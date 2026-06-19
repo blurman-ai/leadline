@@ -5,6 +5,9 @@
 /build/
 /build-*/
 
+# Stray ctest artifacts (when ctest is run outside the build dir)
+/Testing/
+
 # CMake
 CMakeCache.txt
 CMakeFiles/

@@ -1,0 +1,40 @@
+cmake_minimum_required(VERSION 3.18)
+project(leadline LANGUAGES CXX)
+
+# Target standard is C++20. On the Astra toolchain (g++ 8.3) this resolves to -std=c++2a
+# (partial C++20); the code stays within that subset. STANDARD_REQUIRED OFF lets old
+# compilers fall back instead of hard-failing configuration.
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED OFF)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Debug)
+endif()
+
+# For clang-tidy and other tooling.
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+add_compile_options(-Wall -Wextra)
+
+# --- core library ---------------------------------------------------------
+add_library(leadline_core
+  src/quantizer.cpp
+  src/predicates.cpp
+)
+target_include_directories(leadline_core PUBLIC src)
+
+# --- binary ---------------------------------------------------------------
+add_executable(leadline src/main.cpp)
+target_link_libraries(leadline PRIVATE leadline_core)
+
+# --- tests ----------------------------------------------------------------
+enable_testing()
+add_executable(leadline_tests
+  tests/test_main.cpp
+  tests/geometry_test.cpp
+  tests/predicates_test.cpp
+)
+target_include_directories(leadline_tests PRIVATE tests)
+target_link_libraries(leadline_tests PRIVATE leadline_core)
+add_test(NAME leadline_tests COMMAND leadline_tests)
