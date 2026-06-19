@@ -1,3 +1,4 @@
+#include <stdexcept>
 #include <vector>
 
 #include "cdt.h"
@@ -58,23 +59,26 @@ std::vector<Point> grid4x4()
 
 } // namespace
 
+bool meshHasEdge(const Triangulation &t, int u, int v)
+{
+  for (const Triangle &tr : t.triangles)
+  {
+    const bool hu = (tr.a == u || tr.b == u || tr.c == u);
+    const bool hv = (tr.a == v || tr.b == v || tr.c == v);
+    if (hu && hv)
+    {
+      return true;
+    }
+  }
+  return false;
+}
+
 // Каждое заданное ограничение присутствует ребром выходного TIN (инвариант constraint-preservation).
 bool allConstraintsArePresent(const ConstrainedTriangulation &ct)
 {
   for (const ConstraintSegment &c : ct.constrained)
   {
-    bool found = false;
-    for (const Triangle &t : ct.mesh.triangles)
-    {
-      const bool hu = (t.a == c.u || t.b == c.u || t.c == c.u);
-      const bool hv = (t.a == c.v || t.b == c.v || t.c == c.v);
-      if (hu && hv)
-      {
-        found = true;
-        break;
-      }
-    }
-    if (!found)
+    if (!meshHasEdge(ct.mesh, c.u, c.v))
     {
       return false;
     }
@@ -92,6 +96,54 @@ LL_TEST(constrained_marks_existing_edge)
   REQUIRE(ct.mesh.triangles.size() == 1); // один треугольник — все три ребра есть
   REQUIRE(ct.constrained.size() == 1);
   CHECK(allConstraintsArePresent(ct));
+}
+
+// Ограничение (0,1), пересекающее исходную диагональ (2,3): требует вставки (Anglada).
+// Для этой конфигурации Делоне выбирает короткую вертикаль (2,3) — длинную (0,1) надо вставить.
+LL_TEST(constrained_inserts_crossing_edge)
+{
+  const std::vector<Point> pts = {{0, 0}, {100, 0}, {50, 5}, {50, -5}};
+  const Triangulation plain = delaunay(pts);
+  REQUIRE(meshHasEdge(plain, 2, 3)); // исходная диагональ — короткая вертикаль (2,3)
+  REQUIRE(!meshHasEdge(plain, 0, 1)); // (0,1) отсутствует -> его вставка реально нужна
+  const ConstrainedTriangulation ct = delaunayConstrained(pts, {{0, 1, false}});
+  REQUIRE(ct.mesh.vertices.size() == 4); // оригиналы не тронуты
+  REQUIRE(ct.constrained.size() == 1);
+  CHECK(allConstraintsArePresent(ct)); // (0,1) теперь ребро
+  CHECK(ct.mesh.triangles.size() == 2);
+  for (const Triangle &tr : ct.mesh.triangles)
+  {
+    CHECK(ccw(ct.mesh, tr));
+  }
+}
+
+// Ограничение (0,1) проходит через существующую вершину 2 -> дробится на (0,2)+(2,1).
+LL_TEST(constrained_splits_at_collinear_vertex)
+{
+  const std::vector<Point> pts = {{0, 0}, {100, 100}, {50, 50}, {100, 0}, {0, 100}};
+  const ConstrainedTriangulation ct = delaunayConstrained(pts, {{0, 1, false}});
+  REQUIRE(ct.constrained.size() == 2); // дроблено на коллинеарной вершине
+  CHECK(allConstraintsArePresent(ct));
+  for (const ConstraintSegment &c : ct.constrained)
+  {
+    CHECK((c.u == 2 || c.v == 2)); // обе половинки опираются на вершину 2
+  }
+}
+
+// Два пересекающихся ограничения -> явный отказ (не молчаливое снапанье; v1 один чарт).
+LL_TEST(constrained_rejects_crossing_constraints)
+{
+  const std::vector<Point> pts = {{0, 0}, {100, 0}, {50, 5}, {50, -5}};
+  bool threw = false;
+  try
+  {
+    delaunayConstrained(pts, {{0, 1, false}, {2, 3, false}}); // (0,1) и (2,3) геометрически пересекаются
+  }
+  catch (const std::exception &)
+  {
+    threw = true;
+  }
+  CHECK(threw);
 }
 
 LL_TEST(delaunay_general_position_is_valid)
