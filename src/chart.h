@@ -30,8 +30,12 @@ struct Wall
 };
 
 // Разреженный чарт = ВХОД пайплайна (BRIEF §1): контуры, соундинги, DEPARE, стены.
+// scale/origin -- параметры квантизации (grid <-> world), чтобы рендер мог вернуться в мир.
 struct SparseChart
 {
+  double scale = 1.0;
+  double originX = 0.0;
+  double originY = 0.0;
   std::vector<Contour> contours;
   std::vector<Sounding> soundings;
   std::vector<DeparePolygon> depare;

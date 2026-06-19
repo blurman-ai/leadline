@@ -31,6 +31,9 @@ SparseChart buildSparseChart(const TruthField &field, const SeabedParams &params
                              const ChartBuildOptions &opts)
 {
   SparseChart chart;
+  chart.scale = quant.scale();
+  chart.originX = quant.originX();
+  chart.originY = quant.originY();
   chart.contours = extractContours(field, opts.levels, quant);
   chart.soundings = sampleSoundings(field, opts.soundingStep, quant);
   chart.depare.push_back(buildDepare(field, opts.depareZmin, opts.depareZmax, quant));
@@ -106,6 +109,30 @@ void readWallBlock(std::ifstream &in, SparseChart &chart)
   chart.walls.push_back(w);
 }
 
+void readBlock(const std::string &kw, std::ifstream &in, SparseChart &chart)
+{
+  if (kw == "META")
+  {
+    in >> chart.scale >> chart.originX >> chart.originY;
+  }
+  else if (kw == "CONTOUR")
+  {
+    readContourBlock(in, chart);
+  }
+  else if (kw == "SOUNDING")
+  {
+    readSoundingBlock(in, chart);
+  }
+  else if (kw == "DEPARE")
+  {
+    readDepareBlock(in, chart);
+  }
+  else if (kw == "WALL")
+  {
+    readWallBlock(in, chart);
+  }
+}
+
 } // namespace
 
 void writeChart(const SparseChart &chart, const std::string &path)
@@ -113,6 +140,7 @@ void writeChart(const SparseChart &chart, const std::string &path)
   std::ofstream out(path);
   out << std::setprecision(17);
   out << "# leadline sparse chart v1\n";
+  out << "META " << chart.scale << ' ' << chart.originX << ' ' << chart.originY << '\n';
   for (const Contour &c : chart.contours)
   {
     out << "CONTOUR " << c.level << ' ' << c.segments.size() << '\n';
@@ -147,22 +175,7 @@ SparseChart readChart(const std::string &path)
   std::string kw;
   while (in >> kw)
   {
-    if (kw == "CONTOUR")
-    {
-      readContourBlock(in, chart);
-    }
-    else if (kw == "SOUNDING")
-    {
-      readSoundingBlock(in, chart);
-    }
-    else if (kw == "DEPARE")
-    {
-      readDepareBlock(in, chart);
-    }
-    else if (kw == "WALL")
-    {
-      readWallBlock(in, chart);
-    }
+    readBlock(kw, in, chart);
   }
   return chart;
 }

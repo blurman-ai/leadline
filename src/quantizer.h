@@ -22,6 +22,8 @@ public:
   [[nodiscard]] double toWorldY(std::int64_t gridY) const;
 
   [[nodiscard]] double scale() const { return scale_; }
+  [[nodiscard]] double originX() const { return originX_; }
+  [[nodiscard]] double originY() const { return originY_; }
 
 private:
   double scale_;
