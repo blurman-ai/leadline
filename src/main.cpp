@@ -2,11 +2,13 @@
 #include <array>
 #include <cmath>
 #include <cstdio>
+#include <exception>
 #include <fstream>
 #include <string>
 #include <vector>
 
 #include "cdt.h"
+#include "cdt_input.h"
 #include "chart.h"
 #include "point.h"
 #include "quantizer.h"
@@ -26,21 +28,30 @@ void printHelp()
   std::printf("  leadline stage1 <outdir>                analytic Stage 1: truth.grid + sparse.chart\n");
   std::printf("  leadline stage1-grid <in.grid> <out>    Stage 1 on a real DTM grid -> out chart\n");
   std::printf("  leadline triangulate <chart> <out.tin>  Delaunay TIN over chart soundings\n");
+  std::printf("  leadline cdt <chart> <out.tin>          constrained Delaunay TIN (contours+walls)\n");
 }
 
-void writeTin(const std::string &path, const leadline::Triangulation &tin, const leadline::SparseChart &chart)
+// Текстовый TIN: вершины с глубиной + треугольники + constrained-рёбра (wall=0/1). Глубина и
+// флаги нужны рендеру гейта; геометрия — целые (точно), глубина — render-only.
+void writeTin(const std::string &path, const leadline::Triangulation &tin, const std::vector<double> &depth,
+              const std::vector<leadline::ConstraintSegment> &constrained, const leadline::SparseChart &chart)
 {
   std::ofstream out(path);
   out << "TIN " << chart.scale << ' ' << chart.originX << ' ' << chart.originY << '\n';
   out << "V " << tin.vertices.size() << '\n';
-  for (const leadline::Point &p : tin.vertices)
+  for (std::size_t i = 0; i < tin.vertices.size(); ++i)
   {
-    out << p.x << ' ' << p.y << '\n';
+    out << tin.vertices[i].x << ' ' << tin.vertices[i].y << ' ' << depth[i] << '\n';
   }
   out << "T " << tin.triangles.size() << '\n';
   for (const leadline::Triangle &t : tin.triangles)
   {
     out << t.a << ' ' << t.b << ' ' << t.c << '\n';
+  }
+  out << "E " << constrained.size() << '\n';
+  for (const leadline::ConstraintSegment &c : constrained)
+  {
+    out << c.u << ' ' << c.v << ' ' << (c.wall ? 1 : 0) << '\n';
   }
 }
 
@@ -53,15 +64,40 @@ int cmdTriangulate(int argc, char **argv)
   }
   const leadline::SparseChart chart = leadline::readChart(argv[2]);
   std::vector<leadline::Point> nodes;
-  nodes.reserve(chart.soundings.size());
+  std::vector<double> depth;
   for (const leadline::Sounding &s : chart.soundings)
   {
     nodes.push_back(s.pos);
+    depth.push_back(s.depth);
   }
   const leadline::Triangulation tin = leadline::delaunay(nodes);
-  writeTin(argv[3], tin, chart);
+  writeTin(argv[3], tin, depth, {}, chart);
   std::printf("triangulate: %zu nodes -> %zu triangles, wrote %s\n", tin.vertices.size(), tin.triangles.size(),
               argv[3]);
+  return 0;
+}
+
+int cmdCdt(int argc, char **argv)
+{
+  if (argc < 4)
+  {
+    std::fprintf(stderr, "cdt: usage: cdt <chart> <out.tin>\n");
+    return 2;
+  }
+  const leadline::SparseChart chart = leadline::readChart(argv[2]);
+  const leadline::CdtInput in = leadline::cdtInputFromChart(chart);
+  try
+  {
+    const leadline::ConstrainedTriangulation ct = leadline::delaunayConstrained(in.nodes, in.constraints);
+    writeTin(argv[3], ct.mesh, in.depth, ct.constrained, chart);
+    std::printf("cdt: %zu nodes, %zu constraints -> %zu triangles, %zu constrained edges, wrote %s\n", in.nodes.size(),
+                in.constraints.size(), ct.mesh.triangles.size(), ct.constrained.size(), argv[3]);
+  }
+  catch (const std::exception &e)
+  {
+    std::fprintf(stderr, "cdt: %s\n", e.what());
+    return 3;
+  }
   return 0;
 }
 
@@ -155,11 +191,12 @@ struct Command
   int (*fn)(int, char **);
 };
 
-const std::array<Command, 4> kCommands = {{
+const std::array<Command, 5> kCommands = {{
     {"gen-seabed", cmdGenSeabed},
     {"stage1", cmdStage1},
     {"stage1-grid", cmdStage1Grid},
     {"triangulate", cmdTriangulate},
+    {"cdt", cmdCdt},
 }};
 
 } // namespace
