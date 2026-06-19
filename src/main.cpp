@@ -1,9 +1,14 @@
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
+#include <fstream>
 #include <string>
+#include <vector>
 
+#include "cdt.h"
 #include "chart.h"
+#include "point.h"
 #include "quantizer.h"
 #include "truth_field.h"
 
@@ -20,6 +25,44 @@ void printHelp()
   std::printf("  leadline gen-seabed <out.grid>          generate the analytic truth seabed\n");
   std::printf("  leadline stage1 <outdir>                analytic Stage 1: truth.grid + sparse.chart\n");
   std::printf("  leadline stage1-grid <in.grid> <out>    Stage 1 on a real DTM grid -> out chart\n");
+  std::printf("  leadline triangulate <chart> <out.tin>  Delaunay TIN over chart soundings\n");
+}
+
+void writeTin(const std::string &path, const leadline::Triangulation &tin, const leadline::SparseChart &chart)
+{
+  std::ofstream out(path);
+  out << "TIN " << chart.scale << ' ' << chart.originX << ' ' << chart.originY << '\n';
+  out << "V " << tin.vertices.size() << '\n';
+  for (const leadline::Point &p : tin.vertices)
+  {
+    out << p.x << ' ' << p.y << '\n';
+  }
+  out << "T " << tin.triangles.size() << '\n';
+  for (const leadline::Triangle &t : tin.triangles)
+  {
+    out << t.a << ' ' << t.b << ' ' << t.c << '\n';
+  }
+}
+
+int cmdTriangulate(int argc, char **argv)
+{
+  if (argc < 4)
+  {
+    std::fprintf(stderr, "triangulate: usage: triangulate <chart> <out.tin>\n");
+    return 2;
+  }
+  const leadline::SparseChart chart = leadline::readChart(argv[2]);
+  std::vector<leadline::Point> nodes;
+  nodes.reserve(chart.soundings.size());
+  for (const leadline::Sounding &s : chart.soundings)
+  {
+    nodes.push_back(s.pos);
+  }
+  const leadline::Triangulation tin = leadline::delaunay(nodes);
+  writeTin(argv[3], tin, chart);
+  std::printf("triangulate: %zu nodes -> %zu triangles, wrote %s\n", tin.vertices.size(), tin.triangles.size(),
+              argv[3]);
+  return 0;
 }
 
 int cmdGenSeabed(int argc, char **argv)
@@ -106,6 +149,19 @@ int cmdStage1Grid(int argc, char **argv)
   return 0;
 }
 
+struct Command
+{
+  const char *name;
+  int (*fn)(int, char **);
+};
+
+const std::array<Command, 4> kCommands = {{
+    {"gen-seabed", cmdGenSeabed},
+    {"stage1", cmdStage1},
+    {"stage1-grid", cmdStage1Grid},
+    {"triangulate", cmdTriangulate},
+}};
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -122,17 +178,12 @@ int main(int argc, char **argv)
     printHelp();
     return 0;
   }
-  if (cmd == "gen-seabed")
+  for (const Command &c : kCommands)
   {
-    return cmdGenSeabed(argc, argv);
-  }
-  if (cmd == "stage1")
-  {
-    return cmdStage1(argc, argv);
-  }
-  if (cmd == "stage1-grid")
-  {
-    return cmdStage1Grid(argc, argv);
+    if (cmd == c.name)
+    {
+      return c.fn(argc, argv);
+    }
   }
 
   std::fprintf(stderr, "unknown argument: %s\n", cmd.c_str());
