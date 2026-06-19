@@ -15,6 +15,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
+import matplotlib.cm as cm  # noqa: E402
 from matplotlib.collections import LineCollection  # noqa: E402
 from matplotlib.colors import LightSource, Normalize  # noqa: E402
 
@@ -76,13 +77,20 @@ def main():
 
     fig, ax = plt.subplots(figsize=(8.2, 8.2))
     ls = LightSource(azdeg=315, altdeg=45)
-    rgb = ls.shade(z, cmap=plt.cm.Blues, blend_mode="soft", vert_exag=3.0, dx=dx, dy=dy)
+    # Адаптивный vert_exag: едва заметный рельеф (глубокая впадина над км) подсветить сильнее.
+    zr = max(float(z.max() - z.min()), 1e-6)
+    diag = ((extent[1] - extent[0]) ** 2 + (extent[3] - extent[2]) ** 2) ** 0.5
+    vert_exag = max(1.0, min(60.0, 0.08 * diag / zr))
+    rgb = ls.shade(z, cmap=plt.cm.Blues, blend_mode="soft", vert_exag=vert_exag, dx=dx, dy=dy)
     ax.imshow(rgb, extent=extent, origin="lower", aspect="equal")
 
-    level_color = {10.0: "#1f77b4", 15.0: "#6a51a3", 20.0: "#238b45"}
+    # Цвет изобаты по её уровню (работает для любых глубин, не только 10/15/20).
+    levels = sorted({lv for lv, _ in chart["contours"]})
+    lnorm = Normalize(vmin=min(levels), vmax=max(levels)) if len(levels) > 1 else Normalize(0, 1)
     for level, segs in chart["contours"]:
-        ax.add_collection(LineCollection(seg_lines(segs, chart), colors=level_color.get(level, "gray"),
-                                         linewidths=1.2, label=f"isobath {int(level)} m"))
+        color = cm.viridis(lnorm(level)) if len(levels) > 1 else "#6a51a3"
+        ax.add_collection(LineCollection(seg_lines(segs, chart), colors=[color],
+                                         linewidths=1.2, label=f"isobath {level:g} m"))
     for zmin, zmax, segs in chart["depare"]:
         ax.add_collection(LineCollection(seg_lines(segs, chart), colors="#d62728", linewidths=2.4,
                                          linestyles="dashed", alpha=0.8, label=f"DEPARE {int(zmin)}-{int(zmax)} m"))
@@ -106,7 +114,8 @@ def main():
     ax.set_ylim(extent[2], extent[3])
     ax.set_xlabel("x, m")
     ax.set_ylabel("y, m")
-    ax.set_title("Stage 1 — sparse chart over hidden-truth hillshade")
+    title = sys.argv[4] if len(sys.argv) > 4 else "Stage 1 — sparse chart over hidden-truth hillshade"
+    ax.set_title(title)
     ax.legend(loc="upper right", fontsize=7, framealpha=0.92)
     fig.text(0.5, 0.005, "Synthetic data, advisory illustration — not a navigational product.",
              ha="center", fontsize=7, style="italic")

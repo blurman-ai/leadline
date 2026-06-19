@@ -27,8 +27,7 @@ Wall buildWall(const SeabedParams &params, const Quantizer &quant)
   return wall;
 }
 
-SparseChart buildSparseChart(const TruthField &field, const SeabedParams &params, const Quantizer &quant,
-                             const ChartBuildOptions &opts)
+SparseChart buildSparseChart(const TruthField &field, const Quantizer &quant, const ChartBuildOptions &opts)
 {
   SparseChart chart;
   chart.scale = quant.scale();
@@ -37,7 +36,6 @@ SparseChart buildSparseChart(const TruthField &field, const SeabedParams &params
   chart.contours = extractContours(field, opts.levels, quant);
   chart.soundings = sampleSoundings(field, opts.soundingStep, quant);
   chart.depare.push_back(buildDepare(field, opts.depareZmin, opts.depareZmax, quant));
-  chart.walls.push_back(buildWall(params, quant));
   return chart;
 }
 

@@ -42,3 +42,12 @@ EMODnet Bathymetry (free DTM, Europe); GEBCO (global grid). BRIEF §4. GDAL/OGR 
 ## Заметки clean-room
 
 Только публичные датасеты; никаких данных/портов/бенчмарков непубличного источника (BRIEF §0, §4).
+
+---
+
+## Результат (выполнено 2026-06-19)
+- **Реализовано:** `tools/ingest_dtm.py` (GeoTIFF → truth.grid через rasterio, ingest-граница), `TruthField::readText` (C++ читает grid), команда `leadline stage1-grid <in.grid> <out.chart>` с `deriveOptions` (круглые уровни/DEPARE по диапазону глубин), рефактор `buildSparseChart` (source-agnostic, стену добавляет caller), обобщённый рендер (цвет изобат по уровню, адаптивный hillshade).
+- **Как работает:** реальный EMODnet-тайл (Норвежский трог, 432×336, 82–305 м) → конвертер → C++ пайплайн (контуры/соундинги/DEPARE) — те же модули 006–008, что и для синтетики.
+- **Проверено:** tests/real_ingest_test.cpp на committed-фикстуре `tests/fixtures/real/trench_80.grid` (144–286 м): пайплайн даёт изобаты, round-trip оригиналов точно. 24 теста зелёные, все гейты зелёные.
+- **Данные:** bulk-тайл в `data/` (gitignored); крошечная фикстура 80×80 + `SOURCE.md` (атрибуция EMODnet) закоммичены.
+- **Решения:** rasterio на ingest-границе (DECISIONS/THIRD_PARTY); GDAL не протекает в ядро.

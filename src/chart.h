@@ -52,8 +52,10 @@ struct ChartBuildOptions
 
 DeparePolygon buildDepare(const TruthField &field, double zmin, double zmax, const Quantizer &quant);
 Wall buildWall(const SeabedParams &params, const Quantizer &quant);
-SparseChart buildSparseChart(const TruthField &field, const SeabedParams &params, const Quantizer &quant,
-                             const ChartBuildOptions &opts);
+
+// Собрать чарт (контуры + соундинги + DEPARE) из ЛЮБОГО truth-поля. Стены добавляет caller
+// (аналитическая стена — buildWall; реальные — из ENC), чтобы сборка не зависела от источника.
+SparseChart buildSparseChart(const TruthField &field, const Quantizer &quant, const ChartBuildOptions &opts);
 
 // Текстовая сериализация чарта. Координаты целые (точно); double — с precision 17 (round-trip).
 void writeChart(const SparseChart &chart, const std::string &path);

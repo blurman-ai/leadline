@@ -43,7 +43,9 @@ add_executable(leadline_tests
   tests/contour_test.cpp
   tests/sounding_test.cpp
   tests/chart_test.cpp
+  tests/real_ingest_test.cpp
 )
 target_include_directories(leadline_tests PRIVATE tests)
+target_compile_definitions(leadline_tests PRIVATE LEADLINE_FIXTURES_DIR="${CMAKE_SOURCE_DIR}/tests/fixtures")
 target_link_libraries(leadline_tests PRIVATE leadline_core)
 add_test(NAME leadline_tests COMMAND leadline_tests)

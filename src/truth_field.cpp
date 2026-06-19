@@ -27,6 +27,24 @@ void TruthField::writeText(const std::string &path) const
   }
 }
 
+TruthField TruthField::readText(const std::string &path)
+{
+  std::ifstream in(path);
+  GridSpec spec;
+  in >> spec.nx >> spec.ny >> spec.x0 >> spec.y0 >> spec.dx >> spec.dy;
+  TruthField field(spec);
+  for (int j = 0; j < spec.ny; ++j)
+  {
+    for (int i = 0; i < spec.nx; ++i)
+    {
+      double v = 0.0;
+      in >> v;
+      field.set(i, j, v);
+    }
+  }
+  return field;
+}
+
 TruthField sampleSeabed(const SeabedParams &p, const GridSpec &spec)
 {
   TruthField field(spec);

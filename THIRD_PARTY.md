@@ -9,12 +9,13 @@
 |-----------|--------|----------|-------|--------|
 | `__int128` | — (компилятор GCC/Clang) | — (расширение компилятора) | точные orient2d/incircle | используется (предикаты) |
 | собственный тест-харнес | — | — (наш код) | юнит-тесты без внешней зависимости | используется (см. DECISIONS) |
+| `rasterio` (+ GDAL в wheel) | BSD / MIT-X11 (permissive) | чтение реального DTM (GeoTIFF) на ingest-границе (Python) | используется (`tools/ingest_dtm.py`, M2) |
+| `pyogrio` (+ GDAL/OGR в wheel) | MIT (permissive) | чтение NOAA ENC (S-57) на ingest-границе | M2 (задача 012) |
 
 ### Планируется (ещё не введено)
 
 | Компонент | Лицензия | Зачем | Когда |
 |-----------|----------|-------|-------|
-| GDAL/OGR | MIT/X11 (permissive) | чтение GeoTIFF/NetCDF/S-57 на ingest-границе | задачи 011/012 (M2) |
 | boost::multiprecision | Boost License (permissive) | big-int для incircle, если диапазон превысит 2^30 | future (если понадобится) |
 | Triangle (Shewchuk) или своя CDT | — / наш код | constrained Delaunay | Стадия 2 |
 | Shewchuk `predicates.c` | public domain | альтернатива `__int128` для предикатов | при необходимости |

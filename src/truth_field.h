@@ -42,6 +42,9 @@ public:
   // Текстовый grid-формат: строка "nx ny x0 y0 dx dy", затем ny строк по nx значений.
   void writeText(const std::string &path) const;
 
+  // Прочитать поле из того же формата (для реального DTM, конвертированного на ingest-границе).
+  static TruthField readText(const std::string &path);
+
 private:
   [[nodiscard]] std::size_t index(int i, int j) const { return static_cast<std::size_t>(j) * spec_.nx + i; }
 
