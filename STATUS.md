@@ -7,15 +7,16 @@ _Обновлено: 2026-06-20._
 
 ## Фаза
 
-**Стадия 2 (CDT) — в работе.** Стадия 1 полностью закрыта: на синтетике (M1) и на реальных
-публичных данных (M2 — EMODnet DTM + NOAA ENC S-57), оба гейта зелёные. Начата Стадия 2:
-базовая Делоне-триангуляция на точных предикатах.
+**Стадия 2 (CDT + стены + DCEL) — РЕАЛИЗОВАНА; гейт ждёт отсмотра автором.** Весь объём
+Стадии 2 построен и самопроверен: constrained Delaunay, стены как break-edges, своя DCEL,
+гейт-картинки и инвариант-тесты в CI. По правилу гейтов Стадия 3 **не стартует**, пока автор
+не отсмотрит `gates/stage2_cdt_analytic.png`.
 
-## Текущая цель (Стадия 2)
+## Текущая цель (Стадия 2) — сделано
 
 Constrained Delaunay над соундингами + вершинами контуров, break-edges/стены, DCEL.
-**Гейт Стадии 2:** сырой TIN (wireframe + flat-shade), стены подсвечены, «ничего не течёт
-через стену». Сейчас сделана только база (Делоне без ограничений) — гейт ещё не собран.
+**Гейт Стадии 2:** сырой TIN, контуры — рёбра сетки, стены подсвечены, «ничего не течёт
+через стену». Собран на аналитике и на реальном ENC.
 
 ```
 Фундамент (стадия 0) — ГОТОВ:
@@ -28,43 +29,45 @@ Constrained Delaunay над соундингами + вершинами конт
 [x] 010 stage-1 gate + invariant  ← M1 ✓
 [x] 011 EMODnet DTM ingest   [x] 012 NOAA ENC (S-57)   [x] 013 stage-1 gate real ← M2 ✓
 
-Стадия 2 — В РАБОТЕ:
-[x] Делоне-триангуляция (Bowyer–Watson) на exact-предикатах (cdt::delaunay)
-[x] TIN-вьюер (zoom/pan) + статический рендер TIN  → gates/tin_real_emodnet.png (прогресс)
-[ ] ограниченные рёбра (контуры/коастлайны как immutable-constraints)
-[ ] break-edges + стены (дубль-вершины на двух z, флаг wall) + DCEL с разрывом смежности
-[ ] ГЕЙТ Стадии 2 (TIN со стенами, «ничего не течёт») + инвариант-тест
+Стадия 2 — РЕАЛИЗОВАНА (гейт ждёт автора):
+[x] Делоне (Bowyer–Watson) на exact-предикатах (cdt::delaunay)
+[x] 015 constrained-рёбра (Anglada): вставка + дробление + отказ на пересечениях
+[x] 016 адаптер чарт→вход CDT (дедуп вершин, флаг wall)
+[x] 017 своя DCEL (half-edge) с разрывом смежности на стенах (neighborFace через стену = −1)
+[x] 018 команда `cdt` + .tin v2 + рендер гейта  → gates/stage2_cdt_analytic.png, _enc_us5ny1cm.png
+[x] 019 инварианты в CI: constraint-preservation + originals-exact + wall-no-leak + детерминизм
+[ ] ← ГЕЙТ: автор отсматривает картинку (после этого — Стадия 3)
 ```
 
 ## Что уже есть
 
-- **Гейты Стадии 1:** `gates/stage1_sparse_over_truth.png` (M1, синтетика),
-  `stage1_real_sparse_over_truth.png` (M2, реальный EMODnet), `real_enc_chart_us5ny1cm.png`
-  (реальные ENC-объекты). **Прогресс-рендер Стадии 2:** `tin_real_emodnet.png` (ещё не гейт).
+- **Гейты Стадии 2:** `gates/stage2_cdt_analytic.png` (контуры-рёбра + стена + глубины),
+  `gates/stage2_cdt_enc_us5ny1cm.png` (реальный NOAA ENC). Интерактив (zoom/pan):
+  `data/stage2/view_analytic_cdt.html`, `view_enc_cdt.html`.
 - **Код пайплайна:** `predicates`/`quantizer`/`grid` + `seabed`, `truth_field`, `contour_extract`,
-  `sounding_sample`, `chart`; **новое: `cdt`** (Делоне, Bowyer–Watson). Бинарь: `gen-seabed`,
-  `stage1`, `stage1-grid` + команда триангуляции.
-- **Ingest реальных данных:** `tools/ingest_dtm.py` (EMODnet GeoTIFF, rasterio), `tools/ingest_s57.py`
-  (NOAA ENC S-57, pyogrio+shapely); `tools/chartio.py` + `render_stage1.py`/`render_chart.py`;
-  **новое: `tools/render_tin.py`, `tools/view_triangulation.py`** (plotly, интерактивный TIN).
-- **Тесты:** свой харнес; добавлен `cdt_test` (Делоне). Зелёные на последнем CI
-  (точный счёт — `ctest`).
+  `sounding_sample`, `chart`, `cdt` (Делоне + **constrained Delaunay**), **`cdt_input`** (адаптер
+  чарта), **`dcel`** (half-edge + wall-барьер). Бинарь: `gen-seabed`, `stage1`, `stage1-grid`,
+  `triangulate`, **`cdt`**.
+- **Рендер:** `tools/render_tin.py` (PNG-гейт), `tools/view_triangulation.py` (plotly, .tin v2:
+  контуры синие, стены чёрные, узлы по глубине) + Stage-1 рендеры/ingest.
+- **Тесты (41):** добавлены `cdt_test` (constrained + split + crossing-guard + детерминизм),
+  `cdt_input_test`, `dcel_test`, `stage2_invariants_test`. Все зелёные, `scripts/check.sh` чист.
 - **Качество/CI:** `.clang-format`, `.clang-tidy`, `scripts/check.sh`, `.github/workflows/ci.yml`.
-- **Лицензия:** `LICENSE` — MIT (закрыт прежний открытый вопрос).
+- **Лицензия:** `LICENSE` — MIT.
 - Фикстуры реальных данных: `tests/fixtures/real/{trench_80.grid, enc_us5ny1cm_sub.chart, SOURCE.md}`.
-- Бэклог: 14 done в `completed/`, `new/` **пуст** (задачи Стадии 2 ещё не заведены).
-  GitHub: `blurman-ai/leadline` (private).
+- Бэклог: задачи 015–019 в `completed/`. GitHub: `blurman-ai/leadline` (private).
 
 ## Блокеры / ожидания
 
-- Технических блокеров нет; Стадия 1 закрыта, гейты зелёные, лицензия проставлена.
-- **Процесс:** Стадия 2 пошла кодом до заведения задач в `backlog/new/` — очередь стоит наполнить
-  (CDT-ядро → стены-как-break-edges → гейт), вести по одной задаче за раз с гейтом.
-- Bulk-данные тянутся в `data/` (gitignored); фикстуры (КБ) — в `tests/fixtures/`
-  (EMODnet attribution / NOAA public domain).
+- **Гейт Стадии 2 ждёт автора** — это единственное, что отделяет от Стадии 3 (правило гейтов).
+- Технических блокеров нет; `scripts/check.sh` зелёный, CI зелёный.
+- Известное ограничение (не блокер): вставка ограничений перестраивает смежность за O(C·T) —
+  достаточно для размеров гейта; оптимизация — future work, если профиль покажет.
+- Пересекающиеся ограничения (стена×контур) пока **отвергаются** (v1: один чарт без
+  edge–edge, BRIEF §8) — в текущих чартах их нет.
 
 ## Следующий шаг
 
-**Достроить Стадию 2 до гейта:** ограниченные рёбра (immutable-constraints из контуров/
-коастлайнов) → break-edges со стенами + DCEL (разрыв смежности через стену) → гейт «сырой TIN
-со стенами, ничего не течёт» + инвариант-тест.
+**Автор отсматривает `gates/stage2_cdt_analytic.png`** (контуры стали рёбрами сетки, стена —
+break-edge, через неё ничего не сшито). После «ок» — Стадия 3: линейная/Coons интерполяция на
+гранях + контуринг по TIN (densify изобат между контурами).
