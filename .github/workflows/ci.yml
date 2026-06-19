@@ -1,0 +1,150 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+# Отменяем in-progress прогоны для того же ref, экономим минуты на частых пушах.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  format-check:
+    name: clang-format-18 (--dry-run --Werror)
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Install clang-format-18
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-format-18
+
+      - name: Check formatting
+        run: |
+          find src tests -type f \( -name '*.h' -o -name '*.cpp' \) \
+            | xargs clang-format-18 --dry-run --Werror --style=file
+
+  build:
+    name: Build & test (${{ matrix.compiler }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - compiler: gcc-13
+            cc: gcc-13
+            cxx: g++-13
+            apt-pkg: g++-13
+            extra-cmake-flags: ""
+          - compiler: clang-18
+            cc: clang-18
+            cxx: clang++-18
+            apt-pkg: clang-18
+            extra-cmake-flags: ""
+          - compiler: clang-18-libc++
+            cc: clang-18
+            cxx: clang++-18
+            apt-pkg: clang-18 libc++-18-dev libc++abi-18-dev
+            extra-cmake-flags: >-
+              -DCMAKE_CXX_FLAGS="-stdlib=libc++"
+              -DCMAKE_EXE_LINKER_FLAGS="-stdlib=libc++"
+
+    env:
+      CC: ${{ matrix.cc }}
+      CXX: ${{ matrix.cxx }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build cmake ${{ matrix.apt-pkg }}
+
+      - name: Configure
+        run: cmake -B build/debug -S . -G Ninja -DCMAKE_BUILD_TYPE=Debug ${{ matrix.extra-cmake-flags }}
+
+      - name: Build
+        run: cmake --build build/debug
+
+      - name: Test
+        working-directory: build/debug
+        run: ctest --output-on-failure
+
+      - name: Smoke test binary
+        run: |
+          ./build/debug/leadline --version
+          ./build/debug/leadline --help
+          # exit 2 на неизвестном аргументе (проверяем точный код — `cmd || test` пуст на exit 0):
+          rc=0; ./build/debug/leadline --no-such-flag || rc=$?
+          test "$rc" -eq 2
+
+  static-analysis:
+    name: Static analysis (cppcheck + lizard + clang-tidy)
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Install static-analysis tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build cmake g++-13 cppcheck clang-tidy-18
+          python3 -m pip install --user lizard
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Configure (for compile_commands.json)
+        env:
+          CC: gcc-13
+          CXX: g++-13
+        run: cmake -B build/debug -S . -G Ninja -DCMAKE_BUILD_TYPE=Debug
+
+      # cppcheck: gate.
+      - name: cppcheck
+        run: |
+          cppcheck \
+            --enable=warning,performance,portability \
+            --inline-suppr \
+            --error-exitcode=1 \
+            --suppress=missingIncludeSystem \
+            --quiet \
+            -I src \
+            src/
+
+      # lizard: gate. Пороги из CLAUDE.md / docs/code_quality (CCN<=15, NLOC<=30, args<=5).
+      # NLOC (не физическая длина): иначе документированный код штрафуется за комментарии.
+      # tests/ исключены из бюджета сложности.
+      - name: lizard (cyclomatic complexity + function length)
+        run: |
+          lizard --CCN 15 -T nloc=30 --arguments 5 --warnings_only src/ | tee lizard-report.txt
+          if grep -E "warning:|!!!" lizard-report.txt; then
+            echo "lizard found violations above thresholds"
+            exit 1
+          fi
+
+      # clang-tidy — warning-only baseline, не валит сборку, артефакт сохраняется.
+      - name: clang-tidy (warning-only)
+        continue-on-error: true
+        run: |
+          mapfile -t SRC < <(find src -name '*.cpp')
+          clang-tidy-18 -p build/debug "${SRC[@]}" > clang-tidy-report.txt 2>&1 || true
+          echo "::group::clang-tidy report"
+          cat clang-tidy-report.txt
+          echo "::endgroup::"
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: static-analysis-reports
+          path: |
+            lizard-report.txt
+            clang-tidy-report.txt
+          retention-days: 14
+          if-no-files-found: warn

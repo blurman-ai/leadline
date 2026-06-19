@@ -1,0 +1,24 @@
+---
+# База — LLVM coding standards. Осознанные отступления: Allman braces и trailing
+# underscore на полях (CLAUDE.md §C++ code style). Прочие отличия от LLVM-default — баг.
+Language: Cpp
+BasedOnStyle: LLVM
+Standard: c++20
+
+# Наша девиация от LLVM-default Attach.
+BreakBeforeBraces: Allman
+
+# Шире чем LLVM-default 80.
+ColumnLimit: 120
+
+# Группировка include-блоков: стандартная → сторонние → наши заголовки → остальные.
+IncludeBlocks: Regroup
+IncludeCategories:
+  - Regex: '^<[A-Za-z0-9_/.-]+\.h>'
+    Priority: 1
+  - Regex: '^<[A-Za-z0-9_/.-]+>'
+    Priority: 2
+  - Regex: '^"'
+    Priority: 3
+  - Regex: '.*'
+    Priority: 4
