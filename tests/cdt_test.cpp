@@ -171,3 +171,19 @@ LL_TEST(delaunay_regular_grid_is_robust)
   }
   CHECK(isDelaunay(t));
 }
+
+// Детерминизм (цель проекта): один вход+ограничения -> идентичный TIN (без RNG/hash-order).
+LL_TEST(constrained_is_deterministic)
+{
+  const std::vector<Point> pts = {{0, 0}, {100, 0}, {50, 5}, {50, -5}};
+  const std::vector<ConstraintSegment> cons = {{0, 1, true}}; // требует вставки (пересекает (2,3))
+  const ConstrainedTriangulation a = delaunayConstrained(pts, cons);
+  const ConstrainedTriangulation b = delaunayConstrained(pts, cons);
+  REQUIRE(a.mesh.triangles.size() == b.mesh.triangles.size());
+  for (std::size_t i = 0; i < a.mesh.triangles.size(); ++i)
+  {
+    CHECK(a.mesh.triangles[i].a == b.mesh.triangles[i].a);
+    CHECK(a.mesh.triangles[i].b == b.mesh.triangles[i].b);
+    CHECK(a.mesh.triangles[i].c == b.mesh.triangles[i].c);
+  }
+}
