@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <stdexcept>
 
 #include "predicates.h"
 
@@ -107,6 +108,26 @@ int addSuperTriangle(std::vector<Point> &v)
   return s0;
 }
 
+// Ребро (u,v) принадлежит треугольнику, если обе вершины — его (любые две образуют ребро).
+bool triHasEdge(const Triangle &t, int u, int v)
+{
+  const bool hu = (t.a == u || t.b == u || t.c == u);
+  const bool hv = (t.a == v || t.b == v || t.c == v);
+  return hu && hv;
+}
+
+bool isMeshEdge(const std::vector<Triangle> &tris, int u, int v)
+{
+  for (const Triangle &t : tris)
+  {
+    if (triHasEdge(t, u, v))
+    {
+      return true;
+    }
+  }
+  return false;
+}
+
 } // namespace
 
 Triangulation delaunay(const std::vector<Point> &points)
@@ -132,6 +153,22 @@ Triangulation delaunay(const std::vector<Point> &points)
   }
   tri.vertices.resize(static_cast<std::size_t>(s0));
   return tri;
+}
+
+ConstrainedTriangulation delaunayConstrained(const std::vector<Point> &points,
+                                             const std::vector<ConstraintSegment> &constraints)
+{
+  ConstrainedTriangulation out;
+  out.mesh = delaunay(points);
+  for (const ConstraintSegment &c : constraints)
+  {
+    if (!isMeshEdge(out.mesh.triangles, c.u, c.v))
+    {
+      throw std::logic_error("delaunayConstrained: crossing-constraint insertion not yet implemented");
+    }
+    out.constrained.push_back(c);
+  }
+  return out;
 }
 
 } // namespace leadline

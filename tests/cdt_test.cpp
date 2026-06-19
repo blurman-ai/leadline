@@ -5,7 +5,10 @@
 #include "predicates.h"
 #include "test_harness.h"
 
+using leadline::ConstrainedTriangulation;
+using leadline::ConstraintSegment;
 using leadline::delaunay;
+using leadline::delaunayConstrained;
 using leadline::inCircle;
 using leadline::orient2d;
 using leadline::Point;
@@ -55,7 +58,41 @@ std::vector<Point> grid4x4()
 
 } // namespace
 
+// Каждое заданное ограничение присутствует ребром выходного TIN (инвариант constraint-preservation).
+bool allConstraintsArePresent(const ConstrainedTriangulation &ct)
+{
+  for (const ConstraintSegment &c : ct.constrained)
+  {
+    bool found = false;
+    for (const Triangle &t : ct.mesh.triangles)
+    {
+      const bool hu = (t.a == c.u || t.b == c.u || t.c == c.u);
+      const bool hv = (t.a == c.v || t.b == c.v || t.c == c.v);
+      if (hu && hv)
+      {
+        found = true;
+        break;
+      }
+    }
+    if (!found)
+    {
+      return false;
+    }
+  }
+  return true;
+}
+
 LL_TEST(delaunay_too_few_points) { CHECK(delaunay({{0, 0}, {1, 1}}).triangles.empty()); }
+
+// Ограничение, которое уже является ребром Делоне, помечается без изменения сетки.
+LL_TEST(constrained_marks_existing_edge)
+{
+  const std::vector<Point> pts = {{0, 0}, {100, 0}, {50, 80}};
+  const ConstrainedTriangulation ct = delaunayConstrained(pts, {{0, 1, false}});
+  REQUIRE(ct.mesh.triangles.size() == 1); // один треугольник — все три ребра есть
+  REQUIRE(ct.constrained.size() == 1);
+  CHECK(allConstraintsArePresent(ct));
+}
 
 LL_TEST(delaunay_general_position_is_valid)
 {

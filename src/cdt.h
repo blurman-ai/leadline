@@ -27,4 +27,28 @@ struct Triangulation
 // следующий шаг Стадии 2).
 Triangulation delaunay(const std::vector<Point> &points);
 
+// Ограничение: ребро между двумя СУЩЕСТВУЮЩИМИ вершинами (индексы в points), обязанное
+// присутствовать в TIN. wall=true помечает break-edge (стена/причал) — на нём DCEL рвёт
+// смежность (Стадия 2). Концы — существующие вершины, новых точек вставка не вводит.
+struct ConstraintSegment
+{
+  int u = 0;
+  int v = 0;
+  bool wall = false;
+};
+
+// Триангуляция + рёбра, помеченные constrained (после вставки и возможного дробления на
+// коллинеарных вершинах). constrained перечисляет фактические рёбра TIN, не исходные отрезки.
+struct ConstrainedTriangulation
+{
+  Triangulation mesh;
+  std::vector<ConstraintSegment> constrained;
+};
+
+// Constrained Delaunay (Anglada, см. DECISIONS): вершины immutable, каждый отрезок constraints
+// присутствует как объединение рёбер; вне ограничений — Делоне. Пересекающиеся ограничения
+// (потребовали бы построенной точки) НЕ поддержаны — детект → исключение (v1: один чарт).
+ConstrainedTriangulation delaunayConstrained(const std::vector<Point> &points,
+                                             const std::vector<ConstraintSegment> &constraints);
+
 } // namespace leadline
