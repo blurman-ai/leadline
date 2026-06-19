@@ -1,0 +1,58 @@
+#pragma once
+
+#include <string>
+#include <vector>
+
+#include "contour_extract.h"
+#include "point.h"
+#include "quantizer.h"
+#include "seabed.h"
+#include "sounding_sample.h"
+#include "truth_field.h"
+
+namespace leadline
+{
+
+// Депт-арея: диапазон глубин (min/max) + граничные отрезки (объединение изобат zmin и zmax).
+// Заливка/сборка колец отложена (полигонизация — будущая работа, BRIEF §8); для гейта
+// Стадии 1 достаточно векторной границы.
+struct DeparePolygon
+{
+  double zmin = 0.0;
+  double zmax = 0.0;
+  std::vector<Segment> boundary;
+};
+
+// Стена/причал как break-line (полилиния на целочисленной сетке).
+struct Wall
+{
+  std::vector<Point> line;
+};
+
+// Разреженный чарт = ВХОД пайплайна (BRIEF §1): контуры, соундинги, DEPARE, стены.
+struct SparseChart
+{
+  std::vector<Contour> contours;
+  std::vector<Sounding> soundings;
+  std::vector<DeparePolygon> depare;
+  std::vector<Wall> walls;
+};
+
+struct ChartBuildOptions
+{
+  std::vector<double> levels = {10.0, 15.0, 20.0};
+  int soundingStep = 24;
+  double depareZmin = 10.0;
+  double depareZmax = 20.0;
+};
+
+DeparePolygon buildDepare(const TruthField &field, double zmin, double zmax, const Quantizer &quant);
+Wall buildWall(const SeabedParams &params, const Quantizer &quant);
+SparseChart buildSparseChart(const TruthField &field, const SeabedParams &params, const Quantizer &quant,
+                             const ChartBuildOptions &opts);
+
+// Текстовая сериализация чарта. Координаты целые (точно); double — с precision 17 (round-trip).
+void writeChart(const SparseChart &chart, const std::string &path);
+SparseChart readChart(const std::string &path);
+
+} // namespace leadline

@@ -1,0 +1,170 @@
+#include "chart.h"
+
+#include <cstddef>
+#include <fstream>
+#include <iomanip>
+
+namespace leadline
+{
+
+DeparePolygon buildDepare(const TruthField &field, double zmin, double zmax, const Quantizer &quant)
+{
+  DeparePolygon dep;
+  dep.zmin = zmin;
+  dep.zmax = zmax;
+  const std::vector<Segment> lo = extractLevel(field, zmin, quant);
+  const std::vector<Segment> hi = extractLevel(field, zmax, quant);
+  dep.boundary.insert(dep.boundary.end(), lo.begin(), lo.end());
+  dep.boundary.insert(dep.boundary.end(), hi.begin(), hi.end());
+  return dep;
+}
+
+Wall buildWall(const SeabedParams &params, const Quantizer &quant)
+{
+  Wall wall;
+  wall.line.push_back(quant.toGrid(params.wallX, params.wallY0));
+  wall.line.push_back(quant.toGrid(params.wallX, params.wallY1));
+  return wall;
+}
+
+SparseChart buildSparseChart(const TruthField &field, const SeabedParams &params, const Quantizer &quant,
+                             const ChartBuildOptions &opts)
+{
+  SparseChart chart;
+  chart.contours = extractContours(field, opts.levels, quant);
+  chart.soundings = sampleSoundings(field, opts.soundingStep, quant);
+  chart.depare.push_back(buildDepare(field, opts.depareZmin, opts.depareZmax, quant));
+  chart.walls.push_back(buildWall(params, quant));
+  return chart;
+}
+
+namespace
+{
+
+void writeSegments(std::ofstream &out, const std::vector<Segment> &segs)
+{
+  for (const Segment &s : segs)
+  {
+    out << s.a.x << ' ' << s.a.y << ' ' << s.b.x << ' ' << s.b.y << '\n';
+  }
+}
+
+std::vector<Segment> readSegments(std::ifstream &in, std::size_t n)
+{
+  std::vector<Segment> segs(n);
+  for (std::size_t k = 0; k < n; ++k)
+  {
+    in >> segs[k].a.x >> segs[k].a.y >> segs[k].b.x >> segs[k].b.y;
+  }
+  return segs;
+}
+
+void readContourBlock(std::ifstream &in, SparseChart &chart)
+{
+  double level = 0.0;
+  std::size_t n = 0;
+  in >> level >> n;
+  chart.contours.push_back(Contour{level, readSegments(in, n)});
+}
+
+void readSoundingBlock(std::ifstream &in, SparseChart &chart)
+{
+  std::size_t n = 0;
+  in >> n;
+  for (std::size_t k = 0; k < n; ++k)
+  {
+    Sounding s;
+    in >> s.pos.x >> s.pos.y >> s.depth;
+    chart.soundings.push_back(s);
+  }
+}
+
+void readDepareBlock(std::ifstream &in, SparseChart &chart)
+{
+  double zmin = 0.0;
+  double zmax = 0.0;
+  std::size_t n = 0;
+  in >> zmin >> zmax >> n;
+  DeparePolygon d;
+  d.zmin = zmin;
+  d.zmax = zmax;
+  d.boundary = readSegments(in, n);
+  chart.depare.push_back(d);
+}
+
+void readWallBlock(std::ifstream &in, SparseChart &chart)
+{
+  Wall w;
+  std::size_t n = 0;
+  in >> n;
+  for (std::size_t k = 0; k < n; ++k)
+  {
+    Point p;
+    in >> p.x >> p.y;
+    w.line.push_back(p);
+  }
+  chart.walls.push_back(w);
+}
+
+} // namespace
+
+void writeChart(const SparseChart &chart, const std::string &path)
+{
+  std::ofstream out(path);
+  out << std::setprecision(17);
+  out << "# leadline sparse chart v1\n";
+  for (const Contour &c : chart.contours)
+  {
+    out << "CONTOUR " << c.level << ' ' << c.segments.size() << '\n';
+    writeSegments(out, c.segments);
+  }
+  out << "SOUNDING " << chart.soundings.size() << '\n';
+  for (const Sounding &s : chart.soundings)
+  {
+    out << s.pos.x << ' ' << s.pos.y << ' ' << s.depth << '\n';
+  }
+  for (const DeparePolygon &d : chart.depare)
+  {
+    out << "DEPARE " << d.zmin << ' ' << d.zmax << ' ' << d.boundary.size() << '\n';
+    writeSegments(out, d.boundary);
+  }
+  for (const Wall &w : chart.walls)
+  {
+    out << "WALL " << w.line.size() << '\n';
+    for (const Point &p : w.line)
+    {
+      out << p.x << ' ' << p.y << '\n';
+    }
+  }
+}
+
+SparseChart readChart(const std::string &path)
+{
+  std::ifstream in(path);
+  std::string header;
+  std::getline(in, header);
+  SparseChart chart;
+  std::string kw;
+  while (in >> kw)
+  {
+    if (kw == "CONTOUR")
+    {
+      readContourBlock(in, chart);
+    }
+    else if (kw == "SOUNDING")
+    {
+      readSoundingBlock(in, chart);
+    }
+    else if (kw == "DEPARE")
+    {
+      readDepareBlock(in, chart);
+    }
+    else if (kw == "WALL")
+    {
+      readWallBlock(in, chart);
+    }
+  }
+  return chart;
+}
+
+} // namespace leadline
