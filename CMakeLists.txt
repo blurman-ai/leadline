@@ -27,6 +27,7 @@ add_library(leadline_core
   src/sounding_sample.cpp
   src/chart.cpp
   src/cdt.cpp
+  src/cdt_input.cpp
 )
 target_include_directories(leadline_core PUBLIC src)
 
@@ -46,6 +47,7 @@ add_executable(leadline_tests
   tests/chart_test.cpp
   tests/real_ingest_test.cpp
   tests/cdt_test.cpp
+  tests/cdt_input_test.cpp
 )
 target_include_directories(leadline_tests PRIVATE tests)
 target_compile_definitions(leadline_tests PRIVATE LEADLINE_FIXTURES_DIR="${CMAKE_SOURCE_DIR}/tests/fixtures")
