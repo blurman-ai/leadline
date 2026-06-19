@@ -23,6 +23,7 @@ add_library(leadline_core
   src/predicates.cpp
   src/seabed.cpp
   src/truth_field.cpp
+  src/contour_extract.cpp
 )
 target_include_directories(leadline_core PUBLIC src)
 
@@ -37,6 +38,7 @@ add_executable(leadline_tests
   tests/geometry_test.cpp
   tests/predicates_test.cpp
   tests/seabed_test.cpp
+  tests/contour_test.cpp
 )
 target_include_directories(leadline_tests PRIVATE tests)
 target_link_libraries(leadline_tests PRIVATE leadline_core)
