@@ -96,15 +96,22 @@ These are the rules most likely to be broken without noticing. All are load-bear
 - **Language: C++ from the start** for all logic (irregular half-edge graph work
   that doesn't vectorize). Python is allowed for **plotting/rendering only** (gate
   images), never for pipeline logic.
-- Build system is **CMake** (`CMakeLists.txt` not yet created). Once it exists, the
-  conventional flow will be:
+- Build system is **CMake (Ninja)**. Actual commands:
   ```
-  cmake -S . -B build && cmake --build build       # configure + build
-  ctest --test-dir build                            # run all tests
-  ctest --test-dir build -R <name>                  # run a single test by regex
+  cmake -B build/debug -S . -G Ninja -DCMAKE_BUILD_TYPE=Debug   # configure (Debug default)
+  cmake --build build/debug                                     # build
+  ( cd build/debug && ctest --output-on-failure )               # run all tests
+  ( cd build/debug && ctest -R <regex> )                        # run a single test
+  ./build/debug/leadline --version                              # binary smoke
   ```
-  These are the expected commands per the planned stack — confirm against the actual
-  `CMakeLists.txt` / test setup once they are written, and update this section.
+  **`ctest --test-dir` needs CMake ≥3.20** — the Astra dev box has 3.18, so `cd` into the
+  build dir instead. Tests are one self-written harness (`tests/test_harness.h`, no Catch2 —
+  see DECISIONS.md); each `tests/*_test.cpp` registers `LL_TEST(...)` cases.
+- **Toolchain reality:** Astra g++ 8.3 / clang 11 (partial C++20 → `-std=c++2a`); keep code in
+  that subset (no concepts/ranges/`<span>`). CI builds on gcc-13 / clang-18 (the portability gate).
+- **Pre-commit gate:** `scripts/check.sh` runs format-check + cppcheck + lizard + build + test
+  (clang-tidy warning-only), mirroring `.github/workflows/ci.yml`. Config: `.clang-format`
+  (LLVM+Allman, 120 col), `.clang-tidy`. Thresholds: fn NLOC ≤30, CCN ≤15, args ≤5 (lizard).
 - **`data/` is gitignored** (public downloads / analytic test seabed). If a download
   domain is blocked in the build env, generate an analytic test seabed (channel +
   bank + slope + a quay wall) so the pipeline stays testable offline.
@@ -225,7 +232,10 @@ Tests assert the invariants, not just that code runs (BRIEF.md §7):
 **A stage doesn't exist until it has both a gate image AND its invariant test.** This
 is the acceptance bar, the analogue of archcheck's "a rule without fixtures doesn't
 exist": a feature you cannot *see* (gate) and cannot *assert* (test) is not done — it
-is not implemented. Don't implement what can't be tested this way.
+is not implemented. Don't implement what can't be tested this way. Small deterministic
+fixtures are **committed** under `tests/fixtures/` (synthetic mini-inputs, tiny public-data
+crops, golden outputs); bulk/real datasets stay in gitignored `data/`. Where data comes from
+and how it's fetched reproducibly: [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md).
 
 ## Tasks & development workflow
 

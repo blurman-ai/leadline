@@ -7,7 +7,7 @@ _Обновлено: 2026-06-19._
 
 ## Фаза
 
-**Foundation → Стадия 1.** Репозиторий заскаффолен; кода пайплайна ещё нет.
+**Foundation готов → Стадия 1 (data).** Фундамент собран и зелёный; данных пайплайна ещё нет.
 
 ## Текущие цели
 
@@ -20,15 +20,18 @@ _Обновлено: 2026-06-19._
 детерминирован, ML тут нет). Аналитика идёт первой как офлайн-детерминированный CI-фикстур;
 модули 006–009 source-agnostic, реальные данные проходят через те же модули.
 
-Прогресс: **0 / 13 задач** (`001`–`013` в `backlog/new/`).
+Прогресс: **5 / 14** (фундамент готов; 014 линтеры/CI — вне исходной нумерации).
 
 ```
+Фундамент (стадия 0) — ГОТОВ, все гейты зелёные:
+[x] 001 doc skeletons          [x] 004 exact predicates (+exactness tests)
+[x] 002 cmake + test harness   [x] 014 linters + checkers + CI
+[x] 003 integer grid + geom
+
 M1 (аналитика, офлайн):
-[ ] 001 doc skeletons          [ ] 006 coarse contours
-[ ] 002 cmake + test skeleton  [ ] 007 sparse soundings
-[ ] 003 integer grid + geom    [ ] 008 DEPARE 10–20 + wall
-[ ] 004 exact predicates       [ ] 009 render hillshade+overlay
-[ ] 005 analytic seabed        [ ] 010 stage-1 gate + invariant  ← M1
+[ ] 005 analytic seabed        [ ] 008 DEPARE 10–20 + wall
+[ ] 006 coarse contours        [ ] 009 render hillshade+overlay
+[ ] 007 sparse soundings       [ ] 010 stage-1 gate + invariant  ← M1
 
 M2 (реальные публичные данные):
 [ ] 011 EMODnet/GEBCO DTM ingest
@@ -38,19 +41,22 @@ M2 (реальные публичные данные):
 
 ## Что уже есть
 
-- `BRIEF.md` (спека), `CLAUDE.md` (стиль/архитектура/процесс).
-- Каркас каталогов: `src/ tools/ tests/ data/ gates/ backlog/`.
-- Бэклог: 13 задач (M1: 001–010 аналитика, M2: 011–013 реальные данные) + `backlog/README.md`.
+- Docs: `BRIEF.md`, `CLAUDE.md`, `GLOSSARY.md`, `DECISIONS.md`, `TIMELOG.md`, `THIRD_PARTY.md`,
+  `docs/ROADMAP.md`, `docs/DATA_SOURCES.md`, `STATUS.md`.
+- **Код (фундамент):** `src/point.h`, `src/grid.h` (`kGridMax=2^29`), `src/quantizer.{h,cpp}`,
+  `src/predicates.{h,cpp}` (orient2d/inCircle в `__int128`), `src/main.cpp` (бинарь).
+- **Тесты:** свой харнес (`tests/test_harness.h`) + 9 тестов (geometry, predicates exactness) — зелёные.
+- **Качество/CI:** `.clang-format`, `.clang-tidy`, `scripts/check.sh`, `.github/workflows/ci.yml`.
+- Бэклог: 5 done в `completed/`, 9 в `new/` (005–013) + `backlog/README.md`.
 - Скилы: `/backlog-review`, `/status-review`, `/commit`.
-- `docs/ROADMAP.md`, этот `STATUS.md`.
-- GitHub: `blurman-ai/leadline` (private), коммит `f07a698`.
+- GitHub: `blurman-ai/leadline` (private).
 
 ## Блокеры / ожидания
 
-- Нет технических блокеров.
-- **Ждём авторского «go»** на старт Стадии 1 (BRIEF §9): сначала задачи 001–004
-  (docs + CMake + сетка + точные предикаты с тестами), затем 005–010.
+- Нет технических блокеров. Фундамент (001–004, 014) закрыт, гейты зелёные.
+- Следующее — **M1**: задача `005` (аналитическое дно) → 006–010 до гейта Стадии 1.
 - Открытый вопрос: лицензия (`LICENSE` ещё нет; BRIEF §5 хочет пермиссивную MIT/BSD).
+- **Не закоммичено:** фундамент + линтеры/CI в worktree, ждут `/commit`.
 
 ## Следующий шаг
 

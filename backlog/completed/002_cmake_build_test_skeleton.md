@@ -32,3 +32,11 @@
 ## Заметки clean-room
 
 Только стандартные инструменты; зависимости — пермиссивные, без CGAL (CLAUDE.md §4).
+
+---
+
+## Результат (выполнено 2026-06-19)
+- **Реализовано:** CMakeLists.txt (C++20→c++2a, Ninja, Debug по умолч., `-Wall -Wextra`, `compile_commands.json`), бинарь `leadline`, lib `leadline_core`, тест-таргет `leadline_tests` со своим харнесом.
+- **Как работает:** единый root CMakeLists; новый тест = файл в `tests/` + строка в `add_executable`.
+- **Проверено:** build зелёный; `ctest` 1/1; `leadline --version`/`--help`; unknown → exit 2.
+- **Диагностика:** `ctest --test-dir` требует CMake ≥3.20 — на Astra (3.18) запуск из `build/debug`.

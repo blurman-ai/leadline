@@ -34,3 +34,11 @@ Computations*. (BRIEF §2–§3.)
 ## Заметки clean-room
 
 Точные предикаты — public/standard, легально чисто и технически лучше непубличного источника. Если для incircle не найдётся публичного пути под нужный диапазон — STOP.
+
+---
+
+## Результат (выполнено 2026-06-19)
+- **Реализовано:** src/predicates.{h,cpp} — `orient2d`, `inCircle` в `__int128`.
+- **Как работает:** знак целочисленного детерминанта; точно при `|coord| <= kGridMax`.
+- **Проверено:** tests/predicates_test.cpp (6 тестов), ключевые: `orient2d_exact_where_double_loses_sign` (наивный double→0.0, точный→+1) и `incircle_large_scale_is_exact` (k=2^29: on/in/out по 1 единице, где double не представляет k²=2⁵⁸).
+- **Диагностика:** при `|coord| > kGridMax` возможен overflow → ассерт в `Quantizer` ловит на входе; future — big-int (boost::multiprecision).

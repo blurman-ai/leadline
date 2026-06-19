@@ -36,3 +36,11 @@ IHO S-4/S-32, S-57; Shewchuk 1997 (predicates); de Berg et al. *Computational Ge
 ## Заметки clean-room
 
 Определения — своими словами от публичного источника, не из источника о непубличного источника.
+
+---
+
+## Результат (выполнено 2026-06-19)
+- **Реализовано:** GLOSSARY.md, DECISIONS.md, TIMELOG.md, THIRD_PARTY.md.
+- **Как работает:** GLOSSARY — термин + публичный источник; DECISIONS — решение+источник+причина; TIMELOG — append-only лог времени/итераций; THIRD_PARTY — внешний код/данные + лицензии.
+- **Проверено:** файлы с шапками и записями; в GLOSSARY нет терминов без публичного источника.
+- **Связь:** питает дисциплину `/status-review` (DECISIONS/TIMELOG/THIRD_PARTY) и clean-room.
