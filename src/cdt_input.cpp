@@ -13,7 +13,8 @@ namespace
 using NodeIndex = std::map<std::pair<std::int64_t, std::int64_t>, int>;
 
 // Вернуть индекс узла p, создав его при первом появлении (дедуп по точной координате).
-int addNode(CdtInput &in, NodeIndex &idx, const Point &p, double d)
+// isWall помечает узел стеной ТОЛЬКО при создании — совпавший с соундингом/контуром остаётся не-стенным.
+int addNode(CdtInput &in, NodeIndex &idx, const Point &p, double d, bool isWall)
 {
   const auto key = std::make_pair(p.x, p.y);
   const auto it = idx.find(key);
@@ -24,18 +25,53 @@ int addNode(CdtInput &in, NodeIndex &idx, const Point &p, double d)
   const int id = static_cast<int>(in.nodes.size());
   in.nodes.push_back(p);
   in.depth.push_back(d);
+  in.wallNode.push_back(isWall);
   idx.emplace(key, id);
   return id;
 }
 
 void addConstraint(CdtInput &in, NodeIndex &idx, const Segment &seg, double d, bool wall)
 {
-  const int ia = addNode(in, idx, seg.a, d);
-  const int ib = addNode(in, idx, seg.b, d);
+  const int ia = addNode(in, idx, seg.a, d, wall);
+  const int ib = addNode(in, idx, seg.b, d, wall);
   if (ia != ib) // вырожденный (нулевой длины) сегмент пропускаем
   {
     in.constraints.push_back(ConstraintSegment{ia, ib, wall});
   }
+}
+
+std::int64_t sqDist(const Point &a, const Point &b)
+{
+  const std::int64_t dx = a.x - b.x;
+  const std::int64_t dy = a.y - b.y;
+  return dx * dx + dy * dy;
+}
+
+// Ближайший НЕ-стенной сосед узла v по one-ring (полурёбра с началом v); ties -> меньший индекс.
+int oneRingNearestNonWall(const Dcel &dcel, const std::vector<bool> &wallNode, int v)
+{
+  int best = -1;
+  std::int64_t bestD2 = 0;
+  for (int h = 0; h < static_cast<int>(dcel.halfEdges.size()); ++h)
+  {
+    if (dcel.halfEdges[static_cast<std::size_t>(h)].origin != v)
+    {
+      continue;
+    }
+    const int w = halfEdgeDest(dcel, h);
+    if (wallNode[static_cast<std::size_t>(w)])
+    {
+      continue;
+    }
+    const std::int64_t d2 =
+        sqDist(dcel.vertices[static_cast<std::size_t>(v)], dcel.vertices[static_cast<std::size_t>(w)]);
+    if (best < 0 || d2 < bestD2 || (d2 == bestD2 && w < best))
+    {
+      best = w;
+      bestD2 = d2;
+    }
+  }
+  return best;
 }
 
 } // namespace
@@ -46,7 +82,7 @@ CdtInput cdtInputFromChart(const SparseChart &chart)
   NodeIndex idx;
   for (const Sounding &s : chart.soundings)
   {
-    addNode(in, idx, s.pos, s.depth);
+    addNode(in, idx, s.pos, s.depth, false);
   }
   for (const Contour &c : chart.contours)
   {
@@ -63,6 +99,22 @@ CdtInput cdtInputFromChart(const SparseChart &chart)
     }
   }
   return in;
+}
+
+void resolveWallNodeDepth(const Dcel &dcel, CdtInput &in)
+{
+  for (int v = 0; v < static_cast<int>(in.wallNode.size()); ++v)
+  {
+    if (!in.wallNode[static_cast<std::size_t>(v)])
+    {
+      continue;
+    }
+    const int best = oneRingNearestNonWall(dcel, in.wallNode, v);
+    if (best >= 0)
+    {
+      in.depth[static_cast<std::size_t>(v)] = in.depth[static_cast<std::size_t>(best)];
+    }
+  }
 }
 
 } // namespace leadline

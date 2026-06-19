@@ -51,6 +51,7 @@ add_executable(leadline_tests
   tests/cdt_input_test.cpp
   tests/dcel_test.cpp
   tests/stage2_invariants_test.cpp
+  tests/wall_depth_test.cpp
 )
 target_include_directories(leadline_tests PRIVATE tests)
 target_compile_definitions(leadline_tests PRIVATE LEADLINE_FIXTURES_DIR="${CMAKE_SOURCE_DIR}/tests/fixtures")
