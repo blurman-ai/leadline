@@ -12,6 +12,8 @@
 | `rasterio` (+ GDAL в wheel) | BSD / MIT-X11 (permissive) | чтение реального DTM (GeoTIFF) на ingest-границе (Python) | используется (`tools/ingest_dtm.py`, M2) |
 | `pyogrio` (+ GDAL/OGR в wheel) | MIT (permissive) | чтение NOAA ENC (S-57) на ingest-границе | используется (`tools/ingest_s57.py`, M2) |
 | `shapely` | BSD-3 (permissive) | декодирование WKB-геометрии S-57 в ingest-конвертере | используется (`tools/ingest_s57.py`, M2) |
+| `numpy` + `matplotlib` | BSD / PSF-style (permissive) | рендер гейтов (Python, только графика) | используется (`tools/render_*.py`) |
+| `plotly` | MIT (permissive) | интерактивный (zoom/pan) просмотр TIN → self-contained HTML | используется (`tools/view_triangulation.py`) |
 
 ### Планируется (ещё не введено)
 
