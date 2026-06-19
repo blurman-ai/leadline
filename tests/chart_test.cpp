@@ -27,7 +27,9 @@ SparseChart makeChart()
   const SeabedParams params;
   const TruthField field = sampleSeabed(params, GridSpec{61, 61, 0.0, 0.0, 16.0, 16.0});
   const Quantizer quant(1000.0, 0.0, 0.0);
-  return buildSparseChart(field, params, quant, ChartBuildOptions{});
+  SparseChart chart = buildSparseChart(field, quant, ChartBuildOptions{});
+  chart.walls.push_back(leadline::buildWall(params, quant));
+  return chart;
 }
 
 } // namespace
