@@ -31,7 +31,7 @@ _Обновлено: 2026-06-19._
 M1 (аналитика, офлайн):
 [x] 005 analytic seabed        [ ] 008 DEPARE 10–20 + wall
 [x] 006 coarse contours        [ ] 009 render hillshade+overlay
-[ ] 007 sparse soundings       [ ] 010 stage-1 gate + invariant  ← M1
+[x] 007 sparse soundings       [ ] 010 stage-1 gate + invariant  ← M1
 
 M2 (реальные публичные данные):
 [ ] 011 EMODnet/GEBCO DTM ingest
