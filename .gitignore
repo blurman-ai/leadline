@@ -14,6 +14,10 @@ CMakeFiles/
 cmake_install.cmake
 compile_commands.json
 
+# Python caches (plotting/ingest tools)
+__pycache__/
+*.pyc
+
 # Editor / OS
 .vscode/
 .idea/
