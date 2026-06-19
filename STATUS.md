@@ -7,7 +7,8 @@ _Обновлено: 2026-06-19._
 
 ## Фаза
 
-**Foundation готов → Стадия 1 (data).** Фундамент собран и зелёный; данных пайплайна ещё нет.
+**M1 ДОСТИГНУТ (гейт Стадии 1 на аналитике) → M2 (реальные данные).** Фундамент + весь
+аналитический путь Стадии 1 собраны и зелёные; первая видимая цель есть.
 
 ## Текущие цели
 
@@ -20,20 +21,20 @@ _Обновлено: 2026-06-19._
 детерминирован, ML тут нет). Аналитика идёт первой как офлайн-детерминированный CI-фикстур;
 модули 006–009 source-agnostic, реальные данные проходят через те же модули.
 
-Прогресс: **5 / 14** (фундамент готов; 014 линтеры/CI — вне исходной нумерации).
+Прогресс: **11 / 14** (фундамент + M1 готовы; 014 линтеры/CI — вне исходной нумерации).
 
 ```
-Фундамент (стадия 0) — ГОТОВ, все гейты зелёные:
+Фундамент (стадия 0) — ГОТОВ:
 [x] 001 doc skeletons          [x] 004 exact predicates (+exactness tests)
 [x] 002 cmake + test harness   [x] 014 linters + checkers + CI
 [x] 003 integer grid + geom
 
-M1 (аналитика, офлайн):
+M1 (аналитика, офлайн) — ДОСТИГНУТ ✓:
 [x] 005 analytic seabed        [x] 008 DEPARE 10–20 + wall
 [x] 006 coarse contours        [x] 009 render hillshade+overlay
-[x] 007 sparse soundings       [ ] 010 stage-1 gate + invariant  ← M1
+[x] 007 sparse soundings       [x] 010 stage-1 gate + invariant  ← M1 ✓
 
-M2 (реальные публичные данные):
+M2 (реальные публичные данные) — следующее:
 [ ] 011 EMODnet/GEBCO DTM ingest
 [ ] 012 NOAA ENC (S-57) real chart features
 [ ] 013 stage-1 gate on real data + invariant     ← M2
@@ -41,24 +42,23 @@ M2 (реальные публичные данные):
 
 ## Что уже есть
 
-- Docs: `BRIEF.md`, `CLAUDE.md`, `GLOSSARY.md`, `DECISIONS.md`, `TIMELOG.md`, `THIRD_PARTY.md`,
-  `docs/ROADMAP.md`, `docs/DATA_SOURCES.md`, `STATUS.md`.
-- **Код (фундамент):** `src/point.h`, `src/grid.h` (`kGridMax=2^29`), `src/quantizer.{h,cpp}`,
-  `src/predicates.{h,cpp}` (orient2d/inCircle в `__int128`), `src/main.cpp` (бинарь).
-- **Тесты:** свой харнес (`tests/test_harness.h`) + 9 тестов (geometry, predicates exactness) — зелёные.
+- **Гейт M1:** `gates/stage1_sparse_over_truth.png` — разреженный чарт над хиллшейдом правды.
+- **Код пайплайна:** `predicates`/`quantizer`/`grid` (фундамент) + `seabed`, `truth_field`,
+  `contour_extract`, `sounding_sample`, `chart` (Стадия 1). Бинарь: `gen-seabed`, `stage1`.
+- **Рендер:** `tools/render_stage1.py` (Python, только графика).
+- **Тесты:** свой харнес + **23 теста** (predicates exactness, geometry, seabed, contour,
+  sounding, chart round-trip + bounds) — зелёные.
 - **Качество/CI:** `.clang-format`, `.clang-tidy`, `scripts/check.sh`, `.github/workflows/ci.yml`.
-- Бэклог: 5 done в `completed/`, 9 в `new/` (005–013) + `backlog/README.md`.
-- Скилы: `/backlog-review`, `/status-review`, `/commit`.
-- GitHub: `blurman-ai/leadline` (private).
+- Бэклог: 11 done в `completed/`, 3 в `new/` (011–013) + `backlog/README.md`.
+- GitHub: `blurman-ai/leadline` (private); CI зелёный.
 
 ## Блокеры / ожидания
 
-- Нет технических блокеров. Фундамент (001–004, 014) закрыт, гейты зелёные.
-- Следующее — **M1**: задача `005` (аналитическое дно) → 006–010 до гейта Стадии 1.
+- Нет технических блокеров. Фундамент + M1 закрыты, все гейты зелёные.
 - Открытый вопрос: лицензия (`LICENSE` ещё нет; BRIEF §5 хочет пермиссивную MIT/BSD).
-- **Не закоммичено:** фундамент + линтеры/CI в worktree, ждут `/commit`.
+- Реальные данные (M2) тянутся в `data/` (gitignored) скриптами; крошечные фикстуры — в `tests/fixtures/`.
 
 ## Следующий шаг
 
-Взять `001` (или `002`) в `backlog/wip/` и начать. До первого кода пайплайна —
-подтвердить план Стадии 1 с автором.
+**M2** — задача `011` (ingest реального EMODnet/GEBCO DTM) → 012 (NOAA ENC S-57) → 013
+(гейт Стадии 1 на реальных данных). Модули 006–009 переиспользуются (source-agnostic).

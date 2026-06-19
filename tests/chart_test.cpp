@@ -1,6 +1,8 @@
 #include <cstddef>
 
 #include "chart.h"
+#include "grid.h"
+#include "point.h"
 #include "quantizer.h"
 #include "seabed.h"
 #include "test_harness.h"
@@ -40,6 +42,42 @@ LL_TEST(chart_has_contours_soundings_depare_wall)
   CHECK(c.depare.front().zmax == 20.0);
   REQUIRE(c.walls.size() == 1);
   CHECK(c.walls.front().line.size() == 2); // стена = отрезок
+}
+
+namespace
+{
+
+bool withinGrid(const leadline::Point &p)
+{
+  return p.x >= -leadline::kGridMax && p.x <= leadline::kGridMax && p.y >= -leadline::kGridMax &&
+         p.y <= leadline::kGridMax;
+}
+
+} // namespace
+
+// Инвариант: все вершины чарта лежат в рабочем диапазоне сетки (предикаты остаются точными).
+LL_TEST(chart_vertices_within_grid_bounds)
+{
+  const SparseChart c = makeChart();
+  for (const auto &cont : c.contours)
+  {
+    for (const auto &s : cont.segments)
+    {
+      CHECK(withinGrid(s.a));
+      CHECK(withinGrid(s.b));
+    }
+  }
+  for (const auto &s : c.soundings)
+  {
+    CHECK(withinGrid(s.pos));
+  }
+  for (const auto &w : c.walls)
+  {
+    for (const auto &p : w.line)
+    {
+      CHECK(withinGrid(p));
+    }
+  }
 }
 
 // Инвариант originals-preserved: запись -> чтение восстанавливает оригиналы ТОЧНО (zero deviation).
