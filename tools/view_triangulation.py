@@ -84,9 +84,10 @@ def main():
                                name=f"nodes ({len(verts)})"))
 
     fig.update_layout(title=f"{title} — {len(tris)} triangles", template="plotly_white",
+                      dragmode="pan",  # drag = панорама; колесо = зум (см. config ниже)
                       yaxis=dict(scaleanchor="x", scaleratio=1), xaxis_title="x, m", yaxis_title="y, m",
                       legend=dict(orientation="h", yanchor="bottom", y=1.01))
-    fig.write_html(out, include_plotlyjs=True)
+    fig.write_html(out, include_plotlyjs=True, config={"scrollZoom": True, "displaylogo": False})
     print(f"wrote {out}: {len(verts)} nodes, {len(tris)} triangles, {ne} edges")
 
 
