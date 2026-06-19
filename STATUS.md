@@ -7,8 +7,8 @@ _Обновлено: 2026-06-19._
 
 ## Фаза
 
-**M1 ДОСТИГНУТ (гейт Стадии 1 на аналитике) → M2 (реальные данные).** Фундамент + весь
-аналитический путь Стадии 1 собраны и зелёные; первая видимая цель есть.
+**M1 и M2 ДОСТИГНУТЫ → Стадия 2 (CDT).** Весь путь Стадии 1 закрыт на синтетике (M1) и на
+реальных публичных данных (M2 — EMODnet DTM + NOAA ENC S-57). Дальше — триангуляция (CDT).
 
 ## Текущие цели
 
@@ -21,7 +21,7 @@ _Обновлено: 2026-06-19._
 детерминирован, ML тут нет). Аналитика идёт первой как офлайн-детерминированный CI-фикстур;
 модули 006–009 source-agnostic, реальные данные проходят через те же модули.
 
-Прогресс: **11 / 14** (фундамент + M1 готовы; 014 линтеры/CI — вне исходной нумерации).
+Прогресс: **14 / 14** (всё Стадии 1 готово; 014 линтеры/CI — вне исходной нумерации).
 
 ```
 Фундамент (стадия 0) — ГОТОВ:
@@ -34,34 +34,33 @@ M1 (аналитика, офлайн) — ДОСТИГНУТ ✓:
 [x] 006 coarse contours        [x] 009 render hillshade+overlay
 [x] 007 sparse soundings       [x] 010 stage-1 gate + invariant  ← M1 ✓
 
-M2 (реальные публичные данные) — следующее:
+M2 (реальные публичные данные) — ДОСТИГНУТ ✓:
 [x] 011 EMODnet/GEBCO DTM ingest
 [x] 012 NOAA ENC (S-57) real chart features
-[ ] 013 stage-1 gate on real data + invariant     ← M2
+[x] 013 stage-1 gate on real data + invariant     ← M2 ✓
 ```
 
 ## Что уже есть
 
-- **Гейт M1:** `gates/stage1_sparse_over_truth.png` — разреженный чарт над хиллшейдом правды.
-- **Код пайплайна:** `predicates`/`quantizer`/`grid` (фундамент) + `seabed`, `truth_field`,
-  `contour_extract`, `sounding_sample`, `chart` (Стадия 1). Бинарь: `gen-seabed`, `stage1`.
-- **Рендер:** `tools/render_stage1.py` (Python, только графика).
-- **Реальные данные (M2):** `tools/ingest_dtm.py` (rasterio) → реальный EMODnet-тайл проходит
-  тот же пайплайн; фикстура `tests/fixtures/real/trench_80.grid` + `SOURCE.md`.
-- **Тесты:** свой харнес + **24 теста** (incl. real EMODnet ingest round-trip) — зелёные.
+- **Гейты:** `gates/stage1_sparse_over_truth.png` (M1, синтетика), `stage1_real_sparse_over_truth.png`
+  (M2, реальный EMODnet), `real_enc_chart_us5ny1cm.png` (реальные ENC-объекты).
+- **Код пайплайна:** `predicates`/`quantizer`/`grid` + `seabed`, `truth_field`, `contour_extract`,
+  `sounding_sample`, `chart`. Бинарь: `gen-seabed`, `stage1`, `stage1-grid`.
+- **Ingest реальных данных:** `tools/ingest_dtm.py` (EMODnet GeoTIFF, rasterio), `tools/ingest_s57.py`
+  (NOAA ENC S-57, pyogrio+shapely); `tools/chartio.py` + `render_stage1.py`/`render_chart.py`.
+- **Тесты:** свой харнес + **25 тестов** (predicates exactness, geometry, pipeline, real EMODnet
+  и real ENC round-trip) — зелёные.
 - **Качество/CI:** `.clang-format`, `.clang-tidy`, `scripts/check.sh`, `.github/workflows/ci.yml`.
-- Бэклог: 12 done в `completed/`, 2 в `new/` (012–013) + `backlog/README.md`.
-- GitHub: `blurman-ai/leadline` (private); CI зелёный.
+- Фикстуры реальных данных: `tests/fixtures/real/{trench_80.grid, enc_us5ny1cm_sub.chart, SOURCE.md}`.
+- Бэклог: 14 done в `completed/`, `new/` пуст. GitHub: `blurman-ai/leadline` (private).
 
 ## Блокеры / ожидания
 
-- Нет технических блокеров. Фундамент + M1 закрыты, все гейты зелёные.
+- Нет технических блокеров. Стадия 1 закрыта на синтетике и на реальных данных; все гейты зелёные.
 - Открытый вопрос: лицензия (`LICENSE` ещё нет; BRIEF §5 хочет пермиссивную MIT/BSD).
-- Реальные данные (M2) тянутся в `data/` (gitignored) скриптами; крошечные фикстуры — в `tests/fixtures/`.
-- GDAL-предусловие M2 **решено**: `rasterio`/`pyogrio` (GDAL в wheel) поставлены через pip без
-  системной установки; ingest-граница — Python (DECISIONS/THIRD_PARTY).
+- Bulk-данные тянутся в `data/` (gitignored); фикстуры (КБ) — в `tests/fixtures/` (EMODnet attribution / NOAA public domain).
 
 ## Следующий шаг
 
-**M2 продолжение:** `012` (NOAA ENC S-57 → реальные DEPARE/контуры/соундинги через `pyogrio`),
-затем `013` (гейт Стадии 1 на реальных данных + инвариант). EMODnet ingest (011) готов.
+**Стадия 2 — CDT** (BRIEF §6): exact-предикаты (готовы) → constrained Delaunay над
+соундингами+вершинами контуров, break-edges/стены, DCEL; гейт — сырой TIN со стенами.
