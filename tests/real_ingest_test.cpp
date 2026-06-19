@@ -50,3 +50,24 @@ LL_TEST(real_emodnet_grid_runs_pipeline_and_roundtrips)
     CHECK(back.soundings[k].depth == chart.soundings[k].depth); // глубина точно
   }
 }
+
+// Реальный чарт из NOAA ENC (S-57): объекты DEPCNT/SOUNDG/DEPARE читаются нашим C++ и
+// round-trip оригиналов точен (фикстура — крошечный субсет US5NY1CM, New York Harbor).
+LL_TEST(real_enc_s57_chart_reads_and_roundtrips)
+{
+  const SparseChart c = readChart(LEADLINE_FIXTURES_DIR "/real/enc_us5ny1cm_sub.chart");
+  REQUIRE(!c.contours.empty());  // реальные DEPCNT
+  REQUIRE(!c.soundings.empty()); // реальные SOUNDG
+  REQUIRE(!c.depare.empty());    // реальные DEPARE
+
+  writeChart(c, "enc_roundtrip.tmp");
+  const SparseChart back = readChart("enc_roundtrip.tmp");
+  REQUIRE(back.contours.size() == c.contours.size());
+  REQUIRE(back.soundings.size() == c.soundings.size());
+  CHECK(back.depare.size() == c.depare.size());
+  for (std::size_t k = 0; k < c.soundings.size(); ++k)
+  {
+    CHECK(back.soundings[k].pos == c.soundings[k].pos);
+    CHECK(back.soundings[k].depth == c.soundings[k].depth);
+  }
+}

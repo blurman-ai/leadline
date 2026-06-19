@@ -38,3 +38,11 @@ IHO S-57 ed.3.1 (public spec); NOAA ENC (free). GDAL OGR S-57 driver. BRIEF §3�
 
 Семантика объектов — из публичного каталога S-57, не из непубличного источника. Если корректное
 чтение какого-то объекта неясно из публичной спеки — STOP, не реконструировать по памяти.
+
+---
+
+## Результат (выполнено 2026-06-19)
+- **Реализовано:** `tools/ingest_s57.py` (NOAA ENC S-57 → sparse.chart через pyogrio+shapely), `tools/chartio.py` (общий парсер формата), `tools/render_chart.py` (chart-only рендер); `render_stage1.py` переведён на `chartio` (DRY).
+- **Как работает:** читает DEPCNT (контуры, VALDCO), SOUNDG (соундинги, Z), DEPARE (DRVAL1/DRVAL2), SLCONS (причалы→стены, CATSLC 4/5/6); проекция lon/lat→локальный метрический фрейм, квантизация на целочисленную сетку, запись нашего формата. Семантика — из публичного каталога S-57. GDAL/OGR только на ingest-границе.
+- **Проверено:** US5NY1CM (New York Harbor) → 368 контуров, 3464 соундинга, 323 DEPARE, 402 стены; фигура `gates/real_enc_chart_us5ny1cm.png` (виден характерный гребень причалов); C++ тест `real_enc_s57_chart_reads_and_roundtrips` на committed-субсете. 25 тестов зелёные.
+- **Данные:** ENC zip в `data/` (gitignored); крошечный субсет-чарт + `SOURCE.md` (NOAA public domain) закоммичены.

@@ -10,7 +10,8 @@
 | `__int128` | — (компилятор GCC/Clang) | — (расширение компилятора) | точные orient2d/incircle | используется (предикаты) |
 | собственный тест-харнес | — | — (наш код) | юнит-тесты без внешней зависимости | используется (см. DECISIONS) |
 | `rasterio` (+ GDAL в wheel) | BSD / MIT-X11 (permissive) | чтение реального DTM (GeoTIFF) на ingest-границе (Python) | используется (`tools/ingest_dtm.py`, M2) |
-| `pyogrio` (+ GDAL/OGR в wheel) | MIT (permissive) | чтение NOAA ENC (S-57) на ingest-границе | M2 (задача 012) |
+| `pyogrio` (+ GDAL/OGR в wheel) | MIT (permissive) | чтение NOAA ENC (S-57) на ingest-границе | используется (`tools/ingest_s57.py`, M2) |
+| `shapely` | BSD-3 (permissive) | декодирование WKB-геометрии S-57 в ingest-конвертере | используется (`tools/ingest_s57.py`, M2) |
 
 ### Планируется (ещё не введено)
 

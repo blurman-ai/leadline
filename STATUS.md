@@ -36,7 +36,7 @@ M1 (аналитика, офлайн) — ДОСТИГНУТ ✓:
 
 M2 (реальные публичные данные) — следующее:
 [x] 011 EMODnet/GEBCO DTM ingest
-[ ] 012 NOAA ENC (S-57) real chart features
+[x] 012 NOAA ENC (S-57) real chart features
 [ ] 013 stage-1 gate on real data + invariant     ← M2
 ```
 

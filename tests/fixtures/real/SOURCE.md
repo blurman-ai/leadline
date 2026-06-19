@@ -13,3 +13,13 @@ Tiny committed clips of public data for offline real-ingest tests. Bulk tiles li
 - **Date downloaded:** 2026-06-19.
 - **License:** EMODnet Bathymetry — free to use **with attribution**:
   *"EMODnet Bathymetry Consortium (https://emodnet.ec.europa.eu/en/bathymetry)".*
+
+## enc_us5ny1cm_sub.chart
+- **Source:** NOAA ENC cell **US5NY1CM** (New York Harbor), S-57.
+- **Service:** https://www.charts.noaa.gov/ENCs/US5NY1CM.zip
+- **Processing:** `tools/ingest_s57.py` with bbox `Lon(-74.045,-74.02) Lat(40.66,40.685)`, then
+  capped to a tiny subset (3 contours ×≤40 seg, 30 soundings, 2 DEPARE ×≤40 seg) for a small
+  committed fixture. Objects: DEPCNT (contours, VALDCO), SOUNDG (soundings, Z), DEPARE
+  (depth areas, DRVAL1/DRVAL2). Coords projected to a local metric frame, integer-grid.
+- **Date downloaded:** 2026-06-19.
+- **License:** NOAA ENC — **public domain**.
