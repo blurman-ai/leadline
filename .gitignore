@@ -26,3 +26,6 @@ __pycache__/
 
 # Serena tool local state (project cache/memories) — not part of the repo
 .serena/
+
+# Test round-trip scratch files (written by *_test to the run cwd)
+*.tmp
