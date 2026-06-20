@@ -7,16 +7,17 @@ _Обновлено: 2026-06-20._
 
 ## Фаза
 
-**Стадия 2 (CDT + стены + DCEL) — РЕАЛИЗОВАНА; гейт ждёт отсмотра автором.** Весь объём
-Стадии 2 построен и самопроверен: constrained Delaunay, стены как break-edges, своя DCEL,
-гейт-картинки и инвариант-тесты в CI. По правилу гейтов Стадия 3 **не стартует**, пока автор
-не отсмотрит `gates/stage2_cdt_analytic.png`.
+**Стадия 3 (наивная интерполяция + контуринг по TIN) — РЕАЛИЗОВАНА; гейт ждёт автора.**
+Стадия 2 закрыта (гейт отсмотрен автором — «ок принято»). Стадия 3 построена и самопроверена:
+P1-поверхность над CDT, face-marching изобаты, честная глубина узлов стены, гейт-триптих и
+инварианты в CI. По правилу гейтов Стадия 4 **не стартует**, пока автор не отсмотрит
+`gates/stage3_naive_isobaths.png`.
 
-## Текущая цель (Стадия 2) — сделано
+## Текущая цель (Стадия 3) — сделано
 
-Constrained Delaunay над соундингами + вершинами контуров, break-edges/стены, DCEL.
-**Гейт Стадии 2:** сырой TIN, контуры — рёбра сетки, стены подсвечены, «ничего не течёт
-через стену». Собран на аналитике и на реальном ENC.
+Densify изобат между source-контурами наивной (P1-линейной) интерполяцией; нарочно видны
+террасы/изломы (мотивация Стадии 4). **Гейт Стадии 3:** до/после/правда + зум, наив угловат
+против гладкой правды, у стены нет «бычьего глаза».
 
 ```
 Фундамент (стадия 0) — ГОТОВ:
@@ -29,45 +30,45 @@ Constrained Delaunay над соундингами + вершинами конт
 [x] 010 stage-1 gate + invariant  ← M1 ✓
 [x] 011 EMODnet DTM ingest   [x] 012 NOAA ENC (S-57)   [x] 013 stage-1 gate real ← M2 ✓
 
-Стадия 2 — РЕАЛИЗОВАНА (гейт ждёт автора):
-[x] Делоне (Bowyer–Watson) на exact-предикатах (cdt::delaunay)
-[x] 015 constrained-рёбра (Anglada): вставка + дробление + отказ на пересечениях
-[x] 016 адаптер чарт→вход CDT (дедуп вершин, флаг wall)
-[x] 017 своя DCEL (half-edge) с разрывом смежности на стенах (neighborFace через стену = −1)
-[x] 018 команда `cdt` + .tin v2 + рендер гейта  → gates/stage2_cdt_analytic.png, _enc_us5ny1cm.png
-[x] 019 инварианты в CI: constraint-preservation + originals-exact + wall-no-leak + детерминизм
-[ ] ← ГЕЙТ: автор отсматривает картинку (после этого — Стадия 3)
+Стадия 2 — ЗАКРЫТА (гейт отсмотрен автором ✓):
+[x] 015 constrained-рёбра (Anglada)  [x] 016 адаптер чарт→вход CDT  [x] 017 DCEL + wall-барьер
+[x] 018 команда `cdt` + .tin v2 + гейт  [x] 019 инварианты в CI  → gates/stage2_cdt_analytic.png ✓
+
+Стадия 3 — РЕАЛИЗОВАНА (гейт ждёт автора):
+[x] 020 P1-поверхность над CDT (`tin_field`) + честная глубина узлов стены (убит 0-шип)
+[x] 021 face-marching изобаты (`contour_tin`): tie-правило, детерминизм, bracket-консистентность
+[x] 022 команда `densify` + .iso + гейт-триптих  → gates/stage3_naive_isobaths.png
+[ ] ← ГЕЙТ: автор отсматривает картинку (после этого — Стадия 4)
 ```
 
 ## Что уже есть
 
-- **Гейты Стадии 2:** `gates/stage2_cdt_analytic.png` (контуры-рёбра + стена + глубины),
-  `gates/stage2_cdt_enc_us5ny1cm.png` (реальный NOAA ENC). Интерактив (zoom/pan):
-  `data/stage2/view_analytic_cdt.html`, `view_enc_cdt.html`.
+- **Гейт Стадии 3:** `gates/stage3_naive_isobaths.png` (до/после/правда + зум: наив угловат
+  террасами против гладкой правды, у стены нет «бычьего глаза»). Гейты Стадии 2:
+  `gates/stage2_cdt_analytic.png`, `_enc_us5ny1cm.png`.
 - **Код пайплайна:** `predicates`/`quantizer`/`grid` + `seabed`, `truth_field`, `contour_extract`,
-  `sounding_sample`, `chart`, `cdt` (Делоне + **constrained Delaunay**), **`cdt_input`** (адаптер
-  чарта), **`dcel`** (half-edge + wall-барьер). Бинарь: `gen-seabed`, `stage1`, `stage1-grid`,
-  `triangulate`, **`cdt`**.
-- **Рендер:** `tools/render_tin.py` (PNG-гейт), `tools/view_triangulation.py` (plotly, .tin v2:
-  контуры синие, стены чёрные, узлы по глубине) + Stage-1 рендеры/ingest.
-- **Тесты (41):** добавлены `cdt_test` (constrained + split + crossing-guard + детерминизм),
-  `cdt_input_test`, `dcel_test`, `stage2_invariants_test`. Все зелёные, `scripts/check.sh` чист.
+  `sounding_sample`, `chart`, `cdt` (Делоне + constrained), `cdt_input` (адаптер + честная глубина
+  стен), `dcel` (half-edge + wall-барьер), **`tin_field`** (P1-поверхность), **`contour_tin`**
+  (face-marching). Бинарь: `gen-seabed`, `stage1`, `stage1-grid`, `triangulate`, `cdt`, **`densify`**.
+- **Рендер:** `tools/render_stage3.py` (триптих-гейт), `render_tin.py`, `view_triangulation.py`
+  (plotly .tin v2) + Stage-1 рендеры/ingest.
+- **Тесты (51):** + `cdt_input` (dedup/wall), `dcel`, `stage2_invariants`, `wall_depth` (зубы),
+  `tin_field`, `contour_tin` (ручные кейсы), `stage3_bracket`. Зелёные, `scripts/check.sh` чист.
 - **Качество/CI:** `.clang-format`, `.clang-tidy`, `scripts/check.sh`, `.github/workflows/ci.yml`.
 - **Лицензия:** `LICENSE` — MIT.
 - Фикстуры реальных данных: `tests/fixtures/real/{trench_80.grid, enc_us5ny1cm_sub.chart, SOURCE.md}`.
-- Бэклог: задачи 015–019 в `completed/`. GitHub: `blurman-ai/leadline` (private).
+- Бэклог: задачи 015–022 в `completed/`. GitHub: `blurman-ai/leadline` (private).
 
 ## Блокеры / ожидания
 
-- **Гейт Стадии 2 ждёт автора** — это единственное, что отделяет от Стадии 3 (правило гейтов).
-- Технических блокеров нет; `scripts/check.sh` зелёный, CI зелёный.
-- Известное ограничение (не блокер): вставка ограничений перестраивает смежность за O(C·T) —
-  достаточно для размеров гейта; оптимизация — future work, если профиль покажет.
-- Пересекающиеся ограничения (стена×контур) пока **отвергаются** (v1: один чарт без
-  edge–edge, BRIEF §8) — в текущих чартах их нет.
+- **Гейт Стадии 3 ждёт автора** — единственное, что отделяет от Стадии 4 (правило гейтов).
+- Технических блокеров нет; `scripts/check.sh` зелёный.
+- Честные ограничения (не блокеры, отложены): стена с одним z НЕ передаёт двусторонний скачок
+  (z-дубль → Стадия 4); полный географический bracket требует полигонизации (отложен); CDT
+  перестраивает смежность за O(C·T) (хватает для гейта).
 
 ## Следующий шаг
 
-**Автор отсматривает `gates/stage2_cdt_analytic.png`** (контуры стали рёбрами сетки, стена —
-break-edge, через неё ничего не сшито). После «ок» — Стадия 3: линейная/Coons интерполяция на
-гранях + контуринг по TIN (densify изобат между контурами).
+**Автор отсматривает `gates/stage3_naive_isobaths.png`** (наив угловат против гладкой правды —
+нарочно). После «ок» — Стадия 4: геоморфология над TIN (slope/flow/curvature, thalwegs,
+анизотропная интерполяция, поле confidence) — там наив должен быть побит.
