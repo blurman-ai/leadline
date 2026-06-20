@@ -1,10 +1,12 @@
 #include "export/viewer_data.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 
 #include "dcel.h"
 #include "geomorph/confidence.h"
+#include "geomorph/slope.h"
 #include "interpolate/aniso_estimator.h"
 #include "interpolate/sample.h"
 
@@ -13,6 +15,8 @@ namespace leadline
 
 namespace
 {
+
+constexpr double kPi = 3.14159265358979323846;
 
 struct RefineCtx
 {
@@ -53,6 +57,21 @@ void emitSubTris(int k, const std::vector<int> &id, ViewerData &data)
   }
 }
 
+// Наклон (мировой угол) и compass-экспозиция базовой грани f, продублированные на каждый её
+// под-треугольник [fromTri, end). faceSlope даёт градиент в grid-единицах — домножаем на scale
+// (сетки-на-метр) для мирового угла, иначе slope ≈0 везде; aspect масштаб-инвариантен.
+void emitFaceSlope(const RefineCtx &c, int f, std::size_t fromTri, ViewerData &data)
+{
+  const FaceSlope fs = faceSlope(c.mesh.tin, f);
+  const double worldGrad = std::sqrt(fs.dzdx * fs.dzdx + fs.dzdy * fs.dzdy) * c.mesh.quant.scale();
+  const double slopeDeg = std::atan(worldGrad) * 180.0 / kPi;
+  for (std::size_t s = fromTri; s < data.tris.size(); ++s)
+  {
+    data.triSlopeDeg.push_back(slopeDeg);
+    data.triAspectDeg.push_back(fs.aspect);
+  }
+}
+
 // Разбить грань f на k×k под-треугольников; вершины/треугольники дописываются в data.
 void appendFace(const RefineCtx &c, int f, ViewerData &data)
 {
@@ -73,7 +92,9 @@ void appendFace(const RefineCtx &c, int f, ViewerData &data)
       data.surface.push_back(latticeVertex(c, f, corner, {1.0 - l1 - l2, l1, l2}));
     }
   }
+  const std::size_t before = data.tris.size();
   emitSubTris(k, id, data);
+  emitFaceSlope(c, f, before, data);
 }
 
 void collectEdges(const Stage4Mesh &mesh, ViewerData &data)

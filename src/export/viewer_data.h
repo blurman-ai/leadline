@@ -51,12 +51,14 @@ using ViewerPt = std::array<double, 2>;
 // визуализация: сериализуется в VTK (050) и JSON (051), геометрию не реконструирует.
 struct ViewerData
 {
-  std::vector<ViewerVertex> surface;        // вершины рефайнутого меша
-  std::vector<std::array<int, 3>> tris;     // треугольники (индексы в surface)
-  std::vector<ViewerPt> tinNodes;           // узлы базовой CDT (мир)
-  std::vector<double> tinNodeZ;             // глубина узла CDT (= z_naive == z_geomorph там)
-  std::vector<ViewerEdge> edges;            // рёбра базовой CDT с типом
-  std::vector<ViewerSeg> contours;          // изобаты-источники
+  std::vector<ViewerVertex> surface;    // вершины рефайнутого меша
+  std::vector<std::array<int, 3>> tris; // треугольники (индексы в surface)
+  std::vector<double> triSlopeDeg;  // наклон базовой грани (град), параллельно tris
+  std::vector<double> triAspectDeg; // compass-экспозиция базовой грани [0,360); -1=flat
+  std::vector<ViewerPt> tinNodes;   // узлы базовой CDT (мир)
+  std::vector<double> tinNodeZ;     // глубина узла CDT (= z_naive == z_geomorph там)
+  std::vector<ViewerEdge> edges;    // рёбра базовой CDT с типом
+  std::vector<ViewerSeg> contours;  // изобаты-источники
   std::vector<ViewerSounding> soundings;    // соундинги-источники
   std::vector<std::vector<ViewerPt>> walls; // стены как полилинии
   GridSpec truthSpec;                       // даунсемпленная сетка truth

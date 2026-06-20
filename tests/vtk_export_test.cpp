@@ -111,3 +111,23 @@ LL_TEST(vtk_counts_and_determinism)
   CHECK(readFile("./tin_surface.vtk") == surf1);
   CHECK(readFile("./sparse.vtk") == sparse1);
 }
+
+// Per-face slope/aspect едут как CELL_DATA параллельно tris; aspect — compass [0,360) или -1 (flat),
+// slope — неотрицательный угол. Это слой-вход для 054/025 и его видимость во вьювере (024 / 053-1).
+LL_TEST(vtk_surface_slope_aspect_cell_data)
+{
+  const ViewerData d = smallData();
+  REQUIRE(d.triSlopeDeg.size() == d.tris.size());
+  REQUIRE(d.triAspectDeg.size() == d.tris.size());
+  for (std::size_t i = 0; i < d.tris.size(); ++i)
+  {
+    CHECK(d.triSlopeDeg[i] >= 0.0);
+    const double a = d.triAspectDeg[i];
+    CHECK(a == -1.0 || (a >= 0.0 && a < 360.0));
+  }
+  writeVtkBundle(d, ".");
+  const std::string surf = readFile("./tin_surface.vtk");
+  CHECK(surf.find("SCALARS slope_deg double") != std::string::npos);
+  CHECK(surf.find("SCALARS aspect_deg double") != std::string::npos);
+  CHECK(headerCount(surf, "CELL_DATA") == static_cast<long>(d.tris.size()));
+}
