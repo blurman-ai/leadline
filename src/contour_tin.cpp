@@ -1,0 +1,101 @@
+#include "contour_tin.h"
+
+#include <array>
+#include <cassert>
+#include <cstddef>
+
+#include "predicates.h"
+
+namespace leadline
+{
+
+namespace
+{
+
+struct Crossing
+{
+  double x;
+  double y;
+};
+
+bool sameXy(const Crossing &a, const Crossing &b) { return a.x == b.x && a.y == b.y; }
+
+// Конец ребра: индекс вершины + её глубина.
+struct EdgeEnd
+{
+  int idx;
+  double z;
+};
+
+// Точка пересечения уровня с ребром (a,b). Деление канонизируется lo->hi по индексу вершины,
+// чтобы общее ребро двух граней давало байт-идентичную точку (детерминизм).
+Crossing edgeCrossing(const std::vector<Point> &v, EdgeEnd a, EdgeEnd b, double level)
+{
+  const EdgeEnd lo = (a.idx <= b.idx) ? a : b;
+  const EdgeEnd hi = (a.idx <= b.idx) ? b : a;
+  const double t = (level - lo.z) / (hi.z - lo.z);
+  const Point &pl = v[static_cast<std::size_t>(lo.idx)];
+  const Point &ph = v[static_cast<std::size_t>(hi.idx)];
+  return Crossing{static_cast<double>(pl.x) + t * static_cast<double>(ph.x - pl.x),
+                  static_cast<double>(pl.y) + t * static_cast<double>(ph.y - pl.y)};
+}
+
+// Пересечения уровня с рёбрами грани. Tie-правило z>=level = "above"; straddle на строго
+// разных сторонах -> деления на ноль нет. Возвращает число пересечений (0 или 2).
+int faceCrossings(const std::vector<Point> &v, const std::array<int, 3> &idx, const std::array<double, 3> &z,
+                  double level, std::array<Crossing, 2> &out)
+{
+  int n = 0;
+  for (int k = 0; k < 3; ++k)
+  {
+    const EdgeEnd a{idx[static_cast<std::size_t>(k)], z[static_cast<std::size_t>(k)]};
+    const EdgeEnd b{idx[static_cast<std::size_t>((k + 1) % 3)], z[static_cast<std::size_t>((k + 1) % 3)]};
+    if ((a.z < level) == (b.z < level))
+    {
+      continue; // одна сторона -> не straddle
+    }
+    if (n < 2)
+    {
+      out[static_cast<std::size_t>(n)] = edgeCrossing(v, a, b, level);
+    }
+    ++n;
+  }
+  return n;
+}
+
+} // namespace
+
+IsoLevel contourLevel(const TinField &tin, double level)
+{
+  IsoLevel out;
+  out.level = level;
+  const std::vector<Point> &v = tin.ct.mesh.vertices;
+  const std::vector<Triangle> &tris = tin.ct.mesh.triangles;
+  for (int f = 0; f < static_cast<int>(tris.size()); ++f)
+  {
+    const Triangle &t = tris[static_cast<std::size_t>(f)];
+    assert(orient2d(v[static_cast<std::size_t>(t.a)], v[static_cast<std::size_t>(t.b)],
+                    v[static_cast<std::size_t>(t.c)]) != 0); // trip-wire: zero-plan-area face
+    const std::array<double, 3> z = faceDepths(tin, f);
+    const std::array<int, 3> idx = {t.a, t.b, t.c};
+    std::array<Crossing, 2> pts{};
+    if (faceCrossings(v, idx, z, level, pts) == 2 && !sameXy(pts[0], pts[1]))
+    {
+      out.segs.push_back(IsoSeg{pts[0].x, pts[0].y, pts[1].x, pts[1].y, f});
+    }
+  }
+  return out;
+}
+
+std::vector<IsoLevel> contourLevels(const TinField &tin, const std::vector<double> &levels)
+{
+  std::vector<IsoLevel> out;
+  out.reserve(levels.size());
+  for (const double level : levels)
+  {
+    out.push_back(contourLevel(tin, level));
+  }
+  return out;
+}
+
+} // namespace leadline
