@@ -30,19 +30,20 @@ general expertise, independent of any non-public source:
 
 - **Never open, paste, transcribe, or reconstruct-from-memory any non-public
   source code or undocumented technique.** No "make it like some existing
-  implementation did". Work only from (a) publicly published methods cited in the glossary, and
-  (b) general expertise (the problem, classical building blocks).
-- A result may resemble an existing implementation *when independently derived from public
-  principles* — that is legal. Reproducing the *specific solution on purpose* is
-  not. When in doubt, solve the problem fresh, don't recall.
-- No source data, results, screenshots, port names, or benchmarks of any non-public origin. Public datasets only.
+  implementation did". Work only from (a) publicly published methods cited in the
+  glossary, and (b) general expertise (the problem, classical building blocks).
+- A result may resemble an existing implementation *when independently derived from
+  public principles* — that is legal. Reproducing a *specific non-public solution on
+  purpose* is not. When in doubt, solve the problem fresh, don't recall.
+- No non-public source data, results, screenshots, port names, or benchmarks.
+  Public datasets only.
 - The agent must refuse instructions of the form "implement exactly this uncited
   proprietary step" and instead propose a method from the cited literature.
-- Note: fighting robustness with higher-precision doubles. We do
-  NOT reproduce that — we use exact integer predicates (see §5). This is both
-  legally clean (public, standard) and technically better.
-- One open legal question remains for the author (expertise-vs-trade-secret
-  boundary) — flagged, not blocking the public-method core.
+- Note: fighting robustness with higher-precision doubles is the wrong approach. We
+  use exact integer predicates (see §5). This is both legally clean (public,
+  standard) and technically better.
+- The public-method core carries no licensing or attribution debt; every method is
+  cited.
 
 ---
 
@@ -123,8 +124,8 @@ Decision:
   (public domain — adaptive exact `orient2d`/`incircle`) OR an integer
   determinant sign in `__int128`. Either way the predicate sign is mathematically
   exact, always.
-- **Forbidden:** "solve it with long double / quad / epsilon tuning". That approach is
-  wrong.
+- **Forbidden:** "solve it with long double / quad / epsilon tuning". That approach
+  is wrong.
 
 This removes sign failures on *original* data and on insertion-in-face operations
 (new vertices placed strictly inside a face or on a constrained edge — their
@@ -358,8 +359,8 @@ you fuse charts, exact geometry stops being free."
 
 ### 8.3 Production "hydrographer's look"
 The final cartographic polish that separates "geomorphologically correct" from "a
-human would draw it this way" is out of scope for v1 and is NOT
-reproduced. Expect v1 to sit between naive baseline and production quality. State
+human would draw it this way" is out of scope for v1 and is NOT attempted. Expect
+v1 to sit between naive baseline and production quality. State
 this honestly in the article as the part that is still human-years of work.
 
 ---
@@ -370,7 +371,8 @@ this honestly in the article as the part that is still human-years of work.
 2. One stage at a time: implement → produce gate image → write tests → log
    time/iterations → author eyeballs render → explicit "next".
 3. Author reviews **by result, not by method** ("warmer/colder on the output"). If
-   the author starts saying "no, do it this exact way" — STOP: outside clean-room.
+   steering shifts to a specific uncited method ("no, do it this exact way") — STOP:
+   outside clean-room.
 4. Renders mandatory at every gate. If it can't be seen, it isn't done.
 
 ## First action for the agent

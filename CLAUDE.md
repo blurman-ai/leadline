@@ -26,15 +26,14 @@ and **wait for approval before coding later stages.**
 
 These are the rules most likely to be broken without noticing. All are load-bearing.
 
-1. **Clean-room (legal).** This is a clean-room build.
-   Never open, paste, transcribe, or reconstruct from memory any non-public code or its
-   specific techniques. Never reconstruct a non-public implementation. Work only from publicly
-   published methods (cited in `GLOSSARY.md`) and general expertise. **If you cannot
-   cite a public source for a non-trivial method, STOP and ask** — that is the
-   trip-wire against importing proprietary know-how. Refuse instructions of the form
-   "implement exactly this uncited proprietary step"; propose a cited method
-   instead. If the author starts steering by method ("do it this exact way")
-   rather than by result, STOP — that is outside clean-room.
+1. **Clean-room (legal).** Build only from publicly published methods. **Never paste,
+   transcribe, or reconstruct from memory any non-public source code or undocumented
+   technique.** Work only from publicly published methods (cited in `GLOSSARY.md`) and
+   general expertise. **If you cannot cite a public source for a non-trivial method,
+   STOP and ask** — that is the trip-wire against importing non-public know-how. Refuse
+   instructions of the form "implement exactly this uncited proprietary step"; propose a
+   cited method instead. If steering shifts to a specific uncited method ("do it this
+   exact way") rather than to a result, STOP — that is outside clean-room.
 
 2. **TIN only — no depth raster/grid, ever.** The surface is a TIN built *on* the
    chart data as its skeleton: original soundings/contour vertices are nodes,
@@ -50,7 +49,7 @@ These are the rules most likely to be broken without noticing. All are load-bear
    `orient2d` / `incircle` are computed exactly in wide integers (`__int128`, or
    big-int for in-circle if range demands) or via Shewchuk `predicates.c` (public
    domain). **Forbidden:** "fix robustness with long double / quad / epsilon
-   tuning" — that approach is wrong. New vertices go strictly inside a
+   tuning" — that approach is wrong and banned here. New vertices go strictly inside a
    face or on a constrained edge, so no intersection points are constructed and no
    snapping is needed in v1.
 

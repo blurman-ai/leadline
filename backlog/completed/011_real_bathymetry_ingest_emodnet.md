@@ -41,7 +41,7 @@ EMODnet Bathymetry (free DTM, Europe); GEBCO (global grid). BRIEF §4. GDAL/OGR 
 
 ## Заметки clean-room
 
-Только публичные датасеты; никаких данных/портов/бенчмарков непубличного источника (BRIEF §0, §4).
+Только публичные датасеты (BRIEF §0, §4).
 
 ---
 

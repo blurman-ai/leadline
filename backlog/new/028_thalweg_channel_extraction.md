@@ -54,6 +54,6 @@
 - Все методы публичные, рецензируемые, широко переизложены в open-source (GRASS, WhiteboxTools, TopoToolbox). Pit/saddle классификация, слоуплайны по граням, D8-LTD — стандарт.
 - **TIN-only соблюдён:** критические точки и трассировка — обходом half-edge / per-face aspect, без растра как первичной структуры (растровый DTM — только held-out правда в 030).
 - **Новые узлы — строго внутри граней / на constrained-рёбрах**, проверено exact `orient2d`; исходные соундинги/контуры immutable (ZERO tolerance). Никаких сконструированных пересечений в v1.
-- **Trip-wire:** ни один шаг не обосновывать из непубличных источников — каждый трассируется к цитате выше. Конкретная эвристика confidence-веса/Steiner на трассе **без источника → STOP, needs-citation**, не выдумывать. Депрессии: растровый depression-filling запрещён (правит чарт) → spilling-saddle на уровне топологии. Историчные Cayley 1859 / Maxwell 1870 целиком не прочитаны (содержание через Pike/Evans/Hengl 2009) — не цитировать verbatim.
+- **Trip-wire:** каждый шаг трассируется к цитате выше. Конкретная эвристика confidence-веса/Steiner на трассе **без источника → STOP, needs-citation**, не выдумывать. Депрессии: растровый depression-filling запрещён (правит чарт) → spilling-saddle на уровне топологии. Историчные Cayley 1859 / Maxwell 1870 целиком не прочитаны (содержание через Pike/Evans/Hengl 2009) — не цитировать verbatim.
 
 Файл готов: `/home/localadm/projects/leadline/backlog/new/028-thalweg-network-extraction.md` (предложенное имя; содержимое — выше).
