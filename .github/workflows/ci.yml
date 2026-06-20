@@ -148,3 +148,36 @@ jobs:
             clang-tidy-report.txt
           retention-days: 14
           if-no-files-found: warn
+
+  coverage:
+    name: Coverage gate (lcov, src/ only)
+    runs-on: ubuntu-24.04
+    # Параллельно build / static-analysis. Зеркалит локальный scripts/check_coverage.sh.
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Install coverage tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build cmake g++-13 lcov
+
+      # ubuntu-24.04 ставит lcov 2.x (строже 1.13) и требует gcov той же версии, что компилятор.
+      # GCOV_TOOL/LCOV_IGNORE — хуки в scripts/check_coverage.sh, локально (lcov 1.13) пустые.
+      - name: Run coverage gate
+        env:
+          CC: gcc-13
+          CXX: g++-13
+          GCOV_TOOL: gcov-13
+          LCOV_IGNORE: mismatch,unused,empty,negative,inconsistent,format,range,gcov,source
+        run: ./scripts/check_coverage.sh
+
+      - name: Upload HTML coverage report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-html
+          path: build/coverage/coverage_html
+          retention-days: 14
+          if-no-files-found: warn

@@ -17,6 +17,18 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 add_compile_options(-Wall -Wextra)
 
+# Coverage instrumentation — GCC/Clang only, off by default. Driven by scripts/check_coverage.sh,
+# which configures a dedicated build/coverage tree (never the normal Debug build). -O0 -fno-inline
+# keep gcov line/branch data faithful. See archcheck scripts/check_coverage.sh for the gate.
+option(LEADLINE_ENABLE_COVERAGE "Build with gcov/lcov coverage instrumentation (GCC/Clang only)" OFF)
+if(LEADLINE_ENABLE_COVERAGE)
+  if(NOT CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
+    message(FATAL_ERROR "LEADLINE_ENABLE_COVERAGE requires GCC or Clang")
+  endif()
+  add_compile_options(--coverage -O0 -fno-inline)
+  add_link_options(--coverage)
+endif()
+
 # --- core library ---------------------------------------------------------
 add_library(leadline_core
   src/quantizer.cpp
