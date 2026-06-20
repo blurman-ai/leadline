@@ -67,11 +67,18 @@ LL_TEST(aniso_originals_exact)
   }
 }
 
-// Bracket: оценка в любой точке грани зажата в [min,max] угловых глубин; и оператор НЕ no-op
-// (где-то отличается от наивной P1 — иначе геоморфология ничего не даёт).
-LL_TEST(aniso_bracket_and_changes_surface)
+// Оценка остаётся в диапазоне глубин чарта (kRing-кламп позволяет каналу углубляться сверх
+// углов грани, но не экстраполировать за данные) и оператор НЕ no-op (где-то ≠ наивной P1).
+LL_TEST(aniso_in_chart_range_and_changes_surface)
 {
   const Mesh m = analyticMesh();
+  double lo = m.tin.depth[0];
+  double hi = m.tin.depth[0];
+  for (const double d : m.tin.depth)
+  {
+    lo = std::min(lo, d);
+    hi = std::max(hi, d);
+  }
   const auto &tris = m.tin.ct.mesh.triangles;
   int violations = 0;
   int diffs = 0;
@@ -83,11 +90,6 @@ LL_TEST(aniso_bracket_and_changes_surface)
     {
       continue;
     }
-    const Triangle &t = tris[static_cast<std::size_t>(loc)];
-    const double lo = std::min({m.tin.depth[static_cast<std::size_t>(t.a)], m.tin.depth[static_cast<std::size_t>(t.b)],
-                                m.tin.depth[static_cast<std::size_t>(t.c)]});
-    const double hi = std::max({m.tin.depth[static_cast<std::size_t>(t.a)], m.tin.depth[static_cast<std::size_t>(t.b)],
-                                m.tin.depth[static_cast<std::size_t>(t.c)]});
     const double a = anisoEstimateAt(m.tin, m.dcel, m.af, loc, q);
     if (a < lo - 1e-9 || a > hi + 1e-9)
     {
@@ -98,7 +100,7 @@ LL_TEST(aniso_bracket_and_changes_surface)
       ++diffs;
     }
   }
-  CHECK(violations == 0); // bracket держится по построению (кламп)
+  CHECK(violations == 0); // в пределах диапазона глубин чарта
   CHECK(diffs > 0);       // steered-поверхность реально отличается от наивной
 }
 
