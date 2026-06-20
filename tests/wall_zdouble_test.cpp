@@ -6,6 +6,7 @@
 #include "chart.h"
 #include "dcel.h"
 #include "geomorph/wall_zdouble.h"
+#include "interpolate/sample.h"
 #include "quantizer.h"
 #include "seabed.h"
 #include "test_harness.h"
@@ -21,6 +22,7 @@ struct Mesh
 {
   TinField tin;
   Dcel dcel;
+  Quantizer quant;
 };
 
 // Плотная стена вдоль x=wallX внутри диапазона y шага: даёт узлы-стены в ЧИСТОЙ середине разрыва
@@ -56,7 +58,7 @@ Mesh analyticMesh(bool withWall)
   resolveWallNodeDepth(buildDcel(ct), in);
   TinField tin = buildTinField(ct, in.depth);
   Dcel d = buildDcel(tin.ct);
-  return Mesh{std::move(tin), std::move(d)};
+  return Mesh{std::move(tin), std::move(d), quant};
 }
 
 } // namespace
@@ -97,6 +99,46 @@ LL_TEST(wall_zdouble_no_walls_no_doubling)
 {
   const Mesh m = analyticMesh(false);
   CHECK(wallSideDepths(m.dcel, m.tin).empty());
+}
+
+// Шаг 2: поверхность ДЕРЖИТ глубину до стены и рвётся поперёк. Сторона-зависимая P1-оценка поперёк
+// стены даёт скачок ~wallStep (вода глубже тыла), много больше, чем смазанный наив (одно-z у стены).
+LL_TEST(wall_zdouble_holds_depth_to_wall)
+{
+  const SeabedParams p;
+  const Mesh m = analyticMesh(true);
+  const WallField wf = buildWallField(m.dcel, m.tin);
+  const double y = 0.5 * (p.wallY0 + p.wallY1); // середина стены — чистый разрыв
+  const Point qW = m.quant.toGrid(p.wallX - 2.0, y);
+  const Point qE = m.quant.toGrid(p.wallX + 2.0, y);
+  const int fW = locateFace(m.dcel, qW, 0);
+  const int fE = locateFace(m.dcel, qE, 0);
+  REQUIRE(fW >= 0 && fE >= 0);
+  const double wallJump = wallBaryDepth(m.tin, wf, fW, qW) - wallBaryDepth(m.tin, wf, fE, qE);
+  const double naiveJump = baryDepth(m.tin, fW, qW) - baryDepth(m.tin, fE, qE);
+  std::fprintf(stderr, "  hold-to-wall: wallJump=%.2f naiveJump=%.2f\n", wallJump, naiveJump);
+  CHECK(wallJump > 4.0);             // вода держит глубину до стены (~wallStep)
+  CHECK(wallJump > naiveJump + 1.0); // z-дубль резче наива (не течёт через стену)
+}
+
+// Originals-exact: в НЕ-стенных углах любой грани оценка == исходная глубина узла (соундинги целы).
+LL_TEST(wall_zdouble_originals_exact)
+{
+  const Mesh m = analyticMesh(true);
+  const WallField wf = buildWallField(m.dcel, m.tin);
+  for (int f = 0; f < static_cast<int>(m.tin.ct.mesh.triangles.size()); ++f)
+  {
+    const Triangle &t = m.tin.ct.mesh.triangles[static_cast<std::size_t>(f)];
+    for (const int corner : {t.a, t.b, t.c})
+    {
+      if (wf.ref[static_cast<std::size_t>(corner)] >= 0)
+      {
+        continue; // узел-стена — подставляется, не original
+      }
+      const double z = wallBaryDepth(m.tin, wf, f, m.tin.ct.mesh.vertices[static_cast<std::size_t>(corner)]);
+      CHECK(std::fabs(z - m.tin.depth[static_cast<std::size_t>(corner)]) < 1e-6);
+    }
+  }
 }
 
 // Детерминизм: один вход -> один результат (тот же размер, те же значения).

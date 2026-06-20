@@ -26,6 +26,12 @@ std::int64_t sqDist(const Point &a, const Point &b)
   return dx * dx + dy * dy;
 }
 
+// Знаковая удвоенная площадь (a,b,c), точно в __int128 — веса P1 (как в sample.cpp).
+__int128 det2(const Point &a, const Point &b, const Point &c)
+{
+  return static_cast<__int128>(b.x - a.x) * (c.y - a.y) - static_cast<__int128>(b.y - a.y) * (c.x - a.x);
+}
+
 // Узлы, инцидентные хотя бы одному wall-полуребру (origin или dest).
 std::vector<bool> markWallNodes(const Dcel &dcel)
 {
@@ -126,6 +132,71 @@ std::vector<WallSideDepth> wallSideDepths(const Dcel &dcel, const TinField &tin)
     }
   }
   return out;
+}
+
+WallField buildWallField(const Dcel &dcel, const TinField &tin)
+{
+  const std::vector<bool> isWall = markWallNodes(dcel);
+  const std::size_t n = dcel.vertices.size();
+  WallField wf;
+  wf.ref.assign(n, -1);
+  wf.posZ.assign(n, 0.0);
+  wf.negZ.assign(n, 0.0);
+  for (int v = 0; v < static_cast<int>(n); ++v)
+  {
+    if (!isWall[static_cast<std::size_t>(v)])
+    {
+      continue;
+    }
+    const int u = wallRefNeighbor(dcel, v);
+    const SidePair s = (u >= 0) ? nearestPerSide(dcel, isWall, v, u) : SidePair{};
+    if (s.pos < 0 || s.neg < 0)
+    {
+      continue; // нерешённый -> ref остаётся -1 (фолбэк на наив)
+    }
+    wf.ref[static_cast<std::size_t>(v)] = u;
+    wf.posZ[static_cast<std::size_t>(v)] = tin.depth[static_cast<std::size_t>(s.pos)];
+    wf.negZ[static_cast<std::size_t>(v)] = tin.depth[static_cast<std::size_t>(s.neg)];
+  }
+  return wf;
+}
+
+namespace
+{
+
+// z угла corner грани с центроидом cen: у узла-стены подставить posZ/negZ по геом. стороне (узел->ref).
+double cornerZ(const TinField &tin, const WallField &wf, int corner, const Point &cen)
+{
+  if (wf.ref[static_cast<std::size_t>(corner)] < 0)
+  {
+    return tin.depth[static_cast<std::size_t>(corner)];
+  }
+  const std::vector<Point> &v = tin.ct.mesh.vertices;
+  const int side = orient2d(v[static_cast<std::size_t>(corner)],
+                            v[static_cast<std::size_t>(wf.ref[static_cast<std::size_t>(corner)])], cen);
+  if (side == 0)
+  {
+    return tin.depth[static_cast<std::size_t>(corner)];
+  }
+  return side > 0 ? wf.posZ[static_cast<std::size_t>(corner)] : wf.negZ[static_cast<std::size_t>(corner)];
+}
+
+} // namespace
+
+double wallBaryDepth(const TinField &tin, const WallField &wf, int face, Point q)
+{
+  const std::vector<Point> &v = tin.ct.mesh.vertices;
+  const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
+  const Point &a = v[static_cast<std::size_t>(t.a)];
+  const Point &b = v[static_cast<std::size_t>(t.b)];
+  const Point &c = v[static_cast<std::size_t>(t.c)];
+  const Point cen{(a.x + b.x + c.x) / 3, (a.y + b.y + c.y) / 3};
+  const double za = cornerZ(tin, wf, t.a, cen);
+  const double zb = cornerZ(tin, wf, t.b, cen);
+  const double zc = cornerZ(tin, wf, t.c, cen);
+  return (static_cast<double>(det2(q, b, c)) * za + static_cast<double>(det2(a, q, c)) * zb +
+          static_cast<double>(det2(a, b, q)) * zc) /
+         static_cast<double>(det2(a, b, c));
 }
 
 } // namespace leadline
