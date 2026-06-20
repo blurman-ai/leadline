@@ -14,6 +14,8 @@
 | `shapely` | BSD-3 (permissive) | декодирование WKB-геометрии S-57 в ingest-конвертере | используется (`tools/ingest_s57.py`, M2) |
 | `numpy` + `matplotlib` | BSD / PSF-style (permissive) | рендер гейтов (Python, только графика) | используется (`tools/render_*.py`) |
 | `plotly` | MIT (permissive) | интерактивный (zoom/pan) просмотр TIN → self-contained HTML | используется (`tools/view_triangulation.py`) |
+| `three.js` r160 | MIT (permissive) | 3D-сцена интерактивного вьювера (`/view`) | используется (вендорен `tools/viewer/vendor/three.module.js`, задача 052) |
+| `three.js` OrbitControls r160 | MIT (permissive) | орбита/зум мышкой во вьювере | используется (вендорен `tools/viewer/vendor/OrbitControls.js`, задача 052) |
 
 ### Планируется (ещё не введено)
 

@@ -15,12 +15,15 @@
 #include "chart.h"
 #include "contour_tin.h"
 #include "dcel.h"
+#include "export/viewer_json.h"
+#include "export/vtk_export.h"
 #include "geomorph/confidence.h"
 #include "interpolate/aniso_estimator.h"
 #include "interpolate/sample.h"
 #include "point.h"
 #include "quantizer.h"
 #include "seabed.h"
+#include "stage4.h"
 #include "tin_field.h"
 #include "truth_field.h"
 #include "validate/error_metrics.h"
@@ -42,6 +45,8 @@ void printHelp()
   std::printf("  leadline cdt <chart> <out.tin>          constrained Delaunay TIN (contours+walls)\n");
   std::printf("  leadline densify <chart> <out.iso> [m]   naive dense isobaths over the TIN (Stage 3)\n");
   std::printf("  leadline stage4 <outdir>                naive/geomorph/confidence grids + RMSE (Stage 4)\n");
+  std::printf("  leadline vtk-export <outdir>            ParaView .vtk bundle (surface/edges/truth/sparse)\n");
+  std::printf("  leadline viewer-export <outdir>         three.js viewer_data.js + section golden\n");
 }
 
 // Текстовый TIN: вершины с глубиной + треугольники + constrained-рёбра (wall=0/1). Глубина и
@@ -194,29 +199,8 @@ int cmdDensify(int argc, char **argv)
   return 0;
 }
 
-struct Stage4Mesh
-{
-  leadline::TinField tin;
-  leadline::Dcel dcel;
-  leadline::AnisoField af;
-  leadline::Quantizer quant;
-};
-
-Stage4Mesh buildStage4Mesh(const leadline::TruthField &truth)
-{
-  const leadline::Quantizer quant(1000.0, 0.0, 0.0);
-  leadline::ChartBuildOptions opts;
-  opts.soundingStep = 10;
-  leadline::SparseChart chart = leadline::buildSparseChart(truth, quant, opts);
-  chart.walls.push_back(leadline::buildWall(leadline::SeabedParams{}, quant));
-  leadline::CdtInput in = leadline::cdtInputFromChart(chart);
-  leadline::ConstrainedTriangulation ct = leadline::delaunayConstrained(in.nodes, in.constraints);
-  leadline::resolveWallNodeDepth(leadline::buildDcel(ct), in);
-  leadline::TinField tin = leadline::buildTinField(ct, in.depth);
-  leadline::Dcel dcel = leadline::buildDcel(tin.ct);
-  leadline::AnisoField af = leadline::buildAnisoField(tin, dcel, leadline::AnisoParams{});
-  return Stage4Mesh{std::move(tin), std::move(dcel), std::move(af), quant};
-}
+using leadline::buildStage4Mesh;
+using leadline::Stage4Mesh;
 
 // Сэмплировать наив (P1), геоморф (aniso) и confidence в каждый узел правды (поля той же сетки).
 void sampleStage4Fields(const Stage4Mesh &m, const leadline::TruthField &truth, leadline::TruthField &naive,
@@ -305,6 +289,55 @@ int cmdStage4(int argc, char **argv)
   catch (const std::exception &e)
   {
     std::fprintf(stderr, "stage4: %s\n", e.what());
+    return 3;
+  }
+  return 0;
+}
+
+int cmdVtkExport(int argc, char **argv)
+{
+  if (argc < 3)
+  {
+    std::fprintf(stderr, "vtk-export: usage: vtk-export <outdir>\n");
+    return 2;
+  }
+  const leadline::GridSpec spec{201, 201, 0.0, 0.0, 5.0, 5.0};
+  const leadline::TruthField truth = leadline::sampleSeabed(leadline::SeabedParams{}, spec);
+  try
+  {
+    const Stage4Mesh mesh = buildStage4Mesh(truth);
+    const leadline::ViewerData data = leadline::buildViewerData(mesh, truth, 4, 2);
+    leadline::writeVtkBundle(data, argv[2]);
+    std::printf("vtk-export: wrote tin_surface/tin_edges/truth/sparse .vtk to %s\n", argv[2]);
+  }
+  catch (const std::exception &e)
+  {
+    std::fprintf(stderr, "vtk-export: %s\n", e.what());
+    return 3;
+  }
+  return 0;
+}
+
+int cmdViewerExport(int argc, char **argv)
+{
+  if (argc < 3)
+  {
+    std::fprintf(stderr, "viewer-export: usage: viewer-export <outdir>\n");
+    return 2;
+  }
+  const leadline::GridSpec spec{201, 201, 0.0, 0.0, 5.0, 5.0};
+  const leadline::TruthField truth = leadline::sampleSeabed(leadline::SeabedParams{}, spec);
+  try
+  {
+    const Stage4Mesh mesh = buildStage4Mesh(truth);
+    const leadline::ViewerData data = leadline::buildViewerData(mesh, truth, 4, 3);
+    leadline::writeViewerJs(data, std::string(argv[2]) + "/viewer_data.js");
+    leadline::writeSectionGolden(mesh, data, {11.0, 12.0, 13.0, 14.0}, std::string(argv[2]) + "/section_golden.txt");
+    std::printf("viewer-export: wrote viewer_data.js + section_golden.txt to %s\n", argv[2]);
+  }
+  catch (const std::exception &e)
+  {
+    std::fprintf(stderr, "viewer-export: %s\n", e.what());
     return 3;
   }
   return 0;
@@ -400,7 +433,7 @@ struct Command
   int (*fn)(int, char **);
 };
 
-const std::array<Command, 7> kCommands = {{
+const std::array<Command, 9> kCommands = {{
     {"gen-seabed", cmdGenSeabed},
     {"stage1", cmdStage1},
     {"stage1-grid", cmdStage1Grid},
@@ -408,6 +441,8 @@ const std::array<Command, 7> kCommands = {{
     {"cdt", cmdCdt},
     {"densify", cmdDensify},
     {"stage4", cmdStage4},
+    {"vtk-export", cmdVtkExport},
+    {"viewer-export", cmdViewerExport},
 }};
 
 } // namespace

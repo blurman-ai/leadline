@@ -43,6 +43,10 @@ add_library(leadline_core
   src/dcel.cpp
   src/tin_field.cpp
   src/contour_tin.cpp
+  src/stage4.cpp
+  src/export/viewer_data.cpp
+  src/export/vtk_export.cpp
+  src/export/viewer_json.cpp
   src/interpolate/sample.cpp
   src/geomorph/slope.cpp
   src/geomorph/anisotropy.cpp
@@ -84,6 +88,8 @@ add_executable(leadline_tests
   tests/error_metrics_test.cpp
   tests/confidence_test.cpp
   tests/curvature_test.cpp
+  tests/vtk_export_test.cpp
+  tests/viewer_json_test.cpp
 )
 target_include_directories(leadline_tests PRIVATE tests)
 target_compile_definitions(leadline_tests PRIVATE LEADLINE_FIXTURES_DIR="${CMAKE_SOURCE_DIR}/tests/fixtures")

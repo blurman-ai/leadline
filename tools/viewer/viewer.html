@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<!--
+  leadline interactive viewer (задача 051) — ЧИСТАЯ ВИЗУАЛИЗАЦИЯ.
+  Читает window.LEADLINE_VIEWER_DATA (из viewer_data.js, пишет `leadline viewer-export`) и рисует.
+  Геометрию/глубины/сечения НЕ считает — только отображает уже посчитанное в C++.
+  Сечение реюзает контракт face-marching из src/contour_tin.cpp.
+  ВНИМАНИЕ: advisory reconstruction, NOT navigational depth.
+  Открывать через локальный http-сервер (ES-модули блокируются с file://): см. /view скил.
+-->
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <title>leadline viewer</title>
+  <style>
+    body { margin: 0; font: 13px/1.4 system-ui, sans-serif; background: #11151c; color: #dfe6ee; }
+    #c { position: fixed; inset: 0; }
+    #panel { position: fixed; top: 10px; left: 10px; width: 230px; padding: 12px 14px;
+      background: rgba(20,26,34,.92); border: 1px solid #2c3744; border-radius: 8px; }
+    #panel h1 { font-size: 14px; margin: 0 0 8px; }
+    #panel label { display: block; margin: 3px 0; cursor: pointer; }
+    .sw { display: inline-block; width: 11px; height: 11px; border-radius: 2px; vertical-align: middle;
+      margin-right: 6px; }
+    .grp { border-top: 1px solid #2c3744; margin-top: 10px; padding-top: 8px; }
+    input[type=range] { width: 100%; }
+    #caveat { position: fixed; bottom: 8px; left: 10px; right: 10px; text-align: center;
+      color: #c98; font-size: 12px; }
+    #lvl { font-variant-numeric: tabular-nums; }
+    .err { color: #f88; padding: 20px; }
+  </style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <div id="panel">
+    <h1>leadline viewer</h1>
+    <div class="grp" style="border:0;margin:0;padding:0">
+      <strong>Поверхность</strong>
+      <label><input type="radio" name="surf" value="naive" checked /> наив (P1)</label>
+      <label><input type="radio" name="surf" value="geomorph" /> геоморф</label>
+      <label><input type="checkbox" id="ly-surface" checked /> показывать поверхность</label>
+      <label><input type="checkbox" id="ly-conf" /> тонировать по confidence</label>
+    </div>
+    <div class="grp">
+      <strong>Слои</strong>
+      <label><input type="checkbox" id="ly-truth" /> <span class="sw" style="background:#4a90d9"></span>truth</label>
+      <label><input type="checkbox" id="ly-edges" /> <span class="sw" style="background:#7f8a99"></span>рёбра TIN</label>
+      <label><input type="checkbox" id="ly-constr" checked /> <span class="sw" style="background:#e8a33d"></span>constrained</label>
+      <label><input type="checkbox" id="ly-wall" checked /> <span class="sw" style="background:#e2483d"></span>стены</label>
+      <label><input type="checkbox" id="ly-contours" checked /> <span class="sw" style="background:#5fd0c0"></span>контуры</label>
+      <label><input type="checkbox" id="ly-sound" checked /> <span class="sw" style="background:#dfe6ee"></span>соундинги</label>
+      <label><input type="checkbox" id="ly-section" checked /> <span class="sw" style="background:#ff3b6b"></span>сечение</label>
+    </div>
+    <div class="grp">
+      <strong>Сечение L = <span id="lvl">—</span> м</strong>
+      <input type="range" id="level" />
+    </div>
+    <div class="grp">
+      <strong>Вертикаль ×<span id="vex">8</span></strong>
+      <input type="range" id="vexag" min="1" max="30" value="8" />
+    </div>
+  </div>
+  <div id="caveat">advisory reconstruction — NOT navigational depth</div>
+
+  <script src="viewer_data.js"></script>
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three.module.js" } }
+  </script>
+  <script type="module" src="viewer.js"></script>
+  <script type="module">
+    if (!window.LEADLINE_VIEWER_DATA) {
+      document.body.innerHTML = '<div class="err">Нет viewer_data.js. Запусти: leadline viewer-export tools/viewer</div>';
+    }
+  </script>
+</body>
+</html>
