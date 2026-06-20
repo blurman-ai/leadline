@@ -15,10 +15,15 @@
 #include "chart.h"
 #include "contour_tin.h"
 #include "dcel.h"
+#include "geomorph/confidence.h"
+#include "interpolate/aniso_estimator.h"
+#include "interpolate/sample.h"
 #include "point.h"
 #include "quantizer.h"
+#include "seabed.h"
 #include "tin_field.h"
 #include "truth_field.h"
+#include "validate/error_metrics.h"
 
 namespace
 {
@@ -36,6 +41,7 @@ void printHelp()
   std::printf("  leadline triangulate <chart> <out.tin>  Delaunay TIN over chart soundings\n");
   std::printf("  leadline cdt <chart> <out.tin>          constrained Delaunay TIN (contours+walls)\n");
   std::printf("  leadline densify <chart> <out.iso> [m]   naive dense isobaths over the TIN (Stage 3)\n");
+  std::printf("  leadline stage4 <outdir>                naive/geomorph/confidence grids + RMSE (Stage 4)\n");
 }
 
 // Текстовый TIN: вершины с глубиной + треугольники + constrained-рёбра (wall=0/1). Глубина и
@@ -188,6 +194,121 @@ int cmdDensify(int argc, char **argv)
   return 0;
 }
 
+struct Stage4Mesh
+{
+  leadline::TinField tin;
+  leadline::Dcel dcel;
+  leadline::AnisoField af;
+  leadline::Quantizer quant;
+};
+
+Stage4Mesh buildStage4Mesh(const leadline::TruthField &truth)
+{
+  const leadline::Quantizer quant(1000.0, 0.0, 0.0);
+  leadline::ChartBuildOptions opts;
+  opts.soundingStep = 10;
+  leadline::SparseChart chart = leadline::buildSparseChart(truth, quant, opts);
+  chart.walls.push_back(leadline::buildWall(leadline::SeabedParams{}, quant));
+  leadline::CdtInput in = leadline::cdtInputFromChart(chart);
+  leadline::ConstrainedTriangulation ct = leadline::delaunayConstrained(in.nodes, in.constraints);
+  leadline::resolveWallNodeDepth(leadline::buildDcel(ct), in);
+  leadline::TinField tin = leadline::buildTinField(ct, in.depth);
+  leadline::Dcel dcel = leadline::buildDcel(tin.ct);
+  leadline::AnisoField af = leadline::buildAnisoField(tin, dcel, leadline::AnisoParams{});
+  return Stage4Mesh{std::move(tin), std::move(dcel), std::move(af), quant};
+}
+
+// Сэмплировать наив (P1), геоморф (aniso) и confidence в каждый узел правды (поля той же сетки).
+void sampleStage4Fields(const Stage4Mesh &m, const leadline::TruthField &truth, leadline::TruthField &naive,
+                        leadline::TruthField &geo, leadline::TruthField &conf)
+{
+  const double dRef = leadline::referenceScale(m.tin);
+  int hint = 0;
+  for (int j = 0; j < truth.ny(); ++j)
+  {
+    for (int i = 0; i < truth.nx(); ++i)
+    {
+      const leadline::Point q = m.quant.toGrid(truth.worldX(i), truth.worldY(j));
+      const int f = leadline::locateFace(m.dcel, q, hint);
+      if (f < 0)
+      {
+        naive.set(i, j, truth.at(i, j));
+        geo.set(i, j, truth.at(i, j));
+        conf.set(i, j, 0.0);
+        continue;
+      }
+      hint = f;
+      naive.set(i, j, leadline::baryDepth(m.tin, f, q));
+      geo.set(i, j, leadline::anisoEstimateAt(m.tin, m.dcel, m.af, f, q));
+      conf.set(i, j, leadline::confidenceAt(m.tin, f, q, dRef));
+    }
+  }
+}
+
+const char *regionTag(leadline::Region r)
+{
+  switch (r)
+  {
+  case leadline::Region::Channel:
+    return "channel";
+  case leadline::Region::Bank:
+    return "bank";
+  case leadline::Region::Slope:
+    return "slope";
+  default:
+    return "wall";
+  }
+}
+
+void writeStage4Metrics(const std::string &path, const std::vector<leadline::RegionReport> &reps)
+{
+  std::ofstream out(path);
+  out << std::setprecision(6);
+  out << "# region n rmse_naive rmse_geomorph reduction_pct\n";
+  for (const leadline::RegionReport &r : reps)
+  {
+    out << regionTag(r.region) << ' ' << r.naive.n << ' ' << r.naive.rmse << ' ' << r.geomorph.rmse << ' '
+        << r.reductionPct << '\n';
+  }
+}
+
+void runStage4(const std::string &out, const leadline::GridSpec &spec, const leadline::TruthField &truth)
+{
+  const Stage4Mesh m = buildStage4Mesh(truth);
+  leadline::TruthField naive(spec);
+  leadline::TruthField geo(spec);
+  leadline::TruthField conf(spec);
+  sampleStage4Fields(m, truth, naive, geo, conf);
+  truth.writeText(out + "/truth.grid");
+  naive.writeText(out + "/naive.grid");
+  geo.writeText(out + "/geomorph.grid");
+  conf.writeText(out + "/confidence.grid");
+  const leadline::ValidationInput vi{m.tin, m.dcel, m.af, truth, m.quant, leadline::SeabedParams{}};
+  writeStage4Metrics(out + "/metrics.txt", leadline::regionReports(vi));
+}
+
+int cmdStage4(int argc, char **argv)
+{
+  if (argc < 3)
+  {
+    std::fprintf(stderr, "stage4: usage: stage4 <outdir>\n");
+    return 2;
+  }
+  const leadline::GridSpec spec{201, 201, 0.0, 0.0, 5.0, 5.0};
+  const leadline::TruthField truth = leadline::sampleSeabed(leadline::SeabedParams{}, spec);
+  try
+  {
+    runStage4(argv[2], spec, truth);
+    std::printf("stage4: wrote truth/naive/geomorph/confidence grids + metrics.txt to %s\n", argv[2]);
+  }
+  catch (const std::exception &e)
+  {
+    std::fprintf(stderr, "stage4: %s\n", e.what());
+    return 3;
+  }
+  return 0;
+}
+
 int cmdGenSeabed(int argc, char **argv)
 {
   if (argc < 3)
@@ -278,13 +399,14 @@ struct Command
   int (*fn)(int, char **);
 };
 
-const std::array<Command, 6> kCommands = {{
+const std::array<Command, 7> kCommands = {{
     {"gen-seabed", cmdGenSeabed},
     {"stage1", cmdStage1},
     {"stage1-grid", cmdStage1Grid},
     {"triangulate", cmdTriangulate},
     {"cdt", cmdCdt},
     {"densify", cmdDensify},
+    {"stage4", cmdStage4},
 }};
 
 } // namespace
