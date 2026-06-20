@@ -23,4 +23,7 @@ TinField buildTinField(ConstrainedTriangulation ct, std::vector<double> depth);
 // Три угловые глубины грани face в порядке вершин треугольника (a, b, c).
 [[nodiscard]] std::array<double, 3> faceDepths(const TinField &tin, int face);
 
+// Средняя длина трёх рёбер грани face (grid-единицы) — локальный масштаб TIN для ядер/зондов.
+[[nodiscard]] double faceMeanEdge(const TinField &tin, int face);
+
 } // namespace leadline

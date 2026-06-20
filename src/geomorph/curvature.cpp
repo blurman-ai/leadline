@@ -21,16 +21,6 @@ double dist(const Point &a, const Point &b)
   return std::sqrt(dx * dx + dy * dy);
 }
 
-double faceH(const TinField &tin, int face)
-{
-  const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
-  const auto &v = tin.ct.mesh.vertices;
-  return (dist(v[static_cast<std::size_t>(t.a)], v[static_cast<std::size_t>(t.b)]) +
-          dist(v[static_cast<std::size_t>(t.b)], v[static_cast<std::size_t>(t.c)]) +
-          dist(v[static_cast<std::size_t>(t.c)], v[static_cast<std::size_t>(t.a)])) /
-         3.0;
-}
-
 // Изотропные гауссовы веса (для кривизны направление не навязываем).
 std::vector<double> isoWeights(const TinField &tin, const std::vector<int> &nodes, Point q, double h)
 {
@@ -62,7 +52,7 @@ double planCurvFromQuad(const std::array<double, 6> &c)
 double planCurvatureAt(const TinField &tin, const Dcel &dcel, const AnisoField &af, int face, Point q)
 {
   const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
-  const double h = faceH(tin, face);
+  const double h = faceMeanEdge(tin, face);
   const std::vector<int> nodes = kRingNodes(af, dcel, {t.a, t.b, t.c}, af.params.kRing);
   const std::optional<std::array<double, 6>> c = fitLocalQuad(tin, nodes, isoWeights(tin, nodes, q, h), q, h);
   return c ? planCurvFromQuad(*c) : 0.0;
