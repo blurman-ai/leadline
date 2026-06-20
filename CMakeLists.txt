@@ -56,6 +56,7 @@ add_executable(leadline_tests
   tests/wall_depth_test.cpp
   tests/tin_field_test.cpp
   tests/contour_tin_test.cpp
+  tests/stage3_bracket_test.cpp
 )
 target_include_directories(leadline_tests PRIVATE tests)
 target_compile_definitions(leadline_tests PRIVATE LEADLINE_FIXTURES_DIR="${CMAKE_SOURCE_DIR}/tests/fixtures")
