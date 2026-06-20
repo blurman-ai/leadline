@@ -62,6 +62,33 @@ function rebuildSurface() {
   surfGeom.setAttribute('color', new THREE.BufferAttribute(col, 3));
   surfGeom.computeVertexNormals();
   surfGeom.computeBoundingSphere();
+  rebuildGradient();
+}
+
+// --- per-face aspect layer (024 / 053-1): грани flat-крашены по compass-экспозиции ----------
+// Non-indexed (вершины не делятся между гранями) — иначе плоской заливки на грань не выйдет.
+const gradGeom = new THREE.BufferGeometry();
+const gradMesh = new THREE.Mesh(gradGeom, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+addLayer('aspect', gradMesh);
+function aspectColor(a) {
+  if (a < 0) return new THREE.Color(0x555b63); // flat -> нейтральный серый, не ложный север
+  return new THREE.Color().setHSL((a % 360) / 360, 0.65, 0.5); // циклический пеленг -> hue
+}
+function rebuildGradient() {
+  const V = D.surface.vertices, tris = D.surface.triangles, A = D.surface.aspect_deg;
+  const z = useGeo ? D.surface.z_geomorph : D.surface.z_naive;
+  const p = new Float32Array(tris.length * 9), col = new Float32Array(tris.length * 9);
+  for (let f = 0; f < tris.length; f++) {
+    const c = aspectColor(A[f]);
+    for (let k = 0; k < 3; k++) {
+      const v = pos(V[tris[f][k]][0], V[tris[f][k]][1], z[tris[f][k]]), o = f * 9 + k * 3;
+      p[o] = v.x; p[o + 1] = v.y; p[o + 2] = v.z;
+      col[o] = c.r; col[o + 1] = c.g; col[o + 2] = c.b;
+    }
+  }
+  gradGeom.setAttribute('position', new THREE.BufferAttribute(p, 3));
+  gradGeom.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  gradGeom.computeBoundingSphere();
 }
 
 // --- TIN edges, split by type so each is its own colored layer -----------
@@ -159,7 +186,7 @@ function bindLayer(cb, id) {
 }
 bindLayer('ly-surface', 'surface'); bindLayer('ly-truth', 'truth'); bindLayer('ly-edges', 'edges');
 bindLayer('ly-constr', 'constr'); bindLayer('ly-wall', 'wall'); bindLayer('ly-contours', 'contours');
-bindLayer('ly-sound', 'sound'); bindLayer('ly-section', 'section');
+bindLayer('ly-sound', 'sound'); bindLayer('ly-section', 'section'); bindLayer('ly-aspect', 'aspect');
 
 document.getElementById('ly-conf').addEventListener('change', (e) => { tintConf = e.target.checked; rebuildSurface(); });
 for (const r of document.querySelectorAll('input[name=surf]')) {

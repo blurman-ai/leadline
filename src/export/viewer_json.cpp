@@ -52,6 +52,10 @@ void emitSurface(std::ofstream &out, const ViewerData &d)
   emitArray(out, zg);
   out << ",\"confidence\":";
   emitArray(out, cf);
+  out << ",\"slope_deg\":"; // per-triangle (cell), параллельно triangles
+  emitArray(out, d.triSlopeDeg);
+  out << ",\"aspect_deg\":";
+  emitArray(out, d.triAspectDeg);
   out << '}';
 }
 

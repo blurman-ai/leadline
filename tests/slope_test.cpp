@@ -73,3 +73,14 @@ LL_TEST(slope_all_faces_and_determinism)
   CHECK(faceSlopes(tin).size() == tin.ct.mesh.triangles.size());
   CHECK(faceSlope(tin, 0).aspect == faceSlope(tin, 0).aspect);
 }
+
+// Конвенция aspect строго [0,360). Крошечный отрицательный dz/dx (грань почти-на-север, чуть
+// западнее) даёт угол ~−0° → +360 округлялся РОВНО в 360.0 (вне диапазона). Регрессия на wrap:
+// dzdx=-1e-300, dzdy>0 → aspect обязан быть ~0 (север), не 360.
+LL_TEST(slope_aspect_tiny_negative_x_wraps_to_zero)
+{
+  const FaceSlope s = faceSlope(triTin(0.0, -1e-298, 1.0), 0);
+  CHECK(s.dzdx < 0.0);
+  CHECK(s.aspect >= 0.0 && s.aspect < 360.0);
+  CHECK(near(s.aspect, 0.0, 1e-6));
+}

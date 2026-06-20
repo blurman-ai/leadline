@@ -45,8 +45,8 @@ LL_TEST(viewer_js_fields_and_determinism)
   REQUIRE(!d.surface.empty() && !d.tris.empty());
   writeViewerJs(d, "viewer_js.tmp");
   const std::string js = slurp("viewer_js.tmp");
-  for (const char *key : {"LEADLINE_VIEWER_DATA", "z_naive", "z_geomorph", "confidence", "tin_edges", "tin_nodes",
-                          "sparse", "truth", "advisory reconstruction"})
+  for (const char *key : {"LEADLINE_VIEWER_DATA", "z_naive", "z_geomorph", "confidence", "slope_deg", "aspect_deg",
+                          "tin_edges", "tin_nodes", "sparse", "truth", "advisory reconstruction"})
   {
     CHECK(has(js, key));
   }
