@@ -34,6 +34,7 @@ add_library(leadline_core
   src/interpolate/sample.cpp
   src/geomorph/slope.cpp
   src/geomorph/anisotropy.cpp
+  src/interpolate/aniso_estimator.cpp
 )
 target_include_directories(leadline_core PUBLIC src)
 
@@ -63,6 +64,7 @@ add_executable(leadline_tests
   tests/sample_test.cpp
   tests/slope_test.cpp
   tests/anisotropy_test.cpp
+  tests/aniso_estimator_test.cpp
 )
 target_include_directories(leadline_tests PRIVATE tests)
 target_compile_definitions(leadline_tests PRIVATE LEADLINE_FIXTURES_DIR="${CMAKE_SOURCE_DIR}/tests/fixtures")
