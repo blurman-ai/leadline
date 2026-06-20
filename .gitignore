@@ -29,3 +29,7 @@ __pycache__/
 
 # Test round-trip scratch files (written by *_test to the run cwd)
 *.tmp
+
+# Local reference material (downloaded papers, copyright/size) — citations live in
+# docs/GEOMORPHOLOGY_METHODS.md, not the PDFs themselves
+/docs/refs/
