@@ -7,6 +7,7 @@
 #include <optional>
 #include <set>
 
+#include "interpolate/local_quad.h"
 #include "interpolate/sample.h"
 
 namespace leadline
@@ -20,34 +21,6 @@ double dist(const Point &a, const Point &b)
   const double dx = static_cast<double>(a.x - b.x);
   const double dy = static_cast<double>(a.y - b.y);
   return std::sqrt(dx * dx + dy * dy);
-}
-
-// Узлы в пределах k хопов по сетке от seeds, НЕ пересекая стенные рёбра (поддержка обрывается на стене).
-std::vector<int> kRingNodes(const AnisoField &af, const Dcel &dcel, const std::array<int, 3> &seeds, int k)
-{
-  std::set<int> seen(seeds.begin(), seeds.end());
-  std::vector<int> frontier(seeds.begin(), seeds.end());
-  for (int hop = 0; hop < k; ++hop)
-  {
-    std::vector<int> next;
-    for (const int u : frontier)
-    {
-      for (const int he : af.incident[static_cast<std::size_t>(u)])
-      {
-        if (dcel.halfEdges[static_cast<std::size_t>(he)].wall)
-        {
-          continue;
-        }
-        const int w = halfEdgeDest(dcel, he);
-        if (seen.insert(w).second)
-        {
-          next.push_back(w);
-        }
-      }
-    }
-    frontier.swap(next);
-  }
-  return std::vector<int>(seen.begin(), seen.end());
 }
 
 // Косинус/синус направления структуры в грани (по её градиенту) + анизотропия a(coherence).
@@ -92,93 +65,47 @@ double steeredWeight(const Steer &s, const Point &node, const Point &q)
   return std::exp(-0.5 * dm2 / (s.h * s.h));
 }
 
-using Mat6 = std::array<std::array<double, 6>, 6>;
-using Vec6 = std::array<double, 6>;
-
-// Квадратичный базис в локальных (масштабированных на h) координатах с центром в q.
-Vec6 quadBasis(double sx, double sy) { return Vec6{1.0, sx, sy, sx * sx, sx * sy, sy * sy}; }
-
-// Прямой ход Гаусса с частичным выбором; false если плохо обусловлена (caller -> P1).
-bool forwardEliminate(Mat6 &m, Vec6 &b)
-{
-  for (std::size_t col = 0; col < 6; ++col)
-  {
-    std::size_t piv = col;
-    for (std::size_t r = col + 1; r < 6; ++r)
-    {
-      if (std::fabs(m[r][col]) > std::fabs(m[piv][col]))
-      {
-        piv = r;
-      }
-    }
-    if (std::fabs(m[piv][col]) < 1e-10) // LSQ-кондиционирование (мало узлов/коллинеарность), не гео-эпсилон
-    {
-      return false;
-    }
-    std::swap(m[piv], m[col]);
-    std::swap(b[piv], b[col]);
-    for (std::size_t r = col + 1; r < 6; ++r)
-    {
-      const double fr = m[r][col] / m[col][col];
-      for (std::size_t c = col; c < 6; ++c)
-      {
-        m[r][c] -= fr * m[col][c];
-      }
-      b[r] -= fr * b[col];
-    }
-  }
-  return true;
-}
-
-bool solveGauss(Mat6 &m, Vec6 &b, Vec6 &x)
-{
-  if (!forwardEliminate(m, b))
-  {
-    return false;
-  }
-  for (int row = 5; row >= 0; --row)
-  {
-    const std::size_t r = static_cast<std::size_t>(row);
-    double sum = b[r];
-    for (std::size_t c = r + 1; c < 6; ++c)
-    {
-      sum -= m[r][c] * x[c];
-    }
-    x[r] = sum / m[r][r];
-  }
-  return true;
-}
-
-// Анизотропный квадратичный MLS: фит по k-ring со steered-весами; значение в q = константный коэф.
-// nullopt при <6 узлах или вырождении (caller падает на P1).
+// Анизотропный квадратичный MLS: общий фит по k-ring со steered-весами; значение в q = коэф. a.
 std::optional<double> mlsQuad(const TinField &tin, const std::vector<int> &nodes, const Steer &s, Point q)
 {
-  if (nodes.size() < 6)
-  {
-    return std::nullopt;
-  }
-  Mat6 m{};
-  Vec6 b{};
+  std::vector<double> w;
+  w.reserve(nodes.size());
   for (const int v : nodes)
   {
-    const Point &p = tin.ct.mesh.vertices[static_cast<std::size_t>(v)];
-    const double w = steeredWeight(s, p, q);
-    const Vec6 phi = quadBasis(static_cast<double>(p.x - q.x) / s.h, static_cast<double>(p.y - q.y) / s.h);
-    const double z = tin.depth[static_cast<std::size_t>(v)];
-    for (std::size_t i = 0; i < 6; ++i)
-    {
-      for (std::size_t k = 0; k < 6; ++k)
-      {
-        m[i][k] += w * phi[i] * phi[k];
-      }
-      b[i] += w * z * phi[i];
-    }
+    w.push_back(steeredWeight(s, tin.ct.mesh.vertices[static_cast<std::size_t>(v)], q));
   }
-  Vec6 c{};
-  return solveGauss(m, b, c) ? std::optional<double>(c[0]) : std::nullopt;
+  const std::optional<std::array<double, 6>> c = fitLocalQuad(tin, nodes, w, q, s.h);
+  return c ? std::optional<double>((*c)[0]) : std::nullopt;
 }
 
 } // namespace
+
+std::vector<int> kRingNodes(const AnisoField &af, const Dcel &dcel, const std::array<int, 3> &seeds, int k)
+{
+  std::set<int> seen(seeds.begin(), seeds.end());
+  std::vector<int> frontier(seeds.begin(), seeds.end());
+  for (int hop = 0; hop < k; ++hop)
+  {
+    std::vector<int> next;
+    for (const int u : frontier)
+    {
+      for (const int he : af.incident[static_cast<std::size_t>(u)])
+      {
+        if (dcel.halfEdges[static_cast<std::size_t>(he)].wall)
+        {
+          continue;
+        }
+        const int w = halfEdgeDest(dcel, he);
+        if (seen.insert(w).second)
+        {
+          next.push_back(w);
+        }
+      }
+    }
+    frontier.swap(next);
+  }
+  return std::vector<int>(seen.begin(), seen.end());
+}
 
 AnisoField buildAnisoField(const TinField &tin, const Dcel &dcel, AnisoParams params)
 {

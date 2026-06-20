@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <vector>
 
 #include "dcel.h"
@@ -28,6 +29,11 @@ struct AnisoField
 };
 
 [[nodiscard]] AnisoField buildAnisoField(const TinField &tin, const Dcel &dcel, AnisoParams params = {});
+
+// Узлы в пределах k хопов по сетке от seeds, НЕ пересекая стенные рёбра (поддержка steering-ядра и
+// квадратичного фита обрывается на стене). Детерминирован. Переиспользуется детектором кривизны.
+[[nodiscard]] std::vector<int> kRingNodes(const AnisoField &af, const Dcel &dcel, const std::array<int, 3> &seeds,
+                                          int k);
 
 // Steered-оценка глубины в точке q (грань face её содержит). В исходной вершине — её глубина
 // (hard-pin, originals-exact); иначе выпуклое steered-среднее по k-ring оригинальных узлов,
