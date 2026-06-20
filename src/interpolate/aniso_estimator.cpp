@@ -57,6 +57,7 @@ struct Steer
   double sinT;
   double invA2; // 1/a²; вдоль структуры (perp к градиенту) ядро тянется дальше
   double h;     // полоса ядра ≈ средняя длина ребра грани
+  double coh; // когерентность грани: вес блендинга MLS↔наив (c→0 ⇒ ровно наив)
 };
 
 Steer faceSteer(const TinField &tin, const AnisoField &af, int face)
@@ -73,12 +74,12 @@ Steer faceSteer(const TinField &tin, const AnisoField &af, int face)
                     dist(v[static_cast<std::size_t>(t.c)], v[static_cast<std::size_t>(t.a)])) /
                    3.0;
   const double mag = std::sqrt(g.dzdx * g.dzdx + g.dzdy * g.dzdy);
-  if (mag == 0.0) // плоская грань -> изотропно
+  if (mag == 0.0) // плоская грань -> изотропно, и нет направления -> бленд к наиву нулевой
   {
-    return Steer{1.0, 0.0, 1.0, h};
+    return Steer{1.0, 0.0, 1.0, h, 0.0};
   }
   const double a = 1.0 + (af.params.aMax - 1.0) * cAvg;
-  return Steer{g.dzdx / mag, g.dzdy / mag, 1.0 / (a * a), h};
+  return Steer{g.dzdx / mag, g.dzdy / mag, 1.0 / (a * a), h, cAvg};
 }
 
 double steeredWeight(const Steer &s, const Point &node, const Point &q)
@@ -204,12 +205,13 @@ double anisoEstimateAt(const TinField &tin, const Dcel &dcel, const AnisoField &
       return tin.depth[static_cast<std::size_t>(v)];
     }
   }
+  const double naive = baryDepth(tin, face, q);
   const Steer s = faceSteer(tin, af, face);
   const std::vector<int> nodes = kRingNodes(af, dcel, corner, af.params.kRing);
   const std::optional<double> mls = mlsQuad(tin, nodes, s, q);
-  if (!mls) // мало узлов / вырождение -> наивная P1 (геоморф не хуже базы)
+  if (!mls) // мало узлов / вырождение -> наивная P1
   {
-    return baryDepth(tin, face, q);
+    return naive;
   }
   double lo = tin.depth[static_cast<std::size_t>(nodes.front())];
   double hi = lo;
@@ -218,7 +220,8 @@ double anisoEstimateAt(const TinField &tin, const Dcel &dcel, const AnisoField &
     lo = std::min(lo, tin.depth[static_cast<std::size_t>(v)]);
     hi = std::max(hi, tin.depth[static_cast<std::size_t>(v)]);
   }
-  return std::min(hi, std::max(lo, *mls));
+  const double clamped = std::min(hi, std::max(lo, *mls));
+  return naive + s.coh * (clamped - naive); // бленд по когерентности: нет направления -> ровно наив
 }
 
 } // namespace leadline
