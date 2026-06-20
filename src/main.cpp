@@ -2,16 +2,22 @@
 #include <array>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <exception>
 #include <fstream>
+#include <iomanip>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
 #include "cdt.h"
 #include "cdt_input.h"
 #include "chart.h"
+#include "contour_tin.h"
+#include "dcel.h"
 #include "point.h"
 #include "quantizer.h"
+#include "tin_field.h"
 #include "truth_field.h"
 
 namespace
@@ -29,6 +35,7 @@ void printHelp()
   std::printf("  leadline stage1-grid <in.grid> <out>    Stage 1 on a real DTM grid -> out chart\n");
   std::printf("  leadline triangulate <chart> <out.tin>  Delaunay TIN over chart soundings\n");
   std::printf("  leadline cdt <chart> <out.tin>          constrained Delaunay TIN (contours+walls)\n");
+  std::printf("  leadline densify <chart> <out.iso> [m]   naive dense isobaths over the TIN (Stage 3)\n");
 }
 
 // Текстовый TIN: вершины с глубиной + треугольники + constrained-рёбра (wall=0/1). Глубина и
@@ -96,6 +103,86 @@ int cmdCdt(int argc, char **argv)
   catch (const std::exception &e)
   {
     std::fprintf(stderr, "cdt: %s\n", e.what());
+    return 3;
+  }
+  return 0;
+}
+
+// Тонкие уровни СТРОГО между соседними источник-уровнями чарта (шаг interval). Densify не
+// переэмитит сами источник-уровни -> чистый контраст до/после.
+std::vector<double> densifiedLevels(const leadline::SparseChart &chart, double interval)
+{
+  std::vector<double> src;
+  for (const leadline::Contour &c : chart.contours)
+  {
+    src.push_back(c.level);
+  }
+  std::sort(src.begin(), src.end());
+  src.erase(std::unique(src.begin(), src.end()), src.end());
+  std::vector<double> out;
+  for (std::size_t i = 0; i + 1 < src.size(); ++i)
+  {
+    for (int k = 1; src[i] + k * interval < src[i + 1] - 1e-9; ++k)
+    {
+      out.push_back(src[i] + k * interval);
+    }
+  }
+  return out;
+}
+
+void writeIso(const std::string &path, const std::vector<leadline::IsoLevel> &isos, const leadline::SparseChart &chart)
+{
+  std::ofstream out(path);
+  if (!out)
+  {
+    throw std::runtime_error("cannot open output " + path);
+  }
+  out << std::setprecision(17);
+  out << "ISO " << chart.scale << ' ' << chart.originX << ' ' << chart.originY << '\n';
+  for (const leadline::IsoLevel &lv : isos)
+  {
+    out << "L " << lv.level << ' ' << lv.segs.size() << '\n';
+    for (const leadline::IsoSeg &s : lv.segs)
+    {
+      out << s.ax << ' ' << s.ay << ' ' << s.bx << ' ' << s.by << '\n';
+    }
+  }
+}
+
+// Полный путь Стадии 3: чарт -> CDT -> честная глубина стен -> TIN -> плотные изобаты.
+std::vector<leadline::IsoLevel> densifyChart(const leadline::SparseChart &chart, double interval)
+{
+  leadline::CdtInput in = leadline::cdtInputFromChart(chart);
+  const leadline::ConstrainedTriangulation ct = leadline::delaunayConstrained(in.nodes, in.constraints);
+  leadline::resolveWallNodeDepth(leadline::buildDcel(ct), in);
+  const leadline::TinField tin = leadline::buildTinField(ct, in.depth);
+  return leadline::contourLevels(tin, densifiedLevels(chart, interval));
+}
+
+int cmdDensify(int argc, char **argv)
+{
+  if (argc < 4)
+  {
+    std::fprintf(stderr, "densify: usage: densify <chart> <out.iso> [interval]\n");
+    return 2;
+  }
+  const double interval = (argc > 4) ? std::atof(argv[4]) : 1.0;
+  const leadline::SparseChart chart = leadline::readChart(argv[2]);
+  try
+  {
+    const std::vector<leadline::IsoLevel> isos = densifyChart(chart, interval);
+    std::size_t segs = 0;
+    for (const leadline::IsoLevel &lv : isos)
+    {
+      segs += lv.segs.size();
+    }
+    writeIso(argv[3], isos, chart);
+    std::printf("densify: %zu levels (step %.3g) -> %zu isobath segments, wrote %s\n", isos.size(), interval, segs,
+                argv[3]);
+  }
+  catch (const std::exception &e)
+  {
+    std::fprintf(stderr, "densify: %s\n", e.what());
     return 3;
   }
   return 0;
@@ -191,12 +278,13 @@ struct Command
   int (*fn)(int, char **);
 };
 
-const std::array<Command, 5> kCommands = {{
+const std::array<Command, 6> kCommands = {{
     {"gen-seabed", cmdGenSeabed},
     {"stage1", cmdStage1},
     {"stage1-grid", cmdStage1Grid},
     {"triangulate", cmdTriangulate},
     {"cdt", cmdCdt},
+    {"densify", cmdDensify},
 }};
 
 } // namespace
