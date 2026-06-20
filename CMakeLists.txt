@@ -29,6 +29,7 @@ add_library(leadline_core
   src/cdt.cpp
   src/cdt_input.cpp
   src/dcel.cpp
+  src/tin_field.cpp
 )
 target_include_directories(leadline_core PUBLIC src)
 
@@ -52,6 +53,7 @@ add_executable(leadline_tests
   tests/dcel_test.cpp
   tests/stage2_invariants_test.cpp
   tests/wall_depth_test.cpp
+  tests/tin_field_test.cpp
 )
 target_include_directories(leadline_tests PRIVATE tests)
 target_compile_definitions(leadline_tests PRIVATE LEADLINE_FIXTURES_DIR="${CMAKE_SOURCE_DIR}/tests/fixtures")
