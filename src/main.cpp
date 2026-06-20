@@ -283,7 +283,8 @@ void runStage4(const std::string &out, const leadline::GridSpec &spec, const lea
   naive.writeText(out + "/naive.grid");
   geo.writeText(out + "/geomorph.grid");
   conf.writeText(out + "/confidence.grid");
-  const leadline::ValidationInput vi{m.tin, m.dcel, m.af, truth, m.quant, leadline::SeabedParams{}};
+  const leadline::SeabedParams params{};
+  const leadline::ValidationInput vi{m.tin, m.dcel, m.af, truth, m.quant, params};
   writeStage4Metrics(out + "/metrics.txt", leadline::regionReports(vi));
 }
 
