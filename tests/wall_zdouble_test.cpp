@@ -1,0 +1,116 @@
+#include <cmath>
+#include <cstdio>
+
+#include "cdt.h"
+#include "cdt_input.h"
+#include "chart.h"
+#include "dcel.h"
+#include "geomorph/wall_zdouble.h"
+#include "quantizer.h"
+#include "seabed.h"
+#include "test_harness.h"
+#include "tin_field.h"
+#include "truth_field.h"
+
+using namespace leadline;
+
+namespace
+{
+
+struct Mesh
+{
+  TinField tin;
+  Dcel dcel;
+};
+
+// Плотная стена вдоль x=wallX внутри диапазона y шага: даёт узлы-стены в ЧИСТОЙ середине разрыва
+// (buildWall — один длинный сегмент, только 2 концевых узла на границах шага, разрыв там смазан).
+Wall denseWall(const SeabedParams &p, const Quantizer &q, int n)
+{
+  Wall w;
+  for (int i = 0; i <= n; ++i)
+  {
+    const double y = p.wallY0 + (p.wallY1 - p.wallY0) * static_cast<double>(i) / n;
+    w.line.push_back(q.toGrid(p.wallX, y));
+  }
+  return w;
+}
+
+// Аналитическое дно с (опц.) стеной-причалом: x>=wallX мельче на wallStep -> запад глубокий (вода),
+// восток мелкий (тыл). withWall=false убирает стену совсем (проверка «нет стен -> нет z-дубля»).
+Mesh analyticMesh(bool withWall)
+{
+  const SeabedParams p;
+  const GridSpec spec{101, 101, 0.0, 0.0, 10.0, 10.0};
+  const TruthField truth = sampleSeabed(p, spec);
+  const Quantizer quant(1000.0, 0.0, 0.0);
+  ChartBuildOptions opts;
+  opts.soundingStep = 6;
+  SparseChart chart = buildSparseChart(truth, quant, opts);
+  if (withWall)
+  {
+    chart.walls.push_back(denseWall(p, quant, 12));
+  }
+  CdtInput in = cdtInputFromChart(chart);
+  ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
+  resolveWallNodeDepth(buildDcel(ct), in);
+  TinField tin = buildTinField(ct, in.depth);
+  Dcel d = buildDcel(tin.ct);
+  return Mesh{std::move(tin), std::move(d)};
+}
+
+} // namespace
+
+// Стена = vertical fault: у её узлов водная (глубокая) сторона и тыл (мелкая) несут РАЗНЫЕ z, и
+// детектор разносит соседей по сторонам так, что глубже = water. На аналитической стене скачок ~7 м.
+LL_TEST(wall_zdouble_sides_split_by_depth)
+{
+  const Mesh m = analyticMesh(true);
+  const std::vector<WallSideDepth> sd = wallSideDepths(m.dcel, m.tin);
+  REQUIRE(!sd.empty()); // стена есть -> есть узлы-стены
+  int resolved = 0;
+  int realFault = 0;
+  double maxJump = 0.0;
+  for (const WallSideDepth &w : sd)
+  {
+    CHECK(w.water >= w.back); // вода — глубокая сторона по построению
+    if (w.resolved)
+    {
+      ++resolved;
+      const double jump = w.water - w.back;
+      maxJump = std::max(maxJump, jump);
+      if (jump > 3.0)
+      {
+        ++realFault;
+      }
+    }
+  }
+  std::fprintf(stderr, "  wall z-double: nodes=%zu resolved=%d realFault(>3m)=%d maxJump=%.2f\n", sd.size(), resolved,
+               realFault, maxJump);
+  CHECK(resolved > 0);
+  CHECK(realFault > 0); // где-то на стене виден настоящий разрыв ~wallStep
+  CHECK(maxJump > 4.0); // ~7 м минус локальный градиент
+}
+
+// Нет стен -> нет узлов-стены -> z-дубля нет (поверхность остаётся наивом). Фолбэк-инвариант.
+LL_TEST(wall_zdouble_no_walls_no_doubling)
+{
+  const Mesh m = analyticMesh(false);
+  CHECK(wallSideDepths(m.dcel, m.tin).empty());
+}
+
+// Детерминизм: один вход -> один результат (тот же размер, те же значения).
+LL_TEST(wall_zdouble_is_deterministic)
+{
+  const Mesh m = analyticMesh(true);
+  const std::vector<WallSideDepth> a = wallSideDepths(m.dcel, m.tin);
+  const std::vector<WallSideDepth> b = wallSideDepths(m.dcel, m.tin);
+  REQUIRE(a.size() == b.size());
+  for (std::size_t i = 0; i < a.size(); ++i)
+  {
+    CHECK(a[i].node == b[i].node);
+    CHECK(a[i].water == b[i].water);
+    CHECK(a[i].back == b[i].back);
+    CHECK(a[i].resolved == b[i].resolved);
+  }
+}
