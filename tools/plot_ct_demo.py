@@ -15,8 +15,8 @@ n = int(round(len(x) ** 0.5))
 R = lambda a: a.reshape(n, n)
 X, Y = R(x), R(y)
 surfs = [
-    ("P1 наив", d[:, 2], "излом 31.6°"),
-    ("Phong (нормаль-бленд)", d[:, 3], "излом 31.6° — НЕ сглаживает"),
+    ("P1 наив", d[:, 2], "излом 29.8°"),
+    ("Phong (оцен. нормали)", d[:, 3], "излом 2.6° — C0, остаток"),
     ("Coons билинейный (квад)", d[:, 4], "излом 0° — гладко"),
     ("Clough-Tocher (C1)", d[:, 5], "излом 0° — гладко"),
 ]
@@ -46,7 +46,7 @@ axc.set_ylabel("высота, м")
 axc.grid(alpha=0.3)
 axc.legend(ncol=4)
 
-fig.suptitle("Сравнение сглаживаний на квадрате 10м (A-C=5м, B-D=7м, вертикальные нормали)", fontsize=13)
+fig.suptitle("Сравнение сглаживаний: наклонённый квад (A=5 B=10 C=8 D=7 м, нормали оценены из данных)", fontsize=13)
 fig.tight_layout(rect=[0, 0, 1, 0.96])
 out = sys.argv[1] if len(sys.argv) > 1 else "ct_demo.png"
 fig.savefig(out, dpi=120)
