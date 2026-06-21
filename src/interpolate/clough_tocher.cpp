@@ -99,15 +99,21 @@ std::array<Micro, 3> buildMicros(const std::array<V2, 3> &u, const std::array<do
            {u[2], u[0], z, {f[2], f[0], s, t20, i2, t02, i0, j2, j0, c1}}}};
 }
 
-// Выбрать микро-патч, содержащий q (макс. минимальная барицентрика → «самый внутри»), и оценить.
-double evalBestMicro(const std::array<Micro, 3> &micros, const V2 &q)
+struct Pick
 {
-  int best = 0;
+  std::size_t idx;
+  std::array<double, 3> uvw;
+};
+
+// Выбрать микро-патч, содержащий q (макс. минимальная барицентрика → «самый внутри»).
+Pick pickMicro(const std::array<Micro, 3> &micros, const V2 &q)
+{
+  std::size_t best = 0;
   double bestMin = -1e300;
   std::array<double, 3> bestUvw = {1.0, 0.0, 0.0};
-  for (int i = 0; i < 3; ++i)
+  for (std::size_t i = 0; i < 3; ++i)
   {
-    const std::array<double, 3> uvw = microBary(micros[static_cast<std::size_t>(i)], q);
+    const std::array<double, 3> uvw = microBary(micros[i], q);
     const double mn = std::min({uvw[0], uvw[1], uvw[2]});
     if (mn > bestMin)
     {
@@ -116,27 +122,62 @@ double evalBestMicro(const std::array<Micro, 3> &micros, const V2 &q)
       bestUvw = uvw;
     }
   }
-  return evalCubic(micros[static_cast<std::size_t>(best)].ord, bestUvw[0], bestUvw[1], bestUvw[2]);
+  return {best, bestUvw};
 }
 
-} // namespace
+// Аналитический градиент кубики: ∂S/∂u·∇u + ∂S/∂v·∇v + ∂S/∂w·∇w (grid-единицы). ∇λ — постоянные.
+std::array<double, 2> cubicGrad(const Micro &m, const std::array<double, 3> &uvw)
+{
+  const std::array<double, 10> &b = m.ord;
+  const double u = uvw[0];
+  const double v = uvw[1];
+  const double w = uvw[2];
+  const double su =
+      3 * b[0] * u * u + 3 * (2 * b[3] * u * v + 2 * b[4] * u * w + b[5] * v * v + b[7] * w * w) + 6 * b[9] * v * w;
+  const double sv =
+      3 * b[1] * v * v + 3 * (b[3] * u * u + 2 * b[5] * v * u + 2 * b[6] * v * w + b[8] * w * w) + 6 * b[9] * u * w;
+  const double sw =
+      3 * b[2] * w * w + 3 * (b[4] * u * u + b[6] * v * v + 2 * b[7] * w * u + 2 * b[8] * w * v) + 6 * b[9] * u * v;
+  const double d = cross(m.a, m.b, m.z);
+  const double ux = (m.b.y - m.z.y) / d;
+  const double uy = (m.z.x - m.b.x) / d;
+  const double vx = (m.z.y - m.a.y) / d;
+  const double vy = (m.a.x - m.z.x) / d;
+  return {su * ux + sv * vx + sw * (-ux - vx), su * uy + sv * vy + sw * (-uy - vy)};
+}
 
-double cloughTocherAt(const TinField &tin, const std::vector<std::array<double, 2>> &vgrad, int face, Point q)
+std::array<Micro, 3> microsForFace(const TinField &tin, const std::vector<std::array<double, 2>> &vgrad, int face)
 {
   const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
   const std::array<int, 3> idx = {t.a, t.b, t.c};
   std::array<V2, 3> u;
   std::array<double, 3> f;
   std::array<std::array<double, 2>, 3> g;
-  for (int i = 0; i < 3; ++i)
+  for (std::size_t i = 0; i < 3; ++i)
   {
-    const Point &p = tin.ct.mesh.vertices[static_cast<std::size_t>(idx[static_cast<std::size_t>(i)])];
-    u[static_cast<std::size_t>(i)] = {static_cast<double>(p.x), static_cast<double>(p.y)};
-    f[static_cast<std::size_t>(i)] = tin.depth[static_cast<std::size_t>(idx[static_cast<std::size_t>(i)])];
-    g[static_cast<std::size_t>(i)] = vgrad[static_cast<std::size_t>(idx[static_cast<std::size_t>(i)])];
+    const Point &p = tin.ct.mesh.vertices[static_cast<std::size_t>(idx[i])];
+    u[i] = {static_cast<double>(p.x), static_cast<double>(p.y)};
+    f[i] = tin.depth[static_cast<std::size_t>(idx[i])];
+    g[i] = vgrad[static_cast<std::size_t>(idx[i])];
   }
-  const std::array<Micro, 3> micros = buildMicros(u, f, g);
-  return evalBestMicro(micros, {static_cast<double>(q.x), static_cast<double>(q.y)});
+  return buildMicros(u, f, g);
+}
+
+} // namespace
+
+double cloughTocherAt(const TinField &tin, const std::vector<std::array<double, 2>> &vgrad, int face, Point q)
+{
+  const std::array<Micro, 3> micros = microsForFace(tin, vgrad, face);
+  const Pick p = pickMicro(micros, {static_cast<double>(q.x), static_cast<double>(q.y)});
+  return evalCubic(micros[p.idx].ord, p.uvw[0], p.uvw[1], p.uvw[2]);
+}
+
+std::array<double, 2> cloughTocherGradAt(const TinField &tin, const std::vector<std::array<double, 2>> &vgrad, int face,
+                                         Point q)
+{
+  const std::array<Micro, 3> micros = microsForFace(tin, vgrad, face);
+  const Pick p = pickMicro(micros, {static_cast<double>(q.x), static_cast<double>(q.y)});
+  return cubicGrad(micros[p.idx], p.uvw);
 }
 
 } // namespace leadline

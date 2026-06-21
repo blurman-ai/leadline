@@ -66,6 +66,10 @@ target_include_directories(leadline_core PUBLIC src)
 add_executable(leadline src/main.cpp)
 target_link_libraries(leadline PRIVATE leadline_core)
 
+# --- demo: Clough-Tocher smoothing on a 4-point square (визуальный гейт) -------------
+add_executable(ct_square_demo tools/ct_square_demo.cpp)
+target_link_libraries(ct_square_demo PRIVATE leadline_core)
+
 # --- tests ----------------------------------------------------------------
 enable_testing()
 add_executable(leadline_tests

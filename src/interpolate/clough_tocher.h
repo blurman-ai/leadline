@@ -16,4 +16,10 @@ namespace leadline
 [[nodiscard]] double cloughTocherAt(const TinField &tin, const std::vector<std::array<double, 2>> &vgrad, int face,
                                     Point q);
 
+// АНАЛИТИЧЕСКИЙ градиент (dz/dx, dz/dy) поверхности CT в точке q грани face (grid-единицы). Истинный
+// градиент кубики — без конечной разности (которая у изогнутого патча мешает кривизну с изломом на
+// ребре). Для проверки C1: градиент должен совпадать поперёк ребра с обеих граней.
+[[nodiscard]] std::array<double, 2>
+cloughTocherGradAt(const TinField &tin, const std::vector<std::array<double, 2>> &vgrad, int face, Point q);
+
 } // namespace leadline

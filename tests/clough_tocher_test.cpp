@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <vector>
 
+#include "geomorph/slope.h"
 #include "interpolate/clough_tocher.h"
 #include "interpolate/sample.h"
 #include "seabed.h"
@@ -107,6 +108,54 @@ LL_TEST(clough_tocher_c1_across_edges)
   std::fprintf(stderr, "  CT C1 across edges: n=%d  mean|2nd-diff|: CT=%.3e  naive(P1)=%.3e\n", n, ctSum / n, nSum / n);
   REQUIRE(n > 0);
   CHECK(ctSum < 5.0 * nSum); // sanity: CT не разносит (грубый баг C1/экстраполяции дал бы порядок(и) хуже)
+}
+
+// ЧЕСТНЫЙ замер C1: настоящий излом наклона на ребре — угол между АНАЛИТИЧЕСКИМ градиентом CT с двух
+// граней в середине ребра (без конечной разности, что мешала кривизну с изломом). У C1 он должен быть
+// много меньше фасетного (наив P1, разрыв наклона на каждом ребре). Доказывает: апскейл СГЛАЖИВАЕТ.
+LL_TEST(clough_tocher_edge_crease_vs_naive)
+{
+  const GridSpec spec{101, 101, 0.0, 0.0, 10.0, 10.0};
+  const TruthField truth = sampleSeabed(SeabedParams{}, spec);
+  const Stage4Mesh mesh = buildStage4Mesh(truth);
+  const std::vector<Point> &V = mesh.tin.ct.mesh.vertices;
+  const std::vector<HalfEdge> &he = mesh.dcel.halfEdges;
+  const std::vector<std::array<double, 2>> &vg = mesh.af.vgrad;
+  const double sc = mesh.quant.scale();
+  const auto dih = [&](double ax, double ay, double bx, double by)
+  {
+    const double dot = ax * bx + ay * by + 1.0;
+    const double na = std::sqrt(ax * ax + ay * ay + 1.0);
+    const double nb = std::sqrt(bx * bx + by * by + 1.0);
+    return std::acos(std::max(-1.0, std::min(1.0, dot / (na * nb)))) * 57.29577951308232;
+  };
+  double ctSum = 0.0;
+  double nSum = 0.0;
+  int n = 0;
+  for (int h = 0; h < static_cast<int>(he.size()); ++h)
+  {
+    const HalfEdge &e = he[static_cast<std::size_t>(h)];
+    const int dd = halfEdgeDest(mesh.dcel, h);
+    if (e.twin < 0 || e.origin > dd || e.constrained || e.wall)
+    {
+      continue;
+    }
+    const int f2 = he[static_cast<std::size_t>(e.twin)].face;
+    const Point a = V[static_cast<std::size_t>(e.origin)];
+    const Point b = V[static_cast<std::size_t>(dd)];
+    const Point m{(a.x + b.x) / 2, (a.y + b.y) / 2};
+    const std::array<double, 2> g1 = cloughTocherGradAt(mesh.tin, vg, e.face, m);
+    const std::array<double, 2> g2 = cloughTocherGradAt(mesh.tin, vg, f2, m);
+    ctSum += dih(g1[0] * sc, g1[1] * sc, g2[0] * sc, g2[1] * sc);
+    const FaceSlope s1 = faceSlope(mesh.tin, e.face);
+    const FaceSlope s2 = faceSlope(mesh.tin, f2);
+    nSum += dih(s1.dzdx * sc, s1.dzdy * sc, s2.dzdx * sc, s2.dzdy * sc);
+    ++n;
+  }
+  std::fprintf(stderr, "  CT edge-crease (analytic grad): CT=%.3f°  naive facet=%.3f°  (n=%d)\n", ctSum / n, nSum / n,
+               n);
+  REQUIRE(n > 0);
+  CHECK(ctSum < nSum); // истинный излом наклона на ребре у CT МЕНЬШЕ фасетного → C1 убирает крешу
 }
 
 // Интерполяция вершин: CT в исходной вершине возвращает её значение точно (originals-exact).
