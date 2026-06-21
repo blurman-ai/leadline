@@ -158,6 +158,56 @@ LL_TEST(clough_tocher_edge_crease_vs_naive)
   CHECK(ctSum < nSum); // истинный излом наклона на ребре у CT МЕНЬШЕ фасетного → C1 убирает крешу
 }
 
+// Overshoot («звон»): выходит ли CT-кубика за [min,max] угловых глубин грани? Если да — нарушение
+// bracket (синтетическая изобата уедет за свой коридор). Мерим worst (м) и долю граней. Решает, нужен
+// ли вообще Powell-Sabin (058): если CT почти не звенит — PS не требуется.
+LL_TEST(clough_tocher_overshoot)
+{
+  const GridSpec spec{101, 101, 0.0, 0.0, 10.0, 10.0};
+  const TruthField truth = sampleSeabed(SeabedParams{}, spec);
+  const Stage4Mesh mesh = buildStage4Mesh(truth);
+  const std::vector<Point> &V = mesh.tin.ct.mesh.vertices;
+  const std::vector<Triangle> &tris = mesh.tin.ct.mesh.triangles;
+  const std::vector<double> &dep = mesh.tin.depth;
+  const std::vector<std::array<double, 2>> &vg = mesh.af.vgrad;
+  const int kD = 6;
+  double worst = 0.0;
+  int faces = 0;
+  int ring = 0;
+  for (std::size_t f = 0; f < tris.size(); ++f)
+  {
+    const Triangle &t = tris[f];
+    const Point a = V[static_cast<std::size_t>(t.a)];
+    const Point b = V[static_cast<std::size_t>(t.b)];
+    const Point c = V[static_cast<std::size_t>(t.c)];
+    const double lo = std::min(
+        {dep[static_cast<std::size_t>(t.a)], dep[static_cast<std::size_t>(t.b)], dep[static_cast<std::size_t>(t.c)]});
+    const double hi = std::max(
+        {dep[static_cast<std::size_t>(t.a)], dep[static_cast<std::size_t>(t.b)], dep[static_cast<std::size_t>(t.c)]});
+    ++faces;
+    double faceOver = 0.0;
+    for (int j = 1; j < kD; ++j)
+    {
+      for (int k = 1; j + k < kD; ++k)
+      {
+        const int i = kD - j - k;
+        const Point q{(i * a.x + j * b.x + k * c.x) / kD, (i * a.y + j * b.y + k * c.y) / kD};
+        const double z = cloughTocherAt(mesh.tin, vg, static_cast<int>(f), q);
+        faceOver = std::max(faceOver, std::max(0.0, std::max(z - hi, lo - z)));
+      }
+    }
+    worst = std::max(worst, faceOver);
+    if (faceOver > 0.01)
+    {
+      ++ring;
+    }
+  }
+  std::fprintf(stderr, "  CT overshoot: worst=%.3f м  граней со звоном(>1см)=%d/%d (%.1f%%)\n", worst, ring, faces,
+               100.0 * ring / faces);
+  REQUIRE(faces > 0);
+  CHECK(worst >= 0.0); // замер; вывод (нужен ли PS) — в отчёте/058
+}
+
 // Интерполяция вершин: CT в исходной вершине возвращает её значение точно (originals-exact).
 LL_TEST(clough_tocher_interpolates_vertices)
 {
