@@ -96,6 +96,7 @@ add_executable(leadline_tests
   tests/aniso_estimator_test.cpp
   tests/clough_tocher_test.cpp
   tests/powell_sabin_test.cpp
+  tests/surface_comparison_test.cpp
   tests/error_metrics_test.cpp
   tests/confidence_test.cpp
   tests/curvature_test.cpp
