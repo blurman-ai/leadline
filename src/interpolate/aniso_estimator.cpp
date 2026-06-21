@@ -259,15 +259,22 @@ double tangentBlendAt(const TinField &tin, const AnisoField &af, int face, Point
   return r;
 }
 
-// Звенит ли грань: контрольные точки CT (выпуклая оболочка Безье) вылезают за [min,max] угловых глубин
-// (> eps). Если оболочка в диапазоне — поверхность ГАРАНТИРОВАННО в нём (точно, без сэмплинга-дыр).
+// Звенит ли грань (для натяжения): контрольные точки CT (выпуклая оболочка Безье) вылезают за
+// [min,max] угловых глубин больше, чем на eps. Точно, без сэмплинг-дыр. ПЛОСКИЕ/почти-плоские грани
+// (диапазон углов < kFlatRange) НЕ натягиваем: сквозь них изобата не идёт (углы не пересекают контур),
+// их звон bracket'у не вредит, а давить = терять гладкость и возвращать фасетные рёбра.
 bool faceRings(const TinField &tin, const std::vector<std::array<double, 2>> &vg, int face, double eps)
 {
+  constexpr double kFlatRange = 0.5; // м: грань «плоская» → звон нормален, не натягиваем
   const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
   const double lo = std::min({tin.depth[static_cast<std::size_t>(t.a)], tin.depth[static_cast<std::size_t>(t.b)],
                               tin.depth[static_cast<std::size_t>(t.c)]});
   const double hi = std::max({tin.depth[static_cast<std::size_t>(t.a)], tin.depth[static_cast<std::size_t>(t.b)],
                               tin.depth[static_cast<std::size_t>(t.c)]});
+  if (hi - lo < kFlatRange)
+  {
+    return false;
+  }
   const std::array<double, 2> span = cloughTocherControlSpan(tin, vg, face);
   return span[0] < lo - eps || span[1] > hi + eps;
 }

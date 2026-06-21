@@ -172,6 +172,7 @@ LL_TEST(clough_tocher_overshoot)
   const std::vector<std::array<double, 2>> &vg = mesh.af.vgrad;
   const int kD = 6;
   double worst = 0.0;
+  double worstSteep = 0.0;
   int faces = 0;
   int ring = 0;
   for (std::size_t f = 0; f < tris.size(); ++f)
@@ -197,15 +198,20 @@ LL_TEST(clough_tocher_overshoot)
       }
     }
     worst = std::max(worst, faceOver);
+    if (hi - lo >= 0.5)
+    {
+      worstSteep = std::max(worstSteep, faceOver); // НЕ-плоские: тут изобата идёт, bracket важен
+    }
     if (faceOver > 0.01)
     {
       ++ring;
     }
   }
-  std::fprintf(stderr, "  CT overshoot: worst=%.3f м  граней со звоном(>1см)=%d/%d (%.1f%%)\n", worst, ring, faces,
-               100.0 * ring / faces);
+  std::fprintf(stderr, "  CT overshoot: worst=%.3f м (все, вкл. плоские)  worst=%.3f м (НЕ-плоские)  звон=%d/%d\n",
+               worst, worstSteep, ring, faces);
   REQUIRE(faces > 0);
-  CHECK(worst >= 0.0); // замер; вывод (нужен ли PS) — в отчёте/058
+  // На плоских гранях звон нормален (изобата сквозь них не идёт). На НЕ-плоских (где идёт) — мал → bracket держится.
+  CHECK(worstSteep < 0.1);
 }
 
 // Интерполяция вершин: CT в исходной вершине возвращает её значение точно (originals-exact).
