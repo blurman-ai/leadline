@@ -7,6 +7,7 @@
 #include "dcel.h"
 #include "geomorph/confidence.h"
 #include "geomorph/slope.h"
+#include "geomorph/wall_zdouble.h"
 #include "interpolate/aniso_estimator.h"
 #include "interpolate/sample.h"
 
@@ -21,11 +22,23 @@ constexpr double kPi = 3.14159265358979323846;
 struct RefineCtx
 {
   const Stage4Mesh &mesh;
+  const WallField &wf;
   double dRef;
   int k;
 };
 
 ViewerPt nodeWorld(const Quantizer &q, const Point &p) { return {q.toWorldX(p.x), q.toWorldY(p.y)}; }
+
+// Геоморф-z дисплея в грани f в точке q: у граней, инцидентных стене (vertical fault, 054), берём
+// сторона-зависимую оценку (держит глубину до стены), иначе — анизотропную. Резкий разрыв у стены
+// физичен (шов = сама стена), поэтому ветка, а не сглаживание сквозь стену.
+double displayGeoZ(const RefineCtx &c, int f, Point q)
+{
+  const Triangle &t = c.mesh.tin.ct.mesh.triangles[static_cast<std::size_t>(f)];
+  const bool wall = c.wf.ref[static_cast<std::size_t>(t.a)] >= 0 || c.wf.ref[static_cast<std::size_t>(t.b)] >= 0 ||
+                    c.wf.ref[static_cast<std::size_t>(t.c)] >= 0;
+  return wall ? wallBaryDepth(c.mesh.tin, c.wf, f, q) : anisoEstimateAt(c.mesh.tin, c.mesh.dcel, c.mesh.af, f, q);
+}
 
 // Одна вершина решётки грани f с барицентрикой (l0,l1,l2): мировая позиция + сэмпл обеих
 // поверхностей и confidence в соответствующей точке сетки.
@@ -36,7 +49,7 @@ ViewerVertex latticeVertex(const RefineCtx &c, int f, const std::array<ViewerPt,
   const double wy = l[0] * corner[0][1] + l[1] * corner[1][1] + l[2] * corner[2][1];
   const Point q = c.mesh.quant.toGrid(wx, wy);
   const double zn = baryDepth(c.mesh.tin, f, q);
-  const double zg = anisoEstimateAt(c.mesh.tin, c.mesh.dcel, c.mesh.af, f, q);
+  const double zg = displayGeoZ(c, f, q);
   return ViewerVertex{wx, wy, zn, zg, confidenceAt(c.mesh.tin, f, q, c.dRef)};
 }
 
@@ -181,7 +194,8 @@ void computeBbox(ViewerData &data)
 
 ViewerData buildViewerData(const Stage4Mesh &mesh, const TruthField &truth, int refine, int truthStride)
 {
-  const RefineCtx ctx{mesh, referenceScale(mesh.tin), std::max(1, refine)};
+  const WallField wf = buildWallField(mesh.dcel, mesh.tin);
+  const RefineCtx ctx{mesh, wf, referenceScale(mesh.tin), std::max(1, refine)};
   ViewerData data;
   for (int f = 0; f < static_cast<int>(mesh.tin.ct.mesh.triangles.size()); ++f)
   {

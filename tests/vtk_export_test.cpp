@@ -74,26 +74,50 @@ LL_TEST(vtk_live_toggle)
   CHECK(maxDiff > 1e-3); // иначе display-рефайн пропущен — тумблер мёртвый
 }
 
-// CONSISTENCY: в исходных узлах (display-вершина совпала с узлом CDT) обе поверхности равны.
+// CONSISTENCY: в ИСХОДНЫХ узлах (соундинги/контуры) обе поверхности равны. Узлы СТЕНЫ — не
+// originals: vertical fault (054) даёт им два z, zNaive!=zGeo там законно — исключаем их и заодно
+// проверяем, что разрыв реально подключён (хотя бы у одного wall-узла zGeo отличается от наива).
 LL_TEST(vtk_consistency_at_nodes)
 {
   const ViewerData d = smallData();
-  std::set<std::pair<long long, long long>> nodes;
+  using Key = std::pair<long long, long long>;
+  const auto key = [](double x, double y) { return Key{std::llround(x * 1e6), std::llround(y * 1e6)}; };
+  std::set<Key> wall;
+  for (const leadline::ViewerEdge &e : d.edges)
+  {
+    if (e.type == 2)
+    {
+      wall.insert(key(d.tinNodes[static_cast<std::size_t>(e.a)][0], d.tinNodes[static_cast<std::size_t>(e.a)][1]));
+      wall.insert(key(d.tinNodes[static_cast<std::size_t>(e.b)][0], d.tinNodes[static_cast<std::size_t>(e.b)][1]));
+    }
+  }
+  REQUIRE(!wall.empty()); // в фикстуре есть стена
+  std::set<Key> nodes;
   for (const leadline::ViewerPt &p : d.tinNodes)
   {
-    nodes.insert({std::llround(p[0] * 1e6), std::llround(p[1] * 1e6)});
+    const Key k = key(p[0], p[1]);
+    if (wall.count(k) == 0)
+    {
+      nodes.insert(k);
+    }
   }
   int matched = 0;
+  bool faultLive = false;
   for (const ViewerVertex &v : d.surface)
   {
-    const std::pair<long long, long long> key{std::llround(v.x * 1e6), std::llround(v.y * 1e6)};
-    if (nodes.count(key) != 0)
+    const Key k = key(v.x, v.y);
+    if (nodes.count(k) != 0)
     {
       ++matched;
-      CHECK(std::fabs(v.zNaive - v.zGeo) < 1e-6);
+      CHECK(std::fabs(v.zNaive - v.zGeo) < 1e-6); // original воспроизведён обеими поверхностями
+    }
+    if (wall.count(k) != 0 && std::fabs(v.zNaive - v.zGeo) > 0.05)
+    {
+      faultLive = true; // у стены geomorph держит сторона-зависимую глубину, наив смазан
     }
   }
   CHECK(matched > 0);
+  CHECK(faultLive);
 }
 
 // Заголовки .vtk согласованы с данными; повторная запись байт-идентична (детерминизм).
