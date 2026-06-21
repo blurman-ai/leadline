@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <optional>
 #include <set>
+#include <utility>
 
 #include "interpolate/local_quad.h"
 #include "interpolate/sample.h"
@@ -23,36 +24,49 @@ double dist(const Point &a, const Point &b)
   return std::sqrt(dx * dx + dy * dy);
 }
 
-// Косинус/синус направления структуры в грани (по её градиенту) + анизотропия a(coherence).
+// Контекст оценки: связка входов, чтобы не таскать (tin,dcel,af) по сигнатурам (≤5 args).
+struct Est
+{
+  const TinField &tin;
+  const Dcel &dcel;
+  const AnisoField &af;
+};
+
+// Косинус/синус направления структуры + анизотропия a(coherence). Привязан к ОДНОЙ вершине, не к
+// грани, — отсюда непрерывность поперёк рёбер.
 struct Steer
 {
   double cosT;
   double sinT;
   double invA2; // 1/a²; вдоль структуры (perp к градиенту) ядро тянется дальше
-  double h;     // полоса ядра ≈ средняя длина ребра грани
-  double coh; // когерентность грани: вес блендинга MLS↔наив (c→0 ⇒ ровно наив)
+  double h;     // полоса ядра ≈ средняя длина инцидентного ребра вершины
+  double coh; // когерентность вершины: вес поправки MLS↔наив (c→0 ⇒ ровно наив)
 };
 
-Steer faceSteer(const TinField &tin, const AnisoField &af, int face)
+double meanIncidentLen(const Est &e, int v)
 {
-  const FaceSlope &g = af.grads[static_cast<std::size_t>(face)];
-  const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
-  const auto &v = tin.ct.mesh.vertices;
-  const double cAvg =
-      (af.dirs[static_cast<std::size_t>(t.a)].coherence + af.dirs[static_cast<std::size_t>(t.b)].coherence +
-       af.dirs[static_cast<std::size_t>(t.c)].coherence) /
-      3.0;
-  const double h = (dist(v[static_cast<std::size_t>(t.a)], v[static_cast<std::size_t>(t.b)]) +
-                    dist(v[static_cast<std::size_t>(t.b)], v[static_cast<std::size_t>(t.c)]) +
-                    dist(v[static_cast<std::size_t>(t.c)], v[static_cast<std::size_t>(t.a)])) /
-                   3.0;
-  const double mag = std::sqrt(g.dzdx * g.dzdx + g.dzdy * g.dzdy);
-  if (mag == 0.0) // плоская грань -> изотропно, и нет направления -> бленд к наиву нулевой
+  const std::vector<Point> &vp = e.tin.ct.mesh.vertices;
+  const std::vector<int> &inc = e.af.incident[static_cast<std::size_t>(v)];
+  double sum = 0.0;
+  for (const int he : inc)
+  {
+    sum += dist(vp[static_cast<std::size_t>(v)], vp[static_cast<std::size_t>(halfEdgeDest(e.dcel, he))]);
+  }
+  return inc.empty() ? 1.0 : sum / static_cast<double>(inc.size());
+}
+
+// Steer из per-vertex structure tensor (af.dirs[v]). theta — доминирующий собственный вектор поля
+// градиента (≈ направление падения); ядро вытягивается поперёк него — вдоль структуры.
+Steer vertexSteer(const Est &e, int v)
+{
+  const DirectionField &d = e.af.dirs[static_cast<std::size_t>(v)];
+  const double h = meanIncidentLen(e, v);
+  if (d.coherence == 0.0) // нет направления -> изотропно, поправка нулевая
   {
     return Steer{1.0, 0.0, 1.0, h, 0.0};
   }
-  const double a = 1.0 + (af.params.aMax - 1.0) * cAvg;
-  return Steer{g.dzdx / mag, g.dzdy / mag, 1.0 / (a * a), h, cAvg};
+  const double a = 1.0 + (e.af.params.aMax - 1.0) * d.coherence;
+  return Steer{std::cos(d.theta), std::sin(d.theta), 1.0 / (a * a), h, d.coherence};
 }
 
 double steeredWeight(const Steer &s, const Point &node, const Point &q)
@@ -78,12 +92,62 @@ std::optional<double> mlsQuad(const TinField &tin, const std::vector<int> &nodes
   return c ? std::optional<double>((*c)[0]) : std::nullopt;
 }
 
+std::pair<double, double> nodeRange(const TinField &tin, const std::vector<int> &nodes)
+{
+  double lo = tin.depth[static_cast<std::size_t>(nodes.front())];
+  double hi = lo;
+  for (const int v : nodes) // канал может углубляться, но не экстраполировать за k-ring
+  {
+    lo = std::min(lo, tin.depth[static_cast<std::size_t>(v)]);
+    hi = std::max(hi, tin.depth[static_cast<std::size_t>(v)]);
+  }
+  return {lo, hi};
+}
+
+// Поправка к наиву от ОДНОЙ вершины v, посчитанная в q: coh·(clamp(mls) − naive). Зависит только от
+// v и q (не от грани) → на общем ребре совпадает с обеих сторон.
+double vertexCorrection(const Est &e, int v, double naive, Point q)
+{
+  const Steer s = vertexSteer(e, v);
+  if (s.coh == 0.0)
+  {
+    return 0.0;
+  }
+  const std::array<int, 3> seeds = {v, v, v};
+  const std::vector<int> nodes = kRingNodes(e.af, e.dcel, seeds, e.af.params.kRing);
+  const std::optional<double> mls = mlsQuad(e.tin, nodes, s, q);
+  if (!mls) // мало узлов / вырождение -> без поправки
+  {
+    return 0.0;
+  }
+  const std::pair<double, double> r = nodeRange(e.tin, nodes);
+  return s.coh * (std::min(r.second, std::max(r.first, *mls)) - naive);
+}
+
+double det2d(const Point &a, const Point &b, const Point &c)
+{
+  return static_cast<double>(b.x - a.x) * static_cast<double>(c.y - a.y) -
+         static_cast<double>(b.y - a.y) * static_cast<double>(c.x - a.x);
+}
+
+// Барицентрические веса q в грани (double — это веса смешивания, не предикат). На ребре вес «чужой»
+// вершины = 0, два оставшихся совпадают с обеих граней → непрерывность поправки.
+std::array<double, 3> baryW(const TinField &tin, int face, Point q)
+{
+  const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
+  const Point &a = tin.ct.mesh.vertices[static_cast<std::size_t>(t.a)];
+  const Point &b = tin.ct.mesh.vertices[static_cast<std::size_t>(t.b)];
+  const Point &c = tin.ct.mesh.vertices[static_cast<std::size_t>(t.c)];
+  const double inv = 1.0 / det2d(a, b, c);
+  return {det2d(q, b, c) * inv, det2d(a, q, c) * inv, det2d(a, b, q) * inv};
+}
+
 } // namespace
 
 std::vector<int> kRingNodes(const AnisoField &af, const Dcel &dcel, const std::array<int, 3> &seeds, int k)
 {
   std::set<int> seen(seeds.begin(), seeds.end());
-  std::vector<int> frontier(seeds.begin(), seeds.end());
+  std::vector<int> frontier(seen.begin(), seen.end());
   for (int hop = 0; hop < k; ++hop)
   {
     std::vector<int> next;
@@ -133,22 +197,14 @@ double anisoEstimateAt(const TinField &tin, const Dcel &dcel, const AnisoField &
     }
   }
   const double naive = baryDepth(tin, face, q);
-  const Steer s = faceSteer(tin, af, face);
-  const std::vector<int> nodes = kRingNodes(af, dcel, corner, af.params.kRing);
-  const std::optional<double> mls = mlsQuad(tin, nodes, s, q);
-  if (!mls) // мало узлов / вырождение -> наивная P1
+  const Est e{tin, dcel, af};
+  const std::array<double, 3> w = baryW(tin, face, q);
+  double corr = 0.0;
+  for (int i = 0; i < 3; ++i) // бленд per-vertex поправок -> C0 поперёк рёбер
   {
-    return naive;
+    corr += w[static_cast<std::size_t>(i)] * vertexCorrection(e, corner[static_cast<std::size_t>(i)], naive, q);
   }
-  double lo = tin.depth[static_cast<std::size_t>(nodes.front())];
-  double hi = lo;
-  for (const int v : nodes) // кламп к диапазону k-ring: канал может углубляться, но не экстраполировать
-  {
-    lo = std::min(lo, tin.depth[static_cast<std::size_t>(v)]);
-    hi = std::max(hi, tin.depth[static_cast<std::size_t>(v)]);
-  }
-  const double clamped = std::min(hi, std::max(lo, *mls));
-  return naive + s.coh * (clamped - naive); // бленд по когерентности: нет направления -> ровно наив
+  return naive + corr;
 }
 
 } // namespace leadline
