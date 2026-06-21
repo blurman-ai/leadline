@@ -19,6 +19,13 @@ struct SurfaceDiag
   int geomorphOkFolds = 0;  // скачок geomorph на constrained/wall ребре — законно
   int naiveBadFolds = 0;    // контроль: наив C0 → ожидаем 0
   double worstGeomorphBadFold = 0.0; // м, макс скачок на свободном ребре
+  // C1-линейка (гладкость наклона): двугранный угол между реконструированной поверхностью двух
+  // граней на СВОБОДНОМ ребре, градусы. *Folds меряют только C0 (ступеньку высоты); этот угол —
+  // ВИДИМЫЙ излом наклона. Наив P1 — фасетный baseline (НЕ ноль: P1 это C0, не C1). Истинный C1
+  // (Clough-Tocher) обязан опустить geomorph-mean к малому, не тронув изломы на стене/контуре.
+  double geomorphFreeDihedralMeanDeg = 0.0;
+  double geomorphFreeDihedralWorstDeg = 0.0;
+  double naiveFreeDihedralMeanDeg = 0.0; // фасетный baseline для сравнения
 };
 
 // minAngle — порог «иглы» (градусы); foldEps — порог излома (м). Детерминирована.

@@ -1,9 +1,14 @@
 #include "validate/surface_diag.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <utility>
 
+#include "geomorph/slope.h"
 #include "interpolate/sample.h"
 
 namespace leadline
@@ -63,6 +68,148 @@ void classifyEdge(const Stage4Mesh &mesh, const WallField &wf, int h, double fol
   }
 }
 
+// --- C1-линейка: двугранный угол между поверхностями двух граней на ребре ---
+
+struct Grad
+{
+  double gx;
+  double gy;
+};
+
+Point lerpI(const Point &a, const Point &b, double k)
+{
+  return Point{a.x + static_cast<std::int64_t>(std::llround(k * static_cast<double>(b.x - a.x))),
+               a.y + static_cast<std::int64_t>(std::llround(k * static_cast<double>(b.y - a.y)))};
+}
+
+int thirdVertex(const Triangle &t, int o, int dst)
+{
+  if (t.a != o && t.a != dst)
+  {
+    return t.a;
+  }
+  if (t.b != o && t.b != dst)
+  {
+    return t.b;
+  }
+  return t.c;
+}
+
+// Угол между нормалями (-gx,-gy,1) двух мировых градиентов (градусы).
+double dihedralDeg(const Grad &a, const Grad &b)
+{
+  const double dot = a.gx * b.gx + a.gy * b.gy + 1.0;
+  const double na = std::sqrt(a.gx * a.gx + a.gy * a.gy + 1.0);
+  const double nb = std::sqrt(b.gx * b.gx + b.gy * b.gy + 1.0);
+  return std::acos(std::max(-1.0, std::min(1.0, dot / (na * nb)))) * kDeg;
+}
+
+// Наив P1: постоянный градиент грани (мировой = grid×scale, как в emitFaceSlope).
+Grad faceGradWorld(const Stage4Mesh &mesh, int face)
+{
+  const FaceSlope fs = faceSlope(mesh.tin, face);
+  const double s = mesh.quant.scale();
+  return Grad{fs.dzdx * s, fs.dzdy * s};
+}
+
+// Мировой градиент плоскости через 3 (позиция, z); nullopt если probe коллинеарен (сливер).
+std::optional<Grad> planeGrad(const std::array<Point, 3> &p, const std::array<double, 3> &z, double scale)
+{
+  const double x1 = static_cast<double>(p[1].x - p[0].x);
+  const double y1 = static_cast<double>(p[1].y - p[0].y);
+  const double x2 = static_cast<double>(p[2].x - p[0].x);
+  const double y2 = static_cast<double>(p[2].y - p[0].y);
+  const double det = x1 * y2 - y1 * x2;
+  if (det == 0.0)
+  {
+    return std::nullopt;
+  }
+  const double d1 = z[1] - z[0];
+  const double d2 = z[2] - z[0];
+  return Grad{((d1 * y2 - d2 * y1) / det) * scale, ((x1 * d2 - x2 * d1) / det) * scale};
+}
+
+std::optional<Grad> geomorphSideGrad(const Stage4Mesh &mesh, const WallField &wf, int face,
+                                     const std::array<Point, 3> &p, double scale)
+{
+  const std::array<double, 3> z = {geomorphDepthAt(mesh, wf, face, p[0]), geomorphDepthAt(mesh, wf, face, p[1]),
+                                   geomorphDepthAt(mesh, wf, face, p[2])};
+  return planeGrad(p, z, scale);
+}
+
+double faceMinAngleDeg(const Stage4Mesh &mesh, int face)
+{
+  const Triangle &t = mesh.tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
+  const std::vector<Point> &v = mesh.tin.ct.mesh.vertices;
+  return minAngleDeg(v[static_cast<std::size_t>(t.a)], v[static_cast<std::size_t>(t.b)],
+                     v[static_cast<std::size_t>(t.c)]);
+}
+
+// Двугранный угол {geomorph, наив} на ребре h: односторонние градиенты у середины (probe-треугольник
+// вдвинут внутрь грани к её третьей вершине). nullopt на игле/вырождении.
+std::optional<std::pair<double, double>> edgeDihedral(const Stage4Mesh &mesh, const WallField &wf, int h, double scale,
+                                                      double minAngle)
+{
+  const Dcel &dc = mesh.dcel;
+  const std::vector<Point> &v = mesh.tin.ct.mesh.vertices;
+  const std::vector<Triangle> &tris = mesh.tin.ct.mesh.triangles;
+  const HalfEdge &e = dc.halfEdges[static_cast<std::size_t>(h)];
+  const int f2 = dc.halfEdges[static_cast<std::size_t>(e.twin)].face;
+  if (faceMinAngleDeg(mesh, e.face) < minAngle || faceMinAngleDeg(mesh, f2) < minAngle)
+  {
+    return std::nullopt; // конечная разность на игле недостоверна — не мерим
+  }
+  const int dst = halfEdgeDest(dc, h);
+  const Point a = v[static_cast<std::size_t>(e.origin)];
+  const Point b = v[static_cast<std::size_t>(dst)];
+  const Point m = edgeMid(a, b);
+  const auto probe = [&](int cv)
+  {
+    const Point c = v[static_cast<std::size_t>(cv)];
+    return std::array<Point, 3>{lerpI(a, c, 0.25), lerpI(b, c, 0.25), lerpI(m, c, 0.5)};
+  };
+  const int c1 = thirdVertex(tris[static_cast<std::size_t>(e.face)], e.origin, dst);
+  const int c2 = thirdVertex(tris[static_cast<std::size_t>(f2)], e.origin, dst);
+  const std::optional<Grad> g1 = geomorphSideGrad(mesh, wf, e.face, probe(c1), scale);
+  const std::optional<Grad> g2 = geomorphSideGrad(mesh, wf, f2, probe(c2), scale);
+  if (!g1 || !g2)
+  {
+    return std::nullopt;
+  }
+  return std::make_pair(dihedralDeg(*g1, *g2), dihedralDeg(faceGradWorld(mesh, e.face), faceGradWorld(mesh, f2)));
+}
+
+// Средний/худший двугранный угол geomorph и средний наив-baseline по СВОБОДНЫМ внутренним рёбрам.
+void accumulateFreeDihedrals(const Stage4Mesh &mesh, const WallField &wf, double minAngle, SurfaceDiag &d)
+{
+  const std::vector<HalfEdge> &he = mesh.dcel.halfEdges;
+  const double scale = mesh.quant.scale();
+  double freeSum = 0.0;
+  double naiveSum = 0.0;
+  int freeN = 0;
+  for (int h = 0; h < static_cast<int>(he.size()); ++h)
+  {
+    const HalfEdge &e = he[static_cast<std::size_t>(h)];
+    if (e.twin < 0 || e.origin > halfEdgeDest(mesh.dcel, h) || e.constrained || e.wall)
+    {
+      continue; // свободное внутреннее ребро, один раз
+    }
+    const std::optional<std::pair<double, double>> dih = edgeDihedral(mesh, wf, h, scale, minAngle);
+    if (dih)
+    {
+      freeSum += dih->first;
+      naiveSum += dih->second;
+      d.geomorphFreeDihedralWorstDeg = std::max(d.geomorphFreeDihedralWorstDeg, dih->first);
+      ++freeN;
+    }
+  }
+  if (freeN > 0)
+  {
+    d.geomorphFreeDihedralMeanDeg = freeSum / static_cast<double>(freeN);
+    d.naiveFreeDihedralMeanDeg = naiveSum / static_cast<double>(freeN);
+  }
+}
+
 } // namespace
 
 SurfaceDiag surfaceDiagnostics(const Stage4Mesh &mesh, const WallField &wf, double minAngle, double foldEps)
@@ -90,6 +237,7 @@ SurfaceDiag surfaceDiagnostics(const Stage4Mesh &mesh, const WallField &wf, doub
     ++d.interiorEdges;
     classifyEdge(mesh, wf, h, foldEps, d);
   }
+  accumulateFreeDihedrals(mesh, wf, minAngle, d);
   return d;
 }
 

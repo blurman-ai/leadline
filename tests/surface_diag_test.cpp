@@ -34,10 +34,17 @@ LL_TEST(surface_diag_finds_folds_and_slivers)
                "worst=%.2fm  naive bad(контроль)=%d\n",
                d.faces, d.slivers, d.interiorEdges, d.geomorphBadFolds, d.geomorphOkFolds, d.worstGeomorphBadFold,
                d.naiveBadFolds);
+  std::fprintf(stderr,
+               "  C1-линейка (свободные рёбра): geomorph двугранный mean=%.1f° worst=%.1f°  наив(фасеты)=%.1f°\n",
+               d.geomorphFreeDihedralMeanDeg, d.geomorphFreeDihedralWorstDeg, d.naiveFreeDihedralMeanDeg);
   REQUIRE(d.interiorEdges > 0);
-  CHECK(d.naiveBadFolds == 0);   // наив непрерывен — иначе сломана сама метрика
-  CHECK(d.geomorphBadFolds > 0); // морщины есть (станет регрессией, доказывающей фикс, когда упадёт к 0)
+  CHECK(d.naiveBadFolds == 0); // наив непрерывен по ВЫСОТЕ (C0) — иначе сломана сама метрика
+  CHECK(d.geomorphBadFolds > 0); // C0-морщины есть (станет регрессией, доказывающей фикс, когда упадёт к 0)
   CHECK(d.geomorphOkFolds > 0); // стена даёт законный разрыв на своём constrained-ребре
+  // C1-линейка: наив P1 — это C0, НЕ C1 → фасетные изломы наклона есть всюду (baseline > 0, метрика
+  // ловит излом); текущая geomorph тоже лишь C0 → излом наклона на свободных рёбрах ещё есть.
+  CHECK(d.naiveFreeDihedralMeanDeg > 0.0);
+  CHECK(d.geomorphFreeDihedralWorstDeg > 0.0);
 }
 
 // Детерминизм: один вход -> один отчёт.
@@ -48,4 +55,5 @@ LL_TEST(surface_diag_is_deterministic)
   CHECK(a.slivers == b.slivers);
   CHECK(a.geomorphBadFolds == b.geomorphBadFolds);
   CHECK(a.worstGeomorphBadFold == b.worstGeomorphBadFold);
+  CHECK(a.geomorphFreeDihedralWorstDeg == b.geomorphFreeDihedralWorstDeg);
 }
