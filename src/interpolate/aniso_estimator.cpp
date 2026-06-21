@@ -320,7 +320,13 @@ double anisoEstimateAt(const TinField &tin, const Dcel &dcel, const AnisoField &
   }
   if (af.params.method == SurfaceMethod::CloughTocher)
   {
-    return cloughTocherAt(tin, af.vgrad, face, q);
+    // bracket-кламп: C1-кубика может выскочить за угловые глубины грани (overshoot/звон); зажимаем в
+    // [min,max] углов → bracket держится. Кламп локально вносит C0-излом, но только на звенящих гранях.
+    const double lo = std::min({tin.depth[static_cast<std::size_t>(t.a)], tin.depth[static_cast<std::size_t>(t.b)],
+                                tin.depth[static_cast<std::size_t>(t.c)]});
+    const double hi = std::max({tin.depth[static_cast<std::size_t>(t.a)], tin.depth[static_cast<std::size_t>(t.b)],
+                                tin.depth[static_cast<std::size_t>(t.c)]});
+    return std::min(hi, std::max(lo, cloughTocherAt(tin, af.vgrad, face, q)));
   }
   return mlsC0At(tin, dcel, af, face, q);
 }
