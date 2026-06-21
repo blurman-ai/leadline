@@ -22,4 +22,9 @@ namespace leadline
 [[nodiscard]] std::array<double, 2>
 cloughTocherGradAt(const TinField &tin, const std::vector<std::array<double, 2>> &vgrad, int face, Point q);
 
+// [min,max] всех BB-контрольных ординат CT-элемента грани (выпуклая оболочка Безье): если он внутри
+// [min,max] угловых глубин — поверхность ГАРАНТИРОВАННО не звенит. Для anti-overshoot натяжения.
+[[nodiscard]] std::array<double, 2> cloughTocherControlSpan(const TinField &tin,
+                                                            const std::vector<std::array<double, 2>> &vgrad, int face);
+
 } // namespace leadline

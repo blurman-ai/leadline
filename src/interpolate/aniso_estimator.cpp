@@ -259,6 +259,48 @@ double tangentBlendAt(const TinField &tin, const AnisoField &af, int face, Point
   return r;
 }
 
+// Звенит ли грань: контрольные точки CT (выпуклая оболочка Безье) вылезают за [min,max] угловых глубин
+// (> eps). Если оболочка в диапазоне — поверхность ГАРАНТИРОВАННО в нём (точно, без сэмплинга-дыр).
+bool faceRings(const TinField &tin, const std::vector<std::array<double, 2>> &vg, int face, double eps)
+{
+  const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
+  const double lo = std::min({tin.depth[static_cast<std::size_t>(t.a)], tin.depth[static_cast<std::size_t>(t.b)],
+                              tin.depth[static_cast<std::size_t>(t.c)]});
+  const double hi = std::max({tin.depth[static_cast<std::size_t>(t.a)], tin.depth[static_cast<std::size_t>(t.b)],
+                              tin.depth[static_cast<std::size_t>(t.c)]});
+  const std::array<double, 2> span = cloughTocherControlSpan(tin, vg, face);
+  return span[0] < lo - eps || span[1] > hi + eps;
+}
+
+// Per-vertex натяжение градиентов против звона: пока есть звенящие грани — ужать градиенты их ВЕРШИН
+// вдвое. Уменьшение градиента НЕ увеличивает звон нигде → монотонно сходится (худший случай — линейный
+// P1, звона нет). По-вершинно (общий множитель у всех граней вершины) → C1 сохранён, без полок-клампа.
+void tensionGradients(const TinField &tin, std::vector<std::array<double, 2>> &vg)
+{
+  const std::vector<Triangle> &tris = tin.ct.mesh.triangles;
+  for (int iter = 0; iter < 24; ++iter) // 2^-24 → ≈линейный: сходимость гарантирована
+  {
+    bool changed = false;
+    for (std::size_t f = 0; f < tris.size(); ++f)
+    {
+      if (faceRings(tin, vg, static_cast<int>(f), 0.01))
+      {
+        const Triangle &t = tris[f];
+        for (const int vi : {t.a, t.b, t.c})
+        {
+          vg[static_cast<std::size_t>(vi)] = {vg[static_cast<std::size_t>(vi)][0] * 0.5,
+                                              vg[static_cast<std::size_t>(vi)][1] * 0.5};
+        }
+        changed = true;
+      }
+    }
+    if (!changed)
+    {
+      break;
+    }
+  }
+}
+
 } // namespace
 
 std::vector<int> kRingNodes(const AnisoField &af, const Dcel &dcel, const std::array<int, 3> &seeds, int k)
@@ -300,6 +342,7 @@ AnisoField buildAnisoField(const TinField &tin, const Dcel &dcel, AnisoParams pa
     af.incident[static_cast<std::size_t>(dcel.halfEdges[static_cast<std::size_t>(he)].origin)].push_back(he);
   }
   af.vgrad = vertexGrads(tin, dcel, af.grads, af.incident);
+  tensionGradients(tin, af.vgrad); // ужать градиенты против CT-звона (anti-overshoot), C1 сохраняется
   return af;
 }
 
@@ -320,13 +363,7 @@ double anisoEstimateAt(const TinField &tin, const Dcel &dcel, const AnisoField &
   }
   if (af.params.method == SurfaceMethod::CloughTocher)
   {
-    // bracket-кламп: C1-кубика может выскочить за угловые глубины грани (overshoot/звон); зажимаем в
-    // [min,max] углов → bracket держится. Кламп локально вносит C0-излом, но только на звенящих гранях.
-    const double lo = std::min({tin.depth[static_cast<std::size_t>(t.a)], tin.depth[static_cast<std::size_t>(t.b)],
-                                tin.depth[static_cast<std::size_t>(t.c)]});
-    const double hi = std::max({tin.depth[static_cast<std::size_t>(t.a)], tin.depth[static_cast<std::size_t>(t.b)],
-                                tin.depth[static_cast<std::size_t>(t.c)]});
-    return std::min(hi, std::max(lo, cloughTocherAt(tin, af.vgrad, face, q)));
+    return cloughTocherAt(tin, af.vgrad, face, q); // градиенты уже натянуты (anti-overshoot) в buildAnisoField
   }
   return mlsC0At(tin, dcel, af, face, q);
 }

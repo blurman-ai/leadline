@@ -137,14 +137,6 @@ LL_TEST(surface_methods_full_comparison)
   std::fprintf(stderr,
                "  Coons (квад)     0.000        0.000          0.0       C1 (по построению, только на кваде)\n");
 
-  AnisoParams pct;
-  pct.method = SurfaceMethod::CloughTocher;
-  mesh.af = buildAnisoField(mesh.tin, mesh.dcel, pct);
-  const ZFn zCTc = [&](int f, Point q) { return anisoEstimateAt(mesh.tin, mesh.dcel, mesh.af, f, q); };
-  const std::array<double, 2> oCTc = overshoot(mesh, zCTc);
-  std::fprintf(stderr, "  CT+bracket-кламп  (≈CT)       %6.3f        %5.1f       C1 кроме звенящих граней\n", oCTc[0],
-               oCTc[1]);
-
   for (const SurfaceMethod mth : {SurfaceMethod::MlsC0, SurfaceMethod::TangentBlend})
   {
     AnisoParams p;

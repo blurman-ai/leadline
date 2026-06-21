@@ -180,4 +180,21 @@ std::array<double, 2> cloughTocherGradAt(const TinField &tin, const std::vector<
   return cubicGrad(micros[p.idx], p.uvw);
 }
 
+std::array<double, 2> cloughTocherControlSpan(const TinField &tin, const std::vector<std::array<double, 2>> &vgrad,
+                                              int face)
+{
+  const std::array<Micro, 3> micros = microsForFace(tin, vgrad, face);
+  double mn = micros[0].ord[0];
+  double mx = mn;
+  for (const Micro &m : micros)
+  {
+    for (const double o : m.ord)
+    {
+      mn = std::min(mn, o);
+      mx = std::max(mx, o);
+    }
+  }
+  return {mn, mx};
+}
+
 } // namespace leadline
