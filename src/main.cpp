@@ -257,9 +257,20 @@ void writeStage4Metrics(const std::string &path, const std::vector<leadline::Reg
   }
 }
 
+// Display/экспортная поверхность = Clough-Tocher (продуктовый выбор: C1 + МНК-градиенты + натяжение
+// против звона, см. DECISIONS 2026-06-21). Дефолт meш'а (MlsC0) оставлен для само-теста 057.
+Stage4Mesh buildDisplayMesh(const leadline::TruthField &truth)
+{
+  Stage4Mesh m = buildStage4Mesh(truth);
+  leadline::AnisoParams p;
+  p.method = leadline::SurfaceMethod::CloughTocher;
+  m.af = leadline::buildAnisoField(m.tin, m.dcel, p);
+  return m;
+}
+
 void runStage4(const std::string &out, const leadline::GridSpec &spec, const leadline::TruthField &truth)
 {
-  const Stage4Mesh m = buildStage4Mesh(truth);
+  const Stage4Mesh m = buildDisplayMesh(truth);
   leadline::TruthField naive(spec);
   leadline::TruthField geo(spec);
   leadline::TruthField conf(spec);
@@ -306,7 +317,7 @@ int cmdVtkExport(int argc, char **argv)
   const leadline::TruthField truth = leadline::sampleSeabed(leadline::SeabedParams{}, spec);
   try
   {
-    const Stage4Mesh mesh = buildStage4Mesh(truth);
+    const Stage4Mesh mesh = buildDisplayMesh(truth);
     const leadline::ViewerData data = leadline::buildViewerData(mesh, truth, 4, 2);
     leadline::writeVtkBundle(data, argv[2]);
     std::printf("vtk-export: wrote tin_surface/tin_edges/truth/sparse .vtk to %s\n", argv[2]);
@@ -330,7 +341,7 @@ int cmdViewerExport(int argc, char **argv)
   const leadline::TruthField truth = leadline::sampleSeabed(leadline::SeabedParams{}, spec);
   try
   {
-    const Stage4Mesh mesh = buildStage4Mesh(truth);
+    const Stage4Mesh mesh = buildDisplayMesh(truth);
     const leadline::ViewerData data = leadline::buildViewerData(mesh, truth, 4, 3);
     leadline::writeViewerJs(data, std::string(argv[2]) + "/viewer_data.js");
     leadline::writeSectionGolden(mesh, data, {11.0, 12.0, 13.0, 14.0}, std::string(argv[2]) + "/section_golden.txt");
