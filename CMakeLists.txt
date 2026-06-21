@@ -73,6 +73,10 @@ target_link_libraries(leadline PRIVATE leadline_core)
 add_executable(ct_square_demo tools/ct_square_demo.cpp)
 target_link_libraries(ct_square_demo PRIVATE leadline_core)
 
+# --- gate: bank/pit lift on real seabed (CT vs CT+domes) ---------------------------
+add_executable(bank_render tools/bank_render.cpp)
+target_link_libraries(bank_render PRIVATE leadline_core)
+
 # --- tests ----------------------------------------------------------------
 enable_testing()
 add_executable(leadline_tests
