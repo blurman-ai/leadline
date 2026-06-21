@@ -78,6 +78,10 @@ target_link_libraries(ct_square_demo PRIVATE leadline_core)
 add_executable(bank_render tools/bank_render.cpp)
 target_link_libraries(bank_render PRIVATE leadline_core)
 
+# --- audit: run full pipeline on a real bathymetry .grid, report anomalies ----------
+add_executable(audit_grid tools/audit_grid.cpp)
+target_link_libraries(audit_grid PRIVATE leadline_core)
+
 # --- tests ----------------------------------------------------------------
 enable_testing()
 add_executable(leadline_tests
