@@ -16,6 +16,7 @@
 #include "cdt.h"
 #include "geomorph/slope.h"
 #include "interpolate/clough_tocher.h"
+#include "interpolate/nielson.h"
 #include "interpolate/sample.h"
 #include "predicates.h"
 #include "seabed.h"
@@ -167,10 +168,15 @@ void runCase(const char *name, const Heights &h, bool dumpGrid)
   const std::array<double, 2> ctg1 = cloughTocherGradAt(tin, vgGrid, 1, Point{500, 500});
   const double ctCrease =
       dihedralDeg({ctg0[0] * kGridPerM, ctg0[1] * kGridPerM}, {ctg1[0] * kGridPerM, ctg1[1] * kGridPerM});
+  const auto zNi = [&](double x, double y)
+  {
+    return nielsonAt(tin, vgGrid, face(x, y),
+                     Point{static_cast<std::int64_t>(x * kGridPerM), static_cast<std::int64_t>(y * kGridPerM)});
+  };
   std::fprintf(stderr, "[%s] высоты A=%.1f B=%.1f C=%.1f D=%.1f  излом на диагонали (°, меньше=глаже):\n", name, h.a,
                h.b, h.c, h.d);
-  std::fprintf(stderr, "    P1=%.2f   Phong=%.2f   Coons=%.2f   Clough-Tocher=%.3f (аналит.)\n", creaseOf(zP1),
-               creaseOf(zPh), creaseOf(zCo), ctCrease);
+  std::fprintf(stderr, "    P1=%.2f  Phong=%.2f  Coons=%.2f  Clough-Tocher=%.3f  Nielson=%.3f\n", creaseOf(zP1),
+               creaseOf(zPh), creaseOf(zCo), ctCrease, creaseOf(zNi));
   if (dumpGrid)
   {
     std::printf("# x_m y_m zP1 zPhong zCoons zCT\n");

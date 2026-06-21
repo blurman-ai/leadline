@@ -7,6 +7,7 @@
 #include "geomorph/slope.h"
 #include "interpolate/aniso_estimator.h"
 #include "interpolate/clough_tocher.h"
+#include "interpolate/nielson.h"
 #include "interpolate/powell_sabin.h"
 #include "interpolate/sample.h"
 #include "seabed.h"
@@ -129,6 +130,10 @@ LL_TEST(surface_methods_full_comparison)
   const std::array<double, 2> oPS = overshoot(mesh, zPS);
   std::fprintf(stderr, "  Powell-Sabin    %6.3f       %6.3f        %5.1f       C1-WIP (излом не 0)\n",
                freeEdgeCrease(mesh, gPS), oPS[0], oPS[1]);
+  const ZFn zNi = [&](int f, Point q) { return nielsonAt(mesh.tin, vg, f, q); };
+  const std::array<double, 2> oNi = overshoot(mesh, zNi);
+  std::fprintf(stderr, "  Nielson side-v   (~23° демо)  %6.3f        %5.1f       C1-WIP (излом не 0, нужен рецепт)\n",
+               oNi[0], oNi[1]);
   std::fprintf(stderr,
                "  Coons (квад)     0.000        0.000          0.0       C1 (по построению, только на кваде)\n");
 

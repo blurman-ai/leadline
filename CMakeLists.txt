@@ -53,6 +53,7 @@ add_library(leadline_core
   src/interpolate/aniso_estimator.cpp
   src/interpolate/clough_tocher.cpp
   src/interpolate/powell_sabin.cpp
+  src/interpolate/nielson.cpp
   src/interpolate/local_quad.cpp
   src/validate/error_metrics.cpp
   src/geomorph/confidence.cpp
@@ -97,6 +98,7 @@ add_executable(leadline_tests
   tests/clough_tocher_test.cpp
   tests/powell_sabin_test.cpp
   tests/surface_comparison_test.cpp
+  tests/nielson_test.cpp
   tests/error_metrics_test.cpp
   tests/confidence_test.cpp
   tests/curvature_test.cpp
