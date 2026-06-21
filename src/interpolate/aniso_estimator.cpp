@@ -143,31 +143,82 @@ std::array<double, 3> baryW(const TinField &tin, int face, Point q)
   return {det2d(q, b, c) * inv, det2d(a, q, c) * inv, det2d(a, b, q) * inv};
 }
 
-// Per-vertex z-градиент: усреднение градиентов инцидентных НЕ-стенных граней (через стену не смешиваем).
-std::vector<std::array<double, 2>> vertexGrads(const std::vector<FaceSlope> &grads,
-                                               const std::vector<std::vector<int>> &incident, const Dcel &dcel)
+// Нормальные уравнения 2×2 для МНК-плана по 1-кольцу: Σ Δp Δpᵀ и Σ Δz Δp по НЕ-стенным соседям.
+struct NormalEqs
+{
+  double a11 = 0, a12 = 0, a22 = 0, b1 = 0, b2 = 0;
+  int n = 0;
+};
+
+NormalEqs ringNormalEqs(const TinField &tin, const Dcel &dcel, const std::vector<int> &incidentV, int v)
+{
+  NormalEqs e;
+  const std::vector<Point> &vp = tin.ct.mesh.vertices;
+  const Point &pv = vp[static_cast<std::size_t>(v)];
+  const double zv = tin.depth[static_cast<std::size_t>(v)];
+  for (const int he : incidentV)
+  {
+    if (dcel.halfEdges[static_cast<std::size_t>(he)].wall)
+    {
+      continue; // через стену не смешиваем
+    }
+    const std::size_t w = static_cast<std::size_t>(halfEdgeDest(dcel, he));
+    const double dx = static_cast<double>(vp[w].x - pv.x);
+    const double dy = static_cast<double>(vp[w].y - pv.y);
+    const double dz = tin.depth[w] - zv;
+    e.a11 += dx * dx;
+    e.a12 += dx * dy;
+    e.a22 += dy * dy;
+    e.b1 += dx * dz;
+    e.b2 += dy * dz;
+    ++e.n;
+  }
+  return e;
+}
+
+// МНК-градиент (фит z_i−z_v ≈ g·(p_i−p_v)); nullopt при <2 соседях / вырождении. grid-единицы.
+std::optional<std::array<double, 2>> mnkGrad(const TinField &tin, const Dcel &dcel, const std::vector<int> &incidentV,
+                                             int v)
+{
+  const NormalEqs e = ringNormalEqs(tin, dcel, incidentV, v);
+  const double det = e.a11 * e.a22 - e.a12 * e.a12;
+  if (e.n < 2 || det == 0.0)
+  {
+    return std::nullopt;
+  }
+  return std::array<double, 2>{(e.b1 * e.a22 - e.b2 * e.a12) / det, (e.a11 * e.b2 - e.a12 * e.b1) / det};
+}
+
+// Фолбэк: среднее градиентов инцидентных НЕ-стенных граней.
+std::array<double, 2> faceAvgGrad(const std::vector<FaceSlope> &grads, const Dcel &dcel,
+                                  const std::vector<int> &incidentV)
+{
+  double sx = 0, sy = 0;
+  int n = 0;
+  for (const int he : incidentV)
+  {
+    if (dcel.halfEdges[static_cast<std::size_t>(he)].wall)
+    {
+      continue;
+    }
+    const FaceSlope &fs = grads[static_cast<std::size_t>(he / 3)];
+    sx += fs.dzdx;
+    sy += fs.dzdy;
+    ++n;
+  }
+  return n > 0 ? std::array<double, 2>{sx / n, sy / n} : std::array<double, 2>{0.0, 0.0};
+}
+
+// Per-vertex z-градиент: МНК-план по 1-кольцу; фолбэк — среднее граней.
+std::vector<std::array<double, 2>> vertexGrads(const TinField &tin, const Dcel &dcel,
+                                               const std::vector<FaceSlope> &grads,
+                                               const std::vector<std::vector<int>> &incident)
 {
   std::vector<std::array<double, 2>> g(incident.size(), {0.0, 0.0});
   for (std::size_t v = 0; v < incident.size(); ++v)
   {
-    double sx = 0.0;
-    double sy = 0.0;
-    int n = 0;
-    for (const int he : incident[v])
-    {
-      if (dcel.halfEdges[static_cast<std::size_t>(he)].wall)
-      {
-        continue;
-      }
-      const FaceSlope &fs = grads[static_cast<std::size_t>(he / 3)];
-      sx += fs.dzdx;
-      sy += fs.dzdy;
-      ++n;
-    }
-    if (n > 0)
-    {
-      g[v] = {sx / static_cast<double>(n), sy / static_cast<double>(n)};
-    }
+    const std::optional<std::array<double, 2>> mnk = mnkGrad(tin, dcel, incident[v], static_cast<int>(v));
+    g[v] = mnk ? *mnk : faceAvgGrad(grads, dcel, incident[v]);
   }
   return g;
 }
@@ -248,7 +299,7 @@ AnisoField buildAnisoField(const TinField &tin, const Dcel &dcel, AnisoParams pa
   {
     af.incident[static_cast<std::size_t>(dcel.halfEdges[static_cast<std::size_t>(he)].origin)].push_back(he);
   }
-  af.vgrad = vertexGrads(af.grads, af.incident, dcel);
+  af.vgrad = vertexGrads(tin, dcel, af.grads, af.incident);
   return af;
 }
 
