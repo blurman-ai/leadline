@@ -1,6 +1,7 @@
 #include <cstdio>
 
 #include "geomorph/wall_zdouble.h"
+#include "interpolate/aniso_estimator.h"
 #include "seabed.h"
 #include "stage4.h"
 #include "test_harness.h"
@@ -45,6 +46,29 @@ LL_TEST(surface_diag_finds_folds_and_slivers)
   // ловит излом); текущая geomorph тоже лишь C0 → излом наклона на свободных рёбрах ещё есть.
   CHECK(d.naiveFreeDihedralMeanDeg > 0.0);
   CHECK(d.geomorphFreeDihedralWorstDeg > 0.0);
+}
+
+// Сравнение методов реконструкции на C1-линейке (057): какой даёт самые гладкие свободные рёбра.
+// Печать в stderr — это и есть сравнительный отчёт (наив-фасеты — общий baseline).
+LL_TEST(surface_method_comparison)
+{
+  const GridSpec spec{101, 101, 0.0, 0.0, 10.0, 10.0};
+  const TruthField truth = sampleSeabed(SeabedParams{}, spec);
+  Stage4Mesh mesh = buildStage4Mesh(truth);
+  const WallField wf = buildWallField(mesh.dcel, mesh.tin);
+  const SurfaceMethod methods[] = {SurfaceMethod::MlsC0, SurfaceMethod::TangentBlend};
+  const char *names[] = {"MlsC0      ", "TangentBlend"};
+  for (int i = 0; i < 2; ++i)
+  {
+    AnisoParams p;
+    p.method = methods[i];
+    mesh.af = buildAnisoField(mesh.tin, mesh.dcel, p);
+    const SurfaceDiag d = surfaceDiagnostics(mesh, wf, 10.0, 0.02);
+    std::fprintf(stderr, "  method=%s: C0-морщины=%d  C1 free-dihedral mean=%.2f° worst=%.1f°  (наив %.2f°)\n",
+                 names[i], d.geomorphBadFolds, d.geomorphFreeDihedralMeanDeg, d.geomorphFreeDihedralWorstDeg,
+                 d.naiveFreeDihedralMeanDeg);
+    CHECK(d.faces > 0);
+  }
 }
 
 // Детерминизм: один вход -> один отчёт.

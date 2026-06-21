@@ -39,7 +39,7 @@ struct Steer
   double cosT;
   double sinT;
   double invA2; // 1/a²; вдоль структуры (perp к градиенту) ядро тянется дальше
-  double h;     // полоса ядра ≈ средняя длина инцидентного ребра вершины
+  double h; // полоса ядра ≈ средняя длина инцидентного ребра вершины
   double coh; // когерентность вершины: вес поправки MLS↔наив (c→0 ⇒ ровно наив)
 };
 
@@ -142,6 +142,71 @@ std::array<double, 3> baryW(const TinField &tin, int face, Point q)
   return {det2d(q, b, c) * inv, det2d(a, q, c) * inv, det2d(a, b, q) * inv};
 }
 
+// Per-vertex z-градиент: усреднение градиентов инцидентных НЕ-стенных граней (через стену не смешиваем).
+std::vector<std::array<double, 2>> vertexGrads(const std::vector<FaceSlope> &grads,
+                                               const std::vector<std::vector<int>> &incident, const Dcel &dcel)
+{
+  std::vector<std::array<double, 2>> g(incident.size(), {0.0, 0.0});
+  for (std::size_t v = 0; v < incident.size(); ++v)
+  {
+    double sx = 0.0;
+    double sy = 0.0;
+    int n = 0;
+    for (const int he : incident[v])
+    {
+      if (dcel.halfEdges[static_cast<std::size_t>(he)].wall)
+      {
+        continue;
+      }
+      const FaceSlope &fs = grads[static_cast<std::size_t>(he / 3)];
+      sx += fs.dzdx;
+      sy += fs.dzdy;
+      ++n;
+    }
+    if (n > 0)
+    {
+      g[v] = {sx / static_cast<double>(n), sy / static_cast<double>(n)};
+    }
+  }
+  return g;
+}
+
+// per-vertex MLS-поправка, барицентрический бленд (C0). naive + Σ λ_i·corr_i.
+double mlsC0At(const TinField &tin, const Dcel &dcel, const AnisoField &af, int face, Point q)
+{
+  const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
+  const std::array<int, 3> corner = {t.a, t.b, t.c};
+  const double naive = baryDepth(tin, face, q);
+  const Est e{tin, dcel, af};
+  const std::array<double, 3> w = baryW(tin, face, q);
+  double corr = 0.0;
+  for (int i = 0; i < 3; ++i) // бленд per-vertex поправок -> C0 поперёк рёбер
+  {
+    corr += w[static_cast<std::size_t>(i)] * vertexCorrection(e, corner[static_cast<std::size_t>(i)], naive, q);
+  }
+  return naive + corr;
+}
+
+// Бленд касательных плоскостей вершин: Σ λ_i (z_i + g_i·(q−p_i)). Интерполирует вершины точно
+// (λ_i=1 → z_i), воспроизводит градиент; C0 поперёк рёбер, но gradient-consistent (мерим на линейке).
+double tangentBlendAt(const TinField &tin, const AnisoField &af, int face, Point q)
+{
+  const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
+  const std::array<int, 3> corner = {t.a, t.b, t.c};
+  const std::array<double, 3> w = baryW(tin, face, q);
+  double r = 0.0;
+  for (int i = 0; i < 3; ++i)
+  {
+    const int v = corner[static_cast<std::size_t>(i)];
+    const Point &p = tin.ct.mesh.vertices[static_cast<std::size_t>(v)];
+    const double dx = static_cast<double>(q.x - p.x);
+    const double dy = static_cast<double>(q.y - p.y);
+    const std::array<double, 2> &g = af.vgrad[static_cast<std::size_t>(v)];
+    r += w[static_cast<std::size_t>(i)] * (tin.depth[static_cast<std::size_t>(v)] + g[0] * dx + g[1] * dy);
+  }
+  return r;
+}
+
 } // namespace
 
 std::vector<int> kRingNodes(const AnisoField &af, const Dcel &dcel, const std::array<int, 3> &seeds, int k)
@@ -182,6 +247,7 @@ AnisoField buildAnisoField(const TinField &tin, const Dcel &dcel, AnisoParams pa
   {
     af.incident[static_cast<std::size_t>(dcel.halfEdges[static_cast<std::size_t>(he)].origin)].push_back(he);
   }
+  af.vgrad = vertexGrads(af.grads, af.incident, dcel);
   return af;
 }
 
@@ -196,15 +262,11 @@ double anisoEstimateAt(const TinField &tin, const Dcel &dcel, const AnisoField &
       return tin.depth[static_cast<std::size_t>(v)];
     }
   }
-  const double naive = baryDepth(tin, face, q);
-  const Est e{tin, dcel, af};
-  const std::array<double, 3> w = baryW(tin, face, q);
-  double corr = 0.0;
-  for (int i = 0; i < 3; ++i) // бленд per-vertex поправок -> C0 поперёк рёбер
+  if (af.params.method == SurfaceMethod::TangentBlend)
   {
-    corr += w[static_cast<std::size_t>(i)] * vertexCorrection(e, corner[static_cast<std::size_t>(i)], naive, q);
+    return tangentBlendAt(tin, af, face, q);
   }
-  return naive + corr;
+  return mlsC0At(tin, dcel, af, face, q); // MlsC0 (и CloughTocher до реализации)
 }
 
 } // namespace leadline
