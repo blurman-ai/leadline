@@ -90,6 +90,32 @@ LL_TEST(bank_lift_blocked_by_contour_visibility)
   CHECK(lifts[0].target == 3.0); // без стены виден → подъём к нему
 }
 
+// Footprint банки (042 C/D «связать разумные вершины»): видимые вершины своего контура. На аналитическом
+// дне изобаты ОТКРЫТЫЕ (нет замкнутых банок, JOURNEY 23) → footprint ≈ почти весь контур, НЕ локальная дуга.
+// Документирует: region-локализация по топологии контура требует РЕАЛЬНОЙ замкнутой изобаты (060). JOURNEY 30.
+LL_TEST(bank_footprint_overconnects_on_open_seabed)
+{
+  const GridSpec spec{101, 101, 0.0, 0.0, 10.0, 10.0};
+  const TruthField truth = sampleSeabed(SeabedParams{}, spec);
+  const Stage4Mesh mesh = buildStage4Mesh(truth);
+  const std::vector<BankLift> lifts = detectBankLifts(mesh.tin, mesh.dcel, mesh.chart);
+  std::size_t sumFp = 0;
+  for (const BankLift &l : lifts)
+  {
+    sumFp += bankFootprint(mesh.tin, mesh.chart, l.face, l.level).size();
+  }
+  std::size_t maxLevelVerts = 0;
+  for (const Contour &c : mesh.chart.contours)
+  {
+    maxLevelVerts = c.segments.size() > maxLevelVerts ? c.segments.size() : maxLevelVerts;
+  }
+  const double avg = lifts.empty() ? 0.0 : static_cast<double>(sumFp) / static_cast<double>(lifts.size());
+  std::fprintf(stderr, "  footprint(открытый контур): банок=%zu средний=%.1f vs вершин/уровень≈%zu (≈%.0f%%)\n",
+               lifts.size(), avg, maxLevelVerts, maxLevelVerts ? 100.0 * avg / static_cast<double>(maxLevelVerts) : 0);
+  REQUIRE(!lifts.empty());
+  CHECK(avg > 0.3 * static_cast<double>(maxLevelVerts)); // НЕ локален: открытая изобата → footprint огромен
+}
+
 // Замер region-lift предпосылки на реальном дне: связные компоненты плоских граней (соседство по DCEL,
 // тот же уровень). Разрозненные одиночки vs связные банки из нескольких граней — основа 042 C/D.
 LL_TEST(bank_flat_components_on_seabed)

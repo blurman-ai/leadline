@@ -2,7 +2,10 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <optional>
+#include <set>
+#include <utility>
 
 #include "predicates.h"
 
@@ -209,6 +212,30 @@ std::vector<BankLift> detectBankLifts(const TinField &tin, const Dcel &dcel, con
     if (tgt)
     {
       out.push_back(BankLift{f.face, f.level, *tgt, f.isBank});
+    }
+  }
+  return out;
+}
+
+std::vector<Point> bankFootprint(const TinField &tin, const SparseChart &chart, int face, double level)
+{
+  std::set<std::pair<std::int64_t, std::int64_t>> seen;
+  std::vector<Point> out;
+  for (const Contour &c : chart.contours)
+  {
+    if (c.level != level)
+    {
+      continue;
+    }
+    for (const Segment &s : c.segments)
+    {
+      for (const Point &v : {s.a, s.b})
+      {
+        if (seen.insert({v.x, v.y}).second && visibleFromFace(chart, tin, face, v))
+        {
+          out.push_back(v);
+        }
+      }
     }
   }
   return out;

@@ -43,6 +43,11 @@ struct BankLift
 // Видимость — точными предикатами (orient2d). Детерминирован (059 B4 / Thibault-Gold монотонность).
 [[nodiscard]] std::vector<BankLift> detectBankLifts(const TinField &tin, const Dcel &dcel, const SparseChart &chart);
 
+// «Разумные» вершины изобаты банки/ямы (042 C/D, evidence-anchored): вершины контура УРОВНЯ level,
+// ВИДИМЫЕ из плоской грани face (B4 — одна монотонная полоса). Дуга частично-огибающей изобаты вокруг
+// банки — вход для формы купола (061). Дедуплицировано, детерминирован.
+[[nodiscard]] std::vector<Point> bankFootprint(const TinField &tin, const SparseChart &chart, int face, double level);
+
 // Глубина с куполом банки/ямы в точке q грани lift.face: baseline(P1) + (target−baseline)·27·u·v·w
 // (пик в центроиде = target, 0 на рёбрах → углы/рёбра точны, bracket к [target,level] держится).
 [[nodiscard]] double bankDomeAt(const TinField &tin, const BankLift &lift, Point q);
