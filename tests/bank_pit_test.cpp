@@ -90,6 +90,69 @@ LL_TEST(bank_lift_blocked_by_contour_visibility)
   CHECK(lifts[0].target == 3.0); // без стены виден → подъём к нему
 }
 
+// Замер region-lift предпосылки на реальном дне: связные компоненты плоских граней (соседство по DCEL,
+// тот же уровень). Разрозненные одиночки vs связные банки из нескольких граней — основа 042 C/D.
+LL_TEST(bank_flat_components_on_seabed)
+{
+  const GridSpec spec{101, 101, 0.0, 0.0, 10.0, 10.0};
+  const TruthField truth = sampleSeabed(SeabedParams{}, spec);
+  const Stage4Mesh mesh = buildStage4Mesh(truth);
+  const std::vector<FlatFeature> flats = detectFlatFeatures(mesh.tin, mesh.dcel);
+  const std::size_t nf = mesh.tin.ct.mesh.triangles.size();
+  std::vector<double> levelOf(nf, -1.0);
+  std::vector<char> isFlat(nf, 0);
+  for (const FlatFeature &f : flats)
+  {
+    isFlat[static_cast<std::size_t>(f.face)] = 1;
+    levelOf[static_cast<std::size_t>(f.face)] = f.level;
+  }
+  const std::vector<HalfEdge> &he = mesh.dcel.halfEdges;
+  std::vector<int> comp(nf, -1);
+  std::vector<int> sizes;
+  for (const FlatFeature &f : flats)
+  {
+    if (comp[static_cast<std::size_t>(f.face)] >= 0)
+    {
+      continue;
+    }
+    std::vector<int> stack{f.face};
+    comp[static_cast<std::size_t>(f.face)] = static_cast<int>(sizes.size());
+    int sz = 0;
+    while (!stack.empty())
+    {
+      const int cur = stack.back();
+      stack.pop_back();
+      ++sz;
+      for (int e = 0; e < 3; ++e)
+      {
+        const HalfEdge &edge = he[static_cast<std::size_t>(3 * cur + e)];
+        if (edge.twin < 0)
+        {
+          continue;
+        }
+        const int nb = he[static_cast<std::size_t>(edge.twin)].face;
+        const std::size_t nbu = static_cast<std::size_t>(nb);
+        if (isFlat[nbu] && comp[nbu] < 0 && levelOf[nbu] == levelOf[static_cast<std::size_t>(cur)])
+        {
+          comp[nbu] = comp[static_cast<std::size_t>(cur)];
+          stack.push_back(nb);
+        }
+      }
+    }
+    sizes.push_back(sz);
+  }
+  int multi = 0;
+  int maxSz = 0;
+  for (const int s : sizes)
+  {
+    multi += s > 1 ? 1 : 0;
+    maxSz = s > maxSz ? s : maxSz;
+  }
+  std::fprintf(stderr, "  плоские компоненты: всего=%zu (из %zu граней), многогранных=%d, макс размер=%d\n",
+               sizes.size(), flats.size(), multi, maxSz);
+  CHECK(!sizes.empty());
+}
+
 // Замер на реальном дне + детерминизм. Печать — отчёт (есть ли плоские грани на фикстуре).
 LL_TEST(bank_pit_on_seabed_deterministic)
 {
