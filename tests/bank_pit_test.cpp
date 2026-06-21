@@ -79,7 +79,19 @@ LL_TEST(bank_pit_on_seabed_deterministic)
   {
     (f.isBank ? banks : pits)++;
   }
-  std::fprintf(stderr, "  bank/pit (плоские грани на дне): всего=%zu  банки=%d  ямы=%d\n", a.size(), banks, pits);
+  const std::vector<BankLift> lifts = detectBankLifts(mesh.tin, mesh.dcel, mesh.chart);
+  int lb = 0;
+  int lp = 0;
+  double maxAmp = 0.0;
+  for (const BankLift &l : lifts)
+  {
+    (l.isBank ? lb : lp)++;
+    const double amp = l.target > l.level ? l.target - l.level : l.level - l.target;
+    maxAmp = amp > maxAmp ? amp : maxAmp;
+  }
+  std::fprintf(stderr, "  bank/pit на дне: плоских=%zu (банки=%d ямы=%d)  С ПОДЪЁМОМ (есть соундинг)=%zu "
+                       "(банки=%d ямы=%d) maxAmp=%.2fм\n",
+               a.size(), banks, pits, lifts.size(), lb, lp, maxAmp);
   CHECK(a.size() == b.size()); // детерминизм
   for (std::size_t i = 0; i < a.size(); ++i)
   {
