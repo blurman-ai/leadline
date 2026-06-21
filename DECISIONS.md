@@ -294,3 +294,40 @@ verified; точная страница-цитата НЕ сверена — unv
 драгируется до навигационной глубины). Vertical fault — публичный, патентно-чистый приём; терминология
 Esri отделяет его от hard breakline, что снимает clean-room риск «реконструкции по памяти». Сторона из
 геометрии/глубин (а не на глаз) держит стоп-флаг 054 закрытым.
+
+---
+
+## 2026-06-21 — 055: crease-рёбра по dihedral-углу (метод публичный, порог — своё калиброванное)
+
+**Решение.** Ребро TIN помечается как crease (барьер непрерывности — гребень/русло/бровка, hard
+breakline), если угол между нормалями двух смежных граней (dihedral) превышает порог. **Метод**
+берём из публичных источников; **конкретный порог — собственное калиброванное решение** (принципиального
+рекомендованного значения в литературе нет — см. ниже), настраивается по гейт-картинкам, НЕ ради числа
+(стоп-флаг 030). Так закрыт clean-room стоп-флаг 055: приём процитирован, порог честно помечен как наш.
+
+**Источник (метод crease по dihedral-углу — verified, deep-research 2026-06-21):**
+- **X3D / ISO-IEC 19775-1**, поле `creaseAngle` (нормативный стандарт): «*if the angle between the
+  geometric normals of two adjacent faces is less than the crease angle, normals shall be calculated so
+  that the faces are shaded smoothly across the edge; otherwise … a lighting discontinuity*». Ровно
+  правило «< порога → гладко, ≥ → разрыв». (web3d.org, ISO-IEC19775-1.)
+- **CGAL** `detect_sharp_edges()/sharp_edges_segmentation()`: «*if the angle between the two normal
+  vectors of its incident facets is bigger than the given bound, then the edge is marked as a feature
+  edge*». Цитируем как **метод/конвенцию, НЕ как зависимость** (CGAL — GPL, конституция §4).
+- Учебник: **Botsch, Kobbelt, Pauly, Alliez, Lévy, *Polygon Mesh Processing*, CRC Press 2010,
+  ISBN 9781568814261** (стандартный референс feature-preserving; конкретные главы не сверены).
+
+**Порог — НЕ из источника.** Единственные проверенные числа иллюстративные, не рекомендации: X3D
+пример 0.5 рад (~28.6°), CGAL пример 90°; типичные в литературе ~30–60°. **Цитировать как
+рекомендованные нельзя** — leadline выбирает порог сам и обосновывает по гейту.
+
+**G1-сшивка соседних патчей (для §14.3/043, verified):** DeRose, T. (1990), «Necessary and sufficient
+conditions for tangent plane continuity of Bézier surfaces», *CAGD* 7(1–4):165–179,
+DOI 10.1016/0167-8396(90)90028-P. Tangent-plane = G1 — условие, убирающее видимый шов между патчами.
+
+**Bibliographic landmine (записать, чтобы не вляпаться):** DOI 10.1145/355993.355997 **НЕ** Clough–Tocher
+(резолвится в Ahrens & Dieter 1982) — не использовать. Точные цитаты Sibson 1981 и Clough–Tocher 1965
+(до-DOI conference) — отдельная сверка перед заносом (genuine, но не сверены здесь).
+
+**Причина.** 055 различает ложные разрывы (per-face шум на гладком дне — убирать) и истинные (стена/
+бровка — сохранять). Детектор истинных = crease по dihedral-углу. Метод публичный и нормативный;
+проприетарного «крутого спада из памяти» не вводим. Порог — наш, под тестом и гейтом.
