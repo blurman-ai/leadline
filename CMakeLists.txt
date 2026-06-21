@@ -61,6 +61,7 @@ add_library(leadline_core
   src/geomorph/corridor.cpp
   src/geomorph/wall_zdouble.cpp
   src/geomorph/bank_pit.cpp
+  src/geomorph/contour_loop.cpp
   src/validate/surface_diag.cpp
 )
 target_include_directories(leadline_core PUBLIC src)
@@ -105,6 +106,7 @@ add_executable(leadline_tests
   tests/surface_comparison_test.cpp
   tests/nielson_test.cpp
   tests/bank_pit_test.cpp
+  tests/contour_loop_test.cpp
   tests/error_metrics_test.cpp
   tests/confidence_test.cpp
   tests/curvature_test.cpp
