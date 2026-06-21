@@ -1488,6 +1488,62 @@ intersection points» (§3); это структурное свойство, н�
 - barycentric/площади точны в целых, но финальное z(P) рационально → фикс. порядок
   и округление при экспорте.
 
+### 9.8. Гладкий апскейл: нормаль-based тесселяция vs истинный C1, и сохранение breakline
+
+**Контекст.** Апскейл (дробление грани на под-треугольники с оценкой z в под-вершинах)
+сам по себе НЕ даёт гладкости — он лишь мелко рисует ту функцию, что задана. Если базовая
+оценка C0-на-рёбрах (P1 ИЛИ per-vertex MLS-поправка), исходные рёбра остаются ВИДНЫ как
+изломы НАКЛОНА (faceting), даже когда ступенька высоты убрана. Чтобы рёбра ИСЧЕЗЛИ, нужна
+непрерывность наклона (C1/G1) поперёк свободных рёбер при СОХРАНЁННОМ разрыве на breakline.
+
+**Нормаль-based тесселяция (для силуэтов 3D-моделей — НЕ heightfield):**
+
+- **Curved PN triangles** (Vlachos, Peters, Boyd, Mitchell 2001): грань → кубический
+  треугольник Безье (10 контрольных точек) из 3 вершин + 3 нормалей; нормаль для шейдинга —
+  отдельная квадратичная. Честный статус (цитаты статьи): «smoother, though *not necessarily
+  everywhere tangent continuous*, silhouette»; «normal continuity of neighboring facets is
+  *restricted to the shared vertices*». Геометрия **C0 поперёк рёбер**, не G1. Важно — авторы
+  сами: «*smooth interpolating schemes often generate extraneous creases*» (Fig.12): истинный
+  C1 даёт настоящую гладкость, но может «звенеть»/overshoot.
+- **Phong tessellation** (Boubekeur & Alexa 2008): проекция точки на 3 касательные плоскости
+  вершин + барицентрический бленд; квадратика, дешевле PN, shape-factor α между плоским и
+  выгнутым. Цитата: «the collection of quadratic patches *forms a C0 continuous surface* …
+  *Across edges or vertices the tangents are not continuous*». Снова **только C0**.
+- **Непригодны для нашего heightfield по построению:** оба — параметрические 3D-патчи, они
+  **двигают xy** (вспучивают силуэт). У нас z=f(x,y) на ФИКСИРОВАННОЙ решётке, оригиналы и
+  constrained-рёбра неприкосновенны (originals-exact). Сдвиг xy ломает решётку и стену. Брать
+  как есть нельзя; ценны как ориентир (нормаль-based) и честный контрпример в статью.
+
+**Истинный C1 над heightfield (подходит):**
+
+- **Clough-Tocher (reduced HCT)** — §9.4: истинно C1 поперёк рёбер, z=f(x,y), оригиналы точны.
+- **Farin BB-cubic NN** (Farin 1990) — истинно C1, но NN «протекает» сквозь constrained-рёбра (§9.7).
+- **Gregory / Chiyokura–Kimura 1983** — G1-сшивка независимыми cross-boundary производными; для
+  heightfield+треугольников избыточна, но фиксирует механизм согласования касательных на шве.
+
+**Сохранение breakline (для любой C1-схемы):** ребро с пометкой crease (wall-флаг ИЛИ dihedral-
+порог — механизм 055) **исключается** из согласования cross-boundary производных: наклоны через
+него НЕ сшиваются, разрыв сохраняется (стена = vertical fault, бровка по контуру). Тот же crease-
+tagging, что в 055/057; sharp-feature по dihedral — стандарт (X3D creaseAngle; piecewise-smooth
+subdivision — Hoppe 1994, DeRose 1998 semi-sharp creases).
+
+**Вывод (выбор метода).** Единственный из обследованных, дающий ИСТИННЫЙ C1 на heightfield с
+неприкосновенным xy — **Clough-Tocher reduced-HCT** (C1-кандидат эксперимента, с bracket-кламп +
+счётчиком overshoot, §9.4/9.7). PN/Phong обследованы и отложены (только C0 + двигают xy).
+
+**Источники (verified 2026-06-21):**
+
+- **Vlachos, A., Peters, J., Boyd, C. & Mitchell, J.L. (2001).** Curved PN Triangles. *Proc. 2001
+  Symp. Interactive 3D Graphics (I3D '01)*, 159–166. DOI:10.1145/364338.364387. (verified — текст
+  PDF, цитаты про tangent-continuity сверены вручную.)
+- **Boubekeur, T. & Alexa, M. (2008).** Phong Tessellation. *ACM TOG* 27(5), SIGGRAPH Asia 2008,
+  Art. 141. (venue + цитата про C0 verified по PDF; **точный DOI/номер статьи — сверить**.)
+- **Chiyokura, H. & Kimura, F. (1983).** Design of Solids with Free-Form Surfaces. *ACM SIGGRAPH
+  Computer Graphics* 17(3), 289–298. (G1 Gregory cross-boundary; abstract по вторичным источникам,
+  **первичный текст не читал — uncertain**.)
+- **Hoppe, H. et al. (1994).** Piecewise Smooth Surface Reconstruction. *SIGGRAPH '94*. (sharp-edge
+  tagging — **первоисточник не верифицировал, ориентир**.)
+
 ---
 
 ## 10. Контуринг (извлечение изобат) из TIN
