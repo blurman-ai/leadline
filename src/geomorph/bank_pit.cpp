@@ -180,6 +180,20 @@ std::array<double, 3> baryW(const TinField &tin, int face, Point q)
   return {det(q, b, c) / d, det(a, q, c) / d, det(a, b, q) / d};
 }
 
+// Уровень плоской грани совпадает с уровнем контура чарта? Только такая плоскость — артефакт PST (вершины
+// НА изобате, Ware 1998). Плоскость из 3 соундингов (уровень не кратен интервалу) — измеренное дно, не банка.
+bool onContourLevel(const SparseChart &chart, double level)
+{
+  for (const Contour &c : chart.contours)
+  {
+    if (c.level == level)
+    {
+      return true;
+    }
+  }
+  return false;
+}
+
 } // namespace
 
 std::vector<BankLift> detectBankLifts(const TinField &tin, const Dcel &dcel, const SparseChart &chart)
@@ -187,6 +201,10 @@ std::vector<BankLift> detectBankLifts(const TinField &tin, const Dcel &dcel, con
   std::vector<BankLift> out;
   for (const FlatFeature &f : detectFlatFeatures(tin, dcel))
   {
+    if (!onContourLevel(chart, f.level))
+    {
+      continue; // плоскость не на изобате (соундинги) → не PST-артефакт, не трогаем
+    }
     const std::optional<double> tgt = nearestVisible(chart, tin, f);
     if (tgt)
     {

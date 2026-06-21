@@ -48,6 +48,7 @@ LL_TEST(bank_lift_domes_to_shoal_sounding)
 {
   const TinField tin = flatFixture(7.0); // ABC плоская z=5, сосед D=7 → банка
   SparseChart chart;
+  chart.contours = {Contour{5.0, {}}}; // уровень 5 — изобата (PST-артефакт допустим)
   chart.soundings = {Sounding{Point{500, 300}, 3.0}}; // мелкий (3<5) у центроида (500,333)
   const std::vector<BankLift> lifts = detectBankLifts(tin, buildDcel(tin.ct), chart);
   REQUIRE(lifts.size() == 1);
@@ -73,16 +74,17 @@ LL_TEST(bank_lift_blocked_by_contour_visibility)
   const Dcel dcel = buildDcel(tin.ct);
   const Sounding shoal{Point{500, 5000}, 3.0}; // мелкий (3<5), далеко на север
 
-  SparseChart blocked;
-  blocked.soundings = {shoal};
   Contour wall;
   wall.level = 4.0;
   wall.segments = {Segment{Point{-10000, 2000}, Point{10000, 2000}}}; // стена между гранью и соундингом
-  blocked.contours = {wall};
+  SparseChart blocked;
+  blocked.soundings = {shoal};
+  blocked.contours = {Contour{5.0, {}}, wall};        // уровень-5 изобата + стена
   CHECK(detectBankLifts(tin, dcel, blocked).empty()); // перекрыт контуром → не виден
 
   SparseChart clear;
   clear.soundings = {shoal};
+  clear.contours = {Contour{5.0, {}}};
   const std::vector<BankLift> lifts = detectBankLifts(tin, dcel, clear);
   REQUIRE(lifts.size() == 1);
   CHECK(lifts[0].target == 3.0); // без стены виден → подъём к нему
