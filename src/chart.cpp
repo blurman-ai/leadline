@@ -1,5 +1,7 @@
 #include "chart.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <fstream>
 #include <iomanip>
@@ -21,9 +23,17 @@ DeparePolygon buildDepare(const TruthField &field, double zmin, double zmax, con
 
 Wall buildWall(const SeabedParams &params, const Quantizer &quant)
 {
+  // Плотная полилиния вдоль причала: узлы стены должны быть ЧАЩЕ соундингов, иначе грани у стены —
+  // длинные сливеры и сторона-зависимый z-дубль (054) усредняется в наив. Реальная стена в чарте
+  // тоже плотная (вершины по причалу). Шаг ~20 м.
   Wall wall;
-  wall.line.push_back(quant.toGrid(params.wallX, params.wallY0));
-  wall.line.push_back(quant.toGrid(params.wallX, params.wallY1));
+  const double step = 20.0;
+  const int n = std::max(1, static_cast<int>(std::round((params.wallY1 - params.wallY0) / step)));
+  for (int i = 0; i <= n; ++i)
+  {
+    const double y = params.wallY0 + (params.wallY1 - params.wallY0) * static_cast<double>(i) / n;
+    wall.line.push_back(quant.toGrid(params.wallX, y));
+  }
   return wall;
 }
 

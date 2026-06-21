@@ -2,7 +2,9 @@
 
 #include "chart.h"
 #include "dcel.h"
+#include "geomorph/wall_zdouble.h"
 #include "interpolate/aniso_estimator.h"
+#include "point.h"
 #include "quantizer.h"
 #include "tin_field.h"
 #include "truth_field.h"
@@ -25,5 +27,11 @@ struct Stage4Mesh
 // Построить Stage4Mesh из held-out truth (детерминированно). Truth — только для извлечения
 // разреженного чарта (контуры/соундинги), не как вход поверхности.
 [[nodiscard]] Stage4Mesh buildStage4Mesh(const TruthField &truth);
+
+// Геоморф-глубина Стадии 4 в грани face в точке q: у граней, инцидентных стене, держит глубину до
+// стены (vertical fault, 054 — резкий разрыв физичен, шов = сама стена), иначе анизотропная оценка.
+// Единый сэмплер для grid-экспорта (CLI stage4) и вьювера — показываемая и измеряемая поверхности
+// одинаковы. wf = buildWallField(mesh.dcel, mesh.tin) (строить один раз).
+[[nodiscard]] double geomorphDepthAt(const Stage4Mesh &mesh, const WallField &wf, int face, Point q);
 
 } // namespace leadline

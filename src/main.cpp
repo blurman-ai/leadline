@@ -207,6 +207,7 @@ void sampleStage4Fields(const Stage4Mesh &m, const leadline::TruthField &truth, 
                         leadline::TruthField &geo, leadline::TruthField &conf)
 {
   const double dRef = leadline::referenceScale(m.tin);
+  const leadline::WallField wf = leadline::buildWallField(m.dcel, m.tin);
   int hint = 0;
   for (int j = 0; j < truth.ny(); ++j)
   {
@@ -223,7 +224,7 @@ void sampleStage4Fields(const Stage4Mesh &m, const leadline::TruthField &truth, 
       }
       hint = f;
       naive.set(i, j, leadline::baryDepth(m.tin, f, q));
-      geo.set(i, j, leadline::anisoEstimateAt(m.tin, m.dcel, m.af, f, q));
+      geo.set(i, j, leadline::geomorphDepthAt(m, wf, f, q));
       conf.set(i, j, leadline::confidenceAt(m.tin, f, q, dRef));
     }
   }

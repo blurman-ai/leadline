@@ -43,7 +43,7 @@ LL_TEST(chart_has_contours_soundings_depare_wall)
   CHECK(c.depare.front().zmin == 10.0);
   CHECK(c.depare.front().zmax == 20.0);
   REQUIRE(c.walls.size() == 1);
-  CHECK(c.walls.front().line.size() == 2); // стена = отрезок
+  CHECK(c.walls.front().line.size() >= 2); // стена = плотная полилиния причала (>=2 точки)
 }
 
 namespace

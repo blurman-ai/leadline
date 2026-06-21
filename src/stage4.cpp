@@ -1,11 +1,21 @@
 #include "stage4.h"
 
+#include <cstddef>
+
 #include "cdt.h"
 #include "cdt_input.h"
 #include "seabed.h"
 
 namespace leadline
 {
+
+double geomorphDepthAt(const Stage4Mesh &mesh, const WallField &wf, int face, Point q)
+{
+  const Triangle &t = mesh.tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
+  const bool wall = wf.ref[static_cast<std::size_t>(t.a)] >= 0 || wf.ref[static_cast<std::size_t>(t.b)] >= 0 ||
+                    wf.ref[static_cast<std::size_t>(t.c)] >= 0;
+  return wall ? wallBaryDepth(mesh.tin, wf, face, q) : anisoEstimateAt(mesh.tin, mesh.dcel, mesh.af, face, q);
+}
 
 Stage4Mesh buildStage4Mesh(const TruthField &truth)
 {
