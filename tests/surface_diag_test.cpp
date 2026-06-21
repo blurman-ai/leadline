@@ -56,9 +56,9 @@ LL_TEST(surface_method_comparison)
   const TruthField truth = sampleSeabed(SeabedParams{}, spec);
   Stage4Mesh mesh = buildStage4Mesh(truth);
   const WallField wf = buildWallField(mesh.dcel, mesh.tin);
-  const SurfaceMethod methods[] = {SurfaceMethod::MlsC0, SurfaceMethod::TangentBlend};
-  const char *names[] = {"MlsC0      ", "TangentBlend"};
-  for (int i = 0; i < 2; ++i)
+  const SurfaceMethod methods[] = {SurfaceMethod::MlsC0, SurfaceMethod::TangentBlend, SurfaceMethod::CloughTocher};
+  const char *names[] = {"MlsC0       ", "TangentBlend", "CloughTocher"};
+  for (int i = 0; i < 3; ++i)
   {
     AnisoParams p;
     p.method = methods[i];

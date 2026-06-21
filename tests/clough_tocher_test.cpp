@@ -1,0 +1,133 @@
+#include <array>
+#include <cmath>
+#include <cstdio>
+#include <vector>
+
+#include "interpolate/clough_tocher.h"
+#include "interpolate/sample.h"
+#include "seabed.h"
+#include "stage4.h"
+#include "test_harness.h"
+#include "truth_field.h"
+
+using namespace leadline;
+
+namespace
+{
+
+// Точка внутри грани с целыми весами (wa,wb,wc) суммой 4.
+Point inside(const Point &a, const Point &b, const Point &c, int wa, int wb, int wc)
+{
+  return Point{(wa * a.x + wb * b.x + wc * c.x) / 4, (wa * a.y + wb * b.y + wc * c.y) / 4};
+}
+
+} // namespace
+
+// Линейная точность (гейт корректности конструкции): на АФФИННЫХ данных reduced-CT обязан
+// воспроизводить ту же плоскость (CT ≡ P1) — иначе построение контрольных точек неверно.
+LL_TEST(clough_tocher_linear_precision)
+{
+  const GridSpec spec{101, 101, 0.0, 0.0, 10.0, 10.0};
+  const TruthField truth = sampleSeabed(SeabedParams{}, spec);
+  Stage4Mesh mesh = buildStage4Mesh(truth);
+  const std::vector<Point> &V = mesh.tin.ct.mesh.vertices;
+  const std::vector<Triangle> &tris = mesh.tin.ct.mesh.triangles;
+  const double kA = 0.0013;
+  const double kB = -0.0009;
+  const double kC = 4.0;
+  const auto aff = [&](const Point &p) { return kA * static_cast<double>(p.x) + kB * static_cast<double>(p.y) + kC; };
+  for (std::size_t v = 0; v < V.size(); ++v)
+  {
+    mesh.tin.depth[v] = aff(V[v]);
+  }
+  const std::vector<std::array<double, 2>> vg(V.size(), {kA, kB});
+  int checked = 0;
+  double maxErr = 0.0;
+  for (std::size_t fi = 0; fi < tris.size() && checked < 300; fi += 5)
+  {
+    const Triangle &t = tris[fi];
+    const Point a = V[static_cast<std::size_t>(t.a)];
+    const Point b = V[static_cast<std::size_t>(t.b)];
+    const Point c = V[static_cast<std::size_t>(t.c)];
+    const Point qs[3] = {inside(a, b, c, 2, 1, 1), inside(a, b, c, 1, 2, 1), inside(a, b, c, 1, 1, 2)};
+    for (const Point &q : qs)
+    {
+      maxErr = std::max(maxErr, std::fabs(cloughTocherAt(mesh.tin, vg, static_cast<int>(fi), q) - aff(q)));
+      ++checked;
+    }
+  }
+  std::fprintf(stderr, "  CT linear precision: checked=%d maxErr=%.3e\n", checked, maxErr);
+  REQUIRE(checked > 0);
+  CHECK(maxErr < 1e-4); // воспроизводит аффинную функцию (буг конструкции дал бы O(кривизны))
+}
+
+// Излом наклона поперёк ребра: z(q1)+z(q2)−2z(M) к апексам (внутри граней). ЗАМЕР (печать): на
+// конечном шаге величину задаёт РЕАЛЬНАЯ кривизна дна, одинаковая у методов, поэтому CT (истинный C1)
+// и наив (C0) тут близки — выигрыш C1 эффект высшего порядка, в кривизне тонет. Sanity: CT не
+// разносит (нет грубого бага C1/экстраполяции). Корректность CT доказывают линейная точность +
+// интерполяция вершин; истинная C1 — по построению (цитируемые формулы), не этим конечным шагом.
+LL_TEST(clough_tocher_c1_across_edges)
+{
+  const GridSpec spec{101, 101, 0.0, 0.0, 10.0, 10.0};
+  const TruthField truth = sampleSeabed(SeabedParams{}, spec);
+  const Stage4Mesh mesh = buildStage4Mesh(truth);
+  const std::vector<Point> &V = mesh.tin.ct.mesh.vertices;
+  const std::vector<Triangle> &tris = mesh.tin.ct.mesh.triangles;
+  const std::vector<HalfEdge> &he = mesh.dcel.halfEdges;
+  const std::vector<std::array<double, 2>> &vg = mesh.af.vgrad;
+  const auto third = [&](const Triangle &t, int o, int d)
+  { return (t.a != o && t.a != d) ? t.a : ((t.b != o && t.b != d) ? t.b : t.c); };
+  const auto lerp2 = [&](const Point &p, const Point &r)
+  {
+    return Point{p.x + (r.x - p.x) / 10, p.y + (r.y - p.y) / 10}; // 10% к апексу — строго внутри грани
+  };
+  double ctSum = 0.0;
+  double nSum = 0.0;
+  int n = 0;
+  for (int h = 0; h < static_cast<int>(he.size()); ++h)
+  {
+    const HalfEdge &e = he[static_cast<std::size_t>(h)];
+    const int dd = halfEdgeDest(mesh.dcel, h);
+    if (e.twin < 0 || e.origin > dd || e.constrained || e.wall)
+    {
+      continue;
+    }
+    const int f1 = e.face;
+    const int f2 = he[static_cast<std::size_t>(e.twin)].face;
+    const Point a = V[static_cast<std::size_t>(e.origin)];
+    const Point b = V[static_cast<std::size_t>(dd)];
+    const Point m{(a.x + b.x) / 2, (a.y + b.y) / 2};
+    const Point q1 = lerp2(m, V[static_cast<std::size_t>(third(tris[static_cast<std::size_t>(f1)], e.origin, dd))]);
+    const Point q2 = lerp2(m, V[static_cast<std::size_t>(third(tris[static_cast<std::size_t>(f2)], e.origin, dd))]);
+    ctSum += std::fabs(cloughTocherAt(mesh.tin, vg, f1, q1) + cloughTocherAt(mesh.tin, vg, f2, q2) -
+                       2.0 * cloughTocherAt(mesh.tin, vg, f1, m));
+    nSum += std::fabs(baryDepth(mesh.tin, f1, q1) + baryDepth(mesh.tin, f2, q2) - 2.0 * baryDepth(mesh.tin, f1, m));
+    ++n;
+  }
+  std::fprintf(stderr, "  CT C1 across edges: n=%d  mean|2nd-diff|: CT=%.3e  naive(P1)=%.3e\n", n, ctSum / n, nSum / n);
+  REQUIRE(n > 0);
+  CHECK(ctSum < 5.0 * nSum); // sanity: CT не разносит (грубый баг C1/экстраполяции дал бы порядок(и) хуже)
+}
+
+// Интерполяция вершин: CT в исходной вершине возвращает её значение точно (originals-exact).
+LL_TEST(clough_tocher_interpolates_vertices)
+{
+  const GridSpec spec{101, 101, 0.0, 0.0, 10.0, 10.0};
+  const TruthField truth = sampleSeabed(SeabedParams{}, spec);
+  const Stage4Mesh mesh = buildStage4Mesh(truth);
+  const std::vector<Point> &V = mesh.tin.ct.mesh.vertices;
+  const std::vector<Triangle> &tris = mesh.tin.ct.mesh.triangles;
+  double maxErr = 0.0;
+  for (std::size_t fi = 0; fi < tris.size() && fi < 200; ++fi)
+  {
+    const Triangle &t = tris[fi];
+    const int idx[3] = {t.a, t.b, t.c};
+    for (const int vi : idx)
+    {
+      const double got = cloughTocherAt(mesh.tin, mesh.af.vgrad, static_cast<int>(fi), V[static_cast<std::size_t>(vi)]);
+      maxErr = std::max(maxErr, std::fabs(got - mesh.tin.depth[static_cast<std::size_t>(vi)]));
+    }
+  }
+  std::fprintf(stderr, "  CT vertex interpolation maxErr=%.3e\n", maxErr);
+  CHECK(maxErr < 1e-9);
+}

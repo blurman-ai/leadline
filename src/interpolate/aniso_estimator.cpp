@@ -8,6 +8,7 @@
 #include <set>
 #include <utility>
 
+#include "interpolate/clough_tocher.h"
 #include "interpolate/local_quad.h"
 #include "interpolate/sample.h"
 
@@ -266,7 +267,11 @@ double anisoEstimateAt(const TinField &tin, const Dcel &dcel, const AnisoField &
   {
     return tangentBlendAt(tin, af, face, q);
   }
-  return mlsC0At(tin, dcel, af, face, q); // MlsC0 (и CloughTocher до реализации)
+  if (af.params.method == SurfaceMethod::CloughTocher)
+  {
+    return cloughTocherAt(tin, af.vgrad, face, q);
+  }
+  return mlsC0At(tin, dcel, af, face, q);
 }
 
 } // namespace leadline
