@@ -57,6 +57,7 @@ add_library(leadline_core
   src/geomorph/curvature.cpp
   src/geomorph/corridor.cpp
   src/geomorph/wall_zdouble.cpp
+  src/validate/surface_diag.cpp
 )
 target_include_directories(leadline_core PUBLIC src)
 
@@ -92,6 +93,7 @@ add_executable(leadline_tests
   tests/curvature_test.cpp
   tests/corridor_test.cpp
   tests/wall_zdouble_test.cpp
+  tests/surface_diag_test.cpp
   tests/vtk_export_test.cpp
   tests/viewer_json_test.cpp
 )

@@ -1,0 +1,28 @@
+#pragma once
+
+#include "geomorph/wall_zdouble.h"
+#include "stage4.h"
+
+namespace leadline
+{
+
+// Само-диагностика качества поверхности (055): тонкие «иглы» и ИЗЛОМЫ по рёбрам. Излом geomorph-
+// поверхности на НЕ-исходном (свободном) ребре — артефакт per-face добавки (морщина); на
+// constrained/wall ребре — законный разрыв (стена/контур). Наив (P1) C0 → его изломов быть НЕ должно
+// (контроль). Цель будущего фикса (по-вершинное смешивание / флип): geomorphBadFolds -> 0.
+struct SurfaceDiag
+{
+  int faces = 0;
+  int slivers = 0;          // треугольники с минимальным углом < порога
+  int interiorEdges = 0;    // внутренние рёбра (с twin)
+  int geomorphBadFolds = 0; // скачок geomorph > eps на свободном ребре — АРТЕФАКТ
+  int geomorphOkFolds = 0;  // скачок geomorph на constrained/wall ребре — законно
+  int naiveBadFolds = 0;    // контроль: наив C0 → ожидаем 0
+  double worstGeomorphBadFold = 0.0; // м, макс скачок на свободном ребре
+};
+
+// minAngle — порог «иглы» (градусы); foldEps — порог излома (м). Детерминирована.
+[[nodiscard]] SurfaceDiag surfaceDiagnostics(const Stage4Mesh &mesh, const WallField &wf, double minAngle,
+                                             double foldEps);
+
+} // namespace leadline
