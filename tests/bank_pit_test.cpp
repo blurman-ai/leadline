@@ -1,7 +1,9 @@
+#include <cmath>
 #include <cstdio>
 #include <vector>
 
 #include "cdt.h"
+#include "chart.h"
 #include "dcel.h"
 #include "geomorph/bank_pit.h"
 #include "seabed.h"
@@ -39,6 +41,28 @@ LL_TEST(bank_pit_classifies_flat_fixture)
   const std::vector<FlatFeature> pit = detectFlatFeatures(pitTin, buildDcel(pitTin.ct));
   REQUIRE(pit.size() == 1);
   CHECK(!pit[0].isBank); // окружение (D=3) мельче уровня (5) → яма
+}
+
+// Подъём банки по shoal-bias: мелкий соундинг внутри → купол поднимает центроид к нему, углы точны.
+LL_TEST(bank_lift_domes_to_shoal_sounding)
+{
+  const TinField tin = flatFixture(7.0); // ABC плоская z=5, сосед D=7 → банка
+  SparseChart chart;
+  chart.soundings = {Sounding{Point{500, 300}, 3.0}}; // мелкий (3<5) у центроида (500,333)
+  const std::vector<BankLift> lifts = detectBankLifts(tin, buildDcel(tin.ct), chart);
+  REQUIRE(lifts.size() == 1);
+  CHECK(lifts[0].isBank);
+  CHECK(lifts[0].target == 3.0); // shoal-bias: мелчайший соундинг, не среднее
+
+  const std::vector<Point> &V = tin.ct.mesh.vertices;
+  // центроид → к target (3); углы → точно уровень (5)
+  const Point cen{(V[0].x + V[1].x + V[2].x) / 3, (V[0].y + V[1].y + V[2].y) / 3};
+  CHECK(std::fabs(bankDomeAt(tin, lifts[0], cen) - 3.0) < 0.05); // ≈target (целочисл. центроид не точен)
+  CHECK(std::fabs(bankDomeAt(tin, lifts[0], V[0]) - 5.0) < 1e-9); // угол A
+  CHECK(std::fabs(bankDomeAt(tin, lifts[0], V[1]) - 5.0) < 1e-9); // угол B
+  // нет соундинга → не поднимаем (не выдумываем)
+  const std::vector<BankLift> none = detectBankLifts(tin, buildDcel(tin.ct), SparseChart{});
+  CHECK(none.empty());
 }
 
 // Замер на реальном дне + детерминизм. Печать — отчёт (есть ли плоские грани на фикстуре).

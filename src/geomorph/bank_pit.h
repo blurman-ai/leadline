@@ -2,7 +2,9 @@
 
 #include <vector>
 
+#include "chart.h"
 #include "dcel.h"
+#include "point.h"
 #include "tin_field.h"
 
 namespace leadline
@@ -24,5 +26,23 @@ struct FlatFeature
 // обход по индексам граней). Через стену/constrained окружение не учитываем (барьер). z сравниваются
 // ТОЧНО (целочисленная сетка/уровни контуров), не epsilon.
 [[nodiscard]] std::vector<FlatFeature> detectFlatFeatures(const TinField &tin, const Dcel &dcel);
+
+// Цель подъёма банки/ямы (042 C/D, shoal-bias): плоская грань + уровень контура + ЦЕЛЕВАЯ глубина из
+// РЕАЛЬНОГО соундинга рядом (мелчайший для банки / глубочайший для ямы). Если соундинга нет — фичу НЕ
+// включаем (не выдумываем — IHO S-44 / leadline). amp — |target − level|.
+struct BankLift
+{
+  int face = -1;
+  double level = 0.0;
+  double target = 0.0;
+  bool isBank = false;
+};
+
+// Детект банок/ям + цель подъёма из ближайшего соундинга (в радиусе ~макс. ребра грани). Детерминирован.
+[[nodiscard]] std::vector<BankLift> detectBankLifts(const TinField &tin, const Dcel &dcel, const SparseChart &chart);
+
+// Глубина с куполом банки/ямы в точке q грани lift.face: baseline(P1) + (target−baseline)·27·u·v·w
+// (пик в центроиде = target, 0 на рёбрах → углы/рёбра точны, bracket к [target,level] держится).
+[[nodiscard]] double bankDomeAt(const TinField &tin, const BankLift &lift, Point q);
 
 } // namespace leadline
