@@ -1,6 +1,7 @@
-// Минимальная демонстрация + КРИТЕРИИ гладкости/излома: квадрат 10 м, диагональ A-C=5 м, B-D=7 м,
-// вершинные нормали вертикальные (нулевой градиент). Сэмплит P1 (naive) и Clough-Tocher; печатает
-// сетку "x y znaive zct bendnaive bendct" в stdout и три скалярных критерия в stderr. Логика — C++.
+// Сравнение методов СГЛАЖИВАНИЯ на минимальном примере: квадрат 10 м, диагональ A-C=5 м, B-D=7 м,
+// вершинные нормали вертикальные. Сэмплит 4 поверхности и печатает излом (двугранный угол нормалей на
+// диагонали-креше) у каждой: P1 (наив), Phong-tessellation (нормаль-бленд), Coons (билинейный лоскут на
+// кваде), Clough-Tocher (C1). Логика — C++; рисует plot_ct_demo.py. Вывод stdout: "x y zP1 zPhong zCoons zCT".
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -19,43 +20,51 @@ using namespace leadline;
 namespace
 {
 constexpr double kDeg = 57.29577951308232;
-constexpr int kN = 80;            // узлов сетки на сторону
-constexpr double kGridPerM = 100; // 1000 grid-единиц = 10 м
+constexpr int kN = 80;
+constexpr double kGridPerM = 100;
 
 struct V3
 {
   double x, y, z;
 };
+V3 operator-(const V3 &a, const V3 &b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
+double dot(const V3 &a, const V3 &b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 V3 cross3(const V3 &a, const V3 &b) { return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; }
 double angBetween(const V3 &a, const V3 &b)
 {
-  const double na = std::sqrt(a.x * a.x + a.y * a.y + a.z * a.z);
-  const double nb = std::sqrt(b.x * b.x + b.y * b.y + b.z * b.z);
-  const double c = (a.x * b.x + a.y * b.y + a.z * b.z) / (na * nb);
-  return std::acos(std::max(-1.0, std::min(1.0, c))) * kDeg;
+  return std::acos(std::max(-1.0, std::min(1.0, dot(a, b) / (std::sqrt(dot(a, a)) * std::sqrt(dot(b, b)))))) * kDeg;
 }
 
-double at(const std::vector<double> &g, int i, int j) { return g[static_cast<std::size_t>(j * (kN + 1) + i)]; }
-
-// Плотность изгибной энергии (thin-plate) z_xx²+2z_xy²+z_yy² в узле (0 на границе).
-double bendDensity(const std::vector<double> &g, int i, int j, double h)
+// 2D барицентрика q в треугольнике (a,b,c).
+std::array<double, 3> bary2(const V3 &a, const V3 &b, const V3 &c, double x, double y)
 {
-  if (i < 1 || j < 1 || i >= kN || j >= kN)
+  const double d = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+  const double u = ((b.x - x) * (c.y - y) - (b.y - y) * (c.x - x)) / d;
+  const double v = ((x - a.x) * (c.y - a.y) - (y - a.y) * (c.x - a.x)) / d;
+  return {u, v, 1.0 - u - v};
+}
+
+// Phong tessellation (Boubekeur-Alexa 2008): проекция плоской точки на касательные плоскости вершин +
+// барицентрический бленд. При ВЕРТИКАЛЬНЫХ нормалях касательные плоскости горизонтальны → возвращает P1.
+double phongZ(const std::array<V3, 3> &p, const std::array<V3, 3> &nrm, double x, double y)
+{
+  const std::array<double, 3> w = bary2(p[0], p[1], p[2], x, y);
+  const V3 flat{x, y, w[0] * p[0].z + w[1] * p[1].z + w[2] * p[2].z};
+  double z = 0.0;
+  for (std::size_t i = 0; i < 3; ++i) // z проекции flat на касательную плоскость вершины p[i]
   {
-    return 0.0;
+    const double t = dot(flat - p[i], nrm[i]);
+    z += w[i] * (flat.z - t * nrm[i].z);
   }
-  const double zxx = (at(g, i + 1, j) - 2 * at(g, i, j) + at(g, i - 1, j)) / (h * h);
-  const double zyy = (at(g, i, j + 1) - 2 * at(g, i, j) + at(g, i, j - 1)) / (h * h);
-  const double zxy =
-      (at(g, i + 1, j + 1) - at(g, i - 1, j + 1) - at(g, i + 1, j - 1) + at(g, i - 1, j - 1)) / (4 * h * h);
-  return zxx * zxx + 2 * zxy * zxy + zyy * zyy;
+  return z;
 }
 
-double dirDensity(const std::vector<double> &g, int i, int j, double h)
+// Билинейный лоскут Кунса на кваде ABCD (линейные граничные кривые) = bilinear-интерполяция углов.
+double coonsZ(double x, double y)
 {
-  const double zx = (at(g, i + 1, j) - at(g, i - 1, j)) / (2 * h);
-  const double zy = (at(g, i, j + 1) - at(g, i, j - 1)) / (2 * h);
-  return zx * zx + zy * zy;
+  const double u = x / 10.0;
+  const double v = y / 10.0;
+  return (1 - u) * (1 - v) * 5.0 + u * (1 - v) * 7.0 + u * v * 5.0 + (1 - u) * v * 7.0;
 }
 } // namespace
 
@@ -63,62 +72,50 @@ int main()
 {
   Triangulation t;
   t.vertices = {{0, 0}, {1000, 0}, {1000, 1000}, {0, 1000}};
-  t.triangles = {{0, 1, 2}, {0, 2, 3}}; // ABC (y≤x), ACD (y≥x); общая диагональ A-C
+  t.triangles = {{0, 1, 2}, {0, 2, 3}}; // ABC (y≤x), ACD (y≥x); диагональ A-C
   std::vector<double> depth = {5.0, 7.0, 5.0, 7.0};
   const TinField tin = buildTinField(ConstrainedTriangulation{std::move(t), {}}, std::move(depth));
-  const std::vector<std::array<double, 2>> vg(4, {0.0, 0.0}); // вертикальные нормали → нулевой градиент
-  const double h = 10.0 / kN;
+  const std::vector<std::array<double, 2>> vg(4, {0.0, 0.0}); // вертикальные нормали
 
-  std::vector<double> zn(static_cast<std::size_t>((kN + 1) * (kN + 1)));
-  std::vector<double> zc(zn.size());
+  // 3D-вершины и вертикальные нормали для Phong.
+  const std::array<V3, 4> P = {V3{0, 0, 5}, V3{10, 0, 7}, V3{10, 10, 5}, V3{0, 10, 7}};
+  const V3 up{0, 0, 1};
+  const std::array<std::array<V3, 3>, 2> ph = {{{P[0], P[1], P[2]}, {P[0], P[2], P[3]}}};
+  const std::array<std::array<V3, 3>, 2> phn = {{{up, up, up}, {up, up, up}}};
+
+  std::printf("# x_m y_m zP1 zPhong zCoons zCT\n");
+  double phongDiff = 0.0;
   for (int j = 0; j <= kN; ++j)
   {
     for (int i = 0; i <= kN; ++i)
     {
-      const auto x = static_cast<std::int64_t>((1000.0 * i) / kN);
-      const auto y = static_cast<std::int64_t>((1000.0 * j) / kN);
-      const Point q{x, y};
-      const int face = (y <= x) ? 0 : 1;
-      zn[static_cast<std::size_t>(j * (kN + 1) + i)] = baryDepth(tin, face, q);
-      zc[static_cast<std::size_t>(j * (kN + 1) + i)] = cloughTocherAt(tin, vg, face, q);
+      const double xm = (10.0 * i) / kN;
+      const double ym = (10.0 * j) / kN;
+      const auto gx = static_cast<std::int64_t>(xm * kGridPerM);
+      const auto gy = static_cast<std::int64_t>(ym * kGridPerM);
+      const Point q{gx, gy};
+      const int f = (gy <= gx) ? 0 : 1;
+      const double zp1 = baryDepth(tin, f, q);
+      const double zph = phongZ(ph[static_cast<std::size_t>(f)], phn[static_cast<std::size_t>(f)], xm, ym);
+      phongDiff = std::max(phongDiff, std::fabs(zph - zp1));
+      std::printf("%.4f %.4f %.6f %.6f %.6f %.6f\n", xm, ym, zp1, zph, coonsZ(xm, ym), cloughTocherAt(tin, vg, f, q));
     }
   }
 
-  std::printf("# x_m y_m znaive zct bendnaive bendct\n");
-  double dirN = 0, dirC = 0, benN = 0, benC = 0;
-  for (int j = 0; j <= kN; ++j)
-  {
-    for (int i = 0; i <= kN; ++i)
-    {
-      const double bn = bendDensity(zn, i, j, h);
-      const double bc = bendDensity(zc, i, j, h);
-      std::printf("%.4f %.4f %.6f %.6f %.6e %.6e\n", i * h, j * h, at(zn, i, j), at(zc, i, j), bn, bc);
-      if (i >= 1 && j >= 1 && i < kN && j < kN)
-      {
-        benN += bn * h * h;
-        benC += bc * h * h;
-        dirN += dirDensity(zn, i, j, h) * h * h;
-        dirC += dirDensity(zc, i, j, h) * h * h;
-      }
-    }
-  }
-
-  // --- критерии излома на единственном внутреннем ребре (диагональ A-C) ---
-  const V3 a{0, 0, 5};
-  const V3 b{10, 0, 7};
-  const V3 c{10, 10, 5};
-  const V3 d{0, 10, 7};
-  const double dihP1 = angBetween(cross3({b.x - a.x, b.y - a.y, b.z - a.z}, {c.x - a.x, c.y - a.y, c.z - a.z}),
-                                  cross3({c.x - a.x, c.y - a.y, c.z - a.z}, {d.x - a.x, d.y - a.y, d.z - a.z}));
+  // --- излом (двугранный угол нормалей) на диагонали A-C у каждого метода ---
+  const V3 nABC = cross3(P[1] - P[0], P[2] - P[0]);
+  const V3 nACD = cross3(P[2] - P[0], P[3] - P[0]);
+  const double dihP1 = angBetween(nABC, nACD);
   const std::array<double, 2> g0 = cloughTocherGradAt(tin, vg, 0, Point{500, 500});
   const std::array<double, 2> g1 = cloughTocherGradAt(tin, vg, 1, Point{500, 500});
   const double dihCT =
       angBetween({-g0[0] * kGridPerM, -g0[1] * kGridPerM, 1.0}, {-g1[0] * kGridPerM, -g1[1] * kGridPerM, 1.0});
   std::fprintf(stderr,
-               "КРИТЕРИИ на квадрате (диагональ A-C):\n"
-               "  1) Двугранный угол нормалей на ребре (crease):  P1 = %.2f°    CT = %.4f°\n"
-               "  2) Изгибная энергия thin-plate ∫(z_xx²+2z_xy²+z_yy²):  P1 = %.3e   CT = %.3e   (P1/CT = %.0f×)\n"
-               "  3) Дирихле (membrane) ∫|∇z|²:                  P1 = %.4f    CT = %.4f   (≈ равны → НЕ различает)\n",
-               dihP1, dihCT, benN, benC, benN / benC, dirN, dirC);
+               "ИЗЛОМ на диагонали-креше A-C (двугранный угол нормалей; меньше = глаже):\n"
+               "  P1 (наив):                 %.2f°   ← фасетный излом\n"
+               "  Phong (нормаль-бленд):     %.2f°   (= P1: при вертикальных нормалях не сглаживает; max|Δ|=%.1e)\n"
+               "  Coons (билинейный квад):   %.2f°   ← один лоскут, диагонали нет → гладко\n"
+               "  Clough-Tocher (C1):        %.4f°  ← C1, излом убран\n",
+               dihP1, dihP1, phongDiff, 0.0, dihCT);
   return 0;
 }
