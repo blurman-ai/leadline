@@ -38,7 +38,9 @@ struct BankLift
   bool isBank = false;
 };
 
-// Детект банок/ям + цель подъёма из ближайшего соундинга (в радиусе ~макс. ребра грани). Детерминирован.
+// Детект банок/ям + цель подъёма из ВИДИМОГО соундинга (отрезок центроид→соундинг не пересекает ни одного
+// контурного ребра, ни своего уровня, ни чужого ⇒ одна монотонная полоса; знак-экстремум — shoal-bias).
+// Видимость — точными предикатами (orient2d). Детерминирован (059 B4 / Thibault-Gold монотонность).
 [[nodiscard]] std::vector<BankLift> detectBankLifts(const TinField &tin, const Dcel &dcel, const SparseChart &chart);
 
 // Глубина с куполом банки/ямы в точке q грани lift.face: baseline(P1) + (target−baseline)·27·u·v·w

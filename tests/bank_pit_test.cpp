@@ -65,6 +65,29 @@ LL_TEST(bank_lift_domes_to_shoal_sounding)
   CHECK(none.empty());
 }
 
+// Ядро B4: контур-стена между гранью и соундингом перекрывает line-of-sight → соундинг НЕ виден → не
+// поднимаем. Уберём стену — тот же соундинг виден → подъём к нему. (059 B4 / монотонная полоса.)
+LL_TEST(bank_lift_blocked_by_contour_visibility)
+{
+  const TinField tin = flatFixture(7.0); // ABC z=5 банка, вершины y∈[0,1000]
+  const Dcel dcel = buildDcel(tin.ct);
+  const Sounding shoal{Point{500, 5000}, 3.0}; // мелкий (3<5), далеко на север
+
+  SparseChart blocked;
+  blocked.soundings = {shoal};
+  Contour wall;
+  wall.level = 4.0;
+  wall.segments = {Segment{Point{-10000, 2000}, Point{10000, 2000}}}; // стена между гранью и соундингом
+  blocked.contours = {wall};
+  CHECK(detectBankLifts(tin, dcel, blocked).empty()); // перекрыт контуром → не виден
+
+  SparseChart clear;
+  clear.soundings = {shoal};
+  const std::vector<BankLift> lifts = detectBankLifts(tin, dcel, clear);
+  REQUIRE(lifts.size() == 1);
+  CHECK(lifts[0].target == 3.0); // без стены виден → подъём к нему
+}
+
 // Замер на реальном дне + детерминизм. Печать — отчёт (есть ли плоские грани на фикстуре).
 LL_TEST(bank_pit_on_seabed_deterministic)
 {
@@ -89,8 +112,9 @@ LL_TEST(bank_pit_on_seabed_deterministic)
     const double amp = l.target > l.level ? l.target - l.level : l.level - l.target;
     maxAmp = amp > maxAmp ? amp : maxAmp;
   }
-  std::fprintf(stderr, "  bank/pit на дне: плоских=%zu (банки=%d ямы=%d)  С ПОДЪЁМОМ (есть соундинг)=%zu "
-                       "(банки=%d ямы=%d) maxAmp=%.2fм\n",
+  std::fprintf(stderr,
+               "  bank/pit на дне: плоских=%zu (банки=%d ямы=%d)  С ПОДЪЁМОМ (есть соундинг)=%zu "
+               "(банки=%d ямы=%d) maxAmp=%.2fм\n",
                a.size(), banks, pits, lifts.size(), lb, lp, maxAmp);
   CHECK(a.size() == b.size()); // детерминизм
   for (std::size_t i = 0; i < a.size(); ++i)

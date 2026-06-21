@@ -1,10 +1,10 @@
 #include "geomorph/bank_pit.h"
 
-#include <algorithm>
 #include <array>
-#include <cmath>
 #include <cstddef>
 #include <optional>
+
+#include "predicates.h"
 
 namespace leadline
 {
@@ -82,60 +82,86 @@ std::vector<FlatFeature> detectFlatFeatures(const TinField &tin, const Dcel &dce
 namespace
 {
 
-struct C2
+// Точное «правильное» пересечение отрезков p1p2 × p3p4 (касание/коллинеарность — НЕ пересечение).
+// Рёбра, инцидентные общему концу (вершине грани), дают orient2d=0 и не блокируют — это и нужно.
+bool segmentsCross(const Point &p1, const Point &p2, const Point &p3, const Point &p4)
 {
-  double x;
-  double y;
-};
+  const int d1 = orient2d(p3, p4, p1);
+  const int d2 = orient2d(p3, p4, p2);
+  const int d3 = orient2d(p1, p2, p3);
+  const int d4 = orient2d(p1, p2, p4);
+  return d1 != 0 && d2 != 0 && d3 != 0 && d4 != 0 && (d1 > 0) != (d2 > 0) && (d3 > 0) != (d4 > 0);
+}
 
-C2 faceCentroid(const TinField &tin, int face)
+// Видимость: отрезок from→to не пересекает НИ ОДНОГО контурного ребра (ни своего уровня, ни чужого)
+// ⇒ оба конца в одной монотонной полосе между смежными контурами (Thibault-Gold).
+bool visibleTo(const SparseChart &chart, const Point &from, const Point &to)
+{
+  for (const Contour &cnt : chart.contours)
+  {
+    for (const Segment &s : cnt.segments)
+    {
+      if (segmentsCross(from, to, s.a, s.b))
+      {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+// Виден ли target хотя бы из ОДНОЙ вершины грани («точка изобаты»: вершина плоской грани лежит на контуре,
+// инцидентные ей контурные рёбра не блокируют — общий конец).
+bool visibleFromFace(const SparseChart &chart, const TinField &tin, int face, const Point &target)
 {
   const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
   const std::vector<Point> &v = tin.ct.mesh.vertices;
-  const Point &a = v[static_cast<std::size_t>(t.a)];
-  const Point &b = v[static_cast<std::size_t>(t.b)];
-  const Point &c = v[static_cast<std::size_t>(t.c)];
-  return {static_cast<double>(a.x + b.x + c.x) / 3, static_cast<double>(a.y + b.y + c.y) / 3};
+  for (const int vi : {t.a, t.b, t.c})
+  {
+    if (visibleTo(chart, v[static_cast<std::size_t>(vi)], target))
+    {
+      return true;
+    }
+  }
+  return false;
 }
 
-double dist2(double ax, double ay, double bx, double by)
+double centroidDist2(const TinField &tin, int face, Point p)
 {
-  const double dx = ax - bx;
-  const double dy = ay - by;
+  const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
+  const std::vector<Point> &v = tin.ct.mesh.vertices;
+  const double cx = static_cast<double>(v[static_cast<std::size_t>(t.a)].x + v[static_cast<std::size_t>(t.b)].x +
+                                        v[static_cast<std::size_t>(t.c)].x) /
+                    3;
+  const double cy = static_cast<double>(v[static_cast<std::size_t>(t.a)].y + v[static_cast<std::size_t>(t.b)].y +
+                                        v[static_cast<std::size_t>(t.c)].y) /
+                    3;
+  const double dx = cx - static_cast<double>(p.x);
+  const double dy = cy - static_cast<double>(p.y);
   return dx * dx + dy * dy;
 }
 
-double faceMaxEdge2(const TinField &tin, int face)
+// БЛИЖАЙШИЙ ВИДИМЫЙ соундинг на нужной стороне (банка → мельче level; яма → глубже). Видимость локализует
+// привязку (монотонная полоса), близость не даёт грабить далёкий глобальный экстремум. nullopt — нет.
+std::optional<double> nearestVisible(const SparseChart &chart, const TinField &tin, const FlatFeature &f)
 {
-  const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
-  const std::vector<Point> &v = tin.ct.mesh.vertices;
-  const Point &a = v[static_cast<std::size_t>(t.a)];
-  const Point &b = v[static_cast<std::size_t>(t.b)];
-  const Point &c = v[static_cast<std::size_t>(t.c)];
-  return std::max(
-      {dist2(static_cast<double>(a.x), static_cast<double>(a.y), static_cast<double>(b.x), static_cast<double>(b.y)),
-       dist2(static_cast<double>(b.x), static_cast<double>(b.y), static_cast<double>(c.x), static_cast<double>(c.y)),
-       dist2(static_cast<double>(c.x), static_cast<double>(c.y), static_cast<double>(a.x), static_cast<double>(a.y))});
-}
-
-// Мелчайший (банка) / глубочайший (яма) соундинг в радиусе от центроида, перебивший level. nullopt — нет.
-std::optional<double> extremeSounding(const SparseChart &chart, const C2 &c, double r2, double level, bool isBank)
-{
-  double best = level;
-  bool found = false;
+  std::optional<double> best;
+  double bestD2 = 0.0;
   for (const Sounding &s : chart.soundings)
   {
-    if (dist2(c.x, c.y, static_cast<double>(s.pos.x), static_cast<double>(s.pos.y)) > r2)
+    const bool side = f.isBank ? (s.depth < f.level) : (s.depth > f.level);
+    if (!side || !visibleFromFace(chart, tin, f.face, s.pos))
     {
       continue;
     }
-    if (isBank ? (s.depth < best) : (s.depth > best))
+    const double d2 = centroidDist2(tin, f.face, s.pos);
+    if (!best || d2 < bestD2)
     {
+      bestD2 = d2;
       best = s.depth;
-      found = true;
     }
   }
-  return found ? std::optional<double>(best) : std::nullopt;
+  return best;
 }
 
 std::array<double, 3> baryW(const TinField &tin, int face, Point q)
@@ -161,8 +187,7 @@ std::vector<BankLift> detectBankLifts(const TinField &tin, const Dcel &dcel, con
   std::vector<BankLift> out;
   for (const FlatFeature &f : detectFlatFeatures(tin, dcel))
   {
-    const C2 c = faceCentroid(tin, f.face);
-    const std::optional<double> tgt = extremeSounding(chart, c, faceMaxEdge2(tin, f.face), f.level, f.isBank);
+    const std::optional<double> tgt = nearestVisible(chart, tin, f);
     if (tgt)
     {
       out.push_back(BankLift{f.face, f.level, *tgt, f.isBank});
