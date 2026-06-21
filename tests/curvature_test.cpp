@@ -73,6 +73,42 @@ LL_TEST(curvature_sign_separates_channel_bank_slope)
   CHECK(std::fabs(kcSlope) < std::fabs(kcBank));
 }
 
+// Membership банки (042 C/D): single-scale plan-curvature НЕ локализует банку — сильная kc рассыпана по
+// плечам канала/меандра, центроид далёк от банки (300,660) даже на топ-пороге. Документирует, что
+// «вероятность по кривизне» нужна МУЛЬТИ-масштабная (Fisher-Wood-Cheng); single-scale — лишь подтверждение
+// знака. Реальная локализация — плоский артефакт + соундинг + видимость (042 B). (JOURNEY 29.)
+LL_TEST(bank_membership_singlescale_does_not_localize)
+{
+  const SeabedParams p;
+  const Mesh m = analyticMesh();
+  for (const double thresh : {0.3, 0.6, 1.0, 1.5})
+  {
+    double sx = 0.0;
+    double sy = 0.0;
+    int n = 0;
+    int nearBank = 0;
+    for (int j = 1; j < 50; ++j)
+    {
+      for (int i = 1; i < 50; ++i)
+      {
+        const double x = 20.0 * i;
+        const double y = 20.0 * j;
+        if (kcAt(m, x, y) <= thresh)
+        {
+          continue;
+        }
+        ++n;
+        sx += x;
+        sy += y;
+        nearBank += (std::hypot(x - p.bankX, y - p.bankY) < 140.0) ? 1 : 0; // 2σ банки
+      }
+    }
+    std::fprintf(stderr, "  bank-membership kc>%.1f: точек=%d  центроид=(%.0f,%.0f)  у банки=%d (%.0f%%)\n", thresh, n,
+                 n ? sx / n : 0, n ? sy / n : 0, nearBank, n ? 100.0 * nearBank / n : 0);
+  }
+  CHECK(kcAt(m, p.bankX, p.bankY) > 0.0); // банка локально положительна (детектор у банки срабатывает)
+}
+
 // Детерминизм.
 LL_TEST(curvature_is_deterministic)
 {
