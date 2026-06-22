@@ -113,6 +113,18 @@ target_link_libraries(sliver_provenance PRIVATE leadline_core)
 add_executable(needle_slivers tools/needle_slivers.cpp)
 target_link_libraries(needle_slivers PRIVATE leadline_core)
 
+# --- probe: why ridges in channels? (investigation, analytic seabed) ---
+add_executable(thalweg_probe tools/thalweg_probe.cpp)
+target_link_libraries(thalweg_probe PRIVATE leadline_core)
+
+# --- residue: classify spanning slivers surviving cluster-refinement (pinned vs free, span buckets) ----
+add_executable(sliver_residue tools/sliver_residue.cpp)
+target_link_libraries(sliver_residue PRIVATE leadline_core)
+
+# --- harm: do synthetic isobaths fall INTO pinned/free residue slivers? (080) -------------------------
+add_executable(sliver_harm tools/sliver_harm.cpp)
+target_link_libraries(sliver_harm PRIVATE leadline_core)
+
 # --- tests ----------------------------------------------------------------
 enable_testing()
 add_executable(leadline_tests
