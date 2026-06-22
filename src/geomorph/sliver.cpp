@@ -1,6 +1,7 @@
 #include "geomorph/sliver.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -219,9 +220,8 @@ bool inTri(const Point &a, const Point &b, const Point &c, const Point &p)
   return (o1 >= 0 && o2 >= 0 && o3 >= 0) || (o1 <= 0 && o2 <= 0 && o3 <= 0);
 }
 
-// P1 (линейная) глубина поверхности в точке p грани (a,b,c) — барицентрическая интерполяция (на поверхности,
-// bracket-valid: между уровнями вершин грани, не выдумано).
-double p1Depth(const Triangle &t, const Triangulation &mesh, const CdtInput &in, const Point &p)
+// Барицентрические веса точки p в грани t (wa,wb,wc; сумма=1). Вес ПРОТИВ ребра ∝ расстоянию до него.
+std::array<double, 3> baryWeights(const Triangle &t, const Triangulation &mesh, const Point &p)
 {
   const Point &a = mesh.vertices[static_cast<std::size_t>(t.a)];
   const Point &b = mesh.vertices[static_cast<std::size_t>(t.b)];
@@ -232,10 +232,20 @@ double p1Depth(const Triangle &t, const Triangulation &mesh, const CdtInput &in,
            static_cast<double>(v.y - u.y) * static_cast<double>(w.x - u.x);
   };
   const double area = cr(a, b, c);
-  const double za = in.depth[static_cast<std::size_t>(t.a)];
-  const double zb = in.depth[static_cast<std::size_t>(t.b)];
-  const double zc = in.depth[static_cast<std::size_t>(t.c)];
-  return area == 0.0 ? (za + zb + zc) / 3.0 : (cr(p, b, c) * za + cr(a, p, c) * zb + cr(a, b, p) * zc) / area;
+  if (area == 0.0)
+  {
+    return {1.0 / 3, 1.0 / 3, 1.0 / 3};
+  }
+  return {cr(p, b, c) / area, cr(a, p, c) / area, cr(a, b, p) / area};
+}
+
+// Прижата ли точка (веса w) к КОНСТРЕЙНД-ребру грани t? Вес против ребра < margin = близко (ребро bc↔w[0],
+// ca↔w[1], ab↔w[2]). Инвариант автора: НЕ подходить близко к фиксированным рёбрам (зона/Z неустойчивы).
+bool nearConstraint(const Triangle &t, const std::map<std::pair<int, int>, int> &cmap, const std::array<double, 3> &w)
+{
+  constexpr double kMargin = 0.15;
+  const auto con = [&](int u, int v) { return cmap.count({std::min(u, v), std::max(u, v)}) > 0; };
+  return (con(t.b, t.c) && w[0] < kMargin) || (con(t.c, t.a) && w[1] < kMargin) || (con(t.a, t.b) && w[2] < kMargin);
 }
 
 // Целочисленный центроид уникальных вершин веера щепок.
@@ -260,20 +270,29 @@ Point fanCentroid(const Triangulation &mesh, const std::vector<int> &tris)
   return Point{sx / n, sy / n};
 }
 
-// Центр веера: центроид его вершин, ЕСЛИ лежит ВНУТРИ одной из граней веера (инвариант «не за constrained-
-// ребро» + Z с поверхности этой грани). Иначе nullopt (консервативно — не вставляем).
+// Центр веера: центроид вершин веера, ЕСЛИ он ВНУТРИ грани веера И НЕ прижат к её constrained-ребру.
+// Тогда инвариант «не за/близко к фикс. ребру» соблюдён, Z = P1 этой грани (на поверхности). Иначе nullopt.
 std::optional<std::pair<Point, double>> fanCenter(const Triangulation &mesh, const CdtInput &in,
-                                                  const std::vector<int> &tris)
+                                                  const std::vector<int> &tris,
+                                                  const std::map<std::pair<int, int>, int> &cmap)
 {
   const Point ctr = fanCentroid(mesh, tris);
   for (const int t : tris)
   {
     const Triangle &tr = mesh.triangles[static_cast<std::size_t>(t)];
-    if (inTri(mesh.vertices[static_cast<std::size_t>(tr.a)], mesh.vertices[static_cast<std::size_t>(tr.b)],
-              mesh.vertices[static_cast<std::size_t>(tr.c)], ctr))
+    if (!inTri(mesh.vertices[static_cast<std::size_t>(tr.a)], mesh.vertices[static_cast<std::size_t>(tr.b)],
+               mesh.vertices[static_cast<std::size_t>(tr.c)], ctr))
     {
-      return std::make_pair(ctr, p1Depth(tr, mesh, in, ctr));
+      continue;
     }
+    const std::array<double, 3> w = baryWeights(tr, mesh, ctr);
+    if (nearConstraint(tr, cmap, w))
+    {
+      return std::nullopt; // прижата к фиксированному ребру → не вставляем
+    }
+    return std::make_pair(ctr, w[0] * in.depth[static_cast<std::size_t>(tr.a)] +
+                                   w[1] * in.depth[static_cast<std::size_t>(tr.b)] +
+                                   w[2] * in.depth[static_cast<std::size_t>(tr.c)]);
   }
   return std::nullopt;
 }
@@ -281,6 +300,7 @@ std::optional<std::pair<Point, double>> fanCenter(const Triangulation &mesh, con
 CdtInput refineSliverFans(const CdtInput &in, const Triangulation &mesh, double minAngleDeg, int minSliverTris)
 {
   const std::vector<std::vector<int>> inc = sliverIncidence(mesh, minAngleDeg);
+  const std::map<std::pair<int, int>, int> cmap = buildConstraintMap(in.constraints);
   std::set<std::pair<std::int64_t, std::int64_t>> occupied;
   for (const Point &p : in.nodes)
   {
@@ -293,7 +313,7 @@ CdtInput refineSliverFans(const CdtInput &in, const Triangulation &mesh, double 
     {
       continue; // не «фэн» — мало щепок на вершине
     }
-    const std::optional<std::pair<Point, double>> c = fanCenter(mesh, in, inc[v]);
+    const std::optional<std::pair<Point, double>> c = fanCenter(mesh, in, inc[v], cmap);
     if (c && occupied.insert({c->first.x, c->first.y}).second)
     {
       out.nodes.push_back(c->first);
