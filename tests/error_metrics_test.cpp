@@ -1,3 +1,4 @@
+#include <array>
 #include <cmath>
 #include <vector>
 
@@ -5,9 +6,12 @@
 #include "cdt_input.h"
 #include "chart.h"
 #include "dcel.h"
+#include "geomorph/wall_zdouble.h"
 #include "interpolate/aniso_estimator.h"
+#include "interpolate/sample.h"
 #include "quantizer.h"
 #include "seabed.h"
+#include "stage4.h"
 #include "test_harness.h"
 #include "tin_field.h"
 #include "truth_field.h"
@@ -52,6 +56,73 @@ bool finiteStats(const ErrorStats &s)
   return std::isfinite(s.rmse) && std::isfinite(s.meanAbs) && std::isfinite(s.maxAbs) && s.rmse >= 0.0;
 }
 
+// Per-region RMSE of naive P1 vs the REAL Stage-4 surface (geomorphDepthAt, wall-aware) over dense
+// held-out truth — the headline_gate measurement. Mirrors tools/headline_gate.cpp.
+struct RegRmse
+{
+  std::array<double, 4> naive{};
+  std::array<double, 4> geo{};
+};
+
+struct RegAcc
+{
+  std::array<double, 4> sn{};
+  std::array<double, 4> sg{};
+  std::array<int, 4> cnt{};
+};
+
+struct HeadlineIn
+{
+  const Stage4Mesh &mesh;
+  const WallField &wf;
+  const TruthField &truth;
+};
+
+void accNode(const HeadlineIn &in, int i, int j, int &hint, RegAcc &a)
+{
+  const double wx = in.truth.worldX(i);
+  const double wy = in.truth.worldY(j);
+  const Point q = in.mesh.quant.toGrid(wx, wy);
+  const int f = locateFace(in.mesh.dcel, q, hint);
+  if (f < 0)
+  {
+    return;
+  }
+  hint = f;
+  const std::size_t r = static_cast<std::size_t>(regionOf(SeabedParams{}, wx, wy));
+  const double zt = in.truth.at(i, j);
+  const double en = baryDepth(in.mesh.tin, f, q) - zt;
+  const double eg = geomorphDepthAt(in.mesh, in.wf, f, q) - zt;
+  a.sn[r] += en * en;
+  a.sg[r] += eg * eg;
+  ++a.cnt[r];
+}
+
+RegRmse headlineRmse()
+{
+  const GridSpec spec{401, 401, 0.0, 0.0, 2.5, 2.5};
+  const TruthField truth = sampleSeabed(SeabedParams{}, spec);
+  Stage4Mesh mesh = buildStage4Mesh(truth);
+  const WallField wf = buildWallField(mesh.dcel, mesh.tin);
+  const HeadlineIn in{mesh, wf, truth};
+  RegAcc a;
+  int hint = 0;
+  for (int j = 0; j < truth.ny(); ++j)
+  {
+    for (int i = 0; i < truth.nx(); ++i)
+    {
+      accNode(in, i, j, hint, a);
+    }
+  }
+  RegRmse out;
+  for (std::size_t r = 0; r < 4; ++r)
+  {
+    out.naive[r] = a.cnt[r] > 0 ? std::sqrt(a.sn[r] / a.cnt[r]) : 0.0;
+    out.geo[r] = a.cnt[r] > 0 ? std::sqrt(a.sg[r] / a.cnt[r]) : 0.0;
+  }
+  return out;
+}
+
 } // namespace
 
 // Харнес валидации работает: считает осмысленные per-region stats для обеих поверхностей.
@@ -94,4 +165,27 @@ LL_TEST(error_metrics_region_labels)
   CHECK(regionOf(p, p.bankX, p.bankY) == Region::Bank);
   CHECK(regionOf(p, p.wallX, (p.wallY0 + p.wallY1) / 2.0) == Region::Wall);
   CHECK(regionOf(p, 50.0, 50.0) == Region::Slope);
+}
+
+// HEADLINE (033/038/069): the REAL Stage-4 surface (geomorphDepthAt) earns its keep where structure
+// exists — strictly lower RMSE than naive P1 in the CHANNEL and over the BANK vs held-out truth.
+// On the smooth slope P1 is already near-optimal and geomorph need not win (honest negative there).
+LL_TEST(headline_geomorph_beats_naive_in_channel_and_bank)
+{
+  const RegRmse r = headlineRmse();
+  const std::size_t ch = static_cast<std::size_t>(Region::Channel);
+  const std::size_t bk = static_cast<std::size_t>(Region::Bank);
+  CHECK(r.geo[ch] < r.naive[ch]); // канал: геоморф окупается
+  CHECK(r.geo[bk] < r.naive[bk]); // банка: геоморф окупается
+}
+
+LL_TEST(headline_is_deterministic)
+{
+  const RegRmse a = headlineRmse();
+  const RegRmse b = headlineRmse();
+  for (std::size_t i = 0; i < 4; ++i)
+  {
+    CHECK(a.naive[i] == b.naive[i]);
+    CHECK(a.geo[i] == b.geo[i]);
+  }
 }
