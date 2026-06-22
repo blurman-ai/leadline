@@ -170,7 +170,7 @@ jobs:
           CC: gcc-13
           CXX: g++-13
           GCOV_TOOL: gcov-13
-          LCOV_IGNORE: mismatch,unused,empty,negative,inconsistent,format,range,gcov,source
+          LCOV_IGNORE: mismatch,unused,empty,negative,inconsistent,format,gcov,source
         run: ./scripts/check_coverage.sh
 
       - name: Upload HTML coverage report
