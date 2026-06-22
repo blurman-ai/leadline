@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -97,32 +98,139 @@ bool segmentsCross(const Point &p1, const Point &p2, const Point &p3, const Poin
   return d1 != 0 && d2 != 0 && d3 != 0 && d4 != 0 && (d1 > 0) != (d2 > 0) && (d3 > 0) != (d4 > 0);
 }
 
-// Видимость: отрезок from→to не пересекает НИ ОДНОГО контурного ребра (ни своего уровня, ни чужого)
-// ⇒ оба конца в одной монотонной полосе между смежными контурами (Thibault-Gold).
-bool visibleTo(const SparseChart &chart, const Point &from, const Point &to)
+// Пространственный грид: контурные сегменты и соундинги по ячейкам — O(локального) поиск вместо O(всех)
+// (банки на реальных чартах: тысячи сегментов × тысячи соундингов = зависание). Консервативная разбивка
+// (сегмент в каждую ячейку своего bbox) → результат ИДЕНТИЧЕН перебору, но кандидатов мало.
+struct Grid
 {
-  for (const Contour &cnt : chart.contours)
+  double cell = 1.0;
+  std::int64_t ox = 0;
+  std::int64_t oy = 0;
+  int nx = 1;
+  int ny = 1;
+  std::vector<Segment> segs;
+  std::vector<std::vector<int>> segBin;
+  std::vector<std::vector<int>> sndBin; // индексы в chart.soundings
+};
+
+int cellOf(double v, double org, double cell, int n)
+{
+  const long c = static_cast<long>((v - org) / cell);
+  return c < 0 ? 0 : (c >= n ? n - 1 : static_cast<int>(c));
+}
+
+void binBbox(std::vector<std::vector<int>> &bin, const Grid &g, const Point &a, const Point &b, int idx)
+{
+  for (int cy = cellOf(static_cast<double>(std::min(a.y, b.y)), static_cast<double>(g.oy), g.cell, g.ny);
+       cy <= cellOf(static_cast<double>(std::max(a.y, b.y)), static_cast<double>(g.oy), g.cell, g.ny); ++cy)
   {
-    for (const Segment &s : cnt.segments)
+    for (int cx = cellOf(static_cast<double>(std::min(a.x, b.x)), static_cast<double>(g.ox), g.cell, g.nx);
+         cx <= cellOf(static_cast<double>(std::max(a.x, b.x)), static_cast<double>(g.ox), g.cell, g.nx); ++cx)
     {
-      if (segmentsCross(from, to, s.a, s.b))
+      bin[static_cast<std::size_t>(cy * g.nx + cx)].push_back(idx);
+    }
+  }
+}
+
+struct Bounds
+{
+  double lo[2] = {1e18, 1e18};
+  double hi[2] = {-1e18, -1e18};
+};
+
+// Собрать контурные сегменты в g.segs и габариты всех точек (сегменты + соундинги).
+Bounds collectSegs(const SparseChart &chart, Grid &g)
+{
+  Bounds b;
+  const auto upd = [&](const Point &p)
+  {
+    b.lo[0] = std::min(b.lo[0], static_cast<double>(p.x));
+    b.lo[1] = std::min(b.lo[1], static_cast<double>(p.y));
+    b.hi[0] = std::max(b.hi[0], static_cast<double>(p.x));
+    b.hi[1] = std::max(b.hi[1], static_cast<double>(p.y));
+  };
+  for (const Contour &c : chart.contours)
+  {
+    for (const Segment &s : c.segments)
+    {
+      g.segs.push_back(s);
+      upd(s.a);
+      upd(s.b);
+    }
+  }
+  for (const Sounding &s : chart.soundings)
+  {
+    upd(s.pos);
+  }
+  return b;
+}
+
+// Габариты + размер ячейки (~extent/256) + пустые корзины. Заполнение — buildGrid.
+Grid initGrid(const SparseChart &chart)
+{
+  Grid g;
+  const Bounds b = collectSegs(chart, g);
+  if (b.hi[0] >= b.lo[0])
+  {
+    g.cell = std::max(1.0, std::max(b.hi[0] - b.lo[0], b.hi[1] - b.lo[1]) / 256.0);
+    g.ox = static_cast<std::int64_t>(b.lo[0]);
+    g.oy = static_cast<std::int64_t>(b.lo[1]);
+    g.nx = cellOf(b.hi[0], b.lo[0], g.cell, 1 << 30) + 1;
+    g.ny = cellOf(b.hi[1], b.lo[1], g.cell, 1 << 30) + 1;
+  }
+  g.segBin.assign(static_cast<std::size_t>(g.nx * g.ny), {});
+  g.sndBin.assign(static_cast<std::size_t>(g.nx * g.ny), {});
+  return g;
+}
+
+Grid buildGrid(const SparseChart &chart)
+{
+  Grid g = initGrid(chart);
+  for (int i = 0; i < static_cast<int>(g.segs.size()); ++i)
+  {
+    binBbox(g.segBin, g, g.segs[static_cast<std::size_t>(i)].a, g.segs[static_cast<std::size_t>(i)].b, i);
+  }
+  for (int i = 0; i < static_cast<int>(chart.soundings.size()); ++i)
+  {
+    const Point &p = chart.soundings[static_cast<std::size_t>(i)].pos;
+    binBbox(g.sndBin, g, p, p, i);
+  }
+  return g;
+}
+
+// Видимость через грид: отрезок from→to не пересекает контурных рёбер. Кандидаты — сегменты из ячеек bbox
+// отрезка (консервативно). Повторные тесты одного сегмента допустимы (корректность сохранена).
+bool visibleTo(const Grid &g, const Point &from, const Point &to)
+{
+  const int cx0 = cellOf(static_cast<double>(std::min(from.x, to.x)), static_cast<double>(g.ox), g.cell, g.nx);
+  const int cx1 = cellOf(static_cast<double>(std::max(from.x, to.x)), static_cast<double>(g.ox), g.cell, g.nx);
+  const int cy0 = cellOf(static_cast<double>(std::min(from.y, to.y)), static_cast<double>(g.oy), g.cell, g.ny);
+  const int cy1 = cellOf(static_cast<double>(std::max(from.y, to.y)), static_cast<double>(g.oy), g.cell, g.ny);
+  for (int cy = cy0; cy <= cy1; ++cy)
+  {
+    for (int cx = cx0; cx <= cx1; ++cx)
+    {
+      for (const int si : g.segBin[static_cast<std::size_t>(cy * g.nx + cx)])
       {
-        return false;
+        const Segment &s = g.segs[static_cast<std::size_t>(si)];
+        if (segmentsCross(from, to, s.a, s.b))
+        {
+          return false;
+        }
       }
     }
   }
   return true;
 }
 
-// Виден ли target хотя бы из ОДНОЙ вершины грани («точка изобаты»: вершина плоской грани лежит на контуре,
-// инцидентные ей контурные рёбра не блокируют — общий конец).
-bool visibleFromFace(const SparseChart &chart, const TinField &tin, int face, const Point &target)
+// Виден ли target хотя бы из ОДНОЙ вершины грани (инцидентные контурные рёбра не блокируют — общий конец).
+bool visibleFromFace(const Grid &g, const TinField &tin, int face, const Point &target)
 {
   const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
   const std::vector<Point> &v = tin.ct.mesh.vertices;
   for (const int vi : {t.a, t.b, t.c})
   {
-    if (visibleTo(chart, v[static_cast<std::size_t>(vi)], target))
+    if (visibleTo(g, v[static_cast<std::size_t>(vi)], target))
     {
       return true;
     }
@@ -165,29 +273,51 @@ double faceMaxEdge2(const TinField &tin, int face)
 // абсолютный порог). Без локального соундинга плоская грань — НЕ банка (042: нечего поднимать).
 constexpr double kLocalRadius = 3.0;
 
-// БЛИЖАЙШИЙ ВИДИМЫЙ ЛОКАЛЬНЫЙ соундинг на нужной стороне (банка → мельче level; яма → глубже). Видимость =
-// одна монотонная полоса (B4); локальность = не грабить далёкий видимый. Нет такого → nullopt (не банка).
-std::optional<double> nearestVisible(const SparseChart &chart, const TinField &tin, const FlatFeature &f)
+double faceCx(const TinField &tin, int face)
+{
+  const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
+  const std::vector<Point> &v = tin.ct.mesh.vertices;
+  return static_cast<double>(v[static_cast<std::size_t>(t.a)].x + v[static_cast<std::size_t>(t.b)].x +
+                             v[static_cast<std::size_t>(t.c)].x) /
+         3.0;
+}
+double faceCy(const TinField &tin, int face)
+{
+  const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
+  const std::vector<Point> &v = tin.ct.mesh.vertices;
+  return static_cast<double>(v[static_cast<std::size_t>(t.a)].y + v[static_cast<std::size_t>(t.b)].y +
+                             v[static_cast<std::size_t>(t.c)].y) /
+         3.0;
+}
+
+// БЛИЖАЙШИЙ ВИДИМЫЙ ЛОКАЛЬНЫЙ соундинг на нужной стороне. Кандидаты — соундинги из ячеек cap-bbox (грид);
+// видимость (дорогая) проверяется последней. Результат идентичен перебору. Нет такого → nullopt (не банка).
+std::optional<double> nearestVisible(const Grid &g, const SparseChart &chart, const TinField &tin, const FlatFeature &f)
 {
   const double cap = kLocalRadius * kLocalRadius * faceMaxEdge2(tin, f.face);
+  const double r = kLocalRadius * std::sqrt(faceMaxEdge2(tin, f.face));
+  const double cx = faceCx(tin, f.face);
+  const double cy = faceCy(tin, f.face);
   std::optional<double> best;
   double bestD2 = 0.0;
-  for (const Sounding &s : chart.soundings)
+  for (int cyi = cellOf(cy - r, static_cast<double>(g.oy), g.cell, g.ny);
+       cyi <= cellOf(cy + r, static_cast<double>(g.oy), g.cell, g.ny); ++cyi)
   {
-    const bool side = f.isBank ? (s.depth < f.level) : (s.depth > f.level);
-    if (!side || !visibleFromFace(chart, tin, f.face, s.pos))
+    for (int cxi = cellOf(cx - r, static_cast<double>(g.ox), g.cell, g.nx);
+         cxi <= cellOf(cx + r, static_cast<double>(g.ox), g.cell, g.nx); ++cxi)
     {
-      continue;
-    }
-    const double d2 = centroidDist2(tin, f.face, s.pos);
-    if (d2 > cap)
-    {
-      continue; // видимый, но далёкий → не локальная банка
-    }
-    if (!best || d2 < bestD2)
-    {
-      bestD2 = d2;
-      best = s.depth;
+      for (const int si : g.sndBin[static_cast<std::size_t>(cyi * g.nx + cxi)])
+      {
+        const Sounding &s = chart.soundings[static_cast<std::size_t>(si)];
+        const bool side = f.isBank ? (s.depth < f.level) : (s.depth > f.level);
+        const double d2 = centroidDist2(tin, f.face, s.pos);
+        if (!side || d2 > cap || (best && d2 >= bestD2) || !visibleFromFace(g, tin, f.face, s.pos))
+        {
+          continue;
+        }
+        bestD2 = d2;
+        best = s.depth;
+      }
     }
   }
   return best;
@@ -227,6 +357,7 @@ bool onContourLevel(const SparseChart &chart, double level)
 
 std::vector<BankLift> detectBankLifts(const TinField &tin, const Dcel &dcel, const SparseChart &chart)
 {
+  const Grid grid = buildGrid(chart);
   std::vector<BankLift> out;
   for (const FlatFeature &f : detectFlatFeatures(tin, dcel))
   {
@@ -234,7 +365,7 @@ std::vector<BankLift> detectBankLifts(const TinField &tin, const Dcel &dcel, con
     {
       continue; // плоскость не на изобате (соундинги) → не PST-артефакт, не трогаем
     }
-    const std::optional<double> tgt = nearestVisible(chart, tin, f);
+    const std::optional<double> tgt = nearestVisible(grid, chart, tin, f);
     if (tgt)
     {
       out.push_back(BankLift{f.face, f.level, *tgt, f.isBank});
@@ -245,6 +376,7 @@ std::vector<BankLift> detectBankLifts(const TinField &tin, const Dcel &dcel, con
 
 std::vector<Point> bankFootprint(const TinField &tin, const SparseChart &chart, int face, double level)
 {
+  const Grid grid = buildGrid(chart);
   std::set<std::pair<std::int64_t, std::int64_t>> seen;
   std::vector<Point> out;
   for (const Contour &c : chart.contours)
@@ -257,7 +389,7 @@ std::vector<Point> bankFootprint(const TinField &tin, const SparseChart &chart, 
     {
       for (const Point &v : {s.a, s.b})
       {
-        if (seen.insert({v.x, v.y}).second && visibleFromFace(chart, tin, face, v))
+        if (seen.insert({v.x, v.y}).second && visibleFromFace(grid, tin, face, v))
         {
           out.push_back(v);
         }

@@ -80,11 +80,10 @@ int main(int argc, char **argv)
   {
     totSeg += c.segments.size();
   }
-  // detectBankLifts — O(плоских·соундингов·сегментов); на реальном чарте (тысячи×тысячи) не масштабируется
-  // (перф-задача 064/068). Считаем только если разумно.
-  const bool banksOk = chart.soundings.size() * totSeg < 20000000ULL;
-  const std::vector<BankLift> banks =
-      banksOk ? detectBankLifts(mesh.tin, mesh.dcel, mesh.chart) : std::vector<BankLift>{};
+  // detectBankLifts теперь через пространственный грид (O(локального)) — масштабируется на реальный чарт.
+  (void)totSeg;
+  const bool banksOk = true;
+  const std::vector<BankLift> banks = detectBankLifts(mesh.tin, mesh.dcel, mesh.chart);
   const std::vector<SurfacePath> net = traceNetwork(mesh.tin, mesh.dcel);
   int channels = 0;
   for (const SurfacePath &p : net)
