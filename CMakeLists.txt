@@ -87,6 +87,10 @@ target_link_libraries(audit_grid PRIVATE leadline_core)
 add_executable(thalweg_render tools/thalweg_render.cpp)
 target_link_libraries(thalweg_render PRIVATE leadline_core)
 
+# --- run the product on a REAL chart (sparse.chart from NOAA ENC S-57) --------------
+add_executable(chart_audit tools/chart_audit.cpp)
+target_link_libraries(chart_audit PRIVATE leadline_core)
+
 # --- tests ----------------------------------------------------------------
 enable_testing()
 add_executable(leadline_tests

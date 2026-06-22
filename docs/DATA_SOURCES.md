@@ -83,3 +83,15 @@
 (bbox / cell ID / дата покрытия), дату скачивания, sha256. Манифест можно закоммитить (он не
 данные), сами файлы — нет. Так before/after/truth-сравнение остаётся честным и повторяемым
 читателем (BRIEF §4, §7).
+
+## Реальные векторные карты (NOAA ENC, S-57) — для прогона ПРОДУКТА
+
+Публичные NOAA ENC (S-57) — реальные изобаты/промеры гидрографа (не синтезированный из DTM чарт).
+- Загрузка: `https://www.charts.noaa.gov/ENCs/<CELL>.zip` (напр. `US5CA13M` — San Francisco Bay).
+- Чтение: GDAL/OGR драйвер S57 через `pyogrio` (`pip install --user pyogrio geopandas`);
+  `OGR_S57_OPTIONS="SPLIT_MULTIPOINT=ON,ADD_SOUNDG_DEPTH=ON"`. Слои: DEPCNT (изобаты, `VALDCO`),
+  SOUNDG (промеры, глубина в Z), DEPARE, COALNE.
+- Конвертация в наш `sparse.chart`: `tools/enc_to_chart.py <.000> <out.chart>` (проекция lon/lat → локальный
+  метрический целочисл. грид, дециметры). Прогон продукта: `tools/chart_audit <out.chart>`.
+- Файлы `.000`/`.chart` — в gitignored `data/enc/`; коммитим только инструменты и манифест.
+- Clean-room: S-57 — публичный стандарт IHO; данные NOAA публичные; парсинг публичной GDAL. Задачи 068/070.
