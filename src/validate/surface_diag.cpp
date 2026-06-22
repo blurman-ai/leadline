@@ -145,6 +145,12 @@ double faceMinAngleDeg(const Stage4Mesh &mesh, int face)
                      v[static_cast<std::size_t>(t.c)]);
 }
 
+// Probe-треугольник у середины ребра, вдвинутый внутрь грани к третьей вершине c (для side-градиента).
+std::array<Point, 3> probePoints(const Point &a, const Point &b, const Point &m, const Point &c)
+{
+  return {lerpI(a, c, 0.25), lerpI(b, c, 0.25), lerpI(m, c, 0.5)};
+}
+
 // Двугранный угол {geomorph, наив} на ребре h: односторонние градиенты у середины (probe-треугольник
 // вдвинут внутрь грани к её третьей вершине). nullopt на игле/вырождении.
 std::optional<std::pair<double, double>> edgeDihedral(const Stage4Mesh &mesh, const WallField &wf, int h, double scale,
@@ -163,15 +169,10 @@ std::optional<std::pair<double, double>> edgeDihedral(const Stage4Mesh &mesh, co
   const Point a = v[static_cast<std::size_t>(e.origin)];
   const Point b = v[static_cast<std::size_t>(dst)];
   const Point m = edgeMid(a, b);
-  const auto probe = [&](int cv)
-  {
-    const Point c = v[static_cast<std::size_t>(cv)];
-    return std::array<Point, 3>{lerpI(a, c, 0.25), lerpI(b, c, 0.25), lerpI(m, c, 0.5)};
-  };
-  const int c1 = thirdVertex(tris[static_cast<std::size_t>(e.face)], e.origin, dst);
-  const int c2 = thirdVertex(tris[static_cast<std::size_t>(f2)], e.origin, dst);
-  const std::optional<Grad> g1 = geomorphSideGrad(mesh, wf, e.face, probe(c1), scale);
-  const std::optional<Grad> g2 = geomorphSideGrad(mesh, wf, f2, probe(c2), scale);
+  const Point c1 = v[static_cast<std::size_t>(thirdVertex(tris[static_cast<std::size_t>(e.face)], e.origin, dst))];
+  const Point c2 = v[static_cast<std::size_t>(thirdVertex(tris[static_cast<std::size_t>(f2)], e.origin, dst))];
+  const std::optional<Grad> g1 = geomorphSideGrad(mesh, wf, e.face, probePoints(a, b, m, c1), scale);
+  const std::optional<Grad> g2 = geomorphSideGrad(mesh, wf, f2, probePoints(a, b, m, c2), scale);
   if (!g1 || !g2)
   {
     return std::nullopt;

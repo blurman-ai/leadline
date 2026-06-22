@@ -122,13 +122,13 @@ struct Stats
   long verts = 0;
   long faces = 0;
   long slivers = 0;
-  Cell onCon;  // on-constraint щепки
+  Cell onCon; // on-constraint щепки
   Cell interior;
   // overlap: пересечение множеств "sliver-face" и "detectFlatFeatures-face"
   long flatFeatures = 0;        // |detectFlatFeatures|
   long flatFeatSliver = 0;      // из них являются щепками
   long flatFeatOnConSliver = 0; // из них on-constraint щепки
-  long sliverFlatAny = 0;       // щепок, у которых isFlat (вне зависимости от detectFlatFeatures)
+  long sliverFlatAny = 0; // щепок, у которых isFlat (вне зависимости от detectFlatFeatures)
 
   void add(const Stats &o)
   {
@@ -204,7 +204,8 @@ void classifyChart(const std::string &path, Stats &st, int examplesWanted)
     if (longCon && shown < examplesWanted)
     {
       ++shown;
-      const auto pr = [&](int idx) {
+      const auto pr = [&](int idx)
+      {
         std::printf("      n%-7d (%9lld,%9lld) d=%7.2f %s%s\n", idx,
                     static_cast<long long>(v[static_cast<std::size_t>(idx)].x),
                     static_cast<long long>(v[static_cast<std::size_t>(idx)].y), in.depth[static_cast<std::size_t>(idx)],
@@ -256,8 +257,9 @@ int main(int argc, char **argv)
     std::fprintf(stderr, "usage: sliver_provenance <chart1> [chart2 ...]\n");
     return 2;
   }
-  std::printf("ПРОВЕНАНС+ПЛОСКОСТНОСТЬ щепок vs invalid-flat. minAngle<%.0f°=щепка. FLAT=точное равенство 3 глубин.\n\n",
-              kMinAngleDeg);
+  std::printf(
+      "ПРОВЕНАНС+ПЛОСКОСТНОСТЬ щепок vs invalid-flat. minAngle<%.0f°=щепка. FLAT=точное равенство 3 глубин.\n\n",
+      kMinAngleDeg);
 
   Stats agg;
   for (int i = 1; i < argc; ++i)
@@ -266,9 +268,9 @@ int main(int argc, char **argv)
     classifyChart(argv[i], one, /*examplesWanted=*/3);
     std::string name = argv[i];
     name = name.substr(name.find_last_of('/') + 1);
-    std::printf("  --- %s: V=%ld F=%ld slivers=%ld onCon=%ld interior=%ld flatFeat=%ld flatFeat∩sliver=%ld\n", name.c_str(),
-                one.verts, one.faces, one.slivers, one.onCon.total(), one.interior.total(), one.flatFeatures,
-                one.flatFeatSliver);
+    std::printf("  --- %s: V=%ld F=%ld slivers=%ld onCon=%ld interior=%ld flatFeat=%ld flatFeat∩sliver=%ld\n",
+                name.c_str(), one.verts, one.faces, one.slivers, one.onCon.total(), one.interior.total(),
+                one.flatFeatures, one.flatFeatSliver);
     agg.add(one);
   }
 
@@ -284,8 +286,8 @@ int main(int argc, char **argv)
   std::printf("  flatFeatures (детект банок/ям из плоских граней) = %ld\n", agg.flatFeatures);
   std::printf("  из них являются ЩЕПКАМИ                          = %ld (%.1f%% от flatFeat)\n", agg.flatFeatSliver,
               100.0 * agg.flatFeatSliver / ff);
-  std::printf("  из них on-constraint щепки                       = %ld (%.1f%% от flatFeat)\n", agg.flatFeatOnConSliver,
-              100.0 * agg.flatFeatOnConSliver / ff);
+  std::printf("  из них on-constraint щепки                       = %ld (%.1f%% от flatFeat)\n",
+              agg.flatFeatOnConSliver, 100.0 * agg.flatFeatOnConSliver / ff);
   std::printf("  щепок, которые FLAT (isFlat, любой longest edge) = %ld (%.1f%% от щепок)\n", agg.sliverFlatAny,
               100.0 * agg.sliverFlatAny / sl);
   return 0;

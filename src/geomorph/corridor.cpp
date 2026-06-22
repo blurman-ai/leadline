@@ -40,21 +40,21 @@ std::optional<double> probeDepth(const TinField &tin, const Dcel &dcel, Point q,
 
 } // namespace
 
-Corridor classifyCorridor(const TinField &tin, const Dcel &dcel, const AnisoField &af, int face, Point q,
-                          CorridorParams params)
+Corridor classifyCorridor(const CorridorView &view, int face, Point q, CorridorParams params)
 {
-  const double kc = planCurvatureAt(tin, dcel, af, face, q);
+  const TinField &tin = view.tin;
+  const double kc = planCurvatureAt(tin, view.dcel, view.af, face, q);
   if (std::fabs(kc) <= params.tau) // нет знаковой морфологии -> склон
   {
     return Corridor::Slope;
   }
   const double step = params.probe * faceMeanEdge(tin, face);
-  const double angle = crossAngle(tin, af, face);
+  const double angle = crossAngle(tin, view.af, face);
   const double dx = step * std::cos(angle);
   const double dy = step * std::sin(angle);
   const double zc = baryDepth(tin, face, q);
-  const std::optional<double> zp = probeDepth(tin, dcel, q, dx, dy);
-  const std::optional<double> zm = probeDepth(tin, dcel, q, -dx, -dy);
+  const std::optional<double> zp = probeDepth(tin, view.dcel, q, dx, dy);
+  const std::optional<double> zm = probeDepth(tin, view.dcel, q, -dx, -dy);
   if (!zp || !zm) // фланг вне оболочки -> пару линий не подтвердить
   {
     return Corridor::Slope;

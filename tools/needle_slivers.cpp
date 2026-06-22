@@ -34,9 +34,9 @@ namespace
 {
 
 constexpr double kPi = 3.14159265358979323846;
-constexpr double kNeedleAngleDeg = 1.0; // игла: <1° (Ruppert/fan-center бессильны)
+constexpr double kNeedleAngleDeg = 1.0;  // игла: <1° (Ruppert/fan-center бессильны)
 constexpr double kSliverAngleDeg = 10.0; // общая щепка (для контекста на оверлее)
-constexpr std::int64_t kNearGrid = 4;    // «почти совпадают»: короткое ребро <= 4 grid-units
+constexpr std::int64_t kNearGrid = 4; // «почти совпадают»: короткое ребро <= 4 grid-units
 
 double angleAt(const Point &a, const Point &b, const Point &c)
 {
@@ -120,11 +120,11 @@ std::set<std::pair<std::int64_t, std::int64_t>> soundingSet(const SparseChart &c
 struct NeedleRec // одна игла: индексы вершин, короткое ребро, min-угол, длина в grid-units
 {
   std::size_t face = 0;
-  int a = 0, b = 0, c = 0;     // вершины грани
-  int su = 0, sv = 0;          // концы самого короткого (constrained) ребра
+  int a = 0, b = 0, c = 0; // вершины грани
+  int su = 0, sv = 0;      // концы самого короткого (constrained) ребра
   double minAngleDeg = 0.0;
-  std::int64_t shortLen2 = 0;  // квадрат длины короткого ребра, grid-units^2
-  double depth = 0.0;          // равная глубина пары
+  std::int64_t shortLen2 = 0; // квадрат длины короткого ребра, grid-units^2
+  double depth = 0.0;         // равная глубина пары
 };
 
 } // namespace
@@ -150,12 +150,10 @@ int main(int argc, char **argv)
   const std::vector<Triangle> &tris = tin.ct.mesh.triangles;
   const std::vector<double> &dep = in.depth;
 
-  const auto isContour = [&](int i) {
-    return ctrSet.count({v[static_cast<std::size_t>(i)].x, v[static_cast<std::size_t>(i)].y}) > 0;
-  };
-  const auto isSounding = [&](int i) {
-    return sndSet.count({v[static_cast<std::size_t>(i)].x, v[static_cast<std::size_t>(i)].y}) > 0;
-  };
+  const auto isContour = [&](int i)
+  { return ctrSet.count({v[static_cast<std::size_t>(i)].x, v[static_cast<std::size_t>(i)].y}) > 0; };
+  const auto isSounding = [&](int i)
+  { return sndSet.count({v[static_cast<std::size_t>(i)].x, v[static_cast<std::size_t>(i)].y}) > 0; };
 
   // Сайдкар .slv: per-triangle "sliver_flag needle_flag". Детерминированный порядок = порядок граней.
   std::vector<int> sliverFlag(tris.size(), 0);
@@ -185,8 +183,8 @@ int main(int argc, char **argv)
     const bool conShort = isCon(cmap, se.first, se.second);
     const bool wallShort = isWall(cmap, se.first, se.second);
     // ОБЕ вершины короткого ребра должны быть CONTOUR-провенанса (а НЕ соундинг/стена).
-    const bool bothContour = isContour(se.first) && isContour(se.second) && !isSounding(se.first) &&
-                             !isSounding(se.second);
+    const bool bothContour =
+        isContour(se.first) && isContour(se.second) && !isSounding(se.first) && !isSounding(se.second);
     const bool eqDepth = dep[static_cast<std::size_t>(se.first)] == dep[static_cast<std::size_t>(se.second)];
     const bool nearCoincident = sl2 <= kNearGrid * kNearGrid;
 
@@ -260,7 +258,8 @@ int main(int argc, char **argv)
   const NeedleRec &w = needles[worst];
   std::printf("\nWORST NEEDLE: face=%zu minAngle=%.4f° shortEdge=(n%d,n%d) len=%.3f grid-units depth=%.2f m\n", w.face,
               w.minAngleDeg, w.su, w.sv, std::sqrt(static_cast<double>(w.shortLen2)), w.depth);
-  const auto dump = [&](int idx, const char *tag) {
+  const auto dump = [&](int idx, const char *tag)
+  {
     const int prov = isSounding(idx) ? 1 : (in.wallNode[static_cast<std::size_t>(idx)] ? 2 : 0);
     const char *pname = prov == 1 ? "SOUNDING" : (prov == 2 ? "WALL" : "CONTOUR");
     std::printf("  %s n%-7d grid=(%lld,%lld) depth=%.2f prov=%s  contourVtx=%d soundingVtx=%d\n", tag, idx,

@@ -52,13 +52,10 @@ Corridor classAt(const Mesh &m, double wx, double wy)
 {
   const Point q = m.quant.toGrid(wx, wy);
   const int f = locateFace(m.dcel, q, 0);
-  return (f < 0) ? Corridor::Slope : classifyCorridor(m.tin, m.dcel, m.af, f, q);
+  return (f < 0) ? Corridor::Slope : classifyCorridor(CorridorView{m.tin, m.dcel, m.af}, f, q);
 }
 
-const char *name(Corridor c)
-{
-  return c == Corridor::Channel ? "channel" : (c == Corridor::Ridge ? "ridge" : "slope");
-}
+const char *name(Corridor c) { return c == Corridor::Channel ? "channel" : (c == Corridor::Ridge ? "ridge" : "slope"); }
 
 } // namespace
 

@@ -91,8 +91,8 @@ int degenerateFaces(const TinField &tin)
   int n = 0;
   for (const Triangle &t : tin.ct.mesh.triangles)
   {
-    if (orient2d(v[static_cast<std::size_t>(t.a)], v[static_cast<std::size_t>(t.b)], v[static_cast<std::size_t>(t.c)]) ==
-        0)
+    if (orient2d(v[static_cast<std::size_t>(t.a)], v[static_cast<std::size_t>(t.b)],
+                 v[static_cast<std::size_t>(t.c)]) == 0)
     {
       ++n;
     }
@@ -222,8 +222,8 @@ int main(int argc, char **argv)
               path.c_str(), truth.nx(), truth.ny(), r.lo, r.hi, levels.size(), segs, m.chart.soundings.size(),
               static_cast<int>(m.tin.ct.mesh.triangles.size()), degen, sd.slivers, sd.geomorphBadFolds,
               sd.worstGeomorphBadFold, sd.geomorphFreeDihedralMeanDeg, sd.geomorphFreeDihedralWorstDeg, lifts.size(),
-              maxAmp, absurd, s.nan, overshoot, s.gmin, s.gmax, origBad,
-              rmseNaive, rmseGeo, rmseNaive > 0 ? 100.0 * (rmseNaive - rmseGeo) / rmseNaive : 0.0);
+              maxAmp, absurd, s.nan, overshoot, s.gmin, s.gmax, origBad, rmseNaive, rmseGeo,
+              rmseNaive > 0 ? 100.0 * (rmseNaive - rmseGeo) / rmseNaive : 0.0);
 
   // ANOMALY-строки (human) — то, на что смотреть утром.
   if (degen > 0)
@@ -241,6 +241,7 @@ int main(int argc, char **argv)
     std::printf("  ANOMALY %s: складки на свободных рёбрах=%d (worst=%.3fм)\n", path.c_str(), sd.geomorphBadFolds,
                 sd.worstGeomorphBadFold);
   if (rmseNaive > 0 && rmseGeo > rmseNaive * 1.02)
-    std::printf("  ANOMALY %s: geomorph ХУЖЕ наива (rmseGeo=%.3f > rmseNaive=%.3f)\n", path.c_str(), rmseGeo, rmseNaive);
+    std::printf("  ANOMALY %s: geomorph ХУЖЕ наива (rmseGeo=%.3f > rmseNaive=%.3f)\n", path.c_str(), rmseGeo,
+                rmseNaive);
   return 0;
 }

@@ -24,6 +24,21 @@ void writeScalar(std::ofstream &out, const char *name, const std::vector<double>
   }
 }
 
+// CELLS + CELL_TYPES (VTK_TRIANGLE=5) для треугольников TIN.
+void writeCells(std::ofstream &out, const ViewerData &data)
+{
+  out << "CELLS " << data.tris.size() << ' ' << data.tris.size() * 4 << '\n';
+  for (const std::array<int, 3> &t : data.tris)
+  {
+    out << "3 " << t[0] << ' ' << t[1] << ' ' << t[2] << '\n';
+  }
+  out << "CELL_TYPES " << data.tris.size() << '\n';
+  for (std::size_t i = 0; i < data.tris.size(); ++i)
+  {
+    out << "5\n";
+  }
+}
+
 void writeSurface(const ViewerData &data, const std::string &path)
 {
   std::ofstream out(path);
@@ -39,16 +54,7 @@ void writeSurface(const ViewerData &data, const std::string &path)
     zg.push_back(v.zGeo);
     cf.push_back(v.conf);
   }
-  out << "CELLS " << data.tris.size() << ' ' << data.tris.size() * 4 << '\n';
-  for (const std::array<int, 3> &t : data.tris)
-  {
-    out << "3 " << t[0] << ' ' << t[1] << ' ' << t[2] << '\n';
-  }
-  out << "CELL_TYPES " << data.tris.size() << '\n';
-  for (std::size_t i = 0; i < data.tris.size(); ++i)
-  {
-    out << "5\n";
-  }
+  writeCells(out, data);
   out << "POINT_DATA " << data.surface.size() << '\n';
   writeScalar(out, "z_naive", zn);
   writeScalar(out, "z_geomorph", zg);

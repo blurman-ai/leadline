@@ -360,6 +360,22 @@ int cmdViewerExport(int argc, char **argv)
 
 // Экспорт вьювера из РЕАЛЬНОГО чарта (рецепт chart_audit). Truth-слой пуст (у реальной карты
 // ground-truth нет — collectTruth с пустой сеткой ничего не пишет, bbox берётся из меша).
+// Чарт -> Stage4Mesh (CDT + стены + анизотропия CloughTocher). Тот же ручной pipeline, что в chart_audit.
+leadline::Stage4Mesh buildChartMesh(const leadline::SparseChart &chart)
+{
+  using namespace leadline;
+  CdtInput in = cdtInputFromChart(chart);
+  ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
+  resolveWallNodeDepth(buildDcel(ct), in);
+  TinField tin = buildTinField(ct, in.depth);
+  Dcel dcel = buildDcel(tin.ct);
+  AnisoParams ap;
+  ap.method = SurfaceMethod::CloughTocher;
+  AnisoField af = buildAnisoField(tin, dcel, ap);
+  return Stage4Mesh{std::move(tin), std::move(dcel), std::move(af),
+                    Quantizer(chart.scale, chart.originX, chart.originY), chart};
+}
+
 int cmdViewerExportChart(int argc, char **argv)
 {
   if (argc < 4)
@@ -371,16 +387,7 @@ int cmdViewerExportChart(int argc, char **argv)
   try
   {
     const SparseChart chart = readChart(argv[2]);
-    CdtInput in = cdtInputFromChart(chart);
-    ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
-    resolveWallNodeDepth(buildDcel(ct), in);
-    TinField tin = buildTinField(ct, in.depth);
-    Dcel dcel = buildDcel(tin.ct);
-    AnisoParams ap;
-    ap.method = SurfaceMethod::CloughTocher;
-    AnisoField af = buildAnisoField(tin, dcel, ap);
-    const Stage4Mesh mesh{std::move(tin), std::move(dcel), std::move(af),
-                          Quantizer(chart.scale, chart.originX, chart.originY), chart};
+    const Stage4Mesh mesh = buildChartMesh(chart);
     const ViewerData data = buildViewerData(mesh, TruthField{GridSpec{}}, 2, 1);
     writeViewerJs(data, std::string(argv[3]) + "/viewer_data.js");
     writeSectionGolden(mesh, data, {5.0, 10.0, 15.0, 20.0}, std::string(argv[3]) + "/section_golden.txt");

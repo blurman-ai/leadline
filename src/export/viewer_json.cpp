@@ -24,6 +24,26 @@ template <typename T> void emitArray(std::ofstream &out, const std::vector<T> &v
   out << ']';
 }
 
+// Per-вершинные скаляры поверхности (z naive/geomorph + confidence) как JSON-поля.
+void emitVertexScalars(std::ofstream &out, const ViewerData &d)
+{
+  std::vector<double> zn;
+  std::vector<double> zg;
+  std::vector<double> cf;
+  for (const ViewerVertex &v : d.surface)
+  {
+    zn.push_back(v.zNaive);
+    zg.push_back(v.zGeo);
+    cf.push_back(v.conf);
+  }
+  out << "\"z_naive\":";
+  emitArray(out, zn);
+  out << ",\"z_geomorph\":";
+  emitArray(out, zg);
+  out << ",\"confidence\":";
+  emitArray(out, cf);
+}
+
 void emitSurface(std::ofstream &out, const ViewerData &d)
 {
   out << "\"surface\":{\"vertices\":[";
@@ -37,21 +57,8 @@ void emitSurface(std::ofstream &out, const ViewerData &d)
     const std::array<int, 3> &t = d.tris[i];
     out << (i ? "," : "") << '[' << t[0] << ',' << t[1] << ',' << t[2] << ']';
   }
-  std::vector<double> zn;
-  std::vector<double> zg;
-  std::vector<double> cf;
-  for (const ViewerVertex &v : d.surface)
-  {
-    zn.push_back(v.zNaive);
-    zg.push_back(v.zGeo);
-    cf.push_back(v.conf);
-  }
-  out << "],\"z_naive\":";
-  emitArray(out, zn);
-  out << ",\"z_geomorph\":";
-  emitArray(out, zg);
-  out << ",\"confidence\":";
-  emitArray(out, cf);
+  out << "],";
+  emitVertexScalars(out, d);
   out << ",\"slope_deg\":"; // per-triangle (cell), параллельно triangles
   emitArray(out, d.triSlopeDeg);
   out << ",\"aspect_deg\":";
