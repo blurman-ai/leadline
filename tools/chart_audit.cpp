@@ -110,7 +110,22 @@ struct MaskStats
   long total = 0;
   long land = 0;
   long water = 0;
+  long unsurveyed = 0;
 };
+
+// Точка в воде, если попадает внутрь ЛЮБОЙ DEPARE (включая дренажные DRGARE — те пишутся
+// как DEPARE-блоки). Достаточно факта «внутри хоть одной» — глубинный диапазон тут не нужен.
+bool pointInAnyDepare(const std::vector<DeparePolygon> &deps, Point q)
+{
+  for (const DeparePolygon &d : deps)
+  {
+    if (pointInDepare(d, q))
+    {
+      return true;
+    }
+  }
+  return false;
+}
 
 void checkPoint(const Stage4Mesh &mesh, const WallField &wf, const DeparePolygon &dep, Point q, RangeStats &st)
 {
@@ -217,8 +232,11 @@ inline Point gridPoint(const Bbox &b, int ix, int iy, int grid)
   return q;
 }
 
-// Маска суши: доля точек грубого грида по bbox, попавших внутрь LNDARE-полигонов.
-MaskStats landMask(const SparseChart &chart, const Bbox &b, int grid)
+// Маска покрытия: каждую точку грубого грида по bbox относим к WATER (внутри какой-либо DEPARE,
+// включая DRGARE), LAND (внутри LNDARE) или UNSURVEYED (ни то, ни другое). Суша имеет приоритет
+// над водой (на спорной границе берега точку считаем сушей — продукт там глубину не строит).
+// Доверять батиметрии можно только над WATER.
+MaskStats coverageMask(const SparseChart &chart, const Bbox &b, int grid)
 {
   MaskStats m;
   for (int iy = 0; iy < grid; ++iy)
@@ -226,13 +244,18 @@ MaskStats landMask(const SparseChart &chart, const Bbox &b, int grid)
     for (int ix = 0; ix < grid; ++ix)
     {
       ++m.total;
-      if (pointInLand(chart.land, gridPoint(b, ix, iy, grid)))
+      const Point q = gridPoint(b, ix, iy, grid);
+      if (pointInLand(chart.land, q))
       {
         ++m.land;
       }
-      else
+      else if (pointInAnyDepare(chart.depare, q))
       {
         ++m.water;
+      }
+      else
+      {
+        ++m.unsurveyed;
       }
     }
   }
@@ -347,11 +370,13 @@ int main(int argc, char **argv)
               static_cast<int>(net.size()) - channels);
 
   const Bbox bb = depareBbox(chart);
-  const MaskStats ms = landMask(chart, bb, 80);
-  const double landPct = ms.total > 0 ? 100.0 * static_cast<double>(ms.land) / static_cast<double>(ms.total) : 0.0;
-  const double waterPct = ms.total > 0 ? 100.0 * static_cast<double>(ms.water) / static_cast<double>(ms.total) : 0.0;
-  std::printf("  LAND MASK: land=%.1f%% water=%.1f%% (areas=%zu, sampled=%ld)\n", landPct, waterPct, chart.land.size(),
-              ms.total);
+  const MaskStats ms = coverageMask(chart, bb, 80);
+  const double denom = ms.total > 0 ? static_cast<double>(ms.total) : 1.0;
+  const double landPct = 100.0 * static_cast<double>(ms.land) / denom;
+  const double waterPct = 100.0 * static_cast<double>(ms.water) / denom;
+  const double unsurvPct = 100.0 * static_cast<double>(ms.unsurveyed) / denom;
+  std::printf("  COVERAGE: water=%.1f%% land=%.1f%% unsurveyed=%.1f%% (depare=%zu land=%zu walls=%zu, sampled=%ld)\n",
+              waterPct, landPct, unsurvPct, chart.depare.size(), chart.land.size(), chart.walls.size(), ms.total);
 
   const RangeStats rs = validateInRange(mesh, wf, chart, bb, 80);
   std::printf("  DEPARE in-range: areas=%zu sampled-in-DEPARE=%ld VIOLATE=%ld worst=%.2fм (суша исключена)\n",

@@ -19,7 +19,9 @@ def main():
     dc = pyogrio.read_dataframe(src, layer="DEPCNT", columns=["VALDCO"])
     sg = pyogrio.read_dataframe(src, layer="SOUNDG")
     da = pyogrio.read_dataframe(src, layer="DEPARE", columns=["DRVAL1", "DRVAL2"])
+    dr = pyogrio.read_dataframe(src, layer="DRGARE", columns=["DRVAL1", "DRVAL2"])
     la = pyogrio.read_dataframe(src, layer="LNDARE")
+    co = pyogrio.read_dataframe(src, layer="COALNE")
     dc = dc[dc.VALDCO.notna()]
 
 #общий bbox + локальная равнопромежуточная проекция(метры от центра)
@@ -44,24 +46,38 @@ def main():
                 if a != b:
                     segs.append((a, b))
 
-#DEPARE : диапазон[DRVAL1, DRVAL2] + внешнее кольцо полигона как граничные сегменты.
-#MultiPolygon->.geoms; пропускаем записи без DRVAL.
-    depares = []
-    for geom, lo, hi in zip(da.geometry, da.DRVAL1, da.DRVAL2):
-        if geom is None or lo is None or hi is None:
-            continue
-        if not (np.isfinite(lo) and np.isfinite(hi)):
-            continue
-        polys = geom.geoms if geom.geom_type == "MultiPolygon" else [geom]
-        for poly in polys:
-#exterior + interior(дыры - острова) кольца в один список сегментов : even - odd ray - cast
-#тогда сам исключает точки в дырах(иначе глубокая арея ложно накрывает мелкий островок).
-            segs = []
-            for ring in [poly.exterior, *poly.interiors]:
-                g = [grid(x, y) for x, y in ring.coords]
-                segs += [(a, b) for a, b in zip(g, g[1:]) if a != b]
-            if segs:
-                depares.append((float(lo), float(hi), segs))
+#DEPARE / DRGARE : диапазон[DRVAL1, DRVAL2] + кольца полигона как граничные сегменты.
+#exterior + interior(дыры - острова) в один список : even - odd ray - cast сам исключает дыры
+#(иначе глубокая арея ложно накрывает вложенный мелкий островок).
+    def poly_segs(poly):
+        segs = []
+        for ring in [poly.exterior, *poly.interiors]:
+            g = [grid(x, y) for x, y in ring.coords]
+            segs += [(a, b) for a, b in zip(g, g[1:]) if a != b]
+        return segs
+
+    def read_depth_areas(df, drgare):
+#drgare = True : драгированная арея гарантирует ГЛУБИНУ >= DRVAL1; DRVAL2 в ENC пуст
+#(NaN), поэтому верхнюю границу полосы приравниваем DRVAL1(точка - полоса).Это переиспользует
+#DEPARE - машинерию, не вводя нового типа блока.
+        out = []
+        for geom, lo, hi in zip(df.geometry, df.DRVAL1, df.DRVAL2):
+            if geom is None or lo is None or not np.isfinite(lo):
+                continue
+            if hi is None or not np.isfinite(hi):
+                if not drgare:
+                    continue
+                hi = lo  # DRGARE без DRVAL2: полоса [DRVAL1, DRVAL1]
+            polys = geom.geoms if geom.geom_type == "MultiPolygon" else [geom]
+            for poly in polys:
+                segs = poly_segs(poly)
+                if segs:
+                    out.append((float(lo), float(hi), segs))
+        return out
+
+    depares = read_depth_areas(da, drgare=False)
+    drgares = read_depth_areas(dr, drgare=True)
+    depares += drgares
 
 #LNDARE : суша.Полигон(exterior + interior - дыры) → граничные сегменты, как DEPARE.
 #Маска суши в продукте : над сушей глубину НЕ интерполируем(иначе чушь).
@@ -73,12 +89,22 @@ def main():
         for poly in polys:
             if poly.geom_type != "Polygon":
                 continue
-            segs = []
-            for ring in [poly.exterior, *poly.interiors]:
-                g = [grid(x, y) for x, y in ring.coords]
-                segs += [(a, b) for a, b in zip(g, g[1:]) if a != b]
+            segs = poly_segs(poly)
             if segs:
                 lands.append(segs)
+
+#COALNE : береговая линия как жёсткий land / water break - line.Наша Wall — ровно полилиния - разлом,
+#переиспользуем её(стены и контуры обрабатываются вниз по пайплайну по - разному).
+    coastlines = []
+    for geom in co.geometry:
+        if geom is None:
+            continue
+        lines = geom.geoms if geom.geom_type == "MultiLineString" else [geom]
+        for ln in lines:
+            pts = [grid(x, y) for x, y in ln.coords]
+            pts = [p for i, p in enumerate(pts) if i == 0 or p != pts[i - 1]]
+            if len(pts) >= 2:
+                coastlines.append(pts)
 
     with open(out, "w") as f:
         f.write("# leadline sparse chart v1 (real NOAA ENC)\n")
@@ -89,9 +115,9 @@ def main():
             for (ax, ay), (bx, by) in segs:
                 f.write(f"{ax} {ay} {bx} {by}\n")
             ncs += len(segs)
-        pts = [(grid(p.x, p.y), float(p.z)) for p in sg.geometry if p is not None]
-        f.write(f"SOUNDING {len(pts)}\n")
-        for (x, y), d in pts:
+        snds = [(grid(p.x, p.y), float(p.z)) for p in sg.geometry if p is not None]
+        f.write(f"SOUNDING {len(snds)}\n")
+        for (x, y), d in snds:
             f.write(f"{x} {y} {d}\n")
         for lo, hi, segs in depares:
             f.write(f"DEPARE {lo:g} {hi:g} {len(segs)}\n")
@@ -101,9 +127,13 @@ def main():
             f.write(f"LAND {len(segs)}\n")
             for (ax, ay), (bx, by) in segs:
                 f.write(f"{ax} {ay} {bx} {by}\n")
+        for pts in coastlines:
+            f.write(f"WALL {len(pts)}\n")
+            for x, y in pts:
+                f.write(f"{x} {y}\n")
 
-    print(f"wrote {out}: уровней={len(by_level)} ({sorted(by_level)}) сегментов={ncs} соундингов={len(pts)} "
-          f"depare={len(depares)} land={len(lands)}")
+    print(f"wrote {out}: уровней={len(by_level)} ({sorted(by_level)}) сегментов={ncs} соундингов={len(snds)} "
+          f"depare={len(depares)} (drgare={len(drgares)}) land={len(lands)} coalne={len(coastlines)}")
     print(f"экстент грид: {round((maxx-minx)*mx*SCALE)} x {round((maxy-miny)*my*SCALE)} (дм)")
 
 
