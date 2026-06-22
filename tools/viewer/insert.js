@@ -50,10 +50,12 @@ edgesLayer('after', D.after, 0x49d07a);
   addLayer('inserted', new THREE.Points(g, new THREE.PointsMaterial({ color: 0xff3b3b, size: 3.5, sizeAttenuation: false })));
 }
 
-// оставшиеся щепки (которые НЕ убрать) — жёлтым: заливка ловит широкие, рёбра — тонкие иглы
-{
+// оставшиеся щепки по kind: 1 = с ПЕРЕПАДОМ (мишень, жёлтым), 0 = ПЛОСКАЯ (invalid-flat, серым).
+// Заливка ловит широкие грани, рёбра — тонкие иглы.
+function remainingLayer(id, kind, color) {
   const N = D.after.nodes, fill = [], lines = [];
   for (const t of (D.remaining || [])) {
+    if (t[3] !== kind) continue;
     const a = pos(N[t[0]][0], N[t[0]][1], N[t[0]][2]);
     const b = pos(N[t[1]][0], N[t[1]][1], N[t[1]][2]);
     const c = pos(N[t[2]][0], N[t[2]][1], N[t[2]][2]);
@@ -62,11 +64,13 @@ edgesLayer('after', D.after, 0x49d07a);
   }
   const grp = new THREE.Group();
   grp.add(new THREE.Mesh(new THREE.BufferGeometry().setFromPoints(fill),
-    new THREE.MeshBasicMaterial({ color: 0xffd400, side: THREE.DoubleSide, transparent: true, opacity: 0.55 })));
+    new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.55 })));
   grp.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(lines),
-    new THREE.LineBasicMaterial({ color: 0xffd400 })));
-  addLayer('remaining', grp);
+    new THREE.LineBasicMaterial({ color })));
+  addLayer(id, grp);
 }
+remainingLayer('span', 1, 0xffd400); // с перепадом — реальная мишень
+remainingLayer('flat', 0, 0x6b7785); // плоские (invalid-flat) — отдельный вопрос
 
 function bind(id, layer, def) {
   const el = document.getElementById(id);
@@ -77,7 +81,8 @@ function bind(id, layer, def) {
 bind('ly-before', 'before', true);
 bind('ly-inserted', 'inserted', true);
 bind('ly-after', 'after', false);
-bind('ly-remaining', 'remaining', true);
+bind('ly-span', 'span', true);
+bind('ly-flat', 'flat', false);
 
 const vx = document.getElementById('vexag');
 vx.oninput = () => { root.scale.y = +vx.value; document.getElementById('vex').textContent = vx.value; };
