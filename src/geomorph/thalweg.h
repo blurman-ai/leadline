@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "dcel.h"
+#include "geomorph/flow_accum.h"
 #include "interpolate/aniso_estimator.h"
 #include "tin_field.h"
 
@@ -50,5 +51,17 @@ struct SurfacePath
 // < minCoreVertices. Детерминирован. af — то же поле, что у поверхности Стадии 4.
 [[nodiscard]] std::vector<SurfacePath> traceNetworkPruned(const TinField &tin, const Dcel &dcel, const AnisoField &af,
                                                           int minCoreVertices = 3);
+
+// Per-vertex накопление = макс по инцидентным граням (af.incident). Из flowAccumulate на ПРЯМОЙ поверхности
+// = drainage-area; на ИНВЕРТИРОВАННОЙ глубине = dispersal-area.
+[[nodiscard]] std::vector<double> vertexAccum(const FlowAccum &fa, const AnisoField &af);
+
+// Прунинг сети по significance (Moretti & Orlandini 2023): канал держим, если drainage-area вдоль линии
+// (медиана по внутренним вершинам) ≥ minArea; гребень — если dispersal-area ≥ minArea. Заменяет
+// prominence-прокси из traceNetworkPruned РЕАЛЬНОЙ мерой — добивает фланговые slope-lines (низкая
+// dispersal-area), которые prominence не убрала (JOURNEY §50). drainageVert/dispersalVert — из vertexAccum.
+[[nodiscard]] std::vector<SurfacePath> pruneBySignificance(const std::vector<SurfacePath> &net,
+                                                           const std::vector<double> &drainageVert,
+                                                           const std::vector<double> &dispersalVert, double minArea);
 
 } // namespace leadline

@@ -183,3 +183,34 @@ LL_TEST(thalweg_paths_on_real_edges)
   std::fprintf(stderr, "  containment: проверено сегментов=%d\n", checked);
   CHECK(checked > 0);
 }
+
+// vertexAccum: per-vertex накопление = макс по инцидентным граням (af.incident[v] → грань = he/3).
+LL_TEST(thalweg_vertex_accum_max_incident_face)
+{
+  FlowAccum fa;
+  fa.area = {10.0, 20.0, 30.0}; // площади/накопление трёх граней
+  AnisoField af;
+  af.incident.resize(3);
+  af.incident[0] = {0, 1}; // грани 0,0 → max 10
+  af.incident[1] = {3, 6}; // грани 1,2 → max 30
+  af.incident[2] = {4};    // грань 1 → 20
+  const std::vector<double> va = vertexAccum(fa, af);
+  REQUIRE(va.size() == 3);
+  CHECK(va[0] == 10.0);
+  CHECK(va[1] == 30.0);
+  CHECK(va[2] == 20.0);
+}
+
+// pruneBySignificance (Moretti-Orlandini): канал держим по drainage-area, гребень по dispersal-area;
+// линию ниже порога режем. Значимость = медиана по ВНУТРЕННИМ вершинам (концы исключены).
+LL_TEST(thalweg_prune_by_significance)
+{
+  const std::vector<double> drain = {1.0, 200.0, 1.0, 1.0}; // внутр. вершина 1 канала: высок drainage
+  const std::vector<double> disp = {1.0, 8.0, 1.0, 1.0}; // внутр. вершина 1 гребня: низок dispersal
+  std::vector<SurfacePath> net;
+  net.push_back(SurfacePath{{0, 1, 2}, true});  // канал: sig=drain[1]=200 ≥ 50 → держим
+  net.push_back(SurfacePath{{0, 1, 2}, false}); // гребень: sig=disp[1]=8 < 50 → режем
+  const std::vector<SurfacePath> out = pruneBySignificance(net, drain, disp, 50.0);
+  REQUIRE(out.size() == 1);
+  CHECK(out[0].isChannel == true); // остался только значимый канал
+}

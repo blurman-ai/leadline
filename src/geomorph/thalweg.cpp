@@ -1,5 +1,6 @@
 #include "geomorph/thalweg.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <vector>
 
@@ -229,6 +230,64 @@ std::vector<SurfacePath> traceNetworkPruned(const TinField &tin, const Dcel &dce
     if (static_cast<int>(core.vertices.size()) >= minCoreVertices)
     {
       out.push_back(std::move(core));
+    }
+  }
+  return out;
+}
+
+std::vector<double> vertexAccum(const FlowAccum &fa, const AnisoField &af)
+{
+  std::vector<double> out(af.incident.size(), 0.0);
+  for (std::size_t v = 0; v < af.incident.size(); ++v)
+  {
+    double mx = 0.0;
+    for (const int he : af.incident[v])
+    {
+      const std::size_t f = static_cast<std::size_t>(he / 3);
+      if (f < fa.area.size())
+      {
+        mx = std::max(mx, fa.area[f]);
+      }
+    }
+    out[v] = mx;
+  }
+  return out;
+}
+
+namespace
+{
+
+// Медиана значения накопления по ВНУТРЕННИМ вершинам линии (концы-седло/экстремум исключены). <3 вершин → 0.
+double pathSignificance(const SurfacePath &p, const std::vector<double> &vertArea)
+{
+  const int n = static_cast<int>(p.vertices.size());
+  if (n < 3)
+  {
+    return 0.0;
+  }
+  std::vector<double> vals;
+  vals.reserve(static_cast<std::size_t>(n - 2));
+  for (int i = 1; i < n - 1; ++i)
+  {
+    vals.push_back(vertArea[static_cast<std::size_t>(p.vertices[static_cast<std::size_t>(i)])]);
+  }
+  std::sort(vals.begin(), vals.end());
+  return vals[vals.size() / 2];
+}
+
+} // namespace
+
+std::vector<SurfacePath> pruneBySignificance(const std::vector<SurfacePath> &net,
+                                             const std::vector<double> &drainageVert,
+                                             const std::vector<double> &dispersalVert, double minArea)
+{
+  std::vector<SurfacePath> out;
+  for (const SurfacePath &p : net)
+  {
+    const std::vector<double> &va = p.isChannel ? drainageVert : dispersalVert;
+    if (pathSignificance(p, va) >= minArea)
+    {
+      out.push_back(p);
     }
   }
   return out;
