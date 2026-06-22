@@ -152,3 +152,53 @@ LL_TEST(sliver_refine_fan_center_on_seabed)
   // меньше (≈−20% вместо −47%: веера на аналитике прижаты к контурам → консервативно отвергаем), но БЕЗОПАСНО.
   CHECK(s3 < s1 * 17 / 20); // k=3 снижает щепки заметно (>15%) даже с консервативным guard
 }
+
+// ИТЕРАЦИЯ (свип tools/sliver_probe): один проход фэн-центра снимает ~21%; цикл {refine→rebuild CDT} до
+// фикс-точки видит НОВЫЕ веера после ретриангуляции и снижает сильнее. Дефолты k=3 (единственный сходящийся:
+// k=2 расходится без фикс-точки) + margin=0.05 (лучший сходящийся) дают 794→406 (−49%) на аналитике.
+LL_TEST(sliver_refine_fan_iter_strong_reduction)
+{
+  const GridSpec spec{101, 101, 0.0, 0.0, 10.0, 10.0};
+  const TruthField truth = sampleSeabed(SeabedParams{}, spec);
+  const Quantizer quant(1000.0, 0.0, 0.0);
+  ChartBuildOptions opts;
+  opts.soundingStep = 10;
+  SparseChart chart = buildSparseChart(truth, quant, opts);
+  chart.walls.push_back(buildWall(SeabedParams{}, quant));
+
+  const CdtInput in = cdtInputFromChart(chart);
+  const ConstrainedTriangulation ct1 = delaunayConstrained(in.nodes, in.constraints);
+  const int s1 = sliverCount(ct1.mesh, 10.0);
+
+  const CdtInput out = refineSliverFansIter(in, 10.0); // дефолты: k=3, margin=0.05, maxPasses=12
+  const ConstrainedTriangulation ct2 = delaunayConstrained(out.nodes, out.constraints);
+  const int s2 = sliverCount(ct2.mesh, 10.0);
+
+  std::fprintf(stderr, "  fan-ITER: щепок %d→%d (−%.0f%%)  вставлено %zu  узлов %zu→%zu\n", s1, s2,
+               100.0 * (s1 - s2) / s1, out.nodes.size() - in.nodes.size(), in.nodes.size(), out.nodes.size());
+  CHECK(s2 < s1 * 3 / 5); // итерация снимает >40% (одиночный проход — лишь ~21%)
+  REQUIRE(out.nodes.size() >= in.nodes.size());
+  for (std::size_t i = 0; i < in.nodes.size(); ++i)
+  {
+    CHECK(out.nodes[i] == in.nodes[i]); // ИНВАРИАНТ: оригиналы неизменны (только ADD)
+  }
+}
+
+// ИНВАРИАНТ: итерация СХОДИТСЯ к фикс-точке (повторный прогон не добавляет узлов) → детерминизм/останов.
+LL_TEST(sliver_refine_fan_iter_reaches_fixed_point)
+{
+  const GridSpec spec{101, 101, 0.0, 0.0, 10.0, 10.0};
+  const TruthField truth = sampleSeabed(SeabedParams{}, spec);
+  const Quantizer quant(1000.0, 0.0, 0.0);
+  ChartBuildOptions opts;
+  opts.soundingStep = 10;
+  SparseChart chart = buildSparseChart(truth, quant, opts);
+  chart.walls.push_back(buildWall(SeabedParams{}, quant));
+
+  const CdtInput in = cdtInputFromChart(chart);
+  const CdtInput out1 = refineSliverFansIter(in, 10.0, 3, 0.05, 30);
+  const CdtInput out2 = refineSliverFansIter(out1, 10.0, 3, 0.05, 30); // ещё проходы из достигнутого состояния
+  std::fprintf(stderr, "  fan-ITER фикс-точка: узлов %zu → %zu → %zu\n", in.nodes.size(), out1.nodes.size(),
+               out2.nodes.size());
+  CHECK(out2.nodes.size() == out1.nodes.size()); // дальше не растёт — фикс-точка достигнута
+}

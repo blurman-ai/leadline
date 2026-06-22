@@ -241,11 +241,11 @@ std::array<double, 3> baryWeights(const Triangle &t, const Triangulation &mesh, 
 
 // Прижата ли точка (веса w) к КОНСТРЕЙНД-ребру грани t? Вес против ребра < margin = близко (ребро bc↔w[0],
 // ca↔w[1], ab↔w[2]). Инвариант автора: НЕ подходить близко к фиксированным рёбрам (зона/Z неустойчивы).
-bool nearConstraint(const Triangle &t, const std::map<std::pair<int, int>, int> &cmap, const std::array<double, 3> &w)
+bool nearConstraint(const Triangle &t, const std::map<std::pair<int, int>, int> &cmap, const std::array<double, 3> &w,
+                    double margin)
 {
-  constexpr double kMargin = 0.15;
   const auto con = [&](int u, int v) { return cmap.count({std::min(u, v), std::max(u, v)}) > 0; };
-  return (con(t.b, t.c) && w[0] < kMargin) || (con(t.c, t.a) && w[1] < kMargin) || (con(t.a, t.b) && w[2] < kMargin);
+  return (con(t.b, t.c) && w[0] < margin) || (con(t.c, t.a) && w[1] < margin) || (con(t.a, t.b) && w[2] < margin);
 }
 
 // Целочисленный центроид уникальных вершин веера щепок.
@@ -274,7 +274,7 @@ Point fanCentroid(const Triangulation &mesh, const std::vector<int> &tris)
 // Тогда инвариант «не за/близко к фикс. ребру» соблюдён, Z = P1 этой грани (на поверхности). Иначе nullopt.
 std::optional<std::pair<Point, double>> fanCenter(const Triangulation &mesh, const CdtInput &in,
                                                   const std::vector<int> &tris,
-                                                  const std::map<std::pair<int, int>, int> &cmap)
+                                                  const std::map<std::pair<int, int>, int> &cmap, double margin)
 {
   const Point ctr = fanCentroid(mesh, tris);
   for (const int t : tris)
@@ -286,7 +286,7 @@ std::optional<std::pair<Point, double>> fanCenter(const Triangulation &mesh, con
       continue;
     }
     const std::array<double, 3> w = baryWeights(tr, mesh, ctr);
-    if (nearConstraint(tr, cmap, w))
+    if (nearConstraint(tr, cmap, w, margin))
     {
       return std::nullopt; // прижата к фиксированному ребру → не вставляем
     }
@@ -297,7 +297,8 @@ std::optional<std::pair<Point, double>> fanCenter(const Triangulation &mesh, con
   return std::nullopt;
 }
 
-CdtInput refineSliverFans(const CdtInput &in, const Triangulation &mesh, double minAngleDeg, int minSliverTris)
+CdtInput refineSliverFans(const CdtInput &in, const Triangulation &mesh, double minAngleDeg, int minSliverTris,
+                          double kMargin)
 {
   const std::vector<std::vector<int>> inc = sliverIncidence(mesh, minAngleDeg);
   const std::map<std::pair<int, int>, int> cmap = buildConstraintMap(in.constraints);
@@ -313,7 +314,7 @@ CdtInput refineSliverFans(const CdtInput &in, const Triangulation &mesh, double 
     {
       continue; // не «фэн» — мало щепок на вершине
     }
-    const std::optional<std::pair<Point, double>> c = fanCenter(mesh, in, inc[v], cmap);
+    const std::optional<std::pair<Point, double>> c = fanCenter(mesh, in, inc[v], cmap, kMargin);
     if (c && occupied.insert({c->first.x, c->first.y}).second)
     {
       out.nodes.push_back(c->first);
@@ -322,6 +323,26 @@ CdtInput refineSliverFans(const CdtInput &in, const Triangulation &mesh, double 
     }
   }
   return out;
+}
+
+// Итеративный фэн-рефайнмент: каждый проход {refineSliverFans → перестроить CDT} работает на НОВОМ меше
+// (после ретриангуляции возникают новые веера). Стоп: достигнут maxPasses ИЛИ узлы не добавились (фикс-точка).
+// Перестраивает CDT внутри (нужен delaunayConstrained). Детерминирован. Источник: итеративный Delaunay
+// refinement (Ruppert 1995) — grid-safe вариант (центр веера вместо circumcenter, без построенных точек).
+CdtInput refineSliverFansIter(const CdtInput &in, double minAngleDeg, int minSliverTris, double kMargin, int maxPasses)
+{
+  CdtInput cur = in;
+  for (int pass = 0; pass < maxPasses; ++pass)
+  {
+    const ConstrainedTriangulation ct = delaunayConstrained(cur.nodes, cur.constraints);
+    CdtInput next = refineSliverFans(cur, ct.mesh, minAngleDeg, minSliverTris, kMargin);
+    if (next.nodes.size() == cur.nodes.size())
+    {
+      break; // фикс-точка: ни одного нового центра не вставлено
+    }
+    cur = std::move(next);
+  }
+  return cur;
 }
 
 } // namespace leadline
