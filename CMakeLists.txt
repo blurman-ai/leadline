@@ -63,6 +63,7 @@ add_library(leadline_core
   src/geomorph/bank_pit.cpp
   src/geomorph/contour_loop.cpp
   src/geomorph/thalweg.cpp
+  src/geomorph/sliver.cpp
   src/validate/surface_diag.cpp
 )
 target_include_directories(leadline_core PUBLIC src)
@@ -121,6 +122,7 @@ add_executable(leadline_tests
   tests/bank_pit_test.cpp
   tests/contour_loop_test.cpp
   tests/thalweg_test.cpp
+  tests/sliver_test.cpp
   tests/error_metrics_test.cpp
   tests/confidence_test.cpp
   tests/curvature_test.cpp
