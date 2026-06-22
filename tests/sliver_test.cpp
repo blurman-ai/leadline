@@ -2,7 +2,11 @@
 #include <vector>
 
 #include "cdt.h"
+#include "cdt_input.h"
+#include "chart.h"
+#include "dcel.h"
 #include "geomorph/sliver.h"
+#include "quantizer.h"
 #include "seabed.h"
 #include "stage4.h"
 #include "test_harness.h"
@@ -37,4 +41,53 @@ LL_TEST(sliver_steiner_on_seabed)
                st.size());
   CHECK(!st.empty()); // щепки есть → кандидаты есть
   CHECK(sliverSteiner(mesh.tin.ct.mesh, 10.0).size() == st.size()); // детерминизм
+}
+
+// СКЕПТИК поймал: на аналитическом дне у щепок длинные рёбра ВНУТРЕННИЕ (через разрыв к дальней точке), а
+// НЕ контурные → контур-сплит refineSliverConstraints здесь NO-OP. Это безопасно (меш не сломан) и
+// ДОКУМЕНТИРУЕТ, что нужен ВТОРОЙ механизм — floating-Steiner на внутренних рёбрах (072, Z из геоморфолинии).
+LL_TEST(sliver_refine_noop_when_slivers_interior)
+{
+  const GridSpec spec{101, 101, 0.0, 0.0, 10.0, 10.0};
+  const TruthField truth = sampleSeabed(SeabedParams{}, spec);
+  const Quantizer quant(1000.0, 0.0, 0.0);
+  ChartBuildOptions opts;
+  opts.soundingStep = 10;
+  SparseChart chart = buildSparseChart(truth, quant, opts);
+  chart.walls.push_back(buildWall(SeabedParams{}, quant));
+
+  const CdtInput in = cdtInputFromChart(chart);
+  const ConstrainedTriangulation ct1 = delaunayConstrained(in.nodes, in.constraints);
+  const int s1 = sliverCount(ct1.mesh, 10.0);
+
+  const CdtInput in2 = refineSliverConstraints(in, ct1.mesh, 10.0);
+  const ConstrainedTriangulation ct2 = delaunayConstrained(in2.nodes, in2.constraints);
+  const int s2 = sliverCount(ct2.mesh, 10.0);
+
+  std::fprintf(stderr, "  sliver-refine: щепок ДО=%d ПОСЛЕ=%d  узлов %zu→%zu  граней %zu→%zu\n", s1, s2,
+               in.nodes.size(), in2.nodes.size(), ct1.mesh.triangles.size(), ct2.mesh.triangles.size());
+  CHECK(s2 == s1); // контур-сплит — no-op: щепки на ВНУТРЕННИХ рёбрах
+  CHECK(in2.nodes.size() == in.nodes.size()); // ничего не вставлено (нет контурных длинных рёбер у щепок)
+}
+
+// Конструктив: щепка, у которой ДЛИННОЕ ребро — КОНТУР (грубо нарезанный, точка рядом). Тогда
+// refineSliverConstraints разбивает контур (Z=уровень обоих концов — определён), щепка лечится. Это тот
+// случай, что бывает на реальных картах (контур грубее плотности данных, идея автора — задача 072).
+LL_TEST(sliver_refine_splits_contour_long_edge)
+{
+  CdtInput in;
+  in.nodes = {{0, 0}, {2000, 0}, {1000, 30}}; // длинный контур (0,0)-(2000,0) + близкая точка → щепка
+  in.depth = {5.0, 5.0, 3.0};
+  in.wallNode = {false, false, false};
+  in.constraints = {ConstraintSegment{0, 1, false}}; // контур-ребро = ДЛИННОЕ ребро щепки
+  Triangulation mesh; // меш-щепку строим напрямую (чисто тестим логику refine)
+  mesh.vertices = in.nodes;
+  mesh.triangles = {{0, 1, 2}};
+  REQUIRE(sliverCount(mesh, 10.0) == 1); // мин. угол ~1.7° → щепка
+
+  const CdtInput in2 = refineSliverConstraints(in, mesh, 10.0);
+  CHECK(in2.nodes.size() == 4);       // вставлен узел-середина контура
+  CHECK(in2.constraints.size() == 2); // контур (0,1) разбит на (0,m),(m,1)
+  CHECK(in2.depth.back() == 5.0); // Z середины = уровень контура (оба конца 5) — определён, НЕ floating
+  CHECK(in2.nodes.back().x == 1000 && in2.nodes.back().y == 0); // ровно середина контурного ребра
 }

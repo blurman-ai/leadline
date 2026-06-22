@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <set>
 #include <utility>
 
@@ -48,6 +49,34 @@ Point longestEdgeMid(const Point &a, const Point &b, const Point &c)
   return Point{(p.x + q.x) / 2, (p.y + q.y) / 2};
 }
 
+// Индексы вершин самого длинного ребра грани.
+std::pair<int, int> longestEdgeIdx(const Triangle &t, const std::vector<Point> &v)
+{
+  const double ab = len2(v[static_cast<std::size_t>(t.a)], v[static_cast<std::size_t>(t.b)]);
+  const double bc = len2(v[static_cast<std::size_t>(t.b)], v[static_cast<std::size_t>(t.c)]);
+  const double ca = len2(v[static_cast<std::size_t>(t.c)], v[static_cast<std::size_t>(t.a)]);
+  if (ab >= bc && ab >= ca)
+  {
+    return {t.a, t.b};
+  }
+  return (bc >= ca) ? std::pair<int, int>{t.b, t.c} : std::pair<int, int>{t.c, t.a};
+}
+
+// Разбить constraint ci пополам: новый узел-середина (Z = средняя глубина концов), (p,q) → (p,m),(m,q).
+void splitConstraint(CdtInput &out, int ci, int p, int q)
+{
+  const std::size_t pu = static_cast<std::size_t>(p);
+  const std::size_t qu = static_cast<std::size_t>(q);
+  const Point m{(out.nodes[pu].x + out.nodes[qu].x) / 2, (out.nodes[pu].y + out.nodes[qu].y) / 2};
+  const int mi = static_cast<int>(out.nodes.size());
+  out.nodes.push_back(m);
+  out.depth.push_back((out.depth[pu] + out.depth[qu]) / 2.0);
+  out.wallNode.push_back(false);
+  const bool w = out.constraints[static_cast<std::size_t>(ci)].wall;
+  out.constraints[static_cast<std::size_t>(ci)] = ConstraintSegment{p, mi, w};
+  out.constraints.push_back(ConstraintSegment{mi, q, w});
+}
+
 } // namespace
 
 std::vector<Point> sliverSteiner(const Triangulation &mesh, double minAngleDeg)
@@ -68,6 +97,57 @@ std::vector<Point> sliverSteiner(const Triangulation &mesh, double minAngleDeg)
     {
       out.push_back(m);
     }
+  }
+  return out;
+}
+
+int sliverCount(const Triangulation &mesh, double minAngleDeg)
+{
+  int n = 0;
+  for (const Triangle &t : mesh.triangles)
+  {
+    n += minAngle(mesh.vertices[static_cast<std::size_t>(t.a)], mesh.vertices[static_cast<std::size_t>(t.b)],
+                  mesh.vertices[static_cast<std::size_t>(t.c)]) < minAngleDeg
+             ? 1
+             : 0;
+  }
+  return n;
+}
+
+std::map<std::pair<int, int>, int> buildConstraintMap(const std::vector<ConstraintSegment> &cs)
+{
+  std::map<std::pair<int, int>, int> m; // (min,max индекс) → индекс constraint
+  for (int i = 0; i < static_cast<int>(cs.size()); ++i)
+  {
+    m[{std::min(cs[static_cast<std::size_t>(i)].u, cs[static_cast<std::size_t>(i)].v),
+       std::max(cs[static_cast<std::size_t>(i)].u, cs[static_cast<std::size_t>(i)].v)}] = i;
+  }
+  return m;
+}
+
+CdtInput refineSliverConstraints(const CdtInput &in, const Triangulation &mesh, double minAngleDeg)
+{
+  const std::map<std::pair<int, int>, int> cmap = buildConstraintMap(in.constraints);
+  CdtInput out = in;
+  std::set<std::pair<int, int>> done;
+  for (const Triangle &t : mesh.triangles)
+  {
+    const Point &a = mesh.vertices[static_cast<std::size_t>(t.a)];
+    const Point &b = mesh.vertices[static_cast<std::size_t>(t.b)];
+    const Point &c = mesh.vertices[static_cast<std::size_t>(t.c)];
+    if (minAngle(a, b, c) >= minAngleDeg)
+    {
+      continue;
+    }
+    const std::pair<int, int> e = longestEdgeIdx(t, mesh.vertices);
+    const std::pair<int, int> key{std::min(e.first, e.second), std::max(e.first, e.second)};
+    const auto it = cmap.find(key);
+    if (it == cmap.end() || done.count(key) > 0 || out.constraints[static_cast<std::size_t>(it->second)].wall)
+    {
+      continue; // не контурное / уже разбито / стена
+    }
+    done.insert(key);
+    splitConstraint(out, it->second, e.first, e.second);
   }
   return out;
 }
