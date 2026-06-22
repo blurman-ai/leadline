@@ -83,6 +83,10 @@ target_link_libraries(bank_render PRIVATE leadline_core)
 add_executable(audit_grid tools/audit_grid.cpp)
 target_link_libraries(audit_grid PRIVATE leadline_core)
 
+# --- gate: thalweg/ridge network over analytic seabed ------------------------------
+add_executable(thalweg_render tools/thalweg_render.cpp)
+target_link_libraries(thalweg_render PRIVATE leadline_core)
+
 # --- tests ----------------------------------------------------------------
 enable_testing()
 add_executable(leadline_tests
