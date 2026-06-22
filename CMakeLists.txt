@@ -67,6 +67,7 @@ add_library(leadline_core
   src/geomorph/bank_pit.cpp
   src/geomorph/contour_loop.cpp
   src/geomorph/thalweg.cpp
+  src/geomorph/carve.cpp
   src/geomorph/sliver.cpp
   src/validate/surface_diag.cpp
 )
@@ -99,6 +100,18 @@ target_link_libraries(flow_dir_render PRIVATE leadline_core)
 # --- gate: flow accumulation + channel-init (027) over analytic seabed ---------------
 add_executable(flow_accum_render tools/flow_accum_render.cpp)
 target_link_libraries(flow_accum_render PRIVATE leadline_core)
+
+# --- gate: headline RMSE geomorph vs naive vs held-out truth (033/038/069) -------
+add_executable(headline_gate tools/headline_gate.cpp)
+target_link_libraries(headline_gate PRIVATE leadline_core)
+
+# --- gate: carved thalweg depth profile (029) ------------------------------------
+add_executable(carve_gate tools/carve_gate.cpp)
+target_link_libraries(carve_gate PRIVATE leadline_core)
+
+# --- gate: per-cell confidence display (031) -------------------------------------
+add_executable(confidence_gate tools/confidence_gate.cpp)
+target_link_libraries(confidence_gate PRIVATE leadline_core)
 
 # --- probe: sliver refinement (case1/case2) on a real chart -----------------------
 add_executable(sliver_probe tools/sliver_probe.cpp)
@@ -170,6 +183,7 @@ add_executable(leadline_tests
   tests/bank_pit_test.cpp
   tests/contour_loop_test.cpp
   tests/thalweg_test.cpp
+  tests/carve_test.cpp
   tests/sliver_test.cpp
   tests/error_metrics_test.cpp
   tests/confidence_test.cpp

@@ -58,3 +58,20 @@
 - **Новые вершины — строго внутри граней или на ограниченных рёбрах** (Steiner-вершины через API `cdt`/`dcel`); никаких сконструированных точек пересечения, никакого snap-rounding (v1). Carved-тальвег фиксируется как constrained immutable break-edge, чтобы re-триангуляция его не флипала (защита от Steiner-explosion, раздел 6.7).
 - **Исходные узлы чарта — ZERO tolerance**, не двигаются и воспроизводятся точно; опускаются только вставленные тальвег-вершины, и только в пределах DEPARE-bracket — гарантия непротиворечия чарту (advisory-framing). Over-carving («quarry») ограничивается `maxBreachDepthQ`/`maxBreachLen`; при превышении — оставить pit + низкая confidence, не форсировать.
 - Точные предикаты (`__int128`) наследуются из `predicates`/`cdt`; этот модуль их не дублирует и не подменяет epsilon-логикой.
+
+## План (2026-06-23, агент B — carving тальвегов)
+Тальвеги извлекаются (028, `traceNetworkPruned`). Задача — вставить их в TIN как constrained break-edges и
+CARVE (НЕ fill — досье §6.2), не двигая исходные узлы.
+- Новый модуль `src/geomorph/carve.{h,cpp}` (стаб готов). Вход: TinField/Dcel + сеть SurfacePath (каналы).
+  Выход: CdtInput с тальвег-рёбрами помеченными constrained (immutable break-edges) + carved-глубиной.
+- Carving (ANUDEM descending-chain, досье §6.2): форсировать монотонный спуск вдоль тальвега, опуская ТОЛЬКО
+  вставленные тальвег-вершины в пределах tolerance; ИСХОДНЫЕ узлы — нулевой tolerance (не двигать, ZERO
+  deviation); carved-глубина остаётся в DEPARE-bracket (12 м между контурами 10/15 не выходит из [10,15]).
+- На этой стадии тальвег идёт ПО существующим рёбрам/вершинам TIN (028 traceNetwork) — пометить эти рёбра
+  constrained; вставку новых вершин (Steiner на тальвеге) НЕ делать (за рамки, отдельный шаг). filling запрещён.
+- Тест (`tests/carve_test.cpp`, стаб готов): исходные узлы не сдвинуты (нулевая девиация); монотонность
+  глубины вдоль carved-тальвега; bracket держится; детерминизм. Гейт `tools/carve_gate.cpp` (стаб): профиль
+  глубины вдоль тальвега до/после carving. Скептик: 2-3 вершины руками.
+- Источники: Hutchinson (1989) ANUDEM; досье §6.2. Точные предикаты для знаковых решений; clean-room — формулы,
+  не код. МОЖНО править: src/geomorph/carve.{h,cpp}, tests/carve_test.cpp, tools/carve_gate.cpp, gates/.
+  НЕЛЬЗЯ: CMakeLists/JOURNEY/DECISIONS, ядро (cdt/dcel/predicates/thalweg), коммит.
