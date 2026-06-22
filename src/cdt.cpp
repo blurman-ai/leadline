@@ -686,4 +686,74 @@ ConstrainedTriangulation delaunayConstrained(const std::vector<Point> &points,
   return out;
 }
 
+// --- 078: инкрементальная локальная вставка ------------------------------------------------
+// Долгоживущая сетка = тот же Builder 076 (смежность + walk + BFS-каверна), но super-triangle и
+// vertTri_ переживают вставки. Новая точка дописывается в общий буфер вершин (Builder.v — ссылка
+// на него, identity вектора стабильна при push_back), затем локально вставляется b.insert(ip).
+struct IncrementalDelaunay::Impl
+{
+  std::vector<Point> verts_; // seed + super-вершины (Builder.v ссылается сюда)
+  int superBase_ = 0;        // индекс первой super-вершины (== число seed-точек)
+  Builder b_;
+
+  explicit Impl(const std::vector<Point> &seed) : verts_(seed), b_(verts_)
+  {
+    superBase_ = static_cast<int>(verts_.size());
+    addSuperTriangle(verts_);
+    b_.vertTri_.assign(verts_.size(), -1);
+    b_.add(makeCcw(verts_, superBase_, superBase_ + 1, superBase_ + 2), {-1, -1, -1});
+    for (int ip = 0; ip < superBase_; ++ip)
+    {
+      b_.insert(ip);
+    }
+  }
+
+  int insertVertex(const Point &p)
+  {
+    const int ip = static_cast<int>(verts_.size());
+    verts_.push_back(p);
+    b_.vertTri_.push_back(-1);
+    b_.insert(ip);
+    return ip;
+  }
+
+  // Снимок как у delaunay(): живые треугольники без super-вершин, исходные вершины (включая
+  // инкрементально добавленные, но БЕЗ super-троицы).
+  Triangulation snapshot() const
+  {
+    Triangulation tri;
+    tri.vertices.assign(verts_.begin(), verts_.begin() + superBase_);
+    tri.vertices.insert(tri.vertices.end(), verts_.begin() + superBase_ + 3, verts_.end());
+    for (std::size_t i = 0; i < b_.tris_.size(); ++i)
+    {
+      const Triangle &t = b_.tris_[i];
+      if (b_.dead_[i] || t.a == superBase_ || t.a == superBase_ + 1 || t.a == superBase_ + 2 || t.b == superBase_ ||
+          t.b == superBase_ + 1 || t.b == superBase_ + 2 || t.c == superBase_ || t.c == superBase_ + 1 ||
+          t.c == superBase_ + 2)
+      {
+        continue;
+      }
+      tri.triangles.push_back(remapTri(t));
+    }
+    return tri;
+  }
+
+  // super-вершины занимают [superBase_, superBase_+3); реальные вершины после них сдвинуты на -3.
+  Triangle remapTri(const Triangle &t) const { return Triangle{remap(t.a), remap(t.b), remap(t.c)}; }
+
+  int remap(int idx) const { return idx < superBase_ ? idx : idx - 3; }
+};
+
+IncrementalDelaunay::IncrementalDelaunay(const std::vector<Point> &seed) : impl_(std::make_unique<Impl>(seed)) {}
+
+IncrementalDelaunay::~IncrementalDelaunay() = default;
+
+int IncrementalDelaunay::insertVertex(const Point &p)
+{
+  const int ip = impl_->insertVertex(p);
+  return impl_->remap(ip);
+}
+
+Triangulation IncrementalDelaunay::snapshot() const { return impl_->snapshot(); }
+
 } // namespace leadline
