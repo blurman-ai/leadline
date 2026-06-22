@@ -3,6 +3,8 @@
 #include <cstddef>
 #include <vector>
 
+#include "geomorph/curvature.h"
+
 namespace leadline
 {
 
@@ -104,6 +106,85 @@ std::vector<int> walkSlope(const TinField &tin, const Dcel &d, const std::vector
   return path;
 }
 
+// Знак плановой кривизны в вершине v (грань = первое инцидентное полуребро / 3; точка = сама вершина).
+// <0 конвергентно (канал), >0 дивергентно (гребень), 0 транзит/нет инцидентности.
+double curvatureSignAtVertex(const TinField &tin, const Dcel &d, const AnisoField &af, int v)
+{
+  if (af.incident[static_cast<std::size_t>(v)].empty())
+  {
+    return 0.0;
+  }
+  const int face = af.incident[static_cast<std::size_t>(v)][0] / 3;
+  return planCurvatureAt(tin, d, af, face, tin.ct.mesh.vertices[static_cast<std::size_t>(v)]);
+}
+
+// Неизменяемый вид на меш/поле/стартовые спицы — чтобы type-gate не таскал 4 const-ссылки по отдельности.
+struct TraceView
+{
+  const TinField &tin;
+  const Dcel &d;
+  const AnisoField &af;
+  const std::vector<int> &vertOut;
+};
+
+// Доля соседей 1-кольца НИЖЕ вершины v (локальная выпуклость поперёк линии). −1 для граничной вершины.
+// Прокси dispersal/drainage-area (025 ещё нет): гребневая вершина — локальный максимум поперёк (>0.5
+// соседей ниже), канальная — локальный минимум (<0.5). Источник: Peucker & Douglas (1975), surface-specific.
+double lowerFraction(const TraceView &tv, int v)
+{
+  const int he = tv.vertOut[static_cast<std::size_t>(v)];
+  const std::vector<int> ring = (he < 0) ? std::vector<int>{} : oneRing(tv.d, he);
+  if (ring.empty())
+  {
+    return -1.0;
+  }
+  const double zv = -tv.tin.depth[static_cast<std::size_t>(v)];
+  int lower = 0;
+  for (const int u : ring)
+  {
+    lower += (-tv.tin.depth[static_cast<std::size_t>(u)]) < zv ? 1 : 0;
+  }
+  return static_cast<double>(lower) / static_cast<double>(ring.size());
+}
+
+// Проходит ли вершина type-gate линии: гребень — локальный максимум поперёк (lowerFrac>0.5) И κc>0;
+// канал — зеркально (lowerFrac<0.5 И κc<0). Двойной критерий prominence + plan-кривизна (Peucker-Douglas
+// 1975 + Hooshyar 2016). Это ловит спурийные восходящие сепаратрисы канальных сёдел (лезут по стенкам).
+bool vertexMatchesType(const TraceView &tv, int v, bool isChannel)
+{
+  const double lf = lowerFraction(tv, v);
+  if (lf < 0.0)
+  {
+    return false; // граница оболочки
+  }
+  const double kc = curvatureSignAtVertex(tv.tin, tv.d, tv.af, v);
+  return isChannel ? (lf < 0.5 && kc < 0.0) : (lf > 0.5 && kc > 0.0);
+}
+
+// Триммировать КОНЦЫ пути до участка [lo..hi], где концевые вершины проходят type-gate (середину не трогаем
+// — слоуплайн зигзагует поперёк линии; срез остаётся непрерывным по рёбрам). Так уходит канальный хвост
+// гребня (седло-перевал в русле) и наоборот, а гребень/русловое тело остаётся.
+SurfacePath trimToCore(const TraceView &tv, const SurfacePath &p)
+{
+  int lo = 0;
+  int hi = static_cast<int>(p.vertices.size()) - 1;
+  while (lo <= hi && !vertexMatchesType(tv, p.vertices[static_cast<std::size_t>(lo)], p.isChannel))
+  {
+    ++lo;
+  }
+  while (hi >= lo && !vertexMatchesType(tv, p.vertices[static_cast<std::size_t>(hi)], p.isChannel))
+  {
+    --hi;
+  }
+  SurfacePath out;
+  out.isChannel = p.isChannel;
+  for (int i = lo; i <= hi; ++i)
+  {
+    out.vertices.push_back(p.vertices[static_cast<std::size_t>(i)]);
+  }
+  return out;
+}
+
 } // namespace
 
 std::vector<CriticalPoint> classifyCritical(const TinField &tin, const Dcel &dcel)
@@ -132,6 +213,23 @@ std::vector<SurfacePath> traceNetwork(const TinField &tin, const Dcel &dcel)
     }
     out.push_back(SurfacePath{walkSlope(tin, dcel, vertOut, c.vertex, true), true});   // канал → пит
     out.push_back(SurfacePath{walkSlope(tin, dcel, vertOut, c.vertex, false), false}); // гребень → пик
+  }
+  return out;
+}
+
+std::vector<SurfacePath> traceNetworkPruned(const TinField &tin, const Dcel &dcel, const AnisoField &af,
+                                            int minCoreVertices)
+{
+  const std::vector<int> vertOut = firstHalfEdgePerVertex(dcel);
+  const TraceView tv{tin, dcel, af, vertOut};
+  std::vector<SurfacePath> out;
+  for (const SurfacePath &p : traceNetwork(tin, dcel))
+  {
+    SurfacePath core = trimToCore(tv, p);
+    if (static_cast<int>(core.vertices.size()) >= minCoreVertices)
+    {
+      out.push_back(std::move(core));
+    }
   }
   return out;
 }

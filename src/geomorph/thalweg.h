@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "dcel.h"
+#include "interpolate/aniso_estimator.h"
 #include "tin_field.h"
 
 namespace leadline
@@ -40,5 +41,14 @@ struct SurfacePath
 // steepest ascent к пику = гребень). Грубая сеть по рёбрам (Pfaltz 1976, surface network); гладкая
 // трассировка по граням (Orlandini-Moretti 2014, без зубцов) — следующий шаг (028b-smooth). Детерминирован.
 [[nodiscard]] std::vector<SurfacePath> traceNetwork(const TinField &tin, const Dcel &dcel);
+
+// traceNetwork с триммингом КОНЦОВ каждой линии до участка, проходящего ДВОЙНОЙ type-gate: локальная
+// поперечная выпуклость (lowerFrac: гребень — локальный максимум, канал — минимум; Peucker-Douglas 1975,
+// прокси dispersal/drainage-area вместо ещё нереализованного 025) И знак плановой кривизны (κc<0 канал,
+// κc>0 гребень; Hooshyar 2016). Это срезает спурийный хвост: восходящие сепаратрисы канальных сёдел лезут
+// по СТЕНКАМ русла — их start-вершины локальные низины, gate их отсекает. Линия отбрасывается, если ядро
+// < minCoreVertices. Детерминирован. af — то же поле, что у поверхности Стадии 4.
+[[nodiscard]] std::vector<SurfacePath> traceNetworkPruned(const TinField &tin, const Dcel &dcel, const AnisoField &af,
+                                                          int minCoreVertices = 3);
 
 } // namespace leadline

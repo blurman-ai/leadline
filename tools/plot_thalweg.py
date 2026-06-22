@@ -34,7 +34,7 @@ for ln in paths:
     else:
         ax.plot(xs, ys, "-", color="red", lw=1.2, alpha=0.8)
         nr += 1
-ax.set_title(f"Тальвеги (синие, {nc}) и гребни (красные, {nr}) поверх дна (канал+банка+склон)")
+ax.set_title(f"Тальвеги (синие, {nc}) и гребни (красные, {nr}) поверх рельефа дна")
 ax.set_xticks([])
 ax.set_yticks([])
 fig.tight_layout()
