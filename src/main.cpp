@@ -6,6 +6,7 @@
 #include <exception>
 #include <fstream>
 #include <iomanip>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -18,6 +19,7 @@
 #include "export/viewer_json.h"
 #include "export/vtk_export.h"
 #include "geomorph/confidence.h"
+#include "geomorph/sliver.h"
 #include "interpolate/aniso_estimator.h"
 #include "interpolate/sample.h"
 #include "point.h"
@@ -355,6 +357,206 @@ int cmdViewerExport(int argc, char **argv)
   return 0;
 }
 
+// Экспорт вьювера из РЕАЛЬНОГО чарта (рецепт chart_audit). Truth-слой пуст (у реальной карты
+// ground-truth нет — collectTruth с пустой сеткой ничего не пишет, bbox берётся из меша).
+int cmdViewerExportChart(int argc, char **argv)
+{
+  if (argc < 4)
+  {
+    std::fprintf(stderr, "viewer-export-chart: usage: viewer-export-chart <chart> <outdir>\n");
+    return 2;
+  }
+  using namespace leadline;
+  try
+  {
+    const SparseChart chart = readChart(argv[2]);
+    CdtInput in = cdtInputFromChart(chart);
+    ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
+    resolveWallNodeDepth(buildDcel(ct), in);
+    TinField tin = buildTinField(ct, in.depth);
+    Dcel dcel = buildDcel(tin.ct);
+    AnisoParams ap;
+    ap.method = SurfaceMethod::CloughTocher;
+    AnisoField af = buildAnisoField(tin, dcel, ap);
+    const Stage4Mesh mesh{std::move(tin), std::move(dcel), std::move(af),
+                          Quantizer(chart.scale, chart.originX, chart.originY), chart};
+    const ViewerData data = buildViewerData(mesh, TruthField{GridSpec{}}, 2, 1);
+    writeViewerJs(data, std::string(argv[3]) + "/viewer_data.js");
+    writeSectionGolden(mesh, data, {5.0, 10.0, 15.0, 20.0}, std::string(argv[3]) + "/section_golden.txt");
+    std::printf("viewer-export-chart: wrote viewer_data.js + section_golden.txt to %s\n", argv[3]);
+  }
+  catch (const std::exception &e)
+  {
+    std::fprintf(stderr, "viewer-export-chart: %s\n", e.what());
+    return 3;
+  }
+  return 0;
+}
+
+// --- insert-demo: три слоя для вьювера (TIN до вставки / вставленные точки / TIN после) ---
+std::array<double, 6> bboxOf(const std::vector<leadline::Point> &v, const std::vector<double> &depth,
+                             const leadline::Quantizer &q)
+{
+  std::array<double, 6> b = {1e300, -1e300, 1e300, -1e300, 1e300, -1e300};
+  for (std::size_t i = 0; i < v.size(); ++i)
+  {
+    const double x = q.toWorldX(v[i].x);
+    const double y = q.toWorldY(v[i].y);
+    b[0] = std::min(b[0], x);
+    b[1] = std::max(b[1], x);
+    b[2] = std::min(b[2], y);
+    b[3] = std::max(b[3], y);
+    b[4] = std::min(b[4], depth[i]);
+    b[5] = std::max(b[5], depth[i]);
+  }
+  return b;
+}
+
+// TIN как {nodes:[[x,y,z]], edges:[[i,j]]} (рёбра дедуплицированы). Чистая сериализация для вьювера.
+void emitTinJson(std::ofstream &o, const char *key, const leadline::ConstrainedTriangulation &ct,
+                 const std::vector<double> &depth, const leadline::Quantizer &q)
+{
+  o << '"' << key << "\":{\"nodes\":[";
+  const std::vector<leadline::Point> &v = ct.mesh.vertices;
+  for (std::size_t i = 0; i < v.size(); ++i)
+  {
+    o << (i ? "," : "") << '[' << q.toWorldX(v[i].x) << ',' << q.toWorldY(v[i].y) << ',' << depth[i] << ']';
+  }
+  o << "],\"edges\":[";
+  std::set<std::pair<int, int>> seen;
+  bool first = true;
+  for (const leadline::Triangle &t : ct.mesh.triangles)
+  {
+    const std::array<std::array<int, 2>, 3> es = {{{t.a, t.b}, {t.b, t.c}, {t.c, t.a}}};
+    for (const std::array<int, 2> &e : es)
+    {
+      const std::pair<int, int> k{std::min(e[0], e[1]), std::max(e[0], e[1])};
+      if (seen.insert(k).second)
+      {
+        o << (first ? "" : ",") << '[' << k.first << ',' << k.second << ']';
+        first = false;
+      }
+    }
+  }
+  o << "]}";
+}
+
+constexpr double kInsertSliverDeg = 10.0;
+
+// Минимальный угол грани (градусы) через atan2(|cross|,dot) — для пометки оставшихся щепок.
+double triMinAngleDeg(const leadline::Point &a, const leadline::Point &b, const leadline::Point &c)
+{
+  const auto ang = [](const leadline::Point &p, const leadline::Point &q, const leadline::Point &r)
+  {
+    const double ux = static_cast<double>(q.x - p.x), uy = static_cast<double>(q.y - p.y);
+    const double vx = static_cast<double>(r.x - p.x), vy = static_cast<double>(r.y - p.y);
+    return std::atan2(std::fabs(ux * vy - uy * vx), ux * vx + uy * vy) * 180.0 / 3.14159265358979323846;
+  };
+  return std::min({ang(a, b, c), ang(b, c, a), ang(c, a, b)});
+}
+
+constexpr double kFlatEps = 1e-3; // перепад глубины < этого = ПЛОСКАЯ грань (все вершины на одном уровне)
+
+// Грани-щепки (min-угол < порога) как [a,b,c,kind]. kind: 0 = ПЛОСКАЯ (все 3 точки на одном уровне =
+// честный invalid-flat, отдельный вопрос), 1 = с ПЕРЕПАДОМ (изобата→изобата / изобата→саундинг — мишень).
+std::vector<std::array<int, 4>> collectSliverTris(const leadline::Triangulation &m, const std::vector<double> &depth)
+{
+  std::vector<std::array<int, 4>> out;
+  for (const leadline::Triangle &t : m.triangles)
+  {
+    const std::size_t a = static_cast<std::size_t>(t.a), b = static_cast<std::size_t>(t.b);
+    const std::size_t c = static_cast<std::size_t>(t.c);
+    if (triMinAngleDeg(m.vertices[a], m.vertices[b], m.vertices[c]) >= kInsertSliverDeg)
+    {
+      continue;
+    }
+    const double span = std::max({depth[a], depth[b], depth[c]}) - std::min({depth[a], depth[b], depth[c]});
+    out.push_back({t.a, t.b, t.c, span > kFlatEps ? 1 : 0});
+  }
+  return out;
+}
+
+// Слои insert-demo: TIN до вставки, TIN после, augmented-вход, n0 исходных узлов, оставшиеся щепки.
+struct InsertDemo
+{
+  leadline::TinField before;
+  leadline::TinField after;
+  leadline::CdtInput aug;
+  std::size_t n0;
+  std::vector<std::array<int, 4>> remaining; // [a,b,c,kind] kind 0=плоская,1=с перепадом
+};
+
+// Чарт → CDT (before) → ИТЕРАТИВНАЯ вставка фэн-центров (passes проходов) → CDT (after).
+InsertDemo buildInsertDemo(const leadline::SparseChart &chart, int passes)
+{
+  using namespace leadline;
+  CdtInput in = cdtInputFromChart(chart);
+  ConstrainedTriangulation beforeCT = delaunayConstrained(in.nodes, in.constraints);
+  resolveWallNodeDepth(buildDcel(beforeCT), in);
+  TinField before = buildTinField(beforeCT, in.depth);
+  const std::size_t n0 = in.nodes.size();
+  CdtInput aug = refineSliverFansIter(in, 10.0, 3, 0.05, passes);
+  ConstrainedTriangulation afterCT = delaunayConstrained(aug.nodes, aug.constraints);
+  resolveWallNodeDepth(buildDcel(afterCT), aug);
+  TinField after = buildTinField(afterCT, aug.depth);
+  std::vector<std::array<int, 4>> remaining = collectSliverTris(after.ct.mesh, after.depth);
+  return InsertDemo{std::move(before), std::move(after), std::move(aug), n0, std::move(remaining)};
+}
+
+// Сериализует три слоя в insert_data.js: bbox, TIN до, вставленные узлы [n0..], TIN после.
+void writeInsertJs(const std::string &dir, const InsertDemo &d, const leadline::Quantizer &q)
+{
+  const std::array<double, 6> bb = bboxOf(d.after.ct.mesh.vertices, d.after.depth, q);
+  std::ofstream o(dir + "/insert_data.js");
+  o << "window.INSERT_DATA={\"bbox\":[";
+  for (int i = 0; i < 6; ++i)
+  {
+    o << (i ? "," : "") << bb[static_cast<std::size_t>(i)];
+  }
+  o << "],";
+  emitTinJson(o, "before", d.before.ct, d.before.depth, q);
+  o << ",\"inserted\":[";
+  for (std::size_t i = d.n0; i < d.aug.nodes.size(); ++i)
+  {
+    o << (i > d.n0 ? "," : "") << '[' << q.toWorldX(d.aug.nodes[i].x) << ',' << q.toWorldY(d.aug.nodes[i].y) << ','
+      << d.aug.depth[i] << ']';
+  }
+  o << "],";
+  emitTinJson(o, "after", d.after.ct, d.after.depth, q);
+  o << ",\"remaining\":[";
+  for (std::size_t i = 0; i < d.remaining.size(); ++i)
+  {
+    o << (i ? "," : "") << '[' << d.remaining[i][0] << ',' << d.remaining[i][1] << ',' << d.remaining[i][2] << ','
+      << d.remaining[i][3] << ']';
+  }
+  o << "]}";
+}
+
+int cmdInsertDemo(int argc, char **argv)
+{
+  if (argc < 4)
+  {
+    std::fprintf(stderr, "insert-demo: usage: insert-demo <chart> <outdir> [passes=12]\n");
+    return 2;
+  }
+  try
+  {
+    const int passes = (argc > 4) ? std::atoi(argv[4]) : 12;
+    const leadline::SparseChart chart = leadline::readChart(argv[2]);
+    const leadline::Quantizer q(chart.scale, chart.originX, chart.originY);
+    const InsertDemo d = buildInsertDemo(chart, passes);
+    writeInsertJs(argv[3], d, q);
+    std::printf("insert-demo: passes=%d before=%zu inserted=%zu after=%zu remaining-slivers=%zu -> %s\n", passes, d.n0,
+                d.aug.nodes.size() - d.n0, d.after.ct.mesh.vertices.size(), d.remaining.size(), argv[3]);
+  }
+  catch (const std::exception &e)
+  {
+    std::fprintf(stderr, "insert-demo: %s\n", e.what());
+    return 3;
+  }
+  return 0;
+}
+
 int cmdGenSeabed(int argc, char **argv)
 {
   if (argc < 3)
@@ -445,7 +647,7 @@ struct Command
   int (*fn)(int, char **);
 };
 
-const std::array<Command, 9> kCommands = {{
+const std::array<Command, 11> kCommands = {{
     {"gen-seabed", cmdGenSeabed},
     {"stage1", cmdStage1},
     {"stage1-grid", cmdStage1Grid},
@@ -455,6 +657,8 @@ const std::array<Command, 9> kCommands = {{
     {"stage4", cmdStage4},
     {"vtk-export", cmdVtkExport},
     {"viewer-export", cmdViewerExport},
+    {"viewer-export-chart", cmdViewerExportChart},
+    {"insert-demo", cmdInsertDemo},
 }};
 
 } // namespace

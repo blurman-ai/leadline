@@ -96,6 +96,18 @@ target_link_libraries(sliver_probe PRIVATE leadline_core)
 add_executable(chart_audit tools/chart_audit.cpp)
 target_link_libraries(chart_audit PRIVATE leadline_core)
 
+# --- classify slivers by product harm: on-constraint (benign?) vs interior (058) ----
+add_executable(sliver_classify tools/sliver_classify.cpp)
+target_link_libraries(sliver_classify PRIVATE leadline_core)
+
+# --- sliver provenance/flatness cross-tab vs invalid-flat (investigation) ----
+add_executable(sliver_provenance tools/sliver_provenance.cpp)
+target_link_libraries(sliver_provenance PRIVATE leadline_core)
+
+# --- gate: needle slivers (near-coincident contour vertices) export for render ----
+add_executable(needle_slivers tools/needle_slivers.cpp)
+target_link_libraries(needle_slivers PRIVATE leadline_core)
+
 # --- tests ----------------------------------------------------------------
 enable_testing()
 add_executable(leadline_tests
