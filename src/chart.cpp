@@ -103,6 +103,15 @@ void readDepareBlock(std::ifstream &in, SparseChart &chart)
   chart.depare.push_back(d);
 }
 
+void readLandBlock(std::ifstream &in, SparseChart &chart)
+{
+  std::size_t n = 0;
+  in >> n;
+  LandArea l;
+  l.boundary = readSegments(in, n);
+  chart.land.push_back(l);
+}
+
 void readWallBlock(std::ifstream &in, SparseChart &chart)
 {
   Wall w;
@@ -139,6 +148,22 @@ void readBlock(const std::string &kw, std::ifstream &in, SparseChart &chart)
   {
     readWallBlock(in, chart);
   }
+  else if (kw == "LAND")
+  {
+    readLandBlock(in, chart);
+  }
+}
+
+void writeWalls(std::ofstream &out, const std::vector<Wall> &walls)
+{
+  for (const Wall &w : walls)
+  {
+    out << "WALL " << w.line.size() << '\n';
+    for (const Point &p : w.line)
+    {
+      out << p.x << ' ' << p.y << '\n';
+    }
+  }
 }
 
 } // namespace
@@ -164,13 +189,11 @@ void writeChart(const SparseChart &chart, const std::string &path)
     out << "DEPARE " << d.zmin << ' ' << d.zmax << ' ' << d.boundary.size() << '\n';
     writeSegments(out, d.boundary);
   }
-  for (const Wall &w : chart.walls)
+  writeWalls(out, chart.walls);
+  for (const LandArea &l : chart.land)
   {
-    out << "WALL " << w.line.size() << '\n';
-    for (const Point &p : w.line)
-    {
-      out << p.x << ' ' << p.y << '\n';
-    }
+    out << "LAND " << l.boundary.size() << '\n';
+    writeSegments(out, l.boundary);
   }
 }
 

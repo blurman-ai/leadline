@@ -29,6 +29,13 @@ struct Wall
   std::vector<Point> line;
 };
 
+// Участок суши (LNDARE из ENC): граничные отрезки колец (exterior + interior-дыры в один список,
+// even-odd ray-cast сам исключает дыры). Нужен для маски: над сушей пайплайн НЕ интерполирует глубину.
+struct LandArea
+{
+  std::vector<Segment> boundary;
+};
+
 // Разреженный чарт = ВХОД пайплайна (BRIEF §1): контуры, соундинги, DEPARE, стены.
 // scale/origin -- параметры квантизации (grid <-> world), чтобы рендер мог вернуться в мир.
 struct SparseChart
@@ -40,6 +47,7 @@ struct SparseChart
   std::vector<Sounding> soundings;
   std::vector<DeparePolygon> depare;
   std::vector<Wall> walls;
+  std::vector<LandArea> land;
 };
 
 struct ChartBuildOptions

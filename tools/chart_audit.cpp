@@ -55,6 +55,39 @@ bool pointInDepare(const DeparePolygon &dep, Point q)
   return inside;
 }
 
+// Точка на суше, если попадает внутрь ЛЮБОГО LandArea (even-odd ray-cast по его границе: exterior
+// и дыры-острова в одном списке сегментов, так что вода-внутри-острова исключается сама).
+bool pointInLand(const std::vector<LandArea> &lands, Point q)
+{
+  const double qx = static_cast<double>(q.x);
+  const double qy = static_cast<double>(q.y);
+  for (const LandArea &l : lands)
+  {
+    bool inside = false;
+    for (const Segment &s : l.boundary)
+    {
+      const double ay = static_cast<double>(s.a.y);
+      const double by = static_cast<double>(s.b.y);
+      if ((ay > qy) == (by > qy))
+      {
+        continue;
+      }
+      const double ax = static_cast<double>(s.a.x);
+      const double bx = static_cast<double>(s.b.x);
+      const double xCross = ax + (qy - ay) / (by - ay) * (bx - ax);
+      if (xCross > qx)
+      {
+        inside = !inside;
+      }
+    }
+    if (inside)
+    {
+      return true;
+    }
+  }
+  return false;
+}
+
 struct Violation
 {
   Point at;
@@ -70,6 +103,13 @@ struct RangeStats
   double worst = 0.0;
   Violation worstV{};
   std::vector<Violation> examples;
+};
+
+struct MaskStats
+{
+  long total = 0;
+  long land = 0;
+  long water = 0;
 };
 
 void checkPoint(const Stage4Mesh &mesh, const WallField &wf, const DeparePolygon &dep, Point q, RangeStats &st)
@@ -144,31 +184,76 @@ const DeparePolygon *smallestContaining(const std::vector<DeparePolygon> &deps, 
   return best;
 }
 
-// Грубый грид по bbox чарта; каждую точку относим к содержащей DEPARE и проверяем глубину поверхности.
-RangeStats validateInRange(const Stage4Mesh &mesh, const WallField &wf, const SparseChart &chart, int grid)
+struct Bbox
 {
   std::int64_t minx = std::numeric_limits<std::int64_t>::max();
   std::int64_t miny = std::numeric_limits<std::int64_t>::max();
   std::int64_t maxx = std::numeric_limits<std::int64_t>::min();
   std::int64_t maxy = std::numeric_limits<std::int64_t>::min();
+};
+
+// bbox по границам DEPARE — общая рамка для DEPARE-валидации и для маски суши.
+Bbox depareBbox(const SparseChart &chart)
+{
+  Bbox b;
   for (const DeparePolygon &d : chart.depare)
   {
     for (const Segment &s : d.boundary)
     {
-      minx = std::min({minx, s.a.x, s.b.x});
-      miny = std::min({miny, s.a.y, s.b.y});
-      maxx = std::max({maxx, s.a.x, s.b.x});
-      maxy = std::max({maxy, s.a.y, s.b.y});
+      b.minx = std::min({b.minx, s.a.x, s.b.x});
+      b.miny = std::min({b.miny, s.a.y, s.b.y});
+      b.maxx = std::max({b.maxx, s.a.x, s.b.x});
+      b.maxy = std::max({b.maxy, s.a.y, s.b.y});
     }
   }
+  return b;
+}
+
+inline Point gridPoint(const Bbox &b, int ix, int iy, int grid)
+{
+  Point q;
+  q.x = b.minx + (b.maxx - b.minx) * ix / (grid - 1);
+  q.y = b.miny + (b.maxy - b.miny) * iy / (grid - 1);
+  return q;
+}
+
+// Маска суши: доля точек грубого грида по bbox, попавших внутрь LNDARE-полигонов.
+MaskStats landMask(const SparseChart &chart, const Bbox &b, int grid)
+{
+  MaskStats m;
+  for (int iy = 0; iy < grid; ++iy)
+  {
+    for (int ix = 0; ix < grid; ++ix)
+    {
+      ++m.total;
+      if (pointInLand(chart.land, gridPoint(b, ix, iy, grid)))
+      {
+        ++m.land;
+      }
+      else
+      {
+        ++m.water;
+      }
+    }
+  }
+  return m;
+}
+
+// Грубый грид по bbox чарта; каждую точку относим к содержащей DEPARE и проверяем глубину поверхности.
+// Точки на суше пропускаем — там продукт глубину не строит.
+RangeStats validateInRange(const Stage4Mesh &mesh, const WallField &wf, const SparseChart &chart, const Bbox &b,
+                           int grid)
+{
   RangeStats st;
   for (int iy = 0; iy < grid; ++iy)
   {
     for (int ix = 0; ix < grid; ++ix)
     {
-      Point q;
-      q.x = minx + (maxx - minx) * ix / (grid - 1);
-      q.y = miny + (maxy - miny) * iy / (grid - 1);
+      const Point q = gridPoint(b, ix, iy, grid);
+      if (pointInLand(chart.land, q))
+      {
+        continue;
+      }
       const DeparePolygon *d = smallestContaining(chart.depare, q);
       if (d != nullptr)
       {
@@ -261,9 +346,16 @@ int main(int argc, char **argv)
               banksOk ? std::to_string(banks.size()).c_str() : "(skip: O(N·M·S) перф)", channels,
               static_cast<int>(net.size()) - channels);
 
-  const RangeStats rs = validateInRange(mesh, wf, chart, 80);
-  std::printf("  DEPARE in-range: areas=%zu sampled-in-DEPARE=%ld VIOLATE=%ld worst=%.2fм\n", chart.depare.size(),
-              rs.sampled, rs.violations, rs.worst);
+  const Bbox bb = depareBbox(chart);
+  const MaskStats ms = landMask(chart, bb, 80);
+  const double landPct = ms.total > 0 ? 100.0 * static_cast<double>(ms.land) / static_cast<double>(ms.total) : 0.0;
+  const double waterPct = ms.total > 0 ? 100.0 * static_cast<double>(ms.water) / static_cast<double>(ms.total) : 0.0;
+  std::printf("  LAND MASK: land=%.1f%% water=%.1f%% (areas=%zu, sampled=%ld)\n", landPct, waterPct, chart.land.size(),
+              ms.total);
+
+  const RangeStats rs = validateInRange(mesh, wf, chart, bb, 80);
+  std::printf("  DEPARE in-range: areas=%zu sampled-in-DEPARE=%ld VIOLATE=%ld worst=%.2fм (суша исключена)\n",
+              chart.depare.size(), rs.sampled, rs.violations, rs.worst);
   if (rs.violations > 0)
   {
     std::printf("    worst @(%lld,%lld): z=%.2f вне [%.2f,%.2f]\n", static_cast<long long>(rs.worstV.at.x),

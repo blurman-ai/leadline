@@ -19,6 +19,7 @@ def main():
     dc = pyogrio.read_dataframe(src, layer="DEPCNT", columns=["VALDCO"])
     sg = pyogrio.read_dataframe(src, layer="SOUNDG")
     da = pyogrio.read_dataframe(src, layer="DEPARE", columns=["DRVAL1", "DRVAL2"])
+    la = pyogrio.read_dataframe(src, layer="LNDARE")
     dc = dc[dc.VALDCO.notna()]
 
 #общий bbox + локальная равнопромежуточная проекция(метры от центра)
@@ -62,6 +63,23 @@ def main():
             if segs:
                 depares.append((float(lo), float(hi), segs))
 
+#LNDARE : суша.Полигон(exterior + interior - дыры) → граничные сегменты, как DEPARE.
+#Маска суши в продукте : над сушей глубину НЕ интерполируем(иначе чушь).
+    lands = []
+    for geom in la.geometry:
+        if geom is None:
+            continue
+        polys = geom.geoms if geom.geom_type == "MultiPolygon" else [geom]
+        for poly in polys:
+            if poly.geom_type != "Polygon":
+                continue
+            segs = []
+            for ring in [poly.exterior, *poly.interiors]:
+                g = [grid(x, y) for x, y in ring.coords]
+                segs += [(a, b) for a, b in zip(g, g[1:]) if a != b]
+            if segs:
+                lands.append(segs)
+
     with open(out, "w") as f:
         f.write("# leadline sparse chart v1 (real NOAA ENC)\n")
         f.write(f"META {SCALE:g} 0 0\n")
@@ -79,9 +97,13 @@ def main():
             f.write(f"DEPARE {lo:g} {hi:g} {len(segs)}\n")
             for (ax, ay), (bx, by) in segs:
                 f.write(f"{ax} {ay} {bx} {by}\n")
+        for segs in lands:
+            f.write(f"LAND {len(segs)}\n")
+            for (ax, ay), (bx, by) in segs:
+                f.write(f"{ax} {ay} {bx} {by}\n")
 
     print(f"wrote {out}: уровней={len(by_level)} ({sorted(by_level)}) сегментов={ncs} соундингов={len(pts)} "
-          f"depare={len(depares)}")
+          f"depare={len(depares)} land={len(lands)}")
     print(f"экстент грид: {round((maxx-minx)*mx*SCALE)} x {round((maxy-miny)*my*SCALE)} (дм)")
 
 
