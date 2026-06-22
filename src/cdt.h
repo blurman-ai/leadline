@@ -1,5 +1,6 @@
 #pragma once
 
+#include <memory>
 #include <vector>
 
 #include "point.h"
@@ -50,5 +51,33 @@ struct ConstrainedTriangulation
 // (потребовали бы построенной точки) НЕ поддержаны — детект → исключение (v1: один чарт).
 ConstrainedTriangulation delaunayConstrained(const std::vector<Point> &points,
                                              const std::vector<ConstraintSegment> &constraints);
+
+// --- Инкрементальная локальная вставка (задача 078) ---------------------------------------
+// Долгоживущая ручка над Делоне-сеткой: super-triangle и смежность 076 ЖИВУТ между вставками,
+// так что вставка одной точки = walk-locate + BFS-каверна + веер локально, без rebuild с нуля.
+// Семантика: множество треугольников после серии insertVertex(...) совпадает с delaunay() по тем
+// же точкам (Делоне уникальна вне ко-круговых вырождений; порядок вставки тот же). Реализация
+// в .cpp (PImpl, чтобы не тащить Builder/предикаты в заголовок).
+class IncrementalDelaunay
+{
+public:
+  // Построить начальную сетку по seed-точкам (как delaunay): super-triangle добавлен и хранится.
+  explicit IncrementalDelaunay(const std::vector<Point> &seed);
+  ~IncrementalDelaunay();
+
+  IncrementalDelaunay(const IncrementalDelaunay &) = delete;
+  IncrementalDelaunay &operator=(const IncrementalDelaunay &) = delete;
+
+  // Вставить ОДНУ точку локально в существующую сетку; вернуть индекс новой вершины.
+  // Точка обязана быть целочисленной и строго внутри текущей выпуклой оболочки seed-точек.
+  int insertVertex(const Point &p);
+
+  // Снимок: только исходные вершины (super-triangle снят), CCW-треугольники без super-вершин.
+  [[nodiscard]] Triangulation snapshot() const;
+
+private:
+  struct Impl;
+  std::unique_ptr<Impl> impl_;
+};
 
 } // namespace leadline

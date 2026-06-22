@@ -1,18 +1,34 @@
+#include <algorithm>
+#include <array>
+#include <set>
 #include <stdexcept>
+#include <tuple>
+#include <utility>
 #include <vector>
 
 #include "cdt.h"
+#include "cdt_input.h"
+#include "chart.h"
 #include "point.h"
 #include "predicates.h"
 #include "test_harness.h"
 
+#ifndef LEADLINE_FIXTURES_DIR
+#define LEADLINE_FIXTURES_DIR "tests/fixtures"
+#endif
+
+using leadline::CdtInput;
+using leadline::cdtInputFromChart;
 using leadline::ConstrainedTriangulation;
 using leadline::ConstraintSegment;
 using leadline::delaunay;
 using leadline::delaunayConstrained;
 using leadline::inCircle;
+using leadline::IncrementalDelaunay;
 using leadline::orient2d;
 using leadline::Point;
+using leadline::readChart;
+using leadline::SparseChart;
 using leadline::Triangle;
 using leadline::Triangulation;
 
@@ -55,6 +71,32 @@ std::vector<Point> grid4x4()
     }
   }
   return pts;
+}
+
+// Канонический набор треугольников: каждый как отсортированная тройка ИНДЕКСОВ ВЕРШИН по
+// координате (а не по индексу), чтобы сравнение не зависело от порядка вставки/нумерации вершин.
+std::set<std::tuple<long, long, long, long, long, long>> triCoordSet(const Triangulation &t)
+{
+  std::set<std::tuple<long, long, long, long, long, long>> out;
+  for (const Triangle &tr : t.triangles)
+  {
+    std::array<std::pair<long, long>, 3> p = {{{t.vertices[tr.a].x, t.vertices[tr.a].y},
+                                               {t.vertices[tr.b].x, t.vertices[tr.b].y},
+                                               {t.vertices[tr.c].x, t.vertices[tr.c].y}}};
+    std::sort(p.begin(), p.end());
+    out.insert(std::make_tuple(p[0].first, p[0].second, p[1].first, p[1].second, p[2].first, p[2].second));
+  }
+  return out;
+}
+
+std::set<std::pair<long, long>> vertCoordSet(const Triangulation &t)
+{
+  std::set<std::pair<long, long>> out;
+  for (const Point &v : t.vertices)
+  {
+    out.insert({v.x, v.y});
+  }
+  return out;
 }
 
 } // namespace
@@ -186,4 +228,79 @@ LL_TEST(constrained_is_deterministic)
     CHECK(a.mesh.triangles[i].b == b.mesh.triangles[i].b);
     CHECK(a.mesh.triangles[i].c == b.mesh.triangles[i].c);
   }
+}
+
+// 078: вставить K точек инкрементально == построить с нуля с теми же seed+K точками.
+// Сравнение по КООРДИНАТНЫМ множествам (вершины и треугольники), порядок не важен.
+LL_TEST(incremental_set_identical_to_scratch_general)
+{
+  const std::vector<Point> seed = {{0, 0}, {1000, 0}, {1000, 1000}, {0, 1000}, {500, 500}};
+  const std::vector<Point> extra = {{250, 300}, {700, 200}, {300, 750}, {620, 640}, {480, 180}};
+
+  IncrementalDelaunay inc(seed);
+  for (const Point &p : extra)
+  {
+    inc.insertVertex(p);
+  }
+  const Triangulation got = inc.snapshot();
+
+  std::vector<Point> all = seed;
+  all.insert(all.end(), extra.begin(), extra.end());
+  const Triangulation scratch = delaunay(all);
+
+  CHECK(vertCoordSet(got) == vertCoordSet(scratch));
+  CHECK(triCoordSet(got) == triCoordSet(scratch));
+  CHECK(got.triangles.size() == scratch.triangles.size());
+}
+
+// Снимок инкрементальной сетки удовлетворяет сильному инварианту Делоне (пустые окружности).
+LL_TEST(incremental_snapshot_is_delaunay)
+{
+  const std::vector<Point> seed = {{0, 0}, {900, 0}, {900, 900}, {0, 900}};
+  IncrementalDelaunay inc(seed);
+  for (const Point &p : {Point{100, 200}, Point{640, 110}, Point{500, 700}, Point{200, 640}, Point{450, 450}})
+  {
+    inc.insertVertex(p);
+  }
+  CHECK(isDelaunay(inc.snapshot()));
+}
+
+// Детерминизм: две независимые инкрементальные прогонки -> идентичные множества (байт-в-байт логика).
+LL_TEST(incremental_is_deterministic)
+{
+  const std::vector<Point> seed = {{0, 0}, {1000, 0}, {1000, 1000}, {0, 1000}};
+  const std::vector<Point> extra = {{300, 200}, {700, 650}, {450, 480}, {220, 770}};
+  auto run = [&]()
+  {
+    IncrementalDelaunay inc(seed);
+    for (const Point &p : extra)
+    {
+      inc.insertVertex(p);
+    }
+    return triCoordSet(inc.snapshot());
+  };
+  CHECK(run() == run());
+}
+
+// 078, реальные данные: set-identical на узлах настоящего ENC-чарта (субсет US5NY1CM).
+// Узлы делятся 70/30; 30% вставляются инкрементально в сетку, построенную по 70%. Итог обязан
+// совпасть по координатным множествам вершин и треугольников с полной перестройкой по всем узлам.
+LL_TEST(incremental_set_identical_on_real_enc_subset)
+{
+  const SparseChart chart = readChart(LEADLINE_FIXTURES_DIR "/real/enc_us5ny1cm_sub.chart");
+  const CdtInput in = cdtInputFromChart(chart);
+  REQUIRE(in.nodes.size() > 50);
+  const std::size_t cut = in.nodes.size() * 7 / 10;
+
+  IncrementalDelaunay inc(std::vector<Point>(in.nodes.begin(), in.nodes.begin() + static_cast<long>(cut)));
+  for (std::size_t i = cut; i < in.nodes.size(); ++i)
+  {
+    inc.insertVertex(in.nodes[i]);
+  }
+  const Triangulation got = inc.snapshot();
+  const Triangulation scratch = delaunay(in.nodes);
+
+  CHECK(vertCoordSet(got) == vertCoordSet(scratch));
+  CHECK(triCoordSet(got) == triCoordSet(scratch));
+  CHECK(got.triangles.size() == scratch.triangles.size());
 }
