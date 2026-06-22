@@ -49,4 +49,25 @@ namespace leadline
 [[nodiscard]] CdtInput refineSliverFansIter(const CdtInput &in, double minAngleDeg, int minSliverTris = 3,
                                             double kMargin = 0.05, int maxPasses = 12);
 
+// Число DEPTH-SPANNING щепок: грань-щепка (минимальный угол < minAngleDeg), у которой перепад глубин вершин
+// (max−min из in.depth) > kSpanEps. Это ЕДИНСТВЕННАЯ мишень задачи 077 (плоские = invalid-flat, отдельно).
+// in.depth должен соответствовать mesh.vertices по индексам. Для замера до/после рефайнмента.
+[[nodiscard]] int spanningSliverCount(const Triangulation &mesh, const CdtInput &in, double minAngleDeg);
+
+// Единый рефайнмент щепок (077, обобщение refineSliverFans на N=1..N). Целит ТОЛЬКО depth-spanning щепки;
+// плоские (invalid-flat) ПРОПУСКАЕТ. Вокруг каждой вершины растит КЛАСТЕР смежных-по-углу щепок в пределах
+// углового охвата ≤ maxSpanDeg (разнесённые большим углом — НЕ один веер, режутся в отдельные одиночки).
+// Центр кластера: центроид вершин при N≥2; CIRCUMCENTER (snap ≤1 клетки, v2-relax) при N=1 — центроид тонкой
+// грани лёг бы на длинное ребро, circumcenter равноудалён. Encroachment (Ruppert): если центр в диаметральном
+// круге КОНСТРЕЙНД-субсегмента — центр не вставляем, а дробим тот субсегмент в целой точке. Z = поверхность в
+// точке, зажатая в [min,max] глубин грани (bracket). Детерминирован (обход по индексам). Перестройка CDT —
+// снаружи (delaunayConstrained). Источник: Ruppert 1995 (circumcenter + segment split); фэн-кластер — 072.
+[[nodiscard]] CdtInput refineSliverClusters(const CdtInput &in, const Triangulation &mesh, double minAngleDeg,
+                                            double maxSpanDeg = 30.0, double kMargin = 0.05);
+
+// Итеративный кластер-рефайнмент: {refineSliverClusters → перестроить CDT} до maxPasses или фикс-точки.
+// Видит новые щепки после ретриангуляции. Детерминирован, grid-safe. Аналог refineSliverFansIter для 077.
+[[nodiscard]] CdtInput refineSliverClustersIter(const CdtInput &in, double minAngleDeg, double maxSpanDeg = 30.0,
+                                                double kMargin = 0.05, int maxPasses = 12);
+
 } // namespace leadline
