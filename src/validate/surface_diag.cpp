@@ -212,20 +212,26 @@ void accumulateFreeDihedrals(const Stage4Mesh &mesh, const WallField &wf, double
 
 } // namespace
 
+int countSlivers(const Stage4Mesh &mesh, double minAngle)
+{
+  const std::vector<Point> &v = mesh.tin.ct.mesh.vertices;
+  int n = 0;
+  for (const Triangle &t : mesh.tin.ct.mesh.triangles)
+  {
+    n += minAngleDeg(v[static_cast<std::size_t>(t.a)], v[static_cast<std::size_t>(t.b)],
+                     v[static_cast<std::size_t>(t.c)]) < minAngle
+             ? 1
+             : 0;
+  }
+  return n;
+}
+
 SurfaceDiag surfaceDiagnostics(const Stage4Mesh &mesh, const WallField &wf, double minAngle, double foldEps)
 {
   SurfaceDiag d;
   const std::vector<Triangle> &tris = mesh.tin.ct.mesh.triangles;
-  const std::vector<Point> &v = mesh.tin.ct.mesh.vertices;
   d.faces = static_cast<int>(tris.size());
-  for (const Triangle &t : tris)
-  {
-    if (minAngleDeg(v[static_cast<std::size_t>(t.a)], v[static_cast<std::size_t>(t.b)],
-                    v[static_cast<std::size_t>(t.c)]) < minAngle)
-    {
-      ++d.slivers;
-    }
-  }
+  d.slivers = countSlivers(mesh, minAngle);
   const std::vector<HalfEdge> &he = mesh.dcel.halfEdges;
   for (int h = 0; h < static_cast<int>(he.size()); ++h)
   {
@@ -235,7 +241,14 @@ SurfaceDiag surfaceDiagnostics(const Stage4Mesh &mesh, const WallField &wf, doub
       continue; // внутреннее ребро, один раз (по меньшему origin)
     }
     ++d.interiorEdges;
-    classifyEdge(mesh, wf, h, foldEps, d);
+    // На sliver-грани конечная разность C0 в (целочисленной) середине ребра съезжает с ребра и ловит
+    // экстраполяцию CT, а не разрыв (как и в edgeDihedral «на игле недостоверна»). CT C0 по построению —
+    // мерим складку только на НЕвырожденных гранях, иначе это артефакт линейки, не морщина (JOURNEY 35).
+    const int f2 = he[static_cast<std::size_t>(e.twin)].face;
+    if (faceMinAngleDeg(mesh, e.face) >= minAngle && faceMinAngleDeg(mesh, f2) >= minAngle)
+    {
+      classifyEdge(mesh, wf, h, foldEps, d);
+    }
   }
   accumulateFreeDihedrals(mesh, wf, minAngle, d);
   return d;

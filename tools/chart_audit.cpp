@@ -1,9 +1,13 @@
 // Прогон ПРОДУКТА на РЕАЛЬНОМ чарте (sparse.chart из NOAA ENC S-57). readChart → TIN → CT → банки/тальвеги,
 // проверка инвариантов продукта: вырожденные грани, NaN, originals-exact (реальные соундинги/контур-вершины
 // воспроизведены ровно), складки, банки, тальвеги. RMSE тут НЕТ (нужна независимая правда, задача 069).
+#include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
+#include <limits>
 #include <string>
+#include <vector>
 
 #include "cdt.h"
 #include "cdt_input.h"
@@ -21,6 +25,161 @@
 #include "validate/surface_diag.h"
 
 using namespace leadline;
+
+namespace
+{
+
+// Ray-casting point-in-polygon по набору граничных отрезков (кольцо DEPARE). Луч вправо вдоль +x;
+// считаем пересечения с отрезками, у которых y-интервал охватывает qy. Нечётно -> внутри.
+bool pointInDepare(const DeparePolygon &dep, Point q)
+{
+  bool inside = false;
+  const double qx = static_cast<double>(q.x);
+  const double qy = static_cast<double>(q.y);
+  for (const Segment &s : dep.boundary)
+  {
+    const double ay = static_cast<double>(s.a.y);
+    const double by = static_cast<double>(s.b.y);
+    if ((ay > qy) == (by > qy))
+    {
+      continue;
+    }
+    const double ax = static_cast<double>(s.a.x);
+    const double bx = static_cast<double>(s.b.x);
+    const double xCross = ax + (qy - ay) / (by - ay) * (bx - ax);
+    if (xCross > qx)
+    {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
+struct Violation
+{
+  Point at;
+  double z;
+  double lo;
+  double hi;
+};
+
+struct RangeStats
+{
+  long sampled = 0;
+  long violations = 0;
+  double worst = 0.0;
+  Violation worstV{};
+  std::vector<Violation> examples;
+};
+
+void checkPoint(const Stage4Mesh &mesh, const WallField &wf, const DeparePolygon &dep, Point q, RangeStats &st)
+{
+  const int f = locateFace(mesh.dcel, q, 0);
+  if (f < 0)
+  {
+    return;
+  }
+  const double z = geomorphDepthAt(mesh, wf, f, q);
+  if (!std::isfinite(z))
+  {
+    return;
+  }
+  ++st.sampled;
+  const double tol = 0.1;
+  const double over = z - (dep.zmax + tol);
+  const double under = (dep.zmin - tol) - z;
+  const double viol = std::max(over, under);
+  if (viol > 0.0)
+  {
+    ++st.violations;
+    const Violation v{q, z, dep.zmin, dep.zmax};
+    if (viol > st.worst)
+    {
+      st.worst = viol;
+      st.worstV = v;
+    }
+    if (st.examples.size() < 3)
+    {
+      st.examples.push_back(v);
+    }
+  }
+}
+
+double bboxArea(const DeparePolygon &dep)
+{
+  std::int64_t minx = std::numeric_limits<std::int64_t>::max();
+  std::int64_t miny = std::numeric_limits<std::int64_t>::max();
+  std::int64_t maxx = std::numeric_limits<std::int64_t>::min();
+  std::int64_t maxy = std::numeric_limits<std::int64_t>::min();
+  for (const Segment &s : dep.boundary)
+  {
+    minx = std::min({minx, s.a.x, s.b.x});
+    miny = std::min({miny, s.a.y, s.b.y});
+    maxx = std::max({maxx, s.a.x, s.b.x});
+    maxy = std::max({maxy, s.a.y, s.b.y});
+  }
+  return static_cast<double>(maxx - minx) * static_cast<double>(maxy - miny);
+}
+
+// DEPARE-полигоны в ENC экспортируем только внешним кольцом (дыры-острова не вырезаны), поэтому
+// большая «глубокая» арея геометрически накрывает вложенную мелкую. Точку относим к НАИМЕНЬШЕЙ
+// (по bbox) содержащей её ареи — это и есть истинная (внутренняя) классификация.
+const DeparePolygon *smallestContaining(const std::vector<DeparePolygon> &deps, Point q)
+{
+  const DeparePolygon *best = nullptr;
+  double bestArea = 0.0;
+  for (const DeparePolygon &d : deps)
+  {
+    if (!pointInDepare(d, q))
+    {
+      continue;
+    }
+    const double a = bboxArea(d);
+    if (best == nullptr || a < bestArea)
+    {
+      best = &d;
+      bestArea = a;
+    }
+  }
+  return best;
+}
+
+// Грубый грид по bbox чарта; каждую точку относим к содержащей DEPARE и проверяем глубину поверхности.
+RangeStats validateInRange(const Stage4Mesh &mesh, const WallField &wf, const SparseChart &chart, int grid)
+{
+  std::int64_t minx = std::numeric_limits<std::int64_t>::max();
+  std::int64_t miny = std::numeric_limits<std::int64_t>::max();
+  std::int64_t maxx = std::numeric_limits<std::int64_t>::min();
+  std::int64_t maxy = std::numeric_limits<std::int64_t>::min();
+  for (const DeparePolygon &d : chart.depare)
+  {
+    for (const Segment &s : d.boundary)
+    {
+      minx = std::min({minx, s.a.x, s.b.x});
+      miny = std::min({miny, s.a.y, s.b.y});
+      maxx = std::max({maxx, s.a.x, s.b.x});
+      maxy = std::max({maxy, s.a.y, s.b.y});
+    }
+  }
+  RangeStats st;
+  for (int iy = 0; iy < grid; ++iy)
+  {
+    for (int ix = 0; ix < grid; ++ix)
+    {
+      Point q;
+      q.x = minx + (maxx - minx) * ix / (grid - 1);
+      q.y = miny + (maxy - miny) * iy / (grid - 1);
+      const DeparePolygon *d = smallestContaining(chart.depare, q);
+      if (d != nullptr)
+      {
+        checkPoint(mesh, wf, *d, q, st);
+      }
+    }
+  }
+  return st;
+}
+
+} // namespace
 
 int main(int argc, char **argv)
 {
@@ -101,5 +260,19 @@ int main(int argc, char **argv)
   std::printf("  геоморфология: банок=%s тальвегов=%d гребней=%d\n",
               banksOk ? std::to_string(banks.size()).c_str() : "(skip: O(N·M·S) перф)", channels,
               static_cast<int>(net.size()) - channels);
+
+  const RangeStats rs = validateInRange(mesh, wf, chart, 80);
+  std::printf("  DEPARE in-range: areas=%zu sampled-in-DEPARE=%ld VIOLATE=%ld worst=%.2fм\n", chart.depare.size(),
+              rs.sampled, rs.violations, rs.worst);
+  if (rs.violations > 0)
+  {
+    std::printf("    worst @(%lld,%lld): z=%.2f вне [%.2f,%.2f]\n", static_cast<long long>(rs.worstV.at.x),
+                static_cast<long long>(rs.worstV.at.y), rs.worstV.z, rs.worstV.lo, rs.worstV.hi);
+    for (const Violation &v : rs.examples)
+    {
+      std::printf("    напр. @(%lld,%lld): z=%.2f вне [%.2f,%.2f]\n", static_cast<long long>(v.at.x),
+                  static_cast<long long>(v.at.y), v.z, v.lo, v.hi);
+    }
+  }
   return 0;
 }
