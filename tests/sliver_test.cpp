@@ -91,3 +91,30 @@ LL_TEST(sliver_refine_splits_contour_long_edge)
   CHECK(in2.depth.back() == 5.0); // Z середины = уровень контура (оба конца 5) — определён, НЕ floating
   CHECK(in2.nodes.back().x == 1000 && in2.nodes.back().y == 0); // ровно середина контурного ребра
 }
+
+// СКЕПТИК-КЛЮЧ ОПРОВЕРГ: вставка midpoint во ВНУТРЕННИЕ длинные рёбра щепок их НЕ снижает, а УВЕЛИЧИВАЕТ
+// (794→1069) — новая точка плодит новые тонкие грани. Edge-midpoint — не то место Steiner (нужен
+// circumcenter, Ruppert; но он вне грида — запрещено v1). Тест ДОКУМЕНТИРУЕТ тупик (JOURNEY 41).
+LL_TEST(sliver_refine_interior_WORSENS_slivers_edge_midpoint_dead_end)
+{
+  const GridSpec spec{101, 101, 0.0, 0.0, 10.0, 10.0};
+  const TruthField truth = sampleSeabed(SeabedParams{}, spec);
+  const Quantizer quant(1000.0, 0.0, 0.0);
+  ChartBuildOptions opts;
+  opts.soundingStep = 10;
+  SparseChart chart = buildSparseChart(truth, quant, opts);
+  chart.walls.push_back(buildWall(SeabedParams{}, quant));
+
+  const CdtInput in = cdtInputFromChart(chart);
+  const ConstrainedTriangulation ct1 = delaunayConstrained(in.nodes, in.constraints);
+  const int s1 = sliverCount(ct1.mesh, 10.0);
+
+  const CdtInput in2 = refineSliversInterior(in, ct1.mesh, 10.0);
+  const ConstrainedTriangulation ct2 = delaunayConstrained(in2.nodes, in2.constraints);
+  const int s2 = sliverCount(ct2.mesh, 10.0);
+
+  std::fprintf(stderr, "  interior-refine: щепок ДО=%d ПОСЛЕ=%d  узлов %zu→%zu (вставлено %zu)\n", s1, s2,
+               in.nodes.size(), in2.nodes.size(), in2.nodes.size() - in.nodes.size());
+  CHECK(in2.nodes.size() > in.nodes.size()); // внутренние длинные рёбра есть → вставка была
+  CHECK(s2 > s1); // ОПРОВЕРГНУТО: edge-midpoint УХУДШАЕТ (плодит щепки) — circumcenter нужен, но вне грида v1
+}

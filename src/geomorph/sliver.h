@@ -25,4 +25,11 @@ namespace leadline
 // CdtInput для повторного delaunayConstrained. Детерминирован. Источник: Ruppert 1995 (split сегментов).
 [[nodiscard]] CdtInput refineSliverConstraints(const CdtInput &in, const Triangulation &mesh, double minAngleDeg);
 
+// Случай 2 (ОПРОВЕРГНУТО на реальных данных, JOURNEY 41): вставка midpoint ВНУТРЕННИХ длинных рёбер щепок
+// УХУДШАЕТ — щепок 794→1069 (новая точка плодит новые тонкие грани). Edge-midpoint — НЕ то место Steiner;
+// литература (Ruppert) требует CIRCUMCENTER, но он — сконструированная точка ВНЕ грида (запрещено v1:
+// no constructed points / snap-rounding). Оставлено как ИЗМЕРЕННЫЙ ТУПИК (тест документирует), НЕ для
+// продакшена. Удаление внутренних щепок в v1 заблокировано → пока обходим в метриках.
+[[nodiscard]] CdtInput refineSliversInterior(const CdtInput &in, const Triangulation &mesh, double minAngleDeg);
+
 } // namespace leadline

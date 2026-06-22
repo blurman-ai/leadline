@@ -152,4 +152,42 @@ CdtInput refineSliverConstraints(const CdtInput &in, const Triangulation &mesh, 
   return out;
 }
 
+// Добавить плавающий узел-середину ребра (p,q), если позиция свободна. Z — заглушка (среднее концов).
+void addFloatingMid(CdtInput &out, std::set<std::pair<std::int64_t, std::int64_t>> &occupied, const CdtInput &in, int p,
+                    int q)
+{
+  const std::size_t pu = static_cast<std::size_t>(p);
+  const std::size_t qu = static_cast<std::size_t>(q);
+  const Point m{(in.nodes[pu].x + in.nodes[qu].x) / 2, (in.nodes[pu].y + in.nodes[qu].y) / 2};
+  if (occupied.insert({m.x, m.y}).second)
+  {
+    out.nodes.push_back(m);
+    out.depth.push_back((in.depth[pu] + in.depth[qu]) / 2.0); // floating-заглушка (Z из геоморфолинии — позже)
+    out.wallNode.push_back(false);
+  }
+}
+
+CdtInput refineSliversInterior(const CdtInput &in, const Triangulation &mesh, double minAngleDeg)
+{
+  const std::map<std::pair<int, int>, int> cmap = buildConstraintMap(in.constraints);
+  std::set<std::pair<std::int64_t, std::int64_t>> occupied;
+  for (const Point &p : in.nodes)
+  {
+    occupied.insert({p.x, p.y});
+  }
+  CdtInput out = in;
+  for (const Triangle &t : mesh.triangles)
+  {
+    const Point &a = mesh.vertices[static_cast<std::size_t>(t.a)];
+    const Point &b = mesh.vertices[static_cast<std::size_t>(t.b)];
+    const Point &c = mesh.vertices[static_cast<std::size_t>(t.c)];
+    const std::pair<int, int> e = longestEdgeIdx(t, mesh.vertices);
+    if (minAngle(a, b, c) < minAngleDeg && cmap.count({std::min(e.first, e.second), std::max(e.first, e.second)}) == 0)
+    {
+      addFloatingMid(out, occupied, in, e.first, e.second);
+    }
+  }
+  return out;
+}
+
 } // namespace leadline
