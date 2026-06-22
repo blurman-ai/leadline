@@ -39,6 +39,10 @@ These are the rules most likely to be broken without noticing. All are load-bear
    chart data as its skeleton: original soundings/contour vertices are nodes,
    original contours/coastlines/walls are constrained, immutable edges. New vertices
    are inserted *between* them; originals are never moved, resampled, or rounded.
+   **(v2-relax 2026-06-22 — DECISIONS.md: оригиналы могут смещаться, а новые точки
+   snap-round'иться на грид, но любое смещение ограничено ≤1 клеткой квантования;
+   предикаты остаются точными целыми. Применять только когда дешёвый defold-by-Z
+   недостаточен.)**
    Slope/flow/curvature/thalwegs are computed **over the TIN** (per-face gradients,
    half-edge traversal), not via raster terrain libs. A regular grid as a primary
    structure is banned by construction — it would resample the chart. (A dense DTM
@@ -51,7 +55,9 @@ These are the rules most likely to be broken without noticing. All are load-bear
    domain). **Forbidden:** "fix robustness with long double / quad / epsilon
    tuning" — that approach is wrong and banned here. New vertices go strictly inside a
    face or on a constrained edge, so no intersection points are constructed and no
-   snapping is needed in v1.
+   snapping is needed in v1. **(v2-relax 2026-06-22 — DECISIONS.md: snap-rounding на
+   целый грид теперь разрешён в пределах ≤1 клетки; точные целые предикаты и запрет
+   long-double/epsilon-тюнинга остаются в силе — snapped-точка целая, robustness цела.)**
 
 4. **Permissive license target — no CGAL.** CGAL is GPLv3 (viral) and would defeat
    the portfolio purpose. Use permissive building blocks only: `Triangle`
