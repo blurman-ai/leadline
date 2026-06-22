@@ -101,6 +101,10 @@ target_link_libraries(chart_audit PRIVATE leadline_core)
 add_executable(sliver_classify tools/sliver_classify.cpp)
 target_link_libraries(sliver_classify PRIVATE leadline_core)
 
+# --- per-pass distance-of-inserted-points-to-contour probe (cascade diagnosis) ----
+add_executable(sliver_distprobe tools/sliver_distprobe.cpp)
+target_link_libraries(sliver_distprobe PRIVATE leadline_core)
+
 # --- sliver provenance/flatness cross-tab vs invalid-flat (investigation) ----
 add_executable(sliver_provenance tools/sliver_provenance.cpp)
 target_link_libraries(sliver_provenance PRIVATE leadline_core)

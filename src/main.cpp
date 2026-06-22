@@ -567,6 +567,82 @@ int cmdInsertDemo(int argc, char **argv)
   return 0;
 }
 
+// Точки, вставленные на одном проходе [prevN..), как JSON [[x,y,z]].
+void emitPassPts(std::ofstream &o, std::size_t prevN, const leadline::CdtInput &next, const leadline::Quantizer &q)
+{
+  o << '[';
+  for (std::size_t i = prevN; i < next.nodes.size(); ++i)
+  {
+    o << (i > prevN ? "," : "") << '[' << q.toWorldX(next.nodes[i].x) << ',' << q.toWorldY(next.nodes[i].y) << ','
+      << next.depth[i] << ']';
+  }
+  o << ']';
+}
+
+// 6 проходов кластер-рефайнмента; каждый проход → {pts:[вставленные], tin:{nodes,edges после вставки}}.
+// TIN после прохода даёт подтверждение: видно, что точка села внутрь фэна и разбила его. Закрывает объект.
+void emitStepPasses(std::ofstream &o, leadline::CdtInput cur, const leadline::Quantizer &q)
+{
+  using namespace leadline;
+  o << ",\"passes\":[";
+  for (int pass = 0; pass < 6; ++pass)
+  {
+    const ConstrainedTriangulation ct = delaunayConstrained(cur.nodes, cur.constraints);
+    const CdtInput next = refineSliverClusters(cur, ct.mesh, 10.0, 30.0, 0.05);
+    const ConstrainedTriangulation nct = delaunayConstrained(next.nodes, next.constraints);
+    o << (pass ? ",{" : "{") << "\"pts\":";
+    emitPassPts(o, cur.nodes.size(), next, q);
+    o << ',';
+    emitTinJson(o, "tin", nct, next.depth, q);
+    o << '}';
+    cur = next;
+  }
+  o << "]}";
+}
+
+// chart → collapse → base CDT → steps_data.js (bbox + base TIN + 6 проходов точек).
+void writeStepsJs(const std::string &dir, const leadline::SparseChart &chart, const leadline::Quantizer &q)
+{
+  using namespace leadline;
+  CdtInput cur = collapseContourNeedles(cdtInputFromChart(chart)).input;
+  ConstrainedTriangulation baseCT = delaunayConstrained(cur.nodes, cur.constraints);
+  resolveWallNodeDepth(buildDcel(baseCT), cur);
+  const TinField base = buildTinField(baseCT, cur.depth);
+  const std::array<double, 6> bb = bboxOf(base.ct.mesh.vertices, base.depth, q);
+  std::ofstream o(dir + "/steps_data.js");
+  o << "window.STEPS_DATA={\"bbox\":[";
+  for (int i = 0; i < 6; ++i)
+  {
+    o << (i ? "," : "") << bb[static_cast<std::size_t>(i)];
+  }
+  o << "],";
+  emitTinJson(o, "base", base.ct, base.depth, q);
+  emitStepPasses(o, cur, q);
+}
+
+// steps-demo: исходный TIN + точки каждого из 6 проходов кластер-рефайнмента (слои в tools/viewer/steps.html).
+int cmdStepsDemo(int argc, char **argv)
+{
+  if (argc < 4)
+  {
+    std::fprintf(stderr, "steps-demo: usage: steps-demo <chart> <outdir>\n");
+    return 2;
+  }
+  try
+  {
+    const leadline::SparseChart chart = leadline::readChart(argv[2]);
+    const leadline::Quantizer q(chart.scale, chart.originX, chart.originY);
+    writeStepsJs(argv[3], chart, q);
+    std::printf("steps-demo: 6 проходов -> %s\n", argv[3]);
+  }
+  catch (const std::exception &e)
+  {
+    std::fprintf(stderr, "steps-demo: %s\n", e.what());
+    return 3;
+  }
+  return 0;
+}
+
 int cmdGenSeabed(int argc, char **argv)
 {
   if (argc < 3)
@@ -657,7 +733,7 @@ struct Command
   int (*fn)(int, char **);
 };
 
-const std::array<Command, 11> kCommands = {{
+const std::array<Command, 12> kCommands = {{
     {"gen-seabed", cmdGenSeabed},
     {"stage1", cmdStage1},
     {"stage1-grid", cmdStage1Grid},
@@ -669,6 +745,7 @@ const std::array<Command, 11> kCommands = {{
     {"viewer-export", cmdViewerExport},
     {"viewer-export-chart", cmdViewerExportChart},
     {"insert-demo", cmdInsertDemo},
+    {"steps-demo", cmdStepsDemo},
 }};
 
 } // namespace

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<!-- leadline steps-demo — ЧИСТАЯ ВИЗУАЛИЗАЦИЯ. Исходный TIN + точки, вставленные на каждом проходе
+     кластер-рефайнмента (6 слоёв). Читает window.STEPS_DATA (leadline steps-demo). Только отображает. -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <title>leadline steps</title>
+  <style>
+    body { margin: 0; font: 13px/1.4 system-ui, sans-serif; background: #11151c; color: #dfe6ee; }
+    #c { position: fixed; inset: 0; }
+    #panel { position: fixed; top: 10px; left: 10px; width: 200px; padding: 12px 14px;
+      background: rgba(20,26,34,.92); border: 1px solid #2c3744; border-radius: 8px; }
+    #panel h1 { font-size: 14px; margin: 0 0 8px; }
+    #panel label { display: block; margin: 4px 0; cursor: pointer; }
+    .sw { display: inline-block; width: 11px; height: 11px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+    .grp { border-top: 1px solid #2c3744; margin-top: 10px; padding-top: 8px; }
+    input[type=range] { width: 100%; }
+    #caveat { position: fixed; bottom: 8px; left: 10px; right: 10px; text-align: center; color: #c98; font-size: 12px; }
+    .err { color: #f88; padding: 20px; }
+  </style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <div id="panel">
+    <h1>steps-demo</h1>
+    <label><input type="checkbox" id="ly-base" checked /> <span class="sw" style="background:#44505c"></span>исходный TIN</label>
+    <div class="grp" style="font-size:11px;color:#9fb0c0;">точки прохода / TIN после</div>
+    <label><input type="checkbox" id="ly-p0" checked /> <span class="sw" style="background:#49d07a"></span>проход 1 <input type="checkbox" id="ly-t0" /> TIN</label>
+    <label><input type="checkbox" id="ly-p1" checked /> <span class="sw" style="background:#ffd400"></span>проход 2 <input type="checkbox" id="ly-t1" /> TIN</label>
+    <label><input type="checkbox" id="ly-p2" checked /> <span class="sw" style="background:#ff9a3d"></span>проход 3 <input type="checkbox" id="ly-t2" /> TIN</label>
+    <label><input type="checkbox" id="ly-p3" checked /> <span class="sw" style="background:#ff3b3b"></span>проход 4 <input type="checkbox" id="ly-t3" /> TIN</label>
+    <label><input type="checkbox" id="ly-p4" checked /> <span class="sw" style="background:#c451ff"></span>проход 5 <input type="checkbox" id="ly-t4" /> TIN</label>
+    <label><input type="checkbox" id="ly-p5" checked /> <span class="sw" style="background:#3da5ff"></span>проход 6 <input type="checkbox" id="ly-t5" /> TIN</label>
+    <div class="grp">
+      <strong>Вертикаль ×<span id="vex">8</span></strong>
+      <input type="range" id="vexag" min="1" max="40" value="8" />
+    </div>
+  </div>
+  <div id="caveat">advisory reconstruction — NOT navigational depth</div>
+
+  <script src="steps_data.js"></script>
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three.module.js" } }
+  </script>
+  <script type="module" src="steps.js"></script>
+  <script type="module">
+    if (!window.STEPS_DATA) {
+      document.body.innerHTML = '<div class="err">Нет steps_data.js. Запусти: leadline steps-demo &lt;chart&gt; tools/viewer</div>';
+    }
+  </script>
+</body>
+</html>
