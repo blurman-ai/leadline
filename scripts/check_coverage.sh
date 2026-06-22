@@ -109,13 +109,16 @@ BRANCH_INT=$(pct_int "$BRANCH_LINE")
 HTML_DIR="$BUILD_DIR/coverage_html"
 GENHTML_OPTS=()
 [[ -n "${LCOV_IGNORE:-}" ]] && GENHTML_OPTS+=(--ignore-errors "$LCOV_IGNORE")
+# genhtml — лишь HTML-артефакт; гейт решают пороги ниже. genhtml принимает не все
+# --ignore-errors категории geninfo/lcov (напр. 'gcov' на lcov 2.x) → делаем его НЕ-фатальным,
+# чтобы рассинхрон категорий между инструментами не ронял гейт при норм. покрытии.
 genhtml "$INFO_SRC" \
         --output-directory "$HTML_DIR" \
         --title "leadline coverage" \
         --branch-coverage \
         --legend \
         "${GENHTML_OPTS[@]}" \
-        --quiet
+        --quiet || echo "⚠ genhtml failed (HTML-отчёт пропущен); гейт решают пороги ниже"
 
 # ── evaluate thresholds ───────────────────────────────────────────────────────
 PASS=true
