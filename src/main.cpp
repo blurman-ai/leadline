@@ -23,6 +23,7 @@
 #include "interpolate/aniso_estimator.h"
 #include "interpolate/sample.h"
 #include "point.h"
+#include "preprocess/contour_collapse.h"
 #include "quantizer.h"
 #include "seabed.h"
 #include "stage4.h"
@@ -476,31 +477,40 @@ std::vector<std::array<int, 4>> collectSliverTris(const leadline::Triangulation 
   return out;
 }
 
-// Слои insert-demo: TIN до вставки, TIN после, augmented-вход, n0 исходных узлов, оставшиеся щепки.
+// Число depth-spanning щепок (kind==1) в наборе collectSliverTris — для headline до/после.
+std::size_t spanCount(const std::vector<std::array<int, 4>> &v)
+{
+  return static_cast<std::size_t>(
+      std::count_if(v.begin(), v.end(), [](const std::array<int, 4> &t) { return t[3] == 1; }));
+}
+
+// Слои insert-demo: TIN до/после, augmented-вход, n0 исходных узлов, spanning-щепок ДО, оставшиеся щепки.
 struct InsertDemo
 {
   leadline::TinField before;
   leadline::TinField after;
   leadline::CdtInput aug;
   std::size_t n0;
+  std::size_t spanBefore;
   std::vector<std::array<int, 4>> remaining; // [a,b,c,kind] kind 0=плоская,1=с перепадом
 };
 
-// Чарт → CDT (before) → ИТЕРАТИВНАЯ вставка фэн-центров (passes проходов) → CDT (after).
+// Чарт → 079 схлопывание входных игл → CDT (before) → 077 кластер-рефайнмент (passes) → CDT (after).
 InsertDemo buildInsertDemo(const leadline::SparseChart &chart, int passes)
 {
   using namespace leadline;
-  CdtInput in = cdtInputFromChart(chart);
+  CdtInput in = collapseContourNeedles(cdtInputFromChart(chart)).input;
   ConstrainedTriangulation beforeCT = delaunayConstrained(in.nodes, in.constraints);
   resolveWallNodeDepth(buildDcel(beforeCT), in);
   TinField before = buildTinField(beforeCT, in.depth);
+  const std::size_t spanBefore = spanCount(collectSliverTris(before.ct.mesh, before.depth));
   const std::size_t n0 = in.nodes.size();
-  CdtInput aug = refineSliverFansIter(in, 10.0, 3, 0.05, passes);
+  CdtInput aug = refineSliverClustersIter(in, 10.0, 30.0, 0.05, passes);
   ConstrainedTriangulation afterCT = delaunayConstrained(aug.nodes, aug.constraints);
   resolveWallNodeDepth(buildDcel(afterCT), aug);
   TinField after = buildTinField(afterCT, aug.depth);
   std::vector<std::array<int, 4>> remaining = collectSliverTris(after.ct.mesh, after.depth);
-  return InsertDemo{std::move(before), std::move(after), std::move(aug), n0, std::move(remaining)};
+  return InsertDemo{std::move(before), std::move(after), std::move(aug), n0, spanBefore, std::move(remaining)};
 }
 
 // Сериализует три слоя в insert_data.js: bbox, TIN до, вставленные узлы [n0..], TIN после.
@@ -546,8 +556,8 @@ int cmdInsertDemo(int argc, char **argv)
     const leadline::Quantizer q(chart.scale, chart.originX, chart.originY);
     const InsertDemo d = buildInsertDemo(chart, passes);
     writeInsertJs(argv[3], d, q);
-    std::printf("insert-demo: passes=%d before=%zu inserted=%zu after=%zu remaining-slivers=%zu -> %s\n", passes, d.n0,
-                d.aug.nodes.size() - d.n0, d.after.ct.mesh.vertices.size(), d.remaining.size(), argv[3]);
+    std::printf("insert-demo: passes=%d nodes %zu→%zu spanning %zu→%zu (remaining %zu) -> %s\n", passes, d.n0,
+                d.after.ct.mesh.vertices.size(), d.spanBefore, spanCount(d.remaining), d.remaining.size(), argv[3]);
   }
   catch (const std::exception &e)
   {
