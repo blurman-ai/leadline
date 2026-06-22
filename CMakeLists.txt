@@ -51,6 +51,8 @@ add_library(leadline_core
   src/interpolate/sample.cpp
   src/geomorph/slope.cpp
   src/geomorph/flow_direction.cpp
+  src/geomorph/flow_accum.cpp
+  src/geomorph/channel_init.cpp
   src/geomorph/anisotropy.cpp
   src/interpolate/aniso_estimator.cpp
   src/interpolate/clough_tocher.cpp
@@ -93,6 +95,10 @@ target_link_libraries(thalweg_render PRIVATE leadline_core)
 # --- gate: per-face flow direction (026) over analytic seabed -----------------------
 add_executable(flow_dir_render tools/flow_dir_render.cpp)
 target_link_libraries(flow_dir_render PRIVATE leadline_core)
+
+# --- gate: flow accumulation + channel-init (027) over analytic seabed ---------------
+add_executable(flow_accum_render tools/flow_accum_render.cpp)
+target_link_libraries(flow_accum_render PRIVATE leadline_core)
 
 # --- probe: sliver refinement (case1/case2) on a real chart -----------------------
 add_executable(sliver_probe tools/sliver_probe.cpp)
@@ -153,6 +159,8 @@ add_executable(leadline_tests
   tests/sample_test.cpp
   tests/slope_test.cpp
   tests/flow_direction_test.cpp
+  tests/flow_accum_test.cpp
+  tests/channel_init_test.cpp
   tests/anisotropy_test.cpp
   tests/aniso_estimator_test.cpp
   tests/clough_tocher_test.cpp
