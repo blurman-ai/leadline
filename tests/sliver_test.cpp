@@ -319,10 +319,9 @@ LL_TEST(sliver_clusters_skip_flat)
   CHECK(out.nodes.size() == in.nodes.size()); // плоскую не трогаем (no-op)
 }
 
-// N=1: circumcenter тонкой щепки уходит ЗА её длинное ребро (Ruppert) — он садится в СОСЕДНЮЮ фат-грань.
-// Конструктив: тонкая грань {0,1,2} + точка 3 далеко снизу даёт фат-грань {0,1,3}, накрывающую circumcenter.
-// Скептик: центроид тонкой грани лёг бы на длинное ребро (углы не толстеют), circumcenter+snap — в фат-region.
-LL_TEST(sliver_clusters_single_uses_circumcenter)
+// N=1: off-center (Üngör) — circumcenter тонкой щепки ПРИЖАТ к локальному масштабу k·L. Садится в фат-грань
+// через длинное ребро, но БЛИЖЕ raw-circumcenter (не плодит коротких рёбер → нет каскада на плотном дне).
+LL_TEST(sliver_clusters_single_uses_offcenter)
 {
   CdtInput in;
   in.nodes = {{0, 0}, {2000, 0}, {1000, 60}, {1000, -9000}}; // 0,1,2 — тонкая щепка; 3 — низ фат-грани
@@ -334,12 +333,13 @@ LL_TEST(sliver_clusters_single_uses_circumcenter)
   mesh.triangles = {{0, 1, 2}, {1, 0, 3}}; // тонкая + фат-сосед через длинное ребро (0,1)
   REQUIRE(spanningSliverCount(mesh, in, 10.0) == 1); // только {0,1,2} — щепка; {1,0,3} фат
   const CdtInput out = refineSliverClusters(in, mesh, 10.0);
-  std::fprintf(stderr, "  CLUSTERS N=1: вставлено %zu, точка=(%lld,%lld) Z=%.2f\n", out.nodes.size() - in.nodes.size(),
+  std::fprintf(stderr, "  CLUSTERS N=1 off-center: вставлено %zu, точка=(%lld,%lld) Z=%.2f\n",
+               out.nodes.size() - in.nodes.size(),
                out.nodes.size() > in.nodes.size() ? static_cast<long long>(out.nodes.back().x) : -1,
                out.nodes.size() > in.nodes.size() ? static_cast<long long>(out.nodes.back().y) : -1,
                out.nodes.size() > in.nodes.size() ? out.depth.back() : -1.0);
-  REQUIRE(out.nodes.size() == in.nodes.size() + 1); // circumcenter лёг в фат-соседа → вставлен
-  CHECK(out.nodes.back().x == 1000); // на перпендикулярной биссектрисе длинного ребра
-  CHECK(out.nodes.back().y < 0); // ЗА длинным ребром (в фат-region), не на нём
+  REQUIRE(out.nodes.size() == in.nodes.size() + 1); // off-center лёг в фат-соседа → вставлен
+  CHECK(out.nodes.back().y < 0);     // ЗА длинным ребром (в фат-region), не на нём
+  CHECK(out.nodes.back().y > -8000); // ПРИЖАТ к k·L — БЛИЖЕ raw-circumcenter (≈ −8303)
   CHECK(out.depth.back() >= 5.0 && out.depth.back() <= 11.0); // bracket по фат-грани {1,0,3}: 5..8 ⊂ 5..11
 }

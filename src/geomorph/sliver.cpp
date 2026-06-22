@@ -375,8 +375,39 @@ bool isSpanningSliver(const Triangle &t, const Triangulation &mesh, const CdtInp
   return minAngle(a, b, c) < minAngleDeg && triDepthSpan(t, in) > kSpanEps;
 }
 
-// Вершина → индексы инцидентных ей DEPTH-SPANNING щепок (плоские отброшены — мишень только spanning).
-std::vector<std::vector<int>> spanningSliverIncidence(const Triangulation &mesh, const CdtInput &in, double minAngleDeg)
+// Индекс вершины грани с НАИМЕНЬШИМ углом — острый «кончик» щепки.
+int minAngleVertex(const Triangle &t, const Triangulation &mesh)
+{
+  const Point &a = mesh.vertices[static_cast<std::size_t>(t.a)];
+  const Point &b = mesh.vertices[static_cast<std::size_t>(t.b)];
+  const Point &c = mesh.vertices[static_cast<std::size_t>(t.c)];
+  const double aa = angleAt(a, b, c);
+  const double ab = angleAt(b, c, a);
+  const double ac = angleAt(c, a, b);
+  if (aa <= ab && aa <= ac)
+  {
+    return t.a;
+  }
+  return (ab <= ac) ? t.b : t.c;
+}
+
+// Маска: вершина — конец какого-либо КОНСТРЕЙНД-ребра (контур/стена) ⇒ «на фиксированном ребре».
+std::vector<bool> fixedVertexMask(const CdtInput &in, std::size_t nv)
+{
+  std::vector<bool> mask(nv, false);
+  for (const ConstraintSegment &c : in.constraints)
+  {
+    mask[static_cast<std::size_t>(c.u)] = true;
+    mask[static_cast<std::size_t>(c.v)] = true;
+  }
+  return mask;
+}
+
+// Вершина → индексы инцидентных DEPTH-SPANNING щепок, где вершина — АПЕКС (острый min-угол кончик) щепки.
+// Владелец у щепки ровно один (её апекс) → один центр на фэн, без тройной обработки (по разу с каждой вершины).
+// ПРАВИЛО АВТОРА: апекс на фиксированном ребре ⇒ прижата к контуру, оставляем в покое (без bloat-каскада).
+std::vector<std::vector<int>> spanningSliverIncidence(const Triangulation &mesh, const CdtInput &in,
+                                                      const std::vector<bool> &fixedVert, double minAngleDeg)
 {
   std::vector<std::vector<int>> inc(mesh.vertices.size());
   for (int t = 0; t < static_cast<int>(mesh.triangles.size()); ++t)
@@ -386,9 +417,12 @@ std::vector<std::vector<int>> spanningSliverIncidence(const Triangulation &mesh,
     {
       continue;
     }
-    inc[static_cast<std::size_t>(tr.a)].push_back(t);
-    inc[static_cast<std::size_t>(tr.b)].push_back(t);
-    inc[static_cast<std::size_t>(tr.c)].push_back(t);
+    const int apex = minAngleVertex(tr, mesh);
+    if (fixedVert[static_cast<std::size_t>(apex)])
+    {
+      continue; // острый кончик на контуре/стене → не трогаем
+    }
+    inc[static_cast<std::size_t>(apex)].push_back(t); // владелец = апекс, ровно один
   }
   return inc;
 }
@@ -470,6 +504,52 @@ std::optional<Point> circumcenterSnapped(const Point &a, const Point &b, const P
   const double ux = (a2 * (by - cy) + b2 * (cy - ay) + c2 * (ay - by)) / d;
   const double uy = (a2 * (cx - bx) + b2 * (ax - cx) + c2 * (bx - ax)) / d;
   return Point{static_cast<std::int64_t>(std::llround(ux)), static_cast<std::int64_t>(std::llround(uy))};
+}
+
+constexpr double kOffCenter = 1.5; // прокси «локальный масштаб × k» (наш, JOURNEY §46)
+
+// Середина САМОГО КОРОТКОГО ребра грани + длина САМОГО ДЛИННОГО (локальный масштаб L для off-center).
+std::pair<Point, double> shortMidLongLen(const Point &a, const Point &b, const Point &c)
+{
+  const std::array<std::pair<Point, Point>, 3> e = {{{a, b}, {b, c}, {c, a}}};
+  double shortLen = 1e300;
+  double maxLen = 0.0;
+  Point mid{};
+  for (const std::pair<Point, Point> &pr : e)
+  {
+    const double len =
+        std::hypot(static_cast<double>(pr.first.x - pr.second.x), static_cast<double>(pr.first.y - pr.second.y));
+    maxLen = std::max(maxLen, len);
+    if (len < shortLen)
+    {
+      shortLen = len;
+      mid = Point{(pr.first.x + pr.second.x) / 2, (pr.first.y + pr.second.y) / 2};
+    }
+  }
+  return {mid, maxLen};
+}
+
+// off-center (Üngör 2009, DECISIONS): circumcenter, ПРИЖАТЫЙ к локальному масштабу L (длина длинного ребра
+// ≈ контурный шаг). Точку двигаем по лучу mid(коротк.ребро)→cc, НЕ дальше k·L → ребро короче локального
+// шага не возникает → нет каскада новых фанов. Снап на грид. Прокси L×k — наш (JOURNEY §46).
+std::optional<Point> offCenterSnapped(const Point &a, const Point &b, const Point &c, double k)
+{
+  const std::optional<Point> cc = circumcenterSnapped(a, b, c);
+  if (!cc)
+  {
+    return std::nullopt;
+  }
+  const std::pair<Point, double> sm = shortMidLongLen(a, b, c);
+  const double dx = static_cast<double>(cc->x - sm.first.x);
+  const double dy = static_cast<double>(cc->y - sm.first.y);
+  const double dist = std::hypot(dx, dy);
+  if (dist < 1.0 || sm.second <= 0.0)
+  {
+    return cc;
+  }
+  const double t = std::min(1.0, k * sm.second / dist);
+  return Point{static_cast<std::int64_t>(std::llround(static_cast<double>(sm.first.x) + t * dx)),
+               static_cast<std::int64_t>(std::llround(static_cast<double>(sm.first.y) + t * dy))};
 }
 
 } // namespace
@@ -583,9 +663,8 @@ std::optional<Point> clusterCenter(const Triangulation &mesh, const std::vector<
     return Point{sx / n, sy / n};
   }
   const Triangle &tr = mesh.triangles[static_cast<std::size_t>(tris.front())];
-  return circumcenterSnapped(mesh.vertices[static_cast<std::size_t>(tr.a)],
-                             mesh.vertices[static_cast<std::size_t>(tr.b)],
-                             mesh.vertices[static_cast<std::size_t>(tr.c)]);
+  return offCenterSnapped(mesh.vertices[static_cast<std::size_t>(tr.a)], mesh.vertices[static_cast<std::size_t>(tr.b)],
+                          mesh.vertices[static_cast<std::size_t>(tr.c)], kOffCenter);
 }
 
 // Добавить целый узел p с bracket-Z (z посчитан в вызывающем по грани) если позиция свободна. true ⇒ вставлено.
@@ -633,15 +712,9 @@ void processCluster(CdtInput &out, const RefineView &rv, const std::vector<int> 
   {
     return;
   }
-  const int enc = encroachedConstraint(rv.in, *p);
-  if (enc >= 0)
+  if (encroachedConstraint(rv.in, *p) >= 0)
   {
-    const ConstraintSegment &cs = rv.in.constraints[static_cast<std::size_t>(enc)];
-    if (!cs.wall && ctx.splitDone.insert(enc).second) // Ruppert: дробим субсегмент вместо вставки центра
-    {
-      splitConstraint(out, enc, cs.u, cs.v);
-    }
-    return; // не подходим близко к констрейнду (CLAUDE.md §2)
+    return; // ЭКСПЕРИМЕНТ: НЕ дробим контур на encroachment (не сыплем точки на контур) → проверяем bloat
   }
   const int face = faceForCenter(rv.mesh, cluster, rv.cmap, *p, rv.margin);
   if (face >= 0)
@@ -655,7 +728,8 @@ void processCluster(CdtInput &out, const RefineView &rv, const std::vector<int> 
 CdtInput refineSliverClusters(const CdtInput &in, const Triangulation &mesh, double minAngleDeg, double maxSpanDeg,
                               double kMargin)
 {
-  const std::vector<std::vector<int>> inc = spanningSliverIncidence(mesh, in, minAngleDeg);
+  const std::vector<bool> fixedVert = fixedVertexMask(in, mesh.vertices.size());
+  const std::vector<std::vector<int>> inc = spanningSliverIncidence(mesh, in, fixedVert, minAngleDeg);
   const std::map<std::pair<int, int>, int> cmap = buildConstraintMap(in.constraints);
   const RefineView rv{mesh, in, cmap, kMargin};
   ClusterCtx ctx;
