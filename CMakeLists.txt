@@ -88,6 +88,10 @@ target_link_libraries(audit_grid PRIVATE leadline_core)
 add_executable(thalweg_render tools/thalweg_render.cpp)
 target_link_libraries(thalweg_render PRIVATE leadline_core)
 
+# --- probe: sliver refinement (case1/case2) on a real chart -----------------------
+add_executable(sliver_probe tools/sliver_probe.cpp)
+target_link_libraries(sliver_probe PRIVATE leadline_core)
+
 # --- run the product on a REAL chart (sparse.chart from NOAA ENC S-57) --------------
 add_executable(chart_audit tools/chart_audit.cpp)
 target_link_libraries(chart_audit PRIVATE leadline_core)
