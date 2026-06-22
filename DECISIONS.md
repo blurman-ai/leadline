@@ -701,3 +701,23 @@ prominence не ловит.
 gradient-of-plane; сторона выхода решается ТОЧНЫМ `orient2d` (внешняя нормаль ребра), не float. Локальные
 минимумы/плоские грани только МАРКИРУЮТСЯ (isFlat / pit), обработка депрессий (spilling saddles, без
 растрового filling) — отдельная под-задача (027/далее).
+
+---
+
+## 2026-06-23 — Накопление стока: Priority-Flood routing + breach (027/081)
+
+**Решение.** Маршрутизация накопления — **Priority-Flood** (затопление от границы домена по min-PQ
+spill-elevation, каждая грань дренирует туда, откуда затоплена). Гарантирует, что каждая грань стекает к
+границе; питы/flats дренируют через седло. **Breach-семантика: глубины НЕ меняем** (никакого filling —
+только направления стока), исходные узлы immutable. Single-flow steepest-descent ОТВЕРГНУТ (давал
+спурийные питы/2-циклы → 957 sink, рвал тальвег). Детерминизм — PQ/ready-ties по face-index.
+
+**Числа.** sink 957/118 → 25 (реальные депрессии); накопление трассирует ось канала (top-A медиана 20 м
+от оси vs 417 broken). Conservation точная.
+
+**Источники (verified).** Barnes, R., Lehman, C. & Mulla, D. (2014), Priority-flood: an optimal
+depression-filling and watershed-labeling algorithm for DEMs, *Computers & Geosciences* 62:117–127,
+DOI:10.1016/j.cageo.2013.04.024. Breach-вместо-fill: Lindsay, J.B. (2016), Efficient hybrid breaching-
+filling sink removal, *Hydrol. Process.* 30:846–857, DOI:10.1002/hyp.10648; Soille (2004) spurious-pit
+removal. Filling запрещён для батиметрии (досье §6.2, анти-консервативно). Применили опубликованную
+формулу/схему, не код (RichDEM/WhiteboxTools/TauDEM — GPL).

@@ -9,10 +9,11 @@ namespace leadline
 
 {
 
-// Накопление стока по TIN (027): обход flow-DAG граней в топологическом порядке (Kahn, по indegree-0),
-// confluence-грань эмитится только после ВСЕХ контрибьюторов. Single-flow-direction из 026 (вся площадь
-// грани уходит в одну downstream-грань, P=1). Источник: Tarboton & Baker (2008), master recursion
-// A_i = r_i·Δ_i + Σ P_ki·A_k; SCA a=A/b (Moore et al. 1991). Детерминирован (ready-набор по face-index).
+// Накопление стока по TIN (027): маршрутизация Priority-Flood (Barnes, Lehman & Mulla 2014) гарантирует, что
+// КАЖДАЯ грань дренирует к границе домена, питы дренируют через седло (BREACH, глубины НЕ меняем — не filling,
+// досье §6.2); затем накопление обходом flow-DAG в топопорядке (Kahn). A_i = Δ_i + Σ A_контрибьюторов
+// (Tarboton-Baker 2008 master recursion); SCA a=A/b (Moore et al. 1991). Детерминирован (ready/PQ-ties по
+// face-index). sink — внутренность реальной (breach) депрессии: накопление не теряем, но низкая confidence.
 struct FlowAccum
 {
   std::vector<double> area;  // A_i — upslope contributing area, м² (включая собственную Δ)

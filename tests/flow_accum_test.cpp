@@ -6,7 +6,6 @@
 #include "cdt_input.h"
 #include "dcel.h"
 #include "geomorph/flow_accum.h"
-#include "geomorph/flow_direction.h"
 #include "test_harness.h"
 #include "tin_field.h"
 
@@ -40,7 +39,7 @@ Mesh gridMesh(double (*depth)(int, int))
 
 double planeDepth(int, int j) { return 5.0 + 0.02 * (j * 100); } // растёт по +y
 
-double bowlDepth(int i, int j) // чаша: центр (500,500) глубже всего ⇒ депрессия, сток к центру
+double bowlDepth(int i, int j) // чаша: центр (500,500) глубже всего ⇒ замкнутая депрессия (breach-pit)
 {
   const double dx = i * 100 - 500;
   const double dy = j * 100 - 500;
@@ -62,18 +61,31 @@ double totalArea(const TinField &tin)
   return s;
 }
 
+// Грань-устье priority-flood = имеет ребро-границу домена (стена/край оболочки): туда сток уходит за пределы.
+bool isOutlet(const Dcel &dcel, int f)
+{
+  for (int k = 0; k < 3; ++k)
+  {
+    if (neighborFace(dcel, 3 * f + k) < 0)
+    {
+      return true;
+    }
+  }
+  return false;
+}
+
 } // namespace
 
-// Conservation: на ацикличном склоне сумма A по «устьям» (грань без downstream) = суммарной площади граней —
-// вклад массы не теряется и не дублируется.
-LL_TEST(flow_accum_conserves_area_on_slope)
+// Conservation: priority-flood гарантирует, что каждая грань дренирует к границе ⇒ сумма A по граням-устьям
+// = суммарной площади всех граней (масса не теряется и не дублируется).
+LL_TEST(flow_accum_conserves_area_to_boundary)
 {
   const Mesh mesh = gridMesh(planeDepth);
   const FlowAccum fa = flowAccumulate(mesh.tin, mesh.dcel);
   double outletSum = 0.0;
   for (int f = 0; f < static_cast<int>(fa.area.size()); ++f)
   {
-    if (!downstreamEdge(mesh.tin, mesh.dcel, f)) // устье: сток дальше не уходит
+    if (isOutlet(mesh.dcel, f))
     {
       outletSum += fa.area[static_cast<std::size_t>(f)];
     }
@@ -83,27 +95,46 @@ LL_TEST(flow_accum_conserves_area_on_slope)
   CHECK(std::fabs(outletSum - total) < 1e-6 * total);
 }
 
-// Топопорядок: у грани НИЖЕ по течению накопление ≥ накопления контрибьютора (площадь только растёт вниз).
-LL_TEST(flow_accum_monotone_downstream)
+// Ацикличность/полнота: priority-flood дренирует КАЖДУЮ грань — на монотонном склоне breach-pit нет
+// (sink=0). Накопление конечно (без NaN), не превышает суммарной площади.
+LL_TEST(flow_accum_no_pits_on_slope)
 {
   const Mesh mesh = gridMesh(planeDepth);
   const FlowAccum fa = flowAccumulate(mesh.tin, mesh.dcel);
-  int checked = 0;
+  const double total = totalArea(mesh.tin);
+  int sinks = 0;
   for (int f = 0; f < static_cast<int>(fa.area.size()); ++f)
   {
-    const std::optional<int> e = downstreamEdge(mesh.tin, mesh.dcel, f);
-    if (!e || fa.sink[static_cast<std::size_t>(f)])
-    {
-      continue;
-    }
-    const int g = neighborFace(mesh.dcel, *e);
-    CHECK(fa.area[static_cast<std::size_t>(g)] >= fa.area[static_cast<std::size_t>(f)]);
-    ++checked;
+    sinks += fa.sink[static_cast<std::size_t>(f)] ? 1 : 0;
+    CHECK(std::isfinite(fa.area[static_cast<std::size_t>(f)]));
+    CHECK(fa.area[static_cast<std::size_t>(f)] <= total * (1.0 + 1e-9));
   }
-  CHECK(checked > 0);
+  CHECK(sinks == 0); // на чистом склоне замкнутых депрессий нет
 }
 
-// Детерминизм: два прогона → байт-идентичные A/sca/slope/sink.
+// Депрессия: чаша (центр глубже) — priority-flood BREACH'ит её к границе (всё дренирует, reached везде),
+// дно чаши помечено sink (breach-pit interior), сток КОНЦЕНТРИРУЕТСЯ (макс A ≫ среднего).
+LL_TEST(flow_accum_breaches_depression)
+{
+  const Mesh mesh = gridMesh(bowlDepth);
+  const FlowAccum fa = flowAccumulate(mesh.tin, mesh.dcel);
+  double mx = 0.0;
+  double sum = 0.0;
+  int sinks = 0;
+  for (std::size_t i = 0; i < fa.area.size(); ++i)
+  {
+    CHECK(std::isfinite(fa.area[i]));
+    mx = fa.area[i] > mx ? fa.area[i] : mx;
+    sum += fa.area[i];
+    sinks += fa.sink[i] ? 1 : 0;
+  }
+  const double mean = sum / static_cast<double>(fa.area.size());
+  std::fprintf(stderr, "  чаша: макс A=%.0f средн=%.0f sink(breach-pit)=%d\n", mx, mean, sinks);
+  CHECK(mx > 5.0 * mean); // сток собрался по breach-каналу чаши
+  CHECK(sinks >= 1);      // дно чаши помечено как замкнутая депрессия
+}
+
+// Детерминизм: два прогона → байт-идентичные A/sca/sink (ready-набор и PQ-ties по face-index).
 LL_TEST(flow_accum_is_deterministic)
 {
   const Mesh mesh = gridMesh(planeDepth);
@@ -116,23 +147,4 @@ LL_TEST(flow_accum_is_deterministic)
     CHECK(a.sca[i] == b.sca[i]);
     CHECK(a.sink[i] == b.sink[i]);
   }
-}
-
-// Депрессия: чаша (центр глубже) — flowAccumulate ЗАВЕРШАЕТСЯ (не виснет), сток КОНЦЕНТРИРУЕТСЯ к центру
-// (макс. накопление ≫ среднего), накопление конечно (без NaN).
-LL_TEST(flow_accum_concentrates_in_depression)
-{
-  const Mesh mesh = gridMesh(bowlDepth);
-  const FlowAccum fa = flowAccumulate(mesh.tin, mesh.dcel);
-  double mx = 0.0;
-  double sum = 0.0;
-  for (const double a : fa.area)
-  {
-    CHECK(std::isfinite(a));
-    mx = a > mx ? a : mx;
-    sum += a;
-  }
-  const double mean = sum / static_cast<double>(fa.area.size());
-  std::fprintf(stderr, "  депрессия: макс A=%.0f средн=%.0f\n", mx, mean);
-  CHECK(mx > 5.0 * mean); // сток собрался в депрессии, а не размазан
 }
