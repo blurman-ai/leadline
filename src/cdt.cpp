@@ -6,6 +6,7 @@
 #include <map>
 #include <set>
 #include <stdexcept>
+#include <unordered_map>
 #include <utility>
 
 #include "predicates.h"
@@ -39,51 +40,235 @@ bool inCircumcircle(const std::vector<Point> &v, const Triangle &t, int p)
   return inCircle(v[t.a], v[t.b], v[t.c], v[p]) > 0; // t уже CCW
 }
 
-// Граница полости = рёбра, встречающиеся ровно в одном «плохом» треугольнике.
-std::vector<Edge> cavityBoundary(const std::vector<Triangle> &bad)
+std::array<int, 3> verts(const Triangle &t) { return {t.a, t.b, t.c}; }
+
+// k-е ребро треугольника (CCW): сторона, противоположная вершине k = (verts[(k+1)%3], verts[(k+2)%3]).
+Edge triEdge(const Triangle &t, int k)
 {
-  std::vector<Edge> edges;
-  for (const Triangle &t : bad)
+  const std::array<int, 3> idx = verts(t);
+  return Edge{idx[static_cast<std::size_t>((k + 1) % 3)], idx[static_cast<std::size_t>((k + 2) % 3)]};
+}
+
+// Слот ребра (u,v) в треугольнике t (как неориентированного), либо -1.
+int edgeSlot(const Triangle &t, int u, int v)
+{
+  for (int k = 0; k < 3; ++k)
   {
-    const std::array<int, 3> idx = {t.a, t.b, t.c};
-    for (int e = 0; e < 3; ++e)
+    const Edge e = triEdge(t, k);
+    if (sameEdge(e, u, v))
     {
-      edges.push_back(Edge{idx[static_cast<std::size_t>(e)], idx[static_cast<std::size_t>((e + 1) % 3)]});
+      return k;
     }
   }
-  std::vector<Edge> boundary;
-  for (std::size_t i = 0; i < edges.size(); ++i)
+  return -1;
+}
+
+// Граничное ребро полости: основание (u,v), идущее в новый треугольник (u,v,ip), и внешний сосед.
+struct Bound
+{
+  int u = 0;
+  int v = 0;
+  int nb = -1;
+};
+
+// Инкрементальный Bowyer–Watson с поддержкой смежности треугольников: это и есть структура,
+// которой не хватало для walk-based point location (Shewchuk, Triangle). nbr_[t][k] — сосед
+// через k-е ребро (противоположное вершине k) или -1 на границе. Локализация точки — jump-and-walk
+// (Mücke–Saias–Zhu 1997), полость растёт BFS по соседям (inCircle только у границы полости).
+struct Builder
+{
+  const std::vector<Point> &v;
+  std::vector<Triangle> tris_;
+  std::vector<std::array<int, 3>> nbr_;
+  std::vector<bool> dead_;
+  std::vector<int> vertTri_; // вершина -> любой инцидентный живой треугольник (старт walk)
+  int lastLive_ = 0; // запасной старт walk, если сэмпл вершин пуст
+
+  explicit Builder(const std::vector<Point> &points) : v(points), vertTri_(points.size(), -1) {}
+
+  int add(const Triangle &t, const std::array<int, 3> &nb)
   {
-    bool shared = false;
-    for (std::size_t j = 0; j < edges.size(); ++j)
+    const int id = static_cast<int>(tris_.size());
+    tris_.push_back(t);
+    nbr_.push_back(nb);
+    dead_.push_back(false);
+    setVertTri(t, id);
+    lastLive_ = id;
+    return id;
+  }
+
+  void setVertTri(const Triangle &t, int id)
+  {
+    for (const int w : verts(t))
     {
-      if (i != j && sameEdge(edges[i], edges[j].u, edges[j].v))
+      vertTri_[static_cast<std::size_t>(w)] = id;
+    }
+  }
+
+  // Переписать у соседа nb ссылку через ребро (u,v) на newT (фиксап смежности после ретриангуляции).
+  void relink(int nb, int u, int v, int newT)
+  {
+    if (nb < 0)
+    {
+      return;
+    }
+    nbr_[static_cast<std::size_t>(nb)][static_cast<std::size_t>(edgeSlot(tris_[static_cast<std::size_t>(nb)], u, v))] =
+        newT;
+  }
+
+  int sampleStart(int ip) const;
+  int walkTo(int start, const Point &p) const;
+  int locate(int ip) const;
+  std::vector<int> cavity(int start, int ip) const;
+  std::vector<Bound> boundary(const std::vector<int> &bad, const std::vector<bool> &inBad) const;
+  void linkSpoke(int nt, int w, int ip, std::map<int, int> &seen);
+  void insert(int ip);
+};
+
+// Старт walk по jump-and-walk (Mücke–Saias–Zhu 1997): детерминированно (без RNG) сэмплируем
+// ~n^(1/3) уже вставленных вершин фиксированным шагом и берём треугольник ближайшей к p.
+int Builder::sampleStart(int ip) const
+{
+  const Point p = v[static_cast<std::size_t>(ip)];
+  int step = 1;
+  while (step * step * step < (ip > 0 ? ip : 1))
+  {
+    ++step;
+  }
+  int t = -1;
+  std::int64_t best = -1;
+  for (int s = 0; s < ip; s += step)
+  {
+    const int cand = vertTri_[static_cast<std::size_t>(s)];
+    if (cand < 0)
+    {
+      continue;
+    }
+    const std::int64_t dx = v[static_cast<std::size_t>(s)].x - p.x;
+    const std::int64_t dy = v[static_cast<std::size_t>(s)].y - p.y;
+    const std::int64_t d = dx * dx + dy * dy;
+    if (best < 0 || d < best)
+    {
+      best = d;
+      t = cand;
+    }
+  }
+  return t < 0 ? lastLive_ : t;
+}
+
+// Lawson-walk: пока точка p лежит «за» каким-то ребром (orient2d<0), шагаем к соседу через него;
+// остановка — когда ни за одно ребро не вышли -> p внутри (либо на ребре/границе). Предикат точный.
+int Builder::walkTo(int start, const Point &p) const
+{
+  int t = start;
+  for (;;)
+  {
+    int next = -1;
+    for (int k = 0; k < 3; ++k)
+    {
+      const Edge e = triEdge(tris_[static_cast<std::size_t>(t)], k);
+      if (orient2d(v[static_cast<std::size_t>(e.u)], v[static_cast<std::size_t>(e.v)], p) < 0)
       {
-        shared = true;
+        next = nbr_[static_cast<std::size_t>(t)][static_cast<std::size_t>(k)];
         break;
       }
     }
-    if (!shared)
+    if (next < 0)
     {
-      boundary.push_back(edges[i]);
+      return t;
     }
+    t = next;
   }
-  return boundary;
 }
 
-void insertPoint(std::vector<Triangle> &tris, const std::vector<Point> &v, int ip)
+int Builder::locate(int ip) const { return walkTo(sampleStart(ip), v[static_cast<std::size_t>(ip)]); }
+
+// Полость Боуэра–Уотсона вокруг ip: BFS от start по соседям, inCircle тестируется только у
+// границы растущей полости (а не по всем треугольникам — в этом и есть переход O(n²)->локально).
+std::vector<int> Builder::cavity(int start, int ip) const
 {
-  std::vector<Triangle> good;
-  std::vector<Triangle> bad;
-  for (const Triangle &t : tris)
+  std::vector<int> bad = {start};
+  std::vector<bool> inBad(tris_.size(), false);
+  inBad[static_cast<std::size_t>(start)] = true;
+  for (std::size_t qi = 0; qi < bad.size(); ++qi)
   {
-    (inCircumcircle(v, t, ip) ? bad : good).push_back(t);
+    const int t = bad[qi];
+    for (int k = 0; k < 3; ++k)
+    {
+      const int nb = nbr_[static_cast<std::size_t>(t)][static_cast<std::size_t>(k)];
+      if (nb < 0 || inBad[static_cast<std::size_t>(nb)])
+      {
+        continue;
+      }
+      if (inCircumcircle(v, tris_[static_cast<std::size_t>(nb)], ip))
+      {
+        inBad[static_cast<std::size_t>(nb)] = true;
+        bad.push_back(nb);
+      }
+    }
   }
-  const std::vector<Edge> boundary = cavityBoundary(bad);
-  tris = good;
-  for (const Edge &e : boundary)
+  return bad;
+}
+
+// Граница полости bad = рёбра, чей сосед вне полости; в порядке (u,v) как в исходном треугольнике
+// (CCW), чтобы (u,v,ip) был CCW «снаружи внутрь».
+std::vector<Bound> Builder::boundary(const std::vector<int> &bad, const std::vector<bool> &inBad) const
+{
+  std::vector<Bound> out;
+  for (const int t : bad)
   {
-    tris.push_back(makeCcw(v, e.u, e.v, ip));
+    for (int k = 0; k < 3; ++k)
+    {
+      const int nb = nbr_[static_cast<std::size_t>(t)][static_cast<std::size_t>(k)];
+      if (nb >= 0 && inBad[static_cast<std::size_t>(nb)])
+      {
+        continue;
+      }
+      const Edge e = triEdge(tris_[static_cast<std::size_t>(t)], k);
+      out.push_back(Bound{e.u, e.v, nb});
+    }
+  }
+  return out;
+}
+
+// Сшить спицы (ip,w): каждая вершина основания w делится ровно двумя новыми треугольниками.
+// seen[w] помнит первый — связываем его с текущим nt через общее ребро (ip,w).
+void Builder::linkSpoke(int nt, int w, int ip, std::map<int, int> &seen)
+{
+  const auto it = seen.find(w);
+  if (it == seen.end())
+  {
+    seen.emplace(w, nt);
+    return;
+  }
+  const int other = it->second;
+  nbr_[static_cast<std::size_t>(nt)][static_cast<std::size_t>(edgeSlot(tris_[static_cast<std::size_t>(nt)], ip, w))] =
+      other;
+  nbr_[static_cast<std::size_t>(other)]
+      [static_cast<std::size_t>(edgeSlot(tris_[static_cast<std::size_t>(other)], ip, w))] = nt;
+}
+
+// Вставить вершину ip: локализовать, вырезать полость, заполнить веером (u,v,ip) по её границе,
+// восстановить смежность (внешний сосед через основание + спицы (ip,w) между соседними веер-треуг.).
+void Builder::insert(int ip)
+{
+  const std::vector<int> bad = cavity(locate(ip), ip);
+  std::vector<bool> inBad(tris_.size(), false);
+  for (const int t : bad)
+  {
+    inBad[static_cast<std::size_t>(t)] = true;
+    dead_[static_cast<std::size_t>(t)] = true;
+  }
+  const std::vector<Bound> bnd = boundary(bad, inBad);
+  std::map<int, int> seen;
+  for (const Bound &b : bnd)
+  {
+    const int nt = add(makeCcw(v, b.u, b.v, ip), {-1, -1, -1});
+    relink(b.nb, b.u, b.v, nt);
+    nbr_[static_cast<std::size_t>(nt)]
+        [static_cast<std::size_t>(edgeSlot(tris_[static_cast<std::size_t>(nt)], b.u, b.v))] = b.nb;
+    linkSpoke(nt, b.u, ip, seen);
+    linkSpoke(nt, b.v, ip, seen);
   }
 }
 
@@ -111,59 +296,58 @@ int addSuperTriangle(std::vector<Point> &v)
   return s0;
 }
 
-// Ребро (u,v) принадлежит треугольнику, если обе вершины — его (любые две образуют ребро).
-bool triHasEdge(const Triangle &t, int u, int v)
+// Упаковка неориентированного ребра в int64 (min<<32|max) — ключ edgeMap для O(1)-смежности.
+std::int64_t packEdge(int u, int v)
 {
-  const bool hu = (t.a == u || t.b == u || t.c == u);
-  const bool hv = (t.a == v || t.b == v || t.c == v);
-  return hu && hv;
-}
-
-bool isMeshEdge(const std::vector<Triangle> &tris, int u, int v)
-{
-  for (const Triangle &t : tris)
-  {
-    if (triHasEdge(t, u, v))
-    {
-      return true;
-    }
-  }
-  return false;
+  const std::int64_t lo = std::min(u, v);
+  const std::int64_t hi = std::max(u, v);
+  return (lo << 32) | hi;
 }
 
 // --- Вставка constrained-рёбер (Anglada; см. DECISIONS 2026-06-20). Концы — существующие
 // вершины, новых точек не вводим. Пересекающиеся ограничения детектируются заранее (crossesLocked).
 
-using EdgeMap = std::map<std::pair<int, int>, std::vector<int>>;
-
 std::pair<int, int> edgeKey(int u, int v) { return {std::min(u, v), std::max(u, v)}; }
 
 // Неориентированное ребро -> индексы инцидентных треугольников (внутреннее ребро — ровно 2).
+// unordered_map (не std::map): на реальном чарте strip-walk строит эту карту над всей сеткой
+// сотни раз, и red-black-tree давал секунды лишнего времени на вставках/балансировке.
+struct EdgeTris
+{
+  std::array<int, 2> t = {-1, -1};
+};
+using EdgeMap = std::unordered_map<std::int64_t, EdgeTris>;
+
+void addIncidence(EdgeMap &m, int u, int v, int ti)
+{
+  EdgeTris &et = m[packEdge(u, v)];
+  (et.t[0] < 0 ? et.t[0] : et.t[1]) = ti;
+}
+
 EdgeMap buildEdgeMap(const std::vector<Triangle> &tris)
 {
   EdgeMap m;
+  m.reserve(tris.size() * 3);
   for (int ti = 0; ti < static_cast<int>(tris.size()); ++ti)
   {
     const Triangle &t = tris[static_cast<std::size_t>(ti)];
-    const std::array<int, 3> idx = {t.a, t.b, t.c};
-    for (int e = 0; e < 3; ++e)
-    {
-      m[edgeKey(idx[static_cast<std::size_t>(e)], idx[static_cast<std::size_t>((e + 1) % 3)])].push_back(ti);
-    }
+    addIncidence(m, t.a, t.b, ti);
+    addIncidence(m, t.b, t.c, ti);
+    addIncidence(m, t.c, t.a, ti);
   }
   return m;
 }
 
 int neighborAcross(const EdgeMap &m, int u, int v, int cur)
 {
-  const auto it = m.find(edgeKey(u, v));
+  const auto it = m.find(packEdge(u, v));
   if (it == m.end())
   {
     return -1;
   }
-  for (const int ti : it->second)
+  for (const int ti : it->second.t)
   {
-    if (ti != cur)
+    if (ti >= 0 && ti != cur)
     {
       return ti;
     }
@@ -295,11 +479,17 @@ struct Strip
   int split = -1;
 };
 
-// Продолжить полосу от текущего ребра (last left/right) до vj. Текущие pl/pr/cur — это
-// back() цепочек left/right/crossed, поэтому отдельного состояния не нужно.
-void walkStrip(const std::vector<Triangle> &tris, const std::vector<Point> &P, int vi, int vj, Strip &s)
+// Концы вставляемого ограничения (упаковка, чтобы держать число аргументов strip-функций ≤5).
+struct Seg
 {
-  const EdgeMap m = buildEdgeMap(tris);
+  int u = 0;
+  int v = 0;
+};
+
+// Продолжить полосу от текущего ребра (last left/right) до seg.v. Текущие pl/pr/cur — это
+// back() цепочек left/right/crossed, поэтому отдельного состояния не нужно.
+void walkStrip(const std::vector<Triangle> &tris, const std::vector<Point> &P, const EdgeMap &m, Seg seg, Strip &s)
+{
   while (true)
   {
     const int pl = s.left.back();
@@ -307,11 +497,11 @@ void walkStrip(const std::vector<Triangle> &tris, const std::vector<Point> &P, i
     const int nti = neighborAcross(m, pl, pr, s.crossed.back());
     s.crossed.push_back(nti);
     const int r = triApex(tris[static_cast<std::size_t>(nti)], pl, pr);
-    if (r == vj)
+    if (r == seg.v)
     {
       return;
     }
-    const int side = orient2d(P[vi], P[vj], P[r]);
+    const int side = orient2d(P[seg.u], P[seg.v], P[r]);
     if (side == 0)
     {
       s.split = r;
@@ -321,11 +511,12 @@ void walkStrip(const std::vector<Triangle> &tris, const std::vector<Point> &P, i
   }
 }
 
-// Полоса треугольников, пересечённых (vi,vj), и две цепочки граничных вершин (лево/право).
-Strip collectStrip(const std::vector<Triangle> &tris, const std::vector<Point> &P, int vi, int vj)
+// Полоса треугольников, пересечённых (seg), и две цепочки граничных вершин (лево/право).
+// m — актуальный edgeMap сетки (даёт neighborAcross в strip-walk без пересборки на каждый шаг).
+Strip collectStrip(const std::vector<Triangle> &tris, const std::vector<Point> &P, const EdgeMap &m, Seg seg)
 {
   Strip s;
-  const Entry en = findEntry(tris, P, vi, vj);
+  const Entry en = findEntry(tris, P, seg.u, seg.v);
   if (en.split >= 0)
   {
     s.split = en.split;
@@ -334,7 +525,7 @@ Strip collectStrip(const std::vector<Triangle> &tris, const std::vector<Point> &
   s.crossed.push_back(en.tri);
   s.left.push_back(en.left);
   s.right.push_back(en.right);
-  walkStrip(tris, P, vi, vj, s);
+  walkStrip(tris, P, m, seg, s);
   return s;
 }
 
@@ -391,24 +582,47 @@ void rebuildCavity(std::vector<Triangle> &tris, const std::vector<Point> &P, con
   tris = kept;
 }
 
-// Вставить ограничение c: дробит на коллинеарной вершине; иначе перестраивает полость.
-// produced собирает фактические constrained-рёбра (после возможного дробления).
-void insertConstraintEdge(std::vector<Triangle> &tris, const std::vector<Point> &P, const ConstraintSegment &c,
-                          std::vector<ConstraintSegment> &produced)
+// «(u,v) уже ребро сетки?» по edgeMap — O(1). collectStrip нельзя звать для существующего ребра
+// (findEntry вернёт пусто -> UB), поэтому проверка обязательна перед ним.
+bool isMeshEdge(const EdgeMap &m, int u, int v) { return m.find(packEdge(u, v)) != m.end(); }
+
+// Актуальный edgeMap сетки + флаг устаревания: после реальной перестройки (dirty) карта
+// пересобирается из tris ЛЕНИВО — между перестройками тысячи уже-рёбер используют O(1)-карту.
+struct LiveEdges
 {
-  if (isMeshEdge(tris, c.u, c.v))
+  EdgeMap map;
+  bool dirty = false;
+};
+
+void freshen(LiveEdges &le, const std::vector<Triangle> &tris)
+{
+  if (le.dirty)
+  {
+    le.map = buildEdgeMap(tris);
+    le.dirty = false;
+  }
+}
+
+// Вставить ограничение c: дробит на коллинеарной вершине; иначе перестраивает полость. produced
+// собирает фактические рёбра (после дробления). le — ленивый edgeMap сетки (см. LiveEdges).
+void insertConstraintEdge(std::vector<Triangle> &tris, const std::vector<Point> &P, const ConstraintSegment &c,
+                          LiveEdges &le, std::vector<ConstraintSegment> &produced)
+{
+  freshen(le, tris); // strip-walk и проверка «уже ребро?» требуют свежей карты после перестройки
+  if (isMeshEdge(le.map, c.u, c.v))
   {
     produced.push_back(c);
     return;
   }
-  const Strip s = collectStrip(tris, P, c.u, c.v);
+  const Strip s = collectStrip(tris, P, le.map, Seg{c.u, c.v});
   if (s.split >= 0)
   {
-    insertConstraintEdge(tris, P, ConstraintSegment{c.u, s.split, c.wall}, produced);
-    insertConstraintEdge(tris, P, ConstraintSegment{s.split, c.v, c.wall}, produced);
+    insertConstraintEdge(tris, P, ConstraintSegment{c.u, s.split, c.wall}, le, produced);
+    insertConstraintEdge(tris, P, ConstraintSegment{s.split, c.v, c.wall}, le, produced);
     return;
   }
   rebuildCavity(tris, P, s, c.u, c.v);
+  le.dirty = true;
   produced.push_back(c);
 }
 
@@ -423,14 +637,16 @@ Triangulation delaunay(const std::vector<Point> &points)
     return tri;
   }
   const int s0 = addSuperTriangle(tri.vertices);
-  std::vector<Triangle> tris = {makeCcw(tri.vertices, s0, s0 + 1, s0 + 2)};
+  Builder b(tri.vertices);
+  b.add(makeCcw(tri.vertices, s0, s0 + 1, s0 + 2), {-1, -1, -1});
   for (int ip = 0; ip < static_cast<int>(points.size()); ++ip)
   {
-    insertPoint(tris, tri.vertices, ip);
+    b.insert(ip);
   }
-  for (const Triangle &t : tris)
+  for (std::size_t i = 0; i < b.tris_.size(); ++i)
   {
-    if (t.a < s0 && t.b < s0 && t.c < s0)
+    const Triangle &t = b.tris_[i];
+    if (!b.dead_[i] && t.a < s0 && t.b < s0 && t.c < s0)
     {
       tri.triangles.push_back(t);
     }
@@ -449,14 +665,18 @@ ConstrainedTriangulation delaunayConstrained(const std::vector<Point> &points,
     return out;
   }
   std::set<std::pair<int, int>> locked;
+  LiveEdges le{buildEdgeMap(out.mesh.triangles), false};
   for (const ConstraintSegment &c : constraints)
   {
-    if (crossesLocked(out.mesh.vertices, c.u, c.v, locked))
+    freshen(le, out.mesh.triangles);
+    // Ограничение, уже являющееся ребром, не может properly-пересечь другое ребро сетки -> скан
+    // locked не нужен (он и был O(constraints^2)). Проверяем пересечение лишь для реально вставляемых.
+    if (!isMeshEdge(le.map, c.u, c.v) && crossesLocked(out.mesh.vertices, c.u, c.v, locked))
     {
       throw std::runtime_error("delaunayConstrained: crossing constraints unsupported (v1, single chart)");
     }
     std::vector<ConstraintSegment> pieces;
-    insertConstraintEdge(out.mesh.triangles, out.mesh.vertices, c, pieces);
+    insertConstraintEdge(out.mesh.triangles, out.mesh.vertices, c, le, pieces);
     for (const ConstraintSegment &p : pieces)
     {
       locked.insert(edgeKey(p.u, p.v));
