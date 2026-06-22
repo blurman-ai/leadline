@@ -5,6 +5,35 @@
 
 ---
 
+## 2026-06-22 — Off-center / size-bounded вставка щепок вместо circumcenter (анти-каскад)
+
+**Решение.** Steiner-точку тонкой щепки ставим НЕ в circumcenter (на плотном чарте он улетает
+относительно локального масштаба → плодит короткие рёбра → новые щепки → runaway-каскад), а
+**off-center**: на биссектрисе САМОГО КОРОТКОГО ребра, ближе к нему, с расстоянием, ОГРАНИЧЕННЫМ
+локальным масштабом — тогда ребро короче локального шага не создаётся и каскада нет.
+
+**Источник.** Üngör 2009 *Off-centers: a new type of Steiner points for computing size-optimal
+quality-guaranteed Delaunay triangulations* (Comp. Geom. 42(2):109–118, DOI
+10.1016/j.comgeo.2008.06.002; конф. LATIN 2004, LNCS 2976). Базис sizing/grading и Local Feature
+Size: Ruppert 1995 (J. Algorithms 18(3):548–585, DOI 10.1006/jagm.1995.1021); Shewchuk 2002
+*Delaunay refinement algorithms...* (Comp. Geom. 22(1–3):21–74, DOI 10.1016/S0925-7721(01)00047-5).
+Предупреждение про over-refinement-каскад на плотном входе: Tournois et al. 2009 *Interleaving
+Delaunay Refinement and Optimization* (ACM TOG 28(3), SIGGRAPH); Chew 1993; Miller–Pav–Walkington
+2003 *When and Why Ruppert's Algorithm Works*. (Все public.)
+
+**Причина.** Circumcenter-вставка измеренно дала +39400 точек (меш ×2.6) на US5NY1CM, не сходясь —
+классическое over-refinement / нарушение sizing. Off-center структурно не создаёт короткое ребро →
+ломает самовоспроизводство фанов (JOURNEY §45–46).
+
+**Наша специализация (мини-ноу-хау, НЕ из литературы).** Локальный масштаб берём как **медиану длины
+ребра ОГРАНИЧИВАЮЩЕГО фэн контура × k** (k≈1.5–2), а не LFS / radius-edge β. Принцип (ограничить
+вставку локальным масштабом) — публичный; прокси «медиана контура × k» и константа — наши. Плюс:
+целим ТОЛЬКО depth-spanning щепки (плоские=invalid-flat пропускаем), fan-кластер 1..N, снап
+off-center-точки на целый грид (≤1, v2-relax), точные целые предикаты. Приёмка — реальный чарт
+(углы + число узлов), в работе (ветка task/077b-offcenter).
+
+---
+
 ## 2026-06-22 — CDT-производительность: walk-based point location вместо O(n²)-скана
 
 **Решение.** `cdt::delaunay` (Bowyer–Watson) больше не ищет «плохие» треугольники линейным сканом
