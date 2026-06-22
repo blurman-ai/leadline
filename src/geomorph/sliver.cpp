@@ -190,4 +190,72 @@ CdtInput refineSliversInterior(const CdtInput &in, const Triangulation &mesh, do
   return out;
 }
 
+// Вершина → индексы инцидентных ей граней-щепок.
+std::vector<std::vector<int>> sliverIncidence(const Triangulation &mesh, double minAngleDeg)
+{
+  std::vector<std::vector<int>> inc(mesh.vertices.size());
+  for (int t = 0; t < static_cast<int>(mesh.triangles.size()); ++t)
+  {
+    const Triangle &tr = mesh.triangles[static_cast<std::size_t>(t)];
+    if (minAngle(mesh.vertices[static_cast<std::size_t>(tr.a)], mesh.vertices[static_cast<std::size_t>(tr.b)],
+                 mesh.vertices[static_cast<std::size_t>(tr.c)]) < minAngleDeg)
+    {
+      inc[static_cast<std::size_t>(tr.a)].push_back(t);
+      inc[static_cast<std::size_t>(tr.b)].push_back(t);
+      inc[static_cast<std::size_t>(tr.c)].push_back(t);
+    }
+  }
+  return inc;
+}
+
+// Центроид (целочисленный) уникальных вершин веера щепок вокруг v + средняя глубина.
+std::pair<Point, double> fanCenter(const Triangulation &mesh, const CdtInput &in, const std::vector<int> &tris)
+{
+  std::set<int> verts;
+  for (const int t : tris)
+  {
+    const Triangle &tr = mesh.triangles[static_cast<std::size_t>(t)];
+    verts.insert(tr.a);
+    verts.insert(tr.b);
+    verts.insert(tr.c);
+  }
+  std::int64_t sx = 0;
+  std::int64_t sy = 0;
+  double sd = 0.0;
+  for (const int w : verts)
+  {
+    sx += mesh.vertices[static_cast<std::size_t>(w)].x;
+    sy += mesh.vertices[static_cast<std::size_t>(w)].y;
+    sd += in.depth[static_cast<std::size_t>(w)];
+  }
+  const auto n = static_cast<std::int64_t>(verts.size());
+  return {Point{sx / n, sy / n}, sd / static_cast<double>(n)};
+}
+
+CdtInput refineSliverFans(const CdtInput &in, const Triangulation &mesh, double minAngleDeg, int minSliverTris)
+{
+  const std::vector<std::vector<int>> inc = sliverIncidence(mesh, minAngleDeg);
+  std::set<std::pair<std::int64_t, std::int64_t>> occupied;
+  for (const Point &p : in.nodes)
+  {
+    occupied.insert({p.x, p.y});
+  }
+  CdtInput out = in;
+  for (std::size_t v = 0; v < inc.size(); ++v)
+  {
+    if (static_cast<int>(inc[v].size()) < minSliverTris)
+    {
+      continue; // не «фэн» — мало щепок на вершине
+    }
+    const std::pair<Point, double> c = fanCenter(mesh, in, inc[v]);
+    if (occupied.insert({c.first.x, c.first.y}).second)
+    {
+      out.nodes.push_back(c.first);
+      out.depth.push_back(c.second); // floating-заглушка (Z из геоморфолинии — позже)
+      out.wallNode.push_back(false);
+    }
+  }
+  return out;
+}
+
 } // namespace leadline

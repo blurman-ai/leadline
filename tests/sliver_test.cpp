@@ -118,3 +118,35 @@ LL_TEST(sliver_refine_interior_WORSENS_slivers_edge_midpoint_dead_end)
   CHECK(in2.nodes.size() > in.nodes.size()); // внутренние длинные рёбра есть → вставка была
   CHECK(s2 > s1); // ОПРОВЕРГНУТО: edge-midpoint УХУДШАЕТ (плодит щепки) — circumcenter нужен, но вне грида v1
 }
+
+// ИДЕЯ АВТОРА (фэн): вставка ОДНОЙ целой точки в СЕРЕДИНУ веера щепок вокруг вершины — снижает ли щепки?
+// СКЕПТИК: фат-регион веера ДОЛЖЕН иметь место под целую точку (в отличие от тонкой щепки). Меряем число.
+LL_TEST(sliver_refine_fan_center_on_seabed)
+{
+  const GridSpec spec{101, 101, 0.0, 0.0, 10.0, 10.0};
+  const TruthField truth = sampleSeabed(SeabedParams{}, spec);
+  const Quantizer quant(1000.0, 0.0, 0.0);
+  ChartBuildOptions opts;
+  opts.soundingStep = 10;
+  SparseChart chart = buildSparseChart(truth, quant, opts);
+  chart.walls.push_back(buildWall(SeabedParams{}, quant));
+
+  const CdtInput in = cdtInputFromChart(chart);
+  const ConstrainedTriangulation ct1 = delaunayConstrained(in.nodes, in.constraints);
+  const int s1 = sliverCount(ct1.mesh, 10.0);
+
+  int s3 = s1;
+  for (const int k : {3, 4, 5}) // порог «фэна» — подбираем
+  {
+    const CdtInput in2 = refineSliverFans(in, ct1.mesh, 10.0, k);
+    const ConstrainedTriangulation ct2 = delaunayConstrained(in2.nodes, in2.constraints);
+    const int s2 = sliverCount(ct2.mesh, 10.0);
+    if (k == 3)
+    {
+      s3 = s2;
+    }
+    std::fprintf(stderr, "  fan-center k=%d: щепок %d→%d  (вставлено %zu)  %s\n", k, s1, s2,
+                 in2.nodes.size() - in.nodes.size(), s2 < s1 ? "ЛУЧШЕ" : (s2 == s1 ? "no-op" : "хуже"));
+  }
+  CHECK(s3 < s1 * 3 / 4); // ИДЕЯ ФЭНА РАБОТАЕТ: k=3 снижает щепки заметно (>25%), grid-safe, без Шевчука
+}

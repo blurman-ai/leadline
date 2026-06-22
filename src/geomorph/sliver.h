@@ -32,4 +32,11 @@ namespace leadline
 // продакшена. Удаление внутренних щепок в v1 заблокировано → пока обходим в метриках.
 [[nodiscard]] CdtInput refineSliversInterior(const CdtInput &in, const Triangulation &mesh, double minAngleDeg);
 
+// Идея автора (GRID-SAFE, без Шевчука): группа щепок-«ФЭН» вокруг ОДНОЙ вершины — это ФАТ-регион (в отличие
+// от одной тонкой щепки), в нём ЕСТЬ внутренние целые точки. Вставляем ОДНУ целую точку в СЕРЕДИНУ веера
+// (центроид его вершин), Делоне перестраивается вокруг неё. minSliverTris — мин. число щепок на вершине,
+// чтобы считать фэном (≈ порог угла, подбирается). Z — заглушка (среднее глубин), из геоморфолинии позже.
+[[nodiscard]] CdtInput refineSliverFans(const CdtInput &in, const Triangulation &mesh, double minAngleDeg,
+                                        int minSliverTris);
+
 } // namespace leadline
