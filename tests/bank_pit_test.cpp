@@ -72,11 +72,11 @@ LL_TEST(bank_lift_blocked_by_contour_visibility)
 {
   const TinField tin = flatFixture(7.0); // ABC z=5 банка, вершины y∈[0,1000]
   const Dcel dcel = buildDcel(tin.ct);
-  const Sounding shoal{Point{500, 5000}, 3.0}; // мелкий (3<5), далеко на север
+  const Sounding shoal{Point{500, 1400}, 3.0}; // мелкий (3<5), ЛОКАЛЬНО (в пределах kLocalRadius·ребра)
 
   Contour wall;
   wall.level = 4.0;
-  wall.segments = {Segment{Point{-10000, 2000}, Point{10000, 2000}}}; // стена между гранью и соундингом
+  wall.segments = {Segment{Point{-10000, 1100}, Point{10000, 1100}}}; // стена между гранью и соундингом
   SparseChart blocked;
   blocked.soundings = {shoal};
   blocked.contours = {Contour{5.0, {}}, wall};        // уровень-5 изобата + стена
@@ -88,6 +88,19 @@ LL_TEST(bank_lift_blocked_by_contour_visibility)
   const std::vector<BankLift> lifts = detectBankLifts(tin, dcel, clear);
   REQUIRE(lifts.size() == 1);
   CHECK(lifts[0].target == 3.0); // без стены виден → подъём к нему
+}
+
+// Фикс 067: плоская грань без ЛОКАЛЬНОГО соундинга — НЕ банка, даже если далёкий соундинг ВИДЕН.
+LL_TEST(bank_lift_requires_local_sounding)
+{
+  const TinField tin = flatFixture(7.0); // ABC z=5 банка, maxEdge≈1118 (cap = 3·maxEdge)
+  const Dcel dcel = buildDcel(tin.ct);
+  SparseChart chart;
+  chart.contours = {Contour{5.0, {}}};
+  chart.soundings = {Sounding{Point{500, 9000}, 3.0}}; // мелкий, ВИДЕН, но далеко (>3·ребра) → не банка
+  CHECK(detectBankLifts(tin, dcel, chart).empty());
+  chart.soundings = {Sounding{Point{500, 1500}, 3.0}}; // тот же соундинг ЛОКАЛЬНО → банка
+  REQUIRE(detectBankLifts(tin, dcel, chart).size() == 1);
 }
 
 // Footprint банки (042 C/D «связать разумные вершины»): видимые вершины своего контура. На аналитическом

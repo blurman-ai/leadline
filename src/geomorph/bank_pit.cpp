@@ -1,5 +1,6 @@
 #include "geomorph/bank_pit.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -144,10 +145,31 @@ double centroidDist2(const TinField &tin, int face, Point p)
   return dx * dx + dy * dy;
 }
 
-// БЛИЖАЙШИЙ ВИДИМЫЙ соундинг на нужной стороне (банка → мельче level; яма → глубже). Видимость локализует
-// привязку (монотонная полоса), близость не даёт грабить далёкий глобальный экстремум. nullopt — нет.
+double faceMaxEdge2(const TinField &tin, int face)
+{
+  const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
+  const std::vector<Point> &v = tin.ct.mesh.vertices;
+  const auto d2 = [](const Point &a, const Point &b)
+  {
+    const double dx = static_cast<double>(a.x - b.x);
+    const double dy = static_cast<double>(a.y - b.y);
+    return dx * dx + dy * dy;
+  };
+  const Point &a = v[static_cast<std::size_t>(t.a)];
+  const Point &b = v[static_cast<std::size_t>(t.b)];
+  const Point &c = v[static_cast<std::size_t>(t.c)];
+  return std::max({d2(a, b), d2(b, c), d2(c, a)});
+}
+
+// «Соундинг должен быть рядом»: в пределах kLocalRadius собственных рёбер грани (scale-relative, не
+// абсолютный порог). Без локального соундинга плоская грань — НЕ банка (042: нечего поднимать).
+constexpr double kLocalRadius = 3.0;
+
+// БЛИЖАЙШИЙ ВИДИМЫЙ ЛОКАЛЬНЫЙ соундинг на нужной стороне (банка → мельче level; яма → глубже). Видимость =
+// одна монотонная полоса (B4); локальность = не грабить далёкий видимый. Нет такого → nullopt (не банка).
 std::optional<double> nearestVisible(const SparseChart &chart, const TinField &tin, const FlatFeature &f)
 {
+  const double cap = kLocalRadius * kLocalRadius * faceMaxEdge2(tin, f.face);
   std::optional<double> best;
   double bestD2 = 0.0;
   for (const Sounding &s : chart.soundings)
@@ -158,6 +180,10 @@ std::optional<double> nearestVisible(const SparseChart &chart, const TinField &t
       continue;
     }
     const double d2 = centroidDist2(tin, f.face, s.pos);
+    if (d2 > cap)
+    {
+      continue; // видимый, но далёкий → не локальная банка
+    }
     if (!best || d2 < bestD2)
     {
       bestD2 = d2;
