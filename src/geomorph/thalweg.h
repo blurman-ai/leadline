@@ -29,4 +29,16 @@ struct CriticalPoint
 // Источник: Peucker & Douglas (1975), surface-specific points; критические точки на PL-поверхности.
 [[nodiscard]] std::vector<CriticalPoint> classifyCritical(const TinField &tin, const Dcel &dcel);
 
+// Линия тальвега (канал, isChannel=true) или гребня (false) как путь по вершинам TIN.
+struct SurfacePath
+{
+  std::vector<int> vertices;
+  bool isChannel = true;
+};
+
+// Сеть тальвегов/гребней: из каждого седла — слоуплайн обходом РЁБЕР TIN (steepest descent к питу = канал,
+// steepest ascent к пику = гребень). Грубая сеть по рёбрам (Pfaltz 1976, surface network); гладкая
+// трассировка по граням (Orlandini-Moretti 2014, без зубцов) — следующий шаг (028b-smooth). Детерминирован.
+[[nodiscard]] std::vector<SurfacePath> traceNetwork(const TinField &tin, const Dcel &dcel);
+
 } // namespace leadline

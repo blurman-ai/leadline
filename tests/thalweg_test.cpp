@@ -62,3 +62,37 @@ LL_TEST(thalweg_critical_on_seabed)
   CHECK(peaks > 0);                                                 // банка/гребень дают пики
   CHECK(classifyCritical(mesh.tin, mesh.dcel).size() == cp.size()); // детерминизм
 }
+
+// Трассировка сети на дне: каналы строго углубляются (steepest descent), гребни мелеют; детерминизм.
+LL_TEST(thalweg_network_descends_on_seabed)
+{
+  const GridSpec spec{101, 101, 0.0, 0.0, 10.0, 10.0};
+  const TruthField truth = sampleSeabed(SeabedParams{}, spec);
+  const Stage4Mesh mesh = buildStage4Mesh(truth);
+  const std::vector<SurfacePath> net = traceNetwork(mesh.tin, mesh.dcel);
+  int channels = 0, ridges = 0, multi = 0;
+  for (const SurfacePath &p : net)
+  {
+    (p.isChannel ? channels : ridges)++;
+    if (p.vertices.size() < 2)
+    {
+      continue;
+    }
+    ++multi;
+    const double z0 = mesh.tin.depth[static_cast<std::size_t>(p.vertices.front())];
+    const double z1 = mesh.tin.depth[static_cast<std::size_t>(p.vertices.back())];
+    if (p.isChannel)
+    {
+      CHECK(z1 >= z0); // канал ведёт вниз (глубже)
+    }
+    else
+    {
+      CHECK(z1 <= z0); // гребень ведёт вверх (мельче)
+    }
+  }
+  std::fprintf(stderr, "  сеть на дне: каналов=%d гребней=%d (многозвенных=%d)\n", channels, ridges, multi);
+  CHECK(channels > 0);
+  CHECK(ridges > 0);
+  CHECK(multi > 0);
+  CHECK(traceNetwork(mesh.tin, mesh.dcel).size() == net.size()); // детерминизм
+}
