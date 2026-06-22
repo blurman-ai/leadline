@@ -40,6 +40,7 @@ add_library(leadline_core
   src/chart.cpp
   src/cdt.cpp
   src/cdt_input.cpp
+  src/preprocess/contour_collapse.cpp
   src/dcel.cpp
   src/tin_field.cpp
   src/contour_tin.cpp
@@ -121,6 +122,7 @@ add_executable(leadline_tests
   tests/real_ingest_test.cpp
   tests/cdt_test.cpp
   tests/cdt_input_test.cpp
+  tests/contour_collapse_test.cpp
   tests/dcel_test.cpp
   tests/stage2_invariants_test.cpp
   tests/wall_depth_test.cpp
