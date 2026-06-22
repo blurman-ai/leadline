@@ -21,15 +21,15 @@ int main(int argc, char **argv)
   const ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
   const int s0 = sliverCount(ct.mesh, 10.0);
 
-  const CdtInput in1 = refineSliverConstraints(in, ct.mesh, 10.0);
-  const ConstrainedTriangulation ct1 = delaunayConstrained(in1.nodes, in1.constraints);
-  const int s1 = sliverCount(ct1.mesh, 10.0);
-
   std::printf("%s\n", argv[1]);
   std::printf("  щепок исходно=%d  граней=%zu\n", s0, ct.mesh.triangles.size());
-  std::printf("  case1 контур-сплит: щепок=%d  (контурных длинных рёбер у щепок: узлов +%zu)  %s\n", s1,
-              in1.nodes.size() - in.nodes.size(),
-              s1 < s0 ? "ЛУЧШЕ (на реальных грубых контурах помогает!)"
-                      : (s1 == s0 ? "no-op (нет контурных длинных рёбер)" : "хуже"));
+  for (const int k : {3, 4})
+  {
+    const CdtInput inf = refineSliverFans(in, ct.mesh, 10.0, k);
+    const ConstrainedTriangulation ctf = delaunayConstrained(inf.nodes, inf.constraints);
+    const int sf = sliverCount(ctf.mesh, 10.0);
+    std::printf("  ФЭН-центр k=%d: щепок=%d (%.0f%%)  узлов +%zu  %s\n", k, sf, 100.0 * sf / s0,
+                inf.nodes.size() - in.nodes.size(), sf < s0 ? "ЛУЧШЕ" : "хуже");
+  }
   return 0;
 }

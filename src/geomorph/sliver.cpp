@@ -5,8 +5,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <set>
 #include <utility>
+
+#include "predicates.h"
 
 namespace leadline
 {
@@ -208,8 +211,35 @@ std::vector<std::vector<int>> sliverIncidence(const Triangulation &mesh, double 
   return inc;
 }
 
-// Центроид (целочисленный) уникальных вершин веера щепок вокруг v + средняя глубина.
-std::pair<Point, double> fanCenter(const Triangulation &mesh, const CdtInput &in, const std::vector<int> &tris)
+bool inTri(const Point &a, const Point &b, const Point &c, const Point &p)
+{
+  const int o1 = orient2d(a, b, p);
+  const int o2 = orient2d(b, c, p);
+  const int o3 = orient2d(c, a, p);
+  return (o1 >= 0 && o2 >= 0 && o3 >= 0) || (o1 <= 0 && o2 <= 0 && o3 <= 0);
+}
+
+// P1 (линейная) глубина поверхности в точке p грани (a,b,c) — барицентрическая интерполяция (на поверхности,
+// bracket-valid: между уровнями вершин грани, не выдумано).
+double p1Depth(const Triangle &t, const Triangulation &mesh, const CdtInput &in, const Point &p)
+{
+  const Point &a = mesh.vertices[static_cast<std::size_t>(t.a)];
+  const Point &b = mesh.vertices[static_cast<std::size_t>(t.b)];
+  const Point &c = mesh.vertices[static_cast<std::size_t>(t.c)];
+  const auto cr = [](const Point &u, const Point &v, const Point &w)
+  {
+    return static_cast<double>(v.x - u.x) * static_cast<double>(w.y - u.y) -
+           static_cast<double>(v.y - u.y) * static_cast<double>(w.x - u.x);
+  };
+  const double area = cr(a, b, c);
+  const double za = in.depth[static_cast<std::size_t>(t.a)];
+  const double zb = in.depth[static_cast<std::size_t>(t.b)];
+  const double zc = in.depth[static_cast<std::size_t>(t.c)];
+  return area == 0.0 ? (za + zb + zc) / 3.0 : (cr(p, b, c) * za + cr(a, p, c) * zb + cr(a, b, p) * zc) / area;
+}
+
+// Целочисленный центроид уникальных вершин веера щепок.
+Point fanCentroid(const Triangulation &mesh, const std::vector<int> &tris)
 {
   std::set<int> verts;
   for (const int t : tris)
@@ -221,15 +251,31 @@ std::pair<Point, double> fanCenter(const Triangulation &mesh, const CdtInput &in
   }
   std::int64_t sx = 0;
   std::int64_t sy = 0;
-  double sd = 0.0;
   for (const int w : verts)
   {
     sx += mesh.vertices[static_cast<std::size_t>(w)].x;
     sy += mesh.vertices[static_cast<std::size_t>(w)].y;
-    sd += in.depth[static_cast<std::size_t>(w)];
   }
   const auto n = static_cast<std::int64_t>(verts.size());
-  return {Point{sx / n, sy / n}, sd / static_cast<double>(n)};
+  return Point{sx / n, sy / n};
+}
+
+// Центр веера: центроид его вершин, ЕСЛИ лежит ВНУТРИ одной из граней веера (инвариант «не за constrained-
+// ребро» + Z с поверхности этой грани). Иначе nullopt (консервативно — не вставляем).
+std::optional<std::pair<Point, double>> fanCenter(const Triangulation &mesh, const CdtInput &in,
+                                                  const std::vector<int> &tris)
+{
+  const Point ctr = fanCentroid(mesh, tris);
+  for (const int t : tris)
+  {
+    const Triangle &tr = mesh.triangles[static_cast<std::size_t>(t)];
+    if (inTri(mesh.vertices[static_cast<std::size_t>(tr.a)], mesh.vertices[static_cast<std::size_t>(tr.b)],
+              mesh.vertices[static_cast<std::size_t>(tr.c)], ctr))
+    {
+      return std::make_pair(ctr, p1Depth(tr, mesh, in, ctr));
+    }
+  }
+  return std::nullopt;
 }
 
 CdtInput refineSliverFans(const CdtInput &in, const Triangulation &mesh, double minAngleDeg, int minSliverTris)
@@ -247,11 +293,11 @@ CdtInput refineSliverFans(const CdtInput &in, const Triangulation &mesh, double 
     {
       continue; // не «фэн» — мало щепок на вершине
     }
-    const std::pair<Point, double> c = fanCenter(mesh, in, inc[v]);
-    if (occupied.insert({c.first.x, c.first.y}).second)
+    const std::optional<std::pair<Point, double>> c = fanCenter(mesh, in, inc[v]);
+    if (c && occupied.insert({c->first.x, c->first.y}).second)
     {
-      out.nodes.push_back(c.first);
-      out.depth.push_back(c.second); // floating-заглушка (Z из геоморфолинии — позже)
+      out.nodes.push_back(c->first);
+      out.depth.push_back(c->second); // Z = P1 текущей поверхности в точке (bracket-valid, не выдумано)
       out.wallNode.push_back(false);
     }
   }
