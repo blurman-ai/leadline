@@ -55,4 +55,27 @@ struct ValidationInput
 // накопить по регионам -> RMSE/meanAbs/maxAbs + reductionPct. Детерминировано.
 [[nodiscard]] std::vector<RegionReport> regionReports(const ValidationInput &in);
 
+// Одна held-out точка кросс-валидации на РЕАЛЬНОМ чарте: исключённый из входа соундинг как
+// независимая правда + значения наив(P1) и геоморф(Stage-4) поверхностей в той же точке.
+// Truth-сторона (SeabedParams/регионы) недоступна на реальной карте, поэтому правда — сам
+// исключённый соундинг, а сравнение чисто по-точечное.
+struct HeldOutSample
+{
+  double truth = 0.0;
+  double naive = 0.0;
+  double geomorph = 0.0;
+};
+
+// Сводка кросс-валидации: RMSE/meanAbs/maxAbs наив vs геоморф + reductionPct по held-out точкам.
+struct HeldOutReport
+{
+  ErrorStats naive;
+  ErrorStats geomorph;
+  double reductionPct = 0.0;
+};
+
+// Свести held-out точки в RMSE наив/геоморф + reductionPct. Чистая метрика над уже
+// насэмплированными значениями (логика сэмплинга/локализации — на стороне инструмента).
+[[nodiscard]] HeldOutReport heldOutReport(const std::vector<HeldOutSample> &samples);
+
 } // namespace leadline

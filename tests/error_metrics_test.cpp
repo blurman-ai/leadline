@@ -1,5 +1,7 @@
+#include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <vector>
 
 #include "cdt.h"
@@ -123,7 +125,92 @@ RegRmse headlineRmse()
   return out;
 }
 
+// --- Real-chart held-out cross-validation (069) -------------------------------------------------
+// Deterministic k-fold split of a chart's soundings: every k-th (by sorted position) is held out.
+struct CvSplit
+{
+  std::vector<Sounding> input;
+  std::vector<Sounding> heldOut;
+};
+
+CvSplit splitFold(std::vector<Sounding> all, int k)
+{
+  std::sort(all.begin(), all.end(), [](const Sounding &a, const Sounding &b)
+            { return a.pos.x != b.pos.x ? a.pos.x < b.pos.x : a.pos.y < b.pos.y; });
+  CvSplit s;
+  for (std::size_t i = 0; i < all.size(); ++i)
+  {
+    (static_cast<int>(i) % k == 0 ? s.heldOut : s.input).push_back(all[i]);
+  }
+  return s;
+}
+
+// Build a Stage-4 mesh from a chart whose soundings were already reduced (chart's own walls kept).
+Stage4Mesh meshFromChart(const SparseChart &chart)
+{
+  const Quantizer quant(chart.scale, chart.originX, chart.originY);
+  CdtInput in = cdtInputFromChart(chart);
+  ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
+  resolveWallNodeDepth(buildDcel(ct), in);
+  TinField tin = buildTinField(ct, in.depth);
+  Dcel dcel = buildDcel(tin.ct);
+  AnisoField af = buildAnisoField(tin, dcel, AnisoParams{});
+  return Stage4Mesh{std::move(tin), std::move(dcel), std::move(af), quant, chart};
+}
+
+// Run the held-out cross-validation on a real chart fixture and return its report.
+HeldOutReport realCv(int k)
+{
+  const SparseChart full = readChart(LEADLINE_FIXTURES_DIR "/real/enc_us5ny1cm_sub.chart");
+  const CvSplit s = splitFold(full.soundings, k);
+  SparseChart reduced = full;
+  reduced.soundings = s.input;
+  const Stage4Mesh mesh = meshFromChart(reduced);
+  const WallField wf = buildWallField(mesh.dcel, mesh.tin);
+  std::vector<HeldOutSample> samples;
+  int hint = 0;
+  for (const Sounding &so : s.heldOut)
+  {
+    const int f = locateFace(mesh.dcel, so.pos, hint);
+    if (f < 0)
+    {
+      continue;
+    }
+    hint = f;
+    samples.push_back(HeldOutSample{so.depth, baryDepth(mesh.tin, f, so.pos), geomorphDepthAt(mesh, wf, f, so.pos)});
+  }
+  return heldOutReport(samples);
+}
+
 } // namespace
+
+// heldOutReport math: RMSE наив/геоморф и reduction% на известных вручную числах.
+// truth={10,10}, naive err={+2,-2} -> RMSE=2; geo err={+1,-1} -> RMSE=1 -> reduction=50%.
+LL_TEST(heldout_report_math)
+{
+  const std::vector<HeldOutSample> s{{10.0, 12.0, 11.0}, {10.0, 8.0, 9.0}};
+  const HeldOutReport r = heldOutReport(s);
+  CHECK(r.naive.n == 2);
+  CHECK(std::fabs(r.naive.rmse - 2.0) < 1e-12);
+  CHECK(std::fabs(r.geomorph.rmse - 1.0) < 1e-12);
+  CHECK(std::fabs(r.reductionPct - 50.0) < 1e-9);
+}
+
+// HEADLINE на РЕАЛЬНОМ чарте (069): кросс-валидация на held-out соундингах считается и
+// детерминирована. Выигрыш геоморфа НЕ утверждается — на реальной карте он не гарантирован
+// (честный frontier, см. отчёт 069); проверяем корректность измерителя, а не знак reduction.
+LL_TEST(headline_real_chart_cv_deterministic)
+{
+  const HeldOutReport a = realCv(5);
+  REQUIRE(a.naive.n > 0); // часть held-out соундингов попала внутрь урезанной оболочки
+  CHECK(finiteStats(a.naive));
+  CHECK(finiteStats(a.geomorph));
+  CHECK(std::isfinite(a.reductionPct));
+  const HeldOutReport b = realCv(5);
+  CHECK(a.naive.rmse == b.naive.rmse);       // детерминизм
+  CHECK(a.geomorph.rmse == b.geomorph.rmse); // детерминизм
+  CHECK(a.reductionPct == b.reductionPct);
+}
 
 // Харнес валидации работает: считает осмысленные per-region stats для обеих поверхностей.
 // ВАЖНАЯ НАХОДКА (см. TIMELOG 2026-06-20): на этих гладких фикстурах геоморф НЕ бьёт наив —

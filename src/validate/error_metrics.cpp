@@ -106,4 +106,18 @@ std::vector<RegionReport> regionReports(const ValidationInput &in)
   return out;
 }
 
+HeldOutReport heldOutReport(const std::vector<HeldOutSample> &samples)
+{
+  Acc nAcc;
+  Acc gAcc;
+  for (const HeldOutSample &s : samples)
+  {
+    add(nAcc, s.naive - s.truth);
+    add(gAcc, s.geomorph - s.truth);
+  }
+  const ErrorStats nv = finalize(nAcc);
+  const ErrorStats gm = finalize(gAcc);
+  return HeldOutReport{nv, gm, reduction(nv, gm)};
+}
+
 } // namespace leadline
