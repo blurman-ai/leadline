@@ -413,4 +413,77 @@ double bankDomeAt(const TinField &tin, const BankLift &lift, Point q)
   return baseline + (lift.target - baseline) * dome;
 }
 
+namespace
+{
+
+// Параметр s пересечения луча P(s)=center+s·dir (dir=q−center) с ребром ring[j]→ring[i], либо 0 если нет
+// валидного пересечения (s≤0 / вне ребра / параллельно). Луч·ребро через 2×2 систему.
+double rayEdgeParam(Point center, double dx, double dy, const Point &pj, const Point &pi)
+{
+  const double ex = static_cast<double>(pi.x - pj.x);
+  const double ey = static_cast<double>(pi.y - pj.y);
+  const double denom = dx * ey - dy * ex; // crossproduct луча и ребра
+  if (denom == 0.0)
+  {
+    return 0.0; // параллельно
+  }
+  const double wx = static_cast<double>(pj.x - center.x);
+  const double wy = static_cast<double>(pj.y - center.y);
+  const double s = (wx * ey - wy * ex) / denom; // параметр вдоль луча
+  const double u = (wx * dy - wy * dx) / denom; // параметр вдоль ребра [0,1]
+  return (s > 0.0 && u >= 0.0 && u <= 1.0) ? s : 0.0;
+}
+
+// Максимальный параметр s выхода луча center→q (dir=q−center) через границу кольца; 0 если не пересёк.
+// Нормировка: q соответствует s=1, граница — s=sMax ⇒ нормированный радиус t = 1/sMax.
+double maxBoundaryParam(const std::vector<Point> &ring, Point center, double dx, double dy)
+{
+  double best = 0.0;
+  const std::size_t m = ring.size();
+  for (std::size_t i = 0, j = m - 1; i < m; j = i++)
+  {
+    best = std::max(best, rayEdgeParam(center, dx, dy, ring[j], ring[i]));
+  }
+  return best;
+}
+
+} // namespace
+
+RegionDome buildRegionDome(const ContourLoop &loop, double amp)
+{
+  std::int64_t sx = 0;
+  std::int64_t sy = 0;
+  for (const Point &p : loop.ring)
+  {
+    sx += p.x;
+    sy += p.y;
+  }
+  const auto n = static_cast<std::int64_t>(loop.ring.size());
+  const Point center{n > 0 ? sx / n : 0, n > 0 ? sy / n : 0};
+  return RegionDome{center, loop.level, amp > 0.0 ? amp : 0.0};
+}
+
+double regionDomeAt(const RegionDome &dome, const std::vector<Point> &ring, Point q)
+{
+  if (dome.amp <= 0.0 || !pointInLoop(ring, q))
+  {
+    return dome.level; // вне региона / нет подъёма — плоско, не трогаем
+  }
+  const double dx = static_cast<double>(q.x - dome.center.x);
+  const double dy = static_cast<double>(q.y - dome.center.y);
+  double t = 0.0; // q==center → пик (t=0)
+  if (dx != 0.0 || dy != 0.0)
+  {
+    const double sMax = maxBoundaryParam(ring, dome.center, dx, dy);
+    if (sMax <= 0.0)
+    {
+      return dome.level; // луч не нашёл границу (вырождение) — не трогаем
+    }
+    t = 1.0 / sMax; // q на s=1, граница на s=sMax ⇒ нормированный радиус
+  }
+  t = std::min(1.0, std::max(0.0, t));
+  const double profile = (1.0 - t * t) * (1.0 - t * t); // плоская вершина, гладко к 0 на t=1
+  return dome.level - dome.amp * profile;               // банка: мельче уровня на amp·profile
+}
+
 } // namespace leadline

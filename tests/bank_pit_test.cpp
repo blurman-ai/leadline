@@ -6,6 +6,7 @@
 #include "chart.h"
 #include "dcel.h"
 #include "geomorph/bank_pit.h"
+#include "geomorph/contour_loop.h"
 #include "seabed.h"
 #include "stage4.h"
 #include "test_harness.h"
@@ -229,6 +230,76 @@ LL_TEST(bank_flat_components_on_seabed)
   std::fprintf(stderr, "  плоские компоненты: всего=%zu (из %zu граней), многогранных=%d, макс размер=%d\n",
                sizes.size(), flats.size(), multi, maxSz);
   CHECK(!sizes.empty());
+}
+
+// 061 region-lift: купол СВЯЗНЫЙ над регионом замкнутой петли (не точечный). Квадратное кольцо 1000×1000,
+// уровень 10, amp 4. Проверяем: пик в центре = level−amp; СОСЕДНИЕ внутренние узлы ВСЕ приподняты (связно,
+// не одиночный пик); на контуре → level (bracket, originals-exact); вне петли → level; детерминизм.
+LL_TEST(region_dome_connected_over_loop)
+{
+  std::vector<Point> ring = {Point{0, 0}, Point{1000, 0}, Point{1000, 1000}, Point{0, 1000}};
+  ContourLoop loop;
+  loop.level = 10.0;
+  loop.ring = ring;
+  const double amp = 4.0;
+  const RegionDome dome = buildRegionDome(loop, amp);
+  CHECK(dome.center.x == 500 && dome.center.y == 500); // центроид кольца
+  CHECK(dome.level == 10.0);
+
+  // пик в центре = level − amp = 6
+  CHECK(std::fabs(regionDomeAt(dome, ring, Point{500, 500}) - 6.0) < 1e-9);
+
+  // СВЯЗНОСТЬ: пройдём сетку 9×9 внутри петли, посчитаем сколько узлов приподнято. Должны быть подняты ВСЕ
+  // (не точечно) — кроме точек у самой границы. Считаем строго внутренние (не на контуре).
+  int inside = 0;
+  int lifted = 0;
+  for (int gy = 1; gy <= 9; ++gy)
+  {
+    for (int gx = 1; gx <= 9; ++gx)
+    {
+      const Point q{gx * 100, gy * 100}; // 100..900, все строго внутри
+      if (!pointInLoop(ring, q))
+      {
+        continue;
+      }
+      ++inside;
+      if (regionDomeAt(dome, ring, q) < loop.level - 1e-9)
+      {
+        ++lifted;
+      }
+    }
+  }
+  std::fprintf(stderr, "  region-dome связность: внутренних узлов=%d приподнято=%d\n", inside, lifted);
+  REQUIRE(inside == 81);
+  CHECK(lifted == 81); // ВСЕ внутренние узлы приподняты → связный купол, не точечный бугор
+
+  // гладко к 0 на контуре: точка вплотную к ребру (y≈1000) → подъём почти 0
+  const double nearEdge = loop.level - regionDomeAt(dome, ring, Point{500, 990});
+  CHECK(nearEdge >= 0.0 && nearEdge < 0.2); // ~0 у границы
+
+  // монотонность профиля по радиусу: центр поднят сильнее, чем середина к границе
+  const double atCenter = loop.level - regionDomeAt(dome, ring, Point{500, 500});
+  const double atMid = loop.level - regionDomeAt(dome, ring, Point{500, 750});
+  CHECK(atCenter > atMid && atMid > nearEdge); // монотонный спад center→edge
+
+  // вне петли → level (не трогаем оригиналы вне региона)
+  CHECK(std::fabs(regionDomeAt(dome, ring, Point{2000, 2000}) - 10.0) < 1e-12);
+
+  // bracket: всюду внутри подъём в [level−amp, level], т.е. zregion ∈ [6,10]
+  for (int gy = 1; gy <= 9; ++gy)
+  {
+    for (int gx = 1; gx <= 9; ++gx)
+    {
+      const double z = regionDomeAt(dome, ring, Point{gx * 100, gy * 100});
+      CHECK(z >= loop.level - amp - 1e-9 && z <= loop.level + 1e-9);
+    }
+  }
+
+  // детерминизм: тот же вход → тот же выход
+  CHECK(regionDomeAt(dome, ring, Point{300, 400}) == regionDomeAt(dome, ring, Point{300, 400}));
+  // amp ≤ 0 → плоско (нет shoal-bias = нечего поднимать)
+  const RegionDome flat = buildRegionDome(loop, 0.0);
+  CHECK(std::fabs(regionDomeAt(flat, ring, Point{500, 500}) - 10.0) < 1e-12);
 }
 
 // Замер на реальном дне + детерминизм. Печать — отчёт (есть ли плоские грани на фикстуре).
