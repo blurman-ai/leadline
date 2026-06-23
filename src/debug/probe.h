@@ -87,12 +87,12 @@ public:
   virtual ~Probe() = default;
 
   void addPoints(const std::vector<Vec3> &pts, const Attr &a);
-  void addLine(Vec3 from, Vec3 to, const Attr &a);
+  void addLine(const Vec3 &from, const Vec3 &to, const Attr &a);
   void addSegments(const std::vector<Vec3> &pts, const Attr &a); // pts парами -> отрезки (вайрфрейм)
   void addPolyline(const std::vector<Vec3> &pts, const Attr &a);
-  void addArrow(Vec3 from, Vec3 to, const Attr &a);
+  void addArrow(const Vec3 &from, const Vec3 &to, const Attr &a);
   void addFaces(const std::vector<Vec3> &tris, const Attr &a); // tris.size() % 3 == 0
-  void addLabel(Vec3 at, const Attr &a);                       // текст в a.label
+  void addLabel(const Vec3 &at, const Attr &a);                // текст в a.label
   void addSurface(Surface s); // одна именованная поверхность = один слой
 
   void landmark(std::string_view name, Vec3 at, double radius);

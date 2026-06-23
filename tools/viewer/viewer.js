@@ -177,6 +177,9 @@ const sg = grp('Сечение L = — м'); const lvl = document.createElement(
 lvl.type = 'range'; lvl.min = (zmin + 0.05).toFixed(2); lvl.max = (zmax - 0.05).toFixed(2); lvl.step = '0.05';
 lvl.value = refD.toFixed(2); sg.appendChild(lvl);
 lvl.addEventListener('input', () => { curLevel = +lvl.value; sg.querySelector('strong').textContent = 'Сечение L = ' + curLevel.toFixed(2) + ' м'; updateSection(); });
+// вид поверхности: solid/каркас — глобально для ВСЕХ поверхностей, независимо от слоёв
+const wg = grp('Вид поверхности');
+wg.appendChild(check('каркас (wireframe)', false, (on) => { for (const e of surfEntries) e.obj.material.wireframe = on; }));
 
 // плоское дерево: все сущности кода по группам
 const tree = grp('Слои (всё, что нарисовал код)');

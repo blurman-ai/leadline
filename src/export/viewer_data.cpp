@@ -129,11 +129,11 @@ void emitRefineDebug(const RefineCtx &c, const RefinePts &pts)
   }
   if (!pts.smooth.empty())
   {
-    c.probe.addPoints(pts.smooth, Attr{"апскейл/сглаживание", "#ffd24a", 3, ""});
+    c.probe.addPoints(pts.smooth, Attr{"апскейл/точки сглаживания", "#ffd24a", 3, ""});
   }
   if (!pts.thalweg.empty())
   {
-    c.probe.addPoints(pts.thalweg, Attr{"апскейл/тальвег", "#3ad0ff", 3, ""});
+    c.probe.addPoints(pts.thalweg, Attr{"апскейл/точки тальвега", "#3ad0ff", 3, ""});
   }
 }
 
@@ -251,15 +251,18 @@ void emitOneSurface(Probe &probe, const ViewerData &d, const std::string &name, 
   probe.addSurface(std::move(s));
 }
 
-// Поверхности ЧЕРЕЗ probe: каждая (наив/геоморф/тальвег) — СВОЙ слой. full=false (DDT) -> только геоморф.
-void emitProbeSurfaces(Probe &probe, const ViewerData &d, const std::string &group, bool full)
+// Поверхности ЧЕРЕЗ probe: каждая — СВОЙ слой с УНИКАЛЬНЫМ именем (без дублей листьев меню).
+// full=false (DDT) -> только геоморф-вариант, помеченный "(DDT)".
+void emitProbeSurfaces(Probe &probe, const ViewerData &d, bool full)
 {
-  emitOneSurface(probe, d, group + "/геоморф", 1);
-  if (full)
+  if (!full)
   {
-    emitOneSurface(probe, d, group + "/наив", 0);
-    emitOneSurface(probe, d, group + "/тальвег", 2);
+    emitOneSurface(probe, d, "поверхность/геоморф (DDT)", 1);
+    return;
   }
+  emitOneSurface(probe, d, "поверхность/геоморф", 1);
+  emitOneSurface(probe, d, "поверхность/наив", 0);
+  emitOneSurface(probe, d, "поверхность/тальвег", 2);
 }
 
 // Карта-источник ЧЕРЕЗ probe: контуры/соундинги/стены (стадия ingest). Стены — на средней глубине.
@@ -406,7 +409,7 @@ ViewerData buildViewerData(const Stage4Mesh &mesh, const TruthField &truth, View
   collectSparse(mesh, data);
   collectTruth(truth, std::max(1, opts.truthStride), data);
   computeBbox(data);
-  emitProbeSurfaces(probe, data, opts.surfaceName, opts.fullScene); // каждая поверхность — свой слой
+  emitProbeSurfaces(probe, data, opts.fullScene); // каждая поверхность — свой слой
   if (opts.fullScene)
   {
     emitFullScene(probe, data);

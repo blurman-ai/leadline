@@ -13,17 +13,17 @@ Primitive Probe::stamp(Kind k, std::vector<Vec3> pts, const Attr &a) const
 
 void Probe::addPoints(const std::vector<Vec3> &pts, const Attr &a) { record(stamp(Kind::Points, pts, a)); }
 
-void Probe::addLine(Vec3 from, Vec3 to, const Attr &a) { record(stamp(Kind::Line, {from, to}, a)); }
+void Probe::addLine(const Vec3 &from, const Vec3 &to, const Attr &a) { record(stamp(Kind::Line, {from, to}, a)); }
 
 void Probe::addSegments(const std::vector<Vec3> &pts, const Attr &a) { record(stamp(Kind::Line, pts, a)); }
 
 void Probe::addPolyline(const std::vector<Vec3> &pts, const Attr &a) { record(stamp(Kind::Polyline, pts, a)); }
 
-void Probe::addArrow(Vec3 from, Vec3 to, const Attr &a) { record(stamp(Kind::Arrow, {from, to}, a)); }
+void Probe::addArrow(const Vec3 &from, const Vec3 &to, const Attr &a) { record(stamp(Kind::Arrow, {from, to}, a)); }
 
 void Probe::addFaces(const std::vector<Vec3> &tris, const Attr &a) { record(stamp(Kind::Faces, tris, a)); }
 
-void Probe::addLabel(Vec3 at, const Attr &a) { record(stamp(Kind::Label, {at}, a)); }
+void Probe::addLabel(const Vec3 &at, const Attr &a) { record(stamp(Kind::Label, {at}, a)); }
 
 void Probe::addSurface(Surface s)
 {
