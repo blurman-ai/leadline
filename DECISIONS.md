@@ -737,3 +737,40 @@ removal. Filling запрещён для батиметрии (досье §6.2,
 **Источник.** Принцип «не интерполировать тоньше, чем поддержано данными» — общий (data-support / sampling
 theory). Конкретный прокси (mean-edge-length грани → целый stride на общей решётке) — НАШЕ мини-ноу-хау
 (как §46/§55, JOURNEY). Дефолты: denseEdgeM=50, sparseEdgeM=500, maxStride=8, maxDepth=50.
+
+---
+
+## 2026-06-23 — Тальвег: контур-скелет (медиальная ось) как ПЕРВИЧный метод + sounding-anchor (083)
+
+**Решение (разворот метода, найден автором, подтверждён литературой + находкой агента 040).** Для
+КОНТУРНОГО входа тальвег/гребень строится по **скелету / медиальной оси Вороного контуров** (Thibault-Gold),
+а НЕ по flow-accumulation / plan-curvature по поверхности (моя гидрологическая ветка 026/027/081 — традиция
+плотных растровых DEM, на разреженных контурах деградирует; литература: «extreme curvature maps fail… loci
+interrupted by interpolation, smoothing, flat areas» — ровно §50/§51). Скелет работает ОТ ФОРМЫ КОНТУРОВ,
+не вырождается в плоских карманах (он «separates points on the SAME contour»), высоту даёт constant-slope
+между контурами — без соундингов. Это закрывает плоские карманы 041/040 (центроид-вставка их не берёт —
+находка 040).
+
+**Уточнение по соундингам (вторая правка автора).** Тальвег ≠ осевая линия: реальный тальвег **прижат к
+глубокому (внешнему) берегу**, асимметричен (point bar — мель — на внутреннем). Медиальная ось — лишь
+СИММЕТРИЧНЫЙ ПРИОР. Соундинг в коридоре ломает симметрию: глубже оси → русло здесь, тальвег сдвигается в эту
+половину и НЫРЯЕТ к соундингу (глубина может быть НИЖЕ обоих объемлющих контуров — bracket-инвариант для
+ИЗМЕРЕННЫХ deep НЕ применять); мельче → point bar, тальвег на другой половине. Итог: тальвег =
+sounding-anchored (deep-bias) кривая, скелет — направляющая где данных нет. Это ЗЕРКАЛО shoal-bias (042):
+банка → мельчайший соундинг (безопасность), тальвег → глубочайший (deep line). Нужен `deepVisible` (брат
+`shoalVisible`).
+
+**Источники (verified).**
+- Thibault, D. & Gold, C.M. (2000). Terrain Reconstruction from Contours by Skeleton Construction.
+  *GeoInformatica* 4(4):349–373. DOI:10.1023/A:1026509828354. (скелет Вороного → точки, разбивающие плоские
+  треугольники; высоты по constant-slope.)
+- Dakowicz, M. & Gold, C.M. (2002). Visualizing Terrain Models From Contours — Plausible Ridge, Valley and
+  Slope Estimation. *Proc. ISPRS Workshop on Visualization and Animation of Landscape*. (ridge/valley по
+  скелету, разделяющему точки одного контура.)
+- Moretti, G. & Orlandini, S. (2008). Automatic delineation of drainage basins from contour elevation data
+  using skeleton construction techniques. *WRR* 44, W05403. DOI:10.1029/2007WR006309.
+- Leopold, L.B., Wolman, M.G. & Miller, J.P. (1964). *Fluvial Processes in Geomorphology.* (тальвег у
+  внешнего берега излучины; point bar внутри — асимметрия сечения.)
+- Hutchinson, M.F. (1989). ANUDEM. *J. Hydrology* 106:211–232. (streamlines + spot heights как ограничения;
+  drainage enforcement.) Cayley 1859 / Maxwell 1870 — structure lines (уже в 028).
+- Filling/растровое — не использовать (досье §6.2). Скелет — TIN-native (Делоне у нас уже есть).
