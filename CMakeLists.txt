@@ -36,7 +36,6 @@ add_library(leadline_core
   src/seabed.cpp
   src/truth_field.cpp
   src/contour_extract.cpp
-  src/contour_generalize.cpp
   src/sounding_sample.cpp
   src/chart.cpp
   src/cdt.cpp
@@ -202,14 +201,6 @@ target_link_libraries(dome_gate PRIVATE leadline_core)
 add_executable(skeleton_gate tools/skeleton_gate.cpp)
 target_link_libraries(skeleton_gate PRIVATE leadline_core)
 
-# --- diag: wrinkle_diag (063) — overshoot vs gradient-oscillation на реальном чарте ---
-add_executable(wrinkle_diag tools/wrinkle_diag.cpp)
-target_link_libraries(wrinkle_diag PRIVATE leadline_core)
-
-# --- diag: contour_density (063) — медианная длина ребра изобат по глубинам (синтетика vs ENC) ---
-add_executable(contour_density tools/contour_density.cpp)
-target_link_libraries(contour_density PRIVATE leadline_core)
-
 # --- tests ----------------------------------------------------------------
 enable_testing()
 add_executable(leadline_tests
@@ -218,7 +209,6 @@ add_executable(leadline_tests
   tests/predicates_test.cpp
   tests/seabed_test.cpp
   tests/contour_test.cpp
-  tests/contour_generalize_test.cpp
   tests/sounding_test.cpp
   tests/chart_test.cpp
   tests/real_ingest_test.cpp

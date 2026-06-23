@@ -13,8 +13,8 @@ namespace leadline
 // а не .json: браузер блокирует fetch с file://, а <script> грузится напрямую. varName позволяет
 // положить несколько датасетов в один файл (baseline + DDT для тумблера); append=true дописывает в
 // конец (не перетирает). Чистая сериализация ViewerData. Детерминирована.
-void writeViewerJs(const ViewerData &data, const std::string &path,
-                   const char *varName = "LEADLINE_VIEWER_DATA", bool append = false);
+void writeViewerJs(const ViewerData &data, const std::string &path, const char *varName = "LEADLINE_VIEWER_DATA",
+                   bool append = false);
 
 // Golden-изобаты на display-меше через продакшн face-marching (contourLevel) — эталон паритета
 // для JS-сечения. Для каждого уровня — отрезки обеих поверхностей (naive/geomorph) в мире.
