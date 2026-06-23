@@ -1,2 +1,166 @@
+#include <algorithm>
+#include <cstddef>
+#include <vector>
+
+#include "cdt.h"
+#include "cdt_input.h"
+#include "chart.h"
+#include "contour_extract.h"
+#include "densify.h"
+#include "point.h"
 #include "test_harness.h"
-// СТАБ (082) — тесты наполнит агент.
+#include "tin_field.h"
+
+using leadline::buildTinField;
+using leadline::CdtInput;
+using leadline::cdtInputFromChart;
+using leadline::ConstrainedTriangulation;
+using leadline::Contour;
+using leadline::delaunayConstrained;
+using leadline::densifiedLevels;
+using leadline::densifyAdaptive;
+using leadline::DensifyParams;
+using leadline::faceStride;
+using leadline::IsoLevel;
+using leadline::Point;
+using leadline::Sounding;
+using leadline::SparseChart;
+using leadline::TinField;
+
+namespace
+{
+
+// Чарт с источник-уровнями (только level важен для densifiedLevels — депт-cap/решётка).
+SparseChart chartWithLevels(const std::vector<double> &levels)
+{
+  SparseChart c;
+  for (double lv : levels)
+  {
+    c.contours.push_back(Contour{lv, {}});
+  }
+  return c;
+}
+
+// Один треугольник с угловыми глубинами; масштаб граней задаётся side (grid-единицы).
+TinField triTin(double side, double d0, double d1, double d2)
+{
+  SparseChart c;
+  c.soundings = {Sounding{Point{0, 0}, d0}, Sounding{Point{static_cast<std::int64_t>(side), 0}, d1},
+                 Sounding{Point{static_cast<std::int64_t>(side / 2), static_cast<std::int64_t>(side)}, d2}};
+  CdtInput in = cdtInputFromChart(c);
+  const ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
+  return buildTinField(ct, in.depth);
+}
+
+std::size_t totalSegs(const std::vector<IsoLevel> &isos)
+{
+  std::size_t n = 0;
+  for (const IsoLevel &lv : isos)
+  {
+    n += lv.segs.size();
+  }
+  return n;
+}
+
+double maxLevel(const std::vector<double> &v) { return v.empty() ? -1.0 : *std::max_element(v.begin(), v.end()); }
+
+} // namespace
+
+// (a) depth-cap: ни один синтетический уровень не глубже maxDepth; источник-уровни не эмитятся.
+LL_TEST(densify_depth_cap_drops_deep_levels)
+{
+  const SparseChart c = chartWithLevels({0.0, 20.0, 60.0});
+  DensifyParams p;
+  p.interval = 1.0;
+  p.maxDepth = 50.0;
+  const std::vector<double> levels = densifiedLevels(c, p);
+  REQUIRE(!levels.empty());
+  CHECK(maxLevel(levels) <= 50.0);
+  // без cap уровни доходят до ~59; с cap=50 обрезаны
+  for (double lv : levels)
+  {
+    CHECK(lv <= p.maxDepth);
+    CHECK(lv != 0.0 && lv != 20.0 && lv != 60.0); // источник-уровни не переэмитятся
+  }
+}
+
+// (a) cap — конфиг: больший cap => больше уровней (между 20 и 60 открывается полоса 50..60).
+LL_TEST(densify_depth_cap_is_configurable)
+{
+  const SparseChart c = chartWithLevels({0.0, 20.0, 60.0});
+  DensifyParams lo;
+  lo.maxDepth = 50.0;
+  DensifyParams hi;
+  hi.maxDepth = 1000.0;
+  CHECK(densifiedLevels(c, lo).size() < densifiedLevels(c, hi).size());
+  CHECK(maxLevel(densifiedLevels(c, hi)) > 50.0);
+}
+
+// (b) density-adaptive: разреженная грань (крупные рёбра) => больший stride => меньше синтетики.
+LL_TEST(densify_stride_grows_with_sparsity)
+{
+  DensifyParams p; // dense<=50м, sparse>=500м, scale=10 => grid/scale = метры
+  const double scale = 10.0;
+  const TinField dense = triTin(300.0, 0.0, 5.0, 10.0);   // edge ~30 м -> плотно
+  const TinField sparse = triTin(8000.0, 0.0, 5.0, 10.0); // edge ~800 м -> разреженно
+  const int sDense = faceStride(dense, 0, scale, p);
+  const int sSparse = faceStride(sparse, 0, scale, p);
+  CHECK(sDense == 1);
+  CHECK(sSparse > sDense);
+}
+
+// (b) на разреженном TIN синтетических сегментов СТРОГО МЕНЬШЕ, чем на плотном (тот же диапазон/шаг).
+LL_TEST(densify_adaptive_fewer_segments_when_sparse)
+{
+  DensifyParams p;
+  p.interval = 1.0;
+  p.maxDepth = 50.0;
+  const double scale = 10.0;
+  const std::vector<double> levels = {1, 2, 3, 4, 5, 6, 7, 8, 9};
+  const TinField dense = triTin(300.0, 0.0, 5.0, 10.0);
+  const TinField sparse = triTin(8000.0, 0.0, 5.0, 10.0);
+  const std::size_t nDense = totalSegs(densifyAdaptive(dense, scale, p, levels));
+  const std::size_t nSparse = totalSegs(densifyAdaptive(sparse, scale, p, levels));
+  CHECK(nDense > nSparse);
+  CHECK(nSparse >= 1); // прорежено, но не пусто
+}
+
+// (c) bracket: каждая синтетическая изобата строго между угловыми глубинами своей грани.
+LL_TEST(densify_bracket_invariant_holds)
+{
+  DensifyParams p;
+  p.interval = 1.0;
+  const double scale = 10.0;
+  const TinField tin = triTin(300.0, 2.0, 8.0, 14.0); // углы 2..14
+  const std::vector<double> levels = {3, 5, 7, 9, 11, 13};
+  const std::vector<IsoLevel> isos = densifyAdaptive(tin, scale, p, levels);
+  for (const IsoLevel &lv : isos)
+  {
+    for (const auto &s : lv.segs)
+    {
+      (void)s;
+      CHECK(lv.level > 2.0 && lv.level < 14.0); // строго между min/max угла грани
+    }
+  }
+}
+
+// (d) детерминизм: два прогона — байт-идентичная геометрия сегментов.
+LL_TEST(densify_deterministic)
+{
+  DensifyParams p;
+  const double scale = 10.0;
+  const TinField tin = triTin(2000.0, 0.0, 5.0, 10.0);
+  const std::vector<double> levels = {1, 2, 3, 4, 5, 6, 7, 8, 9};
+  const std::vector<IsoLevel> a = densifyAdaptive(tin, scale, p, levels);
+  const std::vector<IsoLevel> b = densifyAdaptive(tin, scale, p, levels);
+  REQUIRE(a.size() == b.size());
+  for (std::size_t i = 0; i < a.size(); ++i)
+  {
+    REQUIRE(a[i].segs.size() == b[i].segs.size());
+    for (std::size_t k = 0; k < a[i].segs.size(); ++k)
+    {
+      CHECK(a[i].segs[k].ax == b[i].segs[k].ax && a[i].segs[k].ay == b[i].segs[k].ay);
+      CHECK(a[i].segs[k].bx == b[i].segs[k].bx && a[i].segs[k].by == b[i].segs[k].by);
+    }
+  }
+}
