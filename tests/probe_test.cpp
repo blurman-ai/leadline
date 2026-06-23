@@ -165,15 +165,22 @@ LL_TEST(probe_geomorph_consumer_layers)
   const DebugScene &sc = sp.scene();
 
   CHECK(hasLayer(sc, "апскейл/сглаживание", Kind::Points));
-  CHECK(hasLayer(sc, "геоморф-отладка/TIN-сетка", Kind::Line));
   CHECK(hasLayer(sc, "карта/контуры", Kind::Line));
   CHECK(hasLayer(sc, "карта/соундинги", Kind::Points));
-  // Поверхность нарисована ЧЕРЕЗ probe (085: всё через канал): меш + per-vertex z-слои.
-  REQUIRE(sc.surfaces.size() == 1);
-  CHECK(sc.surfaces[0].name == "поверхность");
-  CHECK(!sc.surfaces[0].verts.empty());
-  CHECK(sc.surfaces[0].verts.size() == sc.surfaces[0].zGeo.size());
-  CHECK(sc.surfaces[0].tris.size() == sc.surfaces[0].slopeDeg.size());
+  CHECK(hasLayer(sc, "TIN/рёбра", Kind::Line));
+  // Каждая поверхность — СВОЙ именованный слой (085: код добавляет именованные сущности).
+  bool geo = false, naive = false, thal = false;
+  for (const Surface &s : sc.surfaces)
+  {
+    CHECK(!s.verts.empty());
+    CHECK(s.verts.size() == s.z.size());
+    geo = geo || s.name == "поверхность/геоморф";
+    naive = naive || s.name == "поверхность/наив";
+    thal = thal || s.name == "поверхность/тальвег";
+  }
+  CHECK(geo);
+  CHECK(naive);
+  CHECK(thal);
   REQUIRE(sc.landmarks.size() == 1);
   CHECK(sc.landmarks[0].name == "самое глубокое");
   CHECK(sc.landmarks[0].radius > 0.0);
@@ -207,8 +214,8 @@ LL_TEST(probe_json_export_deterministic)
   CHECK(a == slurp("probe_scene_b.tmp")); // ре-экспорт байт-идентичен
 
   for (const char *key :
-       {"LEADLINE_PROBE", "\"bbox\"", "\"stages\"", "\"landmarks\"", "\"layers\"", "\"surfaces\"", "\"z_geomorph\"",
-        "апскейл/сглаживание", "\"kind\":\"points\"", "\"kind\":\"line\""})
+       {"LEADLINE_PROBE", "\"bbox\"", "\"stages\"", "\"landmarks\"", "\"layers\"", "\"surfaces\"", "\"z\"",
+        "поверхность/геоморф", "апскейл/сглаживание", "\"kind\":\"points\"", "\"kind\":\"line\""})
   {
     CHECK(a.find(key) != std::string::npos);
   }

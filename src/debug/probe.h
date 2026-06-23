@@ -48,21 +48,16 @@ struct Primitive
   double size = 0;
 };
 
-// Поверхность: индексированный меш + per-vertex z-слои (выбираются тумблером) и скаляры, + per-face
-// наклон/экспозиция. Пайплайн рисует поверхность ЧЕРЕЗ probe (085: всё через один канал) — вьювер её
-// только отображает (тумблер наив/геоморф/тальвег, сечение, confidence — над пришедшими полями).
+// Одна ИМЕНОВАННАЯ поверхность = один слой (085: код добавляет именованные сущности, они и есть слои).
+// Индексированный меш + per-vertex глубина z; цвет по глубине строит вьювер. Каждая поверхность
+// (наив/геоморф/тальвег/...) эмитится отдельным addSurface — вьювер только рендерит список.
 struct Surface
 {
-  std::string name;  // подпись слоя ("поверхность", "DDT")
+  std::string name; // имя-слой, формат "группа/подпись" ("поверхность/геоморф")
   std::string stage; // стадия-источник
   std::vector<Vec2> verts;
   std::vector<std::array<int, 3>> tris;
-  std::vector<double> zNaive; // per-vertex; zNaive==zGeo в исходных узлах (CONSISTENCY)
-  std::vector<double> zGeo;
-  std::vector<double> zThal;
-  std::vector<double> conf;
-  std::vector<double> slopeDeg;  // per-face (параллельно tris)
-  std::vector<double> aspectDeg; // per-face; -1 = flat
+  std::vector<double> z; // per-vertex глубина
 };
 
 // Ориентир «лети сюда»: мировая точка фичи + радиус охвата. Камеру кадрирует вьювер (см. задачу 085).
@@ -98,7 +93,7 @@ public:
   void addArrow(Vec3 from, Vec3 to, const Attr &a);
   void addFaces(const std::vector<Vec3> &tris, const Attr &a); // tris.size() % 3 == 0
   void addLabel(Vec3 at, const Attr &a);                       // текст в a.label
-  void addSurface(Surface s); // индексированный меш с z-слоями
+  void addSurface(Surface s); // одна именованная поверхность = один слой
 
   void landmark(std::string_view name, Vec3 at, double radius);
   [[nodiscard]] StageScope stage(std::string_view name); // RAII-скоуп текущей стадии

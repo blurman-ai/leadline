@@ -200,20 +200,10 @@ void collectTruth(const TruthField &truth, int stride, ViewerData &data)
   data.truthSpec = out;
 }
 
-// Через probe-канал (085): базовый TIN-вайрфрейм (рёбра CDT на узловой глубине — скелет, на котором
-// сидит геоморф-поверхность) + ориентир на самое глубокое место. NullProbe -> no-op. Базовый TIN, а
-// не рефайн-субмеш: для отладки морщин (063) важна сетка граней + вставленные точки внутри.
+// Через probe-канал (085): ориентир на самое глубокое место. TIN-вайрфрейм НЕ дублируем — рёбра
+// базового CDT уже идут слоями TIN/рёбра+constrained+стены-рёбра (emitChartEdges).
 void emitGeomorphProbe(Probe &probe, const ViewerData &data)
 {
-  std::vector<Vec3> seg;
-  for (const ViewerEdge &e : data.edges)
-  {
-    const ViewerPt &a = data.tinNodes[static_cast<std::size_t>(e.a)];
-    const ViewerPt &b = data.tinNodes[static_cast<std::size_t>(e.b)];
-    seg.push_back({a[0], a[1], data.tinNodeZ[static_cast<std::size_t>(e.a)]});
-    seg.push_back({b[0], b[1], data.tinNodeZ[static_cast<std::size_t>(e.b)]});
-  }
-  probe.addSegments(seg, Attr{"геоморф-отладка/TIN-сетка", "#7f8a99", 0, ""});
   if (data.surface.empty())
   {
     return;
@@ -228,24 +218,30 @@ void emitGeomorphProbe(Probe &probe, const ViewerData &data)
   probe.landmark("самое глубокое", Vec3{v.x, v.y, v.zGeo}, span * 0.15);
 }
 
-// Поверхность ЧЕРЕЗ probe (085): индексированный меш + per-vertex z-слои/скаляры + per-face наклон.
-// Без стадии (всегда видна — это главный объект, не отладочный слой).
-void emitProbeSurface(Probe &probe, const ViewerData &d, const std::string &name)
+// Одна именованная поверхность как отдельный слой (085: код добавляет именованные сущности).
+// which: 0=наив, 1=геоморф, 2=тальвег.
+void emitOneSurface(Probe &probe, const ViewerData &d, const std::string &name, int which)
 {
   Surface s;
   s.name = name;
   for (const ViewerVertex &v : d.surface)
   {
     s.verts.push_back({v.x, v.y});
-    s.zNaive.push_back(v.zNaive);
-    s.zGeo.push_back(v.zGeo);
-    s.zThal.push_back(v.zThal);
-    s.conf.push_back(v.conf);
+    s.z.push_back(which == 0 ? v.zNaive : which == 2 ? v.zThal : v.zGeo);
   }
   s.tris = d.tris;
-  s.slopeDeg = d.triSlopeDeg;
-  s.aspectDeg = d.triAspectDeg;
   probe.addSurface(std::move(s));
+}
+
+// Поверхности ЧЕРЕЗ probe: каждая (наив/геоморф/тальвег) — СВОЙ слой. full=false (DDT) -> только геоморф.
+void emitProbeSurfaces(Probe &probe, const ViewerData &d, const std::string &group, bool full)
+{
+  emitOneSurface(probe, d, group + "/геоморф", 1);
+  if (full)
+  {
+    emitOneSurface(probe, d, group + "/наив", 0);
+    emitOneSurface(probe, d, group + "/тальвег", 2);
+  }
 }
 
 // Карта-источник ЧЕРЕЗ probe: контуры/соундинги/стены (стадия ingest). Стены — на средней глубине.
@@ -373,7 +369,7 @@ ViewerData buildViewerData(const Stage4Mesh &mesh, const TruthField &truth, int 
   collectSparse(mesh, data);
   collectTruth(truth, std::max(1, truthStride), data);
   computeBbox(data);
-  emitProbeSurface(probe, data, surfaceName); // поверхность — всегда (главный объект)
+  emitProbeSurfaces(probe, data, surfaceName, fullScene); // каждая поверхность — свой слой
   if (fullScene)
   {
     {

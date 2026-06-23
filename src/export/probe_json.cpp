@@ -73,12 +73,7 @@ void emitSurface(std::ofstream &out, const Surface &s)
     out << (i ? "," : "") << '[' << s.tris[i][0] << ',' << s.tris[i][1] << ',' << s.tris[i][2] << ']';
   }
   out << ']';
-  emitScalars(out, "z_naive", s.zNaive);
-  emitScalars(out, "z_geomorph", s.zGeo);
-  emitScalars(out, "z_thalweg", s.zThal);
-  emitScalars(out, "confidence", s.conf);
-  emitScalars(out, "slope_deg", s.slopeDeg);
-  emitScalars(out, "aspect_deg", s.aspectDeg);
+  emitScalars(out, "z", s.z);
   out << '}';
 }
 
@@ -163,7 +158,7 @@ std::array<double, 6> sceneBbox(const DebugScene &scene)
   {
     for (std::size_t i = 0; i < s.verts.size(); ++i)
     {
-      add(Vec3{s.verts[i][0], s.verts[i][1], s.zNaive.empty() ? 0.0 : s.zNaive[i]});
+      add(Vec3{s.verts[i][0], s.verts[i][1], s.z.empty() ? 0.0 : s.z[i]});
     }
   }
   const bool empty = scene.prims.empty() && scene.landmarks.empty() && scene.surfaces.empty();
