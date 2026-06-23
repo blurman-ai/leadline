@@ -804,3 +804,9 @@ flat-swap = частный случай). Timing: до densify (апскейл �
 DDT делать BOUNDED — Higher-Order Delaunay (порядок k). Источники: Huang (2001) metric tensors for
 anisotropic mesh generation; Gudmundsson, van Kreveld & Speckmann (2002), Higher-Order Delaunay
 Triangulations, Algorithmica; Rippa (1992) SIAM JNA 29:257–270; Alboul et al. (anisotropic best DDT).
+
+**Политика щепок при DDT (084↔077, 2026-06-23, идеи автора).** Не всякая тонкая грань плоха: тонкая ВДОЛЬ
+фичи (русло/причальная стенка) — хорошая (Rippa 1992). Политика: (1) guard — не флипать, если возникает
+КОСАЯ щепка (мин-угол ниже порога И не-вдоль-фичи); (2) если выравнивание создаёт косую щепку и оно ценно —
+защитить выровненное ребро как constrained (иначе щепкоубийца 077 ре-Делоне и развернёт обратно), затем
+добить 077. СЛЕДСТВИЕ: определение щепки в 077 сделать direction-aware — щадить грани, вытянутые вдоль фичи.
