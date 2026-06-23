@@ -210,6 +210,7 @@ add_executable(leadline_tests
   tests/predicates_test.cpp
   tests/seabed_test.cpp
   tests/contour_test.cpp
+  tests/contour_generalize_test.cpp
   tests/sounding_test.cpp
   tests/chart_test.cpp
   tests/real_ingest_test.cpp

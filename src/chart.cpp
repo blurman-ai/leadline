@@ -3,8 +3,11 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <fstream>
 #include <iomanip>
+
+#include "contour_generalize.h"
 
 namespace leadline
 {
@@ -44,6 +47,21 @@ SparseChart buildSparseChart(const TruthField &field, const Quantizer &quant, co
   chart.originX = quant.originX();
   chart.originY = quant.originY();
   chart.contours = extractContours(field, opts.levels, quant);
+  if (opts.targetScaleDenom > 0.0)
+  {
+    // ε[grid] = 0.3 мм × знаменатель масштаба × (units/m). 0.3 мм — нижняя граница IHO S-4.
+    constexpr double kGeneralizeMm = 0.3;
+    // У break-lines держим полную плотность контура в радиусе ~25 м (≈ шаг узлов стены), иначе
+    // длинное ребро вдоль констрейнта рождает сливер (JOURNEY §59).
+    constexpr double kBreakLineProtectMeters = 25.0;
+    const double epsMeters = kGeneralizeMm * 1e-3 * opts.targetScaleDenom;
+    const auto epsGrid = static_cast<std::int64_t>(std::llround(epsMeters * quant.scale()));
+    const auto protectGrid = static_cast<std::int64_t>(std::llround(kBreakLineProtectMeters * quant.scale()));
+    for (Contour &c : chart.contours)
+    {
+      c = generalizeContour(c, epsGrid, opts.protectLines, protectGrid);
+    }
+  }
   chart.soundings = sampleSoundings(field, opts.soundingStep, quant);
   chart.depare.push_back(buildDepare(field, opts.depareZmin, opts.depareZmax, quant));
   return chart;

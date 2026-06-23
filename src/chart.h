@@ -56,6 +56,15 @@ struct ChartBuildOptions
   int soundingStep = 24;
   double depareZmin = 10.0;
   double depareZmax = 20.0;
+  // Знаменатель целевого масштаба компиляции (напр. 50000 для 1:50k): синтетические контуры
+  // marching-squares прореживаются Douglas-Peucker под допуск ~0.3 мм·знаменатель, чтобы лечь в
+  // коридор плотности реальных ENC-изобат (задача 086). 0 = без генерализации (совместимость).
+  // Применять ТОЛЬКО к синтетике демо; реальные ENC-контуры уже генерализованы.
+  double targetScaleDenom = 0.0;
+  // Break-lines (стены/коастлайн, grid-координаты), у которых генерализация НЕ упрощает вершины
+  // контура — иначе контур вдоль констрейнта схлопывается в длинное ребро → сливер (JOURNEY §59).
+  // Каллер заполняет ДО buildSparseChart (стены он строит сам). Пусто = защита выключена.
+  std::vector<Segment> protectLines;
 };
 
 DeparePolygon buildDepare(const TruthField &field, double zmin, double zmax, const Quantizer &quant);
