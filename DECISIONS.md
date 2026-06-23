@@ -774,3 +774,25 @@ sounding-anchored (deep-bias) кривая, скелет — направляю�
 - Hutchinson, M.F. (1989). ANUDEM. *J. Hydrology* 106:211–232. (streamlines + spot heights как ограничения;
   drainage enforcement.) Cayley 1859 / Maxwell 1870 — structure lines (уже в 028).
 - Filling/растровое — не использовать (досье §6.2). Скелет — TIN-native (Делоне у нас уже есть).
+
+---
+
+## 2026-06-23 — Data-dependent triangulation: ориентация диагоналей по градиенту (084)
+
+**Решение.** Отдельный пасс edge-swap ПОСЛЕ CDT (и повторно после вставки тальвег-break-edges 083),
+ориентирующий диагонали по ДАННЫМ, а не по пустому кругу Делоне (который слеп к рельефу → диагонали поперёк
+канала/склона). Критерий — **ABN (Angle Between Normals)**, Dyn-Levin-Rippa 1990: для общего ребra двух
+граней cost = угол между нормалями их P1-плоскостей; flip, если уменьшает (диагональ ложится ВДОЛЬ фичи,
+нормали согласованнее = ближе к локальному градиенту). Это НЕ Делоне (длинные треугольники вдоль русла
+допустимы и желательны). Легальность flip — ТОЧНЫЙ orient2d (выпуклость квада); constrained (контуры/стены)
+НЕ флипаются; cost — double по глубинам/градиентам (топология зафиксирована, как 041). Обобщает 041 (Ware
+flat-swap = частный случай). Timing: до densify (апскейл наследует ориентацию) и после тальвегов.
+
+**Источники (verified).**
+- Dyn, N., Levin, D. & Rippa, S. (1990). Data Dependent Triangulations for Piecewise Linear Interpolation.
+  *IMA J. Numerical Analysis* 10(1):137–154. DOI:10.1093/imanum/10.1.137. (diagonal-swap по data-cost; 4
+  cost-функции NC1, в т.ч. ABN.)
+- Rippa, S. (1992). Long and thin triangles can be good for linear interpolation. *SIAM J. Numer. Anal.*
+  29(1):257–270. (анизотропные треугольники вдоль фичи лучше Делоне.)
+- «A refined angle-between-normals criterion» (refined ABN, scattered data). DDT уже отмечена в DECISIONS
+  (055, data-dependent triangulation + Steiner sources).
