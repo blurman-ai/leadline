@@ -108,3 +108,7 @@ structure tensor. Реализуй/доведи, с публичным исто�
 МОЖНО: src/interpolate/aniso_estimator.{h,cpp}, src/geomorph/anisotropy.{h,cpp}, tests/aniso_estimator_test.cpp,
 tests/anisotropy_test.cpp, tools/aniso_gate.cpp, tools/plot_aniso.py, gates/. НЕЛЬЗЯ: CMake/JOURNEY/DECISIONS/
 ядро(cdt/dcel/predicates), коммит. Если уже полностью готово — скажи и сделай только гейт.
+
+
+## ✅ Завершено (2026-06-23)
+Коммит f513f7b. anizotropy(structure tensor)+aniso_estimator(steered MLS) были; добавлен гейт+тест на выигрыш. ЧЕСТНЫЙ НЕГАТИВ: направленность не улучшает RMSE на аналитике (P1 оптимален, русло недосэмплировано). Механизм корректен (ядро вдоль изобат). LVA-кригинг — отдельная под-задача.

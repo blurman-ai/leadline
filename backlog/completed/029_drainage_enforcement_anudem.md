@@ -85,3 +85,7 @@ bracket (НЕ двигая исходные узлы). Сначала ОЦЕНИ
 Тест: ложный барьер устранён (монотонность after, nViolations→0), исходные ZERO deviation, bracket, детерминизм.
 Гейт carve_gate до/после. МОЖНО: carve.{h,cpp}, carve_test, carve_gate, plot_carve.py, gates/. НЕЛЬЗЯ: CMake/
 JOURNEY/DECISIONS/ядро, коммит. Clean-room: ANUDEM Hutchinson 1989, формулы не код.
+
+
+## ✅ Завершено (2026-06-23)
+Коммиты b8e22ba(диагностика)+f9d47d4(Steiner breach). carveThalwegsSteiner: 2 Steiner в обход барьера, bent 1→0; реальное дно — пропуск при пересечении контура (честно). Оригиналы ZERO deviation, bracket. Гейт carve_analytic. Полное устранение на плотном чарте — открытый шаг (трассировка обхода по граням).

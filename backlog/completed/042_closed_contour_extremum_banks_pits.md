@@ -117,3 +117,7 @@ Per-треугольный купол (`bankDomeAt`) даёт разрознен
 соундинга — no-op; оригиналы exact; детерминизм. Гейт bank_render до/после. МОЖНО: bank_pit.{h,cpp},
 contour_loop.{h,cpp}, bank_pit_test, contour_loop_test, bank_render, gates/. НЕЛЬЗЯ: CMake/JOURNEY/DECISIONS/
 ядро, коммит. Источник: Calder-Mayer 2003 / IHO S-44 (есть в DECISIONS).
+
+
+## ✅ Завершено (2026-06-23)
+Коммит 844f227. Амплитуда банки → SHOAL-BIAS (мельчайший видимый соундинг, не ближайший/средний; IHO S-44). Спасает безопасную мель. no-op без соундинга, оригиналы exact. Гейт bank_lift_shoal_bias. Region-lift через петли (C/D) — открыто.

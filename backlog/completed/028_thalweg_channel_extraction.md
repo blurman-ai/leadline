@@ -66,3 +66,7 @@ JOURNEY §50/§53). Реализуй face-based слоуплайн с миним
 orient2d containment, оригиналы immutable. Тест: трасса глаже (меньше изломов угла) на аналитическом канале;
 containment; детерминизм. Гейт: thalweg_render до/после. МОЖНО: thalweg.{h,cpp}, thalweg_test, thalweg_render,
 plot_thalweg.py, gates/. НЕЛЬЗЯ: CMake/JOURNEY/DECISIONS/ядро(cdt/dcel/predicates), коммит.
+
+
+## ✅ Завершено (2026-06-23)
+Коммиты d3efec3(ридж-фикс §50)+6a1ed23(028b гладкая). smoothNetwork D8-LTD: зубчатость −49%, containment orient2d, оригиналы immutable. prominence+curvature прунинг. Гейты thalweg_analytic/_smooth. Значимость Moretti-Orlandini подключена (eaa8a4b, redundant с prominence — JOURNEY §53).

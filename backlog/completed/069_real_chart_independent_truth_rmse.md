@@ -45,3 +45,7 @@ validation: исключить N% соундингов из входа, мери
 детерминизм + reduction считается. МОЖНО: tools/headline_real.cpp, tools/plot_headline_real.py,
 src/validate/error_metrics.{h,cpp} (если нужно расширить ValidationInput), tests/error_metrics_test.cpp, gates/.
 НЕЛЬЗЯ: CMake/JOURNEY/DECISIONS/ядро(cdt/dcel/predicates/stage4), коммит.
+
+
+## ✅ Завершено (2026-06-23)
+Коммит 619b734. headline на реальной NOAA ENC, cross-validation 20% held-out соундингов. ЧЕСТНЫЙ НЕГАТИВ: геоморф не обыгрывает наив робастно (US5CA13M −15.8%). Ограничение: CV на своих соундингах не полностью независима (внешний multibeam — 070).
