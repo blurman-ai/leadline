@@ -5,6 +5,7 @@
 #include <cstddef>
 
 #include "dcel.h"
+#include "geomorph/bank_pit.h"
 #include "geomorph/confidence.h"
 #include "geomorph/slope.h"
 #include "geomorph/wall_zdouble.h"
@@ -24,6 +25,8 @@ struct RefineCtx
   const WallField &wf;
   double dRef;
   int k;
+  const std::vector<int> &liftOf;     // base-face -> индекс pit-лифта (тальвег), -1 если нет
+  const std::vector<BankLift> &lifts; // deep-якоря (только !isBank — дно канала)
 };
 
 ViewerPt nodeWorld(const Quantizer &q, const Point &p) { return {q.toWorldX(p.x), q.toWorldY(p.y)}; }
@@ -38,7 +41,10 @@ ViewerVertex latticeVertex(const RefineCtx &c, int f, const std::array<ViewerPt,
   const Point q = c.mesh.quant.toGrid(wx, wy);
   const double zn = baryDepth(c.mesh.tin, f, q);
   const double zg = geomorphDepthAt(c.mesh, c.wf, f, q);
-  return ViewerVertex{wx, wy, zn, zg, confidenceAt(c.mesh.tin, f, q, c.dRef)};
+  // Слой тальвега: наив + прогиб к deep-якорю (реюз bankDomeAt — он P1-наив-базовый). Наив не трогаем.
+  const int li = c.liftOf[static_cast<std::size_t>(f)];
+  const double zt = li >= 0 ? bankDomeAt(c.mesh.tin, c.lifts[static_cast<std::size_t>(li)], q) : zn;
+  return ViewerVertex{wx, wy, zn, zg, zt, confidenceAt(c.mesh.tin, f, q, c.dRef)};
 }
 
 // Суб-треугольники барицентрической решётки размера k по узлам id[(i,j)].
@@ -172,8 +178,8 @@ void computeBbox(ViewerData &data)
     b[1] = std::max(b[1], v.x);
     b[2] = std::min(b[2], v.y);
     b[3] = std::max(b[3], v.y);
-    b[4] = std::min({b[4], v.zNaive, v.zGeo});
-    b[5] = std::max({b[5], v.zNaive, v.zGeo});
+    b[4] = std::min({b[4], v.zNaive, v.zGeo, v.zThal});
+    b[5] = std::max({b[5], v.zNaive, v.zGeo, v.zThal});
   }
   data.bbox = b;
 }
@@ -183,7 +189,16 @@ void computeBbox(ViewerData &data)
 ViewerData buildViewerData(const Stage4Mesh &mesh, const TruthField &truth, int refine, int truthStride)
 {
   const WallField wf = buildWallField(mesh.dcel, mesh.tin);
-  const RefineCtx ctx{mesh, wf, referenceScale(mesh.tin), std::max(1, refine)};
+  const std::vector<BankLift> lifts = detectBankLifts(mesh.tin, mesh.dcel, mesh.chart);
+  std::vector<int> liftOf(mesh.tin.ct.mesh.triangles.size(), -1);
+  for (std::size_t i = 0; i < lifts.size(); ++i)
+  {
+    if (!lifts[i].isBank) // только ямы (дно канала) — слой тальвега; банки = отдельный слой (позже)
+    {
+      liftOf[static_cast<std::size_t>(lifts[i].face)] = static_cast<int>(i);
+    }
+  }
+  const RefineCtx ctx{mesh, wf, referenceScale(mesh.tin), std::max(1, refine), liftOf, lifts};
   ViewerData data;
   for (int f = 0; f < static_cast<int>(mesh.tin.ct.mesh.triangles.size()); ++f)
   {

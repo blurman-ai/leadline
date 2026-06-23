@@ -11,12 +11,14 @@ namespace leadline
 
 // Вершина display-меша (мировые координаты). z_naive и z_geomorph СОВПАДАЮТ в исходных узлах
 // (CONSISTENCY) и расходятся в интерьере граней — поэтому меш рефайнут, иначе тумблер «мёртвый».
+// zThal — ОТДЕЛЬНЫЙ слой «тальвег»: наив + прогиб к deep-якорю (наив неприкосновенен, фича = свой слой).
 struct ViewerVertex
 {
   double x;
   double y;
   double zNaive;
   double zGeo;
+  double zThal;
   double conf;
 };
 

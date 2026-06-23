@@ -29,17 +29,21 @@ void emitVertexScalars(std::ofstream &out, const ViewerData &d)
 {
   std::vector<double> zn;
   std::vector<double> zg;
+  std::vector<double> zt;
   std::vector<double> cf;
   for (const ViewerVertex &v : d.surface)
   {
     zn.push_back(v.zNaive);
     zg.push_back(v.zGeo);
+    zt.push_back(v.zThal);
     cf.push_back(v.conf);
   }
   out << "\"z_naive\":";
   emitArray(out, zn);
   out << ",\"z_geomorph\":";
   emitArray(out, zg);
+  out << ",\"z_thalweg\":";
+  emitArray(out, zt);
   out << ",\"confidence\":";
   emitArray(out, cf);
 }
@@ -158,10 +162,10 @@ void emitGoldenLevel(std::ofstream &out, const Stage4Mesh &mesh, const TinField 
 
 } // namespace
 
-void writeViewerJs(const ViewerData &d, const std::string &path)
+void writeViewerJs(const ViewerData &d, const std::string &path, const char *varName, bool append)
 {
-  std::ofstream out(path);
-  out << "window.LEADLINE_VIEWER_DATA={";
+  std::ofstream out(path, append ? (std::ios::out | std::ios::app) : std::ios::out);
+  out << "window." << varName << "={";
   out << "\"caveat\":\"advisory reconstruction, NOT navigational depth\",";
   out << "\"bbox\":";
   emitArray(out, std::vector<double>(d.bbox.begin(), d.bbox.end()));

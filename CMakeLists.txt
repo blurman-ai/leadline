@@ -74,6 +74,7 @@ add_library(leadline_core
   src/geomorph/carve.cpp
   src/geomorph/flat_correct.cpp
   src/geomorph/sliver.cpp
+  src/geomorph/skeleton.cpp
   src/validate/surface_diag.cpp
 )
 target_include_directories(leadline_core PUBLIC src)
@@ -190,6 +191,10 @@ target_link_libraries(coons_gate PRIVATE leadline_core)
 add_executable(dome_gate tools/dome_gate.cpp)
 target_link_libraries(dome_gate PRIVATE leadline_core)
 
+# --- gate: skeleton_gate (083-A контур-скелет) ---
+add_executable(skeleton_gate tools/skeleton_gate.cpp)
+target_link_libraries(skeleton_gate PRIVATE leadline_core)
+
 # --- tests ----------------------------------------------------------------
 enable_testing()
 add_executable(leadline_tests
@@ -235,6 +240,7 @@ add_executable(leadline_tests
   tests/confidence_test.cpp
   tests/curvature_test.cpp
   tests/corridor_test.cpp
+  tests/skeleton_test.cpp
   tests/wall_zdouble_test.cpp
   tests/surface_diag_test.cpp
   tests/vtk_export_test.cpp

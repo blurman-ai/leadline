@@ -19,6 +19,7 @@
 #include "densify.h"
 #include "export/viewer_json.h"
 #include "export/vtk_export.h"
+#include "interpolate/ddt.h"
 #include "geomorph/confidence.h"
 #include "geomorph/sliver.h"
 #include "interpolate/aniso_estimator.h"
@@ -274,6 +275,19 @@ Stage4Mesh buildDisplayMesh(const leadline::TruthField &truth)
   return m;
 }
 
+// DDT-вариант display-меша (084): развернуть диагонали вдоль фич (ABN-swap, дефолт mg=0.01),
+// пересобрать DCEL и поверхность. Для тумблера baseline↔DDT во вьювере — видно, как меняются
+// поверхность и синтетические изобаты на канале/у причала. unitsPerMeter = scale карты.
+Stage4Mesh buildDdtMesh(const Stage4Mesh &base)
+{
+  leadline::DdtResult r = leadline::ddtSwap(base.tin, base.chart.scale);
+  leadline::Dcel dcel = leadline::buildDcel(r.tin.ct);
+  leadline::AnisoParams p;
+  p.method = leadline::SurfaceMethod::CloughTocher;
+  leadline::AnisoField af = leadline::buildAnisoField(r.tin, dcel, p);
+  return Stage4Mesh{std::move(r.tin), std::move(dcel), std::move(af), base.quant, base.chart};
+}
+
 void runStage4(const std::string &out, const leadline::GridSpec &spec, const leadline::TruthField &truth)
 {
   const Stage4Mesh m = buildDisplayMesh(truth);
@@ -348,8 +362,11 @@ int cmdViewerExport(int argc, char **argv)
   try
   {
     const Stage4Mesh mesh = buildDisplayMesh(truth);
+    const std::string js = std::string(argv[2]) + "/viewer_data.js";
     const leadline::ViewerData data = leadline::buildViewerData(mesh, truth, 4, 3);
-    leadline::writeViewerJs(data, std::string(argv[2]) + "/viewer_data.js");
+    leadline::writeViewerJs(data, js);
+    const Stage4Mesh ddt = buildDdtMesh(mesh);
+    leadline::writeViewerJs(leadline::buildViewerData(ddt, truth, 4, 3), js, "LEADLINE_VIEWER_DATA_DDT", true);
     leadline::writeSectionGolden(mesh, data, {11.0, 12.0, 13.0, 14.0}, std::string(argv[2]) + "/section_golden.txt");
     std::printf("viewer-export: wrote viewer_data.js + section_golden.txt to %s\n", argv[2]);
   }
@@ -391,8 +408,11 @@ int cmdViewerExportChart(int argc, char **argv)
   {
     const SparseChart chart = readChart(argv[2]);
     const Stage4Mesh mesh = buildChartMesh(chart);
+    const std::string js = std::string(argv[3]) + "/viewer_data.js";
     const ViewerData data = buildViewerData(mesh, TruthField{GridSpec{}}, 2, 1);
-    writeViewerJs(data, std::string(argv[3]) + "/viewer_data.js");
+    writeViewerJs(data, js);
+    const Stage4Mesh ddt = buildDdtMesh(mesh);
+    writeViewerJs(buildViewerData(ddt, TruthField{GridSpec{}}, 2, 1), js, "LEADLINE_VIEWER_DATA_DDT", true);
     writeSectionGolden(mesh, data, {5.0, 10.0, 15.0, 20.0}, std::string(argv[3]) + "/section_golden.txt");
     std::printf("viewer-export-chart: wrote viewer_data.js + section_golden.txt to %s\n", argv[3]);
   }

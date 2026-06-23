@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
 
-const D = window.LEADLINE_VIEWER_DATA;
+let D = window.LEADLINE_VIEWER_DATA;
 if (!D) { throw new Error('viewer_data.js missing'); }
 
 // --- scene setup ----------------------------------------------------------
@@ -39,7 +39,12 @@ const layers = {};
 function addLayer(id, obj) { layers[id] = obj; scene.add(obj); }
 
 // --- surface (the toggled naive/geomorph mesh) ---------------------------
-let useGeo = false, tintConf = false;
+let surfMode = 'naive', tintConf = false;
+// Активный z-слой поверхности: наив (база, неприкосновенен) / геоморф / тальвег (свой слой over наив).
+function activeZ() {
+  const s = D.surface;
+  return surfMode === 'geomorph' ? s.z_geomorph : surfMode === 'thalweg' ? s.z_thalweg : s.z_naive;
+}
 const surfGeom = new THREE.BufferGeometry();
 surfGeom.setIndex(D.surface.triangles.flat());
 const surfMat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, flatShading: false,
@@ -48,8 +53,8 @@ const surfMesh = new THREE.Mesh(surfGeom, surfMat);
 addLayer('surface', surfMesh);
 
 function rebuildSurface() {
-  const V = D.surface.vertices, zN = D.surface.z_naive, zG = D.surface.z_geomorph, C = D.surface.confidence;
-  const z = useGeo ? zG : zN;
+  const V = D.surface.vertices, C = D.surface.confidence;
+  const z = activeZ();
   const p = new Float32Array(V.length * 3), col = new Float32Array(V.length * 3);
   for (let i = 0; i < V.length; i++) {
     const v = pos(V[i][0], V[i][1], z[i]);
@@ -76,7 +81,7 @@ function aspectColor(a) {
 }
 function rebuildGradient() {
   const V = D.surface.vertices, tris = D.surface.triangles, A = D.surface.aspect_deg;
-  const z = useGeo ? D.surface.z_geomorph : D.surface.z_naive;
+  const z = activeZ();
   const p = new Float32Array(tris.length * 9), col = new Float32Array(tris.length * 9);
   for (let f = 0; f < tris.length; f++) {
     const c = aspectColor(A[f]);
@@ -112,11 +117,18 @@ function buildContours() {
   const g = new THREE.BufferGeometry().setFromPoints(pts);
   addLayer('contours', new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x5fd0c0 })));
 }
+// Круглый спрайт для точек (PointsMaterial по умолчанию рисует КВАДРАТЫ): прозрачные углы через alphaTest.
+function discTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const x = c.getContext('2d'); x.beginPath(); x.arc(32, 32, 30, 0, 2 * Math.PI); x.fillStyle = '#fff'; x.fill();
+  return new THREE.CanvasTexture(c);
+}
 function buildSoundings() {
   const pts = [];
   for (const s of D.sparse.soundings) { pts.push(pos(s.x, s.y, s.depth)); }
   const g = new THREE.BufferGeometry().setFromPoints(pts);
-  addLayer('sound', new THREE.Points(g, new THREE.PointsMaterial({ color: 0xdfe6ee, size: span * 0.006 })));
+  addLayer('sound', new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffd24a, size: span * 0.004,
+    map: discTexture(), transparent: true, alphaTest: 0.5, depthWrite: false })));
 }
 function buildWalls() {
   const pts = [];
@@ -155,7 +167,7 @@ buildTruth();
 // a straddling face yields exactly one segment. Naive recompute, plenty fast at this size.
 function faceMarch(level) {
   const V = D.surface.vertices, tris = D.surface.triangles;
-  const z = useGeo ? D.surface.z_geomorph : D.surface.z_naive;
+  const z = activeZ();
   const pts = [];
   for (const [a, b, c] of tris) {
     const idx = [a, b, c], cross = [];
@@ -190,7 +202,7 @@ bindLayer('ly-sound', 'sound'); bindLayer('ly-section', 'section'); bindLayer('l
 
 document.getElementById('ly-conf').addEventListener('change', (e) => { tintConf = e.target.checked; rebuildSurface(); });
 for (const r of document.querySelectorAll('input[name=surf]')) {
-  r.addEventListener('change', (e) => { useGeo = e.target.value === 'geomorph'; rebuildSurface(); updateSection(+lvl.value); });
+  r.addEventListener('change', (e) => { surfMode = e.target.value; rebuildSurface(); updateSection(+lvl.value); });
 }
 
 const lvl = document.getElementById('level');
@@ -213,6 +225,19 @@ function rebuildAllStatic() {
   buildContours(); buildSoundings(); buildWalls(); buildTruth();
   bindLayer('ly-truth', 'truth'); bindLayer('ly-edges', 'edges'); bindLayer('ly-constr', 'constr');
   bindLayer('ly-wall', 'wall'); bindLayer('ly-contours', 'contours'); bindLayer('ly-sound', 'sound');
+}
+
+// --- DDT toggle: swap the whole active dataset (DDT меняет ТОПОЛОГИЮ — диагонали, поэтому
+// пересобираем индекс поверхности + рёбра + изобаты, не только z) ----------
+const ddtCb = document.getElementById('ddt-toggle');
+if (ddtCb) {
+  if (!window.LEADLINE_VIEWER_DATA_DDT) { ddtCb.disabled = true; ddtCb.parentElement.style.opacity = 0.4; }
+  ddtCb.addEventListener('change', (e) => {
+    D = e.target.checked && window.LEADLINE_VIEWER_DATA_DDT ? window.LEADLINE_VIEWER_DATA_DDT
+                                                           : window.LEADLINE_VIEWER_DATA;
+    surfGeom.setIndex(D.surface.triangles.flat());
+    rebuildSurface(); rebuildAllStatic(); updateSection(+lvl.value);
+  });
 }
 
 // --- init + render loop ---------------------------------------------------
