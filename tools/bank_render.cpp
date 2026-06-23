@@ -29,7 +29,7 @@ int main()
   for (std::size_t i = 0; i < lifts.size(); ++i)
   {
     liftOf[static_cast<std::size_t>(lifts[i].face)] = static_cast<int>(i);
-    std::fprintf(stderr, "  lift[%zu]: грань=%d %s уровень=%.2f target=%.2f amp=%.2fм\n", i, lifts[i].face,
+    std::fprintf(stderr, "  lift[%zu]: грань=%d %s уровень=%.2f target(shoal-bias)=%.2f amp=%.2fм\n", i, lifts[i].face,
                  lifts[i].isBank ? "БАНКА" : "яма", lifts[i].level, lifts[i].target,
                  lifts[i].target > lifts[i].level ? lifts[i].target - lifts[i].level
                                                   : lifts[i].level - lifts[i].target);

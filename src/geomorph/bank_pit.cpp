@@ -290,16 +290,19 @@ double faceCy(const TinField &tin, int face)
          3.0;
 }
 
-// БЛИЖАЙШИЙ ВИДИМЫЙ ЛОКАЛЬНЫЙ соундинг на нужной стороне. Кандидаты — соундинги из ячеек cap-bbox (грид);
-// видимость (дорогая) проверяется последней. Результат идентичен перебору. Нет такого → nullopt (не банка).
-std::optional<double> nearestVisible(const Grid &g, const SparseChart &chart, const TinField &tin, const FlatFeature &f)
+// SHOAL-BIAS экстремальный ВИДИМЫЙ ЛОКАЛЬНЫЙ соундинг на нужной стороне: для банки — САМЫЙ МЕЛКИЙ (min
+// depth), для ямы — САМЫЙ ГЛУБОКИЙ (max depth), а НЕ ближайший — безопасную мель усреднять/срезать нельзя
+// (Calder & Mayer 2003 CUBE; IHO S-44; см. DECISIONS 2026-06-21). Локальность (cap по радиусу) и видимость
+// (одна монотонная полоса, 059 B4) остаются фильтрами «какой соундинг законно связывать»; среди прошедших
+// берём экстремум по глубине. Кандидаты — из ячеек cap-bbox (грид), видимость (дорогая) — последней.
+// Результат идентичен перебору. Нет такого соундинга → nullopt (не банка, не выдумываем).
+std::optional<double> shoalVisible(const Grid &g, const SparseChart &chart, const TinField &tin, const FlatFeature &f)
 {
   const double cap = kLocalRadius * kLocalRadius * faceMaxEdge2(tin, f.face);
   const double r = kLocalRadius * std::sqrt(faceMaxEdge2(tin, f.face));
   const double cx = faceCx(tin, f.face);
   const double cy = faceCy(tin, f.face);
   std::optional<double> best;
-  double bestD2 = 0.0;
   for (int cyi = cellOf(cy - r, static_cast<double>(g.oy), g.cell, g.ny);
        cyi <= cellOf(cy + r, static_cast<double>(g.oy), g.cell, g.ny); ++cyi)
   {
@@ -310,12 +313,12 @@ std::optional<double> nearestVisible(const Grid &g, const SparseChart &chart, co
       {
         const Sounding &s = chart.soundings[static_cast<std::size_t>(si)];
         const bool side = f.isBank ? (s.depth < f.level) : (s.depth > f.level);
-        const double d2 = centroidDist2(tin, f.face, s.pos);
-        if (!side || d2 > cap || (best && d2 >= bestD2) || !visibleFromFace(g, tin, f.face, s.pos))
+        // shoal-bias: банка → удержать мельчайшую (меньшую) глубину; яма → глубочайшую (большую)
+        const bool moreExtreme = !best || (f.isBank ? (s.depth < *best) : (s.depth > *best));
+        if (!side || !moreExtreme || centroidDist2(tin, f.face, s.pos) > cap || !visibleFromFace(g, tin, f.face, s.pos))
         {
           continue;
         }
-        bestD2 = d2;
         best = s.depth;
       }
     }
@@ -365,7 +368,7 @@ std::vector<BankLift> detectBankLifts(const TinField &tin, const Dcel &dcel, con
     {
       continue; // плоскость не на изобате (соундинги) → не PST-артефакт, не трогаем
     }
-    const std::optional<double> tgt = nearestVisible(grid, chart, tin, f);
+    const std::optional<double> tgt = shoalVisible(grid, chart, tin, f);
     if (tgt)
     {
       out.push_back(BankLift{f.face, f.level, *tgt, f.isBank});

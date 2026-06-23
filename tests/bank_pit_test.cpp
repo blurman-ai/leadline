@@ -66,6 +66,45 @@ LL_TEST(bank_lift_domes_to_shoal_sounding)
   CHECK(none.empty());
 }
 
+// Shoal-bias (042 C, ядро): среди НЕСКОЛЬКИХ видимых локальных соундингов цель банки = САМЫЙ МЕЛКИЙ, а
+// НЕ ближайший и НЕ средний (Calder-Mayer 2003 / IHO S-44 — безопасную мель срезать нельзя). Разброс
+// специально подобран так, что ближайший к центроиду соундинг — НЕ мельчайший: критерий «по расстоянию»
+// выбрал бы 4.0, «по среднему» дал бы ~3.0; shoal-bias обязан вернуть мельчайший 2.0.
+LL_TEST(bank_lift_target_is_shallowest_not_nearest)
+{
+  const TinField tin = flatFixture(7.0); // ABC z=5 банка, центроид ≈(500,333)
+  const Dcel dcel = buildDcel(tin.ct);
+  SparseChart chart;
+  chart.contours = {Contour{5.0, {}}};
+  // три мелких соундинга, все локальны и видимы; БЛИЖАЙШИЙ (4.0) — не мельчайший
+  chart.soundings = {
+      Sounding{Point{500, 333}, 4.0}, // ближе всего к центроиду, но НЕ самый мелкий
+      Sounding{Point{500, 600}, 3.0}, //
+      Sounding{Point{450, 500}, 2.0}, // САМЫЙ МЕЛКИЙ (дальше ближайшего) — shoal-bias цель
+  };
+  const std::vector<BankLift> lifts = detectBankLifts(tin, dcel, chart);
+  REQUIRE(lifts.size() == 1);
+  CHECK(lifts[0].isBank);
+  const double nearest = 4.0;
+  const double mean = (4.0 + 3.0 + 2.0) / 3.0;
+  std::fprintf(stderr, "  shoal-bias банка: ближайший=%.1f средн=%.2f shoal-bias=%.1f (уровень=5)\n", nearest, mean,
+               lifts[0].target);
+  CHECK(lifts[0].target == 2.0); // мельчайший, не ближайший(4.0) и не средний(3.0)
+
+  // Симметрия для ямы: цель = САМЫЙ ГЛУБОКИЙ из видимых локальных, не ближайший
+  const TinField pitTin = flatFixture(3.0); // окружение мельче → яма (уровень 5)
+  SparseChart pitChart;
+  pitChart.contours = {Contour{5.0, {}}};
+  pitChart.soundings = {
+      Sounding{Point{500, 333}, 6.0}, // ближайший, но НЕ глубочайший
+      Sounding{Point{450, 500}, 8.0}, // САМЫЙ ГЛУБОКИЙ — shoal-bias (least-depth симметрия)
+  };
+  const std::vector<BankLift> pitLifts = detectBankLifts(pitTin, buildDcel(pitTin.ct), pitChart);
+  REQUIRE(pitLifts.size() == 1);
+  CHECK(!pitLifts[0].isBank);
+  CHECK(pitLifts[0].target == 8.0); // глубочайший, не ближайший(6.0)
+}
+
 // Ядро B4: контур-стена между гранью и соундингом перекрывает line-of-sight → соундинг НЕ виден → не
 // поднимаем. Уберём стену — тот же соундинг виден → подъём к нему. (059 B4 / монотонная полоса.)
 LL_TEST(bank_lift_blocked_by_contour_visibility)
