@@ -131,57 +131,64 @@ void emitLayer(std::ofstream &out, const Layer &ly)
   out << "]}";
 }
 
+void addToBbox(std::array<double, 6> &b, const Vec3 &v)
+{
+  b[0] = std::min(b[0], v[0]);
+  b[1] = std::min(b[1], v[1]);
+  b[2] = std::max(b[2], v[0]);
+  b[3] = std::max(b[3], v[1]);
+  b[4] = std::min(b[4], v[2]);
+  b[5] = std::max(b[5], v[2]);
+}
+
 std::array<double, 6> sceneBbox(const DebugScene &scene)
 {
   std::array<double, 6> b = {1e300, 1e300, -1e300, -1e300, 1e300, -1e300};
-  const auto add = [&](const Vec3 &v)
-  {
-    b[0] = std::min(b[0], v[0]);
-    b[1] = std::min(b[1], v[1]);
-    b[2] = std::max(b[2], v[0]);
-    b[3] = std::max(b[3], v[1]);
-    b[4] = std::min(b[4], v[2]);
-    b[5] = std::max(b[5], v[2]);
-  };
   for (const Primitive &p : scene.prims)
   {
     for (const Vec3 &v : p.pts)
     {
-      add(v);
+      addToBbox(b, v);
     }
   }
   for (const Landmark &l : scene.landmarks)
   {
-    add(l.at);
+    addToBbox(b, l.at);
   }
   for (const Surface &s : scene.surfaces)
   {
     for (std::size_t i = 0; i < s.verts.size(); ++i)
     {
-      add(Vec3{s.verts[i][0], s.verts[i][1], s.z.empty() ? 0.0 : s.z[i]});
+      addToBbox(b, Vec3{s.verts[i][0], s.verts[i][1], s.z.empty() ? 0.0 : s.z[i]});
     }
   }
   const bool empty = scene.prims.empty() && scene.landmarks.empty() && scene.surfaces.empty();
   return empty ? std::array<double, 6>{0, 0, 0, 0, 0, 0} : b;
 }
 
-} // namespace
-
-void writeProbeJs(const DebugScene &scene, const std::string &path)
+void writeBbox(std::ofstream &out, const std::array<double, 6> &b)
 {
-  std::ofstream out(path);
-  const std::array<double, 6> b = sceneBbox(scene);
-  out << "window.LEADLINE_PROBE={\"bbox\":[";
+  out << "\"bbox\":[";
   for (std::size_t i = 0; i < b.size(); ++i)
   {
     out << (i ? "," : "") << b[i];
   }
-  out << "],\"stages\":[";
+  out << "]";
+}
+
+void writeStages(std::ofstream &out, const DebugScene &scene)
+{
+  out << ",\"stages\":[";
   for (std::size_t i = 0; i < scene.stages.size(); ++i)
   {
     out << (i ? "," : "") << '"' << esc(scene.stages[i]) << '"';
   }
-  out << "],\"landmarks\":[";
+  out << "]";
+}
+
+void writeLandmarks(std::ofstream &out, const DebugScene &scene)
+{
+  out << ",\"landmarks\":[";
   for (std::size_t i = 0; i < scene.landmarks.size(); ++i)
   {
     const Landmark &l = scene.landmarks[i];
@@ -189,20 +196,44 @@ void writeProbeJs(const DebugScene &scene, const std::string &path)
     emitVec3(out, l.at);
     out << ",\"radius\":" << l.radius << '}';
   }
-  out << "],\"surfaces\":[";
+  out << "]";
+}
+
+void writeSurfaces(std::ofstream &out, const DebugScene &scene)
+{
+  out << ",\"surfaces\":[";
   for (std::size_t i = 0; i < scene.surfaces.size(); ++i)
   {
     out << (i ? "," : "");
     emitSurface(out, scene.surfaces[i]);
   }
-  out << "],\"layers\":[";
+  out << "]";
+}
+
+void writeLayers(std::ofstream &out, const DebugScene &scene)
+{
+  out << ",\"layers\":[";
   const std::vector<Layer> layers = groupLayers(scene);
   for (std::size_t i = 0; i < layers.size(); ++i)
   {
     out << (i ? "," : "");
     emitLayer(out, layers[i]);
   }
-  out << "]};\n";
+  out << "]";
+}
+
+} // namespace
+
+void writeProbeJs(const DebugScene &scene, const std::string &path)
+{
+  std::ofstream out(path);
+  out << "window.LEADLINE_PROBE={";
+  writeBbox(out, sceneBbox(scene));
+  writeStages(out, scene);
+  writeLandmarks(out, scene);
+  writeSurfaces(out, scene);
+  writeLayers(out, scene);
+  out << "};\n";
 }
 
 } // namespace leadline

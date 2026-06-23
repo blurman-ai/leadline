@@ -146,8 +146,8 @@ LL_TEST(probe_does_not_perturb_viewer_output)
 
   NullProbe np;
   SceneProbe sp;
-  const ViewerData a = buildViewerData(mesh, truth, 4, 2, np);
-  const ViewerData b = buildViewerData(mesh, truth, 4, 2, sp);
+  const ViewerData a = buildViewerData(mesh, truth, {4, 2}, np);
+  const ViewerData b = buildViewerData(mesh, truth, {4, 2}, sp);
   writeViewerJs(a, "probe_null.tmp");
   writeViewerJs(b, "probe_scene.tmp");
   CHECK(slurp("probe_null.tmp") == slurp("probe_scene.tmp")); // байт-идентичны
@@ -160,7 +160,7 @@ LL_TEST(probe_geomorph_consumer_layers)
   const TruthField truth = sampleSeabed(SeabedParams{}, GridSpec{81, 81, 0.0, 0.0, 10.0, 10.0});
   const Stage4Mesh mesh = buildStage4Mesh(truth);
   SceneProbe sp;
-  const ViewerData d = buildViewerData(mesh, truth, 4, 2, sp);
+  const ViewerData d = buildViewerData(mesh, truth, {4, 2}, sp);
   CHECK(!d.surface.empty());
   const DebugScene &sc = sp.scene();
 
@@ -205,7 +205,7 @@ LL_TEST(probe_json_export_deterministic)
   const TruthField truth = sampleSeabed(SeabedParams{}, GridSpec{81, 81, 0.0, 0.0, 10.0, 10.0});
   const Stage4Mesh mesh = buildStage4Mesh(truth);
   SceneProbe sp;
-  const ViewerData d = buildViewerData(mesh, truth, 4, 2, sp);
+  const ViewerData d = buildViewerData(mesh, truth, {4, 2}, sp);
   CHECK(!d.surface.empty());
 
   writeProbeJs(sp.scene(), "probe_scene_a.tmp");

@@ -69,13 +69,19 @@ struct ViewerData
   std::array<double, 6> bbox;               // xmin,xmax,ymin,ymax,zmin,zmax
 };
 
-// Собрать display-данные из Stage4Mesh. refine — k×k разбиение каждой грани (k>=1);
-// truthStride — прореживание truth-сетки (>=1). Детерминировано. probe (085): пайплайн рисует ЧЕРЕЗ
-// probe ВСЮ сцену (поверхность + карта + отладка геоморфа) — дефолт NullProbe -> вывод байт-идентичен.
-// surfaceName — подпись слоя поверхности; fullScene=false -> только поверхность (для второй поверхности
-// DDT, чтобы не дублировать карту/отладку). ViewerData всё ещё возвращается (для vtk/golden).
-[[nodiscard]] ViewerData buildViewerData(const Stage4Mesh &mesh, const TruthField &truth, int refine, int truthStride,
-                                         Probe &probe = nullProbe(), const std::string &surfaceName = "поверхность",
-                                         bool fullScene = true);
+// Опции сборки display-данных (редкие — в struct, не в позиционные аргументы):
+struct ViewerOptions
+{
+  int refine = 4;                          // k×k разбиение каждой грани (k>=1)
+  int truthStride = 2;                     // прореживание truth-сетки (>=1)
+  std::string surfaceName = "поверхность"; // подпись слоя поверхности
+  bool fullScene = true; // false -> только поверхность (вторая поверхность DDT, без дублей карты)
+};
+
+// Собрать display-данные из Stage4Mesh. Детерминировано. probe (085): пайплайн рисует ЧЕРЕЗ probe ВСЮ сцену
+// (поверхность + карта + отладка геоморфа) — дефолт NullProbe -> вывод байт-идентичен. ViewerData всё ещё
+// возвращается (для vtk/golden).
+[[nodiscard]] ViewerData buildViewerData(const Stage4Mesh &mesh, const TruthField &truth, ViewerOptions opts = {},
+                                         Probe &probe = nullProbe());
 
 } // namespace leadline

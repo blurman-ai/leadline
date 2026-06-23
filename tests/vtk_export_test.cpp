@@ -30,7 +30,7 @@ ViewerData smallData()
   const GridSpec spec{81, 81, 0.0, 0.0, 10.0, 10.0};
   const TruthField truth = sampleSeabed(leadline::SeabedParams{}, spec);
   const Stage4Mesh mesh = buildStage4Mesh(truth);
-  return buildViewerData(mesh, truth, 2, 2);
+  return buildViewerData(mesh, truth, {2, 2});
 }
 
 std::string readFile(const std::string &path)

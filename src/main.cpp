@@ -339,7 +339,7 @@ int cmdVtkExport(int argc, char **argv)
   try
   {
     const Stage4Mesh mesh = buildDisplayMesh(truth);
-    const leadline::ViewerData data = leadline::buildViewerData(mesh, truth, 4, 2);
+    const leadline::ViewerData data = leadline::buildViewerData(mesh, truth, {4, 2});
     leadline::writeVtkBundle(data, argv[2]);
     std::printf("vtk-export: wrote tin_surface/tin_edges/truth/sparse .vtk to %s\n", argv[2]);
   }
@@ -364,9 +364,9 @@ int cmdViewerExport(int argc, char **argv)
   {
     const Stage4Mesh mesh = buildDisplayMesh(truth);
     leadline::SceneProbe probe; // 085: пайплайн рисует ВСЮ сцену (поверхность+карта+отладка) -> probe_scene.js
-    const leadline::ViewerData data = leadline::buildViewerData(mesh, truth, 4, 3, probe, "поверхность", true);
+    const leadline::ViewerData data = leadline::buildViewerData(mesh, truth, {4, 3, "поверхность", true}, probe);
     const Stage4Mesh ddt = buildDdtMesh(mesh);
-    (void)leadline::buildViewerData(ddt, truth, 4, 3, probe, "DDT", false); // вторая поверхность, без дублей карты
+    (void)leadline::buildViewerData(ddt, truth, {4, 3, "DDT", false}, probe); // вторая поверхность, без дублей карты
     leadline::writeSectionGolden(mesh, data, {11.0, 12.0, 13.0, 14.0}, std::string(argv[2]) + "/section_golden.txt");
     leadline::writeProbeJs(probe.scene(), std::string(argv[2]) + "/probe_scene.js");
     std::printf("viewer-export: wrote probe_scene.js + section_golden.txt to %s\n", argv[2]);
@@ -410,9 +410,9 @@ int cmdViewerExportChart(int argc, char **argv)
     const SparseChart chart = readChart(argv[2]);
     const Stage4Mesh mesh = buildChartMesh(chart);
     SceneProbe probe; // 085: вся сцена через probe (реальная карта — главный кейс ориентиров)
-    const ViewerData data = buildViewerData(mesh, TruthField{GridSpec{}}, 2, 1, probe, "поверхность", true);
+    const ViewerData data = buildViewerData(mesh, TruthField{GridSpec{}}, {2, 1, "поверхность", true}, probe);
     const Stage4Mesh ddt = buildDdtMesh(mesh);
-    (void)buildViewerData(ddt, TruthField{GridSpec{}}, 2, 1, probe, "DDT", false);
+    (void)buildViewerData(ddt, TruthField{GridSpec{}}, {2, 1, "DDT", false}, probe);
     writeSectionGolden(mesh, data, {5.0, 10.0, 15.0, 20.0}, std::string(argv[3]) + "/section_golden.txt");
     writeProbeJs(probe.scene(), std::string(argv[3]) + "/probe_scene.js");
     std::printf("viewer-export-chart: wrote probe_scene.js + section_golden.txt to %s\n", argv[3]);

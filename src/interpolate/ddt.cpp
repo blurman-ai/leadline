@@ -112,8 +112,11 @@ Quad makeQuad(const Dcel &dcel, int he)
 
 // Изменение ABN-вклада внешнего ребра ho при смене третьей вершины его внутр. грани oldApex→newApex.
 // Внешняя грань (за ho) не меняется; 0, если ho не свободно (constrained/wall/граница — не в функционале).
-double outerDelta(const TinField &tin, const Dcel &dcel, int ho, int oldApex, int newApex, double zs)
+double outerDelta(const TinField &tin, const Dcel &dcel, const Quad &c, int k, double zs)
 {
+  const int ho = c.ho[k];
+  const int oldApex = c.oldApex[k];
+  const int newApex = c.newApex[k];
   if (!freeEdge(dcel, ho))
   {
     return 0.0;
@@ -167,7 +170,7 @@ double flipDelta(const TinField &tin, const Dcel &dcel, const Quad &c, double zs
   double d = newDiag - oldDiag;
   for (int k = 0; k < 4; ++k)
   {
-    d += outerDelta(tin, dcel, c.ho[k], c.oldApex[k], c.newApex[k], zs);
+    d += outerDelta(tin, dcel, c, k, zs);
   }
   return d;
 }
@@ -264,6 +267,54 @@ void markTouched(const Dcel &dcel, const Quad &c, std::vector<bool> &touched)
   }
 }
 
+struct PassCfg
+{
+  double minGain;
+  double alignWeight;
+  double cosFloor;
+};
+
+// Применить flip квада c: переписать обе грани новой диагональю (r,s) и пометить тронутые грани.
+void applyFlip(std::vector<Triangle> &tris, const std::vector<Point> &v, const Dcel &dcel, const Quad &c,
+               std::vector<bool> &touched)
+{
+  tris[static_cast<std::size_t>(c.f)] = ccwTriangle(v, c.r, c.s, c.q);
+  tris[static_cast<std::size_t>(c.g)] = ccwTriangle(v, c.s, c.r, c.p);
+  markTouched(dcel, c, touched);
+}
+
+// Один проход edge-swap по всем свободным рёбрам; флипает по критерию (выпуклость+значимость+guard),
+// touched-guard за проход → монотонное падение функционала. Возвращает число флипов за проход.
+int ddtOnePass(TinField &tin, const std::vector<DirectionField> &dirs, double zs, const PassCfg &cfg)
+{
+  const Dcel dcel = buildDcel(tin.ct);
+  std::vector<Triangle> &tris = tin.ct.mesh.triangles;
+  const std::vector<Point> &v = tin.ct.mesh.vertices;
+  std::vector<bool> touched(tris.size(), false);
+  int flips = 0;
+  for (int he = 0; he < static_cast<int>(dcel.halfEdges.size()); ++he)
+  {
+    const HalfEdge &e = dcel.halfEdges[static_cast<std::size_t>(he)];
+    if (e.twin < he || !freeEdge(dcel, he))
+    {
+      continue; // каждое ребро один раз, только свободные
+    }
+    const Quad c = makeQuad(dcel, he);
+    if (!quadFree(dcel, c, touched) || !convex(tin, c) || !guardOk(tin, c, cfg.cosFloor))
+    {
+      continue;
+    }
+    const double score = flipDelta(tin, dcel, c, zs) + alignDelta(tin, dirs, c, cfg.alignWeight);
+    if (score > -cfg.minGain)
+    {
+      continue; // выпуклый квад без новой косой щепки, но выигрыш score недостаточен
+    }
+    applyFlip(tris, v, dcel, c, touched);
+    ++flips;
+  }
+  return flips;
+}
+
 } // namespace
 
 double abnCost(const TinField &tin, double unitsPerMeter)
@@ -284,13 +335,12 @@ double abnCost(const TinField &tin, double unitsPerMeter)
   return total;
 }
 
-DdtResult ddtSwap(const TinField &tin, double unitsPerMeter, double minGain, double alignWeight, double minAngleDeg,
-                  int maxPasses)
+DdtResult ddtSwap(const TinField &tin, double unitsPerMeter, double minGain, double alignWeight, DdtLimits limits)
 {
   DdtResult res;
   res.tin = tin;
   res.abnBefore = abnCost(tin, unitsPerMeter);
-  const double cosFloor = std::cos(minAngleDeg * 3.14159265358979323846 / 180.0);
+  const PassCfg cfg{minGain, alignWeight, std::cos(limits.minAngleDeg * 3.14159265358979323846 / 180.0)};
   // Направление-фичи (perp градиента) считаем ОДИН раз по входному TIN: вершины immutable → индексы
   // валидны весь пасс; поле — свойство данных, дрейфа от флипов избегаем. Пусто при alignWeight=0.
   std::vector<DirectionField> dirs;
@@ -298,36 +348,9 @@ DdtResult ddtSwap(const TinField &tin, double unitsPerMeter, double minGain, dou
   {
     dirs = vertexDirections(tin, buildDcel(tin.ct), faceSlopes(tin));
   }
-
-  std::vector<Triangle> &tris = res.tin.ct.mesh.triangles;
-  const std::vector<Point> &v = tin.ct.mesh.vertices;
-  for (int pass = 0; pass < maxPasses; ++pass)
+  for (int pass = 0; pass < limits.maxPasses; ++pass)
   {
-    const Dcel dcel = buildDcel(res.tin.ct);
-    std::vector<bool> touched(tris.size(), false);
-    int flipsThisPass = 0;
-    for (int he = 0; he < static_cast<int>(dcel.halfEdges.size()); ++he)
-    {
-      const HalfEdge &e = dcel.halfEdges[static_cast<std::size_t>(he)];
-      if (e.twin < he || !freeEdge(dcel, he))
-      {
-        continue; // каждое ребро один раз, только свободные
-      }
-      const Quad c = makeQuad(dcel, he);
-      if (!quadFree(dcel, c, touched) || !convex(res.tin, c) || !guardOk(res.tin, c, cosFloor))
-      {
-        continue;
-      }
-      const double score = flipDelta(res.tin, dcel, c, unitsPerMeter) + alignDelta(res.tin, dirs, c, alignWeight);
-      if (score > -minGain)
-      {
-        continue; // выпуклый квад без новой косой щепки, но выигрыш score (ABN+направление) недостаточен
-      }
-      tris[static_cast<std::size_t>(c.f)] = ccwTriangle(v, c.r, c.s, c.q);
-      tris[static_cast<std::size_t>(c.g)] = ccwTriangle(v, c.s, c.r, c.p);
-      markTouched(dcel, c, touched);
-      ++flipsThisPass;
-    }
+    const int flipsThisPass = ddtOnePass(res.tin, dirs, unitsPerMeter, cfg);
     res.flips += flipsThisPass;
     if (flipsThisPass == 0)
     {

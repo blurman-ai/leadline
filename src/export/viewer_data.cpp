@@ -82,21 +82,20 @@ void emitFaceSlope(const RefineCtx &c, int f, std::size_t fromTri, ViewerData &d
   }
 }
 
-// Разбить грань f на k×k под-треугольников; вершины/треугольники дописываются в data.
-void appendFace(const RefineCtx &c, int f, ViewerData &data)
+// Под-точки рефайна, где z отклонился от наив-P1 (для отладки): отдельно сглаживание и тальвег.
+struct RefinePts
 {
-  const Triangle &t = c.mesh.tin.ct.mesh.triangles[static_cast<std::size_t>(f)];
-  const std::vector<Point> &v = c.mesh.tin.ct.mesh.vertices;
-  const std::array<ViewerPt, 3> corner = {nodeWorld(c.mesh.quant, v[static_cast<std::size_t>(t.a)]),
-                                          nodeWorld(c.mesh.quant, v[static_cast<std::size_t>(t.b)]),
-                                          nodeWorld(c.mesh.quant, v[static_cast<std::size_t>(t.c)])};
-  const int k = c.k;
-  std::vector<int> id(static_cast<std::size_t>((k + 1) * (k + 1)), -1);
-  // Точки, которые АПСКЕЙЛ добавил поверх наива: под-точки рефайна, где z отклонился от наив-P1.
-  // Раздельно по операции: сглаживание (Clough-Tocher) и тальвег (прогиб к deep-якорю). Точки на
-  // контурах/в плоскости (z==наив) не показываем — апскейл там ничего не вставил.
   std::vector<Vec3> smooth;
   std::vector<Vec3> thalweg;
+};
+
+// Заполнить решётку k×k под-вершин грани f в data.surface; id[] — их индексы (для сшивки треугольников).
+// Вернуть строго-внутренние под-точки, где апскейл сдвинул z (на контурах/в плоскости z==наив — не вставил).
+RefinePts buildLattice(const RefineCtx &c, int f, const std::array<ViewerPt, 3> &corner, std::vector<int> &id,
+                       ViewerData &data)
+{
+  RefinePts pts;
+  const int k = c.k;
   for (int i = 0; i <= k; ++i)
   {
     for (int j = 0; j <= k - i; ++j)
@@ -109,29 +108,48 @@ void appendFace(const RefineCtx &c, int f, ViewerData &data)
       {
         if (std::abs(v.zGeo - v.zNaive) > kUpscaleEps)
         {
-          smooth.push_back({v.x, v.y, v.zGeo});
+          pts.smooth.push_back({v.x, v.y, v.zGeo});
         }
         if (std::abs(v.zThal - v.zNaive) > kUpscaleEps)
         {
-          thalweg.push_back({v.x, v.y, v.zThal});
+          pts.thalweg.push_back({v.x, v.y, v.zThal});
         }
       }
       data.surface.push_back(v);
     }
   }
-  if (c.emitDebug)
+  return pts;
+}
+
+void emitRefineDebug(const RefineCtx &c, const RefinePts &pts)
+{
+  if (!c.emitDebug)
   {
-    if (!smooth.empty())
-    {
-      c.probe.addPoints(smooth, Attr{"апскейл/сглаживание", "#ffd24a", 3, ""});
-    }
-    if (!thalweg.empty())
-    {
-      c.probe.addPoints(thalweg, Attr{"апскейл/тальвег", "#3ad0ff", 3, ""});
-    }
+    return;
   }
+  if (!pts.smooth.empty())
+  {
+    c.probe.addPoints(pts.smooth, Attr{"апскейл/сглаживание", "#ffd24a", 3, ""});
+  }
+  if (!pts.thalweg.empty())
+  {
+    c.probe.addPoints(pts.thalweg, Attr{"апскейл/тальвег", "#3ad0ff", 3, ""});
+  }
+}
+
+// Разбить грань f на k×k под-треугольников; вершины/треугольники дописываются в data.
+void appendFace(const RefineCtx &c, int f, ViewerData &data)
+{
+  const Triangle &t = c.mesh.tin.ct.mesh.triangles[static_cast<std::size_t>(f)];
+  const std::vector<Point> &v = c.mesh.tin.ct.mesh.vertices;
+  const std::array<ViewerPt, 3> corner = {nodeWorld(c.mesh.quant, v[static_cast<std::size_t>(t.a)]),
+                                          nodeWorld(c.mesh.quant, v[static_cast<std::size_t>(t.b)]),
+                                          nodeWorld(c.mesh.quant, v[static_cast<std::size_t>(t.c)])};
+  std::vector<int> id(static_cast<std::size_t>((c.k + 1) * (c.k + 1)), -1);
+  const RefinePts pts = buildLattice(c, f, corner, id, data);
+  emitRefineDebug(c, pts);
   const std::size_t before = data.tris.size();
-  emitSubTris(k, id, data);
+  emitSubTris(c.k, id, data);
   emitFaceSlope(c, f, before, data);
 }
 
@@ -341,22 +359,41 @@ void computeBbox(ViewerData &data)
   data.bbox = b;
 }
 
-} // namespace
-
-ViewerData buildViewerData(const Stage4Mesh &mesh, const TruthField &truth, int refine, int truthStride, Probe &probe,
-                           const std::string &surfaceName, bool fullScene)
+// liftOf[face] = индекс ямы (дно канала) для слоя тальвега; банки исключены (отдельный слой позже).
+std::vector<int> buildPitLiftOf(const std::vector<BankLift> &lifts, std::size_t nTris)
 {
-  const WallField wf = buildWallField(mesh.dcel, mesh.tin);
-  const std::vector<BankLift> lifts = detectBankLifts(mesh.tin, mesh.dcel, mesh.chart);
-  std::vector<int> liftOf(mesh.tin.ct.mesh.triangles.size(), -1);
+  std::vector<int> liftOf(nTris, -1);
   for (std::size_t i = 0; i < lifts.size(); ++i)
   {
-    if (!lifts[i].isBank) // только ямы (дно канала) — слой тальвега; банки = отдельный слой (позже)
+    if (!lifts[i].isBank)
     {
       liftOf[static_cast<std::size_t>(lifts[i].face)] = static_cast<int>(i);
     }
   }
-  const RefineCtx ctx{mesh, wf, referenceScale(mesh.tin), std::max(1, refine), liftOf, lifts, probe, fullScene};
+  return liftOf;
+}
+
+// Полная сцена помимо поверхности: вайрфрейм геоморфа + карта-источник + truth-сетка.
+void emitFullScene(Probe &probe, ViewerData &data)
+{
+  {
+    const StageScope geo = probe.stage("geomorph");
+    emitGeomorphProbe(probe, data); // вайрфрейм + ориентир «самое глубокое»
+  }
+  emitChartSparse(probe, data);
+  emitChartEdges(probe, data);
+  emitTruthGrid(probe, data);
+}
+
+} // namespace
+
+ViewerData buildViewerData(const Stage4Mesh &mesh, const TruthField &truth, ViewerOptions opts, Probe &probe)
+{
+  const WallField wf = buildWallField(mesh.dcel, mesh.tin);
+  const std::vector<BankLift> lifts = detectBankLifts(mesh.tin, mesh.dcel, mesh.chart);
+  const std::vector<int> liftOf = buildPitLiftOf(lifts, mesh.tin.ct.mesh.triangles.size());
+  const RefineCtx ctx{mesh,          wf, referenceScale(mesh.tin), std::max(1, opts.refine), liftOf, lifts, probe,
+                      opts.fullScene};
   ViewerData data;
   {
     const StageScope geo = probe.stage("geomorph"); // вставленные точки помечаются стадией-источником
@@ -367,18 +404,12 @@ ViewerData buildViewerData(const Stage4Mesh &mesh, const TruthField &truth, int 
   }
   collectEdges(mesh, data);
   collectSparse(mesh, data);
-  collectTruth(truth, std::max(1, truthStride), data);
+  collectTruth(truth, std::max(1, opts.truthStride), data);
   computeBbox(data);
-  emitProbeSurfaces(probe, data, surfaceName, fullScene); // каждая поверхность — свой слой
-  if (fullScene)
+  emitProbeSurfaces(probe, data, opts.surfaceName, opts.fullScene); // каждая поверхность — свой слой
+  if (opts.fullScene)
   {
-    {
-      const StageScope geo = probe.stage("geomorph");
-      emitGeomorphProbe(probe, data); // вайрфрейм + ориентир «самое глубокое»
-    }
-    emitChartSparse(probe, data);
-    emitChartEdges(probe, data);
-    emitTruthGrid(probe, data);
+    emitFullScene(probe, data);
   }
   return data;
 }
