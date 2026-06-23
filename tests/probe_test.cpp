@@ -181,9 +181,17 @@ LL_TEST(probe_geomorph_consumer_layers)
   CHECK(geo);
   CHECK(naive);
   CHECK(thal);
-  REQUIRE(sc.landmarks.size() == 1);
-  CHECK(sc.landmarks[0].name == "самое глубокое");
-  CHECK(sc.landmarks[0].radius > 0.0);
+  // ориентиры: «самое глубокое» + телепорт на каждый тальвег (русло)
+  REQUIRE(!sc.landmarks.empty());
+  bool deepest = false, thalweg = false;
+  for (const Landmark &l : sc.landmarks)
+  {
+    CHECK(l.radius > 0.0);
+    deepest = deepest || l.name == "самое глубокое";
+    thalweg = thalweg || l.name.rfind("тальвег", 0) == 0;
+  }
+  CHECK(deepest);
+  CHECK(thalweg);
   // Стадии-источники: вставленные точки = geomorph, карта = ingest, рёбра = cdt (срез по стадии).
   for (const Primitive &p : sc.prims)
   {

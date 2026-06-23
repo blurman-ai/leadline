@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <string>
 
 #include "dcel.h"
 #include "geomorph/bank_pit.h"
@@ -347,6 +348,29 @@ void emitTruthGrid(Probe &probe, const ViewerData &d)
   probe.addSegments(seg, Attr{"truth/сетка", "#4a90d9", 0, ""});
 }
 
+// Телепорт-ориентиры на каждый ТАЛЬВЕГ (дно русла = pit-lift, !isBank): выпадашка «Лети сюда» -> к месту.
+// Точка = центроид грани-якоря, глубина = донная цель (target). Банки (isBank) не берём.
+void emitThalwegLandmarks(Probe &probe, const Stage4Mesh &mesh, const std::vector<BankLift> &lifts,
+                          const std::array<double, 6> &bbox)
+{
+  const double r = std::max(bbox[1] - bbox[0], bbox[3] - bbox[2]) * 0.12;
+  const std::vector<Point> &v = mesh.tin.ct.mesh.vertices;
+  int n = 0;
+  for (const BankLift &l : lifts)
+  {
+    if (l.isBank)
+    {
+      continue;
+    }
+    const Triangle &t = mesh.tin.ct.mesh.triangles[static_cast<std::size_t>(l.face)];
+    const ViewerPt a = nodeWorld(mesh.quant, v[static_cast<std::size_t>(t.a)]);
+    const ViewerPt b = nodeWorld(mesh.quant, v[static_cast<std::size_t>(t.b)]);
+    const ViewerPt c = nodeWorld(mesh.quant, v[static_cast<std::size_t>(t.c)]);
+    const Vec3 at{(a[0] + b[0] + c[0]) / 3.0, (a[1] + b[1] + c[1]) / 3.0, l.target};
+    probe.landmark("тальвег #" + std::to_string(++n), at, r);
+  }
+}
+
 void computeBbox(ViewerData &data)
 {
   std::array<double, 6> b = {1e300, -1e300, 1e300, -1e300, 1e300, -1e300};
@@ -413,6 +437,7 @@ ViewerData buildViewerData(const Stage4Mesh &mesh, const TruthField &truth, View
   if (opts.fullScene)
   {
     emitFullScene(probe, data);
+    emitThalwegLandmarks(probe, mesh, lifts, data.bbox);
   }
   return data;
 }
