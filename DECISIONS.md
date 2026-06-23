@@ -796,3 +796,11 @@ flat-swap = частный случай). Timing: до densify (апскейл �
   29(1):257–270. (анизотропные треугольники вдоль фичи лучше Делоне.)
 - «A refined angle-between-normals criterion» (refined ABN, scattered data). DDT уже отмечена в DECISIONS
   (055, data-dependent triangulation + Steiner sources).
+
+**Дополнение к 084 (direction + HODT, 2026-06-23).** ABN — только гладкость; направление диагонали
+согласуем с фичей через АНИЗОТРОПНУЮ МЕТРИКУ (Гессиан глубины / structure-tensor): диагональ вдоль минорного
+собств. вектора (= вдоль изобаты/русла/стенки). Под причалом (breakline) метрика резко анизотропна → диагонали
+вдоль стенки. Критерий = w1·ABN + w2·alignment(диагональ, направление-фичи). Чтобы НЕ вернуть щепки (077),
+DDT делать BOUNDED — Higher-Order Delaunay (порядок k). Источники: Huang (2001) metric tensors for
+anisotropic mesh generation; Gudmundsson, van Kreveld & Speckmann (2002), Higher-Order Delaunay
+Triangulations, Algorithmica; Rippa (1992) SIAM JNA 29:257–270; Alboul et al. (anisotropic best DDT).
