@@ -115,6 +115,32 @@ Scene buildScene()
   return Scene{std::move(tin), std::move(dcel), std::move(in), std::move(net), std::move(levels), quant};
 }
 
+// Bent-канал с барьером на внутреннем узле: 3 узла (средний смещён по y — излом) + 2 берега.
+// Глубины 13,11,16 → средний (11) мельче огибающей (13) = ложный барьер; breach-around обходит его.
+struct BentBarrier
+{
+  TinField tin;
+  Dcel dcel;
+  CdtInput in;
+  std::vector<SurfacePath> net;
+  std::vector<double> levels;
+};
+
+BentBarrier makeBent()
+{
+  std::vector<Point> pts = {{0, 0}, {1000000, 400000}, {2000000, 0}, {1000000, 1500000}, {1000000, -1500000}};
+  std::vector<double> depth = {13.0, 11.0, 16.0, 5.0, 5.0};
+  const ConstrainedTriangulation ct = delaunayConstrained(pts, {});
+  CdtInput in;
+  in.nodes = ct.mesh.vertices;
+  in.depth = depth;
+  in.wallNode.assign(in.nodes.size(), false);
+  TinField tin = buildTinField(ct, depth);
+  Dcel dcel = buildDcel(tin.ct);
+  std::vector<SurfacePath> net{SurfacePath{{0, 1, 2}, true}};
+  return BentBarrier{std::move(tin), std::move(dcel), std::move(in), std::move(net), {10.0, 15.0, 20.0}};
+}
+
 int run()
 {
   const Scene s = buildScene();
@@ -136,11 +162,21 @@ int run()
   }
   const CarveResult barrier = carveThalwegs(bumped, dcel, barrierNet, s.in, s.levels);
 
-  std::fprintf(stderr, "  carve: каналов=%zu рёбер-помечено=%d наруш(дно)=%d наруш(с барьером)=%d\n",
+  // Steiner breach-around на bent-канале с барьером: показать УСТРАНЕНИЕ (before→after). Bent-
+  // геометрия (узел-барьер смещён вбок) — там обход не коллинеарен и принимается; на реальном дне
+  // breach часто упирается в контур и пропускается (барьер остаётся, честно — см. stderr).
+  const BentBarrier bent = makeBent();
+  const SteinerCarveResult st = carveThalwegsSteiner(bent.tin, bent.dcel, bent.net, bent.in, bent.levels);
+
+  std::fprintf(stderr,
+               "  carve: каналов=%zu рёбер-помечено=%d наруш(дно)=%d наруш(барьер)=%d | Steiner bent: "
+               "до=%d после=%d вставлено=%d\n",
                real.chains.size(), real.edgesMarked, real.monotonicityViolationsBefore,
-               barrier.monotonicityViolationsBefore);
+               barrier.monotonicityViolationsBefore, st.violationsBefore, st.violationsAfter, st.steinerInserted);
   printBlock("REAL", real.chains, tin.ct.mesh.vertices, s.quant);
   printBlock("BARRIER", barrier.chains, tin.ct.mesh.vertices, s.quant);
+  printBlock("STEINER_BEFORE", st.chainsBefore, bent.tin.ct.mesh.vertices, s.quant);
+  printBlock("STEINER_AFTER", st.chainsAfter, st.input.nodes, s.quant);
   return 0;
 }
 

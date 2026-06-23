@@ -33,8 +33,11 @@ lines = [ln for ln in sys.stdin.read().splitlines() if ln.strip()]
 i = 0
 real, i = read_block(lines, i)
 barrier, i = read_block(lines, i)
+st_before, i = read_block(lines, i)
+st_after, i = read_block(lines, i)
 
-fig, axes = plt.subplots(1, 2, figsize=(13, 5.5))
+fig, axes = plt.subplots(2, 2, figsize=(13, 10))
+axes = axes.ravel()
 
 
 def draw(ax, chains, title):
@@ -58,8 +61,13 @@ def draw(ax, chains, title):
 
 
 draw(axes[0], real, "Каналы аналитического дна (carving)")
-draw(axes[1], barrier, "Канал с внесённым ложным барьером")
-fig.suptitle("029 carving: descending-chain профиль глубины (исходные узлы immutable)", fontsize=12)
+draw(axes[1], barrier, "Канал с внесённым ложным барьером (диагностика)")
+draw(axes[2], st_before, "Steiner ДО: bent-канал, барьер на узле")
+draw(axes[3], st_after, "Steiner ПОСЛЕ: обход s1→s2 минует узел (барьер устранён)")
+fig.suptitle(
+    "029 шаг2 carving: descending-chain профиль + Steiner breach-around (исходные узлы immutable)",
+    fontsize=12,
+)
 fig.tight_layout()
 fig.savefig(sys.argv[1], dpi=110)
 print(f"wrote {sys.argv[1]}", file=sys.stderr)
