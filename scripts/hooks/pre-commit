@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# БЫСТРЫЙ гейт перед коммитом: format-check + cppcheck + lizard. БЕЗ build/test — канон «линт на commit,
+# тяжёлое на push/CI» (DECISIONS 2026-06-23): хук, который медленный настолько, что его обходят --no-verify,
+# хуже отсутствия хука. Источник истины для статанализа (зеркалит .github/workflows/ci.yml).
+# Включить в клоне: git config core.hooksPath scripts/hooks   (обойти разово: git commit --no-verify).
+set -uo pipefail
+
+cd "$(git rev-parse --show-toplevel)"
+FAIL=0
+note() { printf '\n=== %s ===\n' "$1"; }
+
+note "clang-format (--dry-run --Werror)"
+if find src tests -type f \( -name '*.h' -o -name '*.cpp' \) -print0 \
+     | xargs -0 clang-format --dry-run --Werror --style=file; then
+  echo "format: OK"
+else
+  echo "format: FAIL (scripts/format.sh или clang-format -i)"; FAIL=1
+fi
+
+note "cppcheck (warning, performance, portability)"
+if cppcheck --enable=warning,performance,portability --inline-suppr \
+     --error-exitcode=1 --suppress=missingIncludeSystem --quiet -I src src/; then
+  echo "cppcheck: OK"
+else
+  echo "cppcheck: FAIL"; FAIL=1
+fi
+
+note "lizard (CCN<=15, nloc<=30, args<=5) on src/"
+LIZ="$(lizard --CCN 15 -T nloc=30 --arguments 5 --warnings_only src/ 2>&1)"
+echo "$LIZ"
+if echo "$LIZ" | grep -qE "warning:|!!!"; then
+  echo "lizard: FAIL (функции выше порогов)"; FAIL=1
+else
+  echo "lizard: OK"
+fi
+
+if [ "$FAIL" -eq 0 ]; then echo "pre-commit: ЗЕЛЁНО"; else echo "pre-commit: ПАДЕНИЕ (обойти: git commit --no-verify)"; fi
+exit "$FAIL"

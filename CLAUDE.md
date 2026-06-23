@@ -114,8 +114,12 @@ These are the rules most likely to be broken without noticing. All are load-bear
   see DECISIONS.md); each `tests/*_test.cpp` registers `LL_TEST(...)` cases.
 - **Toolchain reality:** Astra g++ 8.3 / clang 11 (partial C++20 → `-std=c++2a`); keep code in
   that subset (no concepts/ranges/`<span>`). CI builds on gcc-13 / clang-18 (the portability gate).
-- **Pre-commit gate:** `scripts/check.sh` runs format-check + cppcheck + lizard + build + test
-  (clang-tidy warning-only), mirroring `.github/workflows/ci.yml`. Config: `.clang-format`
+- **Git-хуки (канон «линт на commit, тяжёлое на push», DECISIONS 2026-06-23):** `scripts/hooks/pre-commit`
+  = быстрый гейт (format-check + cppcheck + lizard, без сборки); `scripts/hooks/pre-push` = build + ctest.
+  Включить в клоне разово: `git config core.hooksPath scripts/hooks` (обойти точечно: `git commit/push
+  --no-verify`). `scripts/check.sh` = «прогнать всё разом» (оба хука + clang-tidy warning-only). Всё зеркалит
+  `.github/workflows/ci.yml` — CI остаётся авторитетным инвариантом. Держи локальные версии тулов в уровень с
+  CI (clang-format-18, cppcheck), иначе версионный скос даёт ложные локальные падения. Config: `.clang-format`
   (LLVM+Allman, 120 col), `.clang-tidy`. Thresholds: fn NLOC ≤30, CCN ≤15, args ≤5 (lizard).
 - **`data/` is gitignored** (public downloads / analytic test seabed). If a download
   domain is blocked in the build env, generate an analytic test seabed (channel +

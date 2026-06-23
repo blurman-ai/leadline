@@ -838,3 +838,33 @@ Triangulations, Algorithmica; Rippa (1992) SIAM JNA 29:257–270; Alboul et al. 
 (детерминизм/перф) — только границы стадий и геоморф-операторы. **YAGNI:** circle/rect/surface отложены до
 реального потребителя. **Инвариант (правило проекта):** инструментация не двигает геометрию — no-op тест
 сравнивает serialized viewer_data Null vs Scene байт-в-байт.
+
+## 2026-06-23 — Локальный гейт: разделить commit/push/CI (быстрый линт на commit, тяжёлое на push)
+
+**Проблема.** `scripts/check.sh` гонял format+cppcheck+lizard+build+test одним монолитом И не был подключён
+как git-hook (`.git/hooks/pre-commit` отсутствовал) — запускался только вручную. Поэтому lizard-нарушения
+(функции выше порогов в 083/084/085) прошли мимо и покраснели лишь в CI (постфактум). Параметры lizard в
+check.sh и CI были идентичны — дыра была в том, что **ничто не запускало гейт автоматически перед коммитом**.
+
+**Решение (по устоявшейся практике, источники ниже).** Три слоя по скорости:
+- **`scripts/hooks/pre-commit`** — ТОЛЬКО быстрые линтеры (format-check + cppcheck + lizard), БЕЗ build/test.
+  Линт быстр, ему место на коммите. Ключевой принцип: хук, медленный настолько, что его обходят `--no-verify`,
+  хуже отсутствия хука — поэтому сборку/тесты сюда не кладём.
+- **`scripts/hooks/pre-push`** — ТЯЖЁЛОЕ (build Debug + ctest). Реже коммитов, не мешает частым коммитам.
+- **CI (`.github/workflows/ci.yml`)** — авторитетный инвариант на сервере, его нельзя обойти `--no-verify`.
+- **`scripts/check.sh`** — оркестратор «прогнать всё разом» (оба хука + clang-tidy); источник истины — сами хуки.
+
+**Подключение.** Хуки версионируются в репо (`scripts/hooks/`, т.к. `.git/hooks/` не версионируется);
+включить в клоне разово: `git config core.hooksPath scripts/hooks`. Версии локальных тулов держать в уровень
+с CI (clang-format-18 и т.п.) — иначе версионный скос cppcheck/clang-format даёт ложные локальные падения
+(каноничный фикс — version pinning).
+
+**Источники (практика git-hooks / pre-commit):**
+- Memfault Interrupt — Automatically format and lint code with pre-commit (C/C++/firmware):
+  https://interrupt.memfault.com/blog/pre-commit
+- Pro Git — Customizing Git: Git Hooks: https://git-scm.com/book/en/v2/Customizing-Git-Git-Hooks
+- IO Tools — Git Hooks: Pre-commit, Pre-push, and Stopping Bad Code at the Door:
+  https://iotools.cloud/journal/git-hooks-pre-commit-pre-push-and-stopping-bad-code-at-the-door/
+- cpp-linter-hooks (clang-format/clang-tidy via pre-commit framework): https://github.com/cpp-linter/cpp-linter-hooks
+- Thoughtworks — Pre-commit: Don't git hooked! (хуки держать быстрыми; CI как инвариант):
+  https://www.thoughtworks.com/en-us/insights/blog/pre-commit-don-t-git-hooked
