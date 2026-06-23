@@ -43,7 +43,9 @@ fi
 
 note "cppcheck (warning, performance, portability)"
 if [ "${#SRC_CXX[@]}" -gt 0 ]; then
-  if cppcheck --enable=warning,performance,portability --inline-suppr \
+  # --language=c++: при per-file прогоне cppcheck иначе детектит .h как C ("invalid C code" на point.h).
+  # CI гоняет по каталогу src/ и язык выводит сам; здесь форсируем явно (поведение то же — C++ анализ).
+  if cppcheck --enable=warning,performance,portability --inline-suppr --language=c++ \
     --error-exitcode=1 --suppress=missingIncludeSystem --quiet -I src "${SRC_CXX[@]}"; then
     echo "cppcheck: OK"
   else
