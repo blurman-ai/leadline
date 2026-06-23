@@ -113,3 +113,72 @@ LL_TEST(aniso_is_deterministic)
   REQUIRE(loc >= 0);
   CHECK(anisoEstimateAt(m.tin, m.dcel, m.af, loc, q) == anisoEstimateAt(m.tin, m.dcel, m.af, loc, q));
 }
+
+namespace
+{
+// Та же сетка, но с заданным aMax — изолирует вклад направленности (aMax=1 ⇒ изотропный
+// MLS, aMax>1 ⇒ ядро вытянуто вдоль изобаты). Метод MlsC0 — единственный, где steered-веса
+// реально входят в оценку (TangentBlend/CT анизотропию не используют).
+Mesh meshWithAMax(double aMax)
+{
+  Mesh m = analyticMesh();
+  AnisoParams p;
+  p.method = SurfaceMethod::MlsC0;
+  p.aMax = aMax;
+  m.af = buildAnisoField(m.tin, m.dcel, p);
+  return m;
+}
+} // namespace
+
+// Направленность ДЕЙСТВИТЕЛЬНО задействована: на наклонном дне steered-ядро (aMax=4) даёт
+// иную поверхность, чем изотропное (aMax=1), хотя бы в одной грани высокой когерентности.
+// (Это инвариант «оператор направленный», а НЕ «направленность точнее»: на этом аналитическом
+// дне P1 уже почти оптимален и RMSE-выигрыша от направленности нет — см. tools/aniso_gate.)
+LL_TEST(aniso_direction_is_engaged)
+{
+  const Mesh iso = meshWithAMax(1.0);
+  const Mesh ani = meshWithAMax(4.0);
+  const auto &tris = iso.tin.ct.mesh.triangles;
+  int diffs = 0;
+  for (int f = 0; f < static_cast<int>(tris.size()); ++f)
+  {
+    const Point q = centroid(iso.tin, f);
+    const int loc = locateFace(iso.dcel, q, f);
+    if (loc < 0)
+    {
+      continue;
+    }
+    const double a = anisoEstimateAt(iso.tin, iso.dcel, iso.af, loc, q);
+    const double b = anisoEstimateAt(ani.tin, ani.dcel, ani.af, loc, q);
+    diffs += (std::fabs(a - b) > 1e-9) ? 1 : 0;
+  }
+  CHECK(diffs > 0); // вытяжение ядра вдоль структуры меняет оценку -> направленность активна
+}
+
+// Bracket держится при ВКЛЮЧЁННОЙ направленности (aMax=4): ни одна steered-оценка не выходит
+// за диапазон глубин чарта — растягивание ядра вдоль изобаты не выбивает значение за коридор.
+LL_TEST(aniso_bracket_holds_with_direction_on)
+{
+  const Mesh m = meshWithAMax(4.0);
+  double lo = m.tin.depth[0];
+  double hi = m.tin.depth[0];
+  for (const double d : m.tin.depth)
+  {
+    lo = std::min(lo, d);
+    hi = std::max(hi, d);
+  }
+  const auto &tris = m.tin.ct.mesh.triangles;
+  int violations = 0;
+  for (int f = 0; f < static_cast<int>(tris.size()); ++f)
+  {
+    const Point q = centroid(m.tin, f);
+    const int loc = locateFace(m.dcel, q, f);
+    if (loc < 0)
+    {
+      continue;
+    }
+    const double a = anisoEstimateAt(m.tin, m.dcel, m.af, loc, q);
+    violations += (a < lo - 1e-9 || a > hi + 1e-9) ? 1 : 0;
+  }
+  CHECK(violations == 0);
+}
