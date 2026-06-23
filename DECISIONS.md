@@ -868,3 +868,16 @@ check.sh и CI были идентичны — дыра была в том, чт
 - cpp-linter-hooks (clang-format/clang-tidy via pre-commit framework): https://github.com/cpp-linter/cpp-linter-hooks
 - Thoughtworks — Pre-commit: Don't git hooked! (хуки держать быстрыми; CI как инвариант):
   https://www.thoughtworks.com/en-us/insights/blog/pre-commit-don-t-git-hooked
+
+## 2026-06-24 — pre-commit hook: scope к STAGED-файлам (а не всё дерево)
+
+**Проблема (из практики).** Первая версия pre-commit гоняла lizard/cppcheck/format по всему `src/`. В дереве
+почти всегда лежит чужой/соседний WIP (напр. 086 `contour_generalize.cpp` с функциями выше порогов), поэтому
+хук падал на ФАЙЛАХ, которых коммит не касается, и его рутинно обходили `git commit --no-verify` — гейт стал
+бесполезен (ровно анти-паттерн «хук, который обходят, хуже отсутствия хука»).
+
+**Решение.** Линтеры вынесены в `scripts/lint.sh <файлы...>`; pre-commit передаёт ему ТОЛЬКО staged-файлы
+(`git diff --cached --name-only --diff-filter=ACM`). Теперь хук проверяет лишь то, что коммитишь ты —
+чужой WIP не роняет коммит. `scripts/lint.sh` без аргументов = полный прогон по дереву (для `check.sh`/вручную).
+Так делают pre-commit/cpp-linter-hooks (scope к изменённым файлам). lizard per-file даёт те же per-function
+вердикты (сложность функции от набора файлов не зависит); полный инвариант по дереву остаётся в CI.

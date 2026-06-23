@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# «Прогнать всё разом» (зеркалит CI): быстрый pre-commit гейт + тяжёлый pre-push гейт + clang-tidy.
-# Источник истины — сами хуки scripts/hooks/*; этот скрипт лишь оркестрирует их и добавляет clang-tidy
-# (warning-only). Разделение commit/push/CI и источники — DECISIONS 2026-06-23.
+# «Прогнать всё разом» (зеркалит CI): ПОЛНЫЙ линт всего дерева + тяжёлый build/test + clang-tidy.
+# Источник истины линтеров — scripts/lint.sh; этот скрипт лишь гонит его по всему дереву (без аргументов)
+# и добавляет build/test (pre-push hook) + clang-tidy. Разделение commit/push/CI и scope-к-staged —
+# DECISIONS 2026-06-23/24. CI остаётся авторитетным инвариантом.
 #
 # Использование: scripts/check.sh   (из корня репо)
 set -uo pipefail
@@ -11,8 +12,8 @@ ROOT="$(pwd)"
 FAIL=0
 note() { printf '\n=== %s ===\n' "$1"; }
 
-scripts/hooks/pre-commit || FAIL=1
-scripts/hooks/pre-push || FAIL=1
+scripts/lint.sh || FAIL=1        # format + cppcheck + lizard по ВСЕМУ дереву
+scripts/hooks/pre-push || FAIL=1 # build Debug + ctest
 
 note "clang-tidy (warning-only, не гейт)"
 BUILD="$ROOT/build/debug"
