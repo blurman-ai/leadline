@@ -57,3 +57,7 @@
 Скептик 2-3 точки. МОЖНО: src/interpolate/refine.{h,cpp}, tests/refine_test.cpp, tools/refine_gate.cpp,
 tools/plot_refine.py, gates/. НЕЛЬЗЯ: CMake/JOURNEY/DECISIONS/ядро(cdt/dcel/predicates), flat_correct.* (041),
 коммит. Clean-room: барицентрика §9, вставка через существующий cdt API.
+
+
+## ✅ Завершено (2026-06-23)
+refine: Steiner в крупные не-плоские грани, плоских −16.8% (US3CT1AA). НАХОДКА: плоский карман центроидом не берётся (барицентрика=та же глубина) — нужен скелет (083), не вставка. bracket=0, оригиналы exact. 6 тестов, гейт refine_040.

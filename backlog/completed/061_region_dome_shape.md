@@ -56,3 +56,7 @@
 МОЖНО: src/geomorph/bank_pit.{h,cpp}, src/geomorph/contour_loop.{h,cpp}, tests/bank_pit_test.cpp,
 tests/contour_loop_test.cpp, tools/dome_gate.cpp, tools/plot_dome.py, gates/. НЕЛЬЗЯ: CMake/JOURNEY/DECISIONS/
 ядро, curvature.* (062), коммит.
+
+
+## ✅ Завершено (2026-06-23)
+regionDomeAt: связный купол над петлёй (pointInLoop), профиль (1−t²)², амплитуда shoal-bias, гладко к 0. 11183/11184 подняты. Форма по медиальной оси/RBF — research (060). 2 теста, гейт dome_gate.

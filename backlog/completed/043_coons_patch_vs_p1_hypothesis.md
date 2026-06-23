@@ -83,3 +83,7 @@ truth на аналитике (как headline_gate). Сначала ОЦЕНИ 
 если Coons не бьёт P1/CT — зафиксируй негатив (как 030/043 ожидает). МОЖНО: src/interpolate/coons.{h,cpp},
 tests/coons_test.cpp, tools/coons_gate.cpp, tools/plot_coons.py, gates/. НЕЛЬЗЯ: CMake/JOURNEY/DECISIONS/
 ядро, refine.* (040), коммит. Источник Coons 1967.
+
+
+## ✅ Завершено (2026-06-23)
+СПАЙК: Coons НЕ бьёт P1 (0.354 vs 0.348), избыточен (Nielson side-vertex уже есть). Честный негатив. 4 теста, гейт coons_spike.
