@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <!--
-  leadline interactive viewer (задача 051) — ЧИСТАЯ ВИЗУАЛИЗАЦИЯ.
-  Читает window.LEADLINE_VIEWER_DATA (из viewer_data.js, пишет `leadline viewer-export`) и рисует.
+  leadline interactive viewer (052+085) — ЧИСТАЯ ВИЗУАЛИЗАЦИЯ.
+  Читает window.LEADLINE_PROBE (из probe_scene.js, пишет `leadline viewer-export`) и рисует:
+  пайплайн сам нарисовал всю сцену через probe — поверхность(и) + карту + отладку.
   Геометрию/глубины/сечения НЕ считает — только отображает уже посчитанное в C++.
   Сечение реюзает контракт face-marching из src/contour_tin.cpp.
   ВНИМАНИЕ: advisory reconstruction, NOT navigational depth.
@@ -32,26 +33,7 @@
   <canvas id="c"></canvas>
   <div id="panel">
     <h1>leadline viewer</h1>
-    <div class="grp" style="border:0;margin:0;padding:0">
-      <strong>Поверхность</strong>
-      <label><input type="radio" name="surf" value="naive" checked /> наив (P1)</label>
-      <label><input type="radio" name="surf" value="geomorph" /> геоморф</label>
-      <label><input type="radio" name="surf" value="thalweg" /> <b>тальвег</b> (слой over наив)</label>
-      <label><input type="checkbox" id="ddt-toggle" /> <b>DDT</b> (диагонали вдоль фич)</label>
-      <label><input type="checkbox" id="ly-surface" checked /> показывать поверхность</label>
-      <label><input type="checkbox" id="ly-conf" /> тонировать по confidence</label>
-    </div>
-    <div class="grp">
-      <strong>Слои</strong>
-      <label><input type="checkbox" id="ly-truth" /> <span class="sw" style="background:#4a90d9"></span>truth</label>
-      <label><input type="checkbox" id="ly-edges" /> <span class="sw" style="background:#7f8a99"></span>рёбра TIN</label>
-      <label><input type="checkbox" id="ly-constr" checked /> <span class="sw" style="background:#e8a33d"></span>constrained</label>
-      <label><input type="checkbox" id="ly-wall" checked /> <span class="sw" style="background:#e2483d"></span>стены</label>
-      <label><input type="checkbox" id="ly-contours" checked /> <span class="sw" style="background:#5fd0c0"></span>контуры</label>
-      <label><input type="checkbox" id="ly-sound" checked /> <span class="sw" style="background:#dfe6ee"></span>соундинги</label>
-      <label><input type="checkbox" id="ly-section" checked /> <span class="sw" style="background:#ff3b6b"></span>сечение</label>
-      <label><input type="checkbox" id="ly-aspect" /> <span class="sw" style="background:linear-gradient(90deg,#f00,#0f0,#00f)"></span>экспозиция граней</label>
-    </div>
+    <!-- «Поверхность» добавляет viewer.js, «Слои/Стадии/Лети сюда» — probe.js (всё из probe_scene.js) -->
     <div class="grp">
       <strong>Сечение L = <span id="lvl">—</span> м</strong>
       <input type="range" id="level" />
@@ -63,14 +45,14 @@
   </div>
   <div id="caveat">advisory reconstruction — NOT navigational depth</div>
 
-  <script src="viewer_data.js"></script>
+  <script src="probe_scene.js"></script>
   <script type="importmap">
     { "imports": { "three": "./vendor/three.module.js" } }
   </script>
   <script type="module" src="viewer.js"></script>
   <script type="module">
-    if (!window.LEADLINE_VIEWER_DATA) {
-      document.body.innerHTML = '<div class="err">Нет viewer_data.js. Запусти: leadline viewer-export tools/viewer</div>';
+    if (!window.LEADLINE_PROBE) {
+      document.body.innerHTML = '<div class="err">Нет probe_scene.js. Запусти: leadline viewer-export tools/viewer</div>';
     }
   </script>
 </body>

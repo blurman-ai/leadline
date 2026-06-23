@@ -20,7 +20,7 @@ cmake --build "$BUILD" || exit 1
 
 # Уже поднятый сервер на этом порту переиспользуем.
 if ! curl -s "http://localhost:$PORT/viewer.html" -o /dev/null 2>/dev/null; then
-  ( cd tools/viewer && exec python3 -m http.server "$PORT" >/tmp/leadline_viewer.log 2>&1 ) &
+  ( cd tools/viewer && exec python3 serve.py "$PORT" >/tmp/leadline_viewer.log 2>&1 ) &
   echo $! > /tmp/leadline_viewer.pid
   sleep 1
 fi

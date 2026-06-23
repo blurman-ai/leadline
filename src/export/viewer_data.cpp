@@ -27,6 +27,8 @@ struct RefineCtx
   int k;
   const std::vector<int> &liftOf;     // base-face -> индекс pit-лифта (тальвег), -1 если нет
   const std::vector<BankLift> &lifts; // deep-якоря (только !isBank — дно канала)
+  Probe &probe;                       // отладочный sink (085); NullProbe по умолчанию -> no-op
+  bool emitDebug; // рисовать вставленные точки (только для базовой поверхности)
 };
 
 ViewerPt nodeWorld(const Quantizer &q, const Point &p) { return {q.toWorldX(p.x), q.toWorldY(p.y)}; }
@@ -89,6 +91,7 @@ void appendFace(const RefineCtx &c, int f, ViewerData &data)
                                           nodeWorld(c.mesh.quant, v[static_cast<std::size_t>(t.c)])};
   const int k = c.k;
   std::vector<int> id(static_cast<std::size_t>((k + 1) * (k + 1)), -1);
+  std::vector<Vec3> inserted; // не-угловые под-точки рефайна (геоморф-поверхность) — для probe (085)
   for (int i = 0; i <= k; ++i)
   {
     for (int j = 0; j <= k - i; ++j)
@@ -96,8 +99,19 @@ void appendFace(const RefineCtx &c, int f, ViewerData &data)
       id[static_cast<std::size_t>(i * (k + 1) + j)] = static_cast<int>(data.surface.size());
       const double l1 = static_cast<double>(i) / k;
       const double l2 = static_cast<double>(j) / k;
-      data.surface.push_back(latticeVertex(c, f, corner, {1.0 - l1 - l2, l1, l2}));
+      const ViewerVertex v = latticeVertex(c, f, corner, {1.0 - l1 - l2, l1, l2});
+      // СТРОГО внутренние узлы решётки: точки на рёбрах грани лежат на рёбрах CDT (в т.ч. на
+      // контурах, где глубина фиксирована и геоморф ничего не вставляет) — их не показываем.
+      if (i > 0 && j > 0 && i + j < k)
+      {
+        inserted.push_back({v.x, v.y, v.zGeo});
+      }
+      data.surface.push_back(v);
     }
+  }
+  if (c.emitDebug && !inserted.empty())
+  {
+    c.probe.addPoints(inserted, Attr{"геоморф-отладка/вставленные точки", "#ffd24a", 3, ""});
   }
   const std::size_t before = data.tris.size();
   emitSubTris(k, id, data);
@@ -169,6 +183,136 @@ void collectTruth(const TruthField &truth, int stride, ViewerData &data)
   data.truthSpec = out;
 }
 
+// Через probe-канал (085): базовый TIN-вайрфрейм (рёбра CDT на узловой глубине — скелет, на котором
+// сидит геоморф-поверхность) + ориентир на самое глубокое место. NullProbe -> no-op. Базовый TIN, а
+// не рефайн-субмеш: для отладки морщин (063) важна сетка граней + вставленные точки внутри.
+void emitGeomorphProbe(Probe &probe, const ViewerData &data)
+{
+  std::vector<Vec3> seg;
+  for (const ViewerEdge &e : data.edges)
+  {
+    const ViewerPt &a = data.tinNodes[static_cast<std::size_t>(e.a)];
+    const ViewerPt &b = data.tinNodes[static_cast<std::size_t>(e.b)];
+    seg.push_back({a[0], a[1], data.tinNodeZ[static_cast<std::size_t>(e.a)]});
+    seg.push_back({b[0], b[1], data.tinNodeZ[static_cast<std::size_t>(e.b)]});
+  }
+  probe.addSegments(seg, Attr{"геоморф-отладка/TIN-сетка", "#7f8a99", 0, ""});
+  if (data.surface.empty())
+  {
+    return;
+  }
+  std::size_t deep = 0;
+  for (std::size_t i = 1; i < data.surface.size(); ++i)
+  {
+    deep = data.surface[i].zGeo > data.surface[deep].zGeo ? i : deep;
+  }
+  const ViewerVertex &v = data.surface[deep];
+  const double span = std::max(data.bbox[1] - data.bbox[0], data.bbox[3] - data.bbox[2]);
+  probe.landmark("самое глубокое", Vec3{v.x, v.y, v.zGeo}, span * 0.15);
+}
+
+// Поверхность ЧЕРЕЗ probe (085): индексированный меш + per-vertex z-слои/скаляры + per-face наклон.
+// Без стадии (всегда видна — это главный объект, не отладочный слой).
+void emitProbeSurface(Probe &probe, const ViewerData &d, const std::string &name)
+{
+  Surface s;
+  s.name = name;
+  for (const ViewerVertex &v : d.surface)
+  {
+    s.verts.push_back({v.x, v.y});
+    s.zNaive.push_back(v.zNaive);
+    s.zGeo.push_back(v.zGeo);
+    s.zThal.push_back(v.zThal);
+    s.conf.push_back(v.conf);
+  }
+  s.tris = d.tris;
+  s.slopeDeg = d.triSlopeDeg;
+  s.aspectDeg = d.triAspectDeg;
+  probe.addSurface(std::move(s));
+}
+
+// Карта-источник ЧЕРЕЗ probe: контуры/соундинги/стены (стадия ingest). Стены — на средней глубине.
+void emitChartSparse(Probe &probe, const ViewerData &d)
+{
+  const StageScope s = probe.stage("ingest");
+  std::vector<Vec3> cs;
+  for (const ViewerSeg &c : d.contours)
+  {
+    cs.push_back({c.ax, c.ay, c.level});
+    cs.push_back({c.bx, c.by, c.level});
+  }
+  probe.addSegments(cs, Attr{"карта/контуры", "#5fd0c0", 0, ""});
+  std::vector<Vec3> snd;
+  for (const ViewerSounding &v : d.soundings)
+  {
+    snd.push_back({v.x, v.y, v.depth});
+  }
+  probe.addPoints(snd, Attr{"карта/соундинги", "#dfe6ee", 2, ""});
+  const double midZ = (d.bbox[4] + d.bbox[5]) / 2.0;
+  for (const std::vector<ViewerPt> &w : d.walls)
+  {
+    std::vector<Vec3> wp;
+    for (const ViewerPt &p : w)
+    {
+      wp.push_back({p[0], p[1], midZ});
+    }
+    probe.addPolyline(wp, Attr{"карта/стены", "#e2483d", 0, ""});
+  }
+}
+
+// Рёбра базового CDT ЧЕРЕЗ probe, по типу = свой слой (стадия cdt). type 0=normal/1=constrained/2=wall.
+void emitChartEdges(Probe &probe, const ViewerData &d)
+{
+  const StageScope s = probe.stage("cdt");
+  const char *names[3] = {"TIN/рёбра", "TIN/constrained", "TIN/стены-рёбра"};
+  const char *colors[3] = {"#7f8a99", "#e8a33d", "#e2483d"};
+  for (int type = 0; type < 3; ++type)
+  {
+    std::vector<Vec3> seg;
+    for (const ViewerEdge &e : d.edges)
+    {
+      if (e.type != type)
+      {
+        continue;
+      }
+      const ViewerPt &a = d.tinNodes[static_cast<std::size_t>(e.a)];
+      const ViewerPt &b = d.tinNodes[static_cast<std::size_t>(e.b)];
+      seg.push_back({a[0], a[1], d.tinNodeZ[static_cast<std::size_t>(e.a)]});
+      seg.push_back({b[0], b[1], d.tinNodeZ[static_cast<std::size_t>(e.b)]});
+    }
+    probe.addSegments(seg, Attr{names[type], colors[type], 0, ""});
+  }
+}
+
+// Held-out truth ЧЕРЕЗ probe как вайрфрейм-сетка (без стадии — это эталон-референс, не стадия пайплайна).
+void emitTruthGrid(Probe &probe, const ViewerData &d)
+{
+  const GridSpec &g = d.truthSpec;
+  std::vector<Vec3> seg;
+  const auto at = [&](int i, int j)
+  {
+    const double z = d.truthZ[static_cast<std::size_t>(j * g.nx + i)];
+    return Vec3{g.x0 + i * g.dx, g.y0 + j * g.dy, z};
+  };
+  for (int j = 0; j < g.ny; ++j)
+  {
+    for (int i = 0; i + 1 < g.nx; ++i)
+    {
+      seg.push_back(at(i, j));
+      seg.push_back(at(i + 1, j));
+    }
+  }
+  for (int j = 0; j + 1 < g.ny; ++j)
+  {
+    for (int i = 0; i < g.nx; ++i)
+    {
+      seg.push_back(at(i, j));
+      seg.push_back(at(i, j + 1));
+    }
+  }
+  probe.addSegments(seg, Attr{"truth/сетка", "#4a90d9", 0, ""});
+}
+
 void computeBbox(ViewerData &data)
 {
   std::array<double, 6> b = {1e300, -1e300, 1e300, -1e300, 1e300, -1e300};
@@ -186,7 +330,8 @@ void computeBbox(ViewerData &data)
 
 } // namespace
 
-ViewerData buildViewerData(const Stage4Mesh &mesh, const TruthField &truth, int refine, int truthStride)
+ViewerData buildViewerData(const Stage4Mesh &mesh, const TruthField &truth, int refine, int truthStride, Probe &probe,
+                           const std::string &surfaceName, bool fullScene)
 {
   const WallField wf = buildWallField(mesh.dcel, mesh.tin);
   const std::vector<BankLift> lifts = detectBankLifts(mesh.tin, mesh.dcel, mesh.chart);
@@ -198,16 +343,30 @@ ViewerData buildViewerData(const Stage4Mesh &mesh, const TruthField &truth, int 
       liftOf[static_cast<std::size_t>(lifts[i].face)] = static_cast<int>(i);
     }
   }
-  const RefineCtx ctx{mesh, wf, referenceScale(mesh.tin), std::max(1, refine), liftOf, lifts};
+  const RefineCtx ctx{mesh, wf, referenceScale(mesh.tin), std::max(1, refine), liftOf, lifts, probe, fullScene};
   ViewerData data;
-  for (int f = 0; f < static_cast<int>(mesh.tin.ct.mesh.triangles.size()); ++f)
   {
-    appendFace(ctx, f, data);
+    const StageScope geo = probe.stage("geomorph"); // вставленные точки помечаются стадией-источником
+    for (int f = 0; f < static_cast<int>(mesh.tin.ct.mesh.triangles.size()); ++f)
+    {
+      appendFace(ctx, f, data);
+    }
   }
   collectEdges(mesh, data);
   collectSparse(mesh, data);
   collectTruth(truth, std::max(1, truthStride), data);
   computeBbox(data);
+  emitProbeSurface(probe, data, surfaceName); // поверхность — всегда (главный объект)
+  if (fullScene)
+  {
+    {
+      const StageScope geo = probe.stage("geomorph");
+      emitGeomorphProbe(probe, data); // вайрфрейм + ориентир «самое глубокое»
+    }
+    emitChartSparse(probe, data);
+    emitChartEdges(probe, data);
+    emitTruthGrid(probe, data);
+  }
   return data;
 }
 

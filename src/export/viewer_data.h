@@ -3,6 +3,7 @@
 #include <array>
 #include <vector>
 
+#include "debug/probe.h"
 #include "stage4.h"
 #include "truth_field.h"
 
@@ -69,7 +70,12 @@ struct ViewerData
 };
 
 // Собрать display-данные из Stage4Mesh. refine — k×k разбиение каждой грани (k>=1);
-// truthStride — прореживание truth-сетки (>=1). Детерминировано.
-[[nodiscard]] ViewerData buildViewerData(const Stage4Mesh &mesh, const TruthField &truth, int refine, int truthStride);
+// truthStride — прореживание truth-сетки (>=1). Детерминировано. probe (085): пайплайн рисует ЧЕРЕЗ
+// probe ВСЮ сцену (поверхность + карта + отладка геоморфа) — дефолт NullProbe -> вывод байт-идентичен.
+// surfaceName — подпись слоя поверхности; fullScene=false -> только поверхность (для второй поверхности
+// DDT, чтобы не дублировать карту/отладку). ViewerData всё ещё возвращается (для vtk/golden).
+[[nodiscard]] ViewerData buildViewerData(const Stage4Mesh &mesh, const TruthField &truth, int refine, int truthStride,
+                                         Probe &probe = nullProbe(), const std::string &surfaceName = "поверхность",
+                                         bool fullScene = true);
 
 } // namespace leadline

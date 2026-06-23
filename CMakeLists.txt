@@ -36,6 +36,7 @@ add_library(leadline_core
   src/seabed.cpp
   src/truth_field.cpp
   src/contour_extract.cpp
+  src/contour_generalize.cpp
   src/sounding_sample.cpp
   src/chart.cpp
   src/cdt.cpp
@@ -49,6 +50,7 @@ add_library(leadline_core
   src/export/viewer_data.cpp
   src/export/vtk_export.cpp
   src/export/viewer_json.cpp
+  src/export/probe_json.cpp
   src/interpolate/sample.cpp
   src/geomorph/slope.cpp
   src/geomorph/flow_direction.cpp
@@ -76,6 +78,7 @@ add_library(leadline_core
   src/geomorph/sliver.cpp
   src/geomorph/skeleton.cpp
   src/validate/surface_diag.cpp
+  src/debug/probe.cpp
 )
 target_include_directories(leadline_core PUBLIC src)
 
@@ -175,6 +178,10 @@ target_link_libraries(ddt_gate PRIVATE leadline_core)
 add_executable(ddt_truth tools/ddt_truth.cpp)
 target_link_libraries(ddt_truth PRIVATE leadline_core)
 
+# --- diag: channel_probe (084 D) — недоныр канала + почему поперечные рёбра не свопаются ---
+add_executable(channel_probe tools/channel_probe.cpp)
+target_link_libraries(channel_probe PRIVATE leadline_core)
+
 # --- gate: membership_gate (вторичная волна) ---
 add_executable(membership_gate tools/membership_gate.cpp)
 target_link_libraries(membership_gate PRIVATE leadline_core)
@@ -195,6 +202,14 @@ target_link_libraries(dome_gate PRIVATE leadline_core)
 add_executable(skeleton_gate tools/skeleton_gate.cpp)
 target_link_libraries(skeleton_gate PRIVATE leadline_core)
 
+# --- diag: wrinkle_diag (063) — overshoot vs gradient-oscillation на реальном чарте ---
+add_executable(wrinkle_diag tools/wrinkle_diag.cpp)
+target_link_libraries(wrinkle_diag PRIVATE leadline_core)
+
+# --- diag: contour_density (063) — медианная длина ребра изобат по глубинам (синтетика vs ENC) ---
+add_executable(contour_density tools/contour_density.cpp)
+target_link_libraries(contour_density PRIVATE leadline_core)
+
 # --- tests ----------------------------------------------------------------
 enable_testing()
 add_executable(leadline_tests
@@ -203,6 +218,7 @@ add_executable(leadline_tests
   tests/predicates_test.cpp
   tests/seabed_test.cpp
   tests/contour_test.cpp
+  tests/contour_generalize_test.cpp
   tests/sounding_test.cpp
   tests/chart_test.cpp
   tests/real_ingest_test.cpp
@@ -245,6 +261,7 @@ add_executable(leadline_tests
   tests/surface_diag_test.cpp
   tests/vtk_export_test.cpp
   tests/viewer_json_test.cpp
+  tests/probe_test.cpp
 )
 target_include_directories(leadline_tests PRIVATE tests)
 target_compile_definitions(leadline_tests PRIVATE LEADLINE_FIXTURES_DIR="${CMAKE_SOURCE_DIR}/tests/fixtures")

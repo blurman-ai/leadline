@@ -47,3 +47,7 @@ __pycache__/
 /gates/*.png
 /gates/*.dat
 /gates/*_GALLERY.md
+
+# 085 probe: локальный обратный канал + сцена probe (не коммитим)
+tools/viewer/feedback.json
+tools/viewer/probe_scene.js

@@ -17,12 +17,13 @@
 #include "contour_tin.h"
 #include "dcel.h"
 #include "densify.h"
+#include "export/probe_json.h"
 #include "export/viewer_json.h"
 #include "export/vtk_export.h"
-#include "interpolate/ddt.h"
 #include "geomorph/confidence.h"
 #include "geomorph/sliver.h"
 #include "interpolate/aniso_estimator.h"
+#include "interpolate/ddt.h"
 #include "interpolate/sample.h"
 #include "point.h"
 #include "preprocess/contour_collapse.h"
@@ -362,13 +363,13 @@ int cmdViewerExport(int argc, char **argv)
   try
   {
     const Stage4Mesh mesh = buildDisplayMesh(truth);
-    const std::string js = std::string(argv[2]) + "/viewer_data.js";
-    const leadline::ViewerData data = leadline::buildViewerData(mesh, truth, 4, 3);
-    leadline::writeViewerJs(data, js);
+    leadline::SceneProbe probe; // 085: пайплайн рисует ВСЮ сцену (поверхность+карта+отладка) -> probe_scene.js
+    const leadline::ViewerData data = leadline::buildViewerData(mesh, truth, 4, 3, probe, "поверхность", true);
     const Stage4Mesh ddt = buildDdtMesh(mesh);
-    leadline::writeViewerJs(leadline::buildViewerData(ddt, truth, 4, 3), js, "LEADLINE_VIEWER_DATA_DDT", true);
+    (void)leadline::buildViewerData(ddt, truth, 4, 3, probe, "DDT", false); // вторая поверхность, без дублей карты
     leadline::writeSectionGolden(mesh, data, {11.0, 12.0, 13.0, 14.0}, std::string(argv[2]) + "/section_golden.txt");
-    std::printf("viewer-export: wrote viewer_data.js + section_golden.txt to %s\n", argv[2]);
+    leadline::writeProbeJs(probe.scene(), std::string(argv[2]) + "/probe_scene.js");
+    std::printf("viewer-export: wrote probe_scene.js + section_golden.txt to %s\n", argv[2]);
   }
   catch (const std::exception &e)
   {
@@ -408,13 +409,13 @@ int cmdViewerExportChart(int argc, char **argv)
   {
     const SparseChart chart = readChart(argv[2]);
     const Stage4Mesh mesh = buildChartMesh(chart);
-    const std::string js = std::string(argv[3]) + "/viewer_data.js";
-    const ViewerData data = buildViewerData(mesh, TruthField{GridSpec{}}, 2, 1);
-    writeViewerJs(data, js);
+    SceneProbe probe; // 085: вся сцена через probe (реальная карта — главный кейс ориентиров)
+    const ViewerData data = buildViewerData(mesh, TruthField{GridSpec{}}, 2, 1, probe, "поверхность", true);
     const Stage4Mesh ddt = buildDdtMesh(mesh);
-    writeViewerJs(buildViewerData(ddt, TruthField{GridSpec{}}, 2, 1), js, "LEADLINE_VIEWER_DATA_DDT", true);
+    (void)buildViewerData(ddt, TruthField{GridSpec{}}, 2, 1, probe, "DDT", false);
     writeSectionGolden(mesh, data, {5.0, 10.0, 15.0, 20.0}, std::string(argv[3]) + "/section_golden.txt");
-    std::printf("viewer-export-chart: wrote viewer_data.js + section_golden.txt to %s\n", argv[3]);
+    writeProbeJs(probe.scene(), std::string(argv[3]) + "/probe_scene.js");
+    std::printf("viewer-export-chart: wrote probe_scene.js + section_golden.txt to %s\n", argv[3]);
   }
   catch (const std::exception &e)
   {
