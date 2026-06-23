@@ -75,3 +75,13 @@ CARVE (НЕ fill — досье §6.2), не двигая исходные уз�
 - Источники: Hutchinson (1989) ANUDEM; досье §6.2. Точные предикаты для знаковых решений; clean-room — формулы,
   не код. МОЖНО править: src/geomorph/carve.{h,cpp}, tests/carve_test.cpp, tools/carve_gate.cpp, gates/.
   НЕЛЬЗЯ: CMakeLists/JOURNEY/DECISIONS, ядро (cdt/dcel/predicates/thalweg), коммит.
+
+## План (2026-06-23, агент 029-шаг2 — Steiner-carving)
+Шаг 1 готов (carve.{h,cpp}: пометка рёбер constrained + ANUDEM-диагностика ложных барьеров, коммит b8e22ba).
+ОТКРЫТО: реально УСТРАНЯТЬ ложные барьеры — вставлять Steiner-вершины на тальвеге и опускать их в tolerance/
+bracket (НЕ двигая исходные узлы). Сначала ОЦЕНИ carve.{h,cpp}+тест. Используй IncrementalDelaunay::insertVertex
+(cdt.h) для вставки строго внутри грани/на constrained-ребре, exact-предикаты. carved-глубина: монотонный
+спуск, опускать ТОЛЬКО вставленные, в DEPARE-bracket, filling запрещён. Tolerance без публичной цитаты → STOP.
+Тест: ложный барьер устранён (монотонность after, nViolations→0), исходные ZERO deviation, bracket, детерминизм.
+Гейт carve_gate до/после. МОЖНО: carve.{h,cpp}, carve_test, carve_gate, plot_carve.py, gates/. НЕЛЬЗЯ: CMake/
+JOURNEY/DECISIONS/ядро, коммит. Clean-room: ANUDEM Hutchinson 1989, формулы не код.

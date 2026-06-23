@@ -52,3 +52,7 @@
 - Депрессии на дне реальны (scour pits, basins): back-edge → флаг sink + низкая confidence, **не** заполнение (fill — растровый приём).
 
 Файл задачи: `/home/localadm/projects/leadline/backlog/new/027-geomorph-flow-accumulation-channel-threshold.md`
+
+
+## ✅ Завершено (2026-06-23)
+Коммиты a039bd9→a5ce396. Priority-Flood (Barnes 2014) + breach (no-fill); тальвег отслеживается (top-A 20м от оси), sink 957→25. channel_init slope-area. Гейт gates/flow_accum_analytic.png. Контролируется: 026. Источники: DECISIONS.

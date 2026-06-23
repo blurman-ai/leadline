@@ -34,3 +34,14 @@ A/070 дают продукт на реальной карте + инвариа�
 Если нет — честный frontier. Главное — независимость правды и метрика по делу, а не круговая.
 
 ## Находки → JOURNEY обязательно.
+
+## План (2026-06-23, агент 069 — headline на РЕАЛЬНОЙ карте vs held-out)
+Headline на аналитике готов (033, коммит c840090, headline_gate). ОТКРЫТО: то же на РЕАЛЬНОЙ карте NOAA ENC
+с НЕЗАВИСИМОЙ правдой. Сначала ОЦЕНИ: как headline_gate/error_metrics устроены, какие реальные данные есть
+(data/enc/*.chart) и есть ли независимый held-out источник глубин. Реализуй tools/headline_real.cpp (стаб
+готов, в CMake): взять реальный чарт, построить наив+геоморф, держать ЧАСТЬ соундингов как held-out (cross-
+validation: исключить N% соундингов из входа, мерить на них), RMSE наив vs геоморф. Если внешней правды нет —
+честно cross-validation на соундингах чарта, пометить ограничение. Скептик: 2-3 точки руками. Тест:
+детерминизм + reduction считается. МОЖНО: tools/headline_real.cpp, tools/plot_headline_real.py,
+src/validate/error_metrics.{h,cpp} (если нужно расширить ValidationInput), tests/error_metrics_test.cpp, gates/.
+НЕЛЬЗЯ: CMake/JOURNEY/DECISIONS/ядро(cdt/dcel/predicates/stage4), коммит.

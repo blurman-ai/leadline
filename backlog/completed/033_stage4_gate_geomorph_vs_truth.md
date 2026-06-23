@@ -55,3 +55,7 @@ naive vs geomorph, ValidationInput, regionOf). Задача — ПРОГНАТЬ
   точки руками (truth vs naive vs geomorph). Источник метрик — стандартные RMSE/MAE, не нужен внешний.
 - МОЖНО править: src/validate/error_metrics.{h,cpp}, tools/headline_gate.cpp, tools/plot_headline.py, gates/.
   НЕЛЬЗЯ: CMakeLists/JOURNEY/DECISIONS (уже зарегистрировано; о новых нуждах — в отчёт), коммит.
+
+
+## ✅ Завершено (2026-06-23)
+Коммит c840090. HEADLINE: геоморф vs наив RMSE на held-out правде. Канал +24.96%, банка +43.45%, slope −8% (честно). Гейт gates/headline_analytic.png. 2 теста. Связь: error_metrics.

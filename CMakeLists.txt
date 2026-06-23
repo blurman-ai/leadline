@@ -105,6 +105,14 @@ target_link_libraries(flow_accum_render PRIVATE leadline_core)
 add_executable(headline_gate tools/headline_gate.cpp)
 target_link_libraries(headline_gate PRIVATE leadline_core)
 
+# --- gate: anisotropic interpolation along slope (030) ---------------------------
+add_executable(aniso_gate tools/aniso_gate.cpp)
+target_link_libraries(aniso_gate PRIVATE leadline_core)
+
+# --- gate: headline RMSE on REAL chart, held-out cross-validation (069) -----------
+add_executable(headline_real tools/headline_real.cpp)
+target_link_libraries(headline_real PRIVATE leadline_core)
+
 # --- gate: carved thalweg depth profile (029) ------------------------------------
 add_executable(carve_gate tools/carve_gate.cpp)
 target_link_libraries(carve_gate PRIVATE leadline_core)

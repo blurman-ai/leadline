@@ -97,3 +97,14 @@ SVD + тест; (c) направленный estimator + переход + гей
   исходные узлы/рёбра не двигаются.
 - Анизотропная метрика M — только для **весов**, не для предикатов: orient2d /
   inCircle остаются точными целочисленными.
+
+## План (2026-06-23, агент 030 — анизотропная интерполяция вдоль склона)
+Сначала ОЦЕНИ: что уже есть в src/interpolate/aniso_estimator.{h,cpp} и src/geomorph/anisotropy.{h,cpp}
+(structure tensor). Возможно частично готово — честно скажи, что есть. ОТКРЫТО (если): интерполяция,
+вытянутая ВДОЛЬ склона/изобат (анизотропная), а не изотропная — веса соседей зависят от направления
+structure tensor. Реализуй/доведи, с публичным источником (Mitasova-Hofierka 1993 RST анизотропия / досье).
+Тест: на наклонном аналитическом дне анизотропная интерполяция точнее изотропной вдоль склона (RMSE);
+оригиналы exact; детерминизм. Гейт tools/aniso_gate.cpp (стаб готов, в CMake) + plot: изотроп vs анизотроп.
+МОЖНО: src/interpolate/aniso_estimator.{h,cpp}, src/geomorph/anisotropy.{h,cpp}, tests/aniso_estimator_test.cpp,
+tests/anisotropy_test.cpp, tools/aniso_gate.cpp, tools/plot_aniso.py, gates/. НЕЛЬЗЯ: CMake/JOURNEY/DECISIONS/
+ядро(cdt/dcel/predicates), коммит. Если уже полностью готово — скажи и сделай только гейт.

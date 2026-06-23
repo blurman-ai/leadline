@@ -57,3 +57,12 @@
 - **Trip-wire:** каждый шаг трассируется к цитате выше. Конкретная эвристика confidence-веса/Steiner на трассе **без источника → STOP, needs-citation**, не выдумывать. Депрессии: растровый depression-filling запрещён (правит чарт) → spilling-saddle на уровне топологии. Историчные Cayley 1859 / Maxwell 1870 целиком не прочитаны (содержание через Pike/Evans/Hengl 2009) — не цитировать verbatim.
 
 Файл готов: `/home/localadm/projects/leadline/backlog/new/028-thalweg-network-extraction.md` (предложенное имя; содержимое — выше).
+
+## План (2026-06-23, агент 028b — гладкая трассировка)
+Ядро 028 готово (traceNetworkPruned, prominence+curvature; ридж-в-русле починен, §50). ОТКРЫТО: гладкая
+недисперсная трассировка по граням (без D8-зубцов). Сначала ОЦЕНИ текущее состояние (прочитай thalweg.{h,cpp},
+JOURNEY §50/§53). Реализуй face-based слоуплайн с минимизацией накопленного поперечного отклонения Σ|TD|
+(Orlandini-Moretti 2014, D8-LTD; досье §6.2). Новые точки трассы — строго внутри граней / на рёбрах, exact
+orient2d containment, оригиналы immutable. Тест: трасса глаже (меньше изломов угла) на аналитическом канале;
+containment; детерминизм. Гейт: thalweg_render до/после. МОЖНО: thalweg.{h,cpp}, thalweg_test, thalweg_render,
+plot_thalweg.py, gates/. НЕЛЬЗЯ: CMake/JOURNEY/DECISIONS/ядро(cdt/dcel/predicates), коммит.

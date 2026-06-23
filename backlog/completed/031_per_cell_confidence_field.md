@@ -60,3 +60,7 @@
   размер грани), с источником. Тест: confidence монотонно падает с удалением от данных; детерминизм.
 - МОЖНО править: src/geomorph/confidence.{h,cpp}, tests/confidence_test.cpp, tools/confidence_gate.cpp,
   tools/plot_confidence.py, gates/. НЕЛЬЗЯ: CMakeLists/JOURNEY/DECISIONS, коммит.
+
+
+## ✅ Завершено (2026-06-23)
+Коммит ad39039. confidenceAt (гауссиана по расстоянию, Amante-Eakins). Отображение прозрачностью/штриховкой. Гейт gates/confidence_analytic.png.

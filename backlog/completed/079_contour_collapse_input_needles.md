@@ -35,3 +35,7 @@ Hobby 1999 *Practical Segment Intersection with Finite Precision Output*; Halper
 Новый модуль `src/preprocess/contour_collapse.{h,cpp}` (+ тест) — самостоятельный, на вход берёт
 вершины/констрейнты контура, отдаёт схлопнутые. НЕ трогать cdt/geomorph/main/viewer (интеграцию
 в пайплайн сделаю сам после проверки).
+
+
+## ✅ Завершено (2026-06-23)
+contour_collapse.{h,cpp}: схлопывание входных игл ≤1 клетки. Тесты contour_collapse_test.
