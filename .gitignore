@@ -40,3 +40,10 @@ __pycache__/
 # Local reference material (downloaded papers, copyright/size) — citations live in
 # docs/GEOMORPHOLOGY_METHODS.md, not the PDFs themselves
 /docs/refs/
+
+# Gate images = визуальная поверхность ревью, НЕ коммитим (большие бинарники, регенерятся из
+# tools/*_gate + plot_*.py). Класть в gates/, описывать в gates/*_GALLERY.md. .gitkeep отслеживается.
+# (34 старых гейта остались tracked из прежней конвенции — новые сюда не попадают.)
+/gates/*.png
+/gates/*.dat
+/gates/*_GALLERY.md
