@@ -6,6 +6,7 @@
 #include "cdt.h"
 #include "dcel.h"
 #include "geomorph/thalweg.h"
+#include "predicates.h"
 #include "seabed.h"
 #include "stage4.h"
 #include "test_harness.h"
@@ -182,6 +183,128 @@ LL_TEST(thalweg_paths_on_real_edges)
   }
   std::fprintf(stderr, "  containment: проверено сегментов=%d\n", checked);
   CHECK(checked > 0);
+}
+
+namespace
+{
+// Суммарный излом (turning angle, радианы) полилинии точек — мера дисперсности трассы (D8-зубцы).
+double totalTurning(const std::vector<Point> &pts)
+{
+  double s = 0.0;
+  for (std::size_t k = 1; k + 1 < pts.size(); ++k)
+  {
+    const double ax = static_cast<double>(pts[k].x - pts[k - 1].x);
+    const double ay = static_cast<double>(pts[k].y - pts[k - 1].y);
+    const double bx = static_cast<double>(pts[k + 1].x - pts[k].x);
+    const double by = static_cast<double>(pts[k + 1].y - pts[k].y);
+    const double na = std::hypot(ax, ay), nb = std::hypot(bx, by);
+    if (na < 1e-9 || nb < 1e-9)
+    {
+      continue;
+    }
+    const double c = std::max(-1.0, std::min(1.0, (ax * bx + ay * by) / (na * nb)));
+    s += std::acos(c);
+  }
+  return s;
+}
+double rawTurning(const std::vector<int> &vids, const std::vector<Point> &V)
+{
+  std::vector<Point> pts;
+  for (const int v : vids)
+  {
+    pts.push_back(V[static_cast<std::size_t>(v)]);
+  }
+  return totalTurning(pts);
+}
+} // namespace
+
+// 028b: face-based слоуплайн (Orlandini-Moretti 2014) глаже edge-following — суммарный излом трассы по
+// ВСЕЙ сети строго меньше, чем у дисперсной vertex-сети на аналитическом канале+банке.
+LL_TEST(thalweg_smooth_less_turning)
+{
+  const Stage4Mesh mesh = seabedMesh();
+  const std::vector<SurfacePath> net = traceNetworkPruned(mesh.tin, mesh.dcel, mesh.af);
+  const std::vector<SmoothPath> sm = smoothNetwork(mesh.tin, mesh.dcel, net);
+  const std::vector<Point> &V = mesh.tin.ct.mesh.vertices;
+  double rawSum = 0.0, smoothSum = 0.0;
+  for (const SurfacePath &p : net)
+  {
+    rawSum += rawTurning(p.vertices, V);
+  }
+  for (const SmoothPath &p : sm)
+  {
+    smoothSum += totalTurning(p.pts);
+  }
+  std::fprintf(stderr, "  гладкость: raw turning=%.2f рад, smooth=%.2f рад (−%.0f%%)\n", rawSum, smoothSum,
+               100.0 * (rawSum - smoothSum) / rawSum);
+  CHECK(sm.size() == net.size());
+  CHECK(smoothSum < rawSum);        // недисперсная трасса спрямляет зубцы
+  CHECK(smoothSum < 0.85 * rawSum); // и заметно — не на крохи
+}
+
+// Containment: КАЖДАЯ новая точка трассы (внутренняя, face≥0) строго внутри своей грани по ТОЧНОМУ orient2d
+// — для CCW-грани orient2d(ребро, точка) ≥ 0 на всех трёх рёбрах. Концы — оригинал-вершины (face может
+// относиться к смежной грани, проверяем только внутренние с валидной гранью).
+LL_TEST(thalweg_smooth_containment_orient2d)
+{
+  const Stage4Mesh mesh = seabedMesh();
+  const std::vector<SurfacePath> net = traceNetworkPruned(mesh.tin, mesh.dcel, mesh.af);
+  const std::vector<SmoothPath> sm = smoothNetwork(mesh.tin, mesh.dcel, net);
+  const Dcel &d = mesh.dcel;
+  int checked = 0;
+  for (const SmoothPath &p : sm)
+  {
+    REQUIRE(p.pts.size() == p.face.size());
+    for (std::size_t k = 1; k + 1 < p.pts.size(); ++k) // внутренние точки
+    {
+      const int f = p.face[k];
+      if (f < 0)
+      {
+        continue;
+      }
+      for (int e = 0; e < 3; ++e)
+      {
+        const int he = 3 * f + e;
+        const Point &a = d.vertices[static_cast<std::size_t>(d.halfEdges[static_cast<std::size_t>(he)].origin)];
+        const Point &b = d.vertices[static_cast<std::size_t>(halfEdgeDest(d, he))];
+        CHECK(orient2d(a, b, p.pts[k]) >= 0); // не снаружи грани (на ребре = 0 ок)
+      }
+      ++checked;
+    }
+  }
+  std::fprintf(stderr, "  containment: проверено новых точек=%d\n", checked);
+  CHECK(checked > 0);
+}
+
+// Оригиналы immutable: первая и последняя точка каждой гладкой трассы РАВНЫ исходным концам vertex-пути
+// (нулевое смещение координаты).
+LL_TEST(thalweg_smooth_endpoints_immutable)
+{
+  const Stage4Mesh mesh = seabedMesh();
+  const std::vector<SurfacePath> net = traceNetworkPruned(mesh.tin, mesh.dcel, mesh.af);
+  const std::vector<SmoothPath> sm = smoothNetwork(mesh.tin, mesh.dcel, net);
+  const std::vector<Point> &V = mesh.tin.ct.mesh.vertices;
+  for (std::size_t i = 0; i < net.size(); ++i)
+  {
+    REQUIRE(!sm[i].pts.empty());
+    CHECK(sm[i].pts.front() == V[static_cast<std::size_t>(net[i].vertices.front())]);
+    CHECK(sm[i].pts.back() == V[static_cast<std::size_t>(net[i].vertices.back())]);
+  }
+}
+
+// Determinism: два прогона smoothNetwork → байт-идентичные точки и грани.
+LL_TEST(thalweg_smooth_deterministic)
+{
+  const Stage4Mesh mesh = seabedMesh();
+  const std::vector<SurfacePath> net = traceNetworkPruned(mesh.tin, mesh.dcel, mesh.af);
+  const std::vector<SmoothPath> a = smoothNetwork(mesh.tin, mesh.dcel, net);
+  const std::vector<SmoothPath> b = smoothNetwork(mesh.tin, mesh.dcel, net);
+  REQUIRE(a.size() == b.size());
+  for (std::size_t i = 0; i < a.size(); ++i)
+  {
+    CHECK(a[i].pts == b[i].pts);
+    CHECK(a[i].face == b[i].face);
+  }
 }
 
 // vertexAccum: per-vertex накопление = макс по инцидентным граням (af.incident[v] → грань = he/3).

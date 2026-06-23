@@ -21,14 +21,15 @@ using namespace leadline;
 namespace
 {
 
-void printPaths(const std::vector<SurfacePath> &net, const Quantizer &quant, const std::vector<Point> &V)
+// Гладкие (недисперсные) трассы: face-марш слоуплайна поверх vertex-сети (Orlandini-Moretti). Печатает
+// мировые полилинии C/R — те же, что рисует plot_thalweg.py.
+void printPaths(const std::vector<SmoothPath> &net, const Quantizer &quant)
 {
-  for (const SurfacePath &p : net)
+  for (const SmoothPath &p : net)
   {
     std::printf("%c", p.isChannel ? 'C' : 'R');
-    for (const int vid : p.vertices)
+    for (const Point &pt : p.pts)
     {
-      const Point &pt = V[static_cast<std::size_t>(vid)];
       std::printf(" %.2f %.2f", quant.toWorldX(pt.x), quant.toWorldY(pt.y));
     }
     std::printf("\n");
@@ -41,6 +42,7 @@ int renderAnalytic()
   const TruthField truth = sampleSeabed(SeabedParams{}, spec);
   const Stage4Mesh mesh = buildStage4Mesh(truth);
   const std::vector<SurfacePath> net = traceNetworkPruned(mesh.tin, mesh.dcel, mesh.af);
+  const std::vector<SmoothPath> smooth = smoothNetwork(mesh.tin, mesh.dcel, net);
   std::fprintf(stderr, "  аналитика: raw=%zu pruned=%zu\n", traceNetwork(mesh.tin, mesh.dcel).size(), net.size());
 
   std::printf("GRID %d %d\n", truth.nx(), truth.ny());
@@ -51,7 +53,7 @@ int renderAnalytic()
       std::printf("%.2f %.2f %.4f\n", truth.worldX(i), truth.worldY(j), truth.at(i, j));
     }
   }
-  printPaths(net, mesh.quant, mesh.tin.ct.mesh.vertices);
+  printPaths(smooth, mesh.quant);
   return 0;
 }
 
@@ -111,10 +113,11 @@ int renderChart(const char *path)
   const Stage4Mesh mesh = meshFromChart(readChart(path));
   const WallField wf = buildWallField(mesh.dcel, mesh.tin);
   const std::vector<SurfacePath> net = traceNetworkPruned(mesh.tin, mesh.dcel, mesh.af);
+  const std::vector<SmoothPath> smooth = smoothNetwork(mesh.tin, mesh.dcel, net);
   std::fprintf(stderr, "  чарт %s: вершин=%zu raw=%zu pruned=%zu\n", path, mesh.tin.ct.mesh.vertices.size(),
                traceNetwork(mesh.tin, mesh.dcel).size(), net.size());
   printChartGrid(mesh, wf, 300, 300);
-  printPaths(net, mesh.quant, mesh.tin.ct.mesh.vertices);
+  printPaths(smooth, mesh.quant);
   return 0;
 }
 

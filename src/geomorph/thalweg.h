@@ -52,6 +52,25 @@ struct SurfacePath
 [[nodiscard]] std::vector<SurfacePath> traceNetworkPruned(const TinField &tin, const Dcel &dcel, const AnisoField &af,
                                                           int minCoreVertices = 3);
 
+// Гладкая (недисперсная) трасса слоуплайна: полилиния точек, каждая на ребре грани либо строго внутри неё.
+// Параллельна vertices исходного SurfacePath: face[k] — грань, в которой ведётся отрезок к pts[k] (для
+// containment-проверки exact orient2d).
+struct SmoothPath
+{
+  std::vector<Point> pts;
+  std::vector<int> face; // face.size() == pts.size(); face[k] — грань-контейнер точки pts[k]
+  bool isChannel = true;
+};
+
+// Face-based слоуплайн поверх vertex-пути: вместо прыжков вершина→вершина (дисперсные D8-зубцы) ведёт точку
+// ПО ГРАНЯМ в направлении истинного ската (faceFlowDirection), пересекая рёбра. Точку перехода через ребро
+// выбирает, минимизируя НАКОПЛЕННОЕ поперечное отклонение Σ|TD| от линии ската — недисперсная трассировка
+// D8-LTD (Orlandini & Moretti 2014, аналитический базис слоуплайнов в DEM; досье §6.2). Новые точки —
+// строго внутри граней / на рёбрах (snap-round на грид ≤1 клетки, exact orient2d containment); оригиналы
+// (концы-вершины пути) immutable. Детерминирован.
+[[nodiscard]] std::vector<SmoothPath> smoothNetwork(const TinField &tin, const Dcel &dcel,
+                                                    const std::vector<SurfacePath> &net);
+
 // Per-vertex накопление = макс по инцидентным граням (af.incident). Из flowAccumulate на ПРЯМОЙ поверхности
 // = drainage-area; на ИНВЕРТИРОВАННОЙ глубине = dispersal-area.
 [[nodiscard]] std::vector<double> vertexAccum(const FlowAccum &fa, const AnisoField &af);

@@ -1,10 +1,14 @@
 #include "geomorph/thalweg.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <vector>
 
 #include "geomorph/curvature.h"
+#include "geomorph/flow_direction.h"
+#include "predicates.h"
 
 namespace leadline
 {
@@ -186,7 +190,131 @@ SurfacePath trimToCore(const TraceView &tv, const SurfacePath &p)
   return out;
 }
 
+// --- Гладкая (недисперсная) трасса слоуплайна по граням, Orlandini-Moretti 2014 (досье §6.2) ----------
+
+// Полуребро a→b в DCEL (для грани-контейнера и соседа). -1, если нет.
+int halfEdgeOf(const Dcel &d, int a, int b)
+{
+  for (std::size_t h = 0; h < d.halfEdges.size(); ++h)
+  {
+    if (d.halfEdges[h].origin == a && halfEdgeDest(d, static_cast<int>(h)) == b)
+    {
+      return static_cast<int>(h);
+    }
+  }
+  return -1;
+}
+
+// Точка q НЕ снаружи грани f по ТОЧНОМУ orient2d: для CCW-грани orient2d(edge, q) ≥ 0 на всех трёх рёбрах
+// (на ребре = 0 допустимо). Используем для containment новых точек трассы (snap-round на грид ≤1 клетки).
+bool insideFace(const Dcel &d, int f, const Point &q)
+{
+  for (int k = 0; k < 3; ++k)
+  {
+    const int he = 3 * f + k;
+    const Point &a = d.vertices[static_cast<std::size_t>(d.halfEdges[static_cast<std::size_t>(he)].origin)];
+    const Point &b = d.vertices[static_cast<std::size_t>(halfEdgeDest(d, he))];
+    if (orient2d(a, b, q) < 0)
+    {
+      return false;
+    }
+  }
+  return true;
+}
+
+// Точка на ребре v→other в параметре t∈[0,1], снапнутая на грид.
+Point onEdge(const Point &v, const Point &other, double t)
+{
+  return Point{static_cast<std::int64_t>(std::lround(static_cast<double>(v.x) + t * (other.x - v.x))),
+               static_cast<std::int64_t>(std::lround(static_cast<double>(v.y) + t * (other.y - v.y)))};
+}
+
+// Контекст одного face-шага трассы: грань f, ребро входа v→other, предыдущая точка трассы prev.
+struct CutStep
+{
+  const TinField &tin;
+  const Dcel &d;
+  int f;
+  Point v;
+  Point other;
+  Point prev;
+};
+
+// Поперечное отклонение точки q от линии ската ff через prev: знаковый |TD| при |dir|=1 (Orlandini-Moretti).
+double signedTd(const Point &prev, const Point &q, const FaceFlow &ff)
+{
+  return static_cast<double>(q.x - prev.x) * ff.dirY - static_cast<double>(q.y - prev.y) * ff.dirX;
+}
+
+// Недисперсный кандидат на входящем ребре v→other грани f: позиция t∈(0,1), минимизирующая накопленное
+// поперечное отклонение |carry + TD(prev→q)| от линии ската грани (Orlandini-Moretti TD, досье §6.2).
+// carry компенсирует снос предыдущих шагов — трасса возвращается к скату (D8-LTD). Точка строго внутри f.
+Point slopeCut(const CutStep &s, double &carry)
+{
+  const FaceFlow ff = faceFlowDirection(s.tin, s.f);
+  if (ff.isFlat)
+  {
+    return onEdge(s.v, s.other, 0.5);
+  }
+  double bestT = 0.5;
+  double bestCost = 1e300;
+  for (int i = 1; i <= 7; ++i) // t∈(0,1) открыто: точка СТРОГО на ребре, не в вершине-узле (без дублей)
+  {
+    const double t = static_cast<double>(i) / 8.0;
+    const Point q = onEdge(s.v, s.other, t);
+    if (insideFace(s.d, s.f, q) && std::fabs(carry + signedTd(s.prev, q, ff)) < bestCost)
+    {
+      bestCost = std::fabs(carry + signedTd(s.prev, q, ff));
+      bestT = t;
+    }
+  }
+  const Point q = onEdge(s.v, s.other, bestT);
+  carry += signedTd(s.prev, q, ff);
+  return q;
+}
+
+// Гладкая трасса одного vertex-пути: концы (седло/экстремум) immutable, КАЖДАЯ внутренняя вершина заменена
+// точкой на входящем ребре, сдвинутой вдоль ската грани — угол при вершине срезан (недисперсно). Точки
+// строго внутри грани по orient2d.
+SmoothPath smoothOne(const TinField &tin, const Dcel &d, const SurfacePath &p)
+{
+  SmoothPath out;
+  out.isChannel = p.isChannel;
+  const std::vector<Point> &V = tin.ct.mesh.vertices;
+  const int n = static_cast<int>(p.vertices.size());
+  const auto vp = [&](int k) -> const Point &
+  { return V[static_cast<std::size_t>(p.vertices[static_cast<std::size_t>(k)])]; };
+  out.pts.push_back(vp(0)); // оригинал-старт
+  out.face.push_back(n >= 2 ? halfEdgeOf(d, p.vertices[0], p.vertices[1]) / 3 : -1);
+  double carry = 0.0;
+  for (int k = 1; k + 1 < n; ++k) // только внутренние: концы immutable
+  {
+    const int he = halfEdgeOf(d, p.vertices[static_cast<std::size_t>(k - 1)], p.vertices[static_cast<std::size_t>(k)]);
+    const int f = he < 0 ? -1 : he / 3;
+    const Point q = f < 0 ? vp(k) : slopeCut(CutStep{tin, d, f, vp(k), vp(k - 1), out.pts.back()}, carry);
+    out.pts.push_back(q);
+    out.face.push_back(f);
+  }
+  out.pts.push_back(vp(n - 1)); // оригинал-конец
+  out.face.push_back(
+      n >= 2
+          ? halfEdgeOf(d, p.vertices[static_cast<std::size_t>(n - 2)], p.vertices[static_cast<std::size_t>(n - 1)]) / 3
+          : -1);
+  return out;
+}
+
 } // namespace
+
+std::vector<SmoothPath> smoothNetwork(const TinField &tin, const Dcel &dcel, const std::vector<SurfacePath> &net)
+{
+  std::vector<SmoothPath> out;
+  out.reserve(net.size());
+  for (const SurfacePath &p : net)
+  {
+    out.push_back(smoothOne(tin, dcel, p));
+  }
+  return out;
+}
 
 std::vector<CriticalPoint> classifyCritical(const TinField &tin, const Dcel &dcel)
 {
