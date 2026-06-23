@@ -47,3 +47,7 @@ single-scale (на аналитике с банкой — пик membership на
 membership_gate.cpp (стаб, в CMake): membership-поле на аналитике. Скептик 2-3 точки. Любой исход — результат
 (если не лучше single-scale — честно). МОЖНО: src/geomorph/curvature.{h,cpp}, tests/curvature_test.cpp,
 tools/membership_gate.cpp, tools/plot_membership.py, gates/. НЕЛЬЗЯ: CMake/JOURNEY/DECISIONS/ядро, коммит.
+
+
+## ✅ Завершено (2026-06-23)
+bankMembershipAt — multiscale fuzzy (k-ring 1/2/3, Wood 1996/Fisher-Wood-Cheng 2004). Локализует лучше single-scale (348 vs 413м), но не изолирует (плечи горят) — уточнение к 042. Гейт 062_membership_multiscale.

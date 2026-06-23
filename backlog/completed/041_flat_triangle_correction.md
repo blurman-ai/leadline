@@ -115,3 +115,7 @@ constrained-рёбра не флипнуты; оригиналы (вершины
 (стаб, в CMake): поверхность до/после (ложные террасы исчезают). Скептик 2-3 грани руками.
 МОЖНО: src/geomorph/flat_correct.{h,cpp}, tests/flat_correct_test.cpp, tools/flat_gate.cpp, tools/plot_flat.py,
 gates/. НЕЛЬЗЯ: CMake/JOURNEY/DECISIONS/ядро(cdt/dcel/predicates), коммит. Источник Ware 1998 — формула, не код.
+
+
+## ✅ Завершено (2026-06-23)
+flat_correct edge-swap Ware 1998 (data-dependent, не Делоне). Плоские ENC 22-55%, убрано −9..21%. Остаток — карманы под Steiner (040). 8 тестов, гейт 041_flat_correct.

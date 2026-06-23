@@ -47,3 +47,7 @@
 ложных банок падает; детерминизм. Гейт bank_render до/после (меньше ложных куполов). Скептик 2-3 грани.
 МОЖНО: src/geomorph/bank_pit.{h,cpp}, tests/bank_pit_test.cpp, tools/bank_render.cpp, gates/. НЕЛЬЗЯ: CMake/
 JOURNEY/DECISIONS/ядро, коммит.
+
+
+## ✅ Завершено (2026-06-23)
+Верифицирован (фикс уже был, 9a04edb): kLocalRadius=3·maxEdge граница локальности. Ложных банок −52% (298→142/тайл, 100 ENC). Гейт bank_local_cap_067.
