@@ -62,6 +62,7 @@ add_library(leadline_core
   src/interpolate/local_quad.cpp
   src/interpolate/coons.cpp
   src/interpolate/refine.cpp
+  src/interpolate/ddt.cpp
   src/validate/error_metrics.cpp
   src/geomorph/confidence.cpp
   src/geomorph/curvature.cpp
@@ -165,6 +166,14 @@ target_link_libraries(sliver_harm PRIVATE leadline_core)
 add_executable(flat_gate tools/flat_gate.cpp)
 target_link_libraries(flat_gate PRIVATE leadline_core)
 
+# --- gate: ddt_gate (084 DDT ABN swap) — TIN до/после разворота диагоналей вдоль фич ---
+add_executable(ddt_gate tools/ddt_gate.cpp)
+target_link_libraries(ddt_gate PRIVATE leadline_core)
+
+# --- harness: ddt_truth (084) — RMSE vs truth + морфо-адекватность, свип факторов ---
+add_executable(ddt_truth tools/ddt_truth.cpp)
+target_link_libraries(ddt_truth PRIVATE leadline_core)
+
 # --- gate: membership_gate (вторичная волна) ---
 add_executable(membership_gate tools/membership_gate.cpp)
 target_link_libraries(membership_gate PRIVATE leadline_core)
@@ -220,6 +229,7 @@ add_executable(leadline_tests
   tests/thalweg_test.cpp
   tests/carve_test.cpp
   tests/flat_correct_test.cpp
+  tests/ddt_test.cpp
   tests/sliver_test.cpp
   tests/error_metrics_test.cpp
   tests/confidence_test.cpp
