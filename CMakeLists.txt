@@ -44,6 +44,7 @@ add_library(leadline_core
   src/dcel.cpp
   src/tin_field.cpp
   src/contour_tin.cpp
+  src/densify.cpp
   src/stage4.cpp
   src/export/viewer_data.cpp
   src/export/vtk_export.cpp
@@ -176,6 +177,7 @@ add_executable(leadline_tests
   tests/wall_depth_test.cpp
   tests/tin_field_test.cpp
   tests/contour_tin_test.cpp
+  tests/densify_test.cpp
   tests/stage3_bracket_test.cpp
   tests/sample_test.cpp
   tests/slope_test.cpp
