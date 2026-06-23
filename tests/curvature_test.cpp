@@ -54,6 +54,13 @@ double kcAt(const Mesh &m, double wx, double wy)
   return (f < 0) ? 0.0 : planCurvatureAt(m.tin, m.dcel, m.af, f, q);
 }
 
+double mAt(const Mesh &m, double wx, double wy)
+{
+  const Point q = m.quant.toGrid(wx, wy);
+  const int f = locateFace(m.dcel, q, 0);
+  return (f < 0) ? 0.0 : bankMembershipAt(m.tin, m.dcel, m.af, f, q);
+}
+
 } // namespace
 
 // Знаковая plan-кривизна различает то, что structure tensor путает: канал (kc<0) vs банка/гребень
@@ -109,10 +116,57 @@ LL_TEST(bank_membership_singlescale_does_not_localize)
   CHECK(kcAt(m, p.bankX, p.bankY) > 0.0); // банка локально положительна (детектор у банки срабатывает)
 }
 
+// Мульти-масштабная fuzzy-membership локализует банку ТОЧНЕЕ single-scale. На той же сетке считаем
+// взвешенный центроид: вес = membership (multiscale) vs вес = [kc>thresh] (single-scale). Центроид
+// multiscale ближе к банке (300,660) — устойчивая по масштабам выпуклость отсеивает плечи канала,
+// где kc силён лишь на одном масштабе. Источники: Fisher-Wood-Cheng 2004, Wood 1996 (curvature.h).
+LL_TEST(bank_membership_multiscale_localizes_better)
+{
+  const SeabedParams p;
+  const Mesh m = analyticMesh();
+
+  double sxM = 0.0, syM = 0.0, wM = 0.0; // multiscale: центроид, взвешенный membership'ом
+  double sxS = 0.0, syS = 0.0;
+  int nS = 0; // single-scale: центроид по kc>thresh (как в провальном тесте)
+  const double thresh = 1.0;
+  for (int j = 1; j < 50; ++j)
+  {
+    for (int i = 1; i < 50; ++i)
+    {
+      const double x = 20.0 * i;
+      const double y = 20.0 * j;
+      const double mu = mAt(m, x, y);
+      sxM += mu * x;
+      syM += mu * y;
+      wM += mu;
+      if (kcAt(m, x, y) > thresh)
+      {
+        sxS += x;
+        syS += y;
+        ++nS;
+      }
+    }
+  }
+  const double cxM = sxM / wM;
+  const double cyM = syM / wM;
+  const double cxS = sxS / nS;
+  const double cyS = syS / nS;
+  const double dM = std::hypot(cxM - p.bankX, cyM - p.bankY);
+  const double dS = std::hypot(cxS - p.bankX, cyS - p.bankY);
+  std::fprintf(stderr, "  multiscale центроид=(%.0f,%.0f) d=%.0fм | single центроид=(%.0f,%.0f) d=%.0fм\n", cxM, cyM,
+               dM, cxS, cyS, dS);
+  std::fprintf(stderr, "  membership: банка(300,660)=%.2f плечо-канала(520,400)=%.2f склон(120,120)=%.2f\n",
+               mAt(m, p.bankX, p.bankY), mAt(m, 520.0, 400.0), mAt(m, 120.0, 120.0));
+  CHECK(dM < dS);                                         // multiscale центроид ближе к банке
+  CHECK(mAt(m, p.bankX, p.bankY) > 0.5);                  // на банке высокая принадлежность
+  CHECK(mAt(m, 120.0, 120.0) < mAt(m, p.bankX, p.bankY)); // на фоновом склоне ниже, чем на банке
+}
+
 // Детерминизм.
 LL_TEST(curvature_is_deterministic)
 {
   const SeabedParams p;
   const Mesh m = analyticMesh();
   CHECK(kcAt(m, p.bankX, p.bankY) == kcAt(m, p.bankX, p.bankY));
+  CHECK(mAt(m, p.bankX, p.bankY) == mAt(m, p.bankX, p.bankY));
 }
