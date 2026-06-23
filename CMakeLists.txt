@@ -60,6 +60,8 @@ add_library(leadline_core
   src/interpolate/powell_sabin.cpp
   src/interpolate/nielson.cpp
   src/interpolate/local_quad.cpp
+  src/interpolate/coons.cpp
+  src/interpolate/refine.cpp
   src/validate/error_metrics.cpp
   src/geomorph/confidence.cpp
   src/geomorph/curvature.cpp
@@ -167,6 +169,18 @@ target_link_libraries(flat_gate PRIVATE leadline_core)
 add_executable(membership_gate tools/membership_gate.cpp)
 target_link_libraries(membership_gate PRIVATE leadline_core)
 
+# --- gate: refine_gate (финал stage4) ---
+add_executable(refine_gate tools/refine_gate.cpp)
+target_link_libraries(refine_gate PRIVATE leadline_core)
+
+# --- gate: coons_gate (финал stage4) ---
+add_executable(coons_gate tools/coons_gate.cpp)
+target_link_libraries(coons_gate PRIVATE leadline_core)
+
+# --- gate: dome_gate (финал stage4) ---
+add_executable(dome_gate tools/dome_gate.cpp)
+target_link_libraries(dome_gate PRIVATE leadline_core)
+
 # --- tests ----------------------------------------------------------------
 enable_testing()
 add_executable(leadline_tests
@@ -189,6 +203,8 @@ add_executable(leadline_tests
   tests/densify_test.cpp
   tests/stage3_bracket_test.cpp
   tests/sample_test.cpp
+  tests/coons_test.cpp
+  tests/refine_test.cpp
   tests/slope_test.cpp
   tests/flow_direction_test.cpp
   tests/flow_accum_test.cpp

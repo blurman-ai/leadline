@@ -72,3 +72,14 @@ Coons-патч интерполирует СВОЮ границу, но это *
   калибровать по held-out DTM.
 - Triangular-Coons формулу **сверить по тексту** PLOS One перед реализацией (стоп-флаг §13.16).
 - TIN-only; новые вершины строго внутри грани / на constrained-ребре; bracket; per-commit лимиты.
+
+## План (2026-06-23, агент 043 — СПАЙК)
+Гипотеза: Coons/transfinite-patch поверхность между контурами точнее P1 (наив). СПАЙК — проверить и честно
+зафиксировать (любой исход результат). Новый src/interpolate/coons.{h,cpp} (стаб готов, в CMake): реализуй
+bilinear Coons patch на грани/между контур-сегментами (Coons 1967 / классика CAGD), сравни RMSE vs P1 vs
+truth на аналитике (как headline_gate). Сначала ОЦЕНИ существующие методы (clough_tocher, powell_sabin) —
+возможно Coons не нужен (CT уже C1). Тест: Coons линейно-точен (на плоскости = P1), originals exact,
+детерминизм. Гейт tools/coons_gate.cpp (стаб, в CMake): truth/P1/Coons + RMSE. Скептик 2-3 точки. ЧЕСТНО:
+если Coons не бьёт P1/CT — зафиксируй негатив (как 030/043 ожидает). МОЖНО: src/interpolate/coons.{h,cpp},
+tests/coons_test.cpp, tools/coons_gate.cpp, tools/plot_coons.py, gates/. НЕЛЬЗЯ: CMake/JOURNEY/DECISIONS/
+ядро, refine.* (040), коммит. Источник Coons 1967.

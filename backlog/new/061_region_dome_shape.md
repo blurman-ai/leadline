@@ -44,3 +44,15 @@
 - 059 A2 (медиальная ось/circumradius), B4 (видимость — фильтр законных вершин).
 - 055 (tension/bracket — контроль выхода за пределы), 057 (само-тест складок — приёмка гладкости).
 - Fisher-Wood-Cheng 2004 (membership области), Thibault-Gold 2000 (скелет-высоты).
+
+## План (2026-06-23, агент 061)
+Сначала ОЦЕНИ src/geomorph/bank_pit.{h,cpp} (per-грань купола bankDomeAt — точечные бугорки, ограничение из
+042 C/D) + contour_loop.{h,cpp} (петли, pointInLoop). ОТКРЫТО: банка как СВЯЗНАЯ форма-купол над ОБЛАСТЬЮ
+замкнутого контура (а не точечные per-грань бугры). Реализуй region-lift: над регионом внутри замкнутой
+петли поднять поверхность куполом (радиальный профиль от центра петли к контуру, амплитуда — shoal-bias из
+042), гладко затухающим к границе. Используй contour_loop (pointInLoop) для региона. Тест: купол СВЯЗНЫЙ над
+регионом (не точечный), амплитуда=shoal-bias, гладко к 0 на контуре, оригиналы exact, bracket, детерминизм.
+Гейт tools/dome_gate.cpp (стаб, в CMake) или bank_render: связный купол vs точечные. Скептик 2-3 точки.
+МОЖНО: src/geomorph/bank_pit.{h,cpp}, src/geomorph/contour_loop.{h,cpp}, tests/bank_pit_test.cpp,
+tests/contour_loop_test.cpp, tools/dome_gate.cpp, tools/plot_dome.py, gates/. НЕЛЬЗЯ: CMake/JOURNEY/DECISIONS/
+ядро, curvature.* (062), коммит.
