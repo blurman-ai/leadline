@@ -66,3 +66,7 @@ bracket. → **PS (квадратика, меньше звона) оправда
 
 - Формулы внутренних C1-условий брать из публикации/учебника, не выводить «на глаз» (первая попытка
   усреднением провалила C1 — задокументировано). TIN-only; bracket; originals-exact; per-commit лимиты.
+
+
+## ✅ Завершено (ранее)
+Powell-Sabin C1 квадратичный макроэлемент (6-split) реализован: powellSabinAt + powellSabinGradAt (аналитический градиент для проверки C1). Тесты powell_sabin_test (linear precision, interpolates vertices, edge crease vs naive). В наборе surface-методов.

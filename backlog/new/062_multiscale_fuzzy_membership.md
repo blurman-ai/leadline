@@ -35,3 +35,15 @@
 - 042 C/D (region-lift): здесь — УТОЧНЁННЫЙ детектор; пока локализация по уликам (плоский артефакт + видимый
   соундинг B4). 061 (форма купола) — независимо.
 - JOURNEY 29 (почему single-scale мало).
+
+## План (2026-06-23, агент 062)
+Сначала ОЦЕНИ src/geomorph/curvature.{h,cpp} + curvature_test (есть тест bank_membership_singlescale_does_
+not_localize — single-scale не локализует банку). ОТКРЫТО: multiscale fuzzy membership — банка/гребень как
+нечёткая принадлежность по НЕСКОЛЬКИМ масштабам кривизны (агрегировать знак/величину κ на разных радиусах
+сглаживания), чтобы локализовать там, где single-scale размазывает. Реализуй в curvature.{h,cpp} (или
+рядом), с публичным источником (multiscale curvature / fuzzy landform classification — Wood 1996 / Fisher-
+Wood-Cheng 2004 fuzzy membership; найди и процитируй). Тест: multiscale membership локализует банку точнее
+single-scale (на аналитике с банкой — пик membership на банке, низкая вне); детерминизм. Гейт tools/
+membership_gate.cpp (стаб, в CMake): membership-поле на аналитике. Скептик 2-3 точки. Любой исход — результат
+(если не лучше single-scale — честно). МОЖНО: src/geomorph/curvature.{h,cpp}, tests/curvature_test.cpp,
+tools/membership_gate.cpp, tools/plot_membership.py, gates/. НЕЛЬЗЯ: CMake/JOURNEY/DECISIONS/ядро, коммит.
