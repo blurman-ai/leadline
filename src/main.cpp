@@ -16,6 +16,7 @@
 #include "chart.h"
 #include "contour_tin.h"
 #include "dcel.h"
+#include "debug/insert_probe_sink.h"
 #include "densify.h"
 #include "export/probe_json.h"
 #include "export/viewer_json.h"
@@ -24,6 +25,7 @@
 #include "geomorph/sliver.h"
 #include "interpolate/aniso_estimator.h"
 #include "interpolate/ddt.h"
+#include "interpolate/refine.h"
 #include "interpolate/sample.h"
 #include "point.h"
 #include "preprocess/contour_collapse.h"
@@ -351,6 +353,20 @@ int cmdVtkExport(int argc, char **argv)
   return 0;
 }
 
+// 040/085: прогнать реальные операторы-вставщики Steiner-точек через хук ProbeInsertSink — каждый
+// рисует СВОИ вставленные точки своим слоем. Оператор про probe не знает (вся инструментация — в
+// выборе sink, ноль копипаста). Сейчас одна фаза (refine, 040); carve/sliver добавляются так же —
+// строкой создания sink + вызовом оператора, без правок операторов.
+void upscalePhasesToProbe(const Stage4Mesh &mesh, leadline::SceneProbe &probe)
+{
+  const leadline::StageScope stage = probe.stage("geomorph");
+  leadline::CdtInput in = leadline::cdtInputFromChart(mesh.chart);
+  leadline::ProbeInsertSink sink(in, mesh.quant, probe, "апскейл/рефайн (Steiner)", "#ff8a3d");
+  leadline::RefineParams rp;
+  rp.maxMeanEdge = 20000.0; // порог «крупной» грани снижен для отладочного показа densification (040)
+  (void)leadline::refine(mesh.tin, rp, sink);
+}
+
 int cmdViewerExport(int argc, char **argv)
 {
   if (argc < 3)
@@ -364,6 +380,7 @@ int cmdViewerExport(int argc, char **argv)
   {
     const Stage4Mesh mesh = buildDisplayMesh(truth);
     leadline::SceneProbe probe; // 085: пайплайн рисует ВСЮ сцену (поверхность+карта+отладка) -> probe_scene.js
+    upscalePhasesToProbe(mesh, probe); // 040/085: реальные вставщики точек через хук -> слои апскейла
     const leadline::ViewerData data = leadline::buildViewerData(mesh, truth, {4, 3, "поверхность", true}, probe);
     const Stage4Mesh ddt = buildDdtMesh(mesh);
     (void)leadline::buildViewerData(ddt, truth, {4, 3, "DDT", false}, probe); // вторая поверхность, без дублей карты

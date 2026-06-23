@@ -36,6 +36,7 @@ add_library(leadline_core
   src/seabed.cpp
   src/truth_field.cpp
   src/contour_extract.cpp
+  src/contour_generalize.cpp
   src/sounding_sample.cpp
   src/chart.cpp
   src/cdt.cpp
@@ -252,6 +253,7 @@ add_executable(leadline_tests
   tests/vtk_export_test.cpp
   tests/viewer_json_test.cpp
   tests/probe_test.cpp
+  tests/upscale_test.cpp
 )
 target_include_directories(leadline_tests PRIVATE tests)
 target_compile_definitions(leadline_tests PRIVATE LEADLINE_FIXTURES_DIR="${CMAKE_SOURCE_DIR}/tests/fixtures")

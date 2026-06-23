@@ -63,9 +63,11 @@ bool inBracket(const TinField &tin, int face, double z)
   return z >= std::min({d[0], d[1], d[2]}) && z <= std::max({d[0], d[1], d[2]});
 }
 
-// Один проход: для каждой грани-кандидата центроид строго внутри и не дубликат — добавить как
-// Steiner-узел (координата, барицентрическая глубина) в io; обновить счётчики. Возврат: добавлено.
-int collectPass(const TinField &cur, const RefineParams &params, std::set<Key> &taken, CdtInput &io, RefineStats &stats)
+// Один проход: для каждой грани-кандидата ВЫЧИСЛЯЕМ центроид и барицентрическую глубину, проверяем
+// «строго внутри и не дубликат», и ВСТАВЛЯЕМ через sink (хук решает: в набор / ещё и в probe).
+// Вычисление и вставка разделены: оператор не знает, что делает sink. Возврат: добавлено за проход.
+int collectPass(const TinField &cur, const RefineParams &params, std::set<Key> &taken, InsertSink &sink,
+                RefineStats &stats)
 {
   int added = 0;
   const int nf = static_cast<int>(cur.ct.mesh.triangles.size());
@@ -84,9 +86,7 @@ int collectPass(const TinField &cur, const RefineParams &params, std::set<Key> &
     taken.insert({c.x, c.y});
     const double z = baryDepth(cur, f, c);
     stats.bracketViolations += inBracket(cur, f, z) ? 0 : 1;
-    io.nodes.push_back(c);
-    io.depth.push_back(z);
-    io.wallNode.push_back(false);
+    sink.insert(c, z); // вставка через хук
     ++stats.inserted;
     ++added;
   }
@@ -103,30 +103,44 @@ std::set<Key> nodeKeys(const std::vector<Point> &nodes)
   return taken;
 }
 
+// Ядро уплотнения: проходы вставки центроидов через sink, пересборка TIN между проходами.
+// Возвращает уплотнённый TIN. sink.io() по ходу пополняется Steiner-узлами.
+TinField refineCore(const TinField &tin, const RefineParams &params, InsertSink &sink, RefineStats &stats)
+{
+  stats.flatBefore = flatFaceCount(tin);
+  std::set<Key> taken = nodeKeys(sink.io().nodes);
+  TinField cur = tin;
+  const int iters = std::max(1, params.maxIterations);
+  for (int it = 0; it < iters; ++it)
+  {
+    if (collectPass(cur, params, taken, sink, stats) == 0)
+    {
+      break;
+    }
+    const ConstrainedTriangulation ct = delaunayConstrained(sink.io().nodes, sink.io().constraints);
+    cur = buildTinField(ct, sink.io().depth);
+    ++stats.iterations;
+  }
+  stats.flatAfter = flatFaceCount(cur);
+  return cur;
+}
+
 } // namespace
 
 RefineResult refine(const TinField &tin, const CdtInput &in, const RefineParams &params)
 {
   RefineResult res;
   res.input = in;
-  res.stats.flatBefore = flatFaceCount(tin);
-  std::set<Key> taken = nodeKeys(in.nodes);
-  TinField cur = tin;
-  const int iters = std::max(1, params.maxIterations);
-  for (int it = 0; it < iters; ++it)
-  {
-    const int added = collectPass(cur, params, taken, res.input, res.stats);
-    if (added == 0)
-    {
-      break;
-    }
-    const ConstrainedTriangulation ct = delaunayConstrained(res.input.nodes, res.input.constraints);
-    cur = buildTinField(ct, res.input.depth);
-    ++res.stats.iterations;
-  }
-  res.tin = cur;
-  res.stats.flatAfter = flatFaceCount(cur);
+  InputSink sink(res.input); // дефолтный хук: только в набор узлов (без probe)
+  res.tin = refineCore(tin, params, sink, res.stats);
   return res;
+}
+
+RefineStats refine(const TinField &tin, const RefineParams &params, InsertSink &sink)
+{
+  RefineStats stats;
+  refineCore(tin, params, sink, stats);
+  return stats;
 }
 
 } // namespace leadline

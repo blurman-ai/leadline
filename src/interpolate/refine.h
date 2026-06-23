@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "cdt_input.h"
+#include "insert_sink.h"
 #include "tin_field.h"
 
 namespace leadline
@@ -58,5 +59,10 @@ struct RefineResult
 // Уплотнить TIN. in.nodes/in.depth должны быть выровнены с tin по индексам (как из cdtInputFromChart
 // → delaunayConstrained → buildTinField). Возвращает пересобранный TIN. Детерминирован.
 [[nodiscard]] RefineResult refine(const TinField &tin, const CdtInput &in, const RefineParams &params);
+
+// Хук-вариант (085): вычисление Steiner-точек отделено от вставки — каждая вершина идёт через sink
+// (он решает: только в набор узлов или ещё и в probe). sink.io() должен быть инициализирован базовым
+// входом (узлы/глубина/constraints); после возврата io() содержит уплотнённый вход. Возвращает stats.
+RefineStats refine(const TinField &tin, const RefineParams &params, InsertSink &sink);
 
 } // namespace leadline
