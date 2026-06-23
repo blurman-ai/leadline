@@ -164,7 +164,7 @@ LL_TEST(probe_geomorph_consumer_layers)
   CHECK(!d.surface.empty());
   const DebugScene &sc = sp.scene();
 
-  CHECK(hasLayer(sc, "геоморф-отладка/вставленные точки", Kind::Points));
+  CHECK(hasLayer(sc, "апскейл/сглаживание", Kind::Points));
   CHECK(hasLayer(sc, "геоморф-отладка/TIN-сетка", Kind::Line));
   CHECK(hasLayer(sc, "карта/контуры", Kind::Line));
   CHECK(hasLayer(sc, "карта/соундинги", Kind::Points));
@@ -180,7 +180,7 @@ LL_TEST(probe_geomorph_consumer_layers)
   // Стадии-источники: вставленные точки = geomorph, карта = ingest, рёбра = cdt (срез по стадии).
   for (const Primitive &p : sc.prims)
   {
-    if (p.layer == "геоморф-отладка/вставленные точки")
+    if (p.layer == "апскейл/сглаживание")
     {
       CHECK(p.stage == "geomorph");
     }
@@ -208,7 +208,7 @@ LL_TEST(probe_json_export_deterministic)
 
   for (const char *key :
        {"LEADLINE_PROBE", "\"bbox\"", "\"stages\"", "\"landmarks\"", "\"layers\"", "\"surfaces\"", "\"z_geomorph\"",
-        "геоморф-отладка/вставленные точки", "\"kind\":\"points\"", "\"kind\":\"line\""})
+        "апскейл/сглаживание", "\"kind\":\"points\"", "\"kind\":\"line\""})
   {
     CHECK(a.find(key) != std::string::npos);
   }

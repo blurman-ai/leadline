@@ -132,7 +132,9 @@ function buildLayer(ly) {
 }
 
 // default-видимость: карта (контуры/стены) — да; отладка/сетки/truth/соундинги — нет.
-function defaultOn(ly) { return ly.name === 'карта/контуры' || ly.name === 'карта/стены'; }
+function defaultOn(ly) {
+  return ly.name.startsWith('апскейл/') || ly.name === 'карта/контуры' || ly.name === 'карта/стены';
+}
 const groups = [];
 for (const ly of (P.layers || [])) {
   const slash = ly.name.indexOf('/');

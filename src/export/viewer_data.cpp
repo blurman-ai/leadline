@@ -18,6 +18,7 @@ namespace
 {
 
 constexpr double kPi = 3.14159265358979323846;
+constexpr double kUpscaleEps = 0.01; // порог «апскейл сдвинул точку относительно наива» (метры)
 
 struct RefineCtx
 {
@@ -91,7 +92,11 @@ void appendFace(const RefineCtx &c, int f, ViewerData &data)
                                           nodeWorld(c.mesh.quant, v[static_cast<std::size_t>(t.c)])};
   const int k = c.k;
   std::vector<int> id(static_cast<std::size_t>((k + 1) * (k + 1)), -1);
-  std::vector<Vec3> inserted; // не-угловые под-точки рефайна (геоморф-поверхность) — для probe (085)
+  // Точки, которые АПСКЕЙЛ добавил поверх наива: под-точки рефайна, где z отклонился от наив-P1.
+  // Раздельно по операции: сглаживание (Clough-Tocher) и тальвег (прогиб к deep-якорю). Точки на
+  // контурах/в плоскости (z==наив) не показываем — апскейл там ничего не вставил.
+  std::vector<Vec3> smooth;
+  std::vector<Vec3> thalweg;
   for (int i = 0; i <= k; ++i)
   {
     for (int j = 0; j <= k - i; ++j)
@@ -100,18 +105,30 @@ void appendFace(const RefineCtx &c, int f, ViewerData &data)
       const double l1 = static_cast<double>(i) / k;
       const double l2 = static_cast<double>(j) / k;
       const ViewerVertex v = latticeVertex(c, f, corner, {1.0 - l1 - l2, l1, l2});
-      // СТРОГО внутренние узлы решётки: точки на рёбрах грани лежат на рёбрах CDT (в т.ч. на
-      // контурах, где глубина фиксирована и геоморф ничего не вставляет) — их не показываем.
-      if (i > 0 && j > 0 && i + j < k)
+      if (i > 0 && j > 0 && i + j < k) // строго внутренние узлы (углы/рёбра = наив-узлы/контуры)
       {
-        inserted.push_back({v.x, v.y, v.zGeo});
+        if (std::abs(v.zGeo - v.zNaive) > kUpscaleEps)
+        {
+          smooth.push_back({v.x, v.y, v.zGeo});
+        }
+        if (std::abs(v.zThal - v.zNaive) > kUpscaleEps)
+        {
+          thalweg.push_back({v.x, v.y, v.zThal});
+        }
       }
       data.surface.push_back(v);
     }
   }
-  if (c.emitDebug && !inserted.empty())
+  if (c.emitDebug)
   {
-    c.probe.addPoints(inserted, Attr{"геоморф-отладка/вставленные точки", "#ffd24a", 3, ""});
+    if (!smooth.empty())
+    {
+      c.probe.addPoints(smooth, Attr{"апскейл/сглаживание", "#ffd24a", 3, ""});
+    }
+    if (!thalweg.empty())
+    {
+      c.probe.addPoints(thalweg, Attr{"апскейл/тальвег", "#3ad0ff", 3, ""});
+    }
   }
   const std::size_t before = data.tris.size();
   emitSubTris(k, id, data);
