@@ -66,10 +66,29 @@ bool inBracket(const TinField &tin, int face, double z)
 // Один проход: для каждой грани-кандидата ВЫЧИСЛЯЕМ центроид и барицентрическую глубину, проверяем
 // «строго внутри и не дубликат», и ВСТАВЛЯЕМ через sink (хук решает: в набор / ещё и в probe).
 // Вычисление и вставка разделены: оператор не знает, что делает sink. Возврат: добавлено за проход.
-int collectPass(const TinField &cur, const RefineParams &params, std::set<Key> &taken, InsertSink &sink,
-                RefineStats &stats)
+// Принять центроид грани f как вставку через sink (если строго внутри и не дубликат). Возврат: принято.
+bool acceptCentroid(const TinField &cur, int f, std::set<Key> &taken, InsertSink &sink, RefineStats &stats)
 {
-  int added = 0;
+  const Point c = centroid(cur.ct.mesh, f);
+  if (!strictlyInside(cur.ct.mesh, f, c) || taken.count({c.x, c.y}) != 0)
+  {
+    ++stats.rejected;
+    return false;
+  }
+  taken.insert({c.x, c.y});
+  const double z = baryDepth(cur, f, c);
+  stats.bracketViolations += inBracket(cur, f, z) ? 0 : 1;
+  sink.insert(c, z); // вставка через хук
+  ++stats.inserted;
+  return true;
+}
+
+// Жадно: вставить центроид ЕДИНСТВЕННОЙ самой крупной грани-кандидата (за проход — одна точка).
+int collectWorst(const TinField &cur, const RefineParams &params, std::set<Key> &taken, InsertSink &sink,
+                 RefineStats &stats)
+{
+  int best = -1;
+  double bestEdge = 0.0;
   const int nf = static_cast<int>(cur.ct.mesh.triangles.size());
   for (int f = 0; f < nf; ++f)
   {
@@ -77,18 +96,31 @@ int collectPass(const TinField &cur, const RefineParams &params, std::set<Key> &
     {
       continue;
     }
-    const Point c = centroid(cur.ct.mesh, f);
-    if (!strictlyInside(cur.ct.mesh, f, c) || taken.count({c.x, c.y}) != 0)
+    const double e = faceMeanEdge(cur, f);
+    if (e > bestEdge)
     {
-      ++stats.rejected;
-      continue;
+      bestEdge = e;
+      best = f;
     }
-    taken.insert({c.x, c.y});
-    const double z = baryDepth(cur, f, c);
-    stats.bracketViolations += inBracket(cur, f, z) ? 0 : 1;
-    sink.insert(c, z); // вставка через хук
-    ++stats.inserted;
-    ++added;
+  }
+  return (best >= 0 && acceptCentroid(cur, best, taken, sink, stats)) ? 1 : 0;
+}
+
+int collectPass(const TinField &cur, const RefineParams &params, std::set<Key> &taken, InsertSink &sink,
+                RefineStats &stats)
+{
+  if (params.greedyWorstFirst)
+  {
+    return collectWorst(cur, params, taken, sink, stats);
+  }
+  int added = 0;
+  const int nf = static_cast<int>(cur.ct.mesh.triangles.size());
+  for (int f = 0; f < nf; ++f)
+  {
+    if (isCandidate(cur, f, params) && acceptCentroid(cur, f, taken, sink, stats))
+    {
+      ++added;
+    }
   }
   return added;
 }

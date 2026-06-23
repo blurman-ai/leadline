@@ -363,7 +363,9 @@ void upscalePhasesToProbe(const Stage4Mesh &mesh, leadline::SceneProbe &probe)
   leadline::CdtInput in = leadline::cdtInputFromChart(mesh.chart);
   leadline::ProbeInsertSink sink(in, mesh.quant, probe, "апскейл/рефайн (Steiner)", "#ff8a3d");
   leadline::RefineParams rp;
-  rp.maxMeanEdge = 20000.0; // порог «крупной» грани снижен для отладочного показа densification (040)
+  rp.greedyWorstFirst = true; // одна вставка -> перестройка -> следующая на новой поверхности (не кучкуются)
+  rp.maxMeanEdge = 9000.0; // порог-остановка = эффективное мин-расстояние между вставками
+  rp.maxIterations = 600; // верхний предел числа вставленных точек
   (void)leadline::refine(mesh.tin, rp, sink);
 }
 

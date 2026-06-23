@@ -19,7 +19,6 @@ namespace
 {
 
 constexpr double kPi = 3.14159265358979323846;
-constexpr double kUpscaleEps = 0.01; // порог «апскейл сдвинул точку относительно наива» (метры)
 
 struct RefineCtx
 {
@@ -29,8 +28,6 @@ struct RefineCtx
   int k;
   const std::vector<int> &liftOf;     // base-face -> индекс pit-лифта (тальвег), -1 если нет
   const std::vector<BankLift> &lifts; // deep-якоря (только !isBank — дно канала)
-  Probe &probe;                       // отладочный sink (085); NullProbe по умолчанию -> no-op
-  bool emitDebug; // рисовать вставленные точки (только для базовой поверхности)
 };
 
 ViewerPt nodeWorld(const Quantizer &q, const Point &p) { return {q.toWorldX(p.x), q.toWorldY(p.y)}; }
@@ -83,19 +80,11 @@ void emitFaceSlope(const RefineCtx &c, int f, std::size_t fromTri, ViewerData &d
   }
 }
 
-// Под-точки рефайна, где z отклонился от наив-P1 (для отладки): отдельно сглаживание и тальвег.
-struct RefinePts
-{
-  std::vector<Vec3> smooth;
-  std::vector<Vec3> thalweg;
-};
-
 // Заполнить решётку k×k под-вершин грани f в data.surface; id[] — их индексы (для сшивки треугольников).
-// Вернуть строго-внутренние под-точки, где апскейл сдвинул z (на контурах/в плоскости z==наив — не вставил).
-RefinePts buildLattice(const RefineCtx &c, int f, const std::array<ViewerPt, 3> &corner, std::vector<int> &id,
-                       ViewerData &data)
+// Только отрисовочная субдискретизация (показать гнутую поверхность) — это НЕ вставки точек.
+void buildLattice(const RefineCtx &c, int f, const std::array<ViewerPt, 3> &corner, std::vector<int> &id,
+                  ViewerData &data)
 {
-  RefinePts pts;
   const int k = c.k;
   for (int i = 0; i <= k; ++i)
   {
@@ -104,37 +93,8 @@ RefinePts buildLattice(const RefineCtx &c, int f, const std::array<ViewerPt, 3> 
       id[static_cast<std::size_t>(i * (k + 1) + j)] = static_cast<int>(data.surface.size());
       const double l1 = static_cast<double>(i) / k;
       const double l2 = static_cast<double>(j) / k;
-      const ViewerVertex v = latticeVertex(c, f, corner, {1.0 - l1 - l2, l1, l2});
-      if (i > 0 && j > 0 && i + j < k) // строго внутренние узлы (углы/рёбра = наив-узлы/контуры)
-      {
-        if (std::abs(v.zGeo - v.zNaive) > kUpscaleEps)
-        {
-          pts.smooth.push_back({v.x, v.y, v.zGeo});
-        }
-        if (std::abs(v.zThal - v.zNaive) > kUpscaleEps)
-        {
-          pts.thalweg.push_back({v.x, v.y, v.zThal});
-        }
-      }
-      data.surface.push_back(v);
+      data.surface.push_back(latticeVertex(c, f, corner, {1.0 - l1 - l2, l1, l2}));
     }
-  }
-  return pts;
-}
-
-void emitRefineDebug(const RefineCtx &c, const RefinePts &pts)
-{
-  if (!c.emitDebug)
-  {
-    return;
-  }
-  if (!pts.smooth.empty())
-  {
-    c.probe.addPoints(pts.smooth, Attr{"апскейл/точки сглаживания", "#ffd24a", 3, ""});
-  }
-  if (!pts.thalweg.empty())
-  {
-    c.probe.addPoints(pts.thalweg, Attr{"апскейл/точки тальвега", "#3ad0ff", 3, ""});
   }
 }
 
@@ -147,8 +107,7 @@ void appendFace(const RefineCtx &c, int f, ViewerData &data)
                                           nodeWorld(c.mesh.quant, v[static_cast<std::size_t>(t.b)]),
                                           nodeWorld(c.mesh.quant, v[static_cast<std::size_t>(t.c)])};
   std::vector<int> id(static_cast<std::size_t>((c.k + 1) * (c.k + 1)), -1);
-  const RefinePts pts = buildLattice(c, f, corner, id, data);
-  emitRefineDebug(c, pts);
+  buildLattice(c, f, corner, id, data);
   const std::size_t before = data.tris.size();
   emitSubTris(c.k, id, data);
   emitFaceSlope(c, f, before, data);
@@ -419,15 +378,11 @@ ViewerData buildViewerData(const Stage4Mesh &mesh, const TruthField &truth, View
   const WallField wf = buildWallField(mesh.dcel, mesh.tin);
   const std::vector<BankLift> lifts = detectBankLifts(mesh.tin, mesh.dcel, mesh.chart);
   const std::vector<int> liftOf = buildPitLiftOf(lifts, mesh.tin.ct.mesh.triangles.size());
-  const RefineCtx ctx{mesh,          wf, referenceScale(mesh.tin), std::max(1, opts.refine), liftOf, lifts, probe,
-                      opts.fullScene};
+  const RefineCtx ctx{mesh, wf, referenceScale(mesh.tin), std::max(1, opts.refine), liftOf, lifts};
   ViewerData data;
+  for (int f = 0; f < static_cast<int>(mesh.tin.ct.mesh.triangles.size()); ++f)
   {
-    const StageScope geo = probe.stage("geomorph"); // вставленные точки помечаются стадией-источником
-    for (int f = 0; f < static_cast<int>(mesh.tin.ct.mesh.triangles.size()); ++f)
-    {
-      appendFace(ctx, f, data);
-    }
+    appendFace(ctx, f, data); // только отрисовочный меш (без probe — точки вставляет апскейл-хук)
   }
   collectEdges(mesh, data);
   collectSparse(mesh, data);
