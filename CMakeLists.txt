@@ -221,6 +221,7 @@ add_executable(leadline_tests
   tests/contour_generalize_test.cpp
   tests/sounding_test.cpp
   tests/chart_test.cpp
+  tests/cartographic_chart_test.cpp
   tests/real_ingest_test.cpp
   tests/cdt_test.cpp
   tests/cdt_input_test.cpp
