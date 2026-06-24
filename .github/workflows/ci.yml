@@ -149,6 +149,60 @@ jobs:
           retention-days: 14
           if-no-files-found: warn
 
+  archcheck:
+    name: Archcheck
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Checkout (with full history)
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build cmake g++-13
+
+      - name: Build archcheck
+        env:
+          CC: gcc-13
+          CXX: g++-13
+        run: |
+          git clone --depth 1 https://github.com/blurman-ai/cpparch.git /tmp/cpparch
+          cmake -B /tmp/cpparch/build -S /tmp/cpparch -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build /tmp/cpparch/build
+
+      - name: Run archcheck full scan
+        if: github.event_name != 'pull_request'
+        run: /tmp/cpparch/build/src/archcheck .
+
+      - name: Run archcheck PR diff
+        if: github.event_name == 'pull_request'
+        id: archcheck
+        run: |
+          /tmp/cpparch/build/src/archcheck --diff "origin/${{ github.base_ref }}..HEAD" . \
+            | tee archcheck-diff.txt
+        continue-on-error: true
+
+      - name: Publish archcheck PR report
+        if: always() && github.event_name == 'pull_request'
+        run: cat archcheck-diff.txt >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Post sticky archcheck PR comment
+        if: always() && github.event_name == 'pull_request'
+        uses: marocchino/sticky-pull-request-comment@v2
+        with:
+          header: archcheck-diff
+          recreate: false
+          path: archcheck-diff.txt
+
+      - name: Fail if archcheck found a PR regression
+        if: github.event_name == 'pull_request' && steps.archcheck.outcome == 'failure'
+        run: exit 1
+
   coverage:
     name: Coverage gate (lcov, src/ only)
     runs-on: ubuntu-24.04
