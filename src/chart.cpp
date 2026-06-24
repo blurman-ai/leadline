@@ -46,7 +46,7 @@ SparseChart buildSparseChart(const TruthField &field, const Quantizer &quant, co
   chart.scale = quant.scale();
   chart.originX = quant.originX();
   chart.originY = quant.originY();
-  chart.contours = extractContours(field, opts.levels, quant);
+  chart.contours = extractContours(field, opts.levels, quant, opts.breakLines);
   if (opts.targetScaleDenom > 0.0)
   {
     // ε[grid] = 0.3 мм × знаменатель масштаба × (units/m). 0.3 мм — нижняя граница IHO S-4.

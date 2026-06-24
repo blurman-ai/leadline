@@ -25,8 +25,9 @@ struct Stage4Mesh
 };
 
 // Построить Stage4Mesh из held-out truth (детерминированно). Truth — только для извлечения
-// разреженного чарта (контуры/соундинги), не как вход поверхности.
-[[nodiscard]] Stage4Mesh buildStage4Mesh(const TruthField &truth);
+// разреженного чарта (контуры/соундинги), не как вход поверхности. targetScaleDenom>0 прореживает
+// синтетические контуры под масштаб (086), чтобы densify-задача не вырождалась; 0 = сырой вход.
+[[nodiscard]] Stage4Mesh buildStage4Mesh(const TruthField &truth, double targetScaleDenom = 0.0);
 
 // Геоморф-глубина Стадии 4 в грани face в точке q: у граней, инцидентных стене, держит глубину до
 // стены (vertical fault, 054 — резкий разрыв физичен, шов = сама стена), иначе анизотропная оценка.

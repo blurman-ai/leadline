@@ -17,13 +17,21 @@ double geomorphDepthAt(const Stage4Mesh &mesh, const WallField &wf, int face, Po
   return wall ? wallBaryDepth(mesh.tin, wf, face, q) : anisoEstimateAt(mesh.tin, mesh.dcel, mesh.af, face, q);
 }
 
-Stage4Mesh buildStage4Mesh(const TruthField &truth)
+Stage4Mesh buildStage4Mesh(const TruthField &truth, double targetScaleDenom)
 {
   const Quantizer quant(1000.0, 0.0, 0.0);
+  const Wall wall = buildWall(SeabedParams{}, quant);
   ChartBuildOptions opts;
   opts.soundingStep = 10;
+  opts.targetScaleDenom = targetScaleDenom;
+  for (std::size_t k = 0; k + 1 < wall.line.size(); ++k) // защитить вершины контура у стены (086/§59)
+  {
+    const Segment seg{wall.line[k], wall.line[k + 1]};
+    opts.protectLines.push_back(seg);
+    opts.breakLines.push_back(seg);
+  }
   SparseChart chart = buildSparseChart(truth, quant, opts);
-  chart.walls.push_back(buildWall(SeabedParams{}, quant));
+  chart.walls.push_back(wall);
   CdtInput in = cdtInputFromChart(chart);
   ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
   resolveWallNodeDepth(buildDcel(ct), in);

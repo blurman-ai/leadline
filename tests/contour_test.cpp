@@ -8,6 +8,7 @@
 using leadline::extractContours;
 using leadline::extractLevel;
 using leadline::GridSpec;
+using leadline::Point;
 using leadline::Quantizer;
 using leadline::Segment;
 using leadline::TruthField;
@@ -62,4 +63,23 @@ LL_TEST(contour_extracts_requested_levels)
   CHECK(contours[1].level == 7.0);
   CHECK(!contours[0].segments.empty());
   CHECK(!contours[1].segments.empty());
+}
+
+LL_TEST(contour_break_line_snaps_horizontal_cell_crossings)
+{
+  TruthField f(GridSpec{2, 2, 0.0, 0.0, 10.0, 10.0});
+  f.set(0, 0, 0.0);
+  f.set(1, 0, 10.0);
+  f.set(1, 1, 10.0);
+  f.set(0, 1, 0.0);
+
+  const Quantizer q(1.0, 0.0, 0.0);
+  const std::vector<Segment> walls = {Segment{Point{5, -5}, Point{5, 15}}};
+  const std::vector<Segment> segs = extractLevel(f, 7.0, q, walls);
+
+  REQUIRE(segs.size() == 1);
+  CHECK(segs[0].a.x == 5);
+  CHECK(segs[0].b.x == 5);
+  CHECK(segs[0].a.y == 0);
+  CHECK(segs[0].b.y == 10);
 }

@@ -65,6 +65,10 @@ struct ChartBuildOptions
   // контура — иначе контур вдоль констрейнта схлопывается в длинное ребро → сливер (JOURNEY §59).
   // Каллер заполняет ДО buildSparseChart (стены он строит сам). Пусто = защита выключена.
   std::vector<Segment> protectLines;
+  // Break-lines (grid), на которые снапятся crossings marching-squares, если DEM-ячейка режет
+  // нулевой-width fault/wall. Это чинит 094: исходный контур у стены должен лежать на стене, а не
+  // внутри соседней DEM-ячейки.
+  std::vector<Segment> breakLines;
 };
 
 DeparePolygon buildDepare(const TruthField &field, double zmin, double zmax, const Quantizer &quant);
