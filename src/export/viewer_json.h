@@ -4,7 +4,6 @@
 #include <vector>
 
 #include "export/viewer_data.h"
-#include "stage4.h"
 
 namespace leadline
 {

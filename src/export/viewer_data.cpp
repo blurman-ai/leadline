@@ -11,6 +11,7 @@
 #include "dcel.h"
 #include "geomorph/bank_pit.h"
 #include "geomorph/confidence.h"
+#include "geomorph/feature_label.h"
 #include "geomorph/slope.h"
 #include "geomorph/wall_zdouble.h"
 #include "interpolate/sample.h"
@@ -404,6 +405,94 @@ std::vector<int> buildPitLiftOf(const std::vector<BankLift> &lifts, std::size_t 
   return liftOf;
 }
 
+Point faceCentroid(const TinField &tin, int face)
+{
+  const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
+  const std::vector<Point> &v = tin.ct.mesh.vertices;
+  return Point{
+      (v[static_cast<std::size_t>(t.a)].x + v[static_cast<std::size_t>(t.b)].x + v[static_cast<std::size_t>(t.c)].x) /
+          3,
+      (v[static_cast<std::size_t>(t.a)].y + v[static_cast<std::size_t>(t.b)].y + v[static_cast<std::size_t>(t.c)].y) /
+          3};
+}
+
+const char *featureColor(BathyFeature f)
+{
+  switch (f)
+  {
+  case BathyFeature::Bank:
+    return "#ffb300";
+  case BathyFeature::Pit:
+    return "#2e6bff";
+  case BathyFeature::Channel:
+    return "#1f78ff";
+  case BathyFeature::Ridge:
+    return "#ff7a1a";
+  case BathyFeature::Wall:
+    return "#f7f7f7";
+  case BathyFeature::Flat:
+    return "#8fd3a8";
+  case BathyFeature::Slope:
+    return "#6b7480";
+  case BathyFeature::Unknown:
+  default:
+    return "#000000";
+  }
+}
+
+void addFeatureFace(std::vector<Vec3> &dst, const Stage4Mesh &mesh, int face)
+{
+  const Triangle &t = mesh.tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
+  const std::vector<Point> &v = mesh.tin.ct.mesh.vertices;
+  for (const int vi : {t.a, t.b, t.c})
+  {
+    const Point &p = v[static_cast<std::size_t>(vi)];
+    dst.push_back({mesh.quant.toWorldX(p.x), mesh.quant.toWorldY(p.y), mesh.tin.depth[static_cast<std::size_t>(vi)]});
+  }
+}
+
+void addVerticalWallFaces(Probe &probe, const ViewerData &d)
+{
+  std::vector<Vec3> faces;
+  const double z0 = d.bbox[4];
+  const double z1 = d.bbox[5];
+  for (const std::vector<ViewerPt> &wall : d.walls)
+  {
+    for (std::size_t i = 0; i + 1 < wall.size(); ++i)
+    {
+      const ViewerPt &a = wall[i];
+      const ViewerPt &b = wall[i + 1];
+      const Vec3 a0{a[0], a[1], z0};
+      const Vec3 b0{b[0], b[1], z0};
+      const Vec3 a1{a[0], a[1], z1};
+      const Vec3 b1{b[0], b[1], z1};
+      faces.insert(faces.end(), {a0, b0, a1, b0, b1, a1});
+    }
+  }
+  probe.addFaces(faces, Attr{"классификация/Wall", featureColor(BathyFeature::Wall), 0, ""});
+}
+
+void emitFeatureLabels(Probe &probe, const Stage4Mesh &mesh)
+{
+  const StageScope s = probe.stage("geomorph");
+  const FeatureLabelView view{mesh.tin, mesh.dcel, mesh.af};
+  std::array<std::vector<Vec3>, 8> faces;
+  for (int f = 0; f < static_cast<int>(mesh.tin.ct.mesh.triangles.size()); ++f)
+  {
+    const BathyFeature label = classifyFace(view, f, faceCentroid(mesh.tin, f));
+    if (label == BathyFeature::Unknown)
+    {
+      continue;
+    }
+    addFeatureFace(faces[static_cast<std::size_t>(label)], mesh, f);
+  }
+  for (const BathyFeature f : {BathyFeature::Bank, BathyFeature::Channel})
+  {
+    probe.addFaces(faces[static_cast<std::size_t>(f)],
+                   Attr{std::string("классификация/") + featureName(f), featureColor(f), 0, ""});
+  }
+}
+
 // Собрать ViewerData (меш k×k + карта + truth), НИЧЕГО не эмитя в probe. Общая основа для базы и фаз.
 ViewerData computeViewerData(const Stage4Mesh &mesh, const TruthField &truth, int k, int truthStride,
                              const std::vector<BankLift> &lifts)
@@ -449,6 +538,8 @@ void emitUpscaleScene(const Stage4Mesh &mesh, const TruthField &truth, Probe &pr
   emitOneSurface(probe, d, "поверхность/геоморф", 1);
   emitOneSurface(probe, d, "поверхность/тальвег", 2);
   emitChartEdges(probe, d);
+  emitFeatureLabels(probe, mesh);
+  addVerticalWallFaces(probe, d);
   {
     const StageScope geo = probe.stage("geomorph");
     emitGeomorphProbe(probe, d);

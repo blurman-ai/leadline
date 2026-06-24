@@ -75,6 +75,7 @@ add_library(leadline_core
   src/validate/error_metrics.cpp
   src/geomorph/confidence.cpp
   src/geomorph/curvature.cpp
+  src/geomorph/feature_label.cpp
   src/geomorph/corridor.cpp
   src/geomorph/wall_zdouble.cpp
   src/geomorph/bank_pit.cpp
@@ -255,6 +256,7 @@ add_executable(leadline_tests
   tests/surface_comparison_test.cpp
   tests/nielson_test.cpp
   tests/bank_pit_test.cpp
+  tests/feature_label_test.cpp
   tests/contour_loop_test.cpp
   tests/thalweg_test.cpp
   tests/carve_test.cpp

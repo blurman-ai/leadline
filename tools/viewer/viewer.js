@@ -93,7 +93,8 @@ function buildLayerObj(ly) {
 }
 function defaultOn(ly) {
   return ly.name.startsWith('апскейл/') || ly.name === 'карта/контуры' || ly.name === 'карта/стены' ||
-    ly.name === 'карта/причал' || ly.name === 'карта/соундинги-ямы' || ly.name === 'карта/соундинги-банки';
+    ly.name === 'карта/причал' || ly.name === 'карта/соундинги-ямы' || ly.name === 'карта/соундинги-банки' ||
+    ly.name.startsWith('классификация/');
 }
 function makeLayerEntry(ly) {
   let obj = buildLayerObj(ly); scene.add(obj);
