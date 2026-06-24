@@ -7,20 +7,23 @@
 
 ## Current focus
 
-**Фаза: Стадия 3 (наивная интерполяция + контуринг по TIN) — реализована; гейт ждёт автора.**
-Стадии 1–2 закрыты (гейты отсмотрены). Сделанные вехи и задачи — в `git` + `TIMELOG.md`.
+**Фаза: Стадия 4 — advisory surface + morphology, не “geomorph beats P1”.**
+Стадии 1–3 закрыты. Главный pivot: P1 на constrained Delaunay TIN оказался сильной базой; попытки
+сглаживать/аппроксимировать его не дают гарантированного RMSE-выигрыша. Поэтому v1-позиционирование:
+**chart-preserving advisory layer** для simulation/appraisal, с C1/display surface, confidence и честной
+валидацией. RMSE-таблица остаётся, но не является обещанием победы над P1.
 
-**Сейчас:** P1-линейная поверхность глубины над CDT (`tin_field`); face-marching изобаты по
-треугольникам (`contour_tin`, детерминированно, tie-правило); честная глубина узлов стены
-(убит 0-шип); команда `densify` + формат `.iso`; гейт `gates/stage3_naive_isobaths.png`
-(до/после/правда + зум — наив угловат террасами против гладкой правды). Инварианты в CI:
-bracket-консистентность (0 нарушений), детерминизм, originals-exact; «зубы» против шипа.
-Coons, вставка refinement-вершин и z-дубль стен **сознательно отложены** (наив должен остаться
-наивным; смягчение опередило бы Стадию 4).
+**Product path v1:** sparse chart → CDT/DCEL/walls → P1 baseline → C1/display surface (сейчас
+Clough-Tocher + tension) → confidence → probe/viewer gate → held-out validation. Этот путь должен быть
+простым, объяснимым и не смешанным с лабораторными гипотезами.
 
-**Дальше:** автор отсматривает гейт Стадии 3. По правилу гейтов Стадия 4 стартует только после.
-Затем — Стадия 4: геоморфология над TIN (slope/flow/curvature, thalwegs, анизотропная
-интерполяция, поле confidence) — заглавная фигура, где наив должен быть побит.
+**Experiment path:** DDT, sliver/off-center refinement, MLS/TangentBlend, skeleton/thalweg, Hormann,
+error-driven placement и feature-labeling — отдельные гипотезы. Они проходят через тест + визуальный
+гейт + kill-criterion, прежде чем стать частью product path.
+
+**Сейчас:** закрыть product-блокеры вокруг стены и наблюдаемости:
+094 (wall-aware source contours у break-line), 085 (интерактивный probe/viewer gate), затем 083
+(contour-skeleton + sounding-anchor thalweg как первичный channel path).
 
 *Почему так шли:* BRIEF §4 — аналитическое дно это офлайн-фолбэк для детерминированного теста
 (одни параметры → байт-идентичный результат, известный ответ для инвариантов), когда домен
@@ -41,18 +44,19 @@ Coons, вставка refinement-вершин и z-дубль стен **соз�
   *Gate:* сырой TIN, стены выделены, ничего не «течёт» через стену.
 - **Стадия 3 — Базовая интерполяция + контуринг («наивная» ссылка).** *Gate:* до/после —
   редкий вход vs наивные сгущённые изобаты рядом с правдой (видны террасы/артефакты).
-- **Стадия 4 — Геоморфология над TIN (интересная часть).** Slope/flow/curvature, thalwegs,
-  анизотропная интерполяция, **поле confidence**. *Gate:* три панели наив vs геоморф vs
-  правда — заглавная фигура.
-- **Стадия 5 — Routing-демо (три режима).** raw / naive / geomorphology-advisory на одной
+- **Стадия 4 — Advisory surface + morphology над TIN.** C1/display surface, confidence,
+  feature/morphology layers, honest validation. *Gate:* viewer/probe + truth/naive/advisory/confidence;
+  не обещать автоматический RMSE-win над P1.
+- **Стадия 5 — Routing-демо (три режима).** raw / naive / advisory-confidence на одной
   области 10–20, draft 12.5, с видимой неопределённостью. *Gate:* три-режимная панель.
 - **Стадия 6 — Валидация + ассеты статьи.** RMSE/mean-abs/max vs правда; таблица метрик;
   per-stage лог времени/итераций.
 
 ## Вне scope v1 (designed-around, не начинать)
 
-Multi-chart overlay/clipping и snap-rounding (BRIEF §8.1–8.2); production
-«hydrographer's look» (BRIEF §8.3).
+Multi-chart overlay/clipping; ECDIS/S-102 authoritative navigation; production
+«hydrographer's look» (BRIEF §8.3). Snap≤1 клетка уже разрешён только как явно зафиксированный
+v2-relax для отдельных refinement-задач, не как общий silent-resample policy.
 
 ---
 
