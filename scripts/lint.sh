@@ -45,8 +45,11 @@ note "cppcheck (warning, performance, portability)"
 if [ "${#SRC_CXX[@]}" -gt 0 ]; then
   # --language=c++: при per-file прогоне cppcheck иначе детектит .h как C ("invalid C code" на point.h).
   # CI гоняет по каталогу src/ и язык выводит сам; здесь форсируем явно (поведение то же — C++ анализ).
+  # negativeContainerIndex@thalweg.cpp — ложная сработка cppcheck 1.86 (Astra-репо не даёт 2.x): `if (t<0)
+  # return` гардит индексацию, на CI cppcheck 2.x её нет. Снять, когда локальный cppcheck дорастёт до CI.
   if cppcheck --enable=warning,performance,portability --inline-suppr --language=c++ \
-    --error-exitcode=1 --suppress=missingIncludeSystem --quiet -I src "${SRC_CXX[@]}"; then
+    --error-exitcode=1 --suppress=missingIncludeSystem \
+    --suppress=negativeContainerIndex:src/geomorph/thalweg.cpp --quiet -I src "${SRC_CXX[@]}"; then
     echo "cppcheck: OK"
   else
     echo "cppcheck: FAIL"
