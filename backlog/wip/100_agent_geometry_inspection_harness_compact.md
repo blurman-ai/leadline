@@ -150,11 +150,9 @@ build/audit/<run_id>/inspection/inspection_cases.jsonl
 - near domain frame
 - small component
 
-## Claimed result
+## Entity
 
-Entity: face 18291
-Predicted label: Bank
-Hypothesis: current_089
+face 18291
 
 ## Local context
 
@@ -165,12 +163,9 @@ Distance to source contour: 0.8 m
 Component size: 4 faces
 Component touches boundary: yes
 Component alignment: rectangular_frame
-
-## Before/after
-
-Label appeared after vertex insertion.
-Max normal angle jump in 2-ring: 41 deg.
-New local maximum: yes.
+Changed by last operation: yes
+New local maximum: yes
+Max normal angle jump in 2-ring: 41 deg
 
 ## Cross-section summary
 
@@ -184,7 +179,12 @@ continuity: one_face_wide
 
 ## Question
 
-Does this look like a real Bank, or like an artificial boundary / insertion artifact?
+Что это за форма дна? Классифицируй по словарю: Bank / Channel / Slope / Wall / Unknown.
+
+## Reveal — открыть ТОЛЬКО после суждения (P6.2)
+
+Predicted label (geomorph): Bank
+Hypothesis: current_089
 ```
 
 **Audit-first:** каждый summary-токен (`shape`, `center_role`, `spike`) печатать **рядом с сырыми
@@ -293,6 +293,30 @@ ok
 
 `findings` — это не gate и не proof. Это рабочий отчёт агента о том, что он увидел.
 
+## Изоляция контекста проверки (P6)
+
+Если пакет читает тот же агент, что писал geomorph-код и строил гипотезу, он смотрит на кейс
+зная «я вставил там точку, я ждал `Bank`» — это подтверждение, не проверка: контекст генерации
+заражает ревью. Проверяющий должен читать пакет как чужой — только геометрия, без истории и без
+ожидаемого ответа до суждения.
+
+**6.1 Findings пишет свежий reviewer-агент, не основной.** Отдельная под-задача с чистым
+контекстом. Вход — ТОЛЬКО: `inspection_cases.jsonl`, выбранные `case_XXXX.md`, словарь классов
+(`Bank/Channel/Slope/Wall/Unknown` с определениями). Никакой истории geomorph-шага, гипотезы,
+диффа кода. В Claude Code — отдельный sub-agent / Task: он не видит контекст родителя по построению.
+
+> Workflow: inspection package пишет основной агент; findings пишет свежий reviewer-агент,
+> которому НЕ передаётся контекст генерации.
+
+**6.2 Пакет самодостаточен и без намерения.** Шапка кейса нейтральна: геометрия (профиль,
+расстояния, компонента) + вопрос «что это за форма?». `predicted_label` / `hypothesis` /
+«label appeared after insertion» — в секции Reveal В КОНЦЕ md, после суждения, не в шапке.
+Геом-факты (расстояние до рамки, размер компоненты, форма профиля) остаются — это улики, не намерение.
+
+**6.3 Blind-режим (опционально).** Флаг `--blind`: reviewer сначала видит только геометрию +
+вопрос, без `predicted_label`; классифицирует вслепую; затем ему показывают предсказание geomorph —
+**расхождение = находка**. Дороже; включать, только если агент всё равно подыгрывает предсказанию.
+
 ## Что экспортируется всегда
 
 Фиксированный набор (всё дёшево — считаем без запроса, без per-case `requested_exports`):
@@ -380,6 +404,8 @@ Hard checks перед генерацией пакета — **не optional**. 
 - В workflow зафиксировано:
   - no viewer-first debugging;
   - after each small geomorph step, generate inspection package;
+  - inspection package пишет основной агент; **findings пишет свежий reviewer-агент** без контекста генерации (sub-agent / Task) — P6.1;
+  - шапка кейса нейтральна: `predicted_label` / `hypothesis` — в Reveal после суждения, не до (P6.2); опц. `--blind` (P6.3);
   - agent must inspect top-N cases and write findings before opening viewer as final sanity-check;
   - if findings contain `bad`, agent fixes code before continuing.
 
@@ -429,7 +455,7 @@ inspection package + agent findings report
 
 ## Решения зафиксированы
 
-- Спека = этот компакт-док **+ PATCH P1–P5** (уже вмёржен выше).
+- Спека = этот компакт-док **+ PATCH P1–P6** (уже вмёржен выше).
 - `feature_audit` **удалён** (089-аудит на ground-truth, синтетика-only). `feature_label` (089-фасад)
   — живой, **не трогать**: на нём `src/export/viewer_data.cpp` и `tools/sliver_harm.cpp`.
 - Чекер #100 — **ground-truth-free**, новый модуль(и) в `src/validate/`, **отдельно** от feature_audit.
@@ -437,6 +463,8 @@ inspection package + agent findings report
 - Diff: **snapshot before→after** вокруг одной geomorph-операции.
 - Smoke checks — **обязательный hard pre-gate**. Калибровка дескрипторов (`CALIB_*`) — **acceptance-блокер**.
 - PNG — **по запросу одного кейса**, рисует Python.
+- Изоляция проверки (P6): findings пишет **свежий reviewer-sub-agent** (чистый контекст), не основной;
+  шапка кейса нейтральна (`predicted_label`/`hypothesis` — в Reveal после суждения); опц. `--blind`.
 
 ## Жёсткие рамки (CLAUDE.md / BRIEF.md)
 
@@ -496,14 +524,15 @@ inspection package + agent findings report
 ### Стадия 6 — `geometry_inspection_export` + дескрипторы + калибровка (блокер)
 - [ ] Файлы: `src/validate/geometry_inspection_export.{h,cpp}`.
 - [ ] Core: всегда-набор; дескрипторы `shape/center_role/spike`; **CALIB_CHANNEL + CALIB_BANK_FRAME**
-      → hard fail при расхождении; writers `case_XXXX.md` (токены рядом с сырьём),
+      → hard fail при расхождении; writers `case_XXXX.md` (нейтральная шапка, токены рядом с
+      сырьём, `predicted_label`/`hypothesis` в Reveal-секции в конце — P6.2),
       `inspection_cases.jsonl`, `component.json`, `diff.json`, профили CSV.
 - [ ] Тест: калибровка зелёная (иначе fail); формы экспорта; rerun обновляет артефакты.
 - [ ] Гейт: пакет на реальном тайле + одной операции, проглядеть кейсы.
 
 ### Стадия 7 — CLI
 - [ ] Файлы: `tools/geometry_inspection_export.cpp` + запись в `CMakeLists.txt`.
-- [ ] Core: флаги; `--emit-png` default false; `--case <id> --emit-png true` — single-case.
+- [ ] Core: флаги; `--emit-png` default false; `--case <id> --emit-png true` — single-case; опц. `--blind` (P6.3).
 - [ ] Гейт: команда DoD создаёт пакет под `build/audit/<run_id>/inspection/`.
 
 ### Стадия 8 — PNG по запросу, Python
@@ -511,7 +540,8 @@ inspection package + agent findings report
 - [ ] Гейт: один PNG, глазами.
 
 ### Стадия 9 — workflow-док + findings-схема
-- [ ] Только док: no-viewer-first; inspect top-N; findings (минимум); bad→fix.
+- [ ] Только док: no-viewer-first; inspect top-N; findings (минимум); bad→fix;
+      **reviewer-изоляция (P6): findings пишет свежий sub-agent без контекста генерации.**
       Переписать #100 в completed-стиль (как работает / чем управляется / как диагностировать), указать гейты и тесты.
 
 ## Протокол на каждой стадии
