@@ -239,6 +239,51 @@ void emitSoundings(Probe &probe, const ViewerData &d)
   probe.addPoints(snd, Attr{"карта/соундинги", "#dfe6ee", 2, ""});
 }
 
+// Синтетические соундинги в ЭКСТРЕМУМАХ триангуляции (как ставил бы картограф: в ямы и на банки).
+// Узел CDT — экстремум, если его глубина строго глубже/мельче ВСЕХ соседей по рёбрам. Поверхность уже
+// генерализована (контуры прорежены в источнике) -> та же погрешность, что у изобат. Стадия ingest.
+std::vector<std::vector<int>> nodeAdjacency(const ViewerData &d)
+{
+  std::vector<std::vector<int>> adj(d.tinNodes.size());
+  for (const ViewerEdge &e : d.edges)
+  {
+    adj[static_cast<std::size_t>(e.a)].push_back(e.b);
+    adj[static_cast<std::size_t>(e.b)].push_back(e.a);
+  }
+  return adj;
+}
+
+void emitExtremaSoundings(Probe &probe, const ViewerData &d)
+{
+  const StageScope s = probe.stage("ingest");
+  const std::vector<std::vector<int>> adj = nodeAdjacency(d);
+  std::vector<Vec3> pits, banks;
+  for (std::size_t i = 0; i < d.tinNodes.size(); ++i)
+  {
+    if (adj[i].size() < 3) // граничные/висячие узлы — не экстремумы
+    {
+      continue;
+    }
+    const double z = d.tinNodeZ[i];
+    bool deepest = true, shallowest = true;
+    for (int j : adj[i])
+    {
+      deepest = deepest && z > d.tinNodeZ[static_cast<std::size_t>(j)];
+      shallowest = shallowest && z < d.tinNodeZ[static_cast<std::size_t>(j)];
+    }
+    if (deepest) // глубже всех соседей = дно ямы
+    {
+      pits.push_back({d.tinNodes[i][0], d.tinNodes[i][1], z});
+    }
+    else if (shallowest) // мельче всех = вершина банки
+    {
+      banks.push_back({d.tinNodes[i][0], d.tinNodes[i][1], z});
+    }
+  }
+  probe.addPoints(pits, Attr{"карта/соундинги-ямы", "#2e6bff", 4, ""});
+  probe.addPoints(banks, Attr{"карта/соундинги-банки", "#ffb300", 4, ""});
+}
+
 // Стены-источник ЧЕРЕЗ probe (стадия ingest). На средней глубине.
 void emitWalls(Probe &probe, const ViewerData &d)
 {
@@ -381,6 +426,7 @@ ViewerData buildViewerData(const Stage4Mesh &mesh, const TruthField &truth, View
   emitDemGrid(probe, data);
   emitContours(probe, data); // контуры уже прорежены в источнике (генерализация в наив-генерации)
   emitSoundings(probe, data);
+  emitExtremaSoundings(probe, data); // синт-соундинги в ямах/банках (экстремумы триангуляции)
   emitWalls(probe, data); // стены — источник (ingest), нужны чтобы видеть изобату относительно стенки
   emitOneSurface(probe, data, "поверхность/наив", 0); // наив добавляет свою поверхность
   return data;

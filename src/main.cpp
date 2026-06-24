@@ -381,8 +381,8 @@ int cmdViewerExport(int argc, char **argv)
   try
   {
     // Прореживание контуров В ИСТОЧНИКЕ (генерализация 086) -> идёт в CDT/наив, не только в дисплей.
-    // denom=25000 -> ε≈0.3мм×25000=7.5 м ≈ полшага дем-сетки (дем dx=15 м при stride 3).
-    const Stage4Mesh mesh = buildDisplayMesh(truth, 25000.0);
+    // denom=6250 -> ε≈0.3мм×6250≈1.9 м (вчетверо мягче 25000: DP по перп-допуску съедал форму).
+    const Stage4Mesh mesh = buildDisplayMesh(truth, 6250.0);
     leadline::SceneProbe probe;
     leadline::ViewerOptions opts;
     opts.truthStride = 3;
