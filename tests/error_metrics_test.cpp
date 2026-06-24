@@ -144,9 +144,15 @@ CvSplit splitFold(std::vector<Sounding> all, int k)
   std::sort(all.begin(), all.end(), [](const Sounding &a, const Sounding &b)
             { return a.pos.x != b.pos.x ? a.pos.x < b.pos.x : a.pos.y < b.pos.y; });
   CvSplit s;
-  for (std::size_t i = 0; i < all.size(); ++i)
+  int obs = 0; // fold-индекс по картографическим; support-опоры — всегда вход, не held-out (095)
+  for (const Sounding &snd : all)
   {
-    (static_cast<int>(i) % k == 0 ? s.heldOut : s.input).push_back(all[i]);
+    if (snd.role == SoundingRole::NeatlineSupport)
+    {
+      s.input.push_back(snd);
+      continue;
+    }
+    (obs++ % k == 0 ? s.heldOut : s.input).push_back(snd);
   }
   return s;
 }
