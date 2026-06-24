@@ -357,7 +357,7 @@ int cmdVtkExport(int argc, char **argv)
 // рисует СВОИ вставленные точки своим слоем. Оператор про probe не знает (вся инструментация — в
 // выборе sink, ноль копипаста). Сейчас одна фаза (refine, 040); carve/sliver добавляются так же —
 // строкой создания sink + вызовом оператора, без правок операторов.
-[[maybe_unused]] void upscalePhasesToProbe(const Stage4Mesh &mesh, leadline::SceneProbe &probe)
+void upscalePhasesToProbe(const Stage4Mesh &mesh, leadline::SceneProbe &probe)
 {
   const leadline::StageScope stage = probe.stage("geomorph");
   leadline::CdtInput in = leadline::cdtInputFromChart(mesh.chart);
@@ -386,11 +386,14 @@ int cmdViewerExport(int argc, char **argv)
     leadline::SceneProbe probe;
     leadline::ViewerOptions opts;
     opts.truthStride = 3;
-    // ШАГ 1: только база (дем+контуры+наив). Фазу апскейла (emitUpscaleScene) НЕ вызываем — её просто нет.
+    // База (дем+контуры+наив) + ФАЗА АПСКЕЙЛА: геоморф/тальвег поверхности (тумблер наив↔геоморф) и
+    // точки вставки (Steiner) отдельным слоем «апскейл/рефайн (Steiner)» — иначе во вьювере только наив.
     const leadline::ViewerData data = leadline::buildViewerData(mesh, truth, opts, probe);
+    leadline::emitUpscaleScene(mesh, truth, probe);
+    upscalePhasesToProbe(mesh, probe);
     leadline::writeSectionGolden(mesh, data, {11.0, 12.0, 13.0, 14.0}, std::string(argv[2]) + "/section_golden.txt");
     leadline::writeProbeJs(probe.scene(), std::string(argv[2]) + "/probe_scene.js");
-    std::printf("viewer-export: wrote probe_scene.js (база: дем+контуры+наив) to %s\n", argv[2]);
+    std::printf("viewer-export: wrote probe_scene.js (база+апскейл: геоморф/тальвег+Steiner) to %s\n", argv[2]);
   }
   catch (const std::exception &e)
   {

@@ -46,6 +46,7 @@ struct ViewerSounding
   double x;
   double y;
   double depth;
+  bool support = false; // true = neatline-опора триангуляции (отдельный слой), не картографическая отметка (095)
 };
 
 using ViewerPt = std::array<double, 2>;

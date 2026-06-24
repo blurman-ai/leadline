@@ -150,7 +150,8 @@ void collectSparse(const Stage4Mesh &mesh, ViewerData &data)
   }
   for (const Sounding &s : mesh.chart.soundings)
   {
-    data.soundings.push_back({q.toWorldX(s.pos.x), q.toWorldY(s.pos.y), s.depth});
+    data.soundings.push_back(
+        {q.toWorldX(s.pos.x), q.toWorldY(s.pos.y), s.depth, s.role == SoundingRole::NeatlineSupport});
   }
   for (const Wall &w : mesh.chart.walls)
   {
@@ -232,12 +233,14 @@ void emitContours(Probe &probe, const ViewerData &d)
 void emitSoundings(Probe &probe, const ViewerData &d)
 {
   const StageScope s = probe.stage("ingest");
-  std::vector<Vec3> snd;
+  std::vector<Vec3> carto, support;
   for (const ViewerSounding &v : d.soundings)
   {
-    snd.push_back({v.x, v.y, v.depth});
+    (v.support ? support : carto).push_back({v.x, v.y, v.depth});
   }
-  probe.addPoints(snd, Attr{"карта/соундинги", "#dfe6ee", 2, ""});
+  probe.addPoints(carto, Attr{"карта/соундинги", "#dfe6ee", 2, ""});
+  probe.addPoints(support,
+                  Attr{"карта/соундинги-опора", "#6b7480", 1, ""}); // кромочная опора (095): тусклее, свой слой
 }
 
 // Синтетические соундинги в ЭКСТРЕМУМАХ триангуляции (как ставил бы картограф: в ямы и на банки).

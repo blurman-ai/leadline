@@ -101,7 +101,8 @@ void emitSparse(std::ofstream &out, const ViewerData &d)
   for (std::size_t i = 0; i < d.soundings.size(); ++i)
   {
     const ViewerSounding &s = d.soundings[i];
-    out << (i ? "," : "") << "{\"x\":" << s.x << ",\"y\":" << s.y << ",\"depth\":" << s.depth << '}';
+    out << (i ? "," : "") << "{\"x\":" << s.x << ",\"y\":" << s.y << ",\"depth\":" << s.depth
+        << ",\"support\":" << (s.support ? "true" : "false") << '}';
   }
   out << "],\"walls\":[";
   for (std::size_t w = 0; w < d.walls.size(); ++w)
