@@ -378,6 +378,7 @@ ViewerData buildViewerData(const Stage4Mesh &mesh, const TruthField &truth, View
   emitDemGrid(probe, data);
   emitContours(probe, data);
   emitSoundings(probe, data);
+  emitWalls(probe, data); // стены — источник (ingest), нужны чтобы видеть изобату относительно стенки
   emitOneSurface(probe, data, "поверхность/наив", 0); // наив добавляет свою поверхность
   return data;
 }
@@ -390,7 +391,6 @@ void emitUpscaleScene(const Stage4Mesh &mesh, const TruthField &truth, Probe &pr
   const ViewerData d = computeViewerData(mesh, truth, 4, 1, lifts);
   emitOneSurface(probe, d, "поверхность/геоморф", 1);
   emitOneSurface(probe, d, "поверхность/тальвег", 2);
-  emitWalls(probe, d);
   emitChartEdges(probe, d);
   {
     const StageScope geo = probe.stage("geomorph");
