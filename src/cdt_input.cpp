@@ -91,7 +91,11 @@ CdtInput cdtInputFromChart(const SparseChart &chart)
       addConstraint(in, idx, seg, c.level, false);
     }
   }
-  for (const Wall &w : chart.walls)
+  // 094 ВРЕМЕННО ОТКЛЮЧЕНО: наив-TIN строится ТОЛЬКО из соундингов и изобат — не должен знать про
+  // стену (как и про полки/вершины дем). Стена как констрейнт даёт узлы-стены -> resolveWallNodeDepth
+  // копирует в них глубину соседа (терраса) и зазор до контура (сливеры). Стену детектим ПОТОМ по
+  // сгущению изобат + излому нормалей, а не вкладываем. Код оставлен для геоморф-разговора (054).
+  for (const Wall &w : chart.walls) // EXPERIMENT wall-ON
   {
     for (std::size_t i = 0; i + 1 < w.line.size(); ++i)
     {
