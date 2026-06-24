@@ -8,6 +8,8 @@
 #include <string>
 #include <vector>
 
+#include "profile/profiler.h" // per-тест замер под флагом LL_PROFILE (иначе no-op)
+
 namespace lltest
 {
 
@@ -46,7 +48,10 @@ inline int runAll()
   for (const TestCase &tc : registry())
   {
     const int before = failCount();
-    tc.fn();
+    {
+      LL_PROFILE_SCOPE(tc.name);
+      tc.fn();
+    }
     if (failCount() == before)
     {
       std::printf("[  OK  ] %s\n", tc.name.c_str());
@@ -58,6 +63,7 @@ inline int runAll()
     }
   }
   std::printf("\n%zu test(s), %d failed, %d check failure(s)\n", registry().size(), failedTests, failCount());
+  LL_PROFILE_REPORT();
   return (failedTests == 0) ? 0 : 1;
 }
 

@@ -70,9 +70,10 @@ Region regionOf(const SeabedParams &p, double wx, double wy)
 void accumulateAll(const ValidationInput &in, std::array<Acc, 4> &nAcc, std::array<Acc, 4> &gAcc)
 {
   int hint = 0;
-  for (int j = 0; j < in.truth.ny(); ++j)
+  const int step = in.sampleStride > 0 ? in.sampleStride : 1;
+  for (int j = 0; j < in.truth.ny(); j += step)
   {
-    for (int i = 0; i < in.truth.nx(); ++i)
+    for (int i = 0; i < in.truth.nx(); i += step)
     {
       const double wx = in.truth.worldX(i);
       const double wy = in.truth.worldY(j);

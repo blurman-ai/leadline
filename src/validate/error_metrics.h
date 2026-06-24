@@ -46,6 +46,9 @@ struct ValidationInput
   const TruthField &truth;
   const Quantizer &quant;
   const SeabedParams &params;
+  // Прорежает выборку узлов правды (детерминированный страйд); 1 = все узлы. Влияет только на
+  // плотность сэмплирования метрик, не на знак/детерминизм. Для дешёвых finiteness/детерминизм-проверок.
+  int sampleStride = 1;
 };
 
 // Регион точки мира по аналитическим параметрам дна (truth-side).

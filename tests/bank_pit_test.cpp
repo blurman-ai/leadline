@@ -8,6 +8,7 @@
 #include "geomorph/bank_pit.h"
 #include "geomorph/contour_loop.h"
 #include "seabed.h"
+#include "seabed_fixture.h"
 #include "stage4.h"
 #include "test_harness.h"
 #include "tin_field.h"
@@ -150,7 +151,7 @@ LL_TEST(bank_footprint_overconnects_on_open_seabed)
 {
   const GridSpec spec{101, 101, 0.0, 0.0, 10.0, 10.0};
   const TruthField truth = sampleSeabed(SeabedParams{}, spec);
-  const Stage4Mesh mesh = buildStage4Mesh(truth);
+  const Stage4Mesh &mesh = lltest::sharedAnalyticScene(spec).mesh;
   const std::vector<BankLift> lifts = detectBankLifts(mesh.tin, mesh.dcel, mesh.chart);
   std::size_t sumFp = 0;
   for (const BankLift &l : lifts)
@@ -175,7 +176,7 @@ LL_TEST(bank_flat_components_on_seabed)
 {
   const GridSpec spec{101, 101, 0.0, 0.0, 10.0, 10.0};
   const TruthField truth = sampleSeabed(SeabedParams{}, spec);
-  const Stage4Mesh mesh = buildStage4Mesh(truth);
+  const Stage4Mesh &mesh = lltest::sharedAnalyticScene(spec).mesh;
   const std::vector<FlatFeature> flats = detectFlatFeatures(mesh.tin, mesh.dcel);
   const std::size_t nf = mesh.tin.ct.mesh.triangles.size();
   std::vector<double> levelOf(nf, -1.0);
@@ -307,7 +308,7 @@ LL_TEST(bank_pit_on_seabed_deterministic)
 {
   const GridSpec spec{101, 101, 0.0, 0.0, 10.0, 10.0};
   const TruthField truth = sampleSeabed(SeabedParams{}, spec);
-  const Stage4Mesh mesh = buildStage4Mesh(truth);
+  const Stage4Mesh &mesh = lltest::sharedAnalyticScene(spec).mesh;
   const std::vector<FlatFeature> a = detectFlatFeatures(mesh.tin, mesh.dcel);
   const std::vector<FlatFeature> b = detectFlatFeatures(mesh.tin, mesh.dcel);
   int banks = 0;

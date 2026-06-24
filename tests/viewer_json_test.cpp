@@ -5,6 +5,7 @@
 #include "export/viewer_data.h"
 #include "export/viewer_json.h"
 #include "seabed.h"
+#include "seabed_fixture.h"
 #include "stage4.h"
 #include "test_harness.h"
 #include "truth_field.h"
@@ -40,7 +41,7 @@ bool has(const std::string &s, const std::string &sub) { return s.find(sub) != s
 LL_TEST(viewer_js_fields_and_determinism)
 {
   const TruthField truth = sampleSeabed(leadline::SeabedParams{}, kSpec);
-  const Stage4Mesh mesh = buildStage4Mesh(truth);
+  const Stage4Mesh &mesh = lltest::sharedAnalyticScene(kSpec).mesh;
   const ViewerData d = buildViewerData(mesh, truth, {2, 2});
   REQUIRE(!d.surface.empty() && !d.tris.empty());
   writeViewerJs(d, "viewer_js.tmp");
@@ -59,7 +60,7 @@ LL_TEST(viewer_js_fields_and_determinism)
 LL_TEST(viewer_golden_determinism)
 {
   const TruthField truth = sampleSeabed(leadline::SeabedParams{}, kSpec);
-  const Stage4Mesh mesh = buildStage4Mesh(truth);
+  const Stage4Mesh &mesh = lltest::sharedAnalyticScene(kSpec).mesh;
   const ViewerData d = buildViewerData(mesh, truth, {2, 2});
   writeSectionGolden(mesh, d, {12.0, 13.0}, "golden.tmp");
   const std::string g = slurp("golden.tmp");

@@ -17,6 +17,13 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 add_compile_options(-Wall -Wextra)
 
+# Scoped-профайлер (src/profile/profiler.h): меряет wall-clock, только для диагностики,
+# на вывод пайплайна не влияет. Off по умолчанию -> макросы LL_PROFILE_* становятся no-op.
+option(LEADLINE_PROFILE "Enable LL_PROFILE scoped timing instrumentation (diagnostic only)" OFF)
+if(LEADLINE_PROFILE)
+  add_compile_definitions(LL_PROFILE)
+endif()
+
 # Coverage instrumentation — GCC/Clang only, off by default. Driven by scripts/check_coverage.sh,
 # which configures a dedicated build/coverage tree (never the normal Debug build). -O0 -fno-inline
 # keep gcov line/branch data faithful. See archcheck scripts/check_coverage.sh for the gate.
@@ -216,6 +223,7 @@ add_executable(leadline_tests
   tests/test_main.cpp
   tests/geometry_test.cpp
   tests/predicates_test.cpp
+  tests/profile_test.cpp
   tests/seabed_test.cpp
   tests/contour_test.cpp
   tests/contour_generalize_test.cpp

@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "predicates.h"
+#include "profile/profiler.h"
 
 namespace leadline
 {
@@ -658,6 +659,7 @@ Triangulation delaunay(const std::vector<Point> &points)
 ConstrainedTriangulation delaunayConstrained(const std::vector<Point> &points,
                                              const std::vector<ConstraintSegment> &constraints)
 {
+  LL_PROFILE_FUNC();
   ConstrainedTriangulation out;
   out.mesh = delaunay(points);
   if (out.mesh.triangles.empty())

@@ -6,6 +6,7 @@
 
 #include "interpolate/nielson.h"
 #include "seabed.h"
+#include "seabed_fixture.h"
 #include "stage4.h"
 #include "test_harness.h"
 #include "truth_field.h"
@@ -82,7 +83,7 @@ LL_TEST(nielson_interpolates_vertices)
 {
   const GridSpec spec{101, 101, 0.0, 0.0, 10.0, 10.0};
   const TruthField truth = sampleSeabed(SeabedParams{}, spec);
-  const Stage4Mesh mesh = buildStage4Mesh(truth);
+  const Stage4Mesh &mesh = lltest::sharedAnalyticScene(spec).mesh;
   const std::vector<Point> &V = mesh.tin.ct.mesh.vertices;
   const std::vector<Triangle> &tris = mesh.tin.ct.mesh.triangles;
   double maxErr = 0.0;

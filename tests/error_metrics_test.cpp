@@ -102,16 +102,22 @@ void accNode(const HeadlineIn &in, int i, int j, int &hint, RegAcc &a)
 
 RegRmse headlineRmse()
 {
-  const GridSpec spec{401, 401, 0.0, 0.0, 2.5, 2.5};
+  // Build на 101×101 (ниже ~101 синт-чарт даёт пересекающиеся констрейнты — порог валидности чарта).
+  // Sampling прорежен страйдом: тесты проверяют ТОЛЬКО finiteness и детерминизм измерителя (не значение
+  // и не win), а это не зависит от ПЛОТНОСТИ выборки — детерминированный страйд сохраняет покрытие всех
+  // 4 регионов и срезает доминирующую стоимость (10201→~2601 точек). Авторитетное headline-число на
+  // 401×401 считает отдельный гейт-бинарь tools/headline_gate.cpp (см. задачу 097).
+  const GridSpec spec{101, 101, 0.0, 0.0, 10.0, 10.0};
   const TruthField truth = sampleSeabed(SeabedParams{}, spec);
   Stage4Mesh mesh = buildStage4Mesh(truth);
   const WallField wf = buildWallField(mesh.dcel, mesh.tin);
   const HeadlineIn in{mesh, wf, truth};
   RegAcc a;
   int hint = 0;
-  for (int j = 0; j < truth.ny(); ++j)
+  constexpr int kStride = 2;
+  for (int j = 0; j < truth.ny(); j += kStride)
   {
-    for (int i = 0; i < truth.nx(); ++i)
+    for (int i = 0; i < truth.nx(); i += kStride)
     {
       accNode(in, i, j, hint, a);
     }
@@ -219,7 +225,9 @@ LL_TEST(headline_real_chart_cv_deterministic)
 LL_TEST(error_metrics_harness_valid_and_deterministic)
 {
   const Built b = buildAnalytic();
-  const ValidationInput vi{b.tin, b.dcel, b.af, b.truth, b.quant, b.params};
+  // stride=2: тест проверяет finiteness/покрытие/детерминизм измерителя, не значение — плотность
+  // выборки тут не несёт инварианта, а 2× проход (r и r2) на 101×101 был дорогим (097).
+  const ValidationInput vi{b.tin, b.dcel, b.af, b.truth, b.quant, b.params, 2};
   const std::vector<RegionReport> r = regionReports(vi);
   REQUIRE(r.size() == 4);
   bool channelCovered = false;

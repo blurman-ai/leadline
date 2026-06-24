@@ -7,6 +7,7 @@
 #include "export/viewer_data.h"
 #include "export/viewer_json.h"
 #include "seabed.h"
+#include "seabed_fixture.h"
 #include "stage4.h"
 #include "test_harness.h"
 #include "truth_field.h"
@@ -154,7 +155,7 @@ LL_TEST(probe_coords_stored_exact)
 LL_TEST(probe_does_not_perturb_viewer_output)
 {
   const TruthField truth = sampleSeabed(SeabedParams{}, GridSpec{81, 81, 0.0, 0.0, 10.0, 10.0});
-  const Stage4Mesh mesh = buildStage4Mesh(truth);
+  const Stage4Mesh &mesh = lltest::sharedAnalyticScene(GridSpec{81, 81, 0.0, 0.0, 10.0, 10.0}).mesh;
 
   NullProbe np;
   SceneProbe sp;
@@ -171,7 +172,7 @@ LL_TEST(probe_does_not_perturb_viewer_output)
 LL_TEST(probe_base_scene_naive_contours_dem)
 {
   const TruthField truth = sampleSeabed(SeabedParams{}, GridSpec{81, 81, 0.0, 0.0, 10.0, 10.0});
-  const Stage4Mesh mesh = buildStage4Mesh(truth);
+  const Stage4Mesh &mesh = lltest::sharedAnalyticScene(GridSpec{81, 81, 0.0, 0.0, 10.0, 10.0}).mesh;
   SceneProbe sp;
   const ViewerData d = buildViewerData(mesh, truth, {}, sp);
   CHECK(!d.surface.empty());
@@ -206,7 +207,7 @@ LL_TEST(probe_base_scene_naive_contours_dem)
 LL_TEST(probe_upscale_scene_adds_geomorph)
 {
   const TruthField truth = sampleSeabed(SeabedParams{}, GridSpec{81, 81, 0.0, 0.0, 10.0, 10.0});
-  const Stage4Mesh mesh = buildStage4Mesh(truth);
+  const Stage4Mesh &mesh = lltest::sharedAnalyticScene(GridSpec{81, 81, 0.0, 0.0, 10.0, 10.0}).mesh;
   SceneProbe sp;
   emitUpscaleScene(mesh, truth, sp);
   const DebugScene &sc = sp.scene();
@@ -235,7 +236,7 @@ LL_TEST(probe_upscale_scene_adds_geomorph)
 LL_TEST(probe_json_export_deterministic)
 {
   const TruthField truth = sampleSeabed(SeabedParams{}, GridSpec{81, 81, 0.0, 0.0, 10.0, 10.0});
-  const Stage4Mesh mesh = buildStage4Mesh(truth);
+  const Stage4Mesh &mesh = lltest::sharedAnalyticScene(GridSpec{81, 81, 0.0, 0.0, 10.0, 10.0}).mesh;
   SceneProbe sp;
   const ViewerData d = buildViewerData(mesh, truth, {4, 2}, sp);
   CHECK(!d.surface.empty());

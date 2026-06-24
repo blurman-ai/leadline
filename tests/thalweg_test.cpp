@@ -8,6 +8,7 @@
 #include "geomorph/thalweg.h"
 #include "predicates.h"
 #include "seabed.h"
+#include "seabed_fixture.h"
 #include "stage4.h"
 #include "test_harness.h"
 #include "tin_field.h"
@@ -48,12 +49,10 @@ bool edgeExists(const Dcel &d, int u, int w)
   return false;
 }
 
-// Кривая аналитического дна 201×201 в мире — единый источник для тестов сети.
-Stage4Mesh seabedMesh()
-{
-  const GridSpec spec{201, 201, 0.0, 0.0, 5.0, 5.0};
-  return buildStage4Mesh(sampleSeabed(SeabedParams{}, spec));
-}
+// Кривая аналитического дна 201×201 в мире — единый источник для тестов сети, построенный один раз
+// и разделяемый всеми read-only тестами (097, путь 2). 201 load-bearing: thalweg_pruned_channel_on_axis
+// требует разрешения оси канала для minOffset < 5 — на 101 ломается.
+const Stage4Mesh &seabedMesh() { return lltest::sharedAnalyticScene(GridSpec{201, 201, 0.0, 0.0, 5.0, 5.0}).mesh; }
 } // namespace
 
 // Известные конфигурации: центр глубже кольца → Pit (дно русла); мельче → Peak (гребень); чередование → Saddle.
@@ -124,7 +123,7 @@ LL_TEST(thalweg_network_descends_on_seabed)
 // линии — после прунинга остаётся ≥1 канал, и его вершина ложится на ось русла x=520+120·sin(0.0055·y).
 LL_TEST(thalweg_pruned_channel_on_axis)
 {
-  const Stage4Mesh mesh = seabedMesh();
+  const Stage4Mesh &mesh = seabedMesh();
   const std::vector<SurfacePath> net = traceNetworkPruned(mesh.tin, mesh.dcel, mesh.af);
   const std::vector<Point> &V = mesh.tin.ct.mesh.vertices;
   int channels = 0;
@@ -153,7 +152,7 @@ LL_TEST(thalweg_pruned_channel_on_axis)
 // Determinism: два прогона дают байт-идентичный экспорт (порядок путей, тип, вершины).
 LL_TEST(thalweg_pruned_deterministic)
 {
-  const Stage4Mesh mesh = seabedMesh();
+  const Stage4Mesh &mesh = seabedMesh();
   const std::vector<SurfacePath> a = traceNetworkPruned(mesh.tin, mesh.dcel, mesh.af);
   const std::vector<SurfacePath> b = traceNetworkPruned(mesh.tin, mesh.dcel, mesh.af);
   CHECK(a.size() == b.size());
@@ -168,7 +167,7 @@ LL_TEST(thalweg_pruned_deterministic)
 // ребром DCEL (на этой стадии новых узлов нет; оригиналы не сдвинуты — индексы в исходный массив).
 LL_TEST(thalweg_paths_on_real_edges)
 {
-  const Stage4Mesh mesh = seabedMesh();
+  const Stage4Mesh &mesh = seabedMesh();
   const std::vector<SurfacePath> net = traceNetworkPruned(mesh.tin, mesh.dcel, mesh.af);
   const int nv = static_cast<int>(mesh.tin.ct.mesh.vertices.size());
   int checked = 0;
@@ -222,7 +221,7 @@ double rawTurning(const std::vector<int> &vids, const std::vector<Point> &V)
 // ВСЕЙ сети строго меньше, чем у дисперсной vertex-сети на аналитическом канале+банке.
 LL_TEST(thalweg_smooth_less_turning)
 {
-  const Stage4Mesh mesh = seabedMesh();
+  const Stage4Mesh &mesh = seabedMesh();
   const std::vector<SurfacePath> net = traceNetworkPruned(mesh.tin, mesh.dcel, mesh.af);
   const std::vector<SmoothPath> sm = smoothNetwork(mesh.tin, mesh.dcel, net);
   const std::vector<Point> &V = mesh.tin.ct.mesh.vertices;
@@ -247,7 +246,7 @@ LL_TEST(thalweg_smooth_less_turning)
 // относиться к смежной грани, проверяем только внутренние с валидной гранью).
 LL_TEST(thalweg_smooth_containment_orient2d)
 {
-  const Stage4Mesh mesh = seabedMesh();
+  const Stage4Mesh &mesh = seabedMesh();
   const std::vector<SurfacePath> net = traceNetworkPruned(mesh.tin, mesh.dcel, mesh.af);
   const std::vector<SmoothPath> sm = smoothNetwork(mesh.tin, mesh.dcel, net);
   const Dcel &d = mesh.dcel;
@@ -280,7 +279,7 @@ LL_TEST(thalweg_smooth_containment_orient2d)
 // (нулевое смещение координаты).
 LL_TEST(thalweg_smooth_endpoints_immutable)
 {
-  const Stage4Mesh mesh = seabedMesh();
+  const Stage4Mesh &mesh = seabedMesh();
   const std::vector<SurfacePath> net = traceNetworkPruned(mesh.tin, mesh.dcel, mesh.af);
   const std::vector<SmoothPath> sm = smoothNetwork(mesh.tin, mesh.dcel, net);
   const std::vector<Point> &V = mesh.tin.ct.mesh.vertices;
@@ -295,7 +294,7 @@ LL_TEST(thalweg_smooth_endpoints_immutable)
 // Determinism: два прогона smoothNetwork → байт-идентичные точки и грани.
 LL_TEST(thalweg_smooth_deterministic)
 {
-  const Stage4Mesh mesh = seabedMesh();
+  const Stage4Mesh &mesh = seabedMesh();
   const std::vector<SurfacePath> net = traceNetworkPruned(mesh.tin, mesh.dcel, mesh.af);
   const std::vector<SmoothPath> a = smoothNetwork(mesh.tin, mesh.dcel, net);
   const std::vector<SmoothPath> b = smoothNetwork(mesh.tin, mesh.dcel, net);
