@@ -1,5 +1,6 @@
 #include "seabed.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace leadline

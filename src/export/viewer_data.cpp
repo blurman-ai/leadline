@@ -11,6 +11,7 @@
 #include "dcel.h"
 #include "geomorph/bank_pit.h"
 #include "geomorph/confidence.h"
+#include "geomorph/position_index.h"
 #include "geomorph/slope.h"
 #include "geomorph/wall_zdouble.h"
 #include "interpolate/sample.h"
@@ -375,6 +376,28 @@ void emitThalwegLandmarks(Probe &probe, const Stage4Mesh &mesh, const std::vecto
   }
 }
 
+// 087 — раскраска вершин базового TIN по знаку BPI: банка/гребень (bpi<0, мельче окружения) vs
+// яма/канал (bpi>0, глубже). Шелл [1,2]; около нуля (плоское) не красим. Стадия geomorph.
+void emitBpi(Probe &probe, const Stage4Mesh &mesh)
+{
+  const StageScope s = probe.stage("geomorph");
+  std::vector<Vec3> bankRidge;
+  std::vector<Vec3> pitChannel;
+  for (int v = 0; v < static_cast<int>(mesh.tin.ct.mesh.vertices.size()); ++v)
+  {
+    const double bpi = bpiAt(mesh.tin, mesh.af, mesh.dcel, v, 1, 2);
+    if (std::fabs(bpi) < 1.0)
+    {
+      continue; // отсечь под-метровый шум склона (≈20% интервала изобат 5 м); красим значимый рельеф
+    }
+    const Point &p = mesh.tin.ct.mesh.vertices[static_cast<std::size_t>(v)];
+    const Vec3 at{mesh.quant.toWorldX(p.x), mesh.quant.toWorldY(p.y), mesh.tin.depth[static_cast<std::size_t>(v)]};
+    (bpi < 0.0 ? bankRidge : pitChannel).push_back(at);
+  }
+  probe.addPoints(bankRidge, Attr{"BPI/банка-гребень (−)", "#ffb300", 3, ""});
+  probe.addPoints(pitChannel, Attr{"BPI/яма-канал (+)", "#2e6bff", 3, ""});
+}
+
 void computeBbox(ViewerData &data)
 {
   std::array<double, 6> b = {1e300, -1e300, 1e300, -1e300, 1e300, -1e300};
@@ -425,7 +448,7 @@ ViewerData computeViewerData(const Stage4Mesh &mesh, const TruthField &truth, in
 
 } // namespace
 
-ViewerData buildViewerData(const Stage4Mesh &mesh, const TruthField &truth, ViewerOptions opts, Probe &probe)
+ViewerData buildViewerData(const Stage4Mesh &mesh, const TruthField &truth, const ViewerOptions &opts, Probe &probe)
 {
   // БАЗА: исходный дем (сетка) + контуры + наив. Без апскейла — его добавляет emitUpscaleScene, если позвать.
   const std::vector<BankLift> lifts = detectBankLifts(mesh.tin, mesh.dcel, mesh.chart);
@@ -454,6 +477,7 @@ void emitUpscaleScene(const Stage4Mesh &mesh, const TruthField &truth, Probe &pr
     emitGeomorphProbe(probe, d);
   }
   emitThalwegLandmarks(probe, mesh, lifts, d.bbox);
+  emitBpi(probe, mesh); // 087 — гейт BPI: раскраска вершин по знаку индекса позиции
 }
 
 } // namespace leadline

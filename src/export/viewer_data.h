@@ -83,8 +83,8 @@ struct ViewerOptions
 // (поверхность + карта + отладка геоморфа) — дефолт NullProbe -> вывод байт-идентичен. ViewerData всё ещё
 // возвращается (для vtk/golden).
 // БАЗА: исходный дем (сетка) + контуры + наив (на исходной сетке). Без апскейла. Детерминировано.
-[[nodiscard]] ViewerData buildViewerData(const Stage4Mesh &mesh, const TruthField &truth, ViewerOptions opts = {},
-                                         Probe &probe = nullProbe());
+[[nodiscard]] ViewerData buildViewerData(const Stage4Mesh &mesh, const TruthField &truth,
+                                         const ViewerOptions &opts = {}, Probe &probe = nullProbe());
 
 // ФАЗА АПСКЕЙЛА (опциональна): геоморф/тальвег поверхности (на сгущённой сетке) + соундинги/стены/рёбра +
 // ориентиры. Не вызвал — её нет, база работает сама. Эмитит в probe (SceneProbe); NullProbe -> no-op.

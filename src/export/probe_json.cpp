@@ -79,8 +79,9 @@ void emitSurface(std::ofstream &out, const Surface &s)
 
 void emitGrid(std::ofstream &out, const Grid &g)
 {
-  out << "{\"name\":\"" << esc(g.name) << "\",\"stage\":\"" << esc(g.stage) << "\",\"nx\":" << g.nx << ",\"ny\":" << g.ny
-      << ",\"x0\":" << g.x0 << ",\"y0\":" << g.y0 << ",\"dx\":" << g.dx << ",\"dy\":" << g.dy << ",\"z\":[";
+  out << "{\"name\":\"" << esc(g.name) << "\",\"stage\":\"" << esc(g.stage) << "\",\"nx\":" << g.nx
+      << ",\"ny\":" << g.ny << ",\"x0\":" << g.x0 << ",\"y0\":" << g.y0 << ",\"dx\":" << g.dx << ",\"dy\":" << g.dy
+      << ",\"z\":[";
   for (std::size_t i = 0; i < g.z.size(); ++i)
   {
     out << (i ? "," : "") << g.z[i];
@@ -152,6 +153,20 @@ void addToBbox(std::array<double, 6> &b, const Vec3 &v)
   b[5] = std::max(b[5], v[2]);
 }
 
+void addGridsToBbox(std::array<double, 6> &b, const std::vector<Grid> &grids)
+{
+  for (const Grid &g : grids)
+  {
+    for (int j = 0; j < g.ny; ++j)
+    {
+      for (int i = 0; i < g.nx; ++i)
+      {
+        addToBbox(b, Vec3{g.x0 + i * g.dx, g.y0 + j * g.dy, g.z[static_cast<std::size_t>(j * g.nx + i)]});
+      }
+    }
+  }
+}
+
 std::array<double, 6> sceneBbox(const DebugScene &scene)
 {
   std::array<double, 6> b = {1e300, 1e300, -1e300, -1e300, 1e300, -1e300};
@@ -173,18 +188,8 @@ std::array<double, 6> sceneBbox(const DebugScene &scene)
       addToBbox(b, Vec3{s.verts[i][0], s.verts[i][1], s.z.empty() ? 0.0 : s.z[i]});
     }
   }
-  for (const Grid &g : scene.grids)
-  {
-    for (int j = 0; j < g.ny; ++j)
-    {
-      for (int i = 0; i < g.nx; ++i)
-      {
-        addToBbox(b, Vec3{g.x0 + i * g.dx, g.y0 + j * g.dy, g.z[static_cast<std::size_t>(j * g.nx + i)]});
-      }
-    }
-  }
-  const bool empty =
-      scene.prims.empty() && scene.landmarks.empty() && scene.surfaces.empty() && scene.grids.empty();
+  addGridsToBbox(b, scene.grids);
+  const bool empty = scene.prims.empty() && scene.landmarks.empty() && scene.surfaces.empty() && scene.grids.empty();
   return empty ? std::array<double, 6>{0, 0, 0, 0, 0, 0} : b;
 }
 
