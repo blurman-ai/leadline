@@ -73,6 +73,7 @@ add_library(leadline_core
   src/interpolate/refine.cpp
   src/interpolate/ddt.cpp
   src/validate/error_metrics.cpp
+  src/validate/label_components.cpp
   src/geomorph/confidence.cpp
   src/geomorph/curvature.cpp
   src/geomorph/feature_label.cpp
@@ -218,6 +219,10 @@ target_link_libraries(dome_gate PRIVATE leadline_core)
 add_executable(skeleton_gate tools/skeleton_gate.cpp)
 target_link_libraries(skeleton_gate PRIVATE leadline_core)
 
+# --- diag: label_components_dump (component table + summary, 100-audit) ---
+add_executable(label_components_dump tools/label_components_dump.cpp)
+target_link_libraries(label_components_dump PRIVATE leadline_core)
+
 # --- tests ----------------------------------------------------------------
 enable_testing()
 add_executable(leadline_tests
@@ -264,6 +269,7 @@ add_executable(leadline_tests
   tests/ddt_test.cpp
   tests/sliver_test.cpp
   tests/error_metrics_test.cpp
+  tests/label_components_test.cpp
   tests/confidence_test.cpp
   tests/curvature_test.cpp
   tests/corridor_test.cpp
