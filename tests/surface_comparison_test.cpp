@@ -104,7 +104,11 @@ std::array<double, 2> overshoot(const Stage4Mesh &mesh, const ZFn &z)
 // построению (билинейный = выпуклая комбинация → излом 0, overshoot 0; только на хорошем кваде).
 LL_TEST(surface_methods_full_comparison)
 {
-  const GridSpec spec{101, 101, 0.0, 0.0, 10.0, 10.0};
+  // Диагностический тест: единственный ассерт — triangles>0; остальное печатает таблицу сравнения
+  // методов в stderr (для глаз автора, не gated). Поэтому сетка прорежена до 81×81 — таблица остаётся
+  // показательной, а стоимость падает (097). Качественные числа методов гейтятся в их profile-тестах.
+  // Spacing 10 (как probe_upscale): ниже этого синт-контуры на грубой сетке начинают пересекаться.
+  const GridSpec spec{81, 81, 0.0, 0.0, 10.0, 10.0};
   const TruthField truth = sampleSeabed(SeabedParams{}, spec);
   Stage4Mesh mesh = buildStage4Mesh(truth);
   const std::vector<std::array<double, 2>> &vg = mesh.af.vgrad;
