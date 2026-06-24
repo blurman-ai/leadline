@@ -1,9 +1,11 @@
 #include "export/viewer_data.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <string>
+#include <vector>
 
 #include "dcel.h"
 #include "geomorph/bank_pit.h"
@@ -211,7 +213,8 @@ void emitOneSurface(Probe &probe, const ViewerData &d, const std::string &name, 
   probe.addSurface(std::move(s));
 }
 
-// Контуры-источник ЧЕРЕЗ probe (стадия ingest). Яркий цвет — чтобы не сливались с каркасом поверхности.
+// Контуры-источник ЧЕРЕЗ probe (стадия ingest). Контуры уже прорежены в источнике (генерализация 086,
+// идёт в CDT/наив) -> здесь просто эмит. Яркий цвет — чтобы не сливались с каркасом поверхности.
 void emitContours(Probe &probe, const ViewerData &d)
 {
   const StageScope s = probe.stage("ingest");
@@ -376,7 +379,7 @@ ViewerData buildViewerData(const Stage4Mesh &mesh, const TruthField &truth, View
   ViewerData data = computeViewerData(mesh, truth, 1, opts.truthStride, lifts); // наив линеен -> k=1 (исходная сетка)
   // ingest (до геоморфа): дем-сетка + контуры + соундинги — через API
   emitDemGrid(probe, data);
-  emitContours(probe, data);
+  emitContours(probe, data); // контуры уже прорежены в источнике (генерализация в наив-генерации)
   emitSoundings(probe, data);
   emitWalls(probe, data); // стены — источник (ingest), нужны чтобы видеть изобату относительно стенки
   emitOneSurface(probe, data, "поверхность/наив", 0); // наив добавляет свою поверхность

@@ -269,9 +269,9 @@ void writeStage4Metrics(const std::string &path, const std::vector<leadline::Reg
 
 // Display/экспортная поверхность = Clough-Tocher (продуктовый выбор: C1 + МНК-градиенты + натяжение
 // против звона, см. DECISIONS 2026-06-21). Дефолт meш'а (MlsC0) оставлен для само-теста 057.
-Stage4Mesh buildDisplayMesh(const leadline::TruthField &truth)
+Stage4Mesh buildDisplayMesh(const leadline::TruthField &truth, double targetScaleDenom = 0.0)
 {
-  Stage4Mesh m = buildStage4Mesh(truth);
+  Stage4Mesh m = buildStage4Mesh(truth, targetScaleDenom); // контуры генерализуются в источнике -> в наив/CDT
   leadline::AnisoParams p;
   p.method = leadline::SurfaceMethod::CloughTocher;
   m.af = leadline::buildAnisoField(m.tin, m.dcel, p);
@@ -380,7 +380,9 @@ int cmdViewerExport(int argc, char **argv)
   const leadline::TruthField truth = leadline::sampleSeabed(leadline::SeabedParams{}, spec);
   try
   {
-    const Stage4Mesh mesh = buildDisplayMesh(truth);
+    // Прореживание контуров В ИСТОЧНИКЕ (генерализация 086) -> идёт в CDT/наив, не только в дисплей.
+    // denom=25000 -> ε≈0.3мм×25000=7.5 м ≈ полшага дем-сетки (дем dx=15 м при stride 3).
+    const Stage4Mesh mesh = buildDisplayMesh(truth, 25000.0);
     leadline::SceneProbe probe;
     leadline::ViewerOptions opts;
     opts.truthStride = 3;
