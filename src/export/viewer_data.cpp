@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "contour_tin.h"
 #include "dcel.h"
 #include "geomorph/bank_pit.h"
 #include "geomorph/confidence.h"
@@ -289,14 +290,18 @@ void emitWalls(Probe &probe, const ViewerData &d)
 {
   const StageScope s = probe.stage("ingest");
   const double midZ = (d.bbox[4] + d.bbox[5]) / 2.0;
+  const double quayZ = d.bbox[4];
   for (const std::vector<ViewerPt> &w : d.walls)
   {
     std::vector<Vec3> wp;
+    std::vector<Vec3> quay;
     for (const ViewerPt &p : w)
     {
       wp.push_back({p[0], p[1], midZ});
+      quay.push_back({p[0], p[1], quayZ});
     }
     probe.addPolyline(wp, Attr{"карта/стены", "#e2483d", 0, ""});
+    probe.addPolyline(quay, Attr{"карта/причал", "#f7f7f7", 0, ""});
   }
 }
 

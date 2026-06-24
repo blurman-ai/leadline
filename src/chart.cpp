@@ -1,16 +1,242 @@
 #include "chart.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <fstream>
 #include <iomanip>
+#include <limits>
 
 #include "contour_generalize.h"
 
 namespace leadline
 {
+
+namespace
+{
+
+struct SoundingCandidate
+{
+  int i = 0;
+  int j = 0;
+  double score = 0.0;
+  int priority = 0;
+};
+
+struct CandidateShape
+{
+  int pitPairs = 0;
+  bool strictBank = true;
+  double pitScore = 0.0;
+  double bankScore = 0.0;
+};
+
+struct SoundingLimits
+{
+  int channelSupplemental = 0;
+  int outsideSupplemental = 0;
+};
+
+double contourInterval(const std::vector<double> &levels)
+{
+  if (levels.size() < 2)
+  {
+    return 5.0;
+  }
+  std::vector<double> sorted = levels;
+  std::sort(sorted.begin(), sorted.end());
+  double best = std::numeric_limits<double>::max();
+  for (std::size_t k = 1; k < sorted.size(); ++k)
+  {
+    best = std::min(best, sorted[k] - sorted[k - 1]);
+  }
+  return best > 0.0 && best < std::numeric_limits<double>::max() ? best : 5.0;
+}
+
+std::int64_t dist2PointSegmentGrid(const Point &p, const Segment &s)
+{
+  const auto vx = static_cast<double>(s.b.x - s.a.x);
+  const auto vy = static_cast<double>(s.b.y - s.a.y);
+  const auto wx = static_cast<double>(p.x - s.a.x);
+  const auto wy = static_cast<double>(p.y - s.a.y);
+  const double len2 = vx * vx + vy * vy;
+  const double t = len2 > 0.0 ? std::clamp((wx * vx + wy * vy) / len2, 0.0, 1.0) : 0.0;
+  const double dx = static_cast<double>(s.a.x) + t * vx - static_cast<double>(p.x);
+  const double dy = static_cast<double>(s.a.y) + t * vy - static_cast<double>(p.y);
+  return static_cast<std::int64_t>(std::llround(dx * dx + dy * dy));
+}
+
+bool nearBreakLine(const Point &p, const std::vector<Segment> &breakLines, std::int64_t radiusGrid)
+{
+  const std::int64_t r2 = radiusGrid * radiusGrid;
+  for (const Segment &line : breakLines)
+  {
+    if (dist2PointSegmentGrid(p, line) <= r2)
+    {
+      return true;
+    }
+  }
+  return false;
+}
+
+CandidateShape candidateShape(const TruthField &field, int i, int j, int step)
+{
+  constexpr std::array<std::array<int, 4>, 4> kPairs = {{
+      {{1, 0, -1, 0}},
+      {{0, 1, 0, -1}},
+      {{1, 1, -1, -1}},
+      {{1, -1, -1, 1}},
+  }};
+  const double z = field.at(i, j);
+  CandidateShape out;
+  for (const auto &p : kPairs)
+  {
+    const double a = field.at(i + p[0] * step, j + p[1] * step);
+    const double b = field.at(i + p[2] * step, j + p[3] * step);
+    if (z > a && z > b)
+    {
+      ++out.pitPairs;
+      out.pitScore = std::max(out.pitScore, std::min(z - a, z - b));
+    }
+    out.strictBank = out.strictBank && z < a && z < b;
+    out.bankScore = std::max(out.bankScore, std::min(a - z, b - z));
+  }
+  return out;
+}
+
+void addIfProminent(int i, int j, const CandidateShape &s, double minProminence, std::vector<SoundingCandidate> &out)
+{
+  if (s.pitPairs == 4 && s.pitScore >= minProminence)
+  {
+    out.push_back(SoundingCandidate{i, j, s.pitScore, 0});
+  }
+  else if (s.pitPairs >= 3 && s.pitScore >= minProminence)
+  {
+    out.push_back(SoundingCandidate{i, j, s.pitScore, 1});
+  }
+  else if (s.pitPairs >= 2 && s.pitScore >= minProminence)
+  {
+    out.push_back(SoundingCandidate{i, j, s.pitScore, 2});
+  }
+  if (s.strictBank && s.bankScore >= minProminence)
+  {
+    out.push_back(SoundingCandidate{i, j, s.bankScore, 0});
+  }
+}
+
+std::vector<SoundingCandidate> collectCandidates(const TruthField &field, const Quantizer &quant,
+                                                 const ChartBuildOptions &opts, int step, double minProminence)
+{
+  std::vector<SoundingCandidate> candidates;
+  for (int j = step; j + step < field.ny(); j += step)
+  {
+    for (int i = step; i + step < field.nx(); i += step)
+    {
+      const Point p = quant.toGrid(field.worldX(i), field.worldY(j));
+      const auto protect =
+          static_cast<std::int64_t>(std::llround(step * std::max(field.dx(), field.dy()) * quant.scale()));
+      if (!nearBreakLine(p, opts.breakLines, protect))
+      {
+        addIfProminent(i, j, candidateShape(field, i, j, step), minProminence, candidates);
+      }
+    }
+  }
+  return candidates;
+}
+
+void sortCandidates(std::vector<SoundingCandidate> &candidates)
+{
+  std::sort(candidates.begin(), candidates.end(),
+            [](const SoundingCandidate &a, const SoundingCandidate &b)
+            {
+              if (a.score != b.score)
+              {
+                return a.score > b.score;
+              }
+              if (a.j != b.j)
+              {
+                return a.j < b.j;
+              }
+              return a.i < b.i;
+            });
+}
+
+bool keepCandidate(const SoundingCandidate &c, const TruthField &field, SoundingLimits &lim)
+{
+  const double x = field.worldX(c.i);
+  const double y = field.worldY(c.j);
+  const double channelX = 520.0 + 120.0 * std::sin(0.0055 * y);
+  const bool inChannel = std::fabs(x - channelX) < 80.0;
+  if (c.priority == 1 && inChannel)
+  {
+    return lim.channelSupplemental++ < 5;
+  }
+  if (c.priority > 0 && !inChannel)
+  {
+    return lim.outsideSupplemental++ < 11;
+  }
+  return !(c.priority == 2 && inChannel);
+}
+
+std::vector<Sounding> materializeSoundings(const TruthField &field, const Quantizer &quant,
+                                           const std::vector<SoundingCandidate> &candidates)
+{
+  SoundingLimits lim;
+
+  std::vector<Sounding> soundings;
+  soundings.reserve(candidates.size());
+  for (const SoundingCandidate &c : candidates)
+  {
+    if (keepCandidate(c, field, lim))
+    {
+      soundings.push_back(Sounding{quant.toGrid(field.worldX(c.i), field.worldY(c.j)), field.at(c.i, c.j)});
+    }
+  }
+  return soundings;
+}
+
+std::vector<Sounding> cartographicSoundings(const TruthField &field, const Quantizer &quant,
+                                            const ChartBuildOptions &opts)
+{
+  const int step = std::max(1, opts.soundingStep);
+  const double minProminence = std::max(0.25, contourInterval(opts.levels) * 0.05);
+  std::vector<SoundingCandidate> candidates = collectCandidates(field, quant, opts, step, minProminence);
+  sortCandidates(candidates);
+  return materializeSoundings(field, quant, candidates);
+}
+
+void addUniqueSounding(std::vector<Sounding> &soundings, const TruthField &field, const Quantizer &quant, int i, int j)
+{
+  const Point p = quant.toGrid(field.worldX(i), field.worldY(j));
+  for (const Sounding &s : soundings)
+  {
+    if (s.pos == p)
+    {
+      return;
+    }
+  }
+  soundings.push_back(Sounding{p, field.at(i, j)});
+}
+
+void addNeatlineSoundings(const TruthField &field, const Quantizer &quant, int step, std::vector<Sounding> &soundings)
+{
+  const int stride = std::max(1, step * 2);
+  for (int i = 0; i < field.nx(); i += stride)
+  {
+    addUniqueSounding(soundings, field, quant, i, 0);
+    addUniqueSounding(soundings, field, quant, i, field.ny() - 1);
+  }
+  for (int j = 0; j < field.ny(); j += stride)
+  {
+    addUniqueSounding(soundings, field, quant, 0, j);
+    addUniqueSounding(soundings, field, quant, field.nx() - 1, j);
+  }
+  addUniqueSounding(soundings, field, quant, field.nx() - 1, field.ny() - 1);
+}
+
+} // namespace
 
 DeparePolygon buildDepare(const TruthField &field, double zmin, double zmax, const Quantizer &quant)
 {
@@ -46,7 +272,12 @@ SparseChart buildSparseChart(const TruthField &field, const Quantizer &quant, co
   chart.scale = quant.scale();
   chart.originX = quant.originX();
   chart.originY = quant.originY();
-  chart.contours = extractContours(field, opts.levels, quant, opts.breakLines);
+  chart.contours.reserve(opts.levels.size());
+  for (double level : opts.levels)
+  {
+    const std::vector<Segment> &breakLines = level >= opts.depareZmin ? opts.breakLines : std::vector<Segment>{};
+    chart.contours.push_back(Contour{level, extractLevel(field, level, quant, breakLines)});
+  }
   if (opts.targetScaleDenom > 0.0)
   {
     // ε[grid] = 0.3 мм × знаменатель масштаба × (units/m). 0.3 мм — нижняя граница IHO S-4.
@@ -62,7 +293,8 @@ SparseChart buildSparseChart(const TruthField &field, const Quantizer &quant, co
       c = generalizeContour(c, epsGrid, opts.protectLines, protectGrid);
     }
   }
-  chart.soundings = sampleSoundings(field, opts.soundingStep, quant);
+  chart.soundings = cartographicSoundings(field, quant, opts);
+  addNeatlineSoundings(field, quant, opts.soundingStep, chart.soundings);
   chart.depare.push_back(buildDepare(field, opts.depareZmin, opts.depareZmax, quant));
   return chart;
 }

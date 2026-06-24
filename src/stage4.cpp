@@ -22,6 +22,7 @@ Stage4Mesh buildStage4Mesh(const TruthField &truth, double targetScaleDenom)
   const Quantizer quant(1000.0, 0.0, 0.0);
   const Wall wall = buildWall(SeabedParams{}, quant);
   ChartBuildOptions opts;
+  opts.levels = {5.0, 10.0, 15.0, 20.0};
   opts.soundingStep = 10;
   opts.targetScaleDenom = targetScaleDenom;
   for (std::size_t k = 0; k + 1 < wall.line.size(); ++k) // защитить вершины контура у стены (086/§59)

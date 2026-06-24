@@ -9,7 +9,7 @@ struct SeabedParams
 {
   // Базовый склон: глубина растёт в сторону оффшор (по y).
   double baseDepth = 5.0;   // глубина у y = 0
-  double slopePerY = 0.018; // прирост глубины на 1 м по y
+  double slopePerY = 0.012; // прирост глубины на 1 м по y
 
   // Канал (thalweg) вдоль изогнутой осевой x = channelX0 + channelAmp*sin(channelWave*y).
   double channelDepth = 9.0; // насколько канал глубже
@@ -26,8 +26,8 @@ struct SeabedParams
 
   // Стена (причал): вертикальный разрыв глубины вдоль линии x = wallX на диапазоне y.
   double wallX = 770.0;
-  double wallY0 = 210.0;
-  double wallY1 = 520.0;
+  double wallY0 = 220.0;
+  double wallY1 = 510.0;
   double wallStep = 7.0; // высота стены (скачок глубины)
 };
 

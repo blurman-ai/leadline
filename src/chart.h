@@ -53,6 +53,8 @@ struct SparseChart
 struct ChartBuildOptions
 {
   std::vector<double> levels = {10.0, 15.0, 20.0};
+  // Шаг упрощённой DEM-сетки для синтетических соундингов: чарт получает не регулярный sample,
+  // а картографические экстремумы (ямы/банки/тальвеговые точки), найденные на coarsened field.
   int soundingStep = 24;
   double depareZmin = 10.0;
   double depareZmax = 20.0;
