@@ -217,7 +217,8 @@ void addUniqueSounding(std::vector<Sounding> &soundings, const TruthField &field
       return;
     }
   }
-  soundings.push_back(Sounding{p, field.at(i, j)});
+  // Кромочная точка — техническая опора, не картографическое наблюдение (095).
+  soundings.push_back(Sounding{p, field.at(i, j), SoundingRole::NeatlineSupport});
 }
 
 void addNeatlineSoundings(const TruthField &field, const Quantizer &quant, int step, std::vector<Sounding> &soundings)
