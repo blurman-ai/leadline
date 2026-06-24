@@ -312,10 +312,11 @@ std::optional<double> shoalVisible(const Grid &g, const SparseChart &chart, cons
       for (const int si : g.sndBin[static_cast<std::size_t>(cyi * g.nx + cxi)])
       {
         const Sounding &s = chart.soundings[static_cast<std::size_t>(si)];
+        // support-опора кромки — не наблюдение (095); shoal-bias: банка → мельчайшую, яма → глубочайшую
         const bool side = f.isBank ? (s.depth < f.level) : (s.depth > f.level);
-        // shoal-bias: банка → удержать мельчайшую (меньшую) глубину; яма → глубочайшую (большую)
         const bool moreExtreme = !best || (f.isBank ? (s.depth < *best) : (s.depth > *best));
-        if (!side || !moreExtreme || centroidDist2(tin, f.face, s.pos) > cap || !visibleFromFace(g, tin, f.face, s.pos))
+        if (s.role == SoundingRole::NeatlineSupport || !side || !moreExtreme ||
+            centroidDist2(tin, f.face, s.pos) > cap || !visibleFromFace(g, tin, f.face, s.pos))
         {
           continue;
         }

@@ -43,16 +43,15 @@ Split splitSoundings(std::vector<Sounding> all, int k)
   std::sort(all.begin(), all.end(), [](const Sounding &a, const Sounding &b)
             { return a.pos.x != b.pos.x ? a.pos.x < b.pos.x : a.pos.y < b.pos.y; });
   Split s;
-  for (std::size_t i = 0; i < all.size(); ++i)
+  int obs = 0; // fold-индекс по картографическим наблюдениям; support-опоры — всегда вход (095)
+  for (const Sounding &snd : all)
   {
-    if (static_cast<int>(i) % k == 0)
+    if (snd.role == SoundingRole::NeatlineSupport)
     {
-      s.heldOut.push_back(all[i]);
+      s.input.push_back(snd); // опора триангуляции, не наблюдение -> никогда не held-out
+      continue;
     }
-    else
-    {
-      s.input.push_back(all[i]);
-    }
+    (obs++ % k == 0 ? s.heldOut : s.input).push_back(snd);
   }
   return s;
 }
