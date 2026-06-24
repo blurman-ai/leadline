@@ -115,7 +115,7 @@ double vertexCorrection(const Est &e, int v, double naive, Point q)
     return 0.0;
   }
   const std::array<int, 3> seeds = {v, v, v};
-  const std::vector<int> nodes = kRingNodes(e.af, e.dcel, seeds, e.af.params.kRing);
+  const std::vector<int> nodes = kRingNodes(e.af, e.dcel, seeds, e.af.params.kRing, /*blockWalls=*/true);
   const std::optional<double> mls = mlsQuad(e.tin, nodes, s, q);
   if (!mls) // мало узлов / вырождение -> без поправки
   {
@@ -310,10 +310,12 @@ void tensionGradients(const TinField &tin, std::vector<std::array<double, 2>> &v
 
 } // namespace
 
-std::vector<int> kRingNodes(const AnisoField &af, const Dcel &dcel, const std::array<int, 3> &seeds, int k)
+std::vector<int> kRingNodes(const AnisoField &af, const Dcel &dcel, const std::array<int, 3> &seeds, int k,
+                            bool blockWalls)
 {
   std::set<int> seen(seeds.begin(), seeds.end());
   std::vector<int> frontier(seen.begin(), seen.end());
+  const bool haveWall = blockWalls && !af.wallNode.empty();
   for (int hop = 0; hop < k; ++hop)
   {
     std::vector<int> next;
@@ -321,11 +323,13 @@ std::vector<int> kRingNodes(const AnisoField &af, const Dcel &dcel, const std::a
     {
       for (const int he : af.incident[static_cast<std::size_t>(u)])
       {
-        if (dcel.halfEdges[static_cast<std::size_t>(he)].wall)
+        const int w = halfEdgeDest(dcel, he);
+        // Стенное ребро ИЛИ узел стены — барьер (при blockWalls): не идём через разрыв
+        // (тыл→узел-стены→вода) по НЕ-стенным рёбрам, иначе стенсил тянет чужую сторону (054/§59).
+        if (dcel.halfEdges[static_cast<std::size_t>(he)].wall || (haveWall && af.wallNode[static_cast<std::size_t>(w)]))
         {
           continue;
         }
-        const int w = halfEdgeDest(dcel, he);
         if (seen.insert(w).second)
         {
           next.push_back(w);
@@ -344,9 +348,16 @@ AnisoField buildAnisoField(const TinField &tin, const Dcel &dcel, AnisoParams pa
   af.grads = faceSlopes(tin);
   af.dirs = vertexDirections(tin, dcel, af.grads);
   af.incident.resize(tin.ct.mesh.vertices.size());
+  af.wallNode.assign(tin.ct.mesh.vertices.size(), false);
   for (int he = 0; he < static_cast<int>(dcel.halfEdges.size()); ++he)
   {
-    af.incident[static_cast<std::size_t>(dcel.halfEdges[static_cast<std::size_t>(he)].origin)].push_back(he);
+    const HalfEdge &e = dcel.halfEdges[static_cast<std::size_t>(he)];
+    af.incident[static_cast<std::size_t>(e.origin)].push_back(he);
+    if (e.wall) // оба конца wall-ребра — узлы стены (барьер для k-ring)
+    {
+      af.wallNode[static_cast<std::size_t>(e.origin)] = true;
+      af.wallNode[static_cast<std::size_t>(halfEdgeDest(dcel, he))] = true;
+    }
   }
   af.vgrad = vertexGrads(tin, dcel, af.grads, af.incident);
   tensionGradients(tin, af.vgrad); // ужать градиенты против CT-звона (anti-overshoot), C1 сохраняется
