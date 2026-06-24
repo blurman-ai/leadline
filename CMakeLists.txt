@@ -182,6 +182,10 @@ target_link_libraries(ddt_truth PRIVATE leadline_core)
 add_executable(channel_probe tools/channel_probe.cpp)
 target_link_libraries(channel_probe PRIVATE leadline_core)
 
+# --- diag: contour_density (086) — плотность вершин изобат: синтетика vs реальные ENC ---
+add_executable(contour_density tools/contour_density.cpp)
+target_link_libraries(contour_density PRIVATE leadline_core)
+
 # --- gate: membership_gate (вторичная волна) ---
 add_executable(membership_gate tools/membership_gate.cpp)
 target_link_libraries(membership_gate PRIVATE leadline_core)

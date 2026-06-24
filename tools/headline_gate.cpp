@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
+#include <cstdlib>
 #include <vector>
 
 #include "geomorph/wall_zdouble.h"
@@ -151,12 +152,15 @@ void printMetrics(const std::array<Acc, kRegions> &nAcc, const std::array<Acc, k
 
 } // namespace
 
-int main()
+int main(int argc, char **argv)
 {
   // Dense held-out truth; sparse chart -> Stage-4 mesh is built inside from it.
+  // Optional arg: target scale denominator — generalize synthetic contours (086) so the densify
+  // task is non-degenerate (§58 hypothesis: geomorph stops losing to naive on sparse contours).
+  const double targetScaleDenom = (argc >= 2) ? std::atof(argv[1]) : 0.0;
   const GridSpec spec{401, 401, 0.0, 0.0, 2.5, 2.5};
   const TruthField truth = sampleSeabed(SeabedParams{}, spec);
-  Stage4Mesh mesh = buildStage4Mesh(truth);
+  Stage4Mesh mesh = buildStage4Mesh(truth, targetScaleDenom);
   const WallField wf = buildWallField(mesh.dcel, mesh.tin);
 
   Out o = makeOut(truth);
