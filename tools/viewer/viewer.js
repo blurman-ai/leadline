@@ -139,13 +139,12 @@ function gridToSurf(g) {
   }
   return { name: g.name, vertices, triangles, z };
 }
+for (const g of (P.grids || [])) entries.push(makeSurfaceEntry(gridToSurf(g))); // дем первым -> вкл по умолчанию
 for (const s of (P.surfaces || [])) entries.push(makeSurfaceEntry(s));
-for (const g of (P.grids || [])) entries.push(makeSurfaceEntry(gridToSurf(g)));
 entries.push(sectionEntry);
 for (const ly of (P.layers || [])) entries.push(makeLayerEntry(ly));
 
-const stageOn = {}; (P.stages || []).forEach((s) => { stageOn[s] = true; });
-function applyVis() { for (const e of entries) e.obj.visible = e.on && (e.stage == null || stageOn[e.stage] !== false); }
+function applyVis() { for (const e of entries) e.obj.visible = e.on; } // стадий-фильтра нет — управляем слоями
 function rebuildAll() { for (const e of entries) e.rebuild(); updateSection(); applyVis(); }
 
 // --- camera fly / pick --------------------------------------------------------------------------
@@ -207,10 +206,6 @@ for (const gname of Object.keys(byGroup)) {
     (on) => { e.on = on; applyVis(); updateSection(); }, e.color));
 }
 
-if ((P.stages || []).length) {
-  const b = grp('Стадии');
-  for (const s of P.stages) b.appendChild(check(s, true, (on) => { stageOn[s] = on; applyVis(); }));
-}
 if ((P.landmarks || []).length) {
   const b = grp('Лети сюда'), sel = document.createElement('select'); sel.style.width = '100%';
   sel.innerHTML = '<option value="-1">— ориентир —</option>';
