@@ -59,7 +59,7 @@ function makeSurfaceEntry(s) {
   };
   rebuild();
   const [group, sub] = split(s.name);
-  const e = { group, sub, obj: mesh, on: s.name === 'поверхность/геоморф', stage: null, rebuild, surf: s };
+  const e = { group, sub, obj: mesh, on: surfEntries.length === 0, stage: null, rebuild, surf: s }; // первая поверхность вкл
   surfEntries.push(e); return e;
 }
 
@@ -69,10 +69,11 @@ function buildPrim(kind, pr, color) {
   if (kind === 'points') return new THREE.Points(new THREE.BufferGeometry().setFromPoints(v),
     new THREE.PointsMaterial({ color, size: (pr.size || 3) * span * 0.0012, map: discTex,
       transparent: true, alphaTest: 0.5, depthWrite: false }));
+  // depthTest:false -> линии (контуры/рёбра) видны поверх сплошной поверхности, не прячутся под ней
   if (kind === 'line') return new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(v),
-    new THREE.LineBasicMaterial({ color }));
+    new THREE.LineBasicMaterial({ color, depthTest: false, transparent: true }));
   if (kind === 'polyline') return new THREE.Line(new THREE.BufferGeometry().setFromPoints(v),
-    new THREE.LineBasicMaterial({ color }));
+    new THREE.LineBasicMaterial({ color, depthTest: false, transparent: true }));
   if (kind === 'arrow') {
     const g = new THREE.Group();
     for (let i = 0; i + 1 < v.length; i += 2) {
@@ -125,7 +126,21 @@ function updateSection() {
 const sectionEntry = { group: 'разрез', sub: 'сечение', obj: section, on: true, stage: null,
   color: '#ff3b6b', rebuild: updateSection };
 
+// Регулярная сетка (дем): триангулируем в JS (передаём компактно z[], меш строит вьювер) и гоним
+// через тот же путь, что поверхность — wireframe/сечение/пик работают одинаково.
+function gridToSurf(g) {
+  const vertices = [], z = [], triangles = [];
+  for (let j = 0; j < g.ny; j++) for (let i = 0; i < g.nx; i++) {
+    vertices.push([g.x0 + i * g.dx, g.y0 + j * g.dy]); z.push(g.z[j * g.nx + i]);
+  }
+  for (let j = 0; j + 1 < g.ny; j++) for (let i = 0; i + 1 < g.nx; i++) {
+    const a = j * g.nx + i;
+    triangles.push([a, a + 1, a + g.nx], [a + 1, a + 1 + g.nx, a + g.nx]);
+  }
+  return { name: g.name, vertices, triangles, z };
+}
 for (const s of (P.surfaces || [])) entries.push(makeSurfaceEntry(s));
+for (const g of (P.grids || [])) entries.push(makeSurfaceEntry(gridToSurf(g)));
 entries.push(sectionEntry);
 for (const ly of (P.layers || [])) entries.push(makeLayerEntry(ly));
 

@@ -31,6 +31,12 @@ void Probe::addSurface(Surface s)
   record(s);
 }
 
+void Probe::addGrid(Grid g)
+{
+  g.stage = stage_;
+  record(g);
+}
+
 void Probe::landmark(std::string_view name, Vec3 at, double radius) { record(Landmark{std::string(name), at, radius}); }
 
 StageScope Probe::stage(std::string_view name)

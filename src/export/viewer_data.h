@@ -75,13 +75,18 @@ struct ViewerOptions
   int refine = 4;                          // k×k разбиение каждой грани (k>=1)
   int truthStride = 2;                     // прореживание truth-сетки (>=1)
   std::string surfaceName = "поверхность"; // подпись слоя поверхности
-  bool fullScene = true; // false -> только поверхность (вторая поверхность DDT, без дублей карты)
+  bool fullScene = true; // (устар.) не влияет на содержимое — база всегда наив+контуры+дем
 };
 
 // Собрать display-данные из Stage4Mesh. Детерминировано. probe (085): пайплайн рисует ЧЕРЕЗ probe ВСЮ сцену
 // (поверхность + карта + отладка геоморфа) — дефолт NullProbe -> вывод байт-идентичен. ViewerData всё ещё
 // возвращается (для vtk/golden).
+// БАЗА: исходный дем (сетка) + контуры + наив (на исходной сетке). Без апскейла. Детерминировано.
 [[nodiscard]] ViewerData buildViewerData(const Stage4Mesh &mesh, const TruthField &truth, ViewerOptions opts = {},
                                          Probe &probe = nullProbe());
+
+// ФАЗА АПСКЕЙЛА (опциональна): геоморф/тальвег поверхности (на сгущённой сетке) + соундинги/стены/рёбра +
+// ориентиры. Не вызвал — её нет, база работает сама. Эмитит в probe (SceneProbe); NullProbe -> no-op.
+void emitUpscaleScene(const Stage4Mesh &mesh, const TruthField &truth, Probe &probe);
 
 } // namespace leadline

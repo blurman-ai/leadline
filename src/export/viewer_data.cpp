@@ -211,22 +211,8 @@ void emitOneSurface(Probe &probe, const ViewerData &d, const std::string &name, 
   probe.addSurface(std::move(s));
 }
 
-// Поверхности ЧЕРЕЗ probe: каждая — СВОЙ слой с УНИКАЛЬНЫМ именем (без дублей листьев меню).
-// full=false (DDT) -> только геоморф-вариант, помеченный "(DDT)".
-void emitProbeSurfaces(Probe &probe, const ViewerData &d, bool full)
-{
-  if (!full)
-  {
-    emitOneSurface(probe, d, "поверхность/геоморф (DDT)", 1);
-    return;
-  }
-  emitOneSurface(probe, d, "поверхность/геоморф", 1);
-  emitOneSurface(probe, d, "поверхность/наив", 0);
-  emitOneSurface(probe, d, "поверхность/тальвег", 2);
-}
-
-// Карта-источник ЧЕРЕЗ probe: контуры/соундинги/стены (стадия ingest). Стены — на средней глубине.
-void emitChartSparse(Probe &probe, const ViewerData &d)
+// Контуры-источник ЧЕРЕЗ probe (стадия ingest). Яркий цвет — чтобы не сливались с каркасом поверхности.
+void emitContours(Probe &probe, const ViewerData &d)
 {
   const StageScope s = probe.stage("ingest");
   std::vector<Vec3> cs;
@@ -235,13 +221,25 @@ void emitChartSparse(Probe &probe, const ViewerData &d)
     cs.push_back({c.ax, c.ay, c.level});
     cs.push_back({c.bx, c.by, c.level});
   }
-  probe.addSegments(cs, Attr{"карта/контуры", "#5fd0c0", 0, ""});
+  probe.addSegments(cs, Attr{"карта/контуры", "#ff5bd0", 0, ""});
+}
+
+// Соундинги-источник ЧЕРЕЗ probe (стадия ingest).
+void emitSoundings(Probe &probe, const ViewerData &d)
+{
+  const StageScope s = probe.stage("ingest");
   std::vector<Vec3> snd;
   for (const ViewerSounding &v : d.soundings)
   {
     snd.push_back({v.x, v.y, v.depth});
   }
   probe.addPoints(snd, Attr{"карта/соундинги", "#dfe6ee", 2, ""});
+}
+
+// Стены-источник ЧЕРЕЗ probe (стадия ingest). На средней глубине.
+void emitWalls(Probe &probe, const ViewerData &d)
+{
+  const StageScope s = probe.stage("ingest");
   const double midZ = (d.bbox[4] + d.bbox[5]) / 2.0;
   for (const std::vector<ViewerPt> &w : d.walls)
   {
@@ -252,6 +250,26 @@ void emitChartSparse(Probe &probe, const ViewerData &d)
     }
     probe.addPolyline(wp, Attr{"карта/стены", "#e2483d", 0, ""});
   }
+}
+
+// ДЕМ как РЕГУЛЯРНАЯ СЕТКА (компактно: только z[], вьювер триангулирует сам). Пусто у реальной карты.
+void emitDemGrid(Probe &probe, const ViewerData &d)
+{
+  const GridSpec &g = d.truthSpec;
+  if (g.nx < 2 || g.ny < 2)
+  {
+    return;
+  }
+  Grid grid;
+  grid.name = "дем/реальное дно";
+  grid.nx = g.nx;
+  grid.ny = g.ny;
+  grid.x0 = g.x0;
+  grid.y0 = g.y0;
+  grid.dx = g.dx;
+  grid.dy = g.dy;
+  grid.z = d.truthZ; // row-major (j*nx + i)
+  probe.addGrid(std::move(grid));
 }
 
 // Рёбра базового CDT ЧЕРЕЗ probe, по типу = свой слой (стадия cdt). type 0=normal/1=constrained/2=wall.
@@ -276,35 +294,6 @@ void emitChartEdges(Probe &probe, const ViewerData &d)
     }
     probe.addSegments(seg, Attr{names[type], colors[type], 0, ""});
   }
-}
-
-// Held-out truth ЧЕРЕЗ probe как вайрфрейм-сетка (без стадии — это эталон-референс, не стадия пайплайна).
-void emitTruthGrid(Probe &probe, const ViewerData &d)
-{
-  const GridSpec &g = d.truthSpec;
-  std::vector<Vec3> seg;
-  const auto at = [&](int i, int j)
-  {
-    const double z = d.truthZ[static_cast<std::size_t>(j * g.nx + i)];
-    return Vec3{g.x0 + i * g.dx, g.y0 + j * g.dy, z};
-  };
-  for (int j = 0; j < g.ny; ++j)
-  {
-    for (int i = 0; i + 1 < g.nx; ++i)
-    {
-      seg.push_back(at(i, j));
-      seg.push_back(at(i + 1, j));
-    }
-  }
-  for (int j = 0; j + 1 < g.ny; ++j)
-  {
-    for (int i = 0; i < g.nx; ++i)
-    {
-      seg.push_back(at(i, j));
-      seg.push_back(at(i, j + 1));
-    }
-  }
-  probe.addSegments(seg, Attr{"truth/сетка", "#4a90d9", 0, ""});
 }
 
 // Телепорт-ориентиры на каждый ТАЛЬВЕГ (дно русла = pit-lift, !isBank): выпадашка «Лети сюда» -> к месту.
@@ -359,42 +348,55 @@ std::vector<int> buildPitLiftOf(const std::vector<BankLift> &lifts, std::size_t 
   return liftOf;
 }
 
-// Полная сцена помимо поверхности: вайрфрейм геоморфа + карта-источник + truth-сетка.
-void emitFullScene(Probe &probe, ViewerData &data)
+// Собрать ViewerData (меш k×k + карта + truth), НИЧЕГО не эмитя в probe. Общая основа для базы и фаз.
+ViewerData computeViewerData(const Stage4Mesh &mesh, const TruthField &truth, int k, int truthStride,
+                             const std::vector<BankLift> &lifts)
 {
+  const WallField wf = buildWallField(mesh.dcel, mesh.tin);
+  const std::vector<int> liftOf = buildPitLiftOf(lifts, mesh.tin.ct.mesh.triangles.size());
+  const RefineCtx ctx{mesh, wf, referenceScale(mesh.tin), std::max(1, k), liftOf, lifts};
+  ViewerData data;
+  for (int f = 0; f < static_cast<int>(mesh.tin.ct.mesh.triangles.size()); ++f)
   {
-    const StageScope geo = probe.stage("geomorph");
-    emitGeomorphProbe(probe, data); // вайрфрейм + ориентир «самое глубокое»
+    appendFace(ctx, f, data);
   }
-  emitChartSparse(probe, data);
-  emitChartEdges(probe, data);
-  emitTruthGrid(probe, data);
+  collectEdges(mesh, data);
+  collectSparse(mesh, data);
+  collectTruth(truth, std::max(1, truthStride), data);
+  computeBbox(data);
+  return data;
 }
 
 } // namespace
 
 ViewerData buildViewerData(const Stage4Mesh &mesh, const TruthField &truth, ViewerOptions opts, Probe &probe)
 {
-  const WallField wf = buildWallField(mesh.dcel, mesh.tin);
+  // БАЗА: исходный дем (сетка) + контуры + наив. Без апскейла — его добавляет emitUpscaleScene, если позвать.
   const std::vector<BankLift> lifts = detectBankLifts(mesh.tin, mesh.dcel, mesh.chart);
-  const std::vector<int> liftOf = buildPitLiftOf(lifts, mesh.tin.ct.mesh.triangles.size());
-  const RefineCtx ctx{mesh, wf, referenceScale(mesh.tin), std::max(1, opts.refine), liftOf, lifts};
-  ViewerData data;
-  for (int f = 0; f < static_cast<int>(mesh.tin.ct.mesh.triangles.size()); ++f)
-  {
-    appendFace(ctx, f, data); // только отрисовочный меш (без probe — точки вставляет апскейл-хук)
-  }
-  collectEdges(mesh, data);
-  collectSparse(mesh, data);
-  collectTruth(truth, std::max(1, opts.truthStride), data);
-  computeBbox(data);
-  emitProbeSurfaces(probe, data, opts.fullScene); // каждая поверхность — свой слой
-  if (opts.fullScene)
-  {
-    emitFullScene(probe, data);
-    emitThalwegLandmarks(probe, mesh, lifts, data.bbox);
-  }
+  ViewerData data = computeViewerData(mesh, truth, 1, opts.truthStride, lifts); // наив линеен -> k=1 (исходная сетка)
+  // ingest (до геоморфа): дем-сетка + контуры + соундинги — через API
+  emitDemGrid(probe, data);
+  emitContours(probe, data);
+  emitSoundings(probe, data);
+  emitOneSurface(probe, data, "поверхность/наив", 0); // наив добавляет свою поверхность
   return data;
+}
+
+void emitUpscaleScene(const Stage4Mesh &mesh, const TruthField &truth, Probe &probe)
+{
+  // ФАЗА АПСКЕЙЛА (опциональна): не позвал — её просто нет, база работает сама. Геоморф/тальвег
+  // поверхности (на сгущённой сетке) + соундинги/стены/рёбра + ориентиры.
+  const std::vector<BankLift> lifts = detectBankLifts(mesh.tin, mesh.dcel, mesh.chart);
+  const ViewerData d = computeViewerData(mesh, truth, 4, 1, lifts);
+  emitOneSurface(probe, d, "поверхность/геоморф", 1);
+  emitOneSurface(probe, d, "поверхность/тальвег", 2);
+  emitWalls(probe, d);
+  emitChartEdges(probe, d);
+  {
+    const StageScope geo = probe.stage("geomorph");
+    emitGeomorphProbe(probe, d);
+  }
+  emitThalwegLandmarks(probe, mesh, lifts, d.bbox);
 }
 
 } // namespace leadline

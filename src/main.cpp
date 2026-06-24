@@ -281,7 +281,7 @@ Stage4Mesh buildDisplayMesh(const leadline::TruthField &truth)
 // DDT-вариант display-меша (084): развернуть диагонали вдоль фич (ABN-swap, дефолт mg=0.01),
 // пересобрать DCEL и поверхность. Для тумблера baseline↔DDT во вьювере — видно, как меняются
 // поверхность и синтетические изобаты на канале/у причала. unitsPerMeter = scale карты.
-Stage4Mesh buildDdtMesh(const Stage4Mesh &base)
+[[maybe_unused]] Stage4Mesh buildDdtMesh(const Stage4Mesh &base)
 {
   leadline::DdtResult r = leadline::ddtSwap(base.tin, base.chart.scale);
   leadline::Dcel dcel = leadline::buildDcel(r.tin.ct);
@@ -357,7 +357,7 @@ int cmdVtkExport(int argc, char **argv)
 // рисует СВОИ вставленные точки своим слоем. Оператор про probe не знает (вся инструментация — в
 // выборе sink, ноль копипаста). Сейчас одна фаза (refine, 040); carve/sliver добавляются так же —
 // строкой создания sink + вызовом оператора, без правок операторов.
-void upscalePhasesToProbe(const Stage4Mesh &mesh, leadline::SceneProbe &probe)
+[[maybe_unused]] void upscalePhasesToProbe(const Stage4Mesh &mesh, leadline::SceneProbe &probe)
 {
   const leadline::StageScope stage = probe.stage("geomorph");
   leadline::CdtInput in = leadline::cdtInputFromChart(mesh.chart);
@@ -381,14 +381,14 @@ int cmdViewerExport(int argc, char **argv)
   try
   {
     const Stage4Mesh mesh = buildDisplayMesh(truth);
-    leadline::SceneProbe probe; // 085: пайплайн рисует ВСЮ сцену (поверхность+карта+отладка) -> probe_scene.js
-    upscalePhasesToProbe(mesh, probe); // 040/085: реальные вставщики точек через хук -> слои апскейла
-    const leadline::ViewerData data = leadline::buildViewerData(mesh, truth, {4, 3, "поверхность", true}, probe);
-    const Stage4Mesh ddt = buildDdtMesh(mesh);
-    (void)leadline::buildViewerData(ddt, truth, {4, 3, "DDT", false}, probe); // вторая поверхность, без дублей карты
+    leadline::SceneProbe probe;
+    leadline::ViewerOptions opts;
+    opts.truthStride = 3;
+    // ШАГ 1: только база (дем+контуры+наив). Фазу апскейла (emitUpscaleScene) НЕ вызываем — её просто нет.
+    const leadline::ViewerData data = leadline::buildViewerData(mesh, truth, opts, probe);
     leadline::writeSectionGolden(mesh, data, {11.0, 12.0, 13.0, 14.0}, std::string(argv[2]) + "/section_golden.txt");
     leadline::writeProbeJs(probe.scene(), std::string(argv[2]) + "/probe_scene.js");
-    std::printf("viewer-export: wrote probe_scene.js + section_golden.txt to %s\n", argv[2]);
+    std::printf("viewer-export: wrote probe_scene.js (база: дем+контуры+наив) to %s\n", argv[2]);
   }
   catch (const std::exception &e)
   {
@@ -428,10 +428,9 @@ int cmdViewerExportChart(int argc, char **argv)
   {
     const SparseChart chart = readChart(argv[2]);
     const Stage4Mesh mesh = buildChartMesh(chart);
-    SceneProbe probe; // 085: вся сцена через probe (реальная карта — главный кейс ориентиров)
-    const ViewerData data = buildViewerData(mesh, TruthField{GridSpec{}}, {2, 1, "поверхность", true}, probe);
-    const Stage4Mesh ddt = buildDdtMesh(mesh);
-    (void)buildViewerData(ddt, TruthField{GridSpec{}}, {2, 1, "DDT", false}, probe);
+    SceneProbe probe;
+    // ШАГ 1: база (дем+контуры+наив). Фазу апскейла не вызываем.
+    const ViewerData data = buildViewerData(mesh, TruthField{GridSpec{}}, {}, probe);
     writeSectionGolden(mesh, data, {5.0, 10.0, 15.0, 20.0}, std::string(argv[3]) + "/section_golden.txt");
     writeProbeJs(probe.scene(), std::string(argv[3]) + "/probe_scene.js");
     std::printf("viewer-export-chart: wrote probe_scene.js + section_golden.txt to %s\n", argv[3]);

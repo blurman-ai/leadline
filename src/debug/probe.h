@@ -60,6 +60,22 @@ struct Surface
   std::vector<double> z; // per-vertex глубина
 };
 
+// Регулярная сетка (raster/heightfield) = один слой. Компактна: только z[] (row-major j*nx+i), без
+// verts/tris — вьювер триангулирует на лету. Для дема/референса проще передавать/хранить, чем Surface.
+// (Это ДИСПЛЕЙ/референс, не вход пайплайна — растр как первичная структура по-прежнему запрещён.)
+struct Grid
+{
+  std::string name; // "группа/подпись"
+  std::string stage;
+  int nx = 0;
+  int ny = 0;
+  double x0 = 0;
+  double y0 = 0;
+  double dx = 0;
+  double dy = 0;
+  std::vector<double> z; // глубина в узлах, row-major (j*nx + i)
+};
+
 // Ориентир «лети сюда»: мировая точка фичи + радиус охвата. Камеру кадрирует вьювер (см. задачу 085).
 struct Landmark
 {
@@ -74,6 +90,7 @@ struct DebugScene
   std::vector<std::string> stages; // порядок появления (для таймлайна)
   std::vector<Landmark> landmarks;
   std::vector<Surface> surfaces;
+  std::vector<Grid> grids;
   std::vector<Primitive> prims;
 };
 
@@ -94,6 +111,7 @@ public:
   void addFaces(const std::vector<Vec3> &tris, const Attr &a); // tris.size() % 3 == 0
   void addLabel(const Vec3 &at, const Attr &a);                // текст в a.label
   void addSurface(Surface s); // одна именованная поверхность = один слой
+  void addGrid(Grid g);       // регулярная сетка (raster) = один слой
 
   void landmark(std::string_view name, Vec3 at, double radius);
   [[nodiscard]] StageScope stage(std::string_view name); // RAII-скоуп текущей стадии
@@ -102,6 +120,7 @@ protected:
   virtual void record(const Primitive &p) = 0;
   virtual void record(const Landmark &l) = 0;
   virtual void record(const Surface &s) = 0;
+  virtual void record(const Grid &g) = 0;
   virtual void noteStage(std::string_view name) = 0;
 
 private:
@@ -132,6 +151,7 @@ protected:
   void record(const Primitive &) override {}
   void record(const Landmark &) override {}
   void record(const Surface &) override {}
+  void record(const Grid &) override {}
   void noteStage(std::string_view) override {}
 };
 
@@ -145,6 +165,7 @@ protected:
   void record(const Primitive &p) override { scene_.prims.push_back(p); }
   void record(const Landmark &l) override { scene_.landmarks.push_back(l); }
   void record(const Surface &s) override { scene_.surfaces.push_back(s); }
+  void record(const Grid &g) override { scene_.grids.push_back(g); }
   void noteStage(std::string_view name) override;
 
 private:

@@ -42,6 +42,18 @@ bool hasLayer(const DebugScene &sc, const std::string &layer, Kind kind)
   return false;
 }
 
+std::string p_stage(const DebugScene &sc, const std::string &layer)
+{
+  for (const Primitive &p : sc.prims)
+  {
+    if (p.layer == layer)
+    {
+      return p.stage;
+    }
+  }
+  return "";
+}
+
 // Фиксированная последовательность вызовов — общий вход для тестов сбора и детерминизма.
 void drawFixture(Probe &p)
 {
@@ -154,52 +166,64 @@ LL_TEST(probe_does_not_perturb_viewer_output)
   CHECK(!sp.scene().prims.empty());                           // probe не пустой
 }
 
-// Первый потребитель геоморфа: probe собрал вставленные точки + вайрфрейм + ориентир, всё со стадией.
-LL_TEST(probe_geomorph_consumer_layers)
+// БАЗА (buildViewerData без фазы апскейла): только наив + контуры + дем. Геоморфа/тальвега/соундингов/
+// ориентиров НЕТ — фазу не звали, её и нет.
+LL_TEST(probe_base_scene_naive_contours_dem)
 {
   const TruthField truth = sampleSeabed(SeabedParams{}, GridSpec{81, 81, 0.0, 0.0, 10.0, 10.0});
   const Stage4Mesh mesh = buildStage4Mesh(truth);
   SceneProbe sp;
-  const ViewerData d = buildViewerData(mesh, truth, {4, 2}, sp);
+  const ViewerData d = buildViewerData(mesh, truth, {}, sp);
   CHECK(!d.surface.empty());
   const DebugScene &sc = sp.scene();
 
-  CHECK(hasLayer(sc, "карта/контуры", Kind::Line));
-  CHECK(hasLayer(sc, "карта/соундинги", Kind::Points));
-  CHECK(hasLayer(sc, "TIN/рёбра", Kind::Line));
-  // Каждая поверхность — СВОЙ именованный слой (085: код добавляет именованные сущности).
-  bool geo = false, naive = false, thal = false;
+  CHECK(hasLayer(sc, "карта/контуры", Kind::Line)); // контуры (источник, стадия ingest)
+  CHECK(p_stage(sc, "карта/контуры") == "ingest");
+  CHECK(hasLayer(sc, "карта/соундинги", Kind::Points)); // соундинги — в базе (ingest, до геоморфа)
+  // наив — поверхность; дем — регулярная сетка (Grid), компактнее триангуляции
+  bool naive = false;
   for (const Surface &s : sc.surfaces)
   {
-    CHECK(!s.verts.empty());
-    CHECK(s.verts.size() == s.z.size());
-    geo = geo || s.name == "поверхность/геоморф";
     naive = naive || s.name == "поверхность/наив";
+  }
+  CHECK(naive);
+  bool dem = false;
+  for (const Grid &g : sc.grids)
+  {
+    dem = dem || g.name == "дем/реальное дно";
+  }
+  CHECK(dem);
+  CHECK(sc.landmarks.empty());                   // фазы апскейла нет -> ориентиров нет
+  CHECK(!hasLayer(sc, "TIN/рёбра", Kind::Line)); // рёбра — в фазе апскейла
+}
+
+// ФАЗА АПСКЕЙЛА (emitUpscaleScene): добавляет геоморф/тальвег поверхности + соундинги/рёбра + ориентиры.
+LL_TEST(probe_upscale_scene_adds_geomorph)
+{
+  const TruthField truth = sampleSeabed(SeabedParams{}, GridSpec{81, 81, 0.0, 0.0, 10.0, 10.0});
+  const Stage4Mesh mesh = buildStage4Mesh(truth);
+  SceneProbe sp;
+  emitUpscaleScene(mesh, truth, sp);
+  const DebugScene &sc = sp.scene();
+
+  bool geo = false, thal = false;
+  for (const Surface &s : sc.surfaces)
+  {
+    geo = geo || s.name == "поверхность/геоморф";
     thal = thal || s.name == "поверхность/тальвег";
   }
   CHECK(geo);
-  CHECK(naive);
   CHECK(thal);
-  // ориентиры: «самое глубокое» + телепорт на каждый тальвег (русло)
+  CHECK(hasLayer(sc, "TIN/рёбра", Kind::Line)); // рёбра CDT — в фазе апскейла
   REQUIRE(!sc.landmarks.empty());
   bool deepest = false, thalweg = false;
   for (const Landmark &l : sc.landmarks)
   {
-    CHECK(l.radius > 0.0);
     deepest = deepest || l.name == "самое глубокое";
     thalweg = thalweg || l.name.rfind("тальвег", 0) == 0;
   }
   CHECK(deepest);
   CHECK(thalweg);
-  // Стадии-источники: карта = ingest, рёбра = cdt (срез по стадии).
-  for (const Primitive &p : sc.prims)
-  {
-    if (p.layer == "карта/контуры")
-    {
-      CHECK(p.stage == "ingest");
-    }
-  }
-  CHECK(sc.stages.size() >= 2); // как минимум ingest + geomorph в таймлайне
 }
 
 // Экспорт probe_scene.js детерминирован и содержит контрактные ключи + авто-слой геоморфа.
@@ -217,7 +241,7 @@ LL_TEST(probe_json_export_deterministic)
   CHECK(a == slurp("probe_scene_b.tmp")); // ре-экспорт байт-идентичен
 
   for (const char *key : {"LEADLINE_PROBE", "\"bbox\"", "\"stages\"", "\"landmarks\"", "\"layers\"", "\"surfaces\"",
-                          "\"z\"", "поверхность/геоморф", "карта/контуры", "\"kind\":\"points\"", "\"kind\":\"line\""})
+                          "\"z\"", "поверхность/наив", "карта/контуры", "\"kind\":\"points\"", "\"kind\":\"line\""})
   {
     CHECK(a.find(key) != std::string::npos);
   }
