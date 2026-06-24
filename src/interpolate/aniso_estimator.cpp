@@ -360,7 +360,10 @@ AnisoField buildAnisoField(const TinField &tin, const Dcel &dcel, AnisoParams pa
     }
   }
   af.vgrad = vertexGrads(tin, dcel, af.grads, af.incident);
-  tensionGradients(tin, af.vgrad); // ужать градиенты против CT-звона (anti-overshoot), C1 сохраняется
+  if (params.tension)
+  {
+    tensionGradients(tin, af.vgrad); // ужать градиенты против CT-звона (anti-overshoot), C1 сохраняется
+  }
   return af;
 }
 

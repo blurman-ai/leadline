@@ -26,6 +26,7 @@ struct AnisoParams
   double aMax = 4.0; // макс. вытяжение ядра вдоль структуры при coherence=1
   int kRing = 2;     // радиус соседства (хопов по сетке) для steering-ядра
   SurfaceMethod method = SurfaceMethod::MlsC0;
+  bool tension = true; // ужимать ли градиенты против CT-звона (063: режим управляемый, fidelity↔звон)
 };
 
 // Предрасчёт по сетке: per-face градиенты, per-vertex направления, инцидентность вершина→полурёбра,

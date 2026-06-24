@@ -186,6 +186,10 @@ target_link_libraries(channel_probe PRIVATE leadline_core)
 add_executable(contour_density tools/contour_density.cpp)
 target_link_libraries(contour_density PRIVATE leadline_core)
 
+# --- diag: wrinkle_diag (063) — overshoot vs oscillation CT-поверхности при tension ON/OFF ---
+add_executable(wrinkle_diag tools/wrinkle_diag.cpp)
+target_link_libraries(wrinkle_diag PRIVATE leadline_core)
+
 # --- gate: membership_gate (вторичная волна) ---
 add_executable(membership_gate tools/membership_gate.cpp)
 target_link_libraries(membership_gate PRIVATE leadline_core)
