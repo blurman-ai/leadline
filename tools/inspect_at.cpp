@@ -5,9 +5,9 @@
 // The program serves raw numbers and DOES NOT name the shape. It also shows the pipeline's CLAIMED geomorph
 // label (089) for cross-checking — that is a claim to verify, not a verdict by the probe.
 //
-// Region around the point scales to local source-data density (task #103):
-//   contour near (dist<=s): window side = 4*s,  s = vertex step of nearest source isobath
-//   no contour near       : window side = 4*d,  d = distance to nearest source datum (vertex/sounding)
+// Region around the point scales to local source-data density (task #103, variant C):
+//   any source contour present: window side = 4*s,  s = vertex step of nearest source isobath
+//   contour-free chart         : window side = 4*d,  d = distance to nearest source datum (vertex/sounding)
 // Layers: z-grid (naive+geomorph+diff), per-node normals (central differences), edge sharpness (dihedral).
 #include <sys/stat.h>
 
@@ -23,6 +23,7 @@
 
 #include "contour_extract.h"
 #include "contour_tin.h"
+#include "geomorph/corridor.h"
 #include "geomorph/feature_label.h"
 #include "interpolate/sample.h"
 #include "seabed.h"
@@ -563,6 +564,7 @@ struct Report
   LabelComponent comp;
   PatchStats ps;
   EdgeStats es;
+  CorridorProbe cor; // raw closure numbers behind the CLAIMED label (#103: see WHY, not trust the enum)
 };
 
 // One probe's sampled layers + computed report (bundled to keep writer/printer signatures small).
@@ -572,6 +574,48 @@ struct ProbeResult
   std::vector<EdgeRow> edges;
   Report r;
 };
+
+const char *corridorName(Corridor c)
+{
+  switch (c)
+  {
+  case Corridor::Channel:
+    return "Channel";
+  case Corridor::Pit:
+    return "Pit";
+  case Corridor::Ridge:
+    return "Ridge";
+  case Corridor::Bank:
+    return "Bank";
+  case Corridor::Slope:
+  default:
+    return "Slope";
+  }
+}
+
+// Сырьё за CLAIMED: знаковая кривизна, центр, профиль closure-drop в 8 направлениях (drop>0 =
+// «закрывается» в эту сторону) + агрегаты closureStats: сколько противоположных пар замкнуто и
+// насколько изотропно замыкание (aniso=min/max). Все пары замкнуты и aniso высок => яма/банка;
+// есть открытая пара / aniso низок => канал/гребень. Это и есть дискриминатор формы, видимый числами.
+void printCorridor(const CorridorProbe &c)
+{
+  const ClosureStats s = closureStats(c);
+  std::printf("corridor: %s  kc=%+.4f zc=%.2f step=%.0f  closedPairs=%d/%d aniso=%.2f  drops[", corridorName(c.label),
+              c.kc, c.zc, c.step, s.nClosedPairs, s.nPairs, s.aniso);
+  for (int k = 0; k < kCorridorDirs; ++k)
+  {
+    const double d = c.drop[static_cast<std::size_t>(k)];
+    if (std::isfinite(d))
+    {
+      std::printf("%+.2f ", d);
+    }
+    else
+    {
+      std::printf("n/a ");
+    }
+  }
+  std::printf("]\n");
+}
 
 void printSummary(const ProbeResult &pr, double zc)
 {
@@ -583,6 +627,7 @@ void printSummary(const ProbeResult &pr, double zc)
               r.reg.contourMode ? "contour" : "fallback", r.reg.sGrid / sc, r.reg.dGrid / sc, r.reg.side / sc,
               0.5 * r.reg.side / sc, kGridN, kGridN);
   std::printf("CLAIMED label at center: %s   (z_naive=%.2f)\n", r.claimed, zc);
+  printCorridor(r.cor);
   std::printf("component: faces=%d label=%s touchesFrame=%s touchesWall=%s oneFaceWide=%s elong=%.2f\n", r.comp.faces,
               featureName(r.comp.label), r.comp.touchesDomainFrame ? "y" : "n", r.comp.touchesWall ? "y" : "n",
               r.comp.oneFaceWide ? "y" : "n", r.comp.elongation);
@@ -651,7 +696,8 @@ ProbeResult buildProbe(const Stage4Mesh &mesh, const WallField &wf, const Args &
                 featureName(labels[static_cast<std::size_t>(face)]),
                 componentAt(mesh.tin, mesh.dcel, labels, face),
                 patchStats(pr.g),
-                edgeStats(pr.edges, args.wx, args.wy)};
+                edgeStats(pr.edges, args.wx, args.wy),
+                classifyCorridorProbe(CorridorView{mesh.tin, mesh.dcel, mesh.af}, face, center)};
   return pr;
 }
 
