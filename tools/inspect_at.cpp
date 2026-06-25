@@ -28,6 +28,7 @@
 #include "geomorph/corridor.h"
 #include "geomorph/feature_label.h"
 #include "geomorph/flow_accum.h"
+#include "geomorph/skeleton.h"
 #include "geomorph/thalweg.h"
 #include "interpolate/sample.h"
 #include "predicates.h"
@@ -485,6 +486,7 @@ struct Args
   bool census = false;
   bool density = false;    // characterize source-data density vs depth and check corridor adequacy against it
   std::string crenulation; // dir to dump crenulations.csv (data-direct channel/ridge from contour bends); empty=off
+  std::string skeleton;    // dir to dump skeleton.csv (contour medial axis, 083); empty=off
   bool ok = false;
 };
 
@@ -521,6 +523,11 @@ Args parseArgs(int argc, char **argv)
     else if (s == "--crenulation")
     {
       a.crenulation = (i + 1 < argc && argv[i + 1][0] != '-') ? argv[i + 1] : ".";
+      a.ok = true;
+    }
+    else if (s == "--skeleton")
+    {
+      a.skeleton = (i + 1 < argc && argv[i + 1][0] != '-') ? argv[i + 1] : ".";
       a.ok = true;
     }
     else if (s == "--mapdump" && i + 1 < argc)
@@ -1409,6 +1416,111 @@ void runCrenulation(const Stage4Mesh &mesh, const std::string &dir)
   }
 }
 
+// Контур-скелет (медиальная ось между изобатами, 083): cross-contour структура, обходящая меандр-проблему
+// одиночного контура. Шаг 1 — посчитать сырьё (contourSkeleton → prune → polylines) и вывести для глаза,
+// прежде чем типизировать канал/хребет. Параметры масштабируются к медианному звену контура.
+// Типизация сегмента медиальной оси ПОПЕРЕЧНЫМ тестом глубины вдоль ПРАВИЛЬНОГО локуса (центр коридора,
+// не одиночный контур). Медиаль глубже обеих перпенд. сторон = дно трога (канал); мельче = гребень; иначе
+// транзитный склон. Меандр берега отсеивается: его ось идёт ВДОЛЬ между контурами → стороны straddle → транзит.
+const char *typeAxisSegment(const Stage4Mesh &mesh, const AxisSegment &s)
+{
+  const Point m{(s.a.x + s.b.x) / 2, (s.a.y + s.b.y) / 2};
+  const double dx = static_cast<double>(s.b.x - s.a.x), dy = static_cast<double>(s.b.y - s.a.y);
+  const double dl = std::hypot(dx, dy);
+  if (dl < 1.0)
+  {
+    return "transit";
+  }
+  const double nx = -dy / dl, ny = dx / dl;
+  const double h = s.face >= 0 ? faceMeanEdge(mesh.tin, s.face) : dl;
+  const Point pl{m.x + static_cast<std::int64_t>(std::llround(nx * h)), m.y + static_cast<std::int64_t>(std::llround(ny * h))};
+  const Point pr{m.x - static_cast<std::int64_t>(std::llround(nx * h)), m.y - static_cast<std::int64_t>(std::llround(ny * h))};
+  const std::optional<double> dm = sampleDepth(mesh.tin, mesh.dcel, m, s.face >= 0 ? s.face : 0);
+  const std::optional<double> dL = sampleDepth(mesh.tin, mesh.dcel, pl, 0);
+  const std::optional<double> dR = sampleDepth(mesh.tin, mesh.dcel, pr, 0);
+  if (!dm || !dL || !dR)
+  {
+    return "transit";
+  }
+  if (*dm > *dL && *dm > *dR)
+  {
+    return "Channel"; // медиаль глубже обеих сторон = дно трога
+  }
+  if (*dm < *dL && *dm < *dR)
+  {
+    return "Ridge"; // мельче обеих = гребень
+  }
+  return "transit";
+}
+
+void runSkeleton(const Stage4Mesh &mesh, const std::string &dir)
+{
+  std::vector<double> seglen;
+  for (const Contour &c : mesh.chart.contours)
+  {
+    for (const Segment &s : c.segments)
+    {
+      seglen.push_back(std::hypot(static_cast<double>(s.b.x - s.a.x), static_cast<double>(s.b.y - s.a.y)));
+    }
+  }
+  std::sort(seglen.begin(), seglen.end());
+  const double med = seglen.empty() ? 50.0 : seglen[seglen.size() / 2];
+  const std::vector<AxisSegment> segs = pruneSkeletonComponents(contourSkeleton(mesh.tin, mesh.dcel), 4.0 * med);
+  std::vector<std::string> types(segs.size());
+  int nCh = 0, nRi = 0, nTr = 0;
+  for (std::size_t i = 0; i < segs.size(); ++i)
+  {
+    types[i] = typeAxisSegment(mesh, segs[i]);
+    nCh += types[i] == "Channel";
+    nRi += types[i] == "Ridge";
+    nTr += types[i] == "transit";
+  }
+  std::printf("skeleton: %zu axis segs -> channel=%d ridge=%d transit=%d (medChord=%.0f grid)\n", segs.size(), nCh, nRi,
+              nTr, med);
+  // Кросс-сверка с corridor: садится ли типизированная ось на грань той же метки? Два НЕЗАВИСИМЫХ метода
+  // (медиаль контуров vs зонд поверхности) — высокое согласие = сигнал надёжен.
+  const std::vector<BathyFeature> labels = classifyAll(mesh);
+  int agree = 0, tot = 0;
+  for (std::size_t i = 0; i < segs.size(); ++i)
+  {
+    if (types[i] == "transit")
+    {
+      continue;
+    }
+    const Point m{(segs[i].a.x + segs[i].b.x) / 2, (segs[i].a.y + segs[i].b.y) / 2};
+    const int f = locateFace(mesh.dcel, m, segs[i].face >= 0 ? segs[i].face : 0);
+    if (f < 0)
+    {
+      continue;
+    }
+    ++tot;
+    const BathyFeature lb = labels[static_cast<std::size_t>(f)];
+    const bool isCh = lb == BathyFeature::Channel || lb == BathyFeature::Pit;
+    const bool isRi = lb == BathyFeature::Ridge || lb == BathyFeature::Bank;
+    agree += (types[i] == "Channel" && isCh) || (types[i] == "Ridge" && isRi);
+  }
+  std::printf("cross-check vs corridor: %d/%d typed axis-segs land on matching label (%.0f%%)\n", agree, tot,
+              100.0 * agree / std::max(1, tot));
+  if (dir.empty())
+  {
+    return;
+  }
+  makeDirs(dir);
+  std::FILE *f = std::fopen((dir + "/skeleton.csv").c_str(), "w");
+  if (!f)
+  {
+    return;
+  }
+  std::fprintf(f, "ax,ay,bx,by,type\n");
+  for (std::size_t i = 0; i < segs.size(); ++i)
+  {
+    std::fprintf(f, "%.2f,%.2f,%.2f,%.2f,%s\n", mesh.quant.toWorldX(segs[i].a.x), mesh.quant.toWorldY(segs[i].a.y),
+                 mesh.quant.toWorldX(segs[i].b.x), mesh.quant.toWorldY(segs[i].b.y), types[i].c_str());
+  }
+  std::fclose(f);
+  std::printf("wrote %s/skeleton.csv\n", dir.c_str());
+}
+
 } // namespace
 
 // Top-down map dump: faces (Slope/Flat + supported Channel/Ridge fills) + points (Pit/Bank vertices).
@@ -1490,6 +1602,12 @@ int main(int argc, char **argv)
   {
     std::printf("=== contour crenulation (rule of V's): %s ===\n", args.chart.empty() ? "(synthetic)" : args.chart.c_str());
     runCrenulation(mesh, args.crenulation);
+    return 0;
+  }
+  if (!args.skeleton.empty())
+  {
+    std::printf("=== contour skeleton / medial axis (083): %s ===\n", args.chart.empty() ? "(synthetic)" : args.chart.c_str());
+    runSkeleton(mesh, args.skeleton);
     return 0;
   }
   return runPointProbe(mesh, wf, args);

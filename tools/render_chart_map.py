@@ -129,6 +129,29 @@ def draw_crenulations(ax, crens):
                    linewidths=0.7, zorder=8)
 
 
+# Typed contour medial axis (083): channel axis (trough centreline) vs ridge axis (crest centreline).
+# High-contrast vs the muted face fills so the axis reads as a line, not a fill.
+SKEL_STYLE = {"Channel": "#00e5ff", "Ridge": "#ff2bd6"}
+
+
+def read_skeleton(path):
+    """skeleton.csv (ax,ay,bx,by,type) -> {type: [segments]}; empty if absent."""
+    skel = {}
+    if not os.path.exists(path):
+        return skel
+    with open(path) as fh:
+        for r in csv.DictReader(fh):
+            skel.setdefault(r.get("type", "transit"), []).append(
+                [(float(r["ax"]), float(r["ay"])), (float(r["bx"]), float(r["by"]))])
+    return skel
+
+
+def draw_skeleton(ax, skel):
+    for t, segs in skel.items():
+        if t in SKEL_STYLE and segs:
+            ax.add_collection(LineCollection(segs, colors=[SKEL_STYLE[t]], linewidths=2.2, zorder=9))
+
+
 def build_legend(counts, pts, crens):
     order = ["Channel", "Ridge", "Slope", "Flat"]
     legend = [Patch(facecolor=LABEL_COLOR[k], edgecolor="#888", label=f"{k} {counts.get(k, 0)}")
@@ -174,6 +197,7 @@ def main():
     dump_dir = os.path.dirname(sys.argv[2])
     pts = read_points(os.path.join(dump_dir, "points.csv"))
     crens = read_crenulations(os.path.join(dump_dir, "crenulations.csv"))
+    skel = read_skeleton(os.path.join(dump_dir, "skeleton.csv"))
     out = sys.argv[3]
     title = sys.argv[4] if len(sys.argv) > 4 else "ENC classifier map"
 
@@ -191,6 +215,7 @@ def main():
     draw_overlays(ax, chart)
     draw_points(ax, pts)
     draw_crenulations(ax, crens)
+    draw_skeleton(ax, skel)
 
     ax.set_aspect("equal")
     ax.autoscale()
