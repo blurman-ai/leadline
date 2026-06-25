@@ -2,7 +2,6 @@
 // suspicious spot in /view (writes world x,y to feedback.json / shown in the prompt), then runs:
 //   ./inspect_at --at-world <x> <y>
 // and reads the numbers to see what is wrong there.
-#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -69,7 +68,7 @@ std::vector<double> sampleAcross(const Stage4Mesh &mesh, Point center, int start
     const std::optional<double> zz = sampleDepth(mesh.tin, mesh.dcel, q, startFace);
     if (zz)
     {
-      z.push_back(*zz);
+      z.push_back(-*zz); // elevation (-depth): deeper = lower, so a channel reads as trough/local_minimum
     }
   }
   return z;
@@ -117,9 +116,7 @@ int main(int argc, char **argv)
   const LabelComponent comp = componentAt(mesh.tin, mesh.dcel, labels, face);
 
   bool dirKnown = false;
-  const double extX = comp.bboxMaxX - comp.bboxMinX;
-  const double extY = comp.bboxMaxY - comp.bboxMinY;
-  const double span = std::max({extX, extY, 20000.0});
+  const double span = 80000.0; // fixed ~80 m local window (feature sigmas are 38-70 m)
   const std::vector<double> prof = sampleAcross(mesh, grid, face, span, dirKnown);
   const ProfileDescriptor d = classifyProfile(prof);
 
@@ -134,7 +131,7 @@ int main(int argc, char **argv)
               mesh.quant.toWorldX(static_cast<std::int64_t>(comp.bboxMaxX)),
               mesh.quant.toWorldY(static_cast<std::int64_t>(comp.bboxMinY)),
               mesh.quant.toWorldY(static_cast<std::int64_t>(comp.bboxMaxY)));
-  std::printf("cross-section across (dir=%s): z=[", dirKnown ? "gradient" : "unknown");
+  std::printf("cross-section elev across (dir=%s): elev=[", dirKnown ? "gradient" : "unknown");
   for (std::size_t i = 0; i < prof.size(); ++i)
   {
     std::printf("%s%.2f", i ? "," : "", prof[i]);
