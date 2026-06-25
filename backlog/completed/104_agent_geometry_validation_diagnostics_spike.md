@@ -3,19 +3,19 @@
 - Стадия: 4 / validate
 - Модуль: VALIDATE / PROBE / GEOMORPH
 - Сложность: medium
-- Статус: new
-- Открыто: 2026-06-25
+- Статус: **completed** (2026-06-25) — findings зафиксированы; R1 реализован отдельной задачей **#105** (`ad500a9`); R2 отложен
+- Открыто: 2026-06-25 · Завершено: 2026-06-25
 - Связано: 100 (inspection harness), 103 (agent section probe), 089 (feature facade), 072/077/080 (sliver/needle)
-- Блокирует: уточнение финального scope #103; возможные малые улучшения #100 package
+- Породил: **105** (PROBE TRUST coverage rollup — R1, completed)
 
 ## Цель
 
-Глубоко разобрать, какие идеи из внешних источников по agent/CAD geometry validation и mesh-quality
-диагностике **реально добавляют ценность** к #100/#103, а какие уже реализованы, запланированы или не
-подходят leadline.
+Зафиксировать результат разбора внешних источников по agent/CAD geometry validation и mesh-quality
+диагностике: **почти всё полезное уже есть в #100/#103**, не заводить второй слой диагностики и не
+дублировать уже реализованные локализацию / CSV-first / PNG-gate / sliver-aware edge diagnostics.
 
-Это **analysis spike**, не фича. Результат — короткий decision-док: брать / не брать / уже есть / позже.
-Кодить только после отдельного решения автора.
+Это **analysis spike**, не фича. Findings уже записаны ниже в этом файле. Кодить только после отдельного
+решения автора.
 
 ## Контекст
 
@@ -34,76 +34,31 @@
 - `edgeDihedral` с `n/a(sliver)` вместо фальшивой метрики;
 - smoke-check отдельно от интерпретации формы.
 
-Нужно не дублировать это, а найти **оставшийся полезный минимум**.
+Вывод спайка: не дублировать это. Оставшийся полезный минимум — только компактный trust/coverage rollup
+для #103 (R1), плюс отложенный mesh-quality split (R2) только если R1 на реальном тайле окажется мало.
 
-## Что проанализировать
+## Что считать уже закрытым
 
-1. **Матрица “источник → идея → статус в leadline”.**
-   - `already exists`: есть в #100/#103, не заводить задачу.
-   - `planned`: уже записано в #103, не дублировать.
-   - `useful delta`: малая конкретная добавка.
-   - `reject`: не подходит по C2/C3/clean-room или превращает probe в oracle.
+- programmatic measurements — уже есть (`grid/normals/edges/sections/meta`);
+- локализация — уже есть (`face/component`, bbox, wall/frame, edge distance);
+- PNG-gate — уже есть и plotting-only;
+- sliver-aware edge diagnostics — уже есть (`edgeDihedral` → `n/a(sliver)`, `n_sliver`);
+- smoke отдельно от формы — уже есть;
+- агент/автор судит форму — уже зафиксировано в #100/#103.
 
-2. **Coverage / partial diagnostic.**
-   Проверить, чего не хватает в #103 summary/meta:
-   - `offmesh_nodes / total_nodes`;
-   - `invalid_normals / total_normals`;
-   - `dihedral_measured_edges / covered_edges`;
-   - `geo_sections_skipped` и причина;
-   - `probe_coverage_status = full | partial | weak`.
+## Остаток после спайка
 
-3. **Mesh-quality summary.**
-   Проверить применимость CGAL/Triangle-style сигналов:
-   - `min_angle_min`, `min_angle_p05/median`;
-   - `edge_ratio_max`;
-   - `needle_faces_in_patch`, `cap_faces_in_patch`, `sliver_faces_in_patch`;
-   - `sliver_dominated` как качество измерительного окна, **не** вердикт формы.
-
-4. **Статусы вместо вердиктов.**
-   Оценить, стоит ли в #103 meta/stdout печатать независимые статусы:
-   - `topology_status`;
-   - `sampling_status`;
-   - `mesh_quality_status`;
-   - `interpretation_status=agent_required`.
-
-5. **#100 vs #103 разделение.**
-   Проверить, какие из этих сигналов нужны:
-   - в #103 raw probe по точке;
-   - в #100 inspection package по подозрительным компонентам;
-   - в обоих местах через общий helper;
-   - нигде.
-
-6. **Проверка против текущего кода.**
-   Перед рекомендациями открыть фактические файлы:
-   - `src/validate/geometry_check.*`
-   - `src/validate/surface_diag.*`
-   - `src/validate/section_probe.*`
-   - `tools/inspect_at.cpp`
-   - `tools/render_probe.py`
-   - `backlog/wip/103_agent_section_probe.md`
-   - `backlog/completed/100_agent_geometry_inspection_harness_compact.md`
-
-## Deliverable
-
-Создать analysis-док, например:
-
-```text
-backlog/new/104_agent_geometry_validation_diagnostics_spike_findings.md
-```
-
-Минимальное содержание:
-
-- таблица идей и статусов (`already exists` / `planned` / `useful delta` / `reject`);
-- 3–7 конкретных рекомендаций, отсортированных по ценности;
-- для каждой рекомендации: где печатать, какие поля, почему это не oracle формы;
-- kill-list того, что не делать;
-- ссылка на `docs/refs/README.md` → “Agent geometry validation / CAD-loop references (#100/#103)”.
+- **R1 (✓ DONE → #105, `ad500a9`):** компактный `PROBE TRUST` / coverage rollup. Реализован, гейт пройден
+  (`full`/`partial`/`weak` достижимы на реальном прогоне), тест `probe_trust` зелёный. Спека для исполнителя
+  записана ниже (оставлена как историческая запись).
+- **R2 (defer):** per-patch min-angle / edge-ratio / needle-cap split. Делать только если R1 окажется
+  недостаточно на real-data gate.
+- Остальное — `already exists` или `reject`, см. findings ниже.
 
 ## Acceptance / kill-criterion
 
-Спайк считается полезным, если после него есть **не больше 1–2 малых follow-up задач** или явное решение
-“ничего не добавлять, #103 достаточно”. Если анализ разрастается в новый framework, он провален:
-надо вернуться к минимальным coverage/mesh-quality сигналам.
+Спайк считается закрытым как analysis: ниже есть матрица, kill-list, R1 и R2. Он не должен разрастаться
+в новый framework. Если автор не даёт отдельную команду на R1, никаких изменений в коде из #104 не делать.
 
 ## Публичные источники
 
@@ -166,7 +121,7 @@ sliver, гладкость **неизмерима**, но метку выдат�
 
 ## Рекомендации (по убыванию ценности)
 
-### R1 — PROBE TRUST: компактный rollup-статус достоверности измерения  ⟵ реальный, расписан для Хайку
+### R1 — PROBE TRUST: компактный rollup-статус достоверности измерения  ✓ РЕАЛИЗОВАН → #105 (`ad500a9`)
 
 **Что:** одна пере-сводка (`coverage = full | partial | weak`) поверх уже собираемых счётчиков +
 строка `interpretation_status=agent_required`. Печатается в stdout-сводку и в `meta.txt` рядом с
@@ -180,7 +135,7 @@ sliver, гладкость **неизмерима**, но метку выдат�
   закодирован явно (`interpretation_status=agent_required`). Пороги — про измеримость, не про
   «банк/канал». Clean-room-safe (чистые целые счётчики).
 - **Стоимость:** дёшево по токенам (1 строка в stdout + ~7 пар в meta), код — один раз (≤50 строк
-  + 1 тест-кейс). Подробная спека → секция «## R1 — спека для Хайку».
+  + 1 тест-кейс). As-built и диагностика → `backlog/completed/105_probe_trust_coverage_status.md`.
 
 ### R2 — per-patch mesh-quality split (needle/cap + распределение min-angle)  ⟵ useful delta, ОТЛОЖЕН
 
@@ -225,8 +180,16 @@ sliver, гладкость **неизмерима**, но метку выдат�
 
 ---
 
-# R1 — спека для Хайку (PROBE TRUST block)
+# R1 — спека для Хайку (PROBE TRUST block)  ✓ РЕАЛИЗОВАНО (#105, `ad500a9`)
 
+> **Эта спека выполнена** — см. `backlog/completed/105_probe_trust_coverage_status.md` (as-built, гейт,
+> пороги, диагностика). Текст ниже оставлен как историческая запись того, что было выдано Хайку (материал
+> для статьи: спайк → спека → делегирование исполнителю → верификация). Реальность отличалась в одном:
+> consumer-половину (вызов + печать + meta) автор подключил параллельно в `5b95631`/`3aa5e67`, а Хайку
+> закрыл producer (`probeTrust`) и снял дубль `buildMeshFromChart` — вместе это расшило сборку HEAD.
+>
+> ─── оригинальная спека ───
+>
 > Исполнитель: Claude Haiku. Задача **узкая и механическая**. НЕ классифицируй форму, НЕ трогай
 > классификатор/коридор, НЕ добавляй пороги формы. Только посчитать счётчики достоверности окна и
 > напечатать. Перед кодом прочитай `tools/inspect_at.cpp` и `src/validate/section_probe.{h,cpp}`
