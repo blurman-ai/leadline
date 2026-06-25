@@ -156,10 +156,18 @@ jobs:
       contents: read
       pull-requests: write
     steps:
-      - name: Checkout (with full history)
+      - name: Checkout (shallow)
         uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
+        # No fetch-depth: 0. archcheck --diff rebuilds the baseline graph from the
+        # base SNAPSHOT (git diff = tree-vs-tree, git worktree = one tree checkout);
+        # it never walks history or needs a merge-base. Fetch just that one snapshot
+        # below for PRs. Full scan (push) needs no history at all.
+
+      - name: Fetch baseline snapshot (PR only, depth 1)
+        if: github.event_name == 'pull_request'
+        run: |
+          base="${{ github.base_ref }}"
+          git fetch --no-tags --depth=1 origin "+refs/heads/$base:refs/remotes/origin/$base"
 
       # Pinned release binary вместо сборки из исходников: секунды вместо ~3-4 мин.
       # Static-asset работает на любом дистрибутиве; пин по тегу + checksum (не latest)
