@@ -78,6 +78,7 @@ add_library(leadline_core
   src/validate/geometry_snapshot.cpp
   src/validate/geometry_inspection_case.cpp
   src/validate/geometry_inspection_export.cpp
+  src/validate/geometry_profile.cpp
   src/geomorph/confidence.cpp
   src/geomorph/curvature.cpp
   src/geomorph/feature_label.cpp
@@ -282,6 +283,7 @@ add_executable(leadline_tests
   tests/geometry_snapshot_test.cpp
   tests/geometry_inspection_case_test.cpp
   tests/geometry_inspection_export_test.cpp
+  tests/geometry_profile_test.cpp
   tests/confidence_test.cpp
   tests/curvature_test.cpp
   tests/corridor_test.cpp

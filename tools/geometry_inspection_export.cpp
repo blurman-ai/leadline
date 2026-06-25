@@ -14,6 +14,7 @@
 #include "truth_field.h"
 #include "validate/geometry_check.h"
 #include "validate/geometry_inspection_case.h"
+#include "validate/geometry_profile.h"
 #include "validate/label_components.h"
 
 using namespace leadline;
@@ -77,6 +78,14 @@ int main(int argc, char **argv)
     return 1;
   }
 
+  // Hard pre-gate (P2): the cross-section descriptors must classify CALIB scenes as their known
+  // truth, else the summariser is lying and the package must not be trusted.
+  if (!descriptorCalibrationPasses())
+  {
+    std::fprintf(stderr, "descriptor calibration FAILED (P2) — package not generated\n");
+    return 1;
+  }
+
   const std::vector<BathyFeature> labels = classifyAll(mesh);
   const std::vector<LabelComponent> components = computeLabelComponents(mesh.tin, mesh.dcel, labels);
   const std::vector<InspectionCase> cases = selectInspectionCases(components, maxCases);
@@ -88,6 +97,7 @@ int main(int argc, char **argv)
   const int written = writeInspectionPackage(cfg, cases, components);
 
   std::printf("smoke pre-gate: clean\n");
+  std::printf("descriptor calibration: passed\n");
   std::printf("inspection package: %d cases -> %s\n", written, cfg.outDir.c_str());
   std::printf("index: %s/inspection_cases.jsonl\n", cfg.outDir.c_str());
   return 0;
