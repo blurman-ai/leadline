@@ -1,146 +1,692 @@
-// Measure the harness diagnostics at a viewer-selected world coordinate, with RADIAL cross-sections.
-// The author shift-clicks the suspicious spot in /view (writes world x,y to feedback.json / shown in
-// the prompt), then runs:
-//   ./inspect_at --at-world <x> <y> [--rays N]
-// and reads the RAW elevation profiles (>=5 directions) to judge the feature himself. The program
-// serves raw numbers; the per-ray shape "hint" is non-binding (see task #103).
+// Agent section probe (#103): emit RAW local seabed data around a world point so the agent judges the
+// classification himself. The author shift-clicks the suspicious spot in /view (world x,y in the prompt /
+// feedback.json), then runs:
+//   ./inspect_at --at-world <x> <y> [--run-id <id>]
+// The program serves raw numbers and DOES NOT name the shape. It also shows the pipeline's CLAIMED geomorph
+// label (089) for cross-checking — that is a claim to verify, not a verdict by the probe.
+//
+// Region around the point scales to local source-data density (task #103):
+//   contour near (dist<=s): window side = 4*s,  s = vertex step of nearest source isobath
+//   no contour near       : window side = 4*d,  d = distance to nearest source datum (vertex/sounding)
+// Layers: z-grid (naive+geomorph+diff), per-node normals (central differences), edge sharpness (dihedral).
+#include <sys/stat.h>
+
+#include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
+#include "contour_extract.h"
+#include "contour_tin.h"
 #include "geomorph/feature_label.h"
 #include "interpolate/sample.h"
 #include "seabed.h"
 #include "stage4.h"
 #include "truth_field.h"
-#include "validate/geometry_check.h"
-#include "validate/geometry_profile.h"
 #include "validate/label_components.h"
+#include "validate/section_probe.h"
+#include "validate/surface_diag.h"
 
 using namespace leadline;
 
 namespace
 {
 
-constexpr double kPi = 3.141592653589793;
-constexpr double kSpanGrid = 80000.0; // fixed ~80 m local window (feature sigmas are 38-70 m)
+constexpr int kGridN = 10;                 // 10x10 samples (task #103)
+constexpr double kDeg = 57.29577951308232; // 180/pi
+constexpr double kSliverMinAngle = 5.0;    // dihedral skipped below this min-angle (matches surfaceDiagnostics)
 
-Point faceCentroid(const TinField &tin, int f)
+// --- small geometry helpers (grid units, double) ---
+
+double compassAspectDeg(double gx, double gy)
 {
-  const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(f)];
-  const auto &v = tin.ct.mesh.vertices;
-  return Point{(v[t.a].x + v[t.b].x + v[t.c].x) / 3, (v[t.a].y + v[t.b].y + v[t.c].y) / 3};
+  if (std::hypot(gx, gy) < 1e-12)
+  {
+    return -1.0; // flat: no direction
+  }
+  double a = std::atan2(gx, gy) * kDeg; // compass: N(+y)=0, E(+x)=90; downhill = depth-increase dir
+  return a < 0.0 ? a + 360.0 : a;
+}
+
+// --- grid sampling ---
+
+struct Grids
+{
+  std::vector<double> zNaive; // row-major j*N+i
+  std::vector<double> zGeo;
+  std::vector<char> valid;
+  std::vector<double> wx; // node world x per i
+  std::vector<double> wy; // node world y per j
+  std::vector<int> faces; // unique TIN faces the grid nodes fall into (deterministic, sorted)
+};
+
+double frac(int k) { return (static_cast<double>(k) - 0.5 * (kGridN - 1)) / (kGridN - 1); } // -0.5..0.5
+
+struct NodeSample
+{
+  double zNaive, zGeo;
+  int face; // -1 if off-mesh
+};
+
+NodeSample sampleNode(const Stage4Mesh &mesh, const WallField &wf, Point q, int prev)
+{
+  const int face = locateFace(mesh.dcel, q, prev);
+  if (face < 0)
+  {
+    return {std::nan(""), std::nan(""), -1};
+  }
+  return {baryDepth(mesh.tin, face, q), geomorphDepthAt(mesh, wf, face, q), face};
+}
+
+Grids makeGrids()
+{
+  Grids g;
+  g.zNaive.assign(kGridN * kGridN, std::nan(""));
+  g.zGeo.assign(kGridN * kGridN, std::nan(""));
+  g.valid.assign(kGridN * kGridN, 0);
+  g.wx.assign(kGridN, 0.0);
+  g.wy.assign(kGridN, 0.0);
+  return g;
+}
+
+Grids sampleGrids(const Stage4Mesh &mesh, const WallField &wf, Point center, double side)
+{
+  Grids g = makeGrids();
+  int prev = 0;
+  for (int j = 0; j < kGridN; ++j)
+  {
+    for (int i = 0; i < kGridN; ++i)
+    {
+      const Point q{center.x + static_cast<std::int64_t>(std::llround(frac(i) * side)),
+                    center.y + static_cast<std::int64_t>(std::llround(frac(j) * side))};
+      g.wx[i] = mesh.quant.toWorldX(q.x);
+      g.wy[j] = mesh.quant.toWorldY(q.y);
+      const NodeSample ns = sampleNode(mesh, wf, q, prev);
+      const std::size_t k = static_cast<std::size_t>(j * kGridN + i);
+      if (ns.face < 0)
+      {
+        continue;
+      }
+      prev = ns.face;
+      g.zNaive[k] = ns.zNaive;
+      g.zGeo[k] = ns.zGeo;
+      g.valid[k] = 1;
+      g.faces.push_back(ns.face);
+    }
+  }
+  std::sort(g.faces.begin(), g.faces.end());
+  g.faces.erase(std::unique(g.faces.begin(), g.faces.end()), g.faces.end());
+  return g;
+}
+
+// --- edge sharpness (dihedral) over the patch bbox ---
+
+struct EdgeRow
+{
+  int h;
+  double mx, my;         // midpoint world
+  double ax, ay, bx, by; // endpoints world (for drawing the edge)
+  const char *kind;
+  bool ok;
+  double geoDeg, naiveDeg;
+};
+
+// Unique interior edges (canonical half-edge id = min of the twin pair) bounding the given faces.
+std::vector<int> coveredEdges(const std::vector<HalfEdge> &he, const std::vector<int> &faces)
+{
+  std::vector<int> canon;
+  for (int f : faces)
+  {
+    for (int k = 0; k < 3; ++k)
+    {
+      const int h = 3 * f + k;
+      const int tw = he[static_cast<std::size_t>(h)].twin;
+      if (tw >= 0)
+      {
+        canon.push_back(std::min(h, tw));
+      }
+    }
+  }
+  std::sort(canon.begin(), canon.end());
+  canon.erase(std::unique(canon.begin(), canon.end()), canon.end());
+  return canon;
+}
+
+// Edges that bound the TIN faces the patch grid actually covers — the surface UNDER the patch. Few for
+// a coarse area (big triangles), many for a fine one. Each interior edge reported once.
+std::vector<EdgeRow> collectEdges(const Stage4Mesh &mesh, const WallField &wf, const std::vector<int> &faces)
+{
+  std::vector<EdgeRow> out;
+  const std::vector<Point> &v = mesh.tin.ct.mesh.vertices;
+  const std::vector<HalfEdge> &he = mesh.dcel.halfEdges;
+  for (int h : coveredEdges(he, faces))
+  {
+    const HalfEdge &e = he[static_cast<std::size_t>(h)];
+    const Point a = v[static_cast<std::size_t>(e.origin)];
+    const Point b = v[static_cast<std::size_t>(halfEdgeDest(mesh.dcel, h))];
+    const std::optional<std::pair<double, double>> d = edgeDihedral(mesh, wf, h, kSliverMinAngle);
+    out.push_back({h, mesh.quant.toWorldX((a.x + b.x) / 2), mesh.quant.toWorldY((a.y + b.y) / 2),
+                   mesh.quant.toWorldX(a.x), mesh.quant.toWorldY(a.y), mesh.quant.toWorldX(b.x),
+                   mesh.quant.toWorldY(b.y), e.wall ? "wall" : (e.constrained ? "contour" : "free"), d.has_value(),
+                   d ? d->first : 0.0, d ? d->second : 0.0});
+  }
+  return out;
+}
+
+// --- writers ---
+
+void makeDirs(const std::string &path)
+{
+  std::string acc;
+  for (std::size_t i = 0; i < path.size(); ++i)
+  {
+    acc.push_back(path[i]);
+    if ((path[i] == '/' || i + 1 == path.size()) && acc != "/" && !acc.empty())
+    {
+      ::mkdir(acc.c_str(), 0777);
+    }
+  }
+}
+
+void writeGridCsv(const std::string &dir, const Grids &g)
+{
+  std::FILE *f = std::fopen((dir + "/grid.csv").c_str(), "w");
+  if (!f)
+  {
+    return;
+  }
+  std::fprintf(f, "i,j,x,y,z_naive,z_geomorph,diff_geo_minus_naive,valid\n");
+  for (int j = 0; j < kGridN; ++j)
+  {
+    for (int i = 0; i < kGridN; ++i)
+    {
+      const std::size_t k = static_cast<std::size_t>(j * kGridN + i);
+      std::fprintf(f, "%d,%d,%.2f,%.2f,%.4f,%.4f,%.4f,%d\n", i, j, g.wx[i], g.wy[j], g.zNaive[k], g.zGeo[k],
+                   g.zGeo[k] - g.zNaive[k], g.valid[k] ? 1 : 0);
+    }
+  }
+  std::fclose(f);
+}
+
+// One normals.csv row: raw gradient + slope°/aspect° for naive then geo; nan where the node is off-mesh.
+void writeNormalRow(std::FILE *f, const Grids &g, int i, int j)
+{
+  const Grad2 n = centralGradient(GridView{g.zNaive, g.valid, kGridN, g.wx, g.wy}, i, j);
+  const Grad2 gg = centralGradient(GridView{g.zGeo, g.valid, kGridN, g.wx, g.wy}, i, j);
+  if (!n.ok && !gg.ok)
+  {
+    return;
+  }
+  std::fprintf(f, "%d,%d,%.2f,%.2f,", i, j, g.wx[i], g.wy[j]);
+  if (n.ok)
+  {
+    std::fprintf(f, "%.5f,%.5f,%.2f,%.1f,", n.gx, n.gy, std::atan(std::hypot(n.gx, n.gy)) * kDeg,
+                 compassAspectDeg(n.gx, n.gy));
+  }
+  else
+  {
+    std::fprintf(f, "nan,nan,nan,nan,");
+  }
+  if (gg.ok)
+  {
+    std::fprintf(f, "%.5f,%.5f,%.2f,%.1f\n", gg.gx, gg.gy, std::atan(std::hypot(gg.gx, gg.gy)) * kDeg,
+                 compassAspectDeg(gg.gx, gg.gy));
+  }
+  else
+  {
+    std::fprintf(f, "nan,nan,nan,nan\n");
+  }
+}
+
+void writeNormalsCsv(const std::string &dir, const Grids &g)
+{
+  std::FILE *f = std::fopen((dir + "/normals.csv").c_str(), "w");
+  if (!f)
+  {
+    return;
+  }
+  std::fprintf(f, "i,j,x,y,gx_naive,gy_naive,slope_naive_deg,aspect_naive_deg,gx_geo,gy_geo,slope_geo_deg,"
+                  "aspect_geo_deg\n");
+  for (int j = 0; j < kGridN; ++j)
+  {
+    for (int i = 0; i < kGridN; ++i)
+    {
+      writeNormalRow(f, g, i, j);
+    }
+  }
+  std::fclose(f);
+}
+
+void writeEdgesCsv(const std::string &dir, const std::vector<EdgeRow> &edges, double cx, double cy)
+{
+  std::FILE *f = std::fopen((dir + "/edges.csv").c_str(), "w");
+  if (!f)
+  {
+    return;
+  }
+  std::fprintf(f, "edge_id,mid_x,mid_y,dist_from_center_m,kind,dihedral_geo_deg,dihedral_naive_deg,ax,ay,bx,by,note\n");
+  for (const EdgeRow &r : edges)
+  {
+    const double dist = std::hypot(r.mx - cx, r.my - cy);
+    const char *g = r.ok ? "" : "nan";
+    if (r.ok)
+    {
+      std::fprintf(f, "%d,%.2f,%.2f,%.1f,%s,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,\n", r.h, r.mx, r.my, dist, r.kind, r.geoDeg,
+                   r.naiveDeg, r.ax, r.ay, r.bx, r.by);
+    }
+    else
+    {
+      std::fprintf(f, "%d,%.2f,%.2f,%.1f,%s,%s,%s,%.2f,%.2f,%.2f,%.2f,sliver\n", r.h, r.mx, r.my, dist, r.kind, g, g,
+                   r.ax, r.ay, r.bx, r.by);
+    }
+  }
+  std::fclose(f);
+}
+
+// --- horizontal sections (isobaths) over the patch ---
+
+double gridToWorldX(const Quantizer &q, double gx) { return q.originX() + gx / q.scale(); }
+double gridToWorldY(const Quantizer &q, double gy) { return q.originY() + gy / q.scale(); }
+
+bool nearSourceLevel(double level, const std::vector<double> &chartLevels)
+{
+  for (double cl : chartLevels)
+  {
+    if (std::fabs(level - cl) < 0.4)
+    {
+      return true;
+    }
+  }
+  return false;
+}
+
+// 6 auto-local levels over the patch z-range; flag those matching a real source isobath.
+std::vector<std::pair<double, bool>> autoLevels(double zmin, double zmax, const std::vector<double> &chartLevels)
+{
+  std::vector<std::pair<double, bool>> out;
+  if (zmax - zmin < 0.1)
+  {
+    return out;
+  }
+  for (int k = 1; k <= 6; ++k)
+  {
+    const double L = zmin + (static_cast<double>(k) / 7.0) * (zmax - zmin);
+    out.push_back({L, nearSourceLevel(L, chartLevels)});
+  }
+  return out;
+}
+
+struct Patch
+{
+  Point center;
+  double side;
+};
+
+// Naive isobaths: exact face-marching of the TIN, clipped to the patch bbox.
+void appendNaiveSections(std::FILE *f, const Stage4Mesh &mesh, const Patch &p,
+                         const std::vector<std::pair<double, bool>> &levels)
+{
+  const Quantizer &q = mesh.quant;
+  const double half = 0.5 * p.side;
+  for (const auto &lv : levels)
+  {
+    const IsoLevel iso = contourLevel(mesh.tin, lv.first);
+    for (const IsoSeg &s : iso.segs)
+    {
+      const double mx = 0.5 * (s.ax + s.bx), my = 0.5 * (s.ay + s.by);
+      if (std::fabs(mx - p.center.x) > half || std::fabs(my - p.center.y) > half)
+      {
+        continue;
+      }
+      std::fprintf(f, "naive,%.3f,%d,%.2f,%.2f,%.2f,%.2f\n", lv.first, lv.second ? 1 : 0, gridToWorldX(q, s.ax),
+                   gridToWorldY(q, s.ay), gridToWorldX(q, s.bx), gridToWorldY(q, s.by));
+    }
+  }
+}
+
+// Sample the geomorph field on a fine sub-grid over the patch; nullopt if any node is off-mesh (then geo
+// sections are skipped rather than drawing boundary artifacts — geo is a field, not a piecewise TIN).
+std::optional<TruthField> sampleGeoField(const Stage4Mesh &mesh, const WallField &wf, const Patch &p)
+{
+  const Quantizer &q = mesh.quant;
+  constexpr int kFine = 41;
+  const double x0 = gridToWorldX(q, p.center.x - 0.5 * p.side), y0 = gridToWorldY(q, p.center.y - 0.5 * p.side);
+  const double step = (p.side / q.scale()) / (kFine - 1);
+  TruthField field(GridSpec{kFine, kFine, x0, y0, step, step});
+  int prev = 0;
+  for (int jj = 0; jj < kFine; ++jj)
+  {
+    for (int ii = 0; ii < kFine; ++ii)
+    {
+      const Point pt = q.toGrid(field.worldX(ii), field.worldY(jj));
+      const int face = locateFace(mesh.dcel, pt, prev);
+      if (face < 0)
+      {
+        return std::nullopt;
+      }
+      prev = face;
+      field.set(ii, jj, geomorphDepthAt(mesh, wf, face, pt));
+    }
+  }
+  return field;
+}
+
+// Geomorph isobaths from the sampled field; one Contour per requested level (extractContours contract).
+void appendGeoSections(std::FILE *f, const Quantizer &q, const TruthField &field,
+                       const std::vector<std::pair<double, bool>> &levels)
+{
+  std::vector<double> lvls;
+  for (const auto &lv : levels)
+  {
+    lvls.push_back(lv.first);
+  }
+  const std::vector<Contour> cs = extractContours(field, lvls, q);
+  for (std::size_t i = 0; i < cs.size() && i < levels.size(); ++i)
+  {
+    for (const Segment &s : cs[i].segments)
+    {
+      std::fprintf(f, "geo,%.3f,%d,%.2f,%.2f,%.2f,%.2f\n", cs[i].level, levels[i].second ? 1 : 0,
+                   gridToWorldX(q, s.a.x), gridToWorldY(q, s.a.y), gridToWorldX(q, s.b.x), gridToWorldY(q, s.b.y));
+    }
+  }
+}
+
+int writeSections(const std::string &dir, const Stage4Mesh &mesh, const WallField &wf, const Patch &p,
+                  const std::vector<std::pair<double, bool>> &levels)
+{
+  std::FILE *f = std::fopen((dir + "/sections.csv").c_str(), "w");
+  if (!f)
+  {
+    return 0;
+  }
+  std::fprintf(f, "surface,level,coincides_source,ax,ay,bx,by\n");
+  appendNaiveSections(f, mesh, p, levels);
+  const std::optional<TruthField> field = sampleGeoField(mesh, wf, p);
+  if (field)
+  {
+    appendGeoSections(f, mesh.quant, *field, levels);
+  }
+  std::fclose(f);
+  return field ? 1 : 0;
+}
+
+// --- stdout summary (what the agent reads to judge) ---
+
+void printZGrid(const char *title, const Grids &g, const std::vector<double> &z)
+{
+  std::printf("%s (rows = +y north downward in print; deeper = larger):\n", title);
+  for (int j = kGridN - 1; j >= 0; --j) // print north (high y) on top
+  {
+    std::printf("  ");
+    for (int i = 0; i < kGridN; ++i)
+    {
+      const std::size_t k = static_cast<std::size_t>(j * kGridN + i);
+      if (g.valid[k])
+      {
+        std::printf("%6.2f ", z[k]);
+      }
+      else
+      {
+        std::printf("   .   ");
+      }
+    }
+    std::printf("\n");
+  }
 }
 
 std::vector<BathyFeature> classifyAll(const Stage4Mesh &mesh)
 {
   std::vector<BathyFeature> labels;
   const FeatureLabelView view{mesh.tin, mesh.dcel, mesh.af};
+  const auto &v = mesh.tin.ct.mesh.vertices;
   for (int f = 0; f < static_cast<int>(mesh.tin.ct.mesh.triangles.size()); ++f)
   {
-    labels.push_back(classifyFace(view, f, faceCentroid(mesh.tin, f)));
+    const Triangle &t = mesh.tin.ct.mesh.triangles[static_cast<std::size_t>(f)];
+    const Point c{(v[t.a].x + v[t.b].x + v[t.c].x) / 3, (v[t.a].y + v[t.b].y + v[t.c].y) / 3};
+    labels.push_back(classifyFace(view, f, c));
   }
   return labels;
 }
 
-// Sample a cross-section as elevation (= -depth) along a ray of angle `ang` through `center`,
-// +/- span both ways. Centre = middle sample. Off-mesh samples are dropped.
-std::vector<double> sampleRay(const Stage4Mesh &mesh, Point center, double ang, int startFace)
+// --- orchestration helpers (keep main small) ---
+
+struct Args
 {
-  const double dx = std::cos(ang);
-  const double dy = std::sin(ang);
-  std::vector<double> z;
-  for (int i = -2; i <= 2; ++i)
+  double wx = 0.0, wy = 0.0;
+  std::string runId = "synth";
+  bool ok = false;
+};
+
+Args parseArgs(int argc, char **argv)
+{
+  Args a;
+  for (int i = 1; i < argc; ++i)
   {
-    const double off = static_cast<double>(i) * (kSpanGrid / 2.0);
-    const Point q{center.x + static_cast<std::int64_t>(dx * off), center.y + static_cast<std::int64_t>(dy * off)};
-    const std::optional<double> zz = sampleDepth(mesh.tin, mesh.dcel, q, startFace);
-    if (zz)
+    const std::string s = argv[i];
+    if (s == "--at-world" && i + 2 < argc)
     {
-      z.push_back(-*zz);
+      a.wx = std::atof(argv[i + 1]);
+      a.wy = std::atof(argv[i + 2]);
+      a.ok = true;
+    }
+    else if (s == "--run-id" && i + 1 < argc)
+    {
+      a.runId = argv[i + 1];
     }
   }
-  return z;
+  return a;
 }
 
-void printRadialSections(const Stage4Mesh &mesh, Point center, int face, int rays)
+struct PatchStats
 {
-  std::printf("radial sections (%d rays, elevation = -depth; \"hint\" is a non-binding shape guess):\n", rays);
-  for (int r = 0; r < rays; ++r)
+  double zmin = 1e300, zmax = -1e300, maxAbsDiff = 0.0;
+};
+
+PatchStats patchStats(const Grids &g)
+{
+  PatchStats s;
+  for (std::size_t k = 0; k < g.zGeo.size(); ++k)
   {
-    const double ang = kPi * static_cast<double>(r) / static_cast<double>(rays); // 0..pi (a line is bidirectional)
-    const std::vector<double> prof = sampleRay(mesh, center, ang, face);
-    const ProfileDescriptor d = classifyProfile(detrendProfile(prof));
-    std::printf("  %3.0f deg  elev=[", ang * 180.0 / kPi);
-    for (std::size_t i = 0; i < prof.size(); ++i)
+    if (!g.valid[k])
     {
-      std::printf("%s%.2f", i ? "," : "", prof[i]);
+      continue;
     }
-    std::printf("]  hint=%s/%s\n", profileShapeName(d.shape), centerRoleName(d.centerRole));
+    s.zmin = std::min(s.zmin, g.zGeo[k]);
+    s.zmax = std::max(s.zmax, g.zGeo[k]);
+    s.maxAbsDiff = std::max(s.maxAbsDiff, std::fabs(g.zGeo[k] - g.zNaive[k]));
   }
+  return s;
+}
+
+struct EdgeStats
+{
+  int nFree = 0, nContour = 0, nWall = 0, nSliver = 0;
+  double worstGeo = 0.0, worstNaive = 0.0, worstDist = 0.0;
+};
+
+EdgeStats edgeStats(const std::vector<EdgeRow> &edges, double wx, double wy)
+{
+  EdgeStats s;
+  for (const EdgeRow &r : edges)
+  {
+    const std::string kind = r.kind;
+    s.nFree += kind == "free";
+    s.nContour += kind == "contour";
+    s.nWall += kind == "wall";
+    if (!r.ok)
+    {
+      ++s.nSliver;
+    }
+    else if (kind == "free" && r.geoDeg > s.worstGeo)
+    {
+      s.worstGeo = r.geoDeg;
+      s.worstNaive = r.naiveDeg;
+      s.worstDist = std::hypot(r.mx - wx, r.my - wy);
+    }
+  }
+  return s;
+}
+
+std::vector<double> diffGrid(const Grids &g)
+{
+  std::vector<double> d(g.zGeo.size());
+  for (std::size_t k = 0; k < d.size(); ++k)
+  {
+    d[k] = g.zGeo[k] - g.zNaive[k];
+  }
+  return d;
+}
+
+std::vector<double> chartLevelsUnique(const SparseChart &chart)
+{
+  std::vector<double> lv;
+  for (const Contour &c : chart.contours)
+  {
+    lv.push_back(c.level);
+  }
+  std::sort(lv.begin(), lv.end());
+  lv.erase(std::unique(lv.begin(), lv.end()), lv.end());
+  return lv;
+}
+
+// Computed scalars about one probe (the pipeline's CLAIM + raw stats), shared by stdout + meta.txt.
+struct Report
+{
+  double wx, wy, scale;
+  ProbeRegion reg;
+  const char *claimed;
+  LabelComponent comp;
+  PatchStats ps;
+  EdgeStats es;
+};
+
+// One probe's sampled layers + computed report (bundled to keep writer/printer signatures small).
+struct ProbeResult
+{
+  Grids g;
+  std::vector<EdgeRow> edges;
+  Report r;
+};
+
+void printSummary(const ProbeResult &pr, double zc)
+{
+  const Report &r = pr.r;
+  const Grids &g = pr.g;
+  const std::vector<EdgeRow> &edges = pr.edges;
+  const double sc = r.scale;
+  std::printf("region: mode=%s  s=%.1fm  d=%.1fm  -> side=%.1fm (half=%.1fm), grid %dx%d\n",
+              r.reg.contourMode ? "contour" : "fallback", r.reg.sGrid / sc, r.reg.dGrid / sc, r.reg.side / sc,
+              0.5 * r.reg.side / sc, kGridN, kGridN);
+  std::printf("CLAIMED label at center: %s   (z_naive=%.2f)\n", r.claimed, zc);
+  std::printf("component: faces=%d label=%s touchesFrame=%s touchesWall=%s oneFaceWide=%s elong=%.2f\n", r.comp.faces,
+              featureName(r.comp.label), r.comp.touchesDomainFrame ? "y" : "n", r.comp.touchesWall ? "y" : "n",
+              r.comp.oneFaceWide ? "y" : "n", r.comp.elongation);
+  std::printf("geo z-range over patch: [%.2f, %.2f] (relief %.2f m)   max|geo-naive|=%.3f m\n", r.ps.zmin, r.ps.zmax,
+              r.ps.zmax - r.ps.zmin, r.ps.maxAbsDiff);
+  std::printf("edges in patch: %zu (free=%d contour=%d wall=%d sliver=%d)  worst FREE dihedral geo=%.1f° "
+              "naive=%.1f° @%.0fm from center\n",
+              edges.size(), r.es.nFree, r.es.nContour, r.es.nWall, r.es.nSliver, r.es.worstGeo, r.es.worstNaive,
+              r.es.worstDist);
+  printZGrid("z_geomorph", g, g.zGeo);
+  printZGrid("diff (geo - naive)", g, diffGrid(g));
+}
+
+void writeMeta(const std::string &dir, const Report &r)
+{
+  std::FILE *m = std::fopen((dir + "/meta.txt").c_str(), "w");
+  if (!m)
+  {
+    return;
+  }
+  const double sc = r.scale;
+  std::fprintf(m, "center_x,%.2f\ncenter_y,%.2f\nmode,%s\ns_m,%.2f\nd_m,%.2f\nside_m,%.2f\n", r.wx, r.wy,
+               r.reg.contourMode ? "contour" : "fallback", r.reg.sGrid / sc, r.reg.dGrid / sc, r.reg.side / sc);
+  std::fprintf(m, "claimed_label,%s\ncomp_faces,%d\ncomp_label,%s\ntouches_frame,%d\ntouches_wall,%d\n", r.claimed,
+               r.comp.faces, featureName(r.comp.label), r.comp.touchesDomainFrame ? 1 : 0, r.comp.touchesWall ? 1 : 0);
+  std::fprintf(m, "one_face_wide,%d\nelong,%.2f\nzmin,%.2f\nzmax,%.2f\nmax_abs_diff,%.3f\n", r.comp.oneFaceWide ? 1 : 0,
+               r.comp.elongation, r.ps.zmin, r.ps.zmax, r.ps.maxAbsDiff);
+  std::fprintf(m, "worst_free_geo,%.2f\nworst_free_naive,%.2f\nworst_free_dist_m,%.1f\n", r.es.worstGeo,
+               r.es.worstNaive, r.es.worstDist);
+  std::fprintf(m, "n_free,%d\nn_contour,%d\nn_wall,%d\nn_sliver,%d\n", r.es.nFree, r.es.nContour, r.es.nWall,
+               r.es.nSliver);
+  std::fclose(m);
 }
 
 } // namespace
 
+// Write all artifacts (CSV layers + meta); returns whether geo sections were emitted. Keeps main lean.
+int writeArtifacts(const std::string &dir, const Stage4Mesh &mesh, const WallField &wf, const ProbeResult &pr)
+{
+  const Report &r = pr.r;
+  const auto levels = autoLevels(r.ps.zmin, r.ps.zmax, chartLevelsUnique(mesh.chart));
+  makeDirs(dir);
+  writeGridCsv(dir, pr.g);
+  writeNormalsCsv(dir, pr.g);
+  writeEdgesCsv(dir, pr.edges, r.wx, r.wy);
+  const Patch patch{mesh.quant.toGrid(r.wx, r.wy), r.reg.side};
+  const int geoSec = writeSections(dir, mesh, wf, patch, levels);
+  writeMeta(dir, r);
+  std::printf("sections: %zu auto-levels, naive=exact, geo=%s\n", levels.size(),
+              geoSec ? "fine-grid" : "skipped (patch not fully on-mesh)");
+  return geoSec;
+}
+
+// Sample all layers + assemble the report for one probe centre (face already located).
+ProbeResult buildProbe(const Stage4Mesh &mesh, const WallField &wf, const Args &args, Point center, int face)
+{
+  const ProbeRegion reg = probeRegion(mesh.chart, center);
+  ProbeResult pr;
+  pr.g = sampleGrids(mesh, wf, center, reg.side);
+  pr.edges = collectEdges(mesh, wf, pr.g.faces);
+  const std::vector<BathyFeature> labels = classifyAll(mesh);
+  pr.r = Report{args.wx,
+                args.wy,
+                mesh.quant.scale(),
+                reg,
+                featureName(labels[static_cast<std::size_t>(face)]),
+                componentAt(mesh.tin, mesh.dcel, labels, face),
+                patchStats(pr.g),
+                edgeStats(pr.edges, args.wx, args.wy)};
+  return pr;
+}
+
+std::string probeDir(const Args &args)
+{
+  return "build/audit/" + args.runId + "/probe/x" + std::to_string(static_cast<long long>(std::llround(args.wx))) +
+         "_y" + std::to_string(static_cast<long long>(std::llround(args.wy)));
+}
+
 int main(int argc, char **argv)
 {
-  double wx = 0.0;
-  double wy = 0.0;
-  int rays = 5;
-  bool have = false;
-  for (int i = 1; i < argc; ++i)
+  const Args args = parseArgs(argc, argv);
+  if (!args.ok)
   {
-    const std::string arg = argv[i];
-    if (arg == "--at-world" && i + 2 < argc)
-    {
-      wx = std::atof(argv[i + 1]);
-      wy = std::atof(argv[i + 2]);
-      have = true;
-    }
-    else if (arg == "--rays" && i + 1 < argc)
-    {
-      rays = std::atoi(argv[i + 1]);
-    }
-  }
-  if (!have || rays < 1)
-  {
-    std::fprintf(stderr, "usage: inspect_at --at-world <x> <y> [--rays N]\n");
+    std::fprintf(stderr, "usage: inspect_at --at-world <x> <y> [--run-id <id>]\n");
     return 2;
   }
-
-  const SeabedParams params;
-  const GridSpec spec{201, 201, 0.0, 0.0, 5.0, 5.0};
-  const Stage4Mesh mesh = buildStage4Mesh(sampleSeabed(params, spec));
-
-  const Point grid = mesh.quant.toGrid(wx, wy);
-  const int face = locateFace(mesh.dcel, grid, 0);
-  std::printf("=== measurement at world (%.1f, %.1f) -> grid (%lld, %lld) ===\n", wx, wy,
-              static_cast<long long>(grid.x), static_cast<long long>(grid.y));
+  const Stage4Mesh mesh = buildStage4Mesh(sampleSeabed(SeabedParams{}, GridSpec{201, 201, 0.0, 0.0, 5.0, 5.0}));
+  const WallField wf = buildWallField(mesh.dcel, mesh.tin);
+  const Point center = mesh.quant.toGrid(args.wx, args.wy);
+  const int face = locateFace(mesh.dcel, center, 0);
+  std::printf("=== probe at world (%.1f, %.1f) -> grid (%lld, %lld) ===\n", args.wx, args.wy,
+              static_cast<long long>(center.x), static_cast<long long>(center.y));
   if (face < 0)
   {
     std::printf("point is outside the mesh — no face located\n");
     return 0;
   }
 
-  const std::vector<BathyFeature> labels = classifyAll(mesh);
-  const std::optional<double> z = sampleDepth(mesh.tin, mesh.dcel, grid, face);
-  const LabelComponent comp = componentAt(mesh.tin, mesh.dcel, labels, face);
-  const auto smoke = geometrySmokeCheck(mesh.tin, mesh.dcel);
+  const ProbeResult pr = buildProbe(mesh, wf, args, center, face);
+  const std::optional<double> zc = sampleDepth(mesh.tin, mesh.dcel, center, face);
+  printSummary(pr, zc ? *zc : 0.0);
 
-  std::printf("face %d   z = %.3f   label = %s\n", face, z ? *z : 0.0,
-              featureName(labels[static_cast<std::size_t>(face)]));
-  std::printf("component: faces=%d label=%s touchesFrame=%s touchesWall=%s oneFaceWide=%s elong=%.2f\n", comp.faces,
-              featureName(comp.label), comp.touchesDomainFrame ? "yes" : "no", comp.touchesWall ? "yes" : "no",
-              comp.oneFaceWide ? "yes" : "no", comp.elongation);
-  std::printf("component bbox(world): [%.1f,%.1f] [%.1f,%.1f]\n",
-              mesh.quant.toWorldX(static_cast<std::int64_t>(comp.bboxMinX)),
-              mesh.quant.toWorldX(static_cast<std::int64_t>(comp.bboxMaxX)),
-              mesh.quant.toWorldY(static_cast<std::int64_t>(comp.bboxMinY)),
-              mesh.quant.toWorldY(static_cast<std::int64_t>(comp.bboxMaxY)));
-  std::printf("smoke (whole mesh): %zu violations\n", smoke.size());
-  printRadialSections(mesh, grid, face, rays);
+  const std::string dir = probeDir(args);
+  writeArtifacts(dir, mesh, wf, pr);
+  std::printf("files: %s/{grid,normals,edges,sections}.csv\n", dir.c_str());
   return 0;
 }
