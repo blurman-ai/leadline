@@ -156,4 +156,19 @@ std::vector<LabelComponent> computeLabelComponents(const TinField &tin, const Dc
   return components;
 }
 
+LabelComponent componentAt(const TinField &tin, const Dcel &dcel, const std::vector<BathyFeature> &faceLabels, int face)
+{
+  const int numFaces = static_cast<int>(tin.ct.mesh.triangles.size());
+  if (face < 0 || face >= numFaces || static_cast<int>(faceLabels.size()) != numFaces)
+  {
+    return LabelComponent{};
+  }
+  std::vector<bool> visited(static_cast<std::size_t>(numFaces), false);
+  std::vector<int> component;
+  bfsComponent(face, dcel, faceLabels, visited, component);
+  LabelComponent lc = makeComponent(tin, dcel, faceLabels, component);
+  lc.id = face; // ad-hoc: identify the component by its query face, not a global index
+  return lc;
+}
+
 } // namespace leadline

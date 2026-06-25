@@ -34,4 +34,9 @@ struct LabelComponent
 [[nodiscard]] std::vector<LabelComponent> computeLabelComponents(const TinField &tin, const Dcel &dcel,
                                                                  const std::vector<BathyFeature> &faceLabels);
 
+// The single connected component containing `face` (BFS from it). lc.id is set to `face` (ad-hoc,
+// not a global index). Empty component (faces == 0) if face is out of range or sizes mismatch.
+[[nodiscard]] LabelComponent componentAt(const TinField &tin, const Dcel &dcel,
+                                         const std::vector<BathyFeature> &faceLabels, int face);
+
 } // namespace leadline

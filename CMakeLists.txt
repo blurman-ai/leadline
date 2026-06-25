@@ -232,6 +232,10 @@ target_link_libraries(label_components_dump PRIVATE leadline_core)
 add_executable(geometry_inspection_export tools/geometry_inspection_export.cpp)
 target_link_libraries(geometry_inspection_export PRIVATE leadline_core)
 
+# --- #100: measure at a viewer-selected world coordinate (feedback -> diagnosis) ---
+add_executable(inspect_at tools/inspect_at.cpp)
+target_link_libraries(inspect_at PRIVATE leadline_core)
+
 # --- tests ----------------------------------------------------------------
 enable_testing()
 add_executable(leadline_tests

@@ -229,3 +229,23 @@ LL_TEST(label_components_mismatched_size)
 
   CHECK(components.empty());
 }
+
+// componentAt returns the single component containing a given face.
+LL_TEST(label_components_component_at)
+{
+  const auto mesh = twoTriangleMeshShared();
+
+  const std::vector<BathyFeature> same{BathyFeature::Channel, BathyFeature::Channel};
+  const LabelComponent both = componentAt(mesh.tin, mesh.dcel, same, 0);
+  CHECK(both.faces == 2); // same label -> component spans both faces
+  CHECK(both.id == 0);    // ad-hoc id == query face
+
+  const std::vector<BathyFeature> diff{BathyFeature::Channel, BathyFeature::Slope};
+  const LabelComponent one = componentAt(mesh.tin, mesh.dcel, diff, 1);
+  CHECK(one.faces == 1); // different labels -> just that face
+  CHECK(one.id == 1);
+  CHECK(one.label == BathyFeature::Slope);
+
+  const LabelComponent empty = componentAt(mesh.tin, mesh.dcel, same, 99);
+  CHECK(empty.faces == 0); // out of range -> empty
+}
