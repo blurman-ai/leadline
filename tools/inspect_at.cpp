@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <map>
 #include <optional>
 #include <string>
 #include <utility>
@@ -30,6 +31,7 @@
 #include "geomorph/thalweg.h"
 #include "interpolate/sample.h"
 #include "seabed.h"
+#include "sounding_sample.h"
 #include "stage4.h"
 #include "truth_field.h"
 #include "validate/label_components.h"
@@ -44,6 +46,14 @@ namespace
 constexpr int kGridN = 10;                 // 10x10 samples (task #103)
 constexpr double kDeg = 57.29577951308232; // 180/pi
 constexpr double kSliverMinAngle = 5.0;    // dihedral skipped below this min-angle (matches surfaceDiagnostics)
+// --density diagnostic ONLY: a global edge-anomaly factor (× chart median edge). Kept to CONTRAST a
+// slope-contaminated global cap against the slope-independent bracket measure; NOT used for the map.
+constexpr double kGiantEdgeFactor = 8.0;
+// Map feature support (slope-INDEPENDENT; S-44 depth-scaled interval + leadline bracket invariant): a
+// Channel/Ridge face is vertically supported only if its depth is bracketed by source contours whose
+// interval <= this factor x the chart's median inter-contour gap. Flags features floating in an
+// anomalously coarse depth interval or extrapolated beyond the contours. Relative per chart; tunable.
+constexpr double kGapFactor = 4.0;
 
 // --- small geometry helpers (grid units, double) ---
 
@@ -466,6 +476,7 @@ struct Args
   std::string chart;   // real ENC .chart path; empty -> synthetic analytic seabed
   std::string mapdump; // dir to dump faces.csv (per-face world triangle + classifier label) for a top-down map
   bool census = false;
+  bool density = false; // characterize source-data density vs depth and check corridor adequacy against it
   bool ok = false;
 };
 
@@ -492,6 +503,11 @@ Args parseArgs(int argc, char **argv)
     else if (s == "--census")
     {
       a.census = true;
+      a.ok = true;
+    }
+    else if (s == "--density")
+    {
+      a.density = true;
       a.ok = true;
     }
     else if (s == "--mapdump" && i + 1 < argc)
@@ -839,27 +855,449 @@ void runCensus(const Stage4Mesh &mesh)
   printOtherClassifiers(mesh);
 }
 
-// Dump every TIN face as a world-space triangle + its classifier label, for a top-down chart map.
-void writeFacesCsv(const std::string &dir, const Stage4Mesh &mesh)
+// --- density vs corridors (#103, по запросу автора): характеризуем ПОЛЕ плотности источника по длинам
+//     отрезков контуров и глубине, потом проверяем, адекватны ли коридор-метки этому пространственному
+//     масштабу. Цель: не «аномалия по глобальной медиане», а отклонение от ОЖИДАЕМОЙ на этой глубине
+//     плотности (крупная грань глубоко/где не плавают — норма, не аномалия) ---
+namespace
 {
-  makeDirs(dir);
+
+// q-квантиль (копия сортируется; размеры диагностики малы).
+double quantile(std::vector<double> v, double q)
+{
+  if (v.empty())
+  {
+    return 0.0;
+  }
+  std::sort(v.begin(), v.end());
+  const std::size_t i = static_cast<std::size_t>(q * static_cast<double>(v.size() - 1) + 0.5);
+  return v[std::min(i, v.size() - 1)];
+}
+
+double faceDepthMean(const Stage4Mesh &mesh, int f)
+{
+  const Triangle &t = mesh.tin.ct.mesh.triangles[static_cast<std::size_t>(f)];
+  const std::vector<double> &d = mesh.tin.depth;
+  return (d[static_cast<std::size_t>(t.a)] + d[static_cast<std::size_t>(t.b)] + d[static_cast<std::size_t>(t.c)]) / 3.0;
+}
+
+struct LevelDensity
+{
+  double level, medLen, p10, p90;
+  int n;
+};
+
+// Длина отрезков каждого исходного контура (м), сгруппированная по уровню-глубине -> плотность(глубина).
+std::vector<LevelDensity> contourDensity(const SparseChart &chart, double sc)
+{
+  std::map<double, std::vector<double>> byLevel;
+  for (const Contour &c : chart.contours)
+  {
+    for (const Segment &s : c.segments)
+    {
+      byLevel[c.level].push_back(std::hypot(static_cast<double>(s.b.x - s.a.x), static_cast<double>(s.b.y - s.a.y)) / sc);
+    }
+  }
+  std::vector<LevelDensity> out;
+  for (const std::pair<const double, std::vector<double>> &kv : byLevel)
+  {
+    out.push_back({kv.first, quantile(kv.second, 0.5), quantile(kv.second, 0.1), quantile(kv.second, 0.9),
+                   static_cast<int>(kv.second.size())});
+  }
+  return out;
+}
+
+// Ожидаемый локальный шаг данных на глубине depth = медиана длины отрезков БЛИЖАЙШЕГО по уровню контура.
+double expectedSpacing(const std::vector<LevelDensity> &dens, double depth, double fallback)
+{
+  double best = fallback, bd = 1e300;
+  for (const LevelDensity &l : dens)
+  {
+    if (std::fabs(l.level - depth) < bd)
+    {
+      bd = std::fabs(l.level - depth);
+      best = l.medLen;
+    }
+  }
+  return best;
+}
+
+void printSegLenByLevel(const std::vector<LevelDensity> &dens)
+{
+  std::printf("source contour-segment length by level [density-by-depth], m:\n");
+  for (const LevelDensity &l : dens)
+  {
+    std::printf("  level=%-7.1f n=%-6d median=%-7.1f p10=%-7.1f p90=%-7.1f\n", l.level, l.n, l.medLen, l.p10, l.p90);
+  }
+}
+
+void printLabelSizeDepth(const Stage4Mesh &mesh, const std::vector<BathyFeature> &labels, double sc)
+{
+  std::array<std::vector<double>, 8> edge, depth;
+  for (int f = 0; f < static_cast<int>(labels.size()); ++f)
+  {
+    const std::size_t li = static_cast<std::size_t>(labels[static_cast<std::size_t>(f)]);
+    edge[li].push_back(faceMeanEdge(mesh.tin, f) / sc);
+    depth[li].push_back(faceDepthMean(mesh, f));
+  }
+  std::printf("face size & depth by corridor label:\n");
+  for (int i = 0; i < 8; ++i)
+  {
+    if (!edge[static_cast<std::size_t>(i)].empty())
+    {
+      std::printf("  %-8s n=%-6zu medEdge=%-7.1fm medDepth=%-7.1fm\n", featureName(static_cast<BathyFeature>(i)),
+                  edge[static_cast<std::size_t>(i)].size(), quantile(edge[static_cast<std::size_t>(i)], 0.5),
+                  quantile(depth[static_cast<std::size_t>(i)], 0.5));
+    }
+  }
+}
+
+void printDepthBandMix(const Stage4Mesh &mesh, const std::vector<BathyFeature> &labels)
+{
+  std::vector<double> ds;
+  for (int f = 0; f < static_cast<int>(labels.size()); ++f)
+  {
+    ds.push_back(faceDepthMean(mesh, f));
+  }
+  if (ds.empty())
+  {
+    return;
+  }
+  const double e[5] = {quantile(ds, 0.0), quantile(ds, 0.25), quantile(ds, 0.5), quantile(ds, 0.75), quantile(ds, 1.0)};
+  int band[4][8] = {{0}}, bandN[4] = {0};
+  for (int f = 0; f < static_cast<int>(labels.size()); ++f)
+  {
+    const double d = faceDepthMean(mesh, f);
+    const int b = d <= e[1] ? 0 : d <= e[2] ? 1 : d <= e[3] ? 2 : 3;
+    ++band[b][static_cast<int>(labels[static_cast<std::size_t>(f)])];
+    ++bandN[b];
+  }
+  std::printf("depth-band x label (face %%) [bands = depth quartiles]:\n");
+  for (int b = 0; b < 4; ++b)
+  {
+    std::printf("  %5.0f-%-5.0fm n=%-5d: ", e[b], e[b + 1], bandN[b]);
+    for (int i = 0; i < 8; ++i)
+    {
+      if (band[b][i])
+      {
+        std::printf("%s=%.0f%% ", featureName(static_cast<BathyFeature>(i)), 100.0 * band[b][i] / std::max(1, bandN[b]));
+      }
+    }
+    std::printf("\n");
+  }
+}
+
+// Переоценка «аномально крупной» грани: глобальный cap (×медиана всех рёбер) vs ГЛУБИНА-ЗАВИСИМЫЙ
+// (×ожидаемый шаг на этой глубине). differ = где вердикты расходятся (там глобальный cap врёт про глубокое/редкое).
+void printAnomalyReframe(const Stage4Mesh &mesh, const std::vector<BathyFeature> &labels,
+                         const std::vector<LevelDensity> &dens, double sc)
+{
+  std::vector<double> allEdge;
+  for (int f = 0; f < static_cast<int>(labels.size()); ++f)
+  {
+    allEdge.push_back(faceMeanEdge(mesh.tin, f) / sc);
+  }
+  const double medEdge = quantile(allEdge, 0.5), globalCap = kGiantEdgeFactor * medEdge;
+  std::printf("oversized feature faces: global cap=%.0fm (x%.0f * median edge %.0fm) vs depth-aware cap:\n", globalCap,
+              kGiantEdgeFactor, medEdge);
+  for (const BathyFeature lab : {BathyFeature::Channel, BathyFeature::Pit, BathyFeature::Bank, BathyFeature::Ridge})
+  {
+    int n = 0, g = 0, da = 0, differ = 0;
+    for (int f = 0; f < static_cast<int>(labels.size()); ++f)
+    {
+      if (labels[static_cast<std::size_t>(f)] != lab)
+      {
+        continue;
+      }
+      ++n;
+      const double ed = faceMeanEdge(mesh.tin, f) / sc;
+      const bool gf = ed > globalCap, df = ed > kGiantEdgeFactor * expectedSpacing(dens, faceDepthMean(mesh, f), medEdge);
+      g += gf;
+      da += df;
+      differ += (gf != df);
+    }
+    if (n)
+    {
+      std::printf("  %-8s n=%-5d global-flagged=%-4d depth-aware-flagged=%-4d differ=%d\n", featureName(lab), n, g, da,
+                  differ);
+    }
+  }
+}
+
+// Все источниковые датумы (вершины контуров + промеры) в grid-координатах — для slope-НЕзависимой меры
+// поддержки: близость грани к реальным данным (поперёк-контурное расстояние = 1/slope регламенту не
+// поддаётся, поэтому размер ребра — плохая мера; расстояние до датума — хорошая).
+std::vector<Point> collectDatums(const SparseChart &chart)
+{
+  std::vector<Point> d;
+  for (const Contour &c : chart.contours)
+  {
+    for (const Segment &s : c.segments)
+    {
+      d.push_back(s.a);
+      d.push_back(s.b);
+    }
+  }
+  for (const Sounding &s : chart.soundings)
+  {
+    d.push_back(s.pos);
+  }
+  return d;
+}
+
+double nearestDatumM(const std::vector<Point> &datums, Point c, double sc)
+{
+  double best = 1e300;
+  for (const Point &p : datums)
+  {
+    const double dx = static_cast<double>(p.x - c.x), dy = static_cast<double>(p.y - c.y);
+    best = std::min(best, dx * dx + dy * dy);
+  }
+  return datums.empty() ? 0.0 : std::sqrt(best) / sc;
+}
+
+// Проверка поправки автора: крупное ребро поперёк — это пологий склон (данные рядом) или дыра (данных
+// нет)? Для каждой фиче-метки сравниваем расстояние-до-датума у мелко- и крупно-рёберной половины. Если
+// у крупных оно НЕ растёт — размер тянет наклон, а не дыру (значит мерить надо датум-дистанцией, не ребром).
+void printDatumDistVsSize(const Stage4Mesh &mesh, const std::vector<BathyFeature> &labels, double sc)
+{
+  const std::vector<Point> datums = collectDatums(mesh.chart);
+  std::printf("feature face dist-to-nearest-datum (m) by edge-size half [slope-vs-gap test, datums=%zu]:\n",
+              datums.size());
+  for (const BathyFeature lab : {BathyFeature::Channel, BathyFeature::Ridge, BathyFeature::Bank, BathyFeature::Pit})
+  {
+    std::vector<double> edge, dist;
+    for (int f = 0; f < static_cast<int>(labels.size()); ++f)
+    {
+      if (labels[static_cast<std::size_t>(f)] == lab)
+      {
+        edge.push_back(faceMeanEdge(mesh.tin, f) / sc);
+        dist.push_back(nearestDatumM(datums, faceCentroidGrid(mesh, f), sc));
+      }
+    }
+    if (edge.empty())
+    {
+      continue;
+    }
+    const double emed = quantile(edge, 0.5);
+    std::vector<double> small, big;
+    for (std::size_t k = 0; k < edge.size(); ++k)
+    {
+      (edge[k] > emed ? big : small).push_back(dist[k]);
+    }
+    std::printf("  %-8s n=%-5zu medEdge=%-6.0fm  small-edge medDist=%-6.0f  large-edge medDist=%-6.0f\n",
+                featureName(lab), edge.size(), emed, quantile(small, 0.5), quantile(big, 0.5));
+  }
+}
+
+// Вертикальный разрыв брэкетинга для глубины d: интервал между соседними ИСХОДНЫМИ уровнями контуров,
+// охватывающими d (slope-НЕзависимо — про глубину, не про горизонталь). -1 = за пределами контуров
+// (экстраполяция, поддержки нет). Это и есть наш bracket-инвариант как мера вертикальной поддержки.
+double bracketGap(const std::vector<double> &lv, double d)
+{
+  if (lv.empty() || d < lv.front() || d > lv.back())
+  {
+    return -1.0;
+  }
+  for (std::size_t i = 1; i < lv.size(); ++i)
+  {
+    if (d <= lv[i])
+    {
+      return lv[i] - lv[i - 1];
+    }
+  }
+  return -1.0;
+}
+
+void printBracketSupport(const Stage4Mesh &mesh, const std::vector<BathyFeature> &labels)
+{
+  const std::vector<double> lv = chartLevelsUnique(mesh.chart);
+  std::printf("source contour levels (m): ");
+  for (const double l : lv)
+  {
+    std::printf("%.0f ", l);
+  }
+  std::printf("\n  inter-contour gaps (m): ");
+  for (std::size_t i = 1; i < lv.size(); ++i)
+  {
+    std::printf("%.0f ", lv[i] - lv[i - 1]);
+  }
+  std::printf("\nfeature VERTICAL support (slope-independent) — bracketing source-contour gap:\n");
+  for (const BathyFeature lab : {BathyFeature::Channel, BathyFeature::Ridge, BathyFeature::Bank, BathyFeature::Pit})
+  {
+    std::vector<double> gaps;
+    int n = 0, unbr = 0;
+    for (int f = 0; f < static_cast<int>(labels.size()); ++f)
+    {
+      if (labels[static_cast<std::size_t>(f)] != lab)
+      {
+        continue;
+      }
+      ++n;
+      const double g = bracketGap(lv, faceDepthMean(mesh, f));
+      if (g < 0.0)
+      {
+        ++unbr;
+      }
+      else
+      {
+        gaps.push_back(g);
+      }
+    }
+    if (n)
+    {
+      std::printf("  %-8s n=%-5d medBracketGap=%-6.0fm  unbracketed(extrapolated)=%d%%\n", featureName(lab), n,
+                  quantile(gaps, 0.5), 100 * unbr / n);
+    }
+  }
+}
+
+void runDensity(const Stage4Mesh &mesh)
+{
+  const double sc = mesh.quant.scale();
+  printSegLenByLevel(contourDensity(mesh.chart, sc));
   const std::vector<BathyFeature> labels = classifyAll(mesh);
+  printLabelSizeDepth(mesh, labels, sc);
+  printDepthBandMix(mesh, labels);
+  printAnomalyReframe(mesh, labels, contourDensity(mesh.chart, sc), sc);
+  printDatumDistVsSize(mesh, labels, sc);
+  printBracketSupport(mesh, labels);
+}
+
+} // namespace
+
+namespace
+{
+
+// Минимальный внутренний угол грани (градусы) по трём вершинам — локальный детектор щепки (tool-only,
+// чтобы не экспортировать приватный faceMinAngleDeg из surface_diag).
+double triMinAngleDeg(const Point &a, const Point &b, const Point &c)
+{
+  const double lab = std::hypot(static_cast<double>(b.x - a.x), static_cast<double>(b.y - a.y));
+  const double lbc = std::hypot(static_cast<double>(c.x - b.x), static_cast<double>(c.y - b.y));
+  const double lca = std::hypot(static_cast<double>(a.x - c.x), static_cast<double>(a.y - c.y));
+  const auto angle = [](double opp, double s1, double s2) {
+    if (s1 < 1e-9 || s2 < 1e-9)
+    {
+      return 0.0;
+    }
+    const double cosv = std::max(-1.0, std::min(1.0, (s1 * s1 + s2 * s2 - opp * opp) / (2.0 * s1 * s2)));
+    return std::acos(cosv) * kDeg;
+  };
+  return std::min({angle(lbc, lab, lca), angle(lca, lab, lbc), angle(lab, lbc, lca)});
+}
+
+// Самая глубокая (deepest) или самая мелкая вершина грани — дно ямы / гребень банки.
+int extremumVertex(const Stage4Mesh &mesh, int f, bool deepest)
+{
+  const Triangle &t = mesh.tin.ct.mesh.triangles[static_cast<std::size_t>(f)];
+  const std::vector<double> &d = mesh.tin.depth;
+  const int idx[3] = {t.a, t.b, t.c};
+  int best = idx[0];
+  for (int k = 1; k < 3; ++k)
+  {
+    const double dk = d[static_cast<std::size_t>(idx[k])], db = d[static_cast<std::size_t>(best)];
+    if (deepest ? dk > db : dk < db)
+    {
+      best = idx[k];
+    }
+  }
+  return best;
+}
+
+// Грань Channel/Ridge «поддержана» данными по СКЛОН-НЕЗАВИСИМЫМ признакам: не щепка И вертикально
+// забрэкечена исходными контурами с интервалом, не аномальным для этого чарта (≤ maxGap). Размер ребра
+// НЕ используем: поперёк-контурное расстояние = 1/slope, не мера данных (проба --density, отриц. рез-т).
+// Источник: S-44 (интервал растёт с глубиной), bracket-инвариант leadline.
+bool featureSupported(const Stage4Mesh &mesh, int f, const std::vector<double> &levels, double maxGap)
+{
+  const Triangle &t = mesh.tin.ct.mesh.triangles[static_cast<std::size_t>(f)];
+  const std::vector<Point> &v = mesh.tin.ct.mesh.vertices;
+  if (triMinAngleDeg(v[static_cast<std::size_t>(t.a)], v[static_cast<std::size_t>(t.b)],
+                     v[static_cast<std::size_t>(t.c)]) < kSliverMinAngle)
+  {
+    return false;
+  }
+  const double g = bracketGap(levels, faceDepthMean(mesh, f));
+  return g >= 0.0 && g <= maxGap;
+}
+
+} // namespace
+
+// Dump every TIN face as a world triangle + classifier label + a "supported" flag (does the mesh resolve
+// a feature here, see featureSupported). The renderer tints Channel/Ridge only where supported.
+void writeFacesCsv(const std::string &dir, const Stage4Mesh &mesh, const std::vector<BathyFeature> &labels,
+                   const std::vector<double> &levels, double maxGap)
+{
   std::FILE *f = std::fopen((dir + "/faces.csv").c_str(), "w");
   if (!f)
   {
     return;
   }
-  std::fprintf(f, "ax,ay,bx,by,cx,cy,label\n");
+  std::fprintf(f, "ax,ay,bx,by,cx,cy,label,supported\n");
   const std::vector<Point> &v = mesh.tin.ct.mesh.vertices;
   for (int i = 0; i < static_cast<int>(mesh.tin.ct.mesh.triangles.size()); ++i)
   {
     const Triangle &t = mesh.tin.ct.mesh.triangles[static_cast<std::size_t>(i)];
-    std::fprintf(f, "%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%s\n", mesh.quant.toWorldX(v[t.a].x), mesh.quant.toWorldY(v[t.a].y),
-                 mesh.quant.toWorldX(v[t.b].x), mesh.quant.toWorldY(v[t.b].y), mesh.quant.toWorldX(v[t.c].x),
-                 mesh.quant.toWorldY(v[t.c].y), featureName(labels[static_cast<std::size_t>(i)]));
+    std::fprintf(f, "%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%s,%d\n", mesh.quant.toWorldX(v[t.a].x),
+                 mesh.quant.toWorldY(v[t.a].y), mesh.quant.toWorldX(v[t.b].x), mesh.quant.toWorldY(v[t.b].y),
+                 mesh.quant.toWorldX(v[t.c].x), mesh.quant.toWorldY(v[t.c].y),
+                 featureName(labels[static_cast<std::size_t>(i)]), featureSupported(mesh, i, levels, maxGap) ? 1 : 0);
   }
   std::fclose(f);
   std::printf("wrote %s/faces.csv (%zu faces)\n", dir.c_str(), mesh.tin.ct.mesh.triangles.size());
+}
+
+// Pit/Bank — точечные формы (Wood 1996; Peucker & Douglas 1975): одна ВЕРШИНА на фичу, не залитый
+// треугольник — дно ямы (глубочайшая) / гребень банки (мельчайшая). Дедуп по индексу вершины (яма из
+// нескольких граней схлопывается в одну точку дна). Детерминировано (std::map по индексу).
+void writePointsCsv(const std::string &dir, const Stage4Mesh &mesh, const std::vector<BathyFeature> &labels)
+{
+  std::map<int, BathyFeature> pts;
+  for (int f = 0; f < static_cast<int>(labels.size()); ++f)
+  {
+    const BathyFeature lab = labels[static_cast<std::size_t>(f)];
+    if (lab == BathyFeature::Pit)
+    {
+      pts[extremumVertex(mesh, f, true)] = BathyFeature::Pit;
+    }
+    else if (lab == BathyFeature::Bank)
+    {
+      pts[extremumVertex(mesh, f, false)] = BathyFeature::Bank;
+    }
+  }
+  std::FILE *f = std::fopen((dir + "/points.csv").c_str(), "w");
+  if (!f)
+  {
+    return;
+  }
+  std::fprintf(f, "x,y,label\n");
+  const std::vector<Point> &v = mesh.tin.ct.mesh.vertices;
+  for (const std::pair<const int, BathyFeature> &kv : pts)
+  {
+    const Point p = v[static_cast<std::size_t>(kv.first)];
+    std::fprintf(f, "%.2f,%.2f,%s\n", mesh.quant.toWorldX(p.x), mesh.quant.toWorldY(p.y), featureName(kv.second));
+  }
+  std::fclose(f);
+  std::printf("wrote %s/points.csv (%zu pit/bank vertices)\n", dir.c_str(), pts.size());
+}
+
+// Top-down map dump: faces (Slope/Flat + supported Channel/Ridge fills) + points (Pit/Bank vertices).
+// Channel/Ridge "supported" by the slope-independent bracket test: depth bracketed by source contours
+// whose interval <= kGapFactor x the chart's median inter-contour gap (S-44 / bracket invariant).
+void writeMapDump(const std::string &dir, const Stage4Mesh &mesh)
+{
+  makeDirs(dir);
+  const std::vector<BathyFeature> labels = classifyAll(mesh);
+  const std::vector<double> levels = chartLevelsUnique(mesh.chart);
+  std::vector<double> gaps;
+  for (std::size_t i = 1; i < levels.size(); ++i)
+  {
+    gaps.push_back(levels[i] - levels[i - 1]);
+  }
+  const double maxGap = kGapFactor * quantile(gaps, 0.5);
+  writeFacesCsv(dir, mesh, labels, levels, maxGap);
+  writePointsCsv(dir, mesh, labels);
 }
 
 Stage4Mesh buildMesh(const Args &args)
@@ -904,13 +1342,19 @@ int main(int argc, char **argv)
   const WallField wf = buildWallField(mesh.dcel, mesh.tin);
   if (!args.mapdump.empty())
   {
-    writeFacesCsv(args.mapdump, mesh);
+    writeMapDump(args.mapdump, mesh);
     return 0;
   }
   if (args.census)
   {
     std::printf("=== census: %s ===\n", args.chart.empty() ? "(synthetic)" : args.chart.c_str());
     runCensus(mesh);
+    return 0;
+  }
+  if (args.density)
+  {
+    std::printf("=== density vs corridors: %s ===\n", args.chart.empty() ? "(synthetic)" : args.chart.c_str());
+    runDensity(mesh);
     return 0;
   }
   return runPointProbe(mesh, wf, args);
