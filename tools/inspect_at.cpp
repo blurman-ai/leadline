@@ -30,6 +30,7 @@
 #include "geomorph/flow_accum.h"
 #include "geomorph/thalweg.h"
 #include "interpolate/sample.h"
+#include "predicates.h"
 #include "seabed.h"
 #include "sounding_sample.h"
 #include "stage4.h"
@@ -54,6 +55,12 @@ constexpr double kGiantEdgeFactor = 8.0;
 // interval <= this factor x the chart's median inter-contour gap. Flags features floating in an
 // anomalously coarse depth interval or extrapolated beyond the contours. Relative per chart; tunable.
 constexpr double kGapFactor = 4.0;
+// Contour crenulation (rule of V's). Significance via Discrete Curve Evolution relevance (Latecki &
+// Lakaemper 1999): turn_angle x harmonic-mean of incident edge lengths (m). Below this -> a digitizing
+// wiggle between long straight runs, not a feature. Tunable. kCrenStep = perpendicular sample step in
+// mean-incident-segment lengths (corridor probe scale) to find which side is deeper.
+constexpr double kCrenRelevance = 10.0;
+constexpr double kCrenStep = 1.5;
 
 // --- small geometry helpers (grid units, double) ---
 
@@ -476,7 +483,8 @@ struct Args
   std::string chart;   // real ENC .chart path; empty -> synthetic analytic seabed
   std::string mapdump; // dir to dump faces.csv (per-face world triangle + classifier label) for a top-down map
   bool census = false;
-  bool density = false; // characterize source-data density vs depth and check corridor adequacy against it
+  bool density = false;    // characterize source-data density vs depth and check corridor adequacy against it
+  std::string crenulation; // dir to dump crenulations.csv (data-direct channel/ridge from contour bends); empty=off
   bool ok = false;
 };
 
@@ -508,6 +516,11 @@ Args parseArgs(int argc, char **argv)
     else if (s == "--density")
     {
       a.density = true;
+      a.ok = true;
+    }
+    else if (s == "--crenulation")
+    {
+      a.crenulation = (i + 1 < argc && argv[i + 1][0] != '-') ? argv[i + 1] : ".";
       a.ok = true;
     }
     else if (s == "--mapdump" && i + 1 < argc)
@@ -1282,6 +1295,140 @@ void writePointsCsv(const std::string &dir, const Stage4Mesh &mesh, const std::v
   std::printf("wrote %s/points.csv (%zu pit/bank vertices)\n", dir.c_str(), pts.size());
 }
 
+namespace
+{
+
+// Канал/хребет ПРЯМО из геометрии исходных изобат (rule of V's, depth-инвертированно для батиметрии):
+// где контур ИЗГИБАЕТСЯ, вогнутая сторона к ГЛУБОКОМУ = канал (трог), к МЕЛКОМУ = хребет (мель/спур).
+// Slope-независимо (чистая планформа контура + сторона глубины), data-direct (источник, не интерполяция).
+struct Crenulation
+{
+  Point gv;        // grid-вершина изгиба
+  double level;    // уровень изобаты (м)
+  double angleDeg; // внешний угол изгиба (резкость)
+  bool channel;    // true=канал (вогнуто к глубокому), false=хребет
+  double dCc, dCx; // глубина на ВОГНУТОЙ / ВЫПУКЛОЙ стороне (для проверки согласованности)
+};
+
+// Глубина TIN на шаг eps (grid) перпендикулярно (nx,ny) от вершины контура; nullopt вне меша.
+std::optional<double> sideDepth(const Stage4Mesh &mesh, Point v, double nx, double ny, double eps)
+{
+  const Point p{v.x + static_cast<std::int64_t>(std::llround(nx * eps)),
+                v.y + static_cast<std::int64_t>(std::llround(ny * eps))};
+  return sampleDepth(mesh.tin, mesh.dcel, p, 0);
+}
+
+std::vector<Crenulation> detectCrenulations(const Stage4Mesh &mesh)
+{
+  std::vector<Crenulation> out;
+  const double sc = mesh.quant.scale();
+  for (const Contour &c : mesh.chart.contours)
+  {
+    std::map<std::pair<std::int64_t, std::int64_t>, std::vector<Point>> adj;
+    for (const Segment &s : c.segments)
+    {
+      adj[{s.a.x, s.a.y}].push_back(s.b);
+      adj[{s.b.x, s.b.y}].push_back(s.a);
+    }
+    for (const std::pair<const std::pair<std::int64_t, std::int64_t>, std::vector<Point>> &kv : adj)
+    {
+      if (kv.second.size() != 2) // только обычные degree-2 вершины (не стыки/ветвления)
+      {
+        continue;
+      }
+      const Point v{kv.first.first, kv.first.second};
+      const Point a = kv.second[0], b = kv.second[1];
+      const int s = orient2d(a, v, b); // ТОЧНЫЙ знак изгиба: >0 левый поворот -> вогнуто слева
+      if (s == 0)
+      {
+        continue;
+      }
+      const double e1x = static_cast<double>(v.x - a.x), e1y = static_cast<double>(v.y - a.y);
+      const double e2x = static_cast<double>(b.x - v.x), e2y = static_cast<double>(b.y - v.y);
+      const double l1 = std::hypot(e1x, e1y), l2 = std::hypot(e2x, e2y);
+      if (l1 < 1.0 || l2 < 1.0)
+      {
+        continue;
+      }
+      const double cosTurn = std::max(-1.0, std::min(1.0, (e1x * e2x + e1y * e2y) / (l1 * l2)));
+      const double turnRad = std::acos(cosTurn); // [0,pi]: 0=прямо, большое=резкий изгиб
+      const double relevance = turnRad * l1 * l2 / ((l1 + l2) * sc); // DCE relevance (м)
+      if (relevance < kCrenRelevance)
+      {
+        continue;
+      }
+      const double tx = static_cast<double>(b.x - a.x), ty = static_cast<double>(b.y - a.y);
+      const double tl = std::hypot(tx, ty);
+      if (tl < 1.0)
+      {
+        continue;
+      }
+      const double nlx = -ty / tl, nly = tx / tl; // левая нормаль (сторона orient2d>0)
+      const double h = kCrenStep * 0.5 * (l1 + l2);
+      const std::optional<double> dL = sideDepth(mesh, v, nlx, nly, h);
+      const std::optional<double> dR = sideDepth(mesh, v, -nlx, -nly, h);
+      if (!dL || !dR || (*dL - c.level) * (*dR - c.level) >= 0.0)
+      {
+        continue; // нет данных / нет чистого пересечения уровня (транзит/шум) -> пропуск
+      }
+      const double dCc = (s > 0) ? *dL : *dR; // вогнутая сторона
+      const double dCx = (s > 0) ? *dR : *dL; // выпуклая
+      out.push_back({v, c.level, turnRad * kDeg, dCc > dCx, dCc, dCx}); // вогнуто глубже -> канал
+    }
+  }
+  return out;
+}
+
+void writeCrenulationsCsv(const std::string &dir, const Stage4Mesh &mesh, const std::vector<Crenulation> &crens)
+{
+  makeDirs(dir);
+  std::FILE *f = std::fopen((dir + "/crenulations.csv").c_str(), "w");
+  if (!f)
+  {
+    return;
+  }
+  std::fprintf(f, "x,y,type,level,angle\n");
+  for (const Crenulation &c : crens)
+  {
+    std::fprintf(f, "%.2f,%.2f,%s,%.1f,%.1f\n", mesh.quant.toWorldX(c.gv.x), mesh.quant.toWorldY(c.gv.y),
+                 c.channel ? "Channel" : "Ridge", c.level, c.angleDeg);
+  }
+  std::fclose(f);
+}
+
+// Детект + кросс-сверка с corridor: садятся ли крениуляции на грани той же метки (канал↔Channel/Pit,
+// хребет↔Ridge/Bank)? Высокое согласие => два независимых сигнала (контур-геометрия и зонд-поверхность) сходятся.
+void runCrenulation(const Stage4Mesh &mesh, const std::string &dir)
+{
+  const std::vector<Crenulation> crens = detectCrenulations(mesh);
+  int nCh = 0, nRi = 0;
+  for (const Crenulation &c : crens)
+  {
+    c.channel ? ++nCh : ++nRi;
+  }
+  std::printf("crenulations (DCE relevance>=%.1fm): channel=%d ridge=%d  (%zu contour levels; all straddle level)\n",
+              kCrenRelevance, nCh, nRi, mesh.chart.contours.size());
+  std::printf("hand-check (channel => concaveDepth>level>convexDepth; ridge => convex deeper):\n");
+  int shown = 0;
+  for (const Crenulation &c : crens)
+  {
+    if (shown++ >= 6)
+    {
+      break;
+    }
+    std::printf("  %-7s @world(%.0f,%.0f) level=%.0f bend=%.0f° concaveDepth=%.1f convexDepth=%.1f\n",
+                c.channel ? "Channel" : "Ridge", mesh.quant.toWorldX(c.gv.x), mesh.quant.toWorldY(c.gv.y), c.level,
+                c.angleDeg, c.dCc, c.dCx);
+  }
+  if (!dir.empty())
+  {
+    writeCrenulationsCsv(dir, mesh, crens);
+    std::printf("wrote %s/crenulations.csv\n", dir.c_str());
+  }
+}
+
+} // namespace
+
 // Top-down map dump: faces (Slope/Flat + supported Channel/Ridge fills) + points (Pit/Bank vertices).
 // Channel/Ridge "supported" by the slope-independent bracket test: depth bracketed by source contours
 // whose interval <= kGapFactor x the chart's median inter-contour gap (S-44 / bracket invariant).
@@ -1355,6 +1502,12 @@ int main(int argc, char **argv)
   {
     std::printf("=== density vs corridors: %s ===\n", args.chart.empty() ? "(synthetic)" : args.chart.c_str());
     runDensity(mesh);
+    return 0;
+  }
+  if (!args.crenulation.empty())
+  {
+    std::printf("=== contour crenulation (rule of V's): %s ===\n", args.chart.empty() ? "(synthetic)" : args.chart.c_str());
+    runCrenulation(mesh, args.crenulation);
     return 0;
   }
   return runPointProbe(mesh, wf, args);

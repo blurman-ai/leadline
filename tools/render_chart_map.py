@@ -41,6 +41,11 @@ POINT_STYLE = {
     "Pit": ("#08306b", "v"),
     "Bank": ("#fec44f", "^"),
 }
+# Data-direct channel/ridge from contour bends (rule of V's): channel = blue x, ridge = orange +.
+CREN_STYLE = {
+    "Channel": ("#08519c", "x"),
+    "Ridge": ("#a63603", "+"),
+}
 
 
 def face_display(label, supported):
@@ -97,7 +102,27 @@ def draw_points(ax, pts):
                    edgecolors="#ffffff", linewidths=0.4, zorder=7)
 
 
-def build_legend(counts, pts):
+def read_crenulations(path):
+    """crenulations.csv (x,y,type,level,angle) -> {type: [(x,y)]}; empty if absent."""
+    crens = {}
+    if not os.path.exists(path):
+        return crens
+    with open(path) as fh:
+        for r in csv.DictReader(fh):
+            crens.setdefault(r["type"], []).append((float(r["x"]), float(r["y"])))
+    return crens
+
+
+def draw_crenulations(ax, crens):
+    for label, xy in crens.items():
+        if label not in CREN_STYLE or not xy:
+            continue
+        color, marker = CREN_STYLE[label]
+        ax.scatter([p[0] for p in xy], [p[1] for p in xy], s=16, c=color, marker=marker,
+                   linewidths=0.7, zorder=8)
+
+
+def build_legend(counts, pts, crens):
     order = ["Channel", "Ridge", "Slope", "Flat"]
     legend = [Patch(facecolor=LABEL_COLOR[k], edgecolor="#888", label=f"{k} {counts.get(k, 0)}")
               for k in order if counts.get(k, 0)]
@@ -106,6 +131,11 @@ def build_legend(counts, pts):
             color, marker = POINT_STYLE[label]
             legend.append(Line2D([0], [0], marker=marker, color="none", markerfacecolor=color,
                                   markeredgecolor="#fff", markersize=8, label=f"{label} {len(pts[label])}"))
+    for label in ("Channel", "Ridge"):
+        if crens.get(label):
+            color, marker = CREN_STYLE[label]
+            legend.append(Line2D([0], [0], marker=marker, color="none", markeredgecolor=color,
+                                  markersize=8, label=f"{label}-bend {len(crens[label])}"))
     if counts.get("coarse/point"):
         legend.append(Patch(facecolor=MUTED, edgecolor="#888", label=f"coarse/point {counts['coarse/point']}"))
     legend.append(Patch(facecolor=LABEL_COLOR["Wall"], label="Wall/coast"))
@@ -118,35 +148,42 @@ def draw_overlays(ax, chart):
         if segs:
             gx, gy = segs[len(segs) // 2][0], segs[len(segs) // 2][1]
             ax.text(ox + gx / s, oy + gy / s, f"{level:g}", fontsize=5, color="#222", zorder=6,
-                    ha="center", va="center")
+                    ha="center", va="center", clip_on=True)
     snd = chart["soundings"]
     step = max(1, len(snd) // 400)
     for gx, gy, d in snd[::step]:
-        ax.text(ox + gx / s, oy + gy / s, f"{d:g}", fontsize=3.5, color="#333", zorder=5, ha="center")
+        ax.text(ox + gx / s, oy + gy / s, f"{d:g}", fontsize=3.5, color="#333", zorder=5, ha="center", clip_on=True)
     for pts in chart["walls"]:
         ax.plot([ox + gx / s for gx, gy in pts], [oy + gy / s for gx, gy in pts],
-                color=LABEL_COLOR["Wall"], linewidth=1.6, zorder=4)
+                color=LABEL_COLOR["Wall"], linewidth=1.6, zorder=4, clip_on=True)
 
 
 def main():
     chart = parse_chart(sys.argv[1])
     polys, colors, counts = read_faces(sys.argv[2])
-    pts = read_points(os.path.join(os.path.dirname(sys.argv[2]), "points.csv"))
+    dump_dir = os.path.dirname(sys.argv[2])
+    pts = read_points(os.path.join(dump_dir, "points.csv"))
+    crens = read_crenulations(os.path.join(dump_dir, "crenulations.csv"))
     out = sys.argv[3]
     title = sys.argv[4] if len(sys.argv) > 4 else "ENC classifier map"
 
-    fig, ax = plt.subplots(figsize=(11.0, 10.0))
+    fig, ax = plt.subplots(figsize=(10.0, 9.0) if len(sys.argv) > 5 else (11.0, 10.0))
     ax.set_facecolor("#eef3f7")
     # thin face edges so a big monochrome region reads as one coarse triangle, not a feature
     ax.add_collection(PolyCollection(polys, facecolors=colors, edgecolors="#ffffff", linewidths=0.15, zorder=1))
     draw_isobaths(ax, fig, chart)
     draw_overlays(ax, chart)
     draw_points(ax, pts)
+    draw_crenulations(ax, crens)
 
     ax.set_aspect("equal")
     ax.autoscale()
-    ax.legend(handles=build_legend(counts, pts), loc="upper right", fontsize=7, framealpha=0.93,
-              title="geomorph: faces + pit/bank pts")
+    if len(sys.argv) > 5:  # optional zoom: "xmin,xmax,ymin,ymax" in world metres
+        xmin, xmax, ymin, ymax = (float(t) for t in sys.argv[5].split(","))
+        ax.set_xlim(xmin, xmax)
+        ax.set_ylim(ymin, ymax)
+    ax.legend(handles=build_legend(counts, pts, crens), loc="upper right", fontsize=7, framealpha=0.93,
+              title="geomorph: faces + pts + contour bends")
     ax.set_title(title)
     ax.set_xlabel("x, m")
     ax.set_ylabel("y, m")
