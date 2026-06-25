@@ -13,6 +13,9 @@ namespace leadline
 enum class ViolationKind
 {
   NonFiniteDepth,
+  // DegenerateTriangle = EXACT collinearity (orient2d == 0) only. Thin slivers (area > 0) are NOT
+  // flagged here: sliver detection is threshold-based/calibrated and lives in geomorph/sliver.
+  // See JOURNEY 2026-06-25 (validation campaign, finding A).
   DegenerateTriangle,
   NonManifoldEdge,
   MissingVertexRef
