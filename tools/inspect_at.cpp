@@ -463,7 +463,8 @@ struct Args
 {
   double wx = 0.0, wy = 0.0;
   std::string runId = "synth";
-  std::string chart; // real ENC .chart path; empty -> synthetic analytic seabed
+  std::string chart;   // real ENC .chart path; empty -> synthetic analytic seabed
+  std::string mapdump; // dir to dump faces.csv (per-face world triangle + classifier label) for a top-down map
   bool census = false;
   bool ok = false;
 };
@@ -491,6 +492,11 @@ Args parseArgs(int argc, char **argv)
     else if (s == "--census")
     {
       a.census = true;
+      a.ok = true;
+    }
+    else if (s == "--mapdump" && i + 1 < argc)
+    {
+      a.mapdump = argv[i + 1];
       a.ok = true;
     }
   }
@@ -833,6 +839,29 @@ void runCensus(const Stage4Mesh &mesh)
   printOtherClassifiers(mesh);
 }
 
+// Dump every TIN face as a world-space triangle + its classifier label, for a top-down chart map.
+void writeFacesCsv(const std::string &dir, const Stage4Mesh &mesh)
+{
+  makeDirs(dir);
+  const std::vector<BathyFeature> labels = classifyAll(mesh);
+  std::FILE *f = std::fopen((dir + "/faces.csv").c_str(), "w");
+  if (!f)
+  {
+    return;
+  }
+  std::fprintf(f, "ax,ay,bx,by,cx,cy,label\n");
+  const std::vector<Point> &v = mesh.tin.ct.mesh.vertices;
+  for (int i = 0; i < static_cast<int>(mesh.tin.ct.mesh.triangles.size()); ++i)
+  {
+    const Triangle &t = mesh.tin.ct.mesh.triangles[static_cast<std::size_t>(i)];
+    std::fprintf(f, "%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%s\n", mesh.quant.toWorldX(v[t.a].x), mesh.quant.toWorldY(v[t.a].y),
+                 mesh.quant.toWorldX(v[t.b].x), mesh.quant.toWorldY(v[t.b].y), mesh.quant.toWorldX(v[t.c].x),
+                 mesh.quant.toWorldY(v[t.c].y), featureName(labels[static_cast<std::size_t>(i)]));
+  }
+  std::fclose(f);
+  std::printf("wrote %s/faces.csv (%zu faces)\n", dir.c_str(), mesh.tin.ct.mesh.triangles.size());
+}
+
 Stage4Mesh buildMesh(const Args &args)
 {
   if (!args.chart.empty())
@@ -873,6 +902,11 @@ int main(int argc, char **argv)
   }
   const Stage4Mesh mesh = buildMesh(args);
   const WallField wf = buildWallField(mesh.dcel, mesh.tin);
+  if (!args.mapdump.empty())
+  {
+    writeFacesCsv(args.mapdump, mesh);
+    return 0;
+  }
   if (args.census)
   {
     std::printf("=== census: %s ===\n", args.chart.empty() ? "(synthetic)" : args.chart.c_str());
