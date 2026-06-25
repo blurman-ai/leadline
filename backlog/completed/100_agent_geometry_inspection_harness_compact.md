@@ -3,10 +3,11 @@
 - Стадия: 4 / validate
 - Модуль: VALIDATE / GEOMORPH / PROBE
 - Сложность: medium
-- Статус: wip
+- Статус: completed v1 (2026-06-25) — harness end-to-end; 6c→#103, PNG (Стадия 8) отложен
 - Открыто: 2026-06-24
 - Дата старта: 2026-06-25
-- Спека: compact + PATCH P1–P5 (применён 2026-06-25; план выполнения — в конце файла)
+- Завершено: 2026-06-25
+- Спека: compact + PATCH P1–P6 (применён 2026-06-25; план и as-built — в конце файла)
 - Зависит от: 085 (probe viewer), 095 (честный sparse-вход), 096 (quality budgets), 089 (feature facade)
 - Блокирует: 089, 090, 098
 
@@ -565,3 +566,58 @@ inspection package + agent findings report
 3. Тест зелёный (`ctest -R <name>`).
 4. Гейт-артефакт на **реальном** тайле + скептик-пасс (CLAUDE.md «Самопроверка») до вывода «готово».
 5. `/checkpoint`. Коммит — **только по команде автора**.
+
+---
+
+# Как это сделано (as-built, 2026-06-25) — completed v1
+
+Харнесс собран и работает end-to-end. Раздел — живая документация для будущих сессий.
+
+## Поток (CLI `geometry_inspection_export`)
+build аналитического меша → **smoke pre-gate (P5)** → **CALIB pre-gate (P2)** → `classifyFace` по граням →
+`label_components` → отбор подозрительных кейсов → запись пакета в `build/audit/<run-id>/inspection/`.
+Любой pre-gate красный → пакет НЕ генерится.
+
+## Модули (`src/validate/`)
+- `label_components` — связные компоненты по `BathyFeature` (смежность `neighborFace` — стоп на стене/границе);
+  `componentAt(face)` — компонента в точке. Поля: faces / bbox / touchesFrame / touchesWall / oneFaceWide / elongation.
+- `geometry_check` — детерминированный smoke: NaN/Inf, degenerate (**точный `orient2d`==0**), non-manifold (twin),
+  missing-ref → плоский список нарушений. Hard pre-gate.
+- `geometry_snapshot` — `MeshSnapshot` + `diffSnapshots`: moved-source (**clean-room §2**), created, maxZDelta,
+  outsideLocality. Вершинный diff (индексы граней нестабильны при ретриангуляции).
+- `geometry_inspection_case` — `selectInspectionCases`: ранжирует компоненты по подозрительности
+  (single-face / near-wall / near-frame / small / elongated), стабильные `caseId`.
+- `geometry_inspection_export` — writers: `inspection_cases.jsonl`, `case_XXXX.md` (**нейтральная шапка P6.2** —
+  predicted_label в Reveal ПОСЛЕ вопроса), `case_XXXX_component.json`.
+- `geometry_profile` — `classifyProfile` + `detrendProfile` + CALIB. Это **подсказка**, не судья; авто-классификация
+  формы среза переосмысляется в **#103**.
+
+## Чем управляется
+CLI: `--run-id <id> --hypothesis <h> --max-cases <n>`. Вывод: `build/audit/<run-id>/inspection/`.
+Два hard pre-gate: smoke (P5), дескриптор-CALIB (P2).
+
+## Workflow агента (P6)
+small geomorph step → пакет → **findings пишет СВЕЖИЙ reviewer-агент** без контекста генерации (P6.1),
+читает нейтральные кейсы (P6.2); формат findings: `case_id / entity / severity (bad|suspicious|unclear|ok) /
+summary / evidence` (P4); если `bad` — чинит код; **viewer только финальной проверкой**, не первым шагом.
+
+## Как диагностировать / гейты
+- `./build/debug/label_components_dump` — таблица компонент + `smoke:` + `selfdiff:` + top-кейсы на аналитике.
+- `./build/debug/geometry_inspection_export --run-id <id>` — пишет пакет, печатает статусы pre-gate.
+- `./build/debug/inspect_at --at-world X Y` — замер в точке (seed #103).
+- Тесты в `leadline_tests`: `label_components_test`, `geometry_check_test`, `geometry_snapshot_test`,
+  `geometry_inspection_case_test`, `geometry_inspection_export_test`, `geometry_profile_test`. lizard/format/cppcheck зелёные.
+
+## Что харнесс уже нашёл (валидация: 27 эксп. + 16-точечный срез)
+089-классификатор: ~45–58% компонент single-face (salt-and-pepper шум); `Bank` на причальной стене x=770.
+Это дефекты **089** (не харнесса) — он их честно вытащил до viewer.
+
+## Отложено
+- **6c** (cross-section в каждый кейс пакета) → **#103** (та же «выдача срезов агенту»).
+- **Стадия 8** (PNG по запросу, Python) — optional, не начато.
+- **finding A (sliver-gap):** degenerate-чек ловит только точную коллинеарность; тонкие слайверы — нет
+  (на аналитике/доступных картах их нет). Калиброванный sliver-чек — позже (P2).
+
+## Файлы / коммиты
+S1 `061fe7b` · S2 `5b43d1b` · S3 `c5b966b` · S5 `b046d6e` · S6a `6471def` · S6b `9e8fd8c`+`6ef6f1f` ·
+S7 `d17f588` · inspect_at `1b985b9`/`d045af6` · 3-я яма `ade67bc` · валидация `fe3bd00`/`7755bbf`.
