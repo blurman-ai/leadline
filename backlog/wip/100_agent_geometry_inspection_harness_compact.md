@@ -453,6 +453,21 @@ inspection package + agent findings report
 > затем иди по стадиям сверху вниз. Решения ниже **зафиксированы — не перерешивай**.
 > Коммить только по явной команде автора; каждая стадия — отдельный коммит с ревью между.
 
+## Прогресс (чекпойнт 2026-06-25)
+
+**Сделано (tested — 263 теста зелёные, сборка чистая):**
+- Стадия 1 — `label_components` ✓ `061fe7b` (связные компоненты по `BathyFeature` + флаги
+  рамки/стены/one-face; 8 тестов).
+- Стадия 2 — `geometry_check` smoke pre-gate ✓ `5b43d1b` (NaN/Inf, degenerate через точный
+  `orient2d`, non-manifold twin, missing-ref → `Violation` + плоский writer; 7 тестов).
+- Стадия 3 — `geometry_snapshot` + diff ✓ `c5b966b` (moved-source §2-guard, created/changed
+  faces, `max_z_delta`, outside-locality, insertion-spike; 6 тестов).
+- Валидация на реальных ENC до 72k tris ✓ `fe3bd00`, `7755bbf` (JOURNEY: findings + sliver-gap).
+- Зафиксировано: `feature_audit` удалён; `feature_label` (089-фасад) — живой, не трогать.
+
+**Следующее:** Стадия 4 — opt-in `InspectionHook` (before/after op, `nullptr` по умолчанию),
+далее 5 (case-типы + top-N), 6 (export + калибровка-блокер), 7 (CLI), 8 (PNG по запросу), 9 (док).
+
 ## Решения зафиксированы
 
 - Спека = этот компакт-док **+ PATCH P1–P6** (уже вмёржен выше).
@@ -488,28 +503,28 @@ inspection package + agent findings report
 
 ## Стадии (порядок: сначала «90% пользы», потом пакет)
 
-### Стадия 1 — `label_components`  ⟶ нужна 2, 5, 6
-- [ ] Файлы: `src/validate/label_components.{h,cpp}`.
-- [ ] Core: связные компоненты граней с одинаковым `BathyFeature` по DCEL; на компоненту —
+### Стадия 1 — `label_components` ✓ DONE `061fe7b`  ⟶ нужна 2, 5, 6
+- [x] Файлы: `src/validate/label_components.{h,cpp}`.
+- [x] Core: связные компоненты граней с одинаковым `BathyFeature` по DCEL; на компоненту —
       `faces, bbox, touches_domain_frame, touches_wall, elongation, one_face_wide, alignment`.
-- [ ] Тест: синтетика → счёт компонент, `one_face_wide`, `touches_domain_frame`.
-- [ ] Гейт: таблица компонент на реальном тайле, глазами (single-face Bank у рамки виден).
+- [x] Тест: синтетика → счёт компонент, `one_face_wide`, `touches_domain_frame`.
+- [x] Гейт: таблица компонент на реальном тайле, глазами (single-face Bank у рамки виден).
 
-### Стадия 2 — `geometry_check` smoke = hard pre-gate  ⟶ 90% пользы
-- [ ] Файлы: `src/validate/geometry_check.{h,cpp}`.
-- [ ] Core: NaN/Inf; degenerate (точный `orient2d`); non-manifold (DCEL); missing vertex ref;
+### Стадия 2 — `geometry_check` smoke = hard pre-gate ✓ DONE `5b43d1b`  ⟶ 90% пользы
+- [x] Файлы: `src/validate/geometry_check.{h,cpp}`.
+- [x] Core: NaN/Inf; degenerate (точный `orient2d`); non-manifold (DCEL); missing vertex ref;
       `Violation{kind,face,x,y,detail}` + плоский writer (id + координаты). Предметное
       (label-on-frame/wall/pier, single-face) — сюда же, но findings-уровень, не hard.
-- [ ] Тест: меш с каждым дефектом → его violation.
-- [ ] Гейт: список нарушений на реальном тайле.
+- [x] Тест: меш с каждым дефектом → его violation.
+- [x] Гейт: список нарушений на реальном тайле.
 
-### Стадия 3 — `geometry_snapshot` + diff
-- [ ] Файлы: `src/validate/geometry_snapshot.{h,cpp}`.
-- [ ] Core: `MeshSnapshot` (vertices/triangles/labels); `diff`: moved-source-vertex (**§2-violation**),
+### Стадия 3 — `geometry_snapshot` + diff ✓ DONE `c5b966b`
+- [x] Файлы: `src/validate/geometry_snapshot.{h,cpp}`.
+- [x] Core: `MeshSnapshot` (vertices/triangles/labels); `diff`: moved-source-vertex (**§2-violation**),
       created/changed faces, changed labels, `max_z_delta`, `max_normal_angle_delta`,
       `outside_locality`, insertion-spike.
-- [ ] Тест: before/after фикстуры → поля diff; сдвиг оригинала пойман.
-- [ ] Гейт: diff на известной операции, глазами.
+- [x] Тест: before/after фикстуры → поля diff; сдвиг оригинала пойман.
+- [x] Гейт: diff на известной операции, глазами.
 
 ### Стадия 4 — opt-in хук
 - [ ] Файлы: тонкий `InspectionHook` (before/after op) + 1 точка вызова в драйвере, поле `nullptr` по умолчанию.
