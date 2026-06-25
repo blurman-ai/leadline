@@ -1200,24 +1200,6 @@ double triMinAngleDeg(const Point &a, const Point &b, const Point &c)
   return std::min({angle(lbc, lab, lca), angle(lca, lab, lbc), angle(lab, lbc, lca)});
 }
 
-// Самая глубокая (deepest) или самая мелкая вершина грани — дно ямы / гребень банки.
-int extremumVertex(const Stage4Mesh &mesh, int f, bool deepest)
-{
-  const Triangle &t = mesh.tin.ct.mesh.triangles[static_cast<std::size_t>(f)];
-  const std::vector<double> &d = mesh.tin.depth;
-  const int idx[3] = {t.a, t.b, t.c};
-  int best = idx[0];
-  for (int k = 1; k < 3; ++k)
-  {
-    const double dk = d[static_cast<std::size_t>(idx[k])], db = d[static_cast<std::size_t>(best)];
-    if (deepest ? dk > db : dk < db)
-    {
-      best = idx[k];
-    }
-  }
-  return best;
-}
-
 // Грань Channel/Ridge «поддержана» данными по СКЛОН-НЕЗАВИСИМЫМ признакам: не щепка И вертикально
 // забрэкечена исходными контурами с интервалом, не аномальным для этого чарта (≤ maxGap). Размер ребра
 // НЕ используем: поперёк-контурное расстояние = 1/slope, не мера данных (проба --density, отриц. рез-т).
@@ -1261,22 +1243,22 @@ void writeFacesCsv(const std::string &dir, const Stage4Mesh &mesh, const std::ve
   std::printf("wrote %s/faces.csv (%zu faces)\n", dir.c_str(), mesh.tin.ct.mesh.triangles.size());
 }
 
-// Pit/Bank — точечные формы (Wood 1996; Peucker & Douglas 1975): одна ВЕРШИНА на фичу, не залитый
-// треугольник — дно ямы (глубочайшая) / гребень банки (мельчайшая). Дедуп по индексу вершины (яма из
-// нескольких граней схлопывается в одну точку дна). Детерминировано (std::map по индексу).
-void writePointsCsv(const std::string &dir, const Stage4Mesh &mesh, const std::vector<BathyFeature> &labels)
+// Pit/Bank — точечные формы (Wood 1996), и ловит их ТОЧЕЧНЫЙ детектор — Морсовы критические точки
+// (classifyCritical, Peucker & Douglas 1975), НЕ corridor (площадной зонд структурно слеп к ямам: метит
+// Pit ~0 граней, тогда как Морс находит десятки — census-сверка 2026-06-26). elevation=−depth: Морс Pit =
+// локальный максимум глубины (дно ямы); Peak = локальный минимум (гребень банки). Vertex-based, дедуп по индексу.
+void writePointsCsv(const std::string &dir, const Stage4Mesh &mesh)
 {
   std::map<int, BathyFeature> pts;
-  for (int f = 0; f < static_cast<int>(labels.size()); ++f)
+  for (const CriticalPoint &c : classifyCritical(mesh.tin, mesh.dcel))
   {
-    const BathyFeature lab = labels[static_cast<std::size_t>(f)];
-    if (lab == BathyFeature::Pit)
+    if (c.kind == CriticalKind::Pit)
     {
-      pts[extremumVertex(mesh, f, true)] = BathyFeature::Pit;
+      pts[c.vertex] = BathyFeature::Pit;
     }
-    else if (lab == BathyFeature::Bank)
+    else if (c.kind == CriticalKind::Peak)
     {
-      pts[extremumVertex(mesh, f, false)] = BathyFeature::Bank;
+      pts[c.vertex] = BathyFeature::Bank;
     }
   }
   std::FILE *f = std::fopen((dir + "/points.csv").c_str(), "w");
@@ -1444,7 +1426,7 @@ void writeMapDump(const std::string &dir, const Stage4Mesh &mesh)
   }
   const double maxGap = kGapFactor * quantile(gaps, 0.5);
   writeFacesCsv(dir, mesh, labels, levels, maxGap);
-  writePointsCsv(dir, mesh, labels);
+  writePointsCsv(dir, mesh);
 }
 
 Stage4Mesh buildMesh(const Args &args)
