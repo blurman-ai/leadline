@@ -1,3 +1,4 @@
+// archcheck PR-diff timing smoke test (#99) — harmless comment, do not merge.
 #include "geomorph/channel_init.h"
 
 #include <cstddef>
