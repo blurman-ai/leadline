@@ -76,6 +76,7 @@ add_library(leadline_core
   src/validate/label_components.cpp
   src/validate/geometry_check.cpp
   src/validate/geometry_snapshot.cpp
+  src/validate/geometry_inspection_case.cpp
   src/geomorph/confidence.cpp
   src/geomorph/curvature.cpp
   src/geomorph/feature_label.cpp
@@ -274,6 +275,7 @@ add_executable(leadline_tests
   tests/label_components_test.cpp
   tests/geometry_check_test.cpp
   tests/geometry_snapshot_test.cpp
+  tests/geometry_inspection_case_test.cpp
   tests/confidence_test.cpp
   tests/curvature_test.cpp
   tests/corridor_test.cpp

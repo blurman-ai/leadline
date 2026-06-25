@@ -9,6 +9,7 @@
 #include "stage4.h"
 #include "truth_field.h"
 #include "validate/geometry_check.h"
+#include "validate/geometry_inspection_case.h"
 #include "validate/geometry_snapshot.h"
 #include "validate/label_components.h"
 
@@ -139,6 +140,20 @@ int main()
       std::printf("  id=%d label=%s bbox=[%.1f,%.1f] [%.1f,%.1f]\n", comp->id, featureName(comp->label), minX, maxX,
                   minY, maxY);
     }
+  }
+
+  // Stage-5 gate: select the top suspicious inspection cases from the components.
+  const auto cases = selectInspectionCases(components, 10);
+  std::printf("\n=== top inspection cases (suspicion-ranked) ===\n");
+  for (const auto &ic : cases)
+  {
+    std::printf("%s comp=%d %s faces=%d suspicion=%d reasons:", ic.id.c_str(), ic.componentId, featureName(ic.label),
+                ic.faces, ic.suspicion);
+    for (SelectionReason r : ic.reasons)
+    {
+      std::printf(" %s", selectionReasonName(r));
+    }
+    std::printf("\n");
   }
 
   return 0;
