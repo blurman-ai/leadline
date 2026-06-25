@@ -32,12 +32,13 @@ Corridor decideCorridor(const CorridorProbe &p, const CorridorParams &params)
     return Corridor::Slope;
   }
   const ClosureStats s = closureStats(p, params.closeFrac);
-  if (s.nClosedPairs == 0) // не замыкается ни по одной оси -> склон/седло, не коридор
+  if (s.nPairs < params.minPairsJudge || s.nClosedPairs == 0) // мало осей в оболочке / не замыкается -> склон
   {
-    return Corridor::Slope;
+    return Corridor::Slope; // у границы/в разреженной зоне зонд уходит за оболочку: 1/1 != «замкнуто во все стороны»
   }
-  const bool closed = s.nClosedPairs == s.nPairs && s.aniso >= params.roundness; // замкнуто во все стороны
-  if (p.kc < 0.0)                                                                // вогнуто
+  const bool closed = s.nClosedPairs == s.nPairs && s.nClosedPairs >= params.minPairsClosed &&
+                      s.aniso >= params.roundness; // замкнуто во все стороны (≥3 из 4 пар, изотропно)
+  if (p.kc < 0.0)                                  // вогнуто
   {
     return closed ? Corridor::Pit : Corridor::Channel;
   }
