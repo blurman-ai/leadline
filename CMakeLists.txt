@@ -74,6 +74,7 @@ add_library(leadline_core
   src/interpolate/ddt.cpp
   src/validate/error_metrics.cpp
   src/validate/label_components.cpp
+  src/validate/geometry_check.cpp
   src/geomorph/confidence.cpp
   src/geomorph/curvature.cpp
   src/geomorph/feature_label.cpp
@@ -270,6 +271,7 @@ add_executable(leadline_tests
   tests/sliver_test.cpp
   tests/error_metrics_test.cpp
   tests/label_components_test.cpp
+  tests/geometry_check_test.cpp
   tests/confidence_test.cpp
   tests/curvature_test.cpp
   tests/corridor_test.cpp

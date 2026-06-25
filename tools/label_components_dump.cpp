@@ -8,6 +8,7 @@
 #include "seabed.h"
 #include "stage4.h"
 #include "truth_field.h"
+#include "validate/geometry_check.h"
 #include "validate/label_components.h"
 
 using namespace leadline;
@@ -34,6 +35,15 @@ int main()
   const GridSpec spec{201, 201, 0.0, 0.0, 5.0, 5.0};
   const TruthField truth = sampleSeabed(params, spec);
   const Stage4Mesh mesh = buildStage4Mesh(truth);
+
+  // Smoke check geometry.
+  const auto violations = geometrySmokeCheck(mesh.tin, mesh.dcel);
+  std::printf("smoke: %zu violations\n", violations.size());
+  if (!violations.empty())
+  {
+    writeViolations(stdout, violations);
+  }
+  std::printf("\n");
 
   // Classify each face.
   std::vector<BathyFeature> labels;

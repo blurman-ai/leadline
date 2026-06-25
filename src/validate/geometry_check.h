@@ -1,0 +1,39 @@
+#pragma once
+
+#include <cstdio>
+#include <string>
+#include <vector>
+
+#include "dcel.h"
+#include "tin_field.h"
+
+namespace leadline
+{
+
+enum class ViolationKind
+{
+  NonFiniteDepth,
+  DegenerateTriangle,
+  NonManifoldEdge,
+  MissingVertexRef
+};
+
+[[nodiscard]] const char *violationKindName(ViolationKind k);
+
+struct Violation
+{
+  ViolationKind kind;
+  int face;           // offending face (or a face incident to the offending entity)
+  double x, y;        // grid coords of the offending entity (e.g. face centroid / vertex)
+  std::string detail; // short human string
+};
+
+// Deterministic, read-only geometry smoke check. Scans the current mesh and returns
+// a flat list of concrete violations (face id + coordinates + detail). No before/after,
+// no domain/label rules here. Iterates in ascending index order for determinism.
+[[nodiscard]] std::vector<Violation> geometrySmokeCheck(const TinField &tin, const Dcel &dcel);
+
+// Write violations to a file in flat list format (one per line).
+void writeViolations(std::FILE *out, const std::vector<Violation> &violations);
+
+} // namespace leadline
