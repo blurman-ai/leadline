@@ -9,6 +9,7 @@
 #include "stage4.h"
 #include "truth_field.h"
 #include "validate/geometry_check.h"
+#include "validate/geometry_snapshot.h"
 #include "validate/label_components.h"
 
 using namespace leadline;
@@ -43,6 +44,13 @@ int main()
   {
     writeViolations(stdout, violations);
   }
+
+  // Self-diff gate: snapshot the analytic mesh and diff against an identical copy -> must be empty.
+  const MeshSnapshot snap = captureSnapshot(mesh.tin);
+  const MeshDiff selfDiff = diffSnapshots(snap, snap);
+  const bool selfClean = selfDiff.movedSourceVertices.empty() && selfDiff.createdVertices.empty() &&
+                         selfDiff.maxZDelta == 0.0 && !selfDiff.outsideLocality;
+  std::printf("selfdiff: %s\n", selfClean ? "clean" : "DIRTY");
   std::printf("\n");
 
   // Classify each face.
