@@ -39,3 +39,25 @@ clean-room (CLAUDE.md §1: метод без публичного источни
 
 Thommeret et al. 2010 — © Authors, CC-BY 3.0 (Copernicus/EGU). Остальные — © правообладатели
 (AGU/Wiley и др.), приведены для добросовестного научного использования; в репозиторий не включены.
+
+## Agent geometry validation / CAD-loop references (#100/#103)
+
+Материалы для задач 100/103: агентная проверка геометрии, которую строит код; closed-loop validation;
+разделение “программа снимает факты / агент судит”; mesh-quality sanity checks.
+
+| Где | Работа | Тема | Лицензия / хранение | URL |
+|---|---|---|---|---|
+| URL only | Barkley J., Loghmani R., Farimani A.B. (2026). **CADSmith: Multi-Agent CAD Generation with Programmatic Geometric Validation**. arXiv:2603.26512 | Близкий аналог архитектуры: LLM генерирует CAD-код, отдельный validation loop меряет геометрию через CAD kernel и возвращает feedback. Подтверждает принцип “programmatic measurements, not just visual plausibility” | arXiv free-to-read; PDF не включён в repo | https://arxiv.org/abs/2603.26512 |
+| URL only | Hu T. et al. (2026). **IterCAD: An Iterative Multimodal Agent for Visually-Grounded CAD Generation and Editing**. arXiv:2606.13368 | Agent-environment loop для CAD: действие → executable CAD sandbox → compile/visual feedback → новая итерация | arXiv free-to-read; PDF не включён в repo | https://arxiv.org/html/2606.13368v1 |
+| URL only | Guan Y. et al. (2025). **CAD-Coder: Text-to-CAD Generation with Chain-of-Thought and Geometric Reward**. arXiv:2505.19713 | Пример оценки CAD/geometry-code генерации через геометрические rewards/validation, а не только синтаксис | arXiv free-to-read; PDF не включён в repo | https://arxiv.org/abs/2505.19713 |
+| URL only | CGAL Polygon Mesh Processing — user manual / repair predicates | Разделение combinatorial/geometric defects: degenerate faces, non-manifoldness, needle triangles. Для #100/#103 важно как подтверждение split: smoke-check отдельно, sliver/needle quality отдельно | Online docs | https://doc.cgal.org/latest/Polygon_mesh_processing/index.html |
+| URL only | CGAL Polygon Mesh Processing — shape predicates / repairing group | `is_degenerate_triangle_face`, `is_needle_triangle_face`, degenerate edges/faces. Полезно для sliver-gap: `orient2d != 0` не равен “mesh quality ok” | Online docs | https://doc.cgal.org/5.2/Polygon_mesh_processing/group__PMP__repairing__grp.html |
+| URL only | CGAL Polygon Mesh Repair — non-manifold vertices / repair tools | Reference по тому, какие дефекты считаются базовой валидностью mesh, а какие требуют repair/quality слоя | Online docs | https://doc.cgal.org/latest/PMP_Mesh_repair/index.html |
+| URL only | Shewchuk J.R. **Triangle: A Two-Dimensional Quality Mesh Generator and Delaunay Triangulator** | Классический источник по constrained Delaunay и quality triangulation; “нет малых/больших углов” — отдельная mesh-quality цель, не то же самое, что отсутствие точной коллинеарности | Project page / docs | https://www.cs.cmu.edu/~quake/triangle.html |
+| URL only | Stimpson C.J., Ernst C.D., Knupp P., Pébay P.P., Thompson D. (2007). **The Verdict Geometric Quality Library** (SAND2007-1751) | Публичные формулы triangle-quality: `minimum angle`, `edge ratio` (макс/мин ребро), `radius ratio` (circumradius/inradius), `aspect ratio`, с диапазонами и best/worst. Citable основа для per-patch mesh-quality сигнала #103 (нужен по CLAUDE.md §1) | Sandia report, free PDF | https://coreform.com/papers/verdict_quality_library.pdf |
+| URL only | Sorgente T. et al. (2023). **A Survey of Indicators for Mesh Quality Assessment**. *Computer Graphics Forum* 42(2). DOI:10.1111/cgf.14779 | Обзор индикаторов качества меша — помогает выбрать МИНИМАЛЬНЫЙ набор (min-angle + edge-ratio покрывают sliver/needle) и не тащить лишние (scaled-Jacobian/condition/distortion — overkill для 2D) | Wiley, free-to-read обзор | https://onlinelibrary.wiley.com/doi/10.1111/cgf.14779 |
+
+**Вывод для leadline.** #100/#103 должны оставаться closed-loop validation tools: код экспортирует
+измеримые факты (`z`, `diff`, сечения, нормали, двугранные углы, component/meta), а агент/автор судит
+о форме. Sliver/needle/min-angle — отдельный quality-сигнал рядом со smoke-check, а не часть
+авто-классификатора формы.
