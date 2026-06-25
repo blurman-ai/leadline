@@ -48,25 +48,32 @@ CREN_STYLE = {
 }
 
 
-def face_display(label, supported):
-    """(fill colour, legend key) for one face. Channel/Ridge tint only where the mesh supports them."""
+def face_class(label, supported):
+    """(category, fill colour, legend key). category drives how it is drawn:
+       'solid'     = confidently classified (Slope/Flat, or a data-supported Channel/Ridge);
+       'uncertain' = a Channel/Ridge FORM the data can't confirm (corridor sees it, bracket doesn't) -> hatched;
+       'muted'     = represented elsewhere (Pit/Bank as points) or Unknown -> neutral backdrop."""
     if label in ("Slope", "Flat"):
-        return LABEL_COLOR[label], label
-    if label in ("Channel", "Ridge") and supported:
-        return LABEL_COLOR[label], label
-    return MUTED, "coarse/point"
+        return "solid", LABEL_COLOR[label], label
+    if label in ("Channel", "Ridge"):
+        if supported:
+            return "solid", LABEL_COLOR[label], label
+        return "uncertain", LABEL_COLOR[label], "uncertain"
+    return "muted", MUTED, "coarse/point"
 
 
 def read_faces(path):
-    polys, colors, counts = [], [], {}
+    cats = {"solid": ([], []), "uncertain": ([], []), "muted": ([], [])}
+    counts = {}
     with open(path) as fh:
         for r in csv.DictReader(fh):
-            col, key = face_display(r["label"], r.get("supported", "1") == "1")
+            cat, col, key = face_class(r["label"], r.get("supported", "1") == "1")
             counts[key] = counts.get(key, 0) + 1
-            polys.append([(float(r["ax"]), float(r["ay"])), (float(r["bx"]), float(r["by"])),
-                          (float(r["cx"]), float(r["cy"]))])
-            colors.append(col)
-    return polys, colors, counts
+            poly = [(float(r["ax"]), float(r["ay"])), (float(r["bx"]), float(r["by"])),
+                    (float(r["cx"]), float(r["cy"]))]
+            cats[cat][0].append(poly)
+            cats[cat][1].append(col)
+    return cats, counts
 
 
 def read_points(path):
@@ -131,13 +138,16 @@ def build_legend(counts, pts, crens):
             color, marker = POINT_STYLE[label]
             legend.append(Line2D([0], [0], marker=marker, color="none", markerfacecolor=color,
                                   markeredgecolor="#fff", markersize=8, label=f"{label} {len(pts[label])}"))
+    if counts.get("uncertain"):
+        legend.append(Patch(facecolor="#bdbdbd", hatch="////", edgecolor="#888",
+                            label=f"uncertain feature {counts['uncertain']}"))
     for label in ("Channel", "Ridge"):
         if crens.get(label):
             color, marker = CREN_STYLE[label]
             legend.append(Line2D([0], [0], marker=marker, color="none", markeredgecolor=color,
-                                  markersize=8, label=f"{label}-bend {len(crens[label])}"))
+                                  markersize=8, label=f"{label}? bend, ambig {len(crens[label])}"))
     if counts.get("coarse/point"):
-        legend.append(Patch(facecolor=MUTED, edgecolor="#888", label=f"coarse/point {counts['coarse/point']}"))
+        legend.append(Patch(facecolor=MUTED, edgecolor="#888", label=f"backdrop {counts['coarse/point']}"))
     legend.append(Patch(facecolor=LABEL_COLOR["Wall"], label="Wall/coast"))
     return legend
 
@@ -160,7 +170,7 @@ def draw_overlays(ax, chart):
 
 def main():
     chart = parse_chart(sys.argv[1])
-    polys, colors, counts = read_faces(sys.argv[2])
+    cats, counts = read_faces(sys.argv[2])
     dump_dir = os.path.dirname(sys.argv[2])
     pts = read_points(os.path.join(dump_dir, "points.csv"))
     crens = read_crenulations(os.path.join(dump_dir, "crenulations.csv"))
@@ -170,7 +180,13 @@ def main():
     fig, ax = plt.subplots(figsize=(10.0, 9.0) if len(sys.argv) > 5 else (11.0, 10.0))
     ax.set_facecolor("#eef3f7")
     # thin face edges so a big monochrome region reads as one coarse triangle, not a feature
-    ax.add_collection(PolyCollection(polys, facecolors=colors, edgecolors="#ffffff", linewidths=0.15, zorder=1))
+    ax.add_collection(PolyCollection(cats["muted"][0], facecolors=cats["muted"][1], edgecolors="#ffffff",
+                                     linewidths=0.15, zorder=1))
+    ax.add_collection(PolyCollection(cats["solid"][0], facecolors=cats["solid"][1], edgecolors="#ffffff",
+                                     linewidths=0.15, zorder=1))
+    if cats["uncertain"][0]:  # unconfirmed feature-form -> hatched (BRIEF §0.5: show where we can't classify)
+        ax.add_collection(PolyCollection(cats["uncertain"][0], facecolors=cats["uncertain"][1], edgecolors="#ffffff",
+                                         linewidths=0.15, alpha=0.5, hatch="////", zorder=2))
     draw_isobaths(ax, fig, chart)
     draw_overlays(ax, chart)
     draw_points(ax, pts)
