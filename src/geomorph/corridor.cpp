@@ -1,6 +1,6 @@
 #include "geomorph/corridor.h"
 
-#include <array>
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -15,21 +15,7 @@ namespace leadline
 namespace
 {
 
-// Угол поперёк коридора в грани = доминанта structure tensor в её самой направленной вершине
-// (макс. coherence; ties -> меньший индекс). theta доминирующего собств. вектора = поперёк изолиний.
-double crossAngle(const TinField &tin, const AnisoField &af, int face)
-{
-  const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
-  int best = t.a;
-  for (const int v : {t.b, t.c})
-  {
-    if (af.dirs[static_cast<std::size_t>(v)].coherence > af.dirs[static_cast<std::size_t>(best)].coherence)
-    {
-      best = v;
-    }
-  }
-  return af.dirs[static_cast<std::size_t>(best)].theta;
-}
+constexpr double kPi = 3.14159265358979323846;
 
 // Глубина поверхности в точке q, смещённой на (dx,dy) grid-единиц; nullopt вне выпуклой оболочки.
 std::optional<double> probeDepth(const TinField &tin, const Dcel &dcel, Point q, double dx, double dy)
@@ -38,36 +24,79 @@ std::optional<double> probeDepth(const TinField &tin, const Dcel &dcel, Point q,
   return sampleDepth(tin, dcel, p, 0);
 }
 
+// Решение по уже снятым измерениям (чистая функция — здесь и итерируется правило формы).
+Corridor decideCorridor(const CorridorProbe &p, const CorridorParams &params)
+{
+  if (std::fabs(p.kc) <= params.tau) // нет знаковой морфологии -> склон
+  {
+    return Corridor::Slope;
+  }
+  const ClosureStats s = closureStats(p, params.closeFrac);
+  if (s.nClosedPairs == 0) // не замыкается ни по одной оси -> склон/седло, не коридор
+  {
+    return Corridor::Slope;
+  }
+  const bool closed = s.nClosedPairs == s.nPairs && s.aniso >= params.roundness; // замкнуто во все стороны
+  if (p.kc < 0.0)                                                                // вогнуто
+  {
+    return closed ? Corridor::Pit : Corridor::Channel;
+  }
+  return closed ? Corridor::Bank : Corridor::Ridge; // выпукло
+}
+
 } // namespace
 
-Corridor classifyCorridor(const CorridorView &view, int face, Point q, CorridorParams params)
+ClosureStats closureStats(const CorridorProbe &p, double closeFrac)
+{
+  ClosureStats s{0, 0, 0, 0.0, 0.0, 0.0};
+  bool first = true;
+  for (const double d : p.drop)
+  {
+    if (!std::isfinite(d))
+    {
+      continue;
+    }
+    ++s.nValid;
+    s.minDrop = first ? d : std::min(s.minDrop, d);
+    s.maxDrop = first ? d : std::max(s.maxDrop, d);
+    first = false;
+  }
+  const double thr = closeFrac * std::max(s.maxDrop, 0.0);
+  for (int k = 0; k < kCorridorDirs / 2; ++k)
+  {
+    const double a = p.drop[static_cast<std::size_t>(k)];
+    const double b = p.drop[static_cast<std::size_t>(k + kCorridorDirs / 2)];
+    if (std::isfinite(a) && std::isfinite(b))
+    {
+      ++s.nPairs;
+      s.nClosedPairs += (a > thr && b > thr) ? 1 : 0;
+    }
+  }
+  s.aniso = s.maxDrop > 1e-9 ? s.minDrop / s.maxDrop : 0.0;
+  return s;
+}
+
+CorridorProbe classifyCorridorProbe(const CorridorView &view, int face, Point q, const CorridorParams &params)
 {
   const TinField &tin = view.tin;
-  const double kc = planCurvatureAt(tin, view.dcel, view.af, face, q);
-  if (std::fabs(kc) <= params.tau) // нет знаковой морфологии -> склон
+  CorridorProbe p{};
+  p.kc = planCurvatureAt(tin, view.dcel, view.af, face, q);
+  p.zc = baryDepth(tin, face, q);
+  p.step = params.probe * faceMeanEdge(tin, face);
+  const double sgn = p.kc < 0.0 ? 1.0 : -1.0; // вогнуто -> закрытие = мелеет; выпукло -> углубляется
+  for (int k = 0; k < kCorridorDirs; ++k)
   {
-    return Corridor::Slope;
+    const double a = 2.0 * kPi * k / kCorridorDirs;
+    const std::optional<double> z = probeDepth(tin, view.dcel, q, p.step * std::cos(a), p.step * std::sin(a));
+    p.drop[static_cast<std::size_t>(k)] = z ? sgn * (p.zc - *z) : NAN;
   }
-  const double step = params.probe * faceMeanEdge(tin, face);
-  const double angle = crossAngle(tin, view.af, face);
-  const double dx = step * std::cos(angle);
-  const double dy = step * std::sin(angle);
-  const double zc = baryDepth(tin, face, q);
-  const std::optional<double> zp = probeDepth(tin, view.dcel, q, dx, dy);
-  const std::optional<double> zm = probeDepth(tin, view.dcel, q, -dx, -dy);
-  if (!zp || !zm) // фланг вне оболочки -> пару линий не подтвердить
-  {
-    return Corridor::Slope;
-  }
-  if (kc < 0.0 && *zp < zc && *zm < zc) // обе стороны мелеют наружу
-  {
-    return Corridor::Channel;
-  }
-  if (kc > 0.0 && *zp > zc && *zm > zc) // обе стороны углубляются наружу
-  {
-    return Corridor::Ridge;
-  }
-  return Corridor::Slope; // знаки расходятся -> просто склон
+  p.label = decideCorridor(p, params);
+  return p;
+}
+
+Corridor classifyCorridor(const CorridorView &view, int face, Point q, const CorridorParams &params)
+{
+  return classifyCorridorProbe(view, face, q, params).label;
 }
 
 } // namespace leadline

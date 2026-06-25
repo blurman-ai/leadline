@@ -91,6 +91,25 @@ bool isClassifiableFace(const FeatureLabelView &view, int face)
   return !faceTouchesHull(view.dcel, face) && !faceTouchesTinFrame(view.tin, face);
 }
 
+// Коридор-метка -> фича: канал/яма напрямую; банка — по кривизне ИЛИ membership; выпуклый вытянутый
+// коридор с слабой membership -> гребень. Unknown = коридор не решил, падаем в flat/slope у вызывающего.
+BathyFeature corridorFeature(Corridor c, double bankMu)
+{
+  if (c == Corridor::Channel)
+  {
+    return BathyFeature::Channel;
+  }
+  if (c == Corridor::Pit) // вогнуто во все стороны -> замкнутая котловина (а не русло)
+  {
+    return BathyFeature::Pit;
+  }
+  if (c == Corridor::Bank || bankMu >= 0.85 || (c == Corridor::Ridge && bankMu >= 0.7))
+  {
+    return BathyFeature::Bank; // замкнутая мель по кривизне ИЛИ подтверждённая membership
+  }
+  return c == Corridor::Ridge ? BathyFeature::Ridge : BathyFeature::Unknown;
+}
+
 } // namespace
 
 const char *featureName(BathyFeature f)
@@ -124,28 +143,19 @@ BathyFeature classifyFace(const FeatureLabelView &view, int face, Point q, Bathy
   {
     return BathyFeature::Unknown;
   }
-
   const Corridor c = classifyCorridor(CorridorView{view.tin, view.dcel, view.af}, face, q);
-  if (c == Corridor::Channel)
-  {
-    return BathyFeature::Channel;
-  }
   const double bankMu = bankMembershipAt(view.tin, view.dcel, view.af, face, q);
-  if (bankMu >= 0.85 || (c == Corridor::Ridge && bankMu >= 0.7))
+  const BathyFeature cf = corridorFeature(c, bankMu);
+  if (cf != BathyFeature::Unknown)
   {
-    return BathyFeature::Bank;
+    return cf;
   }
   if (faceIsFlat(view.tin, face))
   {
     return BathyFeature::Flat;
   }
-
   const FaceSlope s = faceSlope(view.tin, face);
-  if (std::isfinite(s.aspect))
-  {
-    return BathyFeature::Slope;
-  }
-  return BathyFeature::Unknown;
+  return std::isfinite(s.aspect) ? BathyFeature::Slope : BathyFeature::Unknown;
 }
 
 } // namespace leadline

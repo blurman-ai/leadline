@@ -1,5 +1,6 @@
 #include <cmath>
 #include <cstdio>
+#include <optional>
 #include <utility>
 
 #include "cdt.h"
@@ -55,14 +56,59 @@ Corridor classAt(const Mesh &m, double wx, double wy)
   return (f < 0) ? Corridor::Slope : classifyCorridor(CorridorView{m.tin, m.dcel, m.af}, f, q);
 }
 
-const char *name(Corridor c) { return c == Corridor::Channel ? "channel" : (c == Corridor::Ridge ? "ridge" : "slope"); }
+// Печать сырья замыкания (kc, профиль drop, замкнутые пары, aniso) для диагностики формы.
+void dumpProbe(const Mesh &m, const char *tag, double wx, double wy)
+{
+  const Point q = m.quant.toGrid(wx, wy);
+  const int f = locateFace(m.dcel, q, 0);
+  if (f < 0)
+  {
+    std::fprintf(stderr, "    %s: off-mesh\n", tag);
+    return;
+  }
+  const CorridorProbe p = classifyCorridorProbe(CorridorView{m.tin, m.dcel, m.af}, f, q);
+  const ClosureStats s = closureStats(p);
+  std::fprintf(stderr, "    %s: kc=%+.3f zc=%.2f step=%.0f closedPairs=%d/%d aniso=%.2f drops[", tag, p.kc, p.zc,
+               p.step, s.nClosedPairs, s.nPairs, s.aniso);
+  for (const double d : p.drop)
+  {
+    if (std::isfinite(d))
+    {
+      std::fprintf(stderr, "%+.2f ", d);
+    }
+    else
+    {
+      std::fprintf(stderr, "n/a ");
+    }
+  }
+  std::fprintf(stderr, "]\n");
+}
+
+const char *name(Corridor c)
+{
+  switch (c)
+  {
+  case Corridor::Channel:
+    return "channel";
+  case Corridor::Pit:
+    return "pit";
+  case Corridor::Ridge:
+    return "ridge";
+  case Corridor::Bank:
+    return "bank";
+  case Corridor::Slope:
+  default:
+    return "slope";
+  }
+}
 
 } // namespace
 
-// Знаковый детектор коридора различает то, что знако-слепая coherence путала: ось канала (kc<0,
-// обе стороны мелеют наружу) -> Channel; центр банки (kc>0, обе углубляются) -> Ridge; фоновый
-// склон вдали от обоих -> Slope. Правило пары линий подтверждает знак по обоим флангам.
-LL_TEST(corridor_detects_channel_ridge_slope)
+// Профиль замыкания различает форму, не завися от ориентации: ось канала (kc<0, замкнуто поперёк,
+// открыта одна пара осей) -> Channel; центр банки (kc>0, замкнута во все стороны) -> Bank; фоновый
+// склон вдали от обоих -> Slope. До профиля 2-осевая проба переворачивала ось на грубой сетке и
+// звала канал ямой, а банку — гребнем (см. dumpProbe-строки в stderr).
+LL_TEST(corridor_detects_channel_bank_slope)
 {
   const SeabedParams p;
   const Mesh m = analyticMesh();
@@ -71,8 +117,10 @@ LL_TEST(corridor_detects_channel_ridge_slope)
   const Corridor bk = classAt(m, p.bankX, p.bankY);
   const Corridor sl = classAt(m, 120.0, 120.0);
   std::fprintf(stderr, "  corridor: channel-axis=%s  bank=%s  slope=%s\n", name(ch), name(bk), name(sl));
+  dumpProbe(m, "channel-axis", cx400, 400.0);
+  dumpProbe(m, "bank", p.bankX, p.bankY);
   CHECK(ch == Corridor::Channel);
-  CHECK(bk == Corridor::Ridge);
+  CHECK(bk == Corridor::Bank); // банка = замкнутая мель (все пары замкнуты), не вытянутый гребень
   CHECK(sl == Corridor::Slope);
 }
 
