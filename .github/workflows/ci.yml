@@ -161,29 +161,32 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Install build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ninja-build cmake g++-13
-
-      - name: Build archcheck
+      # Pinned release binary вместо сборки из исходников: секунды вместо ~3-4 мин.
+      # Static-asset работает на любом дистрибутиве; пин по тегу + checksum (не latest)
+      # — воспроизводимость и защита от подмены. См. cpparch/docs/ci_usage.md.
+      - name: Install archcheck
         env:
-          CC: gcc-13
-          CXX: g++-13
+          ARCHCHECK_VERSION: v0.1.0
+          GH_TOKEN: ${{ github.token }}
         run: |
-          git clone --depth 1 https://github.com/blurman-ai/cpparch.git /tmp/cpparch
-          cmake -B /tmp/cpparch/build -S /tmp/cpparch -G Ninja -DCMAKE_BUILD_TYPE=Release
-          cmake --build /tmp/cpparch/build
+          asset="archcheck-${ARCHCHECK_VERSION#v}-linux-x86_64-static.tar.gz"
+          cd /tmp
+          gh release download "$ARCHCHECK_VERSION" --repo blurman-ai/cpparch --pattern "$asset"
+          gh release download "$ARCHCHECK_VERSION" --repo blurman-ai/cpparch --pattern "$asset.sha256"
+          sha256sum -c "$asset.sha256"
+          tar -xzf "$asset"
+          sudo install -m 0755 archcheck /usr/local/bin/archcheck
+          archcheck --version
 
       - name: Run archcheck full scan
         if: github.event_name != 'pull_request'
-        run: /tmp/cpparch/build/src/archcheck .
+        run: archcheck .
 
       - name: Run archcheck PR diff
         if: github.event_name == 'pull_request'
         id: archcheck
         run: |
-          /tmp/cpparch/build/src/archcheck --diff "origin/${{ github.base_ref }}..HEAD" . \
+          archcheck --diff "origin/${{ github.base_ref }}..HEAD" . \
             | tee archcheck-diff.txt
         continue-on-error: true
 
