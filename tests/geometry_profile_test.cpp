@@ -64,3 +64,19 @@ LL_TEST(profile_calibration_passes)
   CHECK(std::string(profileShapeName(ProfileShape::Trough)) == "trough");
   CHECK(std::string(centerRoleName(CenterRole::LocalMinimum)) == "local_minimum");
 }
+
+// Detrend turns a pure regional slope into a flat residual (the slope must not read as a feature).
+LL_TEST(profile_detrend_slope_to_flat)
+{
+  const std::vector<double> slope{2, 4, 6, 8, 10};
+  const ProfileDescriptor d = classifyProfile(detrendProfile(slope));
+  CHECK(d.shape == ProfileShape::Flat);
+}
+
+// A trough riding a sloping background is recovered as a local minimum after detrending.
+LL_TEST(profile_detrend_trough_on_slope)
+{
+  const std::vector<double> sloped{12, 10, 5, 6, 4}; // downward trend + central dip
+  const ProfileDescriptor d = classifyProfile(detrendProfile(sloped));
+  CHECK(d.centerRole == CenterRole::LocalMinimum);
+}

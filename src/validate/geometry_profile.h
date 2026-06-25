@@ -44,4 +44,9 @@ struct ProfileDescriptor
 // iff every CALIB case classifies as its known truth.
 [[nodiscard]] bool descriptorCalibrationPasses();
 
+// Remove the linear regional trend (least-squares line over sample index) from a profile. Classify
+// the RESIDUAL when the cross-section sits on a sloping seabed — a feature then stands out as a
+// trough/ridge instead of being masked by the background slope (residual-over-trend, cf. 089).
+[[nodiscard]] std::vector<double> detrendProfile(const std::vector<double> &z);
+
 } // namespace leadline

@@ -118,7 +118,7 @@ int main(int argc, char **argv)
   bool dirKnown = false;
   const double span = 80000.0; // fixed ~80 m local window (feature sigmas are 38-70 m)
   const std::vector<double> prof = sampleAcross(mesh, grid, face, span, dirKnown);
-  const ProfileDescriptor d = classifyProfile(prof);
+  const ProfileDescriptor d = classifyProfile(detrendProfile(prof));
 
   const auto smoke = geometrySmokeCheck(mesh.tin, mesh.dcel);
 
@@ -136,7 +136,7 @@ int main(int argc, char **argv)
   {
     std::printf("%s%.2f", i ? "," : "", prof[i]);
   }
-  std::printf("]  shape=%s center=%s spike=%d\n", profileShapeName(d.shape), centerRoleName(d.centerRole),
+  std::printf("]  shape=%s center=%s spike=%d (detrended)\n", profileShapeName(d.shape), centerRoleName(d.centerRole),
               d.spike ? 1 : 0);
   std::printf("smoke (whole mesh): %zu violations\n", smoke.size());
   return 0;
