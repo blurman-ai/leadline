@@ -213,6 +213,12 @@ void accumulateFreeDihedrals(const Stage4Mesh &mesh, const WallField &wf, double
 
 } // namespace
 
+std::optional<std::pair<double, double>> edgeDihedral(const Stage4Mesh &mesh, const WallField &wf, int h,
+                                                      double minAngle)
+{
+  return edgeDihedral(mesh, wf, h, mesh.quant.scale(), minAngle);
+}
+
 int countSlivers(const Stage4Mesh &mesh, double minAngle)
 {
   const std::vector<Point> &v = mesh.tin.ct.mesh.vertices;

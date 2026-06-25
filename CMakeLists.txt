@@ -92,6 +92,7 @@ add_library(leadline_core
   src/geomorph/sliver.cpp
   src/geomorph/skeleton.cpp
   src/validate/surface_diag.cpp
+  src/validate/section_probe.cpp
   src/debug/probe.cpp
 )
 target_include_directories(leadline_core PUBLIC src)
@@ -294,6 +295,7 @@ add_executable(leadline_tests
   tests/skeleton_test.cpp
   tests/wall_zdouble_test.cpp
   tests/surface_diag_test.cpp
+  tests/section_probe_test.cpp
   tests/vtk_export_test.cpp
   tests/viewer_json_test.cpp
   tests/probe_test.cpp

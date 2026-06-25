@@ -1,5 +1,8 @@
 #pragma once
 
+#include <optional>
+#include <utility>
+
 #include "geomorph/wall_zdouble.h"
 #include "stage4.h"
 
@@ -31,5 +34,11 @@ struct SurfaceDiag
 // minAngle — порог «иглы» (градусы); foldEps — порог излома (м). Детерминирована.
 [[nodiscard]] SurfaceDiag surfaceDiagnostics(const Stage4Mesh &mesh, const WallField &wf, double minAngle,
                                              double foldEps);
+
+// Двугранный угол {geomorph°, naive°} на ВНУТРЕННЕМ ребре h (односторонние градиенты у середины ребра,
+// probe-треугольник вдвинут внутрь грани). nullopt на игле/вырождении (конечная разность недостоверна).
+// minAngle — порог иглы (град); масштаб берётся из mesh.quant. Per-edge сырьё для пробы #103. Детерминирована.
+[[nodiscard]] std::optional<std::pair<double, double>> edgeDihedral(const Stage4Mesh &mesh, const WallField &wf, int h,
+                                                                    double minAngle);
 
 } // namespace leadline
