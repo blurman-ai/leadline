@@ -23,8 +23,11 @@
 
 #include "contour_extract.h"
 #include "contour_tin.h"
+#include "geomorph/channel_init.h"
 #include "geomorph/corridor.h"
 #include "geomorph/feature_label.h"
+#include "geomorph/flow_accum.h"
+#include "geomorph/thalweg.h"
 #include "interpolate/sample.h"
 #include "seabed.h"
 #include "stage4.h"
@@ -797,6 +800,28 @@ void sampleLabel(const Stage4Mesh &mesh, const std::vector<BathyFeature> &labels
   }
 }
 
+// Other classifiers, same census way: Morse critical points (thalweg/ridge seeds) and slope-area channels.
+void printOtherClassifiers(const Stage4Mesh &mesh)
+{
+  int pit = 0, peak = 0, saddle = 0;
+  for (const CriticalPoint &c : classifyCritical(mesh.tin, mesh.dcel))
+  {
+    pit += c.kind == CriticalKind::Pit;
+    peak += c.kind == CriticalKind::Peak;
+    saddle += c.kind == CriticalKind::Saddle;
+  }
+  std::printf("critical (thalweg, vertices=%zu): Pit=%d Peak=%d Saddle=%d\n", mesh.tin.ct.mesh.vertices.size(), pit,
+              peak, saddle);
+  const std::vector<char> ch = classifyChannels(flowAccumulate(mesh.tin, mesh.dcel));
+  int chan = 0;
+  for (const char c : ch)
+  {
+    chan += c ? 1 : 0;
+  }
+  std::printf("channels (slope-area, faces=%zu): channel=%d (%.1f%%)\n", ch.size(), chan,
+              100.0 * chan / std::max<std::size_t>(1, ch.size()));
+}
+
 void runCensus(const Stage4Mesh &mesh)
 {
   const std::vector<BathyFeature> labels = classifyAll(mesh);
@@ -805,6 +830,7 @@ void runCensus(const Stage4Mesh &mesh)
   {
     sampleLabel(mesh, labels, f);
   }
+  printOtherClassifiers(mesh);
 }
 
 Stage4Mesh buildMesh(const Args &args)
