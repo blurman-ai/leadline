@@ -460,6 +460,8 @@ struct Args
 {
   double wx = 0.0, wy = 0.0;
   std::string runId = "synth";
+  std::string chart; // real ENC .chart path; empty -> synthetic analytic seabed
+  bool census = false;
   bool ok = false;
 };
 
@@ -478,6 +480,15 @@ Args parseArgs(int argc, char **argv)
     else if (s == "--run-id" && i + 1 < argc)
     {
       a.runId = argv[i + 1];
+    }
+    else if (s == "--chart" && i + 1 < argc)
+    {
+      a.chart = argv[i + 1];
+    }
+    else if (s == "--census")
+    {
+      a.census = true;
+      a.ok = true;
     }
   }
   return a;
@@ -593,6 +604,19 @@ const char *corridorName(Corridor c)
   }
 }
 
+const char *coverageName(ProbeCoverage c)
+{
+  switch (c)
+  {
+  case ProbeCoverage::Full:
+    return "full";
+  case ProbeCoverage::Weak:
+    return "weak";
+  default:
+    return "partial";
+  }
+}
+
 // Сырьё за CLAIMED: знаковая кривизна, центр, профиль closure-drop в 8 направлениях (drop>0 =
 // «закрывается» в эту сторону) + агрегаты closureStats: сколько противоположных пар замкнуто и
 // насколько изотропно замыкание (aniso=min/max). Все пары замкнуты и aniso высок => яма/банка;
@@ -641,7 +665,7 @@ void printSummary(const ProbeResult &pr, double zc)
   printZGrid("diff (geo - naive)", g, diffGrid(g));
 }
 
-void writeMeta(const std::string &dir, const Report &r)
+void writeMeta(const std::string &dir, const Report &r, const ProbeTrust &trust)
 {
   std::FILE *m = std::fopen((dir + "/meta.txt").c_str(), "w");
   if (!m)
@@ -659,6 +683,11 @@ void writeMeta(const std::string &dir, const Report &r)
                r.es.worstNaive, r.es.worstDist);
   std::fprintf(m, "n_free,%d\nn_contour,%d\nn_wall,%d\nn_sliver,%d\n", r.es.nFree, r.es.nContour, r.es.nWall,
                r.es.nSliver);
+  std::fprintf(m,
+               "coverage_status,%s\nonmesh_nodes,%d\ntotal_nodes,%d\nmeasured_edges,%d\ntotal_edges,%d\n"
+               "geo_sections_full,%d\ninterpretation_status,agent_required\n",
+               coverageName(trust.coverage), trust.gridValid, trust.gridTotal, trust.measuredEdges, trust.totalEdges,
+               trust.geoSectionsFull ? 1 : 0);
   std::fclose(m);
 }
 
@@ -675,9 +704,21 @@ int writeArtifacts(const std::string &dir, const Stage4Mesh &mesh, const WallFie
   writeEdgesCsv(dir, pr.edges, r.wx, r.wy);
   const Patch patch{mesh.quant.toGrid(r.wx, r.wy), r.reg.side};
   const int geoSec = writeSections(dir, mesh, wf, patch, levels);
-  writeMeta(dir, r);
+  int gridValid = 0;
+  for (char v : pr.g.valid)
+  {
+    gridValid += (v != 0);
+  }
+  const int totalEdges = static_cast<int>(pr.edges.size());
+  const ProbeTrust trust =
+      probeTrust(gridValid, kGridN * kGridN, totalEdges - pr.r.es.nSliver, totalEdges, geoSec != 0);
+  writeMeta(dir, r, trust);
   std::printf("sections: %zu auto-levels, naive=exact, geo=%s\n", levels.size(),
               geoSec ? "fine-grid" : "skipped (patch not fully on-mesh)");
+  std::printf("trust: coverage=%s (on-mesh %d/%d, geo-sections=%s, edges-measured %d/%d)  "
+              "interpretation_status=agent_required\n",
+              coverageName(trust.coverage), trust.gridValid, trust.gridTotal,
+              trust.geoSectionsFull ? "full" : "skipped", trust.measuredEdges, trust.totalEdges);
   return geoSec;
 }
 
@@ -707,16 +748,77 @@ std::string probeDir(const Args &args)
          "_y" + std::to_string(static_cast<long long>(std::llround(args.wy)));
 }
 
-int main(int argc, char **argv)
+// --- census: classify the whole mesh, show the label mix + sample feature faces with their numbers ---
+
+constexpr int kCensusSamples = 4; // feature faces sampled per label (just to eyeball the claim)
+
+void printHistogram(const std::vector<BathyFeature> &labels)
 {
-  const Args args = parseArgs(argc, argv);
-  if (!args.ok)
+  int hist[8] = {0};
+  for (const BathyFeature f : labels)
   {
-    std::fprintf(stderr, "usage: inspect_at --at-world <x> <y> [--run-id <id>]\n");
-    return 2;
+    ++hist[static_cast<int>(f)];
   }
-  const Stage4Mesh mesh = buildStage4Mesh(sampleSeabed(SeabedParams{}, GridSpec{201, 201, 0.0, 0.0, 5.0, 5.0}));
-  const WallField wf = buildWallField(mesh.dcel, mesh.tin);
+  const int total = std::max(1, static_cast<int>(labels.size()));
+  std::printf("faces=%d  ", static_cast<int>(labels.size()));
+  for (int i = 0; i < 8; ++i)
+  {
+    if (hist[i] > 0)
+    {
+      std::printf("%s=%d(%.1f%%) ", featureName(static_cast<BathyFeature>(i)), hist[i], 100.0 * hist[i] / total);
+    }
+  }
+  std::printf("\n");
+}
+
+Point faceCentroidGrid(const Stage4Mesh &mesh, int f)
+{
+  const std::vector<Point> &v = mesh.tin.ct.mesh.vertices;
+  const Triangle &t = mesh.tin.ct.mesh.triangles[static_cast<std::size_t>(f)];
+  return Point{(v[t.a].x + v[t.b].x + v[t.c].x) / 3, (v[t.a].y + v[t.b].y + v[t.c].y) / 3};
+}
+
+// First kCensusSamples faces carrying `want`: world centroid + closure numbers behind the claim.
+void sampleLabel(const Stage4Mesh &mesh, const std::vector<BathyFeature> &labels, BathyFeature want)
+{
+  int shown = 0;
+  for (int f = 0; f < static_cast<int>(labels.size()) && shown < kCensusSamples; ++f)
+  {
+    if (labels[static_cast<std::size_t>(f)] != want)
+    {
+      continue;
+    }
+    const Point c = faceCentroidGrid(mesh, f);
+    const CorridorProbe p = classifyCorridorProbe(CorridorView{mesh.tin, mesh.dcel, mesh.af}, f, c);
+    const ClosureStats s = closureStats(p);
+    std::printf("  %-7s @world(%.0f,%.0f) kc=%+.3f step=%.0f closedPairs=%d/%d aniso=%.2f\n", featureName(want),
+                mesh.quant.toWorldX(c.x), mesh.quant.toWorldY(c.y), p.kc, p.step, s.nClosedPairs, s.nPairs, s.aniso);
+    ++shown;
+  }
+}
+
+void runCensus(const Stage4Mesh &mesh)
+{
+  const std::vector<BathyFeature> labels = classifyAll(mesh);
+  printHistogram(labels);
+  for (const BathyFeature f : {BathyFeature::Channel, BathyFeature::Pit, BathyFeature::Bank, BathyFeature::Ridge})
+  {
+    sampleLabel(mesh, labels, f);
+  }
+}
+
+Stage4Mesh buildMesh(const Args &args)
+{
+  if (!args.chart.empty())
+  {
+    return buildMeshFromChart(readChart(args.chart));
+  }
+  return buildStage4Mesh(sampleSeabed(SeabedParams{}, GridSpec{201, 201, 0.0, 0.0, 5.0, 5.0}));
+}
+
+// Single-point probe: locate the face, dump the 4 raw layers + summary, write CSV artifacts.
+int runPointProbe(const Stage4Mesh &mesh, const WallField &wf, const Args &args)
+{
   const Point center = mesh.quant.toGrid(args.wx, args.wy);
   const int face = locateFace(mesh.dcel, center, 0);
   std::printf("=== probe at world (%.1f, %.1f) -> grid (%lld, %lld) ===\n", args.wx, args.wy,
@@ -726,13 +828,30 @@ int main(int argc, char **argv)
     std::printf("point is outside the mesh — no face located\n");
     return 0;
   }
-
   const ProbeResult pr = buildProbe(mesh, wf, args, center, face);
   const std::optional<double> zc = sampleDepth(mesh.tin, mesh.dcel, center, face);
   printSummary(pr, zc ? *zc : 0.0);
-
   const std::string dir = probeDir(args);
   writeArtifacts(dir, mesh, wf, pr);
   std::printf("files: %s/{grid,normals,edges,sections}.csv\n", dir.c_str());
   return 0;
+}
+
+int main(int argc, char **argv)
+{
+  const Args args = parseArgs(argc, argv);
+  if (!args.ok)
+  {
+    std::fprintf(stderr, "usage: inspect_at (--at-world <x> <y> | --census) [--chart <path>] [--run-id <id>]\n");
+    return 2;
+  }
+  const Stage4Mesh mesh = buildMesh(args);
+  const WallField wf = buildWallField(mesh.dcel, mesh.tin);
+  if (args.census)
+  {
+    std::printf("=== census: %s ===\n", args.chart.empty() ? "(synthetic)" : args.chart.c_str());
+    runCensus(mesh);
+    return 0;
+  }
+  return runPointProbe(mesh, wf, args);
 }

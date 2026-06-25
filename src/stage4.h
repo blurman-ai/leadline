@@ -29,6 +29,11 @@ struct Stage4Mesh
 // синтетические контуры под масштаб (086), чтобы densify-задача не вырождалась; 0 = сырой вход.
 [[nodiscard]] Stage4Mesh buildStage4Mesh(const TruthField &truth, double targetScaleDenom = 0.0);
 
+// Построить Stage4Mesh из уже готового разреженного чарта (реальный ENC или синтетика): cdt -> wall-depth
+// -> tin -> dcel -> aniso, квантайзер из chart.scale/origin, СВОИ стены чарта. Единый чарт->меш для CLI
+// stage4, headline_real и пробы #103, чтобы измеряемая поверхность была одной и той же.
+[[nodiscard]] Stage4Mesh buildMeshFromChart(const SparseChart &chart);
+
 // Геоморф-глубина Стадии 4 в грани face в точке q: у граней, инцидентных стене, держит глубину до
 // стены (vertical fault, 054 — резкий разрыв физичен, шов = сама стена), иначе анизотропная оценка.
 // Единый сэмплер для grid-экспорта (CLI stage4) и вьювера — показываемая и измеряемая поверхности
