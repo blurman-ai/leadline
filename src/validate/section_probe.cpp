@@ -107,4 +107,23 @@ Grad2 centralGradient(const GridView &v, int i, int j)
   return {true, (at(ir, j) - at(il, j)) / (v.wx[ir] - v.wx[il]), (at(i, ju) - at(i, jd)) / (v.wy[ju] - v.wy[jd])};
 }
 
+ProbeTrust probeTrust(int gridValid, int gridTotal, int measuredEdges, int totalEdges, bool geoSectionsFull)
+{
+  constexpr double kOnMeshWeak = 0.60; // < 60% узлов on-mesh -> окну верить нельзя
+  constexpr double kOnMeshFull = 0.95; // >= 95% on-mesh -> покрытие полное
+  constexpr double kMeasuredFull = 0.50; // >= 50% рёбер измеримы (не sliver) -> гладкость измерима
+  ProbeTrust t{gridValid, gridTotal, measuredEdges, totalEdges, geoSectionsFull, ProbeCoverage::Partial};
+  const double onMesh = gridTotal > 0 ? static_cast<double>(gridValid) / gridTotal : 0.0;
+  const double measured = totalEdges > 0 ? static_cast<double>(measuredEdges) / totalEdges : 1.0;
+  if (onMesh < kOnMeshWeak || (totalEdges > 0 && measuredEdges == 0))
+  {
+    t.coverage = ProbeCoverage::Weak; // мало накрытия ИЛИ все рёбра sliver -> измерять нечем
+  }
+  else if (onMesh >= kOnMeshFull && geoSectionsFull && measured >= kMeasuredFull)
+  {
+    t.coverage = ProbeCoverage::Full;
+  }
+  return t; // иначе Partial (дефолт)
+}
+
 } // namespace leadline

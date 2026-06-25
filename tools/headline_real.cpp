@@ -56,21 +56,6 @@ Split splitSoundings(std::vector<Sounding> all, int k)
   return s;
 }
 
-// Build a Stage-4 mesh from a chart whose soundings have already been reduced. Mirrors
-// buildStage4Mesh's chart->mesh steps (cdt -> wall-depth -> tin -> dcel -> aniso) but keeps the
-// chart's OWN walls (real ENC) instead of the synthetic analytic wall.
-Stage4Mesh buildMeshFromChart(const SparseChart &chart)
-{
-  const Quantizer quant(chart.scale, chart.originX, chart.originY);
-  CdtInput in = cdtInputFromChart(chart);
-  ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
-  resolveWallNodeDepth(buildDcel(ct), in);
-  TinField tin = buildTinField(ct, in.depth);
-  Dcel dcel = buildDcel(tin.ct);
-  AnisoField af = buildAnisoField(tin, dcel, AnisoParams{});
-  return Stage4Mesh{std::move(tin), std::move(dcel), std::move(af), quant, chart};
-}
-
 // Sample naive + geomorph at every held-out sounding inside the hull; truth = the sounding depth.
 std::vector<HeldOutSample> sampleHeldOut(const Stage4Mesh &mesh, const WallField &wf,
                                          const std::vector<Sounding> &heldOut)

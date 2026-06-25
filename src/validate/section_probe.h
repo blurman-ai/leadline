@@ -8,6 +8,30 @@
 namespace leadline
 {
 
+// Достоверность ИЗМЕРИТЕЛЬНОГО ОКНА пробы (#103/#104 R1) — НЕ про форму дна. Говорит, можно ли вообще
+// доверять снятым числам: накрыт ли патч мешем, измеримы ли двугранные углы (не всё ли sliver),
+// сняты ли geo-сечения. Форму по-прежнему судит агент (interpretation_status=agent_required).
+enum class ProbeCoverage
+{
+  Full, // окно адекватно: почти всё on-mesh, geo-сечения есть, рёбра в основном измеримы
+  Partial, // частично: часть off-mesh / часть рёбер sliver — числам можно верить с оговоркой
+  Weak // окно неадекватно: много off-mesh ИЛИ все рёбра sliver — форму отсюда НЕ заявлять
+};
+
+struct ProbeTrust
+{
+  int gridValid = 0;     // on-mesh узлов сетки
+  int gridTotal = 0;     // всего узлов (kGridN*kGridN = 100)
+  int measuredEdges = 0; // рёбер с реальным двугранным углом (= totalEdges - sliver)
+  int totalEdges = 0;    // всего рёбер патча
+  bool geoSectionsFull = false;
+  ProbeCoverage coverage = ProbeCoverage::Weak;
+};
+
+// Чистая, детерминированная: только из счётчиков. Пороги — про ИЗМЕРИМОСТЬ окна, не про форму.
+[[nodiscard]] ProbeTrust probeTrust(int gridValid, int gridTotal, int measuredEdges, int totalEdges,
+                                    bool geoSectionsFull);
+
 // Region around a probe centre, scaled to local source-data density (task #103). Lengths in GRID units.
 struct ProbeRegion
 {

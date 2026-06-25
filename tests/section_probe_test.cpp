@@ -118,3 +118,18 @@ LL_TEST(central_gradient_false_on_invalid_neighbor)
   valid[static_cast<std::size_t>(2 * n + 3)] = 0;                  // node (i=3,j=2) off-mesh
   CHECK(!centralGradient(GridView{z, valid, n, wx, wy}, 2, 2).ok); // query (2,2) needs (3,2)
 }
+
+// probeTrust: coverage rollup from grid validity + edges + geo sections (#103/#104 R1)
+LL_TEST(probe_trust)
+{
+  // полное окно: всё on-mesh, сечения есть, рёбра измеримы
+  CHECK(probeTrust(100, 100, 40, 51, true).coverage == ProbeCoverage::Full);
+  // weak: < 60% узлов on-mesh
+  CHECK(probeTrust(50, 100, 40, 51, true).coverage == ProbeCoverage::Weak);
+  // weak: все рёбра sliver (measured == 0), даже если узлы on-mesh (кейс BANK-1)
+  CHECK(probeTrust(100, 100, 0, 51, true).coverage == ProbeCoverage::Weak);
+  // partial: часть off-mesh / часть рёбер sliver
+  CHECK(probeTrust(80, 100, 18, 51, true).coverage == ProbeCoverage::Partial);
+  // partial: узлы есть, но geo-сечения не легли -> не Full
+  CHECK(probeTrust(100, 100, 40, 51, false).coverage == ProbeCoverage::Partial);
+}
