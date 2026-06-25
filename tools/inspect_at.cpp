@@ -1,7 +1,9 @@
-// Measure the harness diagnostics at a viewer-selected world coordinate. The author shift-clicks the
-// suspicious spot in /view (writes world x,y to feedback.json / shown in the prompt), then runs:
-//   ./inspect_at --at-world <x> <y>
-// and reads the numbers to see what is wrong there.
+// Measure the harness diagnostics at a viewer-selected world coordinate, with RADIAL cross-sections.
+// The author shift-clicks the suspicious spot in /view (writes world x,y to feedback.json / shown in
+// the prompt), then runs:
+//   ./inspect_at --at-world <x> <y> [--rays N]
+// and reads the RAW elevation profiles (>=5 directions) to judge the feature himself. The program
+// serves raw numbers; the per-ray shape "hint" is non-binding (see task #103).
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -10,7 +12,6 @@
 #include <vector>
 
 #include "geomorph/feature_label.h"
-#include "geomorph/slope.h"
 #include "interpolate/sample.h"
 #include "seabed.h"
 #include "stage4.h"
@@ -23,6 +24,9 @@ using namespace leadline;
 
 namespace
 {
+
+constexpr double kPi = 3.141592653589793;
+constexpr double kSpanGrid = 80000.0; // fixed ~80 m local window (feature sigmas are 38-70 m)
 
 Point faceCentroid(const TinField &tin, int f)
 {
@@ -42,36 +46,41 @@ std::vector<BathyFeature> classifyAll(const Stage4Mesh &mesh)
   return labels;
 }
 
-// Sample a z cross-section across the local gradient at `center` (face `startFace`).
-std::vector<double> sampleAcross(const Stage4Mesh &mesh, Point center, int startFace, double span, bool &dirKnown)
+// Sample a cross-section as elevation (= -depth) along a ray of angle `ang` through `center`,
+// +/- span both ways. Centre = middle sample. Off-mesh samples are dropped.
+std::vector<double> sampleRay(const Stage4Mesh &mesh, Point center, double ang, int startFace)
 {
-  const FaceSlope fs = faceSlope(mesh.tin, startFace);
-  double dx = fs.dzdx;
-  double dy = fs.dzdy;
-  const double mag = std::hypot(dx, dy);
-  dirKnown = mag > 1e-12;
-  if (dirKnown)
-  {
-    dx /= mag;
-    dy /= mag;
-  }
-  else
-  {
-    dx = 1.0;
-    dy = 0.0;
-  }
+  const double dx = std::cos(ang);
+  const double dy = std::sin(ang);
   std::vector<double> z;
   for (int i = -2; i <= 2; ++i)
   {
-    const double off = static_cast<double>(i) * (span / 2.0);
+    const double off = static_cast<double>(i) * (kSpanGrid / 2.0);
     const Point q{center.x + static_cast<std::int64_t>(dx * off), center.y + static_cast<std::int64_t>(dy * off)};
     const std::optional<double> zz = sampleDepth(mesh.tin, mesh.dcel, q, startFace);
     if (zz)
     {
-      z.push_back(-*zz); // elevation (-depth): deeper = lower, so a channel reads as trough/local_minimum
+      z.push_back(-*zz);
     }
   }
   return z;
+}
+
+void printRadialSections(const Stage4Mesh &mesh, Point center, int face, int rays)
+{
+  std::printf("radial sections (%d rays, elevation = -depth; \"hint\" is a non-binding shape guess):\n", rays);
+  for (int r = 0; r < rays; ++r)
+  {
+    const double ang = kPi * static_cast<double>(r) / static_cast<double>(rays); // 0..pi (a line is bidirectional)
+    const std::vector<double> prof = sampleRay(mesh, center, ang, face);
+    const ProfileDescriptor d = classifyProfile(detrendProfile(prof));
+    std::printf("  %3.0f deg  elev=[", ang * 180.0 / kPi);
+    for (std::size_t i = 0; i < prof.size(); ++i)
+    {
+      std::printf("%s%.2f", i ? "," : "", prof[i]);
+    }
+    std::printf("]  hint=%s/%s\n", profileShapeName(d.shape), centerRoleName(d.centerRole));
+  }
 }
 
 } // namespace
@@ -80,19 +89,25 @@ int main(int argc, char **argv)
 {
   double wx = 0.0;
   double wy = 0.0;
+  int rays = 5;
   bool have = false;
   for (int i = 1; i < argc; ++i)
   {
-    if (std::string(argv[i]) == "--at-world" && i + 2 < argc)
+    const std::string arg = argv[i];
+    if (arg == "--at-world" && i + 2 < argc)
     {
       wx = std::atof(argv[i + 1]);
       wy = std::atof(argv[i + 2]);
       have = true;
     }
+    else if (arg == "--rays" && i + 1 < argc)
+    {
+      rays = std::atoi(argv[i + 1]);
+    }
   }
-  if (!have)
+  if (!have || rays < 1)
   {
-    std::fprintf(stderr, "usage: inspect_at --at-world <x> <y>\n");
+    std::fprintf(stderr, "usage: inspect_at --at-world <x> <y> [--rays N]\n");
     return 2;
   }
 
@@ -111,18 +126,12 @@ int main(int argc, char **argv)
   }
 
   const std::vector<BathyFeature> labels = classifyAll(mesh);
-  const BathyFeature label = labels[static_cast<std::size_t>(face)];
   const std::optional<double> z = sampleDepth(mesh.tin, mesh.dcel, grid, face);
   const LabelComponent comp = componentAt(mesh.tin, mesh.dcel, labels, face);
-
-  bool dirKnown = false;
-  const double span = 80000.0; // fixed ~80 m local window (feature sigmas are 38-70 m)
-  const std::vector<double> prof = sampleAcross(mesh, grid, face, span, dirKnown);
-  const ProfileDescriptor d = classifyProfile(detrendProfile(prof));
-
   const auto smoke = geometrySmokeCheck(mesh.tin, mesh.dcel);
 
-  std::printf("face %d   z = %.3f   label = %s\n", face, z ? *z : 0.0, featureName(label));
+  std::printf("face %d   z = %.3f   label = %s\n", face, z ? *z : 0.0,
+              featureName(labels[static_cast<std::size_t>(face)]));
   std::printf("component: faces=%d label=%s touchesFrame=%s touchesWall=%s oneFaceWide=%s elong=%.2f\n", comp.faces,
               featureName(comp.label), comp.touchesDomainFrame ? "yes" : "no", comp.touchesWall ? "yes" : "no",
               comp.oneFaceWide ? "yes" : "no", comp.elongation);
@@ -131,13 +140,7 @@ int main(int argc, char **argv)
               mesh.quant.toWorldX(static_cast<std::int64_t>(comp.bboxMaxX)),
               mesh.quant.toWorldY(static_cast<std::int64_t>(comp.bboxMinY)),
               mesh.quant.toWorldY(static_cast<std::int64_t>(comp.bboxMaxY)));
-  std::printf("cross-section elev across (dir=%s): elev=[", dirKnown ? "gradient" : "unknown");
-  for (std::size_t i = 0; i < prof.size(); ++i)
-  {
-    std::printf("%s%.2f", i ? "," : "", prof[i]);
-  }
-  std::printf("]  shape=%s center=%s spike=%d (detrended)\n", profileShapeName(d.shape), centerRoleName(d.centerRole),
-              d.spike ? 1 : 0);
   std::printf("smoke (whole mesh): %zu violations\n", smoke.size());
+  printRadialSections(mesh, grid, face, rays);
   return 0;
 }
