@@ -85,6 +85,7 @@ add_library(leadline_core
   src/geomorph/curvature.cpp
   src/geomorph/feature_label.cpp
   src/geomorph/feature_support.cpp
+  src/geomorph/feature_coherence.cpp
   src/geomorph/corridor.cpp
   src/geomorph/wall_zdouble.cpp
   src/geomorph/bank_pit.cpp
@@ -288,6 +289,7 @@ add_executable(leadline_tests
   tests/nielson_test.cpp
   tests/bank_pit_test.cpp
   tests/feature_label_test.cpp
+  tests/feature_coherence_test.cpp
   tests/contour_loop_test.cpp
   tests/thalweg_test.cpp
   tests/carve_test.cpp

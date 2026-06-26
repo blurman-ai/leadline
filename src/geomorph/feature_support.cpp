@@ -4,6 +4,8 @@
 #include <cmath>
 #include <cstddef>
 
+#include "geomorph/feature_coherence.h"
+
 namespace leadline
 {
 
@@ -143,7 +145,9 @@ std::vector<BathyFeature> classifyAll(const Stage4Mesh &mesh)
     const Point c{(v[t.a].x + v[t.b].x + v[t.c].x) / 3, (v[t.a].y + v[t.b].y + v[t.c].y) / 3};
     labels.push_back(classifyFace(view, f, c));
   }
-  return labels;
+  // Снять россыпь: пофейсовый corridor шумит на plan-кривизне -> демотировать мелкие/круглые
+  // компоненты Channel/Ridge (канал/гребень линейны по определению). См. feature_coherence (#103).
+  return coherentFeatureLabels(mesh.tin, mesh.dcel, labels);
 }
 
 std::vector<double> chartLevelsUnique(const SparseChart &chart)

@@ -26,6 +26,7 @@
 #include "contour_tin.h"
 #include "geomorph/channel_init.h"
 #include "geomorph/corridor.h"
+#include "geomorph/feature_coherence.h"
 #include "geomorph/feature_label.h"
 #include "geomorph/flow_accum.h"
 #include "geomorph/skeleton.h"
@@ -478,7 +479,10 @@ std::vector<BathyFeature> classifyAll(const Stage4Mesh &mesh)
     const Point c{(v[t.a].x + v[t.b].x + v[t.c].x) / 3, (v[t.a].y + v[t.b].y + v[t.c].y) / 3};
     labels.push_back(classifyFace(view, f, c));
   }
-  return labels;
+  // Снять россыпь шумных Channel/Ridge (corridor пофейсово на plan-кривизне): демотировать мелкие/круглые
+  // компоненты до Slope. NB: дубль библиотечного classifyAll (feature_support.cpp) — локальный стек
+  // inspect_at надо удалить в пользу feature_support.h (отдельная чистка).
+  return coherentFeatureLabels(mesh.tin, mesh.dcel, labels);
 }
 
 // --- orchestration helpers (keep main small) ---
