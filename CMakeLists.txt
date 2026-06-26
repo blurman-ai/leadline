@@ -242,6 +242,10 @@ target_link_libraries(inspect_at PRIVATE leadline_core)
 add_executable(depare_contours tools/depare_contours.cpp)
 target_link_libraries(depare_contours PRIVATE leadline_core)
 
+# --- #103 #6: seabed cross-section (разрез) — TIN depth along a world line ---
+add_executable(section_profile tools/section_profile.cpp)
+target_link_libraries(section_profile PRIVATE leadline_core)
+
 # --- tests ----------------------------------------------------------------
 enable_testing()
 add_executable(leadline_tests
