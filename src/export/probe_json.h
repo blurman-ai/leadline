@@ -12,4 +12,8 @@ namespace leadline
 // (probe не округляет — оригиналы exact). Вьювер строит дерево слоёв из этого автоматически.
 void writeProbeJs(const DebugScene &scene, const std::string &path);
 
+// Тот же формат, но с произвольным LHS присваивания (галерея 106: одна сцена на карту в
+// window.LEADLINE_GALLERY["<cell>"]). Старый 2-арг путь делегирует сюда -> вывод байт-идентичен.
+void writeProbeJs(const DebugScene &scene, const std::string &path, const std::string &assignLhs);
+
 } // namespace leadline

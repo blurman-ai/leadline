@@ -20,7 +20,9 @@ struct SurfaceDiag
   int interiorEdges = 0;    // внутренние рёбра (с twin)
   int geomorphBadFolds = 0; // скачок geomorph > eps на свободном ребре — АРТЕФАКТ
   int geomorphOkFolds = 0;  // скачок geomorph на constrained/wall ребре — законно
-  int naiveBadFolds = 0;    // контроль: наив C0 → ожидаем 0
+  int wallFaultFolds = 0; // из них именно на WALL-ребре (причал): сторона-зависимый z-разрыв (054)
+  double worstWallJump = 0.0; // м, макс z-разрыв поперёк wall-ребра — «высота стенки»
+  int naiveBadFolds = 0;      // контроль: наив C0 → ожидаем 0
   double worstGeomorphBadFold = 0.0; // м, макс скачок на свободном ребре
   // C1-линейка (гладкость наклона): двугранный угол между реконструированной поверхностью двух
   // граней на СВОБОДНОМ ребре, градусы. *Folds меряют только C0 (ступеньку высоты); этот угол —

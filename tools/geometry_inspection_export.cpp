@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-#include "geomorph/feature_label.h"
+#include "geomorph/feature_support.h"
 #include "seabed.h"
 #include "stage4.h"
 #include "truth_field.h"
@@ -32,28 +32,6 @@ std::string argValue(int argc, char **argv, const std::string &key, const std::s
     }
   }
   return def;
-}
-
-Point faceCentroid(const TinField &tin, int face)
-{
-  const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
-  const std::vector<Point> &v = tin.ct.mesh.vertices;
-  return Point{
-      (v[static_cast<std::size_t>(t.a)].x + v[static_cast<std::size_t>(t.b)].x + v[static_cast<std::size_t>(t.c)].x) /
-          3,
-      (v[static_cast<std::size_t>(t.a)].y + v[static_cast<std::size_t>(t.b)].y + v[static_cast<std::size_t>(t.c)].y) /
-          3};
-}
-
-std::vector<BathyFeature> classifyAll(const Stage4Mesh &mesh)
-{
-  std::vector<BathyFeature> labels;
-  const FeatureLabelView view{mesh.tin, mesh.dcel, mesh.af};
-  for (int f = 0; f < static_cast<int>(mesh.tin.ct.mesh.triangles.size()); ++f)
-  {
-    labels.push_back(classifyFace(view, f, faceCentroid(mesh.tin, f)));
-  }
-  return labels;
 }
 
 } // namespace

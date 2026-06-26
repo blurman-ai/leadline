@@ -18,6 +18,7 @@
 #include "dcel.h"
 #include "debug/insert_probe_sink.h"
 #include "densify.h"
+#include "export/gallery_export.h"
 #include "export/probe_json.h"
 #include "export/viewer_json.h"
 #include "export/vtk_export.h"
@@ -55,6 +56,7 @@ void printHelp()
   std::printf("  leadline stage4 <outdir>                naive/geomorph/confidence grids + RMSE (Stage 4)\n");
   std::printf("  leadline vtk-export <outdir>            ParaView .vtk bundle (surface/edges/truth/sparse)\n");
   std::printf("  leadline viewer-export <outdir>         three.js viewer_data.js + section golden\n");
+  std::printf("  leadline gallery-export <outdir> <chart...>  per-chart gallery scenes + manifest (106)\n");
 }
 
 // Текстовый TIN: вершины с глубиной + треугольники + constrained-рёбра (wall=0/1). Глубина и
@@ -419,6 +421,23 @@ leadline::Stage4Mesh buildChartMesh(const leadline::SparseChart &chart)
   AnisoField af = buildAnisoField(tin, dcel, ap);
   return Stage4Mesh{std::move(tin), std::move(dcel), std::move(af),
                     Quantizer(chart.scale, chart.originX, chart.originY), chart};
+}
+
+// gallery-export <outdir> <chart...> : по каждому чарту probe-сцена (источник+TIN+классификатор) +
+// профиль-golden в outdir/gallery/, общий outdir/manifest.js. Пустые/несобравшиеся карты пропускаются.
+int cmdGalleryExport(int argc, char **argv)
+{
+  if (argc < 4)
+  {
+    std::fprintf(stderr, "gallery-export: usage: gallery-export <outdir> <chart> [chart...]\n");
+    return 2;
+  }
+  std::vector<std::string> charts;
+  for (int i = 3; i < argc; ++i)
+  {
+    charts.emplace_back(argv[i]);
+  }
+  return leadline::exportGallery(charts, argv[2], 50) > 0 ? 0 : 3;
 }
 
 int cmdViewerExportChart(int argc, char **argv)
@@ -787,7 +806,7 @@ struct Command
   int (*fn)(int, char **);
 };
 
-const std::array<Command, 12> kCommands = {{
+const std::array<Command, 13> kCommands = {{
     {"gen-seabed", cmdGenSeabed},
     {"stage1", cmdStage1},
     {"stage1-grid", cmdStage1Grid},
@@ -798,6 +817,7 @@ const std::array<Command, 12> kCommands = {{
     {"vtk-export", cmdVtkExport},
     {"viewer-export", cmdViewerExport},
     {"viewer-export-chart", cmdViewerExportChart},
+    {"gallery-export", cmdGalleryExport},
     {"insert-demo", cmdInsertDemo},
     {"steps-demo", cmdStepsDemo},
 }};

@@ -39,6 +39,30 @@ double minAngleDeg(const Point &a, const Point &b, const Point &c)
 
 Point edgeMid(const Point &a, const Point &b) { return Point{(a.x + b.x) / 2, (a.y + b.y) / 2}; }
 
+// Скачок geomorph-поверхности gj на ребре: constrained/wall -> ожидаемый (ok), wall -> ещё и
+// «высота стенки» (worstWallJump); свободное ребро -> морщина (bad).
+void classifyGeomorphFold(const HalfEdge &e, double gj, double foldEps, SurfaceDiag &d)
+{
+  if (gj <= foldEps)
+  {
+    return;
+  }
+  if (e.constrained || e.wall)
+  {
+    ++d.geomorphOkFolds;
+    if (e.wall)
+    {
+      ++d.wallFaultFolds;
+      d.worstWallJump = std::max(d.worstWallJump, gj);
+    }
+  }
+  else
+  {
+    ++d.geomorphBadFolds;
+    d.worstGeomorphBadFold = std::max(d.worstGeomorphBadFold, gj);
+  }
+}
+
 // Скачок поверхности между двумя гранями внутреннего ребра h в середине ребра: классифицировать
 // (geomorph: свободное ребро → bad/морщина, constrained/wall → ok; наив C0 → контроль).
 void classifyEdge(const Stage4Mesh &mesh, const WallField &wf, int h, double foldEps, SurfaceDiag &d)
@@ -54,18 +78,7 @@ void classifyEdge(const Stage4Mesh &mesh, const WallField &wf, int h, double fol
   {
     ++d.naiveBadFolds;
   }
-  if (gj > foldEps)
-  {
-    if (e.constrained || e.wall)
-    {
-      ++d.geomorphOkFolds;
-    }
-    else
-    {
-      ++d.geomorphBadFolds;
-      d.worstGeomorphBadFold = std::max(d.worstGeomorphBadFold, gj);
-    }
-  }
+  classifyGeomorphFold(e, gj, foldEps, d);
 }
 
 // --- C1-линейка: двугранный угол между поверхностями двух граней на ребре ---

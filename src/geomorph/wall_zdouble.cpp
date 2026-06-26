@@ -12,6 +12,10 @@ namespace leadline
 namespace
 {
 
+// Датум суши/берега: пустая (сухая) сторона стены садится на 0 (107). Шаг 2 (высота причала)
+// заменит это на конфигурируемый параметр со знаком (верх причала над нулём).
+constexpr double kCoastlineDatum = 0.0;
+
 // Ближайшие не-стенные соседи узла по разные стороны линии стены (индексы; -1 — нет).
 struct SidePair
 {
@@ -103,17 +107,19 @@ WallSideDepth resolveNode(const Dcel &dcel, const TinField &tin, const std::vect
   r.node = v;
   const int u = wallRefNeighbor(dcel, v);
   const SidePair s = (u >= 0) ? nearestPerSide(dcel, isWall, v, u) : SidePair{};
-  if (s.pos >= 0 && s.neg >= 0)
+  if (u >= 0 && (s.pos >= 0 || s.neg >= 0))
   {
-    const double a = tin.depth[static_cast<std::size_t>(s.pos)];
-    const double b = tin.depth[static_cast<std::size_t>(s.neg)];
+    // Пустая сторона = суша без узлов -> датум берега 0 (107). Берег рвётся от глубины до нуля даже
+    // когда с тыла нет данных. Обе стороны с данными (пирс-в-воде) — прежняя логика глубже=water.
+    const double a = (s.pos >= 0) ? tin.depth[static_cast<std::size_t>(s.pos)] : kCoastlineDatum;
+    const double b = (s.neg >= 0) ? tin.depth[static_cast<std::size_t>(s.neg)] : kCoastlineDatum;
     r.water = std::max(a, b);
     r.back = std::min(a, b);
     r.resolved = true;
   }
   else
   {
-    r.water = r.back = tin.depth[static_cast<std::size_t>(v)]; // фолбэк: одно-z (= наив)
+    r.water = r.back = tin.depth[static_cast<std::size_t>(v)]; // оба бока пусты -> одно-z (= наив)
   }
   return r;
 }
@@ -150,13 +156,14 @@ WallField buildWallField(const Dcel &dcel, const TinField &tin)
     }
     const int u = wallRefNeighbor(dcel, v);
     const SidePair s = (u >= 0) ? nearestPerSide(dcel, isWall, v, u) : SidePair{};
-    if (s.pos < 0 || s.neg < 0)
+    if (u < 0 || (s.pos < 0 && s.neg < 0))
     {
-      continue; // нерешённый -> ref остаётся -1 (фолбэк на наив)
+      continue; // нет направления стены или оба бока пусты -> ref=-1 (фолбэк на наив)
     }
+    // Пустой бок = суша -> датум берега 0 (107): берег рвётся вода->0 без данных с тыла.
     wf.ref[static_cast<std::size_t>(v)] = u;
-    wf.posZ[static_cast<std::size_t>(v)] = tin.depth[static_cast<std::size_t>(s.pos)];
-    wf.negZ[static_cast<std::size_t>(v)] = tin.depth[static_cast<std::size_t>(s.neg)];
+    wf.posZ[static_cast<std::size_t>(v)] = (s.pos >= 0) ? tin.depth[static_cast<std::size_t>(s.pos)] : kCoastlineDatum;
+    wf.negZ[static_cast<std::size_t>(v)] = (s.neg >= 0) ? tin.depth[static_cast<std::size_t>(s.neg)] : kCoastlineDatum;
   }
   return wf;
 }

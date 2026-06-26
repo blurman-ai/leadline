@@ -262,10 +262,10 @@ void writeLayers(std::ofstream &out, const DebugScene &scene)
 
 } // namespace
 
-void writeProbeJs(const DebugScene &scene, const std::string &path)
+void writeProbeJs(const DebugScene &scene, const std::string &path, const std::string &assignLhs)
 {
   std::ofstream out(path);
-  out << "window.LEADLINE_PROBE={";
+  out << assignLhs << "={";
   writeBbox(out, sceneBbox(scene));
   writeStages(out, scene);
   writeLandmarks(out, scene);
@@ -273,6 +273,11 @@ void writeProbeJs(const DebugScene &scene, const std::string &path)
   writeGrids(out, scene);
   writeLayers(out, scene);
   out << "};\n";
+}
+
+void writeProbeJs(const DebugScene &scene, const std::string &path)
+{
+  writeProbeJs(scene, path, "window.LEADLINE_PROBE");
 }
 
 } // namespace leadline

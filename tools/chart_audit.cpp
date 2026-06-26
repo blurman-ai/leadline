@@ -309,6 +309,20 @@ int main(int argc, char **argv)
                         Quantizer(chart.scale, chart.originX, chart.originY), chart};
   const WallField wf = buildWallField(mesh.dcel, mesh.tin);
 
+  // Узлы стены: сколько получили двустороннюю глубину (resolved) и каков макс контраст вода-тыл.
+  // resolved=false => у одной стороны нет НЕ-стенных соседей (причал у суши без данных) -> фолбэк на наив.
+  const std::vector<WallSideDepth> wsd = wallSideDepths(mesh.dcel, mesh.tin);
+  int wResolved = 0;
+  double wMaxContrast = 0.0;
+  for (const WallSideDepth &w : wsd)
+  {
+    if (w.resolved)
+    {
+      ++wResolved;
+      wMaxContrast = std::max(wMaxContrast, std::fabs(w.water - w.back));
+    }
+  }
+
   // вырожденные грани
   int degen = 0;
   const std::vector<Point> &V = mesh.tin.ct.mesh.vertices;
@@ -365,6 +379,9 @@ int main(int argc, char **argv)
   std::printf("  поверхность: slivers=%d badFolds=%d worstFold=%.2f dihMean=%.1f° dihWorst=%.1f°\n", sd.slivers,
               sd.geomorphBadFolds, sd.worstGeomorphBadFold, sd.geomorphFreeDihedralMeanDeg,
               sd.geomorphFreeDihedralWorstDeg);
+  std::printf(
+      "  СТЕНЫ(причалы): wall-блоков=%zu узлов=%zu resolved=%d maxContrast=%.2fм | z-разрывов=%d worstJump=%.2fм\n",
+      chart.walls.size(), wsd.size(), wResolved, wMaxContrast, sd.wallFaultFolds, sd.worstWallJump);
   std::printf("  геоморфология: банок=%s тальвегов=%d гребней=%d\n",
               banksOk ? std::to_string(banks.size()).c_str() : "(skip: O(N·M·S) перф)", channels,
               static_cast<int>(net.size()) - channels);

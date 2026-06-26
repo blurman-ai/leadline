@@ -59,6 +59,7 @@ add_library(leadline_core
   src/export/vtk_export.cpp
   src/export/viewer_json.cpp
   src/export/probe_json.cpp
+  src/export/gallery_export.cpp
   src/interpolate/sample.cpp
   src/geomorph/slope.cpp
   src/geomorph/flow_direction.cpp
@@ -83,6 +84,7 @@ add_library(leadline_core
   src/geomorph/confidence.cpp
   src/geomorph/curvature.cpp
   src/geomorph/feature_label.cpp
+  src/geomorph/feature_support.cpp
   src/geomorph/corridor.cpp
   src/geomorph/wall_zdouble.cpp
   src/geomorph/bank_pit.cpp
@@ -308,6 +310,7 @@ add_executable(leadline_tests
   tests/section_probe_test.cpp
   tests/vtk_export_test.cpp
   tests/viewer_json_test.cpp
+  tests/gallery_export_test.cpp
   tests/probe_test.cpp
   tests/upscale_test.cpp
 )
@@ -315,3 +318,15 @@ target_include_directories(leadline_tests PRIVATE tests)
 target_compile_definitions(leadline_tests PRIVATE LEADLINE_FIXTURES_DIR="${CMAKE_SOURCE_DIR}/tests/fixtures")
 target_link_libraries(leadline_tests PRIVATE leadline_core)
 add_test(NAME leadline_tests COMMAND leadline_tests)
+
+# Паритет JS-разреза с C++ golden (106): генерим галерею из fixture-чарта и сверяем sampleProfile с
+# section-golden. Требует node (CI с node гоняет, без node — тихо пропускается, не ломая сборку).
+find_program(NODE_EXECUTABLE node)
+if(NODE_EXECUTABLE)
+  add_test(NAME gallery_profile_parity
+    COMMAND bash ${CMAKE_SOURCE_DIR}/tests/gallery_profile_parity.sh
+            $<TARGET_FILE:leadline>
+            ${CMAKE_SOURCE_DIR}/tools/viewer/profile_parity_test.mjs
+            ${CMAKE_SOURCE_DIR}/tests/fixtures/real/enc_us5ny1cm_sub.chart
+            ${NODE_EXECUTABLE})
+endif()

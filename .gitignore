@@ -36,6 +36,9 @@ __pycache__/
 /tools/viewer/insert_data.js
 /tools/viewer/steps_data.js
 /tools/viewer/section_golden.txt
+# 106 галерея: per-chart probe-сцены + профиль-golden + манифест (генерится gallery-export); html/js committed
+/tools/viewer/gallery/
+/tools/viewer/manifest.js
 
 # Local reference material (downloaded papers, copyright/size) — citations live in
 # docs/GEOMORPHOLOGY_METHODS.md, not the PDFs themselves

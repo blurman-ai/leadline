@@ -61,6 +61,33 @@ Mesh analyticMesh(bool withWall)
   return Mesh{std::move(tin), std::move(d), quant};
 }
 
+// Берег-у-суши (107): соундинги ТОЛЬКО западнее стены x=wallX; восток (суша) без узлов. Сухой бок
+// должен сесть на датум 0, а не фолбэкнуть на наив. Стена вдоль x=wallX, y по диапазону.
+Mesh oneSidedWallMesh()
+{
+  const Quantizer quant(1000.0, 0.0, 0.0);
+  SparseChart chart;
+  chart.scale = 1000.0;
+  for (int iy = 1; iy <= 9; ++iy)
+  {
+    const double y = 100.0 * iy;
+    chart.soundings.push_back(Sounding{quant.toGrid(300.0, y), 12.0, SoundingRole::Cartographic});
+    chart.soundings.push_back(Sounding{quant.toGrid(450.0, y), 14.0, SoundingRole::Cartographic});
+  }
+  Wall w;
+  for (int i = 0; i <= 20; ++i)
+  {
+    w.line.push_back(quant.toGrid(500.0, 50.0 * i));
+  }
+  chart.walls.push_back(w);
+  CdtInput in = cdtInputFromChart(chart);
+  ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
+  resolveWallNodeDepth(buildDcel(ct), in);
+  TinField tin = buildTinField(ct, in.depth);
+  Dcel d = buildDcel(tin.ct);
+  return Mesh{std::move(tin), std::move(d), quant};
+}
+
 } // namespace
 
 // Стена = vertical fault: у её узлов водная (глубокая) сторона и тыл (мелкая) несут РАЗНЫЕ z, и
@@ -92,6 +119,29 @@ LL_TEST(wall_zdouble_sides_split_by_depth)
   CHECK(resolved > 0);
   CHECK(realFault > 0); // где-то на стене виден настоящий разрыв ~wallStep
   CHECK(maxJump > 4.0); // ~7 м минус локальный градиент
+}
+
+// Берег-у-суши (107): данные только западнее стены -> сухой (восточный) бок садится на датум 0,
+// узел РЕШЁН (не фолбэк на наив), и разрыв вода(12-14)->0 образуется. До 107 такой узел был resolved=false.
+LL_TEST(wall_zdouble_coastline_drops_to_zero_datum)
+{
+  const Mesh m = oneSidedWallMesh();
+  const std::vector<WallSideDepth> sd = wallSideDepths(m.dcel, m.tin);
+  REQUIRE(!sd.empty());
+  int resolvedToZero = 0;
+  double maxJump = 0.0;
+  for (const WallSideDepth &w : sd)
+  {
+    if (w.resolved && w.back == 0.0)
+    {
+      ++resolvedToZero;
+      maxJump = std::max(maxJump, w.water - w.back);
+    }
+  }
+  std::fprintf(stderr, "  coastline->0: nodes=%zu resolvedToZero=%d maxJump=%.2f\n", sd.size(), resolvedToZero,
+               maxJump);
+  CHECK(resolvedToZero > 0); // берег решён через датум, не наив
+  CHECK(maxJump > 10.0);     // обрыв ~12-14 м (вода) до нуля (суша)
 }
 
 // Нет стен -> нет узлов-стены -> z-дубля нет (поверхность остаётся наивом). Фолбэк-инвариант.

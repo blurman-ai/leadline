@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "ESM-семантика для node при паритет-тесте (profile_sample.js импортируется и в браузере, и в node). Браузер грузит как <script type=module>."
+}
