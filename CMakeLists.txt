@@ -238,6 +238,10 @@ target_link_libraries(geometry_inspection_export PRIVATE leadline_core)
 add_executable(inspect_at tools/inspect_at.cpp)
 target_link_libraries(inspect_at PRIVATE leadline_core)
 
+# --- #103 gate: reconstruct isobaths from DEPARE ranges (DEPARE-only charts) ---
+add_executable(depare_contours tools/depare_contours.cpp)
+target_link_libraries(depare_contours PRIVATE leadline_core)
+
 # --- tests ----------------------------------------------------------------
 enable_testing()
 add_executable(leadline_tests
