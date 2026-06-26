@@ -46,6 +46,7 @@ add_library(leadline_core
   src/contour_generalize.cpp
   src/sounding_sample.cpp
   src/chart.cpp
+  src/depare_contour.cpp
   src/cdt.cpp
   src/cdt_input.cpp
   src/preprocess/contour_collapse.cpp
@@ -249,6 +250,7 @@ add_executable(leadline_tests
   tests/contour_generalize_test.cpp
   tests/sounding_test.cpp
   tests/chart_test.cpp
+  tests/depare_contour_test.cpp
   tests/cartographic_chart_test.cpp
   tests/real_ingest_test.cpp
   tests/cdt_test.cpp

@@ -3,6 +3,9 @@
 #include <cstdint>
 #include <map>
 #include <utility>
+#include <vector>
+
+#include "depare_contour.h"
 
 namespace leadline
 {
@@ -84,7 +87,15 @@ CdtInput cdtInputFromChart(const SparseChart &chart)
   {
     addNode(in, idx, s.pos, s.depth, false);
   }
-  for (const Contour &c : chart.contours)
+  // Изобаты: исходные DEPCNT. Если их нет — восстановить из границ депт-арей (S-57 UOC §5.4.3):
+  // ребро двух смежных DEPARE = изобата на стыке диапазонов. Так DEPARE-only чарты тоже несут TIN.
+  std::vector<Contour> fromDepare;
+  if (chart.contours.empty())
+  {
+    fromDepare = contoursFromDepare(chart.depare);
+  }
+  const std::vector<Contour> &contours = chart.contours.empty() ? fromDepare : chart.contours;
+  for (const Contour &c : contours)
   {
     for (const Segment &seg : c.segments)
     {
