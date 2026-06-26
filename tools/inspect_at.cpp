@@ -870,6 +870,10 @@ void printOtherClassifiers(const Stage4Mesh &mesh)
               100.0 * chan / std::max<std::size_t>(1, ch.size()));
 }
 
+// Defined after the support machinery (Support/featureSupported), reused here with the labels we already
+// have (no second classifyAll). Operationalizes the #5 "uncertain" deep-dive in the base tool.
+void printSupportCensus(const Stage4Mesh &mesh, const std::vector<BathyFeature> &labels);
+
 void runCensus(const Stage4Mesh &mesh)
 {
   const std::vector<BathyFeature> labels = classifyAll(mesh);
@@ -879,6 +883,7 @@ void runCensus(const Stage4Mesh &mesh)
     sampleLabel(mesh, labels, f);
   }
   printOtherClassifiers(mesh);
+  printSupportCensus(mesh, labels);
 }
 
 // --- density vs corridors (#103, по запросу автора): характеризуем ПОЛЕ плотности источника по длинам
@@ -1593,26 +1598,61 @@ void runSkeleton(const Stage4Mesh &mesh, const std::string &dir)
 
 } // namespace
 
-// Top-down map dump: faces (Slope/Flat + supported Channel/Ridge fills) + points (Pit/Bank vertices).
-// Channel/Ridge "supported" by the slope-independent bracket test: depth bracketed by source contours
-// whose interval <= kGapFactor x the chart's median inter-contour gap (S-44 / bracket invariant).
-void writeMapDump(const std::string &dir, const Stage4Mesh &mesh)
+// Собрать критерии опоры из чарта. levels считает caller (Support держит на них ссылку — возвращать
+// Support безопасно лишь пока жив переданный levels). Без контуров soundingRadius>0 включает
+// density-fallback (kSoundingSupportFactor × типичный шаг промеров); с контурами — брэкет по maxGap.
+Support makeSupport(const Stage4Mesh &mesh, const std::vector<double> &levels)
 {
-  makeDirs(dir);
-  const std::vector<BathyFeature> labels = classifyAll(mesh);
-  const std::vector<double> levels = chartLevelsUnique(mesh.chart);
   std::vector<double> gaps;
   for (std::size_t i = 1; i < levels.size(); ++i)
   {
     gaps.push_back(levels[i] - levels[i - 1]);
   }
   const double maxGap = kGapFactor * quantile(gaps, 0.5);
-  // Без контуров (sounding-only): радиус опоры = kSoundingSupportFactor × типичный шаг промеров.
-  // Фича дальше этого радиуса от любого промера (в интерполированном провале) остаётся uncertain.
   const double soundingRadius = levels.empty() ? kSoundingSupportFactor * medianSoundingSpacingGrid(mesh.chart) : 0.0;
-  const Support sup{levels, maxGap, soundingRadius};
+  return Support{levels, maxGap, soundingRadius};
+}
+
+// Top-down map dump: faces (Slope/Flat + supported Channel/Ridge fills) + points (Pit/Bank vertices).
+// Channel/Ridge "supported" by the slope-independent bracket test (or sounding density when no contours).
+void writeMapDump(const std::string &dir, const Stage4Mesh &mesh)
+{
+  makeDirs(dir);
+  const std::vector<BathyFeature> labels = classifyAll(mesh);
+  const std::vector<double> levels = chartLevelsUnique(mesh.chart);
+  const Support sup = makeSupport(mesh, levels);
   writeFacesCsv(dir, mesh, labels, sup);
   writePointsCsv(dir, mesh);
+}
+
+// #5b — перепись ОПОРЫ фич: uncertain как доля ОТ ВСЕХ граней + абсолютный счёт фич, сливеры отдельно,
+// и на чём держится (контур-брэкет vs плотность промеров). Так почти-безфичевый чарт перестаёт читаться
+// как «100% uncertain» (крошечный знаменатель из #5-отчёта) — честная картина в инструменте, не в scratch.
+void printSupportCensus(const Stage4Mesh &mesh, const std::vector<BathyFeature> &labels)
+{
+  const std::vector<double> levels = chartLevelsUnique(mesh.chart);
+  const Support sup = makeSupport(mesh, levels);
+  const std::vector<Point> &v = mesh.tin.ct.mesh.vertices;
+  int feat = 0, supported = 0, sliver = 0;
+  for (int f = 0; f < static_cast<int>(labels.size()); ++f)
+  {
+    const Triangle &t = mesh.tin.ct.mesh.triangles[static_cast<std::size_t>(f)];
+    if (triMinAngleDeg(v[t.a], v[t.b], v[t.c]) < kSliverMinAngle)
+    {
+      ++sliver;
+    }
+    const BathyFeature lab = labels[static_cast<std::size_t>(f)];
+    if (lab == BathyFeature::Channel || lab == BathyFeature::Ridge)
+    {
+      ++feat;
+      supported += featureSupported(mesh, f, sup) ? 1 : 0;
+    }
+  }
+  const int total = std::max(1, static_cast<int>(labels.size()));
+  std::printf("support: features(ch+ri)=%d supported=%d uncertain=%d (%.1f%% of all faces) slivers=%d (%.1f%%) "
+              "basis=%s\n",
+              feat, supported, feat - supported, 100.0 * (feat - supported) / total, sliver,
+              100.0 * sliver / total, levels.empty() ? "sounding-density" : "contour-bracket");
 }
 
 Stage4Mesh buildMesh(const Args &args)
