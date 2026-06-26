@@ -62,6 +62,12 @@ constexpr double kGapFactor = 4.0;
 // mean-incident-segment lengths (corridor probe scale) to find which side is deeper.
 constexpr double kCrenRelevance = 10.0;
 constexpr double kCrenStep = 1.5;
+// Sounding-only support (no source contours to bracket): a feature is data-supported if a real sounding
+// lies within this factor x the chart's MEDIAN face-edge (the typical sample spacing) of the face — i.e.
+// the feature sits on data, not in an interpolated gap. Global reference (median edge), not the local
+// edge, so sparse gaps actually fail. Tobler (1987, "Measuring Spatial Resolution": resolvable ~ 2x
+// spacing) + S-44 density adequacy. Relative per chart; tunable.
+constexpr double kSoundingSupportFactor = 2.0;
 
 // --- small geometry helpers (grid units, double) ---
 
@@ -1207,11 +1213,71 @@ double triMinAngleDeg(const Point &a, const Point &b, const Point &c)
   return std::min({angle(lbc, lab, lca), angle(lca, lab, lbc), angle(lab, lbc, lca)});
 }
 
-// Грань Channel/Ridge «поддержана» данными по СКЛОН-НЕЗАВИСИМЫМ признакам: не щепка И вертикально
-// забрэкечена исходными контурами с интервалом, не аномальным для этого чарта (≤ maxGap). Размер ребра
-// НЕ используем: поперёк-контурное расстояние = 1/slope, не мера данных (проба --density, отриц. рез-т).
-// Источник: S-44 (интервал растёт с глубиной), bracket-инвариант leadline.
-bool featureSupported(const Stage4Mesh &mesh, int f, const std::vector<double> &levels, double maxGap)
+// Критерии «поддержки» фичи данными (передаём пачкой, чтобы не плодить параметры). levels/maxGap —
+// брэкет исходными контурами; soundingRadius (>0) включает fallback по плотности промеров, когда
+// контуров нет (levels пуст).
+struct Support
+{
+  const std::vector<double> &levels;
+  double maxGap;
+  double soundingRadius;
+};
+
+// Типичный шаг ОРИГИНАЛЬНЫХ промеров (grid): медиана nearest-neighbour расстояний. Эталон плотности
+// данных — НЕ ребро меша (densify насыпает точки внутри фич и занижает его). O(n²), но только для
+// sounding-only чартов (они малы). 0, если промеров < 2.
+double medianSoundingSpacingGrid(const SparseChart &chart)
+{
+  const std::vector<Sounding> &snd = chart.soundings;
+  std::vector<double> nn;
+  for (std::size_t i = 0; i < snd.size(); ++i)
+  {
+    double best = -1.0;
+    for (std::size_t j = 0; j < snd.size(); ++j)
+    {
+      if (i == j)
+      {
+        continue;
+      }
+      const double dx = static_cast<double>(snd[i].pos.x - snd[j].pos.x);
+      const double dy = static_cast<double>(snd[i].pos.y - snd[j].pos.y);
+      best = (best < 0.0) ? dx * dx + dy * dy : std::min(best, dx * dx + dy * dy);
+    }
+    if (best >= 0.0)
+    {
+      nn.push_back(std::sqrt(best));
+    }
+  }
+  return nn.empty() ? 0.0 : quantile(nn, 0.5);
+}
+
+// Sounding-only fallback: реальный промер в пределах radius (grid) от центроида грани — фича сидит на
+// данных, а не в интерполированном провале (Tobler 1987 / S-44, см. kSoundingSupportFactor).
+bool soundingSupported(const Stage4Mesh &mesh, int f, double radius)
+{
+  if (radius <= 0.0 || mesh.chart.soundings.empty())
+  {
+    return false;
+  }
+  const Point c = faceCentroidGrid(mesh, f);
+  const double r2 = radius * radius;
+  for (const Sounding &s : mesh.chart.soundings)
+  {
+    const double dx = static_cast<double>(s.pos.x - c.x);
+    const double dy = static_cast<double>(s.pos.y - c.y);
+    if (dx * dx + dy * dy <= r2)
+    {
+      return true;
+    }
+  }
+  return false;
+}
+
+// Грань Channel/Ridge «поддержана» данными по СКЛОН-НЕЗАВИСИМЫМ признакам: не щепка И ЛИБО вертикально
+// забрэкечена исходными контурами (интервал ≤ maxGap), ЛИБО — без контуров — сидит на промерах
+// (soundingSupported). Размер ребра как брэкет НЕ используем: поперёк-контурное расстояние = 1/slope, не
+// мера данных (проба --density, отриц. рез-т). Источник: S-44, bracket-инвариант leadline, Tobler 1987.
+bool featureSupported(const Stage4Mesh &mesh, int f, const Support &sup)
 {
   const Triangle &t = mesh.tin.ct.mesh.triangles[static_cast<std::size_t>(f)];
   const std::vector<Point> &v = mesh.tin.ct.mesh.vertices;
@@ -1220,8 +1286,12 @@ bool featureSupported(const Stage4Mesh &mesh, int f, const std::vector<double> &
   {
     return false;
   }
-  const double g = bracketGap(levels, faceDepthMean(mesh, f));
-  return g >= 0.0 && g <= maxGap;
+  if (sup.levels.empty()) // нет исходных контуров (sounding-only) -> опора по плотности промеров
+  {
+    return soundingSupported(mesh, f, sup.soundingRadius);
+  }
+  const double g = bracketGap(sup.levels, faceDepthMean(mesh, f));
+  return g >= 0.0 && g <= sup.maxGap;
 }
 
 } // namespace
@@ -1229,7 +1299,7 @@ bool featureSupported(const Stage4Mesh &mesh, int f, const std::vector<double> &
 // Dump every TIN face as a world triangle + classifier label + a "supported" flag (does the mesh resolve
 // a feature here, see featureSupported). The renderer tints Channel/Ridge only where supported.
 void writeFacesCsv(const std::string &dir, const Stage4Mesh &mesh, const std::vector<BathyFeature> &labels,
-                   const std::vector<double> &levels, double maxGap)
+                   const Support &sup)
 {
   std::FILE *f = std::fopen((dir + "/faces.csv").c_str(), "w");
   if (!f)
@@ -1244,7 +1314,7 @@ void writeFacesCsv(const std::string &dir, const Stage4Mesh &mesh, const std::ve
     std::fprintf(f, "%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%s,%d\n", mesh.quant.toWorldX(v[t.a].x),
                  mesh.quant.toWorldY(v[t.a].y), mesh.quant.toWorldX(v[t.b].x), mesh.quant.toWorldY(v[t.b].y),
                  mesh.quant.toWorldX(v[t.c].x), mesh.quant.toWorldY(v[t.c].y),
-                 featureName(labels[static_cast<std::size_t>(i)]), featureSupported(mesh, i, levels, maxGap) ? 1 : 0);
+                 featureName(labels[static_cast<std::size_t>(i)]), featureSupported(mesh, i, sup) ? 1 : 0);
   }
   std::fclose(f);
   std::printf("wrote %s/faces.csv (%zu faces)\n", dir.c_str(), mesh.tin.ct.mesh.triangles.size());
@@ -1537,7 +1607,11 @@ void writeMapDump(const std::string &dir, const Stage4Mesh &mesh)
     gaps.push_back(levels[i] - levels[i - 1]);
   }
   const double maxGap = kGapFactor * quantile(gaps, 0.5);
-  writeFacesCsv(dir, mesh, labels, levels, maxGap);
+  // Без контуров (sounding-only): радиус опоры = kSoundingSupportFactor × типичный шаг промеров.
+  // Фича дальше этого радиуса от любого промера (в интерполированном провале) остаётся uncertain.
+  const double soundingRadius = levels.empty() ? kSoundingSupportFactor * medianSoundingSpacingGrid(mesh.chart) : 0.0;
+  const Support sup{levels, maxGap, soundingRadius};
+  writeFacesCsv(dir, mesh, labels, sup);
   writePointsCsv(dir, mesh);
 }
 
