@@ -14,7 +14,7 @@ def parse_chart(path):
 
 def _consume(it):
     chart = {"scale": 1.0, "ox": 0.0, "oy": 0.0,
-             "contours": [], "soundings": [], "depare": [], "walls": []}
+             "contours": [], "soundings": [], "depare": [], "walls": [], "land": []}
     nxt = lambda: next(it)
     try:
         while True:
@@ -35,6 +35,9 @@ def _consume(it):
             elif kw == "WALL":
                 n = int(nxt())
                 chart["walls"].append([(int(nxt()), int(nxt())) for _ in range(n)])
+            elif kw == "LAND":  # LNDARE land-polygon boundary segments — the de-facto coastline
+                n = int(nxt())
+                chart["land"].append([(int(nxt()), int(nxt()), int(nxt()), int(nxt())) for _ in range(n)])
     except StopIteration:
         return chart
 

@@ -189,6 +189,9 @@ def draw_overlays(ax, chart):
     for pts in chart["walls"]:
         ax.plot([ox + gx / s for gx, gy in pts], [oy + gy / s for gx, gy in pts],
                 color=LABEL_COLOR["Wall"], linewidth=1.6, zorder=4, clip_on=True)
+    for segs in chart.get("land", []):  # LNDARE land-boundary = coastline (many charts have no COALNE/WALL)
+        ax.add_collection(LineCollection(seg_lines(segs, chart), colors=[LABEL_COLOR["Wall"]],
+                                         linewidths=1.0, zorder=4))
 
 
 def main():
