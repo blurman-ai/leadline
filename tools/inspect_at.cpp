@@ -1291,7 +1291,7 @@ bool featureSupported(const Stage4Mesh &mesh, int f, const Support &sup)
   {
     return false;
   }
-  if (sup.levels.empty()) // нет исходных контуров (sounding-only) -> опора по плотности промеров
+  if (sup.levels.size() < 2) // <2 уровней нечем брэкетить (нужно ≥2 соседних) -> опора по плотности промеров
   {
     return soundingSupported(mesh, f, sup.soundingRadius);
   }
@@ -1609,7 +1609,8 @@ Support makeSupport(const Stage4Mesh &mesh, const std::vector<double> &levels)
     gaps.push_back(levels[i] - levels[i - 1]);
   }
   const double maxGap = kGapFactor * quantile(gaps, 0.5);
-  const double soundingRadius = levels.empty() ? kSoundingSupportFactor * medianSoundingSpacingGrid(mesh.chart) : 0.0;
+  const double soundingRadius =
+      levels.size() < 2 ? kSoundingSupportFactor * medianSoundingSpacingGrid(mesh.chart) : 0.0;
   return Support{levels, maxGap, soundingRadius};
 }
 
@@ -1652,7 +1653,7 @@ void printSupportCensus(const Stage4Mesh &mesh, const std::vector<BathyFeature> 
   std::printf("support: features(ch+ri)=%d supported=%d uncertain=%d (%.1f%% of all faces) slivers=%d (%.1f%%) "
               "basis=%s\n",
               feat, supported, feat - supported, 100.0 * (feat - supported) / total, sliver,
-              100.0 * sliver / total, levels.empty() ? "sounding-density" : "contour-bracket");
+              100.0 * sliver / total, levels.size() < 2 ? "sounding-density" : "contour-bracket");
 }
 
 Stage4Mesh buildMesh(const Args &args)

@@ -1169,3 +1169,13 @@ slivers=N (%) basis=contour-bracket|sounding-density. Это чинит ввод
 uncertain 3.5%, slivers 14.8%; sounding-only US4AK1DW: uncertain 5.7%, slivers 32.6% — обе низкие,
 подтверждают: «100% uncertain» был артефактом крошечного знаменателя, не реальностью. Рефактор: общий
 `makeSupport(mesh, levels)` (writeMapDump и census берут Support из него; map-вывод байт-идентичен).
+
+## 2026-06-26 — Опора: <2 уровней контура -> sounding-density (демонстрация #5b вскрыла)
+
+Показ #5b на «100% uncertain» чартах вскрыл: US4AK4NF/MH имеют 1 уровень контура, но bracket требует ≥2
+СОСЕДНИХ уровней (интервал, straddling глубину) — 1 уровень всегда даёт bracketGap=−1 → все фичи unsupported,
+хотя у NF 903 соундинга. Предикат опоры сменён `levels.empty()` -> `levels.size() < 2` (нечем брэкетить
+одним уровнем) во всех трёх местах (featureSupported / makeSupport / census basis). Эффект: US4AK4NF
+100%→1.1% (basis sounding-density, промеры подтверждают фичи), US4AK4MH 100%→0.3%. Контурные (≥2 уровня)
+не тронуты (US4AK4PZ 1.4%, US3AK1HK 2.0%). Это и есть «1–2 уровня нечем брэкетить» из #5-отчёта, теперь
+закрыто плотностью промеров.
