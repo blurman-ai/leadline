@@ -21,6 +21,7 @@ class _Empty:
     geometry = []
     DRVAL1 = []
     DRVAL2 = []
+    VALDCO = []
 
 
 def read_opt(src, layer, columns=None):
@@ -31,18 +32,31 @@ def read_opt(src, layer, columns=None):
         return _Empty()
 
 
+def union_bounds(*dfs):
+    """Объединённый bbox (minx,miny,maxx,maxy) по доступным слоям; None, если геометрии нет."""
+    boxes = [df.total_bounds for df in dfs if len(getattr(df, "geometry", []))]
+    if not boxes:
+        return None
+    return (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
+
+
 def main():
     src, out = sys.argv[1], sys.argv[2]
-    dc = pyogrio.read_dataframe(src, layer="DEPCNT", columns=["VALDCO"])  # изобаты обязательны
+    dc = read_opt(src, "DEPCNT", ["VALDCO"])  # изобаты: если есть; DEPARE-only ячейки тоже конвертируем
     sg = read_opt(src, "SOUNDG")
     da = read_opt(src, "DEPARE", ["DRVAL1", "DRVAL2"])
     dr = read_opt(src, "DRGARE", ["DRVAL1", "DRVAL2"])
     la = read_opt(src, "LNDARE")
     co = read_opt(src, "COALNE")
-    dc = dc[dc.VALDCO.notna()]
+    if len(dc.geometry):
+        dc = dc[dc.VALDCO.notna()]
 
-#общий bbox + локальная равнопромежуточная проекция(метры от центра)
-    minx, miny, maxx, maxy = dc.total_bounds
+#общий bbox: по DEPCNT, если есть (порядок координат неизменен — детерминизм); иначе по DEPARE/суше/
+#промерам (DEPARE-only ячейка). Изобаты затем восстановит C++ contoursFromDepare из границ DEPARE.
+    bounds = dc.total_bounds if len(dc.geometry) else union_bounds(da, dr, la, co, sg)
+    if bounds is None or not all(math.isfinite(v) for v in bounds):
+        sys.exit(f"нет геометрии для проекции: {src} (ни DEPCNT, ни DEPARE/LNDARE/COALNE/SOUNDG)")
+    minx, miny, maxx, maxy = bounds
     lat0 = math.radians((miny + maxy) / 2)
     mx = 111320.0 * math.cos(lat0)
     my = 111320.0
