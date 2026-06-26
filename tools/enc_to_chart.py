@@ -14,14 +14,31 @@ import pyogrio
 SCALE = 10.0  # грид-единиц на метр (дециметр) — точность 0.1 м, координаты целые
 
 
+class _Empty:
+    """Заглушка для ОТСУТСТВУЮЩЕГО опционального S-57 слоя: пустые .geometry/.DRVAL1/.DRVAL2 — итерации
+    по нему дают ноль строк. Многие ячейки не содержат DRGARE/LNDARE/COALNE/DEPARE — это норма, не ошибка."""
+
+    geometry = []
+    DRVAL1 = []
+    DRVAL2 = []
+
+
+def read_opt(src, layer, columns=None):
+    """Опциональный слой: пусто, если его нет (а не краш всей конвертации)."""
+    try:
+        return pyogrio.read_dataframe(src, layer=layer, columns=columns)
+    except Exception:  # noqa: BLE001 — DataLayerError и пр.: слой просто отсутствует
+        return _Empty()
+
+
 def main():
     src, out = sys.argv[1], sys.argv[2]
-    dc = pyogrio.read_dataframe(src, layer="DEPCNT", columns=["VALDCO"])
-    sg = pyogrio.read_dataframe(src, layer="SOUNDG")
-    da = pyogrio.read_dataframe(src, layer="DEPARE", columns=["DRVAL1", "DRVAL2"])
-    dr = pyogrio.read_dataframe(src, layer="DRGARE", columns=["DRVAL1", "DRVAL2"])
-    la = pyogrio.read_dataframe(src, layer="LNDARE")
-    co = pyogrio.read_dataframe(src, layer="COALNE")
+    dc = pyogrio.read_dataframe(src, layer="DEPCNT", columns=["VALDCO"])  # изобаты обязательны
+    sg = read_opt(src, "SOUNDG")
+    da = read_opt(src, "DEPARE", ["DRVAL1", "DRVAL2"])
+    dr = read_opt(src, "DRGARE", ["DRVAL1", "DRVAL2"])
+    la = read_opt(src, "LNDARE")
+    co = read_opt(src, "COALNE")
     dc = dc[dc.VALDCO.notna()]
 
 #общий bbox + локальная равнопромежуточная проекция(метры от центра)
