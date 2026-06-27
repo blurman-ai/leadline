@@ -51,7 +51,7 @@ author eyeballs the render, but they need **no more coding**:
 | `050_paraview_vtk_export` | Author to open ParaView and accept |
 | `052_threejs_viewer_html` | Author to open viewer.html and accept |
 | `085_debug_draw_probe_instrumented_viewer` | 6 commits ready, none committed; awaiting `/view` gate |
-| `086_generalize_synthetic_contours_to_scale` | Code done, uncommitted; awaiting `/view` gate + commit |
+| `086_thin_synthetic_scene_isobaths_to_chart_scale` | Code **already committed** (3cd4575/67bbbc3); task body's "uncommitted" is stale — only `/view` gate eyeball remains |
 | `084_data_dependent_triangulation` | Swap-pass (A) + direction term (B) done, 9 tests green, uncommitted; awaiting threshold review |
 
 ## Quick wins
