@@ -9,12 +9,39 @@
 - Start date: 2026-06-27
 
 ## Progress
+archcheck `--duplication src`: **19 → 7 pairs.** The 7 left are intentional (see "Left on purpose").
+
 - **A — DONE (2026-06-27).** Extracted `pushWorldFace(dst, mesh, face)` into new header
   `src/export/mesh_faces.h`; removed file-local `pushFace` (gallery_export) and `addFeatureFace`
-  (viewer_data), switched both call sites. Build Debug + ctest green; archcheck `--duplication` no longer
-  reports the pair (gone from CLI and from below-floor probe, 103→100 pairs). Pure extraction — output
-  byte-identical by construction.
-- **B / C / D — TODO.**
+  (viewer_data), switched both call sites. Pure extraction — output byte-identical by construction.
+- **B — DONE (2026-06-27).** `dist(Point,Point)` → `point.h` (replaced `dist`/`edgeLen` copies in
+  curvature, confidence, aniso_estimator, tin_field, skeleton). `apexOf(Dcel,he)` → `dcel`. `ccwTriangle`
+  → `cdt` (exposed the existing `makeCcw`, identical semantics — CDT unchanged); flat_correct, ddt,
+  channel_probe switched to it. 8 pairs gone.
+- **C — DONE (2026-06-27).** New `interpolate/face_data.h` (`V2`, `det`, `gdot`, `FaceData`, `faceData`,
+  `baryW`); coons/nielson drop local `Tri`/`faceTri`/`baryW`, clough_tocher/powell_sabin drop the
+  per-face gather + local `cross`→`det`. Scheme-specific machinery (Micro/buildMicros/pickMicro) untouched.
+- **D — DONE (2026-06-27).** `faceCentroid(tin,face)` → `tin_field` (was EXACT-copied in viewer_data,
+  geometry_check, label_components_dump). `isFlat`/`faceIsFlat` (bank_pit, feature_label) → reuse public
+  `isFlatFace`. Build Debug + ctest green throughout.
+
+## Left on purpose (the 7 still reported — removing them would harm, not help)
+1. `sliver:35 ↔ surface_diag:37` (minAngle) — same one-liner, but call **different** `angleAt` (sliver
+   atan2|cross|/dot "robust to obtuse"; surface_diag acos-clamp). Unifying changes diagnostic numerics.
+2. `gallery_export ↔ geometry_inspection_export` (makeDirs) — differ in perms (0755 vs 0777) and `::mkdir`;
+   cross-module; extracting needs a new fs-util header + picks one caller's perms (behavior change).
+3. `clough_tocher ↔ powell_sabin` (pickMicro) — N=3 vs N=6, different `Micro` structs (cubic-10 vs quad-6);
+   unifying needs templating over count AND type = over-abstraction.
+4. `sliver:40-42 ↔ point.h` (len2 vs dist) — FALSE POSITIVE: squared distance (no sqrt) vs sqrt distance.
+5. `probe_json ↔ viewer_json` (emitScalars vs emitArray<T>) — different interfaces; merging couples two
+   independent JSON emitters for a 3-line loop.
+6. `label_components:46-60 ↔ 68-79` (hasBoundaryEdge vs hasWallEdge) — same iteration, different predicate;
+   deduping needs a predicate-param helper = premature abstraction for 2 call sites.
+7. `sliver:602-616 ↔ 624-634` (containingFace vs …Global) — same per-triangle test, different iteration
+   range; marginal value.
+
+Out of archcheck scope (tools/, not scanned): `sliver_provenance.cpp` keeps its own `faceIsFlat(Triangle,
+depth)` (different signature, no collision).
 
 ## Status
 NEW. Created from author review (2026-06-27): ran archcheck (`/home/localadm/projects/cpparch`,
