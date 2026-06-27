@@ -14,6 +14,7 @@
 
 #include "chart.h"
 #include "debug/probe.h"
+#include "export/mesh_faces.h"
 #include "export/probe_json.h"
 #include "export/viewer_data.h"
 #include "geomorph/feature_support.h"
@@ -107,18 +108,6 @@ int clsLayerOf(BathyFeature label, bool supported)
   }
 }
 
-void pushFace(std::vector<Vec3> &dst, const Stage4Mesh &mesh, int f)
-{
-  const Triangle &t = mesh.tin.ct.mesh.triangles[static_cast<std::size_t>(f)];
-  const std::vector<Point> &v = mesh.tin.ct.mesh.vertices;
-  for (const int vi : {t.a, t.b, t.c})
-  {
-    dst.push_back({mesh.quant.toWorldX(v[static_cast<std::size_t>(vi)].x),
-                   mesh.quant.toWorldY(v[static_cast<std::size_t>(vi)].y),
-                   mesh.tin.depth[static_cast<std::size_t>(vi)]});
-  }
-}
-
 // "Classifier" layer: TIN faces colored by label (#089) and split supported/uncertain
 // (#103 featureSupported) — same support as in 2D map census/mapdump. Ground truth source — feature_support.
 void emitClassifierScene(Probe &probe, const Stage4Mesh &mesh)
@@ -132,7 +121,7 @@ void emitClassifierScene(Probe &probe, const Stage4Mesh &mesh)
     const int ly = clsLayerOf(label, featureSupported(mesh, f, sup));
     if (ly >= 0)
     {
-      pushFace(faces[static_cast<std::size_t>(ly)], mesh, f);
+      pushWorldFace(faces[static_cast<std::size_t>(ly)], mesh, f);
     }
   }
   for (int i = 0; i < kClsCount; ++i)
