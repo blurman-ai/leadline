@@ -4,20 +4,15 @@
 #include <cmath>
 #include <cstddef>
 
+#include "interpolate/face_data.h"
+
 namespace leadline
 {
 
 namespace
 {
 
-struct V2
-{
-  double x;
-  double y;
-};
-
 double dot(const V2 &a, const V2 &b) { return a.x * b.x + a.y * b.y; }
-double det(const V2 &a, const V2 &b, const V2 &c) { return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x); }
 
 double hermite(double p0, double m0, double p1, double m1, double t)
 {
@@ -32,17 +27,8 @@ double hermiteDeriv(double p0, double m0, double p1, double m1, double t)
   return (6 * t2 - 6 * t) * p0 + (3 * t2 - 4 * t + 1) * m0 + (-6 * t2 + 6 * t) * p1 + (3 * t2 - 2 * t) * m1;
 }
 
-struct Tri
-{
-  std::array<V2, 3> u;
-  std::array<double, 3> f;
-  std::array<std::array<double, 2>, 3> g;
-};
-
-double gdot(const std::array<double, 2> &g, const V2 &v) { return g[0] * v.x + g[1] * v.y; }
-
 // Radial operator Q_i (vertex i → point S on opposite edge) and its weight ω_i.
-std::array<double, 2> operatorQ(const Tri &tr, const std::array<double, 3> &b, int i)
+std::array<double, 2> operatorQ(const FaceData &tr, const std::array<double, 3> &b, int i)
 {
   const std::size_t si = static_cast<std::size_t>(i);
   const std::size_t j = static_cast<std::size_t>((i + 1) % 3);
@@ -70,34 +56,13 @@ std::array<double, 2> operatorQ(const Tri &tr, const std::array<double, 3> &b, i
   return {hermite(tr.f[si], m0, eval, m1, 1 - b[si]), w}; // t = 1 − b_i
 }
 
-std::array<double, 3> baryW(const Tri &tr, const V2 &q)
-{
-  const double d = det(tr.u[0], tr.u[1], tr.u[2]);
-  return {det(q, tr.u[1], tr.u[2]) / d, det(tr.u[0], q, tr.u[2]) / d, det(tr.u[0], tr.u[1], q) / d};
-}
-
-Tri faceTri(const TinField &tin, const std::vector<std::array<double, 2>> &vgrad, int face)
-{
-  const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
-  const std::array<int, 3> idx = {t.a, t.b, t.c};
-  Tri tr;
-  for (std::size_t i = 0; i < 3; ++i)
-  {
-    const Point &p = tin.ct.mesh.vertices[static_cast<std::size_t>(idx[i])];
-    tr.u[i] = {static_cast<double>(p.x), static_cast<double>(p.y)};
-    tr.f[i] = tin.depth[static_cast<std::size_t>(idx[i])];
-    tr.g[i] = vgrad[static_cast<std::size_t>(idx[i])];
-  }
-  return tr;
-}
-
 } // namespace
 
 double edgeHermiteZ(double zi, double mi, double zj, double mj, double t) { return hermite(zi, mi, zj, mj, t); }
 
 double nielsonAt(const TinField &tin, const std::vector<std::array<double, 2>> &vgrad, int face, Point q)
 {
-  const Tri tr = faceTri(tin, vgrad, face);
+  const FaceData tr = faceData(tin, vgrad, face);
   const std::array<double, 3> b = baryW(tr, {static_cast<double>(q.x), static_cast<double>(q.y)});
   double num = 0.0;
   double den = 0.0;

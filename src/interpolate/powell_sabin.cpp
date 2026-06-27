@@ -4,17 +4,13 @@
 #include <array>
 #include <cstddef>
 
+#include "interpolate/face_data.h"
+
 namespace leadline
 {
 
 namespace
 {
-
-struct V2
-{
-  double x;
-  double y;
-};
 
 // Quadratic micro-triangle: vertices (a,b,c) + 6 Bézier-Bernstein ordinates [b200,b020,b002,b110,b011,b101]
 // (b110=edge ab, b011=bc, b101=ca).
@@ -26,8 +22,6 @@ struct Micro
   std::array<double, 6> ord;
 };
 
-double cross(const V2 &a, const V2 &b, const V2 &c) { return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x); }
-
 V2 mid(const V2 &a, const V2 &b) { return {(a.x + b.x) / 2, (a.y + b.y) / 2}; }
 
 // Value of tangent plane at vertex i at point P: f_i + g_i·(P − V_i) (grid units).
@@ -38,8 +32,8 @@ double tang(double fi, const std::array<double, 2> &gi, const V2 &vi, const V2 &
 
 std::array<double, 3> microBary(const Micro &m, const V2 &q)
 {
-  const double d = cross(m.a, m.b, m.c);
-  return {cross(q, m.b, m.c) / d, cross(m.a, q, m.c) / d, cross(m.a, m.b, q) / d};
+  const double d = det(m.a, m.b, m.c);
+  return {det(q, m.b, m.c) / d, det(m.a, q, m.c) / d, det(m.a, m.b, q) / d};
 }
 
 double evalQuad(const std::array<double, 6> &b, const std::array<double, 3> &l)
@@ -105,19 +99,8 @@ std::array<Micro, 6> buildMicros(const std::array<V2, 3> &u, const std::array<do
 
 std::array<Micro, 6> microsForFace(const TinField &tin, const std::vector<std::array<double, 2>> &vgrad, int face)
 {
-  const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
-  const std::array<int, 3> idx = {t.a, t.b, t.c};
-  std::array<V2, 3> u;
-  std::array<double, 3> f;
-  std::array<std::array<double, 2>, 3> g;
-  for (std::size_t i = 0; i < 3; ++i)
-  {
-    const Point &pt = tin.ct.mesh.vertices[static_cast<std::size_t>(idx[i])];
-    u[i] = {static_cast<double>(pt.x), static_cast<double>(pt.y)};
-    f[i] = tin.depth[static_cast<std::size_t>(idx[i])];
-    g[i] = vgrad[static_cast<std::size_t>(idx[i])];
-  }
-  return buildMicros(u, f, g);
+  const FaceData fd = faceData(tin, vgrad, face);
+  return buildMicros(fd.u, fd.f, fd.g);
 }
 
 std::size_t pickMicro(const std::array<Micro, 6> &micros, const V2 &q, std::array<double, 3> &uvwOut)
@@ -158,7 +141,7 @@ std::array<double, 2> powellSabinGradAt(const TinField &tin, const std::vector<s
   const double su = 2 * b[0] * l[0] + 2 * (b[3] * l[1] + b[5] * l[2]);
   const double sv = 2 * b[1] * l[1] + 2 * (b[3] * l[0] + b[4] * l[2]);
   const double sw = 2 * b[2] * l[2] + 2 * (b[4] * l[1] + b[5] * l[0]);
-  const double d = cross(m.a, m.b, m.c);
+  const double d = det(m.a, m.b, m.c);
   const double ux = (m.b.y - m.c.y) / d;
   const double uy = (m.c.x - m.b.x) / d;
   const double vx = (m.c.y - m.a.y) / d;

@@ -4,17 +4,13 @@
 #include <array>
 #include <cstddef>
 
+#include "interpolate/face_data.h"
+
 namespace leadline
 {
 
 namespace
 {
-
-struct V2
-{
-  double x;
-  double y;
-};
 
 // 10 BB-ordinates of cubic triangle + its 2D vertices (a,b,z). Ordinate order:
 // [b300,b030,b003, b210,b201,b120,b021,b102,b012, b111] (i↔a, j↔b, k↔z).
@@ -25,8 +21,6 @@ struct Micro
   V2 z;
   std::array<double, 10> ord;
 };
-
-double cross(const V2 &a, const V2 &b, const V2 &c) { return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x); }
 
 // Ordinate of tangent control-point along edge Ui→Uj: f_i + (1/3) g_i·(Uj − Ui)  [Kosinka (11)].
 double tang(double fi, const std::array<double, 2> &gi, const V2 &ui, const V2 &uj)
@@ -69,8 +63,8 @@ double evalCubic(const std::array<double, 10> &b, double u, double v, double w)
 
 std::array<double, 3> microBary(const Micro &m, const V2 &q)
 {
-  const double d = cross(m.a, m.b, m.z);
-  return {cross(q, m.b, m.z) / d, cross(m.a, q, m.z) / d, cross(m.a, m.b, q) / d};
+  const double d = det(m.a, m.b, m.z);
+  return {det(q, m.b, m.z) / d, det(m.a, q, m.z) / d, det(m.a, m.b, q) / d};
 }
 
 // Build 3 micro-patches of CT from face input data (positions U, values f, gradients g).
@@ -138,7 +132,7 @@ std::array<double, 2> cubicGrad(const Micro &m, const std::array<double, 3> &uvw
       3 * b[1] * v * v + 3 * (b[3] * u * u + 2 * b[5] * v * u + 2 * b[6] * v * w + b[8] * w * w) + 6 * b[9] * u * w;
   const double sw =
       3 * b[2] * w * w + 3 * (b[4] * u * u + b[6] * v * v + 2 * b[7] * w * u + 2 * b[8] * w * v) + 6 * b[9] * u * v;
-  const double d = cross(m.a, m.b, m.z);
+  const double d = det(m.a, m.b, m.z);
   const double ux = (m.b.y - m.z.y) / d;
   const double uy = (m.z.x - m.b.x) / d;
   const double vx = (m.z.y - m.a.y) / d;
@@ -148,19 +142,8 @@ std::array<double, 2> cubicGrad(const Micro &m, const std::array<double, 3> &uvw
 
 std::array<Micro, 3> microsForFace(const TinField &tin, const std::vector<std::array<double, 2>> &vgrad, int face)
 {
-  const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
-  const std::array<int, 3> idx = {t.a, t.b, t.c};
-  std::array<V2, 3> u;
-  std::array<double, 3> f;
-  std::array<std::array<double, 2>, 3> g;
-  for (std::size_t i = 0; i < 3; ++i)
-  {
-    const Point &p = tin.ct.mesh.vertices[static_cast<std::size_t>(idx[i])];
-    u[i] = {static_cast<double>(p.x), static_cast<double>(p.y)};
-    f[i] = tin.depth[static_cast<std::size_t>(idx[i])];
-    g[i] = vgrad[static_cast<std::size_t>(idx[i])];
-  }
-  return buildMicros(u, f, g);
+  const FaceData fd = faceData(tin, vgrad, face);
+  return buildMicros(fd.u, fd.f, fd.g);
 }
 
 } // namespace
