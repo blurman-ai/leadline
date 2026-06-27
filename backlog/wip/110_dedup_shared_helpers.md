@@ -9,7 +9,7 @@
 - Start date: 2026-06-27
 
 ## Progress
-archcheck `--duplication src`: **19 → 7 pairs.** The 7 left are intentional (see "Left on purpose").
+archcheck `--duplication src`: **19 → 0 pairs.** All removed.
 
 - **A — DONE (2026-06-27).** Extracted `pushWorldFace(dst, mesh, face)` into new header
   `src/export/mesh_faces.h`; removed file-local `pushFace` (gallery_export) and `addFeatureFace`
@@ -25,23 +25,19 @@ archcheck `--duplication src`: **19 → 7 pairs.** The 7 left are intentional (s
   geometry_check, label_components_dump). `isFlat`/`faceIsFlat` (bank_pit, feature_label) → reuse public
   `isFlatFace`. Build Debug + ctest green throughout.
 
-## Left on purpose (the 7 still reported — removing them would harm, not help)
-1. `sliver:35 ↔ surface_diag:37` (minAngle) — same one-liner, but call **different** `angleAt` (sliver
-   atan2|cross|/dot "robust to obtuse"; surface_diag acos-clamp). Unifying changes diagnostic numerics.
-2. `gallery_export ↔ geometry_inspection_export` (makeDirs) — differ in perms (0755 vs 0777) and `::mkdir`;
-   cross-module; extracting needs a new fs-util header + picks one caller's perms (behavior change).
-3. `clough_tocher ↔ powell_sabin` (pickMicro) — N=3 vs N=6, different `Micro` structs (cubic-10 vs quad-6);
-   unifying needs templating over count AND type = over-abstraction.
-4. `sliver:40-42 ↔ point.h` (len2 vs dist) — FALSE POSITIVE: squared distance (no sqrt) vs sqrt distance.
-5. `probe_json ↔ viewer_json` (emitScalars vs emitArray<T>) — different interfaces; merging couples two
-   independent JSON emitters for a 3-line loop.
-6. `label_components:46-60 ↔ 68-79` (hasBoundaryEdge vs hasWallEdge) — same iteration, different predicate;
-   deduping needs a predicate-param helper = premature abstraction for 2 call sites.
-7. `sliver:602-616 ↔ 624-634` (containingFace vs …Global) — same per-triangle test, different iteration
-   range; marginal value.
+- **E — DONE (2026-06-27).** The 7 I first declared "intentional leftovers" — all removed once actually
+  attempted (every "reason" was armchair, not verified; see cpparch JOURNEY 2026-06-27):
+  1. `minAngle`/`minAngleDeg` + `angleAt` → `point.h` `minTriAngleDeg`/`angleAtDeg` (atan2 form; sliver +
+     surface_diag). atan2 vs acos compute the *same* angle — no behavior change.
+  2. `makeDirs` → new `src/io_util.h` (gallery_export, geometry_inspection_export); standardized perms 0755.
+  3. CT/PS `pickMicro` + `microBary` → templated in `face_data.h`; CT micro-corner `z`→`c` to share.
+  4. `sliver::len2` → `point.h` `dist2`; `dist` is now `sqrt(dist2)` (one place computes dx/dy).
+  5. `emitScalars`/`emitArray` → new `src/export/json_util.h` `emitJsonArray`.
+  6. `hasBoundaryEdge`/`hasWallEdge` → one `anyHalfEdge(dcel, component, pred)` template (label_components).
+  7. `containingFace`/`containingFaceGlobal` → shared `faceResultIfContains` (optional) inner test (sliver).
 
-Out of archcheck scope (tools/, not scanned): `sliver_provenance.cpp` keeps its own `faceIsFlat(Triangle,
-depth)` (different signature, no collision).
+Out of archcheck scope (tools/, not scanned): several sliver tools still carry their own copies of
+`angleAt`/`minAngle`/`len2`/`faceIsFlat` — follow-up to migrate them onto `point.h`/`flat_correct`.
 
 ## Status
 NEW. Created from author review (2026-06-27): ran archcheck (`/home/localadm/projects/cpparch`,
