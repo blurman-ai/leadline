@@ -61,7 +61,7 @@ long headerCount(const std::string &content, const std::string &key)
 
 } // namespace
 
-// Тумблер z_naive<->z_geomorph обязан быть «живым»: поверхности расходятся в интерьере граней.
+// Toggle z_naive<->z_geomorph must be "live": surfaces diverge in face interior.
 LL_TEST(vtk_live_toggle)
 {
   const ViewerData d = smallData();
@@ -71,12 +71,12 @@ LL_TEST(vtk_live_toggle)
   {
     maxDiff = std::max(maxDiff, std::fabs(v.zNaive - v.zGeo));
   }
-  CHECK(maxDiff > 1e-3); // иначе display-рефайн пропущен — тумблер мёртвый
+  CHECK(maxDiff > 1e-3); // else display-refine skipped — toggle dead
 }
 
-// CONSISTENCY: в ИСХОДНЫХ узлах (соундинги/контуры) обе поверхности равны. Узлы СТЕНЫ — не
-// originals: vertical fault (054) даёт им два z, zNaive!=zGeo там законно — исключаем их и заодно
-// проверяем, что разрыв реально подключён (хотя бы у одного wall-узла zGeo отличается от наива).
+// CONSISTENCY: at ORIGINAL nodes (soundings/contours) both surfaces equal. WALL nodes — not
+// originals: vertical fault (054) gives them two z, zNaive!=zGeo there legitimate — exclude them and
+// check discontinuity is actually connected (at least one wall-node zGeo differs from naive).
 LL_TEST(vtk_consistency_at_nodes)
 {
   const ViewerData d = smallData();
@@ -91,7 +91,7 @@ LL_TEST(vtk_consistency_at_nodes)
       wall.insert(key(d.tinNodes[static_cast<std::size_t>(e.b)][0], d.tinNodes[static_cast<std::size_t>(e.b)][1]));
     }
   }
-  REQUIRE(!wall.empty()); // в фикстуре есть стена
+  REQUIRE(!wall.empty()); // fixture has wall
   std::set<Key> nodes;
   for (const leadline::ViewerPt &p : d.tinNodes)
   {
@@ -109,18 +109,18 @@ LL_TEST(vtk_consistency_at_nodes)
     if (nodes.count(k) != 0)
     {
       ++matched;
-      CHECK(std::fabs(v.zNaive - v.zGeo) < 1e-6); // original воспроизведён обеими поверхностями
+      CHECK(std::fabs(v.zNaive - v.zGeo) < 1e-6); // original reproduced by both surfaces
     }
     if (wall.count(k) != 0 && std::fabs(v.zNaive - v.zGeo) > 0.05)
     {
-      faultLive = true; // у стены geomorph держит сторона-зависимую глубину, наив смазан
+      faultLive = true; // at wall geomorph holds side-dependent depth, naive blurred
     }
   }
   CHECK(matched > 0);
   CHECK(faultLive);
 }
 
-// Заголовки .vtk согласованы с данными; повторная запись байт-идентична (детерминизм).
+// .vtk headers consistent with data; re-write byte-identical (determinism).
 LL_TEST(vtk_counts_and_determinism)
 {
   const ViewerData d = smallData();
@@ -136,8 +136,9 @@ LL_TEST(vtk_counts_and_determinism)
   CHECK(readFile("./sparse.vtk") == sparse1);
 }
 
-// Per-face slope/aspect едут как CELL_DATA параллельно tris; aspect — compass [0,360) или -1 (flat),
-// slope — неотрицательный угол. Это слой-вход для 054/025 и его видимость во вьювере (024 / 053-1).
+// Per-face slope/aspect go as CELL_DATA parallel to tris; aspect — compass [0,360) or -1 (flat),
+// slope — non-negative angle. This is input layer for 054/025 and its visibility in viewer (024 / 053-1).
+
 LL_TEST(vtk_surface_slope_aspect_cell_data)
 {
   const ViewerData d = smallData();

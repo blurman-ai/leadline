@@ -1,14 +1,14 @@
 #pragma once
 
-// Минимальный header-only тест-харнес: реестр тестов + макросы CHECK/REQUIRE + runAll().
-// Нулевая внешняя зависимость, офлайн, детерминирован (см. DECISIONS.md 2026-06-19).
+// Minimal header-only test harness: test registry + macros CHECK/REQUIRE + runAll().
+// Zero external dependency, offline, deterministic (see DECISIONS.md 2026-06-19).
 
 #include <cstdio>
 #include <functional>
 #include <string>
 #include <vector>
 
-#include "profile/profiler.h" // per-тест замер под флагом LL_PROFILE (иначе no-op)
+#include "profile/profiler.h" // per-test measurement under LL_PROFILE flag (else no-op)
 
 namespace lltest
 {

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Гейт коррекции плоских треугольников (041, Ware 1998). ТОЛЬКО рисование.
-Вход stdin: блоки BEFORE/AFTER из flat_gate — 'TAG nv nf flat', nv строк 'x y',
-nf строк 'a b c isFlat'. argv[1]=out.png. Плоские грани (ложные террасы) залиты красным,
-исправленные — серым контуром. Видно, как часть террас уходит после edge-swap."""
+"""Gate flat triangle correction (041, Ware 1998). Plotting only.
+Input stdin: BEFORE/AFTER blocks from flat_gate — 'TAG nv nf flat', nv rows 'x y',
+nf rows 'a b c isFlat'. argv[1]=out.png. Flat faces (false terraces) filled red,
+corrected — gray outline. Shows how terraces disappear after edge-swap."""
 import sys
 import matplotlib
 
@@ -34,7 +34,7 @@ i = 0
 before, i = read_block(lines, i)
 after, i = read_block(lines, i)
 
-bflag = [f[3] for f in before[2]]  # была ли грань плоской ДО (индексы граней совпадают)
+bflag = [f[3] for f in before[2]]  # was face flat BEFORE (face indices match)
 
 fig, axes = plt.subplots(1, 2, figsize=(15, 7.5))
 for ax, (tag, xy, faces, flat) in zip(axes, [before, after]):
@@ -44,7 +44,7 @@ for ax, (tag, xy, faces, flat) in zip(axes, [before, after]):
         if isf:
             flat_polys.append(Polygon(tri, closed=True))
         elif tag == "AFTER" and fi < len(bflag) and bflag[fi]:
-            fixed_polys.append(Polygon(tri, closed=True))  # была плоской, исправлена flip
+            fixed_polys.append(Polygon(tri, closed=True))  # was flat, corrected by flip
         else:
             edge_polys.append(Polygon(tri, closed=True))
     ax.add_collection(PatchCollection(edge_polys, facecolor="none", edgecolor="0.8", linewidths=0.2))
@@ -60,13 +60,13 @@ for ax, (tag, xy, faces, flat) in zip(axes, [before, after]):
     ax.set_xlim(min(xs), max(xs))
     ax.set_ylim(min(ys), max(ys))
     ax.set_aspect("equal")
-    extra = f"  (исправлено flip = {len(fixed_polys)} граней)" if tag == "AFTER" else ""
-    ax.set_title(f"{tag}: плоских граней (террас) = {flat}{extra}", fontsize=12)
+    extra = f"  (fixed by flip = {len(fixed_polys)} faces)" if tag == "AFTER" else ""
+    ax.set_title(f"{tag}: flat faces (terraces) = {flat}{extra}", fontsize=12)
     ax.set_xticks([])
     ax.set_yticks([])
 
 fig.suptitle(
-    "Коррекция плоских треугольников (Ware 1998 edge-swap): красное = терраса, зелёное = исправлено",
+    "Flat triangle correction (Ware 1998 edge-swap): red = terrace, green = corrected",
     fontsize=13,
 )
 fig.tight_layout()

@@ -41,7 +41,7 @@ struct Tri
 
 double gdot(const std::array<double, 2> &g, const V2 &v) { return g[0] * v.x + g[1] * v.y; }
 
-// Радиальный оператор Q_i (вершина i → точка S на противоположном ребре) и его вес ω_i.
+// Radial operator Q_i (vertex i → point S on opposite edge) and its weight ω_i.
 std::array<double, 2> operatorQ(const Tri &tr, const std::array<double, 3> &b, int i)
 {
   const std::size_t si = static_cast<std::size_t>(i);
@@ -49,22 +49,22 @@ std::array<double, 2> operatorQ(const Tri &tr, const std::array<double, 3> &b, i
   const std::size_t k = static_cast<std::size_t>((i + 2) % 3);
   const double w = b[si] * (1 - b[j]) * (1 - b[k]);
   const double bjk = b[j] + b[k];
-  if (bjk < 1e-12) // у вершины i: предел Q_i = f_i
+  if (bjk < 1e-12) // at vertex i: limit Q_i = f_i
   {
     return {tr.f[si], w};
   }
-  const double s = b[k] / bjk; // параметр на ребре Vj→Vk
+  const double s = b[k] / bjk; // parameter on edge Vj→Vk
   const V2 sp = {(b[j] * tr.u[j].x + b[k] * tr.u[k].x) / bjk, (b[j] * tr.u[j].y + b[k] * tr.u[k].y) / bjk};
   const V2 dir = {sp.x - tr.u[si].x, sp.y - tr.u[si].y};
-  const V2 ev = {tr.u[k].x - tr.u[j].x, tr.u[k].y - tr.u[j].y}; // ребро Vj→Vk
+  const V2 ev = {tr.u[k].x - tr.u[j].x, tr.u[k].y - tr.u[j].y}; // edge Vj→Vk
   const double mEj = gdot(tr.g[j], ev);
   const double mEk = gdot(tr.g[k], ev);
-  const double eval = hermite(tr.f[j], mEj, tr.f[k], mEk, s); // значение на ребре в S
+  const double eval = hermite(tr.f[j], mEj, tr.f[k], mEk, s); // value on edge at S
   const double len2 = dot(ev, ev);
-  const V2 nrm = {-ev.y, ev.x}; // нормаль к ребру (длины |ev|)
-  const double along = hermiteDeriv(tr.f[j], mEj, tr.f[k], mEk, s) / len2; // d/ds /|ev| → коэф. при ev
-  const double nd = ((1 - s) * gdot(tr.g[j], nrm) + s * gdot(tr.g[k], nrm)) / len2; // нормальная произв.
-  const V2 gradS = {along * ev.x + nd * nrm.x, along * ev.y + nd * nrm.y}; // градиент поверхности в S
+  const V2 nrm = {-ev.y, ev.x};                                                     // normal to edge (length |ev|)
+  const double along = hermiteDeriv(tr.f[j], mEj, tr.f[k], mEk, s) / len2;          // d/ds /|ev| → coeff of ev
+  const double nd = ((1 - s) * gdot(tr.g[j], nrm) + s * gdot(tr.g[k], nrm)) / len2; // normal derivative
+  const V2 gradS = {along * ev.x + nd * nrm.x, along * ev.y + nd * nrm.y};          // surface gradient at S
   const double m0 = gdot(tr.g[si], dir);
   const double m1 = dot(gradS, dir);
   return {hermite(tr.f[si], m0, eval, m1, 1 - b[si]), w}; // t = 1 − b_i

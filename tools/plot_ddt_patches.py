@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Характерные участки DDT (084): авто-поиск мест, где разворот диагонали ЗАМЕТЕН и осмыслен.
-Вход stdin — блоки BEFORE/AFTER из ddt_gate (TAG nv nf flips; nv×'x y depth'; nf×'a b c').
-argv[1]=out.png, argv[2]=N (сколько участков, деф. 6).
-Ранжирует флипы по ЛОКАЛЬНОМУ перепаду глубины квада (= сила фичи: канал/стенка/склон), берёт топ-N,
-рисует каждый КРУПНЫМ планом: фон = глубина (тёмное глубже), серая локальная сетка, СТАРАЯ диагональ
-(красная пунктир, Делоне-поперёк), НОВАЯ (зелёная, DDT-вдоль). Видно «было поперёк → стало вдоль»."""
+"""Characteristic DDT regions (084): auto-search for flip locations that are noticeable and meaningful.
+Input stdin — BEFORE/AFTER blocks from ddt_gate (TAG nv nf flips; nv×'x y depth'; nf×'a b c').
+argv[1]=out.png, argv[2]=N (number of regions, default 6).
+Ranks flips by LOCAL depth range of quad (= feature strength: channel/wall/slope), takes top-N,
+draws each LARGE: background = depth (dark deeper), gray local mesh, OLD diagonal
+(red dashed, Delaunay-across), NEW (green, DDT-along). Shows "was across → became along"."""
 import sys
 import numpy as np
 import matplotlib
@@ -39,7 +39,7 @@ i = 0
 (ax, ay, az, afaces), i = read_block(lines, i)
 N = int(sys.argv[2]) if len(sys.argv) > 2 else 6
 
-# рёбра до/после + апексы каждого ребра в BEFORE (для пары старой/новой диагонали)
+# edges before/after + apexes of each edge in BEFORE (for old/new diagonal pair)
 before_e, after_e = set(), set()
 edge2apex = {}
 for (a, b, c) in bfaces:
@@ -49,7 +49,7 @@ for (a, b, c) in afaces:
     for u, v in ((a, b), (b, c), (c, a)):
         after_e.add(ekey(u, v))
 
-# флипы: ребро было и исчезло; пара — два апекса в BEFORE. Ранг = перепад глубины квада.
+# flips: edge existed and disappeared; pair — two apexes in BEFORE. Rank = quad depth range.
 patches = []
 for (a, b) in (before_e - after_e):
     ap = edge2apex.get((a, b), [])
@@ -76,7 +76,7 @@ for ax, (relief, a, b, c, d) in zip(axes, patches):
     cxw, cyw = sum(qx) / 4, sum(qy) / 4
     half = max(max(qx) - min(qx), max(qy) - min(qy)) * 1.25 + 1e-6
     win = (cxw - half, cxw + half, cyw - half, cyw + half)
-    # локальные грани (фон по глубине, ЛОКАЛЬНАЯ шкала) + серая сетка
+    # local faces (background by depth, LOCAL scale) + gray mesh
     polys, cvals, segs = [], [], []
     for (f0, f1, f2) in bfaces:
         cx3 = (bx[f0] + bx[f1] + bx[f2]) / 3; cy3 = (by[f0] + by[f1] + by[f2]) / 3
@@ -87,28 +87,28 @@ for ax, (relief, a, b, c, d) in zip(axes, patches):
         for u, v in ((f0, f1), (f1, f2), (f2, f0)):
             segs.append([(bx[u], by[u]), (bx[v], by[v])])
     pc = PolyCollection(polys, array=np.array(cvals), cmap="Blues", edgecolors="none")
-    pc.set_clim(min(cvals), max(cvals))  # ЛОКАЛЬНАЯ шкала — виден локальный градиент
+    pc.set_clim(min(cvals), max(cvals))  # LOCAL scale — local gradient visible
     ax.add_collection(pc)
     ax.add_collection(LineCollection(segs, colors="0.5", linewidths=0.4))
-    # стрелка уклона (вниз по склону): МНК-плоскость по 4 вершинам квада
+    # slope arrow (downslope): LSQ plane through 4 quad vertices
     A = np.array([[qx[k], qy[k], 1.0] for k in range(4)])
     gx, gy, _ = np.linalg.lstsq(A, np.array([bz[q] for q in quad]), rcond=None)[0]
     gnorm = (gx * gx + gy * gy) ** 0.5
     if gnorm > 0:
         ax.annotate("", xy=(cxw + gx / gnorm * half * 0.7, cyw + gy / gnorm * half * 0.7), xytext=(cxw, cyw),
                     arrowprops=dict(arrowstyle="-|>", color="black", lw=1.6))
-        ax.text(cxw, cyw - half * 0.92, "↓ уклон (стрелка) → диагональ хороша ПОПЕРЁК неё", fontsize=7, ha="center")
-    ax.plot([bx[a], bx[b]], [by[a], by[b]], color="#d62728", lw=2.6, ls="--", label="было поперёк фичи (Делоне)")
-    ax.plot([bx[c], bx[d]], [by[c], by[d]], color="#2ca02c", lw=2.6, label="стало вдоль фичи (DDT)")
+        ax.text(cxw, cyw - half * 0.92, "↓ slope (arrow) → diagonal good across it", fontsize=7, ha="center")
+    ax.plot([bx[a], bx[b]], [by[a], by[b]], color="#d62728", lw=2.6, ls="--", label="was across feature (Delaunay)")
+    ax.plot([bx[c], bx[d]], [by[c], by[d]], color="#2ca02c", lw=2.6, label="became along feature (DDT)")
     ax.set_xlim(win[0], win[1]); ax.set_ylim(win[2], win[3]); ax.set_aspect("equal")
-    ax.set_title(f"перепад глубины = {relief:.1f} м", fontsize=10)
+    ax.set_title(f"depth range = {relief:.1f} m", fontsize=10)
     ax.set_xticks([]); ax.set_yticks([])
     ax.legend(loc="upper right", fontsize=7)
 
 for ax in axes[len(patches):]:
     ax.axis("off")
-fig.suptitle("DDT (084): характерные участки — разворот диагонали вдоль фичи (красн.=было поперёк, зел.=стало вдоль)",
+fig.suptitle("DDT (084): characteristic regions — diagonal flip along feature (red=was across, green=became along)",
              fontsize=13)
 fig.tight_layout()
 fig.savefig(sys.argv[1], dpi=130)
-print("wrote", sys.argv[1], "| участков:", len(patches))
+print("wrote", sys.argv[1], "| regions:", len(patches))

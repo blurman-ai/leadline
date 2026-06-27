@@ -1,42 +1,42 @@
-# 006 — Извлечение грубых изобат (sparse-source)
+# 006 — Extraction of coarse isobaths (sparse-source)
 
-- Стадия: 1
-- Модуль: INGEST
-- Сложность: medium
-- Зависит от: 003, 005
-- Блокирует: 008, 010
+- Stage: 1
+- Module: INGEST
+- Complexity: medium
+- Depends on: 003, 005
+- Blocks: 008, 010
 
-## Цель
+## Goal
 
-Из плотной правды извлечь **редкие** контуры (напр. только 10 м и 15 м, всё между —
-выбросить) — это часть разреженного ВХОДА пайплайна (BRIEF §4, sparse-source trick).
+Extract **sparse** contours from dense truth (e.g., only 10 m and 15 m, drop everything between) —
+this is part of sparse INPUT to pipeline (BRIEF §4, sparse-source trick).
 
-## Что сделать
+## What to do
 
-- Marching squares по truth-полю на заданных уровнях (10 м, 15 м).
-- Полилинии контуров → квантизация вершин на целочисленную сетку (модуль 003).
-- Сериализация контуров как immutable-оригиналов (флаг неизменяемости).
+- Marching squares over truth field at given levels (10 m, 15 m).
+- Contour polylines → quantize vertices to integer grid (module 003).
+- Serialize contours as immutable originals (immutability flag).
 
 ## Acceptance (DoD)
 
-- Извлекаются ровно заданные уровни; промежуточные отсутствуют.
-- Все вершины контуров лежат на целочисленной сетке; помечены immutable.
-- Детерминировано.
+- Exactly specified levels extracted; intermediate levels absent.
+- All contour vertices lie on integer grid; marked immutable.
+- Deterministic.
 
-## Публичные источники
+## Public sources
 
-Marching squares — классический публичный алгоритм; sparse-source trick — BRIEF §4.
+Marching squares — classic public algorithm; sparse-source trick — BRIEF §4.
 
-## Заметки clean-room
+## Clean-room notes
 
-Извлечение из truth — стандартный публичный приём; результат «бедного чарта» получаем
-независимо, строго по публичным источникам.
+Extraction from truth — standard public technique; "poor chart" result obtained
+independently, strictly from public sources.
 
 ---
 
-## Результат (выполнено 2026-06-19)
-- **Реализовано:** src/contour_extract.{h,cpp} — marching squares по `TruthField` на заданных уровнях; `Segment`/`Contour`; `extractLevel`, `extractContours`.
-- **Как работает:** на каждой ячейке считается case (4 угла ≥ level), по таблице `kEdgeTable` (16 случаев, сёдла разрешены фиксированно) эмитятся отрезки; кроссинги линейно интерполируются в мире и квантизуются на целочисленную сетку через `Quantizer` → immutable вершины чарта (sparse-source, BRIEF §4).
-- **Проверено:** tests/contour_test.cpp (3 теста: рампа → вертикаль x=L, уровень вне диапазона → пусто, запрошенные уровни). Все гейты зелёные, clang-tidy clean.
-- **С чем связана:** вход — truth (005); выход — контуры для сборки чарта (008), рендера (009), инвариант-теста (010).
-- **Диагностика:** отрезки не сшиты в полилинии (для гейта достаточно); сшивание — future при необходимости CDT-ограничений.
+## Result (completed 2026-06-19)
+- **Implemented:** src/contour_extract.{h,cpp} — marching squares over `TruthField` at specified levels; `Segment`/`Contour`; `extractLevel`, `extractContours`.
+- **How it works:** per cell, count case (4 corners ≥ level), emit segments by `kEdgeTable` (16 cases, saddles fixed); crossings linearly interpolated in world and quantized to integer grid via `Quantizer` → immutable chart vertices (sparse-source, BRIEF §4).
+- **Verified:** tests/contour_test.cpp (3 tests: ramp → vertical x=L, level out of range → empty, requested levels). All gates green, clang-tidy clean.
+- **Connects to:** input — truth (005); output — contours for chart assembly (008), rendering (009), invariant test (010).
+- **Diagnostics:** segments not stitched into polylines (sufficient for gate); stitching — future if CDT constraints needed.

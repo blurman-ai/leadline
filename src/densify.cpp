@@ -11,7 +11,7 @@ namespace leadline
 namespace
 {
 
-// Уникальные источник-уровни чарта, отсортированы по возрастанию.
+// Unique chart source levels, sorted in ascending order.
 std::vector<double> sourceLevels(const SparseChart &chart)
 {
   std::vector<double> src;
@@ -25,8 +25,8 @@ std::vector<double> sourceLevels(const SparseChart &chart)
   return src;
 }
 
-// Порядковый номер уровня в глобальной решётке шага interval от base. Решётка одна на весь
-// чарт -> кратность stride'у даёт согласованное прореживание между гранями (детерминизм).
+// Ordinal number of level in global grid with step interval from base. One grid per chart
+// -> stride divisibility gives consistent thinning across faces (determinism).
 int latticeIndex(double level, double base, double interval)
 {
   return static_cast<int>(std::lround((level - base) / interval));
@@ -54,7 +54,7 @@ std::vector<double> densifiedLevels(const SparseChart &chart, const DensifyParam
 
 int faceStride(const TinField &tin, int face, double scale, const DensifyParams &p)
 {
-  const double edgeM = faceMeanEdge(tin, face) / scale; // grid-единицы -> мировые метры
+  const double edgeM = faceMeanEdge(tin, face) / scale; // grid units -> world meters
   if (edgeM <= p.denseEdgeM)
   {
     return 1;

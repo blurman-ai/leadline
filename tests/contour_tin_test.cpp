@@ -24,7 +24,7 @@ using leadline::TinField;
 namespace
 {
 
-// Один треугольник с заданными угловыми глубинами: узлы (0,0),(100,0),(50,80) в порядке ввода.
+// Single triangle with specified corner depths: nodes (0,0),(100,0),(50,80) in input order.
 TinField triTin(double d0, double d1, double d2)
 {
   SparseChart c;
@@ -41,37 +41,37 @@ bool finiteSeg(const leadline::IsoSeg &s)
 
 } // namespace
 
-// Конкретный ручной кейс: глубины {10,20,10}, L=15 -> отрезок по серединам straddling-рёбер.
+// Specific manual case: depths {10,20,10}, L=15 -> segment along midpoints of straddling edges.
 LL_TEST(contour_single_triangle_midpoints)
 {
   const TinField tin = triTin(10.0, 20.0, 10.0);
   const IsoLevel lv = contourLevel(tin, 15.0);
   REQUIRE(lv.segs.size() == 1);
   const leadline::IsoSeg &s = lv.segs[0];
-  CHECK(s.ax == 50.0 && s.ay == 0.0);  // середина ребра (0,0)-(100,0): 10->20
-  CHECK(s.bx == 75.0 && s.by == 40.0); // середина ребра (100,0)-(50,80): 20->10
+  CHECK(s.ax == 50.0 && s.ay == 0.0);  // midpoint of edge (0,0)-(100,0): 10->20
+  CHECK(s.bx == 75.0 && s.by == 40.0); // midpoint of edge (100,0)-(50,80): 20->10
   CHECK(finiteSeg(s));
 }
 
-// Уровень вне диапазона глубин грани -> пусто.
+// Level outside depth range of face -> empty.
 LL_TEST(contour_no_crossing_outside_range)
 {
   const TinField tin = triTin(10.0, 20.0, 10.0);
-  CHECK(contourLevel(tin, 25.0).segs.empty()); // глубже всех углов
-  CHECK(contourLevel(tin, 5.0).segs.empty());  // мельче всех углов
+  CHECK(contourLevel(tin, 25.0).segs.empty()); // deeper than all corners
+  CHECK(contourLevel(tin, 5.0).segs.empty());  // shallower than all corners
 }
 
-// Уровень ровно на единственной "верхней" вершине -> нулевой отрезок отброшен (0 сегментов).
+// Level exactly at sole "upper" vertex -> zero-length segment dropped (0 segments).
 LL_TEST(contour_vertex_on_level_drops_zero_length)
 {
-  const TinField tin = triTin(15.0, 10.0, 10.0); // вершина 0 == L, остальные ниже
+  const TinField tin = triTin(15.0, 10.0, 10.0); // vertex 0 == L, rest below
   CHECK(contourLevel(tin, 15.0).segs.empty());
 }
 
-// Уровень на вершине, но изолиния реальна (вершина-конец отрезка) -> один валидный сегмент.
+// Level at vertex, but isolevel is real (vertex at segment endpoint) -> one valid segment.
 LL_TEST(contour_vertex_on_level_valid_segment)
 {
-  const TinField tin = triTin(10.0, 20.0, 15.0); // вершина 2 == L, между ниже и выше
+  const TinField tin = triTin(10.0, 20.0, 15.0); // vertex 2 == L, between shallower and deeper
   const IsoLevel lv = contourLevel(tin, 15.0);
   REQUIRE(lv.segs.size() == 1);
   CHECK(finiteSeg(lv.segs[0]));

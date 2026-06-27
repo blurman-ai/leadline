@@ -1,42 +1,42 @@
 # 002 — CMake + build/test skeleton
 
-- Стадия: 0 (foundation)
-- Модуль: BUILD
-- Сложность: quick_win
-- Зависит от: —
-- Блокирует: 003, 004, 005, 006, 007, 008, 010
+- Stage: 0 (foundation)
+- Module: BUILD
+- Complexity: quick_win
+- Depends on: —
+- Blocks: 003, 004, 005, 006, 007, 008, 010
 
-## Цель
+## Goal
 
-Минимальная сборка C++20 на CMake (Ninja) с зелёным `ctest`, чтобы дальнейшие модули
-и их тесты подключались одной строкой.
+Minimal C++20 build on CMake (Ninja) with green `ctest`, so subsequent modules
+and their tests can be linked with one line.
 
-## Что сделать
+## What to do
 
-- `CMakeLists.txt`: C++20, варнинги (`-Wall -Wextra`), цель Debug по умолчанию.
-- Каркас: `src/` (библиотека `leadline_core` + бинарь), `tests/` на выбранном
-  фреймворке (Catch2 v3 через FetchContent — записать в THIRD_PARTY).
-- Один тривиальный тест (`2+2`) — зелёный, чтобы проверить связку `ctest`.
-- Обновить раздел команд в CLAUDE.md, если фактические команды отличаются от ожидаемых.
+- `CMakeLists.txt`: C++20, warnings (`-Wall -Wextra`), Debug target by default.
+- Skeleton: `src/` (library `leadline_core` + binary), `tests/` using chosen
+  framework (Catch2 v3 via FetchContent — record in THIRD_PARTY).
+- One trivial test (`2+2`) — green, to verify `ctest` wiring.
+- Update command section in CLAUDE.md if actual commands differ from expected.
 
 ## Acceptance (DoD)
 
-- `cmake -B build/debug -S . -G Ninja -DCMAKE_BUILD_TYPE=Debug && cmake --build build/debug` — успех.
+- `cmake -B build/debug -S . -G Ninja -DCMAKE_BUILD_TYPE=Debug && cmake --build build/debug` — success.
 - `cd build/debug && ctest --output-on-failure` — 1/1 passed.
-- Бинарь запускается (`--version` или аналог).
+- Binary runs (`--version` or similar).
 
-## Публичные источники
+## Public sources
 
-— (инфраструктура).
+— (infrastructure).
 
-## Заметки clean-room
+## Clean-room notes
 
-Только стандартные инструменты; зависимости — пермиссивные, без CGAL (CLAUDE.md §4).
+Standard tools only; dependencies — permissive, no CGAL (CLAUDE.md §4).
 
 ---
 
-## Результат (выполнено 2026-06-19)
-- **Реализовано:** CMakeLists.txt (C++20→c++2a, Ninja, Debug по умолч., `-Wall -Wextra`, `compile_commands.json`), бинарь `leadline`, lib `leadline_core`, тест-таргет `leadline_tests` со своим харнесом.
-- **Как работает:** единый root CMakeLists; новый тест = файл в `tests/` + строка в `add_executable`.
-- **Проверено:** build зелёный; `ctest` 1/1; `leadline --version`/`--help`; unknown → exit 2.
-- **Диагностика:** `ctest --test-dir` требует CMake ≥3.20 — на Astra (3.18) запуск из `build/debug`.
+## Result (completed 2026-06-19)
+- **Implemented:** CMakeLists.txt (C++20→c++2a, Ninja, Debug by default, `-Wall -Wextra`, `compile_commands.json`), binary `leadline`, lib `leadline_core`, test target `leadline_tests` with custom harness.
+- **How it works:** single root CMakeLists; new test = file in `tests/` + line in `add_executable`.
+- **Verified:** build green; `ctest` 1/1; `leadline --version`/`--help`; unknown → exit 2.
+- **Diagnostics:** `ctest --test-dir` requires CMake ≥3.20 — on Astra (3.18) run from `build/debug`.

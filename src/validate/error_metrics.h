@@ -36,8 +36,8 @@ struct RegionReport
   double reductionPct = 0.0; // (rmse_naive − rmse_geomorph)/rmse_naive · 100
 };
 
-// Вход валидации (ссылки — переживают вызов). Маска регионов берётся из SeabedParams ТОЛЬКО на
-// этой, truth-стороне; в geomorph/ и interpolate/ она недостижима (правда не становится входом).
+// Validation input (refs outlive call). Region mask taken from SeabedParams ONLY on
+// this truth side; unreachable in geomorph/ and interpolate/ (truth is not input).
 struct ValidationInput
 {
   const TinField &tin;
@@ -46,22 +46,22 @@ struct ValidationInput
   const TruthField &truth;
   const Quantizer &quant;
   const SeabedParams &params;
-  // Прорежает выборку узлов правды (детерминированный страйд); 1 = все узлы. Влияет только на
-  // плотность сэмплирования метрик, не на знак/детерминизм. Для дешёвых finiteness/детерминизм-проверок.
+  // Decimates truth node sampling (deterministic stride); 1 = all nodes. Affects only
+  // metric sampling density, not sign/determinism. For cheap finiteness/determinism checks.
   int sampleStride = 1;
 };
 
-// Регион точки мира по аналитическим параметрам дна (truth-side).
+// World point region by analytical seabed parameters (truth-side).
 [[nodiscard]] Region regionOf(const SeabedParams &p, double wx, double wy);
 
-// Сэмплировать наив (P1) и геоморф (aniso) в каждом узле правды внутри оболочки; ошибки vs truth
-// накопить по регионам -> RMSE/meanAbs/maxAbs + reductionPct. Детерминировано.
+// Sample naive (P1) and geomorph (aniso) at each truth node inside hull; accumulate
+// errors vs. truth by region -> RMSE/meanAbs/maxAbs + reductionPct. Deterministic.
 [[nodiscard]] std::vector<RegionReport> regionReports(const ValidationInput &in);
 
-// Одна held-out точка кросс-валидации на РЕАЛЬНОМ чарте: исключённый из входа соундинг как
-// независимая правда + значения наив(P1) и геоморф(Stage-4) поверхностей в той же точке.
-// Truth-сторона (SeabedParams/регионы) недоступна на реальной карте, поэтому правда — сам
-// исключённый соундинг, а сравнение чисто по-точечное.
+// One held-out cross-validation point on REAL chart: sounding excluded from input as
+// independent truth + values of naive (P1) and geomorph (Stage-4) surfaces at same point.
+// Truth-side (SeabedParams/regions) unavailable on real chart, so truth is the excluded
+// sounding itself, comparison is point-by-point only.
 struct HeldOutSample
 {
   double truth = 0.0;
@@ -69,7 +69,7 @@ struct HeldOutSample
   double geomorph = 0.0;
 };
 
-// Сводка кросс-валидации: RMSE/meanAbs/maxAbs наив vs геоморф + reductionPct по held-out точкам.
+// Cross-validation summary: RMSE/meanAbs/maxAbs naive vs. geomorph + reductionPct over held-out points.
 struct HeldOutReport
 {
   ErrorStats naive;
@@ -77,8 +77,8 @@ struct HeldOutReport
   double reductionPct = 0.0;
 };
 
-// Свести held-out точки в RMSE наив/геоморф + reductionPct. Чистая метрика над уже
-// насэмплированными значениями (логика сэмплинга/локализации — на стороне инструмента).
+// Reduce held-out points to RMSE naive/geomorph + reductionPct. Pure metric over already
+// sampled values (sampling/localization logic on tool side).
 [[nodiscard]] HeldOutReport heldOutReport(const std::vector<HeldOutSample> &samples);
 
 } // namespace leadline

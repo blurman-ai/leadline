@@ -9,33 +9,33 @@
 namespace leadline
 {
 
-// Плоская грань = три вершины с РАВНОЙ глубиной (один контур / один уровень). Сравнение целое
-// по depth-индексам (НЕ epsilon). Такая грань не несёт сечения — рисует ложную террасу/плато и
-// тупик стока (Ware 1998). depth выровнен с tin.ct.mesh.vertices по индексам.
+// Flat face = three vertices with EQUAL depth (one contour / one level). Integer comparison by
+// depth-indices (NOT epsilon). Such a face carries no cross-section — draws false terrace/plateau and
+// drainage dead-end (Ware 1998). depth aligned with tin.ct.mesh.vertices by indices.
 [[nodiscard]] bool isFlatFace(const TinField &tin, int face);
 
-// Число плоских граней в TIN. Для замера до/после коррекции.
+// Count of flat faces in TIN. For measuring before/after correction.
 [[nodiscard]] int flatFaceCount(const TinField &tin);
 
-// Результат коррекции: исправленный TIN + сводка. Вершины (оригиналы) НЕ двигаются — меняется
-// только диагональ пары граней (топология), depth по индексам тот же.
+// Correction result: fixed TIN + summary. Vertices (originals) do NOT move — only the diagonal
+// of the face pair changes (topology), depth by indices stays the same.
 struct FlatCorrectResult
 {
   TinField tin;
   int flatBefore = 0;
   int flatAfter = 0;
-  int flips = 0; // сколько диагоналей перевёрнуто
+  int flips = 0; // number of diagonals flipped
 };
 
-// Коррекция плоских граней edge-swap по Ware 1998 (формула, не код). Для каждой плоской грани,
-// делящей СВОБОДНОЕ (не constrained, не wall) ребро с НЕ-плоским соседом, переворачиваем общую
-// диагональ четырёхугольника, ЕСЛИ swap: (1) геометрически валиден — четырёхугольник строго
-// выпуклый (точный orient2d, predicates.h); (2) убирает плоскую грань — обе новые грани не плоские.
-// Критерий swap — НЕ Делоне: CDT уже Делоне-валиден, поэтому Делоне-flip (inCircle) не сработал бы
-// ни разу; Ware осознанно отступает от Делоне (data-dependent triangulation), чтобы убрать ложную
-// террасу. Constrained/wall-рёбра immutable — НЕ флипаются. Замкнутые плоские «карманы» (нет
-// свободного ребра к другому уровню) НЕ трогаем — это §9/задача 040 (Steiner), здесь честный
-// остаток. Детерминирован: обход по индексам граней/полурёбер, фикс tie-break (меньший индекс).
+// Flat face correction by edge-swap per Ware 1998 (formula, not code). For each flat face sharing
+// a FREE (not constrained, not wall) edge with a NON-flat neighbor, flip the shared diagonal of the
+// quadrilateral IF swap: (1) geometrically valid — quadrilateral strictly convex (exact orient2d,
+// predicates.h); (2) removes the flat face — both new faces are non-flat. Swap criterion is NOT Delaunay:
+// CDT is already Delaunay-valid, so Delaunay-flip (inCircle) would never fire; Ware intentionally deviates
+// from Delaunay (data-dependent triangulation) to remove false terraces. Constrained/wall edges are
+// immutable — NOT flipped. Closed flat "pockets" (no free edge to another level) are left untouched —
+// that is §9/task 040 (Steiner); here the honest remainder. Deterministic: traversal by face/half-edge
+// indices, fixed tie-break (smaller index).
 [[nodiscard]] FlatCorrectResult correctFlatFaces(const TinField &tin);
 
 } // namespace leadline

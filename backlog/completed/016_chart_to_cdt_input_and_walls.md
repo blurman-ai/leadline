@@ -1,52 +1,52 @@
-# 016 — Вход CDT из чарта + стены как break-edges
+# 016 — CDT input from chart + walls as break-edges
 
-- Стадия: 2
-- Модуль: CDT / WALLS
-- Сложность: medium
-- Зависит от: 015
-- Блокирует: 017, 018, 019
+- Stage: 2
+- Module: CDT / WALLS
+- Complexity: medium
+- Depends on: 015
+- Blocks: 017, 018, 019
 
-## Цель
+## Goal
 
-Превратить `SparseChart` в вход constrained-триангуляции: узлы = соундинги **+ вершины
-контуров** (дедуп по совпадающим координатам — оригиналы не дублируем), ограничения =
-сегменты полилиний контуров и стен. Стены помечаются как `wall` — это break-edges,
-через которые на Стадии 3+ нельзя интерполировать и через которые DCEL рвёт смежность.
+Convert `SparseChart` to constrained-triangulation input: nodes = soundings **+ contour
+vertices** (deduplicate by coincident coordinates — don't duplicate originals), constraints =
+polyline segment pairs for contours and walls. Walls marked as `wall` — break-edges
+through which Stage 3+ cannot interpolate and through which DCEL breaks adjacency.
 
-## Что сделать
+## What to do
 
-- Сбор узлов: соундинги + все вершины контуров; индекс совпадающих координат → один узел
-  (immutable; точные целочисленные координаты, сравнение точное).
-- Ограничения: последовательные пары вершин каждого контура → `ConstraintSegment`;
-  каждая стена (`Wall.line`) → цепочка ограничений с флагом `wall`.
-- z-дубликат вершин стены (top/bottom) — **отложить на Стадию 3/4** (там интерполяция);
-  на Стадии 2 стена — геометрический constrained break-edge.
+- Collect nodes: soundings + all contour vertices; index coincident coordinates → one
+  node (immutable; exact integer coordinates, comparison exact).
+- Constraints: consecutive vertex pairs from each contour → `ConstraintSegment`;
+  each wall (`Wall.line`) → chain of constraints with `wall` flag.
+- z-duplicate wall vertices (top/bottom) — **defer to Stage 3/4** (for interpolation);
+  on Stage 2 wall is geometric constrained break-edge.
 
 ## Acceptance (DoD)
 
-- Каждая вершина контура и каждый соундинг присутствует в выходном TIN ровно один раз.
-- Каждый сегмент контура и каждое звено стены — ребро TIN (через инвариант 015).
-- Стенные рёбра помечены `wall` отдельно от обычных constrained.
+- Each contour vertex and each sounding appears in output TIN exactly once.
+- Each contour segment and each wall link is a TIN edge (via invariant 015).
+- Wall edges marked `wall` separately from ordinary constrained.
 
-## Публичные источники
+## Public sources
 
-— (сборка входа; алгоритмика — в 015).
+— (assembly of input; algorithms — in 015).
 
-## Заметки clean-room
+## Clean-room notes
 
-Чистая трансформация публичного S-57-чарта во вход; без заимствований.
+Pure transformation of public S-57 chart to input; no borrowing.
 
 ---
 
-## Результат (выполнено 2026-06-20)
-- **Реализовано:** `cdt_input.{h,cpp}` — `cdtInputFromChart(chart)` → `CdtInput{nodes, depth, constraints}`.
-- **Как работает:** соундинги и концы каждого сегмента контура добавляются как узлы с дедупом по
-  точной целочисленной координате (общие концы соседних сегментов склеиваются в один узел);
-  сегмент контура → `ConstraintSegment{…, wall=false}`, звено стены → `wall=true`. Глубина узла =
-  значение соундинга / уровень контура / 0 у стены (z-дубль top/bottom отложен на Стадию 3).
-  Вырожденные (нулевой длины) сегменты пропускаются.
-- **Проверено:** `tests/cdt_input_test.cpp` — дедуп общей вершины контура, флаг wall, перенос глубины.
-- **Чем управляется:** структура входного `SparseChart`; параметров нет.
-- **С чем связана:** вход для [015](015_cdt_constrained_edges.md); источник чарта — `chart`/ingest.
-- **Диагностика:** на маленьком чарте число узлов = уникальные координаты; число ограничений =
-  сегменты контуров + звенья стен.
+## Result (completed 2026-06-20)
+- **Implemented:** `cdt_input.{h,cpp}` — `cdtInputFromChart(chart)` → `CdtInput{nodes, depth, constraints}`.
+- **How it works:** soundings and endpoints of each contour segment added as nodes with dedup by
+  exact integer coordinate (common endpoints of adjacent segments merge into one node);
+  contour segment → `ConstraintSegment{…, wall=false}`, wall link → `wall=true`. Node depth =
+  sounding value / contour level / 0 at wall (z-duplicate top/bottom deferred to Stage 3).
+  Degenerate (zero-length) segments skipped.
+- **Verified:** `tests/cdt_input_test.cpp` — dedup common contour vertex, wall flag, depth transfer.
+- **Controlled by:** structure of input `SparseChart`; no params.
+- **Linked to:** input for [015](015_cdt_constrained_edges.md); chart source — `chart`/ingest.
+- **Diagnostics:** on small chart nodes count = unique coordinates; constraints count =
+  contour segments + wall links.

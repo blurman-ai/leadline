@@ -23,25 +23,25 @@ Steps:
 4. Read the matched file.
 
 5. **If file was found in `backlog/completed/`**:
-   - Treat as read-only documentation. Tell the user: «Задача завершена (`backlog/completed/`), показываю как справку».
-   - Summarize sections **Цель**, **Как работает**, **Ключевые решения**, **Изменённые файлы**, **Гейт** and stop. Do not propose continuation unless the user asks.
-   - Exception: if the user explicitly says «переоткрыть» / «вернуть в wip», move the file to `backlog/wip/`, set `**Статус:** wip` and `**Дата старта:** <today>`.
+   - Treat as read-only documentation. Tell the user: "Task completed (`backlog/completed/`), showing as reference".
+   - Summarize sections **Goal**, **How it works**, **Key decisions**, **Changed files**, **Gate** and stop. Do not propose continuation unless the user asks.
+   - Exception: if the user explicitly says "reopen" / "return to wip", move the file to `backlog/wip/`, set `**Status:** wip` and `**Start Date:** <today>`.
 
 6. **If file is in `backlog/new/`**:
-   - Ask the user: «Перевести в wip и стартовать?» — if yes, `git mv` to `backlog/wip/` and add `**Дата старта:** <today>`, set status to `wip`.
+   - Ask the user: "Move to wip and start?" — if yes, `git mv` to `backlog/wip/` and add `**Start Date:** <today>`, set status to `wip`.
    - If no, treat as read-only briefing.
 
 7. Extract and display key context from the local file:
-   - Заголовок (первая строка `# ...`) + путь к файлу.
-   - **Цель** (зачем задача).
-   - **Стадия** и **Модуль**.
-   - **Сделано** (текущий статус).
-   - **В работе** / **Следующие шаги**.
-   - **Ключевые решения**.
-   - **Изменённые файлы** (с SHA коммитов, если есть).
-   - **Зависит от / Блокирует / Related** — если есть, прорезолвить ID в имена соседних задач.
+   - Title (first line `# ...`) + path to file.
+   - **Goal** (purpose of task).
+   - **Stage** and **Module**.
+   - **Done** (current status).
+   - **In progress** / **Next steps**.
+   - **Key decisions**.
+   - **Changed files** (with commit SHAs if available).
+   - **Depends on / Blocks / Related** — if present, resolve IDs to neighboring task names.
 
-8. Resume work based on **В работе** / **Следующие шаги**.
+8. Resume work based on **In progress** / **Next steps**.
 
 9. Update progress via `/checkpoint` as you go.
 
@@ -50,14 +50,14 @@ Example:
 /issue 3
 → Found: backlog/wip/003_blk_cdt_foundation.md
 → Status: wip (started 2026-06-15)
-→ Цель: реализовать ядро CDT на constrained half-edge
-→ Стадия: 2 (CDT)
-→ Модуль: CDT
-→ Сделано:
+→ Goal: implement CDT core on constrained half-edge
+→ Stage: 2 (CDT)
+→ Module: CDT
+→ Done:
   - DCEL skeleton (commit a1b2c3d)
   - Edge insertion algorithm (commit e4f5g6h)
-→ Следующие шаги:
-  1. Подключить constrain-edges (стены, контуры)
-  2. Покрыть фикстурой fixtures/cdt/constrained_edges/
+→ Next steps:
+  1. Wire in constrain-edges (walls, contours)
+  2. Cover with fixture fixtures/cdt/constrained_edges/
 → Continuing from step 1…
 ```

@@ -25,8 +25,8 @@ struct Mesh
   Quantizer quant;
 };
 
-// Плотная стена вдоль x=wallX внутри диапазона y шага: даёт узлы-стены в ЧИСТОЙ середине разрыва
-// (buildWall — один длинный сегмент, только 2 концевых узла на границах шага, разрыв там смазан).
+// Dense wall along x=wallX within step y range: yields wall nodes in PURE discontinuity middle
+// (buildWall — one long segment, only 2 end nodes at step boundaries, discontinuity blurred there).
 Wall denseWall(const SeabedParams &p, const Quantizer &q, int n)
 {
   Wall w;
@@ -38,8 +38,8 @@ Wall denseWall(const SeabedParams &p, const Quantizer &q, int n)
   return w;
 }
 
-// Аналитическое дно с (опц.) стеной-причалом: x>=wallX мельче на wallStep -> запад глубокий (вода),
-// восток мелкий (тыл). withWall=false убирает стену совсем (проверка «нет стен -> нет z-дубля»).
+// Analytic seabed with (opt.) quay wall: x>=wallX shallower by wallStep -> west deep (water),
+// east shallow (land). withWall=false removes wall entirely (check "no walls -> no z-doubling").
 Mesh analyticMesh(bool withWall)
 {
   const SeabedParams p;
@@ -61,8 +61,8 @@ Mesh analyticMesh(bool withWall)
   return Mesh{std::move(tin), std::move(d), quant};
 }
 
-// Берег-у-суши (107): соундинги ТОЛЬКО западнее стены x=wallX; восток (суша) без узлов. Сухой бок
-// должен сесть на датум 0, а не фолбэкнуть на наив. Стена вдоль x=wallX, y по диапазону.
+// Coastline-at-shore (107): soundings ONLY west of wall x=wallX; east (land) without nodes. Dry side
+// must sit on zero datum, not fallback to naive. Wall along x=wallX, y over range.
 Mesh oneSidedWallMesh()
 {
   const Quantizer quant(1000.0, 0.0, 0.0);
@@ -90,19 +90,19 @@ Mesh oneSidedWallMesh()
 
 } // namespace
 
-// Стена = vertical fault: у её узлов водная (глубокая) сторона и тыл (мелкая) несут РАЗНЫЕ z, и
-// детектор разносит соседей по сторонам так, что глубже = water. На аналитической стене скачок ~7 м.
+// Wall = vertical fault: its nodes' water (deep) side and back (shallow) side carry DIFFERENT z, and
+// detector separates neighbors by side so deeper = water. Jump ~7 m on analytic wall.
 LL_TEST(wall_zdouble_sides_split_by_depth)
 {
   const Mesh m = analyticMesh(true);
   const std::vector<WallSideDepth> sd = wallSideDepths(m.dcel, m.tin);
-  REQUIRE(!sd.empty()); // стена есть -> есть узлы-стены
+  REQUIRE(!sd.empty()); // wall exists -> wall nodes exist
   int resolved = 0;
   int realFault = 0;
   double maxJump = 0.0;
   for (const WallSideDepth &w : sd)
   {
-    CHECK(w.water >= w.back); // вода — глубокая сторона по построению
+    CHECK(w.water >= w.back); // water — deep side by construction
     if (w.resolved)
     {
       ++resolved;
@@ -117,12 +117,12 @@ LL_TEST(wall_zdouble_sides_split_by_depth)
   std::fprintf(stderr, "  wall z-double: nodes=%zu resolved=%d realFault(>3m)=%d maxJump=%.2f\n", sd.size(), resolved,
                realFault, maxJump);
   CHECK(resolved > 0);
-  CHECK(realFault > 0); // где-то на стене виден настоящий разрыв ~wallStep
-  CHECK(maxJump > 4.0); // ~7 м минус локальный градиент
+  CHECK(realFault > 0); // real discontinuity ~wallStep visible somewhere on wall
+  CHECK(maxJump > 4.0); // ~7 m minus local gradient
 }
 
-// Берег-у-суши (107): данные только западнее стены -> сухой (восточный) бок садится на датум 0,
-// узел РЕШЁН (не фолбэк на наив), и разрыв вода(12-14)->0 образуется. До 107 такой узел был resolved=false.
+// Coastline-at-shore (107): data only west of wall -> dry (east) side sits on zero datum,
+// node RESOLVED (not naive fallback), discontinuity water(12-14)->0 forms. Before 107 such node was resolved=false.
 LL_TEST(wall_zdouble_coastline_drops_to_zero_datum)
 {
   const Mesh m = oneSidedWallMesh();
@@ -140,25 +140,25 @@ LL_TEST(wall_zdouble_coastline_drops_to_zero_datum)
   }
   std::fprintf(stderr, "  coastline->0: nodes=%zu resolvedToZero=%d maxJump=%.2f\n", sd.size(), resolvedToZero,
                maxJump);
-  CHECK(resolvedToZero > 0); // берег решён через датум, не наив
-  CHECK(maxJump > 10.0);     // обрыв ~12-14 м (вода) до нуля (суша)
+  CHECK(resolvedToZero > 0); // coastline resolved via zero datum, not naive
+  CHECK(maxJump > 10.0);     // cliff ~12-14 m (water) to zero (land)
 }
 
-// Нет стен -> нет узлов-стены -> z-дубля нет (поверхность остаётся наивом). Фолбэк-инвариант.
+// No walls -> no wall nodes -> no z-doubling (surface remains naive). Fallback-invariant.
 LL_TEST(wall_zdouble_no_walls_no_doubling)
 {
   const Mesh m = analyticMesh(false);
   CHECK(wallSideDepths(m.dcel, m.tin).empty());
 }
 
-// Шаг 2: поверхность ДЕРЖИТ глубину до стены и рвётся поперёк. Сторона-зависимая P1-оценка поперёк
-// стены даёт скачок ~wallStep (вода глубже тыла), много больше, чем смазанный наив (одно-z у стены).
+// Step 2: surface HOLDS depth to wall and breaks across. Side-dependent P1-estimate across
+// wall gives jump ~wallStep (water deeper than back), much more than blurred naive (single-z at wall).
 LL_TEST(wall_zdouble_holds_depth_to_wall)
 {
   const SeabedParams p;
   const Mesh m = analyticMesh(true);
   const WallField wf = buildWallField(m.dcel, m.tin);
-  const double y = 0.5 * (p.wallY0 + p.wallY1); // середина стены — чистый разрыв
+  const double y = 0.5 * (p.wallY0 + p.wallY1); // wall middle — pure discontinuity
   const Point qW = m.quant.toGrid(p.wallX - 2.0, y);
   const Point qE = m.quant.toGrid(p.wallX + 2.0, y);
   const int fW = locateFace(m.dcel, qW, 0);
@@ -167,11 +167,11 @@ LL_TEST(wall_zdouble_holds_depth_to_wall)
   const double wallJump = wallBaryDepth(m.tin, wf, fW, qW) - wallBaryDepth(m.tin, wf, fE, qE);
   const double naiveJump = baryDepth(m.tin, fW, qW) - baryDepth(m.tin, fE, qE);
   std::fprintf(stderr, "  hold-to-wall: wallJump=%.2f naiveJump=%.2f\n", wallJump, naiveJump);
-  CHECK(wallJump > 4.0);             // вода держит глубину до стены (~wallStep)
-  CHECK(wallJump > naiveJump + 1.0); // z-дубль резче наива (не течёт через стену)
+  CHECK(wallJump > 4.0);             // water holds depth to wall (~wallStep)
+  CHECK(wallJump > naiveJump + 1.0); // z-doubling sharper than naive (doesn't flow across wall)
 }
 
-// Originals-exact: в НЕ-стенных углах любой грани оценка == исходная глубина узла (соундинги целы).
+// Originals-exact: at NON-wall corners of any face estimate == original node depth (soundings intact).
 LL_TEST(wall_zdouble_originals_exact)
 {
   const Mesh m = analyticMesh(true);
@@ -183,7 +183,7 @@ LL_TEST(wall_zdouble_originals_exact)
     {
       if (wf.ref[static_cast<std::size_t>(corner)] >= 0)
       {
-        continue; // узел-стена — подставляется, не original
+        continue; // wall node — substituted, not original
       }
       const double z = wallBaryDepth(m.tin, wf, f, m.tin.ct.mesh.vertices[static_cast<std::size_t>(corner)]);
       CHECK(std::fabs(z - m.tin.depth[static_cast<std::size_t>(corner)]) < 1e-6);
@@ -191,7 +191,7 @@ LL_TEST(wall_zdouble_originals_exact)
   }
 }
 
-// Детерминизм: один вход -> один результат (тот же размер, те же значения).
+// Determinism: one input -> one result (same size, same values).
 LL_TEST(wall_zdouble_is_deterministic)
 {
   const Mesh m = analyticMesh(true);

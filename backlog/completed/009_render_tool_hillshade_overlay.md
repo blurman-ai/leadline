@@ -1,42 +1,42 @@
-# 009 — Render-инструмент: хиллшейд правды + оверлей входа
+# 009 — Render tool: hillshade of truth + input overlay
 
-- Стадия: 1
-- Модуль: TOOLS
-- Сложность: medium
-- Зависит от: 005, 008
-- Блокирует: 010
+- Stage: 1
+- Module: TOOLS
+- Complexity: medium
+- Depends on: 005, 008
+- Blocks: 010
 
-## Цель
+## Goal
 
-Дать средство визуализации гейтов: хиллшейд скрытой truth + наложенный разреженный вход
-(контуры + соундинги + DEPARE + стена). Python, **только графика** (CLAUDE.md: логика в C++).
+Provide gate visualization tool: hillshade of hidden truth + overlaid sparse input
+(contours + soundings + DEPARE + wall). Python, **graphics only** (CLAUDE.md: logic in C++).
 
-## Что сделать
+## What to do
 
-- Скрипт в `tools/`: читает экспорт truth (модуль 005) и сериализованный вход (006–008),
-  ничего не вычисляет про геометрию — только рисует.
-- Хиллшейд из truth-поля; поверх — контуры, точки соундингов, заливка/контур DEPARE,
-  выделенная wall-линия.
-- Вывод PNG в `gates/`.
+- Script in `tools/`: reads truth export (module 005) and serialized input (006–008),
+  computes nothing geometric — graphics only.
+- Hillshade from truth field; overlay — contours, sounding points, DEPARE fill/boundary,
+  highlighted wall-line.
+- Output PNG to `gates/`.
 
 ## Acceptance (DoD)
 
-- Запуск из чистого экспорта даёт PNG без ручной правки.
-- Скрипт не содержит геометрической логики (slope/contour/quantize) — только I/O + отрисовка.
-- Параметры детерминированы.
+- Running from clean export produces PNG without manual editing.
+- Script contains no geometric logic (slope/contour/quantize) — I/O + rendering only.
+- Parameters deterministic.
 
-## Публичные источники
+## Public sources
 
-Хиллшейд — стандартная визуализация рельефа (публичная).
+Hillshade — standard terrain visualization (public).
 
-## Заметки clean-room
+## Clean-room notes
 
-Скрипт только рисует экспортированные данные.
+Script only renders exported data.
 
 ---
 
-## Результат (выполнено 2026-06-19)
-- **Реализовано:** tools/render_stage1.py (Python, ТОЛЬКО графика), команда `leadline stage1 <outdir>` (пишет truth.grid + sparse.chart), self-describing чарт (`META scale origin`), accessors `Quantizer::originX/Y`.
-- **Как работает:** рендер читает truth + chart, рисует хиллшейд (matplotlib `LightSource`) и поверх — изобаты (по уровню), DEPARE 10–20 (красный пунктир), соундинги с числами, стену; grid→world по `META`. Никакой геометрии в Python.
-- **Проверено:** PNG генерится из чистого экспорта одной командой; eyeball-проверка — читается как бедный чарт над truth (канал/банка/склон/стена видны, соундинги правдоподобны). Все C++-гейты зелёные.
-- **С чем связана:** вход — `stage1` экспорт (005+008); выход — гейт Стадии 1 (010).
+## Result (completed 2026-06-19)
+- **Implemented:** tools/render_stage1.py (Python, graphics ONLY), command `leadline stage1 <outdir>` (writes truth.grid + sparse.chart), self-describing chart (`META scale origin`), accessors `Quantizer::originX/Y`.
+- **How it works:** render reads truth + chart, draws hillshade (matplotlib `LightSource`) with overlay — isobaths (by level), DEPARE 10–20 (red dashed), soundings with numbers, wall; grid→world via `META`. No geometry in Python.
+- **Verified:** PNG generated from clean export with one command; eyeball check — reads as poor chart over truth (channel/bank/slope/wall visible, soundings plausible). All C++ gates green.
+- **Connects to:** input — `stage1` export (005+008); output — Stage 1 gate (010).

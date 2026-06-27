@@ -8,21 +8,21 @@
 namespace leadline
 {
 
-// Знаковая plan-кривизна поверхности в точке q (грань face её содержит). Локальный квадратичный
-// фит по k-ring (изотропные веса) -> вторые производные -> kc. ЗНАК различает то, что structure
-// tensor путает (g·gᵀ знак теряет): kc<0 КАНАЛ (глубже в центре коридора), kc>0 ГРЕБЕНЬ/банка
-// (мельче), |kc|→0 транзитный склон (ничего не достраивать). Плоская грань / нет градиента -> 0.
-// Источник: Peckham 2011, Mitasova-Hofierka 1993 (DECISIONS, досье).
+// Signed plan-curvature of surface at point q (face contains it). Local quadratic fit over k-ring
+// (isotropic weights) → second derivatives → kc. SIGN distinguishes what structure tensor confuses
+// (g·gᵀ loses sign): kc<0 CHANNEL (deeper in corridor center), kc>0 RIDGE/bank (shallower), |kc|→0
+// transient slope (no synthesis). Flat face / no gradient → 0. Source: Peckham 2011,
+// Mitasova-Hofierka 1993 (DECISIONS, case file).
 [[nodiscard]] double planCurvatureAt(const TinField &tin, const Dcel &dcel, const AnisoField &af, int face, Point q);
 
-// Мульти-масштабная нечёткая принадлежность точки к «банке/гребню» (выпуклый peak/ridge), ∈[0,1].
-// Single-scale plan-curvature НЕ локализует банку: сильная kc рассыпана по плечам канала/меандра
-// (JOURNEY 29, тест bank_membership_singlescale_does_not_localize). Реальный пик выпукл на ДИАПАЗОНЕ
-// масштабов сглаживания, шум/плечо — лишь на одном. Считаем знак plan-curvature на нескольких
-// радиусах k-ring (1..kMax) с пропорционально растущим масштабом гауссовых весов и агрегируем долю
-// масштабов с kc>0 в fuzzy-членство. Источники: Wood 1996 (морфометрия peak/pit/… по квадрике);
-// Fisher, Wood & Cheng 2004 «Where is Helvellyn?» (суммирование булевых принадлежностей по масштабам
-// в fuzzy peak-membership); Lecours et al. 2016 (мульти-масштаб для морской геоморфометрии). DECISIONS.
+// Multi-scale fuzzy membership of point to "bank/ridge" (convex peak/ridge), ∈[0,1].
+// Single-scale plan-curvature does NOT localize bank: strong kc scattered over channel/meander shoulders
+// (JOURNEY 29, test bank_membership_singlescale_does_not_localize). Real peak is convex over RANGE
+// of smoothing scales, noise/shoulder only at one. Compute signed plan-curvature at several k-ring
+// radii (1..kMax) with proportionally growing Gaussian weight scale and aggregate fraction of scales
+// with kc>0 as fuzzy membership. Sources: Wood 1996 (morphometry of peak/pit/… by quadric);
+// Fisher, Wood & Cheng 2004 "Where is Helvellyn?" (summing boolean memberships across scales into
+// fuzzy peak-membership); Lecours et al. 2016 (multi-scale for marine geomorphometry). DECISIONS.
 [[nodiscard]] double bankMembershipAt(const TinField &tin, const Dcel &dcel, const AnisoField &af, int face, Point q);
 
 } // namespace leadline

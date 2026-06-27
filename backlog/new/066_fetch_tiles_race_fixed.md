@@ -1,26 +1,26 @@
-# 066 — FIXED: гонка индексов в fetch_tiles.py давала дубли тайлов
+# 066 — FIXED: race condition in fetch_tiles.py index naming produced duplicate tiles
 
-- Тип: bug (лёгкий) — **уже исправлено и закоммичено**
-- Открыто/закрыто: ночной аудит (2026-06-22, JOURNEY 31)
-- Файл: `tools/fetch_tiles.py`
+- Type: bug (lightweight) — **already fixed and committed**
+- Status: night audit (2026-06-22, JOURNEY 31)
+- File: `tools/fetch_tiles.py`
 
-## Симптом
+## Symptom
 
-Первый прогон загрузки дал 100 файлов, но только **66 уникальных** по содержимому (md5): одна локация
-записана в 4 разных индекса (`tile_000/003/069/081` идентичны, la=34.00 lo=-12.00).
+First download run produced 100 files, but only **66 unique** by content (md5): one location
+was written to 4 different indices (`tile_000/003/069/081` identical, la=34.00 lo=-12.00).
 
-## Причина
+## Root cause
 
-Имена тайлов были последовательными (`tile_{idx:03d}`), индекс = счётчик. При запуске НЕСКОЛЬКИХ инстансов
-(понадобилось из-за зависаний urlretrieve) каждый стартовал с одного и того же сида и брал свободный idx →
-одна локация писалась в разные индексы. Усугублялось общим temp-файлом `/tmp/_tile.tif` (порча при гонке).
+Tile names were sequential (`tile_{idx:03d}`), index = counter. When running MULTIPLE instances
+(needed due to urlretrieve hangs) each started with the same seed and took a free idx →
+one location was written to different indices. Made worse by shared temp file `/tmp/_tile.tif` (corruption during race).
 
-## Фикс (применён)
+## Fix (applied)
 
-1. Имя тайла по ЛОКАЦИИ: `tile_p36.60_m004.00.grid` — одна локация → одно имя → дубль невозможен даже при
-   многих инстансах (skip-existing самоколлизит).
-2. Уникальный temp-файл per-process: `/tmp/_tile_{pid}.tif`.
-3. `socket.setdefaulttimeout(45)` — urlretrieve иначе висит вечно на медленном тайле.
+1. Tile name by LOCATION: `tile_p36.60_m004.00.grid` — one location → one name → duplicate impossible even with
+   many instances (skip-existing self-deduplicates).
+2. Unique temp file per-process: `/tmp/_tile_{pid}.tif`.
+3. `socket.setdefaulttimeout(45)` — urlretrieve otherwise hangs forever on slow tile.
 
-Перезагрузка дала **100 уникальных** (uniq_md5=100). Урок: даунлоадеры именовать по контенту/локации, не по
-счётчику; общий temp — источник гонок.
+Rerun produced **100 unique** (uniq_md5=100). Lesson: name downloaders by content/location, not
+by counter; shared temp — source of races.

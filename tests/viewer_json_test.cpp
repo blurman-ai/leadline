@@ -37,7 +37,7 @@ bool has(const std::string &s, const std::string &sub) { return s.find(sub) != s
 
 } // namespace
 
-// JSON-обёртка содержит все слои; повторная запись байт-идентична (детерминизм).
+// JSON-wrapper contains all layers; re-write byte-identical (determinism).
 LL_TEST(viewer_js_fields_and_determinism)
 {
   const TruthField truth = sampleSeabed(leadline::SeabedParams{}, kSpec);
@@ -55,8 +55,8 @@ LL_TEST(viewer_js_fields_and_determinism)
   CHECK(slurp("viewer_js.tmp") == js);
 }
 
-// Golden-сечение через продакшн contourLevel: непусто для уровня внутри диапазона, детерминировано,
-// и присутствуют обе поверхности (naive и geomorph).
+// Golden-section via production contourLevel: non-empty for level in range, deterministic,
+// both surfaces present (naive and geomorph).
 LL_TEST(viewer_golden_determinism)
 {
   const TruthField truth = sampleSeabed(leadline::SeabedParams{}, kSpec);

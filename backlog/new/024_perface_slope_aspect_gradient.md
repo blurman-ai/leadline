@@ -1,84 +1,84 @@
-# 024 — Per-face градиент / наклон / экспозиция над TIN
+# 024 — Per-face gradient / slope / aspect over TIN
 
-- Стадия: 4
-- Модуль: GEOMORPH
-- Сложность: medium
-- Зависит от: Стадия 3
-- Блокирует: 025, 026, 030
+- Stage: 4
+- Module: GEOMORPH
+- Complexity: medium
+- Depends on: Stage 3
+- Blocks: 025, 026, 030
 
-## Цель
-Заложить фундамент Стадии 4: для каждой грани TIN из z трёх вершин восстановить вектор градиента кусочно-линейной поверхности и из него — наклон (град/%) и экспозицию (aspect). Дать опциональную агрегацию атрибутов на вершину (взвешивание площадью/углом) для гладкого поля. Это базовый слой, на котором стоят кривизна (025), сток (026) и геоморфо-валидация/гейт (030).
+## Goal
+Lay Stage 4 foundation: for each TIN face from z of three vertices, recover gradient vector of piecewise-linear surface and from it — slope (deg/%) and aspect. Give optional attribute aggregation to vertex (weighting by area/angle) for smooth field. This is base layer on which curvature (025), flow (026), and geomorpho-validation/gate (030) stand.
 
-## Что сделать
-- Новый модуль `src/geomorph/slope.{h,cpp}` (одна ответственность: per-face градиент/наклон/aspect + vertex-агрегация). Геоморфология считается ПО TIN, через DCEL/half-edge; растр не вводится.
-- Структуры (passive data carriers, поля без подчёркивания):
-  - `FaceSlope { double p, q;   // gradient (dz/dx, dz/dy), uphill, матем. оси
+## What to do
+- New module `src/geomorph/slope.{h,cpp}` (one responsibility: per-face gradient/slope/aspect + vertex-aggregation). Geomorphology computed OVER TIN, via DCEL/half-edge; no raster.
+- Structures (passive data carriers, fields without underscore):
+  - `FaceSlope { double p, q;   // gradient (dz/dx, dz/dy), uphill, math axes
                  double slopeRad, slopeDeg, slopePct;
-                 double aspectDeg; // компас downslope 0..360; -1 = flat
+                 double aspectDeg; // compass downslope 0..360; -1 = flat
                  bool flat; }`
   - `VertexSlope { double slopeDeg; double aspectDeg; bool reliable; }`
-- Per-face (основной путь, см. §2.2/§2.4):
-  - Вершины грани в CCW (orient2d>0); нормаль `n = AB × AC` (формулы §2.2). z берём как есть, без округления.
-  - Ориентировать вверх (`nz := |nz|` либо требовать CCW). `horiz = sqrt(nx²+ny²)`.
+- Per-face (main path, see §2.2/§2.4):
+  - Face vertices in CCW (orient2d>0); normal `n = AB × AC` (formulas §2.2). Take z as-is, no rounding.
+  - Orient upward (`nz := |nz|` or require CCW). `horiz = sqrt(nx²+ny²)`.
   - `slopeRad = atan2(horiz, nz)`; `slopePct = horiz/nz*100`; `p = -nx/nz`, `q = -ny/nz`.
-  - aspect: одна конвенция (компас, downslope, азимут от севера по часовой) по формуле §2.2; всегда `atan2`, не `atan(ny/nx)`. Горизонтальная грань (`horiz==0`) → `flat=true, aspectDeg=-1`, `slope=0`.
-  - API: `[[nodiscard]] FaceSlope faceSlope(const Dcel&, FaceHandle) noexcept;` и проход `void computeFaceSlopes(const Dcel&, std::vector<FaceSlope>& out);` — O(F), один проход, детерминированно.
-  - Знаменатель `nz != 0` гарантирован невырожденностью грани в плане (orient2d≠0 от CDT) — не вводить защитный epsilon «на всякий случай»; вырожденную грань считать инвариантным нарушением (assert/диагностика), а не молча чинить.
-- Vertex-агрегация (для гладкого поля, §2.5): обход 1-кольца через half-edge `he = twin(he).next`; `N(v) = normalize(Σ w_f · n̂_f)`. Стартовая схема весов — по углу при вершине (Thürmer–Wüthrich 1998) либо Max 1999 (рёбра **в квадрате**, см. §2.2); равные веса не брать (смещение к мелким граням). Незамкнутое 1-кольцо на constrained-ребре (берег/стенка/контур) — **не усреднять нормали через стенку**; `|N(v)|~0` (складка/седло) → `reliable=false`.
-- Выбор конвенции aspect и весовой схемы vertex-нормали зафиксировать в `DECISIONS.md` (правило проекта из §2.6/§2.7).
-- Плоттинг гейта — Python в `tools/` (только читает экспортированные per-face атрибуты и красит; геометрию/градиенты не считает). Экспорт атрибутов из C++.
-- Размер: модуль один, но per-face и vertex — две ответственности; если коммит выходит за лимиты (≤~50 строк, ≤2 файла), **режется на под-задачи** (024a per-face + гейт/тест; 024b vertex-агрегация + тест).
+  - aspect: one convention (compass, downslope, azimuth from north clockwise) by formula §2.2; always `atan2`, not `atan(ny/nx)`. Horizontal face (`horiz==0`) → `flat=true, aspectDeg=-1`, `slope=0`.
+  - API: `[[nodiscard]] FaceSlope faceSlope(const Dcel&, FaceHandle) noexcept;` and pass `void computeFaceSlopes(const Dcel&, std::vector<FaceSlope>& out);` — O(F), one pass, deterministic.
+  - Denominator `nz != 0` guaranteed by face non-degeneracy in plane (orient2d≠0 from CDT) — don't introduce protective epsilon "just in case"; treat degenerate face as invariant violation (assert/diagnostics), not silently fix.
+- Vertex-aggregation (for smooth field, §2.5): traverse 1-ring via half-edge `he = twin(he).next`; `N(v) = normalize(Σ w_f · n̂_f)`. Start weight scheme — by angle at vertex (Thürmer–Wüthrich 1998) or Max 1999 (edges **squared**, see §2.2); don't use equal weights (bias to small faces). Open 1-ring at constrained-edge (shore/wall/contour) — **don't average normals across wall**; `|N(v)|~0` (fold/saddle) → `reliable=false`.
+- Fix aspect convention choice and vertex-normal weight scheme in `DECISIONS.md` (project rule from §2.6/§2.7).
+- Gate plotting — Python in `tools/` (only reads exported per-face attributes and colors; doesn't compute geometry/gradients). Export attributes from C++.
+- Size: one module, but per-face and vertex — two responsibilities; if commit exceeds limits (≤~50 lines, ≤2 files), **cut into sub-tasks** (024a per-face + gate/test; 024b vertex-aggregation + test).
 
 ## Acceptance (DoD)
-- Гейт-картинка: TIN, грани закрашены по `slopeDeg` (наклон) и отдельная панель — `aspectDeg` циклической палитрой (flat-грани отдельным цветом, не ложным севером). Видно, что крутые грани — на склонах/стенках, пологие — на банке/русле; стрелки downslope согласованы с экспозицией. Скептик-проход перед показом: проверить руками 2–3 грани (вход z трёх вершин → ожидаемый slope/aspect).
-- Инвариант-тест (`tests/slope_test.cpp`, `LL_TEST(...)`):
-  - **Аналитика плоскости.** На грани известной плоскости `z = a*x + b*y + c` per-face градиент даёт ровно `(p,q)=(a,b)`, `slopeDeg`/`slopePct` совпадают с формулой (точное ожидание в пределах float-tol).
-  - **Конвенция aspect.** Склон, падающий строго на восток → `aspectDeg ≈ 90`; на юг → ≈180 (тест из §2.8).
-  - **Flat-грань.** Горизонтальная грань → `flat=true`, `aspectDeg=-1`, `slope=0` (никакого ложного 0=север).
-  - **Ориентация.** CW-обход не инвертирует знак наклона/aspect (берём CCW или `nz:=|nz|`).
-  - **Детерминизм.** Один и тот же TIN → байт-идентичный экспорт per-face атрибутов.
-- (правило проекта: стадия не существует без гейт-картинки И инвариант-теста.)
+- Gate-picture: TIN, faces colored by `slopeDeg` (slope) and separate panel — `aspectDeg` with cyclic palette (flat-faces separate color, not false north). Clear that steep faces — on slopes/walls, gentle — on bank/channel; downslope arrows consistent with aspect. Skeptic-pass before showing: check by hand 2–3 faces (input z of three vertices → expected slope/aspect).
+- Invariant-test (`tests/slope_test.cpp`, `LL_TEST(...)`):
+  - **Plane analytics.** On face of known plane `z = a*x + b*y + c` per-face gradient gives exactly `(p,q)=(a,b)`, `slopeDeg`/`slopePct` match formula (exact expectation within float-tol).
+  - **Aspect convention.** Slope falling strictly east → `aspectDeg ≈ 90`; south → ≈180 (test from §2.8).
+  - **Flat-face.** Horizontal face → `flat=true`, `aspectDeg=-1`, `slope=0` (no false 0=north).
+  - **Orientation.** CW-traverse doesn't invert slope/aspect sign (take CCW or `nz:=|nz|`).
+  - **Determinism.** Same TIN → byte-identical export of per-face attributes.
+- (project rule: stage doesn't exist without gate-picture AND invariant-test.)
 
-## Публичные источники
-- docs/GEOMORPHOLOGY_METHODS.md §2 «Наклон и экспозиция (slope / aspect) на TIN» — формулы §2.2, алгоритмы §2.4/§2.5, источники §2.6, clean-room §2.7, подводные камни §2.8.
-- Per-face нормаль через cross product — общематематический факт геометрии плоскости (без авторских притязаний); подтверждён несколькими независимыми источниками (§2.7).
+## Public sources
+- docs/GEOMORPHOLOGY_METHODS.md §2 "Slope and aspect (slope / aspect) over TIN" — formulas §2.2, algorithms §2.4/§2.5, sources §2.6, clean-room §2.7, pitfalls §2.8.
+- Per-face normal via cross product — general mathematical fact of plane geometry (no authorship claimed); confirmed by several independent sources (§2.7).
 - **Thürmer, G. & Wüthrich, C.A. (1998).** Computing Vertex Normals from Polygonal Facets. *Journal of Graphics Tools*, 3(1), 43–46. DOI:10.1080/10867651.1998.10487487. (verified)
-- **Max, N. (1999).** Weights for Computing Vertex Normals from Facet Normals. *Journal of Graphics Tools*, 4(2), 1–6. DOI:10.1080/10867651.1999.10487501; escholarship.org/uc/item/7657d8h3. (verified — формула с квадратами длин рёбер)
+- **Max, N. (1999).** Weights for Computing Vertex Normals from Facet Normals. *Journal of Graphics Tools*, 4(2), 1–6. DOI:10.1080/10867651.1999.10487501; escholarship.org/uc/item/7657d8h3. (verified — formula with squared edge lengths)
 - **Jin, S., Lewis, R. & West, D. (2005).** A comparison of algorithms for vertex normal computation. *The Visual Computer*, 21(1–2), 71–82. DOI:10.1007/s00371-004-0271-1. (verified)
-- **Pike, R.J., Evans, I.S. & Hengl, T. (2009).** Geomorphometry: A Brief Guide. В Hengl & Reuter (eds.), *Developments in Soil Science* 33, Elsevier. DOI:10.1016/S0166-2481(08)00001-9. (verified)
+- **Pike, R.J., Evans, I.S. & Hengl, T. (2009).** Geomorphometry: A Brief Guide. In Hengl & Reuter (eds.), *Developments in Soil Science* 33, Elsevier. DOI:10.1016/S0166-2481(08)00001-9. (verified)
 - **De Smith, M.J., Goodchild, M.F. & Longley, P.A.** Geospatial Analysis — Gradient, slope and aspect. spatialanalysisonline.com/HTML/gradient__slope_and_aspect.htm. (verified)
-- **ESRI.** How Slope works — ArcGIS Pro Spatial Analyst. doc.esri.com/en/arcgis-pro/latest/tool-reference/spatial-analyst/how-slope-works.html. (verified — конвенция компасного aspect)
-- ITC Living Textbook (U. Twente), ltb.itc.utwente.nl/498/concept/81723 — **uncertain**, только как концептуальная опора (вывод slope/aspect из TIN раскрыт слабо), не как первичный источник метода.
-- Растровые Horn (1981, DOI:10.1109/PROC.1981.11918) и Zevenbergen–Thorne (1987, DOI:10.1002/esp.3290120107) — **не** для этой задачи; только held-out DTM в валидации (030), здесь не использовать.
+- **ESRI.** How Slope works — ArcGIS Pro Spatial Analyst. doc.esri.com/en/arcgis-pro/latest/tool-reference/spatial-analyst/how-slope-works.html. (verified — compass aspect convention)
+- ITC Living Textbook (U. Twente), ltb.itc.utwente.nl/498/concept/81723 — **uncertain**, only as conceptual support (slope/aspect derivation from TIN poorly explained), not as primary source of method.
+- Raster Horn (1981, DOI:10.1109/PROC.1981.11918) and Zevenbergen–Thorne (1987, DOI:10.1002/esp.3290120107) — **not** for this task; only held-out DTM in validation (030), don't use here.
 
-## Заметки clean-room
-- Метод публичный: per-face нормаль через cross product — базовая геометрия плоскости; взвешивание vertex-нормалей — опубликовано в *Journal of Graphics Tools* (Thürmer–Wüthrich 1998, Max 1999). Источника-затычки не требуется, needs-citation нет.
-- TIN-only соблюдён: всё считается ПО граням/half-edge DCEL, растр как первичная структура не вводится. Растровые Horn/ZT строго в стороне (только валидация).
-- Новые вершины эта задача **не создаёт** — работает на уже построенном TIN Стадии 3; инвариант «новые вершины только внутри граней / на ограниченных рёбрах» к ней неприменим напрямую, но не нарушается.
-- slope/aspect — float-атрибуты, не предикаты; точные предикаты остаются только для топологии CDT. Знаменатель `nz≠0` обеспечен orient2d≠0 от CDT — без epsilon-тюнинга (запрещён конституцией проекта).
-- Логика в C++, плоттинг в Python (tools/), Python геометрию/градиенты не считает.
+## Clean-room notes
+- Method public: per-face normal via cross product — basic plane geometry; vertex-normal weighting — published in *Journal of Graphics Tools* (Thürmer–Wüthrich 1998, Max 1999). No placeholder source needed, no needs-citation.
+- TIN-only held: all computed OVER faces/half-edge DCEL, raster not introduced as primary structure. Raster Horn/ZT strictly aside (validation only).
+- Task does NOT create new vertices — works on already-built Stage-3 TIN; invariant "new vertices only inside faces / on constrained edges" doesn't apply directly, but isn't violated.
+- slope/aspect — float attributes, not predicates; exact predicates remain only for CDT topology. Denominator `nz≠0` ensured by orient2d≠0 from CDT — no epsilon-tuning (banned by project constitution).
+- Logic in C++, plotting in Python (tools/), Python doesn't compute geometry/gradients.
 
-Путь файла: /home/localadm/projects/leadline/backlog/new/024-geomorph-per-face-slope-aspect.md
+File path: /home/localadm/projects/leadline/backlog/new/024-geomorph-per-face-slope-aspect.md
 
 ---
 
-## Пере-фокус 053 (направление 1: «градиенты — довести до использования и видимости»)
+## Re-focus 053 (direction 1: "gradients — bring to use and visibility")
 
-Часть зонтичной [053](053_geomorph_surface_umbrella.md). Вычисление per-face градиента
-**уже сделано** (`faceSlope`/`faceSlopes` в [slope.h](../../src/geomorph/slope.h), живёт
-внутри `AnisoField`). Что осталось по приоритету автора — НЕ новая математика, а **сделать
-градиент видимым и пригодным как общий вход** для 054 (стены) и 025 (банки):
+Part of umbrella [053](053_geomorph_surface_umbrella.md). Per-face gradient computation
+**already done** (`faceSlope`/`faceSlopes` in [slope.h](../../src/geomorph/slope.h), lives
+inside `AnisoField`). What remains by author priority — NOT new math, but **make
+gradient visible and usable as general input** for 054 (walls) and 025 (banks):
 
-- **Видимость во вьювере (050/052), а не только в Python-гейте.** Цвет граней по `aspect`
-  (циклическая палитра, flat — отдельным цветом) и/или стрелки downslope; экспортировать
-  per-face `slope`/`aspect` в VTK (`CELL_DATA`) и `viewer_data.json` рядом с уже
-  экспортируемыми скалярами. Тумблер слоя в вьювере.
-- **Сервис dz/dn для 025.** Отдать наружу нормальную производную глубины поперёк
-  заданного ребра/направления (по per-face градиенту) — это ровно то, что нужно правилу
-  «согласованного знака наружу» при подтверждении банки. Маленькая функция поверх
-  `faceSlope`, без дублирования.
-- Гейт этого направления — **слой градиента во вьювере** (автор крутит, видит, что крутые
-  грани на склонах/стенах, пологие на банке/русле), а не отдельный PNG.
+- **Visibility in viewer (050/052), not just Python-gate.** Face color by `aspect`
+  (cyclic palette, flat — separate color) and/or downslope arrows; export
+  per-face `slope`/`aspect` to VTK (`CELL_DATA`) and `viewer_data.json` alongside
+  already-exported scalars. Layer toggle in viewer.
+- **Service dz/dn for 025.** Expose normal depth derivative across
+  given edge/direction (by per-face gradient) — exactly what's needed for
+  "outward sign consistency" rule at bank confirmation. Small function atop
+  `faceSlope`, no duplication.
+- Gate for this direction — **gradient layer in viewer** (author spins, sees steep
+  faces on slopes/walls, gentle on bank/channel), not separate PNG.
 
-Инвариант-тест градиента уже специфицирован выше; для пере-фокуса добавить только тест
-детерминизма экспорта slope/aspect во вьювер и согласованности dz/dn со знаком наклона.
+Gradient invariant-test already specified above; for re-focus add only test
+of determinism of slope/aspect export to viewer and dz/dn consistency with slope sign.

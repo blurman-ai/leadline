@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Быстрые линтеры: clang-format + cppcheck + lizard. Зеркалит CI (.github/workflows/ci.yml).
-#   scripts/lint.sh <файлы...>  — проверить ТОЛЬКО эти файлы (pre-commit hook: scope к staged, чтобы не
-#                                 падать на чужом WIP — канон git-hooks, DECISIONS 2026-06-24).
-#   scripts/lint.sh             — без аргументов: всё дерево src/+tests (полный прогон для check.sh / вручную).
+# Fast linters: clang-format + cppcheck + lizard. Mirrors CI (.github/workflows/ci.yml).
+#   scripts/lint.sh <files...>  — check ONLY these files (pre-commit hook: scope to staged to avoid
+#                                 failing on someone else's WIP — git-hooks canon, DECISIONS 2026-06-24).
+#   scripts/lint.sh             — no arguments: entire src/+tests tree (full run for check.sh / manual).
 set -uo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
@@ -15,8 +15,8 @@ else
   mapfile -t FILES < <(find src tests -type f \( -name '*.h' -o -name '*.cpp' \))
 fi
 
-# Подмножества: FMT — все C++ (src+tests) для clang-format; SRC_CXX — только src/ для cppcheck/lizard
-# (как в CI: бюджет сложности и статанализ считаются по src/, tests/ исключены).
+# Subsets: FMT — all C++ (src+tests) for clang-format; SRC_CXX — src/ only for cppcheck/lizard
+# (as in CI: complexity budget and static analysis counted over src/, tests/ excluded).
 FMT=()
 SRC_CXX=()
 for f in "${FILES[@]}"; do
@@ -34,19 +34,19 @@ if [ "${#FMT[@]}" -gt 0 ]; then
   if clang-format --dry-run --Werror --style=file "${FMT[@]}"; then
     echo "format: OK"
   else
-    echo "format: FAIL (scripts/format.sh или clang-format -i)"
+    echo "format: FAIL (scripts/format.sh or clang-format -i)"
     FAIL=1
   fi
 else
-  echo "format: нет C++ файлов в наборе"
+  echo "format: no C++ files in set"
 fi
 
 note "cppcheck (warning, performance, portability)"
 if [ "${#SRC_CXX[@]}" -gt 0 ]; then
-  # --language=c++: при per-file прогоне cppcheck иначе детектит .h как C ("invalid C code" на point.h).
-  # CI гоняет по каталогу src/ и язык выводит сам; здесь форсируем явно (поведение то же — C++ анализ).
-  # negativeContainerIndex@thalweg.cpp — ложная сработка cppcheck 1.86 (Astra-репо не даёт 2.x): `if (t<0)
-  # return` гардит индексацию, на CI cppcheck 2.x её нет. Снять, когда локальный cppcheck дорастёт до CI.
+  # --language=c++: in per-file runs cppcheck otherwise detects .h as C ("invalid C code" on point.h).
+  # CI runs over src/ directory and infers language itself; here force it explicitly (behavior same — C++ analysis).
+  # negativeContainerIndex@thalweg.cpp — false positive in cppcheck 1.86 (Astra repo doesn't have 2.x): `if (t<0)
+  # return` guards indexing, on CI cppcheck 2.x it's not triggered. Remove when local cppcheck reaches CI level.
   if cppcheck --enable=warning,performance,portability --inline-suppr --language=c++ \
     --error-exitcode=1 --suppress=missingIncludeSystem \
     --suppress=negativeContainerIndex:src/geomorph/thalweg.cpp --quiet -I src "${SRC_CXX[@]}"; then
@@ -56,7 +56,7 @@ if [ "${#SRC_CXX[@]}" -gt 0 ]; then
     FAIL=1
   fi
 else
-  echo "cppcheck: нет src/ файлов в наборе"
+  echo "cppcheck: no src/ files in set"
 fi
 
 note "lizard (CCN<=15, nloc<=30, args<=5)"
@@ -64,13 +64,13 @@ if [ "${#SRC_CXX[@]}" -gt 0 ]; then
   LIZ="$(lizard --CCN 15 -T nloc=30 --arguments 5 --warnings_only "${SRC_CXX[@]}" 2>&1)"
   echo "$LIZ"
   if echo "$LIZ" | grep -qE "warning:|!!!"; then
-    echo "lizard: FAIL (функции выше порогов)"
+    echo "lizard: FAIL (functions exceed thresholds)"
     FAIL=1
   else
     echo "lizard: OK"
   fi
 else
-  echo "lizard: нет src/ файлов в наборе"
+  echo "lizard: no src/ files in set"
 fi
 
 exit "$FAIL"

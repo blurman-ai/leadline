@@ -7,21 +7,21 @@
 namespace leadline
 {
 
-// Геоморфометрия грани: градиент P1-плоскости + наклон + compass-экспозиция. Глубина — вниз
-// положительна, поэтому aspect — направление ПАДЕНИЯ (downhill = в сторону большей глубины).
+// Geomorphometry of face: P1-plane gradient + slope + compass aspect. Depth is positive
+// downward, so aspect is the direction of DESCENT (downhill = toward greater depth).
 struct FaceSlope
 {
-  double dzdx;  // ∂z/∂x
-  double dzdy;  // ∂z/∂y
-  double slope; // atan(|grad z|), радианы
-  double aspect; // compass [0,360): N(+y)=0, E(+x)=90; -1 если грань плоская (нет направления)
+  double dzdx;   // ∂z/∂x
+  double dzdy;   // ∂z/∂y
+  double slope;  // atan(|grad z|), radians
+  double aspect; // compass [0,360): N(+y)=0, E(+x)=90; -1 if face is flat (no direction)
 };
 
-// Градиент P1-плоскости грани: grad z из трёх угловых глубин; 2A (знаменатель) — точная знаковая
-// площадь (int64, orient2d≠0 у граней CDT гарантирует деление), поле — double.
+// P1-plane gradient of face: grad z from three corner depths; 2A (denominator) — exact signed
+// area (int64, orient2d≠0 for CDT faces guarantees no division-by-zero), field is double.
 [[nodiscard]] FaceSlope faceSlope(const TinField &tin, int face);
 
-// То же для всех граней (один O(F) проход).
+// Same for all faces (one O(F) pass).
 [[nodiscard]] std::vector<FaceSlope> faceSlopes(const TinField &tin);
 
 } // namespace leadline

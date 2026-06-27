@@ -1,6 +1,6 @@
-// Гейт направления стока (026): per-face антиградиент (стрелки) поверх аналитического дна. Логика — C++,
-// рисует plot_flow_dir.py. Без аргументов — аналитическое дно (канал+банка+склон+стена). Стрелки на склоне
-// «смотрят вниз» (в сторону большей глубины); pit/flat-грани помечены отдельно.
+// Flow direction gate (026): per-face anti-gradient (arrows) over analytic seabed. Logic — C++,
+// renders with plot_flow_dir.py. Without arguments — analytic seabed (channel+bank+slope+wall). Arrows on slope
+// "point downward" (toward greater depth); pit/flat faces marked separately.
 #include <cstddef>
 #include <cstdio>
 #include <vector>
@@ -16,7 +16,7 @@ using namespace leadline;
 namespace
 {
 
-// Мировой центроид грани f (среднее трёх вершин).
+// World centroid of face f (average of three vertices).
 void faceCentroid(const Stage4Mesh &mesh, int f, double &cx, double &cy)
 {
   const Triangle &t = mesh.tin.ct.mesh.triangles[static_cast<std::size_t>(f)];
@@ -59,6 +59,6 @@ int main()
     std::printf("F %.2f %.2f %.4f %.4f %d\n", cx, cy, ff[static_cast<std::size_t>(f)].dirX,
                 ff[static_cast<std::size_t>(f)].dirY, ff[static_cast<std::size_t>(f)].isFlat ? 1 : 0);
   }
-  std::fprintf(stderr, "  flow_dir: граней=%zu плоских=%d\n", ff.size(), flat);
+  std::fprintf(stderr, "  flow_dir: faces=%zu flat=%d\n", ff.size(), flat);
   return 0;
 }

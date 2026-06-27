@@ -32,7 +32,7 @@ SparseChart triChart()
 
 } // namespace
 
-// Глубина выровнена с вершинами; faceDepths отдаёт три угловые глубины грани в порядке a,b,c.
+// Depth aligned with vertices; faceDepths returns three corner depths of face in order a,b,c.
 LL_TEST(tin_field_aligns_and_face_depths)
 {
   CdtInput in = cdtInputFromChart(triChart());
@@ -40,12 +40,12 @@ LL_TEST(tin_field_aligns_and_face_depths)
   const TinField tin = buildTinField(ct, in.depth);
 
   REQUIRE(tin.depth.size() == tin.ct.mesh.vertices.size());
-  REQUIRE(tin.ct.mesh.triangles.size() == 1); // три соундинга -> один треугольник
+  REQUIRE(tin.ct.mesh.triangles.size() == 1); // three soundings -> one triangle
 
   const std::array<double, 3> fd = faceDepths(tin, 0);
   const Triangle &t = tin.ct.mesh.triangles[0];
   CHECK(fd[0] == in.depth[static_cast<std::size_t>(t.a)]);
   CHECK(fd[1] == in.depth[static_cast<std::size_t>(t.b)]);
   CHECK(fd[2] == in.depth[static_cast<std::size_t>(t.c)]);
-  CHECK(fd[0] + fd[1] + fd[2] == 45.0); // {10,20,15} в каком-то порядке
+  CHECK(fd[0] + fd[1] + fd[2] == 45.0); // {10,20,15} in some order
 }

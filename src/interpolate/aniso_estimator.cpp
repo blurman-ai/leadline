@@ -25,7 +25,7 @@ double dist(const Point &a, const Point &b)
   return std::sqrt(dx * dx + dy * dy);
 }
 
-// Контекст оценки: связка входов, чтобы не таскать (tin,dcel,af) по сигнатурам (≤5 args).
+// Estimation context: bundle of inputs to avoid dragging (tin,dcel,af) through signatures (≤5 args).
 struct Est
 {
   const TinField &tin;
@@ -33,15 +33,15 @@ struct Est
   const AnisoField &af;
 };
 
-// Косинус/синус направления структуры + анизотропия a(coherence). Привязан к ОДНОЙ вершине, не к
-// грани, — отсюда непрерывность поперёк рёбер.
+// Cosine/sine of structure direction + anisotropy a(coherence). Tied to ONE vertex, not to
+// face, — hence continuity across edges.
 struct Steer
 {
   double cosT;
   double sinT;
-  double invA2; // 1/a²; вдоль структуры (perp к градиенту) ядро тянется дальше
-  double h; // полоса ядра ≈ средняя длина инцидентного ребра вершины
-  double coh; // когерентность вершины: вес поправки MLS↔наив (c→0 ⇒ ровно наив)
+  double invA2; // 1/a²; along structure (perp to gradient) kernel stretches further
+  double h;     // kernel bandwidth ≈ average length of incident edge of vertex
+  double coh;   // coherence of vertex: weight of MLS↔naive correction (c→0 ⇒ exactly naive)
 };
 
 double meanIncidentLen(const Est &e, int v)
@@ -56,13 +56,13 @@ double meanIncidentLen(const Est &e, int v)
   return inc.empty() ? 1.0 : sum / static_cast<double>(inc.size());
 }
 
-// Steer из per-vertex structure tensor (af.dirs[v]). theta — доминирующий собственный вектор поля
-// градиента (≈ направление падения); ядро вытягивается поперёк него — вдоль структуры.
+// Steer from per-vertex structure tensor (af.dirs[v]). theta — dominant eigenvector of gradient
+// field (≈ direction of steepest descent); kernel stretches across it — along structure.
 Steer vertexSteer(const Est &e, int v)
 {
   const DirectionField &d = e.af.dirs[static_cast<std::size_t>(v)];
   const double h = meanIncidentLen(e, v);
-  if (d.coherence == 0.0) // нет направления -> изотропно, поправка нулевая
+  if (d.coherence == 0.0) // no direction → isotropic, correction zero
   {
     return Steer{1.0, 0.0, 1.0, h, 0.0};
   }
@@ -80,7 +80,7 @@ double steeredWeight(const Steer &s, const Point &node, const Point &q)
   return std::exp(-0.5 * dm2 / (s.h * s.h));
 }
 
-// Анизотропный квадратичный MLS: общий фит по k-ring со steered-весами; значение в q = коэф. a.
+// Anisotropic quadratic MLS: overall fit over k-ring with steered weights; value at q = coefficient a.
 std::optional<double> mlsQuad(const TinField &tin, const std::vector<int> &nodes, const Steer &s, Point q)
 {
   std::vector<double> w;
@@ -97,7 +97,7 @@ std::pair<double, double> nodeRange(const TinField &tin, const std::vector<int> 
 {
   double lo = tin.depth[static_cast<std::size_t>(nodes.front())];
   double hi = lo;
-  for (const int v : nodes) // канал может углубляться, но не экстраполировать за k-ring
+  for (const int v : nodes) // channel may deepen, but not extrapolate beyond k-ring
   {
     lo = std::min(lo, tin.depth[static_cast<std::size_t>(v)]);
     hi = std::max(hi, tin.depth[static_cast<std::size_t>(v)]);
@@ -105,8 +105,8 @@ std::pair<double, double> nodeRange(const TinField &tin, const std::vector<int> 
   return {lo, hi};
 }
 
-// Поправка к наиву от ОДНОЙ вершины v, посчитанная в q: coh·(clamp(mls) − naive). Зависит только от
-// v и q (не от грани) → на общем ребре совпадает с обеих сторон.
+// Correction to naive from ONE vertex v, computed at q: coh·(clamp(mls) − naive). Depends only on
+// v and q (not face) → on shared edge matches from both sides.
 double vertexCorrection(const Est &e, int v, double naive, Point q)
 {
   const Steer s = vertexSteer(e, v);
@@ -117,7 +117,7 @@ double vertexCorrection(const Est &e, int v, double naive, Point q)
   const std::array<int, 3> seeds = {v, v, v};
   const std::vector<int> nodes = kRingNodes(e.af, e.dcel, seeds, e.af.params.kRing, /*blockWalls=*/true);
   const std::optional<double> mls = mlsQuad(e.tin, nodes, s, q);
-  if (!mls) // мало узлов / вырождение -> без поправки
+  if (!mls) // few nodes / degeneracy → no correction
   {
     return 0.0;
   }
@@ -131,8 +131,8 @@ double det2d(const Point &a, const Point &b, const Point &c)
          static_cast<double>(b.y - a.y) * static_cast<double>(c.x - a.x);
 }
 
-// Барицентрические веса q в грани (double — это веса смешивания, не предикат). На ребре вес «чужой»
-// вершины = 0, два оставшихся совпадают с обеих граней → непрерывность поправки.
+// Barycentric weights of q in face (double — blending weights, not predicate). On edge weight of "foreign"
+// vertex = 0, remaining two match from both faces → correction continuity.
 std::array<double, 3> baryW(const TinField &tin, int face, Point q)
 {
   const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
@@ -143,7 +143,7 @@ std::array<double, 3> baryW(const TinField &tin, int face, Point q)
   return {det2d(q, b, c) * inv, det2d(a, q, c) * inv, det2d(a, b, q) * inv};
 }
 
-// Нормальные уравнения 2×2 для МНК-плана по 1-кольцу: Σ Δp Δpᵀ и Σ Δz Δp по НЕ-стенным соседям.
+// Normal equations 2×2 for least-squares plane over 1-ring: Σ Δp Δpᵀ and Σ Δz Δp over NON-wall neighbors.
 struct NormalEqs
 {
   double a11 = 0, a12 = 0, a22 = 0, b1 = 0, b2 = 0;
@@ -160,7 +160,7 @@ NormalEqs ringNormalEqs(const TinField &tin, const Dcel &dcel, const std::vector
   {
     if (dcel.halfEdges[static_cast<std::size_t>(he)].wall)
     {
-      continue; // через стену не смешиваем
+      continue; // don't blend through wall
     }
     const std::size_t w = static_cast<std::size_t>(halfEdgeDest(dcel, he));
     const double dx = static_cast<double>(vp[w].x - pv.x);
@@ -176,7 +176,7 @@ NormalEqs ringNormalEqs(const TinField &tin, const Dcel &dcel, const std::vector
   return e;
 }
 
-// МНК-градиент (фит z_i−z_v ≈ g·(p_i−p_v)); nullopt при <2 соседях / вырождении. grid-единицы.
+// Least-squares gradient (fit z_i−z_v ≈ g·(p_i−p_v)); nullopt for <2 neighbors / degeneracy. grid-units.
 std::optional<std::array<double, 2>> mnkGrad(const TinField &tin, const Dcel &dcel, const std::vector<int> &incidentV,
                                              int v)
 {
@@ -189,7 +189,7 @@ std::optional<std::array<double, 2>> mnkGrad(const TinField &tin, const Dcel &dc
   return std::array<double, 2>{(e.b1 * e.a22 - e.b2 * e.a12) / det, (e.a11 * e.b2 - e.a12 * e.b1) / det};
 }
 
-// Фолбэк: среднее градиентов инцидентных НЕ-стенных граней.
+// Fallback: average of gradients of incident NON-wall faces.
 std::array<double, 2> faceAvgGrad(const std::vector<FaceSlope> &grads, const Dcel &dcel,
                                   const std::vector<int> &incidentV)
 {
@@ -209,7 +209,7 @@ std::array<double, 2> faceAvgGrad(const std::vector<FaceSlope> &grads, const Dce
   return n > 0 ? std::array<double, 2>{sx / n, sy / n} : std::array<double, 2>{0.0, 0.0};
 }
 
-// Per-vertex z-градиент: МНК-план по 1-кольцу; фолбэк — среднее граней.
+// Per-vertex z-gradient: least-squares plane over 1-ring; fallback — average of faces.
 std::vector<std::array<double, 2>> vertexGrads(const TinField &tin, const Dcel &dcel,
                                                const std::vector<FaceSlope> &grads,
                                                const std::vector<std::vector<int>> &incident)
@@ -223,7 +223,7 @@ std::vector<std::array<double, 2>> vertexGrads(const TinField &tin, const Dcel &
   return g;
 }
 
-// per-vertex MLS-поправка, барицентрический бленд (C0). naive + Σ λ_i·corr_i.
+// per-vertex MLS correction, barycentric blend (C0). naive + Σ λ_i·corr_i.
 double mlsC0At(const TinField &tin, const Dcel &dcel, const AnisoField &af, int face, Point q)
 {
   const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
@@ -232,15 +232,15 @@ double mlsC0At(const TinField &tin, const Dcel &dcel, const AnisoField &af, int 
   const Est e{tin, dcel, af};
   const std::array<double, 3> w = baryW(tin, face, q);
   double corr = 0.0;
-  for (int i = 0; i < 3; ++i) // бленд per-vertex поправок -> C0 поперёк рёбер
+  for (int i = 0; i < 3; ++i) // blend per-vertex corrections → C0 across edges
   {
     corr += w[static_cast<std::size_t>(i)] * vertexCorrection(e, corner[static_cast<std::size_t>(i)], naive, q);
   }
   return naive + corr;
 }
 
-// Бленд касательных плоскостей вершин: Σ λ_i (z_i + g_i·(q−p_i)). Интерполирует вершины точно
-// (λ_i=1 → z_i), воспроизводит градиент; C0 поперёк рёбер, но gradient-consistent (мерим на линейке).
+// Blend of tangent planes at vertices: Σ λ_i (z_i + g_i·(q−p_i)). Interpolates vertices exactly
+// (λ_i=1 → z_i), reproduces gradient; C0 across edges, but gradient-consistent (measure on ruler).
 double tangentBlendAt(const TinField &tin, const AnisoField &af, int face, Point q)
 {
   const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
@@ -259,13 +259,13 @@ double tangentBlendAt(const TinField &tin, const AnisoField &af, int face, Point
   return r;
 }
 
-// Звенит ли грань (для натяжения): контрольные точки CT (выпуклая оболочка Безье) вылезают за
-// [min,max] угловых глубин больше, чем на eps. Точно, без сэмплинг-дыр. ПЛОСКИЕ/почти-плоские грани
-// (диапазон углов < kFlatRange) НЕ натягиваем: сквозь них изобата не идёт (углы не пересекают контур),
-// их звон bracket'у не вредит, а давить = терять гладкость и возвращать фасетные рёбра.
+// Does face ring (for tension): CT control points (Bezier convex hull) escape
+// [min,max] of corner depths by more than eps. Exact, no sampling holes. FLAT/near-flat faces
+// (corner range < kFlatRange) do NOT tighten: isobath does not pass through them (corners don't cross contour),
+// their ringing doesn't harm bracket, and forcing → lose smoothness and get faceted edges.
 bool faceRings(const TinField &tin, const std::vector<std::array<double, 2>> &vg, int face, double eps)
 {
-  constexpr double kFlatRange = 0.5; // м: грань «плоская» → звон нормален, не натягиваем
+  constexpr double kFlatRange = 0.5; // m: face "flat" → ringing normal, don't tighten
   const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
   const double lo = std::min({tin.depth[static_cast<std::size_t>(t.a)], tin.depth[static_cast<std::size_t>(t.b)],
                               tin.depth[static_cast<std::size_t>(t.c)]});
@@ -279,13 +279,13 @@ bool faceRings(const TinField &tin, const std::vector<std::array<double, 2>> &vg
   return span[0] < lo - eps || span[1] > hi + eps;
 }
 
-// Per-vertex натяжение градиентов против звона: пока есть звенящие грани — ужать градиенты их ВЕРШИН
-// вдвое. Уменьшение градиента НЕ увеличивает звон нигде → монотонно сходится (худший случай — линейный
-// P1, звона нет). По-вершинно (общий множитель у всех граней вершины) → C1 сохранён, без полок-клампа.
+// Per-vertex gradient tension against ringing: while ringing faces exist — halve gradients of their VERTICES.
+// Gradient reduction does NOT increase ringing anywhere → converges monotonically (worst case — linear
+// P1, no ringing). Per-vertex (common factor for all faces at vertex) → C1 preserved, no clamp-plateaus.
 void tensionGradients(const TinField &tin, std::vector<std::array<double, 2>> &vg)
 {
   const std::vector<Triangle> &tris = tin.ct.mesh.triangles;
-  for (int iter = 0; iter < 24; ++iter) // 2^-24 → ≈линейный: сходимость гарантирована
+  for (int iter = 0; iter < 24; ++iter) // 2^-24 → ≈linear: convergence guaranteed
   {
     bool changed = false;
     for (std::size_t f = 0; f < tris.size(); ++f)
@@ -324,8 +324,8 @@ std::vector<int> kRingNodes(const AnisoField &af, const Dcel &dcel, const std::a
       for (const int he : af.incident[static_cast<std::size_t>(u)])
       {
         const int w = halfEdgeDest(dcel, he);
-        // Стенное ребро ИЛИ узел стены — барьер (при blockWalls): не идём через разрыв
-        // (тыл→узел-стены→вода) по НЕ-стенным рёбрам, иначе стенсил тянет чужую сторону (054/§59).
+        // Wall edge OR wall node — barrier (when blockWalls): don't cross break
+        // (back→wall-node→water) over NON-wall edges, else stencil pulls wrong side (054/§59).
         if (dcel.halfEdges[static_cast<std::size_t>(he)].wall || (haveWall && af.wallNode[static_cast<std::size_t>(w)]))
         {
           continue;
@@ -353,7 +353,7 @@ AnisoField buildAnisoField(const TinField &tin, const Dcel &dcel, AnisoParams pa
   {
     const HalfEdge &e = dcel.halfEdges[static_cast<std::size_t>(he)];
     af.incident[static_cast<std::size_t>(e.origin)].push_back(he);
-    if (e.wall) // оба конца wall-ребра — узлы стены (барьер для k-ring)
+    if (e.wall) // both ends of wall-edge — wall nodes (barrier for k-ring)
     {
       af.wallNode[static_cast<std::size_t>(e.origin)] = true;
       af.wallNode[static_cast<std::size_t>(halfEdgeDest(dcel, he))] = true;
@@ -362,7 +362,7 @@ AnisoField buildAnisoField(const TinField &tin, const Dcel &dcel, AnisoParams pa
   af.vgrad = vertexGrads(tin, dcel, af.grads, af.incident);
   if (params.tension)
   {
-    tensionGradients(tin, af.vgrad); // ужать градиенты против CT-звона (anti-overshoot), C1 сохраняется
+    tensionGradients(tin, af.vgrad); // reduce gradients against CT-ringing (anti-overshoot), C1 preserved
   }
   return af;
 }
@@ -371,7 +371,7 @@ double anisoEstimateAt(const TinField &tin, const Dcel &dcel, const AnisoField &
 {
   const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
   const std::array<int, 3> corner = {t.a, t.b, t.c};
-  for (const int v : corner) // hard-pin в исходной вершине (originals-exact)
+  for (const int v : corner) // hard-pin at original vertex (originals-exact)
   {
     if (tin.ct.mesh.vertices[static_cast<std::size_t>(v)] == q)
     {
@@ -384,7 +384,7 @@ double anisoEstimateAt(const TinField &tin, const Dcel &dcel, const AnisoField &
   }
   if (af.params.method == SurfaceMethod::CloughTocher)
   {
-    return cloughTocherAt(tin, af.vgrad, face, q); // градиенты уже натянуты (anti-overshoot) в buildAnisoField
+    return cloughTocherAt(tin, af.vgrad, face, q); // gradients already tensioned (anti-overshoot) in buildAnisoField
   }
   return mlsC0At(tin, dcel, af, face, q);
 }

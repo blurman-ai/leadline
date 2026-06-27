@@ -1,93 +1,93 @@
-# 098 — UMBRELLA: пересборка апскейла «по правильному» (087→088→092→089→091→090)
+# 098 — UMBRELLA: rebuild upscale "correctly" (087→088→092→089→091→090)
 
-- Стадия: 4 (геоморфология — заглавная)
-- Модуль: GEOMORPH / INTERPOLATE / VALIDATE
-- Сложность: epic (зонтик над 087–092)
-- Статус: new
-- Открыто: 2026-06-24
-- Объединяет: 087 BPI, 088 Gradient Field, 092 Correspondence, 089 Features, 090 Placement, 091 Hormann
-- Стоит на: 095 (честный sparse-вход) + 096 (baseline по регионам) — без них шаги неизмеримы
-- Связано: 083 (контур-скелет = локус неоднозначности 092), 085 (probe-вьювер = гейт), 063 (морщины CT)
+- Stage: 4 (geomorphology — headline)
+- Module: GEOMORPH / INTERPOLATE / VALIDATE
+- Complexity: epic (umbrella over 087–092)
+- Status: new
+- Opened: 2026-06-24
+- Combines: 087 BPI, 088 Gradient Field, 092 Correspondence, 089 Features, 090 Placement, 091 Hormann
+- Stands on: 095 (honest sparse input) + 096 (baseline by regions) — without them steps are unmeasurable
+- Related: 083 (contour skeleton = locus of ambiguity 092), 085 (probe viewer = gate), 063 (wrinkles CT)
 
-## Зачем (контекст)
+## Why (context)
 
-На честном sparse-входе (095) текущий апскейл **проигрывает наиву P1** везде, кроме стены
-(096: channel −5%, bank −26%, slope −11%). Визуально это «бессмысленная работа»: дробится куча
-рёбер на отрисовку, точек вставки мало, и они не туда. Причина — текущий апскейл собран ровно из
-подходов, которые доки 087–092 помечают как тупик/корневую причину. Эта задача — **пересобрать**
-апскейл принципиально, **по одному шагу с визуальным гейтом**, а не латать.
+On honest sparse input (095), the current upscale **loses to naive P1** everywhere except wall
+(096: channel −5%, bank −26%, slope −11%). Visually this is "meaningless work": lots of edges break for rendering,
+few insertion points, and they are in the wrong places. The reason — current upscale is built from exactly the
+approaches that docs 087–092 mark as dead end/root cause. This task — **rebuild**
+upscale fundamentally, **one step at a time with visual gate**, not patch.
 
-## Сейчас (по факту) vs Спроектировано (087–092)
+## Current (fact) vs Designed (087–092)
 
-| слой | сейчас в коде | дефект (по докам) | правильный шаг |
+| layer | now in code | defect (per docs) | correct step |
 |---|---|---|---|
-| направление склона | `faceSlope` per-face (кусочно-постоянный, рвётся на рёбрах) | корневая причина кривого aspect/flow/curv/вставки (088) | **088** vertex-based поле |
-| индекс позиции (банка/яма) | TPI неявно в `bank_pit` + `curvature` (два дома) | дублирование, клубок (087) | **087** один `bpiAt` |
-| «куда течёт между редкими контурами» | нет (поле локально плоско в полосе) | дыра между контур-графом и полем (092) | **092** correspondence + slope-lines |
-| детекция фич | разбросана; 064: over-detect ~298 банок/тайл, до 546 м | «плоский треуг» ≠ банка (089) | **089** робастный критерий + тонкий фасад |
-| куда ставить точку | `refine` centroid (040), мало точек | центроид бесполезен на плоском (090) | **090** argmax-отход вдоль slope-line |
-| z-реконструкция | steered-MLS / Clough-Tocher | уже проиграли P1 (030/043/063) | **091** Hormann (единственный непробованный) |
-| отрисовка | display-решётка k×k (appendFace) | это НЕ вставка — чистый рендер; на плоском наиве выглядит как дробление рёбров «без сплайна» | оставить как есть (это корректно — рендер кривизны), не путать с (090) |
+| slope direction | `faceSlope` per-face (piecewise constant, breaks on edges) | root cause of wrong aspect/flow/curv/insertion (088) | **088** vertex-based field |
+| position index (bank/pit) | TPI implicit in `bank_pit` + `curvature` (two homes) | duplication, tangle (087) | **087** one `bpiAt` |
+| "where flow between sparse contours" | no (field locally flat in strip) | gap between contour graph and field (092) | **092** correspondence + slope-lines |
+| feature detection | scattered; 064: over-detect ~298 banks/tile, up to 546 m | "flat triangle" ≠ bank (089) | **089** robust criterion + thin facade |
+| where to place point | `refine` centroid (040), few points | centroid useless on flat (090) | **090** argmax offset along slope-line |
+| z reconstruction | steered-MLS / Clough-Tocher | already lost to P1 (030/043/063) | **091** Hormann (only untested) |
+| rendering | display grid k×k (appendFace) | this is NOT insertion — pure render; on flat naive looks like edge breaking "without spline" | leave as is (this is correct — curvature render), don't confuse with (090) |
 
-Вывод: «куча рёбер без сплайна» = display-решётка (корректна, но на P1 показывать нечего); «мало
-Steiner» = centroid-refine (090 заменит на argmax-отход); «не сплайн» = CT проиграл, ставка на 091.
+Conclusion: "lots of edges without spline" = display grid (correct, but nothing to show on P1); "few
+Steiner" = centroid refine (090 replaces with argmax offset); "not spline" = CT lost, betting on 091.
 
-## Последовательность (топология зависимостей)
+## Sequence (dependency topology)
 
-Порядок ведёт DAG из «Зависит от / Блокирует» под-задач:
+Order follows DAG from "Depends on / Blocks" subtasks:
 
-1. **087 BPI** — свести индекс позиции в `bpiAt` (рефактор, низкий риск). Фундамент для 089.
-2. **088 Gradient Field** — vertex-based поле направления (корневая причина). Блокирует 089/090/091.
-3. **092 Correspondence + slope-lines** — «куда течёт между контурами». Питает 088, блокирует 090/091.
-4. **089 Features** — робастный критерий (закрыть over-detect 064) + тонкий фасад `BathyFeature`.
-5. **091 Hormann (SPIKE)** — 1D-сэмплер вдоль slope-line; kill-criterion. Это `S` для 090-Slope.
-6. **090 Placement** — argmax-отхода вдоль slope-line (1D-сплайн / 2D-Coons). Ядро фикса «куда точка».
+1. **087 BPI** — consolidate position index into `bpiAt` (refactor, low risk). Foundation for 089.
+2. **088 Gradient Field** — vertex-based direction field (root cause). Blocks 089/090/091.
+3. **092 Correspondence + slope-lines** — "where flow between contours". Feeds 088, blocks 090/091.
+4. **089 Features** — robust criterion (close over-detect 064) + thin `BathyFeature` facade.
+5. **091 Hormann (SPIKE)** — 1D sampler along slope-line; kill-criterion. This is `S` for 090-Slope.
+6. **090 Placement** — argmax offset along slope-line (1D spline / 2D Coons). Core of "where point" fix.
 
-> NB: автор перечислил 090 перед 091, но 091 (Hormann-сэмплер) — это 1D-`S` внутри 090, и он spike
-> с правом на честный негатив. Поэтому 091 идёт ПЕРЕД 090. Подтвердить порядок.
+> NB: author listed 090 before 091, but 091 (Hormann sampler) — is 1D-`S` inside 090, and is spike
+> with right to honest negative. So 091 goes BEFORE 090. Confirm order.
 
-Каждый под-док уже несёт свой «Гейт (/view) + инвариант-тесты» — здесь не дублируем, исполняем по ним.
+Each sub-doc already carries its own "Gate (/view) + invariant tests" — we don't duplicate here, execute per them.
 
-## Механизмы самоконтроля (как агент держит себя честным на каждом шаге)
+## Self-control mechanisms (how agent keeps itself honest at each step)
 
-Применять КАЖДЫЙ шаг, в этом порядке:
+Apply EVERY step, in this order:
 
-1. **Audit-first (claim-vs-reality).** Шаг НАЧИНАЕТСЯ с инструментирования текущего поведения и показа
-   дефекта на генерализованном sparse + реальном тайле — ДО любой правки. Вывод audit (число/картинка
-   «что не так сейчас») фиксируется. Не менять, пока разница не видна. [[instrument-to-see-mismatch]]
+1. **Audit-first (claim-vs-reality).** Step BEGINS with instrumenting current behavior and showing
+   defect on generalized sparse + real tile — BEFORE any fix. Audit result (number/picture
+   "what's wrong now") is fixed. Don't change until difference is visible. [[instrument-to-see-mismatch]]
    [[suspect-own-implementation-first]]
-2. **Per-region RMSE-леджер.** После шага — `headline_gate` (генерализованный 401²), записать per-region
-   RMSE в JOURNEY рядом с baseline 096. Запрет: ухудшать worst-case. Цель: двигать целевой регион.
-   Никаких global-average выводов. [[worst-case-not-average]]
-3. **Kill-criterion заранее.** До кода шага записать, что считается ПРОВАЛОМ (особ. 091: Hormann не бьёт
-   P1 per-region → честный негатив в JOURNEY/DECISIONS, закрыть). Никакого «assumed win».
-4. **Визуальный гейт глазами автора.** Слой в /view, по возможности old-vs-new бок-о-бок (088: per-face
-   vs vertex стрелки; 089: старый vs новый критерий; 090: centroid vs argmax-место). Следующий шаг НЕ
-   начинается, пока автор не сказал «гейт ок». [[gate-is-3d-viewer]]
-5. **Инвариант-тест до «готово».** Инварианты под-задачи зелёные. «Стадии нет без гейта И теста».
-6. **Рефактор, не обёртка; без god-класса; реюз.** 087/088/089 прямо требуют «переписать, не
-   прикрутить»; не заводить третий дом (реюз `kRingNodes`, structure-tensor `anisotropy`,
-   `contour_loop`, `faceSlope` как кирпич). Лимиты коммита соблюдать, резать на под-коммиты.
-7. **Скептик-проход до показа.** Прогнать «Самопроверку» (2–3 ручных вход→выход; «что выглядело бы так
-   же при сломанной логике?») ПЕРЕД выводом «гейт пройден». [[verify-on-real-data]]
-8. **Clean-room на каждом шаге.** Метод публичный? растр? новые точки? — три вопроса из шапки под-дока;
-   `needs-citation` стоп-флаги (correspondence-правила 092, scarp-дискриминатор 089) уважать.
+2. **Per-region RMSE ledger.** After step — `headline_gate` (generalized 401²), record per-region
+   RMSE in JOURNEY next to baseline 096. Prohibition: don't worsen worst-case. Goal: move target region.
+   No global-average conclusions. [[worst-case-not-average]]
+3. **Kill-criterion upfront.** Before code of step, record what counts as FAILURE (esp. 091: Hormann does not beat
+   P1 per-region → honest negative in JOURNEY/DECISIONS, close). No "assumed win".
+4. **Visual gate by author's eyes.** Layer in /view, if possible old-vs-new side-by-side (088: per-face
+   vs vertex arrows; 089: old vs new criterion; 090: centroid vs argmax place). Next step does NOT
+   start until author says "gate ok". [[gate-is-3d-viewer]]
+5. **Invariant test before "done".** Subtask invariants green. "No stage without gate AND test".
+6. **Refactor, not wrapper; no god-class; reuse.** 087/088/089 directly require "rewrite, don't bolt on";
+   don't introduce third home (reuse `kRingNodes`, structure-tensor `anisotropy`,
+   `contour_loop`, `faceSlope` as brick). Observe commit limits, cut into sub-commits.
+7. **Skeptic pass before showing.** Run "Self-check" (2–3 manual input→output; "what would look the same
+   with broken logic?") BEFORE concluding "gate passed". [[verify-on-real-data]]
+8. **Clean-room at each step.** Method public? raster? new points? — three questions from sub-doc header;
+   `needs-citation` stop-flags (correspondence rules 092, scarp discriminator 089) respect.
 
-## Ритм исполнения
+## Execution rhythm
 
-Один шаг → audit → код (под-коммиты) → инвариант-тест → `headline_gate` в леджер → `/view` →
-**автор смотрит и говорит теплее/холоднее** → коммит шага со ссылкой на гейт → следующий шаг.
-Между шагами агент НЕ забегает вперёд.
+One step → audit → code (sub-commits) → invariant test → `headline_gate` in ledger → `/view` →
+**author looks and says warmer/colder** → commit step with gate link → next step.
+Between steps agent does NOT jump ahead.
 
-## Гейт умбреллы (definition of done)
+## Umbrella gate (definition of done)
 
-- Пройдены гейты 087→088→092→089→091→090 (каждый — картинка + инвариант).
-- Финальный per-region RMSE на генерализованном sparse: апскейл НЕ проигрывает наиву там, где есть
-  структура (канал/банка), и не хуже наива на гладком склоне — честно, измеримо, видно в /view.
-- Леджер прогресса (по шагам) в JOURNEY — это тело статьи.
+- Passed gates 087→088→092→089→091→090 (each — picture + invariant).
+- Final per-region RMSE on generalized sparse: upscale does NOT lose to naive where structure exists (channel/bank),
+  and not worse than naive on smooth slope — honestly, measurably, visible in /view.
+- Progress ledger (by steps) in JOURNEY — this is the article body.
 
-## НЕ делать
+## Do NOT
 
-- Не латать текущий centroid/per-face/CT путь — пересобираем по докам.
-- Не путать display-решётку (рендер) с вставкой точек (090).
-- Не объявлять шаг успешным без per-region замера + визуального гейта автора.
+- Don't patch current centroid/per-face/CT path — rebuilding per docs.
+- Don't confuse display grid (render) with point insertion (090).
+- Don't declare step successful without per-region measurement + author's visual gate.

@@ -1,186 +1,176 @@
-# 097 — Scoped-профайлер (RAII-гард) + срезать время тестов со 102 c до ≤5 c
+# 097 — Scoped profiler (RAII guard) + cut test time from 102s to ≤5s
 
-- Стадия: cross-cutting (инфраструктура), мотивирована стадиями 3–4 (interpolate/geomorph) и тестами
-- Модуль: новый `src/profile` (или `tools/`), + точечная инструментация горячих модулей, + `tests`
-- Сложность: medium
-- Статус: completed (2026-06-24)
-- Открыто: 2026-06-24
-- Связано: 076/078 (оказались УЖЕ сделаны — быстрый CDT уже в составе замеров); DECISIONS.md
-  (детерминизм вывода), test_harness.h
+- Stage: cross-cutting (infrastructure), motivated by stages 3–4 (interpolate/geomorph) and tests
+- Module: new `src/profile` (or `tools/`), + spot instrumentation of hot modules, + `tests`
+- Complexity: medium
+- Status: completed (2026-06-24)
+- Opened: 2026-06-24
+- Related: 076/078 (already done — fast CDT in measurements); DECISIONS.md (output determinism), test_harness.h
 
-## ИТОГ (закрыто)
+## RESULT (closed)
 
-**Профайлер — сделан.** `src/profile/profiler.h` (свой, header-only, RAII + exclusive self-time + %),
-за флагом `LEADLINE_PROFILE`/`LL_PROFILE`, иначе no-op; харнес таймит каждый тест; self-test
-`tests/profile_test.cpp`. Коммиты `1e9e4af`, `d88f4d1`.
+**Profiler — done.** `src/profile/profiler.h` (custom, header-only, RAII + exclusive self-time + %), behind
+`LEADLINE_PROFILE`/`LL_PROFILE` flag, else no-op; harness times each test; self-test `tests/profile_test.cpp`.
+Commits `1e9e4af`, `d88f4d1`.
 
-**Время тестов:** **47.3 c → 13.4 c (Debug, ×3.5)** безопасными срезами без потери инвариантов
-(headline build@101 + sampling-страйд, `ValidationInput.sampleStride`, общая mesh-фикстура, диагност.
-surface_methods 101→81). **Release: 2.11 c** — цель ≤5 c там уже выполнена.
+**Test time:** **47.3s → 13.4s (Debug, ×3.5)** via safe cuts without losing invariants (headline build@101 +
+sampling-stride, `ValidationInput.sampleStride`, shared mesh fixture, diag. surface_methods 101→81).
+**Release: 2.11s** — goal ≤5s already met.
 
-**Где пол (не миф — пойман крэшами/провалами):** thalweg axis требует 201; синт-чарт бросает *crossing
-constraints* ниже ~101/spacing-10 (генерализация контуров самопересекается). Поэтому дальше Debug режется
-плохо: головы уже на пороге валидности, выигрыш ~300 мс/штука против крэш-floor.
+**Where floor is (not myth — caught by crashes/failures):** thalweg axis needs 201; synth-chart throws
+*crossing constraints* below ~101/spacing-10 (generalized contours self-intersect). So further Debug cuts poorly:
+heads already at validity threshold, gain ~300ms/piece vs crash-floor.
 
-**Главный множитель Debug — `-O0`** (точные `__int128`-предикаты не оптимизируются): −O2 даёт ~6×.
-**Рекомендация:** для быстрых прогонов — `ctest` в Release (2.1 c); ≤1 c в Debug нереалистично для 240
-реальных pipeline-тестов без крупной реструктуризации (не делалось).
+**Main Debug multiplier — `-O0`** (exact `__int128` predicates unoptimized): −O2 gives ~6×.
+**Recommendation:** for quick runs — `ctest` in Release (2.1s); ≤1s in Debug unrealistic for 240 real
+pipeline-tests without major restructuring (not done).
 
-Ниже — исходная постановка и хронология (как делалось / что нашлось / floors), как тело для статьи.
+Below — original spec and chronology (how it was done / what was found / floors), as body for article.
 
-## Зачем
+## Why
 
-Тесты идут ~**102 c** (один бинарь `leadline_tests`, см. CMakeLists `add_executable(leadline_tests …)`).
-Это рвёт рабочий ритм «собрал → прогнал → посмотрел гейт». Цель — понять, **где** уходит время, и срезать
-прогон до **≤5 c (цель ~1 c)**. Чтобы измерять предметно, а не гадать, нужен лёгкий механизм: гард, который
-в **конструкторе** ставит метку старта функции/куска, в **деструкторе** — метку конца, а единый реестр
-суммирует время и число вызовов и печатает сводку «сколько процентов от общего времени ест каждый кусок».
+Tests run ~**102s** (single binary `leadline_tests`, see CMakeLists `add_executable(leadline_tests …)`).
+This breaks the rhythm "build → run → check gate". Goal — understand **where** time goes and cut run to
+**≤5s (target ~1s)**. To measure concretely not guess, need light mechanism: guard that in **constructor**
+marks function/piece start, in **destructor** marks end, and single registry sums time and call counts and
+prints summary "how many percent of total time does each piece eat".
 
-## Что нашлось в литературе (готовые механизмы)
+## What was found in literature (ready mechanisms)
 
-Искал именно «RAII scoped profiler, агрегирует время на функцию + % от общего, портируемо, желательно
-single-header». Кандидаты:
+Looked for exactly "RAII scoped profiler, aggregates time per function + % of total, portable, ideally
+single-header". Candidates:
 
-- **ctrack** (MIT, single-header `ctrack.hpp`, C++17) — почти точное попадание в ТЗ. Макрос `CTRACK`
-  в начале scope — RAII-объект, событие пишется при выходе из scope; `CTRACK_NAME("…")` для именованных
-  кусков. Агрегирует call count, min/mean/median/max, **time active** (суммарно) и **time active
-  exclusive** (за вычетом детей). Вывод: `ctrack::result_print()` / `result_as_string()` /
-  `result_get_tables()` — сводная таблица отсортирована по exclusive-времени и показывает **% от общего**.
-  Зависимостей нет (TBB опционально). → <https://github.com/Compaile/ctrack>
-- **easy_profiler** (yse) — RAII scoped-блоки, но не single-header и тяжелее. → <https://github.com/yse/easy_profiler>
-- **cpp-profiler** (uranix) — single-header, но на сложной рекурсии врёт total. → <https://github.com/uranix/cpp-profiler>
-- **nanoprof** (Kiith) — C11 single-header tracing (таймлайн событий, не агрегатор %). → <https://codeberg.org/Kiith/nanoprof>
-- Обзор инструментов 2026: hacking C++ «Profiling and Benchmarking Tools». → <https://hackingcpp.com/cpp/tools/profilers>
+- **ctrack** (MIT, single-header `ctrack.hpp`, C++17) — nearly perfect fit. Macro `CTRACK` at scope start
+  — RAII object, event written on scope exit; `CTRACK_NAME("…")` for named chunks. Aggregates call count,
+  min/mean/median/max, **time active** (total) and **time active exclusive** (minus children). Output:
+  `ctrack::result_print()` / `result_as_string()` / `result_get_tables()` — summary table sorted by
+  exclusive-time and shows **% of total**. No dependencies (TBB optional). → <https://github.com/Compaile/ctrack>
+- **easy_profiler** (yse) — RAII scoped blocks, but not single-header and heavier. → <https://github.com/yse/easy_profiler>
+- **cpp-profiler** (uranix) — single-header, but lies on complex recursion. → <https://github.com/uranix/cpp-profiler>
+- **nanoprof** (Kiith) — C11 single-header tracing (event timeline, not % aggregator). → <https://codeberg.org/Kiith/nanoprof>
+- 2026 tools review: hacking C++ "Profiling and Benchmarking Tools". → <https://hackingcpp.com/cpp/tools/profilers>
 
-**Литература/источники:** перечисленные ссылки занести в `DECISIONS.md`/`THIRD_PARTY.md` при выборе варианта.
+**Literature/sources:** record listed links in `DECISIONS.md`/`THIRD_PARTY.md` when choosing variant.
 
-## Решение — что взять (обсудить и зафиксировать в DECISIONS.md)
+## Solution — what to take (discuss and fix in DECISIONS.md)
 
-Два варианта, выбрать один:
+Two options, choose one:
 
-1. **Вендорить ctrack** как `third_party/ctrack.hpp` (MIT — совместимо с permissive-таргетом, см.
-   constraint §4). Плюс: готово, протестировано, ровно нужная сводка с %. Минус: внешний код, своя модель
-   потоков/таймеров.
-2. **Свой минимальный `src/profile`** (~50–80 строк) в стиле проекта (Allman, `name_`, single
-   responsibility), вдохновлённый ctrack, но без лишнего: `ScopedTimer` (ctor пишет `now()`, dtor
-   добавляет `dur`+1 вызов в глобальный реестр по ключу `file:line:label`), `report()` печатает таблицу
-   `label | calls | total | % от total`, отсортированную по убыванию. Плюс: минимум зависимостей (канон
-   CLAUDE.md «minimum, permissive only»), полный контроль. Минус: написать и проверить самим.
+1. **Vendor ctrack** as `third_party/ctrack.hpp` (MIT — compatible with permissive target, see constraint §4).
+   Plus: ready, tested, exact summary with %. Minus: external code, own threading/timing model.
+2. **Custom minimal `src/profile`** (~50–80 lines) in project style (Allman, `name_`, single responsibility),
+   inspired by ctrack but without bloat: `ScopedTimer` (ctor writes `now()`, dtor adds `dur`+1 call to
+   global registry by `file:line:label` key), `report()` prints table `label | calls | total | % of total`,
+   sorted by descending. Plus: min dependencies (CLAUDE.md canon "minimum, permissive only"), full control.
+   Minus: write and verify ourselves.
 
-Рекомендация: **вариант 2** для постоянной инструментации (мелкий, наш стиль, легко держать
-детерминизм), а ctrack — как референс/прото для разовой охоты, если своего не хватит. Но это к обсуждению.
+Recommendation: **option 2** for permanent instrumentation (small, our style, easy to keep deterministic),
+ctrack as reference/proto for one-off hunts if ours isn't enough. But up for discussion.
 
-### Жёсткое требование детерминизма (DECISIONS.md)
+### Hard determinism requirement (DECISIONS.md)
 
-Профилирование меряет wall-clock → **недетерминировано по определению**. Поэтому:
+Profiling measures wall-clock → **nondeterministic by definition**. Therefore:
 
-- Инструментация **не имеет права влиять на вывод пайплайна** (TIN/метрики/контуры). Только замер +
-  печать в stderr/отчёт.
-- За флагом компиляции (напр. `LL_PROFILE`); в обычной сборке `ScopedTimer` — пустышка (no-op, zero-cost).
-- Никаких таймеров внутри кода, чей результат идёт в TIN или headline-число.
+- Instrumentation **must not affect pipeline output** (TIN/metrics/contours). Only measurement + print to
+  stderr/report.
+- Behind compilation flag (e.g., `LL_PROFILE`); in normal build `ScopedTimer` is stub (no-op, zero-cost).
+- No timers inside code whose result goes into TIN or headline-number.
 
-## Что сделать
+## What to do
 
-1. Выбрать вариант (вендор ctrack / свой `src/profile`), зафиксировать в `DECISIONS.md` + `THIRD_PARTY.md`
-   со ссылками выше.
-2. Реализовать механизм: RAII-гард + единый реестр (агрегирует суммарное время и число вызовов) +
-   `report()` со сводкой «% от общего времени».
-3. За флагом `LL_PROFILE`; по умолчанию off и zero-cost.
-4. **Инструментировать охоту за 102 c:** обернуть прогон тестов / ключевые стадии и получить таблицу
-   «кто ест время». Кандидаты априори — CDT/insertion (076/078), upscale, densify, реальный ingest,
-   повторная триангуляция в каждом тесте.
-5. По результатам — **срезать время тестов до ≤5 c (цель ~1 c)**: вынести дорогой общий setup в общую
-   фикстуру, уменьшить размеры синтетических входов там, где размер не несёт инварианта, убрать
-   дублирующие тяжёлые прогоны, при необходимости Release для измерительного прогона (но дефолт сборки
-   остаётся Debug).
-   **Не** ослаблять сами инварианты ради скорости — резать стоимость, а не покрытие.
+1. Choose variant (vendor ctrack / custom `src/profile`), fix in `DECISIONS.md` + `THIRD_PARTY.md` with
+   links above.
+2. Implement mechanism: RAII guard + single registry (aggregates total time and call counts) + `report()`
+   with summary "% of total time".
+3. Behind `LL_PROFILE` flag; default off and zero-cost.
+4. **Instrument the 102s hunt:** wrap test run / key stages and get table "who eats time". Candidates a priori
+   — CDT/insertion (076/078), upscale, densify, real ingest, re-triangulation in each test.
+5. By results — **cut test time to ≤5s (target ~1s)**: move expensive shared setup into shared fixture, reduce
+   synthetic input sizes where size doesn't carry invariant, remove duplicate heavy runs, use Release for
+   measurement run if needed (but default build stays Debug).
+   **Don't** weaken invariants themselves for speed — cut cost not coverage.
 
-## Гейт (по канону: видно + проверяется)
+## Gate (by canon: visible + verifiable)
 
-- Видно: запуск с `LL_PROFILE` печатает таблицу `label | calls | total | %`, суммирующую до 100%, и из неё
-  **сразу читается**, какие 2–3 куска съели 102 c.
-- Видно: после оптимизации `ctest`/прогон `leadline_tests` идёт **≤5 c** (зафиксировать до/после в
-  `TIMELOG.md`).
-- Проверяется: тест на сам реестр — два scope с известным числом вызовов дают правильные call counts и
-  ненулевые суммы; в обычной сборке (без `LL_PROFILE`) гард — no-op.
-- Проверяется: число тестов и набор инвариантов **не уменьшились** (срезали стоимость, не покрытие).
+- Visible: run with `LL_PROFILE` prints table `label | calls | total | %` summing to 100%, from which
+  **immediately reads** which 2–3 pieces ate 102s.
+- Visible: after optimization `ctest`/run `leadline_tests` goes **≤5s** (record before/after in `TIMELOG.md`).
+- Verified: test on registry itself — two scopes with known call counts give correct call counts and
+  nonzero sums; in normal build (no `LL_PROFILE`) guard is no-op.
+- Verified: count of tests and set of invariants **not reduced** (cut cost not coverage).
 
-## Прогресс (2026-06-24)
+## Progress (2026-06-24)
 
-**Профайлер сделан (свой).** `src/profile/profiler.h` — header-only, RAII `ScopedTimer` (ctor пишет
-старт, dtor суммирует в единый реестр self/inclusive время + число вызовов), `report()` печатает таблицу
-`self_ms | % | calls | incl_ms | label`, отсортированную по self, % суммируется в 100% (exclusive: время
-детей вычитается из родителя через thread_local стек). За флагом `LEADLINE_PROFILE`/`LL_PROFILE`; без него
-макросы `LL_PROFILE_SCOPE/FUNC/REPORT` — no-op (проверено: обычный Debug собирается и проходит). Харнес
-(`tests/test_harness.h`) оборачивает каждый тест в `LL_PROFILE_SCOPE(tc.name)` и зовёт `LL_PROFILE_REPORT()`.
-Self-test: `tests/profile_test.cpp` (call counts; exclusive ≤ inclusive; parent incl ≥ child incl).
-Референс — ctrack (MIT), ссылки выше.
+**Profiler done (custom).** `src/profile/profiler.h` — header-only, RAII `ScopedTimer` (ctor writes start,
+dtor sums to single registry self/inclusive time + call counts), `report()` prints table `self_ms | % |
+calls | incl_ms | label`, sorted by self, % sums to 100% (exclusive: child time subtracted from parent via
+thread_local stack). Behind `LEADLINE_PROFILE`/`LL_PROFILE` flag; without it macros `LL_PROFILE_SCOPE/FUNC/
+REPORT` are no-op (verified: normal Debug builds and passes). Harness (`tests/test_harness.h`) wraps each
+test in `LL_PROFILE_SCOPE(tc.name)` and calls `LL_PROFILE_REPORT()`. Self-test: `tests/profile_test.cpp`
+(call counts; exclusive ≤ inclusive; parent incl ≥ child incl). Reference — ctrack (MIT), links above.
 
-**Диагноз 102 c (на этой машине 47.3 c baseline).** Профиль показал: 2 теста = **86%**:
-`headline_is_deterministic` (56%) + `headline_geomorph_beats_naive_in_channel_and_bank` (30%). Оба зовут
-`headlineRmse()` (всего 3 прогона: 1 + 2 на детерминизм), который строил truth-сетку **401×401** и гонял
-по ней полный Stage-4. Ни один из этих тестов **не утверждает значение/win** — только `isfinite` и
-детерминизм (диагностика до 095/096). Авторитетное headline-число живёт в `tools/headline_gate.cpp` —
-сетка в тесте была чистой дубль-стоимостью.
+**Diagnosis of 102s (47.3s baseline on this machine).** Profile showed: 2 tests = **86%**:
+`headline_is_deterministic` (56%) + `headline_geomorph_beats_naive_in_channel_and_bank` (30%). Both call
+`headlineRmse()` (3 total runs: 1 + 2 for determinism) which built truth-grid **401×401** and ran full
+Stage-4 on it. None of these tests **assert value/win** — only `isfinite` and determinism (diagnostics
+before 095/096). Authoritative headline-number lives in `tools/headline_gate.cpp` — grid in test was pure
+duplicate cost.
 
-**Сделанный срез:** сетка в тестовом `headlineRmse()` → **101×101** (та же область 1000×1000, все 4 региона,
-те же кодопути). Инварианты не тронуты. Результат: **47.3 c → 16.0 c** (Debug, 234 теста зелёные).
+**Cut made:** grid in test `headlineRmse()` → **101×101** (same 1000×1000 area, all 4 regions, same codepaths).
+Invariants untouched. Result: **47.3s → 16.0s** (Debug, 234 tests green).
 
-**Остаток до ≤5 c (следующий заход).** После среза профиль плоский, доминирующего теста нет; время
-размазано по ~15 pipeline-тестам (`probe_upscale_scene_adds_geomorph`, `surface_methods_full_comparison`,
+**Remainder to ≤5s (next pass).** After cut profile is flat, no dominant test; time spread across ~15
+pipeline-tests (`probe_upscale_scene_adds_geomorph`, `surface_methods_full_comparison`,
 `error_metrics_harness_valid_and_deterministic`, `sliver_refine_fan_iter_*`, `bank_membership_*`, `aniso_*`,
-`surface_diag_*` …), каждый строит свой `buildStage4Mesh` (~80 мс на 101×101). Это и есть пол: дальнейшее
-урезание сеток упирается в **load-bearing разрешение**.
+`surface_diag_*` …), each builds its own `buildStage4Mesh` (~80ms on 101×101). This is the floor: further
+grid cuts hit **load-bearing resolution**.
 
-**Подтверждено экспериментом:** попытка `thalweg seabedMesh` 201→101 уронила
-`thalweg_pruned_channel_on_axis` (`minOffset < 5.0` — пруненный тальвег уходит от оси канала на грубой
-сетке). Откатил. Вывод: слепое урезание сеток ломает геометрические инварианты — каждый срез надо
-проверять прогоном (worst-case, не average), а часть тестов 201/101 разрешение несёт по делу.
+**Confirmed by experiment:** attempt `thalweg seabedMesh` 201→101 broke `thalweg_pruned_channel_on_axis`
+(`minOffset < 5.0` — pruned thalweg drifts from axis on coarse grid). Rolled back. Conclusion: blind grid cuts
+break geometric invariants — each cut must be checked by run (worst-case not average), and part of tests 201/101
+resolution carries by design.
 
-**Два честных пути до ≤1 c (нужно решение автора):**
-1. **Оптимизировать сам пайплайн** — `buildStage4Mesh` зовётся десятками тестов по ~80 мс; узкое место —
-   вставка/локация в CDT (задачи **076 fast point location**, **078 incremental local insertion**, обе ещё
-   `new`). Ускорение ядра удешевит ВСЕ тесты разом, не трогая ни одной сетки и ни одного инварианта. Это
-   правильный рычаг для ~1 c.
-2. **Общая ленивая mesh-фикстура** — строить аналитический mesh один раз и переиспользовать в тестах, что
-   только читают его (детерминизм-тесты строят дважды по определению — их не трогать). Это новая сущность в
-   харнесе → требует явного согласия (CLAUDE.md: «0 новых абстракций без запроса»).
+**Two honest paths to ≤1s (need author decision):**
+1. **Optimize pipeline itself** — `buildStage4Mesh` called by dozens of tests ~80ms each; bottleneck —
+   insertion/location in CDT (tasks **076 fast point location**, **078 incremental local insertion**, both
+   still `new`). Core speedup cheapens ALL tests at once, touching no grid or invariant. This is the right
+   lever for ~1s.
+2. **Shared lazy mesh-fixture** — build analytic mesh once and reuse in tests that only read it (determinism
+   tests build twice by definition — don't touch them). This is new entity in harness → needs explicit consent
+   (CLAUDE.md: "0 new abstractions without request").
 
-Точечные срезы сеток (как headline) дают ещё немного, но каждый — с ревью по результату и проверкой, что
-инвариант не зависит от разрешения.
+Spot grid cuts (like headline) give a bit more, but each needs review of result and check that invariant
+doesn't depend on resolution.
 
-**Путь 2 сделан (общая mesh-фикстура).** `tests/seabed_fixture.h` — `sharedAnalyticScene(spec)` лениво
-строит truth+Stage4Mesh раз на каждый GridSpec, отдаёт const& (тип-система запрещает мутацию → шарят
-только read-only тесты; детерминизм-тесты строят своё). Переведено ~18 const-площадок (thalweg 201×7,
-clough×4, coons×2, nielson, powell×2, bank_pit×3, viewer_json×2, probe×4). Эффект виден точечно
-(`clough_*_interpolates` 30мс→0.9мс), но **wall-clock не сдвинулся (16.0 c)** — редундантные build'ы не
-были узким местом.
+**Path 2 done (shared mesh-fixture).** `tests/seabed_fixture.h` — `sharedAnalyticScene(spec)` lazily builds
+truth+Stage4Mesh once per GridSpec, returns const& (type system forbids mutation → only read-only tests share;
+determinism-tests build their own). Migrated ~18 const-sites (thalweg 201×7, clough×4, coons×2, nielson,
+powell×2, bank_pit×3, viewer_json×2, probe×4). Effect visible locally (`clough_*_interpolates` 30ms→0.9ms),
+but **wall-clock didn't shift (16.0s)** — redundant builds weren't bottleneck.
 
-**Срез сеток — сделано (выбор автора «сначала ≤5 c»).** Безопасные срезы у resolution-independent
-тестов: headline — build остаётся 101 (ниже ~101 синт-чарт даёт пересекающиеся констрейнты — порог
-валидности!), а sampling прорежён страйдом 2 (`headline_is_deterministic` 1980→519 мс,
-`headline_geomorph` 989→260 мс); `error_metrics_harness` — добавлен `ValidationInput.sampleStride`
-(src, default 1 = main/ddt_truth байт-идентичны), тест ставит 2. **Итог: 47.3 c → 13.4 c (×3.5)**, все
-240 зелёные, ни один инвариант не тронут.
+**Grid cut — done (author choice "≤5s first").** Safe cuts on resolution-independent tests: headline —
+build stays 101 (below ~101 synth-chart gives crossing constraints — validity threshold!), but sampling
+thinned by stride 2 (`headline_is_deterministic` 1980→519ms, `headline_geomorph` 989→260ms);
+`error_metrics_harness` — added `ValidationInput.sampleStride` (src, default 1 = main/ddt_truth byte-identical),
+test sets 2. **Result: 47.3s → 13.4s (×3.5)**, all 240 green, no invariant touched.
 
-**Floors (load-bearing разрешение, проверено крэшами/провалами):** thalweg axis требует 201;
-синт-чарт ломается (crossing constraints) ниже ~101. Дальнейшие срезы у голов (surface_methods,
-sliver_refine, probe_upscale, bank_membership) рискуют инвариантами качества/фич — не трогать без нужды.
+**Floors (load-bearing resolution, verified by crashes/failures):** thalweg axis needs 201; synth-chart
+breaks (crossing constraints) below ~101. Further cuts on heads (surface_methods, sliver_refine, probe_upscale,
+bank_membership) risk quality/feature invariants — don't touch without reason.
 
-**Уточнение корня (важно для 076/078).** На тестовых фикстурах mesh маленький (127…~1000 узлов; чарт 24k
-лежит в gitignored `data/`), а `locateFace` уже ходит walk'ом по DCEL от hint (sample.cpp:59) — он
-быстрый. Значит вес тяжёлых ГОЛОВ — плотные sampling-петли + итеративный sliver-refine + 2× проходы
-детерминизм-тестов.
+**Root clarification (important for 076/078).** On test fixtures mesh is small (127…~1k nodes; 24k chart in
+gitignored `data/`), and `locateFace` already walks DCEL from hint (sample.cpp:59) — it's fast. So weight of
+heavy HEADS — dense sampling loops + iterative sliver-refine + 2× determinism-test passes.
 
-**НО (измерено инструментацией `delaunayConstrained` через LL_PROFILE_FUNC):** CDT-build = **2.9 c =
-22% всего прогона**, размазанные по **294 вызовам** (~10 мс каждый). То есть моя ранняя оценка «076 для
-тестов даст немного» — НЕВЕРНА: 076 ускорит длинный хвост из ~240 pipeline-тестов и снимет ~эти 2.9 c.
-**Вывод (уточнённый): к ≤5 c ведёт связка — 076 (быстрый build, −~2.9 c потолок) + аккуратные срезы у
-голов.** ≤1 c для 240 реальных pipeline-тестов нереалистично без крупной реструктуризации.
+**BUT (measured by instrumenting `delaunayConstrained` via LL_PROFILE_FUNC):** CDT-build = **2.9s = 22% of
+total run**, spread over **294 calls** (~10ms each). So my early estimate "076 gives tests a bit" — WRONG:
+076 speeds up long tail of ~240 pipeline-tests and removes ~these 2.9s. **Conclusion (refined): to ≤5s leads
+pair — 076 (fast build, −~2.9s ceiling) + careful head cuts.** ≤1s for 240 real pipeline-tests unrealistic
+without major restructuring.
 
-## НЕ делать
+## Do NOT do
 
-- Не тащить тяжёлые профайлеры (easy_profiler) и не вводить зависимость от TBB.
-- Не давать таймерам влиять на детерминированный вывод пайплайна.
-- Не ускорять тесты ослаблением/удалением инвариантных проверок (bracket/consistency/predicate-exactness).
-- Не строить «движок профилирования» на вырост (YAGNI) — один конкретный механизм.
+- Don't pull heavy profilers (easy_profiler) or introduce TBB dependency.
+- Don't let timers affect deterministic pipeline output.
+- Don't speed tests by weakening/removing invariant checks (bracket/consistency/predicate-exactness).
+- Don't build "profiling engine" for future (YAGNI) — one concrete mechanism.

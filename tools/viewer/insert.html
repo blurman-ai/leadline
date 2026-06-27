@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <!--
-  leadline insert-demo — ЧИСТАЯ ВИЗУАЛИЗАЦИЯ. Ровно три слоя: TIN до вставки, вставленные точки,
-  TIN после. Читает window.INSERT_DATA (из insert_data.js, пишет `leadline insert-demo`).
-  Геометрию НЕ считает — только отображает посчитанное в C++.
+  leadline insert-demo — PURE VISUALIZATION. Exactly three layers: TIN before insertion, inserted points,
+  TIN after. Reads window.INSERT_DATA (from insert_data.js, written by `leadline insert-demo`).
+  Does NOT compute geometry — only displays what was computed in C++.
 -->
-<html lang="ru">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <title>leadline insert-demo</title>
@@ -27,13 +27,13 @@
   <canvas id="c"></canvas>
   <div id="panel">
     <h1>insert-demo</h1>
-    <label><input type="checkbox" id="ly-before" checked /> <span class="sw" style="background:#7f8a99"></span>TIN до</label>
-    <label><input type="checkbox" id="ly-inserted" checked /> <span class="sw" style="background:#ff3b3b"></span>вставленные точки</label>
-    <label><input type="checkbox" id="ly-after" /> <span class="sw" style="background:#49d07a"></span>TIN после</label>
-    <label><input type="checkbox" id="ly-span" checked /> <span class="sw" style="background:#ffd400"></span>щепки с перепадом (мишень)</label>
-    <label><input type="checkbox" id="ly-flat" /> <span class="sw" style="background:#6b7785"></span>плоские (invalid-flat)</label>
+    <label><input type="checkbox" id="ly-before" checked /> <span class="sw" style="background:#7f8a99"></span>TIN before</label>
+    <label><input type="checkbox" id="ly-inserted" checked /> <span class="sw" style="background:#ff3b3b"></span>inserted points</label>
+    <label><input type="checkbox" id="ly-after" /> <span class="sw" style="background:#49d07a"></span>TIN after</label>
+    <label><input type="checkbox" id="ly-span" checked /> <span class="sw" style="background:#ffd400"></span>slivers with drop (target)</label>
+    <label><input type="checkbox" id="ly-flat" /> <span class="sw" style="background:#6b7785"></span>flat (invalid-flat)</label>
     <div class="grp">
-      <strong>Вертикаль ×<span id="vex">8</span></strong>
+      <strong>Vertical ×<span id="vex">8</span></strong>
       <input type="range" id="vexag" min="1" max="40" value="8" />
     </div>
   </div>
@@ -46,7 +46,7 @@
   <script type="module" src="insert.js"></script>
   <script type="module">
     if (!window.INSERT_DATA) {
-      document.body.innerHTML = '<div class="err">Нет insert_data.js. Запусти: leadline insert-demo &lt;chart&gt; tools/viewer</div>';
+      document.body.innerHTML = '<div class="err">No insert_data.js. Run: leadline insert-demo &lt;chart&gt; tools/viewer</div>';
     }
   </script>
 </body>

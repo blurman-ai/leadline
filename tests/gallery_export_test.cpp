@@ -24,7 +24,7 @@ const std::string kCell = "enc_us5ny1cm_sub";
 
 } // namespace
 
-// Экспорт галереи: непуст, поля выровнены, и БАЙТ-ИДЕНТИЧЕН при ре-экспорте (детерминизм — инвариант 106).
+// Gallery export: non-empty, fields aligned, and BYTE-IDENTICAL on re-export (determinism — invariant 106).
 LL_TEST(gallery_export_deterministic_nonempty)
 {
   const int n1 = exportGallery({kChart}, "gallery_test_a", 50);
@@ -35,15 +35,15 @@ LL_TEST(gallery_export_deterministic_nonempty)
   const std::string ja = slurp("gallery_test_a/gallery/" + kCell + ".js");
   const std::string jb = slurp("gallery_test_b/gallery/" + kCell + ".js");
   CHECK(!ja.empty());
-  CHECK(ja == jb); // детерминизм: тот же чарт -> байт-в-байт та же сцена
+  CHECK(ja == jb); // determinism: same chart -> byte-identical scene
 
-  // Per-cell global (пикер грузит именно эту карту) + слой классификатора + наив-поверхность для разреза.
+  // Per-cell global (picker loads exactly this map) + classifier layer + naive surface for section.
   CHECK(ja.rfind("window.LEADLINE_GALLERY[\"" + kCell + "\"]", 0) == 0);
-  CHECK(ja.find("классификатор/") != std::string::npos);
-  CHECK(ja.find("поверхность/наив") != std::string::npos);
+  CHECK(ja.find("classifier/") != std::string::npos);
+  CHECK(ja.find("surface/naive") != std::string::npos);
 }
 
-// Манифест перечисляет собранную карту; профиль-golden непуст (>10 проб) — иначе разрез не на чем сверять.
+// Manifest lists collected map; profile-golden non-empty (>10 samples) — else section has nothing to check.
 LL_TEST(gallery_export_manifest_and_section)
 {
   CHECK(exportGallery({kChart}, "gallery_test_c", 50) == 1);
@@ -53,12 +53,12 @@ LL_TEST(gallery_export_manifest_and_section)
   CHECK(man.find("\"faces\":") != std::string::npos);
 
   const std::string sec = slurp("gallery_test_c/gallery/" + kCell + ".section.txt");
-  CHECK(sec.compare(0, 1, "A") == 0); // заголовок A/B/N
+  CHECK(sec.compare(0, 1, "A") == 0); // header A/B/N
   CHECK(sec.find("dist,depth,wx,wy") != std::string::npos);
-  CHECK(std::count(sec.begin(), sec.end(), '\n') > 14); // > ~10 проб + 4 строки заголовка
+  CHECK(std::count(sec.begin(), sec.end(), '\n') > 14); // > ~10 samples + 4 header lines
 }
 
-// Слишком мелкая/пустая карта (порог minFaces огромный) пропускается, манифест пуст -> 0 карт.
+// Too small/empty map (minFaces threshold huge) skipped, manifest empty -> 0 maps.
 LL_TEST(gallery_export_skips_empty)
 {
   CHECK(exportGallery({kChart}, "gallery_test_d", 1000000) == 0);

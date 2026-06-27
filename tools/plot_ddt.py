@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Гейт DDT (084, Dyn-Levin-Rippa 1990 ABN edge-swap). ТОЛЬКО рисование.
-Вход stdin: блоки BEFORE/AFTER из ddt_gate — 'TAG nv nf flips', nv строк 'x y depth',
-nf строк 'a b c'. argv[1]=out.png. Фон — глубина (виден канал/склон/банка). Диагонали,
-которые DDT развернул: КРАСНАЯ пунктирная = старая (Делоне, поперёк фичи), ЗЕЛЁНАЯ = новая
-(вдоль фичи). Скептик-метрика: видно, что зелёные ложатся вдоль изобат/русла, а не поперёк."""
+"""DDT gate (084, Dyn-Levin-Rippa 1990 ABN edge-swap). Plotting only.
+Input stdin: BEFORE/AFTER blocks from ddt_gate — 'TAG nv nf flips', nv rows 'x y depth',
+nf rows 'a b c'. argv[1]=out.png. Background — depth (channel/slope/bank visible). Diagonals
+flipped by DDT: RED dashed = old (Delaunay, across feature), GREEN = new
+(along feature). Skeptic metric: green lines lie along isobaths/channels, not across."""
 import sys
 import matplotlib
 
@@ -47,24 +47,24 @@ flips = before[5]
 
 eb = edge_set(before[4])
 ea = edge_set(after[4])
-old_diag = eb - ea  # рёбра, которые flip УБРАЛ (старая диагональ, поперёк фичи)
-new_diag = ea - eb  # рёбра, которые flip ДОБАВИЛ (новая диагональ, вдоль фичи)
+old_diag = eb - ea  # edges that flip removed (old diagonal, across feature)
+new_diag = ea - eb  # edges that flip added (new diagonal, along feature)
 
 fig, axes = plt.subplots(1, 2, figsize=(16, 8))
 for ax, blk, diag, col, lab in (
-    (axes[0], before, old_diag, "#d62728", "старая диагональ (Делоне, поперёк)"),
-    (axes[1], after, new_diag, "#2ca02c", "новая диагональ (DDT, вдоль фичи)"),
+    (axes[0], before, old_diag, "#d62728", "old diagonal (Delaunay, across)"),
+    (axes[1], after, new_diag, "#2ca02c", "new diagonal (DDT, along feature)"),
 ):
     tag, xs, ys, dz, faces, _ = blk
     ax.tripcolor(xs, ys, faces, dz, shading="gouraud", cmap="Blues", alpha=0.9)
-    # вся сетка тонким серым (LineCollection — быстро на больших картах)
+    # all mesh thin gray (LineCollection — fast on large maps)
     mesh = [[(xs[u], ys[u]), (xs[v], ys[v])] for e in (edge_set(faces),) for (u, v) in e]
     ax.add_collection(LineCollection(mesh, colors="0.6", linewidths=0.12, zorder=2))
-    # развёрнутые диагонали — жирно
+    # flipped diagonals — thick
     ls = "--" if tag == "BEFORE" else "-"
     seg = [[(xs[u], ys[u]), (xs[v], ys[v])] for (u, v) in diag]
     ax.add_collection(LineCollection(seg, colors=col, linewidths=1.2, linestyles=ls, zorder=3))
-    if len(sys.argv) >= 6:  # опц. зум: argv[2..5] = xmin ymin xmax ymax
+    if len(sys.argv) >= 6:  # opt. zoom: argv[2..5] = xmin ymin xmax ymax
         bb = [float(a) for a in sys.argv[2:6]]
         ax.set_xlim(bb[0], bb[2])
         ax.set_ylim(bb[1], bb[3])
@@ -72,12 +72,12 @@ for ax, blk, diag, col, lab in (
         ax.set_xlim(min(xs), max(xs))
         ax.set_ylim(min(ys), max(ys))
     ax.set_aspect("equal")
-    ax.set_title(f"{tag}: {lab}  ({len(diag)} рёбер)", fontsize=12)
+    ax.set_title(f"{tag}: {lab}  ({len(diag)} edges)", fontsize=12)
     ax.set_xticks([])
     ax.set_yticks([])
 
 fig.suptitle(
-    f"DDT ABN-swap (084): {flips} диагоналей развёрнуто вдоль фич — фон = глубина (тёмное = глубже)",
+    f"DDT ABN-swap (084): {flips} diagonals flipped along features — background = depth (dark = deeper)",
     fontsize=13,
 )
 fig.tight_layout()

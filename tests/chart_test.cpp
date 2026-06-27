@@ -37,13 +37,13 @@ SparseChart makeChart()
 LL_TEST(chart_has_contours_soundings_depare_wall)
 {
   const SparseChart c = makeChart();
-  CHECK(c.contours.size() == 3); // уровни 10, 15, 20
+  CHECK(c.contours.size() == 3); // levels 10, 15, 20
   CHECK(!c.soundings.empty());
   REQUIRE(c.depare.size() == 1);
   CHECK(c.depare.front().zmin == 10.0);
   CHECK(c.depare.front().zmax == 20.0);
   REQUIRE(c.walls.size() == 1);
-  CHECK(c.walls.front().line.size() >= 2); // стена = плотная полилиния причала (>=2 точки)
+  CHECK(c.walls.front().line.size() >= 2); // wall = dense dock polyline (>=2 points)
 }
 
 namespace
@@ -57,7 +57,7 @@ bool withinGrid(const leadline::Point &p)
 
 } // namespace
 
-// Инвариант: все вершины чарта лежат в рабочем диапазоне сетки (предикаты остаются точными).
+// Invariant: all chart vertices lie in grid working range (predicates remain exact).
 LL_TEST(chart_vertices_within_grid_bounds)
 {
   const SparseChart c = makeChart();
@@ -82,7 +82,7 @@ LL_TEST(chart_vertices_within_grid_bounds)
   }
 }
 
-// Инвариант originals-preserved: запись -> чтение восстанавливает оригиналы ТОЧНО (zero deviation).
+// Invariant originals-preserved: write → read recovers originals EXACTLY (zero deviation).
 LL_TEST(chart_roundtrip_preserves_originals_exactly)
 {
   const SparseChart a = makeChart();
@@ -104,8 +104,8 @@ LL_TEST(chart_roundtrip_preserves_originals_exactly)
   REQUIRE(a.soundings.size() == b.soundings.size());
   for (std::size_t k = 0; k < a.soundings.size(); ++k)
   {
-    CHECK(a.soundings[k].pos == b.soundings[k].pos);     // позиция точно
-    CHECK(a.soundings[k].depth == b.soundings[k].depth); // глубина точно (precision 17)
+    CHECK(a.soundings[k].pos == b.soundings[k].pos);     // position exact
+    CHECK(a.soundings[k].depth == b.soundings[k].depth); // depth exact (precision 17)
   }
 
   REQUIRE(b.walls.size() == 1);

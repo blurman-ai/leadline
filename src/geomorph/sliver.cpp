@@ -20,7 +20,7 @@ namespace
 
 constexpr double kPi = 3.14159265358979323846;
 
-// Угол при вершине a между рёбрами a→b и a→c (градусы), через atan2(|cross|, dot) — устойчив к тупым углам.
+// Angle at vertex a between edges a→b and a→c (degrees), via atan2(|cross|, dot) — robust to obtuse angles.
 double angleAt(const Point &a, const Point &b, const Point &c)
 {
   const double ux = static_cast<double>(b.x - a.x);
@@ -42,7 +42,7 @@ double len2(const Point &a, const Point &b)
   return dx * dx + dy * dy;
 }
 
-// Середина самого длинного ребра грани (целочисленная).
+// Midpoint of longest edge of face (integer).
 Point longestEdgeMid(const Point &a, const Point &b, const Point &c)
 {
   const double ab = len2(a, b);
@@ -53,7 +53,7 @@ Point longestEdgeMid(const Point &a, const Point &b, const Point &c)
   return Point{(p.x + q.x) / 2, (p.y + q.y) / 2};
 }
 
-// Индексы вершин самого длинного ребра грани.
+// Vertex indices of longest edge of face.
 std::pair<int, int> longestEdgeIdx(const Triangle &t, const std::vector<Point> &v)
 {
   const double ab = len2(v[static_cast<std::size_t>(t.a)], v[static_cast<std::size_t>(t.b)]);
@@ -66,7 +66,7 @@ std::pair<int, int> longestEdgeIdx(const Triangle &t, const std::vector<Point> &
   return (bc >= ca) ? std::pair<int, int>{t.b, t.c} : std::pair<int, int>{t.c, t.a};
 }
 
-// Разбить constraint ci пополам: новый узел-середина (Z = средняя глубина концов), (p,q) → (p,m),(m,q).
+// Split constraint ci in half: new midpoint node (Z = average depth of ends), (p,q) → (p,m),(m,q).
 void splitConstraint(CdtInput &out, int ci, int p, int q)
 {
   const std::size_t pu = static_cast<std::size_t>(p);
@@ -85,7 +85,7 @@ void splitConstraint(CdtInput &out, int ci, int p, int q)
 
 std::vector<Point> sliverSteiner(const Triangulation &mesh, double minAngleDeg)
 {
-  std::set<std::pair<std::int64_t, std::int64_t>> seen;
+  std::set<std::pair<std::int64_t, std::int64_t>> seen; // dedup by (x,y)
   std::vector<Point> out;
   for (const Triangle &t : mesh.triangles)
   {
@@ -112,7 +112,7 @@ int sliverCount(const Triangulation &mesh, double minAngleDeg)
   {
     n += minAngle(mesh.vertices[static_cast<std::size_t>(t.a)], mesh.vertices[static_cast<std::size_t>(t.b)],
                   mesh.vertices[static_cast<std::size_t>(t.c)]) < minAngleDeg
-             ? 1
+             ? 1 // is sliver
              : 0;
   }
   return n;
@@ -120,7 +120,7 @@ int sliverCount(const Triangulation &mesh, double minAngleDeg)
 
 std::map<std::pair<int, int>, int> buildConstraintMap(const std::vector<ConstraintSegment> &cs)
 {
-  std::map<std::pair<int, int>, int> m; // (min,max индекс) → индекс constraint
+  std::map<std::pair<int, int>, int> m; // (min,max index) → constraint index
   for (int i = 0; i < static_cast<int>(cs.size()); ++i)
   {
     m[{std::min(cs[static_cast<std::size_t>(i)].u, cs[static_cast<std::size_t>(i)].v),
@@ -148,7 +148,7 @@ CdtInput refineSliverConstraints(const CdtInput &in, const Triangulation &mesh, 
     const auto it = cmap.find(key);
     if (it == cmap.end() || done.count(key) > 0 || out.constraints[static_cast<std::size_t>(it->second)].wall)
     {
-      continue; // не контурное / уже разбито / стена
+      continue; // not contour / already split / wall
     }
     done.insert(key);
     splitConstraint(out, it->second, e.first, e.second);
@@ -156,7 +156,7 @@ CdtInput refineSliverConstraints(const CdtInput &in, const Triangulation &mesh, 
   return out;
 }
 
-// Добавить плавающий узел-середину ребра (p,q), если позиция свободна. Z — заглушка (среднее концов).
+// Add floating midpoint node of edge (p,q) if position free. Z — placeholder (average of ends).
 void addFloatingMid(CdtInput &out, std::set<std::pair<std::int64_t, std::int64_t>> &occupied, const CdtInput &in, int p,
                     int q)
 {
@@ -166,7 +166,7 @@ void addFloatingMid(CdtInput &out, std::set<std::pair<std::int64_t, std::int64_t
   if (occupied.insert({m.x, m.y}).second)
   {
     out.nodes.push_back(m);
-    out.depth.push_back((in.depth[pu] + in.depth[qu]) / 2.0); // floating-заглушка (Z из геоморфолинии — позже)
+    out.depth.push_back((in.depth[pu] + in.depth[qu]) / 2.0); // floating placeholder (Z from geomorph line — later)
     out.wallNode.push_back(false);
   }
 }
@@ -194,7 +194,7 @@ CdtInput refineSliversInterior(const CdtInput &in, const Triangulation &mesh, do
   return out;
 }
 
-// Вершина → индексы инцидентных ей граней-щепок.
+// Vertex → indices of incident sliver faces.
 std::vector<std::vector<int>> sliverIncidence(const Triangulation &mesh, double minAngleDeg)
 {
   std::vector<std::vector<int>> inc(mesh.vertices.size());
@@ -220,7 +220,7 @@ bool inTri(const Point &a, const Point &b, const Point &c, const Point &p)
   return (o1 >= 0 && o2 >= 0 && o3 >= 0) || (o1 <= 0 && o2 <= 0 && o3 <= 0);
 }
 
-// Барицентрические веса точки p в грани t (wa,wb,wc; сумма=1). Вес ПРОТИВ ребра ∝ расстоянию до него.
+// Barycentric weights of point p in face t (wa,wb,wc; sum=1). Weight OPPOSITE edge ∝ distance to it.
 std::array<double, 3> baryWeights(const Triangle &t, const Triangulation &mesh, const Point &p)
 {
   const Point &a = mesh.vertices[static_cast<std::size_t>(t.a)];
@@ -239,8 +239,8 @@ std::array<double, 3> baryWeights(const Triangle &t, const Triangulation &mesh, 
   return {cr(p, b, c) / area, cr(a, p, c) / area, cr(a, b, p) / area};
 }
 
-// Прижата ли точка (веса w) к КОНСТРЕЙНД-ребру грани t? Вес против ребра < margin = близко (ребро bc↔w[0],
-// ca↔w[1], ab↔w[2]). Инвариант автора: НЕ подходить близко к фиксированным рёбрам (зона/Z неустойчивы).
+// Is point (weights w) pressed to CONSTRAINED edge of face t? Weight opposite edge < margin = close (edge
+// bc↔w[0], ca↔w[1], ab↔w[2]). Author invariant: don't approach fixed edges closely (zone/Z unstable).
 bool nearConstraint(const Triangle &t, const std::map<std::pair<int, int>, int> &cmap, const std::array<double, 3> &w,
                     double margin)
 {
@@ -248,7 +248,7 @@ bool nearConstraint(const Triangle &t, const std::map<std::pair<int, int>, int> 
   return (con(t.b, t.c) && w[0] < margin) || (con(t.c, t.a) && w[1] < margin) || (con(t.a, t.b) && w[2] < margin);
 }
 
-// Целочисленный центроид уникальных вершин веера щепок.
+// Integer centroid of unique vertices in sliver fan.
 Point fanCentroid(const Triangulation &mesh, const std::vector<int> &tris)
 {
   std::set<int> verts;
@@ -270,8 +270,8 @@ Point fanCentroid(const Triangulation &mesh, const std::vector<int> &tris)
   return Point{sx / n, sy / n};
 }
 
-// Центр веера: центроид вершин веера, ЕСЛИ он ВНУТРИ грани веера И НЕ прижат к её constrained-ребру.
-// Тогда инвариант «не за/близко к фикс. ребру» соблюдён, Z = P1 этой грани (на поверхности). Иначе nullopt.
+// Fan center: centroid of fan vertices, IF it's INSIDE fan face AND NOT pressed to its constrained edge.
+// Then invariant "not outside/close to fixed edge" holds, Z = P1 of that face (on surface). Else nullopt.
 std::optional<std::pair<Point, double>> fanCenter(const Triangulation &mesh, const CdtInput &in,
                                                   const std::vector<int> &tris,
                                                   const std::map<std::pair<int, int>, int> &cmap, double margin)
@@ -288,7 +288,7 @@ std::optional<std::pair<Point, double>> fanCenter(const Triangulation &mesh, con
     const std::array<double, 3> w = baryWeights(tr, mesh, ctr);
     if (nearConstraint(tr, cmap, w, margin))
     {
-      return std::nullopt; // прижата к фиксированному ребру → не вставляем
+      return std::nullopt; // pressed to fixed edge → don't insert
     }
     return std::make_pair(ctr, w[0] * in.depth[static_cast<std::size_t>(tr.a)] +
                                    w[1] * in.depth[static_cast<std::size_t>(tr.b)] +
@@ -312,23 +312,23 @@ CdtInput refineSliverFans(const CdtInput &in, const Triangulation &mesh, double 
   {
     if (static_cast<int>(inc[v].size()) < minSliverTris)
     {
-      continue; // не «фэн» — мало щепок на вершине
+      continue; // not a "fan" — too few slivers at vertex
     }
     const std::optional<std::pair<Point, double>> c = fanCenter(mesh, in, inc[v], cmap, kMargin);
     if (c && occupied.insert({c->first.x, c->first.y}).second)
     {
       out.nodes.push_back(c->first);
-      out.depth.push_back(c->second); // Z = P1 текущей поверхности в точке (bracket-valid, не выдумано)
+      out.depth.push_back(c->second); // Z = P1 of current surface at point (bracket-valid, not invented)
       out.wallNode.push_back(false);
     }
   }
   return out;
 }
 
-// Итеративный фэн-рефайнмент: каждый проход {refineSliverFans → перестроить CDT} работает на НОВОМ меше
-// (после ретриангуляции возникают новые веера). Стоп: достигнут maxPasses ИЛИ узлы не добавились (фикс-точка).
-// Перестраивает CDT внутри (нужен delaunayConstrained). Детерминирован. Источник: итеративный Delaunay
-// refinement (Ruppert 1995) — grid-safe вариант (центр веера вместо circumcenter, без построенных точек).
+// Iterative fan refinement: each pass {refineSliverFans → rebuild CDT} works on NEW mesh (after retriangulation
+// new fans arise). Stop: maxPasses reached OR no nodes added (fixed point). Rebuilds CDT inside (needs
+// delaunayConstrained). Deterministic. Source: iterative Delaunay refinement (Ruppert 1995) — grid-safe variant
+// (fan center instead of circumcenter, no constructed points).
 CdtInput refineSliverFansIter(const CdtInput &in, double minAngleDeg, int minSliverTris, double kMargin, int maxPasses)
 {
   CdtInput cur = in;
@@ -338,27 +338,27 @@ CdtInput refineSliverFansIter(const CdtInput &in, double minAngleDeg, int minSli
     CdtInput next = refineSliverFans(cur, ct.mesh, minAngleDeg, minSliverTris, kMargin);
     if (next.nodes.size() == cur.nodes.size())
     {
-      break; // фикс-точка: ни одного нового центра не вставлено
+      break; // fixed point: no new centers inserted
     }
     cur = std::move(next);
   }
   return cur;
 }
-// --- 077: единый кластер-рефайнмент depth-spanning щепок -------------------------------------------------
+// --- 077: unified cluster-refinement of depth-spanning slivers -----------------------------------------------
 
 namespace
 {
 
-// Контекст одного прохода кластер-рефайнмента: занятые позиции, дроблёные constraint-индексы, margin.
+// Context of one cluster-refinement pass: occupied positions, split constraint indices, margin.
 struct ClusterCtx
 {
   std::set<std::pair<std::int64_t, std::int64_t>> occ;
   std::set<int> splitDone;
 };
 
-constexpr double kSpanEps = 1e-3; // перепад глубин вершин грани > kSpanEps ⇒ depth-spanning (не плоская)
+constexpr double kSpanEps = 1e-3; // face vertex depth span > kSpanEps ⇒ depth-spanning (not flat)
 
-// Перепад глубин вершин грани t (max−min по in.depth). >0 ⇒ есть градиент (depth-spanning).
+// Vertex depth span of face t (max−min by in.depth). >0 ⇒ gradient present (depth-spanning).
 double triDepthSpan(const Triangle &t, const CdtInput &in)
 {
   const double da = in.depth[static_cast<std::size_t>(t.a)];
@@ -375,7 +375,7 @@ bool isSpanningSliver(const Triangle &t, const Triangulation &mesh, const CdtInp
   return minAngle(a, b, c) < minAngleDeg && triDepthSpan(t, in) > kSpanEps;
 }
 
-// Индекс вершины грани с НАИМЕНЬШИМ углом — острый «кончик» щепки.
+// Vertex index of face with SMALLEST angle — sharp "tip" of sliver.
 int minAngleVertex(const Triangle &t, const Triangulation &mesh)
 {
   const Point &a = mesh.vertices[static_cast<std::size_t>(t.a)];
@@ -391,7 +391,7 @@ int minAngleVertex(const Triangle &t, const Triangulation &mesh)
   return (ab <= ac) ? t.b : t.c;
 }
 
-// Маска: вершина — конец какого-либо КОНСТРЕЙНД-ребра (контур/стена) ⇒ «на фиксированном ребре».
+// Mask: vertex is endpoint of some CONSTRAINED edge (contour/wall) ⇒ "on fixed edge."
 std::vector<bool> fixedVertexMask(const CdtInput &in, std::size_t nv)
 {
   std::vector<bool> mask(nv, false);
@@ -403,9 +403,9 @@ std::vector<bool> fixedVertexMask(const CdtInput &in, std::size_t nv)
   return mask;
 }
 
-// Вершина → индексы инцидентных DEPTH-SPANNING щепок, где вершина — АПЕКС (острый min-угол кончик) щепки.
-// Владелец у щепки ровно один (её апекс) → один центр на фэн, без тройной обработки (по разу с каждой вершины).
-// ПРАВИЛО АВТОРА: апекс на фиксированном ребре ⇒ прижата к контуру, оставляем в покое (без bloat-каскада).
+// Vertex → indices of incident DEPTH-SPANNING slivers where vertex is APEX (sharp min-angle tip).
+// Sliver has exactly one owner (its apex) → one center per fan, no triple processing (once per vertex).
+// AUTHOR RULE: apex on fixed edge ⇒ pressed to contour, leave alone (no bloat cascade).
 std::vector<std::vector<int>> spanningSliverIncidence(const Triangulation &mesh, const CdtInput &in,
                                                       const std::vector<bool> &fixedVert, double minAngleDeg)
 {
@@ -420,15 +420,15 @@ std::vector<std::vector<int>> spanningSliverIncidence(const Triangulation &mesh,
     const int apex = minAngleVertex(tr, mesh);
     if (fixedVert[static_cast<std::size_t>(apex)])
     {
-      continue; // острый кончик на контуре/стене → не трогаем
+      continue; // sharp tip on contour/wall → leave alone
     }
-    inc[static_cast<std::size_t>(apex)].push_back(t); // владелец = апекс, ровно один
+    inc[static_cast<std::size_t>(apex)].push_back(t); // owner = apex, exactly one
   }
   return inc;
 }
 
-// Направление-биссектриса от вершины-апекса v внутрь грани tr (угол в [0,360) градусов). Для углового
-// упорядочивания инцидентных щепок: смежные по углу веера группируются, разнесённые — режутся.
+// Direction-bisector from vertex-apex v into face tr (angle in [0,360) degrees). For angular ordering of
+// incident slivers: angle-adjacent fans grouped, separated — cut.
 double apexAngleDeg(const Triangulation &mesh, int v, const Triangle &tr)
 {
   const Point &p = mesh.vertices[static_cast<std::size_t>(v)];
@@ -447,8 +447,8 @@ double apexAngleDeg(const Triangulation &mesh, int v, const Triangle &tr)
   return ang < 0.0 ? ang + 360.0 : ang;
 }
 
-// Кластеры инцидентных вершине v щепок: упорядочить по апекс-углу, резать там, где разрыв > maxSpanDeg.
-// Каждый кластер — смежная по углу группа (веер); большой угловой разрыв ⇒ отдельные кластеры (одиночки).
+// Clusters of slivers incident to vertex v: order by apex-angle, cut where gap > maxSpanDeg.
+// Each cluster — angle-adjacent group (fan); large angular gap ⇒ separate clusters (singles).
 std::vector<std::vector<int>> angularClusters(const Triangulation &mesh, int v, const std::vector<int> &tris,
                                               double maxSpanDeg)
 {
@@ -471,7 +471,7 @@ std::vector<std::vector<int>> angularClusters(const Triangulation &mesh, int v, 
   return out;
 }
 
-// Уникальные вершины кластера щепок.
+// Unique vertices of sliver cluster.
 std::set<int> clusterVerts(const Triangulation &mesh, const std::vector<int> &tris)
 {
   std::set<int> verts;
@@ -483,8 +483,8 @@ std::set<int> clusterVerts(const Triangulation &mesh, const std::vector<int> &tr
   return verts;
 }
 
-// Circumcenter грани в double, округлённый на ближайший целый грид (snap ≤√2/2 < 1 клетки, v2-relax).
-// Для одиночной (N=1) щепки: центроид лёг бы на длинное ребро, circumcenter равноудалён от 3 вершин.
+// Circumcenter of face in double, rounded to nearest integer grid (snap ≤√2/2 < 1 cell, v2-relax).
+// For single (N=1) sliver: centroid would land on long edge, circumcenter equidistant from 3 vertices.
 std::optional<Point> circumcenterSnapped(const Point &a, const Point &b, const Point &c)
 {
   const double ax = static_cast<double>(a.x);
@@ -496,7 +496,7 @@ std::optional<Point> circumcenterSnapped(const Point &a, const Point &b, const P
   const double d = 2.0 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by));
   if (std::fabs(d) < 1e-9)
   {
-    return std::nullopt; // вырожденная грань
+    return std::nullopt; // degenerate face
   }
   const double a2 = ax * ax + ay * ay;
   const double b2 = bx * bx + by * by;
@@ -506,9 +506,9 @@ std::optional<Point> circumcenterSnapped(const Point &a, const Point &b, const P
   return Point{static_cast<std::int64_t>(std::llround(ux)), static_cast<std::int64_t>(std::llround(uy))};
 }
 
-constexpr double kOffCenter = 1.5; // прокси «локальный масштаб × k» (наш, JOURNEY §46)
+constexpr double kOffCenter = 1.5; // proxy "local scale × k" (ours, JOURNEY §46)
 
-// Середина САМОГО КОРОТКОГО ребра грани + длина САМОГО ДЛИННОГО (локальный масштаб L для off-center).
+// Midpoint of SHORTEST edge of face + length of LONGEST (local scale L for off-center).
 std::pair<Point, double> shortMidLongLen(const Point &a, const Point &b, const Point &c)
 {
   const std::array<std::pair<Point, Point>, 3> e = {{{a, b}, {b, c}, {c, a}}};
@@ -529,9 +529,9 @@ std::pair<Point, double> shortMidLongLen(const Point &a, const Point &b, const P
   return {mid, maxLen};
 }
 
-// off-center (Üngör 2009, DECISIONS): circumcenter, ПРИЖАТЫЙ к локальному масштабу L (длина длинного ребра
-// ≈ контурный шаг). Точку двигаем по лучу mid(коротк.ребро)→cc, НЕ дальше k·L → ребро короче локального
-// шага не возникает → нет каскада новых фанов. Снап на грид. Прокси L×k — наш (JOURNEY §46).
+// off-center (Üngör 2009, DECISIONS): circumcenter BOUND to local scale L (length of long edge ≈ contour step).
+// Move point along ray mid(short edge)→cc, NOT beyond k·L → edge shorter than local step won't appear → no new
+// fan cascade. Snap to grid. Proxy L×k — ours (JOURNEY §46).
 std::optional<Point> offCenterSnapped(const Point &a, const Point &b, const Point &c, double k)
 {
   const std::optional<Point> cc = circumcenterSnapped(a, b, c);
@@ -557,8 +557,8 @@ std::optional<Point> offCenterSnapped(const Point &a, const Point &b, const Poin
 namespace
 {
 
-// Z поверхности в точке p (барицентрия по грани t), ЗАЖАТАЯ в [min,max] глубин вершин грани (bracket-инвариант:
-// 12 не выходит из 10–15). Источник клампа: интерполяция внутри грани и так в диапазоне, кламп — страховка.
+// Surface Z at point p (barycentric in face t), CLAMPED to [min,max] of face vertex depths (bracket-invariant:
+// 12 stays in 10–15). Clamp source: interpolation inside face is in range anyway, clamp is safeguard.
 double bracketZ(const Triangle &t, const Triangulation &mesh, const CdtInput &in, const Point &p)
 {
   const std::array<double, 3> w = baryWeights(t, mesh, p);
@@ -569,8 +569,8 @@ double bracketZ(const Triangle &t, const Triangulation &mesh, const CdtInput &in
   return std::min(std::max(z, std::min({da, db, dc})), std::max({da, db, dc}));
 }
 
-// Encroachment (Ruppert): попадает ли p в диаметральный круг отрезка (s,e)? Точка внутри ⇔ угол при p тупой
-// ⇔ dot(s−p, e−p) < 0. На грани круга (=0) считаем encroached (консервативно). Целочисленно (точно).
+// Encroachment (Ruppert): does p fall in diametral circle of segment (s,e)? Point inside ⇔ angle at p obtuse
+// ⇔ dot(s−p, e−p) < 0. On circle boundary (=0) count as encroached (conservative). Integer (exact).
 bool encroaches(const Point &s, const Point &e, const Point &p)
 {
   const std::int64_t dx1 = s.x - p.x;
@@ -580,8 +580,8 @@ bool encroaches(const Point &s, const Point &e, const Point &p)
   return static_cast<__int128>(dx1) * dx2 + static_cast<__int128>(dy1) * dy2 <= 0;
 }
 
-// Первый КОНСТРЕЙНД-субсегмент, чей диаметральный круг накрывает p (encroached). −1 ⇒ ни один.
-// Обход по индексам (детерминизм). Концы субсегмента — из in.nodes (= mesh.vertices по индексам).
+// First CONSTRAINED subsegment whose diametral circle covers p (encroached). −1 ⇒ none.
+// Traversal by indices (determinism). Segment ends from in.nodes (= mesh.vertices by indices).
 int encroachedConstraint(const CdtInput &in, const Point &p)
 {
   for (int i = 0; i < static_cast<int>(in.constraints.size()); ++i)
@@ -595,7 +595,7 @@ int encroachedConstraint(const CdtInput &in, const Point &p)
   return -1;
 }
 
-// Грань кластера, содержащая p И не прижатая к своему констрейнд-ребру (margin). Иначе −1.
+// Cluster face containing p AND not pressed to its constrained edge (margin). Else −1.
 int containingFace(const Triangulation &mesh, const std::vector<int> &tris,
                    const std::map<std::pair<int, int>, int> &cmap, const Point &p, double margin)
 {
@@ -609,15 +609,15 @@ int containingFace(const Triangulation &mesh, const std::vector<int> &tris,
     }
     if (nearConstraint(tr, cmap, baryWeights(tr, mesh, p), margin))
     {
-      return -1; // прижата к фикс. ребру → не вставляем
+      return -1; // pressed to fixed edge → don't insert
     }
     return t;
   }
   return -1;
 }
 
-// Грань ВСЕГО меша, содержащая p и не прижатая к констрейнду (margin). Для N=1 circumcenter уходит ЗА тонкую
-// грань (Ruppert) — ищем фат-грань, куда он лёг. Обход по индексам (детерминизм). −1 ⇒ не нашли/прижато.
+// Face of ENTIRE mesh containing p and not pressed to constraint (margin). For N=1 circumcenter goes BEYOND
+// thin face (Ruppert) — find fat face it lands in. Traversal by indices (determinism). −1 ⇒ not found/pressed.
 int containingFaceGlobal(const Triangulation &mesh, const std::map<std::pair<int, int>, int> &cmap, const Point &p,
                          double margin)
 {
@@ -634,8 +634,8 @@ int containingFaceGlobal(const Triangulation &mesh, const std::map<std::pair<int
   return -1;
 }
 
-// Грань под центр кластера: для веера (N≥2) — внутри самого кластера; для одиночки (N=1, circumcenter за
-// тонкой гранью) — по всему мешу. Разделение сохраняет дешевизну веера и находит фат-грань одиночки.
+// Face for cluster center: for fan (N≥2) — inside cluster itself; for single (N=1, circumcenter beyond
+// thin face) — over entire mesh. Split preserves fan cheapness and finds fat face for single.
 int faceForCenter(const Triangulation &mesh, const std::vector<int> &cluster,
                   const std::map<std::pair<int, int>, int> &cmap, const Point &p, double margin)
 {
@@ -646,7 +646,7 @@ int faceForCenter(const Triangulation &mesh, const std::vector<int> &cluster,
   return containingFaceGlobal(mesh, cmap, p, margin);
 }
 
-// Кандидат-центр кластера: центроид вершин при N≥2; circumcenter+snap единственной грани при N=1.
+// Cluster center candidate: vertex centroid at N≥2; circumcenter+snap of sole face at N=1.
 std::optional<Point> clusterCenter(const Triangulation &mesh, const std::vector<int> &tris)
 {
   if (tris.size() >= 2)
@@ -667,7 +667,7 @@ std::optional<Point> clusterCenter(const Triangulation &mesh, const std::vector<
                           mesh.vertices[static_cast<std::size_t>(tr.c)], kOffCenter);
 }
 
-// Добавить целый узел p с bracket-Z (z посчитан в вызывающем по грани) если позиция свободна. true ⇒ вставлено.
+// Add integer node p with bracket-Z (z computed in caller by face) if position free. true ⇒ inserted.
 bool addCenterNode(CdtInput &out, std::set<std::pair<std::int64_t, std::int64_t>> &occ, const Point &p, double z)
 {
   if (!occ.insert({p.x, p.y}).second)
@@ -695,7 +695,7 @@ int spanningSliverCount(const Triangulation &mesh, const CdtInput &in, double mi
 namespace
 {
 
-// Неизменяемый вид на меш/вход/констрейнд-карту/margin одного прохода — чтобы не таскать 3-4 const-аргумента.
+// Immutable view of mesh/input/constraint-map/margin for one pass — to avoid lugging 3-4 const-arguments.
 struct RefineView
 {
   const Triangulation &mesh;
@@ -704,7 +704,7 @@ struct RefineView
   double margin;
 };
 
-// Реакция на один кластер: вставить центр (центроид/circumcenter) ЛИБО при encroachment дробить субсегмент.
+// Response to one cluster: insert center (centroid/circumcenter) OR split subsegment on encroachment.
 void processCluster(CdtInput &out, const RefineView &rv, const std::vector<int> &cluster, ClusterCtx &ctx)
 {
   const std::optional<Point> p = clusterCenter(rv.mesh, cluster);
@@ -714,7 +714,7 @@ void processCluster(CdtInput &out, const RefineView &rv, const std::vector<int> 
   }
   if (encroachedConstraint(rv.in, *p) >= 0)
   {
-    return; // ЭКСПЕРИМЕНТ: НЕ дробим контур на encroachment (не сыплем точки на контур) → проверяем bloat
+    return; // EXPERIMENT: don't split contour on encroachment (don't scatter points on contour) → check bloat
   }
   const int face = faceForCenter(rv.mesh, cluster, rv.cmap, *p, rv.margin);
   if (face >= 0)
@@ -762,7 +762,7 @@ CdtInput refineSliverClustersIter(const CdtInput &in, double minAngleDeg, double
     CdtInput next = refineSliverClusters(cur, ct.mesh, minAngleDeg, maxSpanDeg, kMargin);
     if (next.nodes.size() == cur.nodes.size() && next.constraints.size() == cur.constraints.size())
     {
-      break; // фикс-точка: ни центров, ни сплитов
+      break; // fixed point: no centers, no splits
     }
     cur = std::move(next);
   }

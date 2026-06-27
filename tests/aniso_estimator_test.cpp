@@ -55,7 +55,7 @@ Point centroid(const TinField &tin, int f)
 
 } // namespace
 
-// Consistency: в исходной вершине steered-оценка == её глубина (hard-pin).
+// Consistency: steered estimate at original vertex == its depth (hard-pin).
 LL_TEST(aniso_originals_exact)
 {
   const Mesh m = analyticMesh();
@@ -67,8 +67,8 @@ LL_TEST(aniso_originals_exact)
   }
 }
 
-// Оценка остаётся в диапазоне глубин чарта (kRing-кламп позволяет каналу углубляться сверх
-// углов грани, но не экстраполировать за данные) и оператор НЕ no-op (где-то ≠ наивной P1).
+// Estimate stays within chart depth range (kRing-clamp allows channel to deepen beyond
+// face corners, but not extrapolate beyond data) and operator is NOT no-op (differs from naive P1 somewhere).
 LL_TEST(aniso_in_chart_range_and_changes_surface)
 {
   const Mesh m = analyticMesh();
@@ -100,11 +100,11 @@ LL_TEST(aniso_in_chart_range_and_changes_surface)
       ++diffs;
     }
   }
-  CHECK(violations == 0); // в пределах диапазона глубин чарта
-  CHECK(diffs > 0);       // steered-поверхность реально отличается от наивной
+  CHECK(violations == 0); // within chart depth range
+  CHECK(diffs > 0);       // steered surface actually differs from naive
 }
 
-// Детерминизм.
+// Determinism.
 LL_TEST(aniso_is_deterministic)
 {
   const Mesh m = analyticMesh();
@@ -116,9 +116,9 @@ LL_TEST(aniso_is_deterministic)
 
 namespace
 {
-// Та же сетка, но с заданным aMax — изолирует вклад направленности (aMax=1 ⇒ изотропный
-// MLS, aMax>1 ⇒ ядро вытянуто вдоль изобаты). Метод MlsC0 — единственный, где steered-веса
-// реально входят в оценку (TangentBlend/CT анизотропию не используют).
+// Same mesh but with given aMax — isolates directional contribution (aMax=1 ⇒ isotropic
+// MLS, aMax>1 ⇒ kernel stretched along isobath). MlsC0 method is the only one where steered weights
+// actually enter the estimate (TangentBlend/CT don't use anisotropy).
 Mesh meshWithAMax(double aMax)
 {
   Mesh m = analyticMesh();
@@ -130,10 +130,10 @@ Mesh meshWithAMax(double aMax)
 }
 } // namespace
 
-// Направленность ДЕЙСТВИТЕЛЬНО задействована: на наклонном дне steered-ядро (aMax=4) даёт
-// иную поверхность, чем изотропное (aMax=1), хотя бы в одной грани высокой когерентности.
-// (Это инвариант «оператор направленный», а НЕ «направленность точнее»: на этом аналитическом
-// дне P1 уже почти оптимален и RMSE-выигрыша от направленности нет — см. tools/aniso_gate.)
+// Directionality IS engaged: on sloped seabed steered kernel (aMax=4) gives
+// different surface than isotropic (aMax=1), at least in high-coherence faces.
+// (This is the invariant "operator is directional", NOT "directionality is more accurate": on this analytic
+// seabed P1 is already nearly optimal and there's no RMSE gain from directionality — see tools/aniso_gate.)
 LL_TEST(aniso_direction_is_engaged)
 {
   const Mesh iso = meshWithAMax(1.0);
@@ -152,11 +152,11 @@ LL_TEST(aniso_direction_is_engaged)
     const double b = anisoEstimateAt(ani.tin, ani.dcel, ani.af, loc, q);
     diffs += (std::fabs(a - b) > 1e-9) ? 1 : 0;
   }
-  CHECK(diffs > 0); // вытяжение ядра вдоль структуры меняет оценку -> направленность активна
+  CHECK(diffs > 0); // kernel stretching along structure changes estimate -> directionality active
 }
 
-// Bracket держится при ВКЛЮЧЁННОЙ направленности (aMax=4): ни одна steered-оценка не выходит
-// за диапазон глубин чарта — растягивание ядра вдоль изобаты не выбивает значение за коридор.
+// Bracket holds with directionality ON (aMax=4): no steered estimate leaves
+// chart depth range — kernel stretching along isobath doesn't punch values out of the corridor.
 LL_TEST(aniso_bracket_holds_with_direction_on)
 {
   const Mesh m = meshWithAMax(4.0);

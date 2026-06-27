@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Гейт поля доверия (031, §0.5): геоморф-поверхность, где НИЗКАЯ уверенность видна прозрачностью
-и штриховкой. Высокая уверенность (у соундингов/контуров) — непрозрачно; широкие пустые грани —
-прозрачно/заштриховано. ТОЛЬКО рисование. Вход: stdin '# x y depth confidence', argv[1]=out.png."""
+"""Gate confidence field (031, §0.5): geomorph-surface where LOW confidence is visible by transparency
+and hatching. High confidence (near soundings/contours) — opaque; wide empty faces —
+transparent/hatched. PLOT only. Input: stdin '# x y depth confidence', argv[1]=out.png."""
 import sys
 import numpy as np
 import matplotlib
@@ -19,31 +19,31 @@ n = int(round(len(d) ** 0.5))
 R = lambda c: d[:, c].reshape(n, n)
 X, Y, Z, C = R(0), R(1), R(2), R(3)
 
-# Доверие в [0,1]; альфа = доверие (низкое => прозрачно). Штриховка там, где доверие ниже порога.
+# Confidence in [0,1]; alpha = confidence (low => transparent). Hatch where confidence below threshold.
 Cf = np.nan_to_num(C, nan=0.0)
 ls = LightSource(azdeg=315, altdeg=40)
 shade = ls.hillshade(-np.nan_to_num(Z, nan=np.nanmean(Z)), vert_exag=8, dx=1, dy=1)
 
 fig, ax = plt.subplots(1, 3, figsize=(16.5, 5.6))
 
-# (1) опорная поверхность — как она выглядит без учёта доверия.
+# (1) reference surface — how it looks without confidence.
 ax[0].imshow(shade, cmap="gray", origin="lower")
-ax[0].set_title("геоморф-поверхность (рельеф)")
+ax[0].set_title("geomorph-surface (relief)")
 
-# (2) та же поверхность, но прозрачность = доверие: где данных мало — поверхность «тает».
+# (2) same surface, transparency = confidence: little data → surface "fades".
 rgba = plt.cm.gray(shade)
-rgba[..., 3] = Cf  # альфа-канал = доверие
-ax[1].imshow(np.ones_like(shade), cmap="gray", vmin=0, vmax=1, origin="lower")  # белый фон
+rgba[..., 3] = Cf  # alpha-channel = confidence
+ax[1].imshow(np.ones_like(shade), cmap="gray", vmin=0, vmax=1, origin="lower")  # white background
 ax[1].imshow(rgba, origin="lower")
-# штриховка поверх зон низкого доверия (порог = медиана) — второй, независимый от alpha канал
+# Hatch over low-confidence zones (threshold = median) — separate alpha-independent channel
 thr = float(np.nanmedian(Cf))
 ax[1].contourf(np.arange(n), np.arange(n), Cf, levels=[0.0, thr], colors="none",
                hatches=["xxxx"])
-ax[1].set_title(f"прозрачность=доверие; штрих <{thr:.2f} (низкое)")
+ax[1].set_title(f"transparency=confidence; hatch <{thr:.2f} (low)")
 
-# (3) само поле доверия.
+# (3) confidence field itself.
 im = ax[2].imshow(Cf, origin="lower", cmap="viridis", vmin=0, vmax=1)
-ax[2].set_title("поле доверия C∈(0,1]")
+ax[2].set_title("confidence field C∈(0,1]")
 fig.colorbar(im, ax=ax[2], fraction=0.046)
 
 for a in ax:
@@ -51,7 +51,7 @@ for a in ax:
     a.set_yticks([])
 
 lo, hi = float(np.nanmin(Cf)), float(np.nanmax(Cf))
-fig.suptitle(f"Доверие реконструкции (§0.5): высоко у данных, низко в широких гранях "
+fig.suptitle(f"Reconstruction confidence (§0.5): high near data, low in wide faces "
              f"(C∈[{lo:.2f},{hi:.2f}])", fontsize=12)
 fig.tight_layout(rect=[0, 0, 1, 0.96])
 fig.savefig(sys.argv[1], dpi=130)

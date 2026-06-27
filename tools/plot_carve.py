@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Гейт carving тальвегов (029): профиль глубины вдоль каналов. ТОЛЬКО рисование.
-Вход stdin: блоки REAL/BARRIER из carve_gate; каждый CHAIN n + n строк "s orig target violated".
-argv[1]=out.png. Глубина вниз (морская конвенция: глубже = ниже)."""
+"""Gate thalweg carving (029): depth profile along channels. PLOT only.
+Input stdin: REAL/BARRIER blocks from carve_gate; each CHAIN n + n lines "s orig target violated".
+argv[1]=out.png. Depth down (sea convention: deeper = lower)."""
 import sys
 import matplotlib
 
@@ -10,7 +10,7 @@ import matplotlib.pyplot as plt
 
 
 def read_block(lines, i):
-    """Прочитать 'TAG count', вернуть (count, список цепочек, новый i)."""
+    """Read 'TAG count', return (count, chain list, new i)."""
     count = int(lines[i].split()[1])
     i += 1
     chains = []
@@ -49,23 +49,23 @@ def draw(ax, chains, title):
         vy = [orig[k] for k in range(len(s)) if viol[k]]
         nviol += len(vx)
         if vx:
-            ax.scatter(vx, vy, c="red", s=40, zorder=5, label="ложный барьер")
-    ax.invert_yaxis()  # глубже = ниже
-    ax.set_xlabel("длина вдоль тальвега, м")
-    ax.set_ylabel("глубина, м")
-    ax.set_title(f"{title}\n(серое — исходная, синее — монотонная огибающая; нарушений={nviol})")
+            ax.scatter(vx, vy, c="red", s=40, zorder=5, label="false barrier")
+    ax.invert_yaxis()  # deeper = lower
+    ax.set_xlabel("distance along thalweg, m")
+    ax.set_ylabel("depth, m")
+    ax.set_title(f"{title}\n(gray — original, blue — monotone envelope; violations={nviol})")
     h, labels = ax.get_legend_handles_labels()
     if labels:
         seen = dict(zip(labels, h))
         ax.legend(seen.values(), seen.keys(), loc="best")
 
 
-draw(axes[0], real, "Каналы аналитического дна (carving)")
-draw(axes[1], barrier, "Канал с внесённым ложным барьером (диагностика)")
-draw(axes[2], st_before, "Steiner ДО: bent-канал, барьер на узле")
-draw(axes[3], st_after, "Steiner ПОСЛЕ: обход s1→s2 минует узел (барьер устранён)")
+draw(axes[0], real, "Channels on analytic seabed (carving)")
+draw(axes[1], barrier, "Channel with injected false barrier (diagnostic)")
+draw(axes[2], st_before, "Steiner BEFORE: bent-channel, barrier on node")
+draw(axes[3], st_after, "Steiner AFTER: bypass s1→s2 avoids node (barrier removed)")
 fig.suptitle(
-    "029 шаг2 carving: descending-chain профиль + Steiner breach-around (исходные узлы immutable)",
+    "029 step2 carving: descending-chain profile + Steiner breach-around (source nodes immutable)",
     fontsize=12,
 )
 fig.tight_layout()

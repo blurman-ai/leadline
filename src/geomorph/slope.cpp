@@ -12,7 +12,7 @@ namespace
 
 constexpr double kPi = 3.14159265358979323846;
 
-// Compass-пеленг [0,360) направления (dx,dy): N(+y)=0°, E(+x)=90°.
+// Compass bearing [0,360) of direction (dx,dy): N(+y)=0°, E(+x)=90°.
 double compass(double dx, double dy)
 {
   double a = std::atan2(dx, dy) * 180.0 / kPi;
@@ -20,7 +20,7 @@ double compass(double dx, double dy)
   {
     a += 360.0;
   }
-  if (a >= 360.0) // крошечный отрицательный угол при +360 округляется ровно в 360 — держим [0,360)
+  if (a >= 360.0) // tiny negative angle at +360 rounds exactly to 360 — keep [0,360)
   {
     a = 0.0;
   }
@@ -39,7 +39,7 @@ FaceSlope faceSlope(const TinField &tin, int face)
   const std::int64_t bay = b.y - a.y;
   const std::int64_t cax = c.x - a.x;
   const std::int64_t cay = c.y - a.y;
-  const double area2 = static_cast<double>(bax * cay - bay * cax); // 2·знаковая площадь, точно в int64
+  const double area2 = static_cast<double>(bax * cay - bay * cax); // 2·signed area, exact in int64
   const double zba = tin.depth[static_cast<std::size_t>(t.b)] - tin.depth[static_cast<std::size_t>(t.a)];
   const double zca = tin.depth[static_cast<std::size_t>(t.c)] - tin.depth[static_cast<std::size_t>(t.a)];
   const double dzdx = (zba * static_cast<double>(cay) - zca * static_cast<double>(bay)) / area2;

@@ -1,102 +1,102 @@
-# GEOMORPHOLOGY_METHODS.md — Техническое досье методов геоморфологии и интерполяции по TIN
+# GEOMORPHOLOGY_METHODS.md — Technical reference for geomorphology and TIN interpolation methods
 
-> Рабочий справочник для Стадий 3–5 leadline. Где этот файл и `BRIEF.md`
-> расходятся — `BRIEF.md` главнее. Названия статей и формулы — как в оригинале
-> (англ. не переводим). Каждый нетривиальный метод снабжён публичным источником
-> с проверяемым DOI/URL; источники, которые при верификации помечены как
-> `uncertain`, отмечены здесь явно. Источники, отклонённые при верификации
-> (`rejected`), исключены, а соответствующие пробелы вынесены в стоп-флаги.
+> Working reference for leadline Stages 3–5. Where this file and `BRIEF.md`
+> disagree, `BRIEF.md` wins. Article titles and formulas are kept as in the
+> original (English). Every non-trivial method is backed by a public source
+> with a verifiable DOI/URL; sources marked `uncertain` during verification
+> are flagged explicitly here. Sources rejected during verification
+> (`rejected`) are excluded and the corresponding gaps are listed as stop-flags.
 
 ---
 
-## 1. Введение
+## 1. Introduction
 
 ### 1.1. Scope
 
-Документ собирает методы для слоёв, которые leadline строит ПОВЕРХ построенной
-триангуляции (Стадия 3 — интерполяция/контуринг; Стадия 4 — геоморфология;
-Стадия 5 — routing):
+This document collects methods for the layers that leadline builds ON TOP of the
+constructed triangulation (Stage 3 — interpolation/contouring; Stage 4 — geomorphology;
+Stage 5 — routing):
 
-- наклон и экспозиция (slope / aspect);
-- кривизна поверхности (profile / plan / tangential) и детекция гребней/долин;
-- направление стока (D8 / D-infinity / steepest-descent по TIN);
-- накопление стока и порог инициации русла;
-- тальвеги / русловая сеть;
-- drainage enforcement / удаление ложных ям (ANUDEM-вдохновлённый carving);
-- анизотропная (направленная) интерполяция вдоль склона;
-- поле confidence (неопределённости);
-- интерполяция на гранях TIN;
-- контуринг (извлечение изобат) из TIN;
-- публичные данные (батиметрия-правда + AIS).
+- slope and aspect;
+- surface curvature (profile / plan / tangential) and ridge/valley detection;
+- flow direction (D8 / D-infinity / steepest-descent on TIN);
+- flow accumulation and channel initiation threshold;
+- thalwegs / channel network;
+- drainage enforcement / spurious-pit removal (ANUDEM-inspired carving);
+- anisotropic (directional) interpolation along slope;
+- confidence (uncertainty) field;
+- interpolation on TIN faces;
+- contouring (isobath extraction) from TIN;
+- public data (bathymetry ground truth + AIS).
 
-### 1.2. Ограничение TIN-only — почему не растр
+### 1.2. TIN-only constraint — why not a raster
 
-Поверхность в leadline — **только TIN** (нерегулярная триангуляция Делоне с
-ограничениями). Регулярный растр/grid как первичная структура **запрещён по
-построению**: он бы ресемплил чарт, то есть нарушил инвариант Consistency
-(исходные соундинги/вершины контуров воспроизводятся точно, без округления и
-передискретизации). Плотный DTM (EMODnet/GEBCO/BlueTopo) присутствует
-**исключительно** как held-out правда для валидации, никогда как вход пайплайна.
+The surface in leadline is a **TIN only** (constrained Delaunay triangulation).
+A regular raster/grid as the primary structure is **banned by construction**: it
+would resample the chart, violating the Consistency invariant (original soundings/
+contour vertices are reproduced exactly, without rounding or resampling). A dense
+DTM (EMODnet/GEBCO/BlueTopo) is present **exclusively** as held-out ground truth
+for validation, never as pipeline input.
 
-Практическое следствие, проходящее через весь документ: каждый растровый метод
-(Horn 1981, Zevenbergen–Thorne 1987, D8, D-infinity, marching squares,
-priority-flood) приводится только для двух целей:
+The practical consequence that runs throughout this document: every raster-based
+method (Horn 1981, Zevenbergen–Thorne 1987, D8, D-infinity, marching squares,
+priority-flood) is listed for only two purposes:
 
-1. как **аналог для сравнения / валидации** против held-out DTM;
-2. как источник **формулы**, которая переносится на реальную грань TIN
-   (per-face градиент, обход half-edge), а не на окно 3×3.
+1. as an **analogue for comparison / validation** against the held-out DTM;
+2. as a source of a **formula** that is translated to a real TIN face
+   (per-face gradient, half-edge traversal), not to a 3×3 window.
 
-Везде, где метод определён «на окне 3×3», в подразделе «алгоритм (TIN)»
-описана замена окна на: per-face градиент кусочно-линейной поверхности +
-обход 1-кольца через half-edge DCEL + топологический порядок по высоте/глубине.
+Wherever a method is defined "on a 3×3 window", the "algorithm (TIN)" subsection
+describes the replacement of the window with: per-face gradient of the piecewise-
+linear surface + 1-ring traversal via half-edge DCEL + topological order by
+elevation/depth.
 
-### 1.3. Clean-room принцип
+### 1.3. Clean-room principle
 
-Каждый нетривиальный метод обязан иметь публичный источник (статья, учебник,
-стандарт) с проверяемым DOI/URL. Методы без источника не берём. Точные предикаты
-(`orient2d` / `inCircle`) остаются целочисленными (`__int128`) и нужны для
-**топологии** (CDT, сторона ребра, попадание в грань); метрики поверхности
-(slope, кривизна, веса интерполяции) считаются в floating point ПОСЛЕ того, как
-точная топология зафиксирована. Смешивать роли запрещено — это возвращает тот
-самый float-robustness баг, который проект запрещает.
+Every non-trivial method must have a public source (paper, textbook, standard)
+with a verifiable DOI/URL. Methods without a source are not used. Exact predicates
+(`orient2d` / `inCircle`) remain integer (`__int128`) and are required for
+**topology** (CDT, edge side, point-in-face test); surface metrics
+(slope, curvature, interpolation weights) are computed in floating point AFTER
+the exact topology is fixed. Mixing the two roles is forbidden — it reintroduces
+the float-robustness bug that the project prohibits.
 
-**Стоп-флаги (clean-room):** где источник по теме отклонён при верификации или
-конкретный под-шаг не имеет публичной цитаты, метод помечен как «общая
-экспертиза без специфической цитаты» либо как открытый вопрос. Такие места —
-сигнал автору остановиться и найти источник, **не выдумывать**.
+**Stop-flags (clean-room):** where a source on the topic was rejected during
+verification, or a specific sub-step lacks a public citation, the method is marked
+as "general expertise without a specific citation" or as an open question. Such
+places are a signal to the author to stop and find a source, **not to invent one**.
 
 ### 1.4. Advisory-framing
 
-leadline — **не** навигационный продукт и не выдаёт авторитетных глубин.
-Синтетическая глубина — advisory-реконструкция для симуляции/оценки,
-валидируемая против held-out батиметрии. Каждый depth-bearing выход несёт
-поле **confidence** (раздел 9) и показывает его (прозрачность/штриховка там, где
-интерполяция наименее надёжна). Ни один выход (код, комментарии, фигуры, статья)
-не должен дрейфовать в сторону «достоверной глубины».
+leadline is **not** a navigation product and does not produce authoritative depths.
+Synthetic depth is an advisory reconstruction for simulation/appraisal, validated
+against held-out bathymetry. Every depth-bearing output carries a **confidence**
+field (section 9) and displays it (transparency/hatching where interpolation is
+least reliable). No output (code, comments, figures, article) may drift toward
+"trustworthy depth".
 
 ---
 
-## 2. Наклон и экспозиция (slope / aspect) на TIN
+## 2. Slope and aspect on TIN
 
-### 2.1. Определения
+### 2.1. Definitions
 
-- **Slope (наклон)** — угол между касательной плоскостью поверхности и
-  горизонталью; максимальный уклон. Градусы (0..90), проценты
-  (`tan(slope)*100`) или радианы.
-- **Aspect (экспозиция)** — компасный азимут проекции вектора наискорейшего
-  **спуска** на горизонталь; 0..360°, 0 = север, по часовой. Для горизонтальных
-  граней aspect не определён (кодировать `-1`, не `0`).
-- **Gradient vector** — `(dz/dx, dz/dy) = (p, q)`; указывает в сторону
-  наискорейшего **подъёма**; величина `sqrt(p²+q²) = tan(slope)`.
-- **Per-face** — атрибут на одной грани; на грани slope/aspect **константны**
-  (кусочно-планарная поверхность). Это ключевое отличие от растра, где они
-  меняются гладко.
-- **Vertex-based** — атрибут на вершине, агрегацией нормалей инцидентных граней
-  (1-кольцо через half-edge).
+- **Slope** — angle between the surface tangent plane and horizontal; maximum
+  gradient. Degrees (0..90), percent (`tan(slope)*100`), or radians.
+- **Aspect** — compass azimuth of the steepest-**descent** direction projected
+  onto horizontal; 0..360°, 0 = north, clockwise. Undefined for horizontal faces
+  (encode as `-1`, not `0`).
+- **Gradient vector** — `(dz/dx, dz/dy) = (p, q)`; points in the direction of
+  steepest **ascent**; magnitude `sqrt(p²+q²) = tan(slope)`.
+- **Per-face** — attribute on a single face; on a face slope/aspect are
+  **constant** (piecewise-planar surface). This is the key difference from a raster,
+  where they vary smoothly.
+- **Vertex-based** — attribute at a vertex, aggregated from incident face normals
+  (1-ring via half-edge).
 
-### 2.2. Формулы
+### 2.2. Formulas
 
-**Нормаль грани (cross product) — основной TIN-метод.** Для грани с вершинами
+**Face normal (cross product) — primary TIN method.** For a face with vertices
 `A=(x1,y1,z1), B, C`:
 
 ```
@@ -106,26 +106,26 @@ AB = B - A,  AC = C - A,  n = AB × AC:
   nz = (x2-x1)(y3-y1) - (x3-x1)(y2-y1)
 ```
 
-`nz` есть удвоенная знаковая план-площадь = `orient2d(A,B,C)`. Ориентировать
-вверх (nz>0); если грань горизонтальна (nx=ny=0) — slope=0, aspect undefined.
+`nz` is the doubled signed plan-area = `orient2d(A,B,C)`. Orient upward (nz>0);
+if the face is horizontal (nx=ny=0) — slope=0, aspect undefined.
 
-**Slope/aspect из нормали (per-face):**
+**Slope/aspect from normal (per-face):**
 
 ```
 horiz      = sqrt(nx² + ny²)
 slope_rad  = atan2(horiz, nz)          # = arccos(nz/|n|)
 slope_pct  = (horiz / nz) * 100
-aspect_rad = atan2(ny, nx)             # uphill в матем. осях
+aspect_rad = atan2(ny, nx)             # uphill in math axes
 downslope  = atan2(-ny, -nx)
 ```
 
-Эквивалентно плоскости `z = a*x + b*y + c`: `p = a = -nx/nz`, `q = b = -ny/nz`,
-`slope = atan(sqrt(p²+q²))`. Знаменатель `nz != 0` гарантирован невырожденностью
-грани в плане (`orient2d != 0`), обеспеченной CDT. **Всегда `atan2`**, не
-`atan(ny/nx)`.
+Equivalent to the plane `z = a*x + b*y + c`: `p = a = -nx/nz`, `q = b = -ny/nz`,
+`slope = atan(sqrt(p²+q²))`. Denominator `nz != 0` is guaranteed by the non-
+degeneracy of the face in plan (`orient2d != 0`), ensured by CDT. **Always `atan2`**,
+not `atan(ny/nx)`.
 
-**Конвертация aspect в компас (ESRI/GIS, downslope, азимут от севера по
-часовой):**
+**Converting aspect to compass bearing (ESRI/GIS, downslope, azimuth from north
+clockwise):**
 
 ```
 aspect_math = atan2(q, -p);  if < 0: += 2π
@@ -134,28 +134,28 @@ compass     = (450 - aspect_deg) mod 360       # 0=N, 90=E, 180=S, 270=W
 flat (horiz==0): aspect = -1
 ```
 
-Конвенций несколько (матем. vs компас; uphill vs downslope) — **выбрать одну и
-задокументировать в `DECISIONS.md`**, держать во всём пайплайне.
+Multiple conventions exist (math vs compass; uphill vs downslope) — **choose one
+and document it in `DECISIONS.md`**, keep it consistent throughout the pipeline.
 
-**Vertex-нормаль (агрегация на вершину).** Для вершины v с инцидентными гранями
-f (обход half-edge): `N(v) = normalize( Σ_f w_f · n̂_f )`. Схемы весов `w_f`:
+**Vertex normal (aggregated at a vertex).** For vertex v with incident faces
+f (half-edge traversal): `N(v) = normalize( Σ_f w_f · n̂_f )`. Weight schemes `w_f`:
 
-| # | Схема | Вес `w_f` | Источник |
-|---|-------|-----------|----------|
-| 1 | равные | `1` | базовая |
-| 2 | по площади | `Area(f)` | mesh-стандарт |
-| 3 | по углу при вершине | `θ_f(v)` | Thürmer–Wüthrich 1998 |
+| # | Scheme | Weight `w_f` | Source |
+|---|--------|--------------|--------|
+| 1 | equal | `1` | basic |
+| 2 | by area | `Area(f)` | mesh standard |
+| 3 | by angle at vertex | `θ_f(v)` | Thürmer–Wüthrich 1998 |
 | 4 | Max 1999 | `sin(α_i) / (|V_i|² · |V_{i+1}|²)` | Max 1999 |
 
-**ВАЖНО (верификация Max 1999):** в оригинале длины рёбер **в квадрате**
-(`|V_i|² · |V_{i+1}|²`), а не в первой степени. Принцип — «больший вес меньшим
-граням». На неравномерном TIN из чарта (густые соундинги vs редкие
-densified-вершины) угловое/Max-взвешивание точнее равного и площадного;
-рекомендуется минимум сравнить.
+**NOTE (Max 1999 verification):** in the original, edge lengths are **squared**
+(`|V_i|² · |V_{i+1}|²`), not to the first power. The principle is "greater weight
+to smaller faces". On an irregular TIN from a chart (dense soundings vs sparse
+densified vertices), angle/Max-weighting is more accurate than equal or area
+weighting; a comparison is recommended at minimum.
 
-### 2.3. Растровые аналоги (только для валидации против held-out DTM)
+### 2.3. Raster analogues (for validation against held-out DTM only)
 
-**Horn (1981), 3-order finite difference, окно 3×3 (a..i, e — центр):**
+**Horn (1981), 3rd-order finite difference, 3×3 window (a..i, e — centre):**
 
 ```
 dz/dx = ((c + 2f + i) - (a + 2d + g)) / (8·dx)
@@ -163,45 +163,44 @@ dz/dy = ((g + 2h + i) - (a + 2b + c)) / (8·dy)
 slope_deg = atan(sqrt((dz/dx)²+(dz/dy)²)) * 180/π
 ```
 
-Дефолт ArcGIS Spatial Analyst и `gdaldem`; лучше на шероховатом рельефе.
+Default for ArcGIS Spatial Analyst and `gdaldem`; better on rough terrain.
 
-**Zevenbergen–Thorne (1987), частичный квартик, 9 точек, шаг L:**
+**Zevenbergen–Thorne (1987), partial quartic, 9 points, spacing L:**
 
 ```
 G = dz/dx = (z6 - z4)/(2L);  H = dz/dy = (z2 - z8)/(2L)
 slope = atan(sqrt(G²+H²));  aspect = atan2(H, -G)
 ```
 
-Лучше на гладком рельефе. **Оба — ТОЛЬКО к held-out DTM, не к чарту.**
+Better on smooth terrain. **Both — ONLY for held-out DTM, not the chart.**
 
-### 2.4. Алгоритм (TIN, per-face — основной)
+### 2.4. Algorithm (TIN, per-face — primary)
 
-1. Для каждой грани взять вершины A,B,C в CCW-обходе (orient2d>0).
-2. Рёбра AB, AC; нормаль `n = AB × AC`. Координаты (x,y,z) — как есть, без
-   округления.
-3. Ориентировать вверх (nz>0); горизонтальная грань → slope=0, aspect=-1.
-4. `horiz`, `slope_rad/deg/pct`, `aspect` по формулам.
-5. Записать per-face атрибуты (slope_deg, slope_pct, aspect_deg, gradient=(p,q)).
-6. Прикрепить confidence: грани на **вставленных** (densified) вершинах менее
-   достоверны, чем на исходных соундингах — пометить весом/флагом.
+1. For each face take vertices A,B,C in CCW order (orient2d>0).
+2. Edges AB, AC; normal `n = AB × AC`. Coordinates (x,y,z) as-is, no rounding.
+3. Orient upward (nz>0); horizontal face → slope=0, aspect=-1.
+4. `horiz`, `slope_rad/deg/pct`, `aspect` from formulas above.
+5. Store per-face attributes (slope_deg, slope_pct, aspect_deg, gradient=(p,q)).
+6. Attach confidence: faces on **inserted** (densified) vertices are less reliable
+   than original soundings — mark with weight/flag.
 
-Сложность O(F), один проход, детерминированно.
+Complexity O(F), single pass, deterministic.
 
-### 2.5. Алгоритм (TIN, vertex — для гладкого поля)
+### 2.5. Algorithm (TIN, vertex — for a smooth field)
 
-1. Взять исходящий half-edge `he0` вершины v.
-2. Обойти 1-кольцо: `he = he0; do { f = face(he); accumulate w_f·n̂_f;
+1. Take the outgoing half-edge `he0` of vertex v.
+2. Traverse 1-ring: `he = he0; do { f = face(he); accumulate w_f·n̂_f;
    he = twin(he).next; } while (he != he0)`.
-3. Выбрать схему весов (площадь / угол / Max-1999).
-4. `N(v) = normalize(sum)`; `|N(v)|~0` (складка/седло) → пометить ненадёжной.
-5. slope/aspect вершины из `N(v)` теми же формулами.
-6. Незамкнутое 1-кольцо (вершина на границе/constrained-ребре — берег, стенка):
-   обход останавливается на граничном half-edge без twin; усреднять нормали
-   **через стенку нельзя** (там реальный обрыв).
+3. Select weighting scheme (area / angle / Max-1999).
+4. `N(v) = normalize(sum)`; `|N(v)|~0` (fold/saddle) → mark as unreliable.
+5. Vertex slope/aspect from `N(v)` using the same formulas.
+6. Open 1-ring (vertex on boundary/constrained edge — coastline, wall):
+   traversal stops at the boundary half-edge without twin; normal averaging
+   **across the wall is forbidden** (it is a real discontinuity).
 
-Сложность O(Σ deg(v)) = O(F).
+Complexity O(Σ deg(v)) = O(F).
 
-### 2.6. Публичные источники
+### 2.6. Public sources
 
 - **Horn, B.K.P. (1981).** Hill Shading and the Reflectance Map. *Proceedings of
   the IEEE*, 69(1), 14–47. DOI:10.1109/PROC.1981.11918. (verified)
@@ -213,91 +212,93 @@ slope = atan(sqrt(G²+H²));  aspect = atan2(H, -G)
   DOI:10.1080/10867651.1998.10487487. (verified)
 - **Max, N. (1999).** Weights for Computing Vertex Normals from Facet Normals.
   *Journal of Graphics Tools*, 4(2), 1–6. DOI:10.1080/10867651.1999.10487501;
-  eScholarship escholarship.org/uc/item/7657d8h3. (verified — формула с
-  квадратами рёбер, см. 2.2)
+  eScholarship escholarship.org/uc/item/7657d8h3. (verified — formula with
+  squared edge lengths, see 2.2)
 - **Jin, S., Lewis, R. & West, D. (2005).** A comparison of algorithms for
   vertex normal computation. *The Visual Computer*, 21(1–2), 71–82.
   DOI:10.1007/s00371-004-0271-1; preprint
   users.tricity.wsu.edu/~bobl/personal/mypubs/**2005**_vertnorm_tvc.pdf
-  (год в имени файла — 2005, не 2003). (verified)
+  (year in filename is 2005, not 2003). (verified)
 - **ESRI.** How Slope works — ArcGIS Pro Spatial Analyst.
   doc.esri.com/en/arcgis-pro/latest/tool-reference/spatial-analyst/how-slope-works.html.
   (verified)
 - **GDAL.** `gdaldem` (Horn / Zevenbergen-Thorne modes).
   gdal.org/en/stable/programs/gdaldem.html. (verified)
 - **Pike, R.J., Evans, I.S. & Hengl, T. (2009).** Geomorphometry: A Brief Guide.
-  Ch. 1 в Hengl & Reuter (eds.), *Developments in Soil Science* 33, Elsevier.
-  DOI:10.1016/S0166-2481(08)00001-9. (verified — цитировать главу как
+  Ch. 1 in Hengl & Reuter (eds.), *Developments in Soil Science* 33, Elsevier.
+  DOI:10.1016/S0166-2481(08)00001-9. (verified — cite chapter as
   Pike, Evans & Hengl 2009)
 - **de Smith, M.J., Goodchild, M.F. & Longley, P.A.** Geospatial Analysis —
   Gradient, slope and aspect. spatialanalysisonline.com/HTML/gradient__slope_and_aspect.htm.
-  (verified — первый автор «De Smith»)
+  (verified — first author «De Smith»)
 - **OneStopGIS** — Terrain Analysis: Approximation Methods for Slope and Aspect
-  (TIN plane-fit; cross-product нормаль). (verified)
+  (TIN plane-fit; cross-product normal). (verified)
 - **ITC Living Textbook** (U. Twente) — TIN; slope/aspect from TIN.
-  ltb.itc.utwente.nl/498/concept/81723. (**uncertain** — базовый тезис
-  подтверждён, но вывод slope/aspect раскрыт слабо; как концептуальная опора.)
+  ltb.itc.utwente.nl/498/concept/81723. (**uncertain** — the basic claim is
+  confirmed, but the derivation of slope/aspect is underexplained; used as a
+  conceptual reference only.)
 
-### 2.7. Clean-room заметка
+### 2.7. Clean-room note
 
-Per-face нормаль через cross product — общематематический факт (геометрия
-плоскости), без авторских притязаний, подтверждён несколькими независимыми
-источниками. Horn 1981 и ZT 1987 — канонические рецензируемые статьи,
-реализованы в GDAL/ArcGIS десятилетиями; патентов на формулы нет. Взвешивание
-нормалей (Max 1999, Thürmer–Wüthrich 1998) опубликовано в *Journal of Graphics
-Tools*. Растровые Horn/ZT — **только** к held-out DTM. Зафиксировать в
-`DECISIONS.md`: (а) конвенцию aspect; (б) весовую схему vertex-нормали;
-(в) разделение «TIN-метрики = пайплайн / растровые = только валидация».
+Per-face normal via cross product is a general mathematical fact (plane geometry),
+with no authorship claim, confirmed by multiple independent sources. Horn 1981 and
+ZT 1987 are canonical peer-reviewed papers, implemented in GDAL/ArcGIS for decades;
+no patents on the formulas. Normal weighting (Max 1999, Thürmer–Wüthrich 1998)
+published in *Journal of Graphics Tools*. Raster Horn/ZT — **only** for held-out
+DTM. Record in `DECISIONS.md`: (a) the aspect convention; (b) the vertex-normal
+weighting scheme; (c) the split "TIN metrics = pipeline / raster = validation only".
 
-### 2.8. Подводные камни
+### 2.8. Pitfalls
 
-- На грани slope/aspect **константны** → поле наклона разрывно на рёбрах. Для
-  гладкости (geomorph/routing) — vertex-based; не ждать от per-face гладких
-  изолиний наклона.
-- `atan(ny/nx)` ломается при nx=0 и теряет квадрант → **всегда atan2**. Плоская
-  грань → aspect = -1 (не 0 = ложный север).
-- Путаница конвенций aspect (uphill/downslope; матем./компас). Выбрать одну,
-  покрыть тестом (склон на восток → aspect=90).
-- CW-обход вершин → nz<0 → инверсия slope/aspect. Брать CCW или `nz := |nz|`.
-- Равные веса при vertex-агрегации смещают к мелким граням → угловое/Max-1999.
-- Sliver-грани CDT дают шумную нормаль (малый ненулевой nz) → наклон зашкаливает;
-  Max-1999 частично гасит, альтернатива — флаг низкой confidence.
-- Constrained-рёбра (контуры/берег/стенка) разрывают 1-кольцо — не усреднять
-  нормали через стенку.
-- slope/aspect — **float-атрибуты**, не точные предикаты. Предикаты — для
-  топологии CDT.
-- Процент уклона = `tan(slope)*100`; на стенках → ∞ (slope→90°), ограничивать.
-- Aspect-ошибка циклична: при сравнении с DTM усреднять
-  `min(|da|, 360-|da|)`, маскировать плоские.
+- Slope/aspect are **constant** on a face → the slope field is discontinuous at
+  edges. For smoothness (geomorph/routing) use vertex-based; do not expect smooth
+  slope isolines from per-face values.
+- `atan(ny/nx)` breaks at nx=0 and loses the quadrant → **always atan2**. Flat
+  face → aspect = -1 (not 0 = false north).
+- Convention confusion (uphill/downslope; math/compass). Pick one, cover with a
+  test (east-facing slope → aspect=90).
+- CW vertex traversal → nz<0 → slope/aspect inversion. Use CCW or `nz := |nz|`.
+- Equal weights in vertex aggregation bias toward small faces → use angle/Max-1999.
+- Sliver CDT faces give a noisy normal (small non-zero nz) → slope blows up;
+  Max-1999 partly suppresses this; alternative is a low-confidence flag.
+- Constrained edges (contours/coastline/wall) break the 1-ring — do not average
+  normals across the wall.
+- Slope/aspect are **float attributes**, not exact predicates. Predicates are for
+  CDT topology.
+- Slope percent = `tan(slope)*100`; at walls → ∞ (slope→90°), clamp.
+- Aspect error is cyclic: when comparing with DTM average as
+  `min(|da|, 360-|da|)`, mask flat areas.
 
 ---
 
-## 3. Кривизна поверхности + детекция гребней/долин
+## 3. Surface curvature + ridge/valley detection
 
-### 3.1. Определения
+### 3.1. Definitions
 
-- **Profile curvature κp** (longitudinal / normal slope-line) — кривизна в
-  вертикальной плоскости вдоль градиента (down-slope); скорость изменения наклона
-  вдоль линии наискорейшего спуска. κp<0 = вогнутая вверх (склон выполаживается).
-- **Plan / contour curvature κc** (planform) — кривизна проекции горизонтали;
-  конвергенция/дивергенция потока. **κc<0 = долина/тальвег (конвергентно),
-  κc>0 = гребень/банка (дивергентно).** Главный дискриминатор каналов/банок.
-- **Tangential κt** — как plan, но как нормальное сечение (плоскость нормали и
-  касательной к горизонтали ⊥∇f). Отличается от κc слоуп-зависимым множителем.
-- **Streamline curvature κs** — кривизна линии тока в плане.
+- **Profile curvature κp** (longitudinal / normal slope-line) — curvature in the
+  vertical plane along the gradient (down-slope); rate of change of slope along
+  the steepest-descent line. κp<0 = concave upward (slope decreases downhill).
+- **Plan / contour curvature κc** (planform) — curvature of the contour projection;
+  flow convergence/divergence. **κc<0 = valley/thalweg (convergent),
+  κc>0 = ridge/bank (divergent).** Primary discriminator for channels/banks.
+- **Tangential κt** — like plan curvature but as a normal section (plane of the
+  normal and the tangent to the contour ⊥∇f). Differs from κc by a slope-dependent
+  factor.
+- **Streamline curvature κs** — curvature of the flow-line in plan.
 - **κH = (κ1+κ2)/2** (mean), **κG = κ1·κ2** (Gaussian); **κ1≥κ2** — principal
-  curvatures (собств. значения shape operator), **e1,e2** — principal directions.
-- **A_Mixed** — per-vertex смешанная Вороной-площадь нормировки (Meyer 2003):
-  circumcentric для неострых треугольников, area/2 или area/4 для острых.
-- **Ridge/valley** — геометрически: экстремум principal curvature вдоль своей
-  principal direction (Ohtake–Belyaev–Seidel); геоморфометрически: линии
-  локально-экстремальной plan-кривизны (κc>0 гребни, κc<0 долины).
-- **Surface-specific points (Peucker–Douglas)** — peaks/pits/passes(сёдла)/точки
-  ridge/channel из знакового паттерна перепадов к соседям.
+  curvatures (eigenvalues of the shape operator), **e1,e2** — principal directions.
+- **A_Mixed** — per-vertex mixed Voronoi normalisation area (Meyer 2003):
+  circumcentric for non-obtuse triangles, area/2 or area/4 for obtuse ones.
+- **Ridge/valley** — geometrically: extremum of principal curvature along its
+  principal direction (Ohtake–Belyaev–Seidel); geomorphometrically: lines of
+  locally extreme plan curvature (κc>0 ridges, κc<0 valleys).
+- **Surface-specific points (Peucker–Douglas)** — peaks/pits/passes(saddles)/
+  ridge/channel points derived from the sign pattern of elevation differences
+  to neighbours.
 
-### 3.2. Формулы
+### 3.2. Formulas
 
-**Slope/aspect из градиента:** `S = sqrt(fx²+fy²)`, `φ = atan2(fy, fx)`.
+**Slope/aspect from gradient:** `S = sqrt(fx²+fy²)`, `φ = atan2(fy, fx)`.
 
 **Profile (Peckham 2011, Cartesian):**
 
@@ -305,15 +306,15 @@ Tools*. Растровые Horn/ZT — **только** к held-out DTM. Заф�
 κp = -S⁻² · (fx²·fxx + 2·fx·fy·fxy + fy²·fyy)
 ```
 
-(для 3D-streamline нормальной версии знаменатель ×`(1+S²)^(3/2)`.)
+(for the 3D-streamline normal version, denominator ×`(1+S²)^(3/2)`.)
 
-**Plan / contour (Peckham 2011) — главный для каналов/банок:**
+**Plan / contour (Peckham 2011) — primary discriminator for channels/banks:**
 
 ```
 κc = -S⁻³ · (fy²·fxx - 2·fx·fy·fxy + fx²·fyy)
 ```
 
-**Tangential (нормальное сечение):**
+**Tangential (normal section):**
 
 ```
 κt = (fy²·fxx - 2·fx·fy·fxy + fx²·fyy) / (-S²·sqrt(1+S²))
@@ -321,7 +322,7 @@ Tools*. Растровые Horn/ZT — **только** к held-out DTM. Заф�
 
 **Streamline:** `κs = -S⁻³·(fx·fy·(fxx-fyy) + (fy²-fx²)·fxy)`.
 
-**Zevenbergen–Thorne коэффициенты (3×3, шаг L), для кросс-проверки:**
+**Zevenbergen–Thorne coefficients (3×3, spacing L), for cross-checking:**
 
 ```
 G = (-Z4+Z6)/(2L);  H = (Z8-Z2)/(2L)
@@ -331,18 +332,18 @@ Kprofile  = -2·(D·G²+E·H²+F·G·H)/(G²+H²)
 Kplan     =  2·(D·H²+E·G²-F·G·H)/(G²+H²)
 ```
 
-Растровый стенсил — **не для чарта**; приведён, т.к. κ-определения обычно
-цитируют через p,q,r,s,t. На TIN p,q,r,s,t берут из per-face градиентов +
-локальной квадратичной подгонки по 1-кольцу.
+Raster stencil — **not for the chart**; included because κ definitions are usually
+cited via p,q,r,s,t. On TIN, p,q,r,s,t are taken from per-face gradients +
+local quadratic fit over the 1-ring.
 
-**Per-face градиент линейного поля (workhorse):**
+**Per-face gradient of a linear field (workhorse):**
 
 ```
 ∇f|_T = (1/(2A_T)) · Σ_i f_i · (N × e_i)
 ```
 
-где `N` — единичная нормаль грани, `e_i` — противоположное ребро, `2A_T =
-orient2d(i,j,k)` (точный целочисленный).
+where `N` is the unit face normal, `e_i` is the opposite edge, `2A_T =
+orient2d(i,j,k)` (exact integer).
 
 **Cotangent mean-curvature-normal (Meyer 2003, eq.8):**
 
@@ -351,91 +352,89 @@ K(x_i) = (1/(2·A_Mixed)) · Σ_{j∈N1(i)} (cot α_ij + cot β_ij)·(x_i - x_j)
 κH = ½·|K(x_i)|;  n = K/|K|
 ```
 
-cot-вес восходит к Duffin 1959 / Pinkall–Polthier 1993 (public-domain
-математика).
+The cot-weight traces back to Duffin 1959 / Pinkall–Polthier 1993 (public-domain
+mathematics).
 
-**A_Mixed (Meyer 2003):** неострый треугольник →
-`(1/8)·(|PR|²·cot∠Q + |PQ|²·cot∠R)`; острый в P → `+area(T)/2`; острый в др.
-вершине → `+area(T)/4`.
+**A_Mixed (Meyer 2003):** non-obtuse triangle →
+`(1/8)·(|PR|²·cot∠Q + |PQ|²·cot∠R)`; obtuse at P → `+area(T)/2`; obtuse at
+another vertex → `+area(T)/4`.
 
-**Gaussian через angle deficit (Gauss–Bonnet):**
+**Gaussian via angle deficit (Gauss–Bonnet):**
 `κG(x_i) = (2π - Σ θ_j) / A_Mixed`.
 
-**Principal из κH, κG:** `Δ = sqrt(max(κH²-κG, 0))`, `κ1=κH+Δ`, `κ2=κH-Δ`
-(только величины, без направлений).
+**Principal from κH, κG:** `Δ = sqrt(max(κH²-κG, 0))`, `κ1=κH+Δ`, `κ2=κH-Δ`
+(magnitudes only, no directions).
 
-**Second fundamental form (Rusinkiewicz 2004)** — для знаковых principal
-curvatures **с направлениями**: для каждой грани решить МНК на `II=[[e,f],[f,g]]`
-из 3 рёберных уравнений
-`II·(e_edge·u, e_edge·v)ᵀ = ((n_b-n_a)·u, (n_b-n_a)·v)ᵀ`, повернуть per-face II в
-общий per-vertex tangent frame, накопить с Вороной-весами, диагонализовать 2×2.
+**Second fundamental form (Rusinkiewicz 2004)** — for signed principal
+curvatures **with directions**: for each face solve LSQ for `II=[[e,f],[f,g]]`
+from 3 edge equations
+`II·(e_edge·u, e_edge·v)ᵀ = ((n_b-n_a)·u, (n_b-n_a)·v)ᵀ`, rotate per-face II
+into the common per-vertex tangent frame, accumulate with Voronoi weights, diagonalise 2×2.
 
 **Ridge/valley extremality (Ohtake–Belyaev–Seidel 2004):**
-Ridge: `∂κmax/∂(emax)=0`, `∂²κmax/∂(emax)²<0`, `κmax>0`. Valley симметрично с
-`κmin<0`. Реализуется нулевыми пересечениями extremality-коэффициента вдоль
-рёбер меша, затем связыванием в полилинии.
+Ridge: `∂κmax/∂(emax)=0`, `∂²κmax/∂(emax)²<0`, `κmax>0`. Valley symmetrically with
+`κmin<0`. Implemented via zero-crossings of the extremality coefficient along
+mesh edges, then linking into polylines.
 
-### 3.3. Алгоритм (TIN): profile/plan/tangential через TIN-операторы
+### 3.3. Algorithm (TIN): profile/plan/tangential via TIN operators
 
-1. Per-face градиент `∇f|_T` (2A_T из точного orient2d → знаменатель точен).
-2. Vertex-градиент (p,q): площадь-взвешенное среднее per-face градиентов по
-   1-кольцу (детерминированный порядок half-edge).
-3. Вторые производные (r,s,t): локальная МНК-квадрика
-   `z = ax²+by²+cxy+dx+ey+g` по 1-кольцу (или 2-кольцу при вырождении), `r=2a,
-   t=2b, s=c`. Альтернатива — повторное дифференцирование per-face градиентного
-   поля.
-4. Подставить в κp, κc, κt; `S = sqrt(p²+q²)`.
-5. Классификация: **κc<0 → долина/канал, κc>0 → гребень/банка**; κp кодирует
-   перелом склона (toe/shoulder).
-6. Confidence: понижать на тонких/острых гранях, при высоком остатке квадрики,
-   у constrained-рёбер (densified, не исходные данные), при S→0 (κc,κt
-   взрываются).
+1. Per-face gradient `∇f|_T` (2A_T from exact orient2d → denominator is exact).
+2. Vertex gradient (p,q): area-weighted mean of per-face gradients over the
+   1-ring (deterministic half-edge order).
+3. Second derivatives (r,s,t): local LSQ quadric
+   `z = ax²+by²+cxy+dx+ey+g` over the 1-ring (or 2-ring if degenerate), `r=2a,
+   t=2b, s=c`. Alternative: repeated differentiation of the per-face gradient field.
+4. Substitute into κp, κc, κt; `S = sqrt(p²+q²)`.
+5. Classification: **κc<0 → valley/channel, κc>0 → ridge/bank**; κp encodes
+   slope break (toe/shoulder).
+6. Confidence: lower on thin/acute faces, when quadric residual is high,
+   near constrained edges (densified, not original data), when S→0 (κc,κt blow up).
 
-Сложность O(V).
+Complexity O(V).
 
-### 3.4. Алгоритм (TIN): principal curvatures + направления (Rusinkiewicz)
+### 3.4. Algorithm (TIN): principal curvatures + directions (Rusinkiewicz)
 
-1. Единичная нормаль на грань (cross product).
-2. Единичная vertex-нормаль (площадь/угол-взвешенное среднее по 1-кольцу).
-3. Per-face tangent frame (u,v); МНК-система на II из разностей vertex-нормалей.
-4. Повернуть в per-vertex frame, накопить с mixed-Voronoi-весами.
-5. Диагонализовать 2×2: `κ1,κ2` (знаковые), `e1,e2`.
-6. `κH=(κ1+κ2)/2`, `κG=κ1·κ2`; кросс-проверить κG против angle-deficit.
+1. Unit face normal (cross product).
+2. Unit vertex normal (area/angle-weighted mean over 1-ring).
+3. Per-face tangent frame (u,v); LSQ system for II from vertex-normal differences.
+4. Rotate into per-vertex frame, accumulate with mixed-Voronoi weights.
+5. Diagonalise 2×2: `κ1,κ2` (signed), `e1,e2`.
+6. `κH=(κ1+κ2)/2`, `κG=κ1·κ2`; cross-check κG against angle deficit.
 
-Сложность O(V), 2×2 eigensolve замкнут.
+Complexity O(V), 2×2 eigensolve is closed-form.
 
-### 3.5. Алгоритм (TIN): извлечение линий гребней/долин
+### 3.5. Algorithm (TIN): ridge/valley line extraction
 
-1. Знаковые κmax,κmin + направления (Rusinkiewicz) ИЛИ κc (геоморфометрический).
-2. Геоморфометрический путь: пометить долины κc<0 / гребни κc>0, порог по |κc| и
-   по slope (отсечь плоский шум); связать соседние помеченные вершины вдоль
-   half-edge в полилинии; проредить до ширины 1.
-3. Extremum-путь (OBS): вдоль каждого ребра оценить extremality-коэффициент;
-   смена знака с κmax>0 → пересечение гребня; симметрично долина; связать
-   пересечения через грани.
-4. Опционально Peucker–Douglas: классифицировать pits/peaks/saddles из знакового
-   паттерна 1-кольца для seed/топологического порядка сети.
-5. Фильтр по длине/силе; не пересекать constrained-ребро вопреки bracketed-глубинам.
-6. Confidence: ниже на шумной кривизне (тонкие/острые грани, разреженность).
+1. Signed κmax,κmin + directions (Rusinkiewicz) OR κc (geomorphometric).
+2. Geomorphometric path: label valleys κc<0 / ridges κc>0, threshold by |κc| and
+   slope (suppress flat noise); link adjacent labelled vertices along half-edge
+   into polylines; thin to width 1.
+3. Extremum path (OBS): evaluate extremality coefficient along each edge;
+   sign change with κmax>0 → ridge crossing; valley symmetrically; link
+   crossings across faces.
+4. Optionally Peucker–Douglas: classify pits/peaks/saddles from the sign pattern
+   of the 1-ring for seeding/topological network ordering.
+5. Filter by length/strength; do not cross constrained edges against bracketed depths.
+6. Confidence: lower on noisy curvature (thin/acute faces, sparsity).
 
-### 3.6. Публичные источники
+### 3.6. Public sources
 
-- **Zevenbergen, L.W. & Thorne, C.R. (1987).** (см. 2.6). (verified)
+- **Zevenbergen, L.W. & Thorne, C.R. (1987).** (see 2.6). (verified)
 - **Evans, I.S. (1980).** An integrated system of terrain analysis and slope
   mapping. *Zeitschrift für Geomorphologie*, Suppl.-Bd. 36, 274–295. (verified —
-  open PDF 1980 г. отсутствует; цитировать по печатному изданию.)
+  no open PDF from 1980; cite from print edition.)
 - **Peckham, S.D. (2011).** Profile, Plan and Streamline Curvature: A Simple
   Derivation and Applications. *Geomorphometry 2011*, Redlands, CA, 27–30.
   rivix.com/download/Docs/Peckham_2011_Curvature_Final.pdf. (verified)
 - **Meyer, M., Desbrun, M., Schröder, P. & Barr, A.H. (2003).** Discrete
-  Differential-Geometry Operators for Triangulated 2-Manifolds. В Hege &
+  Differential-Geometry Operators for Triangulated 2-Manifolds. In Hege &
   Polthier (eds.), *Visualization and Mathematics III*, Springer, 35–57.
   DOI:10.1007/978-3-662-05105-4_2; PDF multires.caltech.edu/pubs/diffGeoOps.pdf.
-  (verified — иногда датируют VisMath'02/2002, расхождение редакционное.)
+  (verified — sometimes dated VisMath'02/2002, editorial discrepancy.)
 - **Rusinkiewicz, S. (2004).** Estimating Curvatures and Their Derivatives on
   Triangle Meshes. *Proc. 3DPVT 2004*, 486–493. IEEE.
-  DOI:10.1109/TDPVT.2004.1335277. (verified — перед кодом перечитать §2 на точные
-  рёберные уравнения.)
+  DOI:10.1109/TDPVT.2004.1335277. (verified — re-read §2 before coding for the
+  exact edge equations.)
 - **Ohtake, Y., Belyaev, A. & Seidel, H.-P. (2004).** Ridge-valley lines on
   meshes via implicit surface fitting. *ACM TOG (SIGGRAPH 2004)*, 23(3), 609–612.
   DOI:10.1145/1015706.1015768. (verified)
@@ -447,105 +446,107 @@ Ridge: `∂κmax/∂(emax)=0`, `∂²κmax/∂(emax)²<0`, `κmax>0`. Valley с�
   Mesh Processing. A K Peters/CRC Press. ISBN:978-1568814261. (verified)
 - **Pinkall, U. & Polthier, K. (1993).** Computing discrete minimal surfaces and
   their conjugates. *Experimental Mathematics*, 2(1), 15–36.
-  DOI:10.1080/10586458.1993.10504266. (verified — provenance cot-Лапласиана; исток
-  cot-веса — Duffin 1959.)
+  DOI:10.1080/10586458.1993.10504266. (verified — provenance of the cot-Laplacian;
+  origin of cot-weight — Duffin 1959.)
 
-> **Стоп-флаг (clean-room):** источник «Crane et al. 2016» для явной формулы
-> per-face градиента при верификации **отклонён** (склейка двух разных работ с
-> неверными авторами/годом/URL). Сам метод (per-face gradient через нормаль грани
-> и повёрнутые рёбра) — публичный и patent-free, но как библиографию использовать
-> корректные записи: **de Goes, Crane, Desbrun, Schröder (2013)** «Digital
-> Geometry Processing with Discrete Exterior Calculus», SIGGRAPH 2013 Course
-> Notes; **de Goes, Desbrun, Tong (2016)** «Vector Field Processing on Triangle
-> Meshes», SIGGRAPH 2016, DOI:10.1145/2897826.2927303; n-мерная cot-формула —
-> **Crane (2019)**, cs.cmu.edu/~kmcrane/Projects/Other/nDCotanFormula.pdf. Перед
-> внесением в `GLOSSARY.md` использовать именно эти, не «Crane et al. 2016».
+> **Stop-flag (clean-room):** the source "Crane et al. 2016" for the explicit
+> per-face gradient formula was **rejected** during verification (conflation of two
+> different works with wrong authors/year/URL). The method itself (per-face gradient
+> via face normal and rotated edges) is public and patent-free, but use the correct
+> bibliography entries: **de Goes, Crane, Desbrun, Schröder (2013)** "Digital
+> Geometry Processing with Discrete Exterior Calculus", SIGGRAPH 2013 Course Notes;
+> **de Goes, Desbrun, Tong (2016)** "Vector Field Processing on Triangle Meshes",
+> SIGGRAPH 2016, DOI:10.1145/2897826.2927303; n-dimensional cot-formula —
+> **Crane (2019)**, cs.cmu.edu/~kmcrane/Projects/Other/nDCotanFormula.pdf. Use
+> these, not "Crane et al. 2016", before adding entries to `GLOSSARY.md`.
 
-### 3.7. Clean-room заметка
+### 3.7. Clean-room note
 
-Определения кривизны — учебниковая диф. геометрия, формализованная для рельефа
-Evans (1980) / ZT (1987), переоформленная Peckham (2011). Дискретные операторы
-(per-face градиент, cot-Лапласиан, angle-deficit Gaussian, principal curvatures)
-— фундамент DDG; cot-формула восходит к Duffin (1959) и Pinkall–Polthier (1993),
-public domain. Ridge/valley: Peucker–Douglas (1975) — 50-летний публичный
-алгоритм; OBS (2004) — опубликованный SIGGRAPH-метод. Реализовывать **только** из
-этих формул; конкретные веса/эвристики без источника → STOP.
+Curvature definitions are textbook differential geometry, formalised for terrain by
+Evans (1980) / ZT (1987), restated by Peckham (2011). Discrete operators (per-face
+gradient, cot-Laplacian, angle-deficit Gaussian, principal curvatures) are DDG
+fundamentals; the cot-formula traces to Duffin (1959) and Pinkall–Polthier (1993),
+public domain. Ridge/valley: Peucker–Douglas (1975) — a 50-year-old public
+algorithm; OBS (2004) — a published SIGGRAPH method. Implement **only** from these
+formulas; specific weights/heuristics without a source → STOP.
 
-### 3.8. Подводные камни
+### 3.8. Pitfalls
 
-- Кривизна — 2-й порядок, гораздо шумнее наклона. На разреженном/densified TIN
-  оценка не лучше качества локальных треугольников → отражать в confidence.
-- Острые треугольники портят A_Mixed (барицентрический fallback). Rusinkiewicz
-  устойчивее cot-маршрута для principal curvatures на нерегулярном меше.
-- κc, κt имеют S в знаменателе (S⁻³…) → взрыв при S→0 (плоское, pit/peak/saddle).
-  Slope-floor + низкая confidence; **не** докладывать ridge/valley там.
-- Знаковые конвенции (ZT H-знак, «concave negative», ArcGIS ×100) расходятся.
-  Валидировать знаки на аналитическом параболоиде до доверия меткам долина/гребень.
-- **Не** допускать cot/углы в геометрические предикаты — orient2d/inCircle
-  остаются точными целыми; кривизна — float ПОСЛЕ фиксации CDT.
-- Profile ≠ plan ≠ tangential: profile — вдоль склона (toe/shoulder), plan/tang —
-  поперёк (каналы/банки). Для морских каналов/банок дискриминатор — across-slope.
-- Peucker–Douglas raster-native; брать только знаковую логику на 1-кольце,
-  сеть упорядочивать через DCEL, не scanline.
-- Линии из экстремумов кривизны фрагментарны; нужен порог + связывание +
-  утоньшение.
-- Vertex-нормали для Rusinkiewicz считать консистентно и детерминированно
-  (фикс. half-edge порядок), иначе биас тензора и потеря byte-identical.
+- Curvature is 2nd-order, much noisier than slope. On sparse/densified TIN the
+  estimate is no better than the quality of the local triangles → reflect in confidence.
+- Acute triangles corrupt A_Mixed (barycentric fallback). Rusinkiewicz is more robust
+  than the cot-path for principal curvatures on irregular meshes.
+- κc, κt have S in the denominator (S⁻³…) → blow-up when S→0 (flat, pit/peak/saddle).
+  Slope floor + low confidence; **do not** report ridge/valley there.
+- Sign conventions differ (ZT H-sign, "concave negative", ArcGIS ×100). Validate
+  signs on an analytic paraboloid before trusting valley/ridge labels.
+- **Do not** use cot/angles in geometric predicates — orient2d/inCircle remain exact
+  integers; curvature is float AFTER CDT is fixed.
+- Profile ≠ plan ≠ tangential: profile — along slope (toe/shoulder), plan/tang —
+  across slope (channels/banks). For marine channels/banks the discriminator is
+  across-slope.
+- Peucker–Douglas is raster-native; take only the sign logic on the 1-ring, order
+  the network via DCEL, not scanline.
+- Lines from curvature extrema are fragmented; threshold + linking + thinning needed.
+- Vertex normals for Rusinkiewicz must be computed consistently and deterministically
+  (fixed half-edge order), otherwise tensor bias and loss of byte-identical output.
 
 ---
 
-## 4. Направление стока: D8 / D-infinity / steepest-descent по TIN
+## 4. Flow direction: D8 / D-infinity / steepest-descent on TIN
 
-### 4.1. Определения
+### 4.1. Definitions
 
-- **Flow direction** — куда стекает вода из ячейки/точки/грани; основа upslope
-  area, дренажной сети, тальвегов.
-- **SFD** (single-flow) — весь сток в одно направление (D8, steepest-descent по
-  грани). **MFD** (multiple-flow) — дробление (Quinn/Freeman/Holmgren);
-  D-infinity — дробление максимум между двумя.
-- **Steepest descent / антиградиент** — направление макс. падения; на плоской
-  грани TIN это `-grad(z)`, единственный вектор на всю грань.
-- **Surface model vs network model (Driemel et al. 2012):** surface — вода течёт
-  через внутренность треугольников (истинный steepest descent); network — только
-  по рёбрам к нижайшему соседу-вершине. Для честной геоморфологии нужен surface.
-- **Pit / flat / saddle** — локальный минимум / плоскость / седло; артефакты,
-  требующие предобработки.
-- **Grid bias** — искажение направлений из-за привязки к сетке (избегают
-  D-infinity и TIN-методы).
+- **Flow direction** — where water drains from a cell/point/face; basis for upslope
+  area, drainage network, thalwegs.
+- **SFD** (single-flow) — all flow to one direction (D8, steepest-descent on face).
+  **MFD** (multiple-flow) — splitting (Quinn/Freeman/Holmgren); D-infinity — split
+  between at most two.
+- **Steepest descent / anti-gradient** — direction of maximum descent; on a planar
+  TIN face this is `-grad(z)`, a single vector for the whole face.
+- **Surface model vs network model (Driemel et al. 2012):** surface — water flows
+  through the interior of triangles (true steepest descent); network — only along
+  edges to the lowest neighbouring vertex. Surface model is required for accurate
+  geomorphology.
+- **Pit / flat / saddle** — local minimum / plateau / saddle; artefacts requiring
+  pre-processing.
+- **Grid bias** — direction distortion due to grid alignment (avoided by
+  D-infinity and TIN methods).
 
-### 4.2. Формулы
+### 4.2. Formulas
 
 **D8 (O'Callaghan & Mark 1984):**
-`dir = argmax_{k∈N8} ((z0 - zk)/L_k)`, `L_k=1` орто, `√2` диаг.; назначается если
+`dir = argmax_{k∈N8} ((z0 - zk)/L_k)`, `L_k=1` ortho, `√2` diag.; assigned when
 `(z0-zk)>0`.
 
-**Per-facet slope vector (Tarboton 1997, eq.1–3) — ядро для TIN:**
+**Per-facet slope vector (Tarboton 1997, eq.1–3) — core for TIN:**
 
 ```
 s1 = (e0 - e1)/d1;  s2 = (e1 - e2)/d2;  r = atan2(s2, s1);  s = sqrt(s1²+s2²)
 ```
 
-`e0,e1,e2` — высоты трёх вершин фасета; `d1,d2` — катеты. На TIN фасет = реальная
-грань, `(s1,s2)` — компоненты антиградиента в локальной системе.
+`e0,e1,e2` — elevations of the three facet vertices; `d1,d2` — legs. On a TIN
+the facet is an actual face, `(s1,s2)` are the anti-gradient components in the
+local coordinate system.
 
-**Edge-clamp (eq.4–6):** если `r<0`: `r=0, s=s1`; если `r>atan(d2/d1)`:
-`r=atan(d2/d1), s=(e0-e2)/sqrt(d1²+d2²)`. Аналог TIN-перехода «сток вдоль ребра».
+**Edge-clamp (eq.4–6):** if `r<0`: `r=0, s=s1`; if `r>atan(d2/d1)`:
+`r=atan(d2/d1), s=(e0-e2)/sqrt(d1²+d2²)`. Analogue of the TIN "flow along edge" transition.
 
-**Global angle:** `rg = af·r' + ac·(π/2)` (af, ac из Table 1; выбран фасет с
-max s; ничьи — первый по порядку).
+**Global angle:** `rg = af·r' + ac·(π/2)` (af, ac from Table 1; facet with
+max s is selected; ties resolved by facet order).
 
-**D-infinity proportioning:** `f1 = α2/(α1+α2)`, `f2 = α1/(α1+α2)` — доли двум
-охватывающим соседям (никогда >2).
+**D-infinity proportioning:** `f1 = α2/(α1+α2)`, `f2 = α1/(α1+α2)` — fractions
+to the two enclosing neighbours (never more than two).
 
-**Gradient of a triangle plane (общая грань TIN):**
+**Gradient of a triangle plane (general TIN face):**
 
 ```
 n = (P2-P1) × (P3-P1) = (nx,ny,nz)
-steepest-descent (в плане) = -(nx,ny)/nz
+steepest-descent (in plan) = -(nx,ny)/nz
 slope = sqrt(nx²+ny²)/|nz|;  aspect = atan2(-ny, -nx)
 ```
 
-Per-face версия для нерегулярного TIN, где катеты Тарботона не применимы.
+Per-face version for irregular TIN where Tarboton's legs are not applicable.
 
 **MFD (Freeman 1991 / Holmgren 1994):**
 
@@ -555,23 +556,23 @@ fi = max(0, tan β_i)^p / Σ_j max(0, tan β_j)^p
 
 `p`: Freeman ≈1.1, Holmgren ∈[4,6], Quinn = 1; `p→∞` → D8.
 
-### 4.3. Алгоритм (TIN, целевой): surface steepest-descent по граням
+### 4.3. Algorithm (TIN, target): surface steepest-descent over faces
 
-1. Per-face антиградиент `-(nx,ny)/nz` (константа на грани).
-2. Из точки/грани вести trickle path до пересечения с ребром.
-3. Через общее ребро (half-edge twin) перейти в соседнюю грань, продолжить.
-4. В вершине/седле: определить грань-преемник или расщепить сток (седло → две
-   долины).
-5. До локального минимума или границы террейна.
-6. Для дренажа: обрабатывать треугольники в порядке приоритета по высоте
-   (топологический порядок), накапливая сток (Yu/van Kreveld/Snoeyink 1996).
+1. Per-face anti-gradient `-(nx,ny)/nz` (constant per face).
+2. From a point/face trace a trickle path to the intersection with an edge.
+3. Cross the shared edge (half-edge twin) into the adjacent face and continue.
+4. At a vertex/saddle: determine the successor face or split the flow (saddle → two
+   valleys).
+5. Continue until a local minimum or terrain boundary.
+6. For drainage: process triangles in priority order by elevation (topological order),
+   accumulating flow (Yu/van Kreveld/Snoeyink 1996).
 
-Знаки компонент антиградиента и сторона выхода через ребро проверяются точным
-orient2d. Сложность: путь Θ(n); речная сеть до Θ(n²) в худшем случае; запрос
-«течёт ли из p в q» в surface model **NP-труден** (Driemel et al.) — не строить
-наивно глобальные водосборы перебором.
+Anti-gradient component signs and exit side through an edge are checked by exact
+orient2d. Complexity: path Θ(n); river network up to Θ(n²) worst case; the query
+"does water flow from p to q" in the surface model is **NP-hard** (Driemel et al.)
+— do not naively build global catchments by enumeration.
 
-### 4.4. Публичные источники
+### 4.4. Public sources
 
 - **O'Callaghan, J.F. & Mark, D.M. (1984).** The extraction of drainage networks
   from digital elevation data. *CVGIP*, 28(3), 323–344.
@@ -590,67 +591,68 @@ orient2d. Сложность: путь Θ(n); речная сеть до Θ(n²)
 - **Driemel, A., Haverkort, H., Löffler, M. & Silveira, R.I. (2012).** Flow
   Computations on Imprecise Terrains. arXiv:1111.1651 (JoCG 2013). (verified)
 - **Yu, S., van Kreveld, M. & Snoeyink, J. (1996).** Drainage queries in TINs.
-  *Proc. SDH'96*, Delft. (verified, серая литература)
+  *Proc. SDH'96*, Delft. (verified, grey literature)
 - **Jones, N.L., Wright, S.G. & Maidment, D.R. (1990).** Watershed delineation
   with triangle-based terrain models. *J. Hydraulic Engineering*, 116(10),
   1232–1251. DOI:10.1061/(ASCE)0733-9429(1990)116:10(1232). (verified)
 - **Theobald, D.M. & Goodchild, M.F. (1990).** Artifacts of TIN-based surface
-  flow modeling. *Proc. GIS/LIS'90*, 955–964. (verified, серая литература)
+  flow modeling. *Proc. GIS/LIS'90*, 955–964. (verified, grey literature)
 - **de Berg, M., Haverkort, H. & Tsirogiannis, C. (2011).** Implicit Flow
-  Routing on Terrains… *SODA'11*, 285–296. (verified — год **2011**, не 2009;
-  третий автор Tsirogiannis.)
+  Routing on Terrains… *SODA'11*, 285–296. (verified — year is **2011**, not 2009;
+  third author is Tsirogiannis.)
 - **De Smith, M.J., Goodchild, M.F. & Longley, P.A.** Geospatial Analysis —
-  Gradient, slope and aspect. (verified — первый автор «De Smith».)
-- **RichDEM** Flow Metrics docs (формулы Freeman/Holmgren/Quinn).
-  richdem.readthedocs.io/en/latest/flow_metrics.html. (verified, вторичный.)
+  Gradient, slope and aspect. (verified — first author «De Smith».)
+- **RichDEM** Flow Metrics docs (Freeman/Holmgren/Quinn formulas).
+  richdem.readthedocs.io/en/latest/flow_metrics.html. (verified, secondary.)
 
-### 4.5. Clean-room заметка
+### 4.5. Clean-room note
 
-Все четыре метода — стандартные публичные, патентов на сами алгоритмы не
-обнаружено. **КРИТИЧНО:** реализации **не** public domain — TauDEM под GPLv2,
-CGAL под GPLv3; код **не брать**, только опубликованные формулы (Tarboton eq.1–6;
-gradient-of-plane; Freeman/Holmgren partition). Per-face градиент и переход через
-ребро — общие результаты векторного анализа и computational geometry. Если
-понадобится **строить точки выхода** trickle path на рёбрах — это конструирование
-точек, выходит за рамки v1 (BRIEF §8): **СТОП и согласование**.
+All four methods are standard public methods; no patents found on the algorithms
+themselves. **CRITICAL:** implementations are **not** public domain — TauDEM is
+GPLv2, CGAL is GPLv3; **do not take code**, only the published formulas (Tarboton
+eq.1–6; gradient-of-plane; Freeman/Holmgren partition). Per-face gradient and
+edge-crossing are general results of vector calculus and computational geometry. If
+it becomes necessary to **construct exit points** of a trickle path on edges — this
+is point construction, outside v1 scope (BRIEF §8): **STOP and consult**.
 
-### 4.6. Подводные камни
+### 4.6. Pitfalls
 
-- Растровые D8/D-inf/MFD — окно 3×3 = ресемплинг чарта, **запрещено**. Брать
-  только формулу уклона грани.
-- Pits/flats на TIN многочисленны (Theobald & Goodchild) → стратегия предобработки
-  (см. раздел 6, spilling saddles вместо растрового filling).
-- Surface model NP-труден для «течёт из p в q» → топологический порядок по высоте.
-- Седла расщепляют сток; наивный single-successor теряет ветвь.
-- D8 — grid bias и дискретность 45° → не основной метод; baseline / разрешение flats.
-- Почти вертикальные грани (стенка причала): малый nz → большой уклон, численно
-  опасно; стенки — constrained edges, сток через них, вероятно, барьер — решить
-  семантику явно.
-- Edge-clamp (eq.4–6) **не пропускать** — иначе несогласованный переход.
-- MFD-показатель p — свободный параметр; зафиксировать и задокументировать
-  (детерминизм).
-- Ничьи разрешать детерминированно (первый по порядку фасетов) → byte-identical.
+- Raster D8/D-inf/MFD — 3×3 window = chart resampling, **prohibited**. Take only
+  the face slope formula.
+- Pits/flats on TIN are numerous (Theobald & Goodchild) → pre-processing strategy
+  needed (see section 6, spilling saddles instead of raster filling).
+- Surface model is NP-hard for "does water flow from p to q" → use topological order
+  by elevation.
+- Saddles split flow; a naive single-successor loses a branch.
+- D8 — grid bias and 45° discretisation → not the primary method; baseline /
+  flat-resolution only.
+- Near-vertical faces (quay wall): small nz → large slope, numerically dangerous;
+  walls are constrained edges and flow through them is likely a barrier — define the
+  semantics explicitly.
+- Edge-clamp (eq.4–6) **must not be skipped** — otherwise an inconsistent transition.
+- MFD exponent p is a free parameter; fix and document it (determinism).
+- Ties must be resolved deterministically (first in facet order) → byte-identical.
 
 ---
 
-## 5. Накопление стока / водосборная площадь / порог инициации русла
+## 5. Flow accumulation / catchment area / channel initiation threshold
 
-### 5.1. Определения
+### 5.1. Definitions
 
-- **Flow accumulation** — суммарная upslope-площадь (опц. взвешенная нагрузкой
-  r), дренирующая через элемент; r=1 → contributing area.
-- **Specific catchment area (SCA), a = A/b** — contributing area на единицу
-  ширины контура; убирает зависимость от разрешения; вход геоморфических порогов и
-  TWI.
-- **Channel head / initiation** — верхняя точка различимого русла.
-- **Support-area threshold A_t** — мин. contributing area для объявления «русло».
-- **Slope-area threshold** — `A·S^θ ≥ C`; форма Montgomery–Dietrich `(A/b)·S² = const`.
-- **Topological order** — каждый upslope-элемент обработан до того, в который он
-  дренирует (Kahn / indegree-0).
-- **Constant stream drop (Broscoe 1959)** — средний дроп вдоль рек данного порядка
-  ~ независим от порядка; объективный тест порога (Tarboton et al. 1991).
+- **Flow accumulation** — total upslope area (optionally weighted by load r)
+  draining through an element; r=1 → contributing area.
+- **Specific catchment area (SCA), a = A/b** — contributing area per unit contour
+  width; removes resolution dependence; input to geomorphic thresholds and TWI.
+- **Channel head / initiation** — upper end of a distinguishable channel.
+- **Support-area threshold A_t** — minimum contributing area to declare a "channel".
+- **Slope-area threshold** — `A·S^θ ≥ C`; Montgomery–Dietrich form `(A/b)·S² = const`.
+- **Topological order** — every upslope element is processed before the one it
+  drains into (Kahn / indegree-0).
+- **Constant stream drop (Broscoe 1959)** — mean drop along channels of a given
+  order is approximately order-independent; an objective threshold test
+  (Tarboton et al. 1991).
 
-### 5.2. Формулы
+### 5.2. Formulas
 
 **Conservation:** `Σ_j P_ij = 1`, `0 ≤ P_ij ≤ 1` (Tarboton & Baker 2008, eq.1).
 
@@ -660,236 +662,233 @@ gradient-of-plane; Freeman/Holmgren partition). Per-face градиент и п�
 A_i = r_i · Δ + Σ_{k: P_ki>0} P_ki · A_k
 ```
 
-Δ — площадь элемента (для грани TIN — площадь треугольника); явно заявлено
-применимым к **grid, TIN и contour-flow-tube** (verbatim из Tarboton & Baker
-2008). Завершается ⇔ поле ацикличное.
+Δ — element area (for a TIN face — triangle area); explicitly stated as applicable
+to **grid, TIN and contour-flow-tube** (verbatim from Tarboton & Baker 2008).
+Terminates ⇔ the field is acyclic.
 
-**SCA:** `a = A/b`; на TIN `b` — длина out-flow shared-edge.
+**SCA:** `a = A/b`; on TIN `b` is the length of the out-flow shared edge.
 
 **D-infinity split:** `P_1=(α2-r)/(α2-α1)`, `P_2=(r-α1)/(α2-α1)`.
 
 **Montgomery–Dietrich (1992, verbatim):**
 
 ```
-(A/b)·S² = C,  C ∈ [25 м, 200 м]
-  eq.(6): (A/b)S² = 25 м  (нижняя граница)
-  eq.(5): (A/b)S² = 200 м (верхняя граница)
+(A/b)·S² = C,  C ∈ [25 m, 200 m]
+  eq.(6): (A/b)S² = 25 m  (lower bound)
+  eq.(5): (A/b)S² = 200 m (upper bound)
 ```
 
-Channel heads в полосе 25 < (A/b)S² < 200 м. (Размерные формы: AS²=4000 м² и
-AS²=500 м².)
+Channel heads in the band 25 < (A/b)S² < 200 m. (Dimensional forms: AS²=4000 m²
+and AS²=500 m².)
 
-**Обобщённый slope-area:** `A·S^θ ≥ C`, θ ≈ 1..2 (Montgomery–Dietrich 1988).
+**Generalised slope-area:** `A·S^θ ≥ C`, θ ≈ 1..2 (Montgomery–Dietrich 1988).
 
-**Per-face steepest-descent (TIN):** см. раздел 4; `2A_T = orient2d` точный.
-Для leadline: глубины вместо высот, downslope = глубже.
+**Per-face steepest-descent (TIN):** see section 4; `2A_T = orient2d` exact.
+For leadline: depths instead of elevations, downslope = deeper.
 
-### 5.3. Алгоритм (TIN): топологическое накопление + FFN
+### 5.3. Algorithm (TIN): topological accumulation + FFN
 
-1. Построить flow-DAG: узлы = грани TIN; направленное ребро k→i с весом P_ki при
-   спилле через shared half-edge. DCEL twin/next → O(1) адъяцентность.
-2. Проверить ацикличность; back-edge = закрытая депрессия → флаг sink + низкая
-   confidence, **не** растровый fill.
-3. Инициализировать `A_i = r_i·Δ_i`.
-4. Kahn (indegree-0 peeling): эмитить грани с indegree 0, декрементировать
-   преемников; confluence эмитится **только** после всех контрибьюторов.
-5. Sweep: добавлять `P_ki·A_k` в каждую downslope-грань.
-6. SCA `a_i = A_i/b_i` (out-edge length); slope `S_i` из per-face градиента.
+1. Build flow-DAG: nodes = TIN faces; directed edge k→i with weight P_ki when
+   spilling through a shared half-edge. DCEL twin/next → O(1) adjacency.
+2. Check acyclicity; back-edge = closed depression → sink flag + low confidence,
+   **not** raster fill.
+3. Initialise `A_i = r_i·Δ_i`.
+4. Kahn (indegree-0 peeling): emit faces with indegree 0, decrement successors;
+   confluence emitted **only** after all contributors.
+5. Sweep: add `P_ki·A_k` to each downslope face.
+6. SCA `a_i = A_i/b_i` (out-edge length); slope `S_i` from per-face gradient.
 
-**Facet-Flow Network (Rheinwalt et al. 2019)** — опубликованный TIN-native аналог:
-per-facet gradient + SCA через shared edges + BFS/топологическое накопление, где
-confluence-фасеты ждут всех вкладов. Цитировать как публичную основу «flow
-accumulation on a TIN».
+**Facet-Flow Network (Rheinwalt et al. 2019)** — a published TIN-native analogue:
+per-facet gradient + SCA via shared edges + BFS/topological accumulation where
+confluence facets wait for all contributors. Cite as the public basis for "flow
+accumulation on a TIN".
 
-Сложность O(V+E) sweep; O(N log N) топосорт.
+Complexity O(V+E) sweep; O(N log N) topological sort.
 
-**Constant-stream-drop порог (Tarboton, Bras & Rodriguez-Iturbe 1991):** для
-кандидата A_t извлечь сеть, посчитать Strahler-порядки и дропы, t-тест среднего
-дропа 1-го порядка против высших; уменьшать A_t до первого |t|>2; взять
-наименьший A_t с |t|<2.
+**Constant-stream-drop threshold (Tarboton, Bras & Rodriguez-Iturbe 1991):** for
+candidate A_t extract the network, compute Strahler orders and drops, t-test the
+mean 1st-order drop against higher orders; decrease A_t until first |t|>2; take
+the smallest A_t with |t|<2.
 
-### 5.4. Публичные источники
+### 5.4. Public sources
 
-- **O'Callaghan & Mark (1984).** (см. 4.4). (verified)
-- **Tarboton, D.G. (1997).** (см. 4.4). (verified)
+- **O'Callaghan & Mark (1984).** (see 4.4). (verified)
+- **Tarboton, D.G. (1997).** (see 4.4). (verified)
 - **Tarboton, D.G. & Baker, M.E. (2008).** Towards an Algebra for Terrain-Based
-  Flow Analysis. Ch.12 в *Representing, Modeling and Visualizing the Natural
+  Flow Analysis. Ch.12 in *Representing, Modeling and Visualizing the Natural
   Environment* (Innovations in GIS **13**), CRC Press. DOI:10.1201/9781420055504;
   full text hydrology.usu.edu/dtarb/TarbotonBakerFinal.pdf. (verified — eq.1, eq.3
-  и применимость к grid/TIN/contour прочитаны verbatim.)
+  and applicability to grid/TIN/contour read verbatim.)
 - **Rheinwalt, A., Goswami, B. & Bookhagen, B. (2019).** A Network-Based Flow
   Accumulation Algorithm for Point Clouds: Facet-Flow Networks (FFNs). *JGR: Earth
   Surface*, 124, 2013–2033. DOI:10.1029/2018JF004827; code
-  github.com/Rheinwalt/FacetFlowNetwork. (verified — выпуск иногда индексируют как
+  github.com/Rheinwalt/FacetFlowNetwork. (verified — issue sometimes indexed as
   124(7).)
 - **Moore, I.D., Grayson, R.B. & Ladson, A.R. (1991).** Digital terrain
   modelling… *Hydrological Processes*, 5(1), 3–30. DOI:10.1002/hyp.3360050103.
-  (verified — определение SCA a=A/b.)
+  (verified — definition of SCA a=A/b.)
 - **Montgomery, D.R. & Dietrich, W.E. (1988).** Where do channels begin?
   *Nature*, 336(6196), 232–234. DOI:10.1038/336232a0. (verified)
 - **Montgomery, D.R. & Dietrich, W.E. (1992).** Channel Initiation and the
   Problem of Landscape Scale. *Science*, 255(5046), 826–830.
-  DOI:10.1126/science.255.5046.826. (verified — eq.5/6 прочитаны verbatim.)
+  DOI:10.1126/science.255.5046.826. (verified — eq.5/6 read verbatim.)
 - **Tarboton, D.G., Bras, R.L. & Rodriguez-Iturbe, I. (1991).** On the extraction
   of channel networks from digital elevation data. *Hydrological Processes*, 5(1),
   81–100. DOI:10.1002/hyp.3360050107. (verified)
-- **Mark, D.M. (1988).** Network models in geomorphology. В Anderson (ed.),
-  *Modelling Geomorphological Systems*, Wiley, 73–97. (verified — атрибуция через
+- **Mark, D.M. (1988).** Network models in geomorphology. In Anderson (ed.),
+  *Modelling Geomorphological Systems*, Wiley, 73–97. (verified — attribution via
   Tarboton & Baker 2008.)
 - **TauDEM 5** docs — D-Infinity Contributing Area.
   hydrology.usu.edu/taudem/taudem5/help53/DInfinityContributingArea.html.
-  (verified, вторичный; код **не** копировать — GPL.)
+  (verified, secondary; do **not** copy code — GPL.)
 
-### 5.5. Clean-room заметка
+### 5.5. Clean-room note
 
-Все методы — учебниковая публичная гидрология с рецензируемыми источниками,
-десятилетиями в open-source (TauDEM, GRASS r.watershed, SAGA, RichDEM). TIN-native
-реализация (per-facet gradient + shared-edge SCA + топологическое накопление)
-опубликована как FFN (Rheinwalt 2019, MIT-style код) и как element-agnostic
-рекурсия для TIN в Tarboton & Baker (2008). **Стоп-флаг:** точные веса
-multi-edge split внутри FFN были за пейволлом и **не** прочитаны verbatim — перед
-кодом multi-downslope-edge split: либо достать полный текст Rheinwalt 2019, либо
-спроектировать split из первых принципов (проекция steepest-descent вектора на
-выходные рёбра, вес по длине ребра) и **цитировать эту конструкцию**, не выдавать
-за формулу из статьи. Код TauDEM/RichDEM/SAGA не копировать.
+All methods are textbook public hydrology with peer-reviewed sources, in open source
+for decades (TauDEM, GRASS r.watershed, SAGA, RichDEM). The TIN-native implementation
+(per-facet gradient + shared-edge SCA + topological accumulation) is published as FFN
+(Rheinwalt 2019, MIT-style code) and as the element-agnostic recursion for TIN in
+Tarboton & Baker (2008). **Stop-flag:** exact weights for multi-edge split inside FFN
+were behind a paywall and were **not** read verbatim — before coding multi-downslope-
+edge split: either obtain the full Rheinwalt 2019 text, or design the split from first
+principles (projection of the steepest-descent vector onto outgoing edges, weighted by
+edge length) and **cite that construction**, not present it as the paper's formula.
+Do not copy TauDEM/RichDEM/SAGA code.
 
-### 5.6. Подводные камни
+### 5.6. Pitfalls
 
-- **Никакого растра** ради «заимствования» D8/D-inf — per-face gradient +
-  half-edge.
-- Ацикличность — условие корректности, не деталь; на дне реальны закрытые
-  депрессии (scour pits, basins) → флаг sink + confidence, **не** fill.
-- Flat/near-zero-gradient грани — ill-defined direction, где double флипает знак →
-  EXACT orient2d; для истинно плоских — детерминированный tie-break, не epsilon.
-- Confluence должна ждать ВСЕ вклады (топопорядок) — иначе тихое занижение SCA.
-- Contour width b непостоянна на TIN — определить консистентно (out-flow
-  shared-edge length), иначе SCA несравнимы между гранями.
-- Пороговые константы environment-specific (25–200 м — для soil-mantled
-  Oregon/California; θ варьирует ~1..2). Экспонировать θ, C как параметры +
-  confidence-note у near-threshold.
-- SCA (a=A/b), не сырая площадь — иначе resolution-dependent неверные channel heads.
-- Tie-break топоочереди и равных уклонов — фикс. индекс, не hash-order.
+- **No raster** to "borrow" D8/D-inf — per-face gradient + half-edge.
+- Acyclicity is a correctness requirement, not a detail; real closed depressions exist
+  on the seabed (scour pits, basins) → sink flag + confidence, **not** fill.
+- Flat/near-zero-gradient faces — ill-defined direction where double flips sign →
+  use EXACT orient2d; for truly flat faces — deterministic tie-break, not epsilon.
+- Confluence must wait for ALL contributors (topological order) — otherwise silent
+  underestimation of SCA.
+- Contour width b is not constant on a TIN — define it consistently (out-flow
+  shared-edge length), otherwise SCA are not comparable across faces.
+- Threshold constants are environment-specific (25–200 m — for soil-mantled
+  Oregon/California; θ varies ~1..2). Expose θ, C as parameters +
+  confidence note near-threshold values.
+- Use SCA (a=A/b), not raw area — otherwise resolution-dependent incorrect channel heads.
+- Tie-break in topological queue and equal slopes — fixed index, not hash-order.
 
 ---
 
-## 6. Тальвеги / линии долин / русловая сеть; drainage enforcement (ANUDEM)
+## 6. Thalwegs / valley lines / channel network; drainage enforcement (ANUDEM)
 
-> Объединяю две тесно связанные темы: извлечение тальвегов/гребней и обеспечение
-> стока (drainage enforcement / carving). На морском дне терминология инвертируется:
-> «долина/тальвег» = канал/жёлоб (локальные минимумы глубины при конвергентной
-> плановой кривизне), «гребень» = банка/вал.
+> Combining two closely related topics: thalweg/ridge extraction and drainage
+> enforcement / carving. On the seabed the terminology is inverted:
+> "valley/thalweg" = channel/groove (local depth minima with convergent plan
+> curvature), "ridge" = bank/sill.
 
-### 6.1. Определения
+### 6.1. Definitions
 
-- **Тальвег** — линия по самой низкой части долины/канала; математически слоуплайн
-  в зоне конвергенции (κc<0); физически — линия концентрации воды/наносов.
-- **Гребень** — слоуплайн в зоне дивергенции (κc>0); тальвеги и гребни —
-  взаимосвязанные деревья (Werner 1988).
-- **Слоуплайн / линия наибольшего ската** — всюду ⊥ горизонталям (Cayley 1859).
-- **Критические точки (Морс):** pit (минимум), pass/saddle (седло), peak
-  (максимум). Course lines (седло↔пит) = тальвеги; ridge lines (седло↔пик) =
-  гребни (Cayley/Maxwell).
-- **Surface network / граф Пфальца** — вершины pit/pass/peak, рёбра каналы/гребни.
-- **Spilling saddle** — седло, через которое эндорейный бассейн переливается в
-  соседний; соединяет депрессии БЕЗ правки рельефа.
-- **Spurious pit** — локальный минимум-артефакт разреженных данных, не реальный
-  бассейн.
-- **Descending chain / breach channel / carving** — путь, принудительно монотонно
-  нисходящий от sink к нижнему outlet; filling поднимает интерьер, breaching/carving
-  опускает узкий канал.
-- **Constrained edge (CDT)** — сегмент, форсированный как ребро триангуляции;
-  leadline помечает carved-тальвеги как constrained, immutable break-edges.
+- **Thalweg** — line along the lowest part of a valley/channel; mathematically a
+  slope-line in a zone of convergence (κc<0); physically the line of water/sediment
+  concentration.
+- **Ridge** — slope-line in a zone of divergence (κc>0); thalwegs and ridges are
+  interlinked trees (Werner 1988).
+- **Slope-line / steepest-descent line** — everywhere perpendicular to contours
+  (Cayley 1859).
+- **Critical points (Morse):** pit (minimum), pass/saddle, peak (maximum). Course
+  lines (saddle↔pit) = thalwegs; ridge lines (saddle↔peak) = ridges (Cayley/Maxwell).
+- **Surface network / Pfaltz graph** — nodes pit/pass/peak, edges channels/ridges.
+- **Spilling saddle** — saddle through which an endorheic basin spills into a
+  neighbour; connects depressions WITHOUT modifying the terrain.
+- **Spurious pit** — local minimum artefact of sparse data, not a real basin.
+- **Descending chain / breach channel / carving** — path forced to descend
+  monotonically from sink to the lower outlet; filling raises the interior,
+  breaching/carving lowers a narrow channel.
+- **Constrained edge (CDT)** — segment forced as a triangulation edge;
+  leadline marks carved thalwegs as constrained, immutable break-edges.
 
-### 6.2. Формулы
+### 6.2. Formulas
 
-**Plan curvature как критерий тальвега** (см. раздел 3): κc<0 → конвергентно →
-долина. (Знаковую конвенцию проверять на аналитическом канале.)
+**Plan curvature as thalweg criterion** (see section 3): κc<0 → convergent →
+valley. (Validate sign convention on an analytic channel.)
 
-**Площадь водосбора + порог:** `A(c) = area(c) + Σ_{upstream} A(u)`;
-тальвег = `{c : A(c) ≥ A_threshold}` (см. раздел 5).
+**Catchment area + threshold:** `A(c) = area(c) + Σ_{upstream} A(u)`;
+thalweg = `{c : A(c) ≥ A_threshold}` (see section 5).
 
-**Transversal deviation (D8-LTD)** — недисперсная трассировка: выбрать соседа,
-минимизирующего НАКОПЛЕННОЕ вдоль пути поперечное отклонение `Σ|TD_i|` от
-истинного направления ската. Доказано сходится к точному слоуплайну при ds→0
-(Orlandini 2014). **Ключ к гладкому тальвегу без зубцов.**
+**Transversal deviation (D8-LTD)** — non-dispersive tracing: choose the neighbour
+that minimises the CUMULATIVE transverse deviation `Σ|TD_i|` from the true
+downslope direction. Proven to converge to the exact slope-line as ds→0
+(Orlandini 2014). **Key to a smooth thalweg without zigzag artefacts.**
 
-**Критерий значимости (pruning):** keep thalweg if `drainage_area ≥ A_c`; keep
-ridge if `dispersal_area ≥ S_c` (Moretti & Orlandini 2023). Даёт и уровень
-детализации, и меру confidence.
+**Significance criterion (pruning):** keep thalweg if `drainage_area ≥ A_c`; keep
+ridge if `dispersal_area ≥ S_c` (Moretti & Orlandini 2023). Provides both the
+level of detail and a measure of confidence.
 
-**Pit-тест на TIN:** `isPit(v) = ∀ u∈1-ring(v): z[u] > z[v]` (строго; равенство →
-flat, отдельно).
+**Pit test on TIN:** `isPit(v) = ∀ u∈1-ring(v): z[u] > z[v]` (strict; equality →
+flat, handled separately).
 
-**Saddle-тест (alternation count):** упорядочить 1-кольцо циклически,
-`sign_i = sign(z[u_i]-z[v])`; `flips` = число смен знака; `isSaddle(v) =
-(flips ≥ 4)`. (Минимум=0 all-up, максимум=0 all-down, regular=2, saddle≥4 —
-дискретно-морсовский критерий Банкоффа.)
+**Saddle test (alternation count):** order the 1-ring cyclically,
+`sign_i = sign(z[u_i]-z[v])`; `flips` = number of sign changes; `isSaddle(v) =
+(flips ≥ 4)`. (Minimum=0 all-up, maximum=0 all-down, regular=2, saddle≥4 —
+discrete Morse criterion of Banchoff.)
 
-**ANUDEM descending-chain (tolerance-bounded):** для sink s найти lowest saddle к
-нижнему outlet o; форсировать монотонный спуск s→saddle→o, опуская узел не более
-чем на Tolerance: `z'[node] = max(z_target[node], z_orig[node] - Tolerance)`;
-если монотонность требует противоречить данным сверх Tolerance — **пропустить**.
-В leadline исходные узлы имеют **нулевой** tolerance (не двигаются), опускаются
-только вставленные тальвег-вершины, и carved-глубина остаётся в DEPARE-bracket
-(тальвег 12 м между контурами 10 и 15 м остаётся в [10,15]).
+**ANUDEM descending-chain (tolerance-bounded):** for sink s find the lowest saddle
+to the lower outlet o; force monotone descent s→saddle→o, lowering each node by at
+most Tolerance: `z'[node] = max(z_target[node], z_orig[node] - Tolerance)`;
+if monotonicity requires contradicting the data beyond Tolerance — **skip**.
+In leadline original nodes have **zero** tolerance (they do not move), only inserted
+thalweg vertices are lowered, and carved depth stays within the DEPARE bracket
+(thalweg at 12 m between 10 and 15 m contours remains in [10,15]).
 
 **Lindsay least-cost breach cost:** `Σ_path max(0, requiredZ_monotone - Z_cell)`;
-путь минимизирует это (priority-flood с back-link). На TIN — вершины/рёбра вдоль
-half-edge пути; constrained mode ограничивает max breach depth/length.
+the path minimises this (priority-flood with back-link). On TIN — vertices/edges
+along the half-edge path; constrained mode limits max breach depth/length.
 
-> Priority-Flood с epsilon (fill-вариант) приведён для справки; **filling в
-> leadline неуместен** — он поднимает глубину (мельчает дно), анти-консервативно
-> для advisory-батиметрии. Дефолт — carving/breaching.
+> Priority-Flood with epsilon (fill variant) is listed for reference; **filling in
+> leadline is inappropriate** — it raises depth (shallows the seabed),
+> anti-conservative for advisory bathymetry. Default is carving/breaching.
 
-### 6.3. Алгоритм (TIN): извлечение тальвег/гребень (LANDMARK-вдохновлённый)
+### 6.3. Algorithm (TIN): thalweg/ridge extraction (LANDMARK-inspired)
 
-1. Найти критические точки (pit/saddle/peak) обходом 1-кольца half-edge
+1. Find critical points (pit/saddle/peak) by traversing the half-edge 1-ring
    (alternation count).
-2. Из каждого седла выпустить две линии наискорейшего спуска (сегменты тальвега к
-   питам) и две линии наискорейшего подъёма (гребни к пикам).
-3. Слоуплайны трассировать по граням TIN (D8-LTD-аналог на гранях, недисперсно).
-4. Эндорейные бассейны соединять через **spilling saddles** вместо растрового
-   depression-filling — рельеф не меняется.
-5. Прорезать (prune) по A_c (тальвеги) / S_c (гребни).
-6. Тальвеги/гребни ложатся как breaklines/constrained edges в TIN; confidence из
-   drainage area / rejunction length.
+2. From each saddle emit two steepest-descent lines (thalweg segments to pits) and
+   two steepest-ascent lines (ridges to peaks).
+3. Trace slope-lines over TIN faces (D8-LTD analogue on faces, non-dispersive).
+4. Connect endorheic basins via **spilling saddles** instead of raster
+   depression-filling — terrain is not modified.
+5. Prune by A_c (thalwegs) / S_c (ridges).
+6. Thalwegs/ridges are inserted as breaklines/constrained edges in the TIN;
+   confidence from drainage area / rejunction length.
 
-### 6.4. Алгоритм (TIN): drainage enforcement (ANUDEM-style carving) — рекомендуемый
+### 6.4. Algorithm (TIN): drainage enforcement (ANUDEM-style carving) — recommended
 
-1. CDT с исходными узлами и constrained immutable рёбрами (предикаты точные,
-   __int128).
-2. Critical-point pass: классификация pit/saddle/regular/peak (alternation count,
-   CCW порядок half-edge).
-3. Фильтр pits: spurious, если не declared real basin.
-4. Для каждого spurious pit s искать обходом half-edge lowest saddle на ободе
-   водосбора, ведущий к строго нижней вершине/outlet/границе (поиск по
-   критическим точкам + monotone front, как ANUDEM).
-5. Построить descending chain s→saddle→outlet; **вставить новые Steiner-вершины
-   строго внутри граней или на constrained-рёбра**; исходные не двигать.
-6. Опустить цепочку к монотонному профилю, ограничив Tolerance и DEPARE-bracket;
-   если требуется противоречить данным сверх tolerance — пропустить (оставить pit)
-   + низкая confidence.
-7. Пометить carved-тальвег как constrained break-edges (re-триангуляция не
-   флипает их).
-8. Re-валидация: pit-pass снова; assert spurious-pit count ↓ и bracket держится;
-   эмитить confidence (низкую вдоль синтетических тальвегов).
+1. CDT with original nodes and constrained immutable edges (exact predicates, __int128).
+2. Critical-point pass: classify pit/saddle/regular/peak (alternation count,
+   CCW half-edge order).
+3. Filter pits: mark spurious unless declared a real basin.
+4. For each spurious pit s search by half-edge traversal for the lowest saddle on
+   the catchment rim leading to a strictly lower vertex/outlet/boundary (search over
+   critical points + monotone front, as in ANUDEM).
+5. Build descending chain s→saddle→outlet; **insert new Steiner vertices strictly
+   inside faces or on constrained edges**; do not move originals.
+6. Lower the chain to a monotone profile, bounded by Tolerance and DEPARE bracket;
+   if monotonicity requires contradicting the data beyond tolerance — skip (keep pit)
+   + low confidence.
+7. Mark carved thalweg as constrained break-edges (re-triangulation will not flip them).
+8. Re-validate: pit-pass again; assert spurious-pit count ↓ and bracket holds;
+   emit confidence (low along synthetic thalwegs).
 
-Сложность ~O(P·log V) с очередью по сёдлам, P=#pits.
+Complexity ~O(P·log V) with saddle queue, P=#pits.
 
 **Breaching/carving fallback (Soille 2003 / Lindsay 2016 hybrid):** priority-flood
-очередь по вершинам с ключом (z, vertex-index) + back-link half-edge; от
-spurious pit трассировать back-links вниз; carve монотонным профилем; selective/
-constrained mode при превышении порогов глубины/длины — **не** fill.
+queue over vertices with key (z, vertex-index) + back-link half-edge; trace back-links
+downward from spurious pit; carve with monotone profile; selective/constrained mode
+when depth/length thresholds are exceeded — **not** fill.
 
-**Flat-edge rectification (Garbrecht–Martz 1997, портировано):** обнаружить
-flat-конфигурации (V-shape flat edges, sink nodes; Zhang et al. 2018); назначить
-градиент «прочь от высокого + к низкому outlet» вставкой interior Steiner-вершин с
-бесконечно-малой градированной глубиной (ниже Tolerance); соединить в descending
-chain.
+**Flat-edge rectification (Garbrecht–Martz 1997, ported):** detect flat configurations
+(V-shape flat edges, sink nodes; Zhang et al. 2018); assign gradient "away from high +
+toward low outlet" by inserting interior Steiner vertices with infinitesimally graded
+depth (below Tolerance); connect in descending chain.
 
-### 6.5. Публичные источники
+### 6.5. Public sources
 
-**Тальвеги / surface networks:**
+**Thalwegs / surface networks:**
 
 - **Cayley, A. (1859).** On Contour and Slope Lines. *Phil. Mag.*, 18(120),
   264–268. DOI:10.1080/14786445908642760. (verified)
@@ -899,10 +898,10 @@ chain.
   77–93. DOI:10.1111/j.1538-4632.1976.tb00530.x. (verified)
 - **Werner, C. (1988).** Formal analysis of ridge and channel patterns…
   *Annals AAG*, 78(2), 253–270. DOI:**10.1111/j.1467-8306.1988.tb00206.x**
-  (исправленный суффикс DOI; исходный …tb00205.x неверен). (verified)
-- **Peucker & Douglas (1975).** (см. 3.6). (verified)
+  (corrected DOI suffix; original …tb00205.x is wrong). (verified)
+- **Peucker & Douglas (1975).** (see 3.6). (verified)
 - **Tarboton (1997); O'Callaghan & Mark (1984); Orlandini et al. (2003);
-  Orlandini & Moretti (2014).** D8-LTD / D-infinity (см. 4.4 и ниже). (verified)
+  Orlandini & Moretti (2014).** D8-LTD / D-infinity (see 4.4 and below). (verified)
 - **Orlandini, S., Moretti, G., Franchini, M., Aldighieri, B. & Testa, B.
   (2003).** Path-based methods for nondispersive drainage directions… *WRR*,
   39(6), 1144. DOI:10.1029/2002WR001639. (verified)
@@ -910,30 +909,29 @@ chain.
   lines in grid DEMs. *WRR*, 50(1), 526–539. DOI:10.1002/2013WR014606. (verified)
 - **Moretti, G. & Orlandini, S. (2023).** Thalweg and Ridge Network Extraction
   From Unaltered Topographic Data… *JGR: Earth Surface*, 128, e2022JF006943.
-  DOI:10.1029/2022JF006943 (CC-BY). (verified — но фирменные термины «LANDMARK» и
-  «average rejunction length» и точное определение тальвега **не** подтверждены
-  verbatim (paywall); сверить по open-access PDF на idrologia.unimore.it перед
-  цитированием этих терминов.)
+  DOI:10.1029/2022JF006943 (CC-BY). (verified — but proprietary terms "LANDMARK"
+  and "average rejunction length" and the exact thalweg definition were **not**
+  confirmed verbatim (paywall); check against the open-access PDF at
+  idrologia.unimore.it before citing these terms.)
 - **Lindsay, J.B. & Seibert, J. (2012/2013).** Measuring the significance of a
   divide… *IJGIS*, 27(7), 1453–1468. DOI:10.1080/13658816.2012.705289. (verified)
 - **Montgomery & Dietrich (1989).** Source areas, drainage density, and channel
   initiation. *WRR*, 25(8), 1907–1918. DOI:10.1029/WR025i008p01907. (verified)
-- **Pike, Evans & Hengl (2009).** (см. 2.6). (verified)
+- **Pike, Evans & Hengl (2009).** (see 2.6). (verified)
 - **Hormann, K. (1969).** Geomorphologische Kartenanalyse… *Z. Geomorph.*, 13,
-  75–98. (**uncertain** — нем. оригинал без доступного текста; содержание
-  подтверждено только вторично через Pike/Evans/Hengl 2009. Karl Hormann, не Kai
-  Hormann.)
+  75–98. (**uncertain** — German original without accessible text; content confirmed
+  only secondarily via Pike/Evans/Hengl 2009. Karl Hormann, not Kai Hormann.)
 - **Pelletier, J.D. (2013).** A robust, two-parameter method for drainage networks…
   *WRR*, 49(1), 75–89. DOI:10.1029/2012WR012452. (verified)
 - **Hooshyar, M. et al. (2016).** Valley and channel networks extraction based on
   local topographic curvature… *WRR*, 52(10), 8081–8102. DOI:10.1002/2015WR018479.
   (verified)
 
-> **Уточнение атрибуции (clean-room):** ZT (1987) корректно атрибутировать
-> **profile**-кривизну; **tangential/planform**-кривизну (с нормалью к
-> поверхности) формализовали позже — **Krcho (1991)** / **Mitášová & Hofierka
-> (1993)**, *Mathematical Geology*. Критерий «знак плановой/тангенциальной
-> кривизны = долина vs гребень» приписывать Krcho/Mitášová–Hofierka, не ZT.
+> **Attribution note (clean-room):** ZT (1987) correctly attributes the **profile**
+> curvature; **tangential/planform** curvature (with the normal to the surface) was
+> formalised later by **Krcho (1991)** / **Mitášová & Hofierka (1993)**,
+> *Mathematical Geology*. Credit the "sign of plan/tangential curvature = valley vs
+> ridge" criterion to Krcho/Mitášová–Hofierka, not ZT.
 
 **Drainage enforcement / carving:**
 
@@ -943,20 +941,20 @@ chain.
 - **Hutchinson, M.F., Xu, T. & Stein, J.A. (2011).** Recent Progress in the
   ANUDEM Elevation Gridding Procedure. *Geomorphometry 2011*, 19–22.
   geomorphometry.org/uploads/pdf/pdf2011/HutchinsonXu2011geomorphometry.pdf.
-  (verified — описание «lowest adjacent saddle / descending chain condition /
-  elevation tolerance» прочитано verbatim.)
+  (verified — description of "lowest adjacent saddle / descending chain condition /
+  elevation tolerance" read verbatim.)
 - **Hutchinson, M.F., Stein, J.A., Stein, J.L. & Xu, T. (2009).** Locally
   adaptive gridding of noisy high resolution topographic data. *18th IMACS/MODSIM
-  Congress*, Cairns. mssanz.org.au/modsim09/F13/hutchinson.pdf. (verified — полный
-  список авторов 4, не 2.)
-- **ESRI.** How Topo to Raster works. (verified — независимое публичное описание
+  Congress*, Cairns. mssanz.org.au/modsim09/F13/hutchinson.pdf. (verified — full
+  author list is 4, not 2.)
+- **ESRI.** How Topo to Raster works. (verified — independent public description of
   ANUDEM, Tolerance 1.)
 - **Planchon, O. & Darboux, F. (2002).** A fast, simple and versatile algorithm to
   fill the depressions of DEMs. *CATENA*, 46(2–3), 159–176.
-  DOI:10.1016/S0341-8162(01)00164-3. (verified — fill-контраст.)
+  DOI:10.1016/S0341-8162(01)00164-3. (verified — fill contrast.)
 - **Barnes, R., Lehman, C. & Mulla, D. (2014).** Priority-Flood… *Computers &
-  Geosciences*, 62, 117–127. DOI:10.1016/j.cageo.2013.04.024. (verified — работает
-  и на irregular meshes, может carve.)
+  Geosciences*, 62, 117–127. DOI:10.1016/j.cageo.2013.04.024. (verified — works
+  on irregular meshes too, can carve.)
 - **Soille, P., Vogt, J. & Colombo, R. (2003).** Carving and adaptive drainage
   enforcement of grid DEMs. *WRR*, 39(12), 1366. DOI:10.1029/2002WR001879.
   (verified)
@@ -967,105 +965,99 @@ chain.
   DOI:10.1016/S0022-1694(96)03138-1. (verified)
 - **Zhang, F., Zhou, Q., Li, Q., Wu, G. & Liu, J. (2018).** An enhanced approach
   for surface flow routing over drainage-constrained TINs. *Transactions in GIS*,
-  **22(1), 43–57**. DOI:10.1111/tgis.12294. (verified — **исправленная
-  атрибуция**: первый автор Fangli Zhang; «Loáiciga»/«Du» НЕ авторы; том/страницы
-  22(1):43–57, не 22(2):471–487. Ближайший опубликованный прецедент TIN drainage
+  **22(1), 43–57**. DOI:10.1111/tgis.12294. (verified — **corrected attribution**:
+  first author is Fangli Zhang; "Loáiciga"/"Du" are NOT authors; volume/pages
+  22(1):43–57, not 22(2):471–487. Closest published precedent for TIN drainage
   enforcement.)
 - **Wang, L. & Liu, H. (2006).** An efficient method for identifying and filling
   surface depressions… *IJGIS*, 20(2), 193–213. DOI:10.1080/13658810500433453.
   (verified)
 
-### 6.6. Clean-room заметка
+### 6.6. Clean-room note
 
-Все методы — стандартные публичные с рецензируемыми источниками. ANUDEM
-drainage enforcement задокументирован самим автором (Hutchinson 1989; Hutchinson,
-Xu & Stein 2011) И независимо в публичной документации ESRI — работать от ЭТИХ
-описаний, не от проприетарного ANUDEM-кода. Pit/saddle классификация, per-face
-gradient flow (Jones et al. 1990), Priority-Flood (Barnes 2014; Wang & Liu 2006),
-Planchon–Darboux, Soille 2003 carving, Lindsay 2016 breaching, Garbrecht–Martz
-1997 — стандартны, широко переизложены в open-source (GRASS, WhiteboxTools,
-TopoToolbox, RichDEM). Патентов на drainage enforcement / breaching / priority-
-flood не найдено; ANUDEM — коммерческий продукт, но МЕТОД опубликован. **Trip-wire:**
-каждый шаг carving трассируется к цитате;
-шаг без источника — STOP. Если конкретная Steiner-эвристика/confidence-вес без
-источника — STOP. Историчные Cayley 1859 / Maxwell 1870 целиком не прочитаны;
-содержание подтверждено через Pike/Evans/Hengl 2009.
+All methods are standard public methods with peer-reviewed sources. ANUDEM drainage
+enforcement is documented by the author himself (Hutchinson 1989; Hutchinson,
+Xu & Stein 2011) AND independently in ESRI's public documentation — work from THESE
+descriptions, not from the proprietary ANUDEM code. Pit/saddle classification,
+per-face gradient flow (Jones et al. 1990), Priority-Flood (Barnes 2014; Wang &
+Liu 2006), Planchon–Darboux, Soille 2003 carving, Lindsay 2016 breaching,
+Garbrecht–Martz 1997 — all standard, widely described in open source (GRASS,
+WhiteboxTools, TopoToolbox, RichDEM). No patents found on drainage enforcement /
+breaching / priority-flood; ANUDEM is a commercial product but the METHOD is
+published. **Trip-wire:** every carving step must trace to a citation; a step
+without a source — STOP. If a specific Steiner heuristic/confidence weight lacks a
+source — STOP. Cayley 1859 / Maxwell 1870 have not been read in full; content
+confirmed via Pike/Evans/Hengl 2009.
 
-### 6.7. Подводные камни
+### 6.7. Pitfalls
 
-- **Направление знака:** дно — глубже = ниже. Filling **поднимает** поверхность
-  (мельчает), анти-консервативно → дефолт carving/breaching, не fill. Пинить
-  конвенцию в одном месте.
-- Не противоречить чарту: исходные узлы — ZERO tolerance; опускать только
-  Steiner-вершины, только в DEPARE-bracket; assert bracket.
-- Не заполнять реальные бассейны (declared sink list / depth+area threshold).
-- Flats — отдельная, более сложная проблема, чем pits (V-shape flat edges, sink
-  nodes; Zhang 2018); naive steepest descent зависает → graded Steiner-вставка
-  (Garbrecht–Martz) до трассировки.
-- Знаковая конвенция кривизны различается между пакетами — проверить на канале.
-- Чистый D8 даёт ступенчатый зубчатый тальвег → D8-LTD / непрерывная трассировка
-  по aspect грани, не пост-сглаживание.
-- Депрессии: растровый depression-filling **запрещён** (правка чарта) →
+- **Sign direction:** seabed — deeper = lower. Filling **raises** the surface
+  (shallows), anti-conservative → default is carving/breaching, not fill. Pin the
+  convention in one place.
+- Do not contradict the chart: original nodes have ZERO tolerance; lower only
+  Steiner vertices, only within the DEPARE bracket; assert bracket.
+- Do not fill real basins (declared sink list / depth+area threshold).
+- Flats are a separate, more complex problem than pits (V-shape flat edges, sink
+  nodes; Zhang 2018); naive steepest descent stalls → graded Steiner insertion
+  (Garbrecht–Martz) before tracing.
+- Curvature sign convention differs between packages — validate on a channel.
+- Pure D8 produces a staircase-jagged thalweg → use D8-LTD / continuous face-aspect
+  tracing, not post-smoothing.
+- Depressions: raster depression-filling is **prohibited** (chart modification) →
   spilling-saddle.
-- Кривизна (2-я производная) шумна на разреженном TIN → flow/topology-методы
-  предпочтительнее плановой кривизны там.
-- Порог A_threshold резко меняет густоту — параметр, показать чувствительность в
-  gate.
-- Сглаживание полилинии может вытолкнуть тальвег за грань/пересечь constrained —
-  сглаживать **только новые узлы** и проверять exact orient2d (остался внутри
-  грани).
-- Седла могут быть вырожденными (monkey saddle, плоские грани, равные высоты) →
-  детерминированный tie-break (reproducibility).
-- Steiner-explosion: carving + re-триангуляция могут флипнуть Delaunay-рёбра →
-  тальвег как constrained, вставки внутрь граней / на constrained (no constructed
-  intersections в v1).
-- Over-carving («quarry») → ограничить depth/length, fallback к pit + низкая
-  confidence.
-- Confidence обязательна вдоль carved-цепочек; gate показывает прозрачностью/
-  штриховкой.
-- Валидировать против held-out DTM (RMSE ↓ vs naive), не против себя.
+- Curvature (2nd derivative) is noisy on sparse TIN → flow/topology methods are
+  preferable to plan curvature there.
+- A_threshold sharply changes network density — it is a parameter; show sensitivity
+  in the gate.
+- Polyline smoothing can push a thalweg outside the face / across constrained edges —
+  smooth **only new nodes** and check exact orient2d (remained inside face).
+- Saddles can be degenerate (monkey saddle, flat faces, equal elevations) →
+  deterministic tie-break (reproducibility).
+- Steiner explosion: carving + re-triangulation can flip Delaunay edges → mark
+  thalweg as constrained, insertions go inside faces / onto constrained edges
+  (no constructed intersections in v1).
+- Over-carving ("quarry") → limit depth/length, fall back to pit + low confidence.
+- Confidence is required along carved chains; gate displays it via transparency/hatching.
+- Validate against held-out DTM (RMSE ↓ vs naive), not against itself.
 
 ---
 
-## 7. Анизотропная / направленная интерполяция вдоль склона
+## 7. Anisotropic / directional interpolation along slope
 
-### 7.1. Определения
+### 7.1. Definitions
 
-- **Геометрическая анизотропия** — корреляция одинакова после линейного
-  преобразования (поворот+масштаб); ранг меняется с направлением, sill — нет.
-  Эллипс с главной/минорной осями.
-- **Зональная анизотропия** — меняется sill (вложенная структура с ∞ рангом в
-  одном направлении).
+- **Geometric anisotropy** — correlation is the same after a linear transformation
+  (rotation+scale); range varies with direction, sill does not. Ellipse with
+  major/minor axes.
+- **Zonal anisotropy** — sill varies (nested structure with ∞ range in one direction).
 - **Anisotropy ratio** — `a = range_major/range_minor (≥1)`.
-- **Anisotropy angle/azimuth** — ориентация главной оси макс. непрерывности
-  (в leadline — вдоль склона/русла).
-- **Структурный тензор** — локальная ковариация градиентов 2×2; собств. векторы
-  → ориентация, собств. значения → сила направления.
-- **LVA** — угол и отношение анизотропии заданы полем по домену.
-- **Когерентность** — `c = (λ1-λ2)/(λ1+λ2) ∈ [0,1]`; управляет переходом
-  изо↔анизо.
-- **Per-face градиент** — постоянный ∇z на грани (P1/барицентрические функции
-  формы).
+- **Anisotropy angle/azimuth** — orientation of the major axis of maximum continuity
+  (in leadline — along slope/channel).
+- **Structure tensor** — local 2×2 gradient covariance; eigenvectors → orientation,
+  eigenvalues → directional strength.
+- **LVA** — anisotropy angle and ratio are given as a field over the domain.
+- **Coherence** — `c = (λ1-λ2)/(λ1+λ2) ∈ [0,1]`; controls the iso↔aniso transition.
+- **Per-face gradient** — constant ∇z on a face (P1/barycentric shape functions).
 
-### 7.2. Формулы
+### 7.2. Formulas
 
-**Приведённое анизотропное расстояние:**
+**Reduced anisotropic distance:**
 
 ```
 h' = sqrt((dx·cosφ + dy·sinφ)² + ((-dx·sinφ + dy·cosφ)/a)²)
 ```
 
-Эквивалентная квадратичная форма: `h'² = hᵀ M h`, `M = Rᵀ·diag(1, 1/a²)·R` —
-симметричная положительно-определённая метрика. (Соглашение угла: KRIGE2D
-`φ = 90° - θ1`; **фиксировать в `DECISIONS.md`**.)
+Equivalent quadratic form: `h'² = hᵀ M h`, `M = Rᵀ·diag(1, 1/a²)·R` —
+symmetric positive-definite metric. (Angle convention: KRIGE2D `φ = 90° - θ1`;
+**record in `DECISIONS.md`**.)
 
-**Анизотропная вариограмма:** `γ(dx,dy) = γ_iso(h'(dx,dy))` (анизотропию вносить
-ТОЛЬКО через расстояние).
+**Anisotropic variogram:** `γ(dx,dy) = γ_iso(h'(dx,dy))` (anisotropy introduced
+ONLY through distance).
 
-**Ординарный кригинг:** `Σ_j λ_j·γ(x_i,x_j) + μ = γ(x_i,x0)` ∀i; `Σ_j λ_j = 1`;
-оценка `z*(x0)=Σ λ_j z(x_j)`; дисперсия `σ²_OK` → confidence (раздел 9).
+**Ordinary kriging:** `Σ_j λ_j·γ(x_i,x_j) + μ = γ(x_i,x0)` ∀i; `Σ_j λ_j = 1`;
+estimate `z*(x0)=Σ λ_j z(x_j)`; variance `σ²_OK` → confidence (section 9).
 
-**Анизотропный/направленный IDW:** `z*(x0)=(Σ w_i z_i)/(Σ w_i)`, `w_i = 1/(h'_i)^p`.
+**Anisotropic/directional IDW:** `z*(x0)=(Σ w_i z_i)/(Σ w_i)`, `w_i = 1/(h'_i)^p`.
 
 **Steering matrix (Takeda 2007):**
 
@@ -1073,54 +1065,54 @@ h' = sqrt((dx·cosφ + dy·sinφ)² + ((-dx·sinφ + dy·cosφ)/a)²)
 C_i = γ_i · U(θ_i) · diag(σ_i, 1/σ_i) · U(θ_i)ᵀ
 ```
 
-θ_i, σ_i, γ_i из SVD локальной матрицы градиентов. Ядро вытягивается ВДОЛЬ
-изолинии (⊥ градиенту).
+θ_i, σ_i, γ_i from SVD of the local gradient matrix. Kernel is stretched ALONG
+the contour (⊥ gradient).
 
 **Steering kernel weight:**
 `K(x_i-x0) = (sqrt(det C_i)/(2πh²))·exp(-(x_i-x0)ᵀ C_i (x_i-x0)/(2h²))`.
 
-**Когерентность / переход:** `c=(λ1-λ2)/(λ1+λ2)`, `a(c)=1+(a_max-1)·c`.
+**Coherence / transition:** `c=(λ1-λ2)/(λ1+λ2)`, `a(c)=1+(a_max-1)·c`.
 
-**Per-face градиент (P1):** `grad z = Σ_k z_k·grad N_k = const на грани`,
+**Per-face gradient (P1):** `grad z = Σ_k z_k·grad N_k = const on face`,
 `grad N_k = (1/(2A))·[y_{k+1}-y_{k+2}; x_{k+2}-x_{k+1}]`, `2A=orient2d(v1,v2,v3)`.
 
-**Структурный тензор в вершине (1-ring):**
+**Structure tensor at vertex (1-ring):**
 `S(v) = (Σ_{f∈ring} A_f·g_f g_fᵀ)/(Σ A_f)`, `g_f = grad z|_f`. SVD → θ(v), c(v).
 
 **LVA non-Euclidean distance:** `d_LVA(a,b) = min_P Σ_{(u,v)∈P}
-sqrt((v-u)ᵀ M(mid) (v-u))` (Dijkstra по графу TIN); затем MDS/landmark-Isomap →
-евклидово вложение (гарантия положительной определённости кригинга).
+sqrt((v-u)ᵀ M(mid) (v-u))` (Dijkstra over TIN graph); then MDS/landmark-Isomap →
+Euclidean embedding (ensures positive-definiteness of kriging).
 
-### 7.3. Алгоритм (TIN): gradient-guided / steering
+### 7.3. Algorithm (TIN): gradient-guided / steering
 
-1. Per-face градиент g_f (барицентрические функции формы).
-2. На вершину: площадь-взвешенный структурный тензор S(v) по 1-кольцу half-edge.
-3. SVD S(v) → θ(v) (главная ось ⊥ градиенту = вдоль изобаты), λ1,λ2.
-4. `c(v)=(λ1-λ2)/(λ1+λ2)`, `a(v)=1+(a_max-1)·c`, steering-матрица C_v.
-5. Для новой вершины x0 в грани: веса соседних узлов = steering-ядро с
-   барицентрически-интерполированной C; оценка = взвешенное среднее.
+1. Per-face gradient g_f (barycentric shape functions).
+2. At vertex: area-weighted structure tensor S(v) over 1-ring half-edge.
+3. SVD S(v) → θ(v) (major axis ⊥ gradient = along contour), λ1,λ2.
+4. `c(v)=(λ1-λ2)/(λ1+λ2)`, `a(v)=1+(a_max-1)·c`, steering matrix C_v.
+5. For a new vertex x0 in the face: weights of neighbouring nodes = steering kernel
+   with barycentrically-interpolated C; estimate = weighted mean.
 6. Confidence ← c(v).
 
-Сложность O(F) на градиенты + O(deg) на вершину; 2×2 SVD замкнут.
+Complexity O(F) for gradients + O(deg) per vertex; 2×2 SVD is closed-form.
 
-### 7.4. Алгоритм (TIN): LVA-кригинг по графу TIN
+### 7.4. Algorithm (TIN): LVA kriging over TIN graph
 
-1. Поле θ(v), a(v) из структурного тензора.
-2. Граф TIN (DCEL): вес ребра = анизотропная длина с локальной M.
-3. Dijkstra по half-edge → кратчайшие анизотропные расстояния.
-4. MDS/landmark-Isomap → q-мерное вложение.
-5. Обычный изотропный кригинг в вложенном пространстве; вернуть оценку + дисперсию.
+1. Field θ(v), a(v) from structure tensor.
+2. TIN graph (DCEL): edge weight = anisotropic length with local M.
+3. Dijkstra over half-edge → shortest anisotropic distances.
+4. MDS/landmark-Isomap → q-dimensional embedding.
+5. Standard isotropic kriging in embedding space; return estimate + variance.
 
-Применять при сильно искривлённом направлении (изогнутое русло).
+Use when direction is strongly curved (meandering channel).
 
-### 7.5. Публичные источники
+### 7.5. Public sources
 
 - **Isaaks, E.H. & Srivastava, R.M. (1989).** An Introduction to Applied
   Geostatistics. Oxford Univ. Press. ISBN 0-19-505012-6. (verified)
 - **Goovaerts, P. (1997).** Geostatistics for Natural Resources Evaluation.
   Oxford Univ. Press. ISBN 0-19-511538-4. (verified)
-- **SAS/STAT** — PROC KRIGE2D: Geometric Anisotropy. (verified — матрицы поворота/
-  масштаба, приведённое расстояние.)
+- **SAS/STAT** — PROC KRIGE2D: Geometric Anisotropy. (verified — rotation/scale
+  matrices, reduced distance.)
 - **Kim, J. & Deutsch, C.V. (2022).** Calculation and Modeling of Variogram
   Anisotropy. *Geostatistics Lessons*.
   geostatisticslessons.com/lessons/variogramanisotropy. (verified)
@@ -1131,7 +1123,7 @@ sqrt((v-u)ᵀ M(mid) (v-u))` (Dijkstra по графу TIN); затем MDS/land
   DOI:10.1109/TIP.2006.888330. (verified)
 - **Takeda, H. (2010).** *Locally Adaptive Kernel Regression Methods for
   Multi-dimensional Signal Processing* (PhD thesis, UC Santa Cruz, advisor
-  Milanfar). (verified — точное название «…Multi-dimensional Signal Processing».)
+  Milanfar). (verified — exact title "…Multi-dimensional Signal Processing".)
 - **Boisvert, J.B. & Deutsch, C.V. (2011).** Programs for kriging and SGS with
   LVA using non-Euclidean distances. *Computers & Geosciences*, 37(4), 495–510.
   DOI:10.1016/j.cageo.2010.03.021. (verified)
@@ -1140,137 +1132,135 @@ sqrt((v-u)ᵀ M(mid) (v-u))` (Dijkstra по графу TIN); затем MDS/land
   585–601. DOI:10.1007/s11004-009-9229-1. (verified)
 - **CCG** Report 09, paper 103 — Kriging and Simulation with LVA (2007). (verified)
 - **Nentchev, A.** PhD thesis (TU Wien), *Numerical Analysis and Simulation in
-  Microelectronics by Vector Finite Elements*, §4.1.3 (постоянный градиент P1,
-  ур. 4.41). (verified)
+  Microelectronics by Vector Finite Elements*, §4.1.3 (constant P1 gradient,
+  eq. 4.41). (verified)
 - **Guermond, J.-L.** Finite Element Interpolation, lecture notes (Texas A&M,
-  M610). (**uncertain** — P1 shape functions = барицентрические подтверждены, но
-  явную формулу постоянного градиента в этом конспекте дословно не подтвердить;
-  для формулы опереться на Nentchev §4.1.3.)
+  M610). (**uncertain** — P1 shape functions = barycentric confirmed, but the
+  explicit constant-gradient formula was not confirmed verbatim in these notes;
+  use Nentchev §4.1.3 for the formula.)
 
-### 7.6. Clean-room заметка
+### 7.6. Clean-room note
 
-Все четыре семейства — давно опубликованные стандартные методы. Базовая
-математика (поворот/масштаб, структурный тензор, кригинг, Dijkstra, MDS,
-P1-градиенты) — public domain. **ВАЖНО про steering kernels:** на конкретные
-продуктовые реализации Milanfar/Takeda есть патенты US (напр. 7,889,950;
-8,264,614; 8,755,636) — это патенты на системы/устройства, не на опубликованную в
-IEEE TIP математику. Для портфельной чистоты **не копировать код/конвейеры** из
-этих реализаций; формулу структурного тензора и анизотропного ядра брать из статьи
-IEEE TIP 2007 / диссертации и реализовать самостоятельно по TIN. Коммерческое
-использование — отдельно с юристом. LVA-кригинг и геометрическая анизотропия —
-академическая классика без патентных флагов. Метод смешивания через когерентность
-структурного тензора — публичный приём (steering-литература), не самодельная
-эвристика; конкретную функцию `a(c)` без источника → STOP/калибровать.
+All four families are long-published standard methods. The underlying mathematics
+(rotation/scale, structure tensor, kriging, Dijkstra, MDS, P1 gradients) is public
+domain. **Note on steering kernels:** specific product implementations by
+Milanfar/Takeda are covered by US patents (e.g. 7,889,950; 8,264,614; 8,755,636) —
+these are system/device patents, not on the mathematics published in IEEE TIP. For
+portfolio cleanliness **do not copy code/pipelines** from these implementations;
+take the structure tensor and anisotropic kernel formulas from the IEEE TIP 2007
+paper / dissertation and implement independently for TIN. Commercial use requires
+separate legal review. LVA kriging and geometric anisotropy are academic classics
+with no patent flags. Mixing via structure-tensor coherence is a published practice
+(steering literature), not a homemade heuristic; a specific `a(c)` function without
+a source → STOP/calibrate.
 
-### 7.7. Подводные камни
+### 7.7. Pitfalls
 
-- Соглашение угла (азимут vs матем.; major/minor) расходится — фиксировать одно,
-  иначе склон «повернётся» на 90°.
-- Anisotropy ratio в квадрате расстояния — большой a_max → почти-вырожденная
-  метрика и переэкстраполяция (артефактные «полосы»). Ограничить a_max, привязать
-  к c.
-- Структурный тензор шумит на тонких гранях (g_f ~ 1/(2A)) → площадь-взвешивание
-  смягчает, но качество CDT критично; sliver-грани отбрасывать/демпфировать.
-- В сёдлах/экстремумах c мала или направление неопределено → плавный переход к
-  изотропии (a→1), иначе выдуманное русло.
-- LVA non-Euclidean **не** гарантирует положительную определённость — без MDS
-  кригинг даёт отрицательные дисперсии. **Не пропускать MDS.**
-- Детерминизм: Dijkstra с равными весами и SVD 2×2 → byte-identical; фикс. порядок
-  обхода рёбер (по индексам half-edge), tie-break детерминирован.
-- **BRACKET:** направленность может вывести значение за коридор контуров сильнее
-  изотропии — проверять, что синтетическая 12 м остаётся в 10–15.
-- Анизотропная метрика — для ВЕСОВ, не для предикатов; orient2d/inCircle остаются
-  точными целыми.
-- Steering-ядро Гаусса имеет ∞ носитель — ограничивать соседство k-ring/радиусом.
-- Confidence должна отражать и силу направления (c), и интерполяционную
-  неопределённость (дисперсия/кросс-валидация).
+- Angle convention (azimuth vs math; major/minor) diverges — fix one, otherwise
+  slope will "rotate" 90°.
+- Anisotropy ratio squared in the distance — large a_max → near-degenerate metric
+  and overextrapolation (artefact "striping"). Limit a_max, tie to c.
+- Structure tensor is noisy on thin faces (g_f ~ 1/(2A)) → area weighting helps,
+  but CDT quality is critical; discard/dampen sliver faces.
+- At saddles/extrema c is small or direction is undefined → smooth transition to
+  isotropy (a→1), otherwise a fictitious channel is invented.
+- LVA non-Euclidean does **not** guarantee positive definiteness — without MDS
+  kriging gives negative variances. **Do not skip MDS.**
+- Determinism: Dijkstra with equal weights and 2×2 SVD → byte-identical; fixed
+  edge traversal order (by half-edge indices), deterministic tie-break.
+- **BRACKET:** directional stretching can push a value further outside the contour
+  corridor than isotropy — verify that the synthetic 12 m remains in [10,15].
+- Anisotropic metric is for WEIGHTS, not predicates; orient2d/inCircle remain exact
+  integers.
+- Gaussian steering kernel has ∞ support — limit neighbourhood by k-ring/radius.
+- Confidence must reflect both directional strength (c) and interpolation
+  uncertainty (variance/cross-validation).
 
 ---
 
-## 8. Поле confidence / неопределённости
+## 8. Confidence / uncertainty field
 
-### 8.1. Определения
+### 8.1. Definitions
 
-- **Kriging variance σ²_OK** — дисперсия ошибки BLUP; **зависит только от
-  вариограммы и геометрии данных, НЕ от значений** (гомоскедастична). Достоинство
-  (считается заранее по геометрии TIN) и задокументированный недостаток (не
-  отражает локальную изменчивость рельефа).
-- **Variogram γ(h)** — мера автокорреляции, `γ(h)=½·E[(Z(x)-Z(x+h))²]`.
-- **Interpolation variance (Yamamoto 2000)** — data-dependent альтернатива:
-  взвешенное весами кригинга среднее квадратов отклонений данных от оценки.
-- **Cross-validation error-distance field (Etherington 2020)** — эмпирическое поле
-  из leave-one-out ошибок, нормированных на расстояние до данных; **не требует
-  вариограммы** (главный плюс для TIN).
-- **Natural neighbour distance δ** — сглаженная мера удалённости от данных.
-- **TPU/TVU (CUBE, Calder & Mayer 2003)** — гидрографическая неопределённость
-  ИЗМЕРЕНИЙ (не интерполяции); язык per-cell confidence в батиметрии.
-- **Confidence field (leadline)** — per-vertex/per-face скаляр; высокий у исходных
-  constraint-узлов (Consistency → нулевая ошибка → макс. уверенность), низкий в
-  широких зазорах.
+- **Kriging variance σ²_OK** — BLUP error variance; **depends only on the variogram
+  and data geometry, NOT on values** (homoscedastic). Advantage (computable in advance
+  from TIN geometry) and documented limitation (does not reflect local terrain
+  variability).
+- **Variogram γ(h)** — measure of autocorrelation, `γ(h)=½·E[(Z(x)-Z(x+h))²]`.
+- **Interpolation variance (Yamamoto 2000)** — data-dependent alternative:
+  kriging-weight-weighted mean of squared deviations of data from estimate.
+- **Cross-validation error-distance field (Etherington 2020)** — empirical field
+  from leave-one-out errors normalised by distance to data; **requires no variogram**
+  (main advantage for TIN).
+- **Natural neighbour distance δ** — smoothed measure of remoteness from data.
+- **TPU/TVU (CUBE, Calder & Mayer 2003)** — hydrographic uncertainty of MEASUREMENTS
+  (not interpolation); language for per-cell confidence in bathymetry.
+- **Confidence field (leadline)** — per-vertex/per-face scalar; high at original
+  constraint nodes (Consistency → zero error → maximum confidence), low in wide gaps.
 
-### 8.2. Формулы
+### 8.2. Formulas
 
 **OK estimator + system:** `Z*(x0)=Σ w_i z_i`, `Σ w_i = 1`;
 `Σ_j γ_ij w_j - μ = γ_i0`, `Σ_j w_j = 1`.
 
-**OK variance:** `σ²_OK(x0) = μ + Σ_i w_i·γ_i0` (зависит только от γ и геометрии).
+**OK variance:** `σ²_OK(x0) = μ + Σ_i w_i·γ_i0` (depends only on γ and geometry).
 
 **Yamamoto interpolation variance:** `s²_O(x0) = Σ_i w_i·(z_i - Z*(x0))²`
-(корректна только при w_i ≥ 0).
+(valid only when w_i ≥ 0).
 
 **Natural neighbour distance:** `δ_ci = (Σ D_ci)/#D_ci`.
 
-**Rate of error:** `r_i = |z_i - ẑ_i|/δ_i` (ẑ_i — leave-one-out оценка).
+**Rate of error:** `r_i = |z_i - ẑ_i|/δ_i` (ẑ_i — leave-one-out estimate).
 
-**Error estimate:** `ê_i = r̂_i·δ_i` (r̂ — интерполированное поле rate-of-error).
-confidence ~ обратно к ê.
+**Error estimate:** `ê_i = r̂_i·δ_i` (r̂ — interpolated rate-of-error field).
+confidence ~ inversely proportional to ê.
 
-**IDW веса (для сравнения):** `w_i(x) = D(x,x_i)^(-p)/Σ_j D(x,x_j)^(-p)` — сам по
-себе НЕ даёт неопределённости.
+**IDW weights (for comparison):** `w_i(x) = D(x,x_i)^(-p)/Σ_j D(x,x_j)^(-p)` —
+on its own does NOT provide uncertainty.
 
-**Эвристика confidence для TIN (синтез публичных драйверов, подлежит калибровке):**
+**Confidence heuristic for TIN (synthesis of public error drivers, subject to calibration):**
 
 ```
 C(v) = exp( -[α·(d(v)/d_ref)² + β·κ(v)/κ_ref] ) / (1 + γ·(1/ρ(v))),  C∈(0,1]
 ```
 
-`d(v)` — расстояние до ближайшего constraint-ребра/узла (DCEL); `κ(v)` — кривизна
-(морфологическая неоднозначность); `ρ(v)` — плотность исходных данных в k-кольце;
-α,β,γ,d_ref,κ_ref — калибруемые. У исходных узлов d=0 ⇒ C=1.
+`d(v)` — distance to nearest constraint edge/node (DCEL); `κ(v)` — curvature
+(morphological ambiguity); `ρ(v)` — original data density in k-ring;
+α,β,γ,d_ref,κ_ref — calibratable. At original nodes d=0 ⇒ C=1.
 
-### 8.3. Алгоритм (TIN): конфигурационная confidence (distance/density)
+### 8.3. Algorithm (TIN): configuration confidence (distance/density)
 
-1. Для новой вершины v определить инцидентную грань/окружение в DCEL.
-2. Обходом half-edge найти constrained-рёбра и исходные узлы; `d(v)` — мин.
-   расстояние до ближайшего constraint (double — метрика, не предикат). Считать до
-   **рёбер**, не только узлов.
-3. Плотность ρ(v): k-кольцо через twins, число исходных узлов / суммарная площадь.
-4. u_config растёт с d(v) и 1/ρ(v) (Amante & Eakins 2016).
-5. Нормировать в C∈(0,1]; исходные узлы → C=1.
-6. Экспорт per-vertex C; рендер — прозрачность/штриховка.
+1. For a new vertex v determine the incident face/neighbourhood in DCEL.
+2. Traverse half-edge to find constrained edges and original nodes; `d(v)` — minimum
+   distance to nearest constraint (double — metric, not predicate). Measure to
+   **edges**, not just nodes.
+3. Density ρ(v): k-ring via twins, count original nodes / total area.
+4. u_config grows with d(v) and 1/ρ(v) (Amante & Eakins 2016).
+5. Normalise to C∈(0,1]; original nodes → C=1.
+6. Export per-vertex C; render as transparency/hatching.
 
-Детерминированно (фикс. порядок DCEL).
+Deterministic (fixed DCEL order).
 
-### 8.4. Алгоритм (TIN): Etherington cross-validation error-distance field
+### 8.4. Algorithm (TIN): Etherington cross-validation error-distance field
 
-1. Leave-one-out: для каждого исходного узла исключить и интерполировать ẑ_i тем же
-   TIN-методом, что в продакшене.
-2. δ_i — среднее расстояние до смежных по ребру исходных узлов (half-edge).
+1. Leave-one-out: for each original node exclude it and interpolate ẑ_i with the
+   same TIN method used in production.
+2. δ_i — mean distance to edge-adjacent original nodes (half-edge).
 3. `r_i = |z_i - ẑ_i|/δ_i`.
-4. Поле r̂ интерполяцией r_i по TIN.
-5. Для новой вершины v: `ê_v = r̂_v·δ_v`.
-6. `C = 1/(1+ê/ê_ref)`; экспорт. Инвариант: у исходных узлов δ→0, C→1.
+4. Field r̂ by interpolating r_i over the TIN.
+5. For a new vertex v: `ê_v = r̂_v·δ_v`.
+6. `C = 1/(1+ê/ê_ref)`; export. Invariant: at original nodes δ→0, C→1.
 
-Главный плюс: **не нужна вариограммная модель** (которую на скудном чарте трудно
-подобрать честно).
+Main advantage: **no variogram model required** (which is hard to estimate
+honestly on a sparse chart).
 
-### 8.5. Публичные источники
+### 8.5. Public sources
 
 - **Cressie, N.A.C. (1993).** Statistics for Spatial Data, rev. ed. Wiley.
-  Гл. 3. DOI:10.1002/9781119115151.ch3. (verified)
-- **Goovaerts, P. (1997).** (см. 7.5). ISBN 978-0195115383. (verified)
+  Ch. 3. DOI:10.1002/9781119115151.ch3. (verified)
+- **Goovaerts, P. (1997).** (see 7.5). ISBN 978-0195115383. (verified)
 - **Data interpolation with Kriging — Coastal Wiki.**
-  coastalwiki.org/wiki/Data_interpolation_with_Kriging. (verified — формулы OK
+  coastalwiki.org/wiki/Data_interpolation_with_Kriging. (verified — OK formulas
   eq.7/9/11/12.)
 - **Yamamoto, J.K. (2000).** An Alternative Measure of the Reliability of Ordinary
   Kriging Estimates. *Mathematical Geology*, 32(4), 489–509.
@@ -1278,531 +1268,529 @@ C(v) = exp( -[α·(d(v)/d_ref)² + β·κ(v)/κ_ref] ) / (1 + γ·(1/ρ(v))),  C
 - **Heuvelink, G.B.M. & Pebesma, E.J. (2002).** Is the ordinary kriging variance
   a proper measure of interpolation error? *Proc. 5th Int. Symp. Spatial Accuracy
   Assessment*, RMIT, 179–186. (verified)
-- **Journel, A.G. (1994).** Modeling Uncertainty: Some Conceptual Thoughts. В
+- **Journel, A.G. (1994).** Modeling Uncertainty: Some Conceptual Thoughts. In
   Dimitrakopoulos (ed.), *Geostatistics for the Next Century*, Kluwer, 30–43.
-  DOI:10.1007/978-94-011-0824-9_5. (verified — первоиздатель Kluwer, не Springer.)
+  DOI:10.1007/978-94-011-0824-9_5. (verified — original publisher Kluwer, not Springer.)
 - **Etherington, T.R. (2020).** Discrete natural neighbour interpolation with
   uncertainty using cross-validation error-distance fields. *PeerJ Computer
-  Science*, 6, e282. DOI:10.7717/peerj-cs.282 (open access). (verified — формулы
-  δ, r, ê прочитаны verbatim.)
+  Science*, 6, e282. DOI:10.7717/peerj-cs.282 (open access). (verified — formulas
+  δ, r, ê read verbatim.)
 - **Amante, C.J. & Eakins, B.W. (2016).** Accuracy of Interpolated Bathymetry in
   Digital Elevation Models. *J. Coastal Research*, 76(sp1), 123–133.
-  DOI:10.2112/SI76-011. (verified — uncertainty растёт с distance/slope/curvature,
-  падает с density.)
-- **Sibson, R. (1981).** A brief description of natural neighbour interpolation. В
+  DOI:10.2112/SI76-011. (verified — uncertainty grows with distance/slope/curvature,
+  decreases with density.)
+- **Sibson, R. (1981).** A brief description of natural neighbour interpolation. In
   Barnett (ed.), *Interpreting Multivariate Data*, Wiley, 21–36. (verified)
 - **Calder, B.R. & Mayer, L.A. (2003).** Automatic processing of high-rate,
   high-density multibeam echosounder data (CUBE). *G-Cubed*, 4(6), 1048.
-  DOI:10.1029/2002GC000486. (verified — domain-контекст per-node uncertainty, НЕ
-  метод к копированию.)
+  DOI:10.1029/2002GC000486. (verified — domain context for per-node uncertainty,
+  NOT a method to copy.)
 
-### 8.6. Clean-room заметка
+### 8.6. Clean-room note
 
-Все методы публичные с DOI/URL. Кригинг и кригинг-дисперсия — учебниковая классика
-(Cressie 1993, Goovaerts 1997), public-domain математика. Etherington 2020 —
-open-access (CC-BY). Yamamoto 2000 — взвешенный разброс, не патентоспособен.
-Amante & Eakins 2016 — работа NOAA/CIRES, публичная. Натуральное соседство —
-Sibson 1981, public domain. **CUBE приводится как domain-язык per-cell
-uncertainty, НЕ как метод к реализации** (мы про интерполяционную, не
-измерительную неопределённость). **Стоп-флаг:** конкретная функциональная форма
-эвристики confidence (exp-decay композиция d/ρ/κ) — инженерная композиция
-публично задокументированных драйверов ошибки, **не** воспроизведение чужого
-алгоритма; калибровать эмпирически, не выдавать за опубликованный метод. Если
-захочется ввести непубличную эвристику — STOP. Расстояния для confidence — метрика
-(double допустим), но **не** в топологических предикатах.
+All methods are public with DOI/URL. Kriging and kriging variance are textbook
+classics (Cressie 1993, Goovaerts 1997), public-domain mathematics. Etherington
+2020 — open-access (CC-BY). Yamamoto 2000 — weighted scatter, not patentable.
+Amante & Eakins 2016 — NOAA/CIRES work, public. Natural neighbour — Sibson 1981,
+public domain. **CUBE is listed as domain language for per-cell uncertainty, NOT as
+a method to implement** (we are concerned with interpolation uncertainty, not
+measurement uncertainty). **Stop-flag:** the specific functional form of the
+confidence heuristic (exp-decay composition of d/ρ/κ) is an engineering composition
+of publicly documented error drivers, **not** a reproduction of another algorithm;
+calibrate empirically, do not present as a published method. If introducing a
+non-public heuristic — STOP. Distances for confidence are a metric (double is
+acceptable) but **not** in topological predicates.
 
-### 8.7. Подводные камни
+### 8.7. Pitfalls
 
-- **Гомоскедастичность σ²_OK:** одинакова для плоского дна и обрыва при той же
-  геометрии. Как ЕДИНСТВЕННАЯ мера — задокументированная ошибка (Journel 1994;
-  Heuvelink & Pebesma 2002). Нужен data-dependent слой (Yamamoto / кривизна).
-- Кригинг требует вариограммы; на скудном контуре её честно оценить трудно — риск
-  самообмана. Etherington (без вариограммы) безопаснее.
-- IDW и линейная интерполяция по грани **не** дают неопределённости — confidence
-  строить отдельным слоем.
-- Yamamoto корректна только при w_i ≥ 0 (отрицательные веса при кластеризации
-  ломают).
-- Красивое поле НЕ доказывает калибровку → reliability-проверка (бины C vs RMSE по
-  held-out DTM).
-- Не путать неопределённость ИЗМЕРЕНИЯ (TPU/TVU/CUBE) с ИНТЕРПОЛЯЦИИ.
-- Расстояние до constraint считать до **рёбер**, не только узлов (длинное ребро
-  далеко от вершин всё ещё близко к данным).
-- Детерминизм: byte-identical при том же чарте; фикс. порядок half-edge.
-- Граница экстраполяции (вне выпуклой оболочки данных): любая мера занижает реальную
-  ошибку → отдельная маска / минимальный C.
-- Нормировки d_ref/κ_ref/ê_ref калибровать, не брать с потолка (иначе magic numbers).
+- **Homoscedasticity of σ²_OK:** identical for flat seabed and a cliff at the same
+  geometry. As the ONLY measure — a documented flaw (Journel 1994; Heuvelink &
+  Pebesma 2002). A data-dependent layer is needed (Yamamoto / curvature).
+- Kriging requires a variogram; on a sparse contour it is hard to estimate honestly
+  — risk of self-deception. Etherington (without variogram) is safer.
+- IDW and linear face interpolation do **not** yield uncertainty — build confidence
+  as a separate layer.
+- Yamamoto is valid only when w_i ≥ 0 (negative weights from clustering break it).
+- A pretty confidence field does NOT prove calibration → reliability check (C bins
+  vs RMSE against held-out DTM).
+- Do not confuse MEASUREMENT uncertainty (TPU/TVU/CUBE) with INTERPOLATION uncertainty.
+- Distance to constraint must be measured to **edges**, not just nodes (a long edge
+  far from its vertices is still close to the data).
+- Determinism: byte-identical on the same chart; fixed half-edge order.
+- Extrapolation boundary (outside convex hull of data): any measure underestimates
+  real error → separate mask / minimum C.
+- Normalisation values d_ref/κ_ref/ê_ref must be calibrated, not taken from thin air
+  (otherwise magic numbers).
 
 ---
 
-## 9. Интерполяция на гранях TIN
+## 9. Interpolation on TIN faces
 
-### 9.1. Определения
+### 9.1. Definitions
 
-- **Барицентрические координаты (λ0,λ1,λ2)** — точка как взвешенная сумма вершин,
+- **Barycentric coordinates (λ0,λ1,λ2)** — point as weighted sum of vertices,
   λ_i≥0, Σ=1.
-- **C0 / C1** — C0: поверхность непрерывна (нет разрывов высоты); C1: непрерывны и
-  первые производные (нет изломов на рёбрах).
-- **Террасы (terracing/faceting)** — артефакт линейной TIN-интерполяции: плоские
-  наклонные фасеты с разрывным наклоном на рёбрах, «ступенчатый» рельеф на slope и
-  угловатые изолинии.
-- **Bernstein-Bezier (BB) форма** — полином степени n на симплексе через базис
-  Бернштейна и контрольные ординаты.
-- **Естественные соседи** — точки, чьи ячейки Вороного граничат с ячейкой запроса.
-- **Sibson-координаты** — доля «украденной» площади Вороного, нормированная.
-- **Трансфинитная интерполяция / Coons** — по граничным КРИВЫМ области (Boolean
-  sum).
+- **C0 / C1** — C0: surface is continuous (no elevation discontinuities); C1: first
+  derivatives are also continuous (no kinks at edges).
+- **Terracing/faceting** — artefact of linear TIN interpolation: flat tilted facets
+  with discontinuous slope at edges, "stepped" terrain on slope maps and angular
+  contours.
+- **Bernstein-Bezier (BB) form** — degree-n polynomial on a simplex via Bernstein
+  basis and control ordinates.
+- **Natural neighbours** — points whose Voronoi cells border the query cell.
+- **Sibson coordinates** — fraction of "stolen" Voronoi area, normalised.
+- **Transfinite interpolation / Coons** — over the boundary CURVES of the domain
+  (Boolean sum).
 
-### 9.2. Формулы
+### 9.2. Formulas
 
-**Линейная барицентрическая (плоскость через 3 вершины) — Стадия-3 reference:**
+**Linear barycentric (plane through 3 vertices) — Stage-3 reference:**
 
 ```
 z(P) = λ0·z0 + λ1·z1 + λ2·z2,  λ0+λ1+λ2 = 1
 λ0 = A(P,V1,V2)/A;  λ1 = A(V0,P,V2)/A;  λ2 = A(V0,V1,P)/A,  A(·)=½·orient2d(·)
 ```
 
-C0, не C1. Внутри грани `z(P) ∈ [min(z_i), max(z_i)]` (выпуклая комбинация при
-λ_i≥0) → прямо поддерживает **bracket**. λ_i выражены через точный orient2d:
-числители/знаменатель — точные __int128, деление один раз при оценке.
+C0, not C1. Inside the face `z(P) ∈ [min(z_i), max(z_i)]` (convex combination when
+λ_i≥0) → directly supports **bracket**. λ_i expressed via exact orient2d:
+numerators/denominator are exact __int128, division done once per evaluation.
 
-**Линейный градиент грани:** постоянный вектор; решается из
-`(V1-V0)·grad = z1-z0`, `(V2-V0)·grad = z2-z0`; знаменатель `2A`. Разрывен на
-рёбрах → причина террас и основа per-face slope/flow.
+**Face linear gradient:** constant vector; solved from
+`(V1-V0)·grad = z1-z0`, `(V2-V0)·grad = z2-z0`; denominator `2A`. Discontinuous
+at edges → cause of terracing and basis of per-face slope/flow.
 
 **Sibson NN (C0):** `f(x) = Σ_i λ_i(x)·z_i`, `Σ λ_i = 1`, `Σ λ_i p_i = x`
-(local-coordinate property = линейная точность). C1 всюду, кроме узлов (C0);
-значение всегда в диапазоне использованных z_i.
+(local-coordinate property = linear precision). C1 everywhere except nodes (C0);
+value always within range of used z_i.
 
 **Sibson C1 (gradient-blend):** `I1(x) = Σ_i λ_i(x)·(z_i + ½·g_iᵀ(x-p_i))`
-(квадратичная точность; в общем виде НЕ строго C1 — истинно C1 даёт Farin BB-cubic).
+(quadratic precision; in general NOT strictly C1 — true C1 is given by Farin BB-cubic).
 
-**Clough-Tocher (HCT):** грань делится центроидом на 3 микро-треугольника; на
-каждом кубика `p(b) = Σ_{i+j+k=3} c_ijk·B³_ijk(b)`,
-`B³_ijk(b) = (3!/(i!j!k!))·b0^i b1^j b2^k`. 10 DOF/пэтч обеспечивают C1 внутри и
-между гранями; reduced-HCT линейно интерполирует кросс-граничную производную по
-ребру.
+**Clough-Tocher (HCT):** face split by centroid into 3 micro-triangles; on each
+a cubic `p(b) = Σ_{i+j+k=3} c_ijk·B³_ijk(b)`,
+`B³_ijk(b) = (3!/(i!j!k!))·b0^i b1^j b2^k`. 10 DOF/patch provides C1 within and
+between faces; reduced-HCT linearly interpolates cross-boundary derivative along
+the edge.
 
-**Coons (билинейный, по 4 кривым):**
+**Coons (bilinear, over 4 curves):**
 
 ```
 x(u,v) = (1-u)c0(v) + u·c1(v) + (1-v)d0(u) + v·d1(u)
          - [1-u  u]·[[x00 x01],[x10 x11]]·[1-v  v]ᵀ
 ```
 
-Определён на ЧЕТЫРЁХУГОЛЬНИКЕ, не на треугольной грани напрямую.
+Defined on a QUADRILATERAL, not directly on a triangular face.
 
-### 9.3. Алгоритм (TIN): линейная барицентрика (per-face) — основной Стадии 3
+### 9.3. Algorithm (TIN): linear barycentric (per-face) — Stage 3 primary
 
-1. Локализация: найти грань T, содержащую P (point-location по DCEL; знак orient2d
-   по 3 рёбрам).
-2. Три знаковые площади под-треугольников через точный orient2d (__int128).
-3. λ_i = площадь_i / полная (одно деление; до этого всё целое).
-4. `z(P) = Σ λ_i z_i`. Градиент грани — 2×2 один раз на грань (кэш).
-5. Опц.: confidence = f(расстояние до ближайшей вершины / плотность).
+1. Locate: find face T containing P (point-location via DCEL; orient2d sign along
+   3 edges).
+2. Three signed sub-triangle areas via exact orient2d (__int128).
+3. λ_i = area_i / total (one division; everything before is integer).
+4. `z(P) = Σ λ_i z_i`. Face gradient — 2×2 once per face (cache).
+5. Optional: confidence = f(distance to nearest vertex / density).
 
-O(1) на запрос после локализации; локализация O(log n) или O(1) маршем.
-Уважает все исходные вершины и constrained edges автоматически.
+O(1) per query after localisation; localisation O(log n) or O(1) by marching.
+Respects all original vertices and constrained edges automatically.
 
-### 9.4. Алгоритм (TIN): Clough-Tocher (reduced HCT) C1 поверх CDT
+### 9.4. Algorithm (TIN): Clough-Tocher (reduced HCT) C1 over CDT
 
-1. Градиент g_v в каждой вершине: взвешенный МНК-план по 1-кольцу (half-edge).
-2. Центроид C + 3 микро-треугольника на грань.
-3. BB-ординаты по краям из (z_v, g_v).
-4. Кросс-граничные производные (reduced: линейная интерполяция вдоль ребра) → C1
-   между соседними гранями.
-5. Центральная ордината из C1 между тремя микро-пэтчами.
-6. Оценка: локализовать грань → микро-треугольник → кубика в BB-форме.
+1. Gradient g_v at each vertex: weighted LSQ plane over 1-ring (half-edge).
+2. Centroid C + 3 micro-triangles per face.
+3. BB ordinates at edges from (z_v, g_v).
+4. Cross-boundary derivatives (reduced: linear interpolation along edge) → C1
+   between adjacent faces.
+5. Central ordinate from C1 between the three micro-patches.
+6. Evaluate: locate face → micro-triangle → cubic in BB form.
 
-Препроцессинг O(n), оценка O(1). Новый модуль (Open/Closed), не трогает cdt/dcel.
-**РИСК bracket:** C1-кубика может дать overshoot за [min,max] вершин у резких
-стенок → **счётчик нарушений обязателен**; при нарушениях — monotone/positivity-
-preserving вариант или локальный откат к линейной.
+Pre-processing O(n), evaluation O(1). New module (Open/Closed), does not touch
+cdt/dcel. **BRACKET RISK:** C1 cubic can overshoot [min,max] of vertices at sharp
+walls → **violation counter required**; on violations — monotone/positivity-
+preserving variant or local fallback to linear.
 
-### 9.5. Публичные источники
+### 9.5. Public sources
 
-- **Sibson, R. (1981).** (см. 8.5). (verified — первоисточник NN.)
+- **Sibson, R. (1981).** (see 8.5). (verified — primary NN source.)
 - **Sibson, R. (1980).** A vector identity for the Dirichlet tessellation. *Math.
   Proc. Camb. Phil. Soc.*, 87(1), 151–155. DOI:10.1017/S0305004100056589.
   (verified — local-coordinate property.)
 - **Clough, R.W. & Tocher, J.L. (1965).** Finite Element Stiffness Matrices for
   Analysis of Plates in Bending. *Proc. Conf. Matrix Methods in Structural
-  Mechanics*, Wright-Patterson AFB, 515–545. (verified — первоисточник HCT;
-  материалы часто датируют 1966.)
+  Mechanics*, Wright-Patterson AFB, 515–545. (verified — original HCT source;
+  proceedings often dated 1966.)
 - **Farin, G. (2002).** Curves and Surfaces for CAGD, 5th ed. Morgan Kaufmann.
-  ISBN 978-1-55860-737-8. (verified — барицентрика, треугольные Bezier, BB,
-  Coons, Farin BB-cubic NN.)
+  ISBN 978-1-55860-737-8. (verified — barycentric coordinates, triangular Bezier,
+  BB, Coons, Farin BB-cubic NN.)
 - **Park, S.W., Linsen, L., Kreylos, O., Owens, J.D. & Hamann, B. (2006).**
   Discrete Sibson Interpolation. *IEEE TVCG*, 12(2), 243–253.
-  DOI:10.1109/TVCG.2006.27. (verified — пример, почему «быстрый Sibson»
-  растеризует → конфликт с TIN-only.)
+  DOI:10.1109/TVCG.2006.27. (verified — example of why "fast Sibson" rasterises →
+  conflict with TIN-only.)
 - **Tinfour** — Natural Neighbor Interpolation (Apache-2.0).
   gwlucastrig.github.io/TinfourDocs/NaturalNeighborIntro. (verified — permissive,
-  в отличие от CGAL/GPL.)
-- **ESRI ArcGIS Pro** — How Surface Contour works (артефакты линейной TIN).
+  unlike CGAL/GPL.)
+- **ESRI ArcGIS Pro** — How Surface Contour works (linear TIN artefacts).
   (verified.)
 - **HCT element — DefElement.** defelement.org/elements/hsieh-clough-tocher.html.
-  (**uncertain** — определяет HCT/DOF/C1-условия, но centroid-split и BB-структуру
-  явно НЕ излагает; для них опереться на Farin / Clough-Tocher 1965.)
+  (**uncertain** — defines HCT/DOF/C1-conditions, but does NOT explicitly describe
+  centroid-split and BB-structure; use Farin / Clough-Tocher 1965 for those.)
 
-> **Стоп-флаг (clean-room):** источник C1-NN «Bobach, Farin, Hansford, Umlauf …»
-> при верификации **отклонён** (смешаны две работы и неверные авторы/URL).
-> Корректные атрибуции: C1 NN-интерполянт `I1(x)=Σλ_i(z_i+½g_iᵀ(x-p_i))` —
-> **самого Sibson (1981)** («Sibson's C1 interpolant»); истинно C1 BB-cubic
-> вариант — **Farin, G. (1990)**, «Surfaces over Dirichlet tessellations», *CAGD*
-> 7; C2-вариант — **Hiyoshi & Sugihara (2004)**, ICCSA 2004. «Natural neighbor
-> interpolation and order of continuity» — **Bobach & Umlauf (2006)**, GI LNI
-> (вторичный обзор). Перед `GLOSSARY.md` использовать эти, не отклонённую запись.
+> **Stop-flag (clean-room):** the C1-NN source "Bobach, Farin, Hansford, Umlauf …"
+> was **rejected** during verification (conflation of two works with wrong authors/URL).
+> Correct attributions: C1 NN interpolant `I1(x)=Σλ_i(z_i+½g_iᵀ(x-p_i))` —
+> **Sibson himself (1981)** ("Sibson's C1 interpolant"); truly C1 BB-cubic
+> variant — **Farin, G. (1990)**, "Surfaces over Dirichlet tessellations", *CAGD*
+> 7; C2 variant — **Hiyoshi & Sugihara (2004)**, ICCSA 2004. "Natural neighbor
+> interpolation and order of continuity" — **Bobach & Umlauf (2006)**, GI LNI
+> (secondary survey). Use these before adding entries to `GLOSSARY.md`, not the
+> rejected entry.
 
-### 9.6. Clean-room заметка
+### 9.6. Clean-room note
 
-Все методы — классические, десятилетиями опубликованные, патентно чистые.
-Барицентрика/линейная TIN — фундаментально (Möbius), public domain. Clough-Tocher
-(1965) — 60 лет в обороте, есть в SciPy (BSD) и учебниках. Sibson NN (1980/1981) —
-public domain, реализован в Tinfour (Apache-2.0). Coons — 1960-е. **CGAL содержит
-NN, но GPLv3 — НЕ смотреть его код** (constraint §4); формулы брать из статей/
-учебников. **Trip-wire:** «discrete Sibson» через пиксельный буфер — растровая
-дискретизация, против TIN-only (§2) — STOP. Точная «украденная площадь» Sibson
-строит точки пересечения окружностей — против инварианта «no constructed
-intersection points» (§3); это структурное свойство, не FP-фикс ⇒ брать NN только
-с явным решением, как считать веса в рамках точных предикатов, иначе **отказать**.
+All methods are classical, published for decades, patent-clean. Barycentric/linear
+TIN — fundamental (Möbius), public domain. Clough-Tocher (1965) — 60 years in use,
+available in SciPy (BSD) and textbooks. Sibson NN (1980/1981) — public domain,
+implemented in Tinfour (Apache-2.0). Coons — 1960s. **CGAL contains NN but is GPLv3
+— DO NOT look at its code** (constraint §4); take formulas from papers/textbooks.
+**Trip-wire:** "discrete Sibson" via pixel buffer — raster discretisation, against
+TIN-only (§2) — STOP. Exact Sibson "stolen area" constructs circle intersection
+points — against the "no constructed intersection points" invariant (§3); this is
+a structural property, not an FP fix ⇒ use NN only with an explicit solution for
+computing weights within exact predicates, otherwise **reject**.
 
-### 9.7. Подводные камни
+### 9.7. Pitfalls
 
-- Линейная — НЕ C1: разрывный градиент → террасы на slope и угловатые изолинии.
-  Мотивация Стадии 4; не выдавать линейный slope за «гладкий».
-- Clough-Tocher overshoot: C1-кубика может выйти за [min,max] у стенок → риск
-  bracket; обязателен счётчик нарушений, при необходимости monotone-вариант.
-- Sibson NN vs constrained edges: базовый игнорирует обязательные рёбра CDT →
-  «протекание» через стенку/контур, нарушение consistency/bracket. Структурный
-  конфликт с архитектурой leadline.
-- Sibson требует точек пересечения окружностей → против «no constructed
-  intersection points»; «discrete Sibson» лечит растеризацией → против TIN-only.
-  Тупик без отдельного решения.
-- Оценка вершинных градиентов (CT, C1-NN) шумна на разреженных данных — лишняя
-  степень свободы / источник артефактов.
-- Coons билинейный: складки касательной на границах; не определён на треугольнике
-  без обобщения (треугольные Coons — Arnal & Lluch, вне v1-scope).
-- Детерминизм: обход 1-кольца в фикс. half-edge порядке, без hash-order.
-- Гладкие методы (CT, NN) визуально маскируют неопределённость → показывать
-  confidence отдельно.
-- barycentric/площади точны в целых, но финальное z(P) рационально → фикс. порядок
-  и округление при экспорте.
+- Linear is NOT C1: discontinuous gradient → terracing on slope maps and angular
+  contours. Motivation for Stage 4; do not present linear slope as "smooth".
+- Clough-Tocher overshoot: C1 cubic can exit [min,max] at walls → bracket risk;
+  violation counter is required, use monotone variant if needed.
+- Sibson NN vs constrained edges: the basic version ignores mandatory CDT edges →
+  "leaking" through walls/contours, violating consistency/bracket. Structural conflict
+  with leadline architecture.
+- Sibson requires circle intersection points → against "no constructed intersection
+  points"; "discrete Sibson" fixes this by rasterising → against TIN-only. Dead end
+  without a separate solution.
+- Vertex gradient estimation (CT, C1-NN) is noisy on sparse data — extra degree of
+  freedom / source of artefacts.
+- Coons bilinear: tangent creases at boundaries; not defined on a triangle without
+  generalisation (triangular Coons — Arnal & Lluch, outside v1-scope).
+- Determinism: 1-ring traversal in fixed half-edge order, no hash-order.
+- Smooth methods (CT, NN) visually mask uncertainty → show confidence separately.
+- Barycentric/areas are exact integers, but final z(P) is rational → fixed order
+  and rounding on export.
 
-### 9.8. Гладкий апскейл: нормаль-based тесселяция vs истинный C1, и сохранение breakline
+### 9.8. Smooth upscaling: normal-based tessellation vs true C1, and breakline preservation
 
-**Контекст.** Апскейл (дробление грани на под-треугольники с оценкой z в под-вершинах)
-сам по себе НЕ даёт гладкости — он лишь мелко рисует ту функцию, что задана. Если базовая
-оценка C0-на-рёбрах (P1 ИЛИ per-vertex MLS-поправка), исходные рёбра остаются ВИДНЫ как
-изломы НАКЛОНА (faceting), даже когда ступенька высоты убрана. Чтобы рёбра ИСЧЕЗЛИ, нужна
-непрерывность наклона (C1/G1) поперёк свободных рёбер при СОХРАНЁННОМ разрыве на breakline.
+**Context.** Upscaling (splitting a face into sub-triangles and evaluating z at
+sub-vertices) does NOT itself produce smoothness — it only renders the given function
+at finer resolution. If the underlying estimate is C0-at-edges (P1 OR per-vertex MLS
+correction), the original edges remain VISIBLE as SLOPE kinks (faceting), even after
+the elevation step is removed. For edges to DISAPPEAR, slope continuity (C1/G1) is
+needed across free edges while PRESERVING the discontinuity at breaklines.
 
-**Нормаль-based тесселяция (для силуэтов 3D-моделей — НЕ heightfield):**
+**Normal-based tessellation (for 3D-model silhouettes — NOT heightfield):**
 
-- **Curved PN triangles** (Vlachos, Peters, Boyd, Mitchell 2001): грань → кубический
-  треугольник Безье (10 контрольных точек) из 3 вершин + 3 нормалей; нормаль для шейдинга —
-  отдельная квадратичная. Честный статус (цитаты статьи): «smoother, though *not necessarily
-  everywhere tangent continuous*, silhouette»; «normal continuity of neighboring facets is
-  *restricted to the shared vertices*». Геометрия **C0 поперёк рёбер**, не G1. Важно — авторы
-  сами: «*smooth interpolating schemes often generate extraneous creases*» (Fig.12): истинный
-  C1 даёт настоящую гладкость, но может «звенеть»/overshoot.
-- **Phong tessellation** (Boubekeur & Alexa 2008): проекция точки на 3 касательные плоскости
-  вершин + барицентрический бленд; квадратика, дешевле PN, shape-factor α между плоским и
-  выгнутым. Цитата: «the collection of quadratic patches *forms a C0 continuous surface* …
-  *Across edges or vertices the tangents are not continuous*». Снова **только C0**.
-- **Непригодны для нашего heightfield по построению:** оба — параметрические 3D-патчи, они
-  **двигают xy** (вспучивают силуэт). У нас z=f(x,y) на ФИКСИРОВАННОЙ решётке, оригиналы и
-  constrained-рёбра неприкосновенны (originals-exact). Сдвиг xy ломает решётку и стену. Брать
-  как есть нельзя; ценны как ориентир (нормаль-based) и честный контрпример в статью.
+- **Curved PN triangles** (Vlachos, Peters, Boyd, Mitchell 2001): face → cubic
+  Bezier triangle (10 control points) from 3 vertices + 3 normals; normal for shading
+  — separate quadratic. Honest status (paper quotes): "smoother, though *not necessarily
+  everywhere tangent continuous*, silhouette"; "normal continuity of neighboring facets is
+  *restricted to the shared vertices*". Geometry is **C0 across edges**, not G1. Importantly
+  — the authors themselves state: "*smooth interpolating schemes often generate extraneous
+  creases*" (Fig.12): true C1 gives real smoothness but can "ring"/overshoot.
+- **Phong tessellation** (Boubekeur & Alexa 2008): project point onto 3 vertex tangent
+  planes + barycentric blend; quadratic, cheaper than PN, shape-factor α between flat and
+  curved. Quote: "the collection of quadratic patches *forms a C0 continuous surface* …
+  *Across edges or vertices the tangents are not continuous*". Again **only C0**.
+- **Not usable for our heightfield by construction:** both are parametric 3D patches;
+  they **move xy** (inflate the silhouette). We have z=f(x,y) on a FIXED grid; originals
+  and constrained edges are immutable (originals-exact). Moving xy breaks the grid and
+  wall. Cannot be used as-is; valuable as a reference (normal-based) and honest
+  counter-example for the article.
 
-**Истинный C1 над heightfield (подходит):**
+**True C1 over heightfield (suitable):**
 
-- **Clough-Tocher (reduced HCT)** — §9.4: истинно C1 поперёк рёбер, z=f(x,y), оригиналы точны.
-- **Farin BB-cubic NN** (Farin 1990) — истинно C1, но NN «протекает» сквозь constrained-рёбра (§9.7).
-- **Gregory / Chiyokura–Kimura 1983** — G1-сшивка независимыми cross-boundary производными; для
-  heightfield+треугольников избыточна, но фиксирует механизм согласования касательных на шве.
+- **Clough-Tocher (reduced HCT)** — §9.4: truly C1 across edges, z=f(x,y), originals exact.
+- **Farin BB-cubic NN** (Farin 1990) — truly C1, but NN "leaks" through constrained edges (§9.7).
+- **Gregory / Chiyokura–Kimura 1983** — G1 stitching with independent cross-boundary derivatives;
+  overkill for heightfield+triangles but establishes the mechanism for tangent matching at seams.
 
-**Сохранение breakline (для любой C1-схемы):** ребро с пометкой crease (wall-флаг ИЛИ dihedral-
-порог — механизм 055) **исключается** из согласования cross-boundary производных: наклоны через
-него НЕ сшиваются, разрыв сохраняется (стена = vertical fault, бровка по контуру). Тот же crease-
-tagging, что в 055/057; sharp-feature по dihedral — стандарт (X3D creaseAngle; piecewise-smooth
-subdivision — Hoppe 1994, DeRose 1998 semi-sharp creases).
+**Breakline preservation (for any C1 scheme):** an edge marked as crease (wall-flag OR dihedral
+threshold — mechanism 055) is **excluded** from cross-boundary derivative matching: slopes across it
+are NOT stitched, the discontinuity is preserved (wall = vertical fault, contour break-edge). Same
+crease-tagging as in 055/057; sharp-feature by dihedral is standard (X3D creaseAngle;
+piecewise-smooth subdivision — Hoppe 1994, DeRose 1998 semi-sharp creases).
 
-**Вывод (выбор метода).** Единственный из обследованных, дающий ИСТИННЫЙ C1 на heightfield с
-неприкосновенным xy — **Clough-Tocher reduced-HCT** (C1-кандидат эксперимента, с bracket-кламп +
-счётчиком overshoot, §9.4/9.7). PN/Phong обследованы и отложены (только C0 + двигают xy).
+**Conclusion (method choice).** The only one surveyed that gives TRUE C1 on a heightfield with
+immutable xy — **Clough-Tocher reduced-HCT** (C1 experiment candidate, with bracket-clamp +
+overshoot counter, §9.4/9.7). PN/Phong were surveyed and deferred (C0 only + they move xy).
 
-**Источники (verified 2026-06-21):**
+**Sources (verified 2026-06-21):**
 
 - **Vlachos, A., Peters, J., Boyd, C. & Mitchell, J.L. (2001).** Curved PN Triangles. *Proc. 2001
-  Symp. Interactive 3D Graphics (I3D '01)*, 159–166. DOI:10.1145/364338.364387. (verified — текст
-  PDF, цитаты про tangent-continuity сверены вручную.)
+  Symp. Interactive 3D Graphics (I3D '01)*, 159–166. DOI:10.1145/364338.364387. (verified — PDF text,
+  tangent-continuity citations verified manually.)
 - **Boubekeur, T. & Alexa, M. (2008).** Phong Tessellation. *ACM TOG* 27(5), SIGGRAPH Asia 2008,
-  Art. 141. (venue + цитата про C0 verified по PDF; **точный DOI/номер статьи — сверить**.)
+  Art. 141. (venue + C0 citation verified from PDF; **exact DOI/article number — verify**.)
 - **Chiyokura, H. & Kimura, F. (1983).** Design of Solids with Free-Form Surfaces. *ACM SIGGRAPH
-  Computer Graphics* 17(3), 289–298. (G1 Gregory cross-boundary; abstract по вторичным источникам,
-  **первичный текст не читал — uncertain**.)
+  Computer Graphics* 17(3), 289–298. (G1 Gregory cross-boundary; abstract via secondary sources,
+  **primary text not read — uncertain**.)
 - **Hoppe, H. et al. (1994).** Piecewise Smooth Surface Reconstruction. *SIGGRAPH '94*. (sharp-edge
-  tagging — **первоисточник не верифицировал, ориентир**.)
+  tagging — **primary source not verified, reference only**.)
 
-### 9.9. Критерии гладкости и излома — КАК МЕРИТЬ ПРАВИЛЬНО (канон проекта)
+### 9.9. Smoothness and kink criteria — HOW TO MEASURE CORRECTLY (project canon)
 
-> Заведено после ошибки: метрика «двугранный угол **конечной разностью на 25%-в грани**» (057) дала
-> НЕВЕРНЫЙ вывод «наив глаже любого апскейла». У ИЗОГНУТОГО C1-патча она ловит кривизну (само
-> сглаживание) и пишет её в «излом» → штрафует C1 за пользу. Ниже — правильные критерии, проверены на
-> минимальном примере (квадрат 10 м, диагональ A-C=5 м, B-D=7 м, вертикальные нормали;
-> `tools/ct_square_demo.cpp`, P1 vs Clough-Tocher).
+> Established after an error: the metric "dihedral angle by **finite difference at 25% into the face**"
+> (057) produced the WRONG conclusion "naive is smoother than any upscaling". On a CURVED C1 patch it
+> captures curvature (the smoothing itself) and writes it as "kink" → penalises C1 for its benefit.
+> Below are the correct criteria, verified on a minimal example (10 m square, diagonal A-C=5 m,
+> B-D=7 m, vertical normals; `tools/ct_square_demo.cpp`, P1 vs Clough-Tocher).
 
-**Два РАЗНЫХ вопроса — два инструмента.**
+**Two DIFFERENT questions — two instruments.**
 
-**1. ИЗЛОМ (локально, на ребре) — двугранный угол между нормалями двух граней.**
-`θ_e = ∠(n(f1), n(f2))`, n — нормаль реконструированной поверхности у ребра. C0-фасеты: θ_e = угол
-между фасетами; **C1 ⟺ θ_e = 0**. Для ИЗОГНУТОЙ поверхности нормаль брать **аналитическим градиентом**
-в точке ребра (`cloughTocherGradAt`), НЕ конечной разностью на отступе. Пример: **P1 = 31.6°, CT = 0.0°**.
-Источник: Grinspun et al. (2003) «Discrete Shells» (bend angle); X3D/ISO `creaseAngle`.
+**1. KINK (locally, at edge) — dihedral angle between normals of two faces.**
+`θ_e = ∠(n(f1), n(f2))`, n — normal of the reconstructed surface at the edge. C0-facets: θ_e = angle
+between facets; **C1 ⟺ θ_e = 0**. For a CURVED surface, take the normal from the **analytic gradient**
+at the edge point (`cloughTocherGradAt`), NOT from a finite difference at an offset. Example: **P1 = 31.6°, CT = 0.0°**.
+Source: Grinspun et al. (2003) "Discrete Shells" (bend angle); X3D/ISO `creaseAngle`.
 
-**2. ГЛАДКОСТЬ (глобально) — изгибная энергия (thin-plate):**
-`E_bend = ∫(z_xx² + 2·z_xy² + z_yy²) dA` — интеграл квадрата кривизны (минимизируется thin-plate
-сплайнами). Пример: **P1 = 37.9, CT = 8.8** (карта: у P1 вся энергия на ребре, у CT размазана).
-- **Связь излом↔гладкость:** у кусочно-линейной P1 эта энергия ВСЯ на рёбрах, `= Σ_рёбер θ_e²·||e||`
-  (Grinspun). Для TIN «гладкость» и «излом» — одно и то же: энергия = сумма изломов².
-- У C0-поверхности `E_bend ∝ 1/h` (расходится при измельчении — импульс на изломе), у C1 — сходится:
-  формальный тест C0-vs-C1.
-Источники: Surface fairing (Wikipedia, verified-поиск); Kobbelt (2000) «Geometric fairing of irregular
-meshes», CAGD 18(4) (verified-поиск); Grinspun et al. (2003) «Discrete Shells», SCA (verified-поиск);
-Wardetzky et al. (2007) «Discrete Quadratic Curvature Energies» (verified-поиск); thin-plate — Duchon
-(1977). Формулы стандартные (учебник), полные тексты не транскрибировал.
+**2. SMOOTHNESS (globally) — bending energy (thin-plate):**
+`E_bend = ∫(z_xx² + 2·z_xy² + z_yy²) dA` — integral of squared curvature (minimised by thin-plate
+splines). Example: **P1 = 37.9, CT = 8.8** (map: P1 concentrates all energy at edges, CT spreads it).
+- **Kink↔smoothness relation:** for piecewise-linear P1 this energy is ALL at edges, `= Σ_edges θ_e²·||e||`
+  (Grinspun). For TIN "smoothness" and "kink" are the same thing: energy = sum of kinks².
+- For a C0 surface `E_bend ∝ 1/h` (diverges as mesh is refined — impulse at the kink), for C1 it
+  converges: formal C0-vs-C1 test.
+Sources: Surface fairing (Wikipedia, verified-search); Kobbelt (2000) "Geometric fairing of irregular
+meshes", CAGD 18(4) (verified-search); Grinspun et al. (2003) "Discrete Shells", SCA (verified-search);
+Wardetzky et al. (2007) "Discrete Quadratic Curvature Energies" (verified-search); thin-plate — Duchon
+(1977). Formulas are standard (textbook), full texts not transcribed.
 
-**НЕ годится (проверено на примере):**
-- **Дирихле / membrane `∫|∇z|²`** — мерит растяжение, не изгиб. P1 = 7.70 ≈ CT = 9.82 (даже ВЫШЕ у CT —
-  наклон не пропал). Не различает фасеты и гладь; «меньше = глаже» соврал бы, что P1 глаже. НЕ брать.
-- **Конечная разность на фикс. отступе** (ошибка 057) — у изогнутого патча мешает кривизну с изломом,
-  смещена в пользу плоского P1.
+**NOT suitable (verified on example):**
+- **Dirichlet / membrane `∫|∇z|²`** — measures stretching, not bending. P1 = 7.70 ≈ CT = 9.82 (even
+  HIGHER for CT — slope has not disappeared). Does not distinguish facets from smooth; "less = smoother"
+  would falsely claim P1 is smoother. DO NOT use.
+- **Finite difference at fixed offset** (error 057) — for a curved patch confuses curvature with kink,
+  biased toward flat P1.
 
-**КАНОН:** излом → двугранный угол нормалей (аналитический градиент); гладкость → изгибная энергия
-`∫Hessian²` (число + карта концентрации). Метрику само-теста 057 заменить на эти две.
+**CANON:** kink → dihedral angle between normals (analytic gradient); smoothness → bending energy
+`∫Hessian²` (scalar + concentration map). Replace the self-test 057 metric with these two.
 
 ---
 
-## 10. Контуринг (извлечение изобат) из TIN
+## 10. Contouring (isobath extraction) from TIN
 
-### 10.1. Определения
+### 10.1. Definitions
 
-- **Изобата (isobath/contour)** — линия постоянной глубины z=L; для TIN —
-  пересечение кусочно-линейной поверхности с горизонтальной плоскостью z=L.
-- **Per-face slicing** — сегмент изобаты внутри грани как пересечение её плоскости
-  с z=L (отрезок между двумя точками выхода на рёбрах).
-- **Точка выхода** — точка на ребре, где высота линейно достигает L;
+- **Isobath/contour** — line of constant depth z=L; on TIN — intersection of the
+  piecewise-linear surface with the horizontal plane z=L.
+- **Per-face slicing** — the isobath segment inside a face as the intersection of
+  its plane with z=L (line segment between two exit points on edges).
+- **Exit point** — point on an edge where elevation linearly reaches L;
   `t = (L-z_a)/(z_b-z_a)`.
-- **Классификация вершины** — `sign(z_i - L)` → below / above / on.
-- **Face-marching / contour tracing** — переход в соседнюю грань через twin
-  half-edge пересечённого ребра.
-- **Седловая неоднозначность** — проблема quad-ячеек; на треугольнике **не**
-  возникает (единственный линейный интерполянт).
-- **Break-line / грань-стена** — constrained ребро (quay wall); в плане может
-  иметь нулевую проекционную площадь (вертикаль), тогда контур идёт вдоль ребра.
-- **Seed set** — малое множество стартовых рёбер (по одному на компоненту;
+- **Vertex classification** — `sign(z_i - L)` → below / above / on.
+- **Face-marching / contour tracing** — transition to the adjacent face via the twin
+  half-edge of the crossed edge.
+- **Saddle ambiguity** — problem of quad cells; on a triangle it does **not**
+  arise (single linear interpolant).
+- **Break-line / wall face** — constrained edge (quay wall); in plan it can have
+  zero projected area (vertical), in which case the contour runs along the edge.
+- **Seed set** — small set of starting edges (one per component;
   van Kreveld et al. 1997).
-- **Classification degeneracy** — вырождение знака предиката (z вершины == L),
-  решается символическим возмущением, **не epsilon**.
+- **Classification degeneracy** — sign predicate degeneracy (vertex z == L),
+  resolved by symbolic perturbation, **not epsilon**.
 
-### 10.2. Формулы
+### 10.2. Formulas
 
-**Точка выхода (линейная интерполяция):**
+**Exit point (linear interpolation):**
 
 ```
 t = (L - z_a)/(z_b - z_a),  P = A + t·(B - A),  0 < t < 1
 ```
 
-Знаменатель `z_b - z_a != 0` гарантирован классификацией. **t — constructed
-координата** для рендера/геометрии; в leadline сам ЗНАКОВЫЙ предикат (above/below)
-точный целочисленный, а t как новая вершина допустима только строго внутри
-грани/на ребре, без построения точек пересечения рёбер.
+Denominator `z_b - z_a != 0` guaranteed by classification. **t is a constructed
+coordinate** for rendering/geometry; in leadline the SIGN predicate (above/below) is
+exact integer, and t as a new vertex is valid only strictly inside the face/on the
+edge, without constructing edge-edge intersection points.
 
-**Знаковая классификация (точный предикат):** `sign_i = sign(z_i - L) ∈ {-1,0,+1}`
-(целочисленно; z_i квантовано COMF/SOMF, L в той же сетке).
+**Sign classification (exact predicate):** `sign_i = sign(z_i - L) ∈ {-1,0,+1}`
+(integer; z_i quantised by COMF/SOMF, L on the same grid).
 
-**Конфигурация грани:** `crossEdge(e=(i,j)) ⇔ sign_i·sign_j < 0`. В невырожденной
-грани ровно 0 или 2 пересечённых ребра.
+**Face configuration:** `crossEdge(e=(i,j)) ⇔ sign_i·sign_j < 0`. In a
+non-degenerate face there are exactly 0 or 2 crossed edges.
 
-**План-площадь (детектор грани-стены):** `2·Area_xy = orient2d(A,B,C)`;
-`== 0 ⇒` нулевая проекционная площадь ⇒ грань вырождена в плане (вертикальная
-стена) → не slice-ить интерполяцией, контур наследуется вдоль ребра.
+**Plan-area (wall-face detector):** `2·Area_xy = orient2d(A,B,C)`;
+`== 0 ⇒` zero projected area ⇒ face is degenerate in plan (vertical wall) →
+do not slice by interpolation, contour is inherited along the edge.
 
-### 10.3. Алгоритм (TIN): per-face slicing + face-marching
+### 10.3. Algorithm (TIN): per-face slicing + face-marching
 
-**Per-face slicing одной грани:**
+**Per-face slicing of one face:**
 
-1. Классифицировать 3 вершины точным целочисленным сравнением.
-2. Все одного знака → изобата не проходит, выход.
-3. Найти 2 ребра с crossEdge.
-4. Точки выхода через t.
-5. Вернуть сегмент P1→P2 (с привязкой к half-edge входа/выхода).
-6. Ориентировать консистентно («глубже справа») по знаку orient2d/градиента.
+1. Classify 3 vertices by exact integer comparison.
+2. All same sign → isobath does not pass, exit.
+3. Find 2 edges with crossEdge.
+4. Exit points via t.
+5. Return segment P1→P2 (with binding to entry/exit half-edge).
+6. Orient consistently ("deeper to the right") by sign of orient2d/gradient.
 
-**Face-marching трассировка:**
+**Face-marching tracing:**
 
-1. Старт из пересечённого ребра (seed set или скан), отметить посещённым.
-2. Сегмент в текущей грани; конец на выходном ребре.
-3. Перейти через twin half-edge выходного ребра.
-4. Выходное ребро → входное; следующий сегмент.
-5. Пока не вернёмся к старту (замкнутый) или twin не граничный/null (открытый у
-   края).
-6. Помечать пройденные рёбра (visited-флаг), каждый контур обходить один раз.
-7. Если выходное ребро — break-line/стена с нулевой план-площадью: не
-   интерполировать через грань-стену, вести контур вдоль ребра стены, продолжить
-   на другой стороне.
+1. Start from a crossed edge (seed set or scan), mark visited.
+2. Segment in the current face; end at the exit edge.
+3. Cross the exit edge via twin half-edge.
+4. Exit edge becomes entry; next segment.
+5. Until returning to start (closed) or twin is boundary/null (open at boundary).
+6. Mark traversed edges (visited flag), trace each contour once.
+7. If exit edge is a break-line/wall with zero plan-area: do not interpolate through
+   the wall face, run contour along the wall edge, continue on the other side.
 
-Lookup-таблицы конфигураций **не нужны** (треугольник даёт единственный сегмент).
-Соседство — twin half-edge DCEL, не индексная арифметика сетки. Детерминированный
-порядок half-edge → byte-identical полилинии.
+Configuration lookup tables are **not needed** (triangle yields a unique segment).
+Adjacency — twin half-edge DCEL, not grid-index arithmetic. Deterministic half-edge
+order → byte-identical polylines.
 
-### 10.4. Алгоритм (TIN): вырождения через Simulation of Simplicity
+### 10.4. Algorithm (TIN): degeneracies via Simulation of Simplicity
 
-**Уровень через вершину (sign_i = 0):**
+**Level through a vertex (sign_i = 0):**
 
-1. Обнаружить z_i == L.
-2. Не строить точку и не делить на ноль: символическое возмущение
-   `L → L + ε·f(index)`, порядок по уникальному индексу вершины (lex-tiebreak).
-3. Вершина консистентно трактуется строго above либо below во ВСЕХ инцидентных
-   гранях одинаково.
-4. После возмущения снова 0 или 2 пересечённых ребра — обычная трассировка.
-5. **Не** вводить epsilon в координаты/высоты: возмущение символическое (правило
-   выбора знака), целые z не меняются.
+1. Detect z_i == L.
+2. Do not construct a point or divide by zero: symbolic perturbation
+   `L → L + ε·f(index)`, ordered by unique vertex index (lex-tiebreak).
+3. Vertex is consistently treated as strictly above or below in ALL incident faces
+   in the same way.
+4. After perturbation again 0 or 2 crossed edges — normal tracing.
+5. Do **not** introduce epsilon into coordinates/elevations: the perturbation is
+   symbolic (sign-selection rule), integer z values are unchanged.
 
-**Грань-стена (orient2d == 0):**
+**Wall face (orient2d == 0):**
 
-1. При входе вычислить orient2d проекций; == 0 → грань вырождена в плане.
-2. Не slice-ить (нет 2D-площади, риск деления на ноль в t).
-3. Ограниченное ребро с высотами z_top, z_bottom; если `z_bottom ≤ L ≤ z_top` —
-   изобата по стене.
-4. Сегмент вдоль проекции ограниченного ребра (не поперёк грани).
-5. Продолжить face-marching на «земляной» стороне через twin; на стороне стены
-   контуры разных уровней складываются в один план-след.
-6. Стена — barrier: трассировка не пересекает constrained ребро насквозь.
+1. On entry compute orient2d of projections; == 0 → face is degenerate in plan.
+2. Do not slice (no 2D area, risk of division by zero in t).
+3. Constrained edge with elevations z_top, z_bottom; if `z_bottom ≤ L ≤ z_top` —
+   isobath runs along the wall.
+4. Segment along the projection of the constrained edge (not across the face).
+5. Continue face-marching on the "ground" side via twin; on the wall side
+   contours at different levels share a single plan-trace.
+6. Wall is a barrier: tracing does not cross the constrained edge straight through.
 
-### 10.5. Публичные источники
+### 10.5. Public sources
 
 - **van Kreveld, M., van Oostrum, R., Bajaj, C., Pascucci, V. & Schikore, D.
   (1997).** Contour Trees and Small Seed Sets for Isosurface Traversal. *Proc.
   13th ACM SoCG*, 212–220. DOI:10.1145/262839.269238. (verified)
 - **Edelsbrunner, H. & Mücke, E.P. (1990).** Simulation of Simplicity… *ACM TOG*,
-  9(1), 66–104. DOI:10.1145/77635.77639. (verified — символическое возмущение, не
+  9(1), 66–104. DOI:10.1145/77635.77639. (verified — symbolic perturbation, not
   epsilon-tuning.)
 - **Lorensen, W.E. & Cline, H.E. (1987).** Marching Cubes… *ACM SIGGRAPH Computer
-  Graphics*, 21(4), 163–169. DOI:10.1145/37402.37422. (verified — концептуальный
-  прародитель; на 2-симплексе lookup и седловая неоднозначность не нужны.)
+  Graphics*, 21(4), 163–169. DOI:10.1145/37402.37422. (verified — conceptual
+  ancestor; on a 2-simplex lookup tables and saddle ambiguity are not needed.)
 - **de Berg, M., Cheong, O., van Kreveld, M. & Overmars, M. (2008).**
   Computational Geometry: Algorithms and Applications, 3rd ed. Springer (DCEL —
-  гл. 2). ISBN 978-3-540-77973-5; DOI:10.1007/978-3-540-77974-2. (verified)
+  ch. 2). ISBN 978-3-540-77973-5; DOI:10.1007/978-3-540-77974-2. (verified)
 - **van Kreveld, M. (1997).** Algorithms for Triangulated Terrains. *SOFSEM '97*,
   LNCS 1338, Springer, 19–36. DOI:10.1007/3-540-63774-5_95. (verified —
-  **единственный автор van Kreveld**, не «de Berg & van Kreveld».)
+  **sole author van Kreveld**, not "de Berg & van Kreveld".)
 - **Peucker, T.K., Fowler, R.J., Little, J.J. & Mark, D.M. (1978).** The
   Triangulated Irregular Network. *Proc. DTM Symposium*, American Society of
-  Photogrammetry, St. Louis, Missouri, 9–11 May 1978, ~516–540. (verified по
-  содержанию — контуринг как пересечение поверхности с последовательностью
-  горизонтальных плоскостей + per-face tracking. **Venue исправлен**: это DTM
-  Symposium / ASP, St. Louis, а не «Auto-Carto IV»; архивный PDF cartogis.org
-  нумерует его иначе.)
+  Photogrammetry, St. Louis, Missouri, 9–11 May 1978, ~516–540. (verified by
+  content — contouring as intersection of surface with a sequence of horizontal
+  planes + per-face tracking. **Venue corrected**: this is DTM Symposium / ASP,
+  St. Louis, not "Auto-Carto IV"; the cartogis.org archival PDF numbers it differently.)
 
-> **Стоп-флаг (clean-room):** **Heller, M. (1990)**, «Triangulation Algorithms
-> for Adaptive Terrain Modeling», *Proc. 4th Int. Symp. Spatial Data Handling*,
-> 163–174 — при верификации содержание (per-face извлечение контуров) **не
-> подтверждено** по первоисточнику. Тот же тезис подтверждён verified-источниками
-> (van Kreveld 1997 SOFSEM; Peucker 1978) — опираться на них; Heller либо
-> проверить по тексту, либо снять.
+> **Stop-flag (clean-room):** **Heller, M. (1990)**, "Triangulation Algorithms
+> for Adaptive Terrain Modeling", *Proc. 4th Int. Symp. Spatial Data Handling*,
+> 163–174 — during verification the content (per-face contour extraction) was **not
+> confirmed** from the primary source. The same claim is confirmed by verified sources
+> (van Kreveld 1997 SOFSEM; Peucker 1978) — rely on them; Heller should either be
+> checked against the text or removed.
 
-### 10.6. Clean-room заметка
+### 10.6. Clean-room note
 
-Все методы стандартные, давно опубликованные (Peucker 1978, Lorensen–Cline 1987,
-Edelsbrunner–Mücke 1990, van Kreveld 1997, учебник de Berg). Per-face slicing +
-линейная интерполяция точек выхода + трассировка по соседним граням —
-общеизвестная техника без признаков патентной монополии (базовый marching
-cubes/squares — academic prior art с 1980-х; патент GE на сам Marching Cubes
-истёк). Symbolic perturbation использовать строго по Edelsbrunner–Mücke, **не как
-epsilon-tuning** (запрещено в `CLAUDE.md`). Найденные в поиске патенты
-(US 7,216,003; 7,623,702; 11,675,939 про contour/watershed) **не читать и не
-использовать** — базовый алгоритм полностью покрыт академическими источниками.
-Правила ориентации, tie-break таблицы, формат seed-выборки — строго из цитат выше.
+All methods are standard, published long ago (Peucker 1978, Lorensen–Cline 1987,
+Edelsbrunner–Mücke 1990, van Kreveld 1997, de Berg textbook). Per-face slicing +
+linear exit-point interpolation + tracing over adjacent faces is a well-known
+technique with no signs of patent monopoly (basic marching cubes/squares — academic
+prior art since the 1980s; GE's Marching Cubes patent has expired). Use symbolic
+perturbation strictly per Edelsbrunner–Mücke, **not as epsilon-tuning** (prohibited
+in `CLAUDE.md`). Patents found in search (US 7,216,003; 7,623,702; 11,675,939
+about contour/watershed) — **do not read or use** — the basic algorithm is fully
+covered by academic sources. Orientation rules, tie-break tables, seed-selection
+format — strictly from the citations above.
 
-### 10.7. Подводные камни
+### 10.7. Pitfalls
 
-- Деление на ноль в t при z_a==z_b: возможно ТОЛЬКО при ошибочной пометке
-  пересечённого ребра; правильная классификация (строго разный знак) исключает.
-  **Не лечить epsilon.**
-- Уровень через вершину (sign=0): без SoS контур раздваивается/рвётся на стыке.
-  Единое символическое правило по индексу вершины, согласованное во всех
-  инцидентных гранях.
-- Грань-стена (orient2d==0): не slice-ить как обычную (вырожденный t); контур
-  вдоль ребра.
-- Седловая неоднозначность: на треугольниках НЕТ; quad-ячейки/растр вернут проблему
-  выбора диагонали (+ нарушение запрета растра).
-- Ориентация обхода: зафиксировать (глубже слева/справа) — детерминизм и
-  согласованность с geomorph-градиентом; правило из цитаты.
-- Двойной обход: visited-флаг на half-edge.
-- t как constructed: для рендера можно, но НЕ превращать точку выхода в новую
-  вершину TIN, если это создаёт построенную точку пересечения рёбер (v1: только
-  внутрь грани / на ребро).
-- Не путать знаковый предикат (точный целый) и геометрию точки (constructed):
-  «проходит/какие рёбра» — точно; только координата выхода — интерполяцией.
-- Открытые контуры у края: twin может быть граничным/null — корректно завершать,
-  не падать на null.
-- Уровень совпал с целой гранью (∇z=0, горизонтальна на L): degeneracy «грань
-  целиком на уровне» — разрешать тем же SoS.
+- Division by zero in t when z_a==z_b: possible ONLY from a wrongly marked crossed
+  edge; correct classification (strictly different sign) excludes this. **Do not fix
+  with epsilon.**
+- Level through a vertex (sign=0): without SoS the contour splits/tears at the join.
+  Single symbolic rule by vertex index, consistent across all incident faces.
+- Wall face (orient2d==0): do not slice as normal (degenerate t); contour along edge.
+- Saddle ambiguity: does NOT exist for triangles; quad cells/raster would reintroduce
+  the diagonal-choice problem (+ violates the raster ban).
+- Traversal orientation: fix it (deeper to left/right) — determinism and consistency
+  with geomorph gradient; rule from the citation.
+- Double traversal: visited flag on half-edge.
+- t as constructed: fine for rendering, but do NOT turn the exit point into a new TIN
+  vertex if that creates a constructed edge-edge intersection point (v1: only inside
+  face / onto edge).
+- Do not confuse sign predicate (exact integer) with point geometry (constructed):
+  "passes through / which edges" — exact; only the exit coordinate — by interpolation.
+- Open contours at boundary: twin may be boundary/null — terminate correctly, do not
+  crash on null.
+- Level coincides with an entire face (∇z=0, horizontal at L): degeneracy "whole face
+  at level" — resolve with the same SoS.
 
 ---
 
-## 11. Данные
+## 11. Data
 
-> Уточняет `docs/DATA_SOURCES.md`. **КОНСТИТУЦИОННО (BRIEF §, CLAUDE.md §2):**
-> вход чарта — ТОЛЬКО S-57 (DEPARE/DEPCNT/SOUNDG/coastline). Растровая батиметрия
-> (EMODnet/GEBCO/BlueTopo/BAG) — ТОЛЬКО held-out правда для валидации, НИКОГДА как
-> вход. AIS — только Стадия 5 (routing). Для единой заглавной фигуры держать ОДИН
-> регион (несовместимые географии не смешивать).
+> Supplements `docs/DATA_SOURCES.md`. **CONSTITUTIONAL (BRIEF §, CLAUDE.md §2):**
+> chart input — ONLY S-57 (DEPARE/DEPCNT/SOUNDG/coastline). Raster bathymetry
+> (EMODnet/GEBCO/BlueTopo/BAG) — ONLY held-out ground truth for validation, NEVER
+> as input. AIS — only Stage 5 (routing). For the main figure use ONE region
+> (incompatible geographies must not be mixed).
 
-### 11.1. Батиметрия (правда для валидации) + вход чарта
+### 11.1. Bathymetry (ground truth for validation) + chart input
 
-| Набор | Роль | Разрешение / формат | Лицензия | URL |
-|-------|------|---------------------|----------|-----|
-| **NOAA ENC (S-57)** | **вход чарта** (DEPARE/DEPCNT/SOUNDG/берег/стенка) | .000; координаты квантованы COMF/SOMF | US public domain | charts.noaa.gov/ENCs/ENCs.shtml; GDAL OGR S-57 драйвер |
-| **EMODnet Bathymetry DTM 2024** | held-out truth (Европа, фьорды) | **~1/16 угл.мин (~115 м)**; ESRI ASCII/XYZ/NetCDF-CF/GeoTIFF; WCS `emodnet__mean` | **license per-dataset (часто CC BY 4.0) — проверять metadata** | emodnet.ec.europa.eu/en/bathymetry; ows.emodnet-bathymetry.eu/wcs |
-| **EMODnet HR-DTM** | held-out truth (high-res композит) | 1/32…1/512 угл.мин (по data policy провайдера) | per-provider — проверять geonetwork-запись | emodnet-bathymetry.eu/data-products |
-| **GEBCO_2024** | глобальный фолбэк-truth | 15 угл.сек; NetCDF4-CF/GeoTIFF/ESRI ASCII | public domain | gebco.net; DOI:10.5285/1c44ce99-0a0d-5f4f-e063-7086abc0ea0f |
-| **NOAA BlueTopo (NBS)** | held-out truth US + **vertical uncertainty → confidence** | многослойный float GeoTIFF + RAT (elevation+uncertainty+quality+source) | US public domain | nauticalcharts.noaa.gov/data/bluetopo.html; AWS registry.opendata.aws/noaa-bathymetry |
-| **NOAA NCEI Multibeam / BAG / DEM** | held-out truth US (источники съёмок) | MBBDB / BAG / GeoTIFF DEM | US public domain | ncei.noaa.gov/maps/bathymetry; AWS S3 mirror |
+| Dataset | Role | Resolution / format | Licence | URL |
+|---------|------|---------------------|---------|-----|
+| **NOAA ENC (S-57)** | **chart input** (DEPARE/DEPCNT/SOUNDG/coastline/wall) | .000; coordinates quantised by COMF/SOMF | US public domain | charts.noaa.gov/ENCs/ENCs.shtml; GDAL OGR S-57 driver |
+| **EMODnet Bathymetry DTM 2024** | held-out truth (Europe, fjords) | **~1/16 arcmin (~115 m)**; ESRI ASCII/XYZ/NetCDF-CF/GeoTIFF; WCS `emodnet__mean` | **license per-dataset (often CC BY 4.0) — check metadata** | emodnet.ec.europa.eu/en/bathymetry; ows.emodnet-bathymetry.eu/wcs |
+| **EMODnet HR-DTM** | held-out truth (high-res composite) | 1/32…1/512 arcmin (per provider data policy) | per-provider — check geonetwork record | emodnet-bathymetry.eu/data-products |
+| **GEBCO_2024** | global fallback truth | 15 arcsec; NetCDF4-CF/GeoTIFF/ESRI ASCII | public domain | gebco.net; DOI:10.5285/1c44ce99-0a0d-5f4f-e063-7086abc0ea0f |
+| **NOAA BlueTopo (NBS)** | held-out truth US + **vertical uncertainty → confidence** | multi-layer float GeoTIFF + RAT (elevation+uncertainty+quality+source) | US public domain | nauticalcharts.noaa.gov/data/bluetopo.html; AWS registry.opendata.aws/noaa-bathymetry |
+| **NOAA NCEI Multibeam / BAG / DEM** | held-out truth US (survey sources) | MBBDB / BAG / GeoTIFF DEM | US public domain | ncei.noaa.gov/maps/bathymetry; AWS S3 mirror |
 
-> **Уточнение DATA_SOURCES.md (важно):** EMODnet — **не** public domain. Атрибуция
-> per-dataset; для многих продуктов CC BY 4.0 со строкой: «This data product was
-> created by EMODnet … owned by the EU and licensed under CC BY 4.0». Заменить
-> «свободно, требуется атрибуция» на точную per-dataset проверку метаданных.
-> EMODnet Quality Index / source reference — полезный вход для **confidence**, не
-> для глубины. BlueTopo per-node vertical uncertainty (RAT) — естественный
-> публичный источник для поля confidence.
+> **DATA_SOURCES.md note (important):** EMODnet is **not** public domain. Attribution
+> is per-dataset; many products carry CC BY 4.0 with the string: "This data product was
+> created by EMODnet … owned by the EU and licensed under CC BY 4.0". Replace
+> "free, attribution required" with an exact per-dataset metadata check.
+> EMODnet Quality Index / source reference — useful input for **confidence**, not
+> for depth. BlueTopo per-node vertical uncertainty (RAT) — a natural public source
+> for the confidence field.
 
-### 11.2. AIS (routing, Стадия 5)
+### 11.2. AIS (routing, Stage 5)
 
-| Источник | Формат / схема | Лицензия | URL |
-|----------|----------------|----------|-----|
-| **Marine Cadastre / NOAA OCM** | суточные `AIS_YYYY_MM_DD.zip` (CSV: MMSI, BaseDateTime, LAT, LON, SOG, COG, Heading, VesselName, IMO, CallSign, VesselType, Status, Length, Width, Draft, Cargo, TransceiverClass); с 2024 — GeoParquet | **открытые данные US Gov, без ограничений** (метку «CC0» уточнить по terms — см. ниже) | coast.noaa.gov/htdata/CMSP/AISDataHandler/2024/index.html; marinecadastre.gov/ais |
-| **Danish DMA** | CSV, исторические (PSI act no. 596) | бесплатно по PSI-акту | dma.dk/safety-at-sea/navigational-information/download-data; web.ais.dk/aisdata |
-| **Kystverket / BarentsWatch (Норвегия)** | API/потоки; без судов <15 м рыбол. и <45 м прогул. | NLOD | kystverket.no/.../access-to-ais-data; developer.barentswatch.no/docs/category/ais |
+| Source | Format / schema | Licence | URL |
+|--------|-----------------|---------|-----|
+| **Marine Cadastre / NOAA OCM** | daily `AIS_YYYY_MM_DD.zip` (CSV: MMSI, BaseDateTime, LAT, LON, SOG, COG, Heading, VesselName, IMO, CallSign, VesselType, Status, Length, Width, Draft, Cargo, TransceiverClass); from 2024 — GeoParquet | **US Gov open data, no restrictions** (the "CC0" label — confirm per terms, see below) | coast.noaa.gov/htdata/CMSP/AISDataHandler/2024/index.html; marinecadastre.gov/ais |
+| **Danish DMA** | CSV, historical (PSI act no. 596) | free under PSI act | dma.dk/safety-at-sea/navigational-information/download-data; web.ais.dk/aisdata |
+| **Kystverket / BarentsWatch (Norway)** | API/streams; excludes vessels <15 m fishing and <45 m recreational | NLOD | kystverket.no/.../access-to-ais-data; developer.barentswatch.no/docs/category/ais |
 
-> **Уточнение:** точная метка «CC0» для Marine Cadastre AIS при верификации **не**
-> подтверждена дословно (источники говорят «open / no restrictions / NOAA open
-> data»). Использовать формулировку «US Gov open data, без ограничений» либо
-> процитировать актуальный terms-текст, не утверждать «CC0» без сверки.
+> **Note:** the exact "CC0" label for Marine Cadastre AIS was **not** confirmed
+> verbatim during verification (sources say "open / no restrictions / NOAA open
+> data"). Use "US Gov open data, no restrictions" or cite the current terms text;
+> do not assert "CC0" without verification.
 
-### 11.3. Регионы для заглавной фигуры (узкий фарватер DEPARE 10–20 + сильный рельеф)
+### 11.3. Regions for the main figure (narrow fairway DEPARE 10–20 + strong relief)
 
-1. **Columbia River entrance (OR/WA, США)** — драгированный бар-канал (~2640 фт),
-   резкий контраст канал/банка/эбб-дельта. **Единый US public-domain стек:**
-   NCEI BAG/MBES + NOAA ENC (US5/US4) + Marine Cadastre AIS. **Рекомендуется как
-   primary** (один регион, одна география).
-2. **Дрёбак-зунд / внутренний Осло-фьорд (Норвегия)** — сужение ~500–700 м,
-   природно-рукотворный сил (Drøbak Sill ~19.5 м). EMODnet HR-DTM + норвежский AIS
-   (BarentsWatch/NLOD). Европейский фолбэк (смешанные лицензии CC BY 4.0 + NLOD).
+1. **Columbia River entrance (OR/WA, USA)** — dredged bar-channel (~2640 ft),
+   sharp channel/bank/ebb-delta contrast. **Unified US public-domain stack:**
+   NCEI BAG/MBES + NOAA ENC (US5/US4) + Marine Cadastre AIS. **Recommended as
+   primary** (one region, one geography).
+2. **Drøbak Sound / inner Oslofjord (Norway)** — narrows ~500–700 m,
+   natural-engineered sill (Drøbak Sill ~19.5 m). EMODnet HR-DTM + Norwegian AIS
+   (BarentsWatch/NLOD). European fallback (mixed licences CC BY 4.0 + NLOD).
 
-### 11.4. Публичные источники (данные)
+### 11.4. Public sources (data)
 
 - **IHO — S-57** Ed. 3.1 (Main + Appendix A Object Catalogue).
   iho.int/uploads/user/pubs/standards/s-57/31Main.pdf; …/31ApAch1.pdf. (verified —
@@ -1810,258 +1798,256 @@ epsilon-tuning** (запрещено в `CLAUDE.md`). Найденные в по
 - **GEBCO Compilation Group (2024).** GEBCO_2024 Grid.
   DOI:10.5285/1c44ce99-0a0d-5f4f-e063-7086abc0ea0f. (verified)
 - **NOAA Office of Coast Survey — BlueTopo / NBS; NCEI Viewer; AWS NOAA
-  Bathymetry.** (verified — GeoTIFF+RAT с per-cell vertical uncertainty; BAG/MBES —
-  upstream источники, не deliverable BlueTopo.)
+  Bathymetry.** (verified — GeoTIFF+RAT with per-cell vertical uncertainty; BAG/MBES —
+  upstream sources, not BlueTopo deliverables.)
 - **Marine Cadastre (BOEM/NOAA/USCG) — AIS Vessel Traffic.** (verified — CSV +
-  GeoParquet; метку лицензии уточнить.)
-- **Danish Maritime Authority — AIS (PSI act).** (verified — формат/PSI
-  подтверждены; «~3 ТБ» не подтверждено независимо.)
+  GeoParquet; confirm licence label.)
+- **Danish Maritime Authority — AIS (PSI act).** (verified — format/PSI confirmed;
+  "~3 TB" not independently verified.)
 - **Kystverket / BarentsWatch — Access to AIS data (NLOD).** (verified)
-- **EMODnet Bathymetry — DTM 2024 release; Terms of Use.** (см. 11.1; **как
-  заявлено в исходнике — отклонено**: разрешение ~1/16 угл.мин, не «1/32..1/512»;
-  лицензия per-dataset, не блок CC BY 4.0. После правки — валидный источник.)
+- **EMODnet Bathymetry — DTM 2024 release; Terms of Use.** (see 11.1; **as stated
+  in the original source — rejected**: resolution ~1/16 arcmin, not "1/32..1/512";
+  licence is per-dataset, not a blanket CC BY 4.0. After correction — valid source.)
 
-### 11.5. Clean-room заметка (данные)
+### 11.5. Clean-room note (data)
 
-Данные: EMODnet per-dataset (часто CC BY 4.0), GEBCO/NOAA/Marine Cadastre public
-domain, DMA PSI, BarentsWatch NLOD — все permissive, совместимы с портфельной
-целью при корректной атрибуции (для CC BY 4.0 и NLOD атрибуция **обязательна** —
-зафиксировать в `THIRD_PARTY.md`). Воспроизводимость: предпочесть прямые
-детерминированные URL (NOAA bulk по дате, AWS S3 для NOAA bathymetry, OGC WCS для
-EMODnet) + sha256 в манифесте; интерактивные download-app не зашивать в скрипт.
-Если домены скачивания заблокированы — генерировать аналитический seabed
-(канал + банка + склон + стенка причала) для офлайн-тестов (известная истина для
-unit-проверок slope/aspect/тальвегов/confidence).
+Data: EMODnet per-dataset (often CC BY 4.0), GEBCO/NOAA/Marine Cadastre public
+domain, DMA PSI, BarentsWatch NLOD — all permissive, compatible with the portfolio
+goal when correctly attributed (for CC BY 4.0 and NLOD attribution is **required** —
+record in `THIRD_PARTY.md`). Reproducibility: prefer direct deterministic URLs
+(NOAA bulk by date, AWS S3 for NOAA bathymetry, OGC WCS for EMODnet) + sha256 in
+manifest; do not hard-code interactive download apps in scripts.
+If download domains are blocked — generate an analytic seabed
+(channel + bank + slope + quay wall) for offline tests (known ground truth for
+unit checks of slope/aspect/thalwegs/confidence).
 
-### 11.6. Подводные камни (данные)
+### 11.6. Pitfalls (data)
 
-- EMODnet — **не** public domain (CC BY 4.0 per-dataset): занижение требования в
-  текущем DATA_SOURCES.md → исправить.
-- HR-DTM EMODnet — разная лицензия per-provider; проверять metadata конкретного
-  тайла.
-- Растровая батиметрия — **только** held-out truth, **никогда** вход. Вход — S-57.
-- Точные предикаты — для знаковых решений (CDT, сторона ребра стока), не для
-  геоморфометрии (она double).
-- AIS-треки шумны (дубли MMSI, скачки, стоянки SOG≈0, смена MMSI) → фильтрация ДО
-  оверлея (это preprocessing, не геометрическое ядро).
-- Несовместимые географии (EMODnet Европа + Marine Cadastre США) — один регион на
-  фигуру.
-- Воспроизводимость: прямые URL + sha256, не интерактивные апплеты.
+- EMODnet is **not** public domain (CC BY 4.0 per-dataset): the requirement is
+  understated in current DATA_SOURCES.md → fix it.
+- EMODnet HR-DTM — different licence per-provider; check metadata for each tile.
+- Raster bathymetry — **only** held-out truth, **never** input. Input is S-57.
+- Exact predicates — for sign decisions (CDT, flow edge side), not for geomorphometry
+  (which is double).
+- AIS tracks are noisy (duplicate MMSI, jumps, stops SOG≈0, MMSI changes) →
+  filter BEFORE overlay (preprocessing, not geometry core).
+- Incompatible geographies (EMODnet Europe + Marine Cadastre USA) — one region per
+  figure.
+- Reproducibility: direct URLs + sha256, not interactive applets.
 
 ---
 
-## 12. Сводная таблица: метод → публичный источник → стадия leadline
+## 12. Summary table: method → public source → leadline stage
 
-| Метод | Главный публичный источник | Стадия |
-|-------|----------------------------|--------|
-| Per-face slope/aspect (cross-product нормаль) | OneStopGIS; de Smith et al.; ITC (uncertain) | 4 |
-| Vertex-нормаль (площадь/угол/Max-1999) | Max 1999; Thürmer–Wüthrich 1998; Jin et al. 2005 | 4 |
-| Растровый slope (валидация) | Horn 1981; Zevenbergen–Thorne 1987 | валидация |
-| Profile/plan/tangential кривизна | Peckham 2011; Evans 1980; Krcho 1991 / Mitášová–Hofierka 1993 (tangential) | 4 |
-| Дискретные операторы (cot-Лапласиан, Gaussian) | Meyer et al. 2003; Pinkall–Polthier 1993 | 4 |
-| Principal curvatures + направления | Rusinkiewicz 2004 | 4 |
+| Method | Main public source | Stage |
+|--------|--------------------|-------|
+| Per-face slope/aspect (cross-product normal) | OneStopGIS; de Smith et al.; ITC (uncertain) | 4 |
+| Vertex normal (area/angle/Max-1999) | Max 1999; Thürmer–Wüthrich 1998; Jin et al. 2005 | 4 |
+| Raster slope (validation) | Horn 1981; Zevenbergen–Thorne 1987 | validation |
+| Profile/plan/tangential curvature | Peckham 2011; Evans 1980; Krcho 1991 / Mitášová–Hofierka 1993 (tangential) | 4 |
+| Discrete operators (cot-Laplacian, Gaussian) | Meyer et al. 2003; Pinkall–Polthier 1993 | 4 |
+| Principal curvatures + directions | Rusinkiewicz 2004 | 4 |
 | Ridge/valley (extremality) | Ohtake–Belyaev–Seidel 2004; Peucker–Douglas 1975 | 4 |
-| Per-face градиент (DDG) | Botsch et al. 2010; de Goes et al. 2013/2016 | 4 |
+| Per-face gradient (DDG) | Botsch et al. 2010; de Goes et al. 2013/2016 | 4 |
 | D8 / D-infinity | O'Callaghan–Mark 1984; Tarboton 1997 | 4 |
 | MFD | Quinn 1991; Freeman 1991; Holmgren 1994 | 4 |
-| Surface steepest-descent по TIN | Jones–Wright–Maidment 1990; Driemel et al. 2012; Yu–van Kreveld–Snoeyink 1996 | 4 / 5 |
-| Master recursion накопления (TIN) | Tarboton & Baker 2008; Mark 1988 | 4 |
-| Facet-Flow Network (SCA на TIN) | Rheinwalt et al. 2019 | 4 |
+| Surface steepest-descent on TIN | Jones–Wright–Maidment 1990; Driemel et al. 2012; Yu–van Kreveld–Snoeyink 1996 | 4 / 5 |
+| Accumulation master recursion (TIN) | Tarboton & Baker 2008; Mark 1988 | 4 |
+| Facet-Flow Network (SCA on TIN) | Rheinwalt et al. 2019 | 4 |
 | SCA = A/b | Moore, Grayson & Ladson 1991 | 4 |
 | Channel-initiation (A/b)·S² | Montgomery–Dietrich 1988, 1992 | 4 |
-| Constant-stream-drop порог | Tarboton, Bras & Rodriguez-Iturbe 1991 | 4 |
-| Тальвеги/гребни / surface networks | Cayley 1859; Maxwell 1870; Pfaltz 1976; Werner 1988; Moretti–Orlandini 2023 | 4 |
-| Гладкая трассировка (D8-LTD) | Orlandini et al. 2003; Orlandini–Moretti 2014 | 4 |
+| Constant-stream-drop threshold | Tarboton, Bras & Rodriguez-Iturbe 1991 | 4 |
+| Thalwegs/ridges / surface networks | Cayley 1859; Maxwell 1870; Pfaltz 1976; Werner 1988; Moretti–Orlandini 2023 | 4 |
+| Smooth tracing (D8-LTD) | Orlandini et al. 2003; Orlandini–Moretti 2014 | 4 |
 | Drainage enforcement (descending chain, tolerance) | Hutchinson 1989; Hutchinson, Xu & Stein 2011; ESRI Topo to Raster | 4 |
 | Carving / breaching | Soille et al. 2003; Lindsay 2016; Barnes et al. 2014 | 4 |
 | Flat handling | Garbrecht–Martz 1997; Zhang et al. 2018 | 4 |
 | TIN drainage-constrained routing | Zhang et al. 2018 | 4 |
-| Геометрическая анизотропия | Isaaks–Srivastava 1989; Goovaerts 1997 | 3 / 4 |
-| Steering / gradient-guided ядро | Takeda et al. 2007; Takeda 2010 | 3 / 4 |
-| LVA-кригинг (non-Euclidean) | Boisvert–Deutsch 2011; Boisvert, Manchuk & Deutsch 2009 | 3 / 4 |
-| P1 постоянный градиент | Nentchev §4.1.3; Guermond (uncertain) | 3 / 4 |
+| Geometric anisotropy | Isaaks–Srivastava 1989; Goovaerts 1997 | 3 / 4 |
+| Steering / gradient-guided kernel | Takeda et al. 2007; Takeda 2010 | 3 / 4 |
+| LVA kriging (non-Euclidean) | Boisvert–Deutsch 2011; Boisvert, Manchuk & Deutsch 2009 | 3 / 4 |
+| P1 constant gradient | Nentchev §4.1.3; Guermond (uncertain) | 3 / 4 |
 | Kriging variance (confidence) | Cressie 1993; Goovaerts 1997; Coastal Wiki | 3 / 4 |
 | Interpolation variance (data-dependent) | Yamamoto 2000 | 3 / 4 |
 | Cross-validation error-distance (TIN confidence) | Etherington 2020 | 3 / 4 |
-| Драйверы неопределённости батиметрии | Amante & Eakins 2016 | 3 / 4 |
-| Per-cell uncertainty (domain-язык) | Calder & Mayer 2003 (CUBE) | 3 / 4 |
-| Линейная барицентрика (Стадия-3 reference) | Möbius (фундаментально); Farin 2002 | 3 |
+| Bathymetry uncertainty drivers | Amante & Eakins 2016 | 3 / 4 |
+| Per-cell uncertainty (domain language) | Calder & Mayer 2003 (CUBE) | 3 / 4 |
+| Linear barycentric (Stage-3 reference) | Möbius (fundamental); Farin 2002 | 3 |
 | Clough-Tocher C1 | Clough–Tocher 1965; Farin 2002 | 3 / 4 |
-| Natural neighbor (Sibson) | Sibson 1980, 1981; Farin 1990 (C1) | 3 (с оговорками) |
-| Per-face slicing + face-marching контуринг | Peucker et al. 1978; van Kreveld 1997; de Berg et al. 2008 | 3 |
-| Marching cubes (прародитель) | Lorensen–Cline 1987 | 3 |
-| Simulation of Simplicity (вырождения) | Edelsbrunner–Mücke 1990 | 3 (контуринг) |
-| Точные предикаты orient2d/inCircle | Shewchuk 1997 | все (топология) |
-| Вход чарта (S-57) | IHO S-57 Ed. 3.1 | ingest |
-| Held-out batimetry | GEBCO 2024; EMODnet; NOAA BlueTopo/NCEI | валидация |
+| Natural neighbor (Sibson) | Sibson 1980, 1981; Farin 1990 (C1) | 3 (with caveats) |
+| Per-face slicing + face-marching contouring | Peucker et al. 1978; van Kreveld 1997; de Berg et al. 2008 | 3 |
+| Marching cubes (ancestor) | Lorensen–Cline 1987 | 3 |
+| Simulation of Simplicity (degeneracies) | Edelsbrunner–Mücke 1990 | 3 (contouring) |
+| Exact predicates orient2d/inCircle | Shewchuk 1997 | all (topology) |
+| Chart input (S-57) | IHO S-57 Ed. 3.1 | ingest |
+| Held-out bathymetry | GEBCO 2024; EMODnet; NOAA BlueTopo/NCEI | validation |
 | AIS (routing) | Marine Cadastre; DMA; Kystverket/BarentsWatch | 5 |
-| Коррекция плоских треугольников (flat-triangle) | Ware 1998; Edelsbrunner–Mücke 1990 | 3 / 4 |
-| Замкнутый контур → банка/яма (geomorphometric extremum) | Wood 1996; USGS topo symbols | 4 |
-| Coons patch (трансфинитный интерполянт) | Coons 1967; Farin 2002; PLOS One 2020 (треуг.) | 4 (гипотеза) |
-| Сглаживание контуров (пост-v1) | axial splines IJGIS 2023 | §8.3 / пост-v1 |
+| Flat-triangle correction | Ware 1998; Edelsbrunner–Mücke 1990 | 3 / 4 |
+| Closed contour → bank/pit (geomorphometric extremum) | Wood 1996; USGS topo symbols | 4 |
+| Coons patch (transfinite interpolant) | Coons 1967; Farin 2002; PLOS One 2020 (triangular) | 4 (hypothesis) |
+| Contour smoothing (post-v1) | axial splines IJGIS 2023 | §8.3 / post-v1 |
 
 ---
 
-## 13. Открытые вопросы / стоп-флаги (clean-room) — свод
+## 13. Open questions / stop-flags (clean-room) — summary
 
-Места, где источник отклонён, не подтверждён verbatim, или конкретный под-шаг без
-публичной цитаты. Перед реализацией соответствующего шага — найти источник или
-согласовать с автором, **не выдумывать**:
+Places where a source was rejected, not confirmed verbatim, or where a specific sub-step lacks
+a public citation. Before implementing the corresponding step — find a source or
+agree with the author; **do not invent**:
 
-1. **FFN multi-edge SCA split (раздел 5):** точные веса разбиения между несколькими
-   downslope-рёбрами за пейволлом; либо достать полный Rheinwalt 2019, либо
-   спроектировать из первых принципов и цитировать конструкцию.
-2. **Tangential curvature (раздел 3/6):** не приписывать ZT 1987; источник —
+1. **FFN multi-edge SCA split (section 5):** exact split weights among multiple
+   downslope edges are behind a paywall; either obtain the full Rheinwalt 2019 or
+   design from first principles and cite the construction.
+2. **Tangential curvature (section 3/6):** do not attribute to ZT 1987; source is
    Krcho 1991 / Mitášová–Hofierka 1993.
-3. **C1 natural-neighbor (раздел 9):** запись «Bobach, Farin, Hansford, Umlauf»
-   отклонена; использовать Sibson 1981 (C1-интерполянт), Farin 1990 (BB-cubic),
+3. **C1 natural-neighbor (section 9):** entry «Bobach, Farin, Hansford, Umlauf»
+   rejected; use Sibson 1981 (C1 interpolant), Farin 1990 (BB-cubic),
    Hiyoshi–Sugihara 2004 (C2).
-4. **Per-face градиент DDG (раздел 3):** «Crane et al. 2016» отклонён; использовать
+4. **Per-face gradient DDG (section 3):** «Crane et al. 2016» rejected; use
    de Goes et al. 2013/2016, Crane 2019.
-5. **Heller 1990 (раздел 10):** содержание не подтверждено по первоисточнику;
-   опираться на van Kreveld 1997 / Peucker 1978.
-6. **Moretti–Orlandini 2023 (раздел 6):** термины «LANDMARK», «average rejunction
-   length» и точное определение тальвега не подтверждены verbatim (paywall);
-   сверить по open-access PDF.
-7. **Hormann 1969 (раздел 6):** нем. оригинал без доступного текста (uncertain).
-8. **Функция `a(c)` смешивания изо↔анизо (раздел 7):** конкретная форма без
-   источника → калибровать/цитировать.
-9. **Эвристика confidence `C(v)` (раздел 8):** exp-decay композиция d/ρ/κ —
-   инженерная, не опубликованный метод; калибровать по held-out DTM.
-10. **EMODnet лицензия/разрешение (раздел 11):** per-dataset, ~1/16 угл.мин —
-    проверять metadata; обновить DATA_SOURCES.md.
-11. **Marine Cadastre AIS «CC0» (раздел 11):** метка не подтверждена verbatim;
-    использовать «US Gov open data».
-12. **Steering kernels патенты (раздел 7):** не копировать продуктовый код
-    Milanfar/Takeda; реализовывать из IEEE TIP 2007; коммерческое использование —
-    с юристом.
-13. **CGAL / TauDEM / RichDEM / SAGA код:** GPL — **не открывать и не копировать**;
-    только опубликованные формулы.
-14. **Построение точек выхода / пересечения (разделы 4, 9, 10):** конструирование
-    новых точек на рёбрах/пересечениях выходит за рамки v1 (BRIEF §8) — STOP и
-    согласование.
-15. **Contour-artefacts via constrained edges (раздел 14.1):** смежная работа
-    *Computers & Geosciences* (2009) — автор/DOI не сверены verbatim; подтвердить
-    перед опорой. Основной метод flat-triangle — Ware 1998 (сверен).
-16. **Triangular Coons (раздел 14.3):** операторы Side-Vertex/Side-Side из PLOS One
-    2020 — сверить формулу по тексту перед реализацией. Критерий «где патч безопасен»
-    (качество грани) — собственный публичный (min-angle / aspect ratio); без источника
-    не выдавать за опубликованный метод, калибровать по held-out DTM.
-17. **Сглаживание контуров (раздел 14.4):** пост-v1 (BRIEF §8.3 «hydrographer's
-    look») — НЕ начинать в v1; источник зафиксирован про запас.
+5. **Heller 1990 (section 10):** content not confirmed from the primary source;
+   rely on van Kreveld 1997 / Peucker 1978.
+6. **Moretti–Orlandini 2023 (section 6):** terms «LANDMARK», «average rejunction
+   length» and the exact thalweg definition not confirmed verbatim (paywall);
+   verify against the open-access PDF.
+7. **Hormann 1969 (section 6):** German original without accessible text (uncertain).
+8. **Blending function `a(c)` iso↔aniso (section 7):** specific form has no
+   source → calibrate/cite.
+9. **Confidence heuristic `C(v)` (section 8):** exp-decay composition d/ρ/κ —
+   engineering heuristic, not a published method; calibrate against held-out DTM.
+10. **EMODnet license/resolution (section 11):** per-dataset, ~1/16 arcmin —
+    check metadata; update DATA_SOURCES.md.
+11. **Marine Cadastre AIS «CC0» (section 11):** label not confirmed verbatim;
+    use «US Gov open data».
+12. **Steering kernel patents (section 7):** do not copy production code from
+    Milanfar/Takeda; implement from IEEE TIP 2007; commercial use — consult a lawyer.
+13. **CGAL / TauDEM / RichDEM / SAGA code:** GPL — **do not open or copy**;
+    published formulas only.
+14. **Constructing exit / intersection points (sections 4, 9, 10):** constructing
+    new points on edges/intersections is out of scope for v1 (BRIEF §8) — STOP and
+    agree.
+15. **Contour-artefacts via constrained edges (section 14.1):** adjacent work in
+    *Computers & Geosciences* (2009) — author/DOI not confirmed verbatim; verify
+    before relying on it. Primary flat-triangle method is Ware 1998 (verified).
+16. **Triangular Coons (section 14.3):** Side-Vertex/Side-Side operators from PLOS One
+    2020 — verify the formula against the text before implementing. «Where the patch is safe»
+    criterion (face quality) is own public heuristic (min-angle / aspect ratio); without a source
+    do not present it as a published method; calibrate against held-out DTM.
+17. **Contour smoothing (section 14.4):** post-v1 (BRIEF §8.3 «hydrographer's
+    look») — do NOT start in v1; source recorded here for future reference.
 
 ---
 
-## 14. Картографические пост-операции над TIN и контурами (flat-triangle, замкнутый контур, сглаживание, Coons)
+## 14. Cartographic post-operations on TIN and contours (flat-triangle, closed contour, smoothing, Coons)
 
-Группа давно опубликованных картографических / геоморфометрических приёмов. Каждый —
-публично задокументированная проблема + публичный метод + цитата. Где у метода нет
-верифицированного публичного источника на конкретный под-шаг (порог, критерий качества) —
-он помечен стоп-флагом (§13) и калибруется как собственное инженерное решение, а не берётся
-готовым.
+A group of long-published cartographic / geomorphometric techniques. Each is a
+publicly documented problem + public method + citation. Where a method has no
+verified public source for a specific sub-step (threshold, quality criterion) —
+it is marked with a stop-flag (§13) and calibrated as an engineering heuristic, not taken
+as ready-made.
 
-### 14.1. Коррекция «плоских треугольников» (flat triangles)
+### 14.1. Flat-triangle correction
 
-**Проблема.** Треугольник с тремя вершинами на одном уровне (один контур / равный z) —
-«плоский». Через него нельзя провести сечение (нет пересечения плоскости грани с
-горизонталью — вырождение, тот же класс, что wall-face с нулевой плановой площадью, §10.4).
-Порождает ложные «террасы»/плато на поверхности и тупики стока.
+**Problem.** A triangle with all three vertices at the same elevation (one contour / equal z) is
+«flat». No cross-section can be drawn through it (no intersection of the face plane with
+a horizontal — a degeneracy, the same class as a wall-face with zero plan area, §10.4).
+Produces false «terraces»/plateaux on the surface and dead-end flow paths.
 
-**Метод (Ware 1998).** Детектировать плоские грани; устранять **edge-swap'ом** общей
-диагонали пары граней так, чтобы результат вводил вершину другого уровня. Где swap не
-помогает (замкнутый плоский «карман») — кандидат на вставку вершины (§9 / задача 040).
+**Method (Ware 1998).** Detect flat faces; eliminate by **edge-swap** of the shared
+diagonal of a face pair so that the result introduces a vertex at a different elevation. Where swap does not
+help (a closed flat «pocket») — candidate for vertex insertion (§9 / task 040).
 
-**TIN-реализация в leadline.** Машинерия уже есть: точный `inCircle` (Делоне-swap) +
-ветка вырожденных граней (§10.4). `flat` = три целочисленных z равны (точное сравнение, не
-epsilon). Swap легален только если НЕ на constrained-ребре, НЕ через wall (барьер смежности
-DCEL), оригиналы immutable, bracket держится.
+**TIN implementation in leadline.** Machinery already exists: exact `inCircle` (Delaunay-swap) +
+degenerate-face branch (§10.4). `flat` = three integer z values are equal (exact comparison, not
+epsilon). Swap is legal only if NOT on a constrained edge, NOT through a wall (DCEL adjacency
+barrier); originals immutable; bracket holds.
 
-**Источники.**
+**Sources.**
 - Ware, J.M. (1998). A procedure for automatically correcting invalid flat triangles
   occurring in triangulated contour data. *Computers & Geosciences* 24(2):141–150.
-  DOI:10.1016/S0098-3004(97)00088-5. (verified — название/журнал/том/страницы)
-- (смежное) Eliminating contour line artefacts by using constrained edges.
+  DOI:10.1016/S0098-3004(97)00088-5. (verified — title/journal/volume/pages)
+- (adjacent) Eliminating contour line artefacts by using constrained edges.
   *Computers & Geosciences* (2009). https://www.sciencedirect.com/science/article/abs/pii/S0098300409001587
-  (**автор/DOI — сверить**, стоп-флаг §13.15)
-- §10.4 (Edelsbrunner–Mücke 1990, Simulation of Simplicity) — дисциплина вырождений.
+  (**author/DOI — verify**, stop-flag §13.15)
+- §10.4 (Edelsbrunner–Mücke 1990, Simulation of Simplicity) — degeneracy discipline.
 
-**Clean-room / подводные камни.** Метод публичный, с DOI (Ware 1998). Порог равенства z —
-целочисленный (z на сетке), не epsilon. Swap не рвёт стену и constrained-ребро. TIN-only:
-всё по DCEL/half-edge.
+**Clean-room / pitfalls.** Method is public, with DOI (Ware 1998). z-equality threshold —
+integer (z on grid), not epsilon. Swap does not break a wall or constrained edge. TIN-only:
+everything via DCEL/half-edge.
 
-### 14.2. Детект банок/ям по замкнутому контуру (геоморфометрический экстремум)
+### 14.2. Bank/pit detection via closed contour (geomorphometric extremum)
 
-**Факт (картография/геоморфометрия).** Замкнутый контур (или огибающий точку) маркирует
-локальный экстремум: без бергштрихов — поднятие (банка/вершина), с бергштрихами внутрь —
-впадина (яма). Точечные элементы рельефа (peak/pit/pass/channel/ridge/planar)
-классифицируются по локальной форме поверхности (Wood 1996) — признак, **независимый** от
-знаковой кривизны.
+**Fact (cartography/geomorphometry).** A closed contour (or one enclosing a point) marks
+a local extremum: without hachures — rise (bank/summit); with inward hachures —
+depression (pit). Point terrain features (peak/pit/pass/channel/ridge/planar)
+are classified by local surface form (Wood 1996) — a signal **independent** of
+signed curvature.
 
-**TIN-реализация.** Два подтверждающих друг друга признака: (1) знаковая `planCurvatureAt`
-(kc>0 банка / kc<0 яма, §3) — уже есть; (2) топология изобат: замкнутая петля + знак
-охватываемых соундингов относительно уровня кольца. Согласны → принять; расходятся → не
-трогать. Амплитуда подъёма/прогиба — **только из соундингов внутри петли** (измерение);
-нет соундингов → геометрический фолбэк с низким confidence или наив. Bracket-кламп,
+**TIN implementation.** Two mutually confirming signals: (1) signed `planCurvatureAt`
+(kc>0 bank / kc<0 pit, §3) — already present; (2) isobath topology: closed loop + sign
+of enclosed soundings relative to the ring level. Agreement → accept; disagreement → leave
+unchanged. Rise/depression amplitude — **from soundings inside the loop only** (measurement);
+no soundings → geometric fallback with low confidence or naive. Bracket-clamp,
 originals-exact.
 
-**Источники.**
+**Sources.**
 - Wood, J. (1996). The Geomorphological Characterisation of Digital Elevation Models. PhD
-  thesis, Univ. of Leicester. (verified — классификация peak/pit/pass/channel/ridge/planar
-  по локальной квадрике; open access)
-- USGS Topographic Map Symbols — правило замкнутого контура и depression hachures.
-  (verified — учебная картография)
-- §3 (знаковая кривизна, Peckham 2011) — второй независимый признак.
+  thesis, Univ. of Leicester. (verified — peak/pit/pass/channel/ridge/planar classification
+  by local quadric; open access)
+- USGS Topographic Map Symbols — closed-contour rule and depression hachures.
+  (verified — standard cartography)
+- §3 (signed curvature, Peckham 2011) — second independent signal.
 
-**Clean-room / подводные камни.** Детекция экстремума — публичная (Wood 1996 + правило
-замкнутого контура / depression hachures). Узкие треугольники у подножия банки лечит 14.1
-(flat/swap). Амплитуда — измерение по соундингам, не выдумка; нет соундингов → низкий
-confidence / наив.
+**Clean-room / pitfalls.** Extremum detection is public (Wood 1996 + closed-contour /
+depression hachures rule). Narrow triangles at a bank foot are handled by 14.1
+(flat/swap). Amplitude — measured from soundings, not invented; no soundings → low
+confidence / naive.
 
-### 14.3. Coons patch как интерполянт на гранях (гипотеза против P1)
+### 14.3. Coons patch as face interpolant (hypothesis vs P1)
 
-**Метод.** Bilinearly-blended / transfinite Coons patch: поверхность по четырём граничным
-кривым через булеву сумму (Coons 1967; Farin 2002, §9.5). **Интерполирующий** по границе
-(не размывает её) — отличие от аппроксимирующих kernel-mean/MLS, которым наив выиграл
+**Method.** Bilinearly-blended / transfinite Coons patch: surface over four boundary
+curves via Boolean sum (Coons 1967; Farin 2002, §9.5). **Interpolating** at the boundary
+(does not blur it) — unlike approximating kernel-mean/MLS, which naive beat
 (DECISIONS 2026-06-20).
 
-**Статус — ОТКРЫТАЯ ГИПОТЕЗА, не данность.** P1 на Делоне-TIN почти оптимален. Coons —
-другой класс (трансфинитный, интерполирующий), поэтому достоин **отдельного контролируемого
-теста** против P1, но без обещаний. Любой исход — результат.
+**Status — OPEN HYPOTHESIS, not a given.** P1 on Delaunay-TIN is near-optimal. Coons is
+a different class (transfinite, interpolating), so it deserves **a separate controlled
+test** against P1, but without promises. Either outcome is a result.
 
-**Triangle vs quad (загвоздка).** Классический Coons требует 4-сторонний патч; у нас
-триангуляция. Два пути: (а) треугольный Coons (Side-Vertex/Side-Side операторы, PLOS One
-2020); (б) собрать quad из пары смежных граней. Соседние патчи обязаны согласовываться на
-общем шве (C0/C1), иначе виден излом — см. §3 (непрерывность) и задачу 055.
+**Triangle vs quad (the snag).** Classical Coons requires a 4-sided patch; we have
+triangulation. Two paths: (a) triangular Coons (Side-Vertex/Side-Side operators, PLOS One
+2020); (b) assemble a quad from a pair of adjacent faces. Adjacent patches must agree on
+the shared seam (C0/C1), otherwise a crease is visible — see §3 (continuity) and task 055.
 
-**Источники.**
+**Sources.**
 - Coons, S.A. (1967). Surfaces for Computer-Aided Design of Space Forms. MIT Project MAC,
-  MAC-TR-41. (verified — первоисточник)
-- Farin, G. (2002). Curves and Surfaces for CAGD, 5th ed. Morgan Kaufmann. (verified — уже
-  в §9; bilinearly-blended Coons)
+  MAC-TR-41. (verified — primary source)
+- Farin, G. (2002). Curves and Surfaces for CAGD, 5th ed. Morgan Kaufmann. (verified — already
+  in §9; bilinearly-blended Coons)
 - C1 triangular Coons surface construction … Side-Side/Side-Vertex operators. *PLOS One*
-  (2020). DOI:10.1371/journal.pone.0231617. (verified — CC-BY, открытый; треугольный вариант)
+  (2020). DOI:10.1371/journal.pone.0231617. (verified — CC-BY, open access; triangular variant)
 
-**Clean-room / подводные камни.** Coons — public-domain классика CAGD, патентно чист;
-реализовать по формуле. Критерий «где патч безопасен» — собственный публичный (min-angle /
-aspect ratio качества грани), без источника не выдавать за метод (стоп-флаг §13.16). Bracket,
-originals-exact, на линейных данных Coons == P1.
+**Clean-room / pitfalls.** Coons is public-domain CAGD classic, patent-clean;
+implement from the formula. «Where the patch is safe» criterion — own public heuristic (min-angle /
+aspect ratio); without a source do not present as a published method (stop-flag §13.16). Bracket,
+originals-exact; on linear data Coons == P1.
 
-### 14.4. Сглаживание контуров / «нет острых углов» — ОТЛОЖЕНО (BRIEF §8.3)
+### 14.4. Contour smoothing / «no sharp corners» — DEFERRED (BRIEF §8.3)
 
-**Факт.** Природный рельеф не даёт острых углов; угловатость изобат — артефакт
-дискретизации/линейной интерполяции. Лечится сплайн-сглаживанием/генерализацией контуров
-(B-сплайны для изобат — классика).
+**Fact.** Natural terrain does not produce sharp corners; angularity in isobaths is an artefact
+of discretisation/linear interpolation. Cured by spline smoothing/contour generalisation
+(B-splines for isobaths — classic technique).
 
-**Статус — ПОСТ-v1.** «Hydrographer's look», вынесенный из scope v1 (BRIEF §8.3, CLAUDE.md).
-Источник зафиксирован здесь, чтобы при выходе за v1 метод уже лежал; задача 044 заведена
-**припаркованной**.
+**Status — POST-v1.** «Hydrographer's look», explicitly out of v1 scope (BRIEF §8.3, CLAUDE.md).
+Source recorded here so the method is already available when v1 is exceeded; task 044 is
+**parked**.
 
-**Источники.**
+**Sources.**
 - Simplification of contour lines, based on axial splines, with high-quality results.
   *Int. J. Geographical Information Science* (2023). DOI:10.1080/13658816.2023.2193969. (verified)
-- (классика) B-сплайн-моделирование изобат / cartographic generalization;
-  locally-adjusted curve approximation (JOSIS) — обзорно.
+- (classic) B-spline modelling of isobaths / cartographic generalisation;
+  locally-adjusted curve approximation (JOSIS) — overview.
 
-**Clean-room / подводные камни.** Сглаживаем **только выходные** синтетические изобаты;
-исходные вершины immutable, bracket держится (сглаженная 12-м линия не покидает [10,15]).
-Чрезмерное сглаживание убивает узкие русла/гребни — баланс, поэтому косметика и пост-v1.
+**Clean-room / pitfalls.** Smooth **only the output** synthetic isobaths;
+source vertices immutable; bracket holds (a smoothed 12-m line does not leave [10,15]).
+Excessive smoothing destroys narrow channels/ridges — balance required, hence cosmetic and post-v1.

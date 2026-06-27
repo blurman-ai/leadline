@@ -1,147 +1,145 @@
-# 054 — Прижать изобаты к стенкам: z-дубль у wall-рёбер (глубина держится до стены)
+# 054 — Pin isobaths to walls: z-double at wall-edges (depth holds to wall)
 
-## Отложено в future (2026-06-24) — почему
+## Deferred to future (2026-06-24) — why
 
-**Node-based версия РЕАЛИЗОВАНА и работает.** z-дубль «две глубины на УЗЛЕ» сделан в
+**Node-based version IMPLEMENTED and works.** z-double "two depths at NODE" is done in
 [wall_zdouble.cpp](../../src/geomorph/wall_zdouble.h) (`WallField`/`wallBaryDepth`/
-`resolveWallNodeDepth`); это единственный регион, где геоморф бьёт наив (+4.8 % на стене, 096).
-Но в `completed` не переносим — задача меняет СМЫСЛ (см. ниже), а node-based остаётся как есть.
+`resolveWallNodeDepth`); this is the only region where geomorph beats naive (+4.8% at wall, 096).
+But not moved to `completed` — task changes the MEANING (see below), and node-based remains as is.
 
-**Почему отложено, а не закрыто.** node-based выбор (две глубины на УЗЛЕ) делает разрыв резким
-только В УЗЛАХ → чтобы ступенька не размазывалась по большим граням, стену дробят на плотные
-коллинеарные узлы (`buildWall`, шаг 20 м). Это и есть «веер» тонких граней на стенке —
-зафиксировано аудитом апскейла: [gates/098_upscale_audit_GALLERY.md] + JOURNEY 2026-06-24
-(19 узлов точно на линии, ~117 вершин в полосе |x−770|<30).
+**Why deferred, not closed.** node-based choice (two depths at NODE) makes the break sharp
+only AT NODES → to keep the step from being smeared over large faces, the wall is split into dense
+collinear nodes (`buildWall`, 20 m spacing). This is the "fan" of thin faces on the wall —
+fixed by upscale audit: [gates/098_upscale_audit_GALLERY.md] + JOURNEY 2026-06-24
+(19 nodes exactly on line, ~117 vertices in band |x−770|<30).
 
-**Правильное представление (future-scope, edge-based).** Реальную причальную стенку рисуют
-ОДНИМ отрезком борт-в-борт. z-дубль перенести с узла на **half-edge** constrained-ребра (water-
-half-edge несёт глубокую z, back-half-edge — мелкую) вдоль ВСЕГО ребра → разрыв точен на любой
-длине, дробление узлов не нужно. Скоуп при переоткрытии: `buildWall` → 1 отрезок; z-дубль с узла
-на half-edge; точные целые предикаты НЕ трогать (z-дубль — float-атрибут).
+**Correct representation (future-scope, edge-based).** A real quay wall is drawn with
+ONE segment end-to-end. Move z-double from node to **half-edge** of constrained-edge (water-
+half-edge carries deep z, back-half-edge — shallow) along the ENTIRE edge → break is exact at any
+length, node subdivision not needed. Scope at reopening: `buildWall` → 1 segment; z-double from node
+to half-edge; exact integer predicates NOT touched (z-double — float attribute).
 
-**Почему future, а не сейчас.** Это ревизия ПРЕДСТАВЛЕНИЯ стены (ingest/CDT/buildWall/z-double),
-а не densify между контурами — она НЕ блокирует апскейл-умбреллу [098](098_upscale_rebuild_umbrella.md).
-Идём по 098 (087→…→090), стену чиним потом. «Потом сделаем» (помечено автором).
+**Why future, not now.** This is a revision of WALL REPRESENTATION (ingest/CDT/buildWall/z-double),
+not densify between contours — it does NOT block upscale-umbrella [098](098_upscale_rebuild_umbrella.md).
+Following 098 (087→…→090), wall fix later. "Later we'll do it" (marked by author).
 
 ---
 
-- Стадия: 4 (геоморфология — заглавная)
-- Модуль: GEOMORPH / INTERPOLATE / GATES
-- Сложность: medium
-- Зависит от: 017 (wall-флаги в DCEL), 020 (глубина wall-узлов), 022 (наив-поверхность), 050/052 (вьювер/сечение)
-- Зонтичная: [053](053_geomorph_surface_umbrella.md) (направление 2)
-- Блокирует: —
+- Stage: 4 (geomorphology — headline)
+- Module: GEOMORPH / INTERPOLATE / GATES
+- Complexity: medium
+- Depends on: 017 (wall-flags in DCEL), 020 (depth of wall-nodes), 022 (naive-surface), 050/052 (viewer/section)
+- Umbrella: [053](053_geomorph_surface_umbrella.md) (direction 2)
+- Blocks: —
 
-## Контекст (прочти первым)
+## Context (read first)
 
-У причала/набережной (вертикальная стена — constrained-ребро с флагом `wall` в
-[dcel.h](../../src/dcel.h)) **дно НЕ идёт пологим скатом**: у стенки держат проектную
-глубину вплотную (там швартуются суда, берть драгируется до навигационной глубины).
-Пологое дно «от причала», которое рисует наив, — физически невозможно.
+At a quay/embankment (vertical wall — constrained-edge with flag `wall` in
+[dcel.h](../../src/dcel.h)) **bottom does NOT slope gently**: at the wall, design
+depth is held tight (ships moor there, berth is dredged to navigational depth).
+Gentle bottom "from the quay" that naive draws — physically impossible.
 
-Вертикаль здесь — это **сама стена**: скачок глубины ПОПЕРЁК стены (берег/мелко ↔
-вода/глубоко). А вдоль водной стороны глубина держится глубокой вплотную к стене. Наив
-смазывает это, потому что у wall-узла **одно z**, и P1-поверхность интерполирует через
-него пологим скатом.
+The vertical here — is **the wall itself**: depth jump ACROSS the wall (shore/shallow ↔
+water/deep). And along the water side, depth stays deep right up to the wall. Naive
+blurs this because wall-node has **one z**, and P1-surface interpolates through
+it with a gentle slope.
 
-**Это ровно z-дубль, отложенный в задаче 020** — там прямо записано: «одно-z значение НЕ
-передаёт двусторонний скачок стены — z-дубль отложен на Стадию 4». Эта задача его
-закрывает: у стены — **два z** (водная сторона глубоко, тыл мелко), стена = настоящая
-вертикальная грань; водная сторона держит глубину до стены, изобаты прижимаются как
-следствие, а не от выдуманной «форм-функции спада».
+**This is exactly z-double, deferred in task 020** — it says straight out: "one-z value does NOT
+convey the two-sided wall jump — z-double deferred to Stage 4". This task closes it: at the wall — **two z**
+(water side deep, back shallow), wall = real
+vertical face; water side holds depth to wall, isobaths are pinned as
+consequence, not from made-up "decay-function".
 
-**Это локальная операция у помеченных wall-рёбер.** НЕ нужна ось, медиальная линия,
-глобальная реконструкция — только двусторонняя глубина у `wall`-рёбер и запрет наиву
-смазывать через стену. Не зависит от плотности соундингов и от градиента → самый дешёвый
-и наглядный пункт зонтичной 053.
+**This is local operation at marked wall-edges.** NO need for axis, medial line,
+global reconstruction — only two-sided depth at `wall`-edges and ban naive
+from blurring across wall. Independent of sounding density and gradient → cheapest
+and clearest point of umbrella 053.
 
-## Клин-рум: механизм публичный, но проверь источник
+## Clean-room: mechanism public, but check source
 
-Механизм — **z-дубль на break-edge** (разрыв высоты поверхности на breakline/разломе
-TIN): документированный публичный приём (TIN с разрывами на breakline — учебниковая
-вещь), источник чище размытой «форм-функции из практики». Записать в DECISIONS перед
-кодом. Что брать ИЗ ДАННЫХ (не выдумывать):
+Mechanism — **z-double at break-edge** (surface height discontinuity at breakline/fault in
+TIN): documented public technique (TIN with breakline discontinuities — textbook
+thing), source cleaner than blurred "form-function from practice". Record in DECISIONS before
+code. What to TAKE FROM DATA (not make up):
 
-- **глубину водной стороны** — из соундингов/контуров водной стороны (как 020 делает для
-  одного соседа, теперь честно для двух сторон); нет данных → наив, не выдумывать;
-- определение «какая сторона водная/тыловая» — из геометрии чарта (DEPARE/мелкая сторона),
-  не из эвристики «на глаз».
+- **water-side depth** — from soundings/contours of water side (as 020 does for
+  one neighbor, now honestly for both sides); no data → naive, don't make up;
+- definition "which side is water/back" — from chart geometry (DEPARE/shallow side),
+  not from heuristic "by eye".
 
-**Стоп-флаг остаётся:** если для разделения сторон или выбора глубины понадобится числовая
-эвристика без источника/без данных — СТОП, спросить.
+**Stop-flag remains:** if numeric heuristic without source/without data needed for side-separation or depth choice — STOP, ask.
 
-## Что сделать
+## What to do
 
-- **Две глубины у wall-узла** (закрыть z-дубль из 020). Сейчас wall-узел несёт одно z
-  (глубина ближайшего НЕ-стенного соседа). Дать ему две: водная сторона = глубина из
-  водных соседей/соундингов; тыл = мелкая сторона. Сторона грани определяется знаком
-  относительно `wall`-полуребра (`HalfEdge.wall`, `neighborFace` уже рвёт смежность через
-  стену) — каждая инцидентная грань видит «своё» z узла.
-- **Поверхность держит глубину до стены.** В водных гранях, инцидентных стене, P1-оценка
-  берёт водное z узла → у стены глубина = проектная, без пологого смаза к стене. В тыловых
-  гранях — мелкое z. Стена между ними = вертикальный разрыв. Подключить как ветку в
-  stage4-эвалуаторе (`anisoEstimateAt`/`baryDepth`-обёртка), НЕ переписывая ядро
-  интерполяции (Open/Closed: новый файл + одна точка регистрации).
-- **Bracket-кламп:** результат зажат в [min,max] угловых глубин грани (со стороны-зависимым
-  z), не фантазирует глубже измеренного. Originals-exact: настоящие соундинги не трогаются.
-- **Вьювер (050/052):** разрыв виден на display-рефайнутой поверхности (две стороны стены
-  на разной высоте). Гейт — динамическое сечение ПОПЕРЁК стены: наив (пологий скат к стене)
-  vs z-дубль (глубина держится до стены, вертикаль = стена, изобаты прижались) глазами.
+- **Two depths at wall-node** (close z-double from 020). Currently wall-node carries one z
+  (depth of nearest non-wall neighbor). Give it two: water side = depth from
+  water neighbors/soundings; back = shallow side. Face side determined by sign
+  relative to `wall`-half-edge (`HalfEdge.wall`, `neighborFace` already breaks adjacency across
+  wall) — each incident face sees "its own" z of node.
+- **Surface holds depth to wall.** In water faces incident to wall, P1-estimate
+  takes water z of node → at wall depth = design, without gentle smear to wall. In back
+  faces — shallow z. Wall between them = vertical discontinuity. Wire as branch in
+  stage4-evaluator (`anisoEstimateAt`/`baryDepth`-wrapper), NOT rewriting interpolation core
+  (Open/Closed: new file + one registration point).
+- **Bracket-clamp:** result clamped in [min,max] corner depths of face (with side-dependent
+  z), doesn't fantasize deeper than measured. Originals-exact: real soundings untouched.
+- **Viewer (050/052):** discontinuity visible on display-refined surface (two sides of wall
+  at different heights). Gate — dynamic section ACROSS wall: naive (gentle slope to wall)
+  vs z-double (depth holds to wall, vertical = wall, isobaths pinned) by eye.
 
-## Порядок коммитов (ориентир, в рамках per-commit лимитов)
+## Commit order (guide, within per-commit limits)
 
-1. Разделение сторон стены (для каждой инцидентной грани — какое z узла видеть) + сбор
-   водной/тыловой глубины из соседей/соундингов + тест (стороны корректны, нет данных →
-   фолбэк на текущее одно-z = наив). Слой во вьювере (подсветка сторон).
-2. Сторона-зависимая P1-оценка у стены + bracket-кламп + originals-exact + тест
-   («поверхность держит глубину до стены», разрыв поперёк стены, не течёт через барьер).
-3. Подключение в stage4-эвалуатор + динамическое сечение поперёк стены. → **ГЕЙТ**.
+1. Wall side-separation (for each incident face — which z of node to see) + gathering
+   water/back depth from neighbors/soundings + test (sides correct, no data →
+   fallback to current one-z = naive). Layer in viewer (side highlighting).
+2. Side-dependent P1-estimate at wall + bracket-clamp + originals-exact + test
+   ("surface holds depth to wall", break across wall, doesn't flow through barrier).
+3. Wiring into stage4-evaluator + dynamic section across wall. → **GATE**.
 
 ## Acceptance (DoD)
 
-- **Гейт (автор проверит сам):** во вьювере/сечении поперёк стены видно, что глубина
-  держится до стены (нет пологого смаза к причалу), вертикаль = стена, изобаты прижались
-  vs наив; тумблер наив/z-дубль живой.
-- **Инвариант-тесты** (`tests/wall_zdouble_test.cpp`, `LL_TEST`):
-  - **Барьер держится:** водное z не протекает через стену в тыловые грани (за стеной мелко).
-  - **Bracket:** глубина зажата в [min,max] угловых глубин грани (сторона-зависимо), 0 нарушений.
-  - **Originals-exact:** настоящие соундинги/контурные узлы не изменены.
-  - **«Нет данных/нет стен → == наив»:** без `wall`-рёбер или без водной глубины —
-    поверхность побайтно = наив (фолбэк на одно-z).
-  - **Детерминизм:** один вход → байт-идентичный экспорт.
-- (правило проекта: фича не существует без гейта И инвариант-теста.)
+- **Gate (author verifies):** in viewer/section across wall, it's clear depth
+  holds to wall (no gentle smear to quay), vertical = wall, isobaths pinned
+  vs naive; toggle naive/z-double live.
+- **Invariant-tests** (`tests/wall_zdouble_test.cpp`, `LL_TEST`):
+  - **Barrier holds:** water z doesn't leak through wall into back faces (shallow behind wall).
+  - **Bracket:** depth clamped in [min,max] corner depths of face (side-dependent), 0 violations.
+  - **Originals-exact:** real soundings/contour nodes unchanged.
+  - **"No data/no walls → == naive":** without `wall`-edges or without water depth —
+    surface byte-identical = naive (fallback to one-z).
+  - **Determinism:** one input → byte-identical export.
+- (project rule: feature doesn't exist without gate AND invariant-test.)
 
-## Метрика честная
+## Honest metric
 
-Эффект локальный — мерить shape поперёк стены (профиль наив vs z-дубль vs truth, если
-есть held-out у причала), а не площадной RMSE по всей карте (он утопит узкую зону у
-стены в массе плоского дна). Любой исход — результат: если у причала нет held-out truth —
-честно сказать, что мерим только форму/правдоподобие (глубина держится до стены).
+Effect is local — measure shape across wall (profile naive vs z-double vs truth, if
+held-out at quay), not area-wide RMSE across map (it would drown narrow zone at
+wall in mass of flat bottom). Any outcome — result: if no held-out truth at quay —
+honestly say we measure only shape/plausibility (depth holds to wall).
 
-## Публичные источники
+## Public sources
 
-- **z-дубль на break-edge** (разрыв высоты поверхности на breakline/разломе TIN): найти и
-  записать в DECISIONS публичный источник на breakline-разрывы в TIN-интерполяции (учебники
-  по DTM/TIN: surface не C0 через breakline). Метод документирован публично.
-- Wall как break-edge (смежность разорвана через стену) — уже реализовано (017/020,
-  DECISIONS): метод собственный, документирован. Здесь добавляется только z-дубль, который
-  020 явно отложил на Стадию 4.
+- **z-double at break-edge** (surface height discontinuity at breakline/fault in TIN): find and
+  record in DECISIONS public source on breakline-discontinuities in TIN-interpolation (DTM/TIN
+  textbooks: surface not C0 across breakline). Method documented publicly.
+- Wall as break-edge (adjacency broken across wall) — already implemented (017/020,
+  DECISIONS): own method, documented. Here only z-double is added, which
+  020 explicitly deferred to Stage 4.
 
-## Заметки clean-room
+## Clean-room notes
 
-- Стена остаётся барьером смежности — водное z не протекает в тыловые грани через стену
-  (инвариант проекта).
-- Новые вершины задача НЕ создаёт: работает по уже зафиксированному TIN, даёт wall-узлу
-  сторона-зависимое z и меняет оценку глубины В ИНТЕРЬЕРЕ инцидентных граней; настоящие
-  соундинги originals-exact.
-- Точные предикаты не трогаются — z-дубль это float-атрибут поверхности, не предикат.
-- Логика в C++, плоттинг/вьювер только читают и рисуют.
+- Wall remains adjacency barrier — water z doesn't leak into back faces across wall
+  (project invariant).
+- Task does NOT create new vertices: works on already-fixed TIN, gives wall-node
+  side-dependent z and changes depth evaluation IN INTERIOR of incident faces; real
+  soundings originals-exact.
+- Exact predicates not touched — z-double is float attribute of surface, not predicate.
+- Logic in C++, plotting/viewer only read and draw.
 
-## §Самопроверка (до показа автору)
+## §Self-check (before showing to author)
 
-Прежде чем сказать «готово»: реально ли глубина ДЕРЖИТСЯ до стены (нет пологого смаза к
-причалу — главная физическая ошибка наива), или кламп/рефайн съели эффект? Не протекло ли
-водное z через стену в тыл (там обязано остаться мелко)? Зажата ли глубина брекетом (нет
-«глубже измеренного»)? Взята ли водная глубина ИЗ ДАННЫХ, а не выдумана (нет данных →
-фолбэк на наив)? Проверить руками 2–3 грани у стены: вход (стороны + соседние глубины) →
-ожидаемое сторона-зависимое z.
+Before saying "done": does depth REALLY HOLD to wall (no gentle smear to quay — main
+physics error of naive), or did clamp/refine kill the effect? Didn't water z leak through wall to back
+(must stay shallow there)? Is depth clamped by bracket (no "deeper than measured")? Was water depth
+TAKEN FROM DATA, not made up (no data → fallback to naive)? Check by hand 2–3 faces at wall: input
+(sides + neighboring depths) → expected side-dependent z.

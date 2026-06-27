@@ -1,39 +1,39 @@
-# 035 — Заглавная фигура: три режима планирования над одной областью (raw / naive / geomorphology)
+# 035 — Headline figure: three routing modes over one region (raw / naive / geomorphology)
 
-- Стадия: 5
-- Модуль: ROUTING
-- Сложность: hard
-- Зависит от: 034
-- Блокирует: 037
+- Stage: 5
+- Module: ROUTING
+- Complexity: hard
+- Depends on: 034
+- Blocks: 037
 
-## Цель
-Собрать рыночную заглавную фигуру: на ОДНОЙ области (DEPARE 10–20 м, осадка судна 12.5 м) показать три исхода планирования — (1) raw chart → консервативный отказ (маршрута нет), (2) naive interpolation → маршрут есть, но проходимость шумная/угловатая/обманчивая, (3) chart-preserving geomorphology → правдоподобный advisory-маршрут с явным confidence-оверлеем и БЕЗ утверждения безопасности. Цель — показать, что геоморфология «зарабатывает» проходимый коридор, который raw отвергает, а naive рисует обманчиво.
+## Goal
+Assemble market headline figure: over ONE region (DEPARE 10–20 m, vessel draft 12.5 m) show three routing outcomes — (1) raw chart → conservative refusal (no route), (2) naive interpolation → route exists, but passability noisy/jagged/deceptive, (3) chart-preserving geomorphology → plausible advisory-route with explicit confidence-overlay and NO safety claim. Goal — show geomorphology "earns" passable corridor that raw rejects and naive draws deceptively.
 
-## Что сделать
-- `src/routing/passability.{h,cpp}`: над уже построенным TIN (вход стадий 3/4) пометить грани/вершины как проходимые по advisory-клиренсу. Вход: осадка `draft` (12.5), требуемый клиренс. Проходимость = функция от интерполированной глубины В ГРАНИ (per-face/барицентрически, БЕЗ растра) и от поля `confidence` (раздел 8). API: `bool faceTraversable(FaceId, const PassabilityParams&)`, `Confidence faceConfidence(FaceId)`. Никакого «безопасно» — только advisory-флаг + неопределённость.
-- `src/routing/route.{h,cpp}`: планировщик над графом TIN (DCEL half-edge): узлы — центры/вершины проходимых граней, рёбра — смежность через twins. Вес ребра — анизотропная длина по локальной метрике M (раздел 7, формула `len = sqrt((v-u)ᵀ M(mid) (v-u))`), штраф за низкий confidence. Dijkstra по half-edge с детерминированным tie-break по индексам (раздел 7.7). API: `optional<Route> plan(StartFace, GoalFace, const RouteParams&)`; пустой `optional` = отказ (режим raw).
-- Три режима — один и тот же планировщик, разные источники глубины грани (без копипасты ядра): `raw` (только исходные DEPARE/контуры; грань проходима лишь если ВСЯ под контуром глубже draft → почти везде отказ), `naive` (плоская/линейная интерполяция без геоморфологии и без confidence-штрафа), `geomorph` (анизотропная интерполяция стадии 4 + confidence-поле).
-- Экспорт для плоттинга: один JSON/CSV на режим (полилиния маршрута в координатах чарта + per-vertex confidence + флаг «route/no-route»). Геометрию/веса считает ТОЛЬКО C++; Python ничего не вычисляет.
-- `tools/plot_routing.py`: читает три экспорта, рисует тройную панель над одним хиллшейдом скрытой правды; confidence — прозрачностью/штриховкой (раздел 8.5). Подпись-дисклеймер «advisory, not nav depth» на панели geomorph.
-- Размер большой → РЕЗАТЬ на под-задачи (минимум: passability отдельно, route-ядро отдельно, тройной экспорт+плоттинг отдельно), коммитить по одной ответственности.
+## What to do
+- `src/routing/passability.{h,cpp}`: over already-built TIN (input from stages 3/4) mark faces/vertices as passable by advisory-clearance. Input: draft `draft` (12.5), required clearance. Passability = function of depth interpolated IN FACE (per-face/barycentric, NO raster) and confidence field (section 8). API: `bool faceTraversable(FaceId, const PassabilityParams&)`, `Confidence faceConfidence(FaceId)`. No "safe" — just advisory-flag + uncertainty.
+- `src/routing/route.{h,cpp}`: planner over TIN graph (DCEL half-edge): nodes — centers/vertices of passable faces, edges — adjacency via twins. Edge weight — anisotropic length by local metric M (section 7, formula `len = sqrt((v-u)ᵀ M(mid) (v-u))`), penalty for low confidence. Dijkstra over half-edge with deterministic tie-break by indices (section 7.7). API: `optional<Route> plan(StartFace, GoalFace, const RouteParams&)`; empty `optional` = refusal (raw mode).
+- Three modes — same planner, different face-depth sources (no core copy-paste): `raw` (original DEPARE/contours only; face passable only if ENTIRE under-contour deeper than draft → almost always refusal), `naive` (flat/linear interpolation without geomorphology and without confidence-penalty), `geomorph` (anisotropic stage-4 interpolation + confidence field).
+- Export for plotting: one JSON/CSV per mode (route polyline in chart coords + per-vertex confidence + "route/no-route" flag). Computes geometry/weights ONLY in C++; Python doesn't compute anything.
+- `tools/plot_routing.py`: reads three exports, draws triple panel over one hidden-truth hillshade; confidence — by transparency/hatching (section 8.5). Disclaimer-caption "advisory, not nav depth" on geomorph panel.
+- Large size → CUT into sub-tasks (minimum: passability separate, route-core separate, triple export+plotting separate), commit by one responsibility.
 
 ## Acceptance (DoD)
-- Гейт `gates/stage5_three_modes.png`: три панели над ОДНОЙ областью. Видно: raw — нет линии (отказ); naive — есть линия, но угловатая/проходит над «обманчивыми» гранями без оверлея неопределённости; geomorph — гладкая правдоподобная линия + видимый confidence-оверлей (прозрачность там, где интерполяция слабее). Подпись advisory на geomorph.
-- Инвариант-тесты (`tests/routing_test.cpp`):
-  - **Bracket/consistency:** проходимость считается по интерполяции, которая на исходных constraint-узлах воспроизводит чарт точно (нулевое отклонение) и не выводит синтетическую глубину за DEPARE-коридор (12 м остаётся в 10–15) — переиспользовать ассерт из стадий 3/4.
-  - **Отказ raw:** на фикстуре, где исходные контуры дают только «мелкий» коридор для draft=12.5, `plan()` в режиме raw возвращает пустой `optional` (детерминированно).
-  - **Монотонность confidence:** на синтетике с известным зазором — `faceConfidence` ниже на гранях дальше от constraint-рёбер / выше кривизны (раздел 8.2), у граней на исходных узлах C=1.
-  - **Детерминизм:** один вход → байт-идентичный экспорт маршрута (Dijkstra tie-break по half-edge-индексам).
-- (правило проекта: стадия 5 не существует без гейт-картинки И инвариант-теста.)
+- Gate `gates/stage5_three_modes.png`: three panels over ONE region. Clear: raw — no line (refusal); naive — line exists, but jagged/passes over "deceptive" faces without uncertainty overlay; geomorph — smooth plausible line + visible confidence-overlay (transparency where interpolation weaker). Advisory caption on geomorph.
+- Invariant-tests (`tests/routing_test.cpp`):
+  - **Bracket/consistency:** passability computed by interpolation that on original constraint-nodes reproduces chart exactly (zero deviation) and doesn't push synthetic depth outside DEPARE-corridor (12 m stays in 10–15) — reuse assert from stages 3/4.
+  - **Raw refusal:** on fixture where original contours give only "shallow" corridor for draft=12.5, `plan()` in raw mode returns empty `optional` (deterministic).
+  - **Confidence monotonicity:** on synthetic with known gap — `faceConfidence` lower on faces farther from constraint-edges / higher curvature (section 8.2), faces on original nodes have C=1.
+  - **Determinism:** one input → byte-identical route export (Dijkstra tie-break by half-edge-indices).
+- (project rule: stage 5 doesn't exist without gate-picture AND invariant-test.)
 
-## Публичные источники
-- Граф/кратчайший путь и анизотропная метрика рёбер: раздел 7 `docs/GEOMORPHOLOGY_METHODS.md` (§7.5) — Dijkstra по графу TIN + приведённое анизотропное расстояние; **Boisvert & Deutsch (2011)** *Computers & Geosciences* 37(4):495–510, DOI:10.1016/j.cageo.2010.03.021 (non-Euclidean LVA distances); **Boisvert, Manchuk & Deutsch (2009)** *Math. Geosciences* 41(5):585–601, DOI:10.1007/s11004-009-9229-1; **SAS/STAT PROC KRIGE2D — Geometric Anisotropy** (приведённое расстояние, матрицы поворота/масштаба).
-- Confidence-оверлей и его драйверы: раздел 8 `docs/GEOMORPHOLOGY_METHODS.md` (§8.5) — distance/density (Amante & Eakins 2016) и cross-validation error-distance (Etherington 2020); язык per-cell uncertainty в батиметрии — **Calder & Mayer (2003), CUBE** (TPU/TVU, для измерений, не для интерполяции — цитировать как язык, не как метод).
-- AIS-вход (если используется для калибровки/визуализации реальных треков): раздел 11.2 — **Marine Cadastre / NOAA OCM** (coast.noaa.gov/htdata/CMSP/AISDataHandler), формат CSV/GeoParquet; метка лицензии «CC0» НЕ подтверждена verbatim — не утверждать (стоп-флаг §11/13).
-- **needs-citation (СТОП-ТОЧКА):** сама методика «least-cost планирование судового маршрута по advisory-проходимости с осадкой/клиренсом над TIN» (а не общий Dijkstra) НЕ имеет проверенного публичного источника в досье. До кодирования модели проходимости/штрафа клиренса — найти и внести в `docs/GEOMORPHOLOGY_METHODS.md` цитируемый публичный метод (морское least-cost / cost-surface routing с под-килевым клиренсом), либо явно зафиксировать, что используется только общий Dijkstra + advisory-флаг без претензии на навигационную модель. Не выдумывать функцию стоимости/клиренса без источника.
+## Public sources
+- Graph/shortest-path and anisotropic edge metric: section 7 `docs/GEOMORPHOLOGY_METHODS.md` (§7.5) — Dijkstra over TIN graph + reduced anisotropic distance; **Boisvert & Deutsch (2011)** *Computers & Geosciences* 37(4):495–510, DOI:10.1016/j.cageo.2010.03.021 (non-Euclidean LVA distances); **Boisvert, Manchuk & Deutsch (2009)** *Math. Geosciences* 41(5):585–601, DOI:10.1007/s11004-009-9229-1; **SAS/STAT PROC KRIGE2D — Geometric Anisotropy** (reduced distance, rotation/scale matrices).
+- Confidence-overlay and its drivers: section 8 `docs/GEOMORPHOLOGY_METHODS.md` (§8.5) — distance/density (Amante & Eakins 2016) and cross-validation error-distance (Etherington 2020); per-cell uncertainty language in bathymetry — **Calder & Mayer (2003), CUBE** (TPU/TVU, for measurements not interpolation — cite as language not method).
+- AIS input (if used for calibration/visualization of real tracks): section 11.2 — **Marine Cadastre / NOAA OCM** (coast.noaa.gov/htdata/CMSP/AISDataHandler), CSV/GeoParquet format; "CC0" license mark NOT verbatim confirmed — don't claim (stop-flag §11/13).
+- **needs-citation (STOP-POINT):** the methodology itself "least-cost vessel route planning by advisory-passability with draft/clearance over TIN" (not just generic Dijkstra) has NO verified public source in docs. Before coding passability model/clearance penalty — find and enter in `docs/GEOMORPHOLOGY_METHODS.md` cited public method (marine least-cost / cost-surface routing with under-keel clearance), or explicitly fix that only generic Dijkstra used + advisory-flag without navigation-model claim. Don't invent cost/clearance function without source.
 
-## Заметки clean-room
-- TIN-only соблюдён: проходимость и маршрут считаются ПО TIN (per-face интерполяция глубины, обход half-edge), без растра как первичной структуры; хиллшейд правды — только фон гейта, не вход.
-- Новые вершины (если планировщик строит точки на рёбрах коридора) — строго на ОГРАНИЧЕННЫХ рёбрах / внутри граней; точек пересечения не конструируем (v1). Анизотропная метрика — для ВЕСОВ рёбер, не для предикатов: `orient2d`/`inCircle` остаются точными целыми (§7.7).
-- Методы публичные: Dijkstra, геометрическая/LVA-анизотропия, confidence-драйверы — академическая классика с DOI (§7.5, §8.5). Steering-ядра брать из IEEE TIP 2007 / диссертации, НЕ из патентованных реализаций Milanfar/Takeda (§7.6) — кода не копировать.
-- Framing: панель geomorph несёт дисклеймер «advisory reconstruction, not authoritative nav depth»; никакой вывод не утверждает безопасность прохода. Конкретную функцию стоимости проходимости без публичного источника → STOP (см. needs-citation выше); метод — только из публичного источника (CLAUDE.md §1).
+## Clean-room notes
+- TIN-only held: passability and route computed OVER TIN (per-face depth interpolation, half-edge traversal), no raster as primary structure; truth hillshade — only gate background, not input.
+- New vertices (if planner constructs points on corridor edges) — strictly on CONSTRAINED edges / inside faces; no edge-intersection points constructed (v1). Anisotropic metric — for edge WEIGHTS, not predicates: `orient2d`/`inCircle` remain exactly integer (§7.7).
+- Methods public: Dijkstra, geometric/LVA-anisotropy, confidence-drivers — academic classics with DOI (§7.5, §8.5). Take steering-cores from IEEE TIP 2007 / dissertations, NOT patented Milanfar/Takeda implementations (§7.6) — no code copying.
+- Framing: geomorph panel carries disclaimer "advisory reconstruction, not authoritative nav depth"; no conclusion claims passage safety. Specific passability cost-function without public source → STOP (see needs-citation above); method — only from public source (CLAUDE.md §1).

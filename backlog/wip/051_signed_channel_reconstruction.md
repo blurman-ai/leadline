@@ -1,100 +1,100 @@
-# 051 — Знако-зрячая реконструкция русла: 2D-детект → соундинги в коридоре → carve к тальвегу
+# 051 — Signed-channel reconstruction: 2D detect → soundings in corridor → carve to thalweg
 
-- Стадия: 4 (геоморфология — заглавная)
-- Модуль: GEOMORPH / INTERPOLATE / VALIDATE
-- Сложность: hard
-- Зависит от: 020–022 (TIN, контуры), знаковый `planCurvatureAt` (geomorph/curvature)
-- Блокирует: честный Stage-4 гейт «carve vs наив vs truth по коридору»
+- Stage: 4 (geomorphology — headline)
+- Module: GEOMORPH / INTERPOLATE / VALIDATE
+- Complexity: hard
+- Depends on: 020–022 (TIN, contours), signed `planCurvatureAt` (geomorph/curvature)
+- Blocks: honest Stage-4 gate "carve vs naive vs truth by corridor"
 
-## Контекст (прочти первым)
+## Context (read first)
 
-Знаковый детектор кривизны уже есть (`planCurvatureAt`): различает канал (kc<0),
-гребень (kc>0), склон (kc≈0) — то, что знако-слепая coherence путала (доказано
-численно: channel −3.35, bank +0.81, slope ≈0).
+A signed curvature detector already exists (`planCurvatureAt`): it distinguishes channel (kc<0),
+ridge (kc>0), slope (kc≈0) — what the sign-blind coherence confused (proven
+numerically: channel −3.35, bank +0.81, slope ≈0).
 
-Но **детектор — ещё не реконструкция.** Он говорит ГДЕ и ЧТО (канал/гребень в плане,
-2D), но не НАСКОЛЬКО (амплитуда прогиба). Эта задача добавляет недостающее:
-**глубину русла берём из соундингов, лежащих ВНУТРИ коридора**, и ведём поверхность к
-тальвегу через них. Детектор → где; соундинги → насколько.
+But **the detector is not yet a reconstruction.** It says WHERE and WHAT (channel/ridge in plan,
+2D), but not HOW MUCH (deflection amplitude). This task adds the missing piece:
+**the channel bed depth is taken from soundings lying INSIDE the corridor**, and the surface is guided
+to the thalweg through them. Detector → where; soundings → how much.
 
-Любой исход — результат. Цель не «победить наив любой ценой», а честно ответить:
-даёт ли знако-зрячая реконструкция по промерам в коридоре измеримый выигрыш там, где
-у наива дыра. Нет соундингов в коридоре — углублять не из чего, наив прав, это честный
-вывод, а не провал.
+Any outcome is a result. The goal is not "beat naive at any cost" but to honestly answer:
+does sign-aware reconstruction via in-corridor soundings give a measurable gain where
+naive has a gap. No soundings in corridor — nothing to deepen from, naive is correct, that is an honest
+conclusion, not a failure.
 
-## Конвейер
+## Pipeline
 
-### A. Детект коридора в плане (2D)
-- Из знаковой plan-кривизны пометить грани/вершины: канал (kc < −τ), гребень (kc > +τ),
-  склон (|kc| ≤ τ). Порог τ — калиброванная константа (DECISIONS, стоп-флаг).
-- Правило подтверждения по паре линий: коридор = канал, только если по обе стороны знак
-  нормальной производной dz/dn **согласован наружу** (обе стороны мелеют наружу = канал;
-  обе углубляются наружу = гребень; знаки расходятся = склон, НЕ трогать).
+### A. Corridor detection in plan (2D)
+- From signed plan-curvature label faces/vertices: channel (kc < −τ), ridge (kc > +τ),
+  slope (|kc| ≤ τ). Threshold τ — calibrated constant (DECISIONS, stop-flag).
+- Confirmation rule by line pair: corridor = channel only if on both sides the sign
+  of normal derivative dz/dn is **outward-consistent** (both sides shallow outward = channel;
+  both deepen outward = ridge; signs diverge = slope, DO NOT touch).
 
-### B. Ось тальвега (медиальная линия коридора)
-- Осевая линия коридора — медиальная ось / скелет между парой ограничивающих контуров
-  (medial axis / distance transform; цитировать источник). Ось — куда вести прогиб.
+### B. Thalweg axis (medial line of corridor)
+- Corridor centerline = medial axis / skeleton between a pair of bounding contours
+  (medial axis / distance transform; cite source). Axis — where to guide the deflection.
 
-### C. Глубина русла из соундингов в коридоре (КЛЮЧЕВАЯ ИДЕЯ)
-- Собрать соундинги ВНУТРИ коридора. Глубина русла вдоль оси = из них: спроецировать
-  каждый на ось, по проекции построить профиль глубины вдоль тальвега (вдоль —
-  интерполяция/сглаживание по проекциям; поперёк — спад от оси к контурам).
-- **Это амплитуда прогиба — ИЗМЕРЕННАЯ, не выдуманная.**
-- **Иерархия источников амплитуды (не равноценны):**
-  1. **Соундинги в коридоре — основной путь.** В канале промеры обычно есть. Норма.
-  2. **Геометрия коридора — фолбэк, редкий.** Нет соундингов: оценить амплитуду из
-     геометрии (ширина, крутизна подхода контуров). Форма и знак — из детектора;
-     амплитуда оценочная → пометить низким confidence.
-  - Не уравнивать: (1) измерение, (2) оценка. Сначала всегда (1).
+### C. Channel depth from soundings in corridor (KEY IDEA)
+- Collect soundings INSIDE the corridor. Channel-bed depth along axis = from them: project
+  each onto the axis, use projections to build a depth profile along the thalweg (along —
+  interpolation/smoothing by projections; across — falloff from axis to contours).
+- **This is a MEASURED deflection amplitude, not invented.**
+- **Amplitude source hierarchy (not equivalent):**
+  1. **Soundings in corridor — primary path.** Soundings are usually present in a channel. Normal case.
+  2. **Corridor geometry — fallback, rare.** No soundings: estimate amplitude from
+     geometry (width, contour approach steepness). Shape and sign — from detector;
+     amplitude is estimated → mark with low confidence.
+  - Do not equate: (1) measurement vs (2) estimate. Always (1) first.
 
-### D. Carve в геометрию поверхности
-- Вести поверхность к тальвегу: вдоль оси — к измеренной глубине (C); поперёк — плавный
-  спад от оси к контурам. Гребень — зеркально (поднимать к измеренной мели).
-- Склон / расходящиеся знаки / нет соундингов → **ровно наив**.
-- **Bracket-кламп обязателен:** не выходить за пределы ограничивающих контуров и
-  соундингов коридора (не фантазировать глубже измеренного). Originals-exact держать.
+### D. Carve into surface geometry
+- Guide surface to thalweg: along axis — to measured depth (C); across — smooth
+  falloff from axis to contours. Ridge — mirror (raise to measured shoal).
+- Slope / divergent signs / no soundings → **exactly naive**.
+- **Bracket clamp required:** do not go outside the bounding contours and
+  corridor soundings (do not speculate deeper than measured). Originals-exact maintained.
 
-## ЧЕСТНЫЙ ТЕСТ (критично)
+## HONEST TEST (critical)
 
-**Перед прогоном RMSE доказать, что во входе есть ДЫРА:**
-- между парой контуров, детектируемых как канал, во входе **нет промежуточного контура**,
-  который сам трассирует русло. Иначе наив восстановит канал по контуру и carve нечего
-  добавить. Прорежь: оставить ограничивающие уровни, убрать рисующие само русло, но
-  соундинги на дне оставить — тогда единственный источник формы русла = соундинги.
+**Before running RMSE, prove there is a GAP in the input:**
+- between a pair of contours detected as channel, the input has **no intermediate contour**
+  that itself traces the channel. Otherwise naive will reconstruct the channel from the contour and carve
+  adds nothing. Thin: keep the bounding levels, remove the ones drawing the channel itself, but
+  keep bed soundings — then the only source of channel shape = soundings.
 
-**Метрика — shape вдоль оси, не площадной RMSE по всей карте:**
-- ошибка глубины вдоль линии тальвега (профиль: реконструкция vs truth);
-- ошибка положения/глубины дна канала;
-- per-region RMSE — контекст; заглавная — по коридору/оси (площадной топит эффект в массе
-  плоского склона).
+**Metric — shape along axis, not area-wide RMSE across the whole map:**
+- depth error along the thalweg line (profile: reconstruction vs truth);
+- position/depth error of channel floor;
+- per-region RMSE — context; headline — along corridor/axis (area-wide RMSE buries effect in the mass
+  of flat slope).
 
-**Три честных исхода, все — результат:**
-1. carve через in-corridor соундинги бьёт наив в коридоре → тезис подтверждён.
-2. не бьёт даже так → честный frontier: форму русла из редких соундингов без плотных
-   промеров надёжно не восстановить. Показать почему.
-3. в коридоре нет соундингов → реконструировать нечего, наив прав по построению.
+**Three honest outcomes, all are results:**
+1. carve via in-corridor soundings beats naive in the corridor → thesis confirmed.
+2. does not beat even so → honest frontier: reliably reconstructing channel shape from sparse soundings
+   without dense sounding lines is not possible. Show why.
+3. no soundings in corridor → nothing to reconstruct, naive is correct by construction.
 
-## Визуализация (свяжи с вьювером, задачи 050/052)
-- Коридор (канал/гребень/склон по знаку), ось тальвега, соундинги в коридоре, тумблер
-  наив/carve, динамическое сечение поперёк канала: наив vs carve vs truth глазами.
+## Visualisation (tie to viewer, tasks 050/052)
+- Corridor (channel/ridge/slope by sign), thalweg axis, soundings in corridor, naive/carve toggle,
+  dynamic cross-section across channel: naive vs carve vs truth by eye.
 
-## Правила
-- Per-commit лимиты; тест на каждый шаг (детект знака, ось, сбор соундингов, carve).
-  Инварианты: originals-exact, bracket, «нет соундингов → == наив».
-- Каждый нетривиальный метод — публичный источник (medial axis, distance transform,
-  знаковая кривизна Peckham/Mitasova). Нет источника → стоп-флаг. Детерминизм.
-- Реюз `local_quad`, `sample`, `contour_tin`, `curvature` без дублирования.
+## Rules
+- Per-commit limits; test at each step (sign detection, axis, sounding collection, carve).
+  Invariants: originals-exact, bracket, "no soundings → == naive".
+- Every non-trivial method — a public source (medial axis, distance transform,
+  signed curvature Peckham/Mitasova). No source → stop-flag. Determinism.
+- Reuse `local_quad`, `sample`, `contour_tin`, `curvature` without duplication.
 
-## Порядок коммитов (ориентир)
-1. Детект коридора (канал/гребень/склон по знаку) + правило согласованного знака пары линий + тест.
-2. Ось тальвега (медиальная линия коридора) + тест.
-3. Сбор in-corridor соундингов + профиль глубины вдоль оси + тест (нет соундингов → пусто).
-4. Carve-эстиматор (вести к оси, поперёк спад, склон→наив, bracket, originals-exact) + тест.
-5. Честное прореживание (русло без промежуточного контура, соундинги оставлены) + доказать дыру.
-6. Shape-метрика вдоль оси + прогон carve vs наив vs truth по коридору → ГЕЙТ.
-7. Вьювер: слой коридора/оси/соундингов + тумблер наив/carve + сечение поперёк.
+## Commit order (guidance)
+1. Corridor detection (channel/ridge/slope by sign) + consistent-sign rule for line pair + test.
+2. Thalweg axis (medial corridor line) + test.
+3. Collect in-corridor soundings + depth profile along axis + test (no soundings → empty).
+4. Carve estimator (guide to axis, cross-slope falloff, slope→naive, bracket, originals-exact) + test.
+5. Honest thinning (channel without intermediate contour, soundings kept) + prove the gap.
+6. Shape metric along axis + run carve vs naive vs truth by corridor → GATE.
+7. Viewer: corridor/axis/soundings layer + naive/carve toggle + cross-section.
 
-## Первое действие
-Шаг 1 (детект коридора по знаку + правило пары линий), остановиться на тесте, показать
-числа канал/гребень/склон. Потом ось, потом — ключевое — сбор соундингов в коридоре и
-профиль глубины из них.
+## First action
+Step 1 (corridor detection by sign + line-pair rule), stop at the test, show
+channel/ridge/slope numbers. Then axis, then — the key part — collect soundings in the corridor and
+build depth profile from them.

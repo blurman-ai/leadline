@@ -1,56 +1,56 @@
-# 022 — densify-CLI + .iso + гейт Стадии 3
+# 022 — densify CLI + .iso + Stage 3 gate
 
-- Стадия: 3
-- Модуль: TOOLS / GATES
-- Сложность: medium
-- Зависит от: 020, 021
-- Блокирует: —
+- Stage: 3
+- Module: TOOLS / GATES
+- Complexity: medium
+- Depends on: 020, 021
+- Blocks: —
 
-## Цель
+## Goal
 
-Видимый гейт Стадии 3: **до/после/правда** — редкий вход vs наивные сгущённые изобаты vs
-правда; нарочно видны террасы/изломы (мотивация Стадии 4).
+Visible Stage 3 gate: **before/after/truth** — sparse input vs naive dense isobaths vs
+truth; deliberately show terraces/kinks (motivation for Stage 4).
 
-## Что сделать
+## What to do
 
-- Команда `leadline densify <chart> <out.iso> [interval]`: readChart → cdtInputFromChart →
-  delaunayConstrained → resolveWallNodeDepth → buildTinField → `contourLevels` на тонких уровнях
-  строго МЕЖДУ source-уровнями (default 1 м) → `writeIso`.
-- Формат `.iso` (как writeTin): `ISO scale ox oy`, затем на уровень `L <level> <n>` и `n` строк
-  `ax ay bx by` (double, world через scale/origin). Несшитые отрезки.
-- `tools/render_stage3.py` (plotting-only): панель A — source-контуры+стены из `.chart`;
-  B — плотные `.iso` поверх бледного TIN-каркаса, стены чёрные (видны террасы, НЕТ мелкого
-  кольца у стены); C — `contour()` правды `truth.grid` на тех же уровнях (гладкая ссылка, gate-only).
+- Command `leadline densify <chart> <out.iso> [interval]`: readChart → cdtInputFromChart →
+  delaunayConstrained → resolveWallNodeDepth → buildTinField → `contourLevels` at fine levels
+  strictly BETWEEN source levels (default 1 m) → `writeIso`.
+- Format `.iso` (like writeTin): `ISO scale ox oy`, then per level `L <level> <n>` and `n` rows
+  `ax ay bx by` (double, world via scale/origin). Unstitched segments.
+- `tools/render_stage3.py` (plotting-only): panel A — source contours+walls from `.chart`;
+  B — dense `.iso` over faded TIN skeleton, walls black (terraces visible, NO small ring at wall);
+  C — `contour()` truth `truth.grid` at same levels (smooth reference, gate-only).
 
 ## Acceptance (DoD)
 
-- `gates/stage3_naive_isobaths.png` собран; B заметно более угловат, чем C (если B гладок как
-  C — это баг, не успех). У стены нет «бычьего глаза».
-- Densify-уровни не совпадают с source-уровнями (чистый контраст до/после).
-- **Скептик-проход до показа:** руками 2–3 (грань,уровень), violations=0 по счётчику, изобаты
-  правильно вложены между source-контурами. **Гейт отсматривает автор** — Стадия 4 не стартует.
+- `gates/stage3_naive_isobaths.png` built; B noticeably more angular than C (if B smooth as
+  C — bug, not success). Wall has no "bull's eye".
+- Densify levels do not overlap source levels (clean before/after contrast).
+- **Skeptic pass before showing:** manually 2–3 (face, level), violations=0 by counter, isobaths
+  correctly nested between source contours. **Author reviews gate** — Stage 4 does not start.
 
-## Публичные источники
+## Public sources
 
-— (рендер; plotting-only). Метод — DECISIONS 2026-06-20.
+— (rendering; plotting-only). Method — DECISIONS 2026-06-20.
 
-## Заметки clean-room
+## Clean-room notes
 
-Truth — только для панели C (held-out валидация), не вход пайплайна.
+Truth only for panel C (held-out validation), not pipeline input.
 
 ---
 
-## Результат (выполнено 2026-06-20)
-- **Реализовано:** команда `leadline densify <chart> <out.iso> [interval]` + writer `.iso` (main.cpp);
-  рендер `tools/render_stage3.py` (триптих + зум-ряд).
-- **Как работает:** densify считает уровни строго между source-уровнями (default 1 м), гонит полный
-  путь Стадии 3 и пишет `.iso` (double grid-coords + META scale/origin). Рендер: ряд 1 —
-  до/после/правда (полный домен); ряд 2 — зум на разреженной середине: наив / правда / наложение
-  наив(красный)+правда(серый), где видны террасы.
-- **Гейт:** `gates/stage3_naive_isobaths.png` (аналитика: 8 уровней, 4657 сегментов). Наив угловат
-  террасами, правда гладкая; у стены нет «бычьего глаза»; кавеат «advisory, NOT navigational».
-- **Проверено (скептик):** ручной кейс среза точен; bracket=0; **поймал баг** — writeIso молча не
-  писал при отсутствии каталога (теперь throw + exit 3). Корректность — инвариант-тест [021].
-- **С чем связана:** визуализирует [020]/[021]; **гейт отсматривает автор** — Стадия 4 не стартует.
-- **Диагностика:** если наив на зуме гладок как правда — слишком плотный вход (Стадия-1 параметр),
-  не баг Стадии 3.
+## Result (completed 2026-06-20)
+- **Implemented:** command `leadline densify <chart> <out.iso> [interval]` + `.iso` writer (main.cpp);
+  rendering `tools/render_stage3.py` (triptych + zoom row).
+- **How it works:** densify computes levels strictly between source levels (default 1 m), runs full
+  Stage 3 path and writes `.iso` (double grid-coords + META scale/origin). Rendering: row 1 —
+  before/after/truth (full domain); row 2 — zoom on sparse middle: naive / truth / overlay
+  naive(red)+truth(gray), where terraces visible.
+- **Gate:** `gates/stage3_naive_isobaths.png` (analytics: 8 levels, 4657 segments). Naive angular
+  with terraces, truth smooth; wall has no "bull's eye"; caveat "advisory, NOT navigational".
+- **Verified (skeptic):** manual slice case exact; bracket=0; **caught bug** — writeIso silently failed
+  without directory (now throw + exit 3). Correctness — invariant test [021].
+- **Connected to:** visualizes [020]/[021]; **author reviews gate** — Stage 4 does not start.
+- **Diagnostics:** if naive at zoom smooth as truth — too dense input (Stage-1 parameter),
+  not Stage 3 bug.

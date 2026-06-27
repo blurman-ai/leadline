@@ -10,7 +10,7 @@ namespace leadline
 namespace
 {
 
-// Точная удвоенная знаковая площадь треугольника (a,b,c) в __int128 (orient2d даёт только знак).
+// Exact doubled signed area of triangle (a,b,c) in __int128 (orient2d gives only sign).
 __int128 det2(const Point &a, const Point &b, const Point &c)
 {
   const __int128 bax = static_cast<__int128>(b.x - a.x);
@@ -27,7 +27,7 @@ const Point &faceCorner(const Dcel &dcel, int he)
 
 int faceCount(const Dcel &dcel) { return static_cast<int>(dcel.halfEdges.size() / 3); }
 
-// Полуребро грани f, через которое надо шагнуть к q (q справа от CCW-ребра), или -1 если q внутри.
+// Half-edge of face f through which to step toward q (q is right of CCW-edge), or -1 if q is inside.
 int crossEdge(const Dcel &dcel, int f, Point q)
 {
   for (int e = 0; e < 3; ++e)
@@ -41,7 +41,7 @@ int crossEdge(const Dcel &dcel, int f, Point q)
   return -1;
 }
 
-// Резерв: линейный перебор граней (walk не сошёлся — редкость в CDT). Детерминирован.
+// Fallback: linear traversal of faces (walk did not converge—rare in CDT). Deterministic.
 int bruteLocate(const Dcel &dcel, Point q)
 {
   for (int f = 0; f < faceCount(dcel); ++f)
@@ -70,12 +70,12 @@ int locateFace(const Dcel &dcel, Point q, int startFace)
     const int he = crossEdge(dcel, f, q);
     if (he < 0)
     {
-      return f; // q внутри грани
+      return f; // q inside face
     }
     const int tw = dcel.halfEdges[static_cast<std::size_t>(he)].twin;
     if (tw < 0)
     {
-      return -1; // вышли за оболочку
+      return -1; // exited convex hull
     }
     f = dcel.halfEdges[static_cast<std::size_t>(tw)].face;
   }

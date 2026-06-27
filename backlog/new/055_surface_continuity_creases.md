@@ -1,239 +1,238 @@
-# 055 — Непрерывность поверхности: вставка точек в ребро и лоскут Кунса с учётом нормалей и crease-разрывов
+# 055 — Surface continuity: edge point insertion and Coons patch considering normals and crease breaks
 
-- Стадия: 4 (геоморфология / интерполяция)
-- Модуль: INTERPOLATE / GEOMORPH / GATES
-- Сложность: hard
-- Зависит от: 020 (TIN-поверхность), 017 (DCEL + wall-флаги), 024 (`faceSlope`/`vertexDirections`),
-  025 (`planCurvatureAt`), 040 (вставка вершин), 043 (Coons-патч), 050/052 (вьювер как поверхность сравнения)
-- Блокирует: — (улучшение качества; на критическом пути не стоит)
-- Связано: **043** (Coons — туда добавлен раздел про непрерывную сшивку), **054** (стены — crease-метки
-  переиспользуются как вход прижима изобат)
+- Stage: 4 (geomorphology / interpolation)
+- Module: INTERPOLATE / GEOMORPH / GATES
+- Complexity: hard
+- Depends on: 020 (TIN surface), 017 (DCEL + wall-flags), 024 (`faceSlope`/`vertexDirections`),
+  025 (`planCurvatureAt`), 040 (vertex insertion), 043 (Coons patch), 050/052 (viewer as comparison surface)
+- Blocks: — (quality improvement; not on critical path)
+- Related: **043** (Coons — section added on continuous stitching), **054** (walls — crease marks
+  reused as input for isobath pinning)
 
-## Зачем (контекст, прочти первым)
+## Why (context, read first)
 
-Вьювер (050/052) численно показал: текущий геоморф-слой **рвётся на 68% рёбер триангуляции**
-(скачки до 1.44 м), потому что добавка считается **по-гранно** (per-face) — соседние грани дают
-со-локированные под-вершины с разной высотой. Наив (P1) при этом C0-непрерывен. То есть проблема
-не в «геоморфологии», а в том, что **поверхность строится без учёта непрерывности на стыках**.
+Viewer (050/052) numerically showed: current geomorph layer **breaks at 68% of triangulation edges**
+(jumps to 1.44 m), because increment computed **per-face** — neighboring faces give
+co-located sub-vertices with different height. Naive (P1) is C0-continuous. So the problem
+is not "geomorphology", but that **surface built without considering continuity at joins**.
 
-Это **собственная находка leadline** (инвариант непрерывности во вьювере). Эта же задача даёт:
-- **сглаживание направления вдоль изобаты** публичным приёмом — per-vertex величины + барицентрика
-  (вместо per-face скачков, что снимает шум направления у изолиний);
-- **непрерывную сшивку соседних Кунс-патчей** по общей границе (Часть 2 здесь + раздел в 043).
+This is **leadline's own finding** (continuity invariant in viewer). Same task gives:
+- **smoothing direction along isobath** by public method — per-vertex quantities + barycentric
+  (instead of per-face jumps, removes direction noise at isolines);
+- **continuous stitching of neighboring Coons patches** along shared border (Part 2 here + section in 043).
 
-Цель — поверхность, которая **гладкая там, где дно гладкое**, и **рвётся только там, где разрыв
-физичен** (вертикальная стенка, причал, обрыв, бровка резкого склона).
+Goal — surface that is **smooth where seabed is smooth**, and **breaks only where break is physical**
+(vertical wall, quay, cliff, sharp slope edge).
 
-**Важно (гладко ≠ правильно):** C0 нужна НЕ как самоцель. Наив тоже C0 и при этом не хуже —
-непрерывность это **необходимое** условие приличной поверхности, но **не доказательство пользы**.
-Польза проверяется отдельно, ошибкой против truth (см. «Проверка»).
-
----
-
-## Суть: два типа разрывов — различать, не путать
-
-### Ложные разрывы (артефакт — убирать)
-Per-face шум на ГЛАДКОМ дне: соседние грани посчитали добавку по-разному там, где дно непрерывно.
-Это те 68% рёбер. Поле и поверхность должны меняться непрерывно по TIN.
-
-### Истинные разрывы (физика — СОХРАНЯТЬ)
-Вертикальная стенка, причал, обрыв, бровка резкого склона: там нормаль скачет ЗАКОННО, поверхность
-реально рвётся по z. Сгладить сквозь них = превратить стену в пологий скат (и убить прижим изобат к
-стенке, 054). Эти разрывы **сохранять**.
-
-### Механизм различения — crease-рёбра
-Ребро помечается как **crease** (барьер непрерывности), если:
-- (a) оно constrained со флагом `wall` (стена/причал — уже в DCEL, 017), ЛИБО
-- (b) угол между нормалями двух соседних граней превышает порог (**dihedral angle / crease detection**
-  — публичный приём feature-preserving обработки мешей).
-
-Любое смешение/сглаживание/вставка идёт **только через НЕ-crease рёбра**. Через crease значения по
-разные стороны независимы, разрыв сохраняется. У вершины на crease/стене — **ДВА набора** значений
-(нормаль, направление, z-добавка) по разные стороны, их не смешивать сквозь барьер (z-дубль на стене —
-ровно тот, что отложили в 020 и делают в 054).
-
-> Побочная польза: crease-детект по углу нормалей — это и есть детектор «резких склонов и стен». Метки,
-> введённые здесь ради непрерывности, **переиспользовать в 054** как вход для прижима изобат к стенкам.
-
-> **СТОП-ФЛАГ (clean-room).** Конкретный порог dihedral-угла и «крутого спада у стены» требует
-> публичной цитаты (CLAUDE.md §1) — без неё калибруется как собственное решение в DECISIONS. В досье
-> `GEOMORPHOLOGY_METHODS.md` crease/dihedral-detection пока НЕТ — найти публичный источник
-> (feature-preserving mesh processing), занести в §14 и DECISIONS до кода. Нет источника → стоп.
+**Important (smooth ≠ correct):** C0 needed NOT as goal itself. Naive also C0 and no worse —
+continuity is **necessary** condition for decent surface, but **not proof of benefit**.
+Benefit checked separately, error against truth (see "Verification").
 
 ---
 
-## Часть 1. Непрерывность при вставке точки в ребро / грань
+## Essence: two types of breaks — distinguish, don't mix
 
-Когда в поверхность добавляется новая под-вершина (на ребре или внутри грани, 040), её высота и
-локальная форма должны быть согласованы с СОСЕДЯМИ через общее ребро — иначе на стыке скачок.
+### False breaks (artifact — remove)
+Per-face noise on SMOOTH seabed: neighboring faces computed increment differently where seabed is continuous.
+These are the 68% of edges. Field and surface should change continuously over TIN.
 
-- **Per-vertex величины вместо per-face — ключ.** Сейчас нормаль/градиент берётся per-face (`faceSlope`),
-  отсюда скачки. Перейти к **per-vertex** (направление, coherence, нормаль, вес блендинга) и в точке q
-  смешивать их **барицентрически** из трёх вершин грани. Общие вершины → общие значения на ребре → C0.
-  `vertexDirections` (`af.dirs`, `{theta, coherence}`) уже даёт per-vertex направление/coherence —
-  **переиспользовать, не дублировать**.
-- **C1 (гладкость касательной, без изломов) — публичный фундамент уже в досье §9.** Если нормали в
-  вершинах мало для C1, нужны вершинные градиенты/касательные. Кандидаты с источниками:
-  - **Sibson C1** `I1(x)=Σλ_i(z_i+½g_iᵀ(x−p_i))` — gradient-blend, квадратичная точность (§9.3);
-  - **Clough-Tocher (reduced HCT) C1 поверх CDT** (§9.4) — истинно C1, 10 DOF/пэтч;
-  - **Farin BB-cubic** (Bobach & Umlauf 2006) — истинно C1.
-  Выбрать один, обосновать в DECISIONS. (§9.7: **C1-кубика может уйти за [min,max] у стенок** →
-  bracket-кламп обязателен, см. ниже.)
-- **Ловушка со знаком (не наступи):** направление структуры θ — это **ОСЬ без знака, период π**, не
-  вектор. Барицентрически смешивать НЕ сам угол (θ и θ+180° = одна ось → среднее даст мусор на
-  развороте), а **(cos2θ, sin2θ)** покомпонентно (или тензор), и потом доставать направление. Иначе на
-  стыках, где направление разворачивается, получишь новые закрутки. (Тот же приём уже в `anisotropy`.)
-- **Кламп — отдельный источник разрыва.** min/max негладкие; кламп к диапазону [lo,hi] СВОЕЙ грани
-  барицентрикой не лечится. Решить отдельно: кламп по общему **вершинному** диапазону, а не по грани.
-- Через crease-рёбра барицентрика **НЕ идёт** — там разрыв законен.
-- **Инвариант:** в исходных вершинах z точная (originals-exact); на общем НЕ-crease ребре две соседние
-  грани дают совпадающую высоту (C0) — скачок < eps; bracket держится.
+### True breaks (physics — PRESERVE)
+Vertical wall, quay, cliff, sharp slope edge: there normal jumps LEGALLY, surface really breaks in z.
+Smooth through them = turn wall into gentle slope (and kill isobath pinning to wall, 054). These breaks
+**preserve**.
 
-## Часть 2. Лоскут Кунса — тоже с непрерывной сшивкой
+### Mechanism of distinction — crease-edges
+Edge marked as **crease** (continuity barrier) if:
+- (a) it is constrained with `wall` flag (wall/quay — already in DCEL, 017), OR
+- (b) angle between normals of two neighboring faces exceeds threshold (**dihedral angle / crease detection**
+  — public method for feature-preserving mesh processing).
 
-Там, где поверхность строится лоскутом Кунса (Coons patch, 043 / §14.3), СОСЕДНИЕ лоскуты должны
-сшиваться непрерывно по общей границе, а не давать скачок/излом на шве: партия независимо
-посчитанных патчей обязана быть согласована на швах.
+Any blending/smoothing/insertion goes **only through non-crease edges**. Through crease, values on
+different sides are independent, break preserved. At vertex on crease/wall — **TWO sets** of values
+(normal, direction, z-increment) on different sides, don't mix through barrier (z-double on wall —
+exactly what deferred in 020 and done in 054).
 
-- Лоскут Кунса сам — публичная классика (Coons 1967; Farin 2002), патентно чист.
-- Проблема та же: общая граница двух лоскутов даёт совпадающие значения (C0), желательно и
-  согласованные поперечные производные (C1), иначе шов видно.
-- **Условие гладкой сшивки** (из публичных источников, найти и процитировать): общие граничные кривые
-  И согласованные cross-boundary derivatives на шве.
-- Через crease/стену сшивать **НЕ надо** — разрыв законен.
-- **Инвариант:** на общей границе двух лоскутов значения совпадают (C0) — тест. (Этот же инвариант
-  заведён и в 043 — держать синхронно.)
+> Side benefit: crease-detect by normal angle — this IS detector of "sharp slopes and walls". Marks
+> introduced here for continuity **reused in 054** as input for isobath pinning to walls.
+
+> **STOP-FLAG (clean-room).** Specific dihedral-angle threshold and "steep drop at wall" needs
+> public citation (CLAUDE.md §1) — without it calibrated as own solution in DECISIONS. In file
+> `GEOMORPHOLOGY_METHODS.md` crease/dihedral-detection not present — find public source
+> (feature-preserving mesh processing), enter in §14 and DECISIONS before code. No source → stop.
 
 ---
 
-## Проверка (обязательно, иначе фикс бессмыслен)
+## Part 1. Continuity at edge / face point insertion
 
-- **Continuity-тест (как во вьювере):** на стыках НЕ-crease граней скачок высоты < eps (было 68% /
-  1.44 м → должно стать как у наива, ~float-шум). На crease-рёбрах разрыв **СОХРАНЁН** (стена осталась
-  вертикальной — проверить, что НЕ размазалась).
-- **Гладко ≠ правильно:** после фикса непрерывности ОБЯЗАТЕЛЬНО перемерить ошибку против truth
-  (shape-метрика / per-region, тот же валидатор, что выявил проигрыш геоморфа — 038). C0 убирает
-  артефакт рендера, пользу не доказывает. Честные исходы: (а) стало гладко и ближе к truth — хорошо;
-  (б) стало гладко, но не ближе — значит направленное сглаживание и не должно бить P1 на гладком дне
-  (уже видели), ценность в реконструкции к данным (051/054). Любой исход — результат, параметры не
-  подгонять ради числа (стоп-флаг §13.30 / DECISIONS 2026-06-20).
-- **Вьювер (050/052):** показать стыки до/после, **crease-рёбра отдельным цветом**, и что стена осталась
-  обрывом, а гладкое дно стало гладким. Тумблер наив/улучшение.
+When new sub-vertex added to surface (on edge or inside face, 040), its height and
+local form must be agreed with NEIGHBORS through shared edge — else jump at joint.
+
+- **Per-vertex quantities instead of per-face — key.** Currently normal/gradient taken per-face (`faceSlope`),
+  hence jumps. Move to **per-vertex** (direction, coherence, normal, blend weight) and at point q
+  mix them **barcentrically** from three face vertices. Shared vertices → shared values on edge → C0.
+  `vertexDirections` (`af.dirs`, `{theta, coherence}`) already gives per-vertex direction/coherence —
+  **reuse, don't duplicate**.
+- **C1 (tangent smoothness, no creases) — public foundation already in file §9.** If vertex normals not enough for C1,
+  need vertex gradients/tangents. Candidates with sources:
+  - **Sibson C1** `I1(x)=Σλ_i(z_i+½g_iᵀ(x−p_i))` — gradient-blend, quadratic precision (§9.3);
+  - **Clough-Tocher (reduced HCT) C1 over CDT** (§9.4) — truly C1, 10 DOF/patch;
+  - **Farin BB-cubic** (Bobach & Umlauf 2006) — truly C1.
+  Pick one, justify in DECISIONS. (§9.7: **C1-cubic can exceed [min,max] at walls** →
+  bracket-clamp mandatory, see below.)
+- **Sign trap (don't step):** structure direction θ — this is **UNSIGNED AXIS, period π**, not
+  vector. Don't barycentrally mix angle itself (θ and θ+180° = one axis → average gives garbage on turn),
+  but **(cos2θ, sin2θ)** component-wise (or tensor), then extract direction. Else at joints where
+  direction turns, you get new twists. (Same trick already in `anisotropy`.)
+- **Clamp — separate break source.** min/max non-smooth; clamp to range [lo,hi] of OWN face
+  not fixed by barycentric. Solve separately: clamp to common **vertex** range, not per-face.
+- Through crease-edges barycentric does NOT go — break is legal there.
+- **Invariant:** at original vertices z exact (originals-exact); at shared non-crease edge two neighboring
+  faces give matching height (C0) — jump < eps; bracket holds.
+
+## Part 2. Coons patch — also with continuous stitching
+
+Where surface built as Coons patch (Coons patch, 043 / §14.3), NEIGHBORING patches must
+stitch continuously along shared border, not give jump/crease at seam: batch of independently
+computed patches must be agreed at seams.
+
+- Coons patch itself — public classic (Coons 1967; Farin 2002), patent-clean.
+- Problem same: shared border of two patches gives matching values (C0), desirably also
+  agreed cross-boundary derivatives (C1), else seam visible.
+- **Smooth stitching condition** (from public sources, find and cite): shared boundary curves
+  AND agreed cross-boundary derivatives at seam.
+- Across crease/wall should NOT stitch — break is legal.
+- **Invariant:** on shared border of two patches values match (C0) — test. (Same invariant
+  filed in 043 — keep synchronized.)
+
+---
+
+## Verification (mandatory, else fix pointless)
+
+- **Continuity-test (as in viewer):** at non-crease face joints height jump < eps (was 68% /
+  1.44 m → should become like naive, ~float-noise). On crease-edges break **PRESERVED** (wall stayed
+  vertical — check NOT smoothed).
+- **Smooth ≠ correct:** after continuity fix MUST re-measure error against truth
+  (shape-metric / per-region, same validator that found geomorph loss — 038). C0 removes
+  render artifact, doesn't prove benefit. Honest outcomes: (a) became smooth and closer to truth — good;
+  (b) became smooth but not closer — means directed smoothing shouldn't beat P1 on smooth seabed
+  (seen before), value in data reconstruction (051/054). Any outcome — result, don't tune parameters for number
+  (stop-flag §13.30 / DECISIONS 2026-06-20).
+- **Viewer (050/052):** show joints before/after, **crease-edges separate color**, and that wall stayed
+  cliff while smooth seabed became smooth. Toggle naive/improvement.
 
 ## Acceptance (DoD)
 
-- **Гейт-вклад:** сечение/слой во вьювере до-после; crease отдельным цветом; честная таблица
-  RMSE per-region (continuity-фикс vs наив vs truth).
-- **Инвариант-тесты** (`tests/continuity_test.cpp`, `LL_TEST`):
-  - *C0 на НЕ-crease ребре*: скачок высоты между смежными гранями < eps.
-  - *Crease сохранён*: на wall/dihedral-crease ребре разрыв НЕ сглажен (стена вертикальна).
-  - *originals-exact* + *bracket* + *детерминизм*.
-- (правило проекта: стадия не существует без гейт-картинки И инвариант-теста)
+- **Gate contribution:** slice/layer in viewer before-after; crease separate color; honest table
+  RMSE per-region (continuity-fix vs naive vs truth).
+- **Invariant tests** (`tests/continuity_test.cpp`, `LL_TEST`):
+  - *C0 at non-crease edge*: height jump between adjacent faces < eps.
+  - *Crease preserved*: at wall/dihedral-crease edge break NOT smoothed (wall vertical).
+  - *originals-exact* + *bracket* + *determinism*.
+- (project rule: stage does not exist without gate picture AND invariant test)
 
-## Публичные источники
+## Public sources
 
-- **C1-интерполяция по триангуляции:** `GEOMORPHOLOGY_METHODS.md` §9 (Sibson 1981 C1; Clough & Tocher
-  1965; Farin 2002; Bobach & Umlauf 2006 — все verified в §9.5).
-- **Coons / сшивка:** §14.3, §9.5 (Coons 1967; Farin 2002; C1 triangular Coons — PLOS One 2020,
+- **C1-interpolation over triangulation:** `GEOMORPHOLOGY_METHODS.md` §9 (Sibson 1981 C1; Clough & Tocher
+  1965; Farin 2002; Bobach & Umlauf 2006 — all verified in §9.5).
+- **Coons / stitching:** §14.3, §9.5 (Coons 1967; Farin 2002; C1 triangular Coons — PLOS One 2020,
   DOI:10.1371/journal.pone.0231617).
-- **Crease detection по dihedral-углу — ИСТОЧНИКА В ДОСЬЕ ПОКА НЕТ** (стоп-флаг): найти публичный
-  (feature-preserving mesh processing / dihedral-angle feature edges), занести в §14 и DECISIONS.
-- **Непрерывная сшивка Кунс/Безье-лоскутов** (cross-boundary derivatives) — найти и процитировать.
+- **Crease detection by dihedral-angle — SOURCE NOT IN FILE YET** (stop-flag): find public
+  (feature-preserving mesh processing / dihedral-angle feature edges), enter in §14 and DECISIONS.
+- **Continuous stitching of Coons/Bezier patches** (cross-boundary derivatives) — find and cite.
 
-## Рамки
+## Scope
 
-- Опирайся на построенное (`Dcel` + wall-флаги, `vertexDirections`/`af.dirs`, `faceSlope`,
-  `planCurvatureAt`, `local_quad`, `sampleDepth`, `contour_tin`) **без дублирования**.
-- Open/Closed: новый код — отдельный файл + 1 строка регистрации; ядро `cdt`/`dcel`/`predicates` не
-  трогаем.
-- Каждый нетривиальный метод — публичный источник (C1-интерполяция, crease detection, сшивка Кунса).
-  Нет источника → **стоп-флаг**.
-- Per-commit лимиты; тест на каждый шаг; детерминизм; каждый коммит зелёный.
-- Инварианты держать: originals-exact, bracket, стена = барьер смежности DCEL.
+- Build on built (`Dcel` + wall-flags, `vertexDirections`/`af.dirs`, `faceSlope`,
+  `planCurvatureAt`, `local_quad`, `sampleDepth`, `contour_tin`) **without duplication**.
+- Open/Closed: new code — separate file + 1 registration line; core `cdt`/`dcel`/`predicates` untouched.
+- Every non-trivial method — public source (C1-interpolation, crease detection, Coons stitching).
+  No source → **stop-flag**.
+- Per-commit limits; test at each step; determinism; every commit green.
+- Maintain invariants: originals-exact, bracket, wall = DCEL adjacency barrier.
 
-## Первое действие для агента
+## First action for agent
 
-1. **Поиск в интернете (до кода):** как делают C1-непрерывную интерполяцию по триангуляции с учётом
-   вершинных нормалей/градиентов (sanity-check к §9), и как непрерывно сшивают соседние лоскуты Кунса
-   (cross-boundary derivatives), и как детектят crease по dihedral-углу. Собрать 2–3 публичных метода с
-   источниками, предложить выбор в **DECISIONS**, занести crease-источник в §14.
-2. Ввести **crease-рёбра** (wall-флаг + dihedral-порог) как барьеры непрерывности + тест.
-3. Часть 1 (непрерывная вставка по per-vertex величинам) и Часть 2 (сшивка Кунса), маленькими зелёными
-   коммитами, с continuity-тестом и перемером против truth.
+1. **Web search (before code):** how to make C1-continuous interpolation over triangulation accounting for
+   vertex normals/gradients (sanity-check to §9), and how to continuously stitch neighboring Coons patches
+   (cross-boundary derivatives), and how to detect creases by dihedral-angle. Gather 2–3 public methods with
+   sources, propose choice in **DECISIONS**, enter crease-source in §14.
+2. Introduce **crease-edges** (wall-flag + dihedral-threshold) as continuity barriers + test.
+3. Part 1 (continuous insertion by per-vertex quantities) and Part 2 (Coons stitching), small green
+   commits, with continuity-test and re-measure against truth.
 
-**Согласуй план после шага 1, прежде чем кодить.**
+**Agree plan after step 1, before coding.**
 
 ---
 
-## Журнал (что проверено / что отброшено) — вести честно, дополнять снизу
+## Log (what verified / what rejected) — keep honest, add to bottom
 
 ### 2026-06-21
 
-- **057 (само-тест) готов** (коммит b66a5e7) — меряет иглы и изломы числом. База ДО фикса:
-  морщины (свободные рёбра) = **929**, worst = **2.93 м**; законные (стена/контур) = **520**;
-  наив (контроль) = **0**.
+- **057 (self-test) ready** (commit b66a5e7) — measures spikes and creases numerically. Base BEFORE fix:
+  wrinkles (free edges) = **929**, worst = **2.93 m**; legal (wall/contour) = **520**;
+  naive (control) = **0**.
 
-- **Гипотеза A — непрерывный per-vertex STEER (только направление/coherence): ОТБРОШЕНА.**
-  Сделал направление и анизотропию непрерывными по вершинам, набор соседей оставил per-face.
-  Замер: 929 → **882** (−5%). Почти ноль. Вывод: морщины растут **не** из направления, а из
-  per-face **набора соседей** (k-ring засеян тремя углами грани; у соседа третий угол другой →
-  другое облако → другой фит → скачок). Откатил.
+- **Hypothesis A — continuous per-vertex STEER (direction/coherence only): REJECTED.**
+  Made direction and anisotropy continuous by vertices, left neighbor set per-face.
+  Measure: 929 → **882** (−5%). Nearly zero. Conclusion: wrinkles grow **not** from direction, but from
+  per-face **neighbor set** (k-ring seeded by three face angles; neighbor has different third angle →
+  different cloud → different fit → jump). Rolled back.
 
-- **Гипотеза B — per-vertex MLS-поправка, смешанная барицентрически: ЧАСТИЧНО (дала C0, не C1).**
-  Каждая из 3 вершин грани даёт свою поправку (облако `kRing` от ОДНОЙ вершины, свой steer из
-  `af.dirs[v]`), бленд по барицентрике q. Замер: морщины 929 → **8**, worst 2.93 → **1.90 м**;
-  «законные» 520 → **53 ≈ только стены** (рёбра-контуры — НЕ breakline — стали проходиться гладко,
-  и это **правильно**). Тесты 86/0. **НО:** это **C0** (ушла ступенька высоты), **не C1** — наклон
-  на ребре всё ещё скачет → **свободные рёбра по-прежнему видны гранёными изломами**. Закрыло дыру,
-  не убрало гранёность. Код в дереве (`aniso_estimator.cpp`), **не закоммичен** — решить: оставить
-  как ступень к C1 или откатить и сразу целиться в C1-патч.
+- **Hypothesis B — per-vertex MLS-correction, blended barycentrally: PARTIAL (gave C0, not C1).**
+  Each of 3 face vertices gives own correction (cloud `kRing` from ONE vertex, own steer from
+  `af.dirs[v]`), blend by barycentric q. Measure: wrinkles 929 → **8**, worst 2.93 → **1.90 m**;
+  "legal" 520 → **53 ≈ only walls** (contour-edges — NOT breakline — became smooth passages,
+  and this is **correct**). Tests 86/0. **BUT:** this is **C0** (height step gone), **not C1** — slope
+  at edge still jumps → **free edges still visible as faceted creases**. Closed hole,
+  didn't remove faceting. Code in tree (`aniso_estimator.cpp`), **not committed** — decide: keep
+  as step to C1 or roll back and aim directly at C1-patch.
 
-- **Находка про сам тест (→ занесено в 057):** `surface_diag` меряет только **C0** (скачок ВЫСОТЫ в
-  середине ребра), **не C1** (скачок НАКЛОНА). Поэтому «8» **не** значит «рёбра не видны». Нужна
-  C1/dihedral-метрика, иначе тест не мерило для C1-фикса.
+- **Finding about test itself (→ entered in 057):** `surface_diag` measures only **C0** (HEIGHT jump in
+  edge midpoint), **not C1** (SLOPE jump). So "8" does NOT mean "edges invisible". Need
+  C1/dihedral-metric, else test is not measure for C1-fix.
 
-- **Открыто — C1 поперёк свободных рёбер с сохранением breakline.** Запущен deep-research
-  `wcip5tyne` (публичные источники, clean-room): curved PN triangles (Vlachos 2001), Phong
-  tessellation (Boubekeur & Alexa 2008), Coons/Gregory, sharp-edge preservation. Результат → в
-  DECISIONS + `GEOMORPHOLOGY_METHODS.md` §9.8, **выбрать метод**. PN/Phong отклонены (только C0 +
-  двигают xy); выбран **Clough-Tocher reduced-HCT** (истинный C1 над heightfield).
+- **Open — C1 across free edges preserving breakline.** Launched deep-research
+  `wcip5tyne` (public sources, clean-room): curved PN triangles (Vlachos 2001), Phong
+  tessellation (Boubekeur & Alexa 2008), Coons/Gregory, sharp-edge preservation. Result → in
+  DECISIONS + `GEOMORPHOLOGY_METHODS.md` §9.8, **pick method**. PN/Phong rejected (only C0 +
+  move xy); selected **Clough-Tocher reduced-HCT** (true C1 over heightfield).
 
-- **C1-линейка добавлена** (двугранный угол на свободном ребре, иглы исключены). Сравнение методов на
-  аналитическом дне (свободные рёбра, средний двугранный угол; меньше = глаже):
-  | метод | C1 free-dihedral mean | worst | C0-морщины |
+- **C1-ruler added** (dihedral angle on free edge, spikes excluded). Method comparison on
+  analytical seabed (free edges, mean dihedral angle; smaller = smoother):
+  | method | C1 free-dihedral mean | worst | C0-wrinkles |
   |---|---|---|---|
-  | наив P1 (baseline) | **0.68°** | — | 0 |
+  | naive P1 (baseline) | **0.68°** | — | 0 |
   | MlsC0 | 2.71° | 23.5° | 8 |
   | TangentBlend (Σλ(z+g·Δ)) | 5.24° | 40.5° | 8 |
-  | **Clough-Tocher** (истинный C1) | 3.42° | 23.5° | 8 |
+  | **Clough-Tocher** (true C1) | 3.42° | 23.5° | 8 |
 
-  **Находка (для статьи):** ВСЕ методы апскейла делают поверхность ПО НАКЛОНУ не глаже наива P1
-  (0.68°) — на гладком плотно-триангулированном дне P1 почти оптимален (эхо находки про RMSE,
-  TIMELOG 2026-06-21 §7). Даже **истинный C1 (Clough-Tocher)** не выигрывает: его C1-преимущество
-  (убранный излом на ребре) — эффект высшего порядка и тонет в РЕАЛЬНОЙ кривизне дна, которую
-  конечно-разностная метрика ловит наравне; плюс crude per-vertex градиенты дают CT лёгкий overshoot
-  («extraneous creases», предупреждал и PN-paper). CT корректен по построению (линейная точность
-  1e-11, интерполяция вершин точная, формулы Kosinka/Speleers/Farin), доступен как выбор метода, но
-  измеримой пользы по гладкости на этих данных НЕ даёт. **Самый гладкий и точный — сам наив P1.**
+  **Finding (for article):** ALL upscale methods make surface BY SLOPE not smoother than naive P1
+  (0.68°) — on smooth densely-triangulated seabed P1 nearly optimal (echo of RMSE finding,
+  TIMELOG 2026-06-21 §7). Even **true C1 (Clough-Tocher)** doesn't win: its C1-advantage
+  (removed slope crease at edge) — higher-order effect and drowns in REAL seabed curvature, which
+  finite-difference metric catches equally; plus crude per-vertex gradients give CT slight overshoot
+  ("extraneous creases", warned also PN-paper). CT correct by construction (linear precision
+  1e-11, vertex interpolation exact, Kosinka/Speleers/Farin formulas), available as method choice, but
+  measurable smoothness benefit on this data NOT given. **Smoothest and most accurate — naive P1 itself.**
 
-  Открыто для будущего (если вернёмся к C1): (1) лучшие per-vertex градиенты (взвешенный МНК-план по
-  1-кольцу вместо площадного среднего) — снять overshoot CT; (2) аналитический C1-тест (сравнить
-  градиент кубики поперёк ребра в пределе), чтобы доказать C1 численно, а не только по построению.
+  Open for future (if return to C1): (1) better per-vertex gradients (weighted LS-plane over
+  1-ring instead of area average) — remove CT overshoot; (2) analytical C1-test (compare
+  cubic gradient across edge at limit) to prove C1 numerically, not just by construction.
 
-- **ИСПРАВЛЕНИЕ (важно, автор поймал на ошибке).** Вывод «наив самый гладкий, CT не помогает» был
-  **НЕВЕРЕН** — это артефакт кривой метрики. C1-линейка мерила градиент **конечной разностью на 25%
-  внутрь грани**: у плоского наива проба чистая, у ИЗОГНУТОГО CT она ловит ещё и кривизну (само
-  сглаживание!) и записывает его в «излом» → штраф CT ровно за то, ради чего он нужен. Сравнение было
-  нечестным. Реализовал **аналитический градиент CT** (`cloughTocherGradAt`) и перемерил честно —
-  настоящий излом наклона НА ребре (угол между градиентами CT с двух граней в середине ребра):
+- **CORRECTION (important, author caught error).** Conclusion "naive smoothest, CT doesn't help" was
+  **WRONG** — this is artifact of bad metric. C1-ruler measured gradient **by finite-difference 25%
+  into face**: on flat naive probe clean, on CURVED CT it catches also curvature (smoothing itself!) and
+  writes it into "crease" → CT penalty exactly for what it's needed. Comparison was unfair. Implemented
+  **analytical gradient CT** (`cloughTocherGradAt`) and re-measured honestly — true slope crease
+  AT edge (angle between CT gradients from two faces at edge midpoint):
 
-  | метрика излома на свободном ребре | наив (фасеты) | Clough-Tocher |
+  | crease metric on free edge | naive (facets) | Clough-Tocher |
   |---|---|---|
-  | конечная разность 25%-в (кривая, штрафует кривизну) | 0.68° | 3.42° ❌ артефакт |
-  | **аналитический градиент на ребре (честная)** | **0.615°** | **0.246°** ✅ |
+  | finite-difference 25%-in (curved, penalizes curvature) | 0.68° | 3.42° ❌ artifact |
+  | **analytical gradient at edge (honest)** | **0.615°** | **0.246°** ✅ |
 
-  По честной метрике **CT в 2.5× глаже наива** — апскейл убирает фасетный излом, как и должен.
-  Подтверждено минимальным демо (квадрат 10м, диагонали 5/7, вертикальные нормали,
-  `tools/ct_square_demo` + `plot_ct_demo.py`): наив — острый V по диагонали, CT — гладко.
-  Урок: конечно-разностная метрика гладкости смещена в пользу плоского P1; для C1-методов мерить
-  истинный излом аналитическим градиентом. Метрика 057 (finite-diff dihedral) — с этой оговоркой.
+  By honest metric **CT 2.5× smoother than naive** — upscale removes facet crease, as should.
+  Confirmed by minimal demo (10m square, diagonals 5/7, vertical normals,
+  `tools/ct_square_demo` + `plot_ct_demo.py`): naive — sharp V along diagonal, CT — smooth.
+  Lesson: finite-difference smoothness metric biased toward flat P1; for C1-methods measure
+  true crease by analytical gradient. Metric 057 (finite-diff dihedral) — with this caveat.

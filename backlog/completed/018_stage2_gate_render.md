@@ -1,53 +1,53 @@
-# 018 — Гейт Стадии 2: рендер CDT со стенами
+# 018 — Stage 2 gate: CDT render with walls
 
-- Стадия: 2
-- Модуль: TOOLS / GATES
-- Сложность: medium
-- Зависит от: 015, 016, 017
-- Блокирует: 019
+- Stage: 2
+- Module: TOOLS / GATES
+- Complexity: medium
+- Depends on: 015, 016, 017
+- Blocks: 019
 
-## Цель
+## Goal
 
-Видимый гейт Стадии 2: сырой TIN (wireframe + flat-shade), **constrained-рёбра и стены
-подсвечены**, проверка «стены стоят, ничего не течёт через них». Картинка в `gates/`.
+Visible Stage 2 gate: raw TIN (wireframe + flat-shade), **constrained edges and walls
+highlighted**, check "walls stand, nothing flows through them". Picture in `gates/`.
 
-## Что сделать
+## What to do
 
-- Команда `leadline cdt <chart> <out.tin>` (constrained-триангуляция чарта) — экспорт TIN
-  с пометкой рёбер (обычное / constrained / wall).
-- Рендер: обычные рёбра тонким серым, constrained — синим, wall — жирным чёрным;
-  узлы depth-coloured (как в текущем вьюере). Интерактивный HTML — расширить
-  `view_triangulation.py`; статический PNG для гейта — `render_tin.py`.
-- Гейт-картинка `gates/stage2_cdt_walls_<chart>.png` (синтетика и/или реальный ENC).
+- Command `leadline cdt <chart> <out.tin>` (constrained triangulation of chart) — export
+  TIN with edge marks (normal / constrained / wall).
+- Render: normal edges thin gray, constrained — blue, wall — thick black; nodes depth-colored
+  (as in current viewer). Interactive HTML — extend `view_triangulation.py`; static PNG for
+  gate — `render_tin.py`.
+- Gate picture `gates/stage2_cdt_walls_<chart>.png` (synthetic and/or real ENC).
 
 ## Acceptance (DoD)
 
-- На картинке видно, что каждый контур/стена — рёбра сетки (не «поверх»).
-- Стены образуют непрерывный барьер; визуально через них треугольники не «сшиты».
-- **Гейт отсматривает автор** (Стадия 3 не стартует до этого, CLAUDE.md / BRIEF §6).
+- Picture shows each contour/wall as mesh edges (not "on top").
+- Walls form continuous barrier; visually triangles across them not "stitched".
+- **Author reviews gate** (Stage 3 doesn't start before this, CLAUDE.md / BRIEF §6).
 
-## Публичные источники
+## Public sources
 
-— (рендер; plotting-only, CLAUDE.md «logic in C++, plotting in Python»).
+— (render; plotting-only, CLAUDE.md "logic in C++, plotting in Python").
 
-## Заметки clean-room
+## Clean-room notes
 
-Только чтение экспортированных данных и отрисовка; геометрия не считается в Python.
+Only reading exported data and drawing; geometry not computed in Python.
 
 ---
 
-## Результат (выполнено 2026-06-20)
-- **Реализовано:** команда `leadline cdt <chart> <out.tin>`; формат `.tin` v2 (вершины с глубиной +
-  секция `E` constrained-рёбер, wall=0/1); рендер `tools/render_tin.py` (PNG) и
+## Result (completed 2026-06-20)
+- **Implemented:** command `leadline cdt <chart> <out.tin>`; `.tin` v2 format (vertices with
+  depth + section `E` of constrained edges, wall=0/1); render `tools/render_tin.py` (PNG) and
   `tools/view_triangulation.py` (plotly, zoom/pan).
-- **Как работает:** рендер читает `.tin` v2 и рисует серую сетку, **синие** constrained-контуры
-  как рёбра сетки, **жирные чёрные** стены-break-edges, узлы по глубине (Viridis). Контуры — не
-  «поверх», а настоящие рёбра.
-- **Гейт:** `gates/stage2_cdt_analytic.png` (1435 узлов, 2834 треуг., 1348 контурных + 1 стенное
-  ребро), `gates/stage2_cdt_enc_us5ny1cm.png` (реальный NOAA ENC). Интерактив: `data/stage2/*.html`.
-- **Проверено (скептик):** точным целочисленным тестом — все 1349/97 constrained-рёбер реально в
-  сетке (0 пропущено) и 0 рёбер пересекают стену. Инварианты в CI — [019](019_stage2_invariants_tests.md).
-- **Чем управляется:** вход — `SparseChart`; цвета/толщины — в скриптах рендера (plotting-only).
-- **С чем связана:** визуализирует выход [015](015_cdt_constrained_edges.md)/[017]; **гейт
-  отсматривает автор** — Стадия 3 не стартует до этого (BRIEF §6).
-- **Диагностика:** если контур виден линией, но не лежит на рёбрах сетки — constraint не вставлен.
+- **How it works:** render reads `.tin` v2 and draws gray mesh, **blue** constrained contours
+  as mesh edges, **thick black** wall break-edges, nodes by depth (Viridis). Contours not
+  "on top" but real edges.
+- **Gate:** `gates/stage2_cdt_analytic.png` (1435 nodes, 2834 tri, 1348 contour + 1 wall edge),
+  `gates/stage2_cdt_enc_us5ny1cm.png` (real NOAA ENC). Interactive: `data/stage2/*.html`.
+- **Verified (skeptic):** exact integer test — all 1349/97 constrained edges really in mesh
+  (0 missed) and 0 edges cross wall. Invariants in CI — [019](019_stage2_invariants_tests.md).
+- **Controlled by:** input — `SparseChart`; colors/widths — in render scripts (plotting-only).
+- **Linked to:** visualizes output of [015](015_cdt_constrained_edges.md)/[017]; **author
+  reviews gate** — Stage 3 doesn't start before this (BRIEF §6).
+- **Diagnostics:** if contour seen as line but not on mesh edges — constraint not inserted.

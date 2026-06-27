@@ -1,121 +1,116 @@
-# 050 — Интерактивный вьювер, шаг 1: VTK-экспорт для ParaView (ноль кода UI)
+# 050 — Interactive viewer, step 1: VTK export for ParaView (zero UI code)
 
-- Стадия: — (инструмент визуализации, вне stage-gate модели; читает данные Стадий 2–4)
-- Модуль: GATES
-- Сложность: medium
-- Зависит от: 033 (наив/геоморф/confidence/truth как поверхности сравнения; машинерия `buildStage4Mesh`/`sampleStage4Fields` уже в `main.cpp`)
-- Блокирует: 052
-- Дата старта: 2026-06-20
+- Stage: — (visualization tool, outside stage-gate model; reads data from Stages 2–4)
+- Module: GATES
+- Complexity: medium
+- Depends on: 033 (naive/geomorph/confidence/truth as comparison surfaces; `buildStage4Mesh`/`sampleStage4Fields` machinery already in `main.cpp`)
+- Blocks: 052
+- Start date: 2026-06-20
 
-## Состояние (реализовано, ждёт визуального гейта автора)
-Сделано: `src/stage4.{h,cpp}` (вынесена сборка поверхности из main, добавлен `chart`),
-`src/export/viewer_data.{h,cpp}` (display-рефайн k×k + рёбра+типы + sparse + truth),
+## Status (implemented, awaiting visual gate from author)
+Done: `src/stage4.{h,cpp}` (surface assembly factored out from main, `chart` added),
+`src/export/viewer_data.{h,cpp}` (display-refined k×k + edges+types + sparse + truth),
 `src/export/vtk_export.{h,cpp}` (4 legacy-ASCII `.vtk`), CLI `leadline vtk-export <outdir>`,
-тест `tests/vtk_export_test.cpp` (живой тумблер / consistency на узлах / детерминизм / счётчики),
-`docs/VIEWER_PARAVIEW.md`, скрипт `scripts/view_paraview.sh` + слэш-команда `/view-paraview`.
-Тумблер живой: max|z_naive−z_geomorph| ≈ 3.42 м в интерьере, ==0 на узлах. Все тесты зелёные.
-**Гейт открыт:** автор сам открывает в ParaView и таскает ползунок сечения.
+test `tests/vtk_export_test.cpp` (live toggle / consistency at nodes / determinism / counters),
+`docs/VIEWER_PARAVIEW.md`, script `scripts/view_paraview.sh` + slash command `/view-paraview`.
+Toggle is live: max|z_naive−z_geomorph| ≈ 3.42 m in interior, ==0 at nodes. All tests green.
+**Gate open:** author opens in ParaView and drags the slice slider.
 
-## Зачем
-Автору не хватает не PNG-рендеров (агент выбирает ракурс), а возможности **самому
-крутить исходник**: вращать триангуляцию, переключать наив/геоморф на одной сетке,
-динамически двигать сечение. ParaView даёт ползунок сечения, орбиту и Warp из коробки —
-нужны только правильные файлы. Это позволяет автору СВОИМИ ГЛАЗАМИ проверить спор
-«даёт тальвег разницу или нет», без RMSE и без веры в агента. Шаг 1 даёт «глаза»
-сегодня; постоянный three.js-инструмент — отдельная задача 052.
+## Why
+Author needs not PNG renders (agent picks the angle), but the ability to **manipulate the source yourself**:
+rotate triangulation, toggle naive/geomorph on one mesh, dynamically move the slice. ParaView gives slice
+slider, orbit, and Warp out of the box — only correct files needed. This lets the author CHECK with THEIR OWN EYES
+the claim "does thalweg make a difference or not", without RMSE and without trusting the agent. Step 1 gives "eyes"
+today; permanent three.js tool — separate task 052.
 
-**Это чистая визуализация.** Вьювер только ЧИТАЕТ уже посчитанные поверхности и пишет
-файлы — никакой реконструкционной логики сюда не заводить. Безопасно для clean-room.
+**This is pure visualization.** Viewer only READS already-computed surfaces and writes
+files — no reconstruction logic here. Safe for clean-room.
 
-## Что должно быть видно (требования автора, дословно)
-1. **Truth** (held-out правда) и **прорежённый исходник** наложенные — видно, что выкинули, а что осталось во входе.
-2. **Сама триангуляция**: узлы, рёбра, **constrained-рёбра отдельным цветом**, стены отдельным цветом.
-3. **Тумблер НАИВ / ГЕОМОРФ на ОДНОЙ И ТОЙ ЖЕ сетке** — переключаю раскраску/Warp и вижу, как меняется поверхность, не перестраивая триангуляцию.
-4. **Динамическое сечение**: ползунок уровня — двигаю, изобата (горизонтальный срез поверхности) пересчитывается в реальном времени (в ParaView это фильтр Slice/Contour).
-5. **3D-вращение мышкой** (орбита ParaView) — крутить рельеф под любым углом.
+## What should be visible (author requirements, verbatim)
+1. **Truth** (held-out ground truth) and **thinned source chart** overlaid — see what was discarded and what remained in input.
+2. **The triangulation itself**: nodes, edges, **constrained-edges in separate color**, walls in separate color.
+3. **NAIVE / GEOMORPH toggle on the SAME mesh** — switch coloring/Warp and see the surface change without rebuilding triangulation.
+4. **Dynamic slicing**: level slider — drag it, isobath (horizontal surface section) recalculates in real time (in ParaView this is Slice/Contour filter).
+5. **3D mouse rotation** (ParaView orbit) — rotate seabed at any angle.
 
-## ⚠️ Критическая тонкость (не реализовать наивно — иначе тумблер «мёртвый»)
-На **исходных вершинах TIN** `z_naive == z_geomorph` (== `tin.depth`) по инварианту
-CONSISTENCY: обе поверхности воспроизводят источник точно. Вся разница наив↔геоморф
-живёт **внутри граней** (`anisoEstimateAt` ≠ `baryDepth` в интерьере; на вершинах
-совпадают). Если экспортировать скаляры только на вершины базовой CDT, автор
-переключит тумблер и **увидит ноль изменений** — и прочитает это как «тальвег не даёт
-разницы», хотя это артефакт экспорта, а не находка. Это прямо саботирует цель задачи.
-**Поэтому surface-меш для скаляров обязан быть display-рефайнут**: каждая грань TIN
-разбивается k×k (display-only тесселяция, чисто для просмотра), `z_naive`/`z_geomorph`
-сэмплируются в каждой под-точке через существующие `baryDepth` / `anisoEstimateAt`.
-Базовая топология TIN (узлы/рёбра/constrained/стены) идёт **отдельным** слоем рёбер
-поверх. Рефайн — display-only: он НЕ вставляет вершины в пайплайн, ничего не
-реконструирует, только плотнее сэмплирует две уже построенные поверхности.
+## ⚠️ Critical subtlety (do not implement naively — else toggle is "dead")
+At **original TIN vertices** `z_naive == z_geomorph` (== `tin.depth`) by CONSISTENCY invariant:
+both surfaces reproduce the source exactly. All naive↔geomorph difference lives **inside faces**
+(`anisoEstimateAt` ≠ `baryDepth` in interior; at vertices they coincide). If exporting scalars only to
+base CDT vertices, author flips the toggle and **sees zero change** — and reads this as "thalweg makes no
+difference", though it's an export artifact, not a finding. This directly sabotages task goals.
+**Therefore surface mesh for scalars must be display-refined**: each TIN face is divided k×k (display-only tessellation,
+purely for viewing), `z_naive`/`z_geomorph` sampled at each sub-point via existing `baryDepth` / `anisoEstimateAt`.
+Base TIN topology (nodes/edges/constrained/walls) goes as **separate** edge layer on top. Refinement is display-only:
+it does NOT insert vertices into pipeline, reconstructs nothing, only samples more densely the two already-built surfaces.
 
-## Что сделать
-- **GATES/export** (`src/export/vtk_export.{h,cpp}`, новый модуль рядом с `writeTin`): hand-rolled
-  **legacy ASCII `.vtk`** писатель (без XML/base64/zlib → ноль новых зависимостей, детерминизм
-  тривиален). Реюзать `buildStage4Mesh` (даёт `TinField`+`Dcel`+`AnisoField`+`Quantizer`) и
-  существующие эвалуаторы — НЕ дублировать формулы. Файлы (точные имена → в docs):
-  - `tin_surface.vtk` — `UNSTRUCTURED_GRID`: display-рефайнутые треугольники; `POINT_DATA` три
-    скаляра на одной сетке — `z_naive`, `z_geomorph`, `confidence` (`baryDepth` / `anisoEstimateAt`
-    / `confidenceAt` в под-точках). Один файл, три скаляра → переключение в ParaView = смена
-    Coloring/Warp-скаляра, меш не трогаем (требование 3).
-  - `tin_edges.vtk` — `POLYDATA` lines: ВСЕ рёбра базовой CDT; `CELL_DATA` скаляр
-    `edge_type` ∈ {0 normal, 1 constrained, 2 wall} (из флагов `HalfEdge.constrained/.wall` или
-    `ConstraintSegment.wall`) → автор подсвечивает Threshold-ом (требование 2).
-  - `truth.vtk` — `STRUCTURED_POINTS` (= image data) из `TruthField`/`GridSpec`; `POINT_DATA` depth.
-  - `sparse.vtk` — `POLYDATA` прорежённого чарта: контуры как polylines (+скаляр `level`),
-    соундинги как verts (+depth), стены как polylines (`feature_type` флаг) (требования 1–2).
-- **CLI** (`src/main.cpp`): команда `leadline vtk-export <outdir>` — прогнать stage4-меш, записать
-  все четыре `.vtk`. Добавить в usage. Параметр рефайна k (default фикс., напр. 4) — детерминированный.
-- **TESTS** (`tests/vtk_export_test.cpp`, харнес `LL_TEST`): формат валиден (заголовки/счётчики
-  сходятся с числом точек/ячеек), **детерминизм** (повторный экспорт → байт-идентичные файлы),
-  и **anti-dead-toggle**: на ≥1 интерьерной под-точке `z_geomorph != z_naive` (тумблер живой),
-  при этом на базовых вершинах `z_naive == z_geomorph == tin.depth` (CONSISTENCY держится).
-- **DOCS** (`docs/VIEWER_PARAVIEW.md`): точные имена файлов и что в каждом; **пошагово** —
-  открыть `tin_surface.vtk`, `Filters → Slice` (ось Z, тащить ползунок Origin) ИЛИ `Contour` по
-  `z_naive`/`z_geomorph` (ползунок значения) для динамического сечения; как наложить `sparse.vtk`
-  и `tin_edges.vtk` и подсветить constrained/стены через `Threshold` по `edge_type`; как сделать
-  `Warp By Scalar`, чтобы рельеф встал в 3D, и как переключить `z_naive`↔`z_geomorph` (смена
-  Coloring/Warp-скаляра); кавеат «advisory reconstruction, NOT navigational depth».
-- Записать итерации в `TIMELOG.md`.
+## What to do
+- **GATES/export** (`src/export/vtk_export.{h,cpp}`, new module next to `writeTin`): hand-rolled
+  **legacy ASCII `.vtk`** writer (no XML/base64/zlib → zero new dependencies, determinism trivial).
+  Reuse `buildStage4Mesh` (provides `TinField`+`Dcel`+`AnisoField`+`Quantizer`) and
+  existing evaluators — do NOT duplicate formulas. Files (exact names → in docs):
+  - `tin_surface.vtk` — `UNSTRUCTURED_GRID`: display-refined triangles; `POINT_DATA` three
+    scalars on one mesh — `z_naive`, `z_geomorph`, `confidence` (`baryDepth` / `anisoEstimateAt`
+    / `confidenceAt` at sub-points). One file, three scalars → switching in ParaView = change
+    Coloring/Warp scalar, mesh untouched (requirement 3).
+  - `tin_edges.vtk` — `POLYDATA` lines: ALL edges of base CDT; `CELL_DATA` scalar
+    `edge_type` ∈ {0 normal, 1 constrained, 2 wall} (from `HalfEdge.constrained/.wall` flags or
+    `ConstraintSegment.wall`) → author highlights with Threshold (requirement 2).
+  - `truth.vtk` — `STRUCTURED_POINTS` (= image data) from `TruthField`/`GridSpec`; `POINT_DATA` depth.
+  - `sparse.vtk` — `POLYDATA` of thinned chart: contours as polylines (+scalar `level`),
+    soundings as verts (+depth), walls as polylines (`feature_type` flag) (requirements 1–2).
+- **CLI** (`src/main.cpp`): command `leadline vtk-export <outdir>` — run stage4 mesh, write
+  all four `.vtk`. Add to usage. Refinement parameter k (default fixed, e.g. 4) — deterministic.
+- **TESTS** (`tests/vtk_export_test.cpp`, harness `LL_TEST`): format valid (headers/counters
+  match point/cell count), **determinism** (re-export → byte-identical files),
+  and **anti-dead-toggle**: at ≥1 interior sub-point `z_geomorph != z_naive` (toggle is live),
+  while at base vertices `z_naive == z_geomorph == tin.depth` (CONSISTENCY holds).
+- **DOCS** (`docs/VIEWER_PARAVIEW.md`): exact file names and contents; **step-by-step** —
+  open `tin_surface.vtk`, `Filters → Slice` (Z axis, drag Origin slider) OR `Contour` by
+  `z_naive`/`z_geomorph` (value slider) for dynamic slicing; how to overlay `sparse.vtk`
+  and `tin_edges.vtk` and highlight constrained/walls via `Threshold` by `edge_type`; how to make
+  `Warp By Scalar` so seabed stands in 3D, and how to toggle `z_naive`↔`z_geomorph` (change
+  Coloring/Warp scalar); caveat "advisory reconstruction, NOT navigational depth".
+- Record iterations in `TIMELOG.md`.
 
-## Порядок коммитов (ориентир, в рамках per-commit лимитов)
-1. `vtk_export`: `tin_surface.vtk` (display-рефайн + три скаляра на одной сетке) + `tin_edges.vtk` + тест формата/детерминизма/anti-dead-toggle.
-2. `truth.vtk` (structured points) + `sparse.vtk` (polydata) + CLI `vtk-export` + `docs/VIEWER_PARAVIEW.md`. → **ГЕЙТ шага 1**.
+## Commit order (guide, within per-commit limits)
+1. `vtk_export`: `tin_surface.vtk` (display-refined + three scalars on one mesh) + `tin_edges.vtk` + test format/determinism/anti-dead-toggle.
+2. `truth.vtk` (structured points) + `sparse.vtk` (polydata) + CLI `vtk-export` + `docs/VIEWER_PARAVIEW.md`. → **GATE step 1**.
 
 ## Acceptance (DoD)
-- Команда `leadline vtk-export <outdir>` пишет четыре `.vtk`; все открываются в ParaView без плясок.
-- **Гейт (автор проверит сам):** автор открыл файлы, видит триангуляцию + наложенный sparse + truth,
-  таскает ползунок Slice/Contour и сечение ползёт в реальном времени, крутит орбиту, переключает
-  `z_naive`↔`z_geomorph` и **видит, как меняется поверхность** (тумблер живой, не мёртвый).
-- **Инвариант-тесты:** формат валиден (счётчики сходятся); ДЕТЕРМИНИЗМ (байт-идентичный ре-экспорт);
-  anti-dead-toggle (geomorph≠naive в интерьере, ==на базовых вершинах). Гейт-PNG этой задаче НЕ
-  нужен — её гейт в том, что Я САМ открыл и покрутил (правило задачи).
-- (правило проекта: стадия/фича не существует без видимого гейта И инвариант-теста — здесь
-  это «автор покрутил в ParaView» + перечисленные ассерты формата/детерминизма/живого тумблера.)
+- Command `leadline vtk-export <outdir>` writes four `.vtk`; all open in ParaView without fuss.
+- **Gate (author checks self):** author opened files, sees triangulation + overlaid sparse + truth,
+  drags Slice/Contour slider and section moves in real time, rotates orbit, toggles
+  `z_naive`↔`z_geomorph` and **sees surface change** (toggle is live, not dead).
+- **Invariant tests:** format valid (counters match); DETERMINISM (byte-identical re-export);
+  anti-dead-toggle (geomorph≠naive in interior, ==at base vertices). Gate-PNG not needed for this task —
+  its gate is that I OPENED IT MYSELF AND ROTATED IT (task rule).
+- (project rule: stage/feature does not exist without visible gate AND invariant test — here
+  it's "author rotated in ParaView" + listed format/determinism/live-toggle asserts.)
 
-## Публичные источники
-- **VTK File Formats** — Kitware, *The VTK User's Guide* / file-format спецификация (legacy ASCII:
-  `STRUCTURED_POINTS`, `UNSTRUCTURED_GRID`, `POLYDATA`, `POINT_DATA`/`CELL_DATA`): открытый public
-  стандарт, https://docs.vtk.org/en/latest/design_documents/VTKFileFormats.html — записываем по
-  публичной спецификации, без линковки самого VTK/ParaView.
-- **Face-marching сечение** — реюз собственного `src/contour_tin.cpp` (DECISIONS.md §face-marching);
-  ParaView Slice/Contour — встроенные фильтры, метод не наш и не проприетарный.
+## Public sources
+- **VTK File Formats** — Kitware, *The VTK User's Guide* / file-format specification (legacy ASCII:
+  `STRUCTURED_POINTS`, `UNSTRUCTURED_GRID`, `POLYDATA`, `POINT_DATA`/`CELL_DATA`): open public
+  standard, https://docs.vtk.org/en/latest/design_documents/VTKFileFormats.html — write per
+  public specification, without linking VTK/ParaView itself.
+- **Face-marching slicing** — reuse own `src/contour_tin.cpp` (DECISIONS.md §face-marching);
+  ParaView Slice/Contour — built-in filters, method is not ours and not proprietary.
 
-## Заметки clean-room
-- Чистая визуализация: модуль только сериализует уже построенные `TinField`/`AnisoField`/`TruthField`/
-  `SparseChart` в открытый формат. Никакой реконструкционной механики, никаких новых геоморфо-формул.
-- TIN-only соблюдён: surface-меш — это та же CDT, лишь display-рефайнутая для плотного сэмплинга
-  двух уже существующих поверхностей; `truth.vtk` — held-out правда (STRUCTURED_POINTS только на
-  выходе для просмотра), НИКОГДА не вход пайплайна. Регулярная сетка как первичная структура
-  по-прежнему запрещена — здесь это лишь сериализация truth-поля наружу.
-- Геометрия в `.vtk` — мировые координаты в double (это выходная визуализация, не предикаты);
-  orient2d/inCircle остаются точными целыми, экспорт их не трогает.
-- Детерминизм обязателен (цель проекта): фикс. порядок обхода вершин/граней/рёбер, фикс. k, без
-  wall-clock/несидированной случайности → байт-идентичные файлы.
+## Clean-room notes
+- Pure visualization: module only serializes already-built `TinField`/`AnisoField`/`TruthField`/
+  `SparseChart` to open format. No reconstruction mechanics, no new geomorphology formulas.
+- TIN-only respected: surface mesh is same CDT, only display-refined for dense sampling
+  of two already-existing surfaces; `truth.vtk` — held-out truth (STRUCTURED_POINTS only on
+  output for viewing), NEVER pipeline input. Regular grid as primary structure still banned —
+  here it's only serialization of truth field outward.
+- Geometry in `.vtk` — world coordinates in double (output visualization, not predicates);
+  orient2d/inCircle stay exact integers, export does not touch them.
+- Determinism mandatory (project goal): fixed vertex/face/edge traversal order, fixed k, no
+  wall-clock/unseeded randomness → byte-identical files.
 
-## §Самопроверка (до показа автору)
-Прежде чем сказать «шаг 1 готов»: реально ли тумблер `z_naive`↔`z_geomorph` меняет картинку в
-ParaView, или поверхности совпали из-за пропущенного display-рефайна (мёртвый тумблер — главная
-ловушка этой задачи)? Сходятся ли счётчики точек/ячеек в заголовке `.vtk` с фактическими
-данными? Подсвечиваются ли constrained/стены отдельным цветом, или `edge_type` везде 0? Проверить
-руками 2–3 конкретные грани (наив vs геоморф в интерьере должны расходиться вдоль синтетического
-тальвега). То, что файлы открылись, — НЕ доказательство, что автор увидит разницу.
+## §Self-check (before showing author)
+Before claiming "step 1 ready": does the `z_naive`↔`z_geomorph` toggle really change the picture in
+ParaView, or did surfaces coincide from missed display-refinement (dead toggle — main trap of this task)?
+Do point/cell counters in `.vtk` header match actual data? Are constrained/walls highlighted in separate color,
+or is `edge_type` 0 everywhere? Check by hand 2–3 concrete faces (naive vs geomorph in interior should diverge
+along synthetic thalweg). That files opened is NOT proof author will see difference.

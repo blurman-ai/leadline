@@ -84,10 +84,10 @@ ProbeRegion probeRegion(const SparseChart &chart, Point center)
   ProbeRegion r;
   const bool haveContour = nearestContour(chart, cx, cy, r.dcGrid, r.sGrid);
   r.dGrid = nearestDatum(chart, cx, cy);
-  // Source-isobath step `s` is the chart's density measure (∝ scale) everywhere contours exist, so use
-  // it whenever ANY contour is present; the nearest-datum fallback `d` is only for contour-free charts.
-  // (An earlier "contour within s of centre" gate suppressed 4*s almost always → collapsed/blew up the
-  // window off a single sounding; removed — #103 region notes.)
+  // Source-isobath step `s` is chart density measure (∝ scale) where contours exist, so use
+  // it whenever ANY contour is present; nearest-datum fallback `d` only for contour-free charts.
+  // (Earlier "contour within s of centre" gate suppressed 4*s almost always → collapsed/blew up
+  // window off single sounding; removed — #103 region notes.)
   r.contourMode = haveContour;
   r.charLen = r.contourMode ? r.sGrid : r.dGrid;
   r.side = 4.0 * r.charLen;
@@ -109,21 +109,21 @@ Grad2 centralGradient(const GridView &v, int i, int j)
 
 ProbeTrust probeTrust(int gridValid, int gridTotal, int measuredEdges, int totalEdges, bool geoSectionsFull)
 {
-  constexpr double kOnMeshWeak = 0.60; // < 60% узлов on-mesh -> окну верить нельзя
-  constexpr double kOnMeshFull = 0.95; // >= 95% on-mesh -> покрытие полное
-  constexpr double kMeasuredFull = 0.50; // >= 50% рёбер измеримы (не sliver) -> гладкость измерима
+  constexpr double kOnMeshWeak = 0.60;   // < 60% nodes on-mesh -> window unreliable
+  constexpr double kOnMeshFull = 0.95;   // >= 95% on-mesh -> full coverage
+  constexpr double kMeasuredFull = 0.50; // >= 50% edges measurable (not sliver) -> smoothness measurable
   ProbeTrust t{gridValid, gridTotal, measuredEdges, totalEdges, geoSectionsFull, ProbeCoverage::Partial};
   const double onMesh = gridTotal > 0 ? static_cast<double>(gridValid) / gridTotal : 0.0;
   const double measured = totalEdges > 0 ? static_cast<double>(measuredEdges) / totalEdges : 1.0;
   if (onMesh < kOnMeshWeak || (totalEdges > 0 && measuredEdges == 0))
   {
-    t.coverage = ProbeCoverage::Weak; // мало накрытия ИЛИ все рёбра sliver -> измерять нечем
+    t.coverage = ProbeCoverage::Weak; // sparse coverage OR all edges sliver -> nothing to measure
   }
   else if (onMesh >= kOnMeshFull && geoSectionsFull && measured >= kMeasuredFull)
   {
     t.coverage = ProbeCoverage::Full;
   }
-  return t; // иначе Partial (дефолт)
+  return t; // else Partial (default)
 }
 
 } // namespace leadline

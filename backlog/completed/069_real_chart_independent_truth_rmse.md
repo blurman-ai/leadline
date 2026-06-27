@@ -1,51 +1,38 @@
-# 069 — B: продуктовый RMSE на реальной карте против НЕЗАВИСИМОЙ правды
+# 069 — B: product RMSE on real chart vs INDEPENDENT truth
 
-- Тип: валидация (вариант B — полный продуктовый тест с числом)
-- Стадия: 4 (валидация на реальных данных)
-- Открыто: критика автора «результаты не тестируют продукт» (2026-06-22, JOURNEY 33)
-- Зависит от: 068 (A) или 070 (GDAL) — нужен реальный чарт на входе
-- Связано: 033/038 (метрики), 063 (tension vs fidelity)
+- Type: validation (variant B—full product test with number)
+- Stage: 4 (validation on real data)
+- Opened: author's critique "results don't test product" (2026-06-22, JOURNEY 33)
+- Depends on: 068 (A) or 070 (GDAL)—need real chart as input
+- Related: 033/038 (metrics), 063 (tension vs fidelity)
 
-## Зачем
+## Why
 
-A/070 дают продукт на реальной карте + инварианты + картинку, но БЕЗ числа точности. Честный fidelity
-требует НЕЗАВИСИМОЙ правды — DTM, НЕ выведенного из этого же чарта (иначе круговая проверка, как было в
-ночном аудите).
+A/070 give product on real chart + invariants + picture, but NO accuracy number. Honest fidelity requires INDEPENDENT truth—DTM NOT derived from this same chart (else circular check, as in night audit).
 
-## Ключевая трудность (и почему отдельная задача)
+## Key difficulty (and why separate task)
 
-Независимость правды от чарта. В водах США:
-- **NOAA NCEI CUDEM** (Continuously Updated DEM, 1/9″≈3 м) — высокое разрешение, но частично СВЕДЁН из тех
-  же промеров → независимость неполная, честно пометить.
-- **GEBCO** — глобальный, но тоже частично из чартов; груб (450 м).
-- Идеал — независимая съёмка (multibeam) поверх района другой карты. Подобрать.
+Truth independence from chart. In US waters:
+- **NOAA NCEI CUDEM** (Continuously Updated DEM, 1/9″≈3 m)—high resolution but partially COMPILED from same surveys → independence incomplete, honestly mark.
+- **GEBCO**—global but also partially from charts; coarse (450 m).
+- Ideal—independent survey (multibeam) over region of different chart. Find one.
 
-## Что сделать
+## What to do
 
-1. Реальный чарт (068/070) → densify (продукт).
-2. Независимая правда (CUDEM/иная) на тот же bbox, выровнять CRS/сетку.
-3. Метрика — НЕ площадной RMSE по всей карте, а по делу: профиль вдоль склонов/каналов; ошибка у банок;
-   geo vs наив именно там, где densify работает. (051 уже формулирует shape-метрику.)
-4. Прогнать с tension ON/OFF (063) — подтвердить вывод на РЕАЛЬНОМ чарте.
+1. Real chart (068/070) → densify (product).
+2. Independent truth (CUDEM/other) on same bbox, align CRS/grid.
+3. Metric—NOT areal RMSE over whole chart, but on point: profile along slopes/channels; error at banks; geo vs naive exactly where densify works. (051 already formulates shape-metric.)
+4. Run with tension ON/OFF (063)—confirm conclusion on REAL chart.
 
-## Честный исход — любой результат
+## Honest outcome—any result
 
-Если densify реальной карты бьёт наив против независимой правды — тезис продукта подтверждён ВПЕРВЫЕ.
-Если нет — честный frontier. Главное — независимость правды и метрика по делу, а не круговая.
+If densify of real chart beats naive vs independent truth—product thesis confirmed FOR FIRST TIME. If not—honest frontier. Main thing—truth independence and metric on point, not circular.
 
-## Находки → JOURNEY обязательно.
+## Findings → JOURNEY mandatory.
 
-## План (2026-06-23, агент 069 — headline на РЕАЛЬНОЙ карте vs held-out)
-Headline на аналитике готов (033, коммит c840090, headline_gate). ОТКРЫТО: то же на РЕАЛЬНОЙ карте NOAA ENC
-с НЕЗАВИСИМОЙ правдой. Сначала ОЦЕНИ: как headline_gate/error_metrics устроены, какие реальные данные есть
-(data/enc/*.chart) и есть ли независимый held-out источник глубин. Реализуй tools/headline_real.cpp (стаб
-готов, в CMake): взять реальный чарт, построить наив+геоморф, держать ЧАСТЬ соундингов как held-out (cross-
-validation: исключить N% соундингов из входа, мерить на них), RMSE наив vs геоморф. Если внешней правды нет —
-честно cross-validation на соундингах чарта, пометить ограничение. Скептик: 2-3 точки руками. Тест:
-детерминизм + reduction считается. МОЖНО: tools/headline_real.cpp, tools/plot_headline_real.py,
-src/validate/error_metrics.{h,cpp} (если нужно расширить ValidationInput), tests/error_metrics_test.cpp, gates/.
-НЕЛЬЗЯ: CMake/JOURNEY/DECISIONS/ядро(cdt/dcel/predicates/stage4), коммит.
+## Plan (2026-06-23, agent 069—headline on REAL chart vs held-out)
+Headline on analytic ready (033, commit c840090, headline_gate). OPEN: same on REAL NOAA ENC chart with INDEPENDENT truth. First ASSESS: how headline_gate/error_metrics work, what real data exists (data/enc/*.chart) and is there independent held-out depth source. Implement tools/headline_real.cpp (stub ready, in CMake): take real chart, build naive+geomorph, hold PART of soundings as held-out (cross-validation: exclude N% soundings from input, measure on them), RMSE naive vs geomorph. If no external truth—honestly cross-validate on chart soundings, mark limitation. Skeptic: 2–3 points by hand. Test: determinism + reduction computed. ALLOWED: tools/headline_real.cpp, tools/plot_headline_real.py, src/validate/error_metrics.{h,cpp} (if need to extend ValidationInput), tests/error_metrics_test.cpp, gates/. FORBIDDEN: CMake/JOURNEY/DECISIONS/core(cdt/dcel/predicates/stage4), commit.
 
 
-## ✅ Завершено (2026-06-23)
-Коммит 619b734. headline на реальной NOAA ENC, cross-validation 20% held-out соундингов. ЧЕСТНЫЙ НЕГАТИВ: геоморф не обыгрывает наив робастно (US5CA13M −15.8%). Ограничение: CV на своих соундингах не полностью независима (внешний multibeam — 070).
+## ✅ Completed (2026-06-23)
+Commit 619b734. Headline on real NOAA ENC, cross-validation 20% held-out soundings. HONEST NEGATIVE: geomorph doesn't robustly beat naive (US5CA13M −15.8%). Limitation: CV on own soundings not fully independent (external multibeam—070).

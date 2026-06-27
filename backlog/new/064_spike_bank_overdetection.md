@@ -1,41 +1,41 @@
-# 064 — SPIKE: массовая над-детекция банок/ям на реальном дне
+# 064 — SPIKE: mass over-detection of banks/pits on real seabed
 
-- Тип: **SPIKE** (исследовать порог/критерий — это развилка, не слепой фикс)
-- Стадия: 4 (геоморфология, банки)
-- Открыто: ночной аудит 100 тайлов EMODnet (2026-06-22, JOURNEY 31)
-- Связано: 042 (детект банок), 059 (invalid-flat), 062 (мульти-масштаб membership), 061 (форма купола)
+- Type: **SPIKE** (investigate threshold/criterion — this is fork, not blind fix)
+- Stage: 4 (geomorphology, banks)
+- Opened: night audit 100 EMODnet tiles (2026-06-22, JOURNEY 31)
+- Related: 042 (bank detection), 059 (invalid-flat), 062 (multi-scale membership), 061 (dome shape)
 
-## Факт (на реальных данных)
+## Fact (on real data)
 
-`detectBankLifts` на 100 уникальных тайлах находит **в среднем ≈298 «банок» на тайл** (max 1125). На 9
-тайлах — АБСУРДНЫЕ амплитуды (maxAmp до **546 м**). Это очевидная над-детекция: реальный тайл 192×115 не
-содержит сотни банок. Причина: «плоский треугольник = артефакт» (Ware PST) срабатывает на ЛЮБОМ
-near-flat треугольнике, а на реальном дне таких много (пологие склоны, равнины), и они НЕ артефакты —
-это настоящее пологое дно.
+`detectBankLifts` on 100 unique tiles finds **average ≈298 "banks" per tile** (max 1125). On 9
+tiles — ABSURD amplitudes (maxAmp to **546 m**). This is obvious over-detection: real 192×115 tile does not
+contain hundreds of banks. Reason: "flat triangle = artifact" (Ware PST) triggers on ANY
+near-flat triangle, and on real seabed there are many (gentle slopes, plains), and they are NOT artifacts —
+this is real gentle seabed.
 
-## Развилка (почему SPIKE)
+## Fork (why SPIKE)
 
-«Плоский треугольник» как ЕДИНСТВЕННЫЙ признак банки несостоятелен на реальных данных. Нужен УЖЕСТОЧАЮЩИЙ
-критерий — но какой именно, это выбор:
-1. **Замкнутость/частичное огибание контура** (059 A7): банка — там, где изобата (хотя бы частично)
-   огибает соундинг иного уровня, а не любой плоский треугольник. На аналитическом дне это не упражнялось
-   (открытые изобаты, §23/§30) — на РЕАЛЬНЫХ тайлах изобаты замкнутые есть → проверить.
-2. **Мульти-масштаб membership** (062): банка устойчива по масштабам; шумовой плоский треугольник — нет.
-3. **Минимальный рельеф/значимость**: TPI-амплитуда выше шумового порога; площадь/охват.
-4. **Соундинг строго ВНУТРИ замкнутой петли** (042 A), а не просто видимый (B4 слишком слаб на открытом дне).
+"Flat triangle" as SOLE bank indicator is untenable on real data. Need TIGHTENING
+criterion — but which exactly, that's choice:
+1. **Closure/partial contour wrapping** (059 A7): bank — where isobath (even partially)
+   wraps sounding of different level, not any flat triangle. On analytical seabed not exercised
+   (open isobaths, §23/§30) — on REAL tiles closed isobaths exist → check.
+2. **Multi-scale membership** (062): bank stable across scales; noise flat triangle — not.
+3. **Minimum relief/significance**: TPI-amplitude above noise threshold; area/coverage.
+4. **Sounding strictly INSIDE closed loop** (042 A), not just visible (B4 too weak on open seabed).
 
-## Что сделать в спайке
+## What to do in spike
 
-- На реальных тайлах посчитать: сколько «банок» переживают критерий замкнутости петли (042 A) vs текущий
-  плоский-треугольник. Ожидание: на порядок меньше.
-- Сравнить с фактической геоморфологией тайла (есть ли там реальные банки по truth-рельефу).
-- Выбрать критерий (или комбинацию) → занести в DECISIONS, потом реализовать в 042.
+- On real tiles count: how many "banks" survive closed-loop criterion (042 A) vs current
+  flat-triangle. Expectation: order of magnitude fewer.
+- Compare with actual tile geomorphology (are there real banks in truth-seabed).
+- Select criterion (or combination) → enter DECISIONS, then implement in 042.
 
-## НЕ делать
+## NOT to do
 
-Не ставить произвольный порог амплитуды/числа, чтобы «стало меньше», без обоснования. Сначала измерить,
-какой критерий реально отделяет банку от пологого дна на РЕАЛЬНЫХ тайлах.
+Don't set arbitrary amplitude/count threshold to "make it less", without justification. First measure
+which criterion actually separates bank from gentle seabed on REAL tiles.
 
-## Данные
+## Data
 
-`data/audit_report.txt`, `tools/audit_grid.cpp`. Тайлы `data/real_tiles/` (gitignored).
+`data/audit_report.txt`, `tools/audit_grid.cpp`. Tiles `data/real_tiles/` (gitignored).

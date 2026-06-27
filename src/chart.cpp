@@ -217,7 +217,7 @@ void addUniqueSounding(std::vector<Sounding> &soundings, const TruthField &field
       return;
     }
   }
-  // Кромочная точка — техническая опора, не картографическое наблюдение (095).
+  // Neatline point — technical support, not cartographic observation (095).
   soundings.push_back(Sounding{p, field.at(i, j), SoundingRole::NeatlineSupport});
 }
 
@@ -253,9 +253,9 @@ DeparePolygon buildDepare(const TruthField &field, double zmin, double zmax, con
 
 Wall buildWall(const SeabedParams &params, const Quantizer &quant)
 {
-  // Плотная полилиния вдоль причала: узлы стены должны быть ЧАЩЕ соундингов, иначе грани у стены —
-  // длинные сливеры и сторона-зависимый z-дубль (054) усредняется в наив. Реальная стена в чарте
-  // тоже плотная (вершины по причалу). Шаг ~20 м.
+  // Dense polyline along quay: wall nodes must be DENSER than soundings, else faces at wall are
+  // long slivers and side-dependent z-doubles (054) average into naive. Real wall in chart
+  // also dense (vertices along quay). Step ~20 m.
   Wall wall;
   const double step = 20.0;
   const int n = std::max(1, static_cast<int>(std::round((params.wallY1 - params.wallY0) / step)));
@@ -281,10 +281,10 @@ SparseChart buildSparseChart(const TruthField &field, const Quantizer &quant, co
   }
   if (opts.targetScaleDenom > 0.0)
   {
-    // ε[grid] = 0.3 мм × знаменатель масштаба × (units/m). 0.3 мм — нижняя граница IHO S-4.
+    // epsilon[grid] = 0.3 mm × scale denominator × (units/m). 0.3 mm is IHO S-4 lower bound.
     constexpr double kGeneralizeMm = 0.3;
-    // У break-lines держим полную плотность контура в радиусе ~25 м (≈ шаг узлов стены), иначе
-    // длинное ребро вдоль констрейнта рождает сливер (JOURNEY §59).
+    // At break-lines, keep full contour density in radius ~25 m (≈ wall node step), else
+    // long edge along constraint spawns sliver (JOURNEY §59).
     constexpr double kBreakLineProtectMeters = 25.0;
     const double epsMeters = kGeneralizeMm * 1e-3 * opts.targetScaleDenom;
     const auto epsGrid = static_cast<std::int64_t>(std::llround(epsMeters * quant.scale()));

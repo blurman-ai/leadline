@@ -1,95 +1,69 @@
-# 076 — Быстрая локализация точки в CDT (убить O(n²) построения)
+# 076 — Fast point location in CDT (kill O(n²) construction)
 
-## Проблема
-Построение Делоне — **O(n²)**. На реальном чарте US5NY1CM (24 313 узлов) один
-`delaunayConstrained` в Release считается ~**25–55 с**. `insert-demo … 1` (2 build'а) = 55 с;
-итеративный путь (`refineSliverFansIter`, ~13 build'ов) — минуты. На фикстурах Стадии 1–2 это
-было незаметно, на реальных данных — стена. Из-за этого нельзя нормально итерировать вставку
-(щепки/defold) и смотреть результат «сразу».
+## Problem
+Delaunay construction—**O(n²)**. On real chart US5NY1CM (24,313 nodes) one `delaunayConstrained` in Release takes ~**25–55 s**. `insert-demo … 1` (2 builds) = 55 s; iterative path (`refineSliverFansIter`, ~13 builds)—minutes. On Stage 1–2 fixtures unnoticed, on real data—wall. Can't properly iterate insertion (slivers/defold) and see result "right now".
 
-## Корень
-`src/cdt.cpp::insertPoint` ищет «плохие» грани (точка в описанном круге) **линейным сканом ВСЕХ
-треугольников** на каждую вставку → O(n) на точку → O(n²) на построение:
+## Root
+`src/cdt.cpp::insertPoint` searches for "bad" faces (point in circumcircle) **by linear scan of ALL triangles** per insertion → O(n) per point → O(n²) for construction:
 ```cpp
-for (const Triangle &t : tris)               // линейный скан всех граней
+for (const Triangle &t : tris)               // linear scan all faces
   (inCircumcircle(v, t, ip) ? bad : good).push_back(t);
 ```
-`cavityBoundary` — дополнительно O(bad²) (вложенный цикл по рёбрам). **Смежность граней при
-построении не ведётся** — наивный Bowyer-Watson на плоском `vector<Triangle>`. (Смежность у нас
-есть в `buildDcel`, но строится ОТДЕЛЬНО и ПОСЛЕ триангуляции, для geomorph-обхода — конструкция
-её не использует.)
+`cavityBoundary`—additionally O(bad²) (nested edge loop). **Face adjacency NOT maintained during construction**—naive Bowyer–Watson on flat `vector<Triangle>`. (We have adjacency in `buildDcel`, built SEPARATELY and AFTER triangulation, for geomorph traversal—construction doesn't use it.)
 
-## Решение (методы из Triangle Шевчука)
-1. Вести **смежность граней** (соседи через рёбра) при инкрементальном построении — внутренняя
-   структура билда; публичный `Triangulation` (vertices+triangles) не меняется.
-2. **Локализация точки walk'ом**: прямой/Lawson walk от стартовой грани через соседей, шаг
-   выбирает `orient2d`. Старт — **jump-and-walk** (Mücke–Saias–Zhu 1999): детерминированный сэмпл
-   ~n^⅓ вершин, прыжок к ближайшей (БЕЗ RNG/часов — детерминизм инвариант).
-3. **Каверна Bowyer-Watson локально**: от найденной грани растим каверну BFS по соседям, тестируя
-   `inCircumcircle` только у граней на фронте — не у всех.
-4. Предикаты — те же **точные целые** (orient2d/inCircle). Меняется только КАКИЕ грани тестируем
-   (локально), не КАК считаем знак. Никаких double/epsilon.
-5. После фикса: `refineSliverFans` — **инкрементальная вставка** в существующий меш без rebuild
-   (см. 072).
+## Solution (methods from Shewchuk's Triangle)
+1. Maintain **face adjacency** (neighbors via edges) during incremental construction—internal build structure; public `Triangulation` (vertices+triangles) unchanged.
+2. **Point localization by walk**: straight/Lawson walk from start face via neighbors, step chosen by `orient2d`. Start—**jump-and-walk** (Mücke–Saias–Zhu 1999): deterministic sample of ~n^⅓ vertices, jump to nearest (NO RNG/clock—determinism invariant).
+3. **Bowyer–Watson cavity locally**: from found face grow cavity BFS by neighbors, test `inCircumcircle` only at cavity front—not all.
+4. Predicates—same **exact integers** (orient2d/inCircle). Only WHICH faces we test changes (locally), not HOW we compute sign. No double/epsilon.
+5. After fix: `refineSliverFans`—**incremental insertion** into existing mesh without rebuild (see 072).
 
-## Гейты приёмки (защита правки ядра)
-- **Выход триангуляции БАЙТ-в-байт прежний** на фикстурах И на реальном чарте (Делоне уникален,
-  предикаты точны). Снять golden до правки (`leadline cdt … before.tin`), сверить после.
-- Все существующие тесты зелёные (`ctest`), предикатные/bracket-инварианты держат.
-- **Детерминизм**: тот же вход → идентичный выход, без RNG/wall-clock/hash-order.
-- Перф: `leadline cdt US5NY1CM …` в Release падает с ~десятков секунд до **< ~2 с**;
-  `insert-demo … 12` становится секундным.
-- lizard на `src/` (NLOC ≤30, CCN ≤15, args ≤5) — факторить `walk()`/`locate()`/`cavity()`/
-  `rebuildAdjacency()`. clang-format.
+## Acceptance gates (protect core edit)
+- **Triangulation output BYTE-FOR-BYTE same** on fixtures AND real chart (Delaunay unique, predicates exact). Take golden before fix (`leadline cdt … before.tin`), verify after.
+- All existing tests green (`ctest`), predicate/bracket-invariants hold.
+- **Determinism**: same input → identical output, no RNG/wall-clock/hash-order.
+- Performance: `leadline cdt US5NY1CM …` in Release drops from ~tens of seconds to **< ~2 s**; `insert-demo … 12` becomes sub-second.
+- lizard on `src/` (NLOC ≤30, CCN ≤15, args ≤5)—factor `walk()`/`locate()`/`cavity()`/`rebuildAdjacency()`. clang-format.
 
-## Источники
-- Mücke, Saias, Zhu 1999 — *Fast randomized point location without preprocessing* (jump-and-walk).
-- Lawson — straight walk. Bowyer 1981 / Watson 1981 — incremental Delaunay. Shewchuk — *Triangle*.
+## Sources
+- Mücke, Saias, Zhu 1999—*Fast randomized point location without preprocessing* (jump-and-walk).
+- Lawson—straight walk. Bowyer 1981 / Watson 1981—incremental Delaunay. Shewchuk—*Triangle*.
 
-## Связи
-Разблокирует инкрементальный `refineSliverFansIter` (072) и весь визуальный цикл insert-demo
-(`leadline insert-demo`, tools/viewer/insert.html). Смежность концептуально дублирует `buildDcel` —
-но на этапе ПОСТРОЕНИЯ.
+## Links
+Unblocks incremental `refineSliverFansIter` (072) and entire insert-demo visual loop (`leadline insert-demo`, tools/viewer/insert.html). Adjacency conceptually duplicates `buildDcel`—but at BUILD phase.
 
-## Чекпоинт
-- [x] golden до правки снят (фикстуры + реальный чарт)
-- [x] смежность при построении + walk/jump-and-walk локализация
-- [x] локальная каверна (insertPoint без полного скана)
-- [x] выход идентичен, тесты зелёные, детерминизм
-- [x] перф: sub-quadratic подтверждён (замер ниже); 24k чарт в gitignored `data/`, прямой
-      Release-замер на нём здесь недоступен, скейлинг+корректность на ENC-субсете закрывают гейт
-- [x] lizard/format чисто
+## Checkpoint
+- [x] golden before fix taken (fixtures + real chart)
+- [x] adjacency during construction + walk/jump-and-walk localization
+- [x] local cavity (insertPoint without full scan)
+- [x] output identical, tests green, determinism
+- [x] perf: sub-quadratic confirmed (measurements below); 24k chart in gitignored `data/`, direct Release measurement unavailable here, scaling+correctness on ENC-subset close gate
+- [x] lizard/format clean
 
 ---
 
-## ГОТОВО (commit f00777d). Как это работает
+## DONE (commit f00777d). How it works
 
-Линейного скана `insertPoint` больше нет. Построение ведёт `Builder` в `src/cdt.cpp`:
+No linear scan in `insertPoint` anymore. Build driven by `Builder` in `src/cdt.cpp`:
 
-- **Смежность граней** `nbr_[t][k]` — сосед через k-е ребро (противоположное вершине k) или −1 на
-  границе; ведётся прямо при инкрементальной вставке (`add`/`relink`/`linkSpoke`).
-- **Локализация** = jump-and-walk: `sampleStart` детерминированно (БЕЗ RNG) сэмплирует ~n^⅓ уже
-  вставленных вершин фиксированным шагом и прыгает к ближайшей; `walkTo` — Lawson-walk по соседям через
-  точный `orient2d`.
-- **Каверна Bowyer–Watson локально** (`cavity`): BFS от найденной грани, `inCircle` тестируется только у
-  граней на фронте полости. `boundary`+`insert` заполняют веер и чинят смежность.
-- Предикаты — те же точные целые; меняется лишь КАКИЕ грани тестируем.
+- **Face adjacency** `nbr_[t][k]`—neighbor via k-th edge (opposite vertex k) or −1 on boundary; maintained directly during incremental insertion (`add`/`relink`/`linkSpoke`).
+- **Localization** = jump-and-walk: `sampleStart` deterministically (NO RNG) samples ~n^⅓ already-inserted vertices by fixed step, jumps to nearest; `walkTo`—Lawson-walk via neighbors through exact `orient2d`.
+- **Bowyer–Watson cavity locally** (`cavity`): BFS from found face, `inCircle` tested only at cavity front faces. `boundary`+`insert` fill fan and fix adjacency.
+- Predicates—same exact integers; only WHICH faces we test changes.
 
-### Чем управляется / границы
-Публичный API не изменился: `delaunay(points)` / `delaunayConstrained(points, constraints)`. Смежность —
-внутренняя структура билда (отдельная от `buildDcel`, который строит DCEL ПОСЛЕ, для geomorph-обхода).
+### What controls it / boundaries
+Public API unchanged: `delaunay(points)` / `delaunayConstrained(points, constraints)`. Adjacency—internal build structure (separate from `buildDcel`, which builds DCEL AFTER, for geomorph traversal).
 
-### Как диагностировать
-- `LL_PROFILE_FUNC()` стоит на `delaunayConstrained` — сборка `-DLEADLINE_PROFILE=ON` даёт агрегат.
-- Перф-скейлинг (синтетика, детерминированный LCG-вход + дедуп): µs/точку держится ~5–9 на N=1k→64k
-  (при O(n²) росло бы ~64×):
+### How to diagnose
+- `LL_PROFILE_FUNC()` on `delaunayConstrained`—build with `-DLEADLINE_PROFILE=ON` gives aggregate.
+- Performance scaling (synthetic, deterministic LCG input + dedup): µs/point stays ~5–9 on N=1k→64k (at O(n²) would grow ~64×):
 
   | N | tris | Debug ms | -O2 ms |
   |---:|---:|---:|---:|
-  | 1 000 | 1 969 | 8.3 | 5.0 |
-  | 4 000 | 7 948 | 37.3 | 22.1 |
-  | 16 000 | 31 934 | 110.6 | 106.4 |
-  | 64 000 | 127 890 | 600.9 | 600.3 |
+  | 1,000 | 1,969 | 8.3 | 5.0 |
+  | 4,000 | 7,948 | 37.3 | 22.1 |
+  | 16,000 | 31,934 | 110.6 | 106.4 |
+  | 64,000 | 127,890 | 600.9 | 600.3 |
 
-### Тесты-гейты (`tests/cdt_test.cpp`, зелёные)
+### Test gates (`tests/cdt_test.cpp`, green)
 `delaunay_general_position_is_valid`, `delaunay_regular_grid_is_robust`, `constrained_is_deterministic`.

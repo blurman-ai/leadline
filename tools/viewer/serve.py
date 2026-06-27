@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""leadline viewer server (085): статика + эндпоинт /feedback (Q1).
+"""leadline viewer server (085): static content + /feedback endpoint (Q1).
 
-Чистая визуализация/IO: отдаёт файлы вьювера и принимает POST /feedback — клик во вьювере пишет
-мировые координаты + заметку автора в feedback.json (по строке-JSON на клик). Агент читает файл и
-точно знает место. Никакой геометрии тут не считается. Запуск: python3 serve.py [PORT] (из tools/viewer).
+Pure visualization/IO: serves viewer files and accepts POST /feedback — click in viewer writes
+world coordinates + author's note to feedback.json (one JSON line per click). Agent reads the file and
+knows the location exactly. No geometry computed here. Launch: python3 serve.py [PORT] (from tools/viewer).
 """
 import json
 import sys
@@ -13,7 +13,7 @@ FEEDBACK = "feedback.json"
 
 
 class Handler(SimpleHTTPRequestHandler):
-    def do_POST(self):  # noqa: N802 (имя задано базовым классом)
+    def do_POST(self):  # noqa: N802 (name is set by base class)
         if self.path != "/feedback":
             self.send_error(404)
             return

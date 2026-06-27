@@ -1,5 +1,5 @@
-// Гейт-данные банок/ям: CT-поверхность дна vs CT + купола банок (ближайший видимый соундинг). Сэмплит сетку и пишет
-// "x_m y_m zct zbank" в stdout; в stderr — сводку подъёмов. Логика — C++; рисует plot_bank.py.
+// Gate data of banks/pits: CT seabed surface vs CT + dome of banks (nearest visible sounding). Sample grid and
+// write "x_m y_m zct zbank" to stdout; summary of lifts to stderr. Logic — C++; plot_bank.py draws.
 #include <array>
 #include <cstdio>
 #include <vector>
@@ -29,8 +29,8 @@ int main()
   for (std::size_t i = 0; i < lifts.size(); ++i)
   {
     liftOf[static_cast<std::size_t>(lifts[i].face)] = static_cast<int>(i);
-    std::fprintf(stderr, "  lift[%zu]: грань=%d %s уровень=%.2f target(shoal-bias)=%.2f amp=%.2fм\n", i, lifts[i].face,
-                 lifts[i].isBank ? "БАНКА" : "яма", lifts[i].level, lifts[i].target,
+    std::fprintf(stderr, "  lift[%zu]: face=%d %s level=%.2f target(shoal-bias)=%.2f amp=%.2fm\n", i, lifts[i].face,
+                 lifts[i].isBank ? "SHOAL" : "pit", lifts[i].level, lifts[i].target,
                  lifts[i].target > lifts[i].level ? lifts[i].target - lifts[i].level
                                                   : lifts[i].level - lifts[i].target);
   }

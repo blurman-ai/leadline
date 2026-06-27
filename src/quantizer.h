@@ -7,14 +7,14 @@
 namespace leadline
 {
 
-// Перевод мировых координат (double) на целочисленную сетку и обратно с фиксированным
-// масштабом и началом отсчёта. Точка, уже лежащая на сетке, проходит grid -> world -> grid
-// без потерь. Оригиналы чарта (уже целочисленные) НЕ переоквантовываются (BRIEF §1, §2).
+// Convert world coords (double) to integer grid and back with fixed scale and origin.
+// Point already on grid passes grid -> world -> grid losslessly. Chart originals (already integer)
+// are NOT re-quantized (BRIEF §1, §2).
 class Quantizer
 {
 public:
-  // scale   -- единиц сетки на единицу мира (напр. 1000 -> мм-сетка при метрах);
-  // originX/Y -- мировые координаты, отображаемые в (0, 0) сетки.
+  // scale   -- grid units per world unit (e.g. 1000 -> mm-grid over meters);
+  // originX/Y -- world coords mapped to grid (0, 0).
   Quantizer(double scale, double originX, double originY);
 
   [[nodiscard]] Point toGrid(double worldX, double worldY) const;

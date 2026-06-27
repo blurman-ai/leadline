@@ -34,7 +34,7 @@ bool near(double a, double b, double tol) { return std::fabs(a - b) < tol; }
 
 constexpr double kPiHalf = 1.5707963267948966;
 
-// 3×3 сетка соундингов с глубиной z = 10 + 0.1·x -> каждая грань имеет градиент (0.1, 0).
+// 3×3 sounding grid with depth z = 10 + 0.1·x -> each face has gradient (0.1, 0).
 TinField linearInX()
 {
   SparseChart c;
@@ -52,22 +52,22 @@ TinField linearInX()
 
 } // namespace
 
-// Замкнутый 2×2-eigensolve на известных матрицах.
+// Closed 2×2-eigensolve on known matrices.
 LL_TEST(anisotropy_solve2x2_known)
 {
-  const DirectionField xx = solve2x2(1.0, 0.0, 0.0); // вдоль x
+  const DirectionField xx = solve2x2(1.0, 0.0, 0.0); // along x
   CHECK(near(xx.theta, 0.0, 1e-12));
   CHECK(near(xx.coherence, 1.0, 1e-12));
 
-  const DirectionField iso = solve2x2(1.0, 0.0, 1.0); // изотропно
+  const DirectionField iso = solve2x2(1.0, 0.0, 1.0); // isotropic
   CHECK(near(iso.coherence, 0.0, 1e-12));
 
-  const DirectionField yy = solve2x2(0.0, 0.0, 1.0); // вдоль y
+  const DirectionField yy = solve2x2(0.0, 0.0, 1.0); // along y
   CHECK(near(yy.theta, kPiHalf, 1e-9));
   CHECK(near(yy.coherence, 1.0, 1e-12));
 }
 
-// Линейное поле z=10+0.1x: каждая грань — градиент (0.1,0) -> coherence=1, theta=0 во всех вершинах.
+// Linear field z=10+0.1x: each face is gradient (0.1,0) -> coherence=1, theta=0 at all vertices.
 LL_TEST(anisotropy_linear_field_is_coherent)
 {
   const TinField tin = linearInX();
@@ -76,12 +76,12 @@ LL_TEST(anisotropy_linear_field_is_coherent)
   REQUIRE(dirs.size() == tin.ct.mesh.vertices.size());
   for (const DirectionField &df : dirs)
   {
-    CHECK(near(df.coherence, 1.0, 1e-9)); // единое направление везде
-    CHECK(near(df.theta, 0.0, 1e-9));     // вдоль x
+    CHECK(near(df.coherence, 1.0, 1e-9)); // uniform direction everywhere
+    CHECK(near(df.theta, 0.0, 1e-9));     // along x
   }
 }
 
-// Детерминизм.
+// Determinism.
 LL_TEST(anisotropy_is_deterministic)
 {
   const TinField tin = linearInX();

@@ -24,8 +24,8 @@ using namespace leadline;
 namespace
 {
 
-// CdtInput, выровненный с TinField по индексам (узлы = вершины, без ограничений). Для синтетических
-// сцен, построенных delaunayConstrained(pts, {}).
+// CdtInput aligned with TinField by indices (nodes = vertices, no constraints). For synthetic
+// scenes built by delaunayConstrained(pts, {}).
 CdtInput inputFor(const TinField &tin)
 {
   CdtInput in;
@@ -35,8 +35,8 @@ CdtInput inputFor(const TinField &tin)
   return in;
 }
 
-// Замкнутый плоский «карман»: квадрат из 4 вершин одного уровня. swap бессилен (нет смены уровня) —
-// нужна вставка (flat_correct.h §040). Делоне делит на 2 плоские грани.
+// Closed flat "pocket": a square of 4 vertices at the same level. Swap is powerless (no level change) —
+// insertion is needed (flat_correct.h §040). Delaunay splits into 2 flat faces.
 TinField makeFlatPocket()
 {
   std::vector<Point> pts = {{0, 0}, {6000, 0}, {6000, 6000}, {0, 6000}};
@@ -44,7 +44,7 @@ TinField makeFlatPocket()
   return buildTinField(delaunayConstrained(pts, {}), depth);
 }
 
-// Сцена с НЕ-плоскими крупными гранями: квадрат с разными глубинами по углам.
+// Scene with NON-flat large faces: a square with different depths at the corners.
 TinField makeSlope()
 {
   std::vector<Point> pts = {{0, 0}, {6000, 0}, {6000, 6000}, {0, 6000}};
@@ -52,8 +52,8 @@ TinField makeSlope()
   return buildTinField(delaunayConstrained(pts, {}), depth);
 }
 
-// Реальный пайплайн из аналитического дна (как gate / probe). Возвращает TIN и выровненный по
-// индексам CdtInput (in.nodes == ct.mesh.vertices; resolveWallNodeDepth меняет только глубину).
+// Real pipeline from an analytic seabed (like gate / probe). Returns TIN and CdtInput aligned
+// by indices (in.nodes == ct.mesh.vertices; resolveWallNodeDepth changes depth only).
 struct Analytic
 {
   TinField tin;
@@ -75,8 +75,9 @@ Analytic makeAnalytic()
   return Analytic{buildTinField(ct, in.depth), std::move(in)};
 }
 
-// Каждая Steiner-вершина (индекс >= origCount) лежит строго ВНУТРИ какой-то грани результата: знак
-// orient2d по 3 рёбрам одинаков и не ноль. (Сама вершина — узел сетки, но по построению центроид.)
+// Each Steiner vertex (index >= origCount) lies strictly INSIDE some face of the result: the sign
+// of orient2d for all 3 edges is the same and nonzero. (The vertex itself is a grid node, but by construction a
+// centroid.)
 int strictlyInsideOriginalFace(const TinField &before, const Dcel &dcel, const Point &p)
 {
   const int f = locateFace(dcel, p, 0);
@@ -94,24 +95,24 @@ int strictlyInsideOriginalFace(const TinField &before, const Dcel &dcel, const P
 
 } // namespace
 
-// Находка 040: чисто-плоский карман центроидом НЕ разбить — центроид плоской грани наследует ту же
-// глубину, новые грани снова плоские (число не падает). Геометрия бессильна без градиента; карман
-// добивает интерполяция глубины Стадии 4. Тест фиксирует ограничение явно.
+// Finding 040: a purely flat pocket cannot be split by centroid — the centroid of a flat face inherits the same
+// depth, new faces remain flat (count does not decrease). Geometry is powerless without gradient; the pocket
+// is handled by Stage 4 depth interpolation. Test explicitly captures this limitation.
 LL_TEST(refine_flat_pocket_not_reduced_by_centroid)
 {
   const TinField tin = makeFlatPocket();
   REQUIRE(flatFaceCount(tin) == 2);
   RefineParams p;
-  p.refineFlat = true; // диагностический режим
+  p.refineFlat = true; // diagnostic mode
   p.maxMeanEdge = 0.0;
   const RefineResult r = refine(tin, inputFor(tin), p);
   CHECK(r.stats.inserted >= 1);
-  CHECK(r.stats.bracketViolations == 0); // глубина центроида = тот же уровень → в bracket [d,d]
-  CHECK(r.stats.flatAfter >= r.stats.flatBefore); // НЕ уменьшилось (честная находка)
+  CHECK(r.stats.bracketViolations == 0);          // centroid depth = same level → in bracket [d,d]
+  CHECK(r.stats.flatAfter >= r.stats.flatBefore); // did NOT decrease (honest finding)
 }
 
-// Крупная НЕ-плоская грань (разные уровни): дробление центроидом снимает плоские грани вокруг —
-// число плоских падает. Здесь Steiner-вставка реально работает.
+// Large NON-flat face (different levels): splitting by centroid removes flat faces around it —
+// flat count decreases. Steiner insertion actually works here.
 LL_TEST(refine_large_nonflat_reduces_flat)
 {
   const TinField tin = makeSlope();
@@ -123,15 +124,15 @@ LL_TEST(refine_large_nonflat_reduces_flat)
   CHECK(r.stats.flatAfter <= r.stats.flatBefore);
 }
 
-// Оригиналы immutable: каждая исходная вершина присутствует в результате с НУЛЕВЫМ отклонением
-// координаты и глубины (первые origCount узлов не двинуты, не переупорядочены).
+// Originals immutable: each original vertex appears in the result with ZERO coordinate and depth deviation
+// (the first origCount nodes are not moved, not reordered).
 LL_TEST(refine_originals_exact_synth)
 {
   const TinField tin = makeSlope();
   const CdtInput in = inputFor(tin);
   RefineParams p;
   p.refineFlat = false;
-  p.maxMeanEdge = 1000.0; // крупные грани — все грани квадрата велики
+  p.maxMeanEdge = 1000.0; // large faces — all square faces are big
   const RefineResult r = refine(tin, in, p);
   REQUIRE(r.stats.inserted >= 1);
   for (std::size_t i = 0; i < in.nodes.size(); ++i)
@@ -141,8 +142,8 @@ LL_TEST(refine_originals_exact_synth)
   }
 }
 
-// Каждая Steiner-вершина строго внутри исходной грани (exact orient2d) и её глубина в bracket этой
-// грани (выпуклая барицентрика). Ноль построенных пересечений (центроид — целая точка внутри).
+// Each Steiner vertex strictly inside the original face (exact orient2d) and its depth is within the bracket
+// of that face (convex barycentric). Zero constructed intersections (centroid is an integer point inside).
 LL_TEST(refine_inside_and_bracket)
 {
   const TinField tin = makeSlope();
@@ -169,18 +170,18 @@ LL_TEST(refine_inside_and_bracket)
   }
 }
 
-// Реальное дно: оригиналы exact, bracket=0, плоских граней не больше, есть вставки.
+// Real seabed: originals exact, bracket=0, flat faces not increased, insertions made.
 LL_TEST(refine_real_chart_invariants)
 {
   const Analytic a = makeAnalytic();
   const Dcel dcel = buildDcel(a.tin.ct);
   RefineParams p;
-  p.refineFlat = false; // крупные грани реального чарта (где данных мало)
+  p.refineFlat = false; // large faces of real chart (sparse data)
   p.maxMeanEdge = 40000.0;
   const RefineResult r = refine(a.tin, a.in, p);
   CHECK(r.stats.inserted >= 1);
   CHECK(r.stats.bracketViolations == 0);
-  CHECK(r.stats.flatAfter < r.stats.flatBefore); // дробление крупных граней снимает ложные террасы
+  CHECK(r.stats.flatAfter < r.stats.flatBefore); // splitting large faces removes false terraces
   for (std::size_t i = 0; i < a.in.nodes.size(); ++i)
   {
     CHECK(r.input.nodes[i] == a.in.nodes[i]);
@@ -193,7 +194,7 @@ LL_TEST(refine_real_chart_invariants)
   }
 }
 
-// Детерминизм: два прогона на одной сцене дают идентичный TIN (узлы, глубины, треугольники).
+// Determinism: two runs on the same scene produce identical TIN (nodes, depths, triangles).
 LL_TEST(refine_deterministic)
 {
   const TinField tin = makeSlope();

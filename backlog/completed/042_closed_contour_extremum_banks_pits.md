@@ -1,123 +1,75 @@
-# 042 — Детект банок/ям по замкнутому контуру + подъём/прогиб к измеренной амплитуде
+# 042 — Bank/pit detection by closed contour + lift/depress to measured amplitude
 
-- Стадия: 4 (геоморфология)
-- Модуль: GEOMORPH / CONTOUR / INTERPOLATE
-- Сложность: medium
-- Зависит от: 021 (контуры), 025 (знаковая `planCurvatureAt`), `sample`/`sampleDepth`
-- Блокирует: — (дополняет 025/053 банки; зеркально 051 каналы)
+- Stage: 4 (geomorphology)
+- Module: GEOMORPH / CONTOUR / INTERPOLATE
+- Complexity: medium
+- Depends on: 021 (contours), 025 (signed `planCurvatureAt`), `sample`/`sampleDepth`
+- Blocks: — (complements 025/053 banks; mirrors 051 channels)
 
-## Контекст (прочти первым)
+## Context (read first)
 
-Публичный геоморфометрический факт: замкнутый контур (или огибающий точку) = локальный
-экстремум — банка (поднятие) или яма (впадина). Это **второй, независимый** от знаковой
-кривизны признак (Wood 1996; правило бергштрихов / depression hachures).
+Public geomorphometric fact: closed contour (or one enclosing a point) = local extremum—bank (rise) or pit (depression). This is the **second, independent** sign from signed curvature (Wood 1996; rule of slope hachures / depression hachures).
 
-Любой исход — результат. Нет соундингов внутри петли — углублять/поднимать не из чего, наив
-прав, это честный вывод.
+Any outcome is a result. No soundings inside loop—nothing to deepen/raise, naive is right, honest finding.
 
-## Что сделать
+## What to do
 
-- **A. Детект замкнутых петель** в наборе изобат (топология: замкнут, без самопересечений).
-- **B. Классификация банка/яма:** знак по охватываемым соундингам относительно уровня кольца
-  **+** подтверждение знаковой кривизной (kc) из 025. Согласны → принять; расходятся → не
-  трогать.
-- **C. Амплитуда — только из соундингов внутри петли** (измерение). Нет соундингов → не
-  выдумывать: геометрический фолбэк с **низким confidence**, либо наив.
-  - **SHOAL-BIAS (гидрография, безопасность):** банку поднимать к **САМОМУ МЕЛКОМУ** соундингу внутри,
-    НЕ к среднему (мель усреднять нельзя — IHO S-44, CUBE shoal-bias; см. DECISIONS 2026-06-21). Яму —
-    симметрично к глубочайшему. Текущая классиф. в `bank_pit.cpp` по среднему = TPI-знак (банка/яма),
-    но амплитуда — по shoal-bias.
-- **D. Подъём/прогиб** поверхности к измеренной мели/глубине с **bracket-клампом**;
-  originals-exact.
-- Детерминизм: фикс. обход; экспорт слоя + сечения во вьювер (050/052).
+- **A. Detect closed loops** in the isobath set (topology: closed, no self-intersections).
+- **B. Bank/pit classification:** sign by enclosed soundings relative to loop level **+** confirmation by signed curvature (kc) from 025. Agree → accept; disagree → don't touch.
+- **C. Amplitude—only from soundings inside loop** (measurement). No soundings → don't invent: geometric fallback with **low confidence**, or naive.
+  - **SHOAL-BIAS (hydrography, safety):** raise bank to **SHALLOWEST** sounding inside, NOT average (can't average shoals—IHO S-44, CUBE shoal-bias; see DECISIONS 2026-06-21). Pit—symmetrically to deepest. Current classif. in `bank_pit.cpp` by average = TPI-sign (bank/pit), but amplitude—by shoal-bias.
+- **D. Lift/depress** surface to measured shallow/deep with **bracket clamp**; originals-exact.
+- Determinism: fixed traversal; export layer + section to viewer (050/052).
 
 ## Acceptance (DoD)
 
-- **Гейт-вклад:** во вьювере банка/яма подсвечена; динамическое сечение наив vs подъём vs
-  truth; тумблер наив/улучшение.
-- **Инвариант-тесты** (`tests/closed_contour_test.cpp`, `LL_TEST`):
-  - *Detection/знак:* фикстура с одной замкнутой банкой и одной ямой — классифицирует верно
-    (2–3 ручных случая).
-  - *Измерение:* амплитуда из соундингов; **нет соундингов в петле → == наив** (0 изменений).
-  - *Bracket* + *originals-exact* + *детерминизм*.
-- (правило проекта: стадия не существует без гейт-картинки И инвариант-теста)
+- **Gate contribution:** in viewer bank/pit highlighted; dynamic section naive vs lift vs truth; toggle naive/improved.
+- **Invariant tests** (`tests/closed_contour_test.cpp`, `LL_TEST`):
+  - *Detection/sign:* fixture with one closed bank and one pit—classifies correctly (2–3 manual cases).
+  - *Measurement:* amplitude from soundings; **no soundings in loop → == naive** (0 changes).
+  - *Bracket* + *originals-exact* + *determinism*.
+- (project rule: a stage doesn't exist without a gate image AND invariant tests)
 
-## Публичные источники
+## Public sources
 
 - docs/GEOMORPHOLOGY_METHODS.md §14.2, §3.
 - **Wood, J. (1996).** The Geomorphological Characterisation of Digital Elevation Models. PhD
-  thesis, Univ. of Leicester. (verified — peak/pit/pass/channel/ridge/planar по локальной
-  квадрике; open access)
-- **USGS Topographic Map Symbols** — правило замкнутого контура / depression hachures. (verified)
-- **Peckham (2011)** — знаковая кривизна (§3). (verified)
+  thesis, Univ. of Leicester. (verified—peak/pit/pass/channel/ridge/planar by local quadric; open access)
+- **USGS Topographic Map Symbols**—closed contour rule / depression hachures. (verified)
+- **Peckham (2011)**—signed curvature (§3). (verified)
 - **TPI — Weiss (2001)** ESRI UC poster; **Guisan, Weiss & Weiss (1999)** *Plant Ecology* 143:107–122,
-  DOI:10.1023/A:1009841519580 — Topographic Position Index (высота−среднее окружения; +банка/−яма;
-  наша классиф. = TPI). (verified-поиск)
-- **Lecours, Dolan, Micallef & Lucieer (2016)** «A review of marine geomorphometry», *HESS* 20:3207–3244,
-  DOI:10.5194/hess-20-3207-2016 — TPI/LTP для дна. (verified-поиск)
-- **Calder & Mayer (2003)** *G3* 4(6):1048, DOI:10.1029/2002GC000486 (CUBE, shoal-bias); **IHO S-44** —
-  амплитуда банки от мелчайшего соундинга (safety), не среднего. (verified-поиск)
+  DOI:10.1023/A:1009841519580—Topographic Position Index (height−mean surroundings; +bank/−pit; our classif. = TPI). (verified-search)
+- **Lecours, Dolan, Micallef & Lucieer (2016)** "A review of marine geomorphometry", *HESS* 20:3207–3244,
+  DOI:10.5194/hess-20-3207-2016—TPI/LTP for seafloor. (verified-search)
+- **Calder & Mayer (2003)** *G3* 4(6):1048, DOI:10.1029/2002GC000486 (CUBE, shoal-bias); **IHO S-44**—bank amplitude from shallowest sounding (safety), not average. (verified-search)
 
-## Clean-room заметки
+## Clean-room notes
 
-- Детекция экстремума — публичная (Wood 1996 + правило замкнутого контура). Узкие
-  треугольники у подножия банки лечит 041 (flat/swap).
-- Амплитуда измеряется, не выдумывается; нет данных → наив / низкий confidence.
-- TIN-only; bracket; originals-exact; детерминизм; per-commit лимиты.
+- Extremum detection is public (Wood 1996 + closed contour rule). Narrow triangles at bank base treated by 041 (flat/swap).
+- Amplitude measured, not invented; no data → naive / low confidence.
+- TIN-only; bracket; originals-exact; determinism; per-commit limits.
 
-## Связка с 041 (идея автора, 2026-06-21) — «плоская перемычка = подпись банки/ямы»
+## Link with 041 (author's idea, 2026-06-21)—"flat bridge = signature of bank/pit"
 
-Геометрический сигнал, по которому ОХОТИТЬСЯ (дополняет A/B выше, работает даже без явной петли):
-**свободное ребро/треугольник между точками ОДНОГО уровня изобаты — плоский (равный z), а раз там
-прошла изобата, плоско быть не может** → это артефакт триангуляции на месте бугра/ямы, не реальное
-плато. Т.е. плоская перемычка ([041](041_flat_triangle_correction.md)), охватывающая соундинг иного
-уровня ([эта задача](042_closed_contour_extremum_banks_pits.md)) = **банка/яма с пологой вершиной**.
-- Если изобата хотя бы частично огибает соундинг → закрытая форма → холм с пологой вершиной (или яма
-  симметрично) → не тянуть плоскую перемычку, а поднять/прогнуть к измеренной амплитуде (C/D выше).
-- Порядок реализации (когда дойдём): сперва 041 убирает ложные плоские перемычки (edge-swap, где
-  легально), затем 042 поднимает/прогибает по соундингам внутри петли. Мерило плоских остатков —
-  иглы/плоские грани уже считает само-тест 057.
+Geometric signal to HUNT for (complements A/B above, works even without explicit loop): **free edge/triangle between points at ONE isobath level—flat (equal z), and if isobath passed through it, it can't be flat**→this is triangulation artifact at site of bump/pit, not real plateau. I.e., flat bridge ([041](041_flat_triangle_correction.md)) enclosing sounding at different level ([this task](042_closed_contour_extremum_banks_pits.md)) = **bank/pit with gentle summit**.
+- If isobath even partially encircles sounding → closed form → dome with gentle summit (or pit symmetrically) → don't stretch flat bridge, lift/depress to measured amplitude (C/D above).
+- Implementation order (when we get there): first 041 removes false flat bridges (edge-swap, where legal), then 042 lifts/depresses by soundings inside loop. Measure of flat remainders—spikes/flat faces—counted by self-test 057.
 
-> **Гейт (автор, 2026-06-21):** банки/ямы делать ТОЛЬКО после того, как вопрос гладкости поверхности
-> закрыт. Статус на 2026-06-21: гладкость исследована — наив P1 не побит ни одним апскейлом (055/058,
-> TIMELOG), поэтому эта задача пока НЕ в работе; завести-связать сделано, реализация — по слову автора.
+> **Gate (author, 2026-06-21):** do banks/pits ONLY after surface smoothness question closed. Status 2026-06-21: smoothness researched—naive P1 not beaten by any upscale (055/058, TIMELOG), so this task NOT in work yet; setup-link done, implementation—by author's word.
 
-## C/D эволюция: region-lift = ВЕРОЯТНОСТЬ банки + связывание РАЗУМНЫХ вершин (идея автора, 2026-06-22)
+## C/D evolution: region-lift = bank PROBABILITY + linking SENSIBLE vertices (author's idea, 2026-06-22)
 
-Per-треугольный купол (`bankDomeAt`) даёт разрозненные бугорки (гейт B/JOURNEY 22, 26) — не СВЯЗНУЮ
-банку. Автор: «детектить ВЕРОЯТНОСТЬ банки по литературному признаку, потом соединять с ней все РАЗУМНЫЕ
-вершины изобаты; разумность — подобрать/вычитать». Литература даёт оба:
+Per-triangle dome (`bankDomeAt`) yields scattered bumps (gate B/JOURNEY 22, 26)—not a CONNECTED bank. Author: "detect bank PROBABILITY by literary sign, then connect to it all SENSIBLE isobath vertices; sensibleness—pick/work out." Literature provides both:
 
-- **Вероятность банки (fuzzy membership), а не булев флаг:** Fisher, Wood & Cheng (2004) «Where is
-  Helvellyn? Fuzziness of multi-scale landscape morphometry», *Trans. Inst. British Geographers*
-  29(1):106–128 (verified-поиск). Точке назначается fuzzy-принадлежность к {peak/pit/pass/ridge/channel/
-  plane} по знакам кривизны на НАБОРЕ масштабов (Wood 1996 quadric). «Банка» = высокая membership к peak.
-  Для TIN: per-vertex membership из знаковой кривизны (025) на 2–3 масштабах окна.
-  - **ПРОВЕРЕНО на дне (JOURNEY 29): SINGLE-scale недостаточно** — kc>1.5 даёт лишь 46% точек у банки,
-    центроид рассыпан по плечам канала/меандра. Мульти-масштаб обязателен, ЛИБО кривизна = подтверждение
-    знака (042 B), а локализация — по плоскому артефакту + видимому соундингу (B4, реально локальны).
-- **«Разумность» связывания вершин — circumradius/медиальный диск:** Thibault & Gold (2000), Dakowicz &
-  Gold (2003) (см. 059 A2). Вершина/соундинг «разумно» принадлежит холму, если лежит в НАИБОЛЬШЕЙ ПУСТОЙ
-  ОКРУЖНОСТИ скелет-точки (медиальная ось), касающейся контура; радиус скелет-точки ∝ её высоте, склон —
-  из circumradius следующего уровня (гипотеза равных склонов). Т.е. «разумность» = circumradius, не
-  произвольный порог расстояния.
-- **Связка:** (1) посчитать вероятность банки на вершинах; (2) сгруппировать связные плоские грани +
-  вершины внутри медиального диска вокруг локального максимума membership; (3) поднять ВЕСЬ регион единым
-  куполом к измеренной мели (shoal-bias, C выше), а не каждую грань. Видимость (059 B4) — фильтр, какие
-  соундинги/вершины законно связывать (одна монотонная полоса).
-- Реализация — отдельными мелкими шагами (membership → группировка → region-dome), каждый с проверкой на
-  реальном дне и гейтом. НЕ начинать без слова автора по форме купола.
+- **Bank probability (fuzzy membership), not boolean flag:** Fisher, Wood & Cheng (2004) "Where is Helvellyn? Fuzziness of multi-scale landscape morphometry", *Trans. Inst. British Geographers* 29(1):106–128 (verified-search). Point assigned fuzzy membership to {peak/pit/pass/ridge/channel/plane} by curvature signs on RANGE of scales (Wood 1996 quadric). "Bank" = high peak membership. For TIN: per-vertex membership from signed curvature (025) on 2–3 window scales.
+  - **TESTED on seafloor (JOURNEY 29): SINGLE-scale insufficient**—kc>1.5 gives only 46% points at bank, centroid scattered over channel/meander shoulders. Multi-scale mandatory, OR curvature = sign confirmation (042 B), localization—by flat artifact + visible sounding (B4, truly local).
+- **"Sensible" vertex linking—circumradius/medial disk:** Thibault & Gold (2000), Dakowicz & Gold (2003) (see 059 A2). Vertex/sounding "sensibly" belongs to dome if in LARGEST EMPTY CIRCLE of skeleton point (medial axis), touching contour; skeleton radius ∝ its height, slope—from next level circumradius (equal-slope hypothesis). I.e., "sensible" = circumradius, not arbitrary distance threshold.
+- **Link:** (1) compute bank probability at vertices; (2) group connected flat faces + vertices inside medial disk around membership local max; (3) lift ENTIRE region with single dome to measured shallow (shoal-bias, C above), not each face. Visibility (059 B4)—filter which soundings/vertices legally link (one monotone band).
+- Implementation—separate small steps (membership → grouping → region-dome), each checked on real seafloor with gate. DON'T start without author's word on dome form.
 
-## План (2026-06-23, агент 042 — амплитуда банок/ям по shoal-bias)
-Сначала ОЦЕНИ src/geomorph/bank_pit.{h,cpp} + тест (детекция банок/ям, вероятно есть). ОТКРЫТО (DECISIONS,
-конец файла): АМПЛИТУДА подъёма банки должна идти от SHOAL-BIAS (мельчайший соундинг внутри замкнутого
-контура), НЕ от среднего — иначе срежем безопасную мель (IHO S-44, Calder-Mayer 2003 CUBE). Яму — к
-глубочайшему соундингу внутри. Нет соундинга внутри петли — не выдумывать (наив / низкий confidence).
-Доведи амплитуду до shoal-bias. Тест: банка поднята к МЕЛЬЧАЙШЕМУ соундингу внутри (не среднему); без
-соундинга — no-op; оригиналы exact; детерминизм. Гейт bank_render до/после. МОЖНО: bank_pit.{h,cpp},
-contour_loop.{h,cpp}, bank_pit_test, contour_loop_test, bank_render, gates/. НЕЛЬЗЯ: CMake/JOURNEY/DECISIONS/
-ядро, коммит. Источник: Calder-Mayer 2003 / IHO S-44 (есть в DECISIONS).
+## Plan (2026-06-23, agent 042—bank/pit amplitude by shoal-bias)
+First ASSESS src/geomorph/bank_pit.{h,cpp} + test (bank/pit detection, likely exists). OPEN (DECISIONS, end of file): AMPLITUDE of bank lift must go from SHOAL-BIAS (shallowest sounding inside closed contour), NOT from average—else we clip safe shoal (IHO S-44, Calder–Mayer 2003 CUBE). Pit—to deepest sounding inside. No sounding inside loop—don't invent (naive / low confidence). Bring amplitude to shoal-bias. Test: bank lifted to SHALLOWEST sounding inside (not average); without sounding—no-op; originals exact; determinism. Gate bank_render before/after. ALLOWED: bank_pit.{h,cpp}, contour_loop.{h,cpp}, bank_pit_test, contour_loop_test, bank_render, gates/. FORBIDDEN: CMake/JOURNEY/DECISIONS/core, commit. Source: Calder–Mayer 2003 / IHO S-44 (in DECISIONS).
 
 
-## ✅ Завершено (2026-06-23)
-Коммит 844f227. Амплитуда банки → SHOAL-BIAS (мельчайший видимый соундинг, не ближайший/средний; IHO S-44). Спасает безопасную мель. no-op без соундинга, оригиналы exact. Гейт bank_lift_shoal_bias. Region-lift через петли (C/D) — открыто.
+## ✅ Completed (2026-06-23)
+Commit 844f227. Bank amplitude → SHOAL-BIAS (shallowest visible sounding, not nearest/average; IHO S-44). Preserves safe shoal. no-op without sounding, originals exact. Gate bank_lift_shoal_bias. Region-lift via loops (C/D)—open.

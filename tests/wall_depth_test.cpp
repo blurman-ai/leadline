@@ -22,8 +22,8 @@ using leadline::Wall;
 namespace
 {
 
-// Сетка соундингов 5x5 (глубина 10+i) + вертикальная стена x=250. У узлов стены глубины нет
-// (заглушка 0) -> resolveWallNodeDepth должен взять глубину ближайшего соундинга (10..14).
+// Sounding grid 5x5 (depth 10+i) + vertical wall x=250. Wall nodes have no depth
+// (placeholder 0) -> resolveWallNodeDepth must take depth from nearest sounding (10..14).
 SparseChart wallChart()
 {
   SparseChart c;
@@ -49,7 +49,7 @@ CdtInput resolvedInput()
 
 } // namespace
 
-// «Зубы»: до фикса узлы стены = 0 (шип), после — реальная глубина соседа; не-стенные не тронуты.
+// "Spikes": before fix wall nodes = 0 (spike), after — real neighbor depth; non-wall untouched.
 LL_TEST(wall_depth_fix_kills_zero_spike)
 {
   CdtInput in = cdtInputFromChart(wallChart());
@@ -63,7 +63,7 @@ LL_TEST(wall_depth_fix_kills_zero_spike)
     }
   }
   REQUIRE(wallIdx >= 0);
-  CHECK(in.depth[static_cast<std::size_t>(wallIdx)] == 0.0); // заглушка до фикса
+  CHECK(in.depth[static_cast<std::size_t>(wallIdx)] == 0.0); // placeholder before fix
 
   const std::vector<double> before = in.depth;
   const ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
@@ -73,17 +73,17 @@ LL_TEST(wall_depth_fix_kills_zero_spike)
   {
     if (in.wallNode[i])
     {
-      CHECK(in.depth[i] != 0.0);                         // шип убит
-      CHECK(in.depth[i] >= 10.0 && in.depth[i] <= 14.0); // глубина реального соундинга
+      CHECK(in.depth[i] != 0.0);                         // spike killed
+      CHECK(in.depth[i] >= 10.0 && in.depth[i] <= 14.0); // real sounding depth
     }
     else
     {
-      CHECK(in.depth[i] == before[i]); // не-стенные не изменены
+      CHECK(in.depth[i] == before[i]); // non-wall unchanged
     }
   }
 }
 
-// Детерминизм: два прогона дают идентичные глубины.
+// Determinism: two runs yield identical depths.
 LL_TEST(wall_depth_is_deterministic)
 {
   const CdtInput a = resolvedInput();

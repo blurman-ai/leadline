@@ -33,7 +33,7 @@ const char *kindStr(Kind k)
   return "points";
 }
 
-// Минимальное экранирование строки для JSON (метки/имена контролируемы, но кавычки/слеш закрываем).
+// Minimal string escaping for JSON (labels/names are controlled, but quote/slash guarded).
 std::string esc(const std::string &s)
 {
   std::string out;
@@ -100,7 +100,7 @@ void emitPts(std::ofstream &out, const std::vector<Vec3> &pts)
   out << ']';
 }
 
-// Слои: группировка примитивов по имени слоя в порядке первого появления (детерминизм).
+// Layers: group primitives by layer name in order of first appearance (determinism).
 struct Layer
 {
   std::string name;

@@ -479,9 +479,9 @@ std::vector<BathyFeature> classifyAll(const Stage4Mesh &mesh)
     const Point c{(v[t.a].x + v[t.b].x + v[t.c].x) / 3, (v[t.a].y + v[t.b].y + v[t.c].y) / 3};
     labels.push_back(classifyFace(view, f, c));
   }
-  // Снять россыпь шумных Channel/Ridge (corridor пофейсово на plan-кривизне): демотировать мелкие/круглые
-  // компоненты до Slope. NB: дубль библиотечного classifyAll (feature_support.cpp) — локальный стек
-  // inspect_at надо удалить в пользу feature_support.h (отдельная чистка).
+  // Prune noisy Channel/Ridge scatter (corridor per-face on plan-curvature): demote small/round
+  // components to Slope. NB: duplicate of library classifyAll (feature_support.cpp) — local stack
+  // inspect_at should be removed in favor of feature_support.h (separate cleanup).
   return coherentFeatureLabels(mesh.tin, mesh.dcel, labels);
 }
 
@@ -672,10 +672,10 @@ const char *coverageName(ProbeCoverage c)
   }
 }
 
-// Сырьё за CLAIMED: знаковая кривизна, центр, профиль closure-drop в 8 направлениях (drop>0 =
-// «закрывается» в эту сторону) + агрегаты closureStats: сколько противоположных пар замкнуто и
-// насколько изотропно замыкание (aniso=min/max). Все пары замкнуты и aniso высок => яма/банка;
-// есть открытая пара / aniso низок => канал/гребень. Это и есть дискриминатор формы, видимый числами.
+// Raw data behind CLAIMED: signed curvature, center, closure-drop profile in 8 directions (drop>0 =
+// "closes" in that direction) + closureStats aggregates: how many opposite pairs closed and
+// how isotropic the closure (aniso=min/max). All pairs closed and aniso high => pit/bank;
+// open pair or aniso low => channel/ridge. This is the shape discriminator visible in numbers.
 void printCorridor(const CorridorProbe &c)
 {
   const ClosureStats s = closureStats(c);
@@ -890,14 +890,14 @@ void runCensus(const Stage4Mesh &mesh)
   printSupportCensus(mesh, labels);
 }
 
-// --- density vs corridors (#103, по запросу автора): характеризуем ПОЛЕ плотности источника по длинам
-//     отрезков контуров и глубине, потом проверяем, адекватны ли коридор-метки этому пространственному
-//     масштабу. Цель: не «аномалия по глобальной медиане», а отклонение от ОЖИДАЕМОЙ на этой глубине
-//     плотности (крупная грань глубоко/где не плавают — норма, не аномалия) ---
+// --- density vs corridors (#103, per author request): characterize SOURCE density FIELD by contour
+//     segment lengths and depth, then check if corridor labels are adequate to this spatial
+//     scale. Goal: not "anomaly by global median" but deviation from EXPECTED at this depth
+//     density (large face deep/where no one swims — normal, not anomaly) ---
 namespace
 {
 
-// q-квантиль (копия сортируется; размеры диагностики малы).
+// q-quantile (copy is sorted; diagnostic sizes are small).
 double quantile(std::vector<double> v, double q)
 {
   if (v.empty())
@@ -922,7 +922,7 @@ struct LevelDensity
   int n;
 };
 
-// Длина отрезков каждого исходного контура (м), сгруппированная по уровню-глубине -> плотность(глубина).
+// Length of segments of each source contour (m), grouped by level-depth -> density(depth).
 std::vector<LevelDensity> contourDensity(const SparseChart &chart, double sc)
 {
   std::map<double, std::vector<double>> byLevel;
@@ -930,7 +930,8 @@ std::vector<LevelDensity> contourDensity(const SparseChart &chart, double sc)
   {
     for (const Segment &s : c.segments)
     {
-      byLevel[c.level].push_back(std::hypot(static_cast<double>(s.b.x - s.a.x), static_cast<double>(s.b.y - s.a.y)) / sc);
+      byLevel[c.level].push_back(std::hypot(static_cast<double>(s.b.x - s.a.x), static_cast<double>(s.b.y - s.a.y)) /
+                                 sc);
     }
   }
   std::vector<LevelDensity> out;
@@ -942,7 +943,7 @@ std::vector<LevelDensity> contourDensity(const SparseChart &chart, double sc)
   return out;
 }
 
-// Ожидаемый локальный шаг данных на глубине depth = медиана длины отрезков БЛИЖАЙШЕГО по уровню контура.
+// Expected local data step at depth = median length of segments of NEAREST-level contour.
 double expectedSpacing(const std::vector<LevelDensity> &dens, double depth, double fallback)
 {
   double best = fallback, bd = 1e300;
@@ -1015,15 +1016,16 @@ void printDepthBandMix(const Stage4Mesh &mesh, const std::vector<BathyFeature> &
     {
       if (band[b][i])
       {
-        std::printf("%s=%.0f%% ", featureName(static_cast<BathyFeature>(i)), 100.0 * band[b][i] / std::max(1, bandN[b]));
+        std::printf("%s=%.0f%% ", featureName(static_cast<BathyFeature>(i)),
+                    100.0 * band[b][i] / std::max(1, bandN[b]));
       }
     }
     std::printf("\n");
   }
 }
 
-// Переоценка «аномально крупной» грани: глобальный cap (×медиана всех рёбер) vs ГЛУБИНА-ЗАВИСИМЫЙ
-// (×ожидаемый шаг на этой глубине). differ = где вердикты расходятся (там глобальный cap врёт про глубокое/редкое).
+// Reevaluate "anomalously large" face: global cap (× median of all edges) vs DEPTH-DEPENDENT
+// (× expected step at this depth). differ = where verdicts diverge (global cap lies about deep/sparse).
 void printAnomalyReframe(const Stage4Mesh &mesh, const std::vector<BathyFeature> &labels,
                          const std::vector<LevelDensity> &dens, double sc)
 {
@@ -1046,7 +1048,8 @@ void printAnomalyReframe(const Stage4Mesh &mesh, const std::vector<BathyFeature>
       }
       ++n;
       const double ed = faceMeanEdge(mesh.tin, f) / sc;
-      const bool gf = ed > globalCap, df = ed > kGiantEdgeFactor * expectedSpacing(dens, faceDepthMean(mesh, f), medEdge);
+      const bool gf = ed > globalCap,
+                 df = ed > kGiantEdgeFactor * expectedSpacing(dens, faceDepthMean(mesh, f), medEdge);
       g += gf;
       da += df;
       differ += (gf != df);
@@ -1059,9 +1062,9 @@ void printAnomalyReframe(const Stage4Mesh &mesh, const std::vector<BathyFeature>
   }
 }
 
-// Все источниковые датумы (вершины контуров + промеры) в grid-координатах — для slope-НЕзависимой меры
-// поддержки: близость грани к реальным данным (поперёк-контурное расстояние = 1/slope регламенту не
-// поддаётся, поэтому размер ребра — плохая мера; расстояние до датума — хорошая).
+// All source datums (contour vertices + soundings) in grid coordinates — for slope-INDEPENDENT measure
+// of support: face proximity to real data (cross-contour distance = 1/slope doesn't follow regulation,
+// so edge size is a poor measure; distance to datum is good).
 std::vector<Point> collectDatums(const SparseChart &chart)
 {
   std::vector<Point> d;
@@ -1091,9 +1094,9 @@ double nearestDatumM(const std::vector<Point> &datums, Point c, double sc)
   return datums.empty() ? 0.0 : std::sqrt(best) / sc;
 }
 
-// Проверка поправки автора: крупное ребро поперёк — это пологий склон (данные рядом) или дыра (данных
-// нет)? Для каждой фиче-метки сравниваем расстояние-до-датума у мелко- и крупно-рёберной половины. Если
-// у крупных оно НЕ растёт — размер тянет наклон, а не дыру (значит мерить надо датум-дистанцией, не ребром).
+// Verify author's correction: is a large cross-slope edge a gentle slope (data nearby) or a gap (no data)?
+// For each feature label, compare distance-to-datum for small- vs large-edge halves. If
+// it doesn't grow for large ones — size pulls slope, not gap (so measure by datum-distance, not edge).
 void printDatumDistVsSize(const Stage4Mesh &mesh, const std::vector<BathyFeature> &labels, double sc)
 {
   const std::vector<Point> datums = collectDatums(mesh.chart);
@@ -1125,9 +1128,9 @@ void printDatumDistVsSize(const Stage4Mesh &mesh, const std::vector<BathyFeature
   }
 }
 
-// Вертикальный разрыв брэкетинга для глубины d: интервал между соседними ИСХОДНЫМИ уровнями контуров,
-// охватывающими d (slope-НЕзависимо — про глубину, не про горизонталь). -1 = за пределами контуров
-// (экстраполяция, поддержки нет). Это и есть наш bracket-инвариант как мера вертикальной поддержки.
+// Vertical bracketing gap for depth d: interval between neighboring SOURCE contour levels
+// spanning d (slope-INDEPENDENT — about depth, not horizontal). -1 = beyond contours
+// (extrapolation, no support). This is our bracket-invariant as a measure of vertical support.
 double bracketGap(const std::vector<double> &lv, double d)
 {
   if (lv.empty() || d < lv.front() || d > lv.back())
@@ -1204,14 +1207,15 @@ void runDensity(const Stage4Mesh &mesh)
 namespace
 {
 
-// Минимальный внутренний угол грани (градусы) по трём вершинам — локальный детектор щепки (tool-only,
-// чтобы не экспортировать приватный faceMinAngleDeg из surface_diag).
+// Minimum interior angle of face (degrees) from three vertices — local sliver detector (tool-only,
+// to avoid exporting private faceMinAngleDeg from surface_diag).
 double triMinAngleDeg(const Point &a, const Point &b, const Point &c)
 {
   const double lab = std::hypot(static_cast<double>(b.x - a.x), static_cast<double>(b.y - a.y));
   const double lbc = std::hypot(static_cast<double>(c.x - b.x), static_cast<double>(c.y - b.y));
   const double lca = std::hypot(static_cast<double>(a.x - c.x), static_cast<double>(a.y - c.y));
-  const auto angle = [](double opp, double s1, double s2) {
+  const auto angle = [](double opp, double s1, double s2)
+  {
     if (s1 < 1e-9 || s2 < 1e-9)
     {
       return 0.0;
@@ -1222,9 +1226,9 @@ double triMinAngleDeg(const Point &a, const Point &b, const Point &c)
   return std::min({angle(lbc, lab, lca), angle(lca, lab, lbc), angle(lab, lbc, lca)});
 }
 
-// Критерии «поддержки» фичи данными (передаём пачкой, чтобы не плодить параметры). levels/maxGap —
-// брэкет исходными контурами; soundingRadius (>0) включает fallback по плотности промеров, когда
-// контуров нет (levels пуст).
+// Feature support criteria (pass as batch to avoid parameter proliferation). levels/maxGap —
+// bracket by source contours; soundingRadius (>0) enables fallback by sounding density when
+// contours absent (levels empty).
 struct Support
 {
   const std::vector<double> &levels;
@@ -1232,9 +1236,9 @@ struct Support
   double soundingRadius;
 };
 
-// Типичный шаг ОРИГИНАЛЬНЫХ промеров (grid): медиана nearest-neighbour расстояний. Эталон плотности
-// данных — НЕ ребро меша (densify насыпает точки внутри фич и занижает его). O(n²), но только для
-// sounding-only чартов (они малы). 0, если промеров < 2.
+// Typical spacing of ORIGINAL soundings (grid): median nearest-neighbor distances. Reference for data density —
+// NOT mesh edge (densify fills points within features and underestimates it). O(n²), but only for
+// sounding-only charts (small). 0 if soundings < 2.
 double medianSoundingSpacingGrid(const SparseChart &chart)
 {
   const std::vector<Sounding> &snd = chart.soundings;
@@ -1260,8 +1264,8 @@ double medianSoundingSpacingGrid(const SparseChart &chart)
   return nn.empty() ? 0.0 : quantile(nn, 0.5);
 }
 
-// Sounding-only fallback: реальный промер в пределах radius (grid) от центроида грани — фича сидит на
-// данных, а не в интерполированном провале (Tobler 1987 / S-44, см. kSoundingSupportFactor).
+// Sounding-only fallback: real sounding within radius (grid) from face centroid — feature sits on
+// data, not in interpolated gap (Tobler 1987 / S-44, see kSoundingSupportFactor).
 bool soundingSupported(const Stage4Mesh &mesh, int f, double radius)
 {
   if (radius <= 0.0 || mesh.chart.soundings.empty())
@@ -1282,10 +1286,10 @@ bool soundingSupported(const Stage4Mesh &mesh, int f, double radius)
   return false;
 }
 
-// Грань Channel/Ridge «поддержана» данными по СКЛОН-НЕЗАВИСИМЫМ признакам: не щепка И ЛИБО вертикально
-// забрэкечена исходными контурами (интервал ≤ maxGap), ЛИБО — без контуров — сидит на промерах
-// (soundingSupported). Размер ребра как брэкет НЕ используем: поперёк-контурное расстояние = 1/slope, не
-// мера данных (проба --density, отриц. рез-т). Источник: S-44, bracket-инвариант leadline, Tobler 1987.
+// Channel/Ridge face "supported" by data via SLOPE-INDEPENDENT signs: not sliver AND EITHER vertically
+// bracketed by source contours (interval ≤ maxGap) OR — without contours — sits on soundings
+// (soundingSupported). Edge size as bracket NOT used: cross-contour distance = 1/slope, not
+// data measure (test --density, negative result). Source: S-44, bracket-invariant leadline, Tobler 1987.
 bool featureSupported(const Stage4Mesh &mesh, int f, const Support &sup)
 {
   const Triangle &t = mesh.tin.ct.mesh.triangles[static_cast<std::size_t>(f)];
@@ -1295,7 +1299,7 @@ bool featureSupported(const Stage4Mesh &mesh, int f, const Support &sup)
   {
     return false;
   }
-  if (sup.levels.size() < 2) // <2 уровней нечем брэкетить (нужно ≥2 соседних) -> опора по плотности промеров
+  if (sup.levels.size() < 2) // <2 levels can't bracket (need ≥2 neighbors) -> support by sounding density
   {
     return soundingSupported(mesh, f, sup.soundingRadius);
   }
@@ -1329,10 +1333,10 @@ void writeFacesCsv(const std::string &dir, const Stage4Mesh &mesh, const std::ve
   std::printf("wrote %s/faces.csv (%zu faces)\n", dir.c_str(), mesh.tin.ct.mesh.triangles.size());
 }
 
-// Pit/Bank — точечные формы (Wood 1996), и ловит их ТОЧЕЧНЫЙ детектор — Морсовы критические точки
-// (classifyCritical, Peucker & Douglas 1975), НЕ corridor (площадной зонд структурно слеп к ямам: метит
-// Pit ~0 граней, тогда как Морс находит десятки — census-сверка 2026-06-26). elevation=−depth: Морс Pit =
-// локальный максимум глубины (дно ямы); Peak = локальный минимум (гребень банки). Vertex-based, дедуп по индексу.
+// Pit/Bank — point features (Wood 1996), caught by POINT detector — Morse critical points
+// (classifyCritical, Peucker & Douglas 1975), NOT corridor (areal probe structurally blind to pits: marks
+// Pit ~0 faces, while Morse finds dozens — census check 2026-06-26). elevation=−depth: Morse Pit =
+// local maximum of depth (pit bottom); Peak = local minimum (bank crest). Vertex-based, dedup by index.
 void writePointsCsv(const std::string &dir, const Stage4Mesh &mesh)
 {
   std::map<int, BathyFeature> pts;
@@ -1366,19 +1370,19 @@ void writePointsCsv(const std::string &dir, const Stage4Mesh &mesh)
 namespace
 {
 
-// Канал/хребет ПРЯМО из геометрии исходных изобат (rule of V's, depth-инвертированно для батиметрии):
-// где контур ИЗГИБАЕТСЯ, вогнутая сторона к ГЛУБОКОМУ = канал (трог), к МЕЛКОМУ = хребет (мель/спур).
-// Slope-независимо (чистая планформа контура + сторона глубины), data-direct (источник, не интерполяция).
+// Channel/ridge DIRECTLY from source isobath geometry (rule of V's, depth-inverted for bathymetry):
+// where contour BENDS, concave side toward DEEP = channel (trough), toward SHALLOW = ridge (shoal/spur).
+// Slope-independent (pure contour planform + depth side), data-direct (source, not interpolation).
 struct Crenulation
 {
-  Point gv;        // grid-вершина изгиба
-  double level;    // уровень изобаты (м)
-  double angleDeg; // внешний угол изгиба (резкость)
-  bool channel;    // true=канал (вогнуто к глубокому), false=хребет
-  double dCc, dCx; // глубина на ВОГНУТОЙ / ВЫПУКЛОЙ стороне (для проверки согласованности)
+  Point gv;        // grid vertex of bend
+  double level;    // isobath level (m)
+  double angleDeg; // exterior bend angle (sharpness)
+  bool channel;    // true=channel (concave to deep), false=ridge
+  double dCc, dCx; // depth on CONCAVE / CONVEX side (for consistency check)
 };
 
-// Глубина TIN на шаг eps (grid) перпендикулярно (nx,ny) от вершины контура; nullopt вне меша.
+// TIN depth at step eps (grid) perpendicular to (nx,ny) from contour vertex; nullopt off-mesh.
 std::optional<double> sideDepth(const Stage4Mesh &mesh, Point v, double nx, double ny, double eps)
 {
   const Point p{v.x + static_cast<std::int64_t>(std::llround(nx * eps)),
@@ -1400,13 +1404,13 @@ std::vector<Crenulation> detectCrenulations(const Stage4Mesh &mesh)
     }
     for (const std::pair<const std::pair<std::int64_t, std::int64_t>, std::vector<Point>> &kv : adj)
     {
-      if (kv.second.size() != 2) // только обычные degree-2 вершины (не стыки/ветвления)
+      if (kv.second.size() != 2) // only regular degree-2 vertices (not junctions/branches)
       {
         continue;
       }
       const Point v{kv.first.first, kv.first.second};
       const Point a = kv.second[0], b = kv.second[1];
-      const int s = orient2d(a, v, b); // ТОЧНЫЙ знак изгиба: >0 левый поворот -> вогнуто слева
+      const int s = orient2d(a, v, b); // EXACT bend sign: >0 left turn -> concave left
       if (s == 0)
       {
         continue;
@@ -1419,8 +1423,8 @@ std::vector<Crenulation> detectCrenulations(const Stage4Mesh &mesh)
         continue;
       }
       const double cosTurn = std::max(-1.0, std::min(1.0, (e1x * e2x + e1y * e2y) / (l1 * l2)));
-      const double turnRad = std::acos(cosTurn); // [0,pi]: 0=прямо, большое=резкий изгиб
-      const double relevance = turnRad * l1 * l2 / ((l1 + l2) * sc); // DCE relevance (м)
+      const double turnRad = std::acos(cosTurn);                     // [0,pi]: 0=straight, large=sharp bend
+      const double relevance = turnRad * l1 * l2 / ((l1 + l2) * sc); // DCE relevance (m)
       if (relevance < kCrenRelevance)
       {
         continue;
@@ -1431,17 +1435,17 @@ std::vector<Crenulation> detectCrenulations(const Stage4Mesh &mesh)
       {
         continue;
       }
-      const double nlx = -ty / tl, nly = tx / tl; // левая нормаль (сторона orient2d>0)
+      const double nlx = -ty / tl, nly = tx / tl; // left normal (orient2d>0 side)
       const double h = kCrenStep * 0.5 * (l1 + l2);
       const std::optional<double> dL = sideDepth(mesh, v, nlx, nly, h);
       const std::optional<double> dR = sideDepth(mesh, v, -nlx, -nly, h);
       if (!dL || !dR || (*dL - c.level) * (*dR - c.level) >= 0.0)
       {
-        continue; // нет данных / нет чистого пересечения уровня (транзит/шум) -> пропуск
+        continue; // no data / no clean level crossing (transit/noise) -> skip
       }
-      const double dCc = (s > 0) ? *dL : *dR; // вогнутая сторона
-      const double dCx = (s > 0) ? *dR : *dL; // выпуклая
-      out.push_back({v, c.level, turnRad * kDeg, dCc > dCx, dCc, dCx}); // вогнуто глубже -> канал
+      const double dCc = (s > 0) ? *dL : *dR;                           // concave side
+      const double dCx = (s > 0) ? *dR : *dL;                           // convex
+      out.push_back({v, c.level, turnRad * kDeg, dCc > dCx, dCc, dCx}); // concave deeper -> channel
     }
   }
   return out;
@@ -1464,8 +1468,8 @@ void writeCrenulationsCsv(const std::string &dir, const Stage4Mesh &mesh, const 
   std::fclose(f);
 }
 
-// Детект + кросс-сверка с corridor: садятся ли крениуляции на грани той же метки (канал↔Channel/Pit,
-// хребет↔Ridge/Bank)? Высокое согласие => два независимых сигнала (контур-геометрия и зонд-поверхность) сходятся.
+// Detect + cross-check with corridor: do crenulations land on faces of same label (channel↔Channel/Pit,
+// ridge↔Ridge/Bank)? High agreement => two independent signals (contour geometry and probe surface) converge.
 void runCrenulation(const Stage4Mesh &mesh, const std::string &dir)
 {
   const std::vector<Crenulation> crens = detectCrenulations(mesh);
@@ -1495,12 +1499,12 @@ void runCrenulation(const Stage4Mesh &mesh, const std::string &dir)
   }
 }
 
-// Контур-скелет (медиальная ось между изобатами, 083): cross-contour структура, обходящая меандр-проблему
-// одиночного контура. Шаг 1 — посчитать сырьё (contourSkeleton → prune → polylines) и вывести для глаза,
-// прежде чем типизировать канал/хребет. Параметры масштабируются к медианному звену контура.
-// Типизация сегмента медиальной оси ПОПЕРЕЧНЫМ тестом глубины вдоль ПРАВИЛЬНОГО локуса (центр коридора,
-// не одиночный контур). Медиаль глубже обеих перпенд. сторон = дно трога (канал); мельче = гребень; иначе
-// транзитный склон. Меандр берега отсеивается: его ось идёт ВДОЛЬ между контурами → стороны straddle → транзит.
+// Contour skeleton (medial axis between isobaths, 083): cross-contour structure bypassing single-contour meandering.
+// Step 1 — count raw material (contourSkeleton → prune → polylines) and output for inspection,
+// before typing channel/ridge. Parameters scaled to median contour segment.
+// Type medial axis segment via PERPENDICULAR depth test along CORRECT locus (corridor center,
+// not single contour). Medial deeper than both perpendicular sides = trough bottom (channel); shallower = ridge; else
+// transitional slope. Shoreline meander filtered: its axis runs ALONG between contours → sides straddle → transit.
 const char *typeAxisSegment(const Stage4Mesh &mesh, const AxisSegment &s)
 {
   const Point m{(s.a.x + s.b.x) / 2, (s.a.y + s.b.y) / 2};
@@ -1512,8 +1516,10 @@ const char *typeAxisSegment(const Stage4Mesh &mesh, const AxisSegment &s)
   }
   const double nx = -dy / dl, ny = dx / dl;
   const double h = s.face >= 0 ? faceMeanEdge(mesh.tin, s.face) : dl;
-  const Point pl{m.x + static_cast<std::int64_t>(std::llround(nx * h)), m.y + static_cast<std::int64_t>(std::llround(ny * h))};
-  const Point pr{m.x - static_cast<std::int64_t>(std::llround(nx * h)), m.y - static_cast<std::int64_t>(std::llround(ny * h))};
+  const Point pl{m.x + static_cast<std::int64_t>(std::llround(nx * h)),
+                 m.y + static_cast<std::int64_t>(std::llround(ny * h))};
+  const Point pr{m.x - static_cast<std::int64_t>(std::llround(nx * h)),
+                 m.y - static_cast<std::int64_t>(std::llround(ny * h))};
   const std::optional<double> dm = sampleDepth(mesh.tin, mesh.dcel, m, s.face >= 0 ? s.face : 0);
   const std::optional<double> dL = sampleDepth(mesh.tin, mesh.dcel, pl, 0);
   const std::optional<double> dR = sampleDepth(mesh.tin, mesh.dcel, pr, 0);
@@ -1523,11 +1529,11 @@ const char *typeAxisSegment(const Stage4Mesh &mesh, const AxisSegment &s)
   }
   if (*dm > *dL && *dm > *dR)
   {
-    return "Channel"; // медиаль глубже обеих сторон = дно трога
+    return "Channel"; // medial deeper than both sides = trough bottom
   }
   if (*dm < *dL && *dm < *dR)
   {
-    return "Ridge"; // мельче обеих = гребень
+    return "Ridge"; // shallower than both = ridge
   }
   return "transit";
 }
@@ -1556,8 +1562,8 @@ void runSkeleton(const Stage4Mesh &mesh, const std::string &dir)
   }
   std::printf("skeleton: %zu axis segs -> channel=%d ridge=%d transit=%d (medChord=%.0f grid)\n", segs.size(), nCh, nRi,
               nTr, med);
-  // Кросс-сверка с corridor: садится ли типизированная ось на грань той же метки? Два НЕЗАВИСИМЫХ метода
-  // (медиаль контуров vs зонд поверхности) — высокое согласие = сигнал надёжен.
+  // Cross-check with corridor: does typed axis land on face of same label? Two INDEPENDENT methods
+  // (contour medial vs surface probe) — high agreement = signal reliable.
   const std::vector<BathyFeature> labels = classifyAll(mesh);
   int agree = 0, tot = 0;
   for (std::size_t i = 0; i < segs.size(); ++i)
@@ -1602,9 +1608,9 @@ void runSkeleton(const Stage4Mesh &mesh, const std::string &dir)
 
 } // namespace
 
-// Собрать критерии опоры из чарта. levels считает caller (Support держит на них ссылку — возвращать
-// Support безопасно лишь пока жив переданный levels). Без контуров soundingRadius>0 включает
-// density-fallback (kSoundingSupportFactor × типичный шаг промеров); с контурами — брэкет по maxGap.
+// Gather support criteria from chart. levels counted by caller (Support holds reference to them — return
+// Support safely only while passed levels is alive). Without contours soundingRadius>0 enables
+// density-fallback (kSoundingSupportFactor × typical sounding step); with contours — bracket by maxGap.
 Support makeSupport(const Stage4Mesh &mesh, const std::vector<double> &levels)
 {
   std::vector<double> gaps;
@@ -1630,9 +1636,9 @@ void writeMapDump(const std::string &dir, const Stage4Mesh &mesh)
   writePointsCsv(dir, mesh);
 }
 
-// #5b — перепись ОПОРЫ фич: uncertain как доля ОТ ВСЕХ граней + абсолютный счёт фич, сливеры отдельно,
-// и на чём держится (контур-брэкет vs плотность промеров). Так почти-безфичевый чарт перестаёт читаться
-// как «100% uncertain» (крошечный знаменатель из #5-отчёта) — честная картина в инструменте, не в scratch.
+// #5b — feature support census: uncertain as fraction OF ALL faces + absolute feature count, slivers separate,
+// and what it rests on (contour-bracket vs sounding density). Thus near-featureless chart stops reading
+// as "100% uncertain" (tiny denominator from #5-report) — honest picture in tool, not scratch.
 void printSupportCensus(const Stage4Mesh &mesh, const std::vector<BathyFeature> &labels)
 {
   const std::vector<double> levels = chartLevelsUnique(mesh.chart);
@@ -1656,8 +1662,8 @@ void printSupportCensus(const Stage4Mesh &mesh, const std::vector<BathyFeature> 
   const int total = std::max(1, static_cast<int>(labels.size()));
   std::printf("support: features(ch+ri)=%d supported=%d uncertain=%d (%.1f%% of all faces) slivers=%d (%.1f%%) "
               "basis=%s\n",
-              feat, supported, feat - supported, 100.0 * (feat - supported) / total, sliver,
-              100.0 * sliver / total, levels.size() < 2 ? "sounding-density" : "contour-bracket");
+              feat, supported, feat - supported, 100.0 * (feat - supported) / total, sliver, 100.0 * sliver / total,
+              levels.size() < 2 ? "sounding-density" : "contour-bracket");
 }
 
 Stage4Mesh buildMesh(const Args &args)
@@ -1719,13 +1725,15 @@ int main(int argc, char **argv)
   }
   if (!args.crenulation.empty())
   {
-    std::printf("=== contour crenulation (rule of V's): %s ===\n", args.chart.empty() ? "(synthetic)" : args.chart.c_str());
+    std::printf("=== contour crenulation (rule of V's): %s ===\n",
+                args.chart.empty() ? "(synthetic)" : args.chart.c_str());
     runCrenulation(mesh, args.crenulation);
     return 0;
   }
   if (!args.skeleton.empty())
   {
-    std::printf("=== contour skeleton / medial axis (083): %s ===\n", args.chart.empty() ? "(synthetic)" : args.chart.c_str());
+    std::printf("=== contour skeleton / medial axis (083): %s ===\n",
+                args.chart.empty() ? "(synthetic)" : args.chart.c_str());
     runSkeleton(mesh, args.skeleton);
     return 0;
   }

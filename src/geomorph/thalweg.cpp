@@ -16,8 +16,8 @@ namespace leadline
 namespace
 {
 
-// Упорядоченное 1-кольцо вершины v (CCW, обход спиц через next(twin)). Пусто, если v на границе оболочки
-// (открытый веер — twin<0) или веер не замкнулся.
+// Ordered 1-ring of vertex v (CCW, traversing spokes via next(twin)). Empty if v is on boundary
+// (open fan — twin<0) or fan did not close.
 std::vector<int> oneRing(const Dcel &d, int startHe)
 {
   std::vector<int> ring;
@@ -28,7 +28,7 @@ std::vector<int> oneRing(const Dcel &d, int startHe)
     const int t = d.halfEdges[static_cast<std::size_t>(h)].twin;
     if (t < 0)
     {
-      return {}; // граница
+      return {}; // boundary
     }
     h = d.halfEdges[static_cast<std::size_t>(t)].next;
   } while (h != startHe);
@@ -42,7 +42,7 @@ CriticalKind classify(const TinField &tin, int v, const std::vector<int> &ring)
     return CriticalKind::Regular;
   }
   const double zv = -tin.depth[static_cast<std::size_t>(v)];
-  const auto higher = [&](int u) // elevation выше; равенство ломаем индексом (simulation of simplicity)
+  const auto higher = [&](int u) // elevation higher; ties broken by index (simulation of simplicity)
   {
     const double zu = -tin.depth[static_cast<std::size_t>(u)];
     return zu > zv || (zu == zv && u > v);
@@ -64,7 +64,7 @@ CriticalKind classify(const TinField &tin, int v, const std::vector<int> &ring)
   return higher(ring[0]) ? CriticalKind::Pit : CriticalKind::Peak;
 }
 
-// Для каждой вершины — одно исходящее полуребро (или -1). Стартовая спица обхода 1-кольца.
+// For each vertex — one outgoing half-edge (or -1). Starting spoke for 1-ring traversal.
 std::vector<int> firstHalfEdgePerVertex(const Dcel &dcel)
 {
   std::vector<int> vertOut(dcel.vertices.size(), -1);
@@ -79,8 +79,8 @@ std::vector<int> firstHalfEdgePerVertex(const Dcel &dcel)
   return vertOut;
 }
 
-// Слоуплайн обходом РЁБЕР от start: шаг к самому крутому соседу вниз (descend) / вверх, пока экстремум или
-// граница; seen рвёт циклы на плоском.
+// Slope line by traversing EDGES from start: step to steepest neighbor down (descend) / up until extremum or
+// boundary; seen breaks loops on flats.
 std::vector<int> walkSlope(const TinField &tin, const Dcel &d, const std::vector<int> &vertOut, int start, bool descend)
 {
   std::vector<int> path{start};
@@ -102,7 +102,7 @@ std::vector<int> walkSlope(const TinField &tin, const Dcel &d, const std::vector
     }
     if (best < 0)
     {
-      break; // экстремум/граница
+      break; // extremum/boundary
     }
     seen[static_cast<std::size_t>(best)] = 1;
     path.push_back(best);
@@ -111,8 +111,8 @@ std::vector<int> walkSlope(const TinField &tin, const Dcel &d, const std::vector
   return path;
 }
 
-// Знак плановой кривизны в вершине v (грань = первое инцидентное полуребро / 3; точка = сама вершина).
-// <0 конвергентно (канал), >0 дивергентно (гребень), 0 транзит/нет инцидентности.
+// Sign of plan curvature at vertex v (face = first incident half-edge / 3; point = vertex itself).
+// <0 convergent (channel), >0 divergent (ridge), 0 transit/no incidence.
 double curvatureSignAtVertex(const TinField &tin, const Dcel &d, const AnisoField &af, int v)
 {
   if (af.incident[static_cast<std::size_t>(v)].empty())
@@ -123,7 +123,7 @@ double curvatureSignAtVertex(const TinField &tin, const Dcel &d, const AnisoFiel
   return planCurvatureAt(tin, d, af, face, tin.ct.mesh.vertices[static_cast<std::size_t>(v)]);
 }
 
-// Неизменяемый вид на меш/поле/стартовые спицы — чтобы type-gate не таскал 4 const-ссылки по отдельности.
+// Immutable view of mesh/field/start spokes — so type-gate doesn't drag 4 const-refs separately.
 struct TraceView
 {
   const TinField &tin;
@@ -132,9 +132,9 @@ struct TraceView
   const std::vector<int> &vertOut;
 };
 
-// Доля соседей 1-кольца НИЖЕ вершины v (локальная выпуклость поперёк линии). −1 для граничной вершины.
-// Прокси dispersal/drainage-area (025 ещё нет): гребневая вершина — локальный максимум поперёк (>0.5
-// соседей ниже), канальная — локальный минимум (<0.5). Источник: Peucker & Douglas (1975), surface-specific.
+// Fraction of 1-ring neighbors BELOW vertex v (local convexity across line). −1 for boundary vertex.
+// Proxy for dispersal/drainage-area (025 not yet): ridge vertex — local max across (>0.5
+// neighbors below), channel — local min (<0.5). Source: Peucker & Douglas (1975), surface-specific.
 double lowerFraction(const TraceView &tv, int v)
 {
   const int he = tv.vertOut[static_cast<std::size_t>(v)];
@@ -152,23 +152,23 @@ double lowerFraction(const TraceView &tv, int v)
   return static_cast<double>(lower) / static_cast<double>(ring.size());
 }
 
-// Проходит ли вершина type-gate линии: гребень — локальный максимум поперёк (lowerFrac>0.5) И κc>0;
-// канал — зеркально (lowerFrac<0.5 И κc<0). Двойной критерий prominence + plan-кривизна (Peucker-Douglas
-// 1975 + Hooshyar 2016). Это ловит спурийные восходящие сепаратрисы канальных сёдел (лезут по стенкам).
+// Does vertex pass type-gate: ridge — local max across (lowerFrac>0.5) AND κc>0;
+// channel — mirrored (lowerFrac<0.5 AND κc<0). Dual criterion prominence + plan-curvature (Peucker-Douglas
+// 1975 + Hooshyar 2016). This catches spurious ascending separatrices of channel saddles (climbing walls).
 bool vertexMatchesType(const TraceView &tv, int v, bool isChannel)
 {
   const double lf = lowerFraction(tv, v);
   if (lf < 0.0)
   {
-    return false; // граница оболочки
+    return false; // shell boundary
   }
   const double kc = curvatureSignAtVertex(tv.tin, tv.d, tv.af, v);
   return isChannel ? (lf < 0.5 && kc < 0.0) : (lf > 0.5 && kc > 0.0);
 }
 
-// Триммировать КОНЦЫ пути до участка [lo..hi], где концевые вершины проходят type-gate (середину не трогаем
-// — слоуплайн зигзагует поперёк линии; срез остаётся непрерывным по рёбрам). Так уходит канальный хвост
-// гребня (седло-перевал в русле) и наоборот, а гребень/русловое тело остаётся.
+// Trim ENDS of path to segment [lo..hi] where endpoint vertices pass type-gate (don't touch middle
+// — slope line zigzags across line; cut stays continuous along edges). This removes channel tail
+// of ridge (saddle-pass in streambed) and vice versa, leaving ridge/channel body.
 SurfacePath trimToCore(const TraceView &tv, const SurfacePath &p)
 {
   int lo = 0;
@@ -190,9 +190,9 @@ SurfacePath trimToCore(const TraceView &tv, const SurfacePath &p)
   return out;
 }
 
-// --- Гладкая (недисперсная) трасса слоуплайна по граням, Orlandini-Moretti 2014 (досье §6.2) ----------
+// --- Smooth (non-dispersive) slope line trace over faces, Orlandini-Moretti 2014 (dossier §6.2) ----------
 
-// Полуребро a→b в DCEL (для грани-контейнера и соседа). -1, если нет.
+// Half-edge a→b in DCEL (for container face and neighbor). -1 if none.
 int halfEdgeOf(const Dcel &d, int a, int b)
 {
   for (std::size_t h = 0; h < d.halfEdges.size(); ++h)
@@ -205,8 +205,8 @@ int halfEdgeOf(const Dcel &d, int a, int b)
   return -1;
 }
 
-// Точка q НЕ снаружи грани f по ТОЧНОМУ orient2d: для CCW-грани orient2d(edge, q) ≥ 0 на всех трёх рёбрах
-// (на ребре = 0 допустимо). Используем для containment новых точек трассы (snap-round на грид ≤1 клетки).
+// Point q NOT outside face f by EXACT orient2d: for CCW-face orient2d(edge, q) ≥ 0 on all three edges
+// (on edge = 0 allowed). Use for containment of new trace points (snap-round to grid ≤1 cell).
 bool insideFace(const Dcel &d, int f, const Point &q)
 {
   for (int k = 0; k < 3; ++k)
@@ -222,14 +222,14 @@ bool insideFace(const Dcel &d, int f, const Point &q)
   return true;
 }
 
-// Точка на ребре v→other в параметре t∈[0,1], снапнутая на грид.
+// Point on edge v→other at parameter t∈[0,1], snapped to grid.
 Point onEdge(const Point &v, const Point &other, double t)
 {
   return Point{static_cast<std::int64_t>(std::lround(static_cast<double>(v.x) + t * (other.x - v.x))),
                static_cast<std::int64_t>(std::lround(static_cast<double>(v.y) + t * (other.y - v.y)))};
 }
 
-// Контекст одного face-шага трассы: грань f, ребро входа v→other, предыдущая точка трассы prev.
+// Context of one face-step of trace: face f, entry edge v→other, previous trace point prev.
 struct CutStep
 {
   const TinField &tin;
@@ -240,15 +240,15 @@ struct CutStep
   Point prev;
 };
 
-// Поперечное отклонение точки q от линии ската ff через prev: знаковый |TD| при |dir|=1 (Orlandini-Moretti).
+// Transverse deviation of point q from slope line ff through prev: signed |TD| when |dir|=1 (Orlandini-Moretti).
 double signedTd(const Point &prev, const Point &q, const FaceFlow &ff)
 {
   return static_cast<double>(q.x - prev.x) * ff.dirY - static_cast<double>(q.y - prev.y) * ff.dirX;
 }
 
-// Недисперсный кандидат на входящем ребре v→other грани f: позиция t∈(0,1), минимизирующая накопленное
-// поперечное отклонение |carry + TD(prev→q)| от линии ската грани (Orlandini-Moretti TD, досье §6.2).
-// carry компенсирует снос предыдущих шагов — трасса возвращается к скату (D8-LTD). Точка строго внутри f.
+// Non-dispersive candidate on incoming edge v→other of face f: position t∈(0,1) minimizing accumulated
+// transverse deviation |carry + TD(prev→q)| from face slope line (Orlandini-Moretti TD, dossier §6.2).
+// carry compensates for drift of previous steps — trace returns to slope (D8-LTD). Point strictly inside f.
 Point slopeCut(const CutStep &s, double &carry)
 {
   const FaceFlow ff = faceFlowDirection(s.tin, s.f);
@@ -258,7 +258,7 @@ Point slopeCut(const CutStep &s, double &carry)
   }
   double bestT = 0.5;
   double bestCost = 1e300;
-  for (int i = 1; i <= 7; ++i) // t∈(0,1) открыто: точка СТРОГО на ребре, не в вершине-узле (без дублей)
+  for (int i = 1; i <= 7; ++i) // t∈(0,1) open: point STRICTLY on edge, not at node-vertex (no duplicates)
   {
     const double t = static_cast<double>(i) / 8.0;
     const Point q = onEdge(s.v, s.other, t);
@@ -273,9 +273,9 @@ Point slopeCut(const CutStep &s, double &carry)
   return q;
 }
 
-// Гладкая трасса одного vertex-пути: концы (седло/экстремум) immutable, КАЖДАЯ внутренняя вершина заменена
-// точкой на входящем ребре, сдвинутой вдоль ската грани — угол при вершине срезан (недисперсно). Точки
-// строго внутри грани по orient2d.
+// Smooth trace of one vertex-path: endpoints (saddle/extremum) immutable, EACH internal vertex replaced
+// by point on incoming edge, shifted along face slope — vertex angle cut (non-dispersive). Points
+// strictly inside face by orient2d.
 SmoothPath smoothOne(const TinField &tin, const Dcel &d, const SurfacePath &p)
 {
   SmoothPath out;
@@ -284,10 +284,10 @@ SmoothPath smoothOne(const TinField &tin, const Dcel &d, const SurfacePath &p)
   const int n = static_cast<int>(p.vertices.size());
   const auto vp = [&](int k) -> const Point &
   { return V[static_cast<std::size_t>(p.vertices[static_cast<std::size_t>(k)])]; };
-  out.pts.push_back(vp(0)); // оригинал-старт
+  out.pts.push_back(vp(0)); // original-start
   out.face.push_back(n >= 2 ? halfEdgeOf(d, p.vertices[0], p.vertices[1]) / 3 : -1);
   double carry = 0.0;
-  for (int k = 1; k + 1 < n; ++k) // только внутренние: концы immutable
+  for (int k = 1; k + 1 < n; ++k) // only interior: endpoints immutable
   {
     const int he = halfEdgeOf(d, p.vertices[static_cast<std::size_t>(k - 1)], p.vertices[static_cast<std::size_t>(k)]);
     const int f = he < 0 ? -1 : he / 3;
@@ -295,7 +295,7 @@ SmoothPath smoothOne(const TinField &tin, const Dcel &d, const SurfacePath &p)
     out.pts.push_back(q);
     out.face.push_back(f);
   }
-  out.pts.push_back(vp(n - 1)); // оригинал-конец
+  out.pts.push_back(vp(n - 1)); // original-end
   out.face.push_back(
       n >= 2
           ? halfEdgeOf(d, p.vertices[static_cast<std::size_t>(n - 2)], p.vertices[static_cast<std::size_t>(n - 1)]) / 3
@@ -340,8 +340,8 @@ std::vector<SurfacePath> traceNetwork(const TinField &tin, const Dcel &dcel)
     {
       continue;
     }
-    out.push_back(SurfacePath{walkSlope(tin, dcel, vertOut, c.vertex, true), true});   // канал → пит
-    out.push_back(SurfacePath{walkSlope(tin, dcel, vertOut, c.vertex, false), false}); // гребень → пик
+    out.push_back(SurfacePath{walkSlope(tin, dcel, vertOut, c.vertex, true), true});   // channel → pit
+    out.push_back(SurfacePath{walkSlope(tin, dcel, vertOut, c.vertex, false), false}); // ridge → peak
   }
   return out;
 }
@@ -385,7 +385,7 @@ std::vector<double> vertexAccum(const FlowAccum &fa, const AnisoField &af)
 namespace
 {
 
-// Медиана значения накопления по ВНУТРЕННИМ вершинам линии (концы-седло/экстремум исключены). <3 вершин → 0.
+// Median of accumulation value over INTERIOR vertices of line (endpoints-saddle/extremum excluded). <3 vertices → 0.
 double pathSignificance(const SurfacePath &p, const std::vector<double> &vertArea)
 {
   const int n = static_cast<int>(p.vertices.size());

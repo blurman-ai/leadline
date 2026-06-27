@@ -1,6 +1,6 @@
-// leadline gallery viewer (106) — ОТДЕЛЬНО от viewer.js (052), не модифицирует его. Пикер карт +
-// та же generic probe-рисовалка (surfaces/grids/layers) + интерактивный разрез по двум кликам.
-// Чистая визуализация: глубину разреза читаем из наив-дисплей-меша (sampleProfile), не считаем геометрию.
+// leadline gallery viewer (106) — SEPARATE from viewer.js (052), does not modify it. Chart picker +
+// same generic probe plotter (surfaces/grids/layers) + interactive section by two clicks.
+// Pure visualization: read section depth from naive display mesh (sampleProfile), don't compute geometry.
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { sampleProfile, sampleAt } from './profile_sample.js';
@@ -20,7 +20,7 @@ const sun = new THREE.DirectionalLight(0xffffff, 0.8); sun.position.set(1, 2, 1.
 let V = { cx: 0, cy: 0, refD: 0, span: 1, zmin: 0, zmax: 1 };
 let vexag = 8;
 function pos(x, y, depth) { return new THREE.Vector3(x - V.cx, (V.refD - depth) * vexag, -(y - V.cy)); }
-function worldOf(p) { return { x: p.x + V.cx, y: V.cy - p.z }; } // обратное к pos() (x,y); глубину пересэмплим
+function worldOf(p) { return { x: p.x + V.cx, y: V.cy - p.z }; } // inverse of pos() (x,y); resample depth
 function depthColor(d) {
   const t = V.zmax > V.zmin ? (d - V.zmin) / (V.zmax - V.zmin) : 0.5;
   return new THREE.Color().setHSL(0.58 - 0.45 * (1 - t), 0.55, 0.35 + 0.25 * (1 - t));
@@ -32,9 +32,9 @@ const discTex = (() => {
 })();
 const split = (n) => { const i = n.indexOf('/'); return i > 0 ? [n.slice(0, i), n.slice(i + 1)] : [n, n]; };
 
-// Гладкие нормали: наив-меш гранёный (по 3 вершины на грань), плоское затенение даёт «мятую бумагу».
-// Усредняем нормали по СОВПАДАЮЩИМ мировым позициям (общие углы соседних граней) -> Gouraud-сглаживание.
-// Геометрию НЕ меняем (только освещение); сам наив остаётся для разреза/паритета.
+// Smooth normals: naive mesh is faceted (3 vertices per face), flat shading gives "crumpled paper".
+// Average normals by COINCIDING world positions (shared corners of adjacent faces) -> Gouraud smoothing.
+// Don't change geometry (lighting only); naive stays intact for section/parity.
 function smoothNormals(geom, s) {
   const P = geom.attributes.position.array, idx = geom.index.array, Vt = s.vertices, z = s.z;
   const acc = new Float32Array(P.length);
@@ -42,7 +42,7 @@ function smoothNormals(geom, s) {
   for (let f = 0; f < idx.length; f += 3) {
     const i0 = idx[f], i1 = idx[f + 1], i2 = idx[f + 2];
     a.fromArray(P, i0 * 3); b.fromArray(P, i1 * 3); c.fromArray(P, i2 * 3);
-    cb.subVectors(c, b); ab.subVectors(a, b); cb.cross(ab); // площадь-взвешенная нормаль грани
+    cb.subVectors(c, b); ab.subVectors(a, b); cb.cross(ab); // area-weighted face normal
     for (const vi of [i0, i1, i2]) { acc[vi * 3] += cb.x; acc[vi * 3 + 1] += cb.y; acc[vi * 3 + 2] += cb.z; }
   }
   const byPos = new Map();
@@ -104,8 +104,8 @@ function buildLayerObj(ly) {
   return g;
 }
 function layerOn(name) {
-  return name === 'карта/контуры' || name === 'карта/стены' || name === 'карта/причал' ||
-    name === 'карта/соундинги-ямы' || name === 'карта/соундинги-банки';
+  return name === 'chart/contours' || name === 'chart/walls' || name === 'chart/quay' ||
+    name === 'chart/soundings-holes' || name === 'chart/soundings-banks';
 }
 function makeLayerEntry(ly) {
   let obj = buildLayerObj(ly); scene.add(obj);
@@ -137,18 +137,18 @@ function loadProbe(P) {
   const [xmin, ymin, xmax, ymax, zmin, zmax] = P.bbox;
   V = { cx: (xmin + xmax) / 2, cy: (ymin + ymax) / 2, refD: (zmin + zmax) / 2,
     span: Math.max(xmax - xmin, ymax - ymin) || 1, zmin, zmax };
-  // Авто-вертикаль: фикс. ×8 делает мелкую гавань плоской, а глубокий offshore — шипами. Нормируем рельеф
-  // под ~18% горизонт. охвата, чтобы форма читалась на ЛЮБОЙ карте (автор крутит её для контроля формы).
+  // Auto vertical: fixed ×8 makes shallow harbor flat, deep offshore spiky. Normalize relief
+  // to ~18% horizontal span so form reads on ANY chart (author rotates it to check shape).
   vexag = Math.max(2, Math.min(80, Math.round((0.18 * V.span) / ((zmax - zmin) || 1))));
   camera.far = V.span * 50; camera.position.set(V.span * 0.6, V.span * 0.7, V.span * 0.6);
   camera.updateProjectionMatrix(); controls.target.set(0, 0, 0); controls.update();
   for (const g of (P.grids || [])) entries.push(makeSurfaceEntry(gridToSurf(g), false));
   for (const s of (P.surfaces || [])) {
-    entries.push(makeSurfaceEntry(s, false)); if (s.name === 'поверхность/наив') naiveSurf = s;
+    entries.push(makeSurfaceEntry(s, false)); if (s.name === 'surface/naive') naiveSurf = s;
   }
   if (!naiveSurf && surfEntries.length) naiveSurf = surfEntries[0].surf;
   for (const ly of (P.layers || [])) entries.push(makeLayerEntry(ly));
-  surfEntries.forEach((e, i) => { e.on = (e.surf === naiveSurf) || (naiveSurf === null && i === 0); }); // наив виден по умолчанию
+  surfEntries.forEach((e, i) => { e.on = (e.surf === naiveSurf) || (naiveSurf === null && i === 0); }); // naive visible by default
   buildPanel(); applyVis(); rebuildAll();
 }
 const loadedCells = {};
@@ -160,11 +160,11 @@ function loadCell(cell) {
   loadedCells[cell] = true;
   const sc = document.createElement('script'); sc.src = 'gallery/' + cell + '.js';
   sc.onload = got;
-  sc.onerror = () => { loadedCells[cell] = false; setStatus('ошибка загрузки ' + cell); };
+  sc.onerror = () => { loadedCells[cell] = false; setStatus('load error: ' + cell); };
   document.head.appendChild(sc);
 }
 
-// --- interactive two-click profile -------------------------------------------------------------
+// --- interactive two-click profile (section) ---------------------------------------------------
 const ray = new THREE.Raycaster();
 const profGroup = new THREE.Group(); scene.add(profGroup);
 let profMode = false, ptA = null, ptB = null, lastProf = [];
@@ -180,7 +180,7 @@ function marker(w, depth, col) {
   s.position.copy(pos(w.x, w.y, depth)); profGroup.add(s);
 }
 function drawProfile3D() {
-  // 3D-линия разреза следует по дну (наив-глубина в каждом сэмпле), пересобирается при смене вертикали.
+  // 3D section line follows seabed (naive depth at each sample), rebuilt when vertical exaggeration changes.
   while (profGroup.children.length) profGroup.remove(profGroup.children[0]);
   if (!ptA) return;
   marker(ptA, sampleAt(naiveSurf, ptA.x, ptA.y) ?? V.refD, 0x33ff99);
@@ -201,25 +201,25 @@ function drawInset(prof) {
   ictx.clearRect(0, 0, inset.width, inset.height);
   ictx.fillStyle = '#0d1117'; ictx.fillRect(0, 0, inset.width, inset.height);
   ictx.fillStyle = '#9fb0c0'; ictx.font = '11px system-ui';
-  if (!prof.length) { ictx.fillText('разрез: режим «разрез» -> клик A, клик B', 10, 20); return; }
+  if (!prof.length) { ictx.fillText('section: toggle section mode -> click A, click B', 10, 20); return; }
   const W = inset.width, H = inset.height, mL = 38, mB = 22, mT = 12, mR = 8;
   let dmin = Infinity, dmax = -Infinity, lmax = prof[prof.length - 1].dist || 1;
   for (const s of prof) { dmin = Math.min(dmin, s.depth); dmax = Math.max(dmax, s.depth); }
   if (dmax - dmin < 1e-6) dmax = dmin + 1;
   const X = (d) => mL + (d / lmax) * (W - mL - mR);
-  const Y = (z) => mT + ((z - dmin) / (dmax - dmin)) * (H - mT - mB); // глубже = ниже
+  const Y = (z) => mT + ((z - dmin) / (dmax - dmin)) * (H - mT - mB); // deeper = lower
   ictx.strokeStyle = '#2c3744'; ictx.beginPath(); ictx.moveTo(mL, mT); ictx.lineTo(mL, H - mB); ictx.lineTo(W - mR, H - mB); ictx.stroke();
   ictx.strokeStyle = '#ff3b6b'; ictx.beginPath();
   prof.forEach((s, i) => { const x = X(s.dist), y = Y(s.depth); i ? ictx.lineTo(x, y) : ictx.moveTo(x, y); });
   ictx.stroke();
   ictx.fillStyle = '#9fb0c0';
-  ictx.fillText(dmin.toFixed(1) + ' м', 2, Y(dmin) + 4); ictx.fillText(dmax.toFixed(1) + ' м', 2, Y(dmax) + 4);
-  ictx.fillText(Math.round(lmax) + ' м', W - 46, H - 8);
-  ictx.fillText('разрез (глубина vs расстояние) — ' + prof.length + ' проб', mL + 6, 12);
+  ictx.fillText(dmin.toFixed(1) + ' m', 2, Y(dmin) + 4); ictx.fillText(dmax.toFixed(1) + ' m', 2, Y(dmax) + 4);
+  ictx.fillText(Math.round(lmax) + ' m', W - 46, H - 8);
+  ictx.fillText('section (depth vs distance) — ' + prof.length + ' samples', mL + 6, 12);
 }
 renderer.domElement.addEventListener('click', (ev) => {
   if (!profMode) return;
-  const p = pickSurface(ev); if (!p) { setStatus('клик мимо поверхности — целься в дно'); return; }
+  const p = pickSurface(ev); if (!p) { setStatus('click missed surface — aim at seabed'); return; }
   setStatus(''); onProfileClick(worldOf(p));
 });
 
@@ -239,27 +239,27 @@ function check(label, on, cb, color) {
 }
 function buildPanel() {
   panel.innerHTML = '<h1>leadline gallery</h1>';
-  const pg = grp('Карта (' + MAN.length + ')');
+  const pg = grp('Chart (' + MAN.length + ')');
   const sel = document.createElement('select');
   for (const m of MAN) { const o = document.createElement('option'); o.value = m.cell; o.textContent = m.cell + ' (' + m.faces + ')'; sel.appendChild(o); }
   sel.value = curCell; sel.addEventListener('change', () => { curCell = sel.value; loadCell(curCell); });
   pg.appendChild(sel);
 
-  const cg = grp('Разрез по двум кликам');
-  const btn = document.createElement('button'); btn.textContent = 'режим «разрез»: выкл';
-  btn.addEventListener('click', () => { profMode = !profMode; btn.textContent = 'режим «разрез»: ' + (profMode ? 'ВКЛ' : 'выкл'); btn.classList.toggle('active', profMode); });
-  const clr = document.createElement('button'); clr.textContent = 'очистить разрез'; clr.addEventListener('click', clearProfile);
+  const cg = grp('Section by two clicks');
+  const btn = document.createElement('button'); btn.textContent = 'section mode: off';
+  btn.addEventListener('click', () => { profMode = !profMode; btn.textContent = 'section mode: ' + (profMode ? 'ON' : 'off'); btn.classList.toggle('active', profMode); });
+  const clr = document.createElement('button'); clr.textContent = 'clear section'; clr.addEventListener('click', clearProfile);
   cg.appendChild(btn); cg.appendChild(clr);
   statusEl = document.createElement('div'); statusEl.style.cssText = 'color:#9fb0c0;margin-top:4px'; cg.appendChild(statusEl);
 
-  const vg = grp('Вертикаль ×' + vexag);
+  const vg = grp('Vertical exaggeration ×' + vexag);
   const vex = document.createElement('input'); vex.type = 'range'; vex.min = '1'; vex.max = '80'; vex.value = String(vexag);
-  vex.addEventListener('input', () => { vexag = +vex.value; vg.querySelector('strong').textContent = 'Вертикаль ×' + vexag; rebuildAll(); });
+  vex.addEventListener('input', () => { vexag = +vex.value; vg.querySelector('strong').textContent = 'Vertical exaggeration ×' + vexag; rebuildAll(); });
   vg.appendChild(vex);
-  const wg = grp('Вид поверхности');
-  wg.appendChild(check('каркас (wireframe)', false, (on) => { for (const e of surfEntries) e.obj.material.wireframe = on; }));
+  const wg = grp('Surface view');
+  wg.appendChild(check('wireframe', false, (on) => { for (const e of surfEntries) e.obj.material.wireframe = on; }));
 
-  const tree = grp('Слои');
+  const tree = grp('Layers');
   const byGroup = {};
   for (const e of entries) (byGroup[e.group] ||= []).push(e);
   for (const gname of Object.keys(byGroup)) {
@@ -269,7 +269,7 @@ function buildPanel() {
   }
 }
 
-// --- init --------------------------------------------------------------------------------------
+// --- initialization -----------------------------------------------------------------------
 let curCell = MAN.length ? MAN[0].cell : '';
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight);

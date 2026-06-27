@@ -1,72 +1,72 @@
-# Просмотр в ParaView (шаг 1 интерактивного вьювера, задача 050)
+# Viewing in ParaView (step 1 of interactive viewer, task 050)
 
-Это **чистая визуализация**: `leadline vtk-export` только читает уже посчитанные
-поверхности и пишет файлы. Никаких авторитетных глубин — **advisory reconstruction,
-NOT navigational depth**. Цель — чтобы автор САМ крутил исходник, таскал ползунок
-сечения и переключал наив/геоморф, а не смотрел выбранный агентом PNG.
+This is **pure visualization**: `leadline vtk-export` only reads pre-computed
+surfaces and writes files. No authoritative depths — **advisory reconstruction,
+NOT navigational depth**. Goal — so author can rotate source themselves, drag
+section slider and toggle naive/geomorph, not watch agent-selected PNG.
 
-## 1. Экспорт
+## 1. Export
 
 ```
 leadline vtk-export <outdir>
 ```
 
-Кладёт в `<outdir>` четыре legacy-ASCII `.vtk` (открываются в ParaView без плясок):
+Puts four legacy-ASCII `.vtk` files in `<outdir>` (open in ParaView without hassle):
 
-| Файл | Что внутри | Тип VTK |
+| File | What's inside | VTK type |
 |------|------------|---------|
-| `tin_surface.vtk` | Display-рефайнутая поверхность TIN. `POINT_DATA`: **три скаляра на ОДНОЙ сетке** — `z_naive` (P1), `z_geomorph` (анизотропный), `confidence`. Точки плоские (z=0); рельеф поднимается фильтром Warp. | `UNSTRUCTURED_GRID` |
-| `tin_edges.vtk` | Все рёбра базовой CDT. `CELL_DATA` скаляр `edge_type`: **0** обычное, **1** constrained, **2** стена. | `POLYDATA` (lines) |
-| `truth.vtk` | Held-out правда (даунсемпл). `POINT_DATA`: `depth`. | `STRUCTURED_POINTS` |
-| `sparse.vtk` | Прорежённый исходник. Соундинги → `VERTICES` (`value`=глубина), контуры → `LINES` (`value`=уровень), стены → `LINES`. `CELL_DATA` `feature`: 0 соундинг, 1 контур, 2 стена. | `POLYDATA` |
+| `tin_surface.vtk` | Display-refined TIN surface. `POINT_DATA`: **three scalars on ONE mesh** — `z_naive` (P1), `z_geomorph` (anisotropic), `confidence`. Points flat (z=0); relief raised by Warp filter. | `UNSTRUCTURED_GRID` |
+| `tin_edges.vtk` | All edges of base CDT. `CELL_DATA` scalar `edge_type`: **0** normal, **1** constrained, **2** wall. | `POLYDATA` (lines) |
+| `truth.vtk` | Held-out truth (downsampled). `POINT_DATA`: `depth`. | `STRUCTURED_POINTS` |
+| `sparse.vtk` | Sparse input. Soundings → `VERTICES` (`value`=depth), contours → `LINES` (`value`=level), walls → `LINES`. `CELL_DATA` `feature`: 0 sounding, 1 contour, 2 wall. | `POLYDATA` |
 
-> ⚠️ **Почему поверхность рефайнута.** В исходных узлах TIN `z_naive == z_geomorph`
-> (инвариант CONSISTENCY — обе воспроизводят источник точно). Разница наив↔геоморф
-> живёт ВНУТРИ граней. Поэтому каждая грань разбита k×k (k=4) и обе поверхности
-> сэмплированы в под-точках — иначе тумблер был бы «мёртвым» (переключаешь и ноль
-> изменений). Рефайн — display-only, в пайплайн вершины не вставляет.
+> ⚠️ **Why surface is refined.** At original TIN nodes `z_naive == z_geomorph`
+> (CONSISTENCY invariant — both reproduce source exactly). Difference naive↔geomorph
+> lives INSIDE faces. So each face subdivided k×k (k=4) and both surfaces
+> sampled at sub-points — otherwise toggle would be "dead" (switch and zero
+> change). Refinement is display-only, doesn't insert vertices into pipeline.
 
-## 2. Динамическое сечение (главное — ползунок)
+## 2. Dynamic section (main — slider)
 
-Открой `tin_surface.vtk`. Два равноценных способа:
+Open `tin_surface.vtk`. Two equivalent ways:
 
-**A. Изобата = Contour по глубине (рекомендую).**
-1. Выдели `tin_surface.vtk` в Pipeline Browser.
-2. `Filters → Common → Contour` (или иконка Contour).
-3. **Contour By** → `z_naive` (или `z_geomorph`).
-4. В `Isosurfaces` тащи значение — это и есть уровень изобаты L. Двигаешь ползунок/число
-   → линия пересчитывается в реальном времени. Так видно, как изобата ползёт по рельефу.
+**A. Isobath = Contour by depth (recommended).**
+1. Select `tin_surface.vtk` in Pipeline Browser.
+2. `Filters → Common → Contour` (or Contour icon).
+3. **Contour By** → `z_naive` (or `z_geomorph`).
+4. In `Isosurfaces` drag value — this is isobath level L. Move slider/number
+   → line recalculates in real-time. See how isobath crawls over relief.
 
-**B. Срез плоскостью = Slice по Z (если сначала поднял рельеф Warp-ом, см. §4).**
+**B. Plane slice = Slice by Z (if you first raised relief with Warp, see §4).**
 1. `Filters → Common → Slice`.
-2. В свойствах Slice поставь нормаль по оси **Z** (кнопка «Z Normal»).
-3. Тащи `Origin` по Z (ползунок) — горизонтальная секущая плоскость на высоте L.
+2. In Slice properties set normal to **Z** axis (button "Z Normal").
+3. Drag `Origin` by Z (slider) — horizontal cutting plane at height L.
 
-## 3. Наложить sparse и подсветить constrained-рёбра / стены
+## 3. Overlay sparse and highlight constrained-edges / walls
 
-1. Открой `tin_edges.vtk` рядом (File → Open, он добавится в Pipeline).
-2. Coloring → `edge_type`. Чтобы вытащить только стены/constrained:
-   `Filters → Common → Threshold`, поле `edge_type`, диапазон `2..2` (стены) или
-   `1..1` (constrained) — раскрась их своим цветом, увеличь Line Width.
-3. Открой `sparse.vtk`: соундинги (`feature=0`) — точки, контуры (`feature=1`) и стены
-   (`feature=2`) — линии. Threshold по `feature` разносит их по цветам.
-4. Открой `truth.vtk` и `sparse.vtk` вместе — видно, что реально выкинули из входа
-   (truth плотная, sparse редкая).
+1. Open `tin_edges.vtk` alongside (File → Open, adds to Pipeline).
+2. Coloring → `edge_type`. To extract only walls/constrained:
+   `Filters → Common → Threshold`, field `edge_type`, range `2..2` (walls) or
+   `1..1` (constrained) — color them differently, increase Line Width.
+3. Open `sparse.vtk`: soundings (`feature=0`) — points, contours (`feature=1`) and walls
+   (`feature=2`) — lines. Threshold by `feature` separates them by color.
+4. Open `truth.vtk` and `sparse.vtk` together — see what was actually discarded from input
+   (truth dense, sparse sparse).
 
-## 4. 3D-рельеф (Warp) и переключение наив ↔ геоморф
+## 4. 3D relief (Warp) and naive ↔ geomorph toggle
 
-1. Выдели `tin_surface.vtk`.
+1. Select `tin_surface.vtk`.
 2. `Filters → Common → Warp By Scalar`.
-3. **Scalars** → `z_naive` → Apply. Рельеф встал в 3D (если глубины «вниз», поставь
-   отрицательный `Scale Factor`, напр. −1).
-4. **Тумблер наив/геоморф:** в том же Warp смени **Scalars** на `z_geomorph` → Apply.
-   Триангуляция та же — меняется только высота. Так же переключай Coloring
-   (`z_naive`↔`z_geomorph`), чтобы сравнить раскраску.
-5. Орбита мышкой — левая кнопка вращает рельеф под любым углом; колесо — зум.
+3. **Scalars** → `z_naive` → Apply. Relief stands up in 3D (if depths "down", set
+   negative `Scale Factor`, e.g., −1).
+4. **Naive/geomorph toggle:** in same Warp change **Scalars** to `z_geomorph` → Apply.
+   Triangulation same — only height changes. Also toggle Coloring
+   (`z_naive`↔`z_geomorph`) to compare coloring.
+5. Mouse orbit — left button rotates relief at any angle; wheel — zoom.
 
-## 5. Гейт шага 1
+## 5. Step 1 gate
 
-Открыл файлы → вижу триангуляцию + наложенный sparse + truth → таскаю ползунок
-Contour/Slice и сечение ползёт в реальном времени → кручу орбиту → переключаю
-`z_naive`↔`z_geomorph` в Warp и **вижу, как меняется поверхность** (тумблер живой).
-Проверяет автор сам — гейт-PNG этой задаче не нужен.
+Opened files → see triangulation + overlaid sparse + truth → drag Contour/Slice slider
+and section crawls in real-time → rotate orbit → toggle `z_naive`↔`z_geomorph` in Warp
+and **see surface change** (toggle is live). Author verifies themselves — this task needs
+no gate PNG.

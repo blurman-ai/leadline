@@ -18,135 +18,135 @@ using namespace leadline;
 
 namespace
 {
-// Мини-TIN: плоский треугольник ABC (z=5) + сосед ABD с апексом D глубже (z=7) → банка.
+// Mini-TIN: flat triangle ABC (z=5) + neighbor ABD with apex D deeper (z=7) → bank.
 TinField flatFixture(double dDepth)
 {
   Triangulation t;
   t.vertices = {{0, 0}, {1000, 0}, {500, 1000}, {500, -1000}};
-  t.triangles = {{0, 1, 2}, {1, 0, 3}}; // ABC и BAD делят ребро AB
+  t.triangles = {{0, 1, 2}, {1, 0, 3}}; // ABC and BAD share edge AB
   return buildTinField(ConstrainedTriangulation{std::move(t), {}}, {5.0, 5.0, 5.0, dDepth});
 }
 } // namespace
 
-// Ручная фикстура: плоская грань в ГЛУБОКОМ окружении → банка; в МЕЛКОМ → яма (вход→выход).
+// Manual fixture: flat face in DEEP surroundings → bank; in SHALLOW → pit (inlet→outlet).
 LL_TEST(bank_pit_classifies_flat_fixture)
 {
-  const TinField bankTin = flatFixture(7.0); // окружение глубже → банка
+  const TinField bankTin = flatFixture(7.0); // surroundings deeper → bank
   const std::vector<FlatFeature> bank = detectFlatFeatures(bankTin, buildDcel(bankTin.ct));
   REQUIRE(bank.size() == 1);
   CHECK(bank[0].face == 0);
   CHECK(bank[0].level == 5.0);
-  CHECK(bank[0].isBank); // окружение (D=7) глубже уровня (5) → банка
+  CHECK(bank[0].isBank); // surroundings (D=7) deeper than level (5) → bank
   CHECK(bank[0].amp > 1.99 && bank[0].amp < 2.01);
 
-  const TinField pitTin = flatFixture(3.0); // окружение мельче → яма
+  const TinField pitTin = flatFixture(3.0); // surroundings shallower → pit
   const std::vector<FlatFeature> pit = detectFlatFeatures(pitTin, buildDcel(pitTin.ct));
   REQUIRE(pit.size() == 1);
-  CHECK(!pit[0].isBank); // окружение (D=3) мельче уровня (5) → яма
+  CHECK(!pit[0].isBank); // surroundings (D=3) shallower than level (5) → pit
 }
 
-// Подъём банки по shoal-bias: мелкий соундинг внутри → купол поднимает центроид к нему, углы точны.
+// Bank lift with shoal-bias: shallow sounding inside → dome lifts centroid toward it, corners exact.
 LL_TEST(bank_lift_domes_to_shoal_sounding)
 {
-  const TinField tin = flatFixture(7.0); // ABC плоская z=5, сосед D=7 → банка
+  const TinField tin = flatFixture(7.0); // ABC flat z=5, neighbor D=7 → bank
   SparseChart chart;
-  chart.contours = {Contour{5.0, {}}}; // уровень 5 — изобата (PST-артефакт допустим)
-  chart.soundings = {Sounding{Point{500, 300}, 3.0}}; // мелкий (3<5) у центроида (500,333)
+  chart.contours = {Contour{5.0, {}}};                // level 5 isobath (PST artifact tolerable)
+  chart.soundings = {Sounding{Point{500, 300}, 3.0}}; // shallow (3<5) near centroid (500,333)
   const std::vector<BankLift> lifts = detectBankLifts(tin, buildDcel(tin.ct), chart);
   REQUIRE(lifts.size() == 1);
   CHECK(lifts[0].isBank);
-  CHECK(lifts[0].target == 3.0); // shoal-bias: мелчайший соундинг, не среднее
+  CHECK(lifts[0].target == 3.0); // shoal-bias: shallowest sounding, not average
 
   const std::vector<Point> &V = tin.ct.mesh.vertices;
-  // центроид → к target (3); углы → точно уровень (5)
+  // centroid → toward target (3); corners → exactly level (5)
   const Point cen{(V[0].x + V[1].x + V[2].x) / 3, (V[0].y + V[1].y + V[2].y) / 3};
-  CHECK(std::fabs(bankDomeAt(tin, lifts[0], cen) - 3.0) < 0.05); // ≈target (целочисл. центроид не точен)
-  CHECK(std::fabs(bankDomeAt(tin, lifts[0], V[0]) - 5.0) < 1e-9); // угол A
-  CHECK(std::fabs(bankDomeAt(tin, lifts[0], V[1]) - 5.0) < 1e-9); // угол B
-  // нет соундинга → не поднимаем (не выдумываем)
+  CHECK(std::fabs(bankDomeAt(tin, lifts[0], cen) - 3.0) < 0.05);  // ≈target (integer centroid imprecise)
+  CHECK(std::fabs(bankDomeAt(tin, lifts[0], V[0]) - 5.0) < 1e-9); // corner A
+  CHECK(std::fabs(bankDomeAt(tin, lifts[0], V[1]) - 5.0) < 1e-9); // corner B
+  // no sounding → don't lift (don't fabricate)
   const std::vector<BankLift> none = detectBankLifts(tin, buildDcel(tin.ct), SparseChart{});
   CHECK(none.empty());
 }
 
-// Shoal-bias (042 C, ядро): среди НЕСКОЛЬКИХ видимых локальных соундингов цель банки = САМЫЙ МЕЛКИЙ, а
-// НЕ ближайший и НЕ средний (Calder-Mayer 2003 / IHO S-44 — безопасную мель срезать нельзя). Разброс
-// специально подобран так, что ближайший к центроиду соундинг — НЕ мельчайший: критерий «по расстоянию»
-// выбрал бы 4.0, «по среднему» дал бы ~3.0; shoal-bias обязан вернуть мельчайший 2.0.
+// Shoal-bias (042 C, core): among MULTIPLE visible local soundings bank target = SHALLOWEST, NOT
+// nearest and NOT average (Calder-Mayer 2003 / IHO S-44 — safe shoal must not be cut). Scatter
+// deliberately chosen so nearest sounding to centroid is NOT shallowest: "distance" criterion
+// would pick 4.0, "average" would give ~3.0; shoal-bias must return shallowest 2.0.
 LL_TEST(bank_lift_target_is_shallowest_not_nearest)
 {
-  const TinField tin = flatFixture(7.0); // ABC z=5 банка, центроид ≈(500,333)
+  const TinField tin = flatFixture(7.0); // ABC z=5 bank, centroid ≈(500,333)
   const Dcel dcel = buildDcel(tin.ct);
   SparseChart chart;
   chart.contours = {Contour{5.0, {}}};
-  // три мелких соундинга, все локальны и видимы; БЛИЖАЙШИЙ (4.0) — не мельчайший
+  // three shallow soundings, all local and visible; NEAREST (4.0) is NOT shallowest
   chart.soundings = {
-      Sounding{Point{500, 333}, 4.0}, // ближе всего к центроиду, но НЕ самый мелкий
+      Sounding{Point{500, 333}, 4.0}, // closest to centroid, but NOT shallowest
       Sounding{Point{500, 600}, 3.0}, //
-      Sounding{Point{450, 500}, 2.0}, // САМЫЙ МЕЛКИЙ (дальше ближайшего) — shoal-bias цель
+      Sounding{Point{450, 500}, 2.0}, // SHALLOWEST (farther than nearest) — shoal-bias target
   };
   const std::vector<BankLift> lifts = detectBankLifts(tin, dcel, chart);
   REQUIRE(lifts.size() == 1);
   CHECK(lifts[0].isBank);
   const double nearest = 4.0;
   const double mean = (4.0 + 3.0 + 2.0) / 3.0;
-  std::fprintf(stderr, "  shoal-bias банка: ближайший=%.1f средн=%.2f shoal-bias=%.1f (уровень=5)\n", nearest, mean,
+  std::fprintf(stderr, "  shoal-bias bank: nearest=%.1f mean=%.2f shoal-bias=%.1f (level=5)\n", nearest, mean,
                lifts[0].target);
-  CHECK(lifts[0].target == 2.0); // мельчайший, не ближайший(4.0) и не средний(3.0)
+  CHECK(lifts[0].target == 2.0); // shallowest, not nearest(4.0) and not mean(3.0)
 
-  // Симметрия для ямы: цель = САМЫЙ ГЛУБОКИЙ из видимых локальных, не ближайший
-  const TinField pitTin = flatFixture(3.0); // окружение мельче → яма (уровень 5)
+  // Symmetry for pit: target = DEEPEST of visible local, not nearest
+  const TinField pitTin = flatFixture(3.0); // surroundings shallower → pit (level 5)
   SparseChart pitChart;
   pitChart.contours = {Contour{5.0, {}}};
   pitChart.soundings = {
-      Sounding{Point{500, 333}, 6.0}, // ближайший, но НЕ глубочайший
-      Sounding{Point{450, 500}, 8.0}, // САМЫЙ ГЛУБОКИЙ — shoal-bias (least-depth симметрия)
+      Sounding{Point{500, 333}, 6.0}, // nearest, but NOT deepest
+      Sounding{Point{450, 500}, 8.0}, // DEEPEST — shoal-bias (least-depth symmetry)
   };
   const std::vector<BankLift> pitLifts = detectBankLifts(pitTin, buildDcel(pitTin.ct), pitChart);
   REQUIRE(pitLifts.size() == 1);
   CHECK(!pitLifts[0].isBank);
-  CHECK(pitLifts[0].target == 8.0); // глубочайший, не ближайший(6.0)
+  CHECK(pitLifts[0].target == 8.0); // deepest, not nearest(6.0)
 }
 
-// Ядро B4: контур-стена между гранью и соундингом перекрывает line-of-sight → соундинг НЕ виден → не
-// поднимаем. Уберём стену — тот же соундинг виден → подъём к нему. (059 B4 / монотонная полоса.)
+// Core B4: contour-wall between face and sounding blocks line-of-sight → sounding NOT visible → no
+// lift. Remove wall — same sounding visible → lift toward it. (059 B4 / monotone strip.)
 LL_TEST(bank_lift_blocked_by_contour_visibility)
 {
-  const TinField tin = flatFixture(7.0); // ABC z=5 банка, вершины y∈[0,1000]
+  const TinField tin = flatFixture(7.0); // ABC z=5 bank, vertices y∈[0,1000]
   const Dcel dcel = buildDcel(tin.ct);
-  const Sounding shoal{Point{500, 1400}, 3.0}; // мелкий (3<5), ЛОКАЛЬНО (в пределах kLocalRadius·ребра)
+  const Sounding shoal{Point{500, 1400}, 3.0}; // shallow (3<5), LOCAL (within kLocalRadius·edge)
 
   Contour wall;
   wall.level = 4.0;
-  wall.segments = {Segment{Point{-10000, 1100}, Point{10000, 1100}}}; // стена между гранью и соундингом
+  wall.segments = {Segment{Point{-10000, 1100}, Point{10000, 1100}}}; // wall between face and sounding
   SparseChart blocked;
   blocked.soundings = {shoal};
-  blocked.contours = {Contour{5.0, {}}, wall};        // уровень-5 изобата + стена
-  CHECK(detectBankLifts(tin, dcel, blocked).empty()); // перекрыт контуром → не виден
+  blocked.contours = {Contour{5.0, {}}, wall};        // level-5 isobath + wall
+  CHECK(detectBankLifts(tin, dcel, blocked).empty()); // blocked by contour → not visible
 
   SparseChart clear;
   clear.soundings = {shoal};
   clear.contours = {Contour{5.0, {}}};
   const std::vector<BankLift> lifts = detectBankLifts(tin, dcel, clear);
   REQUIRE(lifts.size() == 1);
-  CHECK(lifts[0].target == 3.0); // без стены виден → подъём к нему
+  CHECK(lifts[0].target == 3.0); // no wall visible → lift toward it
 }
 
-// Фикс 067: плоская грань без ЛОКАЛЬНОГО соундинга — НЕ банка, даже если далёкий соундинг ВИДЕН.
+// Fix 067: flat face without LOCAL sounding — NOT a bank, even if distant sounding IS visible.
 LL_TEST(bank_lift_requires_local_sounding)
 {
-  const TinField tin = flatFixture(7.0); // ABC z=5 банка, maxEdge≈1118 (cap = 3·maxEdge)
+  const TinField tin = flatFixture(7.0); // ABC z=5 bank, maxEdge≈1118 (cap = 3·maxEdge)
   const Dcel dcel = buildDcel(tin.ct);
   SparseChart chart;
   chart.contours = {Contour{5.0, {}}};
-  chart.soundings = {Sounding{Point{500, 9000}, 3.0}}; // мелкий, ВИДЕН, но далеко (>3·ребра) → не банка
+  chart.soundings = {Sounding{Point{500, 9000}, 3.0}}; // shallow, VISIBLE, but far (>3·edge) → not bank
   CHECK(detectBankLifts(tin, dcel, chart).empty());
-  chart.soundings = {Sounding{Point{500, 1500}, 3.0}}; // тот же соундинг ЛОКАЛЬНО → банка
+  chart.soundings = {Sounding{Point{500, 1500}, 3.0}}; // same sounding LOCAL → bank
   REQUIRE(detectBankLifts(tin, dcel, chart).size() == 1);
 }
 
-// Footprint банки (042 C/D «связать разумные вершины»): видимые вершины своего контура. На аналитическом
-// дне изобаты ОТКРЫТЫЕ (нет замкнутых банок, JOURNEY 23) → footprint ≈ почти весь контур, НЕ локальная дуга.
-// Документирует: region-локализация по топологии контура требует РЕАЛЬНОЙ замкнутой изобаты (060). JOURNEY 30.
+// Bank footprint (042 C/D "connect reasonable vertices"): visible vertices of own contour. On analytic
+// seabed isobaths are OPEN (no closed banks, JOURNEY 23) → footprint ≈ nearly entire contour, NOT local arc.
+// Documents: region-localization by contour topology requires REAL closed isobath (060). JOURNEY 30.
 LL_TEST(bank_footprint_overconnects_on_open_seabed)
 {
   const GridSpec spec{101, 101, 0.0, 0.0, 10.0, 10.0};
@@ -164,14 +164,14 @@ LL_TEST(bank_footprint_overconnects_on_open_seabed)
     maxLevelVerts = c.segments.size() > maxLevelVerts ? c.segments.size() : maxLevelVerts;
   }
   const double avg = lifts.empty() ? 0.0 : static_cast<double>(sumFp) / static_cast<double>(lifts.size());
-  std::fprintf(stderr, "  footprint(открытый контур): банок=%zu средний=%.1f vs вершин/уровень≈%zu (≈%.0f%%)\n",
-               lifts.size(), avg, maxLevelVerts, maxLevelVerts ? 100.0 * avg / static_cast<double>(maxLevelVerts) : 0);
+  std::fprintf(stderr, "  footprint(open contour): banks=%zu avg=%.1f vs verts/level≈%zu (≈%.0f%%)\n", lifts.size(),
+               avg, maxLevelVerts, maxLevelVerts ? 100.0 * avg / static_cast<double>(maxLevelVerts) : 0);
   REQUIRE(!lifts.empty());
-  CHECK(avg > 0.3 * static_cast<double>(maxLevelVerts)); // НЕ локален: открытая изобата → footprint огромен
+  CHECK(avg > 0.3 * static_cast<double>(maxLevelVerts)); // NOT local: open isobath → huge footprint
 }
 
-// Замер region-lift предпосылки на реальном дне: связные компоненты плоских граней (соседство по DCEL,
-// тот же уровень). Разрозненные одиночки vs связные банки из нескольких граней — основа 042 C/D.
+// Measure region-lift premise on real seabed: connected components of flat faces (DCEL adjacency,
+// same level). Isolated singletons vs connected banks from multiple faces — basis of 042 C/D.
 LL_TEST(bank_flat_components_on_seabed)
 {
   const GridSpec spec{101, 101, 0.0, 0.0, 10.0, 10.0};
@@ -228,14 +228,14 @@ LL_TEST(bank_flat_components_on_seabed)
     multi += s > 1 ? 1 : 0;
     maxSz = s > maxSz ? s : maxSz;
   }
-  std::fprintf(stderr, "  плоские компоненты: всего=%zu (из %zu граней), многогранных=%d, макс размер=%d\n",
-               sizes.size(), flats.size(), multi, maxSz);
+  std::fprintf(stderr, "  flat components: total=%zu (of %zu faces), multi-face=%d, max size=%d\n", sizes.size(),
+               flats.size(), multi, maxSz);
   CHECK(!sizes.empty());
 }
 
-// 061 region-lift: купол СВЯЗНЫЙ над регионом замкнутой петли (не точечный). Квадратное кольцо 1000×1000,
-// уровень 10, amp 4. Проверяем: пик в центре = level−amp; СОСЕДНИЕ внутренние узлы ВСЕ приподняты (связно,
-// не одиночный пик); на контуре → level (bracket, originals-exact); вне петли → level; детерминизм.
+// 061 region-lift: dome CONNECTED over closed loop region (not point-wise). Square ring 1000×1000,
+// level 10, amp 4. Check: peak at center = level−amp; ADJACENT interior nodes ALL lifted (connected,
+// not single peak); on contour → level (bracket, originals-exact); outside loop → level; determinism.
 LL_TEST(region_dome_connected_over_loop)
 {
   std::vector<Point> ring = {Point{0, 0}, Point{1000, 0}, Point{1000, 1000}, Point{0, 1000}};
@@ -244,21 +244,21 @@ LL_TEST(region_dome_connected_over_loop)
   loop.ring = ring;
   const double amp = 4.0;
   const RegionDome dome = buildRegionDome(loop, amp);
-  CHECK(dome.center.x == 500 && dome.center.y == 500); // центроид кольца
+  CHECK(dome.center.x == 500 && dome.center.y == 500); // ring centroid
   CHECK(dome.level == 10.0);
 
-  // пик в центре = level − amp = 6
+  // peak at center = level − amp = 6
   CHECK(std::fabs(regionDomeAt(dome, ring, Point{500, 500}) - 6.0) < 1e-9);
 
-  // СВЯЗНОСТЬ: пройдём сетку 9×9 внутри петли, посчитаем сколько узлов приподнято. Должны быть подняты ВСЕ
-  // (не точечно) — кроме точек у самой границы. Считаем строго внутренние (не на контуре).
+  // CONNECTIVITY: walk 9×9 grid inside loop, count how many nodes lifted. ALL should be lifted
+  // (not point-wise) — except points at boundary. Count strictly interior (not on contour).
   int inside = 0;
   int lifted = 0;
   for (int gy = 1; gy <= 9; ++gy)
   {
     for (int gx = 1; gx <= 9; ++gx)
     {
-      const Point q{gx * 100, gy * 100}; // 100..900, все строго внутри
+      const Point q{gx * 100, gy * 100}; // 100..900, all strictly interior
       if (!pointInLoop(ring, q))
       {
         continue;
@@ -270,23 +270,23 @@ LL_TEST(region_dome_connected_over_loop)
       }
     }
   }
-  std::fprintf(stderr, "  region-dome связность: внутренних узлов=%d приподнято=%d\n", inside, lifted);
+  std::fprintf(stderr, "  region-dome connectivity: interior nodes=%d lifted=%d\n", inside, lifted);
   REQUIRE(inside == 81);
-  CHECK(lifted == 81); // ВСЕ внутренние узлы приподняты → связный купол, не точечный бугор
+  CHECK(lifted == 81); // ALL interior nodes lifted → connected dome, not point peak
 
-  // гладко к 0 на контуре: точка вплотную к ребру (y≈1000) → подъём почти 0
+  // smooth to 0 on contour: point close to edge (y≈1000) → lift nearly 0
   const double nearEdge = loop.level - regionDomeAt(dome, ring, Point{500, 990});
-  CHECK(nearEdge >= 0.0 && nearEdge < 0.2); // ~0 у границы
+  CHECK(nearEdge >= 0.0 && nearEdge < 0.2); // ~0 at boundary
 
-  // монотонность профиля по радиусу: центр поднят сильнее, чем середина к границе
+  // profile monotonicity by radius: center lifted more than middle-to-edge
   const double atCenter = loop.level - regionDomeAt(dome, ring, Point{500, 500});
   const double atMid = loop.level - regionDomeAt(dome, ring, Point{500, 750});
-  CHECK(atCenter > atMid && atMid > nearEdge); // монотонный спад center→edge
+  CHECK(atCenter > atMid && atMid > nearEdge); // monotone decay center→edge
 
-  // вне петли → level (не трогаем оригиналы вне региона)
+  // outside loop → level (don't touch originals outside region)
   CHECK(std::fabs(regionDomeAt(dome, ring, Point{2000, 2000}) - 10.0) < 1e-12);
 
-  // bracket: всюду внутри подъём в [level−amp, level], т.е. zregion ∈ [6,10]
+  // bracket: everywhere inside lift in [level−amp, level], i.e. zregion ∈ [6,10]
   for (int gy = 1; gy <= 9; ++gy)
   {
     for (int gx = 1; gx <= 9; ++gx)
@@ -296,14 +296,14 @@ LL_TEST(region_dome_connected_over_loop)
     }
   }
 
-  // детерминизм: тот же вход → тот же выход
+  // determinism: same input → same output
   CHECK(regionDomeAt(dome, ring, Point{300, 400}) == regionDomeAt(dome, ring, Point{300, 400}));
-  // amp ≤ 0 → плоско (нет shoal-bias = нечего поднимать)
+  // amp ≤ 0 → flat (no shoal-bias = nothing to lift)
   const RegionDome flat = buildRegionDome(loop, 0.0);
   CHECK(std::fabs(regionDomeAt(flat, ring, Point{500, 500}) - 10.0) < 1e-12);
 }
 
-// Замер на реальном дне + детерминизм. Печать — отчёт (есть ли плоские грани на фикстуре).
+// Measure on real seabed + determinism. Print — report (whether flat faces exist on fixture).
 LL_TEST(bank_pit_on_seabed_deterministic)
 {
   const GridSpec spec{101, 101, 0.0, 0.0, 10.0, 10.0};
@@ -328,10 +328,10 @@ LL_TEST(bank_pit_on_seabed_deterministic)
     maxAmp = amp > maxAmp ? amp : maxAmp;
   }
   std::fprintf(stderr,
-               "  bank/pit на дне: плоских=%zu (банки=%d ямы=%d)  С ПОДЪЁМОМ (есть соундинг)=%zu "
-               "(банки=%d ямы=%d) maxAmp=%.2fм\n",
+               "  bank/pit on seabed: flat=%zu (banks=%d pits=%d)  WITH LIFT (has sounding)=%zu "
+               "(banks=%d pits=%d) maxAmp=%.2fm\n",
                a.size(), banks, pits, lifts.size(), lb, lp, maxAmp);
-  CHECK(a.size() == b.size()); // детерминизм
+  CHECK(a.size() == b.size()); // determinism
   for (std::size_t i = 0; i < a.size(); ++i)
   {
     CHECK(a[i].face == b[i].face && a[i].isBank == b[i].isBank);

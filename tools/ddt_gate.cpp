@@ -1,9 +1,9 @@
-// Гейт DDT (084, Dyn-Levin-Rippa 1990): TIN до/после ABN edge-swap. Делоне выбирает диагональ
-// слепо к рельефу → местами она режет канал/склон ПОПЕРЁК; DDT разворачивает её ВДОЛЬ фичи (нормали
-// соседних граней согласованнее, ABN-cost падает). Экспортит две триангуляции (XY вершин в мире +
-// глубина + грани) для plot_ddt.py — он диффит рёбра и подсвечивает развёрнутые диагонали.
-// ТОЛЬКО логика — рисует Python. argv[1]: "analytic" — аналитическое дно (канал+банка+склон+стена);
-// иначе путь к .chart (дефолт реальный US5NY1CM — гавань с драгир. каналами).
+// Gate DDT (084, Dyn-Levin-Rippa 1990): TIN before/after ABN edge-swap. Delaunay picks diagonal
+// blind to terrain → it cuts channel/slope ACROSS; DDT orients it ALONG feature (neighbor face normals
+// more aligned, ABN-cost drops). Exports two triangulations (XY vertices in world + depth + faces)
+// for plot_ddt.py — it diffs edges and highlights flipped diagonals.
+// LOGIC only — Python draws. argv[1]: "analytic" — analytic bottom (channel+bank+slope+wall);
+// else path to .chart (default real US5NY1CM — harbor with dredged channels).
 #include <cstdio>
 #include <cstdlib>
 #include <string>
@@ -25,7 +25,7 @@ using namespace leadline;
 namespace
 {
 
-// Печать триангуляции: 'TAG nv nf flips', nv строк "x y depth", nf строк "a b c".
+// Print triangulation: 'TAG nv nf flips', nv lines "x y depth", nf lines "a b c".
 void emit(const char *tag, const TinField &tin, int flips, double sx, double ox, double oy)
 {
   const std::vector<Point> &v = tin.ct.mesh.vertices;
@@ -42,7 +42,7 @@ void emit(const char *tag, const TinField &tin, int flips, double sx, double ox,
   }
 }
 
-// Аналитическое дно — тот же pipeline, что в тесте/041-гейте.
+// Analytic bottom — same pipeline as in test/041-gate.
 TinField analyticTin(double &sx, double &ox, double &oy)
 {
   const GridSpec spec{201, 201, 0.0, 0.0, 5.0, 5.0};
@@ -86,7 +86,7 @@ int main(int argc, char **argv)
   const DdtResult r = ddtSwap(tin, sx, minGain, alignWeight);
   std::fprintf(stderr, "ddt[%s]: faces=%zu flips=%d abn %.4e -> %.4e (drop %.1f%%)\n", arg.c_str(),
                tin.ct.mesh.triangles.size(), r.flips, r.abnBefore, r.abnAfter,
-               r.abnBefore > 0 ? 100.0 * (r.abnBefore - r.abnAfter) / r.abnBefore : 0.0);
+               r.abnBefore > 0.0 ? 100.0 * (r.abnBefore - r.abnAfter) / r.abnBefore : 0.0);
 
   emit("BEFORE", tin, r.flips, sx, ox, oy);
   emit("AFTER", r.tin, r.flips, sx, ox, oy);

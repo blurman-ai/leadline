@@ -12,10 +12,10 @@ namespace leadline
 namespace
 {
 
-// Чебышёв-расстояние пары узлов в grid-units (max |dx|,|dy|).
+// Chebyshev distance of node pair in grid-units (max |dx|,|dy|).
 std::int64_t chebyshev(const Point &a, const Point &b) { return std::max(std::abs(a.x - b.x), std::abs(a.y - b.y)); }
 
-// Кандидат на слияние: НЕ-стенное контурное ребро, равная глубина концов, Чебышёв <= 1.
+// Merge candidate: NON-wall contour edge, equal endpoint depths, Chebyshev <= 1.
 bool isMergeableNeedle(const CdtInput &in, const ConstraintSegment &c)
 {
   if (c.wall)
@@ -31,8 +31,8 @@ bool isMergeableNeedle(const CdtInput &in, const ConstraintSegment &c)
   return chebyshev(in.nodes[u], in.nodes[v]) <= 1;
 }
 
-// Один проход: слить мёрджабл-иглы. Узел участвует не более одного раза (touched) -> смещение
-// любого оригинала <= 1 клетки. Меньший индекс остаётся якорем (move=больший индекс).
+// One pass: merge mergeable needles. Each node participates at most once (touched) -> displacement of any
+// original <= 1 cell. Smaller index stays as anchor (move = larger index).
 void planMerges(const CdtInput &in, std::vector<int> &remap, CollapseStats &stats)
 {
   std::vector<bool> touched(in.nodes.size(), false);
@@ -57,7 +57,7 @@ void planMerges(const CdtInput &in, std::vector<int> &remap, CollapseStats &stat
   }
 }
 
-// Перенумеровать выжившие узлы (remap[i]==i) в плотный диапазон, перенести глубину/wall-флаг.
+// Renumber surviving nodes (remap[i]==i) to dense range, transfer depth/wall-flag.
 std::vector<int> compactNodes(const CdtInput &in, const std::vector<int> &remap, CdtInput &out)
 {
   std::vector<int> dense(in.nodes.size(), -1);
@@ -75,7 +75,7 @@ std::vector<int> compactNodes(const CdtInput &in, const std::vector<int> &remap,
   return dense;
 }
 
-// Перенести constraints через remap+dense, отбросить вырожденные и дубликаты.
+// Transfer constraints through remap+dense, drop degenerate and duplicate edges.
 void rebuildConstraints(const CdtInput &in, const std::vector<int> &remap, const std::vector<int> &dense, CdtInput &out)
 {
   std::set<std::pair<int, int>> seen;

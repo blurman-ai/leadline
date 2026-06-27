@@ -63,27 +63,27 @@ double mAt(const Mesh &m, double wx, double wy)
 
 } // namespace
 
-// Знаковая plan-кривизна различает то, что structure tensor путает: канал (kc<0) vs банка/гребень
-// (kc>0) vs транзитный склон (|kc| мал). На том же дне, где coherence у всех ≈ одинакова.
+// Signed plan-curvature distinguishes what structure tensor confuses: channel (kc<0) vs bank/ridge
+// (kc>0) vs transient slope (|kc| small). On same seabed where coherence is ≈ identical for all.
 LL_TEST(curvature_sign_separates_channel_bank_slope)
 {
   const SeabedParams p;
   const Mesh m = analyticMesh();
   const double cx400 = p.channelX0 + p.channelAmp * std::sin(p.channelWave * 400.0);
-  const double kcChannel = kcAt(m, cx400, 400.0);  // ось канала
-  const double kcBank = kcAt(m, p.bankX, p.bankY); // центр банки (гребень)
-  const double kcSlope = kcAt(m, 120.0, 120.0);    // фоновый склон, вдали от обоих
+  const double kcChannel = kcAt(m, cx400, 400.0);  // channel axis
+  const double kcBank = kcAt(m, p.bankX, p.bankY); // bank center (ridge)
+  const double kcSlope = kcAt(m, 120.0, 120.0);    // background slope, far from both
   std::fprintf(stderr, "  plan-curv: channel=%+.4g  bank=%+.4g  slope=%+.4g\n", kcChannel, kcBank, kcSlope);
-  CHECK(kcChannel < 0.0);                           // канал — отрицательная
-  CHECK(kcBank > 0.0);                              // банка/гребень — положительная
-  CHECK(std::fabs(kcSlope) < std::fabs(kcChannel)); // на склоне заметно слабее
+  CHECK(kcChannel < 0.0);                           // channel — negative
+  CHECK(kcBank > 0.0);                              // bank/ridge — positive
+  CHECK(std::fabs(kcSlope) < std::fabs(kcChannel)); // on slope noticeably weaker
   CHECK(std::fabs(kcSlope) < std::fabs(kcBank));
 }
 
-// Membership банки (042 C/D): single-scale plan-curvature НЕ локализует банку — сильная kc рассыпана по
-// плечам канала/меандра, центроид далёк от банки (300,660) даже на топ-пороге. Документирует, что
-// «вероятность по кривизне» нужна МУЛЬТИ-масштабная (Fisher-Wood-Cheng); single-scale — лишь подтверждение
-// знака. Реальная локализация — плоский артефакт + соундинг + видимость (042 B). (JOURNEY 29.)
+// Bank membership (042 C/D): single-scale plan-curvature does NOT localize the bank — strong kc
+// scattered across channel/meander shoulders, centroid far from bank (300,660) even at top threshold.
+// Documents that "curvature probability" needs to be MULTI-SCALE (Fisher-Wood-Cheng); single-scale
+// is only sign confirmation. Real localization — flat artifact + sounding + visibility (042 B). (JOURNEY 29.)
 LL_TEST(bank_membership_singlescale_does_not_localize)
 {
   const SeabedParams p;
@@ -107,27 +107,27 @@ LL_TEST(bank_membership_singlescale_does_not_localize)
         ++n;
         sx += x;
         sy += y;
-        nearBank += (std::hypot(x - p.bankX, y - p.bankY) < 140.0) ? 1 : 0; // 2σ банки
+        nearBank += (std::hypot(x - p.bankX, y - p.bankY) < 140.0) ? 1 : 0; // 2σ bank
       }
     }
-    std::fprintf(stderr, "  bank-membership kc>%.1f: точек=%d  центроид=(%.0f,%.0f)  у банки=%d (%.0f%%)\n", thresh, n,
-                 n ? sx / n : 0, n ? sy / n : 0, nearBank, n ? 100.0 * nearBank / n : 0);
+    std::fprintf(stderr, "  bank-membership kc>%.1f: points=%d  centroid=(%.0f,%.0f)  near-bank=%d (%.0f%%)\n", thresh,
+                 n, n ? sx / n : 0, n ? sy / n : 0, nearBank, n ? 100.0 * nearBank / n : 0);
   }
-  CHECK(kcAt(m, p.bankX, p.bankY) > 0.0); // банка локально положительна (детектор у банки срабатывает)
+  CHECK(kcAt(m, p.bankX, p.bankY) > 0.0); // bank locally positive (detector fires at bank)
 }
 
-// Мульти-масштабная fuzzy-membership локализует банку ТОЧНЕЕ single-scale. На той же сетке считаем
-// взвешенный центроид: вес = membership (multiscale) vs вес = [kc>thresh] (single-scale). Центроид
-// multiscale ближе к банке (300,660) — устойчивая по масштабам выпуклость отсеивает плечи канала,
-// где kc силён лишь на одном масштабе. Источники: Fisher-Wood-Cheng 2004, Wood 1996 (curvature.h).
+// Multi-scale fuzzy-membership localizes the bank MORE PRECISELY than single-scale. On same grid we
+// compute weighted centroid: weight = membership (multiscale) vs weight = [kc>thresh] (single-scale).
+// Multiscale centroid closer to bank (300,660) — curvature stable across scales filters out channel
+// shoulders where kc is strong only at one scale. Sources: Fisher-Wood-Cheng 2004, Wood 1996 (curvature.h).
 LL_TEST(bank_membership_multiscale_localizes_better)
 {
   const SeabedParams p;
   const Mesh m = analyticMesh();
 
-  double sxM = 0.0, syM = 0.0, wM = 0.0; // multiscale: центроид, взвешенный membership'ом
+  double sxM = 0.0, syM = 0.0, wM = 0.0; // multiscale: centroid, weighted by membership
   double sxS = 0.0, syS = 0.0;
-  int nS = 0; // single-scale: центроид по kc>thresh (как в провальном тесте)
+  int nS = 0; // single-scale: centroid by kc>thresh (as in failed test)
   const double thresh = 1.0;
   for (int j = 1; j < 50; ++j)
   {
@@ -153,16 +153,16 @@ LL_TEST(bank_membership_multiscale_localizes_better)
   const double cyS = syS / nS;
   const double dM = std::hypot(cxM - p.bankX, cyM - p.bankY);
   const double dS = std::hypot(cxS - p.bankX, cyS - p.bankY);
-  std::fprintf(stderr, "  multiscale центроид=(%.0f,%.0f) d=%.0fм | single центроид=(%.0f,%.0f) d=%.0fм\n", cxM, cyM,
+  std::fprintf(stderr, "  multiscale centroid=(%.0f,%.0f) d=%.0fm | single centroid=(%.0f,%.0f) d=%.0fm\n", cxM, cyM,
                dM, cxS, cyS, dS);
-  std::fprintf(stderr, "  membership: банка(300,660)=%.2f плечо-канала(520,400)=%.2f склон(120,120)=%.2f\n",
+  std::fprintf(stderr, "  membership: bank(300,660)=%.2f channel-shoulder(520,400)=%.2f slope(120,120)=%.2f\n",
                mAt(m, p.bankX, p.bankY), mAt(m, 520.0, 400.0), mAt(m, 120.0, 120.0));
-  CHECK(dM < dS);                                         // multiscale центроид ближе к банке
-  CHECK(mAt(m, p.bankX, p.bankY) > 0.5);                  // на банке высокая принадлежность
-  CHECK(mAt(m, 120.0, 120.0) < mAt(m, p.bankX, p.bankY)); // на фоновом склоне ниже, чем на банке
+  CHECK(dM < dS);                                         // multiscale centroid closer to bank
+  CHECK(mAt(m, p.bankX, p.bankY) > 0.5);                  // high membership at bank
+  CHECK(mAt(m, 120.0, 120.0) < mAt(m, p.bankX, p.bankY)); // on background slope lower than on bank
 }
 
-// Детерминизм.
+// Determinism.
 LL_TEST(curvature_is_deterministic)
 {
   const SeabedParams p;

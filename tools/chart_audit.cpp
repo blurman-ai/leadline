@@ -1,6 +1,6 @@
-// Прогон ПРОДУКТА на РЕАЛЬНОМ чарте (sparse.chart из NOAA ENC S-57). readChart → TIN → CT → банки/тальвеги,
-// проверка инвариантов продукта: вырожденные грани, NaN, originals-exact (реальные соундинги/контур-вершины
-// воспроизведены ровно), складки, банки, тальвеги. RMSE тут НЕТ (нужна независимая правда, задача 069).
+// Run PRODUCT on REAL chart (sparse.chart from NOAA ENC S-57). readChart → TIN → CT → banks/thalwegs,
+// check product invariants: degenerate faces, NaN, originals-exact (real soundings/contour-vertices
+// reproduced exactly), folds, banks, thalwegs. RMSE NOT here (needs independent truth, task 069).
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -29,8 +29,8 @@ using namespace leadline;
 namespace
 {
 
-// Ray-casting point-in-polygon по набору граничных отрезков (кольцо DEPARE). Луч вправо вдоль +x;
-// считаем пересечения с отрезками, у которых y-интервал охватывает qy. Нечётно -> внутри.
+// Ray-casting point-in-polygon on set of boundary segments (DEPARE ring). Ray right along +x;
+// count crossings with segments whose y-interval spans qy. Odd → inside.
 bool pointInDepare(const DeparePolygon &dep, Point q)
 {
   bool inside = false;
@@ -55,8 +55,8 @@ bool pointInDepare(const DeparePolygon &dep, Point q)
   return inside;
 }
 
-// Точка на суше, если попадает внутрь ЛЮБОГО LandArea (even-odd ray-cast по его границе: exterior
-// и дыры-острова в одном списке сегментов, так что вода-внутри-острова исключается сама).
+// Point on land if inside ANY LandArea (even-odd ray-cast on its boundary: exterior
+// and holes-islands in one segment list, so water-inside-island excludes itself).
 bool pointInLand(const std::vector<LandArea> &lands, Point q)
 {
   const double qx = static_cast<double>(q.x);
@@ -113,8 +113,8 @@ struct MaskStats
   long unsurveyed = 0;
 };
 
-// Точка в воде, если попадает внутрь ЛЮБОЙ DEPARE (включая дренажные DRGARE — те пишутся
-// как DEPARE-блоки). Достаточно факта «внутри хоть одной» — глубинный диапазон тут не нужен.
+// Point in water if inside ANY DEPARE (including drainage DRGARE — those written as
+// DEPARE blocks). Fact of "inside at least one" suffices — depth range not needed here.
 bool pointInAnyDepare(const std::vector<DeparePolygon> &deps, Point q)
 {
   for (const DeparePolygon &d : deps)
@@ -176,9 +176,9 @@ double bboxArea(const DeparePolygon &dep)
   return static_cast<double>(maxx - minx) * static_cast<double>(maxy - miny);
 }
 
-// DEPARE-полигоны в ENC экспортируем только внешним кольцом (дыры-острова не вырезаны), поэтому
-// большая «глубокая» арея геометрически накрывает вложенную мелкую. Точку относим к НАИМЕНЬШЕЙ
-// (по bbox) содержащей её ареи — это и есть истинная (внутренняя) классификация.
+// DEPARE polygons in ENC exported outer ring only (holes-islands not cut), so
+// larger "deep" area geometrically covers nested shallow one. Assign point to SMALLEST
+// (by bbox) containing area — this is true (inner) classification.
 const DeparePolygon *smallestContaining(const std::vector<DeparePolygon> &deps, Point q)
 {
   const DeparePolygon *best = nullptr;
@@ -207,7 +207,7 @@ struct Bbox
   std::int64_t maxy = std::numeric_limits<std::int64_t>::min();
 };
 
-// bbox по границам DEPARE — общая рамка для DEPARE-валидации и для маски суши.
+// bbox from DEPARE boundaries — common frame for DEPARE validation and land mask.
 Bbox depareBbox(const SparseChart &chart)
 {
   Bbox b;
@@ -232,10 +232,10 @@ inline Point gridPoint(const Bbox &b, int ix, int iy, int grid)
   return q;
 }
 
-// Маска покрытия: каждую точку грубого грида по bbox относим к WATER (внутри какой-либо DEPARE,
-// включая DRGARE), LAND (внутри LNDARE) или UNSURVEYED (ни то, ни другое). Суша имеет приоритет
-// над водой (на спорной границе берега точку считаем сушей — продукт там глубину не строит).
-// Доверять батиметрии можно только над WATER.
+// Coverage mask: each point of coarse grid by bbox classified as WATER (inside any DEPARE,
+// including DRGARE), LAND (inside LNDARE) or UNSURVEYED (neither). Land has priority
+// over water (on disputed shore boundary consider point land — product does not build depth there).
+// Trust bathymetry only over WATER.
 MaskStats coverageMask(const SparseChart &chart, const Bbox &b, int grid)
 {
   MaskStats m;
@@ -262,8 +262,8 @@ MaskStats coverageMask(const SparseChart &chart, const Bbox &b, int grid)
   return m;
 }
 
-// Грубый грид по bbox чарта; каждую точку относим к содержащей DEPARE и проверяем глубину поверхности.
-// Точки на суше пропускаем — там продукт глубину не строит.
+// Coarse grid by chart bbox; each point assigned to containing DEPARE and surface depth checked.
+// Skip points on land — product does not build depth there.
 RangeStats validateInRange(const Stage4Mesh &mesh, const WallField &wf, const SparseChart &chart, const Bbox &b,
                            int grid)
 {
@@ -309,8 +309,8 @@ int main(int argc, char **argv)
                         Quantizer(chart.scale, chart.originX, chart.originY), chart};
   const WallField wf = buildWallField(mesh.dcel, mesh.tin);
 
-  // Узлы стены: сколько получили двустороннюю глубину (resolved) и каков макс контраст вода-тыл.
-  // resolved=false => у одной стороны нет НЕ-стенных соседей (причал у суши без данных) -> фолбэк на наив.
+  // Wall nodes: how many got two-sided depth (resolved) and max water-back contrast.
+  // resolved=false => one side lacks non-wall neighbors (quay at shore with no data) -> fallback to naive.
   const std::vector<WallSideDepth> wsd = wallSideDepths(mesh.dcel, mesh.tin);
   int wResolved = 0;
   double wMaxContrast = 0.0;
@@ -323,7 +323,7 @@ int main(int argc, char **argv)
     }
   }
 
-  // вырожденные грани
+  // degenerate faces
   int degen = 0;
   const std::vector<Point> &V = mesh.tin.ct.mesh.vertices;
   for (const Triangle &t : mesh.tin.ct.mesh.triangles)
@@ -334,7 +334,7 @@ int main(int argc, char **argv)
                  : 0;
   }
 
-  // originals-exact + NaN: поверхность в узле соундинга == его глубина
+  // originals-exact + NaN: surface at sounding node == its depth
   int origBad = 0, nan = 0;
   double worstOrig = 0.0;
   for (const Sounding &s : chart.soundings)
@@ -361,7 +361,7 @@ int main(int argc, char **argv)
   {
     totSeg += c.segments.size();
   }
-  // detectBankLifts теперь через пространственный грид (O(локального)) — масштабируется на реальный чарт.
+  // detectBankLifts now via spatial grid (O(local)) — scales to real chart.
   (void)totSeg;
   const bool banksOk = true;
   const std::vector<BankLift> banks = detectBankLifts(mesh.tin, mesh.dcel, mesh.chart);
@@ -372,18 +372,18 @@ int main(int argc, char **argv)
     channels += p.isChannel ? 1 : 0;
   }
 
-  std::printf("РЕАЛЬНЫЙ ЧАРТ %s\n", argv[1]);
-  std::printf("  вершин=%zu граней=%zu соундингов=%zu контур-уровней=%zu\n", V.size(),
+  std::printf("REAL CHART %s\n", argv[1]);
+  std::printf("  vertices=%zu faces=%zu soundings=%zu contour-levels=%zu\n", V.size(),
               mesh.tin.ct.mesh.triangles.size(), chart.soundings.size(), chart.contours.size());
-  std::printf("  ИНВАРИАНТЫ: degen=%d nan=%d origBad=%d (worst=%.2eм)\n", degen, nan, origBad, worstOrig);
-  std::printf("  поверхность: slivers=%d badFolds=%d worstFold=%.2f dihMean=%.1f° dihWorst=%.1f°\n", sd.slivers,
+  std::printf("  INVARIANTS: degen=%d nan=%d origBad=%d (worst=%.2e m)\n", degen, nan, origBad, worstOrig);
+  std::printf("  surface: slivers=%d badFolds=%d worstFold=%.2f dihMean=%.1f° dihWorst=%.1f°\n", sd.slivers,
               sd.geomorphBadFolds, sd.worstGeomorphBadFold, sd.geomorphFreeDihedralMeanDeg,
               sd.geomorphFreeDihedralWorstDeg);
   std::printf(
-      "  СТЕНЫ(причалы): wall-блоков=%zu узлов=%zu resolved=%d maxContrast=%.2fм | z-разрывов=%d worstJump=%.2fм\n",
+      "  WALLS(quays): wall-blocks=%zu nodes=%zu resolved=%d maxContrast=%.2f m | z-jumps=%d worstJump=%.2f m\n",
       chart.walls.size(), wsd.size(), wResolved, wMaxContrast, sd.wallFaultFolds, sd.worstWallJump);
-  std::printf("  геоморфология: банок=%s тальвегов=%d гребней=%d\n",
-              banksOk ? std::to_string(banks.size()).c_str() : "(skip: O(N·M·S) перф)", channels,
+  std::printf("  geomorphology: banks=%s thalwegs=%d ridges=%d\n",
+              banksOk ? std::to_string(banks.size()).c_str() : "(skip: O(N·M·S) perf)", channels,
               static_cast<int>(net.size()) - channels);
 
   const Bbox bb = depareBbox(chart);
@@ -396,15 +396,15 @@ int main(int argc, char **argv)
               waterPct, landPct, unsurvPct, chart.depare.size(), chart.land.size(), chart.walls.size(), ms.total);
 
   const RangeStats rs = validateInRange(mesh, wf, chart, bb, 80);
-  std::printf("  DEPARE in-range: areas=%zu sampled-in-DEPARE=%ld VIOLATE=%ld worst=%.2fм (суша исключена)\n",
+  std::printf("  DEPARE in-range: areas=%zu sampled-in-DEPARE=%ld VIOLATE=%ld worst=%.2f m (land excluded)\n",
               chart.depare.size(), rs.sampled, rs.violations, rs.worst);
   if (rs.violations > 0)
   {
-    std::printf("    worst @(%lld,%lld): z=%.2f вне [%.2f,%.2f]\n", static_cast<long long>(rs.worstV.at.x),
+    std::printf("    worst @(%lld,%lld): z=%.2f outside [%.2f,%.2f]\n", static_cast<long long>(rs.worstV.at.x),
                 static_cast<long long>(rs.worstV.at.y), rs.worstV.z, rs.worstV.lo, rs.worstV.hi);
     for (const Violation &v : rs.examples)
     {
-      std::printf("    напр. @(%lld,%lld): z=%.2f вне [%.2f,%.2f]\n", static_cast<long long>(v.at.x),
+      std::printf("    e.g. @(%lld,%lld): z=%.2f outside [%.2f,%.2f]\n", static_cast<long long>(v.at.x),
                   static_cast<long long>(v.at.y), v.z, v.lo, v.hi);
     }
   }

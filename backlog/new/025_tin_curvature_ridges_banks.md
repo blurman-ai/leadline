@@ -1,91 +1,90 @@
-# 025 — Кривизна над TIN: profile/plan/tangential + детекция гребней/банок
+# 025 — Curvature over TIN: profile/plan/tangential + ridge/bank detection
 
-- Стадия: 4
-- Модуль: GEOMORPH
-- Сложность: hard
-- Зависит от: 024
-- Блокирует: 028, 030
+- Stage: 4
+- Module: GEOMORPH
+- Complexity: hard
+- Depends on: 024
+- Blocks: 028, 030
 
-## Цель
-Посчитать кривизну поверхности дна **по TIN** (без растра): profile (вдоль склона), plan/tangential (поперёк) и опционально дискретные mean/Gaussian/principal через cot-Лапласиан и angle-deficit. По знаку плановой кривизны выделить линии гребней (банки/валы, κc>0) и долин (каналы/жёлоба, κc<0) — это главный across-slope дискриминатор морфологии дна, на который опираются routing (028) и validate (030).
+## Goal
+Compute seabed surface curvature **over TIN** (no raster): profile (along slope), plan/tangential (across) and optionally discrete mean/Gaussian/principal via cot-Laplacian and angle-deficit. By sign of plan curvature, extract ridge lines (banks/ridges, κc>0) and valley lines (channels/troughs, κc<0) — this is main across-slope morphology discriminator, which routing (028) and validate (030) rely on.
 
-## Что сделать
-- Новый модуль `src/geomorph/curvature.{h,cpp}` (одна ответственность: кривизна по вершине). Опирается на per-face градиент из 024 (`src/geomorph/gradient.*`) и на DCEL 1-кольцо.
-- Структура результата (passive data carrier), per-vertex, во float ПОСЛЕ фиксации CDT:
+## What to do
+- New module `src/geomorph/curvature.{h,cpp}` (one responsibility: curvature per-vertex). Relies on per-face gradient from 024 (`src/geomorph/gradient.*`) and DCEL 1-ring.
+- Result structure (passive data carrier), per-vertex, in float AFTER CDT fixation:
   - `struct VertexCurvature { double profile; double plan; double tangential; double slope; double confidence; };`
-  - векторное поле `std::vector<VertexCurvature>`, индекс = индекс вершины DCEL.
-- Алгоритм profile/plan/tangential (раздел 3.3 досье), сложность O(V):
-  1. vertex-градиент (p,q) — площадь-взвешенное среднее per-face градиентов по 1-кольцу в **детерминированном half-edge порядке**;
-  2. вторые производные (r=fxx, s=fxy, t=fyy) — локальная МНК-квадрика `z=ax²+by²+cxy+dx+ey+g` по 1-кольцу (fallback на 2-кольцо при вырождении), `r=2a, t=2b, s=c`;
-  3. `S=sqrt(p²+q²)`; подставить в формулы Peckham 2011:
+  - vector field `std::vector<VertexCurvature>`, index = DCEL vertex index.
+- Algorithm profile/plan/tangential (section 3.3 of docs), complexity O(V):
+  1. vertex-gradient (p,q) — area-weighted average of per-face gradients over 1-ring in **deterministic half-edge order**;
+  2. second derivatives (r=fxx, s=fxy, t=fyy) — local least-squares quadric `z=ax²+by²+cxy+dx+ey+g` over 1-ring (fallback to 2-ring on degeneracy), `r=2a, t=2b, s=c`;
+  3. `S=sqrt(p²+q²)`; substitute into Peckham 2011 formulas:
      `κp = -S⁻²·(p²r + 2pq·s + q²t)`,
      `κc = -S⁻³·(q²r - 2pq·s + p²t)`,
      `κt = (q²r - 2pq·s + p²t)/(-S²·sqrt(1+S²))`;
-  4. slope-floor: при `S<ε` не считать κc/κt (S⁻³ взрывается) — пометить confidence≈0;
-  5. confidence ↓ на тонких/острых гранях, при высоком остатке МНК-квадрики, у constrained-рёбер (densified, не исходные данные) и при S→0.
-- Кросс-проверка знаков: отдельная функция, считающая Kprofile/Kplan через ZT-стенсил (раздел 3.2) **только в тесте** на аналитическом параболоиде/канале — НЕ в пайплайне (стенсил растровый, не для чарта).
-- Детекция линий (раздел 3.5, геоморфометрический путь) — `src/geomorph/ridge_valley.{h,cpp}` (отдельная под-задача, см. ниже): пометить κc<0 долины / κc>0 гребни с порогом по |κc| и по slope, связать соседние помеченные вершины вдоль half-edge в полилинии, проредить до ширины 1. Линии **не** пересекают constrained-ребро вопреки bracketed-глубинам.
-- Экспорт per-vertex кривизны и полилиний гребней/долин в простой текстовый/CSV дамп для Python-плоттера (геометрию Python не считает).
-- Принципиальные/направленные principal curvatures (Rusinkiewicz, раздел 3.4) и OBS-extremality (3.5 п.3) — **вынести в отдельную под-задачу** (крупно, отдельный коммит): эта задача = profile/plan/tangential + геоморфометрические линии. Лимит на коммит мал — режем.
+  4. slope-floor: when `S<ε` don't compute κc/κt (S⁻³ blows up) — mark confidence≈0;
+  5. confidence ↓ on thin/sharp faces, high least-squares residual, at constrained-edges (densified, not original data), and when S→0.
+- Cross-check signs: separate function computing Kprofile/Kplan via ZT-stencil (section 3.2) **only in test** on analytic paraboloid/channel — NOT in pipeline (stencil is raster, not for chart).
+- Line detection (section 3.5, geomorphometric path) — `src/geomorph/ridge_valley.{h,cpp}` (separate sub-task, see below): mark κc<0 valleys / κc>0 ridges with threshold on |κc| and slope, link neighboring marked vertices along half-edge into polylines, prune to width 1. Lines **don't** cross constrained-edge contrary to bracketed-depths.
+- Export per-vertex curvature and ridge/valley polylines into simple text/CSV dump for Python-plotter (Python doesn't compute geometry).
+- Directed/principal principal curvatures (Rusinkiewicz, section 3.4) and OBS-extremality (3.5 pt.3) — **move to separate sub-task** (large, separate commit): this task = profile/plan/tangential + geomorphometric lines. Commit limit small — cutting.
 
 ## Acceptance (DoD)
-- **Вклад в гейт стадии 4:** Python-плоттер (`tools/`) рисует TIN, поверх — поле плановой кривизны (двухполярная карта: красное гребни / синее долины) и извлечённые полилинии гребней/банок и каналов/долин. Видно, что долины ложатся в жёлоба между изобатами, гребни — на банки/валы; на плоских зонах кривизна подавлена (slope-floor), линии там не докладываются.
-- **Инвариант-тесты:**
-  - на аналитическом параболоиде известного знака — `κp,κc,κt` совпадают по знаку и порядку с замкнутой формой; кросс-проверка через ZT-стенсил даёт согласованный знак (валидация знаковой конвенции до доверия меткам долина/гребень);
-  - на аналитическом канале (синтетический жёлоб) поперёк русла `κc<0` (долина), на синтетической банке `κc>0` (гребень);
-  - детерминизм: один вход → байт-идентичный дамп кривизны и полилиний (фикс. half-edge порядок);
-  - bracket-совместимость: извлечённые полилинии не пересекают constrained-ребро.
-- (правило проекта: стадия не существует без гейт-картинки И инвариант-теста.)
+- **Contribution to Stage 4 gate:** Python-plotter (`tools/`) draws TIN, over it — plan curvature field (two-pole map: red ridges / blue valleys) and extracted ridge/bank and channel/valley polylines. Clear that valleys lie in troughs between isobaths, ridges — on banks/ridges; on flat zones curvature suppressed (slope-floor), lines not reported there.
+- **Invariant-tests:**
+  - on analytic paraboloid of known sign — `κp,κc,κt` match in sign and magnitude with closed form; cross-check via ZT-stencil gives consistent sign (validating sign convention before trusting valley/ridge labels);
+  - on analytic channel (synthetic trough) across channel `κc<0` (valley), on synthetic bank `κc>0` (ridge);
+  - determinism: one input → byte-identical dump of curvature and polylines (fixed half-edge order);
+  - bracket-compatibility: extracted polylines don't cross constrained-edge.
+- (project rule: stage doesn't exist without gate-picture AND invariant-test.)
 
-## Публичные источники
-- **Peckham, S.D. (2011).** Profile, Plan and Streamline Curvature: A Simple Derivation and Applications. *Geomorphometry 2011*, 27–30. rivix.com/download/Docs/Peckham_2011_Curvature_Final.pdf. (verified) — формулы κp/κc/κt.
-- **Zevenbergen, L.W. & Thorne, C.R. (1987).** Quantitative analysis of land surface topography. *Earth Surface Processes and Landforms*. (verified) — ZT-коэффициенты для кросс-проверки знака в тесте.
-- **Evans, I.S. (1980).** An integrated system of terrain analysis and slope mapping. *Z. für Geomorphologie*, Suppl.-Bd. 36, 274–295. (verified) — provenance определений кривизны.
-- **Krcho (1991) / Mitášová & Hofierka (1993).** Tangential/planform curvature — источник tangential, **не** приписывать ZT 1987 (стоп-флаг досье §3/§6, табл. раздел 12).
-- **Meyer, M., Desbrun, M., Schröder, P. & Barr, A.H. (2003).** Discrete Differential-Geometry Operators for Triangulated 2-Manifolds. DOI:10.1007/978-3-662-05105-4_2. (verified) — A_Mixed, cot-нормаль (для последующей под-задачи principal/mean).
-- **Peucker, T.K. & Douglas, D.H. (1975).** Detection of surface-specific points… *CGIP*, 4(4), 375–387. DOI:10.1016/0146-664X(75)90005-2. (verified) — знаковая логика на 1-кольце (опционально, для упорядочивания сети).
-- Полный контекст и формулы: **docs/GEOMORPHOLOGY_METHODS.md §3** (3.2 формулы, 3.3 TIN-алгоритм, 3.5 извлечение линий, 3.8 подводные камни).
-- Principal curvatures с направлениями (Rusinkiewicz 2004, DOI:10.1109/TDPVT.2004.1335277) и ridge/valley extremality (Ohtake–Belyaev–Seidel 2004, DOI:10.1145/1015706.1015768) — для вынесенной под-задачи, не для этого коммита.
+## Public sources
+- **Peckham, S.D. (2011).** Profile, Plan and Streamline Curvature: A Simple Derivation and Applications. *Geomorphometry 2011*, 27–30. rivix.com/download/Docs/Peckham_2011_Curvature_Final.pdf. (verified) — κp/κc/κt formulas.
+- **Zevenbergen, L.W. & Thorne, C.R. (1987).** Quantitative analysis of land surface topography. *Earth Surface Processes and Landforms*. (verified) — ZT coefficients for sign cross-check in test.
+- **Evans, I.S. (1980).** An integrated system of terrain analysis and slope mapping. *Z. für Geomorphologie*, Suppl.-Bd. 36, 274–295. (verified) — provenance of curvature definitions.
+- **Krcho (1991) / Mitášová & Hofierka (1993).** Tangential/planform curvature — source for tangential, **don't** attribute to ZT 1987 (stop-flag in docs §3/§6, table section 12).
+- **Meyer, M., Desbrun, M., Schröder, P. & Barr, A.H. (2003).** Discrete Differential-Geometry Operators for Triangulated 2-Manifolds. DOI:10.1007/978-3-662-05105-4_2. (verified) — A_Mixed, cot-normal (for subsequent principal/mean sub-task).
+- **Peucker, T.K. & Douglas, D.H. (1975).** Detection of surface-specific points… *CGIP*, 4(4), 375–387. DOI:10.1016/0146-664X(75)90005-2. (verified) — sign logic on 1-ring (optional, for network ordering).
+- Full context and formulas: **docs/GEOMORPHOLOGY_METHODS.md §3** (3.2 formulas, 3.3 TIN-algorithm, 3.5 line extraction, 3.8 pitfalls).
+- Principal curvatures with directions (Rusinkiewicz 2004, DOI:10.1109/TDPVT.2004.1335277) and ridge/valley extremality (Ohtake–Belyaev–Seidel 2004, DOI:10.1145/1015706.1015768) — for separate sub-task, not this commit.
 
-## Заметки clean-room
-- Все методы публичные: определения кривизны — учебниковая диф. геометрия (Evans 1980 / ZT 1987 / Peckham 2011); per-face градиент — DDG, patent-free; ridge/valley по знаку κc — геоморфометрия Peucker–Douglas (1975). Конкретных весов/эвристик без источника не вводим — иначе STOP.
-- **TIN-only соблюдён:** кривизна считается per-face / по 1-кольцу half-edge, растровый ZT-стенсил используется ТОЛЬКО как тестовая кросс-проверка знака, не как пайплайн-структура.
-- **Точные предикаты не трогаем:** orient2d/inCircle остаются целочисленными; кривизна — float ПОСЛЕ фиксации CDT (cot/углы/градиенты не попадают в предикаты).
-- Новые вершины эта задача **не создаёт**: работает по уже зафиксированному densified-TIN; полилинии гребней/долин ложатся вдоль существующих рёбер и не пересекают constrained-ребро вопреки bracketed-глубинам.
-- Стоп-точка needs-citation: если для связывания/прореживания полилиний или для слоуп-порога понадобится конкретная числовая эвристика без публичного источника — остановиться и спросить, не выдумывать.
+## Clean-room notes
+- All methods public: curvature definitions — textbook differential geometry (Evans 1980 / ZT 1987 / Peckham 2011); per-face gradient — DDG, patent-free; ridge/valley by κc sign — geomorphometry Peucker–Douglas (1975). Don't introduce specific weights/heuristics without source — otherwise STOP.
+- **TIN-only held:** curvature computed per-face / over 1-ring half-edge, raster ZT-stencil used ONLY as test cross-check of sign, not as pipeline structure.
+- **Exact predicates untouched:** orient2d/inCircle remain integer; curvature — float AFTER CDT fixation (cot/angles/gradients don't enter predicates).
+- Task does NOT create new vertices: works on already-fixed densified-TIN; ridge/valley polylines lie along existing edges and don't cross constrained-edge contrary to bracketed-depths.
+- Stop-point needs-citation: if specific numeric heuristic without public source needed for polyline linking/pruning or slope-threshold — stop and ask, don't make up.
 
 ---
 
-## Пере-фокус 053 (направление 3: «найти банки и поднять к ним поверхность»)
+## Re-focus 053 (direction 3: "find banks and raise surface to them")
 
-Часть зонтичной [053](053_geomorph_surface_umbrella.md). Знаковый детектор плановой
-кривизны **уже сделан** (`planCurvatureAt` в [curvature.h](../../src/geomorph/curvature.h),
-kc>0 = гребень/банка; численно подтверждён: bank +0.81). Детектор говорит ГДЕ и ЧТО, но
-не НАСКОЛЬКО — амплитуду подъёма надо ИЗМЕРИТЬ. Это пере-фокус: от детекции линий к
-**реконструкции банки**, зеркально каналу [051](../wip/051_signed_channel_reconstruction.md),
-но на лёгком замкнутом объекте.
+Part of umbrella [053](053_geomorph_surface_umbrella.md). Signed plan-curvature detector
+**already done** (`planCurvatureAt` in [curvature.h](../../src/geomorph/curvature.h),
+kc>0 = ridge/bank; numerically confirmed: bank +0.81). Detector says WHERE and WHAT, but
+not HOW MUCH — amplitude of rise must be MEASURED. This re-focus: from line detection to
+**bank reconstruction**, mirror to channel [051](../wip/051_signed_channel_reconstruction.md),
+but on light closed object.
 
-**Почему банка легче канала:** банку ограничивает МЕЛКАЯ сторона, обычно плотнее покрытая
-соундингами (мели важны для безопасности) → амплитуду брать из них проще, чем в канале;
-объект компактный и замкнутый → выделить легче длинного тальвега.
+**Why bank easier than channel:** bank bounded by SHALLOW side, usually denser sounding coverage
+(shallows critical for safety) → easier to take amplitude from them than in channel;
+object compact and closed → easier to extract than long thalweg.
 
-Конвейер пере-фокуса (после того как детектор линий из основной части готов):
+Re-focus pipeline (after line detector from main part ready):
 
-- **Подтверждение знака парой линий** (нужен dz/dn-сервис из [024]): банка только если по
-  обе стороны нормальная производная глубины **согласована наружу** (обе стороны
-  углубляются наружу = локальная мель между ними). Расходящиеся знаки → склон, НЕ трогать.
-- **Сбор соундингов банки** (реюз `sampleDepth`, `kRingNodes`): соундинги ВНУТРИ
-  замкнутого контура банки → измеренная мель.
-- **Подъём поверхности к измеренной мели** с **bracket-клампом** (не мельче измеренного,
-  не выходить за ограничивающие контуры; originals-exact). Зеркало carve из 051.
-- **Иерархия источника амплитуды (не равноценны):** (1) соундинги банки — основной путь;
-  (2) геометрия (ширина/крутизна подхода контуров) — фолбэк, **низкий confidence**; нет
-  данных → **ровно наив**. Сначала всегда (1).
+- **Sign confirmation by pair of lines** (need dz/dn-service from [024]): bank only if on both sides
+  normal depth derivative **outward-consistent** (both sides deepen outward = local shallow between them). 
+  Divergent signs → slope, DON'T touch.
+- **Bank sounding gathering** (reuse `sampleDepth`, `kRingNodes`): soundings INSIDE
+  closed bank contour → measured shallow.
+- **Raise surface to measured shallow** with **bracket-clamp** (not shallower than measured,
+  don't exceed bounding contours; originals-exact). Mirror carve from 051.
+- **Amplitude source hierarchy (not equivalent):** (1) bank soundings — main path;
+  (2) geometry (width/slope of contour approach) — fallback, **low confidence**; no
+  data → **exactly naive**. Always (1) first.
 
-Гейт пере-фокуса: во вьювере (050/052) — детект банки + соундинги банки + тумблер
-наив/подъём + сечение через банку (наив vs подъём vs truth глазами). Метрика — **shape
-локально у банки**, не площадной RMSE по всей карте. Инварианты: originals-exact, bracket,
-«нет соундингов → == наив». Любой исход — результат (нет промеров банки → реконструировать
-нечего, наив прав по построению).
+Re-focus gate: in viewer (050/052) — bank detection + bank soundings + toggle naive/raise + section through bank 
+(naive vs raise vs truth by eye). Metric — **local shape at bank**, not area-wide RMSE across map. Invariants: 
+originals-exact, bracket, "no soundings → == naive". Any outcome — result (no bank surveys → nothing to reconstruct, 
+naive right by construction).
 
-Каналы / ось тальвега / профиль вдоль русла — НЕ сюда, это [051]. Здесь только банки.
+Channels / thalweg axis / profile along channel — NOT here, that's [051]. Here only banks.

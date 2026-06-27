@@ -20,7 +20,7 @@ struct Mesh
   Dcel dcel;
 };
 
-// Сетка 11×11 на [0,1000]² с произвольной depth(i,j). Без constraint-ов ⇒ чистая Делоне.
+// Grid 11×11 on [0,1000]² with arbitrary depth(i,j). No constraints ⇒ pure Delaunay.
 Mesh gridMesh(double (*depth)(int, int))
 {
   CdtInput in;
@@ -37,9 +37,9 @@ Mesh gridMesh(double (*depth)(int, int))
   return Mesh{buildTinField(ct, in.depth), buildDcel(ct)};
 }
 
-double planeDepth(int, int j) { return 5.0 + 0.02 * (j * 100); } // растёт по +y
+double planeDepth(int, int j) { return 5.0 + 0.02 * (j * 100); } // grows toward +y
 
-double bowlDepth(int i, int j) // чаша: центр (500,500) глубже всего ⇒ замкнутая депрессия (breach-pit)
+double bowlDepth(int i, int j) // bowl: center (500,500) deepest ⇒ closed depression (breach-pit)
 {
   const double dx = i * 100 - 500;
   const double dy = j * 100 - 500;
@@ -61,7 +61,7 @@ double totalArea(const TinField &tin)
   return s;
 }
 
-// Грань-устье priority-flood = имеет ребро-границу домена (стена/край оболочки): туда сток уходит за пределы.
+// Outlet face for priority-flood = has boundary edge of domain (wall/hull edge): flow exits there.
 bool isOutlet(const Dcel &dcel, int f)
 {
   for (int k = 0; k < 3; ++k)
@@ -76,8 +76,8 @@ bool isOutlet(const Dcel &dcel, int f)
 
 } // namespace
 
-// Conservation: priority-flood гарантирует, что каждая грань дренирует к границе ⇒ сумма A по граням-устьям
-// = суммарной площади всех граней (масса не теряется и не дублируется).
+// Conservation: priority-flood ensures each face drains to boundary ⇒ sum of A over outlet faces
+// = total area of all faces (mass neither lost nor duplicated).
 LL_TEST(flow_accum_conserves_area_to_boundary)
 {
   const Mesh mesh = gridMesh(planeDepth);
@@ -91,12 +91,12 @@ LL_TEST(flow_accum_conserves_area_to_boundary)
     }
   }
   const double total = totalArea(mesh.tin);
-  std::fprintf(stderr, "  conservation: Σ устья=%.1f Σ Δ=%.1f\n", outletSum, total);
+  std::fprintf(stderr, "  conservation: outlet_sum=%.1f total_area=%.1f\n", outletSum, total);
   CHECK(std::fabs(outletSum - total) < 1e-6 * total);
 }
 
-// Ацикличность/полнота: priority-flood дренирует КАЖДУЮ грань — на монотонном склоне breach-pit нет
-// (sink=0). Накопление конечно (без NaN), не превышает суммарной площади.
+// Acyclicity/completeness: priority-flood drains EVERY face — on monotone slope no breach-pit
+// (sink=0). Accumulation is finite (no NaN), does not exceed total area.
 LL_TEST(flow_accum_no_pits_on_slope)
 {
   const Mesh mesh = gridMesh(planeDepth);
@@ -109,11 +109,11 @@ LL_TEST(flow_accum_no_pits_on_slope)
     CHECK(std::isfinite(fa.area[static_cast<std::size_t>(f)]));
     CHECK(fa.area[static_cast<std::size_t>(f)] <= total * (1.0 + 1e-9));
   }
-  CHECK(sinks == 0); // на чистом склоне замкнутых депрессий нет
+  CHECK(sinks == 0); // pure slope has no closed depressions
 }
 
-// Депрессия: чаша (центр глубже) — priority-flood BREACH'ит её к границе (всё дренирует, reached везде),
-// дно чаши помечено sink (breach-pit interior), сток КОНЦЕНТРИРУЕТСЯ (макс A ≫ среднего).
+// Depression: bowl (center deeper) — priority-flood BREACHES it to boundary (everything drains, reached everywhere),
+// bowl bottom marked sink (breach-pit interior), flow CONCENTRATES (max A >> average).
 LL_TEST(flow_accum_breaches_depression)
 {
   const Mesh mesh = gridMesh(bowlDepth);
@@ -129,12 +129,12 @@ LL_TEST(flow_accum_breaches_depression)
     sinks += fa.sink[i] ? 1 : 0;
   }
   const double mean = sum / static_cast<double>(fa.area.size());
-  std::fprintf(stderr, "  чаша: макс A=%.0f средн=%.0f sink(breach-pit)=%d\n", mx, mean, sinks);
-  CHECK(mx > 5.0 * mean); // сток собрался по breach-каналу чаши
-  CHECK(sinks >= 1);      // дно чаши помечено как замкнутая депрессия
+  std::fprintf(stderr, "  bowl: max_A=%.0f mean=%.0f sinks(breach-pit)=%d\n", mx, mean, sinks);
+  CHECK(mx > 5.0 * mean); // flow concentrated along breach channel of bowl
+  CHECK(sinks >= 1);      // bowl bottom marked as closed depression
 }
 
-// Детерминизм: два прогона → байт-идентичные A/sca/sink (ready-набор и PQ-ties по face-index).
+// Determinism: two runs → byte-identical A/sca/sink (ready-set and PQ-ties by face-index).
 LL_TEST(flow_accum_is_deterministic)
 {
   const Mesh mesh = gridMesh(planeDepth);

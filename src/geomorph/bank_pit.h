@@ -11,10 +11,10 @@
 namespace leadline
 {
 
-// Кандидат банки/ямы по «плоской грани»: 3 вершины РАВНОГО уровня (один контур) → через грань изобата
-// не идёт = ложное плато (Ware 1998 + правило замкнутого контура, Wood 1996). Знак — по окружению:
-// isBank=окружение ГЛУБЖЕ уровня (плато — локальная мель/банка); иначе — яма. amp — грубая амплитуда
-// |средняя глубина окружения − уровень| (точная — из соундингов внутри петли, следующий шаг 042 C/D).
+// Bank/pit candidate by "flat face": 3 vertices of EQUAL level (one contour) → isobath doesn't cross it
+// = false plateau (Ware 1998 + closed loop rule, Wood 1996). Sign by environment:
+// isBank=environment DEEPER than level (plateau — local shoal/bank); else — pit. amp — rough amplitude
+// |mean depth of environment − level| (precise — from soundings inside loop, next step 042 C/D).
 struct FlatFeature
 {
   int face = -1;
@@ -23,14 +23,14 @@ struct FlatFeature
   double amp = 0.0;
 };
 
-// Найти плоские грани и классифицировать банка/яма по средней глубине соседних апексов (детерминирован,
-// обход по индексам граней). Через стену/constrained окружение не учитываем (барьер). z сравниваются
-// ТОЧНО (целочисленная сетка/уровни контуров), не epsilon.
+// Find flat faces and classify bank/pit by mean depth of neighbor apexes (deterministic,
+// iterate by face indices). Wall/constrained environment not counted (barrier). z compared
+// EXACTLY (integer grid/contour levels), not epsilon.
 [[nodiscard]] std::vector<FlatFeature> detectFlatFeatures(const TinField &tin, const Dcel &dcel);
 
-// Цель подъёма банки/ямы (042 C/D, shoal-bias): плоская грань + уровень контура + ЦЕЛЕВАЯ глубина из
-// РЕАЛЬНОГО соундинга рядом (мелчайший для банки / глубочайший для ямы). Если соундинга нет — фичу НЕ
-// включаем (не выдумываем — IHO S-44 / leadline). amp — |target − level|.
+// Bank/pit lift target (042 C/D, shoal-bias): flat face + contour level + TARGET depth from
+// REAL sounding nearby (shallowest for bank / deepest for pit). If no sounding — feature NOT
+// included (don't invent — IHO S-44 / leadline). amp — |target − level|.
 struct BankLift
 {
   int face = -1;
@@ -39,40 +39,40 @@ struct BankLift
   bool isBank = false;
 };
 
-// Детект банок/ям + цель подъёма из ВИДИМОГО соундинга (отрезок центроид→соундинг не пересекает ни одного
-// контурного ребра ⇒ одна монотонная полоса, 059 B4). Среди локальных видимых соундингов цель — SHOAL-BIAS
-// экстремум: банка → САМЫЙ МЕЛКИЙ, яма → САМЫЙ ГЛУБОКИЙ (не ближайший, не средний — безопасную мель срезать
-// нельзя: Calder & Mayer 2003 / IHO S-44). Видимость — точными предикатами (orient2d). Детерминирован.
+// Bank/pit detection + lift target from VISIBLE sounding (segment centroid→sounding doesn't cross any
+// contour edge ⇒ one monotone strip, 059 B4). Among local visible soundings, target — SHOAL-BIAS
+// extremum: bank → SHALLOWEST, pit → DEEPEST (not nearest, not mean — can't cut safe shoal:
+// Calder & Mayer 2003 / IHO S-44). Visibility — by exact predicates (orient2d). Deterministic.
 [[nodiscard]] std::vector<BankLift> detectBankLifts(const TinField &tin, const Dcel &dcel, const SparseChart &chart);
 
-// «Разумные» вершины изобаты банки/ямы (042 C/D, evidence-anchored): вершины контура УРОВНЯ level,
-// ВИДИМЫЕ из плоской грани face (B4 — одна монотонная полоса). Дуга частично-огибающей изобаты вокруг
-// банки — вход для формы купола (061). Дедуплицировано, детерминирован.
+// "Sensible" vertices of bank/pit isobath (042 C/D, evidence-anchored): contour vertices of LEVEL level,
+// VISIBLE from flat face (B4 — one monotone strip). Arc of partially-wrapping isobath around
+// bank — input to dome shape (061). Deduplicated, deterministic.
 [[nodiscard]] std::vector<Point> bankFootprint(const TinField &tin, const SparseChart &chart, int face, double level);
 
-// Глубина с куполом банки/ямы в точке q грани lift.face: baseline(P1) + (target−baseline)·27·u·v·w
-// (пик в центроиде = target, 0 на рёбрах → углы/рёбра точны, bracket к [target,level] держится).
+// Depth with bank/pit dome at point q of face lift.face: baseline(P1) + (target−baseline)·27·u·v·w
+// (peak at centroid = target, 0 at edges → corners/edges exact, bracket to [target,level] holds).
 [[nodiscard]] double bankDomeAt(const TinField &tin, const BankLift &lift, Point q);
 
-// Купол банки над ОБЛАСТЬЮ замкнутой изобаты (061, region-lift): СВЯЗНЫЙ профиль над всем регионом внутри
-// петли, а не точечный per-грань пузырь bankDomeAt. amp — амплитуда shoal-bias (level−target для банки,
-// >0); target = level − amp (мель). Центр купола — центроид кольца. Профиль радиальный: нормируем луч
-// центр→q на расстояние центр→граница вдоль того же луча, t∈[0,1]; высота = amp·(1−t²)² (плоская
-// вершина, гладко к 0 на контуре, нулевая производная на t=0 и t=1 → нет складок, 057/055).
+// Dome of bank over REGION of closed isobath (061, region-lift): CONNECTED profile over whole region inside
+// loop, not point-wise per-face bubble bankDomeAt. amp — shoal-bias amplitude (level−target for bank,
+// >0); target = level − amp (shoal). Dome center — ring centroid. Profile radial: normalize ray
+// center→q to distance center→boundary along same ray, t∈[0,1]; height = amp·(1−t²)² (flat
+// peak, smooth to 0 at contour, zero derivative at t=0 and t=1 → no folds, 057/055).
 struct RegionDome
 {
   Point center{0, 0};
   double level = 0.0;
-  double amp = 0.0; // >0; пик мельче уровня на amp
+  double amp = 0.0; // >0; peak shallower than level by amp
 };
 
-// Собрать region-купол для петли loop с амплитудой amp (shoal-bias из 042: level−target, >0). center —
-// целочисленный центроид кольца. Детерминирован.
+// Build region dome for loop with amplitude amp (shoal-bias from 042: level−target, >0). center —
+// integer centroid of ring. Deterministic.
 [[nodiscard]] RegionDome buildRegionDome(const ContourLoop &loop, double amp);
 
-// Глубина в q под region-куполом: level − amp·(1−t²)², где t — нормированное радиальное расстояние от
-// центра к границе петли через q. q ВНЕ петли или amp≤0 → level (плоско, не трогаем). На границе t=1 →
-// level точно (bracket держится). q==center → пик level−amp. Видимость кольца и т.п. — фильтры выше.
+// Depth at q under region dome: level − amp·(1−t²)², where t — normalized radial distance from
+// center to loop boundary through q. q OUTSIDE loop or amp≤0 → level (flat, untouched). At boundary t=1 →
+// level exact (bracket holds). q==center → peak level−amp. Loop visibility, etc. — filters above.
 [[nodiscard]] double regionDomeAt(const RegionDome &dome, const std::vector<Point> &ring, Point q);
 
 } // namespace leadline

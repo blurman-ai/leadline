@@ -1,41 +1,41 @@
-# 036 — Оверлей публичных AIS-треков (green/amber/red) поверх raw chart
+# 036 — Overlay of public AIS tracks (green/amber/red) over raw chart
 
-- Стадия: 5
-- Модуль: ROUTING
-- Сложность: medium
-- Зависит от: 035
-- Блокирует: 037
+- Stage: 5
+- Module: ROUTING
+- Complexity: medium
+- Depends on: 035
+- Blocks: 037
 
-## Цель
-Опционально наложить реальные AIS-треки судов на raw-чарт и фарватер Стадии 5, чтобы наглядно показать: суда регулярно проходят там, где исходный чарт по DEPARE говорит «нельзя» (мелко), — это и есть мотивация для advisory-реконструкции глубин между изобатами. Цветовая семантика green/amber/red кодирует согласованность реального судоходства с raw-ограничением чарта.
+## Goal
+Optionally overlay real vessel AIS tracks on raw-chart and fairway of Stage 5, to clearly show: ships regularly pass where original chart by DEPARE says "impossible" (shallow), — this is motivation for advisory depth-reconstruction between isobaths. Color semantics green/amber/red encode consistency of real shipping with raw chart limitation.
 
-## Что сделать
-- **C++ — препроцессинг AIS (логика, детерминированно), новый модуль `src/routing/ais_overlay.{h,cpp}`:**
-  - Структура-носитель `struct AisPoint { double lon; double lat; std::int64_t mmsi; std::int64_t epochSec; float sogKnots; float cogDeg; };` (passive data carrier, поля без подчёркивания).
-  - `loadAisCsv(path) -> std::vector<AisPoint>` — чтение фикстуры/кропа CSV из data/ (схема Marine Cadastre: MMSI, BaseDateTime, LAT, LON, SOG, COG, …); парсинг времени в epoch — детерминированно, без wall-clock.
-  - Фильтрация шума (это preprocessing, НЕ геометрическое ядро): дубли MMSI+timestamp, скачки координат, стоянки SOG≈0, разрывы треков по разрыву во времени → группировка точек в треки по MMSI с разбиением по time-gap. Параметры фильтра — `constexpr`, задокументировать.
-  - **Классификация green/amber/red** функцией `classifySegment(...) -> TrackClass` (enum class TrackClass : std::uint8_t { Green, Amber, Red }): семантика «согласуется ли проход с raw-ограничением чарта». Точную пороговую логику (например: сегмент целиком над DEPARE-достаточной глубиной = green; пересекает «мелкую» по raw-чарту зону, но судно идёт малым ходом = amber; пересекает запретную по raw глубину на ходу = red) **зафиксировать в задаче перед кодом и согласовать** — это product-решение, не метод из досье. Тест чарта на принадлежность точки зоне — через уже существующий DCEL/locate-грань (point location по TIN), а не растром.
-  - Экспорт классифицированных треков в стабильный формат (CSV/JSON с детерминированным порядком: сортировка по mmsi, затем epochSec) для Python-плоттинга. **Python геометрию/классификацию не считает — только рисует уже посчитанное.**
-- **Python — только плоттинг:** расширить gate-рендер Стадии 5 (`tools/`), читать экспортированный CSV/JSON и отрисовать полилинии треков цветами green/amber/red поверх raw-чарта + фарватера. Никаких вычислений геометрии в Python.
-- **Данные:** bulk AIS — в `data/` (gitignored), тянуть по прямому детерминированному URL (NOAA bulk по дате) + sha256 в манифесте `docs/DATA_SOURCES.md`; интерактивные download-апплеты в скрипт не зашивать. Маленький **кроп-фикстура** в `tests/fixtures/ais/` (несколько MMSI, десятки точек, один регион). Регион — тот же, что у заглавной фигуры (Marine Cadastre AIS для US-региона; не смешивать с EMODnet/европейской географией).
-- **Если шаг окажется большим** (парсер + фильтр + классификатор + экспорт + рендер) — резать на под-задачи: (a) загрузка+фильтр+фикстура, (b) классификация по DCEL-locate + экспорт, (c) Python-оверлей в гейте. Лимиты на коммит малые (≤~50 строк, ≤2 файла).
+## What to do
+- **C++ — AIS preprocessing (logic, deterministic), new module `src/routing/ais_overlay.{h,cpp}`:**
+  - Carrier structure `struct AisPoint { double lon; double lat; std::int64_t mmsi; std::int64_t epochSec; float sogKnots; float cogDeg; };` (passive data carrier, fields without underscore).
+  - `loadAisCsv(path) -> std::vector<AisPoint>` — read fixture/crop CSV from data/ (Marine Cadastre schema: MMSI, BaseDateTime, LAT, LON, SOG, COG, …); parse time to epoch — deterministic, no wall-clock.
+  - Noise filtering (this is preprocessing, NOT geometric core): MMSI+timestamp duplicates, coordinate jumps, SOG≈0 stalls, track breaks by time-gap → group points into tracks by MMSI with time-gap splits. Filter parameters — `constexpr`, document.
+  - **Green/amber/red classification** via `classifySegment(...) -> TrackClass` (enum class TrackClass : std::uint8_t { Green, Amber, Red }): semantics "does passage match raw chart limitation". Exact threshold logic (e.g.: segment wholly over DEPARE-sufficient depth = green; crosses "shallow" raw-chart zone but vessel low speed = amber; crosses raw-forbidden depth at speed = red) **fix in task before code and agree** — this is product decision, not method from docs. Chart test for point-in-zone — via existing DCEL/locate-face (point location by TIN), not raster.
+  - Export classified tracks to stable format (CSV/JSON with deterministic order: sort by mmsi, then epochSec) for Python-plotting. **Python doesn't compute geometry/classification — only draws already-computed.**
+- **Python — plotting only:** extend Stage-5 gate-render (`tools/`), read exported CSV/JSON and draw track polylines in green/amber/red over raw-chart + fairway. No geometry computation in Python.
+- **Data:** bulk AIS — in `data/` (gitignored), pull via deterministic URL (NOAA bulk by date) + sha256 in manifest `docs/DATA_SOURCES.md`; don't embed interactive download applets in script. Small **crop-fixture** in `tests/fixtures/ais/` (few MMSI, dozens of points, one region). Region — same as headline figure (Marine Cadastre AIS for US-region; don't mix with EMODnet/European geography).
+- **If step large** (parser + filter + classifier + export + render) — cut to sub-tasks: (a) load+filter+fixture, (b) classification by DCEL-locate + export, (c) Python-overlay in gate. Commit limits small (≤~50 lines, ≤2 files).
 
 ## Acceptance (DoD)
-- **Вклад в гейт Стадии 5:** на gate-картинке поверх raw-чарта и фарватера видны реальные AIS-треки, окрашенные green/amber/red; визуально читается хотя бы один red/amber-проход через «запретную по raw» зону — это и есть демонстрируемый тезис задачи.
-- **Инвариант-тест** (`tests/ais_overlay_test.cpp`, `LL_TEST`):
-  - детерминизм — один и тот же CSV-вход даёт байт-идентичный экспорт (порядок mmsi→epochSec стабилен);
-  - классификация — на committed-фикстуре с заранее размеченными ожиданиями каждый сегмент получает ожидаемый класс (вход→ожидаемый выход для 2–3 конкретных сегментов, включая хотя бы один red);
-  - принадлежность зоне определяется через DCEL point-location (тот же exact-predicate locate), не через растр.
-- (правило проекта: стадия не существует без гейт-картинки И инвариант-теста — данная задача даёт вклад в гейт Стадии 5 + собственный инвариант-тест.)
+- **Contribution to Stage 5 gate:** on gate-picture over raw-chart and fairway, real AIS tracks visible colored green/amber/red; visually readable at least one red/amber-passage through "raw-forbidden" zone — this is demonstrable thesis of task.
+- **Invariant-test** (`tests/ais_overlay_test.cpp`, `LL_TEST`):
+  - determinism — same CSV-input gives byte-identical export (mmsi→epochSec order stable);
+  - classification — on committed-fixture with pre-marked expectations, each segment gets expected class (input→expected output for 2–3 specific segments, including at least one red);
+  - zone membership determined via DCEL point-location (same exact-predicate locate), not raster.
+- (project rule: stage doesn't exist without gate-picture AND invariant-test — this task gives contribution to Stage 5 gate + own invariant-test.)
 
-## Публичные источники
-- **Marine Cadastre (BOEM/NOAA/USCG) — AIS Vessel Traffic.** Суточные `AIS_YYYY_MM_DD.zip` (CSV: MMSI, BaseDateTime, LAT, LON, SOG, COG, Heading, VesselType, Status, Draft, …); с 2024 — GeoParquet. coast.noaa.gov/htdata/CMSP/AISDataHandler/2024/index.html ; marinecadastre.gov/ais (verified — формат подтверждён). **Лицензия:** US Gov open data, без ограничений; метку «CC0» дословно **не** утверждать — процитировать актуальный terms-текст (см. GEOMORPHOLOGY_METHODS.md §11.2 «Уточнение»).
-- Фолбэки (если основной регион недоступен): **Danish Maritime Authority — AIS (PSI act)** web.ais.dk/aisdata (verified); **Kystverket / BarentsWatch — Access to AIS data (NLOD)** developer.barentswatch.no/docs/category/ais (verified). NLOD/PSI требуют атрибуции → зафиксировать в `THIRD_PARTY.md`.
-- См. `docs/GEOMORPHOLOGY_METHODS.md` §11.2 (источники AIS), §11.3 (регион primary — узкий фарватер East Coast / NCEI + NOAA ENC + Marine Cadastre AIS), §11.5 (clean-room по данным).
-- **needs-citation (стоп-точка, не выдумывать):** конкретная пороговая логика классификации green/amber/red — это product-решение для advisory-фигуры, а не опубликованный геоморфологический метод. Зафиксировать пороги как осознанное решение проекта в `DECISIONS.md` и согласовать с автором ДО кода; не выдавать за «стандартный» метод.
+## Public sources
+- **Marine Cadastre (BOEM/NOAA/USCG) — AIS Vessel Traffic.** Daily `AIS_YYYY_MM_DD.zip` (CSV: MMSI, BaseDateTime, LAT, LON, SOG, COG, Heading, VesselType, Status, Draft, …); from 2024 — GeoParquet. coast.noaa.gov/htdata/CMSP/AISDataHandler/2024/index.html ; marinecadastre.gov/ais (verified — format confirmed). **License:** US Gov open data, no restrictions; "CC0" mark NOT verbatim claimed — cite current terms-text (see GEOMORPHOLOGY_METHODS.md §11.2 "Clarification").
+- Fallbacks (if main region unavailable): **Danish Maritime Authority — AIS (PSI act)** web.ais.dk/aisdata (verified); **Kystverket / BarentsWatch — Access to AIS data (NLOD)** developer.barentswatch.no/docs/category/ais (verified). NLOD/PSI require attribution → fix in `THIRD_PARTY.md`.
+- See `docs/GEOMORPHOLOGY_METHODS.md` §11.2 (AIS sources), §11.3 (primary region — narrow fairway East Coast / NCEI + NOAA ENC + Marine Cadastre AIS), §11.5 (clean-room on data).
+- **needs-citation (stop-point, don't make up):** specific green/amber/red classification threshold logic — this is product decision for advisory-figure, not published geomorphology method. Fix thresholds as conscious project decision in `DECISIONS.md` and agree with author BEFORE code; don't claim as "standard" method.
 
-## Заметки clean-room
-- Метод публичный: AIS — открытые публичные данные (Marine Cadastre / DMA / BarentsWatch), форматы документированы; никакого закрытого знания. Препроцессинг (дедуп, фильтр стоянок, разбиение по time-gap) — общеизвестная гигиена AIS, не проприетарный приём; если потребуется нетривиальный шаг очистки без публичной ссылки — пометить needs-citation и остановиться.
-- TIN-only соблюдён: оверлей **ничего не вставляет в TIN** и не двигает узлы — AIS только рисуется поверх. Принадлежность точки зоне чарта определяется через существующий DCEL point-location с точными предикатами, **не через растр**. Новые вершины в геометрию не добавляются вовсе (это чистый visual overlay), так что инвариант «новые вершины только внутри грани / на ограниченном ребре» не затрагивается.
-- Advisory-framing: подпись на гейте обязана прямо сказать, что AIS показывает фактическое судоходство и мотивирует advisory-реконструкцию, но НЕ является источником авторитетных глубин.
-- Детерминизм: парсинг времени без wall-clock, экспорт со стабильной сортировкой (mmsi→epochSec); один вход → байт-идентичный выход. Логика классификации/фильтра — в C++; Python только рисует.
+## Clean-room notes
+- Method public: AIS — open public data (Marine Cadastre / DMA / BarentsWatch), formats documented; no closed knowledge. Preprocessing (dedup, stall-filtering, time-gap splitting) — well-known AIS hygiene, not proprietary technique; if nontrivial cleanup step needed without public reference — mark needs-citation and stop.
+- TIN-only held: overlay **inserts nothing in TIN** and doesn't move nodes — AIS only drawn over. Point-in-zone membership determined via existing DCEL point-location with exact predicates, **not via raster**. No new vertices added to geometry at all (pure visual overlay), so invariant "new vertices only inside faces / on constrained edges" not affected.
+- Advisory-framing: caption on gate must directly state AIS shows actual shipping and motivates advisory-reconstruction, but is NOT source of authoritative depths.
+- Determinism: time parsing without wall-clock, export with stable sorting (mmsi→epochSec); one input → byte-identical output. Classification/filter logic — in C++; Python only draws.

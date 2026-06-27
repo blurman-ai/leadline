@@ -1,61 +1,61 @@
-# 078 — Инкрементальная локальная вставка точки в CDT (перф рефайнмента)
+# 078 — Incremental local point insertion into CDT (refinement perf)
 
-## Проблема
-После 076 один build CDT быстрый (~1.3с на 24k), но рефайнмент щепок (072/077) делает **N полных
-перестроек** (`delaunayConstrained` с нуля каждый проход) → insert-demo 12 проходов ~38с. Каждая
-вставленная точка меняет только ЛОКАЛЬНУЮ каверну — перестраивать всё не нужно.
+## Problem
+After 076, a single CDT build is fast (~1.3s on 24k), but sliver refinement (072/077) performs **N full
+rebuilds** (`delaunayConstrained` from scratch each pass) → insert-demo 12 passes ~38s. Each inserted
+point changes only a LOCAL cavity — no need to rebuild everything.
 
-## Цель
-Выставить примитив **`insertPointInto(...)`**: вставка ОДНОЙ точки в СУЩЕСТВУЮЩУЮ триангуляцию
-локально — каверна Bowyer–Watson вокруг точки через смежность (структура из 076), без полного
-rebuild. Рефайнмент тогда вставляет инкрементально (О(локально) на точку).
+## Goal
+Expose primitive **`insertPointInto(...)`**: insert ONE point into an EXISTING triangulation locally —
+Bowyer–Watson cavity around the point via adjacency (structure from 076), without full rebuild.
+Refinement then inserts incrementally (O(locally) per point).
 
-## Ограничения
-- Точные целые предикаты (CLAUDE.md §3) — не трогать.
-- **Выход = как если бы перестроили с нуля** (Делоне уникальна): множество треугольников совпадает.
-- Констрейнд-рёбра сохраняются (ре-легализация уважает ограничения; точка строго внутри грани/на
-  свободном ребре — пересечения констрейнтов не вводим, v1).
-- Детерминизм: тот же вход → идентичный выход.
+## Constraints
+- Exact integer predicates (CLAUDE.md §3) — do not touch.
+- **Output = as if rebuilt from scratch** (Delaunay is unique): set of triangles matches.
+- Constrained edges are preserved (re-legalization respects constraints; point strictly inside face/on
+  free edge — no constraint intersections introduced, v1).
+- Determinism: same input → identical output.
 
-## Проверки/гейты
-- [x] Вставить K точек инкрементально == построить с нуля (set-identical) на фикстуре И реальном чарте.
-- [x] Все `ctest` зелёные; детерминизм; lizard/format чисто.
-- [x] Перф: примитив локальный (О(локально) на точку), опирается на смежность 076 без rebuild.
+## Checks/gates
+- [x] Insert K points incrementally == build from scratch (set-identical) on fixture AND real chart.
+- [x] All `ctest` green; determinism; lizard/format clean.
+- [x] Perf: primitive is local (O(locally) per point), relies on adjacency from 076 without rebuild.
 
 ---
 
-## ГОТОВО (commit 64ee58e). Как это работает
+## DONE (commit 64ee58e). How it works
 
-`IncrementalDelaunay` в `src/cdt.cpp` (строки ~691–759): долгоживущая сетка = тот же `Builder` 076
-(смежность + walk + BFS-каверна), но **super-triangle и `vertTri_` переживают вставки**.
+`IncrementalDelaunay` in `src/cdt.cpp` (lines ~691–759): long-lived mesh = same `Builder` from 076
+(adjacency + walk + BFS-cavity), but **super-triangle and `vertTri_` survive insertions**.
 
-- `Impl` держит общий буфер вершин `verts_` (seed + super-троица); `Builder.v` — ссылка на него
-  (identity вектора стабильна при `push_back`).
-- `insertVertex(p)` — дописывает точку в буфер и зовёт `b_.insert(ip)`: **локальная** каверна вокруг
-  точки, без полного `delaunayConstrained` с нуля.
-- `snapshot()` — живые треугольники без super-вершин, индексы вершин ремапятся (`remap`: super-троица
-  вырезается, реальные сдвигаются на −3) → выход как у `delaunay()`.
+- `Impl` holds shared vertex buffer `verts_` (seed + super-triangle); `Builder.v` is a reference to it
+  (vector identity is stable on `push_back`).
+- `insertVertex(p)` appends point to buffer and calls `b_.insert(ip)`: **local** cavity around point,
+  without full `delaunayConstrained` from scratch.
+- `snapshot()` — live triangles without super-vertices, vertex indices are remapped (`remap`: super-triangle
+  is cut, real ones shift by −3) → output matches `delaunay()`.
 
-### Чем управляется / границы (v1)
-Точка строго внутри грани/на свободном ребре — пересечения констрейнтов не вводим. Точные целые
-предикаты не трогаются. Детерминизм: тот же вход → идентичный выход.
+### What it is controlled by / bounds (v1)
+Point strictly inside face/on free edge — no constraint intersections introduced. Exact integer predicates
+are not touched. Determinism: same input → identical output.
 
-### Как диагностировать / тесты-гейты (`tests/cdt_test.cpp`, зелёные)
-- `incremental_set_identical_to_scratch_general` — инкрементально == с нуля (множество треуг. совпадает).
-- `incremental_snapshot_is_delaunay` — снимок валиден по Делоне.
-- `incremental_is_deterministic` — байт-в-байт между прогонами.
-- `incremental_set_identical_on_real_enc_subset` — set-identical на узлах реального ENC US5NY1CM-субсета.
+### How to diagnose / test-gates (`tests/cdt_test.cpp`, green)
+- `incremental_set_identical_to_scratch_general` — incremental == from scratch (set of triangles matches).
+- `incremental_snapshot_is_delaunay` — snapshot is valid by Delaunay.
+- `incremental_is_deterministic` — byte-for-byte across runs.
+- `incremental_set_identical_on_real_enc_subset` — set-identical on nodes of real ENC US5NY1CM subset.
 
-### Связи
-Опирается на 076 (смежность/walk). Разблокирует инкрементальный путь рефайнмента (072/077) — там, где
-он будет звать `insertVertex` вместо полного rebuild.
+### Dependencies
+Relies on 076 (adjacency/walk). Unblocks incremental refinement path (072/077) — where it will call
+`insertVertex` instead of full rebuild.
 
-## Зависимости / связи
-- **076** (смежность + walk) — DONE, даёт структуру для локальной каверны.
-- Разблокирует перф в **077** (шаг 2) и инкрементальный `refineSliverFansIter` (072).
+## Dependencies / connections
+- **076** (adjacency + walk) — DONE, provides structure for local cavity.
+- Unblocks perf in **077** (step 2) and incremental `refineSliverFansIter` (072).
 
-## Источник
-Bowyer 1981 / Watson 1981 (инкрементальная Делоне); Shewchuk *Triangle* (incremental insertion).
+## Source
+Bowyer 1981 / Watson 1981 (incremental Delaunay); Shewchuk *Triangle* (incremental insertion).
 
-## Файлы (изолированно)
-`src/cdt.{h,cpp}` (+ соответствующий тест). НЕ трогать geomorph/main/viewer.
+## Files (isolated)
+`src/cdt.{h,cpp}` (+ corresponding test). Do NOT touch geomorph/main/viewer.

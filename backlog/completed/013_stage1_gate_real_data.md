@@ -1,47 +1,47 @@
-# 013 — M2: гейт Стадии 1 на РЕАЛЬНЫХ публичных данных
+# 013 — M2: Stage 1 gate on REAL public data
 
-- Стадия: 1 (real-data gate)
-- Модуль: GATES (+ VALIDATE, TESTS)
-- Сложность: medium
-- Зависит от: 010 (M1), 011, 012
-- Блокирует: старт Стадии 2 на реальных данных
+- Stage: 1 (real-data gate)
+- Module: GATES (+ VALIDATE, TESTS)
+- Complexity: medium
+- Depends on: 010 (M1), 011, 012
+- Blocks: Stage 2 start on real data
 
-## Цель
+## Goal
 
-Повторить гейт Стадии 1 на **реальном** публичном входе: разреженный чарт (из EMODnet DTM
-и/или NOAA ENC) поверх хиллшейда реальной батиметрии. Это вторая видимая цель — первый
-результат проекта на настоящих морских данных, а не на синтетике.
+Repeat Stage 1 gate on **real** public input: sparse chart (from EMODnet DTM and/or NOAA
+ENC) over hillshade of real bathymetry. This is the second visible goal — first project
+result on real seabed data, not synthetic.
 
-## Что сделать
+## What to do
 
-- Прогнать Стадию 1 на реальном источнике: 011 (EMODnet truth) + 012 (реальные DEPARE/
-  контуры/соундинги) → render (009).
-- Сохранить `gates/stage1_real_sparse_over_truth.png`.
-- Инвариант-тест на реальных данных: оригиналы (соундинги, вершины контуров) воспроизводятся
-  точно, на целочисленной сетке, immutable.
-- Запись в TIMELOG (время + итерации). Перенести в `completed/` с DoD-секциями.
+- Run Stage 1 on real source: 011 (EMODnet truth) + 012 (real DEPARE/contours/soundings)
+  → render (009).
+- Save `gates/stage1_real_sparse_over_truth.png`.
+- Invariant test on real data: originals (soundings, contour vertices) reproduced exactly,
+  on integer grid, immutable.
+- Record in TIMELOG (time + iterations). Move to `completed/` with DoD sections.
 
 ## Acceptance (DoD)
 
-- `gates/stage1_real_sparse_over_truth.png` существует; читаются реальные контуры, соундинги,
-  область с диапазоном ~10–20 и (если есть) стена поверх хиллшейда реальной батиметрии.
-- Инвариант-тест зелёный на реальных данных (0 отклонений на оригиналах).
-- Перед показом автору — §«Самопроверка выводов» (CLAUDE.md): не артефакт ли проекции/единиц,
-  правдоподобен ли рельеф, что выглядело бы так же при сломанном чтении S-57/DTM.
-- Если данные качаются только на машине автора — гейт собирается там; в репо инструкция + код.
+- `gates/stage1_real_sparse_over_truth.png` exists; real contours, soundings, area with
+  range ~10–20, and (if present) wall visible over real bathymetry hillshade.
+- Invariant test green on real data (0 deviation on originals).
+- Before showing author — "Self-verification" (CLAUDE.md): not a projection/unit artifact?
+  Is topography plausible? What would look the same with broken S-57/DTM read?
+- If data downloads only on author's machine — gate builds there; repo has instructions + code.
 
-## Публичные источники
+## Public sources
 
-EMODnet/GEBCO, NOAA ENC, S-57 — BRIEF §4. Инварианты — BRIEF §7.
+EMODnet/GEBCO, NOAA ENC, S-57 — BRIEF §4. Invariants — BRIEF §7.
 
-## Заметки clean-room
+## Clean-room notes
 
-Только публичные данные; сравнение по результату, не по методу.
+Public data only; judgment by result, not by method.
 
 ---
 
-## Результат (выполнено 2026-06-19) — M2 ДОСТИГНУТ
-- **Реализовано:** гейт на реальных данных `gates/stage1_real_sparse_over_truth.png` (EMODnet, Норвежский трог): `ingest_dtm.py` → `leadline stage1-grid` → `render_stage1.py`.
-- **Как работает:** реальный DTM (83–305 м) → конвертер → ТОТ ЖЕ C++ пайплайн (контуры/соундинги/DEPARE), уровни/DEPARE подобраны по реальному диапазону; рендер кладёт извлечённый разреженный вход поверх хиллшейда реальной батиметрии.
-- **Проверено:** инвариант `real_emodnet_grid_runs_pipeline_and_roundtrips` (round-trip оригиналов точно на реальном поле) + `real_enc_s57_chart_reads_and_roundtrips` (012). 25 тестов зелёные. Eyeball: трог и склон читаются под извлечёнными изобатами.
-- **Вторая видимая цель достигнута:** проект работает на настоящей публичной батиметрии и на реальных ENC-объектах тем же кодом, что и на синтетике.
+## Result (completed 2026-06-19) — M2 ACHIEVED
+- **Implemented:** gate on real data `gates/stage1_real_sparse_over_truth.png` (EMODnet, Norwegian Trench): `ingest_dtm.py` → `leadline stage1-grid` → `render_stage1.py`.
+- **How it works:** real DTM (83–305 m) → converter → SAME C++ pipeline (contours/soundings/DEPARE), levels/DEPARE chosen by real range; render puts extracted sparse input over real bathymetry hillshade.
+- **Verified:** invariant `real_emodnet_grid_runs_pipeline_and_roundtrips` (round-trip originals exact on real field) + `real_enc_s57_chart_reads_and_roundtrips` (012). 25 tests green. Eyeball: trench and slope visible under extracted isobaths.
+- **Second visible goal achieved:** project works on real public bathymetry and real ENC objects with same code as synthetic.

@@ -1,13 +1,13 @@
 <!DOCTYPE html>
 <!--
-  leadline gallery viewer (106) — ОТДЕЛЬНАЯ страница, НЕ трогает viewer.html (052).
-  Читает window.LEADLINE_MANIFEST (manifest.js) -> пикер карт; по выбору догружает gallery/<cell>.js
-  (window.LEADLINE_GALLERY["<cell>"]) и рисует ту же probe-сцену, что viewer.js: источник + TIN +
-  классификатор (supported/uncertain). Плюс интерактивный вертикальный разрез по двум кликам.
-  Геометрию НЕ считает — глубина разреза = барицентрика по наив-дисплей-мешу (= C++ sampleDepth).
-  ВНИМАНИЕ: advisory reconstruction, NOT navigational depth. Открывать через http (см. scripts/gallery.sh).
+  leadline gallery viewer (106) — SEPARATE page, does NOT touch viewer.html (052).
+  Reads window.LEADLINE_MANIFEST (manifest.js) -> chart picker; on selection lazy-loads gallery/<cell>.js
+  (window.LEADLINE_GALLERY["<cell>"]) and draws the same probe-scene as viewer.js: source + TIN +
+  classifier (supported/uncertain). Plus interactive vertical profile by two clicks.
+  Does NOT compute geometry — profile depth = barycentric over naive display mesh (= C++ sampleDepth).
+  WARNING: advisory reconstruction, NOT navigational depth. Open via http (see scripts/gallery.sh).
 -->
-<html lang="ru">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <title>leadline gallery</title>
@@ -46,7 +46,7 @@
   <script type="module">
     if (!window.LEADLINE_MANIFEST) {
       document.body.innerHTML =
-        '<div class="err">Нет manifest.js. Запусти: scripts/gallery.sh (или leadline gallery-export).</div>';
+        '<div class="err">No manifest.js. Run: scripts/gallery.sh (or leadline gallery-export).</div>';
     }
   </script>
 </body>

@@ -1,56 +1,56 @@
-# 019 — Инварианты Стадии 2 (тесты)
+# 019 — Stage 2 invariants (tests)
 
-- Стадия: 2
-- Модуль: TESTS
-- Сложность: medium
-- Зависит от: 015, 016, 017
-- Блокирует: —
+- Stage: 2
+- Module: TESTS
+- Complexity: medium
+- Depends on: 015, 016, 017
+- Blocks: —
 
-## Цель
+## Goal
 
-Зафиксировать инварианты Стадии 2 как тесты (BRIEF §7) — «стадия не существует без гейта
-И без инвариант-теста» (CLAUDE.md). Утверждаем свойства, а не «код запустился».
+Fix Stage 2 invariants as tests (BRIEF §7) — "stage does not exist without gate AND
+without invariant test" (CLAUDE.md). Assert properties, not "code ran".
 
-## Что сделать
+## What to do
 
-- **Constraint-preservation:** каждый заданный отрезок (контур/стена) присутствует как
-  объединение рёбер выходного TIN. Счётчик нарушений — цель 0.
-- **Consistency:** каждый исходный соундинг/вершина контура воспроизведён точно
-  (zero deviation координат).
-- **Delaunay-away-from-constraints:** на не-constrained рёбрах нет точки строго внутри
-  окружности (как в `delaunay_*` тестах, но с исключением constrained-рёбер).
-- **Wall-no-leak (DCEL):** соседняя грань за `wall`-ребром недоступна обходом.
-- **Crossing-constraints guard:** вход с пересекающимися ограничениями → детект/репорт,
-  без построенной точки (не молчаливое снапанье).
+- **Constraint-preservation:** each given segment (contour/wall) appears as union of
+  output TIN edges. Violation count — goal 0.
+- **Consistency:** each original sounding/contour vertex reproduced exactly (zero
+  coordinate deviation).
+- **Delaunay-away-from-constraints:** on non-constrained edges no point strictly inside
+  circumcircle (like `delaunay_*` tests but excluding constrained edges).
+- **Wall-no-leak (DCEL):** neighbor face beyond `wall` edge inaccessible by traversal.
+- **Crossing-constraints guard:** input with crossing constraints → detect/report, no
+  constructed point (no silent snapping).
 
 ## Acceptance (DoD)
 
-- Все тесты в общем харнесе (`tests/*_test.cpp`, `LL_TEST`), зелёные в CI.
-- Маленькие детерминированные фикстуры (`tests/fixtures/`), не bulk-данные.
+- All tests in common harness (`tests/*_test.cpp`, `LL_TEST`), green in CI.
+- Small deterministic fixtures (`tests/fixtures/`), not bulk data.
 
-## Публичные источники
+## Public sources
 
-— (тесты на собственные инварианты).
+— (tests of own invariants).
 
-## Заметки clean-room
+## Clean-room notes
 
-Инварианты выражены из BRIEF §7.
+Invariants stated from BRIEF §7.
 
 ---
 
-## Результат (выполнено 2026-06-20)
-- **Реализовано:** `tests/stage2_invariants_test.cpp` (+ инварианты в `cdt_test`/`dcel_test`).
-- **Как работает / что утверждает:**
-  - **constraint-preservation:** каждое заданное ограничение — ребро выходного TIN (на реальном
-    ENC и на рукотворном чарте; 0 нарушений).
-  - **consistency:** оригиналы воспроизведены точно — `mesh.vertices == nodes` поэлементно (ENC).
-  - **wall-no-leak:** 0 рёбер сетки строго пересекают любой wall-сегмент (точные `orient2d`),
-    плюс DCEL-барьер (каждое wall-полуребро `neighborFace==−1`).
-  - **детерминизм:** два прогона `delaunayConstrained` дают идентичный TIN.
-- **Проверено:** все в общем харнесе, зелёные; `scripts/check.sh` чист (41 тест).
-- **Чем управляется:** фикстуры — реальный `enc_us5ny1cm_sub.chart` + маленький рукотворный
-  чарт со стеной в тесте.
-- **С чем связана:** acceptance-бар Стадии 2 (BRIEF §7): «стадия не существует без гейта И
-  инвариант-теста». Гейт — [018](018_stage2_gate_render.md).
-- **Диагностика:** падение constraint-preservation → ограничение не вставлено; падение
-  wall-no-leak → утечка через стену.
+## Result (completed 2026-06-20)
+- **Implemented:** `tests/stage2_invariants_test.cpp` (+ invariants in `cdt_test`/`dcel_test`).
+- **How it works / what it asserts:**
+  - **constraint-preservation:** each given constraint is edge of output TIN (on real
+    ENC and handmade chart; 0 violations).
+  - **consistency:** originals reproduced exactly — `mesh.vertices == nodes` element-wise (ENC).
+  - **wall-no-leak:** 0 mesh edges strictly cross any wall segment (exact `orient2d`),
+    plus DCEL barrier (each wall half-edge `neighborFace==−1`).
+  - **determinism:** two runs of `delaunayConstrained` give identical TIN.
+- **Verified:** all in common harness, green; `scripts/check.sh` clean (41 tests).
+- **Controlled by:** fixtures — real `enc_us5ny1cm_sub.chart` + small handmade chart with
+  wall in test.
+- **Linked to:** acceptance bar for Stage 2 (BRIEF §7): "stage does not exist without
+  gate AND invariant test". Gate — [018](018_stage2_gate_render.md).
+- **Diagnostics:** constraint-preservation fail → constraint not inserted; wall-no-leak
+  fail → leak through wall.

@@ -17,14 +17,14 @@ namespace leadline
 namespace
 {
 
-// Третья вершина грани, не равная o и d.
+// Third vertex of face, not equal to o and d.
 int thirdVertex(const Triangle &t, int o, int d)
 {
   return (t.a != o && t.a != d) ? t.a : ((t.b != o && t.b != d) ? t.b : t.c);
 }
 
-// Средняя глубина апексов соседних граней (через НЕ-стенные/НЕ-constrained рёбра), отличных от level.
-// Возвращает {сумма, число}.
+// Mean depth of apexes of neighbor faces (via non-wall/non-constrained edges), different from level.
+// Returns {sum, count}.
 std::pair<double, int> neighborApexDepth(const TinField &tin, const Dcel &dcel, int face, double level)
 {
   const std::vector<HalfEdge> &he = dcel.halfEdges;
@@ -37,7 +37,7 @@ std::pair<double, int> neighborApexDepth(const TinField &tin, const Dcel &dcel, 
     const HalfEdge &edge = he[static_cast<std::size_t>(h)];
     if (edge.twin < 0 || edge.constrained || edge.wall)
     {
-      continue; // через стену/контур окружение не считаем
+      continue; // wall/contour environment not counted
     }
     const int nf = he[static_cast<std::size_t>(edge.twin)].face;
     const int o = edge.origin;
@@ -76,7 +76,7 @@ std::vector<FlatFeature> detectFlatFeatures(const TinField &tin, const Dcel &dce
     const std::pair<double, int> nbr = neighborApexDepth(tin, dcel, f, level);
     if (nbr.second == 0)
     {
-      continue; // окружение всё того же уровня — не классифицируем
+      continue; // environment all same level — don't classify
     }
     const double mean = nbr.first / nbr.second;
     out.push_back(FlatFeature{f, level, mean > level, mean - level > 0 ? mean - level : level - mean});
@@ -87,8 +87,8 @@ std::vector<FlatFeature> detectFlatFeatures(const TinField &tin, const Dcel &dce
 namespace
 {
 
-// Точное «правильное» пересечение отрезков p1p2 × p3p4 (касание/коллинеарность — НЕ пересечение).
-// Рёбра, инцидентные общему концу (вершине грани), дают orient2d=0 и не блокируют — это и нужно.
+// Exact "proper" segment intersection p1p2 × p3p4 (tangency/collinearity — NOT intersection).
+// Edges incident to shared endpoint (face vertex) give orient2d=0 and don't block — that's intended.
 bool segmentsCross(const Point &p1, const Point &p2, const Point &p3, const Point &p4)
 {
   const int d1 = orient2d(p3, p4, p1);
@@ -98,9 +98,9 @@ bool segmentsCross(const Point &p1, const Point &p2, const Point &p3, const Poin
   return d1 != 0 && d2 != 0 && d3 != 0 && d4 != 0 && (d1 > 0) != (d2 > 0) && (d3 > 0) != (d4 > 0);
 }
 
-// Пространственный грид: контурные сегменты и соундинги по ячейкам — O(локального) поиск вместо O(всех)
-// (банки на реальных чартах: тысячи сегментов × тысячи соундингов = зависание). Консервативная разбивка
-// (сегмент в каждую ячейку своего bbox) → результат ИДЕНТИЧЕН перебору, но кандидатов мало.
+// Spatial grid: contour segments and soundings by cell — O(local) search instead of O(all)
+// (banks on real charts: thousands of segments × thousands of soundings = hang). Conservative binning
+// (segment into each cell of its bbox) → result IDENTICAL to brute-force, but few candidates.
 struct Grid
 {
   double cell = 1.0;
@@ -110,7 +110,7 @@ struct Grid
   int ny = 1;
   std::vector<Segment> segs;
   std::vector<std::vector<int>> segBin;
-  std::vector<std::vector<int>> sndBin; // индексы в chart.soundings
+  std::vector<std::vector<int>> sndBin; // indices into chart.soundings
 };
 
 int cellOf(double v, double org, double cell, int n)
@@ -138,7 +138,7 @@ struct Bounds
   double hi[2] = {-1e18, -1e18};
 };
 
-// Собрать контурные сегменты в g.segs и габариты всех точек (сегменты + соундинги).
+// Collect contour segments into g.segs and bounds of all points (segments + soundings).
 Bounds collectSegs(const SparseChart &chart, Grid &g)
 {
   Bounds b;
@@ -165,7 +165,7 @@ Bounds collectSegs(const SparseChart &chart, Grid &g)
   return b;
 }
 
-// Габариты + размер ячейки (~extent/256) + пустые корзины. Заполнение — buildGrid.
+// Bounds + cell size (~extent/256) + empty bins. Filling — buildGrid.
 Grid initGrid(const SparseChart &chart)
 {
   Grid g;
@@ -198,8 +198,8 @@ Grid buildGrid(const SparseChart &chart)
   return g;
 }
 
-// Видимость через грид: отрезок from→to не пересекает контурных рёбер. Кандидаты — сегменты из ячеек bbox
-// отрезка (консервативно). Повторные тесты одного сегмента допустимы (корректность сохранена).
+// Visibility via grid: segment from→to doesn't cross contour edges. Candidates — segments from cells of bbox
+// of segment (conservative). Duplicate tests of one segment allowed (correctness preserved).
 bool visibleTo(const Grid &g, const Point &from, const Point &to)
 {
   const int cx0 = cellOf(static_cast<double>(std::min(from.x, to.x)), static_cast<double>(g.ox), g.cell, g.nx);
@@ -223,7 +223,7 @@ bool visibleTo(const Grid &g, const Point &from, const Point &to)
   return true;
 }
 
-// Виден ли target хотя бы из ОДНОЙ вершины грани (инцидентные контурные рёбра не блокируют — общий конец).
+// Is target visible from at least ONE face vertex (incident contour edges don't block — shared endpoint).
 bool visibleFromFace(const Grid &g, const TinField &tin, int face, const Point &target)
 {
   const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
@@ -269,8 +269,8 @@ double faceMaxEdge2(const TinField &tin, int face)
   return std::max({d2(a, b), d2(b, c), d2(c, a)});
 }
 
-// «Соундинг должен быть рядом»: в пределах kLocalRadius собственных рёбер грани (scale-relative, не
-// абсолютный порог). Без локального соундинга плоская грань — НЕ банка (042: нечего поднимать).
+// "Sounding must be nearby": within kLocalRadius of face's own edges (scale-relative, not
+// absolute threshold). Without local sounding, flat face is NOT bank (042: nothing to lift).
 constexpr double kLocalRadius = 3.0;
 
 double faceCx(const TinField &tin, int face)
@@ -290,12 +290,12 @@ double faceCy(const TinField &tin, int face)
          3.0;
 }
 
-// SHOAL-BIAS экстремальный ВИДИМЫЙ ЛОКАЛЬНЫЙ соундинг на нужной стороне: для банки — САМЫЙ МЕЛКИЙ (min
-// depth), для ямы — САМЫЙ ГЛУБОКИЙ (max depth), а НЕ ближайший — безопасную мель усреднять/срезать нельзя
-// (Calder & Mayer 2003 CUBE; IHO S-44; см. DECISIONS 2026-06-21). Локальность (cap по радиусу) и видимость
-// (одна монотонная полоса, 059 B4) остаются фильтрами «какой соундинг законно связывать»; среди прошедших
-// берём экстремум по глубине. Кандидаты — из ячеек cap-bbox (грид), видимость (дорогая) — последней.
-// Результат идентичен перебору. Нет такого соундинга → nullopt (не банка, не выдумываем).
+// SHOAL-BIAS extreme VISIBLE LOCAL sounding on right side: for bank — SHALLOWEST (min
+// depth), for pit — DEEPEST (max depth), not nearest — can't average/cut safe shoal
+// (Calder & Mayer 2003 CUBE; IHO S-44; see DECISIONS 2026-06-21). Locality (cap by radius) and visibility
+// (one monotone strip, 059 B4) remain filters "which sounding legitimately links"; among those that pass,
+// take extremum by depth. Candidates — from cells of cap-bbox (grid), visibility (expensive) — last.
+// Result identical to brute-force. No such sounding → nullopt (not bank, don't invent).
 std::optional<double> shoalVisible(const Grid &g, const SparseChart &chart, const TinField &tin, const FlatFeature &f)
 {
   const double cap = kLocalRadius * kLocalRadius * faceMaxEdge2(tin, f.face);
@@ -312,7 +312,7 @@ std::optional<double> shoalVisible(const Grid &g, const SparseChart &chart, cons
       for (const int si : g.sndBin[static_cast<std::size_t>(cyi * g.nx + cxi)])
       {
         const Sounding &s = chart.soundings[static_cast<std::size_t>(si)];
-        // support-опора кромки — не наблюдение (095); shoal-bias: банка → мельчайшую, яма → глубочайшую
+        // edge support — not observation (095); shoal-bias: bank → shallowest, pit → deepest
         const bool side = f.isBank ? (s.depth < f.level) : (s.depth > f.level);
         const bool moreExtreme = !best || (f.isBank ? (s.depth < *best) : (s.depth > *best));
         if (s.role == SoundingRole::NeatlineSupport || !side || !moreExtreme ||
@@ -343,8 +343,8 @@ std::array<double, 3> baryW(const TinField &tin, int face, Point q)
   return {det(q, b, c) / d, det(a, q, c) / d, det(a, b, q) / d};
 }
 
-// Уровень плоской грани совпадает с уровнем контура чарта? Только такая плоскость — артефакт PST (вершины
-// НА изобате, Ware 1998). Плоскость из 3 соундингов (уровень не кратен интервалу) — измеренное дно, не банка.
+// Does flat face level match a chart contour level? Only such a plane is a PST artifact (vertices
+// ON isobath, Ware 1998). Plane from 3 soundings (level not multiple of interval) — measured bottom, not bank.
 bool onContourLevel(const SparseChart &chart, double level)
 {
   for (const Contour &c : chart.contours)
@@ -367,7 +367,7 @@ std::vector<BankLift> detectBankLifts(const TinField &tin, const Dcel &dcel, con
   {
     if (!onContourLevel(chart, f.level))
     {
-      continue; // плоскость не на изобате (соундинги) → не PST-артефакт, не трогаем
+      continue; // plane not on isobath (soundings) → not PST artifact, leave untouched
     }
     const std::optional<double> tgt = shoalVisible(grid, chart, tin, f);
     if (tgt)
@@ -410,33 +410,33 @@ double bankDomeAt(const TinField &tin, const BankLift &lift, Point q)
   const double baseline = w[0] * tin.depth[static_cast<std::size_t>(t.a)] +
                           w[1] * tin.depth[static_cast<std::size_t>(t.b)] +
                           w[2] * tin.depth[static_cast<std::size_t>(t.c)];
-  const double dome = 27.0 * w[0] * w[1] * w[2]; // пик 1 в центроиде, 0 на рёбрах
+  const double dome = 27.0 * w[0] * w[1] * w[2]; // peak 1 at centroid, 0 at edges
   return baseline + (lift.target - baseline) * dome;
 }
 
 namespace
 {
 
-// Параметр s пересечения луча P(s)=center+s·dir (dir=q−center) с ребром ring[j]→ring[i], либо 0 если нет
-// валидного пересечения (s≤0 / вне ребра / параллельно). Луч·ребро через 2×2 систему.
+// Parameter s of ray P(s)=center+s·dir (dir=q−center) intersection with edge ring[j]→ring[i], or 0 if no
+// valid intersection (s≤0 / off edge / parallel). Ray·edge via 2×2 system.
 double rayEdgeParam(Point center, double dx, double dy, const Point &pj, const Point &pi)
 {
   const double ex = static_cast<double>(pi.x - pj.x);
   const double ey = static_cast<double>(pi.y - pj.y);
-  const double denom = dx * ey - dy * ex; // crossproduct луча и ребра
+  const double denom = dx * ey - dy * ex; // crossproduct of ray and edge
   if (denom == 0.0)
   {
-    return 0.0; // параллельно
+    return 0.0; // parallel
   }
   const double wx = static_cast<double>(pj.x - center.x);
   const double wy = static_cast<double>(pj.y - center.y);
-  const double s = (wx * ey - wy * ex) / denom; // параметр вдоль луча
-  const double u = (wx * dy - wy * dx) / denom; // параметр вдоль ребра [0,1]
+  const double s = (wx * ey - wy * ex) / denom; // parameter along ray
+  const double u = (wx * dy - wy * dx) / denom; // parameter along edge [0,1]
   return (s > 0.0 && u >= 0.0 && u <= 1.0) ? s : 0.0;
 }
 
-// Максимальный параметр s выхода луча center→q (dir=q−center) через границу кольца; 0 если не пересёк.
-// Нормировка: q соответствует s=1, граница — s=sMax ⇒ нормированный радиус t = 1/sMax.
+// Maximum parameter s of ray center→q (dir=q−center) exiting through ring boundary; 0 if no hit.
+// Normalization: q corresponds to s=1, boundary — s=sMax ⇒ normalized radius t = 1/sMax.
 double maxBoundaryParam(const std::vector<Point> &ring, Point center, double dx, double dy)
 {
   double best = 0.0;
@@ -468,23 +468,23 @@ double regionDomeAt(const RegionDome &dome, const std::vector<Point> &ring, Poin
 {
   if (dome.amp <= 0.0 || !pointInLoop(ring, q))
   {
-    return dome.level; // вне региона / нет подъёма — плоско, не трогаем
+    return dome.level; // outside region / no lift — flat, untouched
   }
   const double dx = static_cast<double>(q.x - dome.center.x);
   const double dy = static_cast<double>(q.y - dome.center.y);
-  double t = 0.0; // q==center → пик (t=0)
+  double t = 0.0; // q==center → peak (t=0)
   if (dx != 0.0 || dy != 0.0)
   {
     const double sMax = maxBoundaryParam(ring, dome.center, dx, dy);
     if (sMax <= 0.0)
     {
-      return dome.level; // луч не нашёл границу (вырождение) — не трогаем
+      return dome.level; // ray found no boundary (degenerate) — untouched
     }
-    t = 1.0 / sMax; // q на s=1, граница на s=sMax ⇒ нормированный радиус
+    t = 1.0 / sMax; // q at s=1, boundary at s=sMax ⇒ normalized radius
   }
   t = std::min(1.0, std::max(0.0, t));
-  const double profile = (1.0 - t * t) * (1.0 - t * t); // плоская вершина, гладко к 0 на t=1
-  return dome.level - dome.amp * profile;               // банка: мельче уровня на amp·profile
+  const double profile = (1.0 - t * t) * (1.0 - t * t); // flat peak, smooth to 0 at t=1
+  return dome.level - dome.amp * profile;               // bank: shallower than level by amp·profile
 }
 
 } // namespace leadline

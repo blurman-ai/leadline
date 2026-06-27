@@ -16,7 +16,7 @@ namespace leadline
 namespace
 {
 
-// Площадь грани f (м²): 0.5·|кросс| в double из ЦЕЛЫХ координат (точно: |coord|<2^23 ⇒ кросс<2^53).
+// Area of face f (m²): 0.5·|cross| in double from INTEGER coordinates (exact: |coord|<2^23 ⇒ cross<2^53).
 double faceArea(const TinField &tin, int f)
 {
   const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(f)];
@@ -29,7 +29,7 @@ double faceArea(const TinField &tin, int f)
   return 0.5 * std::fabs(cross);
 }
 
-// Длина полуребра he (координаты целые; для SCA b нужна относительная длина out-flow ребра).
+// Length of half-edge he (coordinates integer; for SCA b we need out-flow edge relative length).
 double edgeLength(const Dcel &dcel, int he)
 {
   const Point &a = dcel.vertices[static_cast<std::size_t>(dcel.halfEdges[static_cast<std::size_t>(he)].origin)];
@@ -37,7 +37,7 @@ double edgeLength(const Dcel &dcel, int he)
   return std::hypot(static_cast<double>(b.x - a.x), static_cast<double>(b.y - a.y));
 }
 
-// Есть ли у грани ребро-граница домена (стена/край оболочки) — такая грань может стечь за пределы (outlet).
+// Does face have a domain-boundary edge (wall/hull edge) — such face can drain outside (outlet).
 bool hasBoundaryEdge(const Dcel &dcel, int f)
 {
   for (int k = 0; k < 3; ++k)
@@ -50,7 +50,7 @@ bool hasBoundaryEdge(const Dcel &dcel, int f)
   return false;
 }
 
-// Репрезентативная глубина грани (среднее трёх вершин). Elevation = −depth (downhill = глубже = ниже).
+// Representative depth of face (average of three vertices). Elevation = −depth (downhill = deeper = lower).
 double faceDepth(const TinField &tin, int f)
 {
   const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(f)];
@@ -59,10 +59,10 @@ double faceDepth(const TinField &tin, int f)
          3.0;
 }
 
-using PqEntry = std::pair<double, int>; // (spill-elevation, face); min-heap по elevation, ties по face-index
+using PqEntry = std::pair<double, int>; // (spill-elevation, face); min-heap by elevation, ties by face-index
 using FloodPq = std::priority_queue<PqEntry, std::vector<PqEntry>, std::greater<PqEntry>>;
 
-// Засеять PQ гранями-устьями (с ребром-границей домена): они дренируют за пределы, down остаётся −1.
+// Seed PQ with outlet faces (with domain-boundary edge): they drain outside, down stays −1.
 void seedOutlets(const TinField &tin, const Dcel &dcel, FloodPq &pq, std::vector<char> &reached)
 {
   for (int f = 0; f < static_cast<int>(reached.size()); ++f)
@@ -75,10 +75,10 @@ void seedOutlets(const TinField &tin, const Dcel &dcel, FloodPq &pq, std::vector
   }
 }
 
-// Priority-Flood маршрутизация (Barnes, Lehman & Mulla 2014): затопляем грани от границы домена внутрь по
-// min-PQ spill-elevation; каждая грань дренирует в ту, ОТКУДА затоплена → гарантировано стекает к границе,
-// питы дренируют через седло (BREACH). Глубины НЕ меняем (никакого filling) — только направления. down=−1 у
-// граней-устьев (с ребром-границей). reached=0 ⇒ грань отрезана от границы (в норме не бывает).
+// Priority-Flood routing (Barnes, Lehman & Mulla 2014): flood faces from domain boundary inward by
+// min-PQ spill-elevation; each face drains to the one FROM which it was flooded → guaranteed to drain to boundary,
+// pits drain through saddle (BREACH). Depths do NOT change (no filling) — only directions. down=−1 for
+// outlet faces (with boundary edge). reached=0 ⇒ face cut off from boundary (should not happen).
 void buildFlowGraph(const TinField &tin, const Dcel &dcel, std::vector<int> &down, std::vector<double> &outLen,
                     std::vector<char> &reached)
 {
@@ -98,14 +98,14 @@ void buildFlowGraph(const TinField &tin, const Dcel &dcel, std::vector<int> &dow
         continue;
       }
       reached[static_cast<std::size_t>(n)] = 1;
-      down[static_cast<std::size_t>(n)] = c; // n стекает в c (BREACH через седло, если c мельче)
+      down[static_cast<std::size_t>(n)] = c; // n drains to c (BREACH through saddle if c shallower)
       outLen[static_cast<std::size_t>(n)] = edgeLength(dcel, he);
       pq.push({std::max(-faceDepth(tin, n), top.first), n}); // spill = max(elevation n, spill c)
     }
   }
 }
 
-// Полустепень захода каждой грани во flow-DAG (сколько граней стекают прямо в неё).
+// In-degree of each face in flow-DAG (how many faces drain directly into it).
 std::vector<int> computeIndegree(const std::vector<int> &down)
 {
   std::vector<int> indeg(down.size(), 0);
@@ -119,8 +119,8 @@ std::vector<int> computeIndegree(const std::vector<int> &down)
   return indeg;
 }
 
-// Топологическое накопление (Kahn): ready-набор по возрастанию face-index (детерминизм). DAG гарантирован
-// priority-flood (spill-elevation монотонна вдоль стока).
+// Topological accumulation (Kahn): ready-set in ascending face-index order (determinism). DAG guaranteed
+// by priority-flood (spill-elevation monotonic along flow).
 void accumulateKahn(const std::vector<int> &down, std::vector<double> &area)
 {
   const int nf = static_cast<int>(down.size());
@@ -172,8 +172,8 @@ FlowAccum flowAccumulate(const TinField &tin, const Dcel &dcel)
   for (int f = 0; f < nf; ++f)
   {
     const int g = down[static_cast<std::size_t>(f)];
-    // depression (breach-pit) interior: стекает «вверх» (сосед мельче) ⇒ внутри замкнутой ямы; либо
-    // грань отрезана от границы. Помечаем как sink (низкая confidence), но накопление не теряем.
+    // depression (breach-pit) interior: drains "upward" (neighbor shallower) ⇒ inside closed pit; or
+    // face cut off from boundary. Mark as sink (low confidence), but accumulation not lost.
     const bool breachedUp = g >= 0 && faceDepth(tin, g) < faceDepth(tin, f);
     fa.sink[static_cast<std::size_t>(f)] = (!reached[static_cast<std::size_t>(f)] || breachedUp) ? 1 : 0;
     const double b = outLen[static_cast<std::size_t>(f)] > 0.0 ? outLen[static_cast<std::size_t>(f)] : 1.0;

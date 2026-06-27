@@ -1,49 +1,49 @@
-# 080 — Стоп-критерий остатка щепок: вред pinned vs accept real-steep
+# 080 — Sliver residue stopping criterion: harm of pinned vs accept real-steep
 
-- Стадия: 4
-- Модуль: GEOMORPH / VALIDATE
-- Сложность: medium
-- Зависит от: 077 (apex-фикс), 058 (классификатор вреда)
-- Блокирует: закрытие 077
+- Stage: 4
+- Module: GEOMORPH / VALIDATE
+- Complexity: medium
+- Depends on: 077 (apex fix), 058 (harm classifier)
+- Blocks: closure of 077
 
-## Контекст (что уже измерено — JOURNEY §48)
-После apex-владения (077, коммит 5d3ec8f) spanning-остаток на финальном меше делится на ТРИ популяции
-(инструмент `tools/sliver_residue.cpp`, прогон по 4 картам):
-- **PINNED (2/3–4/5)** — острый кончик (апекс = min-угол вершина) на констрейнд-ребре; мы их НЕ трогаем
-  by design (правило автора «прижатые к контуру не трогать», иначе bloat-каскад §45).
-- **FREE-пологое** — на пологих картах в основном перепад <2м (слабый артефакт).
-- **FREE-крутое** — на крутых картах в основном перепад >5м = настоящий крутой склон (accept, не «фиксить»).
+## Context (what is already measured — JOURNEY §48)
+After apex mastery (077, commit 5d3ec8f) spanning residue on final mesh splits into THREE populations
+(tool `tools/sliver_residue.cpp`, run across 4 charts):
+- **PINNED (2/3–4/5)** — sharp tip (apex = min-angle vertex) on constrained edge; we do NOT touch them
+  by design (author's rule "skip contour-pinned", else bloat cascade §45).
+- **FREE-shallow** — on shallow charts mostly drop <2m (weak artifact).
+- **FREE-steep** — on steep charts mostly drop >5m = real steep slope (accept, don't "fix").
 
-Единого «interior+крутой» класса-бага НЕТ → мы у защитимой стоп-точки. Осталось закрыть один честный
-вопрос, прежде чем объявлять 077 завершённым.
+No single "interior+steep" bug-class exists → we are at a defensible stopping point. Remains to close one
+honest question before declaring 077 complete.
 
-## Что сделать
-**Одна ответственность: доказать ИЗМЕРЕНИЕМ, вредит ли PINNED-остаток продукту, и зафиксировать стоп-критерий.**
-- Главный вопрос: **искажает ли apex-pinned щепка синтетические изобаты Стадии 3?** Нельзя переносить
-  benign-числа из `sliver_classify` (там популяция «длинное ребро на контуре» ≠ «апекс на контуре» —
-  это был бы необоснованный прыжок, JOURNEY §47.2/§48). Нужен прямой замер НА ОSTAТКЕ:
-  - На ФИНАЛЬНОМ (после refineSliverClustersIter) меше прогнать генератор изобат (`contourLevels` по
-    TIN, контракт `src/contour_tin.cpp`) на уровнях чарта;
-  - посчитать, сколько отрезков изобат попадает ВНУТРЬ PINNED-щепок vs FREE-щепок (по span-бакетам) vs
-    не-щепок. Если в PINNED падает ≈0 отрезков → benign подтверждён замером (изобата их не пересекает).
-  - Расширить `tools/sliver_residue.cpp` ИЛИ отдельный `tools/sliver_harm.cpp` (инструмент, ungated).
-- Зафиксировать **стоп-критерий 077**: при каких числах остаток считается приемлемым (например: 0 изобат
-  в PINNED И FREE-крутые помечены confidence, а не «фиксятся»). Это в DECISIONS, не в коде.
-- FREE-пологое (<0.5м, сотни штук на NY/CA13): оценить, стоит ли дешёвый таргетный проход — но НЕ начинать
-  вставку, пока не доказан вред (правило §47.3: не чинить механизм, пока различающее число не показало проблему).
+## What to do
+**Single responsibility: prove by MEASUREMENT whether PINNED residue harms the product, and set stopping criterion.**
+- Main question: **does apex-pinned sliver distort synthetic isobaths of Stage 3?** Cannot transfer benign
+  numbers from `sliver_classify` (there population "long edge on contour" ≠ "apex on contour" — that would be
+  unjustified leap, JOURNEY §47.2/§48). Need direct measurement ON THE RESIDUE:
+  - On FINAL (after refineSliverClustersIter) mesh run isobath generator (`contourLevels` over TIN, contract
+    `src/contour_tin.cpp`) at chart levels;
+  - count how many isobath segments fall INSIDE PINNED-slivers vs FREE-slivers (by span-buckets) vs
+    non-slivers. If PINNED has ≈0 segments → benign confirmed by measurement (isobath doesn't cross them).
+  - Extend `tools/sliver_residue.cpp` OR separate `tools/sliver_harm.cpp` (tool, ungated).
+- Set **stopping criterion for 077**: under what numbers residue is acceptable (e.g., 0 isobaths
+  in PINNED AND FREE-steep marked confidence, not "fixed"). This in DECISIONS, not code.
+- FREE-shallow (<0.5m, hundreds on NY/CA13): assess if cheap targeted pass is worth it — but do NOT start
+  insertion until harm is proven (rule §47.3: don't fix mechanism until discriminating number shows problem).
 
 ## Acceptance (DoD)
-- **Замер (не мнение):** таблица «отрезков изобат в PINNED / FREE-bucket / не-щепках» по ≥4 разным картам
-  (пологая + крутая). Вывод benign/harmful для PINNED — со скептик-проверкой 2–3 конкретных щепок вручную.
-- Если PINNED оказались вредны — отдельная под-задача (НЕ вставка на контур; возможно defold-by-Z §v2).
-- Запись в DECISIONS: стоп-критерий остатка + почему PINNED не трогаем.
-- Правило проекта: вывод benign/harmful — только на РЕАЛЬНЫХ картах, не на фикстуре (CLAUDE.md §Самопроверка).
+- **Measurement (not opinion):** table "isobath segments in PINNED / FREE-bucket / non-slivers" across ≥4 different
+  charts (shallow + steep). Conclusion benign/harmful for PINNED — with skeptic-check of 2–3 slivers by hand.
+- If PINNED prove harmful — separate sub-task (NOT contour insertion; possibly defold-by-Z §v2).
+- Entry in DECISIONS: residue stopping criterion + why we don't touch PINNED.
+- Project rule: benign/harmful conclusion — only on REAL charts, not fixtures (CLAUDE.md §Self-check).
 
-## Заметки clean-room
-- Только измерение существующим генератором изобат + классификация — ядро геометрии не трогаем.
-- Не склеивать разные определения щепки (apex-pinned vs longest-edge-on-constraint) — мерить ту популяцию,
-  про которую делаешь вывод.
+## Clean-room notes
+- Only measurement with existing isobath generator + classification — don't touch geometry core.
+- Don't mix different sliver definitions (apex-pinned vs longest-edge-on-constraint) — measure the population
+  you draw conclusions about.
 
 
-## ✅ Завершено (2026-06-23)
-Коммит 41db614. Вердикт: остаток PINNED benign на крутых картах (0 строго-рассекающих), стоп-критерий в DECISIONS. JOURNEY §48-49.
+## ✅ Completed (2026-06-23)
+Commit 41db614. Verdict: PINNED residue benign on steep charts (0 strictly-intersecting), stopping criterion in DECISIONS. JOURNEY §48-49.

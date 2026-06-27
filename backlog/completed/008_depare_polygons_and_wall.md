@@ -1,43 +1,43 @@
-# 008 — DEPARE-полигоны (вкл. 10–20) + причальная стена
+# 008 — DEPARE polygons (incl. 10–20) + quay wall
 
-- Стадия: 1
-- Модуль: INGEST (+ заготовка WALLS)
-- Сложность: medium
-- Зависит от: 006, 007
-- Блокирует: 010
+- Stage: 1
+- Module: INGEST (+ skeleton WALLS)
+- Complexity: medium
+- Depends on: 006, 007
+- Blocks: 010
 
-## Цель
+## Goal
 
-Собрать структуру чарта: depth-area полигоны с диапазоном (минимум одна область **10–20 м**,
-живая бизнес-история из BRIEF §0.5) и хотя бы одну квай/стену как break-line.
+Assemble chart structure: depth-area polygons with range (at least one **10–20 m** area,
+live business case from BRIEF §0.5) and at least one quay/wall as break-line.
 
-## Что сделать
+## What to do
 
-- DEPARE-полигоны из контуров: область между изобатами с атрибутом диапазона (min/max),
-  включая полосу 10–20.
-- Линия причала/стены у канала — отдельный объект break-line (топологию стены реализуем в
-  Стадии 2; здесь — геометрия + флаг `wall`).
-- Сериализация всего вместе с контурами и соундингами.
+- DEPARE polygons from contours: region between isobaths with range attribute (min/max),
+  including 10–20 band.
+- Quay/wall line at channel — separate break-line object (wall topology implemented in
+  Stage 2; here — geometry + `wall` flag).
+- Serialize everything with contours and soundings.
 
 ## Acceptance (DoD)
 
-- Есть DEPARE с диапазоном 10–20, корректно покрывающий область между 10 и 15/20.
-- Есть ≥1 wall-линия с флагом.
-- Все вершины на целочисленной сетке, immutable.
+- DEPARE with 10–20 range exists, correctly covering area between 10 and 15/20.
+- ≥1 wall-line with flag exists.
+- All vertices on integer grid, immutable.
 
-## Публичные источники
+## Public sources
 
-S-57 object catalogue (DEPARE как полигон с диапазоном глубин) — публичная спека (BRIEF §3).
+S-57 object catalogue (DEPARE as polygon with depth range) — public spec (BRIEF §3).
 
-## Заметки clean-room
+## Clean-room notes
 
-Семантика DEPARE — из публичного каталога S-57.
+DEPARE semantics — from public S-57 catalogue.
 
 ---
 
-## Результат (выполнено 2026-06-19)
-- **Реализовано:** src/chart.{h,cpp} — `DeparePolygon` (zmin/zmax + граница), `Wall` (break-line), `SparseChart`, `buildDepare`/`buildWall`/`buildSparseChart`, текстовая сериализация `writeChart`/`readChart`.
-- **Как работает:** DEPARE-граница 10–20 = объединение изобат 10 и 20 (переиспользует contour_extract); стена = отрезок (wallX, wallY0..wallY1); чарт пишется текстом (координаты целые → точно, double с precision 17 → round-trip).
-- **Проверено:** tests/chart_test.cpp (2 теста: структура чарта; **round-trip оригиналов ТОЧНО** — позиции и глубины восстанавливаются без отклонения). Все гейты зелёные.
-- **Заметка:** заливка DEPARE / сборка колец отложены (полигонизация — будущая работа, BRIEF §8); для гейта достаточно векторной границы.
-- **Диагностика:** cppcheck 1.86 (Astra) давал ложный null-deref на `in >> d.zmin >> ...` — обойдено чтением в локальные перед сборкой struct.
+## Result (completed 2026-06-19)
+- **Implemented:** src/chart.{h,cpp} — `DeparePolygon` (zmin/zmax + boundary), `Wall` (break-line), `SparseChart`, `buildDepare`/`buildWall`/`buildSparseChart`, text serialization `writeChart`/`readChart`.
+- **How it works:** DEPARE boundary 10–20 = union of 10 and 20 isobaths (reuses contour_extract); wall = segment (wallX, wallY0..wallY1); chart written as text (integer coords → exact, double precision 17 → round-trip).
+- **Verified:** tests/chart_test.cpp (2 tests: chart structure; **exact round-trip of originals** — positions and depths recovered without deviation). All gates green.
+- **Note:** DEPARE fill / ring assembly deferred (polygonization — future work, BRIEF §8); vector boundary sufficient for gate.
+- **Diagnostics:** cppcheck 1.86 (Astra) gave false null-deref on `in >> d.zmin >> ...` — worked around by reading to locals before struct assembly.

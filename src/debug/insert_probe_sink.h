@@ -11,9 +11,9 @@
 namespace leadline
 {
 
-// Хук вставки → probe (085): кладёт Steiner-узел в набор (как InputSink) И рисует его точкой в probe
-// своим слоем. Оператор апскейла зовёт insert() и про probe не знает — инструментация снаружи.
-// Точки батчатся и эмитятся одним примитивом при разрушении (детерминизм/компактность).
+// Insert hook → probe (085): places Steiner node into set (as InputSink) AND draws it as point in probe
+// in its own layer. Upscale operator calls insert() and knows nothing of probe — instrumentation is external.
+// Points are batched and emitted as one primitive on destruction (determinism/compactness).
 class ProbeInsertSink : public InputSink
 {
 public:
@@ -35,8 +35,8 @@ public:
 
   int insert(const Point &p, double depth) override
   {
-    const int id = InputSink::insert(p, depth);                              // вставка в набор узлов
-    pts_.push_back(Vec3{quant_.toWorldX(p.x), quant_.toWorldY(p.y), depth}); // + хук в probe (батч)
+    const int id = InputSink::insert(p, depth);                              // insert into node set
+    pts_.push_back(Vec3{quant_.toWorldX(p.x), quant_.toWorldY(p.y), depth}); // + hook to probe (batch)
     return id;
   }
 

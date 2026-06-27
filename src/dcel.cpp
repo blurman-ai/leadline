@@ -16,7 +16,7 @@ using DirMap = std::map<std::pair<int, int>, int>;
 const HalfEdge &heAt(const Dcel &d, int he) { return d.halfEdges[static_cast<std::size_t>(he)]; }
 HalfEdge &heAt(Dcel &d, int he) { return d.halfEdges[static_cast<std::size_t>(he)]; }
 
-// Три полуребра на треугольник: origin, face, next (CCW-цикл). twin/флаги — позже.
+// Three half-edges per triangle: origin, face, next (CCW cycle). twin/flags — later.
 void buildHalfEdges(const ConstrainedTriangulation &ct, Dcel &d)
 {
   for (int ti = 0; ti < static_cast<int>(ct.mesh.triangles.size()); ++ti)
@@ -34,7 +34,7 @@ void buildHalfEdges(const ConstrainedTriangulation &ct, Dcel &d)
   }
 }
 
-// (origin, dest) -> индекс полуребра. dest берётся через уже выставленный next.
+// (origin, dest) -> half-edge index. dest is retrieved via already-set next.
 DirMap buildDirMap(const Dcel &d)
 {
   DirMap dir;

@@ -1,7 +1,7 @@
-// 095 — synthetic chart как честный картографический sparse input. Инварианты НОВОЙ постановки:
-// чарт несёт картографические отметки (ямы/банки/тальвег) + кромочную опору триангуляции, а НЕ
-// регулярную DEM-сетку (иначе наив частично видит truth, JOURNEY §58). Печать чисел в stderr —
-// заодно baseline-отчёт для задачи 096.
+// 095 — synthetic chart as honest cartographic sparse input. Invariants of NEW formulation:
+// chart carries cartographic marks (pits/banks/thalweg) + neatline support for triangulation, NOT
+// regular DEM grid (else naive partially sees truth, JOURNEY §58). Print numbers to stderr —
+// also baseline report for task 096.
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
@@ -19,7 +19,7 @@ namespace
 
 constexpr int kN = 401;
 constexpr double kD = 2.5;
-constexpr double kHi = (kN - 1) * kD; // мировой экстент 0..1000 (как в headline_gate)
+constexpr double kHi = (kN - 1) * kD; // world extent 0..1000 (as in headline_gate)
 constexpr int kSoundingStep = 10;     // buildStage4Mesh::soundingStep
 
 Stage4Mesh scene()
@@ -35,7 +35,7 @@ bool onNeatline(double wx, double wy)
 
 } // namespace
 
-// Чарт несёт ОБА типа точек: картографические наблюдения и кромочную опору триангуляции.
+// Chart carries BOTH types of points: cartographic observations and neatline support for triangulation.
 LL_TEST(cartographic_chart_carries_both_sounding_roles)
 {
   const Stage4Mesh m = scene();
@@ -51,7 +51,7 @@ LL_TEST(cartographic_chart_carries_both_sounding_roles)
   CHECK(support > 0);
 }
 
-// Семантика ролей: support лежит на кромке поля (опора открытой триангуляции), картографические — внутри.
+// Role semantics: support lies on field edge (support for open triangulation), cartographic — interior.
 LL_TEST(neatline_support_on_boundary_cartographic_in_interior)
 {
   const Stage4Mesh m = scene();
@@ -61,16 +61,16 @@ LL_TEST(neatline_support_on_boundary_cartographic_in_interior)
     const double wy = m.quant.toWorldY(s.pos.y);
     if (s.role == SoundingRole::NeatlineSupport)
     {
-      CHECK(onNeatline(wx, wy)); // опора — только по кромке
+      CHECK(onNeatline(wx, wy)); // support — only on edge
     }
     else
     {
-      CHECK(!onNeatline(wx, wy)); // наблюдение — строго внутри
+      CHECK(!onNeatline(wx, wy)); // observation — strictly interior
     }
   }
 }
 
-// Картографические соундинги покрывают и канал, и фон вне канала (классификатор регионов проекта).
+// Cartographic soundings cover both channel and outside background (project region classifier).
 LL_TEST(cartographic_soundings_cover_channel_and_outside)
 {
   const Stage4Mesh m = scene();
@@ -92,8 +92,8 @@ LL_TEST(cartographic_soundings_cover_channel_and_outside)
   CHECK(outside > 0);
 }
 
-// Картографические отметки сидят на реальном рельефе (мели и ямы), не на ровном фоне:
-// разброс глубин >= интервала изобат (5 м) -> есть и банка, и яма/канал.
+// Cartographic marks sit on real relief (shoals and pits), not on flat background:
+// depth spread >= isobath interval (5 m) -> both bank and pit/channel exist.
 LL_TEST(cartographic_soundings_span_relief)
 {
   const Stage4Mesh m = scene();
@@ -112,8 +112,8 @@ LL_TEST(cartographic_soundings_span_relief)
   CHECK(hi - lo >= 5.0);
 }
 
-// НЕ регулярная DEM-сетка: картографических соундингов кардинально меньше, чем дал бы регулярный
-// сэмпл с тем же шагом (корень дефекта §58 — наив переставал быть честным baseline).
+// NOT a regular DEM grid: cartographic soundings far fewer than regular
+// sample at same step would give (root of §58 defect — naive ceased to be honest baseline).
 LL_TEST(cartographic_soundings_are_not_a_regular_grid)
 {
   const Stage4Mesh m = scene();
@@ -122,13 +122,13 @@ LL_TEST(cartographic_soundings_are_not_a_regular_grid)
   {
     carto += (s.role == SoundingRole::Cartographic) ? 1 : 0;
   }
-  const int regular = (kN / kSoundingStep) * (kN / kSoundingStep); // что дал бы регулярный сэмпл
+  const int regular = (kN / kSoundingStep) * (kN / kSoundingStep); // what regular sample would give
   std::fprintf(stderr, "  095 not-a-grid: cartographic=%d vs regular-grid=%d\n", carto, regular);
   CHECK(carto * 4 < regular);
 }
 
-// 094/095: 5 м изобата у причала не СОВПАДАЕТ со стеной — контур и стена остаются разными объектами
-// (ни одна вершина 5 м контура не лежит точно на вершине стены).
+// 094/095: 5 m isobath at dock does NOT coincide with wall — contour and wall remain separate objects
+// (no vertex of 5 m contour lies exactly on wall vertex).
 LL_TEST(five_meter_isobath_not_coincident_with_wall)
 {
   const Stage4Mesh m = scene();

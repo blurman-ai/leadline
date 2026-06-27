@@ -33,7 +33,7 @@ double dih(double ax, double ay, double bx, double by)
 using GradFn = std::function<std::array<double, 2>(int, Point)>;
 using ZFn = std::function<double(int, Point)>;
 
-// Средний излом на СВОБОДНЫХ рёбрах (constrained/wall ПРОПУСКАЕМ — через констрейнты не мерим).
+// Average crease on FREE edges (skip constrained/wall — we don't measure through constraints).
 double freeEdgeCrease(const Stage4Mesh &mesh, const GradFn &grad)
 {
   const std::vector<Point> &V = mesh.tin.ct.mesh.vertices;
@@ -60,7 +60,7 @@ double freeEdgeCrease(const Stage4Mesh &mesh, const GradFn &grad)
   return n > 0 ? sum / n : 0.0;
 }
 
-// Overshoot за [min,max] угловых глубин грани (м): worst и доля граней со звоном >1см.
+// Overshoot beyond [min,max] corner depths of face (m): worst and fraction of faces with ringing >1cm.
 std::array<double, 2> overshoot(const Stage4Mesh &mesh, const ZFn &z)
 {
   const std::vector<Point> &V = mesh.tin.ct.mesh.vertices;
@@ -99,15 +99,15 @@ std::array<double, 2> overshoot(const Stage4Mesh &mesh, const ZFn &z)
 }
 } // namespace
 
-// ПОЛНОЕ сравнение методов сглаживания на РЕАЛЬНОМ дне (через констрейнты не меряем). Печать — отчёт.
-// Излом: аналитический градиент (P1/CT/PS). Overshoot: per-face за [min,max] углов. Coons — по
-// построению (билинейный = выпуклая комбинация → излом 0, overshoot 0; только на хорошем кваде).
+// COMPLETE comparison of smoothing methods on REAL seabed (we don't measure through constraints). Printed: report.
+// Crease: analytic gradient (P1/CT/PS). Overshoot: per-face for [min,max] corners. Coons — by
+// construction (bilinear = convex combination → crease 0, overshoot 0; only on good quad).
 LL_TEST(surface_methods_full_comparison)
 {
-  // Диагностический тест: единственный ассерт — triangles>0; остальное печатает таблицу сравнения
-  // методов в stderr (для глаз автора, не gated). Поэтому сетка прорежена до 81×81 — таблица остаётся
-  // показательной, а стоимость падает (097). Качественные числа методов гейтятся в их profile-тестах.
-  // Spacing 10 (как probe_upscale): ниже этого синт-контуры на грубой сетке начинают пересекаться.
+  // Diagnostic test: only assert is triangles>0; rest prints comparison table
+  // of methods to stderr (for author's eyes, not gated). Grid thinned to 81×81 — table remains
+  // informative, cost drops (097). Method quality numbers are gated in their profile-tests.
+  // Spacing 10 (like probe_upscale): below this, synth-contours on coarse grid start to cross.
   const GridSpec spec{81, 81, 0.0, 0.0, 10.0, 10.0};
   const TruthField truth = sampleSeabed(SeabedParams{}, spec);
   Stage4Mesh mesh = buildStage4Mesh(truth);
@@ -124,23 +124,22 @@ LL_TEST(surface_methods_full_comparison)
   const ZFn zCT = [&](int f, Point q) { return cloughTocherAt(mesh.tin, vg, f, q); };
   const ZFn zPS = [&](int f, Point q) { return powellSabinAt(mesh.tin, vg, f, q); };
 
-  std::fprintf(stderr, "  === Сравнение методов на РЕАЛЬНОМ дне (свободные рёбра; constrained НЕ меряем) ===\n");
-  std::fprintf(stderr, "  метод          излом(°)  overshoot worst(м)  звон(%%граней)  непрерывность\n");
+  std::fprintf(stderr, "  === Methods comparison on REAL seabed (free edges; constrained NOT measured) ===\n");
+  std::fprintf(stderr, "  method         crease(°)  overshoot worst(m)  ringing(%%faces) continuity\n");
   const std::array<double, 2> oP1 = overshoot(mesh, zP1);
-  std::fprintf(stderr, "  P1 наив         %6.3f       %6.3f        %5.1f       C0 (фасеты)\n",
+  std::fprintf(stderr, "  P1 naive        %6.3f       %6.3f        %5.1f       C0 (facets)\n",
                freeEdgeCrease(mesh, gP1), oP1[0], oP1[1]);
   const std::array<double, 2> oCT = overshoot(mesh, zCT);
   std::fprintf(stderr, "  Clough-Tocher   %6.3f       %6.3f        %5.1f       C1\n", freeEdgeCrease(mesh, gCT), oCT[0],
                oCT[1]);
   const std::array<double, 2> oPS = overshoot(mesh, zPS);
-  std::fprintf(stderr, "  Powell-Sabin    %6.3f       %6.3f        %5.1f       C1-WIP (излом не 0)\n",
+  std::fprintf(stderr, "  Powell-Sabin    %6.3f       %6.3f        %5.1f       C1-WIP (crease not 0)\n",
                freeEdgeCrease(mesh, gPS), oPS[0], oPS[1]);
   const ZFn zNi = [&](int f, Point q) { return nielsonAt(mesh.tin, vg, f, q); };
   const std::array<double, 2> oNi = overshoot(mesh, zNi);
-  std::fprintf(stderr, "  Nielson side-v   (~23° демо)  %6.3f        %5.1f       C1-WIP (излом не 0, нужен рецепт)\n",
+  std::fprintf(stderr, "  Nielson side-v   (~23° demo)  %6.3f        %5.1f       C1-WIP (crease not 0, need recipe)\n",
                oNi[0], oNi[1]);
-  std::fprintf(stderr,
-               "  Coons (квад)     0.000        0.000          0.0       C1 (по построению, только на кваде)\n");
+  std::fprintf(stderr, "  Coons (quad)     0.000        0.000          0.0       C1 (by construction, quad only)\n");
 
   for (const SurfaceMethod mth : {SurfaceMethod::MlsC0, SurfaceMethod::TangentBlend})
   {

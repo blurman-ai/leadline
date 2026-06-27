@@ -1,68 +1,68 @@
-# 015 — CDT: вставка constrained-рёбер (своя реализация)
+# 015 — CDT: insertion of constrained edges (own implementation)
 
-- Стадия: 2
-- Модуль: CDT
-- Сложность: hard
-- Зависит от: 004 (предикаты), delaunay (Bowyer–Watson)
-- Блокирует: 016, 017, 018, 019
+- Stage: 2
+- Module: CDT
+- Complexity: hard
+- Depends on: 004 (predicates), delaunay (Bowyer–Watson)
+- Blocks: 016, 017, 018, 019
 
-## Цель
+## Goal
 
-Расширить базовую Делоне до **constrained Delaunay**: заданные отрезки (рёбра контуров,
-коастлайны) обязаны присутствовать в триангуляции как объединение её рёбер; вне ограничений
-свойство Делоне сохраняется. Оригинальные вершины immutable, новых точек не вводим
-(концы ограничений — уже существующие вершины), точные предикаты.
+Extend basic Delaunay to **constrained Delaunay**: given segments (contour edges,
+coastlines) must appear in triangulation as union of its edges; away from constraints,
+Delaunay property holds. Original vertices immutable, no new points introduced (constraint
+endpoints — already existing vertices), exact predicates.
 
-## Что сделать
+## What to do
 
-- Вход: `delaunay` точек **плюс** список ограничений `ConstraintSegment{int u, v}` (индексы
-  существующих вершин). Выход: `Triangulation` + пометка, какие рёбра constrained.
-- Алгоритм вставки одного ограничения (на готовой Делоне):
-  1. если ребро уже есть — пометить constrained;
-  2. иначе найти рёбра/треугольники, пересекаемые отрезком (проход по смежности);
-  3. удалить их, ре-триангулировать две псевдо-полигональные полости по обе стороны
-     отрезка (рекурсивно, Anglada);
-  4. восстановить Делоне локальными flip-ами **не трогая constrained-рёбра** (Lawson).
-- **Пересекающиеся ограничения** (требуют построенной точки пересечения) — НЕ обрабатываем:
-  детектировать и явно репортить/ассертить (v1 — один чарт, без edge–edge, BRIEF §8;
-  построенных точек нет, CLAUDE.md §3).
+- Input: `delaunay` points **plus** list of constraints `ConstraintSegment{int u, v}`
+  (indices of existing vertices). Output: `Triangulation` + mark which edges are constrained.
+- Algorithm for inserting one constraint (on ready Delaunay):
+  1. if edge exists — mark constrained;
+  2. else find edges/triangles crossed by segment (adjacency traversal);
+  3. delete them, re-triangulate two pseudo-polygonal cavities on both sides of segment
+     (recursively, Anglada);
+  4. restore Delaunay with local flips **without touching constrained edges** (Lawson).
+- **Crossing constraints** (need constructed intersection point) — NOT handled: detect
+  and explicitly report/assert (v1 — single chart, no edge-edge, BRIEF §8; no constructed
+  points, CLAUDE.md §3).
 
 ## Acceptance (DoD)
 
-- Инвариант **constraint-preservation:** каждый заданный отрезок присутствует как
-  объединение рёбер выхода (тест).
-- Вне ограничений — по-прежнему Делоне (тест на не-constrained рёбрах).
-- Оригинальные вершины воспроизведены точно (zero deviation).
-- Детерминизм: одни вход+ограничения → байт-идентичный TIN.
+- Invariant **constraint-preservation:** each given segment appears as union of output
+  edges (test).
+- Away from constraints — still Delaunay (test on non-constrained edges).
+- Original vertices reproduced exactly (zero deviation).
+- Determinism: same input+constraints → byte-identical TIN.
 
-## Публичные источники
+## Public sources
 
 Sloan 1993 *A fast algorithm for generating constrained Delaunay triangulations*
 (Computers & Structures 47(3)); Anglada 1997 *An improved incremental algorithm for
 constructing restricted Delaunay triangulations* (Computers & Graphics 21(2)).
-Lawson 1977 (edge-flip restore). Все public.
+Lawson 1977 (edge-flip restore). All public.
 
-## Заметки clean-room
+## Clean-room notes
 
-Алгоритм берётся из опубликованных статей (Sloan/Anglada/Lawson).
-Только из опубликованных источников.
+Algorithm from published papers (Sloan/Anglada/Lawson).
+From published sources only.
 
 ---
 
-## Результат (выполнено 2026-06-20)
-- **Реализовано:** `cdt::delaunayConstrained(points, constraints)` → `ConstrainedTriangulation`
-  (mesh + список фактических constrained-рёбер); типы `ConstraintSegment{u,v,wall}`.
-- **Как работает:** базовая Делоне (Bowyer–Watson), затем на каждое ограничение —
-  `insertConstraintEdge`: если ребро уже есть, помечается; иначе `collectStrip` идёт по полосе
-  пересечённых треугольников (findEntry → walkStrip по смежности), `rebuildCavity` удаляет полосу
-  и `retriangulate` строит две псевдополигональные стороны по критерию Делоне (Anglada).
-  Коллинеарная вершина на отрезке → дробление; `crossesLocked` заранее отвергает пересекающиеся
-  ограничения (исключение, не снапанье).
-- **Проверено:** `tests/cdt_test.cpp` — пометка существующего ребра, вставка пересекающего
-  (доказано: в исходной Делоне ребра нет), дробление на коллинеарной вершине, отказ на
-  пересечении, детерминизм. Плюс инварианты Стадии 2 (`stage2_invariants_test.cpp`).
-- **Чем управляется:** вход — узлы и `ConstraintSegment`-ы (из `cdt_input`). Без параметров-тюнинга.
-- **С чем связана:** питается из [016](016_chart_to_cdt_input_and_walls.md), топологию читает
-  [017](017_dcel_halfedge_with_wall_break.md); источник метода — DECISIONS 2026-06-20 (Anglada).
-- **Диагностика:** `leadline cdt <chart> <out.tin>`; число constrained-рёбер в выводе = числу
-  входных ограничений (при дроблении — больше). Пересечение → `cdt: crossing constraints ...` (exit 3).
+## Result (completed 2026-06-20)
+- **Implemented:** `cdt::delaunayConstrained(points, constraints)` → `ConstrainedTriangulation`
+  (mesh + list of actual constrained edges); types `ConstraintSegment{u,v,wall}`.
+- **How it works:** basic Delaunay (Bowyer–Watson), then for each constraint —
+  `insertConstraintEdge`: if edge exists, mark; else `collectStrip` walks strip of crossed
+  triangles (findEntry → walkStrip by adjacency), `rebuildCavity` deletes strip and
+  `retriangulate` builds two pseudo-polygonal sides by Delaunay criterion (Anglada).
+  Collinear vertex on segment → split; `crossesLocked` pre-rejects crossing constraints
+  (exception, not snapping).
+- **Verified:** `tests/cdt_test.cpp` — mark existing edge, insert crossing (proven: edge
+  absent in original Delaunay), split on collinear vertex, reject on crossing, determinism.
+  Plus Stage 2 invariants (`stage2_invariants_test.cpp`).
+- **Controlled by:** input — nodes and `ConstraintSegment`s (from `cdt_input`). No tuning params.
+- **Linked to:** fed from [016](016_chart_to_cdt_input_and_walls.md), topology read by
+  [017](017_dcel_halfedge_with_wall_break.md); method source — DECISIONS 2026-06-20 (Anglada).
+- **Diagnostics:** `leadline cdt <chart> <out.tin>`; number of constrained edges in output =
+  number of input constraints (more if split). Crossing → `cdt: crossing constraints ...` (exit 3).

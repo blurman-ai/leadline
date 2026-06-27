@@ -20,15 +20,15 @@ struct Crossing
 
 bool sameXy(const Crossing &a, const Crossing &b) { return a.x == b.x && a.y == b.y; }
 
-// Конец ребра: индекс вершины + её глубина.
+// Edge endpoint: vertex index + its depth.
 struct EdgeEnd
 {
   int idx;
   double z;
 };
 
-// Точка пересечения уровня с ребром (a,b). Деление канонизируется lo->hi по индексу вершины,
-// чтобы общее ребро двух граней давало байт-идентичную точку (детерминизм).
+// Intersection point of level with edge (a,b). Division canonized lo→hi by vertex index
+// so shared edge of two faces yields byte-identical point (determinism).
 Crossing edgeCrossing(const std::vector<Point> &v, EdgeEnd a, EdgeEnd b, double level)
 {
   const EdgeEnd lo = (a.idx <= b.idx) ? a : b;
@@ -40,8 +40,8 @@ Crossing edgeCrossing(const std::vector<Point> &v, EdgeEnd a, EdgeEnd b, double 
                   static_cast<double>(pl.y) + t * static_cast<double>(ph.y - pl.y)};
 }
 
-// Пересечения уровня с рёбрами грани. Tie-правило z>=level = "above"; straddle на строго
-// разных сторонах -> деления на ноль нет. Возвращает число пересечений (0 или 2).
+// Intersections of level with face edges. Tie-rule z >= level = "above"; straddle on strictly
+// opposite sides → no division by zero. Returns number of intersections (0 or 2).
 int faceCrossings(const std::vector<Point> &v, const std::array<int, 3> &idx, const std::array<double, 3> &z,
                   double level, std::array<Crossing, 2> &out)
 {
@@ -52,7 +52,7 @@ int faceCrossings(const std::vector<Point> &v, const std::array<int, 3> &idx, co
     const EdgeEnd b{idx[static_cast<std::size_t>((k + 1) % 3)], z[static_cast<std::size_t>((k + 1) % 3)]};
     if ((a.z < level) == (b.z < level))
     {
-      continue; // одна сторона -> не straddle
+      continue; // one side → not straddle
     }
     if (n < 2)
     {
@@ -75,7 +75,7 @@ IsoLevel contourLevel(const TinField &tin, double level)
   {
     const Triangle &t = tris[static_cast<std::size_t>(f)];
     assert(orient2d(v[static_cast<std::size_t>(t.a)], v[static_cast<std::size_t>(t.b)],
-                    v[static_cast<std::size_t>(t.c)]) != 0); // trip-wire: zero-plan-area face
+                    v[static_cast<std::size_t>(t.c)]) != 0); // trip-wire: zero-area face
     const std::array<double, 3> z = faceDepths(tin, f);
     const std::array<int, 3> idx = {t.a, t.b, t.c};
     std::array<Crossing, 2> pts{};

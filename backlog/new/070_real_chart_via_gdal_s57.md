@@ -1,36 +1,36 @@
-# 070 — GDAL: чтение реальных S-57 карт напрямую (.000) через pyogrio
+# 070 — GDAL: read real S-57 charts directly (.000) via pyogrio
 
-- Тип: реальный ингест (самый верный — сам файл карты, без веб-сервиса)
-- Стадия: 1→4 (ingest реального чарта + полный прогон)
-- Открыто: вопрос автора «а скачать гдал и читать реальные карты?» (2026-06-22, JOURNEY 33)
-- Связано: 068 (A — REST, обходной), 069 (B — RMSE)
+- Type: real ingest (most trustworthy — chart file itself, no web service)
+- Stage: 1→4 (real chart ingest + full run)
+- Open: author question "what if we download GDAL and read real charts?" (2026-06-22, JOURNEY 33)
+- Related: 068 (A — REST, workaround), 069 (B — RMSE)
 
-## Доказано феасибилити
+## Feasibility proven
 
-В окружении НЕТ системных ogrinfo/osgeo, НО `python3 -m pip install --user pyogrio` встал (self-contained
-wheel с GDAL 3.x + OGR), и **драйвер S57 присутствует** (`list_drivers()` → `'S57'`). Значит реальные
-NOAA ENC `.000` читаются напрямую в Python — самый верный источник (файл карты, не генерализованный сервис).
+Environment lacks system ogrinfo/osgeo, BUT `python3 -m pip install --user pyogrio` installed (self-contained
+wheel with GDAL 3.x + OGR), and **S57 driver is present** (`list_drivers()` → `'S57'`). So real
+NOAA ENC `.000` reads directly in Python — most trustworthy source (chart file, not generalized service).
 
-## Что сделать
+## What to do
 
-1. Скачать публичную NOAA ENC-ячейку (`.zip` → `.000`) на прибрежный район с рельефом (банки/каналы).
-2. `read_enc.py` (pyogrio): открыть `.000`, слои **DEPCNT** (изобаты, атрибут `VALDCO`), **SOUNDG**
-   (промеры; глубина в Z геометрии 3D-точек — проверить), **DEPARE**, **COALNE** (берег). Спроецировать
-   lat/lon → метрический целочисл. грид → `sparse.chart`.
-3. Прогон пайплайна (TIN → CT → банки → тальвеги) — **продукт на НАСТОЯЩЕМ файле карты** + гейт.
-4. Инварианты продукта: originals-exact, bracket, нет NaN/падений.
+1. Download public NOAA ENC cell (`.zip` → `.000`) for coastal region with relief (banks/channels).
+2. `read_enc.py` (pyogrio): open `.000`, layers **DEPCNT** (isobaths, attribute `VALDCO`), **SOUNDG**
+   (soundings; depth in Z of 3D geometry — verify), **DEPARE**, **COALNE** (coastline). Project
+   lat/lon → metric integer grid → `sparse.chart`.
+3. Pipeline run (TIN → CT → banks → thalwegs) — **product on REAL chart file** + gate.
+4. Product invariants: originals-exact, bracket, no NaN/crashes.
 
-## Тонкости S-57 (проверить при чтении)
+## S-57 subtleties (verify when reading)
 
-- SOUNDG: глубина обычно в **Z** 3D-точки (multipoint), не в атрибуте — pyogrio вернуть с геометрией Z.
-- DEPCNT: `VALDCO` = значение изобаты.
-- Единицы глубины (метры — норм для ENC), знак (глубины положительны вниз).
-- Драйвер S57: переменные окружения `OGR_S57_OPTIONS` (SPLIT_MULTIPOINT, ADD_SOUNDG_DEPTH) — изучить,
-  чтобы SOUNDG распался в точки с глубиной.
+- SOUNDG: depth usually in **Z** of 3D point (multipoint), not in attribute — pyogrio return with Z geometry.
+- DEPCNT: `VALDCO` = isobath value.
+- Depth units (meters — standard for ENC), sign (depths positive downward).
+- S57 driver: environment variables `OGR_S57_OPTIONS` (SPLIT_MULTIPOINT, ADD_SOUNDG_DEPTH) — study
+  to split SOUNDG into points with depth.
 
 ## Clean-room
 
-S-57 — публичный стандарт IHO; NOAA ENC — публичные данные. Парсинг через публичную GDAL — ок. Источник
-данных и команду фиксировать (docs/DATA_SOURCES.md).
+S-57 — public IHO standard; NOAA ENC — public data. Parse via public GDAL — OK. Record
+data source and command (docs/DATA_SOURCES.md).
 
-## Находки → JOURNEY обязательно.
+## Findings → JOURNEY mandatory.

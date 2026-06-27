@@ -16,7 +16,7 @@ struct V2
   double y;
 };
 
-// 10 BB-ординат кубического треугольника + его 2D-вершины (a,b,z). Порядок ординат:
+// 10 BB-ordinates of cubic triangle + its 2D vertices (a,b,z). Ordinate order:
 // [b300,b030,b003, b210,b201,b120,b021,b102,b012, b111] (i↔a, j↔b, k↔z).
 struct Micro
 {
@@ -28,13 +28,13 @@ struct Micro
 
 double cross(const V2 &a, const V2 &b, const V2 &c) { return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x); }
 
-// Ордината касательного контрол-пойнта вдоль ребра Ui→Uj: f_i + (1/3) g_i·(Uj − Ui)  [Косинка (11)].
+// Ordinate of tangent control-point along edge Ui→Uj: f_i + (1/3) g_i·(Uj − Ui)  [Kosinka (11)].
 double tang(double fi, const std::array<double, 2> &gi, const V2 &ui, const V2 &uj)
 {
   return fi + (gi[0] * (uj.x - ui.x) + gi[1] * (uj.y - ui.y)) / 3.0;
 }
 
-// Ординаты ребра (Ua,Ub) для центральной точки C — Speleers (15).
+// Ordinates of edge (Ua,Ub) for central point C — Speleers (15).
 struct EdgeOrd
 {
   double va;
@@ -45,14 +45,14 @@ struct EdgeOrd
   double ib1;
 };
 
-// λb ортопроекции Z на ребро (Ua,Ub) — Speleers (16); λa = 1 − λb.
+// λb of orthoprojection of Z onto edge (Ua,Ub) — Speleers (16); λa = 1 − λb.
 double projLambda(const V2 &ua, const V2 &ub, const V2 &z)
 {
   const V2 e = {ub.x - ua.x, ub.y - ua.y};
   return ((z.x - ua.x) * e.x + (z.y - ua.y) * e.y) / (e.x * e.x + e.y * e.y);
 }
 
-// Центральная ордината C микро-треугольника на ребре, CTo (ортопроекция Z) — Speleers (15).
+// Central ordinate C of micro-triangle on edge, CTo (orthoprojection of Z) — Speleers (15).
 double centerC(double lb, const EdgeOrd &o)
 {
   const double la = 1.0 - lb;
@@ -73,7 +73,7 @@ std::array<double, 3> microBary(const Micro &m, const V2 &q)
   return {cross(q, m.b, m.z) / d, cross(m.a, q, m.z) / d, cross(m.a, m.b, q) / d};
 }
 
-// Построить 3 микро-патча CT по входным данным грани (позиции U, значения f, градиенты g).
+// Build 3 micro-patches of CT from face input data (positions U, values f, gradients g).
 std::array<Micro, 3> buildMicros(const std::array<V2, 3> &u, const std::array<double, 3> &f,
                                  const std::array<std::array<double, 2>, 3> &g)
 {
@@ -84,16 +84,16 @@ std::array<Micro, 3> buildMicros(const std::array<V2, 3> &u, const std::array<do
   const double t21 = tang(f[2], g[2], u[2], u[1]);
   const double t20 = tang(f[2], g[2], u[2], u[0]);
   const double t02 = tang(f[0], g[0], u[0], u[2]);
-  const double i0 = (f[0] + t01 + t02) / 3.0; // первое кольцо (split-point = центроид, τ=1/3)
+  const double i0 = (f[0] + t01 + t02) / 3.0; // first ring (split-point = centroid, τ=1/3)
   const double i1 = (f[1] + t12 + t10) / 3.0;
   const double i2 = (f[2] + t20 + t21) / 3.0;
-  const double c2 = centerC(projLambda(u[0], u[1], z), EdgeOrd{f[0], f[1], t01, t10, i0, i1}); // ребро U0U1
+  const double c2 = centerC(projLambda(u[0], u[1], z), EdgeOrd{f[0], f[1], t01, t10, i0, i1}); // edge U0U1
   const double c0 = centerC(projLambda(u[1], u[2], z), EdgeOrd{f[1], f[2], t12, t21, i1, i2});
   const double c1 = centerC(projLambda(u[2], u[0], z), EdgeOrd{f[2], f[0], t20, t02, i2, i0});
-  const double j0 = (i0 + c2 + c1) / 3.0; // второе кольцо (I02/I12/I22), τ=1/3
+  const double j0 = (i0 + c2 + c1) / 3.0; // second ring (I02/I12/I22), τ=1/3
   const double j1 = (i1 + c0 + c2) / 3.0;
   const double j2 = (i2 + c1 + c0) / 3.0;
-  const double s = (j0 + j1 + j2) / 3.0; // ордината split-point (центр)
+  const double s = (j0 + j1 + j2) / 3.0; // ordinate of split-point (center)
   return {{{u[0], u[1], z, {f[0], f[1], s, t01, i0, t10, i1, j0, j1, c2}},
            {u[1], u[2], z, {f[1], f[2], s, t12, i1, t21, i2, j1, j2, c0}},
            {u[2], u[0], z, {f[2], f[0], s, t20, i2, t02, i0, j2, j0, c1}}}};
@@ -105,7 +105,7 @@ struct Pick
   std::array<double, 3> uvw;
 };
 
-// Выбрать микро-патч, содержащий q (макс. минимальная барицентрика → «самый внутри»).
+// Pick micro-patch containing q (max min barycentric → "most inside").
 Pick pickMicro(const std::array<Micro, 3> &micros, const V2 &q)
 {
   std::size_t best = 0;
@@ -125,7 +125,7 @@ Pick pickMicro(const std::array<Micro, 3> &micros, const V2 &q)
   return {best, bestUvw};
 }
 
-// Аналитический градиент кубики: ∂S/∂u·∇u + ∂S/∂v·∇v + ∂S/∂w·∇w (grid-единицы). ∇λ — постоянные.
+// Analytical gradient of cubic: ∂S/∂u·∇u + ∂S/∂v·∇v + ∂S/∂w·∇w (grid-units). ∇λ — constant.
 std::array<double, 2> cubicGrad(const Micro &m, const std::array<double, 3> &uvw)
 {
   const std::array<double, 10> &b = m.ord;

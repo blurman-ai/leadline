@@ -13,9 +13,9 @@
 namespace leadline
 {
 
-// Депт-арея: диапазон глубин (min/max) + граничные отрезки (объединение изобат zmin и zmax).
-// Заливка/сборка колец отложена (полигонизация — будущая работа, BRIEF §8); для гейта
-// Стадии 1 достаточно векторной границы.
+// DEPARE: depth range (min/max) + boundary segments (union of zmin and zmax isobaths).
+// Flood-fill/ring assembly deferred (polygonization is future work, BRIEF §8); for Stage 1 gate,
+// vector boundary is sufficient.
 struct DeparePolygon
 {
   double zmin = 0.0;
@@ -23,21 +23,21 @@ struct DeparePolygon
   std::vector<Segment> boundary;
 };
 
-// Стена/причал как break-line (полилиния на целочисленной сетке).
+// Wall/quay as break-line (polyline on integer grid).
 struct Wall
 {
   std::vector<Point> line;
 };
 
-// Участок суши (LNDARE из ENC): граничные отрезки колец (exterior + interior-дыры в один список,
-// even-odd ray-cast сам исключает дыры). Нужен для маски: над сушей пайплайн НЕ интерполирует глубину.
+// Land area (LNDARE from ENC): boundary segments of rings (exterior + interior-holes in one list,
+// even-odd ray-cast excludes holes). Needed for mask: pipeline does NOT interpolate depth over land.
 struct LandArea
 {
   std::vector<Segment> boundary;
 };
 
-// Разреженный чарт = ВХОД пайплайна (BRIEF §1): контуры, соундинги, DEPARE, стены.
-// scale/origin -- параметры квантизации (grid <-> world), чтобы рендер мог вернуться в мир.
+// Sparse chart = PIPELINE INPUT (BRIEF §1): contours, soundings, DEPARE, walls.
+// scale/origin — quantization parameters (grid ↔ world) for render to return to world.
 struct SparseChart
 {
   double scale = 1.0;
@@ -53,34 +53,34 @@ struct SparseChart
 struct ChartBuildOptions
 {
   std::vector<double> levels = {10.0, 15.0, 20.0};
-  // Шаг упрощённой DEM-сетки для синтетических соундингов: чарт получает не регулярный sample,
-  // а картографические экстремумы (ямы/банки/тальвеговые точки), найденные на coarsened field.
+  // Step of coarse DEM grid for synthetic soundings: chart receives not regular sample,
+  // but cartographic extrema (pits/banks/thalweg points) found on coarsened field.
   int soundingStep = 24;
   double depareZmin = 10.0;
   double depareZmax = 20.0;
-  // Знаменатель целевого масштаба компиляции (напр. 50000 для 1:50k): синтетические контуры
-  // marching-squares прореживаются Douglas-Peucker под допуск ~0.3 мм·знаменатель, чтобы лечь в
-  // коридор плотности реальных ENC-изобат (задача 086). 0 = без генерализации (совместимость).
-  // Применять ТОЛЬКО к синтетике демо; реальные ENC-контуры уже генерализованы.
+  // Target scale denominator (e.g., 50000 for 1:50k): synthetic marching-squares contours are
+  // thinned Douglas-Peucker under tolerance ~0.3 mm·denominator to fit density corridor of real
+  // ENC isobaths (task 086). 0 = no generalization (compatibility). Apply ONLY to demo synthetic;
+  // real ENC contours already generalized.
   double targetScaleDenom = 0.0;
-  // Break-lines (стены/коастлайн, grid-координаты), у которых генерализация НЕ упрощает вершины
-  // контура — иначе контур вдоль констрейнта схлопывается в длинное ребро → сливер (JOURNEY §59).
-  // Каллер заполняет ДО buildSparseChart (стены он строит сам). Пусто = защита выключена.
+  // Break-lines (walls/coastline, grid coordinates) where generalization does NOT thin contour vertices
+  // — otherwise contour along constraint collapses to long edge → sliver (JOURNEY §59).
+  // Caller fills BEFORE buildSparseChart (caller builds walls). Empty = protection disabled.
   std::vector<Segment> protectLines;
-  // Break-lines (grid), на которые снапятся crossings marching-squares, если DEM-ячейка режет
-  // нулевой-width fault/wall. Это чинит 094: исходный контур у стены должен лежать на стене, а не
-  // внутри соседней DEM-ячейки.
+  // Break-lines (grid) onto which marching-squares crossings snap if DEM cell cuts
+  // zero-width fault/wall. This fixes 094: contour at wall should lie ON wall, not
+  // inside adjacent DEM cell.
   std::vector<Segment> breakLines;
 };
 
 DeparePolygon buildDepare(const TruthField &field, double zmin, double zmax, const Quantizer &quant);
 Wall buildWall(const SeabedParams &params, const Quantizer &quant);
 
-// Собрать чарт (контуры + соундинги + DEPARE) из ЛЮБОГО truth-поля. Стены добавляет caller
-// (аналитическая стена — buildWall; реальные — из ENC), чтобы сборка не зависела от источника.
+// Assemble chart (contours + soundings + DEPARE) from ANY truth field. Walls added by caller
+// (analytical wall — buildWall; real ones from ENC) so assembly is source-agnostic.
 SparseChart buildSparseChart(const TruthField &field, const Quantizer &quant, const ChartBuildOptions &opts);
 
-// Текстовая сериализация чарта. Координаты целые (точно); double — с precision 17 (round-trip).
+// Text serialization of chart. Coordinates integer (exact); double with precision 17 (round-trip).
 void writeChart(const SparseChart &chart, const std::string &path);
 SparseChart readChart(const std::string &path);
 

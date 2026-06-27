@@ -10,7 +10,7 @@ namespace leadline
 namespace
 {
 
-// Удвоенная площадь грани f (положительна — грани CDT ориентированы CCW).
+// Doubled area of face f (positive — CDT faces oriented CCW).
 double faceArea2(const TinField &tin, int f)
 {
   const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(f)];

@@ -1,9 +1,9 @@
-// Диагностика морщин CT-поверхности на РЕАЛЬНОМ чарте (063): различить ДВА механизма ряби —
-//   (A) overshoot: контрольные точки CT вылезают за угловой z-bracket грани (звон амплитуды);
-//   (B) oscillation: per-vertex градиенты соседних вершин знакопеременны (поле «дрожит» — то, что
-//       лимитер/tension убрать НЕ может, лечится только сглаживанием поля).
-// Меряем оба счётчика при tension ON и OFF + цену tension по fidelity (насколько ужаты градиенты).
-// Это решает, какой метод из surface_wrinkle_fixes применять, не «починив не тот слой».
+// Diagnostics of wrinkles on CT surface on REAL chart (063): distinguish TWO ripple mechanisms —
+//   (A) overshoot: CT control points stick out beyond corner z-bracket of face (amplitude ringing);
+//   (B) oscillation: per-vertex gradients of neighboring vertices alternate sign (field "shakes" — what
+//       limiter/tension CANNOT remove, cured only by field smoothing).
+// Measure both counters with tension ON and OFF + cost of tension by fidelity (how much gradients squeezed).
+// This decides which method from surface_wrinkle_fixes to apply, not "fixing the wrong layer".
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -27,12 +27,12 @@ namespace
 
 struct Stats
 {
-  double overshootFrac = 0.0; // доля граней, где CT-span выходит за угловой bracket
-  double oscFrac = 0.0;       // доля не-стенных рёбер со знакопеременным градиентом концов
-  double meanGradMag = 0.0;   // средняя |g| по вершинам (прокси fidelity: tension её душит)
+  double overshootFrac = 0.0; // fraction of faces where CT-span escapes corner bracket
+  double oscFrac = 0.0;       // fraction of non-wall edges with alternating gradient sign at endpoints
+  double meanGradMag = 0.0;   // mean |g| over vertices (fidelity proxy: tension throttles it)
 };
 
-// Доля граней, где выпуклая оболочка контрольных точек CT выходит за [min,max] угловых глубин.
+// Fraction of faces where convex hull of CT control points escapes [min,max] corner depths.
 double overshootFraction(const TinField &tin, const std::vector<std::array<double, 2>> &vg)
 {
   const std::vector<Triangle> &tris = tin.ct.mesh.triangles;
@@ -50,7 +50,7 @@ double overshootFraction(const TinField &tin, const std::vector<std::array<doubl
   return tris.empty() ? 0.0 : static_cast<double>(ring) / static_cast<double>(tris.size());
 }
 
-// Доля не-стенных рёбер (origin<dest, без дублей), где dot(g_u,g_w)<0 при не-нулевых градиентах.
+// Fraction of non-wall edges (origin<dest, no duplicates), where dot(g_u,g_w)<0 with nonzero gradients.
 double oscillationFraction(const Dcel &dcel, const std::vector<std::array<double, 2>> &vg)
 {
   int flips = 0;

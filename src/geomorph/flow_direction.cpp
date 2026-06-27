@@ -16,12 +16,12 @@ FaceFlow faceFlowDirection(const TinField &tin, int face)
   FaceFlow ff;
   ff.face = face;
   ff.slope = rise;
-  if (fs.aspect < 0.0 || rise == 0.0) // faceSlope: aspect<0 ⇒ плоская грань (направления нет)
+  if (fs.aspect < 0.0 || rise == 0.0) // faceSlope: aspect<0 ⇒ flat face (no direction)
   {
     ff.isFlat = true;
     return ff;
   }
-  ff.dirX = fs.dzdx / rise; // антиградиент глубины = downslope (вода течёт в сторону большей глубины)
+  ff.dirX = fs.dzdx / rise; // antigradient of depth = downslope (water flows toward greater depth)
   ff.dirY = fs.dzdy / rise;
   return ff;
 }
@@ -41,22 +41,22 @@ std::vector<FaceFlow> faceFlowDirections(const TinField &tin)
 namespace
 {
 
-// Внешняя нормаль ребра a→b грани (c — третья вершина, внутри): правая (dy,−dx), если c СЛЕВА (orient2d>0),
-// иначе левая. Сторона (знак) — ТОЧНЫЙ orient2d на целых вершинах, не float/epsilon.
+// Outward normal of edge a→b of face (c — third vertex, inside): right (dy,−dx) if c LEFT (orient2d>0),
+// else left. Side (sign) — EXACT orient2d on integer vertices, not float/epsilon.
 void outwardNormal(const Point &a, const Point &b, const Point &c, double &nx, double &ny)
 {
   nx = static_cast<double>(b.y - a.y);
   ny = -static_cast<double>(b.x - a.x);
-  if (orient2d(a, b, c) > 0) // c слева от a→b ⇒ внешняя = правая нормаль
+  if (orient2d(a, b, c) > 0) // c left of a→b ⇒ outward = right normal
   {
     return;
   }
-  nx = -nx; // c справа ⇒ внешняя = левая нормаль
+  nx = -nx; // c right ⇒ outward = left normal
   ny = -ny;
 }
 
-// Полуребро грани с наибольшим положительным dot(внешняя нормаль, dir): то, наружу которого «смотрит» сток.
-// −1, если ни одно ребро не имеет положительного dot (pit — антиградиент сходится внутрь).
+// Half-edge of face with largest positive dot(outward normal, dir): the one toward which flow "looks."
+// −1 if no edge has positive dot (pit — antigradient converges inward).
 int bestExitEdge(const Dcel &dcel, int face, double dirX, double dirY)
 {
   const std::vector<Point> &v = dcel.vertices;
@@ -93,11 +93,11 @@ std::optional<int> downstreamEdge(const TinField &tin, const Dcel &dcel, int fac
   const int best = bestExitEdge(dcel, face, ff.dirX, ff.dirY);
   if (best < 0)
   {
-    return std::nullopt; // pit: антиградиент не выходит наружу ни через одно ребро
+    return std::nullopt; // pit: antigradient does not exit any edge outward
   }
   if (neighborFace(dcel, best) < 0)
   {
-    return std::nullopt; // стена (break-edge) или граница оболочки = барьер для стока
+    return std::nullopt; // wall (break-edge) or hull boundary = flow barrier
   }
   return best;
 }

@@ -9,10 +9,10 @@
 namespace leadline
 {
 
-// Отрезок контур-скелета (медиальной оси) внутри одной грани-«рукава»: соединяет середины двух
-// ХОРД грани. Хорда = внутреннее (не constrained, с соседом) ребро между двумя контур-вершинами.
-// Координаты — середины целочисленных рёбер, snap-round к целой сетке (≤0.5 клетки, v2-relax). face —
-// грань-контейнер: отрезок лежит внутри неё по выпуклости (для exact-orient2d containment-теста).
+// Contour skeleton (medial axis) segment inside one face-"channel": connects midpoints of two
+// CHORDS of the face. Chord = interior (not constrained, has neighbor) edge between two contour vertices.
+// Coordinates — midpoints of integer edges, snap-rounded to integer grid (≤0.5 cell, v2-relax). face —
+// container face: segment lies inside it by convexity (for exact-orient2d containment test).
 struct AxisSegment
 {
   Point a;
@@ -20,29 +20,29 @@ struct AxisSegment
   int face = -1;
 };
 
-// Контур-скелет коридора по Chordal Axis Transform (Prasad 1997; робастная TIN-native реализация
-// медиальной оси Thibault-Gold 2000 из нашей Делоне — середины хорд, НЕ центры Вороного, что у
-// тупоугольных граней вылетают наружу коридора). Для каждой грани-«рукава» (ровно две хорды) эмитит
-// осевой отрезок середина-середина. Junction-грани (три хорды, ветвление/карман) и terminal (одна) в
-// этой нарезке отрезков не дают — следующий шаг. Соундинги в ось не входят (хорда — контур↔контур).
-// Высота вдоль оси здесь НЕ назначается (constant-slope/sounding-anchor — отдельные нарезки B/C).
-// Прунинг сирот — отдельным шагом pruneSkeletonComponents. Детерминирован (обход по индексу грани).
+// Contour skeleton of corridor by Chordal Axis Transform (Prasad 1997; robust TIN-native implementation
+// of medial axis Thibault-Gold 2000 from our Delaunay — chord midpoints, NOT Voronoi centers which fly
+// outside corridor for obtuse faces). For each "channel" face (exactly two chords) emits axis segment
+// midpoint-to-midpoint. Junction faces (three chords, branching/pocket) and terminal (one) produce no
+// segments in this slicing — next step. Soundings not in axis (chord — contour↔contour). Height along
+// axis NOT assigned here (constant-slope/sounding-anchor — separate slices B/C). Orphan pruning — separate
+// step pruneSkeletonComponents. Deterministic (traversal by face index).
 [[nodiscard]] std::vector<AxisSegment> contourSkeleton(const TinField &tin, const Dcel &dcel);
 
-// Прунинг по СВЯЗНЫМ КОМПОНЕНТАМ (значимость ветви, не отдельного ребра): отрезки группируются по общим
-// концам (середины хорд совпадают точно), компонента суммарной длины < minLength отбрасывается. Русло —
-// одна длинная связная ось (остаётся); «сироты» в плоских местах — крошечные изолированные компоненты
-// (срезаются). Это и есть «скелет не тупо по всем рёбрам». Per-segment метрика (ширина/контур-ребро) ОТВЕРГНУТА:
-// гейт показал, что она рвёт узкие места реального русла и держит сироты. Детерминирован (порядок отрезков).
-// Источник: Bai, Latecki & Lee 2007 (skeleton pruning by branch significance); Prasad 1997 (CAT twig pruning).
+// Pruning by CONNECTED COMPONENTS (branch significance, not individual edge): segments grouped by shared
+// endpoints (chord midpoints coincide exactly), component of total length < minLength discarded. Channel —
+// one long connected axis (kept); "orphans" in flat places — tiny isolated components (cut). This is
+// "skeleton not naively on all edges." Per-segment metric (width/contour-edge) REJECTED: gate showed it
+// breaks real channel narrow spots and keeps orphans. Deterministic (segment order).
+// Source: Bai, Latecki & Lee 2007 (skeleton pruning by branch significance); Prasad 1997 (CAT twig pruning).
 [[nodiscard]] std::vector<AxisSegment> pruneSkeletonComponents(const std::vector<AxisSegment> &segments,
                                                                double minLength);
 
-// Сшить отрезки скелета в УПОРЯДОЧЕННЫЕ полилинии (цепочки между узлами степени !=2 — концы/ветвления) и
-// проредить каждую Douglas-Peucker с допуском tol (grid-units). Цель — НЕ ставить вершину скелета на каждое
-// пересечение хорды (передискретизация → зубчатая ось и Steiner-взрыв при carve), а разредить ось до масштаба
-// контура; tol берут ~ длине контурного звена. Чистые циклы (все степени 2) не покрываются (для русел редки).
-// Детерминирован (порядок отрезков). Источник: Douglas & Peucker 1973 (line simplification).
+// Stitch skeleton segments into ORDERED polylines (chains between degree-!=2 nodes — ends/branches) and
+// thin each by Douglas-Peucker with tolerance tol (grid-units). Goal — NOT place skeleton vertex on every
+// chord crossing (over-discretization → jagged axis and Steiner explosion on carve), but thin axis to
+// contour scale; tol ~= contour link length. Pure cycles (all degree 2) not covered (rare for channels).
+// Deterministic (segment order). Source: Douglas & Peucker 1973 (line simplification).
 [[nodiscard]] std::vector<std::vector<Point>> skeletonPolylines(const std::vector<AxisSegment> &segments, double tol);
 
 } // namespace leadline

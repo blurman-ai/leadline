@@ -18,28 +18,28 @@ double seabedDepth(const SeabedParams &p, double x, double y)
   const bool wallBand = y >= p.wallY0 && y <= p.wallY1;
   if (wallBand && x >= p.wallX)
   {
-    return 0.0; // причал/суша: отдельная картографическая линия, не батиметрическая поверхность.
+    return 0.0; // quay/land: separate cartographic line, not bathymetric surface.
   }
 
   double depth = p.baseDepth + p.slopePerY * y;
 
-  // Канал: гауссов трог вдоль изогнутой осевой -> дно глубже.
+  // Channel: Gaussian trough along curved axis -> seabed deeper.
   const double cx = p.channelX0 + p.channelAmp * std::sin(p.channelWave * y);
   depth += p.channelDepth * gaussian((x - cx) * (x - cx), p.channelSigma);
 
-  // Банка: гауссов холм -> дно мельче.
+  // Bank: Gaussian hill -> seabed shallower.
   const double bankDist2 = (x - p.bankX) * (x - p.bankX) + (y - p.bankY) * (y - p.bankY);
   depth -= p.bankHeight * gaussian(bankDist2, p.bankSigma);
   depth -= 3.0 * gaussian((x - 170.0) * (x - 170.0) + (y - 360.0) * (y - 360.0), 45.0);
   depth -= 2.4 * gaussian((x - 720.0) * (x - 720.0) + (y - 740.0) * (y - 740.0), 55.0);
 
-  // Локальные ямы вне главного канала: на реальном дне это отдельные промоины/котловины.
+  // Local pits outside main channel: on real seabed these are separate gullies/depressions.
   depth += 3.2 * gaussian((x - 250.0) * (x - 250.0) + (y - 260.0) * (y - 260.0), 50.0);
   depth += 2.8 * gaussian((x - 760.0) * (x - 760.0) + (y - 830.0) * (y - 830.0), 65.0);
   depth += 3.0 * gaussian((x - 550.0) * (x - 550.0) + (y - 880.0) * (y - 880.0), 50.0);
 
-  // У причала вода мелкая у самой стенки и углубляется от неё; изобата 5 м должна быть в воде
-  // на расстоянии от линии причала, а не совпадать с ней.
+  // Near quay water is shallow at wall and deepens away from it; 5 m isobath should be in water
+  // at distance from quay line, not coincide with it.
   if (wallBand && x < p.wallX)
   {
     constexpr double kQuayFaceDepth = 4.0;

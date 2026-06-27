@@ -1,54 +1,54 @@
-# 093 — Ревизия зоопарка surface/refine-методов: вынести измеренные негативы и мёртвый код
+# 093 — Revision of surface/refine methods zoo: extract measured negatives and dead code
 
-- Стадия: 4
-- Модуль: INTERPOLATE / GEOMORPH / VALIDATE
-- Сложность: medium
-- Зависит от: —
-- Блокирует: —
+- Stage: 4
+- Module: INTERPOLATE / GEOMORPH / VALIDATE
+- Complexity: medium
+- Depends on: —
+- Blocks: —
 
-## Цель
+## Goal
 
-За Stage-3/4 накопился набор конкурирующих surface/refine-методов, часть измерена как **честный
-негатив** или **документированный тупик**. Чтобы после интеграции 087–091 не остался клубок и мёртвый
-код (явный запрос автора: «лучше переписать, чтобы не было клубка и мёртвого кода»), пройтись по ним,
-явно классифицировать **KEEP / QUARANTINE / REMOVE** и привести код в соответствие. **Не переписывать
-рабочее**; убрать/изолировать заведомо мёртвое.
+Over Stage-3/4, a set of competing surface/refine methods accumulated, some measured as **honest
+negatives** or **documented dead ends**. To prevent a tangle and dead code from remaining after integration of 087–091
+(explicit author request: "better to rewrite to avoid tangle and dead code"), go through them,
+explicitly classify **KEEP / QUARANTINE / REMOVE** and bring code into alignment. **Do not rewrite
+working code**; remove/isolate knowingly dead code.
 
-## Что сделать (сначала ревизия-список, потом точечные коммиты с ревью между)
+## What to do (first revision list, then targeted commits with review between)
 
-- Инвентаризация кандидатов (по карте кода / DECISIONS):
-  - **`refineSliversInterior`** (`sliver.cpp`) — ДОКУМЕНТИРОВАННЫЙ ТУПИК (edge-midpoint внутр. рёбер:
-    794→1069 щепок). → REMOVE или явный quarantine + тест «не вызывать в pipeline».
-  - **`MlsC0` / steered anisotropic MLS** — измерен как проигрыш P1 (030; DECISIONS 2026-06-20
-    CORRECTION). 063: product default `MlsC0` — под подозрением. → решить: validation-сравнение или
-    убрать из product-пути.
-  - **C1-альтернативы Coons / Powell-Sabin / Nielson** при выбранном product CT (DECISIONS 2026-06-21):
-    PS — C1 не достигнут (crease 8.9°). → KEEP-as-comparison vs REMOVE. Coons — 0° на convex quad,
-    complementary → вероятно KEEP. Nielson — роль дублирует Coons? проверить.
-- Для каждого: вердикт **KEEP** (рабочее/выбранное/нужно для сравнения) / **QUARANTINE** (за флагом, не
-  в pipeline, тест «no-op в продукте») / **REMOVE** (мёртвое, git history хранит).
-- Не смешивать с интеграцией 087–091; отдельные маленькие коммиты, тесты зелёные между. «Никогда не
-  рефактори посреди фичи / без проходящих тестов / код, который не понимаешь» (CLAUDE.md).
-- Что убрано/изолировано и почему (со ссылкой на измеренный негатив) — в DECISIONS, чтобы не возвращаться.
+- Inventory of candidates (by code map / DECISIONS):
+  - **`refineSliversInterior`** (`sliver.cpp`) — DOCUMENTED DEAD END (edge-midpoint of interior edges:
+    794→1069 slivers). → REMOVE or explicit quarantine + test "do not call in pipeline".
+  - **`MlsC0` / steered anisotropic MLS** — measured as loss to P1 (030; DECISIONS 2026-06-20
+    CORRECTION). 063: product default `MlsC0` — under suspicion. → decide: validation comparison or
+    remove from product path.
+  - **C1 alternatives Coons / Powell-Sabin / Nielson** with chosen product CT (DECISIONS 2026-06-21):
+    PS — C1 not achieved (crease 8.9°). → KEEP-as-comparison vs REMOVE. Coons — 0° on convex quad,
+    complementary → probably KEEP. Nielson — role duplicates Coons? check.
+- For each: verdict **KEEP** (working/chosen/needed for comparison) / **QUARANTINE** (behind flag, not
+  in pipeline, test "no-op in product") / **REMOVE** (dead, git history preserves).
+- Do not mix with integration of 087–091; separate small commits, tests green between. "Never
+  refactor during feature / without passing tests / code you don't understand" (CLAUDE.md).
+- What is removed/isolated and why (with link to measured negative) — in DECISIONS, to avoid revisiting.
 
-## Гейт + тест
+## Gate + test
 
-- Это не stage-фича: **гейт = тесты зелёные + /view product-поверхность БАЙТ-идентична до/после**
-  (удаление мёртвого кода не меняет продукт).
-- **Инвариант:** продуктовый surface не изменился (regression: same TIN/metrics); удалённые пути не
-  вызываются (grep/тест).
+- This is not a stage feature: **gate = tests green + /view product surface BYTE-identical before/after**
+  (removing dead code does not change product).
+- **Invariant:** product surface unchanged (regression: same TIN/metrics); removed paths not
+  called (grep/test).
 
-## Публичные источники
+## Public sources
 
-Измеренные негативы уже в DECISIONS/JOURNEY (030 CORRECTION; 043; 063; `refineSliversInterior` §).
-Политика: CLAUDE.md — «решить задачу удалением кода»; «закомментированный/мёртвый код не оставляем —
-есть git history».
+Measured negatives already in DECISIONS/JOURNEY (030 CORRECTION; 043; 063; `refineSliversInterior` §).
+Policy: CLAUDE.md — "solve problem by removing code"; "commented-out/dead code is not left behind —
+git history preserves it".
 
-## Заметки clean-room
+## Clean-room notes
 
-Чистка, ничего не вводит. Детерминизм: продукт байт-идентичен.
+Cleanup, introduces nothing. Determinism: product byte-identical.
 
-## НЕ делать
+## Do NOT
 
-Не трогать выбранный product CT + bracket-tension. Не удалять то, что осознанно держится как
-сравнительный регистр, без согласования. Не делать посреди другой фичи.
+Do not touch chosen product CT + bracket-tension. Do not delete what is deliberately held as
+comparison register without coordination. Do not do it in the middle of another feature.

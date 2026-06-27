@@ -22,10 +22,10 @@ using namespace leadline;
 namespace
 {
 
-constexpr double kScale = 1000.0; // units/meter аналитического Quantizer'а (zScale для ABN)
+constexpr double kScale = 1000.0; // units/meter of analytic Quantizer (zScale for ABN)
 
-// Аналитическая сцена (как gate / 041-тест): реальный пайплайн из аналитического дна (канал+банка+
-// склон+стена). Достаточно богата на наклонные грани, чтобы DDT было что разворачивать.
+// Analytic scene (like gate / 041-test): real pipeline from analytic seabed (channel+bank+
+// slope+wall). Rich enough in oblique faces for DDT to unfold.
 TinField makeAnalytic()
 {
   const GridSpec spec{201, 201, 0.0, 0.0, 5.0, 5.0};
@@ -60,7 +60,7 @@ bool sameMesh(const Triangulation &a, const Triangulation &b)
 
 } // namespace
 
-// Эффект есть: на аналитике пасс реально флипает и снижает суммарный ABN-cost.
+// Effect exists: on analytic data pass actually flips and reduces total ABN-cost.
 LL_TEST(ddt_lowers_abn_on_analytic)
 {
   const TinField tin = makeAnalytic();
@@ -69,18 +69,18 @@ LL_TEST(ddt_lowers_abn_on_analytic)
   CHECK(r.abnAfter < r.abnBefore);
 }
 
-// Инвариант метода: суммарный ABN-cost МОНОТОННО НЕ РАСТЁТ (критерий flip — полный локальный Δ по
-// диагонали+4 внешним рёбрам, не только диагональ → функционал строго падает за flip).
+// Method invariant: total ABN-cost is MONOTONICALLY NON-INCREASING (flip criterion — full local Δ along
+// diagonal+4 outer edges, not just diagonal → functional strictly decreases on flip).
 LL_TEST(ddt_abn_monotone_nonincreasing)
 {
   const TinField tin = makeAnalytic();
-  const DdtResult r = ddtSwap(tin, kScale, 0.01, 0.0); // чистый ABN (alignWeight=0): ABN — сам функционал
+  const DdtResult r = ddtSwap(tin, kScale, 0.01, 0.0); // pure ABN (alignWeight=0): ABN is the functional itself
   CHECK(r.abnAfter <= r.abnBefore);
-  // abnAfter, посчитанный заново на итоговом TIN, совпадает с независимым замером (нет дрейфа).
+  // abnAfter, recomputed on final TIN, matches independent measurement (no drift).
   CHECK(abnCost(r.tin, kScale) == r.abnAfter);
 }
 
-// Все итоговые грани CCW и невырождены (flip только на строго выпуклых квадах, точный orient2d).
+// All final faces CCW and non-degenerate (flip only on strictly convex quads, exact orient2d).
 LL_TEST(ddt_all_faces_ccw)
 {
   const TinField tin = makeAnalytic();
@@ -93,7 +93,7 @@ LL_TEST(ddt_all_faces_ccw)
   }
 }
 
-// Originals immutable: вершины (xy) и depth не изменились — нулевое отклонение.
+// Originals immutable: vertices (xy) and depth unchanged — zero deviation.
 LL_TEST(ddt_originals_zero_deviation)
 {
   const TinField tin = makeAnalytic();
@@ -111,7 +111,7 @@ LL_TEST(ddt_originals_zero_deviation)
   }
 }
 
-// Legality: список constrained-сегментов CDT не тронут (флипаем только triangles).
+// Legality: CDT's constrained-segment list is untouched (we flip only triangles).
 LL_TEST(ddt_constrained_list_immutable)
 {
   const TinField tin = makeAnalytic();
@@ -125,7 +125,7 @@ LL_TEST(ddt_constrained_list_immutable)
   }
 }
 
-// Скептик: ни одно constrained/wall-ребро не исчезло как РЕБРО грани (flip их не порвал).
+// Skeptic: no constrained/wall-edge vanished as a FACE EDGE (flip did not break them).
 LL_TEST(ddt_constrained_edges_still_present)
 {
   const TinField tin = makeAnalytic();
@@ -155,7 +155,7 @@ LL_TEST(ddt_constrained_edges_still_present)
   CHECK(missing == 0);
 }
 
-// Детерминизм: два прогона → байт-идентичный TIN и равное число флипов.
+// Determinism: two runs → byte-identical TIN and equal number of flips.
 LL_TEST(ddt_deterministic)
 {
   const TinField tin = makeAnalytic();
@@ -165,8 +165,8 @@ LL_TEST(ddt_deterministic)
   CHECK(sameMesh(a.tin.ct.mesh, b.tin.ct.mesh));
 }
 
-// DoD-guard: пасс НЕ создаёт новых щепок (мин-угол < порога) — direction-aware guard блокирует
-// косую под-floor щепку, допуская лишь тонкие грани ВДОЛЬ фичи. Число щепок не растёт.
+// DoD-guard: pass does NOT create new slivers (min-angle < threshold) — direction-aware guard blocks
+// oblique sub-floor sliver, allowing only thin faces ALONG feature. Sliver count does not grow.
 LL_TEST(ddt_guard_no_new_slivers)
 {
   const TinField tin = makeAnalytic();
@@ -177,7 +177,7 @@ LL_TEST(ddt_guard_no_new_slivers)
   }
 }
 
-// Фикс-точка: повторный пасс по уже-DDT-мешу ничего не флипает (сходимость).
+// Fixed-point: second pass on already-DDT mesh flips nothing (convergence).
 LL_TEST(ddt_idempotent_second_pass)
 {
   const TinField tin = makeAnalytic();

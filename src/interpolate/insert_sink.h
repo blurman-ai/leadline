@@ -6,22 +6,22 @@
 namespace leadline
 {
 
-// Хук вставки вершины (085/040): РАЗДЕЛЯЕТ вычисление и вставку. Оператор апскейла решает, КУДА
-// вставить точку и с какой глубиной (вычисление), и зовёт insert() — а РЕАЛИЗАЦИЯ решает, что с ней
-// сделать: только добавить в набор узлов или ещё и нарисовать в probe. Оператор про probe не знает —
-// инструментация подключается снаружи, через сменный sink (ноль копипаста в операторах).
+// Vertex insertion hook (085/040): SEPARATES computation and insertion. Upscale operator decides WHERE
+// to insert point and at what depth (computation), and calls insert() — IMPLEMENTATION decides what to do:
+// only add to node set or also render in probe. Operator knows nothing of probe —
+// instrumentation plugged externally via swappable sink (zero boilerplate in operators).
 class InsertSink
 {
 public:
   virtual ~InsertSink() = default;
-  virtual int insert(const Point &p, double depth) = 0; // -> индекс нового узла
-  // Растущий набор узлов (для пересборки TIN между проходами оператора).
+  virtual int insert(const Point &p, double depth) = 0; // -> new node index
+  // Growing set of nodes (for TIN rebuild between operator passes).
   [[nodiscard]] virtual CdtInput &io() = 0;
   [[nodiscard]] virtual const CdtInput &io() const = 0;
 };
 
-// База: дописывает Steiner-узел в CdtInput (координата + глубина; wallNode=false — Steiner не на стене).
-// io() даёт растущий набор для пересборки TIN между проходами. Оригиналы immutable (только append).
+// Base: appends Steiner node to CdtInput (coordinate + depth; wallNode=false — Steiner not on wall).
+// io() gives growing set for TIN rebuild between passes. Originals immutable (append-only).
 class InputSink : public InsertSink
 {
 public:

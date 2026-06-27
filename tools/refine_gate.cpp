@@ -1,8 +1,8 @@
-// Гейт уплотнения TIN Steiner-вершинами (040): TIN ДО/ПОСЛЕ refine. Крупные грани между контурами
-// (данных мало) дробятся центроидом; высота новой вершины — барицентрика по содержащей грани (в
-// bracket). Экспортит две триангуляции (XY вершин в мире + грани с флагом «плоская») и число
-// исходных вершин (новые = Steiner) для plot_refine.py. ТОЛЬКО логика — рисует Python.
-// По умолчанию реальный чарт US3CT1AA; argv[1] — путь к другому .chart; argv[2] — maxMeanEdge.
+// TIN densification gate with Steiner vertices (040): TIN BEFORE/AFTER refine. Large faces between contours
+// (sparse data) subdivided by centroid; height of new vertex — barycentric over containing face (in
+// bracket). Exports two triangulations (XY vertices in world + faces with "flat" flag) and count of
+// original vertices (new = Steiner) for plot_refine.py. LOGIC ONLY — Python renders.
+// Default real chart US3CT1AA; argv[1] — path to other .chart; argv[2] — maxMeanEdge.
 #include <cstdio>
 #include <cstdlib>
 #include <string>
@@ -22,8 +22,8 @@ using namespace leadline;
 namespace
 {
 
-// Печать триангуляции: 'TAG nv nf flat origV', nv строк "x y depth", nf строк "a b c isFlat".
-// origV — число исходных вершин (индекс >= origV → Steiner, плоттер красит отдельно).
+// Print triangulation: 'TAG nv nf flat origV', nv lines "x y depth", nf lines "a b c isFlat".
+// origV — count of original vertices (index >= origV → Steiner, plotter colors separately).
 void emit(const char *tag, const TinField &tin, const SparseChart &chart, int origV)
 {
   const std::vector<Point> &v = tin.ct.mesh.vertices;

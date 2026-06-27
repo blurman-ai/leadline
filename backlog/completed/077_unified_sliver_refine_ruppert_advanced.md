@@ -1,90 +1,62 @@
-# 077 — Единый рефайнмент щепок («Руперт advanced»): grid-safe вставка в центр кластера
+# 077 — Unified sliver refinement ("Ruppert advanced"): grid-safe insertion into cluster center
 
-Добить щепки. Объединяет фэн-центр (072) и Руперт в ОДНУ операцию. Опирается на 076 (быстрый CDT
-→ инкрементальная локальная вставка) и v2-relax §2/§3 (snap ≤1 клетки).
+Finish slivers. Unifies fan-center (072) and Ruppert into ONE operation. Relies on 076 (fast CDT → incremental local insertion) and v2-relax §2/§3 (snap ≤1 cell).
 
-## Что усвоено (из 072 + реальных данных, НЕ повторять ошибок)
-- **Две РАЗНЫЕ сущности, не смешивать:**
-  - **ПЛОСКАЯ щепка** — все 3 вершины на ОДНОМ уровне (одна изобата). Это **честный invalid-flat**,
-    ОТДЕЛЬНЫЙ вопрос (задачи 041/059). Вставкой её не «убрать» — у неё нет градиента. **ПРОПУСКАЕМ.**
-  - **Щепка с ПЕРЕПАДОМ** — вершины на разных уровнях (изобата→изобата / изобата→саундинг). У неё
-    реальный градиент → она морщит поверхность. **ЭТО мишень.**
-- **Фэн-центр на РЕАЛЬНОМ чарте убирает ~0** (US5NY1CM: 12 проходов, +9232 точки, щепок 11081→11161 —
-  churn). Аналитическое −49% (794→406) НЕ перенеслось: реальная популяция = входные иглы + плоские,
-  которые фэн не трогает. Вывод: целиться ТОЛЬКО в depth-spanning, и обобщить кластеризацию.
+## What learned (from 072 + real data, DON'T repeat mistakes)
+- **Two DIFFERENT entities, don't mix:**
+  - **FLAT sliver**—all 3 vertices at ONE level (one isobath). This is **honest invalid-flat**, SEPARATE issue (tasks 041/059). Can't "remove" by insertion—it has no gradient. **SKIP.**
+  - **Sliver WITH SPAN**—vertices at different levels (isobath→isobath / isobath→sounding). Real gradient → wrinkles surface. **THIS is target.**
+- **Fan-center on REAL chart removes ~0** (US5NY1CM: 12 passes, +9232 points, slivers 11081→11161—churn). Analytic −49% (794→406) did NOT transfer: real population = input spikes + flats, fan doesn't touch. Conclusion: target ONLY depth-spanning, generalize clustering.
 
-## Идея автора — унификация
-Всё = вставка точки в **центр кластера depth-spanning щепок размера 1..N**:
-- **Кластер = СМЕЖНЫЕ щепки вокруг вершины в пределах НЕБОЛЬШОГО углового охвата** (исходный критерий
-  фэна: растить, пока угол от начала до конца кластера ≈ ≤30°, порог подобрать). N≥2 таких → центроид.
-- **Разнесённые БОЛЬШИМ углом НЕ соединять** (правка автора 2026-06-22) — это не один фэн, центроид лёг
-  бы мимо обеих. Каждую такую считаем ОДИНОЧНОЙ. (Текущий `refineSliverFans` группирует ВСЕ инцидентные
-  вершине щепки без проверки охвата — это надо чинить: добавить угловой критерий смежности.)
-- **N=1** (одиночная ИЛИ отрезанная большим углом) = **вырожденный фэн = центр треугольника =
-  circumcenter Руперта** (snap ≤1 клетки).
-- ⇒ Руперт — ЧАСТНЫЙ случай фэна. Один код на все N, но кластер только из СМЕЖНЫХ-по-углу.
+## Author's idea—unification
+Everything = insert point into **center of depth-spanning sliver cluster size 1..N**:
+- **Cluster = ADJACENT slivers around vertex within SMALL angular span** (original fan criterion: grow while angle from start to end of cluster ≈ ≤30°, tune threshold). N≥2 such → centroid.
+- **Separated by BIG angle DON'T link** (author's fix 2026-06-22)—not one fan, centroid would miss both. Count each such as SINGLE. (Current `refineSliverFans` groups ALL vertex-incident slivers without span check—must fix: add angular adjacency criterion.)
+- **N=1** (single OR cut by big angle) = **degenerate fan = triangle center = Ruppert circumcenter** (snap ≤1 cell).
+- ⇒ Ruppert—SPECIAL case of fan. One code for all N, but cluster only from ANGULAR-ADJACENT.
 
-## Выбор центра (скептик — не центроид везде!)
-- **N≥2:** центроид вершин кластера (кластер — фат-регион, внутренняя точка есть).
-- **N=1:** центроид тонкого треугольника лежит ПОЧТИ на длинном ребре → углы не толстеют. Руперт берёт
-  **circumcenter** (равноудалён от 3 вершин → правильная форма), но он ДАЛЕКО/снаружи → может задеть
-  констрейнт. Значит N=1 → circumcenter + правило encroachment.
+## Choice of center (skeptic—not centroid everywhere!)
+- **N≥2:** centroid of cluster vertices (cluster—fat region, interior point exists).
+- **N=1:** centroid of thin triangle lies NEAR long edge → angles don't fatten. Ruppert takes **circumcenter** (equidistant from 3 vertices → proper form), but FAR/outside → may hit constraint. Thus N=1 → circumcenter + encroachment rule.
 
-## ОГРАНИЧЕНИЯ (правила — соблюдать жёстко)
-1. **Грид + точные целые предикаты** (CLAUDE.md §3) — НЕ трогаем. Вставленная точка целая.
-2. **Snap ≤1 клетки** (v2-relax, DECISIONS 2026-06-22): центр (особенно off-grid circumcenter для N=1)
-   округляем на грид в пределах ≤1 единицы. Это и делает одиночный случай решаемым (раньше упирался в
-   lattice-emptiness).
-3. **Encroachment (Руперт):** если центр попадает в диаметральный круг КОНСТРЕЙНД-субсегмента (или ближе
-   margin к нему) — НЕ вставляем центр, а **дробим субсегмент** в целой точке НА нём (для примитивных
-   сегментов — с ≤1-клетки flex по §2-relax). Не заходить за/близко к фикс-рёбрам.
-4. **ТОЛЬКО depth-spanning** (перепад глубины > eps). Плоские (invalid-flat) пропускаем — отдельная
-   задача.
-5. **Bracket:** Z вставленной точки строго между окаймляющими уровнями (12 не выходит из 10–15).
-6. **Детерминизм:** обход по индексам, без RNG/часов.
-7. **Инкрементально:** после 076 у CDT есть смежность + walk → вставлять в СУЩЕСТВУЮЩИЙ меш (локальная
-   каверна Bowyer-Watson вокруг точки), НЕ перестраивать с нуля каждый проход. Это и даёт «секунды».
+## CONSTRAINTS (rules—obey strictly)
+1. **Grid + exact integer predicates** (CLAUDE.md §3)—untouched. Inserted point is integer.
+2. **Snap ≤1 cell** (v2-relax, DECISIONS 2026-06-22): center (especially off-grid circumcenter for N=1) round to grid within ≤1 unit. This makes single case solvable (used to hit lattice-emptiness).
+3. **Encroachment (Ruppert):** if center falls in diametral circle of CONSTRAINED subsegment (or closer margin)—DON'T insert center, **split subsegment** at integer point ON it (for primitive segments—with ≤1-cell flex per §2-relax). Don't step over/near fixed edges.
+4. **ONLY depth-spanning** (depth gap > eps). Flat (invalid-flat) skip—separate task.
+5. **Bracket:** inserted point's Z strictly between bounding levels (12 not out of 10–15).
+6. **Determinism:** traverse by indices, no RNG/clock.
+7. **Incrementally:** after 076 CDT has adjacency + walk → insert into EXISTING mesh (local Bowyer–Watson cavity around point), NOT rebuild from scratch each pass. This gives "seconds".
 
-## ПРОВЕРКИ / ГЕЙТЫ
-- **Визуальный гейт** (insert-demo, tools/viewer/insert.html): слой depth-spanning щепок → к 0; слой
-  плоских — отдельно (не трогаем); поверхность до/после — морщины на spanning УШЛИ.
-- **Инвариантные тесты:** bracket держит; оригиналы в пределах ≤1 клетки; детерминизм байт-в-байт;
-  весь `ctest` зелёный.
-- **Перф:** инкрементальная вставка → полный рефайнмент 24k-чарта за ~секунды (не 38с).
-- **Headline-число:** depth-spanning щепок на реальном чарте → ~0. Это и есть «добить щепки».
+## CHECKS / GATES
+- **Visual gate** (insert-demo, tools/viewer/insert.html): depth-spanning sliver layer → ~0; flat layer—separate (untouched); surface before/after—wrinkles on spanning GONE.
+- **Invariant tests:** bracket holds; originals within ≤1 cell; determinism byte-for-byte; all `ctest` green.
+- **Performance:** incremental insertion → full refinement of 24k-chart in ~seconds (not 38s).
+- **Headline number:** depth-spanning slivers on real chart → ~0. This is "finish slivers".
 
-## Зависимости
-- **076** (быстрый CDT, walk, смежность) — DONE. Даёт инкрементальную локальную вставку.
-- **v2-relax §2/§3** (snap ≤1 клетки) — DONE (DECISIONS 2026-06-22).
-- **072** (фэн-центр) — обобщаем (N≥3 → N≥1).
-- **041/059** (invalid-flat) — плоские щепки лечатся ТАМ, не здесь.
+## Dependencies
+- **076** (fast CDT, walk, adjacency)—DONE. Gives incremental local insertion.
+- **v2-relax §2/§3** (snap ≤1 cell)—DONE (DECISIONS 2026-06-22).
+- **072** (fan-center)—generalize (N≥3 → N≥1).
+- **041/059** (invalid-flat)—flat slivers treated THERE, not here.
 
-## Шаги (порядок исполнения)
-1. Классификатор щепок по перепаду (flat/spanning) — уже в insert-demo (`collectSliverTris` kind 0/1),
-   развести в вьювере по слоям. Гейт: видно spanning отдельно от flat.
-2. Инкрементальная вставка одной точки в существующий меш (использовать примитив 076 / вынести
-   `insertPointInto(mesh, adjacency, p)`), вместо полного rebuild.
-3. Единый `refineSliverClusters`: группировка depth-spanning щепок в кластеры 1..N; центр (центроид
-   N≥2 / circumcenter N=1) + snap ≤1; encroachment→split; bracket-Z. Skip flat.
-4. Прогон на реальном чарте: spanning→~0, замер времени, визуальный гейт до/после.
-5. Тест-инварианты (bracket, ≤1-клетки, детерминизм) + lizard/format.
+## Steps (execution order)
+1. Sliver classifier by span (flat/spanning)—already in insert-demo (`collectSliverTris` kind 0/1), separate in viewer by layer. Gate: spanning visible apart from flat.
+2. Incremental insertion of single point into existing mesh (use primitive 076 / extract `insertPointInto(mesh, adjacency, p)`), not full rebuild.
+3. Single `refineSliverClusters`: group depth-spanning slivers into clusters 1..N; center (centroid N≥2 / circumcenter N=1) + snap ≤1; encroachment→split; bracket-Z. Skip flat.
+4. Run on real chart: spanning→~0, time measurement, visual gate before/after.
+5. Test invariants (bracket, ≤1-cell, determinism) + lizard/format.
 
-## Чекпоинт
-- [x] шаг 1: flat/spanning в вьювере (insert-demo + steps-demo, слои разведены)
-- [ ] шаг 2: инкрементальная вставка (без full rebuild) — 078, отложено
-- [x] шаг 3: единый refineSliverClusters (N=1..N, off-center N=1, skip flat, без encroach-split)
-- [~] шаг 4: реальный чарт — spanning −58..81%, bloat ×1.3–1.5 (НЕ →0; остаток разобран ниже)
-- [x] шаг 5: тесты + lizard (136 тестов зелёные)
+## Checkpoint
+- [x] step 1: flat/spanning in viewer (insert-demo + steps-demo, layers separated)
+- [ ] step 2: incremental insertion (no full rebuild)—078, deferred
+- [x] step 3: single refineSliverClusters (N=1..N, off-center N=1, skip flat, no encroach-split)
+- [~] step 4: real chart—spanning −58..81%, bloat ×1.3–1.5 (NOT →0; remainder analyzed below)
+- [x] step 5: tests + lizard (136 tests green)
 
-## Статус 2026-06-22 (коммиты 5d3ec8f, 6305e97)
-**Главный фикс — apex-владение** (JOURNEY §47): щепка принадлежит ровно одному владельцу (острый кончик),
-а не всем трём вершинам. Убрал тройной счёт центра фэна → вставка +39400→+6810 точек, bloat ×2.6→×1.28.
-**Остаток разобран** (JOURNEY §48, `tools/sliver_residue.cpp`): три популяции — PINNED (2/3–4/5, апекс на
-контуре, by design не трогаем), FREE-пологое (<2м, слабый артефакт), FREE-крутое (>5м, реальный склон).
-Единого класса-бага нет → защитимая стоп-точка. **Осталось до закрытия 077:** доказать замером, benign
-ли PINNED для синтетических изобат → вынесено в **задачу 080**. spanning→~0 (шаг 4) недостижим и НЕ цель:
-часть остатка — настоящий крутой рельеф.
+## Status 2026-06-22 (commits 5d3ec8f, 6305e97)
+**Main fix—apex ownership** (JOURNEY §47): sliver belongs to exactly one owner (sharp tip), not all three vertices. Removed triple fan-center count → insertion +39400→+6810 points, bloat ×2.6→×1.28. **Remainder analyzed** (JOURNEY §48, `tools/sliver_residue.cpp`): three populations—PINNED (2/3–4/5, apex on contour, by design untouched), FREE-gentle (<2m, weak artifact), FREE-steep (>5m, real slope). No single bug class → defensible stop-point. **Remaining to close 077:** prove by measurement, if PINNED benign for synthetic isobaths → moved to **task 080**. spanning→~0 (step 4) unreachable and NOT goal: part of remainder is real steep relief.
 
 
-## ✅ Завершено (2026-06-23)
-Коммит 5d3ec8f. apex-владение убрало тройной счёт (bloat ×2.6→×1.28). Остаток разобран (080). JOURNEY §47-48.
+## ✅ Completed (2026-06-23)
+Commit 5d3ec8f. Apex-ownership removed triple count (bloat ×2.6→×1.28). Remainder analyzed (080). JOURNEY §47-48.

@@ -17,32 +17,32 @@ namespace
 
 constexpr double kPi = 3.14159265358979323846;
 
-// Глубина поверхности в точке q, смещённой на (dx,dy) grid-единиц; nullopt вне выпуклой оболочки.
+// Surface depth at point q offset by (dx,dy) grid units; nullopt outside convex hull.
 std::optional<double> probeDepth(const TinField &tin, const Dcel &dcel, Point q, double dx, double dy)
 {
   const Point p{q.x + static_cast<std::int64_t>(std::lround(dx)), q.y + static_cast<std::int64_t>(std::lround(dy))};
   return sampleDepth(tin, dcel, p, 0);
 }
 
-// Решение по уже снятым измерениям (чистая функция — здесь и итерируется правило формы).
+// Decision based on already-taken measurements (pure function — form rule iterated here).
 Corridor decideCorridor(const CorridorProbe &p, const CorridorParams &params)
 {
-  if (std::fabs(p.kc) <= params.tau) // нет знаковой морфологии -> склон
+  if (std::fabs(p.kc) <= params.tau) // no signed morphology → slope
   {
     return Corridor::Slope;
   }
   const ClosureStats s = closureStats(p, params.closeFrac);
-  if (s.nPairs < params.minPairsJudge || s.nClosedPairs == 0) // мало осей в оболочке / не замыкается -> склон
+  if (s.nPairs < params.minPairsJudge || s.nClosedPairs == 0) // few axes in hull / no closure → slope
   {
-    return Corridor::Slope; // у границы/в разреженной зоне зонд уходит за оболочку: 1/1 != «замкнуто во все стороны»
+    return Corridor::Slope; // at boundary/sparse zone probe goes outside hull: 1/1 != "closed all around"
   }
   const bool closed = s.nClosedPairs == s.nPairs && s.nClosedPairs >= params.minPairsClosed &&
-                      s.aniso >= params.roundness; // замкнуто во все стороны (≥3 из 4 пар, изотропно)
-  if (p.kc < 0.0)                                  // вогнуто
+                      s.aniso >= params.roundness; // closed all around (≥3 of 4 pairs, isotropic)
+  if (p.kc < 0.0)                                  // concave
   {
     return closed ? Corridor::Pit : Corridor::Channel;
   }
-  return closed ? Corridor::Bank : Corridor::Ridge; // выпукло
+  return closed ? Corridor::Bank : Corridor::Ridge; // convex
 }
 
 } // namespace
@@ -84,7 +84,7 @@ CorridorProbe classifyCorridorProbe(const CorridorView &view, int face, Point q,
   p.kc = planCurvatureAt(tin, view.dcel, view.af, face, q);
   p.zc = baryDepth(tin, face, q);
   p.step = params.probe * faceMeanEdge(tin, face);
-  const double sgn = p.kc < 0.0 ? 1.0 : -1.0; // вогнуто -> закрытие = мелеет; выпукло -> углубляется
+  const double sgn = p.kc < 0.0 ? 1.0 : -1.0; // concave → closure = shallows; convex → deepens
   for (int k = 0; k < kCorridorDirs; ++k)
   {
     const double a = 2.0 * kPi * k / kCorridorDirs;

@@ -40,7 +40,7 @@ bool ccw(const Triangulation &t, const Triangle &tr)
   return orient2d(t.vertices[tr.a], t.vertices[tr.b], t.vertices[tr.c]) > 0;
 }
 
-// Сильный инвариант Делоне: ни одна вершина не строго внутри окружности любого треугольника.
+// Strong Delaunay invariant: no vertex strictly inside circumcircle of any triangle.
 bool isDelaunay(const Triangulation &t)
 {
   for (const Triangle &tr : t.triangles)
@@ -53,7 +53,7 @@ bool isDelaunay(const Triangulation &t)
       }
       if (inCircle(t.vertices[tr.a], t.vertices[tr.b], t.vertices[tr.c], t.vertices[p]) > 0)
       {
-        return false; // строго внутри -> не Делоне
+        return false; // strictly inside → not Delaunay
       }
     }
   }
@@ -73,8 +73,8 @@ std::vector<Point> grid4x4()
   return pts;
 }
 
-// Канонический набор треугольников: каждый как отсортированная тройка ИНДЕКСОВ ВЕРШИН по
-// координате (а не по индексу), чтобы сравнение не зависело от порядка вставки/нумерации вершин.
+// Canonical triangle set: each as sorted triple of vertex COORDINATES
+// (not indices) so comparison independent of insertion/numbering order.
 std::set<std::tuple<long, long, long, long, long, long>> triCoordSet(const Triangulation &t)
 {
   std::set<std::tuple<long, long, long, long, long, long>> out;
@@ -115,7 +115,7 @@ bool meshHasEdge(const Triangulation &t, int u, int v)
   return false;
 }
 
-// Каждое заданное ограничение присутствует ребром выходного TIN (инвариант constraint-preservation).
+// Each specified constraint present as edge of output TIN (constraint-preservation invariant).
 bool allConstraintsArePresent(const ConstrainedTriangulation &ct)
 {
   for (const ConstraintSegment &c : ct.constrained)
@@ -130,28 +130,28 @@ bool allConstraintsArePresent(const ConstrainedTriangulation &ct)
 
 LL_TEST(delaunay_too_few_points) { CHECK(delaunay({{0, 0}, {1, 1}}).triangles.empty()); }
 
-// Ограничение, которое уже является ребром Делоне, помечается без изменения сетки.
+// Constraint already a Delaunay edge marked without mesh change.
 LL_TEST(constrained_marks_existing_edge)
 {
   const std::vector<Point> pts = {{0, 0}, {100, 0}, {50, 80}};
   const ConstrainedTriangulation ct = delaunayConstrained(pts, {{0, 1, false}});
-  REQUIRE(ct.mesh.triangles.size() == 1); // один треугольник — все три ребра есть
+  REQUIRE(ct.mesh.triangles.size() == 1); // one triangle — all three edges present
   REQUIRE(ct.constrained.size() == 1);
   CHECK(allConstraintsArePresent(ct));
 }
 
-// Ограничение (0,1), пересекающее исходную диагональ (2,3): требует вставки (Anglada).
-// Для этой конфигурации Делоне выбирает короткую вертикаль (2,3) — длинную (0,1) надо вставить.
+// Constraint (0,1) crossing original diagonal (2,3): requires insertion (Anglada).
+// For this configuration Delaunay picks short vertical (2,3) — long (0,1) must be inserted.
 LL_TEST(constrained_inserts_crossing_edge)
 {
   const std::vector<Point> pts = {{0, 0}, {100, 0}, {50, 5}, {50, -5}};
   const Triangulation plain = delaunay(pts);
-  REQUIRE(meshHasEdge(plain, 2, 3)); // исходная диагональ — короткая вертикаль (2,3)
-  REQUIRE(!meshHasEdge(plain, 0, 1)); // (0,1) отсутствует -> его вставка реально нужна
+  REQUIRE(meshHasEdge(plain, 2, 3));  // original diagonal — short vertical (2,3)
+  REQUIRE(!meshHasEdge(plain, 0, 1)); // (0,1) absent → really needs insertion
   const ConstrainedTriangulation ct = delaunayConstrained(pts, {{0, 1, false}});
-  REQUIRE(ct.mesh.vertices.size() == 4); // оригиналы не тронуты
+  REQUIRE(ct.mesh.vertices.size() == 4); // originals untouched
   REQUIRE(ct.constrained.size() == 1);
-  CHECK(allConstraintsArePresent(ct)); // (0,1) теперь ребро
+  CHECK(allConstraintsArePresent(ct)); // (0,1) now edge
   CHECK(ct.mesh.triangles.size() == 2);
   for (const Triangle &tr : ct.mesh.triangles)
   {
@@ -159,27 +159,27 @@ LL_TEST(constrained_inserts_crossing_edge)
   }
 }
 
-// Ограничение (0,1) проходит через существующую вершину 2 -> дробится на (0,2)+(2,1).
+// Constraint (0,1) passes through existing vertex 2 → splits into (0,2)+(2,1).
 LL_TEST(constrained_splits_at_collinear_vertex)
 {
   const std::vector<Point> pts = {{0, 0}, {100, 100}, {50, 50}, {100, 0}, {0, 100}};
   const ConstrainedTriangulation ct = delaunayConstrained(pts, {{0, 1, false}});
-  REQUIRE(ct.constrained.size() == 2); // дроблено на коллинеарной вершине
+  REQUIRE(ct.constrained.size() == 2); // split at collinear vertex
   CHECK(allConstraintsArePresent(ct));
   for (const ConstraintSegment &c : ct.constrained)
   {
-    CHECK((c.u == 2 || c.v == 2)); // обе половинки опираются на вершину 2
+    CHECK((c.u == 2 || c.v == 2)); // both halves rest on vertex 2
   }
 }
 
-// Два пересекающихся ограничения -> явный отказ (не молчаливое снапанье; v1 один чарт).
+// Two crossing constraints → explicit rejection (not silent snapping; v1 single chart).
 LL_TEST(constrained_rejects_crossing_constraints)
 {
   const std::vector<Point> pts = {{0, 0}, {100, 0}, {50, 5}, {50, -5}};
   bool threw = false;
   try
   {
-    delaunayConstrained(pts, {{0, 1, false}, {2, 3, false}}); // (0,1) и (2,3) геометрически пересекаются
+    delaunayConstrained(pts, {{0, 1, false}, {2, 3, false}}); // (0,1) and (2,3) geometrically cross
   }
   catch (const std::exception &)
   {
@@ -193,7 +193,7 @@ LL_TEST(delaunay_general_position_is_valid)
   const std::vector<Point> pts = {{0, 0}, {100, 5}, {50, 90}, {30, 40}, {80, 60}, {10, 70}, {60, 20}, {20, 15}};
   const Triangulation t = delaunay(pts);
   REQUIRE(!t.triangles.empty());
-  REQUIRE(t.vertices.size() == pts.size()); // super-вершины удалены
+  REQUIRE(t.vertices.size() == pts.size()); // super-vertices removed
   for (const Triangle &tr : t.triangles)
   {
     CHECK(ccw(t, tr));
@@ -201,11 +201,11 @@ LL_TEST(delaunay_general_position_is_valid)
   CHECK(isDelaunay(t));
 }
 
-// Регулярная сетка — кокруговой стресс (много точек на общих окружностях).
+// Regular grid — cocircular stress (many points on common circles).
 LL_TEST(delaunay_regular_grid_is_robust)
 {
   const Triangulation t = delaunay(grid4x4());
-  REQUIRE(t.vertices.size() == 16); // ни одна точка не потеряна
+  REQUIRE(t.vertices.size() == 16); // no point lost
   REQUIRE(!t.triangles.empty());
   for (const Triangle &tr : t.triangles)
   {
@@ -214,11 +214,11 @@ LL_TEST(delaunay_regular_grid_is_robust)
   CHECK(isDelaunay(t));
 }
 
-// Детерминизм (цель проекта): один вход+ограничения -> идентичный TIN (без RNG/hash-order).
+// Determinism (project goal): one input+constraints → identical TIN (no RNG/hash-order).
 LL_TEST(constrained_is_deterministic)
 {
   const std::vector<Point> pts = {{0, 0}, {100, 0}, {50, 5}, {50, -5}};
-  const std::vector<ConstraintSegment> cons = {{0, 1, true}}; // требует вставки (пересекает (2,3))
+  const std::vector<ConstraintSegment> cons = {{0, 1, true}}; // requires insertion (crosses (2,3))
   const ConstrainedTriangulation a = delaunayConstrained(pts, cons);
   const ConstrainedTriangulation b = delaunayConstrained(pts, cons);
   REQUIRE(a.mesh.triangles.size() == b.mesh.triangles.size());
@@ -230,8 +230,8 @@ LL_TEST(constrained_is_deterministic)
   }
 }
 
-// 078: вставить K точек инкрементально == построить с нуля с теми же seed+K точками.
-// Сравнение по КООРДИНАТНЫМ множествам (вершины и треугольники), порядок не важен.
+// 078: incrementally insert K points == build from scratch with same seed+K points.
+// Comparison by COORDINATE sets (vertices and triangles), order irrelevant.
 LL_TEST(incremental_set_identical_to_scratch_general)
 {
   const std::vector<Point> seed = {{0, 0}, {1000, 0}, {1000, 1000}, {0, 1000}, {500, 500}};
@@ -253,7 +253,7 @@ LL_TEST(incremental_set_identical_to_scratch_general)
   CHECK(got.triangles.size() == scratch.triangles.size());
 }
 
-// Снимок инкрементальной сетки удовлетворяет сильному инварианту Делоне (пустые окружности).
+// Snapshot of incremental mesh satisfies strong Delaunay invariant (empty circumcircles).
 LL_TEST(incremental_snapshot_is_delaunay)
 {
   const std::vector<Point> seed = {{0, 0}, {900, 0}, {900, 900}, {0, 900}};
@@ -265,7 +265,7 @@ LL_TEST(incremental_snapshot_is_delaunay)
   CHECK(isDelaunay(inc.snapshot()));
 }
 
-// Детерминизм: две независимые инкрементальные прогонки -> идентичные множества (байт-в-байт логика).
+// Determinism: two independent incremental runs → identical sets (byte-for-byte logic).
 LL_TEST(incremental_is_deterministic)
 {
   const std::vector<Point> seed = {{0, 0}, {1000, 0}, {1000, 1000}, {0, 1000}};
@@ -282,9 +282,9 @@ LL_TEST(incremental_is_deterministic)
   CHECK(run() == run());
 }
 
-// 078, реальные данные: set-identical на узлах настоящего ENC-чарта (субсет US5NY1CM).
-// Узлы делятся 70/30; 30% вставляются инкрементально в сетку, построенную по 70%. Итог обязан
-// совпасть по координатным множествам вершин и треугольников с полной перестройкой по всем узлам.
+// 078, real data: set-identical on nodes of real ENC chart (subset US5NY1CM).
+// Nodes split 70/30; 30% inserted incrementally into mesh built on 70%. Result must
+// match coordinate sets of vertices and triangles with full rebuild on all nodes.
 LL_TEST(incremental_set_identical_on_real_enc_subset)
 {
   const SparseChart chart = readChart(LEADLINE_FIXTURES_DIR "/real/enc_us5ny1cm_sub.chart");

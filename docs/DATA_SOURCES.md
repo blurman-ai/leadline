@@ -1,97 +1,96 @@
 # DATA SOURCES
 
-Откуда берётся каждый набор данных, как его скачать воспроизводимо, и что коммитится.
-Все источники — **публичные и бесплатные** (clean-room, BRIEF §0, §4). Проверено: все порталы
-ниже отвечают `200/301` из текущего build-окружения (2026-06-19).
+Where each dataset comes from, how to download it reproducibly, and what gets committed.
+All sources — **public and free** (clean-room, BRIEF §0, §4). Verified: all portals
+below respond `200/301` from current build environment (2026-06-19).
 
-## Политика
+## Policy
 
-Граница проходит по **размеру и роли**, не по «реальное vs синтетика»:
+Boundary by **size and role**, not "real vs synthetic":
 
-- **Bulk-данные не коммитим.** `data/` в `.gitignore`: большие реальные тайлы и полные
-  прогоны. В репо — только скрипты скачивания (`tools/`), точные параметры (bbox, ID ячейки)
-  и контрольные суммы. Любой воспроизводит загрузку одной командой.
-- **Тестовые фикстуры коммитим.** `tests/fixtures/` (трекается) — маленькие (КБ)
-  детерминированные входы и golden-выходы для юнит/интеграционных тестов. Это обязательный
-  acceptance-материал (как «fixtures mandatory» в archcheck): что нельзя проверить фикстурой —
-  не реализуем. Подробности и лицензии — [tests/fixtures/README.md](../tests/fixtures/README.md).
-- **GDAL — только на ingest-границе** (читает GeoTIFF/NetCDF/S-57 → внутренние типы). В
-  геометрическое ядро не протекает (CLAUDE.md §4).
-- Решение о зависимости GDAL фиксируется в [DECISIONS.md](../DECISIONS.md), сама зависимость —
-  в [THIRD_PARTY.md](../THIRD_PARTY.md).
+- **Bulk data not committed.** `data/` in `.gitignore`: large real tiles and full
+  runs. In repo — only download scripts (`tools/`), exact parameters (bbox, cell ID)
+  and checksums. Anyone reproduces download with one command.
+- **Test fixtures committed.** `tests/fixtures/` (tracked) — small (KB)
+  deterministic inputs and golden outputs for unit/integration tests. Mandatory
+  acceptance material (like "fixtures mandatory" in archcheck): what cannot be checked with fixtures
+  is not implemented. Details and licenses — [tests/fixtures/README.md](../tests/fixtures/README.md).
+- **GDAL at ingest boundary only** (reads GeoTIFF/NetCDF/S-57 → internal types). Does not leak into
+  geometric core (CLAUDE.md §4).
+- GDAL dependency decision fixed in [DECISIONS.md](../DECISIONS.md), dependency itself —
+  in [THIRD_PARTY.md](../THIRD_PARTY.md).
 
-### Что идёт в `tests/fixtures/` (коммитим)
+### What goes in `tests/fixtures/` (committed)
 
-- **Синтетические мини-входы** — рукотворные крошечные чарты (несколько точек/рёбер/полигон),
-  полностью наши, без лицензий. Основной материал тестов.
-- **Крошечные вырезки реальных данных** — маленький клип S-57 ячейки (NOAA — public domain) и
-  маленький GeoTIFF-тайл (EMODnet/GEBCO — свободно с атрибуцией) для тестов ingest/parse
-  (задачи 011/012). Рядом — файл лицензии/атрибуции и происхождение (URL, bbox/cell, дата).
-- **Golden-выходы** — эталоны для инвариантов (оригиналы сохранены, bracket) и для гейтов.
+- **Synthetic mini-inputs** — hand-crafted tiny charts (few points/edges/polygon),
+  entirely ours, no licenses. Main test material.
+- **Tiny clips of real data** — small S-57 cell clip (NOAA — public domain) and
+  small GeoTIFF tile (EMODnet/GEBCO — free with attribution) for ingest/parse tests
+  (tasks 011/012). Nearby — license/attribution file and origin (URL, bbox/cell, date).
+- **Golden outputs** — reference for invariants (originals preserved, bracket) and for gates.
 
-Размер — килобайты, не мегабайты. Большой реальный прогон → `data/`, а не фикстура.
-
----
-
-## M1 — аналитическое дно (БЕЗ скачивания)
-
-Первая видимая цель данных не требует. Задача `005` генерирует плотное «дно» формулой
-(канал + банка + склон + стена) как ground truth. Детерминированно, офлайн. Это страховой
-путь BRIEF §4 и одновременно known-answer фикстур для инвариант-тестов.
+Size — kilobytes, not megabytes. Large real run → `data/`, not fixture.
 
 ---
 
-## M2 — реальные публичные данные
+## M1 — analytic seabed (NO download)
 
-### Батиметрия (truth): EMODnet Bathymetry
+First visible goal needs no data. Task `005` generates dense "seabed" by formula
+(channel + bank + slope + wall) as ground truth. Deterministically, offline. This is failsafe path
+per BRIEF §4 and simultaneously known-answer fixture for invariant tests.
 
-- Сервис: `https://ows.emodnet-bathymetry.eu/wcs` (OGC WCS 2.0.1).
-- Слой (проверен в GetCapabilities): **`emodnet__mean`** (средняя глубина).
-- Берём вырезку по bbox как GeoTIFF (паттерн; перед использованием сверить имена осей через
-  `DescribeCoverage`):
+---
+
+## M2 — real public data
+
+### Bathymetry (truth): EMODnet Bathymetry
+
+- Service: `https://ows.emodnet-bathymetry.eu/wcs` (OGC WCS 2.0.1).
+- Layer (verified in GetCapabilities): **`emodnet__mean`** (mean depth).
+- Get bbox clip as GeoTIFF (pattern; before use verify axis names via `DescribeCoverage`):
   ```
   GetCoverage&coverageId=emodnet__mean&subset=Lat(<y0>,<y1>)&subset=Long(<x0>,<x1>)&format=image/tiff
   ```
-- Лицензия: EMODnet — свободно, требуется атрибуция.
+- License: EMODnet — free, attribution required.
 
-### Батиметрия (глобальный фолбэк): GEBCO
+### Bathymetry (global fallback): GEBCO
 
-- Портал: `https://download.gebco.net` — GEBCO_2024 grid, вырезка по области.
-- Формат: NetCDF или GeoTIFF. Лицензия: свободно, атрибуция.
-- Зачем фолбэк: вне зоны покрытия EMODnet (не-европейские воды).
+- Portal: `https://download.gebco.net` — GEBCO_2024 grid, region clip.
+- Format: NetCDF or GeoTIFF. License: free, attribution.
+- Why fallback: outside EMODnet coverage (non-European waters).
 
-### Реальные объекты чарта: NOAA ENC (S-57)
+### Real chart objects: NOAA ENC (S-57)
 
-- Каталог: `https://www.charts.noaa.gov/ENCs/ENCs.shtml`.
-- Ячейка: `https://www.charts.noaa.gov/ENCs/<CELL>.zip` → внутри S-57 `.000`.
-  Пример проверен: `US5NY1CM.zip` → `200`, ~477 КБ.
-- Объекты: DEPARE (полигоны с диапазоном глубин, в т.ч. 10–20), DEPCNT (контуры),
-  SOUNDG (соундинги), береговая/причальная линия (→ wall).
-- Чтение: GDAL OGR, драйвер **S-57**. Координаты уже квантизованы (COMF/SOMF) — не округляем.
-- Лицензия: NOAA ENC — public domain.
+- Catalog: `https://www.charts.noaa.gov/ENCs/ENCs.shtml`.
+- Cell: `https://www.charts.noaa.gov/ENCs/<CELL>.zip` → S-57 `.000` inside.
+  Example verified: `US5NY1CM.zip` → `200`, ~477 KB.
+- Objects: DEPARE (polygons with depth range, incl. 10–20), DEPCNT (contours),
+  SOUNDG (soundings), coastline/quay line (→ wall).
+- Reading: GDAL OGR, **S-57** driver. Coordinates already quantized (COMF/SOMF) — don't round.
+- License: NOAA ENC — public domain.
 
-### AIS (Стадия 5, позже): Marine Cadastre
+### AIS (Stage 5, later): Marine Cadastre
 
-- Портал: `https://marinecadastre.gov/ais/` — исторический AIS США по году/зоне, zipped CSV.
-- Лицензия: public domain. Нужен только для routing-демо (overlay реальных треков).
+- Portal: `https://marinecadastre.gov/ais/` — historical US AIS by year/zone, zipped CSV.
+- License: public domain. Needed only for routing-demo (overlay real tracks).
 
 ---
 
-## Воспроизводимость
+## Reproducibility
 
-Каждый реальный прогон фиксирует в `data/` рядом с выгрузкой манифест: URL, точные параметры
-(bbox / cell ID / дата покрытия), дату скачивания, sha256. Манифест можно закоммитить (он не
-данные), сами файлы — нет. Так before/after/truth-сравнение остаётся честным и повторяемым
-читателем (BRIEF §4, §7).
+Each real run records manifest in `data/` alongside download: URL, exact parameters
+(bbox / cell ID / coverage date), download date, sha256. Manifest can be committed (it is not
+data), files themselves — no. So before/after/truth comparison stays honest and reproducible
+by reader (BRIEF §4, §7).
 
-## Реальные векторные карты (NOAA ENC, S-57) — для прогона ПРОДУКТА
+## Real vector charts (NOAA ENC, S-57) — for PRODUCT run
 
-Публичные NOAA ENC (S-57) — реальные изобаты/промеры гидрографа (не синтезированный из DTM чарт).
-- Загрузка: `https://www.charts.noaa.gov/ENCs/<CELL>.zip` (напр. `US5CA13M` — San Francisco Bay).
-- Чтение: GDAL/OGR драйвер S57 через `pyogrio` (`pip install --user pyogrio geopandas`);
-  `OGR_S57_OPTIONS="SPLIT_MULTIPOINT=ON,ADD_SOUNDG_DEPTH=ON"`. Слои: DEPCNT (изобаты, `VALDCO`),
-  SOUNDG (промеры, глубина в Z), DEPARE, COALNE.
-- Конвертация в наш `sparse.chart`: `tools/enc_to_chart.py <.000> <out.chart>` (проекция lon/lat → локальный
-  метрический целочисл. грид, дециметры). Прогон продукта: `tools/chart_audit <out.chart>`.
-- Файлы `.000`/`.chart` — в gitignored `data/enc/`; коммитим только инструменты и манифест.
-- Clean-room: S-57 — публичный стандарт IHO; данные NOAA публичные; парсинг публичной GDAL. Задачи 068/070.
+Public NOAA ENC (S-57) — real isobaths/hydrographer soundings (not DTM-synthesized chart).
+- Download: `https://www.charts.noaa.gov/ENCs/<CELL>.zip` (e.g., `US5CA13M` — San Francisco Bay).
+- Read: GDAL/OGR S57 driver via `pyogrio` (`pip install --user pyogrio geopandas`);
+  `OGR_S57_OPTIONS="SPLIT_MULTIPOINT=ON,ADD_SOUNDG_DEPTH=ON"`. Layers: DEPCNT (isobaths, `VALDCO`),
+  SOUNDG (soundings, depth in Z), DEPARE, COALNE.
+- Convert to our `sparse.chart`: `tools/enc_to_chart.py <.000> <out.chart>` (projection lon/lat → local
+  metric integer grid, decimeters). Product run: `tools/chart_audit <out.chart>`.
+- Files `.000`/`.chart` — in gitignored `data/enc/`; commit only tools and manifest.
+- Clean-room: S-57 — public IHO standard; NOAA data public; GDAL parsing public. Tasks 068/070.

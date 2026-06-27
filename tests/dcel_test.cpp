@@ -17,8 +17,8 @@ using leadline::Point;
 namespace
 {
 
-// Квадрат с центром (4): спицы центр-угол — внутренние рёбра. Спица (0,4) помечена стеной;
-// остальные спицы — обычные внутренние рёбра (для проверки, что стена блокирует, а они нет).
+// Square with center (4): spokes center-to-corner are interior edges. Spoke (0,4) marked as wall;
+// other spokes are ordinary interior edges (to check that wall blocks but they don't).
 ConstrainedTriangulation wallCdt()
 {
   const std::vector<Point> pts = {{0, 0}, {100, 0}, {100, 100}, {0, 100}, {50, 50}};
@@ -40,7 +40,7 @@ int firstHalfEdge(const Dcel &d, bool wantWall, bool wantTwin)
 
 } // namespace
 
-// twin(twin)==he; next-цикл грани длиной 3; конец he совпадает с началом twin.
+// twin(twin)==he; next-cycle of face has length 3; end of he coincides with start of twin.
 LL_TEST(dcel_topology_consistent)
 {
   const Dcel d = buildDcel(wallCdt());
@@ -49,7 +49,7 @@ LL_TEST(dcel_topology_consistent)
   {
     const HalfEdge &h = d.halfEdges[static_cast<std::size_t>(he)];
     const int n3 = d.halfEdges[static_cast<std::size_t>(d.halfEdges[static_cast<std::size_t>(h.next)].next)].next;
-    CHECK(n3 == he); // три next возвращают к началу
+    CHECK(n3 == he); // three next steps return to start
     if (h.twin >= 0)
     {
       CHECK(d.halfEdges[static_cast<std::size_t>(h.twin)].twin == he);
@@ -58,7 +58,7 @@ LL_TEST(dcel_topology_consistent)
   }
 }
 
-// V - E + F == 2 (F = треугольники + внешняя грань).
+// V - E + F == 2 (F = triangles + outer face).
 LL_TEST(dcel_euler_characteristic)
 {
   const Dcel d = buildDcel(wallCdt());
@@ -74,16 +74,16 @@ LL_TEST(dcel_euler_characteristic)
   CHECK(v - e + f == 2);
 }
 
-// Через стену смежность разорвана, через обычное внутреннее ребро — нет.
+// Through wall adjacency is severed, through ordinary interior edge it is not.
 LL_TEST(dcel_wall_blocks_adjacency)
 {
   const Dcel d = buildDcel(wallCdt());
   const int wallHe = firstHalfEdge(d, true, true);
   REQUIRE(wallHe >= 0);
-  CHECK(d.halfEdges[static_cast<std::size_t>(wallHe)].twin >= 0); // геометрический сосед есть
-  CHECK(neighborFace(d, wallHe) == -1); // но обход через стену запрещён
+  CHECK(d.halfEdges[static_cast<std::size_t>(wallHe)].twin >= 0); // geometric neighbor exists
+  CHECK(neighborFace(d, wallHe) == -1);                           // but traversal through wall is forbidden
 
   const int openHe = firstHalfEdge(d, false, true);
   REQUIRE(openHe >= 0);
-  CHECK(neighborFace(d, openHe) >= 0); // обычное ребро проходимо
+  CHECK(neighborFace(d, openHe) >= 0); // ordinary edge is traversable
 }

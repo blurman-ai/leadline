@@ -1,176 +1,174 @@
-# 106 — Галерейный 3D-вьювер: список карт + слои источник/TIN/классификатор + интерактивный профиль по двум кликам
+# 106 — Gallery 3D viewer: map list + layers source/TIN/classifier + interactive profile by two clicks
 
-- Стадия: — (инструмент визуализации, вне stage-gate; читает данные Стадий 2–4 + классификатор #103)
-- Модуль: GATES
-- Сложность: hard
-- Зависит от: 052 (three.js-вьювер — база рендера/экспорта), 103 (классификатор: classifyAll + featureSupported), #6 (section_profile — golden-эталон профиля)
-- Блокирует: —
-- Дата старта: —
+- Stage: — (visualization tool, outside stage-gate; reads data from Stages 2–4 + classifier #103)
+- Module: GATES
+- Complexity: hard
+- Depends on: 052 (three.js viewer — render/export base), 103 (classifier: classifyAll + featureSupported), #6 (section_profile — profile golden standard)
+- Blocks: —
+- Start date: —
 
-## Состояние
-WIP. Код + инвариант-тесты готовы и зелёные; **визуальный гейт за автором** (открыть `gallery.html`,
-покрутить, потыкать разрез). Дата старта 2026-06-26. Решения автора (через вопросы): охват = непустые
-карты + кап (фильтр `<50` граней, лог пропусков); классификатор вынесен в `src/`-модуль; галерея на
-текущем **probe-пути** (реюз generic-рендерера viewer.js), не на старом ViewerData-JSON.
+## State
+WIP. Code + invariant tests ready and green; **visual gate with author** (open `gallery.html`,
+rotate, probe sections). Start date 2026-06-26. Author's decisions (via questions): scope = non-empty
+maps + cap (filter `<50` faces, log skips); classifier extracted to `src/` module; gallery on
+current **probe path** (reuse generic renderer viewer.js), not old ViewerData-JSON.
 
-## Реализовано (2026-06-26) — собрано Debug, тесты зелёные
-- **Классификатор вынесен в общий модуль** `src/geomorph/feature_support.{h,cpp}`: `classifyAll` +
-  `Support`/`makeSupport`/`featureSupported` + `chartLevelsUnique` (был дубль в `inspect_at` и
-  `geometry_inspection_export`). `geometry_inspection_export` переключён на модуль; **`inspect_at` (wip
-  #103) НЕ трогал** — оставил его локальную копию, чтобы не рефакторить посреди чужой wip-фичи (точечный
-  follow-up). Паритет модуля со старым кодом проверен **по граням на реальной карте** (US5NY1CM): Channel
+## Implemented (2026-06-26) — built Debug, tests green
+- **Classifier extracted to shared module** `src/geomorph/feature_support.{h,cpp}`: `classifyAll` +
+  `Support`/`makeSupport`/`featureSupported` + `chartLevelsUnique` (was duplicate in `inspect_at` and
+  `geometry_inspection_export`). `geometry_inspection_export` switched to module; **`inspect_at` (wip
+  #103) NOT touched** — left its local copy to avoid refactoring mid-someone-else's wip feature (spot
+  follow-up). Module parity with old code verified **by faces on real map** (US5NY1CM): Channel
   sup 2317/2317, uncert 1184/1184, Ridge 2090/2090 / 718/718, Bank 1301, Pit 43, Slope 32087, Flat 8650 —
-  совпало в ноль; census supported=4407 совпал.
-- **`leadline gallery-export <outdir> <chart...>`** (`src/export/gallery_export.{h,cpp}`): по карте —
-  probe-сцена (источник+TIN из `buildViewerData`, как у `viewer-export-chart`) + слой классификатора
-  (8 под-слоёв, Channel/Ridge расщеплены supported/uncertain через `featureSupported`) -> `gallery/<cell>.js`
-  (`window.LEADLINE_GALLERY["<cell>"]`); профиль-golden `gallery/<cell>.section.txt` (sampleDepth по TIN
-  вдоль диагонали bbox); общий `manifest.js`. Пустые/<50 граней/нечитаемые — пропуск с логом. Детерминизм
-  байт-в-байт.
-- **`writeProbeJs` overload** с произвольным LHS (additive) — старый 2-арг путь делегирует, `viewer.html`
-  байт-идентичен (`window.LEADLINE_PROBE={"bbox"...` подтверждён).
-- **`tools/viewer/gallery.{html,js}`** (отдельно от 052, viewer.js не изменён): пикер карт из манифеста
-  (догрузка `<script>` по выбору, перестройка сцены), generic probe-рендерер (surfaces/grids/layers,
-  чекбокс-дерево), верт.преувеличение, OrbitControls; **разрез по двум кликам** (raycast по наив-поверхности
-  -> A,B -> `sampleProfile` барицентрикой по наив-дисплей-мешу -> инсет-canvas глубина-vs-расстояние +
-  3D-линия по дну). Чистый сэмплер `profile_sample.js` импортируется и браузером, и node (`package.json`
+  matched exactly; census supported=4407 matched.
+- **`leadline gallery-export <outdir> <chart...>`** (`src/export/gallery_export.{h,cpp}`): per map —
+  probe scene (source+TIN from `buildViewerData`, like `viewer-export-chart`) + classifier layer
+  (8 sub-layers, Channel/Ridge split supported/uncertain via `featureSupported`) -> `gallery/<cell>.js`
+  (`window.LEADLINE_GALLERY["<cell>"]`); profile-golden `gallery/<cell>.section.txt` (sampleDepth on TIN
+  along bbox diagonal); common `manifest.js`. Empty/<50 faces/unreadable — skip with log. Byte-for-byte
+  determinism.
+- **`writeProbeJs` overload** with arbitrary LHS (additive) — old 2-arg path delegates, `viewer.html`
+  byte-identical (`window.LEADLINE_PROBE={"bbox"...` confirmed).
+- **`tools/viewer/gallery.{html,js}`** (separate from 052, viewer.js unchanged): map picker from manifest
+  (script loading on choice, scene rebuild), generic probe renderer (surfaces/grids/layers,
+  checkbox tree), vert. exaggeration, OrbitControls; **section by two clicks** (raycast on naive surface
+  -> A,B -> `sampleProfile` barycentric on naive display-mesh -> inset-canvas depth-vs-distance +
+  3D line on seabed). Clean sampler `profile_sample.js` imported by both browser and node (`package.json`
   type:module).
-- **`scripts/gallery.sh`** (build -> gallery-export по CAP/списку -> serve.py -> открыть gallery.html);
-  CAP=12 по умолчанию, `BUILD=build/release BUILD_TYPE=Release` для большого батча.
+- **`scripts/gallery.sh`** (build -> gallery-export by CAP/list -> serve.py -> open gallery.html);
+  CAP=12 default, `BUILD=build/release BUILD_TYPE=Release` for big batch.
 
-## Инвариант-тесты (оба в ctest, зелёные)
-- `tests/gallery_export_test.cpp` (C++): манифест непуст, per-cell global + слой классификатора + наив-
-  поверхность присутствуют, **детерминизм** (байт-в-байт ре-экспорт), профиль-golden непуст, пустую карту
-  пропускает.
-- **Паритет JS↔C++** (`tools/viewer/profile_parity_test.mjs` + `tests/gallery_profile_parity.sh`,
-  ctest `gallery_profile_parity`, node-guarded в CMake): на fixture-чарте JS `sampleProfile` совпал с C++
-  golden — 100% проб, maxErr 0.0003 м. На 4 реальных картах (US5NY1CM/FL1EA/NY01M/CA14M до 132k граней):
-  100% проб, maxErr ≤ 0.034 м (расхождение = квантизация запроса в C++, не «JS считает своё»).
+## Invariant tests (both in ctest, green)
+- `tests/gallery_export_test.cpp` (C++): manifest non-empty, per-cell global + classifier layer + naive
+  surface present, **determinism** (byte-for-byte re-export), profile-golden non-empty, empty map skipped.
+- **JS↔C++ parity** (`tools/viewer/profile_parity_test.mjs` + `tests/gallery_profile_parity.sh`,
+  ctest `gallery_profile_parity`, node-guarded in CMake): on fixture chart JS `sampleProfile` matched C++
+  golden — 100% probes, maxErr 0.0003 m. On 4 real maps (US5NY1CM/FL1EA/NY01M/CA14M up to 132k faces):
+  100% probes, maxErr ≤ 0.034 m (difference = query quantization in C++, not "JS calculates its own").
 
-## Самопроверка (headless, до показа автору)
-- Профиль: JS == C++ golden на 4 реальных картах (100%, ≤3.4 см) — разрез НЕ врёт. ✓
-- Классификатор 3D == 2D census/mapdump по граням (совпало в ноль). ✓
-- Пикер реально перезагружает: 4 ячейки -> разные bbox/наив-меши/наборы слоёв. ✓
-- Старый `viewer.html` цел (probe-префикс байт-идентичен). ✓
-- Детерминизм экспорта (байт-в-байт). ✓
-- **За глазами автора (не машинно):** реально ли raycast попадает в дно при кликах; читаемость инсет-графика
-  и 3D-линии; цветовое совпадение классификатора с 2D-картой; плавность смены карт. Это и есть гейт
-  052-доктрины — «автор смотрит своими глазами». Живая галерея уже в `tools/viewer/` (4 карты) + `scripts/gallery.sh`.
+## Self-check (headless, before showing author)
+- Profile: JS == C++ golden on 4 real maps (100%, ≤3.4 cm) — section doesn't lie. ✓
+- Classifier 3D == 2D census/mapdump by faces (matched exactly). ✓
+- Picker really reloads: 4 cells -> different bbox/naive-meshes/layer sets. ✓
+- Old `viewer.html` intact (probe-prefix byte-identical). ✓
+- Export determinism (byte-for-byte). ✓
+- **Author's eyes (not machine):** does raycast really hit seabed on clicks; readability of inset graph
+  and 3D line; color match of classifier with 2D map; smoothness of map switching. This is gate
+  of 052-doctrine — "author looks with own eyes". Live gallery already in `tools/viewer/` (4 maps) + `scripts/gallery.sh`.
 
-## Перф-заметка (честно)
-Классификатор (`classifyFace` по граням) тяжёлый: крупная ENC-ячейка в Debug 10–60 с (US3AK12M >60 с,
-US3CA14M 132k граней). «Все 581» — это Release-батч на минуты, не Debug. Поэтому дефолтный CAP=12 и
-скрипт умеет Release. Это не баг, а стоимость фичи классификатора.
+## Perf note (honestly)
+Classifier (`classifyFace` on faces) heavy: large ENC cell in Debug 10–60 s (US3AK12M >60 s,
+US3CA14M 132k faces). "All 581" — this is Release batch in minutes, not Debug. So default CAP=12 and
+script knows Release. Not bug, cost of classifier feature.
 
-## Гейт-итерация 1 (2026-06-26): «результат ужасный» -> render-фикс
-Автор запустил, сказал «ужасный». Снял headless-скриншоты (chromium --headless=new --use-gl=swiftshader)
-и сравнил с эталоном аналитического `/view`: у эталона читаемый 3D-рельеф (канал/банки/стена), а галерея —
-**плоский размытый гранёный лист**. Две причины, обе render-side (НЕ данные):
-1. фикс. вертикаль ×8 на 0–30 м гавани над 8-км охватом = ~3% рельефа -> плоско; на 0–4 км offshore =
-   шипы. -> **авто-вертикаль**: нормирую рельеф под ~18% горизонт. охвата на КАЖДОЙ карте (×40 для гавани,
-   ×7 для глубокой). Слайдер до ×80.
-2. наив-меш гранёный (3 верш/грань, плоское затенение «мятая бумага») -> **smoothNormals**: усреднение
-   нормалей по совпадающим мировым позициям (Gouraud), геометрия не меняется (разрез/паритет целы).
-НЕ добавлял геоморф-поверхность: при k=4 это **80 МБ и 83 с на карту** — убивает саму идею галереи (browse
-581 карты); гладкий геоморф — для одиночного `/view`, не для галереи. Авто-вертикаль + smooth-shading дали
-сопоставимое с эталоном качество за copecks (JS-only, без ре-экспорта). Скриншоты до/после — автору в чат.
-Паритет/ctest после фикса зелёные (фикс не трогает сэмпл/данные).
+## Gate iteration 1 (2026-06-26): "result is horrible" -> render-fix
+Author ran it, said "horrible". Took headless screenshots (chromium --headless=new --use-gl=swiftshader)
+and compared with analytical `/view` reference: reference has readable 3D relief (channel/banks/wall), gallery —
+**flat blurry faceted sheet**. Two reasons, both render-side (NOT data):
+1. fixed vert ×8 on 0–30 m harbor over 8-km span = ~3% relief -> flat; on 0–4 km offshore =
+   spikes. -> **auto-vertical**: normalize relief to ~18% horiz. span on EACH map (×40 for harbor,
+   ×7 for deep). Slider to ×80.
+2. naive-mesh faceted (3 vert/face, flat shading "crumpled paper") -> **smoothNormals**: average
+   normals by matching world positions (Gouraud), geometry unchanged (section/parity intact).
+Did NOT add geomorph surface: at k=4 this **80 MB and 83 s per map** — kills gallery idea itself (browse
+581 maps); smooth geomorph — for single `/view`, not gallery. Auto-vertical + smooth-shading gave
+reference-comparable quality for pennies (JS-only, no re-export). Screenshots before/after — to author in chat.
+Parity/ctest after fix green (fix doesn't touch sample/data).
 
-## NEW (исходная постановка ниже)
+## NEW (original specification below)
 
-## Зачем (запрос автора, дословно по смыслу)
-Хочу **галерею**: список карт, выбираю любую — кручу её в 3D. И три слоя на выбор: **исходные данные**
-(контуры/соундинги/берег), **TIN** (сам меш), **классификатор** (каналы/хребты/банки/ямы/склон/плоское,
-с уверенно/uncertain). Плюс — **интерактивно строить вертикальный профиль (разрез) по двум точкам**: ткнул
-две точки на дне — под сценой нарисовался разрез глубина-vs-расстояние вдоль линии между ними.
+## Why (author's request, sense verbatim)
+I want **gallery**: list of maps, pick any — rotate it in 3D. And three layers to choose: **source data**
+(contours/soundings/shore), **TIN** (mesh itself), **classifier** (channels/ridges/banks/pits/slope/flat,
+with confident/uncertain). Plus — **interactively build vertical profile (section) by two points**: tap
+two points on seabed — under scene draws section depth-vs-distance along line between them.
 
-Это превращает разовые PNG-разрезы (#6) и 2D-карты классификатора в ОДИН живой инструмент: автор сам
-выбирает карту, крутит, тыкает разрез где хочет — и глазами судит форму/классификацию (та же доктрина 052:
-автор проверяет СВОИМИ ГЛАЗАМИ, без RMSE и без веры в агента).
+This turns one-off PNG sections (#6) and 2D classifier maps into ONE live tool: author picks map,
+rotates, taps section where wants — and judges shape/classification by eye (same 052 doctrine:
+author verifies WITH OWN EYES, no RMSE and no faith in agent).
 
-## ⚠️ Жёсткое требование автора: НЕ трогать старый вьювер
-`tools/viewer/viewer.html` + `viewer.js` (052) оставить как есть — «чтобы лишнего тула не пихать». Новый
-вьювер — **отдельная** страница (`tools/viewer/gallery.html` + `gallery.js`), переиспользует вендоренный
-three.js (`tools/viewer/vendor/`), но не модифицирует старый. Экспорт классификатора — ADDITIVE поле в
-данных (старый вьювер его игнорирует) ИЛИ отдельный sidecar, чтобы старый путь остался байт-идентичным.
+## ⚠️ Hard author requirement: do NOT touch old viewer
+`tools/viewer/viewer.html` + `viewer.js` (052) leave as is — "no extra tools". New
+viewer — **separate** page (`tools/viewer/gallery.html` + `gallery.js`), reuses vendored
+three.js (`tools/viewer/vendor/`), doesn't modify old. Classifier export — ADDITIVE field in
+data (old viewer ignores it) OR separate sidecar, so old path stays byte-identical.
 
-## Реально ли «профиль по двум кликам»? — ДА, стандартно для three.js
-1. `THREE.Raycaster` от клика мыши в поверхность-меш → мировая точка (x,y,z) пересечения. Два клика → A и B.
-2. Идём вдоль A→B N шагов; на каждом — глубину берём ИЗ УЖЕ ЗАГРУЖЕННОГО display-меша (барицентрическая
-   интерполяция по треугольнику под точкой) — это «чтение поверхности», не новая геометрия.
-3. Рисуем профиль в 2D-инсете (canvas под сценой): глубина вниз, как render_section.py.
-4. Линию A–B и точки показываем поверх 3D.
-Паритет с продакшном (как 052 делал для сечения): C++ `section_profile`/`sampleDepth` на тех же A,B даёт
-**golden**-профиль; авто-тест сверяет JS-профиль с golden (JS не должен «считать своё»).
+## Really "profile by two clicks"? — YES, standard for three.js
+1. `THREE.Raycaster` from mouse click on surface-mesh → world point (x,y,z) of intersection. Two clicks → A and B.
+2. Walk along A→B N steps; at each — take depth FROM ALREADY LOADED display-mesh (barycentric
+   interpolation on triangle under point) — this is "reading surface", not new geometry.
+3. Draw profile in 2D inset (canvas under scene): depth downward, like render_section.py.
+4. Show line A–B and points on top of 3D.
+Parity with production (as 052 did for section): C++ `section_profile`/`sampleDepth` at same A,B gives
+**golden** profile; auto-test checks JS-profile against golden (JS must not "calculate its own").
 
-## Что строим (спецификация)
-1. **Пикер карт.** Выпадающий список / сетка превью карт; выбор грузит данные этой карты в сцену (без
-   перезагрузки страницы). Источник списка — манифест (имена + пути к данным), сгенерированный экспортом.
-2. **3D-сцена на карту** (реюз 052): OrbitControls (вращение/зум), ползунок вертикального преувеличения,
-   авто-камера по bbox.
-3. **Три слоя-группы с чекбоксами** (видимость независимо):
-   - **Источник:** контуры (цвет по уровню), соундинги (точки с глубиной), берег/стены (линии).
-   - **TIN:** поверхность (наив z) + рёбра меша; constrained/wall-рёбра своим цветом (как 052).
-   - **Классификатор:** грани TIN, ОКРАШЕННЫЕ по метке (Channel=синий, Ridge=оранжевый, Bank/Pit, Slope/Flat
-     приглушённо), uncertain — полупрозрачно/штрихом (как 2D-карта render_chart_map), Pit/Bank — точки-маркеры.
-4. **Интерактивный профиль по двум кликам** (хедлайн-фича): режим «разрез» → клик A, клик B → инсет-график
-   профиля + линия в 3D; «очистить» сбрасывает. (Опц.: серия параллельных срезов; экспорт PNG среза.)
+## What we build (specification)
+1. **Map picker.** Dropdown list / grid of map previews; selection loads that map's data to scene (without
+   page reload). Source list — manifest (names + data paths), generated by export.
+2. **3D scene per map** (reuse 052): OrbitControls (rotate/zoom), vertical exaggeration slider,
+   auto-camera by bbox.
+3. **Three layer-groups with checkboxes** (visibility independent):
+   - **Source:** contours (color by level), soundings (points with depth), shore/walls (lines).
+   - **TIN:** surface (naive z) + mesh edges; constrained/wall-edges own color (like 052).
+   - **Classifier:** TIN faces COLORED by label (Channel=blue, Ridge=orange, Bank/Pit, Slope/Flat
+     muted), uncertain — semi-transparent/hatched (like 2D map render_chart_map), Pit/Bank — marker points.
+4. **Interactive profile by two clicks** (headline feature): "section" mode → click A, click B → inset-graph
+   of profile + line in 3D; "clear" resets. (Opt.: series of parallel sections; export PNG section.)
 
-## Что переиспользовать (не изобретать)
-- **ViewerData / `buildViewerData`** (052) — display-рефайнутый меш + контуры/соундинги/стены/bbox. Расширить
-  ADDITIVE: метка классификатора и флаг supported НА БАЗОВУЮ ГРАНЬ (каждый display-под-треугольник наследует
-  метку своей базовой грани f — `appendFace` уже знает f). Старый вьювер новые поля игнорирует.
-- **classifyAll + featureSupported** (#103) — метки и опора уже есть; в census/mapdump считаются. Тот же
-  `makeSupport`/`featureSupported` (контур-брэкет, либо плотность промеров при <2 уровней).
-- **section_profile + sampleDepth** (#6) — C++ golden профиля для теста паритета.
-- **three.js (MIT)** — вендорен в `tools/viewer/vendor/` (052), переиспользовать.
+## What to reuse (not invent)
+- **ViewerData / `buildViewerData`** (052) — display-refined mesh + contours/soundings/walls/bbox. Extend
+  ADDITIVE: classifier label and supported flag ON BASE FACE (each display-sub-triangle inherits
+  label of its base face f — `appendFace` already knows f). Old viewer ignores new fields.
+- **classifyAll + featureSupported** (#103) — labels and support already there; in census/mapdump counted. Same
+  `makeSupport`/`featureSupported` (contour-bracket, or measurement density at <2 levels).
+- **section_profile + sampleDepth** (#6) — C++ profile golden for parity test.
+- **three.js (MIT)** — vendored in `tools/viewer/vendor/` (052), reuse.
 
-## Что сделать
-- **Export (C++).** Новый CLI, напр. `leadline gallery-export <chart...> <outdir>` (или расширить
-  `viewer-export-chart`): на каждую карту — ViewerData (+ classifier-метки/supported как additive поле) в
-  `gallery/<cell>.js` (`window.LEADLINE_GALLERY_<cell> = {...}`) + общий `manifest.js` (список карт). Плюс
-  `section_golden` на пару фикс-точек для теста паритета профиля. Детерминировано.
-- **Gallery viewer (JS/HTML).** `tools/viewer/gallery.html` + `gallery.js` (отдельно от 052): пикер, три
-  слоя-группы, окраска граней по метке, OrbitControls, верт.преувеличение. Режим «разрез»: raycast 2 точки →
-  барицентрический сэмпл вдоль линии → инсет-профиль + линия/точки в 3D.
-- **Скрипт/команда.** `scripts/gallery.sh` (собрать → gallery-export по списку карт → http-сервер →
-  открыть `gallery.html`); опц. слэш `/gallery`. Реюз `serve.py`.
-- **Tests.** (1) export: manifest непуст, на карту поля выровнены (метки параллельны tris, индексы валидны),
-  детерминизм (байт-идентичный ре-экспорт). (2) **Паритет профиля:** JS-сэмпл вдоль A→B == C++
-  `section_profile` golden (на тех же A,B, тот же меш) до int/double-границы (как сечение в 052).
-- Записать итерации в `TIMELOG.md`.
+## What to do
+- **Export (C++).** New CLI, e.g. `leadline gallery-export <chart...> <outdir>` (or extend
+  `viewer-export-chart`): per map — ViewerData (+ classifier-labels/supported as additive field) to
+  `gallery/<cell>.js` (`window.LEADLINE_GALLERY_<cell> = {...}`) + common `manifest.js` (map list). Plus
+  `section_golden` on pair of fixed points for profile parity test. Deterministic.
+- **Gallery viewer (JS/HTML).** `tools/viewer/gallery.html` + `gallery.js` (separate from 052): picker, three
+  layer-groups, face coloring by label, OrbitControls, vert. exaggeration. "Section" mode: raycast 2 points →
+  barycentric sample along line → inset-profile + line/points in 3D.
+- **Script/command.** `scripts/gallery.sh` (build → gallery-export by map list → http-server →
+  open `gallery.html`); opt. slash `/gallery`. Reuse `serve.py`.
+- **Tests.** (1) export: manifest non-empty, per-map fields aligned (labels parallel to tris, indices valid),
+  determinism (byte-identical re-export). (2) **Profile parity:** JS-sample along A→B == C++
+  `section_profile` golden (same A,B, same mesh) to int/double boundary (like section in 052).
+- Record iterations in `TIMELOG.md`.
 
-## Порядок коммитов (ориентир, в рамках per-commit лимитов)
-1. Export: classifier-метки/supported как additive поле в ViewerData + тест выравнивания/детерминизма (старый путь байт-идентичен).
-2. `gallery-export` CLI (multi-chart → `gallery/*.js` + `manifest.js`) + тест manifest.
-3. `gallery.html`/`gallery.js`: пикер карт + сцена + OrbitControls + слой Источник/TIN.
-4. Слой Классификатор (окраска граней по метке + uncertain-штрих + Pit/Bank точки).
-5. **Интерактивный профиль по 2 кликам** (raycast + барицентрический сэмпл + инсет) + golden-паритет-тест. → ГЕЙТ.
-6. (Опц.) серия срезов / экспорт PNG среза.
+## Commit order (guideline, within per-commit limits)
+1. Export: classifier-labels/supported as additive field in ViewerData + test alignment/determinism (old path byte-identical).
+2. `gallery-export` CLI (multi-chart → `gallery/*.js` + `manifest.js`) + test manifest.
+3. `gallery.html`/`gallery.js`: map picker + scene + OrbitControls + Source/TIN layer.
+4. Classifier layer (face coloring by label + uncertain-hatch + Pit/Bank points).
+5. **Interactive profile by 2 clicks** (raycast + barycentric sample + inset) + golden-parity test. → GATE.
+6. (Opt.) series of sections / export PNG section.
 
 ## Acceptance (DoD)
-- **Гейт (автор сам):** открываю `gallery.html`, выбираю карту из списка, кручу в 3D; включаю/выключаю слои
-  Источник/TIN/Классификатор и вижу разницу; **тыкаю две точки — под сценой строится вертикальный профиль**
-  вдоль линии, линия видна в 3D; переключаю карту — всё перезагружается.
-- **Инвариант-тесты:** export-поля выровнены и валидны; ДЕТЕРМИНИЗМ; старый `viewer-export` байт-идентичен;
-  **паритет** JS-профиля с C++ `section_profile` golden. (Правило проекта: фича не существует без видимого
-  гейта И инвариант-теста — здесь «автор покрутил + построил разрез» + ассерты export/детерминизма/паритета.)
+- **Gate (author himself):** open `gallery.html`, pick map from list, rotate in 3D; toggle
+  Source/TIN/Classifier layers and see difference; **tap two points — under scene builds vertical profile**
+  along line, line visible in 3D; switch map — everything reloads.
+- **Invariant tests:** export-fields aligned and valid; DETERMINISM; old `viewer-export` byte-identical;
+  **parity** of JS-profile with C++ `section_profile` golden. (Project rule: feature doesn't exist without visible
+  gate AND invariant test — here "author rotated + built section" + asserts for export/determinism/parity.)
 
-## Публичные источники
-- **three.js** — MIT (`Raycaster`, `OrbitControls`, `BufferGeometry`) — уже вендорен (052), в `THIRD_PARTY.md`.
-- **Профиль/сэмпл** — реюз собственного `sampleDepth`/`section_profile` (#6) для golden; JS барицентрика =
-  чтение поверхности, не новая геометрия.
-- **Окраска по landform** — те же метки classifyAll (#103, Wood 1996 / Peckham 2011), что в 2D-карте.
+## Public sources
+- **three.js** — MIT (`Raycaster`, `OrbitControls`, `BufferGeometry`) — already vendored (052), in `THIRD_PARTY.md`.
+- **Profile/sample** — reuse own `sampleDepth`/`section_profile` (#6) for golden; JS barycentric =
+  surface reading, not new geometry.
+- **Landform coloring** — same labels from classifyAll (#103, Wood 1996 / Peckham 2011), as in 2D map.
 
-## Заметки clean-room
-- Чистая визуализация: JS только ЧИТАЕТ экспортированные данные и рисует. Сэмпл профиля — барицентрика по
-  УЖЕ посчитанному в C++ display-мешу; golden-тест ловит, если JS «посчитал своё» (как сечение 052).
-- НЕ трогать старый вьювер (052). Классификатор-поля — additive/sidecar, старый путь неизменен.
-- TIN-only; truth — опциональный held-out фон, НИКОГДА не вход. Детерминизм: фикс. порядок/k/шаг.
+## Clean-room notes
+- Pure visualization: JS only READS exported data and draws. Profile sample — barycentric on
+  ALREADY computed C++ display-mesh; golden test catches if JS "calculated its own" (like section 052).
+- do NOT touch old viewer (052). Classifier-fields — additive/sidecar, old path unchanged.
+- TIN-only; truth — optional held-out background, NEVER input. Determinism: fixed order/k/step.
 
-## §Самопроверка (до показа автору)
-Прежде чем «готово»: реально ли raycast попадает в поверхность (а не в фон) и две точки дают ОЖИДАЕМУЮ линию?
-Совпадает ли JS-профиль с golden `section_profile` (иначе разрез врёт)? Окраска классификатора в 3D совпадает
-с 2D-картой render_chart_map на той же карте (иначе метки разъехались)? Пикер реально перезагружает данные
-(а не показывает старую карту)? Старый `viewer.html` открывается как раньше (не сломан additive-полем)? То,
-что страница открылась и что-то нарисовала — НЕ доказательство; проверить на 2–3 картах и сверить разрез с C++.
+## §Self-check (before showing author)
+Before "ready": does raycast really hit surface (not background) and two points give EXPECTED line?
+Does JS-profile match golden `section_profile` (else section lies)? Classifier coloring in 3D matches
+2D map render_chart_map on same map (else labels misaligned)? Does picker really reload data
+(not show old map)? Does old `viewer.html` open as before (not broken by additive-field)? That page opened and drew something — NOT proof; check on 2–3 maps and verify section against C++.

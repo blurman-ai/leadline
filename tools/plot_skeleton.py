@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Гейт контур-скелета (083-A): hillshade аналитического дна + контуры (серые) + медиальная ось (красная).
-ТОЛЬКО рисование. Вход: stdin (GRID + сегменты K/S), argv[1]=out.png."""
+"""Gate contour-skeleton (083-A): hillshade of analytical seabed + contours (gray) + medial axis (red).
+Plotting only. Input: stdin (GRID + segments K/S), argv[1]=out.png."""
 import sys
 import numpy as np
 import matplotlib
@@ -30,14 +30,14 @@ for ln in segs:
         x0, y0, x1, y1 = map(float, t[1:5])
         ax.plot([x0, x1], [y0, y1], "-", color="0.55", lw=0.8, alpha=0.7)
         nk += 1
-    elif t[0] == "P":  # прореженная полилиния оси: линия + маркеры вершин
+    elif t[0] == "P":  # thinned axis polyline: line + vertex markers
         xs = list(map(float, t[1::2]))
         ys = list(map(float, t[2::2]))
         ax.plot(xs, ys, "-", color="red", lw=1.6, alpha=0.95)
         ax.plot(xs, ys, "o", color="red", ms=3.0, alpha=0.95)
         npl += 1
         nv += len(xs)
-ax.set_title(f"Контур-скелет: {npl} осей, {nv} вершин (точки) меж изобат поверх дна")
+ax.set_title(f"Contour-skeleton: {npl} axes, {nv} vertices (points) between isobaths over seabed")
 ax.set_xticks([])
 ax.set_yticks([])
 fig.tight_layout()

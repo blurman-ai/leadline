@@ -5,8 +5,8 @@
 namespace leadline
 {
 
-// Точка на целочисленной сетке (2D). Passive data carrier: поля public, без trailing
-// underscore. Глубина z вершины TIN хранится отдельно; предикаты работают по x, y.
+// Point on integer grid (2D). Passive data carrier: public fields, no trailing underscore.
+// Depth z of TIN vertex stored separately; predicates work on x, y.
 struct Point
 {
   std::int64_t x = 0;

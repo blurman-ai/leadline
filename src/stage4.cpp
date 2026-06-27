@@ -38,7 +38,7 @@ Stage4Mesh buildStage4Mesh(const TruthField &truth, double targetScaleDenom)
   opts.levels = {5.0, 10.0, 15.0, 20.0};
   opts.soundingStep = 10;
   opts.targetScaleDenom = targetScaleDenom;
-  for (std::size_t k = 0; k + 1 < wall.line.size(); ++k) // защитить вершины контура у стены (086/§59)
+  for (std::size_t k = 0; k + 1 < wall.line.size(); ++k) // protect contour vertices at wall (086/§59)
   {
     const Segment seg{wall.line[k], wall.line[k + 1]};
     opts.protectLines.push_back(seg);

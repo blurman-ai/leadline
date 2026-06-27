@@ -1,9 +1,9 @@
-// Чистое «чтение поверхности» (106): глубина наив-дисплей-меша вдоль мировой линии A->B, барицентрической
-// интерполяцией по треугольнику под точкой. НЕ новая геометрия — тот же P1-план, что C++ sampleDepth по
-// базовому TIN (наив-дисплей = базовые грани, k=1). Один источник для интерактивного разреза И golden-
-// паритет-теста (node), чтобы JS не «считал своё». Без three.js/DOM -> импортируется и в браузере, и в node.
+// Pure "surface reading" (106): naive display mesh depth along world line A->B, barycentric
+// interpolation within triangle under point. NOT new geometry — same P1 plan as C++ sampleDepth over
+// base TIN (naive display = base faces, k=1). Single source for interactive section AND golden
+// parity test (node), so JS doesn't "compute its own". No three.js/DOM -> imports in browser and node.
 
-// Барицентрические веса точки (px,py) в треугольнике ABC (мировые координаты). null = вырожденный.
+// Barycentric weights of point (px,py) in triangle ABC (world coordinates). null = degenerate.
 function bary(ax, ay, bx, by, cx, cy, px, py) {
   const d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
   if (d === 0) return null;
@@ -12,8 +12,8 @@ function bary(ax, ay, bx, by, cx, cy, px, py) {
   return [wa, wb, 1 - wa - wb];
 }
 
-// Глубина наив-поверхности surf={vertices,triangles,z} в мировой точке (x,y) или null (вне меша).
-// eps допускает точки на ребре/вершине (P1 непрерывна -> сосед даёт ту же глубину).
+// Depth of naive surface surf={vertices,triangles,z} at world point (x,y) or null (outside mesh).
+// eps allows points on edge/vertex (P1 continuous -> neighbor gives same depth).
 export function sampleAt(surf, x, y) {
   const V = surf.vertices, T = surf.triangles, Z = surf.z, eps = -1e-9;
   for (let k = 0; k < T.length; k++) {
@@ -26,7 +26,7 @@ export function sampleAt(surf, x, y) {
   return null;
 }
 
-// Профиль глубина-vs-расстояние вдоль A->B (n делений). Off-mesh точки пропускаются (как C++ golden).
+// Profile depth-vs-distance along A->B (n divisions). Off-mesh points skipped (as C++ golden).
 export function sampleProfile(surf, ax, ay, bx, by, n) {
   const out = [], dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy);
   for (let i = 0; i <= n; i++) {

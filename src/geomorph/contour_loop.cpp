@@ -33,7 +33,7 @@ Adj buildAdj(const std::vector<Segment> &segs)
   return g;
 }
 
-// Пройти от start по цепи степени-2; вернуть замкнутое кольцо (пусто, если цепь открытая/развилка).
+// Walk from start along degree-2 chain; return closed ring (empty if chain is open/fork).
 std::vector<Point> walkLoop(const Adj &g, Key start, std::map<Key, bool> &visited)
 {
   std::vector<Point> ring{g.pos.at(start)};
@@ -45,7 +45,7 @@ std::vector<Point> walkLoop(const Adj &g, Key start, std::map<Key, bool> &visite
     const std::vector<Key> &nb = g.nb.at(cur);
     if (nb.size() != 2 || visited[cur])
     {
-      return {}; // открытая цепочка / развилка
+      return {}; // open chain / fork
     }
     ring.push_back(g.pos.at(cur));
     visited[cur] = true;

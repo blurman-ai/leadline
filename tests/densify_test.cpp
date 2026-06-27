@@ -30,7 +30,7 @@ using leadline::TinField;
 namespace
 {
 
-// Чарт с источник-уровнями (только level важен для densifiedLevels — депт-cap/решётка).
+// Chart with source-levels (only level matters for densifiedLevels — depth-cap/grid).
 SparseChart chartWithLevels(const std::vector<double> &levels)
 {
   SparseChart c;
@@ -41,7 +41,7 @@ SparseChart chartWithLevels(const std::vector<double> &levels)
   return c;
 }
 
-// Один треугольник с угловыми глубинами; масштаб граней задаётся side (grid-единицы).
+// Single triangle with corner depths; face scale set by side (grid-units).
 TinField triTin(double side, double d0, double d1, double d2)
 {
   SparseChart c;
@@ -66,7 +66,7 @@ double maxLevel(const std::vector<double> &v) { return v.empty() ? -1.0 : *std::
 
 } // namespace
 
-// (a) depth-cap: ни один синтетический уровень не глубже maxDepth; источник-уровни не эмитятся.
+// (a) depth-cap: no synthetic level deeper than maxDepth; source-levels are not re-emitted.
 LL_TEST(densify_depth_cap_drops_deep_levels)
 {
   const SparseChart c = chartWithLevels({0.0, 20.0, 60.0});
@@ -76,15 +76,15 @@ LL_TEST(densify_depth_cap_drops_deep_levels)
   const std::vector<double> levels = densifiedLevels(c, p);
   REQUIRE(!levels.empty());
   CHECK(maxLevel(levels) <= 50.0);
-  // без cap уровни доходят до ~59; с cap=50 обрезаны
+  // without cap levels reach ~59; with cap=50 truncated
   for (double lv : levels)
   {
     CHECK(lv <= p.maxDepth);
-    CHECK(lv != 0.0 && lv != 20.0 && lv != 60.0); // источник-уровни не переэмитятся
+    CHECK(lv != 0.0 && lv != 20.0 && lv != 60.0); // source-levels not re-emitted
   }
 }
 
-// (a) cap — конфиг: больший cap => больше уровней (между 20 и 60 открывается полоса 50..60).
+// (a) cap — config: larger cap => more levels (band 50..60 opens between 20 and 60).
 LL_TEST(densify_depth_cap_is_configurable)
 {
   const SparseChart c = chartWithLevels({0.0, 20.0, 60.0});
@@ -96,20 +96,20 @@ LL_TEST(densify_depth_cap_is_configurable)
   CHECK(maxLevel(densifiedLevels(c, hi)) > 50.0);
 }
 
-// (b) density-adaptive: разреженная грань (крупные рёбра) => больший stride => меньше синтетики.
+// (b) density-adaptive: sparse face (large edges) => larger stride => less synthetic.
 LL_TEST(densify_stride_grows_with_sparsity)
 {
-  DensifyParams p; // dense<=50м, sparse>=500м, scale=10 => grid/scale = метры
+  DensifyParams p; // dense<=50m, sparse>=500m, scale=10 => grid/scale = meters
   const double scale = 10.0;
-  const TinField dense = triTin(300.0, 0.0, 5.0, 10.0);   // edge ~30 м -> плотно
-  const TinField sparse = triTin(8000.0, 0.0, 5.0, 10.0); // edge ~800 м -> разреженно
+  const TinField dense = triTin(300.0, 0.0, 5.0, 10.0);   // edge ~30 m -> dense
+  const TinField sparse = triTin(8000.0, 0.0, 5.0, 10.0); // edge ~800 m -> sparse
   const int sDense = faceStride(dense, 0, scale, p);
   const int sSparse = faceStride(sparse, 0, scale, p);
   CHECK(sDense == 1);
   CHECK(sSparse > sDense);
 }
 
-// (b) на разреженном TIN синтетических сегментов СТРОГО МЕНЬШЕ, чем на плотном (тот же диапазон/шаг).
+// (b) on sparse TIN synthetic segments are STRICTLY FEWER than on dense (same range/step).
 LL_TEST(densify_adaptive_fewer_segments_when_sparse)
 {
   DensifyParams p;
@@ -122,16 +122,16 @@ LL_TEST(densify_adaptive_fewer_segments_when_sparse)
   const std::size_t nDense = totalSegs(densifyAdaptive(dense, scale, p, levels));
   const std::size_t nSparse = totalSegs(densifyAdaptive(sparse, scale, p, levels));
   CHECK(nDense > nSparse);
-  CHECK(nSparse >= 1); // прорежено, но не пусто
+  CHECK(nSparse >= 1); // thinned but not empty
 }
 
-// (c) bracket: каждая синтетическая изобата строго между угловыми глубинами своей грани.
+// (c) bracket: each synthetic isobath strictly between corner depths of its face.
 LL_TEST(densify_bracket_invariant_holds)
 {
   DensifyParams p;
   p.interval = 1.0;
   const double scale = 10.0;
-  const TinField tin = triTin(300.0, 2.0, 8.0, 14.0); // углы 2..14
+  const TinField tin = triTin(300.0, 2.0, 8.0, 14.0); // corners 2..14
   const std::vector<double> levels = {3, 5, 7, 9, 11, 13};
   const std::vector<IsoLevel> isos = densifyAdaptive(tin, scale, p, levels);
   for (const IsoLevel &lv : isos)
@@ -139,12 +139,12 @@ LL_TEST(densify_bracket_invariant_holds)
     for (const auto &s : lv.segs)
     {
       (void)s;
-      CHECK(lv.level > 2.0 && lv.level < 14.0); // строго между min/max угла грани
+      CHECK(lv.level > 2.0 && lv.level < 14.0); // strictly between min/max corner of face
     }
   }
 }
 
-// (d) детерминизм: два прогона — байт-идентичная геометрия сегментов.
+// (d) determinism: two runs — byte-identical segment geometry.
 LL_TEST(densify_deterministic)
 {
   DensifyParams p;

@@ -8,14 +8,14 @@
 namespace leadline
 {
 
-// Debug-draw probe (085): пайплайн во время прогона сам «рисует» отладочные примитивы через
-// инжектированную ссылку, как логгер. Инструментация НЕ влияет на вывод пайплайна (NullProbe —
-// no-op дефолт, прогон байт-идентичен) и не становится зависимостью ядра (predicates/dcel/cdt
-// probe не знают — только стадии-обёртки и геоморф-операторы). Координаты — МИРОВЫЕ (z = глубина,
-// как соундинги); probe не округляет, оригиналы exact. Вьювер применяет своё pos()/vexag.
+// Debug-draw probe (085): pipeline during execution draws debug primitives itself via
+// injected reference, like a logger. Instrumentation does NOT affect pipeline output (NullProbe —
+// no-op default, execution is byte-identical) and does not become a core dependency (predicates/dcel/cdt
+// know nothing of probe — only wrapper stages and geomorph operators do). Coordinates — WORLD (z = depth,
+// like soundings); probe does not round, originals are exact. Viewer applies its pos()/vexag.
 
-using Vec3 = std::array<double, 3>; // [x, y, depth] в мировых координатах
-using Vec2 = std::array<double, 2>; // [x, y] в мировых координатах
+using Vec3 = std::array<double, 3>; // [x, y, depth] in world coordinates
+using Vec2 = std::array<double, 2>; // [x, y] in world coordinates
 
 enum class Kind
 {
@@ -23,49 +23,49 @@ enum class Kind
   Line,
   Polyline,
   Arrow,
-  Faces, // pts группируются по тройкам — один треугольник на тройку
+  Faces, // pts grouped by threes — one triangle per triple
   Label
 };
 
-// Атрибуты примитива. layer в формате "группа/подпись" -> вьювер строит дерево чекбоксов сам.
+// Primitive attributes. layer in format "group/name" -> viewer builds checkbox tree itself.
 struct Attr
 {
   std::string layer;
   std::string color = "#ffffff";
-  double size = 0;   // 0 = дефолт вьювера
-  std::string label; // подпись (глубина, имя фичи); пусто = нет
+  double size = 0;   // 0 = viewer default
+  std::string label; // caption (depth, feature name); empty = none
 };
 
-// Один нарисованный примитив (passive data carrier). Порядок в DebugScene = порядок вызовов.
+// One drawn primitive (passive data carrier). Order in DebugScene = call order.
 struct Primitive
 {
   Kind kind;
   std::vector<Vec3> pts;
   std::string layer;
-  std::string stage; // стадия-источник (скоуп probe.stage(...))
+  std::string stage; // source stage (scope probe.stage(...))
   std::string color;
   std::string label;
   double size = 0;
 };
 
-// Одна ИМЕНОВАННАЯ поверхность = один слой (085: код добавляет именованные сущности, они и есть слои).
-// Индексированный меш + per-vertex глубина z; цвет по глубине строит вьювер. Каждая поверхность
-// (наив/геоморф/тальвег/...) эмитится отдельным addSurface — вьювер только рендерит список.
+// One NAMED surface = one layer (085: code adds named entities, they are the layers).
+// Indexed mesh + per-vertex depth z; viewer renders color by depth. Each surface
+// (naive/geomorph/thalweg/...) is emitted separately via addSurface — viewer only renders list.
 struct Surface
 {
-  std::string name; // имя-слой, формат "группа/подпись" ("поверхность/геоморф")
-  std::string stage; // стадия-источник
+  std::string name;  // name-layer, format "group/name" ("surface/geomorph")
+  std::string stage; // source stage
   std::vector<Vec2> verts;
   std::vector<std::array<int, 3>> tris;
-  std::vector<double> z; // per-vertex глубина
+  std::vector<double> z; // per-vertex depth
 };
 
-// Регулярная сетка (raster/heightfield) = один слой. Компактна: только z[] (row-major j*nx+i), без
-// verts/tris — вьювер триангулирует на лету. Для дема/референса проще передавать/хранить, чем Surface.
-// (Это ДИСПЛЕЙ/референс, не вход пайплайна — растр как первичная структура по-прежнему запрещён.)
+// Regular grid (raster/heightfield) = one layer. Compact: z[] only (row-major j*nx+i), no
+// verts/tris — viewer triangulates on the fly. For demo/reference, simpler to send/store than Surface.
+// (This is DISPLAY/reference, not pipeline input — raster as primary structure remains banned.)
 struct Grid
 {
-  std::string name; // "группа/подпись"
+  std::string name; // "group/name"
   std::string stage;
   int nx = 0;
   int ny = 0;
@@ -73,10 +73,10 @@ struct Grid
   double y0 = 0;
   double dx = 0;
   double dy = 0;
-  std::vector<double> z; // глубина в узлах, row-major (j*nx + i)
+  std::vector<double> z; // depth at nodes, row-major (j*nx + i)
 };
 
-// Ориентир «лети сюда»: мировая точка фичи + радиус охвата. Камеру кадрирует вьювер (см. задачу 085).
+// Landmark "fly here": world point of feature + coverage radius. Viewer frames the camera (see task 085).
 struct Landmark
 {
   std::string name;
@@ -84,10 +84,10 @@ struct Landmark
   double radius;
 };
 
-// Накопленная сцена прогона (passive data carrier). Детерминирована: фикс. порядок.
+// Accumulated execution scene (passive data carrier). Deterministic: fixed order.
 struct DebugScene
 {
-  std::vector<std::string> stages; // порядок появления (для таймлайна)
+  std::vector<std::string> stages; // appearance order (for timeline)
   std::vector<Landmark> landmarks;
   std::vector<Surface> surfaces;
   std::vector<Grid> grids;
@@ -96,8 +96,8 @@ struct DebugScene
 
 class StageScope;
 
-// Абстрактный sink. Публичные add*-методы штампуют текущую стадию и форвардят в protected-хуки
-// (NVI): подкласс переопределяет только record/noteStage.
+// Abstract sink. Public add*-methods stamp the current stage and forward to protected hooks
+// (NVI): subclass overrides only record/noteStage.
 class Probe
 {
 public:
@@ -105,16 +105,16 @@ public:
 
   void addPoints(const std::vector<Vec3> &pts, const Attr &a);
   void addLine(const Vec3 &from, const Vec3 &to, const Attr &a);
-  void addSegments(const std::vector<Vec3> &pts, const Attr &a); // pts парами -> отрезки (вайрфрейм)
+  void addSegments(const std::vector<Vec3> &pts, const Attr &a); // pts by pairs -> segments (wireframe)
   void addPolyline(const std::vector<Vec3> &pts, const Attr &a);
   void addArrow(const Vec3 &from, const Vec3 &to, const Attr &a);
   void addFaces(const std::vector<Vec3> &tris, const Attr &a); // tris.size() % 3 == 0
-  void addLabel(const Vec3 &at, const Attr &a);                // текст в a.label
-  void addSurface(Surface s); // одна именованная поверхность = один слой
-  void addGrid(Grid g);       // регулярная сетка (raster) = один слой
+  void addLabel(const Vec3 &at, const Attr &a);                // text in a.label
+  void addSurface(Surface s);                                  // one named surface = one layer
+  void addGrid(Grid g);                                        // regular grid (raster) = one layer
 
   void landmark(std::string_view name, Vec3 at, double radius);
-  [[nodiscard]] StageScope stage(std::string_view name); // RAII-скоуп текущей стадии
+  [[nodiscard]] StageScope stage(std::string_view name); // RAII scope of current stage
 
 protected:
   virtual void record(const Primitive &p) = 0;
@@ -129,7 +129,7 @@ private:
   friend class StageScope;
 };
 
-// RAII: на время жизни задаёт текущую стадию probe, восстанавливает прежнюю при разрушении.
+// RAII: sets probe's current stage for lifetime, restores previous on destruction.
 class StageScope
 {
 public:
@@ -144,7 +144,7 @@ private:
   std::string prev_;
 };
 
-// No-op дефолт: с ним пайплайн байт-идентичен прогону без probe.
+// No-op default: with it, pipeline is byte-identical to execution without probe.
 class NullProbe final : public Probe
 {
 protected:
@@ -155,7 +155,7 @@ protected:
   void noteStage(std::string_view) override {}
 };
 
-// Копит примитивы/ориентиры в DebugScene для последующего экспорта.
+// Accumulates primitives/landmarks in DebugScene for later export.
 class SceneProbe final : public Probe
 {
 public:
@@ -172,7 +172,7 @@ private:
   DebugScene scene_;
 };
 
-// Общий no-op probe для дефолтных аргументов (без состояния -> детерминирован, безопасно делить).
+// Global no-op probe for default arguments (stateless -> deterministic, safe to share).
 [[nodiscard]] Probe &nullProbe();
 
 } // namespace leadline

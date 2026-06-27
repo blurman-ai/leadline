@@ -1,6 +1,6 @@
-// Probe: на КАЖДОМ проходе кластер-рефайнмента мерим расстояние ВСТАВЛЕННЫХ точек до ближайшего КОНТУРА
-// (non-wall constraint). Гипотеза: на проходах 3+ точки прижимаются к контуру (близко → тонкие грани →
-// каскад), а на 1–2 — в открытом интерьере. Чистая диагностика, ничего не коммитит в пайплайн.
+// Probe: on EACH pass of cluster refinement measure distance of INSERTED points to nearest CONTOUR
+// (non-wall constraint). Hypothesis: on passes 3+ points crowd contour (close → thin faces →
+// cascade), on 1–2 in open interior. Pure diagnostics, nothing committed to pipeline.
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -58,7 +58,7 @@ int main(int argc, char **argv)
   }
   const SparseChart chart = readChart(argv[1]);
   CdtInput cur = collapseContourNeedles(cdtInputFromChart(chart)).input;
-  std::printf("проход | вставлено | dist-до-контура (grid-ед.): min / median / mean / p90\n");
+  std::printf("pass | inserted | dist-to-contour (grid-units): min / median / mean / p90\n");
   for (int pass = 1; pass <= 6; ++pass)
   {
     const ConstrainedTriangulation ct = delaunayConstrained(cur.nodes, cur.constraints);
@@ -71,7 +71,7 @@ int main(int argc, char **argv)
     std::sort(d.begin(), d.end());
     if (d.empty())
     {
-      std::printf("  %d    | 0 (фикс-точка)\n", pass);
+      std::printf("  %d    | 0 (fixed-point)\n", pass);
       break;
     }
     const double sum = std::accumulate(d.begin(), d.end(), 0.0);

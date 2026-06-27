@@ -7,10 +7,10 @@
 namespace leadline
 {
 
-// Записать набор legacy-ASCII .vtk для ParaView в outdir: tin_surface.vtk (рефайнутая
-// поверхность + скаляры z_naive/z_geomorph/confidence на одной сетке), tin_edges.vtk (рёбра
-// CDT с edge_type), truth.vtk (held-out грид), sparse.vtk (контуры/соундинги/стены).
-// Чистая сериализация ViewerData — без реконструкции. Детерминирована.
+// Write set of legacy-ASCII .vtk for ParaView in outdir: tin_surface.vtk (refined
+// surface + scalars z_naive/z_geomorph/confidence on single grid), tin_edges.vtk (CDT edges
+// with edge_type), truth.vtk (held-out grid), sparse.vtk (contours/soundings/walls).
+// Pure ViewerData serialization — without reconstruction. Deterministic.
 void writeVtkBundle(const ViewerData &data, const std::string &outdir);
 
 } // namespace leadline

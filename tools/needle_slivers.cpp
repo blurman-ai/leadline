@@ -1,15 +1,15 @@
-// ИГЛЫ (needle slivers, задача про гейт): вырожденные щепки от ВХОДНОГО артефакта чарта —
-// пара почти совпадающих ОРИГИНАЛЬНЫХ вершин контура одного уровня глубины, соединённых
-// constrained-ребром, образует треугольник с min-углом < 1°. Ruppert/fan-center их не чинит:
-// короткое ребро НЕ снимешь (оно constrained и обе вершины — исходные узлы чарта).
+// NEEDLES (needle slivers, gate task): degenerate slivers from chart INPUT artifact —
+// pair of nearly coincident SOURCE contour vertices at same depth level, connected by
+// constrained edge, forms triangle with min-angle < 1°. Ruppert/fan-center can't fix:
+// short edge can't be removed (it's constrained and both vertices are source nodes).
 //
-// ОПРЕДЕЛЕНИЕ иглы (строго): грань-щепка (min-угол < kNeedleAngleDeg), у которой САМОЕ КОРОТКОЕ
-// ребро — (a) constrained, (b) обе вершины provenance=CONTOUR (нашлись как вершины контура
-// в исходном чарте), (c) равная глубина, (d) почти совпадают (длина <= kNearGrid grid-units).
+// NEEDLE DEFINITION (strict): sliver face (min-angle < kNeedleAngleDeg) whose SHORTEST
+// edge is (a) constrained, (b) both vertices provenance=CONTOUR (found as contour vertices
+// in source chart), (c) equal depth, (d) nearly coincident (length <= kNearGrid grid-units).
 //
-// ИНСТРУМЕНТ (ungated): ядро геометрии (cdt/predicates/dcel) НЕ трогаем — только читаем CDT,
-// классифицируем грани и пишем сайдкар + воркаут худшей иглы. Геометрия/углы считаются ЗДЕСЬ,
-// в C++; Python только рисует по сайдкару.
+// TOOL (ungated): core geometry (cdt/predicates/dcel) NOT touched — only read CDT,
+// classify faces and write sidecar + worst needle workout. Geometry/angles computed HERE,
+// in C++; Python only draws from sidecar.
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -34,9 +34,9 @@ namespace
 {
 
 constexpr double kPi = 3.14159265358979323846;
-constexpr double kNeedleAngleDeg = 1.0;  // игла: <1° (Ruppert/fan-center бессильны)
-constexpr double kSliverAngleDeg = 10.0; // общая щепка (для контекста на оверлее)
-constexpr std::int64_t kNearGrid = 4; // «почти совпадают»: короткое ребро <= 4 grid-units
+constexpr double kNeedleAngleDeg = 1.0;  // needle: <1° (Ruppert/fan-center powerless)
+constexpr double kSliverAngleDeg = 10.0; // general sliver (for context on overlay)
+constexpr std::int64_t kNearGrid = 4;    // "nearly coincident": short edge <= 4 grid-units
 
 double angleAt(const Point &a, const Point &b, const Point &c)
 {
@@ -59,7 +59,7 @@ std::int64_t len2(const Point &a, const Point &b)
   return dx * dx + dy * dy;
 }
 
-// Индексы вершин САМОГО КОРОТКОГО ребра грани.
+// Indices of SHORTEST EDGE vertices of face.
 std::pair<int, int> shortestEdgeIdx(const Triangle &t, const std::vector<Point> &v)
 {
   const std::int64_t ab = len2(v[static_cast<std::size_t>(t.a)], v[static_cast<std::size_t>(t.b)]);
@@ -91,7 +91,7 @@ bool isWall(const CMap &cmap, int u, int v)
   return it != cmap.end() && it->second;
 }
 
-// Множество координат, которые в исходном чарте были ВЕРШИНАМИ КОНТУРА (концы сегментов изобат).
+// Set of coordinates that in source chart were CONTOUR VERTICES (ends of isobath segments).
 std::set<std::pair<std::int64_t, std::int64_t>> contourVertexSet(const SparseChart &chart)
 {
   std::set<std::pair<std::int64_t, std::int64_t>> s;
@@ -106,7 +106,7 @@ std::set<std::pair<std::int64_t, std::int64_t>> contourVertexSet(const SparseCha
   return s;
 }
 
-// Множество координат соундингов (для провенанса: SOUNDING имеет приоритет — несёт реальную глубину).
+// Set of sounding coordinates (for provenance: SOUNDING takes priority — carries real depth).
 std::set<std::pair<std::int64_t, std::int64_t>> soundingSet(const SparseChart &chart)
 {
   std::set<std::pair<std::int64_t, std::int64_t>> s;
@@ -117,14 +117,14 @@ std::set<std::pair<std::int64_t, std::int64_t>> soundingSet(const SparseChart &c
   return s;
 }
 
-struct NeedleRec // одна игла: индексы вершин, короткое ребро, min-угол, длина в grid-units
+struct NeedleRec // one needle: vertex indices, short edge, min-angle, length in grid-units
 {
   std::size_t face = 0;
-  int a = 0, b = 0, c = 0; // вершины грани
-  int su = 0, sv = 0;      // концы самого короткого (constrained) ребра
+  int a = 0, b = 0, c = 0; // face vertices
+  int su = 0, sv = 0;      // ends of shortest (constrained) edge
   double minAngleDeg = 0.0;
-  std::int64_t shortLen2 = 0; // квадрат длины короткого ребра, grid-units^2
-  double depth = 0.0;         // равная глубина пары
+  std::int64_t shortLen2 = 0; // square of short edge length, grid-units^2
+  double depth = 0.0;         // equal depth of pair
 };
 
 } // namespace
@@ -155,7 +155,7 @@ int main(int argc, char **argv)
   const auto isSounding = [&](int i)
   { return sndSet.count({v[static_cast<std::size_t>(i)].x, v[static_cast<std::size_t>(i)].y}) > 0; };
 
-  // Сайдкар .slv: per-triangle "sliver_flag needle_flag". Детерминированный порядок = порядок граней.
+  // Sidecar .slv: per-triangle "sliver_flag needle_flag". Deterministic order = face order.
   std::vector<int> sliverFlag(tris.size(), 0);
   std::vector<int> needleFlag(tris.size(), 0);
   std::vector<NeedleRec> needles;
@@ -175,14 +175,14 @@ int main(int argc, char **argv)
     }
     if (mn >= kNeedleAngleDeg)
     {
-      continue; // игла строго < 1°
+      continue; // needle strictly < 1°
     }
 
     const std::pair<int, int> se = shortestEdgeIdx(t, v);
     const std::int64_t sl2 = len2(v[static_cast<std::size_t>(se.first)], v[static_cast<std::size_t>(se.second)]);
     const bool conShort = isCon(cmap, se.first, se.second);
     const bool wallShort = isWall(cmap, se.first, se.second);
-    // ОБЕ вершины короткого ребра должны быть CONTOUR-провенанса (а НЕ соундинг/стена).
+    // BOTH vertices of short edge must be CONTOUR-provenance (NOT sounding/wall).
     const bool bothContour =
         isContour(se.first) && isContour(se.second) && !isSounding(se.first) && !isSounding(se.second);
     const bool eqDepth = dep[static_cast<std::size_t>(se.first)] == dep[static_cast<std::size_t>(se.second)];
@@ -205,7 +205,7 @@ int main(int argc, char **argv)
     }
   }
 
-  // Худшая игла = минимальный min-угол (ties -> меньший face). Детерминированно.
+  // Worst needle = minimum min-angle (ties -> smaller face). Deterministically.
   std::size_t worst = 0;
   for (std::size_t i = 1; i < needles.size(); ++i)
   {
@@ -215,7 +215,7 @@ int main(int argc, char **argv)
     }
   }
 
-  // --- сайдкар .slv: header + per-triangle flags ---
+  // --- sidecar .slv: header + per-triangle flags ---
   {
     std::ofstream slv(argv[2]);
     slv << "SLV " << tris.size() << ' ' << slivers << ' ' << needles.size() << '\n';
@@ -225,9 +225,9 @@ int main(int argc, char **argv)
     }
   }
 
-  // --- сайдкар .needles: подробности каждой иглы + пометка worst (для зум-инсета и аннотаций) ---
-  // Формат: "NEEDLES <count> <worstIdx>" затем по строке на иглу:
-  //   face a b c su sv minAngle shortLen2 depth | для каждой из 3 вершин: x y depth prov(0=ctr,1=snd,2=wall)
+  // --- sidecar .needles: details of each needle + worst mark (for zoom inset and annotations) ---
+  // Format: "NEEDLES <count> <worstIdx>" then one line per needle:
+  //   face a b c su sv minAngle shortLen2 depth | for each of 3 vertices: x y depth prov(0=ctr,1=snd,2=wall)
   {
     std::ofstream nf(argv[3]);
     nf << "NEEDLES " << needles.size() << ' ' << (needles.empty() ? -1 : static_cast<long>(worst)) << '\n';
@@ -246,7 +246,7 @@ int main(int argc, char **argv)
     }
   }
 
-  // --- СКЕПТИК-воркаут худшей иглы в stdout (проверяем определение по фактическим числам) ---
+  // --- SKEPTIC workout of worst needle to stdout (verify definition by actual numbers) ---
   std::printf("=== needle_slivers: %s ===\n", argv[1]);
   std::printf("verts=%zu faces=%zu slivers(<%.0f°)=%ld needles(<%.0f°)=%zu\n", v.size(), tris.size(), kSliverAngleDeg,
               slivers, kNeedleAngleDeg, needles.size());
@@ -267,7 +267,7 @@ int main(int argc, char **argv)
                 static_cast<long long>(v[static_cast<std::size_t>(idx)].y), dep[static_cast<std::size_t>(idx)], pname,
                 isContour(idx) ? 1 : 0, isSounding(idx) ? 1 : 0);
   };
-  // Третья вершина = та, что не на коротком ребре.
+  // Third vertex = one not on short edge.
   const int apex = (w.a != w.su && w.a != w.sv) ? w.a : ((w.b != w.su && w.b != w.sv) ? w.b : w.c);
   dump(w.su, "shortA ");
   dump(w.sv, "shortB ");

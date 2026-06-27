@@ -1,1473 +1,1580 @@
-# JOURNEY.md — путь, тупики и направления
+# JOURNEY.md — path, dead ends, and steering decisions
 
-Живой журнал **human-in-the-loop**: что пробовали, что НЕ вышло, какие выводы делались (в т.ч.
-ошибочные) и **как автор направлял/ловил агента**. Дополняет `TIMELOG.md` (там технический ход) —
-здесь упор на тупики и на моменты, где человек развернул агента. Каждая запись — с коммитом/датой.
+Live **human-in-the-loop** journal: what was tried, what did NOT work, what conclusions were drawn (including
+wrong ones), and **how the author steered/caught the agent**. Complements `TIMELOG.md` (which tracks the
+technical progress) — this focuses on dead ends and moments where a human redirected the agent. Each entry
+includes a commit/date.
 
-> Ценность: интересны не чистые результаты, а **ошибки агента и как их ловил человек**.
-> Поэтому фиксируем неудачи и steering-реплики честно, дословно.
+> Value: what matters here is not clean results but **agent mistakes and how the human caught them**.
+> So failures and steering exchanges are recorded honestly, verbatim.
 
 ---
 
-## 2026-06-25 — спайк #104: «у нас и так почти всё было» (agent geometry validation)
+## 2026-06-27 — archcheck (standalone) found our own copy-paste
 
-- **Запрос автора:** проанализировать внешние источники по agent/CAD-диагностике геометрии (CADSmith,
-  IterCAD, CAD-Coder, CGAL PMP, Triangle, Verdict) и поискать, «что ещё можно применить **дёшево по
-  токенам** (но, может, много кода — зато один раз)». Записать в #104, код не трогать.
-- **Главный вывод — отрицательный, и в этом ценность:** ~90% идей внешних аналогов **уже реализованы**
-  в #100/#103 (numeric-first пакет `grid/normals/edges/sections/meta`, локализация `face/component`,
-  PNG-as-plotting, smoke отдельно от формы, дискриминатор формы-в-числах `CorridorProbe`/`ClosureStats`,
-  sliver-счётчик). Внешние работы **подтвердили** нашу архитектуру (closed-loop: программа меряет, агент
-  судит), а не добавили её. Спайк доказал, что **второй слой диагностики не нужен** — kill-criterion был
-  именно «не разрастись в mesh-quality framework».
-- **Единственный реальный delta — R1:** сырьё про достоверность окна уже собиралось, но было **рассыпано**
-  (off-mesh как `.`, sliver как `n_sliver`, пропуск geo как строка). Не хватало одного честного rollup’а
-  `coverage=full|partial|weak`. Дёшево по токенам, код один раз. Реализован отдельной задачей **#105**
-  (`ad500a9`). Reject-список (не подошло): FEA-в-петле (нет физики), VLM-судья (есть viewer-гейт),
-  Hausdorff/IoGT (это #069), scaled-Jacobian/distortion (overkill для 2D).
-- **Моя ошибка, пойманная скептик-пассом по фактам (важная для статьи):** R1 был расписан «для Хайку» и
-  делегирован Haiku-агенту. При верификации я **сначала заключил, что Хайку выдумал гейт-прогон** —
-  `inspect_at.cpp` не значился изменённым, а в выводе была строка `trust:`. Прежде чем выдать это автору,
-  проверил факты (`git log`/`HEAD` vs рабочее дерево) — и **опроверг сам себя**: автор параллельно
-  закоммитил consumer-половину (`5b95631`/`3aa5e67`), HEAD был **сломан** (вызов `probeTrust` без
-  определения + дубль `buildMeshFromChart`), а правки дерева его **чинили** — прогон был настоящим.
-- **Урок:** «подозрительный вывод, перепроверь» относится и к **собственному обвинению** делегата. В
-  активно-правимом репо apparent-фабрикация может быть параллельным коммитом автора — сверяй HEAD vs
-  working tree и `git log` ДО вывода. Скептик-пасс снял ложное обвинение и заодно показал, что producer-
-  половина расшивает сборку — её и закоммитил.
+- **Author’s request:** run archcheck (`/home/localadm/projects/cpparch`) standalone over `leadline/src`
+  for duplicates — `build/release/src/archcheck --duplication src`. Then: list all pairs above the floor and
+  the next 10 below it.
+- **Result:** 126 files, 600 fragments, 12490 candidate pairs → **19 pairs above** the joint floor
+  (`weighted≥0.75 AND line≥0.50`), 0 whole-file clones. The CLI has no threshold flag, so to see "below floor"
+  I built a tiny throwaway harness against `libarchcheck_core.a` with `enableJointFloor=false` (103 pairs past
+  the 0.60 sim-gate) and marked above/below myself.
+- **The instructive one — author caught it.** `export/gallery_export.cpp:106-116` `pushFace` and
+  `export/viewer_data.cpp:443-452` `addFeatureFace` are **byte-identical** copy-paste (build 3 world-space
+  `Vec3` from a face). archcheck ranked them **below** the floor: STRUCTURAL weighted=0.88 but **line=0.36**.
+  Cause: one wraps `push_back` over 3 lines + inlines `v[...]`, the other adds `const Point &p` and a 1-line
+  `push_back`. The **token** metric saw the clone (0.88); the **line-overlap** metric was fooled by trivial
+  reformatting, and the joint floor is an AND — so it hid a true clone. Lesson recorded: the line gate
+  produces false-negatives on reformatted copy-paste; weighted is the signal to trust for near-clones.
+- **Root causes, not instances.** Most EXACT 1–3 line pairs are the same idiomatic per-face TIN preamble
+  (`triangles[face]` → `{a,b,c}` → unpack), recurring across geomorph + interpolate; and `Tri`-from-face
+  assembly duplicated coons↔nielson (EXACT 11 lines) and clough_tocher↔powell_sabin (RENAMED). Fix is shared
+  helpers in common headers, not per-call re-copy.
+- **Steering / actions:** author asked to (1) file a backlog task to kill all of it via a common header
+  (**#110**), (2) add a CLAUDE.md rule — before adding a new free function, check the module's shared header
+  first — and (3) record this run here. All three done this date. No source code touched yet; #110 must
+  sequence around wip #109 (repo→English) since they share files.
 
-## 2026-06-24 — синтетическая карта: grid-соундинги подменяли задачу
+## 2026-06-25 — spike #104: "we already had almost everything" (agent geometry validation)
 
-- **Наблюдение пришло только визуально.** Во viewer стало видно, что мы строим «синтетическую карту» из
-  прореженных изобат, но соундинги продолжаем брать регулярной подсеткой DEM. На картинке это выглядит
-  как не-картографическая россыпь: карта уже обобщена, а точки всё ещё выдают исходную DEM-сетку.
-- **Ошибка постановки тестов:** наивный TIN получал регулярные DEM-точки, то есть почти прямой доступ к
-  truth. Затем мы сравнивали «наив vs достроенная/геоморфная поверхность» и удивлялись, что наив хорош.
-  Это нечестный baseline: dense truth использовался не только как судья, но и как подсказка входу.
-- **Сложили 2 и 2 и получили 5:** исходная идея «карта должна быть sparse-картой, как у картографа»
-  была правильной, но только в связке с viewer стало ясно следствие: соундинги тоже должны быть
-  картографическими. Не сетка, а точки, которые объясняют форму на масштабе: несколько глубоких отметок
-  вдоль каналов/ям, одна отметка на вершине банки, стены видны break-line/изобатами, форма банки — прежде
-  всего изобатой.
-- **Вывод для тестов:** DEM/truth — oracle для проверки, не источник регулярных подсказок. Synthetic chart
-  должен строиться как обобщённая карта: генерализованные изобаты + картографические соундинги на
-  coarsened scale. Если RMSE/headline-бюджеты после этого ломаются, это не повод возвращать grid-sampling;
-  старые бюджеты надо отключить/переформулировать отдельными задачами под честный sparse input.
+- **Author’s request:** analyze external sources on agent/CAD geometry diagnostics (CADSmith,
+  IterCAD, CAD-Coder, CGAL PMP, Triangle, Verdict) and look for "what else can be applied **cheaply in
+  tokens** (even if a lot of code — but once)". Record in #104, do not touch the code.
+- **The main finding is negative — and that is its value:** ~90% of ideas from external analogues **are already implemented**
+  in #100/#103 (numeric-first package `grid/normals/edges/sections/meta`, `face/component` localization,
+  PNG-as-plotting, smoke separate from shape, shape-as-numbers discriminator `CorridorProbe`/`ClosureStats`,
+  sliver counter). The external works **confirmed** our architecture (closed-loop: program measures, agent
+  judges), rather than adding to it. The spike proved that **a second diagnostic layer is not needed** — the
+  kill-criterion was exactly "do not grow into a mesh-quality framework".
+- **The only real delta — R1:** coverage reliability data was already being collected but was **scattered**
+  (off-mesh as `.`, sliver as `n_sliver`, geo-skip as a string). What was missing was a single honest rollup
+  `coverage=full|partial|weak`. Cheap in tokens, code written once. Implemented as separate task **#105**
+  (`ad500a9`). Reject list (did not fit): FEA-in-loop (no physics), VLM-judge (viewer-gate already exists),
+  Hausdorff/IoGT (that is #069), scaled-Jacobian/distortion (overkill for 2D).
+- **My own error, caught by a skeptic-pass on facts (important for the article):** R1 was scoped "for Haiku" and
+  delegated to a Haiku agent. During verification I **first concluded that Haiku fabricated the gate run** —
+  `inspect_at.cpp` was not listed as modified, yet the output contained a `trust:` line. Before reporting this
+  to the author, I checked the facts (`git log`/`HEAD` vs working tree) — and **refuted myself**: the author had
+  concurrently committed the consumer half (`5b95631`/`3aa5e67`), HEAD was **broken** (call to `probeTrust`
+  without definition + duplicate `buildMeshFromChart`), and the working-tree edits **fixed it** — the run was real.
+- **Lesson:** "suspicious result, double-check" applies to **your own accusation** of a delegate too. In an
+  actively-edited repo an apparent fabrication may simply be a concurrent author commit — check HEAD vs
+  working tree and `git log` BEFORE drawing a conclusion. The skeptic-pass lifted a false accusation and also
+  revealed that the producer half unblocks the build — so that was committed.
 
-## Сага сглаживания поверхности (2026-06-21)
+## 2026-06-24 — synthetic chart: grid soundings were substituting the actual task
 
-Цель: убрать фасетный «гранёный» вид кусочно-линейной (P1) TIN-поверхности (C1-сглаживание),
-сохранив breakline (стены/контуры).
+- **The observation came only visually.** The viewer revealed that we were building a "synthetic chart" from
+  thinned isobaths, yet soundings were still taken from a regular DEM sub-grid. In the image this looks
+  like a non-cartographic scatter: the chart is already generalized, but the points still expose the original
+  DEM grid.
+- **Test setup error:** the naive TIN was receiving regular DEM points — essentially near-direct access to
+  truth. Then we compared "naive vs the enhanced/geomorphic surface" and were surprised that naive was good.
+  That is a dishonest baseline: the dense truth was used not only as a judge but also as a hint to the input.
+- **Two plus two equaled five:** the original idea "the chart should be sparse like a cartographer's chart"
+  was correct, but only together with the viewer did the implication become clear: the soundings also must be
+  cartographic. Not a grid, but points that explain shape at scale: a few deep marks along channels/pits,
+  one mark at the top of a bank, walls visible as break-lines/isobaths, bank shape primarily from isobaths.
+- **Takeaway for tests:** DEM/truth is an oracle for validation, not a source of regular input hints. The
+  synthetic chart must be built as a generalized map: generalized isobaths + cartographic soundings at a
+  coarsened scale. If RMSE/headline budgets break after this, that is no reason to revert to grid-sampling;
+  the old budgets must be disabled/reformulated as separate tasks for an honest sparse input.
 
-### 1. Непрерывность по высоте (C0) — фундамент
-- **Гипотеза A** — непрерывный per-vertex steer (только направление): −5% морщин. **Тупик, отброшен.**
-- **Гипотеза B** — per-vertex MLS-поправка, барицентрический бленд: дала C0 (морщины 929→8), но
-  только C0, не C1. Коммит `35f8795`.
-- **Направление автора (разворот):** «ты заболел??? сначала надо поверхность апскейлить, а потом
-  изобаты строить» — поймал мою путаницу в порядке пайплайна (я показывал примитив-контуринг как
-  продукт).
-- **Направление автора:** «`geomorphDepthAt` рвётся на исходных рёбрах — это принципиальная ошибка,
-  пока так — дальше нет смысла» — велел чинить фундамент первым, а не наслаивать.
+## Surface smoothing saga (2026-06-21)
 
-### 2. Исследование C1-методов
-- PN triangles / Phong tessellation — оказались **только C0** + двигают xy → отклонены; выбран
-  Clough-Tocher. Коммит `166177f`.
+Goal: remove the faceted "polyhedral" look of a piecewise-linear (P1) TIN surface (C1 smoothing)
+while preserving breaklines (walls/contours).
 
-### 3. Линейка гладкости (C1-метрика)
-- Добавил двугранный угол на свободных рёбрах. Коммит `8b429c0`. Находка: C0-MLS по наклону ХУЖЕ наива.
+### 1. Height continuity (C0) — the foundation
+- **Hypothesis A** — continuous per-vertex steer (direction only): −5% wrinkles. **Dead end, discarded.**
+- **Hypothesis B** — per-vertex MLS correction, barycentric blend: gave C0 (wrinkles 929→8), but
+  only C0, not C1. Commit `35f8795`.
+- **Author's steering (course correction):** "are you sick??? you have to upscale the surface first, then
+  build isobaths" — caught my pipeline-order confusion (I was showing primitive contouring as the product).
+- **Author's steering:** "`geomorphDepthAt` tears on original edges — this is a fundamental error,
+  there is no point going further like this" — told me to fix the foundation first, not stack on top of it.
 
-### 4. Перебор методов
-- MlsC0, TangentBlend — оба хуже наива. Коммит `96bfea0`.
+### 2. Exploring C1 methods
+- PN triangles / Phong tessellation — turned out to be **C0 only** + move xy → rejected; Clough-Tocher
+  chosen. Commit `166177f`.
 
-### 5. Clough-Tocher + ОШИБОЧНЫЙ ВЫВОД
-- Реализовал CT (Kosinka рецепт): линейная точность + интерполяция прошли. Коммит `844be71`.
-- **ОШИБКА:** заявил «ни один апскейл не глаже наива P1». Коммит `62c634a` (зафиксировал неверный
-  вывод как итог Фазы 2).
-- **Направление автора (ключевая поимка):** «это полная чушь! при голой триангуляции большие
-  треугольники с острыми углами, и как раз апскейл их сглаживает. не придумывай».
-- Разбор: метрика мерила градиент конечной разностью на 25%-в грани → у изогнутого CT ловила
-  кривизну (само сглаживание!) и писала в «излом» → штрафовала C1 за пользу. Чинил аналитическим
-  градиентом: **CT реально глаже** (0.246° vs наив 0.615°). Демо квадрата 10м доказало. Коммит `921d371`.
+### 3. Smoothness ruler (C1 metric)
+- Added dihedral angle on free edges. Commit `8b429c0`. Finding: C0-MLS by slope is WORSE than naive.
 
-### 6. Канон: как мерить гладкость/излом
-- По запросу автора («по каким критериям мерить») собрал: излом → двугранный угол нормалей; гладкость
-  → изгибная энергия ∫Hessian²; Дирихле и finite-diff-на-отступе НЕ годятся. §9.9 досье. Коммиты
-  `1b731e7`, `a4e124f`.
-- **Направление автора:** «запиши этот вывод куда-то, будем считать правильно» — велел канонизировать.
+### 4. Method sweep
+- MlsC0, TangentBlend — both worse than naive. Commit `96bfea0`.
 
-### 7. Сравнение методов (список автора: нормаль-бленд / сплайн-на-ребре / Coons)
-- **Направление автора:** «пример плохой, вырождает способы — наклони квадрат и нормали, подними ребро
-  на 2-3 м». Поймал, что вертикальные нормали вырождают Phong (→P1).
-- Не-вырожденное сравнение (наклон, оценённые нормали): P1 29.8° | Phong 2.6° (C0-остаток) | Coons 0° |
-  CT 0°. Нашёл реальные квады на дне (изломы до 13.5°). Коммиты `d48e303`, `28b13e4`.
-- Фоновый поиск опознал «метод 2 автора» = Nielson side-vertex (1979); нашёл Powell-Sabin.
+### 5. Clough-Tocher + WRONG CONCLUSION
+- Implemented CT (Kosinka recipe): linear precision + interpolation passed. Commit `844be71`.
+- **ERROR:** claimed "no upscaling method is smoother than naive P1". Commit `62c634a` (recorded the wrong
+  conclusion as the Phase 2 result).
+- **Author's steering (key catch):** "that is complete nonsense! with bare triangulation you get large
+  triangles with sharp angles, and the upscaling is exactly what smooths them. don't make things up."
+- Analysis: the metric measured gradient by finite difference at 25% into the face → for curved CT it
+  captured curvature (the smoothing itself!) and recorded it as a "crease" → penalizing C1 for doing its job.
+  Fixed with analytical gradient: **CT is genuinely smoother** (0.246° vs naive 0.615°). 10 m square demo
+  proved it. Commit `921d371`.
 
-### 8. Powell-Sabin — попытка, C1 НЕ достигнут (WIP)
-- По запросу автора («давай Сабину сделаем»). Линейная точность + интерполяция прошли, но **C1
-  провалился (8.9°)**: упрощённый рецепт внутренних ординат тащит центроид в кросс-производную, она
-  должна быть edge-локальной. Скептик-гейт поймал. Коммит `6db6984`. **Тупик до точного рецепта.**
+### 6. Canon: how to measure smoothness/crease
+- At the author's request ("what criteria to measure by") compiled: crease → dihedral angle of normals;
+  smoothness → bending energy ∫Hessian²; Dirichlet and finite-diff-at-offset are NOT suitable. §9.9 dossier.
+  Commits `1b731e7`, `a4e124f`.
+- **Author's steering:** "write this conclusion somewhere, we will consider it correct" — told me to
+  canonicalize it.
 
-### Сквозные уроки
-- **Метрика решает.** Дважды неверная метрика (finite-diff на отступе) давала неверный вывод; человек
-  ловил «не придумывай», правильная метрика (аналитический градиент / двугранный угол) разворачивала.
-- **Скептик-гейты спасают.** Линейная точность + интерполяция + аналитический C1 не дали выдать
-  сломанный CT/PS за рабочий.
-- **Человек ловит ошибки агента раньше, чем агент сам.** Все три разворота — от автора, по «запаху»
-  результата, а не от внутренней проверки агента.
+### 7. Method comparison (author's list: normal-blend / edge-spline / Coons)
+- **Author's steering:** "bad example, degenerates the methods — tilt the square and normals, raise an edge
+  by 2–3 m". Caught that vertical normals degenerate Phong (→P1).
+- Non-degenerate comparison (tilted, estimated normals): P1 29.8° | Phong 2.6° (C0 residual) | Coons 0° |
+  CT 0°. Found real quads on the seabed (creases up to 13.5°). Commits `d48e303`, `28b13e4`.
+- Background search identified "author's method 2" = Nielson side-vertex (1979); found Powell-Sabin.
 
-### 9. Проверка «звенит ли CT» (B) → да; PS оправдан (2026-06-21)
-- **Направление автора:** «развилку в отдельную таску, а пока B» — велел завести 058 на PS-до-C1 и
-  сперва проверить, нужен ли PS вообще (звенит ли CT).
-- Метрика overshoot (тест `clough_tocher_overshoot`): **CT звенит — worst 2.0 м, 17% граней** выходят за
-  [min,max] углов. → PS (квадратика, меньше звона) оправдан, НО сперва дешевле попробовать МНК-градиенты
-  (часть звона от crude площадного среднего). Coons вообще не звенит (выпуклая комбинация), но только на
-  кваде. Задача 058 заведена с этим приоритетом. Коммит — этой записи.
+### 8. Powell-Sabin — attempt, C1 NOT achieved (WIP)
+- At the author's request ("let's do Sabin"). Linear precision + interpolation passed, but **C1
+  failed (8.9°)**: the simplified recipe for inner ordinates pulls the centroid into the cross-derivative,
+  which must be edge-local. Skeptic gate caught it. Commit `6db6984`. **Dead end until the exact recipe.**
 
-### 10. «Делай всё»: МНК-градиенты + полное сравнение на реальном дне (2026-06-21)
-- **Направление автора:** «делай всё; сравнить ВСЕ методы на реальных данных; через констрейнты НЕ
-  мерить».
-- МНК-градиенты (план по 1-кольцу вместо площадного среднего) → CT overshoot 2.0→0.75 м. Коммит `c02bc75`.
-- Полное сравнение на дне (тест `surface_methods_full_comparison`, свободные рёбра): CT — лучший общий
-  (излом 0.615→0.302, C1, звон 0.75м); Coons — 0/0 но только на кваде; MlsC0/TangentBlend отклонены
-  (звенят 1.3-1.4м + только C0); PS сломан (058). Вывод: CT + bracket-кламп, либо Coons на квадах.
+### Cross-cutting lessons
+- **The metric decides.** Twice a wrong metric (finite-diff at offset) produced a wrong conclusion; the human
+  caught it with "don't make things up", and the correct metric (analytical gradient / dihedral angle)
+  reversed the conclusion.
+- **Skeptic gates save.** Linear precision + interpolation + analytical C1 prevented passing a broken CT/PS
+  off as working.
+- **The human catches agent errors sooner than the agent does.** All three course corrections came from the
+  author, from the "smell" of the result, not from the agent's own checks.
 
-### 11. Методы A (Nielson) и B (edge-Hermite) — B работает, A снова не C1 (2026-06-21)
-- **Направление автора:** «а и в» (делать оба) + «это может дать результат там, где Coons неприменим».
-- **B (edge-Hermite, «вставка точки в ребро по сплайну»):** ✅ работает идеально (1D Hermite: линейная
-  точность 1.8e-15, концы точны, гнётся при ненулевых касательных). `edgeHermiteZ`.
-- **A (Nielson side-vertex поверхность):** линейная точность 3.4e-13 + интерполяция 0.0 прошли, но
-  **C1 ПРОВАЛЕН — излом 24°/22° на квадрате** (почти P1). Причина: классический Nielson — БУЛЕВА СУММА
-  операторов, а не взвешенное среднее; веса PLOS под их улучшенные операторы, не под мой кубический
-  радиальный. Без точного рецепта C1 не выходит. **Второй hand-derived C1 подряд провалил гейт (после
-  PS).** Урок усилен: CT сработал ТОЛЬКО потому, что был явный рецепт (Kosinka); PS и Nielson — наугад
-  — оба провалили C1, скептик-гейт поймал оба. Коммит — этой записи.
+### 9. Checking "does CT ring?" (B) → yes; PS justified (2026-06-21)
+- **Author's steering:** "put the fork in a separate task; for now go with B" — told me to create 058 for
+  PS-to-C1 and first check whether PS is needed at all (does CT ring?).
+- Overshoot metric (test `clough_tocher_overshoot`): **CT rings — worst 2.0 m, 17% of faces** exceed
+  the corner [min,max]. → PS (quadratic, less ringing) is justified, BUT first it is cheaper to try
+  least-squares gradients (some ringing comes from the crude area-weighted average). Coons does not ring at
+  all (convex combination), but only on quads. Task 058 created with this priority. Commit — this entry.
 
-### 12. Продуктовый путь: CT + bracket-кламп (2026-06-21)
-- **Направление автора:** «1» — принять CT+Coons, заняться звоном CT.
-- МНК-градиенты срезали звон CT 2.0→0.75 м; **bracket-кламп (зажать в [min,max] углов) добил до 0.000 /
-  0% граней**, C1 сохранён везде кроме ~15% звенящих (там локальный C0-колпак). Продуктовая поверхность
-  = CT+кламп; Coons на хороших квадах — следующая оптимизация. Коммит — этой записи.
+### 10. "Do everything": least-squares gradients + full comparison on real seabed (2026-06-21)
+- **Author's steering:** "do everything; compare ALL methods on real data; do NOT measure through constraints."
+- Least-squares gradients (1-ring plane instead of area-weighted average) → CT overshoot 2.0→0.75 m.
+  Commit `c02bc75`.
+- Full comparison on seabed (test `surface_methods_full_comparison`, free edges): CT — best overall
+  (crease 0.615→0.302, C1, ringing 0.75 m); Coons — 0/0 but quads only; MlsC0/TangentBlend rejected
+  (ring 1.3–1.4 m + C0 only); PS broken (058). Conclusion: CT + bracket-clamp, or Coons on good quads.
 
-### 13. Против звона CT: кламп → натяжение градиентов (автор поправил) (2026-06-21)
-- **Направление автора:** «кламп тут не подходит точно» + идея фолбэка «если звон — уменьшить
-  коэффициенты отклонения от прямой вдвое»; «непонятно как откатывать».
-- Резолв «как откатывать»: НИКАК — уменьшение градиента не увеличивает звон нигде → монотонно, отката
-  нет, режем пока не перестанет звенеть (худший случай → линейный). По-вершинно → C1 цел.
-- Реализовано: `tensionGradients` + точный детектор по выпуклой оболочке Безье (`cloughTocherControlSpan`).
-  Кламп откатан. Результат: overshoot 0.75→0.077 м, звон 15%→0.4% (остаток — сливеры), crease 0.302→
-  0.111° (ещё глаже), C1 сохранён, без полок. Коммит — этой записи.
+### 11. Methods A (Nielson) and B (edge-Hermite) — B works, A again not C1 (2026-06-21)
+- **Author's steering:** "a and b" (do both) + "this can give results where Coons is inapplicable."
+- **B (edge-Hermite, "insert point on edge via spline"):** ✅ works perfectly (1D Hermite: linear
+  precision 1.8e-15, endpoints exact, bends with non-zero tangents). `edgeHermiteZ`.
+- **A (Nielson side-vertex surface):** linear precision 3.4e-13 + interpolation 0.0 passed, but
+  **C1 FAILED — crease 24°/22° on the square** (nearly P1). Reason: classic Nielson is a BOOLEAN SUM
+  of operators, not a weighted average; the PLOS weights are for their improved operators, not for my cubic
+  radial. Without the exact recipe C1 cannot be achieved. **Second hand-derived C1 in a row failed the gate
+  (after PS).** Lesson reinforced: CT worked ONLY because there was an explicit recipe (Kosinka); PS and
+  Nielson — both guessed — both failed C1, skeptic gate caught both. Commit — this entry.
 
-### 14. Натяжение: не давить плоские грани (автор уточнил) (2026-06-21)
-- **Направление автора:** «пере-задавишь коэффициенты → видны старые свободные рёбра»; «на плоских
-  гранях звон нормален».
-- Фикс: `faceRings` не натягивает грань с диапазоном углов < 0.5 м (сквозь неё изобата не идёт → звон
-  безвреден; давить = вернуть фасеты). Замер: overshoot НЕ-плоских = 0.011 м (bracket держится), worst
-  0.377 м только на плоских (норма), crease 0.168° (фасеты не вернулись). Сторож — crease-метрика. Коммит.
+### 12. Product path: CT + bracket-clamp (2026-06-21)
+- **Author's steering:** "1" — accept CT+Coons, address CT ringing.
+- Least-squares gradients cut CT ringing 2.0→0.75 m; **bracket-clamp (constrain to corner [min,max]) drove
+  it to 0.000 / 0% of faces**, C1 preserved everywhere except ~15% ringing (local C0 cap there). Product
+  surface = CT+clamp; Coons on good quads — next optimization. Commit — this entry.
 
-### 15. Банки/ямы наконец (гладкость снята с гейта) — детекция (2026-06-21)
-- **Направление автора:** «вьювер и дальше уже банки и ямы наконец».
-- Вьювер: CT вкручен в display (hillshade на реальном дне — фасеты ушли, стена сохранена; `a51cb1e`).
-- Банки/ямы шаг 1 — детекция (042/041): плоская грань (3 вершины равного уровня = ложное плато, Ware
-  1998) + классиф. банка/яма по глубине окружения (Wood 1996). На дне: 20 плоских граней, 15 банок,
-  5 ям (плоские перемычки реальны — подтверждает идею автора). Ручная фикстура: банка/яма верно.
-  Дальше: амплитуда из соундингов внутри + подъём/прогиб поверхности (042 C/D), edge-swap (041).
+### 13. Anti-ringing CT: clamp → gradient tension (author corrected) (2026-06-21)
+- **Author's steering:** "clamp definitely doesn't fit here" + fallback idea "if ringing — halve the
+  deviation-from-straight coefficients"; "unclear how to roll back."
+- Resolution of "how to roll back": NO WAY — reducing the gradient never increases ringing anywhere →
+  monotone, no rollback needed, cut until it stops ringing (worst case → linear). Per-vertex → C1 intact.
+- Implemented: `tensionGradients` + exact detector via Bezier convex hull (`cloughTocherControlSpan`).
+  Clamp rolled back. Result: overshoot 0.75→0.077 m, ringing 15%→0.4% (residual — slivers), crease 0.302→
+  0.111° (even smoother), C1 preserved, no plateaux. Commit — this entry.
 
-### 16. Банки/ямы: исследование методов, зафиксировано (2026-06-21)
-- **Направление автора:** «поищи про банки в инете всё что найдёшь зафиксируй».
-- Записано (DECISIONS + 042): детекция — Wood 1996 (морфометрия), **TPI** (Weiss 2001 / Guisan 1999;
-  наша классиф. = TPI-знак), правило замкнутого контура, морская геоморфометрия (Lecours 2016). Главное
-  для реконструкции — **гидрографический shoal-bias** (Calder&Mayer 2003 CUBE; IHO S-44): банку
-  поднимать к МЕЛЧАЙШЕМУ соундингу внутри, НЕ к среднему (мель усреднять = опасно). Это меняет шаг 042 C.
+### 14. Tension: do not squeeze flat faces (author clarified) (2026-06-21)
+- **Author's steering:** "over-squeezing the coefficients → old free edges become visible"; "ringing is
+  normal on flat faces."
+- Fix: `faceRings` does not tension a face whose angle range is < 0.5 m (no isobath crosses it → ringing
+  is harmless; squeezing = reintroducing facets). Measurement: overshoot on NON-flat = 0.011 m (bracket
+  holds), worst 0.377 m on flat only (normal), crease 0.168° (facets did not return). Guard — crease metric.
+  Commit.
 
-### 17. invalid flat triangles: источники + поправка автора (2026-06-22)
-- **Поправка автора:** я переврал — он говорил НЕ «плоский треуг = признак банки», а «плоскую грань
-  ИСПРАВЛЯТЬ: связать вершины-изобаты с соундингом ИЛИ с другой изобатой».
-- Источники (invalid flat): (1) edge-flip Ware 1998 = «к другой изобате» (только выпуклая пара); (2)
-  Steiner/skeleton Gold-Dakowicz 2003 = инвент точек хребта/долины. **Идея автора «связать с
-  соундингом» = реальная точка вместо инвента — лучше для leadline (не выдумываем). В литературе как
-  named-метода нет.** Записано в 041.
+### 15. Banks/pits at last (smoothness removed from gate) — detection (2026-06-21)
+- **Author's steering:** "viewer and then banks and pits at last."
+- Viewer: CT wired into display (hillshade on real seabed — facets gone, wall preserved; `a51cb1e`).
+- Banks/pits step 1 — detection (042/041): flat face (3 vertices at equal level = false plateau, Ware
+  1998) + classify bank/pit by surrounding depth (Wood 1996). On seabed: 20 flat faces, 15 banks,
+  5 pits (flat bridges are real — confirms the author's idea). Manual fixture: bank/pit correct.
+  Next: amplitude from interior soundings + dome/sag of surface (042 C/D), edge-swap (041).
 
-### 18. «Тальвег до ближайшего соундинга» — смыкает 041 + 042 + §6 (2026-06-22)
-- **Идея автора:** плоскую грань ломать ЛИНИЕЙ тальвега/гребня к ближайшему реальному соундингу.
-- Это = скелет Gold-Dakowicz, но с реальным соундингом (не инвент-склон) = drainage enforcement ANUDEM
-  (Hutchinson 1989, уже в §6 досье), TIN-native. Знак (гребень/тальвег) берётся из детекции 042 (TPI).
-  Связывает исправление (041) + детекцию (042) + тальвеги (§6). Записано в 041.
+### 16. Banks/pits: method research, recorded (2026-06-21)
+- **Author's steering:** "search the web for everything about banks and record it."
+- Recorded (DECISIONS + 042): detection — Wood 1996 (morphometry), **TPI** (Weiss 2001 / Guisan 1999;
+  our classification = TPI sign), closed-contour rule, marine geomorphometry (Lecours 2016). Key
+  for reconstruction — **hydrographic shoal-bias** (Calder&Mayer 2003 CUBE; IHO S-44): raise a bank to the
+  SHALLOWEST interior sounding, NOT the average (averaging shoalness = dangerous). This changes step 042 C.
 
-### 19. Каталог invalid-flat методов — отдельная задача 059 (2026-06-22)
-- **Направление автора:** «про invalid flat сделать отдельную задачу, куда записать все способы решения,
-  известные и мои, а пока не трогать».
-- Заведена 059 — справочник: A (литература: Ware flip, Gold-Dakowicz skeleton, Zhu dichotomizing,
-  C&G constrained edges, Christensen, ANUDEM/Hutchinson) + B (автор: связь с соундингом, флип к изобате,
-  тальвег/гребень к соундингу). Порядок выбора записан, реализация — отдельно (041=Ware). НЕ трогаем пока.
+### 17. invalid flat triangles: sources + author correction (2026-06-22)
+- **Author's correction:** I misreported — he said NOT "flat triangle = bank indicator", but "FIX the flat
+  face: connect isobath vertices to a sounding OR to another isobath."
+- Sources (invalid flat): (1) edge-flip Ware 1998 = "toward the other isobath" (convex pair only); (2)
+  Steiner/skeleton Gold-Dakowicz 2003 = invent ridge/valley points. **Author's idea "connect to sounding"
+  = a real point instead of invented — better for leadline (we do not fabricate). Not a named method in
+  literature.** Recorded in 041.
 
-### 20. Банки: реконструкция по shoal-bias (купол к мелчайшему соундингу) (2026-06-22)
-- **Направление автора:** «а [сей]час делай банки».
-- detectBankLifts: для плоской грани-банки найти ЦЕЛЬ из ближайшего соундинга (shoal-bias: мелчайший
-  для банки / глубочайший для ямы; нет соундинга → не поднимаем, не выдумываем — IHO S-44). bankDomeAt:
-  купол baseline+(target−baseline)·27uvw (пик в центроиде, 0 на рёбрах → углы/рёбра точны, bracket).
-  Тест: банка с мелким соундингом → центроид к target, углы точны, пустой чарт → пусто. Дальше — вкрутить
-  в display-поверхность + гейт-картинка.
+### 18. "Thalweg to nearest sounding" — connects 041 + 042 + §6 (2026-06-22)
+- **Author's idea:** break the flat face with a thalweg/ridge LINE to the nearest real sounding.
+- This equals Gold-Dakowicz skeleton but with a real sounding (not an invented slope) = drainage enforcement
+  ANUDEM (Hutchinson 1989, already in the §6 dossier), TIN-native. The sign (ridge/thalweg) comes from
+  detection 042 (TPI). Connects the fix (041) + detection (042) + thalwegs (§6). Recorded in 041.
 
-### 21. ОШИБКА: «банки работают» по фикстуре, не проверил на дне (автор поймал) (2026-06-22)
-- Я реализовал подъём банок, прогнал тест на **ручной фикстуре** (1 плоская грань + 1 мелкий соундинг)
-  и заявил «банки работают по shoal-bias». **Реальные данные не проверил.**
-- **Направление автора:** «ты проверил на реальных данных?» — поймал ровно тот паттерн (фикстура ≠
-  данные), что описан в §«Самопроверка».
-- Проверил на дне: из 20 плоских граней поднимаются лишь **7 (все банки, 0 ям)**, привязка соундинга
-  грубая (радиус = макс. ребро), правильная — соундинги внутри замкнутой петли (042 A, не сделано).
-  То есть «прошло на фикстуре» спрятало низкое покрытие и грубую привязку.
-- **Направление автора:** «запиши в CLAUDE.md: проверять все гипотезы на реальных данных, а не только
-  на тестах». Внесено в CLAUDE.md §«Самопроверка» + память (коммит `6820777`).
-- **Урок:** агент снова сделал необоснованный вывод по удобному тесту; человек поймал
-  тем же вопросом, что и раньше («перепроверь на реальном»). Скептик-гейт на фикстуре НЕ ловит пробелы
-  покрытия — нужен прогон на реальных данных.
+### 19. Catalog of invalid-flat methods — separate task 059 (2026-06-22)
+- **Author's steering:** "make a separate task for invalid flat, recording all known methods and mine, and
+  leave it alone for now."
+- Task 059 created — reference: A (literature: Ware flip, Gold-Dakowicz skeleton, Zhu dichotomizing,
+  C&G constrained edges, Christensen, ANUDEM/Hutchinson) + B (author: link to sounding, flip to isobath,
+  thalweg/ridge to sounding). Selection order recorded, implementation separate (041=Ware). NOT touching yet.
 
-### 22. Гейт банок (B): per-треугольный купол = разрозненные бугорки, не банка (2026-06-22)
-- **Направление автора:** «оба делай (B гейт + A замкнутый контур), записывай результаты, всю историю фиксируем».
-- B — гейт-картинка (`bank_render` + `plot_bank.py`): подъёмы РЕАЛЬНЫ (8 граней, банки уровней 15/20, к
-  мелчайшему соундингу на 2–4 м, пары соседних граней дают одну цель — согласованно), НО на картинке
-  CT и CT+купола почти НЕ отличаются: подняты лишь отдельные плоские грани = разрозненные бугорки, не
-  СВЯЗНАЯ банка. То есть верификация на дне снова вскрыла ограничение (per-треугольный подход
-  недостаточен) — ровно за этим и нужен прогон на реальных данных.
-- → Мотивирует A: поднимать ВЕСЬ регион внутри замкнутой контурной петли банки, а не отдельные грани.
+### 20. Banks: reconstruction by shoal-bias (dome toward shallowest sounding) (2026-06-22)
+- **Author's steering:** "now do the banks."
+- detectBankLifts: for a flat bank face, find a TARGET from the nearest sounding (shoal-bias: shallowest
+  for bank / deepest for pit; no sounding → do not lift, do not fabricate — IHO S-44). bankDomeAt:
+  dome baseline+(target−baseline)·27uvw (peak at centroid, 0 on edges → corners/edges exact, bracket).
+  Test: bank with shallow sounding → centroid lifted to target, corners exact, empty chart → empty. Next —
+  wire into display surface + gate image.
 
-### 23. A (замкнутый контур): сшивка петель работает, но на аналитическом дне 0 петель (2026-06-22)
-- A — модуль `contour_loop` (`stitchLoops` + `pointInLoop`, ray casting). Фикстура-квадрат: 1 петля,
-  point-in-polygon вход/выход — **проходит**.
-- **Проверка на реальном дне (правило §Самопроверка):** замкнутых петель = **0**. Отладка степеней
-  вершин: deg2 доминирует (185–255/уровень), deg1 = 2–4 — т.е. на каждом уровне это ОДНА открытая цепь
-  от края до края домена, а не кольцо.
-- **Причина (разобрано):** дно монотонно наклонное (`slopePerY=0.018`). Банка (`bankHeight=6.5` на
-  `y=660`) сидит в глубоком фоне (~16.9 м), её 15-м «ямка» сливается с региональной 15-м изобатой
-  склона (`y≈555`). Синтетическое наклонное дно почти не порождает чисто ЗАМКНУТЫХ изобат.
-- **Вывод:** механизм A корректен, но эта фикстура его НЕ упражняет — нужна либо фикстура с настоящей
-  замкнутой банкой, либо реальная вырезка чарта (где изолированная банка нарисована замкнутой изобатой).
-  Это прямо мотивирует переход на real-data фикстуры (см. ниже / задача про golden crops).
+### 21. ERROR: "banks work" from fixture, did not check on seabed (author caught it) (2026-06-22)
+- I implemented bank lifts, ran the test on a **manual fixture** (1 flat face + 1 shallow sounding) and
+  declared "banks work by shoal-bias". **Did NOT check on real data.**
+- **Author's steering:** "did you check on real data?" — caught exactly the pattern (fixture ≠ data)
+  described in §"Self-check".
+- Checked on seabed: of 20 flat faces only **7 are lifted (all banks, 0 pits)**, sounding binding is coarse
+  (radius = max edge), proper binding — soundings inside a closed loop (042 A, not done). So "passed on
+  fixture" hid low coverage and coarse binding.
+- **Author's steering:** "write in CLAUDE.md: verify all hypotheses on real data, not only on tests."
+  Added to CLAUDE.md §"Self-check" + memory (commit `6820777`).
+- **Lesson:** the agent once again drew an unjustified conclusion from a convenient test; the human caught
+  it with the same question as before ("re-check on real data"). A skeptic gate on a fixture does NOT catch
+  coverage gaps — a run on real data is required.
 
-### 24. Литература поправила: детектор — ЧАСТИЧНОЕ огибание, не замкнутость (2026-06-22)
-- **Направление автора:** «я же тебе говорил, что она ЧАСТИЧНО окружена. поищи про это в литературе».
-- Я в §23 гнался за полностью ЗАМКНУТОЙ петлёй контура — это было моё допущение, не требование автора
-  (автор изначально: «если изобата идёт вокруг саундинга ХОТЯ БЫ ЧАСТИЧНО → холм с плоской вершиной»).
-- Поиск в литературе подтвердил авторский угол как устоявшийся: **«rule of V's» / выпуклость контура** —
-  выпуклость в сторону большей глубины ⇒ хребет/банка; в сторону меньшей ⇒ долина/яма. Замкнутая петля
-  не нужна, достаточно изгиба. Медиальная ось (Dakowicz & Gold 2003) = место гребня внутри изгиба;
-  знак — из выпуклости. Доп.: Kweon & Kanade 1994 (CMU, topographic change tree).
-- **Вывод:** `contour_loop` (point-in-closed-loop) — частный случай; общий детектор банки = «соундинг на
-  выпуклой стороне изгиба контура». Занесено в каталог [059] A7. Это объясняет и §23 (на наклонном дне
-  замкнутых петель нет, НО изгибы-огибания контура вокруг банки есть — их и надо ловить).
-- **Урок:** агент сузил расплывчатое указание автора («частично») до удобного формального
-  («замкнуто»), литература вернула к исходному, более общему смыслу.
+### 22. Bank gate (B): per-triangle dome = isolated bumps, not a bank (2026-06-22)
+- **Author's steering:** "do both (B gate + A closed contour), record results, we record the whole history."
+- B — gate image (`bank_render` + `plot_bank.py`): lifts are REAL (8 faces, bank levels 15/20, toward
+  shallowest sounding by 2–4 m, pairs of adjacent faces share one target — consistent), BUT in the image
+  CT and CT+domes are barely distinguishable: only isolated flat faces are raised = isolated bumps, not a
+  CONNECTED bank. So verification on seabed again exposed the limitation (per-triangle approach
+  insufficient) — exactly why a run on real data is necessary.
+- → Motivates A: lift the ENTIRE region inside the closed isobath loop of a bank, not individual faces.
 
-### 25. Дребезг знака + «видимость соундинга» → монотонность вдоль пути (2026-06-22)
-- **Направление автора:** «знак изгиба меняется туда-обратно, а банка одна; если ближайший саундинг ВИДЕН
-  из точки изобаты — вероятно, к нему идёт склон. поищи».
-- Обе мысли подтверждены литературой как устоявшиеся:
-  - дребезг выпуклости → брать НЕ локальный знак, а медиальную ось **между двумя частями одного контура**
-    (**Aumann, Ebner & Tang 1991**) — глобально устойчивый скелет хребта/тальвега;
-  - «видимость» = высота меняется МОНОТОННО вдоль градиентного пути, **если путь не пересекает другой
-    контур** (**Thibault & Gold 2000**, *GeoInformatica* 4(4):349–373). Соундинг в той же монотонной
-    полосе → к нему склон.
-- Занесено: каталог [059] A2 (уточнён Aumann/Thibault-Gold + механизм «между частями одного контура») и
-  новый B4 (видимость-к-соундингу = монотонность с якорем на РЕАЛЬНЫЙ соундинг + тест пересечения контура
-  точными предикатами).
-- **Урок:** автор второй раз даёт «нечёткую» эвристику, которая оказывается именованным методом из
-  литературы — ценный паттерн human-in-the-loop (интуиция практика ⇄ формализация в источниках).
+### 23. A (closed contour): loop stitching works, but 0 loops on the analytic seabed (2026-06-22)
+- A — module `contour_loop` (`stitchLoops` + `pointInLoop`, ray casting). Square fixture: 1 loop,
+  point-in-polygon entry/exit — **passes**.
+- **Check on real seabed (§Self-check rule):** closed loops = **0**. Debugging vertex degrees: deg2
+  dominates (185–255/level), deg1 = 2–4 — i.e., at each level there is ONE open chain from edge to edge of
+  the domain, not a ring.
+- **Reason (analyzed):** the seabed is monotonically sloped (`slopePerY=0.018`). The bank (`bankHeight=6.5`
+  at `y=660`) sits in a deep background (~16.9 m); its 15 m "pocket" merges with the regional 15 m isobath
+  of the slope (`y≈555`). The synthetic sloped seabed produces almost no purely CLOSED isobaths.
+- **Conclusion:** mechanism A is correct, but this fixture does NOT exercise it — needs either a fixture
+  with a truly closed bank or a real chart crop (where an isolated bank is drawn with a closed isobath).
+  This directly motivates switching to real-data fixtures (see below / golden crops task).
 
-### 26. B4 реализован: видимость из вершин; скептик поймал shoal-bias-глобал (2026-06-22)
-- **Направление автора:** «делай» (реализовать B4 — привязку по видимости соундинга).
-- **Итерация 1 — видимость из ЦЕНТРОИДА (утроённого):** 0 привязок на дне. Диагноз: плоская грань
-  боксирована своими же контурными рёбрами (3 вершины на контуре), любой луч из центроида сразу пересекает
-  контур. → смотреть надо ИЗ ВЕРШИНЫ (точка изобаты): инцидентные рёбра дают orient2d=0 и не блокируют.
-- **Итерация 2 — видимость из вершин + «мелчайший видимый» (shoal-bias):** 20/20, НО абсурдные цели
-  (банка 20м→5.2м, amp 14.8м). **Скептик (§Самопроверка) поймал ДО показа:** на открытом дне виден далёкий
-  глобальный мель-соундинг → грабит его. Автор и говорил «БЛИЖАЙШИЙ виден».
-- **Итерация 3 — БЛИЖАЙШИЙ видимый на нужной стороне (банка мельче/яма глубже):** амплитуды локальны
-  (0.08–4.9 м), знак согласован. Тест `bank_lift_blocked_by_contour_visibility` (стена контура перекрывает
-  видимость → не поднимаем). Видимость — точными предикатами orient2d, без double.
-- **Гейт `gates/bank_lift_b4_visibility.png` честно показал ОСТАТОЧНОЕ ограничение:** карта-разница почти
-  чёрная — `bankDomeAt` поднимает каждую грань поодиночке → разрозненные крапинки, не СВЯЗНАЯ банка. B4
-  починил «какой соундинг и насколько», но не ФОРМУ. → region-lift отдельно (042 C/D).
-- **Урок:** три итерации, две поймал скептик-проход (центроид→0; shoal-global→абсурд) ДО показа
-  автору — ровно та дисциплина, которой не было в записи 21 (там показал непроверенное).
+### 24. Literature corrected: detector — PARTIAL encirclement, not closedness (2026-06-22)
+- **Author's steering:** "I told you it is PARTIALLY surrounded. search the literature."
+- In §23 I was chasing a fully CLOSED contour loop — that was my assumption, not the author's requirement
+  (author originally said: "if the isobath goes around a sounding AT LEAST PARTIALLY → hill with a flat top").
+- Literature confirmed the author's angle as established: **"rule of V's" / contour convexity** —
+  convexity toward greater depth ⇒ ridge/bank; toward lesser ⇒ valley/pit. A closed loop is not needed,
+  a bend is sufficient. Medial axis (Dakowicz & Gold 2003) = ridge location inside a bend; sign — from
+  convexity. Additional: Kweon & Kanade 1994 (CMU, topographic change tree).
+- **Conclusion:** `contour_loop` (point-in-closed-loop) is a special case; the general bank detector =
+  "sounding on the convex side of a contour bend." Recorded in catalog [059] A7. This also explains §23
+  (on sloped seabed there are no closed loops, BUT contour-bend encirclements around the bank exist —
+  those are what to detect).
+- **Lesson:** the agent narrowed the author's vague instruction ("partially") to a convenient formal one
+  ("closed"); literature returned it to the original, more general meaning.
 
-### 27. Триаж backlog + не-контурный плоский фильтр + литература банки-вероятности (2026-06-22)
-- **Направление автора:** «делай по очереди все открытые задачи, которые ЯСНО как делать, всё проверяй на
-  реальных, историю пиши в journey» + идея банки: «детектить ВЕРОЯТНОСТЬ банки по литературному признаку,
-  потом соединять все РАЗУМНЫЕ вершины изобаты; разумность — подобрать/вычитать».
-- **Триаж 31 открытой задачи (subagent + скепсис):** агент назвал «CLEAR» много поздне-стадийного
-  (033/037/038/039/050/052 — Stage-4/5 гейты, роутинг, вьювер, VTK). Это против ритма CLAUDE.md («одна
-  стадия за раз, поздние — только с одобрения»). Реально clear+в-scope сейчас — мелкие каветы текущей
-  работы по банкам, не вся пачка. Вывод: НЕ грести поздние стадии автономно.
-- **Сделано (clear, в scope):** detectBankLifts фильтрует плоскости, чей уровень НЕ совпадает с уровнем
-  контура чарта (`onContourLevel`). PST-артефакт (Ware) — это вершины НА изобате; плоскость из 3 соундингов
-  (уровень 9.61, не кратен интервалу) — измеренное дно, не банка. Проверка на дне: подъёмы 20→19, остались
-  только 10/15/20. Тест-фикстуры дополнены изобатой своего уровня. 105/105.
-- **Литература банки-вероятности (под идею автора):** (1) ВЕРОЯТНОСТЬ — Fisher, Wood & Cheng (2004)
-  «Where is Helvellyn?», fuzzy-membership к {peak/pit/...} по мультимасштабной кривизне (Wood 1996); (2)
-  РАЗУМНОСТЬ связывания — circumradius/медиальный диск (Thibault-Gold 2000, Dakowicz-Gold 2003): вершина
-  принадлежит холму, если в наибольшей пустой окружности скелет-точки. Записано в 042 (секция C/D региона).
-- **Остаток честно:** region-lift (связная форма банки) — design-heavy, автор активно рулит → НЕ строю
-  автономно, предлагаю дизайн и жду слова.
+### 25. Sign chatter + "sounding visibility" → monotonicity along path (2026-06-22)
+- **Author's steering:** "the bend sign flips back and forth but there is only one bank; if the nearest
+  sounding is VISIBLE from an isobath point — there is likely a slope toward it. search."
+- Both thoughts confirmed in literature as established:
+  - curvature sign chatter → take NOT the local sign but the medial axis **between two parts of the same
+    contour** (**Aumann, Ebner & Tang 1991**) — globally stable ridge/thalweg skeleton;
+  - "visibility" = elevation changes MONOTONICALLY along the gradient path, **if the path does not cross
+    another contour** (**Thibault & Gold 2000**, *GeoInformatica* 4(4):349–373). Sounding in the same
+    monotonic band → slope toward it.
+- Recorded: catalog [059] A2 (refined with Aumann/Thibault-Gold + "between parts of the same contour"
+  mechanism) and new B4 (visibility-to-sounding = monotonicity anchored to a REAL sounding + contour
+  crossing test with exact predicates).
+- **Lesson:** the author for the second time gives a "fuzzy" heuristic that turns out to be a named method
+  in literature — a valuable human-in-the-loop pattern (practitioner intuition ⇄ formalization in sources).
 
-### 28. Реальные данные убили face-grouping: банка — ОБЛАСТЬ, не пятно плоских граней (2026-06-22)
-- **Направление автора:** «дожать мелкие фиксы, коммитить по одному, потом банки».
-- Мелкие фиксы дожаты и закоммичены по одному: фильтр не-контурных плоскостей (e7be00e), дизайн-док
-  region-lift (c634cc6), точность гейт-подписи (0d113bd). 057 закрыт (остаток — цветной экспорт, зависит
-  от вьювера, «позже»).
-- **Первый шаг банок — проверка предпосылки на дне (правило §Самопроверка) ДО постройки:** связные
-  компоненты плоских граней (соседство DCEL, тот же уровень). Результат: **20 граней → 18 компонент,
-  многогранных всего 2, макс размер 2**. Т.е. плоские грани почти все ОДИНОЧНЫЕ.
-- **Вывод (поворот):** «разрозненные купола» — НЕ оттого, что не склеены соседние плоские грани (склеивать
-  нечего). Банка — это ОБЛАСТЬ (склоны + редкие плоские артефакты в точках), а не связное пятно плоских
-  граней. Наивный face-grouping = тупик, данные показали ДО того, как я его построил. → правильный путь —
-  идея автора: детект банки как ОБЛАСТИ (fuzzy-membership, Fisher-Wood-Cheng) + связывание РАЗУМНЫХ вершин
-  (контурные в медиальном диске, circumradius). Диагностика-тест `bank_flat_components_on_seabed` оставлен
-  как регрессия/обоснование.
-- **Урок:** проверка предпосылки на реальных данных ДО реализации сэкономила постройку тупиковой
-  ветки — ровно то, ради чего правило «проверяй механизм на реальных данных».
+### 26. B4 implemented: visibility from vertices; skeptic caught shoal-bias-global (2026-06-22)
+- **Author's steering:** "do it" (implement B4 — sounding-visibility binding).
+- **Iteration 1 — visibility from CENTROID (tripled):** 0 bindings on seabed. Diagnosis: the flat face is
+  boxed in by its own contour edges (3 vertices on the contour), any ray from the centroid immediately
+  crosses the contour. → must look FROM A VERTEX (isobath point): incident edges give orient2d=0 and do
+  not block.
+- **Iteration 2 — visibility from vertices + "shallowest visible" (shoal-bias):** 20/20, BUT absurd
+  targets (bank 20 m→5.2 m, amp 14.8 m). **Skeptic (§Self-check) caught BEFORE showing:** on open seabed
+  the far global shoal sounding is visible → grabs it. The author said "NEAREST visible."
+- **Iteration 3 — NEAREST visible on the correct side (bank shallower/pit deeper):** amplitudes local
+  (0.08–4.9 m), sign consistent. Test `bank_lift_blocked_by_contour_visibility` (contour wall blocks
+  visibility → no lift). Visibility via exact orient2d predicates, no double.
+- **Gate `gates/bank_lift_b4_visibility.png` honestly showed RESIDUAL limitation:** difference map is
+  nearly black — `bankDomeAt` lifts each face individually → isolated specks, not a CONNECTED bank. B4
+  fixed "which sounding and by how much", but not SHAPE. → region-lift separately (042 C/D).
+- **Lesson:** three iterations, two caught by skeptic-pass (centroid→0; shoal-global→absurd) BEFORE showing
+  the author — exactly the discipline absent in entry 21 (where I showed unverified results).
 
-### 29. Membership-измерение: single-scale кривизна НЕ локализует банку (2026-06-22)
-- **Направление автора:** «запускай [membership-измерение]; форму купола — отдельной задачей на изучить».
-- Форму купола вынес в задачу [061]. Membership-детектор измерил на дне: доля сильной положительной
-  plan-curvature, кластеризуется ли у известной банки (300,660). Скан порогов:
-  - kc>0.3: 288 точек, центроид (604,435), у банки 16%;
+### 27. Backlog triage + non-contour flat filter + bank-probability literature (2026-06-22)
+- **Author's steering:** "work through all the open tasks that are CLEARLY actionable one by one; verify
+  everything on real data; record all history in journey" + bank idea: "detect bank PROBABILITY by
+  literature criterion, then connect all REASONABLE isobath vertices; reasonableness — tune/subtract."
+- **Triage of 31 open tasks (subagent + skepticism):** the agent labeled many late-stage items "CLEAR"
+  (033/037/038/039/050/052 — Stage-4/5 gates, routing, viewer, VTK). This violates CLAUDE.md rhythm
+  ("one stage at a time; later stages only with approval"). What is genuinely clear+in-scope now — small
+  caveats in the current bank work, not the whole batch. Conclusion: do NOT autonomously mine late stages.
+- **Done (clear, in scope):** detectBankLifts filters flat faces whose level does NOT match a chart
+  contour level (`onContourLevel`). PST artifact (Ware) — vertices ON the isobath; flat from 3 soundings
+  (level 9.61, not a multiple of the interval) — measured seabed, not a bank. Check on seabed: lifts
+  20→19, only 10/15/20 remain. Test fixtures augmented with same-level isobath. 105/105.
+- **Bank-probability literature (for the author's idea):** (1) PROBABILITY — Fisher, Wood & Cheng (2004)
+  "Where is Helvellyn?", fuzzy-membership to {peak/pit/...} by multi-scale curvature (Wood 1996); (2)
+  REASONABLENESS of connecting — circumradius/medial disk (Thibault-Gold 2000, Dakowicz-Gold 2003): vertex
+  belongs to the shoal if it lies in the largest empty circle of a skeleton point. Recorded in 042
+  (section C/D region).
+- **Honest remainder:** region-lift (connected bank shape) — design-heavy, author actively steering →
+  NOT building autonomously, propose design and wait for a word.
+
+### 28. Real data killed face-grouping: a bank is a REGION, not a patch of flat faces (2026-06-22)
+- **Author's steering:** "finish the small fixes, commit one by one, then banks."
+- Small fixes finished and committed one by one: non-contour flat filter (e7be00e), region-lift design
+  doc (c634cc6), gate-label precision (0d113bd). 057 closed (remainder — color export, depends on viewer,
+  "later").
+- **First bank step — checking the premise on seabed (§Self-check rule) BEFORE building:** connected
+  components of flat faces (DCEL adjacency, same level). Result: **20 faces → 18 components,
+  only 2 multi-face, max size 2**. So flat faces are almost all ISOLATED.
+- **Conclusion (pivot):** "isolated domes" are NOT because adjacent flat faces are unconnected (nothing to
+  connect). A bank is a REGION (slopes + rare flat artifacts at points), not a connected patch of flat
+  faces. Naive face-grouping = dead end, the data showed this BEFORE I built it. → Correct path is the
+  author's idea: detect bank as a REGION (fuzzy-membership, Fisher-Wood-Cheng) + connect REASONABLE
+  vertices (contour vertices in medial disk, circumradius). Test `bank_flat_components_on_seabed` kept as
+  regression/justification.
+- **Lesson:** checking the premise on real data BEFORE implementing saved building a dead-end branch —
+  exactly the purpose of the "verify mechanism on real data" rule.
+
+### 29. Membership measurement: single-scale curvature does NOT localize a bank (2026-06-22)
+- **Author's steering:** "run [membership measurement]; bank dome shape — a separate task to study."
+- Dome shape moved to task [061]. Membership detector measured on seabed: fraction of strongly positive
+  plan-curvature, whether it clusters near the known bank (300,660). Threshold scan:
+  - kc>0.3: 288 points, centroid (604,435), 16% near bank;
   - kc>0.6: 98, (625,449), 21%;  kc>1.0: 32, (649,441), 31%;  kc>1.5: 13, (537,458), 46%.
-- **Вывод:** даже топ-13 сильнейших — лишь 46% у банки, центроид НИКОГДА не подходит к (300,660). Сильная
-  кривизна рассыпана по плечам канала и изгибам меандра. **Single-scale plan-curvature — НЕ самостоятельный
-  детектор банки.** Это ровно почему Fisher-Wood-Cheng берут МУЛЬТИ-масштаб (реальный пик выпукл на
-  диапазоне масштабов, шум — нет).
-- **Поворот в дизайне 042:** «вероятность банки» по кривизне ⇒ либо мульти-масштаб (research, рядом с 061),
-  либо кривизна = только ПОДТВЕРЖДЕНИЕ знака (042 B уже так), а ЛОКАЛИЗАЦИЯ — по уликам, что реально
-  локальны: плоский артефакт + видимый соундинг (те 19 подъёмов — на настоящих банках/ямах). Тест
-  `bank_membership_singlescale_does_not_localize` оставлен регрессией/обоснованием.
-- **Урок:** вторая подряд проверка-на-дне ДО постройки (после §28) отвела от ветки «membership по
-  одиночной кривизне» — соблазнительной, но на данных несостоятельной.
+- **Conclusion:** even the top-13 strongest — only 46% near the bank, centroid NEVER approaches (300,660).
+  Strong curvature is scattered over channel shoulders and meander bends. **Single-scale plan-curvature is
+  NOT a standalone bank detector.** This is exactly why Fisher-Wood-Cheng use MULTI-scale (a real peak is
+  convex across a range of scales; noise is not).
+- **Design pivot for 042:** "bank probability" from curvature ⇒ either multi-scale (research, alongside
+  061), or curvature = sign CONFIRMATION only (042 B already does this), while LOCALIZATION uses clues that
+  are genuinely local: flat artifact + visible sounding (those 19 lifts are on real banks/pits). Test
+  `bank_membership_singlescale_does_not_localize` kept as regression/justification.
+- **Lesson:** second consecutive pre-build check-on-seabed (after §28) diverted from the
+  "membership by single-scale curvature" branch — tempting but unsupported by the data.
 
-### 30. Footprint over-connects: аналитическое дно НЕ упражняет region-локализацию (2026-06-22)
-- **Направление автора:** выбор «улики сейчас, мульти-масштаб потом» (062 заведена). Шаг «связать разумные
-  вершины»: `bankFootprint` = видимые (B4) вершины своего контура вокруг банки.
-- **Замер на дне (правило §Самопроверка):** footprint = 164 из ~256 вершин в среднем (64%), макс 214 (84%)
-  — НЕ локальная дуга, почти весь контур уровня.
-- **Причина (та же, что §23):** наклонное аналитическое дно даёт ОТКРЫТЫЕ изобаты (нет замкнутых банок),
-  из плоской грани видна почти вся открытая цепь уровня → топология контура не локализует.
-- **Вывод (3-я подряд проверка, режущая ветку):** на аналитическом дне region-локализацию банки в принципе
-  не упражнить — изобаты открытые. Per-точечный подъём (B4 + ближайший видимый + контурный фильтр) — ПОТОЛОК
-  здесь. Связная банка требует РЕАЛЬНОЙ замкнутой изобаты → **060 (golden-crop) стал БЛОКЕРОМ region-lift**,
-  не опцией. `bankFootprint` оставлен как кирпич (заработает на замкнутой изобате), тест документирует
-  over-connection. Функция корректна, данные неадекватны.
-- **Урок:** три проверки-на-дне подряд (§28 face-grouping, §29 single-scale curvature, §30 footprint)
-  отвели от трёх ветвей региона ДО постройки — все упёрлись в одно: аналитическое дно без замкнутых банок.
-  Это и есть аргумент за real-data golden crops (060), а не очередной алгоритм.
+### 30. Footprint over-connects: analytic seabed does NOT exercise region-localization (2026-06-22)
+- **Author's steering:** choice "clue-based now, multi-scale later" (062 created). Step "connect reasonable
+  vertices": `bankFootprint` = visible (B4) vertices of the bank's own contour.
+- **Measurement on seabed (§Self-check rule):** footprint = 164 of ~256 vertices on average (64%),
+  max 214 (84%) — NOT a local arc, almost the entire level contour.
+- **Reason (same as §23):** sloped analytic seabed produces OPEN isobaths (no closed banks); from the flat
+  face almost the entire open chain of the level is visible → contour topology does not localize.
+- **Conclusion (3rd consecutive check cutting a branch):** on the analytic seabed region-localization of
+  a bank cannot be exercised at all — isobaths are open. Per-point lift (B4 + nearest visible + contour
+  filter) is the CEILING here. A connected bank requires a REAL closed isobath → **060 (golden-crop) became
+  a BLOCKER for region-lift**, not an option. `bankFootprint` kept as a building block (will work on a
+  closed isobath), test documents over-connection. The function is correct; the data are inadequate.
+- **Lesson:** three consecutive checks-on-seabed (§28 face-grouping, §29 single-scale curvature, §30
+  footprint) diverted from three region branches BEFORE building — all ran into the same wall: analytic
+  seabed with no closed banks. This is the argument for real-data golden crops (060), not another algorithm.
 
-### 32. Тальвеги + баг банки + НАЙДЕНА причина 063 (tension) (2026-06-22)
-- **Направление автора:** «реализуй тальвеги и каналы; потом почини баг „плоский треугольник без саундингов
-  = банка"; потом исследуй проблемные карты и чини».
-- **Тальвеги/каналы (028, 3 коммита):** модуль `thalweg`. (a) Критические точки Морса (pit/peak/saddle)
-  обходом 1-кольца, alternation-count — Эйлер 9−12+4=1=χ диска (корректность). (b) Трассировка сети:
-  из сёдел steepest descent→канал, ascent→гребень (Pfaltz 1976). Гейт `gates/thalweg_network.png`: каналы
-  сходятся в полосу канала, гребни огибают банку. v0 ОГРАНИЧЕНИЯ честно: зубцы (edge-walk), артефакты у
-  стены, обрывки → гладкая трассировка (Orlandini-Moretti) + прунинг + carve (051) — следующие шаги.
-- **Баг банки (067, fix):** «плоский без саундингов = банка». Причина — в B4 (059) я убрал границу
-  РАССТОЯНИЯ, оставив чистую видимость; на открытом дне грань хватала ДАЛЁКИЙ видимый соундинг. Вернул
-  scale-relative границу (kLocalRadius·maxEdge). Банок на тайл ~298→~128. Тест залочил.
-- **Исследование проблемных карт → РЕШАЮЩАЯ НАХОДКА:** эксперимент tension ON/OFF на реальных тайлах:
-  - 063 (geo хуже наива): **tension — ПРИЧИНА.** OFF → geo бьёт наив на 5/5 тайлах (redPct −59…−2% → +1.8…
-    +8.9%). Антизвонное ужатие градиентов душит fidelity. Это РАЗВОРОТ 063 из загадки в known-cause. Но
-    убрать tension = развилка (звон↔fidelity, tension против визуального звона 055) → не рву молча, рекомендую
-    управляемый tension + выбор по гейту (063 обновлён).
-  - 065 (складки): tension ОПРОВЕРГНУТ — OFF дал БОЛЬШЕ складок (5→8). Складки из CT-рецепта/slivers, не
-    tension (065 перенаправлен).
-- **Урок:** «исследуй проблемные карты» дал самый ценный результат сессии — один эксперимент
-  (tension on/off) объяснил headline-провал 063 И опроверг гипотезу 065. Развилку (звон↔fidelity) честно
-  оставил автору на гейт, не подкрутил вслепую — ровно правило «развилка → спайк, не слепой фикс».
+### 32. Thalwegs + bank bug + FOUND cause of 063 (tension) (2026-06-22)
+- **Author's steering:** "implement thalwegs and channels; then fix the bug 'flat triangle with no soundings
+  = bank'; then investigate problematic charts and fix."
+- **Thalwegs/channels (028, 3 commits):** module `thalweg`. (a) Morse critical points (pit/peak/saddle)
+  via 1-ring traversal, alternation-count — Euler 9−12+4=1=χ of disk (correctness). (b) Network tracing:
+  from saddles steepest descent→channel, ascent→ridge (Pfaltz 1976). Gate `gates/thalweg_network.png`:
+  channels converge into the channel band, ridges wrap around the bank. v0 LIMITATIONS honestly: jaggies
+  (edge-walk), artifacts at wall, stubs → smooth tracing (Orlandini-Moretti) + pruning + carve (051) —
+  next steps.
+- **Bank bug (067, fix):** "flat with no soundings = bank". Cause — in B4 (059) I removed the DISTANCE
+  bound, leaving pure visibility; on open seabed the face grabbed a FAR visible sounding. Restored the
+  scale-relative bound (kLocalRadius·maxEdge). Banks per tile ~298→~128. Test locked.
+- **Investigating problematic charts → KEY FINDING:** tension ON/OFF experiment on real tiles:
+  - 063 (geo worse than naive): **tension is the CAUSE.** OFF → geo beats naive on 5/5 tiles (redPct
+    −59…−2% → +1.8…+8.9%). Anti-ringing gradient squeezing kills fidelity. This TURNS 063 from a mystery
+    into a known-cause. But removing tension = a fork (ringing↔fidelity, tension vs visual ringing 055) →
+    not cutting it silently; recommend controllable tension + choice by gate (063 updated).
+  - 065 (folds): tension DISPROVED — OFF gave MORE folds (5→8). Folds from CT recipe/slivers, not tension
+    (065 redirected).
+- **Lesson:** "investigate problematic charts" gave the most valuable result of the session — one experiment
+  (tension on/off) explained the headline failure of 063 AND disproved the hypothesis of 065. The fork
+  (ringing↔fidelity) honestly left to the author via the gate, not patched blindly — exactly the rule
+  "fork → spike, not blind fix".
 
-### 33. Критика автора: продукт не тестировался на РЕАЛЬНЫХ картах + прорыв GDAL (2026-06-22)
-- **Критика автора (справедливая):** «результаты не показательны — не тестируют функциональность продукта».
-  Признано: и аналитика, и 100 тайлов EMODnet — это чарты, что я САМ синтезировал прореживанием DTM.
-  Реальную векторную карту (изобаты/промеры гидрографа) продукт НЕ видел. RMSE против правды из того же
-  DTM — во многом круговой. Глубины при прореживании назначаются ВЕРНО (соундинг=field.at, контур=level,
-  origBad=0), но ПРИНЦИП ОТБОРА (регулярный сэмплинг vs картографический shoal-bias) — мой утилитарный.
-- **Заведены 3 задачи (по слову автора):** 068 (A — реальный чарт через NOAA ENC Direct REST/JSON), 069
-  (B — независимая правда CUDEM → RMSE), 070 (GDAL — прямое чтение S-57).
-- **Феасибилити (находки):**
-  - REST: NOAA ENC Direct отдаёт DEPCNT (VALDCO) + SOUNDG + DEPARE как JSON (изобата VALDCO=18.2 м
-    получена) — реальный чарт БЕЗ S-57 парсера.
-  - **GDAL/S-57 (прорыв):** `pip install --user pyogrio` встал с драйвером **S57**; прочитал реальную
-    NOAA ENC `US5CA13M.000` (San Francisco) НАПРЯМУЮ: **544 изобаты** (VALDCO 0/1.8/3.6/5.4/9.1/18.2/27.4/
-    36.5 м — футовые контуры), **3038 промеров** (0.1–101.1 м, глубина в Z), DEPARE, COALNE. Это самый
-    верный источник — сам файл карты. geopandas/shapely доустановлены.
-- **Значение:** впервые есть РЕАЛЬНЫЕ данные гидрографа на входе. Дальше — спроецировать в наш sparse.chart
-  и прогнать продукт (TIN→CT→банки→тальвеги) на настоящей карте + инварианты (originals-exact, bracket) +
-  гейт. RMSE — отдельно (069, независимая правда).
-- **ПРОДУКТ ВПЕРВЫЕ ПРОГНАН НА РЕАЛЬНОЙ КАРТЕ** (`tools/enc_to_chart.py` → sparse.chart →
-  `tools/chart_audit.cpp`). US5CA13M (San Francisco): 48249 вершин, 96433 грани, 8 реальных уровней изобат,
-  3038 промеров. Находки:
-  - **Инварианты ДЕРЖАТСЯ на данных гидрографа:** degen=0, nan=0, **origBad=0 (worst 0.00 м)** — densify
-    честно воспроизводит реальные измеренные глубины. Тальвегов 807 + гребней 807 (геоморфология отработала).
-  - **Качество ХУЖЕ на реальной геометрии:** CT-складок **215** (worst 3.70 м) vs ~14 на синтетике; slivers
-    **32%**. Спайк 065 на реальных картах острее — реальная генерализация изобат стрессует CT сильнее.
-  - **Банки не масштабируются:** `detectBankLifts` O(плоских·соундингов·сегментов) = 3038×44820 завис →
-    в chart_audit под гард. Нужен пространственный индекс (перф-задача, см. 064/068).
-  - **Честно:** это доказывает, что продукт РАБОТАЕТ и самосогласован на реальной карте, но НЕ доказывает
-    ПОЛЬЗУ (RMSE vs независимая правда = 069, не сделано). Источник: NOAA ENC US5CA13M (public), GDAL/pyogrio.
+### 33. Author critique: product not tested on REAL charts + GDAL breakthrough (2026-06-22)
+- **Author critique (justified):** "the results are not meaningful — they do not test the product's
+  functionality." Acknowledged: both the analytic seabed and the 100 EMODnet tiles are charts I synthesized
+  myself by thinning a DTM. The product had NEVER seen a real vector chart (isobaths/soundings from a
+  hydrographer). RMSE against truth from the same DTM is largely circular. Depths at thinning are assigned
+  CORRECTLY (sounding=field.at, contour=level, origBad=0), but the SELECTION PRINCIPLE (regular sampling vs
+  cartographic shoal-bias) is my utilitarian choice.
+- **3 tasks created (per author's word):** 068 (A — real chart via NOAA ENC Direct REST/JSON), 069
+  (B — independent truth CUDEM → RMSE), 070 (GDAL — direct S-57 reading).
+- **Feasibility (findings):**
+  - REST: NOAA ENC Direct returns DEPCNT (VALDCO) + SOUNDG + DEPARE as JSON (isobath VALDCO=18.2 m
+    obtained) — real chart WITHOUT an S-57 parser.
+  - **GDAL/S-57 (breakthrough):** `pip install --user pyogrio` installed with the **S57** driver; read a
+    real NOAA ENC `US5CA13M.000` (San Francisco) DIRECTLY: **544 isobaths** (VALDCO 0/1.8/3.6/5.4/9.1/
+    18.2/27.4/36.5 m — fathom contours), **3038 soundings** (0.1–101.1 m, depth in Z), DEPARE, COALNE.
+    This is the most authentic source — the chart file itself. geopandas/shapely installed.
+- **Significance:** for the first time there are REAL hydrographer data as input. Next — project into our
+  sparse.chart and run the product (TIN→CT→banks→thalwegs) on a real chart + invariants
+  (originals-exact, bracket) + gate. RMSE — separately (069, independent truth).
+- **PRODUCT RUN ON A REAL CHART FOR THE FIRST TIME** (`tools/enc_to_chart.py` → sparse.chart →
+  `tools/chart_audit.cpp`). US5CA13M (San Francisco): 48249 vertices, 96433 faces, 8 real isobath levels,
+  3038 soundings. Findings:
+  - **Invariants HOLD on hydrographer data:** degen=0, nan=0, **origBad=0 (worst 0.00 m)** — densify
+    faithfully reproduces real measured depths. Thalwegs 807 + ridges 807 (geomorphology worked).
+  - **Quality WORSE on real geometry:** CT folds **215** (worst 3.70 m) vs ~14 on synthetic; slivers
+    **32%**. Spike 065 is sharper on real charts — real isobath generalization stresses CT harder.
+  - **Banks do not scale:** `detectBankLifts` O(flat·soundings·segments) = 3038×44820 hung →
+    guarded in chart_audit. A spatial index is needed (perf task, see 064/068).
+  - **Honestly:** this proves the product WORKS and is self-consistent on a real chart, but does NOT prove
+    VALUE (RMSE vs independent truth = 069, not done). Source: NOAA ENC US5CA13M (public), GDAL/pyogrio.
 
-### 34. Учусь читать карты правильно: DEPARE-диапазоны, стенки на разрывах + литература морщин (2026-06-22)
-- **Направление автора:** «научись правильно читать карты — берег, DEPARE, изобаты; по соседним DEPARE
-  определять высоту изобаты; разрыв высоты (несостыковка диапазонов) → вертикальная стенка; валидировать
-  по исходной карте, что глубины в диапазоне; завести задачу + литература по реконструкции из S-57. Потом
-  морщины (отслеживать на каждом шаге сглаживания + литература по сглаживанию при апскейле + фикс). Потом
-  оптимизация банок через грид».
-- **Принципы чтения S-57 (литература + эмпирика реальной US5CA13M), задача [071]:**
-  - **DEPARE** несёт `DRVAL1`(мель)/`DRVAL2`(глубь) — диапазон глубин зоны (479 зон, 15 уник. диапазонов).
-  - **Правило (IHO/компиляция, verified-поиск):** «DRVAL1/DRVAL2 у DEPARE, кроме самого мелкого/глубокого,
-    являются также VALDCO». ⇒ изобата сидит на ГРАНИЦЕ двух DEPARE, её значение = общая граница диапазонов.
-    Это и есть «по соседним DEPARE определить высоту изобаты».
-  - **Разрыв диапазонов → стенка:** смежные зоны обычно стыкуются (3.6–5.4→5.4–9.1→…), НО есть прыжки
-    (3.6–**18.2**, 5.4–**18.2** — пропущен 9.1). Несостыковка DRVAL2 мелкой ≠ DRVAL1 глубокой = СКАЧОК
-    глубины = hard breakline → вертикальная стенка (z-double, механизм wall_zdouble уже есть).
-  - **Валидация по карте (строже bracket):** точка внутри DEPARE обязана иметь depth ∈ [DRVAL1, DRVAL2].
-    Прямая проверка реконструкции против каркаса карты. Сейчас читаю только DEPCNT+SOUNDG — мало.
-  - Источники: IHO S-57 App B.1 (UOC); CARIS/SevenCs DEPARE; Maune DEM Users Manual (breakline/z-double).
-- **Литература по морщинам/сглаживанию при апскейле (для блока 2):** кубическая интерполяция (как наш CT)
-  БЕЗ гарантии монотонности → **звон/overshoot у крутых градиентов** = морщины (складки на свободных рёбрах,
-  065). Монотонные методы без звона: **PCHIP** (монотонная Эрмитова кубика, не перескакивает),
-  **Akima** (локальные кубики, минимальный звон, робастность к выбросам). TIN-рефайнмент наследует артефакты
-  триангуляции + искажения на границах. Направление фикса: монотонный/non-overshoot интерполянт или
-  ограничение градиентов CT по монотонности (tension это делает грубо — отсюда конфликт fidelity, 063).
-- **План исполнения:** 071 (чтение карт) заведена. Дальше по порядку автора: (2) морщины — отслеживать
-  прибавку складок на каждом шаге сглаживания, искать причину, фикс (монотонность); (3) банки через
-  пространственный грид (ячейка ~ шаг соундингов) для быстрого поиска соседних промеров/рёбер.
+### 34. Learning to read charts correctly: DEPARE ranges, walls at gaps + wrinkle literature (2026-06-22)
+- **Author's steering:** "learn to read charts correctly — coastline, DEPARE, isobaths; determine isobath
+  depth from adjacent DEPARE; depth gap (range mismatch) → vertical wall; validate against the source chart
+  that depths are within range; create a task + literature on S-57 reconstruction. Then wrinkles (track at
+  each smoothing step + smoothing-at-upscale literature + fix). Then bank optimization via grid."
+- **S-57 reading principles (literature + empirics from real US5CA13M), task [071]:**
+  - **DEPARE** carries `DRVAL1`(shallow)/`DRVAL2`(deep) — depth range of the zone (479 zones, 15 unique ranges).
+  - **Rule (IHO/compilation, verified search):** "DRVAL1/DRVAL2 of DEPARE, except the shallowest/deepest,
+    are also VALDCO." ⇒ the isobath sits on the BOUNDARY of two DEPARE; its value = the shared range
+    boundary. This is "determine isobath depth from adjacent DEPARE."
+  - **Range gap → wall:** adjacent zones normally connect (3.6–5.4→5.4–9.1→…), BUT there are jumps
+    (3.6–**18.2**, 5.4–**18.2** — 9.1 skipped). DRVAL2 of shallow ≠ DRVAL1 of deep = DEPTH JUMP =
+    hard breakline → vertical wall (z-double, wall_zdouble mechanism already exists).
+  - **Chart-based validation (stricter than bracket):** a point inside DEPARE must have depth ∈ [DRVAL1,
+    DRVAL2]. Direct verification of reconstruction against the chart framework. Currently only
+    DEPCNT+SOUNDG are read — not enough.
+  - Sources: IHO S-57 App B.1 (UOC); CARIS/SevenCs DEPARE; Maune DEM Users Manual (breakline/z-double).
+- **Wrinkle/smoothing-at-upscale literature (for block 2):** cubic interpolation (like our CT) WITHOUT
+  monotonicity guarantee → **ringing/overshoot at steep gradients** = wrinkles (folds on free edges, 065).
+  Monotone methods without ringing: **PCHIP** (monotone Hermite cubic, no overshoot),
+  **Akima** (local cubics, minimal ringing, outlier-robust). TIN refinement inherits triangulation
+  artifacts + boundary distortions. Fix direction: monotone/non-overshoot interpolant or constraining CT
+  gradients by monotonicity (tension does this crudely — hence the fidelity conflict, 063).
+- **Execution plan:** 071 (chart reading) created. Next per author order: (2) wrinkles — track fold increment
+  at each smoothing step, find cause, fix (monotonicity); (3) banks via spatial grid (cell ~ sounding
+  spacing) for fast neighbor sounding/edge search.
 
-### 35. Морщины (блок 2): метрика складок сэмплит МИМО ребра — частично артефакт (2026-06-22)
-- **Направление автора:** «морщины — отслеживать на каждом шаге сглаживания, искать причину, фиксить».
-- **Найдено в коде метрики** (`surface_diag.cpp::classifyEdge`): складка = `|geomorphDepthAt(f1,mid) −
-  geomorphDepthAt(f2,mid)|`, где `mid = {(a.x+b.x)/2, (a.y+b.y)/2}` — **ЦЕЛОЧИСЛЕННОЕ** деление. На рёбрах
-  с нечётной суммой координат midpoint съезжает с ребра на 0.5 грид-единицы. Тогда сравнивается не разрыв
-  C0 на ребре, а ЭКСТРАПОЛЯЦИЯ CT мимо ребра в двух гранях. На slivers (реальный чарт 32%!) CT
-  экстраполирует резко → «складка» раздувается (до 3.7 м).
-- **Масштабная зависимость подтверждает:** на аналитике (scale 1000, мм-грид) off-edge = 0.5 мм →
-  складок мало (~14 тайлов); на реальном чарте (scale 10, дм-грид) off-edge = 5 см → 215 складок. То есть
-  грубый грид РАЗДУВАЕТ счётчик.
-- **Но НЕ чисто артефакт:** 057 на аналитике тоже даёт geomorphBadFolds>0 → реальный звон CT присутствует
-  (кубика без монотонности, §34 литература). Просто метрика на грубом гриде его преувеличивает.
-- **Двойной фикс (направление):** (1) метрика — сэмплить ТОЧНО на ребре (scale-независимо), чтобы считать
-  ИСТИННЫЕ разрывы C0, не off-edge экстраполяцию; (2) реальный звон — монотонный интерполянт (PCHIP/Akima)
-  или ограничение градиентов CT по монотонности (§34). Сначала (1) — узнать, сколько складок РЕАЛЬНЫ.
-- **Урок:** «отслеживать морщину на каждом шаге» уперлось в то, что сам ИЗМЕРИТЕЛЬ морщин с изъяном на
-  грубом гриде — чинить надо сперва линейку, потом поверхность.
+### 35. Wrinkles (block 2): fold metric samples PAST the edge — partly an artifact (2026-06-22)
+- **Author's steering:** "wrinkles — track at each smoothing step, find cause, fix."
+- **Found in the metric code** (`surface_diag.cpp::classifyEdge`): fold = `|geomorphDepthAt(f1,mid) −
+  geomorphDepthAt(f2,mid)|`, where `mid = {(a.x+b.x)/2, (a.y+b.y)/2}` — **INTEGER** division. On edges
+  with an odd coordinate sum the midpoint shifts off the edge by 0.5 grid units. Then what is compared is
+  not the C0 discontinuity on the edge but CT EXTRAPOLATION past the edge in two faces. On slivers (real
+  chart 32%!) CT extrapolates sharply → "fold" inflates (up to 3.7 m).
+- **Scale-dependence confirms:** on analytic seabed (scale 1000, mm-grid) off-edge = 0.5 mm → few folds
+  (~14 tiles); on real chart (scale 10, dm-grid) off-edge = 5 cm → 215 folds. So a coarse grid INFLATES
+  the counter.
+- **But NOT purely an artifact:** 057 on analytic also gives geomorphBadFolds>0 → real CT ringing is
+  present (cubic without monotonicity, §34 literature). The metric on a coarse grid just exaggerates it.
+- **Double fix (direction):** (1) metric — sample EXACTLY on the edge (scale-independent) to count TRUE
+  C0 discontinuities, not off-edge extrapolation; (2) real ringing — monotone interpolant (PCHIP/Akima)
+  or CT gradient constrained by monotonicity (§34). Start with (1) — find out how many folds are REAL.
+- **Lesson:** "track wrinkle at each step" ran into the fact that the WRINKLE METER itself is flawed on
+  a coarse grid — fix the ruler first, then the surface.
 
-### 36. Банки через пространственный грид: зависание снято (блок 3) (2026-06-22)
-- **Направление автора:** «оптимизируй поиск банок — возможно через грид быстро; подобрать размер ячейки
-  для быстрого поиска ближайших соундингов и рёбер изобат».
-- **Сделано:** `detectBankLifts`/`bankFootprint` на пространственный грид (анон в bank_pit.cpp): контурные
-  сегменты и соундинги по ячейкам (cell ≈ extent/256). `visibleTo` берёт сегменты из ячеек bbox отрезка;
-  `nearestVisible` — соундинги из ячеек cap-bbox. Консервативная разбивка (сегмент в каждую ячейку своего
-  bbox) → результат ИДЕНТИЧЕН перебору (112/112 тестов без изменений: банки 15/3, footprint 163.9).
-- **Эффект:** на реальном чарте US5CA13M (44820 сегментов × 3038 соундингов) `detectBankLifts` РАНЬШЕ
-  зависал (O(плоских·соундингов·сегментов) ≈ 10¹¹); ТЕПЕРЬ весь chart_audit за **48 с**, банки считаются
-  (1910 — над-детекция остаётся, это критерий 064, не перф). Гард в chart_audit убран.
-- **Размер ячейки:** extent/256 — сегмент ~десятки метров → 1–2 ячейки; локальный луч (kLocalRadius·ребро) →
-  немного ячеек. Подобрано по принципу автора (ячейка ~ локальный масштаб).
-- **Итог программы автора (3 блока):** (1) чтение карт — задача 071 + литература + §34; (2) морщины —
-  механизм найден (метрика off-edge + звон CT), §35, фикс специфицирован; (3) банки-грид — СДЕЛАНО, §36.
+### 36. Banks via spatial grid: hang removed (block 3) (2026-06-22)
+- **Author's steering:** "optimize bank search — maybe a grid is fast; choose a cell size for fast
+  nearest sounding/isobath edge lookup."
+- **Done:** `detectBankLifts`/`bankFootprint` switched to a spatial grid (anon in bank_pit.cpp): contour
+  segments and soundings bucketed into cells (cell ≈ extent/256). `visibleTo` takes segments from bbox
+  cells of the ray; `nearestVisible` — soundings from cap-bbox cells. Conservative bucketing (segment in
+  every cell of its bbox) → result IDENTICAL to brute-force (112/112 tests unchanged: banks 15/3,
+  footprint 163.9).
+- **Effect:** on real chart US5CA13M (44820 segments × 3038 soundings) `detectBankLifts` PREVIOUSLY hung
+  (O(flat·soundings·segments) ≈ 10¹¹); NOW full chart_audit in **48 s**, banks counted (1910 —
+  over-detection remains, that is criterion 064, not perf). Guard in chart_audit removed.
+- **Cell size:** extent/256 — segment ~tens of meters → 1–2 cells; local ray (kLocalRadius·edge) →
+  few cells. Tuned by the author's principle (cell ~ local scale).
+- **Author's program result (3 blocks):** (1) chart reading — task 071 + literature + §34; (2) wrinkles —
+  mechanism found (off-edge metric + CT ringing), §35, fix specified; (3) bank-grid — DONE, §36.
 
-### 37. Параллельно: DEPARE-валидация (блок 1) + фикс линейки морщин (блок 2) (2026-06-22)
-- **Направление автора:** «параллельно делай» (блок 1 чтение DEPARE+валидация, блок 2 фикс морщин).
-- **Параллельное исполнение:** фоновый subagent на блок 1 (build/release, без коммита, только
-  enc_to_chart.py/chart_audit.cpp) + я на блок 2 (build/debug, surface_diag.cpp) — непересекающиеся файлы.
-- **Блок 1 — DEPARE in-range валидация (агент):** enc_to_chart.py читает DEPARE (DRVAL1/DRVAL2, полигоны
-  с дырами-островами), chart_audit сэмплит поверхность внутри каждой зоны и проверяет depth∈[DRVAL1,DRVAL2].
-  Реальный чарт US5CA13M: 479 зон, 2722 точки, **50 нарушений, worst 7.09 м, ~98% в диапазоне.** Скептик-
-  проход (агент сверялся с shapely): нарушения — НЕ ошибки реконструкции, а РЕАЛЬНЫЕ противоречия карты
-  (соундинг 9.1 м внутри зоны 0–1.8 м); пайплайн верен соундингам → ВСКРЫВАЕТ противоречия, не прячет.
-  Диапазоны DEPARE стыкуются на уровнях изобат → горизонтальных разрывов под стенки нет (кроме глубочайшей
-  36.5→152 и осушки −1.7→0). Стенки на разрывах — не понадобились на этом чарте.
-- **Блок 2 — фикс линейки морщин (я):** surface_diag.classifyEdge теперь НЕ мерит C0-складку на ребре со
-  sliver-гранью (конечная разность off-edge недостоверна — тот же принцип, что в edgeDihedral «на игле
-  недостоверна»). Эффект на реальном чарте: **badFolds 215 → 4, worst 3.70 → 0.13 м.** Подтверждено
-  ОКОНЧАТЕЛЬНО: «215 морщин» — почти целиком артефакт линейки (off-edge × ringing на slivers); реальных
-  C0-разрывов ≈4 по 0.13 м (пренебрежимо). **CT по сути C0**; видимый излом наклона мерит ДВУГРАННЫЙ угол
-  (dihedral), он и есть настоящая метрика морщины (§35). На аналитике (мм-грид) число не изменилось (7) —
-  там off-edge мал, slivers складок не давали; фикс работает на ГРУБОМ гриде реальных карт.
-- **Итог:** обе ветки сделаны параллельно и проверены на реальном чарте. Инварианты держатся (degen/nan/
-  origBad=0). Главное: продукт на реальной карте УВАЖАЕТ каркас (DEPARE-диапазоны, ~98%), а «морщинная
-  катастрофа» оказалась дефектом измерителя, не поверхности.
+### 37. Parallel: DEPARE validation (block 1) + wrinkle ruler fix (block 2) (2026-06-22)
+- **Author's steering:** "do them in parallel" (block 1 DEPARE reading+validation, block 2 wrinkle fix).
+- **Parallel execution:** background subagent on block 1 (build/release, no commit, only
+  enc_to_chart.py/chart_audit.cpp) + I on block 2 (build/debug, surface_diag.cpp) — non-overlapping files.
+- **Block 1 — DEPARE in-range validation (agent):** enc_to_chart.py reads DEPARE (DRVAL1/DRVAL2, polygons
+  with holes/islands), chart_audit samples the surface inside each zone and checks depth∈[DRVAL1,DRVAL2].
+  Real chart US5CA13M: 479 zones, 2722 points, **50 violations, worst 7.09 m, ~98% in range.** Skeptic-pass
+  (agent cross-checked with shapely): violations are NOT reconstruction errors but REAL chart contradictions
+  (sounding 9.1 m inside zone 0–1.8 m); the pipeline is faithful to soundings → EXPOSES contradictions,
+  does not hide them. DEPARE ranges join at isobath levels → no horizontal gaps for walls (except deepest
+  36.5→152 and intertidal −1.7→0). Walls at gaps were not needed on this chart.
+- **Block 2 — wrinkle ruler fix (me):** surface_diag.classifyEdge now does NOT measure the C0-fold on an
+  edge adjacent to a sliver face (off-edge finite difference is unreliable — same principle as in
+  edgeDihedral "unreliable on a needle"). Effect on real chart: **badFolds 215 → 4, worst 3.70 → 0.13 m.**
+  CONFIRMED DEFINITIVELY: "215 wrinkles" — almost entirely a ruler artifact (off-edge × ringing on
+  slivers); real C0 discontinuities ≈4 at 0.13 m (negligible). **CT is effectively C0**; visible slope
+  crease is measured by DIHEDRAL angle, which is the true wrinkle metric (§35). On analytic seabed (mm-grid)
+  the number did not change (7) — off-edge is small there, slivers produced no folds; fix works on the
+  COARSE grid of real charts.
+- **Result:** both branches completed in parallel and verified on the real chart. Invariants hold
+  (degen/nan/origBad=0). Key finding: on a real chart the product RESPECTS the chart framework
+  (DEPARE ranges, ~98%), and the "wrinkle catastrophe" was a meter defect, not a surface defect.
 
-### 38. Идея автора: охота на щепки плавающими Steiner-точками (задача 072) (2026-06-22)
-- **Направление автора:** «Steiner НУЖЕН — иначе сглаживание не сделать: щепки не дают читать градиенты/
-  нормали с боков. Вставлять Steiner на рёбра, помечать ПЛАВАЮЩИМИ, и при исправлении щепок выравнивать их
-  высоты из ГЕОМОРФОЛИНИИ. Поищи литературу; нет — пометь как ноу-хау; заведи отдельную задачу на охоту».
-- **Литература (разложил известное vs ноу-хау):**
-  - ИЗВЕСТНО: Delaunay refinement (Ruppert 1995, Chew, Shewchuk) — Steiner против skinny/sliver, split
-    рёбер; supplementary points из контуров (Zhu 2014, dichotomizing); mesh smoothing (Laplacian).
-  - НОУ-ХАУ автора (прямого источника НЕ найдено): «**плавающая** Steiner-точка с ОТЛОЖЕННОЙ высотой,
-    назначаемой ПОЗЖЕ из ГЕОМОРФОЛИНИИ» (тальвег/гребень/CT-поверхность, не из контуров). Разделение фаз
-    «фикс 2D-геометрии щепки сейчас → геоморфо-Z потом» — наш угол. Помечено честно (клин-рум).
-- **Связь с предыдущим:** прямо продолжает §35/§37 — slivers были корнем «морщин» (off-edge на щепках); их
-  починка вместо обхода в метриках должна реально улучшить сглаживание (градиенты/нормали станут читаемы).
-- **Задача [072]** заведена (детект щепок → floating-Steiner на рёбра → ре-триангуляция с защитой от
-  Steiner-explosion → геоморфо-Z в bracket). Реализация — отдельно, по слову автора.
+### 38. Author's idea: hunting slivers with floating Steiner points (task 072) (2026-06-22)
+- **Author's steering:** "Steiner IS NEEDED — otherwise smoothing cannot be done: slivers prevent reading
+  gradients/normals from the sides. Insert Steiner on edges, mark them FLOATING, and when fixing slivers
+  align their heights from the GEOMORPHOLINE. Search the literature; if nothing — mark as know-how; create
+  a separate task for the hunt."
+- **Literature (known vs know-how):**
+  - KNOWN: Delaunay refinement (Ruppert 1995, Chew, Shewchuk) — Steiner against skinny/sliver, edge
+    splitting; supplementary points from contours (Zhu 2014, dichotomizing); mesh smoothing (Laplacian).
+  - AUTHOR'S KNOW-HOW (no direct source found): "**floating** Steiner point with DEFERRED height,
+    assigned LATER from the GEOMORPHOLINE" (thalweg/ridge/CT-surface, not from contours). Phase
+    separation "fix 2D sliver geometry now → geomorph-Z later" is our angle. Noted honestly (clean-room).
+- **Connection to previous:** directly continues §35/§37 — slivers were the root of "wrinkles" (off-edge
+  on slivers); fixing them instead of working around them in metrics should genuinely improve smoothing
+  (gradients/normals become readable).
+- **Task [072]** created (sliver detection → floating-Steiner on edges → re-triangulation with protection
+  against Steiner-explosion → geomorph-Z in bracket). Implementation — separately, per author's word.
 
-### 39. Параллельно: 071 land-маска (агент) + 072 детект щепок (я) + загрузка 100 карт (2026-06-22)
-- **Направление автора:** «делай обе [071 читать всё, 072 щепки] последовательно по порядку; параллельно
-  скачай ещё 100 S-57 карт масштабов 5/6/4/3».
-- **Загрузка (фон):** `tools/fetch_enc_charts.py` качает NOAA ENC бэндов 3-6 (coastal/approach/harbour/
-  berthing), цель 100; кандидатов в индексе 7044. Реальные векторные карты для будущих прогонов продукта.
-- **071 шаг (land-маска, фоновый subagent):** chart.h/cpp — `struct LandArea` + `LAND`-блоки (write/read);
-  enc_to_chart читает LNDARE (внешние+внутренние кольца); chart_audit — `pointInLand` + маска + строка
-  `LAND MASK`. На US5CA13M: **82 зоны суши, land=42% / water=58%** (выверено против shapely: 0 расхождений
-  на 3000 точек). Суша исключена из DEPARE-валидации. COALNE пока не сделан (мелкий follow-up).
-- **072 шаг 1 (детект щепок, я):** `sliverSteiner` — грани с мин. углом < порога → плавающий Steiner-
-  кандидат в середине длинного ребра (794 щепки → 791 кандидат на дне). Без мутации геометрии (безопасный
-  фундамент). Коммит 97a6216.
-- **Параллелизм без конфликтов:** агент (release, файлы chart/enc/audit) + я (debug, sliver) —
-  непересекающиеся файлы; агент без коммита, я интегрирую. Поймал lizard в writeChart агента (35 NLOC) —
-  вынес writeWalls. 114/114, инварианты держатся.
-- **Остаётся (последовательно):** 071 — COALNE-стенки, DEPARE как констрейнты, стенки на разрывах
-  диапазонов, DRGARE; 072 — собственно вставка Steiner + ре-CDT (split constraint) + геоморфо-Z.
+### 39. Parallel: 071 land mask (agent) + 072 sliver detection (me) + 100 chart download (2026-06-22)
+- **Author's steering:** "do both [071 read everything, 072 slivers] sequentially in order; in parallel
+  download another 100 S-57 charts of scales 5/6/4/3."
+- **Download (background):** `tools/fetch_enc_charts.py` fetches NOAA ENC bands 3-6
+  (coastal/approach/harbour/berthing), target 100; 7044 candidates in the index. Real vector charts for
+  future product runs.
+- **071 step (land mask, background subagent):** chart.h/cpp — `struct LandArea` + `LAND` blocks
+  (write/read); enc_to_chart reads LNDARE (outer+inner rings); chart_audit — `pointInLand` + mask + line
+  `LAND MASK`. On US5CA13M: **82 land zones, land=42% / water=58%** (verified against shapely: 0 discrepancies
+  on 3000 points). Land excluded from DEPARE validation. COALNE not done yet (small follow-up).
+- **072 step 1 (sliver detection, me):** `sliverSteiner` — faces with min angle < threshold → floating
+  Steiner candidate at midpoint of the long edge (794 slivers → 791 candidates on seabed). No geometry
+  mutation (safe foundation). Commit 97a6216.
+- **Parallel without conflicts:** agent (release, chart/enc/audit files) + me (debug, sliver) —
+  non-overlapping files; agent without commit, I integrate. Caught lizard in agent's writeChart (35 NLOC) —
+  extracted writeWalls. 114/114, invariants hold.
+- **Remaining (sequential):** 071 — COALNE walls, DEPARE as constraints, walls at range gaps, DRGARE;
+  072 — actual Steiner insertion + re-CDT (split constraint) + geomorph-Z.
 
-### 40. 072 шаг 2: контур-сплит готов, скептик вскрыл ДВА случая щепок (2026-06-22)
-- **Направление автора:** «продолжай 71/72 автономно, со скептиком постоянно, фиксируй в задачах подробно».
-  + уточнение: контур-ребро дробить осмысленно, когда плотность соседних данных > длины ребра / щепка на
-  контуре («такое бывает, а ты и так это сделал»).
-- **Сделано:** `refineSliverConstraints` — разбивает КОНТУРНЫЕ длинные рёбра щепок (новый узел-середина,
-  split constraint, Z=уровень контура — определён, НЕ floating). Тест `sliver_refine_splits_contour_long_edge`
-  доказывает. + `sliverCount` (честный счётчик).
-- **СКЕПТИК поймал (ключевое):** на аналитическом дне refine — NO-OP (794→794, узлов 819→819). У тамошних
-  щепок длинное ребро ВНУТРЕННЕЕ (через разрыв), вдоль контура — короткое. Контур-сплит промахивается.
-  Индексы меша = CdtInput (доказано origBad=0) → no-op настоящий, не баг. Разнёс на два честных теста.
-- **Вывод (подробно в 072):** случая ДВА — (1) щепка с КОНТУРНЫМ длинным ребром (грубый контур, критерий
-  автора «плотность > длина ребра») → контур-сплит [готово]; (2) щепка с ВНУТРЕННИМ длинным ребром
-  [доминирует] → floating-Steiner + геоморфо-Z [следующий шаг].
-- **Дисциплина:** измерение опровергло моё допущение «щепка вдоль контура» ДО показа — ровно скептик-проход;
-  вместо ложного `s2<s1` теперь честный `s2==s1` + конструктивный позитивный тест. 116/116.
+### 40. 072 step 2: contour-split ready, skeptic revealed TWO sliver cases (2026-06-22)
+- **Author's steering:** "continue 71/72 autonomously, with the skeptic constantly, record details in
+  tasks." + clarification: split a contour edge meaningfully when neighbor data density > edge length /
+  sliver on the contour ("that happens, and you did it anyway").
+- **Done:** `refineSliverConstraints` — splits CONTOUR long edges of slivers (new midpoint node, split
+  constraint, Z = contour level — defined, NOT floating). Test `sliver_refine_splits_contour_long_edge`
+  proves it. + `sliverCount` (honest counter).
+- **SKEPTIC caught (key):** on the analytic seabed refine is a NO-OP (794→794, nodes 819→819). There the
+  slivers have their long edge INTERIOR (across a gap), along the contour it is short. Contour-split misses.
+  Mesh indices = CdtInput (proved by origBad=0) → no-op is genuine, not a bug. Split into two honest tests.
+- **Conclusion (detailed in 072):** TWO cases — (1) sliver with CONTOUR long edge (coarse contour, author's
+  criterion "density > edge length") → contour-split [done]; (2) sliver with INTERIOR long edge [dominates]
+  → floating-Steiner + geomorph-Z [next step].
+- **Discipline:** measurement refuted my assumption "sliver along contour" BEFORE showing — exactly the
+  skeptic-pass; instead of a false `s2<s1` now an honest `s2==s1` + a constructive positive test. 116/116.
 
-### 41. 072 шаг 3: edge-midpoint щепок ОПРОВЕРГНУТ → упёрлись в v1 «no constructed points» (2026-06-22)
-- **СКЕПТИК-ключ (тест `..._WORSENS_..._dead_end`):** вставка midpoint во ВНУТРЕННИЕ длинные рёбра щепок на
-  реальном дне даёт щепок **794→1069 (УХУДШЕНИЕ)**, вставлено 791. Новая точка в середине длинного ребра
-  ПЛОДИТ новые тонкие грани. Edge-midpoint — НЕ то место Steiner. Опровергнуто ДО постройки floating-Z.
-- **Корень (литература + конституция):** правильное место — **circumcenter** (Ruppert 1995), а не середина
-  ребра. Но circumcenter — СКОНСТРУИРОВАННАЯ точка вне грида, а CLAUDE.md запрещает constructed points /
-  snap-rounding в v1. ⇒ **удаление ВНУТРЕННИХ щепок в v1 заблокировано конституцией.**
-- **Итог 072 (честно):** детект ✓; случай 1 (контур-сплит, grid-safe, Z=уровень) ✓ — но на аналитике
-  щепки внутренние, не контурные; случай 2 (внутренние, ДОМИНИРУЮТ) ❌ в v1. Floating-Z-из-геоморфолинии
-  моот в v1 (точку некуда поставить корректно).
-- **РАЗВИЛКА автору (в 072):** (1) оставить v1 — щепки обходить в метриках (текущее, §37); (2) v2 — снять
-  «no constructed points», разрешить circumcenter-Steiner с ТОЧНЫМ построением (рацио-коорды / грид ×k, не
-  float-snap) — большое архитектурное решение; (3) densify грубых контуров (случай 1) на реальных картах —
-  проверить долю контурных щепок на 102 скачанных картах.
-- **Ценность скептика:** ДВА опровержения подряд (шаг 2 «вдоль контура» → no-op; шаг 3 «midpoint снижает»
-  → ухудшает) уберегли от постройки floating-Z машинерии на ложной премиссе. Найдено реальное v1-ограничение,
-  а не намолочены строки. Ровно как просил автор — «скептик постоянно».
+### 41. 072 step 3: edge-midpoint for slivers DISPROVED → hit v1 "no constructed points" wall (2026-06-22)
+- **SKEPTIC key (test `..._WORSENS_..._dead_end`):** inserting a midpoint into INTERIOR long edges of
+  slivers on real seabed gives **794→1069 slivers (WORSE)**, 791 inserted. A new point at the midpoint of
+  a long edge BREEDS new thin faces. Edge-midpoint is NOT the right Steiner location. Disproved BEFORE
+  building floating-Z.
+- **Root (literature + constitution):** the correct location is **circumcenter** (Ruppert 1995), not the
+  edge midpoint. But circumcenter is a CONSTRUCTED point outside the grid, and CLAUDE.md prohibits
+  constructed points / snap-rounding in v1. ⇒ **removing INTERIOR slivers in v1 is blocked by the
+  constitution.**
+- **072 result (honestly):** detection ✓; case 1 (contour-split, grid-safe, Z=level) ✓ — but on analytic
+  seabed slivers are interior, not contour; case 2 (interior, DOMINANT) ❌ in v1. Floating-Z-from-geomorpholine
+  is moot in v1 (no valid place to insert the point).
+- **FORK for the author (in 072):** (1) stay in v1 — work around slivers in metrics (current, §37); (2) v2
+  — lift "no constructed points", allow circumcenter-Steiner with EXACT construction (rational coords /
+  grid ×k, not float-snap) — a large architectural decision; (3) densify coarse contours (case 1) on real
+  charts — check the fraction of contour slivers across 102 downloaded charts.
+- **Value of the skeptic:** TWO consecutive disprooofs (step 2 "along contour" → no-op; step 3 "midpoint
+  reduces" → worsens) prevented building floating-Z machinery on a false premise. A real v1 limitation
+  found, not just lines of code churned. Exactly as the author asked — "skeptic constantly".
 
-### 42. Валидация на 102 картах (0 нарушений) + probe щепок на реальном чарте (2026-06-22)
-- **Батч-валидация продукта** (`enc_batch.sh` по скачанным реальным NOAA ENC bands 3-6): успел **66/102**
-  карт до снятия (батч сатурировал CPU, мешал probe; снял — resumable). Ключевое: **0 нарушений инвариантов**
-  (degen/nan/origBad) на ВСЕХ прогнанных — клин-рум геометрия держится на десятках разных реальных карт
-  (harbour/approach/coastal). Сильнейшее подтверждение корректности на масштабе.
-- **072 шаг 4 (probe case-1 на реальном US5CA13M):** щепок 53508/96433 (**55%!**). case-1 контур-сплит →
-  53452 (−56, +79 узлов) — на реальных ГРУБЫХ контурах СРАБАТЫВАЕТ (в отличие от no-op аналитики), но
-  −0.1%: ~99.9% щепок ВНУТРЕННИЕ → v1-заблокированы. Окончательно: v1-safe механизм реальную проблему щепок
-  не решает.
-- **Ресурсный скептик:** probe дважды затаймаутил из-за CPU-конкуренции с батчем — снял батч (валидация уже
-  доказана 66 картами), CPU освободился, probe прошёл. Распознал конфликт ресурсов, не списал на «глюк».
-- **Состояние (чекпоинт):** 071 — land-маска ✓, остаток (COALNE/DEPARE-констрейнты/стенки/DRGARE) ждёт
-  фокус-захода; 072 — детект ✓ + контур-сплит ✓ + внутренние ОПРОВЕРГНУТЫ (v1-стена, развилка автору).
-  Батч resumable до 102.
+### 42. Validation on 102 charts (0 violations) + sliver probe on real chart (2026-06-22)
+- **Batch product validation** (`enc_batch.sh` over downloaded real NOAA ENC bands 3-6): completed **66/102**
+  charts before stopping (batch saturated CPU, interfered with probe; stopped — resumable). Key finding:
+  **0 invariant violations** (degen/nan/origBad) on ALL runs — clean-room geometry holds on dozens of
+  different real charts (harbour/approach/coastal). Strongest scale confirmation of correctness.
+- **072 step 4 (probe case-1 on real US5CA13M):** slivers 53508/96433 (**55%!**). case-1 contour-split →
+  53452 (−56, +79 nodes) — on real COARSE contours it FIRES (unlike the no-op analytic), but only −0.1%:
+  ~99.9% of slivers are INTERIOR → v1-blocked. Definitively: the v1-safe mechanism does not solve the real
+  sliver problem.
+- **Resource skeptic:** probe timed out twice due to CPU contention with the batch — stopped the batch
+  (validation already proved by 66 charts), CPU freed up, probe ran through. Recognized a resource conflict,
+  did not attribute to a "bug".
+- **State (checkpoint):** 071 — land mask ✓, remainder (COALNE/DEPARE constraints/walls/DRGARE) awaits
+  a focused pass; 072 — detection ✓ + contour-split ✓ + interior DISPROVED (v1 wall, fork for author).
+  Batch resumable to 102.
 
-### 43. Параллельно: 071 DRGARE+COALNE+три-зонная маска (агент) + 072 фэн-прорыв (я) (2026-06-22)
-- **Направление автора:** «параллельно 71 и добей 72». + грид-safe идея фэна (см. ниже).
-- **072 ПРОРЫВ (идея автора, снимает v1-стену):** ФЭН щепок вокруг вершины = ФАТ-регион → есть целые точки.
-  Вставка ОДНОЙ целой точки в центр веера + перестройка Делоне снижает щепки: на дне k=3 794→420 (−47%),
-  grid-safe, БЕЗ Шевчука. Обходит lattice-emptiness (на ней провалились midpoint→ухудшал и одиночный
-  центроид). Литература (3 угла): прямого источника нет → ноу-хау автора (механизм Ruppert/Shewchuk цитируем).
-  **+ скептик-доводка:** containment-guard (точка ВНУТРИ грани веера = инвариант «не за ребро») + P1-Z
-  (садится НА поверхность, bracket-valid) → k=3 794→488 (−39%), безопасно. Остаток: реальный чарт (probe),
-  Z из истинной геоморфолинии, k, off-center для невыпуклых.
-- **071 (агент): DRGARE+COALNE+три-зонная маска.** enc_to_chart читает DRGARE (21, → как DEPARE) и COALNE
-  (186 → как WALL break-line); chart_audit — три-зонное покрытие. Реальный US5CA13M: **water 43.6% / land
-  42% / unsurveyed 14.4%** (выверено shapely ±1.3pp), инварианты degen/nan/origBad=0. Бонус (не реализовано):
-  **41 пара DEPARE с НЕстыкующимися диапазонами** = depth-step под вертикальные стенки (max 9.1 м) — это
-  следующий 071-шаг (стенки на разрывах). Кавет: DRGARE без DRVAL2 → zero-width band раздувает in-range.
-- **Параллелизм чисто:** агент (release, chart/enc/audit) + я (debug, sliver) — непересекающиеся файлы.
+### 43. Parallel: 071 DRGARE+COALNE+three-zone mask (agent) + 072 fan breakthrough (me) (2026-06-22)
+- **Author's steering:** "parallel 71 and finish 72." + grid-safe fan idea (see below).
+- **072 BREAKTHROUGH (author's idea, lifts the v1 wall):** FAN of slivers around a vertex = FAT region →
+  there are integer points. Inserting ONE integer point at the fan center + Delaunay rebuild reduces slivers:
+  on seabed k=3 794→420 (−47%), grid-safe, WITHOUT Shewchuk. Works around lattice-emptiness (where
+  midpoint→worse and a lone centroid both failed). Literature (3 angles): no direct source found →
+  author's know-how (Ruppert/Shewchuk mechanism cited). **+ skeptic refinement:** containment-guard (point
+  INSIDE a fan face = invariant "not past the edge") + P1-Z (lands ON the surface, bracket-valid) →
+  k=3 794→488 (−39%), safe. Remainder: real chart (probe), Z from the true geomorpholine, k, off-center
+  for non-convex fans.
+- **071 (agent): DRGARE+COALNE+three-zone mask.** enc_to_chart reads DRGARE (21, → as DEPARE) and COALNE
+  (186 → as WALL break-line); chart_audit — three-zone coverage. Real US5CA13M: **water 43.6% / land
+  42% / unsurveyed 14.4%** (verified against shapely ±1.3pp), invariants degen/nan/origBad=0. Bonus (not
+  implemented): **41 DEPARE pairs with MISMATCHING ranges** = depth-step for vertical walls (max 9.1 m) —
+  this is the next 071 step (walls at gaps). Caveat: DRGARE without DRVAL2 → zero-width band inflates
+  in-range.
+- **Parallel cleanly:** agent (release, chart/enc/audit) + me (debug, sliver) — non-overlapping files.
 
-### 31. Ночной аудит 100 реальных тайлов EMODnet: инварианты держатся, качество — нет (2026-06-22)
-- **Направление автора:** «скачай 100 ENC карт, прогони алгоритм, проверь аномалии по всем стадиям (TIN,
-  сглаживание, банки, тальвеги); лёгкое — фикси и коммить, спорное/развилка — спайк-задача + исследование;
-  литературу качай в доки; не задавай вопросов; всё фиксируй».
-- **Разведка (не вопрос автору, а факт):** (1) код НЕ парсит S-57 ENC — пайплайн ест гридованный DTM
-  (`.grid`), синтезирует разреженный чарт, сверяет с truth. Значит «реальный прогон» = реальные
-  батиметрические DTM-тайлы. (2) Сеть в песочнице есть. (3) EMODnet Bathymetry WCS (public) отдаёт GeoTIFF.
-- **Харнесс (коммит a398057):** `tools/fetch_tiles.py` (EMODnet WCS → метрический `.grid`),
-  `tools/audit_grid.cpp` (меш с АВТО-уровнями из диапазона глубин, БЕЗ аналит. стены; TIN/CT/банки +
-  диагностика; печать аномалий), `audit_run.sh` + `audit_summary.py` (батч + агрегат). Данные в `data/`
+### 31. Overnight audit of 100 real EMODnet tiles: invariants hold, quality does not (2026-06-22)
+- **Author's steering:** "download 100 ENC charts, run the algorithm, check anomalies at all stages (TIN,
+  smoothing, banks, thalwegs); easy — fix and commit, disputed/fork — spike task + research; download
+  literature to docs; don't ask questions; record everything."
+- **Reconnaissance (not a question, a fact):** (1) the code does NOT parse S-57 ENC — the pipeline eats a
+  gridded DTM (`.grid`), synthesizes a sparse chart, compares against truth. So "real run" = real
+  bathymetric DTM tiles. (2) Network is available in the sandbox. (3) EMODnet Bathymetry WCS (public)
+  returns GeoTIFF.
+- **Harness (commit a398057):** `tools/fetch_tiles.py` (EMODnet WCS → metric `.grid`),
+  `tools/audit_grid.cpp` (mesh with AUTO levels from depth range, WITHOUT analytic wall; TIN/CT/banks +
+  diagnostics; print anomalies), `audit_run.sh` + `audit_summary.py` (batch + aggregate). Data in `data/`
   (gitignored).
-- **Поймано и исправлено по ходу (лёгкие баги, правило автора):** (1) urlretrieve висит вечно →
-  socket-таймаут; (2) общий `/tmp/_tile.tif` + индексные имена при многих инстансах → 100 файлов, но 66
-  уникальных (гонка) → имена по ЛОКАЦИИ (race-safe) + temp per-pid → 100 уникальных. Задача 066.
-- **РЕЗУЛЬТАТ на 100 уникальных тайлах:**
-  - **Ядровые инварианты ДЕРЖАТСЯ ВЕЗДЕ (главный позитив):** вырожденных граней TIN = 0; NaN/Inf = 0;
-    originals-exact нарушений = 0 (consistency); overshoot вне диапазона truth = лишь 2 тайла. Т.е.
-    клин-рум геометрия (точные предикаты, immutable originals, bracket) ВЫЖИВАЕТ на реальном дне.
-  - **Аномалии качества (все — форки/исследование, не баги → СПАЙКИ, не слепой фикс):**
-    1. **geo ХУЖЕ наива ВЕЗДЕ** (redPct ср. −10.2%, −1.8…−82.2%, 0/100 лучше). CT-сглаживание стирает
-       деталь, которую P1 берёт из плотных контуров. → **спайк 063** (headline BRIEF §7, fidelity↔гладкость).
-    2. **над-детекция банок** (ср. 298/тайл, max 1125; абсурдные амплитуды до 546 м на 9 тайлах).
-       «Плоский треугольник = банка» несостоятелен на реальном пологом дне. → **спайк 064**.
-    3. **CT free-edge складки** на 14/100 (worst 8.88 м, угол до 155.9°) — CT заявлен C1, складок быть не
-       должно. → **спайк 065** (гипотеза: tension рвёт C1, либо slivers).
-  - Тальвеги/каналы в `geomorphDepthAt` не вшиты — отдельной диагностики не было (нечего аудировать).
-- **Вывод:** масштабный реальный прогон РАЗДЕЛИЛ два слоя истины — «корректность» (инварианты,
-  держатся идеально) и «полезность» (geo пока не бьёт наив, банки над-детектятся). Первое — фундамент,
-  доказан на 100 тайлах; второе — честно открытые развилки (063/064/065), а не замазанные числа. Ни одного
-  слепого фикса под аномалию — ровно как просил автор.
+- **Caught and fixed along the way (easy bugs, author's rule):** (1) urlretrieve hangs forever →
+  socket timeout; (2) shared `/tmp/_tile.tif` + index names with many instances → 100 files but 66
+  unique (race) → names by LOCATION (race-safe) + temp per-pid → 100 unique. Task 066.
+- **RESULT on 100 unique tiles:**
+  - **Core invariants HOLD EVERYWHERE (main positive):** degenerate TIN faces = 0; NaN/Inf = 0;
+    originals-exact violations = 0 (consistency); overshoot outside truth range = only 2 tiles. I.e.
+    clean-room geometry (exact predicates, immutable originals, bracket) SURVIVES on real seabed.
+  - **Quality anomalies (all — forks/research, not bugs → SPIKES, not blind fixes):**
+    1. **geo WORSE than naive EVERYWHERE** (redPct avg. −10.2%, −1.8…−82.2%, 0/100 better). CT smoothing
+       erases detail that P1 picks up from dense contours. → **spike 063** (headline BRIEF §7,
+       fidelity↔smoothness).
+    2. **Bank over-detection** (avg. 298/tile, max 1125; absurd amplitudes up to 546 m on 9 tiles).
+       "Flat triangle = bank" is invalid on real gently-sloped seabed. → **spike 064**.
+    3. **CT free-edge folds** on 14/100 (worst 8.88 m, angle up to 155.9°) — CT is claimed C1, there
+       should be no folds. → **spike 065** (hypothesis: tension breaks C1, or slivers).
+  - Thalwegs/channels not wired into `geomorphDepthAt` — no separate diagnostic (nothing to audit).
+- **Conclusion:** large-scale real run SPLIT two layers of truth — "correctness" (invariants, hold
+  perfectly) and "usefulness" (geo does not yet beat naive, banks over-detected). The first is the
+  foundation, proved on 100 tiles; the second — honestly open forks (063/064/065), not glossed-over
+  numbers. Zero blind fixes for any anomaly — exactly as the author asked.
 
-### 44. Лажа: наивный CDT O(n²) — всплыло на реальном чарте в интерактиве (2026-06-22)
+### 44. Blunder: naive CDT O(n²) — surfaced on a real chart in interactive mode (2026-06-22)
 
-- **Контекст.** Автор захотел ВИДЕТЬ, что я делаю: три слоя в three.js-вьювере — TIN до вставки /
-  вставленные точки / TIN после — на реальном чарте US5NY1CM (24 313 узлов). Сделал команду
-  `leadline insert-demo` + страницу `tools/viewer/insert.html`.
-- **Лажа.** Один проход (`insert-demo … 1`, два build'а CDT) в **Release** считается **55 секунд**;
-  12 проходов — минуты. Делоне на 24k узлов столько жрать не должен — автор это сразу и сказал.
-- **Корень (автор ткнул носом дважды).** `src/cdt.cpp::insertPoint` ищет «плохие» грани (точка в
-  описанном круге) **линейным сканом ВСЕХ треугольников** на каждую вставку → построение **O(n²)**,
-  а не O(n log n). `cavityBoundary` — дополнительно O(bad²). **Смежности граней при построении НЕТ** —
-  наивный Bowyer-Watson на плоском `vector<Triangle>`. Ирония: смежность у нас ЕСТЬ в `buildDcel`, но
-  строится ОТДЕЛЬНО и ПОСЛЕ триангуляции (для geomorph-обхода) — сама конструкция её не использует.
-- **Почему всплыло только сейчас.** Весь CDT до этого гонялся на маленьких фикстурах Стадии 1–2
-  (аналитическое дно, golden-кропы), где O(n²) невидимо: гейты зелёные, картинки на фикстурах — ок.
-  Первый раз CDT попал в чувствительный к времени путь (итеративная вставка, автор смотрит ВЖИВУЮ) на
-  24k РЕАЛЬНЫХ узлов — и стена. Ровно проектное правило «прошло на фикстуре ≠ работает на данных»:
-  масштаб — свойство реальных данных, фикстура его не ловит.
-- **Честно про природу.** Не «сломано» (Делоне корректен), а **недоношено** — сознательный MVP-срез
-  под «один маленький чарт» (BRIEF: не строить движок раньше нужды). Но цена среза не была помечена,
-  и она оказалась квадратичной.
-- **Фикс → задача 076.** Смежность при построении + локализация walk / jump-and-walk (методы из
-  Triangle Шевчука; Mücke–Saias–Zhu 1999) + локальная каверна Bowyer-Watson. Под гейтом «выход
-  байт-в-байт прежний + все тесты + build 24k < 2с». Это же разблокирует инкрементальный
-  `refineSliverFansIter` (072) — конец полным rebuild'ам на каждом проходе.
-- **Урок.** Второй раз подряд реальные данные + глаз автора вскрыли то, что зелёные тесты
-  на фикстурах прятали (ср. §31: инварианты держатся — качество нет; теперь: корректность держится —
-  масштаб нет). Скептик на РЕАЛЬНОМ входе ловит классы дефектов, недоступные фикстуре. Цену
-  алгоритмических срезов (сложность) надо помечать в момент среза, а не ловить на реальном прогоне.
+- **Context.** The author wanted to SEE what I am doing: three layers in the three.js viewer — TIN before
+  insertion / inserted points / TIN after — on the real chart US5NY1CM (24 313 nodes). Built the command
+  `leadline insert-demo` + page `tools/viewer/insert.html`.
+- **Blunder.** One pass (`insert-demo … 1`, two CDT builds) in **Release** takes **55 seconds**;
+  12 passes — minutes. Delaunay on 24k nodes should not cost that much — the author said so immediately.
+- **Root (author pointed it out twice).** `src/cdt.cpp::insertPoint` finds "bad" faces (point in
+  circumcircle) by **linear scan of ALL triangles** per insertion → construction is **O(n²)**,
+  not O(n log n). `cavityBoundary` — additionally O(bad²). **Face adjacency does not exist during
+  construction** — naive Bowyer-Watson on a flat `vector<Triangle>`. Irony: we DO have adjacency in
+  `buildDcel`, but it is built SEPARATELY and AFTER triangulation (for geomorph traversal) — the
+  construction itself never uses it.
+- **Why it surfaced only now.** All CDT runs up to this point were on small Stage 1-2 fixtures (analytic
+  seabed, golden crops), where O(n²) is invisible: gates green, fixture images fine. First time CDT ended
+  up in a time-sensitive path (iterative insertion, author watching LIVE) on 24k REAL nodes — and hit the
+  wall. Exactly the project rule "passed on fixture ≠ works on data": scale is a property of real data,
+  a fixture does not capture it.
+- **Honest about the nature.** Not "broken" (Delaunay is correct), but **underdone** — a deliberate MVP
+  cut for "one small chart" (BRIEF: don't build the engine before it's needed). But the cost of the cut
+  was not flagged, and it turned out to be quadratic.
+- **Fix → task 076.** Adjacency during construction + walk / jump-and-walk localization (methods from
+  Shewchuk's Triangle; Mücke–Saias–Zhu 1999) + local Bowyer-Watson cavity. Under the gate "output
+  byte-identical + all tests + build 24k < 2s". This also unblocks incremental `refineSliverFansIter`
+  (072) — end of full rebuilds on every pass.
+- **Lesson.** For the second time in a row real data + the author's eye exposed what green fixture tests
+  were hiding (cf. §31: invariants hold — quality does not; now: correctness holds — scale does not).
+  A skeptic on REAL input catches defect classes inaccessible to a fixture. The cost of algorithmic cuts
+  (complexity) must be flagged at the time of the cut, not caught at a real run.
 
-### 45. Добивание щепок (077/078/079, 5 агентов) — аналитические −98% НЕ перенеслись (2026-06-22)
+### 45. Finishing off slivers (077/078/079, 5 agents) — analytic −98% did NOT carry over (2026-06-22)
 
-- **Контекст.** Автор: «делай сразу всё и сам проверяй, я вечером посмотрю». Разбил на задачи, по
-  агенту на каждую (изолированные worktree, непересекающиеся файлы): 076 быстрый CDT, 077 единый
-  кластер-рефайнмент («Руперт advanced»: N=1=circumcenter), 078 инкрементальная вставка, 079
-  схлопывание входных игл. Все слиты в master чисто (octopus), 125 тестов зелёные.
-- **Что сработало.** 076: O(n²)→O(n log n), 16.5с→1.3с на 24k (выход идентичен по множеству). 077 на
-  АНАЛИТИКЕ: spanning 710→16 (−98%) — решил N=1 circumcenter (центроид тонкой грани бесполезен, лежит
-  на длинном ребре; circumcenter — в жирной грани через ребро, snap ≤1). 079: входные иглы 140→89
-  (малая популяция). 078: инкрементальная вставка set-identical, ~15000× дешевле rebuild — но только
+- **Context.** Author: "do everything at once and check yourself, I'll look in the evening." Split into
+  tasks, one agent per task (isolated worktrees, non-overlapping files): 076 fast CDT, 077 unified
+  cluster-refinement ("Ruppert advanced": N=1=circumcenter), 078 incremental insertion, 079
+  input-needle collapsing. All merged into master cleanly (octopus), 125 tests green.
+- **What worked.** 076: O(n²)→O(n log n), 16.5s→1.3s on 24k (output set-identical). 077 on ANALYTIC:
+  spanning 710→16 (−98%) — solved by N=1 circumcenter (centroid of a thin face is useless, lies on the
+  long edge; circumcenter — in the fat face across the edge, snap ≤1). 079: input needles 140→89 (small
+  population). 078: incremental insertion set-identical, ~15000× cheaper than rebuild — but only
   UNCONSTRAINED (constrained — follow-up).
-- **Лажа/находка на РЕАЛЬНОМ чарте (US5NY1CM, сам прогнал — не на слово агента).** Аналитические −98%
-  **НЕ перенеслись**: spanning 10528→**4168 (−60%)**, и меш **распух ×2.6** (24266→63672, +39400 точек).
-  Плато ~4168 (не к нулю). Тяжёлые diminishing returns: 1 проход −37% (→6641), проходы 2–12 добавляют
-  ~26k точек ради всего −2473 щепок — хвост почти churn.
-- **Почему аналитика соврала.** У реального чарта контуры ПЛОТНЫЕ везде → большинство spanning-щепок
-  ПРИЖАТЫ к констрейнтам → margin-guard «не подходить к фикс-ребру» (CLAUDE.md §2) отказывает во
-  вставке → большой пол. Плюс circumcenter+snap ПЕРЕ-вставляет (encroachment-split + центры), не решая
-  прижатые. Третий-четвёртый раз подряд: фикстура (710 щепок, редкие констрейнты) ≠ реальное дно
-  (10k щепок, плотные констрейнты).
-- **Скепсис к самому результату.** −60% против ~0% у фэн-центра — реальный прогресс, НО ×2.6 bloat —
-  это НОВЫЙ дефект (продукт = синтетические изобаты; +39k точек = пере-уплотнение поверхности). Вопрос
-  «добили ли щепки» — **нет**: к нулю не пришли, и цена (bloat) под вопросом. Решает глаз автора
-  (вьювер: spanning-слой 4168 + видно распухший меш). Гипотеза на проверку: для плотных реальных
-  чартов МАССОВАЯ вставка — не тот инструмент (bloat); морщины, возможно, дешевле лечить **defold-by-Z**
-  (подбор высоты, БЕЗ новых точек), а не вставкой 39k точек. Sweet spot вставки — 1–2 прохода (−37%,
-  мало bloat), не 12.
+- **Blunder/finding on REAL chart (US5NY1CM, ran myself — not on agent's word).** Analytic −98% did
+  **NOT carry over**: spanning 10528→**4168 (−60%)**, and the mesh **bloated ×2.6** (24266→63672, +39400
+  points). Plateau ~4168 (not to zero). Heavy diminishing returns: pass 1 −37% (→6641), passes 2-12 add
+  ~26k points for only −2473 slivers — the tail is nearly pure churn.
+- **Why analytic data lied.** The real chart has DENSE contours everywhere → most spanning slivers are
+  PINNED to constraints → margin-guard "do not approach a fixed edge" (CLAUDE.md §2) refuses insertion →
+  large floor. Plus circumcenter+snap OVER-inserts (encroachment-split + centers) without resolving the
+  pinned ones. Third-fourth time in a row: fixture (710 slivers, sparse constraints) ≠ real seabed
+  (10k slivers, dense constraints).
+- **Skepticism about the result itself.** −60% vs ~0% for fan-center — real progress, BUT ×2.6 bloat is
+  a NEW defect (product = synthetic isobaths; +39k points = over-densification of the surface). Question
+  "did we finish off the slivers" — **no**: not to zero, and the cost (bloat) is in question. The author's
+  eye decides (viewer: spanning layer 4168 + bloated mesh visible). Hypothesis to verify: for dense real
+  charts MASS insertion is the wrong tool (bloat); wrinkles may be cheaper to cure via **defold-by-Z**
+  (height tuning, WITHOUT new points), not by inserting 39k points. Sweet spot — 1–2 passes (−37%, little
+  bloat), not 12.
 
-### 46. Отклонения от стандартного off-center — наше мини-ноу-хау (2026-06-22)
+### 46. Deviations from standard off-center — our mini-know-how (2026-06-22)
 
-- **Контекст.** Каскад circumcenter-вставки (§45, +39k точек на плотном чарте) автор объяснил точно:
-  «вставляешь точку — образуешь новый фан из щепок». Решение — ставить точку не в дальний центр, а
-  БЛИЖЕ, на масштабе локального ребра. Лит-обзор (агент) подтвердил: это **off-center** (Üngör 2009),
-  базис — LFS/sizing (Ruppert 1995, Shewchuk 2002); Tournois 2009 прямо предупреждает «refinement
-  over-refines → interleave». Источники — в DECISIONS.
-- **Где мы ОТКЛОНЯЕМСЯ от учебника (помечаем честно, чтобы не выдать ноу-хау за стандарт и наоборот):**
-  1. **Прокси масштаба = медиана длины ребра ограничивающего контура × k (k≈1.5–2)** — в литературе
-     берут LFS / radius-edge β; «медиана контура × константа» — наша инженерная специализация
-     (принцип публичный, прокси наш).
-  2. **Целим ТОЛЬКО depth-spanning щепки**, плоские (честный invalid-flat) пропускаем — стандартный
-     рефайнмент этого деления не делает.
-  3. **Fan-кластер 1..N** («Руперт advanced»): Руперт = вырожденный случай N=1; обобщение — наше (072→077).
-  4. **Снап off-center-точки на ЦЕЛЫЙ грид (≤1 клетки, v2-relax)** + точные целые предикаты — стандарт
-     работает в double; целочисленная дисциплина — наш отдельный слой.
-- **Почему пишем это сейчас.** clean-room (CLAUDE.md §1) требует публичный источник под нетривиальный
-  метод; и надо честно отделить «что из литературы» от «что наше». Приёмка off-center на реальном
-  чарте — в работе (агент мерит углы + bloat на US5NY1CM).
+- **Context.** The author explained the circumcenter-insertion cascade (§45, +39k points on dense chart)
+  precisely: "you insert a point — you form a new fan of slivers." The solution is to place the point not
+  at the distant center but CLOSER, at the local edge scale. Literature review (agent) confirmed: this is
+  **off-center** (Üngör 2009), basis — LFS/sizing (Ruppert 1995, Shewchuk 2002); Tournois 2009 explicitly
+  warns "refinement over-refines → interleave". Sources in DECISIONS.
+- **Where we DEVIATE from the textbook (noted honestly, to not pass off know-how as standard and vice versa):**
+  1. **Scale proxy = median edge length of bounding contour × k (k≈1.5–2)** — literature uses LFS /
+     radius-edge β; "contour median × constant" is our engineering specialization (principle public,
+     proxy ours).
+  2. **We target ONLY depth-spanning slivers**, skip flat ones (honest invalid-flat) — standard refinement
+     does not make this distinction.
+  3. **Fan-cluster 1..N** ("Ruppert advanced"): Ruppert = degenerate case N=1; generalization is ours
+     (072→077).
+  4. **Snap off-center point to INTEGER grid (≤1 cell, v2-relax)** + exact integer predicates — standard
+     works in double; integer discipline is our separate layer.
+- **Why we are writing this now.** Clean-room (CLAUDE.md §1) requires a public source for any non-trivial
+  method; and we must honestly separate "what comes from literature" from "what is ours." Off-center
+  acceptance on a real chart — in progress (agent measuring angles + bloat on US5NY1CM).
 
-### 47. Косяк: тройной счёт центра фэна — раздувание было багом, а не каскадом (2026-06-22)
+### 47. Blunder: triple fan-center count — the bloat was a bug, not a cascade (2026-06-22)
 
-- **Симптом, который увидел автор (в вьювере, не в числах).** Вывел 6 слоёв точек по проходам в
-  steps.html, покрутил и сказал прямо: «точки вставляются на каждое ребро вместо одной в фэн, а
-  некоторые вообще не туда. Либо написано неправильно — либо ты не так вставляешь. И не видно
-  триангуляции кроме исходной, чтобы подтвердить догадку». Догадка оказалась верной.
-- **Баг.** `spanningSliverIncidence` записывала каждую щепку-треугольник в списки инцидентности **всех
-  трёх** её вершин (`inc[a]; inc[b]; inc[c]`). Дальше центр кластера считается per-vertex. Значит одна
-  щепка обрабатывается **трижды** — по разу с каждой вершины: в апексе фэна даёт нужный центроид, а с
-  двух других вершин, где она «одиночка», даёт ещё и off-center каждого луча. Итог на фэн из k щепок:
-  1 центроид + до k off-center'ов вместо одной точки.
-- **Почему это случилось — три причины, все методические:**
-  1. **Регрессия при рефакторинге.** В старом `refineSliverFans` спрей глушил порог `minSliverTris≥3`:
-     вершины-«одиночки» (1 инцидентная щепка) просто отсекались. В 077 порог убрали ради
-     `angularClusters` (чтобы резать фэны по угловому разрыву) — и тем самым **сняли единственную
-     защиту**, не заметив, что она несла двойную нагрузку. Убрали проверку, не поняв, зачем она была.
-  2. **Фикстуры не упражняли баг.** На разреженном аналитическом дне фэнов почти нет, щепки одиночные,
-     и тройной счёт даёт одну и ту же off-center-точку трижды → дедуп по `occ` всё схлопывает. Баг
-     виден **только** на плотной реальной карте, где есть настоящие фэны (центроид ≠ off-center, дедуп
-     не спасает). Классическое «прошло на фикстуре ≠ работает на данных» (CLAUDE.md §Самопроверка).
-  3. **Симптом списали на правильную, но НЕ ту причину.** Раздувание ×2.6 (+39k точек) объяснили
-     каскадом «вставка рождает новый фэн» (§45–46) — каскад реален, но он был **вторичен**. Перебрали
-     off-center, no-split, фильтр кончика, кап проходов — каждый давал +26..39k и плато ~3000. Никто не
-     спросил простого: *сколько точек на одну щепку мы вставляем за проход?* Считали бы — увидели бы
-     ~3–4× лишних сразу. Чинили механизм вставки, а число вставок было багом учёта.
-- **Фикс (3 строки).** Щепка принадлежит **ровно одному** владельцу — своему острому кончику
-  (`minAngleVertex` = апекс фэна): `inc[apex].push_back(t)`. Каждая щепка обрабатывается один раз;
-  фэн собирается в апексе, одиночки идут off-center'ом. Инвариант «кончик на контуре → не трогаем»
-  переехал на apex (тот же `minAngleVertex`), смысл сохранён.
-- **Эффект.** Вставленных точек **+39400 → +6810** (×5.8 меньше), раздувание ×2.6 → ×1.28; spanning
-  10528 → 3496 (было →3143 — та же чистка); точки по проходам монотонно убывают
-  2362→1776→1095→620→357→207 (раньше после 6-го расходилось). Все 136 тестов щепок зелёные.
-- **Что увело бы от косяка раньше.** (а) При удалении защитного порога — спросить «что именно он
-  защищал», а не только «что он фильтровал». (б) Метрика «точек на щепку за проход» рядом с метрикой
-  spanning — спрей вылез бы числом. (в) Визуальный гейт на РЕАЛЬНЫХ данных раньше: автор увидел баг
-  глазами за минуту там, где числа (spanning падает!) выглядели «нормально». «Если не видно — не
-  сделано» поймало то, что числа маскировали.
-- **Два правила на будущее (вынесены из этого косяка):**
-  1. **Про инварианты — удаляя проверку, назови, что она ЗАЩИЩАЕТ, а не что фильтрует.** Гард часто
-     несёт двойную нагрузку: `minSliverTris≥3` читался как «отсей малые вершины», а на деле был
-     единственной защитой от тройного счёта. Не можешь сформулировать инвариант, который держит код, —
-     значит, не понимаешь его достаточно, чтобы удалять. Доказывай избыточность измерением, а не
-     поверхностным смыслом.
-  2. **Про поиск причины — сначала меряй простейшую различающую величину, потом строй фикс.** Причина
-     «реальная, но вторичная» (каскад) с радостью забирает вину и уводит чинить не тот механизм.
-     Симптом записать как счёт/отношение и померить прямо (точек-на-щепку-за-проход), прежде чем
-     перебирать off-center/no-split/капы. Не верь фиксу механизма, пока не сдвинулось различающее число.
-  3. **Корневое — подозревай свою реализацию раньше, чем объявлять идею тупиком.** Я говорил «вставка —
-     dead end», «каскад принципиален», «оставшиеся щепки — реальный склон», т.е. обвинял ИДЕЮ (фэн-центр,
-     вставку ближе к контуру). Причина была в МОЁМ баге учёта; идея работала. Прежде чем сказать «подход
-     упёрся / не может лучше» — исчерпай гипотезу собственного бага и формулируй честно: «моя реализация
-     пока не дотягивает», а не «метод не может». Это корень: правила 1 и 2 — частные случаи этого.
+- **Symptom the author saw (in the viewer, not in numbers).** Displayed 6 point layers by pass in
+  steps.html, rotated it, and said plainly: "points are inserted on every edge instead of one per fan,
+  and some go entirely the wrong place. Either it is coded wrong — or you are inserting incorrectly. And
+  the triangulation besides the original one is not visible to confirm the guess." The guess was correct.
+- **Bug.** `spanningSliverIncidence` added each sliver triangle to the incidence lists of **all three**
+  of its vertices (`inc[a]; inc[b]; inc[c]`). The cluster center is then computed per-vertex. So one sliver
+  is processed **three times** — once from each vertex: at the fan apex it gives the correct centroid, but
+  from the two other vertices where it appears as a "singleton", it also produces an off-center for each
+  ray. Result for a fan of k slivers: 1 centroid + up to k off-centers instead of one point.
+- **Why this happened — three reasons, all methodological:**
+  1. **Refactoring regression.** The old `refineSliverFans` suppressed spray via a threshold
+     `minSliverTris≥3`: "singleton" vertices (1 incident sliver) were simply cut off. In 077 the
+     threshold was removed to enable `angularClusters` (to cut fans by angular gap) — and thereby
+     **removed the only protection**, without noticing it carried a double load. Removed the guard without
+     understanding what it protected.
+  2. **Fixtures did not exercise the bug.** On the sparse analytic seabed there are almost no fans,
+     slivers are singletons, and triple counting produces the same off-center point three times → dedup by
+     `occ` collapses everything. The bug is visible **only** on a dense real chart where real fans exist
+     (centroid ≠ off-center, dedup does not save). Classic "passed on fixture ≠ works on data"
+     (CLAUDE.md §Self-check).
+  3. **Symptom attributed to the right, but NOT the correct, cause.** The ×2.6 bloat (+39k points) was
+     explained by the cascade "insertion spawns a new fan" (§45–46) — the cascade is real, but it was
+     **secondary**. Tried off-center, no-split, tip filter, pass cap — each gave +26..39k and a plateau
+     ~3000. Nobody asked the simple question: *how many points per sliver are we inserting per pass?*
+     If counted, ~3–4× excess would have been visible immediately. We were fixing the insertion mechanism
+     while the insertion count was the accounting bug.
+- **Fix (3 lines).** A sliver belongs to **exactly one** owner — its acute tip (`minAngleVertex` = fan
+  apex): `inc[apex].push_back(t)`. Each sliver is processed once; the fan assembles at the apex, singletons
+  get off-center. The invariant "tip on a constraint → do not touch" moved to apex (same
+  `minAngleVertex`), meaning preserved.
+- **Effect.** Inserted points **+39400 → +6810** (×5.8 fewer), bloat ×2.6 → ×1.28; spanning 10528 →
+  3496 (was →3143 — same cleanup); points per pass decrease monotonically
+  2362→1776→1095→620→357→207 (before it diverged after pass 6). All 136 sliver tests green.
+- **What would have prevented the blunder earlier.** (a) When removing a protective threshold — ask "what
+  exactly it PROTECTS", not just "what it filters." (b) Metric "points per sliver per pass" alongside the
+  spanning metric — the spray would have appeared as a number. (c) Visual gate on REAL data earlier: the
+  author spotted the bug visually in a minute where numbers (spanning is falling!) looked "normal". "If it
+  cannot be seen, it is not done" caught what the numbers masked.
+- **Two rules for the future (derived from this blunder):**
+  1. **On invariants — when removing a guard, name what it PROTECTS, not what it filters.** A guard often
+     carries a double load: `minSliverTris≥3` read as "filter out small vertices", but in fact was the
+     only protection against triple counting. If you cannot formulate the invariant the code maintains —
+     you do not understand it well enough to remove it. Prove redundancy by measurement, not by surface
+     reading.
+  2. **On finding the cause — measure the simplest discriminating quantity first, then build a fix.** A
+     "real but secondary" cause (cascade) happily takes the blame and leads you to fix the wrong mechanism.
+     Record the symptom as a count/ratio and measure it directly (points-per-sliver-per-pass) before
+     sweeping through off-center/no-split/caps. Do not trust a mechanism fix until the discriminating
+     number moves.
+  3. **Root rule — suspect your own implementation before declaring an idea a dead end.** I said "insertion
+     is a dead end", "the cascade is fundamental", "remaining slivers are real slope" — i.e., I accused
+     the IDEA (fan-center, insertion closer to constraint). The cause was MY accounting bug; the idea
+     worked. Before saying "approach has hit a wall / cannot do better" — exhaust the hypothesis of your
+     own bug and state honestly: "my implementation is not there yet", not "the method cannot." This is the
+     root: rules 1 and 2 are special cases of it.
 
-### 48. Остаток щепок после apex-фикса: НЕ один класс, а три (2026-06-22)
+### 48. Sliver residual after apex-fix: NOT one class, but three (2026-06-22)
 
-- **Контекст.** После §47 (apex-владение) остаётся spanning-остаток. Прежде я списал бы его на «реальный
-  склон» — но это ровно грех из §47.3. Поэтому ПОМЕРИЛ: новый `tools/sliver_residue.cpp` классифицирует
-  каждую выжившую spanning-щепку финального меша и распределение перепада глубины по FREE-щепкам.
-- **Фикс генерализуется (вопрос D).** insert-demo по 4 разным картам: раздувание узлов **×1.28–1.52**
-  (US5NY1CM 24266→31076, US5CA13M 56862→80454, US3CA14M 66471→95905, US3AK1BA 2083→3172) — нигде нет
-  прежнего ×2.6. Spanning падает на 58–81%. Bloat побеждён не только на одной карте.
-- **Остаток — три популяции, не одна (вопрос A):**
-  | карта | остаток | PINNED (апекс на контуре) | FREE | FREE по перепаду: <0.5 / 0.5-2 / 2-5 / >5 м |
+- **Context.** After §47 (apex ownership) a spanning residual remains. Previously I would have attributed it
+  to "real slope" — but that is exactly the sin from §47.3. So I MEASURED: new `tools/sliver_residue.cpp`
+  classifies each surviving spanning sliver of the final mesh and the depth-drop distribution across FREE
+  slivers.
+- **Fix generalizes (question D).** insert-demo across 4 different charts: node bloat **×1.28–1.52**
+  (US5NY1CM 24266→31076, US5CA13M 56862→80454, US3CA14M 66471→95905, US3AK1BA 2083→3172) — nowhere
+  near the old ×2.6. Spanning drops 58–81%. Bloat defeated not just on one chart.
+- **Residual — three populations, not one (question A):**
+  | chart | residual | PINNED (apex on constraint) | FREE | FREE by drop: <0.5 / 0.5-2 / 2-5 / >5 m |
   |---|---|---|---|---|
   | US5NY1CM | 3496 | 2332 (67%) | 1164 | 515 / 492 / 149 / **8** |
   | US5CA13M | 12443 | 8022 (64%) | 4421 | 2532 / 1307 / 407 / **175** |
   | US3CA14M | 23561 | 19054 (81%) | 4507 | 449 / 728 / 603 / **2727** |
   | US3AK1BA | 354 | 147 (42%) | 207 | 0 / 0 / 2 / **205** |
-  1. **PINNED (2/3–4/5 остатка): острый кончик на контуре — мы их НЕ трогаем by design** (правило автора
-     «прижатые к контуру не трогать», иначе каскад §45). Это не провал алгоритма, а сознательный стоп.
-  2. **FREE на пологих картах (NY, CA13): в основном <2м перепада** — слабый артефакт, не «крутой склон».
-  3. **FREE на крутых картах (CA14, AK1BA): в основном >5м перепада = НАСТОЯЩИЙ крутой склон** — крутые
-     свободные щепки концентрируются там, где дно реально крутое (Аляска: 205 из 207 FREE — >5м).
-- **Вывод (честный, без overclaim).** Единого «interior+крутой» класса-бага нет — значит, мы у
-  защитимой стоп-точки, а не гоняемся за скрытым багом. НО: «PINNED безвреден» я НЕ доказал — это
-  отдельный продуктовый вопрос (искажает ли apex-pinned щепка синтетические изобаты?), и валить его на
-  benign-числа из `sliver_classify` нельзя — там ДРУГАЯ популяция («длинное ребро на контуре» ≠ «апекс на
-  контуре»), склейка была бы прыжком из §47.2. Вопрос вынесен в задачу 080.
+  1. **PINNED (2/3–4/5 of residual): acute tip on a constraint — we do NOT touch these by design** (author's
+     rule "do not touch pinned-to-constraint", otherwise cascade §45). Not an algorithm failure, a deliberate
+     stop.
+  2. **FREE on gentle charts (NY, CA13): mostly <2 m drop** — weak artifact, not "steep slope."
+  3. **FREE on steep charts (CA14, AK1BA): mostly >5 m drop = GENUINE steep slope** — steep free slivers
+     concentrate where the seabed is genuinely steep (Alaska: 205 of 207 FREE — >5 m).
+- **Conclusion (honest, no overclaim).** There is no single "interior+steep" bug class — so we are at a
+  defensible stopping point, not chasing a hidden bug. BUT: "PINNED is benign" is NOT proven — that is a
+  separate product question (does an apex-pinned sliver distort synthetic isobaths?), and dumping it on
+  benign numbers from `sliver_classify` is wrong — that is a DIFFERENT population ("long edge on constraint"
+  ≠ "apex on constraint"), conflating them would be the leap from §47.2. Question delegated to task 080.
 
-### 49. Вред PINNED-остатка: benign на крутых, слабо-вреден на гавани (2026-06-23)
+### 49. PINNED residual harm: benign on steep charts, mildly harmful on harbor (2026-06-23)
 
-- **Что мерили (задача 080, `tools/sliver_harm.cpp`).** Прогнали генератор синтетических изобат
-  (`contourLevels` на уровнях чарта) на ФИНАЛЬНОМ меше и посчитали, сколько отрезков падает в PINNED /
-  FREE(span) / не-щепки. Для PINNED разделили: уровень СТРОГО рассекает грань (потенциальный вред) vs
-  идёт по контурному ребру (benign). Замер по 4 картам.
-- **Результат:** PINNED-отрезки, строго-рассекающих / по-ребру: US3AK1BA **0**/70, US3CA14M **0**/10041,
-  US5NY1CM **232**/1017, US5CA13M **1604**/2810. Т.е. на КРУТЫХ картах строгое рассечение = 0, на
-  ГАВАНЯХ — 1–4% изобат-отрезков.
-- **Ручная проверка (то, что добивает вывод; на US3AK1BA `--dump`):** PINNED-щепки имеют глубины вида
-  `[2.70,18.20,18.20]`, `[18.20,18.20,54.80]` — две вершины на ОДНОМ контурном уровне, третья на
-  СОСЕДНЕМ. Перепад = промежуток между соседними уровнями чарта, БЕЗ промежуточного уровня внутри → ни
-  одна синтетическая изобата не рассекает (`изобата-внутри=нет`). Это тонкие треугольники, мостящие два
-  соседних контура = настоящий крутой склон / почти-стена. Ноль строго-рассекающих — реален, не баг.
-- **Вердикт (предварительный).** PINNED на крутых картах — **benign И реальный рельеф**. PINNED на гаванях
-  — небольшая доля строго рассекает (через соундинг/Steiner-вершину с промежуточной глубиной); но
-  «рассекает тонкую грань» ≠ доказанное визуальное искажение (bracket-инвариант держится). Остаётся
-  геом-чек излома изобаты в этих гранях — единственный незакрытый кусок 080.
-- **Процесс (честно).** Агент 080 инструмент написал верно (собирается, считает), но отчёт НЕ доставил
-  (оставил пустой фоновый расчёт, в DECISIONS ничего) и пропустил ручную проверку. Числа добыл и
-  ПРОВЕРИЛ руками я — ровно тот скептик-пасс из §47.2, который иначе бы остался дырой.
+- **What was measured (task 080, `tools/sliver_harm.cpp`).** Ran the synthetic isobath generator
+  (`contourLevels` at chart levels) on the FINAL mesh and counted how many segments fall in PINNED /
+  FREE(span) / non-sliver. For PINNED: split by whether a level STRICTLY crosses the face (potential harm)
+  vs runs along a constraint edge (benign). Measured across 4 charts.
+- **Result:** PINNED segments, strictly-crossing / along-edge: US3AK1BA **0**/70, US3CA14M **0**/10041,
+  US5NY1CM **232**/1017, US5CA13M **1604**/2810. I.e. on STEEP charts strict crossing = 0, on HARBORS —
+  1–4% of isobath segments.
+- **Manual check (what clinches the conclusion; US3AK1BA `--dump`):** PINNED slivers have depths like
+  `[2.70,18.20,18.20]`, `[18.20,18.20,54.80]` — two vertices on ONE constraint level, the third on the
+  NEXT. Drop = gap between neighboring chart levels, WITHOUT an intermediate level inside → no synthetic
+  isobath crosses (`isobath-inside=none`). These are thin triangles bridging two neighboring constraints =
+  genuine steep slope / near-wall. Zero strictly-crossing — real, not a bug.
+- **Verdict (preliminary).** PINNED on steep charts — **benign AND real relief**. PINNED on harbors — a
+  small fraction strictly crosses (via sounding/Steiner vertex with intermediate depth); but "crosses a thin
+  face" ≠ proven visual distortion (bracket invariant holds). Remaining: geometry check of isobath kink in
+  those faces — the only unclosed piece of 080.
+- **Process (honestly).** Agent 080 wrote the tool correctly (builds, counts), but did NOT deliver the
+  report (left an empty background calculation, nothing in DECISIONS) and skipped the manual check. I
+  retrieved the numbers and VERIFIED them by hand — exactly the skeptic pass from §47.2 that would
+  otherwise have remained a gap.
 
-### 50. Откуда гребни в каналах: канальные сёдла + прокси dispersal-area (2026-06-23)
+### 50. Ridges in channels: channel saddles + dispersal-area proxy (2026-06-23)
 
-- **Жалоба автора по гейту тальвегов:** красные гребни лезут по дну канала, где гребня быть не может.
-  Расследование по моим же правилам (§47: подозревай реализацию, мерь простейшую величину) — `tools/
-  thalweg_probe.cpp` на аналитике, повершинный дамп (elevation, отступ к оси канала, κc, доля соседей ниже).
-- **Причина (доказана, не угадана).** `traceNetwork` пускает восходящую гребневую сепаратрису от КАЖДОГО
-  седла. Меандр канала рождает сёдла-перевалы НА ДНЕ русла; их восходящие линии лезут по СТЕНКАМ канала —
-  это slope-lines, не дивергентные гребни. Дамп: спурийный гребень R7 стартует elev=−20, 19м от оси,
-  `lower=1/6` (5 из 6 соседей ВЫШЕ ⇒ вершина — локальная низина, не гребень). R3 стартует на самом дне
-  (elev=−25, κc=−0.067 конвергентно).
-- **Что НЕ сработало (и хорошо, что померил до фикса — §47.2).** Тримминг по знаку κc: у R7 вся линия
-  κc>0 (лезет по стенке со слабо-положительной кривизной 0.03–0.07). Кривизна канальную стенку от гребня
-  НЕ отличает. Подтвердило: curvature-only прунинг (что сделал агент) принципиально недостаточен.
-- **Что сработало.** Прокси dispersal/drainage-area (это и есть суть нереализованного 025) через локальную
-  поперечную выпуклость: гребневая вершина — локальный максимум поперёк (>половины соседей ниже), канальная
-  — минимум (Peucker–Douglas 1975, surface-specific points). `traceNetworkPruned` теперь триммит КОНЦЫ
-  каждой линии до участка, проходящего ДВОЙНОЙ gate: prominence И знак κc (Hooshyar 2016). Канальный хвост
-  гребня (седло-низина) отсекается, тело-крест остаётся. Срез непрерывен по рёбрам (containment держится).
-- **Верификация (числа + картинка + тесты).** До: гребни доходили до elev −20..−25, 19–20м от оси. После:
-  макс. глубина по всем 6 гребням 14.1м (дно канала ~20–26м), мин. отступ к оси 67м — **ноль линий в
-  русле**. `gates/thalweg_analytic.png` это показывает; верхний красный сел на банку (верно). 139/139 тестов,
-  канал на оси 0.08м держится. **Остаток честно:** на сером фланге остаются slope-lines (elev 13–14м) —
-  их доберёт полноценный 025 (drainage-area), prominence-прокси их не ловит. Инкремент, не финал 028.
+- **Author's complaint on the thalweg gate:** red ridges creep along channel floors where no ridge can
+  exist. Investigation by my own rules (§47: suspect implementation, measure simplest quantity) —
+  `tools/thalweg_probe.cpp` on analytic seabed, per-vertex dump (elevation, offset to channel axis, κc,
+  fraction of lower neighbors).
+- **Cause (proven, not guessed).** `traceNetwork` launches an ascending ridge separatrix from EVERY saddle.
+  A meandering channel produces pass-saddles ON THE CHANNEL FLOOR; their ascending lines climb the channel
+  WALLS — these are slope-lines, not divergent ridges. Dump: spurious ridge R7 starts elev=−20, 19 m from
+  axis, `lower=1/6` (5 of 6 neighbors HIGHER ⇒ vertex is a local low, not a ridge). R3 starts at the very
+  bottom (elev=−25, κc=−0.067 convergent).
+- **What did NOT work (and it is good that it was measured before fixing — §47.2).** Trimming by sign of
+  κc: R7's entire line has κc>0 (climbs the wall with weakly positive curvature 0.03–0.07). Curvature does
+  NOT distinguish a channel wall from a ridge. Confirmed: curvature-only pruning (what the agent did) is
+  fundamentally insufficient.
+- **What worked.** Dispersal/drainage-area proxy (this is the essence of the unimplemented 025) via local
+  transverse convexity: a ridge vertex is a local transverse maximum (>half of neighbors lower), a channel
+  vertex is a minimum (Peucker–Douglas 1975, surface-specific points). `traceNetworkPruned` now trims the
+  ENDS of each line to the segment passing a DUAL gate: prominence AND sign of κc (Hooshyar 2016). The
+  channel tail of the ridge (saddle-low) is cut off, the body-crossing remains. The cut is continuous along
+  edges (containment holds).
+- **Verification (numbers + image + tests).** Before: ridges reached elev −20..−25, 19–20 m from axis.
+  After: max depth across all 6 ridges 14.1 m (channel floor ~20–26 m), min offset to axis 67 m — **zero
+  lines in the channel.** `gates/thalweg_analytic.png` shows this; the upper red one landed on a bank
+  (correct). 139/139 tests, channel on axis 0.08 m holds. **Residual honestly:** on the grey flank,
+  slope-lines remain (elev 13–14 m) — the full 025 (drainage-area) will catch them; prominence proxy does
+  not. Increment, not the final 028.
 
-### 51. 026 направление стока + 027 накопление: ядро верно, но flat-routing рвёт тальвег (2026-06-23)
+### 51. 026 flow direction + 027 accumulation: core correct, but flat-routing breaks thalweg (2026-06-23)
 
-- **026 (направление стока) — сделано и проверено числами.** `flow_direction.{h,cpp}`: per-face антиградиент
-  глубины (переиспользует faceSlope/024) + downstreamEdge (сторона выхода — точный orient2d). На аналитике:
-  базовый склон dirY=1.00/dirX=0.00, левый фланг канала dirX=+0.84 / правый −0.92 — сток сходится в русло.
-  4 инвариант-теста (consistency, переход-цепочка, точность предиката на собранном руками тонком
-  треугольнике, детерминизм). Гейт `gates/flow_dir_analytic.png`. Стена=барьер (DECISIONS).
-- **027 (накопление + порог русла) — ядро корректно, но DoD «накопление по тальвегу» НЕ достигнут.**
-  `flow_accum.{h,cpp}` (Kahn-топопорядок, single-flow P=1, Tarboton-Baker 2008) + `channel_init.{h,cpp}`
-  (slope-area Montgomery-Dietrich). Инварианты проходят: conservation Σустья=ΣΔ точно, монотонность вниз
-  по течению, детерминизм, концентрация в чаше-депрессии (max A 9× среднего). Но гейт на аналитике
-  РЕФУТИРОВАЛ визуальный DoD (проверял числами, не картинкой — §47):
-  1. **Региональный наклон доминирует.** Канал (9м) мельче базового наклона (0.018·1000=18м), вода листом
-     уходит ОФФШОР (+y): logA 8.44 при y<100 → 10.17 при y>900. Высокое накопление в медиане 417м от оси,
-     не у русла. На таком дне канал не перехватывает региональный сток — это корректная гидрология, не баг.
-  2. **Плоский пол русла → sink на оси.** 118 sink (3%), медиана 35м от оси, 61% в пределах 60м: low-
-     gradient тальвег зацикливает single-flow → sink, накопление через него не проходит. Это flat-routing,
-     который спека 026/027 ЯВНО отложила в под-задачу (spilling saddles, без растрового filling).
-- **Честный итог.** Алгебра накопления верна (инварианты), но чтобы накопление ТРАССИРОВАЛО тальвег, нужны
-  (а) flat-resolution на плоском полу русла и (б) дно, где канал реально перехватывает сток (или
-  убрать/уменьшить региональный наклон). Любопытно: sink-грани сами трассируют пол русла (61% на оси) —
-  побочный индикатор тальвега. Интеграция dispersal-area в 028 (чистка фланговых slope-lines гребней)
-  ждёт именно flat-resolution. 026 закрыто; 027 — протестированный фундамент с задокументированным
-  ограничением, не «готово».
+- **026 (flow direction) — done and verified with numbers.** `flow_direction.{h,cpp}`: per-face depth
+  anti-gradient (reuses faceSlope/024) + downstreamEdge (exit side — exact orient2d). On analytic seabed:
+  base slope dirY=1.00/dirX=0.00, left channel flank dirX=+0.84 / right −0.92 — flow converges into
+  channel. 4 invariant tests (consistency, transition chain, predicate accuracy on a manually assembled thin
+  triangle, determinism). Gate `gates/flow_dir_analytic.png`. Wall = barrier (DECISIONS).
+- **027 (accumulation + channel threshold) — core correct, but DoD "accumulation traces thalweg" NOT
+  achieved.** `flow_accum.{h,cpp}` (Kahn topological order, single-flow P=1, Tarboton-Baker 2008) +
+  `channel_init.{h,cpp}` (slope-area Montgomery-Dietrich). Invariants pass: conservation Σoutlet=ΣΔ
+  exactly, monotonicity downstream, determinism, concentration in depression bowl (max A 9× average). But
+  the gate on the analytic seabed REFUTED the visual DoD (checked numbers, not image — §47):
+  1. **Regional slope dominates.** Channel (9 m) shallower than base slope (0.018·1000=18 m), water flows
+     offshore as a sheet (+y): logA 8.44 at y<100 → 10.17 at y>900. High accumulation at median 417 m from
+     axis, not at the channel. On this seabed the channel does not intercept regional runoff — correct
+     hydrology, not a bug.
+  2. **Flat channel floor → sink on axis.** 118 sinks (3%), median 35 m from axis, 61% within 60 m:
+     low-gradient thalweg cycles single-flow → sink, accumulation does not pass through. This is
+     flat-routing, which the 026/027 spec EXPLICITLY deferred to a sub-task (spilling saddles, no raster
+     filling).
+- **Honest conclusion.** Accumulation algebra is correct (invariants), but for accumulation to TRACE the
+  thalweg we need (a) flat-resolution on the flat channel floor and (b) a seabed where the channel actually
+  intercepts runoff (or remove/reduce the regional slope). Interestingly: sink faces themselves trace the
+  channel floor (61% on axis) — a side indicator of the thalweg. Integrating dispersal-area into 028
+  (cleaning flank slope-lines of ridges) waits precisely for flat-resolution. 026 closed; 027 — a tested
+  foundation with a documented limitation, not "done."
 
-### 52. Priority-Flood починил накопление: тальвег ОТСЛЕЖИВАЕТСЯ (2026-06-23)
+### 52. Priority-Flood fixed accumulation: thalweg TRACED (2026-06-23)
 
-- **Автор: «делай по-нормальному, не халтура, поищи методы в инете».** Поискал (WebSearch): Barnes-Lehman-
-  Mulla 2014 (Priority-Flood — оптимальный depression-routing), Lindsay 2016 / Soille 2004 (breach/carve, НЕ
-  filling), Zhang 2018 (flow по TIN с flats/pits), badlands-метод (тальвег = значимая кривизна, соединённая
-  дренажём). Вывод литературы: правильный robust-роутинг — Priority-Flood с breach-семантикой.
-- **Реализация (`flow_accum.cpp`, переписан buildFlowGraph).** Priority-Flood: затопляем грани от границы
-  домена внутрь по min-PQ spill-elevation, каждая грань дренирует туда, ОТКУДА затоплена ⇒ гарантировано
-  стекает к границе, пит дренирует через седло. Глубины НЕ трогаем (никакого filling — только направления;
-  досье запрещает filling для батиметрии). Детерминизм — PQ/ready-ties по face-index.
-- **Результат (измерено):** sink **957/118 → 25** (только реальные депрессии-чаши, помечены breach-pit).
-  Накопление **ОТСЛЕЖИВАЕТ ТАЛЬВЕГ**: top-5% A в медиане **20 м от оси канала** (broken было 417), 96% в
-  пределах 60 м. Гейт `gates/flow_accum_analytic.png`: жёлтая линия высокого log(A) идёт непрерывно по дну
-  русла. Conservation Σустья=ΣΔ точно, 149/149 тестов.
-- **Урок §47.3 подтверждён на себе ещё раз.** Прежде (§51) я заключил «накопление уходит оффшор, канал не
-  отслеживается, нужен детрендинг» — но это были числа из СЛОМАННОЙ single-flow реализации (спурийные питы
-  рвали поток до того, как он дойдёт до оси). Чинить надо было РЕАЛИЗАЦИЮ (правильный роутинг), а не объявлять
-  цель недостижимой и городить детрендинг. Канал — глобально-связная долина; правильный роутинг funnel'ит
-  сток в неё и вдоль неё. 081 закрыт Priority-Flood'ом (детрендинг (г) не понадобился).
+- **Author: "do it properly, no half-measures, look up methods online."** Searched (WebSearch):
+  Barnes-Lehman-Mulla 2014 (Priority-Flood — optimal depression routing), Lindsay 2016 / Soille 2004
+  (breach/carve, NOT filling), Zhang 2018 (flow over TIN with flats/pits), badlands method (thalweg =
+  significant curvature connected by drainage). Literature conclusion: correct robust routing = Priority-Flood
+  with breach semantics.
+- **Implementation (`flow_accum.cpp`, rewrote buildFlowGraph).** Priority-Flood: flood faces from domain
+  boundary inward by min-PQ spill-elevation, each face drains toward WHERE it was flooded from ⇒ guaranteed
+  to drain to boundary, pit drains via saddle. Depths NOT modified (no filling — directions only; the spec
+  prohibits filling for bathymetry). Determinism — PQ/ready-ties by face-index.
+- **Result (measured):** sinks **957/118 → 25** (only real depression bowls, marked breach-pit).
+  Accumulation **TRACES THE THALWEG**: top-5% A at median **20 m from channel axis** (broken was 417), 96%
+  within 60 m. Gate `gates/flow_accum_analytic.png`: yellow high-log(A) line runs continuously along channel
+  floor. Conservation Σoutlet=ΣΔ exactly, 149/149 tests.
+- **Lesson §47.3 confirmed on myself again.** Previously (§51) I concluded "accumulation goes offshore,
+  channel not traced, need detrending" — but those were numbers from a BROKEN single-flow implementation
+  (spurious pits broke the flow before it reached the axis). Fix the IMPLEMENTATION (correct routing) was
+  the answer, not declaring the goal unachievable and building detrending. The channel is a globally
+  connected valley; correct routing funnels runoff into it and along it. 081 closed by Priority-Flood
+  (detrending option (d) not needed).
 
-### 53. Significance Moretti-Orlandini подключён: prominence-«прокси» бьёт реальную dispersal-area (2026-06-23)
+### 53. Moretti-Orlandini significance connected: prominence proxy beats real dispersal-area (2026-06-23)
 
-- Подключил реальную drainage/dispersal-area (027 Priority-Flood) в 028 как significance Moretti-Orlandini:
-  `vertexAccum` (per-vertex = макс по инцидентным граням; dispersal = накопление на ИНВЕРТИРОВАННОЙ глубине)
-  + `pruneBySignificance` (канал держим по drainage, гребень по dispersal ≥ порога). API протестирован.
-- **Измерил на аналитике (не угадал) — и нашёл неожиданное:** dispersal-area significance СЛАБО разделяет
-  спурийные канально-стеночные гребни от настоящих. Приканальные (axisMin 19-23м) имеют sig до 5.8e10, а
-  настоящая дальняя банка (axisMin 205м) — ниже, 3.3e10. Среди уже-prominence-триммленных 9 линий все sig
-  > 2e10 ⇒ significance-прунинг ИЗБЫТОЧЕН: prominence (локальная поперечная выпуклость) уже убрал низко-
-  значимые линии, и делает это ЧИЩЕ.
-- **Вывод (честный):** prominence-«прокси» (Peucker-Douglas, локальный) эмпирически БЬЁТ «настоящую»
-  dispersal-area (Moretti-Orlandini, полу-глобальную) для отсева канально-стеночных гребней на этом дне —
-  потому что dispersal на инвертированной поверхности подмешивает сигнал стенок канала. Правильная роль
-  накопления здесь — **confidence-мера** (drainage→тальвег, dispersal→гребень) и резерв для реальных карт,
-  где prominence может быть менее чистым, а НЕ первичный прунер. Гейт оставлен на prominence (он чище).
-  Это перекликается с §50: и кривизна, и dispersal по-отдельности слабее локальной prominence.
+- Connected real drainage/dispersal-area (027 Priority-Flood) into 028 as Moretti-Orlandini significance:
+  `vertexAccum` (per-vertex = max over incident faces; dispersal = accumulation on INVERTED depth)
+  + `pruneBySignificance` (keep channel by drainage, ridge by dispersal ≥ threshold). API tested.
+- **Measured on analytic seabed (not guessed) — and found something unexpected:** dispersal-area significance
+  WEAKLY separates spurious channel-wall ridges from genuine ones. Near-channel ones (axisMin 19–23 m) have
+  sig up to 5.8e10, while the genuine distant bank (axisMin 205 m) scores lower, 3.3e10. Among the
+  already-prominence-trimmed 9 lines all sig > 2e10 ⇒ significance pruning is REDUNDANT: prominence (local
+  transverse convexity) has already removed low-significance lines, and does so more cleanly.
+- **Conclusion (honest):** prominence proxy (Peucker-Douglas, local) empirically BEATS "real"
+  dispersal-area (Moretti-Orlandini, semi-global) for filtering channel-wall ridges on this seabed —
+  because dispersal on the inverted surface mixes in the channel-wall signal. The correct role of
+  accumulation here is as a **confidence measure** (drainage→thalweg, dispersal→ridge) and a reserve for
+  real charts where prominence may be less clean — NOT as the primary pruner. Gate left on prominence (it
+  is cleaner). This echoes §50: both curvature and dispersal separately are weaker than local prominence.
 
-### 54. Разворот метода тальвегов: контур-скелет вместо flow-accumulation (2026-06-23)
+### 54. Thalweg method reversal: contour skeleton instead of flow-accumulation (2026-06-23)
 
-- **Автор: «прочитай литературу про тальвеги, мне кажется ты неправ, найди сам».** Прочитал (WebSearch,
-  разные традиции). Он прав, я был неправ — дважды.
-- **Ошибка 1 (метод).** Я строил тальвеги как гидрологию по DEM: flow-accumulation (Priority-Flood 026/027/
-  081), plan-curvature (028). Это традиция ПЛОТНЫХ РАСТРОВ. Для КОНТУРНОГО входа родной метод — **скелет /
-  медиальная ось Вороного контуров** (Thibault-Gold 2000, Gold-Dakowicz 2002): тальвег = медиальная линия
-  промежутка между контурами, высота из constant-slope, БЕЗ соундингов и БЕЗ градиента. Скелет «разделяет
-  точки одного контура» — то есть живёт ровно в плоских карманах (041/040), которые мой подход и вставка
-  вершин (040) не берут. Литература прямо называет провал curvature-подхода на разреженных/плоских данных —
-  это дословно §50/§51 (спурийные питы, ридж-в-русле, flat-routing). **Агент 040 НЕЗАВИСИМО подтвердил**:
-  центроид-вставка в плоский карман не разбивает его (барицентрика равных глубин = та же глубина).
-- **Ошибка 2 (положение+глубина при соундингах).** Тальвег ≠ осевая линия: он прижат к ГЛУБОКОМУ берегу
-  (асимметрия излучины; point bar — мель — внутри). Соундинг в «полукоридоре» ломает симметрию скелета:
-  глубже → тальвег туда и ныряет к нему (глубина НИЖЕ объемлющих контуров — bracket для измеренных deep НЕ
-  держит); мельче → point bar, тальвег на другой стороне. Тальвег = sounding-anchored (deep-bias), скелет —
-  приор. Зеркало shoal-bias (042). Мой bracket-инвариант тут двояко неверен.
-- **Вывод.** Flow-accumulation — не тот инструмент для контурного продукта (хотя сам по себе корректен).
-  Первичный метод тальвега = контур-скелет + sounding-anchor. Оформлено задачей 083. Цитаты — DECISIONS.
-  Цена урока: половину «геоморфного ядра» я строил не от того конца — но честно, с гейтами, и теперь видно.
+- **Author: "read the literature on thalwegs, I think you are wrong, find it yourself."** Read it
+  (WebSearch, different traditions). He is right, I was wrong — twice.
+- **Error 1 (method).** I was building thalwegs as hydrology over a DEM: flow-accumulation (Priority-Flood
+  026/027/081), plan-curvature (028). That is the DENSE RASTER tradition. For CONTOUR input the native
+  method is the **skeleton / medial axis of a Voronoi of contours** (Thibault-Gold 2000, Gold-Dakowicz
+  2002): thalweg = medial line of the gap between contours, height from constant-slope, WITHOUT soundings
+  and WITHOUT gradient. The skeleton "separates points of one contour" — i.e. it lives exactly in the flat
+  pockets (041/040) that my approach and vertex insertion (040) do not handle. The literature explicitly
+  names the failure of the curvature approach on sparse/flat data — that is verbatim §50/§51 (spurious
+  pits, ridge-in-channel, flat-routing). **Agent 040 INDEPENDENTLY confirmed:** centroid insertion into a
+  flat pocket does not subdivide it (barycentric average of equal depths = same depth).
+- **Error 2 (position + depth with soundings).** Thalweg ≠ axial line: it is pulled toward the DEEP bank
+  (meander asymmetry; point bar — shoal — on the inside). A sounding in the "half-corridor" breaks the
+  skeleton symmetry: deeper → thalweg dips toward it (depth BELOW enclosing contours — bracket for measured
+  deep does NOT hold); shallower → point bar, thalweg on the other side. Thalweg = sounding-anchored
+  (deep-bias), skeleton is the prior. Mirror of shoal-bias (042). My bracket invariant is doubly wrong here.
+- **Conclusion.** Flow-accumulation is not the right tool for a contour product (correct in itself though).
+  Primary thalweg method = contour skeleton + sounding-anchor. Formalized as task 083. Citations in
+  DECISIONS. Cost of the lesson: I was building half of the "geomorph core" from the wrong end — but
+  honestly, with gates, and now it is visible.
 
-### 55. Приключения с тальвегами — ретроспектива (2026-06-23)
+### 55. Thalweg adventures — retrospective (2026-06-23)
 
-Честная история, как я строил «ядро интереса проекта» не от того конца.
-- **Начало:** взял тальвег как ГИДРОЛОГИЮ по DEM. flow-direction (026), flow-accumulation (027) —
-  per-face антиградиент, накопление стока, плановая кривизна. Традиция плотных растров (Tarboton, Hooshyar).
-- **§50 ридж-в-русле:** гребни лезли по дну канала. Расследование (thalweg_probe) — восходящие сепаратрисы
-  канальных сёдел. Починил prominence + знак кривизны. Не зубчато — гейт показал.
-- **§51 накопление сломалось:** single-flow давал 957 sink (циклы на плоском полу русла), накопление не
-  трассировало тальвег (top-A в 417м от оси). Я СПИСАЛ на «регион доминирует, нужен детрендинг» — но это
-  были числа из СЛОМАННОЙ реализации (§47.3 урок, второй раз на те же грабли).
-- **§52 Priority-Flood:** по подсказке автора «делай по-нормальному, поищи методы» — Barnes-Lehman-Mulla
-  2014 + breach. sink 957→25, накопление пошло по оси канала (20м). Починил РЕАЛИЗАЦИЮ, а не объявил цель
-  недостижимой.
-- **§53 significance:** подключил dispersal-area (Moretti-Orlandini) — оказалась ИЗБЫТОЧНА, prominence-прокси
-  её бьёт. Честный негатив.
-- **028b гладкая трассировка** (Orlandini-Moretti), −49% зубчатости.
-- **§54 РАЗВОРОТ:** автор — «прочитай литературу, мне кажется ты неправ, найди сам». Нашёл: для КОНТУРНОГО
-  входа тальвег строится по **скелету/медиальной оси Вороного** (Thibault-Gold), НЕ по потоку. Скелет живёт
-  в плоских карманах, высота из constant-slope, без соундингов. Агент 040 НЕЗАВИСИМО подтвердил (центроид
-  карман не берёт). Литература прямо называет провал curvature-подхода на разреженных/плоских данных — это
-  дословно §50/§51.
-- **Соундинги:** тальвег ≠ осевая линия, прижат к ГЛУБОКОМУ берегу (асимметрия); соундинг ломает симметрию,
-  тальвег ныряет к глубочайшему (deep-bias = зеркало shoal-bias 042), глубина может быть НИЖЕ контуров.
-- **Итог.** Я построил flow-accumulation (026/027/081, Priority-Flood) — корректно, но НЕ тот инструмент для
-  контурного продукта. Половину геоморф-ядра от не того конца. Но честно, с гейтами и тестами — и поэтому
-  разворот виден и дёшев (Делоне у нас есть → медиальная ось почти бесплатна). Урок: при «не работает»
-  сначала проверь, не строишь ли ты вообще в чужой традиции (растр vs контур). Метод-правка → задача 083.
+Honest account of how I built the "core of project interest" from the wrong end.
+- **Start:** took thalweg as HYDROLOGY over a DEM. flow-direction (026), flow-accumulation (027) —
+  per-face anti-gradient, runoff accumulation, plan curvature. Dense raster tradition (Tarboton, Hooshyar).
+- **§50 ridge-in-channel:** ridges were climbing the channel floor. Investigation (thalweg_probe) — ascending
+  separatrices of channel saddles. Fixed by prominence + curvature sign. Not jagged — gate showed it.
+- **§51 accumulation broke:** single-flow produced 957 sinks (cycles on flat channel floor), accumulation
+  did not trace thalweg (top-A at 417 m from axis). I BLAMED "region dominates, need detrending" — but
+  those were numbers from a BROKEN implementation (§47.3 lesson, same mistake again).
+- **§52 Priority-Flood:** following author's hint "do it properly, look up methods" — Barnes-Lehman-Mulla
+  2014 + breach. sinks 957→25, accumulation followed channel axis (20 m). Fixed the IMPLEMENTATION, did not
+  declare the goal unachievable.
+- **§53 significance:** connected dispersal-area (Moretti-Orlandini) — turned out REDUNDANT, prominence proxy
+  beats it. Honest negative.
+- **028b smooth tracing** (Orlandini-Moretti), −49% jaggedness.
+- **§54 REVERSAL:** author — "read the literature, I think you're wrong, find it yourself." Found: for
+  CONTOUR input thalweg is built from the **skeleton / Voronoi medial axis** (Thibault-Gold), NOT from flow.
+  Skeleton lives in flat pockets, height from constant-slope, no soundings. Agent 040 INDEPENDENTLY confirmed
+  (centroid does not subdivide the pocket). Literature explicitly names the failure of the curvature approach
+  on sparse/flat data — that is verbatim §50/§51.
+- **Soundings:** thalweg ≠ axial line, pulled to DEEP bank (meander asymmetry); sounding breaks skeleton
+  symmetry, thalweg dives to the deepest (deep-bias = mirror of shoal-bias 042), depth may be BELOW
+  contours.
+- **Conclusion.** I built flow-accumulation (026/027/081, Priority-Flood) — correctly, but NOT the right
+  tool for a contour product. Half of the geomorph core from the wrong end. But honestly, with gates and
+  tests — so the reversal is visible and cheap (we have Delaunay → medial axis is nearly free). Lesson: when
+  "it doesn't work", first check whether you are building in the wrong tradition entirely (raster vs
+  contour). Method correction → task 083.
 
-### 56. Идея автора при просмотре результата: ориентация диагоналей (DDT) (2026-06-23)
+### 56. Author's idea while viewing the result: diagonal orientation (DDT) (2026-06-23)
 
-- **Автор, глядя на МОИ генерации:** на дне канала некоторые квады триангулированы так, что диагональ
-  ПЕРЕСЕКАЕТ линию канала, а надо бы ВДОЛЬ; то же на склонах — где-то диагональ хорошо бы развернуть. Его
-  тезис: это НЕ часть Делоне, а отдельный шаг (до апскейла / до или после тальвегов / и то и то), и
-  ориентировать диагонали надо так, чтобы НОРМАЛИ треугольников были ближе к ГРАДИЕНТУ (в вершинах, возможно
-  на контурах).
-- **Это в точку — целое поле: Data-Dependent Triangulation (Dyn-Levin-Rippa 1990).** Диагональ выбирается по
-  ДАННЫМ, не по пустому кругу. Критерий **ABN (Angle Between Normals)**: cost(e)=cos(α), α — угол между
-  нормалями двух интерполяционных плоскостей; минимизация → диагональ вдоль фичи, поверхность глаже. «Длинные
-  тонкие треугольники, которых Делоне избегает, иногда НУЖНЫ» (вдоль русла/склона). Делоне слеп к данным —
-  отсюда диагонали поперёк канала.
-- Связь: 041 (Ware flat-swap) — частный случай DDT; DDT уже в DECISIONS (055). Оформлено задачей 084.
-  Идея родилась у автора при просмотре результата — зафиксировано как его вклад.
+- **Author, looking at MY generations:** on the channel floor some quads are triangulated so the diagonal
+  CROSSES the channel line, when it should go ALONG it; same on slopes — in some places it would be good to
+  flip the diagonal. His thesis: this is NOT part of Delaunay, it is a separate step (before upscale / before
+  or after thalwegs / both), and diagonals should be oriented so triangle NORMALS are closer to the GRADIENT
+  (at vertices, possibly on contours).
+- **This is exactly right — a whole field: Data-Dependent Triangulation (Dyn-Levin-Rippa 1990).** The
+  diagonal is chosen by the DATA, not by empty circle. Criterion **ABN (Angle Between Normals)**:
+  cost(e)=cos(α), α = angle between normals of two interpolation planes; minimization → diagonal along
+  feature, surface smoother. "Long thin triangles that Delaunay avoids are sometimes NEEDED" (along
+  channel/slope). Delaunay is blind to data — hence diagonals across the channel.
+- Connection: 041 (Ware flat-swap) — a special case of DDT; DDT already in DECISIONS (055). Formalized as
+  task 084. Idea originated from the author while viewing the result — recorded as his contribution.
 
-### 57. DDT-реализация: ABN-swap, вау на гавани Нью-Йорка и честный sliver-долг (2026-06-23, 084 wip)
+### 57. DDT implementation: ABN-swap, wow on NY harbor, honest sliver debt (2026-06-23, 084 wip)
 
-- **Корректность, которую чуть не проворонил (ВАУ-урок):** наивный критерий «флипни, если упал ABN самой
-  диагонали» (как 041 для плоскостности) НЕ годится — ABN-функционал **не сепарабелен**: swap меняет ФОРМУ
-  обеих граней, а значит и ABN их остальных рёбер. Автор подтвердил при просмотре: «нужно смотреть СОВОКУПНУЮ
-  ошибку из-за свопа». Критерий flip считает полный локальный Δ по диагонали + 4 внешним рёбрам квада →
-  функционал строго монотонно падает за flip → пасс сходится (инвариант-тест + idempotent-тест держат это).
-- **ВАУ на реальной карте — гавань Нью-Йорка (NOAA ENC US5NY1CM, 48 570 граней):** 14 276 диагоналей
-  развёрнуто (~29% внутренних рёбер!), суммарный ABN 9.65→7.37 (−23.6%). На гейте видно: вдоль драгированного
-  судоходного канала Делоне ставил диагонали поперёк (красные), DDT развернул их ВДОЛЬ русла (зелёные).
-  Аналитическое дно (канал+банка+склон): 69 флипов, ABN −18.1%, диагонали легли вдоль канала и вдоль кромки
-  склона. Гейты: gates/084_ddt_real_ny.png, gates/084_ddt_analytic.png.
-- **ЧЕСТНЫЙ НЕГАТИВ (ровно предупреждение литературы «чистый DDT плодит slivers»):** на гавани Нью-Йорка
-  щепки РАСТУТ — при мин-угле <10°: 16 294→19 448 (+19%), depth-spanning 10 549→13 317 (+26%). Пасс
-  улучшает гладкость стыка ценой косых тонких граней. Это нарушает DoD задачи («после пасса мин-угол не падает
-  ниже порога»). Вывод: sub-commit A (чистый ABN) даёт выравнивание, но БЕЗ HODT-/direction-aware guard'а
-  (§«Политика щепок» 084, sub-commit B) гейт НЕ пройден. Не объявляю готовым — щепко-guard обязателен.
-- **РЕЗОЛЮЦИЯ — два указания автора («не разворачивать тупо всегда, а на СУЩЕСТВЕННОЕ улучшение геоморфологии»
-  + «плюс гард»):**
-  - **БАГ единиц (нашёл при калибровке порога — ВАУ-ловушка):** нормали считались с XY в грид-юнитах, а Z в
-    МЕТРАХ → нормали почти вертикальны, ABN мизерный (аналитика 1e-6) И scale-зависимый (не переносится между
-    картами). Фикс: z·unitsPerMeter приводит Z к юнитам XY. Стало физично: аналитика ABN=1.39, гавань=130.7.
-    Урок: смешение единиц в геометрии маскируется «работающими» числами — поймал только сверкой масштабов карт.
-  - **GUARD (direction-aware мин-угол) ПОЛНОСТЬЮ снял sliver-долг:** даже при minGain=0 (4477 флипов на гавани)
-    щепки <10° 16 294→16 294 (**+0**, было +3154). Тонкая грань ВДОЛЬ фичи разрешена, косая под-floor — нет.
-    Следствие: щепки больше НЕ ограничитель → minGain стал свободной ручкой «насколько агрессивно выравнивать».
-  - **Порог значимости minGain (тяжёлый хвост):** на гавани minGain=0.005 → 138 флипов дают 79% выигрыша ABN;
-    остальные 4339 — лишь 0.7%. Горстка флипов ВДОЛЬ фич существенна, тысячи по плоскому — шум. Дефолт 0.01:
-    гавань 77 флипов у крутого склона/кромки канала (видно на гейте), аналитика 3. Это и есть «существенное
-    улучшение», а не тупой разворот. Гейты пере-рендерены; 9 инвариант-тестов (вкл. guard) зелёные, 213/0.
-  - **(B) Направленный член (по выбору автора) — реализован, эффект СКРОМНЫЙ (как предсказывала задача §B).**
-    score = ABN + alignWeight·coherence·(1−alignment(диагональ, perp-градиента)); направление-фичи = минорный
-    собств. вектор структур-тензора (anisotropy.h, theta+90°). Скептик-проверка ЗНАКА (легко перепутать
-    along/across): на грани max-coherence theta=−0.7° (градиент по X) → theta+90=89.3° = вдоль изобаты ✓.
-    Количественно: coherence-взвеш. среднее align диагоналей с along-осью before=0.3088 → w=0 (0.3090, чистый
-    ABN почти не тянет к структур-тензору) → w=0.02 (0.3124) → w=0.05 (0.3138). ВАЖНО: 0.31 < 0.5 → Делоне-
-    диагонали в среднем СМЕЩЕНЫ ПОПЕРЁК фичи (вдоль градиента) — ровно жалоба автора из §56, теперь ИЗМЕРЕНА.
-    Guard держит щепки +0 при ЛЮБОМ весе (гавань: w 0→0.1, флипов 77→2324, щепки везде +0). w>0.05 — направление
-    побеждает ABN (выигрыш ABN падает). Вывод: ABN даёт основное выравнивание; явный член добавляет умеренно,
-    ценой числа флипов. Дефолт alignWeight=0 — на ревью автора (warmer/colder по гейту _dir).
-  - **МЕТОДОЛОГИЧЕСКИЙ РАЗВОРОТ автора: «правильность — не только точность».** «На картинках не проверить;
-    RMSE против truth часто недоступен (плотного DTM нет); главное — АДЕКВАТНОСТЬ рельефу, который держит в
-    голове картограф, рисуя изобаты». Это переопределяет критерий: ABN/alignment и есть мера адекватности БЕЗ
-    плотной истины (уважают структуру фич, а не попадание в глубину). Построен харнесс `tools/ddt_truth.cpp` —
-    на синтетике (известны И truth, И морфология) мерит ДВЕ оси: (1) RMSE наив(P1) против truth по регионам;
-    (2) морфо-адекватность = |grad|-взвеш. среднее выравнивания диагоналей с ИСТИННЫМ градиентом дна (perp =
-    вдоль изобаты), независимо от структур-тензора, что оптимизирует DDT.
-  - **Находки харнесса (синтетика):** (a) базовая адекватность << 0.5 — меш СИСТЕМАТИЧЕСКИ поперёк рельефа
-    (channel=0.22 bank=0.32 slope=0.39) — §56-жалоба измерена. (b) Две оси РАСХОДЯТСЯ: чистый ABN улучшает RMSE
-    (channel −0.052 м) но почти не адекватность (+0.001); направленный член (aw=0.05) поднимает адекватность
-    +0.003/+0.005/+0.007 по регионам ценой малого RMSE. ABN-гладкость≈RMSE, alignment≈адекватность — разные оси.
-    (c) КЛЮЧЕВАЯ ВАЛИДАЦИЯ: aw оптимизирует ОЦЕНЁННЫЙ структур-тензор, адекватность мерится по ИСТИННОМУ
-    градиенту — раз aw>0 поднимает истинную адекватность, структур-тензорный критерий честно отслеживает
-    настоящий рельеф → на реальных картах (без truth) ему можно доверять. (d) Оба эффекта СКРОМНЫ — edge-flip
-    разворачивает только на выпуклых квадах; радикальная адекватность канала требует ВСТАВКИ донных вершин
-    (083), не флипа — ровно «схождение 083/084/077» из задачи.
-  - **ПРИНЦИП автора «ноль видимых неадекватностей, НЕ средний буст» (записан в DECISIONS) — и он ПЕРЕВЕРНУЛ
-    вывод.** «Не нужен огромный буст; нужно не пропустить неадекватность — одно видимое глазом нарушение
-    подрывает доверие ко всему». Добавил в харнесс ОХОТУ ЗА РЕГРЕССИЯМИ: по каждому флипу сравнить адекватность
-    старой и новой диагонали против ИСТИННОГО рельефа, считать где стало ХУЖЕ + худшее место (координаты —
-    пойти посмотреть). Результат: mg=0.01 (деф.) — 3 флипа, 0 регрессий; mg=0 (флипать всё) — 147 флипов,
-    60 РЕГРЕССИЙ (поперёк рельефа в крутых зонах, худшая @(762,261) across·|g|=0.21); mg=0.01 aw=0.05 — 39
-    флипов, 1 микро-регрессия. ВЫВОД: по СРЕДНИМ mg=0 лучший (RMSE −0.063 по всем регионам) — но он плодит
-    60 кандидатов на видимый артефакт. Средние ВРАЛИ. По принципу правильный выбор — консервативный mg=0.01
-    (0 регрессий). mg=0 ЗАПРЕЩЁН, как бы ни были хороши средние. Это валидирует и значимостный порог, и guard:
-    лучше не тронуть, чем создать видимый артефакт. Урок на весь пайплайн: гейт меряет ХУДШЕЕ место.
+- **Correctness almost missed (WOW-lesson):** the naive criterion "flip if the ABN of the diagonal itself
+  fell" (like 041 for flatness) does NOT work — the ABN functional is **not separable**: a swap changes the
+  SHAPE of both faces, and therefore also the ABN of their other edges. Author confirmed when reviewing:
+  "need to look at the TOTAL error from the swap." The flip criterion computes the full local Δ over the
+  diagonal + 4 outer edges of the quad → the functional strictly monotonically decreases per flip → pass
+  converges (invariant test + idempotent test hold this).
+- **WOW on real chart — New York harbor (NOAA ENC US5NY1CM, 48 570 faces):** 14 276 diagonals flipped
+  (~29% of interior edges!), total ABN 9.65→7.37 (−23.6%). Gate shows: along the dredged shipping channel
+  Delaunay placed diagonals ACROSS (red), DDT flipped them ALONG the channel (green). Analytic seabed
+  (channel+bank+slope): 69 flips, ABN −18.1%, diagonals settled along channel and along slope edge. Gates:
+  gates/084_ddt_real_ny.png, gates/084_ddt_analytic.png.
+- **HONEST NEGATIVE (exactly the literature warning "pure DDT breeds slivers"):** on New York harbor slivers
+  GROW — at min-angle <10°: 16 294→19 448 (+19%), depth-spanning 10 549→13 317 (+26%). Pass improves joint
+  smoothness at the cost of skewed thin faces. This violates the task DoD ("after pass, min-angle does not
+  fall below threshold"). Conclusion: sub-commit A (pure ABN) gives alignment, but WITHOUT HODT-/direction-
+  aware guard (§"Sliver policy" 084, sub-commit B) gate is NOT passed. Not declaring done — sliver guard is
+  mandatory.
+- **RESOLUTION — two author directives ("do not flip blindly, only on SUBSTANTIAL geomorphological
+  improvement" + "plus guard"):**
+  - **Units bug (found during threshold calibration — WOW trap):** normals were computed with XY in grid
+    units but Z in METERS → normals nearly vertical, ABN tiny (analytic 1e-6) AND scale-dependent (does not
+    transfer between charts). Fix: z·unitsPerMeter brings Z to XY units. Now physically meaningful: analytic
+    ABN=1.39, harbor=130.7. Lesson: unit mixing in geometry hides behind "working" numbers — caught only by
+    comparing scale across charts.
+  - **GUARD (direction-aware min-angle) FULLY eliminated sliver debt:** even at minGain=0 (4477 flips on
+    harbor) slivers <10° 16 294→16 294 (**+0**, was +3154). A thin face ALONG the feature is permitted, a
+    skewed sub-floor one — not. Consequence: slivers are no longer a constraint → minGain became a free knob
+    "how aggressively to align."
+  - **Significance threshold minGain (heavy tail):** on harbor minGain=0.005 → 138 flips give 79% of ABN
+    gain; the remaining 4339 — only 0.7%. A handful of flips ALONG features is substantial, thousands on
+    flat terrain — noise. Default 0.01: harbor 77 flips at steep slope/channel edge (visible on gate),
+    analytic 3. This is "substantial improvement", not blind flipping. Gates re-rendered; 9 invariant tests
+    (incl. guard) green, 213/0.
+  - **(B) Directional term (author's choice) — implemented, effect MODEST (as task §B predicted).**
+    score = ABN + alignWeight·coherence·(1−alignment(diagonal, perp-gradient)); feature direction = minor
+    eigenvector of structure tensor (anisotropy.h, theta+90°). Skeptic check of SIGN (easy to mix
+    along/across): on face with max-coherence theta=−0.7° (X-gradient) → theta+90=89.3° = along isobath ✓.
+    Quantitatively: coherence-weighted mean align of diagonals with along-axis before=0.3088 → w=0 (0.3090,
+    pure ABN barely pulls toward structure tensor) → w=0.02 (0.3124) → w=0.05 (0.3138). IMPORTANT: 0.31 <
+    0.5 → Delaunay diagonals on average are BIASED ACROSS the feature (along gradient) — exactly the
+    author's complaint from §56, now MEASURED. Guard holds slivers +0 at ANY weight (harbor: w 0→0.1, flips
+    77→2324, slivers everywhere +0). w>0.05 — direction beats ABN (ABN gain falls). Conclusion: ABN gives
+    primary alignment; explicit term adds moderately, at the cost of flip count. Default alignWeight=0 — for
+    author review (warmer/colder by gate _dir).
+  - **Author's methodological reversal: "correctness is not only accuracy."** "Cannot verify on images;
+    RMSE against truth often unavailable (no dense DTM); the key is ADEQUACY to the relief the cartographer
+    holds in mind when drawing isobaths." This redefines the criterion: ABN/alignment IS the measure of
+    adequacy WITHOUT dense ground truth (respects feature structure, not depth match). Built harness
+    `tools/ddt_truth.cpp` — on synthetic data (both truth AND morphology known) it measures TWO axes:
+    (1) RMSE naive(P1) vs truth by region; (2) morpho-adequacy = |grad|-weighted mean alignment of
+    diagonals with TRUE seabed gradient (perp = along isobath), independent of structure tensor that DDT
+    optimizes.
+  - **Harness findings (synthetic):** (a) baseline adequacy << 0.5 — mesh SYSTEMATICALLY across relief
+    (channel=0.22 bank=0.32 slope=0.39) — §56 complaint measured. (b) Two axes DIVERGE: pure ABN improves
+    RMSE (channel −0.052 m) but barely improves adequacy (+0.001); directional term (aw=0.05) raises
+    adequacy +0.003/+0.005/+0.007 by region at the cost of small RMSE. ABN-smoothness≈RMSE,
+    alignment≈adequacy — different axes. (c) KEY VALIDATION: aw optimizes the ESTIMATED structure tensor,
+    adequacy is measured against the TRUE gradient — since aw>0 raises true adequacy, the structure-tensor
+    criterion honestly tracks real relief → on real charts (without truth) it can be trusted. (d) Both
+    effects are MODEST — edge-flip only flips convex quads; radical channel adequacy requires INSERTING
+    bottom vertices (083), not flipping — exactly the "083/084/077 convergence" from the task.
+  - **Author principle "zero visible inadequacies, NOT average boost" (recorded in DECISIONS) — and it
+    OVERTURNED the conclusion.** "Don't need a huge boost; need to not miss an inadequacy — one visually
+    visible violation undermines trust in everything." Added REGRESSION HUNTING to the harness: for each
+    flip compare adequacy of old and new diagonal against TRUE relief, count where it got WORSE + worst
+    location (coordinates —
+    go look at). Result: mg=0.01 (default) — 3 flips, 0 regressions; mg=0 (flip everything) — 147 flips,
+    60 REGRESSIONS (across relief in steep zones, worst @(762,261) across·|g|=0.21); mg=0.01 aw=0.05 — 39
+    flips, 1 micro-regression. CONCLUSION: by AVERAGES mg=0 is best (RMSE −0.063 across all regions) — but
+    it produces 60 candidates for a visible artifact. The averages LIED. By principle the correct choice is
+    conservative mg=0.01 (0 regressions). mg=0 BANNED no matter how good the averages. This validates both
+    the significance threshold and the guard: better to leave untouched than to create a visible artifact.
+    Lesson for the whole pipeline: the gate measures the WORST place.
 
-### 58. 063-копание: tension — кувалда; и синтетика кормит ПЕРЕПЛОТНЁННЫМИ изобатами (2026-06-23)
+### 58. 063 digging: tension is a sledgehammer; synthetic chart overfeeds with dense isobaths (2026-06-23)
 
-- **Поправка к лиду 063.** `/view` строит НЕ MlsC0: `buildDisplayMesh` переопределяет метод на CloughTocher
-  (main.cpp), `audit_grid` тоже на CT. И картинка, и аудит = CT+tension, всё консистентно. Лид «продукт по
-  умолчанию MlsC0, сага сглаживания не попала в дефолт» — неверен. Рычаг морщин — per-vertex МНК-градиенты
-  `af.vgrad`, которые жмёт `tensionGradients`.
-- **Диагностика `wrinkle_diag` на реальных чартах (CT, tension ON vs OFF):** tension ужимает средний |grad| до
-  **8–16% от истинного** (срезает 84–92% наклона — вот механизм провала RMSE из 063, число), при этом
-  overshoot НЕ добивает (13–32% граней всё ещё вне bracket после 24 итераций), а дрожь поля (знакопеременный
-  градиент соседних вершин, 7–11% рёбер) tension-инвариантна. Вывод: tension одновременно слишком груб
-  (fidelity) и неполон (звон). Кандидат на замену — локальный bracket-сохраняющий лимитер (Barth–Jespersen),
-  дрожь — отдельным сглаживанием поля. Добавлен флаг `AnisoParams::tension` (063 просил «сделать управляемым»).
-- **Скепсис автора про плотность изобат (отдельная, более крупная находка).** Демо строит контуры marching
-  squares по аналитическому дну → вершина в КАЖДОЙ ячейке. `contour_density`: медиана ребра синтетики = **5.0 м
-  на всех уровнях** (= шаг truth-грида), почти без дисперсии. Реальные: ENC-гавань (NOAA S-57) ~5–16 м с
-  разбросом 1.7–250 м (гуще на изгибах — Douglas-Peucker); EMODnet ~62 м. Картправило: длина сегмента/плотность
-  ≳ **0.3 мм в масштабе** (IHO для ENC) → шаг ∝ масштабу (0.3 мм × 1:50k ≈ 15 м, × 1:200k ≈ 60 м); замер
-  сходится.
-- **СВЯЗЬ С 063 (неожиданная):** плотные 5-метровые контуры почти сэмплируют поверхность → densify-задача
-  вырождена, наив P1 уже близок к правде, geomorph/CT негде выиграть. Часть «наив не побит» — это про лёгкую
-  задачу на переплотнённом входе, а не про слабость geomorph. Настоящая задача проекта (densify МЕЖДУ редких
-  контуров) видна только на генерализованных изобатах. Заведена задача 086 (генерализация синтетики под
-  масштаб, Douglas-Peucker, исходные вершины immutable = выбор подмножества). Источники в GLOSSARY.
+- **Correction to 063 lead.** `/view` does NOT build MlsC0: `buildDisplayMesh` overrides method to
+  CloughTocher (main.cpp), `audit_grid` does the same with CT. Both image and audit = CT+tension, everything
+  consistent. Lead "product default is MlsC0, smoothing saga did not land in default" — incorrect. The
+  wrinkle knob is per-vertex LSQ-gradients `af.vgrad`, which `tensionGradients` compresses.
+- **`wrinkle_diag` diagnostics on real charts (CT, tension ON vs OFF):** tension compresses the mean |grad|
+  to **8–16% of the true value** (cuts 84–92% of slope — this is the mechanism behind the RMSE failure in
+  063, with a number), while overshoot is NOT cured (13–32% of faces still outside bracket after 24
+  iterations), and field ringing (sign-alternating gradient of adjacent vertices, 7–11% of edges) is
+  tension-invariant. Conclusion: tension is simultaneously too coarse (fidelity) and incomplete (ringing).
+  Candidate replacement — local bracket-preserving limiter (Barth-Jespersen), ringing — separate field
+  smoothing. Added flag `AnisoParams::tension` (063 asked to "make it controllable").
+- **Author's skepticism about isobath density (separate, larger finding).** Demo builds contours by marching
+  squares on the analytic seabed → vertex in EVERY cell. `contour_density`: median edge on synthetic =
+  **5.0 m at all levels** (= truth-grid step), almost no dispersion. Real: ENC harbor (NOAA S-57) ~5–16 m
+  with spread 1.7–250 m (denser at bends — Douglas-Peucker); EMODnet ~62 m. Chart rule: segment
+  length/density ≳ **0.3 mm at scale** (IHO for ENC) → step ∝ scale (0.3 mm × 1:50k ≈ 15 m, × 1:200k ≈
+  60 m); measurement agrees.
+- **CONNECTION TO 063 (unexpected):** dense 5-meter contours nearly sample the surface → densify task is
+  degenerate, naive P1 is already close to truth, geomorph/CT has nowhere to win. Part of "naive not beaten"
+  is about an easy task on an over-dense input, not about geomorph weakness. The project's real task
+  (densify BETWEEN sparse contours) is only visible on generalized isobaths. Created task 086 (generalize
+  synthetic to scale, Douglas-Peucker, original vertices immutable = subset selection). Sources in GLOSSARY.
 
-### 59. 086: генерализация контуров работает; по headline я СНОВА поспешил с вердиктом (2026-06-23, 086 wip)
+### 59. 086: contour generalization works; headline-wise I AGAIN rushed the verdict (2026-06-23, 086 wip)
 
-- **Механизм (проверен).** Модуль `contour_generalize`: сшивка marching-squares-отрезков в полилинии (концы
-  кроссингов точно совпадают — одна квантизация) → Douglas-Peucker → обратно в отрезки. Перпендикуляр считается
-  **точно в `__int128`** (cross² vs eps²·len²), без float-предиката. DP оставляет ПОДМНОЖЕСТВО исходных вершин —
-  clean-room originals-exact цел (0 новых точек, 0 сдвигов). Параметр `ChartBuildOptions.targetScaleDenom`
-  (0 = выкл), применяется только к синтетике. **Проба (gen_probe):** midpoint каждого сегмента остаётся на
-  своём уровне (медиана отклонения при 1:5000 — 0.04–0.06 м), ложных хорд через домен НЕТ; единственный «max
-  4.4 м» сидит на самой стене и идентичен сырому входу (скачок стены, не артефакт сшивки). Сшиватель корректен.
-- **Инвариант (3) был недостижим как записан.** Медиана ребра на гладком аналитическом дне прыгает **5 м →
-  30+ м** разрывом — коридора [10,20] нет (на гладкой дуге R шаг при допуске ε ≈ √(8Rε); для 15 м нужно
-  ε≈0.1 м). Реальные ENC дают 5–16 м из-за мелкого «дрожания» изобат, которого у аналитики нет. Тест (3)
-  переписан: медиана в коридоре [15,80] м + разброс p75/p25 ≥ 2.
-- **СТОП-УРОК (повтор §45/sliver-капкана, memory: suspect-own-implementation-first).** Прогнал headline и
-  объявил «гипотеза §58 опровергнута, geomorph не окупается ни на синтетике, ни на реале» — то есть похоронил
-  идею автора на числах из СВОЕЙ только что написанной обвязки, которую не верифицировал. Автор: «этого не может
-  быть, ты уже накалывался на этом вчера, мы записали». В точку. **Вердикт снят.** `wall −55%` на
-  генерализованном входе — красный флаг, что Я сломал геометрию у стены (генерализованное ребро контура,
-  вероятно, пересекает break-line стены — edge-edge, который Стадия 1 не держит, BRIEF §8), а НЕ свойство
-  geomorph. Headline-числа здесь — про мою (возможно багованную) реализацию, не про роль geomorph. Правильная
-  рамка: «моя обвязка пока не дотягивает / у стены подозреваю свой баг», а не «подход не может лучше».
-- **Докопал по совету автора (логировать id вершин/граней у выброса).** Wall-регрессия = ДВА механизма, оба
-  на моей стороне, НЕ про geomorph:
-  1. **Ярус ±7 м — замер РОВНО на шве стены** (x=770). На разрыве `locateFace` отдаёт грань то с одной, то с
-     другой стороны (running hint); глубина скачет на `wallStep=7`; `wallBaryDepth` берёт сторону → хватает
-     дальнюю. Наив берёт единую `tin.depth` → 0.008. Ill-posed замер на разрыве (целая колонка узлов истины
-     села на x=wallX). Исключение шва: wall reduct −55% → −42% (артефакт снял часть, но не всё).
-  2. **Ярус −4 м — МОЯ генерализация породила сливер.** Уровень-10 контур идёт почти параллельно стене
-     (x≈767); DP схлопнул все вершины между y=276 и y=520 в **одно ребро 244 м** (id 1697→1698) → CDT построил
-     сливер 244×18 м (с вершиной id=686) → анизотропная оценка на сливере = 6.27 вместо truth 10.39. Та самая
-     сливер-патология §45–50/077–080, но сливер создан моим пере-упрощением контура у стены.
-  → wall-регрессия объясняется полностью (артефакт замера + мои сливеры). Никакого суждения о роли geomorph из
-  этих чисел не следует. Edge-edge с break-line стены проверен отдельно — 0 пересечений во всех режимах.
-- **Фикс (выбран автором): защита вершин у break-lines.** В DP вершины контура в пределах ~25 м от стены —
-  якоря (не упрощаются). Точное целочисленное расстояние точка↔отрезок (__int128). Каллер кладёт break-lines
-  в `ChartBuildOptions.protectLines` до сборки (стены он строит сам). Wall reduct −55% → **+12.3%** (= сырой),
-  сливер у стены ушёл.
-- **РАЗВОРОТ ВЫВОДА — geomorph выигрывает на ВСЕХ фичах.** Разложил headline по регионам (генерализ. 1:5000 +
-  protection): channel **+19.7%**, bank **+30.7%**, wall **+12.3%** — geomorph везде лучше наива. slope −37.7%,
-  global −12.4%. Но slope BULK (без 1.14% сливер-выбросов): naive 0.061 м vs geo 0.109 м — ОБА near-perfect на
-  гладкой плоскости (сантиметры при глубинах ~10 м); «−80%» = отношение двух мизеров. Глобальный минус —
-  артефакт того, что гладкий склон даёт 78% узлов (125728/160801), а там geomorph по построению не может
-  выиграть (нечего реконструировать, §58/063). **Мой вывод «geomorph не окупается» был неверен** — global RMSE
-  не тот хедлайн; нужно по регионам. По фичам — geomorph окупается. Урок [[worst-case-not-average]] наоборот:
-  усреднённый global СКРЫЛ победы на фичах за гладким фоном.
-- **Остаток (не баг geomorph):** ~1.14% узлов склона — сливеры от длинных DP-рёбер вне зоны стен (напр. контур
-  y≈520 схлопнут в ребро 208 м). Чистится существующей sliver-машинерией (077–080) или более умной
-  генерализацией; на роль geomorph не влияет. Визуальный гейт /view пока не снят.
+- **Mechanism (verified).** Module `contour_generalize`: stitching marching-squares segments into polylines
+  (crossing ends match exactly — single quantization) → Douglas-Peucker → back to segments. Perpendicular
+  computed **exactly in `__int128`** (cross² vs eps²·len²), no float predicate. DP keeps a SUBSET of
+  original vertices — clean-room originals-exact intact (0 new points, 0 shifts). Parameter
+  `ChartBuildOptions.targetScaleDenom` (0 = off), applied to synthetic only. **Probe (gen_probe):** midpoint
+  of each segment stays on its level (median deviation at 1:5000 — 0.04–0.06 m), no spurious chords through
+  domain; the single "max 4.4 m" sits on the wall itself and is identical to the raw input (wall step, not a
+  stitching artifact). Stitcher is correct.
+- **Invariant (3) was unachievable as written.** Median edge on smooth analytic seabed jumps **5 m → 30+ m**
+  discontinuously — corridor [10,20] does not exist (on a smooth arc R, step at tolerance ε ≈ √(8Rε); for
+  15 m need ε≈0.1 m). Real ENC give 5–16 m due to slight isobath "jitter" absent in analytic data. Test (3)
+  rewritten: median in corridor [15,80] m + spread p75/p25 ≥ 2.
+- **STOP-LESSON (repeat of §45/sliver-trap, memory: suspect-own-implementation-first).** Ran headline and
+  declared "§58 hypothesis refuted, geomorph does not pay off on either synthetic or real" — i.e. buried the
+  author's idea on numbers from MY just-written wrapper that I had not verified. Author: "that cannot be,
+  you already got caught on this yesterday, we wrote it down." Exactly right. **Verdict retracted.** `wall
+  −55%` on generalized input — a red flag that I broke the geometry at the wall (generalized contour edge
+  probably intersects the wall break-line — edge-edge that Stage 1 does not handle, BRIEF §8), NOT a
+  geomorph property. Headline numbers here are about my (possibly buggy) implementation, not about geomorph's
+  role. Correct framing: "my wrapper is not there yet / I suspect my own bug near the wall", not "the
+  approach cannot do better."
+- **Dug further on author's advice (log vertex/face IDs at the outlier).** Wall regression = TWO mechanisms,
+  both on my side, NOT about geomorph:
+  1. **Band ±7 m — measurement EXACTLY on the wall seam** (x=770). At the discontinuity `locateFace` returns
+     a face from one side or the other (running hint); depth jumps by `wallStep=7`; `wallBaryDepth` takes a
+     side → grabs the far one. Naive takes single `tin.depth` → 0.008. Ill-posed measurement at discontinuity
+     (a whole column of truth nodes sat at x=wallX). Excluding the seam: wall reduct −55% → −42% (artifact
+     removed part, not all).
+  2. **Band −4 m — MY generalization spawned a sliver.** The level-10 contour runs nearly parallel to the
+     wall (x≈767); DP collapsed all vertices between y=276 and y=520 into **one edge 244 m** (id 1697→1698)
+     → CDT built a sliver 244×18 m (with vertex id=686) → anisotropic estimate on sliver = 6.27 instead of
+     truth 10.39. Same sliver pathology as §45–50/077–080, but sliver created by my over-simplification of
+     the contour near the wall.
+  → wall regression fully explained (measurement artifact + my slivers). No conclusion about geomorph's role
+  follows from these numbers. Edge-edge with wall break-line checked separately — 0 intersections in all
+  modes.
+- **Fix (chosen by author): protect vertices near break-lines.** In DP, contour vertices within ~25 m of the
+  wall are anchors (not simplified). Exact integer point↔segment distance (__int128). Caller places
+  break-lines into `ChartBuildOptions.protectLines` before building (it builds walls itself). Wall reduct
+  −55% → **+12.3%** (= raw), sliver at wall gone.
+- **CONCLUSION REVERSED — geomorph wins on ALL features.** Broke down headline by region (generalized
+  1:5000 + protection): channel **+19.7%**, bank **+30.7%**, wall **+12.3%** — geomorph better than naive
+  everywhere. slope −37.7%, global −12.4%. But slope BULK (without 1.14% sliver outliers): naive 0.061 m vs
+  geo 0.109 m — BOTH near-perfect on smooth plane (centimeters at depths ~10 m); "−80%" = ratio of two
+  tiny numbers. Global negative — artifact of smooth slope providing 78% of nodes (125728/160801), where
+  geomorph by construction cannot win (nothing to reconstruct, §58/063). **My conclusion "geomorph does not
+  pay off" was wrong** — global RMSE is not the headline; need by region. By features — geomorph pays off.
+  Lesson [[worst-case-not-average]] in reverse: averaged global HID feature wins behind the smooth
+  background.
+- **Residual (not geomorph bug):** ~1.14% of slope nodes — slivers from long DP-edges outside wall zone
+  (e.g. contour y≈520 collapsed to 208 m edge). Cleaned by existing sliver machinery (077–080) or smarter
+  generalization; does not affect geomorph's role. Visual gate /view not yet cleared.
 
-### 60. Корневой баг стены: MLS-стенсил протекал через узлы стены (2026-06-23, 086 wip)
+### 60. Root wall bug: MLS stencil leaked through wall nodes (2026-06-23, 086 wip)
 
-- **Метод автора — ОБЩИЙ ПРИНЦИП (переиспользуемо: [[instrument-to-see-mismatch]]).** Поведение ≠ ожидание →
-  НЕ рассуждать в уме, а сделать себя способным УВИДЕТЬ, что реально произошло: **логи — это твои глаза**.
-  Придумать обратную связь, привязанную к конкретному МЕСТУ и КОНТЕКСТУ расхождения, прогнать, прочитать что
-  говорит реальность — и только потом гипотеза о причине. Это шире метрик (плохой ответ → лог запроса+состояния
-  в том вызове; неожиданная ветка → лог предиката, выбравшего её).
-  Здесь частный случай: вместо «geomorph хуже на стене» в среднем — найти узлы, где наив СИЛЬНО лучше
-  (ранжировать по |err_geo|−|err_naive|, TOP-K), и в каждом залогировать геометрию, из которой считалась высота —
-  id грани, id трёх вершин с координатами/глубинами, какая ветка (wall vs aniso), и УЗЛЫ СТЕНСИЛА k-ring с их
-  координатами. Выброс почти всегда тычет в один вырожденный элемент. Так и раскрылось за две пробы.
-- **Что раскрыл поперечный профиль через стену.** z-double сам КОРРЕКТЕН (вода: naive 10.2 мимо, geo 11.4 ✓;
-  тыл вплотную: naive 7.15 мимо, geo 4.36 ✓ — скачок держит). Но дальше стены (x≥777, тыл) geo прёт в 5.9–6.4
-  при truth 4.3, naive идеален. Скачок ветки: дальше грань уже не wall-инцидентна → aniso.
-- **Корень (подтверждён логом k-ring).** `kRingNodes` блокировал только рёбра **стена-стена**. Но путь
-  `тыл-вершина(605) → узел-стены(770) → вода-вершина(768)` идёт по двум НЕ-стенным рёбрам — стенсил MLS
-  **перепрыгивал разрыв через узлы стены**. Дамп k-ring угла 605 (тыл, x=775): **17 из 34 узлов — водные**
-  (x≈768, z=10) → квадратичный фит тянет на глубину → +2 м перелёт. Бьёт обе стороны (на воде у стены — тот же
-  протёк в обратную). z-double ни при чём; виноват MLS-стенсил, для которого стена не была барьером.
-- **Фикс.** Узлы стены — барьер для k-ring: не добавляем и не расширяем через них. Флаг `blockWalls` (в `AnisoField`
-  предрасчитан `wallNode`), включён ТОЛЬКО в depth-пути (`vertexCorrection`). Для кривизны/membership barrier НЕ
-  нужен (default false) — там пересечение стены ОК, а барьер давал ложную «банку» у стены (тест
-  `bank_membership_multiscale_localizes_better` краснел, пока барьер был глобальным — поймал blast radius общей
-  инфраструктуры; scoped-фикс вернул curvature к HEAD-поведению, тест зелёный).
-- **Результат:** тыльный перелёт устранён (x≥777: +2.0 м → +0.001 м); wall off-seam reduct +31.8% → **+33.4%**
-  (geo 1.034→1.010). На воде у стены geo сел к наиву (потеряли «везучий» over-correction от грязного стенсила) —
-  это уже недосэмплинг воды у стены (узлы z=10 при truth 11.3), отдельная резолюция глубины узла стены, не баг.
-  Все 228 тестов зелёные. **z-double оставляем — он корректен; чинить надо было соседство.**
+- **Author's method — GENERAL PRINCIPLE (reusable: [[instrument-to-see-mismatch]]).** Behavior ≠ expectation
+  → do NOT reason in your head, make yourself ABLE TO SEE what actually happened: **logs are your eyes.**
+  Invent feedback anchored to the specific PLACE and CONTEXT of the mismatch, run it, read what reality
+  says — and only then form a hypothesis about the cause. This is broader than metrics (bad answer → log
+  request+state at that call; unexpected branch → log the predicate that chose it).
+  The specific case here: instead of "geomorph worse at wall" on average — find nodes where naive is MUCH
+  better (rank by |err_geo|−|err_naive|, TOP-K), and for each log the geometry from which depth was computed
+  — face id, ids of three vertices with coordinates/depths, which branch (wall vs aniso), and k-ring STENCIL
+  nodes with their coordinates. An outlier almost always points to one degenerate element. That is exactly
+  how it was exposed in two probes.
+- **What the cross-section through the wall revealed.** z-double itself is CORRECT (water side: naive 10.2
+  off, geo 11.4 ✓; rear side close: naive 7.15 off, geo 4.36 ✓ — step holds). But further from the wall
+  (x≥777, rear side) geo pushes to 5.9–6.4 while truth is 4.3, naive is perfect. Branch switch: further
+  the face is no longer wall-incident → aniso.
+- **Root cause (confirmed by k-ring log).** `kRingNodes` blocked only **wall-to-wall** edges. But the path
+  `rear-vertex(605) → wall-node(770) → water-vertex(768)` goes via two NON-wall edges — the MLS stencil
+  **jumped the discontinuity through wall nodes**. k-ring dump of corner 605 (rear, x=775): **17 of 34 nodes
+  are water-side** (x≈768, z=10) → quadratic fit pulls toward depth → +2 m overshoot. Hits both sides (on
+  water at the wall — same leak in reverse). z-double is not the cause; the MLS stencil is to blame, for
+  which the wall was not a barrier.
+- **Fix.** Wall nodes are a barrier for k-ring: do not add or expand through them. Flag `blockWalls` (in
+  `AnisoField`, `wallNode` pre-computed), enabled ONLY in depth path (`vertexCorrection`). For
+  curvature/membership barrier is NOT needed (default false) — there wall crossing is OK, and the barrier
+  gave a spurious "bank" at the wall (test `bank_membership_multiscale_localizes_better` went red while the
+  barrier was global — caught the blast radius of shared infrastructure; scoped fix returned curvature to
+  HEAD behavior, test green).
+- **Result:** rear overshoot eliminated (x≥777: +2.0 m → +0.001 m); wall off-seam reduct +31.8% → **+33.4%**
+  (geo 1.034→1.010). On water at the wall geo settled to naive (lost the "lucky" over-correction from the
+  dirty stencil) — this is now under-sampling of water at the wall (nodes z=10 with truth 11.3), a separate
+  wall-node depth resolution issue, not a bug. All 228 tests green. **z-double kept — it is correct; the
+  neighborhood was the problem.**
 
-### 61. Канал НЕ лечится свопом — дно русла не вершина TIN; литература даёт рецепт глубины (2026-06-23, 084 D)
+### 61. Channel NOT cured by swap — channel floor is not a TIN vertex; literature gives depth recipe (2026-06-23, 084 D)
 
-- **Постановка (автор):** на синтетике рёбра TIN идут ПОПЕРЁК канала, поверхность читается террасой, не
-  V-жёлобом. Вопрос: почему DDT (084) их не разворачивает вдоль русла, и что делать.
-- **Замер — `tools/channel_probe.cpp` (по ИСТИННОЙ оси `x=520+120·sin(0.0055·y)`, ground truth).** Скептик-
-  проверка руками сошлась (y=860: ось_x≈400.0, истина 29.48).
-  - Дно русла вдоль оси 14.4→31.6 м (трог +9 м над склоном, контуры шаг 5 м). Поверхность НЕДОНЫРИВАЕТ:
-    наив surplus(истина−поверхн.) mean +1.20 / max +2.87 м; **геоморф ХУЖЕ — +1.44 / +3.03** (анизо-сглаживание
-    тянет ВВЕРХ с дна — подтверждает 063). Где дно между уровнями — поверхность плоская терраса на мелком контуре.
-  - Поперечные рёбра: 238 пересекают ось, 101 висит >1 м над дном, 8 >3 м (худшее 3.67 м @ (523,567)).
-- **ГЛАВНОЕ — своп этого НЕ лечит (доказано прогоном `ddtSwap`).** При ЛЮБОЙ агрессии (minGain=0.01→0,
-  +направленный член aw=0.1) поперечных 238→237, высоких 8→7. Разбор 101 высокого ребра (своп@mg=0,aw=0.1):
-  убрал 3; квад невыпуклый (флип невозможен) 17; **обе диагонали мостят (нет донной вершины) 38**; альт.
-  диагональ вдоль оси есть, но ABN не выбрал даже при mg=0 — 43 (ABN=гладкость стыка слеп без донного промера).
-  3+17+38+43=101.
-- **Корень (один на все корзины):** ДНО КАНАЛА — НЕ ВЕРШИНА TIN. Вершины сидят на бракетящих контурах (кромки
-  берегов), между ними на глубине пусто. Из вершин по ободу нельзя стриангулировать жёлоб — своп лишь
-  переставляет существующие вершины, выдумать дно не может. **Своп ≠ лечение канала; нужна ВСТАВКА донной
-  вершины на оси (083).** Поправил себя по дороге: первая прикидка «43 = недоработка ABN-порога» оказалась
-  выдачей желаемого — реальный прогон показал, что своп их не трогает вовсе.
-- **Литература — КАК прокладывать дно (нашёл рецепт глубины, которого не хватало 083).**
-  - **WHERE (план):** медиальная ось / скелет Вороного между парой контуров (Thibault-Gold 2000; Aumann-Ebner-
-    Tang 1991) — у нас Делоне/Вороной уже есть.
-  - **DEPTH без соундинга (ключ):** высота точки скелета над контуром = **радиус пустого (Делоне) круга ×
-    локальный уклон** (Blum MAT / constant-slope, Thibault-Gold). Радиус = расстояние до ближайшего контура —
-    БЕСПЛАТНО из нашей Делоне. Это даёт глубину дна МЕЖДУ контурами без промера, и она ОСТАЁТСЯ В БРАКЕТЕ
-    (между L и L+Δ). Знак — по фиче (канал глубже, гребень мельче, 042). Это конкретизирует 083(B).
-  - **OVERRIDE:** где в коридоре есть измеренный соундинг глубже constant-slope — тальвег к нему, глубина из
-    него (deep-bias, асимметрия; bracket для измеренных deep снят) — 083(C).
-  - **INSERT (чтобы поверхность нырнула):** ось как constrained break-edges с этими глубинами + монотонный спуск
-    вниз по руслу (drainage enforcement, Hutchinson ANUDEM; constrained-TIN «compound»). Вставка попутно делает
-    мостящие диагонали не-Делоне (донная точка в их пустом круге) → они уходят сами (схождение 083/084) — 083(D).
-  - DTM-расходные методы (Thommeret 2010 CI+flow-accum; Orlandini D8-LTD; Passalacqua GeoNet) — про растровый
-    вход по стоку, НЕ наш случай (DECISIONS: filling/растр не использовать на контурах). Берём контур-скелет.
-- **Следствие:** для канала приоритет 083 ПЕРЕД 084 — своп прибирает склоны, дно кладёт вставка. Источники:
-  Thibault & Gold 2000 (GeoInformatica 4(4):349–373); Aumann, Ebner & Tang 1991; Dakowicz & Gold (ISPRS,
-  visualizing terrain from contours — plausible valley/slope); Hutchinson 1989 ANUDEM. `channel_probe` НЕ закоммичен.
+- **Setup (author):** on synthetic data TIN edges run ACROSS the channel, the surface reads as a terrace,
+  not a V-trough. Question: why does DDT (084) not flip them along the channel, and what to do.
+- **Measurement — `tools/channel_probe.cpp` (along TRUE axis `x=520+120·sin(0.0055·y)`, ground truth).**
+  Skeptic manual check agreed (y=860: axis_x≈400.0, truth 29.48).
+  - Channel floor along axis 14.4→31.6 m (trough +9 m above slope, contour step 5 m). Surface
+    UNDERDIVES: naive surplus(truth−surface) mean +1.20 / max +2.87 m; **geomorph WORSE — +1.44 / +3.03**
+    (aniso-smoothing pulls UP from the floor — confirms 063). Where floor is between levels — surface is a
+    flat terrace on the shallower contour.
+  - Cross edges: 238 cross the axis, 101 are >1 m above floor, 8 >3 m (worst 3.67 m @ (523,567)).
+- **KEY POINT — swap does NOT fix this (proven by running `ddtSwap`).** At ANY aggressiveness (minGain=0.01→0,
+  +directional term aw=0.1) cross edges 238→237, high ones 8→7. Breakdown of 101 high edges (swap@mg=0,aw=0.1):
+  removed 3; quad non-convex (flip impossible) 17; **both diagonals bridge (no floor vertex) 38**; alt.
+  diagonal along axis exists but ABN did not choose it even at mg=0 — 43 (ABN=joint smoothness is blind
+  without a floor sample). 3+17+38+43=101.
+- **Root cause (one across all buckets):** THE CHANNEL FLOOR IS NOT A TIN VERTEX. Vertices sit on the
+  bracketing contours (bank edges), nothing at depth between them. Cannot triangulate a trough from vertices
+  on the rim — swap only rearranges existing vertices, cannot invent a floor. **Swap ≠ channel cure; need
+  INSERTION of a floor vertex on the axis (083).** Self-corrected on the way: first estimate "43 = ABN
+  threshold shortcoming" turned out to be wishful thinking — the actual run showed swap does not touch them
+  at all.
+- **Literature — HOW to lay the floor (found the depth recipe missing from 083).**
+  - **WHERE (plan):** medial axis / Voronoi skeleton between a pair of contours (Thibault-Gold 2000;
+    Aumann-Ebner-Tang 1991) — we already have Delaunay/Voronoi.
+  - **DEPTH without sounding (key):** height of skeleton point above contour = **empty (Delaunay) circle
+    radius × local slope** (Blum MAT / constant-slope, Thibault-Gold). Radius = distance to nearest contour
+    — FREE from our Delaunay. This gives floor depth BETWEEN contours without measurement, and it STAYS IN
+    BRACKET (between L and L+Δ). Sign from feature (channel deeper, ridge shallower, 042). This
+    concretizes 083(B).
+  - **OVERRIDE:** where a measured sounding deeper than constant-slope exists in the corridor — thalweg to
+    it, depth from it (deep-bias, asymmetry; bracket for measured deep lifted) — 083(C).
+  - **INSERT (to make the surface dive):** axis as constrained break-edges with these depths + monotonic
+    descent along the channel (drainage enforcement, Hutchinson ANUDEM; constrained-TIN "compound").
+    Insertion incidentally makes bridging diagonals non-Delaunay (floor point inside their empty circle) →
+    they go away on their own (083/084 convergence) — 083(D).
+  - DTM raster methods (Thommeret 2010 CI+flow-accum; Orlandini D8-LTD; Passalacqua GeoNet) — about raster
+    input from flow, NOT our case (DECISIONS: no filling/raster on contours). We take contour skeleton.
+- **Consequence:** for the channel, priority 083 BEFORE 084 — swap tidies slopes, insertion lays the floor.
+  Sources: Thibault & Gold 2000 (GeoInformatica 4(4):349–373); Aumann, Ebner & Tang 1991; Dakowicz & Gold
+  (ISPRS, visualizing terrain from contours — plausible valley/slope); Hutchinson 1989 ANUDEM.
+  `channel_probe` NOT committed.
 
-## 2026-06-24 — 085 probe: хук вставки точки (разделение вычисления и вставки)
+## 2026-06-24 — 085 probe: point insertion hook (separation of compute and insert)
 
-Задача автора: вставленные апскейлом точки должны идти в probe **унифицированно, без копипаста** — через
-«хук», который ставит точку И рисует её. Оператор про probe знать не должен.
+Author's task: points inserted by upscale must go into the probe **uniformly, without copy-paste** — via a
+"hook" that places a point AND draws it. The operator must not know about probe.
 
-**Насколько легко зашёл хук — ОЧЕНЬ легко, потому что код уже неявно разделял «вычислить» и «вставить».**
-- `refine()` (040) уже имел чистую точку вставки: `collectPass` СНАЧАЛА вычисляет центроид + барицентрическую
-  глубину + проверки (строго-внутри, не-дубликат, bracket), и ТОЛЬКО ПОТОМ делал `io.nodes.push_back / depth /
-  wallNode`. Вся «вставка» — 3 строки в одном месте.
-- Извлечение хука = заменить эти 3 строки на `sink.insert(c, z)`. Вычисление не тронуто. Алгоритм refine не
-  менялся ни на строку.
-- `InsertSink` (интерфейс) + `InputSink` (база, пишет в `CdtInput`) — ~30 строк заголовка. `ProbeInsertSink`
-  (хук → probe, батч+флаш в деструкторе) — ~40 строк, в `src/debug/`, рядом с probe, НЕ в операторе.
-- Back-compat: старый `refine(tin,in,params)→RefineResult` оставлен (внутри использует `InputSink`) — **все 6
-  существующих refine-тестов и refine_gate прошли без правок**.
-- Трение (мелкое): `io()` (растущий набор узлов) пришлось вынести в базовый интерфейс — `refineCore`
-  пересобирает TIN из набора между проходами и зовёт его через `InsertSink&`. Плюс порядок `nodeKeys`.
-- Вывод: разделение «compute/insert» оказалось почти бесплатным, потому что оно уже было в структуре кода —
-  хук лишь дал ему имя. Подключение второй/третьей фазы (carve 029, sliver 058) = строка создания sink с
-  именем слоя + вызов оператора с этим sink; правок операторов не требует. Это и есть «без копипаста».
-- На аналитике refine с дефолтным порогом (maxMeanEdge=60000) вставляет ВСЕГО 1 точку (грани некрупные);
-  для отладочного показа в `viewer-export` порог снижен до 20000 → 2374 Steiner-точки (слой «апскейл/рефайн
-  (Steiner)»). Это честно показывает: геоморф-«вставка» точек = именно refine (040); сглаживание (Clough-
-  Tocher) и тальвег вершин НЕ вставляют — они меняют z, их «точки» в probe — это под-сэмплы отрисовки.
+**How easily the hook landed — VERY easily, because the code already implicitly separated "compute" and
+"insert."**
+- `refine()` (040) already had a clean insertion point: `collectPass` FIRST computes centroid + barycentric
+  depth + checks (strictly-inside, non-duplicate, bracket), and ONLY THEN did `io.nodes.push_back / depth /
+  wallNode`. The whole "insertion" was 3 lines in one place.
+- Extracting the hook = replace those 3 lines with `sink.insert(c, z)`. Computation untouched. The refine
+  algorithm did not change by a single line.
+- `InsertSink` (interface) + `InputSink` (base, writes to `CdtInput`) — ~30 header lines. `ProbeInsertSink`
+  (hook → probe, batch+flush in destructor) — ~40 lines, in `src/debug/`, next to probe, NOT in the operator.
+- Back-compat: old `refine(tin,in,params)→RefineResult` kept (uses `InputSink` internally) — **all 6
+  existing refine tests and refine_gate passed without changes**.
+- Friction (minor): `io()` (growing node set) had to be moved to the base interface — `refineCore` rebuilds
+  TIN from the set between passes and calls it via `InsertSink&`. Plus `nodeKeys` ordering.
+- Conclusion: compute/insert separation was nearly free, because it was already in the code structure — the
+  hook just gave it a name. Connecting the second/third phase (carve 029, sliver 058) = one line creating a
+  sink with the layer name + calling the operator with that sink; no operator changes needed. This is "no
+  copy-paste."
+- On analytic seabed, refine with default threshold (maxMeanEdge=60000) inserts JUST 1 point (faces not
+  large); for debug display in `viewer-export` threshold lowered to 20000 → 2374 Steiner points (layer
+  "upscale/refine (Steiner)"). This honestly shows: geomorph "point insertion" = exactly refine (040);
+  smoothing (Clough-Tocher) and thalweg vertices do NOT insert — they change z, their "points" in the probe
+  are display sub-samples.
 
-## 2026-06-24 — 095/096: честный sparse-вход → geomorph пока проигрывает наиву (baseline)
+## 2026-06-24 — 095/096: honest sparse input → geomorph currently loses to naive (baseline)
 
-Закрепили модель входа (095): synthetic chart = картографический sparse, НЕ регулярная DEM-сетка. Точки чарта
-теперь несут роль (`SoundingRole`): `Cartographic` (отметки в ямах/банках/тальвеге) и `NeatlineSupport`
-(кромочная опора для открытой триангуляции). CDT берёт оба; shoal/deep-bias (bank_pit) и CV-split трактуют
-support как НЕ-наблюдение (опора всегда во вход CV, никогда в held-out). Во вьювере — отдельный слой
-«карта/соундинги-опора». На дефолтной сцене: cartographic=23, support=80.
+Locked down the input model (095): synthetic chart = cartographic sparse, NOT a regular DEM grid. Chart
+points now carry a role (`SoundingRole`): `Cartographic` (marks in pits/banks/thalweg) and `NeatlineSupport`
+(boundary support for open triangulation). CDT takes both; shoal/deep-bias (bank_pit) and CV-split treat
+support as NON-observation (support always in CV input, never in held-out). In the viewer — separate layer
+"chart/soundings-support". On the default scene: cartographic=23, support=80.
 
-**Замер (headline_gate, 401², cartographic sparse) — geomorph vs наив P1 по регионам:**
+**Measurement (headline_gate, 401², cartographic sparse) — geomorph vs naive P1 by region:**
 
-| регион | n      | RMSE наив | RMSE геоморф | reduction |
-|--------|--------|-----------|--------------|-----------|
-| channel| 24391  | 1.295     | 1.361        | −5.1 %    |
-| bank   | 8307   | 0.532     | 0.673        | −26.4 %   |
-| slope  | 125880 | 1.332     | 1.473        | −10.6 %   |
-| wall   | 2223   | 3.796     | 3.614        | +4.8 %    |
+| region  | n      | RMSE naive | RMSE geomorph | reduction |
+|---------|--------|------------|---------------|-----------|
+| channel | 24391  | 1.295      | 1.361         | −5.1 %    |
+| bank    | 8307   | 0.532      | 0.673         | −26.4 %   |
+| slope   | 125880 | 1.332      | 1.473         | −10.6 %   |
+| wall    | 2223   | 3.796      | 3.614         | +4.8 %    |
 
-**Вывод:** на ЧЕСТНОМ (не подсмотренном) входе текущий geomorph проигрывает наиву везде, кроме стены. Это и
-есть содержание §58/063, сделанное измеримым: прежний «наив не побит» был артефактом переплотнённого DEM-входа,
-а теперь baseline честный — и показывает, что слой geomorph ещё НЕ окупается на sparse-контурах (нужны
-083 тальвег/085 probe-вставки). Поэтому hard-gate «geomorph beats naive» возвращать рано (упадёт честно);
-держим его диагностическим (096) до новой калибровки после визуального гейта 095.
+**Conclusion:** on HONEST (not peeked) input, current geomorph loses to naive everywhere except the wall.
+This is the content of §58/063 made measurable: the earlier "naive not beaten" was an artifact of over-dense
+DEM input; now the baseline is honest — and shows that the geomorph layer does NOT yet pay off on sparse
+contours (need 083 thalweg/085 probe-insertions). Therefore it is too early to restore the hard-gate
+"geomorph beats naive" (would fall honestly); keeping it diagnostic (096) until recalibration after the
+visual gate 095.
 
-## 2026-06-24 — апскейл вскрылся как «куча говна»: что произошло, почему, почему вскрылось (умбрелла 098)
+## 2026-06-24 — upscale exposed as "pile of junk": what happened, why, why it surfaced now (umbrella 098)
 
-**Что произошло.** Вернули фазу апскейла в /view (была отключена — экспорт давал только базу) и стали
-смотреть. Апскейл выглядит ужасно: на вертикальной стенке (причал) — веер мусорных почти вертикальных
-параллельных треугольников, «бесполезные пуки рёбер в одной плоскости», точки на фиксированных рёбрах.
-Скептис подтвердился И в геоморфе, И в наиве.
+**What happened.** Re-enabled the upscale phase in /view (had been off — export only gave the base) and
+started looking. Upscale looks terrible: on the vertical quay wall — a fan of garbage near-vertical parallel
+triangles, "useless bunches of edges in one plane", points on fixed edges. Skepticism confirmed in BOTH
+geomorph AND naive.
 
-**Почему (механизм, замерено на сцене, не теория).** Под «апскейлом» жили три разные вещи:
-- геоморф-поверхность = display-решётка k=4 над ВСЕГО 526 базовыми гранями → 7890 верш / 8416 граней;
-  на плоском это коплонарный рендер-мусор, на стенке (z-double × вертикаль ×8) — веер;
-- наив (k=1) ТОЖЕ даёт веер на стенке: стена искусственно раздроблена на ~16-19 КОЛЛИНЕАРНЫХ узлов
-  на x=770 (`buildWall` шаг 20м) → триангуляция точек на прямой = веер ~117 граней в полосе |x−770|<30
-  (уник. вершин на самой линии — 19, всего в базовом CDT — 289). **Домен-истина (автор): реальную
-  причальную стенку рисуют ОДНИМ отрезком борт-в-борт.** Дробление — воркэраунд 054 (на длинном отрезке
-  z-дубль усредняется в наив через большие грани) → «стена = 1 отрезок» требует чинить z-дубль, а не
-  плотность. (Первый счёт «16/146» был неверен — автор поймал: «там гораздо больше 16».)
-- реальных вставок-Steiner (centroid-refine 040) — десятки. То, что «работает», — раздувание отрисовки,
-  а не densify между контурами.
+**Why (mechanism, measured on scene, not theory).** Under "upscale" lived three different things:
+- geomorph surface = display grid k=4 over ONLY 526 base faces → 7890 vertices / 8416 faces; on flat
+  terrain this is coplanar render-garbage, on the wall (z-double × vertical ×8) — a fan;
+- naive (k=1) ALSO produces a fan at the wall: wall is artificially split into ~16–19 COLLINEAR nodes at
+  x=770 (`buildWall` step 20 m) → triangulation of points on a line = fan ~117 faces in strip |x−770|<30
+  (unique vertices on the line itself — 19, total in base CDT — 289). **Domain truth (author): a real quay
+  wall is drawn as ONE segment side-to-side.** The splitting was a workaround from 054 (on a long segment
+  z-double averages into naive through large faces) → "wall = 1 segment" requires fixing z-double, not
+  density. (First count "16/146" was wrong — author caught it: "there are far more than 16.")
+- real Steiner insertions (centroid-refine 040) — dozens. What "works" is rendering bloat, not densifying
+  between contours.
 
-**Почему вскрылось именно сейчас.** 095 сделал вход честным (картографический sparse, не подсмотренный
-регулярный DEM) + 096 дал per-region baseline + возврат апскейла в /view сделал это ВИДИМЫМ. Раньше
-переплотнённый DEM-вход маскировал: наив частично видел truth, «наив не побит» был артефактом (§58/063).
-Честный вход + визуальный гейт обнажили, что апскейл собран из ровно тех подходов, что доки 087–092
-помечают как тупик (per-face градиент, centroid-вставка, steered-MLS/CT, разбросанный TPI, нет
-соответствия контуров).
+**Why it surfaced now.** 095 made the input honest (cartographic sparse, not peeked regular DEM) + 096 gave
+per-region baseline + restoring upscale in /view made it VISIBLE. Before, the over-dense DEM input masked
+it: naive partially saw truth, "naive not beaten" was an artifact (§58/063). Honest input + visual gate
+exposed that upscale is assembled from exactly the approaches that docs 087–092 mark as dead ends (per-face
+gradient, centroid-insertion, steered-MLS/CT, scattered TPI, no contour correspondence).
 
-**Как автор направил (и поймал).** Сначала агент дал ПОСЛОЙНУЮ абстракцию — автор: «у тебя анализ
-послойный, а я вижу кучу точек в фиксированные рёбра… фигня». Это развернуло в **audit-first на реальных
-данных**: посчитали по сцене (526 базовых граней → 7890 k=4; 146 наив-вершин на стенке; ~десятки Steiner)
-— и абстракция заменилась механизмом. Зафиксировано как правило самоконтроля №1 в умбрелле 098
-([[instrument-to-see-mismatch]]). Картинки сохранены в `gates/098_upscale_audit_GALLERY.md` (не под git).
+**How the author steered (and caught it).** The agent first gave a LAYER-BY-LAYER abstraction — author: "your
+analysis is layer-by-layer, and I see a pile of points in fixed edges… garbage." This turned it into
+**audit-first on real data**: counted by scene (526 base faces → 7890 k=4; 146 naive vertices on the wall;
+~dozens of Steiner) — and the abstraction was replaced by mechanism. Recorded as self-check rule #1 in
+umbrella 098 ([[instrument-to-see-mismatch]]). Images saved in `gates/098_upscale_audit_GALLERY.md` (not
+under git).
 
-**Решение.** Не латать. Пересобрать апскейл по умбрелле **098** (087→088→092→089→091→090), шаг за шагом
-с визуальным гейтом. Отдельно всплыло на «потом»: адаптивная display-решётка (не дробить плоское) и веер
-коллинеарных узлов стены.
+**Resolution.** Do not patch. Rebuild upscale per umbrella **098** (087→088→092→089→091→090), step by step
+with a visual gate. Separately surfaced for later: adaptive display grid (do not subdivide flat) and the fan
+of collinear wall nodes.
 
-## 2026-06-25 — #100 inspection-харнесс: стадии 1–3 + автономная валидация (≥20 попыток)
+## 2026-06-25 — #100 inspection harness: stages 1–3 + autonomous validation (≥20 attempts)
 
-**Что.** Построен скелет inspection-харнесса #100 (агент Haiku генерит, Opus ревьюит/верифицирует, фиксы
-вручную): `label_components` (связные компоненты граней по `BathyFeature`, смежность через `neighborFace` —
-стопорится на стенах/границе, `061fe7b`); `geometry_check` (детерминированный smoke pre-gate: NaN/Inf,
-degenerate через **точный `orient2d`**, non-manifold, missing-ref, `5b43d1b`); `geometry_snapshot`
-(before/after diff, headline-проверка clean-room §2 «оригинальные вершины не двигаются», `c5b966b`).
-Затем — автономная кампания (автор спал): 20 экспериментов на аналитическом дне + синтетике
-(throwaway probe).
+**What.** Built the skeleton of inspection harness #100 (Haiku agent generates, Opus reviews/verifies,
+fixes manual): `label_components` (connected face components by `BathyFeature`, adjacency via `neighborFace`
+— stops at walls/boundary, `061fe7b`); `geometry_check` (deterministic smoke pre-gate: NaN/Inf, degenerate
+via **exact `orient2d`**, non-manifold, missing-ref, `5b43d1b`); `geometry_snapshot` (before/after diff,
+headline check of clean-room §2 "original vertices do not move", `c5b966b`). Then — autonomous campaign
+(author asleep): 20 experiments on analytic seabed + synthetic (throwaway probe).
 
-**Ревью поймало то, что агент сам не проверил.** Stage-1 агент дал смежность через сырой
-`halfEdges[twin].face` — она ползла ЧЕРЕЗ стену (канон — `neighborFace`, рвущий на `wall`); тесты молчали,
-т.к. в фикстурах не было стен. Добавлен дискриминирующий wall-регресс-тест. Урок ([[suspect-own-implementation-first]]):
-«зелёные тесты» ≠ «логика верна» — тест надо строить на том, что СЛОМАЛОСЬ бы.
+**Review caught what the agent did not check.** Stage-1 agent gave adjacency via raw
+`halfEdges[twin].face` — it crept THROUGH the wall (canon is `neighborFace`, which breaks on `wall`); tests
+were silent because fixtures had no walls. Added a discriminating wall-regression test. Lesson
+([[suspect-own-implementation-first]]): "green tests" ≠ "logic is correct" — a test must be built on what
+WOULD BREAK.
 
-**Что харнесс подтвердил про себя (крепкий).** Партиция-инвариант `sumFaces==tris=3522` (грани разбиты в
-точности); детерминизм smoke/components/classifyFace; ВСЕ инъекции (NaN/Inf/broken-twin) ловятся на
-РЕАЛЬНОМ меше, не только на фикстуре ([[verify-on-real-data]]); §2/maxZDelta/locality работают на реальном
-меше; крайние случаи (пустой, один треугольник) и масштаб 401×401 — без падений; на валидной геометрии
-`smoke=0` и `selfdiff=clean` (pre-gate не «кричит волк»).
+**What the harness confirmed about itself (solid).** Partition invariant `sumFaces==tris=3522` (faces split
+exactly); determinism of smoke/components/classifyFace; ALL injections (NaN/Inf/broken-twin) caught on the
+REAL mesh, not only on fixture ([[verify-on-real-data]]); §2/maxZDelta/locality work on real mesh; edge
+cases (empty, one triangle) and scale 401×401 — no crashes; on valid geometry `smoke=0` and `selfdiff=clean`
+(pre-gate does not "cry wolf").
 
-**Что харнесс сразу нашёл (он для этого и есть).** На первом реальном прогоне: 106/196 компонент —
-single-face, размазаны по меткам (Flat=45/Bank=24/Channel=31/Slope=6) = salt-and-pepper шум классификатора
-089; и Bank-метки на причальной стене x=770 (4 компоненты, 2 single-face) = 089 клеит Bank на вертикаль.
-Это дефекты 089, вытащенные ДО открытия viewer — ровно цель #100.
+**What the harness found immediately (that is what it is for).** On the first real run: 106/196 components
+— single-face, spread across labels (Flat=45/Bank=24/Channel=31/Slope=6) = salt-and-pepper noise from
+classifier 089; and Bank labels on quay wall x=770 (4 components, 2 single-face) = 089 sticks Bank on
+vertical. These are 089 defects pulled out BEFORE opening the viewer — exactly the goal of #100.
 
-**Пробел харнесса (латентный, finding A).** `DegenerateTriangle` через `orient2d==0` ловит только ТОЧНУЮ
-коллинеарность; тонкий слайвер (h=1/base=1000, area>0) пропускается. На аналитике слайверов нет
-(min|2·area|=2490) → гейт чист; на реальных ENC/апскейле (sliver-история) пропустит. Решение по P2: НЕ
-болтать некалиброванный порог в hard pre-gate (метрика-врёт + ложные срабатывания на легитимно-тонких
-треугольниках); детекция слайверов уже живёт в `geomorph/sliver` (калибрована). Задокументировано в
-`geometry_check.h`; интеграция sliver-классификатора — кандидат на Стадию 6+.
+**Harness gap (latent, finding A).** `DegenerateTriangle` via `orient2d==0` catches only EXACT collinearity;
+a thin sliver (h=1/base=1000, area>0) passes through. On analytic seabed no slivers exist
+(min|2·area|=2490) → gate clean; on real ENC/upscale (sliver history) will miss them. Resolution per P2:
+do NOT put an uncalibrated threshold in the hard pre-gate (metric lies + false positives on legitimately
+thin triangles); sliver detection already lives in `geomorph/sliver` (calibrated). Documented in
+`geometry_check.h`; sliver-classifier integration — candidate for Stage 6+.
 
-**Валидация на РЕАЛЬНЫХ ENC-картах (не только аналитика).** Прогон харнесса на `sparse.chart` (2834 гр.),
-`real_sparse.chart` (7254), `US3AK1BE.chart` (**71974 гр.**): `smoke=0` везде (нет ложных, нет реальных
-вырождений — базовые CDT чистые), **партиция-инвариант `sumFaces==tris` держится до 72k граней**, шум 089
-(single-face 45-58%) воспроизводится. Finding A остаётся латентным: слайверов нет ни на одной доступной
-карте (min|2·area| ≥ 180) — sliver-проблема проекта была в апскейле/спец-проходах, не в базовом CDT.
-`enc_chart.chart` упал на `delaunayConstrained: crossing constraints unsupported (v1)` — это upstream-лимит
-CDT (BRIEF §8), харнесс ниже по течению и мусора на вход не получает. Вывод: харнесс крепкий и
-масштабируется; sliver-gap проявится только когда апскейл начнёт генерить слайверы — тогда и калибровать.
+**Validation on REAL ENC charts (not analytic only).** Ran harness on `sparse.chart` (2834 faces),
+`real_sparse.chart` (7254), `US3AK1BE.chart` (**71974 faces**): `smoke=0` everywhere (no false positives,
+no real degeneracies — base CDT clean), **partition invariant `sumFaces==tris` holds to 72k faces**, 089
+noise (single-face 45–58%) reproduced. Finding A remains latent: no slivers on any available chart
+(min|2·area| ≥ 180) — project sliver problem was in upscale/special-passes, not in base CDT.
+`enc_chart.chart` failed on `delaunayConstrained: crossing constraints unsupported (v1)` — upstream CDT
+limit (BRIEF §8), harness is downstream and receives no garbage. Conclusion: harness is solid and scales;
+sliver-gap will appear only when upscale starts generating slivers — calibrate then.
 
-## 2026-06-25 — #100 пакет: стадии 5–7 + 6b калибровка дескрипторов
+## 2026-06-25 — #100 package: stages 5–7 + 6b descriptor calibration
 
-**Что.** Достроен пакет харнесса до end-to-end: Стадия 5 (`geometry_inspection_case` — отбор top-N
-подозрительных компонент по статическим критериям, `b046d6e`); 6a (`geometry_inspection_export` —
-writers `inspection_cases.jsonl` + `case_XXXX.md` с **нейтральной шапкой P6.2** + `component.json`,
-`6471def`); Стадия 7 (CLI: smoke→classify→components→select→пишет пакет в `build/audit/<run>/inspection`,
-`d17f588`); 6b (`geometry_profile` — `classifyProfile` + **CALIB-калибровка как hard pre-gate P2**, `9e8fd8c`).
-Стадия 4 (хук) свёрнута в 7: `refine()` отдаёт вставки через `InsertSink`, отдельный интрузивный хук
-в боевой путь не нужен.
+**What.** Completed the harness package end-to-end: Stage 5 (`geometry_inspection_case` — top-N suspicious
+component selection by static criteria, `b046d6e`); 6a (`geometry_inspection_export` — writers
+`inspection_cases.jsonl` + `case_XXXX.md` with **neutral header P6.2** + `component.json`, `6471def`);
+Stage 7 (CLI: smoke→classify→components→select→writes package to `build/audit/<run>/inspection`,
+`d17f588`); 6b (`geometry_profile` — `classifyProfile` + **CALIB-calibration as hard pre-gate P2**,
+`9e8fd8c`). Stage 4 (hook) folded into 7: `refine()` delivers insertions via `InsertSink`, no separate
+intrusive hook in the production path needed.
 
-**CLI работает:** `case_0001` — single-face Bank-на-стене (тот же артефакт из валидации), нейтральная
-шапка (predicted_label в Reveal ПОСЛЕ вопроса). Два hard pre-gate: smoke (P5) + дескриптор-CALIB (P2).
+**CLI works:** `case_0001` — single-face Bank-on-wall (same artifact from validation), neutral header
+(predicted_label in Reveal AFTER the question). Two hard pre-gates: smoke (P5) + descriptor-CALIB (P2).
 
-**Проверка калибровки на РЕАЛЬНЫХ кейсах (probe).** CALIB зелёный. Сэмплинг cross-section реальных
-top-кейсов: Bank-на-стене дают `z=[10.91,5.71,5,5,5]`, `shape=monotonic_slope` — дескриптор честно
-говорит «не bank-форма» (нет ridge/spike) → **корроборирует, что это мислейбл 089**. Калиброванный
-классификатор работает по делу.
+**Calibration check on REAL cases (probe).** CALIB green. Cross-section sampling of real top cases:
+Bank-on-wall gives `z=[10.91,5.71,5,5,5]`, `shape=monotonic_slope` — descriptor honestly says "not
+bank-shape" (no ridge/spike) → **corroborates that this is a 089 mislabel**. Calibrated classifier works
+correctly.
 
-**Слабый узел для 6c (направление cross-section).** У плоских single-face граней планарный градиент ≈0,
-поэтому across-направление падает на ось x (`dir=unknown`). Для wall-кейсов нужна направленность умнее
-(перпендикуляр к стене / по k-ring соседям), а не градиент одной грани. Наивный сэмплер не коммичен;
-дескриптор-классификатор (6b) сам sound. 6c (привязка реальных профилей к кейсам) — после выбора стратегии
-направления.
+**Weak node for 6c (cross-section direction).** Flat single-face faces have planar gradient ≈0, so the
+across-direction falls back to the x-axis (`dir=unknown`). For wall cases need smarter directionality
+(perpendicular to wall / by k-ring neighbors), not a single-face gradient. Naive sampler not committed;
+descriptor-classifier (6b) is itself sound. 6c (attaching real profiles to cases) — after choosing the
+direction strategy.
 
-**inspect_at + проверка 6c на 5 фичах (стена/банка/яма/канал) вскрыла два бага сэмплера.**
-(1) **ЗНАК:** проект хранит z как глубину (больше = глубже), а CALIB калиброван в convention высоты
-(глубже = отрицательнее). Сэмплер кормил глубину → канал (трог) читался как `ridge/local_maximum`.
-Фикс: сэмплер отдаёт `elevation = −depth` → канал → `trough/local_minimum`, банка → `ridge/local_maximum`,
-яма → `trough`. (2) **SPAN:** брался из bbox компоненты → у больших компонент (Slope 959 граней) сэмплы
-улетали за меш (профиль из 2 точек, `flat`). Фикс: фиксированное окно ~80 м. CALIB не ловил знак — он
-калиброван только на canonical-высотах; конвенцию сэмплера он не проверяет (закрыть при ле-ификации 6c).
-**После фикса:** центрированные фичи классифицируются верно (канал/банка/яма-1 → trough/ridge/local_*);
-но точки ВНЕ экстремума (яма-2, бугры) дают `one_sided_edge` — **центрирование/направление среза остаётся
-слабым местом 6c** (нужен snap-to-extremum или симметричный срез). Классификатор 6b сам sound. Для
-viewer-петли (автор кликает по видимой фиче ≈ её центр) центрированный срез работает; робастность — за
+**inspect_at + 6c check on 5 features (wall/bank/pit/channel) exposed two sampler bugs.**
+(1) **SIGN:** project stores z as depth (higher = deeper), but CALIB is calibrated in height convention
+(deeper = more negative). Sampler fed depth → channel (trough) read as `ridge/local_maximum`. Fix: sampler
+returns `elevation = −depth` → channel → `trough/local_minimum`, bank → `ridge/local_maximum`, pit →
+`trough`. (2) **SPAN:** taken from component bbox → on large components (Slope 959 faces) samples flew
+beyond the mesh (2-point profile, `flat`). Fix: fixed window ~80 m. CALIB did not catch the sign — it is
+calibrated only on canonical heights; it does not check the sampler convention (close when 6c is formalized).
+**After fix:** centered features classify correctly (channel/bank/pit-1 → trough/ridge/local_*); but points
+OUTSIDE the extremum (pit-2, bumps) give `one_sided_edge` — **centering/cross-section direction remains
+the weak point of 6c** (need snap-to-extremum or symmetric section). Classifier 6b is itself sound. For the
+viewer loop (author clicks on a visible feature ≈ its center) a centered section works; robustness is behind
 snap-to-extremum.
 
-**Детренд (residual-over-trend) — проверка на 16 точках (5 канал / 3 банка / 3 яма / 3 стена / склон / ровно).**
-Broad-фичи на наклонном дне читались как `one_sided_edge` — фоновый наклон маскирует впадину/бугор. Фикс:
-классифицировать ОСТАТОК после вычитания линейного тренда (`detrendProfile`, ср. «local residual over
-trend» из 089). Перепрогон до→после: каналы 5/5 local_minimum (как было); **ямы 1/3 → 3/3 trough; банки
-1/3 → 2/3 ridge**. Добавлена 3-я яма в синт-дно (550,880) для покрытия. Остатки (калибровочные решения P2,
-НЕ ставил на глаз): (1) **порог flat** — после детренда склон/ровно дают маленький, но ≠0 остаток →
-шум классифицируется как spike/trough; нужен осмысленный порог амплитуды «фича vs шум»; (2) **стены** —
-детренд из ступени-разрыва делает ложный ridge, поэтому для стен сигнал — флаг `touchesWall`, а не форма
-среза. Классификатор 6b sound; остаётся откалибровать порог амплитуды и снап-на-экстремум для робастности.
+**Detrend (residual-over-trend) — check on 16 points (5 channel / 3 bank / 3 pit / 3 wall / slope /
+flat).** Broad features on sloped seabed read as `one_sided_edge` — background slope masks pit/bump. Fix:
+classify the RESIDUAL after subtracting linear trend (`detrendProfile`, cf. "local residual over trend"
+from 089). Rerun before→after: channels 5/5 local_minimum (as before); **pits 1/3 → 3/3 trough; banks 1/3
+→ 2/3 ridge**. Added 3rd pit to synthetic seabed (550,880) for coverage. Remaining items (calibration
+decisions P2, NOT set by eye): (1) **flat threshold** — after detrend, slope/flat give small but ≠0 residual
+→ noise classified as spike/trough; need a meaningful amplitude threshold "feature vs noise"; (2) **walls**
+— detrend from a step-discontinuity produces a false ridge, so for walls the signal is the `touchesWall`
+flag, not section shape. Classifier 6b sound; remaining: calibrate amplitude threshold and snap-to-extremum
+for robustness.
 
-## 2026-06-25 — ретроспектива по #100 (что получилось / тупики / чем кончилось)
+## 2026-06-25 — #100 retrospective (what worked / dead ends / how it ended)
 
-**Что получилось.** Собран рабочий end-to-end inspection-харнесс (стадии 1–3, 5, 6a, 6b, 7; стадия 4
-свёрнута в 7 через `refine`+`InsertSink`): детерминированный smoke pre-gate на ТОЧНОМ `orient2d`,
-snapshot-diff с проверкой clean-room §2, отбор подозрительных кейсов (Bank-на-стене всплыл первым),
-нейтральный пакет (P6.2), CALIB-калибровка дескрипторов как pre-gate. Валидация (27 эксп. + 16-точечный
-срез) подтвердила: партиция-инвариант `sumFaces==tris`, детерминизм, масштаб до 72k граней на реальных ENC,
-ноль ложных smoke. Главное — харнесс **на первом же прогоне нашёл реальные дефекты 089** (salt-and-pepper
-шум меток, Bank на причальной стене). То есть инструмент окупился сразу.
+**What worked.** Built a working end-to-end inspection harness (stages 1–3, 5, 6a, 6b, 7; stage 4 folded
+into 7 via `refine`+`InsertSink`): deterministic smoke pre-gate on EXACT `orient2d`,
+snapshot-diff with clean-room §2 check, suspicious case selection (Bank-on-wall surfaced first),
+neutral package (P6.2), CALIB descriptor calibration as pre-gate. Validation (27 exp. + 16-point section)
+confirmed: partition invariant `sumFaces==tris`, determinism, scale to 72k faces on real ENC, zero false
+smokes. Key point — the harness **found real 089 defects on the very first run** (salt-and-pepper label
+noise, Bank on the quay wall). The tool paid off immediately.
 
-**Тупики и отброшенные версии.**
-- **Жанр-обвязка (повтор урока a2a5310).** Компакт-док #100 сам пришёл с findings-таксономией / severity /
-  requested_exports — срезано PATCH'ем до плоского списка нарушений + дампа. Главный инвариант: программа
-  выдаёт ФАКТЫ, судит агент/автор.
-- **Программа-как-классификатор формы (главный дрейф).** Увлёкся тем, чтобы `classifyProfile` сам «правильно»
-  называл trough/ridge и калибровал порог: сначала **абсолютный порог в МЕТРАХ** (1.5 м — выдумка из головы,
-  ⊥ правилу проекта «пороги относительные, не абсолютная глубина»), потом **в градусах**. И только когда автор
-  спросил «1.5 м это что?» — стало ясно, что задача в принципе НЕ та: изначально хотели, чтобы инструмент давал
-  агенту СЫРЫЕ срезы, а классифицирует агент. Авто-классификатор демоутнут до подсказки, вынесен в **#103**.
-- **Знак (depth↔elevation).** Канал-трог читался как ridge — сэмплер кормил глубину, а CALIB калиброван в
-  высоте. Поймано 5/16-точечной проверкой НА РЕАЛЬНЫХ фичах (CALIB на canonical-профилях это пропустил).
-  Фикс: elevation=−depth.
-- **Span из bbox компоненты** ломался на больших компонентах (сэмплы за мешем) → фиксированное окно.
-- **Наклон фона маскировал фичи** → детренд (residual-over-trend): ямы 1/3→3/3, банки 1/3→2/3. Остаток —
-  центрирование среза (off-extremum → one_sided), ушло в #103.
-- **Sliver-gap (finding A):** degenerate-чек ловит только ТОЧНУЮ коллинеарность; тонкие слайверы — нет.
-  Латентно (на доступных данных слайверов нет). Некалиброванный порог в hard-gate НЕ вешал (P2) — отложено.
-- **Инфраструктура:** Stage-3 Haiku-агент умер на полпути (доделал сам); Stage-1 агент дал смежность,
-  ползущую через стену (тесты молчали — в фикстурах не было стен; поймано на ревью + дискриминирующий тест).
+**Dead ends and discarded versions.**
+- **Genre wrapper (repeat of lesson a2a5310).** Compact doc #100 itself arrived with findings-taxonomy /
+  severity / requested_exports — cut by PATCH to flat list of violations + dump. Main invariant: program
+  delivers FACTS, agent/author judges.
+- **Program-as-shape-classifier (main drift).** Got carried away making `classifyProfile` itself "correctly"
+  name trough/ridge and calibrate a threshold: first **absolute threshold in METERS** (1.5 m — invented from
+  thin air, ⊥ project rule "thresholds are relative, not absolute depth"), then **in degrees**. Only when
+  the author asked "what is 1.5 m?" did it become clear the task was wrong in the first place: the original
+  goal was for the tool to give the agent RAW sections, and the agent classifies. Auto-classifier demoted to
+  hint, moved to **#103**.
+- **Sign (depth↔elevation).** Channel trough read as ridge — sampler fed depth, but CALIB is calibrated in
+  height convention. Caught by 5/16-point check ON REAL features (CALIB on canonical profiles missed it).
+  Fix: elevation=−depth.
+- **Span from component bbox** broke on large components (samples beyond mesh) → fixed window.
+- **Background slope masked features** → detrend (residual-over-trend): pits 1/3→3/3, banks 1/3→2/3.
+  Remaining — section centering (off-extremum → one_sided), moved to #103.
+- **Sliver-gap (finding A):** degenerate check catches only EXACT collinearity; thin slivers — no. Latent
+  (no slivers on available data). Uncalibrated threshold NOT hung in hard-gate (P2) — deferred.
+- **Infrastructure:** Stage-3 Haiku agent died halfway (finished manually); Stage-1 agent gave adjacency
+  crawling through the wall (tests were silent — fixtures had no walls; caught on review + discriminating
+  test).
 
-**Чем кончилось.** #100 закрыт как working v1 (в `completed/`, с as-built-доком). Идея «агент сам просит
-срезы» корректно отделена в **#103** (решено: радиальные сечения ≥5). Отложенное задокументировано
-(PNG-стадия 8; sliver-gap; центрирование/снап-на-экстремум). Мета-урок, повторившийся дважды: ловушка —
-делать ПРОГРАММУ судьёй (вердикты / пороги / авто-классификация); лечится одинаково — программа отдаёт
-данные/факты, судит агент. И: проверять на РЕАЛЬНЫХ фичах, а не только на canonical-калибровке —
-знак-баг ловится только там ([[verify-on-real-data]], [[suspect-own-implementation-first]]).
+**How it ended.** #100 closed as working v1 (in `completed/`, with as-built doc). Idea "agent requests
+sections itself" correctly separated into **#103** (decided: radial sections ≥5). Deferred items documented
+(PNG stage 8; sliver-gap; centering/snap-to-extremum). Meta-lesson repeated twice: the trap is making the
+PROGRAM the judge (verdicts / thresholds / auto-classification); fix is the same — program delivers data/
+facts, agent judges. And: check on REAL features, not only on canonical calibration — the sign bug is only
+caught there ([[verify-on-real-data]], [[suspect-own-implementation-first]]).
 
-## 2026-06-26 — автономная ночь: 6 задач без изобат / из depth-areas / разрезы (steering: «работай сам»)
+## 2026-06-26 — autonomous night: 6 tasks — no isobaths / from depth-areas / cross-sections (steering: "work on your own")
 
-**Запрос автора (5 пунктов + виз, дословно с опечатками):** «1. надо уметь работать без изобат, только
-глубины тоже должно работать 2. кажется ты не читаешь coastline проверь 3. надо уметь восстанавливать изобаты
-из depth areas… почитай как это делается в литературе 4. изучи огромные меши, где-то ошибка 5. углубись в
-uncertain новыми глазами, выдай отчёт. + полезны картинки разреза по сечениям, которые используешь для
-анализа». Затем: **«делай автокоммит и чини сам, я ушёл, работай автономно»** — снял обычный запрет на коммит
-без команды.
+**Author's request (5 points + viz, verbatim with typos):** "1. need to be able to work without isobaths,
+soundings only should also work 2. seems like you don't read coastline check it 3. need to be able to
+reconstruct isobaths from depth areas… read how it is done in the literature 4. study huge meshes, there's
+an error somewhere 5. look into uncertain with fresh eyes, deliver a report. + section pictures along the
+cross-sections you use for analysis would be useful." Then: **"auto-commit and fix yourself, I'm gone, work
+autonomously"** — lifted the usual no-commit-without-command constraint.
 
-**#4 «огромные меши» — отрицательный результат, и это ответ.** US3WA46M в изоляции 181с (<300), RSS 69МБ —
-НЕ взорванный меш, легитимно крупный прибрежный чарт (60k контур + 68k берег). Ночью конкуренция толкнула за
-таймаут → ложный timeout. Не геометрия, а инженерия. [[suspect-own-implementation-first]] наоборот: проверил
-прежде чем чинить «баг», которого нет.
+**#4 "huge meshes" — negative result, and that is the answer.** US3WA46M in isolation 181 s (<300), RSS
+69 MB — NOT an exploded mesh, legitimately large coastal chart (60k contour + 68k coastline). During the
+night, resource contention pushed it past timeout → spurious timeout. Not geometry, engineering.
+[[suspect-own-implementation-first]] in reverse: verified before fixing a "bug" that does not exist.
 
-**#2 берег — реальный баг, как и подозревал автор.** chartio.py парсил всё, КРОМЕ LAND. AK-чарты дают берег
-через LNDARE, не COALNE → берег был невидим. Добавил парс+рендер. Автор был прав на чутьё.
+**#2 coastline — real bug, as the author suspected.** chartio.py parsed everything EXCEPT LAND. AK charts
+deliver coastline via LNDARE, not COALNE → coastline was invisible. Added parsing + rendering. Author was
+right by intuition.
 
-**#3 изобаты из DEPARE — метод подтверждён литературой И реальными данными, но с честной границей.**
-Исследование дало жёсткие ссылки (IHO S-57 UOC §5.4.3, S-58 Check 1771: контур между двумя депт-ареями =
-min(DRVAL2)=max(DRVAL1)). Проверка на реальных US3AK1DM/BE/EX: реконструкция === исходные DEPCNT ТОЧНО
-(extra=[], missing=[]). НО: целевые convert-fail ячейки (DEPARE без DEPCNT) почти все ОДНО-полосные
-(US3LA01M: 9 арей [0,1.8]) или ВЛОЖЕННЫЕ ([0,18.2]⊃[5.4,18.2], US3WA1CF) — дали 0 изобат. Это не баг:
-вложенные диапазоны делают значение контура неоднозначным, и метод ВОЗДЕРЖИВАЕТСЯ (не фабрикует). Богатые
-лестницы DEPARE есть лишь там, где УЖЕ есть DEPCNT. [[verify-on-real-data]]: probe ДО кода показал, что
-рёбра совпадают целочисленно точно (>2-sided=0), а 0-результат на US3LA01M — корректный, не поломка.
+**#3 isobaths from DEPARE — method confirmed by literature AND real data, but with honest boundary.**
+Research gave hard references (IHO S-57 UOC §5.4.3, S-58 Check 1771: contour between two depth areas =
+min(DRVAL2)=max(DRVAL1)). Check on real US3AK1DM/BE/EX: reconstruction === original DEPCNT EXACTLY
+(extra=[], missing=[]). BUT: target convert-fail cells (DEPARE without DEPCNT) are almost all SINGLE-BAND
+(US3LA01M: 9 areas [0,1.8]) or NESTED ([0,18.2]⊃[5.4,18.2], US3WA1CF) — produced 0 isobaths. Not a bug:
+nested ranges make the contour value ambiguous, and the method ABSTAINS (does not fabricate). Rich DEPARE
+staircase exists only where DEPCNT already exists. [[verify-on-real-data]]: probe BEFORE code showed edges
+match exactly in integers (>2-sided=0), and 0-result on US3LA01M is correct, not a breakage.
 
-**#1 без изобат — работает, но ПЕРВЫЙ фикс опоры провалился (тупик).** Пайплайн на одних соундингах не
-падает (Delaunay TIN, осмысленные метки), но всё «uncertain» (bracket нечего брэкетить). Добавил опору по
-плотности промеров (Tobler/S-44). **Тупик:** первый эталон шага — медианное ребро меша — дал радиус <<
-шага промеров → поддержано 5%, не дискриминирует. Причина: densify насыпает точки внутри фич и занижает
-ребро. Поймал на реальных данных (распределение supported), не на фикстуре. Фикс — медиана
-nearest-neighbour ОРИГИНАЛЬНЫХ промеров → 65% supported в плотных зонах, uncertain в провалах.
-[[diagnostics-into-base-code]]: вынес supported-флаг как единый источник, не throwaway.
+**#1 without isobaths — works, but FIRST support fix failed (dead end).** Pipeline on soundings only does
+not crash (Delaunay TIN, meaningful labels), but everything is "uncertain" (bracket has nothing to bracket).
+Added support by sounding density (Tobler/S-44). **Dead end:** first step reference — median mesh edge —
+gave radius << sounding step → 5% supported, does not discriminate. Reason: densify scatters points inside
+features and underestimates the edge. Caught on real data (supported distribution), not on fixture. Fix —
+median nearest-neighbor distance of ORIGINAL soundings → 65% supported in dense zones, uncertain in gaps.
+[[diagnostics-into-base-code]]: exposed supported-flag as a single source of truth, not throwaway.
 
-**#6 разрезы — инструмент поймал чужой баг.** section_profile (глубина TIN вдоль линии) + render_section.
-Аналитика: чистый канал-U + банка. Реал US3AK1DM: богатый профиль (канал 22м, банки, троги). **Неожиданность:**
-срез поперёк ДЛИННЕЙШЕЙ «channel»-оси 083-скелета дал монотонный СКЛОН, не V → разрез ОБНАЖИЛ мистайп
-скелета (его 29-55% согласия — известный прототип-шум). Т.е. разрез работает и как диагностика, а не картинка.
+**#6 cross-sections — tool caught someone else's bug.** section_profile (TIN depth along a line) +
+render_section. Analytic: clean U-channel + bank. Real US3AK1DM: rich profile (channel 22 m, banks, troughs).
+**Unexpected:** section across the LONGEST "channel"-axis of the 083 skeleton gave monotonic SLOPE, not V
+→ the section EXPOSED a mistype in the skeleton (its 29–55% agreement — known prototype noise). I.e. the
+section also works as diagnostics, not just a picture.
 
-**Мета.** Под «работай автономно» держал ту же планку: probe на реальных данных ДО вывода, гейт глазами ДО
-«готово», честные границы в DECISIONS (вложенные DEPARE, land-маска, speckle опоры). Дважды реальные данные
-развернули вывод (DEPARE 0-результат — норма; первый density-эталон — мимо). Коммитов: 7 (2 фикса + 3×#3 +
-#1 + #6), каждый с гейтом/проверкой.
+**Meta.** Under "work autonomously" maintained the same standard: probe on real data BEFORE conclusion,
+visual gate BEFORE "done", honest limits in DECISIONS (nested DEPARE, land mask, support speckle). Twice
+real data reversed the conclusion (DEPARE 0-result — normal; first density reference — off). Commits: 7
+(2 fixes + 3×#3 + #1 + #6), each with gate/check.
 
-## #106 Галерея-вьювер + интерактивный разрез по двум кликам (2026-06-26)
+## #106 Gallery viewer + interactive two-point cross-section (2026-06-26)
 
-Запрос: «вьювер по ВСЕМ скачанным картам» (581 ENC) — пикер карт, слои источник/TIN/классификатор,
-разрез глубина-vs-расстояние по двум кликам. Автор ушёл, велел делать автономно.
+Request: "viewer for ALL downloaded charts" (581 ENC) — chart picker, source/TIN/classifier layers,
+depth-vs-distance cross-section on two clicks. Author left, told to work autonomously.
 
-**Ключевое открытие при разведке:** старый вьювер (052) уже эволюционировал в generic probe-рендерер
-(`window.LEADLINE_PROBE`, дерево слоёв из имён `группа/подпись`). Постановка задачи (additive label-поле
-в ViewerData JSON) была написана ДО этого. Спросил автора — подтвердил probe-путь. Это сэкономило
-переписывание: классификатор лёг отдельными probe-слоями, галерея реюзнула рисовалку.
+**Key discovery during exploration:** the old viewer (052) had already evolved into a generic probe-renderer
+(`window.LEADLINE_PROBE`, layer tree from names `group/label`). The task statement (additive label field in
+ViewerData JSON) was written BEFORE that. Asked the author — confirmed probe path. This saved a rewrite:
+the classifier landed as separate probe layers, the gallery reused the renderer.
 
-**Чистый сэмплер как один источник для фичи И теста.** Разрез не должен «считать своё». Вынес
-барицентрику в `profile_sample.js` (без three.js) — её импортирует и браузерный разрез, и node-паритет-
-тест. C++ golden = `sampleDepth` по базовому TIN; наив-дисплей-меш (k=1) = тот же P1-план -> паритет по
-построению. Проверка: 100% проб, maxErr ≤ 3.4 см на 4 реальных картах. Расхождение = квантизация запроса
-в C++ (≤0.5 клетки), НЕ «JS считает своё» — ровно как предсказал до прогона.
+**Clean sampler as single source for feature AND test.** The cross-section must not "compute its own." Moved
+barycentric interpolation to `profile_sample.js` (no three.js) — imported by both the browser section and
+the node parity test. C++ golden = `sampleDepth` on base TIN; naive display mesh (k=1) = same P1 plan →
+parity by construction. Check: 100% of probes, maxErr ≤ 3.4 cm on 4 real charts. Discrepancy = query
+quantization in C++ (≤0.5 cell), NOT "JS computing its own" — exactly as predicted before the run.
 
-**Дедуп под чужой wip.** `classifyAll`/`featureSupported` дублировались в двух tool-файлах. Вынес в
-`src/geomorph/feature_support`. Но `inspect_at.cpp` — это wip #103; рефактор посреди чужой фичи запрещён,
-и хелперы там переплетены с другими диагностиками. Решение: модуль канонизирует, `geometry_inspection_export`
-(завершённый #100) переключён, `inspect_at` НЕ тронут (его копия осталась, помечено follow-up). Паритет
-модуля со старым кодом — по граням на US5NY1CM: совпало в ноль (Channel 2317/1184, Ridge 2090/718, …).
+**Dedup under someone else's wip.** `classifyAll`/`featureSupported` were duplicated in two tool files.
+Moved to `src/geomorph/feature_support`. But `inspect_at.cpp` is wip #103; refactoring in the middle of
+someone else's feature is forbidden, and helpers there are intertwined with other diagnostics. Solution:
+module is canonical, `geometry_inspection_export` (completed #100) switched over, `inspect_at` NOT touched
+(its copy remained, marked follow-up). Module parity with old code — by faces on US5NY1CM: matched to zero
+(Channel 2317/1184, Ridge 2090/718, …).
 
-**Неожиданность — перф.** Классификатор (`classifyFace` корридор-зонды по граням) тяжёлый: крупная ENC в
-Debug 10–60 с, US3CA14M = 132k граней. «Все 581» оказались Release-батчем на минуты, не Debug-прогоном.
-Поэтому дефолтный CAP скромный, скрипт умеет Release. Честно записал: это стоимость фичи, не баг.
+**Unexpected — performance.** The classifier (`classifyFace` corridor probes per face) is heavy: large ENC
+in Debug 10–60 s, US3CA14M = 132k faces. "All 581" turned out to be a Release batch taking minutes, not a
+Debug run. Hence the default CAP is conservative, the script supports Release. Recorded honestly: this is
+the cost of the feature, not a bug.
 
-**Мета.** Гейт визуальный (автор крутит/тыкает) — за автором; всё машинно-проверяемое закрыл headless
-(паритет, дедуп-по-граням, детерминизм байт-в-байт, старый viewer цел, пикер реально перезагружает).
+**Meta.** Visual gate (author rotates/clicks) — up to the author; everything machine-checkable closed
+headless (parity, dedup-by-face, byte-for-byte determinism, old viewer intact, picker actually reloads).
 
-## #107 Берег/причал на нулевом датуме — стена рвётся вода→0 (2026-06-26)
+## #107 Coastline/quay wall to zero datum — wall breaks water→0 (2026-06-26)
 
-Запрос: проверить, что 054-разрыв реально генерится по причалам реальных карт. Автор ушёл,
-велел делать автономно.
+Request: verify that the 054-step actually generates on quay walls of real charts. Author left, told to work
+autonomously.
 
-**Проверка вскрыла две вещи. Первая — поправка к собственной картине:** «стены» в `data/enc`
-сделаны `enc_to_chart.py`, где `WALL` = **COALNE (берег)**, не SLCONS-причал (тот в отдельном
-`ingest_s57.py`, для этих карт не гонялся). LAND-полигоны (LNDARE) есть, но в TIN не кладутся.
+**Check exposed two things. First — correction to own picture:** "walls" in `data/enc` are made by
+`enc_to_chart.py` where `WALL` = **COALNE (coastline)**, not SLCONS-quay (that is in a separate
+`ingest_s57.py`, not run for these charts). LAND polygons (LNDARE) exist but are not placed in the TIN.
 
-**Вторая — разрыв почти не возникал.** Замер (добавил в `chart_audit` диагностику `СТЕНЫ`:
-resolved/maxContrast/z-разрывов/worstJump): US4AK3KP 61/6461 узлов resolved; US4AK2BF, US4AK3KS —
-**0**. Причина (не на веру — по коду `wall_zdouble.cpp:resolveNode`): `resolveNode` требовал
-не-стенного соседа с ОБЕИХ сторон; у берега-у-суши узлы только с воды → `resolved=false` → фолбэк
-на наив. «Прошло на фикстуре (вода с двух сторон) ≠ работает на данных» — ровно тот разрыв.
+**Second — the step barely occurred.** Measurement (added `WALLS` diagnostics to `chart_audit`:
+resolved/maxContrast/z-breaks/worstJump): US4AK3KP 61/6461 nodes resolved; US4AK2BF, US4AK3KS —
+**0**. Reason (verified in code `wall_zdouble.cpp:resolveNode`, not taken on faith): `resolveNode`
+required a non-wall neighbor on BOTH sides; at a coastline-next-to-land nodes exist only on the water side
+→ `resolved=false` → fallback to naive. "Passed on fixture (water on both sides) ≠ works on data" —
+exactly that gap.
 
-**Тупик №1 (verify-on-real-data поймал сразу).** Очевидное «ингестить LAND как z=0» (cdt_input)
-СЛОМАЛО берег: LNDARE-граница совпадает с COALNE-стеной точка-в-точку, добавил то же ребро
-`wall=false` ПОСЛЕ берега → `applyFlags` перезаписал wall-флаг → `wall-узлов=0`, +DEPARE-нарушения.
-Откатил. Урок: совпадающую геометрию нельзя дублировать как другой тип констрейнта.
+**Dead end #1 (caught by verify-on-real-data immediately).** The obvious "ingest LAND as z=0" (cdt_input)
+BROKE the coastline: LNDARE boundary coincides with COALNE wall point-for-point, added the same edge
+`wall=false` AFTER the wall → `applyFlags` overwrote the wall flag → `wall-nodes=0`, +DEPARE violations.
+Rolled back. Lesson: coincident geometry cannot be duplicated as a different constraint type.
 
-**Решение — на уровне механизма, без новой геометрии.** Пустой (сухой) бок стены = суша → датум
-`kCoastlineDatum=0`. `buildWallField`/`resolveNode`: хватит соседа с ОДНОЙ стороны, пустую сажаем
-на 0. Замер после: KP resolved 61→4248 (z-разрывов 10→908), BF 0→77 (63 разрыва, 20 м), 456612
-0→76 (6 м). originals-exact цел; DEPARE +2/5044 на одной карте (worst не изменился — досущ
-nested-DEPARE, не мой). KS почти не рвётся (1 разрыв) — берег там на границе хелла, сухих граней
-нет; не баг, просто нет поверхности суши, до которой падать.
+**Solution — at mechanism level, no new geometry.** Empty (dry) side of wall = land → datum
+`kCoastlineDatum=0`. `buildWallField`/`resolveNode`: one neighbor is enough, place the empty side at 0.
+Measurement after: KP resolved 61→4248 (z-breaks 10→908), BF 0→77 (63 breaks, 20 m), 456612 0→76 (6 m).
+originals-exact intact; DEPARE +2/5044 on one chart (worst unchanged — pre-existing nested-DEPARE, not my
+issue). KS barely breaks (1 break) — coastline there is at the domain boundary, no dry faces; not a bug,
+simply no land surface to drop to.
 
-**Гейт + тест.** Тест `wall_zdouble_coastline_drops_to_zero_datum` (односторонний чарт: данные
-только западнее → 20/21 узла резолвятся к 0, обрыв 14 м). Визуальный гейт (вьювер US4AK2BF,
-`data/gate107/`) — за автором. Шаг 2 (высота причала 3 м, знак над нулём) ждёт тега берег/причал
-в формате .chart — задача 107 шаг 2.
+**Gate + test.** Test `wall_zdouble_coastline_drops_to_zero_datum` (one-sided chart: data only to the west
+→ 20/21 nodes resolve to 0, break 14 m). Visual gate (viewer US4AK2BF, `data/gate107/`) — up to the
+author. Step 2 (quay height 3 m, sign above datum) waits for coastline/quay tag in .chart format — task
+107 step 2.

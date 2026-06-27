@@ -16,7 +16,7 @@ LL_TEST(point_equality)
 
 LL_TEST(quantizer_grid_roundtrip_is_exact)
 {
-  // Точка, уже лежащая на сетке, проходит grid -> world -> grid без потерь.
+  // Point already on grid passes grid -> world -> grid without loss.
   const Quantizer q(1000.0, -5.0, 7.5);
   const std::int64_t samples[] = {0, 1, -1, 1234567, -89012, leadline::kGridMax - 1};
   for (std::int64_t gx : samples)
@@ -32,8 +32,8 @@ LL_TEST(quantizer_grid_roundtrip_is_exact)
 
 LL_TEST(quantizer_rounds_to_nearest_grid_node)
 {
-  const Quantizer q(100.0, 0.0, 0.0); // 1 единица сетки = 0.01 мира
-  // 0.014 -> 1.4 -> округление к 1; 0.016 -> 1.6 -> к 2.
+  const Quantizer q(100.0, 0.0, 0.0); // 1 grid unit = 0.01 world
+  // 0.014 -> 1.4 -> round to 1; 0.016 -> 1.6 -> to 2.
   CHECK(q.toGrid(0.014, 0.0).x == 1);
   CHECK(q.toGrid(0.016, 0.0).x == 2);
 }

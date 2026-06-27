@@ -1,12 +1,12 @@
-// ИССЛЕДОВАНИЕ (058 follow-up): провенанс вершин щепок + плоскостность, кросс-таб против "invalid flat".
-// Щепка = грань с минимальным углом < 10°. Вопрос: on-constraint щепки (longest edge на контуре/стене)
-// — это те же "невалидные плоские" треугольники (все 3 вершины равной глубины, без соундингов), что
-// detectFlatFeatures помечал как ложную банку? ИНСТРУМЕНТ (ungated), ядро геометрии не трогаем.
+// INVESTIGATION (058 follow-up): sliver vertex provenance + planarity, cross-tabulation vs "invalid flat".
+// Sliver = face with minimum angle < 10°. Question: on-constraint slivers (longest edge on contour/wall)
+// — are they the same "invalid flat" triangles (all 3 vertices at equal depth, no soundings) that
+// detectFlatFeatures marked as false bank? INSTRUMENT (ungated), core geometry untouched.
 //
-// ПРОВЕНАНС вершины восстанавливаем из чарта: узел — SOUNDING, если его координата совпала с позицией
-// соундинга; CONTOUR — если только из контурной вершины; WALL — по флагу in.wallNode. Дедуп в
-// cdtInputFromChart склеивает совпавшие координаты, поэтому узел может быть и sounding, и contour:
-// приоритет "есть соундинг" (sounding-membership) — он несёт реальную глубину.
+// PROVENANCE of a vertex recovered from chart: node — SOUNDING if its coordinate matched a sounding position;
+// CONTOUR — if from contour vertex only; WALL — by in.wallNode flag. Dedup in cdtInputFromChart merges
+// coincident coordinates, so a node can be both sounding and contour: priority "has sounding"
+// (sounding-membership) — it carries real depth.
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -79,7 +79,7 @@ CMap buildConstraintMap(const std::vector<ConstraintSegment> &cs)
 
 bool isCon(const CMap &cmap, int u, int v) { return cmap.count({std::min(u, v), std::max(u, v)}) > 0; }
 
-// Провенанс: для каждого узла — был ли его координат соундингом в исходном чарте.
+// Provenance: for each node — whether its coordinate was a sounding in the original chart.
 std::vector<bool> soundingMembership(const SparseChart &chart, const std::vector<Point> &nodes)
 {
   std::map<std::pair<std::int64_t, std::int64_t>, bool> snd;
@@ -95,10 +95,10 @@ std::vector<bool> soundingMembership(const SparseChart &chart, const std::vector
   return isSnd;
 }
 
-struct Cell // одна ячейка кросс-таба
+struct Cell // one cross-tab cell
 {
-  long flatAllContour = 0; // FLAT и без соундинга
-  long flatHasSnd = 0;     // FLAT, но есть соундинг (равные глубины всё равно)
+  long flatAllContour = 0; // FLAT and no sounding
+  long flatHasSnd = 0;     // FLAT, but has sounding (equal depths regardless)
   long nonflatAllContour = 0;
   long nonflatHasSnd = 0;
   void add(bool flat, bool hasSnd)
@@ -122,13 +122,13 @@ struct Stats
   long verts = 0;
   long faces = 0;
   long slivers = 0;
-  Cell onCon; // on-constraint щепки
+  Cell onCon; // on-constraint slivers
   Cell interior;
-  // overlap: пересечение множеств "sliver-face" и "detectFlatFeatures-face"
+  // overlap: intersection of "sliver-face" and "detectFlatFeatures-face" sets
   long flatFeatures = 0;        // |detectFlatFeatures|
-  long flatFeatSliver = 0;      // из них являются щепками
-  long flatFeatOnConSliver = 0; // из них on-constraint щепки
-  long sliverFlatAny = 0; // щепок, у которых isFlat (вне зависимости от detectFlatFeatures)
+  long flatFeatSliver = 0;      // of those are slivers
+  long flatFeatOnConSliver = 0; // of those are on-constraint slivers
+  long sliverFlatAny = 0;       // slivers with isFlat (regardless of detectFlatFeatures)
 
   void add(const Stats &o)
   {
@@ -156,7 +156,7 @@ bool faceIsSliver(const Triangle &t, const std::vector<Point> &v)
                   v[static_cast<std::size_t>(t.c)]) < kMinAngleDeg;
 }
 
-// FLAT по тому же критерию, что bank_pit::isFlat — ТОЧНОЕ равенство глубин (целочисленная сетка/уровни).
+// FLAT by the same criterion as bank_pit::isFlat — EXACT depth equality (integer grid/levels).
 bool faceIsFlat(const Triangle &t, const std::vector<double> &dep)
 {
   const double za = dep[static_cast<std::size_t>(t.a)];
@@ -222,7 +222,7 @@ void classifyChart(const std::string &path, Stats &st, int examplesWanted)
     }
   }
 
-  // detectFlatFeatures — та самая "invalid flat / ложная банка" популяция. Меряем overlap с щепками.
+  // detectFlatFeatures — the very "invalid flat / false bank" population. Measure overlap with slivers.
   const std::vector<FlatFeature> feats = detectFlatFeatures(tin, dcel);
   st.flatFeatures += static_cast<long>(feats.size());
   for (const FlatFeature &ff : feats)
@@ -258,7 +258,7 @@ int main(int argc, char **argv)
     return 2;
   }
   std::printf(
-      "ПРОВЕНАНС+ПЛОСКОСТНОСТЬ щепок vs invalid-flat. minAngle<%.0f°=щепка. FLAT=точное равенство 3 глубин.\n\n",
+      "PROVENANCE+PLANARITY of slivers vs invalid-flat. minAngle<%.0f°=sliver. FLAT=exact equality of 3 depths.\n\n",
       kMinAngleDeg);
 
   Stats agg;
@@ -274,21 +274,22 @@ int main(int argc, char **argv)
     agg.add(one);
   }
 
-  std::printf("\n=== КРОСС-ТАБ по %d чартам: {on-constraint, interior} × {flat,non-flat} × {all-contour,has-snd} ===\n",
-              argc - 1);
-  std::printf("вершин=%ld граней=%ld ЩЕПОК=%ld\n", agg.verts, agg.faces, agg.slivers);
+  std::printf(
+      "\n=== CROSS-TAB over %d charts: {on-constraint, interior} × {flat,non-flat} × {all-contour,has-snd} ===\n",
+      argc - 1);
+  std::printf("vertices=%ld faces=%ld SLIVERS=%ld\n", agg.verts, agg.faces, agg.slivers);
   printCell("ON-CON", agg.onCon);
   printCell("INTERIOR", agg.interior);
 
-  std::printf("\n=== INVALID-FLAT OVERLAP (detectFlatFeatures = популяция 'ложная банка') ===\n");
+  std::printf("\n=== INVALID-FLAT OVERLAP (detectFlatFeatures = population of 'false bank') ===\n");
   const double ff = agg.flatFeatures > 0 ? static_cast<double>(agg.flatFeatures) : 1.0;
   const double sl = agg.slivers > 0 ? static_cast<double>(agg.slivers) : 1.0;
-  std::printf("  flatFeatures (детект банок/ям из плоских граней) = %ld\n", agg.flatFeatures);
-  std::printf("  из них являются ЩЕПКАМИ                          = %ld (%.1f%% от flatFeat)\n", agg.flatFeatSliver,
-              100.0 * agg.flatFeatSliver / ff);
-  std::printf("  из них on-constraint щепки                       = %ld (%.1f%% от flatFeat)\n",
+  std::printf("  flatFeatures (detection of banks/pits from flat faces) = %ld\n", agg.flatFeatures);
+  std::printf("  of those are SLIVERS                                   = %ld (%.1f%% of flatFeat)\n",
+              agg.flatFeatSliver, 100.0 * agg.flatFeatSliver / ff);
+  std::printf("  of those are on-constraint slivers                     = %ld (%.1f%% of flatFeat)\n",
               agg.flatFeatOnConSliver, 100.0 * agg.flatFeatOnConSliver / ff);
-  std::printf("  щепок, которые FLAT (isFlat, любой longest edge) = %ld (%.1f%% от щепок)\n", agg.sliverFlatAny,
+  std::printf("  slivers that are FLAT (isFlat, any longest edge)       = %ld (%.1f%% of slivers)\n", agg.sliverFlatAny,
               100.0 * agg.sliverFlatAny / sl);
   return 0;
 }

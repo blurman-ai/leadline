@@ -1,96 +1,95 @@
-# 092 — Contour correspondence + slope-lines (источник градиентного поля: морфологический сосед на соседнем контуре)
+# 092 — Contour correspondence + slope-lines (source of gradient field: morphological neighbor on adjacent contour)
 
-- Стадия: 4 (фундамент-слой под 088/090/091)
-- Модуль: GEOMORPH / INGEST (контурный граф)
-- Сложность: hard
-- Зависит от: contour_extract (есть), 083 (контур-скелет = локус неоднозначности), 030/088 (градиент для трассировки slope-line)
-- Блокирует: 090, 091 (и питает 088)
+- Stage: 4 (foundation layer for 088/090/091)
+- Module: GEOMORPH / INGEST (contour graph)
+- Complexity: hard
+- Depends on: contour_extract (exists), 083 (contour skeleton = locus of ambiguity), 030/088 (gradient for slope-line tracing)
+- Blocks: 090, 091 (and feeds 088)
 
-## Цель
+## Goal
 
-Заполнить дыру **между контурным графом и градиентным полем**. Дана точка на изобате 10 м — **какая
-точка на изобате 20 м её морфологический сосед?** Из этого соответствия рождаются: направление
-градиента, Hormann-дистанция, ось канала, ось гребня. Сейчас градиентное поле (088) есть, но его
-**источник** между разреженными контурами не формализован — этот слой его даёт. Это следующее
-крупное неизвестное в архитектуре.
+Fill the gap **between the contour graph and the gradient field**. Given a point on the 10 m isobath — **which
+point on the 20 m isobath is its morphological neighbor?** From this correspondence arise: gradient direction,
+Hormann distance, channel axis, ridge axis. Currently, the gradient field (088) exists, but its
+**source** between sparse contours is not formalized — this layer provides it. This is the next
+major unknown in the architecture.
 
-## Зачем слой (что он питает)
+## Why the layer (what it feeds)
 
-- cross-стороны **Coons-полосы (090)** = slope-lines между соответствующими точками;
-- **Hormann-дистанция (091)** = расстояние вдоль slope-line до каждого контура;
-- **ось канала/гребня (089)** = там, где соответствие ВЕТВИТСЯ/неоднозначно (медиальная ось);
-- **макро-направление склона** там, где локальный TIN-градиент плоск (между редкими контурами) — 088.
+- cross-sides of **Coons strip (090)** = slope-lines between corresponding points;
+- **Hormann distance (091)** = distance along slope-line to each contour;
+- **channel/ridge axis (089)** = where correspondence BRANCHES/is ambiguous (medial axis);
+- **macro slope direction** where local TIN gradient is flat (between sparse contours) — 088.
 
-## Что сделать (TIN / контур-граф нативно, без растра — C2)
+## What to do (TIN / contour graph native, no raster — C2)
 
-### 1. Контурный граф
-Узлы — контуры (полилинии уровня), рёбра — «соседство» (контур N граничит с N+1 через полосу без
-промежуточного уровня). Частично есть (contour_extract + DEPARE-лестница) — сформализовать соседство
-как граф (кто чей сосед, через какую полосу).
+### 1. Contour graph
+Nodes are contours (level polylines), edges are "adjacency" (contour N borders N+1 across a strip with no
+intermediate level). Partially exists (contour_extract + DEPARE ladder) — formalize adjacency
+as a graph (who is whose neighbor, via what strip).
 
-### 2. Соответствие точек — несколько методов, **визуально сравнить** (канон автора)
-- **nearest-point**: ближайшая точка соседнего контура. Дёшево; врёт на изгибах/асимметрии русла.
-- **normal-ray**: луч по нормали контура до пересечения с соседним. Точнее по направлению; луч может
-  не попасть или попасть в чужой контур → обработать промах.
-- **mutual-nearest**: A↔B взаимно ближайшие — устойчивое подмножество (принцип stable matching);
-  это якоря, между ними соответствие интерполируется.
-- Выбор/комбинация — параметр; на гейте сравнить, как метод влияет на slope-lines.
+### 2. Point correspondence — several methods, **compare visually** (author's canon)
+- **nearest-point**: nearest point on adjacent contour. Cheap; wrong on bends/channel asymmetry.
+- **normal-ray**: ray along contour normal until intersection with adjacent contour. More accurate directionally; ray may
+  miss or hit wrong contour → handle miss.
+- **mutual-nearest**: A↔B mutually nearest — stable subset (stable matching principle);
+  these are anchors, correspondence interpolated between them.
+- Choice/combination — parameter; compare on gate how method affects slope-lines.
 
 ### 3. Slope-line tracing
-- Связующая кривая между соответствующими точками = **интегральная кривая поля градиента (088)** от
-  контура N до N+1 (steepest descent), согласованная с локальным градиентом.
-- **SSSC** (Steepest Slope Segment Chain) — как **lineage** идеи «цепочка ближайших крутейших
-  сегментов», но **TIN-нативно** (по граням/рёбрам DCEL), БЕЗ заливки растра (C2). Цитировать
-  Ardiansyah-Yokoyama 2002 как источник концепции, реализовать по DCEL.
+- Connecting curve between corresponding points = **integral curve of gradient field (088)** from
+  contour N to N+1 (steepest descent), consistent with local gradient.
+- **SSSC** (Steepest Slope Segment Chain) — as **lineage** of idea "chain of steepest segments",
+  but **TIN-native** (along DCEL faces/edges), WITHOUT raster fill (C2). Cite
+  Ardiansyah-Yokoyama 2002 as source of concept, implement via DCEL.
 
-### 4. Неоднозначность у седловин + ветвление у каналов/гребней
-- Где точка контура «смотрит» на ДВА соседних контура (или slope-line раздваивается) — соответствие
-  неоднозначно. **Локус неоднозначности = медиальная ось / скелет контуров (083, Thibault-Gold) =
-  линия гребня/тальвега.** Это НЕ баг — это сигнал оси фичи.
-- **Branch selection:** у канала slope-lines с двух берегов сходятся на ось (тальвег); у гребня —
-  расходятся от оси. Правило выбора ветви = знак плановой кривизны (089/corridor) + к какому берегу
-  ближе.
-- У **седловины** соответствие не определено однозначно → пометить, низкая confidence, **не выдумывать**.
+### 4. Ambiguity at saddles + branching at channels/ridges
+- Where a contour point "looks at" TWO adjacent contours (or slope-line bifurcates) — correspondence
+  is ambiguous. **Locus of ambiguity = medial axis / contour skeleton (083, Thibault-Gold) =
+  ridge/valley line.** This is NOT a bug — it is a signal of feature axis.
+- **Branch selection:** for channels slope-lines from both banks converge on axis (thalweg); for ridges —
+  diverge from axis. Branch selection rule = sign of plan curvature (089/corridor) + proximity to which bank.
+- At **saddles** correspondence is not uniquely defined → mark, low confidence, **do not fabricate**.
 
-## Гейт + тест (визуальное сравнение методов — канон автора)
+## Gate + test (visual method comparison — author's canon)
 
-- **Гейт (/view):** нарисовать slope-lines/соответствия ТРЕМЯ методами (nearest / normal-ray / mutual)
-  на тайле — видно, где они расходятся, где садятся на ось; контур-скелет (083) поверх — видно, что
-  ось неоднозначности = ось фичи.
-- **Инвариант-тесты:** (1) синтет. склон (параллельные прямые контуры) — все три метода дают
-  перпендикуляр (известный ответ); (2) синтет. русло — slope-lines с берегов сходятся на тальвег
-  (медиальную ось); (3) mutual-nearest симметрично (A→B и B→A совпадают на якорях); (4) у седловины
-  метод **помечает неоднозначность**, не выдаёт мусор; (5) детерминизм.
+- **Gate (/view):** draw slope-lines/correspondences with THREE methods (nearest / normal-ray / mutual)
+  on tile — see where they diverge, where they sit on axis; contour skeleton (083) on top — see that
+  locus of ambiguity = feature axis.
+- **Invariant tests:** (1) synthetic slope (parallel straight contours) — all three methods give
+  perpendicular (known answer); (2) synthetic channel — slope-lines from banks converge on thalweg
+  (medial axis); (3) mutual-nearest is symmetric (A→B and B→A coincide on anchors); (4) at saddle
+  method **marks ambiguity**, does not output garbage; (5) determinism.
 
-## Публичные источники
+## Public sources
 
-- **Hormann-Spinello-Schröder 2003** (slope-lines / gradient curves между контурами — = 091).
-- **Aumann, Ebner & Tang 1991** (структурные линии из контуров — уже в GLOSSARY thalweg);
-  **Thibault-Gold 2000 + Prasad 1997** (контур-скелет / медиальная ось = локус соответствия-
-  неоднозначности — уже задача 083).
+- **Hormann-Spinello-Schröder 2003** (slope-lines / gradient curves between contours — = 091).
+- **Aumann, Ebner & Tang 1991** (structural lines from contours — already in GLOSSARY thalweg);
+  **Thibault-Gold 2000 + Prasad 1997** (contour skeleton / medial axis = locus of correspondence
+  ambiguity — task 083).
 - **SSSC:** Ardiansyah & Yokoyama 2002, ISPRS J. 57(1):86-101, DOI 10.1016/S0924-2716(02)00117-X —
-  концепция steepest-slope-segment-chain (**lineage**; TIN-адаптация по DCEL, не растровая заливка C2).
-- nearest / normal-ray / mutual-nearest correspondence — контур-реконструкция terrain (общая техника);
-  **needs-citation:** найти solid публичный источник при реализации; mutual-nearest опереть на
-  stable-matching (Gale-Shapley) как принцип.
-- Добавить GLOSSARY «contour correspondence / slope-line» при реализации.
+  steepest-slope-segment-chain concept (**lineage**; TIN-adaptation via DCEL, not raster fill C2).
+- nearest / normal-ray / mutual-nearest correspondence — terrain contour reconstruction (common technique);
+  **needs-citation:** find solid public source at implementation; base mutual-nearest on
+  stable-matching (Gale-Shapley) as principle.
+- Add GLOSSARY "contour correspondence / slope-line" at implementation.
 
-## Заметки clean-room
+## Clean-room notes
 
-Методы публичны (Hormann/Aumann/Thibault-Gold/SSSC); **растра НЕТ** (всё по контур-графу/DCEL; SSSC —
-концепция, не растровая заливка); **новых вершин не вставляет** (это слой структуры; вставку делает 090);
-confidence: неоднозначные соответствия → низкая confidence (C5). Для самих correspondence-правил
-(nearest/normal-ray/mutual) — `needs-citation` проверка при реализации, mutual опереть на stable-matching.
+Methods are public (Hormann/Aumann/Thibault-Gold/SSSC); **no raster** (everything via contour graph/DCEL; SSSC —
+concept, not raster fill); **does not insert new vertices** (this is a structure layer; insertion is done by 090);
+confidence: ambiguous correspondences → low confidence (C5). For correspondence rules themselves
+(nearest/normal-ray/mutual) — `needs-citation` check at implementation, base mutual on stable-matching.
 
-## Связь с остальными (этот слой — источник)
+## Relationships with others (this layer — source)
 
-- **092 → 088:** даёт макро-направление там, где локальный градиент плоск (редкие контуры).
-- **092 → 090:** slope-lines = cross-стороны Coons-полосы / ось профиля-сплайна; место вставки лежит на них.
-- **092 → 091:** Hormann-дистанция = расстояние вдоль slope-line.
-- **092 ↔ 089:** ось неоднозначности соответствия = ось фичи (канал/гребень).
-- **092 ↔ 083:** контур-скелет (083) = локус неоднозначности; 092 его **использует, не дублирует**.
+- **092 → 088:** provides macro direction where local gradient is flat (sparse contours).
+- **092 → 090:** slope-lines = cross-sides of Coons strip / spline profile axis; insertion point lies on them.
+- **092 → 091:** Hormann distance = distance along slope-line.
+- **092 ↔ 089:** locus of correspondence ambiguity = feature axis (channel/ridge).
+- **092 ↔ 083:** contour skeleton (083) = locus of ambiguity; 092 **uses it, does not duplicate**.
 
-## НЕ делать
+## Do NOT
 
-Не растр (SSSC — только концепция). Не дублировать скелет 083. Не выдумывать соответствие у седловин
-(помечать неоднозначность). Не вставлять вершины (это 090).
+No raster (SSSC — concept only). Do not duplicate skeleton 083. Do not fabricate correspondence at saddles
+(mark ambiguity). Do not insert vertices (that is 090).

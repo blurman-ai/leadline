@@ -9,7 +9,7 @@
 namespace leadline
 {
 
-// Георефералка регулярной сетки поля (passive data carrier). Узел (i, j) -> мировая точка
+// Georeferencing for regular grid field (passive data carrier). Node (i, j) -> world point
 // (x0 + i*dx, y0 + j*dy).
 struct GridSpec
 {
@@ -21,8 +21,8 @@ struct GridSpec
   double dy = 1.0;
 };
 
-// Плотное поле глубин — ТОЛЬКО ground truth (BRIEF §1, §4), не вход пайплайна. Значения
-// row-major по j, затем i.
+// Dense depth field — ONLY ground truth (BRIEF §1, §4), not pipeline input. Values
+// row-major by j, then i.
 class TruthField
 {
 public:
@@ -39,10 +39,10 @@ public:
   [[nodiscard]] double at(int i, int j) const { return values_[index(i, j)]; }
   void set(int i, int j, double v) { values_[index(i, j)] = v; }
 
-  // Текстовый grid-формат: строка "nx ny x0 y0 dx dy", затем ny строк по nx значений.
+  // Text grid format: line "nx ny x0 y0 dx dy", then ny rows of nx values.
   void writeText(const std::string &path) const;
 
-  // Прочитать поле из того же формата (для реального DTM, конвертированного на ingest-границе).
+  // Read field from same format (for real DTM converted at ingest boundary).
   static TruthField readText(const std::string &path);
 
 private:
@@ -52,7 +52,7 @@ private:
   std::vector<double> values_;
 };
 
-// Сэмплировать аналитическое дно на сетку spec (truth).
+// Sample analytical seabed to grid spec (truth).
 TruthField sampleSeabed(const SeabedParams &p, const GridSpec &spec);
 
 } // namespace leadline

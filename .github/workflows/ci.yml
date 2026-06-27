@@ -6,7 +6,7 @@ on:
   pull_request:
     branches: [master]
 
-# Отменяем in-progress прогоны для того же ref, экономим минуты на частых пушах.
+# Cancel in-progress runs for the same ref, save minutes on frequent pushes.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -81,7 +81,7 @@ jobs:
         run: |
           ./build/debug/leadline --version
           ./build/debug/leadline --help
-          # exit 2 на неизвестном аргументе (проверяем точный код — `cmd || test` пуст на exit 0):
+          # exit 2 on unknown argument (check exact code — `cmd || test` empty on exit 0):
           rc=0; ./build/debug/leadline --no-such-flag || rc=$?
           test "$rc" -eq 2
 
@@ -117,9 +117,9 @@ jobs:
             -I src \
             src/
 
-      # lizard: gate. Пороги из CLAUDE.md / docs/code_quality (CCN<=15, NLOC<=30, args<=5).
-      # NLOC (не физическая длина): иначе документированный код штрафуется за комментарии.
-      # tests/ исключены из бюджета сложности.
+      # lizard: gate. Thresholds from CLAUDE.md / docs/code_quality (CCN<=15, NLOC<=30, args<=5).
+      # NLOC (not physical length): else documented code penalized for comments.
+      # tests/ excluded from complexity budget.
       - name: lizard (cyclomatic complexity + function length)
         run: |
           lizard --CCN 15 -T nloc=30 --arguments 5 --warnings_only src/ | tee lizard-report.txt
@@ -128,7 +128,7 @@ jobs:
             exit 1
           fi
 
-      # clang-tidy — warning-only baseline, не валит сборку, артефакт сохраняется.
+      # clang-tidy — warning-only baseline, does not break build, artifact preserved.
       - name: clang-tidy (warning-only)
         continue-on-error: true
         run: |
@@ -169,9 +169,9 @@ jobs:
           base="${{ github.base_ref }}"
           git fetch --no-tags --depth=1 origin "+refs/heads/$base:refs/remotes/origin/$base"
 
-      # Pinned release binary вместо сборки из исходников: секунды вместо ~3-4 мин.
-      # Static-asset работает на любом дистрибутиве; пин по тегу + checksum (не latest)
-      # — воспроизводимость и защита от подмены. См. cpparch/docs/ci_usage.md.
+      # Pinned release binary instead of building from source: seconds instead of ~3-4 min.
+      # Static asset works on any distro; pin by tag + checksum (not latest)
+      # — reproducibility and protection from tampering. See cpparch/docs/ci_usage.md.
       - name: Install archcheck
         env:
           ARCHCHECK_VERSION: v0.1.0
@@ -217,7 +217,7 @@ jobs:
   coverage:
     name: Coverage gate (lcov, src/ only)
     runs-on: ubuntu-24.04
-    # Параллельно build / static-analysis. Зеркалит локальный scripts/check_coverage.sh.
+    # Parallel with build / static-analysis. Mirrors local scripts/check_coverage.sh.
 
     steps:
       - name: Checkout
@@ -228,8 +228,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ninja-build cmake g++-13 lcov
 
-      # ubuntu-24.04 ставит lcov 2.x (строже 1.13) и требует gcov той же версии, что компилятор.
-      # GCOV_TOOL/LCOV_IGNORE — хуки в scripts/check_coverage.sh, локально (lcov 1.13) пустые.
+      # ubuntu-24.04 installs lcov 2.x (stricter than 1.13) and requires gcov same version as compiler.
+      # GCOV_TOOL/LCOV_IGNORE — hooks in scripts/check_coverage.sh, locally (lcov 1.13) empty.
       - name: Run coverage gate
         env:
           CC: gcc-13

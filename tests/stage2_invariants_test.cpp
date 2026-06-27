@@ -67,7 +67,7 @@ std::set<std::pair<int, int>> meshEdges(const ConstrainedTriangulation &ct)
   return edges;
 }
 
-// Сколько рёбер сетки строго пересекают какой-либо wall-сегмент (инвариант «не течёт» -> 0).
+// How many mesh edges strictly cross any wall-segment (invariant "no leak" -> 0).
 int meshEdgesCrossingWalls(const ConstrainedTriangulation &ct)
 {
   const std::set<std::pair<int, int>> edges = meshEdges(ct);
@@ -84,7 +84,7 @@ int meshEdgesCrossingWalls(const ConstrainedTriangulation &ct)
     {
       if (e.first == w.u || e.first == w.v || e.second == w.u || e.second == w.v)
       {
-        continue; // ребро, инцидентное концу стены, — не «пересечение»
+        continue; // edge incident to wall endpoint — not a "crossing"
       }
       if (properCross(a, b, ct.mesh.vertices[static_cast<std::size_t>(e.first)],
                       ct.mesh.vertices[static_cast<std::size_t>(e.second)]))
@@ -96,7 +96,7 @@ int meshEdgesCrossingWalls(const ConstrainedTriangulation &ct)
   return cross;
 }
 
-// Сетка соундингов 5x5 + горизонтальный контур + вертикальная стена x=250, пересекающая столбцы.
+// 5x5 grid of soundings + horizontal contour + vertical wall x=250 crossing columns.
 SparseChart wallGridChart()
 {
   SparseChart chart;
@@ -117,8 +117,8 @@ SparseChart wallGridChart()
 
 } // namespace
 
-// Реальный ENC-чарт: оригиналы immutable (вершины == узлы, по порядку), каждое ограничение —
-// ребро TIN (constraint-preservation на настоящих публичных данных).
+// Real ENC chart: originals immutable (vertices == nodes, in order), each constraint is a
+// TIN edge (constraint-preservation on real public data).
 LL_TEST(stage2_enc_constraints_preserved_and_originals_exact)
 {
   const SparseChart chart = readChart(LEADLINE_FIXTURES_DIR "/real/enc_us5ny1cm_sub.chart");
@@ -128,7 +128,7 @@ LL_TEST(stage2_enc_constraints_preserved_and_originals_exact)
   REQUIRE(ct.mesh.vertices.size() == in.nodes.size());
   for (std::size_t i = 0; i < in.nodes.size(); ++i)
   {
-    CHECK(ct.mesh.vertices[i] == in.nodes[i]); // оригинал воспроизведён точно
+    CHECK(ct.mesh.vertices[i] == in.nodes[i]); // original reproduced exactly
   }
   REQUIRE(!ct.constrained.empty());
   int missing = 0;
@@ -142,8 +142,8 @@ LL_TEST(stage2_enc_constraints_preserved_and_originals_exact)
   CHECK(missing == 0);
 }
 
-// Стена как break-edge: ни одно ребро сетки не пересекает её (геометрически, точные предикаты),
-// и DCEL рвёт смежность на каждом wall-полуребре. Плюс constraint-preservation.
+// Wall as break-edge: no mesh edge crosses it (geometrically, exact predicates),
+// and DCEL breaks adjacency on each wall half-edge. Plus constraint-preservation.
 LL_TEST(stage2_wall_no_leak_and_constraints_preserved)
 {
   const CdtInput in = cdtInputFromChart(wallGridChart());
@@ -151,9 +151,9 @@ LL_TEST(stage2_wall_no_leak_and_constraints_preserved)
 
   for (const auto &c : ct.constrained)
   {
-    CHECK(meshHasEdge(ct, c.u, c.v)); // контуры и стена — рёбра TIN
+    CHECK(meshHasEdge(ct, c.u, c.v)); // contours and wall are TIN edges
   }
-  CHECK(meshEdgesCrossingWalls(ct) == 0); // ничего не течёт через стену
+  CHECK(meshEdgesCrossingWalls(ct) == 0); // nothing leaks through wall
 
   const Dcel d = buildDcel(ct);
   int wallHe = 0;

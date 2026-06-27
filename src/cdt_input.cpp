@@ -15,8 +15,8 @@ namespace
 
 using NodeIndex = std::map<std::pair<std::int64_t, std::int64_t>, int>;
 
-// Вернуть индекс узла p, создав его при первом появлении (дедуп по точной координате).
-// isWall помечает узел стеной ТОЛЬКО при создании — совпавший с соундингом/контуром остаётся не-стенным.
+// Return index of node p, creating it on first occurrence (dedup by exact coordinate).
+// isWall marks node as wall ONLY on creation — one matching sounding/contour remains non-wall.
 int addNode(CdtInput &in, NodeIndex &idx, const Point &p, double d, bool isWall)
 {
   const auto key = std::make_pair(p.x, p.y);
@@ -37,7 +37,7 @@ void addConstraint(CdtInput &in, NodeIndex &idx, const Segment &seg, double d, b
 {
   const int ia = addNode(in, idx, seg.a, d, wall);
   const int ib = addNode(in, idx, seg.b, d, wall);
-  if (ia != ib) // вырожденный (нулевой длины) сегмент пропускаем
+  if (ia != ib) // skip degenerate (zero-length) segment
   {
     in.constraints.push_back(ConstraintSegment{ia, ib, wall});
   }
@@ -50,7 +50,7 @@ std::int64_t sqDist(const Point &a, const Point &b)
   return dx * dx + dy * dy;
 }
 
-// Ближайший НЕ-стенной сосед узла v по one-ring (полурёбра с началом v); ties -> меньший индекс.
+// Nearest NON-wall neighbor of node v via one-ring (half-edges starting at v); ties → smaller index.
 int oneRingNearestNonWall(const Dcel &dcel, const std::vector<bool> &wallNode, int v)
 {
   int best = -1;
@@ -87,8 +87,8 @@ CdtInput cdtInputFromChart(const SparseChart &chart)
   {
     addNode(in, idx, s.pos, s.depth, false);
   }
-  // Изобаты: исходные DEPCNT. Если их нет — восстановить из границ депт-арей (S-57 UOC §5.4.3):
-  // ребро двух смежных DEPARE = изобата на стыке диапазонов. Так DEPARE-only чарты тоже несут TIN.
+  // Isobaths: original DEPCNT. If missing — recover from DEPARE boundaries (S-57 UOC §5.4.3):
+  // edge of two adjacent DEPARE = isobath at range boundary. This way DEPARE-only charts also carry TIN.
   std::vector<Contour> fromDepare;
   if (chart.contours.empty())
   {
@@ -102,10 +102,10 @@ CdtInput cdtInputFromChart(const SparseChart &chart)
       addConstraint(in, idx, seg, c.level, false);
     }
   }
-  // 094 ВРЕМЕННО ОТКЛЮЧЕНО: наив-TIN строится ТОЛЬКО из соундингов и изобат — не должен знать про
-  // стену (как и про полки/вершины дем). Стена как констрейнт даёт узлы-стены -> resolveWallNodeDepth
-  // копирует в них глубину соседа (терраса) и зазор до контура (сливеры). Стену детектим ПОТОМ по
-  // сгущению изобат + излому нормалей, а не вкладываем. Код оставлен для геоморф-разговора (054).
+  // 094 TEMPORARILY DISABLED: naive TIN built ONLY from soundings and isobaths — should not know about
+  // walls (nor about shelves/DEM vertices). Wall as constraint gives wall-nodes → resolveWallNodeDepth
+  // copies neighbor depth into them (terrace) and gap to contour (slivers). Detect wall LATER by
+  // isobath densification + normal kink, not embed it. Code retained for geomorph discussion (054).
   for (const Wall &w : chart.walls) // EXPERIMENT wall-ON
   {
     for (std::size_t i = 0; i + 1 < w.line.size(); ++i)

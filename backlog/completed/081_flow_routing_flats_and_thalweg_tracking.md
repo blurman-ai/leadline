@@ -1,88 +1,86 @@
-# 081 — Робастная маршрутизация стока: flats/циклы + трассировка тальвега
+# 081 — Robust flow routing: flats/cycles + thalweg tracking
 
-- Стадия: 4
-- Модуль: GEOMORPH
-- Сложность: hard
-- Зависит от: 026, 027
-- Блокирует: 028 (dispersal-area для чистки фланговых гребней), полноценный гейт 027
+- Stage: 4
+- Module: GEOMORPH
+- Complexity: hard
+- Depends on: 026, 027
+- Blocks: 028 (dispersal-area for flank ridge cleanup), full gate 027
 
-## Проблема (зафиксировано измерением, JOURNEY §51, коммит a039bd9)
-Накопление 027 (single-flow из 026) **не трассирует тальвег** на аналитическом дне. Два эффекта,
-разделены числами (`flow_accum_render` + разбор):
-1. **Плоский пол русла → циклы → sink.** 118 sink-граней (3% от 3530), **медиана 35 м от оси канала,
-   61% в пределах 60 м**. Низкоградиентный пол русла даёт неоднозначный steepest-descent — две грани
-   «смотрят» друг на друга → 2-цикл → Kahn не эмитит → sink. Накопление через пол русла НЕ проходит,
-   тальвег «разорван». Это flat-routing, который спека 026/027 явно отложила в под-задачу.
-2. **Региональный наклон доминирует мелкий канал.** База +y наклон 0.018·1000=18 м ≫ глубина канала 9 м,
-   поэтому глобальный сток уходит ОФФШОР (logA 8.44 при y<100 → 10.17 при y>900), высокое накопление в
-   медиане 417 м от оси. Канал — лишь ЛОКАЛЬная депрессия, не перехватывает региональный сток. Это
-   корректная гидрология, не баг: глобальное накопление и локальная тальвег-линия — разные вещи.
+## Problem (fixed by measurement, JOURNEY §51, commit a039bd9)
+Accumulation in 027 (single-flow from 026) **does NOT trace thalweg** on analytic seabed. Two effects,
+separated by numbers (`flow_accum_render` + analysis):
+1. **Flat channel bed → cycles → sink.** 118 sink-faces (3% of 3530), **median 35 m from channel axis,
+   61% within 60 m**. Low-gradient channel bed gives ambiguous steepest-descent — two faces "look at" each
+   other → 2-cycle → Kahn doesn't emit → sink. Accumulation across bed does NOT flow, thalweg is "broken".
+   This is flat-routing that spec 026/027 explicitly deferred to sub-task.
+2. **Regional slope dominates small channel.** Base +y slope 0.018·1000=18 m ≫ channel depth 9 m, so global
+   flow goes OFFSHORE (logA 8.44 at y<100 → 10.17 at y>900), high accumulation median 417 m from axis.
+   Channel is only LOCAL depression, doesn't capture regional flow. This is correct hydrology, not a bug:
+   global accumulation and local thalweg line are different things.
 
-## Текущее состояние (что есть, что держится, что нет)
-- **026 (`flow_direction.{h,cpp}`, коммит 7dbd05d) — ЗАКРЫТО.** Per-face антиградиент + downstreamEdge
-  (сторона выхода — точный orient2d). Числа верны (сток сходится в русло: фланги ±0.84/−0.92). 4 теста, гейт.
-- **027 (`flow_accum.{h,cpp}` + `channel_init.{h,cpp}`, коммит a039bd9) — ЯДРО ВЕРНО, DoD НЕ достигнут.**
-  Инварианты проходят (conservation Σустья=ΣΔ точно, монотонность, детерминизм, концентрация в чаше 9×,
-  порог русла). Гейт `gates/flow_accum_analytic.png` показывает проблему: 5 русел не у оси, 118 sink на оси.
-- Любопытно: sink-грани САМИ трассируют пол русла (61% на оси) — побочный индикатор тальвега.
+## Current state (what exists, what holds, what doesn't)
+- **026 (`flow_direction.{h,cpp}`, commit 7dbd05d) — CLOSED.** Per-face anti-gradient + downstreamEdge
+  (exit side — exact orient2d). Numbers are correct (flow converges to channel: flanks ±0.84/−0.92). 4 tests, gate.
+- **027 (`flow_accum.{h,cpp}` + `channel_init.{h,cpp}`, commit a039bd9) — CORE CORRECT, DoD NOT achieved.**
+  Invariants pass (conservation Σmouths=ΣΔ exactly, monotonicity, determinism, 9× basin concentration,
+  channel threshold). Gate `gates/flow_accum_analytic.png` shows problem: 5 channels off-axis, 118 sink on-axis.
+- Interestingly: sink-faces themselves trace channel bed (61% on-axis) — side indicator of thalweg.
 
-## Что сделать (резать на под-коммиты)
-**Цель: накопление/тальвег-метрика, устойчивая к плоскому полу русла, без растрового filling.**
-- **(а) Ацикличность по высоте.** Гарантировать DAG: маршрутизировать сток в порядке высоты (обработка
-  грани только после всех более высоких) ИЛИ ловить 2-циклы/плато и разрешать детерминированным tie-break.
-  Цель — убрать sink с непрерывного склона/пола русла (real-pit ≠ flat-cycle: настоящую депрессию-чашу
-  оставляем как sink, артефактный flat-cycle разрешаем).
-- **(б) Flat-routing (Garbrecht & Martz 1997).** На плоских/near-zero-gradient гранях направление —
-  комбинация «прочь от выше» + «к ниже» (градиент по расстоянию до границ flat-региона), детерминированно.
-  Источник: Garbrecht, J. & Martz, L.W. (1997), *J. Hydrology* 193:204–213, DOI:10.1016/S0022-1694(96)03138-1.
-- **(в) Депрессии-чаши (real sink) — carving, НЕ filling.** Spilling-saddle / ANUDEM descending-chain
-  (досье §6.2): от sink к нижнему outlet через lowest saddle, опуская ТОЛЬКО вставленные узлы в пределах
-  tolerance, исходные — нулевой tolerance, carved-глубина в DEPARE-bracket. Filling запрещён (мельчит дно,
-  анти-консервативно). Источники: Hutchinson (1989) ANUDEM; Lindsay (2016) least-cost breach.
-- **(г) Тальвег-линия vs глобальное накопление.** Для трассировки тальвега канала (локальная депрессия под
-  региональным наклоном) рассмотреть detrended/relative-accumulation ИЛИ опору на plan-curvature+local
-  prominence (как в thalweg 028) с dispersal-area как весом. Решить и зафиксировать в DECISIONS, чем именно
-  меряем «тальвег» при доминирующем региональном наклоне.
-- Возможен переход **single-flow → D-инфинити** (Tarboton 1997, доли по двум нижним рёбрам): уменьшает
-  2-циклы и дисперсные зубцы. Оценить как альтернативу (а)/(б) — но это правка 026 (downstream-доли).
+## What to do (slice into sub-commits)
+**Goal: accumulation/thalweg metric robust to flat channel bed, without raster filling.**
+- **(a) Acyclicity by height.** Guarantee DAG: route flow in height order (process face only after all higher)
+  OR catch 2-cycles/plateaus and resolve by deterministic tie-break. Goal — remove sink from continuous
+  slope/bed (real-pit ≠ flat-cycle: keep true depression-basin as sink, resolve artifact flat-cycle).
+- **(b) Flat-routing (Garbrecht & Martz 1997).** On flat/near-zero-gradient faces, direction is combination
+  "away from higher" + "toward lower" (gradient by distance to flat-region borders), deterministically.
+  Source: Garbrecht, J. & Martz, L.W. (1997), *J. Hydrology* 193:204–213, DOI:10.1016/S0022-1694(96)03138-1.
+- **(c) Depression basins (real sink) — carving, NOT filling.** Spilling-saddle / ANUDEM descending-chain
+  (spec §6.2): from sink to lower outlet via lowest saddle, lowering ONLY inserted nodes within tolerance,
+  originals — zero tolerance, carved-depth in DEPARE-bracket. Filling forbidden (fine-grained bed,
+  anti-conservative). Sources: Hutchinson (1989) ANUDEM; Lindsay (2016) least-cost breach.
+- **(d) Thalweg line vs global accumulation.** To trace channel thalweg (local depression under regional
+  slope) consider detrended/relative-accumulation OR rely on plan-curvature+local prominence (as in thalweg
+  028) with dispersal-area as weight. Decide and fix in DECISIONS, how exactly we measure "thalweg" under
+  dominant regional slope.
+- Possible transition **single-flow → D-infinity** (Tarboton 1997, split to two lower edges): reduces
+  2-cycles and dispersive jaggies. Evaluate as alternative to (a)/(b) — but this is 026 fix (downstream-split).
 
 ## Acceptance (DoD)
-- На аналитике: после маршрутизации **sink на непрерывном склоне/полу русла → ≈0** (real-pit чаши могут
-  остаться, помеченные); накопление/тальвег-метрика концентрируется у оси канала (медианный отступ
-  высоко-A или тальвег-граней к оси ≪ 115 м среднего; проверить числами, не картинкой — §47).
-- Гейт обновлён, видно линию концентрации по дну канала.
-- Инвариант-тесты: ацикличность (нет sink на чистом склоне), conservation сохраняется, carving не двигает
-  исходные узлы (нулевая девиация) и держит bracket, детерминизм.
-- Правило проекта: стадия не существует без гейта И теста.
+- On analytics: after routing **sink on continuous slope/bed → ≈0** (real-pit basins may remain, marked);
+  accumulation/thalweg metric concentrates at channel axis (median offset of high-A or thalweg-faces to axis
+  ≪ 115 m average; verify by numbers, not picture — §47).
+- Gate updated, line of concentration visible at channel bed.
+- Invariant tests: acyclicity (no sink on clean slope), conservation preserved, carving doesn't move original
+  nodes (zero deviation) and keeps bracket, determinism.
+- Project rule: stage doesn't exist without gate AND test.
 
 ## Clean-room
-- Только опубликованные формулы (Garbrecht-Martz, Tarboton D∞, ANUDEM, Lindsay) — НЕ код (TauDEM/RichDEM
-  GPL). Точные предикаты для знаковых решений; исходные узлы immutable (carving двигает только вставленные,
-  в tolerance, в bracket). Filling запрещён (досье §6.2). Spilling-saddle — топология, без правки рельефа.
+- Only published formulas (Garbrecht-Martz, Tarboton D∞, ANUDEM, Lindsay) — NOT code (TauDEM/RichDEM GPL).
+  Exact predicates for signed decisions; original nodes immutable (carving moves only inserted, within
+  tolerance, within bracket). Filling forbidden (spec §6.2). Spilling-saddle — topology, no elevation fix.
 
-## Находки эксперимента (2026-06-23, под-шаг «а»)
-Пробовал шаг (а) «ацикличность по высоте»: downstream = самый глубокий СТРОГО-более-глубокий сосед (D8,
-O'Callaghan-Mark). Результат на аналитике, измерено:
-- **Циклы устранены:** sink-от-циклов 118 → 0; на чистом склоне 0 ложных sink; чаша-депрессия флагается
-  корректно (real-pit семантика: down<0 И нет ребра-границы). Инварианты держатся (conservation,
-  монотонность, детерминизм). Это корректный фундамент.
-- **НО flat-проблема не решена, а вскрыта:** плоские грани (пол русла, верх банки) не имеют строго-более-
-  глубокого соседа и ТЕРМИНИРУЮТ как «внутренний минимум» → **957 sink (27%!)**, медиана 74 м от оси.
-  Раньше они прятались в 2-циклах; теперь честно видны, но всё равно НЕ маршрутизируются.
-- Региональный наклон остаётся (top-A в 422 м от оси) — отдельный вопрос (г).
-**Вывод:** strict-deeper сам по себе недостаточен (гейт с 957 sink не проходит бар). Эксперимент откатан
-(коммит 027 чист). Нужен НАСТОЯЩИЙ flat-routing: Garbrecht-Martz distance-to-lower — BFS-расстояние плоской
-грани до ближайшего «спилла» (грань, откуда есть строгий спуск, ИЛИ граница), маршрут плоских по убыванию
-этого расстояния (ацикличен, ведёт к выходу). Это под-шаг (б), ~40 строк, делать вместе с (а) чтобы гейт
-был чистым при коммите. Только тогда коммитить.
+## Experiment findings (2026-06-23, sub-step "a")
+Tried step (a) "acyclicity by height": downstream = deepest STRICTLY-deeper neighbor (D8, O'Callaghan-Mark).
+Result on analytics, measured:
+- **Cycles eliminated:** sink-from-cycles 118 → 0; on clean slope 0 false sink; depression-basin flagged
+  correctly (real-pit semantics: down<0 AND no edge-boundary). Invariants hold (conservation, monotonicity,
+  determinism). This is correct foundation.
+- **BUT flat-problem not solved but exposed:** flat faces (bed, bank top) have no strictly-deeper neighbor
+  and TERMINATE as "internal minimum" → **957 sink (27%!)**, median 74 m from axis. Before they hid in 2-cycles;
+  now visibly but still NOT routed.
+- Regional slope remains (top-A at 422 m from axis) — separate question (d).
+**Conclusion:** strict-deeper alone insufficient (gate with 957 sink fails bar). Experiment rolled back (commit
+027 clean). Need TRUE flat-routing: Garbrecht-Martz distance-to-lower — BFS-distance from flat face to nearest
+"spill" (face with strict descent OR boundary), route flats by decreasing distance (acyclic, leads to exit).
+This is sub-step (b), ~40 lines, do together with (a) for clean gate at commit. Only then commit.
 
-## РЕШЕНО (2026-06-23): Priority-Flood
-Шаги (а)+(б) сняты заменой single-flow на Priority-Flood (Barnes 2014) + breach (Lindsay 2016): каждая
-грань дренирует к границе, питы — через седло, глубины не трогаем. sink 957→25, накопление трассирует ось
-канала (медиана 20 м). Детрендинг (г) НЕ понадобился — правильный роутинг funnel'ит сток в долину. См.
-JOURNEY §52, DECISIONS, коммит ниже. Остаётся опционально: использовать drainage/dispersal-area как
-significance для прунинга линий 028 (Moretti-Orlandini) — отдельная задача.
+## SOLVED (2026-06-23): Priority-Flood
+Steps (a)+(b) resolved by replacing single-flow with Priority-Flood (Barnes 2014) + breach (Lindsay 2016):
+every face drains to boundary, pits — via saddle, elevations untouched. sink 957→25, accumulation traces
+channel axis (median 20 m). Detrending (d) NOT needed — correct routing funnels flow to valley. See JOURNEY §52,
+DECISIONS, commit below. Remains optional: use drainage/dispersal-area as significance for line pruning 028
+(Moretti-Orlandini) — separate task.
 
 
-## ✅ Завершено (2026-06-23)
-Решено Priority-Flood (см. 027). sink 957→25, тальвег отслеживается. JOURNEY §50-52.
+## ✅ Completed (2026-06-23)
+Solved with Priority-Flood (see 027). sink 957→25, thalweg tracked. JOURNEY §50-52.

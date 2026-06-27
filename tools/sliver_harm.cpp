@@ -1,9 +1,9 @@
-// ВРЕД остатка щепок ПРОДУКТУ (080): искажает ли apex-PINNED щепка СИНТЕТИЧЕСКИЕ изобаты Стадии 3?
-// Прямой замер НА ОСТАТКЕ (после refineSliverClustersIter), НЕ перенос benign-чисел из sliver_classify —
-// там ДРУГАЯ популяция («длинное ребро на контуре» ≠ «апекс на контуре»), склейка = необоснованный прыжок.
-// Классификация щепки (apex-PINNED vs FREE, span-бакет) — РОВНО как в sliver_residue.cpp.
-// Замер: на ФИНАЛЬНОМ меше гоним contourLevels на уровнях чарта и считаем, сколько отрезков изобат падает
-// ВНУТРЬ грани каждого класса (по s.face) — как в sliver_classify.cpp. ИНСТРУМЕНТ (ungated), ядро не трогаем.
+// HARM to PRODUCT from sliver residue (080): does apex-PINNED sliver distort Stage-3 SYNTHETIC isobaths?
+// Direct measurement ON RESIDUE (after refineSliverClustersIter), NOT transfer of benign-numbers from sliver_classify —
+// there DIFFERENT population ("long edge on contour" ≠ "apex on contour"), gluing = unjustified leap.
+// Sliver classification (apex-PINNED vs FREE, span-bucket) — EXACTLY as in sliver_residue.cpp.
+// Measure: on FINAL mesh run contourLevels at chart levels and count how many isobath segments fall
+// INSIDE each class face (by s.face) — as in sliver_classify.cpp. TOOL (ungated), core untouched.
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -76,7 +76,7 @@ double triMinAngle(const Triangle &t, const Triangulation &m)
   return std::min({angleAt(a, b, c), angleAt(b, c, a), angleAt(c, a, b)});
 }
 
-// Класс грани по индексу: kNonSliver / kPinned / kFree<bucket>. Бакет span как в sliver_residue.
+// Face class by index: kNonSliver / kPinned / kFree<bucket>. Span bucket as in sliver_residue.
 enum class FaceClass
 {
   NonSliver,
@@ -113,18 +113,18 @@ FaceClass classifyFace(const Triangle &t, const Triangulation &m, const CdtInput
   return freeBucket(triSpan(t, in.depth));
 }
 
-// Отрезки изобат по классу грани-источника + всего щепок каждого класса (знаменатель «вреда на щепку»).
+// Isobath segments by source face class + total slivers per class (denominator of "harm per sliver").
 struct Harm
 {
-  std::array<long, 6> isoSeg{}; // индексируется по static_cast<int>(FaceClass)
+  std::array<long, 6> isoSeg{}; // indexed by static_cast<int>(FaceClass)
   std::array<long, 6> faces{};
   long isoTotal = 0;
-  long pinnedThrough = 0; // отрезков в PINNED, где уровень СТРОГО рассекает грань (не по контурному ребру)
-  long pinnedOnEdge = 0; // отрезков в PINNED, где уровень == глубине ≥2 вершин (изобата по самому контуру)
+  long pinnedThrough = 0; // segments in PINNED where level STRICTLY cuts face (not along contour edge)
+  long pinnedOnEdge = 0;  // segments in PINNED where level == depth of ≥2 vertices (isobath along contour)
 };
 
-// СТРОГО рассекает ли уровень грань (level строго между min и max глубин вершин)? Если нет — изобата
-// идёт по ребру/вершине грани (level совпал с глубиной вершины контура) = по уже нанесённому контуру.
+// Does level STRICTLY cut face (level strictly between min and max vertex depths)? If no — isobath
+// runs along edge/vertex (level matched contour vertex depth) = along already-drawn contour.
 bool levelStrictlyThrough(const Triangle &t, const std::vector<double> &d, double level)
 {
   const double dmin =
@@ -186,19 +186,19 @@ void report(const std::string &name, const Harm &h)
   const long f25 = h.isoSeg[static_cast<std::size_t>(FaceClass::Free2_5)];
   const long fg = h.isoSeg[static_cast<std::size_t>(FaceClass::FreeGt5)];
   const long ns = h.isoSeg[static_cast<std::size_t>(FaceClass::NonSliver)];
-  std::printf("%-10s изобат-отрезков=%ld | PINNED=%ld  FREE[<0.5=%ld 0.5-2=%ld 2-5=%ld >5=%ld]  не-щепки=%ld\n",
+  std::printf("%-10s isobath-segments=%ld | PINNED=%ld  FREE[<0.5=%ld 0.5-2=%ld 2-5=%ld >5=%ld]  non-sliver=%ld\n",
               name.c_str(), h.isoTotal, pin, fl, f2, f25, fg, ns);
   std::printf(
-      "           (щепок класса: PINNED=%ld  FREE<0.5=%ld 0.5-2=%ld 2-5=%ld >5=%ld)\n",
+      "           (slivers per class: PINNED=%ld  FREE<0.5=%ld 0.5-2=%ld 2-5=%ld >5=%ld)\n",
       h.faces[static_cast<std::size_t>(FaceClass::Pinned)], h.faces[static_cast<std::size_t>(FaceClass::FreeLt05)],
       h.faces[static_cast<std::size_t>(FaceClass::Free05_2)], h.faces[static_cast<std::size_t>(FaceClass::Free2_5)],
       h.faces[static_cast<std::size_t>(FaceClass::FreeGt5)]);
-  std::printf("           PINNED-отрезки: СТРОГО рассекают грань=%ld (продуктовый вред)  по контурному ребру=%ld\n",
+  std::printf("           PINNED-segments: STRICTLY cut face=%ld (product harm)  along contour edge=%ld\n",
               h.pinnedThrough, h.pinnedOnEdge);
 }
 
-// Скептик-дамп: первые N PINNED-щепок, в которые ВСЁ-ТАКИ попал отрезок изобаты (если такие есть) —
-// иначе первые N PINNED-щепок вообще, с глубинами вершин и ближайшим уровнем. Координаты в grid-единицах.
+// Skeptic dump: first N PINNED slivers where isobath segment DID fall (if any) —
+// else first N PINNED slivers generally, with vertex depths and nearest level. Coordinates in grid-units.
 double nearestLevel(const std::vector<double> &levels, double d)
 {
   double best = levels.empty() ? 0.0 : levels[0];
@@ -231,8 +231,8 @@ void dumpPinned(const Triangulation &m, const CdtInput &in, const std::vector<Fa
     {
       crosses = crosses || (L > dmin && L < dmax);
     }
-    std::printf("  PINNED f%zu: d=[%.2f %.2f %.2f] span=%.2f ближ.уровень=%.1f изобата-внутри=%s\n", i, da, db, dc,
-                dmax - dmin, nearestLevel(levels, (dmin + dmax) / 2.0), crosses ? "ДА" : "нет");
+    std::printf("  PINNED f%zu: d=[%.2f %.2f %.2f] span=%.2f nearest.level=%.1f isobath-inside=%s\n", i, da, db, dc,
+                dmax - dmin, nearestLevel(levels, (dmin + dmax) / 2.0), crosses ? "YES" : "no");
     ++shown;
   }
 }
@@ -272,8 +272,8 @@ int main(int argc, char **argv)
     std::fprintf(stderr, "usage: sliver_harm [--dump] <chart> [chart...]\n");
     return 2;
   }
-  std::printf("ВРЕД остатка щепок: куда падают СИНТЕТИЧЕСКИЕ изобаты (contourLevels на уровнях чарта)?\n");
-  std::printf("Класс грани = apex-PINNED / FREE(span-бакет) / не-щепка, РОВНО как sliver_residue.\n\n");
+  std::printf("HARM from sliver residue: where do SYNTHETIC isobaths fall (contourLevels at chart levels)?\n");
+  std::printf("Face class = apex-PINNED / FREE(span-bucket) / non-sliver, EXACTLY as sliver_residue.\n\n");
   bool dump = false;
   for (int i = 1; i < argc; ++i)
   {

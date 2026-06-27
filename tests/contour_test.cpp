@@ -16,7 +16,7 @@ using leadline::TruthField;
 namespace
 {
 
-// Поле-рампа: z(i,j) = worldX. Изобата уровня L — вертикаль x = L.
+// Ramp field: z(i,j) = worldX. Isobath at level L is a vertical line x = L.
 TruthField rampField()
 {
   TruthField f(GridSpec{11, 11, 0.0, 0.0, 1.0, 1.0});
@@ -40,7 +40,7 @@ LL_TEST(contour_ramp_level_is_a_vertical_line)
   REQUIRE(!segs.empty());
   for (const Segment &s : segs)
   {
-    CHECK(s.a.x == 5); // все вершины на линии x = 5
+    CHECK(s.a.x == 5); // all vertices on line x = 5
     CHECK(s.b.x == 5);
   }
 }
@@ -49,8 +49,8 @@ LL_TEST(contour_level_outside_range_is_empty)
 {
   const TruthField f = rampField();
   const Quantizer q(1.0, 0.0, 0.0);
-  CHECK(extractLevel(f, 100.0, q).empty()); // выше максимума
-  CHECK(extractLevel(f, -1.0, q).empty());  // ниже минимума
+  CHECK(extractLevel(f, 100.0, q).empty()); // above maximum
+  CHECK(extractLevel(f, -1.0, q).empty());  // below minimum
 }
 
 LL_TEST(contour_extracts_requested_levels)

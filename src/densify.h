@@ -9,10 +9,10 @@
 namespace leadline
 {
 
-// Параметры уплотнения изобат (082). interval — базовый шаг между источник-уровнями;
-// maxDepth — depth-cap (ДЕФОЛТ 50 м, глубже не уплотняем — данных мало, см. DECISIONS);
-// denseEdgeM/sparseEdgeM — пороги прокси-плотности (средняя длина ребра TIN в мировых
-// метрах): где локальная грань крупнее sparseEdgeM, локальный шаг прорежается до ×maxStride.
+// Parameters for isobath densification (082). interval — base step between source levels;
+// maxDepth — depth cap (DEFAULT 50 m, deeper not densified — sparse data, see DECISIONS);
+// denseEdgeM/sparseEdgeM — density proxy thresholds (mean TIN edge length in world
+// meters): where local face is coarser than sparseEdgeM, local step thins by ×maxStride.
 struct DensifyParams
 {
   double interval = 1.0;
@@ -22,18 +22,18 @@ struct DensifyParams
   int maxStride = 8;
 };
 
-// Базовые уровни СТРОГО между соседними источник-уровнями чарта (шаг interval),
-// отфильтрованные depth-cap'ом (уровень > maxDepth не эмитим). Источник-уровни не
-// переэмитятся. Глобальный список — основа решётки для density-adaptive прореживания.
+// Base levels STRICTLY between adjacent chart source levels (step interval),
+// filtered by depth cap (level > maxDepth not emitted). Source levels are not
+// re-emitted. Global list is basis of grid for density-adaptive thinning.
 std::vector<double> densifiedLevels(const SparseChart &chart, const DensifyParams &p);
 
-// Локальный stride грани face по прокси-плотности (mean-edge в мировых метрах через scale):
-// 1 на плотных гранях, до maxStride на разреженных. Детерминированно (целое из линейной шкалы).
+// Local stride of face by density proxy (mean-edge in world meters via scale):
+// 1 on dense faces, up to maxStride on sparse. Deterministic (integer from linear scale).
 [[nodiscard]] int faceStride(const TinField &tin, int face, double scale, const DensifyParams &p);
 
-// Density-adaptive уплотнение: режет TIN по базовым уровням, но на каждой грани оставляет
-// только уровни, чей порядковый номер в решётке кратен локальному stride грани. Bracket
-// держится (изобата всё ещё строго между угловыми глубинами грани). Детерминированно.
+// Density-adaptive densification: slices TIN by base levels, but on each face keeps
+// only levels whose ordinal in the grid is divisible by face's local stride. Bracket
+// holds (isobath still strictly between face corner depths). Deterministic.
 std::vector<IsoLevel> densifyAdaptive(const TinField &tin, double scale, const DensifyParams &p,
                                       const std::vector<double> &levels);
 

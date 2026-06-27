@@ -1,6 +1,6 @@
-// Probe щепок на АНАЛИТИЧЕСКОМ дне (как в тесте): свип (k, margin, passes) для grid-safe фэн-рефайнмента.
-// Цель — загнать число щепок к нулю итерацией + подбором, не нарушая инварианты (целые точки, отступ от
-// фикс-рёбер > 0, оригиналы неизменны). Печатает таблицу: final-щепки и вставлено-точек для каждой комбо.
+// Probe of slivers on ANALYTIC seabed (as in test): sweep (k, margin, passes) for grid-safe fan refinement.
+// Goal — drive sliver count to zero via iteration + tuning, without violating invariants (integer points, offset
+// from fixed edges > 0, originals unchanged). Prints table: final-slivers and inserted-points per combo.
 #include <algorithm>
 #include <cstdarg>
 #include <cstdio>
@@ -54,10 +54,10 @@ int main()
 {
   const CdtInput in = buildAnalyticInput();
   const int s0 = sliversOf(in);
-  log("АНАЛИТИЧЕСКОЕ ДНО: щепок исходно=%d, узлов=%zu\n\n", s0, in.nodes.size());
+  log("ANALYTIC SEABED: initial slivers=%d, nodes=%zu\n\n", s0, in.nodes.size());
 
-  // 1) Итерация при базовых (k=3, margin=0.15): щепки по проходам.
-  log("=== ИТЕРАЦИЯ k=3 margin=0.15 (по проходам) ===\n");
+  // 1) Iterate at baseline (k=3, margin=0.15): slivers per pass.
+  log("=== ITERATION k=3 margin=0.15 (per pass) ===\n");
   {
     CdtInput cur = in;
     for (int pass = 1; pass <= 12; ++pass)
@@ -66,8 +66,8 @@ int main()
       CdtInput next = refineSliverFans(cur, ct.mesh, 10.0, 3, 0.15);
       const bool fixed = next.nodes.size() == cur.nodes.size();
       cur = std::move(next);
-      log("  pass %d: щепок=%d (+%zu)%s\n", pass, sliversOf(cur), cur.nodes.size() - in.nodes.size(),
-          fixed ? "  <-- фикс-точка" : "");
+      log("  pass %d: slivers=%d (+%zu)%s\n", pass, sliversOf(cur), cur.nodes.size() - in.nodes.size(),
+          fixed ? "  <-- fixed-point" : "");
       if (fixed)
       {
         break;
@@ -75,9 +75,9 @@ int main()
     }
   }
 
-  // 2) Свип (k, margin) итеративно до фикс-точки. k=2 расходится → ограничиваем проходы.
-  log("\n=== СВИП (k, margin) итеративно ===\n");
-  log("  %-4s %-7s %-8s %-9s %-7s\n", "k", "margin", "финал", "вставл.", "%от794");
+  // 2) Sweep (k, margin) iteratively to fixed-point. k=2 diverges → limit passes.
+  log("\n=== SWEEP (k, margin) iteratively ===\n");
+  log("  %-4s %-7s %-8s %-9s %-7s\n", "k", "margin", "final", "inserted", "%%of");
   for (const int k : {2, 3, 4})
   {
     const int passes = (k == 2) ? 6 : 30;
@@ -89,9 +89,9 @@ int main()
     }
   }
 
-  // 3) ПОЛ: из остаточных щепок (k=3 m=0.05, сошлось) сколько КАСАЮТСЯ constrained-ребра (контур/стена)?
-  // Это объясняет пол: их margin-guard вставлять запрещает (зона/Z у фикс-рёбер неустойчивы).
-  log("\n=== ПОЛ: остаточные щепки vs constrained-рёбра (k=3 m=0.05) ===\n");
+  // 3) FLOOR: from residual slivers (k=3 m=0.05, converged) how many TOUCH constrained-edge (contour/wall)?
+  // This explains floor: their margin-guard forbids insertion (zone/Z at fixed edges unstable).
+  log("\n=== FLOOR: residual slivers vs constrained-edges (k=3 m=0.05) ===\n");
   {
     const CdtInput out = refineSliverFansIter(in, 10.0, 3, 0.05, 30);
     const ConstrainedTriangulation ct = delaunayConstrained(out.nodes, out.constraints);
@@ -121,14 +121,14 @@ int main()
         ++touchCon;
       }
     }
-    log("  остаточных щепок=%d, из них КАСАЮТСЯ constrained-ребра=%d (%.0f%%), внутренних=%d\n", total, touchCon,
+    log("  residual slivers=%d, of them TOUCH constrained-edge=%d (%.0f%%), interior=%d\n", total, touchCon,
         100.0 * touchCon / total, total - touchCon);
   }
 
-  // 3b) СКЕПТИК НАД ПОЛОМ: combine фэн-центр + refineSliverConstraints (Ruppert segment-split контуров,
-  // grid-safe). Гипотеза: «пол» — артефакт того, что фэн-центр НЕ трогает констрейнд-рёбра, а split — трогает
-  // их законно (точка НА контуре, Z=уровень). Если комбо ломает пол → v2-Шевчук НЕ нужен для этих 77%.
-  log("\n=== КОМБО: фэн-центр + split контуров итеративно (k=3 m=0.05) ===\n");
+  // 3b) SKEPTIC over FLOOR: combine fan-center + refineSliverConstraints (Ruppert segment-split contours,
+  // grid-safe). Hypothesis: "floor" — artifact that fan-center doesn't touch constrained-edges, split does
+  // legally (point ON contour, Z=level). If combo breaks floor → v2-Shewchuk NOT needed for these 77%.
+  log("\n=== COMBO: fan-center + split contours iteratively (k=3 m=0.05) ===\n");
   {
     CdtInput cur = in;
     int last = s0;
@@ -140,22 +140,22 @@ int main()
       CdtInput b = refineSliverConstraints(a, c2.mesh, 10.0);
       if (b.nodes.size() == cur.nodes.size())
       {
-        log("  фикс-точка на pass %d\n", pass);
+        log("  fixed-point at pass %d\n", pass);
         break;
       }
       cur = std::move(b);
       last = sliversOf(cur);
       if (pass % 3 == 0 || pass <= 3)
       {
-        log("  pass %d: щепок=%d (+%zu узлов)\n", pass, last, cur.nodes.size() - in.nodes.size());
+        log("  pass %d: slivers=%d (+%zu nodes)\n", pass, last, cur.nodes.size() - in.nodes.size());
       }
     }
-    log("  ИТОГ комбо: щепок=%d (%.0f%% от %d), узлов +%zu\n", last, 100.0 * last / s0, s0,
+    log("  COMBO TOTAL: slivers=%d (%.0f%% of %d), nodes +%zu\n", last, 100.0 * last / s0, s0,
         cur.nodes.size() - in.nodes.size());
   }
 
-  // 4) СКЕПТИК: оригиналы неизменны? ни одна добавленная точка не лежит на координате узла-оригинала?
-  log("\n=== СКЕПТИК: инварианты winning config k=3 m=0.05 ===\n");
+  // 4) SKEPTIC: originals unchanged? no added point lies at original node coordinate?
+  log("\n=== SKEPTIC: invariants of winning config k=3 m=0.05 ===\n");
   {
     const CdtInput out = refineSliverFansIter(in, 10.0, 3, 0.05, 30);
     bool origOk = out.nodes.size() >= in.nodes.size();
@@ -171,8 +171,8 @@ int main()
         dup = out.nodes[i] == out.nodes[j];
       }
     }
-    log("  оригиналы 0..%zu неизменны: %s; добавлено=%zu; дублей координат: %s\n", in.nodes.size() - 1,
-        origOk ? "ДА" : "НЕТ!!", out.nodes.size() - in.nodes.size(), dup ? "ЕСТЬ!!" : "нет");
+    log("  originals 0..%zu unchanged: %s; added=%zu; coordinate dups: %s\n", in.nodes.size() - 1,
+        origOk ? "YES" : "NO!!", out.nodes.size() - in.nodes.size(), dup ? "YES!!" : "no");
   }
   return 0;
 }

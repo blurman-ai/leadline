@@ -1,8 +1,8 @@
-// Гейт-данные поля доверия (§0.5, 031): геоморф-поверхность Стадии-4 на аналитическом дне, в каждом
-// узле сетки — (x,y,depth,confidence). Доверие высоко у исходных узлов чарта (соундинги/контуры),
-// низко в середине больших пустых граней (далеко от данных). Сэмплит ту же поверхность, что
-// измеряется (geomorphDepthAt), confidence — confidenceAt по той же point-location. Логика — C++;
-// прозрачность/штриховку по confidence рисует plot_confidence.py.
+// Gate data for confidence field (§0.5, 031): geomorph surface of Stage-4 on analytic bottom, at each
+// grid node — (x,y,depth,confidence). Confidence high at original chart nodes (soundings/contours),
+// low in center of large empty faces (far from data). Samples same surface as
+// measured (geomorphDepthAt), confidence — confidenceAt on same point-location. Logic in C++;
+// transparency/hatching by confidence drawn by plot_confidence.py.
 #include <cstdio>
 
 #include "geomorph/confidence.h"
@@ -17,8 +17,8 @@ using namespace leadline;
 namespace
 {
 
-// Регулярная выборка n×n узлов по домену 1000×1000 м: глубина Стадии-4 и доверие в той же
-// point-located грани. f<0 (вне TIN) -> nan-заглушка для плоттера.
+// Regular sampling n×n nodes over domain 1000×1000 m: Stage-4 depth and confidence in same
+// point-located face. f<0 (outside TIN) -> nan stub for plotter.
 void sampleConfidenceGrid(const Stage4Mesh &mesh, const WallField &wf, double dRef, int n)
 {
   int hint = 0;
@@ -50,7 +50,7 @@ int main()
   const Stage4Mesh mesh = buildStage4Mesh(truth);
   const WallField wf = buildWallField(mesh.dcel, mesh.tin);
   const double dRef = referenceScale(mesh.tin);
-  std::fprintf(stderr, "  аналитика: вершин=%zu граней=%zu dRef=%.1fм (средняя длина ребра)\n",
+  std::fprintf(stderr, "  analytics: vertices=%zu faces=%zu dRef=%.1f m (mean edge length)\n",
                mesh.tin.ct.mesh.vertices.size(), mesh.tin.ct.mesh.triangles.size(), dRef / mesh.quant.scale());
 
   std::printf("# x_m y_m depth confidence\n");

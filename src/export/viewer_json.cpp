@@ -25,7 +25,7 @@ template <typename T> void emitArray(std::ofstream &out, const std::vector<T> &v
   out << ']';
 }
 
-// Per-вершинные скаляры поверхности (z naive/geomorph + confidence) как JSON-поля.
+// Per-vertex surface scalars (z naive/geomorph + confidence) as JSON fields.
 void emitVertexScalars(std::ofstream &out, const ViewerData &d)
 {
   std::vector<double> zn;
@@ -64,7 +64,7 @@ void emitSurface(std::ofstream &out, const ViewerData &d)
   }
   out << "],";
   emitVertexScalars(out, d);
-  out << ",\"slope_deg\":"; // per-triangle (cell), параллельно triangles
+  out << ",\"slope_deg\":"; // per-triangle (cell), parallel to triangles
   emitArray(out, d.triSlopeDeg);
   out << ",\"aspect_deg\":";
   emitArray(out, d.triAspectDeg);
@@ -127,7 +127,7 @@ void emitTruth(std::ofstream &out, const ViewerData &d)
   out << '}';
 }
 
-// Display-меш как TinField выбранной поверхности (naive/geo) — чтобы прогнать продакшн contourLevel.
+// Display mesh as TinField of chosen surface (naive/geo) — to run production contourLevel.
 TinField displayTin(const Stage4Mesh &mesh, const ViewerData &d, bool useGeo)
 {
   Triangulation t;
@@ -139,8 +139,8 @@ TinField displayTin(const Stage4Mesh &mesh, const ViewerData &d, bool useGeo)
   }
   for (const std::array<int, 3> &tri : d.tris)
   {
-    // Квантизация под-точек может сколлапсировать тонкий под-треугольник в коллинеарный —
-    // contourLevel ассертит ненулевую площадь; такие грани изобате не дают, пропускаем.
+    // Quantization of sub-points can collapse a thin sub-triangle to collinear —
+    // contourLevel asserts non-zero area; such faces give no isobath, skip.
     if (orient2d(t.vertices[static_cast<std::size_t>(tri[0])], t.vertices[static_cast<std::size_t>(tri[1])],
                  t.vertices[static_cast<std::size_t>(tri[2])]) != 0)
     {

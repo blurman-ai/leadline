@@ -122,14 +122,14 @@ LL_TEST(central_gradient_false_on_invalid_neighbor)
 // probeTrust: coverage rollup from grid validity + edges + geo sections (#103/#104 R1)
 LL_TEST(probe_trust)
 {
-  // полное окно: всё on-mesh, сечения есть, рёбра измеримы
+  // full window: all on-mesh, sections exist, edges measurable
   CHECK(probeTrust(100, 100, 40, 51, true).coverage == ProbeCoverage::Full);
-  // weak: < 60% узлов on-mesh
+  // weak: < 60% nodes on-mesh
   CHECK(probeTrust(50, 100, 40, 51, true).coverage == ProbeCoverage::Weak);
-  // weak: все рёбра sliver (measured == 0), даже если узлы on-mesh (кейс BANK-1)
+  // weak: all edges sliver (measured == 0), even if nodes on-mesh (case BANK-1)
   CHECK(probeTrust(100, 100, 0, 51, true).coverage == ProbeCoverage::Weak);
-  // partial: часть off-mesh / часть рёбер sliver
+  // partial: some off-mesh / some edges sliver
   CHECK(probeTrust(80, 100, 18, 51, true).coverage == ProbeCoverage::Partial);
-  // partial: узлы есть, но geo-сечения не легли -> не Full
+  // partial: nodes exist, but geo-sections didn't settle -> not Full
   CHECK(probeTrust(100, 100, 40, 51, false).coverage == ProbeCoverage::Partial);
 }

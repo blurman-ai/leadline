@@ -1,93 +1,93 @@
-# 105 — PROBE TRUST: rollup-статус достоверности окна пробы (#103 R1)
+# 105 — PROBE TRUST: rollup-status of probe window reliability (#103 R1)
 
-- Стадия: 4 / validate (probe)
-- Модуль: VALIDATE / PROBE
-- Сложность: small
-- Статус: **completed** (2026-06-25)
-- Открыто: 2026-06-25 · Завершено: 2026-06-25
-- Отколото от: 104 (спайк диагностики; спека R1 там)
-- Related: 103 (раз-проба `inspect_at`), 100 (inspection package — кандидат на бэкпорт)
-- Коммиты: producer + dedup `ad500a9`; consumer-wiring (печать + meta + buildMeshFromChart→stage4) `5b95631`/`3aa5e67`
+- Stage: 4 / validate (probe)
+- Module: VALIDATE / PROBE
+- Complexity: small
+- Status: **completed** (2026-06-25)
+- Opened: 2026-06-25 · Completed: 2026-06-25
+- Spawned from: 104 (diagnostics spike; spec R1 there)
+- Related: 103 (single-point probe `inspect_at`), 100 (inspection package — backport candidate)
+- Commits: producer + dedup `ad500a9`; consumer-wiring (print + meta + buildMeshFromChart→stage4) `5b95631`/`3aa5e67`
 
-## Цель
+## Goal
 
-Свести уже собираемые пробой счётчики в **один честный статус «можно ли доверять этому окну»**
-(`coverage = full | partial | weak`) + строку `interpretation_status=agent_required`, чтобы дешёвый
-агент не заявлял форму на неадекватном окне (off-mesh / всё-sliver), не пересобирая доверие из
-разбросанных чисел. Статус про **адекватность ИЗМЕРЕНИЯ**, не про форму — форму по-прежнему судит агент.
+Merge already-collected probe counters into **single honest status "can we trust this window"**
+(`coverage = full | partial | weak`) + line `interpretation_status=agent_required`, so cheap agent doesn't
+claim shape on inadequate window (off-mesh / all-sliver), without assembling trust from scattered numbers.
+Status on **measurement ADEQUACY**, not shape — agent still judges shape.
 
-## Как работает
+## How it works
 
-- Чистая функция `probeTrust(gridValid, gridTotal, measuredEdges, totalEdges, geoSectionsFull)` в
-  `src/validate/section_probe.{h,cpp}` — детерминирована, только из целых счётчиков. Возвращает
-  `ProbeTrust` (счётчики + `ProbeCoverage`).
-- `tools/inspect_at.cpp` (consumer): в `writeArtifacts` после `writeSections` считает `gridValid`
-  (число on-mesh узлов 10×10), `totalEdges`, `measuredEdges = totalEdges − n_sliver`, флаг
-  `geoSectionsFull` (легли ли geo-изобаты), зовёт `probeTrust`, печатает строку `trust:` рядом с сырьём
-  и пишет 7 полей в `meta.txt`.
-- Правило (rollup по всем слоям окна):
-  - `weak`  — `on-mesh < 60%` **или** все рёбра sliver (`measuredEdges == 0`): мерить нечем, форму не заявлять;
-  - `full`  — `on-mesh ≥ 95%` **и** geo-сечения легли **и** `measuredEdges/totalEdges ≥ 50%`;
-  - `partial` — иначе (числам можно верить с оговоркой).
+- Pure function `probeTrust(gridValid, gridTotal, measuredEdges, totalEdges, geoSectionsFull)` in
+  `src/validate/section_probe.{h,cpp}` — deterministic, numbers only. Returns `ProbeTrust` (counters +
+  `ProbeCoverage`).
+- `tools/inspect_at.cpp` (consumer): in `writeArtifacts` after `writeSections` counts `gridValid`
+  (on-mesh 10×10 nodes), `totalEdges`, `measuredEdges = totalEdges − n_sliver`, flag `geoSectionsFull`
+  (did geo-isobaths land), calls `probeTrust`, prints line `trust:` next to raw data and writes 7 fields
+  in `meta.txt`.
+- Rule (rollup across all window layers):
+  - `weak`  — `on-mesh < 60%` **or** all edges sliver (`measuredEdges == 0`): nothing to measure, don't assert shape;
+  - `full`  — `on-mesh ≥ 95%` **and** geo-sections landed **and** `measuredEdges/totalEdges ≥ 50%`;
+  - `partial` — else (numbers trustworthy with caveat).
 
-## Чем управляется
+## What controls it
 
-Три `constexpr`-порога в `probeTrust` (в `section_probe.cpp`), все — про **измеримость окна, не про форму**:
+Three `constexpr` thresholds in `probeTrust` (in `section_probe.cpp`), all on **window measurability, not shape**:
 
-| Порог | Значение | Смысл |
+| Threshold | Value | Meaning |
 |---|---|---|
-| `kOnMeshWeak`  | 0.60 | ниже доли on-mesh узлов окну верить нельзя |
-| `kOnMeshFull`  | 0.95 | выше — покрытие сетки полное |
-| `kMeasuredFull`| 0.50 | доля измеримых (не-sliver) рёбер для `full` |
+| `kOnMeshWeak`  | 0.60 | below on-mesh node fraction can't trust window |
+| `kOnMeshFull`  | 0.95 | above — mesh coverage full |
+| `kMeasuredFull`| 0.50 | measurable (non-sliver) edge fraction for `full` |
 
-Сигнатура `probeTrust` (5 аргументов) **залочена** call-site'ом `inspect_at.cpp` — менять её нельзя,
-не правя consumer.
+Signature `probeTrust` (5 args) **locked** by `inspect_at.cpp` call-site — can't change without fixing consumer.
 
-## Гейт (синтетическое дно, проверено глазами 2026-06-25)
+## Gate (synthetic seabed, eyeballed 2026-06-25)
 
-Все три статуса достижимы и согласованы с сырьём, детерминированно:
+All three statuses achievable and consistent with raw data, deterministically:
 
-| точка | on-mesh | measured edges | geo | статус |
+| point | on-mesh | measured edges | geo | status |
 |---|---|---|---|---|
-| (770,360) стена | 100/100 | 24/30 (80%) | full | **full** |
-| (566,500) канал | 100/100 | 18/51 (35%) | full | **partial** |
-| (8,500) у края | 90/100 | **0/47 (всё sliver)** | skipped | **weak** |
-| (6,6)/(995,995) угол | 49/100 | 1/1 | skipped | **weak** |
+| (770,360) wall | 100/100 | 24/30 (80%) | full | **full** |
+| (566,500) channel | 100/100 | 18/51 (35%) | full | **partial** |
+| (8,500) edge | 90/100 | **0/47 (all sliver)** | skipped | **weak** |
+| (6,6)/(995,995) corner | 49/100 | 1/1 | skipped | **weak** |
 
-`weak` на (8,500) — ровно целевой кейс BANK-1: гладкость неизмерима, окно честно помечено «форму не заявлять».
+`weak` at (8,500) — exactly target case BANK-1: smoothness unmeasurable, window honestly marked "don't assert shape".
 
-## Тест-инвариант
+## Test-invariant
 
-`tests/section_probe_test.cpp` → `LL_TEST(probe_trust)`: 5 проверок чистой функции (Full / Weak<60% /
-Weak all-sliver / Partial / Partial-no-geo-sections). Прогон: `./build/debug/leadline_tests` → `probe_trust [OK]`,
-весь набор 288/0. Format/cppcheck/lizard зелёные (`args≤5` проходит).
+`tests/section_probe_test.cpp` → `LL_TEST(probe_trust)`: 5 checks of pure function (Full / Weak<60% /
+Weak all-sliver / Partial / Partial-no-geo-sections). Run: `./build/debug/leadline_tests` → `probe_trust [OK]`,
+full suite 288/0. Format/cppcheck/lizard green (`args≤5` passes).
 
-## Как диагностировать
+## How to diagnose
 
 ```
-./build/debug/inspect_at --at-world <x> <y> --run-id <id>     # строка trust: рядом с сеткой+рёбрами
-cat build/audit/<id>/probe/x<x>_y<y>/meta.txt                 # поля coverage_status/onmesh_nodes/...
+./build/debug/inspect_at --at-world <x> <y> --run-id <id>     # line trust: next to grid+edges
+cat build/audit/<id>/probe/x<x>_y<y>/meta.txt                 # fields coverage_status/onmesh_nodes/...
 ```
-Строка `trust:` должна согласовываться с `region:`/`edges in patch:` того же прогона. Если противоречит
-(напр. `full` при доминирующих sliver) — баг порога/счёта, чинить до вывода.
+Line `trust:` must agree with `region:`/`edges in patch:` of same run. If contradicts (e.g., `full` with
+dominant sliver) — bug in threshold/count, fix before done.
 
-## Изменённые файлы
+## Changed files
 
 - `src/validate/section_probe.{h,cpp}` — `ProbeCoverage`, `ProbeTrust`, `probeTrust` (producer).
-- `tools/inspect_at.cpp` — consumer (вызов + печать + meta); подключён в `5b95631`/`3aa5e67`.
-- `tools/headline_real.cpp` — снят дубль `buildMeshFromChart` (теперь в `stage4`); вместе с producer
-  это расшило сборку HEAD (вызов был, определения не было).
-- `tests/section_probe_test.cpp` — кейс `probe_trust`.
+- `tools/inspect_at.cpp` — consumer (call + print + meta); wired in `5b95631`/`3aa5e67`.
+- `tools/headline_real.cpp` — removed duplicate `buildMeshFromChart` (now in `stage4`); with producer
+  this widened HEAD build (call existed, definition didn't).
+- `tests/section_probe_test.cpp` — case `probe_trust`.
 
-## Known limitation / возможный follow-up (≤1)
+## Known limitation / possible follow-up (≤1)
 
-`weak` ловится только в крайности (`measured==0` или `on-mesh<60%`). Почти-весь-sliver окно (напр.
-(500,500): 2/40 измеримо) читается `partial` — защитимо (z-сетка и сечения там полные, слаб лишь слой
-рёбер), но если нужно бить «почти-всё-sliver» жёстче — добавить floor на `measuredFrac` для `weak`.
-Это **порог-твик (R1.1)**, заводить только по решению автора, не баг.
+`weak` caught only in extremity (`measured==0` or `on-mesh<60%`). Almost-all-sliver window (e.g., (500,500):
+2/40 measurable) reads `partial` — defensible (z-grid and sections there complete, only edge layer weak),
+but if need to hit "almost-all-sliver" harder — add floor on `measuredFrac` for `weak`. This is **threshold-tweak
+(R1.1)**, open only by author decision, not a bug.
 
-## Не делать
+## Do NOT do
 
-- Не классифицировать форму, не трогать `corridor.*`/`feature_label.*`/089.
-- Не тащить needle/cap split и min-angle-распределение (это **R2** из #104 — отдельная задача, только если этого мало).
-- Не вендорить Verdict/CGAL/Triangle.
+- Don't classify shape, don't touch `corridor.*`/`feature_label.*`/089.
+- Don't pull needle/cap split and min-angle distribution (this is **R2** from #104 — separate task, only if
+  insufficient).
+- Don't vendor Verdict/CGAL/Triangle.

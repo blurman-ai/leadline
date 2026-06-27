@@ -1,143 +1,140 @@
-# 052 — Интерактивный вьювер, шаг 2: свой `viewer.html` на three.js (постоянный инструмент)
+# 052 — Interactive viewer, step 2: own `viewer.html` on three.js (permanent tool)
 
-- Стадия: — (инструмент визуализации, вне stage-gate модели; читает данные Стадий 2–4)
-- Модуль: GATES
-- Сложность: hard
-- Зависит от: 050 (ParaView даёт «глаза» сегодня; three.js — постоянный инструмент потом)
-- Блокирует: —
-- Дата старта: 2026-06-20
+- Stage: — (visualization tool, outside stage-gate model; reads data from Stages 2–4)
+- Module: GATES
+- Complexity: hard
+- Depends on: 050 (ParaView gives "eyes" today; three.js — permanent tool later)
+- Blocks: —
+- Start date: 2026-06-20
 
-## Состояние (реализовано, ждёт визуального гейта автора)
-Сделано: `src/export/viewer_json.{h,cpp}` (экспорт `window.LEADLINE_VIEWER_DATA={…}` в
-`viewer_data.js` — JS-обёртка, чтобы открывалось через http без плясок; + `section_golden.txt`),
+## Status (implemented, awaiting visual gate from author)
+Done: `src/export/viewer_json.{h,cpp}` (export `window.LEADLINE_VIEWER_DATA={…}` to
+`viewer_data.js` — JS wrapper so it opens via http without fuss; + `section_golden.txt`),
 CLI `leadline viewer-export <outdir>`, `tools/viewer/viewer.html` + `viewer.js` (three.js r160 +
-OrbitControls, слои-чекбоксы, радио наив/геоморф, ползунок L с face-marching, ползунок вертикали),
-вендорен three.js (MIT, `tools/viewer/vendor/`), тест `tests/viewer_json_test.cpp`
-(поля/выравнивание/детерминизм + golden), скрипт `scripts/view.sh` + слэш-команда `/view`.
+OrbitControls, layer checkboxes, naive/geomorph radio, level slider L with face-marching, vertical slider),
+three.js vendored (MIT, `tools/viewer/vendor/`), test `tests/viewer_json_test.cpp`
+(fields/alignment/determinism + golden), script `scripts/view.sh` + slash command `/view`.
 
-**Паритет JS-сечения ↔ продакшн `contourLevel` (проверено программно):** geomorph совпадает
-до ~0.007 м; naive в основном <1 м. Расхождение — честная граница int/double: golden реюзает
-`contourLevel`, который работает на ЦЕЛОЙ сетке (как реальный пайплайн) и пропускает
-коллинеарные-после-квантизации под-треугольники (assert orient2d≠0); JS считает в double и рисует
-полный контур. Вьювер показывает контур точнее golden, golden — квантованный референс. Поэтому
-автотест проверяет детерминизм/непустоту/наличие обеих поверхностей, а точный паритет — визуальный
-гейт автора. **ES-модули блокируются с file://** — `/view` поднимает локальный http-сервер.
-Все тесты зелёные. **Гейт открыт:** автор открывает `viewer.html` и крутит.
+**Parity JS-slicing ↔ production `contourLevel` (verified programmatically):** geomorph matches
+to ~0.007 m; naive mostly <1 m. Divergence is honest int/double boundary: golden reuses
+`contourLevel`, which runs on INTEGER mesh (like real pipeline) and skips collinear-after-quantization
+sub-triangles (assert orient2d≠0); JS computes in double and draws full contour. Viewer shows contour
+more accurate than golden, golden is quantized reference. So autotest checks determinism/non-empty/both surfaces present,
+exact parity is visual gate from author. **ES-modules blocked from file://** — `/view` starts local http server.
+All tests green. **Gate open:** author opens `viewer.html` and rotates.
 
-## Зачем
-ParaView (050) закрывает «сегодня», но автору нужен **постоянный** одностраничный
-инструмент: открыл `viewer.html` локально в браузере, крутишь мышкой, переключаешь
-наив/геоморф, двигаешь ползунок сечения — и видишь, как изобата ползёт в реальном
-времени. Цель та же: автор СВОИМИ ГЛАЗАМИ проверяет «даёт тальвег разницу или нет»,
-без RMSE и без веры в агента. Никакого matplotlib для интерактива.
+## Why
+ParaView (050) covers "today", but author needs a **permanent** single-page
+tool: open `viewer.html` locally in browser, rotate with mouse, toggle
+naive/geomorph, drag slice slider — and see isobath crawl in real
+time. Same goal: author checks WITH THEIR OWN EYES "does thalweg make a difference or not",
+without RMSE and without trusting the agent. No matplotlib for interactivity.
 
-**Это чистая визуализация.** JS только ЧИТАЕТ экспортированный JSON и рисует. Сечение
-переиспользует ту же face-marching логику, что в `src/contour_tin.cpp`, чтобы
-продакшн и просмотрщик не разошлись. Безопасно для clean-room — хоть в open source.
+**This is pure visualization.** JS only READS exported JSON and draws. Slicing
+reuses the same face-marching logic as in `src/contour_tin.cpp`, so
+production and viewer don't diverge. Safe for clean-room — even in open source.
 
-## ⚠️ Та же критическая тонкость, что в 050 (иначе тумблер «мёртвый»)
-На исходных вершинах TIN `z_naive == z_geomorph` (CONSISTENCY) — разница живёт **внутри
-граней**. Поэтому в JSON идёт **display-рефайнутый** меш (`baryDepth`/`anisoEstimateAt`
-в под-точках, считает C++ на экспорте), а не голые базовые вершины. Иначе автор
-переключит радиокнопку и увидит ноль — ложный вывод «тальвег не работает». Радиокнопка
-меняет `z` вершин display-меша на лету (две заранее посчитанные высоты на вершину);
-триангуляция та же, перестраивается только `z`.
+## ⚠️ Same critical subtlety as in 050 (else toggle is "dead")
+At original TIN vertices `z_naive == z_geomorph` (CONSISTENCY) — difference lives **inside
+faces**. So JSON contains **display-refined** mesh (`baryDepth`/`anisoEstimateAt`
+at sub-points, computed by C++ on export), not bare base vertices. Else author
+clicks radio button and sees zero — false conclusion "thalweg doesn't work". Radio button
+changes `z` of display-mesh vertices on the fly (two pre-computed heights per vertex);
+triangulation same, only `z` recomputed.
 
-## Формат `viewer_data.json` (согласовать ДО кода — держать простым и явным)
+## Format `viewer_data.json` (agree BEFORE code — keep simple and explicit)
 ```jsonc
 {
   "caveat": "advisory reconstruction, NOT navigational depth",
-  "bbox": [xmin, ymin, xmax, ymax, zmin, zmax],   // для авто-камеры/нормализации
-  "surface": {                                     // display-рефайнутый меш (см. тонкость)
-    "vertices": [[x,y], ...],                      // 2D мировые; z берётся из z_naive/z_geomorph
-    "triangles": [[a,b,c], ...],                   // индексы в vertices
-    "z_naive":   [ ... ],                          // выровнен с vertices (length == vertices.length)
-    "z_geomorph":[ ... ],                          // выровнен с vertices
-    "confidence":[ ... ]                           // выровнен с vertices (для прозрачности/штриха)
+  "bbox": [xmin, ymin, xmax, ymax, zmin, zmax],   // for auto-camera/normalization
+  "surface": {                                     // display-refined mesh (see subtlety)
+    "vertices": [[x,y], ...],                      // 2D world; z from z_naive/z_geomorph
+    "triangles": [[a,b,c], ...],                   // indices into vertices
+    "z_naive":   [ ... ],                          // aligned with vertices (length == vertices.length)
+    "z_geomorph":[ ... ],                          // aligned with vertices
+    "confidence":[ ... ]                           // aligned with vertices (for transparency/hatching)
   },
-  "tin_edges": [ {"a":i,"b":j,"type":0|1|2}, ... ],// базовая CDT: 0 normal,1 constrained,2 wall
+  "tin_edges": [ {"a":i,"b":j,"type":0|1|2}, ... ],// base CDT: 0 normal, 1 constrained, 2 wall
   "sparse": {
     "contours": [ {"level":L, "pts":[[x,y],...]}, ... ],
     "soundings":[ {"x":..,"y":..,"depth":..}, ... ],
     "walls":    [ {"pts":[[x,y],...]}, ... ]
   },
-  "truth": { "nx":.., "ny":.., "x0":.., "y0":.., "dx":.., "dy":.., "z":[...] } // опц., даунсемпл
+  "truth": { "nx":.., "ny":.., "x0":.., "y0":.., "dx":.., "dy":.., "z":[...] } // opt., downsampled
 }
 ```
-Даунсемпл truth — на стороне C++-экспорта, НЕ в браузере. Демо-сетка влезает в браузер
-без проблем; большой вход даунсемплить на экспорте.
+Truth downsampling happens on C++-export side, NOT in browser. Demo mesh fits in browser
+without issues; large input downsampled on export.
 
-## Что сделать
-- **GATES/export** (`src/export/viewer_json.{h,cpp}`, рядом с `vtk_export` из 050): реюз
-  `buildStage4Mesh` + display-рефайн (та же логика, что 050 — вынести общий рефайнер, чтобы
-  VTK и JSON шли с одного меша). Писать `viewer_data.json` строго по формату выше. Хелпер
-  «сериализовать `IsoLevel` в отрезки» НЕ нужен — сечение считает JS, но C++ должен уметь
-  выдать **golden** изобату для теста паритета (см. ниже).
-- **CLI** (`src/main.cpp`): `leadline viewer-export <outdir>` → `viewer_data.json` (+ опц.
-  `viewer_section_golden.txt`: `contourLevel` на фикс. уровнях — для теста паритета JS↔C++).
-- **GATES/viewer** (`tools/viewer/viewer.html` + `viewer.js`, single-page, открывается локально):
-  - three.js + **OrbitControls** (вращение/зум мышкой, требование 5).
-  - Загрузка `viewer_data.json` рядом с html.
-  - Слои с чекбоксами видимости: `truth` (surface/wireframe), `sparse` (контуры+соундинги+стены),
-    `TIN-рёбра`, `constrained-рёбра` (свой цвет), `стены` (свой цвет) — `tin_edges.type` → цвет.
-  - **Радиокнопка НАИВ / ГЕОМОРФ**: меняет `z` вершин surface-меша между `z_naive`/`z_geomorph`
-    на лету (триангуляция та же, обновляется только атрибут position.z + пересчёт нормалей).
-  - **Ползунок уровня сечения L**: на каждый `oninput` пересчитать изобату активной поверхности
-    и обновить `THREE.LineSegments`. Пересчёт — **реюз той же face-marching**, что в
-    `contour_tin.cpp`: проход по треугольникам, на straddling-грани ровно 2 пересечения →
-    один отрезок. Маленькая функция, наивный пересчёт; целевой **60 fps** на демо-сетке —
-    НЕ оптимизировать заранее.
-  - Кавеат на странице: «advisory reconstruction, NOT navigational depth».
-  - (Опц.) вертикальная секущая поперёк канала: ползунок Y → профиль truth/наив/геоморф в
-    маленьком 2D-канвасе под сценой.
-- **TESTS** (`tests/viewer_json_test.cpp`): поля присутствуют; массивы `z_naive`/`z_geomorph`/
-  `confidence` **выровнены** с `vertices` (равные длины); индексы `triangles` в диапазоне;
-  **детерминизм** (байт-идентичный ре-экспорт); anti-dead-toggle (geomorph≠naive в интерьере).
-- **TESTS/паритет** (`tests/viewer_section_parity_test.cpp` ИЛИ JS-харнес): изобата, посчитанная
-  по JS-логике (или её C++-зеркалом из `contourLevel`) на одном меше+уровне, совпадает с
-  `viewer_section_golden.txt` (множество отрезков идентично) — гарантия, что просмотрщик и
-  продакшн-сечение НЕ разошлись.
-- Записать итерации в `TIMELOG.md`.
+## What to do
+- **GATES/export** (`src/export/viewer_json.{h,cpp}`, next to `vtk_export` from 050): reuse
+  `buildStage4Mesh` + display-refine (same logic as 050 — factor out common refiner so
+  VTK and JSON use one mesh). Write `viewer_data.json` strictly per format above. Helper
+  "serialize `IsoLevel` to segments" NOT needed — JS does slicing, but C++ must output
+  **golden** isobath for parity test (see below).
+- **CLI** (`src/main.cpp`): `leadline viewer-export <outdir>` → `viewer_data.json` (+ opt.
+  `viewer_section_golden.txt`: `contourLevel` at fixed levels — for JS↔C++ parity test).
+- **GATES/viewer** (`tools/viewer/viewer.html` + `viewer.js`, single-page, opens locally):
+  - three.js + **OrbitControls** (mouse rotation/zoom, requirement 5).
+  - Load `viewer_data.json` next to html.
+  - Layers with visibility checkboxes: `truth` (surface/wireframe), `sparse` (contours+soundings+walls),
+    `TIN-edges`, `constrained-edges` (own color), `walls` (own color) — `tin_edges.type` → color.
+  - **NAIVE / GEOMORPH radio button**: changes `z` of surface-mesh vertices between `z_naive`/`z_geomorph`
+    on the fly (triangulation same, only position.z attribute + normal recompute updated).
+  - **Level slider L**: on each `oninput` recompute active surface isobath and update `THREE.LineSegments`.
+    Recompute **reuses same face-marching** as in `contour_tin.cpp`: pass over triangles, straddling-face
+    has exactly 2 intersections → one segment. Small function, naive recompute; target **60 fps** on demo mesh —
+    do NOT optimize early.
+  - Caveat on page: "advisory reconstruction, NOT navigational depth".
+  - (Opt.) vertical cross-section across channel: Y slider → truth/naive/geomorph profile in
+    small 2D canvas below scene.
+- **TESTS** (`tests/viewer_json_test.cpp`): fields present; arrays `z_naive`/`z_geomorph`/
+  `confidence` **aligned** with `vertices` (equal lengths); `triangles` indices in range;
+  **determinism** (byte-identical re-export); anti-dead-toggle (geomorph≠naive in interior).
+- **TESTS/parity** (`tests/viewer_section_parity_test.cpp` OR JS harness): isobath computed
+  by JS logic (or C++-mirror from `contourLevel`) on one mesh+level matches
+  `viewer_section_golden.txt` (segment set identical) — guarantee viewer and
+  production slicing did NOT diverge.
+- Record iterations in `TIMELOG.md`.
 
-## Порядок коммитов (ориентир, в рамках per-commit лимитов)
-1. `viewer_json` экспорт + CLI `viewer-export` → `viewer_data.json` + тест (поля/выравнивание/детерминизм).
-2. `viewer.html`/`viewer.js`: сцена three.js + OrbitControls + слои с чекбоксами.
-3. Радиокнопка наив/геоморф (смена `z` на лету).
-4. Динамическое сечение (ползунок L, реюз face-marching) + тест паритета JS↔`contourLevel`. → **ГЕЙТ шага 2**.
-5. (Опц.) вертикальный профиль поперёк канала.
+## Commit order (guide, within per-commit limits)
+1. `viewer_json` export + CLI `viewer-export` → `viewer_data.json` + test (fields/alignment/determinism).
+2. `viewer.html`/`viewer.js`: three.js scene + OrbitControls + layers with checkboxes.
+3. Naive/geomorph radio (swap `z` on the fly).
+4. Dynamic slicing (level slider L, reuse face-marching) + parity test JS↔`contourLevel`. → **GATE step 2**.
+5. (Opt.) vertical profile across channel.
 
 ## Acceptance (DoD)
-- **Гейт (автор проверит сам):** открываю `viewer.html`, кручу мышкой (орбита), переключаю
-  наив↔геоморф и **вижу, как меняется поверхность**, двигаю ползунок сечения и **вижу, как
-  изобата ползёт в реальном времени**; чекбоксы слоёв работают; constrained-рёбра и стены —
-  своим цветом; sparse и truth наложены.
-- **Инвариант-тесты:** JSON-поля присутствуют и выровнены; индексы валидны; ДЕТЕРМИНИЗМ
-  (байт-идентичный ре-экспорт); anti-dead-toggle; **паритет** JS-сечения с `contourLevel`
-  (множества отрезков совпадают). Гейт-PNG не нужен — гейт в том, что Я САМ открыл и покрутил.
-- (правило проекта: фича не существует без видимого гейта И инвариант-теста — здесь «автор
-  покрутил `viewer.html`» + ассерты JSON/детерминизма/паритета/живого тумблера.)
+- **Gate (author checks self):** open `viewer.html`, rotate with mouse (orbit), toggle
+  naive↔geomorph and **see surface change**, drag slice slider and **see
+  isobath crawl in real time**; layer checkboxes work; constrained-edges and walls —
+  own color; sparse and truth overlaid.
+- **Invariant tests:** JSON fields present and aligned; indices valid; DETERMINISM
+  (byte-identical re-export); anti-dead-toggle; **parity** JS-slicing with `contourLevel`
+  (segment sets match). Gate-PNG not needed — gate is that I OPENED AND ROTATED IT MYSELF.
+- (project rule: feature does not exist without visible gate AND invariant test — here "author
+  rotated `viewer.html`" + JSON/determinism/parity/live-toggle asserts.)
 
-## Публичные источники
+## Public sources
 - **three.js** — MIT, https://threejs.org/ (`OrbitControls`, `BufferGeometry`, `LineSegments`):
-  permissive, цель портфолио соблюдена; вендорить как статику в `tools/viewer/`, записать в `THIRD_PARTY.md`.
-- **Face-marching сечение** — реюз собственного `src/contour_tin.cpp` (`contourLevel`,
-  DECISIONS.md §face-marching): одна логика в продакшне и в просмотрщике (контракт «на грани
-  уровень пересекает ровно 2 straddling-ребра → один отрезок»).
+  permissive, portfolio goal met; vendor as static in `tools/viewer/`, record in `THIRD_PARTY.md`.
+- **Face-marching slicing** — reuse own `src/contour_tin.cpp` (`contourLevel`,
+  DECISIONS.md §face-marching): one logic in production and in viewer (contract: "on face
+  level intersects exactly 2 straddling-edges → one segment").
 
-## Заметки clean-room
-- Чистая визуализация: JS только читает JSON и рисует; вся геометрия/глубины/сечения посчитаны
-  в C++. Если JS-скрипт начнёт «решать» математику, влияющую на вывод (геометрия/градиенты) —
-  это нарушение, такая математика принадлежит C++ (правило проекта «logic in C++, plotting only in JS/Python»).
-- Реюз `contour_tin` для сечения — НЕ дублировать алгоритм; экспорт — рядом с `vtk_export`/`writeTin`.
-- TIN-only: surface-меш — display-рефайн той же CDT; truth — опциональный даунсемпленный held-out
-  грид только для фона просмотра, НИКОГДА не вход пайплайна.
-- Детерминизм: фикс. порядок, фикс. k и даунсемпл-шаг, без wall-clock/несидированной случайности
-  → байт-идентичный `viewer_data.json`.
+## Clean-room notes
+- Pure visualization: JS only reads JSON and draws; all geometry/depths/slicing computed
+  in C++. If JS script starts "solving" math affecting output (geometry/gradients) —
+  this is violation, such math belongs in C++ (project rule "logic in C++, plotting only in JS/Python").
+- Reuse `contour_tin` for slicing — do NOT duplicate algorithm; export next to `vtk_export`/`writeTin`.
+- TIN-only: surface mesh is display-refined same CDT; truth is optional downsampled held-out
+  grid for viewing background only, NEVER pipeline input.
+- Determinism: fixed order, fixed k and downsample step, no wall-clock/unseeded randomness
+  → byte-identical `viewer_data.json`.
 
-## §Самопроверка (до показа автору)
-Прежде чем сказать «шаг 2 готов»: реально ли радиокнопка двигает поверхность (а не совпала из-за
-пропущенного рефайна)? Ползёт ли изобата плавно при таскании ползунка, и совпадает ли она с
-golden из `contourLevel` (паритет с продакшном — иначе просмотрщик врёт)? Выровнены ли длины
-массивов (рассинхрон `z_*` с `vertices` тихо сдвинет высоты)? Орбита крутит вокруг центра рельефа,
-а не улетает? То, что страница открылась и что-то нарисовала, — НЕ доказательство, что автор
-увидит честную разницу наив/геоморф.
+## §Self-check (before showing author)
+Before claiming "step 2 ready": does radio button really move surface (not coincided from
+missed refinement)? Does isobath crawl smoothly when dragging slider, and does it match
+golden from `contourLevel` (parity with production — else viewer lies)? Are array lengths aligned
+(mismatch of `z_*` with `vertices` silently shifts heights)? Does orbit rotate around seabed center,
+not fly away? That page opened and drew something is NOT proof author will see honest naive/geomorph difference.

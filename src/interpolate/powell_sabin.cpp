@@ -16,8 +16,8 @@ struct V2
   double y;
 };
 
-// Квадратичный микро-треугольник: вершины (a,b,c) + 6 BB-ординат [b200,b020,b002,b110,b011,b101]
-// (b110=ребро ab, b011=bc, b101=ca).
+// Quadratic micro-triangle: vertices (a,b,c) + 6 Bézier-Bernstein ordinates [b200,b020,b002,b110,b011,b101]
+// (b110=edge ab, b011=bc, b101=ca).
 struct Micro
 {
   V2 a;
@@ -30,7 +30,7 @@ double cross(const V2 &a, const V2 &b, const V2 &c) { return (b.x - a.x) * (c.y 
 
 V2 mid(const V2 &a, const V2 &b) { return {(a.x + b.x) / 2, (a.y + b.y) / 2}; }
 
-// Значение тангенс-плоскости вершины i в точке P: f_i + g_i·(P − V_i) (grid-единицы).
+// Value of tangent plane at vertex i at point P: f_i + g_i·(P − V_i) (grid units).
 double tang(double fi, const std::array<double, 2> &gi, const V2 &vi, const V2 &p)
 {
   return fi + gi[0] * (p.x - vi.x) + gi[1] * (p.y - vi.y);
@@ -50,7 +50,8 @@ double evalQuad(const std::array<double, 6> &b, const std::array<double, 3> &l)
   return b[0] * u * u + b[1] * v * v + b[2] * w * w + 2 * (b[3] * u * v + b[4] * v * w + b[5] * w * u);
 }
 
-// Ординаты PS-элемента. m — середины рёбер; mOrd/q/s/zOrd — BB-ординаты; p[k]={тангенс i, тангенс j} у M_k.
+// Ordinates of PS element. m — edge midpoints; mOrd/q/s/zOrd — Bézier-Bernstein ordinates; p[k]={tangent i, tangent j}
+// at M_k.
 struct Ords
 {
   V2 z;
@@ -75,7 +76,7 @@ Ords computeOrds(const std::array<V2, 3> &u, const std::array<double, 3> &f,
     const double pij = tang(f[i], g[i], u[i], mid(u[i], o.m[k])); // mid(V_i, M_k)
     const double pji = tang(f[j], g[j], u[j], mid(u[j], o.m[k]));
     o.p[k] = {pij, pji};
-    o.mOrd[k] = (pij + pji) / 2; // C1 вдоль ребра
+    o.mOrd[k] = (pij + pji) / 2; // C1 across edge
     o.s[k] = tang(f[k], g[k], u[k], mid(u[k], o.z));
   }
   o.zOrd = (o.s[0] + o.s[1] + o.s[2]) / 3;
@@ -86,7 +87,7 @@ Ords computeOrds(const std::array<V2, 3> &u, const std::array<double, 3> &f,
   return o;
 }
 
-// Построить 6 PS-микро-патчей. u/f/g — позиции/значения/градиенты вершин грани (grid).
+// Build 6 PS micro-patches. u/f/g — positions/values/gradients of face vertices (grid).
 std::array<Micro, 6> buildMicros(const std::array<V2, 3> &u, const std::array<double, 3> &f,
                                  const std::array<std::array<double, 2>, 3> &g)
 {

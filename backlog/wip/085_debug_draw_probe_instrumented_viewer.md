@@ -1,205 +1,205 @@
-# 085 — Debug-draw probe: пайплайн рисует сам через абстрактный sink + навигируемый вьювер
+# 085 — Debug-draw probe: pipeline draws itself via abstract sink + navigable viewer
 
-- Стадия: — (инструмент визуализации/отладки, вне stage-gate модели; обслуживает все стадии)
-- Модуль: DEBUG / GATES / export
-- Сложность: hard
-- Зависит от: 052 (есть three.js-вьювер и `viewer-export`), 051 (формат данных)
-- Блокирует/обслуживает: 063 (морщины — нужны вставленные точки + вайрфрейм), 053 (geomorph umbrella),
-  083 B/C/D (отладка тальвега), и любую будущую фичу геоморфа
-- Статус: wip
-- Дата старта: 2026-06-23 (заведено 2026-06-23)
+- Stage: — (visualization/debug tool, outside stage-gate model; serves all stages)
+- Module: DEBUG / GATES / export
+- Complexity: hard
+- Depends on: 052 (three.js viewer and `viewer-export` exist), 051 (data format)
+- Blocks/serves: 063 (wrinkles — need inserted points + wireframe), 053 (geomorph umbrella),
+  083 B/C/D (thalweg debug), and any future geomorph feature
+- Status: wip
+- Start date: 2026-06-23 (created 2026-06-23)
 
-## Зачем (5 болей текущего просмотра, прямо от автора)
-1. Каждый `/view` жжёт токены на «сборку нового вью» — каждая фича = руками править
-   `viewer_data.{h}` + `viewer_json.cpp` + `viewer.js` (так и было с `z_thalweg`).
-2. **Не знаю, куда смотреть** — открыл сцену, а где новая фича — ищи сам.
-3. **Не вижу итераций и фаз** — какая стадия что добавила, не видно.
-4. **Неудобная навигация** — трудно подлететь к месту, которое хочется рассмотреть.
-5. **Нет точек, которые вставляет геоморф, и его вайрфрейма** — нечем отлаживать ту же
-   проблему морщин (063).
+## Why (5 pains of current viewing, straight from author)
+1. Every `/view` burns tokens on "building a new view" — each feature = manually editing
+   `viewer_data.{h}` + `viewer_json.cpp` + `viewer.js` (as was the case with `z_thalweg`).
+2. **Don't know where to look** — opened the scene, but where is the new feature — find it yourself.
+3. **Can't see iterations and phases** — which stage added what is not visible.
+4. **Inconvenient navigation** — hard to fly to the place you want to inspect.
+5. **No points inserted by geomorph, and no its wireframe** — nothing to debug the wrinkle problem (063) with.
 
-Корень: вьювер (052) знает про фичи **хардкодом** — фиксированный набор слоёв (`z_naive`/
-`z_geo`/`z_thal`, контуры, соундинги, стены). Любая новая визуализация требует тронуть три
-файла. Нужен **обобщённый канал**: пайплайн во время генерации сам «рисует» примитивы через
-абстрактный sink (как логгер), sink копит всю сцену за прогон и экспортит её одним куском;
-вьювер показывает что пришло, слои строятся автоматически. Тогда отладка новой фичи = пара
-вызовов `probe.addLine(...)` в C++, без правки вьювера.
+Root: viewer (052) knows about features **via hardcode** — fixed set of layers (`z_naive`/
+`z_geo`/`z_thal`, contours, soundings, walls). Any new visualization requires touching three files.
+Need a **generalized channel**: pipeline during generation "draws" primitives through an abstract sink
+(like a logger), sink accumulates the whole scene per run and exports it in one piece; viewer shows what
+arrived, layers are built automatically. Then debugging a new feature = a couple of `probe.addLine(...)`
+calls in C++, without editing the viewer.
 
-**Это НЕ замена 052, а слой над ним.** Базовые поверхности (наив/геоморф/сечение, держат
-паритет с `contourLevel`) остаются как есть. 085 добавляет рядом «probe-сцену» — произвольные
-аннотации из кода.
+**This is NOT a replacement for 052, but a layer above it.** Base surfaces (naive/geomorph/section,
+keeping parity with `contourLevel`) remain as-is. 085 adds a "probe-scene" alongside — arbitrary
+annotations from code.
 
-## Решения автора (2026-06-23, через вопросы)
-- **(Q1) Обратный канал ошибки = пик во вьювере → файл.** Клик по точке/грани в 3D пишет
-  мировые координаты + заметку автора в `feedback.json`; агент читает файл и точно знает место.
-- **(Q2) «Фазы» = стадии пайплайна.** Срез по стадиям `ingest→cdt→interpolate→geomorph` (и т.п.):
-  каждый примитив помечен стадией-источником; вьювер фильтрует по стадии (чекбоксы/таймлайн).
-- **(Q3) Прыжок к месту = именованные ориентиры ИЗ КОДА.** Пайплайн помечает места (устье канала,
-  банка #N, стена, «последнее изменение») → во вьювере выпадашка «лети сюда» двигает камеру.
-  **Главный кейс — реальная карта (Нью-Йорк, 068/070):** на огромной настоящей карте без ориентиров
-  «вообще непонятно, куда смотреть» (прямая цитата автора). На крошечной аналитике это незаметно —
-  отлаживать и принимать гейт надо на РЕАЛЬНЫХ данных (память «verify-on-real-data»), там ориентиры
-  и решают.
-- **(Q4) Примитивы:** база `surface / line / points / circle / rect` **+ стрелки/векторы**
-  (градиенты, нормали, направление тальвега) **+ текст-метки** (значение глубины, имя фичи,
-  № итерации) **+ подсветка граней** (залить треугольник: плоские карманы, sleeve-грани,
-  нарушители bracket).
+## Author's solutions (2026-06-23, via questions)
+- **(Q1) Error feedback channel = pick in viewer → file.** Click on a point/face in 3D writes
+  world coordinates + author note to `feedback.json`; agent reads the file and knows the exact location.
+- **(Q2) "Phases" = pipeline stages.** Slice by stages `ingest→cdt→interpolate→geomorph` (etc.):
+  each primitive tagged with its source stage; viewer filters by stage (checkboxes/timeline).
+- **(Q3) Jump to location = named landmarks FROM CODE.** Pipeline marks places (channel mouth,
+  bank #N, wall, "last change") → in viewer a "fly here" dropdown moves the camera.
+  **Main case — real chart (New York, 068/070):** on a huge real chart with no landmarks
+  "completely unclear where to look" (direct author quote). On the tiny analytic this goes unnoticed —
+  debugging and gate approval must happen on REAL data (memory "verify-on-real-data"), that's where
+  landmarks matter.
+- **(Q4) Primitives:** base `surface / line / points / circle / rect` **+ arrows/vectors**
+  (gradients, normals, thalweg direction) **+ text labels** (depth value, feature name,
+  iteration number) **+ face highlighting** (fill triangle: flat pockets, sleeve faces,
+  bracket violators).
 
-## Архитектура: sink как логгер (DI, no-op по умолчанию)
+## Architecture: sink as logger (DI, no-op by default)
 
-Ключевой инвариант проектирования (CLAUDE.md «Open/Closed», «logic in C++, plotting only»):
-**инструментация НЕ меняет вывод пайплайна и НЕ становится жёсткой зависимостью ядра.**
+Key design invariant (CLAUDE.md "Open/Closed", "logic in C++, plotting only"):
+**instrumentation does NOT change pipeline output and does NOT become a hard dependency of the core.**
 
-- **`src/debug/probe.h`** — чисто-виртуальный `Probe` (NVI-стиль, как `Predicate`): набор
+- **`src/debug/probe.h`** — pure-virtual `Probe` (NVI-style, like `Predicate`): set of
   `addPoints/addLine/addPolyline/addCircle/addRect/addArrow/addLabel/addFaces/addSurface`,
-  каждый принимает атрибуты (`color`, `size`, `layer`, опц. `value`). Стадия и геометрия зовут
-  probe **через инжектированную ссылку**; ядро (`predicates`, `dcel`, `cdt`) probe НЕ знает —
-  только стадии-обёртки и геоморф-операторы, которым есть что показать.
-- **`NullProbe`** — no-op реализация, дефолт. С ней пайплайн байт-идентичен «как без probe».
-- **`SceneProbe`** (`src/debug/probe.cpp`) — копит примитивы в `DebugScene` (passive data carrier).
-  Текущая стадия/ориентир задаются скоупом (`probe.stage("geomorph")`, `probe.landmark("устье", pt)`),
-  чтобы вызывающему не таскать тег в каждый вызов.
-- **`DebugScene`** — слои (имя→примитивы), стадия на примитиве, список ориентиров (имя+камера/точка).
-- **`src/export/probe_json.{h,cpp}`** — сериализует `DebugScene` в `probe_scene.js`
-  (`window.LEADLINE_PROBE={…}`), рядом с `viewer_data.js`. Детерминированно.
+  each accepting attributes (`color`, `size`, `layer`, opt. `value`). Stages and geometry call probe
+  **via injected reference**; core (`predicates`, `dcel`, `cdt`) does NOT know about probe —
+  only stage wrappers and geomorph operators that have something to show.
+- **`NullProbe`** — no-op implementation, default. With it the pipeline is byte-identical to "without probe".
+- **`SceneProbe`** (`src/debug/probe.cpp`) — accumulates primitives in `DebugScene` (passive data carrier).
+  Current stage/landmark set by scope (`probe.stage("geomorph")`, `probe.landmark("mouth", pt)`),
+  so callers don't carry tags in every call.
+- **`DebugScene`** — layers (name→primitives), stage on primitive, list of landmarks (name+camera/point).
+- **`src/export/probe_json.{h,cpp}`** — serializes `DebugScene` to `probe_scene.js`
+  (`window.LEADLINE_PROBE={…}`), alongside `viewer_data.js`. Deterministic.
 
-Где **НЕ** размещать probe-вызовы: внутри exact-predicates и горячих циклов CDT (и YAGNI, и риск
-задеть детерминизм/перф). Probe — на границах стадий и в геоморф-операторах, по запросу.
+Where NOT to place probe calls: inside exact-predicates and hot CDT loops (both YAGNI and risk of touching
+determinism/perf). Probe — at stage boundaries and in geomorph operators, on demand.
 
-### Контракт `probe_scene.js` (согласовать ДО кода — держать плоским)
+### `probe_scene.js` contract (agree BEFORE code — keep flat)
 ```jsonc
 {
   "bbox": [xmin,ymin,xmax,ymax,zmin,zmax],
-  "stages": ["ingest","cdt","interpolate","geomorph"],   // порядок для таймлайна
-  // ВАЖНО (правка контракта 2026-06-23): landmark = МИРОВАЯ точка фичи + радиус охвата,
-  // НЕ cam/look. C++ не знает vexag(×8)/центрирования/pos() сцены — камера из C++ улетит мимо.
-  // Вьювер сам кадрирует камеру через свой pos() из {at, radius}. (framing in JS, logic in C++).
-  "landmarks": [ {"name":"устье канала","at":[x,y,depth],"radius":120.0}, ... ],
+  "stages": ["ingest","cdt","interpolate","geomorph"],   // order for timeline
+  // IMPORTANT (contract update 2026-06-23): landmark = WORLD point of feature + coverage radius,
+  // NOT cam/look. C++ does not know vexag(×8)/centering/pos() of scene — camera from C++ will fly off.
+  // Viewer frames camera itself via its pos() from {at, radius}. (framing in JS, logic in C++).
+  "landmarks": [ {"name":"channel mouth","at":[x,y,depth],"radius":120.0}, ... ],
   "layers": [
-    { "name":"geomorph/вставленные точки", "stage":"geomorph", "kind":"points",
+    { "name":"geomorph/inserted points", "stage":"geomorph", "kind":"points",
       "items":[ {"p":[x,y,z],"color":"#ffd24a","size":3,"label":"-12.4"} , ... ] },
     { "name":"geomorph/TIN wireframe", "stage":"geomorph", "kind":"line", "items":[...] },
-    { "name":"skeleton/ось тальвега", "stage":"geomorph", "kind":"polyline", "items":[...] },
-    { "name":"flat/карманы", "stage":"geomorph", "kind":"faces", "items":[ {"tri":[[..],[..],[..]],"color":"#3af","label":"pocket#3"} ] },
-    { "name":"flow/градиент", "stage":"geomorph", "kind":"arrow", "items":[ {"from":[..],"to":[..],"color":"#fff"} ] }
+    { "name":"skeleton/thalweg axis", "stage":"geomorph", "kind":"polyline", "items":[...] },
+    { "name":"flat/pockets", "stage":"geomorph", "kind":"faces", "items":[ {"tri":[[..],[..],[..]],"color":"#3af","label":"pocket#3"} ] },
+    { "name":"flow/gradient", "stage":"geomorph", "kind":"arrow", "items":[ {"from":[..],"to":[..],"color":"#fff"} ] }
   ]
 }
 ```
-Имена слоёв `группа/подпись` → вьювер строит дерево чекбоксов автоматически (никакого хардкода
-слоёв). `kind` ∈ {points,line,polyline,circle,rect,arrow,label,faces,surface}.
+Layer names `group/label` → viewer builds checkbox tree automatically (no hardcoded layers).
+`kind` ∈ {points,line,polyline,circle,rect,arrow,label,faces,surface}.
 
-## Что сделать (ориентир; в рамках per-commit лимитов — резать на под-коммиты с ревью)
-- **DEBUG** (`src/debug/probe.{h,cpp}`): `Probe`/`NullProbe`/`SceneProbe` + `DebugScene`. Стадия/
-  ориентир — скоуп-объектами. Минимальный набор примитивов из Q4, **без обобщений «на вырост»**.
-- **Инжекция**: `buildStage4Mesh`/геоморф-операторы принимают `Probe&` (дефолт `NullProbe`).
-  Первый реальный потребитель — geomorph: **вставленные точки рефайна** + **TIN-вайрфрейм** (боль №5),
-  ось скелета (083), подсветка плоских карманов (041/042), ориентиры (устье/банки/стены).
-- **export** (`src/export/probe_json.{h,cpp}`) + CLI: `leadline viewer-export` дополнительно пишет
-  `probe_scene.js` (один прогон даёт и поверхности 052, и probe-сцену → меньше токенов/итераций, боль №1).
+## What to do (guidance; within per-commit limits — cut into sub-commits with review)
+- **DEBUG** (`src/debug/probe.{h,cpp}`): `Probe`/`NullProbe`/`SceneProbe` + `DebugScene`. Stage/
+  landmark — via scope objects. Minimal primitive set from Q4, **no premature generalizations**.
+- **Injection**: `buildStage4Mesh`/geomorph operators accept `Probe&` (default `NullProbe`).
+  First real consumer — geomorph: **refinement inserted points** + **TIN wireframe** (pain #5),
+  skeleton axis (083), flat pocket highlighting (041/042), landmarks (mouth/banks/walls).
+- **export** (`src/export/probe_json.{h,cpp}`) + CLI: `leadline viewer-export` additionally writes
+  `probe_scene.js` (one run gives both surfaces 052 and probe-scene → fewer tokens/iterations, pain #1).
 - **GATES/viewer** (`tools/viewer/viewer.js`+`.html`):
-  - Авто-дерево слоёв из `layers` (боль №2: всё, что нарисовал код, само в панели).
-  - **Срез по стадиям** (боль №3): чекбоксы/таймлайн `stages`; примитив виден, если его стадия активна.
-  - **Выпадашка «лети сюда»** из `landmarks` — твин камеры к ориентиру (боль №4, именованные места).
-  - **Удобная свободная навигация (боль №4, любое место):** OrbitControls с `zoomToCursor`
-    (колесо приближает к точке под курсором, не к центру сцены); правый клик / drag — пан;
-    **двойной клик по поверхности → плавный твин камеры к этой точке** (raycaster даёт мировую
-    точку, орбита-таргет переезжает туда). Так подлететь к произвольному месту — без поиска и без
-    «улёта» камеры. На большой реальной карте (Нью-Йорк) это и есть разница между «нашёл фичу за
-    секунду» и «кручу впустую».
-  - Рендер всех `kind` (points как кружки — уже есть `discTexture`; faces полупрозрачной заливкой;
-    arrow как `ArrowHelper`; label как sprite-текст).
-  - **Pick → `feedback.json`** (Q1): клик ловит ближайшую точку/грань (raycaster), prompt на заметку,
-    POST на крошечный эндпоинт `/feedback` локального сервера (`scripts/view.sh` → дописать в
-    `tools/viewer/feedback.json`). Агент читает этот файл. (Если без сервера — кнопка «скопировать
-    JSON-строку» как фолбэк.)
+  - Auto layer tree from `layers` (pain #2: everything code drew, appears automatically in panel).
+  - **Stage slice** (pain #3): checkboxes/timeline `stages`; primitive visible if its stage is active.
+  - **"Fly here" dropdown** from `landmarks` — camera tween to landmark (pain #4, named locations).
+  - **Convenient free navigation (pain #4, any location):** OrbitControls with `zoomToCursor`
+    (scroll zooms toward cursor, not scene center); right-click/drag — pan;
+    **double-click on surface → smooth camera tween to that point** (raycaster gives world
+    point, orbit-target moves there). This makes flying to any location fast — no searching and no
+    camera "flying off". On a large real chart (New York) this is the difference between "found the
+    feature in a second" and "spinning endlessly".
+  - Render all `kind` (points as discs — `discTexture` already exists; faces as semi-transparent fill;
+    arrow as `ArrowHelper`; label as sprite text).
+  - **Pick → `feedback.json`** (Q1): click catches nearest point/face (raycaster), prompt for note,
+    POST to tiny `/feedback` endpoint of local server (`scripts/view.sh` → write to
+    `tools/viewer/feedback.json`). Agent reads this file. (Without server — "copy JSON string" button
+    as fallback.)
 - **TESTS** (`tests/probe_test.cpp`):
-  - **No-op инвариант (главный):** прогон с `NullProbe` vs `SceneProbe` → TIN/метрики **байт-идентичны**
-    (инструментация не влияет на вывод — аналог archcheck «правило без фикстур не существует»).
-  - `SceneProbe` собирает ожидаемые примитивы (2-3 ручных случая: добавил точку с цветом/слоем →
-    она в нужном слое с теми атрибутами).
-  - **Детерминизм:** байт-идентичный `probe_scene.js` при ре-экспорте; фикс. порядок слоёв/примитивов.
-  - Координаты примитивов — мировые, оригиналы exact (probe не округляет).
-- Записать итерации в `TIMELOG.md`; решения Q1-Q4 — в DECISIONS.md.
+  - **No-op invariant (main):** run with `NullProbe` vs `SceneProbe` → TIN/metrics **byte-identical**
+    (instrumentation doesn't affect output — analog of archcheck "a rule without fixtures doesn't exist").
+  - `SceneProbe` collects expected primitives (2-3 manual cases: added point with color/layer →
+    it is in the right layer with those attributes).
+  - **Determinism:** byte-identical `probe_scene.js` on re-export; fixed order of layers/primitives.
+  - Primitive coordinates — world coords, originals exact (probe does not round).
+- Record iterations in `TIMELOG.md`; decisions Q1-Q4 — in DECISIONS.md.
 
-## Порядок коммитов (ориентир)
-1. `src/debug/probe.{h,cpp}`: `Probe`/`NullProbe`/`SceneProbe`/`DebugScene` + тест (no-op инвариант,
-   сбор атрибутов, детерминизм). Без инжекции в пайплайн.
-2. Инжекция `Probe&` в geomorph; первый потребитель: **вставленные точки + TIN-вайрфрейм** (боль №5).
-3. `probe_json` экспорт + CLI пишет `probe_scene.js` + тест детерминизма экспорта.
-4. Вьювер: авто-дерево слоёв + рендер всех `kind`. → виден probe-слой.
-5. Срез по стадиям + выпадашка ориентиров (камера-твин).
-6. Pick → `feedback.json` (+ эндпоинт в `scripts/view.sh`). → **ГЕЙТ** (автор крутит, прыгает,
-   тыкает в ошибку).
+## Commit order (guidance)
+1. `src/debug/probe.{h,cpp}`: `Probe`/`NullProbe`/`SceneProbe`/`DebugScene` + test (no-op invariant,
+   attribute collection, determinism). No pipeline injection yet.
+2. Inject `Probe&` into geomorph; first consumer: **inserted points + TIN wireframe** (pain #5).
+3. `probe_json` export + CLI writes `probe_scene.js` + export determinism test.
+4. Viewer: auto layer tree + render all `kind`. → probe layer visible.
+5. Stage slice + landmarks dropdown (camera tween).
+6. Pick → `feedback.json` (+ endpoint in `scripts/view.sh`). → **GATE** (author spins, jumps,
+   clicks on error).
 
-## Прогресс
-- **2026-06-23 — контракт согласован** (Probe API + `probe_scene.js`): см. правку landmarks выше
-  (точка+радиус, не cam/look). Решение автора через /issue.
-- **2026-06-23 — коммит 1 готов (НЕ закоммичен, жду команды):** `src/debug/probe.{h,cpp}` —
-  `Probe` (NVI, абстрактный) / `NullProbe` (no-op) / `SceneProbe` / `DebugScene` + passive-carrier'ы
-  (`Vec3`/`Kind`/`Attr`/`Primitive`/`Landmark`). Скоуп стадии — RAII (`StageScope`). `tests/probe_test.cpp`:
-  5 тестов зелёные (сбор атрибутов+слоёв, restore+регистрация стадии, no-op smoke, детерминизм,
-  exact-координаты). Подключено в CMake (`leadline_core` + `leadline_tests`).
-  - **Scope-решение (YAGNI):** в коммит 1 вошли примитивы с близким потребителем (geomorph):
-    `points/line/polyline/arrow/faces/label`. **`circle/rect/surface` отложены** до первого реального
-    потребителя (CLAUDE.md: «второй слой обобщения — лишь когда второй кейс попросит»). `kind`-enum
-    в контракте оставлен полным.
-  - **Честно про главный тест:** «no-op инвариант» в СИЛЬНОЙ форме (пайплайн байт-идентичен с probe и
-    без) требует инжекции — это **коммит 2**. В коммите 1 он только smoke (NullProbe не падает).
-- **2026-06-23 — коммит 2 готов (НЕ закоммичен):** инжекция `Probe&` (дефолт `nullProbe()`) в
-  `buildViewerData` — реальное место под-точек рефайна (где `zg` расходится с `zn`, там морщины 063).
-  Первый потребитель: слой `geomorph/вставленные точки` (не-угловые под-вершины, те же `latticeVertex`,
-  что строят поверхность) + `geomorph/TIN wireframe` (**базовый CDT-TIN**, не рефайн-субмеш — для отладки
-  морщин важна сетка граней + точки внутри; и в 4.5× легче по размеру) + ориентир «самое глубокое».
-  `addSegments` (bulk-отрезки) добавлен по потребителю. **Сильный no-op тест:** serialized viewer_data
-  байт-идентичен Null vs Scene. +тест слоёв. Все 228 тестов зелёные.
-- **2026-06-23 — коммит 3 готов (НЕ закоммичен):** `src/export/probe_json.{h,cpp}` → `probe_scene.js`
-  (`window.LEADLINE_PROBE`), слои группируются по имени (порядок появления), uniform `{kind,pts,color,
-  size,label}` на примитив (площе, чем per-kind items черновика). CLI `viewer-export` пишет `probe_scene.js`
-  через `SceneProbe`. Тест детерминизма ре-экспорта + контрактных ключей. Проверено на реальном экспорте:
-  1.3 МБ, 42360 вставленных точек (12/грань × 3530), вайрфрейм 5339 рёбер, ориентир на (450,1000,31.4).
-- **2026-06-23 — коммиты 4–6 готовы (JS, НЕ закоммичены, ЖДУТ ГЕЙТА АВТОРА):**
-  `tools/viewer/probe.js` (отдельный модуль, аддитивно к viewer.js): авто-дерево слоёв из `layers`
-  (группа/подпись), рендер всех `kind` (points/line/polyline/arrow/faces/label), срез по стадиям
-  (чекбоксы `stages`), выпадашка ориентиров → камера-твин, `zoomToCursor`, двойной клик → подлёт,
-  Shift+клик → `feedback.json`. `tools/viewer/serve.py` (статика + POST `/feedback`) заменил
-  `http.server` в `scripts/view.sh`. JS — `node --check` OK; эндпоинт протестирован end-to-end
-  (POST→200, запись с кириллицей). `feedback.json`/`probe_scene.js` в .gitignore.
-  **НО: визуальный гейт НЕ пройден — это может сделать только автор (`/view`).** JS глазами не проверен.
-- **Осталось:** (1) автор крутит `/view` — гейт (чеклист ниже); (2) по приёмке — memory-правило (DoD).
+## Progress
+- **2026-06-23 — contract agreed** (Probe API + `probe_scene.js`): see landmarks update above
+  (point+radius, not cam/look). Author decision via /issue.
+- **2026-06-23 — commit 1 ready (NOT committed, awaiting command):** `src/debug/probe.{h,cpp}` —
+  `Probe` (NVI, abstract) / `NullProbe` (no-op) / `SceneProbe` / `DebugScene` + passive carriers
+  (`Vec3`/`Kind`/`Attr`/`Primitive`/`Landmark`). Stage scope — RAII (`StageScope`). `tests/probe_test.cpp`:
+  5 tests green (attribute+layer collection, restore+stage registration, no-op smoke, determinism,
+  exact coordinates). Wired into CMake (`leadline_core` + `leadline_tests`).
+  - **Scope decision (YAGNI):** commit 1 includes primitives with near-term consumers (geomorph):
+    `points/line/polyline/arrow/faces/label`. **`circle/rect/surface` deferred** until first real
+    consumer (CLAUDE.md: "second generalization layer only when second case requests it"). `kind` enum
+    in contract kept complete.
+  - **Honest about main test:** "no-op invariant" in STRONG form (pipeline byte-identical with and
+    without probe) requires injection — that is **commit 2**. In commit 1 it is only smoke (NullProbe
+    doesn't crash).
+- **2026-06-23 — commit 2 ready (NOT committed):** injection of `Probe&` (default `nullProbe()`) into
+  `buildViewerData` — the real site of refinement sub-points (where `zg` diverges from `zn`, wrinkles
+  063 live). First consumer: layer `geomorph/inserted points` (non-corner sub-vertices, same `latticeVertex`
+  that build the surface) + `geomorph/TIN wireframe` (**base CDT-TIN**, not refine sub-mesh — for debugging
+  wrinkles the face grid + interior points matter; and 4.5× lighter in size) + landmark "deepest".
+  `addSegments` (bulk segments) added by consumer. **Strong no-op test:** serialized viewer_data
+  byte-identical Null vs Scene. +layer test. All 228 tests green.
+- **2026-06-23 — commit 3 ready (NOT committed):** `src/export/probe_json.{h,cpp}` → `probe_scene.js`
+  (`window.LEADLINE_PROBE`), layers grouped by name (order of appearance), uniform `{kind,pts,color,
+  size,label}` per primitive (flatter than per-kind items draft). CLI `viewer-export` writes `probe_scene.js`
+  via `SceneProbe`. Re-export determinism test + contract key test. Verified on real export:
+  1.3 MB, 42360 inserted points (12/face × 3530), wireframe 5339 edges, landmark at (450,1000,31.4).
+- **2026-06-23 — commits 4–6 ready (JS, NOT committed, AWAITING AUTHOR GATE):**
+  `tools/viewer/probe.js` (separate module, additive to viewer.js): auto layer tree from `layers`
+  (group/label), render all `kind` (points/line/polyline/arrow/faces/label), stage slice
+  (checkboxes `stages`), landmarks dropdown → camera tween, `zoomToCursor`, double-click → fly-to,
+  Shift+click → `feedback.json`. `tools/viewer/serve.py` (static + POST `/feedback`) replaced
+  `http.server` in `scripts/view.sh`. JS — `node --check` OK; endpoint tested end-to-end
+  (POST→200, write with non-ASCII). `feedback.json`/`probe_scene.js` in .gitignore.
+  **BUT: visual gate NOT passed — only author can do it (`/view`).** JS not verified by eye.
+- **Remaining:** (1) author spins `/view` — gate (checklist below); (2) on acceptance — memory rule (DoD).
 
 ## Acceptance (DoD)
-- **Гейт (= интерактивный `/view`, см. память «гейт = 3D вьювер»):** открываю сцену — вижу
-  вставленные точки геоморфа и его вайрфрейм; панель слоёв собралась сама из того, что нарисовал
-  код; могу срезать по стадиям; выпадашка ориентиров подлетает к устью/банке/стене; тыкаю в точку —
-  координаты+заметка падают в `feedback.json`, агент их читает.
-- **Инвариант-тесты:** (а) **no-op:** вывод пайплайна байт-идентичен с probe и без; (б) `SceneProbe`
-  кладёт примитивы в правильные слои с правильными атрибутами; (в) детерминизм экспорта; (г)
-  координаты мировые, оригиналы exact.
-- (правило проекта: фича не существует без видимого гейта И инвариант-теста.)
-- **Создать правило в памяти (обязательно по завершении):** memory-файл (`type: feedback`) о том, что
-  КАЖДАЯ последующая фича-таска **визуализирует свою работу через probe** — добавляет свой слой
-  (вставленные точки/линии/подсветка), помечает стадию и ставит ориентир к месту фичи; гейт фичи
-  смотрится через этот канал. Связать с `[[gate-is-3d-viewer]]`. Это превращает probe из «ещё одного
-  инструмента» в обязательную часть рабочего ритма «фича не готова, пока её не видно».
+- **Gate (= interactive `/view`, see memory "gate = 3D viewer"):** open scene — see geomorph inserted
+  points and its wireframe; layer panel assembled automatically from what code drew; can slice by stage;
+  landmarks dropdown flies to mouth/bank/wall; click on point — coordinates+note land in `feedback.json`,
+  agent reads it.
+- **Invariant tests:** (a) **no-op:** pipeline output byte-identical with and without probe; (b) `SceneProbe`
+  places primitives in correct layers with correct attributes; (c) export determinism; (d) coordinates
+  are world coords, originals exact.
+- (Project rule: feature does not exist without visible gate AND invariant test.)
+- **Create memory rule (required on completion):** memory file (`type: feedback`) saying that EVERY
+  subsequent feature task **visualizes its work through probe** — adds its layer (inserted points/lines/
+  highlighting), tags the stage and sets a landmark at the feature location; feature gate is reviewed
+  through this channel. Link to `[[gate-is-3d-viewer]]`. This turns probe from "yet another tool" into
+  a mandatory part of the working rhythm "feature not done until it's visible".
 
-## §Самопроверка (до показа автору)
-- Реально ли probe **не двигает** вывод? Прогнать численный регресс (RMSE/bracket) с probe и без —
-  совпадают до бита, иначе инструментация течёт в геометрию (запрещено).
-- Вставленные точки/вайрфрейм — это **те самые** под-точки рефайна, что строят поверхность, а не
-  левый набор (иначе отладка морщин 063 врёт).
-- Ориентиры из кода ведут камеру к **настоящему** месту фичи (не к bbox-центру)?
-- `feedback.json` пишет мировые координаты, совпадающие с тем, куда автор ткнул (raycaster ↔ мир)?
+## Self-check (before showing author)
+- Does probe really **not move** the output? Run numeric regression (RMSE/bracket) with and without probe —
+  must match bit-for-bit, otherwise instrumentation leaks into geometry (forbidden).
+- Inserted points/wireframe — are they the **same** refinement sub-points that build the surface, not some
+  other set (otherwise wrinkle debugging 063 lies)?
+- Do code landmarks steer camera to the **real** feature location (not bbox center)?
+- Does `feedback.json` write world coordinates matching where author clicked (raycaster ↔ world)?
 
-## Публичные источники / clean-room
-- Чистая инструментация+визуализация: probe только **репортит** уже посчитанное, геометрию не
-  трогает; JS только рисует пришедшее. Если probe начнёт «решать» математику вывода — нарушение
-  («logic in C++»). Безопасно для clean-room (хоть в open source).
-- three.js (MIT, уже вендорен 052): `ArrowHelper`, sprite-текст, `Raycaster` для пика.
-- Локальный feedback-эндпоинт — свой минимальный handler в `scripts/view.sh` (python http.server
-  расширить), без сторонних зависимостей.
+## Public sources / clean-room
+- Pure instrumentation+visualization: probe only **reports** what has already been computed, doesn't
+  touch geometry; JS only draws what arrives. If probe starts "solving" output math — violation
+  ("logic in C++"). Safe for clean-room (even open source).
+- three.js (MIT, already vendored 052): `ArrowHelper`, sprite text, `Raycaster` for pick.
+- Local feedback endpoint — own minimal handler in `scripts/view.sh` (extend python http.server),
+  no third-party dependencies.
 
-## Заметки по объёму (важно — это «обобщённый движок», риск YAGNI)
-CLAUDE.md прямо предостерегает от преждевременных абстракций и «движков на спеку». Здесь автор
-**явно запросил** абстракцию — но держать её **минимальной**: только примитивы Q4, только стадии
-как теги, только реально используемые потребители (geomorph). Никаких плагин-систем, схем стилей,
-обобщённых «сцен-графов». Второй слой обобщения — лишь когда второй реальный кейс попросит.
+## Notes on scope (important — this is "generalized engine", YAGNI risk)
+CLAUDE.md explicitly warns against premature abstractions and "speculative engines". Here the author
+**explicitly requested** abstraction — but keep it **minimal**: only Q4 primitives, only stages as tags,
+only actually used consumers (geomorph). No plugin systems, style schemas, generalized "scene graphs".
+Second generalization layer only when second real case requests it.

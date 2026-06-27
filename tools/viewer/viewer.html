@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <!--
-  leadline interactive viewer (052+085) — ЧИСТАЯ ВИЗУАЛИЗАЦИЯ.
-  Читает window.LEADLINE_PROBE (из probe_scene.js, пишет `leadline viewer-export`) и рисует:
-  пайплайн сам нарисовал всю сцену через probe — поверхность(и) + карту + отладку.
-  Геометрию/глубины/сечения НЕ считает — только отображает уже посчитанное в C++.
-  Сечение реюзает контракт face-marching из src/contour_tin.cpp.
-  ВНИМАНИЕ: advisory reconstruction, NOT navigational depth.
-  Открывать через локальный http-сервер (ES-модули блокируются с file://): см. /view скил.
+  leadline interactive viewer (052+085) — PURE VISUALIZATION.
+  Reads window.LEADLINE_PROBE (from probe_scene.js, written by `leadline viewer-export`) and draws:
+  the pipeline drew the entire scene through probe — surface(s) + chart + debug.
+  Does NOT compute geometry/depths/sections — only displays what was computed in C++.
+  Section reuses face-marching contract from src/contour_tin.cpp.
+  WARNING: advisory reconstruction, NOT navigational depth.
+  Open via local http server (ES modules blocked from file://): see /view skill.
 -->
-<html lang="ru">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <title>leadline viewer</title>
@@ -33,7 +33,7 @@
   <canvas id="c"></canvas>
   <div id="panel">
     <h1>leadline viewer</h1>
-    <!-- всю панель (Поверхность/Сечение/Вертикаль/Стадии/Слои/Лети сюда) строит viewer.js из probe_scene.js -->
+    <!-- the entire panel (Surface/Section/Vertical/Stages/Layers/Fly here) is built by viewer.js from probe_scene.js -->
   </div>
   <div id="caveat">advisory reconstruction — NOT navigational depth</div>
 
@@ -44,7 +44,7 @@
   <script type="module" src="viewer.js"></script>
   <script type="module">
     if (!window.LEADLINE_PROBE) {
-      document.body.innerHTML = '<div class="err">Нет probe_scene.js. Запусти: leadline viewer-export tools/viewer</div>';
+      document.body.innerHTML = '<div class="err">No probe_scene.js. Run: leadline viewer-export tools/viewer</div>';
     }
   </script>
 </body>

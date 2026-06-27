@@ -1,59 +1,59 @@
-# 071 — Правильное чтение S-57: DEPARE-диапазоны, значение изобаты, стенки на разрывах, валидация в диапазон
+# 071 — Proper S-57 reading: DEPARE ranges, isobath value, walls on discontinuities, range validation
 
-- Тип: ingest + валидация (реальная карта)
-- Стадия: 1 (ingest) + 4 (валидация по исходной карте)
-- Открыто: указание автора «научиться правильно читать карты» (2026-06-22, JOURNEY 34)
-- Зависит от: 070 (чтение S-57 через GDAL), wall_zdouble (стенки/z-double уже есть)
-- Связано: 068/069 (реальный чарт), deep-research по breaklines (z-double на стенке)
+- Type: ingest + validation (real chart)
+- Stage: 1 (ingest) + 4 (validation against source chart)
+- Open: author directive "learn to read charts properly" (2026-06-22, JOURNEY 34)
+- Depends on: 070 (S-57 reading via GDAL), wall_zdouble (walls/z-double already exist)
+- Related: 068/069 (real chart), deep-research on breaklines (z-double on wall)
 
-## Зачем
+## Why
 
-Сейчас `enc_to_chart.py` читает только DEPCNT+SOUNDG. Этого мало: надо читать карту КАК карту — берег,
-зоны глубин, и по ним (а) корректно ставить значение изобаты, (б) ловить разрывы глубины → вертикальные
-стенки, (в) ВАЛИДИРОВАТЬ, что восстановленная поверхность попадает в диапазон зоны.
+Currently `enc_to_chart.py` reads only DEPCNT+SOUNDG. That's not enough: must read chart AS chart — coast,
+depth zones, and use them to (a) correctly set isobath value, (b) catch depth discontinuities → vertical
+walls, (c) VALIDATE that reconstructed surface falls within zone range.
 
-## Объекты S-57 для чтения и интерпретация
+## S-57 objects to read and interpretation
 
-| объект | что | как интерпретировать |
+| object | what | how to interpret |
 |---|---|---|
-| **DEPARE** | зона глубин (площадь) | глубина внутри ∈ [`DRVAL1`(мель), `DRVAL2`(глубь)]. КАРКАС реконструкции. |
-| **DEPCNT** | изобата (линия) | `VALDCO` = значение. Сидит на границе двух DEPARE; **значение = общая граница диапазонов** (DRVAL2 мелкой зоны = DRVAL1 глубокой). |
-| **DRGARE** | дражированная зона | тоже `DRVAL1/DRVAL2`; гарантированная глубина (часто плоское дно канала). |
-| **SOUNDG** | промеры | глубина в Z; измеренная амплитуда. |
-| **COALNE** | береговая линия | граница вода/суша (≈0 / осушка). |
-| **LNDARE/UNSARE** | суша / не обследовано | НЕ интерполировать глубину (маска). |
+| **DEPARE** | depth zone (area) | depth inside ∈ [`DRVAL1`(shallow), `DRVAL2`(deep)]. SKELETON of reconstruction. |
+| **DEPCNT** | isobath (line) | `VALDCO` = value. Sits on boundary of two DEPARE; **value = common range boundary** (DRVAL2 of shallow zone = DRVAL1 of deep). |
+| **DRGARE** | dredged zone | also `DRVAL1/DRVAL2`; guaranteed depth (often flat channel bottom). |
+| **SOUNDG** | soundings | depth in Z; measured amplitude. |
+| **COALNE** | coastline | water/land boundary (≈0 / drying). |
+| **LNDARE/UNSARE** | land / unsurveyed | DO NOT interpolate depth (mask). |
 
-**Правило (литература):** «все DRVAL1/DRVAL2 у DEPARE, кроме самого мелкого и самого глубокого, являются
-также значениями VALDCO». Значит DEPARE-диапазоны и изобаты — согласованная решётка уровней; по соседним
-DEPARE можно ВОССТАНОВИТЬ значение изобаты, даже если VALDCO отсутствует/сомнителен.
+**Rule (literature):** "all DRVAL1/DRVAL2 at DEPARE, except shallowest and deepest, are also
+VALDCO values". So DEPARE ranges and isobaths — coherent grid of levels; from neighboring
+DEPARE can RECOVER isobath value even if VALDCO absent/suspect.
 
-## Что сделать
+## What to do
 
-1. **Читать DEPARE (DRVAL1/DRVAL2), DRGARE, COALNE, LNDARE** в `enc_to_chart.py` → в `sparse.chart`
-   (DEPARE у нас уже есть как структура; добавить диапазоны; берег/суша — маска/constrained).
-2. **Значение изобаты по соседним DEPARE:** для DEPCNT на границе зон взять общий уровень (кросс-проверка
-   VALDCO; чинить, если расходится).
-3. **РАЗРЫВ диапазонов → вертикальная стенка.** Если две смежные DEPARE имеют НЕсмежные диапазоны (DRVAL2
-   мелкой ≠ DRVAL1 глубокой — пропущен уровень, напр. 5.4→18.2), граница между ними = СКАЧОК глубины =
-   hard breakline. Помечать её как WALL (constrained break-edge, z-double — механизм уже есть, wall_zdouble).
-   Источник концепции: breakline/z-double (deep-research, Maune DEM Users Manual).
-4. **ВАЛИДАЦИЯ по исходной карте (ключевое):** для каждой DEPARE-полигона сэмплировать восстановленную
-   поверхность ВНУТРИ и проверить depth ∈ [DRVAL1, DRVAL2]. Счётчик нарушений, цель 0 (или объяснить).
-   Это СТРОЖЕ текущего bracket (между контурами) — прямая проверка против каркаса карты.
+1. **Read DEPARE (DRVAL1/DRVAL2), DRGARE, COALNE, LNDARE** in `enc_to_chart.py` → into `sparse.chart`
+   (DEPARE already a structure; add ranges; coast/land — mask/constrained).
+2. **Isobath value from neighboring DEPARE:** for DEPCNT on zone boundary take common level (cross-check
+   VALDCO; fix if mismatch).
+3. **RANGE DISCONTINUITY → vertical wall.** If two adjacent DEPARE have non-adjacent ranges (DRVAL2
+   of shallow ≠ DRVAL1 of deep — level skipped, e.g. 5.4→18.2), boundary between them = DEPTH JUMP =
+   hard breakline. Mark as WALL (constrained break-edge, z-double — mechanism already exists, wall_zdouble).
+   Concept source: breakline/z-double (deep-research, Maune DEM Users Manual).
+4. **VALIDATION against source chart (key):** for each DEPARE polygon sample reconstructed
+   surface INSIDE and check depth ∈ [DRVAL1, DRVAL2]. Violation count, target 0 (or explain).
+   Stricter than current bracket (between contours) — direct check against chart skeleton.
 
 ## Acceptance
 
-- Реальный чарт: 0 (или объяснённые) нарушений «глубина вне диапазона DEPARE».
-- Разрывы диапазонов → стенки видны на гейте; поверхность держит скачок (z-double), не размазывает.
-- Тест-инвариант + гейт.
+- Real chart: 0 (or explained) violations of "depth outside DEPARE range".
+- Range discontinuities → walls visible on gate; surface holds jump (z-double), doesn't smear.
+- Test invariant + gate.
 
-## Источники (verified-поиск)
+## Sources (verified search)
 
-- **IHO S-57 Appendix B.1 (UOC, Ed 4.x)** — каталог объектов; DEPARE/DRVAL1/DRVAL2, DEPCNT/VALDCO, sounding
+- **IHO S-57 Appendix B.1 (UOC, Ed 4.x)** — object catalog; DEPARE/DRVAL1/DRVAL2, DEPCNT/VALDCO, sounding
   datum. (iho.int)
-- **Teledyne CARIS / SevenCs** — DEPARE: «depth range defined by DRVAL1 and DRVAL2»; DRVAL=VALDCO правило
+- **Teledyne CARIS / SevenCs** — DEPARE: "depth range defined by DRVAL1 and DRVAL2"; DRVAL=VALDCO rule
   (bathymetric ENC compilation).
-- **Maune, D. (ред.) DEM Users Manual** + breakline/z-double (deep-research) — скачок глубины = hard
-  breakline, вершина несёт два z.
+- **Maune, D. (ed.) DEM Users Manual** + breakline/z-double (deep-research) — depth jump = hard
+  breakline, vertex carries two z values.
 
-## Находки → JOURNEY обязательно.
+## Findings → JOURNEY mandatory.

@@ -8,7 +8,7 @@
 namespace leadline
 {
 
-// Треугольник как тройка индексов в массив вершин (ориентирован против часовой, CCW).
+// Triangle as a triplet of indices into the vertex array (oriented counter-clockwise, CCW).
 struct Triangle
 {
   int a = 0;
@@ -22,15 +22,15 @@ struct Triangulation
   std::vector<Triangle> triangles;
 };
 
-// Делоне-триангуляция набора точек (Bowyer–Watson) на точных предикатах (orient2d/inCircle).
-// Super-triangle добавляется и удаляется; результат содержит только исходные вершины.
-// Точки должны лежать в пределах kGridMax (см. grid.h). Это пока БЕЗ ограничений (CDT и стены —
-// следующий шаг Стадии 2).
+// Delaunay triangulation of a point set (Bowyer–Watson) using exact predicates (orient2d/inCircle).
+// Super-triangle is added and removed; result contains only the original vertices.
+// Points must lie within kGridMax (see grid.h). Currently WITHOUT constraints (CDT and walls are
+// the next step of Stage 2).
 Triangulation delaunay(const std::vector<Point> &points);
 
-// Ограничение: ребро между двумя СУЩЕСТВУЮЩИМИ вершинами (индексы в points), обязанное
-// присутствовать в TIN. wall=true помечает break-edge (стена/причал) — на нём DCEL рвёт
-// смежность (Стадия 2). Концы — существующие вершины, новых точек вставка не вводит.
+// Constraint: an edge between two EXISTING vertices (indices in points) that must
+// be present in the TIN. wall=true marks a break-edge (wall/quay) — the DCEL breaks
+// adjacency along it (Stage 2). Endpoints are existing vertices; insertion introduces no new points.
 struct ConstraintSegment
 {
   int u = 0;
@@ -38,41 +38,41 @@ struct ConstraintSegment
   bool wall = false;
 };
 
-// Триангуляция + рёбра, помеченные constrained (после вставки и возможного дробления на
-// коллинеарных вершинах). constrained перечисляет фактические рёбра TIN, не исходные отрезки.
+// Triangulation + edges marked as constrained (after insertion and possible splitting at
+// collinear vertices). constrained lists the actual TIN edges, not the original segments.
 struct ConstrainedTriangulation
 {
   Triangulation mesh;
   std::vector<ConstraintSegment> constrained;
 };
 
-// Constrained Delaunay (Anglada, см. DECISIONS): вершины immutable, каждый отрезок constraints
-// присутствует как объединение рёбер; вне ограничений — Делоне. Пересекающиеся ограничения
-// (потребовали бы построенной точки) НЕ поддержаны — детект → исключение (v1: один чарт).
+// Constrained Delaunay (Anglada, see DECISIONS): vertices are immutable; each constraint segment
+// is present as a union of edges; outside constraints — Delaunay. Intersecting constraints
+// (would require a constructed point) are NOT supported — detection → exception (v1: single chart).
 ConstrainedTriangulation delaunayConstrained(const std::vector<Point> &points,
                                              const std::vector<ConstraintSegment> &constraints);
 
-// --- Инкрементальная локальная вставка (задача 078) ---------------------------------------
-// Долгоживущая ручка над Делоне-сеткой: super-triangle и смежность 076 ЖИВУТ между вставками,
-// так что вставка одной точки = walk-locate + BFS-каверна + веер локально, без rebuild с нуля.
-// Семантика: множество треугольников после серии insertVertex(...) совпадает с delaunay() по тем
-// же точкам (Делоне уникальна вне ко-круговых вырождений; порядок вставки тот же). Реализация
-// в .cpp (PImpl, чтобы не тащить Builder/предикаты в заголовок).
+// --- Incremental local insertion (task 078) ---------------------------------------------------
+// Long-lived handle over a Delaunay mesh: super-triangle and adjacency from 076 PERSIST between
+// insertions, so inserting a single point = walk-locate + BFS-cavity + fan locally, without rebuild.
+// Semantics: the triangle set after a series of insertVertex(...) calls matches delaunay() for the
+// same points (Delaunay is unique outside co-circular degeneracies; insertion order is the same).
+// Implementation in .cpp (PImpl to avoid dragging Builder/predicates into the header).
 class IncrementalDelaunay
 {
 public:
-  // Построить начальную сетку по seed-точкам (как delaunay): super-triangle добавлен и хранится.
+  // Build an initial mesh from seed points (like delaunay): super-triangle is added and retained.
   explicit IncrementalDelaunay(const std::vector<Point> &seed);
   ~IncrementalDelaunay();
 
   IncrementalDelaunay(const IncrementalDelaunay &) = delete;
   IncrementalDelaunay &operator=(const IncrementalDelaunay &) = delete;
 
-  // Вставить ОДНУ точку локально в существующую сетку; вернуть индекс новой вершины.
-  // Точка обязана быть целочисленной и строго внутри текущей выпуклой оболочки seed-точек.
+  // Insert ONE point locally into the existing mesh; return the index of the new vertex.
+  // The point must be integral and strictly inside the current convex hull of seed points.
   int insertVertex(const Point &p);
 
-  // Снимок: только исходные вершины (super-triangle снят), CCW-треугольники без super-вершин.
+  // Snapshot: only original vertices (super-triangle removed), CCW triangles without super-vertices.
   [[nodiscard]] Triangulation snapshot() const;
 
 private:

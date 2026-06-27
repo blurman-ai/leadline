@@ -1,34 +1,34 @@
 # Test fixtures
 
-Маленькие (КБ) детерминированные данные **коммитятся** для тестов. Bulk-данные и большие
-реальные прогоны сюда не кладём — они в `data/` (gitignored). Политика и источники —
+Small (KB) deterministic data **committed** for tests. Bulk data and large
+real runs not here — they in `data/` (gitignored). Policy and sources —
 [docs/DATA_SOURCES.md](../../docs/DATA_SOURCES.md).
 
-Правило (как «fixtures mandatory» в archcheck): фичу, которую нельзя проверить фикстурой,
-не реализуем.
+Rule (as "fixtures mandatory" in archcheck): feature that cannot be tested with fixtures
+is not implemented.
 
-## Структура
+## Structure
 
 ```
 tests/fixtures/
-  synthetic/        рукотворные мини-входы (наши, без лицензий)
-  real/             крошечные вырезки публичных данных (с LICENSE/атрибуцией)
-  golden/           эталонные выходы (инварианты, гейты)
+  synthetic/        hand-crafted mini-inputs (ours, no licenses)
+  real/             tiny clips of public data (with LICENSE/attribution)
+  golden/           reference outputs (invariants, gates)
 ```
 
-## Правила
+## Rules
 
-- **Размер — килобайты.** Большой реальный тайл → `data/`, не сюда.
-- **Каждая фикстура в `real/`** сопровождается `SOURCE.md`: URL, точные параметры
-  (bbox / cell ID / дата покрытия), дата скачивания, sha256, лицензия/атрибуция.
-- **Лицензии:** NOAA ENC (S-57) — public domain; EMODnet / GEBCO — свободно, требуется
-  атрибуция (текст атрибуции — в `SOURCE.md` рядом). Только публичные данные (clean-room).
-- **Детерминизм:** одни входы → одни выходы; golden-эталоны обновляются осознанно, с
-  объяснением в коммите, а не «потому что тест покраснел».
+- **Size — kilobytes.** Large real tile → `data/`, not here.
+- **Each fixture in `real/`** accompanied by `SOURCE.md`: URL, exact parameters
+  (bbox / cell ID / coverage date), download date, sha256, license/attribution.
+- **Licenses:** NOAA ENC (S-57) — public domain; EMODnet / GEBCO — free, attribution
+  required (attribution text in `SOURCE.md` nearby). Public data only (clean-room).
+- **Determinism:** same inputs → same outputs; golden-references updated deliberately, with
+  explanation in commit, not "because test went red".
 
-## Что появится по мере задач
+## What will appear as tasks progress
 
-- `004` (предикаты): фикстуры тестов — это координатные кортежи прямо в коде, не файлы.
-- `011` (EMODnet ingest): крошечный GeoTIFF-клип в `real/` + `SOURCE.md`.
-- `012` (NOAA ENC S-57): маленький клип S-57 ячейки в `real/` + `SOURCE.md`.
-- `010`/`013` (гейты): golden-данные входа (контуры/соундинги/DEPARE) в `golden/`.
+- `004` (predicates): test fixtures are coordinate tuples right in code, not files.
+- `011` (EMODnet ingest): tiny GeoTIFF-clip in `real/` + `SOURCE.md`.
+- `012` (NOAA ENC S-57): small S-57 cell clip in `real/` + `SOURCE.md`.
+- `010`/`013` (gates): golden input data (contours/soundings/DEPARE) in `golden/`.

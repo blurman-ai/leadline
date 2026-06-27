@@ -1,88 +1,88 @@
-# Триаж трёх внешних доков (point-insertion / feature-detection / gradient-field)
+# Triage of three external docs (point-insertion / feature-detection / gradient-field)
 
-> Это не задача, а индекс-заметка (как `backlog_review.md`). Свёл три внешних task-дока
-> против бэклога, кода и ограничений; разложил, что брать, что отклонить, и переформулировал
-> под три точки скепсиса автора (выбор точки вставки, поиск градиента, детекция фич).
-> **Аудит «claim vs reality» был прерван (инцидент со stash), поэтому каждая задача ниже
-> начинается с шага «сначала проверь текущее поведение на реальных данных».**
+> This is not a task but an index note (like `backlog_review.md`). Three external task docs were
+> cross-checked against the backlog, code, and constraints; sorted into what to take, what to reject,
+> and reformulated around the author's three skepticism points (insertion point choice, gradient search,
+> feature detection).
+> **The "claim vs reality" audit was interrupted (stash incident), so each task below
+> starts with "first verify current behaviour on real data".**
 
-## Контекст
+## Context
 
-Три дока (`adaptive point insertion` / `bathymetric feature detection` / `gradient field
-reconstruction`) написаны как greenfield-спеки. leadline уже прошёл Stage 1–4: 70–85% каждого
-дока — уже закоммиченный, часто **измеренный как честный негатив** код. Реализация «как
-написано» построила бы второй BPI, второй structure-tensor, второй Coons, второй классификатор,
-второй refine-движок — клубок конкурирующих методов + мёртвый код. Поэтому ценность доков —
-**консолидация и починка настоящих дыр**, а не постройка второй копии.
+Three docs (`adaptive point insertion` / `bathymetric feature detection` / `gradient field
+reconstruction`) were written as greenfield specs. leadline has already completed Stages 1–4: 70–85% of each
+doc is already committed code, often **measured as an honest negative**. Implementing "as written" would build
+a second BPI, second structure-tensor, second Coons, second classifier,
+second refine engine — a tangle of competing methods + dead code. So the value of the docs is
+**consolidation and fixing real gaps**, not building a second copy.
 
-## Три точки скепсиса автора (главное)
+## Author's three skepticism points (the core)
 
-1. **Выбор точки вставки.** 040 «completed», но центроид не берёт плоские карманы; 072 намерил,
-   что midpoint внутренних рёбер УХУДШАЕТ (794→1069 щепок); 077/083/084 до сих пор сходятся к
-   «куда вставлять». Фактически «куда вставлять» **не решено**. → задача **090**.
-2. **Поиск градиента.** 055 прямым текстом: «per-vertex вместо per-face — ключ; сейчас градиент
-   per-face (`faceSlope`), отсюда скачки». Глубже: наивный TIN-градиент по одному треугольнику
-   даёт **неверное направление склона** на разреженных/кривых контурах, в плоских карманах, у
-   стен, на границе. Подтверждено литературой (Mancinelli 2019: per-face PCE — наименее точный).
-   → задача **088** (корневая, под все три точки).
-3. **Детекция фич.** 042 «completed», но spike **064**: на реальном дне банок 298/тайл, амплитуды
-   до 546 м. «Работает» только на гладкой аналитике. → задача **089** (починить критерий, потом
-   уже фасад).
+1. **Insertion point choice.** 040 "completed", but centroid misses flat pockets; 072 measured
+   that midpoint of interior edges WORSENS (794→1069 slivers); 077/083/084 still converge on
+   "where to insert". In fact "where to insert" is **not resolved**. → task **090**.
+2. **Gradient search.** 055 states directly: "per-vertex instead of per-face — the key; gradient is
+   currently per-face (`faceSlope`), hence jumps". Deeper: naive TIN-gradient on one triangle gives
+   **wrong slope direction** on sparse/curved contours, in flat pockets, near walls, at boundaries.
+   Confirmed by literature (Mancinelli 2019: per-face PCE — least accurate).
+   → task **088** (root task, underpins all three points).
+3. **Feature detection.** 042 "completed", but spike **064**: on real seabed 298 banks/tile, amplitudes
+   up to 546 m. "Works" only on smooth analytic. → task **089** (fix criterion, then facade).
 
-## Архитектурное требование автора (сквозное)
+## Author's architectural requirement (cross-cutting)
 
-Морфинг — это **набор включаемых/взвешиваемых членов-штрафов** (penalty за расхождение с
-градиентом, bending/wrinkle penalty, bracket — hard-reject, feature-preservation), каждый —
-**тумблер + вес**; вьювер показывает результат **с членом и без**, чтобы визуально видеть
-влияние каждого метода и параметра. **НЕ** god-класс `PointInsertionPlanner`. → **переформулировано
-после разбора с автором:** задача **090** — это не «штрафы-гейты поверх центроида», а **движок
-размещения**: место вставки = argmax отхода поверхности высокого порядка от плоского P1 **вдоль
-slope-line** (сплайн 1D для склона / Coons-полоса 2D для русла-гребня → точка садится на ось фичи в
-экстремуме); штрафы (gradient-divergence, bending) — **члены оценки отхода**, а не гейты.
+Morphing is a **set of togglable/weighted penalty terms** (penalty for gradient divergence,
+bending/wrinkle penalty, bracket — hard-reject, feature-preservation), each —
+a **toggle + weight**; viewer shows result **with and without the term** to visually see
+the impact of each method and parameter. **NOT** a god-class `PointInsertionPlanner`. → **reformulated
+after discussion with author:** task **090** is not "penalty-gates on top of centroid", but a **placement
+engine**: insertion point = argmax of high-order surface departure from flat P1 **along the
+slope-line** (1D spline for slope / 2D Coons strip for channel-ridge → point lands on the feature axis at
+the extremum); penalties (gradient-divergence, bending) — **terms of the departure score**, not gates.
 
-## Дыра в архитектуре: слой correspondence (092)
+## Architectural gap: correspondence layer (092)
 
-Между **контурным графом** и **градиентным полем** не хватало слоя: дана точка на изобате 10 м —
-**кто её морфологический сосед на 20 м?** Из этого соответствия рождаются направление градиента,
-Hormann-дистанция, ось канала/гребня. 088 предполагает поле готовым, но его **источник** между
-разреженными контурами не формализован. → задача **092** (nearest / normal-ray / mutual-nearest
-correspondence; slope-line tracing; SSSC TIN-нативно; неоднозначность у седловин; branch selection у
-каналов/гребней). Это фундамент-слой под 088/090/091.
+Between the **contour graph** and the **gradient field** a layer was missing: given a point on the 10 m
+isobath — **who is its morphological neighbour on the 20 m isobath?** From this correspondence comes the
+gradient direction, Hormann distance, channel/ridge axis. 088 assumes the field is ready, but its **source**
+between sparse contours is not formalised. → task **092** (nearest / normal-ray / mutual-nearest
+correspondence; slope-line tracing; SSSC TIN-natively; ambiguity at saddles; branch selection at
+channels/ridges). This is the foundation layer below 088/090/091.
 
-## Набор задач
+## Task set
 
-| # | Задача | Источник | Роль |
+| # | Task | Source | Role |
 |---|---|---|---|
-| 087 | BPI/TPI как один именованный оператор по k-ring (вынести дубль из bank_pit+curvature) | doc3 §7-8, doc2 §1 | консолидация |
-| **088** | **Устойчивое градиентное поле (vertex-based), замена наивного per-face** | doc3 §1/§3/§10 + 055 | **корень под 1,2,3** |
-| **089** | **Робастная детекция фич на реальных данных (закрыть 064) + тонкий фасад `BathyFeature`** | doc2 | точка 3 |
-| **090** | **Движок размещения: argmax-отход вдоль slope-line (сплайн 1D / Coons-полоса 2D), штрафы как члены отхода + визуальная абляция** | doc1 + архитектура автора | точка 1 |
-| 091 | SPIKE: Hormann C1 slope-line reconstruction vs naive P1 (kill-criterion) | doc3 §2 | непробованный класс |
-| **092** | **Contour correspondence + slope-lines (источник градиентного поля: сосед на соседнем контуре)** | doc3 §1/§4/§5 + автор | **дыра: источник поля** |
-| 093 | Ревизия зоопарка surface/refine-методов (вынести измеренные негативы/мёртвый код) | запрос автора | анти-клубок |
+| 087 | BPI/TPI as one named k-ring operator (extract duplicate from bank_pit+curvature) | doc3 §7-8, doc2 §1 | consolidation |
+| **088** | **Robust gradient field (vertex-based), replace naive per-face** | doc3 §1/§3/§10 + 055 | **root under 1,2,3** |
+| **089** | **Robust feature detection on real data (close 064) + thin `BathyFeature` facade** | doc2 | point 3 |
+| **090** | **Placement engine: argmax-departure along slope-line (1D spline / 2D Coons strip), penalties as departure terms + visual ablation** | doc1 + author architecture | point 1 |
+| 091 | SPIKE: Hormann C1 slope-line reconstruction vs naive P1 (kill-criterion) | doc3 §2 | untested class |
+| **092** | **Contour correspondence + slope-lines (source of gradient field: neighbour on adjacent contour)** | doc3 §1/§4/§5 + author | **gap: field source** |
+| 093 | Revision of surface/refine method zoo (extract measured negatives/dead code) | author request | anti-tangle |
 
-Зависимости: **092** (correspondence) — фундамент-слой, питает 088/090/091. 087, 088 — фундамент.
-089 ← 087+088. 090 ← 092+088+089(+087). 091 ← 092+088+083. 093 — независима.
+Dependencies: **092** (correspondence) — foundation layer, feeds 088/090/091. 087, 088 — foundation.
+089 ← 087+088. 090 ← 092+088+089(+087). 091 ← 092+088+083. 093 — independent.
 
-## Отклонено (записано, чтобы не возвращаться)
+## Rejected (recorded so we don't revisit)
 
-- **Растеризация TIN во временный грид** (doc2 «rasterize to temporary regular grid») — лобовое
-  нарушение C2; все метрики уже TIN-нативны, растр не нужен даже как scratch.
-- **QuadGridFill / QuadPatch / Coons-UV sampling** (doc1) — C2 + структуры «quad» в leadline нет
-  (грep: только транзитная пара в `ddt.cpp`); Coons уже per-triangle и не бьёт P1 (043).
-- **god-классы** `BathymetricFeatureDetector` (12 deliverables) и `PointInsertionPlanner`
-  (PQ + 6 CandidateKind + 8 весов) — one-responsibility / лимиты коммита / YAGNI / 0-новых-
-  абстракций. Идея весов оживает в 090, но как **абляционный инструмент**, не движок.
-- **SSSC как растровый DEM-генератор** (Ardiansyah-Yokoyama 2002) — отклонён (растр, C2). НО его
-  *концепция* «цепочка ближайших крутейших сегментов» переиспользуется TIN-нативно в **092** как один
-  из методов slope-line tracing (lineage, по DCEL, без заливки грида).
-- **mean/Gaussian curvature** (doc3 §9) — дубль committed plan/profile curvature без выигрыша.
-- **spline-t float edge split** (doc1 Cand 1) — переоткрывает измеренный тупик `refineSliversInterior`.
-- **DBSCAN ridge/valley**, **Vec3-float позиции** — off-pattern / против C3.
+- **Rasterize TIN to a temporary grid** (doc2 "rasterize to temporary regular grid") — direct
+  violation of C2; all metrics are already TIN-native, raster not needed even as scratch.
+- **QuadGridFill / QuadPatch / Coons-UV sampling** (doc1) — C2 + no "quad" structures in leadline
+  (grep: only a transit pair in `ddt.cpp`); Coons is already per-triangle and does not beat P1 (043).
+- **god-classes** `BathymetricFeatureDetector` (12 deliverables) and `PointInsertionPlanner`
+  (PQ + 6 CandidateKind + 8 weights) — one-responsibility / commit limits / YAGNI / 0-new-
+  abstractions. The weights idea revives in 090, but as an **ablation tool**, not an engine.
+- **SSSC as a raster DEM generator** (Ardiansyah-Yokoyama 2002) — rejected (raster, C2). BUT its
+  *concept* of "chain of nearest steepest segments" is reused TIN-natively in **092** as one
+  slope-line tracing method (lineage, via DCEL, without grid fill).
+- **mean/Gaussian curvature** (doc3 §9) — duplicate of committed plan/profile curvature without gain.
+- **spline-t float edge split** (doc1 Cand 1) — reopens the measured dead-end `refineSliversInterior`.
+- **DBSCAN ridge/valley**, **Vec3-float positions** — off-pattern / against C3.
 
 ## Clean-room
 
-Trip-wire'ов нет — все keeper-методы публичны (Mancinelli-Livesu-Puppo 2019; Evans 1980 /
+No trip-wires — all keeper methods are public (Mancinelli-Livesu-Puppo 2019; Evans 1980 /
 Zevenbergen-Thorne 1987; Wardetzky 2007 / Meyer-Desbrun-Schröder-Barr 2003; Hormann-Spinello-
-Schröder 2003; TPI Weiss 2001 / BPI Lundblad-Wright 2006). Единственная мина — не вендорить код
-Triangle/Shewchuk (берём как метод, CDT свой) — соблюдается.
+Schröder 2003; TPI Weiss 2001 / BPI Lundblad-Wright 2006). The only mine — do not vendor
+Triangle/Shewchuk code (we take the method, CDT is our own) — observed.

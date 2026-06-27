@@ -1,6 +1,6 @@
-// Гейт накопления стока + порога русла (027): грани, окрашенные по log(A), с выделенными channel-гранями
-// (slope-area Montgomery-Dietrich) и sink-гранями, поверх аналитического дна. Логика — C++, рисует
-// plot_flow_accum.py. Видно: накопление концентрируется в тальвегах, русла — в депрессиях, не на банках.
+// Gate for flow accumulation + channel threshold (027): faces colored by log(A), with highlighted channel faces
+// (slope-area Montgomery-Dietrich) and sink faces, over analytic bottom. Logic in C++, drawn by
+// plot_flow_accum.py. Shows: accumulation concentrates in thalwegs, channels in depressions, not on banks.
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
@@ -64,6 +64,6 @@ int main()
                 static_cast<int>(channel[static_cast<std::size_t>(f)]),
                 static_cast<int>(fa.sink[static_cast<std::size_t>(f)]));
   }
-  std::fprintf(stderr, "  flow_accum: граней=%zu русел=%d sink=%d\n", fa.area.size(), nchan, nsink);
+  std::fprintf(stderr, "  flow_accum: faces=%zu channels=%d sink=%d\n", fa.area.size(), nchan, nsink);
   return 0;
 }

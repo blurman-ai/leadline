@@ -18,8 +18,8 @@ namespace
 
 using Key = std::pair<std::int64_t, std::int64_t>;
 
-// Целочисленный центроид грани (snap деления — ≤1 клетки, v2-relax DECISIONS). Точные предикаты
-// ниже работают по этой целой точке, robustness цела.
+// Integer centroid of face (snap of division — ≤1 cell, v2-relax DECISIONS). Exact predicates
+// below operate on this integer point, robustness is integral.
 Point centroid(const Triangulation &mesh, int face)
 {
   const Triangle &t = mesh.triangles[static_cast<std::size_t>(face)];
@@ -29,8 +29,8 @@ Point centroid(const Triangulation &mesh, int face)
   return Point{(a.x + b.x + c.x) / 3, (a.y + b.y + c.y) / 3};
 }
 
-// q СТРОГО внутри грани face: знак точного orient2d по 3 рёбрам положителен (грань CCW), ни один не
-// ноль (на ребре/вершине → не внутри). Никаких построенных пересечений.
+// q STRICTLY inside face: exact orient2d sign for 3 edges positive (face CCW), none
+// zero (on edge/vertex → not inside). No constructed intersections.
 bool strictlyInside(const Triangulation &mesh, int face, const Point &q)
 {
   const Triangle &t = mesh.triangles[static_cast<std::size_t>(face)];
@@ -40,11 +40,11 @@ bool strictlyInside(const Triangulation &mesh, int face, const Point &q)
   return orient2d(a, b, q) > 0 && orient2d(b, c, q) > 0 && orient2d(c, a, q) > 0;
 }
 
-// Грань — кандидат на уплотнение. Основной критерий: КРУПНАЯ И НЕ ПЛОСКАЯ (mean-edge > порога,
-// разные уровни → центроид даёт промежуточную глубину, дробит реально). Плоская грань исключена:
-// её дробление множит плоские грани и даёт фантомный bracket-«выход» (барицентрика равных глубин
-// = тот же уровень с ошибкой последнего бита double) — находка 040. refineFlat — отдельный
-// диагностический режим (включает ИМЕННО плоские грани, чтобы ПОКАЗАТЬ, что геометрия их не берёт).
+// Face is refinement candidate. Main criterion: LARGE AND NOT FLAT (mean-edge > threshold,
+// different levels → centroid gives intermediate depth, effectively subdivides). Flat face excluded:
+// subdividing it multiplies flat faces and creates phantom bracket "escape" (barycentric of equal depths
+// = same level with double precision rounding error) — finding 040. refineFlat — separate
+// diagnostic mode (includes ONLY flat faces to SHOW that geometry doesn't take them).
 bool isCandidate(const TinField &tin, int face, const RefineParams &p)
 {
   const bool flat = isFlatFace(tin, face);
@@ -55,18 +55,18 @@ bool isCandidate(const TinField &tin, int face, const RefineParams &p)
   return !flat && p.maxMeanEdge > 0.0 && faceMeanEdge(tin, face) > p.maxMeanEdge;
 }
 
-// z Steiner-вершины в bracket грани: min ≤ z ≤ max угловых глубин (следствие выпуклой барицентрики;
-// проверяем явно для инварианта).
+// z of Steiner vertex in bracket of face: min ≤ z ≤ max of corner depths (consequence of convex barycentric;
+// check explicitly for invariant).
 bool inBracket(const TinField &tin, int face, double z)
 {
   const std::array<double, 3> d = faceDepths(tin, face);
   return z >= std::min({d[0], d[1], d[2]}) && z <= std::max({d[0], d[1], d[2]});
 }
 
-// Один проход: для каждой грани-кандидата ВЫЧИСЛЯЕМ центроид и барицентрическую глубину, проверяем
-// «строго внутри и не дубликат», и ВСТАВЛЯЕМ через sink (хук решает: в набор / ещё и в probe).
-// Вычисление и вставка разделены: оператор не знает, что делает sink. Возврат: добавлено за проход.
-// Принять центроид грани f как вставку через sink (если строго внутри и не дубликат). Возврат: принято.
+// One pass: for each candidate face COMPUTE centroid and barycentric depth, check
+// "strictly inside and not duplicate", and INSERT via sink (hook decides: to set / also to probe).
+// Computation and insertion separated: operator unaware of sink's actions. Return: added in pass.
+// Accept face f's centroid as insertion via sink (if strictly inside and not duplicate). Return: accepted.
 bool acceptCentroid(const TinField &cur, int f, std::set<Key> &taken, InsertSink &sink, RefineStats &stats)
 {
   const Point c = centroid(cur.ct.mesh, f);
@@ -78,12 +78,12 @@ bool acceptCentroid(const TinField &cur, int f, std::set<Key> &taken, InsertSink
   taken.insert({c.x, c.y});
   const double z = baryDepth(cur, f, c);
   stats.bracketViolations += inBracket(cur, f, z) ? 0 : 1;
-  sink.insert(c, z); // вставка через хук
+  sink.insert(c, z); // insertion via hook
   ++stats.inserted;
   return true;
 }
 
-// Жадно: вставить центроид ЕДИНСТВЕННОЙ самой крупной грани-кандидата (за проход — одна точка).
+// Greedily: insert centroid of SINGLE largest candidate face (one point per pass).
 int collectWorst(const TinField &cur, const RefineParams &params, std::set<Key> &taken, InsertSink &sink,
                  RefineStats &stats)
 {
@@ -135,8 +135,8 @@ std::set<Key> nodeKeys(const std::vector<Point> &nodes)
   return taken;
 }
 
-// Ядро уплотнения: проходы вставки центроидов через sink, пересборка TIN между проходами.
-// Возвращает уплотнённый TIN. sink.io() по ходу пополняется Steiner-узлами.
+// Refinement core: passes of centroid insertion via sink, TIN rebuild between passes.
+// Returns refined TIN. sink.io() progressively filled with Steiner nodes.
 TinField refineCore(const TinField &tin, const RefineParams &params, InsertSink &sink, RefineStats &stats)
 {
   stats.flatBefore = flatFaceCount(tin);
@@ -163,7 +163,7 @@ RefineResult refine(const TinField &tin, const CdtInput &in, const RefineParams 
 {
   RefineResult res;
   res.input = in;
-  InputSink sink(res.input); // дефолтный хук: только в набор узлов (без probe)
+  InputSink sink(res.input); // default hook: to node set only (no probe)
   res.tin = refineCore(tin, params, sink, res.stats);
   return res;
 }

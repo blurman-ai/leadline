@@ -1,27 +1,27 @@
-# 063 — SPIKE: CT-поверхность СИСТЕМАТИЧЕСКИ хуже наива по RMSE на реальных данных
+# 063 — SPIKE: CT surface SYSTEMATICALLY worse than naive by RMSE on real data
 
-- Тип: **SPIKE** (исследовать, НЕ чинить вслепую — это развилка про headline-число BRIEF §7)
-- Стадия: 4 (поверхность/валидация)
-- Открыто: ночной аудит 100 реальных тайлов EMODnet (2026-06-22, JOURNEY 31)
-- Связано: 055 (гладкость), 043 (Coons vs P1), 033/038 (метрики), TIMELOG («наив P1 не побит»)
-- Статус: **wip** · Дата старта: 2026-06-23
+- Type: **SPIKE** (investigate, do NOT fix blindly — this is a fork about headline number BRIEF §7)
+- Stage: 4 (surface/validation)
+- Opened: night audit of 100 real EMODnet tiles (2026-06-22, JOURNEY 31)
+- Related: 055 (smoothness), 043 (Coons vs P1), 033/038 (metrics), TIMELOG ("naive P1 not beaten")
+- Status: **wip** · Start date: 2026-06-23
 
-## Факт (на реальных данных)
+## Fact (on real data)
 
-Аудит `audit_grid` на 100 УНИКАЛЬНЫХ батиметрических тайлах EMODnet: на **КАЖДОМ** тайле geomorph
-(Clough-Tocher C1-поверхность) даёт RMSE-vs-truth ХУЖЕ наивного P1. redPct (= (rmseNaive−rmseGeo)/rmseNaive)
-от −1.8% до **−82.2%**, среднее **−10.2%**, положительным НЕ был НИ РАЗУ (geo лучше наива: 0/100; geo хуже
-на >2%: 98/100). Аналитическое дно это уже намекало (TIMELOG/055), реальные данные — подтвердили жёстко и
-повсеместно.
+`audit_grid` audit on 100 UNIQUE EMODnet bathymetric tiles: on **EVERY** tile geomorph
+(Clough-Tocher C1 surface) gives RMSE-vs-truth WORSE than naive P1. redPct (= (rmseNaive−rmseGeo)/rmseNaive)
+from −1.8% to **−82.2%**, mean **−10.2%**, NEVER positive (geo beats naive: 0/100; geo worse
+by >2%: 98/100). Analytic seabed already hinted at this (TIMELOG/055); real data confirmed it hard and
+everywhere.
 
-**Важно:** «geomorph» здесь = ТОЛЬКО CT-сглаживание поверхности. Геоморфо-операторы (банки/каналы/тальвеги,
-которые ДОБАВЛЯЮТ деталь обратно) в `geomorphDepthAt` НЕ вшиты. Т.е. меряется «сглаживание само по себе vs
-наив» — и сглаживание ожидаемо стирает высокочастотную деталь, которую P1 берёт из плотных контуров/соундингов.
+**Important:** "geomorph" here = ONLY CT surface smoothing. Geomorph operators (banks/channels/thalwegs
+that ADD detail back) are NOT wired into `geomorphDepthAt`. So what is measured is "smoothing alone vs
+naive" — and smoothing expectedly erases high-frequency detail that P1 takes from dense contours/soundings.
 
-## НАЙДЕНА ПРИЧИНА (2026-06-22): tension — главный виновник
+## FOUND CAUSE (2026-06-22): tension — main culprit
 
-Эксперимент (отключить `tensionGradients` в `buildAnisoField`, замерить redPct на реальных тайлах):
-| тайл | tension ON | tension OFF |
+Experiment (disable `tensionGradients` in `buildAnisoField`, measure redPct on real tiles):
+| tile | tension ON | tension OFF |
 |---|---|---|
 | 1 | −59.1% | **+8.9%** |
 | 2 | −4.8% | **+5.0%** |
@@ -29,72 +29,68 @@
 | 4 | −2.0% | **+2.2%** |
 | 5 | −5.7% | **+1.8%** |
 
-На ВСЕХ 5 тайлах: с tension geo ХУЖЕ наива, без tension geo БЬЁТ наив. Антизвонное ужатие градиентов
-(055) так душит fidelity, что CT проигрывает наиву. Это и есть механизм 063.
+On ALL 5 tiles: with tension geo is WORSE than naive; without tension geo BEATS naive. The anti-ringing
+gradient suppression (055) stifles fidelity so badly that CT loses to naive. This is the mechanism of 063.
 
-**НО это РАЗВИЛКА (звон ↔ fidelity), не слепой фикс:** tension добавляли против ВИЗУАЛЬНОГО звона CT (055,
-гейты). Убрать tension → fidelity растёт, но звон возвращается. overshoot при OFF на тесте не вырос
-(0, в диапазоне), но визуальный звон метрикой не ловится — нужен глаз автора на гейте 055/звона.
-**Рекомендация:** сделать tension управляемым (вкл/выкл/сила в AnisoParams) и выбрать по гейту — fidelity-
-режим (OFF) для headline-числа, сглаженный (ON) для вида; либо ослабить tension (меньше итераций/мягче).
-Не рвать молча — решение автора по картинке.
+**BUT this is a FORK (ringing ↔ fidelity), not a blind fix:** tension was added against VISUAL ringing of CT (055,
+gates). Remove tension → fidelity grows but ringing returns. Overshoot with OFF did not increase in the test
+(0, within range), but visual ringing is not caught by metrics — author's eye at the 055/ringing gate is needed.
+**Recommendation:** make tension configurable (on/off/strength in AnisoParams) and choose at gate — fidelity
+mode (OFF) for headline number, smoothed (ON) for appearance; or soften tension (fewer iterations/gentler).
+Do not break silently — author decides by picture.
 
-## Развилка (почему SPIKE, а не фикс)
+## Fork (why SPIKE, not fix)
 
-Это конфликт fidelity ↔ гладкость, заявленный в проекте (055 §9.9). Варианты — НЕ очевидны, нужен выбор автора:
-1. **CT не для RMSE, а для ВИДА.** Гладкость — отдельная цель (визуальный реализм геоморфологии), а headline-
-   число считать на ДРУГОЙ поверхности (наив P1 + геоморфо-операторы), не на чистом CT. Тогда redPct тут
-   нерелевантен, а метрику headline пересмотреть (033/038).
-2. **CT с tension к данным** (fidelity-preserving smoothing): тянуть CT к узлам, штрафовать отклонение от P1
-   там, где нет геоморфологического основания. Уже есть tension (055) — но он против звона, не за fidelity.
-3. **Геоморфо-операторы сначала**: возможно, CT начинает выигрывать ТОЛЬКО вместе с банками/каналами,
-   добавляющими деталь. Тогда измерять надо полный geomorph, а не голый CT.
-4. **Отказ от CT в RMSE-пути**: наив P1 — основа точности, CT — только косметика для рендера.
+This is the fidelity ↔ smoothness conflict stated in the project (055 §9.9). Options are NOT obvious; author choice required:
+1. **CT not for RMSE, but for APPEARANCE.** Smoothness is a separate goal (visual realism of geomorphology); headline
+   number computed on a DIFFERENT surface (naive P1 + geomorph operators), not pure CT. Then redPct is
+   not relevant here, and headline metric to reconsider (033/038).
+2. **CT with data-tension** (fidelity-preserving smoothing): pull CT toward nodes, penalise deviation from P1
+   where there is no geomorphological reason. Tension already exists (055) — but it is against ringing, not for fidelity.
+3. **Geomorph operators first**: CT may start winning ONLY together with banks/channels
+   that add detail back. Then the full geomorph should be measured, not bare CT.
+4. **Abandon CT in RMSE path**: naive P1 is the accuracy foundation, CT is cosmetic for render only.
 
-## Что сделать в спайке (исследование, не реализация)
+## What to do in spike (investigation, not implementation)
 
-- Разложить redPct по РЕГИОНАМ тайла (где именно CT теряет: на склонах? у контуров? на плоском?).
-- Прогнать наив+банки (когда region-lift будет) vs наив — отдельно от CT-сглаживания.
-- Прочитать про fidelity-preserving C1 из контуров (Hutchinson ANUDEM держит точность; сравнить философию).
-- Вынести вывод в DECISIONS: для чего CT (вид vs число) и какую поверхность считать headline.
+- Break redPct down by TILE REGIONS (where exactly does CT lose: on slopes? near contours? on flat?).
+- Run naive+banks (when region-lift exists) vs naive — separately from CT smoothing.
+- Read about fidelity-preserving C1 from contours (Hutchinson ANUDEM preserves accuracy; compare philosophy).
+- Record conclusion in DECISIONS: what CT is for (appearance vs number) and which surface is the headline.
 
-## НЕ делать
+## Do NOT
 
-Не «подкручивать» CT, чтобы redPct стал плюсом, без понимания — это и есть запрет вслепую. Сначала разложение
-и решение автора по роли CT.
+Do not "tweak" CT to make redPct positive without understanding — that is exactly the blind-fix prohibition.
+First decomposition, then author decides the role of CT.
 
-## ВИЗУАЛЬНОЕ ПОДТВЕРЖДЕНИЕ + лид по виновнику (2026-06-23, автор увидел в /view)
+## VISUAL CONFIRMATION + lead on culprit (2026-06-23, author saw in /view)
 
-Автор открыл `/view` и был шокирован: **geomorph-поверхность ВИЗУАЛЬНО морщинистее наива** — не годится
-смотреть. Это та же 063, но теперь дело не только в RMSE, а в том, что сглаживание ВЫГЛЯДИТ хуже плоского P1.
+Author opened `/view` and was shocked: **geomorph surface is VISUALLY more wrinkled than naive** — not fit
+to look at. This is the same 063, but now it's not just RMSE — smoothing LOOKS worse than flat P1.
 
-**Объективно (аналитическое дно, display-меш refine=4):**
-- naive: mean dihedral между фасетами = **0.006°** (плоские грани, гладко на вид);
+**Objectively (analytic seabed, display-mesh refine=4):**
+- naive: mean dihedral between facets = **0.006°** (flat faces, smooth visually);
 - geomorph **MlsC0** = **1.135°**, **TangentBlend** = 0.991°, **CloughTocher** = 1.273°.
 - grid-Laplacian (300×300): naive 0.034 / MlsC0 0.055 / TangentBlend 0.068 / CT 0.084.
 
-**Лид (вероятный корень):** продукт строит geomorph методом по умолчанию **`SurfaceMethod::MlsC0`**
-(`AnisoParams::method`, [aniso_estimator.h](src/interpolate/aniso_estimator.h)), а его собственный коммент —
-«C0 (**морщины по наклону**)». То есть продуктовый `buildStage4Mesh` (→ `/view`, headline) использует
-ЗАВЕДОМО морщинистый метод; вся «сага сглаживания» (CT/TangentBlend, TIMELOG 2026-06-21) в продуктовый
-дефолт НЕ попала.
+**Lead (probable root):** product builds geomorph with default method **`SurfaceMethod::MlsC0`**
+(`AnisoParams::method`, [aniso_estimator.h](src/interpolate/aniso_estimator.h)), and its own comment —
+"C0 (**wrinkles by slope**)". So the product `buildStage4Mesh` (→ `/view`, headline) uses a
+KNOWINGLY wrinkled method; the entire "smoothing saga" (CT/TangentBlend, TIMELOG 2026-06-21) never
+reached the production default.
 
-**ВАЖНАЯ ловушка метрик:** и dihedral, и Laplacian штрафуют ЛЮБУЮ кривизну → плоский P1 всегда «выигрывает»,
-а гладкая C1-кривизна (CT) выглядит «хуже». Они НЕ отличают гладкую кривизну от морщин-изломов. Поэтому
-выбирать метод надо ГЛАЗОМ на гейте (/view, наив↔метод), а не по этим числам. Нужен метрик, ловящий именно
-ОСЦИЛЛЯЦИЮ/знакопеременную кривизну (морщины), а не амплитуду кривизны.
+**IMPORTANT metrics trap:** both dihedral and Laplacian penalise ANY curvature → flat P1 always "wins",
+and smooth C1 curvature (CT) looks "worse". They DO NOT distinguish smooth curvature from wrinkle-breaks.
+So the method must be chosen by EYE at the gate (/view, naive↔method), not by these numbers. A metric that
+catches OSCILLATION / sign-changing curvature (wrinkles) is needed, not curvature amplitude.
 
-**Диагностические слои, которые просил автор (добавить в /view, помогут найти источник морщин):**
-- TIN геоморфа БЕЗ закраски (wireframe display-меша) — видеть, где изломы;
-- ОТДЕЛЬНЫЙ слой ВСТАВЛЕННЫХ геоморф-точек (Steiner/refine), показать дополнительно к поверхности;
-- соундинги рисовать МАЛЕНЬКИМИ кружками, а не огромными квадратами (PointsMaterial → круглый спрайт, мельче).
+**Diagnostic layers author requested (add to /view, help find the wrinkle source):**
+- geomorph TIN WITHOUT shading (wireframe of display mesh) — see where the breaks are;
+- SEPARATE layer of INSERTED geomorph points (Steiner/refine), shown additionally to surface;
+- draw soundings as SMALL circles, not huge squares (PointsMaterial → round sprite, smaller).
 
-**Первые шаги, когда возьмёмся (отдельно):** (1) посмотреть MlsC0 vs CT vs TangentBlend в /view глазом,
-выбрать визуально-гладкий; (2) если ни один не гладкий — искать баг в anizo-оценщике (overshoot/осцилляция),
-а не только метод; (3) развести роли: какой метод для ВИДА, какой для headline-RMSE (см. развилку выше).
+## Data
 
-## Данные
-
-Отчёт: `data/audit_report.txt` (gitignored). Харнесс: `tools/audit_grid.cpp`, `tools/audit_run.sh`.
-Тайлы: `data/real_tiles/` (EMODnet WCS, public; `tools/fetch_tiles.py`).
-Сравнение методов (сегодня): `tools/` scratch-проба hillshade 4 поверхностей (dev-aid, не в репо).
+Report: `data/audit_report.txt` (gitignored). Harness: `tools/audit_grid.cpp`, `tools/audit_run.sh`.
+Tiles: `data/real_tiles/` (EMODnet WCS, public; `tools/fetch_tiles.py`).
+Method comparison (today): `tools/` scratch hillshade probe for 4 surfaces (dev-aid, not in repo).

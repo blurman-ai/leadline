@@ -2,8 +2,8 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Отвечай по-русски. Тепло и по-человечески, эмоциональная поддержка приветствуется.
-Пиши коротко, предметно, без лишней болтовни.
+Be warm and personal; emotional support is welcome.
+Write concisely and directly, without filler.
 
 ## What this is
 
@@ -39,10 +39,9 @@ These are the rules most likely to be broken without noticing. All are load-bear
    chart data as its skeleton: original soundings/contour vertices are nodes,
    original contours/coastlines/walls are constrained, immutable edges. New vertices
    are inserted *between* them; originals are never moved, resampled, or rounded.
-   **(v2-relax 2026-06-22 — DECISIONS.md: оригиналы могут смещаться, а новые точки
-   snap-round'иться на грид, но любое смещение ограничено ≤1 клеткой квантования;
-   предикаты остаются точными целыми. Применять только когда дешёвый defold-by-Z
-   недостаточен.)**
+   **(v2-relax 2026-06-22 — DECISIONS.md: originals may shift, and new points may
+   snap-round to a grid, but any displacement is bounded by ≤1 quantization cell;
+   predicates remain exact integers. Apply only when cheap defold-by-Z is insufficient.)**
    Slope/flow/curvature/thalwegs are computed **over the TIN** (per-face gradients,
    half-edge traversal), not via raster terrain libs. A regular grid as a primary
    structure is banned by construction — it would resample the chart. (A dense DTM
@@ -55,9 +54,8 @@ These are the rules most likely to be broken without noticing. All are load-bear
    domain). **Forbidden:** "fix robustness with long double / quad / epsilon
    tuning" — that approach is wrong and banned here. New vertices go strictly inside a
    face or on a constrained edge, so no intersection points are constructed and no
-   snapping is needed in v1. **(v2-relax 2026-06-22 — DECISIONS.md: snap-rounding на
-   целый грид теперь разрешён в пределах ≤1 клетки; точные целые предикаты и запрет
-   long-double/epsilon-тюнинга остаются в силе — snapped-точка целая, robustness цела.)**
+   snapping is needed in v1. **(v2-relax 2026-06-22 — DECISIONS.md: snap-rounding to integer grid is now permitted within ≤1 cell; exact integer predicates and the ban on
+   long-double/epsilon-tuning remain in effect — snapped-point is integer, robustness is sound.)**
 
 4. **Permissive license target — no CGAL.** CGAL is GPLv3 (viral) and would defeat
    the portfolio purpose. Use permissive building blocks only: `Triangle`
@@ -85,10 +83,10 @@ These are the rules most likely to be broken without noticing. All are load-bear
 - The author reviews **by result, not by method** ("warmer/colder on the output").
 - Small commits per stage; each commit references its gate image. `DECISIONS.md`
   cites a public source for every non-trivial method.
-- **Никогда не коммить без явной команды** («сделай коммит» / `/commit`). Завершил
-  стадию — жди. **Сборку и рендер гейтов запускай свободно** — это проект, где
-  верификация через реальную компиляцию и через картинку — норма. По умолчанию
-  собирай **Debug**, не Release.
+- **Never commit without an explicit command** ("make a commit" / `/commit`). Finished
+  a stage — wait. **Run builds and gate renders freely** — this is a project where
+  verification via real compilation and via image is the norm. By default,
+  build **Debug**, not Release.
 - Log time and iterations per stage in `TIMELOG.md` — that log is the body of the
   planned article, so keep it honestly.
 - **Out of scope for v1 — do not start** (designed around, not stumbled into):
@@ -114,13 +112,13 @@ These are the rules most likely to be broken without noticing. All are load-bear
   see DECISIONS.md); each `tests/*_test.cpp` registers `LL_TEST(...)` cases.
 - **Toolchain reality:** Astra g++ 8.3 / clang 11 (partial C++20 → `-std=c++2a`); keep code in
   that subset (no concepts/ranges/`<span>`). CI builds on gcc-13 / clang-18 (the portability gate).
-- **Git-хуки (канон «линт на commit, тяжёлое на push», DECISIONS 2026-06-23/24):** `scripts/hooks/pre-commit`
-  = быстрый гейт (format-check + cppcheck + lizard, **только на STAGED-файлах** через `scripts/lint.sh`, чтобы
-  не падать на чужом WIP); `scripts/hooks/pre-push` = build + ctest.
-  Включить в клоне разово: `git config core.hooksPath scripts/hooks` (обойти точечно: `git commit/push
-  --no-verify`). `scripts/check.sh` = «прогнать всё разом» (оба хука + clang-tidy warning-only). Всё зеркалит
-  `.github/workflows/ci.yml` — CI остаётся авторитетным инвариантом. Держи локальные версии тулов в уровень с
-  CI (clang-format-18, cppcheck), иначе версионный скос даёт ложные локальные падения. Config: `.clang-format`
+- **Git hooks (canon: "lint on commit, heavy on push", DECISIONS 2026-06-23/24):** `scripts/hooks/pre-commit`
+  = quick gate (format-check + cppcheck + lizard, **STAGED-files only** via `scripts/lint.sh`, to avoid
+  failing on others' WIP); `scripts/hooks/pre-push` = build + ctest.
+  Enable once in clone: `git config core.hooksPath scripts/hooks` (bypass per-case: `git commit/push
+  --no-verify`). `scripts/check.sh` = "run everything at once" (both hooks + clang-tidy warning-only). All mirrors
+  `.github/workflows/ci.yml` — CI remains the authoritative invariant. Keep local tool versions in sync with
+  CI (clang-format-18, cppcheck), otherwise version skew produces false local failures. Config: `.clang-format`
   (LLVM+Allman, 120 col), `.clang-tidy`. Thresholds: fn NLOC ≤30, CCN ≤15, args ≤5 (lizard).
 - **`data/` is gitignored** (public downloads / analytic test seabed). If a download
   domain is blocked in the build env, generate an analytic test seabed (channel +
@@ -164,79 +162,82 @@ ingest → cdt(+walls) → interpolate/contour → geomorph → routing → vali
 
 ## C++ code style
 
-База — **LLVM coding standards** с двумя осознанными отступлениями: **Allman braces**
-и **trailing underscore на полях** (`name_`). `.clang-format` в корне репо
-авторитативен для machine-checkable правил — этот раздел про смысловое.
+Base — **LLVM coding standards** with two deliberate exceptions: **Allman braces**
+and **trailing underscore on fields** (`name_`). `.clang-format` at repo root
+is authoritative for machine-checkable rules — this section covers semantics.
 
-- UTF-8 без BOM, Unix newlines; `IndentWidth: 2`; `ColumnLimit: 120`; `BreakBeforeBraces: Allman`.
-- Один публичный тип на файл; `#pragma once`; заголовки self-contained; без
-  `using namespace` и без анонимных namespace в заголовках. Закомментированный код
-  не оставляем — есть git history.
-- Именование: namespaces `lower_snake_case`; типы (`class`/`struct`/`enum class`/
-  type-aliases) `PascalCase`; **методы и свободные функции `lowerCamelCase`**;
-  локальные/параметры `lowerCamelCase`; **нестатические поля класса — `name_`**
-  (не `_name`, не `m_name`); поля `struct`-data-carrier-ов — без подчёркивания;
-  `constexpr`-константы `kPascalCase`; макросы `UPPER_SNAKE_CASE`; template-параметры
-  `PascalCase` без префикса `T`.
-- **Интерфейсы не префиксуем `I`** — чисто-виртуальная база это обычный `class`
-  (`Predicate`, не `IPredicate`).
-- `struct` — для passive data carrier-ов (все поля public, нет инвариантов), `class` —
-  для всего остального. `enum class` с явным базовым типом.
-- Предпочитай `[[nodiscard]]`, `noexcept`, `string_view`/`span`, `optional`/`variant`,
-  `ranges`, `concepts`, RAII и стандартную библиотеку. Числовые константы — `constexpr`,
-  не макросы.
-- **NVI:** публичные методы не вызывают другие публичные виртуальные — public это
-  точки входа, private (`doX`) — детали реализации.
+- UTF-8 without BOM, Unix newlines; `IndentWidth: 2`; `ColumnLimit: 120`; `BreakBeforeBraces: Allman`.
+- One public type per file; `#pragma once`; headers self-contained; no
+  `using namespace` and no anonymous namespaces in headers. Don't leave commented-out code —
+  git history exists.
+- Naming: namespaces `lower_snake_case`; types (`class`/`struct`/`enum class`/
+  type-aliases) `PascalCase`; **methods and free functions `lowerCamelCase`**;
+  locals/parameters `lowerCamelCase`; **non-static class fields — `name_`**
+  (not `_name`, not `m_name`); fields of `struct` data-carriers — no underscore;
+  `constexpr` constants `kPascalCase`; macros `UPPER_SNAKE_CASE`; template parameters
+  `PascalCase` without prefix `T`.
+- **Don't prefix interfaces with `I`** — pure virtual base is just a `class`
+  (`Predicate`, not `IPredicate`).
+- `struct` — for passive data carriers (all fields public, no invariants), `class` —
+  for everything else. `enum class` with explicit underlying type.
+- Prefer `[[nodiscard]]`, `noexcept`, `string_view`/`span`, `optional`/`variant`,
+  `ranges`, `concepts`, RAII, and standard library. Numeric constants — `constexpr`,
+  not macros.
+- **NVI:** public methods don't call other public virtuals — public is
+  entry points, private (`doX`) — implementation details.
 
 ## Code quality & anti-AI-slop
 
-Перед первым нетривиальным изменением файла **прочитай его целиком**. Правила, чтобы
-агент не нагенерил мусора:
+Before the first non-trivial change to a file, **read it in full**. Rules to keep
+the agent from generating garbage:
 
-- **Перед кодом спроси себя:** можно ли решить задачу *удалением* кода? уже ли
-  существует нужная сущность (поищи в репо, прежде чем создавать новую)?
-- **Fix immediately, не спрашивая:** неиспользуемые include/переменные/методы,
-  закомментированный код, опечатки в комментариях, форматирование в строках, которые
-  и так меняешь.
-- **Report & ask first:** функция > 30 строк, класс > 300 строк, magic number,
-  повтор > 5 строк, нарушение SOLID, отсутствующая обработка ошибок.
-- **Пороги:** функция ≤ 30 строк, класс ≤ 300, параметров ≤ 4 (иначе → struct),
-  вложенность ≤ 3.
-- **Лимиты на один коммит:** ≤ 50 новых строк (без тестов/фикстур), ≤ 2 новых файла,
-  ≤ 1 новый класс, **0 новых абстракций без явного запроса**. Не помещается — режь на
-  меньшие коммиты с ревью между ними.
-- **Forbidden:** очевидные комментарии (`counter++; // increment`); защитный код «на
-  всякий случай» без причины; преждевременные абстракции (фабрика/интерфейс под одну
-  реализацию); обёртки, которые ничего не добавляют.
-- **Никогда не рефактори** посреди фичи, без проходящих тестов, или код, который не
-  понимаешь.
+- **Before coding, ask yourself:** can the task be solved by *deleting* code? does the
+  needed entity already exist (search the repo before creating a new one)?
+- **Before adding a new free function, check the module's shared header first**
+  (`export/mesh_faces.h`, the TIN-traversal helpers next to the TIN type, etc.). If the thing
+  is already there, call it; if you're about to write a near-twin of an existing local helper,
+  extract one shared copy instead of pasting a second. This is precisely what archcheck
+  `--duplication` keeps catching — run it standalone from `cpparch`
+  (`build/release/src/archcheck --duplication src`) to verify before declaring done. See backlog #110.
+- **Fix immediately, no asking:** unused includes/variables/methods,
+  commented-out code, typos in comments, formatting in lines you're changing anyway.
+- **Report & ask first:** function > 30 lines, class > 300 lines, magic number,
+  repetition > 5 lines, SOLID violation, missing error handling.
+- **Thresholds:** function ≤ 30 lines, class ≤ 300, parameters ≤ 4 (else → struct),
+  nesting ≤ 3.
+- **Limits per commit:** ≤ 50 new lines (tests/fixtures excluded), ≤ 2 new files,
+  ≤ 1 new class, **0 new abstractions without explicit request**. Won't fit — split into
+  smaller commits with review between them.
+- **Forbidden:** obvious comments (`counter++; // increment`); defensive code "just in case"
+  without reason; premature abstractions (factory/interface for one implementation); wrappers
+  that add nothing.
+- **Never refactor** in the middle of a feature, without passing tests, or code you don't
+  understand.
 
-## Самопроверка выводов (обязательно)
+## Self-checking conclusions (mandatory)
 
-Паттерн, который надо сломать: прогон завершился → вывод «работает правильно» →
-показал автору → автор говорит «подозрительно, перепроверь» → перепроверка
-показывает, что вывод был необоснован.
+Pattern to break: run completes → conclusion "it works correctly" →
+show to author → author says "that's suspicious, double-check" → re-check
+shows the conclusion was unfounded.
 
-- **Роль скептика — твоя, до показа результата.** Прежде чем заключить «гейт
-  пройден / инвариант держится», сам задай вопросы автора: правдоподобны ли числа и
-  картинка? что выглядело бы так же при сломанной логике? Проверь руками 2–3
-  конкретных случая (вход → ожидаемый выход), а не только итоговую сводку. Тот факт,
-  что прогон выдал числа и картинку, — **не** доказательство корректности.
-- Поймал себя на необоснованном выводе — перепроверь **до** отправки. Осталась
-  неуверенность — донеси её явно: что именно не проверено и что выглядит подозрительно.
-  Сомнения остались → задача открыта.
-- **Проверяй гипотезы и механизмы на РЕАЛЬНЫХ данных, а не только на тестах/фикстурах.**
-  Фикстура доказывает лишь, что код отрабатывает на придуманном входе; реальное дно
-  показывает, работает ли он **по делу** — покрытие, корректность привязок, разумность
-  чисел. «Прошло на фикстуре» ≠ «работает на данных»: гони механизм на реальном входе и
-  смотри результат ДО вывода «готово».
-- **Недостающую диагностику добавляй в базовый код, не в одноразовый scratch.** Понадобилось
-  увидеть число, чтобы понять поведение (cross-drop vs along-drop, угол, промежуточный сигнал) —
-  выстави его из самого инструмента/пробы (единый источник истины, рядом с тем, что оно
-  объясняет), а не печатай в throwaway-скрипте, который удалишь. Throwaway удаляется → в
-  следующий раз снова гадаешь. Диагностика — это keepable surface: она остаётся видимой автору и
-  тебе. (Исключение — совсем разовый зонд, не привязанный к продукту; но если сигнал объясняет
-  поведение пайплайна — ему место в коде.)
+- **You play the skeptic, before showing results.** Before concluding "gate passed /
+  invariant holds," ask the author's questions yourself: are the numbers and
+  images plausible? what would look the same if logic were broken? manually check 2–3
+  specific cases (input → expected output), not just the summary. The fact that
+  a run produced numbers and an image is **not** proof of correctness.
+- Caught yourself in an unsupported conclusion — double-check **before** sending. If
+  doubt remains — state it plainly: what exactly wasn't checked and what looks suspicious.
+  Doubt persists → task stays open.
+- **Test hypotheses and mechanisms on REAL data, not just on tests/fixtures.**
+  A fixture proves only that code runs on invented input; real seabed shows whether it
+  works **in practice** — coverage, binding correctness, plausible numbers. "Passed on fixture" ≠
+  "works on data": run the mechanism on real input and look at the result before concluding "done."
+- **Add missing diagnostics to base code, not throwaway scratch.** Needed to see a number
+  to understand behavior (cross-drop vs along-drop, angle, intermediate signal) —
+  output it from the tool/probe itself (single source of truth, next to what it explains),
+  don't print to a throwaway script you'll delete. Throwaway gets deleted → you're guessing again next time.
+  Diagnostics are a keepable surface: they stay visible to you and the author. (Exception: truly
+  one-off probe not tied to product; but if a signal explains pipeline behavior — it belongs in code.)
 
 ## What "verified" means
 
@@ -264,8 +265,8 @@ and how it's fetched reproducibly: [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md).
 Adopted from the archcheck project (`/home/localadm/projects/cpparch`), adapted to the
 stage model:
 
-- **Tasks live in `backlog/`, one `.md` per task**, moving through `new/` (заведено) →
-  `wip/` (в работе) → `completed/` (завершено). Don't mix several tasks in one file.
+- **Tasks live in `backlog/`, one `.md` per task**, moving through `new/` (created) →
+  `wip/` (in progress) → `completed/` (finished). Don't mix several tasks in one file.
 - **A completed task is rewritten into documentation** — append sections on how it
   works / what controls it / what it connects to / how to diagnose it. Over a few
   sessions this `completed/` set becomes the living docs of the system between
@@ -276,7 +277,7 @@ stage model:
   `GLOSSARY.md` / `DECISIONS.md` / `THIRD_PARTY.md`. When in doubt about scope or a
   claim, `BRIEF.md` wins.
 - **Dogfooding-style honesty:** the visual gate is the author's review surface, so
-  never declare a stage passed on a render you haven't applied the §«Самопроверка»
+  never declare a stage passed on a render you haven't applied the §"Self-checking conclusions"
   skeptic pass to first.
 
 > The full archcheck style/quality canon lives in its `docs/code_style.md` and

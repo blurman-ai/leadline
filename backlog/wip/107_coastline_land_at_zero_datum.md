@@ -1,113 +1,111 @@
-# 107 — Берег/причал на нулевом датуме: WALL рвётся до 0 (+ высота причала)
+# 107 — Coastline/quay at zero datum: WALL breaks to 0 (+ quay height)
 
-**Статус:** wip. Шаг 1 — сделан (код+тест, не закоммичен). Шаг 2 — открыт, см. варианты.
-Автор: разговор 2026-06-26.
+**Status:** wip. Step 1 — done (code+test, not committed). Step 2 — open, see variants.
+Author: conversation 2026-06-26.
 
 ---
 
-## Находки (из проверки 054 на реальных ENC)
+## Findings (from 054 check on real ENC)
 
-1. **«Стены» в `data/enc` — это БЕРЕГ, не причалы.** Карты сделаны `enc_to_chart.py`, где
-   `WALL` = **COALNE** (береговая линия), `LAND` = LNDARE (полигоны суши). SLCONS-причалы
-   (CATSLC 4/5/6) — в ДРУГОМ ингесторе (`ingest_s57.py`), для этих карт он не гонялся.
-   Значит то, что чинит шаг 1, — берег; настоящие причалы с высотой — шаг 2.
+1. **"Walls" in `data/enc` — are COASTLINE, not quays.** Maps made by `enc_to_chart.py`, where
+   `WALL` = **COALNE** (coastline), `LAND` = LNDARE (land polygons). SLCONS quays
+   (CATSLC 4/5/6) — in DIFFERENT ingester (`ingest_s57.py`), not run for these maps.
+   So step 1 fixes coastline; real quays with height — step 2.
 
-2. **Разрыв 054 почти не возникал.** `wallSideDepths`/`resolveNode` (`wall_zdouble.cpp`)
-   требовал не-стенного соседа с ОБЕИХ геом. сторон линии стены. У берега-у-суши узлы
-   карты есть только с водной стороны → `s.neg<0` → `resolved=false` → фолбэк на одно-z
-   (= наив) → **вертикального обрыва нет**. Замер ДО (диагностика `СТЕНЫ` в `chart_audit`):
+2. **054 break almost didn't occur.** `wallSideDepths`/`resolveNode` (`wall_zdouble.cpp`)
+   required non-wall neighbor on BOTH geometric sides of wall line. At shore-at-land, chart
+   nodes exist only on water side → `s.neg<0` → `resolved=false` → fallback to single-z
+   (= naive) → **no vertical cliff**. Measurement BEFORE (diagnostic `WALLS` in `chart_audit`):
 
-   | карта | wall-узлов | resolved | z-разрывов | worstJump |
+   | map | wall-nodes | resolved | z-breaks | worstJump |
    |---|---|---|---|---|
-   | US4AK3KP | 6461 | 61 | 10 | 36.5 м |
+   | US4AK3KP | 6461 | 61 | 10 | 36.5 m |
    | US4AK2BF | 183 | 0 | 0 | 0 |
    | US4AK3KS | 1290 | 0 | 0 | 0 |
 
-   Рвалось лишь там, где данные с ОБЕИХ сторон (пирс-в-воде). «Прошло на фикстуре (вода с
-   двух сторон) ≠ работает на данных».
+   Broke only where data on BOTH sides (pier-in-water). "Passed on fixture (water on
+   both sides) ≠ works on data".
 
-3. **Тупик: «ингестить LAND как z=0» в `cdt_input` — НЕЛЬЗЯ напрямую.** LNDARE-граница
-   совпадает с COALNE-стеной точка-в-точку. Добавление того же ребра как `wall=false` ПОСЛЕ
-   стены → `applyFlags` перезаписал wall-флаг в false → `wall-узлов=0` + DEPARE-нарушения.
-   Урок: совпадающую геометрию нельзя дублировать другим типом констрейнта. Откатил.
+3. **Dead end: "ingest LAND as z=0" in `cdt_input` — CANNOT do directly.** LNDARE boundary
+   coincides with COALNE wall point-for-point. Adding same edge as `wall=false` AFTER
+   wall → `applyFlags` overwrote wall-flag to false → `wall-nodes=0` + DEPARE violations.
+   Lesson: coinciding geometry cannot be duplicated with different constraint type. Rolled back.
 
 ---
 
-## Шаг 1 — берег → 0 (СДЕЛАНО, не закоммичено)
+## Step 1 — coastline → 0 (DONE, not committed)
 
-Решение на уровне механизма, без новой геометрии: пустой (сухой) бок стены = суша →
-датум `kCoastlineDatum = 0`. Хватает соседа с ОДНОЙ стороны; пустую сажаем на 0.
+Solution at mechanism level, no new geometry: empty (dry) wall side = land →
+datum `kCoastlineDatum = 0`. One neighbor enough; empty side set to 0.
 
 - `src/geomorph/wall_zdouble.cpp`: `resolveNode` + `buildWallField` — `u>=0 && (pos||neg)`,
-  пустой бок = `kCoastlineDatum`.
-- Диагностика `СТЕНЫ` (keepable): `src/validate/surface_diag.{h,cpp}` (поля `wallFaultFolds`,
-  `worstWallJump`), `tools/chart_audit.cpp` (печать resolved/maxContrast/разрывы/worstJump).
-- Тест: `tests/wall_zdouble_test.cpp::wall_zdouble_coastline_drops_to_zero_datum`
-  (односторонний чарт: данные только западнее → 20/21 узла → 0, обрыв 14 м). 295 тестов зелёные.
+  empty side = `kCoastlineDatum`.
+- Diagnostics `WALLS` (keepable): `src/validate/surface_diag.{h,cpp}` (fields `wallFaultFolds`,
+  `worstWallJump`), `tools/chart_audit.cpp` (print resolved/maxContrast/breaks/worstJump).
+- Test: `tests/wall_zdouble_test.cpp::wall_zdouble_coastline_drops_to_zero_datum`
+  (one-sided chart: data only west → 20/21 nodes → 0, cliff 14 m). 295 tests green.
 
-**Замер ПОСЛЕ:** KP resolved 61→4248 (разрывов 10→908), BF 0→77 (63 разрыва, 20 м),
-456612 0→76 (6 м). originals-exact цел; DEPARE +2/5044 на KP (worst не изменился — досущ
-nested-DEPARE, не наш).
+**Measurement AFTER:** KP resolved 61→4248 (breaks 10→908), BF 0→77 (63 breaks, 20 m),
+456612 0→76 (6 m). originals-exact intact; DEPARE +2/5044 on KP (worst unchanged — existing
+nested-DEPARE, not ours).
 
-**Гейт (за автором):** `/view data/enc/US4AK2BF.chart` — видимый обрыв вода→0. Данные
-выгружены в `data/gate107/`.
-
----
-
-## Шаг 2 — высота причала (ОТКРЫТО)
-
-Цель: причал (SLCONS) даёт сухой бок не на 0, а на **высоте верха причала над нулём**
-(дефолт **3 м**). Знак: глубина положительна вниз → `back = -quayHeight` (= -3.0).
-Берег (COALNE) остаётся на 0.
-
-**Проблема:** сейчас формат `.chart` НЕ отличает берег от причала — и то и другое = `WALL`
-(из разных ингесторов). Эвристика «пустой бок = суша» даёт только 0; чтобы был именно
-причал-3м, нужно знать ВИД стены. Плюс у пирса-в-воде (CATSLC 4) данные с ДВУХ сторон —
-там «пустого бока» нет вообще, высоту так не применить, нужен явный тег.
-
-### Варианты тегирования (выбрать)
-
-- **A. Enum вида стены в формате.** `WALL`-блок получает вид: `coastline` (back=0) /
-  `quay` (back=-quayHeight). Ингесторы проставляют: COALNE→coastline, SLCONS→quay.
-  Без тега (старые карты) — дефолт coastline. Параметр `quayHeightAboveDatum` (дефолт 3).
-  *Плюс:* семантично, расширяемо. *Минус:* трогает формат + оба ингестора + ридер/райтер.
-
-- **B. Явный `backZ` на каждый WALL-блок.** Ингестер сразу пишет датум сухого бока в блок
-  (coastline→0, quay→-3). Механизм просто читает. *Плюс:* механизм тупой, вся семантика в
-  ингесте; гибко (разные высоты на разные причалы из HEIGHT/VERLEN S-57, если есть).
-  *Минус:* формат всё равно меняется; «магическое число» уезжает в данные.
-
-- **C. Без формата, глобальный конфиг.** Один `wallBackZ` на весь прогон (дефолт 0).
-  *Плюс:* минимум кода. *Минус:* НЕ различает берег и причал — нельзя «берег 0, причал 3»
-  на одной карте. Фактически только меняет общий датум.
-
-- **D. Отложить: причалы только через `ingest_s57`.** Не трогать enc_to_chart-карты; гонять
-  SLCONS-ингест отдельно, тегировать стены из него как quay (вариант A/B, но применять
-  только на реальных причальных данных). *Плюс:* шаг 1 закрывает 95% (берег), причалы — по
-  факту появления реальных SLCONS-данных. *Минус:* двух-источниковость, причалы не видны
-  на текущих картах.
-
-**Рекомендация:** B (backZ на блок) как самый чистый по разделению ответственности —
-ингест знает S-57-семантику и высоту, механизм только применяет. A — если хочется явного
-человекочитаемого вида в формате. C — только как быстрый эксперимент.
-
-### Что ещё решить в шаге 2
-- Сторона причала: какой бок «сухой/верх»? У берега — пустой бок. У пирса-в-воде обе
-  стороны с данными — нужно правило (напр. сторона внутри LAND-полигона, или явный тег).
-- Брать ли высоту из S-57 `HEIGHT`/`VERLEN` SLCONS, когда есть, и 3 м — только дефолт?
+**Gate (author):** `/view data/enc/US4AK2BF.chart` — visible cliff water→0. Data
+dumped to `data/gate107/`.
 
 ---
 
-## Открытые вопросы / хвосты (не блокеры шага 1)
+## Step 2 — quay height (OPEN)
 
-- **US4AK3KS почти не рвётся** (1 разрыв при resolved=43): берег там на границе convex
-  hull, сухих ГРАНЕЙ нет → ронять не на что. Не баг. Вопрос на будущее: нужна ли вообще
-  поверхность суши (триангулировать LAND-интерьер, чтобы берег читался везде)?
-- **DEPARE +2 на KP** (5044 сэмплов, worst не вырос): вероятно сэмпл у берега попал в
-  nested-DEPARE-арею. Проверить, если будем чистить DEPARE-инвариант.
+Goal: quay (SLCONS) gives dry side not at 0, but at **height of top of quay above zero**
+(default **3 m**). Sign: depth positive downward → `back = -quayHeight` (= -3.0).
+Coastline (COALNE) remains at 0.
 
-## Связи
+**Problem:** now `.chart` format does NOT distinguish coastline from quay — both = `WALL`
+(from different ingesters). Heuristic "empty side = land" gives only 0; for exact
+quay-3m, must know WALL TYPE. Plus pier-in-water (CATSLC 4) has data on BOTH sides —
+no "empty side", can't apply height this way, needs explicit tag.
+
+### Tagging variants (choose)
+
+- **A. Wall type enum in format.** `WALL` block gets type: `coastline` (back=0) /
+  `quay` (back=-quayHeight). Ingesters set: COALNE→coastline, SLCONS→quay.
+  No tag (old maps) — default coastline. Parameter `quayHeightAboveDatum` (default 3).
+  *Plus:* semantic, extensible. *Minus:* touches format + both ingesters + reader/writer.
+
+- **B. Explicit `backZ` on each WALL block.** Ingester writes dry-side datum in block
+  (coastline→0, quay→-3). Mechanism just reads. *Plus:* mechanism dumb, all semantics in ingest; flexible (different heights per quay from HEIGHT/VERLEN S-57 if available).
+  *Minus:* format changes anyway; "magic number" moves to data.
+
+- **C. No format, global config.** One `wallBackZ` per run (default 0).
+  *Plus:* minimum code. *Minus:* NOT distinguish coastline and quay — cannot "coast 0, quay 3"
+  on one map. Effectively only changes global datum.
+
+- **D. Defer: quays only via `ingest_s57`.** Don't touch enc_to_chart maps; run
+  SLCONS ingest separately, tag its walls as quay (variant A/B, apply
+  only on real quay data). *Plus:* step 1 covers 95% (coastline), quays — when real SLCONS-data appears. *Minus:* two sources, quays invisible
+  on current maps.
+
+**Recommendation:** B (backZ per block) cleanest by separation of concerns —
+ingest knows S-57 semantics and height, mechanism just applies. A — if want explicit
+human-readable type in format. C — only as quick experiment.
+
+### What else to decide in step 2
+- Quay side: which side is "dry/top"? At coastline — empty side. At pier-in-water both
+  sides have data — need rule (e.g., side inside LAND polygon, or explicit tag).
+- Take height from S-57 `HEIGHT`/`VERLEN` SLCONS when available, and 3 m — just default?
+
+---
+
+## Open questions / tails (not blockers of step 1)
+
+- **US4AK3KS barely breaks** (1 break at resolved=43): shore there on convex
+  hull boundary, no dry FACES → no ground to drop to. Not bug. Future question: need
+  land surface at all (triangulate LAND interior so shore reads everywhere)?
+- **DEPARE +2 on KP** (5044 samples, worst unchanged): probably sample at shore hit
+  nested-DEPARE area. Check if cleaning DEPARE invariant.
+
+## Links
 - 054 vertical fault (`src/geomorph/wall_zdouble.*`).
-- 012 ingest SLCONS/COALNE/LNDARE; ингесторы `tools/ingest_s57.py`, `tools/enc_to_chart.py`.
-- `DECISIONS.md` — clean-room: S-57 семантика COALNE/LNDARE/SLCONS из публичного каталога.
+- 012 ingest SLCONS/COALNE/LNDARE; ingesters `tools/ingest_s57.py`, `tools/enc_to_chart.py`.
+- `DECISIONS.md` — clean-room: S-57 semantics COALNE/LNDARE/SLCONS from public catalog.
 - JOURNEY `#107`.

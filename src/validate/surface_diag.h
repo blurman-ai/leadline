@@ -9,37 +9,37 @@
 namespace leadline
 {
 
-// Само-диагностика качества поверхности (055): тонкие «иглы» и ИЗЛОМЫ по рёбрам. Излом geomorph-
-// поверхности на НЕ-исходном (свободном) ребре — артефакт per-face добавки (морщина); на
-// constrained/wall ребре — законный разрыв (стена/контур). Наив (P1) C0 → его изломов быть НЕ должно
-// (контроль). Цель будущего фикса (по-вершинное смешивание / флип): geomorphBadFolds -> 0.
+// Self-diagnostics of surface quality (055): thin "needles" and CREASES on edges. Crease in geomorph
+// surface on non-source (free) edge — artifact of per-face addition (wrinkle); on constrained/wall
+// edge — legitimate discontinuity (wall/contour). Naive (P1) C0 → should have NO creases
+// (check). Goal of future fix (per-vertex blending / flip): geomorphBadFolds -> 0.
 struct SurfaceDiag
 {
   int faces = 0;
-  int slivers = 0;          // треугольники с минимальным углом < порога
-  int interiorEdges = 0;    // внутренние рёбра (с twin)
-  int geomorphBadFolds = 0; // скачок geomorph > eps на свободном ребре — АРТЕФАКТ
-  int geomorphOkFolds = 0;  // скачок geomorph на constrained/wall ребре — законно
-  int wallFaultFolds = 0; // из них именно на WALL-ребре (причал): сторона-зависимый z-разрыв (054)
-  double worstWallJump = 0.0; // м, макс z-разрыв поперёк wall-ребра — «высота стенки»
-  int naiveBadFolds = 0;      // контроль: наив C0 → ожидаем 0
-  double worstGeomorphBadFold = 0.0; // м, макс скачок на свободном ребре
-  // C1-линейка (гладкость наклона): двугранный угол между реконструированной поверхностью двух
-  // граней на СВОБОДНОМ ребре, градусы. *Folds меряют только C0 (ступеньку высоты); этот угол —
-  // ВИДИМЫЙ излом наклона. Наив P1 — фасетный baseline (НЕ ноль: P1 это C0, не C1). Истинный C1
-  // (Clough-Tocher) обязан опустить geomorph-mean к малому, не тронув изломы на стене/контуре.
+  int slivers = 0;                   // triangles with minimum angle < threshold
+  int interiorEdges = 0;             // interior edges (with twin)
+  int geomorphBadFolds = 0;          // geomorph jump > eps on free edge — ARTIFACT
+  int geomorphOkFolds = 0;           // geomorph jump on constrained/wall edge — legitimate
+  int wallFaultFolds = 0;            // of those, exactly on WALL edge (quay): side-dependent z-discontinuity (054)
+  double worstWallJump = 0.0;        // m, max z-jump across wall edge — "wall height"
+  int naiveBadFolds = 0;             // check: naive C0 → expect 0
+  double worstGeomorphBadFold = 0.0; // m, max jump on free edge
+  // C1-gauge (slope smoothness): dihedral angle between reconstructed surfaces of two
+  // faces on FREE edge, degrees. *Folds measure only C0 (height step); this angle is
+  // VISIBLE slope crease. Naive P1 is faceted baseline (NOT zero: P1 is C0, not C1). True C1
+  // (Clough-Tocher) must lower geomorph-mean to small, not touch creases on wall/contour.
   double geomorphFreeDihedralMeanDeg = 0.0;
   double geomorphFreeDihedralWorstDeg = 0.0;
-  double naiveFreeDihedralMeanDeg = 0.0; // фасетный baseline для сравнения
+  double naiveFreeDihedralMeanDeg = 0.0; // faceted baseline for comparison
 };
 
-// minAngle — порог «иглы» (градусы); foldEps — порог излома (м). Детерминирована.
+// minAngle — needle threshold (degrees); foldEps — crease threshold (m). Deterministic.
 [[nodiscard]] SurfaceDiag surfaceDiagnostics(const Stage4Mesh &mesh, const WallField &wf, double minAngle,
                                              double foldEps);
 
-// Двугранный угол {geomorph°, naive°} на ВНУТРЕННЕМ ребре h (односторонние градиенты у середины ребра,
-// probe-треугольник вдвинут внутрь грани). nullopt на игле/вырождении (конечная разность недостоверна).
-// minAngle — порог иглы (град); масштаб берётся из mesh.quant. Per-edge сырьё для пробы #103. Детерминирована.
+// Dihedral angle {geomorph°, naive°} on INTERIOR edge h (one-sided gradients at edge midpoint,
+// probe triangle pushed into face). nullopt on needle/degeneracy (finite difference unreliable).
+// minAngle — needle threshold (deg); scale from mesh.quant. Per-edge raw for probe #103. Deterministic.
 [[nodiscard]] std::optional<std::pair<double, double>> edgeDihedral(const Stage4Mesh &mesh, const WallField &wf, int h,
                                                                     double minAngle);
 

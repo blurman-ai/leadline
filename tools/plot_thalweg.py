@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Гейт тальвегов: hillshade аналитического дна + сеть каналов (синие) и гребней (красные) поверх.
-ТОЛЬКО рисование. Вход: stdin (GRID + полилинии C/R), argv[1]=out.png."""
+"""Thalweg gate: hillshade of analytical seabed + network of channels (blue) and ridges (red) on top.
+PLOTTING ONLY. Input: stdin (GRID + polylines C/R), argv[1]=out.png."""
 import sys
 import numpy as np
 import matplotlib
@@ -34,9 +34,9 @@ for ln in paths:
     else:
         ax.plot(xs, ys, "-", color="red", lw=1.2, alpha=0.8)
         nr += 1
-ax.set_title(f"Тальвеги (синие, {nc}) и гребни (красные, {nr}) поверх рельефа дна")
+ax.set_title(f"Thalwegs (blue, {nc}) and ridges (red, {nr}) over seabed relief")
 ax.set_xticks([])
 ax.set_yticks([])
 fig.tight_layout()
 fig.savefig(sys.argv[1], dpi=110)
-print(f"wrote {sys.argv[1]}: channels={nc} ridges={nr}")
+print(f"wrote {sys.argv[1]}: channels={nc} ridges={nr}")  # noqa: no translation needed for output

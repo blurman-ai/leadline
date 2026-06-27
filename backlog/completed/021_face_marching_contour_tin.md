@@ -1,54 +1,54 @@
-# 021 — Face-marching контуринг по TIN + bracket-инвариант
+# 021 — Face-marching contouring over TIN + bracket invariant
 
-- Стадия: 3
-- Модуль: CONTOUR
-- Сложность: medium
-- Зависит от: 020
-- Блокирует: 022
+- Stage: 3
+- Module: CONTOUR
+- Complexity: medium
+- Depends on: 020
+- Blocks: 022
 
-## Цель
+## Goal
 
-Нарезать **плотные изобаты** из P1-поверхности срезом горизонтальных сечений по граням
-(наивная база; на гейте видны террасы/изломы).
+Extract **dense isobaths** from P1 surface by horizontal slicing per face
+(naive baseline; gate shows terraces/kinks).
 
-## Что сделать
+## What to do
 
 - `contour_tin.{h,cpp}`: `IsoSeg{double ax,ay,bx,by; int face}`, `IsoLevel{double level; segs}`,
   `contourLevel(tin, L)`, `contourLevels(tin, levels)`.
-- На грань: классификация углов tie-правилом `z≥L="above"`; один отрезок из двух straddling-рёбер;
-  `t=(L−zP)/(zQ−zP)` в double, деление ребра канонизировано по возрастанию индекса (детерминизм);
-  нулевой длины — отбрасываем; `assert orient2d(face)≠0` (trip-wire). Точки изобат — **выходная
-  геометрия в double**, не вершины TIN (тип `Segment` НЕ переиспользуем).
-- Стены — барьеры по построению (срез пофайсовый, не ходит через `neighborFace`).
+- Per face: angle classification by tie rule `z≥L="above"`; single segment from two straddling edges;
+  `t=(L−zP)/(zQ−zP)` in double, edge division canonicalized by ascending index (determinism);
+  zero length dropped; `assert orient2d(face)≠0` (trip-wire). Isobath points are **output
+  geometry in double**, not TIN vertices (do not reuse `Segment` type).
+- Walls are barriers by construction (per-face slicing, does not cross `neighborFace`).
 
 ## Acceptance (DoD)
 
-- Треугольник {10,20,10}@L=15 → отрезок ровно по серединам straddling-рёбер (ручной кейс).
-- Уровень вне диапазона грани → пусто; вершина-на-уровне → без нулевых/ложных отрезков.
-- **Bracket (консистентность среза):** каждый IsoSeg уровня L на грани, чей диапазон содержит L,
-  и t∈[0,1]; violations=0. Полный географический bracket — отложен (нужна полигонизация).
-- Детерминизм: два прогона байт-идентичны; в выводе нет nan/inf.
+- Triangle {10,20,10}@L=15 → segment exactly at straddling-edge midpoints (manual case).
+- Level outside face range → empty; vertex-at-level → no zero/false segments.
+- **Bracket (slice consistency):** each IsoSeg at level L on face whose range contains L,
+  and t∈[0,1]; violations=0. Full geographic bracket deferred (needs polygonization).
+- Determinism: two runs byte-identical; output contains no nan/inf.
 
-## Публичные источники
+## Public sources
 
-de Berg et al. §9; Lorensen & Cline 1987 (tie-конвенция). DECISIONS 2026-06-20.
+de Berg et al. §9; Lorensen & Cline 1987 (tie convention). DECISIONS 2026-06-20.
 
-## Заметки clean-room
+## Clean-room notes
 
-Face-marching — стандарт; своя реализация на готовом DCEL, без тяжёлых зависимостей.
+Face-marching is standard; own implementation on ready DCEL, no heavy dependencies.
 
 ---
 
-## Результат (выполнено 2026-06-20)
-- **Реализовано:** `contour_tin.{h,cpp}` — `IsoSeg{double…}`, `IsoLevel`, `contourLevel`/`contourLevels`.
-- **Как работает:** на грань — классификация углов tie-правилом `z≥L="above"`; один отрезок из
-  двух straddling-рёбер; `t=(L−zP)/(zQ−zP)` в double, деление канонизировано lo→hi по индексу
-  (байт-идентичные общие пересечения); нулевые отрезки отброшены; `assert orient2d≠0` (trip-wire).
-  Точки — выходная геометрия в double, не вершины TIN. Стены — барьеры по построению.
-- **Проверено:** `contour_tin_test` (ручной кейс {10,20,10}@15 → ровно (50,0)-(75,40); вне диапазона
-  пусто; вершина-на-уровне — без нулевых/с валидным сегментом); `stage3_bracket_test`
-  (0 нарушений bracket-консистентности, детерминизм, изобаты эмитятся).
-- **Чем управляется:** список уровней (в `densify` — строго между source-уровнями).
-- **С чем связана:** вход — [020](020_tin_depth_surface_and_wall_depth.md); выход — гейт [022].
-- **Диагностика:** nan/inf в выводе → деление на ноль (не должно при tie-правиле); дубли сегментов
-  на ребре-на-уровне — известное мелкое ограничение (DECISIONS).
+## Result (completed 2026-06-20)
+- **Implemented:** `contour_tin.{h,cpp}` — `IsoSeg{double…}`, `IsoLevel`, `contourLevel`/`contourLevels`.
+- **How it works:** per face — angle classification by tie rule `z≥L="above"`; single segment from
+  two straddling edges; `t=(L−zP)/(zQ−zP)` in double, division canonicalized lo→hi by index
+  (byte-identical common intersections); zero segments discarded; `assert orient2d≠0` (trip-wire).
+  Points are output geometry in double, not TIN vertices. Walls are barriers by construction.
+- **Verified:** `contour_tin_test` (manual case {10,20,10}@15 → exactly (50,0)-(75,40); outside range
+  empty; vertex-at-level → no zero/valid segment); `stage3_bracket_test`
+  (0 bracket-consistency violations, determinism, isobaths emitted).
+- **Controlled by:** level list (in `densify` — strictly between source levels).
+- **Connected to:** input — [020](020_tin_depth_surface_and_wall_depth.md); output — gate [022].
+- **Diagnostics:** nan/inf in output → division by zero (should not happen with tie rule); duplicate
+  segments on edge-at-level — known minor limitation (DECISIONS).

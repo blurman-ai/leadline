@@ -17,7 +17,7 @@ using namespace leadline;
 namespace
 {
 
-// Точка внутри грани с целыми весами (wa,wb,wc) суммой 4 (как в clough_tocher_test).
+// Point inside face with integer weights (wa,wb,wc) summing to 4 (as in clough_tocher_test).
 Point inside(const Point &a, const Point &b, const Point &c, int wa, int wb, int wc)
 {
   return Point{(wa * a.x + wb * b.x + wc * c.x) / 4, (wa * a.y + wb * b.y + wc * c.y) / 4};
@@ -25,8 +25,8 @@ Point inside(const Point &a, const Point &b, const Point &c, int wa, int wb, int
 
 } // namespace
 
-// Линейная точность (гейт корректности): на АФФИННЫХ depth+vgrad bilinear-Coons обязан воспроизводить
-// ту же плоскость (Coons ≡ P1), иначе булева сумма / бленд построены неверно.
+// Linear precision (correctness gate): on AFFINE depth+vgrad, bilinear-Coons must reproduce
+// the same plane (Coons ≡ P1), otherwise boolean sum / blend is built incorrectly.
 LL_TEST(coons_linear_precision)
 {
   const GridSpec spec{101, 101, 0.0, 0.0, 10.0, 10.0};
@@ -63,7 +63,7 @@ LL_TEST(coons_linear_precision)
   CHECK(maxErr < 1e-4);
 }
 
-// Интерполяция вершин (originals-exact): в самой вершине грани Coons обязан вернуть её глубину точно.
+// Vertex interpolation (originals-exact): at a face vertex, Coons must return its depth exactly.
 LL_TEST(coons_interpolates_vertices)
 {
   const GridSpec spec{101, 101, 0.0, 0.0, 10.0, 10.0};
@@ -91,8 +91,8 @@ LL_TEST(coons_interpolates_vertices)
   CHECK(maxErr < 1e-9);
 }
 
-// Bracket: внутри грани Coons не выходит за [min,max] угловых глубин дальше малого допуска (Эрмит может
-// чуть звенеть на крутом наклоне, грубого overshoot быть не должно — ЗАМЕР величины).
+// Bracket: inside a face, Coons does not exceed [min,max] corner depths beyond small tolerance
+// (Hermite may ring slightly on steep slope, gross overshoot must not occur — MEASURE magnitude).
 LL_TEST(coons_bracket_sane)
 {
   const GridSpec spec{101, 101, 0.0, 0.0, 10.0, 10.0};
@@ -125,10 +125,10 @@ LL_TEST(coons_bracket_sane)
   }
   std::fprintf(stderr, "  Coons bracket overshoot: checked=%d maxOver=%.4f m\n", checked, maxOver);
   REQUIRE(checked > 0);
-  CHECK(maxOver < 0.5); // не грубый звон (sane); точный кламп — задача интегратора, не спайка
+  CHECK(maxOver < 0.5); // not gross ringing (sane); precise clamp — integrator's task, not spline
 }
 
-// Детерминизм: два независимых прогона по тем же входам байт-в-байт совпадают.
+// Determinism: two independent runs on same inputs match byte-for-byte.
 LL_TEST(coons_deterministic)
 {
   const GridSpec spec{61, 61, 0.0, 0.0, 10.0, 10.0};

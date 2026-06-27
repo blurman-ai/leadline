@@ -55,16 +55,16 @@ std::string p_stage(const DebugScene &sc, const std::string &layer)
   return "";
 }
 
-// Фиксированная последовательность вызовов — общий вход для тестов сбора и детерминизма.
+// Fixed sequence of calls — common input for collection and determinism tests.
 void drawFixture(Probe &p)
 {
-  p.landmark("устье", Vec3{10, 20, 5}, 120.0);
+  p.landmark("outlet", Vec3{10, 20, 5}, 120.0);
   {
     const StageScope s = p.stage("geomorph");
-    p.addPoints({Vec3{1, 2, 3}, Vec3{4, 5, 6}}, Attr{"geomorph/вставленные точки", "#ffd24a", 3, "-12.4"});
+    p.addPoints({Vec3{1, 2, 3}, Vec3{4, 5, 6}}, Attr{"geomorph/inserted points", "#ffd24a", 3, "-12.4"});
     p.addLine(Vec3{0, 0, 0}, Vec3{1, 1, 1}, Attr{"geomorph/TIN wireframe", "#ffffff", 0, ""});
   }
-  p.addArrow(Vec3{0, 0, 0}, Vec3{2, 0, 0}, Attr{"flow/градиент", "#ffffff", 0, ""});
+  p.addArrow(Vec3{0, 0, 0}, Vec3{2, 0, 0}, Attr{"flow/gradient", "#ffffff", 0, ""});
 }
 
 } // namespace
@@ -80,18 +80,18 @@ LL_TEST(probe_scene_collects_attributes_and_layers)
   CHECK(pts.kind == Kind::Points);
   REQUIRE(pts.pts.size() == 2);
   CHECK((pts.pts[0] == Vec3{1, 2, 3}));
-  CHECK(pts.layer == "geomorph/вставленные точки");
+  CHECK(pts.layer == "geomorph/inserted points");
   CHECK(pts.color == "#ffd24a");
   CHECK(pts.size == 3);
   CHECK(pts.label == "-12.4");
-  CHECK(pts.stage == "geomorph"); // штамп из скоупа
+  CHECK(pts.stage == "geomorph"); // stamp from scope
 
   CHECK(sc.prims[1].kind == Kind::Line);
   CHECK(sc.prims[1].stage == "geomorph");
-  CHECK(sc.prims[1].color == "#ffffff"); // дефолт Attr
+  CHECK(sc.prims[1].color == "#ffffff"); // default Attr
 
   REQUIRE(sc.landmarks.size() == 1);
-  CHECK(sc.landmarks[0].name == "устье");
+  CHECK(sc.landmarks[0].name == "outlet");
   CHECK((sc.landmarks[0].at == Vec3{10, 20, 5}));
   CHECK(sc.landmarks[0].radius == 120.0);
 }
@@ -102,18 +102,18 @@ LL_TEST(probe_stage_scope_restores_and_registers)
   drawFixture(p);
   const DebugScene &sc = p.scene();
 
-  // Стрелка нарисована ВНЕ скоупа -> стадия пустая (скоуп восстановился).
+  // Arrow drawn OUTSIDE scope -> stage empty (scope restored).
   CHECK(sc.prims[2].kind == Kind::Arrow);
   CHECK(sc.prims[2].stage.empty());
 
-  // Стадия зарегистрирована один раз, в порядке появления.
+  // Stage registered once, in order of appearance.
   REQUIRE(sc.stages.size() == 1);
   CHECK(sc.stages[0] == "geomorph");
 }
 
 LL_TEST(probe_null_is_noop_smoke)
 {
-  // NullProbe не имеет наблюдаемого состояния: все методы — no-op, прогон не падает.
+  // NullProbe has no observable state: all methods are no-op, run does not fail.
   NullProbe n;
   drawFixture(n);
   CHECK(true);
@@ -139,8 +139,8 @@ LL_TEST(probe_scene_is_deterministic)
 
 LL_TEST(probe_coords_stored_exact)
 {
-  // Probe не округляет: байт-точное хранение мировых координат (оригиналы exact).
-  const double tricky = 0.1 + 0.2; // != 0.3 в double — должен дойти как есть
+  // Probe does not round: byte-exact storage of world coordinates (originals exact).
+  const double tricky = 0.1 + 0.2; // != 0.3 in double — should reach as-is
   const double big = 1234567.890123;
   SceneProbe p;
   p.addPoints({Vec3{tricky, big, -42.5}}, Attr{"t/p", "#ffffff", 0, ""});
@@ -150,8 +150,8 @@ LL_TEST(probe_coords_stored_exact)
   CHECK(v[2] == -42.5);
 }
 
-// ГЛАВНЫЙ инвариант (085): инструментация НЕ влияет на вывод пайплайна. Прогон buildViewerData с
-// NullProbe и со SceneProbe -> сериализованный viewer_data байт-идентичен. И probe реально сработал.
+// MAIN invariant (085): instrumentation does NOT affect pipeline output. Run buildViewerData with
+// NullProbe and with SceneProbe -> serialized viewer_data byte-identical. And probe actually worked.
 LL_TEST(probe_does_not_perturb_viewer_output)
 {
   const TruthField truth = sampleSeabed(SeabedParams{}, GridSpec{81, 81, 0.0, 0.0, 10.0, 10.0});
@@ -163,12 +163,12 @@ LL_TEST(probe_does_not_perturb_viewer_output)
   const ViewerData b = buildViewerData(mesh, truth, {4, 2}, sp);
   writeViewerJs(a, "probe_null.tmp");
   writeViewerJs(b, "probe_scene.tmp");
-  CHECK(slurp("probe_null.tmp") == slurp("probe_scene.tmp")); // байт-идентичны
-  CHECK(!sp.scene().prims.empty());                           // probe не пустой
+  CHECK(slurp("probe_null.tmp") == slurp("probe_scene.tmp")); // byte-identical
+  CHECK(!sp.scene().prims.empty());                           // probe not empty
 }
 
-// БАЗА (buildViewerData без фазы апскейла): только наив + контуры + дем. Геоморфа/тальвега/соундингов/
-// ориентиров НЕТ — фазу не звали, её и нет.
+// BASE (buildViewerData without upscale phase): only naive + contours + dem. No geomorph/thalweg/soundings/
+// landmarks — phase not called, none present.
 LL_TEST(probe_base_scene_naive_contours_dem)
 {
   const TruthField truth = sampleSeabed(SeabedParams{}, GridSpec{81, 81, 0.0, 0.0, 10.0, 10.0});
@@ -178,32 +178,32 @@ LL_TEST(probe_base_scene_naive_contours_dem)
   CHECK(!d.surface.empty());
   const DebugScene &sc = sp.scene();
 
-  CHECK(hasLayer(sc, "карта/контуры", Kind::Line)); // контуры (источник, стадия ingest)
-  CHECK(p_stage(sc, "карта/контуры") == "ingest");
-  CHECK(hasLayer(sc, "карта/соундинги", Kind::Points)); // соундинги — в базе (ingest, до геоморфа)
-  // наив — поверхность; дем — регулярная сетка (Grid), компактнее триангуляции
+  CHECK(hasLayer(sc, "map/contours", Kind::Line)); // contours (source, ingest stage)
+  CHECK(p_stage(sc, "map/contours") == "ingest");
+  CHECK(hasLayer(sc, "map/soundings", Kind::Points)); // soundings — in base (ingest, before geomorph)
+  // naive — surface; dem — regular grid (Grid), more compact than triangulation
   bool naive = false;
   for (const Surface &s : sc.surfaces)
   {
-    naive = naive || s.name == "поверхность/наив";
+    naive = naive || s.name == "surface/naive";
   }
   CHECK(naive);
   bool dem = false;
   for (const Grid &g : sc.grids)
   {
-    dem = dem || g.name == "дем/реальное дно";
+    dem = dem || g.name == "dem/true bottom";
   }
   CHECK(dem);
-  CHECK(sc.landmarks.empty());                   // фазы апскейла нет -> ориентиров нет
-  CHECK(!hasLayer(sc, "TIN/рёбра", Kind::Line)); // рёбра — в фазе апскейла
+  CHECK(sc.landmarks.empty());                   // no upscale phase -> no landmarks
+  CHECK(!hasLayer(sc, "TIN/edges", Kind::Line)); // edges — in upscale phase
 
-  // Синт-соундинги в экстремумах: ямы (локальный максимум глубины) и банки (минимум) присутствуют,
-  // и каждая яма строго глубже каждой банки в своём окружении — здесь проверяем, что слои не пустые.
-  CHECK(hasLayer(sc, "карта/соундинги-ямы", Kind::Points));
-  CHECK(hasLayer(sc, "карта/соундинги-банки", Kind::Points));
+  // Synth soundings in extrema: pits (local depth maximum) and banks (minimum) present,
+  // and each pit strictly deeper than each bank in its vicinity — check layers non-empty.
+  CHECK(hasLayer(sc, "map/soundings-pits", Kind::Points));
+  CHECK(hasLayer(sc, "map/soundings-banks", Kind::Points));
 }
 
-// ФАЗА АПСКЕЙЛА (emitUpscaleScene): добавляет геоморф/тальвег поверхности + соундинги/рёбра + ориентиры.
+// UPSCALE PHASE (emitUpscaleScene): adds geomorph/thalweg surfaces + soundings/edges + landmarks.
 LL_TEST(probe_upscale_scene_adds_geomorph)
 {
   const TruthField truth = sampleSeabed(SeabedParams{}, GridSpec{81, 81, 0.0, 0.0, 10.0, 10.0});
@@ -215,24 +215,24 @@ LL_TEST(probe_upscale_scene_adds_geomorph)
   bool geo = false, thal = false;
   for (const Surface &s : sc.surfaces)
   {
-    geo = geo || s.name == "поверхность/геоморф";
-    thal = thal || s.name == "поверхность/тальвег";
+    geo = geo || s.name == "surface/geomorph";
+    thal = thal || s.name == "surface/thalweg";
   }
   CHECK(geo);
   CHECK(thal);
-  CHECK(hasLayer(sc, "TIN/рёбра", Kind::Line)); // рёбра CDT — в фазе апскейла
+  CHECK(hasLayer(sc, "TIN/edges", Kind::Line)); // CDT edges — in upscale phase
   REQUIRE(!sc.landmarks.empty());
   bool deepest = false, thalweg = false;
   for (const Landmark &l : sc.landmarks)
   {
-    deepest = deepest || l.name == "самое глубокое";
-    thalweg = thalweg || l.name.rfind("тальвег", 0) == 0;
+    deepest = deepest || l.name == "deepest";
+    thalweg = thalweg || l.name.rfind("thalweg", 0) == 0;
   }
   CHECK(deepest);
   CHECK(thalweg);
 }
 
-// Экспорт probe_scene.js детерминирован и содержит контрактные ключи + авто-слой геоморфа.
+// Export probe_scene.js deterministic and contains contract keys + auto-layer geomorph.
 LL_TEST(probe_json_export_deterministic)
 {
   const TruthField truth = sampleSeabed(SeabedParams{}, GridSpec{81, 81, 0.0, 0.0, 10.0, 10.0});
@@ -244,10 +244,10 @@ LL_TEST(probe_json_export_deterministic)
   writeProbeJs(sp.scene(), "probe_scene_a.tmp");
   const std::string a = slurp("probe_scene_a.tmp");
   writeProbeJs(sp.scene(), "probe_scene_b.tmp");
-  CHECK(a == slurp("probe_scene_b.tmp")); // ре-экспорт байт-идентичен
+  CHECK(a == slurp("probe_scene_b.tmp")); // re-export byte-identical
 
   for (const char *key : {"LEADLINE_PROBE", "\"bbox\"", "\"stages\"", "\"landmarks\"", "\"layers\"", "\"surfaces\"",
-                          "\"z\"", "поверхность/наив", "карта/контуры", "\"kind\":\"points\"", "\"kind\":\"line\""})
+                          "\"z\"", "surface/naive", "map/contours", "\"kind\":\"points\"", "\"kind\":\"line\""})
   {
     CHECK(a.find(key) != std::string::npos);
   }

@@ -1,12 +1,11 @@
-// Мера ПРАВИЛЬНОСТИ DDT (084) на СИНТЕТИКЕ — два взгляда, т.к. одной точности мало:
-//  (1) RMSE против плотной truth — попадание в глубину. НО часто недоступно (на реальной карте
-//      плотного DTM нет) и не главное.
-//  (2) МОРФОЛОГИЧЕСКАЯ АДЕКВАТНОСТЬ — насколько диагонали идут ВДОЛЬ НАСТОЯЩЕГО рельефа (истинный
-//      градиент дна → «вдоль изобаты»), по регионам. Это «адекватность рельефу, который держит в
-//      голове картограф»: русло течёт, склон гладкий — БЕЗ плотной истины проверяемо структурой.
-// DDT меняет диагонали → меняет обе меры. Свип факторов (minGain, alignWeight) — «что на что влияет».
-// Метрики на ИСТИННОМ градиенте (truth-side), независимы от структур-тензора, что оптимизирует DDT.
-// ТОЛЬКО логика. Тут будут расти факторы пайплайна.
+// Measure DDT CORRECTNESS (084) on SYNTHETIC — two views, since accuracy alone is insufficient:
+//  (1) RMSE vs dense truth — depth accuracy. BUT often unavailable (real chart lacks dense DTM) and not primary.
+//  (2) MORPHOLOGIC ADEQUACY — how much diagonals go ALONG TRUE terrain (true seabed
+//      gradient → "along isobath"), by regions. This is "adequacy to terrain the cartographer has in mind":
+//      channel flows, slope smooth — WITHOUT dense truth checkable by structure.
+// DDT changes diagonals → changes both measures. Sweep factors (minGain, alignWeight) — "what affects what".
+// Metrics on TRUE gradient (truth-side), independent of structure-tensor that DDT optimizes.
+// LOGIC only. Pipeline factors will grow here.
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -29,14 +28,14 @@ using namespace leadline;
 namespace
 {
 
-constexpr double kAnalyticScale = 1000.0; // units/meter Quantizer'а buildStage4Mesh
+constexpr double kAnalyticScale = 1000.0; // units/meter Quantizer of buildStage4Mesh
 
 struct Quad4
 {
-  double v[4]; // по регионам: channel, bank, slope, wall
+  double v[4]; // by region: channel, bank, slope, wall
 };
 
-// RMSE наив(P1) против truth по регионам — пересобирает dcel/af под текущий TIN.
+// RMSE naive(P1) vs truth by regions — rebuilds dcel/af for current TIN.
 Quad4 rmseNaive(const TinField &tin, const TruthField &truth, const Quantizer &q, const SeabedParams &sp)
 {
   const Dcel dcel = buildDcel(tin.ct);
@@ -50,8 +49,8 @@ Quad4 rmseNaive(const TinField &tin, const TruthField &truth, const Quantizer &q
   return r;
 }
 
-// Истинный градиент дна в мировой точке (центр. разности по плотной truth) → magnitude и
-// «вдоль-изобаты» ось в double-angle (perp градиента). mag=0 на плоском (направление неопределимо).
+// True seabed gradient at world point (central diff over dense truth) → magnitude and
+// "along-isobath" axis in double-angle (perp of gradient). mag=0 on flat (direction undefined).
 void trueAxis(const TruthField &t, double wx, double wy, double &c2, double &s2, double &mag)
 {
   const double sxw = t.worldX(1) - t.worldX(0), syw = t.worldY(1) - t.worldY(0);
@@ -68,14 +67,14 @@ void trueAxis(const TruthField &t, double wx, double wy, double &c2, double &s2,
     s2 = 0.0;
     return;
   }
-  // ось вдоль-изобаты = perp градиента; double-angle perp = −(cos2θ_grad), −(sin2θ_grad)
+  // axis along-isobath = perp of gradient; double-angle perp = −(cos2θ_grad), −(sin2θ_grad)
   const double c2g = (gx * gx - gy * gy) / (mag * mag), s2g = 2.0 * gx * gy / (mag * mag);
   c2 = -c2g;
   s2 = -s2g;
 }
 
-// |grad|-взвешенное среднее выравнивания диагоналей с ИСТИННОЙ осью вдоль-изобаты, по регионам.
-// 1 = диагональ вдоль рельефа, 0 = поперёк. Вес = крутизна (на плоском направление неважно).
+// |grad|-weighted average alignment of diagonals with TRUE along-isobath axis, by regions.
+// 1 = diagonal along terrain, 0 = across. Weight = steepness (on flat direction doesn't matter).
 Quad4 adequacy(const TinField &tin, const TruthField &truth, const Quantizer &q, const SeabedParams &sp)
 {
   const Dcel dcel = buildDcel(tin.ct);
@@ -117,7 +116,7 @@ Quad4 adequacy(const TinField &tin, const TruthField &truth, const Quantizer &q,
   return out;
 }
 
-// align диагонали (a,b) с истинной осью вдоль-изобаты в её середине; mag = |grad| (вес/важность).
+// alignment of diagonal (a,b) with true along-isobath axis at its midpoint; mag = |grad| (weight/importance).
 double alignEdge(const TinField &tin, const TruthField &truth, const Quantizer &q, int a, int b, double &mag)
 {
   const std::vector<Point> &V = tin.ct.mesh.vertices;
@@ -143,11 +142,11 @@ int apexLocal(const Dcel &d, int he)
   return d.halfEdges[static_cast<std::size_t>(n2)].origin;
 }
 
-// ОХОТА ЗА РЕГРЕССИЯМИ (принцип «ноль видимых неадекватностей»): по каждому флипу сравнить
-// адекватность СТАРОЙ диагонали (a,b) и НОВОЙ (apex,apex2) против ИСТИННОГО рельефа. Ищем места, где
-// DDT сделал ХУЖЕ (align упал) — это кандидаты на видимый артефакт. Печатает счёт регрессий и худшее
-// место (мир. координаты — пойти посмотреть глазом). worstAcross = самая «поперёк рельефа» НОВАЯ
-// диагональ в крутой зоне (max (1−align)·|grad|).
+// HUNTING REGRESSIONS (principle "zero visible inadequacies"): for each flip compare
+// adequacy of OLD diagonal (a,b) and NEW (apex,apex2) vs TRUE terrain. Find places where
+// DDT made WORSE (align fell) — candidates for visible artifact. Print regression count and worst
+// location (world coords — go look with eyes). worstAcross = most "across terrain" NEW
+// diagonal in steep zone (max (1−align)·|grad|).
 void worstCase(const char *lbl, const TinField &before, const TinField &after, const TruthField &truth,
                const Quantizer &q)
 {
@@ -173,7 +172,7 @@ void worstCase(const char *lbl, const TinField &before, const TinField &after, c
     const int a = e.origin, b = halfEdgeDest(d, he);
     if (afterE.count({std::min(a, b), std::max(a, b)}))
     {
-      continue; // ребро уцелело — не флипалось
+      continue; // edge survived — not flipped
     }
     const int c = apexLocal(d, he), s = apexLocal(d, e.twin);
     double magOld = 0.0, magNew = 0.0;
@@ -184,7 +183,7 @@ void worstCase(const char *lbl, const TinField &before, const TinField &after, c
       continue;
     }
     ++flips;
-    const double drop = (aOld - aNew) * magNew; // упала ли адекватность (взвеш. крутизной)
+    const double drop = (aOld - aNew) * magNew; // did adequacy fall (weighted by steepness)
     if (aNew < aOld)
     {
       ++regress;
@@ -203,8 +202,8 @@ void worstCase(const char *lbl, const TinField &before, const TinField &after, c
       ay_ = q.toWorldY((V[static_cast<std::size_t>(c)].y + V[static_cast<std::size_t>(s)].y) / 2);
     }
   }
-  std::printf("  [%s] флипов=%d  РЕГРЕССИЙ(адекватность упала)=%d  худшая@(%.0f,%.0f) drop·|g|=%.4f | "
-              "самая-поперёк новая@(%.0f,%.0f) (1−a)·|g|=%.4f\n",
+  std::printf("  [%s] flips=%d  REGRESSIONS(adequacy fell)=%d  worst@(%.0f,%.0f) drop·|g|=%.4f | "
+              "most-across new@(%.0f,%.0f) (1−a)·|g|=%.4f\n",
               lbl, flips, regress, dx_, dy_, worstDrop, ax_, ay_, worstAcross);
 }
 
@@ -221,9 +220,9 @@ int main()
 
   std::printf("BASELINE  naive RMSE(m): channel=%.4f bank=%.4f slope=%.4f wall=%.4f\n", br.v[0], br.v[1], br.v[2],
               br.v[3]);
-  std::printf("  морфо-адекватность[0..1]: channel=%.3f bank=%.3f slope=%.3f (1=вдоль рельефа)\n\n", ba.v[0], ba.v[1],
+  std::printf("  morpho-adequacy[0..1]: channel=%.3f bank=%.3f slope=%.3f (1=along terrain)\n\n", ba.v[0], ba.v[1],
               ba.v[2]);
-  std::printf("Δ RMSE (− = точнее) | Δ адекватность (+ = вдоль рельефа), по {channel,bank,slope}:\n");
+  std::printf("Δ RMSE (− = more accurate) | Δ adequacy (+ = along terrain), by {channel,bank,slope}:\n");
   std::printf("%-18s | %22s | %22s | flips\n", "config", "Δ RMSE c/b/s", "Δ adeq c/b/s");
 
   struct Cfg
@@ -242,7 +241,7 @@ int main()
                 ar.v[2] - br.v[2], aa.v[0] - ba.v[0], aa.v[1] - ba.v[1], aa.v[2] - ba.v[2], r.flips);
   }
 
-  std::printf("\nОХОТА ЗА РЕГРЕССИЯМИ (принцип «ноль видимых неадекватностей» — не средние, а худшее место):\n");
+  std::printf("\nHUNTING REGRESSIONS (principle \"zero visible inadequacies\" — not averages, worst place):\n");
   for (const Cfg &c : {Cfg{0.01, 0.0}, Cfg{0.0, 0.0}, Cfg{0.01, 0.05}, Cfg{0.0, 0.1}})
   {
     char lbl[32];

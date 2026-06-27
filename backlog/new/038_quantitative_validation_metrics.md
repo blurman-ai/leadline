@@ -1,39 +1,39 @@
-# 038 — Количественная валидация vs held-out правда: метрики per-region и headline error-reduction
+# 038 — Quantitative validation vs held-out truth: per-region metrics and headline error-reduction
 
-- Стадия: 6
-- Модуль: VALIDATE
-- Сложность: medium
-- Зависит от: 033 (слой геоморфологии Стадии 4) + Стадия 3 (наивная база, 020–022)
-- Блокирует: 039
+- Stage: 6
+- Module: VALIDATE
+- Complexity: medium
+- Depends on: 033 (Stage-4 geomorphology layer) + Stage 3 (naive base, 020–022)
+- Blocks: 039
 
-## Цель
-Превратить «на глаз лучше» в число. Считаем по held-out батиметрии-правде RMSE / mean-abs / max ошибку синтетической поверхности per-region (канал / банка / склон / стена/плоское дно), и главную цифру проекта — error-reduction слоя геоморфологии (Стадия 4) над наивной интерполяцией (Стадия 3). Без этой цифры нельзя утверждать, что слой геоморфологии «отрабатывает свой хлеб» (BRIEF §7, «Naive-vs-geomorph delta»).
+## Goal
+Turn "looks better by eye" into number. Compute via held-out bathymetry-truth RMSE / mean-abs / max error of synthetic surface per-region (channel / bank / slope / wall/flat), and project's headline number — error-reduction of geomorphology layer (Stage 4) over naive interpolation (Stage 3). Without this number can't claim geomorphology layer "earns its keep" (BRIEF §7, "Naive-vs-geomorph delta").
 
-## Что сделать
-- Модуль `src/validate/validate.{h,cpp}` — одна ответственность: сравнение TIN-поверхности с held-out DTM-правдой и агрегация метрик. Логика на C++; растр правды читается ТОЛЬКО как контрольная истина, НЕ как вход пайплайна (BRIEF §1, §4).
-- Сэмплинг правды: для каждой ячейки/узла held-out DTM (x, y, z_true) находим грань TIN (point-location по DCEL) и берём `z_synth` через уже существующую интерполяцию на грани (модуль `interpolate`, барицентрика/Coons из Стадии 3). Не пересоздавать интерполяцию — переиспользовать. Точки вне выпуклой области TIN и точки на вырожденных стеночных гранях (zero-plan-area) — отдельная ветка: исключать из per-cell метрик, считать отдельно (для стены метрика — по вертикали вдоль break-line, а не plane-triangle).
-- Структуры (passive carriers): `struct ErrorStats { double rmse; double meanAbs; double maxAbs; std::size_t n; };` и `struct RegionReport { std::string region; ErrorStats naive; ErrorStats geomorph; double reductionPct; };`. Региональная маска (channel/bank/slope/flat/wall) приходит готовой из фикстуры/тегов сетки — `validate` её не вычисляет (это не его ответственность).
-- API: `[[nodiscard]] ErrorStats computeStats(span<const double> synth, span<const double> truth)` (по уже сматченным парам) и `[[nodiscard]] std::vector<RegionReport> compareByRegion(const TruthSamples&, const SurfaceNaive&, const SurfaceGeomorph&, const RegionMask&)`. `reductionPct = (naive.rmse − geomorph.rmse) / naive.rmse * 100`.
-- Экспорт таблицы метрик: `validate` пишет детерминированный CSV/JSON (`gates/stage6_metrics.csv`) — фиксированный порядок регионов и колонок, фиксированное форматирование чисел (например `%.4f`), без wall-clock и без зависимости от порядка обхода хеш-контейнеров. Это вход для плоттера.
-- Плоттер `tools/plot_metrics.py` (Python — ТОЛЬКО рендер, без геометрии и без вычисления ошибок): читает CSV и рисует таблицу/бар-чарт «naive vs geomorph RMSE per region» + подсвеченную headline-цифру. Никаких расчётов в Python.
-- Если интервал/привязка ячеек правды или способ матчинга к граням не определён точнее в Стадии 4 — отметить под-разбивку: (038a) per-region маска+матчинг, (038b) агрегация+экспорт, (038c) плоттер. Один коммит — одна ответственность, лимиты на коммит малые.
+## What to do
+- Module `src/validate/validate.{h,cpp}` — sole responsibility: compare TIN-surface with held-out DTM-truth and aggregate metrics. Logic in C++; truth raster read ONLY as control truth, NOT as pipeline input (BRIEF §1, §4).
+- Truth sampling: for each cell/node of held-out DTM (x, y, z_true) find TIN face (point-location via DCEL) and take `z_synth` via existing interpolation on face (module `interpolate`, barycentric/Coons from Stage 3). Don't recreate interpolation — reuse. Points outside TIN convex hull and points on degenerate wall-faces (zero-plan-area) — separate branch: exclude from per-cell metrics, count separately (for wall, metric — vertical along break-line, not plane-triangle).
+- Structures (passive carriers): `struct ErrorStats { double rmse; double meanAbs; double maxAbs; std::size_t n; };` and `struct RegionReport { std::string region; ErrorStats naive; ErrorStats geomorph; double reductionPct; };`. Regional mask (channel/bank/slope/flat/wall) comes ready from fixture/grid tags — `validate` doesn't compute it (not its responsibility).
+- API: `[[nodiscard]] ErrorStats computeStats(span<const double> synth, span<const double> truth)` (on already-matched pairs) and `[[nodiscard]] std::vector<RegionReport> compareByRegion(const TruthSamples&, const SurfaceNaive&, const SurfaceGeomorph&, const RegionMask&)`. `reductionPct = (naive.rmse − geomorph.rmse) / naive.rmse * 100`.
+- Export metrics table: `validate` writes deterministic CSV/JSON (`gates/stage6_metrics.csv`) — fixed region and column order, fixed number formatting (e.g., `%.4f`), no wall-clock and no hash-order dependency. This is input for plotter.
+- Plotter `tools/plot_metrics.py` (Python — ONLY rendering, no geometry and no error computation): reads CSV and draws table/bar-chart "naive vs geomorph RMSE per region" + highlighted headline-number. No computation in Python.
+- If truth-cell interval/anchoring or face-matching method not precisely defined in Stage 4 — mark sub-split: (038a) per-region mask+matching, (038b) aggregation+export, (038c) plotter. One commit — one responsibility, commit limits small.
 
 ## Acceptance (DoD)
-- **Вклад в гейт Стадии 6:** таблица метрик (RMSE/mean-abs/max per-region для naive и geomorph) + бар-чарт с явно подсвеченной headline error-reduction. На картинке видно, что geomorph-RMSE ниже naive-RMSE в канале/склоне (где слой и должен помогать), и видна итоговая %-цифра. Это и есть заглавная цифра статьи.
-- **Инвариант-тест** (`tests/validate_test.cpp`, харнесс `LL_TEST`):
-  1. *Корректность метрики на known-input:* на синтетической паре массивов с заранее посчитанными RMSE/mean-abs/max — `computeStats` даёт точные ожидаемые значения (а не «код отработал»).
-  2. *Детерминизм:* два прогона на одной фикстуре → байт-идентичный экспортируемый CSV (один вход → байт-идентичный выход, BRIEF/CLAUDE.md).
-  3. *Consistency-sanity:* в узлах, совпадающих с оригинальными соундингами/вершинами контуров, ошибка строго 0 (поверхность воспроизводит оригиналы — пересечение с hard-инвариантом §7).
-  4. *Направление выгоды:* на фикстуре с заведомо «террасной» наивной и более гладкой geomorph-поверхностью `reductionPct > 0` в канале/склоне (тест на знак, не на конкретное число).
-- (Правило проекта: стадия не существует без гейт-картинки И инвариант-теста.)
+- **Contribution to Stage-6 gate:** metrics table (RMSE/mean-abs/max per-region for naive and geomorph) + bar-chart with clearly highlighted headline error-reduction. Picture shows geomorph-RMSE lower than naive-RMSE in channel/slope (where layer should help), and final %-number visible. This is the article's headline number.
+- **Invariant-test** (`tests/validate_test.cpp`, harness `LL_TEST`):
+  1. *Metric correctness on known-input:* on synthetic array pair with pre-computed RMSE/mean-abs/max — `computeStats` gives exact expected values (not just "code ran").
+  2. *Determinism:* two runs on same fixture → byte-identical exported CSV (one input → byte-identical output, BRIEF/CLAUDE.md).
+  3. *Consistency-sanity:* at nodes matching original soundings/contour vertices, error strictly 0 (surface reproduces originals — intersection with hard-invariant §7).
+  4. *Direction of benefit:* on fixture with known "terraced" naive and smoother geomorph-surface `reductionPct > 0` in channel/slope (sign test, not specific number).
+- (Project rule: stage doesn't exist without gate-picture AND invariant-test.)
 
-## Публичные источники
-- **BRIEF.md §7** «How to verify» — определения метрик (RMSE / mean-abs / max, overall и per region: channel/bank/slope/flat) и «Naive-vs-geomorph delta» как заглавная цифра. Авторитативная постановка задачи валидации для проекта.
-- **Held-out правда (данные):** `docs/GEOMORPHOLOGY_METHODS.md` §11.1 — EMODnet DTM 2024 (~1/16 угл.мин; лицензия per-dataset, проверять metadata; emodnet.ec.europa.eu/en/bathymetry), GEBCO_2024 (public domain; DOI:10.5285/1c44ce99-0a0d-5f4f-e063-7086abc0ea0f), NOAA BlueTopo (per-node vertical uncertainty в RAT — естественный публичный источник для confidence; nauticalcharts.noaa.gov/data/bluetopo.html). Все помечены `verified`.
-- RMSE / mean-absolute-error / max-error — стандартные общепринятые статистики; отдельная цитата не требуется (общеинженерное знание, не proprietary-метод). Если для статьи понадобится каноническая ссылка на различие RMSE vs MAE (например Willmott & Matsuura 2005) — `needs-citation` (в досье на этот счёт проверенной записи нет, не выдумывать).
+## Public sources
+- **BRIEF.md §7** "How to verify" — metric definitions (RMSE / mean-abs / max, overall and per-region: channel/bank/slope/flat) and "Naive-vs-geomorph delta" as headline number. Authoritative task statement for project validation.
+- **Held-out truth (data):** `docs/GEOMORPHOLOGY_METHODS.md` §11.1 — EMODnet DTM 2024 (~1/16 deg; license per-dataset, check metadata; emodnet.ec.europa.eu/en/bathymetry), GEBCO_2024 (public domain; DOI:10.5285/1c44ce99-0a0d-5f4f-e063-7086abc0ea0f), NOAA BlueTopo (per-node vertical uncertainty in RAT — natural public source for confidence; nauticalcharts.noaa.gov/data/bluetopo.html). All marked `verified`.
+- RMSE / mean-absolute-error / max-error — standard accepted statistics; separate citation not needed (general engineering knowledge, not proprietary-method). If article needs canonical reference on RMSE vs MAE distinction (e.g., Willmott & Matsuura 2005) — `needs-citation` (no verified record in docs, don't make up).
 
-## Заметки clean-room
-- Метод публичный и общеинженерный: сравнение реконструкции с held-out ground truth и агрегатные статистики ошибки — стандартная инженерная практика.
-- TIN-only соблюдён: растр правды используется ИСКЛЮЧИТЕЛЬНО как held-out контроль (BRIEF §1/§4), не как вход и не как первичная структура пайплайна. `validate` НЕ строит и НЕ ресэмплит сетку для пайплайна.
-- Новые вершины не вводятся вовсе: валидация только читает существующую TIN-поверхность через уже имеющуюся интерполяцию на гранях; оригинальные узлы неприкосновенны (consistency-тест это и проверяет — ошибка 0 в оригиналах).
-- Точные предикаты: point-location правдинных сэмплов по граням TIN использует существующий exact orient2d (модуль `predicates`/`dcel`), без float-предикатов и без epsilon-тюнинга.
+## Clean-room notes
+- Method public and general engineering: comparing reconstruction with held-out ground truth and aggregate error statistics — standard engineering practice.
+- TIN-only held: truth raster used EXCLUSIVELY as held-out control (BRIEF §1/§4), not as input and not as pipeline primary structure. `validate` does NOT build and does NOT resample grid for pipeline.
+- No new vertices introduced at all: validation only reads existing TIN-surface via already-existing interpolation on faces; original nodes untouched (consistency-test checks this — error 0 in originals).
+- Exact predicates: point-location of truth-samples by TIN faces uses existing exact orient2d (module `predicates`/`dcel`), no float-predicates and no epsilon-tuning.

@@ -21,9 +21,9 @@ using namespace leadline;
 namespace
 {
 
-// Минимальная сцена «один плоский треугольник + не-плоский сосед через свободное ребро».
-// Четыре вершины: A,B,C на уровне 10 (плоская грань A,B,C), D на уровне 20. Делоне делит ромб
-// диагональю A-B на (A,B,C)=плоская и (A,B,D)=не-плоская. Ware-flip A-B→C-D убирает плоскую.
+// Minimal scene: "one flat triangle + non-flat neighbor across free edge".
+// Four vertices: A,B,C at depth 10 (flat face A,B,C), D at depth 20. Delaunay splits rhombus
+// by diagonal A-B into (A,B,C)=flat and (A,B,D)=non-flat. Ware-flip A-B→C-D removes flat.
 struct OneFlatScene
 {
   TinField tin;
@@ -37,8 +37,8 @@ OneFlatScene makeOneFlat()
   return OneFlatScene{buildTinField(ct, depth)};
 }
 
-// Сцена «плоский карман»: плоская грань, ВСЕ соседи которой тоже плоские/через границу — flip
-// невозможен (нет смены уровня). Большой плоский квадрат из 4 вершин одного уровня.
+// Scene: "flat pocket" — flat face where ALL neighbors are also flat/boundary — flip
+// impossible (no depth change). Large flat square of 4 vertices at same level.
 TinField makeFlatPocket()
 {
   std::vector<Point> pts = {{0, 0}, {2000, 0}, {2000, 2000}, {0, 2000}};
@@ -47,7 +47,7 @@ TinField makeFlatPocket()
   return buildTinField(ct, depth);
 }
 
-// Аналитическая сцена (как gate / probe): реальный пайплайн из аналитического дна.
+// Analytic scene (like gate / probe): real pipeline from analytic seabed.
 TinField makeAnalytic()
 {
   const GridSpec spec{201, 201, 0.0, 0.0, 5.0, 5.0};
@@ -82,20 +82,20 @@ bool sameMesh(const Triangulation &a, const Triangulation &b)
 
 } // namespace
 
-// Detection: ровно одна плоская грань в сцене с одной плоской гранью; и она исправляется.
+// Detection: exactly one flat face in scene with one flat face; and it is corrected.
 LL_TEST(flat_detect_and_correct_one)
 {
   const OneFlatScene sc = makeOneFlat();
-  REQUIRE(flatFaceCount(sc.tin) == 1); // ровно (A,B,C)
+  REQUIRE(flatFaceCount(sc.tin) == 1); // exactly (A,B,C)
 
   const FlatCorrectResult r = correctFlatFaces(sc.tin);
   CHECK(r.flatBefore == 1);
   CHECK(r.flips == 1);
-  CHECK(r.flatAfter == 0); // террасы не осталось
+  CHECK(r.flatAfter == 0); // no terraces remain
 }
 
-// Скептик (ручной случай): после flip ОБЕ новые грани содержат уровень 20 (вершину D) — ни одна
-// не плоская; все грани CCW (точный orient2d > 0). Перепад глубин > 0 на каждой грани.
+// Skeptic (manual case): after flip BOTH new faces contain depth 20 (vertex D) — none
+// are flat; all faces CCW (exact orient2d > 0). Depth change > 0 on each face.
 LL_TEST(flat_correct_new_faces_nondegenerate)
 {
   const OneFlatScene sc = makeOneFlat();
@@ -105,28 +105,28 @@ LL_TEST(flat_correct_new_faces_nondegenerate)
   {
     const Triangle &t = r.tin.ct.mesh.triangles[static_cast<std::size_t>(f)];
     CHECK(orient2d(v[static_cast<std::size_t>(t.a)], v[static_cast<std::size_t>(t.b)],
-                   v[static_cast<std::size_t>(t.c)]) > 0); // невырожденная, CCW
-    CHECK(!isFlatFace(r.tin, f));                          // смена уровня
+                   v[static_cast<std::size_t>(t.c)]) > 0); // non-degenerate, CCW
+    CHECK(!isFlatFace(r.tin, f));                          // depth change
   }
 }
 
-// Скептик: closed pocket — flip не помогает, грань остаётся, метод НЕ выдумывает результата.
+// Skeptic: closed pocket — flip doesn't help, face remains, method does NOT fabricate result.
 LL_TEST(flat_pocket_left_alone)
 {
   const TinField tin = makeFlatPocket();
   const int before = flatFaceCount(tin);
-  REQUIRE(before == 2); // два плоских треугольника квадрата
+  REQUIRE(before == 2); // two flat triangles of square
   const FlatCorrectResult r = correctFlatFaces(tin);
   CHECK(r.flips == 0);
-  CHECK(r.flatAfter == before); // честный остаток (нет смены уровня — §040)
+  CHECK(r.flatAfter == before); // honest remainder (no depth change — §040)
 }
 
-// Legality: constrained-рёбра (контуры/стены) не флипаются; набор constrained-рёбер не изменён.
+// Legality: constrained edges (contours/walls) are not flipped; set of constrained edges unchanged.
 LL_TEST(flat_constrained_edges_immutable)
 {
   const TinField tin = makeAnalytic();
   const FlatCorrectResult r = correctFlatFaces(tin);
-  // Список constrained-сегментов CDT не трогается коррекцией (мы меняем только triangles).
+  // List of constrained segments of CDT is not touched by correction (we only change triangles).
   REQUIRE(r.tin.ct.constrained.size() == tin.ct.constrained.size());
   for (std::size_t i = 0; i < tin.ct.constrained.size(); ++i)
   {
@@ -136,9 +136,9 @@ LL_TEST(flat_constrained_edges_immutable)
   }
 }
 
-// Скептик: ни один constrained/wall edge не исчез из TIN как РЕБРО грани (immutable топологически).
-// Собираем множество constrained-рёбер и проверяем, что каждое присутствует среди рёбер граней
-// до и после — flip их не порвал.
+// Skeptic: no constrained/wall edge disappeared from TIN as EDGE of face (immutable topologically).
+// Collect set of constrained edges and verify each is present among face edges
+// before and after — flip did not break them.
 LL_TEST(flat_constrained_edges_still_present)
 {
   const TinField tin = makeAnalytic();
@@ -174,10 +174,10 @@ LL_TEST(flat_constrained_edges_still_present)
     }
     missing += found ? 0 : 1;
   }
-  CHECK(missing == 0); // каждое constrained-ребро всё ещё ребро некоторой грани
+  CHECK(missing == 0); // each constrained edge is still an edge of some face
 }
 
-// Originals immutable: вершины (xy) и depth не изменились — нулевое отклонение.
+// Originals immutable: vertices (xy) and depth unchanged — zero deviation.
 LL_TEST(flat_originals_zero_deviation)
 {
   const TinField tin = makeAnalytic();
@@ -191,11 +191,11 @@ LL_TEST(flat_originals_zero_deviation)
   REQUIRE(r.tin.depth.size() == tin.depth.size());
   for (std::size_t i = 0; i < tin.depth.size(); ++i)
   {
-    CHECK(r.tin.depth[i] == tin.depth[i]); // depth по индексам неизменен
+    CHECK(r.tin.depth[i] == tin.depth[i]); // depth by index unchanged
   }
 }
 
-// Коррекция реально уменьшает число плоских граней на аналитике (эффект виден).
+// Correction actually reduces number of flat faces on analytic (effect visible).
 LL_TEST(flat_reduces_on_analytic)
 {
   const TinField tin = makeAnalytic();
@@ -204,7 +204,7 @@ LL_TEST(flat_reduces_on_analytic)
   CHECK(r.flatAfter < r.flatBefore);
 }
 
-// Детерминизм: два прогона → байт-идентичный TIN.
+// Determinism: two runs → byte-identical TIN.
 LL_TEST(flat_deterministic)
 {
   const TinField tin = makeAnalytic();

@@ -17,7 +17,7 @@ Point Quantizer::toGrid(double worldX, double worldY) const
 {
   const auto gx = static_cast<std::int64_t>(std::llround((worldX - originX_) * scale_));
   const auto gy = static_cast<std::int64_t>(std::llround((worldY - originY_) * scale_));
-  // Точные предикаты гарантированы только внутри рабочего диапазона (см. grid.h).
+  // Exact predicates guaranteed only within working range (see grid.h).
   assert(gx >= -kGridMax && gx <= kGridMax);
   assert(gy >= -kGridMax && gy <= kGridMax);
   return Point{gx, gy};

@@ -1,10 +1,10 @@
-// Гейт 061 region-lift: СВЯЗНЫЙ купол банки над областью замкнутой изобаты vs точечный per-грань бугор.
-// На аналитическом дне замкнутых банок-петель нет (JOURNEY 23/30), поэтому гейт строит ЯВНУЮ замкнутую
-// петлю (многоугольник-кольцо) и сэмплит две поверхности на сетке:
-//   zpoint — точечный подъём: пик только в малой окрестности центра (имитация per-грань bankDomeAt);
-//   zregion — region-купол regionDomeAt: связно поднят ВЕСЬ регион внутри петли, гладко к 0 на контуре.
-// Пишет "# x y zpoint zregion" в stdout; сводку (сколько узлов сетки внутри петли приподнято) в stderr.
-// Логика — C++; рисует plot_dome.py.
+// Gate 061 region-lift: CONNECTED bank dome over area of closed isobath vs point-wise per-face bump.
+// Analytic bottom lacks closed bank loops (JOURNEY 23/30), so gate builds EXPLICIT closed
+// loop (polygon ring) and samples two surfaces on grid:
+//   zpoint — point-wise lift: peak only in small vicinity of center (imitates per-face bankDomeAt);
+//   zregion — region-dome regionDomeAt: ENTIRE region inside loop lifted connected, smooth to 0 on boundary.
+// Writes "# x y zpoint zregion" to stdout; summary (how many grid nodes inside loop lifted) to stderr.
+// Logic in C++; plot_dome.py draws.
 #include <cmath>
 #include <cstdio>
 #include <vector>
@@ -17,7 +17,7 @@ using namespace leadline;
 
 namespace
 {
-// Кольцо-«звезда» (неправильная замкнутая изобата) вокруг центра (500,500), радиус 300±колебание.
+// "Star" ring (irregular closed isobath) around center (500,500), radius 300±oscillation.
 std::vector<Point> starRing()
 {
   std::vector<Point> r;
@@ -25,7 +25,7 @@ std::vector<Point> starRing()
   for (int i = 0; i < k; ++i)
   {
     const double a = 2.0 * M_PI * i / k;
-    const double rad = 300.0 + 80.0 * std::cos(3.0 * a); // неправильная форма
+    const double rad = 300.0 + 80.0 * std::cos(3.0 * a); // irregular shape
     r.push_back(Point{static_cast<std::int64_t>(500.0 + rad * std::cos(a)),
                       static_cast<std::int64_t>(500.0 + rad * std::sin(a))});
   }
@@ -39,7 +39,7 @@ struct Tally
   int point = 0;
 };
 
-// Неизменный контекст сэмплинга: купол, кольцо петли, амплитуда shoal-bias.
+// Immutable sampling context: dome, loop ring, shoal-bias amplitude.
 struct Ctx
 {
   RegionDome dome;
@@ -47,12 +47,12 @@ struct Ctx
   double amp = 0.0;
 };
 
-// Сэмплить один узел q: печать "x y zpoint zregion" + обновление счётчиков приподнятых узлов.
+// Sample one node q: print "x y zpoint zregion" + update counters of lifted nodes.
 void sampleNode(Point q, const Ctx &c, Tally &tally)
 {
   const double level = c.dome.level;
   const bool inside = pointInLoop(c.ring, q);
-  // точечный: поднят только узкий пик у центра (имитация одиночного per-грань пузыря)
+  // point-wise: peak lifted only near center (imitates single per-face bubble)
   const double dxc = static_cast<double>(q.x - c.dome.center.x);
   const double dyc = static_cast<double>(q.y - c.dome.center.y);
   const double rc = std::sqrt(dxc * dxc + dyc * dyc);
@@ -73,7 +73,7 @@ int main()
   ContourLoop loop;
   loop.level = 10.0;
   loop.ring = starRing();
-  const double amp = 4.0; // shoal-bias: пик на 4 м мельче уровня 10 → 6 м
+  const double amp = 4.0; // shoal-bias: peak 4 m shallower than level 10 → 6 m
   const Ctx c{buildRegionDome(loop, amp), loop.ring, amp};
 
   std::printf("# x y zpoint zregion\n");
@@ -87,8 +87,8 @@ int main()
     }
   }
   std::fprintf(stderr,
-               "  region-lift: узлов внутри петли=%d  region-куполом приподнято=%d (%.0f%%)  "
-               "точечным=%d (%.0f%%)  amp=%.1fм уровень=%.1f пик=%.1f\n",
+               "  region-lift: nodes inside loop=%d  lifted by region-dome=%d (%.0f%%)  "
+               "by point-wise=%d (%.0f%%)  amp=%.1f m level=%.1f peak=%.1f\n",
                t.inside, t.region, t.inside ? 100.0 * t.region / t.inside : 0.0, t.point,
                t.inside ? 100.0 * t.point / t.inside : 0.0, amp, loop.level, loop.level - amp);
   return 0;

@@ -9,17 +9,17 @@
 namespace leadline
 {
 
-// Локализовать грань, СОДЕРЖАЩУЮ точку q (координаты сетки), visibility-walk по DCEL на точных
-// знаках orient2d, старт с startFace. Возвращает индекс грани или -1 (q вне выпуклой оболочки).
-// Walk пересекает любые внутренние рёбра (в т.ч. стены — у них есть twin); локализация чисто
-// геометрическая. Исключение зоны стен — на стороне валидации (маска регионов), не здесь.
+// Localize face CONTAINING point q (grid coords), visibility-walk on DCEL using exact orient2d signs,
+// start from startFace. Returns face index or -1 (q outside convex hull).
+// Walk crosses any interior edges (including walls—they have twin); localization is purely geometric.
+// Exclusion of wall zones is on the validation side (region mask), not here.
 [[nodiscard]] int locateFace(const Dcel &dcel, Point q, int startFace);
 
-// Барицентрическая P1-глубина в q внутри грани face: z = (Σ detᵢ·zᵢ)/det(face), числители — точные
-// __int128, одно double-деление. В исходной вершине возвращает её глубину ТОЧНО (originals-exact).
+// Barycentric P1-depth at q inside face: z = (Σ detᵢ·zᵢ)/det(face), numerators are exact __int128,
+// one double division. At original vertex returns its depth EXACTLY (originals-exact).
 [[nodiscard]] double baryDepth(const TinField &tin, int face, Point q);
 
-// Локализовать + сэмплировать P1-глубину; nullopt, если q вне оболочки.
+// Localize + sample P1-depth; nullopt if q outside hull.
 [[nodiscard]] std::optional<double> sampleDepth(const TinField &tin, const Dcel &dcel, Point q, int startFace = 0);
 
 } // namespace leadline

@@ -17,8 +17,8 @@ using leadline::SparseChart;
 using leadline::TruthField;
 using leadline::writeChart;
 
-// Реальные публичные данные (EMODnet, Норвежский трог) проходят ТОТ ЖЕ пайплайн, что и
-// синтетика: чтение grid -> контуры/соундинги/DEPARE -> round-trip оригиналов точно.
+// Real public data (EMODnet, Norwegian trench) goes through SAME pipeline as
+// synthetic: read grid -> contours/soundings/DEPARE -> round-trip originals exactly.
 LL_TEST(real_emodnet_grid_runs_pipeline_and_roundtrips)
 {
   const TruthField field = TruthField::readText(LEADLINE_FIXTURES_DIR "/real/trench_80.grid");
@@ -27,7 +27,7 @@ LL_TEST(real_emodnet_grid_runs_pipeline_and_roundtrips)
 
   const Quantizer quant(100.0, 0.0, 0.0);
   ChartBuildOptions opts;
-  opts.levels = {150.0, 200.0, 250.0}; // в диапазоне трога 144..286 м
+  opts.levels = {150.0, 200.0, 250.0}; // in trench range 144..286 m
   opts.depareZmin = 150.0;
   opts.depareZmax = 250.0;
   opts.soundingStep = 8;
@@ -38,7 +38,7 @@ LL_TEST(real_emodnet_grid_runs_pipeline_and_roundtrips)
   {
     segs += c.segments.size();
   }
-  CHECK(segs > 0); // на реальном склоне изобаты есть
+  CHECK(segs > 0); // real slope has isobaths
   CHECK(!chart.soundings.empty());
 
   writeChart(chart, "real_roundtrip.tmp");
@@ -46,19 +46,19 @@ LL_TEST(real_emodnet_grid_runs_pipeline_and_roundtrips)
   REQUIRE(back.soundings.size() == chart.soundings.size());
   for (std::size_t k = 0; k < chart.soundings.size(); ++k)
   {
-    CHECK(back.soundings[k].pos == chart.soundings[k].pos);     // позиция точно
-    CHECK(back.soundings[k].depth == chart.soundings[k].depth); // глубина точно
+    CHECK(back.soundings[k].pos == chart.soundings[k].pos);     // position exact
+    CHECK(back.soundings[k].depth == chart.soundings[k].depth); // depth exact
   }
 }
 
-// Реальный чарт из NOAA ENC (S-57): объекты DEPCNT/SOUNDG/DEPARE читаются нашим C++ и
-// round-trip оригиналов точен (фикстура — крошечный субсет US5NY1CM, New York Harbor).
+// Real chart from NOAA ENC (S-57): objects DEPCNT/SOUNDG/DEPARE read by our C++ and
+// round-trip of originals exact (fixture — tiny subset US5NY1CM, New York Harbor).
 LL_TEST(real_enc_s57_chart_reads_and_roundtrips)
 {
   const SparseChart c = readChart(LEADLINE_FIXTURES_DIR "/real/enc_us5ny1cm_sub.chart");
-  REQUIRE(!c.contours.empty());  // реальные DEPCNT
-  REQUIRE(!c.soundings.empty()); // реальные SOUNDG
-  REQUIRE(!c.depare.empty());    // реальные DEPARE
+  REQUIRE(!c.contours.empty());  // real DEPCNT
+  REQUIRE(!c.soundings.empty()); // real SOUNDG
+  REQUIRE(!c.depare.empty());    // real DEPARE
 
   writeChart(c, "enc_roundtrip.tmp");
   const SparseChart back = readChart("enc_roundtrip.tmp");

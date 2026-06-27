@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Plot a seabed cross-section (разрез): TIN depth vs distance along a cut line. Reads section_profile.csv
+"""Plot a seabed cross-section: TIN depth vs distance along a cut line. Reads section_profile.csv
 (produced by the C++ section_profile tool) and draws it. A channel reads as a V/U dip, a ridge as a bump,
 a slope as a ramp — so the author eyeballs whether the classification matches the actual section.
 
@@ -27,7 +27,7 @@ def read_profile(path):
 
 def main():
     csv_path, out = sys.argv[1], sys.argv[2]
-    title = sys.argv[3] if len(sys.argv) > 3 else "seabed cross-section (разрез)"
+    title = sys.argv[3] if len(sys.argv) > 3 else "seabed cross-section"
     levels = [float(v) for v in sys.argv[4].split(",")] if len(sys.argv) > 4 and sys.argv[4] else []
     d, z = read_profile(csv_path)
     if not d:

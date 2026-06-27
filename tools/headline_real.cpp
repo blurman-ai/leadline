@@ -43,12 +43,12 @@ Split splitSoundings(std::vector<Sounding> all, int k)
   std::sort(all.begin(), all.end(), [](const Sounding &a, const Sounding &b)
             { return a.pos.x != b.pos.x ? a.pos.x < b.pos.x : a.pos.y < b.pos.y; });
   Split s;
-  int obs = 0; // fold-индекс по картографическим наблюдениям; support-опоры — всегда вход (095)
+  int obs = 0; // fold-index over charted observations; support anchors — always input (095)
   for (const Sounding &snd : all)
   {
     if (snd.role == SoundingRole::NeatlineSupport)
     {
-      s.input.push_back(snd); // опора триангуляции, не наблюдение -> никогда не held-out
+      s.input.push_back(snd); // triangulation anchor, not observation -> never held-out
       continue;
     }
     (obs++ % k == 0 ? s.heldOut : s.input).push_back(snd);
@@ -67,7 +67,7 @@ std::vector<HeldOutSample> sampleHeldOut(const Stage4Mesh &mesh, const WallField
     const int f = locateFace(mesh.dcel, s.pos, hint);
     if (f < 0)
     {
-      continue; // вне выпуклой оболочки урезанного чарта
+      continue; // outside convex hull of reduced chart
     }
     hint = f;
     const double naive = baryDepth(mesh.tin, f, s.pos);
@@ -80,7 +80,7 @@ std::vector<HeldOutSample> sampleHeldOut(const Stage4Mesh &mesh, const WallField
 constexpr int kBands = 3;
 const char *kBandName[kBands] = {"shallow", "mid", "deep"};
 
-// Depth band of a held-out truth depth (по делу: мелководье/склон/глубина), thresholds in metres.
+// Depth band of a held-out truth depth (shallow/slope/deep), thresholds in metres.
 int bandOf(double truth)
 {
   if (truth < 10.0)

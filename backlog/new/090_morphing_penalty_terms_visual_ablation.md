@@ -1,102 +1,101 @@
-# 090 — Движок размещения вставки: argmax-отход вдоль линии градиента (сплайн 1D / Coons-полоса 2D) + визуальная абляция
+# 090 — Placement engine: argmax departure along gradient line (1D spline / 2D Coons-band) + visual ablation
 
-- Стадия: 4
-- Модуль: GEOMORPH / INTERPOLATE / VALIDATE
-- Сложность: hard
-- Зависит от: 092 (slope-lines / соответствие контуров — задают полосу и cross-направление), 088 (gradient_field), 089 (метка лоскута — стратегия), 091 (Hormann — 1D-сэмплер), 087; refine.cpp
-- Блокирует: —
+- Stage: 4
+- Module: GEOMORPH / INTERPOLATE / VALIDATE
+- Complexity: hard
+- Depends on: 092 (slope-lines / contour correspondence — define band and cross-direction), 088 (gradient_field), 089 (patch label — strategy), 091 (Hormann — 1D sampler), 087; refine.cpp
+- Blocks: —
 
-## Цель
+## Goal
 
-«Куда и как ставить точку» — **корневой нерешённый вопрос** (040 центроид бесполезен на плоском;
-072 midpoint УХУДШАЕТ 794→1069; 077/083/084 нащупывают «дно на оси»). Сделать размещение
-**принципиальным:** ставить туда, где поверхность высокого порядка **сильнее всего отходит от
-плоского P1** — именно там новый узел добавляет максимум формы (a-posteriori error-driven
-refinement / equidistribution отхода). **Геометрия (щепки) — вторичный критерий; ведущий —
-отход формы.**
+"Where and how to place point" — **root unsolved question** (040 centroid useless on flat;
+072 midpoint WORSENS 794→1069; 077/083/084 grope for "bottom on axis"). Make placement
+**principled:** place where higher-order surface **deviates most from flat P1** —
+exactly there new node adds maximum shape (a-posteriori error-driven refinement / equidistribution
+of deviation). **Geometry (slivers) — secondary criterion; primary — shape departure.**
 
-## Принцип (ядро задачи)
+## Principle (core of task)
 
 ```
-на лоскуте между контуром N и N+1:
-   q* = argmax_q | S(q) − P1(q) |          // S — высокий порядок, ПОСТРОЕННЫЙ ВДОЛЬ градиента (088)
+on patch between contour N and N+1:
+   q* = argmax_q | S(q) − P1(q) |          // S — higher-order, BUILT ALONG gradient (088)
    z(q*) = clamp( S(q*), bracket )
-итерировать, пока max-отход не упадёт < допуска   (equidistribution)
+iterate while max-departure doesn't drop < tolerance   (equidistribution)
 ```
 
-- `S` строится **вдоль slope-line полосы (092)** (= интегральная кривая градиента 088 между
-  соответствующими точками контуров N и N+1), не поперёк произвольных рёбер треугольника.
-- штрафы (`gradientDivergence`, `bending`) — это **члены оценки отхода/качества кандидата, НЕ гейты
-  поверх центроида** (старая рамка была сбита — см. «История» ниже).
+- `S` built **along slope-line band (092)** (= integral curve of gradient 088 between
+  corresponding points of contours N and N+1), not across arbitrary triangle edges.
+- penalties (`gradientDivergence`, `bending`) — **terms in departure/quality assessment, NOT gates
+  atop centroid** (old frame was broken — see "History" below).
 
-## Две геометрии S — выбор по метке лоскута (089)
+## Two geometries S — selection by patch label (089)
 
-- **Сплайн (1D, для `Slope`):** кубический Эрмит ВДОЛЬ линии наибольшего ската (концы — глубины
-  контуров N/N+1, касательные — градиент 088). Точку ставим в **t\* = argmax кривизны / отхода от
-  хорды** (перегиб профиля), НЕ t=0.5. Это 1D-вид Hormann (091).
-- **Coons-полоса (2D, для `Channel`/`Ridge`):** лоскут с двумя сторонами-изобатами и двумя
-  сторонами-линиями-градиента; точка в **2D-argmax отхода** → ложится на **ось фичи в её экстремуме**
-  (дно/гребень). Совпадает со сходящимся «дно на оси» 083/084/077, но **выведено принципиально**.
-- **`Flat` (089):** отход≈0 → **не вставляем** (центроид бесполезен — находка 040).
-- **`Wall`/`Scarp`:** поперёк не сглаживаем (`featurePreserve`).
+- **Spline (1D, for `Slope`):** cubic Hermite ALONG line of steepest descent (ends — depths of
+  contours N/N+1, tangents — gradient 088). Place point at **t\* = argmax curvature / chord departure**
+  (profile inflection), NOT t=0.5. This is 1D version of Hormann (091).
+- **Coons-band (2D, for `Channel`/`Ridge`):** patch with two isobath sides and two gradient-line
+  sides; point at **2D-argmax departure** → lands on **feature axis at its extremum**
+  (bottom/ridge). Coincides with converging "bottom on axis" 083/084/077, but **derived principally**.
+- **`Flat` (089):** departure≈0 → **don't insert** (centroid useless — finding from 040).
+- **`Wall`/`Scarp`:** don't smooth across (`featurePreserve`).
 
-## Что сделать (минимально, без god-класса)
+## What to do (minimally, without god-class)
 
-- `struct PlacementScore` — оценка кандидата q как СУММА членов `{bool on; double weight}` (один
-  `MorphConfig`, без magic numbers):
-  - **`departure`** (ведущий): `|S(q) − P1(q)|` — по нему argmax выбора места.
-  - **`gradientDivergence`**: штраф за расхождение касательной вставленной поверхности с направлением
-    градиента 088.
-  - **`bending`**: Wardetzky θ²-hinge / MDSB |H| (локально по 1-кольцу) — штраф за складку.
-  - **`bracketViolation`**: hard-reject (вес ∞).
-  - **`featurePreserve`**: НЕ штрафовать резкость на `Wall`/`Scarp`/`Ridge`.
-- Размещение в существующем greedy refine: за проход — выбрать лоскут (метка 089) → построить `S`
-  вдоль градиента → найти q\* (1D `t*` для сплайна / 2D argmax для Coons) → вставить, если
-  `departure > порога` и не отвергнут членами; пересобрать TIN; повторять. **Не PQ из 6 kinds, не
-  god-класс** `PointInsertionPlanner`.
-- **Вставка целочисленная:** q\* округляется в грид строго внутри грани (snap ≤1 клетки, v2-relax);
-  целые предикаты не тронуты (C3). `z = clamp(S(q*), bracket)`.
-- Веса/тумблеры проброшены в `viewer-export`.
+- `struct PlacementScore` — evaluate candidate q as SUM of terms `{bool on; double weight}` (one
+  `MorphConfig`, no magic numbers):
+  - **`departure`** (primary): `|S(q) − P1(q)|` — by it argmax selects placement.
+  - **`gradientDivergence`**: penalty for divergence of inserted surface tangent from
+    gradient 088 direction.
+  - **`bending`**: Wardetzky θ²-hinge / MDSB |H| (locally per 1-ring) — penalty for crease.
+  - **`bracketViolation`**: hard-reject (weight ∞).
+  - **`featurePreserve`**: don't penalize sharpness on `Wall`/`Scarp`/`Ridge`.
+- Placement in existing greedy refine: per pass — select patch (label 089) → build `S`
+  along gradient → find q\* (1D `t*` for spline / 2D argmax for Coons) → insert if
+  `departure > threshold` and not rejected by terms; rebuild TIN; repeat. **No PQ from 6 kinds, no
+  god-class** `PointInsertionPlanner`.
+- **Insertion integer:** q\* rounded to grid strictly inside face (snap ≤1 cell, v2-relax);
+  exact predicates untouched (C3). `z = clamp(S(q*), bracket)`.
+- Weights/toggles exposed to `viewer-export`.
 
-## Гейт + тест (АБЛЯЦИЯ — требование автора)
+## Gate + test (ABLATION — author requirement)
 
-- **Гейт (/view):** тумблеры на каждый член; рендер **С членом и БЕЗ** бок-о-бок; ОТДЕЛЬНО показать,
-  **куда сел узел** (на оси / в перегибе) vs центроид — видно, что место теперь осмысленное. Это
-  «визуально сравнить влияние методов и параметров» ([[gate-is-3d-viewer]]).
-- **Инвариант-тесты:** (1) на синтет. русле узел садится **на ось** (близко к тальвегу), не в
-  центроид; (2) на склоне — в перегиб профиля; (3) `Flat` → 0 вставок; (4) **max-отход после вставки
-  падает** (equidistribution сходится); (5) `bracketViolation=∞` → 0 выходов за bracket; (6) каждый
-  член отключаем независимо; (7) originals/предикаты не тронуты, детерминизм.
-- **Скептик:** P1 near-optimal на гладком плотном входе → эффект виден на генерализованном/разреженном
-  (086); гонять на реальном генерализованном входе ([[worst-case-not-average]], [[suspect-own-implementation-first]]).
+- **Gate (/view):** toggles per term; render **WITH term and WITHOUT** side-by-side; SEPARATELY show
+  **where node landed** (on axis / in inflection) vs centroid — shows placement now makes sense. This is
+  "visually compare method and parameter impact" ([[gate-is-3d-viewer]]).
+- **Invariant tests:** (1) on synthetic channel node lands **on axis** (close to thalweg), not at
+  centroid; (2) on slope — at profile inflection; (3) `Flat` → 0 insertions; (4) **max-departure after insertion
+  drops** (equidistribution converges); (5) `bracketViolation=∞` → 0 bracket violations; (6) each
+  term independently toggleable; (7) originals/predicates untouched, determinism.
+- **Skeptic:** P1 near-optimal on smooth dense input → effect visible on generalized/sparse
+  (086); run on real generalized input ([[worst-case-not-average]], [[suspect-own-implementation-first]]).
 
-## Публичные источники
+## Public sources
 
-- **Error-driven / a-posteriori adaptive refinement, equidistribution отхода интерполяции** — Rippa
-  1992 (data-dependent / error indicators); Dyn-Levin-Rippa 1990; общая adaptive mesh refinement.
-- **Интерполяция вдоль градиента между контурами** — Hormann-Spinello-Schröder 2003 (= задача 091).
-- **Coons** per-triangle/полоса — Coons 1967; Farin CAGD (уже в GLOSSARY).
-- **Члены-штрафы:** Wardetzky-Bergou-Harmon-Zorin-Grinspun 2007 (hinge θ²); Meyer-Desbrun-Schröder-Barr
+- **Error-driven / a-posteriori adaptive refinement, equidistribution of interpolation deviation** — Rippa
+  1992 (data-dependent / error indicators); Dyn-Levin-Rippa 1990; general adaptive mesh refinement.
+- **Interpolation along gradient between contours** — Hormann-Spinello-Schröder 2003 (= task 091).
+- **Coons** per-triangle/band — Coons 1967; Farin CAGD (already in GLOSSARY).
+- **Penalty terms:** Wardetzky-Bergou-Harmon-Zorin-Grinspun 2007 (hinge θ²); Meyer-Desbrun-Schröder-Barr
   2003 (|H|/cotan-Laplacian); Hildebrandt-Polthier 2007 (deviation-bounded fairing ≈ bracket).
-- Градиентное поле направления — Mancinelli-Livesu-Puppo 2019 (через 088). Добавить GLOSSARY
-  «error-driven placement / departure-from-P1» при реализации.
+- Gradient direction field — Mancinelli-Livesu-Puppo 2019 (via 088). Add to GLOSSARY
+  "error-driven placement / departure-from-P1" at implementation.
 
-## История рамки (почему переписано)
+## Frame history (why rewritten)
 
-Первая версия 090 ставила вставку в **центроид** и навешивала штрафы как **гейты** — это
-геометрия-первой, ровно анти-паттерн «место оторвано от формы». Переписано в **error-driven
-размещение** (место = argmax отхода вдоль градиента) после разбора с автором: Coons/сплайн — не
-ровные *эвалюаторы*, а **указатели места максимального отхода**. Это же объясняет, почему Coons как
-таковой не бил P1 (043) — его звали эвалюатором, а не указателем места.
+First version of 090 placed insertion at **centroid** and hung penalties as **gates** —
+geometry-first, exactly anti-pattern "placement divorced from shape". Rewritten to **error-driven
+placement** (placement = argmax of departure along gradient) after discussion with author: Coons/spline — not
+pure *evaluators*, but **pointers to max-departure location**. This also explains why Coons itself didn't beat P1 (043) —
+it was called an evaluator, not a location pointer.
 
-## Заметки clean-room
+## Clean-room notes
 
-Методы публичны; растр нет; `S` — сэмплер (float advisory), целые предикаты не тронуты; вставка
-целочисленная snap≤1 (C3); confidence несётся (C5). Веса — стоп-флаги (тюнить только под per-region
-RMSE / визуальную приёмку).
+Methods public; raster no; `S` — sampler (float advisory), exact predicates untouched; insertion
+integer snap≤1 (C3); confidence carried (C5). Weights — stop-flags (tune only to per-region
+RMSE / visual acceptance).
 
-## НЕ делать
+## Don't do
 
-- Не god-класс `PointInsertionPlanner`/PQ/`CandidateKind`/8-весовой вектор (YAGNI).
-- Не глобальный fairing-solve. Не центроид-как-место (только degenerate fallback на `Flat`, где и так
-  не вставляем). Не spline-t=0.5 (тупик `refineSliversInterior`).
+- No `PointInsertionPlanner` god-class/PQ/`CandidateKind`/8-weight vector (YAGNI).
+- No global fairing solve. No centroid-as-place (only degenerate fallback to `Flat`, where we don't
+  insert anyway). No spline-t=0.5 (dead-end in `refineSliversInterior`).

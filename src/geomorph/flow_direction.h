@@ -9,27 +9,27 @@
 namespace leadline
 {
 
-// Направление стока на грань TIN: единичный антиградиент P1-плоскости в плане (downslope = в сторону
-// БОЛЬШЕЙ глубины, вода течёт вниз) + модуль уклона. isFlat — почти горизонтальная грань (направления нет).
-// Источник: gradient-of-plane (Tarboton 1997, per-facet slope vector; §4.2 досье), считается ПО грани TIN.
+// Flow direction on TIN face: unit antigradient of P1 plane in plan (downslope = toward
+// GREATER depth, water flows down) + slope magnitude. isFlat — nearly horizontal face (no direction).
+// Source: gradient-of-plane (Tarboton 1997, per-facet slope vector; spec §4.2), computed OVER TIN face.
 struct FaceFlow
 {
   int face = -1;
-  double dirX = 0.0; // единичный вектор стока в плане (downslope), (0,0) если isFlat
+  double dirX = 0.0; // unit flow vector in plan (downslope), (0,0) if isFlat
   double dirY = 0.0;
   double slope = 0.0; // |grad depth| = sqrt(dzdx²+dzdy²)
   bool isFlat = false;
 };
 
-// Направление стока одной грани (переиспользует per-face градиент глубины из 024 faceSlope).
+// Flow direction of one face (reuses per-face depth gradient from 024 faceSlope).
 [[nodiscard]] FaceFlow faceFlowDirection(const TinField &tin, int face);
 
-// То же для всех граней (один O(F) проход; индекс = FaceId).
+// Same for all faces (one O(F) pass; index = FaceId).
 [[nodiscard]] std::vector<FaceFlow> faceFlowDirections(const TinField &tin);
 
-// Полуребро грани, через которое выходит антиградиент (downstream-ребро): то, чья ВНЕШНЯЯ нормаль наиболее
-// сонаправлена стоку (внешняя сторона определяется ТОЧНЫМ orient2d на вершинах грани, не float). nullopt:
-// грань плоская/pit (сток не выходит ни через одно ребро) ЛИБО выход через СТЕНУ/границу оболочки (барьер).
+// Half-edge of face through which antigradient exits (downstream edge): the one whose OUTWARD normal is most
+// aligned with flow (outward side determined by EXACT orient2d on face vertices, not float). nullopt:
+// face flat/pit (flow does not exit any edge) OR exit through WALL/hull boundary (barrier).
 [[nodiscard]] std::optional<int> downstreamEdge(const TinField &tin, const Dcel &dcel, int face);
 
 } // namespace leadline

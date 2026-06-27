@@ -1,48 +1,48 @@
-# 060 — Golden-crop фикстуры из реальных данных
+# 060 — Golden-crop fixtures from real data
 
-**Статус:** new (каталог техник + план; данные НЕ резать на этом шаге — отдельный шаг)
+**Status:** new (catalog of techniques + plan; don't cut data at this step — separate step)
 
-## Зачем
+## Why
 
-Аналитическое дно (`SeabedParams`) монотонно наклонное и почти не порождает чисто ЗАМКНУТЫХ
-изобат — поэтому модуль `contour_loop` (042 A) проверяется лишь на рукотворной квадратной фикстуре,
-а на дне даёт 0 петель (JOURNEY §23). Тест `contour_loop_on_seabed` вырождается в проверку
-детерминизма (0 == 0), а не функции. Нужны фикстуры, которые упражняют то, для чего код создан:
-**маленькая реальная вырезка с изолированной банкой/ямой (замкнутая изобата + соундинг внутри) +
-зафиксированный ожидаемый результат (golden)**.
+Analytical seabed (`SeabedParams`) monotone-sloped and produces almost no truly CLOSED
+isobaths — so `contour_loop` module (042 A) tested only on hand-made square fixture,
+on seabed gives 0 loops (JOURNEY §23). Test `contour_loop_on_seabed` degenerates to checking
+determinism (0 == 0), not function. Need fixtures that exercise what code built for:
+**small real crop with isolated bank/pit (closed isobath + sounding inside) +
+fixed expected result (golden)**.
 
-Это лечит общий паттерн из JOURNEY (§21–23): «прошло на удобной фикстуре» прячет пробелы покрытия;
-реальная крошка с ожиданием ловит их в CI, а не на показе автору.
+This fixes common pattern from JOURNEY (§21–23): "passed on convenient fixture" hides coverage gaps;
+real crop with expectation catches them in CI, not at author demo.
 
-## Устоявшиеся техники (для статьи — это не самодельщина)
+## Established techniques (for article — not DIY)
 
 - **Golden master / golden file testing** = **characterization tests** (M. Feathers, *Working
-  Effectively with Legacy Code*, 2004): реальный вход → эталонный выход в репо, тест падает на
-  отклонении.
-- **Approval testing** (L. Falco, ApprovalTests): первый прогон утверждается человеком → эталон.
-  Совпадает с нашим визуальным гейтом (утвердил глазами один раз).
-- **Snapshot testing** (Jest) — тот же приём в JS-мире.
-- **Regression test tiles / reference datasets** — стандарт геоиндустрии (GDAL/PROJ/GRASS/PostGIS
-  держат маленькие реальные тайлы с эталонными выходами).
-- Санкционировано нашим CLAUDE.md: *«tiny public-data crops, golden outputs»* под `tests/fixtures/`.
+  Effectively with Legacy Code*, 2004): real input → reference output in repo, test fails on
+  deviation.
+- **Approval testing** (L. Falco, ApprovalTests): first run approved by human → reference.
+  Matches our visual gate (approved by eye once).
+- **Snapshot testing** (Jest) — same technique in JS world.
+- **Regression test tiles / reference datasets** — standard in geo industry (GDAL/PROJ/GRASS/PostGIS
+  maintain small real tiles with reference outputs).
+- Sanctioned by our CLAUDE.md: *"tiny public-data crops, golden outputs"* under `tests/fixtures/`.
 
-## План (по шагам, данные — отдельным шагом и с одобрения)
+## Plan (by steps, data — separate step with approval)
 
-1. **Каталог + соглашение** (этот файл): где лежат крошки (`tests/fixtures/crops/<name>/`), формат
-   golden (input + `expected.json`: число петель, охваченные соундинги, целевые глубины), как
-   фиксируется происхождение (запись в `docs/DATA_SOURCES.md`: источник, ячейка ENC, bbox,
-   воспроизводимая команда вырезки).
-2. **Подбор данных (ОТДЕЛЬНЫЙ шаг, с одобрения автора):** найти в публичном S-57 ENC ячейку с
-   изолированной банкой/ямой (замкнутая `DEPCNT` + `SOUNDG` внутри), вырезать минимальный bbox.
-   Только публичные данные (клин-рум). Если загрузка в окружении заблокирована — задача ждёт.
-3. **Golden:** прогнать пайплайн на крошке, зафиксировать выход как эталон, утвердить глазами (гейт).
-4. **Тест:** заменить вырожденный `contour_loop_on_seabed` (или добавить рядом) на assert против
-   golden: петель > 0, соундинг внутри найден, привязка банки совпала.
-5. Дальше — по golden-крошке на стадию (bracket, банки, RMSE-headline).
+1. **Catalog + convention** (this file): where crops live (`tests/fixtures/crops/<name>/`), golden
+   format (input + `expected.json`: loop count, covered soundings, target depths), how
+   origin documented (entry in `docs/DATA_SOURCES.md`: source, ENC cell, bbox,
+   reproducible crop command).
+2. **Data selection (SEPARATE step, author approved):** find in public S-57 ENC cell with
+   isolated bank/pit (closed `DEPCNT` + `SOUNDG` inside), extract minimal bbox.
+   Only public data (clean-room). If loading blocked in environment — task waits.
+3. **Golden:** run pipeline on crop, fix output as reference, approve by eye (gate).
+4. **Test:** replace degenerate `contour_loop_on_seabed` (or add nearby) with assert against
+   golden: loops > 0, sounding inside found, bank binding matched.
+5. Next — use golden-crop per-stage (bracket, banks, RMSE-headline).
 
-## Связи
+## Connections
 
-- 042 A (замкнутый контур) — этот тест его наконец упражняет.
-- 059 (invalid-flat каталог), 057 (surface self-test) — кандидаты на golden-крошки.
-- JOURNEY §21–23 — мотивация (реальные данные ловят то, что фикстура прячет).
-- CLAUDE.md §«Самопроверка» (правило verify-on-real-data), §«What verified means».
+- 042 A (closed contour) — this test finally exercises it.
+- 059 (invalid-flat catalog), 057 (surface self-test) — candidates for golden-crops.
+- JOURNEY §21–23 — motivation (real data catches what fixture hides).
+- CLAUDE.md §"Self-check" (rule verify-on-real-data), §"What verified means".

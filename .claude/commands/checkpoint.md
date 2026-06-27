@@ -1,39 +1,38 @@
-Обновить чекпойнт текущей задачи в работе — освежить прогресс, передвинуть пункты
-между «В работе» и «Сделано».
+Update checkpoint of current task in progress — refresh progress, move items
+between "In progress" and "Done".
 
-Адаптировано из codex-скила `checkpoint` под ритм leadline: вместо одного файла
-`../docs/wip` чекпойнт ведётся в **per-task** файле `backlog/wip/NNN_*.md` (см.
-CLAUDE.md → «Tasks & development workflow»). Вызывается по ходу работы из `/issue`
-(шаг 9) или вручную: `/checkpoint` (текущая задача) / `/checkpoint NNN` (конкретная).
+Adapted from codex skill `checkpoint` for leadline's rhythm: instead of one file
+`../docs/wip`, the checkpoint is maintained in a **per-task** file `backlog/wip/NNN_*.md` (see
+CLAUDE.md → "Tasks & development workflow"). Called during work from `/issue`
+(step 9) or manually: `/checkpoint` (current task) / `/checkpoint NNN` (specific).
 
-Скилл **только обновляет статус задачи** — он не правит код, не коммитит и не двигает
-файл между `new/`/`wip/`/`completed/` (это делает `/issue`). Идемпотентный.
+The skill **only updates task status** — it does not edit code, does not commit, and does not move
+files between `new/`/`wip/`/`completed/` (that is done by `/issue`). Idempotent.
 
 ## Workflow
 
-1. **Найти задачу:**
-   - Есть аргумент `NNN` → найти `backlog/wip/{NNN}_*.md` (ID дополнять до 3 цифр).
-   - Без аргумента → найти текущую wip-задачу:
+1. **Find task:**
+   - If argument `NNN` is given → find `backlog/wip/{NNN}_*.md` (pad ID to 3 digits).
+   - Without argument → find current wip task:
      ```
      Glob(pattern="*.md", path="backlog/wip")
      ```
-     Если файл один — берём его. Если несколько — показать список (путь + первая
-     строка `# ...`) и спросить, какую обновлять. Если пусто — сказать, что активной
-     задачи в `backlog/wip/` нет, и предложить `/issue NNN` для старта.
+     If one file — use it. If several — show list (path + first line `# ...`) and ask which to update. If empty — say no active
+     task in `backlog/wip/` and suggest `/issue NNN` to start.
 
-2. **Прочитать файл целиком** перед правкой (правило CLAUDE.md).
+2. **Read the file in full** before editing (CLAUDE.md rule).
 
-3. **Обновить секции** по фактическому прогрессу — менять только то, что реально
-   изменилось, без дублей и воды:
-   - **Сделано** — перенести сюда завершённые пункты (с SHA коммита, если есть).
-   - **В работе** / **Следующие шаги** — актуализировать.
-   - **Ключевые решения** — дописать новые решения (с краткой причиной).
-   - **Изменённые файлы** — обновить список (пути + SHA).
-   - **Гейт** — если стадия дала картинку, указать на неё (`gates/*`, см.
-     `gates/*_GALLERY.md`; сами PNG в репо не коммитятся).
+3. **Update sections** based on actual progress — only change what has actually
+   changed, no duplicates or filler:
+   - **Done** — move completed items here (with commit SHA if available).
+   - **In progress** / **Next steps** — refresh.
+   - **Key decisions** — add new decisions (with brief rationale).
+   - **Changed files** — update list (paths + SHA).
+   - **Gate** — if the stage produced an image, point to it (`gates/*`, see
+     `gates/*_GALLERY.md`; PNG files themselves are not committed to repo).
 
-4. **Скептик-проход перед выводом** (CLAUDE.md → «Самопроверка»): не записывай
-   «сделано» по факту прогона — проверь, что пункт действительно закрыт (тест/гейт),
-   а не просто «код отработал». Осталась неуверенность — отрази её в «В работе».
+4. **Skeptic pass before concluding** (CLAUDE.md → "Self-check"): do not record
+   "done" just because code ran — verify that the item is truly closed (test/gate),
+   not just "code executed". If uncertainty remains — reflect it in "In progress".
 
-5. Кратко отчитаться, что передвинулось. Коммит — только по явной команде.
+5. Briefly report what moved. Commit — only on explicit command.

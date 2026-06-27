@@ -1,53 +1,37 @@
-# 067 — BUG: плоская грань без ЛОКАЛЬНОГО соундинга считается банкой
+# 067 — BUG: flat face without LOCAL sounding counted as bank
 
-- Тип: bug (лёгкий, конкретный) — чинится
-- Стадия: 4 (банки)
-- Открыто: указание автора (2026-06-22) после ночного аудита
-- Связано: 042 (банки), 059 B4 (видимость), 064 (над-детекция — частично лечит)
+- Type: bug (easy, specific)—fix
+- Stage: 4 (banks)
+- Opened: author's note (2026-06-22) after night audit
+- Related: 042 (banks), 059 B4 (visibility), 064 (over-detection—partially treats)
 
-## Симптом
+## Symptom
 
-Плоский треугольник, у которого рядом НЕТ соундинга, всё равно становится банкой/ямой: `detectBankLifts`
-привязывает ДАЛЁКИЙ видимый соундинг. Это нарушает принцип 042 («нет соундингов — поднимать не из чего,
-наив прав») и раздувает число банок (аудит: ср. 298/тайл).
+Flat triangle with no nearby sounding still becomes bank/pit: `detectBankLifts` attaches DISTANT visible sounding. Violates principle 042 ("no soundings—nothing to lift, naive is right") and inflates bank count (audit: avg 298/tile).
 
-## Причина
+## Cause
 
-В 059 B4 я заменил радиусную привязку на ЧИСТУЮ видимость, убрав границу расстояния. На открытом дне
-(JOURNEY 23/30) из плоской грани видна почти вся изобата → `nearestVisible` берёт ближайший среди ВСЕХ
-видимых, и если локального нет — хватает далёкий. Комментарий обещал «близость не грабит далёкий», но
-кода границы не было.
+In 059 B4 I replaced distance-based binding with PURE visibility, removing distance boundary. On open seafloor (JOURNEY 23/30) almost entire isobath visible from flat face → `nearestVisible` takes nearest among ALL visible, if local absent—grabs distant. Comment promised "closeness doesn't snatch distant", but no boundary in code.
 
-## Фикс
+## Fix
 
-Вернуть границу расстояния, привязанную к МАСШТАБУ грани: соундинг учитывается, только если он в пределах
-`kLocalRadius × maxEdge` грани (centroidDist2 ≤ (kLocalRadius·maxEdge)²). Нет ЛОКАЛЬНОГО видимого
-соундинга → не банка. Видимость (B4) + локальность вместе: соундинг и в одной монотонной полосе, и рядом.
+Return distance boundary tied to face SCALE: sounding counted only if within `kLocalRadius × maxEdge` of face (centroidDist2 ≤ (kLocalRadius·maxEdge)²). No LOCAL visible sounding → not a bank. Visibility (B4) + locality together: sounding in one monotone band AND nearby.
 
-`kLocalRadius` — scale-relative (не абсолютный магический порог): кратное собственному ребру грани.
+`kLocalRadius`—scale-relative (not absolute magic threshold): multiple of face's own edge.
 
-## Проверка
+## Check
 
-- Тесты: фикстуры (локальный соундинг → банка; далёкий → нет); blocked-видимость переведена на локальную
-  геометрию.
-- Реальные данные: число банок на тайл падает (ожидание — на порядок), отражает реальную геоморфологию.
-- Инварианты: нет локального соундинга → == наив; originals-exact; bracket.
+- Tests: fixtures (local sounding → bank; distant → no); blocked-visibility converted to local geometry.
+- Real data: bank count per tile drops (expectation—order of magnitude), reflects real geomorphology.
+- Invariants: no local sounding → == naive; originals-exact; bracket.
 
-## Отличие от 064 (spike)
+## Difference from 064 (spike)
 
-064 — общий выбор критерия банки (замкнутость/мульти-масштаб) — остаётся. Этот фикс лечит КОНКРЕТНУЮ
-регрессию B4 (потеря локальности), частично снижая над-детекцию. Полный критерий — в 064.
+064—overall choice of bank criterion (closure/multi-scale)—stands. This fix treats SPECIFIC regression B4 (loss of locality), partially reducing over-detection. Full criterion in 064.
 
-## План (2026-06-23, агент 067)
-Фикс описан выше. ВАЖНО: 042 недавно сменил nearestVisible→shoalVisible (shoal-bias) — интегрируйся с этим.
-Добавь scale-relative границу локальности: соундинг учитывается в shoalVisible ТОЛЬКО если centroidDist2 ≤
-(kLocalRadius·maxEdge)² грани. Нет ЛОКАЛЬНОГО видимого соундинга → не банка (nullopt, no-op). kLocalRadius —
-кратное ребру грани (не абсолютный магический порог). Тест (bank_pit_test): плоская грань БЕЗ локального
-соундинга → НЕ банка (раньше хватала далёкий); банка с локальным соундингом по-прежнему поднимается; число
-ложных банок падает; детерминизм. Гейт bank_render до/после (меньше ложных куполов). Скептик 2-3 грани.
-МОЖНО: src/geomorph/bank_pit.{h,cpp}, tests/bank_pit_test.cpp, tools/bank_render.cpp, gates/. НЕЛЬЗЯ: CMake/
-JOURNEY/DECISIONS/ядро, коммит.
+## Plan (2026-06-23, agent 067)
+Fix described above. IMPORTANT: 042 recently changed nearestVisible→shoalVisible (shoal-bias)—integrate with it. Add scale-relative locality boundary: sounding counted in shoalVisible ONLY if centroidDist2 ≤ (kLocalRadius·maxEdge)² of face. No LOCAL visible sounding → not a bank (nullopt, no-op). kLocalRadius—multiple of face edge (not absolute magic threshold). Test (bank_pit_test): flat face WITHOUT local sounding → NOT bank (used to grab distant); bank with local sounding still lifts; false bank count drops; determinism. Gate bank_render before/after (fewer false domes). Skeptic 2–3 faces. ALLOWED: src/geomorph/bank_pit.{h,cpp}, tests/bank_pit_test.cpp, tools/bank_render.cpp, gates/. FORBIDDEN: CMake/JOURNEY/DECISIONS/core, commit.
 
 
-## ✅ Завершено (2026-06-23)
-Верифицирован (фикс уже был, 9a04edb): kLocalRadius=3·maxEdge граница локальности. Ложных банок −52% (298→142/тайл, 100 ENC). Гейт bank_local_cap_067.
+## ✅ Completed (2026-06-23)
+Verified (fix already present, 9a04edb): kLocalRadius=3·maxEdge locality boundary. False banks −52% (298→142/tile, 100 ENC). Gate bank_local_cap_067.

@@ -1,44 +1,44 @@
-# 065 — SPIKE: CT-поверхность даёт free-edge складки на части реальных тайлов
+# 065 — SPIKE: CT-surface gives free-edge folds on some real tiles
 
-- Тип: **SPIKE** (понять механизм — CT заявлен как C1, складок на свободных рёбрах быть НЕ должно)
-- Стадия: 4 (поверхность)
-- Открыто: ночной аудит 100 тайлов EMODnet (2026-06-22, JOURNEY 31)
-- Связано: 055 (непрерывность/изломы), 057 (само-тест складок), 058 (Powell-Sabin C1), DECISIONS (CT-рецепт)
+- Type: **SPIKE** (understand mechanism — CT claimed C1, folds on free edges should NOT exist)
+- Stage: 4 (surface)
+- Opened: night audit 100 EMODnet tiles (2026-06-22, JOURNEY 31)
+- Related: 055 (continuity/creases), 057 (self-test folds), 058 (Powell-Sabin C1), DECISIONS (CT-recipe)
 
-## Факт
+## Fact
 
-`audit_grid` → `surfaceDiagnostics`: на **14 из 100** реальных тайлов `geomorphBadFolds > 0` — скачок
-geomorph-поверхности на СВОБОДНОМ (не constrained/wall) ребре, worst до **8.88 м**, двугранный угол на
-свободном ребре до **155.9°**. На большинстве тайлов 0 (CT держит C1), но не на всех.
+`audit_grid` → `surfaceDiagnostics`: on **14 of 100** real tiles `geomorphBadFolds > 0` — geomorph-surface
+jump on FREE (not constrained/wall) edge, worst to **8.88 m**, dihedral angle on
+free edge to **155.9°**. On most tiles 0 (CT holds C1), but not all.
 
-## Развилка (почему SPIKE)
+## Fork (why SPIKE)
 
-Reduced Clough-Tocher (Kosinka & Cashman 2015) — C1 по построению; free-edge складок быть не должно.
-Значит либо: (1) в каких-то конфигурациях наш CT-рецепт/градиенты (MNK + tension, 055) ломают C1; (2)
-tension-проход (gradient reduction на звонящих гранях) рвёт C1-согласование производных через ребро; (3)
-foldEps=0.05 ловит численный шум у вырожденных/тонких граней (slivers ~5–11%). Что именно — надо
-локализовать, прежде чем «чинить».
+Reduced Clough-Tocher (Kosinka & Cashman 2015) — C1 by construction; free-edge folds should NOT exist.
+So either: (1) in some configurations our CT-recipe/gradients (LSQ + tension, 055) break C1; (2)
+tension-pass (gradient reduction on ringing faces) breaks C1-agreement of derivatives across edge; (3)
+foldEps=0.05 catches numerical noise at degenerate/thin faces (slivers ~5–11%). What exactly — must
+localize before "fixing".
 
-## ПРОВЕРЕНО (2026-06-22): tension НЕ виноват
+## VERIFIED (2026-06-22): tension NOT to blame
 
-Эксперимент (отключить `tensionGradients`, замерить badFolds на проблемном тайле): tension OFF дал
-БОЛЬШЕ складок, не меньше (5→8, worstFold 0.90→1.05). Значит гипотеза «tension рвёт C1» ОПРОВЕРГНУТА —
-складки из самого CT-рецепта / тонких граней (slivers ~5–11%), а не из tension. Перенаправить спайк:
-проверять near-sliver грани и micro-стыки CT, а не tension.
+Experiment (disable `tensionGradients`, measure badFolds on problem tile): tension OFF gave
+MORE folds, not fewer (5→8, worstFold 0.90→1.05). So hypothesis "tension breaks C1" REFUTED —
+folds from CT-recipe itself / thin faces (slivers ~5–11%), not from tension. Redirect spike:
+check near-sliver faces and CT micro-joints, not tension.
 
-## Что сделать в спайке
+## What to do in spike
 
-- Взять конкретный тайл с складками (из `data/audit_report.txt`), найти РЕБРО с максимальным скачком,
-  посмотреть: это near-sliver? рядом tension-подавленная грань? стык micro-треугольников CT?
-- Проверить гипотезу tension↔C1: отключить `tensionGradients` и пересчитать badFolds (если падают к 0 —
-  виноват tension, и нужно C1-сохраняющее подавление звона).
-- Сверить с 057 (само-тест уже меряет эти складки на аналитике) — там 0 на свободных? Если да, реальные
-  данные вскрыли конфигурацию, которой нет в фикстуре.
+- Take specific tile with folds (from `data/audit_report.txt`), find EDGE with maximum jump,
+  look: is this near-sliver? adjacent tension-dampened face? micro-triangle CT joint?
+- Test tension↔C1 hypothesis: disable `tensionGradients` and recompute badFolds (if drop to 0 —
+  tension guilty, need C1-preserving ringing suppression).
+- Check against 057 (self-test already measures these folds on analytics) — there 0 on free? If yes, real
+  data uncovered configuration absent in fixture.
 
-## НЕ делать
+## NOT to do
 
-Не поднимать foldEps, чтобы «складки исчезли» — это маскировка. Сначала локализовать механизм.
+Don't raise foldEps so "folds disappear" — that's masking. First localize mechanism.
 
-## Данные
+## Data
 
-`data/audit_report.txt` (поле badFolds/worstFold/dihWorst), `tools/audit_grid.cpp`.
+`data/audit_report.txt` (fields badFolds/worstFold/dihWorst), `tools/audit_grid.cpp`.

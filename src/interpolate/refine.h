@@ -9,64 +9,64 @@
 namespace leadline
 {
 
-// Сгущение TIN между charted-контурами вставкой Steiner-вершин (задача 040, мост Стадии 3→4).
+// TIN densification between charted contours by Steiner vertex insertion (task 040, bridge Stage 3→4).
 //
-// Steiner-точка ставится в ЦЕНТРОИД грани-кандидата — строго внутри (положительный знак точного
-// orient2d по 3 рёбрам CCW, ни один не ноль; никаких построенных пересечений, никакого снэпа сверх
-// ≤1 клетки v2-relax). Высота — линейная барицентрика по СОДЕРЖАЩЕЙ грани (sample.h baryDepth,
-// §9.2/9.3 досье: Farin/Möbius): z — выпуклая комбинация угловых глубин → структурно лежит в bracket
-// [min,max] грани. Оригиналы immutable: координата и глубина переносятся в пересборку без изменения
-// (ZERO deviation). Затем TIN пересобирается delaunayConstrained (публичный API, ядро не трогаем).
+// Steiner point placed at CENTROID of candidate face — strictly inside (positive exact
+// orient2d sign for 3 CCW edges, none zero; no constructed intersections, no snap beyond
+// ≤1 cell v2-relax). Height — linear barycentric over CONTAINING face (sample.h baryDepth,
+// §9.2/9.3 record: Farin/Möbius): z — convex combination of corner depths → structurally lies in bracket
+// [min,max] of face. Originals immutable: coordinate and depth transferred to rebuild unchanged
+// (ZERO deviation). Then TIN rebuilt via delaunayConstrained (public API, core untouched).
 //
-// Критерий вставки — reference-заглушка (needs-citation в 040): грань-кандидат КРУПНАЯ (mean-edge >
-// maxMeanEdge — между контурами данных мало). Дробление крупной грани между РАЗНЫМИ уровнями даёт
-// центроиду промежуточную глубину и снимает часть ложных террас вокруг.
+// Insertion criterion — reference-placeholder (needs-citation in 040): candidate face LARGE (mean-edge >
+// maxMeanEdge — sparse charted contours). Subdividing large face between DIFFERENT levels gives
+// centroid intermediate depth and removes some false terraces nearby.
 //
-// ВАЖНО (находка 040, проверено на реальном чарте): refineFlat НЕ убирает плоские «карманы». Центроид
-// ПЛОСКОЙ грани наследует ту же равную глубину (выпуклая комбинация равных = та же) → новые грани снова
-// плоские, их число РАСТЁТ. Чисто-плоский карман одного уровня не несёт градиента — геометрией его не
-// разбить; его «добивает» интерполяция глубины Стадии 4 (aniso/coons), а не вставка вершин. Поэтому
-// refineFlat=false по умолчанию; флаг оставлен для диагностики/гейта (показать рост плоских граней).
-// Error-driven / Rivara / Ruppert — отдельной под-задачей после закрытия публичной цитатой.
-// Детерминизм: грани обходятся по индексу, центроид целочислен, дедуп по координате узла.
+// IMPORTANT (finding 040, verified on real chart): refineFlat does NOT remove flat "pockets". Centroid
+// of FLAT face inherits same equal depth (convex combination of equals = same) → new faces again
+// flat, their number GROWS. Pure-flat pocket at one level carries no gradient — can't be split geometrically;
+// "finished" by Stage 4 depth interpolation (aniso/coons), not vertex insertion. Therefore
+// refineFlat=false by default; flag kept for diagnostics/gate (show flat face growth).
+// Error-driven / Rivara / Ruppert — separate sub-task after closing public citation.
+// Determinism: faces traversed by index, centroid integer, dedup by node coordinate.
 
 struct RefineParams
 {
-  // Порог «крупной» грани: средняя длина ребра грани (grid-единицы) больше → кандидат.
-  double maxMeanEdge = 60000.0; // 0 → крупные грани не уплотняем
-  bool refineFlat = false; // диагностика: уплотнять плоские грани (см. находину выше — НЕ помогает)
-  int maxIterations = 1;   // проходов вставки (каждый пересобирает TIN)
-  // Жадно: за проход вставляем ТОЛЬКО одну точку — центроид САМОЙ крупной грани-кандидата, затем TIN
-  // пересобирается и следующая точка считается уже на новой поверхности (не кучкуются). maxIterations
-  // тогда = верхний предел числа точек. maxMeanEdge работает как порог-остановка/мин-расстояние.
+  // Threshold for "large" face: mean edge length of face (grid units) greater → candidate.
+  double maxMeanEdge = 60000.0; // 0 → don't refine large faces
+  bool refineFlat = false;      // diagnostics: refine flat faces (see finding above — does NOT help)
+  int maxIterations = 1;        // insertion passes (each rebuilds TIN)
+  // Greedily: per pass insert ONLY one point — centroid of LARGEST candidate face, then TIN
+  // rebuilt and next point evaluated on new surface (not clustered). maxIterations
+  // then = upper bound on point count. maxMeanEdge acts as stop threshold/min distance.
   bool greedyWorstFirst = false;
 };
 
 struct RefineStats
 {
-  int flatBefore = 0; // плоских граней до уплотнения (flatFaceCount)
-  int flatAfter = 0;  // плоских граней после
-  int inserted = 0;   // вставлено Steiner-вершин
-  int rejected = 0; // отвергнуто (центроид не строго внутри / дубликат узла)
-  int bracketViolations = 0; // z Steiner-вершины вне bracket содержащей грани (цель: 0)
-  int iterations = 0;        // фактически выполнено проходов
+  int flatBefore = 0;        // flat faces before refinement (flatFaceCount)
+  int flatAfter = 0;         // flat faces after
+  int inserted = 0;          // Steiner vertices inserted
+  int rejected = 0;          // rejected (centroid not strictly inside / node duplicate)
+  int bracketViolations = 0; // z of Steiner vertex outside bracket of containing face (target: 0)
+  int iterations = 0;        // passes actually executed
 };
 
-// Пересобранный TIN с добавленными Steiner-узлами (оригиналы immutable, constraints те же).
+// Rebuilt TIN with added Steiner nodes (originals immutable, constraints same).
 struct RefineResult
 {
-  TinField tin;   // уплотнённый TIN
-  CdtInput input; // вход с добавленными Steiner-узлами (для следующих стадий)
+  TinField tin;   // refined TIN
+  CdtInput input; // input with added Steiner nodes (for subsequent stages)
   RefineStats stats;
 };
 
-// Уплотнить TIN. in.nodes/in.depth должны быть выровнены с tin по индексам (как из cdtInputFromChart
-// → delaunayConstrained → buildTinField). Возвращает пересобранный TIN. Детерминирован.
+// Refine TIN. in.nodes/in.depth must align with tin by indices (as from cdtInputFromChart
+// → delaunayConstrained → buildTinField). Returns rebuilt TIN. Deterministic.
 [[nodiscard]] RefineResult refine(const TinField &tin, const CdtInput &in, const RefineParams &params);
 
-// Хук-вариант (085): вычисление Steiner-точек отделено от вставки — каждая вершина идёт через sink
-// (он решает: только в набор узлов или ещё и в probe). sink.io() должен быть инициализирован базовым
-// входом (узлы/глубина/constraints); после возврата io() содержит уплотнённый вход. Возвращает stats.
+// Hook variant (085): Steiner-point computation separated from insertion — each vertex goes through sink
+// (decides: to node set only or also to probe). sink.io() must be initialized with base
+// input (nodes/depth/constraints); after return io() contains refined input. Returns stats.
 RefineStats refine(const TinField &tin, const RefineParams &params, InsertSink &sink);
 
 } // namespace leadline

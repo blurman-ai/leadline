@@ -39,14 +39,14 @@ def main():
 
     fig, ax = plt.subplots(figsize=(8.2, 8.2))
     ls = LightSource(azdeg=315, altdeg=45)
-    # Адаптивный vert_exag: едва заметный рельеф (глубокая впадина над км) подсветить сильнее.
+    # Adaptive vert_exag: barely visible relief (deep basin over km) highlight stronger.
     zr = max(float(z.max() - z.min()), 1e-6)
     diag = ((extent[1] - extent[0]) ** 2 + (extent[3] - extent[2]) ** 2) ** 0.5
     vert_exag = max(1.0, min(60.0, 0.08 * diag / zr))
     rgb = ls.shade(z, cmap=plt.cm.Blues, blend_mode="soft", vert_exag=vert_exag, dx=dx, dy=dy)
     ax.imshow(rgb, extent=extent, origin="lower", aspect="equal")
 
-    # Цвет изобаты по её уровню (работает для любых глубин, не только 10/15/20).
+    # Color isobath by its level (works for any depths, not just 10/15/20).
     levels = sorted({lv for lv, _ in chart["contours"]})
     lnorm = Normalize(vmin=min(levels), vmax=max(levels)) if len(levels) > 1 else Normalize(0, 1)
     for level, segs in chart["contours"]:
@@ -70,7 +70,7 @@ def main():
         ax.plot(wx, wy, color="black", linewidth=4.0, solid_capstyle="round", label="wall / quay", zorder=4)
 
     sm = plt.cm.ScalarMappable(cmap=plt.cm.Blues, norm=Normalize(vmin=float(z.min()), vmax=float(z.max())))
-    fig.colorbar(sm, ax=ax, shrink=0.72, label="hidden truth depth, m")
+    fig.colorbar(sm, ax=ax, shrink=0.72, label="hidden ground-truth depth, m")
 
     ax.set_xlim(extent[0], extent[1])
     ax.set_ylim(extent[2], extent[3])

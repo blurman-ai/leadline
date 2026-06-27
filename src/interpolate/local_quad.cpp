@@ -15,7 +15,7 @@ using Vec6 = std::array<double, 6>;
 
 Vec6 quadBasis(double sx, double sy) { return Vec6{1.0, sx, sy, sx * sx, sx * sy, sy * sy}; }
 
-// Прямой ход Гаусса с частичным выбором; false если плохо обусловлена (caller -> P1).
+// Forward elimination with partial pivoting; false if ill-conditioned (caller -> P1).
 bool forwardEliminate(Mat6 &m, Vec6 &b)
 {
   for (std::size_t col = 0; col < 6; ++col)
@@ -28,7 +28,7 @@ bool forwardEliminate(Mat6 &m, Vec6 &b)
         piv = r;
       }
     }
-    if (std::fabs(m[piv][col]) < 1e-10) // LSQ-кондиционирование (мало узлов/коллинеарность), не гео-эпсилон
+    if (std::fabs(m[piv][col]) < 1e-10) // LSQ conditioning (few nodes/collinearity), not geo-epsilon
     {
       return false;
     }

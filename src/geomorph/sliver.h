@@ -9,64 +9,64 @@
 namespace leadline
 {
 
-// Кандидаты-Steiner для разбивки ЩЕПОК (slivers): середина САМОГО ДЛИННОГО ребра каждой грани с минимальным
-// углом < minAngleDeg. Целочисленные, дедуплицированы. Это ПЛАВАЮЩИЕ точки (Z назначается позже из
-// геоморфолинии — задача 072); здесь только XY-позиции. НЕ мутирует триангуляцию (детект + размещение).
-// Источник: Delaunay refinement (Ruppert 1995, Shewchuk) для устранения skinny-треугольников; отложенная
-// геоморфо-высота — ноу-хау (072, прямого источника нет). Детерминирован (обход по индексам граней).
+// Steiner candidates for sliver splitting: midpoint of LONGEST edge of each face with minimum
+// angle < minAngleDeg. Integer, deduplicated. These are FLOATING points (Z assigned later from
+// geomorph line — task 072); XY-positions only here. Does NOT mutate triangulation (detect + place).
+// Source: Delaunay refinement (Ruppert 1995, Shewchuk) to eliminate skinny triangles; deferred geomorph
+// height — original idea (072, no direct source). Deterministic (traversal by face indices).
 [[nodiscard]] std::vector<Point> sliverSteiner(const Triangulation &mesh, double minAngleDeg);
 
-// Число граней-щепок (минимальный угол < minAngleDeg). Для замера качества до/после рефайнмента.
+// Count of sliver faces (minimum angle < minAngleDeg). For measuring quality before/after refinement.
 [[nodiscard]] int sliverCount(const Triangulation &mesh, double minAngleDeg);
 
-// Разбить КОНТУРНЫЕ (constrained, не-wall) длинные рёбра щепок: вставить узел-середину и заменить constraint
-// (u,v) → (u,m),(m,v). На контурном ребре оба конца на ОДНОМ уровне → Z середины = уровень (НЕ floating,
-// определён точно). Внутренние рёбра (floating-Z) не трогает — отдельный шаг 072. Возвращает augmented
-// CdtInput для повторного delaunayConstrained. Детерминирован. Источник: Ruppert 1995 (split сегментов).
+// Split CONTOUR (constrained, not-wall) long edges of slivers: insert midpoint node and replace constraint
+// (u,v) → (u,m),(m,v). On contour edge both ends at ONE level → Z of midpoint = level (NOT floating,
+// exactly determined). Interior edges (floating-Z) untouched — separate step 072. Returns augmented
+// CdtInput for re-running delaunayConstrained. Deterministic. Source: Ruppert 1995 (segment splitting).
 [[nodiscard]] CdtInput refineSliverConstraints(const CdtInput &in, const Triangulation &mesh, double minAngleDeg);
 
-// Случай 2 (ОПРОВЕРГНУТО на реальных данных, JOURNEY 41): вставка midpoint ВНУТРЕННИХ длинных рёбер щепок
-// УХУДШАЕТ — щепок 794→1069 (новая точка плодит новые тонкие грани). Edge-midpoint — НЕ то место Steiner;
-// литература (Ruppert) требует CIRCUMCENTER, но он — сконструированная точка ВНЕ грида (запрещено v1:
-// no constructed points / snap-rounding). Оставлено как ИЗМЕРЕННЫЙ ТУПИК (тест документирует), НЕ для
-// продакшена. Удаление внутренних щепок в v1 заблокировано → пока обходим в метриках.
+// Case 2 (DISPROVEN on real data, JOURNEY 41): inserting midpoint of INTERIOR long edges of slivers
+// WORSENS — slivers 794→1069 (new point breeds new thin faces). Edge-midpoint — NOT the right Steiner place;
+// literature (Ruppert) requires CIRCUMCENTER, but it's a constructed point OUTSIDE grid (forbidden v1:
+// no constructed points / snap-rounding). Left as MEASURED DEAD-END (test documents it), NOT for production.
+// Removal of interior slivers in v1 blocked → currently workaround in metrics.
 [[nodiscard]] CdtInput refineSliversInterior(const CdtInput &in, const Triangulation &mesh, double minAngleDeg);
 
-// Идея автора (GRID-SAFE, без Шевчука): группа щепок-«ФЭН» вокруг ОДНОЙ вершины — это ФАТ-регион (в отличие
-// от одной тонкой щепки), в нём ЕСТЬ внутренние целые точки. Вставляем ОДНУ целую точку в СЕРЕДИНУ веера
-// (центроид его вершин), Делоне перестраивается вокруг неё. minSliverTris — мин. число щепок на вершине,
-// чтобы считать фэном (≈ порог угла, подбирается). kMargin — барицентрический отступ от КОНСТРЕЙНД-ребра
-// (>0, инвариант: не подходить близко к фикс. рёбрам). Z — заглушка (среднее глубин), из геоморфолинии позже.
+// Author idea (GRID-SAFE, without Shewchuk): group of slivers "FAN" around ONE vertex — that's a FAT region (unlike
+// one thin sliver), it HAS interior integer points. Insert ONE integer point at FAN CENTROID (centroid of its
+// vertices), Delaunay rebuilds around it. minSliverTris — min sliver count at vertex to call it a fan (≈ angle
+// threshold, tunable). kMargin — barycentric offset from CONSTRAINED edge (>0, invariant: don't approach fixed edges
+// closely). Z — placeholder (depth average), from geomorph line later.
 [[nodiscard]] CdtInput refineSliverFans(const CdtInput &in, const Triangulation &mesh, double minAngleDeg,
                                         int minSliverTris, double kMargin = 0.15);
 
-// Итеративный фэн-рефайнмент: повторяет {refineSliverFans → перестроить CDT} до maxPasses проходов или до
-// фикс-точки (новых точек не вставлено). Каждый проход видит НОВЫЕ веера, возникшие после ретриангуляции —
-// одного прохода мало (реальное дно щепок не имеет). Перестраивает CDT внутри. Детерминирован, grid-safe.
-// Дефолты подобраны свипом (tools/sliver_probe): k=3 — ЕДИНСТВЕННЫЙ сходящийся (k=2 расходится: щепки
-// плодятся без фикс-точки), margin=0.05 — лучший сходящийся (794→406, −49% на аналитике). Пол ≈400 —
-// щепки, прижатые к КОНСТРЕЙНД-рёбрам (77% остатка): margin их трогать запрещает (мотивирует v2-circumcenter).
+// Iterative fan refinement: repeats {refineSliverFans → rebuild CDT} for maxPasses passes or until
+// fixed point (no new points added). Each pass sees NEW fans arising after retriangulation — one pass
+// insufficient (real seabed has slivers). Rebuilds CDT inside. Deterministic, grid-safe. Defaults tuned
+// by sweep (tools/sliver_probe): k=3 — ONLY converging (k=2 diverges: slivers breed without fixed point),
+// margin=0.05 — best converging (794→406, −49% on analytics). Floor ≈400 — slivers pressed to CONSTRAINED
+// edges (77% of remainder): margin forbids moving them (motivates v2-circumcenter).
 [[nodiscard]] CdtInput refineSliverFansIter(const CdtInput &in, double minAngleDeg, int minSliverTris = 3,
                                             double kMargin = 0.05, int maxPasses = 12);
 
-// Число DEPTH-SPANNING щепок: грань-щепка (минимальный угол < minAngleDeg), у которой перепад глубин вершин
-// (max−min из in.depth) > kSpanEps. Это ЕДИНСТВЕННАЯ мишень задачи 077 (плоские = invalid-flat, отдельно).
-// in.depth должен соответствовать mesh.vertices по индексам. Для замера до/после рефайнмента.
+// Count of DEPTH-SPANNING slivers: sliver face (minimum angle < minAngleDeg) where vertex depth span
+// (max−min from in.depth) > kSpanEps. This is the ONLY target of task 077 (flat = invalid-flat, separate).
+// in.depth must match mesh.vertices by indices. For measuring before/after refinement.
 [[nodiscard]] int spanningSliverCount(const Triangulation &mesh, const CdtInput &in, double minAngleDeg);
 
-// Единый рефайнмент щепок (077, обобщение refineSliverFans на N=1..N). Целит ТОЛЬКО depth-spanning щепки;
-// плоские (invalid-flat) ПРОПУСКАЕТ. Вокруг каждой вершины растит КЛАСТЕР смежных-по-углу щепок в пределах
-// углового охвата ≤ maxSpanDeg (разнесённые большим углом — НЕ один веер, режутся в отдельные одиночки).
-// Центр кластера: центроид вершин при N≥2; CIRCUMCENTER (snap ≤1 клетки, v2-relax) при N=1 — центроид тонкой
-// грани лёг бы на длинное ребро, circumcenter равноудалён. Encroachment (Ruppert): если центр в диаметральном
-// круге КОНСТРЕЙНД-субсегмента — центр не вставляем, а дробим тот субсегмент в целой точке. Z = поверхность в
-// точке, зажатая в [min,max] глубин грани (bracket). Детерминирован (обход по индексам). Перестройка CDT —
-// снаружи (delaunayConstrained). Источник: Ruppert 1995 (circumcenter + segment split); фэн-кластер — 072.
+// Unified sliver refinement (077, generalization of refineSliverFans to N=1..N). Targets ONLY depth-spanning slivers;
+// skips flat (invalid-flat). Around each vertex grows CLUSTER of angle-adjacent slivers within angular span ≤
+// maxSpanDeg (separated by large angle — NOT one fan, cut into separate singles). Cluster center: vertex centroid at
+// N≥2; CIRCUMCENTER (snap ≤1 cell, v2-relax) at N=1 — thin face centroid would land on long edge, circumcenter
+// equidistant. Encroachment (Ruppert): if center in diametral circle of CONSTRAINED subsegment — don't insert center,
+// split that subsegment at integer point instead. Z = surface at point, clamped to [min,max] of face depths (bracket).
+// Deterministic (traversal by indices). CDT rebuild — outside (delaunayConstrained). Source: Ruppert 1995 (circumcenter
+// + segment split); fan-cluster — 072.
 [[nodiscard]] CdtInput refineSliverClusters(const CdtInput &in, const Triangulation &mesh, double minAngleDeg,
                                             double maxSpanDeg = 30.0, double kMargin = 0.05);
 
-// Итеративный кластер-рефайнмент: {refineSliverClusters → перестроить CDT} до maxPasses или фикс-точки.
-// Видит новые щепки после ретриангуляции. Детерминирован, grid-safe. Аналог refineSliverFansIter для 077.
+// Iterative cluster refinement: {refineSliverClusters → rebuild CDT} to maxPasses or fixed point.
+// Sees new slivers after retriangulation. Deterministic, grid-safe. Analog of refineSliverFansIter for 077.
 [[nodiscard]] CdtInput refineSliverClustersIter(const CdtInput &in, double minAngleDeg, double maxSpanDeg = 30.0,
                                                 double kMargin = 0.05, int maxPasses = 12);
 

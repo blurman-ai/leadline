@@ -1,9 +1,9 @@
-// Гейт контур-скелета (083-A/A.2): медиальная ось коридоров (Chordal Axis Transform), прунинг сирот по
-// связным компонентам + прореживание Douglas-Peucker. Печатает фон-грид truth, звенья контуров (K) и
-// прореженные полилинии оси (P: вершины НЕ на каждом пересечении) в мировых координатах.
-// Логика — C++ (contourSkeleton); рисует plot_skeleton.py. Скелет строится на ГОЛОМ CDT (контурная
-// структура, до уплотнения). soundingStep=60 — представительный разреженный чарт (реальный сценарий
-// leadline: уплотнять МЕЖДУ контурами); плотные соундинги рвут sleeve-грани (см. density-sweep, JOURNEY).
+// Contour skeleton gate (083-A/A.2): medial axis of corridors (Chordal Axis Transform), pruning orphans by
+// connected components + Douglas-Peucker decimation. Prints background grid truth, contour links (K) and
+// decimated axis polylines (P: vertices NOT at each crossing) in world coordinates.
+// Logic — C++ (contourSkeleton); rendered by plot_skeleton.py. Skeleton built on BARE CDT (contour
+// structure, before densification). soundingStep=60 — representative sparse chart (leadline real scenario:
+// densify BETWEEN contours); dense soundings break sleeve faces (see density-sweep, JOURNEY).
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -26,12 +26,12 @@ using namespace leadline;
 
 int main(int argc, char **argv)
 {
-  // Порог прунинга: мин. суммарная длина связной компоненты (grid-units). Дефолт 200000 ≈ 200 world-units
-  // связной оси (домен ~1000 world): срезает «сироты», держит оси русел. Реальные карты — масштаб-зависимо.
+  // Pruning threshold: min. total length of connected component (grid-units). Default 200000 ≈ 200 world-units
+  // of connected axis (domain ~1000 world): cuts "orphans", keeps channel axes. Real maps — scale-dependent.
   const double minLength = argc > 1 ? std::atof(argv[1]) : 200000.0;
-  // Допуск Douglas-Peucker прореживания оси (grid-units): вершины не на каждом пересечении хорды, а ~ масштаб
-  // контурного звена. Дефолт 2000 ≈ 2 world-units (ниже контурной дискретизации -> ось следует изгибу русла
-  // и держится ВНУТРИ коридора; tol=20000 срезал углы за контур, гейт показал).
+  // Douglas-Peucker tolerance for axis decimation (grid-units): vertices not at each chord crossing, but ~ scale of
+  // contour segment. Default 2000 ≈ 2 world-units (below contour discretization -> axis follows channel curve
+  // and stays INSIDE corridor; tol=20000 cut corners outside contour, gate showed).
   const double tol = argc > 2 ? std::atof(argv[2]) : 2000.0;
   const GridSpec spec{201, 201, 0.0, 0.0, 5.0, 5.0};
   const TruthField truth = sampleSeabed(SeabedParams{}, spec);
@@ -52,7 +52,7 @@ int main(int argc, char **argv)
   {
     verts += p.size();
   }
-  std::fprintf(stderr, "  скелет: отрезков=%zu полилиний=%zu вершин=%zu соундингов=%zu (minLen=%.0f tol=%.0f)\n",
+  std::fprintf(stderr, "  skeleton: segs=%zu polylines=%zu verts=%zu soundings=%zu (minLen=%.0f tol=%.0f)\n",
                pruned.size(), polys.size(), verts, chart.soundings.size(), minLength, tol);
 
   std::printf("GRID %d %d\n", truth.nx(), truth.ny());
@@ -80,15 +80,15 @@ int main(int argc, char **argv)
     }
     std::printf("\n");
   }
-  // Deep-якоря (C, зеркало 042): плоский карман, чей глубочайший ВИДИМЫЙ соундинг глубже уровня — дно канала,
-  // куда тальвег нырнёт. Печатаем центроид грани-кармана + целевую глубину (A wx wy target).
+  // Deep anchors (C, mirror of 042): flat pocket whose deepest VISIBLE sounding deeper than level — channel
+  // bottom where thalweg dives. Print pocket face centroid + target depth (A wx wy target).
   const std::vector<Triangle> &tris = tin.ct.mesh.triangles;
   const std::vector<Point> &vv = tin.ct.mesh.vertices;
   for (const BankLift &l : detectBankLifts(tin, dcel, chart))
   {
     if (l.isBank)
     {
-      continue; // банка (shoal-bias, 042) — не тальвег
+      continue; // bank (shoal-bias, 042) — not thalweg
     }
     const Triangle &t = tris[static_cast<std::size_t>(l.face)];
     const double gx = (vv[static_cast<std::size_t>(t.a)].x + vv[static_cast<std::size_t>(t.b)].x +

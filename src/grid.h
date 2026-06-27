@@ -5,12 +5,12 @@
 namespace leadline
 {
 
-// Рабочий диапазон целочисленной сетки: |x|, |y| <= kGridMax.
+// Working range of integer grid: |x|, |y| <= kGridMax.
 //
-// Граница выбрана так, чтобы детерминант incircle (степень 4 по координатам) точно
-// помещался в __int128: разности координат <= 2^30, их квадраты <= 2^60, сумма квадратов
-// <= 2^61; 6 слагаемых детерминанта <= 6 * 2^30 * 2^30 * 2^61 = 6 * 2^121 ~ 2^123.6 < 2^127.
-// orient2d (степень 2) помещается с огромным запасом. См. DECISIONS.md (2026-06-19).
+// Boundary chosen so incircle determinant (degree 4 in coordinates) fits exactly
+// in __int128: coordinate differences <= 2^30, their squares <= 2^60, sum of squares
+// <= 2^61; 6 terms of determinant <= 6 * 2^30 * 2^30 * 2^61 = 6 * 2^121 ~ 2^123.6 < 2^127.
+// orient2d (degree 2) fits with huge margin. See DECISIONS.md (2026-06-19).
 inline constexpr std::int64_t kGridMax = std::int64_t(1) << 29; // 536'870'912
 
 } // namespace leadline

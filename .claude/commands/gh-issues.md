@@ -1,106 +1,107 @@
-Разобрать открытые GitHub issues этого репо в задачи бэклога.
+Break down open GitHub issues of this repo into backlog tasks.
 
-Аргументов нет. Скилл тянет все **open** issues через `gh`, по каждому решает: создать новые задачи в `backlog/new/` или обновить уже существующие, потом комментирует issue списком созданного/обновлённого и закрывает.
+No arguments. Skill pulls all **open** issues via `gh`, for each decides: create new tasks in `backlog/new/`
+or update existing ones, then comments on issue with list of created/updated and closes.
 
-## Инварианты
+## Invariants
 
-- **Открытый issue = ещё не разобран.** Закрытие — единственный маркер «обработано». Не вешать labels.
-- **Папка для новых задач: `backlog/new/`.** Даже если задача очевидно горит — пусть пользователь сам двигает в `wip/`.
-- **Никогда не коммитить.** Скилл только пишет файлы и работает с GitHub. Коммит — отдельно через `/commit`.
-- **Спрашивать при сомнениях, не при каждом действии.** Безопасные случаи (новый issue без двойников, явная карта 1-к-1, чёткие подзадачи) — идти без подтверждения. Сомнительные (обновление существующей задачи, размытый скоуп, неполное покрытие issue задачами) — спрашивать.
+- **Open issue = not yet processed.** Closing is the only "done" marker. Do not add labels.
+- **Folder for new tasks: `backlog/new/`.** Even if task is clearly urgent — let user move to `wip/`.
+- **Never commit.** Skill only writes files and works with GitHub. Commit — separately via `/commit`.
+- **Ask on doubt, not on every action.** Safe cases (new issue without duplicates, clear 1-to-1 mapping, distinct subtasks) — proceed without confirmation. Doubtful (updating existing task, vague scope, incomplete issue coverage) — ask.
 
-## Шаги
+## Steps
 
-### 1. Получить открытые issues
+### 1. Get open issues
 
 ```
 gh issue list --state open --json number,title,body,author,createdAt,labels --limit 50
 ```
 
-Если пусто — сказать «открытых issues нет» и закончить.
+If empty — say "no open issues" and stop.
 
-### 2. По каждому issue — классифицировать
+### 2. For each issue — classify
 
-Прочитать `title + body`. Решить:
+Read `title + body`. Decide:
 
-**Сколько задач рождает этот issue?**
-- **N задач**, если в теле явный нумерованный список подзадач: маркеры `Issue 1 — …`, `## Issue 1`, `### 1.`, `1. **Title**` подряд, или таблица «находок». Пример: issue с `Issue 1 — Stage 1 gate…` × 6.
-- **1 задача** в остальных случаях, включая обычные нумерованные списки внутри плана (`1. шаг … 2. шаг …`) и issue-планы.
-- Если сомневаешься — показать пользователю заголовки находок, спросить «N отдельных / одна rollup / гибрид».
+**How many tasks does this issue spawn?**
+- **N tasks** if body has explicit numbered list of subtasks: markers `Issue 1 — …`, `## Issue 1`, `### 1.`, `1. **Title**` in sequence, or "findings" table. Example: issue with `Issue 1 — Stage 1 gate…` × 6.
+- **1 task** in all other cases, including regular numbered lists within plan (`1. step … 2. step …`) and issue plans.
+- If unsure — show user finding headers, ask "N separate / one rollup / hybrid".
 
-**Связан ли issue с уже существующей задачей?**
-- Прогрепать body на упоминания `#NNN` / `NNN_...` / имена файлов из `backlog/`.
-- Если issue упоминает draft `NNN_*.md` — это и есть кандидат на обновление.
-- Дополнительно: Grep по ключевым словам из заголовка по `backlog/new/`, `backlog/wip/`, `backlog/completed/`. Хиты показать.
+**Is issue related to an existing task?**
+- Grep body for mentions of `#NNN` / `NNN_...` / filenames from `backlog/`.
+- If issue mentions draft `NNN_*.md` — this is the update candidate.
+- Additionally: grep keywords from title across `backlog/new/`, `backlog/wip/`, `backlog/completed/`. Show hits.
 
-### 3. Для каждой находки — действие
+### 3. For each finding — action
 
-**A. Создать новую задачу.** Условия: нет похожей в бэклоге, либо пользователь подтвердил «новая».
+**A. Create new task.** Conditions: no similar in backlog, or user confirmed "new".
 
-Следовать конвенции (см. примеры в `backlog/new/`):
-- ID = `max(NNN из backlog/{new,wip,completed}) + 1`, pad to 3 digits. На несколько новых задач из одного issue — выдавать подряд идущие ID.
-- Имя: `NNN_<priority>_<slug>.md`, где `slug` — snake_case из заголовка находки, `priority` = `blk` / `crt` / `maj` / `min`.
-- Приоритет — из issue: ищи слова `critical`, `major`, `minor`, `blocker` в теле находки. По умолчанию `min`.
-- Модуль — по содержимому: INGEST / PREDICATES / CDT / WALLS / DCEL / INTERPOLATE / CONTOUR / GEOMORPH / ROUTING / VALIDATE / BUILD / TOOLS / TESTS / GATES / DOCS.
-- Стадия — из BRIEF.md (какому этапу принадлежит задача).
-- В шапке проставить `**Related:** #<issue_number> (gh)` чтобы был линк назад.
-- В `## Контекст` — короткая выжимка из тела находки (1-3 абзаца), не копипастить целиком.
-- В `## План выполнения` — конкретные шаги, если они есть в issue. Если шагов нет — `- [ ] TODO: разбить на шаги`.
+Follow convention (see examples in `backlog/new/`):
+- ID = `max(NNN from backlog/{new,wip,completed}) + 1`, pad to 3 digits. For multiple new tasks from one issue — issue consecutive IDs.
+- Name: `NNN_<priority>_<slug>.md`, where `slug` — snake_case from finding header, `priority` = `blk` / `crt` / `maj` / `min`.
+- Priority — from issue: look for words `critical`, `major`, `minor`, `blocker` in finding body. Default `min`.
+- Module — by content: INGEST / PREDICATES / CDT / WALLS / DCEL / INTERPOLATE / CONTOUR / GEOMORPH / ROUTING / VALIDATE / BUILD / TOOLS / TESTS / GATES / DOCS.
+- Stage — from BRIEF.md (which stage the task belongs to).
+- In header add `**Related:** #<issue_number> (gh)` for back link.
+- In `## Context` — brief excerpt from finding body (1–3 paragraphs), do not copy whole.
+- In `## Execution Plan` — concrete steps if present in issue. If no steps — `- [ ] TODO: break into steps`.
 
-Шаблон из существующих файлов в `backlog/`.
+Template from existing files in `backlog/`.
 
-**B. Обновить существующую задачу.** Условия: пользователь подтвердил, что задача в бэклоге покрывает находку.
+**B. Update existing task.** Conditions: user confirmed that task in backlog covers finding.
 
-- Открыть файл, прочитать целиком.
-- Показать пользователю: «issue #X добавляет такую-то инфу к задаче #Y. Что именно вписать?» — предложить конкретный патч (одна-две строки в `## Контекст` / новый пункт в `## План выполнения` / обновление `**Related:**`).
-- Применить через Edit.
-- В `**Related:**` дописать `#<issue_number> (gh)` если ещё нет.
+- Open file, read in full.
+- Show user: "issue #X adds this info to task #Y. What exactly to add?" — propose concrete patch (one–two lines in `## Context` / new item in `## Execution Plan` / update `**Related:**`).
+- Apply via Edit.
+- In `**Related:**` add `#<issue_number> (gh)` if not already there.
 
-**C. Пропустить.** Условия: issue — это вопрос/обсуждение/спам, никаких действий не требует.
-- Спросить пользователя: «Закрыть как not-actionable, или оставить открытым?»
+**C. Skip.** Conditions: issue is a question/discussion/spam, no action needed.
+- Ask user: "Close as not-actionable, or leave open?"
 
-### 4. Прокомментировать и закрыть issue
+### 4. Comment and close issue
 
-После того как все находки issue обработаны:
+After all findings in issue are processed:
 
 ```bash
 gh issue comment <N> --body "$(cat <<'EOF'
-Разобран в задачи бэклога:
+Broken down into backlog tasks:
 
-- Создано: #NNN [title] — `backlog/new/NNN_..._....md`
-- Обновлено: #MMM [title] — `backlog/new/MMM_..._....md` (добавлено: ...)
+- Created: #NNN [title] — `backlog/new/NNN_..._....md`
+- Updated: #MMM [title] — `backlog/new/MMM_..._....md` (added: ...)
 
 EOF
 )"
 ```
 
-Затем:
+Then:
 ```bash
 gh issue close <N>
 ```
 
-**Когда спрашивать перед закрытием:**
-- Найдено меньше задач, чем ожидалось из тела (часть находок не покрыта).
-- Все действия — только апдейты существующих задач (issue не дал новой работы — может стоит оставить открытым?).
-- Issue содержит вопрос пользователю или ожидает ответа.
+**When to ask before closing:**
+- Fewer tasks found than expected from body (some findings not covered).
+- All actions — only updates to existing tasks (issue did not add new work — should it stay open?).
+- Issue contains question to user or expects reply.
 
-В безопасном случае (созданы новые задачи, явно покрывают весь скоуп issue) — закрывать без подтверждения, комментарий уже всё объясняет.
+In safe case (new tasks created, clearly cover full issue scope) — close without confirmation, comment already explains everything.
 
-### 5. Итог
+### 5. Summary
 
-Кратко в чат: сколько issues разобрано, сколько задач создано/обновлено, сколько issues закрыто, сколько осталось открытыми и почему.
+Brief to chat: how many issues processed, how many tasks created/updated, how many issues closed, how many remain open and why.
 
-## Когда останавливаться и спрашивать
+## When to stop and ask
 
-- Issue упоминает существующую задачу, но содержимое расходится с тем, что в файле — спросить, какая версия истинна.
-- Issue выглядит как rollup нескольких задач, но границы размыты — показать черновое разбиение.
-- Нумерованный список выглядит как подзадачи, но это могут быть просто шаги одной задачи — спросить.
-- Issue затрагивает тему, которая явно выходит за рамки ближайшей стадии (Milestone) — спросить, в `new/` или отложить.
-- При обновлении существующей задачи изменения большие (> 10 строк патча) — показать diff, спросить.
+- Issue mentions existing task but content diverges from file — ask which version is true.
+- Issue looks like rollup of several tasks but boundaries are fuzzy — show draft breakdown.
+- Numbered list looks like subtasks but could be just steps of one task — ask.
+- Issue touches topic clearly outside nearest stage (Milestone) — ask, to `new/` or defer.
+- When updating existing task, changes are large (> 10 lines of patch) — show diff, ask.
 
-## Не делать
+## Do NOT
 
-- Не двигать задачи между `new/` / `wip/` / `completed/` (это работа `/issue`, `/checkpoint`).
-- Не закрывать issue без комментария со ссылками на задачи.
-- Не коммитить созданные файлы — пользователь сам через `/commit`.
-- Не вешать labels на GitHub.
+- Do not move tasks between `new/` / `wip/` / `completed/` (that is work for `/issue`, `/checkpoint`).
+- Do not close issue without comment with links to tasks.
+- Do not commit created files — user does it via `/commit`.
+- Do not add labels to GitHub.

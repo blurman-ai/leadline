@@ -1,8 +1,8 @@
-// Гейт коррекции плоских треугольников (041, Ware 1998): TIN до/после edge-swap. Плоская грань
-// (3 вершины с равной глубиной) рисует ложную террасу/плато; flip к соседней изобате её убирает.
-// Экспортит две триангуляции (XY вершин в мире + грани с флагом «плоская») для plot_flat.py.
-// ТОЛЬКО логика — рисует Python. По умолчанию реальный чарт US3CT1AA (компактный, плоских видно);
-// argv[1] — путь к другому .chart.
+// Gate for flat triangle correction (041, Ware 1998): TIN before/after edge-swap. Flat face
+// (3 vertices with equal depth) draws false terrace/plateau; flip to neighbor isobath removes it.
+// Exports two triangulations (XY vertices in world + faces with "flat" flag) for plot_flat.py.
+// LOGIC only — Python draws. Default real chart US3CT1AA (compact, flats visible);
+// argv[1] — path to different .chart.
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -20,7 +20,7 @@ using namespace leadline;
 namespace
 {
 
-// Печать одной триангуляции: 'TAG nv nf flat', nv строк "x y depth", nf строк "a b c isFlat".
+// Print one triangulation: 'TAG nv nf flat', nv lines "x y depth", nf lines "a b c isFlat".
 void emit(const char *tag, const TinField &tin, const SparseChart &chart)
 {
   const std::vector<Point> &v = tin.ct.mesh.vertices;
@@ -51,7 +51,7 @@ int main(int argc, char **argv)
 
   const FlatCorrectResult r = correctFlatFaces(tin);
   std::fprintf(stderr, "flat: before=%d after=%d flips=%d (reduced %.1f%%)\n", r.flatBefore, r.flatAfter, r.flips,
-               r.flatBefore ? 100.0 * (r.flatBefore - r.flatAfter) / r.flatBefore : 0.0);
+               r.flatBefore > 0 ? 100.0 * (r.flatBefore - r.flatAfter) / r.flatBefore : 0.0);
 
   emit("BEFORE", tin, chart);
   emit("AFTER", r.tin, chart);

@@ -1,32 +1,31 @@
 # Backlog
 
-Одна задача — один `.md`. Жизненный цикл по каталогам:
+One task — one `.md`. Lifecycle by directories:
 
-- `new/` — заведено, ещё не в работе.
-- `wip/` — в работе (есть строка `Дата старта:`).
-- `completed/` — завершено **и превращено в документацию**: к задаче дописаны
-  DoD-секции **Как работает / Чем управляется / С чем связана / Диагностика**, плюс
-  ссылка на гейт-картинку и тесты. Так `completed/` становится живой документацией
-  системы между сессиями.
+- `new/` — created, not yet in work.
+- `wip/` — in work (has "Start date:" line).
+- `completed/` — done **and turned into documentation**: task augmented with
+  DoD sections **How it works / What controls it / What it connects to / Diagnostics**, plus
+  link to gate image and tests. So `completed/` becomes living system documentation between sessions.
 
-Не смешивать несколько задач в один файл. Перемещение между каталогами — вручную
-или через скилы (`/backlog-review` только предлагает, не двигает).
+Don't mix multiple tasks in one file. Moving between directories — manual
+or via skills (`/backlog-review` only proposes, doesn't move).
 
-## Шапка задачи
+## Task header
 
 ```
-- Стадия: <0 foundation | 1..6>
-- Модуль: <INGEST|PREDICATES|CDT|WALLS|DCEL|INTERPOLATE|CONTOUR|GEOMORPH|ROUTING|VALIDATE|BUILD|TOOLS|TESTS|GATES|DOCS>
-- Сложность: <quick_win | medium | hard>
-- Зависит от: <NNN | —>
-- Блокирует: <NNN | —>
+- Stage: <0 foundation | 1..6>
+- Module: <INGEST|PREDICATES|CDT|WALLS|DCEL|INTERPOLATE|CONTOUR|GEOMORPH|ROUTING|VALIDATE|BUILD|TOOLS|TESTS|GATES|DOCS>
+- Complexity: <quick_win | medium | hard>
+- Depends on: <NNN | —>
+- Blocks: <NNN | —>
 ```
 
-Правило гейтов: задача стадии N не стартует, пока нет гейт-картинки стадии N−1.
-Метод без публичного источника → `needs-citation`, это стоп-точка (CLAUDE.md §1).
+Gate rule: task for stage N does not start until there is a gate image for stage N−1.
+Method without public source → `needs-citation`, this is a stop point (CLAUDE.md §1).
 
-## Текущая веха
+## Current milestone
 
-**M1 — гейт Стадии 1 на аналитике** (первая видимая цель): разреженный чарт поверх
-хиллшейда скрытой правды (`001`–`010`). **M2 — тот же гейт на реальных публичных данных**
-(EMODnet + NOAA ENC S-57): `011`–`013`. См. [docs/ROADMAP.md](../docs/ROADMAP.md).
+**M1 — Stage 1 gate on analytics** (first visible goal): sparse chart over
+hillshade of hidden truth (`001`–`010`). **M2 — same gate on real public data**
+(EMODnet + NOAA ENC S-57): `011`–`013`. See [docs/ROADMAP.md](../docs/ROADMAP.md).

@@ -1,32 +1,32 @@
-# 068 — A: прогон продукта на реальной карте через NOAA ENC Direct REST (JSON)
+# 068 — A: product run on real chart via NOAA ENC Direct REST (JSON)
 
-- Тип: реальный ингест (вариант A — веб-сервис, без S-57 парсера)
-- Стадия: 1→4 (ingest реального чарта + полный прогон)
-- Открыто: критика автора «результаты не тестируют продукт» (2026-06-22, JOURNEY 33)
-- Связано: 070 (через GDAL — вернее), 069 (B — независимая правда/RMSE), 060 (golden crops)
+- Type: real ingest (option A — web service, no S-57 parser)
+- Stage: 1→4 (real chart ingest + full run)
+- Open: author critique "results don't test the product" (2026-06-22, JOURNEY 33)
+- Related: 070 (via GDAL — better), 069 (B — ground truth/RMSE), 060 (golden crops)
 
-## Зачем
+## Why
 
-Все прежние прогоны — на чартах, которые я САМ синтезировал прореживанием DTM. Продукт («densify между
-РЕАЛЬНЫМИ charted-контурами») на реальной карте не проверен. A — быстрый путь: тянуть реальные объекты
-гидрографа через ArcGIS REST как JSON.
+All prior runs — on charts I myself synthesized by DTM decimation. Product ("densify between
+REAL charted contours") not tested on actual chart. A — fast path: pull real hydrographic
+objects via ArcGIS REST as JSON.
 
-## Доказано феасибилити
+## Feasibility proven
 
-NOAA ENC Direct REST (`gis.charttools.noaa.gov/.../encdirect/enc_general/MapServer`): слой 64
-`Depth_Contour_line` отдаёт изобаты с `VALDCO` (глубина) + полилинию (lat/lon); есть `SoundingsP` (49),
-`Depth_Area` (117). Реальный запрос вернул изобату VALDCO=18.2 м. Формат `f=json` (geojson не пошёл).
+NOAA ENC Direct REST (`gis.charttools.noaa.gov/.../encdirect/enc_general/MapServer`): layer 64
+`Depth_Contour_line` returns isobaths with `VALDCO` (depth) + polyline (lat/lon); also `SoundingsP` (49),
+`Depth_Area` (117). Real query returned isobath VALDCO=18.2 m. Format `f=json` (geojson did not work).
 
-## Что сделать
+## What to do
 
-1. `fetch_enc.py` (REST): DEPCNT(VALDCO)+SOUNDG+DEPARE в bbox → проекция lat/lon → метрический целочисл.
-   грид → `sparse.chart` (CONTOUR level=VALDCO; SOUNDING x y depth; DEPARE).
-2. CLI прогона из `sparse.chart` (readChart → TIN → CT → банки/тальвеги) + гейт-картинка.
-3. **Инварианты продукта:** originals-exact (реальные вершины воспроизведены ровно), bracket (синт.
-   изобаты между реальными держатся), нет NaN/падений. Визуальная правдоподобность densify.
+1. `fetch_enc.py` (REST): DEPCNT(VALDCO)+SOUNDG+DEPARE in bbox → project lat/lon → metric integer
+   grid → `sparse.chart` (CONTOUR level=VALDCO; SOUNDING x y depth; DEPARE).
+2. CLI run from `sparse.chart` (readChart → TIN → CT → banks/thalwegs) + gate image.
+3. **Product invariants:** originals-exact (real vertices reproduced exactly), bracket (synthetic
+   isobaths between real stay bracketed), no NaN/crashes. Visual plausibility of densify.
 
-## Минус A (почему есть и 070)
+## Minus A (why both 068 and 070 exist)
 
-Сервис может ГЕНЕРАЛИЗОВАТЬ/перепроецировать объекты; это не сам файл карты. Вернее — прямой S-57 (070).
+Service may GENERALIZE/reproject objects; it is not the chart file itself. Truer — direct S-57 (070).
 
-## Находки → JOURNEY обязательно.
+## Findings → JOURNEY mandatory.

@@ -1,12 +1,12 @@
-// Диагностика 084(D): ныряет ли TIN-поверхность в синтетический канал, и ПОЧЕМУ поперечные рёбра не
-// разворачиваются вдоль русла. Всё на ИСТИННОЙ оси канала (аналитически известна, ground truth).
-//  (1) ПРОФИЛЬ ВДОЛЬ ОСИ — истинное дно русла vs наив(P1) vs геоморф. surplus = истина − поверхность.
-//  (2) ПОПЕРЕЧНЫЕ РЁБРА ДО/ПОСЛЕ ddtSwap — сколько пересекает ось и висит выше дна; меняет ли это своп.
-//      (ВАЖНО: buildStage4Mesh НЕ применяет ddtSwap — мерим чистый Делоне и сами гоняем своп.)
-//  (3) ПОЧЕМУ НЕ СВОПНУЛОСЬ — для каждого высокого поперечного ребра: выпуклый ли квад (можно ли флипнуть)
-//      и куда легла бы АЛЬТЕРНАТИВНАЯ диагональ (r,s) — тоже мостит поверху? Тогда свопать нечего: у квада
-//      нет донной вершины, обе диагонали висят над руслом → нужна вставка (083), не своп.
-// ТОЛЬКО логика/замер; пайплайн не трогает. Парный к ddt_truth.cpp (адекватность диагоналей).
+// Diagnostic 084(D): does the TIN surface dive into the synthetic channel, and WHY do transverse edges
+// not orient along the channel. All on the TRUE channel axis (analytically known, ground truth).
+//  (1) PROFILE ALONG AXIS — true channel bed vs naive(P1) vs geomorph. surplus = truth − surface.
+//  (2) TRANSVERSE EDGES BEFORE/AFTER ddtSwap — how many cross the axis and hang above bottom; does swap change this.
+//      (IMPORTANT: buildStage4Mesh does NOT apply ddtSwap — we measure pure Delaunay and run swap ourselves.)
+//  (3) WHY NOT SWAPPED — for each high transverse edge: is the quad convex (can it be flipped)
+//      and where would the ALTERNATIVE diagonal (r,s) go — also bridges above? Then no swap is needed: the quad
+//      lacks a bottom vertex, both diagonals hang above channel → needs insertion (083), not swap.
+// LOGIC/MEASUREMENT only; pipeline untouched. Paired with ddt_truth.cpp (diagonal adequacy).
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -28,11 +28,11 @@ using namespace leadline;
 namespace
 {
 
-constexpr double kScale = 1000.0; // units/meter buildStage4Mesh для аналитики (как ddt_truth)
+constexpr double kScale = 1000.0; // units/meter buildStage4Mesh for analytics (like ddt_truth)
 
 double axisX(const SeabedParams &p, double y) { return p.channelX0 + p.channelAmp * std::sin(p.channelWave * y); }
 
-// Третья (против ребра he) вершина грани.
+// Third vertex (opposite edge he) of face.
 int apexOf(const Dcel &d, int he)
 {
   const int n2 = d.halfEdges[static_cast<std::size_t>(d.halfEdges[static_cast<std::size_t>(he)].next)].next;
@@ -41,11 +41,11 @@ int apexOf(const Dcel &d, int he)
 
 struct Cross
 {
-  double t, px, py, deficit; // доля вдоль, точка пересечения оси, истина−P1_ребра (>0 = выше дна)
+  double t, px, py, deficit; // fraction along, axis intersection point, truth−P1_edge (>0 = above bottom)
   bool crosses;
 };
 
-// Пересекает ли отрезок вершин (a,b) ось канала; если да — точка и «насколько выше дна».
+// Does edge (a,b) cross channel axis; if yes — point and "how much above bottom".
 Cross crossAxis(const TinField &tin, const Quantizer &q, const SeabedParams &sp, int a, int b)
 {
   const std::vector<Point> &V = tin.ct.mesh.vertices;
@@ -69,7 +69,7 @@ struct XCount
   double worst, wx, wy;
 };
 
-// Сколько внутренних рёбер пересекает ось и висит выше дна (deficit). Пересобирает DCEL под текущий TIN.
+// How many interior edges cross axis and hang above bottom (deficit). Rebuilds DCEL for current TIN.
 XCount countTransverse(const TinField &tin, const Quantizer &q, const SeabedParams &sp)
 {
   const Dcel d = buildDcel(tin.ct);
@@ -107,7 +107,7 @@ XCount countTransverse(const TinField &tin, const Quantizer &q, const SeabedPara
 
 void report(const char *lbl, const XCount &x)
 {
-  std::printf("  %-16s пересекают ось=%-4d  выше дна >1м=%-4d >3м=%-3d  худшее=%.2f м @ (%.0f,%.0f)\n", lbl, x.crossing,
+  std::printf("  %-16s cross axis=%-4d  above bottom >1m=%-4d >3m=%-3d  worst=%.2f m @ (%.0f,%.0f)\n", lbl, x.crossing,
               x.high1, x.high3, x.worst, x.wx, x.wy);
 }
 
@@ -121,10 +121,10 @@ int main()
   const Stage4Mesh m = buildStage4Mesh(truth);
   const WallField wf = buildWallField(m.dcel, m.tin);
 
-  // (1) Профиль вдоль оси.
+  // (1) Profile along axis.
   double sumN = 0.0, sumG = 0.0, maxN = 0.0, maxG = 0.0, worstY = 0.0;
   int n = 0, hint = 0;
-  std::printf("(1) ПРОФИЛЬ ВДОЛЬ ОСИ (глубина м, + вниз). surplus = истина − поверхность (>0 = мост поверху)\n");
+  std::printf("(1) PROFILE ALONG AXIS (depth m, + down). surplus = truth − surface (>0 = bridge above)\n");
   for (double y = 20.0; y <= 980.0; y += 20.0)
   {
     const double ax = axisX(sp, y), zt = seabedDepth(sp, ax, y);
@@ -146,21 +146,21 @@ int main()
     maxG = std::max(maxG, sG);
     ++n;
   }
-  std::printf("  наив:    surplus mean=%.2f m  max=%.2f m @ y=%.0f\n", sumN / n, maxN, worstY);
-  std::printf("  геоморф: surplus mean=%.2f m  max=%.2f m\n\n", sumG / n, maxG);
+  std::printf("  naive:    surplus mean=%.2f m  max=%.2f m @ y=%.0f\n", sumN / n, maxN, worstY);
+  std::printf("  geomorph: surplus mean=%.2f m  max=%.2f m\n\n", sumG / n, maxG);
 
-  // (2) Поперечные рёбра ДО и ПОСЛЕ ddtSwap (своп НЕ в пайплайне — гоняем сами).
-  std::printf("(2) ПОПЕРЕЧНЫЕ РЁБРА ДО/ПОСЛЕ ddtSwap (buildStage4Mesh даёт чистый Делоне):\n");
-  report("Делоне (baseline)", countTransverse(m.tin, m.quant, sp));
+  // (2) Transverse edges BEFORE and AFTER ddtSwap (swap NOT in pipeline — we run it ourselves).
+  std::printf("(2) TRANSVERSE EDGES BEFORE/AFTER ddtSwap (buildStage4Mesh gives pure Delaunay):\n");
+  report("Delaunay (baseline)", countTransverse(m.tin, m.quant, sp));
   report("ddt minGain=0.01", countTransverse(ddtSwap(m.tin, kScale, 0.01).tin, m.quant, sp));
   report("ddt minGain=0", countTransverse(ddtSwap(m.tin, kScale, 0.0).tin, m.quant, sp));
   report("ddt mg=0 aw=0.1", countTransverse(ddtSwap(m.tin, kScale, 0.0, 0.1).tin, m.quant, sp));
 
-  // (3) ПОЧЕМУ не свопнулось: классифицируем высокие поперечные рёбра чистого Делоне. Чтобы не выдать
-  // желаемое за факт, по КАЖДОМУ проверяем, реально ли своп@mg=0 его убирает (членство в наборе рёбер).
+  // (3) WHY not swapped: classify high transverse edges of pure Delaunay. To avoid wishful thinking, for EACH
+  // we check if swap@mg=0 really removes it (membership in edge set).
   const Dcel d = buildDcel(m.tin.ct);
   const std::vector<Point> &V = m.tin.ct.mesh.vertices;
-  const TinField swapped = ddtSwap(m.tin, kScale, 0.0, 0.1).tin; // самый агрессивный своп
+  const TinField swapped = ddtSwap(m.tin, kScale, 0.0, 0.1).tin; // most aggressive swap
   std::set<std::pair<int, int>> swE;
   for (const Triangle &t : swapped.ct.mesh.triangles)
   {
@@ -181,11 +181,11 @@ int main()
     const Cross cur = crossAxis(m.tin, m.quant, sp, p, qd);
     if (!cur.crosses || cur.deficit <= 1.0)
     {
-      continue; // интересуют только высокие поперечные
+      continue; // only interested in high transverse
     }
     if (!swE.count({std::min(p, qd), std::max(p, qd)}))
     {
-      ++actuallyFlipped; // своп@mg=0 его всё-таки убрал
+      ++actuallyFlipped; // swap@mg=0 did remove it
       continue;
     }
     const int r = apexOf(d, he), s = apexOf(d, e.twin);
@@ -195,27 +195,27 @@ int main()
         orient2d(V[static_cast<std::size_t>(r)], V[static_cast<std::size_t>(s)], V[static_cast<std::size_t>(qd)]);
     if (!(o1 != 0 && o2 != 0 && (o1 > 0) != (o2 > 0)))
     {
-      ++nonConvex; // квад невыпуклый — флип невозможен в принципе
+      ++nonConvex; // quad non-convex — flip impossible in principle
       continue;
     }
-    const Cross alt = crossAxis(m.tin, m.quant, sp, r, s); // альтернативная диагональ
+    const Cross alt = crossAxis(m.tin, m.quant, sp, r, s); // alternative diagonal
     if (alt.crosses && alt.deficit > 1.0)
     {
-      ++bothBridge; // обе диагонали мостят высоко — свопать нечего, нужна донная вершина
+      ++bothBridge; // both diagonals bridge high — no swap possible, need bottom vertex
     }
     else
     {
-      ++altAlongButKept; // альт. диагональ вдоль оси ЕСТЬ, но ABN её НЕ выбрал (даже mg=0) — ABN тут слеп
+      ++altAlongButKept; // alt. diagonal along axis EXISTS, but ABN did NOT choose it (even mg=0) — ABN blind here
     }
   }
-  std::printf("\n(3) ПОЧЕМУ высокие поперечные рёбра (deficit>1м) НЕ свопаются вдоль русла "
-              "(своп@mg=0,aw=0.1 — самый агрессивный):\n");
-  std::printf("  своп ВСЁ-ТАКИ убрал:                          %d\n", actuallyFlipped);
-  std::printf("  квад НЕВЫПУКЛЫЙ (флип невозможен):            %d\n", nonConvex);
-  std::printf("  обе диагонали мостят (НЕТ донной вершины):    %d  <- свопом не лечится, нужна вставка 083\n",
+  std::printf("\n(3) WHY high transverse edges (deficit>1m) do NOT swap along channel "
+              "(swap@mg=0,aw=0.1 — most aggressive):\n");
+  std::printf("  swap DID remove it:                           %d\n", actuallyFlipped);
+  std::printf("  quad NON-CONVEX (flip impossible):            %d\n", nonConvex);
+  std::printf("  both diagonals bridge (NO bottom vertex):    %d  <- unsolvable by swap, needs insertion 083\n",
               bothBridge);
-  std::printf("  альт. вдоль оси ЕСТЬ, но ABN не выбрал:       %d  <- ABN(гладкость) слеп к руслу без донной "
-              "точки, не «порог высок»\n",
+  std::printf("  alt. along axis EXISTS, but ABN did not pick: %d  <- ABN(smoothness) blind to channel without bottom "
+              "point, not \"threshold high\"\n",
               altAlongButKept);
   return 0;
 }

@@ -7,8 +7,8 @@
 namespace leadline
 {
 
-// Отрезок изобаты: концы — координаты СЕТКИ в double (выходная геометрия, НЕ вершина TIN и НЕ
-// садится на целочисленную сетку). face — индекс грани-источника (для bracket-инварианта).
+// Isobath segment: endpoints are GRID coordinates in double (output geometry, NOT TIN vertex and does NOT
+// snap to integer grid). face — source face index (for bracket invariant).
 struct IsoSeg
 {
   double ax;
@@ -18,15 +18,15 @@ struct IsoSeg
   int face;
 };
 
-// Изобата одного уровня: несшитые отрезки (контракт как у contour_extract — без сшивки в v1).
+// Isobath at one level: unstitched segments (contract like contour_extract — no stitching in v1).
 struct IsoLevel
 {
   double level;
   std::vector<IsoSeg> segs;
 };
 
-// Face-marching по TIN: на каждой грани уровень пересекает ровно 2 straddling-ребра -> один
-// отрезок (P1-линейная глубина). Стены — барьеры по построению (срез пофайсовый). См. DECISIONS.
+// Face-marching over TIN: on each face, level crosses exactly 2 straddling edges → one
+// segment (P1-linear depth). Walls are barriers by construction (per-face cut). See DECISIONS.
 IsoLevel contourLevel(const TinField &tin, double level);
 std::vector<IsoLevel> contourLevels(const TinField &tin, const std::vector<double> &levels);
 

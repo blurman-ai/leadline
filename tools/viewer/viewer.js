@@ -1,15 +1,15 @@
-// leadline viewer (052+085) — ЧИСТАЯ ВИЗУАЛИЗАЦИЯ, ОДНА generic-рисовалка. Читает window.LEADLINE_PROBE
-// и рендерит СПИСОК именованных сущностей, которые добавил КОД: поверхности (P.surfaces) и слои
-// (P.layers) — каждая отдельный слой-чекбокс в одном плоском дереве (по группе из имени "группа/подпись").
-// Никакого хардкода фич: что код нарисовал — то и в меню. Сечение/вертикаль — глобальные. Не считаем
-// геометрию (сечение реюзает face-marching контракт src/contour_tin.cpp).
+// leadline viewer (052+085) — PURE VISUALIZATION, ONE generic renderer. Reads window.LEADLINE_PROBE
+// and renders a LIST of named entities added by CODE: surfaces (P.surfaces) and layers
+// (P.layers) — each a separate layer-checkbox in a single flat tree (by group from name "group/label").
+// No feature hardcode: what code drew — that is in the menu. Section/vertical — global. We don't compute
+// geometry (section reuses face-marching contract src/contour_tin.cpp).
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
 
 const P = window.LEADLINE_PROBE;
 if (!P) { throw new Error('probe_scene.js missing'); }
 
-const [xmin, ymin, xmax, ymax, zmin, zmax] = P.bbox; // probe-контракт
+const [xmin, ymin, xmax, ymax, zmin, zmax] = P.bbox; // probe contract
 const cx = (xmin + xmax) / 2, cy = (ymin + ymax) / 2, refD = (zmin + zmax) / 2;
 const span = Math.max(xmax - xmin, ymax - ymin) || 1;
 let vexag = 8, curLevel = refD;
@@ -37,9 +37,9 @@ const discTex = (() => {
 })();
 const split = (name) => { const i = name.indexOf('/'); return i > 0 ? [name.slice(0, i), name.slice(i + 1)] : [name, name]; };
 
-// --- entries: каждая именованная сущность кода = одна запись = один чекбокс --------------------------
+// --- entries: each named code entity = one record = one checkbox --------------------------
 const entries = [];      // {group, sub, obj, on, stage, rebuild, surf?}
-const surfEntries = [];  // подмножество поверхностей (для сечения)
+const surfEntries = [];  // subset of surfaces (for section)
 
 function makeSurfaceEntry(s) {
   const geom = new THREE.BufferGeometry();
@@ -59,7 +59,7 @@ function makeSurfaceEntry(s) {
   };
   rebuild();
   const [group, sub] = split(s.name);
-  const e = { group, sub, obj: mesh, on: surfEntries.length === 0, stage: null, rebuild, surf: s }; // первая поверхность вкл
+  const e = { group, sub, obj: mesh, on: surfEntries.length === 0, stage: null, rebuild, surf: s }; // first surface on
   surfEntries.push(e); return e;
 }
 
@@ -69,7 +69,7 @@ function buildPrim(kind, pr, color) {
   if (kind === 'points') return new THREE.Points(new THREE.BufferGeometry().setFromPoints(v),
     new THREE.PointsMaterial({ color, size: (pr.size || 3) * span * 0.0012, map: discTex,
       transparent: true, alphaTest: 0.5, depthWrite: false }));
-  // depthTest:false -> линии (контуры/рёбра) видны поверх сплошной поверхности, не прячутся под ней
+  // depthTest:false -> lines (contours/edges) visible on top of solid surface, not hidden beneath it
   if (kind === 'line') return new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(v),
     new THREE.LineBasicMaterial({ color, depthTest: false, transparent: true }));
   if (kind === 'polyline') return new THREE.Line(new THREE.BufferGeometry().setFromPoints(v),
@@ -92,9 +92,9 @@ function buildLayerObj(ly) {
   return g;
 }
 function defaultOn(ly) {
-  return ly.name.startsWith('апскейл/') || ly.name === 'карта/контуры' || ly.name === 'карта/стены' ||
-    ly.name === 'карта/причал' || ly.name === 'карта/соундинги-ямы' || ly.name === 'карта/соундинги-банки' ||
-    ly.name.startsWith('классификация/');
+  return ly.name.startsWith('upscale/') || ly.name === 'map/contours' || ly.name === 'map/walls' ||
+    ly.name === 'map/quay' || ly.name === 'map/soundings-pits' || ly.name === 'map/soundings-banks' ||
+    ly.name.startsWith('classification/');
 }
 function makeLayerEntry(ly) {
   let obj = buildLayerObj(ly); scene.add(obj);
@@ -105,7 +105,7 @@ function makeLayerEntry(ly) {
   return e;
 }
 
-// сечение — тоже сущность (марш по первой видимой поверхности)
+// section — also an entity (march over first visible surface)
 const section = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xff3b6b }));
 scene.add(section);
 function updateSection() {
@@ -125,11 +125,11 @@ function updateSection() {
   }
   section.geometry = new THREE.BufferGeometry().setFromPoints(pts);
 }
-const sectionEntry = { group: 'разрез', sub: 'сечение', obj: section, on: true, stage: null,
+const sectionEntry = { group: 'section', sub: 'section', obj: section, on: true, stage: null,
   color: '#ff3b6b', rebuild: updateSection };
 
-// Регулярная сетка (дем): триангулируем в JS (передаём компактно z[], меш строит вьювер) и гоним
-// через тот же путь, что поверхность — wireframe/сечение/пик работают одинаково.
+// Regular grid (DEM): triangulate in JS (passed compactly as z[], mesh built by viewer) and run
+// through the same path as surface — wireframe/section/pick work the same way.
 function gridToSurf(g) {
   const vertices = [], z = [], triangles = [];
   for (let j = 0; j < g.ny; j++) for (let i = 0; i < g.nx; i++) {
@@ -141,12 +141,12 @@ function gridToSurf(g) {
   }
   return { name: g.name, vertices, triangles, z };
 }
-for (const g of (P.grids || [])) entries.push(makeSurfaceEntry(gridToSurf(g))); // дем первым -> вкл по умолчанию
+for (const g of (P.grids || [])) entries.push(makeSurfaceEntry(gridToSurf(g))); // DEM first -> on by default
 for (const s of (P.surfaces || [])) entries.push(makeSurfaceEntry(s));
 entries.push(sectionEntry);
 for (const ly of (P.layers || [])) entries.push(makeLayerEntry(ly));
 
-function applyVis() { for (const e of entries) e.obj.visible = e.on; } // стадий-фильтра нет — управляем слоями
+function applyVis() { for (const e of entries) e.obj.visible = e.on; } // no stage filter — layers controlled directly
 function rebuildAll() { for (const e of entries) e.rebuild(); updateSection(); applyVis(); }
 
 // --- camera fly / pick --------------------------------------------------------------------------
@@ -171,7 +171,7 @@ renderer.domElement.addEventListener('dblclick', (ev) => {
   tween(p, p.clone().add(dir.multiplyScalar(camera.position.distanceTo(controls.target))));
 });
 
-// --- единая панель: глобальное + плоское дерево слоёв + стадии + ориентиры + фидбек ---------------
+// --- unified panel: global + flat layer tree + stages + landmarks + feedback ---------------
 const panel = document.getElementById('panel');
 function grp(title) {
   const d = document.createElement('div'); d.className = 'grp';
@@ -185,20 +185,20 @@ function check(label, on, cb, color) {
   l.appendChild(document.createTextNode(' ' + label)); return l;
 }
 
-// глобальные: вертикаль + сечение L
-const vg = grp('Вертикаль ×8'); const vex = document.createElement('input');
+// global: vertical + section L
+const vg = grp('Vertical ×8'); const vex = document.createElement('input');
 vex.type = 'range'; vex.min = '1'; vex.max = '30'; vex.value = '8'; vg.appendChild(vex);
-vex.addEventListener('input', () => { vexag = +vex.value; vg.querySelector('strong').textContent = 'Вертикаль ×' + vexag; rebuildAll(); });
-const sg = grp('Сечение L = — м'); const lvl = document.createElement('input');
+vex.addEventListener('input', () => { vexag = +vex.value; vg.querySelector('strong').textContent = 'Vertical ×' + vexag; rebuildAll(); });
+const sg = grp('Section L = — m'); const lvl = document.createElement('input');
 lvl.type = 'range'; lvl.min = (zmin + 0.05).toFixed(2); lvl.max = (zmax - 0.05).toFixed(2); lvl.step = '0.05';
 lvl.value = refD.toFixed(2); sg.appendChild(lvl);
-lvl.addEventListener('input', () => { curLevel = +lvl.value; sg.querySelector('strong').textContent = 'Сечение L = ' + curLevel.toFixed(2) + ' м'; updateSection(); });
-// вид поверхности: solid/каркас — глобально для ВСЕХ поверхностей, независимо от слоёв
-const wg = grp('Вид поверхности');
-wg.appendChild(check('каркас (wireframe)', false, (on) => { for (const e of surfEntries) e.obj.material.wireframe = on; }));
+lvl.addEventListener('input', () => { curLevel = +lvl.value; sg.querySelector('strong').textContent = 'Section L = ' + curLevel.toFixed(2) + ' m'; updateSection(); });
+// surface view: solid/wireframe — global for ALL surfaces, regardless of layers
+const wg = grp('Surface view');
+wg.appendChild(check('wireframe', false, (on) => { for (const e of surfEntries) e.obj.material.wireframe = on; }));
 
-// плоское дерево: все сущности кода по группам
-const tree = grp('Слои (всё, что нарисовал код)');
+// flat tree: all code entities by group
+const tree = grp('Layers (everything code drew)');
 const byGroup = {};
 for (const e of entries) (byGroup[e.group] ||= []).push(e);
 for (const gname of Object.keys(byGroup)) {
@@ -209,8 +209,8 @@ for (const gname of Object.keys(byGroup)) {
 }
 
 if ((P.landmarks || []).length) {
-  const b = grp('Лети сюда'), sel = document.createElement('select'); sel.style.width = '100%';
-  sel.innerHTML = '<option value="-1">— ориентир —</option>';
+  const b = grp('Fly here'), sel = document.createElement('select'); sel.style.width = '100%';
+  sel.innerHTML = '<option value="-1">— landmark —</option>';
   P.landmarks.forEach((l, i) => { sel.innerHTML += `<option value="${i}">${l.name}</option>`; });
   sel.addEventListener('change', () => {
     const i = +sel.value; if (i < 0) return;
@@ -220,22 +220,22 @@ if ((P.landmarks || []).length) {
   });
   b.appendChild(sel);
 }
-const fb = grp('Обратная связь');
-const fbSt = document.createElement('div'); fbSt.textContent = 'Shift+клик по поверхности — заметка'; fb.appendChild(fbSt);
+const fb = grp('Feedback');
+const fbSt = document.createElement('div'); fbSt.textContent = 'Shift+click on surface — add note'; fb.appendChild(fbSt);
 renderer.domElement.addEventListener('click', (ev) => {
   if (!ev.shiftKey) return;
   const p = pickPoint(ev); if (!p) return;
   const world = [p.x + cx, cy - p.z, refD - p.y / vexag];
-  const note = prompt('Заметка к точке (мировые ' + world.map((n) => n.toFixed(1)).join(', ') + '):');
+  const note = prompt('Note for point (world ' + world.map((n) => n.toFixed(1)).join(', ') + '):');
   if (note === null) return;
   const rec = { x: world[0], y: world[1], depth: world[2], note };
   fetch('/feedback', { method: 'POST', body: JSON.stringify(rec) })
-    .then((r) => { fbSt.textContent = r.ok ? 'feedback -> feedback.json' : 'нет эндпоинта — в буфере'; })
-    .catch(() => { navigator.clipboard?.writeText(JSON.stringify(rec)); fbSt.textContent = 'нет сервера — JSON в буфере'; });
+    .then((r) => { fbSt.textContent = r.ok ? 'feedback -> feedback.json' : 'no endpoint — in clipboard'; })
+    .catch(() => { navigator.clipboard?.writeText(JSON.stringify(rec)); fbSt.textContent = 'no server — JSON in clipboard'; });
 });
 
 // --- init ---------------------------------------------------------------------------------------
-sg.querySelector('strong').textContent = 'Сечение L = ' + curLevel.toFixed(2) + ' м';
+sg.querySelector('strong').textContent = 'Section L = ' + curLevel.toFixed(2) + ' m';
 updateSection(); applyVis();
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight);

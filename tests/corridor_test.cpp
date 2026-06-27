@@ -56,7 +56,7 @@ Corridor classAt(const Mesh &m, double wx, double wy)
   return (f < 0) ? Corridor::Slope : classifyCorridor(CorridorView{m.tin, m.dcel, m.af}, f, q);
 }
 
-// Печать сырья замыкания (kc, профиль drop, замкнутые пары, aniso) для диагностики формы.
+// Print closure raw data (kc, drop profile, closed pairs, aniso) for shape diagnostics.
 void dumpProbe(const Mesh &m, const char *tag, double wx, double wy)
 {
   const Point q = m.quant.toGrid(wx, wy);
@@ -104,10 +104,10 @@ const char *name(Corridor c)
 
 } // namespace
 
-// Профиль замыкания различает форму, не завися от ориентации: ось канала (kc<0, замкнуто поперёк,
-// открыта одна пара осей) -> Channel; центр банки (kc>0, замкнута во все стороны) -> Bank; фоновый
-// склон вдали от обоих -> Slope. До профиля 2-осевая проба переворачивала ось на грубой сетке и
-// звала канал ямой, а банку — гребнем (см. dumpProbe-строки в stderr).
+// Closure profile distinguishes shape regardless of orientation: channel axis (kc<0, closed across,
+// one pair of axes open) -> Channel; bank center (kc>0, closed in all directions) -> Bank; background
+// slope far from both -> Slope. Before closure profile, 2-axis probe flipped axis on coarse grid and
+// called channel a pit, bank a ridge (see dumpProbe lines in stderr).
 LL_TEST(corridor_detects_channel_bank_slope)
 {
   const SeabedParams p;
@@ -120,11 +120,11 @@ LL_TEST(corridor_detects_channel_bank_slope)
   dumpProbe(m, "channel-axis", cx400, 400.0);
   dumpProbe(m, "bank", p.bankX, p.bankY);
   CHECK(ch == Corridor::Channel);
-  CHECK(bk == Corridor::Bank); // банка = замкнутая мель (все пары замкнуты), не вытянутый гребень
+  CHECK(bk == Corridor::Bank); // bank = closed shallows (all pairs closed), not elongated ridge
   CHECK(sl == Corridor::Slope);
 }
 
-// Детерминизм: один вход -> один класс.
+// Determinism: one input -> one class.
 LL_TEST(corridor_is_deterministic)
 {
   const SeabedParams p;

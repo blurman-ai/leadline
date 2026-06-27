@@ -1,45 +1,45 @@
-# 004 — Точные предикаты orient2d / incircle + тесты на exactness
+# 004 — Exact predicates orient2d / incircle + exactness tests
 
-- Стадия: 0 (foundation, технический фундамент — BRIEF §9 "First action")
-- Модуль: PREDICATES
-- Сложность: hard
-- Зависит от: 003
-- Блокирует: Стадию 2 (CDT). Для гейта Стадии 1 не на критическом пути, но §9 требует первым.
+- Stage: 0 (foundation, technical bedrock — BRIEF §9 "First action")
+- Module: PREDICATES
+- Complexity: hard
+- Depends on: 003
+- Blocks: Stage 2 (CDT). Not critical path for Stage 1 gate, but §9 requires it first.
 
-## Цель
+## Goal
 
-Дать математически точный знак `orient2d` и `incircle` на целочисленных координатах —
-бедрок корректности CDT. Никаких double/epsilon (BRIEF §2).
+Provide mathematically exact sign of `orient2d` and `incircle` on integer coordinates —
+bedrock of CDT correctness. No double/epsilon (BRIEF §2).
 
-## Что сделать
+## What to do
 
-- `orient2d` через знак детерминанта в `__int128` (целые координаты).
-- `incircle` — точный знак; если диапазон требует — big-int (boost::multiprecision,
-  записать в THIRD_PARTY) или Shewchuk `predicates.c` (public domain).
-- Решение «__int128 vs Shewchuk vs big-int» зафиксировать в DECISIONS.md с источником.
+- `orient2d` via determinant sign in `__int128` (integer coordinates).
+- `incircle` — exact sign; if range demands — big-int (boost::multiprecision,
+  record in THIRD_PARTY) or Shewchuk `predicates.c` (public domain).
+- Fix "__int128 vs Shewchuk vs big-int" decision in DECISIONS.md with source.
 
 ## Acceptance (DoD)
 
-- Юнит-тесты на near-collinear / длинных рёбрах, где `double` **переворачивает знак** —
-  точный предикат даёт верный знак. Включить пары, ломающие наивный double (как в
+- Unit tests on near-collinear / long edges where `double` **flips sign** —
+  exact predicate gives correct sign. Include pairs that break naive double (as in
   Kettner et al.).
-- Все тесты зелёные; ни одной ветки на эпсилонах.
+- All tests green; no epsilon branches.
 
-## Публичные источники
+## Public sources
 
 Shewchuk 1997 *Adaptive Precision Floating-Point Arithmetic and Fast Robust Geometric
 Predicates*; Kettner et al. *Classroom Examples of Robustness Problems in Geometric
 Computations*. (BRIEF §2–§3.)
 
-## Заметки clean-room
+## Clean-room notes
 
-Точные предикаты — public/standard, легально чисто и технически чище наивного
-double-подхода. Если для incircle не найдётся публичного пути под нужный диапазон — STOP.
+Exact predicates — public/standard, legally clean and technically superior to naive
+double approach. If no public path found for incircle at needed range — STOP.
 
 ---
 
-## Результат (выполнено 2026-06-19)
-- **Реализовано:** src/predicates.{h,cpp} — `orient2d`, `inCircle` в `__int128`.
-- **Как работает:** знак целочисленного детерминанта; точно при `|coord| <= kGridMax`.
-- **Проверено:** tests/predicates_test.cpp (6 тестов), ключевые: `orient2d_exact_where_double_loses_sign` (наивный double→0.0, точный→+1) и `incircle_large_scale_is_exact` (k=2^29: on/in/out по 1 единице, где double не представляет k²=2⁵⁸).
-- **Диагностика:** при `|coord| > kGridMax` возможен overflow → ассерт в `Quantizer` ловит на входе; future — big-int (boost::multiprecision).
+## Result (completed 2026-06-19)
+- **Implemented:** src/predicates.{h,cpp} — `orient2d`, `inCircle` in `__int128`.
+- **How it works:** integer determinant sign; exact for `|coord| <= kGridMax`.
+- **Verified:** tests/predicates_test.cpp (6 tests), key: `orient2d_exact_where_double_loses_sign` (naive double→0.0, exact→+1) and `incircle_large_scale_is_exact` (k=2^29: on/in/out by 1 unit where double cannot represent k²=2⁵⁸).
+- **Diagnostics:** at `|coord| > kGridMax` overflow possible → assert in `Quantizer` catches on input; future — big-int (boost::multiprecision).

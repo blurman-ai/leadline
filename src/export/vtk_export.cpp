@@ -24,7 +24,7 @@ void writeScalar(std::ofstream &out, const char *name, const std::vector<double>
   }
 }
 
-// CELLS + CELL_TYPES (VTK_TRIANGLE=5) для треугольников TIN.
+// CELLS + CELL_TYPES (VTK_TRIANGLE=5) for TIN triangles.
 void writeCells(std::ofstream &out, const ViewerData &data)
 {
   out << "CELLS " << data.tris.size() << ' ' << data.tris.size() * 4 << '\n';
@@ -96,11 +96,11 @@ void writeTruth(const ViewerData &data, const std::string &path)
   writeScalar(out, "depth", data.truthZ);
 }
 
-// Сборка точек/линий sparse в один POLYDATA: соундинги -> VERTICES, контуры/стены -> LINES.
+// Assemble points/lines sparse into single POLYDATA: soundings -> VERTICES, contours/walls -> LINES.
 struct SparseMesh
 {
   std::vector<ViewerPt> pts;
-  std::vector<double> val; // POINT_DATA: глубина соундинга / уровень контура / 0
+  std::vector<double> val; // POINT_DATA: sounding depth / contour level / 0
   std::vector<std::vector<int>> lines;
   int nSound = 0;
 };
@@ -171,7 +171,7 @@ void writeSparseGeometry(std::ofstream &out, const SparseMesh &m)
   }
 }
 
-// feature: 0 соундинг, 1 контур, 2 стена — порядок ячеек VERTICES, затем LINES.
+// feature: 0 sounding, 1 contour, 2 wall — cell order VERTICES, then LINES.
 void writeSparseFeature(std::ofstream &out, const ViewerData &data, const SparseMesh &m)
 {
   out << "CELL_DATA " << (m.nSound + static_cast<int>(m.lines.size()))

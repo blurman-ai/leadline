@@ -91,21 +91,21 @@ bool isClassifiableFace(const FeatureLabelView &view, int face)
   return !faceTouchesHull(view.dcel, face) && !faceTouchesTinFrame(view.tin, face);
 }
 
-// Коридор-метка -> фича: канал/яма напрямую; банка — по кривизне ИЛИ membership; выпуклый вытянутый
-// коридор с слабой membership -> гребень. Unknown = коридор не решил, падаем в flat/slope у вызывающего.
+// Corridor-label → feature: channel/pit direct; bank by curvature OR membership; convex elongated
+// corridor with weak membership → ridge. Unknown = corridor did not decide, fall back to flat/slope in caller.
 BathyFeature corridorFeature(Corridor c, double bankMu)
 {
   if (c == Corridor::Channel)
   {
     return BathyFeature::Channel;
   }
-  if (c == Corridor::Pit) // вогнуто во все стороны -> замкнутая котловина (а не русло)
+  if (c == Corridor::Pit) // concave all around → closed depression (not channel)
   {
     return BathyFeature::Pit;
   }
   if (c == Corridor::Bank || bankMu >= 0.85 || (c == Corridor::Ridge && bankMu >= 0.7))
   {
-    return BathyFeature::Bank; // замкнутая мель по кривизне ИЛИ подтверждённая membership
+    return BathyFeature::Bank; // closed shoal by curvature OR confirmed membership
   }
   return c == Corridor::Ridge ? BathyFeature::Ridge : BathyFeature::Unknown;
 }

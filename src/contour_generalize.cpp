@@ -15,7 +15,7 @@ namespace
 using Key = std::pair<std::int64_t, std::int64_t>;
 Key key(const Point &p) { return {p.x, p.y}; }
 
-// Граф сшивки: точки + смежность (сосед, индекс ребра) + флаги использованных рёбер.
+// Stitch graph: points + adjacency (neighbor, edge index) + used-edge flags.
 struct StitchGraph
 {
   std::vector<Point> pts;
@@ -35,7 +35,7 @@ struct StitchGraph
     return false;
   }
 
-  // Пройти цепочку от start по неиспользованным рёбрам до тупика; помечает пройденные рёбра.
+  // Walk chain from start via unused edges to dead-end; marks traversed edges.
   std::vector<Point> walk(int start)
   {
     std::vector<Point> chain{pts[static_cast<std::size_t>(start)]};
@@ -60,7 +60,7 @@ struct StitchGraph
   }
 };
 
-// Двусторонняя смежность из рёбер (каждое ребро — обе вершины) + сброс флагов used.
+// Bidirectional adjacency from edges (each edge — both vertices) + reset used flags.
 void buildAdjacency(StitchGraph &g, const std::vector<std::array<int, 2>> &edge)
 {
   g.adj.resize(g.pts.size());
@@ -72,7 +72,7 @@ void buildAdjacency(StitchGraph &g, const std::vector<std::array<int, 2>> &edge)
   g.used.assign(edge.size(), false);
 }
 
-// Построить граф сшивки: интернировать точки в индексы, собрать рёбра, затем смежность.
+// Build stitch graph: intern points to indices, gather edges, then adjacency.
 StitchGraph buildStitchGraph(const std::vector<Segment> &segs)
 {
   std::map<Key, int> id;
@@ -99,14 +99,14 @@ StitchGraph buildStitchGraph(const std::vector<Segment> &segs)
   return g;
 }
 
-// Сшить неупорядоченные отрезки в полилинии. Концы соседних кроссингов marching-squares точно
-// совпадают (одна квантизация той же точки), поэтому склейка по точному равенству корректна.
-// Замкнутое кольцо приходит цепочкой с front()==back(); открытая дуга — концы степени 1.
+// Stitch unordered segments into polylines. Endpoints of adjacent marching-squares crossings
+// coincide exactly (one quantization of same point), so joining by exact equality is correct.
+// Closed ring arrives as chain with front() == back(); open arc has degree-1 endpoints.
 std::vector<std::vector<Point>> stitch(const std::vector<Segment> &segs)
 {
   StitchGraph g = buildStitchGraph(segs);
   std::vector<std::vector<Point>> chains;
-  for (std::size_t v = 0; v < g.pts.size(); ++v) // открытые дуги — от концов (нечётная степень)
+  for (std::size_t v = 0; v < g.pts.size(); ++v) // open arcs start from endpoints (odd degree)
   {
     if (g.adj[v].size() % 2 == 1)
     {
@@ -116,7 +116,7 @@ std::vector<std::vector<Point>> stitch(const std::vector<Segment> &segs)
       }
     }
   }
-  for (std::size_t v = 0; v < g.pts.size(); ++v) // остаток — замкнутые кольца
+  for (std::size_t v = 0; v < g.pts.size(); ++v) // remainder — closed rings
   {
     while (g.hasFree(static_cast<int>(v)))
     {
@@ -126,7 +126,7 @@ std::vector<std::vector<Point>> stitch(const std::vector<Segment> &segs)
   return chains;
 }
 
-// Перпендикуляр от p до прямой a-b больше eps? Точно: cross^2 > eps^2*len^2 (a==b -> |ap|>eps).
+// Is perpendicular from p to line a-b greater than eps? Exactly: cross^2 > eps^2*len^2 (a==b → |ap| > eps).
 bool farther(const Point &a, const Point &b, const Point &p, std::int64_t eps)
 {
   const __int128 dx = b.x - a.x;
@@ -143,7 +143,7 @@ bool farther(const Point &a, const Point &b, const Point &p, std::int64_t eps)
   return cross * cross > e2 * len2;
 }
 
-// |cross(a->b, a->p)|^2 — мера удалённости p от прямой a-b при общем знаменателе len2.
+// |cross(a->b, a->p)|^2 — distance measure of p from line a-b with common denominator len2.
 __int128 crossSq(const Point &a, const Point &b, const Point &p)
 {
   const __int128 cross =
@@ -151,7 +151,7 @@ __int128 crossSq(const Point &a, const Point &b, const Point &p)
   return cross * cross;
 }
 
-// Douglas-Peucker по индексам [lo,hi]: в keep уходят сохранённые внутренние индексы (по возрастанию).
+// Douglas-Peucker over indices [lo,hi]: kept stores preserved interior indices (ascending).
 void douglasPeucker(const std::vector<Point> &pl, int lo, int hi, std::int64_t eps, std::vector<int> &keep)
 {
   if (hi <= lo + 1)
@@ -179,7 +179,7 @@ void douglasPeucker(const std::vector<Point> &pl, int lo, int hi, std::int64_t e
   }
 }
 
-// Расстояние² от p до отрезка a-b ≤ m²? Точно в __int128 (clamp к концам отрезка).
+// Is distance² from p to segment a-b ≤ m²? Exactly in __int128 (clamped to segment ends).
 bool withinMargin(const Point &p, const Point &a, const Point &b, std::int64_t m)
 {
   const __int128 abx = b.x - a.x;
@@ -199,11 +199,11 @@ bool withinMargin(const Point &p, const Point &a, const Point &b, std::int64_t m
     const __int128 bpy = p.y - b.y;
     return bpx * bpx + bpy * bpy <= m2;
   }
-  // перпендикуляр² = |ap|² - dot²/len2 ; сравниваем ×len2, чтобы остаться в целых
+  // perp² = |ap|² - dot²/len2 ; multiply by len2 to stay in integers
   return (apx * apx + apy * apy) * len2 - dot * dot <= m2 * len2;
 }
 
-// Вершина у break-line — её НЕ упрощаем (якорь DP), иначе контур вдоль констрейнта даёт сливер.
+// Vertex near break-line — NOT simplified (DP anchor), else contour along constraint gives sliver.
 bool nearBreakLine(const Point &p, const std::vector<Segment> &lines, std::int64_t margin)
 {
   if (margin <= 0)
@@ -220,12 +220,12 @@ bool nearBreakLine(const Point &p, const std::vector<Segment> &lines, std::int64
   return false;
 }
 
-// Индексы сохранённых вершин цепочки: концы + вершины у break-lines — якоря, между ними Douglas-Peucker.
+// Indices of kept chain vertices: endpoints + vertices at break-lines are anchors, Douglas-Peucker between them.
 std::vector<int> keepIndices(const std::vector<Point> &chain, std::int64_t eps, const std::vector<Segment> &lines,
                              std::int64_t margin)
 {
   const int last = static_cast<int>(chain.size()) - 1;
-  std::vector<int> anchors{0}; // концы + защищённые вершины разбивают цепочку на DP-участки
+  std::vector<int> anchors{0}; // endpoints + protected vertices break chain into DP segments
   for (int k = 1; k < last; ++k)
   {
     if (nearBreakLine(chain[static_cast<std::size_t>(k)], lines, margin))

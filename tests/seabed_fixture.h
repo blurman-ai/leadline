@@ -1,13 +1,13 @@
 #pragma once
 
-// Общая ленивая фикстура аналитической сцены (задача 097, путь 2): строит truth + Stage4Mesh
-// для дефолтных SeabedParams ОДИН раз на каждый GridSpec и кэширует. Десятки read-only тестов
-// перестраивали один и тот же mesh (~80 мс каждый) — теперь делят построение.
+// Shared lazy fixture for an analytic scene (task 097, path 2): builds truth + Stage4Mesh
+// for default SeabedParams ONCE per GridSpec and caches it. Dozens of read-only tests
+// used to rebuild the same mesh (~80 ms each) — now they share the build.
 //
-// ТОЛЬКО для read-only тестов: всё внутри отдаётся как const&, и потребители mesh (locateFace,
-// baryDepth, geomorphDepthAt, buildWallField, classifyCritical, …) берут const — поэтому тип-система
-// сама запрещает мутацию. Тест, которому нужно построить mesh ДВАЖДЫ (детерминизм) или изменить его
-// (refine/sliver), фикстуру не использует, а строит свой через buildStage4Mesh.
+// ONLY for read-only tests: everything is returned as const&, and mesh consumers (locateFace,
+// baryDepth, geomorphDepthAt, buildWallField, classifyCritical, …) take const — so the type system
+// itself forbids mutation. A test that needs to build mesh TWICE (determinism) or modify it
+// (refine/sliver) does not use the fixture but builds its own via buildStage4Mesh.
 
 #include <map>
 #include <tuple>

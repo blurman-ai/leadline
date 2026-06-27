@@ -18,7 +18,7 @@ namespace
 
 double depthOf(const TinField &tin, int v) { return tin.depth[static_cast<std::size_t>(v)]; }
 
-// Третья (противоположная ребру he) вершина грани полуребра he.
+// Third (opposite the edge he) vertex of the halfedge's face.
 int apexOf(const Dcel &dcel, int he)
 {
   const int n1 = dcel.halfEdges[static_cast<std::size_t>(he)].next;
@@ -26,7 +26,7 @@ int apexOf(const Dcel &dcel, int he)
   return dcel.halfEdges[static_cast<std::size_t>(n2)].origin;
 }
 
-// CCW-ориентированная тройка (orient2d > 0 — уже CCW).
+// CCW-oriented triple (orient2d > 0 — already CCW).
 Triangle ccwTriangle(const std::vector<Point> &v, int a, int b, int c)
 {
   if (orient2d(v[static_cast<std::size_t>(a)], v[static_cast<std::size_t>(b)], v[static_cast<std::size_t>(c)]) > 0)
@@ -41,9 +41,9 @@ struct Vec3
   double x, y, z;
 };
 
-// Нормаль P1-плоскости грани (a,b,c): XY целые (грид-юниты), z=depth·zs приведён к ТЕМ ЖЕ юнитам
-// (zs=units/meter), иначе нормали почти вертикальны и ABN искусственно мизерный/scale-зависимый.
-// Тройку берём CCW → знак нормали согласован между гранями (nz>0). Не нормирована.
+// Normal of P1-plane of face (a,b,c): XY integer (grid-units), z=depth·zs scaled to THE SAME units
+// (zs=units/meter), otherwise normals are nearly vertical and ABN artificially tiny/scale-dependent.
+// Triple taken CCW → normal sign consistent across faces (nz>0). Not normalized.
 Vec3 faceNormal(const TinField &tin, int a, int b, int c, double zs)
 {
   const std::vector<Point> &vs = tin.ct.mesh.vertices;
@@ -58,7 +58,7 @@ Vec3 faceNormal(const TinField &tin, int a, int b, int c, double zs)
   return Vec3{e1y * e2z - e1z * e2y, e1z * e2x - e1x * e2z, e1x * e2y - e1y * e2x};
 }
 
-// ABN двух граней: 1 − cos(угол между нормалями) ∈ [0,2]; 0 — копланарны.
+// ABN of two faces: 1 − cos(angle between normals) ∈ [0,2]; 0 — coplanar.
 double abnPair(const Vec3 &m, const Vec3 &n)
 {
   const double dot = m.x * n.x + m.y * n.y + m.z * n.z;
@@ -67,17 +67,17 @@ double abnPair(const Vec3 &m, const Vec3 &n)
   return (mm == 0.0 || nn == 0.0) ? 0.0 : 1.0 - dot / (mm * nn);
 }
 
-// Квад вокруг внутреннего ребра: p,q — диагональ; r,s — apex'ы граней f,g. ho[4] — четыре внешних
-// полуребра (ВНЕ квада, для оценки их ABN до/после flip); inFace[4] — грани квада за этими рёбрами.
+// Quad around an interior edge: p,q — diagonal; r,s — apexes of faces f,g. ho[4] — four outer
+// halfedges (OUTSIDE the quad, for evaluating their ABN before/after flip); inFace[4] — quad faces behind these edges.
 struct Quad
 {
   int p, q, r, s;
   int f, g;
-  int ho[4];                  // внешние полурёбра граней f,g (q→r, r→p, p→s, s→q)
-  int oldApex[4], newApex[4]; // третья вершина внутр. грани этого ребра до/после flip
+  int ho[4];                  // outer halfedges of faces f,g (q→r, r→p, p→s, s→q)
+  int oldApex[4], newApex[4]; // third vertex of interior face of this edge before/after flip
 };
 
-// Выпуклость квада (точный orient2d): p,q по разные стороны новой диагонали (r,s).
+// Convexity of quad (exact orient2d): p,q on opposite sides of new diagonal (r,s).
 bool convex(const TinField &tin, const Quad &c)
 {
   const std::vector<Point> &v = tin.ct.mesh.vertices;
@@ -88,14 +88,14 @@ bool convex(const TinField &tin, const Quad &c)
   return o1 != 0 && o2 != 0 && (o1 > 0) != (o2 > 0);
 }
 
-// Свободно ли полуребро (есть внешняя грань, не constrained/wall).
+// Is halfedge free (has outer face, not constrained/wall).
 bool freeEdge(const Dcel &dcel, int he)
 {
   const HalfEdge &e = dcel.halfEdges[static_cast<std::size_t>(he)];
   return e.twin >= 0 && !e.constrained && !e.wall;
 }
 
-// Собрать квад для диагонального полуребра he (его грань f, твин-грань g).
+// Build quad for diagonal halfedge he (its face f, twin-face g).
 Quad makeQuad(const Dcel &dcel, int he)
 {
   const HalfEdge &e = dcel.halfEdges[static_cast<std::size_t>(he)];
@@ -110,8 +110,8 @@ Quad makeQuad(const Dcel &dcel, int he)
   return c;
 }
 
-// Изменение ABN-вклада внешнего ребра ho при смене третьей вершины его внутр. грани oldApex→newApex.
-// Внешняя грань (за ho) не меняется; 0, если ho не свободно (constrained/wall/граница — не в функционале).
+// Change in ABN contribution of outer edge ho when third vertex of its interior face changes oldApex→newApex.
+// Outer face (behind ho) doesn't change; 0 if ho is not free (constrained/wall/boundary — not in functional).
 double outerDelta(const TinField &tin, const Dcel &dcel, const Quad &c, int k, double zs)
 {
   const int ho = c.ho[k];
@@ -127,8 +127,8 @@ double outerDelta(const TinField &tin, const Dcel &dcel, const Quad &c, int k, d
   return abnPair(faceNormal(tin, u, w, newApex, zs), out) - abnPair(faceNormal(tin, u, w, oldApex, zs), out);
 }
 
-// Косинус НАИМЕНЬШЕГО угла грани (a,b,c) = МАКСИМУМ косинусов трёх углов. Чем тоньше грань (меньше
-// мин-угол), тем БОЛЬШЕ это значение → сравнения мин-углов идут как сравнения косинусов наоборот.
+// Cosine of SMALLEST angle of face (a,b,c) = MAXIMUM of cosines of three angles. The thinner the face (smaller
+// min-angle), the LARGER this value → comparisons of min-angles go as cosine comparisons in reverse.
 double triMaxCos(const std::vector<Point> &v, int a, int b, int c)
 {
   const Point &A = v[static_cast<std::size_t>(a)], &B = v[static_cast<std::size_t>(b)],
@@ -140,29 +140,29 @@ double triMaxCos(const std::vector<Point> &v, int a, int b, int c)
   const double lc = std::sqrt(cax * cax + cay * cay);
   if (la == 0.0 || lb == 0.0 || lc == 0.0)
   {
-    return 1.0; // вырожденная — максимально «щепка»
+    return 1.0; // degenerate — maximally "sliver"
   }
-  const double cosA = -(abx * cax + aby * cay) / (la * lc); // угол при A: рёбра AB и AC = −CA
-  const double cosB = -(bcx * abx + bcy * aby) / (lb * la); // при B: BA=−AB и BC
-  const double cosC = -(cax * bcx + cay * bcy) / (lc * lb); // при C
+  const double cosA = -(abx * cax + aby * cay) / (la * lc); // angle at A: edges AB and AC = −CA
+  const double cosB = -(bcx * abx + bcy * aby) / (lb * la); // at B: BA=−AB and BC
+  const double cosC = -(cax * bcx + cay * bcy) / (lc * lb); // at C
   return std::max({cosA, cosB, cosC});
 }
 
-// GUARD: не создаёт ли flip щепку ХУЖЕ порога. Мин-угол новой пары граней должен быть ≥ floor, либо
-// не ниже старой пары (тонкая грань ВДОЛЬ фичи — ОК, пока не ухудшает). cosFloor=cos(minAngleDeg).
+// GUARD: does flip create a WORSE sliver than threshold. Min-angle of new face pair must be ≥ floor, or
+// not worse than old pair (thin face ALONG feature — OK as long as not worsening). cosFloor=cos(minAngleDeg).
 bool guardOk(const TinField &tin, const Quad &c, double cosFloor)
 {
   const std::vector<Point> &v = tin.ct.mesh.vertices;
   const double newMaxCos = std::max(triMaxCos(v, c.r, c.s, c.q), triMaxCos(v, c.r, c.s, c.p));
   if (newMaxCos <= cosFloor)
   {
-    return true; // новые грани не тоньше floor'а
+    return true; // new faces not thinner than floor
   }
   const double oldMaxCos = std::max(triMaxCos(v, c.p, c.q, c.r), triMaxCos(v, c.p, c.q, c.s));
-  return newMaxCos <= oldMaxCos; // не ухудшает мин-угол (вдоль-фичи тонкость допустима)
+  return newMaxCos <= oldMaxCos; // doesn't worsen min-angle (along-feature thinness allowed)
 }
 
-// Полное локальное изменение функционала при flip (диагональ p,q → r,s) + 4 внешних ребра.
+// Total local change in functional on flip (diagonal p,q → r,s) + 4 outer edges.
 double flipDelta(const TinField &tin, const Dcel &dcel, const Quad &c, double zs)
 {
   const double oldDiag = abnPair(faceNormal(tin, c.p, c.q, c.r, zs), faceNormal(tin, c.p, c.q, c.s, zs));
@@ -177,8 +177,8 @@ double flipDelta(const TinField &tin, const Dcel &dcel, const Quad &c, double zs
 
 constexpr double kHalfPi = 1.5707963267948966;
 
-// Ось «вдоль фичи» квада (double-angle, unit) + coherence-доверие, по структур-тензору 4 вершин.
-// dirs[v].theta — доминирующий собств. вектор = ГРАДИЕНТ; вдоль-фичи = perp = theta+90°.
+// Axis "along feature" of quad (double-angle, unit) + coherence-trust, by structure tensor of 4 vertices.
+// dirs[v].theta — dominant eigenvector = GRADIENT; along-feature = perp = theta+90°.
 struct Axis
 {
   double c2, s2, coh;
@@ -199,7 +199,7 @@ Axis quadAxis(const std::vector<DirectionField> &dirs, const Quad &c)
   return (mag == 0.0 || sumc == 0.0) ? Axis{1.0, 0.0, 0.0} : Axis{sx / mag, sy / mag, mag / sumc};
 }
 
-// Осевое выравнивание диагонали a→b с осью ax: cos²(δ) ∈ [0,1], 1 — вдоль оси, 0 — поперёк.
+// Axial alignment of diagonal a→b with axis ax: cos²(δ) ∈ [0,1], 1 — along axis, 0 — across.
 double alignAxis(const std::vector<Point> &v, int a, int b, const Axis &ax)
 {
   const double dx = static_cast<double>(v[static_cast<std::size_t>(b)].x - v[static_cast<std::size_t>(a)].x);
@@ -213,8 +213,8 @@ double alignAxis(const std::vector<Point> &v, int a, int b, const Axis &ax)
   return 0.5 * (1.0 + c2 * ax.c2 + s2 * ax.s2);
 }
 
-// Δ направленного члена при flip (p,q)→(r,s): w·coh·(align_old − align_new). <0 — новая диагональ
-// лучше ложится вдоль фичи (поощряет flip). 0, если w=0 (член выключен; dirs может быть пуст).
+// Δ of directional term on flip (p,q)→(r,s): w·coh·(align_old − align_new). <0 — new diagonal
+// better aligns along feature (encourages flip). 0 if w=0 (term disabled; dirs may be empty).
 double alignDelta(const TinField &tin, const std::vector<DirectionField> &dirs, const Quad &c, double w)
 {
   if (w == 0.0)
@@ -226,7 +226,7 @@ double alignDelta(const TinField &tin, const std::vector<DirectionField> &dirs, 
   return w * ax.coh * (alignAxis(v, c.p, c.q, ax) - alignAxis(v, c.r, c.s, ax));
 }
 
-// Внешняя грань за свободным ребром ho (−1, если ho не свободно).
+// Outer face behind free edge ho (−1 if ho is not free).
 int outFace(const Dcel &dcel, int ho)
 {
   return freeEdge(dcel, ho)
@@ -234,8 +234,8 @@ int outFace(const Dcel &dcel, int ho)
              : -1;
 }
 
-// Грани, чья форма/соседство входят в Δ flip: f, g и внешние грани четырёх рёбер. Если любая уже
-// тронута в этом проходе — Δ был бы по устаревшей геометрии, flip откладываем (touched-guard).
+// Faces whose shape/adjacency enter Δ flip: f, g and outer faces of four edges. If any already
+// touched in this pass — Δ would use stale geometry, defer flip (touched-guard).
 bool quadFree(const Dcel &dcel, const Quad &c, const std::vector<bool> &touched)
 {
   if (touched[static_cast<std::size_t>(c.f)] || touched[static_cast<std::size_t>(c.g)])
@@ -274,7 +274,7 @@ struct PassCfg
   double cosFloor;
 };
 
-// Применить flip квада c: переписать обе грани новой диагональю (r,s) и пометить тронутые грани.
+// Apply flip of quad c: rewrite both faces with new diagonal (r,s) and mark touched faces.
 void applyFlip(std::vector<Triangle> &tris, const std::vector<Point> &v, const Dcel &dcel, const Quad &c,
                std::vector<bool> &touched)
 {
@@ -283,8 +283,8 @@ void applyFlip(std::vector<Triangle> &tris, const std::vector<Point> &v, const D
   markTouched(dcel, c, touched);
 }
 
-// Один проход edge-swap по всем свободным рёбрам; флипает по критерию (выпуклость+значимость+guard),
-// touched-guard за проход → монотонное падение функционала. Возвращает число флипов за проход.
+// One pass of edge-swap over all free edges; flips by criterion (convexity+significance+guard),
+// touched-guard per pass → monotonic functional decrease. Returns number of flips in pass.
 int ddtOnePass(TinField &tin, const std::vector<DirectionField> &dirs, double zs, const PassCfg &cfg)
 {
   const Dcel dcel = buildDcel(tin.ct);
@@ -297,7 +297,7 @@ int ddtOnePass(TinField &tin, const std::vector<DirectionField> &dirs, double zs
     const HalfEdge &e = dcel.halfEdges[static_cast<std::size_t>(he)];
     if (e.twin < he || !freeEdge(dcel, he))
     {
-      continue; // каждое ребро один раз, только свободные
+      continue; // each edge once, only free ones
     }
     const Quad c = makeQuad(dcel, he);
     if (!quadFree(dcel, c, touched) || !convex(tin, c) || !guardOk(tin, c, cfg.cosFloor))
@@ -307,7 +307,7 @@ int ddtOnePass(TinField &tin, const std::vector<DirectionField> &dirs, double zs
     const double score = flipDelta(tin, dcel, c, zs) + alignDelta(tin, dirs, c, cfg.alignWeight);
     if (score > -cfg.minGain)
     {
-      continue; // выпуклый квад без новой косой щепки, но выигрыш score недостаточен
+      continue; // convex quad without new skewed sliver, but score gain insufficient
     }
     applyFlip(tris, v, dcel, c, touched);
     ++flips;
@@ -341,8 +341,8 @@ DdtResult ddtSwap(const TinField &tin, double unitsPerMeter, double minGain, dou
   res.tin = tin;
   res.abnBefore = abnCost(tin, unitsPerMeter);
   const PassCfg cfg{minGain, alignWeight, std::cos(limits.minAngleDeg * 3.14159265358979323846 / 180.0)};
-  // Направление-фичи (perp градиента) считаем ОДИН раз по входному TIN: вершины immutable → индексы
-  // валидны весь пасс; поле — свойство данных, дрейфа от флипов избегаем. Пусто при alignWeight=0.
+  // Feature-direction (perp gradient) computed ONCE from input TIN: vertices immutable → indices
+  // valid for entire pass; field is data property, avoid drift from flips. Empty if alignWeight=0.
   std::vector<DirectionField> dirs;
   if (alignWeight != 0.0)
   {

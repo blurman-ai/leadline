@@ -1,17 +1,15 @@
 #pragma once
 
-// Лёгкий scoped-профайлер: RAII-гард ставит метку в конструкторе, в деструкторе
-// добавляет длительность в единый реестр (суммарное время + число вызовов), а
-// report() печатает сводку «сколько % от общего времени ест каждый ярлык».
+// Lightweight scoped profiler: RAII guard sets label in constructor, in destructor adds duration to single
+// registry (total time + call count), report() prints summary "how much % of total time does each label consume".
 //
-// Меряет wall-clock -> по определению НЕдетерминирован. Поэтому: только замер и
-// печать в stderr; НИКОГДА не влияет на вывод пайплайна (TIN/метрики/контуры).
-// Инструментация включается флагом LL_PROFILE; без него макросы — no-op (zero-cost).
-// Источник-референс (RAII + агрегат + % от total): ctrack, MIT,
-// https://github.com/Compaile/ctrack — см. DECISIONS.md / THIRD_PARTY.md.
+// Measures wall-clock -> by definition NON-deterministic. Therefore: measurement and stderr print only;
+// NEVER affects pipeline output (TIN/metrics/contours). Instrumentation enabled by LL_PROFILE flag;
+// without it macros are no-op (zero-cost). Reference source (RAII + aggregate + % of total): ctrack, MIT,
+// https://github.com/Compaile/ctrack—see DECISIONS.md / THIRD_PARTY.md.
 //
-// Self-time (exclusive): время вложенных scope вычитается из родителя, поэтому
-// сумма exclusive по всем ярлыкам = wall-clock внешних scope = ровно 100%.
+// Self-time (exclusive): nested scope time subtracted from parent, so exclusive sum over all labels =
+// wall-clock of outer scopes = exactly 100%.
 
 #include <algorithm>
 #include <chrono>
@@ -27,8 +25,8 @@ namespace leadline::profile
 
 struct Entry
 {
-  std::int64_t selfNanos = 0; // время за вычетом детей
-  std::int64_t inclNanos = 0; // полное время вместе с детьми
+  std::int64_t selfNanos = 0; // time excluding children
+  std::int64_t inclNanos = 0; // full time including children
   std::int64_t calls = 0;
 };
 
@@ -38,7 +36,7 @@ inline std::map<std::string, Entry> &registry()
   return r;
 }
 
-// Стек активных кадров: указатели на счётчик «времени детей» каждого живого scope.
+// Stack of active frames: pointers to "child time" counter of each live scope.
 inline std::vector<std::int64_t *> &activeStack()
 {
   static thread_local std::vector<std::int64_t *> s;
@@ -60,7 +58,7 @@ public:
     activeStack().pop_back();
     if (!activeStack().empty())
     {
-      *activeStack().back() += total; // всё наше время — это «время детей» для родителя
+      *activeStack().back() += total; // all our time is "child time" for parent
     }
     Entry &e = registry()[label_];
     e.selfNanos += total - childNanos_;
@@ -79,7 +77,7 @@ private:
 
 inline void reset() { registry().clear(); }
 
-// Печатает таблицу, отсортированную по убыванию self-времени, с % от общего self.
+// Prints table sorted by descending self-time, with % of total self.
 inline void report(std::FILE *out = stderr)
 {
   std::int64_t grand = 0;

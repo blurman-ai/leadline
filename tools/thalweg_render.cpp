@@ -1,7 +1,7 @@
-// Гейт тальвегов/гребней: сеть линий traceNetworkPruned поверх фонового рельефа. Без аргументов —
-// аналитическое дно (канал+банка+склон+стена). С аргументом <sparse.chart> — реальный чарт NOAA ENC.
-// Пишет в stdout фон-грид и полилинии (мировые координаты, флаг канал/гребень). Логика — C++;
-// рисует plot_thalweg.py.
+// Gate of thalwegs/ridges: network of lines traceNetworkPruned over background relief. Without arguments —
+// analytic seabed (channel+bank+slope+wall). With argument <sparse.chart> — real NOAA ENC chart.
+// Writes to stdout background grid and polylines (world coordinates, channel/ridge flag). Logic — C++;
+// renders plot_thalweg.py.
 #include <cstdio>
 #include <vector>
 
@@ -21,8 +21,8 @@ using namespace leadline;
 namespace
 {
 
-// Гладкие (недисперсные) трассы: face-марш слоуплайна поверх vertex-сети (Orlandini-Moretti). Печатает
-// мировые полилинии C/R — те же, что рисует plot_thalweg.py.
+// Smooth (non-dispersive) traces: face-march of slowpath over vertex-network (Orlandini-Moretti). Prints
+// world polylines C/R — same as plot_thalweg.py renders.
 void printPaths(const std::vector<SmoothPath> &net, const Quantizer &quant)
 {
   for (const SmoothPath &p : net)
@@ -43,7 +43,7 @@ int renderAnalytic()
   const Stage4Mesh mesh = buildStage4Mesh(truth);
   const std::vector<SurfacePath> net = traceNetworkPruned(mesh.tin, mesh.dcel, mesh.af);
   const std::vector<SmoothPath> smooth = smoothNetwork(mesh.tin, mesh.dcel, net);
-  std::fprintf(stderr, "  аналитика: raw=%zu pruned=%zu\n", traceNetwork(mesh.tin, mesh.dcel).size(), net.size());
+  std::fprintf(stderr, "  analytics: raw=%zu pruned=%zu\n", traceNetwork(mesh.tin, mesh.dcel).size(), net.size());
 
   std::printf("GRID %d %d\n", truth.nx(), truth.ny());
   for (int j = 0; j < truth.ny(); ++j)
@@ -57,7 +57,7 @@ int renderAnalytic()
   return 0;
 }
 
-// Stage4Mesh из реального чарта — тот же ручной pipeline, что в chart_audit (нет публичного конструктора).
+// Stage4Mesh from real chart — same manual pipeline as in chart_audit (no public constructor).
 Stage4Mesh meshFromChart(const SparseChart &chart)
 {
   CdtInput in = cdtInputFromChart(chart);
@@ -72,7 +72,7 @@ Stage4Mesh meshFromChart(const SparseChart &chart)
                     Quantizer(chart.scale, chart.originX, chart.originY), chart};
 }
 
-// Мировой bbox по вершинам TIN.
+// World bbox from TIN vertices.
 void worldBbox(const Stage4Mesh &mesh, double &x0, double &y0, double &x1, double &y1)
 {
   const std::vector<Point> &V = mesh.tin.ct.mesh.vertices;
@@ -88,7 +88,7 @@ void worldBbox(const Stage4Mesh &mesh, double &x0, double &y0, double &x1, doubl
   }
 }
 
-// Фон-грид NX×NY: глубина Стадии-4 в каждой точке (geomorphDepthAt; вне TIN — NaN-заглушка плоттера).
+// Background grid NX×NY: Stage-4 depth at each point (geomorphDepthAt; outside TIN — NaN stub for plotter).
 void printChartGrid(const Stage4Mesh &mesh, const WallField &wf, int nx, int ny)
 {
   double x0, y0, x1, y1;
@@ -114,7 +114,7 @@ int renderChart(const char *path)
   const WallField wf = buildWallField(mesh.dcel, mesh.tin);
   const std::vector<SurfacePath> net = traceNetworkPruned(mesh.tin, mesh.dcel, mesh.af);
   const std::vector<SmoothPath> smooth = smoothNetwork(mesh.tin, mesh.dcel, net);
-  std::fprintf(stderr, "  чарт %s: вершин=%zu raw=%zu pruned=%zu\n", path, mesh.tin.ct.mesh.vertices.size(),
+  std::fprintf(stderr, "  chart %s: vertices=%zu raw=%zu pruned=%zu\n", path, mesh.tin.ct.mesh.vertices.size(),
                traceNetwork(mesh.tin, mesh.dcel).size(), net.size());
   printChartGrid(mesh, wf, 300, 300);
   printPaths(smooth, mesh.quant);

@@ -27,7 +27,7 @@ namespace leadline
 namespace
 {
 
-constexpr int kProfileSamples = 200; // делений профиля A->B (golden + JS должны совпасть)
+constexpr int kProfileSamples = 200; // profile divisions A->B (golden + JS must match)
 
 void makeDirs(const std::string &path)
 {
@@ -42,7 +42,7 @@ void makeDirs(const std::string &path)
   }
 }
 
-// Имя ячейки = basename без расширения (US5NY1CM.chart -> US5NY1CM).
+// Cell name = basename without extension (US5NY1CM.chart -> US5NY1CM).
 std::string cellName(const std::string &p)
 {
   const std::size_t s = p.find_last_of('/');
@@ -51,7 +51,7 @@ std::string cellName(const std::string &p)
   return (d == std::string::npos) ? base : base.substr(0, d);
 }
 
-// 8 слоёв классификатора в фиксированном порядке (детерминизм). uncertain — приглушённый оттенок.
+// 8 classifier layers in fixed order (determinism). uncertain — muted shade.
 enum ClsLayer
 {
   kChannel,
@@ -67,10 +67,14 @@ enum ClsLayer
 
 const char *clsName(int i)
 {
-  static const char *names[kClsCount] = {"классификатор/Channel",     "классификатор/Channel (uncert.)",
-                                         "классификатор/Ridge",       "классификатор/Ridge (uncert.)",
-                                         "классификатор/Bank",        "классификатор/Pit",
-                                         "классификатор/Slope (фон)", "классификатор/Flat (фон)"};
+  static const char *names[kClsCount] = {"classifier/Channel",
+                                         "classifier/Channel (uncert.)",
+                                         "classifier/Ridge",
+                                         "classifier/Ridge (uncert.)",
+                                         "classifier/Bank",
+                                         "classifier/Pit",
+                                         "classifier/Slope (background)",
+                                         "classifier/Flat (background)"};
   return names[i];
 }
 
@@ -81,7 +85,7 @@ const char *clsColor(int i)
   return cols[i];
 }
 
-// Индекс слоя для метки грани с учётом опоры (Channel/Ridge без опоры -> uncertain). -1 = не рисуем.
+// Layer index for face label accounting for support (Channel/Ridge unsupported -> uncertain). -1 = skip.
 int clsLayerOf(BathyFeature label, bool supported)
 {
   switch (label)
@@ -99,7 +103,7 @@ int clsLayerOf(BathyFeature label, bool supported)
   case BathyFeature::Flat:
     return kFlat;
   default:
-    return -1; // Unknown/Wall — Wall уже рисуется источником (карта/стены)
+    return -1; // Unknown/Wall — Wall already drawn by source (map/walls)
   }
 }
 
@@ -115,8 +119,8 @@ void pushFace(std::vector<Vec3> &dst, const Stage4Mesh &mesh, int f)
   }
 }
 
-// Слой «Классификатор»: грани TIN, окрашенные по метке (#089) и расщеплённые supported/uncertain
-// (#103 featureSupported) — та же опора, что в 2D-карте census/mapdump. Источник правды — feature_support.
+// "Classifier" layer: TIN faces colored by label (#089) and split supported/uncertain
+// (#103 featureSupported) — same support as in 2D map census/mapdump. Ground truth source — feature_support.
 void emitClassifierScene(Probe &probe, const Stage4Mesh &mesh)
 {
   const std::vector<BathyFeature> labels = classifyAll(mesh);
@@ -140,8 +144,8 @@ void emitClassifierScene(Probe &probe, const Stage4Mesh &mesh)
   }
 }
 
-// Golden вертикального профиля: глубина TIN (P1 sampleDepth) вдоль A->B — эталон для JS-сэмпла дисплей-
-// поверхности (наив дисплей == sampleDepth базового TIN -> паритет). Off-mesh точки пропускаются (как JS).
+// Golden of vertical profile: TIN depth (P1 sampleDepth) along A->B — ground truth for JS display-
+// surface sample (naive display == base TIN sampleDepth -> parity). Off-mesh points skipped (like JS).
 void writeProfileGolden(const Stage4Mesh &mesh, const std::array<double, 4> &ab, const std::string &path)
 {
   std::FILE *f = std::fopen(path.c_str(), "w");
@@ -167,7 +171,7 @@ void writeProfileGolden(const Stage4Mesh &mesh, const std::array<double, 4> &ab,
   std::fclose(f);
 }
 
-// Детерминированные концы профиля: диагональ внутренних 60% bbox (центр на меше, углы могут быть off).
+// Deterministic profile endpoints: diagonal of inner 60% bbox (center on mesh, corners may be off).
 std::array<double, 4> profileEndpoints(const std::array<double, 6> &bbox)
 {
   const double w = bbox[1] - bbox[0];
@@ -175,7 +179,7 @@ std::array<double, 4> profileEndpoints(const std::array<double, 6> &bbox)
   return {bbox[0] + 0.2 * w, bbox[2] + 0.2 * h, bbox[0] + 0.8 * w, bbox[2] + 0.8 * h};
 }
 
-// Собрать сцену одной карты + профиль-golden; вернуть число граней (0 = пропуск/ошибка).
+// Assemble scene for one chart + golden profile; return face count (0 = skip/error).
 int exportOne(const std::string &chartPath, const std::string &outDir, const std::string &cell, int minFaces)
 {
   SparseChart chart;

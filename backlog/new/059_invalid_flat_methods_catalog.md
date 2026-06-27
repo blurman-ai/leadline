@@ -1,138 +1,137 @@
-# 059 — invalid flat triangles: КАТАЛОГ способов решения (известные + авторские)
+# 059 — invalid flat triangles: CATALOG of solutions (known + author's)
 
-- Стадия: 3→4 (мост; чистка триангуляции/реконструкция)
-- Модуль: CDT / DCEL / GEOMORPH / CONTOUR
-- Сложность: — (это задача-СПРАВОЧНИК, не реализация)
-- Связано: 041 (edge-swap — один из методов), 042 (детекция банок/ям, задаёт знак), §6 досье (тальвеги/ANUDEM)
-- Блокирует: — 
+- Stage: 3→4 (bridge; triangulation cleanup/reconstruction)
+- Module: CDT / DCEL / GEOMORPH / CONTOUR
+- Complexity: — (this is task-REFERENCE, not implementation)
+- Related: 041 (edge-swap — one method), 042 (bank/pit detection, sets sign), §6 file (thalwegs/ANUDEM)
+- Blocks: — 
 
-## Зачем (прочти первым)
+## Why (read first)
 
-Собрать в ОДНОМ месте ВСЕ способы решения проблемы «invalid flat triangle» (PST, pan slope triangle:
-3 вершины одного уровня контура → ложное плато, через грань не идёт изобата; часто при высокой кривизне
-контура). Известные (с источниками) и идеи автора. **Пока НЕ реализовывать** — это каталог для выбора,
-когда дойдём. Реализация конкретного метода — отдельной задачей (041 = edge-swap уже заведена).
+Gather in ONE place ALL solutions to "invalid flat triangle" problem (PST, pan slope triangle:
+3 vertices at one contour level → false plateau, isobath doesn't cross face; common with high-curvature contour).
+Known (with sources) and author's ideas. **Don't implement yet** — this is catalog for selection
+when we get there. Specific method implementation — separate task (041 = edge-swap already filed).
 
-Принцип leadline для выбора: **измерять, не выдумывать** (реальный соундинг > инвент-склон); TIN-only
-(без растра); originals immutable; bracket держится; детерминизм.
-
----
-
-## A. Известные методы (литература)
-
-### A1. Edge-flip / swap (Ware 1998) — «связать с другой изобатой»
-Флип внутренней диагонали плоской грани с соседом → 2 не-плоских треугольника, БЕЗ новых точек; сосед
-даёт вершину другого уровня контура.
-- **Плюс:** дёшево, без инвента, точные предикаты.
-- **Минус:** только ВЫПУКЛАЯ пара (нет угла > 180°); в замкнутом плоском кармане не помогает.
-- Источник: **Ware, J.M. (1998).** *Computers & Geosciences* 24(2):141–150, DOI:10.1016/S0098-3004(97)00088-5. (verified)
-- Статус: заведено как реализация в [041](041_flat_triangle_correction.md).
-
-### A2. Steiner / skeleton-точки (медиальная ось) — инвент точек хребта/долины
-Вставить точки скелета/медиальной оси между контурами; высоты — по допущению МОНОТОННОГО склона (инвент).
-- **Плюс:** ломает любой плоский карман (где флип не может); скелет глобально устойчив к локальному
-  дребезгу выпуклости контура (см. A7) — **отвечает на «знак изгиба меняется туда-обратно, а банка одна»**.
-- **Ключевой механизм (Aumann-Ebner-Tang):** берётся медиальная ось **между двумя частями ОДНОГО И ТОГО ЖЕ
-  контура** (контур, частично огибающий участок и загибающийся назад) — это и есть линия гребня/тальвега;
-  высоты по ней наращиваются по оценённому аспекту. Минус (их же): в плоских/горизонтальных треугольниках
-  аспект плохо определён (курица-яйцо) — скелет это и разрывает.
-- **Минус:** высоты ВЫДУМАНЫ (допущение склона) → ниже доверие; вставка точек (§9/040).
-- Источники (verified-поиск, полные тексты не читал):
-  - **Aumann, G., Ebner, H. & Tang, L. (1991).** «Automatic derivation of skeleton lines from digitized
-    contours», *ISPRS J. Photogrammetry & RS* — медиальная ось между частями одного контура.
-  - **Thibault, D. & Gold, C.M. (2000).** «Terrain Reconstruction from Contours by Skeleton Construction»,
-    *GeoInformatica* 4(4):349–373, DOI:10.1023/A:1026509828354 — скелет из Вороного убирает flat triangles;
-    высота меняется МОНОТОННО вдоль градиентных/геодезических путей.
-  - **Dakowicz, M. & Gold, C.M. (2003).** «Extracting meaningful slopes from terrain contours», *IJCGA*
-    13(4):339–357. Также Gold «plausible ridge/valley/slope estimation» (ISPRS).
-
-### A3. Dichotomizing-интерполяция (Zhu 2014)
-Эффективный алгоритм уточнения TIN-поверхности из контуров (refinement). Источник: Zhu et al. (2014),
-*Computers & Geosciences* (verified-поиск, точные данные сверить).
-
-### A4. Constrained edges против контурных артефактов (C&G 2009)
-Убрать ложные плоские через constrained-рёбра. **СТОП-ФЛАГ:** автор/DOI сверить до опоры (досье §13.15).
-
-### A5. Christensen — fitting a triangulation to contour lines (Auto-Carto 8). Ранний контур-TIN. (ориентир)
-
-### A6. Drainage enforcement / ANUDEM (Hutchinson 1989) — прожиг тальвега через плоское
-Убирает ложные плато/ямы, ПРОЖИГАЯ тальвег (русло) через плоский участок (гидрологически корректный DEM).
-- Источник: **Hutchinson, M.F. (1989).** *J. Hydrology* 106:211–232. (уже в досье §6.) (verified)
-- TIN-аналог: извлечение тальвег/долинных линий (§6, LANDMARK-вдохновлённое).
-
-### A7. Выпуклость контура / «rule of V's» — ЧАСТИЧНОЕ огибание задаёт знак (банка vs яма)
-Замкнутая петля НЕ нужна: достаточно, что один контур ИЗГИБАЕТСЯ вокруг участка. Устоявшееся правило
-чтения рельефа: **выпуклость контура в сторону БОЛЬШЕЙ глубины ⇒ хребет/банка (вершина внутри изгиба);
-выпуклость в сторону МЕНЬШЕЙ глубины ⇒ долина/яма** (rule of V's: «V» указывает вверх по склону у долины,
-вниз — у хребта/отрога). Соундинг на вогнутой/внутренней стороне изгиба подтверждает плосковершинный холм.
-- **Прямо отвечает направлению автора:** «изобата идёт вокруг саундинга ХОТЯ БЫ ЧАСТИЧНО → холм с плоской
-  вершиной». Это, а не полная замкнутость (моё ошибочное допущение, JOURNEY §23), — правильный детектор.
-- Медиальная ось/скелет (A2) = геометрическое место гребня/тальвега внутри изгиба; знак (вверх/вниз) —
-  из выпуклости. Классификация подобластей между контурами на peak/pit/ridge/valley/hillside —
-  **Dakowicz & Gold (2003)** (см. A2).
-- Источники (verified-поиск, полные тексты не читал):
-  - **Kweon, I.S. & Kanade, T. (1994).** «Extracting Topographic Terrain Features from Elevation Maps»,
-    *CVGIP: Image Understanding* 59(2):171–182 (CMU) — peaks/pits/ridges/ravines через topographic change tree.
-  - Rule of V's / выпуклость контура → хребет/долина — общее картографическое правило (textbook-уровень;
-    при заносе в GLOSSARY дать конкретный учебник, напр. Robinson et al., *Elements of Cartography*).
-  - Контур-контекст детекции точек рельефа: *Geocarto International* (2024), DOI:10.1080/10106049.2024.2351904.
-- **Связь с 042:** заменяет «point-in-closed-loop» на «соундинг на выпуклой стороне изгиба контура».
-  Реализация знака уже есть через TPI (042); тут — геометрический детектор частичного огибания.
+Leadline principle for selection: **measure, don't invent** (real sounding > invented slope); TIN-only
+(no grid); originals immutable; bracket holds; determinism.
 
 ---
 
-## B. Идеи автора
+## A. Known methods (literature)
 
-### B1. Связать плоскую грань с РЕАЛЬНЫМ СОУНДИНГОМ (не с инвент-скелетом)
-Ломать плоскую грань реальным соундингом рядом/внутри (измеренная высота), а не выдуманной skeleton-точкой.
-- **Отличие от A2:** реальная точка вместо инвент-склона → выше доверие, принцип leadline. В литературе
-  как named-метода НЕТ — авторский угол.
+### A1. Edge-flip / swap (Ware 1998) — "connect to other isobath"
+Flip interior diagonal of flat face with neighbor → 2 non-flat triangles, WITHOUT new points; neighbor
+gives vertex at different contour level.
+- **Plus:** cheap, no invention, exact predicates.
+- **Minus:** only CONVEX pair (no angle > 180°); doesn't help in closed flat pocket.
+- Source: **Ware, J.M. (1998).** *Computers & Geosciences* 24(2):141–150, DOI:10.1016/S0098-3004(97)00088-5. (verified)
+- Status: filed as implementation in [041](041_flat_triangle_correction.md).
 
-### B2. Связать с другой изобатой = A1 (edge-flip). Автор переоткрыл Ware-семейство.
+### A2. Steiner / skeleton-points (medial axis) — invent ridge/valley points
+Insert skeleton/medial axis points between contours; heights — by MONOTONE slope assumption (invented).
+- **Plus:** breaks any flat pocket (where flip can't); skeleton globally stable to local
+  contour-convexity chatter (see A7) — **answers "sign-change oscillates, but one bank exists"**.
+- **Key mechanism (Aumann-Ebner-Tang):** take medial axis **between two PARTS OF SAME
+  contour** (contour partially wrapping area and bending back) — this is ridge/thalweg line;
+  heights along it grown by estimated aspect. Their minus: in flat/horizontal triangles
+  aspect ill-defined (chicken-egg) — skeleton breaks this.
+- **Minus:** heights INVENTED (slope assumption) → lower confidence; point insertion (§9/040).
+- Sources (verified-search, full texts not read):
+  - **Aumann, G., Ebner, H. & Tang, L. (1991).** "Automatic derivation of skeleton lines from digitized
+    contours", *ISPRS J. Photogrammetry & RS* — medial axis between parts of one contour.
+  - **Thibault, D. & Gold, C.M. (2000).** "Terrain Reconstruction from Contours by Skeleton Construction",
+    *GeoInformatica* 4(4):349–373, DOI:10.1023/A:1026509828354 — Voronoi skeleton removes flat triangles;
+    height changes MONOTONE along gradient/geodesic paths.
+  - **Dakowicz, M. & Gold, C.M. (2003).** "Extracting meaningful slopes from terrain contours", *IJCGA*
+    13(4):339–357. Also Gold "plausible ridge/valley/slope estimation" (ISPRS).
 
-### B4. ВИДИМОСТЬ соундинга из точки изобаты (line-of-sight без пересечения контура) — РЕАЛИЗОВАНО
-**Статус:** реализовано в `detectBankLifts` (bank_pit.cpp): видимость из ВЕРШИН плоской грани (вершина на
-контуре → инцидентные рёбра дают orient2d=0, не блокируют), цель = БЛИЖАЙШИЙ видимый соундинг на нужной
-стороне (банка мельче level / яма глубже). Тест `bank_lift_blocked_by_contour_visibility`. Каветы из
-прогона на дне: (1) «мелчайший видимый» (shoal-bias глобально) давал АБСУРД (банка 20м→5м) — заменено на
-БЛИЖАЙШИЙ; (2) `bankDomeAt` поднимает каждую грань поодиночке → визуально разрозненные купола, СВЯЗНАЯ
-форма банки — отдельно (042 C/D, region-lift); (3) detectFlatFeatures включает и НЕ-контурные плоскости из
-3 соундингов (уровень не кратен интервалу) — над-детекция, чинить отдельно.
+### A3. Dichotomizing-interpolation (Zhu 2014)
+Efficient TIN-surface refinement algorithm from contours. Source: Zhu et al. (2014),
+*Computers & Geosciences* (verified-search, exact data verify).
 
-Соединять плоскую грань/изобату со склоном к соундингу, ЕСЛИ прямая до ближайшего соундинга НЕ пересекает
-**НИ ОДНОГО контура — ни чужого уровня, ни своего собственного** («саундинг виден» = отрезок целиком внутри
-одной монотонной подобласти между смежными контурами).
-- **Почему «и свой тоже»:** пересечь свой контур = прямая вышла из локального кармана/огибаемой области
-  (перевалила за гребень либо покинула полосу) → склон вдоль неё уже НЕ монотонный, привязка неверна.
-  Условие «не пересекает ни одного контура» ⇔ отрезок не покидает свою inter-contour полосу.
-- **Зачем устойчивее A7:** знак выпуклости контура локально дребезжит (изгиб туда-обратно), а видимость к
-  реальному соундингу — глобальный, измеримый признак «к нему идёт склон».
-- **= допущение монотонности Thibault-Gold (A2)** (отрезок в одной монотонной подобласти), НО якорь —
-  РЕАЛЬНЫЙ соундинг (принцип leadline: измерять, не выдумывать), а тест «не пересекает контур» — точными
-  предикатами (orient2d: отрезок × каждое constrained-ребро контура, включая рёбра своего уровня).
-- **Связь:** усиливает B1/B3 (даёт КРИТЕРИЙ, какой соундинг привязывать) и A2 (заменяет инвент-аспект
-  на направление к видимому соундингу). Знак (банка/яма) — из TPI (042).
-- В литературе как named-метод «visibility-to-spot-height» НЕ найден — авторский угол поверх монотонности.
+### A4. Constrained edges against contour artifacts (C&G 2009)
+Remove false flats via constrained-edges. **STOP-FLAG:** author/DOI verify before relying (file §13.15).
 
-### B3. ТАЛЬВЕГ/ГРЕБЕНЬ до ближайшего соундинга (усиление B1)
-Ломать плоскую грань не одним ребром, а ЛИНИЕЙ тальвега (русло — яма) или гребня (банка) через грань,
-заякоренной на ближайший реальный соундинг.
-- **= скелет A2, но с реальным соундингом** вместо инвент-склона; **= ANUDEM A6**, но TIN-native и
-  заякорено на измерение.
-- **Направление линии** (гребень вверх / тальвег вниз) задаёт ЗНАК из детекции [042](042_closed_contour_extremum_banks_pits.md) (TPI).
-- Переиспользует §6 (тальвеги). Смыкает 041 + 042 + §6.
+### A5. Christensen — fitting a triangulation to contour lines (Auto-Carto 8). Early contour-TIN. (reference)
+
+### A6. Drainage enforcement / ANUDEM (Hutchinson 1989) — burn thalweg through flat
+Remove false plateaus/pits by BURNING thalweg (channel) through flat area (hydrologically correct DEM).
+- Source: **Hutchinson, M.F. (1989).** *J. Hydrology* 106:211–232. (already in file §6.) (verified)
+- TIN-analog: thalweg/valley-line extraction (§6, LANDMARK-inspired).
+
+### A7. Contour convexity / "rule of V's" — PARTIAL wrapping sets sign (bank vs pit)
+Closed loop NOT needed: enough that one contour BENDS around area. Established topography reading rule:
+**contour convexity toward GREATER depth ⇒ ridge/bank (peak inside bend);
+convexity toward LESSER depth ⇒ valley/pit** (rule of V's: "V" points upslope at valley,
+downslope at ridge/spur). Sounding on concave/inner side of bend confirms flat-topped hill.
+- **Directly answers author's direction:** "isobath wraps around sounding EVEN PARTIALLY → flat-topped hill".
+This, not full closure (my wrong assumption, JOURNEY §23), — correct detector.
+- Medial axis/skeleton (A2) = locus of ridge/thalweg inside bend; sign (up/down) —
+  from convexity. Subregion classification between contours into peak/pit/ridge/valley/hillside —
+  **Dakowicz & Gold (2003)** (see A2).
+- Sources (verified-search, full texts not read):
+  - **Kweon, I.S. & Kanade, T. (1994).** "Extracting Topographic Terrain Features from Elevation Maps",
+    *CVGIP: Image Understanding* 59(2):171–182 (CMU) — peaks/pits/ridges/ravines via topographic change tree.
+  - Rule of V's / contour convexity → ridge/valley — general cartographic rule (textbook-level;
+    when entering GLOSSARY give specific textbook, e.g. Robinson et al., *Elements of Cartography*).
+  - Contour-context of relief-point detection: *Geocarto International* (2024), DOI:10.1080/10106049.2024.2351904.
+- **Connection to 042:** replaces "point-in-closed-loop" with "sounding on convex side of contour bend".
+  Sign implementation already exists via TPI (042); here — geometric detector of partial wrapping.
 
 ---
 
-## Предлагаемый порядок (когда будем выбирать, НЕ сейчас)
+## B. Author's ideas
 
-1. соундинг рядом → **тальвег/гребень к нему** (B3, реальная высота, направление из 042);
-2. иначе и пара выпуклая → **флип к соседней изобате** (A1/Ware);
-3. замкнутый карман без соундинга → **skeleton-точка** (A2/Gold-Dakowicz) с НИЗКИМ confidence, либо
-   пометить плоской (честный остаток).
+### B1. Connect flat face with REAL SOUNDING (not invented-skeleton)
+Break flat face with real sounding nearby/inside (measured height), not invented skeleton-point.
+- **Difference from A2:** real point instead of invented slope → higher confidence, leadline principle. In literature
+  as named-method NOT found — author's angle.
 
-## Заметки
+### B2. Connect to other isobath = A1 (edge-flip). Author rediscovered Ware-family.
 
-- Это СПРАВОЧНИК. Реализация — отдельными задачами (041 = A1). Новый метод выбирать здесь, потом заводить.
-- Поправка (2026-06-22): идея автора — про ИСПРАВЛЕНИЕ плоской грани, не «flat = признак банки».
-- Все источники — verified-поиск (полные тексты не читал; пометить при заносе в GLOSSARY).
+### B4. VISIBILITY of sounding from isobath point (line-of-sight without contour crossing) — IMPLEMENTED
+**Status:** implemented in `detectBankLifts` (bank_pit.cpp): visibility from FLAT-FACE VERTICES (vertex on
+contour → incident edges give orient2d=0, don't block), goal = NEAREST visible sounding on right
+side (bank shallower than level / pit deeper). Test `bank_lift_blocked_by_contour_visibility`. Caveats from seabed run:
+(1) "shallowest visible" (global shoal-bias) gave NONSENSE (bank 20m→5m) — replaced with NEAREST; (2) `bankDomeAt` lifts
+each face alone → visually scattered domes, CONNECTED bank form — separate (042 C/D, region-lift); (3) detectFlatFeatures
+includes non-contour flats from 3 soundings (level not contour-interval multiple) — over-detection, fix separately.
+
+Connect flat face/isobath to slope toward sounding, IF line to nearest sounding does NOT cross
+**ANY contour — neither foreign level nor its own** ("sounding visible" = segment entirely inside
+one monotone subregion between adjacent contours).
+- **Why "own too":** cross own contour = line exited local pocket/wrapped area
+  (climbed over ridge or left strip) → slope along it no longer MONOTONE, binding wrong.
+  Condition "crosses no contour" ⇔ segment stays in its inter-contour strip.
+- **Why more stable than A7:** contour convexity sign oscillates locally (bend back-forth), while visibility to
+  real sounding — global, measurable "slope goes to it".
+- **= Thibault-Gold monotonicity assumption (A2)** (segment in one monotone subregion), BUT anchor —
+  REAL sounding (leadline principle: measure, don't invent), and test "crosses no contour" — by exact
+  predicates (orient2d: segment × each constrained-edge of contour, including own-level edges).
+- **Connection:** strengthens B1/B3 (gives CRITERION which sounding to bind) and A2 (replaces invented-aspect
+  with direction to visible sounding). Sign (bank/pit) — from TPI (042).
+- In literature as named-method "visibility-to-spot-height" NOT found — author's angle over monotonicity.
+
+### B3. THALWEG/RIDGE to nearest sounding (strengthening B1)
+Break flat face not by one edge, but by LINE of thalweg (channel — pit) or ridge (bank) through face,
+anchored to nearest real sounding.
+- **= skeleton A2, but with real sounding** instead of invented slope; **= ANUDEM A6**, but TIN-native and
+  anchored to measurement.
+- **Line direction** (ridge up / thalweg down) set by SIGN from detection [042](042_closed_contour_extremum_banks_pits.md) (TPI).
+- Reuses §6 (thalwegs). Closes 041 + 042 + §6.
+
+---
+
+## Proposed order (when selecting, NOT now)
+
+1. sounding nearby → **thalweg/ridge to it** (B3, real height, direction from 042);
+2. else and pair convex → **flip to neighbor isobath** (A1/Ware);
+3. closed pocket no sounding → **skeleton-point** (A2/Gold-Dakowicz) with LOW confidence, or
+   mark flat (honest remainder).
+
+## Notes
+
+- This is REFERENCE. Implementation — separate tasks (041 = A1). Pick new method here, then file.
+- Correction (2026-06-22): author's idea — about FIXING flat face, not "flat = bank indicator".
+- All sources — verified-search (full texts not read; mark when entering GLOSSARY).

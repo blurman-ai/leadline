@@ -9,18 +9,18 @@
 namespace leadline
 {
 
-// Поддержка фич данными (089/#103/#5): отделяет уверенную метку от «uncertain». Классификатор #089
-// решает форму грани; этот слой решает, ОПИРАЕТСЯ ли фича на исходные данные (контур-брэкет или плотность
-// промеров) — чтобы рендер/перепись честно показывали uncertain. Раньше дублировалось в inspect_at /
-// geometry_inspection_export; единый источник истины здесь.
+// Feature support from data (089/#103/#5): separates confident label from "uncertain". Classifier #089
+// decides face shape; this layer decides WHETHER a feature is supported by source data (contour bracket or
+// sounding density) — so render/export honestly show uncertain. Previously duplicated in inspect_at /
+// geometry_inspection_export; single source of truth here.
 
-// Метка каждой грани базовой CDT (параллельно mesh.tin.ct.mesh.triangles). Центроид грани -> classifyFace.
+// Label each face of base CDT (parallel to mesh.tin.ct.mesh.triangles). Face centroid -> classifyFace.
 [[nodiscard]] std::vector<BathyFeature> classifyAll(const Stage4Mesh &mesh);
 
-// Уникальные уровни исходных контуров чарта (возрастающие). Эталон вертикального брэкетинга.
+// Unique levels of source chart contours (ascending). Vertical bracket reference.
 [[nodiscard]] std::vector<double> chartLevelsUnique(const SparseChart &chart);
 
-// Параметры опоры (passive carrier). levels — по значению (без dangling-ссылки на чужой вектор).
+// Support parameters (passive carrier). levels — by value (no dangling reference to foreign vector).
 struct Support
 {
   std::vector<double> levels;
@@ -28,12 +28,12 @@ struct Support
   double soundingRadius = 0.0;
 };
 
-// Порог опоры из чарта: maxGap = kGapFactor x медианный интервал контуров; при <2 уровней —
-// радиус опоры по медианной плотности промеров (S-44 / Tobler 1987). Детерминировано.
+// Support threshold from chart: maxGap = kGapFactor x median contour interval; at <2 levels —
+// support radius from median sounding density (S-44 / Tobler 1987). Deterministic.
 [[nodiscard]] Support makeSupport(const Stage4Mesh &mesh, const std::vector<double> &levels);
 
-// Грань Channel/Ridge «поддержана» по СКЛОН-НЕЗАВИСИМЫМ признакам: не щепка И ЛИБО глубина забрэкечена
-// исходными контурами (интервал <= maxGap), ЛИБО — без контуров — сидит на промерах. Иначе uncertain.
+// Channel/Ridge face is "supported" by SLOPE-INDEPENDENT criteria: not a sliver AND EITHER depth is bracketed
+// by source contours (interval <= maxGap), OR — without contours — rests on soundings. Otherwise uncertain.
 [[nodiscard]] bool featureSupported(const Stage4Mesh &mesh, int face, const Support &sup);
 
 } // namespace leadline

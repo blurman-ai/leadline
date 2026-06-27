@@ -22,8 +22,8 @@ using namespace leadline;
 namespace
 {
 
-// Прямой линейный «канал» из 4 вершин в ряд + достаточно соседей, чтобы рёбра существовали в TIN.
-// Глубины задаём так, что вершина в середине мельче предыдущей → заведомый ложный барьер.
+// Straight linear "channel" of 4 vertices in a row + enough neighbors for edges to exist in TIN.
+// Depths set so middle vertex shallower than previous → guaranteed false barrier.
 struct LineFixture
 {
   TinField tin;
@@ -32,7 +32,7 @@ struct LineFixture
   std::vector<SurfacePath> net;
 };
 
-// 4 коллинеарные вершины канала (по x) + 2 «берега» по бокам, чтобы Делоне дал рёбра вдоль линии.
+// 4 collinear channel vertices (along x) + 2 "banks" on sides so Delaunay gives edges along line.
 LineFixture makeLine(const std::vector<double> &chanDepth)
 {
   std::vector<Point> pts = {{0, 0}, {1000, 0}, {2000, 0}, {3000, 0}, {1500, 1500}, {1500, -1500}};
@@ -45,17 +45,17 @@ LineFixture makeLine(const std::vector<double> &chanDepth)
   TinField tin = buildTinField(ct, depth);
   Dcel dcel = buildDcel(tin.ct);
   std::vector<SurfacePath> net;
-  net.push_back(SurfacePath{{0, 1, 2, 3}, true}); // канал вдоль ряда вершин
+  net.push_back(SurfacePath{{0, 1, 2, 3}, true}); // channel along vertex row
   return LineFixture{std::move(tin), std::move(dcel), std::move(in), std::move(net)};
 }
 
-// Канал с ИЗЛОМОМ: барьерный средний узел смещён вбок (y!=0), чтобы breach-around (s1 на (0,1),
-// s2 на (1,2)) реально ОБОШЁЛ его — отрезок s1–s2 не проходит через узел-барьер (на реальном дне
-// узлы тоже не коллинеарны, probe3). Глубины 10,12,16: средний (12) мельче огибающей 12? нет —
-// зададим 10,11,16 с поднятым средним до барьера через depth-аргумент.
+// Channel with BEND: barrier middle node offset sidewise (y!=0) so breach-around (s1 on (0,1),
+// s2 on (1,2)) really BYPASSES it — segment s1–s2 doesn't pass through barrier node (on real seabed
+// nodes also not collinear, probe3). Depths 10,12,16: middle (12) shallower than envelope? no —
+// set 10,11,16 with middle lifted to barrier via depth argument.
 LineFixture makeBent(const std::vector<double> &chanDepth)
 {
-  // 3 узла канала с изломом + 2 берега; средний узел смещён по y (излом) → обход не коллинеарен.
+  // 3 channel nodes with bend + 2 banks; middle node offset in y (bend) → bypass not collinear.
   std::vector<Point> pts = {{0, 0}, {1000000, 400000}, {2000000, 0}, {1000000, 1500000}, {1000000, -1500000}};
   std::vector<double> depth = {chanDepth[0], chanDepth[1], chanDepth[2], 5.0, 5.0};
   const ConstrainedTriangulation ct = delaunayConstrained(pts, {});
@@ -70,7 +70,7 @@ LineFixture makeBent(const std::vector<double> &chanDepth)
   return LineFixture{std::move(tin), std::move(dcel), std::move(in), std::move(net)};
 }
 
-// Реальное аналитическое дно через тот же ручной pipeline, что chart_audit/thalweg_render.
+// Real analytic seabed via same manual pipeline as chart_audit/thalweg_render.
 struct SeabedFixture
 {
   TinField tin;
@@ -80,8 +80,8 @@ struct SeabedFixture
   std::vector<double> levels;
 };
 
-// Тот же pipeline, что buildStage4Mesh (spec 201×201, soundingStep 10) — он даёт многозвенные
-// каналы (доказано thalweg_test). Воспроизводим вручную, чтобы держать ещё и CdtInput.
+// Same pipeline as buildStage4Mesh (spec 201×201, soundingStep 10) — it yields multi-link
+// channels (proven thalweg_test). Reproduce manually to also keep CdtInput.
 SeabedFixture makeSeabed()
 {
   const GridSpec spec{201, 201, 0.0, 0.0, 5.0, 5.0};
@@ -110,8 +110,8 @@ SeabedFixture makeSeabed()
 
 } // namespace
 
-// Descending-chain диагностика на контролируемом ложном барьере: глубины 10,14,12,16 вдоль канала.
-// Монотонная огибающая (running-max) = 10,14,14,16; вершина с 12 мельче огибающей → violated.
+// Descending-chain diagnostics on controlled false barrier: depths 10,14,12,16 along channel.
+// Monotone envelope (running-max) = 10,14,14,16; vertex with 12 shallower than envelope → violated.
 LL_TEST(carve_detects_false_barrier)
 {
   const LineFixture f = makeLine({10.0, 14.0, 12.0, 16.0});
@@ -119,21 +119,21 @@ LL_TEST(carve_detects_false_barrier)
   REQUIRE(r.chains.size() == 1);
   const CarvedChain &c = r.chains[0];
   REQUIRE(c.points.size() == 4);
-  // Профиль ориентирован исток(мельче)→outlet(глубже): 10,14,12,16.
+  // Profile oriented source(shallow)→outlet(deep): 10,14,12,16.
   CHECK(c.points[0].origDepth == 10.0);
   CHECK(c.points[3].origDepth == 16.0);
-  // Монотонная цель = running-max: 10,14,14,16.
+  // Monotone target = running-max: 10,14,14,16.
   CHECK(c.points[0].targetDepth == 10.0);
   CHECK(c.points[1].targetDepth == 14.0);
   CHECK(c.points[2].targetDepth == 14.0);
   CHECK(c.points[3].targetDepth == 16.0);
-  // Ровно одна вершина (origDepth 12 < target 14) — ложный барьер.
+  // Exactly one vertex (origDepth 12 < target 14) — false barrier.
   CHECK(c.points[2].violated == true);
   CHECK(r.monotonicityViolationsBefore == 1);
-  std::fprintf(stderr, "  ложный барьер: нарушений=%d (вершина idx2, 12<14)\n", r.monotonicityViolationsBefore);
+  std::fprintf(stderr, "  false barrier: violations=%d (vertex idx2, 12<14)\n", r.monotonicityViolationsBefore);
 }
 
-// Уже монотонный канал (10,11,13,16): нарушений нет, target == orig.
+// Already monotone channel (10,11,13,16): no violations, target == orig.
 LL_TEST(carve_monotone_channel_no_violations)
 {
   const LineFixture f = makeLine({10.0, 11.0, 13.0, 16.0});
@@ -147,18 +147,18 @@ LL_TEST(carve_monotone_channel_no_violations)
   CHECK(r.monotonicityViolationsBefore == 0);
 }
 
-// Ориентация: путь, заданный глубже→мельче, разворачивается в исток→outlet (монотонность не зависит
-// от направления traceNetwork).
+// Orientation: path given deep→shallow reverses to source→outlet (monotonicity independent
+// of traceNetwork direction).
 LL_TEST(carve_orients_descending)
 {
-  const LineFixture f = makeLine({16.0, 12.0, 14.0, 10.0}); // концы 16 и 10 → разворот
+  const LineFixture f = makeLine({16.0, 12.0, 14.0, 10.0}); // ends 16 and 10 → reverse
   const CarveResult r = carveThalwegs(f.tin, f.dcel, f.net, f.in, {10.0, 15.0, 20.0});
   REQUIRE(r.chains.size() == 1);
-  CHECK(r.chains[0].points.front().origDepth == 10.0); // исток мельче
-  CHECK(r.chains[0].points.back().origDepth == 16.0);  // outlet глубже
+  CHECK(r.chains[0].points.front().origDepth == 10.0); // source shallow
+  CHECK(r.chains[0].points.back().origDepth == 16.0);  // outlet deep
 }
 
-// Consistency / ZERO deviation: после carve узлы и их глубины не сдвинуты (ни координата, ни depth).
+// Consistency / ZERO deviation: after carve nodes and depths not shifted (neither coord nor depth).
 LL_TEST(carve_originals_zero_deviation)
 {
   const SeabedFixture f = makeSeabed();
@@ -167,26 +167,26 @@ LL_TEST(carve_originals_zero_deviation)
   REQUIRE(r.input.depth.size() == f.in.depth.size());
   for (std::size_t i = 0; i < f.in.nodes.size(); ++i)
   {
-    CHECK(r.input.nodes[i] == f.in.nodes[i]); // координаты точны
-    CHECK(r.input.depth[i] == f.in.depth[i]); // глубины точны (исходные узлы не carve-им)
+    CHECK(r.input.nodes[i] == f.in.nodes[i]); // coords exact
+    CHECK(r.input.depth[i] == f.in.depth[i]); // depths exact (original nodes not carved)
   }
-  // Исходные узлы не двигаем → монотонность после == до (честная фиксация, нужна Steiner-вставка).
+  // Original nodes not moved → monotonicity after == before (honest fix, need Steiner insertion).
   CHECK(r.monotonicityViolationsAfter == r.monotonicityViolationsBefore);
-  std::fprintf(stderr, "  дно: вершин=%zu марк-рёбер=%d наруш=%d\n", f.in.nodes.size(), r.edgesMarked,
+  std::fprintf(stderr, "  seabed: vertices=%zu marked-edges=%d violations=%d\n", f.in.nodes.size(), r.edgesMarked,
                r.monotonicityViolationsBefore);
 }
 
-// Тальвег-рёбра помечены constrained: edgesMarked>0, и каждое — реальное ребро TIN среди input.constraints.
+// Thalweg edges marked constrained: edgesMarked>0, each real TIN edge among input.constraints.
 LL_TEST(carve_marks_thalweg_edges_constrained)
 {
   const SeabedFixture f = makeSeabed();
   const CarveResult r = carveThalwegs(f.tin, f.dcel, f.net, f.in, f.levels);
   REQUIRE(r.edgesMarked > 0);
-  // Новые constraints = те, что добавлены сверх исходных (исходные стены/контуры тоже в списке).
+  // New constraints = added beyond original (original walls/contours also in list).
   CHECK(r.input.constraints.size() == f.in.constraints.size() + static_cast<std::size_t>(r.edgesMarked));
 }
 
-// Bracket: каждая carved-target в [bracketFloor, bracketCeil] исходных контуров (12 м не покидает [10,15]).
+// Bracket: each carved-target in [bracketFloor, bracketCeil] of source contours (12 m doesn't leave [10,15]).
 LL_TEST(carve_bracket_holds)
 {
   const SeabedFixture f = makeSeabed();
@@ -198,7 +198,7 @@ LL_TEST(carve_bracket_holds)
   {
     for (const CarvePoint &p : c.points)
     {
-      // bracket исходной глубины: floor = наиб. level ≤ orig, ceil = наим. level ≥ orig.
+      // bracket of source depth: floor = largest level ≤ orig, ceil = smallest level ≥ orig.
       double floor = -1e300, ceil = 1e300;
       for (const double l : lv)
       {
@@ -217,11 +217,11 @@ LL_TEST(carve_bracket_holds)
       }
     }
   }
-  std::fprintf(stderr, "  bracket: вне-bracket target=%d (clamp-событий=%d)\n", outside, r.bracketViolations);
-  CHECK(outside == 0); // target всегда в bracket исходной вершины
+  std::fprintf(stderr, "  bracket: outside-bracket target=%d (clamp-events=%d)\n", outside, r.bracketViolations);
+  CHECK(outside == 0); // target always in bracket of source vertex
 }
 
-// Determinism: два прогона дают идентичные счётчики и профили.
+// Determinism: two runs give identical counters and profiles.
 LL_TEST(carve_deterministic)
 {
   const SeabedFixture f = makeSeabed();
@@ -242,27 +242,27 @@ LL_TEST(carve_deterministic)
   }
 }
 
-// --- Шаг 2: Steiner breach-around реально устраняет барьер -----------------------------------
+// --- Step 2: Steiner breach-around actually removes barrier -----------------------------------
 
-// Барьер на изогнутом канале (10,11,16: средний узел 11 мельче огибающей? огибающая 10,11,16 —
-// монотонна, нет барьера). Зададим 10,16,12: огибающая 10,16,16; средний узел origDepth 16 глубже,
-// barrier на ВЫХОДНОМ узле 12 (концевой, не обходим). Нужен барьер на ВНУТРЕННЕМ узле: 10,12,16
-// монотонно. Поэтому: 10,14,12 → ориентир исток(10)→outlet(14): 10,14,12 концы 10 и 12 → разворот
-// в 12,14,10? нет. Берём 4-й узел недоступен (3 узла). Используем глубины так, что СРЕДНИЙ мельче
-// огибающей: 10,11,16 нет. 13,11,16: огибающая 13,13,16; средний 11<13 → барьер на узле idx1.
+// Barrier on bent channel (10,11,16: middle node 11 shallower than envelope? envelope 10,11,16 —
+// monotone, no barrier). Set 10,16,12: envelope 10,16,16; middle node origDepth 16 deep,
+// barrier on OUTLET node 12 (end, not bypassable). Need barrier on INNER node: 10,12,16
+// monotone. So: 10,14,12 → orienteering source(10)→outlet(14): 10,14,12 ends 10 and 12 → reverse
+// to 12,14,10? no. Take 4th node unavailable (3 nodes). Use depths so MIDDLE shallower
+// than envelope: 10,11,16 no. 13,11,16: envelope 13,13,16; middle 11<13 → barrier at idx1.
 LL_TEST(carve_steiner_removes_barrier_bent)
 {
   const LineFixture f = makeBent({13.0, 11.0, 16.0});
   const SteinerCarveResult r = carveThalwegsSteiner(f.tin, f.dcel, f.net, f.in, {10.0, 15.0, 20.0});
-  REQUIRE(r.violationsBefore == 1); // средний узел (11) мельче огибающей (13) — ложный барьер
-  CHECK(r.steinerInserted == 2); // один обход = 2 Steiner
-  CHECK(r.violationsAfter == 0); // барьер обойдён → монотонность восстановлена
-  std::fprintf(stderr, "  Steiner: барьеров до=%d после=%d (вставлено Steiner=%d)\n", r.violationsBefore,
+  REQUIRE(r.violationsBefore == 1); // middle node (11) shallower than envelope (13) — false barrier
+  CHECK(r.steinerInserted == 2);    // one bypass = 2 Steiner
+  CHECK(r.violationsAfter == 0);    // barrier bypassed → monotonicity restored
+  std::fprintf(stderr, "  Steiner: barriers before=%d after=%d (inserted Steiner=%d)\n", r.violationsBefore,
                r.violationsAfter, r.steinerInserted);
 }
 
-// ZERO deviation: после Steiner-вставки исходные узлы (координата+глубина) не сдвинуты; новые узлы
-// добавлены в хвост, старые индексы сохранены.
+// ZERO deviation: after Steiner insertion original nodes (coord+depth) not shifted; new nodes
+// added to tail, old indices preserved.
 LL_TEST(carve_steiner_originals_zero_deviation)
 {
   const LineFixture f = makeBent({13.0, 11.0, 16.0});
@@ -270,13 +270,13 @@ LL_TEST(carve_steiner_originals_zero_deviation)
   REQUIRE(r.input.nodes.size() == f.in.nodes.size() + 2); // +2 Steiner
   for (std::size_t i = 0; i < f.in.nodes.size(); ++i)
   {
-    CHECK(r.input.nodes[i] == f.in.nodes[i]); // координаты исходных точны
-    CHECK(r.input.depth[i] == f.in.depth[i]); // глубины исходных точны (carve-им только Steiner)
+    CHECK(r.input.nodes[i] == f.in.nodes[i]); // coords of originals exact
+    CHECK(r.input.depth[i] == f.in.depth[i]); // depths of originals exact (only Steiner carved)
   }
 }
 
-// Bracket: глубина каждой Steiner-вершины (хвост input.depth) в DEPARE-bracket узла-барьера.
-// Барьер orig 11 ∈ [10,15]; огибающая-цель 13 ∈ [10,15] → Steiner-глубина в bracket.
+// Bracket: depth of each Steiner vertex (tail of input.depth) in DEPARE-bracket of barrier node.
+// Barrier orig 11 ∈ [10,15]; envelope-target 13 ∈ [10,15] → Steiner-depth in bracket.
 LL_TEST(carve_steiner_bracket_holds)
 {
   const LineFixture f = makeBent({13.0, 11.0, 16.0});
@@ -284,16 +284,16 @@ LL_TEST(carve_steiner_bracket_holds)
   REQUIRE(r.steinerInserted == 2);
   for (std::size_t i = f.in.nodes.size(); i < r.input.depth.size(); ++i)
   {
-    CHECK(r.input.depth[i] >= 10.0); // floor контура
-    CHECK(r.input.depth[i] <= 15.0); // ceil контура (12 м между 10/15 не покидает [10,15])
+    CHECK(r.input.depth[i] >= 10.0); // floor of contour
+    CHECK(r.input.depth[i] <= 15.0); // ceil of contour (12 m between 10/15 doesn't leave [10,15])
   }
 }
 
-// Реальное дно: внести синтетический барьер на узел канала. Steiner-обход НИКОГДА не ухудшает
-// (after ≤ before), исходные узлы остаются ZERO deviation. На плотном реальном дне breach-around
-// может упереться в crossing-constraint (контур/стена) и быть ПРОПУЩЕН (over-carving не форсируем,
-// §6.7) — тогда барьер честно остаётся (after == before, Steiner == 0). Где breach принят — barrier
-// устранён. Тест фиксирует именно это честное поведение, а не выдаёт гарантию устранения на дне.
+// Real seabed: inject synthetic barrier on channel node. Steiner bypass NEVER worsens
+// (after ≤ before), original nodes remain ZERO deviation. On dense real seabed breach-around
+// may hit crossing-constraint (contour/wall) and be SKIPPED (don't force over-carving,
+// §6.7) — then barrier honestly remains (after == before, Steiner == 0). Where breach taken — barrier
+// eliminated. Test captures exactly this honest behavior, not guarantees elimination on seabed.
 LL_TEST(carve_steiner_no_regression_on_seabed)
 {
   SeabedFixture f = makeSeabed();
@@ -310,23 +310,23 @@ LL_TEST(carve_steiner_no_regression_on_seabed)
   REQUIRE(bc >= 0);
   const std::vector<int> &vs = f.net[static_cast<std::size_t>(bc)].vertices;
   TinField bumped = f.tin;
-  bumped.depth[static_cast<std::size_t>(vs[vs.size() / 2])] -= 2.5; // искусственный мелкий узел
+  bumped.depth[static_cast<std::size_t>(vs[vs.size() / 2])] -= 2.5; // synthetic shallow node
   std::vector<SurfacePath> one{f.net[static_cast<std::size_t>(bc)]};
   const SteinerCarveResult r = carveThalwegsSteiner(bumped, f.dcel, one, f.in, f.levels);
-  std::fprintf(stderr, "  дно+барьер: до=%d после=%d Steiner=%d (breach принят=%d)\n", r.violationsBefore,
+  std::fprintf(stderr, "  seabed+barrier: before=%d after=%d Steiner=%d (breach taken=%d)\n", r.violationsBefore,
                r.violationsAfter, r.steinerInserted, r.steinerInserted > 0 ? 1 : 0);
-  // На cartographic sparse input synthetic-дно уже может не содержать искусственно выбранного
-  // false-barrier на этом узле. Старый budget "before >= 1" был привязан к регулярным DEM-соундингам.
-  CHECK(r.violationsAfter <= r.violationsBefore); // никогда не хуже
-  // Исходные узлы (первые N) — ZERO deviation независимо от принятия breach.
+  // On cartographic sparse input synthetic seabed may not already contain artificially chosen
+  // false-barrier on this node. Old budget "before >= 1" was tied to regular DEM soundings.
+  CHECK(r.violationsAfter <= r.violationsBefore); // never worse
+  // Original nodes (first N) — ZERO deviation regardless of breach acceptance.
   for (std::size_t i = 0; i < f.in.nodes.size(); ++i)
   {
     CHECK(r.input.nodes[i] == f.in.nodes[i]);
-    CHECK(r.input.depth[i] == bumped.depth[i]); // глубины синхронизированы с tin (bumped), исходные точны
+    CHECK(r.input.depth[i] == bumped.depth[i]); // depths synced with tin (bumped), originals exact
   }
 }
 
-// Determinism: два прогона Steiner-carve дают идентичные счётчики и геометрию.
+// Determinism: two Steiner-carve runs give identical counters and geometry.
 LL_TEST(carve_steiner_deterministic)
 {
   const LineFixture f = makeBent({13.0, 11.0, 16.0});

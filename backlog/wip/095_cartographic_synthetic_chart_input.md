@@ -1,86 +1,86 @@
-# 095 — Зафиксировать synthetic chart как честный картографический sparse input
+# 095 — Lock synthetic chart as honest cartographic sparse input
 
-- Стадия: 1 (ingest / synthetic chart), влияет на 4 (geomorph/upscale validation)
-- Модуль: INGEST / CHART / TESTS / VIEWER
-- Сложность: medium
-- Статус: new
-- Открыто: 2026-06-24
-- Связано: 085 (viewer/probe, визуально поймали), 086 (генерализация изобат), 094 (причал/стена и
-  изобата у стены), 063/038 (RMSE/headline постановка)
+- Stage: 1 (ingest / synthetic chart), affects stage 4 (geomorph/upscale validation)
+- Module: INGEST / CHART / TESTS / VIEWER
+- Complexity: medium
+- Status: new
+- Opened: 2026-06-24
+- Related: 085 (viewer/probe, visually caught), 086 (isobath generalization), 094 (quay/wall and
+  isobath at wall), 063/038 (RMSE/headline formulation)
 
-## Контекст
+## Context
 
-В viewer стало видно, что старая synthetic-постановка подменяла задачу: наивный TIN получал регулярные
-DEM-соундинги и потому частично видел truth. После этого сравнение `naive vs geomorph` было нечестным:
-truth использовался и как вход, и как oracle.
+In viewer it became clear that old synthetic formulation substituted the task: naive TIN received regular
+DEM soundings and thus partially saw truth. After this, comparison `naive vs geomorph` was unfair:
+truth was used both as input and as oracle.
 
-Правильная модель: DEM/truth нужен только как oracle для проверки. Synthetic chart должен выглядеть как
-обобщенная карта на данном масштабе: генерализованные изобаты, картографические соундинги, причал/стены,
-и при необходимости neatline support для открытой триангуляции. Регулярной сетки соундингов в
-`buildSparseChart` быть не должно.
+Correct model: DEM/truth needed only as oracle for validation. Synthetic chart should look like
+a generalized map at given scale: generalized isobaths, cartographic soundings, quay/walls,
+and if needed neatline support for open triangulation. No regular grid of soundings in
+`buildSparseChart` should exist.
 
-## Что сделать
+## What to do
 
-### 1. Закрепить source model synthetic chart
+### 1. Lock source model of synthetic chart
 
-- `buildSparseChart` для DEM/synthetic input не должен использовать регулярный DEM-grid как `SOUNDING`.
-- Контуры строятся и генерализуются под целевой масштаб (`targetScaleDenom`, 086).
-- Соундинги выбираются как картографические отметки:
-  - несколько точек вдоль каналов/ям;
-  - точки вне канала;
-  - вершины банок/мелей;
-  - без равномерной россыпи.
-- Причал/стены остаются отдельными line/break-line объектами, не изобатами.
-- Neatline support допускается только как техническая опора для открытой триангуляции, не как
-  “картографические” соундинги.
+- `buildSparseChart` for DEM/synthetic input should not use regular DEM-grid as `SOUNDING`.
+- Contours built and generalized to target scale (`targetScaleDenom`, 086).
+- Soundings selected as cartographic marks:
+  - several points along channels/pits;
+  - points outside channel;
+  - vertices of banks/shoals;
+  - no uniform scatter.
+- Quay/walls remain separate line/break-line objects, not isobaths.
+- Neatline support allowed only as technical support for open triangulation, not as
+  “cartographic” soundings.
 
-### 2. Визуально добить synthetic scene
+### 2. Visually finish synthetic scene
 
-- Канал не должен перегораживаться краевыми hull-треугольниками.
-- Причал виден отдельной линией.
-- 5 м изобата у причала должна отстоять от линии причала, а не совпадать с ней.
-- Соундингов достаточно в канале, вне канала, на банках и в ямах.
-- Нет лишней каши точек.
+- Channel should not be blocked by edge hull triangles.
+- Quay visible as separate line.
+- 5 m isobath at quay should be offset from quay line, not coincide with it.
+- Sufficient soundings in channel, outside channel, on banks and in pits.
+- No excess clutter of points.
 
-### 3. Разобрать тесты после честного sparse input
+### 3. Sort out tests after honest sparse input
 
-- Не подгонять алгоритм под старый baseline с регулярными DEM-точками.
-- Если RMSE/headline budget-тесты ломаются, временно отключить/ослабить именно старые budget assertions.
-- Завести отдельные follow-up задачи на перенастройку RMSE/headline под cartographic sparse input.
+- Do not tune algorithm to old baseline with regular DEM points.
+- If RMSE/headline budget tests break, temporarily disable/weaken exactly those old budget assertions.
+- Open separate follow-up tasks to retune RMSE/headline for cartographic sparse input.
 
-### 4. Явные тесты новой постановки
+### 4. Explicit tests of new formulation
 
-Минимум:
+Minimum:
 
-- `buildSparseChart` не дает регулярную сетку соундингов.
-- Есть source-соундинги в канале и вне канала.
-- Есть хотя бы одна банка/яма на synthetic scene.
-- 5 м изобата у причала не совпадает с wall/quay line.
-- Neatline support есть, но не считается картографическими соундингами в смысловых проверках.
+- `buildSparseChart` does not produce regular sounding grid.
+- Source soundings exist in channel and outside channel.
+- At least one bank/pit on synthetic scene.
+- 5 m isobath at quay does not coincide with wall/quay line.
+- Neatline support exists but not counted as cartographic soundings in semantic checks.
 
-### 5. Развести типы точек
+### 5. Separate point types
 
-Сейчас всё лежит в `chart.soundings`, включая neatline support. Это путает апскейл и метрики.
+Currently everything lies in `chart.soundings`, including neatline support. This confuses upscale and metrics.
 
-Нужно ввести семантику, например:
+Need to introduce semantics, e.g.:
 
 - `SoundingRole::Cartographic`
 - `SoundingRole::NeatlineSupport`
 
-CDT может использовать оба типа, но geomorph/upscale/RMSE должны уметь игнорировать support-точки там,
-где они не являются картографическим наблюдением.
+CDT can use both types, but geomorph/upscale/RMSE should be able to ignore support points where
+they are not cartographic observations.
 
-## Гейт
+## Gate
 
-- `/view`: synthetic scene выглядит как картографический sparse input, а не DEM-grid.
-- В слоях видно: причал, стены, изобаты, картографические соундинги, neatline/support (если включён).
-- Наивная поверхность не получает регулярную подсказку от DEM.
-- Геоморф/upscale после этой постановки сравнивается с truth как с oracle, не как с источником входных
-  точек.
+- `/view`: synthetic scene looks like cartographic sparse input, not DEM-grid.
+- Layers show: quay, walls, isobaths, cartographic soundings, neatline/support (if enabled).
+- Naive surface gets no regular hint from DEM.
+- Geomorph/upscale after this formulation compared with truth as oracle, not as source of input
+  points.
 
-## НЕ делать
+## Do NOT do
 
-- Не возвращать регулярную сетку соундингов в `buildSparseChart`.
-- Не считать global RMSE единственным критерием до перенастройки региональных бюджетов.
-- Не смешивать картографические соундинги и технические support-точки в тестовых ожиданиях.
+- Do not return regular sounding grid in `buildSparseChart`.
+- Do not treat global RMSE as sole criterion until regional budgets retune.
+- Do not mix cartographic soundings and technical support points in test expectations.
 

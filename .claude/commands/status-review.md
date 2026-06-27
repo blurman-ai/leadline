@@ -1,130 +1,128 @@
-Пройтись по git+файловой системе и сверить с документами статуса: `TIMELOG.md`,
-`DECISIONS.md`, `THIRD_PARTY.md`, `gates/`. Показать расхождения и предложить патчи пакетом.
+Walk through git + filesystem and verify against status documents: `TIMELOG.md`,
+`DECISIONS.md`, `THIRD_PARTY.md`, `gates/`. Show divergences and propose patches as a batch.
 
-No arguments. Запускать в конце дня / после серии задач: `/status-review`.
+No arguments. Run at end of day / after series of tasks: `/status-review`.
 
-Адаптировано из archcheck. У leadline нет версий/CHANGELOG — «дорожная карта» это 6 стадий
-из BRIEF.md §6, «runlog» это `TIMELOG.md`, acceptance каждой стадии — картинка в `gates/`.
+Adapted from archcheck. Leadline has no versions/CHANGELOG — "roadmap" is 6 stages
+from BRIEF.md §6, "runlog" is `TIMELOG.md`, acceptance of each stage is image in `gates/`.
 
-Скилл **только показывает и предлагает**. Ничего не правит до явного «да». Идемпотентный.
+The skill **only shows and proposes**. Does not edit anything until explicit "yes". Idempotent.
 
-## Контракт документов (ownership)
+## Document contract (ownership)
 
-| Документ | Что хранит | Время | Update trigger |
+| Document | Stores | Time | Update trigger |
 |---|---|---|---|
-| `TIMELOG.md` | время + итерации на стадию (тело статьи) | past, append-only | закрытая/продвинутая стадия |
-| `DECISIONS.md` | каждый нетривиальный метод + публичный источник | append-only | новый метод/решение |
-| `THIRD_PARTY.md` | внешний код + его лицензия | append-only | новая зависимость |
-| `gates/` | по одной картинке на стадию | append-only | стадия прошла визуальный гейт |
-| `docs/ROADMAP.md` | scope стадий + current focus + блокеры | mutable | смена фокуса/фазы, новый/закрытый блокер |
-| `STATUS.md` | снимок «где мы сейчас» + burndown задач до вехи | regenerated | этот скил |
+| `TIMELOG.md` | time + iterations per stage (article body) | past, append-only | closed/advanced stage |
+| `DECISIONS.md` | every nontrivial method + public source | append-only | new method/decision |
+| `THIRD_PARTY.md` | external code + its license | append-only | new dependency |
+| `gates/` | one image per stage | append-only | stage passed visual gate |
+| `docs/ROADMAP.md` | scope of stages + current focus + blockers | mutable | focus/phase change, new/closed blocker |
+| `STATUS.md` | snapshot "where we are now" + task burndown to milestone | regenerated | this skill |
 
-**Принцип:** один факт — одно место. Дублирование между документами — баг, ловится здесь.
-ROADMAP описывает scope (не галочки), STATUS — снимок; конкретное сделанное живёт в `git`/`TIMELOG`.
+**Principle:** one fact — one place. Duplication between documents is a bug, caught here.
+ROADMAP describes scope (not checkboxes), STATUS is snapshot; concrete done lives in `git`/`TIMELOG`.
 
-**Файлы под управлением этого скила:** `TIMELOG.md`, `DECISIONS.md`, `THIRD_PARTY.md`,
-`gates/` (учёт наличия), `docs/ROADMAP.md`, `STATUS.md`.
-**Файлы под `/backlog-review`:** `backlog/*`. Не пересекаемся.
+**Files managed by this skill:** `TIMELOG.md`, `DECISIONS.md`, `THIRD_PARTY.md`,
+`gates/` (presence tracking), `docs/ROADMAP.md`, `STATUS.md`.
+**Files under `/backlog-review`:** `backlog/*`. No overlap.
 
-## Dive-marker — с какого момента аудим
+## Dive-marker — from where to audit
 
-Граница = последний git-тег (`git describe --tags --abbrev=0`), либо последняя датированная
-запись стадии в `TIMELOG.md`, либо первый коммит репо, если ни того ни другого нет. Всё, что
-зашло после границы, должно быть отражено в TIMELOG / DECISIONS / THIRD_PARTY / gates.
+Boundary = latest git tag (`git describe --tags --abbrev=0`), or latest dated
+stage entry in `TIMELOG.md`, or first repo commit if neither exists. Everything that
+went in after boundary should be reflected in TIMELOG / DECISIONS / THIRD_PARTY / gates.
 
-## Шаги
+## Steps
 
-1. **Определить boundary:**
+1. **Determine boundary:**
    ```
    git describe --tags --abbrev=0 2>/dev/null
    git log --oneline -1
    ```
 
-2. **Собрать дельту:**
+2. **Collect delta:**
    ```
    git log <boundary>..HEAD --oneline
    git log <boundary>..HEAD --name-only --pretty=format:'%H %s'
    ```
-   Сохранить: коммиты с типами (`feat`/`fix`/`docs`/…), затронутые пути, упомянутые `#NNN`.
+   Save: commits with types (`feat`/`fix`/`docs`/…), affected paths, mentioned `#NNN`.
 
-3. **Проверка A — TIMELOG gaps.** Для каждого коммита, продвигающего стадию (`feat(<module>)`,
-   закрытие стадии, новый гейт) — есть ли запись в `TIMELOG.md` с временем/итерациями? Нет — флаг.
-   TIMELOG append-only: задним числом старые записи не переписывать.
+3. **Check A — TIMELOG gaps.** For each commit advancing stage (`feat(<module>)`,
+   stage closure, new gate) — is there entry in `TIMELOG.md` with time/iterations? No — flag.
+   TIMELOG append-only: do not rewrite old entries retroactively.
 
-4. **Проверка B — gate gaps (жёсткая).** Стадия не существует без картинки. Для каждой стадии,
-   помеченной завершённой (задача в `completed/` или коммит «stage N done») — есть ли файл в
-   `gates/` для неё? Нет — флаг «стадия объявлена без гейта». Это нарушение CLAUDE.md
-   («If it can't be seen, it isn't done»).
+4. **Check B — gate gaps (strict).** Stage does not exist without image. For each stage
+   marked complete (task in `completed/` or commit "stage N done") — is there file in
+   `gates/` for it? No — flag "stage declared without gate". This violates CLAUDE.md
+   ("If it can't be seen, it isn't done").
 
-5. **Проверка C — DECISIONS / clean-room gaps (жёсткая, юридическая).** Для каждого коммита,
-   вводящего нетривиальный метод (новый модуль в `src/`, новый алгоритм геоморфологии/CDT/
-   интерполяции) — есть ли запись в `DECISIONS.md` с **публичным источником**? Нет источника —
-   флаг `MISSING-CITATION` и пометить как стоп-точку (CLAUDE.md §1: нет публичного источника → STOP).
+5. **Check C — DECISIONS / clean-room gaps (strict, legal).** For each commit
+   introducing nontrivial method (new module in `src/`, new geomorphology/CDT/
+   interpolation algorithm) — is there entry in `DECISIONS.md` with **public source**? No source —
+   flag `MISSING-CITATION` and mark as stop point (CLAUDE.md §1: no public source → STOP).
 
-6. **Проверка D — THIRD_PARTY gaps.** Новая внешняя зависимость в дельте (Triangle, Shewchuk
-   predicates, Boost, …) без записи в `THIRD_PARTY.md` с лицензией — флаг.
+6. **Check D — THIRD_PARTY gaps.** New external dependency in delta (Triangle, Shewchuk
+   predicates, Boost, …) without entry in `THIRD_PARTY.md` with license — flag.
 
-7. **Проверка E — completed задачи без DoD-секций.** Для файлов, попавших в `backlog/completed/`
-   в дельте — присутствуют ли **Как работает / Чем управляется / С чем связана / Диагностика**
-   (+ ссылка на гейт и тесты)? Нет хотя бы одной — флаг «не достроено».
+7. **Check E — completed tasks without DoD sections.** For files moved into `backlog/completed/`
+   in delta — are **How it works / What controls it / What it connects to / Diagnostics**
+   (+ reference to gate and tests) present? Missing at least one — flag "not built out".
 
-8. **Проверка F — висячие ссылки `#NNN`.** Коммит ссылается на `(#NNN)` — есть ли `NNN_*` в
-   `completed/`? Нет — флаг.
+8. **Check F — dangling `#NNN` references.** Commit references `(#NNN)` — is there `NNN_*` in
+   `completed/`? No — flag.
 
-9. **Проверка G — ROADMAP / STATUS sync.** Current focus в `docs/ROADMAP.md` и снимок в
-   `STATUS.md` согласуются с реальностью? Закрытый блокер не висит в фокусе; фаза/веха
-   соответствуют дельте; burndown задач в STATUS отражает фактический `backlog/`. Нет — флаг.
-   STATUS регенерируется этим скилом; ROADMAP правится точечно (scope, не галочки).
+9. **Check G — ROADMAP / STATUS sync.** Current focus in `docs/ROADMAP.md` and snapshot in
+   `STATUS.md` agree with reality? Closed blocker not hanging in focus; phase/milestone
+   match delta; task burndown in STATUS reflects actual `backlog/`. No — flag.
+   STATUS regenerated by this skill; ROADMAP edited pointwise (scope, not checkboxes).
 
-10. **Игнорировать всегда:** коммиты `docs:` для самих статус-документов и `backlog/`; `chore`-перемещения файлов.
+10. **Always ignore:** `docs:` commits for status documents themselves and `backlog/`; `chore` file moves.
 
-## Отчёт
+## Report
 
 ```
-### Расхождения
-| # | Где | Что не отражено | Что предлагаю |
+### Divergences
+| # | Where | What not reflected | What I propose |
 
-### Жёсткие флаги (стоп)
-| # | Тип | Файл/коммит | Почему стоп |
-(MISSING-CITATION, стадия без гейта)
+### Hard flags (stop)
+| # | Type | File/commit | Why stop |
+(MISSING-CITATION, stage without gate)
 
-### Завершённые без DoD-секций
-| # | Файл | Не хватает |
+### Completed without DoD sections
+| # | File | What's missing |
 
-### Висячие ссылки на задачи
-| # | Коммит | Ссылка |
+### Dangling task references
+| # | Commit | Reference |
 ```
 
-Расхождений нет — короткий вывод: `✅ всё синхронизировано. Дельта от <boundary> чистая.`
+No divergences — brief output: `✅ everything synced. Delta from <boundary> is clean.`
 
-## После «да»
+## After "yes"
 
-Применить патчи одним пакетом, **без коммита**:
-1. Edit `TIMELOG.md` — дописать запись стадии (время/итерации). Точные числа, которых нет под
-   рукой, оставлять как `<!-- TODO -->`, не выдумывать.
-2. Edit `DECISIONS.md` — добавить решение + публичный источник. **Нет источника — не дописывать
-   запись, а оставить флаг пользователю:** возможно, метод нельзя использовать (clean-room).
-3. Edit `THIRD_PARTY.md` — добавить зависимость + лицензию.
-4. Edit задач без DoD — добавить каркас секций с `<!-- TODO -->`.
-5. Edit `docs/ROADMAP.md` — обновить `## Current focus` (закрытые блокеры убрать, новые
-   добавить, веха/фаза); **регенерировать `STATUS.md`** (фаза, burndown, что есть, блокеры).
-6. **Коммит — НЕ из этого скила.** Напомнить: «изменения в worktree, не закоммичено».
+Apply patches as a batch, **without commit**:
+1. Edit `TIMELOG.md` — add stage entry (time/iterations). Missing exact numbers leave as `<!-- TODO -->`, do not invent.
+2. Edit `DECISIONS.md` — add decision + public source. **No source — do not add
+   entry, leave flag to user:** method may not be usable (clean-room).
+3. Edit `THIRD_PARTY.md` — add dependency + license.
+4. Edit tasks without DoD — add skeleton sections with `<!-- TODO -->`.
+5. Edit `docs/ROADMAP.md` — update `## Current focus` (remove closed blockers, add new,
+   milestone/phase); **regenerate `STATUS.md`** (phase, burndown, what exists, blockers).
+6. **Commit — NOT from this skill.** Remind: "changes in worktree, not committed".
 
-## Что НЕ делать
+## Do NOT
 
-- Не переписывать старые записи TIMELOG задним числом (append-only).
-- Не двигать файлы в `backlog/` — это `/backlog-review` / `/checkpoint`.
-- Не выдумывать публичный источник в DECISIONS, чтобы «закрыть» флаг — это и есть та ошибка,
-  от которой защищает clean-room. Нет источника → стоп пользователю.
-- Не запускать билд / тесты / рендер. Это не часть аудита.
-- Не править `BRIEF.md` / `CLAUDE.md` / `GLOSSARY.md`.
+- Do not rewrite old TIMELOG entries retroactively (append-only).
+- Do not move files in `backlog/` — that is `/backlog-review` / `/checkpoint`.
+- Do not invent public source in DECISIONS to "close" flag — this is the exact error clean-room guards against. No source → stop user.
+- Do not run build / tests / render. Not part of audit.
+- Do not edit `BRIEF.md` / `CLAUDE.md` / `GLOSSARY.md`.
 
-## Язык описаний
+## Language of descriptions
 
-Текст для людей (TIMELOG, отчёт) — простым языком: что делали, зачем, что вышло; без жаргона.
-Внутренние данные (commit, числа, ID) можно рядом как уточнение, но суть — человеческим языком.
+Text for humans (TIMELOG, report) — in plain language: what was done, why, what came out; no jargon.
+Internal data (commit, numbers, ID) can be nearby as clarification, but essence in plain language.
 
-## Тон отчёта
+## Tone of report
 
-Табличками, расхождение видно сразу. Цель — поймать расхождение между реальностью и
-документами, не отрапортовать о работе.
+In tables, divergence visible at a glance. Goal — catch divergence between reality and
+documents, not report on work.

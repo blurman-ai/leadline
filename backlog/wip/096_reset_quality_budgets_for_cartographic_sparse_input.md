@@ -1,83 +1,82 @@
-# 096 — Перенастроить quality/RMSE budgets под cartographic sparse input
+# 096 — Retune quality/RMSE budgets for cartographic sparse input
 
-- Стадия: tests / validation
-- Модуль: TESTS / VALIDATE / GEOMORPH
-- Сложность: medium
-- Статус: new
-- Открыто: 2026-06-24
-- Связано: 095, 086, 063, 038
+- Stage: tests / validation
+- Module: TESTS / VALIDATE / GEOMORPH
+- Complexity: medium
+- Status: new
+- Opened: 2026-06-24
+- Related: 095, 086, 063, 038
 
-## Контекст
+## Context
 
-После перехода synthetic chart от регулярных DEM-соундингов к cartographic sparse input часть старых тестов
-перестала быть корректной как hard gate. Эти тесты были откалиброваны на прежней постановке, где наивный TIN
-получал регулярную подсказку из DEM. Теперь DEM/truth должен быть oracle, а не source.
+After transition of synthetic chart from regular DEM soundings to cartographic sparse input, some old tests
+no longer valid as hard gate. These tests were calibrated on previous formulation where naive TIN
+received regular hint from DEM. Now DEM/truth should be oracle, not source.
 
-## Временно ослаблено
+## Temporarily loosened
 
-- `carve_steiner_no_regression_on_seabed`: убран budget `violationsBefore >= 1`, потому что выбранный узел
-  больше не обязан быть false-barrier на новой sparse-сцене.
-- `sliver_refine_fan_iter_reaches_fixed_point`: старый fixed-point за один 30-pass запуск больше не инвариант
-  на новой геометрии; оставлена проверка валидного монотонного прогона.
-- `headline_geomorph_beats_naive_in_channel_and_bank`: строгий RMSE-win budget снят до новой региональной
-  калибровки.
-- `surface_diag_finds_folds_and_slivers`: ожидание `geomorphBadFolds > 0` снято, потому что `0` bad folds
-  может быть улучшением, а не провалом.
+- `carve_steiner_no_regression_on_seabed`: removed budget `violationsBefore >= 1` because selected node
+  no longer must be false-barrier on new sparse scene.
+- `sliver_refine_fan_iter_reaches_fixed_point`: old fixed-point in one 30-pass run no longer invariant
+  on new geometry; kept check of valid monotone run.
+- `headline_geomorph_beats_naive_in_channel_and_bank`: strict RMSE-win budget removed pending new regional
+  calibration.
+- `surface_diag_finds_folds_and_slivers`: expectation `geomorphBadFolds > 0` removed because `0` bad folds
+  can be improvement, not failure.
 
-## Что сделать
+## What to do
 
-- Разделить тесты на:
-  - чистые инварианты алгоритма;
-  - диагностические метрики;
-  - budget/gate thresholds, зависящие от synthetic scene.
-- Для cartographic sparse input заново задать региональные budgets:
+- Categorize tests into:
+  - pure algorithm invariants;
+  - diagnostic metrics;
+  - budget/gate thresholds dependent on synthetic scene.
+- For cartographic sparse input set new regional budgets:
   - channel;
   - bank/shoal;
   - wall/quay;
   - smooth slope.
-- Для sliver/carve выбрать стабильные fixture-сцены, где false-barrier/fixed-point действительно упражняются,
-  а не зависят от случайной текущей synthetic-карты.
-- Вернуть hard gates только после визуальной и численной калибровки.
+- For sliver/carve choose stable fixture scenes where false-barrier/fixed-point actually exercise,
+  not depend on random current synthetic map.
+- Return hard gates only after visual and numerical calibration.
 
-## Гейт
+## Gate
 
-- `leadline_tests` зеленый.
-- Есть отдельный отчет/комментарий с новыми baseline numbers.
-- Новые hard assertions проверяют устойчивые свойства новой постановки, а не старую регулярную DEM-сетку.
+- `leadline_tests` green.
+- Separate report/comment with new baseline numbers.
+- New hard assertions check stable properties of new formulation, not old regular DEM-grid.
 
-## Категоризация тестов (2026-06-24)
+## Test categorization (2026-06-24)
 
-Разнесение текущих тестов по трём корзинам (для решения, какие можно держать hard, а какие — диагностикой
-до калибровки):
+Split current tests into three buckets (to decide which can be hard, which are diagnostic until calibration):
 
-- **Чистые инварианты алгоритма (hard, не зависят от sparse-сцены):**
-  - `cartographic_chart_test.cpp` (095, новые): роли точек, support-на-кромке/cartographic-внутри, канал+вне,
-    разброс рельефа, не-регулярная-сетка, 5 м изобата ≠ стена. Устойчивые свойства новой постановки.
-  - originals-exact / bracket / предикаты / детерминизм (по своим модулям) — без изменений.
-- **Диагностические метрики (печатают числа, ассерт мягкий — `isfinite`/`>=0`/монотонность):**
-  - `headline_geomorph_beats_naive_in_channel_and_bank` (RMSE-win снят, см. baseline ниже).
+- **Pure algorithm invariants (hard, independent of sparse scene):**
+  - `cartographic_chart_test.cpp` (095, new): point roles, support-at-edge/cartographic-inside, channel+outside,
+    relief spread, non-regular-grid, 5 m isobath ≠ wall. Stable properties of new formulation.
+  - originals-exact / bracket / predicates / determinism (in own modules) — unchanged.
+- **Diagnostic metrics (print numbers, soft assert — `isfinite`/`>=0`/monotonicity):**
+  - `headline_geomorph_beats_naive_in_channel_and_bank` (RMSE-win removed, see baseline below).
   - `surface_diag_finds_folds_and_slivers` (`geomorphBadFolds>=0`).
-  - `carve_steiner_no_regression_on_seabed` (снят `violationsBefore>=1`).
-  - `sliver_refine_fan_iter_reaches_fixed_point` (оставлена монотонность вместо fixed-point).
-- **Budget/gate thresholds (зависят от synthetic-сцены, ВЕРНУТЬ после визуальной калибровки 095):**
-  - региональные RMSE-budgets (channel/bank/wall/slope) — числа в baseline ниже;
-  - стабильные fixture-сцены для sliver/carve, где false-barrier/fixed-point реально упражняются.
+  - `carve_steiner_no_regression_on_seabed` (removed `violationsBefore>=1`).
+  - `sliver_refine_fan_iter_reaches_fixed_point` (kept monotonicity instead of fixed-point).
+- **Budget/gate thresholds (depend on synthetic scene, RETURN after visual calibration 095):**
+  - regional RMSE-budgets (channel/bank/wall/slope) — numbers in baseline below;
+  - stable fixture scenes for sliver/carve where false-barrier/fixed-point actually exercise.
 
-## Baseline numbers (замер 2026-06-24, headline_gate, 401², cartographic sparse)
+## Baseline numbers (measured 2026-06-24, headline_gate, 401², cartographic sparse)
 
-| регион | n      | RMSE наив | RMSE геоморф | MAE наив | MAE геоморф | reduction |
+| region | n      | RMSE naive | RMSE geomorph | MAE naive | MAE geomorph | reduction |
 |--------|--------|-----------|--------------|----------|-------------|-----------|
 | channel| 24391  | 1.295     | 1.361        | 0.849    | 0.936       | −5.1 %    |
 | bank   | 8307   | 0.532     | 0.673        | 0.425    | 0.545       | −26.4 %   |
 | slope  | 125880 | 1.332     | 1.473        | 0.827    | 0.940       | −10.6 %   |
 | wall   | 2223   | 3.796     | 3.614        | 3.280    | 3.068       | +4.8 %    |
 
-На честном sparse-входе geomorph пока проигрывает наиву везде, кроме стены (см. JOURNEY 2026-06-24).
-Это значит: hard-gate «geomorph beats naive» возвращать НЕЛЬЗЯ до реального улучшения слоя (083/085);
-budget-гейты re-arm-ятся числами выше с запасом только ПОСЛЕ визуальной приёмки сцены 095.
+On honest sparse input geomorph currently loses to naive everywhere except wall (see JOURNEY 2026-06-24).
+This means: hard-gate "geomorph beats naive" CANNOT be returned until real improvement of layer (083/085);
+budget gates re-armed with numbers above with margin ONLY AFTER visual acceptance of scene 095.
 
-## Статус
+## Status
 
-- Сделано: категоризация (выше) + baseline numbers (выше). `leadline_tests` зелёный.
-- Открыто (после гейта 095): re-arm budget-гейтов; стабильные fixture-сцены sliver/carve.
+- Done: categorization (above) + baseline numbers (above). `leadline_tests` green.
+- Open (after gate 095): re-arm budget gates; stable fixture scenes sliver/carve.
 

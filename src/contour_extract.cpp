@@ -13,7 +13,7 @@ namespace leadline
 namespace
 {
 
-// Углы ячейки: 0=(i,j), 1=(i+1,j), 2=(i+1,j+1), 3=(i,j+1). Ребро e соединяет углы e и (e+1)%4.
+// Cell corners: 0=(i,j), 1=(i+1,j), 2=(i+1,j+1), 3=(i,j+1). Edge e connects corners e and (e+1)%4.
 struct Cell
 {
   std::array<double, 4> cx;
@@ -21,8 +21,8 @@ struct Cell
   std::array<double, 4> cv;
 };
 
-// Таблица marching squares: для каждого из 16 случаев до двух пар рёбер (e0,e1)(e2,e3),
-// -1 = нет отрезка. Сёдла (5, 10) разрешены фиксированно (мелкий артефакт на седле — ок для гейта).
+// Marching squares table: for each of 16 cases, up to two pairs of edges (e0,e1)(e2,e3),
+// -1 = no segment. Saddles (5, 10) resolved fixedly (minor saddle artifact OK for gate).
 constexpr std::array<std::array<int, 4>, 16> kEdgeTable = {{
     {{-1, -1, -1, -1}},
     {{3, 0, -1, -1}},
@@ -44,6 +44,7 @@ constexpr std::array<std::array<int, 4>, 16> kEdgeTable = {{
 
 bool between(std::int64_t x, std::int64_t a, std::int64_t b) { return x >= std::min(a, b) && x <= std::max(a, b); }
 
+// Snap horizontal crossing point to break-line if it crosses vertically.
 Point snapHorizontalToBreakLine(Point p, const Point &a, const Point &b, const std::vector<Segment> &breakLines)
 {
   if (a.y != b.y)
@@ -67,6 +68,7 @@ Point snapHorizontalToBreakLine(Point p, const Point &a, const Point &b, const s
   return p;
 }
 
+// Interpolate crossing point of level with edge and snap to break-line if applicable.
 Point crossing(const Cell &c, int edge, double level, const Quantizer &quant, const std::vector<Segment> &breakLines)
 {
   const auto a = static_cast<std::size_t>(edge);

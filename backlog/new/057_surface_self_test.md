@@ -1,98 +1,97 @@
-# 057 — Само-тест поверхности: найти иглы и изломы; излом на не-исходном ребре = артефакт
+# 057 — Surface self-test: find spikes and creases; crease on non-source edge = artifact
 
-- Стадия: 4 (геоморфология / валидация)
-- Модуль: VALIDATE / GEOMORPH
-- Сложность: medium
-- Зависит от: 020 (TIN-поверхность), 024 (`faceSlope`), 054 (`geomorphDepthAt`, `WallField`)
-- Блокирует: честную проверку 055 (по-вершинное смешивание) и флипа диагонали (data-dependent)
-- Связано: 055 (creases), data-dependent triangulation (DECISIONS 2026-06-21)
+- Stage: 4 (geomorphology / validation)
+- Module: VALIDATE / GEOMORPH
+- Complexity: medium
+- Depends on: 020 (TIN surface), 024 (`faceSlope`), 054 (`geomorphDepthAt`, `WallField`)
+- Blocks: honest verification of 055 (per-vertex blending) and diagonal flip (data-dependent)
+- Related: 055 (creases), data-dependent triangulation (DECISIONS 2026-06-21)
 
-## Зачем (прочти первым)
+## Why (read first)
 
-Во вьювере глазом видно «морщины сплошные и острые узкие треугольники», но **глаз — не доказательство**.
-Нужен инструмент, который это **меряет числом**, иначе нельзя сказать, стало ли лучше после фикса.
-Это и есть скептик-проход проекта в коде: «что не можешь измерить — не сделано».
+In viewer eye sees "wrinkles throughout and sharp narrow triangles", but **eye is not proof**.
+Need tool that **measures this numerically**, else can't say if better after fix.
+This is project's skeptic-pass in code: "what you can't measure — not done".
 
-**Ключевой критерий корректности (идея автора, точная):** излом поверхности на **исходном**
-(constrained — контур/стена) ребре — **законен** (там разрыв физичен: vertical fault стены, бровка
-по контуру). Излом на **не-исходном (свободном)** ребре — **артефакт** способа достройки (per-face
-добавка не сходится на стыке). Значит: число изломов на свободных рёбрах = мера морщин; цель фикса —
-свести его к нулю, не тронув законные изломы на стене/контурах.
+**Key correctness criterion (author's idea, exact):** surface crease on **source**
+(constrained — contour/wall) edge is **legal** (break is physical: wall vertical fault, contour brow).
+Crease on **non-source (free)** edge is **artifact** of rebuild method (per-face increment doesn't converge at joint).
+So: number of creases on free edges = wrinkle measure; fix goal — reduce to zero, don't touch legal creases on wall/contours.
 
-## Что сделать
+## What to do
 
-- Новый модуль `src/validate/surface_diag.{h,cpp}` (одна ответственность: диагностика качества
-  поверхности; геометрию не строит, только меряет уже построенную).
+- New module `src/validate/surface_diag.{h,cpp}` (one responsibility: surface quality diagnostics;
+  doesn't build geometry, only measures already-built).
 - `struct SurfaceDiag` (passive carrier): `faces`, `slivers`, `interiorEdges`, `geomorphBadFolds`
-  (скачок на свободном ребре — артефакт), `geomorphOkFolds` (на constrained/wall — законно),
-  `naiveBadFolds` (контроль: наив C0 → ожидаем 0), `worstGeomorphBadFold` (м).
-- **Иглы:** для каждой грани минимальный угол треугольника; `< minAngle` (град) → игла. (float-метрика
-  после фиксации CDT, не предикат.)
-- **Изломы:** по каждому внутреннему ребру (раз на ребро, по меньшему origin) измерить скачок
-  поверхности между двумя инцидентными гранями в точке ребра (середина): `|z(f1) - z(f2)|`. Для
-  geomorph (`geomorphDepthAt`) и для наива (`baryDepth`, контроль). Скачок `> foldEps` →
-  классифицировать по флагу ребра: `constrained || wall` → ok, иначе → bad.
-- Детерминизм: один и тот же меш → байт-идентичный отчёт.
-- **Видимость (гейт, отдельным шагом/позже):** экспорт «плохих» рёбер цветом во вьювер (050/052) —
-  чтобы автор видел, ГДЕ морщины, и как они тают после фикса. Сейчас достаточно числового отчёта.
+  (jump on free edge — artifact), `geomorphOkFolds` (at constrained/wall — legal),
+  `naiveBadFolds` (control: naive C0 → expect 0), `worstGeomorphBadFold` (m).
+- **Spikes:** for each face minimum triangle angle; `< minAngle` (deg) → spike. (float-metric
+  after CDT fixing, not predicate.)
+- **Creases:** for each interior edge (once per edge, by smaller origin) measure surface jump
+  between two incident faces at edge point (midpoint): `|z(f1) - z(f2)|`. For
+  geomorph (`geomorphDepthAt`) and naive (`baryDepth`, control). Jump `> foldEps` →
+  classify by edge flag: `constrained || wall` → ok, else → bad.
+- Determinism: same mesh → byte-identical report.
+- **Visibility (gate, separate step/later):** export "bad" edges by color to viewer (050/052) —
+  so author sees WHERE wrinkles, how they fade after fix. For now numeric report enough.
 
 ## Acceptance (DoD)
 
-- **Инвариант-тест** (`tests/surface_diag_test.cpp`, `LL_TEST`):
-  - **Контроль наива:** `naiveBadFolds == 0` (P1 непрерывен — если не 0, сломана сама метрика).
-  - **Артефакт зафиксирован:** на текущей поверхности `geomorphBadFolds > 0` (морщины есть — это
-    документирует проблему ДО фикса; станет регрессией, доказывающей фикс, когда упадёт к 0).
-  - **Законные изломы есть:** `geomorphOkFolds > 0` (стена — vertical fault — даёт законный разрыв на
-    своём constrained-ребре).
-  - **Иглы считаются:** `slivers` определено и стабильно; печать распределения в stderr.
-  - **Детерминизм.**
-- Скептик-проход: руками сверить 1–2 ребра (свободное со скачком → bad; ребро стены со скачком → ok).
-- (правило проекта: фича не существует без измеримого инварианта; гейт-картинка цветных рёбер — позже.)
+- **Invariant test** (`tests/surface_diag_test.cpp`, `LL_TEST`):
+  - **Naive control:** `naiveBadFolds == 0` (P1 continuous — if not 0, metric itself broken).
+  - **Artifact captured:** on current surface `geomorphBadFolds > 0` (wrinkles present — documents
+    problem BEFORE fix; becomes regression proving fix when drops to 0).
+  - **Legal creases present:** `geomorphOkFolds > 0` (wall — vertical fault — gives legal break on
+    its constrained-edge).
+  - **Spikes counted:** `slivers` defined and stable; distribution printed to stderr.
+  - **Determinism.**
+- Skeptic-pass: by hand verify 1–2 edges (free with jump → bad; wall edge with jump → ok).
+- (project rule: feature doesn't exist without measurable invariant; colored-edges gate-picture — later.)
 
-## Как это будет использовано
+## How this will be used
 
-Это **мерило для 055 и флипа**: после по-вершинного смешивания `geomorphBadFolds` обязан резко упасть
-(морщины ушли), а `geomorphOkFolds` на стене — остаться (законный разрыв сохранён). После флипа
-диагонали (data-dependent) `slivers` должен упасть. Любой исход — результат; если число не падает —
-фикс не работает, и это видно числом, а не на глаз.
+This is **measure for 055 and flip**: after per-vertex blending `geomorphBadFolds` must sharply drop
+(wrinkles gone), while `geomorphOkFolds` on wall — stay (legal break preserved). After diagonal flip
+(data-dependent) `slivers` should drop. Any outcome — result; if number doesn't drop —
+fix doesn't work, visible numerically not by eye.
 
-## Публичные источники
+## Public sources
 
-- Минимальный угол / качество треугольника как мера «иглы» — общематематическая мера триангуляции;
-  контекст Delaunay-refinement: Handbook of Discrete and Computational Geometry, гл. 29; Shewchuk
-  (Triangle) — стандарт, точные цитаты при заносе в DECISIONS.
-- Излом по ребру = разрыв наклона/высоты P1-поверхности; «законный только на breakline/constrained» —
-  то же различение, что в 055 (crease по dihedral-углу: X3D/ISO-IEC 19775-1, CGAL, Botsch —
+- Minimum angle / triangle quality as "spike" measure — general-math triangulation measure;
+  Delaunay-refinement context: Handbook of Discrete and Computational Geometry, ch. 29; Shewchuk
+  (Triangle) — standard, exact citations when entering DECISIONS.
+- Crease at edge = slope/height break of P1-surface; "legal only on breakline/constrained" —
+  same distinction as 055 (crease by dihedral-angle: X3D/ISO-IEC 19775-1, CGAL, Botsch —
   DECISIONS 2026-06-21).
 
-## Заметки clean-room
+## Clean-room notes
 
-- Метрики — float ПОСЛЕ фиксации CDT; точные предикаты (orient2d/incircle) не трогаются.
-- Новые вершины задача НЕ создаёт — только меряет построенную поверхность.
-- Логика в C++; экспорт цветных рёбер во вьювер (позже) — Python/JS только рисует.
+- Metrics — float AFTER CDT fixing; exact predicates (orient2d/incircle) untouched.
+- Task does NOT create new vertices — only measures built surface.
+- Logic in C++; export colored edges to viewer (later) — Python/JS only draws.
 
 ---
 
-## Журнал / находки (вести честно, дополнять снизу)
+## Log / findings (keep honest, add to bottom)
 
 ### 2026-06-21
 
-- **Готов и меряет** (коммит b66a5e7). База: морщины = 929, worst = 2.93 м, законные = 520, наив = 0.
-- **После C0-фикса 055 (гипотеза B):** морщины 929 → **8**, worst → 1.90 м, законные 520 → 53 (≈ стены).
-  Метрика отработала как мерило — резкое падение видно числом, не на глаз.
-- **ГЛАВНАЯ НАХОДКА — тест меряет НЕ то, что «видно».** `surface_diag` ловит скачок **ВЫСОТЫ** (C0) в
-  середине ребра. Но видимые гранёные рёбра — это скачок **НАКЛОНА** (C1), его тест **не** ловит.
-  Значит `geomorphBadFolds → 8` **не** доказывает, что рёбра исчезли (они ещё видны как изломы наклона).
-  **Next:** добавить **C1-метрику** — угол между нормалями реконструированной поверхности с двух сторон
-  ребра (dihedral в середине), классифицировать так же (свободное → bad, стена/breakline → ok). Тогда
-  тест станет мерилом и для C1-фикса (PN/Coons), а не только для C0.
-- **Остаточные 8** — вероятно артефакт целочисленной середины ребра `(a+b)/2` (при нечётной сумме точка
-  съезжает с ребра на пол-клетки, «чужая» вершина протекает). Проверить при добавлении C1-метрики.
-- **C1-линейка добавлена** (двугранный угол между поверхностями двух граней на свободном ребре;
-  односторонние градиенты конечной разностью, иглы исключены — на них FD недостоверна; наив-сторона
-  аналитическая через `faceSlope`). Первый замер на аналитическом дне: **geomorph mean=2.7° worst=23.5°,
-  наив(фасеты)=0.7°**. ВАЖНАЯ НАХОДКА: текущая geomorph (C0-MLS) по НАКЛОНУ в ~4× более изломана, чем
-  наив P1 — C0-фикс убрал ступеньки ВЫСОТЫ ценой роста изломов НАКЛОНА, по гладкости наив НЕ бьёт.
-  То, что C0-метрика (8 морщин) прятала. Цель C1-метода (Clough-Tocher): geomorph-mean → к ~0 (ниже
-  наива 0.7°) при сохранённых изломах на стене/контуре. Скептик: worst сперва был 113° — оказался
-  артефактом игл (FD на коллинеарном probe), после исключения игл 23.5°.
+- **Ready and measuring** (commit b66a5e7). Base: wrinkles = 929, worst = 2.93 m, legal = 520, naive = 0.
+- **After C0-fix 055 (hypothesis B):** wrinkles 929 → **8**, worst → 1.90 m, legal 520 → 53 (≈ walls).
+  Metric worked as measure — sharp drop visible numerically, not by eye.
+- **MAIN FINDING — test measures NOT what is "visible".** `surface_diag` catches HEIGHT jump (C0) at
+  edge midpoint. But visible faceted edges — this is SLOPE jump (C1), test does NOT catch it.
+  So `geomorphBadFolds → 8` does NOT prove edges disappeared (still visible as slope creases).
+  **Next:** add **C1-metric** — angle between reconstructed-surface normals from two edge sides
+  (dihedral at midpoint), classify same way (free → bad, wall/breakline → ok). Then
+  test becomes measure for C1-fix (PN/Coons) too, not just C0.
+- **Residual 8** — likely artifact of integer edge midpoint `(a+b)/2` (odd sum, point slides off edge
+  half-cell, "foreign" vertex leaks). Check when adding C1-metric.
+- **C1-ruler added** (dihedral angle between two-face surfaces on free edge;
+  one-sided gradients by finite-diff, spikes excluded — FD unreliable on them; naive-side
+  analytical via `faceSlope`). First measure on analytical seabed: **geomorph mean=2.7° worst=23.5°,
+  naive(facets)=0.7°**. IMPORTANT FINDING: current geomorph (C0-MLS) by SLOPE ~4× more creased than
+  naive P1 — C0-fix removed HEIGHT steps at cost of SLOPE crease growth, by smoothness naive doesn't lose.
+  What C0-metric (8 wrinkles) hid. C1-method goal (Clough-Tocher): geomorph-mean → ~0 (below
+  naive 0.7°) with creases at wall/contour preserved. Skeptic: worst first 113° — turned out
+  spike artifact (FD on collinear probe), after excluding spikes 23.5°.

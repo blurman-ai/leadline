@@ -30,14 +30,14 @@ struct RefineCtx
   const WallField &wf;
   double dRef;
   int k;
-  const std::vector<int> &liftOf;     // base-face -> индекс pit-лифта (тальвег), -1 если нет
-  const std::vector<BankLift> &lifts; // deep-якоря (только !isBank — дно канала)
+  const std::vector<int> &liftOf;     // base-face -> pit-lift index (thalweg), -1 if none
+  const std::vector<BankLift> &lifts; // deep anchors (only !isBank — channel bed)
 };
 
 ViewerPt nodeWorld(const Quantizer &q, const Point &p) { return {q.toWorldX(p.x), q.toWorldY(p.y)}; }
 
-// Одна вершина решётки грани f с барицентрикой (l0,l1,l2): мировая позиция + сэмпл обеих
-// поверхностей и confidence в соответствующей точке сетки.
+// One grid vertex of face f with barycentric (l0,l1,l2): world position + sample both
+// surfaces and confidence at the corresponding grid point.
 ViewerVertex latticeVertex(const RefineCtx &c, int f, const std::array<ViewerPt, 3> &corner,
                            const std::array<double, 3> &l)
 {
@@ -46,13 +46,14 @@ ViewerVertex latticeVertex(const RefineCtx &c, int f, const std::array<ViewerPt,
   const Point q = c.mesh.quant.toGrid(wx, wy);
   const double zn = baryDepth(c.mesh.tin, f, q);
   const double zg = geomorphDepthAt(c.mesh, c.wf, f, q);
-  // Слой тальвега: наив + прогиб к deep-якорю (реюз bankDomeAt — он P1-наив-базовый). Наив не трогаем.
+  // Thalweg layer: naive + deflection to deep-anchor (reusing bankDomeAt — it is P1-naive-based). Leave naive
+  // untouched.
   const int li = c.liftOf[static_cast<std::size_t>(f)];
   const double zt = li >= 0 ? bankDomeAt(c.mesh.tin, c.lifts[static_cast<std::size_t>(li)], q) : zn;
   return ViewerVertex{wx, wy, zn, zg, zt, confidenceAt(c.mesh.tin, f, q, c.dRef)};
 }
 
-// Суб-треугольники барицентрической решётки размера k по узлам id[(i,j)].
+// Sub-triangles of barycentric grid size k with nodes id[(i,j)].
 void emitSubTris(int k, const std::vector<int> &id, ViewerData &data)
 {
   const auto at = [&](int a, int b) { return id[static_cast<std::size_t>(a * (k + 1) + b)]; };
@@ -69,9 +70,9 @@ void emitSubTris(int k, const std::vector<int> &id, ViewerData &data)
   }
 }
 
-// Наклон (мировой угол) и compass-экспозиция базовой грани f, продублированные на каждый её
-// под-треугольник [fromTri, end). faceSlope даёт градиент в grid-единицах — домножаем на scale
-// (сетки-на-метр) для мирового угла, иначе slope ≈0 везде; aspect масштаб-инвариантен.
+// Slope (world angle) and compass aspect of base face f, replicated to each
+// sub-triangle [fromTri, end). faceSlope gives gradient in grid-units — multiply by scale
+// (grid-per-meter) for world angle, otherwise slope ≈0 everywhere; aspect is scale-invariant.
 void emitFaceSlope(const RefineCtx &c, int f, std::size_t fromTri, ViewerData &data)
 {
   const FaceSlope fs = faceSlope(c.mesh.tin, f);
@@ -84,8 +85,8 @@ void emitFaceSlope(const RefineCtx &c, int f, std::size_t fromTri, ViewerData &d
   }
 }
 
-// Заполнить решётку k×k под-вершин грани f в data.surface; id[] — их индексы (для сшивки треугольников).
-// Только отрисовочная субдискретизация (показать гнутую поверхность) — это НЕ вставки точек.
+// Fill k×k grid of sub-vertices of face f into data.surface; id[] — their indices (for stitching triangles).
+// Rendering sub-discretization only (show curved surface) — this is NOT point insertion.
 void buildLattice(const RefineCtx &c, int f, const std::array<ViewerPt, 3> &corner, std::vector<int> &id,
                   ViewerData &data)
 {
@@ -102,7 +103,7 @@ void buildLattice(const RefineCtx &c, int f, const std::array<ViewerPt, 3> &corn
   }
 }
 
-// Разбить грань f на k×k под-треугольников; вершины/треугольники дописываются в data.
+// Subdivide face f into k×k sub-triangles; vertices/triangles appended to data.
 void appendFace(const RefineCtx &c, int f, ViewerData &data)
 {
   const Triangle &t = c.mesh.tin.ct.mesh.triangles[static_cast<std::size_t>(f)];
@@ -132,7 +133,7 @@ void collectEdges(const Stage4Mesh &mesh, ViewerData &data)
     const int d = halfEdgeDest(mesh.dcel, h);
     if (he[static_cast<std::size_t>(h)].twin != -1 && o > d)
     {
-      continue; // внутреннее ребро эмитим один раз (по меньшему origin)
+      continue; // emit internal edge once (by smaller origin)
     }
     const HalfEdge &e = he[static_cast<std::size_t>(h)];
     data.edges.push_back({o, d, e.wall ? 2 : (e.constrained ? 1 : 0)});
@@ -183,8 +184,8 @@ void collectTruth(const TruthField &truth, int stride, ViewerData &data)
   data.truthSpec = out;
 }
 
-// Через probe-канал (085): ориентир на самое глубокое место. TIN-вайрфрейм НЕ дублируем — рёбра
-// базового CDT уже идут слоями TIN/рёбра+constrained+стены-рёбра (emitChartEdges).
+// Via probe channel (085): landmark at the deepest point. Do NOT duplicate TIN wireframe — edges
+// of base CDT already go in layers TIN/edges+constrained+wall-edges (emitChartEdges).
 void emitGeomorphProbe(Probe &probe, const ViewerData &data)
 {
   if (data.surface.empty())
@@ -198,11 +199,11 @@ void emitGeomorphProbe(Probe &probe, const ViewerData &data)
   }
   const ViewerVertex &v = data.surface[deep];
   const double span = std::max(data.bbox[1] - data.bbox[0], data.bbox[3] - data.bbox[2]);
-  probe.landmark("самое глубокое", Vec3{v.x, v.y, v.zGeo}, span * 0.15);
+  probe.landmark("deepest", Vec3{v.x, v.y, v.zGeo}, span * 0.15);
 }
 
-// Одна именованная поверхность как отдельный слой (085: код добавляет именованные сущности).
-// which: 0=наив, 1=геоморф, 2=тальвег.
+// One named surface as a separate layer (085: code adds named entities).
+// which: 0=naive, 1=geomorph, 2=thalweg.
 void emitOneSurface(Probe &probe, const ViewerData &d, const std::string &name, int which)
 {
   Surface s;
@@ -216,8 +217,8 @@ void emitOneSurface(Probe &probe, const ViewerData &d, const std::string &name, 
   probe.addSurface(std::move(s));
 }
 
-// Контуры-источник ЧЕРЕЗ probe (стадия ingest). Контуры уже прорежены в источнике (генерализация 086,
-// идёт в CDT/наив) -> здесь просто эмит. Яркий цвет — чтобы не сливались с каркасом поверхности.
+// Source contours VIA probe (ingest stage). Contours already thinned at source (generalization 086,
+// goes into CDT/naive) -> here just emit. Bright color — to not merge with surface skeleton.
 void emitContours(Probe &probe, const ViewerData &d)
 {
   const StageScope s = probe.stage("ingest");
@@ -227,10 +228,10 @@ void emitContours(Probe &probe, const ViewerData &d)
     cs.push_back({c.ax, c.ay, c.level});
     cs.push_back({c.bx, c.by, c.level});
   }
-  probe.addSegments(cs, Attr{"карта/контуры", "#ff5bd0", 0, ""});
+  probe.addSegments(cs, Attr{"map/contours", "#ff5bd0", 0, ""});
 }
 
-// Соундинги-источник ЧЕРЕЗ probe (стадия ingest).
+// Source soundings VIA probe (ingest stage).
 void emitSoundings(Probe &probe, const ViewerData &d)
 {
   const StageScope s = probe.stage("ingest");
@@ -239,14 +240,13 @@ void emitSoundings(Probe &probe, const ViewerData &d)
   {
     (v.support ? support : carto).push_back({v.x, v.y, v.depth});
   }
-  probe.addPoints(carto, Attr{"карта/соундинги", "#dfe6ee", 2, ""});
-  probe.addPoints(support,
-                  Attr{"карта/соундинги-опора", "#6b7480", 1, ""}); // кромочная опора (095): тусклее, свой слой
+  probe.addPoints(carto, Attr{"map/soundings", "#dfe6ee", 2, ""});
+  probe.addPoints(support, Attr{"map/soundings-support", "#6b7480", 1, ""}); // edge support (095): dimmer, own layer
 }
 
-// Синтетические соундинги в ЭКСТРЕМУМАХ триангуляции (как ставил бы картограф: в ямы и на банки).
-// Узел CDT — экстремум, если его глубина строго глубже/мельче ВСЕХ соседей по рёбрам. Поверхность уже
-// генерализована (контуры прорежены в источнике) -> та же погрешность, что у изобат. Стадия ingest.
+// Synthetic soundings at EXTREMA of triangulation (as cartographer would place: in pits and on banks).
+// CDT node is extremum if its depth is strictly deeper/shallower than ALL edge neighbors. Surface already
+// generalized (contours thinned at source) -> same error as isobaths. Ingest stage.
 std::vector<std::vector<int>> nodeAdjacency(const ViewerData &d)
 {
   std::vector<std::vector<int>> adj(d.tinNodes.size());
@@ -265,7 +265,7 @@ void emitExtremaSoundings(Probe &probe, const ViewerData &d)
   std::vector<Vec3> pits, banks;
   for (std::size_t i = 0; i < d.tinNodes.size(); ++i)
   {
-    if (adj[i].size() < 3) // граничные/висячие узлы — не экстремумы
+    if (adj[i].size() < 3) // boundary/dangling nodes — not extrema
     {
       continue;
     }
@@ -276,20 +276,20 @@ void emitExtremaSoundings(Probe &probe, const ViewerData &d)
       deepest = deepest && z > d.tinNodeZ[static_cast<std::size_t>(j)];
       shallowest = shallowest && z < d.tinNodeZ[static_cast<std::size_t>(j)];
     }
-    if (deepest) // глубже всех соседей = дно ямы
+    if (deepest) // deeper than all neighbors = pit bottom
     {
       pits.push_back({d.tinNodes[i][0], d.tinNodes[i][1], z});
     }
-    else if (shallowest) // мельче всех = вершина банки
+    else if (shallowest) // shallower than all = bank crest
     {
       banks.push_back({d.tinNodes[i][0], d.tinNodes[i][1], z});
     }
   }
-  probe.addPoints(pits, Attr{"карта/соундинги-ямы", "#2e6bff", 4, ""});
-  probe.addPoints(banks, Attr{"карта/соундинги-банки", "#ffb300", 4, ""});
+  probe.addPoints(pits, Attr{"map/soundings-pits", "#2e6bff", 4, ""});
+  probe.addPoints(banks, Attr{"map/soundings-banks", "#ffb300", 4, ""});
 }
 
-// Стены-источник ЧЕРЕЗ probe (стадия ingest). На средней глубине.
+// Source walls VIA probe (ingest stage). At mid-depth.
 void emitWalls(Probe &probe, const ViewerData &d)
 {
   const StageScope s = probe.stage("ingest");
@@ -304,12 +304,12 @@ void emitWalls(Probe &probe, const ViewerData &d)
       wp.push_back({p[0], p[1], midZ});
       quay.push_back({p[0], p[1], quayZ});
     }
-    probe.addPolyline(wp, Attr{"карта/стены", "#e2483d", 0, ""});
-    probe.addPolyline(quay, Attr{"карта/причал", "#f7f7f7", 0, ""});
+    probe.addPolyline(wp, Attr{"map/walls", "#e2483d", 0, ""});
+    probe.addPolyline(quay, Attr{"map/quay", "#f7f7f7", 0, ""});
   }
 }
 
-// ДЕМ как РЕГУЛЯРНАЯ СЕТКА (компактно: только z[], вьювер триангулирует сам). Пусто у реальной карты.
+// DEM as REGULAR GRID (compactly: z[] only, viewer triangulates itself). Empty for real charts.
 void emitDemGrid(Probe &probe, const ViewerData &d)
 {
   const GridSpec &g = d.truthSpec;
@@ -318,7 +318,7 @@ void emitDemGrid(Probe &probe, const ViewerData &d)
     return;
   }
   Grid grid;
-  grid.name = "дем/реальное дно";
+  grid.name = "dem/true bottom";
   grid.nx = g.nx;
   grid.ny = g.ny;
   grid.x0 = g.x0;
@@ -329,11 +329,11 @@ void emitDemGrid(Probe &probe, const ViewerData &d)
   probe.addGrid(std::move(grid));
 }
 
-// Рёбра базового CDT ЧЕРЕЗ probe, по типу = свой слой (стадия cdt). type 0=normal/1=constrained/2=wall.
+// Base CDT edges VIA probe, by type = own layer (cdt stage). type 0=normal/1=constrained/2=wall.
 void emitChartEdges(Probe &probe, const ViewerData &d)
 {
   const StageScope s = probe.stage("cdt");
-  const char *names[3] = {"TIN/рёбра", "TIN/constrained", "TIN/стены-рёбра"};
+  const char *names[3] = {"TIN/edges", "TIN/constrained", "TIN/wall-edges"};
   const char *colors[3] = {"#7f8a99", "#e8a33d", "#e2483d"};
   for (int type = 0; type < 3; ++type)
   {
@@ -353,8 +353,8 @@ void emitChartEdges(Probe &probe, const ViewerData &d)
   }
 }
 
-// Телепорт-ориентиры на каждый ТАЛЬВЕГ (дно русла = pit-lift, !isBank): выпадашка «Лети сюда» -> к месту.
-// Точка = центроид грани-якоря, глубина = донная цель (target). Банки (isBank) не берём.
+// Teleport landmarks for each THALWEG (channel bottom = pit-lift, !isBank): dropdown "Fly here" -> to location.
+// Point = centroid of anchor face, depth = bed target. Don't take banks (isBank).
 void emitThalwegLandmarks(Probe &probe, const Stage4Mesh &mesh, const std::vector<BankLift> &lifts,
                           const std::array<double, 6> &bbox)
 {
@@ -372,7 +372,7 @@ void emitThalwegLandmarks(Probe &probe, const Stage4Mesh &mesh, const std::vecto
     const ViewerPt b = nodeWorld(mesh.quant, v[static_cast<std::size_t>(t.b)]);
     const ViewerPt c = nodeWorld(mesh.quant, v[static_cast<std::size_t>(t.c)]);
     const Vec3 at{(a[0] + b[0] + c[0]) / 3.0, (a[1] + b[1] + c[1]) / 3.0, l.target};
-    probe.landmark("тальвег #" + std::to_string(++n), at, r);
+    probe.landmark("thalweg #" + std::to_string(++n), at, r);
   }
 }
 
@@ -391,7 +391,7 @@ void computeBbox(ViewerData &data)
   data.bbox = b;
 }
 
-// liftOf[face] = индекс ямы (дно канала) для слоя тальвега; банки исключены (отдельный слой позже).
+// liftOf[face] = index of pit (channel bottom) for thalweg layer; banks excluded (separate layer later).
 std::vector<int> buildPitLiftOf(const std::vector<BankLift> &lifts, std::size_t nTris)
 {
   std::vector<int> liftOf(nTris, -1);
@@ -469,7 +469,7 @@ void addVerticalWallFaces(Probe &probe, const ViewerData &d)
       faces.insert(faces.end(), {a0, b0, a1, b0, b1, a1});
     }
   }
-  probe.addFaces(faces, Attr{"классификация/Wall", featureColor(BathyFeature::Wall), 0, ""});
+  probe.addFaces(faces, Attr{"classification/Wall", featureColor(BathyFeature::Wall), 0, ""});
 }
 
 void emitFeatureLabels(Probe &probe, const Stage4Mesh &mesh)
@@ -489,11 +489,11 @@ void emitFeatureLabels(Probe &probe, const Stage4Mesh &mesh)
   for (const BathyFeature f : {BathyFeature::Bank, BathyFeature::Channel})
   {
     probe.addFaces(faces[static_cast<std::size_t>(f)],
-                   Attr{std::string("классификация/") + featureName(f), featureColor(f), 0, ""});
+                   Attr{std::string("classification/") + featureName(f), featureColor(f), 0, ""});
   }
 }
 
-// Собрать ViewerData (меш k×k + карта + truth), НИЧЕГО не эмитя в probe. Общая основа для базы и фаз.
+// Collect ViewerData (mesh k×k + chart + truth), emit NOTHING to probe. Common base for base and phases.
 ViewerData computeViewerData(const Stage4Mesh &mesh, const TruthField &truth, int k, int truthStride,
                              const std::vector<BankLift> &lifts)
 {
@@ -516,27 +516,28 @@ ViewerData computeViewerData(const Stage4Mesh &mesh, const TruthField &truth, in
 
 ViewerData buildViewerData(const Stage4Mesh &mesh, const TruthField &truth, const ViewerOptions &opts, Probe &probe)
 {
-  // БАЗА: исходный дем (сетка) + контуры + наив. Без апскейла — его добавляет emitUpscaleScene, если позвать.
+  // BASE: source DEM (grid) + contours + naive. Without upscale — emitUpscaleScene adds it if called.
   const std::vector<BankLift> lifts = detectBankLifts(mesh.tin, mesh.dcel, mesh.chart);
-  ViewerData data = computeViewerData(mesh, truth, 1, opts.truthStride, lifts); // наив линеен -> k=1 (исходная сетка)
-  // ingest (до геоморфа): дем-сетка + контуры + соундинги — через API
+  ViewerData data =
+      computeViewerData(mesh, truth, 1, opts.truthStride, lifts); // naive is linear -> k=1 (original grid)
+  // ingest (before geomorph): dem-grid + contours + soundings — via API
   emitDemGrid(probe, data);
-  emitContours(probe, data); // контуры уже прорежены в источнике (генерализация в наив-генерации)
+  emitContours(probe, data); // contours already thinned at source (generalization in naive generation)
   emitSoundings(probe, data);
-  emitExtremaSoundings(probe, data); // синт-соундинги в ямах/банках (экстремумы триангуляции)
-  emitWalls(probe, data); // стены — источник (ingest), нужны чтобы видеть изобату относительно стенки
-  emitOneSurface(probe, data, "поверхность/наив", 0); // наив добавляет свою поверхность
+  emitExtremaSoundings(probe, data);               // synth soundings at pits/banks (triangulation extrema)
+  emitWalls(probe, data);                          // walls — source (ingest), needed to see isobath relative to wall
+  emitOneSurface(probe, data, "surface/naive", 0); // naive adds its surface
   return data;
 }
 
 void emitUpscaleScene(const Stage4Mesh &mesh, const TruthField &truth, Probe &probe)
 {
-  // ФАЗА АПСКЕЙЛА (опциональна): не позвал — её просто нет, база работает сама. Геоморф/тальвег
-  // поверхности (на сгущённой сетке) + соундинги/стены/рёбра + ориентиры.
+  // UPSCALE PHASE (optional): didn't call it — it simply doesn't exist, base works alone. Geomorph/thalweg
+  // surfaces (on dense grid) + soundings/walls/edges + landmarks.
   const std::vector<BankLift> lifts = detectBankLifts(mesh.tin, mesh.dcel, mesh.chart);
   const ViewerData d = computeViewerData(mesh, truth, 4, 1, lifts);
-  emitOneSurface(probe, d, "поверхность/геоморф", 1);
-  emitOneSurface(probe, d, "поверхность/тальвег", 2);
+  emitOneSurface(probe, d, "surface/geomorph", 1);
+  emitOneSurface(probe, d, "surface/thalweg", 2);
   emitChartEdges(probe, d);
   emitFeatureLabels(probe, mesh);
   addVerticalWallFaces(probe, d);

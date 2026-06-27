@@ -1,55 +1,55 @@
-# 017 — DCEL: half-edge топология + разрыв смежности на стенах
+# 017 — DCEL: half-edge topology + adjacency break at walls
 
-- Стадия: 2
-- Модуль: DCEL
-- Сложность: hard
-- Зависит от: 015, 016
-- Блокирует: 018, 019
+- Stage: 2
+- Module: DCEL
+- Complexity: hard
+- Depends on: 015, 016
+- Blocks: 018, 019
 
-## Цель
+## Goal
 
-Своя half-edge (DCEL) структура поверх `Triangulation`: явная смежность граней/рёбер для
-нижестоящих стадий (градиент, поток, контуринг по TIN). Per-edge флаги `constrained`/`wall`.
-**Через `wall`-ребро смежность разорвана:** обход и локализация точки не пересекают стену
-(BRIEF §6, Стадия 2 — «ничего не течёт через стену»).
+Own half-edge (DCEL) structure over `Triangulation`: explicit adjacency of faces/edges for
+downstream stages (gradient, flow, contouring over TIN). Per-edge flags `constrained`/`wall`.
+**Through a `wall` edge adjacency is broken:** traversal and point location don't cross
+wall (BRIEF §6, Stage 2 — "nothing flows through wall").
 
-## Что сделать
+## What to do
 
-- `Dcel` из вершин+треугольников: на каждое направленное ребро — half-edge с `origin`,
-  `twin`, `next`, `prev`, `face`. Внешняя грань — одна (super-face) или явный признак.
-- Спаривание twin по неориентированному ребру (хеш/сортировка пар индексов —
-  детерминированно, без hash-order, влияющего на выход).
-- Перенос флагов `constrained`/`wall` на half-edge'ы (с обеих сторон ребра).
-- Обходный примитив, который **не пересекает** `wall` (twin за стеной считается барьером).
+- `Dcel` from vertices+triangles: for each directed edge — half-edge with `origin`,
+  `twin`, `next`, `prev`, `face`. Outer face — single (super-face) or explicit marker.
+- Twin pairing by undirected edge (hash/sort index pairs — deterministically, no hash-order
+  affecting output).
+- Transfer `constrained`/`wall` flags to half-edges (both sides of edge).
+- Traversal primitive that **does not cross** `wall` (twin across wall is barrier).
 
 ## Acceptance (DoD)
 
-- Топология валидна: `twin(twin(h)) == h`, `next` обходит грань (3 шага → исходный),
-  у каждого внутреннего ребра ровно 2 half-edge.
-- Эйлер: V − E + F согласован с числом треугольников.
-- Обход через стену запрещён (тест: сосед за `wall` недоступен).
+- Topology valid: `twin(twin(h)) == h`, `next` traverses face (3 steps → original),
+  each internal edge has exactly 2 half-edges.
+- Euler: V − E + F consistent with triangle count.
+- Traversal across wall forbidden (test: neighbor beyond `wall` inaccessible).
 
-## Публичные источники
+## Public sources
 
-Muller & Preparata 1978 / de Berg et al. *Computational Geometry* (DCEL — стандарт). Public.
+Muller & Preparata 1978 / de Berg et al. *Computational Geometry* (DCEL — standard). Public.
 
-## Заметки clean-room
+## Clean-room notes
 
-Стандартная учебниковая DCEL; своя реализация, без внешних графовых библиотек (CLAUDE.md §4).
+Standard textbook DCEL; own implementation, no external graph libraries (CLAUDE.md §4).
 
 ---
 
-## Результат (выполнено 2026-06-20)
-- **Реализовано:** `dcel.{h,cpp}` — `buildDcel(ConstrainedTriangulation)` → `Dcel{vertices, halfEdges}`;
+## Result (completed 2026-06-20)
+- **Implemented:** `dcel.{h,cpp}` — `buildDcel(ConstrainedTriangulation)` → `Dcel{vertices, halfEdges}`;
   `neighborFace`, `halfEdgeDest`.
-- **Как работает:** 3 полуребра на треугольник (origin/next/face), twin-ы спариваются по
-  направленному ребру через `std::map` (детерминированно), флаги `constrained`/`wall` переносятся
-  на оба полуребра ограничения. `neighborFace(he)` = грань за twin, **но −1, если `wall`** (барьер)
-  или граница оболочки — обход/локализация точки не пересекают стену.
-- **Проверено:** `tests/dcel_test.cpp` — topology (twin(twin)==he, next-цикл длиной 3), Эйлер
-  V−E+F==2, и ключевое: wall-полуребро имеет twin, но `neighborFace==−1`, обычные внутренние —
-  проходимы. Геометрический «не течёт» — в `stage2_invariants_test.cpp`.
-- **Чем управляется:** строится из выхода [015](015_cdt_constrained_edges.md); параметров нет.
-- **С чем связана:** топология для Стадий 3–4 (градиент/поток/контуринг по TIN); своя, без
-  внешних графовых библиотек (CLAUDE.md §4); DCEL — стандарт (de Berg et al.).
-- **Диагностика:** `neighborFace` через стену обязан давать −1; нарушение → утечка через стену.
+- **How it works:** 3 half-edges per triangle (origin/next/face), twins paired by directed
+  edge via `std::map` (deterministically), flags `constrained`/`wall` transferred to both
+  half-edges of constraint. `neighborFace(he)` = face beyond twin, **but −1 if `wall`**
+  (barrier) or hull boundary — traversal/point location don't cross wall.
+- **Verified:** `tests/dcel_test.cpp` — topology (twin(twin)==he, next-cycle length 3),
+  Euler V−E+F==2, and key: wall half-edge has twin but `neighborFace==−1`, normal internal
+  ones — traversable. Geometric "no flow" — in `stage2_invariants_test.cpp`.
+- **Controlled by:** built from output of [015](015_cdt_constrained_edges.md); no params.
+- **Linked to:** topology for Stages 3–4 (gradient/flow/TIN contouring); own, no external
+  graph libraries (CLAUDE.md §4); DCEL — standard (de Berg et al.).
+- **Diagnostics:** `neighborFace` across wall must give −1; violation → leak through wall.

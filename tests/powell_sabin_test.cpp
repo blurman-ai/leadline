@@ -22,7 +22,7 @@ Point inside(const Point &a, const Point &b, const Point &c, int wa, int wb, int
 }
 } // namespace
 
-// Линейная точность: на аффинных данных PS обязан воспроизводить плоскость (PS ≡ P1).
+// Linear precision: on affine data PS must reproduce plane (PS ≡ P1).
 LL_TEST(powell_sabin_linear_precision)
 {
   const GridSpec spec{101, 101, 0.0, 0.0, 10.0, 10.0};
@@ -82,10 +82,10 @@ LL_TEST(powell_sabin_interpolates_vertices)
   CHECK(maxErr < 1e-9);
 }
 
-// C1 поперёк рёбер — ЗАМЕР (WIP). Сейчас НЕ выполняется: упрощённый рецепт внутренних ординат
-// (q_ij=(M_ij+Z)/2, Z=avg s_i) НЕ даёт edge-локальную линейную кросс-производную → C1 ломается между
-// вершинами (PS-излом ≈ 9° > наив). Граница верна (линейная точность + интерполяция проходят).
-// TODO: заменить внутренние ординаты на точные C1-условия reduced-PS (см. DECISIONS). Печать — отчёт.
+// C1 across edges — MEASUREMENT (WIP). Currently NOT satisfied: simplified recipe for interior ordinates
+// (q_ij=(M_ij+Z)/2, Z=avg s_i) does NOT give edge-local linear cross-derivative → C1 breaks between
+// vertices (PS-crease ≈ 9° > naive). Boundary correct (linear precision + interpolation pass).
+// TODO: replace interior ordinates with exact C1 conditions of reduced-PS (see DECISIONS). Print — report.
 LL_TEST(powell_sabin_edge_crease_vs_naive)
 {
   const GridSpec spec{101, 101, 0.0, 0.0, 10.0, 10.0};
@@ -125,7 +125,7 @@ LL_TEST(powell_sabin_edge_crease_vs_naive)
     nSum += dih(s1.dzdx * sc, s1.dzdy * sc, s2.dzdx * sc, s2.dzdy * sc);
     ++n;
   }
-  std::fprintf(stderr, "  PS edge-crease (analytic grad, WIP C1 НЕ достигнут): PS=%.3f°  naive facet=%.3f°  (n=%d)\n",
+  std::fprintf(stderr, "  PS edge-crease (analytic grad, WIP C1 NOT achieved): PS=%.3f°  naive facet=%.3f°  (n=%d)\n",
                psSum / n, nSum / n, n);
-  REQUIRE(n > 0); // C1 пока не выполнен (внутренние ординаты неверны) — это документировано, не проверяем <
+  REQUIRE(n > 0); // C1 not yet satisfied (interior ordinates incorrect) — documented, not checking <
 }

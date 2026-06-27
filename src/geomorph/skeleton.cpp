@@ -16,10 +16,10 @@ namespace leadline
 namespace
 {
 
-// Контур-вершины: инцидентны хотя бы одному constrained-НЕ-wall полуребру (= звену изобаты).
-// Соундинги ни одному constraint'у не принадлежат; узлы стен — только wall-рёбрам. Тегируем ОБА
-// конца: у контура НА границе оболочки существует лишь одно полуребро (обратное — вне оболочки),
-// поэтому origin-only пропустил бы dest-вершину пограничного контура.
+// Contour vertices: incident to at least one constrained-NOT-wall half-edge (= isobath segment).
+// Soundings belong to no constraint; wall nodes — only to wall edges. Tag BOTH endpoints: a contour
+// AT hull boundary has only one half-edge (reverse outside), so origin-only would miss dest-vertex of
+// boundary contour.
 std::vector<bool> contourVertices(const Dcel &dcel)
 {
   std::vector<bool> isC(dcel.vertices.size(), false);
@@ -35,10 +35,10 @@ std::vector<bool> contourVertices(const Dcel &dcel)
   return isC;
 }
 
-// Середина ребра двух целых вершин, snap к целой сетке (целое деление — ≤0.5 клетки, v2-relax).
+// Midpoint of edge of two integer vertices, snapped to integer grid (integer division — ≤0.5 cell, v2-relax).
 Point edgeMidpoint(const Point &p, const Point &q) { return Point{(p.x + q.x) / 2, (p.y + q.y) / 2}; }
 
-// Евклидова длина ребра (advisory-геометрия скелета — для значимости, не предикат).
+// Euclidean edge length (advisory skeleton geometry — for significance, not predicate).
 double edgeLen(const Point &p, const Point &q)
 {
   const double dx = static_cast<double>(p.x - q.x);
@@ -46,7 +46,7 @@ double edgeLen(const Point &p, const Point &q)
   return std::sqrt(dx * dx + dy * dy);
 }
 
-// Дедупликация совпадающих по координатам вершин в компактные индексы (общая для prune/polylines).
+// Deduplication of coordinate-matching vertices to compact indices (common to prune/polylines).
 struct PointIds
 {
   std::map<std::pair<std::int64_t, std::int64_t>, int> id;
@@ -101,7 +101,7 @@ std::vector<AxisSegment> contourSkeleton(const TinField &tin, const Dcel &dcel)
 namespace
 {
 
-// Union-find по концам отрезков (середины хорд): индекс точки -> представитель компоненты.
+// Union-find on segment endpoints (chord midpoints): point index -> component representative.
 struct Dsu
 {
   std::vector<int> parent;
@@ -117,12 +117,12 @@ struct Dsu
   void unite(int a, int b) { parent[static_cast<std::size_t>(find(a))] = find(b); }
 };
 
-// DSU над дедуплицированными вершинами: регистрирует концы, затем объединяет концы каждого сегмента.
+// DSU over deduplicated vertices: registers endpoints, then unites endpoints of each segment.
 Dsu buildSegmentDsu(const std::vector<AxisSegment> &segments, PointIds &ids)
 {
   for (const AxisSegment &s : segments)
   {
-    ids.of(s.a); // оба конца зарегистрированы, чтобы знать размер до построения DSU
+    ids.of(s.a); // both endpoints registered to know size before DSU construction
     ids.of(s.b);
   }
   Dsu dsu;
@@ -138,7 +138,7 @@ Dsu buildSegmentDsu(const std::vector<AxisSegment> &segments, PointIds &ids)
   return dsu;
 }
 
-// Суммарная длина рёбер каждой компоненты связности (ключ — представитель DSU).
+// Total edge length of each connected component (key — DSU representative).
 std::map<int, double> componentLengths(const std::vector<AxisSegment> &segments, Dsu &dsu, PointIds &ids)
 {
   std::map<int, double> compLen;
@@ -170,7 +170,7 @@ std::vector<AxisSegment> pruneSkeletonComponents(const std::vector<AxisSegment> 
 namespace
 {
 
-// Самая дальняя от хорды [lo,hi] вершина: её индекс и перпендикулярное отклонение.
+// Farthest vertex from chord [lo,hi]: its index and perpendicular deviation.
 struct FarPoint
 {
   std::size_t idx;
@@ -197,7 +197,7 @@ FarPoint farthestFromChord(const std::vector<Point> &pts, std::size_t lo, std::s
   return far;
 }
 
-// Douglas-Peucker: пометить keep[] вершины, чьё перпендикулярное отклонение от хорды [lo,hi] > tol.
+// Douglas-Peucker: mark keep[] vertices whose perpendicular deviation from chord [lo,hi] > tol.
 void douglasPeucker(const std::vector<Point> &pts, std::size_t lo, std::size_t hi, double tol, std::vector<char> &keep)
 {
   if (hi <= lo + 1)
@@ -234,7 +234,7 @@ std::vector<Point> simplify(const std::vector<Point> &pts, double tol)
   return out;
 }
 
-// Граф смежности скелета: вершины дедуплицируются в ids, nbr[v] — список соседних вершин.
+// Skeleton adjacency graph: vertices deduplicated in ids, nbr[v] — list of neighbor vertices.
 std::vector<std::vector<int>> buildAdjacency(const std::vector<AxisSegment> &segments, PointIds &ids)
 {
   std::vector<std::vector<int>> nbr;
@@ -251,7 +251,7 @@ std::vector<std::vector<int>> buildAdjacency(const std::vector<AxisSegment> &seg
 
 std::pair<int, int> edgeKey(int a, int b) { return std::make_pair(std::min(a, b), std::max(a, b)); }
 
-// Пройти цепочку из (s -> start) до конца/ветвления; помечает пройденные рёбра в usedEdge.
+// Traverse chain from (s -> start) to end/branch; marks traversed edges in usedEdge.
 std::vector<Point> traceChain(const std::vector<std::vector<int>> &nbr, const std::vector<Point> &pt,
                               std::set<std::pair<int, int>> &usedEdge, int s, int start)
 {
@@ -268,7 +268,7 @@ std::vector<Point> traceChain(const std::vector<std::vector<int>> &nbr, const st
       break;
     }
     const int next = nb[0] == prev ? nb[1] : nb[0];
-    if (usedEdge.count(edgeKey(cur, next)) != 0)
+    if (usedEdge.count(edgeKey(cur, next)) != 0) // edge already used
     {
       break;
     }
@@ -288,7 +288,7 @@ std::vector<std::vector<Point>> skeletonPolylines(const std::vector<AxisSegment>
   std::vector<std::vector<Point>> out;
   for (int s = 0; s < static_cast<int>(nbr.size()); ++s)
   {
-    if (nbr[static_cast<std::size_t>(s)].size() == 2) // цепочку начинаем только с конца/ветвления
+    if (nbr[static_cast<std::size_t>(s)].size() == 2) // start chain only from end/branch
     {
       continue;
     }

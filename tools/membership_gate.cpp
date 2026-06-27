@@ -1,8 +1,8 @@
-// Гейт мульти-масштабной fuzzy-membership банки/гребня (062). На аналитическом дне в каждом узле
-// сетки выводим (x, y, depth, membership): membership∈[0,1] — устойчивая по масштабам выпуклость
-// plan-curvature (banking peak/ridge, Fisher-Wood-Cheng 2004). Должна быть высокой НА банке (300,660)
-// и низкой на плечах канала/склоне, где single-scale размазывает. Логика — C++ (bankMembershipAt);
-// поле рисует plot_membership.py. Вход для плоттера: stdout '# x y depth membership'.
+// Multi-scale fuzzy-membership gate for bank/ridge (062). On analytic seabed at each grid node
+// output (x, y, depth, membership): membership∈[0,1] — scale-robust convexity of
+// plan-curvature (banking peak/ridge, Fisher-Wood-Cheng 2004). Should be high ON bank (300,660)
+// and low on shoulders of channel/slope, where single-scale smears. Logic — C++ (bankMembershipAt);
+// field rendered by plot_membership.py. Input for plotter: stdout '# x y depth membership'.
 #include <cstdio>
 
 #include "geomorph/curvature.h"
@@ -49,7 +49,7 @@ int main()
   const GridSpec spec{201, 201, 0.0, 0.0, 5.0, 5.0};
   const TruthField truth = sampleSeabed(p, spec);
   const Stage4Mesh mesh = buildStage4Mesh(truth);
-  std::fprintf(stderr, "  аналитика: вершин=%zu граней=%zu; банка в (%.0f,%.0f)\n", mesh.tin.ct.mesh.vertices.size(),
+  std::fprintf(stderr, "  analytics: verts=%zu faces=%zu; bank at (%.0f,%.0f)\n", mesh.tin.ct.mesh.vertices.size(),
                mesh.tin.ct.mesh.triangles.size(), p.bankX, p.bankY);
 
   std::printf("# x_m y_m depth membership\n");

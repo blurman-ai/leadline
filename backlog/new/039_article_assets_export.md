@@ -1,36 +1,36 @@
-# 039 — Экспорт article-ready ассетов: гейты, метрики, лог стадий
+# 039 — Export article-ready assets: gates, metrics, stage log
 
-- Стадия: 6
-- Модуль: DOCS
-- Сложность: quick_win
-- Зависит от: 038
-- Блокирует: —
+- Stage: 6
+- Module: DOCS
+- Complexity: quick_win
+- Depends on: 038
+- Blocks: —
 
-## Цель
-Собрать в один воспроизводимый набор все артефакты для статьи: гейт-картинки всех шести стадий, сводную таблицу метрик валидации и per-stage лог времени/итераций (TIMELOG — тело статьи). Набор подчёркивает honest framing: это advisory-реконструкция, не навигационная глубина, и неопределённость показана визуально.
+## Goal
+Gather in one reproducible set all article artifacts: gate-pictures of all six stages, summary validation metrics table and per-stage time/iteration log (TIMELOG — body of article). Set emphasizes honest framing: this is advisory-reconstruction, not navigational depth, and uncertainty shown visually.
 
-## Что сделать
-- Добавить `tools/export_article_assets.py` (Python — только чтение и компоновка, без геометрии/математики, по правилу проекта). Скрипт:
-  - копирует/символит канонический набор гейтов из `gates/` в `docs/article/figures/` под стабильными именами (`stage1.png … stage6.png`, плюс confidence-overlay стадии 4/8 и сравнение naive-vs-geomorph стадии 4);
-  - читает экспортированную VALIDATE-таблицу метрик (CSV/JSON, который пишет C++ из задачи 038 — RMSE / mean-abs / max по регионам + headline-число «снижение ошибки Стадия-4 геоморфология над Стадия-3 naive») и рендерит её в `docs/article/metrics_table.md` (Markdown-таблица) без пересчёта чисел;
-  - извлекает per-stage записи из `TIMELOG.md` (время/итерации/выводы) в `docs/article/timelog_digest.md`.
-- Источник истины по метрикам — артефакт C++/VALIDATE (детерминированный экспорт из 038); Python ничего не вычисляет, только форматирует. Если поля метрик отсутствуют — скрипт падает с явной ошибкой, а не подставляет заглушки.
-- Добавить `docs/article/README.md` — манифест набора: что за файл, из какой стадии/задачи, какой гейт и какой инвариант-тест его подтверждает; шапкой — disclaimer (advisory-only, не нав-глубина, confidence показана).
-- Зарегистрировать таргет сборки набора (`scripts/` или CMake custom target `article_assets`), чтобы один вызов воспроизводил весь `docs/article/` из текущих `gates/` + экспортов метрик.
-- Детерминизм: стабильный порядок строк/файлов (сортировка по имени стадии), без wall-clock в выходных файлах.
-- Объём в пределах лимита коммита (один скрипт + манифест). Если рендер таблицы метрик из 038 потребует своего формата экспорта на стороне C++ — это отдельная под-задача в VALIDATE, не расширять её здесь.
+## What to do
+- Add `tools/export_article_assets.py` (Python — reading and composing only, no geometry/math, per project rule). Script:
+  - copies/symlinks canonical set of gates from `gates/` to `docs/article/figures/` under stable names (`stage1.png … stage6.png`, plus confidence-overlay of stage 4/8 and naive-vs-geomorph comparison of stage 4);
+  - reads exported VALIDATE-metrics table (CSV/JSON written by C++ from task 038 — RMSE / mean-abs / max per-regions + headline-number "error-reduction Stage-4 geomorphology over Stage-3 naive") and renders to `docs/article/metrics_table.md` (Markdown-table) without number recalculation;
+  - extracts per-stage records from `TIMELOG.md` (time/iterations/conclusions) into `docs/article/timelog_digest.md`.
+- Source of truth for metrics — C++/VALIDATE artifact (deterministic export from 038); Python computes nothing, only formats. If metric fields absent — script fails with explicit error, not placeholder substitution.
+- Add `docs/article/README.md` — manifest of set: what file, from which stage/task, which gate and which invariant-test confirms it; header — disclaimer (advisory-only, not nav-depth, confidence shown).
+- Register build target for set (`scripts/` or CMake custom target `article_assets`), so one call reproduces whole `docs/article/` from current `gates/` + metrics exports.
+- Determinism: stable file/row order (sort by stage name), no wall-clock in output files.
+- Volume within commit limit (one script + manifest). If metrics-table render from 038 needs its own C++-side export format — that's separate sub-task in VALIDATE, don't expand here.
 
 ## Acceptance (DoD)
-- Видно: каталог `docs/article/` с шестью гейт-картинками стадий + confidence-overlay + naive-vs-geomorph, `metrics_table.md` с headline-числом снижения ошибки, `timelog_digest.md` и `README.md` с advisory-disclaimer. Это финальный «витринный» вклад в гейт Стадии 6 (статья), сам ассемблируемый из ранее принятых гейтов.
-- Инвариант-тест (`tests/export_assets_test.*` или smoke в CI): после прогона экспортёра (а) каждое ожидаемое имя файла присутствует в `docs/article/figures/`; (б) `metrics_table.md` содержит все региональные строки и headline-поле, числа байт-идентичны входному артефакту 038 (никакого пересчёта в Python); (в) повторный прогон даёт байт-идентичный выход (детерминизм). Отсутствие любого источника → явная ошибка, не молчаливая заглушка.
-- Правило проекта: стадия не существует без гейт-картинки И инвариант-теста — здесь гейт = собранный набор, тест = проверка полноты/детерминизма/верности переноса метрик.
+- Visible: directory `docs/article/` with six stage gate-pictures + confidence-overlay + naive-vs-geomorph, `metrics_table.md` with headline error-reduction number, `timelog_digest.md` and `README.md` with advisory-disclaimer. This is final "showroom" contribution to Stage-6 gate (article), itself assembled from previously accepted gates.
+- Invariant-test (`tests/export_assets_test.*` or smoke in CI): after exporter run (a) each expected filename present in `docs/article/figures/`; (b) `metrics_table.md` contains all region rows and headline-field, numbers byte-identical to 038 input artifact (no recalculation in Python); (c) re-run gives byte-identical output (determinism). Absence of any source → explicit error, not silent placeholder.
+- Project rule: stage doesn't exist without gate-picture AND invariant-test — here gate = assembled set, test = completeness/determinism/metric-transfer correctness check.
 
-## Публичные источники
-- Honest/advisory framing и обязательность показа неопределённости — внутренний канон проекта: `BRIEF.md §0.5`, `CLAUDE.md` (constraint §5), `docs/GEOMORPHOLOGY_METHODS.md §1.4 (Advisory-framing)` и §8 (поле confidence). Это компоновочно-документационная задача — внешний научный источник для самого экспорта не требуется.
-- Контекст происхождения чисел уверенности (для текста disclaimer/манифеста), все из досье §8 / §12: Calder & Mayer (2003), CUBE — per-cell vertical uncertainty, domain-язык, DOI:10.1029/2002GC000486; Etherington (2020), cross-validation error-distance, *PeerJ Computer Science*; NOAA BlueTopo (NBS) per-node vertical uncertainty (RAT) как публичный аналог поля confidence — nauticalcharts.noaa.gov/data/bluetopo.html. Эти цитаты — для подписи к картинке/манифесту, не для нового метода.
-- Метод визуализации/нового алгоритма не вводится → отдельный needs-citation не требуется.
+## Public sources
+- Honest/advisory framing and mandatory uncertainty display — internal project canon: `BRIEF.md §0.5`, `CLAUDE.md` (constraint §5), `docs/GEOMORPHOLOGY_METHODS.md §1.4 (Advisory-framing)` and §8 (confidence field). This is composition-documentation task — no external scientific source needed for export itself.
+- Context of confidence-number origin (for disclaimer/manifest text), all from docs §8 / §12: Calder & Mayer (2003), CUBE — per-cell vertical uncertainty, domain-language, DOI:10.1029/2002GC000486; Etherington (2020), cross-validation error-distance, *PeerJ Computer Science*; NOAA BlueTopo (NBS) per-node vertical uncertainty (RAT) as public analog of confidence field — nauticalcharts.noaa.gov/data/bluetopo.html. These citations — for picture/manifest caption, not new method.
+- No visualization method/new algorithm introduced → separate needs-citation not needed.
 
-## Заметки clean-room
-- Чисто компоновка уже принятых артефактов: ни геометрии, ни предикатов, ни геоморфологии здесь не считается. TIN-only не затрагивается — новых вершин не создаётся, граф не трогается.
-- Python остаётся в роли «читать и рисовать/компоновать»: вся математика метрик уже посчитана в C++/VALIDATE (038); экспортёр обязан переносить числа без изменения (тест на байт-идентичность это стережёт).
-- Стоп-точка: если для статьи захочется скопировать чужую витрину (компоновка/набор фигур из непубличного источника) — STOP, это вне clean-room; компоновка диктуется только нашими §6-стадиями и принятыми гейтами.
+## Clean-room notes
+- Pure composition of already-accepted artifacts: no geometry, no predicates, no geomorphology computed here. TIN-only not affected — no new vertices created, graph untouched.
+- Python remains in role "read and draw/compose": all metric math already computed in C++/VALIDATE (038); exporter obliged to transfer numbers unchanged (byte-identity test guards it).
+- Stop-point: if for article want to copy someone else's showroom (composition/figure-set from non-public source) — STOP, out of clean-room; composition dictated only by our §6-stages and accepted gates.

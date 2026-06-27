@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Гейт уплотнения TIN Steiner-вершинами (040). ТОЛЬКО рисование.
-Вход stdin: блоки BEFORE/AFTER из refine_gate — 'TAG nv nf flat origV',
-nv строк 'x y depth', nf строк 'a b c isFlat'. argv[1]=out.png.
-Плоские грани (ложные террасы) залиты красным; рёбра серые. Вставленные Steiner-вершины
-(индекс >= origV) — синие точки. Видно: между контурами появились новые вершины/рёбра,
-крупные грани измельчены, исходные узлы на месте, часть террас ушла."""
+"""Gate TIN densification with Steiner vertices (040). Plotting only.
+Input stdin: BEFORE/AFTER blocks from refine_gate — 'TAG nv nf flat origV',
+nv rows 'x y depth', nf rows 'a b c isFlat'. argv[1]=out.png.
+Flat faces (false terraces) filled red; edges gray. Inserted Steiner vertices
+(index >= origV) — blue points. Shows: new vertices/edges appear between contours,
+large faces subdivided, original nodes in place, some terraces gone."""
 import sys
 import matplotlib
 
@@ -57,12 +57,12 @@ for ax, (tag, xy, faces, flat, origv) in zip(axes, [before, after]):
     ax.set_xlim(min(xs), max(xs))
     ax.set_ylim(min(ys), max(ys))
     ax.set_aspect("equal")
-    ax.set_title(f"{tag}: плоских граней = {flat}, вершин = {len(xy)}", fontsize=12)
+    ax.set_title(f"{tag}: flat faces = {flat}, vertices = {len(xy)}", fontsize=12)
     ax.set_xticks([])
     ax.set_yticks([])
 
 fig.suptitle(
-    "Уплотнение TIN Steiner-вершинами (040): синее = вставленные точки, красное = плоские грани (террасы)",
+    "TIN densification with Steiner vertices (040): blue = inserted points, red = flat faces (terraces)",
     fontsize=13,
 )
 fig.tight_layout()

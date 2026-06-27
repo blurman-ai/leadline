@@ -12,11 +12,11 @@ namespace leadline
 namespace
 {
 
-// Датум суши/берега: пустая (сухая) сторона стены садится на 0 (107). Шаг 2 (высота причала)
-// заменит это на конфигурируемый параметр со знаком (верх причала над нулём).
+// Datum of land/shore: empty (dry) side of wall sits at 0 (107). Step 2 (quay height)
+// will replace this with a configurable signed parameter (top of quay above zero).
 constexpr double kCoastlineDatum = 0.0;
 
-// Ближайшие не-стенные соседи узла по разные стороны линии стены (индексы; -1 — нет).
+// Nearest non-wall neighbors of node on opposite sides of wall line (indices; -1 if none).
 struct SidePair
 {
   int pos = -1; // orient2d > 0
@@ -30,13 +30,13 @@ std::int64_t sqDist(const Point &a, const Point &b)
   return dx * dx + dy * dy;
 }
 
-// Знаковая удвоенная площадь (a,b,c), точно в __int128 — веса P1 (как в sample.cpp).
+// Signed doubled area (a,b,c), exact in __int128 — P1 weights (as in sample.cpp).
 __int128 det2(const Point &a, const Point &b, const Point &c)
 {
   return static_cast<__int128>(b.x - a.x) * (c.y - a.y) - static_cast<__int128>(b.y - a.y) * (c.x - a.x);
 }
 
-// Узлы, инцидентные хотя бы одному wall-полуребру (origin или dest).
+// Nodes incident to at least one wall half-edge (origin or dest).
 std::vector<bool> markWallNodes(const Dcel &dcel)
 {
   std::vector<bool> isWall(dcel.vertices.size(), false);
@@ -51,7 +51,7 @@ std::vector<bool> markWallNodes(const Dcel &dcel)
   return isWall;
 }
 
-// Опорный сосед-стена узла v (задаёт линию стены): наименьший dest wall-полуребра из v; -1 — нет.
+// Reference wall-neighbor of node v (defines wall line): smallest dest of wall half-edge from v; -1 if none.
 int wallRefNeighbor(const Dcel &dcel, int v)
 {
   int u = -1;
@@ -67,8 +67,8 @@ int wallRefNeighbor(const Dcel &dcel, int v)
   return u;
 }
 
-// Ближайший не-стенной сосед v с каждой стороны линии (v->u). Сторона = знак точного orient2d;
-// wall-сосед/коллинеарный (side==0) пропускается. Ties -> меньший индекс (детерминизм).
+// Nearest non-wall neighbor of v on each side of line (v->u). Side = sign of exact orient2d;
+// wall-neighbor/collinear (side==0) skipped. Ties → smaller index (determinism).
 SidePair nearestPerSide(const Dcel &dcel, const std::vector<bool> &isWall, int v, int u)
 {
   const Point &pv = dcel.vertices[static_cast<std::size_t>(v)];
@@ -100,7 +100,7 @@ SidePair nearestPerSide(const Dcel &dcel, const std::vector<bool> &isWall, int v
   return best;
 }
 
-// Сторона-зависимая глубина одного узла стены: глубже = water; нет пары сторон -> фолбэк на одно-z.
+// Side-dependent depth of one wall node: deeper = water; no pair of sides → fallback to single-z.
 WallSideDepth resolveNode(const Dcel &dcel, const TinField &tin, const std::vector<bool> &isWall, int v)
 {
   WallSideDepth r;
@@ -109,8 +109,8 @@ WallSideDepth resolveNode(const Dcel &dcel, const TinField &tin, const std::vect
   const SidePair s = (u >= 0) ? nearestPerSide(dcel, isWall, v, u) : SidePair{};
   if (u >= 0 && (s.pos >= 0 || s.neg >= 0))
   {
-    // Пустая сторона = суша без узлов -> датум берега 0 (107). Берег рвётся от глубины до нуля даже
-    // когда с тыла нет данных. Обе стороны с данными (пирс-в-воде) — прежняя логика глубже=water.
+    // Empty side = land without nodes → shore datum 0 (107). Shore tears from depth to zero even
+    // when there is no data in the back. Both sides with data (pier-in-water) — previous logic deeper=water.
     const double a = (s.pos >= 0) ? tin.depth[static_cast<std::size_t>(s.pos)] : kCoastlineDatum;
     const double b = (s.neg >= 0) ? tin.depth[static_cast<std::size_t>(s.neg)] : kCoastlineDatum;
     r.water = std::max(a, b);
@@ -119,7 +119,7 @@ WallSideDepth resolveNode(const Dcel &dcel, const TinField &tin, const std::vect
   }
   else
   {
-    r.water = r.back = tin.depth[static_cast<std::size_t>(v)]; // оба бока пусты -> одно-z (= наив)
+    r.water = r.back = tin.depth[static_cast<std::size_t>(v)]; // both sides empty → single-z (= naive)
   }
   return r;
 }
@@ -158,9 +158,9 @@ WallField buildWallField(const Dcel &dcel, const TinField &tin)
     const SidePair s = (u >= 0) ? nearestPerSide(dcel, isWall, v, u) : SidePair{};
     if (u < 0 || (s.pos < 0 && s.neg < 0))
     {
-      continue; // нет направления стены или оба бока пусты -> ref=-1 (фолбэк на наив)
+      continue; // no wall direction or both sides empty → ref=-1 (fallback to naive)
     }
-    // Пустой бок = суша -> датум берега 0 (107): берег рвётся вода->0 без данных с тыла.
+    // Empty side = land → shore datum 0 (107): shore tears water→0 without back data.
     wf.ref[static_cast<std::size_t>(v)] = u;
     wf.posZ[static_cast<std::size_t>(v)] = (s.pos >= 0) ? tin.depth[static_cast<std::size_t>(s.pos)] : kCoastlineDatum;
     wf.negZ[static_cast<std::size_t>(v)] = (s.neg >= 0) ? tin.depth[static_cast<std::size_t>(s.neg)] : kCoastlineDatum;
@@ -171,7 +171,7 @@ WallField buildWallField(const Dcel &dcel, const TinField &tin)
 namespace
 {
 
-// z угла corner грани с центроидом cen: у узла-стены подставить posZ/negZ по геом. стороне (узел->ref).
+// z of corner of face with centroid cen: at wall-node substitute posZ/negZ by geometric side (node→ref).
 double cornerZ(const TinField &tin, const WallField &wf, int corner, const Point &cen)
 {
   if (wf.ref[static_cast<std::size_t>(corner)] < 0)

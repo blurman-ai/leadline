@@ -21,12 +21,12 @@ Point inside(const Point &a, const Point &b, const Point &c, int wa, int wb, int
 }
 } // namespace
 
-// (B) edge-Hermite: на линейных данных (касательные = хорда) воспроизводит прямую; иначе гнётся.
+// (B) edge-Hermite: on linear data (tangents = chord) reproduces line; otherwise bends.
 LL_TEST(edge_hermite_basic)
 {
   const double zi = 5.0;
   const double zj = 9.0;
-  // линейный случай: касательная = хорда (zj−zi) → должно дать прямую
+  // linear case: tangent = chord (zj−zi) → should give line
   double maxLin = 0.0;
   for (int s = 0; s <= 10; ++s)
   {
@@ -35,15 +35,15 @@ LL_TEST(edge_hermite_basic)
   }
   std::fprintf(stderr, "  edge-Hermite linear maxErr=%.3e\n", maxLin);
   CHECK(maxLin < 1e-12);
-  // концы воспроизводятся точно при любых касательных
+  // endpoints reproduced exactly for any tangents
   CHECK(std::fabs(edgeHermiteZ(zi, 3.0, zj, -2.0, 0.0) - zi) < 1e-12);
   CHECK(std::fabs(edgeHermiteZ(zi, 3.0, zj, -2.0, 1.0) - zj) < 1e-12);
-  // нулевые касательки → провисание (не прямая) в середине
-  CHECK(std::fabs(edgeHermiteZ(zi, 0.0, zj, 0.0, 0.5) - (zi + zj) / 2) < 1e-12); // симметрия: середина = среднее
-  CHECK(std::fabs(edgeHermiteZ(zi, 0.0, zj, 0.0, 0.25) - (zi + 0.25 * (zj - zi))) > 1e-6); // но не прямая
+  // zero tangents → sag (not line) in middle
+  CHECK(std::fabs(edgeHermiteZ(zi, 0.0, zj, 0.0, 0.5) - (zi + zj) / 2) < 1e-12); // symmetry: midpoint = average
+  CHECK(std::fabs(edgeHermiteZ(zi, 0.0, zj, 0.0, 0.25) - (zi + 0.25 * (zj - zi))) > 1e-6); // but not line
 }
 
-// (A) Nielson линейная точность: на аффинных данных воспроизводит плоскость.
+// (A) Nielson linear precision: on affine data reproduces plane.
 LL_TEST(nielson_linear_precision)
 {
   const GridSpec spec{101, 101, 0.0, 0.0, 10.0, 10.0};

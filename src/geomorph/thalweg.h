@@ -13,8 +13,8 @@ namespace leadline
 enum class CriticalKind
 {
   Regular,
-  Pit, // локальный минимум elevation (= макс. глубина) — дно русла, исток тальвега
-  Peak, // локальный максимум elevation (= мин. глубина) — верх гребня/банки
+  Pit,  // local elevation minimum (= max depth) — streambed bottom, thalweg source
+  Peak, // local elevation maximum (= min depth) — ridge/bank top
   Saddle
 };
 
@@ -24,61 +24,61 @@ struct CriticalPoint
   CriticalKind kind = CriticalKind::Regular;
 };
 
-// Критические точки рельефа (Морс) обходом 1-кольца half-edge: alternation-count знаков высоты соседей
-// (elevation = −depth; tie-break по индексу вершины = simulation of simplicity, нет нулевых знаков).
-// Число смен знака по кольцу: 0 → экстремум (Pit, если все соседи выше / Peak, если ниже); 2 → Regular;
-// ≥4 → Saddle. Граничные вершины (открытый веер half-edge) → Regular. Детерминирован.
-// Источник: Peucker & Douglas (1975), surface-specific points; критические точки на PL-поверхности.
+// Critical relief points (Morse) by traversing 1-ring of half-edge: sign-alternation count of neighbor elevations
+// (elevation = −depth; tie-break by vertex index = simulation of simplicity, no zero signs).
+// Sign flips around ring: 0 → extremum (Pit if all neighbors higher / Peak if lower); 2 → Regular;
+// ≥4 → Saddle. Boundary vertices (open half-edge fan) → Regular. Deterministic.
+// Source: Peucker & Douglas (1975), surface-specific points; critical points on PL-surfaces.
 [[nodiscard]] std::vector<CriticalPoint> classifyCritical(const TinField &tin, const Dcel &dcel);
 
-// Линия тальвега (канал, isChannel=true) или гребня (false) как путь по вершинам TIN.
+// Thalweg line (channel, isChannel=true) or ridge (false) as vertex path on TIN.
 struct SurfacePath
 {
   std::vector<int> vertices;
   bool isChannel = true;
 };
 
-// Сеть тальвегов/гребней: из каждого седла — слоуплайн обходом РЁБЕР TIN (steepest descent к питу = канал,
-// steepest ascent к пику = гребень). Грубая сеть по рёбрам (Pfaltz 1976, surface network); гладкая
-// трассировка по граням (Orlandini-Moretti 2014, без зубцов) — следующий шаг (028b-smooth). Детерминирован.
+// Network of thalwegs/ridges: from each saddle — slope line by traversing TIN EDGES (steepest descent to pit = channel,
+// steepest ascent to peak = ridge). Coarse edge-based network (Pfaltz 1976, surface network); smooth
+// face-based tracing (Orlandini-Moretti 2014, no artifacts) — next step (028b-smooth). Deterministic.
 [[nodiscard]] std::vector<SurfacePath> traceNetwork(const TinField &tin, const Dcel &dcel);
 
-// traceNetwork с триммингом КОНЦОВ каждой линии до участка, проходящего ДВОЙНОЙ type-gate: локальная
-// поперечная выпуклость (lowerFrac: гребень — локальный максимум, канал — минимум; Peucker-Douglas 1975,
-// прокси dispersal/drainage-area вместо ещё нереализованного 025) И знак плановой кривизны (κc<0 канал,
-// κc>0 гребень; Hooshyar 2016). Это срезает спурийный хвост: восходящие сепаратрисы канальных сёдел лезут
-// по СТЕНКАМ русла — их start-вершины локальные низины, gate их отсекает. Линия отбрасывается, если ядро
-// < minCoreVertices. Детерминирован. af — то же поле, что у поверхности Стадии 4.
+// traceNetwork with trimming ENDS of each line to segment passing DUAL type-gate: local
+// transverse convexity (lowerFrac: ridge — local max, channel — min; Peucker-Douglas 1975,
+// proxy for dispersal/drainage-area instead of not-yet-implemented 025) AND sign of plan curvature (κc<0 channel,
+// κc>0 ridge; Hooshyar 2016). This cuts spurious tail: ascending separatrices of channel saddles climb
+// WALLS — their start-vertices are local lows, gate cuts them. Line discarded if core
+// < minCoreVertices. Deterministic. af — same field as Stage 4 surface.
 [[nodiscard]] std::vector<SurfacePath> traceNetworkPruned(const TinField &tin, const Dcel &dcel, const AnisoField &af,
                                                           int minCoreVertices = 3);
 
-// Гладкая (недисперсная) трасса слоуплайна: полилиния точек, каждая на ребре грани либо строго внутри неё.
-// Параллельна vertices исходного SurfacePath: face[k] — грань, в которой ведётся отрезок к pts[k] (для
-// containment-проверки exact orient2d).
+// Smooth (non-dispersive) slope line trace: polyline of points, each on face edge or strictly inside it.
+// Parallel to original SurfacePath vertices: face[k] — face containing segment to pts[k] (for
+// containment-check via exact orient2d).
 struct SmoothPath
 {
   std::vector<Point> pts;
-  std::vector<int> face; // face.size() == pts.size(); face[k] — грань-контейнер точки pts[k]
+  std::vector<int> face; // face.size() == pts.size(); face[k] — container face of point pts[k]
   bool isChannel = true;
 };
 
-// Face-based слоуплайн поверх vertex-пути: вместо прыжков вершина→вершина (дисперсные D8-зубцы) ведёт точку
-// ПО ГРАНЯМ в направлении истинного ската (faceFlowDirection), пересекая рёбра. Точку перехода через ребро
-// выбирает, минимизируя НАКОПЛЕННОЕ поперечное отклонение Σ|TD| от линии ската — недисперсная трассировка
-// D8-LTD (Orlandini & Moretti 2014, аналитический базис слоуплайнов в DEM; досье §6.2). Новые точки —
-// строго внутри граней / на рёбрах (snap-round на грид ≤1 клетки, exact orient2d containment); оригиналы
-// (концы-вершины пути) immutable. Детерминирован.
+// Face-based slope line over vertex-path: instead of vertex-to-vertex jumps (dispersive D8-artifacts) guides point
+// OVER FACES in direction of true slope (faceFlowDirection), crossing edges. Selects crossing point on edge by
+// minimizing ACCUMULATED transverse deviation Σ|TD| from slope line — non-dispersive D8-LTD tracing
+// (Orlandini & Moretti 2014, analytical foundation of DEM slope lines; dossier §6.2). New points —
+// strictly inside faces / on edges (snap-round to grid ≤1 cell, exact orient2d containment); originals
+// (endpoint-vertices of path) immutable. Deterministic.
 [[nodiscard]] std::vector<SmoothPath> smoothNetwork(const TinField &tin, const Dcel &dcel,
                                                     const std::vector<SurfacePath> &net);
 
-// Per-vertex накопление = макс по инцидентным граням (af.incident). Из flowAccumulate на ПРЯМОЙ поверхности
-// = drainage-area; на ИНВЕРТИРОВАННОЙ глубине = dispersal-area.
+// Per-vertex accumulation = max over incident faces (af.incident). From flowAccumulate on DIRECT surface
+// = drainage-area; on INVERTED depth = dispersal-area.
 [[nodiscard]] std::vector<double> vertexAccum(const FlowAccum &fa, const AnisoField &af);
 
-// Прунинг сети по significance (Moretti & Orlandini 2023): канал держим, если drainage-area вдоль линии
-// (медиана по внутренним вершинам) ≥ minArea; гребень — если dispersal-area ≥ minArea. Заменяет
-// prominence-прокси из traceNetworkPruned РЕАЛЬНОЙ мерой — добивает фланговые slope-lines (низкая
-// dispersal-area), которые prominence не убрала (JOURNEY §50). drainageVert/dispersalVert — из vertexAccum.
+// Network pruning by significance (Moretti & Orlandini 2023): keep channel if drainage-area along line
+// (median over interior vertices) ≥ minArea; ridge if dispersal-area ≥ minArea. Replaces
+// prominence proxy from traceNetworkPruned with REAL measure — removes flank slope-lines (low
+// dispersal-area) that prominence missed (JOURNEY §50). drainageVert/dispersalVert — from vertexAccum.
 [[nodiscard]] std::vector<SurfacePath> pruneBySignificance(const std::vector<SurfacePath> &net,
                                                            const std::vector<double> &drainageVert,
                                                            const std::vector<double> &dispersalVert, double minArea);

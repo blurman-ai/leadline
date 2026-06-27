@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
-# БЫСТРЫЙ гейт перед коммитом: format + cppcheck + lizard ТОЛЬКО на STAGED-файлах этого коммита (не на всём
-# дереве) — иначе хук падает на чужом WIP и его рутинно обходят --no-verify, что делает гейт бесполезным
-# (канон git-hooks: scope к изменённому — DECISIONS 2026-06-24). build/test -> pre-push.
-# Включить в клоне: git config core.hooksPath scripts/hooks   (обойти точечно: git commit --no-verify).
+# FAST gate before commit: format + cppcheck + lizard ONLY on STAGED files of this commit (not on entire
+# tree) — else hook fails on someone else's WIP and is routinely bypassed with --no-verify, making gate useless
+# (git-hooks canon: scope to changed — DECISIONS 2026-06-24). build/test -> pre-push.
+# Enable in clone: git config core.hooksPath scripts/hooks   (bypass selectively: git commit --no-verify).
 set -uo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
 
-# Только добавленные/изменённые файлы коммита (без удалённых). lint.sh сам отфильтрует по типу/каталогу.
+# Only added/modified files of the commit (no deleted). lint.sh filters by type/directory itself.
 mapfile -t STAGED < <(git diff --cached --name-only --diff-filter=ACM)
 if [ "${#STAGED[@]}" -eq 0 ]; then
-  echo "pre-commit: нет staged-файлов — пропуск"
+  echo "pre-commit: no staged files — skipping"
   exit 0
 fi
 
 if scripts/lint.sh "${STAGED[@]}"; then
-  echo "pre-commit: ЗЕЛЁНО"
+  echo "pre-commit: GREEN"
 else
-  echo "pre-commit: ПАДЕНИЕ на ТВОИХ staged-файлах (обойти: git commit --no-verify)"
+  echo "pre-commit: FAILURE on YOUR staged files (bypass: git commit --no-verify)"
   exit 1
 fi

@@ -13,7 +13,7 @@ using namespace leadline;
 namespace
 {
 
-// Один треугольник: грань 0, все рёбра граничные (twin=-1) -> компонента размера 1.
+// Single triangle: face 0, all edges boundary (twin=-1) -> component of size 1.
 TinField singleTriangleTin()
 {
   ConstrainedTriangulation ct;
@@ -41,7 +41,7 @@ struct TwoTriangleMesh
   Dcel dcel;
 };
 
-// Две смежные грани, общее ребро 1-2 (he[1]<->he[4] twins) -> связная компонента размера 2.
+// Two adjacent faces, shared edge 1-2 (he[1]<->he[4] twins) -> connected component of size 2.
 TwoTriangleMesh twoTriangleMeshShared()
 {
   ConstrainedTriangulation ct;
@@ -65,7 +65,7 @@ TwoTriangleMesh twoTriangleMeshShared()
 
 } // namespace
 
-// Одиночная Channel-грань (компонента размера 1 < minFaces) -> демотится в Slope.
+// Single Channel face (component of size 1 < minFaces) -> demoted to Slope.
 LL_TEST(coherence_isolated_channel_demoted)
 {
   const TinField tin = singleTriangleTin();
@@ -74,23 +74,23 @@ LL_TEST(coherence_isolated_channel_demoted)
   const std::vector<BathyFeature> out = coherentFeatureLabels(tin, dcel, in);
   CHECK(out.size() == 1);
   CHECK(out[0] == BathyFeature::Slope);
-  CHECK(in[0] == BathyFeature::Channel); // вход не мутирован
+  CHECK(in[0] == BathyFeature::Channel); // input not mutated
 }
 
-// Размер-гейт в обе стороны: связная пара Channel (размер 2) выживает при minFaces=2, демотится при minFaces=3.
+// Size gate both ways: connected pair of Channel (size 2) survives at minFaces=2, demoted at minFaces=3.
 LL_TEST(coherence_size_gate_both_ways)
 {
   const TwoTriangleMesh m = twoTriangleMeshShared();
   const std::vector<BathyFeature> in{BathyFeature::Channel, BathyFeature::Channel};
 
   const std::vector<BathyFeature> keep = coherentFeatureLabels(m.tin, m.dcel, in, CoherenceParams{2, 1.0});
-  CHECK(keep[0] == BathyFeature::Channel && keep[1] == BathyFeature::Channel); // 2>=2, вытянутая пара -> оставлена
+  CHECK(keep[0] == BathyFeature::Channel && keep[1] == BathyFeature::Channel); // 2>=2, elongated pair -> kept
 
   const std::vector<BathyFeature> drop = coherentFeatureLabels(m.tin, m.dcel, in, CoherenceParams{3, 1.0});
-  CHECK(drop[0] == BathyFeature::Slope && drop[1] == BathyFeature::Slope); // 2<3 -> демоут
+  CHECK(drop[0] == BathyFeature::Slope && drop[1] == BathyFeature::Slope); // 2<3 -> demote
 }
 
-// Точечные/площадные формы (Pit/Bank/Slope/Flat) фильтр НЕ трогает — он только про линейные Channel/Ridge.
+// Point/areal features (Pit/Bank/Slope/Flat) filter does NOT touch — it only handles linear Channel/Ridge.
 LL_TEST(coherence_leaves_nonlinear_labels)
 {
   const TinField tin = singleTriangleTin();

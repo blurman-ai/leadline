@@ -1,42 +1,42 @@
-# 087 — BPI/TPI по TIN k-ring: отклонён как основа детекции
+# 087 — BPI/TPI by TIN k-ring: rejected as feature detection basis
 
-- Стадия: 4
-- Модуль: GEOMORPH
-- Итог: rejected spike / negative result
-- Блокирует: нет; вывод для 089 — **не использовать BPI как основу feature detection**
+- Stage: 4
+- Module: GEOMORPH
+- Result: rejected spike / negative result
+- Blocks: none; conclusion for 089 — **do not use BPI as feature detection basis**
 
-## Решение после visual/data gate (2026-06-24)
+## Decision after visual/data gate (2026-06-24)
 
-`bpiAt`/TPI по k-ring **не оставляем в коде** как рабочую технологию. Формула `z − mean(k-ring)`
-математически определена, но на нашей TIN-сцене даёт неверный сигнал для задачи: края сцены, причальная
-стенка, край канала и отдельные изобаты получают более сильные BPI-срабатывания, чем реальные слабые
-формы. Это не просто плохой threshold — сам scalar signal не отделяет нужный класс объектов.
+`bpiAt`/TPI by k-ring **not kept in code** as working technology. Formula `z − mean(k-ring)`
+mathematically defined, but on our TIN scene gives wrong signal for task: scene edges, quay wall,
+channel edge and isolated isobaths get stronger BPI hits than real weak features. Not just bad threshold —
+scalar signal itself doesn't separate needed object class.
 
-Проверенный симптом:
+Verified symptom:
 
-| что | BPI | итог |
+| what | BPI | result |
 |---|---:|---|
-| реальная слабая яма | ≈0.75 | BPI-only пропускает |
-| ложная точка у границы/изобаты | ≈1.04–1.78 | BPI-only помечает как feature |
+| real weak pit | ≈0.75 | BPI-only misses |
+| false point at boundary/isobath | ≈1.04–1.78 | BPI-only marks as feature |
 
-## Что сделано
+## What was done
 
-- Убран `position_index.{h,cpp}` из сборки.
-- Удалены тесты `position_index_test.cpp`.
-- Убран BPI viewer layer и `window.LEADLINE_BPI` click-diagnostic export.
-- `bank_pit` возвращён на прежнюю локальную apex-vs-level логику до нормальной замены в 089.
+- Removed `position_index.{h,cpp}` from build.
+- Deleted `position_index_test.cpp`.
+- Removed BPI viewer layer and `window.LEADLINE_BPI` click-diagnostic export.
+- `bank_pit` returned to former local apex-vs-level logic until proper replacement in 089.
 
-## Вывод для 089
+## Conclusion for 089
 
-089 должен идти через новую feature-classification технологию, а не через BPI:
+089 must use new feature-classification technology, not BPI:
 
-- Не возвращать `bpiAt` как “descriptor для 089”.
-- Не рисовать BPI-only или BPI+support как feature layer.
-- Не чинить это порогами: измеренная проблема в сигнале, а не в одном числе threshold.
-- Если использовать Geomorphons-like подход, он должен быть полноценным classifier-ом с support,
-  score margin, confidence и `Unknown`, а не прикрытием для BPI.
+- Don't return `bpiAt` as “descriptor for 089”.
+- Don't draw BPI-only or BPI+support as feature layer.
+- Don't fix with thresholds: measured problem in signal, not single threshold number.
+- If using Geomorphons-like approach, must be full classifier with support,
+  score margin, confidence and `Unknown`, not cover for BPI.
 
 ## Clean-room
 
-TPI/BPI как метод публичен, но на текущей TIN/DCEL постановке проекта оказался непригоден для robust
-feature detection. Растр не вводить. Чужие thresholds/templates не транскрибировать.
+TPI/BPI as method public, but on current project's TIN/DCEL formulation proved unsuitable for robust
+feature detection. Don't introduce raster. Don't transcribe others' thresholds/templates.

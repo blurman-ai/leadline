@@ -1,86 +1,87 @@
-# 083 — Тальвег по контур-скелету (медиальная ось) + sounding-anchor: ПЕРВИЧный метод
+# 083 — Thalweg by contour skeleton (medial axis) + sounding-anchor: PRIMARY method
 
-- Статус: wip (поднят из new 2026-06-23 — стал первичным для канала: своп 084 канал не лечит, JOURNEY §61)
-- Стадия: 4 (геоморфология — заглавная; пересмотр ядра)
-- Модуль: GEOMORPH / INTERPOLATE
-- Сложность: hard
-- Зависит от: CDT/Делоне (есть), contour_loop, 042 (shoal-bias — зеркало)
-- Отлаживается через: 085 (debug-draw probe) — части B/C/D на ПАУЗЕ до probe-инструмента,
-  чтобы видеть вставленные точки / ось скелета / прогиб дна, а не угадывать по итоговой поверхности
-- Связано/заменяет приоритет: 028/026/027/081 (flow-accumulation — не тот инструмент для контурного входа)
-- Блокирует: честное закрытие плоских карманов (041/040), асимметричные русла
+- Status: wip (raised from new 2026-06-23 — became primary for channel: swap 084 does not fix channel, JOURNEY §61)
+- Stage: 4 (geomorphology — headline; core review)
+- Module: GEOMORPH / INTERPOLATE
+- Complexity: hard
+- Depends on: CDT/Delaunay (exists), contour_loop, 042 (shoal-bias — mirror)
+- Debugged via: 085 (debug-draw probe) — parts B/C/D on PAUSE until probe tool
+  so can see inserted points / skeleton axis / bottom bend, not guess from final surface
+- Related/changes priority: 028/026/027/081 (flow-accumulation — wrong tool for sparse-contour input)
+- Blocks: honest closure of flat pockets (041/040), asymmetric channels
 
-## Контекст (прочти первым — DECISIONS 2026-06-23, JOURNEY §54)
-Тальвег для КОНТУРНОГО входа строится НЕ по flow-accumulation/кривизне поверхности (традиция плотных
-растров; на разреженных контурах деградирует — §50/§51), а по **скелету / медиальной оси Вороного контуров**
-(Thibault-Gold 2000). Скелет работает от формы контуров, живёт в плоских карманах (которые вставка вершин
-040 не берёт), высоту даёт constant-slope между контурами.
-ДВЕ тонкости (найдены автором, подтверждены литературой):
-1. **Скелет = СИММЕТРИЧНЫЙ приор.** Реальный тальвег прижат к ГЛУБОКОМУ берегу (асимметрия; point bar/мель
-   внутри). Медиальная ось — лишь центр.
-2. **Соундинг в коридоре переопределяет положение И глубину.** Глубже оси → тальвег туда, ныряет к нему
-   (глубина может быть НИЖЕ обоих контуров — bracket для ИЗМЕРЕННЫХ deep не применять). Мельче → point bar,
-   тальвег на другой половине.
+## Context (read first — DECISIONS 2026-06-23, JOURNEY §54)
+Thalweg for CONTOUR input is built NOT from flow-accumulation / surface curvature (tradition of dense
+rasters; degrades on sparse contours — §50/§51), but from the **skeleton / Voronoi medial axis of contours**
+(Thibault-Gold 2000). The skeleton works from contour shape, works in flat pockets (which vertex insertion
+040 does not handle), gives height at constant-slope between contours.
+TWO subtleties (found by author, confirmed by literature):
+1. **Skeleton = SYMMETRIC prior.** The real thalweg is pushed to the DEEP bank (asymmetry; point bar / shoal
+   on the inside). Medial axis is only the centre.
+2. **A sounding in the corridor overrides both position AND depth.** Deeper than axis → thalweg moves there,
+   dives to it (depth may be BELOW both contours — bracket for MEASURED deep is not applied). Shallower → point bar,
+   thalweg on the other half.
 
-## Рецепт прокладки дна — 4 шага (lit. research 2026-06-23, JOURNEY §61)
-Подтверждено замером (`tools/channel_probe.cpp`): канал НЕ лечится edge-swap'ом (084) — дно русла не вершина
-TIN, своп лишь переставляет вершины с ободу берегов, жёлоб выдумать не может. Лечит ВСТАВКА донной вершины:
-1. **ГДЕ (план):** медиальная ось / скелет Вороного между парой контуров — у нас Делоне есть. *Thibault-Gold
+## Bed-laying recipe — 4 steps (lit. research 2026-06-23, JOURNEY §61)
+Confirmed by measurement (`tools/channel_probe.cpp`): the channel is NOT fixed by edge-swap (084) — the channel
+floor is not a TIN vertex, swapping only rearranges bank-rim vertices, cannot invent a trough. Only INSERTING
+a bed vertex fixes it:
+1. **WHERE (plan):** medial axis / Voronoi skeleton between a pair of contours — our Delaunay is available. *Thibault-Gold
    2000; Aumann-Ebner-Tang 1991.*
-2. **ГЛУБИНА без промера:** высота точки скелета над контуром = `радиус пустого Делоне-круга × локальный уклон`
-   (Blum MAT; «все уклоны равны → радиус ∝ высоте»). Радиус = расстояние до ближайшего контура, бесплатно из
-   Делоне. Остаётся В БРАКЕТЕ. Знак по фиче (042). *Thibault-Gold 2000; Dakowicz-Gold ISPRS.*
-3. **OVERRIDE промером:** глубже видимый соундинг в коридоре → тальвег к нему, глубина из него (deep-bias).
-4. **ВСТАВКА (поверхность ныряет):** ось → constrained break-edges с монотонным спуском вниз по руслу; вставка
-   делает мостящие диагонали не-Делоне → уходят сами (схождение 083/084). *Hutchinson 1989 ANUDEM drainage
+2. **DEPTH without sounding:** height of skeleton point above contour = `empty-Delaunay-circle radius × local slope`
+   (Blum MAT; "all slopes equal → radius ∝ height"). Radius = distance to nearest contour, free from
+   Delaunay. Stays IN BRACKET. Sign by feature (042). *Thibault-Gold 2000; Dakowicz-Gold ISPRS.*
+3. **OVERRIDE by sounding:** deepest visible sounding in corridor → thalweg moves to it, depth from it (deep-bias).
+4. **INSERTION (surface dives):** axis → constrained break-edges with monotonic descent along the channel;
+   insertion makes bridging diagonals non-Delaunay → they leave on their own (convergence 083/084). *Hutchinson 1989 ANUDEM drainage
    enforcement; constrained-TIN compound.*
-Растровые методы (Thommeret 2010; Orlandini D8-LTD; Passalacqua GeoNet) — для DTM-входа по стоку, НЕ контурного
-(DECISIONS: filling/растр на контурах не использовать). Шаги 1–4 = (A)–(D) ниже.
+Raster methods (Thommeret 2010; Orlandini D8-LTD; Passalacqua GeoNet) — for DTM-input by flow, NOT contour-based
+(DECISIONS: do not use filling/raster on contours). Steps 1–4 = (A)–(D) below.
 
-## Что сделать (резать на под-коммиты)
-**Цель: тальвег/гребень = (контур-скелет как приор оси) + (sounding-anchor, deep-bias, асимметрично).**
-- **(A) Медиальная ось из нашей Делоне.** У нас CDT уже построена. Скелет коридора между контурами = рёбра
-  Вороного (двойственные Делоне), соединяющие точки РАЗНЫХ контур-сегментов / разделяющие точки ОДНОГО
-  контура (Thibault-Gold). Извлечь оси-кандидаты по граням TIN между парами контуров. TIN-native, без растра.
-- **(B) Высота вдоль оси без соундингов: constant-slope. КОНКРЕТНАЯ ФОРМУЛА (Blum MAT, Thibault-Gold; lit.
-  research 2026-06-23, JOURNEY §61).** Точка скелета — центр пустого (Делоне) круга, касающегося контуров;
-  его **радиус r = расстояние до ближайшего контура — БЕСПЛАТНО из нашей Делоне**. При допущении равного уклона
-  s глубина точки = `L_контура ± r·s` (Blum: высота = функция расстояния от границы; «all slopes identical →
-  радиус ∝ высоте»). Между РАЗНЫМИ уровнями L1,L2 — линейная интерполяция по расстоянию (как и было). Между
-  двумя ветвями ОДНОГО уровня (карман) — `±r·s` от уровня, знак из 042 (TPI: яма→тальвег вниз, банка→гребень
-  вверх). **Глубина ОСТАЁТСЯ В БРАКЕТЕ** (между L и L+Δ) — это и есть «дно без промера», bracket-safe. Уклон s
-  брать локальный (per-face slope, есть) или средний между контурами. Это снимает прежнюю расплывчатость «slegka
-  глубже» — теперь величина задана радиусом MAT.
-- **(C) Sounding-anchor (deep-bias) — ЗЕРКАЛО shoal-bias 042.** Брат `shoalVisible` → `deepVisible`: в коридоре
-  найти ГЛУБОЧАЙШИЙ видимый соундинг. Если он глубже constant-slope оценки → тальвег СДВИНУТЬ к нему
-  (асимметрия) и взять глубину ИЗ него (может быть ниже контуров — bracket для измеренных deep снят). Мелкий
-  соундинг → point bar, ось от него ОТТОЛКНУТЬ. Нет соундинга → чистый скелет+constant-slope (наив-приор).
-- **(D) Вставка как constrained break-edges + carving** (переиспользовать 029 carveThalwegs/Steiner): ось
-  тальвега → рёбра TIN, глубина — монотонный спуск к якорям. Оригиналы immutable.
+## What to do (cut into sub-commits)
+**Goal: thalweg/ridge = (contour skeleton as axis prior) + (sounding-anchor, deep-bias, asymmetric).**
+- **(A) Medial axis from our Delaunay.** CDT is already built. Corridor skeleton between contours = Voronoi
+  edges (Delaunay dual) connecting points from DIFFERENT contour segments / separating points of the SAME
+  contour (Thibault-Gold). Extract axis candidates from TIN faces between contour pairs. TIN-native, no raster.
+- **(B) Height along axis without soundings: constant-slope. CONCRETE FORMULA (Blum MAT, Thibault-Gold; lit.
+  research 2026-06-23, JOURNEY §61).** Skeleton point = centre of empty (Delaunay) circle tangent to contours;
+  its **radius r = distance to nearest contour — FREE from our Delaunay**. Under equal-slope assumption s,
+  depth = `L_contour ± r·s` (Blum: height = function of boundary distance; "all slopes identical →
+  radius ∝ height"). Between DIFFERENT levels L1,L2 — linear interpolation by distance (as before). Between
+  two branches of the SAME level (pocket) — `±r·s` from level, sign from 042 (TPI: pit→thalweg down, bank→ridge
+  up). **Depth STAYS IN BRACKET** (between L and L+Δ) — this is "bed without sounding", bracket-safe. Slope s
+  taken as local (per-face slope, available) or mean between contours. This eliminates the previous vagueness
+  "slightly deeper" — the quantity is now defined by MAT radius.
+- **(C) Sounding-anchor (deep-bias) — MIRROR of shoal-bias 042.** Sister of `shoalVisible` → `deepVisible`:
+  find the DEEPEST visible sounding in the corridor. If deeper than constant-slope estimate → move thalweg TO
+  it (asymmetry) and take depth FROM it (can be below contours — bracket for measured deep is lifted). Shallow
+  sounding → point bar, push axis AWAY from it. No sounding → pure skeleton+constant-slope (naive prior).
+- **(D) Insertion as constrained break-edges + carving** (reuse 029 carveThalwegs/Steiner): thalweg axis →
+  TIN edges, depth — monotonic descent to anchors. Originals immutable.
 
 ## Acceptance (DoD)
-- На аналитике/фикстуре с КАНАЛОМ: тальвег по скелету идёт по дну русла; на фикстуре с плоским карманом —
-  скелет даёт ось (которую вставка 040 не давала), плоская терраса разбита БЕЗ соундинга.
-- С соундингом в полукоридоре: тальвег СДВИНУТ к глубочайшему соундингу (асимметрия, проверить числом —
-  отступ от медиальной оси), глубина = соундинг (может быть < min(контуров)). Мелкий соундинг → тальвег на
-  другой половине.
-- Сравнить с flow-accumulation (028): скелет должен трассировать карманы, где curvature/flow вырождались.
-- Инвариант-тесты: оси скелета внутри коридора (exact orient2d); высоты constant-slope в bracket ГДЕ нет
-  соундингов; sounding-anchor берёт глубочайший (deep-bias), может выйти за bracket — это ОК и тест на это;
-  оригиналы exact; детерминизм. Гейт: скелет-тальвег vs flow-тальвег vs наив на канале И на кармане.
-- Правило проекта: гейт + тест. Любой исход — результат (если скелет не лучше — честно).
+- On analytic/fixture WITH CHANNEL: skeleton thalweg follows the channel bed; on flat-pocket fixture —
+  skeleton gives an axis (which vertex insertion 040 couldn't give), flat terrace broken WITHOUT sounding.
+- With sounding in half-corridor: thalweg SHIFTED to deepest sounding (asymmetry, verify by number —
+  offset from medial axis), depth = sounding (may be < min(contours)). Shallow sounding → thalweg on
+  other half.
+- Compare with flow-accumulation (028): skeleton must trace pockets where curvature/flow degraded.
+- Invariant tests: skeleton axes inside corridor (exact orient2d); constant-slope heights in bracket WHERE
+  no soundings; sounding-anchor takes deepest (deep-bias), may exit bracket — that is OK and a test for it;
+  originals exact; determinism. Gate: skeleton-thalweg vs flow-thalweg vs naive on channel AND on pocket.
+- Project rule: gate + test. Any outcome is a result (if skeleton is no better — report honestly).
 
-## Источники (verified — DECISIONS 2026-06-23)
+## Sources (verified — DECISIONS 2026-06-23)
 - Thibault & Gold (2000), GeoInformatica 4(4):349–373, DOI:10.1023/A:1026509828354.
 - Dakowicz & Gold (2002), ISPRS Workshop Visualization of Landscape.
 - Moretti & Orlandini (2008), WRR 44 W05403, DOI:10.1029/2007WR006309.
-- Leopold, Wolman & Miller (1964), Fluvial Processes in Geomorphology (тальвег у внешнего берега, асимметрия).
-- Hutchinson (1989) ANUDEM, J.Hydrology 106:211–232 (spot heights + streamlines как ограничения).
-- Cayley 1859 / Maxwell 1870 (structure lines, уже 028).
+- Leopold, Wolman & Miller (1964), Fluvial Processes in Geomorphology (thalweg at outer bank, asymmetry).
+- Hutchinson (1989) ANUDEM, J.Hydrology 106:211–232 (spot heights + streamlines as constraints).
+- Cayley 1859 / Maxwell 1870 (structure lines, already 028).
 
-## Clean-room / инварианты
-- TIN-native (скелет из нашей Делоне/Вороного), без растра. Точные предикаты (orient2d) для осей внутри
-  коридора. Оригиналы (соундинги/контуры) immutable. constant-slope где нет данных; соундинг — измерение,
-  переопределяет (bracket для измеренного deep снят ОСОЗНАННО — зафиксировано в DECISIONS). Filling запрещён;
-  carving через 029. Знак (тальвег/гребень) из 042. Advisory: ось-в-кармане без соундинга — догадка, низкая
-  confidence (031).
+## Clean-room / invariants
+- TIN-native (skeleton from our Delaunay/Voronoi), no raster. Exact predicates (orient2d) for axes inside
+  corridor. Originals (soundings/contours) immutable. constant-slope where no data; sounding = measurement,
+  overrides (bracket for measured deep lifted INTENTIONALLY — recorded in DECISIONS). Filling forbidden;
+  carving via 029. Sign (thalweg/ridge) from 042. Advisory: axis-in-pocket without sounding is a guess,
+  low confidence (031).

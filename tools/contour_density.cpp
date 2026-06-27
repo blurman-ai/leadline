@@ -1,7 +1,7 @@
-// Плотность вершин изобат (063-смежное): медианная длина ребра контура по уровням глубины.
-// Сравнить синтетику из демо (marching squares по аналитическому дну → вершина в КАЖДОЙ ячейке,
-// контуры неестественно плотные) с реальными ENC-чартами (изобаты генерализованы под масштаб карты).
-// Без аргумента — строит чарт из аналитического дна (как демо); с аргументом — readChart реального.
+// Isobath vertex density (063-adjacent): median edge length of contour by depth levels.
+// Compare synthetic from demo (marching squares on analytic bottom → vertex in EVERY cell,
+// contours unnaturally dense) with real ENC charts (isobaths generalized for map scale).
+// No argument — builds chart from analytic bottom (like demo); with argument — readChart real one.
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -41,7 +41,7 @@ double quantile(const std::vector<double> &sorted, double q)
   return sorted[static_cast<std::size_t>(q * static_cast<double>(sorted.size() - 1))];
 }
 
-// Длины ненулевых отрезков контура в метрах (grid/scale).
+// Lengths of non-zero contour segments in meters (grid/scale).
 std::vector<double> segLenMeters(const Contour &c, double scale)
 {
   std::vector<double> len;
@@ -65,7 +65,7 @@ void reportChart(const SparseChart &chart, const char *label)
   for (const Contour &c : chart.contours)
   {
     std::vector<double> len = segLenMeters(c, chart.scale);
-    const double med = median(len); // median() сортирует len in-place
+    const double med = median(len); // median() sorts len in-place
     std::printf("  %7.2f  %6zu   %8.2f  %6.2f %6.2f  %6.2f  %7.2f\n", c.level, len.size(), med, quantile(len, 0.25),
                 quantile(len, 0.75), len.empty() ? 0.0 : len.front(), len.empty() ? 0.0 : len.back());
   }
@@ -80,8 +80,8 @@ int main(int argc, char **argv)
     reportChart(readChart(argv[1]), argv[1]);
     return 0;
   }
-  // Без .chart-файла: синтетика демо. Необязательный аргумент — знаменатель масштаба для
-  // Douglas-Peucker генерализации (086); без него — переплотнённый сырой marching-squares.
+  // No .chart file: demo synthetic. Optional argument — scale denominator for
+  // Douglas-Peucker generalization (086); without it — over-dense raw marching-squares.
   const GridSpec spec{201, 201, 0.0, 0.0, 5.0, 5.0};
   const TruthField truth = sampleSeabed(SeabedParams{}, spec);
   const Quantizer quant(1000.0, 0.0, 0.0);

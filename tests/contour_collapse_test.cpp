@@ -14,7 +14,7 @@ using leadline::Point;
 namespace
 {
 
-// Узел: координата + глубина (+ wall-флаг по умолчанию false).
+// Node: coordinate + depth (+ wall-flag default false).
 void addNode(CdtInput &in, std::int64_t x, std::int64_t y, double d, bool wall = false)
 {
   in.nodes.push_back(Point{x, y});
@@ -36,13 +36,13 @@ bool hasDegenerateConstraint(const CdtInput &in)
 
 } // namespace
 
-// Субпиксельная игла (пара контурных вершин на расстоянии Чебышёв 1) сливается в один узел,
-// вырожденное ребро исчезает, остальная полилиния цела.
+// Subpixel needle (pair of contour vertices at Chebyshev distance 1) merges to single node,
+// degenerate edge disappears, rest of polyline intact.
 LL_TEST(collapse_merges_subpixel_needle)
 {
   CdtInput in;
   addNode(in, 0, 0, 10.0);   // 0
-  addNode(in, 100, 1, 10.0); // 1  (игла с 2: дельта (1,0))
+  addNode(in, 100, 1, 10.0); // 1  (needle with 2: delta (1,0))
   addNode(in, 101, 1, 10.0); // 2
   addNode(in, 200, 0, 10.0); // 3
   in.constraints = {ConstraintSegment{0, 1, false}, ConstraintSegment{1, 2, false}, ConstraintSegment{2, 3, false}};
@@ -50,17 +50,17 @@ LL_TEST(collapse_merges_subpixel_needle)
   const CollapseResult r = collapseContourNeedles(in);
   CHECK(r.stats.mergedPairs == 1);
   CHECK(r.stats.maxDisplacement == 1);
-  CHECK(r.input.nodes.size() == 3); // 1 и 2 слиты -> 3 узла
+  CHECK(r.input.nodes.size() == 3); // 1 and 2 merged → 3 nodes
   CHECK(!hasDegenerateConstraint(r.input));
-  CHECK(r.input.constraints.size() == 2); // вырожденное (1-2) отброшено
+  CHECK(r.input.constraints.size() == 2); // degenerate (1-2) dropped
 }
 
-// Любое смещение оригинала <= 1 клетки (Чебышёв).
+// Any original displacement ≤ 1 cell (Chebyshev).
 LL_TEST(collapse_displacement_within_one_cell)
 {
   CdtInput in;
   addNode(in, 0, 0, 5.0);
-  addNode(in, 1, 1, 5.0); // Чебышёв 1 от узла 0
+  addNode(in, 1, 1, 5.0); // Chebyshev 1 from node 0
   in.constraints = {ConstraintSegment{0, 1, false}};
 
   const CollapseResult r = collapseContourNeedles(in);
@@ -69,12 +69,12 @@ LL_TEST(collapse_displacement_within_one_cell)
   CHECK(r.input.nodes.size() == 1);
 }
 
-// Пара дальше 1 клетки НЕ сливается (Чебышёв 2).
+// Pair farther than 1 cell does NOT merge (Chebyshev 2).
 LL_TEST(collapse_leaves_far_pair)
 {
   CdtInput in;
   addNode(in, 0, 0, 5.0);
-  addNode(in, 2, 0, 5.0); // Чебышёв 2
+  addNode(in, 2, 0, 5.0); // Chebyshev 2
   in.constraints = {ConstraintSegment{0, 1, false}};
 
   const CollapseResult r = collapseContourNeedles(in);
@@ -82,7 +82,7 @@ LL_TEST(collapse_leaves_far_pair)
   CHECK(r.input.nodes.size() == 2);
 }
 
-// Стенное ребро не сливается, даже если концы почти совпадают.
+// Wall edge doesn't merge even if ends nearly coincide.
 LL_TEST(collapse_ignores_wall_edges)
 {
   CdtInput in;
@@ -95,7 +95,7 @@ LL_TEST(collapse_ignores_wall_edges)
   CHECK(r.input.nodes.size() == 2);
 }
 
-// Разные уровни глубины не сливаются (это не одна и та же изобата).
+// Different depth levels don't merge (not same isobath).
 LL_TEST(collapse_ignores_unequal_depth)
 {
   CdtInput in;
@@ -107,8 +107,8 @@ LL_TEST(collapse_ignores_unequal_depth)
   CHECK(r.stats.mergedPairs == 0);
 }
 
-// Цепочка из трёх близких вершин: за один проход сливается лишь одна пара -> контур не
-// схлопывается в точку (>=2 узла остаются), смещение <= 1.
+// Chain of three close vertices: only one pair merges per pass → contour doesn't
+// collapse to point (≥2 nodes remain), displacement ≤ 1.
 LL_TEST(collapse_does_not_collapse_chain_to_point)
 {
   CdtInput in;
@@ -122,7 +122,7 @@ LL_TEST(collapse_does_not_collapse_chain_to_point)
   CHECK(r.stats.maxDisplacement <= 1);
 }
 
-// Детерминизм: повторный прогон на том же входе даёт идентичный результат.
+// Determinism: repeated run on same input gives identical result.
 LL_TEST(collapse_is_deterministic)
 {
   CdtInput in;

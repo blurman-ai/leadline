@@ -1,9 +1,9 @@
-// Аудит пайплайна на РЕАЛЬНОМ батиметрическом гриде. Читает .grid, строит меш (АВТО-уровни из диапазона
-// глубин, БЕЗ аналитической стены), гоняет все стадии и печатает аномалии: TIN (вырожденные грани),
-// поверхность (иглы/складки/двугранный угол), числовые (NaN/overshoot), банки (число/абсурдные амплитуды),
-// originals-exact, RMSE geo-vs-naive. Логика — C++. Для ночного прогона по N тайлам (см. tools/audit_run.sh).
+// Audit pipeline on REAL bathymetric grid. Read .grid, build mesh (AUTO-levels from depth range,
+// NO analytic wall), run all stages and print anomalies: TIN (degenerate faces),
+// surface (slivers/folds/dihedral angle), numerical (NaN/overshoot), banks (count/absurd amplitudes),
+// originals-exact, RMSE geo-vs-naive. Logic — C++. For overnight run over N tiles (see tools/audit_run.sh).
 //
-// Печатает ОДНУ строку метрик (machine) + строки ANOMALY (human). Код возврата 0 всегда (батч продолжается).
+// Print ONE metrics line (machine) + ANOMALY lines (human). Return code 0 always (batch continues).
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -50,7 +50,7 @@ Range depthRange(const TruthField &t)
   return r;
 }
 
-// 6 округлённых уровней внутри (lo,hi), без дублей.
+// 6 rounded levels inside (lo,hi), no duplicates.
 std::vector<double> autoLevels(const Range &r)
 {
   std::vector<double> out;
@@ -73,7 +73,7 @@ Stage4Mesh buildRealMesh(const TruthField &truth, const std::vector<double> &lev
   opts.soundingStep = truth.nx() / 15 > 4 ? truth.nx() / 15 : 4;
   opts.depareZmin = levels.front();
   opts.depareZmax = levels.back();
-  SparseChart chart = buildSparseChart(truth, quant, opts); // БЕЗ стены (реальный DTM)
+  SparseChart chart = buildSparseChart(truth, quant, opts); // NO wall (real DTM)
   CdtInput in = cdtInputFromChart(chart);
   ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
   resolveWallNodeDepth(buildDcel(ct), in);
@@ -110,7 +110,7 @@ struct SampleStats
   int n = 0;
 };
 
-// Сэмпл поверхности по узлам грида: NaN/Inf, min/max (overshoot), SSE geo/naive vs truth.
+// Sample surface at grid nodes: NaN/Inf, min/max (overshoot), SSE geo/naive vs truth.
 SampleStats sampleSurface(const Stage4Mesh &m, const WallField &wf, const TruthField &truth)
 {
   SampleStats s;
@@ -186,7 +186,7 @@ int main(int argc, char **argv)
   const std::vector<double> levels = autoLevels(r);
   if (levels.size() < 2)
   {
-    std::printf("%s FLAT_RANGE lo=%.1f hi=%.1f (нет уровней)\n", path.c_str(), r.lo, r.hi);
+    std::printf("%s FLAT_RANGE lo=%.1f hi=%.1f (no levels)\n", path.c_str(), r.lo, r.hi);
     return 0;
   }
 
@@ -225,23 +225,23 @@ int main(int argc, char **argv)
               maxAmp, absurd, s.nan, overshoot, s.gmin, s.gmax, origBad, rmseNaive, rmseGeo,
               rmseNaive > 0 ? 100.0 * (rmseNaive - rmseGeo) / rmseNaive : 0.0);
 
-  // ANOMALY-строки (human) — то, на что смотреть утром.
+  // ANOMALY-lines (human) — what to check in the morning.
   if (degen > 0)
-    std::printf("  ANOMALY %s: вырожденные грани TIN=%d\n", path.c_str(), degen);
+    std::printf("  ANOMALY %s: degenerate TIN faces=%d\n", path.c_str(), degen);
   if (s.nan > 0)
-    std::printf("  ANOMALY %s: NaN/Inf в geomorph=%d\n", path.c_str(), s.nan);
+    std::printf("  ANOMALY %s: NaN/Inf in geomorph=%d\n", path.c_str(), s.nan);
   if (origBad > 0)
-    std::printf("  ANOMALY %s: originals НЕ точны=%d (consistency нарушена)\n", path.c_str(), origBad);
+    std::printf("  ANOMALY %s: originals NOT exact=%d (consistency broken)\n", path.c_str(), origBad);
   if (overshoot)
-    std::printf("  ANOMALY %s: overshoot вне диапазона truth (gmin=%.1f gmax=%.1f vs %.1f..%.1f)\n", path.c_str(),
+    std::printf("  ANOMALY %s: overshoot outside truth range (gmin=%.1f gmax=%.1f vs %.1f..%.1f)\n", path.c_str(),
                 s.gmin, s.gmax, r.lo, r.hi);
   if (absurd > 0)
-    std::printf("  ANOMALY %s: абсурдные банки=%d (amp>0.5*range=%.1f)\n", path.c_str(), absurd, 0.5 * range);
+    std::printf("  ANOMALY %s: absurd banks=%d (amp>0.5*range=%.1f)\n", path.c_str(), absurd, 0.5 * range);
   if (sd.geomorphBadFolds > 0)
-    std::printf("  ANOMALY %s: складки на свободных рёбрах=%d (worst=%.3fм)\n", path.c_str(), sd.geomorphBadFolds,
+    std::printf("  ANOMALY %s: folds on free edges=%d (worst=%.3fm)\n", path.c_str(), sd.geomorphBadFolds,
                 sd.worstGeomorphBadFold);
   if (rmseNaive > 0 && rmseGeo > rmseNaive * 1.02)
-    std::printf("  ANOMALY %s: geomorph ХУЖЕ наива (rmseGeo=%.3f > rmseNaive=%.3f)\n", path.c_str(), rmseGeo,
+    std::printf("  ANOMALY %s: geomorph WORSE than naive (rmseGeo=%.3f > rmseNaive=%.3f)\n", path.c_str(), rmseGeo,
                 rmseNaive);
   return 0;
 }

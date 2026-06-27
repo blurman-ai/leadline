@@ -23,7 +23,7 @@ double dist(const Point &a, const Point &b)
   return std::sqrt(dx * dx + dy * dy);
 }
 
-// Изотропные гауссовы веса (для кривизны направление не навязываем).
+// Isotropic Gaussian weights (we do not impose direction for curvature).
 std::vector<double> isoWeights(const TinField &tin, const std::vector<int> &nodes, Point q, double h)
 {
   std::vector<double> w;
@@ -36,22 +36,22 @@ std::vector<double> isoWeights(const TinField &tin, const std::vector<int> &node
   return w;
 }
 
-// Знаковая plan-кривизна из коэффициентов фита [a,b,c,d,e,f]; масштаб (2/h)/g2^1.5>0 знак не меняет.
+// Signed plan-curvature from fit coefficients [a,b,c,d,e,f]; scale (2/h)/g2^1.5>0 doesn't change sign.
 double planCurvFromQuad(const std::array<double, 6> &c)
 {
   const double b = c[1];
   const double cy = c[2];
   const double g2 = b * b + cy * cy;
-  if (g2 <= 0.0) // нет градиента -> склон/плоско, кривизны не заявляем
+  if (g2 <= 0.0) // no gradient → slope/flat, curvature not asserted
   {
     return 0.0;
   }
   return (c[3] * cy * cy - c[4] * b * cy + c[5] * b * b) / std::pow(g2, 1.5);
 }
 
-// Знаковая plan-кривизна грани на ОДНОМ масштабе: фит по k-ring соседству с гауссовыми весами
-// масштаба h. nullopt, когда фит вырожден (мало узлов / коллинеарность) — масштаб не голосует.
-// Контекст (tin/dcel/af/face/q) приходит через захват caller'а (один кадр геометрии на точку).
+// Signed plan-curvature of face at ONE scale: fit over k-ring neighborhood with Gaussian weights
+// of scale h. nullopt when fit is degenerate (few nodes / collinearity) — scale does not vote.
+// Context (tin/dcel/af/face/q) comes via caller capture (one geometry frame per point).
 using ScaleCurv = std::function<std::optional<double>(int k, double h)>;
 
 ScaleCurv makeScaleCurv(const TinField &tin, const Dcel &dcel, const AnisoField &af, int face, Point q)
@@ -76,19 +76,19 @@ double planCurvatureAt(const TinField &tin, const Dcel &dcel, const AnisoField &
 
 double bankMembershipAt(const TinField &tin, const Dcel &dcel, const AnisoField &af, int face, Point q)
 {
-  // Характерный масштаб выпуклости банки: kc безразмерна (фит в координатах s=(p−q)/h), у банки
-  // |kc|~1, у плеча канала/склона ~0.1. Голос масштаба — нечёткая принадлежность к выпуклости
-  // clamp(kc/kKappa0, 0, 1), а НЕ булев знак: слабая «выпуклость» шума знака не считается банкой
-  // (Fisher-Wood-Cheng 2004 — величина признака, не только знак). Калибровано по аналитике (тест).
+  // Characteristic scale of bank convexity: kc is dimensionless (fit in s=(p−q)/h coordinates),
+  // bank has |kc|~1, channel shoulder/slope ~0.1. Scale vote is fuzzy membership to convexity
+  // clamp(kc/kKappa0, 0, 1), NOT boolean sign: weak "convexity" of noise sign is not a bank
+  // (Fisher-Wood-Cheng 2004 — feature magnitude, not just sign). Calibrated by analytics (test).
   constexpr double kKappa0 = 0.7;
-  constexpr int kMaxScale = 3; // масштабы k-ring 1..3 (Fisher-Wood-Cheng: устойчивость по диапазону)
+  constexpr int kMaxScale = 3; // k-ring scales 1..3 (Fisher-Wood-Cheng: robustness over range)
   const ScaleCurv curv = makeScaleCurv(tin, dcel, af, face, q);
   const double h0 = faceMeanEdge(tin, face);
-  double sum = 0.0; // Σ нечётких голосов выпуклости по масштабам
-  int scales = 0;   // масштабы с валидным фитом
+  double sum = 0.0; // Σ fuzzy convexity votes across scales
+  int scales = 0;   // scales with valid fit
   for (int k = 1; k <= kMaxScale; ++k)
   {
-    // больший радиус -> большее сглаживание: масштаб весов растёт пропорционально радиусу окна
+    // larger radius → more smoothing: weight scale grows proportionally to window radius
     const std::optional<double> kc = curv(k, h0 * k);
     if (!kc)
     {

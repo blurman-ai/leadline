@@ -1,57 +1,57 @@
-# 034 — Проходимость в точках: synthetic_depth − draft − UKC с переносом confidence
+# 034 — Passability at points: synthetic_depth − draft − UKC with confidence transfer
 
-- Стадия: 5
-- Модуль: ROUTING
-- Сложность: medium
-- Зависит от: 031
-- Блокирует: 035
+- Stage: 5
+- Module: ROUTING
+- Complexity: medium
+- Depends on: 031
+- Blocks: 035
 
-## Цель
-Дать первый слой routing: для произвольной точки (или вершины/грани TIN) вычислить запас под килем `clearance = synthetic_depth − draft − UKC_margin` и вынести go/no-go решение, **с обязательным переносом per-cell confidence из Стадии 4**: точка с низкой достоверностью не классифицируется молча как «безопасная», а помечается отдельным статусом и показывается на гейте. Это advisory-оценка для симуляции/аппрайзала, не навигационная глубина.
+## Goal
+Give first routing layer: for arbitrary point (or TIN vertex/face) compute under-keel clearance `clearance = synthetic_depth − draft − UKC_margin` and render go/no-go decision, **with mandatory per-cell confidence transfer from Stage 4**: point with low reliability not classified silently as "safe" but marked with separate status and shown on gate. This is advisory assessment for simulation/appraisal, not navigational depth.
 
-## Что сделать
-- Новый модуль `src/routing/passability.{h,cpp}` — единственная ответственность: точечная проходимость поверх готовой TIN-поверхности и поля confidence. Не считает геометрию заново и не строит сток (это другие задачи Стадии 5).
-- Структура входа-параметров (data carrier, поля без подчёркивания):
+## What to do
+- New module `src/routing/passability.{h,cpp}` — sole responsibility: point passability over ready TIN-surface and confidence field. Doesn't recompute geometry and doesn't build flow (other Stage-5 tasks).
+- Input-parameters structure (data carrier, fields without underscore):
   ```
   struct PassabilityParams {
-    double draft;          // осадка, м (> 0)
-    double ukcMargin;      // запас под килем, м (>= 0)
-    double lowConfCutoff;  // порог confidence для статуса Caution (0..1]
+    double draft;          // draft, m (> 0)
+    double ukcMargin;      // under-keel clearance margin, m (>= 0)
+    double lowConfCutoff;  // confidence threshold for Caution status (0..1]
   };
   ```
-- Перечисление статуса (явный базовый тип):
+- Status enumeration (explicit base type):
   ```
   enum class Passability : std::uint8_t { Go, NoGo, Caution };
   ```
   - `clearance < 0` → `NoGo`;
-  - `clearance >= 0`, но `confidence < lowConfCutoff` → `Caution` (низкая достоверность НЕ переписывается в Go);
-  - `clearance >= 0` и `confidence >= lowConfCutoff` → `Go`.
-- Свободная функция оценки в точке: `[[nodiscard]] PassabilityResult classify(double syntheticDepth, double confidence, const PassabilityParams&) noexcept;` где `PassabilityResult { double clearance; double confidence; Passability status; }`. Знак глубины — по проектной конвенции (глубже = больше), зафиксировать ссылкой на `DECISIONS.md`, не вводить новую.
-- Точечный доступ к `synthetic_depth` и `confidence` берётся из уже построенной TIN-интерполяции (per-face барицентрика, раздел 9 досье) и поля confidence (раздел 8) — через интерфейс соответствующих модулей, без пересчёта. Новые вершины не вставляются: классификация — чтение поверхности в заданной точке внутри грани / на ограниченном ребре.
-- Параметры `draft`/`ukcMargin`/`lowConfCutoff` пробросить во вход через `routing`-секцию (валидация: `draft>0`, `ukcMargin>=0`, `0<lowConfCutoff<=1`); по умолчанию — задокументированные константы (`constexpr`, не магические числа), а не зашитые в логику.
-- Loud caveat: модуль и его публичные заголовки/любой экспорт несут явную пометку «advisory reconstruction, NOT authoritative navigational depth» (в doc-комментарии типа и в экспортируемых метаданных результата для рендера). Любой текст рядом с go/no-go обязан это повторять.
-- Экспорт per-point/per-vertex результата (clearance, status, confidence) в детерминированный файл для Python-плоттера (`tools/`); Python только рисует (Go/Caution/NoGo + штриховка по confidence), геометрию не считает.
-- Размер: одна ответственность ≤1 модуль. Если проброс параметров в CLI/ingest раздувает диф — выделить под-задачу на CLI-флаги отдельно.
+  - `clearance >= 0`, but `confidence < lowConfCutoff` → `Caution` (low reliability NOT rewritten to Go);
+  - `clearance >= 0` and `confidence >= lowConfCutoff` → `Go`.
+- Free function for point evaluation: `[[nodiscard]] PassabilityResult classify(double syntheticDepth, double confidence, const PassabilityParams&) noexcept;` where `PassabilityResult { double clearance; double confidence; Passability status; }`. Depth sign — by project convention (deeper = larger), fix with reference to `DECISIONS.md`, don't introduce new.
+- Point access to `synthetic_depth` and `confidence` taken from already-built TIN-interpolation (per-face barycentric, section 9 of docs) and confidence field (section 8) — via interface of respective modules, no recalculation. No new vertices inserted: classification — reading surface at given point inside face / on constrained edge.
+- Pass parameters `draft`/`ukcMargin`/`lowConfCutoff` via `routing`-section input (validation: `draft>0`, `ukcMargin>=0`, `0<lowConfCutoff<=1`); defaults — documented constants (`constexpr`, not magic numbers), not hardcoded in logic.
+- Loud caveat: module and its public headers/any export carry explicit mark "advisory reconstruction, NOT authoritative navigational depth" (in doc-comment of type and in exported result metadata for rendering). Any text near go/no-go must repeat this.
+- Export per-point/per-vertex result (clearance, status, confidence) to deterministic file for Python-plotter (`tools/`); Python only draws (Go/Caution/NoGo + hatching by confidence), doesn't compute geometry.
+- Size: one responsibility ≤1 module. If parameter passing to CLI/ingest bloats diff — separate sub-task for CLI-flags.
 
 ## Acceptance (DoD)
-- **Гейт-вклад (видно):** на гейт-картинке Стадии 5 (узкий фарватер DEPARE 10–20) точки/ячейки раскрашены тремя статусами — Go / NoGo / Caution — поверх синтетической глубины; зоны низкой confidence визуально выделены (штриховка/прозрачность), НЕ слиты с зелёным Go; на фигуре присутствует видимый advisory-caveat.
-- **Инвариант-тест (`tests/passability_test.cpp`, `LL_TEST`):**
-  - монотонность: при фиксированной точке увеличение `draft`+`ukcMargin` никогда не меняет статус с NoGo на Go (только Go→Caution/NoGo);
-  - **confidence-перенос (ключевой):** точка с `clearance>=0`, но `confidence < lowConfCutoff` даёт `Caution`, НЕ `Go` (явный кейс «мелкая достоверность не считается безопасной молча»);
-  - граница: `clearance == 0` — Go (или Caution по confidence), `clearance` чуть < 0 — NoGo (проверить 2–3 числовых кейса вручную: вход → ожидаемый статус);
-  - детерминизм: один TIN + те же параметры → байт-идентичный экспорт.
-- Правило проекта: стадия не существует без гейт-картинки И инвариант-теста — закрываем оба.
+- **Gate-contribution (visible):** on Stage-5 gate-picture (narrow fairway DEPARE 10–20) points/cells colored in three statuses — Go / NoGo / Caution — over synthetic depth; low-confidence zones visually distinct (hatching/transparency), NOT mixed with green Go; advisory-caveat visible in figure.
+- **Invariant-test (`tests/passability_test.cpp`, `LL_TEST`):**
+  - monotonicity: at fixed point, increasing `draft`+`ukcMargin` never changes status from NoGo to Go (only Go→Caution/NoGo);
+  - **confidence-transfer (key):** point with `clearance>=0`, but `confidence < lowConfCutoff` gives `Caution`, NOT `Go` (clear case "low reliability not silently claimed safe");
+  - boundary: `clearance == 0` — Go (or Caution by confidence), `clearance` slightly < 0 — NoGo (check 2–3 numeric cases by hand: input → expected status);
+  - determinism: one TIN + same parameters → byte-identical export.
+- Project rule: stage doesn't exist without gate-picture AND invariant-test — closing both.
 
-## Публичные источники
-- Перенос confidence в решение опирается на уже процитированное поле неопределённости: `Etherington 2020` (DOI:10.7717/peerj-cs.282), `Amante & Eakins 2016` (DOI:10.2112/SI76-011), `Calder & Mayer 2003` (CUBE, DOI:10.1029/2002GC000486) — domain-язык per-cell uncertainty; см. `docs/GEOMORPHOLOGY_METHODS.md` §8.
-- Точечное чтение поверхности — линейная барицентрика по грани TIN, см. `docs/GEOMORPHOLOGY_METHODS.md` §9 (`Farin 2002`; `Möbius` фундаментально).
-- AIS-контекст Стадии 5 (для последующих задач, не для этой формулы) — `docs/GEOMORPHOLOGY_METHODS.md` §11.2.
-- **needs-citation (стоп-точка):** сама формула UKC/проходимости `depth − draft − UKC_margin` и выбор величины UKC в досье публичным источником с DOI/URL НЕ покрыта. Перед фиксацией параметров по умолчанию и формулировки caveat — взять публичный нормативный источник (например, PIANC / IMO / IHO по under-keel clearance) и внести его в досье §11/§12; до этого UKC-величина и формула трактуются как инженерная advisory-конструкция, не как нормативный стандарт. Не выдумывать численные нормативы.
+## Public sources
+- Confidence transfer to decision relies on already-cited uncertainty field: `Etherington 2020` (DOI:10.7717/peerj-cs.282), `Amante & Eakins 2016` (DOI:10.2112/SI76-011), `Calder & Mayer 2003` (CUBE, DOI:10.1029/2002GC000486) — domain language for per-cell uncertainty; see `docs/GEOMORPHOLOGY_METHODS.md` §8.
+- Point surface reading — linear barycentric over TIN face, see `docs/GEOMORPHOLOGY_METHODS.md` §9 (`Farin 2002`; `Möbius` fundamental).
+- AIS context of Stage 5 (for subsequent tasks, not this formula) — `docs/GEOMORPHOLOGY_METHODS.md` §11.2.
+- **needs-citation (stop-point):** the formula itself for UKC/passability `depth − draft − UKC_margin` and choice of UKC magnitude in docs NOT covered by public source with DOI/URL. Before fixing default parameters and caveat wording — take public normative source (e.g., PIANC / IMO / IHO on under-keel clearance) and enter in docs §11/§12; until then UKC magnitude and formula treated as engineering advisory-construct, not normative standard. Don't invent numeric norms.
 
-## Заметки clean-room
-- Метод публичный/тривиальный по сути (вычитание + порог), но нормативная часть (UKC) помечена needs-citation — это и есть стоп-точка против тихого импорта непубличной нормы. Конкретную схему UKC без публичного источника не брать — STOP.
-- TIN-only соблюдён: никакого растра; `synthetic_depth` и `confidence` читаются из существующей TIN-поверхности (per-face), без ресемплинга чарта.
-- Новые вершины НЕ создаются: классификация — чтение значения в точке строго внутри грани / на ограниченном ребре. Построение новых точек выхода/пересечений (BRIEF §8) сюда не входит.
-- Предикаты: локализация точки в грани (сторона ребра / попадание) использует точный `orient2d`; сами глубина/clearance/confidence — float ПОСЛЕ фиксации топологии, не в предикатах.
-- Детерминизм: фикс. порядок DCEL/точек, `constexpr`-дефолты, без wall-clock и hash-order — байт-идентичный экспорт.
-- Advisory-framing встроен громко: каждый go/no-go выход несёт пометку «не навигационная глубина».
+## Clean-room notes
+- Method public/trivial in essence (subtraction + threshold), but normative part (UKC) marked needs-citation — this is stop-point against silent import of non-public norm. Don't take specific UKC scheme without public source — STOP.
+- TIN-only held: no raster; `synthetic_depth` and `confidence` read from existing TIN-surface (per-face), no chart resampling.
+- No new vertices created: classification — reading value at point strictly inside face / on constrained edge. Building new exit/intersection points (BRIEF §8) not included.
+- Predicates: point-in-face localization (edge side / containment) uses exact `orient2d`; depth/clearance/confidence themselves — float AFTER topology fixation, not in predicates.
+- Determinism: fixed DCEL/point order, `constexpr`-defaults, no wall-clock and hash-order — byte-identical export.
+- Advisory-framing built loudly: every go/no-go output carries mark "not navigational depth".

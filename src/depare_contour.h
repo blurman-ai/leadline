@@ -8,11 +8,11 @@
 namespace leadline
 {
 
-// Восстановить изобаты из депт-арей (DEPARE), когда явных DEPCNT в чарте нет/мало.
-// Ребро, ОБЩЕЕ ровно для двух арей с диапазонами [a,b] и [b,c], — изобата уровня
+// Reconstruct isobaths from depth areas (DEPARE) when explicit DEPCNT is absent/sparse.
+// Edge SHARED by exactly two areas with ranges [a,b] and [b,c] — isobath at level
 // b = min(DRVAL2) = max(DRVAL1) (IHO S-57 UOC ed.4.1.0 §5.4.3; S-58 ed.6.1.0 Check 1771).
-// Односторонние рёбра (берег/рамка) и рёбра с нестыкующимися диапазонами (S-58 Check 44)
-// изобат НЕ дают. Сопоставление рёбер — точное целочисленное (концы на сетке), без допусков.
+// One-sided edges (shore/frame) and edges with non-matching ranges (S-58 Check 44)
+// produce NO isobaths. Edge matching is exact integer (endpoints on grid), no tolerance.
 std::vector<Contour> contoursFromDepare(const std::vector<DeparePolygon> &depare);
 
 } // namespace leadline

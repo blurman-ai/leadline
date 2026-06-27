@@ -10,9 +10,9 @@
 namespace leadline
 {
 
-// Вершина display-меша (мировые координаты). z_naive и z_geomorph СОВПАДАЮТ в исходных узлах
-// (CONSISTENCY) и расходятся в интерьере граней — поэтому меш рефайнут, иначе тумблер «мёртвый».
-// zThal — ОТДЕЛЬНЫЙ слой «тальвег»: наив + прогиб к deep-якорю (наив неприкосновенен, фича = свой слой).
+// Display mesh vertex (world coordinates). z_naive and z_geomorph COINCIDE at original nodes
+// (CONSISTENCY) and diverge in face interiors — so mesh is refined, else toggle "dead".
+// zThal — SEPARATE "thalweg" layer: naive + deflection to deep-anchor (naive untouched, feature = own layer).
 struct ViewerVertex
 {
   double x;
@@ -23,7 +23,7 @@ struct ViewerVertex
   double conf;
 };
 
-// Ребро базовой CDT для скелет-оверлея: индексы в tinNodes, type 0=normal/1=constrained/2=wall.
+// Base CDT edge for skeleton overlay: indices in tinNodes, type 0=normal/1=constrained/2=wall.
 struct ViewerEdge
 {
   int a;
@@ -31,7 +31,7 @@ struct ViewerEdge
   int type;
 };
 
-// Отрезок изобаты-источника (мировые координаты) с уровнем — для слоя sparse.
+// Source isobath segment (world coordinates) with level — for sparse layer.
 struct ViewerSeg
 {
   double ax;
@@ -46,48 +46,48 @@ struct ViewerSounding
   double x;
   double y;
   double depth;
-  bool support = false; // true = neatline-опора триангуляции (отдельный слой), не картографическая отметка (095)
+  bool support = false; // true = neatline support of triangulation (separate layer), not cartographic mark (095)
 };
 
 using ViewerPt = std::array<double, 2>;
 
-// Display-ready данные вьювера (passive data carrier, всё в мировых координатах). Только
-// визуализация: сериализуется в VTK (050) и JSON (051), геометрию не реконструирует.
+// Display-ready viewer data (passive data carrier, all in world coordinates). Rendering only:
+// serialized to VTK (050) and JSON (051), does not reconstruct geometry.
 struct ViewerData
 {
-  std::vector<ViewerVertex> surface;    // вершины рефайнутого меша
-  std::vector<std::array<int, 3>> tris; // треугольники (индексы в surface)
-  std::vector<double> triSlopeDeg;  // наклон базовой грани (град), параллельно tris
-  std::vector<double> triAspectDeg; // compass-экспозиция базовой грани [0,360); -1=flat
-  std::vector<ViewerPt> tinNodes;   // узлы базовой CDT (мир)
-  std::vector<double> tinNodeZ;     // глубина узла CDT (= z_naive == z_geomorph там)
-  std::vector<ViewerEdge> edges;    // рёбра базовой CDT с типом
-  std::vector<ViewerSeg> contours;  // изобаты-источники
-  std::vector<ViewerSounding> soundings;    // соундинги-источники
-  std::vector<std::vector<ViewerPt>> walls; // стены как полилинии
-  GridSpec truthSpec;                       // даунсемпленная сетка truth
-  std::vector<double> truthZ;               // row-major (j внешний, i внутренний)
+  std::vector<ViewerVertex> surface;        // refined mesh vertices
+  std::vector<std::array<int, 3>> tris;     // triangles (indices into surface)
+  std::vector<double> triSlopeDeg;          // slope of base face (degrees), parallel to tris
+  std::vector<double> triAspectDeg;         // compass aspect of base face [0,360); -1=flat
+  std::vector<ViewerPt> tinNodes;           // base CDT nodes (world)
+  std::vector<double> tinNodeZ;             // CDT node depth (= z_naive == z_geomorph there)
+  std::vector<ViewerEdge> edges;            // base CDT edges with type
+  std::vector<ViewerSeg> contours;          // source isobaths
+  std::vector<ViewerSounding> soundings;    // source soundings
+  std::vector<std::vector<ViewerPt>> walls; // walls as polylines
+  GridSpec truthSpec;                       // downsampled truth grid
+  std::vector<double> truthZ;               // row-major (j outer, i inner)
   std::array<double, 6> bbox;               // xmin,xmax,ymin,ymax,zmin,zmax
 };
 
-// Опции сборки display-данных (редкие — в struct, не в позиционные аргументы):
+// Display data build options (rare — in struct, not positional args):
 struct ViewerOptions
 {
-  int refine = 4;                          // k×k разбиение каждой грани (k>=1)
-  int truthStride = 2;                     // прореживание truth-сетки (>=1)
-  std::string surfaceName = "поверхность"; // подпись слоя поверхности
-  bool fullScene = true; // (устар.) не влияет на содержимое — база всегда наив+контуры+дем
+  int refine = 4;                      // k×k subdivision of each face (k>=1)
+  int truthStride = 2;                 // thinning of truth grid (>=1)
+  std::string surfaceName = "surface"; // label for surface layer
+  bool fullScene = true;               // (deprecated) does not affect content — base always naive+contours+dem
 };
 
-// Собрать display-данные из Stage4Mesh. Детерминировано. probe (085): пайплайн рисует ЧЕРЕЗ probe ВСЮ сцену
-// (поверхность + карта + отладка геоморфа) — дефолт NullProbe -> вывод байт-идентичен. ViewerData всё ещё
-// возвращается (для vtk/golden).
-// БАЗА: исходный дем (сетка) + контуры + наив (на исходной сетке). Без апскейла. Детерминировано.
+// Collect display data from Stage4Mesh. Deterministic. probe (085): pipeline draws THROUGH probe the ENTIRE scene
+// (surface + chart + geomorph debug) — default NullProbe -> output byte-identical. ViewerData still
+// returned (for vtk/golden).
+// BASE: source DEM (grid) + contours + naive (on original grid). Without upscale. Deterministic.
 [[nodiscard]] ViewerData buildViewerData(const Stage4Mesh &mesh, const TruthField &truth,
                                          const ViewerOptions &opts = {}, Probe &probe = nullProbe());
 
-// ФАЗА АПСКЕЙЛА (опциональна): геоморф/тальвег поверхности (на сгущённой сетке) + соундинги/стены/рёбра +
-// ориентиры. Не вызвал — её нет, база работает сама. Эмитит в probe (SceneProbe); NullProbe -> no-op.
+// UPSCALE PHASE (optional): geomorph/thalweg surfaces (on dense grid) + soundings/walls/edges +
+// landmarks. Didn't call it — doesn't exist, base works alone. Emits to probe (SceneProbe); NullProbe -> no-op.
 void emitUpscaleScene(const Stage4Mesh &mesh, const TruthField &truth, Probe &probe);
 
 } // namespace leadline

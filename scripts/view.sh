@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Интерактивный three.js-вьювер «смотреть сразу»: собрать -> экспортировать данные ->
-# поднять локальный http-сервер (ES-модули блокируются с file://) -> открыть браузер.
-# Чистая визуализация: вьювер только читает уже посчитанное (см. backlog задача 051).
+# Interactive three.js viewer "view immediately": build -> export data ->
+# start local http-server (ES-modules blocked from file://) -> open browser.
+# Pure visualization: viewer only reads already computed (see backlog task 051).
 #
-# Использование: scripts/view.sh   (из корня репо).  PORT=8888 scripts/view.sh — другой порт.
+# Usage: scripts/view.sh   (from repo root).  PORT=8888 scripts/view.sh — different port.
 set -uo pipefail
 
 cd "$(dirname "$0")/.."
@@ -18,7 +18,7 @@ cmake --build "$BUILD" || exit 1
 
 "$BUILD/leadline" viewer-export tools/viewer || exit 1
 
-# Уже поднятый сервер на этом порту переиспользуем.
+# Reuse an already running server on this port.
 if ! curl -s "http://localhost:$PORT/viewer.html" -o /dev/null 2>/dev/null; then
   ( cd tools/viewer && exec python3 serve.py "$PORT" >/tmp/leadline_viewer.log 2>&1 ) &
   echo $! > /tmp/leadline_viewer.pid
@@ -26,5 +26,5 @@ if ! curl -s "http://localhost:$PORT/viewer.html" -o /dev/null 2>/dev/null; then
 fi
 
 URL="http://localhost:$PORT/viewer.html"
-echo "leadline viewer -> $URL   (сервер: kill \$(cat /tmp/leadline_viewer.pid))"
-xdg-open "$URL" >/dev/null 2>&1 || echo "открой вручную: $URL"
+echo "leadline viewer -> $URL   (server: kill \$(cat /tmp/leadline_viewer.pid))"
+xdg-open "$URL" >/dev/null 2>&1 || echo "open manually: $URL"

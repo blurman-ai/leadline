@@ -8,15 +8,15 @@
 namespace leadline
 {
 
-// Записать `window.<varName> = {...};` (валидный JSON внутри JS-обёртки) для viewer.html. JS-обёртка,
-// а не .json: браузер блокирует fetch с file://, а <script> грузится напрямую. varName позволяет
-// положить несколько датасетов в один файл (baseline + DDT для тумблера); append=true дописывает в
-// конец (не перетирает). Чистая сериализация ViewerData. Детерминирована.
+// Write `window.<varName> = {...};` (valid JSON inside JS wrapper) for viewer.html. JS wrapper,
+// not .json: browser blocks fetch from file://, but <script> loads directly. varName allows
+// putting multiple datasets in one file (baseline + DDT for toggle); append=true appends at end
+// (doesn't overwrite). Pure ViewerData serialization. Deterministic.
 void writeViewerJs(const ViewerData &data, const std::string &path, const char *varName = "LEADLINE_VIEWER_DATA",
                    bool append = false);
 
-// Golden-изобаты на display-меше через продакшн face-marching (contourLevel) — эталон паритета
-// для JS-сечения. Для каждого уровня — отрезки обеих поверхностей (naive/geomorph) в мире.
+// Golden isobaths on display mesh via production face-marching (contourLevel) — parity reference
+// for JS slicing. For each level — segments of both surfaces (naive/geomorph) in world.
 void writeSectionGolden(const Stage4Mesh &mesh, const ViewerData &data, const std::vector<double> &levels,
                         const std::string &path);
 

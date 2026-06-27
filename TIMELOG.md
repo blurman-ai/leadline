@@ -1,264 +1,262 @@
 # TIMELOG
 
-Append-only лог времени и итераций на стадию/задачу — тело будущей статьи (BRIEF §0, §9).
-Пиши честно: и гладкие места, и тупики. Простым языком (что делали, зачем, что вышло).
+Append-only log of time and iterations per stage/task — body of the future article (BRIEF §0, §9).
+Write honestly: both smooth spots and dead ends. Plain language (what we did, why, what came out).
 
-Формат записи:
+Format of record:
 
 ```
-## YYYY-MM-DD — <задача/стадия>
-- Время: ~Nч
-- Итераций: N
-- Что сделано: ...
-- Где застряли / что неожиданно: ...
-- Главный вывод простыми словами: ...
+## YYYY-MM-DD — <task/stage>
+- Time: ~Nh
+- Iterations: N
+- What was done: ...
+- Where we got stuck / what was unexpected: ...
+- Main takeaway in plain words: ...
 ```
 
 ---
 
-## 2026-06-19 — Каркас проекта (до кода)
-- Время: —
-- Итераций: —
-- Что сделано: BRIEF.md + CLAUDE.md (стиль/архитектура/процесс из archcheck), каркас
-  каталогов, бэклог из 13 задач (M1 аналитика + M2 реальные данные), ROADMAP/STATUS, скилы
-  (`/backlog-review`, `/status-review`, `/commit`), приватный репо `blurman-ai/leadline`.
-- Где застряли: уточняли источник данных — закрыли `docs/DATA_SOURCES.md` (EMODnet WCS,
-  GEBCO, NOAA ENC S-57, AIS; все порталы доступны из build-env) и политику фикстур
-  (`tests/fixtures/` коммитим, `data/` нет).
-- Главный вывод простыми словами: до первой картинки данные качать не нужно — первый рельеф
-  считаем формулой; реальные публичные данные подключаем сразу следующим шагом.
+## 2026-06-19 — Project framework (before code)
+- Time: —
+- Iterations: —
+- What was done: BRIEF.md + CLAUDE.md (style/architecture/process from archcheck), directory
+  framework, backlog of 13 tasks (M1 analytics + M2 real data), ROADMAP/STATUS, skills
+  (`/backlog-review`, `/status-review`, `/commit`), private repo `blurman-ai/leadline`.
+- Where we got stuck: clarified data source — closed `docs/DATA_SOURCES.md` (EMODnet WCS,
+  GEBCO, NOAA ENC S-57, AIS; all portals available from build-env) and fixture policy
+  (`tests/fixtures/` commit, `data/` no).
+- Main takeaway in plain words: no need to download data before the first picture — compute the first
+  seabed by formula; plug in real public data right away the next step.
 
-## 2026-06-19 — Стадия 0 (фундамент) — готова
-- Время: <!-- TODO: проставить автору -->
-- Итераций: 1 проход (без откатов)
-- Что сделано: 001 docs-скелеты; 002 CMake+Ninja+свой тест-харнес; 003 целочисленная сетка
-  (`kGridMax=2^29`) + Quantizer; 004 точные предикаты orient2d/inCircle в `__int128` с
-  тестами на exactness; 014 линтеры/чекеры/CI по образцу archcheck.
-- Где застряли / что неожиданно: тулчейн оказался Astra g++ 8.3 (только `-std=c++2a`,
-  частичный C++20) — держим код в этом подмножестве. `ctest --test-dir` требует CMake ≥3.20,
-  а на боксе 3.18 — запускаем из каталога сборки. Взяли свой тест-харнес вместо Catch2
-  (офлайн, нулевая зависимость). Границу сетки опустили до 2^29 ради запаса в incircle-детерминанте.
-- Главный вывод простыми словами: математически точная геометрия (без «плавающей» арифметики)
-  заработала и доказана тестом, где обычные дробные числа ошибаются в знаке — это и есть
-  технический фундамент, на котором стоит весь проект.
-- Дальше: M1 — задача 005 (аналитическое дно) и далее до первой картинки.
+## 2026-06-19 — Stage 0 (foundation) — ready
+- Time: <!-- TODO: fill in for author -->
+- Iterations: 1 pass (no rollbacks)
+- What was done: 001 doc skeletons; 002 CMake+Ninja+custom test harness; 003 integer grid
+  (`kGridMax=2^29`) + Quantizer; 004 exact predicates orient2d/inCircle in `__int128` with
+  exactness tests; 014 linters/checkers/CI modeled on archcheck.
+- Where we got stuck / what was unexpected: toolchain turned out to be Astra g++ 8.3 (only `-std=c++2a`,
+  partial C++20) — keep code in that subset. `ctest --test-dir` needs CMake ≥3.20,
+  but the box has 3.18 — run from the build directory. Used our own test harness instead of Catch2
+  (offline, zero dependency). Lowered grid bound to 2^29 for slack in the incircle determinant.
+- Main takeaway in plain words: mathematically exact geometry (no "floating-point" arithmetic)
+  is working and proven by tests where regular fractions get the sign wrong — this is the
+  technical foundation the whole project stands on.
+- Next: M1 — task 005 (analytical seabed) and on to the first picture.
 
-## 2026-06-19 — M1: гейт Стадии 1 (аналитика) — ДОСТИГНУТ
-- Время: <!-- TODO: проставить автору -->
-- Итераций: 1 проход по задачам 005–010 (мелкие правки под линтеры: GridSpec вместо 6
-  параметров, обход ложного null-deref cppcheck, вынос dispatch-хелперов под NLOC≤30).
-- Что сделано: аналитическое дно (005); marching-squares контуры (006); редкие соундинги
-  (007); DEPARE 10–20 + стена + сериализация чарта с round-trip (008); рендер-инструмент и
-  команда `stage1` (009); гейт-картинка + инварианты (010). Каждая задача — отдельный
-  зелёный коммит, запушено, CI зелёный.
-- Где застряли / неожиданно: пороги lizard (≤5 параметров, NLOC≤30) и ложное срабатывание
-  старого cppcheck заставили подчистить структуру — это улучшило код, а не помешало.
-- Главный вывод простыми словами: за один проход агент построил весь путь от формулы дна до
-  первой картинки — видно канал, банку, склон и стену под нарочно бедным чартом. Это и есть
-  «до/правда», на котором дальше будем показывать восстановление морфологии.
-- Дальше: M2 — те же модули на реальных публичных данных (EMODnet + NOAA ENC).
+## 2026-06-19 — M1: Stage 1 gate (analytics) — REACHED
+- Time: <!-- TODO: fill in for author -->
+- Iterations: 1 pass through tasks 005–010 (small fixes for linters: GridSpec instead of 6
+  parameters, work around false null-deref cppcheck, extract dispatch helpers to NLOC≤30).
+- What was done: analytical seabed (005); marching-squares contours (006); sparse soundings
+  (007); DEPARE 10–20 + wall + chart serialization with round-trip (008); render tool and
+  `stage1` command (009); gate image + invariants (010). Each task — separate green commit, pushed, CI green.
+- Where we got stuck / what was unexpected: lizard thresholds (≤5 parameters, NLOC≤30) and false cppcheck
+  positive forced us to clean up the structure — it improved the code instead of hindering it.
+- Main takeaway in plain words: in one pass the agent built the full path from seabed formula to
+  the first picture — you see channel, bank, slope, and wall under a deliberately sparse chart. This is the
+  "before/truth" on which we'll then show morphology recovery.
+- Next: M2 — same modules on real public data (EMODnet + NOAA ENC).
 
-## 2026-06-19 — M2: реальные публичные данные — ДОСТИГНУТ
-- Время: <!-- TODO: проставить автору -->
-- Итераций: задачи 011–013; ingest-зависимости поставлены через pip-wheel (rasterio/pyogrio/
-  shapely) — системный GDAL не понадобился. Один промах: при выборочном `git add` (011) забыл
-  тест-файл → HEAD не компилировался два коммита, починено отдельным fix-коммитом.
-- Что сделано: реальный EMODnet-тайл (Норвежский трог, 83–305 м) прошёл ТОТ ЖЕ пайплайн, что и
-  синтетика (011, гейт 013); реальные объекты NOAA ENC S-57 (New York Harbor: контуры,
-  соундинги, DEPARE, причалы) прочитаны и отрисованы (012). Фикстуры реальных данных + C++
-  round-trip тесты закоммичены.
-- Где застряли / неожиданно: bbox-фильтр S-57 не режет MultiPoint-соундинги → фикстуру пришлось
-  капать вручную; адаптивный vert_exag нужен, чтобы подсветить пологий рельеф трога.
-- Главный вывод простыми словами: тот же код, что рисовал синтетическое дно, без изменений
-  заработал на настоящей морской батиметрии Европы и на реальной карте гавани Нью-Йорка —
-  «source-agnostic» оказалось не на словах. Это закрывает Стадию 1 целиком.
-- Дальше: Стадия 2 — построение триангуляции (CDT) на точных предикатах.
+## 2026-06-19 — M2: real public data — REACHED
+- Time: <!-- TODO: fill in for author -->
+- Iterations: tasks 011–013; ingest dependencies installed via pip-wheel (rasterio/pyogrio/
+  shapely) — system GDAL not needed. One mishap: selective `git add` (011) forgot test file →
+  HEAD didn't compile for two commits, fixed with separate fix commit.
+- What was done: real EMODnet tile (Norwegian Trough, 83–305 m) passed through THE SAME pipeline as
+  synthetic (011, gate 013); real NOAA ENC S-57 objects (New York Harbor: contours,
+  soundings, DEPARE, quays) read and rendered (012). Real data fixtures + C++
+  round-trip tests committed.
+- Where we got stuck / what was unexpected: S-57 bbox filter doesn't cut MultiPoint soundings →
+  had to dig out the fixture by hand; adaptive vert_exag needed to highlight gentle trough relief.
+- Main takeaway in plain words: the same code that drew synthetic seabed worked as-is
+  on real European marine bathymetry and on the real New York Harbor chart —
+  "source-agnostic" turned out to be real, not just words. This closes Stage 1 entirely.
+- Next: Stage 2 — build triangulation (CDT) on exact predicates.
 
-## 2026-06-20 — Стадия 2: CDT + стены + DCEL — реализована (гейт ждёт автора)
-- Время: <!-- TODO: проставить автору -->
-- Итераций: задачи 015–019, ~12 зелёных коммитов. Перед кодом — clean-room запись в DECISIONS
-  (метод Anglada). Несколько правок под lizard (вынос helper-ов: classifyIncident/walkStrip/
-  rebuildCavity; ConstraintSegment вместо 6 параметров) и снятие лишних size_t-кастов (слоп).
-- Что сделано: базовую Делоне (Bowyer–Watson) расширили до **constrained Delaunay** (015):
-  ограничение между существующими вершинами вставляется проходом по полосе пересечённых
-  треугольников + ре-триангуляцией двух псевдополигонов по критерию Делоне (Anglada, без
-  глобального flip-прохода). Коллинеарная вершина дробит ограничение; пересекающиеся
-  ограничения **детектируются и отвергаются** (не снапаются — построенных точек нет, CLAUDE.md §3).
-  Адаптер чарт→вход CDT с дедупом вершин и флагом wall (016). Своя half-edge **DCEL** с разрывом
-  смежности на стенах: `neighborFace` через стену = −1 (017). Команда `cdt`, формат `.tin` v2
-  (глубина+constrained-рёбра), рендер гейта: контуры — синие рёбра сетки, стены — жирные
-  чёрные break-edges (018). Инварианты в CI (019): на реальном ENC — оригиналы точно +
-  constraint-preservation; на чарте со стеной — геометрический «не течёт» (0 рёбер пересекают
-  стену, точные предикаты) + DCEL-барьер. Плюс тест детерминизма.
-- Где застряли / неожиданно: геометрия фикстур коварна — центр квадрата лежит на обеих
-  диагоналях (через-вершинное дробление срабатывало там, где не ждал), пришлось подбирать
-  точки. Первый DCEL-тест провалился: в крошечном квадрике единственное внутреннее ребро —
-  это и есть стена, «обычного проходимого» ребра нет; взял квадрат с центром (4 спицы).
-  Скептик-проход (CLAUDE.md): прежде чем звать гейт пройденным, отдельно посчитал точным
-  целочисленным тестом, что **все** 1349 (аналитика) и 97 (ENC) constrained-рёбер реально
-  присутствуют в сетке и **ноль** рёбер пересекают стену — рендер рисует настоящие рёбра, не «поверх».
-- Главный вывод простыми словами: карта теперь не лежит «поверх» сетки — изобаты и причалы
-  стали её рёбрами, и сквозь стену сетка не сшивается. Это та основа (TIN со встроенной
-  картой), на которой Стадия 3 будет densify-ить изобаты между контурами.
-- Дальше: гейт `gates/stage2_cdt_analytic.png` отсматривает автор. Только после этого — Стадия 3.
+## 2026-06-20 — Stage 2: CDT + walls + DCEL — implemented (gate awaits author)
+- Time: <!-- TODO: fill in for author -->
+- Iterations: tasks 015–019, ~12 green commits. Before code — clean-room entry in DECISIONS
+  (Anglada method). Several fixes for lizard (extract helpers: classifyIncident/walkStrip/
+  rebuildCavity; ConstraintSegment instead of 6 parameters) and remove extra size_t casts (slop).
+- What was done: extended basic Delaunay (Bowyer–Watson) to **constrained Delaunay** (015):
+  constraint between existing vertices inserted by traversing a strip of intersected
+  triangles + re-triangulating two pseudo-polygons by Delaunay criterion (Anglada, no
+  global flip pass). Collinear vertex splits the constraint; intersecting
+  constraints are **detected and rejected** (no snapping — no new points, CLAUDE.md §3).
+  Chart→CDT-input adapter with vertex dedup and wall flag (016). Own half-edge **DCEL** with
+  adjacency break at walls: `neighborFace` across wall = −1 (017). Command `cdt`, `.tin` v2 format
+  (depth+constrained-edges), gate render: contours — blue mesh edges, walls — thick
+  black break-edges (018). Invariants in CI (019): on real ENC — originals exact +
+  constraint-preservation; on chart with wall — geometric "doesn't flow" (0 edges cross
+  wall, exact predicates) + DCEL barrier. Plus determinism test.
+- Where we got stuck / what was unexpected: fixture geometry is treacherous — square center lies on both
+  diagonals (vertex-splitting triggered where unexpected), had to pick points carefully. First DCEL test failed:
+  in tiny square the only interior edge IS the wall, no "normal passable" edge; took a square with center (4 spokes).
+  Skeptic pass (CLAUDE.md): before calling gate passed, separately counted with exact integer test that
+  **all** 1349 (analytics) and 97 (ENC) constrained-edges really exist in mesh and **zero**
+  edges cross the wall — render draws real edges, not "on top of".
+- Main takeaway in plain words: the map no longer lies "on top of" the mesh — isobaths and quays
+  became its edges, and the mesh doesn't stitch across the wall. This is the foundation (TIN with embedded
+  map) that Stage 3 will densify isobaths between contours on.
+- Next: author reviews gate `gates/stage2_cdt_analytic.png`. Only then — Stage 3.
 
-## 2026-06-20 — Стадия 3: наивная интерполяция + контуринг по TIN — реализована (гейт ждёт автора)
-- Время: <!-- TODO: проставить автору -->
-- Итераций: задачи 020–022, ~7 зелёных коммитов. **Дизайн — через мульти-агентный workflow**
-  (3 независимых подхода + судья-синтез); затем скептик-проход по самому плану.
-- Что сделано: P1-линейная поверхность глубины над CDT (`tin_field`), face-marching контуринг
-  по треугольникам (`contour_tin`) с tie-правилом и детерминизмом, честная глубина узлов стены
-  (`resolveWallNodeDepth` — ближайший не-стенный сосед, убирает 0-шип), команда `densify` +
-  формат `.iso`, гейт-триптих (до/после/правда + зум). Инварианты в CI: bracket-консистентность
-  (0 нарушений), детерминизм, originals-exact; «зубы» против шипа — в `wall_depth_test`.
-- Где застряли / неожиданно: (1) **поймал ошибку в собственном плане** — «зубы» bracket-теста
-  через 0-шип не сработали бы: 0-шип даёт грань (0,18,17), её диапазон содержит 12, структурный
-  bracket НЕ нарушен; 0-шип — это дефект достоверности, а не bracket'а. Перенёс «зубы» в
-  wall_depth_test, bracket честно пометил как гарантию-по-построению; полный географический
-  bracket требует полигонизации — отложен. (2) **Скептик поймал баг**: `densify` печатал
-  «wrote …», но файла НЕ было — каталога не существовало, `ofstream` молча провалился. Добавил
-  проверку потока (throw + exit 3). (3) На полном домене террасы мелковаты — усилил гейт вторым
-  рядом с зумом и наложением наив(красный)/правда(серый): угловатость стала очевидна.
-- Главный вывод простыми словами: между редкими контурами теперь нарисованы плотные изобаты —
-  и видно, что «в лоб» (линейно) они выходят угловатыми, террасами, тогда как правда гладкая.
-  Это нарочно слабая база: именно её на Стадии 4 побьёт геоморфология. И честно: стена с одним
-  значением глубины не передаёт двусторонний скачок — это отложено.
-- Дальше: гейт `gates/stage3_naive_isobaths.png` отсматривает автор. Только после — Стадия 4.
+## 2026-06-20 — Stage 3: naive interpolation + TIN contouring — implemented (gate awaits author)
+- Time: <!-- TODO: fill in for author -->
+- Iterations: tasks 020–022, ~7 green commits. **Design — via multi-agent workflow**
+  (3 independent approaches + judge-synthesis); then skeptic pass on the plan itself.
+- What was done: P1-linear depth surface over CDT (`tin_field`), face-marching contouring
+  over triangles (`contour_tin`) with tie-rule and determinism, honest wall-node depth
+  (`resolveWallNodeDepth` — nearest non-wall neighbor, removes 0-spike), command `densify` +
+  `.iso` format, gate triptych (before/after/truth + zoom). Invariants in CI: bracket-consistency
+  (0 violations), determinism, originals-exact; "teeth" against spike — in `wall_depth_test`.
+- Where we got stuck / what was unexpected: (1) **caught error in my own plan** — "teeth" of bracket test
+  wouldn't work through 0-spike: 0-spike gives face (0,18,17), its range contains 12, structural
+  bracket NOT violated; 0-spike is fidelity defect, not bracket defect. Moved "teeth" to
+  wall_depth_test, marked bracket honestly as construction guarantee; full geographic
+  bracket needs polygonization — deferred. (2) **Skeptic caught bug**: `densify` printed
+  "wrote …" but file was NOT there — directory didn't exist, `ofstream` silently failed. Added
+  stream check (throw + exit 3). (3) On full domain terraces too fine-grained — strengthened gate with second
+  row with zoom and overlay naive(red)/truth(gray): angularity became obvious.
+- Main takeaway in plain words: dense isobaths now drawn between sparse contours —
+  and you see that "head-on" (linearly) they come out jagged, terraced, while truth is smooth.
+  This is deliberately weak baseline: Stage 4 will beat it with geomorphology. And honestly: wall with one
+  depth value doesn't capture two-sided jump — deferred.
+- Next: author reviews gate `gates/stage3_naive_isobaths.png`. Only then — Stage 4.
 
-## 2026-06-20 — Стадия 4: геоморфометрия построена; ЗАГЛАВНОЕ число — честный отрицательный результат
-- Время: <!-- TODO -->
-- Итераций: дизайн через мульти-агентный workflow (3 подхода + синтез); затем 6 зелёных коммитов
-  инфраструктуры; затем — переоценка после измерения.
-- Что сделано (корректно, под тестами): сэмплер поверхности (point-location + барицентрика, точные
-  предикаты, originals-exact); per-face градиент/slope/aspect (Nentchev); structure tensor +
-  замкнутый 2×2 eigensolve → направление + coherence; анизотропный эстиматор (сперва steered-mean,
-  потом квадратичный MLS); **валидатор per-region RMSE** (наив P1 vs геоморф vs held-out правда).
-- ГЛАВНАЯ НАХОДКА (честно, это и есть результат §7): **геоморф НЕ бьёт наив**. Ни steered-mean, ни
-  квадратичный MLS; ни изотропно, ни анизотропно. На аналитике канал −38…−47%, на РЕАЛЬНОМ EMODnet-
-  троге overall −23…−32% (везде ХУЖЕ наива). Причина фундаментальна: **P1-интерполяция на
-  Делоне-TIN уже почти оптимальна** — она интерполирующая (точно проходит через все узлы), точна на
-  линейных данных, не промахивается; аппроксимирующие методы (kernel-mean, MLS) её размывают и
-  переоценивают кривизну из разреженных данных → ошибка растёт. Это ровно тот «human-years frontier»,
-  который BRIEF §6/§8 и помечает.
-- Где застряли / что неожиданно: первый оператор (steered-mean) дал −142% — скептик-измерение
-  (валидатор) сразу это показало; переход на квадратичный MLS улучшил до −38%, но всё равно хуже.
-  Проверил на реальном EMODnet — тоже хуже. Вывод устойчив.
-- Что НЕ сделал (принципиально): не подгонял параметры ради фальшивого выигрыша (стоп-флаг 030),
-  не отгрузил гейт «геоморф бьёт наив». Лучше честный отрицательный результат, чем красивая ложь.
-- Что это значит для продукта: тезис §0.5 («chart-preserving непрерывная поверхность снимает
-  непрозрачную полосу DEPARE») жив — наив P1 уже даёт такую поверхность. Академический §7 («геоморф
-  отрабатывает по RMSE») с этими операторами на этих фикстурах НЕ подтверждён — и это честный результат.
-- Главный вывод простыми словами: «улучшить» хорошую линейную интерполяцию между РЕДКИМИ, но
-  аккуратно расставленными узлами — по-настоящему трудно; наивный baseline оказался сильным
-  соперником. Ценность слоя геоморфологии — в ОПИСАНИИ морфологии (slope/aspect/структура) и в
-  ПОЛЕ НЕОПРЕДЕЛЁННОСТИ (confidence), а не в улучшении точности на этих гладких данных.
-- Дальше (план): не выдавать ложный headline. Достроить confidence-поле (§0.5 требует — показывать
-  неопределённость) + честный гейт: геоморфометрия (канал/банка/склон по структуре) + confidence +
-  ЧЕСТНАЯ таблица RMSE (наив — сильная база). Лучший интерполянт (Clough-Tocher / natural-neighbour /
-  регуляризованный) — отдельная попытка побить P1, отложена как настоящий frontier.
+## 2026-06-20 — Stage 4: geomorphometry built; HEADLINE number — honest negative result
+- Time: <!-- TODO -->
+- Iterations: design via multi-agent workflow (3 approaches + synthesis); then 6 green commits
+  of infrastructure; then — re-evaluation after measurement.
+- What was done (correctly, under tests): surface sampler (point-location + barycentric, exact
+  predicates, originals-exact); per-face gradient/slope/aspect (Nentchev); structure tensor +
+  closed 2×2 eigensolve → direction + coherence; anisotropic estimator (first steered-mean,
+  then quadratic MLS); **per-region RMSE validator** (naive P1 vs geomorph vs held-out truth).
+- MAIN FINDING (honestly, this IS the result of §7): **geomorph does NOT beat naive**. Neither steered-mean nor
+  quadratic MLS; neither isotropic nor anisotropic. On analytics channel −38…−47%, on REAL EMODnet
+  trough overall −23…−32% (everywhere WORSE than naive). Reason is fundamental: **P1 interpolation on
+  Delaunay TIN is already nearly optimal** — it's interpolating (passes exactly through all nodes), exact on
+  linear data, doesn't miss; approximating methods (kernel-mean, MLS) blur it and
+  overestimate curvature from sparse data → error grows. This is exactly the "human-years frontier"
+  that BRIEF §6/§8 marks.
+- Where we got stuck / what was unexpected: first operator (steered-mean) gave −142% —
+  skeptic measurement (validator) showed it right away; switch to quadratic MLS improved to −38%, but still worse.
+  Checked on real EMODnet — also worse. Result is robust.
+- What I did NOT do (on principle): didn't tune parameters for false win (stop flag 030),
+  didn't ship gate "geomorph beats naive". Better honest negative result than beautiful lie.
+- What this means for the product: thesis §0.5 ("chart-preserving continuous surface removes
+  opaque DEPARE band") is alive — naive P1 already gives such a surface. Academic §7 ("geomorph
+  performs on RMSE") with these operators on these fixtures is NOT confirmed — and this is honest result.
+- Main takeaway in plain words: "improving" good linear interpolation between SPARSE, but
+  carefully placed nodes — is genuinely hard; naive baseline turned out to be strong
+  rival. Value of the geomorphology layer — in DESCRIBING morphology (slope/aspect/structure) and in
+  UNCERTAINTY FIELD (confidence), not in accuracy improvement on this smooth data.
+- Next (plan): don't ship false headline. Complete confidence field (§0.5 requires — show
+  uncertainty) + honest gate: geomorphometry (channel/bank/slope by structure) + confidence +
+  HONEST RMSE table (naive — strong baseline). Best interpolant (Clough-Tocher / natural-neighbor /
+  regularized) — separate attempt to beat P1, deferred as true frontier.
 
 ---
 
-## 2026-06-21 — Непрерывность поверхности: фундамент, C0-фикс и обзор C1 (055/057)
+## 2026-06-21 — Surface continuity: foundation, C0-fix and C1 review (055/057)
 
-**Зачем.** Вьювер показал, а само-тест (057, коммит b66a5e7) измерил числом: геоморф-поверхность
-рвётся на исходных свободных рёбрах — добавка считалась ПО-ГРАННО (k-ring засеян тремя углами грани;
-у соседа третий угол другой → другое облако → другой фит → ступенька высоты). База: **929 «морщин»
-на свободных рёбрах, worst 2.93 м**; наив P1 — 0 (контроль). Это не косметика: апскейл, изобаты и
-валидация стоят поверх разрывной базовой функции. Принципиальный дефект фундамента.
+**Why.** Viewer showed, and self-test (057, commit b66a5e7) measured with numbers: geomorph surface
+ruptures at original free edges — addend computed PER-FACE (k-ring seeded with three face corners;
+neighbor's third corner different → different cloud → different fit → height step). Baseline: **929 "wrinkles"
+on free edges, worst 2.93 m**; naive P1 — 0 (control). This is not cosmetic: upscaling, isobaths and
+validation sit on top of discontinuous base function. Fundamental foundation defect.
 
-**Что пробовал и с каким числом (честно, для статьи):**
-- *Гипотеза A — непрерывный per-vertex STEER (только направление/coherence, набор соседей оставлен
-  per-face):* 929 → **882** (−5%). Почти ноль. Вывод: морщины растут НЕ из направления, а из per-face
-  набора соседей. **Отброшено.**
-- *Гипотеза B — per-vertex MLS-поправка, смешанная барицентрически* (своё облако от ОДНОЙ вершины,
-  свой steer из `af.dirs[v]`, бленд по барицентрике q): 929 → **8**, worst 2.93 → **1.90 м**;
-  «законные» разрывы 520 → 53 ≈ только стены (рёбра-контуры стали проходиться гладко — и это
-  правильно: контур не breakline). **Дало C0.** НО это C0, не C1 — наклон на ребре всё ещё скачет,
-  свободные рёбра ВИДНЫ гранёными изломами. Дыру закрыл, гранёность нет.
+**What I tried and with what number (honestly, for the article):**
+- *Hypothesis A — continuous per-vertex STEER (direction/coherence only, neighbor set left
+  per-face):* 929 → **882** (−5%). Almost zero. Conclusion: wrinkles grow NOT from direction, but from per-face
+  neighbor set. **Rejected.**
+- *Hypothesis B — per-vertex MLS correction, blended barycentrally* (own cloud from ONE vertex,
+  own steer from `af.dirs[v]`, blend by barycentric q): 929 → **8**, worst 2.93 → **1.90 m**;
+  "legitimate" discontinuities 520 → 53 ≈ walls only (contour edges now traced smoothly — correct:
+  contour is not breakline). **Gave C0.** BUT this is C0, not C1 — slope on edge still jumps,
+  free edges VISIBLE with faceted creases. Closed the hole, faceting remains.
 
-**Находка про сам тест.** `surface_diag` меряет только C0 (скачок ВЫСОТЫ в середине ребра), не C1
-(скачок НАКЛОНА). Поэтому «8» ≠ «рёбра не видны». Нужна C1/dihedral-метрика — следующий шаг.
+**Finding about the test itself.** `surface_diag` measures only C0 (height JUMP at edge midpoint), not C1
+(slope JUMP). So "8" ≠ "edges invisible". Need C1/dihedral metric — next step.
 
-**Обзор C1-методов (clean-room, источники сверены — §9.8 досье).** Нормаль-based тесселяция, которую
-естественно хочется (Coons/нормали): **PN triangles** (Vlachos 2001) и **Phong tessellation**
-(Boubekeur & Alexa 2008) — обе оказались **только C0 поперёк рёбер** (по цитатам самих статей) и сверх
-того **двигают xy** (3D-патчи для силуэтов), что против нашего heightfield с фиксированной решёткой и
-неприкосновенными constrained-рёбрами. Истинный C1 над z=f(x,y) даёт **Clough-Tocher (reduced HCT)** —
-он и выбран C1-кандидатом; сохранение стены/бровки = не сшивать наклоны через crease-рёбра; риск
-overshoot лечится bracket-кламп + счётчиком (сам PN-paper честно предупреждает, что C1-интерполянты
-«often generate extraneous creases»). Подробности и DOI — DECISIONS 2026-06-21, §9.8.
+**C1-methods review (clean-room, sources verified — §9.8 dossier).** Normal-based tessellation naturally wanted
+(Coons/normals): **PN triangles** (Vlachos 2001) and **Phong tessellation**
+(Boubekeur & Alexa 2008) — both turned out to be **C0 only across edges** (per citations in papers themselves) and moreover
+**move xy** (3D patches for silhouettes), against our heightfield with fixed grid and
+inviolate constrained-edges. True C1 over z=f(x,y) given by **Clough-Tocher (reduced HCT)** —
+chosen as C1 candidate; preserving wall/brink = don't stitch slopes across crease-edges; overshoot risk
+treated with bracket-clamp + counter (PN paper itself honestly warns that C1 interpolants
+"often generate extraneous creases"). Details and DOI — DECISIONS 2026-06-21, §9.8.
 
-**Дальше (план, согласован с автором):** (0) дописать C1/dihedral-метрику в само-тест — линейка
-гладкости; (1) реализовать Clough-Tocher как C1-кандидат, прогнать через метрику, сравнить с C0-MLS и
-P1; искать самый гладкий (без RMSE-guard — геоморфология ещё не цельная). Коммиты по шагам.
+**Next (plan, agreed with author):** (0) complete C1/dihedral metric in self-test — smoothness ruler;
+(1) implement Clough-Tocher as C1 candidate, run through metric, compare with C0-MLS and
+P1; seek smoothest (no RMSE guard — geomorphology not yet complete). Commits per step.
 
-## 2026-06-21 (вечер) — Поиск самого гладкого апскейла: наив P1 не побит (055/057/058)
+## 2026-06-21 (evening) — Search for smoothest upscale: naive P1 not beaten (055/057/058)
 
-Задача автора: спокойно перепробовать способы апскейла с сохранением гладкости, найти самый гладкий;
-мерило — само-тест 057. Сначала дописал **C1-линейку**: двугранный угол между поверхностями двух
-граней на свободном ребре (C0-метрика *Folds мерила только ступеньку высоты, не излом наклона — а
-«видны рёбра» это именно излом наклона).
+Author's task: calmly retry upscaling methods preserving smoothness, find smoothest;
+metric — self-test 057. First completed **C1 ruler**: dihedral angle between surfaces of two
+faces at free edge (C0 metric measured only height step, not slope crease — and
+"edges visible" is exactly slope crease).
 
-Перепробовано (свободные рёбра, средний двугранный угол, меньше=глаже):
+Retried (free edges, mean dihedral angle, smaller=smoother):
 
-| метод | mean | worst | примечание |
+| method | mean | worst | note |
 |---|---|---|---|
-| **наив P1** | **0.68°** | — | baseline, самый гладкий |
-| MlsC0 (per-vertex MLS-поправка) | 2.71° | 23.5° | C0 |
+| **naive P1** | **0.68°** | — | baseline, smoothest |
+| MlsC0 (per-vertex MLS correction) | 2.71° | 23.5° | C0 |
 | TangentBlend (Σλ(z+g·Δ)) | 5.24° | 40.5° | C0, gradient-consistent |
-| Clough-Tocher (reduced HCT) | 3.42° | 23.5° | истинный C1 |
+| Clough-Tocher (reduced HCT) | 3.42° | 23.5° | true C1 |
 
-**Главный вывод (честно):** ни один способ апскейла не делает поверхность глаже наива P1. Даже
-**истинный C1** (Clough-Tocher, реализован по Kosinka/Speleers/Farin, гейты пройдены: линейная
-точность 1e-11, интерполяция вершин точная) не выигрывает — его преимущество (нулевой излом наклона
-НА ребре) есть эффект высшего порядка и тонет в реальной кривизне дна, которую конечно-разностная
-метрика ловит наравне у всех; вдобавок crude per-vertex градиенты дают CT лёгкий overshoot
-(«extraneous creases» — об этом честно предупреждает и сам PN-paper Vlachos 2001).
+**Main conclusion (honestly):** no upscaling method makes the surface smoother than naive P1. Even
+**true C1** (Clough-Tocher, implemented per Kosinka/Speleers/Farin, gates passed: linear
+accuracy 1e-11, vertex interpolation exact) doesn't win — its advantage (zero slope crease
+AT edge) is higher-order effect drowned in actual seabed curvature that finite-difference
+metric catches equally for all; besides crude per-vertex gradients give CT slight overshoot
+("extraneous creases" — PN paper Vlachos 2001 itself honestly warns of this).
 
-Это третий независимый сигнал, что **P1 на Делоне-TIN почти оптимален** на этих гладких,
-аккуратно-расставленных данных: проигрывает по RMSE (§7), и не выигрывает по гладкости (здесь).
-Ценность слоя — в ОПИСАНИИ морфологии и в честном confidence, а не в «улучшении» P1. Метрика и
-методы (MlsC0/TangentBlend/CloughTocher) оставлены переключаемыми — мерило готово, если данные
-сменятся на разреженные/шумные, где аппроксимирующий C1 может начать выигрывать.
+This is third independent signal that **P1 on Delaunay TIN is nearly optimal** on this smooth,
+carefully placed data: loses on RMSE (§7), doesn't win on smoothness (here).
+Value of the layer — in DESCRIBING morphology and in honest confidence, not in "improving" P1. Metric and
+methods (MlsC0/TangentBlend/CloughTocher) left switchable — metric ready if data
+changes to sparse/noisy, where approximating C1 might start winning.
 
-**Скептик-заметки (что НЕ доказано):** истинная C1 у CT — по построению (формулы), численно конечным
-шагом не показана (кривизна доминирует); лучшие градиенты (МНК вместо площадного среднего) могли бы
-снять overshoot CT — не пробовал. Оба — в журнал 055 как открытое.
+**Skeptic notes (what is NOT proven):** CT's true C1 — by construction (formulas), not shown numerically with finite step
+(curvature dominates); better gradients (least-squares instead of area average) could remove CT overshoot —
+not tried. Both — in log 055 as open.
 
-## 2026-06-21 (поздно) — ИСПРАВЛЕНИЕ: апскейл ВСЁ-ТАКИ сглаживает (автор поймал)
+## 2026-06-21 (late) — CORRECTION: upscale DOES smooth after all (author caught it)
 
-Вывод выше («ни один апскейл не глаже наива P1») оказался **НЕВЕРЕН** — и это поучительная история
-про метрику, важная для статьи. Автор резонно возразил: голый TIN — это большие фасеты с острыми
-изломами на рёбрах, и апскейл (C1) их как раз сглаживает; «не придумывай».
+Conclusion above ("no upscale smoother than naive P1") turned out to be **FALSE** — and it's an instructive story
+about metrics, important for the article. Author reasonably objected: bare TIN is large facets with sharp
+creases at edges, and upscaling (C1) smooths them exactly; "don't make it up."
 
-Он прав. Баг был в C1-линейке: она мерила наклон **конечной разностью на 25% внутрь грани**. У
-плоского наива градиент в грани постоянен → проба чистая, ловит истинный фасетный излом. У
-**изогнутого** CT та же проба ловит ещё и кривизну (то самое сглаживание) и записывает его в «излом»
-→ я **штрафовал CT ровно за пользу**. Сравнение нечестное.
+He's right. Bug was in C1 ruler: it measured slope **by finite difference 25% into face**. For
+flat naive gradient constant in face → probe clean, catches true facet crease. For
+**curved** CT same probe catches also curvature (that's the smoothing) and writes it to "crease"
+→ I **penalized CT exactly for benefit**. Comparison unfair.
 
-Чинил двумя путями: (1) реализовал **аналитический градиент** CT (`cloughTocherGradAt` — истинный
-градиент кубики, без конечной разности) и перемерил настоящий излом на ребре; (2) минимальное демо —
-квадрат 10 м, диагональ A-C=5 м, B-D=7 м, вертикальные нормали (`tools/ct_square_demo`).
+Fixed two ways: (1) implemented **analytical gradient** of CT (`cloughTocherGradAt` — true
+cubic gradient, no finite difference) and re-measured true crease at edge; (2) minimal demo —
+10 m square, diagonal A-C=5 m, B-D=7 m, vertical normals (`tools/ct_square_demo`).
 
-| излом на свободном ребре | наив (фасеты) | Clough-Tocher |
+| crease at free edge | naive (facets) | Clough-Tocher |
 |---|---|---|
-| конечная разность 25%-в (кривая) | 0.68° | 3.42° ← артефакт |
-| **аналитический градиент (честно)** | **0.615°** | **0.246°** ← в 2.5× глаже |
+| finite difference 25% in (curved) | 0.68° | 3.42° ← artifact |
+| **analytical gradient (honest)** | **0.615°** | **0.246°** ← 2.5× smoother |
 
-Демо-картинка не оставляет сомнений: исходная P1 — острый V-излом по диагонали; Clough-Tocher —
-гладкая поверхность, излом убран. **Апскейл сглаживает.**
+Demo picture leaves no doubt: original P1 — sharp V-crease along diagonal; Clough-Tocher —
+smooth surface, crease removed. **Upscale smooths.**
 
-Что это меняет в общей картине: по ГЛАДКОСТИ (убрать видимые рёбра) C1-апскейл выигрывает у наива —
-это и есть цель §0.5/Стадии-4 «непрерывная chart-preserving поверхность». По ТОЧНОСТИ (RMSE vs truth)
-вопрос отдельный и остаётся как был (§7: аппроксимирующие операторы наив не били; CT по RMSE не мерян,
-guard снят по просьбе автора). Урок для статьи: **метрика гладкости конечной разностью смещена в
-пользу плоского P1 — мерить истинный излом аналитическим градиентом.**
+What this changes in the big picture: on SMOOTHNESS (remove visible edges) C1-upscale wins over naive —
+this IS the goal of §0.5/Stage-4 "continuous chart-preserving surface". On ACCURACY (RMSE vs truth)
+question is separate and stays as was (§7: approximating operators didn't beat naive; CT not measured on RMSE,
+guard dropped per author's request). Lesson for the article: **smoothness metric by finite difference biased toward
+flat P1 — measure true crease by analytical gradient.**
 
-## #106 Галерея-вьювер + разрез по двум кликам (2026-06-26)
-Разведка (probe-путь vs старый ViewerData-план; classifyAll/featureSupported в tools) -> 3 вопроса автору ->
-автономная сборка. Вынес классификатор в `src/geomorph/feature_support` (паритет со старым по граням в ноль),
-`gallery-export` CLI (probe-сцена + классификатор supported/uncertain + manifest + профиль-golden,
-детерминизм байт-в-байт), `gallery.{html,js}` (пикер + разрез по 2 кликам, реюз probe-рендерера, viewer.js
-не тронут), `scripts/gallery.sh`. Тесты: C++ export-инварианты + node-паритет JS↔C++ (оба в ctest, зелёные;
-100% проб, maxErr ≤3.4 см на 4 реальных картах). Визуальный гейт — за автором. Коммитов пока 0 (жду команды).
+## #106 Gallery viewer + cross-section by two clicks (2026-06-26)
+Reconnaissance (probe path vs old ViewerData plan; classifyAll/featureSupported in tools) -> 3 questions for author ->
+autonomous build. Extracted classifier to `src/geomorph/feature_support` (parity with old on zero faces),
+`gallery-export` CLI (probe scene + supported/uncertain classifier + manifest + golden profile,
+byte-by-byte determinism), `gallery.{html,js}` (picker + cross-section by 2 clicks, reuse probe renderer, viewer.js
+untouched), `scripts/gallery.sh`. Tests: C++ export invariants + node parity JS↔C++ (both in ctest, green;
+100% probes, maxErr ≤3.4 cm on 4 real maps). Visual gate — author's. 0 commits so far (awaiting command).

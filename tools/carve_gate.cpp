@@ -1,10 +1,10 @@
-// Гейт carving тальвегов (029): профиль глубины вдоль каждого carved-канала — исходная глубина
-// (immutable узлы) и монотонная descending-chain огибающая (target, ANUDEM §6.2), с пометкой
-// нарушений монотонности (ложных барьеров, где нужна Steiner-вставка). Без аргументов —
-// аналитическое дно. Логика — C++; рисует plot_carve.py.
+// Gate carving of thalwegs (029): depth profile along each carved-channel — original depth
+// (immutable nodes) and monotonic descending-chain envelope (target, ANUDEM §6.2), with mark of
+// monotonicity violations (false barriers, where Steiner-insertion needed). No args —
+// analytic seabed. Logic — C++; plot_carve.py draws.
 //
-// Чтобы гейт ВИДИМО демонстрировал механизм даже на гладком аналитическом дне (там каналы уже
-// монотонны), добавляем один синтетический канал с искусственным барьером в середину сети.
+// To make gate VISIBLY demonstrate mechanism even on smooth analytic seabed (channels already
+// monotonic there), add one synthetic channel with artificial barrier in network middle.
 #include <cmath>
 #include <cstdio>
 #include <vector>
@@ -26,7 +26,7 @@ using namespace leadline;
 namespace
 {
 
-// Накопленная мировая длина вдоль вершин канала (для оси X профиля).
+// Accumulated world distance along channel vertices (for profile X-axis).
 double segLen(const Quantizer &q, const Point &a, const Point &b)
 {
   const double dx = q.toWorldX(a.x) - q.toWorldX(b.x);
@@ -34,7 +34,7 @@ double segLen(const Quantizer &q, const Point &a, const Point &b)
   return std::sqrt(dx * dx + dy * dy);
 }
 
-// Печать одной carved-цепочки: "CHAIN n", затем по строке "s orig target violated".
+// Print one carved-chain: "CHAIN n", then per line "s orig target violated".
 void printChain(const CarvedChain &c, const std::vector<Point> &V, const Quantizer &q)
 {
   std::printf("CHAIN %zu\n", c.points.size());
@@ -51,7 +51,7 @@ void printChain(const CarvedChain &c, const std::vector<Point> &V, const Quantiz
   }
 }
 
-// Индекс самого длинного канала сети (для демонстрации барьера); -1, если каналов нет.
+// Index of longest channel in network (to demonstrate barrier); -1 if no channels.
 int longestChannel(const std::vector<SurfacePath> &net)
 {
   int best = -1;
@@ -67,7 +67,7 @@ int longestChannel(const std::vector<SurfacePath> &net)
   return best;
 }
 
-// Печать блока "TAG count" + его цепочек.
+// Print block "TAG count" + its chains.
 void printBlock(const char *tag, const std::vector<CarvedChain> &chains, const std::vector<Point> &V,
                 const Quantizer &q)
 {
@@ -78,7 +78,7 @@ void printBlock(const char *tag, const std::vector<CarvedChain> &chains, const s
   }
 }
 
-// Аналитическое дно через тот же pipeline, что buildStage4Mesh (spec/soundingStep дают каналы).
+// Analytic seabed via same pipeline as buildStage4Mesh (spec/soundingStep yields channels).
 struct Scene
 {
   TinField tin;
@@ -115,8 +115,8 @@ Scene buildScene()
   return Scene{std::move(tin), std::move(dcel), std::move(in), std::move(net), std::move(levels), quant};
 }
 
-// Bent-канал с барьером на внутреннем узле: 3 узла (средний смещён по y — излом) + 2 берега.
-// Глубины 13,11,16 → средний (11) мельче огибающей (13) = ложный барьер; breach-around обходит его.
+// Bent-channel with barrier at interior node: 3 nodes (middle offset by y — crease) + 2 shores.
+// Depths 13,11,16 → middle (11) shallower than envelope (13) = false barrier; breach-around bypasses.
 struct BentBarrier
 {
   TinField tin;
@@ -149,8 +149,8 @@ int run()
   const std::vector<SurfacePath> &net = s.net;
   const CarveResult real = carveThalwegs(tin, dcel, net, s.in, s.levels);
 
-  // Синтетический барьер: в копии глубин «поднимаем» среднюю вершину самого длинного канала, чтобы
-  // гейт показал детект ложного барьера даже на гладком дне (там реальные каналы уже монотонны).
+  // Synthetic barrier: in depth copy "raise" middle vertex of longest channel so
+  // gate shows false barrier detection even on smooth seabed (real channels already monotonic there).
   TinField bumped = tin;
   std::vector<SurfacePath> barrierNet;
   const int bc = longestChannel(net);
@@ -162,15 +162,15 @@ int run()
   }
   const CarveResult barrier = carveThalwegs(bumped, dcel, barrierNet, s.in, s.levels);
 
-  // Steiner breach-around на bent-канале с барьером: показать УСТРАНЕНИЕ (before→after). Bent-
-  // геометрия (узел-барьер смещён вбок) — там обход не коллинеарен и принимается; на реальном дне
-  // breach часто упирается в контур и пропускается (барьер остаётся, честно — см. stderr).
+  // Steiner breach-around on bent-channel with barrier: show REMOVAL (before→after). Bent-
+  // geometry (barrier node offset sideways) — there bypass non-collinear and accepted; on real seabed
+  // breach often hits contour and skipped (barrier remains, honestly — see stderr).
   const BentBarrier bent = makeBent();
   const SteinerCarveResult st = carveThalwegsSteiner(bent.tin, bent.dcel, bent.net, bent.in, bent.levels);
 
   std::fprintf(stderr,
-               "  carve: каналов=%zu рёбер-помечено=%d наруш(дно)=%d наруш(барьер)=%d | Steiner bent: "
-               "до=%d после=%d вставлено=%d\n",
+               "  carve: channels=%zu edges-marked=%d violations(seabed)=%d violations(barrier)=%d | Steiner bent: "
+               "before=%d after=%d inserted=%d\n",
                real.chains.size(), real.edgesMarked, real.monotonicityViolationsBefore,
                barrier.monotonicityViolationsBefore, st.violationsBefore, st.violationsAfter, st.steinerInserted);
   printBlock("REAL", real.chains, tin.ct.mesh.vertices, s.quant);

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""ТОЛЬКО рисование (027). Вход: stdin (GRID + строки F cx cy logA channel sink), argv[1]=out.png.
-Грани-точки окрашены по log(A) накопления; русла (channel) — крупные жёлтые; sink — красные x."""
+"""Plotting only (027). Input: stdin (GRID + rows F cx cy logA channel sink), argv[1]=out.png.
+Face points colored by log(A) accumulation; channels — large yellow; sinks — red x."""
 import sys
 import matplotlib
 matplotlib.use("Agg")
@@ -30,15 +30,15 @@ fig, ax = plt.subplots(figsize=(9, 9))
 ax.imshow(Z, origin="lower", extent=[xs.min(), xs.max(), ys.min(), ys.max()],
           cmap="gray_r", aspect="equal", alpha=0.55)
 sc = ax.scatter(cx, cy, c=la, s=5, cmap="viridis")
-fig.colorbar(sc, ax=ax, label="log10(накопление A)", shrink=0.7)
+fig.colorbar(sc, ax=ax, label="log10(accumulation A)", shrink=0.7)
 if ch.any():
     ax.scatter(cx[ch == 1], cy[ch == 1], s=14, facecolors="none", edgecolors="yellow",
-               linewidths=0.6, label=f"русло ({int(ch.sum())})")
+               linewidths=0.6, label=f"channel ({int(ch.sum())})")
 if sk.any():
     ax.scatter(cx[sk == 1], cy[sk == 1], s=10, c="red", marker="x", label=f"sink ({int(sk.sum())})")
 if ch.any() or sk.any():
     ax.legend(loc="upper right")
-ax.set_title("Накопление стока + русла (027): log(A) по граням, русла — slope-area Montgomery-Dietrich")
+ax.set_title("Flow accumulation + channels (027): log(A) per face, channels — slope-area Montgomery-Dietrich")
 ax.set_xticks([]); ax.set_yticks([])
 out = sys.argv[1] if len(sys.argv) > 1 else "flow_accum.png"
 fig.tight_layout()

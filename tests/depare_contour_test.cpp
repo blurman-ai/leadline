@@ -15,7 +15,7 @@ using leadline::Segment;
 namespace
 {
 
-// Прямоугольная арея [x0,x1]×[y0,y1] как 4 граничных сегмента, диапазон глубин [zmin,zmax].
+// Rectangular area [x0,x1]×[y0,y1] as 4 boundary segments, depth range [zmin,zmax].
 DeparePolygon rectArea(std::int64_t x0, std::int64_t y0, std::int64_t x1, std::int64_t y1, double zmin, double zmax)
 {
   DeparePolygon dp;
@@ -40,19 +40,19 @@ int countAtLevel(const std::vector<Contour> &cs, double level)
 
 } // namespace
 
-// Две смежные ареи [0,5] и [5,10], делящие ребро, дают РОВНО одну изобату уровня 5 на стыке;
-// внешние (односторонние) рёбра изобат не дают.
+// Two adjacent areas [0,5] and [5,10], sharing edge, give EXACTLY one isobath at level 5 at junction;
+// outer (one-sided) edges produce no isobaths.
 LL_TEST(depare_shared_edge_makes_isobath_at_meeting_value)
 {
   const std::vector<DeparePolygon> depare = {rectArea(0, 0, 10, 10, 0.0, 5.0), rectArea(0, 10, 10, 20, 5.0, 10.0)};
   const std::vector<Contour> cs = contoursFromDepare(depare);
   CHECK(cs.size() == 1);
-  CHECK(countAtLevel(cs, 5.0) == 1); // ровно стыковое ребро (0,10)-(10,10)
-  CHECK(countAtLevel(cs, 0.0) == 0); // внешние рёбра — не изобаты
+  CHECK(countAtLevel(cs, 5.0) == 1); // exactly the junction edge (0,10)-(10,10)
+  CHECK(countAtLevel(cs, 0.0) == 0); // outer edges — not isobaths
   CHECK(countAtLevel(cs, 10.0) == 0);
 }
 
-// Нестыкующиеся диапазоны на общем ребре ([0,5] и [7,10]) изобату НЕ дают (S-58 Check 44).
+// Non-meeting ranges on shared edge ([0,5] and [7,10]) do NOT produce isobath (S-58 Check 44).
 LL_TEST(depare_nonmeeting_ranges_make_no_isobath)
 {
   const std::vector<DeparePolygon> depare = {rectArea(0, 0, 10, 10, 0.0, 5.0), rectArea(0, 10, 10, 20, 7.0, 10.0)};
@@ -60,8 +60,8 @@ LL_TEST(depare_nonmeeting_ranges_make_no_isobath)
   CHECK(cs.empty());
 }
 
-// Изобата лежит на стыке диапазонов обеих арей (bracket): уровень = max(zmin) = min(zmax),
-// не мельче мелкой и не глубже глубокой ареи.
+// Isobath lies at junction of ranges of both areas (bracket): level = max(zmin) = min(zmax),
+// not shallower than shallow area and not deeper than deep area.
 LL_TEST(depare_isobath_brackets_both_ranges)
 {
   const std::vector<DeparePolygon> depare = {rectArea(0, 0, 10, 10, 2.0, 8.0), rectArea(0, 10, 10, 20, 8.0, 15.0)};
@@ -69,6 +69,6 @@ LL_TEST(depare_isobath_brackets_both_ranges)
   REQUIRE(cs.size() == 1);
   const double lv = cs[0].level;
   CHECK(lv == 8.0);
-  CHECK(lv >= 2.0 && lv <= 8.0);  // в диапазоне мелкой ареи
-  CHECK(lv >= 8.0 && lv <= 15.0); // и в диапазоне глубокой ареи
+  CHECK(lv >= 2.0 && lv <= 8.0);  // in range of shallow area
+  CHECK(lv >= 8.0 && lv <= 15.0); // and in range of deep area
 }

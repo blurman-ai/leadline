@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Качает батиметрические тайлы EMODnet (WCS, public) по сетке европейских морей, конвертирует elevation→
-глубину и пишет метрический .grid (вход пайплайна). ТОЛЬКО загрузка/конвертация — никакой геометрии.
-Фильтр: морские (мало суши), с вариацией глубин. Резюмируемо (пропускает готовые). Пишет manifest.
+"""Fetch bathymetric tiles EMODnet (WCS, public) on European sea grid, convert elevation→
+depth and write metric .grid (pipeline input). Download/convert only — no geometry.
+Filter: marine (little land), depth variation. Resumable (skips ready). Write manifest.
 
 Usage: python3 tools/fetch_tiles.py <out_dir> <target_count>
 """
@@ -12,7 +12,7 @@ import sys
 import time
 import urllib.request
 
-socket.setdefaulttimeout(45)  # urlretrieve иначе висит вечно на медленном тайле
+socket.setdefaulttimeout(45)  # urlretrieve else hangs forever on slow tile
 
 import numpy as np
 import rasterio
@@ -22,7 +22,7 @@ WCS = ("https://ows.emodnet-bathymetry.eu/wcs?service=WCS&version=2.0.1&request=
 
 
 def seeds():
-    # сетка боксов по европейским морям; многие попадут на сушу/nodata — отфильтруем.
+    # Grid of boxes across European seas; many hit land/nodata — filter them.
     out = []
     la = 34.0
     while la < 68.0:
@@ -36,7 +36,7 @@ def seeds():
 
 def fetch(la, lo, box_la=0.12, box_lo=0.20, timeout=70):
     url = WCS.format(la0=la, la1=la + box_la, lo0=lo, lo1=lo + box_lo)
-    path = f"/tmp/_tile_{os.getpid()}.tif"  # уникально per-process (иначе два инстанса портят файл)
+    path = f"/tmp/_tile_{os.getpid()}.tif"  # unique per-process (else two instances corrupt file)
     urllib.request.urlretrieve(url, path)
     with rasterio.open(path) as d:
         a = d.read(1).astype(float)
@@ -45,15 +45,15 @@ def fetch(la, lo, box_la=0.12, box_lo=0.20, timeout=70):
 
 
 def to_grid(elev, res, la):
-    # depth = -elevation; маска суши/nodata
+    # depth = -elevation; land/nodata mask
     elev = np.where(np.isfinite(elev), elev, 1e30)
     depth = -elev
-    sea = depth > 2.0  # глубже 2 м — море
+    sea = depth > 2.0  # deeper than 2 m — sea
     if sea.mean() < 0.75:
-        return None  # >25% суша/мелководье — пропуск
+        return None  # >25% land/shallow — skip
     if depth[sea].max() - depth[sea].min() < 5.0:
-        return None  # плоско — неинтересно
-    # засыпать редкие сухие/nodata ячейки ближайшим морским средним (чтобы grid был полон)
+        return None  # flat — not interesting
+    # Fill rare dry/nodata cells with nearest sea median (for complete grid)
     fill = float(np.median(depth[sea]))
     depth = np.where(sea, depth, fill)
     dy = res[1] * 111320.0
@@ -78,7 +78,7 @@ def main():
     for (la, lo) in seeds():
         if idx >= target:
             break
-        # имя по ЛОКАЦИИ (race-safe: одна локация → одно имя → дубль невозможен даже при многих инстансах)
+        # Name by LOCATION (race-safe: one location → one name → no dup even with many instances)
         name = f"tile_{la:+06.2f}_{lo:+07.2f}.grid".replace("+", "p").replace("-", "m")
         path = os.path.join(out_dir, name)
         if os.path.exists(path):
@@ -87,7 +87,7 @@ def main():
             elev, res = fetch(la, lo)
             g = to_grid(elev, res, la)
             if g is None:
-                print(f"skip la={la:.1f} lo={lo:.1f} (суша/плоско)", flush=True)
+                print(f"skip la={la:.1f} lo={lo:.1f} (land/flat)", flush=True)
                 continue
             depth, dx, dy = g
             write_grid(path, depth, dx, dy)
@@ -101,7 +101,7 @@ def main():
             print(f"FAIL la={la:.1f} lo={lo:.1f}: {e}", flush=True)
         time.sleep(0.3)
     man.close()
-    print(f"done: {idx} tiles in {out_dir}", flush=True)
+    print(f"done: {idx} tiles in {out_dir}", flush=True)  # noqa: T201
 
 
 if __name__ == "__main__":

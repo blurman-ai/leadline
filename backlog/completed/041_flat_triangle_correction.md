@@ -1,121 +1,77 @@
-# 041 — Коррекция «плоских треугольников» (аналог flip flat edges): edge-swap по Ware 1998
+# 041 — Correction of "flat triangles" (flat edge flip): edge-swap per Ware 1998
 
-- Стадия: 3 (мост к 4) — чинит ложные террасы наива
-- Модуль: CDT / DCEL / CONTOUR
-- Сложность: medium
-- Зависит от: 015 (CDT/inCircle), 017 (DCEL wall-break), 021 (контуринг), ветка вырожденных граней (§10.4 досье)
-- Блокирует: чище наив-гейт Стадии 3; убирает ложные плато перед Стадией 4
+- Stage: 3 (bridge to 4) — fixes naive false terraces
+- Module: CDT / DCEL / CONTOUR
+- Complexity: medium
+- Depends on: 015 (CDT/inCircle), 017 (DCEL wall-break), 021 (contouring), degenerate face branch (§10.4 spec)
+- Blocks: cleaner naive gate for Stage 3; removes false plateaus before Stage 4
 
-## Контекст (прочти первым)
+## Context (read first)
 
-Плоский треугольник = три вершины с **равным z** (один контур / одинаковый уровень). Через
-него нельзя провести сечение (вырождение — тот же класс, что wall-face с нулевой плановой
-площадью), он рисует ложные террасы/плато на поверхности и тупики стока. Это **публично
-названная проблема с готовым методом** (Ware 1998). Машинерия уже есть: точный `inCircle`
-(Делоне-swap) + ветка вырожденных граней.
+A flat triangle = three vertices with **equal z** (one contour / same level). No cross-section can pass through it (degeneracy—same class as wall-face with zero planimetric area); it draws false terraces/plateaus on the surface and flow sinks. This is a **publicly named problem with a ready method** (Ware 1998). The machinery exists: exact `inCircle` (Delaunay-swap) + degenerate face branch.
 
-Любой исход — результат. Если на наших фикстурах плоских граней мало и эффект незаметен —
-это честный вывод, фиксируем и не раздуваем.
+Any outcome is a result. If our fixtures have few flat faces and the effect is unnoticed, that's an honest finding; we fix it and don't inflate it.
 
-## Что сделать
+## What to do
 
-- **Детект:** грань `flat`, если целочисленные z трёх вершин равны (точное сравнение на
-  сетке — **не** epsilon).
-- **Коррекция:** edge-swap общей диагонали пары граней (Ware 1998), если результат вводит
-  вершину другого уровня **и** swap легален: НЕ на constrained-ребре, НЕ через wall-ребро
-  (барьер смежности DCEL), оригиналы immutable, bracket держится.
-- Где swap не помогает (замкнутый плоский «карман») — в этой задаче вершину **не вставлять**
-  (это §9 / задача 040); только пометить и сосчитать (честный остаток).
-- **Детерминизм:** фикс. порядок обхода граней/рёбер (индексы DCEL), фикс. tie-break.
-- Экспорт «до/после» для гейт-плоттера (Python в `tools/` только рисует).
+- **Detection:** face is `flat` if integer z values of three vertices are equal (exact grid comparison—**no** epsilon).
+- **Correction:** edge-swap of the common diagonal between face pairs (Ware 1998), if the result introduces a vertex at a different level **and** swap is legal: NOT on constrained edge, NOT through wall edge (DCEL adjacency barrier), originals immutable, bracket holds.
+- Where swap doesn't help (closed flat "pocket")—in this task do **not insert** a vertex (that is §9 / task 040); only mark and count (honest remainder).
+- **Determinism:** fixed traversal order of faces/edges (DCEL indices), fixed tie-break.
+- Export "before/after" for gate plotter (Python in `tools/` plots only).
 
 ## Acceptance (DoD)
 
-- **Гейт-вклад:** до/после на фикстуре с плоским участком — видно, что ложные террасы/плато
-  ушли, изобаты идут чище; исходные контуры/соундинги на месте.
-- **Инвариант-тесты** (`tests/flat_triangle_test.cpp`, `LL_TEST`):
-  - *Detection:* на фикстуре с известными плоскими гранями находит ровно их (2–3 ручных
-    случая вход→выход, не только сводка).
-  - *Legality:* ни один swap не на constrained-ребре и не через wall; оригиналы immutable
-    (нулевое отклонение).
-  - *Bracket:* после коррекции каждая синтетическая изобата между уровнями остаётся в
-    коридоре (число нарушений == 0).
-  - *Детерминизм:* два прогона → байт-идентичный TIN.
-- (правило проекта: стадия не существует без гейт-картинки И инвариант-теста)
+- **Gate contribution:** before/after on a fixture with a flat section—shows false terraces/plateaus gone, isobaths cleaner; original contours/soundings in place.
+- **Invariant tests** (`tests/flat_triangle_test.cpp`, `LL_TEST`):
+  - *Detection:* on a fixture with known flat faces, finds exactly them (2–3 manual cases input→output, not just summary).
+  - *Legality:* no swap on constrained edge or through wall; originals immutable (zero deviation).
+  - *Bracket:* after correction each synthetic isobath between levels stays in corridor (violation count == 0).
+  - *Determinism:* two runs → byte-identical TIN.
+- (project rule: a stage doesn't exist without a gate image AND invariant tests)
 
-## Публичные источники
+## Public sources
 
 - docs/GEOMORPHOLOGY_METHODS.md §14.1.
 - **Ware, J.M. (1998).** A procedure for automatically correcting invalid flat triangles
   occurring in triangulated contour data. *Computers & Geosciences* 24(2):141–150.
   DOI:10.1016/S0098-3004(97)00088-5. (verified)
-- **Shewchuk, J.R. (1997).** Точные `inCircle`/`orient2d` для легального swap. DOI:10.1007/PL00009321. (verified)
-- **Edelsbrunner–Mücke (1990).** Дисциплина вырождений (§10.4). (verified)
+- **Shewchuk, J.R. (1997).** Exact `inCircle`/`orient2d` for legal swap. DOI:10.1007/PL00009321. (verified)
+- **Edelsbrunner–Mücke (1990).** Degeneracy discipline (§10.4). (verified)
 
-## Clean-room заметки
+## Clean-room notes
 
-- Метод публичный (Ware 1998, DOI). Критерий `flat` и порядок обхода — свои, детерминированные.
-  Сравнение z — целые, не epsilon.
-- TIN-only: swap по DCEL/half-edge, точный `inCircle`; растр не вводится.
-- Смежная работа «contour artefacts via constrained edges» (C&G 2009) — **автор/DOI сверить**
-  до опоры (стоп-флаг досье §13.15).
-- Per-commit лимиты; каждый коммит зелёный.
+- Method is public (Ware 1998, DOI). Criterion `flat` and traversal order are our own, deterministic. Z comparison—integers, no epsilon.
+- TIN-only: swap via DCEL/half-edge, exact `inCircle`; no raster.
+- Related work "contour artefacts via constrained edges" (C&G 2009)—**author/DOI verify** before relying (stop-flag spec §13.15).
+- Per-commit limits; each commit green.
 
-## Что говорят источники про invalid flat (обзор, verified-поиск 2026-06-21)
+## What sources say about invalid flat (overview, verified-search 2026-06-21)
 
-Два семейства + наш третий (идея автора). Плоская грань = 3 вершины одного уровня (PST, «pan slope
-triangle» / «invalid flat»); часты при высокой кривизне контура («ложные террасы»).
+Two families + our third (author's idea). Flat face = 3 vertices at one level (PST, "pan slope triangle" / "invalid flat"); common at high contour curvature ("false terraces").
 
-1. **Edge-flip/swap (Ware 1998, DOI:10.1016/S0098-3004(97)00088-5)** = соединить плоскую грань с
-   **другой изобатой**: флип внутренней диагонали с соседом → 2 не-плоских треугольника, БЕЗ новых
-   точек; сосед даёт вершину другого уровня. **Ограничение:** только ВЫПУКЛАЯ пара (нет угла >180°);
-   в замкнутом плоском кармане не помогает.
-2. **Добавление точек (Steiner/skeleton)** где флип не помогает: **Dakowicz & Gold (2003)**, «Extracting
-   meaningful slopes from terrain contours», *IJCGA* 13(4):339–357 — точки скелета/медиальной оси
-   (хребты/долины), высоты по допущению постоянного склона (ИНВЕНТ). Также Zhu (2014) dichotomizing
-   (C&G); Christensen «fitting a triangulation to contour lines» (Auto-Carto 8). (verified-поиск)
-3. **Связать с СОУНДИНГОМ (идея автора) — лучше литературного скелета:** ломать плоскую грань не
-   выдуманной скелетной точкой, а РЕАЛЬНЫМ соундингом рядом/внутри (измерение, не инвент — принцип
-   leadline). В литературе как named-метода нет; наш предпочтительный путь.
+1. **Edge-flip/swap (Ware 1998, DOI:10.1016/S0098-3004(97)00088-5)** = connect flat face to **another isobath**: flip internal diagonal with neighbor → 2 non-flat triangles, NO new points; neighbor supplies vertex at different level. **Constraint:** convex pair only (no angle >180°); doesn't help in closed flat pocket.
+2. **Point insertion (Steiner/skeleton)** where flip doesn't help: **Dakowicz & Gold (2003)**, "Extracting meaningful slopes from terrain contours", *IJCGA* 13(4):339–357—skeleton/medial axis points (ridges/valleys), heights from constant-slope assumption (INVENTED). Also Zhu (2014) dichotomizing (C&G); Christensen "fitting a triangulation to contour lines" (Auto-Carto 8). (verified-search)
+3. **Link to SOUNDING (author's idea)—better than literary skeleton:** break flat face not with invented skeleton point but with REAL sounding nearby/inside (measurement, not invention—leadline principle). No named method in literature; our preferred path.
 
-**Порядок коррекции для leadline:** (а) соундинг рядом → связать с ним (реальная высота); (б) иначе и
-пара выпуклая → флип к соседней изобате (Ware, без инвента); (в) замкнутый карман без соундинга →
-skeleton-точка (Gold-Dakowicz) с НИЗКИМ confidence, либо пометить плоской (честный остаток).
+**Correction order for leadline:** (a) sounding nearby → link it (real depth); (b) otherwise and pair convex → flip to neighboring isobath (Ware, no invention); (c) closed pocket without sounding → skeleton point (Gold–Dakowicz) with LOW confidence, or mark flat (honest remainder).
 
-> Поправка (2026-06-21): идея автора — НЕ «плоский треугольник = признак банки», а «плоскую грань
-> ИСПРАВЛЯТЬ, связав вершины-изобаты с соундингом или другой изобатой». Детекция банки/ямы (042) и
-> исправление плоской грани (041) — разные шаги.
+> Correction (2026-06-21): author's idea—NOT "flat triangle = sign of bank" but "fix flat face by linking isobath-vertices to sounding or another isobath." Bank/pit detection (042) and flat face correction (041) are separate steps.
 
-## Вариант «тальвег до ближайшего соундинга» (идея автора, 2026-06-22)
+## Variant "thalweg to nearest sounding" (author's idea, 2026-06-22)
 
-Усиление варианта 3 (связь с соундингом): ломать плоскую грань не одним ребром, а **линией тальвега
-(русло — для ямы) или гребня (для банки)** через грань, заякоренной на ближайший РЕАЛЬНЫЙ соундинг
-(реальная высота на конце, а не выдуманный склон).
+Strengthening variant 3 (sounding link): break flat face not with one edge but **with thalweg line (channel—for pit) or ridge line (for bank)** through the face, anchored at the nearest REAL sounding (real depth at the end, not invented slope).
 
-- **= скелет/медиальная ось Gold-Dakowicz (2003)**, но с реальным соундингом вместо инвент-склона.
-- **= drainage enforcement, ANUDEM (Hutchinson, M.F. 1989, *J. Hydrology* 106:211–232)** — прожиг
-  тальвега через плоский участок убирает ложные плато/ямы. Уже в досье §6 (тальвеги / ANUDEM).
-- **Направление линии** (гребень вверх / тальвег вниз) задаёт ЗНАК из детекции 042 (TPI: банка→гребень,
-  яма→тальвег). Так 041 (исправление) + 042 (детекция) + §6 (тальвеги) смыкаются.
-- TIN-native: тальвег — это вставка вершин/рёбер по DCEL (§6 машинерия), не растр; высоты — из
-  соундинга (измерение), bracket держится, originals immutable.
+- **= skeleton/medial axis Gold–Dakowicz (2003)**, but with real sounding instead of invented slope.
+- **= drainage enforcement, ANUDEM (Hutchinson, M.F. 1989, *J. Hydrology* 106:211–232)**—burning thalweg through flat area removes false plateaus/pits. Already in spec §6 (thalwegs / ANUDEM).
+- **Line direction** (ridge up / thalweg down) is set by SIGN from detection 042 (TPI: bank→ridge, pit→thalweg). Thus 041 (correction) + 042 (detection) + §6 (thalwegs) connect.
+- TIN-native: thalweg is vertex/edge insertion via DCEL (§6 machinery), not raster; heights from sounding (measurement), bracket holds, originals immutable.
 
-> Переиспользовать §6 досье (тальвег/долинные линии, LANDMARK-вдохновлённое извлечение, ANUDEM-carving)
-> — не дублировать.
+> Reuse §6 spec (thalweg/valley lines, LANDMARK-inspired extraction, ANUDEM-carving)—don't duplicate.
 
-## План (2026-06-23, агент 041)
-Новый модуль src/geomorph/flat_correct.{h,cpp} (стаб готов, в CMake). Сначала ОЦЕНИ: где плоские грани
-(равный z всех 3 вершин) возникают и сколько их на фикстурах (аналитика/реальный чарт). Реализуй коррекцию
-edge-swap по Ware 1998 (досье §10.4): для плоской грани, делящей ребро с не-плоским соседом, выполнить
-Делоне-валидный flip (через ТОЧНЫЙ inCircle), если он убирает плоскую грань и не нарушает constrained-рёбра
-(контур/стена НЕ флипаются). Работай НАД CdtInput/Triangulation (новый результат), НЕ редактируя cdt.cpp/
-dcel.cpp ядро. Любой исход — результат: если плоских мало и эффекта нет — честно зафиксируй.
-Тест (tests/flat_correct_test.cpp, стаб): на фикстуре с плоской гранью — после коррекции плоских меньше;
-constrained-рёбра не флипнуты; оригиналы (вершины) не двигаются; детерминизм. Гейт tools/flat_gate.cpp
-(стаб, в CMake): поверхность до/после (ложные террасы исчезают). Скептик 2-3 грани руками.
-МОЖНО: src/geomorph/flat_correct.{h,cpp}, tests/flat_correct_test.cpp, tools/flat_gate.cpp, tools/plot_flat.py,
-gates/. НЕЛЬЗЯ: CMake/JOURNEY/DECISIONS/ядро(cdt/dcel/predicates), коммит. Источник Ware 1998 — формула, не код.
+## Plan (2026-06-23, agent 041)
+New module src/geomorph/flat_correct.{h,cpp} (stub ready, in CMake). First ASSESS: where flat faces (equal z of all 3 vertices) arise and how many on fixtures (analytic/real chart). Implement correction via edge-swap per Ware 1998 (spec §10.4): for a flat face sharing an edge with a non-flat neighbor, perform Delaunay-valid flip (via EXACT inCircle), if it removes the flat face and doesn't violate constrained edges (contours/walls NOT flipped). Work ABOVE CdtInput/Triangulation (new result), NOT editing cdt.cpp/dcel.cpp core. Any outcome is a result: if few flats and effect unnoticed—honestly fix it. Test (tests/flat_correct_test.cpp, stub): on fixture with flat face—after correction fewer flats; constrained edges not flipped; originals (vertices) don't move; determinism. Gate tools/flat_gate.cpp (stub, in CMake): surface before/after (false terraces vanish). Skeptic 2–3 faces by hand. ALLOWED: src/geomorph/flat_correct.{h,cpp}, tests/flat_correct_test.cpp, tools/flat_gate.cpp, tools/plot_flat.py, gates/. FORBIDDEN: CMake/JOURNEY/DECISIONS/core(cdt/dcel/predicates), commit. Source Ware 1998—formula, not code.
 
 
-## ✅ Завершено (2026-06-23)
-flat_correct edge-swap Ware 1998 (data-dependent, не Делоне). Плоские ENC 22-55%, убрано −9..21%. Остаток — карманы под Steiner (040). 8 тестов, гейт 041_flat_correct.
+## ✅ Completed (2026-06-23)
+flat_correct edge-swap Ware 1998 (data-dependent, not Delaunay). Flat ENC 22–55%, removed −9..21%. Remainder—pockets for Steiner (040). 8 tests, gate 041_flat_correct.

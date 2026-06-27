@@ -1,297 +1,296 @@
-# PIPELINE.md — как устроен leadline и что конкретно проверяется (as-built vs BRIEF)
+# PIPELINE.md — how leadline is built and what exactly is checked (as-built vs BRIEF)
 
-_Снимок «как оно сейчас на самом деле», 2026-06-24._ Источник истины по сделанному — `git` +
-[TIMELOG.md](../TIMELOG.md); по scope — [BRIEF.md](../BRIEF.md) §6 и [ROADMAP.md](ROADMAP.md);
-методы Стадии 4 — [GEOMORPHOLOGY_METHODS.md](GEOMORPHOLOGY_METHODS.md). Эта дока описывает **что
-происходит в коде** и **чем это отличается от BRIEF**. Где дока и BRIEF расходятся — BRIEF
-авторитетнее по замыслу, эта дока честнее по факту.
+_Snapshot "how it really is now", 2026-06-24._ Source of truth for what's done — `git` +
+[TIMELOG.md](../TIMELOG.md); for scope — [BRIEF.md](../BRIEF.md) §6 and [ROADMAP.md](ROADMAP.md);
+Stage 4 methods — [GEOMORPHOLOGY_METHODS.md](GEOMORPHOLOGY_METHODS.md). This doc describes **what
+happens in code** and **how it differs from BRIEF**. Where doc and BRIEF diverge — BRIEF
+is more authoritative on intent, this doc more honest on fact.
 
 ---
 
-## 0. Идея и инвариантная философия
+## 0. Idea and invariant philosophy
 
-leadline берёт **разреженный векторный чарт** (контуры + соундинги + DEPARE + стены) и строит
-advisory-реконструкцию между charted-контурами, **никогда не противореча источнику**. Поверхность —
-**только TIN** (нерегулярная триангуляция Делоне с ограничениями); растровой сетки в пайплайне нет
-(плотный DTM — только held-out правда для валидации).
+leadline takes **sparse vector chart** (contours + soundings + DEPARE + walls) and builds
+advisory-reconstruction between charted-contours, **never contradicting source**. Surface is
+**TIN only** (irregular constrained Delaunay triangulation); no raster grid in pipeline
+(dense DTM is held-out truth for validation only).
 
-Главный pivot Стадии 4: старый тезис «геоморф обязан побить P1 по RMSE» снят. P1 на constrained
-Delaunay TIN оказался сильным baseline, а многие сглаживающие/аппроксимирующие операторы ухудшали
-held-out RMSE. Product v1 теперь формулируется как **chart-preserving advisory layer**:
-C1/display surface + confidence + morphology/probe layers + честная per-region validation.
+Main Stage 4 pivot: old thesis "geomorph must beat P1 on RMSE" dropped. P1 on constrained
+Delaunay TIN proved strong baseline, and many smoothing/approximating operators degraded
+held-out RMSE. Product v1 now formulated as **chart-preserving advisory layer**:
+C1/display surface + confidence + morphology/probe layers + honest per-region validation.
 
-Поэтому в коде и документации есть два разных пути:
-- **Product path:** sparse chart → CDT/DCEL/walls → P1 baseline → C1/display surface (сейчас
-  Clough-Tocher с tension) → confidence → viewer/probe/VTK export → validation.
+So code and documentation have two different paths:
+- **Product path:** sparse chart → CDT/DCEL/walls → P1 baseline → C1/display surface (currently
+  Clough-Tocher with tension) → confidence → viewer/probe/VTK export → validation.
 - **Experiment path:** MLS/TangentBlend, DDT, sliver/off-center refinement, skeleton/thalweg, Hormann,
-  error-driven placement, feature-labeling. Эти модули не становятся product default без отдельного
-  решения, теста и visual gate.
+  error-driven placement, feature-labeling. These modules don't become product default without separate
+  decision, testing, and visual gate.
 
-Два правила, которые держат весь проект (CLAUDE.md, BRIEF §6/§7):
-- **«Не видно — не сделано»:** стадия не существует без гейт-картинки в `gates/`.
-- **«Не проверено — не сделано»:** стадия не существует без инвариант-теста.
+Two rules holding the whole project (CLAUDE.md, BRIEF §6/§7):
+- **"Not visible — not done":** stage exists only with gate image in `gates/`.
+- **"Not tested — not done":** stage exists only with invariant test.
 
-Геометрия **точная**: предикаты `orient2d`/`inCircle` в `__int128`, без float-эпсилонов. Новые
-вершины кладутся строго внутри грани / на ограниченное ребро → построенных точек пересечения нет,
-снэп не нужен.
+Geometry is **exact**: predicates `orient2d`/`inCircle` in `__int128`, no float-epsilons. New
+vertices placed strictly inside face / on constrained edge → no constructed intersection points,
+no snap needed.
 
 ---
 
-## 1. Сквозной поток данных
+## 1. End-to-end data flow
 
 ```
-                          ┌─ held-out truth DTM (только для валидации, НЕ вход) ─┐
-                          ▼                                                       ▼
- seabed/truth_field ─► contour_extract + sounding_sample ─► chart (SparseChart)   validate/
-   (аналитика ИЛИ          (marching squares,                  = ВХОД пайплайна    error_metrics
-    реальный DTM)           редкая выборка)                          │            (RMSE по регионам)
-                                                                     ▼                  ▲
+                          ┌─ held-out truth DTM (validation only, NOT input) ─┐
+                          ▼                                                     ▼
+ seabed/truth_field ─► contour_extract + sounding_sample ─► chart (SparseChart) validate/
+   (analytic OR          (marching squares,                  = PIPELINE INPUT    error_metrics
+    real DTM)            sparse sample)                           │            (RMSE by region)
+                                                                   ▼                  ▲
                                           cdt_input ─► cdt (constrained Delaunay) ─► dcel
-                                          (дедуп узлов,   (Bowyer–Watson + Anglada)  (half-edge,
-                                           wall-флаги)            │                   wall-барьер)
+                                          (node dedup,    (Bowyer–Watson + Anglada)  (half-edge,
+                                           wall-flags)            │                   wall-barrier)
                                                                   ▼                        │
-                                                            tin_field (P1 глубина) ────────┤
+                                                            tin_field (P1 depth) ────────┤
                                                                   │                        ▼
-                                  interpolate/sample (P1 baryDepth) ─► contour_tin ─► .iso (Стадия 3)
+                                  interpolate/sample (P1 baryDepth) ─► contour_tin ─► .iso (Stage 3)
                                                                   │   (face-marching)
                                                                   ▼
                           geomorph/{slope,confidence,features} + interpolate/{clough_tocher,aniso,...}
-                                              (Стадия 4 product+experiments, см. §6)
+                                              (Stage 4 product+experiments, see §6)
 ```
 
-Соответствие модулям BRIEF §5: `ingest` у нас разбит на 5 файлов (seabed/truth_field/
-contour_extract/sounding_sample/chart); `walls` не отдельный модуль — wall-семантика живёт в
-`cdt_input` (флаг) + `dcel` (барьер смежности); `routing` ещё не существует. Подробнее — §6.
+Correspondence to BRIEF §5 modules: `ingest` split into 5 files here (seabed/truth_field/
+contour_extract/sounding_sample/chart); `walls` not separate module — wall-semantics lives in
+`cdt_input` (flag) + `dcel` (adjacency barrier); `routing` not yet exists. Details — §6.
 
 ---
 
-## 2. Стадия 0 — фундамент (ГОТОВ)
+## 2. Stage 0 — foundation (READY)
 
-**Что делает.** Целочисленная геометрия и точные предикаты — техническая основа всего.
+**What it does.** Integer geometry and exact predicates — technical foundation of everything.
 
-| Модуль | Что |
+| Module | What |
 |---|---|
-| `point.h` | `Point{int64_t x,y}` на целочисленной сетке; точное равенство |
-| `grid.h` | `kGridMax = 2^29` — граница, при которой детерминанты orient2d/inCircle влезают в `__int128` |
-| `predicates.{h,cpp}` | `orient2d(a,b,c)`, `inCircle(a,b,c,d)` — точный знак в `__int128`, `sign128` |
-| `quantizer.{h,cpp}` | world ↔ grid (`toGrid`/`toWorldX/Y`), фикс. scale+origin |
-| `seabed.{h,cpp}` | `seabedDepth(x,y)` — аналитическое дно (склон + канал + банка + стена), только правда |
-| `truth_field.{h,cpp}` | `TruthField` (плотная сетка глубин) + `sampleSeabed`, текстовый I/O — только правда |
+| `point.h` | `Point{int64_t x,y}` on integer grid; exact equality |
+| `grid.h` | `kGridMax = 2^29` — boundary at which orient2d/inCircle determinants fit in `__int128` |
+| `predicates.{h,cpp}` | `orient2d(a,b,c)`, `inCircle(a,b,c,d)` — exact sign in `__int128`, `sign128` |
+| `quantizer.{h,cpp}` | world ↔ grid (`toGrid`/`toWorldX/Y`), fixed scale+origin |
+| `seabed.{h,cpp}` | `seabedDepth(x,y)` — analytic seabed (slope + channel + bank + wall), truth only |
+| `truth_field.{h,cpp}` | `TruthField` (dense depth grid) + `sampleSeabed`, text I/O — truth only |
 
-**Что проверяется.** `predicates_test`: orient2d даёт верный знак там, где `double` округляет в 0;
-`inCircle` точен у со-окружностных и на масштабе ~2^29 (различает inside/on/outside на ±1).
-`geometry_test`: round-trip world→grid→world без потерь. `seabed_test`: канал глубже флангов,
-банка мельче, стена — разрыв > 0.5·step; детерминизм.
+**What's tested.** `predicates_test`: orient2d gives correct sign where `double` rounds to 0;
+`inCircle` exact on co-circular and at scale ~2^29 (distinguishes inside/on/outside at ±1).
+`geometry_test`: round-trip world→grid→world lossless. `seabed_test`: channel deeper than flanks,
+bank shallower, wall — discontinuity > 0.5·step; determinism.
 
-**vs BRIEF.** §2 (exact predicates) — выполнено и сверх: own `__int128` вместо Shewchuk
-`predicates.c`. §1 (truth только для валидации) — соблюдено.
+**vs BRIEF.** §2 (exact predicates) — fulfilled and beyond: own `__int128` instead of Shewchuk
+`predicates.c`. §1 (truth for validation only) — honored.
 
 ---
 
-## 3. Стадия 1 — ingest / sparse-source (ЗАКРЫТА: M1 аналитика + M2 реальные данные)
+## 3. Stage 1 — ingest / sparse-source (CLOSED: M1 analytic + M2 real data)
 
-**Что делает.** Из плотной правды строит **разреженный вход** на целочисленной сетке.
+**What it does.** From dense truth builds **sparse input** on integer grid.
 
-| Модуль | Что |
+| Module | What |
 |---|---|
-| `contour_extract.{h,cpp}` | marching squares по truth-полю → `Contour{level, segments}`; вершины квантованы, immutable; сёдла (cases 5/10) зафиксированы |
-| `sounding_sample.{h,cpp}` | редкая выборка `Sounding{pos,depth}` каждые `step` узлов |
-| `chart.{h,cpp}` | сборка `SparseChart{contours, soundings, depare, walls}` (= **вход пайплайна**) + текстовый read/write |
+| `contour_extract.{h,cpp}` | marching squares over truth field → `Contour{level, segments}`; vertices quantized, immutable; saddles (cases 5/10) fixed |
+| `sounding_sample.{h,cpp}` | sparse sample `Sounding{pos,depth}` every `step` nodes |
+| `chart.{h,cpp}` | assemble `SparseChart{contours, soundings, depare, walls}` (= **pipeline input**) + text read/write |
 
-**CLI.** `stage1 <outdir>` (аналитика → truth.grid + sparse.chart, уровни {10,15,20}, DEPARE
-10–20, стена); `stage1-grid <in.grid> <out.chart>` (реальный DTM, уровни/DEPARE из диапазона глубин);
-`gen-seabed <out.grid>`. Реальный ingest — Python на границе: `tools/ingest_dtm.py` (EMODnet,
+**CLI.** `stage1 <outdir>` (analytic → truth.grid + sparse.chart, levels {10,15,20}, DEPARE
+10–20, wall); `stage1-grid <in.grid> <out.chart>` (real DTM, levels/DEPARE from depth range);
+`gen-seabed <out.grid>`. Real ingest — Python at boundary: `tools/ingest_dtm.py` (EMODnet,
 rasterio), `tools/ingest_s57.py` (NOAA ENC S-57, pyogrio+shapely).
 
-**Гейты.** `gates/stage1_sparse_over_truth.png` (M1), `gates/stage1_real_sparse_over_truth.png` +
+**Gates.** `gates/stage1_sparse_over_truth.png` (M1), `gates/stage1_real_sparse_over_truth.png` +
 `gates/real_enc_chart_us5ny1cm.png` (M2).
 
-**Что проверяется.** `chart_test`: round-trip сохраняет уровни/эндпоинты/позиции/глубины с нулевым
-отклонением; все вершины в пределах сетки. `contour_test`: изобата рампы z=x на уровне L — вертикаль
-x=L; уровень вне диапазона пуст. `sounding_test`: счётчик субсетки верен, глубина = правде,
-детерминизм. `real_ingest_test`: реальный EMODnet и реальный ENC проходят тот же пайплайн и
-round-trip-ятся точно.
+**What's tested.** `chart_test`: round-trip preserves levels/endpoints/positions/depths with zero
+deviation; all vertices within grid. `contour_test`: ramp isobath z=x at level L is vertical
+x=L; level outside range empty. `sounding_test`: sub-grid counter correct, depth = truth,
+determinism. `real_ingest_test`: real EMODnet and real ENC pass same pipeline and
+round-trip exactly.
 
-**vs BRIEF.** §6 Стадия 1 — выполнено полностью (один чарт, без пересечений). §4 «sparse-source
-trick» (плотный DTM → грубые контуры + соундинги, правду в сторону) — реализовано.
-
----
-
-## 4. Стадия 2 — CDT + стены + DCEL (ЗАКРЫТА, гейт принят)
-
-**Что делает.** Строит **депт-несущий TIN**: контуры/коастлайны/стены становятся рёбрами сетки,
-оригиналы immutable, через стену смежность разорвана.
-
-| Модуль | Что |
-|---|---|
-| `cdt.{h,cpp}` | `delaunay` (Bowyer–Watson, super-triangle + удаление); `delaunayConstrained` (Anglada: вставка ограничения ре-триангуляцией псевдополигона; split на коллинеарных; **пересекающиеся ограничения отвергаются**, не снапаются) |
-| `cdt_input.{h,cpp}` | `cdtInputFromChart` — узлы (дедуп по точной координате), per-node depth, wall-флаги, constraints; `resolveWallNodeDepth` — глубина wall-узла = ближайший non-wall сосед в one-ring (детерминированно) |
-| `dcel.{h,cpp}` | `buildDcel` (half-edge: twin/next/face); `neighborFace` = −1 через wall/границу — **барьер** |
-| `tin_field.{h,cpp}` | `TinField{ct, depth}` + `faceDepths(face)` — депт-несущая поверхность |
-
-**CLI.** `cdt <chart> <out.tin>` (CDT + `.tin` v2 для просмотра constrained mesh);
-`triangulate <chart> <out.tin>` (неограниченная Делоне). Важно: product-команды, которые строят
-depth surface (`densify`, Stage 4/viewer paths), перед интерполяцией делают `resolveWallNodeDepth`;
-сырой `cdt`-export сам wall-depth не резолвит и не должен считаться финальной depth surface.
-
-**Гейты.** `gates/stage2_cdt_analytic.png`, `gates/stage2_cdt_enc_us5ny1cm.png`.
-
-**Что проверяется.** `cdt_test`: Делоне CCW + inCircle-свойство (вкл. 4×4 со-окружностный стресс);
-ограничение-существующее ребро помечается без перестройки; пересекающее — вставляется по Anglada;
-**пересекающиеся ограничения бросают исключение**; детерминизм индексов. `dcel_test`:
-twin(twin)==he, цикл next=3, Эйлер V−E+F=2, **wall блокирует neighborFace**. `stage2_invariants_test`:
-на реальном ENC — все constraints присутствуют рёбрами, оригиналы точно, **ни одно ребро не
-пересекает стену**. `cdt_input_test`: дедуп общей вершины, wall-флаги, перенос глубин.
-
-**vs BRIEF.** §6 Стадия 2 — выполнено. Отклонение по замыслу: own CDT (Anglada) вместо Triangle;
-стены не как «дублированные вершины на двух z», а как **constrained-рёбра с барьером смежности** +
-честная односторонняя глубина узла (двусторонний z-скачок отложен на Стадию 4 — см. §8).
+**vs BRIEF.** §6 Stage 1 — fully implemented (one chart, no intersections). §4 "sparse-source
+trick" (dense DTM → coarse contours + soundings, truth set aside) — implemented.
 
 ---
 
-## 5. Стадия 3 — наивная интерполяция + контуринг (ЗАКРЫТА, гейт принят)
+## 4. Stage 2 — CDT + walls + DCEL (CLOSED, gate accepted)
 
-**Что делает.** Нарочно **наивная** база: P1-линейная поверхность на гранях + плотные изобаты;
-угловатость/террасы намеренны (мотивация Стадии 4).
+**What it does.** Builds **depth-bearing TIN**: contours/coastlines/walls become mesh edges,
+originals immutable, adjacency across wall broken.
 
-| Модуль | Что |
+| Module | What |
 |---|---|
-| `interpolate/sample.{h,cpp}` | `locateFace` (visibility-walk по orient2d, fallback на перебор); `baryDepth` (P1 барицентрика, точные площади `det2` в `__int128`, originals-exact); `sampleDepth` (nullopt вне оболочки) |
-| `contour_tin.{h,cpp}` | `contourLevel` — face-marching: на грани уровень пересекает ровно 2 ребра → один `IsoSeg{double}`; tie-правило `z≥L="above"`; стены — барьеры |
+| `cdt.{h,cpp}` | `delaunay` (Bowyer–Watson, super-triangle + removal); `delauneyConstrained` (Anglada: insert constraint by pseudo-polygon re-triangulation; split on collinear; **intersecting constraints rejected**, not snapped) |
+| `cdt_input.{h,cpp}` | `cdtInputFromChart` — nodes (dedup by exact coordinate), per-node depth, wall-flags, constraints; `resolveWallNodeDepth` — wall-node depth = nearest non-wall neighbor in one-ring (deterministic) |
+| `dcel.{h,cpp}` | `buildDcel` (half-edge: twin/next/face); `neighborFace` = −1 across wall/boundary — **barrier** |
+| `tin_field.{h,cpp}` | `TinField{ct, depth}` + `faceDepths(face)` — depth-bearing surface |
 
-**CLI.** `densify <chart> <out.iso> [interval]` — chart → CDT → резолв глубин → TinField → плотные
-изобаты строго между source-уровнями (по умолч. 1 м).
+**CLI.** `cdt <chart> <out.tin>` (CDT + `.tin` v2 for viewing constrained mesh);
+`triangulate <chart> <out.tin>` (unconstrained Delaunay). Important: product commands building
+depth surface (`densify`, Stage 4/viewer paths) do `resolveWallNodeDepth` before interpolation;
+raw `cdt`-export doesn't resolve wall-depth itself and should not be considered final depth surface.
 
-**Гейт.** `gates/stage3_naive_isobaths.png` (до/после/правда + зум).
+**Gates.** `gates/stage2_cdt_analytic.png`, `gates/stage2_cdt_enc_us5ny1cm.png`.
 
-**Что проверяется.** `stage3_bracket_test`: **каждый** densified-сегмент уровня L лежит на грани,
-чьи угловые глубины брекетят L (нарушений 0); originals точно; детерминизм. `sample_test`:
-барицентрика по ручным значениям; locate внутри/вне; детерминизм. `contour_tin_test`: ручной
-одно-треугольник (середины straddle-рёбер); уровень вне диапазона пуст; вершина ровно на уровне —
-корректные/нулевые сегменты. `tin_field_test`: depth выровнен с вершинами, `faceDepths` в порядке a,b,c.
-`wall_depth_test`: резолв убивает 0-шип у стены, non-wall узлы не тронуты, детерминизм.
+**What's tested.** `cdt_test`: Delaunay CCW + inCircle property (incl. 4×4 co-circular stress);
+existing-constraint edge marked without rebuild; intersecting inserted by Anglada;
+**intersecting constraints throw exception**; index determinism. `dcel_test`:
+twin(twin)==he, next=3 cycle, Euler V−E+F=2, **wall blocks neighborFace**. `stage2_invariants_test`:
+on real ENC — all constraints present as edges, originals exact, **no edge crosses wall**. `cdt_input_test`:
+dedup shared vertex, wall-flags, depth transfer.
 
-**vs BRIEF.** §6 Стадия 3 — выполнено, с осознанными сужениями: только **P1** (Coons и вставка
-refinement-вершин отложены — сглаживание спрятало бы террасы, которые гейт обязан показать; задача
-040). Вырожденная wall-грань: контуринг уважает стену как барьер (отдельной «контур вдоль
-break-line» ветки пока нет — см. §8).
+**vs BRIEF.** §6 Stage 2 — implemented. Design deviation: own CDT (Anglada) instead of Triangle;
+walls not as "duplicated vertices at two z", but as **constrained-edges with adjacency barrier** +
+honest one-sided node depth (two-sided z-jump deferred to Stage 4 — see §8).
 
 ---
 
-## 6. Стадия 4 — advisory surface + morphology (В РАБОТЕ)
+## 5. Stage 3 — naive interpolation + contouring (CLOSED, gate accepted)
 
-**Что построено и протестировано.**
+**What it does.** Intentionally **naive** baseline: P1-linear surface on faces + dense isobaths;
+angularity/terraces intentional (Stage 4 motivation).
 
-| Модуль | Что |
+| Module | What |
 |---|---|
-| `geomorph/slope.{h,cpp}` | `faceSlope` — per-face градиент (dz/dx,dz/dy), наклон, экспозиция (aspect, −1 если плоско) |
-| `geomorph/anisotropy.{h,cpp}` | per-vertex structure tensor S=Σ A·g·gᵀ по one-ring; `solve2x2` → `DirectionField{theta, coherence}` |
-| `geomorph/confidence.{h,cpp}` | `confidenceAt` = exp(−(d/dRef)²), d = min расстояние до углов грани; C=1 у узла, →0 в зазорах |
-| `interpolate/clough_tocher.{h,cpp}` | product/display C1 surface: vertex-gradient based Clough-Tocher с tension против звона; originals-pin через интерполяцию вершин |
-| `interpolate/aniso_estimator.{h,cpp}` | общий фасад оценки `anisoEstimateAt`: MLS/TangentBlend/CloughTocher методы, k-ring wall barrier, hard-pin originals |
-| `validate/error_metrics.{h,cpp}` | `regionReports` — сэмпл правды, P1 vs геоморф, RMSE/meanAbs/maxAbs по регионам (Channel/Bank/Slope/Wall) + reduction% |
-| `debug/probe.*`, `export/probe_json.*`, `export/viewer_*` | визуальный gate/debug channel: слои, ориентиры, inserted points, viewer/probe export |
+| `interpolate/sample.{h,cpp}` | `locateFace` (visibility-walk by orient2d, fallback to brute-force); `baryDepth` (P1 barycentric, exact areas `det2` in `__int128`, originals-exact); `sampleDepth` (nullopt outside hull) |
+| `contour_tin.{h,cpp}` | `contourLevel` — face-marching: level crosses exactly 2 edges on face → one `IsoSeg{double}`; tie-rule `z≥L="above"`; walls — barriers |
 
-**CLI.** `stage4 <outdir>` — строит analytic Stage 4 mesh, сэмплит truth/naive/advisory/confidence
-и пишет `metrics.txt`. `viewer-export`/`viewer-export-chart` — основной путь визуального гейта;
+**CLI.** `densify <chart> <out.iso> [interval]` — chart → CDT → resolve depths → TinField → dense
+isobaths strictly between source-levels (default 1 m).
+
+**Gate.** `gates/stage3_naive_isobaths.png` (before/after/truth + zoom).
+
+**What's tested.** `stage3_bracket_test`: **every** densified segment of level L lies on face
+whose corner depths bracket L (zero violations); originals exact; determinism. `sample_test`:
+barycentric by hand values; locate inside/outside; determinism. `contour_tin_test`: single-triangle
+by hand (straddle-edge midpoints); level outside range empty; vertex exactly on level —
+correct/null segments. `tin_field_test`: depth aligned with vertices, `faceDepths` in order a,b,c.
+`wall_depth_test`: resolve kills 0-spike at wall, non-wall nodes untouched, determinism.
+
+**vs BRIEF.** §6 Stage 3 — implemented with deliberate narrowing: **P1 only** (Coons and refinement
+vertex insertion deferred — smoothing would hide terraces that gate must show; task 040).
+Degenerate wall-face: contouring respects wall as barrier (separate "contour along break-line"
+branch not yet — see §8).
+
+---
+
+## 6. Stage 4 — advisory surface + morphology (IN PROGRESS)
+
+**What's built and tested.**
+
+| Module | What |
+|---|---|
+| `geomorph/slope.{h,cpp}` | `faceSlope` — per-face gradient (dz/dx,dz/dy), inclination, aspect (−1 if flat) |
+| `geomorph/anisotropy.{h,cpp}` | per-vertex structure tensor S=Σ A·g·gᵀ over one-ring; `solve2x2` → `DirectionField{theta, coherence}` |
+| `geomorph/confidence.{h,cpp}` | `confidenceAt` = exp(−(d/dRef)²), d = min distance to face corners; C=1 at node, →0 in gaps |
+| `interpolate/clough_tocher.{h,cpp}` | product/display C1 surface: vertex-gradient Clough-Tocher with tension vs ringing; originals-pin via vertex interpolation |
+| `interpolate/aniso_estimator.{h,cpp}` | common facade for `anisoEstimateAt`: MLS/TangentBlend/CloughTocher methods, k-ring wall barrier, hard-pin originals |
+| `validate/error_metrics.{h,cpp}` | `regionReports` — sample truth, P1 vs geomorph, RMSE/meanAbs/maxAbs by region (Channel/Bank/Slope/Wall) + reduction% |
+| `debug/probe.*`, `export/probe_json.*`, `export/viewer_*` | visual gate/debug channel: layers, landmarks, inserted points, viewer/probe export |
+
+**CLI.** `stage4 <outdir>` — builds analytic Stage 4 mesh, samples truth/naive/advisory/confidence
+and writes `metrics.txt`. `viewer-export`/`viewer-export-chart` — main visual gate path;
 `vtk-export` — ParaView bundle.
 
-**Гейты.** `gates/stage4_honest_geomorph_vs_naive.png` — честный негатив старого RMSE-headline.
-Новые gate-кандидаты Stage 4 живут в viewer/probe и отдельных экспериментальных картинках
+**Gates.** `gates/stage4_honest_geomorph_vs_naive.png` — honest negative of old RMSE-headline.
+New Stage 4 gate candidates live in viewer/probe and separate experimental images
 (`confidence_analytic.png`, `084_ddt_*`, `skeleton_083a.png`, wall/profile/headline gates).
 
-**Главная находка (честно).** Геоморф-операторы НЕ получили стабильного RMSE-win над P1: MLS/
-steered-mean/TangentBlend/часть C1-подходов часто ухудшали held-out error. Это меняет story:
-значение product path — не «магически точнее P1», а **advisory chart-preserving reconstruction** с
-видимой confidence, C1/display-гладкостью и морфологическими подсказками. Любой новый интерполянт
-(Hormann, placement, DDT+thalweg) идёт как experiment с kill-criterion.
+**Main finding (honestly).** Geomorph operators did NOT get stable RMSE-win over P1: MLS/
+steered-mean/TangentBlend/some C1-approaches often degraded held-out error. This changes story:
+product path value — not "magically more accurate than P1", but **advisory chart-preserving reconstruction** with
+visible confidence, C1/display-smoothness and morphological hints. Any new interpolant
+(Hormann, placement, DDT+thalweg) goes as experiment with kill-criterion.
 
-**Что проверяется.** `slope_test` (восток→aspect 90, север→0, плоско→−1, детерминизм);
-`anisotropy_test` (solve2x2 на известных, линейное поле coherence=1, детерминизм);
-`confidence_test` (=1 у узла, монотонно падает, ∈[0,1], детерминизм); `aniso_estimator_test`
-(**originals-exact**, в диапазоне чарта и меняет поверхность, детерминизм); `error_metrics_test`
-(конечные per-region статы, детерминизм; верная классификация регионов).
+**What's tested.** `slope_test` (east→aspect 90, north→0, flat→−1, determinism);
+`anisotropy_test` (solve2x2 on known, linear field coherence=1, determinism);
+`confidence_test` (=1 at node, monotone decline, ∈[0,1], determinism); `aniso_estimator_test`
+(**originals-exact**, within chart range and changes surface, determinism); `error_metrics_test`
+(final per-region stats, determinism; correct region classification).
 
-**vs BRIEF.** §6 Стадия 4 — **частично и с pivot.** Построено: slope/aspect, structure tensor,
+**vs BRIEF.** §6 Stage 4 — **partial and with pivot.** Built: slope/aspect, structure tensor,
 confidence, C1/display surface, wall z-double, flow/curvature/bank/thalweg/carve/DDT/sliver/skeleton
-эксперименты и probe/export infrastructure. Не закрыто как product: 094 wall-aware source contours,
-085 visual probe gate, 083 skeleton+soundings thalweg, routing demo и финальная validation/story.
-Главное расхождение: BRIEF §7 ждал positive naive-vs-geomorph delta; фактически delta не является
-надёжным value proposition, поэтому продуктовая ценность переопределена как advisory morphology +
-confidence + chart preservation.
+experiments and probe/export infrastructure. Not closed as product: 094 wall-aware source contours,
+085 visual probe gate, 083 skeleton+soundings thalweg, routing demo and final validation/story.
+Main divergence: BRIEF §7 expected positive naive-vs-geomorph delta; actually delta is not reliable
+value proposition, so product value redefined as advisory morphology + confidence + chart preservation.
 
 ---
 
-## 7. Стадии 5–6 — НЕ начаты
+## 7. Stages 5–6 — NOT started
 
-- **Стадия 5 (routing-демо).** Product routing ещё не начат. План (бэклог 034–037): проходимость
-  `synthetic_depth − draft − UKC` с переносом confidence; три режима (raw / naive /
-  advisory/confidence) на одной области DEPARE 10–20, draft 12.5; опц. AIS-оверлей; гейт —
-  три-режимная панель с видимой неопределённостью.
-- **Стадия 6 (валидация + ассеты статьи).** Частично есть `validate/error_metrics` (RMSE по регионам).
-  План (038–039): полная per-region таблица + headline error-reduction + экспорт гейтов/метрик/TIMELOG.
+- **Stage 5 (routing-demo).** Product routing not yet started. Plan (backlog 034–037): passability
+  `synthetic_depth − draft − UKC` with confidence transfer; three modes (raw / naive /
+  advisory/confidence) on one DEPARE 10–20 area, draft 12.5; opt. AIS-overlay; gate —
+  three-mode panel with visible uncertainty.
+- **Stage 6 (validation + article assets).** Partial `validate/error_metrics` (RMSE by region) exists.
+  Plan (038–039): complete per-region table + headline error-reduction + export gates/metrics/TIMELOG.
 
 ---
 
-## 8. Что конкретно проверяется — по семьям инвариантов BRIEF §7
+## 8. What exactly is tested — by BRIEF §7 invariant families
 
-231 тест-кейс в прямом `leadline_tests` (свой харнес, `LL_TEST`), зелёные на снимке 2026-06-24.
-Канонический тяжёлый прогон — `scripts/check.sh` (lint + pre-push build/ctest). Раскладка по §7:
+231 test cases in direct `leadline_tests` (own harness, `LL_TEST`), green as of 2026-06-24.
+Canonical heavy run — `scripts/check.sh` (lint + pre-push build/ctest). Breakdown by §7:
 
-| Инвариант (§7) | Что значит | Где проверяется |
+| Invariant (§7) | What it means | Where tested |
 |---|---|---|
-| **Consistency** (hard) | каждый оригинальный соундинг/вершина контура воспроизведён точно (0 отклонения) | `chart_roundtrip…`, `stage2_enc_constraints…`, `stage3_originals_exact`, `aniso_originals_exact`, `real_ingest` (оба), `sample_barycentric` (в вершинах), `wall_depth` (non-wall), `cdt_input_carries_node_depth` |
-| **Bracket** | синтетическая изобата между двумя source-контурами численно остаётся между ними (0 нарушений) | `stage3_bracket_no_violations`, `contour_tin_test` (single-triangle, vertex-on-level), `chart_test` (DEPARE-диапазон) |
-| **Predicate exactness** | near-collinear / large-scale, где `double` врёт знаком, точный предикат даёт верный | `predicates_test` (orient2d/inCircle, масштаб 2^29), `cdt_test` (inCircle на со-окружностных), `anisotropy_solve2x2` |
-| **Naive-vs-advisory delta** | честное сравнение с P1, но НЕ главный value proposition | `error_metrics_test`, `headline_*`, Stage 4 metrics. Негативные/смешанные результаты фиксируются как kill-criteria, не скрываются |
-| **Wall-no-leak** | смежность/обход/контуринг не пересекают стену | `dcel_wall_blocks_adjacency`, `stage2_wall_no_leak…` |
-| **Determinism** (цель проекта) | один вход → байт-идентичный выход | CDT, sample, slope, anisotropy, confidence, surface methods, DDT/sliver/skeleton/probe/viewer exports и др. |
-| **Fidelity** (RMSE/mean-abs/max по регионам) | синтетика vs held-out правда | `validate/error_metrics` + `error_metrics_test` |
-| **Visual gates** | сами картинки/viewer = критерий приёмки | `gates/` + probe/viewer (`085`); новые feature tasks должны показывать свой слой через probe |
+| **Consistency** (hard) | every original sounding/contour vertex reproduced exactly (zero deviation) | `chart_roundtrip…`, `stage2_enc_constraints…`, `stage3_originals_exact`, `aniso_originals_exact`, `real_ingest` (both), `sample_barycentric` (at vertices), `wall_depth` (non-wall), `cdt_input_carries_node_depth` |
+| **Bracket** | synthetic isobath between two source-contours stays numerically between them (zero violations) | `stage3_bracket_no_violations`, `contour_tin_test` (single-triangle, vertex-on-level), `chart_test` (DEPARE-range) |
+| **Predicate exactness** | near-collinear / large-scale where `double` lies about sign, exact predicate gives correct | `predicates_test` (orient2d/inCircle, scale 2^29), `cdt_test` (inCircle on co-circular), `anisotropy_solve2x2` |
+| **Naive-vs-advisory delta** | honest P1 comparison, but NOT main value proposition | `error_metrics_test`, `headline_*`, Stage 4 metrics. Negative/mixed results recorded as kill-criteria, not hidden |
+| **Wall-no-leak** | adjacency/traversal/contouring don't cross wall | `dcel_wall_blocks_adjacency`, `stage2_wall_no_leak…` |
+| **Determinism** (project goal) | same input → byte-identical output | CDT, sample, slope, anisotropy, confidence, surface methods, DDT/sliver/skeleton/probe/viewer exports, etc. |
+| **Fidelity** (RMSE/mean-abs/max by region) | synthetic vs held-out truth | `validate/error_metrics` + `error_metrics_test` |
+| **Visual gates** | images/viewer themselves = acceptance criterion | `gates/` + probe/viewer (`085`); new feature tasks must show their layer via probe |
 
 ---
 
-## 9. Сводка «BRIEF §6 → факт»
+## 9. Summary "BRIEF §6 → fact"
 
-| Стадия (BRIEF §6) | План | Факт | Дельта |
+| Stage (BRIEF §6) | Plan | Fact | Delta |
 |---|---|---|---|
-| 0 фундамент | exact predicates + grid | ✅ own `__int128`, kGridMax 2^29 | сверх: own вместо Shewchuk.c |
-| 1 ingest | sparse-source, один чарт | ✅ M1 (аналитика) + M2 (EMODnet+ENC) | полностью |
-| 2 CDT+стены+DCEL | CDT, break-edges, барьер | ✅ Anglada CDT, DCEL wall-барьер | own CDT; стена = constrained+барьер, не z-дубль |
-| 3 интерполяция+контуринг | linear/Coons, плотные изобаты | ✅ P1 + face-marching | Coons/refinement отложены (040); wall-along-breakline ветки нет |
-| 4 advisory surface + morphology | slope/flow/curv/thalweg/аниз/confidence/DEPARE-gap | ⚠ product path: C1/display+confidence+probe; experiments: flow/curv/thalweg/DDT/sliver/skeleton | pivot: value = advisory morphology/confidence, не guaranteed RMSE-win; 094/085/083 ещё product blockers |
-| 5 routing-демо | три режима + confidence | ❌ не начато | бэклог 034–037 |
-| 6 валидация+статья | RMSE + ассеты | ⚠ частично (`error_metrics`) | бэклог 038–039 |
+| 0 foundation | exact predicates + grid | ✅ own `__int128`, kGridMax 2^29 | beyond: own instead of Shewchuk.c |
+| 1 ingest | sparse-source, one chart | ✅ M1 (analytic) + M2 (EMODnet+ENC) | complete |
+| 2 CDT+walls+DCEL | CDT, break-edges, barrier | ✅ Anglada CDT, DCEL wall-barrier | own CDT; wall = constrained+barrier, not z-duplicate |
+| 3 interpolation+contouring | linear/Coons, dense isobaths | ✅ P1 + face-marching | Coons/refinement deferred (040); no wall-along-breakline branch |
+| 4 advisory surface + morphology | slope/flow/curv/thalweg/aniso/confidence/DEPARE-gap | ⚠ product path: C1/display+confidence+probe; experiments: flow/curv/thalweg/DDT/sliver/skeleton | pivot: value = advisory morphology/confidence, not guaranteed RMSE-win; 094/085/083 still product blockers |
+| 5 routing-demo | three modes + confidence | ❌ not started | backlog 034–037 |
+| 6 validation+article | RMSE + assets | ⚠ partial (`error_metrics`) | backlog 038–039 |
 
 ---
 
-## 10. Осознанные отклонения от BRIEF (зафиксированы в DECISIONS)
+## 10. Conscious deviations from BRIEF (recorded in DECISIONS)
 
-- **Own CDT (Bowyer–Watson + Anglada)** вместо Triangle — минимум зависимостей, DCEL и так свой.
-- **Own тест-харнес** вместо Catch2 — офлайн, нулевая зависимость, тулчейн g++ 8.3.
-- **`ingest` разбит на 5 файлов** (seabed/truth_field/contour_extract/sounding_sample/chart) и
-  **нет отдельного `walls`** (wall-семантика в cdt_input+dcel) — иначе планировке BRIEF §5 следуем.
-- **Стена = constrained-ребро + барьер смежности** (а не «дублированные вершины на двух z»);
-  двусторонний z-скачок отложен.
-- **Стадия 4: pivot product story** — geomorph не обязан бить P1 по RMSE; ценность v1 =
-  chart-preserving advisory surface + confidence + morphology/probe. Отрицательные RMSE-результаты
-  остаются частью validation, но не headline.
+- **Own CDT (Bowyer–Watson + Anglada)** instead of Triangle — minimal dependencies, DCEL ours anyway.
+- **Own test-harness** instead of Catch2 — offline, zero dependency, g++ 8.3 toolchain.
+- **`ingest` split into 5 files** (seabed/truth_field/contour_extract/sounding_sample/chart) and
+  **no separate `walls`** (wall-semantics in cdt_input+dcel) — otherwise follow BRIEF §5 layout.
+- **Wall = constrained-edge + adjacency barrier** (not "duplicated vertices at two z");
+  two-sided z-jump deferred.
+- **Stage 4: pivot product story** — geomorph not obliged to beat P1 on RMSE; v1 value =
+  chart-preserving advisory surface + confidence + morphology/probe. Negative RMSE-results
+  stay part of validation, not headline.
 - **Product/experiment split:** Clough-Tocher display/confidence/viewer — product path v1; MLS/DDT/
-  sliver/skeleton/Hormann/placement — experiment path до отдельного решения.
+  sliver/skeleton/Hormann/placement — experiment path until separate decision.
 
 ---
 
-## 11. Как прогнать
+## 11. How to run
 
 ```
 cmake -B build/debug -S . -G Ninja -DCMAKE_BUILD_TYPE=Debug
 cmake --build build/debug
-( cd build/debug && ctest --output-on-failure )     # инварианты
-./build/debug/leadline stage1 out/                  # аналитика: truth.grid + sparse.chart
+( cd build/debug && ctest --output-on-failure )     # invariants
+./build/debug/leadline stage1 out/                  # analytic: truth.grid + sparse.chart
 ./build/debug/leadline cdt out/sparse.chart out/a.tin
 ./build/debug/leadline densify out/sparse.chart out/a.iso 1.0
 ./build/debug/leadline stage4 out/                  # advisory fields + metrics.txt
 ./build/debug/leadline viewer-export out/           # probe/viewer gate bundle
 ```
-Рендер гейтов — Python/C++ tools в `tools/` (только графика/диагностика); интерактивный gate —
-viewer/probe из 085.
+Gate rendering — Python/C++ tools in `tools/` (graphics/diagnostics only); interactive gate —
+viewer/probe from 085.

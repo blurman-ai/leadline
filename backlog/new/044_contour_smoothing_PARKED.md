@@ -1,33 +1,33 @@
-# 044 — Сглаживание синтетических изобат (аналог correct sharp angles) — ❄️ ПРИПАРКОВАНО (BRIEF §8.3, пост-v1)
+# 044 — Synthetic isobath smoothing (equivalent to correcting sharp angles) — ❄️ PARKED (BRIEF §8.3, post-v1)
 
-- Стадия: 6 / пост-v1
-- Модуль: CONTOUR (пост-обработка вывода)
-- Сложность: medium
-- Статус: ❄️ **ПРИПАРКОВАНО — НЕ НАЧИНАТЬ в v1** (BRIEF §8.3 «hydrographer's look»; CLAUDE.md «вне scope v1»)
+- Stage: 6 / post-v1
+- Module: CONTOUR (output post-processing)
+- Complexity: medium
+- Status: ❄️ **PARKED — DO NOT START in v1** (BRIEF §8.3 "hydrographer's look"; CLAUDE.md "out of scope v1")
 
-## Зачем заведено (это НЕ активная задача)
+## Why filed (this is NOT an active task)
 
-Зафиксировать публичный метод и решение, чтобы при выходе за v1 источник уже лежал, а не
-искался заново.
+Record a public method and solution, so that when moving beyond v1, the source is already at hand
+rather than searched for from scratch.
 
-## Суть (когда разморозим)
+## Essence (when unfrozen)
 
-Природный рельеф не даёт острых углов; угловатость изобат — артефакт дискретизации/линейной
-интерполяции. Сглаживать **только выходные** синтетические изобаты сплайном/генерализацией:
-- исходные вершины immutable;
-- bracket держится (сглаженная 12-м линия не покидает [10,15]);
-- чрезмерное сглаживание убивает узкие русла/гребни — баланс, поэтому косметика и пост-v1.
+Natural seabed does not produce sharp angles; isobath angularity is an artifact of discretization/linear
+interpolation. Smooth **output only** synthetic isobaths via spline/generalization:
+- original vertices immutable;
+- bracket holds (smoothed 12m line does not leave [10,15]);
+- excessive smoothing kills narrow channels/ridges — balance required, hence cosmetic and post-v1.
 
-## Публичные источники
+## Public sources
 
 - docs/GEOMORPHOLOGY_METHODS.md §14.4.
 - **Simplification of contour lines, based on axial splines, with high-quality results.**
   *Int. J. Geographical Information Science* (2023). DOI:10.1080/13658816.2023.2193969. (verified)
-- (классика) B-сплайн-моделирование изобат / cartographic generalization;
-  locally-adjusted curve approximation (JOSIS) — обзорно.
+- (classic) B-spline modeling of isobaths / cartographic generalization;
+  locally-adjusted curve approximation (JOSIS) — overview.
 
-## Clean-room заметки
+## Clean-room notes
 
-- Метод публичный. Сглаживание **выхода**, не исходных данных; bracket + originals-exact
-  обязательны.
-- **Не начинать** без явного решения автора вынести проект за scope v1.
+- Method is public. Smoothing **output only**, not source data; bracket + originals-exact
+  mandatory.
+- **Do not start** without explicit author decision to move project beyond v1 scope.

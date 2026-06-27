@@ -12,9 +12,9 @@ namespace leadline
 namespace
 {
 
-// DEPARE-bracket исходной глубины d по уровням контуров: [наиб. level ≤ d, наим. level ≥ d].
-// Возвращает верхнюю границу (наим. level ≥ d) — потолок, выше которого carved-target ушёл бы из
-// bracket (12 м между 10/15 не должен стать > 15). Если уровня ≥ d нет — потолок не ограничивает.
+// DEPARE bracket of source depth d by contour levels: [max level ≤ d, min level ≥ d].
+// Returns upper bound (min level ≥ d) — ceiling, above which carved-target would leave
+// bracket (12 m between 10/15 must not become > 15). If no level ≥ d — ceiling doesn't constrain.
 double bracketCeil(double d, const std::vector<double> &sortedLevels)
 {
   for (const double lv : sortedLevels)
@@ -24,11 +24,11 @@ double bracketCeil(double d, const std::vector<double> &sortedLevels)
       return lv;
     }
   }
-  return d; // глубже всех контуров: bracket открыт снизу, потолок = сама глубина
+  return d; // deeper than all contours: bracket open below, ceiling = depth itself
 }
 
-// Ориентировать путь исток→outlet: исток мельче (меньшая глубина), outlet глубже. Tie-break по
-// индексу вершины для детерминизма (равные концевые глубины → меньший индекс = исток).
+// Orient path source→outlet: source shallower (smaller depth), outlet deeper. Tie-break by
+// vertex index for determinism (equal endpoint depths → smaller index = source).
 std::vector<int> orientDescending(const std::vector<int> &verts, const std::vector<double> &depth)
 {
   if (verts.size() < 2)
@@ -48,7 +48,7 @@ std::vector<int> orientDescending(const std::vector<int> &verts, const std::vect
   return out;
 }
 
-// Помечен ли уже отрезок (u,v) среди constraints (в любом порядке концов).
+// Is segment (u,v) already marked among constraints (in any endpoint order).
 bool hasConstraint(const std::vector<ConstraintSegment> &cs, int u, int v)
 {
   for (const ConstraintSegment &s : cs)
@@ -61,8 +61,8 @@ bool hasConstraint(const std::vector<ConstraintSegment> &cs, int u, int v)
   return false;
 }
 
-// Существует ли в TIN ребро (u,v) как полуребро DCEL. Тальвег из traceNetwork идёт по рёбрам TIN,
-// но проверяем явно: помечаем constrained только реальное ребро (несмежные концы дробили бы CDT).
+// Does edge (u,v) exist in TIN as DCEL half-edge. Thalweg from traceNetwork goes along TIN edges,
+// but check explicitly: mark constrained only real edge (non-adjacent endpoints would split CDT).
 bool isTinEdge(const Dcel &dcel, int u, int v)
 {
   for (int he = 0; he < static_cast<int>(dcel.halfEdges.size()); ++he)
@@ -75,28 +75,28 @@ bool isTinEdge(const Dcel &dcel, int u, int v)
   return false;
 }
 
-// Descending-chain профиль одной линии: running-max глубины (исток→outlet), clamp в bracket.
-// Исходные узлы не двигаем — targetDepth информативна (где нужна Steiner-вставка), origDepth точна.
+// Descending-chain profile of one line: running-max depth (source→outlet), clamp to bracket.
+// Don't move source nodes — targetDepth informative (where Steiner insertion needed), origDepth exact.
 CarvedChain buildChain(const std::vector<int> &ordered, const std::vector<double> &depth,
                        const std::vector<double> &sortedLevels, int &violations, int &bracketBad)
 {
   CarvedChain chain;
-  double runMax = -1e300; // монотонная огибающая глубины (ANUDEM descending chain, §6.2)
+  double runMax = -1e300; // monotone depth envelope (ANUDEM descending chain, §6.2)
   for (const int v : ordered)
   {
     const double d = depth[static_cast<std::size_t>(v)];
-    double target = std::max(runMax, d); // монотонный спуск: target не мельче предыдущего
+    double target = std::max(runMax, d); // monotone descent: target not shallower than previous
     const double ceil = bracketCeil(d, sortedLevels);
-    if (target > ceil) // clamp в DEPARE-bracket: не уносим тальвег глубже объемлющего контура
+    if (target > ceil) // clamp to DEPARE-bracket: don't carry thalweg deeper than enclosing contour
     {
       target = ceil;
-      ++bracketBad; // диагностика: монотонность уперлась в bracket (target не достиг runMax)
+      ++bracketBad; // diagnostics: monotonicity bumped into bracket (target didn't reach runMax)
     }
     CarvePoint p;
     p.vertex = v;
     p.origDepth = d;
     p.targetDepth = target;
-    p.violated = d < target; // исходная вершина мельче огибающей → ложный барьер (нужна Steiner)
+    p.violated = d < target; // source vertex shallower than envelope → false barrier (needs Steiner)
     if (p.violated)
     {
       ++violations;
@@ -107,8 +107,8 @@ CarvedChain buildChain(const std::vector<int> &ordered, const std::vector<double
   return chain;
 }
 
-// Пометить рёбра упорядоченной цепочки как constrained immutable break-edges (только реальные рёбра
-// TIN, без дублей). Дробление несмежных концов не вводим — защита Steiner-explosion (§6.7).
+// Mark edges of ordered chain as constrained immutable break-edges (only real TIN edges,
+// no duplicates). Don't introduce splitting of non-adjacent endpoints — protection from Steiner explosion (§6.7).
 void markChainEdges(const Dcel &dcel, const std::vector<int> &ordered, CarveResult &res)
 {
   for (std::size_t i = 0; i + 1 < ordered.size(); ++i)
@@ -123,20 +123,20 @@ void markChainEdges(const Dcel &dcel, const std::vector<int> &ordered, CarveResu
   }
 }
 
-// Breach-around вокруг барьерного УЗЛА v: два Steiner (s1 на ребре prev→v, s2 на ребре v→next)
-// проводят descending chain prev→s1→s2→next, МИНУЯ мелкий узел v (его двигать нельзя — ZERO dev).
-// ANUDEM §6.4 шаг 5–6: цепочка из вставленных вершин, понижается только она. На реальном (не
-// коллинеарном) тальвеге отрезок s1–s2 не задевает v (проверено orient на дне). Глубина s1=s2=
-// монотонная огибающая в bracket. midpoint целочислен (snap ≤1 клетки, v2-relax DECISIONS).
+// Breach-around barrier NODE v: two Steiner points (s1 on edge prev→v, s2 on edge v→next)
+// conduct descending chain prev→s1→s2→next, BYPASSING shallow node v (can't move it — ZERO dev).
+// ANUDEM §6.4 steps 5–6: chain of inserted vertices, only it descends. On real (non-
+// collinear) thalweg, segment s1–s2 doesn't touch v (checked via orient on bottom). Depth s1=s2=
+// monotone envelope in bracket. midpoint integer (snap ≤1 cell, v2-relax DECISIONS).
 struct BreachAround
 {
-  int prev = -1, bar = -1, next = -1; // узлы тальвега: исток, барьер, выход
-  Point s1, s2;                       // Steiner на (prev,bar) и (bar,next)
-  double depth = 0;                   // монотонная descending-chain цель в bracket (обоим Steiner)
+  int prev = -1, bar = -1, next = -1; // thalweg nodes: source, barrier, outlet
+  Point s1, s2;                       // Steiner on (prev,bar) and (bar,next)
+  double depth = 0;                   // monotone descending-chain target in bracket (both Steiner)
 };
 
-// План обхода барьеров: ориентированные цепочки каналов + breach-around по их барьерам, плюс индексы
-// вставленных Steiner-узлов (s1Id[k]/s2Id[k] для breaches[k]; -1, если breach пропущен).
+// Barrier bypass plan: ordered channel chains + breach-around for their barriers, plus indices
+// of inserted Steiner nodes (s1Id[k]/s2Id[k] for breaches[k]; -1 if breach skipped).
 struct BreachPlan
 {
   std::vector<std::vector<int>> orderedChains;
@@ -146,8 +146,8 @@ struct BreachPlan
 
 Point midpoint(const Point &a, const Point &b) { return Point{(a.x + b.x) / 2, (a.y + b.y) / 2}; }
 
-// Собрать breach-around для барьерных УЗЛОВ цепочки (исходная вершина мельче монотонной огибающей,
-// clamp в bracket). Концы цепочки не обходим (нет prev/next). Детерминирован (порядок цепочки).
+// Collect breach-around for barrier NODES of chain (source vertex shallower than monotone envelope,
+// clamp to bracket). Don't bypass chain endpoints (no prev/next). Deterministic (chain order).
 void collectBreaches(const std::vector<int> &ordered, const std::vector<Point> &verts, const std::vector<double> &depth,
                      const std::vector<double> &sortedLevels, std::vector<BreachAround> &out)
 {
@@ -157,7 +157,7 @@ void collectBreaches(const std::vector<int> &ordered, const std::vector<Point> &
     const int v = ordered[i];
     const double d = depth[static_cast<std::size_t>(v)];
     const double target = std::min(std::max(runMax, d), bracketCeil(d, sortedLevels));
-    if (i > 0 && i + 1 < ordered.size() && d < target) // барьер на внутреннем узле → обход
+    if (i > 0 && i + 1 < ordered.size() && d < target) // barrier at interior node → bypass
     {
       const std::size_t p = static_cast<std::size_t>(ordered[i - 1]);
       const std::size_t n = static_cast<std::size_t>(ordered[i + 1]);
@@ -169,7 +169,7 @@ void collectBreaches(const std::vector<int> &ordered, const std::vector<Point> &
   }
 }
 
-// Добавить ОДИН breach-around (2 Steiner-узла + цепочку prev→s1→s2→next) к CdtInput in-place.
+// Add ONE breach-around (2 Steiner nodes + chain prev→s1→s2→next) to CdtInput in-place.
 void pushBreach(CdtInput &io, const BreachAround &b, int &s1, int &s2)
 {
   s1 = static_cast<int>(io.nodes.size());
@@ -185,10 +185,10 @@ void pushBreach(CdtInput &io, const BreachAround &b, int &s1, int &s2)
   io.constraints.push_back(ConstraintSegment{s2, b.next, false});
 }
 
-// Применить breach-around инкрементально: каждый breach добавляется, лишь если CDT пересобирается
-// без crossing-constraint (s1–s2/цепочка не режет контур или другой тальвег). Иначе breach
-// ПРОПУСКАЕТСЯ — барьер остаётся (over-carving не форсируем, §6.7), plan.s1Id[k]=-1. Возвращает
-// число вставленных Steiner-вершин (2 на принятый breach).
+// Apply breach-around incrementally: each breach added only if CDT rebuilds
+// without crossing-constraint (s1–s2/chain doesn't cut contour or other thalweg). Otherwise breach
+// SKIPPED — barrier remains (don't force over-carving, §6.7), plan.s1Id[k]=-1. Returns
+// number of inserted Steiner vertices (2 per accepted breach).
 int applyBreaches(const CdtInput &in, BreachPlan &plan, CdtInput &out)
 {
   out = in;
@@ -226,7 +226,7 @@ CarveResult carveThalwegs(const TinField &tin, const Dcel &dcel, const std::vect
   CarveResult res;
   res.input = in;
 
-  const std::vector<double> &depth = tin.depth; // depth-bearing TIN, выровнен с вершинами/узлами
+  const std::vector<double> &depth = tin.depth; // depth-bearing TIN, aligned with vertices/nodes
   std::vector<double> sortedLevels = levels;
   std::sort(sortedLevels.begin(), sortedLevels.end());
 
@@ -242,8 +242,8 @@ CarveResult carveThalwegs(const TinField &tin, const Dcel &dcel, const std::vect
     markChainEdges(dcel, ordered, res);
   }
 
-  // Исходные узлы не двигаем (ZERO tolerance) → монотонность после == до. Честная фиксация:
-  // устранение нарушений требует Steiner-вставки на тальвеге (carveThalwegsSteiner ниже).
+  // Don't move source nodes (ZERO tolerance) → monotonicity after == before. Honest accounting:
+  // fixing violations requires Steiner insertion on thalweg (carveThalwegsSteiner below).
   res.monotonicityViolationsAfter = res.monotonicityViolationsBefore;
   return res;
 }
@@ -251,8 +251,8 @@ CarveResult carveThalwegs(const TinField &tin, const Dcel &dcel, const std::vect
 namespace
 {
 
-// after-цепочка: барьерный узел bar заменяется обходом s1,s2 (сопоставление по тройке prev,bar,next).
-// Пропущенный breach (s1Id==-1) оставляет узел bar в цепочке (барьер не устранён, честно).
+// after-chain: barrier node bar replaced by bypass s1,s2 (matched by triple prev,bar,next).
+// Skipped breach (s1Id==-1) leaves node bar in chain (barrier not eliminated, honestly).
 std::vector<int> chainWithBreach(const std::vector<int> &ordered, const std::vector<BreachAround> &br,
                                  const std::vector<int> &s1Id, const std::vector<int> &s2Id)
 {
@@ -281,7 +281,7 @@ std::vector<int> chainWithBreach(const std::vector<int> &ordered, const std::vec
   return out;
 }
 
-// Ориентировать каналы сети исток→outlet и собрать breach-around по их барьерным узлам в план.
+// Orient network channels source→outlet and collect breach-around for their barrier nodes in plan.
 void collectChainBreaches(const TinField &tin, const std::vector<SurfacePath> &network,
                           const std::vector<double> &sortedLevels, BreachPlan &plan)
 {
@@ -297,8 +297,8 @@ void collectChainBreaches(const TinField &tin, const std::vector<SurfacePath> &n
   }
 }
 
-// After-проход: по каждой ориентированной цепочке построить профиль с обходом барьеров (s1,s2 вместо
-// мелкого узла) и просуммировать оставшиеся нарушения монотонности. Возвращает violationsAfter.
+// After pass: for each oriented chain, build profile with barrier bypass (s1,s2 instead of
+// shallow node) and sum remaining monotonicity violations. Returns violationsAfter.
 int buildAfterChains(const BreachPlan &plan, const std::vector<double> &depth, const std::vector<double> &sortedLevels,
                      std::vector<CarvedChain> &chainsAfter)
 {
@@ -326,20 +326,20 @@ SteinerCarveResult carveThalwegsSteiner(const TinField &tin, const Dcel &dcel, c
   res.violationsBefore = diag.monotonicityViolationsBefore;
   res.bracketViolations = diag.bracketViolations;
 
-  // Глубина поверхности авторитетна из tin.depth (before меряет по ней) — синхронизируем вход,
-  // чтобы after-проход мерил монотонность по тем же глубинам исходных узлов (а не по in.depth).
+  // Surface depth is authoritative from tin.depth (before measures by it) — sync input
+  // so after pass measures monotonicity by same source node depths (not in.depth).
   CdtInput synced = in;
   synced.depth = tin.depth;
 
   BreachPlan plan;
   collectChainBreaches(tin, network, sortedLevels, plan);
 
-  // Пересборка TIN с breach-around узлами (публичный delaunayConstrained, ядро не трогаем).
-  // Breach, дающий crossing-constraint, пропускается (барьер остаётся — over-carving не форсируем).
+  // Rebuild TIN with breach-around nodes (public delaunayConstrained, don't touch core).
+  // Breach giving crossing-constraint skipped (barrier remains — don't force over-carving).
   res.steinerInserted = applyBreaches(synced, plan, res.input);
   const ConstrainedTriangulation ct = delaunayConstrained(res.input.nodes, res.input.constraints);
   const TinField tin2 = buildTinField(ct, res.input.depth);
-  res.input.nodes = tin2.ct.mesh.vertices; // снимок фактической геометрии (исходные на местах)
+  res.input.nodes = tin2.ct.mesh.vertices; // snapshot of actual geometry (source nodes in place)
 
   res.violationsAfter = buildAfterChains(plan, res.input.depth, sortedLevels, res.chainsAfter);
   return res;

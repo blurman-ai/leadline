@@ -1,111 +1,111 @@
-# 108 — Каналы/хребты из Morse-Smale сепаратрис (связная сеть), а НЕ из plan-кривизны
+# 108 — Channels/ridges from Morse-Smale separatrices (connected network), NOT from plan curvature
 
-- Стадия: 4 (геоморфология) — деф. классификатора фич
-- Модуль: GEOMORPH
-- Сложность: hard
-- Зависит от: 028 (Морсовы критические точки + traceNetwork уже есть), 083 (контур-скелет/медиаль), 027 (flow-accum + slope-area classifyChannels)
-- Связано / правит: #103 (классификатор фич; фильтр когерентности feature_coherence — это пластырь, см. ниже)
-- Блокирует: честный слой «Классификатор» в галерее (106)
-- Дата старта: —
+- Stage: 4 (geomorphology) — feature classifier definition
+- Module: GEOMORPH
+- Complexity: hard
+- Depends on: 028 (Morse critical points + traceNetwork exist), 083 (contour skeleton/medial), 027 (flow-accum + slope-area classifyChannels)
+- Related / fixes: #103 (feature classifier; coherence filter feature_coherence — is a patch, see below)
+- Blocks: honest "Classifier" layer in gallery (106)
+- Start date: —
 
-## Состояние
-NEW. Заведено по разбору с автором (2026-06-26): автор увидел в 3D-вьювере, что **каналы рассыпаны по карте
-там, где каналов нет**, и попросил «поискать в источниках, как каналы определять — ты упустил». Исследование
-подтвердило: упустил. Вариант реализации выбран автором — **C (Morse-Smale)**.
+## Status
+NEW. Created from review with author (2026-06-26): author saw in 3D viewer that **channels are scattered across map
+where no channels exist**, and asked "search sources for how to define channels — you missed it". Research
+confirmed: missed. Implementation option chosen by author — **C (Morse-Smale)**.
 
-## Проблема (что не так сейчас)
-Классификатор (`classifyFace` → `classifyCorridor`) метит Channel/Ridge **пофейсово по знаку plan-кривизны**
-(Wood 1996) + локальный профиль замыкания. На реальном TIN это шумит: census US3AK1DM — Channel **4541
-(6.9%)**, 75% компонент ≤3 граней (медиана 2). Это не каналы, это шум вторых разностей. Пластырь
-`feature_coherence` (#103, демоут мелких/невытянутых компонент) снизил до 2.0%, но лечит СИМПТОМ.
+## Problem (what is wrong now)
+Classifier (`classifyFace` → `classifyCorridor`) marks Channel/Ridge **per-face by sign of plan curvature**
+(Wood 1996) + local closure profile. On real TIN this is noisy: census US3AK1DM — Channel **4541
+(6.9%)**, 75% of components ≤3 faces (median 2). This is not channels, this is noise of second differences. Patch
+`feature_coherence` (#103, demout small/non-elongated components) reduced to 2.0%, but treats SYMPTOM.
 
-## Вердикт литературы (per-face кривизна — неправильный примитив; дословно)
-- **Wood 1996** (PhD, Univ. Leicester, hdl 2381/34503): строгое пофейсовое правило по кривизне даёт
-  поверхность «почти целиком из переплетённых каналов и хребтов» — РОВНО наша россыпь.
-- **Passalacqua et al. 2010** (GeoNet, JGR Earth Surf. 115:F01002, 10.1029/2009JF001254): порог по сырой
-  кривизне даёт «изолированные сильно-вогнутые пятна из-за неточных 2-х разностей на шумных данных».
+## Literature verdict (per-face curvature — wrong primitive; verbatim)
+- **Wood 1996** (PhD, Univ. Leicester, hdl 2381/34503): strict per-face curvature rule gives
+  surface "almost entirely of interlaced channels and ridges" — EXACTLY our scatter.
+- **Passalacqua et al. 2010** (GeoNet, JGR Earth Surf. 115:F01002, 10.1029/2009JF001254): raw curvature threshold gives
+  "isolated strongly concave patches from inaccurate 2-difference on noisy data".
 - **Tarboton, Bras & Rodríguez-Iturbe 1991** (Hydrol. Process. 5(1):81-100, 10.1002/hyp.3360050107):
-  локальный оператор (Peucker-Douglas) «не имеет физической основы и требует сглаживания».
-Кривизна — necessary-but-insufficient: «выглядит ли сечение вогнутым», а не «связно ли тут идёт ложбина».
+  local operator (Peucker-Douglas) "has no physical basis and requires smoothing".
+Curvature is necessary-but-insufficient: "does section look concave" vs "is valley connected here".
 
-## Что выбрано: C — Morse-Smale сепаратрисы (связные по построению, TIN-native)
-Тальвег/канал = **нисходящая сепаратриса (седло→яма)** Morse-Smale комплекса; хребет = **восходящая
-(седло→пик)**. Это 1-клетки комплекса — **связные дуги по построению**, с **persistence-прунингом**, который
-снимает шум, НЕ разрывая связность. Идеально для шумного/меандрящего входа и ложится на уже имеющиеся
-Морсовы точки (коммит b01db05).
-- **Maxwell 1870** (Phil. Mag. 40(269):421-427, 10.1080/14786447008640422) — классический исток: водотоки/
-  водоразделы — слоп-линии через сёдла.
+## What was chosen: C — Morse-Smale separatrices (connected by construction, TIN-native)
+Thalweg/channel = **descending separatrix (saddle→pit)** of Morse-Smale complex; ridge = **ascending
+(saddle→peak)**. These are 1-cells of the complex — **connected arcs by construction**, with **persistence pruning**, which
+removes noise WITHOUT breaking connectivity. Perfect for noisy/meandering input and fits existing
+Morse critical points (commit b01db05).
+- **Maxwell 1870** (Phil. Mag. 40(269):421-427, 10.1080/14786447008640422) — classical source: stream lines /
+  watersheds = slope lines through saddles.
 - **Peucker & Douglas 1975** (CGIP 4(4):375-387, 10.1016/0146-664X(75)90005-2) — surface-specific points
-  (уже используем для Морсовых критических точек).
-- **Edelsbrunner, Harer & Zomorodian 2003** (DCG 30(1):87-107, 10.1007/s00454-003-2926-5) — иерархич.
-  Morse-Smale на PL 2-многообразии: тальвеги = нисходящие сепаратрисы, persistence-отмена.
+  (already used for Morse critical points).
+- **Edelsbrunner, Harer & Zomorodian 2003** (DCG 30(1):87-107, 10.1007/s00454-003-2926-5) — hierarchical
+  Morse-Smale on PL 2-manifold: thalwegs = descending separatrices, persistence cancellation.
 - **Bremer, Edelsbrunner, Hamann & Pascucci 2004** (IEEE TVCG 10(4):385-396, 10.1109/TVCG.2004.3) —
-  **САМОЕ TIN-native**: строит/упрощает Morse-Smale ПРЯМО на триангулированной поверхности; persistence-
-  ordered cancellation. Базовый источник для C.
-- **Pfaltz 1976** (Geogr. Anal. 8(1):77-93, 10.1111/j.1538-4632.1976.tb00530.x) — surface network (узлы
-  pit/peak/pass, рёбра channel pit→pass / ridge pass→peak) — GIS-эквивалент Morse-Smale графа.
+  **most TIN-native**: builds/simplifies Morse-Smale DIRECTLY on a triangulated surface;
+  persistence-ordered cancellation. Primary source for C.
+- **Pfaltz 1976** (Geogr. Anal. 8(1):77-93, 10.1111/j.1538-4632.1976.tb00530.x) — surface network (nodes
+  pit/peak/pass, edges channel pit→pass / ridge pass→peak) — GIS equivalent of the Morse-Smale graph.
 
-## Что уже есть в коде (переиспользовать, не изобретать)
+## What already exists in code (reuse, don't reinvent)
 - **src/geomorph/thalweg.{h,cpp}** (028): `classifyCritical` → CriticalPoint{Pit/Peak/Saddle}; `traceNetwork`
-  (трассировка по сети); `smoothNetwork`. Морсовы точки и трассировка УЖЕ есть — C достраивает сепаратрисы
-  от сёдел + persistence-прунинг.
-- **src/geomorph/skeleton.{h,cpp}** (083): типизированная медиальная ось (канал/хребет/транзит) — независимый
-  связный детектор; кросс-сверка/ансамбль с Morse.
+  (network tracing); `smoothNetwork`. Morse points and tracing ALREADY exist — C extends separatrices
+  from saddles + persistence pruning.
+- **src/geomorph/skeleton.{h,cpp}** (083): typed medial axis (channel/ridge/transit) — independent
+  connected detector; cross-check/ensemble with Morse.
 - **src/geomorph/flow_accum.{h,cpp}** + **channel_init.{h,cpp}** (027): slope-area `classifyChannels`
-  (Montgomery & Dietrich 1992) — связный сток-детектор; census уже даёт **310 (0.5%)** vs corridor 4541.
-  Альтернатива/комплемент C; держать как кросс-проверку.
-- **predicates** (orient2d точный) — выбор ребра выхода steepest-descent робастно.
+  (Montgomery & Dietrich 1992) — connected flow detector; census already gives **310 (0.5%)** vs corridor 4541.
+  Alternative/complement to C; keep as cross-check.
+- **predicates** (orient2d exact) — robust steepest-descent exit edge selection.
 
-## Нюанс «дно» (тоже из источников)
-Под водой накопление стока НЕ имеет смысла расхода (нет осадков): на батиметрии это **топологический
-трассировщик связности/тальвега**, не runoff. Морская литература (BPI/BTM — Lundblad et al. 2006,
-10.1080/01490410600738021; Walbridge et al. 2018, 10.3390/geosciences8030094) опирается на position-index +
-медиальную ось. Поэтому для дна **Morse-Smale/медиаль — основной** связный тальвег; slope-area — как
-кросс-проверка связности, не как «русло по расходу». Знак: elevation = −depth (тальвег = низ = max глубины),
-ловить как 5/16-точечной проверкой НА фичах (знак-баг 028).
+## Nuance "bottom" (also from sources)
+Underwater flow accumulation does NOT mean discharge (no precipitation): on bathymetry this is **topological
+connectivity/thalweg tracer**, not runoff. Maritime literature (BPI/BTM — Lundblad et al. 2006,
+10.1080/01490410600738021; Walbridge et al. 2018, 10.3390/geosciences8030094) relies on position-index +
+medial axis. So for bottom **Morse-Smale/medial — primary** connected thalweg; slope-area — as
+connectivity cross-check, not "runoff-based channel". Sign: elevation = −depth (thalweg = low = max depth),
+catch with 5/16-point check ON features (sign-bug 028).
 
-## Что сделать
-- **GEOMORPH/morse_smale** (новый файл, напр. `src/geomorph/morse_smale.{h,cpp}`): из `classifyCritical`
-  (сёдла/ямы/пики) построить сепаратрисы: от каждого седла две steepest-descent дуги к ямам (= **тальвеги/
-  каналы**) и две steepest-ascent к пикам (= **хребты**). Persistence = |Δ глубины седло↔экстремум|;
-  отменять пары ниже порога persistence (Edelsbrunner 2003 / Bremer 2004), НЕ разрывая связность. Реюз
-  `traceNetwork`, где можно.
-- **Привязка к граням/рёбрам**: дуги сепаратрис идут по рёбрам/граням TIN → пометить эти грани Channel/Ridge
-  (для слоя-классификатора и галереи). Связная сеть, не россыпь.
-- **Классификатор** (`classifyFace`/`classifyAll`): Channel/Ridge брать из Morse-Smale сепаратрис; corridor
-  plan-кривизну оставить ТОЛЬКО для ареального фона (Slope/Flat) и как кандидата/вес (не как определение
-  канала). Pit/Bank — Морсовы точки (как сейчас, b01db05).
-- **Снять пластырь #103**: когда каналы связны по построению, `feature_coherence`-демоут для Channel/Ridge
-  лишний — убрать или оставить только как страховку (решить по гейту). Зафиксировать в DECISIONS.
-- **Кросс-сверка**: согласие Morse-Smale ↔ skeleton(083) ↔ slope-area(027) → confidence; расхождение →
-  uncertain. Census: добавить строку «morse-channels=N» рядом со slope-area.
-- Записать итерации в `TIMELOG.md`; ссылки — в DECISIONS.md / GLOSSARY.md (clean-room).
+## What to do
+- **GEOMORPH/morse_smale** (new file, e.g. `src/geomorph/morse_smale.{h,cpp}`): from `classifyCritical`
+  (saddles/pits/peaks) build separatrices: from each saddle two steepest-descent arcs to pits (= **thalwegs/
+  channels**) and two steepest-ascent arcs to peaks (= **ridges**). Persistence = |Δ depth saddle↔extremum|;
+  cancel pairs below persistence threshold (Edelsbrunner 2003 / Bremer 2004), WITHOUT breaking connectivity. Reuse
+  `traceNetwork` where possible.
+- **Bind to faces/edges**: separatrix arcs run along TIN edges/faces → mark these faces Channel/Ridge
+  (for the classifier layer and gallery). Connected network, not scatter.
+- **Classifier** (`classifyFace`/`classifyAll`): Channel/Ridge taken from Morse-Smale separatrices; corridor
+  plan curvature left ONLY for areal background (Slope/Flat) and as candidate/weight (not as channel definition).
+  Pit/Bank — Morse points (as now, b01db05).
+- **Remove patch #103**: when channels are connected by construction, `feature_coherence` demotion for Channel/Ridge
+  is redundant — remove or keep only as a safety net (decide at gate). Record in DECISIONS.
+- **Cross-check**: agreement Morse-Smale ↔ skeleton(083) ↔ slope-area(027) → confidence; divergence →
+  uncertain. Census: add row "morse-channels=N" next to slope-area.
+- Record iterations in `TIMELOG.md`; references — in DECISIONS.md / GLOSSARY.md (clean-room).
 
-## Порядок коммитов (ориентир)
-1. `morse_smale` сепаратрисы от сёдел (descending→pit, ascending→peak) + инвариант-тест на аналитике
-   (известный канал → нисходящая сепаратриса идёт по тальвегу).
-2. Persistence-прунинг (отмена низко-persistence пар) + тест (малый бугор отсекается, канал цел).
-3. Привязка сепаратрис к граням → метки Channel/Ridge; дамп для рендера. → ГЕЙТ (россыпи нет, связная сеть).
-4. Вшить в `classifyAll` (Channel/Ridge из Morse; corridor → фон); снять/ужать #103-пластырь.
-5. (Опц.) ансамбль Morse ↔ skeleton ↔ slope-area + confidence/uncertain.
+## Commit order (guidance)
+1. `morse_smale` separatrices from saddles (descending→pit, ascending→peak) + invariant test on analytic
+   (known channel → descending separatrix follows thalweg).
+2. Persistence pruning (cancel low-persistence pairs) + test (small bump removed, channel intact).
+3. Bind separatrices to faces → Channel/Ridge marks; dump for render. → GATE (no scatter, connected network).
+4. Integrate into `classifyAll` (Channel/Ridge from Morse; corridor → background); remove/trim #103 patch.
+5. (Opt.) ensemble Morse ↔ skeleton ↔ slope-area + confidence/uncertain.
 
 ## Acceptance (DoD)
-- **Гейт (автор сам, 3D-вьювер/карта):** каналы — **связные тальвеги в ложбинах**, хребты — на гребнях,
-  БЕЗ россыпи по ровным склонам; на US3AK1DM «каналов» единицы-десятки связных дуг, не тысячи спеклов.
-- **Инвариант-тесты:** на аналитическом дне (известный канал+банка) нисходящая сепаратриса от седла следует
-  тальвегу (грани канала помечены вдоль трога, не поперёк); persistence-прунинг убирает малый шум-бугор, не
-  разрывая основную дугу; знак (канал↔хребет) верный на РЕАЛЬНОЙ фиче, не только на canonical-профиле.
-- (Правило проекта: фича не существует без видимого гейта И инвариант-теста.)
+- **Gate (author, 3D viewer/map):** channels — **connected thalwegs in valleys**, ridges — on crests,
+  WITHOUT scatter on smooth slopes; on US3AK1DM "channels" — units to tens of connected arcs, not thousands of speckles.
+- **Invariant tests:** on analytic bottom (known channel+bank) descending separatrix from saddle follows
+  thalweg (channel faces marked along trough, not across); persistence pruning removes small noise bump without
+  breaking main arc; sign (channel↔ridge) correct on REAL feature, not just canonical profile.
+- (Project rule: feature exists only with visible gate AND invariant test.)
 
-## Заметки clean-room
-- Все методы публичны и процитированы (см. выше). C = Morse-Smale на PL-поверхности (Bremer 2004) —
-  permissive-совместимо, своя реализация поверх своих DCEL/предикатов, без CGAL.
-- TIN-only: сепаратрисы по существующему TIN; truth — только held-out фон валидации, не вход.
-- Детерминизм: фикс. порядок обхода, ties по индексу; persistence-порог фиксирован/из чарта.
+## Clean-room notes
+- All methods public and cited (see above). C = Morse-Smale on PL surface (Bremer 2004) —
+  permissive-compatible, own implementation over own DCEL/predicates, without CGAL.
+- TIN-only: separatrices along existing TIN; truth — only held-out validation background, not input.
+- Determinism: fixed traversal order, ties by index; persistence threshold fixed/from chart.
 
-## §Самопроверка (до показа автору)
-Реально ли нисходящая сепаратриса идёт ПО трогу (а не поперёк/по склону)? Не разорвал ли persistence-прунинг
-связность настоящего канала? Совпадает ли знак канал↔хребет на РЕАЛЬНОЙ фиче (elevation=−depth; знак-баг 028
-ловится только на реальных данных)? Согласуются ли Morse-каналы со slope-area(027) и skeleton(083) хотя бы
-грубо — если три независимых метода резко расходятся, что-то не так. То, что нарисовало связные линии, — НЕ
-доказательство, что они на тальвегах; сверить с депт-структурой 2-3 фич руками.
+## Self-check (before showing author)
+Does the descending separatrix really follow the trough (not across/down slope)? Did persistence pruning break
+a real channel's connectivity? Does channel↔ridge sign match on REAL feature (elevation=−depth; sign-bug 028
+only caught on real data)? Do Morse channels roughly agree with slope-area(027) and skeleton(083) — if three
+independent methods sharply diverge, something is wrong. The fact that it drew connected lines is NOT proof
+they are on thalwegs; cross-check depth structure of 2-3 features by hand.

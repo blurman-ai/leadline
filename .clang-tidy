@@ -1,6 +1,6 @@
 ---
-# Стартовый узкий набор. Расширяем по мере появления реальных модулей.
-# Шумные чеки выключены явно.
+# Narrow starter set. Expand as real modules appear.
+# Noisy checks disabled explicitly.
 
 Checks: >
   bugprone-*,
@@ -23,7 +23,7 @@ Checks: >
 
 WarningsAsErrors: ''
 
-# Не проверяем сторонний/сборочный код.
+# Do not check third-party/generated code.
 HeaderFilterRegex: '^(?!.*(_deps|external|third_party|build)/).*$'
 
 FormatStyle: file

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# ТЯЖЁЛЫЙ гейт перед пушем: build (Debug) + ctest. Канон «build/тесты на push, не на каждый commit»
-# (DECISIONS 2026-06-23) — реже, чем коммиты, не мешает частым коммитам. CI остаётся авторитетным
-# инвариантом на сервере. Включить в клоне: git config core.hooksPath scripts/hooks (обойти: --no-verify).
+# HEAVY gate before push: build (Debug) + ctest. Canon: "build/tests on push, not per commit"
+# (DECISIONS 2026-06-23) — less frequent than commits, doesn't block frequent commits. CI remains authoritative
+# invariant on the server. Enable in clone: git config core.hooksPath scripts/hooks (bypass: --no-verify).
 set -uo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
@@ -12,14 +12,14 @@ note "build (Debug) + ctest"
 if cmake -B "$BUILD" -S . -G Ninja -DCMAKE_BUILD_TYPE=Debug >/dev/null \
      && cmake --build "$BUILD" >/dev/null; then
   echo "build: OK"
-  # ctest --test-dir требует CMake 3.20+; на Astra (3.18) запускаем из каталога сборки.
+  # ctest --test-dir requires CMake 3.20+; on Astra (3.18) run from build directory.
   if ( cd "$BUILD" && ctest --output-on-failure ); then
     echo "ctest: OK"
   else
-    echo "ctest: FAIL"; echo "pre-push: ПАДЕНИЕ (обойти: git push --no-verify)"; exit 1
+    echo "ctest: FAIL"; echo "pre-push: FAILURE (bypass: git push --no-verify)"; exit 1
   fi
 else
-  echo "build: FAIL"; echo "pre-push: ПАДЕНИЕ (обойти: git push --no-verify)"; exit 1
+  echo "build: FAIL"; echo "pre-push: FAILURE (bypass: git push --no-verify)"; exit 1
 fi
 
-echo "pre-push: ЗЕЛЁНО"
+echo "pre-push: GREEN"

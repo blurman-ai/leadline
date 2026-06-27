@@ -10,23 +10,23 @@
 namespace leadline
 {
 
-// Вход constrained-триангуляции, собранный из разреженного чарта: узлы (соундинги + вершины
-// контуров, дедуплицированные по точной координате) и ограничения (сегменты контуров —
-// обычные; звенья стен — wall). Индексы в constraints ссылаются на nodes.
+// Input to constrained triangulation, assembled from sparse chart: nodes (soundings + contour
+// vertices, deduplicated by exact coordinate) and constraints (contour segments —
+// normal; wall links — wall). Indices in constraints reference nodes.
 struct CdtInput
 {
   std::vector<Point> nodes;
-  std::vector<double> depth; // глубина узла: соундинг / уровень контура / 0 у стены (см. resolve)
-  std::vector<bool> wallNode; // true у узла, ВПЕРВЫЕ созданного стеной (глубина — заглушка 0)
+  std::vector<double> depth;  // node depth: sounding / contour level / 0 at wall (see resolve)
+  std::vector<bool> wallNode; // true for node FIRST created by wall (depth is stub 0)
   std::vector<ConstraintSegment> constraints;
 };
 
-// Собрать вход CDT из чарта. Дедуп по координате склеивает общие концы соседних сегментов.
+// Assemble CDT input from chart. Dedup by coordinate merges common endpoints of adjacent segments.
 CdtInput cdtInputFromChart(const SparseChart &chart);
 
-// Заменить заглушку-0 у узлов стены глубиной ближайшего НЕ-стенного соседа по one-ring DCEL
-// (квадрат длины ребра; ties -> меньший индекс). Иначе 0 в глубокой воде даёт ложный «шип».
-// Детерминировано, из чарта (не truth). dcel.vertices должны совпадать с in.nodes по индексам.
+// Replace stub-0 at wall nodes with depth of nearest NON-wall neighbor via one-ring DCEL
+// (edge length squared; ties → smaller index). Otherwise 0 in deep water gives false "spike".
+// Deterministic, from chart (not truth). dcel.vertices must match in.nodes by index.
 void resolveWallNodeDepth(const Dcel &dcel, CdtInput &in);
 
 } // namespace leadline

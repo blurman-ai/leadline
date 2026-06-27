@@ -1,211 +1,211 @@
-# 072 — Охота на щепки (slivers): плавающие Steiner-точки с отложенной геоморфо-высотой
+# 072 — Sliver hunt: floating Steiner points with deferred geomorph height
 
-- Тип: качество триангуляции / поверхность (включает ноу-хау автора)
-- Стадия: 3→4 (мост: чистка TIN ради корректного сглаживания)
-- Открыто: идея автора (2026-06-22, JOURNEY 38)
-- Связано: 040 (refinement-точки), 041/059 (flat/PST), 029 (Steiner-carving), 055/065 (гладкость/морщины)
+- Type: triangulation quality / surface (includes author know-how)
+- Stage: 3→4 (bridge: clean TIN for proper smoothing)
+- Open: author idea (2026-06-22, JOURNEY 38)
+- Related: 040 (refinement points), 041/059 (flat/PST), 029 (Steiner-carving), 055/065 (smoothness/wrinkles)
 
-## Зачем (мотивация автора)
+## Why (author motivation)
 
-Sliver-треугольники (узкие «щепки», на реальном чарте US5CA13M их **32%**) ломают чтение **градиентов и
-нормалей с боков** — а без них нормально не сделать сглаживание (§35/§37: на slivers конечные разности
-недостоверны, мы их сейчас просто ОБХОДИМ в метриках, но поверхность от них всё равно страдает). Чтобы
-сглаживание заработало по-настоящему, щепки надо ЧИНИТЬ, а не обходить.
+Sliver triangles (narrow "slivers", **32%** on real chart US5CA13M) break **gradient and
+normal reading from sides** — without them smoothing can't work properly (§35/§37: on slivers finite
+differences are unreliable, we currently just SKIP them in metrics, but surface still suffers). To make
+smoothing truly work, slivers must be FIXED, not bypassed.
 
-## Идея (метод)
+## Idea (method)
 
-1. **Детект щепок:** грань с минимальным углом < порога (faceMinAngleDeg, уже есть).
-2. **Вставить Steiner-точки на РЁБРА щепок** (split длинного ребра), разбивая узкий треугольник. *(Известно:
-   Delaunay refinement — Ruppert 1995, Chew, Shewchuk; split constrained-сегментов.)*
-3. **Пометить новые точки ПЛАВАЮЩИМИ (floating):** их X,Y фиксируют геометрию (ломают щепку), но **высота Z
-   ОТЛОЖЕНА** — не назначается сразу. *(Это и есть отделение «2D-починка сейчас / Z потом».)*
-4. **Локальная ре-триангуляция** с новыми точками (CDT; constrained/feature-рёбра сохранить, чтобы не
-   пошёл Steiner-explosion — фиксировать как immutable break-edges, ср. 029).
-5. **Назначить Z плавающим точкам из ГЕОМОРФОЛИНИИ** — когда фичи установлены: тальвег/гребень (028),
-   реконструированная CT-поверхность, медиальная ось. Т.е. высоту даёт ГЕОМОРФОЛОГИЯ, не голый контур.
-   *(НОУ-ХАУ автора — см. ниже.)*
+1. **Detect slivers:** face with minimum angle < threshold (faceMinAngleDeg, exists).
+2. **Insert Steiner points on EDGES of slivers** (split long edge), breaking narrow triangle. *(Known:
+   Delaunay refinement — Ruppert 1995, Chew, Shewchuk; split constrained segments.)*
+3. **Mark new points FLOATING:** their X,Y fix geometry (break sliver), but **height Z
+   DEFERRED** — not assigned immediately. *(This is the separation "2D fix now / Z later".)*
+4. **Local re-triangulation** with new points (CDT; keep constrained/feature edges to avoid
+   Steiner explosion — fix as immutable break-edges, cf. 029).
+5. **Assign Z to floating points from GEOMORPHOLOGY** — after features set: thalweg/ridge (028),
+   reconstructed CT surface, medial axis. That is, height comes from GEOMORPHOLOGY, not bare contour.
+   *(Author know-how — see below.)*
 
-## Что известно vs ноу-хау (clean-room)
+## Known vs know-how (clean-room)
 
-- **Известно (цитировать):**
+- **Known (cite):**
   - **Ruppert, J. (1995).** A Delaunay refinement algorithm for quality 2D mesh generation. *J. Algorithms*
-    18(3):548–585. (Steiner для устранения skinny-треугольников; split сегментов.)
+    18(3):548–585. (Steiner for eliminating skinny triangles; segment split.)
   - **Shewchuk, J.R.** Delaunay refinement (Triangle; off-center Steiner). **Chew** — quality refinement.
-  - **Zhu et al. (2014).** Dichotomizing interpolation для refinement TIN из контуров: supplementary
-    elevation points, высоты из соседних контуров (устранение PST). *Computers & Geosciences*.
-  - Mesh smoothing (Laplacian/smart Laplacian) — движение свободных вершин ради качества.
-- **НОУ-ХАУ (автор, 2026-06-22, прямого источника НЕ найдено):** «**плавающая** Steiner-точка с
-  ОТЛОЖЕННОЙ высотой, назначаемой ПОЗЖЕ из ГЕОМОРФОЛИНИИ (а не из контуров/dichotomizing)». Разделение
-  фаз «фикс 2D-геометрии щепки → геоморфо-Z потом» — наш угол. Помечено честно как know-how (клин-рум: не
-  импортировано, наше). Если найдётся публичный источник — снять флаг и процитировать.
+  - **Zhu et al. (2014).** Dichotomizing interpolation for TIN refinement from contours: supplementary
+    elevation points, heights from neighboring contours (PST elimination). *Computers & Geosciences*.
+  - Mesh smoothing (Laplacian/smart Laplacian) — move free vertices for quality.
+- **KNOW-HOW (author, 2026-06-22, no public source found):** "**floating** Steiner point with
+  DEFERRED height, assigned LATER from GEOMORPHOLOGY (not from contours/dichotomizing)". Phase separation
+  "fix 2D sliver geometry → geomorph Z later" — our angle. Marked honestly as know-how (clean-room: not
+  imported, ours). If public source found — remove flag and cite.
 
-## Правила (как везде)
+## Rules (as always)
 
-- Originals immutable (ZERO tolerance); Steiner строго на рёбрах/внутри граней; без сконструированных
-  пересечений, без snap-rounding (v1).
-- Z плавающих точек — строго в **bracket / DEPARE-диапазон** (не фантазировать вне измеренного).
-- Feature/carved-рёбра фиксировать constrained → защита от Steiner-explosion (каскад флипов, ср. 029).
-- Детерминизм; per-commit лимиты; тест+гейт на каждый шаг.
+- Originals immutable (ZERO tolerance); Steiner strictly on edges/inside faces; no constructed
+  intersections, no snap-rounding (v1).
+- Z of floating points — strictly in **bracket / DEPARE range** (no fantasies outside measured).
+- Feature/carved edges fix constrained → protection from Steiner explosion (flip cascade, cf. 029).
+- Determinism; per-commit limits; test+gate each step.
 
 ## Acceptance (DoD)
 
-- Детект щепок + вставка floating-Steiner + ре-триангуляция → минимальный угол вырос, slivers упали.
-- Назначение геоморфо-Z держит bracket; originals точны.
-- **Эффект на сглаживание измерим:** двугранный угол / градиенты на бывших sliver-зонах стали читаемы;
-  badFolds/dihedral улучшились. Гейт: до/после на реальном чарте.
-- Инвариант-тест + гейт-картинка.
+- Detect slivers + insert floating-Steiner + re-triangulate → min angle rose, slivers fell.
+- Assign geomorph Z holds bracket; originals exact.
+- **Effect on smoothing measurable:** dihedral angle / gradients in former sliver zones readable;
+  badFolds/dihedral improved. Gate: before/after on real chart.
+- Invariant test + gate image.
 
-## Находки → JOURNEY (§38).
+## Findings → JOURNEY (§38).
 
 ---
 
-## Чекпоинты реализации
+## Implementation checkpoints
 
-### Шаг 1 (коммит 97a6216): детект + плавающие Steiner-кандидаты
-`sliverSteiner(mesh, minAngle)` — грани с мин. углом < порога → Steiner-кандидат в середине ДЛИННОГО
-ребра, дедуп. Без мутации геометрии (безопасный фундамент). На дне: 794 щепки → 791 кандидат.
-`sliverCount(mesh, minAngle)` — честный счётчик граней-щепок (для замеров до/после).
+### Step 1 (commit 97a6216): detect + floating Steiner candidates
+`sliverSteiner(mesh, minAngle)` — faces with min angle < threshold → Steiner candidate at midpoint of LONG
+edge, dedup. No geometry mutation (safe foundation). On seabed: 794 slivers → 791 candidate.
+`sliverCount(mesh, minAngle)` — honest count of sliver faces (for before/after measurement).
 
-### Шаг 2: ДВА случая щепок (скептик-разбор на реальном дне)
-`refineSliverConstraints(in, mesh, minAngle)` — разбивает КОНТУРНЫЕ (constrained, не-wall) длинные рёбра
-щепок: новый узел-середина, `(u,v) → (u,m),(m,v)`. **Z середины = уровень контура** (оба конца на одном
-уровне) — ОПРЕДЕЛЁН, НЕ floating. Источник: Ruppert 1995 (split сегментов).
+### Step 2: TWO cases of slivers (skeptic analysis on real seabed)
+`refineSliverConstraints(in, mesh, minAngle)` — splits CONTOURED (constrained, non-wall) long sliver edges:
+new node at midpoint, `(u,v) → (u,m),(m,v)`. **Z of midpoint = contour level** (both ends at one
+level) — DETERMINED, not floating. Source: Ruppert 1995 (segment split).
 
-**СКЕПТИК поймал (тест `sliver_refine_noop_when_slivers_interior`):** на аналитическом дне refine —
-**NO-OP** (794→794, узлов 819→819). Причина: у тамошних щепок ДЛИННОЕ ребро — ВНУТРЕННЕЕ (тянется через
-разрыв к дальней точке), а вдоль контура — КОРОТКОЕ. Контур-сплит бьёт по длинному ребру → промахивается.
-Индексы меша = индексам CdtInput (доказано пайплайном: origBad=0), так что no-op — настоящий, не баг.
+**SKEPTIC caught (test `sliver_refine_noop_when_slivers_interior`):** on analytical seabed refine —
+**NO-OP** (794→794, nodes 819→819). Reason: those slivers' LONG edge — INTERIOR (spans across gap to distant point),
+along contour — SHORT. Contour-split hits long edge → misses. Mesh indices = CdtInput indices (proven by pipeline: origBad=0),
+so no-op — genuine, not bug.
 
-**Значит случая ДВА:**
-1. **Щепка С КОНТУРНЫМ длинным ребром** (контур нарезан ГРУБО относительно плотности соседних данных —
-   идея автора: «вставлять в рёбра контура точки, если рядом плотность глубин больше длины ребра»).
-   → `refineSliverConstraints` (Z=уровень, определён). СДЕЛАНО, тест `sliver_refine_splits_contour_long_edge`.
-2. **Щепка С ВНУТРЕННИМ длинным ребром** (через разрыв между контурами/к дальнему соундингу) — доминирует
-   на аналитике. → нужен **floating-Steiner** на внутреннем ребре, Z назначается ПОЗЖЕ из геоморфолинии
-   (ноу-хау автора). НЕ сделано — следующий шаг.
+**So TWO cases:**
+1. **Sliver WITH CONTOUR long edge** (contour sampled COARSE relative to neighbor data density —
+   author idea: "insert points in contour edges if nearby depth density > edge length").
+   → `refineSliverConstraints` (Z=level, determined). DONE, test `sliver_refine_splits_contour_long_edge`.
+2. **Sliver WITH INTERIOR long edge** (across gap between contours/to distant sounding) — dominates
+   on analytics. → need **floating-Steiner** on interior edge, Z assigned LATER from geomorphology
+   (author know-how). NOT done — next step.
 
-### Критерий автора для случая 1 (записать в реализацию)
-Вставлять точку в контурное ребро, когда **плотность соседних промеров/данных ВЫШЕ, чем длина ребра**
-(контур грубее локальной детализации) — тогда сплит оправдан (контур «догоняет» данные). Иначе не дробить.
+### Author's criterion for case 1 (record in implementation)
+Insert point in contour edge when **density of neighbor soundings/data EXCEEDS edge length**
+(contour coarser than local detail) — then split justified (contour "catches up" to data). Otherwise don't split.
 
-### Осталось
-- Случай 2: вставка Steiner на ВНУТРЕННЕЕ длинное ребро щепки + floating-Z + назначение из геоморфолинии
-  (тальвег/гребень/CT-поверхность) в bracket. Защита от Steiner-explosion (constrained feature-рёбра).
-- Критерий плотности для случая 1 (порог «плотность > длина ребра»).
+### Remains
+- Case 2: insert Steiner on INTERIOR long sliver edge + floating-Z + assign from geomorphology
+  (thalweg/ridge/CT surface) in bracket. Protection from Steiner explosion (constrained feature edges).
+- Density criterion for case 1 (threshold "density > edge length").
 
-### Шаг 3: случай 2 (внутренние рёбра) — edge-midpoint ОПРОВЕРГНУТ, упёрлись в v1-ограничение
-`refineSliversInterior` — вставка плавающего узла-середины ВНУТРЕННИХ длинных рёбер щепок. **СКЕПТИК-ключ
-(тест `..._WORSENS_..._dead_end`) ОПРОВЕРГ на реальном дне:** щепок 794→**1069** (УХУДШЕНИЕ!), вставлено 791
-узел. Новая точка в середине длинного ребра плодит НОВЫЕ тонкие грани — edge-midpoint это НЕ то место Steiner.
+### Step 3: case 2 (interior edges) — edge-midpoint REFUTED, hit v1 constraint
+`refineSliversInterior` — insert floating midpoint node on INTERIOR long sliver edges. **SKEPTIC key
+(test `..._WORSENS_..._dead_end`) REFUTED on real seabed:** slivers 794→**1069** (WORSE!), inserted 791
+nodes. New point at edge midpoint spawns NEW thin faces — edge-midpoint is NOT the Steiner location.
 
-**Корень (литература + v1-конституция):** правильное место Steiner для устранения skinny-треугольников —
-**CIRCUMCENTER** (Ruppert 1995, Shewchuk off-center), а НЕ середина ребра. Но circumcenter — СКОНСТРУИРОВАННАЯ
-точка вне целочисленного грида, а CLAUDE.md §3/§8.1 **запрещает** constructed points / snap-rounding в v1.
-⇒ **Удаление ВНУТРЕННИХ щепок в v1 заблокировано.** Функция оставлена как измеренный тупик (тест документирует),
-НЕ для продакшена.
+**Root (literature + v1 constitution):** correct Steiner location to eliminate skinny triangles —
+**CIRCUMCENTER** (Ruppert 1995, Shewchuk off-center), not edge midpoint. But circumcenter — CONSTRUCTED
+point outside integer grid, and CLAUDE.md §3/§8.1 **forbids** constructed points / snap-rounding in v1.
+⇒ **Removal of INTERIOR slivers in v1 blocked.** Function left as measured dead-end (test documents),
+NOT for production.
 
-### Итог 072 (что можно/нельзя в v1)
-- ✅ Детект (`sliverSteiner`/`sliverCount`).
-- ✅ Случай 1 (контурное длинное ребро): `refineSliverConstraints` — grid-safe, Z=уровень. Работает, КОГДА
-  щепка на грубом контуре (критерий «плотность > длина ребра»). На аналитике не встречается (no-op).
-- ❌ Случай 2 (внутреннее длинное ребро — ДОМИНИРУЕТ): edge-midpoint УХУДШАЕТ; circumcenter нужен, но
-  запрещён v1. Floating-Z-из-геоморфолинии моот в v1 (точку некуда поставить корректно).
+### Summary 072 (what's possible/impossible in v1)
+- ✅ Detect (`sliverSteiner`/`sliverCount`).
+- ✅ Case 1 (contour long edge): `refineSliverConstraints` — grid-safe, Z=level. Works WHEN
+  sliver on coarse contour (criterion "density > edge length"). Not seen on analytics (no-op).
+- ❌ Case 2 (interior long edge — DOMINATES): edge-midpoint WORSENS; circumcenter needed but
+  forbidden in v1. Floating-Z-from-geomorphology moot in v1 (nowhere to place point correctly).
 
-### РАЗВИЛКА для автора (нужно решение)
-Цель «починить щепки ради сглаживания» в v1 упирается в no-constructed-points. Варианты:
-1. **Оставить v1-стратегию:** щепки НЕ удалять, ОБХОДИТЬ в метриках (текущее: §37 sliver-guard, dihedral
-   пропускает иглы). Сглаживание считать на не-вырожденных рёбрах. Дёшево, честно, но щепки остаются.
-2. **Снять ограничение в v2:** разрешить circumcenter-Steiner с ТОЧНЫМ построением (рациональные коорды /
-   масштабирование грида ×k, не float-snap) — тогда Ruppert-refinement законен. Большое архитектурное
-   решение (касается predicates/cdt/«no constructed points»).
-3. **Densify контуров (случай 1) на реальных картах** — где контуры грубые, это grid-safe и помогает
-   косвенно. Проверить на скачанных 102 картах (band 3-6), сколько щепок именно контурных.
+### FORK for author (needs decision)
+Goal "fix slivers for smoothing" in v1 hits no-constructed-points. Options:
+1. **Stay v1 strategy:** slivers NOT removed, BYPASSED in metrics (current: §37 sliver-guard, dihedral
+   skips needles). Smooth over non-degenerate edges only. Cheap, honest, but slivers remain.
+2. **Lift constraint in v2:** allow circumcenter-Steiner with EXACT construction (rational coords /
+   grid scaling ×k, not float-snap) — then Ruppert refinement legal. Big architectural change (affects
+   predicates/cdt/"no constructed points").
+3. **Densify contours (case 1) on real charts** — where contours coarse, grid-safe and helps indirectly.
+   Check on downloaded 102 charts (band 3-6) how many slivers are contour-edge only.
 
-### Шаг 4: probe case-1 на РЕАЛЬНОМ чарте (US5CA13M) — срабатывает, но крошечно
-`tools/sliver_probe`: щепок исходно **53508**/96433 (55%!). case-1 контур-сплит: **53452** (−56, +79 узлов) —
-ЛУЧШЕ (на реальных ГРУБЫХ контурах контурные длинные рёбра у щепок ЕСТЬ, в отличие от no-op аналитики). НО
-снижение **−0.1%**: ~99.9% щепок — ВНУТРЕННИЕ (v1-заблокированы circumcenter'ом). Подтверждает окончательно:
-v1-safe механизм (case-1) реальную проблему щепок не решает; нужен либо v2 (снять no-constructed-points для
-circumcenter-Steiner), либо принять и обходить в метриках (текущее).
+### Step 4: probe case-1 on REAL chart (US5CA13M) — works but tiny
+`tools/sliver_probe`: slivers initially **53508**/96433 (55%!). case-1 contour-split: **53452** (−56, +79 nodes) —
+BETTER (on real COARSE contours, contour long edges on slivers DO exist, unlike no-op analytics). BUT
+reduction **−0.1%**: ~99.9% slivers — INTERIOR (v1-blocked by circumcenter). Confirms finally:
+v1-safe mechanism (case-1) doesn't solve real sliver problem; need either v2 (lift no-constructed-points for
+circumcenter-Steiner), or accept and bypass in metrics (current).
 
-### Шаг 5 (ПРОРЫВ, идея автора): фэн-центр — GRID-SAFE, снижает щепки ~47%
-Идея автора: одна тонкая щепка пуста (lattice-emptiness), но ГРУППА щепок-«ФЭН» вокруг ОДНОЙ вершины —
-ФАТ-регион, в нём целые точки ЕСТЬ. Вставляем ОДНУ целую точку в центр веера (центроид его вершин),
-Делоне перестраивается вокруг неё. `refineSliverFans(in, mesh, minAngle, minSliverTris)`.
+### Step 5 (BREAKTHROUGH, author idea): fan-center — GRID-SAFE, reduces slivers ~47%
+Author idea: one thin sliver is empty (lattice-emptiness), but a GROUP of slivers-"FAN" around ONE vertex —
+FAT region where integer points DO exist. Insert ONE integer point at fan center (centroid of its vertices),
+Delaunay rebuilds around it. `refineSliverFans(in, mesh, minAngle, minSliverTris)`.
 
-**ИЗМЕРЕНО на дне (СКЕПТИК — числом, не на словах):**
-| minSliverTris | щепок | вставлено |
+**MEASURED on seabed (SKEPTIC — by numbers, not words):**
+| minSliverTris | slivers | inserted |
 |---|---|---|
 | 3 | 794→**420 (−47%)** | 436 |
 | 4 | 794→459 (−42%) | 239 |
 | 5 | 794→609 (−23%) | 74 |
 
-**РАБОТАЕТ и GRID-SAFE** (целые точки, БЕЗ Шевчука/double — снимает мою «v1-стену»!). Обходит lattice-
-emptiness, на которой провалились и midpoint (ухудшал), и одиночный центроид. Тест
-`sliver_refine_fan_center_on_seabed` локирует (k=3 снижает >25%).
+**WORKS and GRID-SAFE** (integer points, NO Shewchuk/double — lifts my "v1 wall"!). Bypasses lattice-
+emptiness that broke both midpoint (worsened) and single centroid. Test
+`sliver_refine_fan_center_on_seabed` confirms (k=3 reduces >25%).
 
-**Скептик-остаток (НЕ «готово»):**
-1. **Пересечение constrained-рёбер не проверено** — центроид веера может перепрыгнуть контур/стену (зона/Z
-   неверны). Добавить `orient2d` точки против ближайших контуров (инвариант автора «не зайти за фикс. ребро»).
-2. **Z — заглушка (среднее)** — геометрия чинится, высота из геоморфолинии ещё не назначена.
-3. **Литература:** искать, есть ли публичный источник на «фэн-центр / кластер щепок → одна точка». Нет —
-   ноу-хау автора (клин-рум).
-4. minSliverTris подобрать (k=3 лучший по снижению, но больше точек).
+**Skeptic remainder (NOT "done"):**
+1. **Constrained-edge crossing not checked** — fan center may jump over contour/wall (zone/Z
+   wrong). Add `orient2d` point against nearest contours (author invariant "don't cross fixed edge").
+2. **Z — stub (average)** — geometry fixed, height from geomorphology not yet assigned.
+3. **Literature:** search if public source exists on "fan-center / sliver cluster → one point". No —
+   author know-how (clean-room).
+4. minSliverTris tune (k=3 best for reduction, but more points).
 
-### Шаг 6: литература по фэн-центру (поиск, 3 угла) → НОУ-ХАУ автора
-Искал прямой источник на «фэн щепок → одна целая точка в центр». **Не нашёл.** Родственники (не то же):
-- Delaunay refinement (Ruppert 1995 / Shewchuk / Chew): Steiner в **circumcenter**, но **per-triangle** и **вне
-  грида** — не фэн, не центр, не целое.
-- Off-center Steiner (**Üngör 2004**): тоже per-triangle, off-grid.
-- «Pole vertex / fan» в TIN: веер к вершине, но про СОВПАДАЮЩИЕ точки (multipoint), не про удаление веера щепок.
-- Supplementary points (**Zhu 2014**): против PST, но из контуров/dichotomizing, не центр веера.
-- Sliver removal by collapse: НАОБОРОТ — удаляют вершины/рёбра.
-- Ближе по духу — **Labelle, «Sliver Removal by Lattice Refinement»** (grid-based удаление щепок), но 3D-тетра.
+### Step 6: literature on fan-center (search, 3 angles) → author KNOW-HOW
+Searched for direct source on "sliver fan → one integer point at center". **Found none.** Related (not same):
+- Delaunay refinement (Ruppert 1995 / Shewchuk / Chew): Steiner at **circumcenter**, but **per-triangle** and **off-grid** —
+  not fan, not center, not integer.
+- Off-center Steiner (**Üngör 2004**): also per-triangle, off-grid.
+- "Pole vertex / fan" in TIN: fan to vertex, but for COINCIDENT points (multipoint), not sliver-fan removal.
+- Supplementary points (**Zhu 2014**): vs PST, but from contours/dichotomizing, not fan center.
+- Sliver removal by collapse: OPPOSITE — remove vertices/edges.
+- Closer in spirit — **Labelle, "Sliver Removal by Lattice Refinement"** (grid-based sliver removal), but 3D-tetrahedral.
 
-**Отличительная связка (которой в найденном НЕТ):** per-ФЭН (кластер вокруг вершины) + центр веера (центроид)
-+ ЦЕЛОЕ размещение (эксплуатирует фат-регион веера → обход lattice-emptiness, grid-safe) + одна точка
-коллапсирует весь веер. ⇒ **НОУ-ХАУ автора** (клин-рум, прямого источника нет). Механизм (Steiner-вставка +
-re-Delaunay) — стандартный, цитируем Ruppert/Shewchuk/Lawson. Найдётся источник на фэн-центр — снять флаг.
+**Distinctive bundle (absent from found literature):** per-FAN (cluster around vertex) + fan center (centroid)
++ INTEGER placement (exploits fat region of fan → bypass lattice-emptiness, grid-safe) + one point
+collapses entire fan. ⇒ **AUTHOR KNOW-HOW** (clean-room, no direct source). Mechanism (Steiner insertion +
+re-Delaunay) — standard, cite Ruppert/Shewchuk/Lawson. If source on fan-center found — remove flag.
 
-### Шаг 7: фэн-центр + containment-guard + P1-Z (скептик-остаток 1&2 закрыты)
-- **Containment-guard:** центр веера вставляем, ТОЛЬКО если он лежит ВНУТРИ одной из граней веера (точные
-  `orient2d`). Разом: (а) инвариант автора «не зайти за constrained-ребро» (точка в грани веера — валидная
-  зона, рёбра не пересекает); (б) даёт грань для Z.
-- **P1-Z:** Z новой точки = барицентрическая (P1) глубина ЭТОЙ грани в точке → точка садится НА текущую
-  поверхность (bracket-valid, между уровнями вершин грани, НЕ выдумано). Не «заглушка-среднее».
-- Замер: k=3 → 794→**488 (−39%)**, вставок 222 (меньше 436 без guard — консервативно пропускаем веера, чей
-  центроид вне граней, напр. невыпуклые). Слабее, но КОРРЕКТНО/БЕЗОПАСНО.
-- Осталось: реальный чарт (probe в release); Z из ИСТИННОЙ геоморфолинии (тальвег/CT) вместо P1 (P1 — честный
-  первый шаг, не искажает); k подобрать; off-center для невыпуклых вееров.
+### Step 7: fan-center + containment-guard + P1-Z (skeptic remainder 1&2 closed)
+- **Containment-guard:** insert fan center ONLY if it lies INSIDE one of the fan faces (exact
+  `orient2d`). At once: (a) author invariant "don't cross constrained-edge" (point in fan face — valid
+  zone, no edge crossing); (b) gives face for Z.
+- **P1-Z:** Z of new point = barycentric (P1) depth of THAT face at point → point lands ON current
+  surface (bracket-valid, between face vertex levels, NOT invented). Not "stub-average".
+- Measure: k=3 → 794→**488 (−39%)**, inserted 222 (fewer than 436 without guard — conservatively skip fans whose
+  centroid outside faces, e.g. non-convex). Weaker, but CORRECT/SAFE.
+- Remains: real chart (probe in release); Z from TRUE geomorphology (thalweg/CT) instead of P1 (P1 — honest
+  first step, not distorting); tune k; off-center for non-convex fans.
 
-### Шаг 8: guard «не близко к фиксированным рёбрам» (инвариант автора) + анализ апскейла
-- **Guard:** центр веера отвергаем, если он ПРИЖАТ к constrained-ребру содержащей грани (барицентрический
-  вес против ребра < 0.15). Реализация: `nearConstraint` по весам, без отдельной point-segment дистанции.
-- **Цена (скептик):** на дне 222→86 вставок (большинство веер-центров близко к контурам → отвергнуты),
-  снижение −39%→**−21%**. Меньше, но БЕЗОПАСНО (точка не подходит к фикс. рёбрам — зона/Z устойчивы). Автор
-  приоритизировал безопасность. Тест держит (>15%).
+### Step 8: guard "not close to fixed edges" (author invariant) + upscale analysis
+- **Guard:** reject fan center if it HUGS constrained-edge of containing face (barycentric
+  weight against edge < 0.15). Implementation: `nearConstraint` by weights, no separate point-segment distance.
+- **Cost (skeptic):** on seabed 222→86 insertions (most fan centers close to contours → rejected),
+  reduction −39%→**−21%**. Less, but SAFE (point doesn't approach fixed edges — zone/Z stable). Author
+  prioritized safety. Test holds (>15%).
 
-### Анализ апскейла / вставки у фиксированных рёбер (вопрос автора «обдумай и проверь»)
-- **CT/Coons-апскейл СЭМПЛИТ, не вставляет.** Поверхность = `geomorphDepthAt(q)` в точке запроса (display-
-  грид, валидация). Точки НЕ вставляются в TIN → проблема «точку на свободное ребро не поставить» к
-  сэмплингу не относится. Для C0-поверхности значение на свободном ребре непрерывно → сторона не важна.
-- **НО у constrained-ребра (стена, z-double) значение СТОРОНО-зависимо** (скачок) → при сэмпле у стены
-  важно, КАКУЮ грань вернул `locateFace`. Это by-design (стена = разрыв), но **проверить** поведение
-  display/export у стен (TODO).
-- **ВСТАВКА (фэн-центр, densify контуров Стадии 3):** для фэн-центра теперь есть guard (внутри грани +
-  не близко к constrained). **Densify Стадии 3 (contour_tin) — проверить отдельно**, что синтет. изобата-
-  точки не садятся на/у constrained-рёбер (TODO).
-- **Плавающие высоты:** Z пока P1-заглушка (на поверхности, не искажает); истинная Z из геоморфолинии
-  (тальвег/CT) — уточнить позже (напоминание автора).
+### Upscale analysis / insertion at fixed edges (author question "think and verify")
+- **CT/Coons upscale SAMPLES, doesn't insert.** Surface = `geomorphDepthAt(q)` at query point (display
+  grid, validation). Points NOT inserted into TIN → problem "can't place point on free edge" not relevant to
+  sampling. For C0 surface value on free edge continuous → side doesn't matter.
+- **BUT at constrained-edge (wall, z-double) value SIDE-DEPENDENT** (jump) → when sampling at wall
+  matters WHICH face `locateFace` returned. This by-design (wall = discontinuity), but **verify**
+  display/export behavior at walls (TODO).
+- **INSERTION (fan-center, contour densify Stage 3):** for fan-center now has guard (inside face +
+  not close to constrained). **Stage 3 densify (contour_tin) — verify separately** that synthetic isobath
+  points don't land on/near constrained-edges (TODO).
+- **Floating heights:** Z for now P1-stub (on surface, not distorting); true Z from geomorphology
+  (thalweg/CT) — refine later (author reminder).
 
-### Шаг 9: РЕАЛЬНЫЕ данные — фэн-центр churn'ит, нужна унификация (→ 077)
-- **Замер на реальном чарте US5NY1CM** (быстрый CDT после 076): 12 проходов фэн-центра вставили 9232
-  точки, щепок 11081→11161 (даже +80). **На реальных данных фэн-центр убирает ~0.** Аналитическое −49%
-  (794→406) НЕ перенеслось — другая природа популяции.
-- **Скептик-разбор:** реальные щепки = (а) входные ИГЛЫ (пары вершин контура в долях клетки на
-  констрейнте) + (б) ПЛОСКИЕ (все 3 точки на одной изобате = честный invalid-flat). Фэн-центр не трогает
-  ни тех, ни других. Мишень — только щепки с ПЕРЕПАДОМ глубины (изобата→изобата / изобата→саундинг).
-- **Ошибка, которую исправляем:** `collectSliverTris`/refineSliverFans гнались по ВСЕМ щепкам, включая
-  плоские. Добавлена классификация по перепаду (kind 0=плоская/invalid-flat, 1=с перепадом).
-- **Унификация (автор):** фэн обобщается на кластер 1..N; N=1 = circumcenter Руперта; «Руперт advanced».
-  Вынесено в **задачу 077** (единый рефайнмент, snap ≤1, encroachment, skip flat, инкрементально).
+### Step 9: REAL data — fan-center churns, needs unification (→ 077)
+- **Measure on real chart US5NY1CM** (fast CDT after 076): 12 fan-center passes inserted 9232
+  points, slivers 11081→11161 (even +80). **On real data fan-center removes ~0.** Analytics −49%
+  (794→406) NOT transferred — different population nature.
+- **Skeptic analysis:** real slivers = (a) input NEEDLES (pairs of contour vertices in fractions of grid cell at
+  constraint) + (b) FLAT (all 3 points at same isobath = genuinely invalid-flat). Fan-center touches neither.
+  Target — only slivers WITH DEPTH CHANGE (isobath→isobath / isobath→sounding).
+- **Bug we fix:** `collectSliverTris`/refineSliverFans chased ALL slivers, including flat ones.
+  Added classification by depth change (kind 0=flat/invalid-flat, 1=with-change).
+- **Unification (author):** fan generalizes to cluster 1..N; N=1 = Ruppert circumcenter; "Ruppert advanced".
+  Moved to **task 077** (unified refinement, snap ≤1, encroachment, skip flat, incremental).

@@ -1,5 +1,5 @@
 // leadline insert-demo — plotting only. Reads window.INSERT_DATA and draws exactly three layers:
-// TIN before insertion (gray), inserted points (red), TIN after (green). No geometry math here.
+// TIN before insertion (gray), inserted points (red), TIN after (green). No geometry computation here.
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
 
@@ -46,12 +46,12 @@ edgesLayer('after', D.after, 0x49d07a);
   const pts = [];
   for (const p of D.inserted) { pts.push(pos(p[0], p[1], p[2])); }
   const g = new THREE.BufferGeometry().setFromPoints(pts);
-  // маленькие точки в ПИКСЕЛЯХ (sizeAttenuation:false) — не раздуваются при зуме
+  // small points in PIXELS (sizeAttenuation:false) — don't grow on zoom
   addLayer('inserted', new THREE.Points(g, new THREE.PointsMaterial({ color: 0xff3b3b, size: 3.5, sizeAttenuation: false })));
 }
 
-// оставшиеся щепки по kind: 1 = с ПЕРЕПАДОМ (мишень, жёлтым), 0 = ПЛОСКАЯ (invalid-flat, серым).
-// Заливка ловит широкие грани, рёбра — тонкие иглы.
+// remaining slivers by kind: 1 = with STEP (target, yellow), 0 = FLAT (invalid-flat, gray).
+// Fill captures wide faces, edges — thin needles.
 function remainingLayer(id, kind, color) {
   const N = D.after.nodes, fill = [], lines = [];
   for (const t of (D.remaining || [])) {
@@ -69,8 +69,8 @@ function remainingLayer(id, kind, color) {
     new THREE.LineBasicMaterial({ color })));
   addLayer(id, grp);
 }
-remainingLayer('span', 1, 0xffd400); // с перепадом — реальная мишень
-remainingLayer('flat', 0, 0x6b7785); // плоские (invalid-flat) — отдельный вопрос
+remainingLayer('span', 1, 0xffd400); // with step — real target
+remainingLayer('flat', 0, 0x6b7785); // flat (invalid-flat) — separate concern
 
 function bind(id, layer, def) {
   const el = document.getElementById(id);

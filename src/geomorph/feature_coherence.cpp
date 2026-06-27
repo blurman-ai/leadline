@@ -13,15 +13,16 @@ namespace
 
 bool isLinearFeature(BathyFeature f) { return f == BathyFeature::Channel || f == BathyFeature::Ridge; }
 
-// Связная компонента same-label граней: список граней + моменты центроидов для PCA-вытянутости. Смежность —
-// neighborFace (как label_components): возвращает -1 через стены и границу оболочки, там компонента и стопает.
+// Connected component of same-label faces: list of faces + centroid moments for PCA elongation.
+// Adjacency via neighborFace (like label_components): returns -1 across walls and hull boundary,
+// component stops there.
 struct Component
 {
   std::vector<int> faces;
-  double sx = 0.0, sy = 0.0, sxx = 0.0, syy = 0.0, sxy = 0.0; // суммы центроидов граней (grid) для ковариации
+  double sx = 0.0, sy = 0.0, sxx = 0.0, syy = 0.0, sxy = 0.0; // sums of face centroids (grid) for covariance
 };
 
-// Накопить моменты центроида грани f в компоненту (для PCA-вытянутости).
+// Accumulate centroid moments of face f into component (for PCA elongation).
 void addCentroidMoment(Component &c, const TinField &tin, int f)
 {
   const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(f)];
@@ -64,8 +65,8 @@ Component bfsComponent(int start, const TinField &tin, const Dcel &dcel, const s
   return c;
 }
 
-// Вытянутость по PCA центроидов граней (поворот-инвариантно, в отличие от bbox: диагональный канал не
-// штрафуется): √(λ1/λ2) собственных чисел ковариации. Линия -> большая; клякса -> ~1.
+// Elongation by PCA of face centroids (rotation-invariant, unlike bbox: diagonal channel not penalized):
+// √(λ1/λ2) of covariance eigenvalues. Line → large; blob → ~1.
 double elongation(const Component &c)
 {
   const double n = static_cast<double>(c.faces.size());
@@ -102,7 +103,7 @@ std::vector<BathyFeature> coherentFeatureLabels(const TinField &tin, const Dcel 
     const Component c = bfsComponent(f, tin, dcel, labels, seen);
     if (static_cast<int>(c.faces.size()) < params.minFaces || elongation(c) < params.minElongation)
     {
-      for (const int g : c.faces) // мелкая/круглая компонента -> не линейная фича -> фон
+      for (const int g : c.faces) // small/round component → not linear feature → background
       {
         out[static_cast<std::size_t>(g)] = BathyFeature::Slope;
       }

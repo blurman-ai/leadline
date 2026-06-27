@@ -1,62 +1,45 @@
-# 061 — Форма купола банки над ОБЛАСТЬЮ (изучить, не реализовывать сразу)
+# 061 — Shape of bank dome over REGION (research, don't implement yet)
 
-- Стадия: 4 (геоморфология), часть region-lift из [042](042_closed_contour_extremum_banks_pits.md) C/D
-- Модуль: GEOMORPH / INTERPOLATE
-- Сложность: — (research-first; реализация по результату изучения)
-- Зависит от: 042 (детект области банки + разумные вершины), 025 (plan-curvature/membership), B4 видимость
-- Блокирует: связную постройку банки (без формы — только per-грань купол, разрозненные бугорки)
+- Stage: 4 (geomorphology), part of region-lift from [042](042_closed_contour_extremum_banks_pits.md) C/D
+- Module: GEOMORPH / INTERPOLATE
+- Complexity: — (research-first; implementation by study results)
+- Depends on: 042 (detect bank region + sensible vertices), 025 (plan-curvature/membership), B4 visibility
+- Blocks: connected bank construction (without form—only per-face dome, scattered bumps)
 
-## Зачем (прочти первым)
+## Why (read first)
 
-Установлено на реальном дне (JOURNEY 28): банка — это ОБЛАСТЬ (склоны + редкие плоские артефакты в
-точках), а не связное пятно плоских граней. Значит поднимать надо ВЕСЬ регион единым гладким куполом к
-измеренной мели (shoal-bias), а не каждую грань. **Открытый вопрос — КАКОЙ формы купол** над областью
-неправильной формы, заданной набором вершин/граней. Это требует ИЗУЧЕНИЯ (автор: «надо изучать вопрос»),
-а не угадывания.
+Established on real seafloor (JOURNEY 28): bank is a REGION (slopes + rare flat artifacts at points), not a connected spot of flat faces. So lift the ENTIRE region with single smooth dome to measured shallow (shoal-bias), not each face. **Open question—WHAT SHAPE dome** over irregular region defined by vertex/face set. This requires STUDY (author: "need to study the question"), not guessing.
 
-## Что изучить (варианты + источники)
+## What to study (options + sources)
 
-- **Радиально-базисная (RBF) / thin-plate spline** над разумными вершинами области с измеренной мелью в
-  пике: гладко, но может выходить за bracket; контроль — tension/клампа (см. 055 tension).
-- **Купол по медиальной оси / circumradius** (Thibault-Gold 2000, Dakowicz-Gold 2003, см. 059 A2): высота
-  скелет-точки ∝ её радиусу пустой окружности → естественная форма «холма с пологой вершиной». Похоже,
-  самый «родной» путь (та же геометрия, что и «разумность» связывания).
-- **Coons/трансфинитная интерполяция** внутри замкнутой границы области (если граница есть).
-- **Гауссов/полиномиальный профиль** от пика к границе по нормированному расстоянию (просто, но форма
-  навязана, не из данных).
+- **Radial basis function (RBF) / thin-plate spline** over sensible region vertices with measured shallow at peak: smooth but may exceed bracket; control—tension/clamp (see 055 tension).
+- **Dome by medial axis / circumradius** (Thibault–Gold 2000, Dakowicz–Gold 2003, see 059 A2): skeleton-point height ∝ its empty-circle radius → natural form "dome with gentle summit". Looks like most "native" path (same geometry as "sensible" linking).
+- **Coons/transfinite interpolation** inside closed boundary of region (if boundary exists).
+- **Gaussian/polynomial profile** from peak to boundary by normalized distance (simple, but form imposed, not from data).
 
-## Критерии выбора (чем мерить «хорошо»)
+## Criteria for choosing (how to measure "good")
 
-- Bracket держится (купол между уровнем контура и измеренной мелью; originals-exact на границе).
-- Гладкость на свободных рёбрах (метрика §9.9: излом по нормалям; не вносить новые складки — см. 055/057).
-- Форма правдоподобна на реальном дне vs truth (RMSE по региону банки падает, не растёт).
-- Детерминизм; per-commit лимиты.
+- Bracket holds (dome between contour level and measured shallow; originals-exact at boundary).
+- Smoothness on free edges (metric §9.9: crease by normals; don't introduce new folds—see 055/057).
+- Form plausible on real seafloor vs truth (RMSE over bank region drops, not rises).
+- Determinism; per-commit limits.
 
-## Порядок
+## Order
 
-1. Изучить варианты (этот файл) + прочитать источники, занести вывод в DECISIONS/GEOMORPHOLOGY_METHODS.
-2. Прототип 1–2 форм на ОДНОЙ реальной банке, гейт-картинка + сравнение с truth.
-3. Выбрать форму по критериям выше, реализовать в 042 C/D.
+1. Study options (this file) + read sources, record conclusion in DECISIONS/GEOMORPHOLOGY_METHODS.
+2. Prototype 1–2 forms on ONE real bank, gate image + comparison with truth.
+3. Choose form by criteria above, implement in 042 C/D.
 
-## Связи
+## Links
 
-- 042 C/D (region-lift: детект области + разумные вершины — ВХОД для этой формы).
-- 059 A2 (медиальная ось/circumradius), B4 (видимость — фильтр законных вершин).
-- 055 (tension/bracket — контроль выхода за пределы), 057 (само-тест складок — приёмка гладкости).
-- Fisher-Wood-Cheng 2004 (membership области), Thibault-Gold 2000 (скелет-высоты).
+- 042 C/D (region-lift: detect region + sensible vertices—INPUT for this form).
+- 059 A2 (medial axis/circumradius), B4 (visibility—filter of legal vertices).
+- 055 (tension/bracket—control of excess), 057 (self-test for folds—smoothness acceptance).
+- Fisher–Wood–Cheng 2004 (region membership), Thibault–Gold 2000 (skeleton heights).
 
-## План (2026-06-23, агент 061)
-Сначала ОЦЕНИ src/geomorph/bank_pit.{h,cpp} (per-грань купола bankDomeAt — точечные бугорки, ограничение из
-042 C/D) + contour_loop.{h,cpp} (петли, pointInLoop). ОТКРЫТО: банка как СВЯЗНАЯ форма-купол над ОБЛАСТЬЮ
-замкнутого контура (а не точечные per-грань бугры). Реализуй region-lift: над регионом внутри замкнутой
-петли поднять поверхность куполом (радиальный профиль от центра петли к контуру, амплитуда — shoal-bias из
-042), гладко затухающим к границе. Используй contour_loop (pointInLoop) для региона. Тест: купол СВЯЗНЫЙ над
-регионом (не точечный), амплитуда=shoal-bias, гладко к 0 на контуре, оригиналы exact, bracket, детерминизм.
-Гейт tools/dome_gate.cpp (стаб, в CMake) или bank_render: связный купол vs точечные. Скептик 2-3 точки.
-МОЖНО: src/geomorph/bank_pit.{h,cpp}, src/geomorph/contour_loop.{h,cpp}, tests/bank_pit_test.cpp,
-tests/contour_loop_test.cpp, tools/dome_gate.cpp, tools/plot_dome.py, gates/. НЕЛЬЗЯ: CMake/JOURNEY/DECISIONS/
-ядро, curvature.* (062), коммит.
+## Plan (2026-06-23, agent 061)
+First ASSESS src/geomorph/bank_pit.{h,cpp} (per-face dome bankDomeAt—point bumps, constraint from 042 C/D) + contour_loop.{h,cpp} (loops, pointInLoop). OPEN: bank as CONNECTED dome-form over REGION of closed contour (not point per-face bumps). Implement region-lift: over region inside closed loop lift surface with dome (radial profile from loop center to contour, amplitude—shoal-bias from 042), smooth decay to boundary. Use contour_loop (pointInLoop) for region. Test: dome CONNECTED over region (not point), amplitude=shoal-bias, smooth to 0 at contour, originals exact, bracket, determinism. Gate tools/dome_gate.cpp (stub, in CMake) or bank_render: connected dome vs points. Skeptic 2–3 points. ALLOWED: src/geomorph/bank_pit.{h,cpp}, src/geomorph/contour_loop.{h,cpp}, tests/bank_pit_test.cpp, tests/contour_loop_test.cpp, tools/dome_gate.cpp, tools/plot_dome.py, gates/. FORBIDDEN: CMake/JOURNEY/DECISIONS/core, curvature.* (062), commit.
 
 
-## ✅ Завершено (2026-06-23)
-regionDomeAt: связный купол над петлёй (pointInLoop), профиль (1−t²)², амплитуда shoal-bias, гладко к 0. 11183/11184 подняты. Форма по медиальной оси/RBF — research (060). 2 теста, гейт dome_gate.
+## ✅ Completed (2026-06-23)
+regionDomeAt: connected dome over loop (pointInLoop), profile (1−t²)², amplitude shoal-bias, smooth to 0. 11183/11184 lifted. Form by medial axis/RBF—research (060). 2 tests, gate dome_gate.

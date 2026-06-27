@@ -17,8 +17,8 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 add_compile_options(-Wall -Wextra)
 
-# Scoped-профайлер (src/profile/profiler.h): меряет wall-clock, только для диагностики,
-# на вывод пайплайна не влияет. Off по умолчанию -> макросы LL_PROFILE_* становятся no-op.
+# Scoped profiler (src/profile/profiler.h): measures wall-clock, diagnostic only,
+# does not affect pipeline output. Off by default → LL_PROFILE_* macros become no-op.
 option(LEADLINE_PROFILE "Enable LL_PROFILE scoped timing instrumentation (diagnostic only)" OFF)
 if(LEADLINE_PROFILE)
   add_compile_definitions(LL_PROFILE)
@@ -105,7 +105,7 @@ target_include_directories(leadline_core PUBLIC src)
 add_executable(leadline src/main.cpp)
 target_link_libraries(leadline PRIVATE leadline_core)
 
-# --- demo: Clough-Tocher smoothing on a 4-point square (визуальный гейт) -------------
+# --- demo: Clough-Tocher smoothing on a 4-point square (visual gate) -------------
 add_executable(ct_square_demo tools/ct_square_demo.cpp)
 target_link_libraries(ct_square_demo PRIVATE leadline_core)
 
@@ -185,47 +185,47 @@ target_link_libraries(sliver_residue PRIVATE leadline_core)
 add_executable(sliver_harm tools/sliver_harm.cpp)
 target_link_libraries(sliver_harm PRIVATE leadline_core)
 
-# --- gate: flat_gate (вторичная волна) ---
+# --- gate: flat_gate (secondary wave) ---
 add_executable(flat_gate tools/flat_gate.cpp)
 target_link_libraries(flat_gate PRIVATE leadline_core)
 
-# --- gate: ddt_gate (084 DDT ABN swap) — TIN до/после разворота диагоналей вдоль фич ---
+# --- gate: ddt_gate (084 DDT ABN swap) — TIN before/after diagonal swap along features ---
 add_executable(ddt_gate tools/ddt_gate.cpp)
 target_link_libraries(ddt_gate PRIVATE leadline_core)
 
-# --- harness: ddt_truth (084) — RMSE vs truth + морфо-адекватность, свип факторов ---
+# --- harness: ddt_truth (084) — RMSE vs truth + morphological adequacy, parameter sweep ---
 add_executable(ddt_truth tools/ddt_truth.cpp)
 target_link_libraries(ddt_truth PRIVATE leadline_core)
 
-# --- diag: channel_probe (084 D) — недоныр канала + почему поперечные рёбра не свопаются ---
+# --- diag: channel_probe (084 D) — channel underdive + why cross-edges don't swap ---
 add_executable(channel_probe tools/channel_probe.cpp)
 target_link_libraries(channel_probe PRIVATE leadline_core)
 
-# --- diag: contour_density (086) — плотность вершин изобат: синтетика vs реальные ENC ---
+# --- diag: contour_density (086) — isobath vertex density: synthetic vs real ENC ---
 add_executable(contour_density tools/contour_density.cpp)
 target_link_libraries(contour_density PRIVATE leadline_core)
 
-# --- diag: wrinkle_diag (063) — overshoot vs oscillation CT-поверхности при tension ON/OFF ---
+# --- diag: wrinkle_diag (063) — overshoot vs oscillation of CT-surface with tension ON/OFF ---
 add_executable(wrinkle_diag tools/wrinkle_diag.cpp)
 target_link_libraries(wrinkle_diag PRIVATE leadline_core)
 
-# --- gate: membership_gate (вторичная волна) ---
+# --- gate: membership_gate (secondary wave) ---
 add_executable(membership_gate tools/membership_gate.cpp)
 target_link_libraries(membership_gate PRIVATE leadline_core)
 
-# --- gate: refine_gate (финал stage4) ---
+# --- gate: refine_gate (stage4 finale) ---
 add_executable(refine_gate tools/refine_gate.cpp)
 target_link_libraries(refine_gate PRIVATE leadline_core)
 
-# --- gate: coons_gate (финал stage4) ---
+# --- gate: coons_gate (stage4 finale) ---
 add_executable(coons_gate tools/coons_gate.cpp)
 target_link_libraries(coons_gate PRIVATE leadline_core)
 
-# --- gate: dome_gate (финал stage4) ---
+# --- gate: dome_gate (stage4 finale) ---
 add_executable(dome_gate tools/dome_gate.cpp)
 target_link_libraries(dome_gate PRIVATE leadline_core)
 
-# --- gate: skeleton_gate (083-A контур-скелет) ---
+# --- gate: skeleton_gate (083-A contour-skeleton) ---
 add_executable(skeleton_gate tools/skeleton_gate.cpp)
 target_link_libraries(skeleton_gate PRIVATE leadline_core)
 
@@ -245,7 +245,7 @@ target_link_libraries(inspect_at PRIVATE leadline_core)
 add_executable(depare_contours tools/depare_contours.cpp)
 target_link_libraries(depare_contours PRIVATE leadline_core)
 
-# --- #103 #6: seabed cross-section (разрез) — TIN depth along a world line ---
+# --- #103 #6: seabed cross-section (profile) — TIN depth along a world line ---
 add_executable(section_profile tools/section_profile.cpp)
 target_link_libraries(section_profile PRIVATE leadline_core)
 
@@ -321,8 +321,8 @@ target_compile_definitions(leadline_tests PRIVATE LEADLINE_FIXTURES_DIR="${CMAKE
 target_link_libraries(leadline_tests PRIVATE leadline_core)
 add_test(NAME leadline_tests COMMAND leadline_tests)
 
-# Паритет JS-разреза с C++ golden (106): генерим галерею из fixture-чарта и сверяем sampleProfile с
-# section-golden. Требует node (CI с node гоняет, без node — тихо пропускается, не ломая сборку).
+# Parity of JS-profile with C++ golden (106): generate gallery from fixture-chart and verify sampleProfile against
+# section-golden. Requires node (CI runs with node, without node — silently skipped, build not broken).
 find_program(NODE_EXECUTABLE node)
 if(NODE_EXECUTABLE)
   add_test(NAME gallery_profile_parity

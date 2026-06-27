@@ -9,21 +9,21 @@
 namespace leadline
 {
 
-// Reduced cubic Clough-Tocher C1-интерполянт (Hsieh-Clough-Tocher 3-split + CTo-построение контрольных
-// точек). Истинно C1 поперёк рёбер; интерполирует вершинные значения (tin.depth) и градиенты (vgrad,
-// grid-единицы). Источник (clean-room): Kosinka & Cashman (2015), CAGD 37, §3 формулы (11)–(16);
-// Speleers (2010); Farin (1985/1986); Clough & Tocher (1965). См. GEOMORPHOLOGY_METHODS.md §9.4/§9.8.
+// Reduced cubic Clough-Tocher C1-interpolant (Hsieh-Clough-Tocher 3-split + CTo construction of control
+// points). Truly C1 across edges; interpolates vertex values (tin.depth) and gradients (vgrad,
+// grid-units). Source (clean-room): Kosinka & Cashman (2015), CAGD 37, §3 formulas (11)–(16);
+// Speleers (2010); Farin (1985/1986); Clough & Tocher (1965). See GEOMORPHOLOGY_METHODS.md §9.4/§9.8.
 [[nodiscard]] double cloughTocherAt(const TinField &tin, const std::vector<std::array<double, 2>> &vgrad, int face,
                                     Point q);
 
-// АНАЛИТИЧЕСКИЙ градиент (dz/dx, dz/dy) поверхности CT в точке q грани face (grid-единицы). Истинный
-// градиент кубики — без конечной разности (которая у изогнутого патча мешает кривизну с изломом на
-// ребре). Для проверки C1: градиент должен совпадать поперёк ребра с обеих граней.
+// ANALYTICAL gradient (dz/dx, dz/dy) of CT surface at point q of face (grid-units). True
+// gradient of cubic — no finite difference (which on curved patch interferes with curvature discontinuity at
+// edge). For C1 check: gradient must match across edge from both faces.
 [[nodiscard]] std::array<double, 2>
 cloughTocherGradAt(const TinField &tin, const std::vector<std::array<double, 2>> &vgrad, int face, Point q);
 
-// [min,max] всех BB-контрольных ординат CT-элемента грани (выпуклая оболочка Безье): если он внутри
-// [min,max] угловых глубин — поверхность ГАРАНТИРОВАННО не звенит. Для anti-overshoot натяжения.
+// [min,max] of all BB-control ordinates of CT element of face (Bezier convex hull): if it is within
+// [min,max] of corner depths — surface GUARANTEED not to ring. For anti-overshoot tension.
 [[nodiscard]] std::array<double, 2> cloughTocherControlSpan(const TinField &tin,
                                                             const std::vector<std::array<double, 2>> &vgrad, int face);
 

@@ -1,67 +1,67 @@
 # 099 — Archcheck gate in CI
 
-- Стадия: 0 foundation
-- Модуль: GATES
-- Сложность: quick_win
-- Зависит от: —
-- Блокирует: —
-- Дата старта: 2026-06-24
+- Stage: 0 foundation
+- Module: GATES
+- Complexity: quick_win
+- Depends on: —
+- Blocks: —
+- Start date: 2026-06-24
 
-## Цель
-Встроить `archcheck` из `/home/localadm/projects/cpparch/docs/ci_usage.md` в CI
-`leadline`, чтобы GitHub Actions проверял архитектурные include-регрессии.
+## Goal
+Integrate `archcheck` from `/home/localadm/projects/cpparch/docs/ci_usage.md` into
+`leadline` CI so GitHub Actions checks architectural include regressions.
 
-## Что сделать
-- Добавить отдельный CI job для `archcheck`, не смешивая его с текущими build/test,
-  static-analysis и coverage job.
-- На `push` в `master` запускать полный scan дерева исходников проекта.
-- На `pull_request` в `master` запускать `archcheck --diff` против
+## What to do
+- Add separate CI job for `archcheck`, not mixing with current build/test,
+  static-analysis and coverage jobs.
+- On `push` to `master` run full scan of project source tree.
+- On `pull_request` to `master` run `archcheck --diff` against
   `origin/${{ github.base_ref }}..HEAD`.
-- Для PR сохранять отчёт в Step Summary и валить job только при gated-регрессии.
-- Не трогать текущие незакоммиченные изменения, не связанные с CI.
+- For PR save report to Step Summary and fail job only on gated regression.
+- Do not touch current uncommitted changes unrelated to CI.
 
 ## Acceptance (DoD)
-- `.github/workflows/ci.yml` содержит archcheck job; PR diff резолвит base через
-  shallow depth=1 дофетч (см. «Оптимизация» ниже), без `fetch-depth: 0`.
-- `archcheck` ставится в CI из release `blurman-ai/cpparch` (pinned + checksum).
-- Full scan не захватывает checkout/build самого `cpparch`.
-- YAML синтаксически валиден.
+- `.github/workflows/ci.yml` contains archcheck job; PR diff resolves base via
+  shallow depth=1 fetch (see "Optimization" below), without `fetch-depth: 0`.
+- `archcheck` installed in CI from release `blurman-ai/cpparch` (pinned + checksum).
+- Full scan does not capture checkout/build of `cpparch` itself.
+- YAML syntactically valid.
 
-## Результат
-- Добавлен отдельный job `archcheck` в `.github/workflows/ci.yml`.
-- На `push` запускается full scan: `/tmp/cpparch/build/src/archcheck .`.
-- На `pull_request` запускается diff gate:
+## Result
+- Added separate `archcheck` job in `.github/workflows/ci.yml`.
+- On `push` runs full scan: `/tmp/cpparch/build/src/archcheck .`.
+- On `pull_request` runs diff gate:
   `/tmp/cpparch/build/src/archcheck --diff "origin/${{ github.base_ref }}..HEAD" .`.
-- PR-отчёт пишется в `$GITHUB_STEP_SUMMARY` и sticky-comment, затем job падает
-  только если `archcheck` вернул gated-регрессию.
-- Локально проверено: YAML парсится, full scan чистый, diff scan против
-  `origin/master..HEAD` корректно отработал.
+- PR report written to `$GITHUB_STEP_SUMMARY` and sticky comment, then job fails
+  only if `archcheck` returned gated regression.
+- Tested locally: YAML parses, full scan clean, diff scan against
+  `origin/master..HEAD` worked correctly.
 
-## Оптимизация: убран `fetch-depth: 0` (2026-06-25)
+## Optimization: removed `fetch-depth: 0` (2026-06-25)
 
-Первый реальный прогон показал: job `Archcheck` ~13 c, и львиная доля — это
-`actions/checkout` с `fetch-depth: 0` (вся история git) + провижининг, а НЕ скан
-(<1 c). На больших репах полная история = десятки секунд/сотни МБ впустую → плохое
-первое впечатление.
+First real run showed: job `Archcheck` ~13 s, with lion's share being
+`actions/checkout` with `fetch-depth: 0` (entire git history) + provisioning, NOT scan
+(<1 s). On large repos full history = tens of seconds/hundreds MB wasted → poor
+first impression.
 
-Находка (разобрано в cpparch #143): `archcheck --diff` нужен **только срез
-base-дерева**, не история — он делает `git diff` (tree-vs-tree) и `git worktree add`
-(checkout одного дерева), без `rev-list`/`merge-base`.
+Finding (discussed in cpparch #143): `archcheck --diff` needs **only base
+tree snapshot**, not history — it does `git diff` (tree-vs-tree) and `git worktree add`
+(checkout one tree), without `rev-list`/`merge-base`.
 
-Сделано в `ci.yml`:
-- `checkout` без `fetch-depth: 0` (shallow depth=1);
-- новый шаг (только на `pull_request`): `git fetch --no-tags --depth=1 origin
-  "+refs/heads/$base:refs/remotes/origin/$base"` — один снапшот base;
-- diff остался `origin/${{ github.base_ref }}..HEAD`;
-- full scan (push) истории не требует вообще.
+Done in `ci.yml`:
+- `checkout` without `fetch-depth: 0` (shallow depth=1);
+- new step (only on `pull_request`): `git fetch --no-tags --depth=1 origin
+  "+refs/heads/$base:refs/remotes/origin/$base"` — single base snapshot;
+- diff remains `origin/${{ github.base_ref }}..HEAD`;
+- full scan (push) requires no history at all.
 
-Проверено локально на shallow-клоне самого leadline: в графе 2 коммита (не история),
-`origin/_base` резолвится, `archcheck --diff origin/_base..HEAD .` → `baseline_nodes:
-150`, `gate: ok`, exit 0, advisory-находки на месте. YAML валиден.
+Tested locally on shallow clone of leadline itself: 2 commits in graph (no history),
+`origin/_base` resolves, `archcheck --diff origin/_base..HEAD .` → `baseline_nodes:
+150`, `gate: ok`, exit 0, advisory findings in place. YAML valid.
 
-⚠️ Важно: base обязан дофетчиться — иначе archcheck не падает, а сравнивает с пустым
-деревом (ложный gate). Ужесточение на стороне инструмента — cpparch #144.
+⚠️ Important: base must be fetched — else archcheck doesn't fail but compares to empty
+tree (false gate). Tightening on tool side — cpparch #144.
 
-## Источник
+## Source
 - `/home/localadm/projects/cpparch/docs/ci_usage.md`, `docs/ci_integration.md`
 - cpparch #143 (shallow base-fetch), #144 (unresolved-baseline → exit 2)

@@ -10,16 +10,16 @@
 namespace leadline
 {
 
-// Роль соундинга (095): картографическое наблюдение vs техническая опора триангуляции.
-// CDT использует оба типа как узлы; geomorph/CV/метрики, где точка трактуется как НАБЛЮДЕНИЕ,
-// должны игнорировать NeatlineSupport (это опора для открытой триангуляции, не отметка глубины).
+// Sounding role (095): cartographic observation vs. triangulation scaffolding.
+// CDT uses both types as nodes; geomorph/CV/metrics, where a point is treated as OBSERVATION,
+// must ignore NeatlineSupport (this is triangulation support, not a depth mark).
 enum class SoundingRole : std::uint8_t
 {
-  Cartographic, // картографическая отметка глубины (ямы/банки/тальвег) — реальный вход
-  NeatlineSupport // опора по кромке поля для невырожденной триангуляции, НЕ наблюдение
+  Cartographic,   // cartographic depth mark (holes/banks/thalweg) — real input
+  NeatlineSupport // field edge support for non-degenerate triangulation, NOT an observation
 };
 
-// Промер глубины: позиция на целочисленной сетке + значение глубины. Immutable оригинал чарта.
+// Depth sounding: position on integer grid + depth value. Immutable chart original.
 struct Sounding
 {
   Point pos;
@@ -27,8 +27,8 @@ struct Sounding
   SoundingRole role = SoundingRole::Cartographic;
 };
 
-// Сэмплировать редкие соундинги из truth по регулярной подсетке (каждый step-й узел).
-// Детерминировано (без RNG). Позиции квантизованы на целочисленную сетку через quant.
+// Sample sparse soundings from truth on a regular sub-grid (every step-th node).
+// Deterministic (no RNG). Positions quantized to integer grid via quant.
 std::vector<Sounding> sampleSoundings(const TruthField &field, int step, const Quantizer &quant);
 
 } // namespace leadline

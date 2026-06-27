@@ -3,7 +3,7 @@
 #include <array>
 #include <cstddef>
 
-#include "interpolate/nielson.h" // edgeHermiteZ — общий кубический Эрмит-кирпич (не дублируем)
+#include "interpolate/nielson.h" // edgeHermiteZ — common cubic Hermite brick (don't duplicate)
 
 namespace leadline
 {
@@ -22,9 +22,9 @@ double det(const V2 &a, const V2 &b, const V2 &c) { return (b.x - a.x) * (c.y - 
 
 struct Tri
 {
-  std::array<V2, 3> u;                    // позиции углов (grid)
-  std::array<double, 3> f;                // глубины углов
-  std::array<std::array<double, 2>, 3> g; // vgrad углов (dz/dx, dz/dy)
+  std::array<V2, 3> u;                    // corner positions (grid)
+  std::array<double, 3> f;                // corner depths
+  std::array<std::array<double, 2>, 3> g; // vgrad of corners (dz/dx, dz/dy)
 };
 
 Tri faceTri(const TinField &tin, const std::vector<std::array<double, 2>> &vgrad, int face)
@@ -48,7 +48,7 @@ std::array<double, 3> baryW(const Tri &tr, const V2 &q)
   return {det(q, tr.u[1], tr.u[2]) / d, det(tr.u[0], q, tr.u[2]) / d, det(tr.u[0], tr.u[1], q) / d};
 }
 
-// Граничная кривая ребра (Vi→Vj): кубический Эрмит по концевым глубинам и касательным g·(Vj−Vi).
+// Boundary curve of edge (Vi→Vj): cubic Hermite from endpoint depths and tangents g·(Vj−Vi).
 double edgeCurve(const Tri &tr, int i, int j, double t)
 {
   const std::size_t si = static_cast<std::size_t>(i);
@@ -59,11 +59,11 @@ double edgeCurve(const Tri &tr, int i, int j, double t)
   return edgeHermiteZ(tr.f[si], mi, tr.f[sj], mj, t);
 }
 
-// Coons vertex-проектор P_k: билинейный бленд двух граничных кривых сторон, инцидентных вершине k.
-// Точка q проецируется из k наружу на «расстояние» rest=1−b_k; кривые сторон (k→i) и (k→j)
-// вычисляются в этом параметре и смешиваются по долям b_i/rest, b_j/rest. На линейных данных
-// edgeCurve линеен (Эрмит с точными концевыми производными), а bilinear-бленд воспроизводит f(q)
-// точно — основа линейно-точности всей булевой суммы.
+// Coons vertex-projector P_k: bilinear blend of two boundary curves of sides incident to vertex k.
+// Point q is projected outward from k to "distance" rest=1−b_k; side curves (k→i) and (k→j)
+// computed at this parameter and blended by fractions b_i/rest, b_j/rest. On linear data
+// edgeCurve is linear (Hermite with exact endpoint derivatives), and bilinear-blend reproduces f(q)
+// exactly — foundation of linear-precision of entire Boolean sum.
 double projector(const Tri &tr, const std::array<double, 3> &b, int k)
 {
   const int i = (k + 1) % 3;
@@ -74,12 +74,12 @@ double projector(const Tri &tr, const std::array<double, 3> &b, int k)
   const double rest = 1.0 - bk; // = bi + bj
   if (rest < 1e-12)
   {
-    return tr.f[static_cast<std::size_t>(k)]; // в самой вершине k
+    return tr.f[static_cast<std::size_t>(k)]; // at vertex k itself
   }
   const double wi = bi / rest;
   const double wj = bj / rest;
-  const double ci = edgeCurve(tr, k, i, rest); // граничная кривая стороны (k→i) в параметре rest
-  const double cj = edgeCurve(tr, k, j, rest); // граничная кривая стороны (k→j) в параметре rest
+  const double ci = edgeCurve(tr, k, i, rest); // boundary curve of side (k→i) at parameter rest
+  const double cj = edgeCurve(tr, k, j, rest); // boundary curve of side (k→j) at parameter rest
   return wi * ci + wj * cj;
 }
 
@@ -90,9 +90,9 @@ double coonsAt(const TinField &tin, const std::vector<std::array<double, 2>> &vg
   const Tri tr = faceTri(tin, vgrad, face);
   const std::array<double, 3> b = baryW(tr, {static_cast<double>(q.x), static_cast<double>(q.y)});
 
-  // Bilinearly-blended Coons на треугольнике как нормированная булева сумма трёх vertex-проекторов.
-  // Бленд-веса ω_k = b_k(1−b_i)(1−b_j) (PLOS One 2020) — partition of unity, дают C0 на границе и
-  // воспроизводят линейную функцию (линейно-точность == P1).
+  // Bilinearly-blended Coons on triangle as normalized Boolean sum of three vertex-projectors.
+  // Blend weights ω_k = b_k(1−b_i)(1−b_j) (PLOS One 2020) — partition of unity, give C0 on boundary and
+  // reproduce linear function (linear-precision == P1).
   double num = 0.0;
   double den = 0.0;
   for (int k = 0; k < 3; ++k)

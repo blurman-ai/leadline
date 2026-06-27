@@ -1,53 +1,53 @@
-# 011 — Реальная батиметрия: ingest EMODnet / GEBCO DTM
+# 011 — Real bathymetry: ingest EMODnet / GEBCO DTM
 
-- Стадия: 1 (real-data)
-- Модуль: INGEST
-- Сложность: medium
-- Зависит от: 003, 006, 007
-- Блокирует: 013 (M2)
+- Stage: 1 (real-data)
+- Module: INGEST
+- Complexity: medium
+- Depends on: 003, 006, 007
+- Blocks: 013 (M2)
 
-## Цель
+## Goal
 
-Подать на конвейер **реальный публичный** плотный DTM (EMODnet Bathymetry; глобальный
-фолбэк — GEBCO) как источник truth, чтобы sparse-source-трюк (006/007/008) работал не
-только на аналитике, но и на настоящем морском рельефе. Это не обучение — это реальный
-вход + отложенная правда для валидации (BRIEF §4).
+Feed the pipeline a **real public** dense DTM (EMODnet Bathymetry; global fallback —
+GEBCO) as a truth source so the sparse-source trick (006/007/008) works not just on
+analytics but on real seabed topography. This is not training — it's real input +
+held-out truth for validation (BRIEF §4).
 
-## Что сделать
+## What to do
 
-- Чтение реального DTM-тайла (GeoTIFF/NetCDF) на **границе ingest** через GDAL
-  (permissive — записать решение в DECISIONS.md, зависимость в THIRD_PARTY.md). GDAL —
-  только в ingest, геометрическое ядро остаётся без неё.
-- Конвертация в внутренние типы: плотное поле глубин → held-out truth; координаты на
-  целочисленную сетку (модуль 003).
-- Те же 006/007/008 переиспользуются с source = real (а не analytic): извлечение грубых
-  изобат, сэмпл соундингов, DEPARE.
-- Тайл выбрать с выраженным рельефом (канал/банка/склон), путь под `data/` (gitignored).
-- Если домен скачивания заблокирован в build-env — задача выполняется на машине автора;
-  в репо коммитим только код ingest и инструкцию скачивания, не сами данные.
+- Read real DTM tile (GeoTIFF/NetCDF) at the **ingest boundary** via GDAL (permissive —
+  record solution in DECISIONS.md, dependency in THIRD_PARTY.md). GDAL — ingest only,
+  geometric core remains free of it.
+- Conversion to internal types: dense depth field → held-out truth; coordinates to
+  integer grid (module 003).
+- Reuse the same 006/007/008 with source = real (not analytic): extract rough isobaths,
+  sample soundings, DEPARE.
+- Choose tile with pronounced topography (channel/bank/slope), path under `data/` (gitignored).
+- If download domain is blocked in build-env — task executes on author's machine; commit
+  only ingest code and download instructions to repo, not the data itself.
 
 ## Acceptance (DoD)
 
-- Реальный DTM-тайл читается и конвертируется в internal truth без потери оригиналов.
-- Конвейер 006–009 прогоняется на реальном источнике и даёт разреженный вход.
-- **Коммитим крошечный GeoTIFF-клип** в `tests/fixtures/real/` + `SOURCE.md` (URL, bbox,
-  дата, sha256, атрибуция EMODnet) — для офлайн-теста ingest. Bulk-тайл → `data/` (gitignored).
-- Источник, лицензия данных и команда скачивания задокументированы (DECISIONS/THIRD_PARTY).
-- GDAL не протекает в геометрическое ядро (только ingest-граница).
+- Real DTM tile reads and converts to internal truth without loss of originals.
+- Pipeline 006–009 runs on real source and yields sparse input.
+- **Commit tiny GeoTIFF clip** to `tests/fixtures/real/` + `SOURCE.md` (URL, bbox,
+  date, sha256, EMODnet attribution) — for offline ingest test. Bulk tile → `data/` (gitignored).
+- Source, data license, and download command documented (DECISIONS/THIRD_PARTY).
+- GDAL does not leak into geometric core (ingest boundary only).
 
-## Публичные источники
+## Public sources
 
 EMODnet Bathymetry (free DTM, Europe); GEBCO (global grid). BRIEF §4. GDAL/OGR — permissive (MIT/X11).
 
-## Заметки clean-room
+## Clean-room notes
 
-Только публичные датасеты (BRIEF §0, §4).
+Public datasets only (BRIEF §0, §4).
 
 ---
 
-## Результат (выполнено 2026-06-19)
-- **Реализовано:** `tools/ingest_dtm.py` (GeoTIFF → truth.grid через rasterio, ingest-граница), `TruthField::readText` (C++ читает grid), команда `leadline stage1-grid <in.grid> <out.chart>` с `deriveOptions` (круглые уровни/DEPARE по диапазону глубин), рефактор `buildSparseChart` (source-agnostic, стену добавляет caller), обобщённый рендер (цвет изобат по уровню, адаптивный hillshade).
-- **Как работает:** реальный EMODnet-тайл (Норвежский трог, 432×336, 82–305 м) → конвертер → C++ пайплайн (контуры/соундинги/DEPARE) — те же модули 006–008, что и для синтетики.
-- **Проверено:** tests/real_ingest_test.cpp на committed-фикстуре `tests/fixtures/real/trench_80.grid` (144–286 м): пайплайн даёт изобаты, round-trip оригиналов точно. 24 теста зелёные, все гейты зелёные.
-- **Данные:** bulk-тайл в `data/` (gitignored); крошечная фикстура 80×80 + `SOURCE.md` (атрибуция EMODnet) закоммичены.
-- **Решения:** rasterio на ingest-границе (DECISIONS/THIRD_PARTY); GDAL не протекает в ядро.
+## Result (completed 2026-06-19)
+- **Implemented:** `tools/ingest_dtm.py` (GeoTIFF → truth.grid via rasterio, ingest boundary), `TruthField::readText` (C++ reads grid), command `leadline stage1-grid <in.grid> <out.chart>` with `deriveOptions` (round levels/DEPARE by depth range), refactored `buildSparseChart` (source-agnostic, caller adds wall), generalized render (isobath color by level, adaptive hillshade).
+- **How it works:** real EMODnet tile (Norwegian Trench, 432×336, 82–305 m) → converter → C++ pipeline (contours/soundings/DEPARE) — same modules 006–008 as for synthetic.
+- **Verified:** tests/real_ingest_test.cpp on committed fixture `tests/fixtures/real/trench_80.grid` (144–286 m): pipeline yields isobaths, round-trip originals exact. 24 tests green, all gates green.
+- **Data:** bulk tile in `data/` (gitignored); tiny fixture 80×80 + `SOURCE.md` (EMODnet attribution) committed.
+- **Decisions:** rasterio at ingest boundary (DECISIONS/THIRD_PARTY); GDAL does not leak into core.

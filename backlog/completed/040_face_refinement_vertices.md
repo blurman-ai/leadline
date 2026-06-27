@@ -1,63 +1,63 @@
-# 040 — Вставка refinement-вершин для сгущения изобат (строго внутри граней / на ограниченных рёбрах)
+# 040 — Insertion of refinement vertices for isobath densification (strictly inside faces / on constrained edges)
 
-- Стадия: 3 (мост к Стадии 4)
-- Модуль: INTERPOLATE / CDT
-- Сложность: medium
-- Зависит от: 020 (TIN-поверхность глубины), 021 (контуринг)
-- Блокирует: 030 (анизотропная интерполяция добавляет детали тем же механизмом)
+- Stage: 3 (bridge to Stage 4)
+- Module: INTERPOLATE / CDT
+- Complexity: medium
+- Depends on: 020 (TIN depth surface), 021 (contouring)
+- Blocks: 030 (anisotropic interpolation adds detail by same mechanism)
 
-## Цель
-Сгустить TIN между charted-контурами, вставляя новые вершины **строго внутри грани или на ограниченном (constrained) ребре** — без построенных точек пересечения и без снэпа. Это даёт скелет для последующего извлечения промежуточных изобат (021), при этом ни одна исходная вершина/соундинг/контур не двигается. Refinement-вершина получает высоту линейной барицентрикой по содержащей её грани (§9 досье), что структурно сохраняет bracket.
+## Goal
+Densify TIN between charted contours by inserting new vertices **strictly inside face or on constrained edge** — no constructed intersection points and no snapping. This provides skeleton for subsequent extraction of intermediate isobaths (021), with no original vertex/sounding/contour moved. Refinement vertex gets height via linear barycentric over containing face (§9 of notes), structurally preserving bracket.
 
-## Что сделать
-- Новый модуль `src/interpolate/refine.{h,cpp}` (одна ответственность: генерация и вставка refinement-вершин). Геометрию триангуляции он **не реализует** — делегирует существующему `cdt`/`dcel` (Open/Closed: не трогаем geometry core).
-- API (черновик, под ревью):
-  - `struct RefineParams { Int64 maxEdgeLenSq; /* критерий длины ребра, в целых единицах сетки */ … };` — пороги в целочисленных единицах фиксированной сетки чарта, чтобы критерий был детерминирован и точен.
-  - `[[nodiscard]] RefineStats refine(Cdt& cdt, const RefineParams& params);` — возвращает счётчики (вставлено вершин, отвергнуто, итераций).
-- **Критерий вставки** — needs-citation (см. ниже). До закрытия цитатой реализуем простейший детерминированный критерий «длина ограниченного ребра > порога» как reference, явно помеченный как заглушка; error-based (отклонение линейной поверхности от целевой) — отдельной под-задачей после согласования источника. Если критерий разрастается — резать на под-задачи (≤1 ответственность, ≤~50 строк/коммит).
-- **Точка вставки:**
-  - на constrained ребре — середина в целочисленной арифметике; если середина не целочисленна на сетке — НЕ снэпать, а пропустить/выбрать ближайший допустимый целочисленный кандидат строго на ребре (правило фиксируем детерминированно, документируем в `DECISIONS.md`); никаких построенных пересечений.
-  - внутри грани — целочисленный кандидат строго внутри (знак `orient2d` по всем 3 рёбрам одинаков, не ноль), проверка точными предикатами (`__int128`).
-- **Локальная ре-триангуляция** вокруг вставки — вызовом штатной операции вставки точки в CDT (`dcel`/`cdt`), с восстановлением Делоне через `inCircle` (точный). Constrained рёбра при вставке на ребре корректно расщепляются на два constrained под-ребра (оба immutable, наследуют принадлежность к исходному контуру).
-- **Высота z** новой вершины: линейная барицентрика по содержащей грани (§9.2/9.3 досье), числители/знаменатель — точные `__int128`, одно деление при оценке; для вершины на ребре — линейная интерполяция вдоль ребра (вырожденный случай барицентрики).
-- **Детерминизм:** обход граней/рёбер в фиксированном порядке (по индексам DCEL, без hash-order), без wall-clock и без неинициализированного random.
-- Экспорт TIN после refinement для гейт-плоттера (Python в `tools/` только читает и рисует — геометрию не считает).
+## What to do
+- New module `src/interpolate/refine.{h,cpp}` (single responsibility: generation and insertion of refinement vertices). Does NOT implement triangulation geometry — delegates to existing `cdt`/`dcel` (Open/Closed: do not touch geometry core).
+- API (draft, under review):
+  - `struct RefineParams { Int64 maxEdgeLenSq; /* edge length criterion, in fixed grid integer units */ … };` — thresholds in integer units of chart's fixed grid so criterion is deterministic and exact.
+  - `[[nodiscard]] RefineStats refine(Cdt& cdt, const RefineParams& params);` — returns counters (vertices inserted, rejected, iterations).
+- **Insertion criterion** — needs-citation (see below). Until closed by citation implement simplest deterministic criterion "constrained edge length > threshold" as reference, explicitly marked as stub; error-based (linear surface deviation from target) as separate sub-task after source agreement. If criterion grows — split to sub-tasks (≤1 responsibility, ≤~50 rows/commit).
+- **Insertion point:**
+  - on constrained edge — midpoint in integer arithmetic; if midpoint not integer-aligned on grid — do NOT snap, instead skip/select nearest valid integer candidate strictly on edge (fix rule deterministically, document in `DECISIONS.md`); no constructed intersections.
+  - inside face — integer candidate strictly inside (sign of `orient2d` on all 3 edges same, non-zero), verify with exact predicates (`__int128`).
+- **Local re-triangulation** around insertion — call standard CDT point insertion operation (`dcel`/`cdt`), restore Delaunay via `inCircle` (exact). Constrained edges correctly split at insertion into two constrained sub-edges (both immutable, inherit original contour membership).
+- **Height z** of new vertex: linear barycentric over containing face (§9.2/9.3 of notes), numerators/denominator exact `__int128`, one division at evaluation; for vertex on edge — linear interpolation along edge (degenerate barycentric case).
+- **Determinism:** face/edge traversal in fixed order (by DCEL indices, no hash-order), no wall-clock and no uninitialized random.
+- Export TIN after refinement for gate plotter (Python in `tools/` only reads and plots — no geometry computation).
 
 ## Acceptance (DoD)
-- **Вклад в гейт Стадии 3:** изображение TIN до/после refinement (наложение) — видно, что между двумя charted-контурами появились новые вершины/рёбра, исходные контуры и соундинги на месте, треугольники измельчены только там, где сработал критерий. «If it can't be seen, it isn't done.»
-- **Инвариант-тесты** (`tests/refine_test.cpp`, harness `LL_TEST`):
-  - **Consistency:** после refinement каждый исходный соундинг/вершина контура присутствует в TIN с нулевым отклонением координат и z (оригиналы immutable).
-  - **In-face/on-edge:** каждая вставленная вершина — строго внутри грани (одинаковый знак `orient2d` по 3 рёбрам, не ноль) ИЛИ точно коллинеарна с обоими концами constrained ребра и между ними (точные предикаты); ноль построенных точек пересечения.
-  - **Bracket:** z каждой вставленной вершины ∈ [min,max] z-значений вершин содержащей грани (следствие выпуклой барицентрики) — счётчик нарушений == 0.
-  - **Детерминизм:** два прогона на одной фикстуре дают байт-идентичный экспортированный TIN.
-- (правило проекта: стадия не существует без гейт-картинки И инвариант-теста)
+- **Contribution to Stage 3 gate:** image of TIN before/after refinement (overlay) — visible that between two charted contours new vertices/edges appeared, original contours and soundings in place, triangles subdivided only where criterion applied. "If it can't be seen, it isn't done."
+- **Invariant tests** (`tests/refine_test.cpp`, harness `LL_TEST`):
+  - **Consistency:** after refinement each original sounding/contour vertex present in TIN with zero coordinate and z deviation (originals immutable).
+  - **In-face/on-edge:** each inserted vertex strictly inside face (same sign of `orient2d` on 3 edges, non-zero) OR exactly collinear with both ends of constrained edge and between them (exact predicates); zero constructed intersection points.
+  - **Bracket:** z of each inserted vertex ∈ [min,max] of z-values of containing face vertices (consequence of convex barycentric) — violation count == 0.
+  - **Determinism:** two runs on same fixture yield byte-identical exported TIN.
+- (project rule: stage does not exist without gate image AND invariant test)
 
-## Публичные источники
-- Линейная барицентрическая интерполяция z в новой вершине (оценка по грани, точный `orient2d`): **Möbius** (фундаментально) и **Farin, G. (2002).** *Curves and Surfaces for CAGD*, 5th ed., Morgan Kaufmann, ISBN 978-1-55860-737-8 — см. `docs/GEOMORPHOLOGY_METHODS.md` §9.2–9.3 (verified).
-- Точные предикаты `orient2d`/`inCircle` для классификации «внутри грани / на ребре» и для Делоне-восстановления: **Shewchuk, J.R. (1997).** Adaptive Precision Floating-Point Arithmetic and Fast Robust Geometric Predicates. *Discrete & Comput. Geometry* 18(3), 305–363. DOI:10.1007/PL00009321 — см. §12 таблицу (verified).
-- Принцип «вставка строго внутрь граней / на constrained, без построенных пересечений» — `docs/GEOMORPHOLOGY_METHODS.md` (раздел 6, строка ~1020) и BRIEF.md §0/§5 (архитектурный инвариант проекта).
-- **needs-citation (СТОП-ТОЧКА):** конкретный *критерий densification* (longest-edge bisection / error-driven point insertion / Delaunay refinement) **не закрыт верифицированным источником в досье** — это геометрический refinement, отсутствующий в `GEOMORPHOLOGY_METHODS.md`. Перед реализацией критерия сложнее «длина ребра > порога»: найти и внести публичную цитату (кандидаты на проверку, НЕ подтверждены здесь: Rivara longest-edge refinement; Ruppert/Shewchuk Delaunay refinement — внести в досье/DECISIONS.md после верификации) либо согласовать критерий с автором. Не выдумывать метод.
+## Public sources
+- Linear barycentric interpolation of z at new vertex (evaluation over face, exact `orient2d`): **Möbius** (foundational) and **Farin, G. (2002).** *Curves and Surfaces for CAGD*, 5th ed., Morgan Kaufmann, ISBN 978-1-55860-737-8 — see `docs/GEOMORPHOLOGY_METHODS.md` §9.2–9.3 (verified).
+- Exact predicates `orient2d`/`inCircle` for "inside face / on edge" classification and Delaunay restoration: **Shewchuk, J.R. (1997).** Adaptive Precision Floating-Point Arithmetic and Fast Robust Geometric Predicates. *Discrete & Comput. Geometry* 18(3), 305–363. DOI:10.1007/PL00009321 — see §12 table (verified).
+- Principle "insertion strictly inside faces / on constrained, no constructed intersections" — `docs/GEOMORPHOLOGY_METHODS.md` (section 6, line ~1020) and BRIEF.md §0/§5 (project's architectural invariant).
+- **needs-citation (STOP-POINT):** specific *densification criterion* (longest-edge bisection / error-driven point insertion / Delaunay refinement) **not closed by verified source in notes** — this is geometric refinement absent from `GEOMORPHOLOGY_METHODS.md`. Before implementing criterion more complex than "edge length > threshold": find and add public citation (candidates to verify, NOT confirmed here: Rivara longest-edge refinement; Ruppert/Shewchuk Delaunay refinement — add to notes/DECISIONS.md after verification) or discuss criterion with author. Do not invent method.
 
-## Заметки clean-room
-- Все используемые методы публичны и патентно чисты: барицентрика (Farin/Möbius), точные предикаты (Shewchuk, public-domain `predicates.c`). Критерий вставки до получения цитаты — простейший детерминированный порог по длине, явно помеченный как reference-заглушка, без заимствования из непубличных источников.
-- **TIN-only соблюдён:** никакого растра/сетки как первичной структуры; refinement работает по DCEL/half-edge, оценка z — per-face барицентрика.
-- **Новые вершины — строго внутри грани или на ограниченном ребре**, целочисленные кандидаты на фиксированной сетке чарта; **никаких построенных точек пересечения и никакого снэпа** (constraint §3). При расщеплении constrained ребра оба под-ребра остаются immutable и constrained.
-- **Оригиналы immutable:** ни одна исходная вершина/контур не двигается, не ресемплится, не округляется; consistency-тест ассертит нулевое отклонение.
-- Если задача по объёму выходит за лимит коммита (≤~50 строк, ≤2 файла, ≤1 класс) — резать: (а) reference-критерий + вставка внутрь грани; (б) вставка на constrained ребре с расщеплением; (в) error-based критерий после закрытия цитаты.
+## Clean-room notes
+- All used methods public and patent-clean: barycentric (Farin/Möbius), exact predicates (Shewchuk, public-domain `predicates.c`). Insertion criterion before obtaining citation — simplest deterministic threshold by length, explicitly marked as reference stub, no borrowing from non-public sources.
+- **TIN-only maintained:** no raster/grid as primary structure; refinement works via DCEL/half-edge, z evaluation per-face barycentric.
+- **New vertices strictly inside face or on constrained edge**, integer candidates on chart's fixed grid; **no constructed intersection points and no snapping** (constraint §3). When splitting constrained edge both sub-edges remain immutable and constrained.
+- **Originals immutable:** no original vertex/contour moves, resamples, or rounds; consistency test asserts zero deviation.
+- If task size exceeds commit limit (≤~50 rows, ≤2 files, ≤1 class) — split: (a) reference criterion + insertion inside face; (b) insertion on constrained edge with splitting; (c) error-based criterion after citation closure.
 
-## План (2026-06-23, агент 040)
-Новый модуль src/interpolate/refine.{h,cpp} (стаб готов, в CMake). Сгустить TIN между charted-контурами,
-вставляя Steiner-вершины СТРОГО внутри грани / на constrained-ребре (без построенных пересечений, без снэпа
-сверх ≤1 клетки v2-relax), высота — линейной барицентрикой по содержащей грани (§9 досье) → bracket
-структурно сохраняется. Это добьёт «карманы» плоских граней из 041 (там swap бессилен — нужна вставка).
-Сначала ОЦЕНИ, как 029/sliver вставляют (IncrementalDelaunay::insertVertex), переиспользуй. Стратегия выбора
-точек: центроид крупных/плоских граней (где данных мало). Тест (tests/refine_test.cpp): вставленные строго
-внутри грани (exact orient2d), оригиналы exact, bracket держится (depth барицентрична), число плоских
-граней/террас падает, детерминизм. Гейт tools/refine_gate.cpp (стаб, в CMake): TIN до/после уплотнения.
-Скептик 2-3 точки. МОЖНО: src/interpolate/refine.{h,cpp}, tests/refine_test.cpp, tools/refine_gate.cpp,
-tools/plot_refine.py, gates/. НЕЛЬЗЯ: CMake/JOURNEY/DECISIONS/ядро(cdt/dcel/predicates), flat_correct.* (041),
-коммит. Clean-room: барицентрика §9, вставка через существующий cdt API.
+## Plan (2026-06-23, agent 040)
+New module src/interpolate/refine.{h,cpp} (stub ready, in CMake). Densify TIN between charted contours by
+inserting Steiner vertices STRICTLY inside face / on constrained edge (no constructed intersections, no snapping
+beyond ≤1 grid cell v2-relax), height by linear barycentric over containing face (§9 of notes) → bracket
+structurally preserved. This finishes "pockets" of flat faces from 041 (there swap helpless — need insertion).
+First ASSESS how 029/sliver insert (IncrementalDelaunay::insertVertex), reuse. Point selection strategy:
+centroid of large/flat faces (sparse data). Test (tests/refine_test.cpp): inserted strictly inside face (exact orient2d),
+originals exact, bracket holds (depth barycentric), count of flat/terraced faces falls, determinism. Gate tools/refine_gate.cpp
+(stub, in CMake): TIN before/after densification. Skeptic 2-3 points. OK TO EDIT: src/interpolate/refine.{h,cpp},
+tests/refine_test.cpp, tools/refine_gate.cpp, tools/plot_refine.py, gates/. CANNOT: CMake/JOURNEY/DECISIONS/
+core(cdt/dcel/predicates), flat_correct.* (041), commit. Clean-room: barycentric §9, insertion via existing cdt API.
 
 
-## ✅ Завершено (2026-06-23)
-refine: Steiner в крупные не-плоские грани, плоских −16.8% (US3CT1AA). НАХОДКА: плоский карман центроидом не берётся (барицентрика=та же глубина) — нужен скелет (083), не вставка. bracket=0, оригиналы exact. 6 тестов, гейт refine_040.
+## ✅ Completed (2026-06-23)
+refine: Steiner in large non-flat faces, flat count −16.8% (US3CT1AA). FINDING: flat pocket not caught by centroid
+(barycentric=same depth) — needs skeleton (083), not insertion. bracket=0, originals exact. 6 tests, gate refine_040.

@@ -1,34 +1,34 @@
 # 100 — Agent geometry inspection harness
 
-- Стадия: 4 / validate
-- Модуль: VALIDATE / GEOMORPH / PROBE
-- Сложность: medium
-- Статус: completed v1 (2026-06-25) — harness end-to-end; 6c→#103, PNG (Стадия 8) отложен
-- Открыто: 2026-06-24
-- Дата старта: 2026-06-25
-- Завершено: 2026-06-25
-- Спека: compact + PATCH P1–P6 (применён 2026-06-25; план и as-built — в конце файла)
-- Зависит от: 085 (probe viewer), 095 (честный sparse-вход), 096 (quality budgets), 089 (feature facade)
-- Блокирует: 089, 090, 098
+- Stage: 4 / validate
+- Module: VALIDATE / GEOMORPH / PROBE
+- Complexity: medium
+- Status: completed v1 (2026-06-25) — harness end-to-end; 6c→#103, PNG (Stage 8) deferred
+- Opened: 2026-06-24
+- Start date: 2026-06-25
+- Completed: 2026-06-25
+- Spec: compact + PATCH P1–P6 (applied 2026-06-25; plan and as-built — at end of file)
+- Depends on: 085 (probe viewer), 095 (honest sparse input), 096 (quality budgets), 089 (feature facade)
+- Blocks: 089, 090, 098
 
-## Задача
+## Task
 
-Сделать harness, который после каждого небольшого изменения geomorph-алгоритма экспортирует диагностический пакет по изменённой геометрии, чтобы агент мог сам найти мусор до открытия viewer.
+Build a harness that, after each small geomorph-algorithm change, exports a diagnostic package for the modified geometry so the agent can find garbage before opening the viewer.
 
-Harness не должен быть финальным oracle.  
-Он должен дать агенту достаточно данных, чтобы обнаружить очевидные ошибки:
+The harness should NOT be a final oracle.  
+It should give the agent enough data to detect obvious errors:
 
-- `Bank` на искусственной границе сцены;
-- `Channel` на стенке канала вместо `Slope/Unknown`;
-- spike после вставки точки;
-- морщины из-за скачка нормали;
+- `Bank` on an artificial scene boundary;
+- `Channel` on the channel wall instead of `Slope/Unknown`;
+- spike after vertex insertion;
+- wrinkles from a normal jump;
 - tiny / one-face label component;
-- label на стенке, пирсе, рамке или fan triangulation artifact;
-- label, который повторяет артефакт входных данных, а не форму дна.
+- label on a wall, pier, frame, or fan triangulation artifact;
+- label that mirrors an input-data artifact rather than the seabed shape.
 
-## Рабочий цикл агента
+## Agent work cycle
 
-Агент должен работать маленькими шагами.
+The agent must work in small steps.
 
 ```text
 small geomorph step
@@ -46,22 +46,22 @@ repeat
 viewer only after inspection
 ```
 
-Один шаг — это одно локальное изменение:
+One step = one local change:
 
-- одна вставка точки или один класс вставок;
-- один rebuild fan strategy;
-- одно изменение normal smoothing;
-- один filter для `Bank`;
-- один filter для `Channel`;
-- одно изменение классификации `Slope/Channel`;
-- один post-process для connected components;
-- один threshold/heuristic change.
+- one vertex insertion or one class of insertions;
+- one rebuild fan strategy;
+- one normal-smoothing change;
+- one filter for `Bank`;
+- one filter for `Channel`;
+- one `Slope/Channel` classification change;
+- one post-process for connected components;
+- one threshold/heuristic change.
 
-Не батчить несколько unrelated изменений до inspection.
+Do not batch multiple unrelated changes before inspection.
 
-## Что реализовать
+## What to implement
 
-Добавить:
+Add:
 
 ```text
 src/validate/geometry_inspection_export.{h,cpp}
@@ -70,17 +70,17 @@ tools/geometry_inspection_export.cpp
 tests/geometry_inspection_export_test.cpp
 ```
 
-Команда:
+Command:
 
 ```text
 ./build/geometry_inspection_export --run-id <run_id> --hypothesis current_089 --max-cases 30
 ```
 
-`--emit-png` по умолчанию **false** — PNG не входит в обычный inspection package (см. «## PNG (по запросу)»).
+`--emit-png` defaults to **false** — PNG is not part of the normal inspection package (see "## PNG (on request)").
 
-## Выбор inspection cases
+## Inspection case selection
 
-Не экспортировать всю сцену. Выбирать top-N мест, где вероятен мусор:
+Do not export the entire scene. Select top-N locations where garbage is likely:
 
 - changed labels;
 - new labels;
@@ -96,9 +96,9 @@ tests/geometry_inspection_export_test.cpp
 - labels on fan triangulation near wall;
 - components with unusual shape or elongation.
 
-## Артефакты
+## Artifacts
 
-Для каждого case создать:
+For each case, create:
 
 ```text
 build/audit/<run_id>/inspection/case_0001.md
@@ -109,13 +109,13 @@ build/audit/<run_id>/inspection/case_0001_diff.json
 build/audit/<run_id>/inspection/case_0001_topdown.png   # optional
 ```
 
-Общий индекс:
+Common index:
 
 ```text
 build/audit/<run_id>/inspection/inspection_cases.jsonl
 ```
 
-## Формат inspection_cases.jsonl
+## inspection_cases.jsonl format
 
 ```json
 {
@@ -138,9 +138,9 @@ build/audit/<run_id>/inspection/inspection_cases.jsonl
 
 ## Markdown case
 
-Каждый `case_XXXX.md` должен быть коротким и читаемым.
+Each `case_XXXX.md` must be short and readable.
 
-Минимальное содержание:
+Minimum content:
 
 ```md
 # Inspection case 0001
@@ -180,32 +180,32 @@ continuity: one_face_wide
 
 ## Question
 
-Что это за форма дна? Классифицируй по словарю: Bank / Channel / Slope / Wall / Unknown.
+What seabed shape is this? Classify using the vocabulary: Bank / Channel / Slope / Wall / Unknown.
 
-## Reveal — открыть ТОЛЬКО после суждения (P6.2)
+## Reveal — open ONLY after judgment (P6.2)
 
 Predicted label (geomorph): Bank
 Hypothesis: current_089
 ```
 
-**Audit-first:** каждый summary-токен (`shape`, `center_role`, `spike`) печатать **рядом с сырыми
-числами**, из которых он выведен (z-профиль уже в CSV). Токен не существует без сырья под ним —
-иначе мис-суммаризация профиля незаметна.
+**Audit-first:** every summary token (`shape`, `center_role`, `spike`) must be printed **next to the raw
+numbers** from which it was derived (z-profile is already in CSV). A token without its supporting data
+is invisible mis-summarisation of the profile.
 
 ## Cross-section CSV
 
-Минимум два профиля:
+At least two profiles:
 
 - across local gradient / contour;
 - along local feature direction / contour.
 
-Колонки:
+Columns:
 
 ```text
 sample_index,x,y,z_before,z_after,distance_from_center,label,slope,curvature_approx
 ```
 
-Если направление неизвестно, явно указать `direction=unknown`.
+If direction is unknown, explicitly indicate `direction=unknown`.
 
 ## Component summary
 
@@ -239,31 +239,31 @@ sample_index,x,y,z_before,z_after,distance_from_center,label,slope,curvature_app
 }
 ```
 
-## PNG (по запросу, не по умолчанию)
+## PNG (on request, not by default)
 
-PNG генерится только когда числовой пакет дал неоднозначный ответ по конкретному кейсу.
-Цикл: агент читает числа → если решить нельзя → запускает PNG **для одного case_id** →
-смотрит → решает.
+PNG is generated only when the numeric package gave an ambiguous answer for a specific case.
+Cycle: agent reads numbers → if cannot resolve → triggers PNG **for one case_id** →
+looks at it → decides.
 
 ```text
 ./build/geometry_inspection_export --run-id <run_id> --case case_0007 --emit-png true
 ```
 
-PNG никогда не генерится для всей пачки сразу. Числа — основной носитель, PNG — точечный
-добор контекста на `unclear`. Содержимое (height/shaded surface, label overlay, highlighted
-entity + component, source contours, wall/pier/frame overlay, cross-section line) рисует
-Python-скрипт из дампленных C++ данных (логика в C++, рисование в Python — CLAUDE.md).
+PNG is never generated for the whole batch at once. Numbers are the primary carrier; PNG is a
+targeted context supplement for `unclear` cases. The content (height/shaded surface, label overlay,
+highlighted entity + component, source contours, wall/pier/frame overlay, cross-section line) is drawn
+by a Python script from C++-dumped data (logic in C++, drawing in Python — CLAUDE.md).
 
 ## Findings
 
-После чтения inspection package агент создаёт:
+After reading the inspection package, the agent creates:
 
 ```text
 build/audit/<run_id>/inspection/findings.md
 build/audit/<run_id>/inspection/findings.jsonl
 ```
 
-Формат JSONL:
+JSONL format:
 
 ```json
 {
@@ -279,7 +279,7 @@ build/audit/<run_id>/inspection/findings.jsonl
 }
 ```
 
-Допустимые `severity`:
+Valid `severity` values:
 
 ```text
 bad
@@ -288,147 +288,147 @@ unclear
 ok
 ```
 
-`summary` и `evidence` — свободный текст. `finding_type` (enum), `suggested_fix`,
-`future_deterministic_check_candidate` **не тащим**: созревший повторяющийся finding → отдельная
-задача после #100, не payload здесь.
+`summary` and `evidence` are free text. `finding_type` (enum), `suggested_fix`,
+`future_deterministic_check_candidate` — **not carried here**: a recurring mature finding becomes a
+separate task after #100, not payload here.
 
-`findings` — это не gate и не proof. Это рабочий отчёт агента о том, что он увидел.
+`findings` is neither a gate nor proof. It is the agent's working report of what it observed.
 
-## Изоляция контекста проверки (P6)
+## Review context isolation (P6)
 
-Если пакет читает тот же агент, что писал geomorph-код и строил гипотезу, он смотрит на кейс
-зная «я вставил там точку, я ждал `Bank`» — это подтверждение, не проверка: контекст генерации
-заражает ревью. Проверяющий должен читать пакет как чужой — только геометрия, без истории и без
-ожидаемого ответа до суждения.
+If the package is read by the same agent that wrote the geomorph code and built the hypothesis,
+it views the case knowing "I inserted a point there, I expected `Bank`" — this is confirmation, not review:
+the generation context contaminates the review. The reviewer must read the package as if it were someone
+else's — only geometry, no history, no expected answer before judgment.
 
-**6.1 Findings пишет свежий reviewer-агент, не основной.** Отдельная под-задача с чистым
-контекстом. Вход — ТОЛЬКО: `inspection_cases.jsonl`, выбранные `case_XXXX.md`, словарь классов
-(`Bank/Channel/Slope/Wall/Unknown` с определениями). Никакой истории geomorph-шага, гипотезы,
-диффа кода. В Claude Code — отдельный sub-agent / Task: он не видит контекст родителя по построению.
+**6.1 Findings are written by a fresh reviewer agent, not the main one.** A separate sub-task with
+clean context. Input — ONLY: `inspection_cases.jsonl`, selected `case_XXXX.md`, class vocabulary
+(`Bank/Channel/Slope/Wall/Unknown` with definitions). No geomorph-step history, hypothesis, or code diff.
+In Claude Code — a separate sub-agent / Task: it does not see the parent context by construction.
 
-> Workflow: inspection package пишет основной агент; findings пишет свежий reviewer-агент,
-> которому НЕ передаётся контекст генерации.
+> Workflow: inspection package is written by the main agent; findings are written by a fresh reviewer
+> agent that is NOT given the generation context.
 
-**6.2 Пакет самодостаточен и без намерения.** Шапка кейса нейтральна: геометрия (профиль,
-расстояния, компонента) + вопрос «что это за форма?». `predicted_label` / `hypothesis` /
-«label appeared after insertion» — в секции Reveal В КОНЦЕ md, после суждения, не в шапке.
-Геом-факты (расстояние до рамки, размер компоненты, форма профиля) остаются — это улики, не намерение.
+**6.2 The package is self-contained and intent-free.** The case header is neutral: geometry (profile,
+distances, component) + question "what shape is this?". `predicted_label` / `hypothesis` /
+"label appeared after insertion" — in the Reveal section AT THE END of the md, after judgment, not in the header.
+Geometric facts (distance to frame, component size, profile shape) remain — these are clues, not intent.
 
-**6.3 Blind-режим (опционально).** Флаг `--blind`: reviewer сначала видит только геометрию +
-вопрос, без `predicted_label`; классифицирует вслепую; затем ему показывают предсказание geomorph —
-**расхождение = находка**. Дороже; включать, только если агент всё равно подыгрывает предсказанию.
+**6.3 Blind mode (optional).** Flag `--blind`: reviewer first sees only geometry +
+question, without `predicted_label`; classifies blind; then the geomorph prediction is shown —
+**divergence = finding**. More expensive; enable only if the agent keeps deferring to the prediction.
 
-## Что экспортируется всегда
+## Always-exported set
 
-Фиксированный набор (всё дёшево — считаем без запроса, без per-case `requested_exports`):
+Fixed set (all cheap — computed without request, no per-case `requested_exports`):
 
 - cross-section across + along (CSV);
-- нормали в k-ring (before/after);
-- расстояния до рамки / стены / пирса / source-контура;
+- normals in k-ring (before/after);
+- distances to frame / wall / pier / source-contour;
 - component summary;
 - before/after diff.
 
-Если систематически чего-то не хватает — поле добавляется в экспортёр руками, один раз
-(Claude Code работает в репо и просто дописывает), а не по per-case запросу LLM.
+If something is systematically missing — add the field to the exporter once by hand
+(Claude Code works in the repo and just appends it), not as a per-case LLM request.
 
-## Smoke checks (обязательный pre-gate)
+## Smoke checks (mandatory pre-gate)
 
-Hard checks перед генерацией пакета — **не optional**. Дёшево, должны падать ДО пакета:
+Hard checks before package generation — **not optional**. Cheap; must fail BEFORE the package:
 
 - NaN / Inf coordinates;
-- degenerate triangles (точный `orient2d`, не float-эпсилон);
+- degenerate triangles (exact `orient2d`, not float-epsilon);
 - missing vertex references;
-- source vertex moved (нарушение clean-room §2 — оригиналы неподвижны).
+- source vertex moved (clean-room §2 violation — originals are immutable).
 
-Если smoke check падает, пакет не генерится — агент чинит до inspection.
+If a smoke check fails, the package is not generated — the agent fixes first, then inspects.
 
-Предметные ошибки вроде `Bank on frame` или `Channel on side slope` остаются findings, а не заранее заданные hard rules.
+Subject-matter errors like `Bank on frame` or `Channel on side slope` remain findings, not pre-defined hard rules.
 
-## Калибровка дескрипторов (обязательно, до доверия пакету)
+## Descriptor calibration (mandatory, before trusting the package)
 
-`shape` / `center_role` / `spike` проверяются на сценах с аналитически известной истиной
-**ДО** того, как пакет уходит агенту. Расхождение дескриптора с истиной (вне tol) = hard fail
-экспортёра, прогон падает до агента. (Самый частый провал проекта — «метрика решает», дважды
-неверная метрика → неверный вывод; калибровка закрывает это.)
+`shape` / `center_role` / `spike` are verified against scenes with analytically known truth
+**BEFORE** the package goes to the agent. Descriptor divergence from truth (outside tol) = hard fail
+of the exporter; the run fails before the agent. (The most common project failure — "the metric decides",
+doubly wrong metric → wrong conclusion; calibration closes this.)
 
-Минимальный калибровочный набор:
+Minimum calibration set:
 
-- `CALIB_CHANNEL` — синтетический канал, ось известна. Грань на оси обязана дать
-  `center_role=local_minimum`, `shape(across)=trough`; грань ~7 м от оси —
+- `CALIB_CHANNEL` — synthetic channel with known axis. The face on the axis must give
+  `center_role=local_minimum`, `shape(across)=trough`; face ~7 m from axis —
   `center_role=side_slope`, `shape=monotonic_slope`.
-- `CALIB_BANK_FRAME` — синтетический спайк на прямоугольной рамке. Обязан дать
+- `CALIB_BANK_FRAME` — synthetic spike on a rectangular frame. Must give
   `shape ∈ {isolated_spike, one_sided_edge}`, `touches_frame=true`.
 
-Эти таблицы — ассерты в тестах. Дескриптор ≠ истина → экспортёр сломан.
+These tables are asserts in tests. Descriptor ≠ truth → exporter is broken.
 
 ## Tests
 
-Добавить `tests/geometry_inspection_export_test.cpp`.
+Add `tests/geometry_inspection_export_test.cpp`.
 
-Покрыть:
+Cover:
 
 - stable case id generation;
 - top-N case selection;
-- markdown case export (summary-токены рядом с сырьём);
+- markdown case export (summary tokens next to raw data);
 - `inspection_cases.jsonl` export;
 - cross-section CSV export;
 - component JSON export;
 - diff JSON export;
-- дескриптор-калибровка `CALIB_CHANNEL` / `CALIB_BANK_FRAME` зелёная (иначе hard fail);
-- smoke pre-gate ловит NaN / degenerate / missing-ref / moved-source;
-- single-case PNG path registration по `--case <id> --emit-png`.
+- descriptor calibration `CALIB_CHANNEL` / `CALIB_BANK_FRAME` passes (otherwise hard fail);
+- smoke pre-gate catches NaN / degenerate / missing-ref / moved-source;
+- single-case PNG path registration via `--case <id> --emit-png`.
 
-Не тестировать “правильность вывода агента” unit-тестом.  
-Тестируется только генерация диагностического пакета.
+Do not test “agent output correctness” with a unit test.  
+Only the generation of the diagnostic package is tested.
 
 ## Acceptance / DoD
 
-- `./build/geometry_inspection_export --run-id <run_id> --hypothesis current_089 --max-cases 30` создаёт diagnostic package.
+- `./build/geometry_inspection_export --run-id <run_id> --hypothesis current_089 --max-cases 30` creates a diagnostic package.
 
-- Smoke pre-gate зелёный (NaN / degenerate / missing-ref / moved-source), иначе пакет не генерится.
+- Smoke pre-gate passes (NaN / degenerate / missing-ref / moved-source), otherwise package is not generated.
 
-- Дескриптор-калибровка `CALIB_CHANNEL` / `CALIB_BANK_FRAME` зелёная, иначе hard fail экспортёра.
+- Descriptor calibration `CALIB_CHANNEL` / `CALIB_BANK_FRAME` passes, otherwise hard fail of the exporter.
 
-- Для каждого case есть:
-  - `case_XXXX.md` (summary-токены рядом с сырьём);
-  - запись в `inspection_cases.jsonl`;
+- For each case:
+  - `case_XXXX.md` (summary tokens next to raw data);
+  - entry in `inspection_cases.jsonl`;
   - component summary;
   - before/after diff;
   - cross-section across + along (CSV);
-  - PNG — только по `--case <id> --emit-png` (по умолчанию off).
+  - PNG — only via `--case <id> --emit-png` (off by default).
 
-- Агент создаёт `findings.md` + `findings.jsonl`.
+- Agent creates `findings.md` + `findings.jsonl`.
 
-- Findings содержат: case id, entity id, severity (`bad/suspicious/unclear/ok`), summary, evidence.
-  (Без `finding_type` / `suggested_fix` / `future_check`.)
+- Findings contain: case id, entity id, severity (`bad/suspicious/unclear/ok`), summary, evidence.
+  (No `finding_type` / `suggested_fix` / `future_check`.)
 
-- В workflow зафиксировано:
+- Workflow requires:
   - no viewer-first debugging;
   - after each small geomorph step, generate inspection package;
-  - inspection package пишет основной агент; **findings пишет свежий reviewer-агент** без контекста генерации (sub-agent / Task) — P6.1;
-  - шапка кейса нейтральна: `predicted_label` / `hypothesis` — в Reveal после суждения, не до (P6.2); опц. `--blind` (P6.3);
+  - inspection package is written by the main agent; **findings are written by a fresh reviewer agent** without generation context (sub-agent / Task) — P6.1;
+  - case header is neutral: `predicted_label` / `hypothesis` — in Reveal after judgment, not before (P6.2); optional `--blind` (P6.3);
   - agent must inspect top-N cases and write findings before opening viewer as final sanity-check;
   - if findings contain `bad`, agent fixes code before continuing.
 
 ## Non-goals
 
-- Не делать `self_review.jsonl`.
-- Не делать `review_gate`.
-- Не делать quarantine / approved layers.
-- Не делать deterministic domain checks главным механизмом.
-- Не делать confidence.
-- Не делать automatic law-mining.
-- Не доказывать правильность всей геометрии.
-- Не заменять human viewer полностью.
-- Не делать full Geomorphons classifier.
-- Не тюнить финальные пороги 089.
-- Не тащить validate/probe код в production geomorph path.
+- Do not build `self_review.jsonl`.
+- Do not build `review_gate`.
+- Do not build quarantine / approved layers.
+- Do not make deterministic domain checks the primary mechanism.
+- Do not build confidence.
+- Do not build automatic law-mining.
+- Do not prove the correctness of all geometry.
+- Do not fully replace the human viewer.
+- Do not build a full Geomorphons classifier.
+- Do not tune final 089 thresholds.
+- Do not pull validate/probe code into the production geomorph path.
 
-## После этой задачи
+## After this task
 
-Если один и тот же finding повторяется несколько раз, его можно позже превратить в deterministic check.
+If the same finding recurs multiple times, it can later be turned into a deterministic check.
 
-Пример:
+Example:
 
 ```text
 finding:
@@ -438,9 +438,9 @@ future check:
   no Bank within 1m of domain frame unless source-supported
 ```
 
-Это не часть `#100`.
+This is not part of `#100`.
 
-`#100` заканчивается на:
+`#100` ends at:
 
 ```text
 inspection package + agent findings report
@@ -448,176 +448,175 @@ inspection package + agent findings report
 
 ---
 
-# План выполнения (agent-friendly, чекпойнт 2026-06-25)
+# Execution plan (agent-friendly, checkpoint 2026-06-25)
 
-> Исполнителю (следующая сессия Claude Code): прочитай `BRIEF.md` §6–§8 и этот файл целиком,
-> затем иди по стадиям сверху вниз. Решения ниже **зафиксированы — не перерешивай**.
-> Коммить только по явной команде автора; каждая стадия — отдельный коммит с ревью между.
+> For the next Claude Code session: read `BRIEF.md` §6–§8 and this file in full,
+> then proceed through stages top to bottom. Decisions below are **fixed — do not re-decide**.
+> Commit only on explicit author command; each stage is a separate commit with review between.
 
-## Прогресс (чекпойнт 2026-06-25)
+## Progress (checkpoint 2026-06-25)
 
-**Сделано (tested — 263 теста зелёные, сборка чистая):**
-- Стадия 1 — `label_components` ✓ `061fe7b` (связные компоненты по `BathyFeature` + флаги
-  рамки/стены/one-face; 8 тестов).
-- Стадия 2 — `geometry_check` smoke pre-gate ✓ `5b43d1b` (NaN/Inf, degenerate через точный
-  `orient2d`, non-manifold twin, missing-ref → `Violation` + плоский writer; 7 тестов).
-- Стадия 3 — `geometry_snapshot` + diff ✓ `c5b966b` (moved-source §2-guard, created/changed
-  faces, `max_z_delta`, outside-locality, insertion-spike; 6 тестов).
-- Валидация на реальных ENC до 72k tris ✓ `fe3bd00`, `7755bbf` (JOURNEY: findings + sliver-gap).
-- Зафиксировано: `feature_audit` удалён; `feature_label` (089-фасад) — живой, не трогать.
+**Done (tested — 263 tests green, clean build):**
+- Stage 1 — `label_components` ✓ `061fe7b` (connected components by `BathyFeature` + frame/wall/one-face flags; 8 tests).
+- Stage 2 — `geometry_check` smoke pre-gate ✓ `5b43d1b` (NaN/Inf, degenerate via exact
+  `orient2d`, non-manifold twin, missing-ref → `Violation` + flat writer; 7 tests).
+- Stage 3 — `geometry_snapshot` + diff ✓ `c5b966b` (moved-source §2-guard, created/changed
+  faces, `max_z_delta`, outside-locality, insertion-spike; 6 tests).
+- Validation on real ENC up to 72k tris ✓ `fe3bd00`, `7755bbf` (JOURNEY: findings + sliver-gap).
+- Fixed: `feature_audit` removed; `feature_label` (089 facade) — live, do not touch.
 
-**Следующее:** Стадия 4 — opt-in `InspectionHook` (before/after op, `nullptr` по умолчанию),
-далее 5 (case-типы + top-N), 6 (export + калибровка-блокер), 7 (CLI), 8 (PNG по запросу), 9 (док).
+**Next:** Stage 4 — opt-in `InspectionHook` (before/after op, `nullptr` by default),
+then 5 (case types + top-N), 6 (export + calibration blocker), 7 (CLI), 8 (PNG on request), 9 (docs).
 
-## Решения зафиксированы
+## Fixed decisions
 
-- Спека = этот компакт-док **+ PATCH P1–P6** (уже вмёржен выше).
-- `feature_audit` **удалён** (089-аудит на ground-truth, синтетика-only). `feature_label` (089-фасад)
-  — живой, **не трогать**: на нём `src/export/viewer_data.cpp` и `tools/sliver_harm.cpp`.
-- Чекер #100 — **ground-truth-free**, новый модуль(и) в `src/validate/`, **отдельно** от feature_audit.
-- Запуск: **CLI + opt-in хук** в пайплайне (по умолчанию выключен).
-- Diff: **snapshot before→after** вокруг одной geomorph-операции.
-- Smoke checks — **обязательный hard pre-gate**. Калибровка дескрипторов (`CALIB_*`) — **acceptance-блокер**.
-- PNG — **по запросу одного кейса**, рисует Python.
-- Изоляция проверки (P6): findings пишет **свежий reviewer-sub-agent** (чистый контекст), не основной;
-  шапка кейса нейтральна (`predicted_label`/`hypothesis` — в Reveal после суждения); опц. `--blind`.
+- Spec = this compact doc **+ PATCH P1–P6** (already merged above).
+- `feature_audit` **removed** (089 audit on ground-truth, synthetic-only). `feature_label` (089 facade)
+  — live, **do not touch**: `src/export/viewer_data.cpp` and `tools/sliver_harm.cpp` depend on it.
+- Checker #100 — **ground-truth-free**, new module(s) in `src/validate/`, **separate** from feature_audit.
+- Launch: **CLI + opt-in hook** in pipeline (off by default).
+- Diff: **snapshot before→after** around one geomorph operation.
+- Smoke checks — **mandatory hard pre-gate**. Descriptor calibration (`CALIB_*`) — **acceptance blocker**.
+- PNG — **on request for one case**, drawn by Python.
+- Review isolation (P6): findings written by **fresh reviewer-sub-agent** (clean context), not the main agent;
+  case header is neutral (`predicted_label`/`hypothesis` — in Reveal after judgment); optional `--blind`.
 
-## Жёсткие рамки (CLAUDE.md / BRIEF.md)
+## Hard constraints (CLAUDE.md / BRIEF.md)
 
-- Clean-room §2: оригинальные вершины **неподвижны** — их сдвиг = нарушение, не «изменение».
-- Предикаты §3: degenerate / non-manifold через **точный `orient2d`**, без float-эпсилона.
-- Non-goal: **ноль кода probe/validate в production geomorph path** — только `validate/` + CLI + nullptr-хук.
-- Детерминизм: `run_id` — аргумент (не часы); case-id стабильны; обход DCEL без hash-порядка.
-- Лимит коммита: ≤50 строк (без тестов), ≤2 новых файла, ≤1 класс, 0 новых абстракций без запроса.
+- Clean-room §2: original vertices are **immutable** — moving them is a violation, not a "change".
+- Predicates §3: degenerate / non-manifold via **exact `orient2d`**, no float-epsilon.
+- Non-goal: **zero probe/validate code in production geomorph path** — only `validate/` + CLI + nullptr-hook.
+- Determinism: `run_id` is an argument (not clock time); case-ids are stable; DCEL traversal without hash-order.
+- Commit limit: ≤50 lines (excluding tests), ≤2 new files, ≤1 class, 0 new abstractions without explicit request.
 
-## Карта модулей (что = где = что читает)
+## Module map (what = where = what it reads)
 
-| Файл | Ответственность | Читает |
+| File | Responsibility | Reads |
 |---|---|---|
-| `src/validate/label_components.{h,cpp}` | связные компоненты по `BathyFeature` + флаги | `Dcel`, `TinField`, `classifyFace` |
-| `src/validate/geometry_check.{h,cpp}` | smoke pre-gate + предметные → `vector<Violation>` | mesh, DCEL wall-флаги, рамка `GridSpec`, компоненты |
-| `src/validate/geometry_snapshot.{h,cpp}` | `MeshSnapshot` + `diff(before,after)` | две версии `TinField` |
-| `src/validate/geometry_inspection_case.{h,cpp}` | типы кейса, стабильный `caseId`, top-N отбор | компоненты + diff + чеки |
-| `src/validate/geometry_inspection_export.{h,cpp}` | сборка пакета + дескрипторы + калибровка | всё выше |
-| `tools/geometry_inspection_export.cpp` | CLI `--run-id/--hypothesis/--max-cases/--case/--emit-png` | пайплайн через snapshot+hook |
-| `tools/render_inspection.py` | top-down PNG из C++-дампа (по запросу) | дамп кейса |
+| `src/validate/label_components.{h,cpp}` | connected components by `BathyFeature` + flags | `Dcel`, `TinField`, `classifyFace` |
+| `src/validate/geometry_check.{h,cpp}` | smoke pre-gate + subject-matter → `vector<Violation>` | mesh, DCEL wall-flags, `GridSpec` frame, components |
+| `src/validate/geometry_snapshot.{h,cpp}` | `MeshSnapshot` + `diff(before,after)` | two versions of `TinField` |
+| `src/validate/geometry_inspection_case.{h,cpp}` | case types, stable `caseId`, top-N selection | components + diff + checks |
+| `src/validate/geometry_inspection_export.{h,cpp}` | package assembly + descriptors + calibration | all of the above |
+| `tools/geometry_inspection_export.cpp` | CLI `--run-id/--hypothesis/--max-cases/--case/--emit-png` | pipeline via snapshot+hook |
+| `tools/render_inspection.py` | top-down PNG from C++ dump (on request) | case dump |
 
-## Стадии (порядок: сначала «90% пользы», потом пакет)
+## Stages (order: "90% of value" first, then full package)
 
-### Стадия 1 — `label_components` ✓ DONE `061fe7b`  ⟶ нужна 2, 5, 6
-- [x] Файлы: `src/validate/label_components.{h,cpp}`.
-- [x] Core: связные компоненты граней с одинаковым `BathyFeature` по DCEL; на компоненту —
+### Stage 1 — `label_components` ✓ DONE `061fe7b`  ⟶ needed by 2, 5, 6
+- [x] Files: `src/validate/label_components.{h,cpp}`.
+- [x] Core: connected face components with identical `BathyFeature` via DCEL; per component —
       `faces, bbox, touches_domain_frame, touches_wall, elongation, one_face_wide, alignment`.
-- [x] Тест: синтетика → счёт компонент, `one_face_wide`, `touches_domain_frame`.
-- [x] Гейт: таблица компонент на реальном тайле, глазами (single-face Bank у рамки виден).
+- [x] Test: synthetic → component count, `one_face_wide`, `touches_domain_frame`.
+- [x] Gate: component table on a real tile, by eye (single-face Bank near frame visible).
 
-### Стадия 2 — `geometry_check` smoke = hard pre-gate ✓ DONE `5b43d1b`  ⟶ 90% пользы
-- [x] Файлы: `src/validate/geometry_check.{h,cpp}`.
-- [x] Core: NaN/Inf; degenerate (точный `orient2d`); non-manifold (DCEL); missing vertex ref;
-      `Violation{kind,face,x,y,detail}` + плоский writer (id + координаты). Предметное
-      (label-on-frame/wall/pier, single-face) — сюда же, но findings-уровень, не hard.
-- [x] Тест: меш с каждым дефектом → его violation.
-- [x] Гейт: список нарушений на реальном тайле.
+### Stage 2 — `geometry_check` smoke = hard pre-gate ✓ DONE `5b43d1b`  ⟶ 90% of value
+- [x] Files: `src/validate/geometry_check.{h,cpp}`.
+- [x] Core: NaN/Inf; degenerate (exact `orient2d`); non-manifold (DCEL); missing vertex ref;
+      `Violation{kind,face,x,y,detail}` + flat writer (id + coordinates). Subject-matter
+      (label-on-frame/wall/pier, single-face) — here too, but as findings-level, not hard.
+- [x] Test: mesh with each defect → its violation.
+- [x] Gate: violation list on real tile.
 
-### Стадия 3 — `geometry_snapshot` + diff ✓ DONE `c5b966b`
-- [x] Файлы: `src/validate/geometry_snapshot.{h,cpp}`.
+### Stage 3 — `geometry_snapshot` + diff ✓ DONE `c5b966b`
+- [x] Files: `src/validate/geometry_snapshot.{h,cpp}`.
 - [x] Core: `MeshSnapshot` (vertices/triangles/labels); `diff`: moved-source-vertex (**§2-violation**),
       created/changed faces, changed labels, `max_z_delta`, `max_normal_angle_delta`,
       `outside_locality`, insertion-spike.
-- [x] Тест: before/after фикстуры → поля diff; сдвиг оригинала пойман.
-- [x] Гейт: diff на известной операции, глазами.
+- [x] Test: before/after fixtures → diff fields; origin shift caught.
+- [x] Gate: diff on a known operation, by eye.
 
-### Стадия 4 — opt-in хук
-- [ ] Файлы: тонкий `InspectionHook` (before/after op) + 1 точка вызова в драйвере, поле `nullptr` по умолчанию.
-- [ ] Тест: хук срабатывает в debug; при `nullptr` поведение пайплайна не меняется.
+### Stage 4 — opt-in hook
+- [ ] Files: thin `InspectionHook` (before/after op) + 1 call site in driver, field `nullptr` by default.
+- [ ] Test: hook fires in debug; with `nullptr` pipeline behaviour unchanged.
 
-### Стадия 5 — `geometry_inspection_case` (типы + отбор)
-- [ ] Файлы: `src/validate/geometry_inspection_case.{h,cpp}`.
-- [ ] Core: `SelectionReason`, `InspectionCase`, стабильный `caseId(i)→"case_0001"`, top-N отбор
+### Stage 5 — `geometry_inspection_case` (types + selection)
+- [ ] Files: `src/validate/geometry_inspection_case.{h,cpp}`.
+- [ ] Core: `SelectionReason`, `InspectionCase`, stable `caseId(i)→"case_0001"`, top-N selection
       (changed/new labels, small/one-face, near-frame/wall, normal-jump, z-spike, channel-on-sidewall, bank-near-frame).
-- [ ] Тест: стабильный id; top-N отбор.
+- [ ] Test: stable id; top-N selection.
 
-### Стадия 6 — `geometry_inspection_export` + дескрипторы + калибровка (блокер)
-- [ ] Файлы: `src/validate/geometry_inspection_export.{h,cpp}`.
-- [ ] Core: всегда-набор; дескрипторы `shape/center_role/spike`; **CALIB_CHANNEL + CALIB_BANK_FRAME**
-      → hard fail при расхождении; writers `case_XXXX.md` (нейтральная шапка, токены рядом с
-      сырьём, `predicted_label`/`hypothesis` в Reveal-секции в конце — P6.2),
-      `inspection_cases.jsonl`, `component.json`, `diff.json`, профили CSV.
-- [ ] Тест: калибровка зелёная (иначе fail); формы экспорта; rerun обновляет артефакты.
-- [ ] Гейт: пакет на реальном тайле + одной операции, проглядеть кейсы.
+### Stage 6 — `geometry_inspection_export` + descriptors + calibration (blocker)
+- [ ] Files: `src/validate/geometry_inspection_export.{h,cpp}`.
+- [ ] Core: always-set; descriptors `shape/center_role/spike`; **CALIB_CHANNEL + CALIB_BANK_FRAME**
+      → hard fail on divergence; writers `case_XXXX.md` (neutral header, tokens next to raw data,
+      `predicted_label`/`hypothesis` in Reveal section at end — P6.2),
+      `inspection_cases.jsonl`, `component.json`, `diff.json`, CSV profiles.
+- [ ] Test: calibration passes (otherwise fail); export formats; rerun updates artifacts.
+- [ ] Gate: package on real tile + one operation, review cases.
 
-### Стадия 7 — CLI
-- [ ] Файлы: `tools/geometry_inspection_export.cpp` + запись в `CMakeLists.txt`.
-- [ ] Core: флаги; `--emit-png` default false; `--case <id> --emit-png true` — single-case; опц. `--blind` (P6.3).
-- [ ] Гейт: команда DoD создаёт пакет под `build/audit/<run_id>/inspection/`.
+### Stage 7 — CLI
+- [ ] Files: `tools/geometry_inspection_export.cpp` + entry in `CMakeLists.txt`.
+- [ ] Core: flags; `--emit-png` default false; `--case <id> --emit-png true` — single-case; optional `--blind` (P6.3).
+- [ ] Gate: DoD command creates package under `build/audit/<run_id>/inspection/`.
 
-### Стадия 8 — PNG по запросу, Python
-- [ ] Файлы: `tools/render_inspection.py` (+ C++ дамп top-down данных одного кейса). Низкий приоритет.
-- [ ] Гейт: один PNG, глазами.
+### Stage 8 — PNG on request, Python
+- [ ] Files: `tools/render_inspection.py` (+ C++ dump of top-down data for one case). Low priority.
+- [ ] Gate: one PNG, by eye.
 
-### Стадия 9 — workflow-док + findings-схема
-- [ ] Только док: no-viewer-first; inspect top-N; findings (минимум); bad→fix;
-      **reviewer-изоляция (P6): findings пишет свежий sub-agent без контекста генерации.**
-      Переписать #100 в completed-стиль (как работает / чем управляется / как диагностировать), указать гейты и тесты.
+### Stage 9 — workflow doc + findings schema
+- [ ] Doc only: no-viewer-first; inspect top-N; findings (minimum); bad→fix;
+      **reviewer isolation (P6): findings written by fresh sub-agent without generation context.**
+      Rewrite #100 in completed-style (how it works / what controls it / how to diagnose), point to gates and tests.
 
-## Протокол на каждой стадии
-1. Прочитать целиком файлы, которые трогаешь.
-2. Ядро: функция ≤30 строк, без новых абстракций.
-3. Тест зелёный (`ctest -R <name>`).
-4. Гейт-артефакт на **реальном** тайле + скептик-пасс (CLAUDE.md «Самопроверка») до вывода «готово».
-5. `/checkpoint`. Коммит — **только по команде автора**.
+## Protocol for each stage
+1. Read all files you are touching.
+2. Core: function ≤30 lines, no new abstractions.
+3. Test passes (`ctest -R <name>`).
+4. Gate artifact on a **real** tile + skeptic pass (CLAUDE.md "Self-check") before declaring "done".
+5. `/checkpoint`. Commit — **only on author's command**.
 
 ---
 
-# Как это сделано (as-built, 2026-06-25) — completed v1
+# How it works (as-built, 2026-06-25) — completed v1
 
-Харнесс собран и работает end-to-end. Раздел — живая документация для будущих сессий.
+The harness is built and works end-to-end. This section is living documentation for future sessions.
 
-## Поток (CLI `geometry_inspection_export`)
-build аналитического меша → **smoke pre-gate (P5)** → **CALIB pre-gate (P2)** → `classifyFace` по граням →
-`label_components` → отбор подозрительных кейсов → запись пакета в `build/audit/<run-id>/inspection/`.
-Любой pre-gate красный → пакет НЕ генерится.
+## Flow (CLI `geometry_inspection_export`)
+build analytic mesh → **smoke pre-gate (P5)** → **CALIB pre-gate (P2)** → `classifyFace` per face →
+`label_components` → suspicious-case selection → write package to `build/audit/<run-id>/inspection/`.
+Any red pre-gate → package NOT generated.
 
-## Модули (`src/validate/`)
-- `label_components` — связные компоненты по `BathyFeature` (смежность `neighborFace` — стоп на стене/границе);
-  `componentAt(face)` — компонента в точке. Поля: faces / bbox / touchesFrame / touchesWall / oneFaceWide / elongation.
-- `geometry_check` — детерминированный smoke: NaN/Inf, degenerate (**точный `orient2d`==0**), non-manifold (twin),
-  missing-ref → плоский список нарушений. Hard pre-gate.
+## Modules (`src/validate/`)
+- `label_components` — connected components by `BathyFeature` (adjacency `neighborFace` — stops at wall/boundary);
+  `componentAt(face)` — component at a point. Fields: faces / bbox / touchesFrame / touchesWall / oneFaceWide / elongation.
+- `geometry_check` — deterministic smoke: NaN/Inf, degenerate (**exact `orient2d`==0**), non-manifold (twin),
+  missing-ref → flat violation list. Hard pre-gate.
 - `geometry_snapshot` — `MeshSnapshot` + `diffSnapshots`: moved-source (**clean-room §2**), created, maxZDelta,
-  outsideLocality. Вершинный diff (индексы граней нестабильны при ретриангуляции).
-- `geometry_inspection_case` — `selectInspectionCases`: ранжирует компоненты по подозрительности
-  (single-face / near-wall / near-frame / small / elongated), стабильные `caseId`.
-- `geometry_inspection_export` — writers: `inspection_cases.jsonl`, `case_XXXX.md` (**нейтральная шапка P6.2** —
-  predicted_label в Reveal ПОСЛЕ вопроса), `case_XXXX_component.json`.
-- `geometry_profile` — `classifyProfile` + `detrendProfile` + CALIB. Это **подсказка**, не судья; авто-классификация
-  формы среза переосмысляется в **#103**.
+  outsideLocality. Vertex diff (face indices unstable on re-triangulation).
+- `geometry_inspection_case` — `selectInspectionCases`: ranks components by suspiciousness
+  (single-face / near-wall / near-frame / small / elongated), stable `caseId`.
+- `geometry_inspection_export` — writers: `inspection_cases.jsonl`, `case_XXXX.md` (**neutral header P6.2** —
+  predicted_label in Reveal AFTER the question), `case_XXXX_component.json`.
+- `geometry_profile` — `classifyProfile` + `detrendProfile` + CALIB. This is a **hint**, not a judge;
+  auto-classification of cross-section shape is revisited in **#103**.
 
-## Чем управляется
-CLI: `--run-id <id> --hypothesis <h> --max-cases <n>`. Вывод: `build/audit/<run-id>/inspection/`.
-Два hard pre-gate: smoke (P5), дескриптор-CALIB (P2).
+## What controls it
+CLI: `--run-id <id> --hypothesis <h> --max-cases <n>`. Output: `build/audit/<run-id>/inspection/`.
+Two hard pre-gates: smoke (P5), descriptor CALIB (P2).
 
-## Workflow агента (P6)
-small geomorph step → пакет → **findings пишет СВЕЖИЙ reviewer-агент** без контекста генерации (P6.1),
-читает нейтральные кейсы (P6.2); формат findings: `case_id / entity / severity (bad|suspicious|unclear|ok) /
-summary / evidence` (P4); если `bad` — чинит код; **viewer только финальной проверкой**, не первым шагом.
+## Agent workflow (P6)
+small geomorph step → package → **findings written by FRESH reviewer agent** without generation context (P6.1),
+reads neutral cases (P6.2); findings format: `case_id / entity / severity (bad|suspicious|unclear|ok) /
+summary / evidence` (P4); on `bad` — fix code; **viewer only as final check**, not first step.
 
-## Как диагностировать / гейты
-- `./build/debug/label_components_dump` — таблица компонент + `smoke:` + `selfdiff:` + top-кейсы на аналитике.
-- `./build/debug/geometry_inspection_export --run-id <id>` — пишет пакет, печатает статусы pre-gate.
-- `./build/debug/inspect_at --at-world X Y` — замер в точке (seed #103).
-- Тесты в `leadline_tests`: `label_components_test`, `geometry_check_test`, `geometry_snapshot_test`,
-  `geometry_inspection_case_test`, `geometry_inspection_export_test`, `geometry_profile_test`. lizard/format/cppcheck зелёные.
+## How to diagnose / gates
+- `./build/debug/label_components_dump` — component table + `smoke:` + `selfdiff:` + top-cases on analytic.
+- `./build/debug/geometry_inspection_export --run-id <id>` — writes package, prints pre-gate statuses.
+- `./build/debug/inspect_at --at-world X Y` — measurement at a point (seed #103).
+- Tests in `leadline_tests`: `label_components_test`, `geometry_check_test`, `geometry_snapshot_test`,
+  `geometry_inspection_case_test`, `geometry_inspection_export_test`, `geometry_profile_test`. lizard/format/cppcheck green.
 
-## Что харнесс уже нашёл (валидация: 27 эксп. + 16-точечный срез)
-089-классификатор: ~45–58% компонент single-face (salt-and-pepper шум); `Bank` на причальной стене x=770.
-Это дефекты **089** (не харнесса) — он их честно вытащил до viewer.
+## What the harness found (validation: 27 exp. + 16-point cross-section)
+089 classifier: ~45–58% of components single-face (salt-and-pepper noise); `Bank` on quay wall x=770.
+These are **089** defects (not harness defects) — the harness honestly surfaced them before the viewer.
 
-## Отложено
-- **6c** (cross-section в каждый кейс пакета) → **#103** (та же «выдача срезов агенту»).
-- **Стадия 8** (PNG по запросу, Python) — optional, не начато.
-- **finding A (sliver-gap):** degenerate-чек ловит только точную коллинеарность; тонкие слайверы — нет
-  (на аналитике/доступных картах их нет). Калиброванный sliver-чек — позже (P2).
+## Deferred
+- **6c** (cross-section in each case of the package) → **#103** (same "give sections to agent").
+- **Stage 8** (PNG on request, Python) — optional, not started.
+- **finding A (sliver-gap):** degenerate-check catches only exact collinearity; thin slivers — not caught
+  (none on analytic/available charts). Calibrated sliver-check — later (P2).
 
-## Файлы / коммиты
+## Files / commits
 S1 `061fe7b` · S2 `5b43d1b` · S3 `c5b966b` · S5 `b046d6e` · S6a `6471def` · S6b `9e8fd8c`+`6ef6f1f` ·
-S7 `d17f588` · inspect_at `1b985b9`/`d045af6` · 3-я яма `ade67bc` · валидация `fe3bd00`/`7755bbf`.
+S7 `d17f588` · inspect_at `1b985b9`/`d045af6` · 3rd pit `ade67bc` · validation `fe3bd00`/`7755bbf`.

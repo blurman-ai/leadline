@@ -1,79 +1,79 @@
 # GLOSSARY
 
-Один термин — одно определение в своих словах + один публичный источник. Без проприетарных
-определений (clean-room, CLAUDE.md §1). Расширяется по мере появления новых понятий.
+One term — one definition in our words + one public source. No proprietary definitions (clean-room,
+CLAUDE.md §1). Expands as new concepts emerge.
 
-## Домен (гидрография)
+## Domain (hydrography)
 
-- **Изобата / depth contour** — линия равной глубины на карте. *IHO S-4; S-32 (Hydrographic Dictionary).*
-- **Соундинг / sounding** — отдельный промер глубины в точке. *IHO S-57 / S-101.*
-- **DEPARE (depth area)** — полигон области глубин с диапазоном min/max (напр. 10–20 м). *IHO S-57 object catalogue.*
-- **UKC (under-keel clearance)** — запас глубины под килём: глубина − осадка − маргин. *IHO S-4.*
-- **Safe-side / shoal bias** — ошибки должны «ошибаться в мелкую сторону». *IHO S-4.* (В leadline
-  синтетическая глубина всегда помечена advisory, не trustworthy nav depth — BRIEF §0.5.)
-- **Генерализация изобат / contour generalization** — упрощение изобат под масштаб карты: длина сегмента и
-  плотность вершин ограничены снизу читаемостью (правило IHO для ENC ≈ **0.3 мм в масштабе компиляции**; в
-  литературе и 0.5 мм), форма упрощается Douglas-Peucker'ом — гуще вершины на изгибах, реже на прямых. Шаг
-  вершин ∝ знаменателю масштаба (0.3 мм × 1:50k ≈ 15 м, × 1:200k ≈ 60 м). *IHO S-4; Douglas & Peucker 1973;
+- **Isobath / depth contour** — line of equal depth on a chart. *IHO S-4; S-32 (Hydrographic Dictionary).*
+- **Sounding** — single depth measurement at a point. *IHO S-57 / S-101.*
+- **DEPARE (depth area)** — polygon area of depths with min/max range (e.g., 10–20 m). *IHO S-57 object catalogue.*
+- **UKC (under-keel clearance)** — draft margin: depth − draft − safety margin. *IHO S-4.*
+- **Safe-side / shoal bias** — errors should "err on the shallow side". *IHO S-4.* (In leadline
+  synthetic depth always marked advisory, not trustworthy nav depth — BRIEF §0.5.)
+- **Contour generalization** — simplification of isobaths for chart scale: segment length and vertex
+  density bounded below by readability (IHO ENC rule ≈ **0.3 mm at chart scale**; literature also 0.5 mm),
+  shape simplified by Douglas-Peucker — denser vertices at bends, sparse on straights. Vertex step ∝ scale
+  denominator (0.3 mm × 1:50k ≈ 15 m, × 1:200k ≈ 60 m). *IHO S-4; Douglas & Peucker 1973;
   Skopeliti, Tsoulos & Pe'eri 2021 (IJGI 10(4):197, depth-contour generalization for harbour/approach charts).*
-- **S-57 / ENC** — векторный формат электронных навигационных карт. *IHO S-57 ed.3.1 (public spec).*
-- **COMF / SOMF** — множители кодирования координат/соундингов в S-57 (квантизация на целочисленную сетку). *IHO S-57 ed.3.1.*
+- **S-57 / ENC** — vector format for electronic navigational charts. *IHO S-57 ed.3.1 (public spec).*
+- **COMF / SOMF** — coordinate/sounding encoding multipliers in S-57 (quantization to integer grid). *IHO S-57 ed.3.1.*
 
-## Геометрия
+## Geometry
 
-- **Delaunay / CDT (constrained Delaunay triangulation)** — триангуляция, уважающая заданные рёбра-ограничения. *Shewchuk; de Berg et al., Computational Geometry.*
-- **Constrained edge / break-edge** — ребро, которое триангуляция обязана сохранить (контур, берег, стена).
-- **DCEL / half-edge** — топология с полурёбрами для обхода соседства граней/вершин. *de Berg et al.*
-- **Exact geometric predicates** — точный знак orient2d/incircle (целые/адаптивная арифметика), без double. *Shewchuk 1997; Kettner et al., Classroom Examples of Robustness Problems.*
-- **Coons patch** — гладкая интерполяция поверхности по граничным кривым. *Farin, CAGD (классика 1960-х).*
-- **TIN contouring** — извлечение изолиний прямо по треугольной сети (не по растру).
+- **Delaunay / CDT (constrained Delaunay triangulation)** — triangulation respecting specified edge constraints. *Shewchuk; de Berg et al., Computational Geometry.*
+- **Constrained edge / break-edge** — edge that triangulation must preserve (contour, coastline, wall).
+- **DCEL / half-edge** — topology with half-edges for traversing face/vertex adjacency. *de Berg et al.*
+- **Exact geometric predicates** — exact sign of orient2d/incircle (integer/adaptive arithmetic), no double. *Shewchuk 1997; Kettner et al., Classroom Examples of Robustness Problems.*
+- **Coons patch** — smooth surface interpolation along boundary curves. *Farin, CAGD (classic 1960s).*
+- **TIN contouring** — extracting isolines directly from triangular network (not raster).
 
-## Триангуляция по данным (DDT, задача 084)
+## Data-dependent triangulation (DDT, task 084)
 
-- **DDT (data-dependent triangulation) / триангуляция по данным** — пасс edge-swap, выбирающий диагональ квада
-  по ЗНАЧЕНИЯМ (Z), а не только по геометрии Делоне; диагонали разворачиваются вдоль канала/склона. *Dyn, Levin
-  & Rippa 1990, "Data Dependent Triangulations for Piecewise Linear Interpolation".*
-- **ABN (angle between normals) / угол между нормалями** — критерий стоимости свопа: насколько резко скачет
-  нормаль поверхности через ребро; flip принимается, если суммарный локальный Δ ABN падает. *Dyn-Levin-Rippa 1990;
-  Rippa 1992, "Long and thin triangles can be good for linear interpolation".*
-- **Feature-alignment / согласование с направлением фичи** — второй член score диагонали: совпадает ли она с
-  направлением градиента/оси канала/ближайшего breakline. *Dyn-Levin-Rippa 1990 (data-dependent cost).*
-- **HODT (higher-order Delaunay) / Делоне высшего порядка** — ограниченный отступ от Делоне (порядок k):
-  feature-alignment без возврата щепок. *Gudmundsson, Hammar & van Kreveld 2000, "Higher Order Delaunay Triangulations".*
-- **Breakline / структурная линия** — ребро, вдоль которого поверхность резко меняет наклон (стенка, кромка
-  канала, причал); диагонали соседних квадов должны идти вдоль неё. *IHO S-4; стандартный термин TIN/DTM.*
-- **Щепка / sliver** — вырожденно-тонкий треугольник (малый минимальный угол); портит интерполяцию. Косая
-  (не-вдоль-фичи) щепка — плохая; тонкость ВДОЛЬ фичи — допустима. *de Berg et al., Computational Geometry.*
-- **Guard / страж** — правило свопа: не флипать, если результат создаёт КОСУЮ под-floor щепку (мин-угол новой
-  пары ниже порога и не вдоль фичи). Точный orient2d. *задача 084, политика проекта.*
-- **Kill / щепкоубийца (077)** — фоллбэк: если косая щепка всё же возникла в месте-фиче, вставить вершину на
-  ОСИ фичи (дно русла) с правильной Z; не разворачивает выравнивание. *задача 077, политика проекта.*
+- **DDT (data-dependent triangulation)** — edge-swap pass choosing quad diagonal by VALUES (Z), not just
+  Delaunay geometry; diagonals align along channel/slope. *Dyn, Levin & Rippa 1990, "Data Dependent Triangulations
+  for Piecewise Linear Interpolation".*
+- **ABN (angle between normals)** — swap cost criterion: how sharply surface normal jumps across edge; flip accepted
+  if total local Δ ABN decreases. *Dyn-Levin-Rippa 1990; Rippa 1992, "Long and thin triangles can be good for linear
+  interpolation".*
+- **Feature-alignment** — second term in diagonal score: does it match gradient direction/channel axis/nearest
+  breakline. *Dyn-Levin-Rippa 1990 (data-dependent cost).*
+- **HODT (higher-order Delaunay)** — constrained departure from Delaunay (order k): feature-alignment without sliver
+  return. *Gudmundsson, Hammar & van Kreveld 2000, "Higher Order Delaunay Triangulations".*
+- **Breakline / structural line** — edge along which surface changes slope sharply (wall, channel crest, quay); adjacent
+  quad diagonals should align with it. *IHO S-4; standard TIN/DTM term.*
+- **Sliver** — degenerate-thin triangle (small minimum angle); ruins interpolation. Oblique (non-feature-aligned) sliver
+  is bad; thinness ALONG feature is acceptable. *de Berg et al., Computational Geometry.*
+- **Guard** — swap rule: don't flip if result creates OBLIQUE sub-floor sliver (new pair min-angle below threshold and not
+  feature-aligned). Exact orient2d. *task 084, project policy.*
+- **Kill** — fallback: if oblique sliver still arises in feature-location, insert vertex on feature AXIS (channel bed) with
+  correct Z; does not reverse alignment. *task 077, project policy.*
 
-## Геоморфология над TIN
+## Geomorphology over TIN
 
-- **Per-face gradient / slope** — наклон, вычисленный на грани TIN.
-- **Flow direction (D8 / D-infinity)** — направление стока; адаптируется к триангуляции, не к растру. *O'Callaghan & Mark 1984 (D8); Tarboton 1997 (D-inf).*
-- **Тальвег (thalweg)** — ЛИНИЯ наибольших глубин вдоль русла (донная ось, 1D). На разреженных контурах
-  строится по медиальной оси и асимметрично прижимается к глубочайшему видимому промеру (deep-bias). НЕ
-  синоним «канала». *Aumann, Ebner & Tang 1991 (skeleton lines из контуров); Thibault & Gold 2000.*
-- **Канал / русло (channel)** — ОБЛАСТЬ-коридор (2D), где дно углубляется к центру (kc<0, обе стороны мелеют
-  наружу); тальвег — его донная ось. *Peckham 2011; Wood 1996.*
-- **Гребень (ridge) / банка (bank)** — зеркало канала: дно мельчает к центру (kc>0). Банка — частный случай
-  (мелкий выступ-опасность, якорится к мельчайшему промеру, shoal-bias; bank-lift — 042). *Wood 1996.*
-- **Склон (slope)** — транзитная область (|kc|≤τ или знаки флангов расходятся): направленной реконструкции
-  нет, ничего не достраиваем. *Peckham 2011.*
-- **Медиальная ось / скелет (medial axis / skeleton)** — СИММЕТРИЧНАЯ осевая между парой контуров
-  (двойственная CDT); приор для линии тальвега/гребня там, где нет промеров. *Thibault & Gold 2000; Prasad 1997 (Chordal Axis Transform).*
-- **Deep-bias / shoal-bias** — выбор ЭКСТРЕМУМА среди видимых промеров: тальвег → глубочайший видимый
-  соундинг (deep line), банка → мельчайший (безопасность). Зеркальные операции. *Calder & Mayer 2003; IHO S-44.*
-- **Curvature morphometry** — выделение хребтов/банок по кривизне поверхности. *Wood 1996 (morphometry thesis).*
-- **Drainage enforcement** — «прожиг» тальвегов для связности стока. *Hutchinson ANUDEM (по публичному описанию).*
+- **Per-face gradient / slope** — inclination computed on TIN face.
+- **Flow direction (D8 / D-infinity)** — flow direction; adapts to triangulation, not raster. *O'Callaghan & Mark 1984 (D8); Tarboton 1997 (D-inf).*
+- **Thalweg** — LINE of greatest depths along channel (channel bed axis, 1D). On sparse contours constructed from medial
+  axis and asymmetrically pulled to deepest visible sounding (deep-bias). NOT synonym for "channel". *Aumann, Ebner &
+  Tang 1991 (skeleton lines from contours); Thibault & Gold 2000.*
+- **Channel** — AREA-corridor (2D) where bed deepens toward center (kc<0, both flanks shoal outward); thalweg is its bed
+  axis. *Peckham 2011; Wood 1996.*
+- **Ridge / bank** — mirror of channel: bed shallows toward center (kc>0). Bank is special case (shallow protrusion-hazard,
+  anchored to shallowest sounding, shoal-bias; bank-lift — 042). *Wood 1996.*
+- **Slope** — transit region (|kc|≤τ or flank signs diverge): no directed reconstruction, nothing augmented. *Peckham 2011.*
+- **Medial axis / skeleton** — SYMMETRIC axial between pair of contours (dual to CDT); prior for thalweg/ridge line where
+  no soundings. *Thibault & Gold 2000; Prasad 1997 (Chordal Axis Transform).*
+- **Deep-bias / shoal-bias** — selection of EXTREMUM among visible soundings: thalweg → deepest visible sounding (deep
+  line), bank → shallowest (safety). Mirror operations. *Calder & Mayer 2003; IHO S-44.*
+- **Curvature morphometry** — detecting ridges/banks by surface curvature. *Wood 1996 (morphometry thesis).*
+- **Drainage enforcement** — "burning" thalwegs for flow connectivity. *Hutchinson ANUDEM (from public description).*
 
-## Проект
+## Project
 
-- **Sparse-source trick** — из плотного DTM извлечь грубые контуры + редкие соундинги (это ВХОД), плотный DTM отложить как ground truth. *BRIEF §4.*
-- **Gate / гейт** — поверхность приёмки стадии автором. Для фич ПОВЕРХНОСТИ — интерактивный 3D-вьювер
-  (`/view`) с переключаемыми СЛОЯМИ и тумблером наив↔фича: видно, как меняются поверхность и изобаты от
-  введения фичи. Наив (`z_naive`) неприкосновенен; каждое изменение — отдельный слой. Статичная картинка —
-  лишь для плоской геометрии (dev-aid). Без гейта стадия не закрыта. *BRIEF §6; DECISIONS 2026-06-23.*
-- **Confidence field** — поле доверия на ячейку: высоко у constraints, низко в широких зазорах. *BRIEF §0.5, §4.*
+- **Sparse-source trick** — extract coarse contours + sparse soundings from dense DTM (this is INPUT), set dense DTM aside as
+  ground truth. *BRIEF §4.*
+- **Gate** — stage acceptance surface by author. For surface features — interactive 3D viewer (`/view`) with switchable
+  LAYERS and naive↔feature toggle: visible how surface and isobaths change from feature introduction. Naive (`z_naive`)
+  immutable; each change separate layer. Static image for planar geometry only (dev-aid). No gate means stage not closed.
+  *BRIEF §6; DECISIONS 2026-06-23.*
+- **Confidence field** — per-cell trust field: high at constraints, low in wide gaps. *BRIEF §0.5, §4.*

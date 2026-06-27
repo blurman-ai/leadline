@@ -34,18 +34,18 @@ TinField triTin()
 
 } // namespace
 
-// У вершины (d=0) доверие = 1; в центре далеко от узлов — заметно ниже; всегда в (0,1].
+// At vertex (d=0) confidence = 1; far from nodes at center — noticeably lower; always in (0,1].
 LL_TEST(confidence_high_at_node_low_in_gap)
 {
   const TinField tin = triTin();
   const double dRef = referenceScale(tin);
-  CHECK(confidenceAt(tin, 0, Point{0, 0}, dRef) == 1.0); // в вершине
+  CHECK(confidenceAt(tin, 0, Point{0, 0}, dRef) == 1.0); // at vertex
   const double centre = confidenceAt(tin, 0, Point{500, 267}, dRef);
-  CHECK(centre > 0.0 && centre < 1.0);                       // в разрыве
-  CHECK(centre < confidenceAt(tin, 0, Point{20, 16}, dRef)); // у вершины доверие выше
+  CHECK(centre > 0.0 && centre < 1.0);                       // in gap
+  CHECK(centre < confidenceAt(tin, 0, Point{20, 16}, dRef)); // near vertex confidence higher
 }
 
-// Монотонность: дальше от ближайшего узла -> ниже доверие; детерминизм.
+// Monotonicity: farther from nearest node → lower confidence; determinism.
 LL_TEST(confidence_monotone_and_deterministic)
 {
   const TinField tin = triTin();

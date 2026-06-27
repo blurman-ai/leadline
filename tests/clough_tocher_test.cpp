@@ -18,7 +18,7 @@ using namespace leadline;
 namespace
 {
 
-// Точка внутри грани с целыми весами (wa,wb,wc) суммой 4.
+// Point inside face with integer weights (wa,wb,wc) summing to 4.
 Point inside(const Point &a, const Point &b, const Point &c, int wa, int wb, int wc)
 {
   return Point{(wa * a.x + wb * b.x + wc * c.x) / 4, (wa * a.y + wb * b.y + wc * c.y) / 4};
@@ -26,8 +26,8 @@ Point inside(const Point &a, const Point &b, const Point &c, int wa, int wb, int
 
 } // namespace
 
-// Линейная точность (гейт корректности конструкции): на АФФИННЫХ данных reduced-CT обязан
-// воспроизводить ту же плоскость (CT ≡ P1) — иначе построение контрольных точек неверно.
+// Linear precision (construction correctness gate): on AFFINE data reduced-CT must
+// reproduce same plane (CT ≡ P1) — else control point construction wrong.
 LL_TEST(clough_tocher_linear_precision)
 {
   const GridSpec spec{101, 101, 0.0, 0.0, 10.0, 10.0};
@@ -61,14 +61,14 @@ LL_TEST(clough_tocher_linear_precision)
   }
   std::fprintf(stderr, "  CT linear precision: checked=%d maxErr=%.3e\n", checked, maxErr);
   REQUIRE(checked > 0);
-  CHECK(maxErr < 1e-4); // воспроизводит аффинную функцию (буг конструкции дал бы O(кривизны))
+  CHECK(maxErr < 1e-4); // reproduces affine function (construction bug would give O(curvature))
 }
 
-// Излом наклона поперёк ребра: z(q1)+z(q2)−2z(M) к апексам (внутри граней). ЗАМЕР (печать): на
-// конечном шаге величину задаёт РЕАЛЬНАЯ кривизна дна, одинаковая у методов, поэтому CT (истинный C1)
-// и наив (C0) тут близки — выигрыш C1 эффект высшего порядка, в кривизне тонет. Sanity: CT не
-// разносит (нет грубого бага C1/экстраполяции). Корректность CT доказывают линейная точность +
-// интерполяция вершин; истинная C1 — по построению (цитируемые формулы), не этим конечным шагом.
+// Slope crease across edge: z(q1)+z(q2)−2z(M) to apexes (inside faces). MEASUREMENT (print): at
+// final step magnitude set by REAL seabed curvature, same for methods, so CT (true C1)
+// and naive (C0) close here — C1 gain higher-order effect, lost in curvature. Sanity: CT doesn't diverge
+// (no crude C1/extrapolation bug). CT correctness proven by linear precision +
+// vertex interpolation; true C1 — by construction (cited formulas), not by this final step.
 LL_TEST(clough_tocher_c1_across_edges)
 {
   const GridSpec spec{101, 101, 0.0, 0.0, 10.0, 10.0};
@@ -82,7 +82,7 @@ LL_TEST(clough_tocher_c1_across_edges)
   { return (t.a != o && t.a != d) ? t.a : ((t.b != o && t.b != d) ? t.b : t.c); };
   const auto lerp2 = [&](const Point &p, const Point &r)
   {
-    return Point{p.x + (r.x - p.x) / 10, p.y + (r.y - p.y) / 10}; // 10% к апексу — строго внутри грани
+    return Point{p.x + (r.x - p.x) / 10, p.y + (r.y - p.y) / 10}; // 10% to apex — strictly inside face
   };
   double ctSum = 0.0;
   double nSum = 0.0;
@@ -109,12 +109,12 @@ LL_TEST(clough_tocher_c1_across_edges)
   }
   std::fprintf(stderr, "  CT C1 across edges: n=%d  mean|2nd-diff|: CT=%.3e  naive(P1)=%.3e\n", n, ctSum / n, nSum / n);
   REQUIRE(n > 0);
-  CHECK(ctSum < 5.0 * nSum); // sanity: CT не разносит (грубый баг C1/экстраполяции дал бы порядок(и) хуже)
+  CHECK(ctSum < 5.0 * nSum); // sanity: CT doesn't diverge (crude C1/extrapolation bug would give orders worse)
 }
 
-// ЧЕСТНЫЙ замер C1: настоящий излом наклона на ребре — угол между АНАЛИТИЧЕСКИМ градиентом CT с двух
-// граней в середине ребра (без конечной разности, что мешала кривизну с изломом). У C1 он должен быть
-// много меньше фасетного (наив P1, разрыв наклона на каждом ребре). Доказывает: апскейл СГЛАЖИВАЕТ.
+// HONEST C1 measurement: true slope crease at edge — angle between ANALYTIC CT gradient from two
+// faces at edge midpoint (not finite difference, which conflates curvature with crease). For C1 it should be
+// much less than faceted (naive P1, slope jump on each edge). Proves: upscale SMOOTHS.
 LL_TEST(clough_tocher_edge_crease_vs_naive)
 {
   const GridSpec spec{101, 101, 0.0, 0.0, 10.0, 10.0};
@@ -157,12 +157,12 @@ LL_TEST(clough_tocher_edge_crease_vs_naive)
   std::fprintf(stderr, "  CT edge-crease (analytic grad): CT=%.3f°  naive facet=%.3f°  (n=%d)\n", ctSum / n, nSum / n,
                n);
   REQUIRE(n > 0);
-  CHECK(ctSum < nSum); // истинный излом наклона на ребре у CT МЕНЬШЕ фасетного → C1 убирает крешу
+  CHECK(ctSum < nSum); // true slope crease at edge for CT LESS than faceted → C1 removes crease
 }
 
-// Overshoot («звон»): выходит ли CT-кубика за [min,max] угловых глубин грани? Если да — нарушение
-// bracket (синтетическая изобата уедет за свой коридор). Мерим worst (м) и долю граней. Решает, нужен
-// ли вообще Powell-Sabin (058): если CT почти не звенит — PS не требуется.
+// Overshoot (ringing): does CT cubic go outside [min,max] corner depths of face? If yes —
+// bracket violation (synthetic isobath leaves corridor). Measure worst (m) and fraction of faces. Decides
+// if Powell-Sabin needed at all (058): if CT barely rings — PS not required.
 LL_TEST(clough_tocher_overshoot)
 {
   const GridSpec spec{101, 101, 0.0, 0.0, 10.0, 10.0};
@@ -202,21 +202,21 @@ LL_TEST(clough_tocher_overshoot)
     worst = std::max(worst, faceOver);
     if (hi - lo >= 0.5)
     {
-      worstSteep = std::max(worstSteep, faceOver); // НЕ-плоские: тут изобата идёт, bracket важен
+      worstSteep = std::max(worstSteep, faceOver); // NON-flat: isobath passes here, bracket matters
     }
     if (faceOver > 0.01)
     {
       ++ring;
     }
   }
-  std::fprintf(stderr, "  CT overshoot: worst=%.3f м (все, вкл. плоские)  worst=%.3f м (НЕ-плоские)  звон=%d/%d\n",
+  std::fprintf(stderr, "  CT overshoot: worst=%.3f m (all, incl. flat)  worst=%.3f m (NON-flat)  ringing=%d/%d\n",
                worst, worstSteep, ring, faces);
   REQUIRE(faces > 0);
-  // На плоских гранях звон нормален (изобата сквозь них не идёт). На НЕ-плоских (где идёт) — мал → bracket держится.
+  // On flat faces ringing normal (isobath doesn't pass). On NON-flat (where it does) — small → bracket holds.
   CHECK(worstSteep < 0.1);
 }
 
-// Интерполяция вершин: CT в исходной вершине возвращает её значение точно (originals-exact).
+// Vertex interpolation: CT at original vertex returns its value exactly (originals-exact).
 LL_TEST(clough_tocher_interpolates_vertices)
 {
   const GridSpec spec{101, 101, 0.0, 0.0, 10.0, 10.0};

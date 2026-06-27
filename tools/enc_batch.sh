@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Прогон продукта по ВСЕМ скачанным реальным ENC: S-57 → sparse.chart → chart_audit. Сводка инвариантов/
-# land/DEPARE по каждой карте. Резюмируемо (.chart кэшируется). Для валидации на масштабе реальных карт.
+# Run product over ALL downloaded real ENC: S-57 → sparse.chart → chart_audit. Summary of invariants/
+# land/DEPARE per chart. Resumable (.chart cached). For validation at real-world chart scale.
 set -u
 OUT="${1:-data/enc_batch_report.txt}"
 : > "$OUT"
@@ -14,9 +14,9 @@ for d in data/enc/ENC_ROOT/*/; do
     OGR_S57_OPTIONS="SPLIT_MULTIPOINT=ON,ADD_SOUNDG_DEPTH=ON" \
       python3 tools/enc_to_chart.py "$f" "$chart" >/dev/null 2>&1 || { echo "$cell CONVERT_FAIL" >> "$OUT"; continue; }
   fi
-  line=$(timeout 200 ./build/release/chart_audit "$chart" 2>&1 | grep -E "ИНВАРИ|LAND MASK|DEPARE in|поверхность" | tr '\n' ' ')
+  line=$(timeout 200 ./build/release/chart_audit "$chart" 2>&1 | grep -E "INVARIANT|LAND MASK|DEPARE in|surface" | tr '\n' ' ')
   echo "$cell band=${cell:2:1} | $line" >> "$OUT"
   n=$((n + 1))
 done
-echo "прогнано: $n  →  $OUT"
+echo "processed: $n  →  $OUT"
 python3 tools/enc_batch_summary.py "$OUT" 2>/dev/null || true

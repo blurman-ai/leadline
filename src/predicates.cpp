@@ -6,7 +6,7 @@ namespace leadline
 namespace
 {
 
-// Знак значения шириной 128 бит.
+// Sign of 128-bit value.
 int sign128(__int128 v)
 {
   if (v > 0)
@@ -33,7 +33,7 @@ int orient2d(const Point &a, const Point &b, const Point &c)
 
 int inCircle(const Point &a, const Point &b, const Point &c, const Point &d)
 {
-  // Детерминант 3x3 после переноса в d:
+  // 3x3 determinant after shift to d:
   //   | adx ady adx^2+ady^2 |
   //   | bdx bdy bdx^2+bdy^2 |
   //   | cdx cdy cdx^2+cdy^2 |

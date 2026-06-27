@@ -10,10 +10,10 @@
 namespace leadline
 {
 
-// Взвешенный локальный квадратичный фит z ≈ a + b·sx + c·sy + d·sx² + e·sx·sy + f·sy² в
-// масштабированных локальных координатах s = (p − q)/h. weights выровнены с nodes. Возвращает
-// 6 коэффициентов [a,b,c,d,e,f] или nullopt при <6 узлах / плохой обусловленности (caller -> P1).
-// Общий движок: MLS-интерполяция берёт a (значение в q); знаковая кривизна — d,e,f.
+// Weighted local quadratic fit z ≈ a + b·sx + c·sy + d·sx² + e·sx·sy + f·sy² in
+// scaled local coordinates s = (p − q)/h. weights aligned with nodes. Returns
+// 6 coefficients [a,b,c,d,e,f] or nullopt on <6 nodes / poor conditioning (caller -> P1).
+// Common engine: MLS interpolation takes a (value at q); signed curvature — d,e,f.
 [[nodiscard]] std::optional<std::array<double, 6>> fitLocalQuad(const TinField &tin, const std::vector<int> &nodes,
                                                                 const std::vector<double> &weights, Point q, double h);
 

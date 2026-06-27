@@ -36,22 +36,22 @@ using leadline::TruthField;
 namespace
 {
 
-// Аналитический чарт через ТОТ ЖЕ конвейер, что и команда stage1 (коэффициенты те же; сетка
-// поменьше ради скорости теста). Источник-уровни {10,15,20}, есть стена.
+// Analytic chart through the SAME pipeline as stage1 command (same coefficients; smaller grid for speed).
+// Source levels {10,15,20}, wall present.
 SparseChart analyticChart()
 {
   const SeabedParams params;
   const GridSpec spec{101, 101, 0.0, 0.0, 10.0, 10.0};
   const TruthField truth = leadline::sampleSeabed(params, spec);
   const Quantizer quant(1000.0, 0.0, 0.0);
-  ChartBuildOptions opts; // levels {10,15,20}, depare 10..20
+  ChartBuildOptions opts; // levels {10,15,20}, DEPARE 10..20
   opts.soundingStep = 8;
   SparseChart chart = buildSparseChart(truth, quant, opts);
   chart.walls.push_back(buildWall(params, quant));
   return chart;
 }
 
-// Полный путь Стадии 3 до плотных изобат строго МЕЖДУ источник-уровнями.
+// Full Stage 3 path to dense isobaths strictly BETWEEN source levels.
 struct Densified
 {
   TinField tin;
@@ -79,7 +79,7 @@ int bracketViolations(const TinField &tin, const std::vector<IsoLevel> &isos)
       const std::array<double, 3> z = faceDepths(tin, s.face);
       const double lo = std::min({z[0], z[1], z[2]});
       const double hi = std::max({z[0], z[1], z[2]});
-      if (lv.level < lo || lv.level > hi) // грань-источник не охватывает уровень
+      if (lv.level < lo || lv.level > hi) // source face doesn't span level
       {
         ++bad;
       }
@@ -125,16 +125,16 @@ bool sameIso(const std::vector<IsoLevel> &a, const std::vector<IsoLevel> &b)
 
 } // namespace
 
-// Bracket (консистентность среза): каждый densify-сегмент уровня L лежит на грани, чей диапазон
-// угловых глубин содержит L. Плюс изобаты действительно эмитятся (не молчаливо пусто).
+// Bracket (slice consistency): each densify-segment at level L lies on a face whose range
+// of corner depths contains L. Plus isobaths are actually emitted (not silently empty).
 LL_TEST(stage3_bracket_no_violations)
 {
   const Densified d = densify(analyticChart());
   CHECK(bracketViolations(d.tin, d.isos) == 0);
-  CHECK(totalSegs(d.isos) > 0); // на промежуточных уровнях изобаты есть
+  CHECK(totalSegs(d.isos) > 0); // isobaths exist at intermediate levels
 }
 
-// Детерминизм: тот же чарт -> байт-идентичные изобаты.
+// Determinism: same chart -> byte-identical isobaths.
 LL_TEST(stage3_densify_is_deterministic)
 {
   const SparseChart chart = analyticChart();
@@ -143,7 +143,7 @@ LL_TEST(stage3_densify_is_deterministic)
   CHECK(sameIso(a.isos, b.isos));
 }
 
-// Consistency: оригиналы воспроизведены точно (вершины TIN == входные узлы, по порядку).
+// Consistency: originals reproduced exactly (TIN vertices == input nodes, in order).
 LL_TEST(stage3_originals_exact)
 {
   const SparseChart chart = analyticChart();
@@ -152,6 +152,6 @@ LL_TEST(stage3_originals_exact)
   REQUIRE(ct.mesh.vertices.size() == in.nodes.size());
   for (std::size_t i = 0; i < in.nodes.size(); ++i)
   {
-    CHECK(ct.mesh.vertices[i] == in.nodes[i]);
+    CHECK(ct.mesh.vertices[i] == in.nodes[i]); // exact reproduction
   }
 }

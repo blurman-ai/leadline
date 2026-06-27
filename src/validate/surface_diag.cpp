@@ -17,11 +17,11 @@ namespace leadline
 namespace
 {
 
-constexpr double kDeg = 57.29577951308232; // 180/pi
+constexpr double kDeg = 57.29577951308232; // 180/π
 
 double vlen(double x, double y) { return std::sqrt(x * x + y * y); }
 
-// Угол при вершине p между рёбрами на q и r (градусы).
+// Angle at vertex p between edges to q and r (degrees).
 double angleAt(const Point &p, const Point &q, const Point &r)
 {
   const double e1x = static_cast<double>(q.x - p.x);
@@ -39,8 +39,8 @@ double minAngleDeg(const Point &a, const Point &b, const Point &c)
 
 Point edgeMid(const Point &a, const Point &b) { return Point{(a.x + b.x) / 2, (a.y + b.y) / 2}; }
 
-// Скачок geomorph-поверхности gj на ребре: constrained/wall -> ожидаемый (ok), wall -> ещё и
-// «высота стенки» (worstWallJump); свободное ребро -> морщина (bad).
+// Jump in geomorph surface gj across edge: constrained/wall -> expected (ok), wall -> also
+// "wall height" (worstWallJump); free edge -> wrinkle (bad).
 void classifyGeomorphFold(const HalfEdge &e, double gj, double foldEps, SurfaceDiag &d)
 {
   if (gj <= foldEps)
@@ -63,8 +63,8 @@ void classifyGeomorphFold(const HalfEdge &e, double gj, double foldEps, SurfaceD
   }
 }
 
-// Скачок поверхности между двумя гранями внутреннего ребра h в середине ребра: классифицировать
-// (geomorph: свободное ребро → bad/морщина, constrained/wall → ok; наив C0 → контроль).
+// Surface jump between two faces of interior edge h at edge midpoint: classify
+// (geomorph: free edge → bad/wrinkle, constrained/wall → ok; naive C0 → check).
 void classifyEdge(const Stage4Mesh &mesh, const WallField &wf, int h, double foldEps, SurfaceDiag &d)
 {
   const std::vector<Point> &v = mesh.tin.ct.mesh.vertices;
@@ -81,7 +81,7 @@ void classifyEdge(const Stage4Mesh &mesh, const WallField &wf, int h, double fol
   classifyGeomorphFold(e, gj, foldEps, d);
 }
 
-// --- C1-линейка: двугранный угол между поверхностями двух граней на ребре ---
+// --- C1-gauge: dihedral angle between surfaces of two faces on edge ---
 
 struct Grad
 {
@@ -108,7 +108,7 @@ int thirdVertex(const Triangle &t, int o, int dst)
   return t.c;
 }
 
-// Угол между нормалями (-gx,-gy,1) двух мировых градиентов (градусы).
+// Angle between normals (-gx,-gy,1) of two world gradients (degrees).
 double dihedralDeg(const Grad &a, const Grad &b)
 {
   const double dot = a.gx * b.gx + a.gy * b.gy + 1.0;
@@ -117,7 +117,7 @@ double dihedralDeg(const Grad &a, const Grad &b)
   return std::acos(std::max(-1.0, std::min(1.0, dot / (na * nb)))) * kDeg;
 }
 
-// Наив P1: постоянный градиент грани (мировой = grid×scale, как в emitFaceSlope).
+// Naive P1: constant face gradient (world = grid×scale, as in emitFaceSlope).
 Grad faceGradWorld(const Stage4Mesh &mesh, int face)
 {
   const FaceSlope fs = faceSlope(mesh.tin, face);
@@ -125,7 +125,7 @@ Grad faceGradWorld(const Stage4Mesh &mesh, int face)
   return Grad{fs.dzdx * s, fs.dzdy * s};
 }
 
-// Мировой градиент плоскости через 3 (позиция, z); nullopt если probe коллинеарен (сливер).
+// World plane gradient through 3 (position, z); nullopt if probe collinear (sliver).
 std::optional<Grad> planeGrad(const std::array<Point, 3> &p, const std::array<double, 3> &z, double scale)
 {
   const double x1 = static_cast<double>(p[1].x - p[0].x);
@@ -158,14 +158,14 @@ double faceMinAngleDeg(const Stage4Mesh &mesh, int face)
                      v[static_cast<std::size_t>(t.c)]);
 }
 
-// Probe-треугольник у середины ребра, вдвинутый внутрь грани к третьей вершине c (для side-градиента).
+// Probe triangle at edge midpoint, pushed into face toward third vertex c (for side-gradient).
 std::array<Point, 3> probePoints(const Point &a, const Point &b, const Point &m, const Point &c)
 {
   return {lerpI(a, c, 0.25), lerpI(b, c, 0.25), lerpI(m, c, 0.5)};
 }
 
-// Двугранный угол {geomorph, наив} на ребре h: односторонние градиенты у середины (probe-треугольник
-// вдвинут внутрь грани к её третьей вершине). nullopt на игле/вырождении.
+// Dihedral angle {geomorph, naive} on edge h: one-sided gradients at midpoint (probe triangle
+// pushed into face toward third vertex). nullopt on needle/degeneracy.
 std::optional<std::pair<double, double>> edgeDihedral(const Stage4Mesh &mesh, const WallField &wf, int h, double scale,
                                                       double minAngle)
 {
@@ -176,7 +176,7 @@ std::optional<std::pair<double, double>> edgeDihedral(const Stage4Mesh &mesh, co
   const int f2 = dc.halfEdges[static_cast<std::size_t>(e.twin)].face;
   if (faceMinAngleDeg(mesh, e.face) < minAngle || faceMinAngleDeg(mesh, f2) < minAngle)
   {
-    return std::nullopt; // конечная разность на игле недостоверна — не мерим
+    return std::nullopt; // finite difference on needle unreliable — don't measure
   }
   const int dst = halfEdgeDest(dc, h);
   const Point a = v[static_cast<std::size_t>(e.origin)];
@@ -193,7 +193,7 @@ std::optional<std::pair<double, double>> edgeDihedral(const Stage4Mesh &mesh, co
   return std::make_pair(dihedralDeg(*g1, *g2), dihedralDeg(faceGradWorld(mesh, e.face), faceGradWorld(mesh, f2)));
 }
 
-// Средний/худший двугранный угол geomorph и средний наив-baseline по СВОБОДНЫМ внутренним рёбрам.
+// Mean/worst dihedral angle geomorph and mean naive-baseline over FREE interior edges.
 void accumulateFreeDihedrals(const Stage4Mesh &mesh, const WallField &wf, double minAngle, SurfaceDiag &d)
 {
   const std::vector<HalfEdge> &he = mesh.dcel.halfEdges;
@@ -206,7 +206,7 @@ void accumulateFreeDihedrals(const Stage4Mesh &mesh, const WallField &wf, double
     const HalfEdge &e = he[static_cast<std::size_t>(h)];
     if (e.twin < 0 || e.origin > halfEdgeDest(mesh.dcel, h) || e.constrained || e.wall)
     {
-      continue; // свободное внутреннее ребро, один раз
+      continue; // free interior edge, count once
     }
     const std::optional<std::pair<double, double>> dih = edgeDihedral(mesh, wf, h, scale, minAngle);
     if (dih)
@@ -258,12 +258,12 @@ SurfaceDiag surfaceDiagnostics(const Stage4Mesh &mesh, const WallField &wf, doub
     const HalfEdge &e = he[static_cast<std::size_t>(h)];
     if (e.twin < 0 || e.origin > halfEdgeDest(mesh.dcel, h))
     {
-      continue; // внутреннее ребро, один раз (по меньшему origin)
+      continue; // interior edge, count once (by lesser origin)
     }
     ++d.interiorEdges;
-    // На sliver-грани конечная разность C0 в (целочисленной) середине ребра съезжает с ребра и ловит
-    // экстраполяцию CT, а не разрыв (как и в edgeDihedral «на игле недостоверна»). CT C0 по построению —
-    // мерим складку только на НЕвырожденных гранях, иначе это артефакт линейки, не морщина (JOURNEY 35).
+    // On sliver face, C0 finite difference at (integer) edge midpoint slides off edge and catches
+    // CT extrapolation, not discontinuity (as in edgeDihedral "needle unreliable"). CT C0 by design —
+    // measure crease only on non-degenerate faces, else it's ruler artifact, not wrinkle (JOURNEY 35).
     const int f2 = he[static_cast<std::size_t>(e.twin)].face;
     if (faceMinAngleDeg(mesh, e.face) >= minAngle && faceMinAngleDeg(mesh, f2) >= minAngle)
     {

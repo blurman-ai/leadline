@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# ParaView-вьювер «смотреть сразу»: собрать -> экспортировать .vtk-набор -> открыть ParaView.
-# Динамическое сечение/орбита/Warp — встроенные фильтры ParaView (см. docs/VIEWER_PARAVIEW.md).
+# ParaView viewer "view immediately": build -> export .vtk set -> open ParaView.
+# Dynamic section/orbit/Warp — built-in ParaView filters (see docs/VIEWER_PARAVIEW.md).
 #
-# Использование: scripts/view_paraview.sh   (из корня репо).
+# Usage: scripts/view_paraview.sh   (from repo root).
 set -uo pipefail
 
 cd "$(dirname "$0")/.."
@@ -17,14 +17,14 @@ cmake --build "$BUILD" || exit 1
 
 mkdir -p "$OUT"
 "$BUILD/leadline" vtk-export "$OUT" || exit 1
-echo "VTK-набор: $OUT  (tin_surface / tin_edges / truth / sparse .vtk)"
+echo "VTK set: $OUT  (tin_surface / tin_edges / truth / sparse .vtk)"
 
 PV="$(command -v paraview || true)"
 if [ -z "$PV" ]; then
-  echo "ParaView не на PATH. Установи (apt install paraview / flatpak) и открой вручную:"
+  echo "ParaView not on PATH. Install (apt install paraview / flatpak) and open manually:"
   echo "  paraview $OUT/tin_surface.vtk"
-  echo "Инструкция по сечению/Warp: docs/VIEWER_PARAVIEW.md"
+  echo "Section/Warp instructions: docs/VIEWER_PARAVIEW.md"
   exit 0
 fi
 "$PV" "$OUT/tin_surface.vtk" "$OUT/tin_edges.vtk" "$OUT/sparse.vtk" "$OUT/truth.vtk" >/dev/null 2>&1 &
-echo "ParaView запущен. Сечение: Filters -> Contour by z_naive (тащи Isosurfaces). См. docs/VIEWER_PARAVIEW.md"
+echo "ParaView started. Section: Filters -> Contour by z_naive (drag Isosurfaces). See docs/VIEWER_PARAVIEW.md"

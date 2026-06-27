@@ -26,7 +26,7 @@ struct Edge
 
 bool sameEdge(const Edge &e, int a, int b) { return (e.u == a && e.v == b) || (e.u == b && e.v == a); }
 
-// CCW-ориентированный треугольник из трёх индексов.
+// CCW-oriented triangle from three indices.
 Triangle makeCcw(const std::vector<Point> &v, int a, int b, int c)
 {
   if (orient2d(v[a], v[b], v[c]) < 0)
@@ -38,19 +38,19 @@ Triangle makeCcw(const std::vector<Point> &v, int a, int b, int c)
 
 bool inCircumcircle(const std::vector<Point> &v, const Triangle &t, int p)
 {
-  return inCircle(v[t.a], v[t.b], v[t.c], v[p]) > 0; // t уже CCW
+  return inCircle(v[t.a], v[t.b], v[t.c], v[p]) > 0; // t is already CCW
 }
 
 std::array<int, 3> verts(const Triangle &t) { return {t.a, t.b, t.c}; }
 
-// k-е ребро треугольника (CCW): сторона, противоположная вершине k = (verts[(k+1)%3], verts[(k+2)%3]).
+// k-th edge of a triangle (CCW): the side opposite vertex k = (verts[(k+1)%3], verts[(k+2)%3]).
 Edge triEdge(const Triangle &t, int k)
 {
   const std::array<int, 3> idx = verts(t);
   return Edge{idx[static_cast<std::size_t>((k + 1) % 3)], idx[static_cast<std::size_t>((k + 2) % 3)]};
 }
 
-// Слот ребра (u,v) в треугольнике t (как неориентированного), либо -1.
+// Slot of edge (u,v) in triangle t (as undirected), or -1.
 int edgeSlot(const Triangle &t, int u, int v)
 {
   for (int k = 0; k < 3; ++k)
@@ -64,7 +64,7 @@ int edgeSlot(const Triangle &t, int u, int v)
   return -1;
 }
 
-// Граничное ребро полости: основание (u,v), идущее в новый треугольник (u,v,ip), и внешний сосед.
+// Boundary edge of a cavity: base (u,v) going into new triangle (u,v,ip), and outer neighbor.
 struct Bound
 {
   int u = 0;
@@ -72,18 +72,18 @@ struct Bound
   int nb = -1;
 };
 
-// Инкрементальный Bowyer–Watson с поддержкой смежности треугольников: это и есть структура,
-// которой не хватало для walk-based point location (Shewchuk, Triangle). nbr_[t][k] — сосед
-// через k-е ребро (противоположное вершине k) или -1 на границе. Локализация точки — jump-and-walk
-// (Mücke–Saias–Zhu 1997), полость растёт BFS по соседям (inCircle только у границы полости).
+// Incremental Bowyer–Watson with triangle adjacency support: this is the data structure
+// missing for walk-based point location (Shewchuk, Triangle). nbr_[t][k] is the neighbor
+// across the k-th edge (opposite vertex k) or -1 on boundary. Point location is jump-and-walk
+// (Mücke–Saias–Zhu 1997); cavity grows via BFS on neighbors (inCircle only at cavity boundary).
 struct Builder
 {
   const std::vector<Point> &v;
   std::vector<Triangle> tris_;
   std::vector<std::array<int, 3>> nbr_;
   std::vector<bool> dead_;
-  std::vector<int> vertTri_; // вершина -> любой инцидентный живой треугольник (старт walk)
-  int lastLive_ = 0; // запасной старт walk, если сэмпл вершин пуст
+  std::vector<int> vertTri_; // vertex -> any incident live triangle (walk start)
+  int lastLive_ = 0;         // backup walk start if vertex sample is empty
 
   explicit Builder(const std::vector<Point> &points) : v(points), vertTri_(points.size(), -1) {}
 
@@ -106,7 +106,7 @@ struct Builder
     }
   }
 
-  // Переписать у соседа nb ссылку через ребро (u,v) на newT (фиксап смежности после ретриангуляции).
+  // Rewrite neighbor nb's reference across edge (u,v) to newT (fixup adjacency after retriangulation).
   void relink(int nb, int u, int v, int newT)
   {
     if (nb < 0)
@@ -126,8 +126,8 @@ struct Builder
   void insert(int ip);
 };
 
-// Старт walk по jump-and-walk (Mücke–Saias–Zhu 1997): детерминированно (без RNG) сэмплируем
-// ~n^(1/3) уже вставленных вершин фиксированным шагом и берём треугольник ближайшей к p.
+// Jump-and-walk start (Mücke–Saias–Zhu 1997): deterministically (no RNG) sample
+// ~n^(1/3) already-inserted vertices at fixed step and take the triangle of the closest to p.
 int Builder::sampleStart(int ip) const
 {
   const Point p = v[static_cast<std::size_t>(ip)];
@@ -157,8 +157,8 @@ int Builder::sampleStart(int ip) const
   return t < 0 ? lastLive_ : t;
 }
 
-// Lawson-walk: пока точка p лежит «за» каким-то ребром (orient2d<0), шагаем к соседу через него;
-// остановка — когда ни за одно ребро не вышли -> p внутри (либо на ребре/границе). Предикат точный.
+// Lawson-walk: while point p is "behind" some edge (orient2d < 0), step to the neighbor across it;
+// stop when behind no edge → p is inside (or on edge/boundary). Predicate is exact.
 int Builder::walkTo(int start, const Point &p) const
 {
   int t = start;
@@ -184,8 +184,8 @@ int Builder::walkTo(int start, const Point &p) const
 
 int Builder::locate(int ip) const { return walkTo(sampleStart(ip), v[static_cast<std::size_t>(ip)]); }
 
-// Полость Боуэра–Уотсона вокруг ip: BFS от start по соседям, inCircle тестируется только у
-// границы растущей полости (а не по всем треугольникам — в этом и есть переход O(n²)->локально).
+// Bowyer–Watson cavity around ip: BFS from start through neighbors; inCircle tested only at
+// cavity boundary (not over all triangles — this is the O(n²) → local optimization).
 std::vector<int> Builder::cavity(int start, int ip) const
 {
   std::vector<int> bad = {start};
@@ -211,8 +211,8 @@ std::vector<int> Builder::cavity(int start, int ip) const
   return bad;
 }
 
-// Граница полости bad = рёбра, чей сосед вне полости; в порядке (u,v) как в исходном треугольнике
-// (CCW), чтобы (u,v,ip) был CCW «снаружи внутрь».
+// Cavity boundary bad = edges whose neighbor is outside cavity; in (u,v) order as in original triangle
+// (CCW) so that (u,v,ip) is CCW "outside-in".
 std::vector<Bound> Builder::boundary(const std::vector<int> &bad, const std::vector<bool> &inBad) const
 {
   std::vector<Bound> out;
@@ -232,8 +232,8 @@ std::vector<Bound> Builder::boundary(const std::vector<int> &bad, const std::vec
   return out;
 }
 
-// Сшить спицы (ip,w): каждая вершина основания w делится ровно двумя новыми треугольниками.
-// seen[w] помнит первый — связываем его с текущим nt через общее ребро (ip,w).
+// Link spokes (ip,w): each base vertex w is split by exactly two new triangles.
+// seen[w] remembers the first — link it with current nt through shared edge (ip,w).
 void Builder::linkSpoke(int nt, int w, int ip, std::map<int, int> &seen)
 {
   const auto it = seen.find(w);
@@ -249,8 +249,8 @@ void Builder::linkSpoke(int nt, int w, int ip, std::map<int, int> &seen)
       [static_cast<std::size_t>(edgeSlot(tris_[static_cast<std::size_t>(other)], ip, w))] = nt;
 }
 
-// Вставить вершину ip: локализовать, вырезать полость, заполнить веером (u,v,ip) по её границе,
-// восстановить смежность (внешний сосед через основание + спицы (ip,w) между соседними веер-треуг.).
+// Insert vertex ip: localize, excise cavity, fill with fan (u,v,ip) around its boundary,
+// restore adjacency (outer neighbor across base + spokes (ip,w) between adjacent fan triangles).
 void Builder::insert(int ip)
 {
   const std::vector<int> bad = cavity(locate(ip), ip);
@@ -273,7 +273,7 @@ void Builder::insert(int ip)
   }
 }
 
-// Добавить super-triangle, охватывающий все точки; вернуть базовый индекс его вершин.
+// Add super-triangle encompassing all points; return base index of its vertices.
 int addSuperTriangle(std::vector<Point> &v)
 {
   std::int64_t minx = v[0].x;
@@ -297,7 +297,7 @@ int addSuperTriangle(std::vector<Point> &v)
   return s0;
 }
 
-// Упаковка неориентированного ребра в int64 (min<<32|max) — ключ edgeMap для O(1)-смежности.
+// Pack undirected edge into int64 (min<<32|max) — key for edgeMap O(1)-adjacency.
 std::int64_t packEdge(int u, int v)
 {
   const std::int64_t lo = std::min(u, v);
@@ -305,14 +305,14 @@ std::int64_t packEdge(int u, int v)
   return (lo << 32) | hi;
 }
 
-// --- Вставка constrained-рёбер (Anglada; см. DECISIONS 2026-06-20). Концы — существующие
-// вершины, новых точек не вводим. Пересекающиеся ограничения детектируются заранее (crossesLocked).
+// --- Insertion of constrained edges (Anglada; see DECISIONS 2026-06-20). Endpoints are existing
+// vertices; we introduce no new points. Crossing constraints are detected beforehand (crossesLocked).
 
 std::pair<int, int> edgeKey(int u, int v) { return {std::min(u, v), std::max(u, v)}; }
 
-// Неориентированное ребро -> индексы инцидентных треугольников (внутреннее ребро — ровно 2).
-// unordered_map (не std::map): на реальном чарте strip-walk строит эту карту над всей сеткой
-// сотни раз, и red-black-tree давал секунды лишнего времени на вставках/балансировке.
+// Undirected edge → indices of incident triangles (internal edge has exactly 2).
+// unordered_map (not std::map): on real chart, strip-walk builds this map over the entire mesh
+// hundreds of times, and red-black-tree added seconds of overhead on insertions/rebalancing.
 struct EdgeTris
 {
   std::array<int, 2> t = {-1, -1};
@@ -374,13 +374,13 @@ std::array<int, 2> otherTwo(const Triangle &t, int u)
   return (t.b == u) ? std::array<int, 2>{t.a, t.c} : std::array<int, 2>{t.a, t.b};
 }
 
-// Открытые отрезки (a,b) и (c,d) пересекаются строго внутри (без касания концами).
+// Open segments (a,b) and (c,d) cross strictly inside (no endpoint touching).
 bool segProperlyCross(const Point &a, const Point &b, const Point &c, const Point &d)
 {
   return orient2d(a, b, c) * orient2d(a, b, d) < 0 && orient2d(c, d, a) * orient2d(c, d, b) < 0;
 }
 
-// d строго внутри окружности через (a,b,c), нормировано по ориентации тройки.
+// d strictly inside circle through (a,b,c), normalized by orientation of the triple.
 bool strictlyInCircle(const Point &a, const Point &b, const Point &c, const Point &d)
 {
   const int o = orient2d(a, b, c);
@@ -392,7 +392,7 @@ bool strictlyInCircle(const Point &a, const Point &b, const Point &c, const Poin
   return (o > 0) ? (ic > 0) : (ic < 0);
 }
 
-// p строго между коллинеарными a и b (вершина лежит на отрезке-ограничении -> дробление).
+// p strictly between collinear a and b (vertex lies on constraint segment → splitting).
 bool strictlyBetween(const Point &a, const Point &b, const Point &p)
 {
   if (orient2d(a, b, p) != 0)
@@ -406,7 +406,7 @@ bool strictlyBetween(const Point &a, const Point &b, const Point &p)
   return std::min(a.y, b.y) < p.y && p.y < std::max(a.y, b.y);
 }
 
-// Отрезок (vi,vj) строго пересекает какое-либо уже зафиксированное (constrained) ребро?
+// Does segment (vi,vj) properly cross any already-locked (constrained) edge?
 bool crossesLocked(const std::vector<Point> &P, int vi, int vj, const std::set<std::pair<int, int>> &locked)
 {
   for (const auto &e : locked)
@@ -427,8 +427,8 @@ struct Entry
   int split = -1;
 };
 
-// Классифицировать инцидентный vi треугольник t: split-вершина на отрезке, либо вход
-// (tri/left/right). tri<0 && split<0 -> не тот треугольник.
+// Classify triangle t incident to vi: split-vertex on segment, or entry
+// (tri/left/right). tri < 0 && split < 0 → wrong triangle.
 Entry classifyIncident(const Triangle &t, int triIndex, const std::vector<Point> &P, int vi, int vj)
 {
   Entry en;
@@ -453,7 +453,7 @@ Entry classifyIncident(const Triangle &t, int triIndex, const std::vector<Point>
   return en;
 }
 
-// Треугольник при vi, через противоположное ребро которого выходит (vi,vj).
+// Triangle at vi through whose opposite edge (vi,vj) exits.
 Entry findEntry(const std::vector<Triangle> &tris, const std::vector<Point> &P, int vi, int vj)
 {
   for (int ti = 0; ti < static_cast<int>(tris.size()); ++ti)
@@ -480,15 +480,15 @@ struct Strip
   int split = -1;
 };
 
-// Концы вставляемого ограничения (упаковка, чтобы держать число аргументов strip-функций ≤5).
+// Endpoints of the constraint being inserted (packing to keep strip-function arg count ≤ 5).
 struct Seg
 {
   int u = 0;
   int v = 0;
 };
 
-// Продолжить полосу от текущего ребра (last left/right) до seg.v. Текущие pl/pr/cur — это
-// back() цепочек left/right/crossed, поэтому отдельного состояния не нужно.
+// Continue the strip from the current edge (last left/right) to seg.v. Current pl/pr/cur are
+// back() of left/right/crossed chains, so no separate state is needed.
 void walkStrip(const std::vector<Triangle> &tris, const std::vector<Point> &P, const EdgeMap &m, Seg seg, Strip &s)
 {
   while (true)
@@ -512,8 +512,8 @@ void walkStrip(const std::vector<Triangle> &tris, const std::vector<Point> &P, c
   }
 }
 
-// Полоса треугольников, пересечённых (seg), и две цепочки граничных вершин (лево/право).
-// m — актуальный edgeMap сетки (даёт neighborAcross в strip-walk без пересборки на каждый шаг).
+// Strip of triangles crossed by (seg) and two chains of boundary vertices (left/right).
+// m is the current edgeMap of the mesh (provides neighborAcross in strip-walk without rebuild per step).
 Strip collectStrip(const std::vector<Triangle> &tris, const std::vector<Point> &P, const EdgeMap &m, Seg seg)
 {
   Strip s;
@@ -530,8 +530,8 @@ Strip collectStrip(const std::vector<Triangle> &tris, const std::vector<Point> &
   return s;
 }
 
-// Триангуляция псевдополигона poly=[a, ..., b] по критерию Делоне (Anglada): выбрать вершину
-// с пустой описанной окружностью, выпустить треугольник, рекурсивно — две подцепочки.
+// Triangulate pseudopolygon poly=[a, ..., b] by Delaunay criterion (Anglada): choose vertex
+// with empty circumcircle, emit triangle, recurse on two sub-chains.
 void retriangulate(const std::vector<Point> &P, const std::vector<int> &poly, std::vector<Triangle> &out)
 {
   if (poly.size() < 3)
@@ -562,7 +562,7 @@ std::vector<int> chainPoly(int vi, const std::vector<int> &mid, int vj)
   return poly;
 }
 
-// Удалить пересечённую полосу и ре-триангулировать обе псевдополигональные стороны.
+// Remove the crossed strip and re-triangulate both pseudopolygonal sides.
 void rebuildCavity(std::vector<Triangle> &tris, const std::vector<Point> &P, const Strip &s, int u, int v)
 {
   std::vector<bool> removed(tris.size(), false);
@@ -583,12 +583,12 @@ void rebuildCavity(std::vector<Triangle> &tris, const std::vector<Point> &P, con
   tris = kept;
 }
 
-// «(u,v) уже ребро сетки?» по edgeMap — O(1). collectStrip нельзя звать для существующего ребра
-// (findEntry вернёт пусто -> UB), поэтому проверка обязательна перед ним.
+// Is (u,v) already an edge of the mesh? via edgeMap — O(1). collectStrip cannot be called on existing edge
+// (findEntry would return empty → UB), so this check is mandatory before it.
 bool isMeshEdge(const EdgeMap &m, int u, int v) { return m.find(packEdge(u, v)) != m.end(); }
 
-// Актуальный edgeMap сетки + флаг устаревания: после реальной перестройки (dirty) карта
-// пересобирается из tris ЛЕНИВО — между перестройками тысячи уже-рёбер используют O(1)-карту.
+// Current mesh edgeMap + staleness flag: after actual rebuild (dirty), map is
+// re-built from tris LAZILY — between rebuilds, thousands of existing edges use O(1)-map.
 struct LiveEdges
 {
   EdgeMap map;
@@ -604,12 +604,12 @@ void freshen(LiveEdges &le, const std::vector<Triangle> &tris)
   }
 }
 
-// Вставить ограничение c: дробит на коллинеарной вершине; иначе перестраивает полость. produced
-// собирает фактические рёбра (после дробления). le — ленивый edgeMap сетки (см. LiveEdges).
+// Insert constraint c: splits at collinear vertex; otherwise rebuilds cavity. produced
+// collects actual edges (after splitting). le is lazy edgeMap of mesh (see LiveEdges).
 void insertConstraintEdge(std::vector<Triangle> &tris, const std::vector<Point> &P, const ConstraintSegment &c,
                           LiveEdges &le, std::vector<ConstraintSegment> &produced)
 {
-  freshen(le, tris); // strip-walk и проверка «уже ребро?» требуют свежей карты после перестройки
+  freshen(le, tris); // strip-walk and "is-edge?" check require fresh map after rebuild
   if (isMeshEdge(le.map, c.u, c.v))
   {
     produced.push_back(c);
@@ -671,8 +671,8 @@ ConstrainedTriangulation delaunayConstrained(const std::vector<Point> &points,
   for (const ConstraintSegment &c : constraints)
   {
     freshen(le, out.mesh.triangles);
-    // Ограничение, уже являющееся ребром, не может properly-пересечь другое ребро сетки -> скан
-    // locked не нужен (он и был O(constraints^2)). Проверяем пересечение лишь для реально вставляемых.
+    // Constraint already an edge cannot properly cross another mesh edge → locked scan not needed
+    // (it was O(constraints^2)). Check crossing only for actually being inserted.
     if (!isMeshEdge(le.map, c.u, c.v) && crossesLocked(out.mesh.vertices, c.u, c.v, locked))
     {
       throw std::runtime_error("delaunayConstrained: crossing constraints unsupported (v1, single chart)");
@@ -688,14 +688,14 @@ ConstrainedTriangulation delaunayConstrained(const std::vector<Point> &points,
   return out;
 }
 
-// --- 078: инкрементальная локальная вставка ------------------------------------------------
-// Долгоживущая сетка = тот же Builder 076 (смежность + walk + BFS-каверна), но super-triangle и
-// vertTri_ переживают вставки. Новая точка дописывается в общий буфер вершин (Builder.v — ссылка
-// на него, identity вектора стабильна при push_back), затем локально вставляется b.insert(ip).
+// --- 078: incremental local insertion ---------------------------------------------------------
+// Long-lived mesh = same Builder from 076 (adjacency + walk + BFS-cavity), but super-triangle and
+// vertTri_ persist across insertions. New point is appended to shared vertex buffer (Builder.v references
+// it; vector identity is stable across push_back), then locally inserted via b.insert(ip).
 struct IncrementalDelaunay::Impl
 {
-  std::vector<Point> verts_; // seed + super-вершины (Builder.v ссылается сюда)
-  int superBase_ = 0;        // индекс первой super-вершины (== число seed-точек)
+  std::vector<Point> verts_; // seed + super-vertices (Builder.v references this)
+  int superBase_ = 0;        // index of first super-vertex (== number of seed points)
   Builder b_;
 
   explicit Impl(const std::vector<Point> &seed) : verts_(seed), b_(verts_)
@@ -719,8 +719,8 @@ struct IncrementalDelaunay::Impl
     return ip;
   }
 
-  // Снимок как у delaunay(): живые треугольники без super-вершин, исходные вершины (включая
-  // инкрементально добавленные, но БЕЗ super-троицы).
+  // Snapshot like delaunay(): live triangles without super-vertices, original vertices (including
+  // incrementally added, but WITHOUT the super-triple).
   Triangulation snapshot() const
   {
     Triangulation tri;
@@ -740,7 +740,7 @@ struct IncrementalDelaunay::Impl
     return tri;
   }
 
-  // super-вершины занимают [superBase_, superBase_+3); реальные вершины после них сдвинуты на -3.
+  // super-vertices occupy [superBase_, superBase_+3); real vertices after them are shifted by -3.
   Triangle remapTri(const Triangle &t) const { return Triangle{remap(t.a), remap(t.b), remap(t.c)}; }
 
   int remap(int idx) const { return idx < superBase_ ? idx : idx - 3; }

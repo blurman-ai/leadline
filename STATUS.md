@@ -1,93 +1,93 @@
 # STATUS
 
-Снимок «где мы сейчас». Регенерируется; источник истины по сделанному — `git` + `TIMELOG.md`,
-по scope — [docs/ROADMAP.md](docs/ROADMAP.md). Обновляется через `/status-review`.
+A snapshot of where we are. Auto-regenerated; source of truth for what is done — `git` + `TIMELOG.md`,
+for scope — [docs/ROADMAP.md](docs/ROADMAP.md). Updated via `/status-review`.
 
-_Обновлено: 2026-06-24._
+_Updated: 2026-06-24._
 
-## Фаза
+## Phase
 
-**Стадия 4 (геоморфология/advisory surface) — В РАБОТЕ; headline переформулирован.**
-Стадии 1–3 закрыты (гейты приняты). Старый headline «геоморф должен побить P1 по RMSE» признан
-неверным для текущих данных: P1 на Делоне-TIN оказался сильной базой, а MLS/steered-mean/часть C1
-операторов часто размывали поверхность. Это не провал, а граница продукта: leadline строит
-**chart-preserving advisory-реконструкцию** с явной confidence/морфологией, а не обещает
-authoritative-depth или гарантированное RMSE-улучшение.
+**Stage 4 (geomorphology/advisory surface) — IN PROGRESS; headline reformulated.**
+Stages 1–3 closed (gates accepted). Old headline "geomorph must beat P1 on RMSE" deemed incorrect for
+current data: P1 on Delaunay TIN proved a strong baseline, and MLS/steered-mean/some C1 operators often
+degraded the surface. Not a failure but a product boundary: leadline builds a **chart-preserving
+advisory-reconstruction** with explicit confidence/morphology, not promising authoritative-depth or
+guaranteed RMSE improvement.
 
-**Product path (канон v1):** constrained TIN → P1 baseline → C1/display surface (сейчас
-Clough-Tocher с натяжением градиентов) → confidence → probe/viewer gate → честная per-region
-валидация. Ценность: исходные chart constraints сохранены, поверхность пригодна для симуляции/
-appraisal и показывает, где ей нельзя доверять.
+**Product path (v1 canon):** constrained TIN → P1 baseline → C1/display surface (currently
+Clough-Tocher with gradient tension) → confidence → probe/viewer gate → honest per-region validation.
+Value: original chart constraints preserved, surface suitable for simulation/appraisal and shows where
+it cannot be trusted.
 
-**Experiment path:** MLS/TangentBlend/DDT/sliver-refine/skeleton/Hormann/placement operators — это
-лабораторные гипотезы со своими kill-criteria и gate-картинками. Они могут стать product path только
-после отдельного теста, визуального гейта и записи решения.
+**Experiment path:** MLS/TangentBlend/DDT/sliver-refine/skeleton/Hormann/placement operators are
+lab hypotheses with their own kill-criteria and gate images. They can become product path only after
+separate testing, visual gate, and decision recording.
 
-## База (Стадия 3) — закрыта
+## Base (Stage 3) — closed
 
-Densify изобат между source-контурами наивной (P1-линейной) интерполяцией; нарочно видны
-террасы/изломы (мотивация Стадии 4). **Гейт Стадии 3:** до/после/правда + зум, наив угловат
-против гладкой правды, у стены нет «бычьего глаза».
+Densify isobaths between source-contours with naive (P1-linear) interpolation; terraces/kinks
+intentionally visible (Stage 4 motivation). **Stage 3 gate:** before/after/truth + zoom, naive angular
+vs smooth truth, no "bullseye" artifact at wall.
 
 ```
-Фундамент (стадия 0) — ГОТОВ:
+Foundation (Stage 0) — READY:
 [x] 001 doc skeletons   [x] 002 cmake+harness   [x] 003 integer grid+geom
 [x] 004 exact predicates (+exactness tests)     [x] 014 linters + checkers + CI
 
-Стадия 1 — ЗАКРЫТА (M1 аналитика ✓ + M2 реальные данные ✓):
+Stage 1 — CLOSED (M1 analytic ✓ + M2 real data ✓):
 [x] 005 analytic seabed   [x] 006 coarse contours   [x] 007 sparse soundings
 [x] 008 DEPARE 10–20 + wall   [x] 009 render hillshade+overlay
 [x] 010 stage-1 gate + invariant  ← M1 ✓
 [x] 011 EMODnet DTM ingest   [x] 012 NOAA ENC (S-57)   [x] 013 stage-1 gate real ← M2 ✓
 
-Стадия 2 — ЗАКРЫТА (гейт отсмотрен автором ✓):
-[x] 015 constrained-рёбра (Anglada)  [x] 016 адаптер чарт→вход CDT  [x] 017 DCEL + wall-барьер
-[x] 018 команда `cdt` + .tin v2 + гейт  [x] 019 инварианты в CI  → gates/stage2_cdt_analytic.png ✓
+Stage 2 — CLOSED (gate reviewed by author ✓):
+[x] 015 constrained-edges (Anglada)  [x] 016 chart→CDT adapter  [x] 017 DCEL + wall-barrier
+[x] 018 `cdt` command + .tin v2 + gate  [x] 019 invariants in CI  → gates/stage2_cdt_analytic.png ✓
 
-Стадия 3 — ЗАКРЫТА (гейт отсмотрен автором ✓):
-[x] 020 P1-поверхность над CDT (`tin_field`) + честная глубина узлов стены (убит 0-шип)
-[x] 021 face-marching изобаты (`contour_tin`): tie-правило, детерминизм, bracket-консистентность
-[x] 022 команда `densify` + .iso + гейт-триптих  → gates/stage3_naive_isobaths.png ✓
+Stage 3 — CLOSED (gate reviewed by author ✓):
+[x] 020 P1-surface over CDT (`tin_field`) + honest wall-node depth (killed 0-spike)
+[x] 021 face-marching isobaths (`contour_tin`): tie-rule, determinism, bracket-consistency
+[x] 022 `densify` command + .iso + gate-triptych  → gates/stage3_naive_isobaths.png ✓
 
-Стадия 4 — В РАБОТЕ (advisory surface + morphology; методы в docs/GEOMORPHOLOGY_METHODS.md):
+Stage 4 — IN PROGRESS (advisory surface + morphology; methods in docs/GEOMORPHOLOGY_METHODS.md):
 [x] slope/aspect · confidence · C1 display surface · wall z-double · probe/export infrastructure
-[~] curvature/flow/thalweg/carve/DDT/sliver/skeleton — реализованы частично как эксперименты/гейты
+[~] curvature/flow/thalweg/carve/DDT/sliver/skeleton — partially implemented as experiments/gates
 [ ] product closure: 094 wall-aware source contours · 085 visual probe gate · 083 skeleton+anchor thalweg
-[ ] validation/story: честная per-region RMSE + confidence/advisory framing, без ложного «geomorph beats P1»
+[ ] validation/story: honest per-region RMSE + confidence/advisory framing, no false "geomorph beats P1"
 ```
 
-## Что уже есть
+## What already exists
 
-- **Гейты:** Stage 1–3 закрыты; Stage 4 имеет честный негативный гейт
-  `gates/stage4_honest_geomorph_vs_naive.png` и набор экспериментальных гейтов
-  (`headline_*`, `confidence_analytic.png`, `084_ddt_*`, `skeleton_083a.png`, wall/profile и др.).
-- **Product-пайплайн:** `predicates`/`quantizer`/`grid` + sparse chart ingest → CDT/DCEL/wall barrier →
+- **Gates:** Stages 1–3 closed; Stage 4 has honest negative gate
+  `gates/stage4_honest_geomorph_vs_naive.png` and set of experimental gates
+  (`headline_*`, `confidence_analytic.png`, `084_ddt_*`, `skeleton_083a.png`, wall/profile, etc.).
+- **Product pipeline:** `predicates`/`quantizer`/`grid` + sparse chart ingest → CDT/DCEL/wall barrier →
   `tin_field` P1 baseline → `CloughTocher` display/advisory surface → confidence → VTK/viewer/probe export.
-- **Experiment-пайплайн:** `MLS/TangentBlend`, DDT, sliver/off-center refinement, thalweg/skeleton/carve,
-  local feature detectors, Hormann/placement backlog. Эти модули не являются product default без отдельного
-  решения и gate.
-- **Тесты:** прямой `leadline_tests` сейчас даёт 231/0; `scripts/check.sh` остаётся каноническим тяжёлым
-  гейтом (lint + pre-push build/ctest).
-- **Качество/CI:** `.clang-format`, `.clang-tidy`, `scripts/check.sh`, `.github/workflows/ci.yml`.
-- **Лицензия:** `LICENSE` — MIT.
-- Фикстуры реальных данных: `tests/fixtures/real/{trench_80.grid, enc_us5ny1cm_sub.chart, SOURCE.md}`.
-- Бэклог: Stage 4 сейчас ведётся через WIP 083/085/094 и новый блок 087–091. GitHub:
+- **Experiment pipeline:** `MLS/TangentBlend`, DDT, sliver/off-center refinement, thalweg/skeleton/carve,
+  local feature detectors, Hormann/placement backlog. These modules are not product default without
+  separate decision and gate.
+- **Tests:** direct `leadline_tests` currently gives 231/0; `scripts/check.sh` remains canonical heavy
+  gate (lint + pre-push build/ctest).
+- **Quality/CI:** `.clang-format`, `.clang-tidy`, `scripts/check.sh`, `.github/workflows/ci.yml`.
+- **License:** `LICENSE` — MIT.
+- Real data fixtures: `tests/fixtures/real/{trench_80.grid, enc_us5ny1cm_sub.chart, SOURCE.md}`.
+- Backlog: Stage 4 currently conducted via WIP 083/085/094 and new block 087–091. GitHub:
   `blurman-ai/leadline` (private).
 
-## Блокеры / ожидания
+## Blockers / expectations
 
-- **094 wall-aware contour extraction**: изобаты у стенки сейчас отстоят наружу из-за marching-squares
-  по дискретному truth без знания break-line. Это product-блокер для корректной стены.
-- **085 probe viewer gate**: кодовая инфраструктура есть, но интерактивный визуальный гейт должен быть
-  принят глазами автора.
-- **083 skeleton+soundings thalweg**: текущий первичный путь для канала; блокирует честное закрытие
-  асимметричных русел/плоских карманов.
-- `scripts/check.sh` считается каноном проверки; ручной `ctest --test-dir build` на CMake 3.18 может
-  показывать 0 тестов, запускать надо из каталога сборки или через hook.
+- **094 wall-aware contour extraction**: isobaths near wall currently offset outward due to
+  marching-squares over discrete truth without break-line knowledge. Product blocker for correct wall.
+- **085 probe viewer gate**: code infrastructure exists, but interactive visual gate must be
+  accepted by author's eyes.
+- **083 skeleton+soundings thalweg**: current primary path for channels; blocks honest closure of
+  asymmetric channels/flat pockets.
+- `scripts/check.sh` is considered canonical check; manual `ctest --test-dir build` on CMake 3.18 may
+  show 0 tests, must run from build directory or via hook.
 
-## Следующий шаг
+## Next step
 
-1. Закрыть 094: wall-aware контуры у break-line, чтобы source geometry не порождала shelf/sliver у стены.
-2. Довести 085 до визуального `/view`-гейта и сделать probe обязательным каналом для новых feature tasks.
-3. Продолжить 083 как первичный channel/thalweg path. 087 можно брать независимо; 088 требует сначала
-   визуального аудита per-face vs vertex-gradient; 089–091 зависят от этого блока.
+1. Close 094: wall-aware contours at break-line so source geometry does not spawn shelf/sliver at wall.
+2. Advance 085 to visual `/view`-gate and make probe mandatory channel for new feature tasks.
+3. Continue 083 as primary channel/thalweg path. 087 can be taken independently; 088 requires visual
+   audit of per-face vs vertex-gradient first; 089–091 depend on this block.

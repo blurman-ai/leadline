@@ -1,6 +1,6 @@
-// #6: вертикальный разрез дна (cross-section) — глубина TIN вдоль мировой линии (x1,y1)->(x2,y2).
-// Картинку рисует tools/render_section.py. Вся геометрия — в C++ (sampleDepth по TIN); питон только
-// читает CSV и рисует. Канал даёт V-провал, хребет — горб; так автор глазами проверяет классификацию.
+// #6: vertical seabed section (cross-section) — TIN depth along world line (x1,y1)->(x2,y2).
+// Renders with tools/render_section.py. All geometry — C++ (sampleDepth over TIN); Python only
+// reads CSV and draws. Channel gives V-notch, ridge gives bump; author visually verifies classification.
 //
 // Usage: section_profile <chart> <x1> <y1> <x2> <y2> <out.csv> [n=200]
 #include <cmath>

@@ -13,8 +13,8 @@ using namespace leadline;
 namespace
 {
 
-// Коридор: нижняя изобата y=0 (b0,b1,b2), верхняя y=1000 (t0,t1,t2). Хорды соединяют низ↔верх —
-// медиальная ось обязана идти ровно по y=500 (середина).
+// Corridor: lower isobath y=0 (b0,b1,b2), upper y=1000 (t0,t1,t2). Chords connect bottom↔top —
+// medial axis must run exactly at y=500 (midpoint).
 TinField makeCorridor()
 {
   const std::vector<Point> pts = {{0, 0}, {1000, 0}, {2000, 0}, {0, 1000}, {1000, 1000}, {2000, 1000}};
@@ -25,7 +25,7 @@ TinField makeCorridor()
 
 } // namespace
 
-// Ось внутри коридора и ровно по центру: для прямого коридора это эквивалентно y==500 (exact).
+// Axis inside corridor and exactly centered: for a straight corridor this is equivalent to y==500 (exact).
 LL_TEST(skeleton_corridor_centerline)
 {
   const TinField tin = makeCorridor();
@@ -39,21 +39,21 @@ LL_TEST(skeleton_corridor_centerline)
   }
 }
 
-// Прунинг по связным компонентам: оба отрезка коридора имеют общий конец (1000,500) -> ОДНА компонента
-// суммарной длины 1000 grid-units. Режется/остаётся ЦЕЛИКОМ (атомарность ветви), порог не рвёт её пополам.
+// Pruning by connected components: both corridor segments share endpoint (1000,500) -> ONE component
+// of total length 1000 grid-units. Cut/kept WHOLE (branch atomicity), threshold doesn't split it in half.
 LL_TEST(skeleton_prune_components)
 {
   const TinField tin = makeCorridor();
   const Dcel dcel = buildDcel(tin.ct);
   const std::vector<AxisSegment> axis = contourSkeleton(tin, dcel);
   REQUIRE(axis.size() == 2);
-  CHECK(pruneSkeletonComponents(axis, 0.0).size() == 2);   // ничего не режем
-  CHECK(pruneSkeletonComponents(axis, 800.0).size() == 2); // компонента (1000) >= порога -> цела
-  CHECK(pruneSkeletonComponents(axis, 5000.0).empty()); // компонента короче порога -> срезана целиком
+  CHECK(pruneSkeletonComponents(axis, 0.0).size() == 2);   // don't cut anything
+  CHECK(pruneSkeletonComponents(axis, 800.0).size() == 2); // component (1000) >= threshold -> intact
+  CHECK(pruneSkeletonComponents(axis, 5000.0).empty());    // component below threshold -> cut whole
 }
 
-// Сшивка + Douglas-Peucker: коллинеарная ось коридора (3 точки на y=500) сшивается в ОДНУ полилинию и
-// прореживается до 2 концов — вершина на промежуточном пересечении хорды убрана («не на каждом пересечении»).
+// Stitching + Douglas-Peucker: collinear corridor axis (3 points at y=500) stitches into ONE polyline and
+// thins to 2 endpoints — vertex at intermediate chord intersection removed ("not at every intersection").
 LL_TEST(skeleton_polyline_simplify)
 {
   const TinField tin = makeCorridor();
@@ -80,7 +80,7 @@ LL_TEST(skeleton_deterministic)
   }
 }
 
-// Чистые соундинги без constraint'ов → нет контур-вершин → нет хорд → пустая ось (соундинги не несут скелет).
+// Pure soundings without constraints → no contour vertices → no chords → empty axis (soundings don't carry skeleton).
 LL_TEST(skeleton_no_contours_empty)
 {
   const std::vector<Point> pts = {{0, 0}, {1000, 0}, {500, 800}, {1500, 600}};

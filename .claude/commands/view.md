@@ -1,39 +1,39 @@
-Собрать, экспортировать данные и открыть интерактивный three.js-вьювер в браузере «сразу».
+Build, export data, and open interactive three.js viewer in browser "right now".
 
-No arguments. Запускать как `/view`.
+No arguments. Run as `/view`.
 
-Это **чистая визуализация** (backlog задача 052): вьювер только читает уже посчитанные
-наив/геоморф поверхности и рисует их. Реконструкционной логики тут нет.
+This is **pure visualization** (backlog task 052): viewer only reads already computed
+naive/geomorph surfaces and renders them. No reconstruction logic here.
 
-## Что делает
+## What it does
 
-Запусти один скрипт — он делает всё:
+Run one script — it does everything:
 
 ```
 scripts/view.sh
 ```
 
-Скрипт: (1) собирает `build/debug` (конфигурит, если нужно), (2) `leadline viewer-export
-tools/viewer` → `viewer_data.js` + `section_golden.txt`, (3) поднимает локальный
-`python3 -m http.server` (ES-модули блокируются с `file://`, поэтому нужен http),
-(4) открывает `http://localhost:8777/viewer.html` через `xdg-open`.
+Script: (1) builds `build/debug` (configures if needed), (2) `leadline viewer-export
+tools/viewer` → `viewer_data.js` + `section_golden.txt`, (3) starts local
+`python3 -m http.server` (ES-modules blocked on `file://`, so http is needed),
+(4) opens `http://localhost:8777/viewer.html` via `xdg-open`.
 
-Запускай `scripts/view.sh` в фоне (`run_in_background`), т.к. http-сервер не завершается.
-Сообщи пользователю URL из вывода. Сервер живёт между прогонами; повторный `/view`
-переэкспортирует данные и переиспользует сервер (обнови вкладку браузера).
+Run `scripts/view.sh` in background (`run_in_background`) since http-server does not terminate.
+Tell user the URL from output. Server persists between runs; repeat `/view`
+re-exports data and reuses server (refresh browser tab).
 
-## Что увидит автор (гейт задачи 052)
+## What author will see (gate for task 052)
 
-- Орбита мышкой (OrbitControls), зум колесом.
-- Радио **наив / геоморф** — меняет z поверхности на лету (та же триангуляция).
-- Ползунок **L** — изобата (face-marching, контракт `src/contour_tin.cpp`) ползёт в реальном времени.
-- Чекбоксы слоёв: truth, рёбра TIN, constrained (свой цвет), стены (свой цвет), контуры, соундинги, сечение.
-- Ползунок вертикального преувеличения.
+- Mouse orbit (OrbitControls), wheel zoom.
+- Radio **naive / geomorph** — changes surface z on the fly (same triangulation).
+- Slider **L** — isobath (face-marching, contract `src/contour_tin.cpp`) slides in real time.
+- Layer checkboxes: truth, TIN edges, constrained (own color), walls (own color), contours, soundings, section.
+- Vertical exaggeration slider.
 
-## Остановить сервер
+## Stop server
 
 ```
 kill $(cat /tmp/leadline_viewer.pid)
 ```
 
-Для ParaView-варианта (ползунок сечения из коробки, без браузера) — `/view-paraview`.
+For ParaView variant (slicing slider out of box, no browser) — `/view-paraview`.

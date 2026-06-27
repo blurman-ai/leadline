@@ -1,85 +1,84 @@
-# 088 — Устойчивое градиентное поле (vertex-based), замена наивного per-face как источника морфологии
+# 088 — Robust gradient field (vertex-based), replace naive per-face as morphology source
 
-- Стадия: 4
-- Модуль: GEOMORPH
-- Сложность: hard
-- Зависит от: 024 (faceSlope есть), 030 (structure tensor / anisotropy)
-- Блокирует: 089, 090, 091
+- Stage: 4
+- Module: GEOMORPH
+- Complexity: hard
+- Depends on: 024 (faceSlope exists), 030 (structure tensor / anisotropy)
+- Blocks: 089, 090, 091
 
-## Цель
+## Goal
 
-Заменить наивный per-face P1-градиент как **источник направления склона** для всей морфологии
-(aspect, flow, curvature, anisotropy и штраф-при-вставке 090). `faceSlope` — это градиент плоскости
-ОДНОГО треугольника: кусочно-постоянный, разрывный на рёбрах. На разреженных/изогнутых контурах,
-в плоских карманах, у стен и на границе домена он даёт **неверное направление** — и от него
-наследуют ошибку aspect, flow, curvature, anisotropy и вставка. Это **корневая причина** под всеми
-тремя точками скепсиса автора. Подтверждено литературой: per-face PCE — наименее точный из методов.
+Replace naive per-face P1 gradient as **slope direction source** for all morphology
+(aspect, flow, curvature, anisotropy, placement penalty 090). `faceSlope` — gradient of single
+triangle plane: piecewise-constant, discontinuous at edges. On sparse/curved contours,
+in flat pockets, at walls, and at domain boundary it gives **wrong direction** — and aspect, flow, curvature,
+anisotropy, placement inherit that error. This is **root cause** under all three skeptic points. Confirmed by
+literature: per-face PCE — least accurate method.
 
-**Это пересмотр, а не обёртка** (055: «per-vertex вместо per-face — ключ»).
+**This is a revision, not wrapper** (055: "per-vertex instead of per-face — key").
 
-**Стык с 092:** этот модуль даёт градиент *в точке* (локально, по окрестности); макро-структуру
-«куда течёт между разреженными контурами» даёт **092** (correspondence + slope-lines). 092 трассирует
-slope-line ЧЕРЕЗ это поле, а там, где контуры редки и поле локально вырождено (плоская полоса),
-направление берёт из соответствия контуров. Это два уровня одного — не дублировать.
+**Junction with 092:** this module gives gradient *at point* (locally, by neighborhood); macro-structure
+"where does flow go between sparse contours" is **092** (correspondence + slope-lines). 092 traces
+slope-line THROUGH this field, and where contours sparse and field locally degenerate (flat band),
+direction comes from contour correspondence. Two levels of one — no duplication.
 
-## Сначала проверить (аудит claim-vs-reality был прерван)
+## Verify first (audit claim-vs-reality interrupted)
 
-Прежде чем менять: инструментировать и **сравнить per-face vs vertex-based направление** на
-реальном/генерализованном входе, увидеть скачки и ошибку направления своими глазами
-([[instrument-to-see-mismatch]]). Не делать вывод «надо менять», пока разница не видна на данных.
+Before changing: instrument and **compare per-face vs vertex-based direction** on
+real/generalized input, see jumps and direction error with your own eyes
+([[instrument-to-see-mismatch]]). Don't conclude "must change" until difference visible on data.
 
-## Что сделать
+## What to do
 
-- Новый `src/geomorph/gradient_field.{h,cpp}` (одна ответственность): per-vertex градиент по
-  **окрестности**, не по одному треугольнику. Минимум один vertex-based метод из Mancinelli 2019:
-  - **AGS** (area-weighted average gradient of star): `g(v)=(Σ_{f∈star}A_f·g_f)/(ΣA_f)`. Сумма
-    `Σ A_f g_f` уже считается в `anisotropy.cpp` (structure tensor) → **переиспользовать**, не дублировать.
-  - **или LR / LS-quadric** (принцип Evans 1980 / Zevenbergen-Thorne 1987, адаптированный на TIN):
-    МНК-подгонка локальной квадрики по k-ring, градиент = линейные коэффициенты в вершине. Лучше
-    ловит кривизну, непрерывен.
-- **Явно обработать места, где наивный градиент врёт:** плоские грани/карманы (aspect неустойчив
-  при slope≈0 → возвращать «направление не определено» + низкую coherence, НЕ мусорный угол); грани
-  у стены (барьер k-ring, флаг `blockWalls` как в 086); граничные грани (односторонняя окрестность).
-- **FLOAT / advisory:** градиент по z-double, целые предикаты НЕ трогает (C3); знаменатель 2A —
-  точный `orient2d` (как в `faceSlope`).
-- Переключить потребителей (slope/aspect-вид, curvature, flow, anisotropy) на единое
-  `gradient_field` — где это убирает дублирование/разрывы. Резать на коммиты: (a) поле + сравнит.
-  слой; (b) curvature; (c) flow; (d) anisotropy. **Не рефакторить всё сразу** (правило проекта).
+- New `src/geomorph/gradient_field.{h,cpp}` (single responsibility): per-vertex gradient by
+  **neighborhood**, not single triangle. At least one vertex-based method from Mancinelli 2019:
+  - **AGS** (area-weighted average gradient of star): `g(v)=(Σ_{f∈star}A_f·g_f)/(ΣA_f)`. Sum
+    `Σ A_f g_f` already computed in `anisotropy.cpp` (structure tensor) → **reuse**, don't duplicate.
+  - **or LR / LS-quadric** (principle Evans 1980 / Zevenbergen-Thorne 1987, adapted to TIN):
+    least-squares fit local quadric by k-ring, gradient = linear coefficients at vertex. Better
+    captures curvature, continuous.
+- **Explicitly handle places where naive gradient lies:** flat faces/pockets (aspect unstable
+  when slope≈0 → return "direction undefined" + low coherence, NOT garbage angle); faces
+  at wall (k-ring barrier, flag `blockWalls` like in 086); boundary faces (one-sided neighborhood).
+- **FLOAT / advisory:** gradient over z-double, exact predicates untouched (C3); denominator 2A —
+  exact `orient2d` (like in `faceSlope`).
+- Switch consumers (slope/aspect view, curvature, flow, anisotropy) to unified
+  `gradient_field` — where it removes duplication/discontinuities. Split into commits: (a) field + comparison
+  layer; (b) curvature; (c) flow; (d) anisotropy. **Don't refactor all at once** (project rule).
 
-## Гейт + тест (канон: и картинка, и инвариант; визуальное сравнение — требование автора)
+## Gate + test (canon: both image and invariant; visual comparison — author requirement)
 
-- **Гейт (/view):** слой, рисующий направление склона ДВУМЯ способами сразу — per-face (старое) и
-  vertex-based (новое) — стрелками/цветом, чтобы **глазом** видеть, где наивный per-face даёт
-  неверный/скачущий наклон (плоские карманы, изгибы контуров, у стены). Это «визуально сравнить
-  влияние методов» в действии.
-- **Инвариант-тесты:** (1) на склоне `z=ax+by` (известный градиент) vertex-based воспроизводит
-  точное направление, ошибка < per-face; (2) на гладком куполе направление непрерывно через рёбра
-  (скачок < порога), в отличие от per-face; (3) плоская грань → coherence≈0 / «не определено», не
-  мусорный угол; (4) детерминизм; (5) у стены k-ring не перепрыгивает барьер.
+- **Gate (/view):** layer drawing slope direction TWO ways at once — per-face (old) and
+  vertex-based (new) — with arrows/color, to **see with eyes** where naive per-face gives
+  wrong/jumpy slope (flat pockets, contour bends, at wall). This is "visually compare method impact" in action.
+- **Invariant tests:** (1) on slope `z=ax+by` (known gradient) vertex-based reproduces
+  exact direction, error < per-face; (2) on smooth dome direction continuous across edges
+  (jump < threshold), unlike per-face; (3) flat face → coherence≈0 / "undefined", not garbage angle;
+  (4) determinism; (5) at wall k-ring doesn't jump barrier.
 
-## Публичные источники
+## Public sources
 
-- **ОБЯЗАТЕЛЬНО в GLOSSARY + DECISIONS при реализации — якорная ссылка:** Mancinelli, Livesu & Puppo,
-  **«A comparison of methods for gradient field estimation on simplicial meshes»**, Computers &
-  Graphics 83 (2019) 92-102, DOI 10.1016/j.cag.2019.03.005 (также «Gradient Field Estimation on
-  Triangle Meshes», STAG 2018). Сравнивает per-face PCE против vertex-based (AGS / LSDD — least-
-  squares directional derivatives / LR — local regression); вывод: **vertex-based точнее и
-  эффективнее**, per-face piecewise-constant — наименее точный. Public (academia.edu, dl.acm.org).
-- Evans 1980; Zevenbergen & Thorne 1987 — локальная квадратичная подгонка поверхности для
-  slope/aspect (растровый lineage; **принцип** = подгонять поверхность по окрестности, не
-  дифференцировать один элемент; адаптировать на k-ring TIN).
-- Aspect-неустойчивость при slope≈0 — общеизвестна (Horn vs Zevenbergen-Thorne расходятся на
-  плоском); обоснование «возвращать не-определено на плоском».
-- structure tensor / steered anisotropy уже в проекте (Takeda-Farsiu-Milanfar 2007, DECISIONS 2026-06-20).
+- **MUST be in GLOSSARY + DECISIONS at implementation — anchor reference:** Mancinelli, Livesu & Puppo,
+  **"A comparison of methods for gradient field estimation on simplicial meshes"**, Computers &
+  Graphics 83 (2019) 92-102, DOI 10.1016/j.cag.2019.03.005 (also "Gradient Field Estimation on
+  Triangle Meshes", STAG 2018). Compares per-face PCE vs vertex-based (AGS / LSDD — least-
+  squares directional derivatives / LR — local regression); conclusion: **vertex-based more accurate and
+  efficient**, per-face piecewise-constant — least accurate. Public (academia.edu, dl.acm.org).
+- Evans 1980; Zevenbergen & Thorne 1987 — local quadratic surface fit for
+  slope/aspect (raster lineage; **principle** = fit surface by neighborhood, don't
+  differentiate one element; adapt to k-ring TIN).
+- Aspect instability at slope≈0 — well-known (Horn vs Zevenbergen-Thorne diverge on flat);
+  justification "return undefined on flat".
+- structure tensor / steered anisotropy already in project (Takeda-Farsiu-Milanfar 2007, DECISIONS 2026-06-20).
 
-## Заметки clean-room
+## Clean-room notes
 
-- **Метод публичный?** Да (Mancinelli/Evans/ZT). **Растр?** Нет — k-ring по DCEL. **Новые точки?**
-  Нет — это поле-дескриптор. **C3:** float-градиент advisory, целые предикаты не тронуты, 2A точный.
-  **Confidence (C5):** coherence поля питает confidence-поле.
+- **Method public?** Yes (Mancinelli/Evans/ZT). **Raster?** No — k-ring over DCEL. **New points?**
+  No — it's a field descriptor. **C3:** float-gradient advisory, exact predicates untouched, 2A exact.
+  **Confidence (C5):** field coherence feeds confidence-field.
 
-## НЕ делать
+## Don't do
 
-- Не дублировать сумму structure-tensor — переиспользовать `anisotropy.cpp`.
-- Не флипать конвенцию на высоту. Не вводить ТРЕТИЙ градиент рядом с `faceSlope`/structure-tensor:
-  это ОДИН дом — `faceSlope` остаётся low-level кирпичом, поле строится над ним.
+- Don't duplicate structure-tensor sum — reuse `anisotropy.cpp`.
+- Don't flip height convention. Don't introduce THIRD gradient next to `faceSlope`/structure-tensor:
+  it's ONE house — `faceSlope` remains low-level brick, field built over it.

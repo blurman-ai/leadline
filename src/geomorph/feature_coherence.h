@@ -9,19 +9,19 @@
 namespace leadline
 {
 
-// Порог «линейности» канала/гребня. Канал/гребень — ВЫТЯНУТЫЕ связные троги/гребни (Wood 1996), а не
-// одиночные вогнутые/выпуклые грани: пофейсовый corridor шумит на plan-кривизне реального TIN и сыплет
-// россыпь ложных Channel/Ridge (замер #103: 75% компонент ≤3 грани, медиана = 2). Пороги — относительные,
-// тюнятся под гейт автора.
+// Threshold for "linearity" of channel/ridge. Channel/ridge are ELONGATED connected troughs/ridges
+// (Wood 1996), not single concave/convex faces: per-face corridor class is noisy on real TIN plan-curvature
+// and generates spurious Channel/Ridge scatter (measurement #103: 75% of components ≤3 faces, median = 2).
+// Thresholds are relative, tuned to author's gate.
 struct CoherenceParams
 {
-  int minFaces = 6;           // связная компонента меньше -> шум, не фича
-  double minElongation = 2.0; // менее вытянутая (bbox long/short) -> клякса (яма/банка/склон), не линейная фича
+  int minFaces = 6;           // connected component smaller → noise, not feature
+  double minElongation = 2.0; // less elongated (bbox long/short) → blob (pit/bank/slope), not linear feature
 };
 
-// Демотировать в Slope грани Channel/Ridge, чья связная (DCEL same-label, стоп у стен/границы) компонента
-// мелкая ИЛИ не вытянута. Pit/Bank/Slope/Flat не трогаются (Pit/Bank — точечные формы, показываются
-// маркерами Морса, а не гранями). Вход не мутируется; возвращает отфильтрованные метки. Детерминировано.
+// Demote to Slope faces labeled Channel/Ridge whose connected (DCEL same-label, stop at walls/boundary)
+// component is small OR not elongated. Pit/Bank/Slope/Flat untouched (Pit/Bank are point features,
+// shown by Morse markers, not faces). Input not mutated; returns filtered labels. Deterministic.
 [[nodiscard]] std::vector<BathyFeature> coherentFeatureLabels(const TinField &tin, const Dcel &dcel,
                                                               const std::vector<BathyFeature> &labels,
                                                               const CoherenceParams &params = {});

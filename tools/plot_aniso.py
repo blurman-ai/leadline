@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Гейт 030: анизотропная (steered MLS) vs изотропная (P1) интерполяция против truth.
-ТОЛЬКО рисование. Вход: gates/aniso_analytic.dat (столбцы wx wy truth p1 iso_mls ani_mls
-coherence), argv[1]=out.png. Геометрию/ошибки считает C++ (tools/aniso_gate), здесь — отрисовка.
+"""Gate 030: anisotropic (steered MLS) vs isotropic (P1) interpolation vs truth.
+PLOT only. Input: gates/aniso_analytic.dat (columns wx wy truth p1 iso_mls ani_mls
+coherence), argv[1]=out.png. Geometry/errors computed by C++ (tools/aniso_gate), plot here.
 
-Панели: (1) truth-дно; (2) |P1−truth|; (3) |aniMLS−truth|; (4) поле когерентности c.
-В подписи — RMSE по всем точкам и по полосе высокой когерентности; видно честно, что на этом
-аналитическом дне P1 уже почти оптимален, а направленность лишь чуть двигает поверхность."""
+Panels: (1) truth-seabed; (2) |P1−truth|; (3) |aniMLS−truth|; (4) coherence field c.
+Caption: RMSE over all points and high-coherence band; on this analytic seabed P1 already near-optimal,
+anisotropy only nudges surface slightly."""
 import sys
 import numpy as np
 import matplotlib
@@ -51,19 +51,19 @@ gc, _ = grid(coh)
 emax = np.nanmax([np.nanmax(ep1), np.nanmax(ean)])
 
 im0 = ax[0, 0].imshow(gt, origin="lower", extent=ext, cmap="viridis_r")
-ax[0, 0].set_title("Truth-дно (глубина, м)")
+ax[0, 0].set_title("Truth-seabed (depth, m)")
 fig.colorbar(im0, ax=ax[0, 0], shrink=0.8)
 
 im1 = ax[0, 1].imshow(ep1, origin="lower", extent=ext, cmap="magma", vmin=0, vmax=emax)
-ax[0, 1].set_title(f"|P1 − truth|  (RMSE={rmse_p1:.3f} м)")
+ax[0, 1].set_title(f"|P1 − truth|  (RMSE={rmse_p1:.3f} m)")
 fig.colorbar(im1, ax=ax[0, 1], shrink=0.8)
 
 im2 = ax[1, 0].imshow(ean, origin="lower", extent=ext, cmap="magma", vmin=0, vmax=emax)
-ax[1, 0].set_title(f"|анизо MLS − truth|  (RMSE={rmse_ani:.3f} м)")
+ax[1, 0].set_title(f"|aniso MLS − truth|  (RMSE={rmse_ani:.3f} m)")
 fig.colorbar(im2, ax=ax[1, 0], shrink=0.8)
 
 im3 = ax[1, 1].imshow(gc, origin="lower", extent=ext, cmap="cividis", vmin=0, vmax=1)
-ax[1, 1].set_title("Когерентность c (1=чёткое направление)")
+ax[1, 1].set_title("Coherence c (1=sharp direction)")
 fig.colorbar(im3, ax=ax[1, 1], shrink=0.8)
 
 for a in ax.flat:
@@ -71,9 +71,9 @@ for a in ax.flat:
     a.set_yticks([])
 
 fig.suptitle(
-    "Анизотропная интерполяция вдоль склона/русла (030)\n"
-    f"все точки: P1={rmse_p1:.3f}  изоMLS={rmse_iso:.3f}  анизоMLS={rmse_ani:.3f} м    "
-    f"|    c≥0.8: изоMLS={rmse_iso_hi:.3f}  анизоMLS={rmse_ani_hi:.3f} м",
+    "Anisotropic interpolation along slope/channel (030)\n"
+    f"all points: P1={rmse_p1:.3f}  isoMLS={rmse_iso:.3f}  anisoMLS={rmse_ani:.3f} m    "
+    f"|    c≥0.8: isoMLS={rmse_iso_hi:.3f}  anisoMLS={rmse_ani_hi:.3f} m",
     fontsize=11,
 )
 fig.tight_layout(rect=[0, 0, 1, 0.95])

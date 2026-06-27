@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Галерея 3D-вьювера (106) «смотреть сразу»: собрать -> gallery-export по списку карт ->
-# поднять http-сервер -> открыть gallery.html. Отдельно от scripts/view.sh, старый вьювер не трогает.
-# Чистая визуализация: вьювер только читает уже посчитанное в C++ (probe-сцена + section-golden).
+# 3D viewer gallery (106) "view immediately": build -> gallery-export on chart list ->
+# start http-server -> open gallery.html. Separate from scripts/view.sh, leaves old viewer untouched.
+# Pure visualization: viewer only reads already computed in C++ (probe-scene + section-golden).
 #
-# Использование (из корня репо):
-#   scripts/gallery.sh                 # data/enc/*.chart, первые CAP штук (пустые отсеются сами)
-#   scripts/gallery.sh a.chart b.chart # явный список карт
-#   CAP=120 scripts/gallery.sh         # другой кап;  PORT=8778 scripts/gallery.sh — другой порт
+# Usage (from repo root):
+#   scripts/gallery.sh                 # data/enc/*.chart, first CAP items (empty ones filter out)
+#   scripts/gallery.sh a.chart b.chart # explicit chart list
+#   CAP=120 scripts/gallery.sh         # different cap; PORT=8778 scripts/gallery.sh — different port
 #
-# ПРОИЗВОДИТЕЛЬНОСТЬ: классификатор (classifyFace по граням) тяжёлый — крупная ENC-ячейка в DEBUG
-# это 10–60 с. Для большого батча/всех 581 карт собери Release (BUILD=build/release) — в разы быстрее.
+# PERFORMANCE: classifier (classifyFace per face) is heavy — large ENC cell in DEBUG
+# takes 10–60 sec. For large batch/all 581 charts, build Release (BUILD=build/release) — much faster.
 set -uo pipefail
 
 cd "$(dirname "$0")/.."
@@ -23,18 +23,18 @@ if [ ! -f "$BUILD/build.ninja" ]; then
 fi
 cmake --build "$BUILD" || exit 1
 
-# Список карт: аргументы или первые CAP из data/enc (детерминированно — sorted).
+# Chart list: arguments or first CAP from data/enc (deterministically — sorted).
 if [ "$#" -gt 0 ]; then
   CHARTS=("$@")
 else
   mapfile -t CHARTS < <(ls -1 "$ROOT"/data/enc/*.chart 2>/dev/null | sort | head -n "$CAP")
 fi
 if [ "${#CHARTS[@]}" -eq 0 ]; then
-  echo "нет карт: положи .chart в data/enc или передай явно. См. docs/DATA_SOURCES.md" >&2
+  echo "no charts: place .chart in data/enc or pass explicitly. See docs/DATA_SOURCES.md" >&2
   exit 1
 fi
 
-echo "gallery-export: ${#CHARTS[@]} карт -> tools/viewer/gallery/ ..."
+echo "gallery-export: ${#CHARTS[@]} charts -> tools/viewer/gallery/ ..."
 "$BUILD/leadline" gallery-export tools/viewer "${CHARTS[@]}" || exit 1
 
 if ! curl -s "http://localhost:$PORT/gallery.html" -o /dev/null 2>/dev/null; then
@@ -44,5 +44,5 @@ if ! curl -s "http://localhost:$PORT/gallery.html" -o /dev/null 2>/dev/null; the
 fi
 
 URL="http://localhost:$PORT/gallery.html"
-echo "leadline gallery -> $URL   (сервер: kill \$(cat /tmp/leadline_gallery.pid))"
-xdg-open "$URL" >/dev/null 2>&1 || echo "открой вручную: $URL"
+echo "leadline gallery -> $URL   (server: kill \$(cat /tmp/leadline_gallery.pid))"
+xdg-open "$URL" >/dev/null 2>&1 || echo "open manually: $URL"

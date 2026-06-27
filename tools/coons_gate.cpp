@@ -1,9 +1,9 @@
-// COONS gate (043 spike): сравнить наив P1, bilinear Coons и Clough-Tocher против held-out truth.
-// Held-out truth = sampleSeabed на ПЛОТНОЙ сетке; вход пайплайна — РАЗРЕЖЕННЫЙ чарт (buildStage4Mesh).
-// Сэмплим P1 (baryDepth), Coons (coonsAt) и CT (cloughTocherAt) в каждом плотном узле, копим RMSE и
-// печатаем сетки |err| для plot_coons.py. Логика в C++; plot_coons.py только рисует. Детерминирован.
+// COONS gate (043 spike): compare naive P1, bilinear Coons, and Clough-Tocher vs held-out truth.
+// Held-out truth = sampleSeabed on DENSE grid; pipeline input — SPARSE chart (buildStage4Mesh).
+// Sample P1 (baryDepth), Coons (coonsAt), and CT (cloughTocherAt) at each dense node, accumulate RMSE,
+// print |err| grids for plot_coons.py. Logic in C++; plot_coons.py only draws. Deterministic.
 //
-// stderr: таблица RMSE (P1 / Coons / CT). stdout: сетки truth/|P1-truth|/|Coons-truth|/|CT-truth|.
+// stderr: RMSE table (P1 / Coons / CT). stdout: grids truth/|P1-truth|/|Coons-truth|/|CT-truth|.
 #include <array>
 #include <cmath>
 #include <cstddef>

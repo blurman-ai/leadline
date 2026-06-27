@@ -65,8 +65,8 @@ double triMinAngleDeg(const Point &a, const Point &b, const Point &c)
   return std::min({angle(lab, lca, lbc), angle(lbc, lab, lca), angle(lca, lab, lbc)});
 }
 
-// Вертикальный разрыв брэкетинга для глубины d: интервал между соседними ИСХОДНЫМИ уровнями контуров,
-// охватывающими d. -1 = за пределами контуров (экстраполяция, поддержки нет).
+// Vertical bracketing gap for depth d: interval between adjacent SOURCE contour levels enclosing d.
+// -1 = outside contours (extrapolation, no support).
 double bracketGap(const std::vector<double> &lv, double d)
 {
   if (lv.empty() || d < lv.front() || d > lv.back())
@@ -83,8 +83,8 @@ double bracketGap(const std::vector<double> &lv, double d)
   return -1.0;
 }
 
-// Типичный шаг ОРИГИНАЛЬНЫХ промеров (grid): медиана nearest-neighbour расстояний. O(n^2), но только для
-// sounding-only чартов (они малы). 0, если промеров < 2.
+// Typical spacing of ORIGINAL soundings (grid): median of nearest-neighbour distances. O(n²), but only for
+// sounding-only charts (they are small). 0 if <2 soundings.
 double medianSoundingSpacingGrid(const SparseChart &chart)
 {
   const std::vector<Sounding> &snd = chart.soundings;
@@ -110,8 +110,8 @@ double medianSoundingSpacingGrid(const SparseChart &chart)
   return nn.empty() ? 0.0 : quantile(nn, 0.5);
 }
 
-// Sounding-only fallback: реальный промер в пределах radius (grid) от центроида грани — фича сидит на
-// данных, а не в интерполированном провале (Tobler 1987 / S-44).
+// Sounding-only fallback: actual sounding within radius (grid) from face centroid — feature rests on
+// data, not in interpolated gap (Tobler 1987 / S-44).
 bool soundingSupported(const Stage4Mesh &mesh, int f, double radius)
 {
   if (radius <= 0.0 || mesh.chart.soundings.empty())
@@ -145,8 +145,8 @@ std::vector<BathyFeature> classifyAll(const Stage4Mesh &mesh)
     const Point c{(v[t.a].x + v[t.b].x + v[t.c].x) / 3, (v[t.a].y + v[t.b].y + v[t.c].y) / 3};
     labels.push_back(classifyFace(view, f, c));
   }
-  // Снять россыпь: пофейсовый corridor шумит на plan-кривизне -> демотировать мелкие/круглые
-  // компоненты Channel/Ridge (канал/гребень линейны по определению). См. feature_coherence (#103).
+  // Remove scatter: per-face corridor noise on plan-curvature -> demote small/round components of
+  // Channel/Ridge (channel/ridge are linear by definition). See feature_coherence (#103).
   return coherentFeatureLabels(mesh.tin, mesh.dcel, labels);
 }
 
@@ -184,7 +184,7 @@ bool featureSupported(const Stage4Mesh &mesh, int f, const Support &sup)
   {
     return false;
   }
-  if (sup.levels.size() < 2) // <2 уровней нечем брэкетить -> опора по плотности промеров
+  if (sup.levels.size() < 2) // <2 levels cannot bracket -> support by sounding density
   {
     return soundingSupported(mesh, f, sup.soundingRadius);
   }

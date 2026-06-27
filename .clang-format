@@ -1,17 +1,17 @@
 ---
-# База — LLVM coding standards. Осознанные отступления: Allman braces и trailing
-# underscore на полях (CLAUDE.md §C++ code style). Прочие отличия от LLVM-default — баг.
+# Basis — LLVM coding standards. Deliberate deviations: Allman braces and trailing
+# underscore on fields (CLAUDE.md §C++ code style). Other differences from LLVM-default — bug.
 Language: Cpp
 BasedOnStyle: LLVM
 Standard: c++20
 
-# Наша девиация от LLVM-default Attach.
+# Our deviation from LLVM-default Attach.
 BreakBeforeBraces: Allman
 
-# Шире чем LLVM-default 80.
+# Wider than LLVM-default 80.
 ColumnLimit: 120
 
-# Группировка include-блоков: стандартная → сторонние → наши заголовки → остальные.
+# Include-block grouping: standard → third-party → our headers → rest.
 IncludeBlocks: Regroup
 IncludeCategories:
   - Regex: '^<[A-Za-z0-9_/.-]+\.h>'

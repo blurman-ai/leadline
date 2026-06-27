@@ -59,8 +59,8 @@ void printHelp()
   std::printf("  leadline gallery-export <outdir> <chart...>  per-chart gallery scenes + manifest (106)\n");
 }
 
-// Текстовый TIN: вершины с глубиной + треугольники + constrained-рёбра (wall=0/1). Глубина и
-// флаги нужны рендеру гейта; геометрия — целые (точно), глубина — render-only.
+// Text TIN: vertices with depth + triangles + constrained-edges (wall=0/1). Depth and flags are for
+// gate render; geometry is integers (exact), depth is render-only.
 void writeTin(const std::string &path, const leadline::Triangulation &tin, const std::vector<double> &depth,
               const std::vector<leadline::ConstraintSegment> &constrained, const leadline::SparseChart &chart)
 {
@@ -148,8 +148,8 @@ void writeIso(const std::string &path, const std::vector<leadline::IsoLevel> &is
   }
 }
 
-// Полный путь Стадии 3: чарт -> CDT -> честная глубина стен -> TIN -> density-adaptive изобаты
-// с depth-cap. adaptive=false -> равномерный шаг по всем граням (baseline для контраста гейта).
+// Complete Stage 3 pipeline: chart -> CDT -> honest wall depth -> TIN -> density-adaptive isobaths
+// with depth-cap. adaptive=false -> uniform step over all faces (baseline for gate contrast).
 std::vector<leadline::IsoLevel> densifyChart(const leadline::SparseChart &chart, const leadline::DensifyParams &p,
                                              bool adaptive)
 {
@@ -214,7 +214,7 @@ int cmdDensify(int argc, char **argv)
 using leadline::buildStage4Mesh;
 using leadline::Stage4Mesh;
 
-// Сэмплировать наив (P1), геоморф (aniso) и confidence в каждый узел правды (поля той же сетки).
+// Sample naive (P1), geomorph (aniso), and confidence at each truth node (fields on same grid).
 void sampleStage4Fields(const Stage4Mesh &m, const leadline::TruthField &truth, leadline::TruthField &naive,
                         leadline::TruthField &geo, leadline::TruthField &conf)
 {
@@ -269,20 +269,20 @@ void writeStage4Metrics(const std::string &path, const std::vector<leadline::Reg
   }
 }
 
-// Display/экспортная поверхность = Clough-Tocher (продуктовый выбор: C1 + МНК-градиенты + натяжение
-// против звона, см. DECISIONS 2026-06-21). Дефолт meш'а (MlsC0) оставлен для само-теста 057.
+// Display/export surface = Clough-Tocher (product choice: C1 + least-squares gradients + tension
+// against ringing, see DECISIONS 2026-06-21). Default mesh (MlsC0) left for self-test 057.
 Stage4Mesh buildDisplayMesh(const leadline::TruthField &truth, double targetScaleDenom = 0.0)
 {
-  Stage4Mesh m = buildStage4Mesh(truth, targetScaleDenom); // контуры генерализуются в источнике -> в наив/CDT
+  Stage4Mesh m = buildStage4Mesh(truth, targetScaleDenom); // contours simplified at source -> into naive/CDT
   leadline::AnisoParams p;
   p.method = leadline::SurfaceMethod::CloughTocher;
   m.af = leadline::buildAnisoField(m.tin, m.dcel, p);
   return m;
 }
 
-// DDT-вариант display-меша (084): развернуть диагонали вдоль фич (ABN-swap, дефолт mg=0.01),
-// пересобрать DCEL и поверхность. Для тумблера baseline↔DDT во вьювере — видно, как меняются
-// поверхность и синтетические изобаты на канале/у причала. unitsPerMeter = scale карты.
+// DDT variant of display mesh (084): orient diagonals along features (ABN-swap, default mg=0.01),
+// rebuild DCEL and surface. For baseline↔DDT toggle in viewer—shows how surface and synthetic
+// isobaths change on channel/near quay. unitsPerMeter = map scale.
 [[maybe_unused]] Stage4Mesh buildDdtMesh(const Stage4Mesh &base)
 {
   leadline::DdtResult r = leadline::ddtSwap(base.tin, base.chart.scale);
@@ -355,19 +355,18 @@ int cmdVtkExport(int argc, char **argv)
   return 0;
 }
 
-// 040/085: прогнать реальные операторы-вставщики Steiner-точек через хук ProbeInsertSink — каждый
-// рисует СВОИ вставленные точки своим слоем. Оператор про probe не знает (вся инструментация — в
-// выборе sink, ноль копипаста). Сейчас одна фаза (refine, 040); carve/sliver добавляются так же —
-// строкой создания sink + вызовом оператора, без правок операторов.
+// 040/085: run real Steiner-point insert operators through ProbeInsertSink hook—each draws ITS inserted
+// points as its own layer. Operator doesn't know about probe (all instrumentation in sink choice, zero copy-paste).
+// Currently one phase (refine, 040); carve/sliver added the same way—one sink-creation line + operator call, no edits.
 void upscalePhasesToProbe(const Stage4Mesh &mesh, leadline::SceneProbe &probe)
 {
   const leadline::StageScope stage = probe.stage("geomorph");
   leadline::CdtInput in = leadline::cdtInputFromChart(mesh.chart);
-  leadline::ProbeInsertSink sink(in, mesh.quant, probe, "апскейл/рефайн (Steiner)", "#ff8a3d");
+  leadline::ProbeInsertSink sink(in, mesh.quant, probe, "upscale/refine (Steiner)", "#ff8a3d");
   leadline::RefineParams rp;
-  rp.greedyWorstFirst = true; // одна вставка -> перестройка -> следующая на новой поверхности (не кучкуются)
-  rp.maxMeanEdge = 9000.0; // порог-остановка = эффективное мин-расстояние между вставками
-  rp.maxIterations = 600; // верхний предел числа вставленных точек
+  rp.greedyWorstFirst = true; // one insert -> rebuild -> next on new surface (no clustering)
+  rp.maxMeanEdge = 9000.0;    // stop threshold = effective min-distance between inserts
+  rp.maxIterations = 600;     // upper limit on number of inserted points
   (void)leadline::refine(mesh.tin, rp, sink);
 }
 
@@ -382,20 +381,20 @@ int cmdViewerExport(int argc, char **argv)
   const leadline::TruthField truth = leadline::sampleSeabed(leadline::SeabedParams{}, spec);
   try
   {
-    // Прореживание контуров В ИСТОЧНИКЕ (генерализация 086) -> идёт в CDT/наив, не только в дисплей.
-    // denom=6250 -> ε≈0.3мм×6250≈1.9 м (вчетверо мягче 25000: DP по перп-допуску съедал форму).
+    // Thinning contours AT SOURCE (simplification 086) -> goes into CDT/naive, not just display.
+    // denom=6250 -> ε≈0.3mm×6250≈1.9 m (four times softer than 25000: DP on perp-tolerance ate shape).
     const Stage4Mesh mesh = buildDisplayMesh(truth, 6250.0);
     leadline::SceneProbe probe;
     leadline::ViewerOptions opts;
     opts.truthStride = 3;
-    // База (дем+контуры+наив) + ФАЗА АПСКЕЙЛА: геоморф/тальвег поверхности (тумблер наив↔геоморф) и
-    // точки вставки (Steiner) отдельным слоем «апскейл/рефайн (Steiner)» — иначе во вьювере только наив.
+    // Base (DEM+contours+naive) + UPSCALING PHASE: geomorph/thalweg surface (naive↔geomorph toggle) and
+    // inserted points (Steiner) as separate layer "upscale/refine (Steiner)"—otherwise only naive in viewer.
     const leadline::ViewerData data = leadline::buildViewerData(mesh, truth, opts, probe);
     leadline::emitUpscaleScene(mesh, truth, probe);
     upscalePhasesToProbe(mesh, probe);
     leadline::writeSectionGolden(mesh, data, {11.0, 12.0, 13.0, 14.0}, std::string(argv[2]) + "/section_golden.txt");
     leadline::writeProbeJs(probe.scene(), std::string(argv[2]) + "/probe_scene.js");
-    std::printf("viewer-export: wrote probe_scene.js (база+апскейл: геоморф/тальвег+Steiner) to %s\n", argv[2]);
+    std::printf("viewer-export: wrote probe_scene.js (base+upscale: geomorph/thalweg+Steiner) to %s\n", argv[2]);
   }
   catch (const std::exception &e)
   {
@@ -405,9 +404,9 @@ int cmdViewerExport(int argc, char **argv)
   return 0;
 }
 
-// Экспорт вьювера из РЕАЛЬНОГО чарта (рецепт chart_audit). Truth-слой пуст (у реальной карты
-// ground-truth нет — collectTruth с пустой сеткой ничего не пишет, bbox берётся из меша).
-// Чарт -> Stage4Mesh (CDT + стены + анизотропия CloughTocher). Тот же ручной pipeline, что в chart_audit.
+// Viewer export from REAL chart (chart_audit recipe). Truth layer is empty (real map has no
+// ground-truth—collectTruth with empty grid writes nothing, bbox taken from mesh).
+// Chart -> Stage4Mesh (CDT + walls + anisotropy CloughTocher). Same manual pipeline as chart_audit.
 leadline::Stage4Mesh buildChartMesh(const leadline::SparseChart &chart)
 {
   using namespace leadline;
@@ -423,8 +422,8 @@ leadline::Stage4Mesh buildChartMesh(const leadline::SparseChart &chart)
                     Quantizer(chart.scale, chart.originX, chart.originY), chart};
 }
 
-// gallery-export <outdir> <chart...> : по каждому чарту probe-сцена (источник+TIN+классификатор) +
-// профиль-golden в outdir/gallery/, общий outdir/manifest.js. Пустые/несобравшиеся карты пропускаются.
+// gallery-export <outdir> <chart...> : per-chart probe scene (source+TIN+classifier) +
+// golden profile in outdir/gallery/, common outdir/manifest.js. Empty/failed charts skipped.
 int cmdGalleryExport(int argc, char **argv)
 {
   if (argc < 4)
@@ -453,7 +452,7 @@ int cmdViewerExportChart(int argc, char **argv)
     const SparseChart chart = readChart(argv[2]);
     const Stage4Mesh mesh = buildChartMesh(chart);
     SceneProbe probe;
-    // ШАГ 1: база (дем+контуры+наив). Фазу апскейла не вызываем.
+    // STEP 1: base (DEM+contours+naive). Do not call upscale phase.
     const ViewerData data = buildViewerData(mesh, TruthField{GridSpec{}}, {}, probe);
     writeSectionGolden(mesh, data, {5.0, 10.0, 15.0, 20.0}, std::string(argv[3]) + "/section_golden.txt");
     writeProbeJs(probe.scene(), std::string(argv[3]) + "/probe_scene.js");
@@ -467,7 +466,7 @@ int cmdViewerExportChart(int argc, char **argv)
   return 0;
 }
 
-// --- insert-demo: три слоя для вьювера (TIN до вставки / вставленные точки / TIN после) ---
+// --- insert-demo: three layers for viewer (TIN before insert / inserted points / TIN after) ---
 std::array<double, 6> bboxOf(const std::vector<leadline::Point> &v, const std::vector<double> &depth,
                              const leadline::Quantizer &q)
 {
@@ -486,7 +485,7 @@ std::array<double, 6> bboxOf(const std::vector<leadline::Point> &v, const std::v
   return b;
 }
 
-// TIN как {nodes:[[x,y,z]], edges:[[i,j]]} (рёбра дедуплицированы). Чистая сериализация для вьювера.
+// TIN as {nodes:[[x,y,z]], edges:[[i,j]]} (edges deduplicated). Pure serialization for viewer.
 void emitTinJson(std::ofstream &o, const char *key, const leadline::ConstrainedTriangulation &ct,
                  const std::vector<double> &depth, const leadline::Quantizer &q)
 {
@@ -517,7 +516,7 @@ void emitTinJson(std::ofstream &o, const char *key, const leadline::ConstrainedT
 
 constexpr double kInsertSliverDeg = 10.0;
 
-// Минимальный угол грани (градусы) через atan2(|cross|,dot) — для пометки оставшихся щепок.
+// Minimum face angle (degrees) via atan2(|cross|,dot)—for marking remaining slivers.
 double triMinAngleDeg(const leadline::Point &a, const leadline::Point &b, const leadline::Point &c)
 {
   const auto ang = [](const leadline::Point &p, const leadline::Point &q, const leadline::Point &r)
@@ -529,10 +528,10 @@ double triMinAngleDeg(const leadline::Point &a, const leadline::Point &b, const 
   return std::min({ang(a, b, c), ang(b, c, a), ang(c, a, b)});
 }
 
-constexpr double kFlatEps = 1e-3; // перепад глубины < этого = ПЛОСКАЯ грань (все вершины на одном уровне)
+constexpr double kFlatEps = 1e-3; // depth span < this = FLAT face (all vertices at same level)
 
-// Грани-щепки (min-угол < порога) как [a,b,c,kind]. kind: 0 = ПЛОСКАЯ (все 3 точки на одном уровне =
-// честный invalid-flat, отдельный вопрос), 1 = с ПЕРЕПАДОМ (изобата→изобата / изобата→саундинг — мишень).
+// Sliver faces (min-angle < threshold) as [a,b,c,kind]. kind: 0 = FLAT (all 3 points at same level =
+// honest invalid-flat, separate issue), 1 = with SPAN (isobath→isobath / isobath→sounding—target).
 std::vector<std::array<int, 4>> collectSliverTris(const leadline::Triangulation &m, const std::vector<double> &depth)
 {
   std::vector<std::array<int, 4>> out;
@@ -550,14 +549,15 @@ std::vector<std::array<int, 4>> collectSliverTris(const leadline::Triangulation 
   return out;
 }
 
-// Число depth-spanning щепок (kind==1) в наборе collectSliverTris — для headline до/после.
+// Count of depth-spanning slivers (kind==1) in collectSliverTris set—for headline before/after.
 std::size_t spanCount(const std::vector<std::array<int, 4>> &v)
 {
   return static_cast<std::size_t>(
       std::count_if(v.begin(), v.end(), [](const std::array<int, 4> &t) { return t[3] == 1; }));
 }
 
-// Слои insert-demo: TIN до/после, augmented-вход, n0 исходных узлов, spanning-щепок ДО, оставшиеся щепки.
+// Layers of insert-demo: TIN before/after, augmented input, n0 original nodes, spanning slivers BEFORE, remaining
+// slivers.
 struct InsertDemo
 {
   leadline::TinField before;
@@ -565,10 +565,10 @@ struct InsertDemo
   leadline::CdtInput aug;
   std::size_t n0;
   std::size_t spanBefore;
-  std::vector<std::array<int, 4>> remaining; // [a,b,c,kind] kind 0=плоская,1=с перепадом
+  std::vector<std::array<int, 4>> remaining; // [a,b,c,kind] kind 0=flat,1=with_span
 };
 
-// Чарт → 079 схлопывание входных игл → CDT (before) → 077 кластер-рефайнмент (passes) → CDT (after).
+// Chart → 079 collapse input needles → CDT (before) → 077 cluster-refinement (passes) → CDT (after).
 InsertDemo buildInsertDemo(const leadline::SparseChart &chart, int passes)
 {
   using namespace leadline;
@@ -586,7 +586,7 @@ InsertDemo buildInsertDemo(const leadline::SparseChart &chart, int passes)
   return InsertDemo{std::move(before), std::move(after), std::move(aug), n0, spanBefore, std::move(remaining)};
 }
 
-// Сериализует три слоя в insert_data.js: bbox, TIN до, вставленные узлы [n0..], TIN после.
+// Serializes three layers to insert_data.js: bbox, TIN before, inserted nodes [n0..], TIN after.
 void writeInsertJs(const std::string &dir, const InsertDemo &d, const leadline::Quantizer &q)
 {
   const std::array<double, 6> bb = bboxOf(d.after.ct.mesh.vertices, d.after.depth, q);
@@ -640,7 +640,7 @@ int cmdInsertDemo(int argc, char **argv)
   return 0;
 }
 
-// Точки, вставленные на одном проходе [prevN..), как JSON [[x,y,z]].
+// Points inserted in one pass [prevN..), as JSON [[x,y,z]].
 void emitPassPts(std::ofstream &o, std::size_t prevN, const leadline::CdtInput &next, const leadline::Quantizer &q)
 {
   o << '[';
@@ -652,8 +652,8 @@ void emitPassPts(std::ofstream &o, std::size_t prevN, const leadline::CdtInput &
   o << ']';
 }
 
-// 6 проходов кластер-рефайнмента; каждый проход → {pts:[вставленные], tin:{nodes,edges после вставки}}.
-// TIN после прохода даёт подтверждение: видно, что точка села внутрь фэна и разбила его. Закрывает объект.
+// 6 passes of cluster-refinement; each pass → {pts:[inserted], tin:{nodes,edges after insert}}.
+// TIN after pass confirms: point settled into fan and split it. Closes object.
 void emitStepPasses(std::ofstream &o, leadline::CdtInput cur, const leadline::Quantizer &q)
 {
   using namespace leadline;
@@ -673,7 +673,7 @@ void emitStepPasses(std::ofstream &o, leadline::CdtInput cur, const leadline::Qu
   o << "]}";
 }
 
-// chart → collapse → base CDT → steps_data.js (bbox + base TIN + 6 проходов точек).
+// chart → collapse → base CDT → steps_data.js (bbox + base TIN + 6 passes of points).
 void writeStepsJs(const std::string &dir, const leadline::SparseChart &chart, const leadline::Quantizer &q)
 {
   using namespace leadline;
@@ -693,7 +693,7 @@ void writeStepsJs(const std::string &dir, const leadline::SparseChart &chart, co
   emitStepPasses(o, cur, q);
 }
 
-// steps-demo: исходный TIN + точки каждого из 6 проходов кластер-рефайнмента (слои в tools/viewer/steps.html).
+// steps-demo: original TIN + points from each of 6 cluster-refinement passes (layers in tools/viewer/steps.html).
 int cmdStepsDemo(int argc, char **argv)
 {
   if (argc < 4)
@@ -706,7 +706,7 @@ int cmdStepsDemo(int argc, char **argv)
     const leadline::SparseChart chart = leadline::readChart(argv[2]);
     const leadline::Quantizer q(chart.scale, chart.originX, chart.originY);
     writeStepsJs(argv[3], chart, q);
-    std::printf("steps-demo: 6 проходов -> %s\n", argv[3]);
+    std::printf("steps-demo: 6 passes -> %s\n", argv[3]);
   }
   catch (const std::exception &e)
   {
@@ -744,16 +744,16 @@ int cmdStage1(int argc, char **argv)
   const leadline::TruthField truth = leadline::sampleSeabed(params, spec);
   truth.writeText(outdir + "/truth.grid");
 
-  const leadline::Quantizer quant(1000.0, 0.0, 0.0); // мм-сетка над доменом 0..1000 м
+  const leadline::Quantizer quant(1000.0, 0.0, 0.0); // mm-grid over domain 0..1000 m
   leadline::SparseChart chart = leadline::buildSparseChart(truth, quant, leadline::ChartBuildOptions{});
-  chart.walls.push_back(leadline::buildWall(params, quant)); // аналитическая стена
+  chart.walls.push_back(leadline::buildWall(params, quant)); // analytic wall
   leadline::writeChart(chart, outdir + "/sparse.chart");
 
   std::printf("stage1: wrote %s/truth.grid and %s/sparse.chart\n", outdir.c_str(), outdir.c_str());
   return 0;
 }
 
-// Подобрать «круглые» уровни изобат и DEPARE-полосу по диапазону глубин реального поля.
+// Pick "round" isobath levels and DEPARE band from depth range of real field.
 leadline::ChartBuildOptions deriveOptions(const leadline::TruthField &field)
 {
   double mn = field.at(0, 0);
@@ -792,7 +792,7 @@ int cmdStage1Grid(int argc, char **argv)
     return 2;
   }
   const leadline::TruthField truth = leadline::TruthField::readText(argv[2]);
-  const leadline::Quantizer quant(100.0, 0.0, 0.0); // см-сетка
+  const leadline::Quantizer quant(100.0, 0.0, 0.0); // cm-grid
   const leadline::ChartBuildOptions opts = deriveOptions(truth);
   const leadline::SparseChart chart = leadline::buildSparseChart(truth, quant, opts);
   leadline::writeChart(chart, argv[3]);

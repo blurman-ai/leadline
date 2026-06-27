@@ -14,7 +14,7 @@ namespace
 using Endpoint = std::pair<std::int64_t, std::int64_t>;
 using EdgeKey = std::pair<Endpoint, Endpoint>;
 
-// Неориентированный ключ ребра: общий сегмент двух арей совпадёт независимо от обхода кольца.
+// Undirected edge key: shared segment of two areas matches regardless of ring direction.
 EdgeKey edgeKey(const Segment &s)
 {
   const Endpoint a{s.a.x, s.a.y};
@@ -22,8 +22,8 @@ EdgeKey edgeKey(const Segment &s)
   return a <= b ? EdgeKey{a, b} : EdgeKey{b, a};
 }
 
-// Стык диапазонов, накопленный по ареям, делящим ребро. Уровни — дискретные сериализованные
-// константы чарта (VALDCO/DRVAL), стыкуются точным сравнением (не «почти равны»).
+// Range junction accumulated across areas sharing an edge. Levels are discrete serialized
+// chart constants (VALDCO/DRVAL), match exactly (not "approximately equal").
 struct EdgeMeet
 {
   double maxZmin = 0.0;
@@ -50,7 +50,7 @@ std::vector<Contour> contoursFromDepare(const std::vector<DeparePolygon> &depare
   std::map<double, std::vector<Segment>> byLevel;
   for (const auto &[key, m] : edges)
   {
-    if (m.count == 2 && m.maxZmin == m.minZmax) // стыкуются ровно две ареи -> изобата на стыке
+    if (m.count == 2 && m.maxZmin == m.minZmax) // exactly two areas meet -> isobath at junction
     {
       byLevel[m.minZmax].push_back(
           Segment{Point{key.first.first, key.first.second}, Point{key.second.first, key.second.second}});

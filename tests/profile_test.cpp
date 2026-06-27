@@ -4,8 +4,8 @@
 using leadline::profile::registry;
 using leadline::profile::ScopedTimer;
 
-// Реестр глобален и накапливается через весь прогон, поэтому ярлыки тут уникальны,
-// а сам реестр НЕ сбрасываем (иначе затрём пер-тестовые замеры харнеса).
+// Registry is global and accumulates through entire run, so labels here are unique,
+// and registry itself is NOT reset (else we'd erase per-test harness measurements).
 
 LL_TEST(profiler_counts_calls)
 {
@@ -28,8 +28,8 @@ LL_TEST(profiler_excludes_child_time)
   REQUIRE(registry().count("ll_selftest_child") == 1);
   const auto &p = registry().at("ll_selftest_parent");
   const auto &c = registry().at("ll_selftest_child");
-  // Родитель включает ребёнка: его inclusive не меньше inclusive ребёнка,
-  // а его self (exclusive) не больше его же inclusive.
+  // Parent includes child: its inclusive not less than child's inclusive,
+  // and its self (exclusive) not more than its own inclusive.
   CHECK(p.inclNanos >= c.inclNanos);
   CHECK(p.selfNanos <= p.inclNanos);
 }

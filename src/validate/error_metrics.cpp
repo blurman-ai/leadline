@@ -13,7 +13,7 @@ namespace leadline
 namespace
 {
 
-constexpr double kWallBand = 25.0; // мировой полу-ширина зоны стены (исключается из честного сравнения)
+constexpr double kWallBand = 25.0; // world half-width of wall zone (excluded from fair comparison)
 
 struct Acc
 {
@@ -66,7 +66,7 @@ Region regionOf(const SeabedParams &p, double wx, double wy)
   return Region::Slope;
 }
 
-// Сэмплировать обе поверхности во всех узлах правды внутри оболочки, накопить ошибки по регионам.
+// Sample both surfaces at all truth nodes inside hull, accumulate errors by region.
 void accumulateAll(const ValidationInput &in, std::array<Acc, 4> &nAcc, std::array<Acc, 4> &gAcc)
 {
   int hint = 0;
@@ -81,7 +81,7 @@ void accumulateAll(const ValidationInput &in, std::array<Acc, 4> &nAcc, std::arr
       const int f = locateFace(in.dcel, q, hint);
       if (f < 0)
       {
-        continue; // вне выпуклой оболочки
+        continue; // outside convex hull
       }
       hint = f;
       const std::size_t r = static_cast<std::size_t>(regionOf(in.params, wx, wy));

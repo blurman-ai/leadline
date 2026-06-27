@@ -5,18 +5,18 @@
 namespace leadline
 {
 
-// Точный знак ориентации тройки (a, b, c):
-//   > 0  -- c слева от направленного ab (против часовой, CCW);
-//   < 0  -- c справа (по часовой, CW);
-//   = 0  -- a, b, c коллинеарны.
-// Вычисляется в целых __int128 -> знак математически точен (без double/epsilon).
+// Exact sign of orientation of triple (a, b, c):
+//   > 0  -- c is left of directed ab (counter-clockwise, CCW);
+//   < 0  -- c is right (clockwise, CW);
+//   = 0  -- a, b, c are collinear.
+// Computed in __int128 integers -> sign is mathematically exact (no double/epsilon).
 [[nodiscard]] int orient2d(const Point &a, const Point &b, const Point &c);
 
-// Точный знак положения d относительно окружности через a, b, c (a, b, c заданы CCW):
-//   > 0  -- d внутри окружности;
-//   < 0  -- d снаружи;
-//   = 0  -- d на окружности.
-// Точно при |координаты| <= kGridMax (см. grid.h, DECISIONS.md).
+// Exact sign of position d relative to circle through a, b, c (a, b, c given CCW):
+//   > 0  -- d inside circle;
+//   < 0  -- d outside;
+//   = 0  -- d on circle.
+// Exact when |coords| <= kGridMax (see grid.h, DECISIONS.md).
 [[nodiscard]] int inCircle(const Point &a, const Point &b, const Point &c, const Point &d);
 
 } // namespace leadline

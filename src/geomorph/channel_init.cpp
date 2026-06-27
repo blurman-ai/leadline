@@ -10,7 +10,7 @@ std::vector<char> classifyChannels(const FlowAccum &fa, double threshold)
   std::vector<char> channel(fa.area.size(), 0);
   for (std::size_t i = 0; i < fa.area.size(); ++i)
   {
-    if (fa.sink[i]) // депрессия: накопление неполно ⇒ не помечаем руслом
+    if (fa.sink[i]) // depression: accumulation incomplete ⇒ not marked as channel
     {
       continue;
     }

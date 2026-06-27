@@ -21,8 +21,8 @@ struct Mesh
   Dcel dcel;
 };
 
-// Плоский наклонный меш руками: сетка точек на [0,1000]², depth = 5 + 0.02·y (растёт по +y). Constraint-ов
-// нет ⇒ чистая Делоне, граница = выпуклая оболочка (без контуров, без «crossing constraints»).
+// Hand-built tilted planar mesh: grid on [0,1000]², depth = 5 + 0.02·y (grows toward +y). No constraints
+// ⇒ pure Delaunay, boundary = convex hull (no contours, no "crossing constraints").
 Mesh planeMesh()
 {
   CdtInput in;
@@ -41,8 +41,8 @@ Mesh planeMesh()
 
 } // namespace
 
-// Инвариант 1 (consistency): на наклонной плоскости (глубина растёт по +y) антиградиент каждой грани
-// коллинеарен истинному скату — строго вниз по +y, без x-компоненты.
+// Invariant 1 (consistency): on tilted plane (depth grows toward +y) anti-gradient of each face
+// is collinear with true descent — strictly down toward +y, no x-component.
 LL_TEST(flow_direction_tilted_plane_points_downslope)
 {
   const Mesh mesh = planeMesh();
@@ -53,15 +53,15 @@ LL_TEST(flow_direction_tilted_plane_points_downslope)
     {
       continue;
     }
-    CHECK(std::fabs(f.dirX) < 1e-6); // нет поперечной составляющей
-    CHECK(f.dirY > 0.999); // вниз по склону = в сторону большей глубины (+y)
+    CHECK(std::fabs(f.dirX) < 1e-6); // no cross-component
+    CHECK(f.dirY > 0.999);           // downslope = toward greater depth (+y)
     ++checked;
   }
   CHECK(checked > 0);
 }
 
-// Инвариант 2 (переход согласован): цепочка downstreamEdge → neighborFace на монотонном склоне доходит до
-// границы за конечное число шагов БЕЗ циклов (на не-pit гранях).
+// Invariant 2 (transition coherent): chain downstreamEdge → neighborFace on monotone slope reaches
+// boundary in finite steps WITHOUT cycles (on non-pit faces).
 LL_TEST(flow_direction_chain_descends_to_boundary)
 {
   const Mesh mesh = planeMesh();
@@ -75,13 +75,13 @@ LL_TEST(flow_direction_chain_descends_to_boundary)
     {
       if (!seen.insert(f).second)
       {
-        ok = false; // вернулись в посещённую грань = цикл
+        ok = false; // returned to visited face = cycle
         break;
       }
       const std::optional<int> e = downstreamEdge(mesh.tin, mesh.dcel, f);
       if (!e)
       {
-        break; // граница/барьер/pit
+        break; // boundary/barrier/pit
       }
       f = neighborFace(mesh.dcel, *e);
       if (f < 0)
@@ -94,25 +94,25 @@ LL_TEST(flow_direction_chain_descends_to_boundary)
   }
 }
 
-// Инвариант 3 (точность предиката): два ТОНКИХ треугольника (высота 5 над базой 1000), общее ребро (1,3) у
-// глубокой вершины 3. CDT режет такие по аспекту — собираем меш руками. Сток грани 0 идёт к вершине 3 и
-// должен выйти через ВНУТРЕННЕЕ ребро (1,3) к грани 1. Сторона выхода решается ТОЧНЫМ orient2d, не float.
+// Invariant 3 (predicate exactness): two THIN triangles (height 5 over base 1000), shared edge (1,3) at
+// deep vertex 3. CDT cuts such by aspect — build mesh by hand. Flow of face 0 goes to vertex 3 and
+// must exit through INTERIOR edge (1,3) to face 1. Exit side decided by EXACT orient2d, not float.
 LL_TEST(flow_direction_exit_edge_exact_on_thin_triangle)
 {
   ConstrainedTriangulation ct;
-  ct.mesh.vertices = {{0, 0}, {1000, 0}, {2000, 0}, {1000, 5}}; // 3 — почти на линии y=0 (тонкие грани)
-  ct.mesh.triangles = {Triangle{0, 1, 3}, Triangle{1, 2, 3}}; // общее вертикальное ребро (1,3) при x=1000
+  ct.mesh.vertices = {{0, 0}, {1000, 0}, {2000, 0}, {1000, 5}}; // 3 — nearly on line y=0 (thin faces)
+  ct.mesh.triangles = {Triangle{0, 1, 3}, Triangle{1, 2, 3}};   // shared vertical edge (1,3) at x=1000
   const Dcel dcel = buildDcel(ct);
-  const TinField tin = buildTinField(ct, {0.0, 10.0, 20.0, 10.0}); // глубина растёт по +x ⇒ сток грани 0 → +x
+  const TinField tin = buildTinField(ct, {0.0, 10.0, 20.0, 10.0}); // depth grows toward +x ⇒ flow of face 0 → +x
   const std::optional<int> e = downstreamEdge(tin, dcel, 0);
-  REQUIRE(e.has_value());             // не барьер: выход во внутреннее ребро
-  CHECK(neighborFace(dcel, *e) == 1); // сток грани 0 уходит в смежную грань 1
+  REQUIRE(e.has_value());             // not barrier: exit to interior edge
+  CHECK(neighborFace(dcel, *e) == 1); // flow of face 0 goes to adjacent face 1
   const int o = dcel.halfEdges[static_cast<std::size_t>(*e)].origin;
   const int d = halfEdgeDest(dcel, *e);
-  CHECK(o == 3 || d == 3); // выход через ребро, инцидентное глубокой вершине 3
+  CHECK(o == 3 || d == 3); // exit through edge incident to deep vertex 3
 }
 
-// Инвариант 4 (детерминизм): один вход → байт-идентичный набор FaceFlow.
+// Invariant 4 (determinism): one input → byte-identical set of FaceFlow.
 LL_TEST(flow_direction_is_deterministic)
 {
   const Mesh mesh = planeMesh();

@@ -28,7 +28,7 @@ using leadline::TinField;
 namespace
 {
 
-// Один треугольник: узлы (0,0)d10, (100,0)d20, (50,80)d15 (в порядке ввода). dABC = 8000.
+// One triangle: nodes (0,0)d10, (100,0)d20, (50,80)d15 (in input order). dABC = 8000.
 struct Fixture
 {
   TinField tin;
@@ -47,30 +47,30 @@ Fixture makeFixture()
 
 } // namespace
 
-// Барицентрика: ручные значения. (50,0) на ребре -> 15; (10,8) внутри -> 11; вершина -> её глубина.
+// Barycentric: manual values. (50,0) on edge -> 15; (10,8) inside -> 11; vertex -> its depth.
 LL_TEST(sample_barycentric_hand_values)
 {
   const Fixture f = makeFixture();
-  CHECK(baryDepth(f.tin, 0, Point{50, 0}) == 15.0); // середина ребра 10<->20
+  CHECK(baryDepth(f.tin, 0, Point{50, 0}) == 15.0); // midpoint of edge 10<->20
   CHECK(baryDepth(f.tin, 0, Point{10, 8}) == 11.0); // λ=(0.85,0.05,0.10) -> 88000/8000
-  CHECK(baryDepth(f.tin, 0, Point{0, 0}) == 10.0);  // в вершине -> глубина точно
+  CHECK(baryDepth(f.tin, 0, Point{0, 0}) == 10.0);  // at vertex -> exact depth
   CHECK(baryDepth(f.tin, 0, Point{100, 0}) == 20.0);
   CHECK(baryDepth(f.tin, 0, Point{50, 80}) == 15.0);
 }
 
-// Локализация: точка внутри -> грань 0; точка вне оболочки -> -1 / nullopt.
+// Localization: point inside -> face 0; point outside hull -> -1 / nullopt.
 LL_TEST(sample_locate_and_outside)
 {
   const Fixture f = makeFixture();
   CHECK(locateFace(f.dcel, Point{40, 20}, 0) == 0);
-  CHECK(locateFace(f.dcel, Point{500, 500}, 0) == -1); // вне треугольника-оболочки
+  CHECK(locateFace(f.dcel, Point{500, 500}, 0) == -1); // outside triangle hull
   CHECK(!sampleDepth(f.tin, f.dcel, Point{500, 500}).has_value());
   const std::optional<double> z = sampleDepth(f.tin, f.dcel, Point{10, 8});
   REQUIRE(z.has_value());
   CHECK(z.value() == 11.0);
 }
 
-// Детерминизм: две локализации с разным стартом дают ту же грань и ту же глубину.
+// Determinism: two localizations with different starts yield the same face and same depth.
 LL_TEST(sample_is_deterministic)
 {
   const Fixture f = makeFixture();

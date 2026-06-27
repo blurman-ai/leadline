@@ -25,7 +25,7 @@ LL_TEST(soundings_are_sparse_subgrid_count)
 {
   const TruthField f = smallTruth(); // 21x21
   const Quantizer q(1.0, 0.0, 0.0);
-  // step 5 -> индексы 0,5,10,15,20 по каждой оси = 5 -> 25 соундингов.
+  // step 5 -> indices 0,5,10,15,20 on each axis = 5 -> 25 soundings.
   CHECK(sampleSoundings(f, 5, q).size() == 25);
 }
 
@@ -35,7 +35,7 @@ LL_TEST(sounding_depth_matches_truth)
   const Quantizer q(1.0, 0.0, 0.0);
   const std::vector<Sounding> s = sampleSoundings(f, 5, q);
   REQUIRE(!s.empty());
-  CHECK(s.front().depth == f.at(0, 0)); // первый узел = (0,0)
+  CHECK(s.front().depth == f.at(0, 0)); // first node = (0,0)
   CHECK(s.front().pos.x == 0);
   CHECK(s.front().pos.y == 0);
 }

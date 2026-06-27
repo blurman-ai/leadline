@@ -1,41 +1,41 @@
-# 007 — Сэмплирование редких соундингов
+# 007 — Sparse sounding sampling
 
-- Стадия: 1
-- Модуль: INGEST
-- Сложность: quick_win
-- Зависит от: 003, 005
-- Блокирует: 008, 010
+- Stage: 1
+- Module: INGEST
+- Complexity: quick_win
+- Depends on: 003, 005
+- Blocks: 008, 010
 
-## Цель
+## Goal
 
-Набрать из truth несколько разреженных промеров глубины (соундингов) — вторая часть
-разреженного входа (BRIEF §4).
+Collect a few sparse depth soundings from truth — second part of
+sparse input (BRIEF §4).
 
-## Что сделать
+## What to do
 
-- Детерминированная выборка N точек (регулярная решётка/стратифицированно, без RNG, либо
-  с фиксированным сидом по индексу).
-- Значение z из truth, координаты квантизованы на целочисленную сетку, помечены immutable.
-- Сериализация соундингов.
+- Deterministic sample of N points (regular grid/stratified, no RNG, or
+  with fixed seed per index).
+- z value from truth, coordinates quantized to integer grid, marked immutable.
+- Serialize soundings.
 
 ## Acceptance (DoD)
 
-- Соундинги на целочисленной сетке, immutable, воспроизводятся точно.
-- Плотность «как у бедного чарта» (видно на гейте Стадии 1).
-- Детерминировано (без `Math.random`/wall-clock).
+- Soundings on integer grid, immutable, reproduced exactly.
+- Density "like poor chart" (visible on Stage 1 gate).
+- Deterministic (no `Math.random`/wall-clock).
 
-## Публичные источники
+## Public sources
 
-— (стандартная выборка).
+— (standard sampling).
 
-## Заметки clean-room
+## Clean-room notes
 
-Точки промеров — синтетические, не из реальных данных.
+Sounding points — synthetic, not from real data.
 
 ---
 
-## Результат (выполнено 2026-06-19)
-- **Реализовано:** src/sounding_sample.{h,cpp} — `Sounding` (pos на сетке + depth), `sampleSoundings(field, step, quant)`.
-- **Как работает:** регулярная подсетка каждый `step`-й узел truth → позиция квантизуется на целочисленную сетку, depth берётся из truth; детерминировано (без RNG).
-- **Проверено:** tests/sounding_test.cpp (3 теста: счёт подсетки 5×5=25, depth=truth и pos=(0,0) у первого, детерминизм). Все гейты зелёные.
-- **С чем связана:** вход — truth (005); выход — соундинги в чарт (008), оверлей (009), инвариант (010).
+## Result (completed 2026-06-19)
+- **Implemented:** src/sounding_sample.{h,cpp} — `Sounding` (pos on grid + depth), `sampleSoundings(field, step, quant)`.
+- **How it works:** regular subgrid every `step`-th truth node → position quantized to integer grid, depth taken from truth; deterministic (no RNG).
+- **Verified:** tests/sounding_test.cpp (3 tests: subgrid count 5×5=25, depth=truth and pos=(0,0) at first, determinism). All gates green.
+- **Connects to:** input — truth (005); output — soundings to chart (008), overlay (009), invariant (010).

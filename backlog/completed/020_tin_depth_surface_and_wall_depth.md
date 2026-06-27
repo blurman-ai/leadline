@@ -1,50 +1,50 @@
-# 020 — TIN-поверхность глубины + честная глубина узлов стены
+# 020 — TIN depth surface + honest wall node depth
 
-- Стадия: 3
-- Модуль: INTERPOLATE / CDT
-- Сложность: medium
-- Зависит от: 015, 016, 017
-- Блокирует: 021, 022
+- Stage: 3
+- Module: INTERPOLATE / CDT
+- Complexity: medium
+- Depends on: 015, 016, 017
+- Blocks: 021, 022
 
-## Цель
+## Goal
 
-Дать **depth-bearing TIN** — поверхность глубины над CDT (P1/линейная на гранях) и убрать
-заглушку 0.0 у узлов стены (иначе ложный мелкий «шип» в глубокой воде ломает интерполяцию).
+Provide **depth-bearing TIN** — depth surface over CDT (P1/linear on faces) and remove
+0.0 stub at wall nodes (else false shallow "spike" in deep water breaks interpolation).
 
-## Что сделать
+## What to do
 
-- `resolveWallNodeDepth(dcel, wallNode, depth)`: каждый wall-узел (маска `wallNode` из
-  `cdtInputFromChart`) получает глубину единственного ближайшего НЕ-стенного соседа по one-ring
-  DCEL (квадрат длины ребра; ties → меньший индекс). Детерминировано, из чарта.
-- `CdtInput` несёт `std::vector<bool> wallNode` (true у узлов, впервые созданных стеной).
+- `resolveWallNodeDepth(dcel, wallNode, depth)`: each wall node (mask `wallNode` from
+  `cdtInputFromChart`) gets depth of nearest non-wall neighbor by one-ring DCEL (squared
+  edge length; ties → smaller index). Deterministic, from chart.
+- `CdtInput` carries `std::vector<bool> wallNode` (true for nodes first created by wall).
 - `tin_field.{h,cpp}`: `TinField{ct, depth}`, `buildTinField(ct, depth)` (assert
-  size==vertices), `faceDepths(tin, face)` → три угловые глубины в порядке вершин.
+  size==vertices), `faceDepths(tin, face)` → three corner depths in vertex order.
 
 ## Acceptance (DoD)
 
-- Узлы стены после фикса ≠ 0 и равны глубине реального соседа (тест с «зубами» против шипа).
-- Не-стенные глубины не изменены; originals-exact держится.
-- Детерминизм: два прогона идентичны.
+- Wall nodes after fix ≠ 0 and equal depth of real neighbor (test with "teeth" against spike).
+- Non-wall depths unchanged; originals-exact holds.
+- Determinism: two runs identical.
 
-## Публичные источники
+## Public sources
 
-de Berg et al. *Computational Geometry* §9 (TIN, кусочно-линейное поле); Shepard 1968 (k=1
-nearest-neighbour gap-fill). См. DECISIONS 2026-06-20 (Стадия 3).
+de Berg et al. *Computational Geometry* §9 (TIN, piecewise-linear field); Shepard 1968
+(k=1 nearest-neighbour gap-fill). See DECISIONS 2026-06-20 (Stage 3).
 
-## Заметки clean-room
+## Clean-room notes
 
-Одно-z значение НЕ передаёт двусторонний скачок стены — z-дубль отложен на Стадию 4 (честно).
+Single z-value does NOT convey two-sided wall jump — z-duplicate deferred to Stage 4 (honestly).
 
 ---
 
-## Результат (выполнено 2026-06-20)
-- **Реализовано:** `resolveWallNodeDepth(dcel, in)` в `cdt_input` (+ маска `CdtInput.wallNode`);
-  `tin_field.{h,cpp}` (`TinField{ct, depth}`, `buildTinField` с assert выравнивания, `faceDepths`).
-- **Как работает:** узел стены, впервые созданный стеной (а не совпавший с соундингом), несёт
-  заглушку 0; resolve берёт глубину ближайшего НЕ-стенного соседа по one-ring DCEL (квадрат
-  длины ребра; ties → меньший индекс). `faceDepths` отдаёт три угловые глубины грани (порядок a,b,c).
-- **Проверено:** `wall_depth_test` («зубы»: узлы стены 0 → реальная глубина 10..14, не-стенные
-  не тронуты, детерминизм); `tin_field_test` (выравнивание + faceDepths).
-- **Чем управляется:** только структура чарта; параметров-тюнинга нет.
-- **С чем связана:** питает [021](021_face_marching_contour_tin.md); глубина — Shepard k=1 (DECISIONS).
-- **Диагностика:** если у стены на гейте мелкий «бычий глаз» — resolve не отработал / сосед за стеной.
+## Result (completed 2026-06-20)
+- **Implemented:** `resolveWallNodeDepth(dcel, in)` in `cdt_input` (+ mask `CdtInput.wallNode`);
+  `tin_field.{h,cpp}` (`TinField{ct, depth}`, `buildTinField` with alignment assert, `faceDepths`).
+- **How it works:** wall node first created by wall (not coincident with sounding) carries
+  stub 0; resolve takes depth of nearest non-wall neighbor by one-ring DCEL (squared edge
+  length; ties → smaller index). `faceDepths` gives three corner depths of face (order a,b,c).
+- **Verified:** `wall_depth_test` ("teeth": wall nodes 0 → real depth 10..14, non-wall
+  untouched, determinism); `tin_field_test` (alignment + faceDepths).
+- **Controlled by:** chart structure only; no tuning params.
+- **Linked to:** feeds [021](021_face_marching_contour_tin.md); depth — Shepard k=1 (DECISIONS).
+- **Diagnostics:** if wall on gate has shallow "bullseye" — resolve didn't work / neighbor beyond wall.

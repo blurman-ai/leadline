@@ -1,89 +1,63 @@
-# 043 — Coons patch как интерполянт на гранях: честная гипотеза против P1
+# 043 — Coons patch as interpolant on faces: honest hypothesis vs P1
 
-- Стадия: 4
-- Модуль: INTERPOLATE / VALIDATE
-- Сложность: hard
-- Зависит от: 020 (TIN-поверхность глубины), validate/error_metrics (RMSE vs truth), 040 (вставка вершин)
-- Блокирует: — (отдельная попытка побить P1; не на критическом пути)
+- Stage: 4
+- Module: INTERPOLATE / VALIDATE
+- Complexity: hard
+- Depends on: 020 (TIN depth surface), validate/error_metrics (RMSE vs truth), 040 (vertex insertion)
+- Blocks: — (separate attempt to beat P1; not critical path)
 
-## Контекст (прочти первым)
+## Context (read first)
 
-DECISIONS 2026-06-20: **P1 на Делоне-TIN почти оптимален**; аппроксимирующие операторы
-(kernel-mean, MLS) наив **проиграли**. Coons — **другой класс**: трансфинитный,
-**интерполирующий** границу (не размывает). Поэтому достоин отдельного контролируемого теста —
-но **без обещаний**. Любой исход — результат; параметры не подгонять ради числа (стоп-флаг 030).
+DECISIONS 2026-06-20: **P1 on Delaunay TIN nearly optimal**; approximating operators (kernel-mean, MLS) naive **lost**. Coons—**different class**: transfinite, **interpolating** boundary (doesn't blur). Therefore worthy of separate controlled test—but **without promises**. Any outcome is a result; don't tune parameters for the number (stop-flag 030).
 
-## Что сделать
+## What to do
 
-- `src/interpolate/coons.{h,cpp}` — новый estimator (Open/Closed: + 1 строка регистрации, ядро
-  cdt/dcel не трогаем). Bilinearly-blended Coons (Coons 1967; Farin 2002).
-- **Triangle vs quad (загвоздка):** выбрать один путь и зафиксировать в DECISIONS:
-  (а) треугольный Coons (Side-Vertex/Side-Side, PLOS One 2020), либо (б) quad из пары смежных
-  граней.
-- **Качество грани** (где Coons безопасен) — **свой публичный критерий** (min-angle /
-  aspect ratio); конкретный порог без публичного источника — калибровать, не выдавать за метод.
-- Bracket-кламп; originals-exact; детерминизм.
+- `src/interpolate/coons.{h,cpp}`—new estimator (Open/Closed: + 1 registration line, core cdt/dcel untouched). Bilinearly-blended Coons (Coons 1967; Farin 2002).
+- **Triangle vs quad (catch):** choose one path and fix in DECISIONS: (a) triangular Coons (Side-Vertex/Side-Side, PLOS One 2020), or (b) quad from pair of adjacent faces.
+- **Face quality** (where Coons safe)—**own public criterion** (min-angle / aspect ratio); concrete threshold without public source—calibrate, don't claim as method.
+- Bracket-clamp; originals-exact; determinism.
 
-## Непрерывная сшивка соседних патчей (критично — см. 055)
+## Continuous stitching of adjacent patches (critical—see 055)
 
-Coons-патч интерполирует СВОЮ границу, но это **не гарантирует** согласования с СОСЕДНИМ патчем на
-общем шве: два независимо посчитанных лоскута дают на общей границе скачок/излом — ровно тот класс
-дефекта, что вьювер намерил на per-face добавке (68% рёбер, до 1.44 м). Партия независимо
-посчитанных патчей обязана быть согласована на общих швах, а не просто посчитана пачкой.
+Coons patch interpolates ITS boundary, but this **doesn't guarantee** compatibility with NEIGHBORING patch on shared seam: two independently computed patches give jump/crease on common edge—exactly the defect class the viewer measured on per-face add (68% edges, to 1.44 m). A batch of independently computed patches must be compatible on shared seams, not just computed in a pack.
 
-- **C0 на шве:** соседние лоскуты используют **общие граничные кривые** → значения совпадают.
-- **C1 на шве (желательно):** согласованные **cross-boundary derivatives** (поперечные производные) —
-  иначе шов виден как излом. Найти и процитировать публичное условие гладкой сшивки Кунс/Безье-лоскутов.
-- **Через crease/стену сшивать НЕ надо** — разрыв там законен (барьер смежности DCEL; механизм
-  crease-рёбер заведён в [055](055_surface_continuity_creases.md)).
-- Полная трактовка непрерывности (per-vertex величины, crease-барьеры, ловушка θ-оси, кламп по
-  вершинному диапазону) — в **055**; здесь держим только инвариант сшивки и не дублируем.
+- **C0 on seam:** adjacent patches use **common boundary curves** → values match.
+- **C1 on seam (desired):** compatible **cross-boundary derivatives**—else seam visible as crease. Find and cite public smooth-stitching condition for Coons/Bézier patches.
+- **DON'T stitch through crease/wall**—discontinuity there is legal (DCEL adjacency barrier; crease-edge mechanism set up in [055](055_surface_continuity_creases.md)).
+- Full continuity treatment (per-vertex values, crease barriers, θ-axis trap, clamp by vertex range)—in **055**; here we keep only stitching invariant and don't duplicate.
 
-## ЧЕСТНЫЙ ТЕСТ (критично)
+## HONEST TEST (critical)
 
-- Тот же валидатор RMSE vs held-out truth, что выявил проигрыш геоморфа. Coons vs P1 на
-  канале / банке / склоне. Три исхода (бьёт / не бьёт / зависит от формы) — **все результат**,
-  не подгонять параметры ради картинки.
+- Same RMSE validator vs held-out truth that revealed geomorph loss. Coons vs P1 on channel / bank / slope. Three outcomes (beats / doesn't / depends on form)—**all results**, don't tune parameters for picture.
 
 ## Acceptance (DoD)
 
-- **Гейт-вклад:** сечение P1 vs Coons vs truth; честная таблица RMSE per-region.
-- **Инвариант-тесты** (`tests/coons_test.cpp`, `LL_TEST`):
-  - *Граница:* Coons точно проходит через граничные кривые (интерполирует — 0 откл. на границе).
-  - *Линейность:* на линейных данных Coons == P1 (трансфинит на линейной границе = плоскость).
-  - *Сшивка (C0):* на общей НЕ-crease границе двух соседних патчей значения совпадают (скачок < eps);
-    через crease/стену разрыв сохранён. (Continuity-инвариант, синхронно с 055.)
-  - *Bracket* + *originals-exact* + *детерминизм*.
-- (правило проекта: стадия не существует без гейт-картинки И инвариант-теста)
+- **Gate contribution:** section P1 vs Coons vs truth; honest RMSE table per-region.
+- **Invariant tests** (`tests/coons_test.cpp`, `LL_TEST`):
+  - *Boundary:* Coons passes exactly through boundary curves (interpolates—0 deviation on boundary).
+  - *Linearity:* on linear data Coons == P1 (transfinite on linear boundary = plane).
+  - *Stitching (C0):* on common non-crease boundary of two adjacent patches values match (jump < eps); through crease/wall discontinuity preserved. (Continuity-invariant, synchronized with 055.)
+  - *Bracket* + *originals-exact* + *determinism*.
+- (project rule: a stage doesn't exist without a gate image AND invariant tests)
 
-## Публичные источники
+## Public sources
 
 - docs/GEOMORPHOLOGY_METHODS.md §14.3, §9.
 - **Coons, S.A. (1967).** Surfaces for CAD of Space Forms. MIT Project MAC, MAC-TR-41. (verified)
 - **Farin, G. (2002).** Curves and Surfaces for CAGD, 5th ed. Morgan Kaufmann. (verified)
-- **C1 triangular Coons** … Side-Side/Side-Vertex operators. *PLOS One* (2020).
-  DOI:10.1371/journal.pone.0231617. (verified — CC-BY)
+- **C1 triangular Coons**…Side-Side/Side-Vertex operators. *PLOS One* (2020).
+  DOI:10.1371/journal.pone.0231617. (verified—CC-BY)
 
-## Clean-room заметки
+## Clean-room notes
 
-- Coons — public-domain классика CAGD, патентно чист: реализовать по формуле.
-- Критерий «где патч безопасен» (качество грани) — собственный публичный (min-angle /
-  aspect ratio); без источника на конкретный порог не выдавать за опубликованный метод,
-  калибровать по held-out DTM.
-- Triangular-Coons формулу **сверить по тексту** PLOS One перед реализацией (стоп-флаг §13.16).
-- TIN-only; новые вершины строго внутри грани / на constrained-ребре; bracket; per-commit лимиты.
+- Coons—public-domain CAGD classic, patent-clear: implement by formula.
+- Criterion "where patch safe" (face quality)—own public (min-angle / aspect ratio); without source for concrete threshold don't claim as published method, calibrate by held-out DTM.
+- Triangular-Coons formula **verify by text** in PLOS One before coding (stop-flag §13.16).
+- TIN-only; new vertices strictly inside face / on constrained edge; bracket; per-commit limits.
 
-## План (2026-06-23, агент 043 — СПАЙК)
-Гипотеза: Coons/transfinite-patch поверхность между контурами точнее P1 (наив). СПАЙК — проверить и честно
-зафиксировать (любой исход результат). Новый src/interpolate/coons.{h,cpp} (стаб готов, в CMake): реализуй
-bilinear Coons patch на грани/между контур-сегментами (Coons 1967 / классика CAGD), сравни RMSE vs P1 vs
-truth на аналитике (как headline_gate). Сначала ОЦЕНИ существующие методы (clough_tocher, powell_sabin) —
-возможно Coons не нужен (CT уже C1). Тест: Coons линейно-точен (на плоскости = P1), originals exact,
-детерминизм. Гейт tools/coons_gate.cpp (стаб, в CMake): truth/P1/Coons + RMSE. Скептик 2-3 точки. ЧЕСТНО:
-если Coons не бьёт P1/CT — зафиксируй негатив (как 030/043 ожидает). МОЖНО: src/interpolate/coons.{h,cpp},
-tests/coons_test.cpp, tools/coons_gate.cpp, tools/plot_coons.py, gates/. НЕЛЬЗЯ: CMake/JOURNEY/DECISIONS/
-ядро, refine.* (040), коммит. Источник Coons 1967.
+## Plan (2026-06-23, agent 043—SPIKE)
+Hypothesis: Coons/transfinite-patch surface between contours more accurate than P1 (naive). SPIKE—test and honestly record (any outcome is result). New src/interpolate/coons.{h,cpp} (stub ready, in CMake): implement bilinear Coons patch on face/between contour-segments (Coons 1967 / CAGD classic), compare RMSE vs P1 vs truth on analytic (like headline_gate). First ASSESS existing methods (clough_tocher, powell_sabin)—Coons might not be needed (CT already C1). Test: Coons linearly-exact (on plane = P1), originals exact, determinism. Gate tools/coons_gate.cpp (stub, in CMake): truth/P1/Coons + RMSE. Skeptic 2–3 points. HONESTLY: if Coons doesn't beat P1/CT—record negative (as 030/043 expects). ALLOWED: src/interpolate/coons.{h,cpp}, tests/coons_test.cpp, tools/coons_gate.cpp, tools/plot_coons.py, gates/. FORBIDDEN: CMake/JOURNEY/DECISIONS/core, refine.* (040), commit. Source Coons 1967.
 
 
-## ✅ Завершено (2026-06-23)
-СПАЙК: Coons НЕ бьёт P1 (0.354 vs 0.348), избыточен (Nielson side-vertex уже есть). Честный негатив. 4 теста, гейт coons_spike.
+## ✅ Completed (2026-06-23)
+SPIKE: Coons does NOT beat P1 (0.354 vs 0.348), redundant (Nielson side-vertex already exists). Honest negative. 4 tests, gate coons_spike.

@@ -1,12 +1,12 @@
-// КЛАССИФИКАТОР ЩЕПОК по ПРОДУКТОВОМУ вреду (задача 058). Щепка = грань с минимальным углом < 10°.
-// Гипотеза автора: щепка, чьё САМОЕ ДЛИННОЕ ребро лежит НА constrained-ребре (контур/стена), безвредна —
-// она прижата к существующему контуру, где НОВАЯ синтетическая изобата не рисуется. Вредны ВНУТРЕННИЕ
-// (longest edge не constrained) — они искажают межконтурную поверхность, где живут синтетические изобаты.
+// SLIVER CLASSIFIER by PRODUCT HARM (task 058). Sliver = face with minimum angle < 10°.
+// Author's hypothesis: sliver whose LONGEST EDGE lies ON constrained edge (contour/wall), harmless —
+// pinned to existing contour where NO NEW synthetic isobath is drawn. HARMFUL: INTERIOR
+// (longest edge NOT constrained) — distort inter-contour surface where synthetic isobaths live.
 //
-// Скептик-проверка: для on-constraint щепок смотрим разброс глубин ПОПЕРЁК щепки (max-min глубина вершин)
-// против интервала изобат — если < интервала, ни одна изобата её не пересечёт (benign подтверждён). Плюс
-// ФАКТИЧЕСКИЙ прогон генератора изобат (contourLevels по TIN) на уровнях чарта: считаем, сколько отрезков
-// изобат попадает в on-constraint vs interior щепки. ИНСТРУМЕНТ (ungated lizard), ядро геометрии не трогаем.
+// Skeptic check: for on-constraint slivers watch depth SPREAD ACROSS sliver (max-min vertex depth)
+// vs isobath interval — if < interval, no isobath can cross (benign confirmed). Plus
+// ACTUAL run of isobath generator (contourLevels over TIN) at chart levels: count how many isobath
+// segments fall in on-constraint vs interior slivers. TOOL (ungated lizard), core geometry untouched.
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -54,7 +54,7 @@ double len2(const Point &a, const Point &b)
   return dx * dx + dy * dy;
 }
 
-// Индексы вершин самого длинного ребра грани (та же логика, что в sliver.cpp).
+// Indices of longest edge vertices of face (same logic as sliver.cpp).
 std::pair<int, int> longestEdgeIdx(const Triangle &t, const std::vector<Point> &v)
 {
   const double ab = len2(v[static_cast<std::size_t>(t.a)], v[static_cast<std::size_t>(t.b)]);
@@ -81,8 +81,8 @@ CMap buildConstraintMap(const std::vector<ConstraintSegment> &cs)
 
 bool isCon(const CMap &cmap, int u, int v) { return cmap.count({std::min(u, v), std::max(u, v)}) > 0; }
 
-// Точный предикат: пересекает ли ХОТЬ ОДИН уровень изобаты строго интервал глубин [dmin,dmax] вершин щепки?
-// Если да — изобата проходит ЧЕРЕЗ эту щепку (потенциально спорная/искажённая). levels отсортированы.
+// Exact predicate: does ANY isobath level strictly cross depth interval [dmin,dmax] of sliver vertices?
+// If yes — isobath passes THROUGH this sliver (potentially disputed/distorted). levels sorted.
 bool levelInside(const std::vector<double> &levels, double dmin, double dmax)
 {
   for (const double L : levels)
@@ -95,7 +95,7 @@ bool levelInside(const std::vector<double> &levels, double dmin, double dmax)
   return false;
 }
 
-// Соседние уровни изобат для глубины d -> локальный интервал. Если d вне диапазона, берём ближайший интервал.
+// Neighboring isobath levels for depth d -> local interval. If d out of range, take nearest interval.
 double localInterval(const std::vector<double> &levels, double d)
 {
   if (levels.size() < 2)
@@ -133,8 +133,8 @@ struct ClassStats
   long onConSpreadLarge = 0; // >= interval -> could cram a false isobath
   double onConSpreadSum = 0.0;
   double onConSpreadMax = 0.0;
-  long onConLevelCrosses = 0; // ТОЧНО: уровень изобаты строго внутри [dmin,dmax] on-con щепки
-  long intLevelCrosses = 0; // ТОЧНО: то же для внутренней щепки
+  long onConLevelCrosses = 0; // EXACT: isobath level strictly inside [dmin,dmax] on-con sliver
+  long intLevelCrosses = 0;   // EXACT: same for interior sliver
   // skeptic: interior slivers — depth spread (where synthetic isobaths actually live)
   long intSpreadCrossable = 0; // interior sliver whose depth spread >= interval (isobath may cross)
   // actual isobath hits (from contourLevels run)
@@ -143,7 +143,7 @@ struct ClassStats
   long isoSegInInterior = 0;
   long isoSegInNonSliver = 0;
 
-  // Прибавить счётчики одного чарта к агрегату (max — для onConSpreadMax).
+  // Add counters of one chart to aggregate (max — for onConSpreadMax).
   void add(const ClassStats &o)
   {
     verts += o.verts;
@@ -176,7 +176,7 @@ struct FaceClass
   bool interior = false;     // sliver with longest edge interior
 };
 
-// Классифицировать ОДНУ грань-щепку f и обновить агрегаты. Вынесено из цикла, чтобы держать сложность.
+// Classify ONE sliver face f and update aggregates. Extracted from loop to keep complexity.
 void classifySliver(const Triangle &t, const std::vector<Point> &v, const CMap &cmap, const std::vector<double> &dep,
                     const std::vector<double> &levels, ClassStats &st, FaceClass &fcf)
 {
@@ -226,7 +226,7 @@ void classifyChart(const std::string &path, ClassStats &st)
   const SparseChart chart = readChart(path);
   CdtInput in = cdtInputFromChart(chart);
   const ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
-  // wall-узлы: глубина-заглушка 0 -> резолвим, чтобы депт-разброс был осмысленным (как в chart_audit).
+  // wall nodes: depth-stub 0 -> resolve so depth-spread is meaningful (as in chart_audit).
   resolveWallNodeDepth(buildDcel(ct), in);
   const TinField tin = buildTinField(ct, in.depth);
 
@@ -255,7 +255,7 @@ void classifyChart(const std::string &path, ClassStats &st)
     }
   }
 
-  // ФАКТ: прогон генератора синтетических изобат на уровнях чарта; куда падают отрезки?
+  // FACT: run of synthetic isobath generator at chart levels; where do segments fall?
   const std::vector<IsoLevel> iso = contourLevels(tin, levels);
   for (const IsoLevel &lvl : iso)
   {
@@ -288,8 +288,8 @@ int main(int argc, char **argv)
     std::fprintf(stderr, "usage: sliver_classify <chart1> [chart2 ...]\n");
     return 2;
   }
-  std::printf("ЩЕПКИ по ПРОДУКТОВОМУ вреду: longest edge on-constraint (benign?) vs interior (harmful?)\n");
-  std::printf("minAngle<%.0f° = щепка. Уровни изобат берём из самого чарта.\n\n", kMinAngleDeg);
+  std::printf("SLIVERS by PRODUCT HARM: longest edge on-constraint (benign?) vs interior (harmful?)\n");
+  std::printf("minAngle<%.0f° = sliver. Isobath levels taken from chart itself.\n\n", kMinAngleDeg);
   std::printf("%-12s %-9s %-9s %-7s %-7s %-7s %-7s\n", "chart", "V", "F", "sliv", "onCon", "int", "int%");
 
   ClassStats agg;
@@ -297,7 +297,7 @@ int main(int argc, char **argv)
   {
     ClassStats one;
     classifyChart(argv[i], one);
-    // печать per-chart строки
+    // print per-chart row
     const double intFrac =
         one.slivers > 0 ? 100.0 * static_cast<double>(one.interior) / static_cast<double>(one.slivers) : 0.0;
     std::string name = argv[i];
@@ -308,38 +308,38 @@ int main(int argc, char **argv)
   }
 
   const double s = agg.slivers > 0 ? static_cast<double>(agg.slivers) : 1.0;
-  std::printf("\n=== ИТОГ по %d чартам ===\n", argc - 1);
-  std::printf("  вершин=%ld граней=%ld ЩЕПОК=%ld\n", agg.verts, agg.faces, agg.slivers);
-  std::printf("  on-constraint (longest edge на контуре/стене) = %ld (%.1f%%)  [contour=%ld wall=%ld]\n",
+  std::printf("\n=== TOTAL for %d charts ===\n", argc - 1);
+  std::printf("  verts=%ld faces=%ld SLIVERS=%ld\n", agg.verts, agg.faces, agg.slivers);
+  std::printf("  on-constraint (longest edge on contour/wall) = %ld (%.1f%%)  [contour=%ld wall=%ld]\n",
               agg.onConstraint, 100.0 * agg.onConstraint / s, agg.onContour, agg.onWall);
-  std::printf("  ВНУТРЕННИХ (longest edge свободен) = %ld (%.1f%%)  <-- продуктово-значимый дефект\n", agg.interior,
+  std::printf("  INTERIOR (longest edge free) = %ld (%.1f%%)  <-- product-significant defect\n", agg.interior,
               100.0 * agg.interior / s);
-  std::printf("  (вторично) касается ЛЮБОГО constraint=%ld (%.1f%%), полностью внутренних=%ld (%.1f%%)\n", agg.touchAny,
+  std::printf("  (secondary) touches ANY constraint=%ld (%.1f%%), fully interior=%ld (%.1f%%)\n", agg.touchAny,
               100.0 * agg.touchAny / s, agg.fullyInterior, 100.0 * agg.fullyInterior / s);
 
-  std::printf("\n=== СКЕПТИК: benign-ность on-constraint щепок (депт-разброс vs интервал изобат) ===\n");
+  std::printf("\n=== SKEPTIC: benignness of on-constraint slivers (depth-spread vs isobath interval) ===\n");
   const double oc = agg.onConstraint > 0 ? static_cast<double>(agg.onConstraint) : 1.0;
-  std::printf("  spread < interval (изобата НЕ пересечёт -> benign) = %ld (%.1f%% от on-con)\n", agg.onConSpreadSmall,
+  std::printf("  spread < interval (isobath WON'T cross -> benign) = %ld (%.1f%% of on-con)\n", agg.onConSpreadSmall,
               100.0 * agg.onConSpreadSmall / oc);
-  std::printf("  spread >= interval (может втиснуть ложную изобату)  = %ld (%.1f%% от on-con)\n", agg.onConSpreadLarge,
+  std::printf("  spread >= interval (can squeeze false isobath)  = %ld (%.1f%% of on-con)\n", agg.onConSpreadLarge,
               100.0 * agg.onConSpreadLarge / oc);
-  std::printf("  средний spread on-con = %.3fм, макс = %.3fм\n", agg.onConSpreadSum / oc, agg.onConSpreadMax);
-  std::printf("  ТОЧНО: уровень изобаты строго внутри [dmin,dmax] on-con щепки = %ld (%.1f%% от on-con)\n",
+  std::printf("  mean spread on-con = %.3f m, max = %.3f m\n", agg.onConSpreadSum / oc, agg.onConSpreadMax);
+  std::printf("  EXACT: isobath level strictly inside [dmin,dmax] on-con sliver = %ld (%.1f%% of on-con)\n",
               agg.onConLevelCrosses, 100.0 * agg.onConLevelCrosses / oc);
 
-  std::printf("\n=== СКЕПТИК: ФАКТ — куда падают синтетические изобаты (прогон contourLevels) ===\n");
+  std::printf("\n=== SKEPTIC: FACT — where synthetic isobaths fall (contourLevels run) ===\n");
   const double it = agg.isoSegTotal > 0 ? static_cast<double>(agg.isoSegTotal) : 1.0;
-  std::printf("  отрезков изобат всего=%ld\n", agg.isoSegTotal);
-  std::printf("  в on-constraint щепках = %ld (%.2f%%)   <-- спорные (хугают контур)\n", agg.isoSegInOnCon,
+  std::printf("  isobath segments total=%ld\n", agg.isoSegTotal);
+  std::printf("  in on-constraint slivers = %ld (%.2f%%)   <-- disputed (hug contour)\n", agg.isoSegInOnCon,
               100.0 * agg.isoSegInOnCon / it);
-  std::printf("  во ВНУТРЕННИХ щепках   = %ld (%.2f%%)\n", agg.isoSegInInterior, 100.0 * agg.isoSegInInterior / it);
-  std::printf("  в НЕ-щепках (норма)    = %ld (%.2f%%)\n", agg.isoSegInNonSliver, 100.0 * agg.isoSegInNonSliver / it);
+  std::printf("  in INTERIOR slivers   = %ld (%.2f%%)\n", agg.isoSegInInterior, 100.0 * agg.isoSegInInterior / it);
+  std::printf("  in NON-slivers (norm)    = %ld (%.2f%%)\n", agg.isoSegInNonSliver, 100.0 * agg.isoSegInNonSliver / it);
 
-  std::printf("\n=== СКЕПТИК: внутренние щепки — реально ли там рисуются изобаты ===\n");
+  std::printf("\n=== SKEPTIC: interior slivers — are isobaths actually drawn there ===\n");
   const double iv = agg.interior > 0 ? static_cast<double>(agg.interior) : 1.0;
-  std::printf("  внутренних с spread>=interval (изобата может пройти) = %ld (%.1f%% от внутренних)\n",
+  std::printf("  interior with spread>=interval (isobath may pass) = %ld (%.1f%% of interior)\n",
               agg.intSpreadCrossable, 100.0 * agg.intSpreadCrossable / iv);
-  std::printf("  ТОЧНО: уровень строго внутри [dmin,dmax] внутренней щепки = %ld (%.1f%% от внутренних)\n",
+  std::printf("  EXACT: level strictly inside [dmin,dmax] interior sliver = %ld (%.1f%% of interior)\n",
               agg.intLevelCrosses, 100.0 * agg.intLevelCrosses / iv);
   return 0;
 }

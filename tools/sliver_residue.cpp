@@ -1,11 +1,11 @@
-// ОСТАТОК щепок ПОСЛЕ кластер-рефайнмента (077): почему ~3.5k spanning-щепок выживают на плотном чарте?
-// Классифицируем КАЖДУЮ оставшуюся spanning-щепку (min-угол < 10°, перепад глубины > eps) финального меша:
-//   - PINNED: острый кончик (апекс = min-угол вершина) на КОНСТРЕЙНД-ребре → мы их НЕ трогаем by design
-//             (правило автора «прижатые к контуру не трогать» — без bloat-каскада);
-//   - FREE:   апекс свободен → подлинный остаток алгоритма.
-// Различитель «реальный крутой склон vs почти-плоский артефакт» — ВЕЛИЧИНА перепада глубины поперёк щепки
-// (span). FREE-щепки с большим span между двумя контурами = настоящий крутой склон; с микро-span = артефакт.
-// ИНСТРУМЕНТ (ungated), ядро геометрии не трогаем — повторяет путь buildInsertDemo (collapse→iter→CDT).
+// RESIDUE of slivers AFTER cluster-refinement (077): why do ~3.5k spanning-slivers survive on dense chart?
+// Classify EACH remaining spanning-sliver (min-angle < 10°, depth span > eps) of final mesh:
+//   - PINNED: sharp apex (apex = min-angle vertex) on CONSTRAINED edge → we do NOT touch them by design
+//             (author's rule "pinned to contour do not touch" — no bloat cascade);
+//   - FREE:   apex is free → genuine algorithm residue.
+// Discriminator "real steep slope vs near-flat artifact" — MAGNITUDE of depth span across sliver
+// (span). FREE-slivers with large span between two contours = real steep slope; with micro-span = artifact.
+// INSTRUMENT (ungated), core geometry untouched — replicates buildInsertDemo path (collapse→iter→CDT).
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -38,7 +38,7 @@ double angleAt(const Point &a, const Point &b, const Point &c)
   return std::atan2(std::fabs(ux * vy - uy * vx), ux * vx + uy * vy) * 180.0 / kPi;
 }
 
-// Индекс вершины грани с наименьшим углом (острый кончик = апекс).
+// Index of face vertex with smallest angle (sharp apex = apex).
 int apexVertex(const Triangle &t, const Triangulation &m)
 {
   const Point &a = m.vertices[static_cast<std::size_t>(t.a)];
@@ -78,7 +78,7 @@ double triMinAngle(const Triangle &t, const Triangulation &m)
   return std::min({angleAt(a, b, c), angleAt(b, c, a), angleAt(c, a, b)});
 }
 
-// Гистограмма перепада глубины (м): <0.5 (почти-плоские артефакты) .. >5 (крутой склон).
+// Histogram of depth span (m): <0.5 (near-flat artifacts) .. >5 (steep slope).
 struct SpanBuckets
 {
   int lt05 = 0, b05_2 = 0, b2_5 = 0, gt5 = 0;
@@ -105,10 +105,10 @@ struct SpanBuckets
 
 struct Residue
 {
-  int pinned = 0; // апекс на фикс-ребре → by design не трогаем
-  int freeAllFixed = 0; // апекс свободен, но ВСЕ 3 вершины на контуре → межконтурная щель
-  int freeInterior = 0; // апекс свободен, есть нефиксированная вершина
-  SpanBuckets freeSpan; // распределение перепада по FREE-щепкам (реальность склона)
+  int pinned = 0;       // apex on fixed edge → by design do not touch
+  int freeAllFixed = 0; // apex is free, but ALL 3 vertices on contour → inter-contour gap
+  int freeInterior = 0; // apex is free, there is non-fixed vertex
+  SpanBuckets freeSpan; // distribution of span across FREE-slivers (slope reality)
 };
 
 Residue classify(const Triangulation &m, const CdtInput &in)
@@ -138,10 +138,10 @@ void report(const std::string &name, const Residue &r)
 {
   const int total = r.pinned + r.freeAllFixed + r.freeInterior;
   const int freeTot = r.freeAllFixed + r.freeInterior;
-  std::printf("%-10s spanning-остаток=%d | PINNED(апекс на контуре)=%d  FREE=%d "
-              "[все3-на-контуре=%d interior=%d]\n",
+  std::printf("%-10s spanning-residue=%d | PINNED(apex on contour)=%d  FREE=%d "
+              "[all3-on-contour=%d interior=%d]\n",
               name.c_str(), total, r.pinned, freeTot, r.freeAllFixed, r.freeInterior);
-  std::printf("           FREE по перепаду глубины: <0.5м=%d  0.5-2м=%d  2-5м=%d  >5м=%d\n", r.freeSpan.lt05,
+  std::printf("           FREE by depth span: <0.5m=%d  0.5-2m=%d  2-5m=%d  >5m=%d\n", r.freeSpan.lt05,
               r.freeSpan.b05_2, r.freeSpan.b2_5, r.freeSpan.gt5);
 }
 

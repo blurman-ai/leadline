@@ -1,65 +1,63 @@
-# 094 — Изобата у стенки отстоит наружу (контур не знает про стену)
+# 094 — Isobath at wall sits outside (contour doesn't know about wall)
 
-- Статус: completed
-- Дата старта: 2026-06-24
-- Стадия: 1/3 (извлечение контуров)
-- Модуль: INGEST / CONTOUR (contour_extract → contour_tin)
-- Сложность: medium
-- Зависит от: 054 (стена = constrained-ребро, wall z-double), contour_tin (изобаты по TIN)
-- Найдено: через probe-вьювер (085) на аналитическом дне — 2026-06-24
-- Выбран фикс: **#3** (wall-aware у источника, в `contour_extract`). План: `~/.claude/plans/binary-wandering-rocket.md`
+- Status: completed
+- Start date: 2026-06-24
+- Stage: 1/3 (contour extraction)
+- Module: INGEST / CONTOUR (contour_extract → contour_tin)
+- Complexity: medium
+- Depends on: 054 (wall = constrained-edge, wall z-double), contour_tin (isobaths by TIN)
+- Found: via probe-viewer (085) on analytic seabed — 2026-06-24
+- Chosen fix: **#3** (wall-aware at source, in `contour_extract`). Plan: `~/.claude/plans/binary-wandering-rocket.md`
 
-## Итог (2026-06-24)
-- Реализован wall-aware snap в `contour_extract`: crossing на горизонтальном ребре DEM-ячейки
-  снапится на переданную break-line, если ячейка режет стену.
-- `ChartBuildOptions::breakLines` прокинут в `buildSparseChart` → `extractContours`.
-- `buildStage4Mesh` передаёт сегменты аналитической стены как `breakLines` для viewer/stage4 path.
-- Проверено сборкой `cmake --build build/debug` и генерацией `leadline viewer-export tools/viewer`.
-- Автор посмотрел viewer и подтвердил: «вроде все ок».
-- Тесты намеренно не добавлялись на этом шаге по запросу автора («пока без тестов»).
+## Outcome (2026-06-24)
+- Implemented wall-aware snap in `contour_extract`: crossing on horizontal DEM-cell edge snaps to provided
+  break-line if cell crosses wall.
+- `ChartBuildOptions::breakLines` passed to `buildSparseChart` → `extractContours`.
+- `buildStage4Mesh` passes analytic wall segments as `breakLines` for viewer/stage4 path.
+- Verified by build `cmake --build build/debug` and export `leadline viewer-export tools/viewer`.
+- Author viewed and confirmed: "looks good".
+- Tests intentionally not added at this step per author request ("no tests for now").
 
-## Симптом (прямо от автора)
-Изобата у причальной стенки **не проходит по стенке, а садится снаружи** (со стороны воды), не доходя
-до стены. Видно в любом режиме отображения.
+## Symptom (directly from author)
+Isobath at quay wall **doesn't run along wall but sits outside** (from water side), not reaching wall. Visible
+in any display mode.
 
-## Данные (замер на аналитике, viewer-export)
-- Стена в truth: вертикальный скачок глубины на `x = wallX = 770` (`seabedDepth`: `x>=wallX → depth-=wallStep`,
-  `wallStep=7`, `y∈[210,520]`). `buildWall` ставит стену-полилинию там же, x=770 (совпадает).
-- В полосе стены ВСЕ точки контуров на `x≈765–766`, **ни одной на `x≥770`** → изобаты отстоят наружу на
-  ~ячейку сетки от линии стены.
+## Data (measurement on analytics, viewer-export)
+- Wall in truth: vertical depth jump at `x = wallX = 770` (`seabedDepth`: `x>=wallX → depth-=wallStep`,
+  `wallStep=7`, `y∈[210,520]`). `buildWall` places wall-polyline at same spot, x=770 (matches).
+- In wall band ALL contour points at `x≈765–766`, **none at `x≥770`** → isobaths sit outside ~one grid cell
+  from wall line.
 
-## Причина — ПОДТВЕРЖДЕНА замером (2026-06-24, viewer-export → probe_scene.js)
-Контуры карты извлекаются из **дискретной truth-сетки** (`contour_extract`, marching-squares, `dx=5`),
-которая про стену не знает. Вертикальный скачок (нулевой ширины) на x=770 попадает в ОДНУ ячейку `[765,770]`
-(узел 765 — глубоко, без стены; узел 770 — уже на 7 м мельче). Линейная интерполяция сажает уровень ВНУТРЬ
-ячейки, не на стену.
+## Reason — CONFIRMED by measurement (2026-06-24, viewer-export → probe_scene.js)
+Contours extracted from **discrete truth-grid** (`contour_extract`, marching-squares, `dx=5`), which knows
+nothing about wall. Vertical jump (zero-width) at x=770 falls into ONE cell `[765,770]` (node 765 — deep, no
+wall; node 770 — 7 m shallower). Linear interpolation places level INSIDE cell, not on wall.
 
-**Числа (полоса стены y∈[280,480]):** контур идёт по `x=765.06 → 768.11`, ни одной точки не достигает 770;
-линия стены (`buildWall`) — ровно x=770. Проверка ячейки при y=405: узлы 12.3↔5.3 м, уровень 10 при t=0.33
-→ x=766.6. ✔ Из одного сдвига каскадом два вторичных артефакта:
-- **веер сливеров:** зазор 2–5 м между узлами контура (x≈766) и узлами стены (x=770) → тонкие грани вдоль
-  стены (замер: min-height ~1 м у x≈768).
-- **«полка» на изобате:** `resolveWallNodeDepth` (cdt_input.cpp:104) копирует в узел стены глубину
-  ближайшего НЕ-стенного соседа = смещённого контура = 10 → наив плоский на z=10 в полосе [766,770].
+**Numbers (wall band y∈[280,480]):** contour runs `x=765.06 → 768.11`, no point reaches 770; wall line
+(`buildWall`) — exactly x=770. Check cell at y=405: nodes 12.3↔5.3 m, level 10 at t=0.33 → x=766.6. ✔
+From one shift cascades two secondary artifacts:
+- **sliver fan:** 2–5 m gap between contour nodes (x≈766) and wall nodes (x=770) → thin faces along wall
+  (measure: min-height ~1 m at x≈768).
+- **"shelf" on isobath:** `resolveWallNodeDepth` (cdt_input.cpp:104) copies to wall node depth of nearest
+  non-wall neighbor = displaced contour = 10 → flat shelf at z=10 in band [766,770].
 
-Не баг вьювера и не баг триангуляции — CDT честно соединяет узлы, что ему дали. Дефект на извлечении
-контуров (этот модуль).
+Not a viewer bug, not a triangulation bug — CDT honestly connects nodes it was given. Defect in contour
+extraction (this module).
 
-## Варианты фикса
-1. ~~Контуры из TIN, а не из сырой сетки~~ — **ОТВЕРГНУТ:** геометрию НЕ чинит. TIN строится из чарта с уже
-   смещёнными узлами контура (x≈766); изобата из такого TIN воспроизведёт смещение. (Если и «упирается» в
-   стену при L=10 — лишь случайно, из-за того же копирования глубины узла стены.) Лечат только wall-aware.
-2. **Wall-aware привязка (пост-снап):** près-wall пересечения контуров снапить на линию стены отдельным
-   проходом по чарту.
-3. **(ВЫБРАН) Точное сэмплирование у разрыва:** в `contour_extract` ячейка, чьё горизонтальное ребро режет
-   break-line стены → пересечение ставится НА стену (x=wallX), а не интерполируется поперёк разрыва.
-   Уровень 10 у стены физически И ЕСТЬ стена (обрыв 5.3↔12.3 включает 10) → его место на x=770.
+## Fix options
+1. ~~Contours from TIN, not raw grid~~ — **REJECTED:** doesn't fix geometry. TIN is built from chart with already-
+   displaced contour nodes (x≈766); isobath from such TIN reproduces the displacement. (If "touches" wall at
+   L=10 — only by accident, from same wall node depth copy.) Only wall-aware fixes it.
+2. **Wall-aware snapping (post-snap):** snap near-wall contour crossings to wall line in separate chart pass.
+3. **(CHOSEN) Exact sampling at discontinuity:** in `contour_extract` cell whose horizontal edge cuts
+   break-line wall → crossing placed ON wall (x=wallX), not interpolated across discontinuity. Level 10 at
+   wall physically IS wall (discontinuity 5.3↔12.3 includes 10) → its place is x=770.
 
-## Acceptance / гейт
-- В probe-вьювере (085): изобаты у причальной стенки проходят ПО стене (x=770), не отстоят наружу.
-- Замер: в полосе стены есть контурные точки на линии стены (|x−wallX| ≤ допуск), а не только снаружи.
-- Не сломать bracket/consistency (изобаты остаются между контурами-источниками).
+## Acceptance / gate
+- In probe-viewer (085): isobaths at quay wall run ALONG wall (x=770), don't sit outside.
+- Measurement: wall band has contour points on wall line (|x−wallX| ≤ tolerance), not just outside.
+- Don't break bracket/consistency (isobaths stay between source-contours).
 
-## Заметки
-- Это баг ИСХОДНЫХ данных/извлечения, не вьювера. 085 (probe) его и выявил — ровно та польза, ради которой
-  делался канал «фича не готова, пока её не видно».
+## Notes
+- This is a bug in source data/extraction, not viewer. 085 (probe) found it — exactly the benefit for which
+  "feature not done until visible" exists.
