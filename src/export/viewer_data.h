@@ -90,4 +90,9 @@ struct ViewerOptions
 // landmarks. Didn't call it — doesn't exist, base works alone. Emits to probe (SceneProbe); NullProbe -> no-op.
 void emitUpscaleScene(const Stage4Mesh &mesh, const TruthField &truth, Probe &probe);
 
+// Raw (un-generalized) source isobaths as a dim overlay layer "map/contours-raw" — the 086 gate:
+// toggle against the bright kept subset "map/contours" to SEE what Douglas-Peucker removed. Pass a mesh
+// built with targetScaleDenom=0. Emits to probe (ingest stage); NullProbe -> no-op.
+void emitRawContours(Probe &probe, const Stage4Mesh &raw);
+
 } // namespace leadline

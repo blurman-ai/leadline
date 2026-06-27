@@ -382,14 +382,17 @@ int cmdViewerExport(int argc, char **argv)
   try
   {
     // Thinning contours AT SOURCE (simplification 086) -> goes into CDT/naive, not just display.
-    // denom=6250 -> ε≈0.3mm×6250≈1.9 m (four times softer than 25000: DP on perp-tolerance ate shape).
-    const Stage4Mesh mesh = buildDisplayMesh(truth, 6250.0);
+    // denom=3125 -> ε≈0.3mm×3125≈0.94 m (half the softening of 6250: DP was eating shape on bends).
+    const Stage4Mesh mesh = buildDisplayMesh(truth, 3125.0);
     leadline::SceneProbe probe;
     leadline::ViewerOptions opts;
     opts.truthStride = 3;
     // Base (DEM+contours+naive) + UPSCALING PHASE: geomorph/thalweg surface (naive↔geomorph toggle) and
     // inserted points (Steiner) as separate layer "upscale/refine (Steiner)"—otherwise only naive in viewer.
     const leadline::ViewerData data = leadline::buildViewerData(mesh, truth, opts, probe);
+    // 086 gate: dim "map/contours-raw" overlay (un-generalized, denom 0) under bright "map/contours"
+    // (thinned+smoothed) so the author SEES what generalization removed.
+    leadline::emitRawContours(probe, buildStage4Mesh(truth, 0.0));
     leadline::emitUpscaleScene(mesh, truth, probe);
     upscalePhasesToProbe(mesh, probe);
     leadline::writeSectionGolden(mesh, data, {11.0, 12.0, 13.0, 14.0}, std::string(argv[2]) + "/section_golden.txt");

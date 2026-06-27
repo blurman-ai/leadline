@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstddef>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "contour_tin.h"
@@ -501,7 +502,7 @@ ViewerData buildViewerData(const Stage4Mesh &mesh, const TruthField &truth, cons
       computeViewerData(mesh, truth, 1, opts.truthStride, lifts); // naive is linear -> k=1 (original grid)
   // ingest (before geomorph): dem-grid + contours + soundings — via API
   emitDemGrid(probe, data);
-  emitContours(probe, data); // contours already thinned at source (generalization in naive generation)
+  emitContours(probe, data); // contours already thinned + corner-smoothed at source (generalization 086)
   emitSoundings(probe, data);
   emitExtremaSoundings(probe, data);               // synth soundings at pits/banks (triangulation extrema)
   emitWalls(probe, data);                          // walls — source (ingest), needed to see isobath relative to wall
@@ -525,6 +526,22 @@ void emitUpscaleScene(const Stage4Mesh &mesh, const TruthField &truth, Probe &pr
     emitGeomorphProbe(probe, d);
   }
   emitThalwegLandmarks(probe, mesh, lifts, d.bbox);
+}
+
+void emitRawContours(Probe &probe, const Stage4Mesh &raw)
+{
+  const StageScope s = probe.stage("ingest");
+  const Quantizer &q = raw.quant;
+  std::vector<Vec3> cs;
+  for (const Contour &c : raw.chart.contours)
+  {
+    for (const Segment &seg : c.segments)
+    {
+      cs.push_back({q.toWorldX(seg.a.x), q.toWorldY(seg.a.y), c.level});
+      cs.push_back({q.toWorldX(seg.b.x), q.toWorldY(seg.b.y), c.level});
+    }
+  }
+  probe.addSegments(cs, Attr{"map/contours-raw", "#6b8aa0", 0, ""}); // dim steel-blue under bright kept subset
 }
 
 } // namespace leadline
