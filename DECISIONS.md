@@ -5,6 +5,38 @@ public source is not accepted (clean-room, CLAUDE.md §1) — a stop is placed i
 
 ---
 
+## 2026-06-27 — 086: corner-smooth the SYNTHETIC test chart (pointwise Chaikin), not the pipeline
+
+**Decision.** When synthesizing the synthetic test chart from the analytic DEM, after Douglas-Peucker
+thinning, **round contour corners sharper than 120° (deflection > 60°) by pointwise Chaikin
+corner-cutting** — replace only the sharp vertex with two cut points at ¼ toward each neighbour,
+snapped to the integer grid. Points are added ONLY at sharp corners (measured +2/+3/+2 verts per level,
+not the ×8 of global Chaikin). This makes the *test chart* resemble a real chart's smooth, generalized
+isobaths so the upscale-vs-DEM comparison is honest. The synthetic smoothed contour is the immutable
+SOURCE the pipeline reproduces; the held-out DEM remains ground truth. Endpoints and break-line
+(wall) vertices are never rounded. **Applies to the synthetic fixture only — never to real ENC
+contours** (already cartographer-generalized).
+
+**Source.** Chaikin 1974 (*Computer Graphics and Image Processing* 3(4):346-349; limit = uniform
+quadratic B-spline, Riesenfeld 1975); IHO S-4 / Skopeliti, Tsoulos & Pe'eri 2021 (isobath
+generalization is smoothed, not just simplified). (Public.)
+
+**Reason.** The marching-squares contours of the analytic DEM carry sharp spikes/acute corners
+(measured deflection up to 115°) where a level grazes a feature — these do not occur on real charts,
+so an un-smoothed fixture is a dishonest stand-in. Tried first and REJECTED: dropping sharp vertices by
+angle threshold (pure subset) — it cascades and destroys genuinely curved contours (level-20 collapsed
+31→1 segment), because deflection cannot tell a spike from a coarsely-sampled tight curve. Chaikin
+rounds both without deleting curves.
+
+**Scope/caveat.** Cut points are CONSTRUCTED (not on the original polyline) — this goes beyond v2-relax's
+≤1-cell bound, hence its scope is *chart synthesis*, not pipeline densification (v1 §3 "new points only
+inside faces / on constrained edges" still governs the pipeline). Snap-to-grid keeps predicates exact.
+Bracket verified on real data: smoothed vertices stay ≤18 mm off their true isobath (levels 5 m apart →
+no crossing); all 230 tests green. Diagnostics kept in `tools/contour_density` (`reportAngles`,
+`reportLevelFit`, `reportJunctions`).
+
+---
+
 ## 2026-06-22 — Off-center / size-bounded sliver insertion instead of circumcenter (anti-cascade)
 
 **Decision.** The Steiner point of a thin sliver is placed NOT at the circumcenter (on a dense

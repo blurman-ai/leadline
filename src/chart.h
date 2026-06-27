@@ -63,6 +63,10 @@ struct ChartBuildOptions
   // ENC isobaths (task 086). 0 = no generalization (compatibility). Apply ONLY to demo synthetic;
   // real ENC contours already generalized.
   double targetScaleDenom = 0.0;
+  // After DP, round sharp contour corners (deflection > 60°) by pointwise Chaikin so the SYNTHETIC test
+  // chart resembles a real chart's smooth isobaths (086 / DECISIONS 2026-06-27). Constructed points
+  // snapped to integer grid (predicates exact). Applies only with targetScaleDenom > 0; NOT for real ENC.
+  bool smoothContourCorners = false;
   // Break-lines (walls/coastline, grid coordinates) where generalization does NOT thin contour vertices
   // — otherwise contour along constraint collapses to long edge → sliver (JOURNEY §59).
   // Caller fills BEFORE buildSparseChart (caller builds walls). Empty = protection disabled.

@@ -291,7 +291,7 @@ SparseChart buildSparseChart(const TruthField &field, const Quantizer &quant, co
     const auto protectGrid = static_cast<std::int64_t>(std::llround(kBreakLineProtectMeters * quant.scale()));
     for (Contour &c : chart.contours)
     {
-      c = generalizeContour(c, epsGrid, opts.protectLines, protectGrid);
+      c = generalizeContour(c, epsGrid, opts.protectLines, protectGrid, opts.smoothContourCorners);
     }
   }
   chart.soundings = cartographicSoundings(field, quant, opts);

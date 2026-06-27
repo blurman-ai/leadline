@@ -16,6 +16,13 @@ CLAUDE.md §1). Expands as new concepts emerge.
   shape simplified by Douglas-Peucker — denser vertices at bends, sparse on straights. Vertex step ∝ scale
   denominator (0.3 mm × 1:50k ≈ 15 m, × 1:200k ≈ 60 m). *IHO S-4; Douglas & Peucker 1973;
   Skopeliti, Tsoulos & Pe'eri 2021 (IJGI 10(4):197, depth-contour generalization for harbour/approach charts).*
+- **Chaikin corner-cutting** — line/curve smoothing by repeatedly replacing every corner with two points
+  at ¼ and ¾ of its adjacent edges; the limit curve is a uniform quadratic B-spline. Rounds sharp angles
+  and spikes without deleting genuine bends (unlike angle-threshold vertex dropping, which collapses
+  coarsely-sampled tight curves). *Chaikin 1974 (Computer Graphics and Image Processing 3(4):346–349);
+  limit = quadratic B-spline, Riesenfeld 1975.* In leadline used **display-only** (new constructed
+  points) for the chart-like smooth look of generalized isobaths; the pipeline/CDT keeps the exact
+  thinned polyline (clean-room originals-exact). See task 086.
 - **S-57 / ENC** — vector format for electronic navigational charts. *IHO S-57 ed.3.1 (public spec).*
 - **COMF / SOMF** — coordinate/sounding encoding multipliers in S-57 (quantization to integer grid). *IHO S-57 ed.3.1.*
 

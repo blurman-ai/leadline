@@ -1,6 +1,7 @@
 #include "contour_generalize.h"
 
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <map>
 #include <utility>
@@ -243,21 +244,94 @@ std::vector<int> keepIndices(const std::vector<Point> &chain, std::int64_t eps, 
   return keep;
 }
 
-void appendSimplified(const std::vector<Point> &chain, std::int64_t eps, const std::vector<Segment> &lines,
-                      std::int64_t margin, std::vector<Segment> &out)
+// Corner at v sharper than 120° (deflection from straight > 60°)? Exact integer, a=v-u, b=w-v:
+// deflection>60° ⟺ angle(a,b)>60° ⟺ cos<1/2. dot<0 → true; else dot≥0 and 4·dot² < |a|²|b|².
+bool tooSharp(const Point &u, const Point &v, const Point &w)
+{
+  const __int128 ax = v.x - u.x;
+  const __int128 ay = v.y - u.y;
+  const __int128 bx = w.x - v.x;
+  const __int128 by = w.y - v.y;
+  const __int128 dot = ax * bx + ay * by;
+  if (dot < 0)
+  {
+    return true;
+  }
+  return 4 * dot * dot < (ax * ax + ay * ay) * (bx * bx + by * by);
+}
+
+// Chaikin cut point ¼ from v toward o, snapped to the integer grid (≤0.5 cell — v2-relax; predicates
+// stay exact). 0.75/0.25 are exact in binary, so llround is deterministic across platforms.
+Point cutToward(const Point &v, const Point &o)
+{
+  return Point{
+      static_cast<std::int64_t>(std::llround(0.75 * static_cast<double>(v.x) + 0.25 * static_cast<double>(o.x))),
+      static_cast<std::int64_t>(std::llround(0.75 * static_cast<double>(v.y) + 0.25 * static_cast<double>(o.y)))};
+}
+
+// Pointwise Chaikin corner-cutting: replace ONLY vertices forming a corner sharper than 120° by two cut
+// points (¼ toward each neighbour); smooth runs untouched, so points are added only at sharp corners
+// (not ×8 everywhere). Iterate until no corner exceeds the threshold (guarded). Endpoints and break-line
+// anchors are fixed. Chaikin 1974 (GLOSSARY). For the SYNTHETIC test chart only (DECISIONS 2026-06-27).
+std::vector<Point> roundSharpCorners(std::vector<Point> pts, const std::vector<Segment> &lines, std::int64_t margin)
+{
+  for (int pass = 0; pass < 8 && pts.size() >= 3; ++pass)
+  {
+    std::vector<Point> out{pts.front()};
+    bool changed = false;
+    for (std::size_t i = 1; i + 1 < pts.size(); ++i)
+    {
+      const Point &v = pts[i];
+      if (nearBreakLine(v, lines, margin) || !tooSharp(pts[i - 1], v, pts[i + 1]))
+      {
+        out.push_back(v);
+        continue;
+      }
+      out.push_back(cutToward(v, pts[i - 1]));
+      out.push_back(cutToward(v, pts[i + 1]));
+      changed = true;
+    }
+    out.push_back(pts.back());
+    pts = std::move(out);
+    if (!changed)
+    {
+      break;
+    }
+  }
+  return pts;
+}
+
+// One chain's generalization parameters (bundled to keep appendSimplified within the arg-count limit).
+struct GenParams
+{
+  std::int64_t eps;
+  const std::vector<Segment> &lines;
+  std::int64_t margin;
+  bool smoothCorners;
+};
+
+void appendSimplified(const std::vector<Point> &chain, const GenParams &p, std::vector<Segment> &out)
 {
   if (chain.size() < 2)
   {
     return;
   }
-  const std::vector<int> keep = keepIndices(chain, eps, lines, margin);
-  for (std::size_t k = 0; k + 1 < keep.size(); ++k)
+  const std::vector<int> keep = keepIndices(chain, p.eps, p.lines, p.margin);
+  std::vector<Point> pts;
+  pts.reserve(keep.size());
+  for (int k : keep)
   {
-    const Point &a = chain[static_cast<std::size_t>(keep[k])];
-    const Point &b = chain[static_cast<std::size_t>(keep[k + 1])];
-    if (a != b)
+    pts.push_back(chain[static_cast<std::size_t>(k)]);
+  }
+  if (p.smoothCorners)
+  {
+    pts = roundSharpCorners(std::move(pts), p.lines, p.margin);
+  }
+  for (std::size_t k = 0; k + 1 < pts.size(); ++k)
+  {
+    if (pts[k] != pts[k + 1])
     {
-      out.push_back(Segment{a, b});
+      out.push_back(Segment{pts[k], pts[k + 1]});
     }
   }
 }
@@ -265,7 +339,7 @@ void appendSimplified(const std::vector<Point> &chain, std::int64_t eps, const s
 } // namespace
 
 Contour generalizeContour(const Contour &contour, std::int64_t epsilonGrid, const std::vector<Segment> &breakLines,
-                          std::int64_t protectMargin)
+                          std::int64_t protectMargin, bool smoothCorners)
 {
   if (epsilonGrid <= 0)
   {
@@ -273,9 +347,10 @@ Contour generalizeContour(const Contour &contour, std::int64_t epsilonGrid, cons
   }
   Contour out;
   out.level = contour.level;
+  const GenParams params{epsilonGrid, breakLines, protectMargin, smoothCorners};
   for (const std::vector<Point> &chain : stitch(contour.segments))
   {
-    appendSimplified(chain, epsilonGrid, breakLines, protectMargin, out.segments);
+    appendSimplified(chain, params, out.segments);
   }
   return out;
 }
