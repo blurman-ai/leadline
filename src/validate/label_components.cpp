@@ -40,24 +40,27 @@ void bfsComponent(int startFace, const Dcel &dcel, const std::vector<BathyFeatur
   }
 }
 
-// Check if the component has a boundary half-edge (domain frame).
-[[nodiscard]] bool hasBoundaryEdge(const Dcel &dcel, const std::vector<int> &component)
+// True if any half-edge of any face in the component satisfies pred.
+template <typename Pred> [[nodiscard]] bool anyHalfEdge(const Dcel &dcel, const std::vector<int> &component, Pred pred)
 {
   for (int f : component)
   {
     for (int i = 0; i < 3; ++i)
     {
       const int he = 3 * f + i;
-      if (he < static_cast<int>(dcel.halfEdges.size()))
+      if (he < static_cast<int>(dcel.halfEdges.size()) && pred(dcel.halfEdges[static_cast<std::size_t>(he)]))
       {
-        if (dcel.halfEdges[he].twin < 0)
-        {
-          return true; // Found a boundary edge.
-        }
+        return true;
       }
     }
   }
   return false;
+}
+
+// Check if the component has a boundary half-edge (domain frame).
+[[nodiscard]] bool hasBoundaryEdge(const Dcel &dcel, const std::vector<int> &component)
+{
+  return anyHalfEdge(dcel, component, [](const HalfEdge &e) { return e.twin < 0; });
 }
 
 // Check if the component touches a chart wall/pier. Only the `wall` flag counts: `constrained` marks
@@ -65,18 +68,7 @@ void bfsComponent(int startFace, const Dcel &dcel, const std::vector<BathyFeatur
 // useless as a "near a wall/pier" signal.
 [[nodiscard]] bool hasWallEdge(const Dcel &dcel, const std::vector<int> &component)
 {
-  for (int f : component)
-  {
-    for (int i = 0; i < 3; ++i)
-    {
-      const int he = 3 * f + i;
-      if (he < static_cast<int>(dcel.halfEdges.size()) && dcel.halfEdges[he].wall)
-      {
-        return true;
-      }
-    }
-  }
-  return false;
+  return anyHalfEdge(dcel, component, [](const HalfEdge &e) { return e.wall; });
 }
 
 // Fill the bbox and elongation of lc from the component's face vertex coordinates (grid units).

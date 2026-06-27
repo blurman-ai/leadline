@@ -1,7 +1,5 @@
 #include "export/gallery_export.h"
 
-#include <sys/stat.h>
-
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -19,6 +17,7 @@
 #include "export/viewer_data.h"
 #include "geomorph/feature_support.h"
 #include "interpolate/sample.h"
+#include "io_util.h"
 #include "stage4.h"
 #include "truth_field.h"
 
@@ -29,19 +28,6 @@ namespace
 {
 
 constexpr int kProfileSamples = 200; // profile divisions A->B (golden + JS must match)
-
-void makeDirs(const std::string &path)
-{
-  std::string acc;
-  for (std::size_t i = 0; i < path.size(); ++i)
-  {
-    acc.push_back(path[i]);
-    if ((path[i] == '/' || i + 1 == path.size()) && acc != "/" && !acc.empty())
-    {
-      mkdir(acc.c_str(), 0755);
-    }
-  }
-}
 
 // Cell name = basename without extension (US5NY1CM.chart -> US5NY1CM).
 std::string cellName(const std::string &p)

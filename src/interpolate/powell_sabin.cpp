@@ -1,6 +1,5 @@
 #include "interpolate/powell_sabin.h"
 
-#include <algorithm>
 #include <array>
 #include <cstddef>
 
@@ -28,12 +27,6 @@ V2 mid(const V2 &a, const V2 &b) { return {(a.x + b.x) / 2, (a.y + b.y) / 2}; }
 double tang(double fi, const std::array<double, 2> &gi, const V2 &vi, const V2 &p)
 {
   return fi + gi[0] * (p.x - vi.x) + gi[1] * (p.y - vi.y);
-}
-
-std::array<double, 3> microBary(const Micro &m, const V2 &q)
-{
-  const double d = det(m.a, m.b, m.c);
-  return {det(q, m.b, m.c) / d, det(m.a, q, m.c) / d, det(m.a, m.b, q) / d};
 }
 
 double evalQuad(const std::array<double, 6> &b, const std::array<double, 3> &l)
@@ -101,24 +94,6 @@ std::array<Micro, 6> microsForFace(const TinField &tin, const std::vector<std::a
 {
   const FaceData fd = faceData(tin, vgrad, face);
   return buildMicros(fd.u, fd.f, fd.g);
-}
-
-std::size_t pickMicro(const std::array<Micro, 6> &micros, const V2 &q, std::array<double, 3> &uvwOut)
-{
-  std::size_t best = 0;
-  double bestMin = -1e300;
-  for (std::size_t i = 0; i < 6; ++i)
-  {
-    const std::array<double, 3> uvw = microBary(micros[i], q);
-    const double mn = std::min({uvw[0], uvw[1], uvw[2]});
-    if (mn > bestMin)
-    {
-      bestMin = mn;
-      best = i;
-      uvwOut = uvw;
-    }
-  }
-  return best;
 }
 
 } // namespace

@@ -1,8 +1,7 @@
 #include "validate/geometry_inspection_export.h"
 
-#include <sys/stat.h>
-
 #include "geomorph/feature_label.h"
+#include "io_util.h"
 
 namespace leadline
 {
@@ -13,20 +12,6 @@ namespace
 double centerX(const InspectionCase &ic) { return 0.5 * (ic.bboxMinX + ic.bboxMaxX); }
 double centerY(const InspectionCase &ic) { return 0.5 * (ic.bboxMinY + ic.bboxMaxY); }
 const char *boolStr(bool b) { return b ? "true" : "false"; }
-
-// Create each directory level in a "/"-separated path (mkdir -p style). Existing levels are fine.
-void makeDirs(const std::string &path)
-{
-  std::string acc;
-  for (std::size_t i = 0; i < path.size(); ++i)
-  {
-    acc.push_back(path[i]);
-    if ((path[i] == '/' || i + 1 == path.size()) && acc != "/" && !acc.empty())
-    {
-      ::mkdir(acc.c_str(), 0777);
-    }
-  }
-}
 
 void writeOneCaseFiles(const std::string &dir, const InspectionCase &ic, const LabelComponent &comp,
                        const std::string &hyp)

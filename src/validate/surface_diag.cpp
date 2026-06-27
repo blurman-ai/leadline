@@ -19,24 +19,6 @@ namespace
 
 constexpr double kDeg = 57.29577951308232; // 180/π
 
-double vlen(double x, double y) { return std::sqrt(x * x + y * y); }
-
-// Angle at vertex p between edges to q and r (degrees).
-double angleAt(const Point &p, const Point &q, const Point &r)
-{
-  const double e1x = static_cast<double>(q.x - p.x);
-  const double e1y = static_cast<double>(q.y - p.y);
-  const double e2x = static_cast<double>(r.x - p.x);
-  const double e2y = static_cast<double>(r.y - p.y);
-  const double c = (e1x * e2x + e1y * e2y) / (vlen(e1x, e1y) * vlen(e2x, e2y));
-  return std::acos(std::max(-1.0, std::min(1.0, c))) * kDeg;
-}
-
-double minAngleDeg(const Point &a, const Point &b, const Point &c)
-{
-  return std::min({angleAt(a, b, c), angleAt(b, c, a), angleAt(c, a, b)});
-}
-
 Point edgeMid(const Point &a, const Point &b) { return Point{(a.x + b.x) / 2, (a.y + b.y) / 2}; }
 
 // Jump in geomorph surface gj across edge: constrained/wall -> expected (ok), wall -> also
@@ -154,8 +136,8 @@ double faceMinAngleDeg(const Stage4Mesh &mesh, int face)
 {
   const Triangle &t = mesh.tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
   const std::vector<Point> &v = mesh.tin.ct.mesh.vertices;
-  return minAngleDeg(v[static_cast<std::size_t>(t.a)], v[static_cast<std::size_t>(t.b)],
-                     v[static_cast<std::size_t>(t.c)]);
+  return minTriAngleDeg(v[static_cast<std::size_t>(t.a)], v[static_cast<std::size_t>(t.b)],
+                        v[static_cast<std::size_t>(t.c)]);
 }
 
 // Probe triangle at edge midpoint, pushed into face toward third vertex c (for side-gradient).
@@ -238,8 +220,8 @@ int countSlivers(const Stage4Mesh &mesh, double minAngle)
   int n = 0;
   for (const Triangle &t : mesh.tin.ct.mesh.triangles)
   {
-    n += minAngleDeg(v[static_cast<std::size_t>(t.a)], v[static_cast<std::size_t>(t.b)],
-                     v[static_cast<std::size_t>(t.c)]) < minAngle
+    n += minTriAngleDeg(v[static_cast<std::size_t>(t.a)], v[static_cast<std::size_t>(t.b)],
+                        v[static_cast<std::size_t>(t.c)]) < minAngle
              ? 1
              : 0;
   }

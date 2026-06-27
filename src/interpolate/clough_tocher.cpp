@@ -12,13 +12,13 @@ namespace leadline
 namespace
 {
 
-// 10 BB-ordinates of cubic triangle + its 2D vertices (a,b,z). Ordinate order:
-// [b300,b030,b003, b210,b201,b120,b021,b102,b012, b111] (i↔a, j↔b, k↔z).
+// 10 BB-ordinates of cubic triangle + its 2D vertices (a,b,c; c is the split-point Z=centroid).
+// Ordinate order: [b300,b030,b003, b210,b201,b120,b021,b102,b012, b111] (i↔a, j↔b, k↔c).
 struct Micro
 {
   V2 a;
   V2 b;
-  V2 z;
+  V2 c;
   std::array<double, 10> ord;
 };
 
@@ -61,12 +61,6 @@ double evalCubic(const std::array<double, 10> &b, double u, double v, double w)
          6.0 * b[9] * u * v * w;
 }
 
-std::array<double, 3> microBary(const Micro &m, const V2 &q)
-{
-  const double d = det(m.a, m.b, m.z);
-  return {det(q, m.b, m.z) / d, det(m.a, q, m.z) / d, det(m.a, m.b, q) / d};
-}
-
 // Build 3 micro-patches of CT from face input data (positions U, values f, gradients g).
 std::array<Micro, 3> buildMicros(const std::array<V2, 3> &u, const std::array<double, 3> &f,
                                  const std::array<std::array<double, 2>, 3> &g)
@@ -93,32 +87,6 @@ std::array<Micro, 3> buildMicros(const std::array<V2, 3> &u, const std::array<do
            {u[2], u[0], z, {f[2], f[0], s, t20, i2, t02, i0, j2, j0, c1}}}};
 }
 
-struct Pick
-{
-  std::size_t idx;
-  std::array<double, 3> uvw;
-};
-
-// Pick micro-patch containing q (max min barycentric → "most inside").
-Pick pickMicro(const std::array<Micro, 3> &micros, const V2 &q)
-{
-  std::size_t best = 0;
-  double bestMin = -1e300;
-  std::array<double, 3> bestUvw = {1.0, 0.0, 0.0};
-  for (std::size_t i = 0; i < 3; ++i)
-  {
-    const std::array<double, 3> uvw = microBary(micros[i], q);
-    const double mn = std::min({uvw[0], uvw[1], uvw[2]});
-    if (mn > bestMin)
-    {
-      bestMin = mn;
-      best = i;
-      bestUvw = uvw;
-    }
-  }
-  return {best, bestUvw};
-}
-
 // Analytical gradient of cubic: ∂S/∂u·∇u + ∂S/∂v·∇v + ∂S/∂w·∇w (grid-units). ∇λ — constant.
 std::array<double, 2> cubicGrad(const Micro &m, const std::array<double, 3> &uvw)
 {
@@ -132,11 +100,11 @@ std::array<double, 2> cubicGrad(const Micro &m, const std::array<double, 3> &uvw
       3 * b[1] * v * v + 3 * (b[3] * u * u + 2 * b[5] * v * u + 2 * b[6] * v * w + b[8] * w * w) + 6 * b[9] * u * w;
   const double sw =
       3 * b[2] * w * w + 3 * (b[4] * u * u + b[6] * v * v + 2 * b[7] * w * u + 2 * b[8] * w * v) + 6 * b[9] * u * v;
-  const double d = det(m.a, m.b, m.z);
-  const double ux = (m.b.y - m.z.y) / d;
-  const double uy = (m.z.x - m.b.x) / d;
-  const double vx = (m.z.y - m.a.y) / d;
-  const double vy = (m.a.x - m.z.x) / d;
+  const double d = det(m.a, m.b, m.c);
+  const double ux = (m.b.y - m.c.y) / d;
+  const double uy = (m.c.x - m.b.x) / d;
+  const double vx = (m.c.y - m.a.y) / d;
+  const double vy = (m.a.x - m.c.x) / d;
   return {su * ux + sv * vx + sw * (-ux - vx), su * uy + sv * vy + sw * (-uy - vy)};
 }
 
@@ -151,16 +119,18 @@ std::array<Micro, 3> microsForFace(const TinField &tin, const std::vector<std::a
 double cloughTocherAt(const TinField &tin, const std::vector<std::array<double, 2>> &vgrad, int face, Point q)
 {
   const std::array<Micro, 3> micros = microsForFace(tin, vgrad, face);
-  const Pick p = pickMicro(micros, {static_cast<double>(q.x), static_cast<double>(q.y)});
-  return evalCubic(micros[p.idx].ord, p.uvw[0], p.uvw[1], p.uvw[2]);
+  std::array<double, 3> uvw = {1.0, 0.0, 0.0};
+  const std::size_t k = pickMicro(micros, {static_cast<double>(q.x), static_cast<double>(q.y)}, uvw);
+  return evalCubic(micros[k].ord, uvw[0], uvw[1], uvw[2]);
 }
 
 std::array<double, 2> cloughTocherGradAt(const TinField &tin, const std::vector<std::array<double, 2>> &vgrad, int face,
                                          Point q)
 {
   const std::array<Micro, 3> micros = microsForFace(tin, vgrad, face);
-  const Pick p = pickMicro(micros, {static_cast<double>(q.x), static_cast<double>(q.y)});
-  return cubicGrad(micros[p.idx], p.uvw);
+  std::array<double, 3> uvw = {1.0, 0.0, 0.0};
+  const std::size_t k = pickMicro(micros, {static_cast<double>(q.x), static_cast<double>(q.y)}, uvw);
+  return cubicGrad(micros[k], uvw);
 }
 
 std::array<double, 2> cloughTocherControlSpan(const TinField &tin, const std::vector<std::array<double, 2>> &vgrad,

@@ -20,34 +20,12 @@ namespace
 
 constexpr double kPi = 3.14159265358979323846;
 
-// Angle at vertex a between edges a→b and a→c (degrees), via atan2(|cross|, dot) — robust to obtuse angles.
-double angleAt(const Point &a, const Point &b, const Point &c)
-{
-  const double ux = static_cast<double>(b.x - a.x);
-  const double uy = static_cast<double>(b.y - a.y);
-  const double vx = static_cast<double>(c.x - a.x);
-  const double vy = static_cast<double>(c.y - a.y);
-  return std::atan2(std::fabs(ux * vy - uy * vx), ux * vx + uy * vy) * 180.0 / kPi;
-}
-
-double minAngle(const Point &a, const Point &b, const Point &c)
-{
-  return std::min({angleAt(a, b, c), angleAt(b, c, a), angleAt(c, a, b)});
-}
-
-double len2(const Point &a, const Point &b)
-{
-  const double dx = static_cast<double>(a.x - b.x);
-  const double dy = static_cast<double>(a.y - b.y);
-  return dx * dx + dy * dy;
-}
-
 // Midpoint of longest edge of face (integer).
 Point longestEdgeMid(const Point &a, const Point &b, const Point &c)
 {
-  const double ab = len2(a, b);
-  const double bc = len2(b, c);
-  const double ca = len2(c, a);
+  const double ab = dist2(a, b);
+  const double bc = dist2(b, c);
+  const double ca = dist2(c, a);
   const Point &p = (ab >= bc && ab >= ca) ? a : (bc >= ca ? b : c);
   const Point &q = (ab >= bc && ab >= ca) ? b : (bc >= ca ? c : a);
   return Point{(p.x + q.x) / 2, (p.y + q.y) / 2};
@@ -56,9 +34,9 @@ Point longestEdgeMid(const Point &a, const Point &b, const Point &c)
 // Vertex indices of longest edge of face.
 std::pair<int, int> longestEdgeIdx(const Triangle &t, const std::vector<Point> &v)
 {
-  const double ab = len2(v[static_cast<std::size_t>(t.a)], v[static_cast<std::size_t>(t.b)]);
-  const double bc = len2(v[static_cast<std::size_t>(t.b)], v[static_cast<std::size_t>(t.c)]);
-  const double ca = len2(v[static_cast<std::size_t>(t.c)], v[static_cast<std::size_t>(t.a)]);
+  const double ab = dist2(v[static_cast<std::size_t>(t.a)], v[static_cast<std::size_t>(t.b)]);
+  const double bc = dist2(v[static_cast<std::size_t>(t.b)], v[static_cast<std::size_t>(t.c)]);
+  const double ca = dist2(v[static_cast<std::size_t>(t.c)], v[static_cast<std::size_t>(t.a)]);
   if (ab >= bc && ab >= ca)
   {
     return {t.a, t.b};
@@ -92,7 +70,7 @@ std::vector<Point> sliverSteiner(const Triangulation &mesh, double minAngleDeg)
     const Point &a = mesh.vertices[static_cast<std::size_t>(t.a)];
     const Point &b = mesh.vertices[static_cast<std::size_t>(t.b)];
     const Point &c = mesh.vertices[static_cast<std::size_t>(t.c)];
-    if (minAngle(a, b, c) >= minAngleDeg)
+    if (minTriAngleDeg(a, b, c) >= minAngleDeg)
     {
       continue;
     }
@@ -110,8 +88,8 @@ int sliverCount(const Triangulation &mesh, double minAngleDeg)
   int n = 0;
   for (const Triangle &t : mesh.triangles)
   {
-    n += minAngle(mesh.vertices[static_cast<std::size_t>(t.a)], mesh.vertices[static_cast<std::size_t>(t.b)],
-                  mesh.vertices[static_cast<std::size_t>(t.c)]) < minAngleDeg
+    n += minTriAngleDeg(mesh.vertices[static_cast<std::size_t>(t.a)], mesh.vertices[static_cast<std::size_t>(t.b)],
+                        mesh.vertices[static_cast<std::size_t>(t.c)]) < minAngleDeg
              ? 1 // is sliver
              : 0;
   }
@@ -139,7 +117,7 @@ CdtInput refineSliverConstraints(const CdtInput &in, const Triangulation &mesh, 
     const Point &a = mesh.vertices[static_cast<std::size_t>(t.a)];
     const Point &b = mesh.vertices[static_cast<std::size_t>(t.b)];
     const Point &c = mesh.vertices[static_cast<std::size_t>(t.c)];
-    if (minAngle(a, b, c) >= minAngleDeg)
+    if (minTriAngleDeg(a, b, c) >= minAngleDeg)
     {
       continue;
     }
@@ -186,7 +164,8 @@ CdtInput refineSliversInterior(const CdtInput &in, const Triangulation &mesh, do
     const Point &b = mesh.vertices[static_cast<std::size_t>(t.b)];
     const Point &c = mesh.vertices[static_cast<std::size_t>(t.c)];
     const std::pair<int, int> e = longestEdgeIdx(t, mesh.vertices);
-    if (minAngle(a, b, c) < minAngleDeg && cmap.count({std::min(e.first, e.second), std::max(e.first, e.second)}) == 0)
+    if (minTriAngleDeg(a, b, c) < minAngleDeg &&
+        cmap.count({std::min(e.first, e.second), std::max(e.first, e.second)}) == 0)
     {
       addFloatingMid(out, occupied, in, e.first, e.second);
     }
@@ -201,8 +180,8 @@ std::vector<std::vector<int>> sliverIncidence(const Triangulation &mesh, double 
   for (int t = 0; t < static_cast<int>(mesh.triangles.size()); ++t)
   {
     const Triangle &tr = mesh.triangles[static_cast<std::size_t>(t)];
-    if (minAngle(mesh.vertices[static_cast<std::size_t>(tr.a)], mesh.vertices[static_cast<std::size_t>(tr.b)],
-                 mesh.vertices[static_cast<std::size_t>(tr.c)]) < minAngleDeg)
+    if (minTriAngleDeg(mesh.vertices[static_cast<std::size_t>(tr.a)], mesh.vertices[static_cast<std::size_t>(tr.b)],
+                       mesh.vertices[static_cast<std::size_t>(tr.c)]) < minAngleDeg)
     {
       inc[static_cast<std::size_t>(tr.a)].push_back(t);
       inc[static_cast<std::size_t>(tr.b)].push_back(t);
@@ -372,7 +351,7 @@ bool isSpanningSliver(const Triangle &t, const Triangulation &mesh, const CdtInp
   const Point &a = mesh.vertices[static_cast<std::size_t>(t.a)];
   const Point &b = mesh.vertices[static_cast<std::size_t>(t.b)];
   const Point &c = mesh.vertices[static_cast<std::size_t>(t.c)];
-  return minAngle(a, b, c) < minAngleDeg && triDepthSpan(t, in) > kSpanEps;
+  return minTriAngleDeg(a, b, c) < minAngleDeg && triDepthSpan(t, in) > kSpanEps;
 }
 
 // Vertex index of face with SMALLEST angle — sharp "tip" of sliver.
@@ -381,9 +360,9 @@ int minAngleVertex(const Triangle &t, const Triangulation &mesh)
   const Point &a = mesh.vertices[static_cast<std::size_t>(t.a)];
   const Point &b = mesh.vertices[static_cast<std::size_t>(t.b)];
   const Point &c = mesh.vertices[static_cast<std::size_t>(t.c)];
-  const double aa = angleAt(a, b, c);
-  const double ab = angleAt(b, c, a);
-  const double ac = angleAt(c, a, b);
+  const double aa = angleAtDeg(a, b, c);
+  const double ab = angleAtDeg(b, c, a);
+  const double ac = angleAtDeg(c, a, b);
   if (aa <= ab && aa <= ac)
   {
     return t.a;
@@ -595,23 +574,30 @@ int encroachedConstraint(const CdtInput &in, const Point &p)
   return -1;
 }
 
+// If p lies in face t: t when not pressed to a constraint edge (margin), else −1 ("don't insert").
+// nullopt ⇒ p is outside t (keep scanning).
+std::optional<int> faceResultIfContains(const Triangulation &mesh, int t,
+                                        const std::map<std::pair<int, int>, int> &cmap, const Point &p, double margin)
+{
+  const Triangle &tr = mesh.triangles[static_cast<std::size_t>(t)];
+  if (!inTri(mesh.vertices[static_cast<std::size_t>(tr.a)], mesh.vertices[static_cast<std::size_t>(tr.b)],
+             mesh.vertices[static_cast<std::size_t>(tr.c)], p))
+  {
+    return std::nullopt;
+  }
+  return nearConstraint(tr, cmap, baryWeights(tr, mesh, p), margin) ? -1 : t;
+}
+
 // Cluster face containing p AND not pressed to its constrained edge (margin). Else −1.
 int containingFace(const Triangulation &mesh, const std::vector<int> &tris,
                    const std::map<std::pair<int, int>, int> &cmap, const Point &p, double margin)
 {
   for (const int t : tris)
   {
-    const Triangle &tr = mesh.triangles[static_cast<std::size_t>(t)];
-    if (!inTri(mesh.vertices[static_cast<std::size_t>(tr.a)], mesh.vertices[static_cast<std::size_t>(tr.b)],
-               mesh.vertices[static_cast<std::size_t>(tr.c)], p))
+    if (const std::optional<int> r = faceResultIfContains(mesh, t, cmap, p, margin))
     {
-      continue;
+      return *r;
     }
-    if (nearConstraint(tr, cmap, baryWeights(tr, mesh, p), margin))
-    {
-      return -1; // pressed to fixed edge → don't insert
-    }
-    return t;
   }
   return -1;
 }
@@ -623,13 +609,10 @@ int containingFaceGlobal(const Triangulation &mesh, const std::map<std::pair<int
 {
   for (int t = 0; t < static_cast<int>(mesh.triangles.size()); ++t)
   {
-    const Triangle &tr = mesh.triangles[static_cast<std::size_t>(t)];
-    if (!inTri(mesh.vertices[static_cast<std::size_t>(tr.a)], mesh.vertices[static_cast<std::size_t>(tr.b)],
-               mesh.vertices[static_cast<std::size_t>(tr.c)], p))
+    if (const std::optional<int> r = faceResultIfContains(mesh, t, cmap, p, margin))
     {
-      continue;
+      return *r;
     }
-    return nearConstraint(tr, cmap, baryWeights(tr, mesh, p), margin) ? -1 : t;
   }
   return -1;
 }

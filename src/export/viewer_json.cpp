@@ -6,6 +6,7 @@
 
 #include "cdt.h"
 #include "contour_tin.h"
+#include "export/json_util.h"
 #include "predicates.h"
 #include "tin_field.h"
 
@@ -14,16 +15,6 @@ namespace leadline
 
 namespace
 {
-
-template <typename T> void emitArray(std::ofstream &out, const std::vector<T> &v)
-{
-  out << '[';
-  for (std::size_t i = 0; i < v.size(); ++i)
-  {
-    out << (i ? "," : "") << v[i];
-  }
-  out << ']';
-}
 
 // Per-vertex surface scalars (z naive/geomorph + confidence) as JSON fields.
 void emitVertexScalars(std::ofstream &out, const ViewerData &d)
@@ -40,13 +31,13 @@ void emitVertexScalars(std::ofstream &out, const ViewerData &d)
     cf.push_back(v.conf);
   }
   out << "\"z_naive\":";
-  emitArray(out, zn);
+  emitJsonArray(out, zn);
   out << ",\"z_geomorph\":";
-  emitArray(out, zg);
+  emitJsonArray(out, zg);
   out << ",\"z_thalweg\":";
-  emitArray(out, zt);
+  emitJsonArray(out, zt);
   out << ",\"confidence\":";
-  emitArray(out, cf);
+  emitJsonArray(out, cf);
 }
 
 void emitSurface(std::ofstream &out, const ViewerData &d)
@@ -65,9 +56,9 @@ void emitSurface(std::ofstream &out, const ViewerData &d)
   out << "],";
   emitVertexScalars(out, d);
   out << ",\"slope_deg\":"; // per-triangle (cell), parallel to triangles
-  emitArray(out, d.triSlopeDeg);
+  emitJsonArray(out, d.triSlopeDeg);
   out << ",\"aspect_deg\":";
-  emitArray(out, d.triAspectDeg);
+  emitJsonArray(out, d.triAspectDeg);
   out << '}';
 }
 
@@ -79,7 +70,7 @@ void emitEdges(std::ofstream &out, const ViewerData &d)
     out << (i ? "," : "") << '[' << d.tinNodes[i][0] << ',' << d.tinNodes[i][1] << ']';
   }
   out << "],\"tin_node_z\":";
-  emitArray(out, d.tinNodeZ);
+  emitJsonArray(out, d.tinNodeZ);
   out << ",\"tin_edges\":[";
   for (std::size_t i = 0; i < d.edges.size(); ++i)
   {
@@ -123,7 +114,7 @@ void emitTruth(std::ofstream &out, const ViewerData &d)
   const GridSpec &s = d.truthSpec;
   out << "\"truth\":{\"nx\":" << s.nx << ",\"ny\":" << s.ny << ",\"x0\":" << s.x0 << ",\"y0\":" << s.y0
       << ",\"dx\":" << s.dx << ",\"dy\":" << s.dy << ",\"z\":";
-  emitArray(out, d.truthZ);
+  emitJsonArray(out, d.truthZ);
   out << '}';
 }
 
@@ -170,7 +161,7 @@ void writeViewerJs(const ViewerData &d, const std::string &path, const char *var
   out << "window." << varName << "={";
   out << "\"caveat\":\"advisory reconstruction, NOT navigational depth\",";
   out << "\"bbox\":";
-  emitArray(out, std::vector<double>(d.bbox.begin(), d.bbox.end()));
+  emitJsonArray(out, std::vector<double>(d.bbox.begin(), d.bbox.end()));
   out << ',';
   emitSurface(out, d);
   out << ',';

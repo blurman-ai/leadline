@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <vector>
@@ -56,6 +57,34 @@ inline std::array<double, 3> baryW(const FaceData &fd, const V2 &q)
 {
   const double d = det(fd.u[0], fd.u[1], fd.u[2]);
   return {det(q, fd.u[1], fd.u[2]) / d, det(fd.u[0], q, fd.u[2]) / d, det(fd.u[0], fd.u[1], q) / d};
+}
+
+// Barycentric weights of q in a micro-triangle — any type M with V2 corners a,b,c
+// (Clough-Tocher / Powell-Sabin macro-element patches).
+template <typename M> std::array<double, 3> microBary(const M &m, const V2 &q)
+{
+  const double d = det(m.a, m.b, m.c);
+  return {det(q, m.b, m.c) / d, det(m.a, q, m.c) / d, det(m.a, m.b, q) / d};
+}
+
+// Index of the micro-patch best containing q (max of min-barycentric), with its weights in uvw.
+template <std::size_t N, typename M>
+std::size_t pickMicro(const std::array<M, N> &micros, const V2 &q, std::array<double, 3> &uvw)
+{
+  std::size_t best = 0;
+  double bestMin = -1e300;
+  for (std::size_t i = 0; i < N; ++i)
+  {
+    const std::array<double, 3> w = microBary(micros[i], q);
+    const double mn = std::min({w[0], w[1], w[2]});
+    if (mn > bestMin)
+    {
+      bestMin = mn;
+      best = i;
+      uvw = w;
+    }
+  }
+  return best;
 }
 
 } // namespace leadline

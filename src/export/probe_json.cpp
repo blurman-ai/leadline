@@ -7,6 +7,8 @@
 #include <map>
 #include <vector>
 
+#include "export/json_util.h"
+
 namespace leadline
 {
 
@@ -52,12 +54,8 @@ void emitVec3(std::ofstream &out, const Vec3 &v) { out << '[' << v[0] << ',' << 
 
 void emitScalars(std::ofstream &out, const char *key, const std::vector<double> &v)
 {
-  out << ",\"" << key << "\":[";
-  for (std::size_t i = 0; i < v.size(); ++i)
-  {
-    out << (i ? "," : "") << v[i];
-  }
-  out << ']';
+  out << ",\"" << key << "\":";
+  emitJsonArray(out, v);
 }
 
 void emitSurface(std::ofstream &out, const Surface &s)
