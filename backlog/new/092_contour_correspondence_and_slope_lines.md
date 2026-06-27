@@ -69,17 +69,20 @@ as a graph (who is whose neighbor, via what strip).
   ambiguity — task 083).
 - **SSSC:** Ardiansyah & Yokoyama 2002, ISPRS J. 57(1):86-101, DOI 10.1016/S0924-2716(02)00117-X —
   steepest-slope-segment-chain concept (**lineage**; TIN-adaptation via DCEL, not raster fill C2).
-- nearest / normal-ray / mutual-nearest correspondence — terrain contour reconstruction (common technique);
-  **needs-citation:** find solid public source at implementation; base mutual-nearest on
-  stable-matching (Gale-Shapley) as principle.
+- nearest / normal-ray / mutual-nearest correspondence — **RESOLVED 2026-06-27:** **Christiansen &
+  Sederberg (1978), SIGGRAPH '78, DOI 10.1145/800248.807388** (nearest-point) and **Fuchs, Kedem &
+  Uselton (1977), *CACM* 20(10):693-702, DOI 10.1145/359842.359846** (optimal min-cost; founding prior
+  Keppel 1975, *IBM J. Res. Dev.* 19(1):2-11); slope-line skeleton **Dakowicz & Gold (2003), *IJCGA*
+  13(4):339-357, DOI 10.1142/S0218195903001220**; mutual-nearest = stable matching **Gale & Shapley
+  (1962), *Amer. Math. Monthly* 69(1):9-15, DOI 10.2307/2312726**. See DECISIONS 2026-06-27.
 - Add GLOSSARY "contour correspondence / slope-line" at implementation.
 
 ## Clean-room notes
 
 Methods are public (Hormann/Aumann/Thibault-Gold/SSSC); **no raster** (everything via contour graph/DCEL; SSSC —
 concept, not raster fill); **does not insert new vertices** (this is a structure layer; insertion is done by 090);
-confidence: ambiguous correspondences → low confidence (C5). For correspondence rules themselves
-(nearest/normal-ray/mutual) — `needs-citation` check at implementation, base mutual on stable-matching.
+confidence: ambiguous correspondences → low confidence (C5). Correspondence rules
+(nearest/normal-ray/mutual) cited (DECISIONS 2026-06-27); mutual based on stable-matching (Gale-Shapley).
 
 ## Relationships with others (this layer — source)
 

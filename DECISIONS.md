@@ -1236,3 +1236,69 @@ already in DECISIONS 2026-06-XX) with an elongation/size threshold. Scattered si
 **Source.** Standard, textbook building blocks — connected-component labelling on a face-adjacency graph
 and principal-component analysis of a 2-D point set (covariance eigen-decomposition). No proprietary or
 uncited technique; this is general expertise, consistent with the clean-room rule (CLAUDE.md §1).
+
+## 2026-06-27 — Citations approved for 7 clean-room stop-points (032/034/035/036/054/055/092)
+
+Author approved (chat) the public-source citations found for the seven `needs-citation`
+stop-point tasks. Full verified candidate list + adversarial verification: `backlog/citation_decisions.md`.
+Five stop-flags lift; two (032, 036) are honestly NOT method-citable and stay as documented
+frontier heuristic / product decision, now with cited background support.
+
+- **034 — UKC / passability `depth − draft − UKC_margin`:** **PIANC Report n°121 (2014),
+  *Harbour Approach Channels — Design Guidelines*, ISBN 978-2-87223-210-9.** Defines gross
+  UKC = depth − draft and net UKC (squat/heel/wave/density); normative min net UKC 0.5 m
+  typical, up to 1.0 m rock/hazardous. The default margin is a parameter to fix at
+  implementation, framed advisory — not a normative nav claim. (IHO S-129 is a data-product
+  spec, NOT cited for margins.)
+
+- **035 — advisory least-cost routing with draft/clearance over TIN:** **He, Mansuy,
+  Verwilligen, Delefortrie & Lataire (2024), *Ocean Engineering* 312:119172,
+  DOI 10.1016/j.oceaneng.2024.119172** (depth as continuous cost field in fast marching) +
+  **Mannarini et al. (2016), VISIR-I, *Geosci. Model Dev.* 9:1597-1625,
+  DOI 10.5194/gmd-9-1597-2016** (UKC = z − T passability per edge). HONEST SCOPE: no source
+  runs over a TIN; the combination TIN + depth-as-cost + UKC is leadline's own documented
+  advisory construct, citing these two for the constituent ideas. Not a navigation model.
+
+- **054 — wall = breakline (z-double):** **Hugentobler (2004), *Terrain Modelling with
+  Triangle Based Free-Form Surfaces*, PhD Univ. Zürich** (hard breakline = G0 discontinuity) +
+  **Petrie & Kennie (1987), *Computer-Aided Design* 19(4):171-187,
+  DOI 10.1016/0010-4485(87)90062-2** (engineering DTM breaklines); CDT-infra Tsai (1993),
+  *IJGIS* 7(6):501-524, DOI 10.1080/02693799308901979. "z-double" is not a standard term
+  (ESRI models a vertical face as two parallel breaklines, top+bottom z); the breakline
+  *concept* is cited, the z-double data structure is our own design choice.
+
+- **055 — crease detection + C1 patch stitching:** (A) crease by dihedral angle —
+  **Botsch & Kobbelt (2004), Proc. SGP, DOI 10.1145/1057432.1057457** (+ book *Polygon Mesh
+  Processing* 2010, ISBN 9781568814261); threshold value = own calibration (see 2026-06-21
+  entry). (B) C1 Coons/Bézier stitching — **Farin (2002), *Curves and Surfaces for CAGD*
+  5th ed., ISBN 9781558607378, Ch.20+22** + **Du & Schmitt (1990), *Computer-Aided Design*
+  22(9):556-573, DOI 10.1016/0010-4485(90)90041-A.** Do NOT cite Coons 1967 for stitching
+  (it introduces the patch, not C1 joining).
+
+- **092 — contour correspondence + slope lines:** correspondence — **Christiansen & Sederberg
+  (1978), SIGGRAPH '78, DOI 10.1145/800248.807388** (nearest-point) + **Fuchs, Kedem &
+  Uselton (1977), *CACM* 20(10):693-702, DOI 10.1145/359842.359846** (optimal min-cost;
+  founding prior Keppel 1975, *IBM J. Res. Dev.* 19(1):2-11). Slope-line skeleton —
+  **Dakowicz & Gold (2003), *IJCGA* 13(4):339-357, DOI 10.1142/S0218195903001220** (+ Ardiansyah
+  & Yokoyama 2002, already cited). Mutual-nearest = stable matching — **Gale & Shapley (1962),
+  *Amer. Math. Monthly* 69(1):9-15, DOI 10.2307/2312726.**
+
+- **032 — real-obstacle vs generalization-artefact discriminator:** NO public source for the
+  discriminator itself (confirmed) → stays a documented project frontier heuristic, NOT claimed
+  solved. Background justifying why the artefact exists: **IHO S-4 §B-411** (shoal-biased
+  isobath generalization), **IHO S-57 Ed 3.1 / S-101 Ed 2.0** (DEPARE/DRVAL encoding),
+  **Guilbert (2016), *Transactions in GIS* 20(1):126-143, DOI 10.1111/tgis.12147**,
+  **Skopeliti, Tsoulos & Pe'eri (2021), *ISPRS IJGI* 10(4):197, DOI 10.3390/ijgi10040197**,
+  CATZOC IHO S-67/S-68.
+
+- **036 — AIS green/amber/red thresholds:** NOT a method citation — product design decision,
+  to be fixed in this log when 036 is implemented. Supporting language (optional): **Zhang,
+  Kujala & Hirdaris (2022), *Reliab. Eng. Syst. Saf.* 226:108697,
+  DOI 10.1016/j.ress.2022.108697** + **Sederlin & Flötteröd (2024), *WMU J. Maritime Affairs*
+  23:437-455, DOI 10.1007/s13437-024-00338-5.** AIS data: CC0 is verbatim only in the NOAA OCM
+  GitHub repo README; InPort metadata says "For coastal and ocean planning" — cite the GitHub
+  README for any CC0 claim.
+
+**Source.** All citations independently web-verified (DOI/ISBN/official URL) with an adversarial
+check that each source actually describes the named method, per CLAUDE.md §1. Research record:
+`backlog/citation_decisions.md`.

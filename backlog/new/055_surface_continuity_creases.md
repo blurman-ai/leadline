@@ -136,9 +136,13 @@ computed patches must be agreed at seams.
   1965; Farin 2002; Bobach & Umlauf 2006 — all verified in §9.5).
 - **Coons / stitching:** §14.3, §9.5 (Coons 1967; Farin 2002; C1 triangular Coons — PLOS One 2020,
   DOI:10.1371/journal.pone.0231617).
-- **Crease detection by dihedral-angle — SOURCE NOT IN FILE YET** (stop-flag): find public
-  (feature-preserving mesh processing / dihedral-angle feature edges), enter in §14 and DECISIONS.
-- **Continuous stitching of Coons/Bezier patches** (cross-boundary derivatives) — find and cite.
+- **Crease detection by dihedral-angle — RESOLVED 2026-06-27:** **Botsch & Kobbelt (2004), Proc. SGP,
+  DOI 10.1145/1057432.1057457** (+ book *Polygon Mesh Processing* 2010, ISBN 9781568814261). Threshold
+  value = own calibration (DECISIONS 2026-06-21).
+- **Continuous C1 stitching of Coons/Bezier patches** (cross-boundary derivatives) — **RESOLVED
+  2026-06-27:** **Farin (2002), *Curves and Surfaces for CAGD* 5th ed., ISBN 9781558607378, Ch.20+22**
+  and **Du & Schmitt (1990), *CAD* 22(9):556-573, DOI 10.1016/0010-4485(90)90041-A**. (Do NOT cite
+  Coons 1967 for stitching.) See DECISIONS 2026-06-27.
 
 ## Scope
 

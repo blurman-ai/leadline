@@ -1936,6 +1936,16 @@ agree with the author; **do not invent**:
 17. **Contour smoothing (section 14.4):** post-v1 (BRIEF §8.3 «hydrographer's
     look») — do NOT start in v1; source recorded here for future reference.
 
+**Resolved 2026-06-27** (see `DECISIONS.md` 2026-06-27 + `backlog/citation_decisions.md`):
+task-level `needs-citation` stop-points lifted for 034 (PIANC Report 121), 035 (He et al.
+2024 + Mannarini VISIR-I 2016; TIN cost-surface is own advisory construct), 054 (Hugentobler
+2004 / Petrie & Kennie 1987 breakline-discontinuity), 055 (Botsch & Kobbelt 2004 crease;
+Farin 2002 / Du & Schmitt 1990 C1 stitching), 092 (Christiansen & Sederberg 1978 + Fuchs et
+al. 1977 correspondence; Dakowicz & Gold 2003 slope-skeleton; Gale–Shapley 1962 stable
+matching). **032** stays a documented frontier heuristic (no discriminator source; S-4/S-57/
+Guilbert 2016/Skopeliti 2021 as background). **036** thresholds are a product DECISION, not a
+citable method.
+
 ---
 
 ## 14. Cartographic post-operations on TIN and contours (flat-triangle, closed contour, smoothing, Coons)

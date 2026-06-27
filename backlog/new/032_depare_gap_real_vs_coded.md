@@ -22,7 +22,7 @@ Decide per-context when two DEPARE-ranges meet edge-to-edge (e.g., 10–20 m bor
   - `InterpolatedSlope` → allow slope-vertex insertion **strictly inside faces** of gap in Stage 3/4 (actual insertion by interpolate-module; here just verdict+marker), with mandatory DEPARE-bracket preservation.
   - `Ambiguous` → don't touch geometry, set low-confidence flag.
 - Export markers/verdicts for plotter (tools/, Python only draws: wall-boundaries, slope-boundaries, ambiguous — different styles). Python doesn't compute geometry.
-- Fix in module header and `DECISIONS.md`: this is project heuristic, frontier, discriminator **without public source** (see below needs-citation), assumptions listed.
+- Fix in module header and `DECISIONS.md`: this is project heuristic, frontier, discriminator **without public source** (no method citable; background cited 2026-06-27, see below), assumptions listed.
 - If heuristic exceeds one responsibility/commit limit — cut into sub-tasks: (a) adjacency-boundary detector, (b) discriminator+params, (c) verdict application/export.
 
 ## Acceptance (DoD)
@@ -38,10 +38,10 @@ Decide per-context when two DEPARE-ranges meet edge-to-edge (e.g., 10–20 m bor
 ## Public sources
 - **IHO — S-57** Ed. 3.1 (Main + Appendix A Object Catalogue): semantics of `DEPARE` (`DRVAL1`/`DRVAL2`), `SLCONS` (shoreline construction / quay-breakwater), `COALNE`, `SOUNDG`. iho.int/uploads/user/pubs/standards/s-57/31Main.pdf; …/31ApAch1.pdf. (verified — docs section 11.4.) — justifies **only** which attributes/objects read for heuristic.
 - Supporting context on "walls = constrained break-edge, flow through them is barrier" — `docs/GEOMORPHOLOGY_METHODS.md` section 6 (p. ~626–627) and section 9 (thalwegs/break-edges).
-- **needs-citation (STOP-POINT, clean-room):** for the *discriminator* itself "real obstacle vs coded generalization break" in docs **no verified public source exists**. Don't invent method. Implement strictly as **explicit, documented project heuristic** with open thresholds; simultaneously request search for publishable source (S-4/S-57 generalization guidance, IHO chart adequacy/generalization literature, isobath cartographic generalization). Until source found, heuristic remains marked frontier and NOT claimed as solved.
+- **RESOLVED 2026-06-27 (was needs-citation stop-point):** the *discriminator* itself "real obstacle vs coded generalization break" has **no public source** (confirmed by search) → stays an **explicit, documented project frontier heuristic** with open thresholds, NOT claimed as solved. Background now cited for *why* the artefact exists (see DECISIONS 2026-06-27): IHO S-4 §B-411 (shoal-biased isobath generalization), S-57 Ed 3.1 / S-101 (DEPARE/DRVAL encoding), Guilbert 2016 (DOI 10.1111/tgis.12147), Skopeliti et al. 2021 (DOI 10.3390/ijgi10040197), CATZOC S-67/S-68.
 
 ## Clean-room notes
-- **Method public?** Reading S-57 attributes — yes (verified). Discriminator itself — **no public source → needs-citation stop-point**; implemented as open project heuristic, assumptions and thresholds documented, classified as "human-years frontier", forbidden to claim as solved; don't take method without public source.
+- **Method public?** Reading S-57 attributes — yes (verified). Discriminator itself — **no public source → stays a documented frontier heuristic** (background cited 2026-06-27, see DECISIONS); assumptions and thresholds documented, classified as "human-years frontier", forbidden to claim as solved; don't take method without public source.
 - **New vertices only inside faces / on constrained edges?** Yes: `InterpolatedSlope` allows insertion **strictly inside faces** of gap (actual insertion — in interpolate-module, under bracket-invariant); `Wall` inserts nothing across; edge intersection points not constructed.
 - **TIN-only held?** Yes — adjacency, gap width, structure proximity, sounding support all computed via DCEL (per-face, half-edge, `orient2d`), without raster as primary structure. Range comparisons — integer, no epsilon.
 - **Determinism/layer separation:** verdicts reproducible byte-by-byte; all geometry in C++, Python in tools/ only draws three classes of boundaries.

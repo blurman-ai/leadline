@@ -119,9 +119,12 @@ honestly say we measure only shape/plausibility (depth holds to wall).
 
 ## Public sources
 
-- **z-double at break-edge** (surface height discontinuity at breakline/fault in TIN): find and
-  record in DECISIONS public source on breakline-discontinuities in TIN-interpolation (DTM/TIN
-  textbooks: surface not C0 across breakline). Method documented publicly.
+- **z-double at break-edge** (surface height discontinuity at breakline/fault in TIN): **RESOLVED
+  2026-06-27** — breakline-discontinuity concept cited to **Hugentobler (2004), PhD Univ. Zürich**
+  (hard breakline = G0 discontinuity) and **Petrie & Kennie (1987), *CAD* 19(4):171-187,
+  DOI 10.1016/0010-4485(87)90062-2**; CDT-infra Tsai (1993, DOI 10.1080/02693799308901979). "z-double"
+  is not a standard term (ESRI = two parallel breaklines, top+bottom z); the concept is cited, the
+  z-double structure is our own design choice. See DECISIONS 2026-06-27.
 - Wall as break-edge (adjacency broken across wall) — already implemented (017/020,
   DECISIONS): own method, documented. Here only z-double is added, which
   020 explicitly deferred to Stage 4.
