@@ -13,18 +13,6 @@ namespace
 
 const char *violationKindNames[] = {"NonFiniteDepth", "DegenerateTriangle", "NonManifoldEdge", "MissingVertexRef"};
 
-// Compute centroid of a triangle from TinField vertices and triangle indices.
-Point faceCentroid(const TinField &tin, int face)
-{
-  const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
-  const std::vector<Point> &v = tin.ct.mesh.vertices;
-  return Point{
-      (v[static_cast<std::size_t>(t.a)].x + v[static_cast<std::size_t>(t.b)].x + v[static_cast<std::size_t>(t.c)].x) /
-          3,
-      (v[static_cast<std::size_t>(t.a)].y + v[static_cast<std::size_t>(t.b)].y + v[static_cast<std::size_t>(t.c)].y) /
-          3};
-}
-
 // Compute midpoint of an edge (half-edge origin and destination).
 Point edgeMidpoint(const Dcel &dcel, int he)
 {

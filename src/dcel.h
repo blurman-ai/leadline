@@ -34,6 +34,9 @@ Dcel buildDcel(const ConstrainedTriangulation &ct);
 // End vertex of half-edge he (= origin of its next).
 [[nodiscard]] int halfEdgeDest(const Dcel &dcel, int he);
 
+// Apex (third vertex, opposite he) of he's triangular face = origin of next(next(he)).
+[[nodiscard]] int apexOf(const Dcel &dcel, int he);
+
 // Face across half-edge he accounting for walls: -1 if he is a wall (barrier) or hull boundary.
 [[nodiscard]] int neighborFace(const Dcel &dcel, int he);
 

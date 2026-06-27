@@ -38,14 +38,6 @@ std::vector<bool> contourVertices(const Dcel &dcel)
 // Midpoint of edge of two integer vertices, snapped to integer grid (integer division — ≤0.5 cell, v2-relax).
 Point edgeMidpoint(const Point &p, const Point &q) { return Point{(p.x + q.x) / 2, (p.y + q.y) / 2}; }
 
-// Euclidean edge length (advisory skeleton geometry — for significance, not predicate).
-double edgeLen(const Point &p, const Point &q)
-{
-  const double dx = static_cast<double>(p.x - q.x);
-  const double dy = static_cast<double>(p.y - q.y);
-  return std::sqrt(dx * dx + dy * dy);
-}
-
 // Deduplication of coordinate-matching vertices to compact indices (common to prune/polylines).
 struct PointIds
 {
@@ -144,7 +136,7 @@ std::map<int, double> componentLengths(const std::vector<AxisSegment> &segments,
   std::map<int, double> compLen;
   for (const AxisSegment &s : segments)
   {
-    compLen[dsu.find(ids.of(s.a))] += edgeLen(s.a, s.b);
+    compLen[dsu.find(ids.of(s.a))] += dist(s.a, s.b);
   }
   return compLen;
 }

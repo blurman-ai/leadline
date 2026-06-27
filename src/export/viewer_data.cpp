@@ -406,17 +406,6 @@ std::vector<int> buildPitLiftOf(const std::vector<BankLift> &lifts, std::size_t 
   return liftOf;
 }
 
-Point faceCentroid(const TinField &tin, int face)
-{
-  const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
-  const std::vector<Point> &v = tin.ct.mesh.vertices;
-  return Point{
-      (v[static_cast<std::size_t>(t.a)].x + v[static_cast<std::size_t>(t.b)].x + v[static_cast<std::size_t>(t.c)].x) /
-          3,
-      (v[static_cast<std::size_t>(t.a)].y + v[static_cast<std::size_t>(t.b)].y + v[static_cast<std::size_t>(t.c)].y) /
-          3};
-}
-
 const char *featureColor(BathyFeature f)
 {
   switch (f)

@@ -32,13 +32,6 @@ constexpr double kScale = 1000.0; // units/meter buildStage4Mesh for analytics (
 
 double axisX(const SeabedParams &p, double y) { return p.channelX0 + p.channelAmp * std::sin(p.channelWave * y); }
 
-// Third vertex (opposite edge he) of face.
-int apexOf(const Dcel &d, int he)
-{
-  const int n2 = d.halfEdges[static_cast<std::size_t>(d.halfEdges[static_cast<std::size_t>(he)].next)].next;
-  return d.halfEdges[static_cast<std::size_t>(n2)].origin;
-}
-
 struct Cross
 {
   double t, px, py, deficit; // fraction along, axis intersection point, truth−P1_edge (>0 = above bottom)

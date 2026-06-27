@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cmath>
 #include <cstdint>
 
 namespace leadline
@@ -16,5 +17,14 @@ struct Point
 inline bool operator==(const Point &a, const Point &b) { return a.x == b.x && a.y == b.y; }
 
 inline bool operator!=(const Point &a, const Point &b) { return !(a == b); }
+
+// Euclidean distance between two grid points. Advisory geometry only (weights, edge
+// lengths) — never a predicate; sign/incircle tests use exact integer orient2d/incircle.
+inline double dist(const Point &a, const Point &b)
+{
+  const double dx = static_cast<double>(a.x - b.x);
+  const double dy = static_cast<double>(a.y - b.y);
+  return std::sqrt(dx * dx + dy * dy);
+}
 
 } // namespace leadline

@@ -26,4 +26,7 @@ TinField buildTinField(ConstrainedTriangulation ct, std::vector<double> depth);
 // Mean length of three edges of face (grid units) — local TIN scale for kernels/probes.
 [[nodiscard]] double faceMeanEdge(const TinField &tin, int face);
 
+// Centroid of face (grid units, integer division — ≤0.5 cell).
+[[nodiscard]] Point faceCentroid(const TinField &tin, int face);
+
 } // namespace leadline

@@ -7,18 +7,6 @@
 namespace leadline
 {
 
-namespace
-{
-
-double dist(const Point &a, const Point &b)
-{
-  const double dx = static_cast<double>(a.x - b.x);
-  const double dy = static_cast<double>(a.y - b.y);
-  return std::sqrt(dx * dx + dy * dy);
-}
-
-} // namespace
-
 double referenceScale(const TinField &tin)
 {
   const auto &v = tin.ct.mesh.vertices;

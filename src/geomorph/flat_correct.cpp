@@ -13,30 +13,11 @@ namespace
 // Depth of vertex v in TIN (by index, aligned with vertices).
 double depthOf(const TinField &tin, int v) { return tin.depth[static_cast<std::size_t>(v)]; }
 
-// Third (opposite edge he) vertex of the half-edge he's face: face is a triangle, its three half-edges
-// are linked by next in a circle; vertex opposite he is the origin of next(next(he)).
-int apexOf(const Dcel &dcel, int he)
-{
-  const int n1 = dcel.halfEdges[static_cast<std::size_t>(he)].next;
-  const int n2 = dcel.halfEdges[static_cast<std::size_t>(n1)].next;
-  return dcel.halfEdges[static_cast<std::size_t>(n2)].origin;
-}
-
 // Flatness of face f by its triangle (vertex indices) and depth.
 bool flatTri(const Triangle &t, const std::vector<double> &depth)
 {
   const double a = depth[static_cast<std::size_t>(t.a)];
   return a == depth[static_cast<std::size_t>(t.b)] && a == depth[static_cast<std::size_t>(t.c)];
-}
-
-// Face with CCW orientation from three vertices (orient2d > 0 => already CCW, else swap b,c).
-Triangle ccwTriangle(const std::vector<Point> &v, int a, int b, int c)
-{
-  if (orient2d(v[static_cast<std::size_t>(a)], v[static_cast<std::size_t>(b)], v[static_cast<std::size_t>(c)]) > 0)
-  {
-    return Triangle{a, b, c};
-  }
-  return Triangle{a, c, b};
 }
 
 // Flip candidate for flat face f via half-edge he: p,q — edge, r — apex of f, s — apex of neighbor.

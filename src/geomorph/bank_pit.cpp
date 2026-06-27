@@ -9,6 +9,7 @@
 #include <set>
 #include <utility>
 
+#include "geomorph/flat_correct.h"
 #include "predicates.h"
 
 namespace leadline
@@ -53,12 +54,6 @@ std::pair<double, int> neighborApexDepth(const TinField &tin, const Dcel &dcel, 
   return {sum, n};
 }
 
-bool isFlat(const TinField &tin, const Triangle &t)
-{
-  const double za = tin.depth[static_cast<std::size_t>(t.a)];
-  return za == tin.depth[static_cast<std::size_t>(t.b)] && za == tin.depth[static_cast<std::size_t>(t.c)];
-}
-
 } // namespace
 
 std::vector<FlatFeature> detectFlatFeatures(const TinField &tin, const Dcel &dcel)
@@ -68,7 +63,7 @@ std::vector<FlatFeature> detectFlatFeatures(const TinField &tin, const Dcel &dce
   for (int f = 0; f < static_cast<int>(tris.size()); ++f)
   {
     const Triangle &t = tris[static_cast<std::size_t>(f)];
-    if (!isFlat(tin, t))
+    if (!isFlatFace(tin, f))
     {
       continue;
     }

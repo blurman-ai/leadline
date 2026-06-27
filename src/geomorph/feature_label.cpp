@@ -6,6 +6,7 @@
 
 #include "geomorph/corridor.h"
 #include "geomorph/curvature.h"
+#include "geomorph/flat_correct.h"
 #include "geomorph/slope.h"
 
 namespace leadline
@@ -13,13 +14,6 @@ namespace leadline
 
 namespace
 {
-
-bool faceIsFlat(const TinField &tin, int face)
-{
-  const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
-  const double za = tin.depth[static_cast<std::size_t>(t.a)];
-  return za == tin.depth[static_cast<std::size_t>(t.b)] && za == tin.depth[static_cast<std::size_t>(t.c)];
-}
 
 bool faceTouchesHull(const Dcel &dcel, int face)
 {
@@ -150,7 +144,7 @@ BathyFeature classifyFace(const FeatureLabelView &view, int face, Point q, Bathy
   {
     return cf;
   }
-  if (faceIsFlat(view.tin, face))
+  if (isFlatFace(view.tin, face))
   {
     return BathyFeature::Flat;
   }

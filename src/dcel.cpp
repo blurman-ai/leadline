@@ -74,6 +74,8 @@ void applyFlags(const ConstrainedTriangulation &ct, Dcel &d, const DirMap &dir)
 
 int halfEdgeDest(const Dcel &dcel, int he) { return heAt(dcel, heAt(dcel, he).next).origin; }
 
+int apexOf(const Dcel &dcel, int he) { return heAt(dcel, heAt(dcel, heAt(dcel, he).next).next).origin; }
+
 int neighborFace(const Dcel &dcel, int he)
 {
   const HalfEdge &h = heAt(dcel, he);

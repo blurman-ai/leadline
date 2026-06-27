@@ -16,13 +16,6 @@ namespace leadline
 namespace
 {
 
-double dist(const Point &a, const Point &b)
-{
-  const double dx = static_cast<double>(a.x - b.x);
-  const double dy = static_cast<double>(a.y - b.y);
-  return std::sqrt(dx * dx + dy * dy);
-}
-
 // Isotropic Gaussian weights (we do not impose direction for curvature).
 std::vector<double> isoWeights(const TinField &tin, const std::vector<int> &nodes, Point q, double h)
 {

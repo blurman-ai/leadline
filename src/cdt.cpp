@@ -26,16 +26,6 @@ struct Edge
 
 bool sameEdge(const Edge &e, int a, int b) { return (e.u == a && e.v == b) || (e.u == b && e.v == a); }
 
-// CCW-oriented triangle from three indices.
-Triangle makeCcw(const std::vector<Point> &v, int a, int b, int c)
-{
-  if (orient2d(v[a], v[b], v[c]) < 0)
-  {
-    std::swap(b, c);
-  }
-  return Triangle{a, b, c};
-}
-
 bool inCircumcircle(const std::vector<Point> &v, const Triangle &t, int p)
 {
   return inCircle(v[t.a], v[t.b], v[t.c], v[p]) > 0; // t is already CCW
@@ -264,7 +254,7 @@ void Builder::insert(int ip)
   std::map<int, int> seen;
   for (const Bound &b : bnd)
   {
-    const int nt = add(makeCcw(v, b.u, b.v, ip), {-1, -1, -1});
+    const int nt = add(ccwTriangle(v, b.u, b.v, ip), {-1, -1, -1});
     relink(b.nb, b.u, b.v, nt);
     nbr_[static_cast<std::size_t>(nt)]
         [static_cast<std::size_t>(edgeSlot(tris_[static_cast<std::size_t>(nt)], b.u, b.v))] = b.nb;
@@ -548,7 +538,7 @@ void retriangulate(const std::vector<Point> &P, const std::vector<int> &poly, st
       best = k;
     }
   }
-  out.push_back(makeCcw(P, a, poly[best], b));
+  out.push_back(ccwTriangle(P, a, poly[best], b));
   retriangulate(P, std::vector<int>(poly.begin(), poly.begin() + static_cast<std::ptrdiff_t>(best) + 1), out);
   retriangulate(P, std::vector<int>(poly.begin() + static_cast<std::ptrdiff_t>(best), poly.end()), out);
 }
@@ -629,6 +619,15 @@ void insertConstraintEdge(std::vector<Triangle> &tris, const std::vector<Point> 
 
 } // namespace
 
+Triangle ccwTriangle(const std::vector<Point> &v, int a, int b, int c)
+{
+  if (orient2d(v[a], v[b], v[c]) < 0)
+  {
+    std::swap(b, c);
+  }
+  return Triangle{a, b, c};
+}
+
 Triangulation delaunay(const std::vector<Point> &points)
 {
   Triangulation tri;
@@ -639,7 +638,7 @@ Triangulation delaunay(const std::vector<Point> &points)
   }
   const int s0 = addSuperTriangle(tri.vertices);
   Builder b(tri.vertices);
-  b.add(makeCcw(tri.vertices, s0, s0 + 1, s0 + 2), {-1, -1, -1});
+  b.add(ccwTriangle(tri.vertices, s0, s0 + 1, s0 + 2), {-1, -1, -1});
   for (int ip = 0; ip < static_cast<int>(points.size()); ++ip)
   {
     b.insert(ip);
@@ -703,7 +702,7 @@ struct IncrementalDelaunay::Impl
     superBase_ = static_cast<int>(verts_.size());
     addSuperTriangle(verts_);
     b_.vertTri_.assign(verts_.size(), -1);
-    b_.add(makeCcw(verts_, superBase_, superBase_ + 1, superBase_ + 2), {-1, -1, -1});
+    b_.add(ccwTriangle(verts_, superBase_, superBase_ + 1, superBase_ + 2), {-1, -1, -1});
     for (int ip = 0; ip < superBase_; ++ip)
     {
       b_.insert(ip);

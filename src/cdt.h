@@ -16,6 +16,9 @@ struct Triangle
   int c = 0;
 };
 
+// CCW-oriented triangle from three vertex indices (exact orient2d > 0 => already CCW, else swap b,c).
+[[nodiscard]] Triangle ccwTriangle(const std::vector<Point> &v, int a, int b, int c);
+
 struct Triangulation
 {
   std::vector<Point> vertices;

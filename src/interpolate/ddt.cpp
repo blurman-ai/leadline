@@ -18,24 +18,6 @@ namespace
 
 double depthOf(const TinField &tin, int v) { return tin.depth[static_cast<std::size_t>(v)]; }
 
-// Third (opposite the edge he) vertex of the halfedge's face.
-int apexOf(const Dcel &dcel, int he)
-{
-  const int n1 = dcel.halfEdges[static_cast<std::size_t>(he)].next;
-  const int n2 = dcel.halfEdges[static_cast<std::size_t>(n1)].next;
-  return dcel.halfEdges[static_cast<std::size_t>(n2)].origin;
-}
-
-// CCW-oriented triple (orient2d > 0 — already CCW).
-Triangle ccwTriangle(const std::vector<Point> &v, int a, int b, int c)
-{
-  if (orient2d(v[static_cast<std::size_t>(a)], v[static_cast<std::size_t>(b)], v[static_cast<std::size_t>(c)]) > 0)
-  {
-    return Triangle{a, b, c};
-  }
-  return Triangle{a, c, b};
-}
-
 struct Vec3
 {
   double x, y, z;
