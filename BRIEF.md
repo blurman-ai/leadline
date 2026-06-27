@@ -101,6 +101,10 @@ original contours/coastlines/walls are constrained edges, and they are
 resampled, or rounded away. A regular grid would resample the chart and break this
 invariant — so grids are banned as a primary structure. (A dense DTM appears ONLY
 as held-out ground truth for validation, never as pipeline input — see §4.)
+("Originals" here = the chart the pipeline *receives*; for the synthetic fixture that
+is the *synthesized* chart, which may be generalized/corner-smoothed at fabrication
+time — this invariant binds the pipeline over that chart, not the fabrication. See
+the sparse-source trick below and DECISIONS 2026-06-27.)
 
 Consequence for geomorphology: slope / flow / curvature / thalwegs are computed
 **over the TIN** (per-face gradients, per-vertex normals, traversal over half-edge
@@ -176,7 +180,11 @@ along slope direction.
 **Sparse-source trick:** take a *dense* public DTM, extract coarse contours (keep
 10 m and 15 m, drop everything between) + a few soundings → that coarse vector set
 is the INPUT. Keep the dense DTM aside as **ground truth** (validation only). Gives
-an honest, reproducible before/after/truth comparison.
+an honest, reproducible before/after/truth comparison. Synthesizing this input —
+thinning AND corner-smoothing the extracted contours so they resemble a real
+(already-generalized) chart — is chart **fabrication** and may construct points
+(snapped to the integer grid); see DECISIONS 2026-06-27. From there on the
+*synthesized* chart is "the originals" the pipeline preserves exactly.
 
 ---
 

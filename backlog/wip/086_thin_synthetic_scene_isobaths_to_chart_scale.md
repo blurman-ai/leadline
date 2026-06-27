@@ -1,4 +1,13 @@
-# 086 — Generalization of synthetic isobaths to map scale (demo feeds with over-dense input)
+# 086 — Thin the SYNTHETIC scene's isobaths to chart scale (honest sparse fixture)
+
+**What & scope.** Generalize (Douglas-Peucker) the isobaths extracted from the **synthetic
+analytic seabed only**, so the demo fixture is as sparse as a real chart instead of over-dense
+(currently a vertex per truth-grid cell, ~5 m). **Real ENC/EMODnet charts are already
+cartographer-generalized and are NOT touched by this task.** Purpose: make the geomorph-vs-naive
+headline and the naive↔geomorph visual gate *honest* — on over-dense input there is no gap to
+densify, so naive P1 is already near-perfect and geomorph has nothing to win (this is part of the
+063 "naive not beaten" artifact). It is a controlled fixture with exact truth, made to resemble the
+real sparse-chart task.
 
 - Stage: 1 (ingest / sparse-source) — but affects stage 4 (surface/validation)
 - Module: INGEST (chart / contour_extract)
@@ -33,8 +42,11 @@ Honest measurement of geomorph's role is only possible on generalized (sparse) c
 - Thin synthetic contours **to target map scale** before triangulation: Douglas-Peucker with tolerance
   ε = (0.3…0.5 mm) × scale denominator (parameter; e.g., 1:50k → ε≈15 m). Apply to `Contour.segments`
   (stitch into polylines → simplify → return segments), not to soundings.
-- **Clean-room / originals-exact invariant:** generalization = CHOOSING A SUBSET of original vertices (Douglas-Peucker
-  keeps existing points), NOT shifting and NOT new points. Remaining vertices immutable as before.
+- **Two steps (DECISIONS 2026-06-27):** (a) DP thinning = CHOOSING A SUBSET of original vertices (keeps
+  existing points, no new points); (b) pointwise Chaikin **corner-smoothing** rounds corners sharper than
+  120° by adding cut points snapped to the integer grid (constructed points — predicates stay exact). This
+  is FABRICATION of the synthetic test chart (made to resemble a real chart's smooth isobaths), NOT a
+  pipeline op; soundings/walls stay exact, real ENC contours are never touched.
 - Target scale parameter — in `ChartBuildOptions` (e.g., `double targetScaleDenom = 0`; 0 = no
   generalization, backward compatibility).
 - Re-measure `contour_density` on generalized synthetic — median should fall into real chart corridor.
@@ -43,16 +55,22 @@ Honest measurement of geomorph's role is only possible on generalized (sparse) c
 
 ## Gate + test (canon: both image and invariant)
 
-- **Gate (/view):** demo contours after generalization look visually like real chart (sparse, jagged on straight sections, denser on curves) — NOT "grid-smooth". Naive↔geomorph on this input — geomorph should come alive.
-- **Invariant tests:** (1) all remaining contour vertices ∈ original set (originals-exact, 0 new
-  points); (2) on straight contour Douglas-Peucker leaves 2 endpoints; (3) median edge after ε≈15 m falls into
-  [10,20] m; (4) vertex count monotonically decreases with increasing ε.
+- **Gate (/view):** demo contours after generalization look like a real chart — thinned (sparse, denser on
+  curves) AND corner-smoothed (no marching-squares spikes/acute angles; rounded like spline isobaths).
+  Naive↔geomorph on this input — geomorph should come alive.
+- **Invariant tests:** (1a) DP-thinned (smoothing OFF) contour vertices ∈ original set (0 new points);
+  (1b) with corner-smoothing ON, no corner sharper than 120° remains, added points are integer-grid
+  (predicates exact) and endpoints are fixed; (2) on straight contour Douglas-Peucker leaves 2 endpoints;
+  (3) median edge after ε≈15 m falls into [10,20] m; (4) vertex count of the THINNING step monotonically
+  decreases with increasing ε.
 
 ## Do NOT do
 
-- Do not shift or "smooth" vertices (this is geometry shifting — forbidden outside v2-relax; generalization = only
-  subset selection). Do not touch soundings and walls. Do not generalize REAL ENC contours (they are already
-  generalized — this is only for demo synthetic input).
+- Corner-smoothing is for the SYNTHETIC test chart only (DECISIONS 2026-06-27): it constructs points, so
+  never apply it inside the PIPELINE (densification between contours stays subset / strictly on a
+  constrained edge) nor to REAL ENC contours (already generalized). Do not touch soundings and walls. Keep
+  the bracket invariant: a smoothed vertex must stay between adjacent levels (verified ≤18 mm off isobath,
+  levels 5 m apart).
 
 ## Data / tool
 
@@ -146,7 +164,39 @@ depth paths (`vertexCorrection`); curvature/membership — no barrier (else fals
 
 ## Remaining
 
-- **Gate (/view):** show demo contours after generalization (sparse, jagged, denser on curves) — NOT
-  "grid-smooth"; naive↔geomorph on this input. This is visual acceptance by author.
-- Decide with author how to interpret refutation of §58 (open task on geomorph role?).
-- Not committed (awaiting command).
+- **Gate (/view) — BUILT, awaiting author eyeball (2026-06-27).** Added `emitRawContours` +
+  `map/contours-raw` layer (un-generalized contours, dim `#6b8aa0`) under bright `map/contours` (kept
+  subset) so the thinning is visible side by side. Tuned ε: denom 6250→**3125** (ε≈0.94 m) per author
+  ("на поворотах слишком выбрасывает"). Original grid = `dem/true bottom`; soundings grid =
+  `map/soundings`/pits/banks (all pre-existing). Viewer wiring documented in `docs/VIEWER.md`.
+
+- **Sharp-angle finding (author shift-click, 2026-06-27).** Author: one isobath has an acute angle that
+  doesn't occur on charts. Measured (added `reportAngles`/`reportJunctions` to `tools/contour_density`):
+  worst deflection 107–115° is **already in the raw marching-squares contour** (present at denom=4,
+  pre-DP; DP only slightly sharpens it). **Not** a stitch bug — zero degree>2 junctions, so the walk has
+  no branch choice. Root cause: marching-squares spikes/sinuosity where a level grazes a feature
+  (channel thalweg at lvl 20).
+
+- **DEAD END (reverted): deflection-based vertex drop.** Tried dropping kept vertices with deflection
+  >60° (exact `__int128` angle test, pure subset). Cascades: a coarsely-sampled tight curve has >60° at
+  every step → lvl 15 60→26 segs, **lvl 20 31→1 (contour destroyed)**. Angle can't tell spike from tight
+  curve. Reverted all pipeline changes (`generalizeContour`/`ChartBuildOptions`/`stage4` back to before).
+
+- **Framing correction (author, 2026-06-27).** The chart-like / no-sharp-angles requirement is on the
+  **SYNTHETIC TEST CHART** synthesized from the DEM (the CDT input, a faithful stand-in for a real
+  generalized chart), because upscale is later compared against the DEM. So smoothing is **baked into the
+  test chart**, not a display gimmick and not aimed at the upscale-output isobaths. (I first chased the
+  wrong object — display-only smoothing — and got steered back.)
+
+- **Fix shipped: pointwise Chaikin corner-cutting BAKED into the test chart** (DECISIONS 2026-06-27).
+  `generalizeContour(..., smoothCorners)` → after DP, replace only vertices with deflection >60° by two
+  ¼-cut points snapped to integer grid (predicates exact); `ChartBuildOptions.smoothContourCorners`,
+  enabled in `buildStage4Mesh`. Points added ONLY at sharp corners: lvl 10/15/20 **+2/+3/+2 verts**
+  (not ×8). Angles: worst 81/70/115° → **51/57/58°, 0 sharp** everywhere, no contour collapse (lvl 20
+  31→33). Bracket verified on real DEM: smoothed verts ≤**18 mm** off their isobath (levels 5 m apart).
+  All 230 tests green. Removed the throwaway display-only `map/contours-smooth` layer. Changed:
+  `contour_generalize.{h,cpp}`, `chart.{h,cpp}`, `stage4.cpp`, `export/viewer_data.cpp`,
+  `tools/contour_density.cpp` (diagnostics `reportAngles`/`reportLevelFit`/`reportJunctions`, kept).
+
+- **Remaining:** author eyeball of `/view` (`map/contours` now smooth vs `map/contours-raw`); decide §58
+  geomorph-role interpretation. Not committed (awaiting command).

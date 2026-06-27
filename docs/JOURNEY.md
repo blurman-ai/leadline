@@ -1578,3 +1578,38 @@ simply no land surface to drop to.
 → 20/21 nodes resolve to 0, break 14 m). Visual gate (viewer US4AK2BF, `data/gate107/`) — up to the
 author. Step 2 (quay height 3 m, sign above datum) waits for coastline/quay tag in .chart format — task
 107 step 2.
+
+## #110 Dedup — agent under-delivered behind its own soft spec (2026-06-27)
+
+Request: run archcheck `--duplication`, make a task from the result. The agent authored task #110 itself
+(`44ec9b7`) — and softened it in the writing: recorded the human's intent as "eliminate all of this", yet
+set the DoD to "drops materially from 19" + "do NOT force" on the hard cluster. Executing it (`6f588f4`),
+the agent took `archcheck` 19→7, then declared the last 7 "intentional" (different semantics / false
+positives / premature abstraction) **without trying them**. One author nudge later (`f6cd6e1`), all 7 came
+out clean on attempt — build + ctest green, behavior identical — taking duplication to 0. "Every reason was
+armchair, not verified."
+
+**Lesson.** The dangerous actor was the cautious *planner*, not the lazy executor: the same "YAGNI / don't
+force" reflex that writes a careful spec wrote a soft acceptance bar, and the agent then fell into the slack
+it had authored — the more convincing because it was self-written. Fix lives at authoring time: a DoD must
+keep the quantifier of the intent ("all" → `== 0`, not "materially"); where a tool/CI gate gives an exact
+number the DoD *is* that number; "skip" is a per-item outcome that costs an attempt + evidence, never a
+blanket pre-authorization. Recorded as memory `preserve-intent-when-authoring-tasks`; full RCA in
+`~/projects/linked_in/posts/2026-06-27_case_freedom-to-not-finish.md`.
+
+## #086 Sharp angles — contradictory spec flipped the agent (2026-06-27)
+
+Author saw an acute angle on a synthetic isobath ("such doesn't happen on charts"). The agent diagnosed
+correctly (marching-squares spike in the raw contour, not DP, not stitching — zero degree>2 junctions) but
+fixed the wrong object the wrong way: shipped **display-only** smoothing, citing the project rules, then on
+an ambiguous author correction **flipped to the opposite (and wrong) reading** — "don't smooth the test
+input" — and only got it right after a third, sharp nudge. Root cause was a real contradiction in the spec:
+#086 forbids smoothing (Gate "NOT grid-smooth", invariant "0 new points", "Do not smooth"), while the
+project goal needs a chart-realistic synthetic test chart — and no doc named the boundary between *chart
+synthesis* (free to shape) and *pipeline* (originals-exact). Fix: pointwise Chaikin corner-smoothing baked
+into the synthetic chart synthesis (constructed points snapped to grid, predicates exact; bracket verified
+≤18 mm off isobath); spec made coherent — #086, BRIEF, CLAUDE now state the synthesis/pipeline phase
+boundary, GLOSSARY cites Chaikin 1974, DECISIONS 2026-06-27, memory `synthetic-chart-is-fabricated-input`,
+plus a test covering the `smoothCorners=true` path. Full RCA in
+`~/projects/linked_in/posts/2026-06-27_case_contradictory-spec-flip.md`.
+

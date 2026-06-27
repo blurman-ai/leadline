@@ -46,6 +46,13 @@ These are the rules most likely to be broken without noticing. All are load-bear
    half-edge traversal), not via raster terrain libs. A regular grid as a primary
    structure is banned by construction — it would resample the chart. (A dense DTM
    appears *only* as held-out ground truth for validation, never as pipeline input.)
+   **Phase boundary (DECISIONS 2026-06-27):** synthesizing the *synthetic* test chart from the
+   DEM is FABRICATION of the input, not a pipeline op — there the contours may be generalized AND
+   corner-smoothed (constructed points, snapped to the integer grid → predicates exact) so the
+   fixture resembles a real, already-generalized chart. "Immutable originals" then means the
+   *synthesized* chart the pipeline reproduces exactly; immutability + clean-room bind the
+   **pipeline over the chart** and **real ENC data**, never the fabrication step. Real ENC contours
+   are never smoothed (already generalized).
 
 3. **Exact integer geometric predicates — no floating-point predicates.** Chart
    coords live on a fixed integer grid (S-57 already quantizes via COMF/SOMF).
