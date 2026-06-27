@@ -64,6 +64,32 @@ LL_TEST(generalize_keeps_only_original_vertices)
   }
 }
 
+// Invariant 1b (086 / DECISIONS 2026-06-27): with corner-smoothing ON, no corner sharper than 120°
+// (deflection > 60°) remains; cut points are integer (Point type), endpoints are fixed, and smoothing
+// actually fired (vertex count grew beyond the subset).
+LL_TEST(generalize_smooth_corners_removes_sharp_angles)
+{
+  const Contour src = polyline({{0, 0}, {1000, 0}, {1000, 1000}}); // sharp 90° corner
+  const Contour gen = generalizeContour(src, 1, {}, 0, /*smoothCorners=*/true);
+  REQUIRE(gen.segments.size() >= 2);
+  CHECK((gen.segments.front().a == Point{0, 0}));       // endpoints preserved
+  CHECK((gen.segments.back().b == Point{1000, 1000}));  // endpoints preserved
+  CHECK(vertexSet(gen).size() > vertexSet(src).size()); // smoothing added cut points
+  double worst = 0.0;
+  for (std::size_t i = 1; i < gen.segments.size(); ++i)
+  {
+    const Point &u = gen.segments[i - 1].a;
+    const Point &v = gen.segments[i].a;
+    const Point &w = gen.segments[i].b;
+    const double ax = static_cast<double>(v.x - u.x);
+    const double ay = static_cast<double>(v.y - u.y);
+    const double bx = static_cast<double>(w.x - v.x);
+    const double by = static_cast<double>(w.y - v.y);
+    worst = std::max(worst, std::abs(std::atan2(ax * by - ay * bx, ax * bx + ay * by)) * 180.0 / 3.141592653589793);
+  }
+  CHECK(worst <= 60.5);
+}
+
 // Invariant 2: on a straight contour, Douglas-Peucker keeps only two endpoints.
 LL_TEST(generalize_straight_line_keeps_two_endpoints)
 {
