@@ -169,12 +169,20 @@ jobs:
           base="${{ github.base_ref }}"
           git fetch --no-tags --depth=1 origin "+refs/heads/$base:refs/remotes/origin/$base"
 
+      # Push to a branch (e.g. master without a PR) still wants regression/clone detection.
+      # archcheck --diff needs the pre-push tree as a baseline; a shallow clone lacks it,
+      # so fetch just that one commit (GitHub allows fetch-by-SHA). Skip the all-zero SHA
+      # (branch creation / first push) where there is no pre-image to diff against.
+      - name: Fetch push pre-image snapshot (push, depth 1)
+        if: github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000'
+        run: git fetch --no-tags --depth=1 origin "${{ github.event.before }}"
+
       # Pinned release binary instead of building from source: seconds instead of ~3-4 min.
       # Static asset works on any distro; pin by tag + checksum (not latest)
       # — reproducibility and protection from tampering. See cpparch/docs/ci_usage.md.
       - name: Install archcheck
         env:
-          ARCHCHECK_VERSION: v0.1.0
+          ARCHCHECK_VERSION: v0.1.1
           GH_TOKEN: ${{ github.token }}
         run: |
           asset="archcheck-${ARCHCHECK_VERSION#v}-linux-x86_64-static.tar.gz"
@@ -189,6 +197,16 @@ jobs:
       - name: Run archcheck full scan
         if: github.event_name != 'pull_request'
         run: archcheck .
+
+      # Surfaces copy-paste / drift a push introduces (new-clone & complexity drift live
+      # only in --diff; the full scan above is the hard invariant gate). Advisory: the
+      # diff exits non-zero only on a structural regression already covered by the gate.
+      - name: Run archcheck push diff (new-clone / drift, advisory)
+        if: github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000'
+        continue-on-error: true
+        run: |
+          archcheck --diff "${{ github.event.before }}..${{ github.sha }}" . \
+            | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Run archcheck PR diff
         if: github.event_name == 'pull_request'
