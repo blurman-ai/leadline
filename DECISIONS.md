@@ -1220,3 +1220,19 @@ all features unsupported, even though NF has 903 soundings. The support predicat
 soundings confirm features), US4AK4MH 100%→0.3%. Contour charts (≥2 levels) untouched (US4AK4PZ 1.4%,
 US3AK1HK 2.0%). This is the "1–2 levels can't bracket" from the #5 report, now closed by sounding
 density.
+
+## 2026-06-27 — Channels from coherent connected components, not scattered per-face curvature (103, fix dd41b3b)
+
+**Problem.** Per-face plan-curvature labelled isolated faces as Channel/Ridge, scattering the signal —
+a "channel" that is one face here and one face there is noise, not a feature. A real channel/ridge is a
+spatially **coherent, elongated** run of same-label faces.
+
+**Decision.** `src/geomorph/feature_coherence`: group same-label faces into connected components over the
+DCEL adjacency (`neighborFace`, which already returns −1 across walls and the hull, so a component stops
+at a barrier), then keep a component as a linear feature (Channel/Ridge) only if it is elongated — PCA on
+the component's face-centroid covariance (closed 2×2 eigensolve, as in the structure-tensor coherence
+already in DECISIONS 2026-06-XX) with an elongation/size threshold. Scattered singletons are dropped.
+
+**Source.** Standard, textbook building blocks — connected-component labelling on a face-adjacency graph
+and principal-component analysis of a 2-D point set (covariance eigen-decomposition). No proprietary or
+uncited technique; this is general expertise, consistent with the clean-room rule (CLAUDE.md §1).

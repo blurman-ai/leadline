@@ -25,6 +25,11 @@ gate + kill-criterion before becoming part of product path.
 094 (wall-aware source contours at break-line), 085 (interactive probe/viewer gate), then 083
 (contour-skeleton + sounding-anchor thalweg as primary channel path).
 
+Recently landed (06-26/27): the **gallery viewer + 2-click cross-section** gate (#106) and the
+**sparse/sounding-only input** path (#103 — reconstruct isobaths from DEPARE depth-areas, sounding-density
+feature support, honest census, coastline→zero-datum #107). Channels are now built from coherent
+connected components, not scattered per-face curvature (dd41b3b). The repo is now English-only (#109).
+
 *Why this path:* BRIEF §4 — analytic seabed is offline failsafe for deterministic testing
 (same parameters → byte-identical result, known answer for invariants) when download domain unavailable in build-env.
 Pipeline modules are **source-agnostic** — real data passes through same modules, only source changes.

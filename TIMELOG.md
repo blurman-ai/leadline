@@ -260,3 +260,24 @@ autonomous build. Extracted classifier to `src/geomorph/feature_support` (parity
 byte-by-byte determinism), `gallery.{html,js}` (picker + cross-section by 2 clicks, reuse probe renderer, viewer.js
 untouched), `scripts/gallery.sh`. Tests: C++ export invariants + node parity JS↔C++ (both in ctest, green;
 100% probes, maxErr ≤3.4 cm on 4 real maps). Visual gate — author's. 0 commits so far (awaiting command).
+**Update (2026-06-27):** landed in commit f6310bc (bundled with #107). Gate stays the interactive gallery viewer.
+
+## #103 Working without isobaths: from depth-areas, sounding-only support, cross-sections (2026-06-26/27)
+<!-- TODO: time + iterations -->
+Autonomous-night block (steering: "work on your own"). What shipped, by sub-part:
+reconstruct isobaths from DEPARE depth-area ranges when DEPCNT is absent (#3); converter makes DEPCNT
+optional; `depare_contours` gate tool fills CONTOUR blocks from DEPARE; sounding-only feature support by
+sample density (Tobler/S-44) when there are no contours (#1); census reports an honest feature-support
+breakdown — uncertain as a fraction of ALL faces, slivers in a separate bucket (#5b), fixing the
+misleading "100% uncertain" on charts with few features; support predicate moved to `levels < 2` (one
+level can't bracket); seabed cross-section tool along analysis transects (#6). Methods recorded in
+DECISIONS (2026-06-26 entries) and JOURNEY ("autonomous night: 6 tasks"). Gates: `103_depare_*`,
+`103_section_*`, `103_sndonly_support.png`.
+**Correction (2026-06-27, fix dd41b3b):** channels now come from coherent connected components (PCA
+elongation), not scattered per-face curvature — see DECISIONS 2026-06-27.
+
+## #107 Coastline / quay wall to zero datum (2026-06-27)
+<!-- TODO: time + iterations -->
+Coastline/quay constrained edge now breaks the water surface to the zero datum (land at 0, quay height),
+landed in commit f6310bc. Narrative in JOURNEY ("#107 Coastline/quay wall to zero datum"). Still wip —
+visual gate (author's eyes on the viewer) pending.
