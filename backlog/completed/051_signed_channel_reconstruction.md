@@ -98,3 +98,12 @@ conclusion, not a failure.
 Step 1 (corridor detection by sign + line-pair rule), stop at the test, show
 channel/ridge/slope numbers. Then axis, then — the key part — collect soundings in the corridor and
 build depth profile from them.
+
+## Status (2026-07-02)
+**Superseded — closed without implementation.** No progress section was ever opened on this task. The
+thalweg/medial-axis piece (B/C/D above) is now owned by `083` (contour-skeleton + sounding-anchored
+thalweg); the curvature-based corridor-detection piece (A) is replaced wholesale by `108` (channels from
+Morse-Smale separatrices, connected by construction — see `backlog/new/108_morse_smale_channels.md`),
+which also supersedes the stopgap connected-component/PCA filter added in fix `dd41b3b`. Per
+`backlog/backlog_review.md` ("Stale / superseded"): supersede, close with a pointer to 083/108. Moved to
+`completed/` as the record; no further work planned under this file.
