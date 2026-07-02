@@ -3,7 +3,13 @@
 - Stage: 4 (geomorphology)
 - Module: `src/geomorph/` (new `merge_tree`, rework of `feature_support`/`feature_coherence` wiring)
 - Complexity: high (core classifier rebuild; staged, each stage gated)
-- Status: new (authored 2026-07-02 from measured evidence + literature survey)
+- Status: wip
+- Start Date: 2026-07-02
+- Decisions (author, 2026-07-02): persistence threshold unit = **0.5 × local contour interval** (OQ1);
+  high-persistence round deep stays a legitimate Pit, only sub-threshold die (OQ2 confirmed);
+  walls/coastline = domain boundary in the sweep, DECISIONS note (OQ4 confirmed); Flat↔Slope dithering
+  out of scope (OQ3).
+- Authored 2026-07-02 from measured evidence + literature survey.
 - Related: #108 (Morse–Smale — target architecture; this task builds its substrate), #089 (label facade),
   #064 (bank overdetection), #103 (coherence stopgap this replaces), #083 (thalweg reconstruction — consumer,
   not competitor), #114 (why-overlay — diagnostics for this task's gate)
@@ -120,3 +126,95 @@ background dithering is explicitly OUT of scope — see Open questions);
    small task (hysteresis band on `isFlatFace`) or leave? Not folded here to keep this task one-responsibility.
 4. Wall/coastline boundary handling gets its own DECISIONS note (domain boundary in the sweep) — flagging
    now, per the boundary-effects pitfall in the survey.
+
+## Named acceptance case — the pit-becomes-channel failure (observed in /view, 2026-07-02)
+
+Concrete worst-case caught in the viewer on the synthetic scene: a closed elliptical isobath (a pit basin)
+renders almost entirely as Channel, with only its single deepest face as Pit. `label_components_dump`
+(synthetic) shows it exactly — one Pit face at the bottom, a Channel ring on the walls:
+
+```
+16 Pit      1 face  round(1.07)  [250,303]×[250,300]   <- the basin floor
+17 Channel  20 f    elong 1.00   [250,304]×[270,324]   <- wall faces, same basin
+13 Channel  22 f                 [203,250]×[225,300]
+14 Channel  14 f                 [250,303]×[227,270]
+```
+
+`inspect_at --at-world` explains WHY (the per-face corridor closure probe is the culprit, not a threshold):
+- floor (277,275): `Pit  closedPairs=4/4 aniso=0.30 drops[+0.42 +0.42 +0.42 +1.37 +1.10 +0.74 +1.20 +0.42]`
+  — enclosed in every direction, so it passes the all-pairs-closed test.
+- wall (277,300): `Channel  closedPairs=2/4 aniso=-1.29 drops[+0.31 +0.31 +0.31 +0.38 +0.22 -0.49 -0.17 +0.31]`
+  — two directions drain toward the floor (negative drops), so the local test reads "not closed" → Channel.
+
+Root cause: closure is judged per-face by an 8-ray local probe, so ONLY the exact local minimum sees
+"closed in all directions". Every wall face of a genuine closed basin drains toward the minimum and reads
+as non-closed → Channel. This is unfixable by tuning `roundness`/`minPairsClosed` (loosen it and channels
+falsely close into pits). The flooding/merge-tree method solves it by construction: the closed isobath IS
+the sublevel-set boundary; flood from the floor and the whole basin (floor + walls up to the enclosing
+saddle) is one component → one round Pit; membership is by connectivity to the basin, not a local ray test.
+
+**Acceptance test (add to the DoD):** on the synthetic scene, the pit basin at bbox ≈ [250,304]×[227,324]
+must classify as exactly ONE Pit component covering the whole closed isobath — not 1 Pit face + a Channel
+ring. `label_components_dump` prints 0 Channel faces inside any closed depression contour; `inspect_at` on
+a wall face of that basin returns Pit, not Channel.
+
+### Companion diagnostic defect (fold a note into #114, not this task)
+Viewer colors `Pit = #2e6bff` and `Channel = #1f78ff` are two near-identical blues — even a correctly
+labelled Pit is visually indistinguishable from Channel, which actively hid this bug at the gate. Give Pit a
+distinct hue (e.g. magenta/cyan) in `src/export/classifier_scene.cpp`. Trivial; tracked under #114.
+
+## Observability requirement (2026-07-02)
+Every stage of this task must be verifiable by AGENT tools, not only the author's viewer: stage gates
+include `label_components_dump` numbers, `inspect_at` probes/sections and a top-down `render_probe.py`
+image alongside the /view eyeball. For the (later) insertion stage, the step observability contract in
+#103 applies (counters + snapshot diff + before/after sections + phase PNG); #115 provenance is its
+prerequisite.
+
+## Progress — Stage A DONE (2026-07-02): merge-tree substrate
+
+**Built.** `src/geomorph/merge_tree.{h,cpp}` — `floodMergeTree(faceValue, dcel, polarity)` returns one
+`FloodFeature{seedFace, birth, death, persistence, root, faces}` per merge-tree branch (extremum). Union-find
+flood over the face graph in descending process value; on a merge saddle the younger branch (smaller birth
+process value) dies with its territory frozen, the older survives; the surviving root's death = its
+least-extreme reach. `+tests/merge_tree_test.cpp` (6 cases): single pit, two pits merge at saddle, wall
+severs basins, elongated trench single basin, plateau determinism, single crest (Shallow). Full ctest green
+(305, was 299).
+
+**Design decision — surfaced to and APPROVED by the author 2026-07-02 (record in DECISIONS.md at Stage B).**
+Two deviations from the task's prose, both explicitly consented (not silently absorbed — cf. #111):
+1. **Sweep atom is the face**, not the vertex the prose said (scalar = mean of the face's 3 vertex depths).
+   Reason: walls sever *face* adjacency (`neighborFace` → −1), so a face-graph flood never crosses a quay for
+   free; a vertex flood would leak through the shared wall-endpoint vertices (each wall-endpoint vertex has
+   non-wall edges into both sides), needing extra vertex-splitting machinery. Face-native also matches the
+   per-face labels + PCA centroids and takes a per-face scalar (not a `TinField`) → unit-testable on a tiny
+   hand-built graph and reusable by #108. Method is watershed-by-immersion on the region graph (Vincent–Soille
+   1991, cited in-task as graph-generalizable) + persistence pruning (Najman–Schmitt 1996); Carr–Snoeyink–Axen
+   2003 stays the merge-tree definition — no uncited method introduced.
+2. **Comparisons are float + symbolic index tie-break, NOT the literal "integer-exact" the prose asked.**
+   `tin.depth` is `double`, the mean is fractional; equal values tie-break by face index (Edelsbrunner–Mücke)
+   → determinism is guaranteed and verified (byte-identical rerun on 48k faces), but the compare itself is
+   float. This does not touch the exact-predicate constraint (that binds orient2d/incircle geometry, not a
+   scalar sweep). Author chose float+tie-break over quantizing the scalar to integers.
+
+**Real-data smoke (throwaway build-smoke; keepable pipeline metrics land in `label_components_dump` at
+Stage B).** `floodMergeTree` on all four inputs, both polarities:
+
+| input | faces | Deep feats | roots==faceComponents | partition Σ==n / dup | det | root persist. | maxNonRoot (Deep) |
+|---|---|---|---|---|---|---|---|
+| synthetic | 3504 | 124 | 1==1 | OK / no | OK | 21.319 | 2.000 |
+| ny1cm_sub fixture | 239 | 17 | 1==1 | OK / no | OK | 15.267 | 6.667 |
+| US5NY1CM | 48570 | 1434 | 1==1 | OK / no | OK | 29.700 | 4.100 |
+| US4AK3DA | 7900 | 437 | **15==15** | OK / no | OK | 748.567 | 189.600 |
+
+AK3DA's 15 wall/coastline-separated domains produced exactly 15 root branches (independent BFS agrees) —
+OQ4 (wall = domain boundary) validated on real data, not just the fixture. Partition holds on 48k faces
+(every face in exactly one branch); rerun byte-identical. Raw feature counts are high because this is the
+UNPRUNED tree — persistence is the knob Stage B thresholds at 0.5 × contour interval; `min persistence = 0`
+(1-face noise) confirms there is sub-threshold noise to prune, `maxNonRoot > 0` confirms real secondary
+basins survive.
+
+**Not yet done (Stage B).** Rewire `classifyAll` to label from persistence-pruned basins/crests + PCA shape
+split; retire `coherentFeatureLabels`/`corridor`/`bankMembership` from the label path (check #083/#051
+consumers first); extend `label_components_dump` with the ≤2-hop near-pair counter + per-feature persistence
+print; DECISIONS.md + `GEOMORPHOLOGY_METHODS.md` sections; `/view` gate on all four inputs. The DoD's
+machine-anchored numbers are Stage B's bar; Stage A closes only the substrate + its invariant test.

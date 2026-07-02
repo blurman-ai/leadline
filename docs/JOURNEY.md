@@ -1678,3 +1678,23 @@ existing PCA shape split), superset target #108 (Morse–Smale). Companion diagn
 `label_components`, PCA in `feature_coherence`, and the deciding one is the unexported one), #115 (vertex
 provenance — without it, extrema-soundings will fabricate pits/banks on inserted Steiner points once
 geomorph insertion is real), #116 (contour diagnostics into the probe).
+
+## 2026-07-02 — #113 Stage A: flooding merge-tree substrate
+
+Built `src/geomorph/merge_tree.{h,cpp}`: `floodMergeTree(faceValue, dcel, polarity)` → one `FloodFeature`
+(seed, birth, death, persistence, root, member faces) per merge-tree branch, via union-find flood over the
+face graph. **Deviated from the task's literal "sweep TIN vertices":** the sweep atom is the FACE (scalar =
+mean vertex depth) because walls sever *face* adjacency (`neighborFace` → −1), so a face-graph flood never
+crosses a quay for free — a vertex flood would leak through the shared wall-endpoint vertices. This is
+watershed-by-immersion on the region graph (Vincent–Soille 1991, graph-generalizable) + persistence
+pruning (Najman–Schmitt 1996); Carr–Snoeyink–Axen 2003 stays the merge-tree definition. The core takes a
+per-face scalar (not a `TinField`) so it is unit-testable on a tiny hand-built graph and reusable by #108.
+
+Validated on real data before declaring done (not just fixtures): both polarities on synthetic / ny1cm_sub
+/ US5NY1CM (48570 faces) / US4AK3DA. Partition invariant held everywhere (every face in exactly one branch,
+no duplicates); root-branch count equalled an independent BFS component count on all four — decisively on
+AK3DA where 15 wall/coastline-split domains gave exactly 15 roots, confirming walls bound the sweep (OQ4)
+in practice. Byte-identical rerun (determinism). Raw tree is unpruned (US5NY1CM: 1434 Deep branches);
+persistence is the Stage-B knob (min=0 noise to prune, maxNonRoot>0 real basins to keep). 6 invariant tests;
+ctest 305 green (was 299). Author decisions this session: persistence threshold = 0.5 × contour interval;
+high-persistence round deeps stay Pit; Flat↔Slope dithering out of scope. Next: Stage B rewires `classifyAll`.
