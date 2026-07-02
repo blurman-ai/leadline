@@ -10,6 +10,7 @@
 #include "seabed_fixture.h"
 #include "stage4.h"
 #include "test_harness.h"
+#include "test_scratch.h"
 #include "truth_field.h"
 
 using namespace leadline;
@@ -161,10 +162,12 @@ LL_TEST(probe_does_not_perturb_viewer_output)
   SceneProbe sp;
   const ViewerData a = buildViewerData(mesh, truth, {4, 2}, np);
   const ViewerData b = buildViewerData(mesh, truth, {4, 2}, sp);
-  writeViewerJs(a, "probe_null.tmp");
-  writeViewerJs(b, "probe_scene.tmp");
-  CHECK(slurp("probe_null.tmp") == slurp("probe_scene.tmp")); // byte-identical
-  CHECK(!sp.scene().prims.empty());                           // probe not empty
+  const std::string nullPath = lltest::scratchPath("probe_null.tmp");
+  const std::string scenePath = lltest::scratchPath("probe_scene.tmp");
+  writeViewerJs(a, nullPath);
+  writeViewerJs(b, scenePath);
+  CHECK(slurp(nullPath) == slurp(scenePath)); // byte-identical
+  CHECK(!sp.scene().prims.empty());           // probe not empty
 }
 
 // BASE (buildViewerData without upscale phase): only naive + contours + dem. No geomorph/thalweg/soundings/
@@ -241,10 +244,12 @@ LL_TEST(probe_json_export_deterministic)
   const ViewerData d = buildViewerData(mesh, truth, {4, 2}, sp);
   CHECK(!d.surface.empty());
 
-  writeProbeJs(sp.scene(), "probe_scene_a.tmp");
-  const std::string a = slurp("probe_scene_a.tmp");
-  writeProbeJs(sp.scene(), "probe_scene_b.tmp");
-  CHECK(a == slurp("probe_scene_b.tmp")); // re-export byte-identical
+  const std::string pathA = lltest::scratchPath("probe_scene_a.tmp");
+  const std::string pathB = lltest::scratchPath("probe_scene_b.tmp");
+  writeProbeJs(sp.scene(), pathA);
+  const std::string a = slurp(pathA);
+  writeProbeJs(sp.scene(), pathB);
+  CHECK(a == slurp(pathB)); // re-export byte-identical
 
   for (const char *key : {"LEADLINE_PROBE", "\"bbox\"", "\"stages\"", "\"landmarks\"", "\"layers\"", "\"surfaces\"",
                           "\"z\"", "surface/naive", "map/contours", "\"kind\":\"points\"", "\"kind\":\"line\""})

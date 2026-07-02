@@ -6,6 +6,7 @@
 - Depends on: —
 - Blocks: —
 - Start date: —
+- Status: ✅ DONE 2026-07-02
 
 ## Goal
 `ctest`/`leadline_tests` run from the repo root litters it with round-trip scratch files and
@@ -37,3 +38,31 @@ new abstraction layer — these are all "write, read back, compare" round-trip t
 - `.gitignore` patterns for these files (`*.tmp`, `*.vtk`, `gallery_test_*/`, `/Testing/`) can stay —
   harmless belt-and-suspenders even once tests stop writing to cwd — but are no longer load-bearing
   for keeping the working tree clean.
+
+## How it works (done 2026-07-02)
+
+- **Shared helper** [`tests/test_scratch.h`](../../tests/test_scratch.h): `lltest::scratchPath(name)`
+  returns `<scratch-root>/name`; `scratchDir(name)` returns a created subdir (for tools that write into
+  an existing directory, e.g. the VTK bundle). Root = `LEADLINE_TEST_SCRATCH_DIR` (a compile define),
+  falling back to `/tmp/leadline_test_scratch` when unset. Directory creation reuses the existing
+  `leadline::makeDirs` (`src/io_util.h`, `mkdir -p`, no `std::filesystem` — gcc 8.3 on the box) rather
+  than adding a second copy — one shared helper, not a new abstraction layer.
+- **Build wiring** (`CMakeLists.txt`): `LEADLINE_TEST_SCRATCH_DIR="${CMAKE_BINARY_DIR}/test_scratch"`
+  added next to the existing `LEADLINE_FIXTURES_DIR` define, so scratch lands under `build/<cfg>/test_scratch/`.
+- **Call sites converted** (bare literals → `scratchPath`/`scratchDir`): `chart_test.cpp`,
+  `real_ingest_test.cpp` (×2), `viewer_json_test.cpp` (viewer_js/golden), `probe_test.cpp` (×2),
+  `vtk_export_test.cpp` (VTK bundle dir ×2), `gallery_export_test.cpp` (gallery_test_a..d). The
+  round-trip/determinism assertions are unchanged in substance — they compare against the new path.
+
+## Verified
+
+- `./build/debug/leadline_tests` run **from the repo root**: `308 test(s), 0 failed` and
+  `git status --short` shows **no new files/directories** under the repo root afterward.
+- Scratch now materializes under `build/debug/test_scratch/` (`*.tmp`, `vtk/`, `gallery_test_*`).
+
+## Diagnose
+
+- Litter reappears in repo root → a new test opened a bare relative filename; route it through
+  `lltest::scratchPath(...)` / `scratchDir(...)`.
+- Scratch lands in `/tmp` instead of the build dir → the `LEADLINE_TEST_SCRATCH_DIR` define is missing
+  (stale CMake cache); reconfigure.

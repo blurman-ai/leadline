@@ -3,6 +3,7 @@
 #include "chart.h"
 #include "quantizer.h"
 #include "test_harness.h"
+#include "test_scratch.h"
 #include "truth_field.h"
 
 #ifndef LEADLINE_FIXTURES_DIR
@@ -41,8 +42,9 @@ LL_TEST(real_emodnet_grid_runs_pipeline_and_roundtrips)
   CHECK(segs > 0); // real slope has isobaths
   CHECK(!chart.soundings.empty());
 
-  writeChart(chart, "real_roundtrip.tmp");
-  const SparseChart back = readChart("real_roundtrip.tmp");
+  const std::string path = lltest::scratchPath("real_roundtrip.tmp");
+  writeChart(chart, path);
+  const SparseChart back = readChart(path);
   REQUIRE(back.soundings.size() == chart.soundings.size());
   for (std::size_t k = 0; k < chart.soundings.size(); ++k)
   {
@@ -60,8 +62,9 @@ LL_TEST(real_enc_s57_chart_reads_and_roundtrips)
   REQUIRE(!c.soundings.empty()); // real SOUNDG
   REQUIRE(!c.depare.empty());    // real DEPARE
 
-  writeChart(c, "enc_roundtrip.tmp");
-  const SparseChart back = readChart("enc_roundtrip.tmp");
+  const std::string path = lltest::scratchPath("enc_roundtrip.tmp");
+  writeChart(c, path);
+  const SparseChart back = readChart(path);
   REQUIRE(back.contours.size() == c.contours.size());
   REQUIRE(back.soundings.size() == c.soundings.size());
   CHECK(back.depare.size() == c.depare.size());

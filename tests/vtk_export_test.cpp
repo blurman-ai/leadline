@@ -10,6 +10,7 @@
 #include "seabed.h"
 #include "stage4.h"
 #include "test_harness.h"
+#include "test_scratch.h"
 #include "truth_field.h"
 
 using leadline::buildStage4Mesh;
@@ -124,16 +125,17 @@ LL_TEST(vtk_consistency_at_nodes)
 LL_TEST(vtk_counts_and_determinism)
 {
   const ViewerData d = smallData();
-  writeVtkBundle(d, ".");
-  const std::string surf1 = readFile("./tin_surface.vtk");
-  const std::string sparse1 = readFile("./sparse.vtk");
+  const std::string dir = lltest::scratchDir("vtk");
+  writeVtkBundle(d, dir);
+  const std::string surf1 = readFile(dir + "/tin_surface.vtk");
+  const std::string sparse1 = readFile(dir + "/sparse.vtk");
   CHECK(headerCount(surf1, "POINTS") == static_cast<long>(d.surface.size()));
   CHECK(headerCount(surf1, "CELLS") == static_cast<long>(d.tris.size()));
-  CHECK(headerCount(readFile("./tin_edges.vtk"), "LINES") == static_cast<long>(d.edges.size()));
+  CHECK(headerCount(readFile(dir + "/tin_edges.vtk"), "LINES") == static_cast<long>(d.edges.size()));
 
-  writeVtkBundle(d, ".");
-  CHECK(readFile("./tin_surface.vtk") == surf1);
-  CHECK(readFile("./sparse.vtk") == sparse1);
+  writeVtkBundle(d, dir);
+  CHECK(readFile(dir + "/tin_surface.vtk") == surf1);
+  CHECK(readFile(dir + "/sparse.vtk") == sparse1);
 }
 
 // Per-face slope/aspect go as CELL_DATA parallel to tris; aspect — compass [0,360) or -1 (flat),
@@ -150,8 +152,9 @@ LL_TEST(vtk_surface_slope_aspect_cell_data)
     const double a = d.triAspectDeg[i];
     CHECK(a == -1.0 || (a >= 0.0 && a < 360.0));
   }
-  writeVtkBundle(d, ".");
-  const std::string surf = readFile("./tin_surface.vtk");
+  const std::string dir = lltest::scratchDir("vtk");
+  writeVtkBundle(d, dir);
+  const std::string surf = readFile(dir + "/tin_surface.vtk");
   CHECK(surf.find("SCALARS slope_deg double") != std::string::npos);
   CHECK(surf.find("SCALARS aspect_deg double") != std::string::npos);
   CHECK(headerCount(surf, "CELL_DATA") == static_cast<long>(d.tris.size()));

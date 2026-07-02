@@ -8,6 +8,7 @@
 #include "seabed_fixture.h"
 #include "stage4.h"
 #include "test_harness.h"
+#include "test_scratch.h"
 #include "truth_field.h"
 
 using leadline::buildStage4Mesh;
@@ -44,15 +45,16 @@ LL_TEST(viewer_js_fields_and_determinism)
   const Stage4Mesh &mesh = lltest::sharedAnalyticScene(kSpec).mesh;
   const ViewerData d = buildViewerData(mesh, truth, {2, 2});
   REQUIRE(!d.surface.empty() && !d.tris.empty());
-  writeViewerJs(d, "viewer_js.tmp");
-  const std::string js = slurp("viewer_js.tmp");
+  const std::string path = lltest::scratchPath("viewer_js.tmp");
+  writeViewerJs(d, path);
+  const std::string js = slurp(path);
   for (const char *key : {"LEADLINE_VIEWER_DATA", "z_naive", "z_geomorph", "confidence", "slope_deg", "aspect_deg",
                           "tin_edges", "tin_nodes", "sparse", "truth", "advisory reconstruction"})
   {
     CHECK(has(js, key));
   }
-  writeViewerJs(d, "viewer_js.tmp");
-  CHECK(slurp("viewer_js.tmp") == js);
+  writeViewerJs(d, path);
+  CHECK(slurp(path) == js);
 }
 
 // Golden-section via production contourLevel: non-empty for level in range, deterministic,
@@ -62,11 +64,12 @@ LL_TEST(viewer_golden_determinism)
   const TruthField truth = sampleSeabed(leadline::SeabedParams{}, kSpec);
   const Stage4Mesh &mesh = lltest::sharedAnalyticScene(kSpec).mesh;
   const ViewerData d = buildViewerData(mesh, truth, {2, 2});
-  writeSectionGolden(mesh, d, {12.0, 13.0}, "golden.tmp");
-  const std::string g = slurp("golden.tmp");
+  const std::string path = lltest::scratchPath("golden.tmp");
+  writeSectionGolden(mesh, d, {12.0, 13.0}, path);
+  const std::string g = slurp(path);
   CHECK(!g.empty());
   CHECK(has(g, "naive "));
   CHECK(has(g, "geomorph "));
-  writeSectionGolden(mesh, d, {12.0, 13.0}, "golden.tmp");
-  CHECK(slurp("golden.tmp") == g);
+  writeSectionGolden(mesh, d, {12.0, 13.0}, path);
+  CHECK(slurp(path) == g);
 }

@@ -6,6 +6,7 @@
 #include "quantizer.h"
 #include "seabed.h"
 #include "test_harness.h"
+#include "test_scratch.h"
 #include "truth_field.h"
 
 using leadline::buildSparseChart;
@@ -86,8 +87,9 @@ LL_TEST(chart_vertices_within_grid_bounds)
 LL_TEST(chart_roundtrip_preserves_originals_exactly)
 {
   const SparseChart a = makeChart();
-  writeChart(a, "chart_roundtrip.tmp");
-  const SparseChart b = readChart("chart_roundtrip.tmp");
+  const std::string path = lltest::scratchPath("chart_roundtrip.tmp");
+  writeChart(a, path);
+  const SparseChart b = readChart(path);
 
   REQUIRE(a.contours.size() == b.contours.size());
   for (std::size_t i = 0; i < a.contours.size(); ++i)
