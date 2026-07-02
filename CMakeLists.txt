@@ -59,6 +59,7 @@ add_library(leadline_core
   src/export/vtk_export.cpp
   src/export/viewer_json.cpp
   src/export/probe_json.cpp
+  src/export/classifier_scene.cpp
   src/export/gallery_export.cpp
   src/interpolate/sample.cpp
   src/geomorph/slope.cpp

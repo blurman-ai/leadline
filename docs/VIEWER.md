@@ -61,7 +61,8 @@ The actual scene-building code is [src/export/viewer_data.cpp](../src/export/vie
 | map | `map/walls` / `map/quay` | quay wall break-line (mid-depth) / quay top |
 | surface | `surface/naive` / `geomorph` / `thalweg` | the toggleable surfaces (the naive↔geomorph gate) |
 | TIN | `TIN/edges` / `constrained` / `wall-edges` | base CDT edges by type |
-| classification | `classification/Bank` / `Channel` / `Wall` | per-face feature labels |
+| classification | `classification/Wall` | vertical wall faces (from chart walls, not the classifier) |
+| classifier | `classifier/Channel` / `Channel (uncert.)` / `Ridge` / `Ridge (uncert.)` / `Bank` / `Pit` / `Slope (background)` / `Flat (background)` | production per-face feature labels (`feature_support::classifyAll` + coherence filter + support split), same code path as the gallery (#111) |
 | upscale | `upscale/refine (Steiner)` | inserted refinement points |
 
 ## How to add a layer
