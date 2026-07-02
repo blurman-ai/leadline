@@ -1,5 +1,10 @@
 # 024 — Per-face gradient / slope / aspect over TIN
 
+> ✂️ **Trimmed 2026-07-02 — core shipped, only the thin remainder is open.** Per-face gradient/slope/aspect
+> (`faceSlope`/`computeFaceSlopes` in `src/geomorph/slope.*`) is DONE and in production (inside `AnisoField`).
+> **Do not re-implement the math.** Remaining scope = the "Re-focus 053" section at the bottom: expose
+> slope/aspect in the viewer (VTK `CELL_DATA` + `viewer_data.json`) and a small `dz/dn` service for #025/#054.
+
 - Stage: 4
 - Module: GEOMORPH
 - Complexity: medium

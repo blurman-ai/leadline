@@ -1,5 +1,13 @@
 # 055 — Surface continuity: edge point insertion and Coons patch considering normals and crease breaks
 
+> ✅ **DONE 2026-07-02 (Part 1 shipped; Part 2 dropped).**
+> - **Part 1 (crease-aware C1 continuity) — SHIPPED and is the production default.** `SurfaceMethod::CloughTocher`
+>   is the default surface (`src/main.cpp:278`), `src/interpolate/clough_tocher.{h,cpp}`, per-vertex blending,
+>   crease-edges by wall-flag + dihedral (Botsch & Kobbelt 2004), `tests/clough_tocher_test.cpp`. Honest
+>   analytical crease metric: **CT 0.246° vs naive 0.615° (2.5× smoother)** — see Log. Measured by #057.
+> - **Part 2 (Coons-patch stitching) — DROPPED**, superseded by completed **#043** ("Coons does NOT beat P1
+>   → redundant"). See the stub in the Part 2 section below.
+
 - Stage: 4 (geomorphology / interpolation)
 - Module: INTERPOLATE / GEOMORPH / GATES
 - Complexity: hard
@@ -89,20 +97,12 @@ local form must be agreed with NEIGHBORS through shared edge — else jump at jo
 - **Invariant:** at original vertices z exact (originals-exact); at shared non-crease edge two neighboring
   faces give matching height (C0) — jump < eps; bracket holds.
 
-## Part 2. Coons patch — also with continuous stitching
+## Part 2. Coons patch — continuous stitching — ❌ DROPPED (superseded by #043)
 
-Where surface built as Coons patch (Coons patch, 043 / §14.3), NEIGHBORING patches must
-stitch continuously along shared border, not give jump/crease at seam: batch of independently
-computed patches must be agreed at seams.
-
-- Coons patch itself — public classic (Coons 1967; Farin 2002), patent-clean.
-- Problem same: shared border of two patches gives matching values (C0), desirably also
-  agreed cross-boundary derivatives (C1), else seam visible.
-- **Smooth stitching condition** (from public sources, find and cite): shared boundary curves
-  AND agreed cross-boundary derivatives at seam.
-- Across crease/wall should NOT stitch — break is legal.
-- **Invariant:** on shared border of two patches values match (C0) — test. (Same invariant
-  filed in 043 — keep synchronized.)
+**Not implemented — intentionally dropped 2026-07-02.** Completed **#043** already tested Coons patch as the
+face interpolant and found it does **not** beat P1 (redundant vs the shipped Clough-Tocher Part 1). Building
+continuous Coons-patch stitching on top would add machinery for a method already shown not to earn its keep.
+The C1 continuity goal is met by Part 1 (Clough-Tocher). Original plan kept in git history if ever revisited.
 
 ---
 

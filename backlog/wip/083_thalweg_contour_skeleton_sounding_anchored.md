@@ -9,6 +9,8 @@
   so can see inserted points / skeleton axis / bottom bend, not guess from final surface
 - Related/changes priority: 028/026/027/081 (flow-accumulation — wrong tool for sparse-contour input)
 - Blocks: honest closure of flat pockets (041/040), asymmetric channels
+- Progress (2026-07-02): **(A) medial-axis skeleton committed** (`a3e4333`: `src/geomorph/skeleton.cpp` +
+  5 tests + `z_thalweg` viewer layer). (B)/(C)/(D) open — were paused on #085, now **unblocked** (#085 done).
 
 ## Context (read first — DECISIONS 2026-06-23, JOURNEY §54)
 Thalweg for CONTOUR input is built NOT from flow-accumulation / surface curvature (tradition of dense

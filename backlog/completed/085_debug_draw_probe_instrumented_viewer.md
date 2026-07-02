@@ -1,5 +1,11 @@
 # 085 — Debug-draw probe: pipeline draws itself via abstract sink + navigable viewer
 
+> ✅ **DONE 2026-07-02 — visual gate accepted by author.** Shipped & committed (probe 9777c29/3273c6e,
+> probe_json, `tools/viewer/probe.js`, `serve.py`): `src/debug/probe.{h,cpp}` (`Probe`/`NullProbe`/`SceneProbe`),
+> `probe_scene.js` export, auto layer tree + stage slice + landmarks + `zoomToCursor`/fly-to + pick→`feedback.json`.
+> Strong no-op invariant test green (pipeline byte-identical with/without probe). **This supersedes the
+> "commits 4–6 NOT committed" progress note below — all landed.** Memory rule created: [[visualize-features-through-probe]].
+
 - Stage: — (visualization/debug tool, outside stage-gate model; serves all stages)
 - Module: DEBUG / GATES / export
 - Complexity: hard

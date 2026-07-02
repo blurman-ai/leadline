@@ -1,5 +1,12 @@
 # 086 — Thin the SYNTHETIC scene's isobaths to chart scale (honest sparse fixture)
 
+> ✅ **DONE 2026-07-02 — visual gate accepted by author.** Shipped & committed: `contour_generalize.{h,cpp}`
+> (Douglas-Peucker thinning, 67bbbc3) + pointwise Chaikin corner-smoothing baked into the synthetic test
+> chart (d27f457). Headline by region on generalized 1:5000 input: channel **+19.7** / bank **+30.7** / wall
+> **+12.3** (geomorph pays off per-feature; global −12.4 is a slope-averaging artifact). Wall k-ring barrier
+> bug found & fixed (JOURNEY §60). **Supersedes the "Not committed" notes below.** Diagnose: `contour_density
+> <denom>`; `/view` `map/contours` (smoothed) vs `map/contours-raw`.
+
 **What & scope.** Generalize (Douglas-Peucker) the isobaths extracted from the **synthetic
 analytic seabed only**, so the demo fixture is as sparse as a real chart instead of over-dense
 (currently a vertex per truth-grid cell, ~5 m). **Real ENC/EMODnet charts are already

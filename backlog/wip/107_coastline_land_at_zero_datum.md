@@ -1,6 +1,6 @@
 # 107 — Coastline/quay at zero datum: WALL breaks to 0 (+ quay height)
 
-**Status:** wip. Step 1 — done (code+test, not committed). Step 2 — open, see variants.
+**Status:** wip. Step 1 — done (code+test, **committed `f6310bc`**). Step 2 — open (needs author's A/B/C/D tagging decision).
 Author: conversation 2026-06-26.
 
 ---
@@ -33,7 +33,7 @@ Author: conversation 2026-06-26.
 
 ---
 
-## Step 1 — coastline → 0 (DONE, not committed)
+## Step 1 — coastline → 0 (DONE, committed `f6310bc`)
 
 Solution at mechanism level, no new geometry: empty (dry) wall side = land →
 datum `kCoastlineDatum = 0`. One neighbor enough; empty side set to 0.

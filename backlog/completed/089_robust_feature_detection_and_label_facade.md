@@ -1,5 +1,11 @@
 # 089 — Robust feature detection on real data (close 064) + thin BathyFeature facade
 
+> ⛔ **SUPERSEDED by #113 (2026-07-02).** The first facade slice shipped (`feature_label.{h,cpp}`,
+> c068f28/ca8a533), but the classifier surface has since moved to the **merge-tree + persistence** approach
+> (#113; target architecture Morse-Smale #108; "why" overlay #114; vertex provenance #115). JOURNEY 2026-07-02
+> documents the retired-classifier gate. Kept for the BathyFeature-facade idea and the geomorphon citations —
+> **do not implement 089 as written; track #113.**
+
 - Stage: 4
 - Module: GEOMORPH
 - Complexity: hard

@@ -1,5 +1,10 @@
 # 050 — Interactive viewer, step 1: VTK export for ParaView (zero UI code)
 
+> ✅ **DONE 2026-07-02 — visual gate accepted by author.** Shipped: `src/export/vtk_export.{h,cpp}`,
+> CLI `leadline vtk-export`, `tests/vtk_export_test.cpp`, `docs/VIEWER_PARAVIEW.md`, `/view-paraview`.
+> Toggle live (≈3.42 m interior, 0 at nodes). Diagnose: `/view-paraview` → open the 4 `.vtk` in ParaView,
+> flip `z_naive`↔`z_geomorph`. (See "Status" section below for the shipped detail.)
+
 - Stage: — (visualization tool, outside stage-gate model; reads data from Stages 2–4)
 - Module: GATES
 - Complexity: medium

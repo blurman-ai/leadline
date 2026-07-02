@@ -1,5 +1,11 @@
 # 025 — Curvature over TIN: profile/plan/tangential + ridge/bank detection
 
+> ✂️ **Trimmed 2026-07-02 — detector shipped, scope narrowed to bank reconstruction.** Signed plan-curvature
+> (`planCurvatureAt` in `src/geomorph/curvature.*`) is DONE (kc>0 = bank, confirmed +0.81). The original
+> `ridge_valley.*` line-extraction was superseded by the coherent-components / #113 classifier — **drop it.**
+> Remaining scope = the "Re-focus 053" section at the bottom: bank reconstruction (sign-confirm via dz/dn +
+> gather bank soundings + bracket-clamp lift), mirroring completed #051 for channels.
+
 - Stage: 4
 - Module: GEOMORPH
 - Complexity: hard

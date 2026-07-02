@@ -1,5 +1,10 @@
 # 068 — A: product run on real chart via NOAA ENC Direct REST (JSON)
 
+> 🔀 **MERGED into #070 (2026-07-02).** #070 (GDAL/pyogrio direct S-57) is the primary real-chart ingest
+> path — #068's own text calls it "truer". The REST-JSON approach documented here is kept as a **fallback**
+> (see #070 "Alternative path (REST-JSON, from #068)"). Do not run #068 standalone — use #070; this file is
+> retained for the proven REST feasibility (layer 64 `Depth_Contour_line`, `VALDCO`, `f=json`).
+
 - Type: real ingest (option A — web service, no S-57 parser)
 - Stage: 1→4 (real chart ingest + full run)
 - Open: author critique "results don't test the product" (2026-06-22, JOURNEY 33)

@@ -1,5 +1,10 @@
 # 052 — Interactive viewer, step 2: own `viewer.html` on three.js (permanent tool)
 
+> ✅ **DONE 2026-07-02 — visual gate accepted by author.** Shipped: `src/export/viewer_json.{h,cpp}`,
+> CLI `leadline viewer-export`, `tools/viewer/viewer.html`+`viewer.js` (three.js r160, vendored MIT),
+> `/view`, `tests/viewer_json_test.cpp`. Parity JS↔`contourLevel` ≈0.007 m (geomorph). Base viewer that
+> completed #106 (gallery) is built on top of. Diagnose: `/view` → rotate, naive/geomorph radio, level slider.
+
 - Stage: — (visualization tool, outside stage-gate model; reads data from Stages 2–4)
 - Module: GATES
 - Complexity: hard

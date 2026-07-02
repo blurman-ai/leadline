@@ -1,5 +1,10 @@
 # 057 — Surface self-test: find spikes and creases; crease on non-source edge = artifact
 
+> ✅ **DONE 2026-07-02.** Shipped & committed (b66a5e7): `src/validate/surface_diag.{h,cpp}` (C0 height-jump
+> + C1 dihedral crease ruler + sliver/spike counts), `tests/surface_diag_test.cpp`. Used as the crease/spike
+> acceptance metric for #055 and #058. Note: the `geomorphBadFolds>0` expectation was later **relaxed by #096**
+> (0 bad folds can be an improvement, not a failure). Diagnose: run the test — folds/slivers printed to stderr.
+
 - Stage: 4 (geomorphology / validation)
 - Module: VALIDATE / GEOMORPH
 - Complexity: medium

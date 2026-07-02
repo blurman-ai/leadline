@@ -12,6 +12,17 @@ Snapshot of the active queue (`new/` + `wip/` + `future/`) with classification. 
 - **needs-citation stop-points: 0** — every non-trivial method carries a public source (clean-room healthy).
 - Blocked: the whole Stage-5 routing chain (034/035/036/037 → 039) and most of the 098 umbrella chain.
 
+## Applied 2026-07-02 (this pass)
+
+- **Moved to `completed/`:** 050, 052, 057, 085, 086 (visual gates accepted by author), 055 (Part 1 shipped,
+  Part 2 dropped as superseded by 043), 089 (superseded by #113), 068 (merged into 070), 112 (quick win done).
+- **Trimmed in place (`new/`):** 024, 025 (cores shipped — banner points to the thin remainder).
+- **Progress notes corrected (`wip/`):** 083 (Part A committed `a3e4333`), 107 (Step 1 committed `f6310bc`).
+- **Filing:** 095 `wip→new` (unstarted), 096 `Status: wip`. 070 marked primary + absorbed 068's REST fallback.
+- Memory rule created (per #085 DoD): `visualize-features-through-probe`.
+- Still open per author decision: the 038 DoD-premise reformulation (geomorph currently loses to naive);
+  the Stage-5 routing chain; the 098 umbrella.
+
 > **Git-date caveat:** nearly every file shows `2026-06-27` because the RU→EN translation (#109) rewrote
 > the whole tree that day. Git mtime is therefore useless as a staleness signal; staleness below is judged
 > by *content vs. actual repo state* (file existence + commit hashes verified), not by date.
