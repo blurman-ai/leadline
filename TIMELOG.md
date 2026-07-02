@@ -281,3 +281,62 @@ elongation), not scattered per-face curvature — see DECISIONS 2026-06-27.
 Coastline/quay constrained edge now breaks the water surface to the zero datum (land at 0, quay height),
 landed in commit f6310bc. Narrative in JOURNEY ("#107 Coastline/quay wall to zero datum"). Still wip —
 visual gate (author's eyes on the viewer) pending.
+
+## #110 Dedup — archcheck 19→0, closed (2026-06-27)
+<!-- TODO: time + iterations; session log, hours not recorded -->
+Continuation of #110 (A–D landed earlier the same day). Author nudge ("eliminate all of this") led to
+re-attempting the 7 pairs first declared "intentional" (angle/dist helpers, `makeDirs`, CT/PS
+micro-corner, sliver `len2`/`containingFace`, `hasBoundaryEdge`/`hasWallEdge`, `emitScalars`/`emitArray`)
+— every one came out clean on attempt, build+ctest green, behavior identical (f6cd6e1). archcheck
+`--duplication src`: **19 → 0** pairs. CI now runs archcheck `--diff` on push (9516c14) so new copy-paste
+is caught without a manual re-run. Task moved to `backlog/completed/` (28b750b). RCA on the soft-spec
+dynamic: JOURNEY ("#110 Dedup — agent under-delivered behind its own soft spec"), memory
+`preserve-intent-when-authoring-tasks`.
+
+## Clean-room: 7 stop-point citations approved (2026-06-27)
+<!-- TODO: time + iterations; session log, hours not recorded -->
+Found and adversarially verified public-source citations for the 7 outstanding `needs-citation`
+stop-points (032/034/035/036/054/055/092) — PIANC Report n°121 (UKC margin), He et al. 2024 +
+Mannarini et al. 2016 VISIR-I (depth-as-cost routing), Hugentobler 2004 + Petrie & Kennie 1987
+(breaklines), among others. Author approved via chat (dad618f). 5 stop-flags lift; 032 and 036 stay
+documented frontier heuristics (honestly not method-citable). Decision sheet:
+`backlog/citation_decisions.md`.
+
+## #086 Corner-smooth the synthetic test chart (2026-06-27)
+<!-- TODO: time + iterations; session log, hours not recorded -->
+Author flagged an acute angle on a synthetic isobath. Root cause: a marching-squares spike in the raw
+contour (not DP, not stitching, zero degree>2 junctions). Fix landed as pointwise Chaikin
+corner-smoothing baked into the synthetic chart synthesis (constructed points, snapped to grid,
+predicates exact; bracket verified ≤18 mm off isobath) — d27f457 (feature) + ad8e709 (test, the
+`smoothCorners=true` path). The spec had a real gap (no doc named the synthesis-vs-pipeline boundary);
+fixed by stating it across CLAUDE.md/BRIEF.md/#086 (40ccdfc). Full RCA (an ambiguous author correction
+flipped the agent to the wrong reading before a third nudge corrected it): JOURNEY ("#086 Sharp angles —
+contradictory spec flipped the agent").
+
+## Viewer raw-isobath layer + contour angle/level diagnostics (2026-06-27)
+<!-- TODO: time + iterations; session log, hours not recorded -->
+Added `map/contours-raw` viewer layer (un-generalized contours, shown under the thinned/corner-smoothed
+ones) and `contour_density` diagnostics — `reportAngles`, `reportJunctions`, `reportLevelFit` — the
+instrumentation that located the #086 acute-angle root cause and proved bracket safety numerically.
+Tuned viewer-export generalization denom 6250→3125. Documented viewer launch/export/layers in
+`docs/VIEWER.md` (fe0960b).
+
+## Classifier noise: measured, gate surface fixed, flooding plan authored (2026-07-02)
+<!-- TODO: time + iterations; session log, hours not recorded -->
+Author complaints: 1–2-face "channels", adjacent "banks" that are one ridge, garbage faces between bank
+and channel. Extended `label_components_dump` with `--chart` + raw-vs-coherent / sandwich / demotion
+counters (kept diagnostics, not scratch) and measured 4 inputs (synthetic, fixture, US5NY1CM, US4AK3DA):
+raw-vs-coherent mismatch 8.2–10.0% everywhere; coherence demotes 87–92% of raw Channel/Ridge; Bank
+singletons 53–55%, Pit singletons 85% (NY1CM); sandwich Bank←Slope 447 / Channel←Slope 150 (NY1CM);
+determinism byte-identical (n=2, md5). Key find: `/view` emitted a RAW per-face `classifyFace` path
+(Bank+Channel only, no coherence/support) while the gallery used production `classifyAll` — the visual
+gate was showing a retired classifier. Fixed: single shared `src/export/classifier_scene.{h,cpp}` emit
+for viewer+gallery, exact parity verified (Channel 72, Bank 39 = `classifyAll` counts), 299 tests green,
+archcheck 0. `contour_density` chart mode now runs angle/junction reports (were never invoked there);
+levelfit prints an explicit synthetic-only skip. Literature survey (verified citations): flooding ≡ merge
+tree of sublevel sets + persistence (Carr–Snoeyink–Axen 2003; Edelsbrunner–Letscher–Zomorodian 2002),
+TIN-native, integer-exact sweep; Morse–Smale (#108) is the superset target. Authored plan #113
+(flooding/persistence classifier, machine-anchored DoD) + diagnostics tasks #114 (why-overlay, unify the
+two elongation formulas), #115 (vertex provenance before insertion — extrema-soundings would fabricate
+pits/banks on Steiner points), #116 (surface contour diagnostics; retire dead `writeViewerJs` path),
+#112 (test scratch hygiene). STATUS/ROADMAP/JOURNEY/backlog synced (094 closed, 110/051 → completed).

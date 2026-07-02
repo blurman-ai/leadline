@@ -1515,6 +1515,27 @@ visual gate BEFORE "done", honest limits in DECISIONS (nested DEPARE, land mask,
 real data reversed the conclusion (DEPARE 0-result — normal; first density reference — off). Commits: 7
 (2 fixes + 3×#3 + #1 + #6), each with gate/check.
 
+## Channels from coherent connected components, not scattered per-face curvature (2026-06-27, fix dd41b3b)
+
+**What was wrong.** The #103 corridor classifier labelled Channel/Ridge per-face by plan-curvature sign
+alone. On real noisy TIN this floods the map with scattered false channels: US3AK1DM had 4541 Channel
+faces (6.9% of the mesh), 75% of same-label components ≤3 faces, median 2 — a "channel" that is one face
+here and one face there is noise, not a feature. The literature names this exactly (Wood 1996
+"interdigitating channels and ridges"; Passalacqua 2010, noisy 2nd-differences): per-face curvature is
+necessary-but-insufficient, with no connectivity requirement.
+
+**Fix.** `coherentFeatureLabels` (`src/geomorph/feature_coherence.{h,cpp}`): group same-label faces into
+DCEL-connected components, keep Channel/Ridge only if the component is both large enough (≥6 faces) and
+elongated (PCA aspect of face-centroid covariance ≥2.0 — rotation-invariant, so a diagonal channel isn't
+wrongly penalized by an axis-aligned bbox test); everything else demotes to Slope. Standard textbook
+building blocks (connected-component labelling + PCA of a 2-D point set), no proprietary technique — see
+DECISIONS 2026-06-27. Result on US3AK1DM: Channel 6.9%→2.0%, Ridge 5.9%→1.4%, scatter gone, connected
+elongated troughs/crests remain.
+
+**Honest framing.** Recorded as a stopgap that treats the symptom (component coherence + elongation), not
+the cause; the principled fix is task 108 (channels from Morse-Smale separatrices, connected by
+construction) — this filter is meant to be removed once 108 lands.
+
 ## #106 Gallery viewer + interactive two-point cross-section (2026-06-26)
 
 Request: "viewer for ALL downloaded charts" (581 ENC) — chart picker, source/TIN/classifier layers,
@@ -1613,3 +1634,47 @@ boundary, GLOSSARY cites Chaikin 1974, DECISIONS 2026-06-27, memory `synthetic-c
 plus a test covering the `smoothCorners=true` path. Full RCA in
 `~/projects/linked_in/posts/2026-06-27_case_contradictory-spec-flip.md`.
 
+## Viewer raw-isobath layer + contour angle/level diagnostics (2026-06-27, fe0960b)
+
+**Why.** #086's fix (corner-smoothing) lived only in the pipeline output — the viewer had no way to show
+the un-generalized raw isobath next to the thinned/corner-smoothed one, so "thinning and rounding are
+doing what the diagnosis said" could not actually be *seen*. Added `map/contours-raw` as its own layer
+under `map/contours`, and tuned viewer-export generalization denom 6250→3125 so visible thinning matches
+chart scale.
+
+**Instrumentation.** `contour_density` gained `reportAngles`/`reportJunctions`/`reportLevelFit` (sharpest
+turn, saddle junctions, deviation of a contour vertex from its isobath on the true seabed) — these are the
+exact diagnostics that located the #086 marching-squares-spike root cause and proved bracket safety
+numerically, not by eyeballing a render. Per CLAUDE.md's diagnostics-into-base-code rule, they live in
+`tools/contour_density.cpp`, not a throwaway script. Viewer launch/export/layer contract documented in a
+new `docs/VIEWER.md`.
+
+
+## Classifier noise — the visual gate was showing a retired classifier (2026-07-02)
+
+Author: the label map is too noisy — one-face "channels" (a channel is by definition elongated), two
+"banks" side by side that are really one ridge, junk faces sandwiched between a bank and a channel.
+Measurement first (`label_components_dump --chart`, new counters, 4 inputs): the 1–2-face channels do
+**not** exist in production output — `coherentFeatureLabels` kills them all (verified 0 survivors on all
+inputs). They were visible because `/view` still emitted a stale duplicated path: raw per-face
+`classifyFace`, no coherence, no support, Bank+Channel only — diverging from production `classifyAll` on
+8–10% of faces on every chart. The author had been eyeballing a classifier that no longer exists.
+
+**Lesson.** A duplicated emit path is not mere hygiene debt — it is gate corruption: the review surface
+silently detached from the product. Same root as #110's dedup lesson, but the cost here was misdirected
+steering, not just copy-paste. Fix: one shared `classifier_scene` emit for viewer and gallery, parity
+proven by exact face-count match against `classifyAll` on the identical mesh.
+
+The honest remainder of the complaint stands and is now quantified: the raw detector is so unstable that
+coherence discards ~9/10 of its linear-feature faces (the clean output is a filtered remainder, not a
+healthy signal); Bank/Pit are exempt from any merging — 55% Bank / 85% Pit singleton components on
+US5NY1CM with 1772 near-pairs among 496 Bank components; no spatial context → Bank←Slope 447 sandwiches.
+The author's "flood it with water" intuition turned out to be the textbook cure: merge tree of sublevel
+sets + persistence pruning (Carr–Snoeyink–Axen 2003; Edelsbrunner–Letscher–Zomorodian 2002) — TIN-native,
+union-find over the DCEL, integer-exact comparisons; two banks split by a shallow saddle merge by
+construction, sub-threshold minima die before any PCA sees them. Plan: #113 (merge tree + persistence +
+existing PCA shape split), superset target #108 (Morse–Smale). Companion diagnostics tasks: #114
+(per-component "why" in the viewer; also two coexisting elongation formulas found — bbox in
+`label_components`, PCA in `feature_coherence`, and the deciding one is the unexported one), #115 (vertex
+provenance — without it, extrema-soundings will fabricate pits/banks on inserted Steiner points once
+geomorph insertion is real), #116 (contour diagnostics into the probe).

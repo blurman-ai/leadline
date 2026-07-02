@@ -21,9 +21,9 @@ simple, understandable and unmixed with lab hypotheses.
 error-driven placement and feature-labeling — separate hypotheses. They pass through testing + visual
 gate + kill-criterion before becoming part of product path.
 
-**Now:** close product-blockers around wall and observability:
-094 (wall-aware source contours at break-line), 085 (interactive probe/viewer gate), then 083
-(contour-skeleton + sounding-anchor thalweg as primary channel path).
+**Now:** close product-blockers around observability and channels:
+085 (interactive probe/viewer gate), then 083 (contour-skeleton + sounding-anchor thalweg as primary
+channel path). 094 (wall-aware source contours at break-line) closed (3621a78).
 
 Recently landed (06-26/27): the **gallery viewer + 2-click cross-section** gate (#106) and the
 **sparse/sounding-only input** path (#103 — reconstruct isobaths from DEPARE depth-areas, sounding-density

@@ -3,7 +3,7 @@
 A snapshot of where we are. Auto-regenerated; source of truth for what is done — `git` + `TIMELOG.md`,
 for scope — [docs/ROADMAP.md](docs/ROADMAP.md). Updated via `/status-review`.
 
-_Updated: 2026-06-27._
+_Updated: 2026-07-02._
 
 ## Phase
 
@@ -23,7 +23,7 @@ it cannot be trusted.
 lab hypotheses with their own kill-criteria and gate images. They can become product path only after
 separate testing, visual gate, and decision recording.
 
-## Recent delta (2026-06-26/27, since the #106 TIMELOG marker)
+## Recent delta (2026-06-26/28, since the #106 TIMELOG marker)
 
 - **#103 — working on sparse / sounding-only charts.** Reconstruct isobaths from DEPARE depth-area
   ranges when DEPCNT is absent; DEPCNT made optional in the converter; sounding-only feature support by
@@ -34,11 +34,28 @@ separate testing, visual gate, and decision recording.
 - **Channels from coherent components** (fix dd41b3b) — connected components + PCA elongation, not
   scattered per-face curvature. See DECISIONS 2026-06-27.
 - **#106 — gallery viewer + 2-click cross-section** gate; classifier library-ized to
-  `src/geomorph/feature_support`; node↔C++ profile parity in ctest. Landed in f6310bc.
+  `src/geomorph/feature_support`; node↔C++ profile parity in ctest. Landed in f6310bc; task closed
+  (moved to `backlog/completed/`, 255ccc8).
 - **#107 — coastline/quay wall to zero datum** (water breaks to 0, quay height). Landed in f6310bc; wip
   (visual gate pending).
-- **#109 — repo now English-only** (comments/docs/logs/rules/memory). **#110 — dedup** copy-pasted face
-  builder into shared `export/mesh_faces.h` (archcheck `--duplication`).
+- **#109 — repo now English-only** (comments/docs/logs/rules/memory).
+- **#110 — dedup CLOSED.** archcheck `--duplication src` **19 → 0** pairs (shared `export/mesh_faces.h`,
+  `interpolate/face_data.h`, `io_util.h`, `export/json_util.h`, `point.h`/`dcel`/`tin_field` helpers);
+  CI now runs archcheck `--diff` on push to catch copy-paste without a PR (9516c14). Landed f6cd6e1/28b750b.
+- **#086 — corner-smooth the synthetic test chart** (pointwise Chaikin on constructed, grid-snapped
+  points; bracket verified ≤18 mm off isobath) fixes the marching-squares acute-angle artifact without
+  smoothing real ENC input; spec now states the synthesis-vs-pipeline phase boundary (CLAUDE.md, BRIEF.md,
+  #086, DECISIONS 2026-06-27). Landed d27f457 (feature) + ad8e709 (test) + 40ccdfc (docs).
+- **Viewer raw-isobath layer + contour diagnostics** (fe0960b) — `map/contours-raw` layer shows
+  un-generalized contours under the thinned/corner-smoothed ones; `contour_density` gained
+  `reportAngles`/`reportJunctions`/`reportLevelFit` (the diagnostics that located the #086 root cause and
+  proved bracket safety). Viewer launch/export/layers now documented in `docs/VIEWER.md`.
+- **Clean-room: 7 stop-point citations approved** (dad618f) — public sources recorded for
+  032/034/035/036/054/055/092 (PIANC 121, He et al. 2024, Mannarini et al. 2016 VISIR-I, Hugentobler 2004,
+  Petrie & Kennie 1987, …); 5 stop-flags lifted, 032/036 stay documented frontier heuristics. Decision
+  sheet: `backlog/citation_decisions.md`.
+- **Backlog cleanup** (255ccc8) — 6 finished tasks moved to `completed/` (066, 072, 087, 099, 106,
+  `_triage`), 044 parked to `future/`, `backlog/backlog_review.md` refreshed.
 
 ## Base (Stage 3) — closed
 
@@ -72,8 +89,9 @@ Stage 4 — IN PROGRESS (advisory surface + morphology; methods in docs/GEOMORPH
 [x] gallery viewer + 2-click cross-section gate; feature-support library (#106)
 [x] coastline/quay → zero datum (#107, wip — visual gate pending)
 [x] channels from coherent connected components, not per-face curvature (dd41b3b)
+[x] 094 wall-aware contour extraction — isobaths snap to break-line at wall (3621a78)
 [~] curvature/flow/thalweg/carve/DDT/sliver/skeleton — partially implemented as experiments/gates
-[ ] product closure: 094 wall-aware source contours · 085 visual probe gate · 083 skeleton+anchor thalweg
+[ ] product closure: 085 visual probe gate · 083 skeleton+anchor thalweg
 [ ] validation/story: honest per-region RMSE + confidence/advisory framing, no false "geomorph beats P1"
 ```
 
@@ -91,17 +109,16 @@ Stage 4 — IN PROGRESS (advisory surface + morphology; methods in docs/GEOMORPH
   local feature detectors, Hormann/placement backlog. These modules are not product default without
   separate decision and gate.
 - **Tests:** `leadline_tests` + node↔C++ profile parity in ctest. `scripts/check.sh` remains canonical
-  heavy gate (lint + pre-push build/ctest). <!-- TODO: rerun for current pass count (last recorded 231/0) -->
+  heavy gate (lint + pre-push build/ctest). 299 test(s), 0 failed (`leadline_tests`, LL_TEST cases);
+  ctest suites 2/2 green (`leadline_tests`, `gallery_profile_parity`) — verified 2026-07-02.
 - **Quality/CI:** `.clang-format`, `.clang-tidy`, `scripts/check.sh`, `.github/workflows/ci.yml`.
 - **License:** `LICENSE` — MIT. Repo is now English-only (#109).
 - Real data fixtures: `tests/fixtures/real/{trench_80.grid, enc_us5ny1cm_sub.chart, SOURCE.md}`.
-- Backlog: Stage 4 currently conducted via WIP 083/085/094 + 103/106/107/110 and new block 087–091.
-  GitHub: `blurman-ai/leadline` (private).
+- Backlog: Stage 4 currently conducted via WIP 083/085/095/096/103/107 (experiments 063/084/086 also
+  open) and new 108 (+088–093/098 upscale block). GitHub: `blurman-ai/leadline` (private).
 
 ## Blockers / expectations
 
-- **094 wall-aware contour extraction**: isobaths near wall currently offset outward due to
-  marching-squares over discrete truth without break-line knowledge. Product blocker for correct wall.
 - **085 probe viewer gate**: code infrastructure exists, but interactive visual gate must be
   accepted by author's eyes.
 - **083 skeleton+soundings thalweg**: current primary path for channels; blocks honest closure of
@@ -112,8 +129,8 @@ Stage 4 — IN PROGRESS (advisory surface + morphology; methods in docs/GEOMORPH
 
 ## Next step
 
-1. Close 094: wall-aware contours at break-line so source geometry does not spawn shelf/sliver at wall.
-2. Advance 085 to visual `/view`-gate and make probe mandatory channel for new feature tasks.
-3. Continue 083 as primary channel/thalweg path. 087 can be taken independently; 088 requires visual
-   audit of per-face vs vertex-gradient first; 089–091 depend on this block.
-4. Author's visual gate on #107 (coastline zero-datum) and #106 gallery viewer.
+1. Advance 085 to visual `/view`-gate and make probe mandatory channel for new feature tasks.
+2. Continue 083 as primary channel/thalweg path (087 closed as a rejected spike, see
+   `backlog/completed/`); 088 requires visual audit of per-face vs vertex-gradient first; 089–091 depend
+   on this block.
+3. Author's visual gate on #107 (coastline zero-datum).
