@@ -1,13 +1,16 @@
 #include "geomorph/thalweg.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <vector>
 
 #include "geomorph/curvature.h"
 #include "geomorph/flow_direction.h"
+#include "geomorph/merge_tree.h"
 #include "predicates.h"
 
 namespace leadline
@@ -417,6 +420,112 @@ std::vector<SurfacePath> pruneBySignificance(const std::vector<SurfacePath> &net
     {
       out.push_back(p);
     }
+  }
+  return out;
+}
+
+namespace
+{
+
+// Per-face mean depth — the scalar the flooding merge tree sweeps (basins deep-first, crests shallow-first).
+std::vector<double> faceMeanDepth(const TinField &tin)
+{
+  const std::size_t nf = tin.ct.mesh.triangles.size();
+  std::vector<double> fv(nf, 0.0);
+  for (std::size_t f = 0; f < nf; ++f)
+  {
+    const std::array<double, 3> z = faceDepths(tin, static_cast<int>(f));
+    fv[f] = (z[0] + z[1] + z[2]) / 3.0;
+  }
+  return fv;
+}
+
+// Identity of the strongest flood branch touching each vertex: its persistence and stable id (seedFace).
+// Branch->faces partition the faces, so each face carries one branch; a vertex takes the max-persistence one
+// over its incident faces (the origin of half-edge h lies on face h/3).
+struct VertexBranch
+{
+  std::vector<double> pers;
+  std::vector<int> seed;
+};
+
+VertexBranch liftBranches(const Dcel &dcel, const std::vector<double> &faceValue, FloodPolarity polarity)
+{
+  std::vector<double> facePers(faceValue.size(), 0.0);
+  std::vector<int> faceSeed(faceValue.size(), -1);
+  for (const FloodFeature &b : floodMergeTree(faceValue, dcel, polarity))
+  {
+    for (const int f : b.faces)
+    {
+      facePers[static_cast<std::size_t>(f)] = b.persistence;
+      faceSeed[static_cast<std::size_t>(f)] = b.seedFace;
+    }
+  }
+  VertexBranch vb{std::vector<double>(dcel.vertices.size(), 0.0), std::vector<int>(dcel.vertices.size(), -1)};
+  for (std::size_t h = 0; h < dcel.halfEdges.size(); ++h)
+  {
+    const std::size_t v = static_cast<std::size_t>(dcel.halfEdges[h].origin);
+    if (facePers[h / 3] > vb.pers[v])
+    {
+      vb.pers[v] = facePers[h / 3];
+      vb.seed[v] = faceSeed[h / 3];
+    }
+  }
+  return vb;
+}
+
+// Depth relief of an arc: |depth(saddle) - depth(extremum)|; the main stem of a basin has the largest.
+double arcSpan(const TinField &tin, const SurfacePath &p)
+{
+  return std::fabs(tin.depth[static_cast<std::size_t>(p.vertices.back())] -
+                   tin.depth[static_cast<std::size_t>(p.vertices.front())]);
+}
+
+// One representative arc per significant branch: among arcs of the requested type sharing a terminal
+// extremum branch (persistence >= minPersistence), keep the largest-span main stem. Deterministic: ties in
+// span keep the earlier arc, output ordered by branch seed (std::map).
+std::vector<SurfacePath> representativePerBranch(const std::vector<SurfacePath> &raw, const TinField &tin,
+                                                 const VertexBranch &vb, double minPersistence, bool channel)
+{
+  std::map<int, std::size_t> best;
+  for (std::size_t i = 0; i < raw.size(); ++i)
+  {
+    const SurfacePath &p = raw[i];
+    if (p.isChannel != channel || p.vertices.size() < 2)
+    {
+      continue;
+    }
+    const std::size_t ext = static_cast<std::size_t>(p.vertices.back());
+    if (vb.seed[ext] < 0 || vb.pers[ext] < minPersistence)
+    {
+      continue;
+    }
+    const auto it = best.find(vb.seed[ext]);
+    if (it == best.end() || arcSpan(tin, p) > arcSpan(tin, raw[it->second]))
+    {
+      best[vb.seed[ext]] = i;
+    }
+  }
+  std::vector<SurfacePath> out;
+  for (const auto &kv : best)
+  {
+    out.push_back(raw[kv.second]);
+  }
+  return out;
+}
+
+} // namespace
+
+std::vector<SurfacePath> persistentNetwork(const TinField &tin, const Dcel &dcel, double minPersistence)
+{
+  const std::vector<SurfacePath> raw = traceNetwork(tin, dcel);
+  const std::vector<double> fv = faceMeanDepth(tin);
+  std::vector<SurfacePath> out =
+      representativePerBranch(raw, tin, liftBranches(dcel, fv, FloodPolarity::Deep), minPersistence, true);
+  for (SurfacePath &r :
+       representativePerBranch(raw, tin, liftBranches(dcel, fv, FloodPolarity::Shallow), minPersistence, false))
+  {
+    out.push_back(std::move(r));
   }
   return out;
 }

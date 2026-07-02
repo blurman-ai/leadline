@@ -1719,3 +1719,28 @@ Author's call (2026-07-02): go straight to #108, building MS separatrices on the
 (Stage A) — that is what actually yields the channel/ridge network. `flood_classify` stays an explored,
 documented direction (not wired into production; /view would reject 42% Ridge / 66% Pit). Substrate (Stage A,
 commit 57cb89e) is the durable win and the base #108 builds on.
+
+## 2026-07-02 — #108: separatrix network exists; the missing piece was persistence, and the RIGHT persistence
+
+Landscape re-check before coding (grep + read `thalweg.h`): the separatrix tracer (`traceNetwork`:
+saddle→pit channels, saddle→peak ridges), its type-gate trim (`traceNetworkPruned`) and area-prune
+(`pruneBySignificance`) ALREADY exist — "build separatrices" would duplicate them. The real gaps were (1)
+wiring: `classifyAll`/`classifyFace` never consume the network (still per-face `classifyCorridor` — the scatter
+the author saw); (2) no topological persistence anywhere. Exercised the existing tracer to judge quality: on
+US3AK1DM `traceNetworkPruned` gives 179 arcs (vs corridor's 4541 faces) — it kills the smooth-slope scatter, the
+original complaint — but 160 channel arcs is *hundreds*, not the DoD's tens, and the type-gate trim zeroes ridges
+(24 raw → 0). So drainage/dispersal-area pruning is directionally right but the wrong primitive.
+
+**Dead-ends while wiring in #113's merge-tree persistence** (author's call: persistence first, clean before
+wiring): (a) keep an arc if its terminal extremum's *basin persistence* ≥ thr — leaves 565 arcs @7 m, barely
+falls with threshold; (b) keep an arc if its own *depth span* |saddle−pit| ≥ thr — 258 @14 m. Both fail for the
+same reason: MANY cols pour into ONE deep basin, so every one of them yields a high-persistence / high-span arc.
+Per-arc discriminators cannot collapse a fan that legitimately shares an extremum.
+
+**Resolution:** the target is the *simplified Morse–Smale complex* — keep ONE representative arc (the main stem,
+deepest col→pit) **per significant merge-tree branch**. Its count IS the significant-branch count, which is
+already tens (US3AK1DM: 40 basins @7 m, 17 @14 m). `persistentNetwork()` does exactly this (reuses `traceNetwork`
++ `floodMergeTree`): 1756 raw → 29 arcs @0.05 (23 channels in the valleys, smooth slope clean), ridges restored
+(analytic 2 vs 0), and the surviving analytic channel sits 0.64 m off the true thalweg axis. The lesson: "add
+persistence" was underspecified — a per-arc persistence filter is not persistence cancellation; the cancellation
+is per-*branch*, and that distinction is the whole difference between 565 arcs and 29.

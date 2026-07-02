@@ -83,4 +83,13 @@ struct SmoothPath
                                                            const std::vector<double> &drainageVert,
                                                            const std::vector<double> &dispersalVert, double minArea);
 
+// Simplified Morse-Smale channel/ridge network (#108) via persistence cancellation. The raw traceNetwork
+// emits two arcs per saddle, so a single deep basin collects a whole fan of arcs from every col that pours
+// into it. Persistence (the #113 flooding merge tree: depth drop from an extremum to the merge saddle where
+// its branch joins a more extreme one — Edelsbrunner 2003 / Bremer 2004) ranks basins/crests by dynamic
+// range; a branch below minPersistence is noise. Keeping ONE representative arc per significant branch (its
+// main stem: deepest col -> pit, or highest col -> peak) is exactly the persistence-cancelled complex — a
+// connected network of tens, not the thousands of raw arcs. minPersistence is in depth units. Deterministic.
+[[nodiscard]] std::vector<SurfacePath> persistentNetwork(const TinField &tin, const Dcel &dcel, double minPersistence);
+
 } // namespace leadline

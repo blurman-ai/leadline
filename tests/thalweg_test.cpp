@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
@@ -335,4 +336,78 @@ LL_TEST(thalweg_prune_by_significance)
   const std::vector<SurfacePath> out = pruneBySignificance(net, drain, disp, 50.0);
   REQUIRE(out.size() == 1);
   CHECK(out[0].isChannel == true); // only significant channel remains
+}
+
+namespace
+{
+double depthRangeOf(const TinField &tin)
+{
+  double lo = 1e300, hi = -1e300;
+  for (const double d : tin.depth)
+  {
+    lo = std::min(lo, d);
+    hi = std::max(hi, d);
+  }
+  return hi - lo;
+}
+} // namespace
+
+// #108 persistence cancellation: at a threshold that keeps only a handful of arcs, the MAIN channel survives
+// (its vertices lie on the analytic channel axis x=520+120·sin(0.0055·y)) — noise separatrices cancelled,
+// main thalweg intact — while the raw per-saddle fan (dozens of arcs) is collapsed to that handful.
+LL_TEST(thalweg_persistent_channel_survives)
+{
+  const Stage4Mesh &mesh = seabedMesh();
+  const double thr = 0.10 * depthRangeOf(mesh.tin);
+  const std::vector<SurfacePath> net = persistentNetwork(mesh.tin, mesh.dcel, thr);
+  const std::vector<Point> &V = mesh.tin.ct.mesh.vertices;
+  int channels = 0;
+  double minOffset = 1e9;
+  for (const SurfacePath &p : net)
+  {
+    if (!p.isChannel)
+    {
+      continue;
+    }
+    ++channels;
+    for (const int v : p.vertices)
+    {
+      const double wx = mesh.quant.toWorldX(V[static_cast<std::size_t>(v)].x);
+      const double wy = mesh.quant.toWorldY(V[static_cast<std::size_t>(v)].y);
+      minOffset = std::min(minOffset, std::fabs(wx - (520.0 + 120.0 * std::sin(0.0055 * wy))));
+    }
+  }
+  std::fprintf(stderr, "  persistent thr=%.2fm: arcs=%zu channels=%d axis-dist=%.2fm\n", thr, net.size(), channels,
+               minOffset);
+  CHECK(channels >= 1);                                         // main channel survives cancellation
+  CHECK(net.size() < traceNetwork(mesh.tin, mesh.dcel).size()); // raw per-saddle fan collapsed
+  CHECK(minOffset < 8.0);                                       // survivor lies on the channel trough, not across
+}
+
+// #108 monotonicity: raising the persistence threshold cancels MORE (noise pairs go first), but the most
+// significant feature never fully cancels — "small noise bump removed without breaking the main arc".
+LL_TEST(thalweg_persistent_monotone_in_threshold)
+{
+  const Stage4Mesh &mesh = seabedMesh();
+  const double r = depthRangeOf(mesh.tin);
+  const std::size_t nSmall = persistentNetwork(mesh.tin, mesh.dcel, 0.05 * r).size();
+  const std::size_t nLarge = persistentNetwork(mesh.tin, mesh.dcel, 0.30 * r).size();
+  std::fprintf(stderr, "  persistent monotone: thr 5%%->%zu arcs, 30%%->%zu arcs\n", nSmall, nLarge);
+  CHECK(nLarge <= nSmall); // higher persistence cancels more
+  CHECK(nLarge >= 1);      // the most significant feature is the last to go
+}
+
+// #108 determinism: fixed traversal + std::map ordering → byte-identical network across runs.
+LL_TEST(thalweg_persistent_deterministic)
+{
+  const Stage4Mesh &mesh = seabedMesh();
+  const double thr = 0.10 * depthRangeOf(mesh.tin);
+  const std::vector<SurfacePath> a = persistentNetwork(mesh.tin, mesh.dcel, thr);
+  const std::vector<SurfacePath> b = persistentNetwork(mesh.tin, mesh.dcel, thr);
+  REQUIRE(a.size() == b.size());
+  for (std::size_t i = 0; i < a.size(); ++i)
+  {
+    CHECK(a[i].isChannel == b[i].isChannel);
+    CHECK(a[i].vertices == b[i].vertices);
+  }
 }
