@@ -3,7 +3,7 @@
 - Stage: tests / validation
 - Module: TESTS / VALIDATE / GEOMORPH
 - Complexity: medium
-- Status: new
+- Status: wip (categorization + baseline done 2026-06-24; blocked by 095 for re-arming hard budgets)
 - Opened: 2026-06-24
 - Related: 095, 086, 063, 038
 
