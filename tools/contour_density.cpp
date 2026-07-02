@@ -143,6 +143,8 @@ void reportJunctions(const SparseChart &chart, const char *label)
 // Level fit: how far each contour vertex sits from its nominal depth on the TRUE seabed. Corner
 // smoothing (086) moves vertices off the marching-squares isobath; large deviation would mean a
 // rounded corner cut across a steep feature and may cross an adjacent level (bracket risk).
+// Synthetic-only: needs the analytic seabedDepth() formula as ground truth, which a real ENC chart
+// has no equivalent of — callers must not run this in chart mode (see main()'s dispatch).
 void reportLevelFit(const SparseChart &chart, const char *label)
 {
   const SeabedParams sp{};
@@ -186,7 +188,11 @@ int main(int argc, char **argv)
 {
   if (argc >= 2 && std::string(argv[1]).find(".chart") != std::string::npos)
   {
-    reportChart(readChart(argv[1]), argv[1]);
+    const SparseChart chart = readChart(argv[1]);
+    reportChart(chart, argv[1]);
+    reportAngles(chart, argv[1]);    // format-agnostic (walks chart.contours) — chart-capable as-is
+    reportJunctions(chart, argv[1]); // structural degree check on segments — chart-capable as-is
+    std::printf("levelfit: skipped (synthetic-only; needs analytic truth)\n");
     return 0;
   }
   // No .chart file: demo synthetic. Optional argument — scale denominator for
