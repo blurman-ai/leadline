@@ -218,3 +218,48 @@ split; retire `coherentFeatureLabels`/`corridor`/`bankMembership` from the label
 consumers first); extend `label_components_dump` with the ≤2-hop near-pair counter + per-feature persistence
 print; DECISIONS.md + `GEOMORPHOLOGY_METHODS.md` sections; `/view` gate on all four inputs. The DoD's
 machine-anchored numbers are Stage B's bar; Stage A closes only the substrate + its invariant test.
+
+## Stage B — findings (2026-07-02): merge-tree territories are catchments, not thalwegs (WALL HIT)
+
+Built (uncommitted): `src/geomorph/flood_classify.{h,cpp}` (`floodClassify` = merge tree → persistence prune
+→ PCA shape split → per-face labels; testable core `assignFloodLabels`); exposed `featureShape`
+(length √λ1, **width √λ2**, elongation) and `backgroundLabel` for reuse; `label_components_dump` extended
+with a flood-vs-coherent comparison (Bank/Pit singletons, linear noise, face-label coverage). 8 new unit
+tests; ctest 315 green.
+
+**What WORKED — the original #113 complaint (areal-feature fragmentation) is fixed.** Bank singleton
+components US5NY1CM **275 → 26**, Pit **29 → 4**; AK3DA Bank 63→10. Round pit/bank domes suit merge-tree
+basin/crest *territories*, and persistence merges the fragments (two banks split by a low saddle become one).
+
+**What HIT A WALL — linear features (channels/ridges).** Two failures, both fundamental, not tuning:
+1. **Shelf-as-Ridge.** Broad coastal-shelf crests classify as Ridge (US5NY1CM: 42% of faces at first cut).
+   Tested FIVE discriminators on all four real inputs (measured, not guessed): PCA aspect ratio (fails — a
+   shelf branch has aspect 6.4, above real ridges); birth-at-shore (fails — a shelf branch is born at 2.6 m,
+   not the waterline); DCEL border-seeding (fails — the coast here is a depth-0 contour, not a DCEL wall, so
+   3 large shelf branches touch no border); width-as-fraction-of-domain-span (fails — kills the synthetic
+   scene's real channel/bank, which fill a small domain); feature relief-per-width steepness = persistence/
+   width (best, chart-transferable, matches the author's "use slope" intuition, separates cleanly on NY1CM
+   [shelf 0.009–0.038 vs banks 0.055+] but NOT on AK3DA [broad features at 0.065 sit above NY1CM's cut]). No
+   single global threshold is clean on all four. This is exactly the cited low-relief caveat (Ophelders 2025).
+2. **Root-is-the-feature / territory-is-a-catchment.** A merge-tree branch's *territory* is an areal CATCHMENT
+   (watershed), not the thalweg line. On the synthetic scene the channel IS the deepest structure of its
+   domain → it is the ROOT branch → its territory is the whole deep half (round, elong 1.25) → with root
+   excluded it is missed entirely; with root included it becomes ONE giant Pit covering 66% of faces. So
+   channel detection depends on the topological accident of whether the channel is the root or a secondary
+   basin — inconsistent between synthetic (root) and NY1CM (secondary).
+
+**Root cause (the real conclusion).** Merge-tree persistence segments the field into areal basins/crests
+(catchments/domes). **Areal features (Pit, Bank) map onto these territories and work.** **Linear features
+(Channel, Ridge) are thalwegs/crest-lines = Morse–Smale SEPARATRICES, not basin territories** — #113 tried to
+recover them from territory *shape* (PCA), which only works when the channel happens to be a lone secondary
+basin. This is precisely why #108 (Morse–Smale) is the stated target architecture: separatrices trace the
+channel/ridge *network* directly. The merge-tree substrate (Stage A) is the correct base for that; the naive
+territory→label map is not a substitute for it.
+
+**Recommendation (author's call).** Do NOT wire `floodClassify` into production `classifyAll` as-is (its
+Channel/Ridge is unreliable; it would fail the /view gate — 42% Ridge / 66% Pit are exactly the "one visible
+inadequacy destroys trust" case). Options: (a) land Stage A substrate + `floodClassify` as an EXPERIMENTAL,
+documented module (findings above), keep production on the old classifier, and let #108 build MS separatrices
+on the merge tree; (b) a narrower real win — use flooding for **Bank/Pit only** (areal, demonstrably fixes the
+fragmentation that started #113) while keeping the old Channel/Ridge until #108; (c) other. `corridor`/
+`bankMembership`/`coherentFeatureLabels` stay as-is until this is decided (nothing retired).

@@ -1698,3 +1698,24 @@ in practice. Byte-identical rerun (determinism). Raw tree is unpruned (US5NY1CM:
 persistence is the Stage-B knob (min=0 noise to prune, maxNonRoot>0 real basins to keep). 6 invariant tests;
 ctest 305 green (was 299). Author decisions this session: persistence threshold = 0.5 × contour interval;
 high-persistence round deeps stay Pit; Flat↔Slope dithering out of scope. Next: Stage B rewires `classifyAll`.
+
+## 2026-07-02 — #113 Stage B: dead-end mapped — merge-tree territories are catchments, not thalwegs
+
+Built a territory classifier on the Stage-A merge tree (`flood_classify`: persistence prune → PCA shape split
+→ per-face labels) and measured it on all four inputs. **Result: the flooding method fits AREAL features and
+not LINEAR ones.** Bank/Pit fragmentation — the original #113 complaint — is genuinely fixed (US5NY1CM Bank
+singleton components 275→26, Pit 29→4): round domes map onto basin/crest territories and persistence merges
+fragments. But Channel/Ridge fail fundamentally: (1) broad coastal-shelf crests classify as Ridge (42% of
+faces), and none of five discriminators — PCA aspect, birth-at-shore, DCEL border-seeding, width/domain-span,
+relief-per-width steepness — is clean across all four charts (the cited Ophelders 2025 low-relief caveat);
+(2) a merge-tree branch's territory is an areal CATCHMENT, not the thalweg — on the synthetic scene the channel
+is the domain's deepest structure, so it is the ROOT branch and its territory is the whole deep half → it is
+either missed (root excluded) or becomes one 66%-of-faces Pit (root included). Channel detection thus depends
+on the topological accident of whether the channel is the root or a secondary basin.
+
+**Conclusion:** channels/ridges are Morse–Smale SEPARATRICES, not basin territories; recovering them from
+territory shape (PCA) only works by luck. This is exactly why #108 (Morse–Smale) is the target architecture.
+Author's call (2026-07-02): go straight to #108, building MS separatrices on the committed merge-tree substrate
+(Stage A) — that is what actually yields the channel/ridge network. `flood_classify` stays an explored,
+documented direction (not wired into production; /view would reject 42% Ridge / 66% Pit). Substrate (Stage A,
+commit 57cb89e) is the durable win and the base #108 builds on.

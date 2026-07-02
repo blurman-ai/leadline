@@ -6,12 +6,30 @@
 - Depends on: 028 (Morse critical points + traceNetwork exist), 083 (contour skeleton/medial), 027 (flow-accum + slope-area classifyChannels)
 - Related / fixes: #103 (feature classifier; coherence filter feature_coherence — is a patch, see below)
 - Blocks: honest "Classifier" layer in gallery (106)
-- Start date: —
+- Start date: 2026-07-02
 
 ## Status
-NEW. Created from review with author (2026-06-26): author saw in 3D viewer that **channels are scattered across map
-where no channels exist**, and asked "search sources for how to define channels — you missed it". Research
-confirmed: missed. Implementation option chosen by author — **C (Morse-Smale)**.
+WIP (started 2026-07-02, after #113 mapped the substrate). Created from review with author (2026-06-26): author saw
+in 3D viewer that **channels are scattered across map where no channels exist**, and asked "search sources for how
+to define channels — you missed it". Research confirmed: missed. Implementation option chosen by author — **C
+(Morse-Smale)**.
+
+### Landscape re-check (2026-07-02, before coding) — the gap is NOT "build separatrices"
+Verified by grep + reading `thalweg.h`: the separatrix tracer ALREADY exists and is NOT the missing piece.
+- `traceNetwork` already traces, from each saddle, steepest-descent-to-pit (channel) and steepest-ascent-to-peak
+  (ridge) edge arcs; `traceNetworkPruned` (type-gate) and `pruneBySignificance` (drainage/dispersal-area) already
+  prune; `smoothNetwork` already does non-dispersive face tracing. So commit-1 "build separatrices" would DUPLICATE
+  existing code — do NOT.
+- **The real gap #1 (wiring):** `classifyFace`/`classifyAll`/`classifier_scene` do NOT consume the separatrix
+  network — the classifier still labels Channel/Ridge per-face by `classifyCorridor` (the scatter the author saw).
+  The connected network exists but never reaches the labels. Wiring it in is the core fix.
+- **The real gap #2 (persistence):** no topological persistence cancellation exists anywhere (pruning today is by
+  drainage-area, not persistence). This is where #113's `merge_tree` substrate (commit 57cb89e) feeds in directly:
+  the merge tree gives the saddle↔extremum persistence pairing that Edelsbrunner-2003 / Bremer-2004 cancel by.
+- Revised plan therefore: (1) exercise existing `traceNetwork`/`Pruned` on analytic + real, judge quality;
+  (2) bind the network to faces → Channel/Ridge and wire into `classifyAll` (corridor → areal background only),
+  GATE on /view (connected, no scatter); (3) add persistence cancellation driven by `merge_tree` if drainage-area
+  pruning leaves noise; (4) remove/trim #103 coherence patch. Substrate for (3) is #113 Stage A.
 
 ## Problem (what is wrong now)
 Classifier (`classifyFace` → `classifyCorridor`) marks Channel/Ridge **per-face by sign of plan curvature**
