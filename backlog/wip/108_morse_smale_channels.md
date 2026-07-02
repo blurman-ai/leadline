@@ -31,6 +31,72 @@ Verified by grep + reading `thalweg.h`: the separatrix tracer ALREADY exists and
   GATE on /view (connected, no scatter); (3) add persistence cancellation driven by `merge_tree` if drainage-area
   pruning leaves noise; (4) remove/trim #103 coherence patch. Substrate for (3) is #113 Stage A.
 
+### Step-1 exercise (2026-07-02) — RESULTS: tracer is directionally right, drainage-area pruning is the weak link
+Ran `thalweg_render` (traceNetworkPruned + smoothNetwork) on analytic + real US3AK1DM; `thalweg_probe` for raw
+ridge census. (2D renders were throwaway scratch, not gates — author's gate stays /view.)
+- **US3AK1DM** (vertices=32780): raw `traceNetwork`=1756 → `traceNetworkPruned`=**179 arcs** (C=160, R=19), vs
+  corridor **4541 Channel faces (6.9%)**. (+) Features confined to real relief — the big smooth slope carries NO
+  channels, so the author's original complaint (scatter on smooth slopes) is GONE. (−) 160 channel arcs is
+  *hundreds*, not the DoD's "units to tens"; arcs are short/fragmented.
+- **Analytic**: raw=48 → pruned=4 (C=4, R=0). Channel arcs fragmentary (4 short segments, not one thalweg down
+  the S-valley). `thalweg_probe`: 24 RAW ridges exist, ALL pruned to 0 — most are short (n≤2), channel-adjacent
+  (low axisMin) spurious "ridge climbs channel wall" fragments (correct to cut), and the analytic banks are domes
+  (→ Peak/Bank via classifyCritical, not elongated Ridge), so R=0 is plausibly OK on THIS fixture — but it proves
+  the dispersal-area gate is all-or-nothing on ridges.
+- **Verdict:** drainage/dispersal-area pruning is directionally right (kills slope scatter) but (a) insufficient
+  (leaves 160 arcs, not tens) and (b) the wrong primitive — it zeroes ridges. **Persistence cancellation (#113
+  merge_tree; Edelsbrunner-2003 / Bremer-2004) is LOAD-BEARING, not the conditional step-(3) — it is needed to
+  consolidate 160 fragments → tens of connected thalwegs and to retain a significant crest instead of zeroing it.**
+- **No new `morse_smale.{h,cpp}` for "build separatrices"** (would duplicate `traceNetwork`, per re-check). The
+  persistence layer extends `thalweg` / a thin persistence module reusing `traceNetwork` + `floodMergeTree`.
+
+### Commit 1 (2026-07-02) — DONE, uncommitted: `persistentNetwork` (persistence-cancelled network)
+Author picked "persistence first" (clean before wiring). Added `persistentNetwork(tin, dcel, minPersistence)` to
+`thalweg.{h,cpp}` (reuses `traceNetwork` + `floodMergeTree` from #113; no new file, no `morse_smale.cpp`).
+- **Key finding while tuning:** neither a per-arc filter (terminal-extremum persistence, nor arc depth-span)
+  collapses to "tens" — MANY cols pour into ONE deep basin, so each yields a high-persistence/high-span arc
+  (terminal-persistence: 565 arcs @7m; arc-span: 258 @14m). The right primitive is the **simplified Morse-Smale
+  complex**: keep ONE representative arc (main stem = deepest col→pit) **per significant merge-tree branch**.
+  That is exactly the persistence cancellation, and its count = the significant-branch count.
+- **US3AK1DM**: raw 1756 → **persistentNetwork 29 arcs @frac0.05/7.0m (23 C, 6 R)**, 13 @frac0.10/14m. Sig
+  basins=40@0.05 / 17@0.10. Gate render: connected thalwegs in the valleys, smooth slope clean (no scatter).
+  Coverage gap noted: arcs (23) < sig basins (40) — some significant pits are not a raw-arc terminus (merge-tree
+  seedFace vs classifyCritical pit mismatch); acceptable for "tens", revisit if the gate wants fuller coverage.
+- **Analytic**: 1 channel + **2 ridges** (ridges RESTORED vs traceNetworkPruned's 0). Invariant test
+  `thalweg_persistent_channel_survives`: surviving channel is **0.64 m off the channel axis** (on the trough,
+  not across) + fan collapsed; `_monotone_in_threshold` (higher thr cancels more, main survives) + `_deterministic`.
+  All 310 tests pass, clang-format clean, full build OK.
+- **threshold = frac × depth-range** (tool arg; default 0.05). Absolute `minPersistence` (m) is the core API;
+  frac→abs conversion lives in the caller. Final default to be settled at the /view gate after wiring.
+- Gate tool: `thalweg_render [<chart>|-] [frac]` now runs `persistentNetwork` (frac>0) with a sig-branch DIAG line;
+  frac<=0 = legacy type-gate trim. Note: core add ~80 lines in thalweg.cpp (> the 50/commit guideline; one
+  cohesive algorithm — flagged, not split).
+- **Next (commit 2):** bind `persistentNetwork` arcs → faces → Channel/Ridge; wire into `classifyAll` (corridor →
+  Slope/Flat background only); GATE in /view. Then commit 3: trim #103 coherence patch.
+
+### Commit 2 (2026-07-02) — DONE, uncommitted: wired network into `classifyAll` (scatter GONE)
+`classifyAll` (feature_support.cpp) now: (1) `networkFaceMarks` = faces incident to `persistentNetwork`
+thalweg/ridge vertices (1-ring fans via `af.incident`, a 1-2 face corridor) → Channel/Ridge; (2) any corridor
+Channel/Ridge NOT on the network → demoted
+to Slope/Flat (plan-curvature scatter); (3) dropped the `coherentFeatureLabels` (#103) call — network is
+connected by construction (this begins commit 3). Threshold `kPersistenceFrac=0.05` × depth range (tunable at
+gate). Census diagnostic added to `emitClassifierScene` (stderr, keepable single-source).
+- **US3AK1DM** (gallery-export, 65529 faces): **Channel=662, Ridge=188** (was corridor **4541 / 6.9%** → now
+  1.3%, connected corridors not speckles); Bank=2287, Pit=135, Slope/Flat background. Analytic default /view scene
+  (642 faces): Channel=13, Ridge=50 (visible; the thin line-crossed binding gave only 1 channel face — too faint,
+  hence the vertex-fan widen). 310 tests pass, clang-format clean, full build OK.
+- **Honest caveat (for the /view gate):** the persistence main-stem arcs are SHORT on real rough seabed (median 4
+  vertices, max 8) — steepest-descent from a col hits the nearest local pit fast, so thalwegs read as short stubs
+  at valley bottoms, not long flowing lines. Longer thalwegs need breaching through minor pits (the #029 carve
+  machinery, separate). Binding = precise line-crossed faces (62); could widen to vertex fans (~370) for
+  visibility if the gate wants it. Both kill the scatter; which reads best is the author's /view call.
+- **Divergence noted:** `tools/inspect_at.cpp` has its OWN local `classifyAll` (line ~475, pre-existing dup) still
+  on the corridor+coherence path — so `inspect_at --mapdump` still shows old scatter; only the library
+  `classifyAll` (→ /view via classifier_scene) is on the network. Dedup is #110 territory, not touched here.
+- **Open for /view gate (author, at a computer):** warmer/colder on (a) short stubs vs wanting fuller/longer
+  thalwegs, (b) threshold (62 faces @0.05; lower→more), (c) binding width (thin line vs vertex fan). Then commit 3:
+  formally remove/trim #103 `feature_coherence` (decide keep-as-safety-net at the gate).
+
 ## Problem (what is wrong now)
 Classifier (`classifyFace` → `classifyCorridor`) marks Channel/Ridge **per-face by sign of plan curvature**
 (Wood 1996) + local closure profile. On real TIN this is noisy: census US3AK1DM — Channel **4541

@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdio>
 #include <vector>
 
 #include "export/mesh_faces.h"
@@ -43,7 +44,7 @@ const char *clsName(int i)
 const char *clsColor(int i)
 {
   static const char *cols[kClsCount] = {"#1f78ff", "#7fa6d8", "#ff7a1a", "#d8a884",
-                                        "#ffb300", "#2e6bff", "#6b7480", "#8fd3a8"};
+                                        "#ffb300", "#d946ef", "#6b7480", "#8fd3a8"};
   return cols[i];
 }
 
@@ -69,6 +70,24 @@ int clsLayerOf(BathyFeature label, bool supported)
   }
 }
 
+// Face count per merged class (Channel/Ridge fold in their uncertain variants) — keepable single-source
+// diagnostic so the #108 network's effect on the classifier is visible on every scene export.
+void logFaceCensus(const std::vector<BathyFeature> &labels)
+{
+  std::array<int, kClsCount> counts{};
+  for (const BathyFeature label : labels)
+  {
+    const int ly = clsLayerOf(label, true);
+    if (ly >= 0)
+    {
+      ++counts[static_cast<std::size_t>(ly)];
+    }
+  }
+  std::fprintf(stderr, "  classifier faces (%d total): Channel=%d Ridge=%d Bank=%d Pit=%d Slope=%d Flat=%d (#108)\n",
+               static_cast<int>(labels.size()), counts[kChannel] + counts[kChannelUnc],
+               counts[kRidge] + counts[kRidgeUnc], counts[kBank], counts[kPit], counts[kSlope], counts[kFlat]);
+}
+
 } // namespace
 
 void emitClassifierScene(Probe &probe, const Stage4Mesh &mesh)
@@ -86,6 +105,7 @@ void emitClassifierScene(Probe &probe, const Stage4Mesh &mesh)
       pushWorldFace(faces[static_cast<std::size_t>(ly)], mesh, f);
     }
   }
+  logFaceCensus(labels);
   for (int i = 0; i < kClsCount; ++i)
   {
     if (!faces[static_cast<std::size_t>(i)].empty())

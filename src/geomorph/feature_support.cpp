@@ -4,7 +4,8 @@
 #include <cmath>
 #include <cstddef>
 
-#include "geomorph/feature_coherence.h"
+#include "geomorph/flat_correct.h"
+#include "geomorph/thalweg.h"
 
 namespace leadline
 {
@@ -22,6 +23,9 @@ constexpr double kSoundingSupportFactor = 2.0;
 // Sliver guard: faces below this min internal angle carry no measurable shape (matches surfaceDiagnostics).
 constexpr double kSliverMinAngle = 5.0;
 constexpr double kDeg = 57.29577951308232; // 180/pi
+// Channel/Ridge come from the persistence-cancelled separatrix network (#108); a branch (basin/crest) is
+// significant when its persistence >= this fraction of the chart's depth range. Tuned at the /view gate.
+constexpr double kPersistenceFrac = 0.05;
 
 double quantile(std::vector<double> v, double q)
 {
@@ -132,6 +136,37 @@ bool soundingSupported(const Stage4Mesh &mesh, int f, double radius)
   return false;
 }
 
+double tinDepthRange(const TinField &tin)
+{
+  if (tin.depth.empty())
+  {
+    return 0.0;
+  }
+  const auto mm = std::minmax_element(tin.depth.begin(), tin.depth.end());
+  return *mm.second - *mm.first;
+}
+
+// Channel/Ridge faces along the #108 persistence-cancelled separatrix network, parallel to tin.triangles. Each
+// thalweg/ridge is a vertex path; a face is marked when it is incident to a path vertex (its 1-ring fan) — a
+// thin corridor 1-2 faces wide, connected by construction, that replaces the per-face plan-curvature scatter.
+std::vector<BathyFeature> networkFaceMarks(const Stage4Mesh &mesh)
+{
+  std::vector<BathyFeature> mark(mesh.tin.ct.mesh.triangles.size(), BathyFeature::Unknown);
+  const double minPersistence = kPersistenceFrac * tinDepthRange(mesh.tin);
+  for (const SurfacePath &p : persistentNetwork(mesh.tin, mesh.dcel, minPersistence))
+  {
+    const BathyFeature feat = p.isChannel ? BathyFeature::Channel : BathyFeature::Ridge;
+    for (const int v : p.vertices)
+    {
+      for (const int he : mesh.af.incident[static_cast<std::size_t>(v)])
+      {
+        mark[static_cast<std::size_t>(he / 3)] = feat;
+      }
+    }
+  }
+  return mark;
+}
+
 } // namespace
 
 std::vector<BathyFeature> classifyAll(const Stage4Mesh &mesh)
@@ -139,15 +174,25 @@ std::vector<BathyFeature> classifyAll(const Stage4Mesh &mesh)
   std::vector<BathyFeature> labels;
   const FeatureLabelView view{mesh.tin, mesh.dcel, mesh.af};
   const std::vector<Point> &v = mesh.tin.ct.mesh.vertices;
+  // Channel/Ridge are defined by the connected persistence network (#108), NOT per-face plan curvature.
+  const std::vector<BathyFeature> netMark = networkFaceMarks(mesh);
   for (int f = 0; f < static_cast<int>(mesh.tin.ct.mesh.triangles.size()); ++f)
   {
+    if (netMark[static_cast<std::size_t>(f)] != BathyFeature::Unknown)
+    {
+      labels.push_back(netMark[static_cast<std::size_t>(f)]); // face on a thalweg/ridge separatrix
+      continue;
+    }
     const Triangle &t = mesh.tin.ct.mesh.triangles[static_cast<std::size_t>(f)];
     const Point c{(v[t.a].x + v[t.b].x + v[t.c].x) / 3, (v[t.a].y + v[t.b].y + v[t.c].y) / 3};
-    labels.push_back(classifyFace(view, f, c));
+    const BathyFeature lab = classifyFace(view, f, c);
+    // Corridor Channel/Ridge that the network did not confirm is plan-curvature scatter -> areal background.
+    const bool corridorLinear = lab == BathyFeature::Channel || lab == BathyFeature::Ridge;
+    labels.push_back(corridorLinear ? (isFlatFace(mesh.tin, f) ? BathyFeature::Flat : BathyFeature::Slope) : lab);
   }
-  // Remove scatter: per-face corridor noise on plan-curvature -> demote small/round components of
-  // Channel/Ridge (channel/ridge are linear by definition). See feature_coherence (#103).
-  return coherentFeatureLabels(mesh.tin, mesh.dcel, labels);
+  // No coherence filter: the network is connected by construction, so #103's scatter demotion is obsolete
+  // for Channel/Ridge (its removal is #108 commit 3).
+  return labels;
 }
 
 std::vector<double> chartLevelsUnique(const SparseChart &chart)
