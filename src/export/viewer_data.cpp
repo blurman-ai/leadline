@@ -13,6 +13,8 @@
 #include "export/classifier_scene.h"
 #include "geomorph/bank_pit.h"
 #include "geomorph/confidence.h"
+#include "geomorph/contour_correspondence.h"
+#include "geomorph/contour_graph.h"
 #include "geomorph/slope.h"
 #include "geomorph/wall_zdouble.h"
 #include "interpolate/sample.h"
@@ -496,6 +498,63 @@ void emitRawContours(Probe &probe, const Stage4Mesh &raw)
     }
   }
   probe.addSegments(cs, Attr{"map/contours-raw", "#6b8aa0", 0, ""}); // dim steel-blue under bright kept subset
+}
+
+namespace
+{
+
+// Grid (double) → world Vec3 at depth `level`. The grid↔world map is linear, so it applies to the
+// fractional match points too (toWorld(0) is the intercept, toWorld(1)-toWorld(0) the step).
+Vec3 corrWorld(const Quantizer &q, const std::array<double, 2> &g, double level)
+{
+  return {q.toWorldX(0) + g[0] * (q.toWorldX(1) - q.toWorldX(0)),
+          q.toWorldY(0) + g[1] * (q.toWorldY(1) - q.toWorldY(0)), level};
+}
+
+struct CorrStyle
+{
+  CorrMethod method;
+  const char *layer;
+  const char *color;
+};
+
+void emitCorrMethod(Probe &probe, const ContourGraph &graph, const Quantizer &q, const CorrStyle &style)
+{
+  std::vector<Vec3> segs, miss;
+  for (std::size_t i = 0; i + 1 < graph.levels.size(); ++i)
+  {
+    for (const Corr &c : correspond(graph, graph.levels[i], graph.levels[i + 1], style.method))
+    {
+      if (c.valid)
+      {
+        segs.push_back(corrWorld(q, c.from, c.fromLevel));
+        segs.push_back(corrWorld(q, c.to, c.toLevel));
+      }
+      else
+      {
+        miss.push_back(corrWorld(q, c.from, c.fromLevel));
+      }
+    }
+  }
+  if (!segs.empty())
+  {
+    probe.addSegments(segs, Attr{style.layer, style.color, 0, ""});
+  }
+  if (style.method == CorrMethod::NormalRay && !miss.empty())
+  {
+    probe.addPoints(miss, Attr{"corr/ray-miss", "#ff3b30", 0, ""});
+  }
+}
+
+} // namespace
+
+void emitCorrespondence(Probe &probe, const Stage4Mesh &mesh)
+{
+  const StageScope s = probe.stage("correspondence");
+  const ContourGraph graph = buildContourGraph(mesh.chart);
+  emitCorrMethod(probe, graph, mesh.quant, {CorrMethod::Nearest, "corr/nearest", "#ffd24a"});
+  emitCorrMethod(probe, graph, mesh.quant, {CorrMethod::NormalRay, "corr/normal-ray", "#4ad2ff"});
+  emitCorrMethod(probe, graph, mesh.quant, {CorrMethod::Mutual, "corr/mutual", "#ff6bd2"});
 }
 
 } // namespace leadline

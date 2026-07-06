@@ -370,6 +370,16 @@ void upscalePhasesToProbe(const Stage4Mesh &mesh, leadline::SceneProbe &probe)
   (void)leadline::refine(mesh.tin, leadline::upscaleRefineParams(), sink);
 }
 
+// Overlays on top of the base viewer scene: raw-contour underlay (086), the upscale/geomorph phase +
+// its Steiner points, and the 092 correspondence layers.
+void emitViewerOverlays(const Stage4Mesh &mesh, const leadline::TruthField &truth, leadline::SceneProbe &probe)
+{
+  leadline::emitRawContours(probe, buildStage4Mesh(truth, 0.0));
+  leadline::emitUpscaleScene(mesh, truth, probe);
+  upscalePhasesToProbe(mesh, probe);
+  leadline::emitCorrespondence(probe, mesh);
+}
+
 int cmdViewerExport(int argc, char **argv)
 {
   if (argc < 3)
@@ -390,11 +400,8 @@ int cmdViewerExport(int argc, char **argv)
     // Base (DEM+contours+naive) + UPSCALING PHASE: geomorph/thalweg surface (naive↔geomorph toggle) and
     // inserted points (Steiner) as separate layer "upscale/refine (Steiner)"—otherwise only naive in viewer.
     const leadline::ViewerData data = leadline::buildViewerData(mesh, truth, opts, probe);
-    // 086 gate: dim "map/contours-raw" overlay (un-generalized, denom 0) under bright "map/contours"
-    // (thinned+smoothed) so the author SEES what generalization removed.
-    leadline::emitRawContours(probe, buildStage4Mesh(truth, 0.0));
-    leadline::emitUpscaleScene(mesh, truth, probe);
-    upscalePhasesToProbe(mesh, probe);
+    // 086 raw-contour underlay, upscale/geomorph phase + Steiner, and 092 correspondence layers.
+    emitViewerOverlays(mesh, truth, probe);
     leadline::writeSectionGolden(mesh, data, {11.0, 12.0, 13.0, 14.0}, std::string(argv[2]) + "/section_golden.txt");
     leadline::writeProbeJs(probe.scene(), std::string(argv[2]) + "/probe_scene.js");
     std::printf("viewer-export: wrote probe_scene.js (base+upscale: geomorph/thalweg+Steiner) to %s\n", argv[2]);

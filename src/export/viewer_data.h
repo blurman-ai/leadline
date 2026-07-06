@@ -95,4 +95,10 @@ void emitUpscaleScene(const Stage4Mesh &mesh, const TruthField &truth, Probe &pr
 // built with targetScaleDenom=0. Emits to probe (ingest stage); NullProbe -> no-op.
 void emitRawContours(Probe &probe, const Stage4Mesh &raw);
 
+// Contour correspondence (092 step-2 gate): between each pair of adjacent isobath levels, draw the
+// slope-line correspondences of all three methods as separate layers "corr/nearest",
+// "corr/normal-ray", "corr/mutual", plus "corr/ray-miss" where the normal ray finds no partner
+// (marked, not fabricated). Toggle a method to see where the three diverge. NullProbe -> no-op.
+void emitCorrespondence(Probe &probe, const Stage4Mesh &mesh);
+
 } // namespace leadline
