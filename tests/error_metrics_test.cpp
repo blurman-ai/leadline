@@ -132,30 +132,8 @@ RegRmse headlineRmse()
 }
 
 // --- Real-chart held-out cross-validation (069) -------------------------------------------------
-// Deterministic k-fold split of a chart's soundings: every k-th (by sorted position) is held out.
-struct CvSplit
-{
-  std::vector<Sounding> input;
-  std::vector<Sounding> heldOut;
-};
-
-CvSplit splitFold(std::vector<Sounding> all, int k)
-{
-  std::sort(all.begin(), all.end(), [](const Sounding &a, const Sounding &b)
-            { return a.pos.x != b.pos.x ? a.pos.x < b.pos.x : a.pos.y < b.pos.y; });
-  CvSplit s;
-  int obs = 0; // fold-index by cartographic; support-fixtures always input, not held-out (095)
-  for (const Sounding &snd : all)
-  {
-    if (snd.role == SoundingRole::NeatlineSupport)
-    {
-      s.input.push_back(snd);
-      continue;
-    }
-    (obs++ % k == 0 ? s.heldOut : s.input).push_back(snd);
-  }
-  return s;
-}
+// The deterministic k-fold split itself moved to validate/error_metrics (splitSoundingsFold, 117):
+// shared with the upscale_lab real-chart mode.
 
 // Build a Stage-4 mesh from a chart whose soundings were already reduced (chart's own walls kept).
 Stage4Mesh meshFromChart(const SparseChart &chart)
@@ -174,7 +152,7 @@ Stage4Mesh meshFromChart(const SparseChart &chart)
 HeldOutReport realCv(int k)
 {
   const SparseChart full = readChart(LEADLINE_FIXTURES_DIR "/real/enc_us5ny1cm_sub.chart");
-  const CvSplit s = splitFold(full.soundings, k);
+  const SoundingSplit s = splitSoundingsFold(full.soundings, k);
   SparseChart reduced = full;
   reduced.soundings = s.input;
   const Stage4Mesh mesh = meshFromChart(reduced);

@@ -1,7 +1,9 @@
 // Agent section probe (#103): emit RAW local seabed data around a world point so the agent judges the
-// classification himself. The author shift-clicks the suspicious spot in /view (world x,y in the prompt /
-// feedback.json), then runs:
-//   ./inspect_at --at-world <x> <y> [--run-id <id>]
+// classification himself. The author shift-clicks the suspicious spot in /view (tools/viewer/serve.py
+// appends the click's world x,y, in the SAME world/grid frame as the chart, to tools/viewer/feedback.json),
+// then runs either:
+//   ./inspect_at --at-world <x> <y>   [--chart <path>] [--run-id <id>]
+//   ./inspect_at --feedback <file>    [--chart <path>] [--run-id <id>]   (uses the LAST recorded click)
 // The program serves raw numbers and DOES NOT name the shape. It also shows the pipeline's CLAIMED geomorph
 // label (089) for cross-checking — that is a claim to verify, not a verdict by the probe.
 //
@@ -16,6 +18,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <fstream>
 #include <map>
 #include <optional>
 #include <string>
@@ -37,6 +40,7 @@
 #include "sounding_sample.h"
 #include "stage4.h"
 #include "truth_field.h"
+#include "validate/faces_csv.h"
 #include "validate/label_components.h"
 #include "validate/section_probe.h"
 #include "validate/surface_diag.h"
@@ -487,6 +491,31 @@ std::vector<BathyFeature> classifyAll(const Stage4Mesh &mesh)
 
 // --- orchestration helpers (keep main small) ---
 
+// Last {"x":...,"y":...} record from a viewer feedback file (tools/viewer/serve.py appends one JSON
+// object per line, world/grid coords — same units as --at-world; producer: tools/viewer/viewer.js:225-234).
+// Not a general JSON parser: the producer's key order is fixed (x,y,depth,note), so a plain scan of the
+// last non-empty line for the "x"/"y" keys is exact and keeps this an entry point, not a second probe.
+std::optional<std::pair<double, double>> lastFeedbackPoint(const std::string &path)
+{
+  std::ifstream in(path);
+  std::string line, last;
+  while (std::getline(in, line))
+  {
+    if (!line.empty())
+    {
+      last = line;
+    }
+  }
+  const std::size_t xp = last.find("\"x\"");
+  const std::size_t yp = last.find("\"y\"");
+  if (xp == std::string::npos || yp == std::string::npos)
+  {
+    return std::nullopt;
+  }
+  return std::make_pair(std::atof(last.c_str() + last.find(':', xp) + 1),
+                        std::atof(last.c_str() + last.find(':', yp) + 1));
+}
+
 struct Args
 {
   double wx = 0.0, wy = 0.0;
@@ -511,6 +540,20 @@ Args parseArgs(int argc, char **argv)
       a.wx = std::atof(argv[i + 1]);
       a.wy = std::atof(argv[i + 2]);
       a.ok = true;
+    }
+    else if (s == "--feedback" && i + 1 < argc)
+    {
+      const std::optional<std::pair<double, double>> pt = lastFeedbackPoint(argv[i + 1]);
+      if (pt)
+      {
+        a.wx = pt->first;
+        a.wy = pt->second;
+        a.ok = true;
+      }
+      else
+      {
+        std::fprintf(stderr, "inspect_at: --feedback %s has no readable {x,y} record\n", argv[i + 1]);
+      }
     }
     else if (s == "--run-id" && i + 1 < argc)
     {
@@ -630,8 +673,14 @@ struct Report
   LabelComponent comp;
   PatchStats ps;
   EdgeStats es;
-  CorridorProbe cor; // raw closure numbers behind the CLAIMED label (#103: see WHY, not trust the enum)
+  CorridorProbe cor;   // raw closure numbers behind the CLAIMED label (#103: see WHY, not trust the enum)
+  int sliverFaces = 0; // faces of the probe patch (Grids::faces) below kSliverMinAngle — set after buildProbe,
+  int patchFaces = 0;  // once triMinAngleDeg is in scope (see patchSliverCount); 0 until runPointProbe fills it.
 };
+
+// Majority of the patch's own faces are needle-thin: a mesh-quality signal ("don't trust dihedral/curvature
+// reads here"), NOT a shape verdict — kept next to the raw numbers, not folded into CLAIMED (#103).
+bool sliverDominated(const Report &r) { return r.patchFaces > 0 && r.sliverFaces * 2 > r.patchFaces; }
 
 // One probe's sampled layers + computed report (bundled to keep writer/printer signatures small).
 struct ProbeResult
@@ -716,6 +765,8 @@ void printSummary(const ProbeResult &pr, double zc)
               "naive=%.1f° @%.0fm from center\n",
               edges.size(), r.es.nFree, r.es.nContour, r.es.nWall, r.es.nSliver, r.es.worstGeo, r.es.worstNaive,
               r.es.worstDist);
+  std::printf("slivers: %d/%d faces (%.1f%%) in probe region%s\n", r.sliverFaces, r.patchFaces,
+              100.0 * r.sliverFaces / std::max(1, r.patchFaces), sliverDominated(r) ? " [dominated]" : "");
   printZGrid("z_geomorph", g, g.zGeo);
   printZGrid("diff (geo - naive)", g, diffGrid(g));
 }
@@ -738,6 +789,8 @@ void writeMeta(const std::string &dir, const Report &r, const ProbeTrust &trust)
                r.es.worstNaive, r.es.worstDist);
   std::fprintf(m, "n_free,%d\nn_contour,%d\nn_wall,%d\nn_sliver,%d\n", r.es.nFree, r.es.nContour, r.es.nWall,
                r.es.nSliver);
+  std::fprintf(m, "sliver_faces,%d\nsliver_faces_total,%d\nsliver_dominated,%d\n", r.sliverFaces, r.patchFaces,
+               sliverDominated(r) ? 1 : 0);
   std::fprintf(m,
                "coverage_status,%s\nonmesh_nodes,%d\ntotal_nodes,%d\nmeasured_edges,%d\ntotal_edges,%d\n"
                "geo_sections_full,%d\ninterpretation_status,agent_required\n",
@@ -1226,6 +1279,22 @@ double triMinAngleDeg(const Point &a, const Point &b, const Point &c)
   return std::min({angle(lbc, lab, lca), angle(lca, lab, lbc), angle(lab, lbc, lca)});
 }
 
+// Faces the probe patch actually covers (Grids::faces) that are slivers by kSliverMinAngle — feeds
+// Report::sliverFaces/patchFaces for the summary line (#103 "sliver visibility"). Reuses triMinAngleDeg,
+// the same test edgeDihedral already skips on, instead of a second angle formula.
+std::pair<int, int> patchSliverCount(const Stage4Mesh &mesh, const std::vector<int> &faces)
+{
+  const std::vector<Point> &v = mesh.tin.ct.mesh.vertices;
+  int sliver = 0;
+  for (int f : faces)
+  {
+    const Triangle &t = mesh.tin.ct.mesh.triangles[static_cast<std::size_t>(f)];
+    sliver += triMinAngleDeg(v[static_cast<std::size_t>(t.a)], v[static_cast<std::size_t>(t.b)],
+                             v[static_cast<std::size_t>(t.c)]) < kSliverMinAngle;
+  }
+  return {sliver, static_cast<int>(faces.size())};
+}
+
 // Feature support criteria (pass as batch to avoid parameter proliferation). levels/maxGap —
 // bracket by source contours; soundingRadius (>0) enables fallback by sounding density when
 // contours absent (levels empty).
@@ -1308,30 +1377,6 @@ bool featureSupported(const Stage4Mesh &mesh, int f, const Support &sup)
 }
 
 } // namespace
-
-// Dump every TIN face as a world triangle + classifier label + a "supported" flag (does the mesh resolve
-// a feature here, see featureSupported). The renderer tints Channel/Ridge only where supported.
-void writeFacesCsv(const std::string &dir, const Stage4Mesh &mesh, const std::vector<BathyFeature> &labels,
-                   const Support &sup)
-{
-  std::FILE *f = std::fopen((dir + "/faces.csv").c_str(), "w");
-  if (!f)
-  {
-    return;
-  }
-  std::fprintf(f, "ax,ay,bx,by,cx,cy,label,supported\n");
-  const std::vector<Point> &v = mesh.tin.ct.mesh.vertices;
-  for (int i = 0; i < static_cast<int>(mesh.tin.ct.mesh.triangles.size()); ++i)
-  {
-    const Triangle &t = mesh.tin.ct.mesh.triangles[static_cast<std::size_t>(i)];
-    std::fprintf(f, "%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%s,%d\n", mesh.quant.toWorldX(v[t.a].x),
-                 mesh.quant.toWorldY(v[t.a].y), mesh.quant.toWorldX(v[t.b].x), mesh.quant.toWorldY(v[t.b].y),
-                 mesh.quant.toWorldX(v[t.c].x), mesh.quant.toWorldY(v[t.c].y),
-                 featureName(labels[static_cast<std::size_t>(i)]), featureSupported(mesh, i, sup) ? 1 : 0);
-  }
-  std::fclose(f);
-  std::printf("wrote %s/faces.csv (%zu faces)\n", dir.c_str(), mesh.tin.ct.mesh.triangles.size());
-}
 
 // Pit/Bank — point features (Wood 1996), caught by POINT detector — Morse critical points
 // (classifyCritical, Peucker & Douglas 1975), NOT corridor (areal probe structurally blind to pits: marks
@@ -1632,7 +1677,16 @@ void writeMapDump(const std::string &dir, const Stage4Mesh &mesh)
   const std::vector<BathyFeature> labels = classifyAll(mesh);
   const std::vector<double> levels = chartLevelsUnique(mesh.chart);
   const Support sup = makeSupport(mesh, levels);
-  writeFacesCsv(dir, mesh, labels, sup);
+  std::vector<std::string> labelStrs;
+  std::vector<bool> supportedFlags;
+  labelStrs.reserve(labels.size());
+  supportedFlags.reserve(labels.size());
+  for (std::size_t i = 0; i < labels.size(); ++i)
+  {
+    labelStrs.push_back(featureName(labels[i]));
+    supportedFlags.push_back(featureSupported(mesh, static_cast<int>(i), sup));
+  }
+  writeFacesCsv(dir, mesh, labelStrs, supportedFlags); // shared writer (validate/faces_csv.h, #110/#103)
   writePointsCsv(dir, mesh);
 }
 
@@ -1687,7 +1741,10 @@ int runPointProbe(const Stage4Mesh &mesh, const WallField &wf, const Args &args)
     std::printf("point is outside the mesh — no face located\n");
     return 0;
   }
-  const ProbeResult pr = buildProbe(mesh, wf, args, center, face);
+  ProbeResult pr = buildProbe(mesh, wf, args, center, face);
+  const std::pair<int, int> sliv = patchSliverCount(mesh, pr.g.faces);
+  pr.r.sliverFaces = sliv.first;
+  pr.r.patchFaces = sliv.second;
   const std::optional<double> zc = sampleDepth(mesh.tin, mesh.dcel, center, face);
   printSummary(pr, zc ? *zc : 0.0);
   const std::string dir = probeDir(args);
@@ -1701,7 +1758,8 @@ int main(int argc, char **argv)
   const Args args = parseArgs(argc, argv);
   if (!args.ok)
   {
-    std::fprintf(stderr, "usage: inspect_at (--at-world <x> <y> | --census) [--chart <path>] [--run-id <id>]\n");
+    std::fprintf(stderr, "usage: inspect_at (--at-world <x> <y> | --feedback <file> | --census) [--chart <path>] "
+                         "[--run-id <id>]\n");
     return 2;
   }
   const Stage4Mesh mesh = buildMesh(args);

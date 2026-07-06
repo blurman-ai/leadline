@@ -91,3 +91,14 @@ Between steps agent does NOT jump ahead.
 - Don't patch current centroid/per-face/CT path — rebuilding per docs.
 - Don't confuse display grid (render) with point insertion (090).
 - Don't declare step successful without per-region measurement + author's visual gate.
+
+## Check sounding / triage 2026-07-06 (#117 session; rule: task-needs-check-sounding)
+
+VERDICT: current umbrella, 'Why' section now PARTIALLY SUPERSEDED by #117: the losses are
+explained and measured (kernel bandwidth ≈ feature width smears flanks; k-ring clamp forbids
+reaching truth between sparse isobaths; case-1/case-2 regime mixing; wall z-double degenerate
+amplitude). Sequence decision (author 2026-07-06): 092 FIRST, protocol appended there; 091 next
+with kill-criterion; 090 after. Densification alone flips the global sign (+2.8%) but is NOT the
+mechanism fix (self-referential stencils — see 115).
+CHECK SOUNDING: the #117 battery — upscale_lab --spots (closure medians), --tune, --real CV on 3 charts,
+wrinkle gauge, headline_gate; targets recorded in 092's protocol (60% flank closure etc.).

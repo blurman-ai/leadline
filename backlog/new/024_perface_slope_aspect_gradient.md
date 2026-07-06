@@ -87,3 +87,11 @@ gradient visible and usable as general input** for 054 (walls) and 025 (banks):
 
 Gradient invariant-test already specified above; for re-focus add only test
 of determinism of slope/aspect export to viewer and dz/dn consistency with slope sign.
+
+## Check sounding / triage 2026-07-06 (#117 session; rule: task-needs-check-sounding)
+
+VERDICT: current (already trimmed 2026-07-02); no contradictions with #117.
+CHECK SOUNDING: /view slope/aspect layer (the deliverable IS the check sounding's display) + parity check against
+`inspect_at` normals (it already prints slope/aspect from central differences at any point —
+the two readings must agree within tolerance at probe spots). Regression guard: existing viewer
+layers byte-stable.

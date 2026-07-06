@@ -249,6 +249,7 @@ SurfaceDiag surfaceDiagnostics(const Stage4Mesh &mesh, const WallField &wf, doub
     const int f2 = he[static_cast<std::size_t>(e.twin)].face;
     if (faceMinAngleDeg(mesh, e.face) >= minAngle && faceMinAngleDeg(mesh, f2) >= minAngle)
     {
+      ++d.measuredEdges;
       classifyEdge(mesh, wf, h, foldEps, d);
     }
   }

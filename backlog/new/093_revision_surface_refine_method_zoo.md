@@ -52,3 +52,12 @@ Cleanup, introduces nothing. Determinism: product byte-identical.
 
 Do not touch chosen product CT + bracket-tension. Do not delete what is deliberately held as
 comparison register without coordination. Do not do it in the middle of another feature.
+
+## Check sounding / triage 2026-07-06 (#117 session; rule: task-needs-check-sounding)
+
+VERDICT: current; inventory GREW — #117 added fresh measured negatives to classify: bake (coarse
+field frozen in, loses), clamp-to-face variant, bake2 two-generation (loses at equal budget, best
+C0 at 1200), adaptive-bandwidth v1 (band-width proxy, loses), all living in tools/upscale_lab.cpp;
+plus AnisoParams.hScale / AnisoField.hLocal knobs (defaults preserve production byte-identically).
+CHECK SOUNDING: full suite green + archcheck --duplication; the lab tool itself is KEEP (it is the check sounding for
+092/091 acceptance).

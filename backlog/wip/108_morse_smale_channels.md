@@ -193,3 +193,23 @@ a real channel's connectivity? Does channel↔ridge sign match on REAL feature (
 only caught on real data)? Do Morse channels roughly agree with slope-area(027) and skeleton(083) — if three
 independent methods sharply diverge, something is wrong. The fact that it drew connected lines is NOT proof
 they are on thalwegs; cross-check depth structure of 2-3 features by hand.
+
+## Check sounding / triage 2026-07-06 (#117 session; rule: task-needs-check-sounding)
+
+NOTE 2026-07-06 (#117): the persistent network is the designated CASE-2 mechanism (flats/thalweg
+stage) — the measured prize is 1.9-5.1 m of missing depth in channel flats (upscale_lab --spots
+FLATS table). Also measured: as a Steiner SOURCE on the sparse base mesh it yields only ~6 interior
+points (slope lines hug mesh edges) — pointing at the carve/descending-chain integration (029),
+not point-scatter, as the consumption path.
+CHECK SOUNDING: upscale_lab --spots FLATS rows (mean/max gap waiting) before/after the carve stage lands.
+
+## Author steer 2026-07-06 — consumption path formalized (see #118)
+
+The network's consumption path is #118 bed-lines: persistentNetwork arcs feed Case B
+(thalweg on flats) as the line source; the known-boundary channel case (straight
+near-parallel DRGARE/wall boundaries, leveled bed) is #118 Case A and does NOT go through
+this classifier. Depth along arcs is DEFERRED (#118 Phase Z; ANUDEM monotone descent via
+029) — arcs stay pure geometry here. The "longer thalwegs need breaching through minor
+pits" caveat (commit 2 above) is exactly #118 Phase Z + carve territory. Lit basis for
+line quality: `docs/refs/THALWEG_CHANNEL_ALGO_DIGEST.md` (LTD / geodesic / tree-cleanliness
+— reference only, verify anchors).

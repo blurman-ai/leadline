@@ -99,3 +99,12 @@ RMSE / visual acceptance).
 - No `PointInsertionPlanner` god-class/PQ/`CandidateKind`/8-weight vector (YAGNI).
 - No global fairing solve. No centroid-as-place (only degenerate fallback to `Flat`, where we don't
   insert anyway). No spline-t=0.5 (dead-end in `refineSliversInterior`).
+
+## Check sounding / triage 2026-07-06 (#117 session; rule: task-needs-check-sounding)
+
+VERDICT: current, gated behind 092/091; TWO #117 constraints are now binding: (a) NO placement on
+flats (case-2, author 2026-07-06); (b) placement has a saturation budget — past the field optimum
+extra points HURT (F4/X4: p1 quality degrades past ~600 pts on the 401 scene), so 'where' includes
+'when to stop'.
+CHECK SOUNDING: upscale_lab insert variants (regional RMSE + wrinkle gauge + counters) at equal budgets;
+worst-case rule per region, not global average.

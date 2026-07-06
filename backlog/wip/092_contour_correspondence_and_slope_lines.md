@@ -3,6 +3,7 @@
 - Stage: 4 (foundation layer for 088/090/091)
 - Module: GEOMORPH / INGEST (contour graph)
 - Complexity: hard
+- Status: wip (started 2026-07-06)
 - Depends on: contour_extract (exists), 083 (contour skeleton = locus of ambiguity), 030/088 (gradient for slope-line tracing)
 - Blocks: 090, 091 (and feeds 088)
 
@@ -96,3 +97,90 @@ confidence: ambiguous correspondences → low confidence (C5). Correspondence ru
 
 No raster (SSSC — concept only). Do not duplicate skeleton 083. Do not fabricate correspondence at saddles
 (mark ambiguity). Do not insert vertices (that is 090).
+
+## Execution protocol (added 2026-07-06 after #117, written for a Sonnet-class session)
+
+**Why this task now (context to load first):** #117 parts 2-3 measured WHY the current estimator
+cannot exceed ~50% single-point closure on slopes: its correction is a window-average quadratic,
+and its own raw targets sit at 55-60% of the gap. The designed replacement for slopes is THIS
+layer + the 091 profile sampler on top. Read `backlog/wip/117_*.md` (Findings + Parts 2-3) before
+any code. The case-1/case-2 contract is binding: this layer serves SLOPES; flat pockets belong to
+the thalweg stage — where a contour has no adjacent partner across a flat, that is AMBIGUITY
+(mark it), not a correspondence to invent.
+
+**Machine-anchored DoD (per #111: done = numbers a tool prints, before/after attached; "mostly /
+likely / noise" is NOT closure):**
+1. All invariant tests of this file's Gate section exist and are green (perpendicularity on
+   parallel contours, convergence-on-thalweg, mutual-nearest symmetry, ambiguity-marked-at-saddle,
+   determinism), plus the standing suite stays green.
+2. The /view gate shows the three methods on the synthetic tile AND one real tile; author eyeballs.
+3. After 091 integrates profiles over this layer (separate spike, its own kill-criterion):
+   `build/release/upscale_lab --spots` slope-only closure — channel-slopes median >= 60% with
+   wrongDir < 25%, bank and slope regions NOT worse than the tuned baseline (49.5/22.0/27.3 at
+   k2 h0.35); `--real` held-out CV on US5CA13M, US5NY1CM, US4AK3DA each NOT worse than production
+   (worst-case rule, not average); wrinkle gauge (freeDihedral/badFolds) not worse on all three.
+   These commands exist today — run them, paste the tables.
+
+**Traps measured in #117 — do not rediscover them:**
+- Fits/profiles must use ORIGINAL chart nodes only. Nodes carrying interpolated z (Steiner from
+  refine) make any fit self-referential (closure -> 0, measured). If provenance is needed, that is
+  #115 — do not improvise flags.
+- Depth envelope = the CHART-INTERVAL bracket (between bracketing isobath levels), never the
+  k-ring/face-corner span, and never unclamped (raw quadratic reached −38.8 m at truth 0.0).
+- Exact predicates only; NO epsilon/long-double "robustness fixes" (CLAUDE.md §3). Correspondence
+  geometry (ray-polyline intersections) may construct points: snap-round <=1 cell (v2-relax) and
+  re-check containment with exact orient2d.
+- The estimator bandwidth story (117 part 3): a global constant does not transfer across charts;
+  the per-vertex bandwidth base `AnisoField.hLocal` is already plumbed — this layer's
+  corresponding-isobath spacing is its intended v2 source.
+
+**Staging (small commits, gate each; STOP-and-ask points marked):**
+1. Contour adjacency graph + tests (who borders whom across which strip). Mechanical.
+2. Three correspondence methods + invariant tests + gate render. Mechanical given the citations.
+3. Slope-line tracing over DCEL (integral curve of 088 gradient; SSSC as lineage, TIN-native).
+   Watch determinism and wall barriers (kRing/wall rules in aniso_estimator are the precedent).
+4. Ambiguity layer (branching at channels/ridges, saddles): implement DETECTION and marking only,
+   render the locus in /view, then **STOP — branch-selection rules are the author's call** (092
+   text gives the candidate rule: plan-curvature sign + bank proximity; do not pick alone).
+5. Integration into depth = task 091 (Hormann profile sampler over these slope-lines), its own
+   spike with kill-criterion — do NOT fold into this task.
+
+**Honest capability note:** steps 1-3 are well-inside Sonnet's range with this protocol (specs,
+citations, tests and measuring tools all exist). Step 4's design half is deliberately fenced to
+the author. The known failure mode to guard against is not skill but EARLY DONE-DECLARATION
+(#111: softening is model-intrinsic; the DoD numbers above are the fence — a step without its
+printed table is not done).
+
+## Progress log
+
+### [2026-07-06] Step 1 done — contour adjacency graph (level ladder, NOT closed-ring nesting)
+
+**Foundation pivot (measured, author-steered).** First attempt built adjacency as a nesting forest
+of closed contour LOOPS (loop-inside-loop = parent/child). Measured it on real input before
+building further (per "verify on real data"):
+- synthetic 401² scene: 4 levels, thousands of segments, but only 2 closed loops, **0 nesting
+  strips**;
+- real ENC US5NY1CM crop: 3 closed loops, **0 strips**;
+- DEPARE is not a clean per-strip ladder either (synthetic = one band [10,20]; real ENC ranges
+  10.9–18.2 / 18.2–36.5 don't even align with the DEPCNT levels 3.6 / 18.2).
+Closed-ring nesting is empty on all realistic data — most isobaths are OPEN arcs that cross the
+sheet. Author's steer: **"who is neighbour is GIVEN by the source chart, by definition"** — the
+isobaths sit on a discrete level ladder (e.g. 5,10,15,20 m); neighbours are consecutive rungs. No
+geometry needed for adjacency; geometry (nearest / normal-ray / mutual) is only for point↔point
+matching (step 2). Nesting-forest code dropped (author call).
+
+**Delivered.** `src/geomorph/contour_graph.{h,cpp}`: `ContourGraph{ lines, levels }` — nodes =
+contour lines (open arcs + closed rings, ordered vertices, `closed` flag) grouped by depth; `levels`
+= sorted ladder; `neighborLevels(g, level)` = the chart-given ±1-rung neighbours. Reuses a single
+polyline stitcher (`stitchSegments`, exported from `contour_generalize` — no third stitcher, keeps
+archcheck --duplication clean).
+
+**Tests** (`tests/contour_graph_test.cpp`, all green; full suite 315 + ctest 2/2):
+ladder-sorted-and-neighbours, open-arc-node, closed-ring-node, determinism, and on-seabed
+(levels=4, lines=7, **open=5 closed=2** — asserts open contours dominate, i.e. the ladder is the
+adjacency, not nesting).
+
+**Next (step 2):** three correspondence methods (nearest / normal-ray / mutual-nearest) over the
+ladder, + invariant tests (perpendicular on parallel contours, converge-on-thalweg, mutual
+symmetry, ambiguity-marked-at-saddle, determinism) + /view gate. Nothing committed yet (no-commit
+rule).

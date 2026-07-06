@@ -3,7 +3,9 @@
 - Stage: 4 / validate (probe)
 - Module: VALIDATE / PROBE
 - Complexity: medium
-- Status: wip
+- Status: ready to close — pending author's /view visual gate (2026-07-02: the 4 remaining checklist
+  items below are done and verified; the author's own eyeball on the gate PNGs stays open, not declared
+  passed here)
 - Opened: 2026-06-25
 - Start date: 2026-06-25
 - Spun off from: 100 (inspection harness)
@@ -165,7 +167,10 @@ Main principle keep rigid:
 - final classification “channel/bank/pit/wall/junk/label lies” remains with agent/author.
 
 What to finish before closing #103:
-- `--chart <path>`: real ENC (`readChart` → `buildMeshFromChart`) instead of only analytical seabed;
+- `--chart <path>`: real ENC (`readChart` → `buildMeshFromChart`) instead of only analytical seabed —
+  **ALREADY DONE** (verified 2026-07-02): `tools/inspect_at.cpp:519-522` parses `--chart`, `buildMesh(args)`
+  (`tools/inspect_at.cpp:1669-1676`) calls `buildMeshFromChart(readChart(args.chart))` when set. Not
+  re-tested here beyond a `grep`/read confirmation — leaving this line as history, not deleting it.
 - `--feedback feedback.json`: point from viewer click, so scenario is “saw suspicious → took raw probe”;
 - real-data gate: at least one run on real tile with PNG and CSV, not just synthetic;
 - sync comment in `tools/inspect_at.cpp` with actual region rule: **if contours exist
@@ -177,5 +182,129 @@ Risk not to fix blindly: absolute thresholds “already bank/channel/junk” tur
 classifier. If quality threshold needed, it should be either geometric sanity signal
 (e.g., needle/sliver/min-angle), or printed as hint next to raw numbers, not as verdict.
 
+## Closed 2026-07-02: the four remaining checklist items
+
+1. **`--feedback <feedback.json>`.** `tools/viewer/serve.py` already persisted clicks (JSON-Lines, one
+   `{"x","y","depth","note"}` object per line, world/grid coords — verified against `viewer.js:225-234`'s
+   `pos()`/`pickPoint()` inverse math, same frame `--at-world` and `grid.csv` already use) — no server
+   change needed. Added to `tools/inspect_at.cpp`: `lastFeedbackPoint` (:498, scans the last non-empty line
+   for the `"x"`/`"y"` keys — not a general JSON parser, the producer's key order is fixed) wired into
+   `parseArgs`'s new `--feedback` branch (:544-558), which just sets `a.wx/a.wy/a.ok` and falls through to
+   the existing `--at-world` path. Combinable with `--chart`/`--run-id`. Missing/unreadable file: one-line
+   stderr message + usage (exit 2), no crash. Verified: `--feedback` on a hand-built
+   `{"x":4870.46,"y":6587.51,...}` against `enc_us5ny1cm_sub.chart` produced byte-identical `grid/edges/
+   sections.csv` and `meta.txt` (path-string aside) to the equivalent `--at-world 4870.46 6587.51` call
+   (`diff`, both directions clean); a 2-line feedback file confirmed "last entry wins".
+2. **Real-data gate.** `gates/103_probe_real_ak3da.png` (`US4AK3DA`, wall-adjacent (30731,6435) — lands
+   on-mesh, `touchesWall=y`, no relocation needed) and `gates/103_probe_real_ny.png`
+   (`tests/fixtures/real/enc_us5ny1cm_sub.chart`, Ridge feature (4870.5,6587.5)). Regeneration commands and
+   what each image shows: `gates/103_probe_real_GALLERY.md`.
+3. **Region-rule comment.** Checked `tools/inspect_at.cpp:8-10` (header) and `src/validate/section_probe.h:
+   49` — **already correct** as of commit `e1665b1` (`feat(103): probe surfaces corridor closure numbers
+   behind the CLAIMED label`), which replaced the old "contour near (dist<=s)" wording with "any source
+   contour present -> side=4*s; contour-free chart -> side=4*d" — matching `section_probe.cpp:80-94`'s
+   actual `probeRegion` logic exactly (`r.contourMode = haveContour; r.charLen = contourMode ? sGrid :
+   dGrid`). No discrepancy found; no code or comment change made here.
+4. **Sliver visibility.** `tools/inspect_at.cpp`: `patchSliverCount` (:1285, reuses `triMinAngleDeg` and
+   `kSliverMinAngle` — no second angle formula) counts faces of the probe patch (`Grids::faces`, the same
+   face set `collectEdges` already uses) below the sliver threshold; wired in `runPointProbe` (:1745-1748)
+   into new `Report::sliverFaces/patchFaces` fields; `sliverDominated()` (:683, majority i.e. >50%, the
+   same style of threshold `probeTrust` already uses for a different quality axis) drives the console line
+   `printSummary` (:768) `slivers: N/M faces (X%) in probe region [dominated]` and three new `meta.txt` keys
+   (`sliver_faces`, `sliver_faces_total`, `sliver_dominated`, :792) which `tools/render_probe.py`'s
+   `panel_text` now also shows. Explicitly a mesh-quality signal ("don't trust dihedral/curvature reads
+   here"), not folded into CLAIMED or any shape decision. Hand-verified: a probe at
+   `--at-world 1332 28682 --chart data/enc/US4AK3DA.chart` reported `13/15 faces (86.7%) [dominated]`;
+   independently recomputed in Python from `--mapdump`'s `faces.csv` geometry for the exact same 15 face
+   indices (captured via a temporary debug print, removed afterward) using the same Law-of-Cosines
+   min-angle formula — exact match, 13/15.
+
+All four verified together: `cmake --build build/debug && ctest --output-on-failure` — 314/314 tests green
+(the parallel session's `feature_coherence`/`flood_classify` work was untouched). `clang-format-18 -i
+tools/inspect_at.cpp` applied (repo's `scripts/lint.sh` scopes to `src/`+`tests/` only, so `tools/*.cpp`
+isn't in its file set — formatted manually to CI's clang-format-18 instead). No new tests added: these are
+plumbing/wiring items on an existing tool, not a new invariant or pipeline stage.
+
 Materials / literature moved to common reference:
 `docs/refs/README.md` → “Agent geometry validation / CAD-loop references (#100/#103)”.
+
+## Geomorph step observability contract (added 2026-07-02, prep for #113/#115)
+
+When geomorph point insertion becomes real (post-#113, needs #115 provenance), every insert/deform step
+MUST emit an agent-readable before/after set — this is the agent-side analogue of "if it can't be seen,
+it isn't done" (the author has /view; the agent has numbers, CSV and top-down PNG):
+- (a) counters: points inserted/rejected, bracket violations (invariant: **0**), printed by the step itself;
+- (b) `diffSnapshots` before→after: `movedSourceVertices = 0`, `createdVertices = N`, `maxZDelta`,
+  locality box (the tool exists in `src/validate/geometry_snapshot` but today is only self-diff-smoked in
+  `label_components_dump` — wire it into the real step);
+- (c) `faces.csv` label map + `inspect_at` sections through the insertion region, before and after
+  (`--run-id` pairs are diffable under `build/audit/`);
+- (d) top-down phase PNG via `render_probe.py`.
+Blocked today by: inserted points go into a throwaway `CdtInput` that feeds no surface (main.cpp
+`upscalePhasesToProbe`, the 063/085 gap) and no vertex provenance (#115). This section is the missing
+stage-6/8 shape of this task: the probe exists; the insertion loop must be REQUIRED to speak through it.
+
+### Implemented 2026-07-02: `leadline upscale-audit <outdir> [--chart <file>]`
+
+New CLI subcommand (`src/main.cpp` `cmdUpscaleAudit`, registered in `kCommands`) runs the SAME refine()
+flow as `upscalePhasesToProbe` — shared `upscaleRefineParams()` (`src/validate/upscale_audit.h:19`, also
+now used BY `upscalePhasesToProbe` at `src/main.cpp` so viewer and audit are provably one flow; verified
+byte-identical `probe_scene.js` before/after this change, see below), instrumented via
+`runUpscaleAudit`/`printUpscaleAuditReport`/`writeUpscaleAuditArtifacts` (`src/validate/upscale_audit.{h,cpp}`):
+
+- **(a) counters** — `src/validate/upscale_audit.cpp` `printUpscaleAuditReport` prints `RefineStats`
+  straight from the real `refine(tin, in, params)` call (`refine.h:45-53`; no separate counting logic —
+  `bracketViolations` is `refine.cpp`'s own `inBracket` check at the moment of insertion, structurally 0
+  by convex-barycentric-of-a-strictly-inside-point, not a post-hoc clamp).
+- **(b) snapshot diff** — `runUpscaleAudit` (`upscale_audit.cpp:167-190`) captures `mesh.tin` before,
+  `refine()`'s rebuilt TIN after, diffs via `geometry_snapshot::diffSnapshots` with `expected` = the
+  bbox of the ORIGINAL vertices (Steiner centroids are structurally inside the hull of the originals, so
+  `outsideLocality` is a real, non-trivial invariant, not a rubber stamp). `printUpscaleAuditReport`
+  reuses `writeMeshDiff` verbatim (no duplicate printer).
+- **(c) before/after artifacts** — `writeUpscaleAuditArtifacts` (`upscale_audit.cpp:214-239`) writes
+  `<outdir>/{before,after}/faces.csv` (shared writer, see below) and `<outdir>/{before,after}/sections.csv`
+  (naive/P1 `contourLevel` at the chart's own levels, clipped to the bbox of Steiner points, ±10%
+  margin) + `<outdir>/steiner.csv` + `<outdir>/summary.txt`. "after" is a REAL re-triangulation of the
+  refined `CdtInput` via `buildMeshFromCdtInput` (new function, `src/stage4.h`/`.cpp`, factored out of
+  `buildMeshFromChart` — no hand-rolled TIN). Before/after sections DO differ (row count, not depth —
+  see finding below); the CLI always prints an honest one-line caveat either way (`main.cpp`
+  `printSectionsCaveat`).
+- **(d) top-down PNG** — `tools/render_probe.py --upscale-audit <dir> [out.png]` (new `render_upscale_audit`
+  + `draw_faces`/`draw_steiner`/`faces_bbox`/`audit_summary_text` helpers): before/after wireframe panels
+  (same bbox, directly comparable) + Steiner points in red on "after" + the printed counters as a text
+  panel. Gates: `gates/103_upscale_audit_synthetic.png`, `gates/103_upscale_audit_ak3da.png` (both
+  gitignored per convention), described in `gates/103_upscale_GALLERY.md`.
+- **shared writer (#110 dedup)** — `writeFacesCsv` moved out of `tools/inspect_at.cpp` (was
+  file-local, called from its `--mapdump`) into `src/validate/faces_csv.{h,cpp}`, decoupled from any one
+  classifier (`vector<string>` labels + `vector<bool>` supported, caller builds them). `inspect_at.cpp`'s
+  `writeMapDump` now calls the shared writer; its own local `classifyAll`/`Support`/`featureSupported`
+  duplicate of `geomorph/feature_support.h` (flagged in a pre-existing code comment as "separate cleanup")
+  was left untouched — out of scope here, still a real dedup TODO.
+
+**Finding surfaced by making the step speak (real bug, not a test artifact):** first synthetic run showed
+`maxZDelta: 5` where 0 was expected. Root cause: `cdtInputFromChart(chart)` alone leaves wall nodes at
+their stub-0 depth; the real depth comes from a separate `resolveWallNodeDepth` pass applied when
+`mesh.tin` itself was built (see `buildMeshFromCdtInput`). `upscalePhasesToProbe`'s `CdtInput in =
+cdtInputFromChart(mesh.chart)` has the exact same gap — invisible until now because its result was
+thrown away (throwaway `CdtInput`, this section's own opening line). Fixed LOCALLY inside
+`runUpscaleAudit` (`upscale_audit.cpp:173-178`, `baseInput.depth = mesh.tin.depth`) — deliberately NOT
+touched in `upscalePhasesToProbe` itself, to keep `viewer-export`'s `probe_scene.js` byte-stable (verified:
+diffed a build with vs. without the fix, identical). Left as a flagged follow-up, not fixed at the source,
+since fixing it there changes production viewer output and needs its own review.
+
+**Run numbers (2026-07-02, Debug build):**
+| run | inserted | rejected | bracketViolations | movedSourceVertices | createdVertices | maxZDelta | before faces | after faces |
+|---|---|---|---|---|---|---|---|---|
+| synthetic (no `--chart`) | 600 | 0 | 0 | 0 | 600 | 0 | 3504 | 4669 |
+| `--chart tests/fixtures/real/enc_us5ny1cm_sub.chart` | 600 | 0 | 0 | 0 | 600 | 0 | 239 | 1383 |
+| `--chart data/enc/US4AK3DA.chart` | 600 | 0 | 0 | 0 | 600 | 0 | 7900 | 9054 |
+
+All three hit `maxIterations=600` (the cap), i.e. more large-face candidates remained than the budget —
+expected, matches the same cap `upscalePhasesToProbe` already uses in production.
+
+**Test:** `tests/upscale_audit_test.cpp` (`upscale_audit_counters_and_diff_match`,
+`upscale_audit_deterministic`) — in-process, asserts `bracketViolations==0`, `movedSourceVertices` empty,
+`createdVertices.size() == inserted > 0`, `!outsideLocality`, and byte-for-byte determinism of counters
+and Steiner points across two runs on the same mesh. Full suite green (307 tests incl. the 2 new ones).
+`viewer-export` `probe_scene.js` confirmed byte-identical to a pre-change build (only touched
+`upscalePhasesToProbe`'s params expression, not its values).

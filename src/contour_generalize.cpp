@@ -100,33 +100,6 @@ StitchGraph buildStitchGraph(const std::vector<Segment> &segs)
   return g;
 }
 
-// Stitch unordered segments into polylines. Endpoints of adjacent marching-squares crossings
-// coincide exactly (one quantization of same point), so joining by exact equality is correct.
-// Closed ring arrives as chain with front() == back(); open arc has degree-1 endpoints.
-std::vector<std::vector<Point>> stitch(const std::vector<Segment> &segs)
-{
-  StitchGraph g = buildStitchGraph(segs);
-  std::vector<std::vector<Point>> chains;
-  for (std::size_t v = 0; v < g.pts.size(); ++v) // open arcs start from endpoints (odd degree)
-  {
-    if (g.adj[v].size() % 2 == 1)
-    {
-      while (g.hasFree(static_cast<int>(v)))
-      {
-        chains.push_back(g.walk(static_cast<int>(v)));
-      }
-    }
-  }
-  for (std::size_t v = 0; v < g.pts.size(); ++v) // remainder — closed rings
-  {
-    while (g.hasFree(static_cast<int>(v)))
-    {
-      chains.push_back(g.walk(static_cast<int>(v)));
-    }
-  }
-  return chains;
-}
-
 // Is perpendicular from p to line a-b greater than eps? Exactly: cross^2 > eps^2*len^2 (a==b → |ap| > eps).
 bool farther(const Point &a, const Point &b, const Point &p, std::int64_t eps)
 {
@@ -338,6 +311,33 @@ void appendSimplified(const std::vector<Point> &chain, const GenParams &p, std::
 
 } // namespace
 
+// Endpoints of adjacent marching-squares crossings coincide exactly (one quantization of the same
+// point), so joining by exact equality is correct; open arcs start from odd-degree endpoints, the
+// remainder are closed rings.
+std::vector<std::vector<Point>> stitchSegments(const std::vector<Segment> &segs)
+{
+  StitchGraph g = buildStitchGraph(segs);
+  std::vector<std::vector<Point>> chains;
+  for (std::size_t v = 0; v < g.pts.size(); ++v) // open arcs start from endpoints (odd degree)
+  {
+    if (g.adj[v].size() % 2 == 1)
+    {
+      while (g.hasFree(static_cast<int>(v)))
+      {
+        chains.push_back(g.walk(static_cast<int>(v)));
+      }
+    }
+  }
+  for (std::size_t v = 0; v < g.pts.size(); ++v) // remainder — closed rings
+  {
+    while (g.hasFree(static_cast<int>(v)))
+    {
+      chains.push_back(g.walk(static_cast<int>(v)));
+    }
+  }
+  return chains;
+}
+
 Contour generalizeContour(const Contour &contour, std::int64_t epsilonGrid, const std::vector<Segment> &breakLines,
                           std::int64_t protectMargin, bool smoothCorners)
 {
@@ -348,7 +348,7 @@ Contour generalizeContour(const Contour &contour, std::int64_t epsilonGrid, cons
   Contour out;
   out.level = contour.level;
   const GenParams params{epsilonGrid, breakLines, protectMargin, smoothCorners};
-  for (const std::vector<Point> &chain : stitch(contour.segments))
+  for (const std::vector<Point> &chain : stitchSegments(contour.segments))
   {
     appendSimplified(chain, params, out.segments);
   }

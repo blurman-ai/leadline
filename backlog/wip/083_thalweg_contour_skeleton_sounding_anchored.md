@@ -87,3 +87,19 @@ Raster methods (Thommeret 2010; Orlandini D8-LTD; Passalacqua GeoNet) — for DT
   overrides (bracket for measured deep lifted INTENTIONALLY — recorded in DECISIONS). Filling forbidden;
   carving via 029. Sign (thalweg/ridge) from 042. Advisory: axis-in-pocket without sounding is a guess,
   low confidence (031).
+
+## Check sounding / triage 2026-07-06 (#117 session; rule: task-needs-check-sounding)
+
+NOTE 2026-07-06: 092 (now first in queue, protocol appended there) consumes this skeleton as the
+locus of correspondence ambiguity — keep interfaces stable.
+CHECK SOUNDING: 092's invariant tests exercise the skeleton indirectly; own check sounding = skeleton layer in /view.
+
+## Author steer 2026-07-06 — geometry first, depth deferred (see #118)
+
+Steps (B)-(D) are re-phased, NOT changed in substance: the line is laid as PURE GEOMETRY
+first; the depth math of (B) constant-slope MAT and (C) sounding-anchor moves to the later
+depth pass (#118 Phase Z), applied to the finished line — never computed at trace/insertion
+time. (D) insertion/carving unchanged (029 machinery). Anti-jaggedness is handled at trace
+time per the lit digest (`docs/refs/THALWEG_CHANNEL_ALGO_DIGEST.md`) — no post-hoc smoothing
+without a citation. Execution spec incl. the per-point check sounding table lives in #118 —
+this task keeps ownership of the skeleton (A, committed) and its /view layer.

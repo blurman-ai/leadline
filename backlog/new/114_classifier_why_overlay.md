@@ -87,3 +87,9 @@ Does the viewer's printed elongation for a Channel/Ridge component actually matc
 `coherentFeatureLabels` used to decide its fate, or only match the dump tool's (possibly still
 bbox-based) number? Pick 2-3 real components by hand and verify the number in `/view` against
 both console tools, not just against one of them agreeing with the other.
+
+## Check sounding / triage 2026-07-06 (#117 session; rule: task-needs-check-sounding)
+
+VERDICT: current, no #117 interaction.
+CHECK SOUNDING: /view overlay itself + parity with inspect_at's CLAIMED line at the same click (same
+component id / face count / support values — byte-equal numbers from one source of truth).

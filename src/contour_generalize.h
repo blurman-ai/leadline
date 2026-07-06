@@ -26,4 +26,9 @@ namespace leadline
 Contour generalizeContour(const Contour &contour, std::int64_t epsilonGrid, const std::vector<Segment> &breakLines = {},
                           std::int64_t protectMargin = 0, bool smoothCorners = false);
 
+// Stitch unordered marching-squares segments into ordered polylines (open arcs + closed rings; a
+// closed ring comes back with front() == back()). Exact integer endpoint matching, deterministic in
+// segment order. Shared by generalization and the contour graph (task 092) — one stitcher, no twin.
+[[nodiscard]] std::vector<std::vector<Point>> stitchSegments(const std::vector<Segment> &segs);
+
 } // namespace leadline

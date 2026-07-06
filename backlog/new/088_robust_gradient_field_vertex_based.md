@@ -82,3 +82,12 @@ real/generalized input, see jumps and direction error with your own eyes
 - Don't duplicate structure-tensor sum — reuse `anisotropy.cpp`.
 - Don't flip height convention. Don't introduce THIRD gradient next to `faceSlope`/structure-tensor:
   it's ONE house — `faceSlope` remains low-level brick, field built over it.
+
+## Check sounding / triage 2026-07-06 (#117 session; rule: task-needs-check-sounding)
+
+VERDICT: current, but ONE PREMISE NEEDS RE-CHECK against #117: at channel flanks the failure was
+kernel BANDWIDTH (window-average curvature), with per-vertex coherence ~1.0 — i.e. the direction
+field was NOT the bottleneck there. The 'root cause' framing should be re-validated per-place with
+the trace before investing.
+CHECK SOUNDING: anisoEstimateTrace at typed spots (coherence/ring columns) + `upscale_lab --spots` closure
+tables before/after any gradient-source change; wrinkle gauge not worse.

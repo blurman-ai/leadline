@@ -263,3 +263,9 @@ documented module (findings above), keep production on the old classifier, and l
 on the merge tree; (b) a narrower real win — use flooding for **Bank/Pit only** (areal, demonstrably fixes the
 fragmentation that started #113) while keeping the old Channel/Ridge until #108; (c) other. `corridor`/
 `bankMembership`/`coherentFeatureLabels` stay as-is until this is decided (nothing retired).
+
+## Check sounding / triage 2026-07-06 (#117 session; rule: task-needs-check-sounding)
+
+NOTE 2026-07-06: no #117 interaction beyond feeding 108 (see 108's triage note).
+CHECK SOUNDING: existing classifier fixtures + /view label layers; for any surface-affecting change add the
+wrinkle gauge (surfaceDiagnostics, measuredEdges-aware) not-worse check.

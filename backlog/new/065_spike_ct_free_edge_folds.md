@@ -42,3 +42,11 @@ Don't raise foldEps so "folds disappear" — that's masking. First localize mech
 ## Data
 
 `data/audit_report.txt` (fields badFolds/worstFold/dihWorst), `tools/audit_grid.cpp`.
+
+## Check sounding / triage 2026-07-06 (#117 session; rule: task-needs-check-sounding)
+
+VERDICT: current but PRIORITY DOWN — CT is not the production method (AnisoParams default is
+MlsC0); folds concern the optional CT path. #117 adds a scope caveat: fold counters only measure
+edges with both faces non-sliver (SurfaceDiag.measuredEdges, new) — on sliver-heavy tiles report
+the fold RATE per measured edge, not raw counts, before concluding anything.
+CHECK SOUNDING: surfaceDiagnostics (now with measuredEdges) on the 14 problem tiles, rate-based.

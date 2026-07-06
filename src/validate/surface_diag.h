@@ -16,8 +16,12 @@ namespace leadline
 struct SurfaceDiag
 {
   int faces = 0;
-  int slivers = 0;                   // triangles with minimum angle < threshold
-  int interiorEdges = 0;             // interior edges (with twin)
+  int slivers = 0;       // triangles with minimum angle < threshold
+  int interiorEdges = 0; // interior edges (with twin)
+  // Interior edges whose C0 fold was actually MEASURED (both faces non-sliver). On sliver-dominated
+  // sparse meshes this collapses and fold counters go silently blind (117 finding: the 5 m quay
+  // fault invisible on the base mesh) — report scope, not just counts.
+  int measuredEdges = 0;
   int geomorphBadFolds = 0;          // geomorph jump > eps on free edge — ARTIFACT
   int geomorphOkFolds = 0;           // geomorph jump on constrained/wall edge — legitimate
   int wallFaultFolds = 0;            // of those, exactly on WALL edge (quay): side-dependent z-discontinuity (054)

@@ -94,3 +94,13 @@ catches OSCILLATION / sign-changing curvature (wrinkles) is needed, not curvatur
 Report: `data/audit_report.txt` (gitignored). Harness: `tools/audit_grid.cpp`, `tools/audit_run.sh`.
 Tiles: `data/real_tiles/` (EMODnet WCS, public; `tools/fetch_tiles.py`).
 Method comparison (today): `tools/` scratch hillshade probe for 4 surfaces (dev-aid, not in repo).
+
+## Check sounding / triage 2026-07-06 (#117 session; rule: task-needs-check-sounding)
+
+VERDICT: SUBSTANTIALLY ANSWERED by #117 — candidate to close after author reads it. Mechanisms
+measured: (1) kernel bandwidth ≈ feature width on sparse charts (flank smearing; 0.35x flips
+channel flanks −9%→49.5% closure, real-chart CV US5CA13M −15.25%→+4.45% n=608); (2) k-ring clamp
+forbids reaching truth between sparse isobaths (37% of channel nodes structurally unreachable);
+(3) case-1/case-2 regime mixing (flats belong to the thalweg stage); (4) wall z-double resolved
+but amplitude-degenerate (0.62 m of a 5 m fault). Residue if any → 092/091/115, each with its own check sounding.
+CHECK SOUNDING for the residue: upscale_lab --spots / --tune / --real (all built in #117).

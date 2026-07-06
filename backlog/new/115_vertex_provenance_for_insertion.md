@@ -86,3 +86,14 @@ Does "zero extrema-soundings on inserted nodes" actually exercise a case where a
 one local extremum among Steiner points), or is the count zero merely because insertion is
 sparse/boundary-only in the test fixture? Confirm by running the same extrema check with the
 provenance gate disabled and checking the pre-gate count is nonzero.
+
+## Check sounding / triage 2026-07-06 (#117 session; rule: task-needs-check-sounding)
+
+VERDICT: current and PROMOTED — #117 part 3 delivered the measured justification: on a refined
+mesh every estimator stencil that includes P1-z Steiner nodes reproduces the P1 plane (closure
+collapses to ~0 across all configurations — the field is self-referential). Provenance is the
+prerequisite for 092/091 fits (original chart nodes only) and for ANY insertion coexisting with
+the estimator.
+CHECK SOUNDING: `upscale_lab --tune` on the refined mesh: closure must RECOVER to base-mesh levels when
+fits are restricted to original-provenance nodes (today: base ~49.5% vs refined ~0-9% — that gap
+IS the measurement).

@@ -104,3 +104,9 @@ build still produce a working `/view` (probe path untouched, `writeSectionGolden
 compiling and still called from `src/main.cpp`) and does `viewer-export` still build clean?
 Confirm `writeSectionGolden` was not accidentally touched — it is a different function in the
 same file and is genuinely live.
+
+## Check sounding / triage 2026-07-06 (#117 session; rule: task-needs-check-sounding)
+
+VERDICT: current, no #117 interaction.
+CHECK SOUNDING: /view raw-isobath layer + render_probe panel showing the same angle/junction/levelfit numbers
+the C++ diagnostics print (single source, plotting only draws).

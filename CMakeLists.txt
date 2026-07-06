@@ -79,6 +79,8 @@ add_library(leadline_core
   src/validate/label_components.cpp
   src/validate/geometry_check.cpp
   src/validate/geometry_snapshot.cpp
+  src/validate/faces_csv.cpp
+  src/validate/upscale_audit.cpp
   src/validate/geometry_inspection_case.cpp
   src/validate/geometry_inspection_export.cpp
   src/validate/geometry_profile.cpp
@@ -92,6 +94,7 @@ add_library(leadline_core
   src/geomorph/wall_zdouble.cpp
   src/geomorph/bank_pit.cpp
   src/geomorph/contour_loop.cpp
+  src/geomorph/contour_graph.cpp
   src/geomorph/thalweg.cpp
   src/geomorph/carve.cpp
   src/geomorph/flat_correct.cpp
@@ -219,6 +222,10 @@ target_link_libraries(membership_gate PRIVATE leadline_core)
 add_executable(refine_gate tools/refine_gate.cpp)
 target_link_libraries(refine_gate PRIVATE leadline_core)
 
+# --- lab: upscale_lab (117, bake geomorph z into Steiner points) ---
+add_executable(upscale_lab tools/upscale_lab.cpp)
+target_link_libraries(upscale_lab PRIVATE leadline_core)
+
 # --- gate: coons_gate (stage4 finale) ---
 add_executable(coons_gate tools/coons_gate.cpp)
 target_link_libraries(coons_gate PRIVATE leadline_core)
@@ -294,6 +301,7 @@ add_executable(leadline_tests
   tests/feature_coherence_test.cpp
   tests/merge_tree_test.cpp
   tests/contour_loop_test.cpp
+  tests/contour_graph_test.cpp
   tests/thalweg_test.cpp
   tests/carve_test.cpp
   tests/flat_correct_test.cpp
@@ -318,6 +326,7 @@ add_executable(leadline_tests
   tests/gallery_export_test.cpp
   tests/probe_test.cpp
   tests/upscale_test.cpp
+  tests/upscale_audit_test.cpp
 )
 target_include_directories(leadline_tests PRIVATE tests)
 target_compile_definitions(leadline_tests PRIVATE

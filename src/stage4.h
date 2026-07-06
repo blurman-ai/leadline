@@ -1,5 +1,6 @@
 #pragma once
 
+#include "cdt_input.h"
 #include "chart.h"
 #include "dcel.h"
 #include "geomorph/wall_zdouble.h"
@@ -33,6 +34,12 @@ struct Stage4Mesh
 // -> tin -> dcel -> aniso, quantizer from chart.scale/origin, chart's own walls. Single
 // chart->mesh for CLI stage4, headline_real, and probe #103 for consistent measurement surface.
 [[nodiscard]] Stage4Mesh buildMeshFromChart(const SparseChart &chart);
+
+// Shared tail of buildMeshFromChart: wall-depth -> tin -> dcel -> aniso, for a CdtInput that is
+// already assembled (e.g. cdtInputFromChart's output PLUS Steiner nodes appended by refine()).
+// quant/chart are passed through unchanged (same chart, denser mesh) -- so a "before" and "after"
+// mesh built this way are directly comparable (103 upscale-audit observability contract).
+[[nodiscard]] Stage4Mesh buildMeshFromCdtInput(CdtInput in, const Quantizer &quant, const SparseChart &chart);
 
 // Stage-4 geomorph depth at face in point q: for faces incident to wall, maintains depth to wall
 // (vertical fault, 054 — sharp discontinuity is physical, seam = wall itself), else anisotropic estimate.

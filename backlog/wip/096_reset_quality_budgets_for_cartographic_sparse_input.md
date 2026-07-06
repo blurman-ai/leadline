@@ -80,3 +80,12 @@ budget gates re-armed with numbers above with margin ONLY AFTER visual acceptanc
 - Done: categorization (above) + baseline numbers (above). `leadline_tests` green.
 - Open (after gate 095): re-arm budget gates; stable fixture scenes sliver/carve.
 
+
+## Check sounding / triage 2026-07-06 (#117 session; rule: task-needs-check-sounding)
+
+NOTE 2026-07-06 (#117): baseline table above still valid (base mesh unchanged, headline_gate
+reproduces it exactly). New context for re-arming: the losses are now EXPLAINED (see 063 triage
+note / #117) and the candidate levers measured (bandwidth 0.35, chart bracket on slopes, 092
+profiles). Do NOT re-arm budgets before 092/091 land — the numbers will move.
+CHECK SOUNDING: headline_gate 401 table + upscale_lab --real CV on US5CA13M/US5NY1CM/US4AK3DA (worst-case
+per region, per chart).

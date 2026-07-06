@@ -1744,3 +1744,109 @@ already tens (US3AK1DM: 40 basins @7 m, 17 @14 m). `persistentNetwork()` does ex
 (analytic 2 vs 0), and the surviving analytic channel sits 0.64 m off the true thalweg axis. The lesson: "add
 persistence" was underspecified — a per-arc persistence filter is not persistence cancellation; the cancellation
 is per-*branch*, and that distinction is the whole difference between 565 arcs and 29.
+
+## 2026-07-06 — #117 free-mode lab: density is the lever, wrinkles are the gauge, baking mostly isn't
+
+Autonomous session (author away, "seed Steiner points by our geomorph principles, check with your own
+eyes against the DEM"). Built `tools/upscale_lab` on a new shared eye `regionalSurfaceError`
+(validate/error_metrics — the headline walk deduplicated, wall-aware Stage-4 read; [base] reproduces
+tools/headline_gate byte-for-byte) + the wrinkle eye (surfaceDiagnostics) with a new `measuredEdges`
+scope counter. Full log with tables: backlog/wip/117.
+
+**The headline discovery inverts #063/#096.** Pure P1 densification (+600 production Steiner points,
+surface itself ~unmoved) flips the geomorph field from losing everywhere (global −8.6%) to winning
+everywhere (+2.8%; bank +12.3%). The aniso estimator wasn't wrong — it was STARVED of lattice: the
+"geomorph worse than naive" plateau was substantially mesh-resolution, not method. The displayed/measured
+surface must be the field over the DENSIFIED mesh — i.e. the 063/085 gap (upscale points feed a throwaway
+CdtInput) is worth ~11 rmse points and should be closed in the pipeline (#098), with author review since
+it changes viewer output.
+
+**The author's "no wrinkles on the seabed" is a working objective function.** Free-edge dihedral mean of
+the field tracks geo RMSE across the entire budget sweep (9.82°@base→4.01°@600 as RMSE falls; back up
+4.76°@1200→5.77°@2400 as RMSE rises) and on the real chart (7.22°→3.75°, bad-fold rate 1.03%→0.57%). A
+wrinkle gauge is a truth-free proxy usable on real ENC where no DEM exists.
+
+**Densification has an optimum, and past it nothing helps.** ~600 points on the 401² scene; beyond that
+extra points (generic OR geomorph-placed) degrade the field. Dead-ends recorded honestly: baking the
+coarse field's z freezes its errors in (global 1.42 vs 1.35); self-rebase from a field at its own nodes
+is an identity (consistency property — the trap cost one garbage run, caught by rebased=0/maxShift=0);
+the #108 network yields only 6 strictly-interior points on the sparse TIN (slope lines hug mesh edges) —
+~16× more effective per point than greedy centroids, but unscalable, and on the densified mesh its 50
+points land past the optimum. One genuine positive for baking: two-generation bake2 (densify N/2 → sample
+the improved field at N/2 NEW interior points) gives the best CONFORMING-TIN read at budget 1200 (1.3350
+vs p1-naive 1.3450) — the C0 product candidate if we ever must ship the surface as a plain TIN.
+
+**Real chart (US4AK3DA, held-out CV n=26):** densification improves the NAIVE surface ~11% (44.9→40.1)
+and erases the field's base advantage (+6.8%→+0.3%) — on real data the coarse field's win was largely
+"smoothing coarse-TIN artifacts", which densification fixes directly. Thin n; multi-fold before claims.
+
+**Eye defects found by using the eyes:** fold counters were 92% blind on the base mesh (sliver scope —
+now visible via measuredEdges); the wall's 5 m fault is modeled as a near-flat z-double (|posZ−negZ| mean
+0.62 m of 5 m; side-aware wall densification is its own follow-up); at 2400 points the truth walk loses
+1756 nodes (locateFace vs severed wall adjacency — follow-up); runUpscaleAudit silently corrupts depths
+on a non-chart-pure mesh (precondition now documented, alignedChartInput extracted).
+
+## 2026-07-06 — #117 part 2: the point wouldn't land on the seabed because the clamp forbade it
+
+Author steer (decisive): stop scoring whole surfaces — explain why ONE inserted geomorph point does
+not land on the source relief; it should close ≥50% of the plain-interpolation-to-truth gap, not 2%.
+Built `anisoEstimateTrace` (same code path as the production estimate, per-corner introspection) and
+`upscale_lab --spots` (typed spots + full-grid closure stats + counterfactual clamp replays).
+
+**Found it in the first trace.** At the channel spots every corner's quadratic fit already wants
+~50-57% of the gap (15.8 at truth 16.4 over plain 15.0; 21.9 at truth 23.3 over plain 20.0) — and the
+k-ring clamp ("no deeper than the deepest node within 2 hops") cuts it to the local contour level:
+correction exactly 0. Where geomorphology is most needed — between sparse isobaths and inside the
+deepest closed contour — the truth is deeper than every nearby node BY DEFINITION, so the formula was
+forbidden from ever reaching it (channel: 37% of nodes structurally unreachable, median closure 0.0%).
+The clamp is not gratuitous — unclamped fits blow up to −38.8 m near shore (max|err| 177 m on slope) —
+so the fix is re-basing it, not removing it: clamp to the CHART-INTERVAL bracket (between isobath
+levels; inside the deepest closed contour, bounded by the next standard level — the chart itself
+guarantees it, else that isobath would have been drawn). Counterfactual replay of the same fits:
+channel RMSE 1.3694→1.1773 (beats plain 1.3000 by +9.4%) on the BARE base mesh; slope 1.4830→1.3665;
+max errors REDUCED. The author's "at least half" was sitting inside the formula all along, clamped.
+
+Separate second defect, untouched by any clamp: banks get wrong-direction corrections in 70% of
+nodes (658-node stencils average the bank into the surrounding slope) — needs stencil selectivity,
+parked with numbers. The author's "next insertion step" (600 production points, z = fixed estimate,
+wall points side-aware): best surface of both sessions (global 1.2987, channel 1.1846, wall 3.4557,
+bracket-safe by construction, wall fault preserved, no new wrinkles) — but the bank regression
+(0.6406 vs 0.5220) rides along until the stencil fix lands; flagged as the worst-case blocker.
+
+## 2026-07-06 — #117 part 3: "get to 60%": the window knob yields 50%, the model owns the rest
+
+Author's target: single-point closure 60% now, understand the path to 80%. Added the estimator's
+first locality knobs (AnisoParams.hScale, optional per-vertex AnisoField.hLocal) + upscale_lab
+--tune (closure-scored sweep, case-1 contract: slopes only, chart bracket, flats/wall excluded).
+Results: bandwidth 0.35x mean edge takes channel flanks from −9% to 49.5% median closure (wrong
+direction 56→22%) — then PLATEAUS at 49-50 for h in [0.30,0.40]; stronger anisotropy no help; kRing
+3 toxic; banks want a smaller isotropic window (kRing 1: wrongDir 18.5%). Two structural insights:
+(1) the DENSIFIED mesh poisons the estimator — inserted P1-z nodes make every stencil reproduce the
+P1 plane (closure ~0 across all configs); fits must use original-provenance nodes only (#115 now has
+a measured justification, and part 1's "density flips the sign" gets its real mechanism: baseline
+smoothing, not per-point recovery). (2) A GLOBAL bandwidth does not transfer: held-out CV on real
+ENC — US5CA13M (n=608) −15.25→+4.45% (sign flip, best real evidence), US5NY1CM (n=693) +3.96→+5.17%,
+but the AK3DA fjord (n=26) prefers the wide window. Adaptive-v1 (BFS distance to differing depth)
+measured and honestly negative — it captures band width, not cross-structure spacing. So: 60% is not
+knob-reachable; the path is #092 contour-correspondence profiles (the designed case-1 mechanism —
+the window-average quadratic's own targets sit at 55-60%), plus adaptive bandwidth v2 from that same
+correspondence, plus provenance-clean stencils; 80% additionally wants the case-2 thalweg carve to
+give flank stencils legitimate deep anchors. Production untouched throughout (defaults preserved).
+
+## §— 2026-07-06 (2): bed-lines — the literature lays geometry and defers depth, same as the author
+
+Author steer: both case-2 shapes need a laid bed-line — channels (known straight near-parallel
+boundaries, leveled bed) and thalwegs on flats (edge-midpoint insertion, no jaggedness — no broken
+lines on a real seabed) — and his idea: do NOT fix depth at the line's points; assign it later from
+the real depths around. Read the five downloaded refs (agent-extracted digests, anchors verified
+against pages; `docs/refs/THALWEG_CHANNEL_ALGO_DIGEST.md`). Two findings worth the trip: (1) NONE of
+the five papers smooths a finished thalweg polyline — jaggedness is prevented AT TRACE TIME (LTD's
+accumulated-transverse-deviation minimization; GeoNet's global least-cost geodesic between fixed
+endpoints; LANDMARK/Thommeret's tree-cleanliness + pruning) — so "smooth the bed" translates to
+"pick a published trace rule", not "add a spline pass"; (2) ALL five keep elevation untouched along
+the traced line — the author's geometry-first/depth-later instinct is standard practice (closest
+precedent: Hutchinson-1989 stream lines, which carry no elevations of their own). Gap found honestly:
+leveled/dredged beds and parallel-boundary channels appear in none of them — chart-native DRVAL
+semantics covers dredged; a NATURAL leveled bed is a clean-room STOP. Product: #118 (bed-lines spec
+with a per-POINT check sounding table — every inserted point individually accountable), steer blocks
+in #083/#108, digest in docs/refs. No code touched; 092 (case-1) runs independently.

@@ -110,13 +110,83 @@ def draw_quiver(ax, rows):
 def panel_text(meta):
     keys = ["center_x", "center_y", "mode", "s_m", "d_m", "side_m", "claimed_label", "comp_faces", "comp_label",
             "touches_frame", "touches_wall", "one_face_wide", "elong", "zmin", "zmax", "max_abs_diff",
-            "worst_free_geo", "worst_free_naive", "worst_free_dist_m", "n_free", "n_contour", "n_wall", "n_sliver"]
+            "worst_free_geo", "worst_free_naive", "worst_free_dist_m", "n_free", "n_contour", "n_wall", "n_sliver",
+            "sliver_faces", "sliver_faces_total", "sliver_dominated"]
     return "\n".join(f"{k:>17}: {meta.get(k, '?')}" for k in keys)
+
+
+def draw_faces(ax, rows, color="0.45"):
+    """Triangle wireframe from a faces.csv (ax,ay,bx,by,cx,cy,label,supported) row set."""
+    tris = [[(fnum(r["ax"]), fnum(r["ay"])), (fnum(r["bx"]), fnum(r["by"])), (fnum(r["cx"]), fnum(r["cy"])),
+             (fnum(r["ax"]), fnum(r["ay"]))] for r in rows]
+    if tris:
+        ax.add_collection(LineCollection(tris, colors=color, lw=0.4, alpha=0.8, zorder=1))
+
+
+def draw_steiner(ax, rows, color="#ff2d2d"):
+    xs = [fnum(r["x"]) for r in rows]
+    ys = [fnum(r["y"]) for r in rows]
+    if xs:
+        ax.scatter(xs, ys, s=10, c=color, zorder=5, label=f"Steiner ({len(xs)})")
+
+
+def faces_bbox(rows):
+    xs = [fnum(r[c]) for r in rows for c in ("ax", "bx", "cx")]
+    ys = [fnum(r[c]) for r in rows for c in ("ay", "by", "cy")]
+    return (min(xs), max(xs), min(ys), max(ys)) if xs else None
+
+
+def audit_summary_text(meta):
+    keys = ["inserted", "rejected", "bracket_violations", "iterations", "flat_before", "flat_after",
+            "moved_source_vertices", "created_vertices", "max_z_delta", "outside_locality", "sections_identical"]
+    return "\n".join(f"{k:>22}: {meta.get(k, '?')}" for k in keys)
+
+
+def render_upscale_audit(audit_dir, out):
+    """#103 observability contract gate: before/after face wireframes (Steiner points highlighted red
+    on 'after') + the printed counters, side by side. Reads before/faces.csv, after/faces.csv,
+    steiner.csv, summary.txt -- all written by `leadline upscale-audit`."""
+    before = read_rows(os.path.join(audit_dir, "before", "faces.csv"))
+    after = read_rows(os.path.join(audit_dir, "after", "faces.csv"))
+    steiner = read_rows(os.path.join(audit_dir, "steiner.csv"))
+    meta = read_meta(os.path.join(audit_dir, "summary.txt"))
+
+    fig, (axb, axa, axt) = plt.subplots(1, 3, figsize=(16, 7), gridspec_kw={"width_ratios": [3, 3, 1.3]})
+    draw_faces(axb, before)
+    draw_faces(axa, after)
+    draw_steiner(axa, steiner)
+    # add_collection() alone does not update axis limits (no scatter/pcolormesh to autoscale from) --
+    # set both panels to the SAME bbox (after is a superset) so before/after are directly comparable.
+    bbox = faces_bbox(after) or faces_bbox(before)
+    for ax, title, n in ((axb, "before", len(before)), (axa, "after (+ Steiner, red)", len(after))):
+        ax.set_aspect("equal")
+        ax.set_xlabel("x (m)")
+        ax.set_ylabel("y (m, north up)")
+        ax.set_title(f"{title}: {n} faces")
+        if bbox:
+            ax.set_xlim(bbox[0], bbox[1])
+            ax.set_ylim(bbox[2], bbox[3])
+    if steiner:
+        axa.legend(loc="upper right", fontsize=8)
+    axt.axis("off")
+    axt.text(0.0, 1.0, "upscale-audit counters\n(#103 observability contract)\n\n" + audit_summary_text(meta),
+             va="top", ha="left", family="monospace", fontsize=9)
+    fig.tight_layout()
+    fig.savefig(out, dpi=120)
+    print(f"wrote {out}")
 
 
 def main():
     if len(sys.argv) < 2:
-        sys.exit("usage: render_probe.py <probe_dir> [out.png]")
+        sys.exit("usage: render_probe.py <probe_dir> [out.png]\n"
+                  "       render_probe.py --upscale-audit <audit_dir> [out.png]")
+    if sys.argv[1] == "--upscale-audit":
+        if len(sys.argv) < 3:
+            sys.exit("usage: render_probe.py --upscale-audit <audit_dir> [out.png]")
+        d = sys.argv[2]
+        out = sys.argv[3] if len(sys.argv) > 3 else os.path.join(d, "gate.png")
+        render_upscale_audit(d, out)
+        return
     d = sys.argv[1]
     out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(d, "gate.png")
     meta = read_meta(os.path.join(d, "meta.txt"))

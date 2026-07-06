@@ -39,3 +39,10 @@ which criterion actually separates bank from gentle seabed on REAL tiles.
 ## Data
 
 `data/audit_report.txt`, `tools/audit_grid.cpp`. Tiles `data/real_tiles/` (gitignored).
+
+## Check sounding / triage 2026-07-06 (#117 session; rule: task-needs-check-sounding)
+
+VERDICT: current spike, untouched by #117 (detectBankLifts logic not revisited).
+CHECK SOUNDING: audit_grid batch over the same 100 EMODnet tiles (tools/audit_run.sh) BEFORE/AFTER any
+criterion change: mean banks/tile, max amplitude, absurd-amp count (target 0). The 2026-06-22
+numbers (mean 298/tile, maxAmp 546 m) are the frozen baseline readings.

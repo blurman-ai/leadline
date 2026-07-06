@@ -18,16 +18,20 @@ double geomorphDepthAt(const Stage4Mesh &mesh, const WallField &wf, int face, Po
   return wall ? wallBaryDepth(mesh.tin, wf, face, q) : anisoEstimateAt(mesh.tin, mesh.dcel, mesh.af, face, q);
 }
 
-Stage4Mesh buildMeshFromChart(const SparseChart &chart)
+Stage4Mesh buildMeshFromCdtInput(CdtInput in, const Quantizer &quant, const SparseChart &chart)
 {
-  const Quantizer quant(chart.scale, chart.originX, chart.originY);
-  CdtInput in = cdtInputFromChart(chart);
   ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
   resolveWallNodeDepth(buildDcel(ct), in);
   TinField tin = buildTinField(ct, in.depth);
   Dcel dcel = buildDcel(tin.ct);
   AnisoField af = buildAnisoField(tin, dcel, AnisoParams{});
   return Stage4Mesh{std::move(tin), std::move(dcel), std::move(af), quant, chart};
+}
+
+Stage4Mesh buildMeshFromChart(const SparseChart &chart)
+{
+  const Quantizer quant(chart.scale, chart.originX, chart.originY);
+  return buildMeshFromCdtInput(cdtInputFromChart(chart), quant, chart);
 }
 
 Stage4Mesh buildStage4Mesh(const TruthField &truth, double targetScaleDenom)

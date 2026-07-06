@@ -78,3 +78,10 @@ This umbrella task is re-prioritization of old roadmap. Mapping:
 Closes when all three sub-tasks close (each with own gate and invariant test).
 No separate gate for umbrella — its result = sum of three visible effects in viewer
 with naive/improvement toggle.
+
+## Check sounding / triage 2026-07-06 (#117 session; rule: task-needs-check-sounding)
+
+VERDICT: STALE UMBRELLA — candidate to close (author call): child 054 (wall pinning) is shipped
+in production (wall z-double), 024/025 are trimmed self-standing tasks, channels moved on long ago
+(051 -> 108/113). Nothing here that the children do not carry themselves.
+CHECK SOUNDING (if kept): none needed beyond the children's own check soundings — which is itself the closure argument.

@@ -54,7 +54,10 @@ double meanIncidentLen(const Est &e, int v)
 Steer vertexSteer(const Est &e, int v)
 {
   const DirectionField &d = e.af.dirs[static_cast<std::size_t>(v)];
-  const double h = meanIncidentLen(e, v);
+  const bool haveLocal =
+      static_cast<std::size_t>(v) < e.af.hLocal.size() && e.af.hLocal[static_cast<std::size_t>(v)] > 0.0;
+  const double hBase = haveLocal ? e.af.hLocal[static_cast<std::size_t>(v)] : meanIncidentLen(e, v);
+  const double h = hBase * (e.af.params.hScale > 0.0 ? e.af.params.hScale : 1.0);
   if (d.coherence == 0.0) // no direction → isotropic, correction zero
   {
     return Steer{1.0, 0.0, 1.0, h, 0.0};
@@ -99,10 +102,16 @@ std::pair<double, double> nodeRange(const TinField &tin, const std::vector<int> 
 }
 
 // Correction to naive from ONE vertex v, computed at q: coh·(clamp(mls) − naive). Depends only on
-// v and q (not face) → on shared edge matches from both sides.
-double vertexCorrection(const Est &e, int v, double naive, Point q)
+// v and q (not face) → on shared edge matches from both sides. tr (optional, 117): fills the
+// introspection fields from the SAME values this computation uses — no second code path.
+double vertexCorrection(const Est &e, int v, double naive, Point q, CornerTrace *tr)
 {
   const Steer s = vertexSteer(e, v);
+  if (tr)
+  {
+    tr->vertex = v;
+    tr->coh = s.coh;
+  }
   if (s.coh == 0.0)
   {
     return 0.0;
@@ -110,12 +119,25 @@ double vertexCorrection(const Est &e, int v, double naive, Point q)
   const std::array<int, 3> seeds = {v, v, v};
   const std::vector<int> nodes = kRingNodes(e.af, e.dcel, seeds, e.af.params.kRing, /*blockWalls=*/true);
   const std::optional<double> mls = mlsQuad(e.tin, nodes, s, q);
+  if (tr)
+  {
+    tr->ringNodes = static_cast<int>(nodes.size());
+  }
   if (!mls) // few nodes / degeneracy → no correction
   {
     return 0.0;
   }
   const std::pair<double, double> r = nodeRange(e.tin, nodes);
-  return s.coh * (std::min(r.second, std::max(r.first, *mls)) - naive);
+  const double clamped = std::min(r.second, std::max(r.first, *mls));
+  if (tr)
+  {
+    tr->ringLo = r.first;
+    tr->ringHi = r.second;
+    tr->haveMls = true;
+    tr->mlsRaw = *mls;
+    tr->mlsClamped = clamped;
+  }
+  return s.coh * (clamped - naive);
 }
 
 double det2d(const Point &a, const Point &b, const Point &c)
@@ -216,8 +238,8 @@ std::vector<std::array<double, 2>> vertexGrads(const TinField &tin, const Dcel &
   return g;
 }
 
-// per-vertex MLS correction, barycentric blend (C0). naive + Σ λ_i·corr_i.
-double mlsC0At(const TinField &tin, const Dcel &dcel, const AnisoField &af, int face, Point q)
+// per-vertex MLS correction, barycentric blend (C0). naive + Σ λ_i·corr_i. tr optional (117).
+double mlsC0At(const TinField &tin, const Dcel &dcel, const AnisoField &af, int face, Point q, AnisoTrace *tr)
 {
   const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
   const std::array<int, 3> corner = {t.a, t.b, t.c};
@@ -225,9 +247,21 @@ double mlsC0At(const TinField &tin, const Dcel &dcel, const AnisoField &af, int 
   const Est e{tin, dcel, af};
   const std::array<double, 3> w = baryW(tin, face, q);
   double corr = 0.0;
-  for (int i = 0; i < 3; ++i) // blend per-vertex corrections → C0 across edges
+  for (std::size_t i = 0; i < 3; ++i) // blend per-vertex corrections → C0 across edges
   {
-    corr += w[static_cast<std::size_t>(i)] * vertexCorrection(e, corner[static_cast<std::size_t>(i)], naive, q);
+    CornerTrace *ct = tr ? &tr->corner[i] : nullptr;
+    const double ci = vertexCorrection(e, corner[i], naive, q, ct);
+    if (ct)
+    {
+      ct->baryW = w[i];
+      ct->contribution = w[i] * ci;
+    }
+    corr += w[i] * ci;
+  }
+  if (tr)
+  {
+    tr->naive = naive;
+    tr->estimate = naive + corr;
   }
   return naive + corr;
 }
@@ -379,7 +413,23 @@ double anisoEstimateAt(const TinField &tin, const Dcel &dcel, const AnisoField &
   {
     return cloughTocherAt(tin, af.vgrad, face, q); // gradients already tensioned (anti-overshoot) in buildAnisoField
   }
-  return mlsC0At(tin, dcel, af, face, q);
+  return mlsC0At(tin, dcel, af, face, q, nullptr);
+}
+
+AnisoTrace anisoEstimateTrace(const TinField &tin, const Dcel &dcel, const AnisoField &af, int face, Point q)
+{
+  AnisoTrace tr;
+  const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
+  for (const int v : {t.a, t.b, t.c}) // hard-pin case mirrors anisoEstimateAt
+  {
+    if (tin.ct.mesh.vertices[static_cast<std::size_t>(v)] == q)
+    {
+      tr.naive = tr.estimate = tin.depth[static_cast<std::size_t>(v)];
+      return tr;
+    }
+  }
+  (void)mlsC0At(tin, dcel, af, face, q, &tr);
+  return tr;
 }
 
 } // namespace leadline

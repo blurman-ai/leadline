@@ -286,7 +286,7 @@ void emitExtremaSoundings(Probe &probe, const ViewerData &d)
       banks.push_back({d.tinNodes[i][0], d.tinNodes[i][1], z});
     }
   }
-  probe.addPoints(pits, Attr{"map/soundings-pits", "#2e6bff", 4, ""});
+  probe.addPoints(pits, Attr{"map/soundings-pits", "#d946ef", 4, ""});
   probe.addPoints(banks, Attr{"map/soundings-banks", "#ffb300", 4, ""});
 }
 

@@ -36,6 +36,7 @@
 #include "tin_field.h"
 #include "truth_field.h"
 #include "validate/error_metrics.h"
+#include "validate/upscale_audit.h"
 
 namespace
 {
@@ -57,6 +58,7 @@ void printHelp()
   std::printf("  leadline vtk-export <outdir>            ParaView .vtk bundle (surface/edges/truth/sparse)\n");
   std::printf("  leadline viewer-export <outdir>         three.js viewer_data.js + section golden\n");
   std::printf("  leadline gallery-export <outdir> <chart...>  per-chart gallery scenes + manifest (106)\n");
+  std::printf("  leadline upscale-audit <outdir> [--chart <file>]  instrumented Steiner-insertion audit (103)\n");
 }
 
 // Text TIN: vertices with depth + triangles + constrained-edges (wall=0/1). Depth and flags are for
@@ -363,11 +365,9 @@ void upscalePhasesToProbe(const Stage4Mesh &mesh, leadline::SceneProbe &probe)
   const leadline::StageScope stage = probe.stage("geomorph");
   leadline::CdtInput in = leadline::cdtInputFromChart(mesh.chart);
   leadline::ProbeInsertSink sink(in, mesh.quant, probe, "upscale/refine (Steiner)", "#ff8a3d");
-  leadline::RefineParams rp;
-  rp.greedyWorstFirst = true; // one insert -> rebuild -> next on new surface (no clustering)
-  rp.maxMeanEdge = 9000.0;    // stop threshold = effective min-distance between inserts
-  rp.maxIterations = 600;     // upper limit on number of inserted points
-  (void)leadline::refine(mesh.tin, rp, sink);
+  // Same params as `leadline upscale-audit` (validate/upscale_audit.h) -- single source, so the
+  // viewer's silent phase and the audit's instrumented run are provably the same flow (#103).
+  (void)leadline::refine(mesh.tin, leadline::upscaleRefineParams(), sink);
 }
 
 int cmdViewerExport(int argc, char **argv)
@@ -440,6 +440,61 @@ int cmdGalleryExport(int argc, char **argv)
     charts.emplace_back(argv[i]);
   }
   return leadline::exportGallery(charts, argv[2], 50) > 0 ? 0 : 3;
+}
+
+std::string parseChartArg(int argc, char **argv)
+{
+  for (int i = 3; i < argc; ++i)
+  {
+    if (std::string(argv[i]) == "--chart" && i + 1 < argc)
+    {
+      return argv[i + 1];
+    }
+  }
+  return "";
+}
+
+// Honesty caveat either way (see validate/upscale_audit.cpp doc): Steiner depth is an EXACT P1
+// interpolation of its face, so insertion densifies mesh resolution without moving the surface --
+// insertion does not feed new geomorphology yet (063/085 gap).
+void printSectionsCaveat(bool sectionsIdentical)
+{
+  std::printf(sectionsIdentical
+                  ? "note: before/after sections.csv are byte-identical (no Steiner points landed in the "
+                    "insertion region) -- insertion does not feed new geomorphology yet (063/085 gap).\n"
+                  : "note: before/after sections.csv differ in segment count/order only (finer mesh through the "
+                    "SAME isobath location, spot-checked) -- insertion does not feed new geomorphology yet "
+                    "(063/085 gap).\n");
+}
+
+// upscale-audit <outdir> [--chart <file>] : run the SAME refine flow as upscalePhasesToProbe,
+// instrumented (#103 observability contract): counters, before/after geometry_snapshot diff,
+// before/after faces.csv + sections.csv, steiner.csv -- so the Steiner-insertion step SPEAKS.
+int cmdUpscaleAudit(int argc, char **argv)
+{
+  if (argc < 3)
+  {
+    std::fprintf(stderr, "upscale-audit: usage: upscale-audit <outdir> [--chart <file>]\n");
+    return 2;
+  }
+  const std::string chartPath = parseChartArg(argc, argv);
+  using namespace leadline;
+  try
+  {
+    const Stage4Mesh mesh = chartPath.empty()
+                                ? buildStage4Mesh(sampleSeabed(SeabedParams{}, GridSpec{201, 201, 0.0, 0.0, 5.0, 5.0}))
+                                : buildMeshFromChart(readChart(chartPath));
+    const UpscaleAuditReport report = runUpscaleAudit(mesh);
+    printUpscaleAuditReport(stdout, report);
+    printSectionsCaveat(writeUpscaleAuditArtifacts(argv[2], mesh, report));
+    std::printf("upscale-audit: wrote before/, after/, steiner.csv, summary.txt to %s\n", argv[2]);
+  }
+  catch (const std::exception &e)
+  {
+    std::fprintf(stderr, "upscale-audit: %s\n", e.what());
+    return 3;
+  }
+  return 0;
 }
 
 int cmdViewerExportChart(int argc, char **argv)
@@ -809,7 +864,7 @@ struct Command
   int (*fn)(int, char **);
 };
 
-const std::array<Command, 13> kCommands = {{
+const std::array<Command, 14> kCommands = {{
     {"gen-seabed", cmdGenSeabed},
     {"stage1", cmdStage1},
     {"stage1-grid", cmdStage1Grid},
@@ -823,6 +878,7 @@ const std::array<Command, 13> kCommands = {{
     {"gallery-export", cmdGalleryExport},
     {"insert-demo", cmdInsertDemo},
     {"steps-demo", cmdStepsDemo},
+    {"upscale-audit", cmdUpscaleAudit},
 }};
 
 } // namespace

@@ -94,3 +94,12 @@ originals-exact, bracket, "no soundings → == naive". Any outcome — result (n
 naive right by construction).
 
 Channels / thalweg axis / profile along channel — NOT here, that's [051]. Here only banks.
+
+## Check sounding / triage 2026-07-06 (#117 session; rule: task-needs-check-sounding)
+
+VERDICT: current but REFRAME under the case contract (#117 part 2): bank TOP = flat inside the
+shallowest closed contour = case-2 (ridge-stage territory, no spline correction, no points);
+bank FLANKS = case-1. The remaining 'bank reconstruction' scope must say which case each step
+serves. Known measured state: bank flanks get wrong-direction spline corrections 69% (117 part 3).
+CHECK SOUNDING: `upscale_lab --spots` bank rows (closure median / wrongDir) + regionalSurfaceError Bank
+region + /view toggle. Target direction: bank flank wrongDir down, Bank RMSE not worse.

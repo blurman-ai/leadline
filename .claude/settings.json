@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(cmake --build *)",
+      "Bash(cmake -B *)",
+      "Bash(ctest *)",
+      "Bash(cppcheck *)",
+      "Bash(lizard *)",
+      "Bash(clang-format *)",
+      "Bash(clang-tidy *)",
+      "Bash(python3 -m py_compile *)"
+    ]
+  }
+}
