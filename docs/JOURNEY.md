@@ -1885,3 +1885,35 @@ Lesson: a design question I couldn't answer ("what to do at the axis") was the s
 was that I had both the *object* (which channel) and the *method* (find vs build) wrong. When a
 downstream question won't resolve, suspect the upstream definition — don't invent a rule for the
 symptom.
+
+### Bridging the inclined stretch — three mechanisms tried by eye, all wrong
+
+The flat-terrace thalweg (thalwegOnFlats, committed) covers the DEEP part of the channel where the
+bed forms flat terraces at contour levels. On the analytic seabed (one Gaussian trough, centerline
+x=520+120·sin(0.0055·y), bed deepening with y) the SHALLOW continuation of the same channel is a
+smooth ramp with NO flat faces, so the medial-axis-on-flats stops there. I tried three bridges and
+rendered each (skeleton_gate + plot_skeleton, "L" overlay):
+1. **Slope-line from pocket rims** (traceSlopeLine, SSSC). Result: short TRANSVERSE ticks — steepest
+   descent runs ACROSS to the bed and barriers; it does not run ALONG the channel. Fall-lines ≠ thalweg.
+2. **Slope-line from the pocket's deeper non-flat neighbour.** startFaces=0 from axis faces (they are
+   deep-interior); switching to all cls==1 pocket faces gave 198 launches — still transverse ticks.
+3. **Raw-skeleton connected components touching a pocket.** The raw CAT does run along corridors, but
+   the components that touch pockets wander onto BANK crests, and the lower-channel centerline is a
+   SEPARATE component (severed from the pockets by constrained contour edges). Covered the wrong places.
+What the renders taught: on a terrace-less smooth ramp there is no flat to build on AND the local raw
+medial axis is fragmented/ambiguous. So "thalweg goes to the nearest isobath/sounding" needs its
+meaning pinned before a 4th mechanism — planar bridge vs depth-anchor is a real fork (asked author).
+
+Author's answer: **planar link to the nearest (deeper) sounding, else isobath**; the link vertices are
+CONSTRUCTED "free" points whose DEPTH is refined later (carve descending-chain) — not now. Depth-profile
+probe then pinned the geometry: the analytic channel is one Gaussian trough that DEEPENS with y (15 m at
+y=100 → 25 m at y=900). The flat thalweg is the medial axis of the region inside the DEEPEST contour
+(20 m) = the deep basin, and it is clean there. Flat terraces form ONLY where the bed sits exactly at a
+contour level; the shallow mouth (15–19 m) is inclined BETWEEN contours → no flats → the real gap.
+4th mechanism (straight nearest-anchor link) also failed by eye: without a visibility test the links
+jump straight across BANKS (nearest anchor is not in-channel); with a strict no-contour-crossing test
+they are all blocked, because chaining terrace-20 → terrace-18 must cross the 20-contour between them.
+Conclusion: the extension needs a MONOTONE-STRIP visibility (cross only the contours BETWEEN the two
+levels, not a bank's) — exactly detectBankLifts' 059-B4 rule, reused, not a straight-line test. And a
+prior question: is the deep-basin medial axis already "the thalweg" (shallow mouth = densification), or
+must the line be pushed into the inclined mouth? Left for the author's eye before productizing.
