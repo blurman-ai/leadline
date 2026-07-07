@@ -45,4 +45,13 @@ struct AxisSegment
 // Deterministic (segment order). Source: Douglas & Peucker 1973 (line simplification).
 [[nodiscard]] std::vector<std::vector<Point>> skeletonPolylines(const std::vector<AxisSegment> &segments, double tol);
 
+// Restrict a raw contour skeleton to CHANNEL-BOTTOM flats: keep only segments whose container face is
+// a flat pocket deeper than its surroundings (detectFlatFeatures, !isBank). This turns the raw medial
+// axis — which has one axis per inter-contour strip (parallel lines) plus bank-top ridges — into the
+// single thalweg line on the flat channel bottom. Author steer 2026-07-07: a thalweg is a skeleton
+// BUILT on the flat, so keep it where the flat actually is (the deep pocket), not on the slopes
+// between contours nor on shallow bank tops. Deterministic (segment order).
+[[nodiscard]] std::vector<AxisSegment> thalwegOnFlats(const TinField &tin, const Dcel &dcel,
+                                                      const std::vector<AxisSegment> &segments);
+
 } // namespace leadline

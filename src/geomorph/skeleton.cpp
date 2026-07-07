@@ -10,6 +10,9 @@
 #include <utility>
 #include <vector>
 
+#include "geomorph/bank_pit.h"
+#include "geomorph/flat_correct.h"
+
 namespace leadline
 {
 
@@ -290,6 +293,52 @@ std::vector<std::vector<Point>> skeletonPolylines(const std::vector<AxisSegment>
       {
         out.push_back(simplify(traceChain(nbr, ids.pts, usedEdge, s, start), tol));
       }
+    }
+  }
+  return out;
+}
+
+// Deep(1)/bank(2) class flooded across connected flat regions: detectFlatFeatures classifies only RIM
+// faces (interior flats have same-level neighbours, so it skips them); flood the rim verdict inward so
+// a whole channel-bottom pocket is marked, not just its edge.
+std::vector<int> floodFlatClass(const TinField &tin, const Dcel &dcel)
+{
+  std::vector<int> cls(tin.ct.mesh.triangles.size(), 0);
+  std::vector<int> stack;
+  for (const FlatFeature &f : detectFlatFeatures(tin, dcel))
+  {
+    if (f.face >= 0)
+    {
+      cls[static_cast<std::size_t>(f.face)] = f.isBank ? 2 : 1;
+      stack.push_back(f.face);
+    }
+  }
+  while (!stack.empty())
+  {
+    const int f = stack.back();
+    stack.pop_back();
+    for (int k = 0; k < 3; ++k)
+    {
+      const int g = neighborFace(dcel, 3 * f + k);
+      if (g >= 0 && cls[static_cast<std::size_t>(g)] == 0 && isFlatFace(tin, g))
+      {
+        cls[static_cast<std::size_t>(g)] = cls[static_cast<std::size_t>(f)];
+        stack.push_back(g);
+      }
+    }
+  }
+  return cls;
+}
+
+std::vector<AxisSegment> thalwegOnFlats(const TinField &tin, const Dcel &dcel, const std::vector<AxisSegment> &segments)
+{
+  const std::vector<int> cls = floodFlatClass(tin, dcel);
+  std::vector<AxisSegment> out;
+  for (const AxisSegment &s : segments)
+  {
+    if (s.face >= 0 && cls[static_cast<std::size_t>(s.face)] == 1) // channel-bottom flat only
+    {
+      out.push_back(s);
     }
   }
   return out;

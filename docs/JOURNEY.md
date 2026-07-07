@@ -1866,3 +1866,22 @@ Prasad). The order that falls out: the skeleton work owns the LINE; the classifi
 (separate); bed-line + carve are DOWNSTREAM of the line; correspondence (case-1 slopes) is
 independent. Cleanup: reverted the convergence detector (uncommitted "find" junk), suite green again;
 092 steps 1-3 (case-1) untouched.
+
+### The казус — where we tripped, worth recording
+
+The whole channels/thalwegs re-think was NOT started on purpose — it fell out of one question I asked
+mid-flow. Doing the case-1 slope correspondence, I reached the "ambiguity" step and built a detector
+that FOUND where two banks converge (the channel axis), then got stuck on: *what should the
+correspondence DO at that axis — run to it and stop, cross through, or just mark it?* That question
+is what opened everything, because it exposed two conflations I was carrying:
+1. **The word "channel."** I meant only a natural valley (two banks meeting). The author meant more:
+   a **navigation channel for ship passage** — a corridor between the same/near-same isobaths,
+   dredged or not (fairway / dredged area). That sent us into S-57/S-32/PIANC terminology and a
+   separate note for the non-DRGARE case.
+2. **The frame "find vs build."** My convergence detector was "find the axis by analysing the
+   surface." Wrong tool: on a flat there is nothing to detect. The axis is BUILT (medial-axis
+   skeleton on the flat). The detector went in the bin.
+Lesson: a design question I couldn't answer ("what to do at the axis") was the symptom; the disease
+was that I had both the *object* (which channel) and the *method* (find vs build) wrong. When a
+downstream question won't resolve, suspect the upstream definition — don't invent a rule for the
+symptom.

@@ -1,12 +1,17 @@
 #include <cstddef>
+#include <cstdio>
 #include <vector>
 
 #include "cdt.h"
 #include "dcel.h"
+#include "geomorph/flat_correct.h"
 #include "geomorph/skeleton.h"
 #include "point.h"
+#include "seabed_fixture.h"
+#include "stage4.h"
 #include "test_harness.h"
 #include "tin_field.h"
+#include "truth_field.h"
 
 using namespace leadline;
 
@@ -21,6 +26,16 @@ TinField makeCorridor()
   const std::vector<double> depth = {10, 10, 10, 20, 20, 20};
   const std::vector<ConstraintSegment> cons = {{0, 1, false}, {1, 2, false}, {3, 4, false}, {4, 5, false}};
   return buildTinField(delaunayConstrained(pts, cons), depth);
+}
+
+// Flat triangle ABC (z=5) sharing edge AB with neighbour ABD. D deeper (7) → ABC is a shoal bank;
+// D shallower (3) → ABC is a channel-bottom pit. Two faces: 0 = the flat, 1 = the sloping neighbour.
+TinField makeFlatPocket(double dDepth)
+{
+  Triangulation t;
+  t.vertices = {{0, 0}, {1000, 0}, {500, 1000}, {500, -1000}};
+  t.triangles = {{0, 1, 2}, {1, 0, 3}};
+  return buildTinField(ConstrainedTriangulation{std::move(t), {}}, {5.0, 5.0, 5.0, dDepth});
 }
 
 } // namespace
@@ -88,4 +103,47 @@ LL_TEST(skeleton_no_contours_empty)
   const TinField tin = buildTinField(delaunayConstrained(pts, {}), depth);
   const Dcel dcel = buildDcel(tin.ct);
   CHECK(contourSkeleton(tin, dcel).empty());
+}
+
+// Thalweg = skeleton BUILT on the channel-bottom flat only. Filter tested directly with hand-placed
+// segments (independent of which faces contourSkeleton emits on): a deep pit-flat keeps its axis; a
+// shoal bank drops it; the sloping neighbour face is never kept. Sign is the whole point — a thalweg
+// runs down the deep pocket, not along a shoal.
+LL_TEST(thalweg_keeps_pit_drops_bank_and_slope)
+{
+  const AxisSegment onFlat{Point{400, 300}, Point{500, 400}, 0};   // face 0 = the flat pocket
+  const AxisSegment onSlope{Point{600, 100}, Point{600, -100}, 1}; // face 1 = the sloping neighbour
+
+  const TinField pit = makeFlatPocket(3.0); // surroundings shallower → ABC is a channel-bottom pit
+  const std::vector<AxisSegment> kept = thalwegOnFlats(pit, buildDcel(pit.ct), {onFlat, onSlope});
+  REQUIRE(kept.size() == 1);
+  CHECK(kept[0].face == 0); // pit-flat kept; slope face dropped
+
+  const TinField bank = makeFlatPocket(7.0); // surroundings deeper → ABC is a shoal bank
+  CHECK(thalwegOnFlats(bank, buildDcel(bank.ct), {onFlat, onSlope}).empty()); // bank + slope both dropped
+}
+
+// On the real analytic seabed: thalwegOnFlats is a pure filter of the raw medial axis that keeps ONLY
+// channel-bottom (flat-face) segments — dropping the parallel per-strip slope axes the raw skeleton
+// carries. So every kept segment lies on a flat face, and the result is a subset. Determinism holds.
+// (Bank-vs-pit sign is pinned by the manual fixture above.)
+LL_TEST(thalweg_on_seabed_is_flat_subset)
+{
+  const GridSpec spec{101, 101, 0.0, 0.0, 10.0, 10.0};
+  const Stage4Mesh &mesh = lltest::sharedAnalyticScene(spec).mesh;
+  const std::vector<AxisSegment> raw = contourSkeleton(mesh.tin, mesh.dcel);
+  const std::vector<AxisSegment> thal = thalwegOnFlats(mesh.tin, mesh.dcel, raw);
+  std::fprintf(stderr, "  thalweg-on-flats: raw=%zu thalweg=%zu\n", raw.size(), thal.size());
+  CHECK(thal.size() <= raw.size()); // pure filter → subset
+  for (const AxisSegment &s : thal)
+  {
+    REQUIRE(s.face >= 0);
+    CHECK(isFlatFace(mesh.tin, s.face)); // never a slope face — only channel-bottom flats
+  }
+  const std::vector<AxisSegment> thal2 = thalwegOnFlats(mesh.tin, mesh.dcel, raw);
+  REQUIRE(thal.size() == thal2.size());
+  for (std::size_t i = 0; i < thal.size(); ++i)
+  {
+    CHECK(thal[i].face == thal2[i].face);
+  }
 }

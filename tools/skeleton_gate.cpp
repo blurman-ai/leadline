@@ -28,7 +28,7 @@ int main(int argc, char **argv)
 {
   // Pruning threshold: min. total length of connected component (grid-units). Default 200000 ≈ 200 world-units
   // of connected axis (domain ~1000 world): cuts "orphans", keeps channel axes. Real maps — scale-dependent.
-  const double minLength = argc > 1 ? std::atof(argv[1]) : 200000.0;
+  const double minLength = argc > 1 ? std::atof(argv[1]) : 20000.0;
   // Douglas-Peucker tolerance for axis decimation (grid-units): vertices not at each chord crossing, but ~ scale of
   // contour segment. Default 2000 ≈ 2 world-units (below contour discretization -> axis follows channel curve
   // and stays INSIDE corridor; tol=20000 cut corners outside contour, gate showed).
@@ -45,7 +45,10 @@ int main(int argc, char **argv)
   const Dcel dcel = buildDcel(ct);
   resolveWallNodeDepth(dcel, in);
   const TinField tin = buildTinField(ct, in.depth);
-  const std::vector<AxisSegment> pruned = pruneSkeletonComponents(contourSkeleton(tin, dcel), minLength);
+  // Thalweg = skeleton BUILT on the flat channel bottom (author 2026-07-07): keep only axis on deep
+  // flat pockets, dropping the parallel per-strip axes and the shallow bank-top ridges.
+  const std::vector<AxisSegment> thalweg = thalwegOnFlats(tin, dcel, contourSkeleton(tin, dcel));
+  const std::vector<AxisSegment> pruned = pruneSkeletonComponents(thalweg, minLength);
   const std::vector<std::vector<Point>> polys = skeletonPolylines(pruned, tol);
   std::size_t verts = 0;
   for (const std::vector<Point> &p : polys)
