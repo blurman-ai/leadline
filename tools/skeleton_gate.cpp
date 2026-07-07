@@ -4,6 +4,7 @@
 // Logic — C++ (contourSkeleton); rendered by plot_skeleton.py. Skeleton built on BARE CDT (contour
 // structure, before densification). soundingStep=60 — representative sparse chart (leadline real scenario:
 // densify BETWEEN contours); dense soundings break sleeve faces (see density-sweep, JOURNEY).
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -83,6 +84,44 @@ int main(int argc, char **argv)
     }
     std::printf("\n");
   }
+  // Truth overlay (T, validation ONLY — never pipeline input, CLAUDE.md held-out truth): the analytic
+  // channel centerline x = channelX0 + channelAmp·sin(channelWave·y). Lets the eye judge whether the built
+  // thalweg sits on the real channel axis (промер: red-on-green ⇒ medial line correct where the flat exists).
+  const SeabedParams sp;
+  std::printf("T");
+  for (int j = 0; j < truth.ny(); j += 4)
+  {
+    const double wy = truth.worldY(j);
+    std::printf(" %.2f %.2f", sp.channelX0 + sp.channelAmp * std::sin(sp.channelWave * wy), wy);
+  }
+  std::printf("\n");
+  // Промер: offset of each thalweg vertex from the truth centerline (|wx − x(wy)|, world-units). On the
+  // flat channel bottom this must be small (medial line on the real axis); a large outlier flags an
+  // off-channel fragment (e.g. a flat pocket near the quay, not the channel).
+  double onSum = 0.0;
+  int nOn = 0;
+  int nOut = 0; // vertices farther than one channel half-width (sigma) — off-channel fragments
+  for (const std::vector<Point> &poly : polys)
+  {
+    for (const Point &p : poly)
+    {
+      const double wy = quant.toWorldY(p.y);
+      const double off =
+          std::fabs(quant.toWorldX(p.x) - (sp.channelX0 + sp.channelAmp * std::sin(sp.channelWave * wy)));
+      if (off > sp.channelSigma)
+      {
+        ++nOut;
+      }
+      else
+      {
+        onSum += off;
+        ++nOn;
+      }
+    }
+  }
+  std::fprintf(stderr,
+               "  thalweg vs truth centerline: on-channel verts=%d mean-offset=%.1f | off-channel(>σ=%.0f)=%d\n", nOn,
+               nOn ? onSum / nOn : 0.0, sp.channelSigma, nOut);
   // Deep anchors (C, mirror of 042): flat pocket whose deepest VISIBLE sounding deeper than level — channel
   // bottom where thalweg dives. Print pocket face centroid + target depth (A wx wy target).
   const std::vector<Triangle> &tris = tin.ct.mesh.triangles;

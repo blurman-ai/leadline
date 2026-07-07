@@ -37,6 +37,15 @@ for ln in segs:
         ax.plot(xs, ys, "o", color="red", ms=3.0, alpha=0.95)
         npl += 1
         nv += len(xs)
+    elif t[0] == "T":  # held-out truth: analytic channel centerline (validation overlay, not pipeline)
+        xs = list(map(float, t[1::2]))
+        ys = list(map(float, t[2::2]))
+        ax.plot(xs, ys, "--", color="lime", lw=1.2, alpha=0.85, zorder=3)
+    elif t[0] == "A":  # deep anchor: channel-bottom pocket's deepest visible sounding (thalweg target)
+        ax_, ay_, tgt = map(float, t[1:4])
+        ax.plot([ax_], [ay_], marker="v", color="cyan", ms=7.0, mec="black", mew=0.5, zorder=5)
+        ax.annotate(f"{tgt:.0f}", (ax_, ay_), color="cyan", fontsize=6, xytext=(3, 3),
+                    textcoords="offset points")
 ax.set_title(f"Contour-skeleton: {npl} axes, {nv} vertices (points) between isobaths over seabed")
 ax.set_xticks([])
 ax.set_yticks([])
