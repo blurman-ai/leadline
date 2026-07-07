@@ -45,6 +45,12 @@ struct AxisSegment
 // Deterministic (segment order). Source: Douglas & Peucker 1973 (line simplification).
 [[nodiscard]] std::vector<std::vector<Point>> skeletonPolylines(const std::vector<AxisSegment> &segments, double tol);
 
+// Classify every flat face as channel-bottom pit (1) or shoal bank (2), else 0 (non-flat). Index = face.
+// detectFlatFeatures classifies only RIM faces (an interior flat has same-level neighbours, so its
+// bank/pit sign is undetermined there); this floods each rim verdict across the connected same-level
+// flat region, so a whole pocket/bank is marked, not just its edge. Deterministic (face-index flood).
+[[nodiscard]] std::vector<int> floodFlatClass(const TinField &tin, const Dcel &dcel);
+
 // Restrict a raw contour skeleton to CHANNEL-BOTTOM flats: keep only segments whose container face is
 // a flat pocket deeper than its surroundings (detectFlatFeatures, !isBank). This turns the raw medial
 // axis — which has one axis per inter-contour strip (parallel lines) plus bank-top ridges — into the

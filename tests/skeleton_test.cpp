@@ -123,6 +123,44 @@ LL_TEST(thalweg_keeps_pit_drops_bank_and_slope)
   CHECK(thalwegOnFlats(bank, buildDcel(bank.ct), {onFlat, onSlope}).empty()); // bank + slope both dropped
 }
 
+// floodFlatClass tags flat faces pit(1)/bank(2), 0 for non-flat, flooding the rim verdict across a
+// connected same-level flat region. On the 2-triangle fixture the sole flat face gets the pit/bank sign
+// by its surroundings; the sloping neighbour stays 0.
+LL_TEST(flood_flat_class_pit_bank_sign)
+{
+  const TinField pit = makeFlatPocket(3.0); // surroundings shallower -> channel-bottom pit
+  const std::vector<int> cp = floodFlatClass(pit, buildDcel(pit.ct));
+  REQUIRE(cp.size() == 2);
+  CHECK(cp[0] == 1);
+  CHECK(cp[1] == 0); // sloping neighbour is not flat
+
+  const TinField bank = makeFlatPocket(7.0); // surroundings deeper -> shoal bank
+  const std::vector<int> cb = floodFlatClass(bank, buildDcel(bank.ct));
+  CHECK(cb[0] == 2);
+  CHECK(cb[1] == 0);
+}
+
+// On the real seabed every face floodFlatClass marks (pit or bank) is a flat face; deterministic.
+LL_TEST(flood_flat_class_marks_only_flats_on_seabed)
+{
+  const GridSpec spec{101, 101, 0.0, 0.0, 10.0, 10.0};
+  const Stage4Mesh &mesh = lltest::sharedAnalyticScene(spec).mesh;
+  const std::vector<int> cls = floodFlatClass(mesh.tin, mesh.dcel);
+  int pit = 0;
+  int bank = 0;
+  for (int f = 0; f < static_cast<int>(cls.size()); ++f)
+  {
+    if (cls[static_cast<std::size_t>(f)] == 0)
+    {
+      continue;
+    }
+    CHECK(isFlatFace(mesh.tin, f)); // a marked face must be flat
+    (cls[static_cast<std::size_t>(f)] == 1 ? pit : bank)++;
+  }
+  std::fprintf(stderr, "  floodFlatClass: pit=%d bank=%d of %zu faces\n", pit, bank, cls.size());
+  CHECK(floodFlatClass(mesh.tin, mesh.dcel) == cls); // determinism
+}
+
 // On the real analytic seabed: thalwegOnFlats is a pure filter of the raw medial axis that keeps ONLY
 // channel-bottom (flat-face) segments — dropping the parallel per-strip slope axes the raw skeleton
 // carries. So every kept segment lies on a flat face, and the result is a subset. Determinism holds.
