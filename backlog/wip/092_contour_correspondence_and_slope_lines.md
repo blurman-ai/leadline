@@ -255,7 +255,15 @@ direction where the local gradient is flat (092→088). Fidelity note: the SSSC 
 granularity (a legitimate first chain); a ray-crossing upgrade for straighter integral curves is a
 later refinement if the gate demands it.
 
-**Next: step 4 — ambiguity DETECTION + marking only, render the locus in /view, then STOP** (branch
-selection rules = plan-curvature sign + bank proximity are the author's call, per the protocol and
-the HANDOFF ballot). Invariants 2 (converge-on-thalweg) and 4 (saddle ambiguity) land here.
-AWAITING AUTHOR: eyeball the step-2/step-3 /view gates + the commit command for step 3.
+Committed as `201d47a` (pre-commit GREEN).
+
+### [2026-07-07] Step 4 reverted — wrong frame ("find" vs "build")
+
+Step 4 first shipped a convergence DETECTOR (target vertices where ≥2 sources converge = the branch/
+axis locus) + a gate layer + test. Author steer 2026-07-07: **a thalweg is a medial-axis skeleton
+BUILT on the flat from the bounding contours, not FOUND by analysing the surface.** Convergence is a
+"find" method (like flow-accumulation) — the wrong frame for a flat, where there is no gradient to
+detect. The convergence code was reverted (it was uncommitted); steps 1-3 (case-1 slope
+correspondence + slope-lines) stand. The channel/thalweg axis belongs to the BUILD-the-skeleton line
+of work (contour skeleton / medial axis), NOT to this correspondence layer. No ambiguity/branch
+marking here.

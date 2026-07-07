@@ -1850,3 +1850,19 @@ leveled/dredged beds and parallel-boundary channels appear in none of them — c
 semantics covers dredged; a NATURAL leveled bed is a clean-room STOP. Product: #118 (bed-lines spec
 with a per-POINT check sounding table — every inserted point individually accountable), steer blocks
 in #083/#108, digest in docs/refs. No code touched; 092 (case-1) runs independently.
+
+## §— 2026-07-07: a thalweg is BUILT, not FOUND — one line through the archaeology
+
+Cleanup session with the author. The thalweg / channel-axis idea had smeared across many tasks as
+different VERSIONS of the same thing: flow-accumulation (already found "wrong tool for sparse
+contours"), Morse-Smale separatrices and flooding/persistence (these are feature CLASSIFIERS — labels,
+a different concern, not the line), a correspondence-convergence detector I had just added (092 step
+4), and the contour skeleton / medial axis. The author's one sentence cut through the pile: **a
+thalweg is a medial-axis SKELETON built on the flat from its bounding contours, not FOUND by
+analysing the surface.** On a flat there is no gradient — nothing to detect — so every "find" method
+(accumulation, Morse-Smale, convergence) is the wrong frame; the axis is CONSTRUCTED from the
+boundary geometry (equidistant from the two banks) = the medial-axis skeleton (Thibault-Gold /
+Prasad). The order that falls out: the skeleton work owns the LINE; the classifiers own the LABELS
+(separate); bed-line + carve are DOWNSTREAM of the line; correspondence (case-1 slopes) is
+independent. Cleanup: reverted the convergence detector (uncommitted "find" junk), suite green again;
+092 steps 1-3 (case-1) untouched.
