@@ -378,6 +378,7 @@ void emitViewerOverlays(const Stage4Mesh &mesh, const leadline::TruthField &trut
   leadline::emitUpscaleScene(mesh, truth, probe);
   upscalePhasesToProbe(mesh, probe);
   leadline::emitCorrespondence(probe, mesh);
+  leadline::emitSlopeLines(probe, mesh);
 }
 
 int cmdViewerExport(int argc, char **argv)

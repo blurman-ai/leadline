@@ -96,6 +96,7 @@ add_library(leadline_core
   src/geomorph/contour_loop.cpp
   src/geomorph/contour_graph.cpp
   src/geomorph/contour_correspondence.cpp
+  src/geomorph/contour_slope_line.cpp
   src/geomorph/thalweg.cpp
   src/geomorph/carve.cpp
   src/geomorph/flat_correct.cpp
@@ -304,6 +305,7 @@ add_executable(leadline_tests
   tests/contour_loop_test.cpp
   tests/contour_graph_test.cpp
   tests/contour_correspondence_test.cpp
+  tests/contour_slope_line_test.cpp
   tests/thalweg_test.cpp
   tests/carve_test.cpp
   tests/flat_correct_test.cpp

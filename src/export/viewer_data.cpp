@@ -4,6 +4,8 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
+#include <map>
 #include <string>
 #include <utility>
 #include <vector>
@@ -15,6 +17,8 @@
 #include "geomorph/confidence.h"
 #include "geomorph/contour_correspondence.h"
 #include "geomorph/contour_graph.h"
+#include "geomorph/contour_slope_line.h"
+#include "geomorph/flow_direction.h"
 #include "geomorph/slope.h"
 #include "geomorph/wall_zdouble.h"
 #include "interpolate/sample.h"
@@ -555,6 +559,121 @@ void emitCorrespondence(Probe &probe, const Stage4Mesh &mesh)
   emitCorrMethod(probe, graph, mesh.quant, {CorrMethod::Nearest, "corr/nearest", "#ffd24a"});
   emitCorrMethod(probe, graph, mesh.quant, {CorrMethod::NormalRay, "corr/normal-ray", "#4ad2ff"});
   emitCorrMethod(probe, graph, mesh.quant, {CorrMethod::Mutual, "corr/mutual", "#ff6bd2"});
+}
+
+namespace
+{
+
+std::map<std::pair<std::int64_t, std::int64_t>, int> vertexIndex(const Dcel &dcel)
+{
+  std::map<std::pair<std::int64_t, std::int64_t>, int> m;
+  for (std::size_t i = 0; i < dcel.vertices.size(); ++i)
+  {
+    m[{dcel.vertices[i].x, dcel.vertices[i].y}] = static_cast<int>(i);
+  }
+  return m;
+}
+
+// Steepest non-flat face incident to vertex vi — the start face for a downhill trace; -1 if none.
+int steepestIncidentFace(const TinField &tin, const Dcel &dcel, int vi)
+{
+  int best = -1;
+  double bestSlope = 0.0;
+  for (std::size_t he = 0; he < dcel.halfEdges.size(); ++he)
+  {
+    if (dcel.halfEdges[he].origin != vi)
+    {
+      continue;
+    }
+    const FaceFlow ff = faceFlowDirection(tin, static_cast<int>(he / 3));
+    if (!ff.isFlat && ff.slope > bestSlope)
+    {
+      bestSlope = ff.slope;
+      best = static_cast<int>(he / 3);
+    }
+  }
+  return best;
+}
+
+// The deeper ladder neighbour of `level` (slope-lines descend); -1e30 if `level` is the deepest rung.
+double deeperNeighbor(const ContourGraph &g, double level)
+{
+  for (double v : neighborLevels(g, level))
+  {
+    if (v > level)
+    {
+      return v;
+    }
+  }
+  return -1e30;
+}
+
+// Append a slope-line polyline as world segments; depth lerps level→deeper along the chain.
+void appendSlopeSegs(std::vector<Vec3> &segs, const std::vector<Point> &pts, const Quantizer &q, double level,
+                     double deeper)
+{
+  const std::size_t n = pts.size();
+  for (std::size_t i = 0; i + 1 < n; ++i)
+  {
+    const double z0 = level + (deeper - level) * (static_cast<double>(i) / static_cast<double>(n - 1));
+    const double z1 = level + (deeper - level) * (static_cast<double>(i + 1) / static_cast<double>(n - 1));
+    segs.push_back(corrWorld(q, {static_cast<double>(pts[i].x), static_cast<double>(pts[i].y)}, z0));
+    segs.push_back(corrWorld(q, {static_cast<double>(pts[i + 1].x), static_cast<double>(pts[i + 1].y)}, z1));
+  }
+}
+
+// Trace a slope-line from contour vertex p toward `deeper`; empty pts if p is not a seedable node.
+SlopeLine slopeLineFromVertex(const TinField &tin, const Dcel &dcel,
+                              const std::map<std::pair<std::int64_t, std::int64_t>, int> &vidx, Point p, double deeper)
+{
+  const auto it = vidx.find({p.x, p.y});
+  if (it == vidx.end())
+  {
+    return SlopeLine{{}, SlopeLineEnd::Barrier};
+  }
+  const int f = steepestIncidentFace(tin, dcel, it->second);
+  if (f < 0)
+  {
+    return SlopeLine{{}, SlopeLineEnd::Barrier}; // vertex ringed only by flat faces — no downhill start
+  }
+  return traceSlopeLine(tin, dcel, f, p, deeper);
+}
+
+void emitSegLayer(Probe &probe, const std::vector<Vec3> &segs, const char *layer, const char *color)
+{
+  if (!segs.empty())
+  {
+    probe.addSegments(segs, Attr{layer, color, 0, ""});
+  }
+}
+
+} // namespace
+
+void emitSlopeLines(Probe &probe, const Stage4Mesh &mesh)
+{
+  const StageScope s = probe.stage("correspondence");
+  const ContourGraph g = buildContourGraph(mesh.chart);
+  const Dcel dcel = buildDcel(mesh.tin.ct);
+  const std::map<std::pair<std::int64_t, std::int64_t>, int> vidx = vertexIndex(dcel);
+  std::vector<Vec3> arrived, stalled;
+  for (const ContourLine &line : g.lines)
+  {
+    const double deeper = deeperNeighbor(g, line.level);
+    if (deeper < -1e29)
+    {
+      continue; // deepest rung has no deeper contour to descend to
+    }
+    for (const Point &p : line.pts)
+    {
+      const SlopeLine sl = slopeLineFromVertex(mesh.tin, dcel, vidx, p, deeper);
+      if (sl.pts.size() >= 2)
+      {
+        appendSlopeSegs(sl.end == SlopeLineEnd::Arrived ? arrived : stalled, sl.pts, mesh.quant, line.level, deeper);
+      }
+    }
+  }
+  emitSegLayer(probe, arrived, "slopeline/arrived", "#38d16a"); // reached the deeper isobath
+  emitSegLayer(probe, stalled, "slopeline/stalled", "#8a8f98"); // barriered on flat/pit/valley first
 }
 
 } // namespace leadline

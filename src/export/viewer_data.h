@@ -101,4 +101,9 @@ void emitRawContours(Probe &probe, const Stage4Mesh &raw);
 // (marked, not fabricated). Toggle a method to see where the three diverge. NullProbe -> no-op.
 void emitCorrespondence(Probe &probe, const Stage4Mesh &mesh);
 
+// Contour slope-lines (092 step-3 gate): from each contour vertex, trace steepest descent over the
+// DCEL to the next-deeper contour (SSSC). Layers "slopeline/arrived" (reached the deeper isobath) and
+// "slopeline/stalled" (flow barriered on a flat/pit/valley before arriving — the sparse-TIN reality).
+void emitSlopeLines(Probe &probe, const Stage4Mesh &mesh);
+
 } // namespace leadline

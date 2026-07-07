@@ -219,6 +219,43 @@ RayHit / CorrStyle structs).
 branching layer) — they are about the medial-axis locus, not the pairwise methods. Deferred there,
 not dropped.
 
-**Next:** step 3 (slope-line tracing over DCEL, integral curve of 088 gradient; SSSC as lineage) —
-watch determinism + wall barriers. Then step 4 ambiguity DETECTION only, then **STOP** (branch
-rules are the author's call). AWAITING AUTHOR: eyeball the /view gate.
+Committed as `dab0762` (pre-commit GREEN, no bypass; fixed my own cmdViewerExport NLOC overflow by
+extracting emitViewerOverlays).
+
+### [2026-07-06] Step 3 done — slope-line tracing over the DCEL (SSSC) + /view gate + self-check
+
+**Delivered.** `src/geomorph/contour_slope_line.{h,cpp}`: `traceSlopeLine(tin, dcel, startFace,
+startPoint, stopLevel)` → `SlopeLine{pts, end}`. Steepest-descent chain (SSSC, Ardiansyah-Yokoyama
+2002 lineage; TIN-native over the DCEL, NO raster) by reusing `downstreamEdge` (exact-orient2d exit,
+wall/hull barrier-aware) + `neighborFace` per step — no geometry duplication. Ends `Arrived` (reached
+the deeper contour) or `Barrier` (flat/pit/wall/hull/valley-oscillation — marked, not fabricated).
+
+**Bug caught by the real-data промер (the discipline working).** First version looped to a
+step-cap (`steps=4096`) on the seabed: classic steepest-descent OSCILLATION across a valley edge
+(A→B→A). Fixed with a visited-face guard → guarantees termination (each face once), so the `maxSteps`
+param and `MaxSteps` end-state were removed as dead. Seabed probe now: `startFace=19 steps=16
+end=barrier`. This is exactly why hypotheses are checked on real data, not just fixtures.
+
+**Gate (/view).** `emitSlopeLines` (export/viewer_data) seeds a slope-line from every contour vertex
+(steepest incident face) toward the next-deeper ladder rung; layers `slopeline/arrived` (green) and
+`slopeline/stalled` (grey — barriered before arriving). Wired into emitViewerOverlays.
+
+**Tests** (`tests/contour_slope_line_test.cpp`, green; suite 323 + ctest 2/2): ramp known-answer
+(monotone +y descent, arrives), unreachable-level → Barrier (not fabricated), determinism, on-seabed
+probe. Lint clean (format/cppcheck/lizard; extracted slopeLineFromVertex/emitSegLayer to hold ≤30
+NLOC / ≤5 params).
+
+**Self-check (промер-глаз, 201² viewer scene, I rendered + read the PNG).** **353 arrived vs 462
+stalled** — on the sparse NAIVE TIN only ~43% of contour-vertex slope-lines cleanly reach the next
+isobath; the rest stall on flat faces. Green lines cross the channel flanks / wall corridor
+perpendicular-ish and descend (correct); orange stalls sit on sparse edges and inside the closed pit
+(no deeper contour) — honest, not fabricated. This quantifies #117's point (flat faces between sparse
+contours block steepest descent) and is precisely why step-2 correspondence supplies the macro
+direction where the local gradient is flat (092→088). Fidelity note: the SSSC is edge-midpoint
+granularity (a legitimate first chain); a ray-crossing upgrade for straighter integral curves is a
+later refinement if the gate demands it.
+
+**Next: step 4 — ambiguity DETECTION + marking only, render the locus in /view, then STOP** (branch
+selection rules = plan-curvature sign + bank proximity are the author's call, per the protocol and
+the HANDOFF ballot). Invariants 2 (converge-on-thalweg) and 4 (saddle ambiguity) land here.
+AWAITING AUTHOR: eyeball the step-2/step-3 /view gates + the commit command for step 3.
