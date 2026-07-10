@@ -405,6 +405,14 @@ double anisoEstimateAt(const TinField &tin, const Dcel &dcel, const AnisoField &
       return tin.depth[static_cast<std::size_t>(v)];
     }
   }
+  // Case-2 contract made EXACT (author's case-1/case-2 ruling; isobath eye 2026-07-11): on a flat
+  // face the field is silent — returns the level itself, not level±ε. The ε-wobble had no rmse
+  // value (117: flats harm ~0) but turned mid-level isobaths into phantom-island confetti on flats.
+  if (tin.depth[static_cast<std::size_t>(t.a)] == tin.depth[static_cast<std::size_t>(t.b)] &&
+      tin.depth[static_cast<std::size_t>(t.a)] == tin.depth[static_cast<std::size_t>(t.c)])
+  {
+    return tin.depth[static_cast<std::size_t>(t.a)];
+  }
   if (af.params.method == SurfaceMethod::TangentBlend)
   {
     return tangentBlendAt(tin, af, face, q);
@@ -427,6 +435,12 @@ AnisoTrace anisoEstimateTrace(const TinField &tin, const Dcel &dcel, const Aniso
       tr.naive = tr.estimate = tin.depth[static_cast<std::size_t>(v)];
       return tr;
     }
+  }
+  if (tin.depth[static_cast<std::size_t>(t.a)] == tin.depth[static_cast<std::size_t>(t.b)] &&
+      tin.depth[static_cast<std::size_t>(t.a)] == tin.depth[static_cast<std::size_t>(t.c)])
+  {
+    tr.naive = tr.estimate = tin.depth[static_cast<std::size_t>(t.a)]; // flat silence mirrors anisoEstimateAt
+    return tr;
   }
   (void)mlsC0At(tin, dcel, af, face, q, &tr);
   return tr;
