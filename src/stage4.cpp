@@ -34,15 +34,10 @@ Stage4Mesh buildMeshFromChart(const SparseChart &chart)
   return buildMeshFromCdtInput(cdtInputFromChart(chart), quant, chart);
 }
 
-Stage4Mesh buildStage4Mesh(const TruthField &truth, double targetScaleDenom)
+Stage4Mesh buildStage4MeshWithOpts(const TruthField &truth, ChartBuildOptions opts)
 {
   const Quantizer quant(1000.0, 0.0, 0.0);
   const Wall wall = buildWall(SeabedParams{}, quant);
-  ChartBuildOptions opts;
-  opts.levels = {5.0, 10.0, 15.0, 20.0};
-  opts.soundingStep = 10;
-  opts.targetScaleDenom = targetScaleDenom;
-  opts.smoothContourCorners = true; // 086: synthetic test chart resembles a real chart (smooth isobaths)
   for (std::size_t k = 0; k + 1 < wall.line.size(); ++k) // protect contour vertices at wall (086/§59)
   {
     const Segment seg{wall.line[k], wall.line[k + 1]};
@@ -52,6 +47,16 @@ Stage4Mesh buildStage4Mesh(const TruthField &truth, double targetScaleDenom)
   SparseChart chart = buildSparseChart(truth, quant, opts);
   chart.walls.push_back(wall);
   return buildMeshFromChart(chart);
+}
+
+Stage4Mesh buildStage4Mesh(const TruthField &truth, double targetScaleDenom)
+{
+  ChartBuildOptions opts;
+  opts.levels = {5.0, 10.0, 15.0, 20.0};
+  opts.soundingStep = 10;
+  opts.targetScaleDenom = targetScaleDenom;
+  opts.smoothContourCorners = true; // 086: synthetic test chart resembles a real chart (smooth isobaths)
+  return buildStage4MeshWithOpts(truth, opts);
 }
 
 } // namespace leadline

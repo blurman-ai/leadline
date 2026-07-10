@@ -267,6 +267,16 @@ Wall buildWall(const SeabedParams &params, const Quantizer &quant)
   return wall;
 }
 
+std::vector<double> ladderLevels(double step, double maxLevel)
+{
+  std::vector<double> levels;
+  for (double lv = step; lv <= maxLevel + 1e-9; lv += step)
+  {
+    levels.push_back(lv);
+  }
+  return levels;
+}
+
 SparseChart buildSparseChart(const TruthField &field, const Quantizer &quant, const ChartBuildOptions &opts)
 {
   SparseChart chart;

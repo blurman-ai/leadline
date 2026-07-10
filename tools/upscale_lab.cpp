@@ -499,12 +499,39 @@ struct FlatAcc
   double worstHarm = 0.0;
 };
 
+// Per-region digest of one digStats run — the row a chart-density sweep plots (--density).
+struct DigSummary
+{
+  std::array<double, 4> medClosure{}; // production formula variant, % of gap
+  std::array<int, 4> flatN{};
+  std::array<double, 4> flatGap{}; // mean |gap| on flats (case-2 prize)
+  std::array<double, 4> rmsePlain{};
+  std::array<double, 4> rmseFormula{};
+};
+
+DigSummary fillSummary(const std::array<std::array<CloseAcc, 4>, 3> &acc, const std::array<FlatAcc, 4> &flat,
+                       const std::array<std::array<double, 4>, 4> &sq, const std::array<int, 4> &nAll)
+{
+  DigSummary s;
+  for (std::size_t r = 0; r < 4; ++r)
+  {
+    // printCloseStats has sorted the closure arrays by the time digStats returns.
+    const std::vector<double> &cl = acc[0][r].closures;
+    s.medClosure[r] = cl.empty() ? 0.0 : cl[cl.size() / 2] * 100.0;
+    s.flatN[r] = flat[r].n;
+    s.flatGap[r] = flat[r].n > 0 ? flat[r].sumGap / flat[r].n : 0.0;
+    s.rmsePlain[r] = nAll[r] > 0 ? std::sqrt(sq[r][0] / nAll[r]) : 0.0;
+    s.rmseFormula[r] = nAll[r] > 0 ? std::sqrt(sq[r][1] / nAll[r]) : 0.0;
+  }
+  return s;
+}
+
 // Aggregate dig over every 2nd truth node, SPLIT BY REGIME. Slopes (non-flat faces): closure per
 // variant (production formula / chart-interval clamp / no clamp = blowup control). Flats: how much
 // depth waits for the thalweg stage + whether today's spline harms them. Full RMSE table adds
 // "case1" = chart bracket on slopes AND silence on flats (all nodes; wall-path faces read through
 // the production wall surface identically in every variant).
-void digStats(const DigCtx &ctx)
+DigSummary digStats(const DigCtx &ctx)
 {
   const SeabedParams p;
   std::array<std::array<CloseAcc, 4>, 3> acc;
@@ -602,6 +629,7 @@ void digStats(const DigCtx &ctx)
                    std::sqrt(sq[r][3] / nAll[r]));
     }
   }
+  return fillSummary(acc, flat, sq, nAll);
 }
 
 // The author's "next insertion step": insert the SAME production 600 Steiner points, but with z
@@ -686,6 +714,70 @@ int runSpots()
 
   digStats(ctx);
   insertFixed(ctx);
+  return 0;
+}
+
+// --- Chart-density sweep (author 2026-07-10): is the synthetic chart TOO SPARSE for geomorphology
+// to reach the grid? Same DEM, a family of charts (isobath ladder step x thinning); one digStats
+// block per variant plus a final CURVE table of the closure medians. Chart information content is
+// printed as numbers (contour segments, soundings, mesh nodes) — density is measured, not a label.
+// Sanity anchor: the first variant (ladder 5.0, thinning off) is today's lab base chart and must
+// reproduce the --spots digStats tables.
+
+std::size_t contourSegmentCount(const SparseChart &chart)
+{
+  std::size_t n = 0;
+  for (const Contour &c : chart.contours)
+  {
+    n += c.segments.size();
+  }
+  return n;
+}
+
+DigSummary densityVariant(const TruthField &truth, double step, double denom)
+{
+  ChartBuildOptions opts;
+  opts.levels = ladderLevels(step, 20.0);
+  opts.soundingStep = 10;
+  opts.targetScaleDenom = denom;
+  opts.smoothContourCorners = true;
+  const Stage4Mesh mesh = buildStage4MeshWithOpts(truth, opts);
+  const WallField wf = buildWallField(mesh.dcel, mesh.tin);
+  std::fprintf(stderr, "\n=== ladder %.1f m x thinning %.0fk: levels=%zu contourSegs=%zu soundings=%zu meshNodes=%zu\n",
+               step, denom / 1000.0, opts.levels.size(), contourSegmentCount(mesh.chart), mesh.chart.soundings.size(),
+               mesh.tin.depth.size());
+  const std::vector<double> levels = chartLevelsUnique(mesh.chart);
+  return digStats(DigCtx{mesh, wf, truth, levels});
+}
+
+int runDensity()
+{
+  const GridSpec spec{401, 401, 0.0, 0.0, 2.5, 2.5};
+  const TruthField truth = sampleSeabed(SeabedParams{}, spec);
+  const double steps[3] = {5.0, 2.5, 1.0};
+  const double denoms[2] = {0.0, 50000.0};
+  std::fprintf(stderr, "CURVE rows — medianClosure %% (production formula) | flats mean|gap| m | channel rmse:\n");
+  for (const double step : steps)
+  {
+    for (const double denom : denoms)
+    {
+      // DP epsilon at 1:50k is 15 m; on the channel flanks a 1 m ladder spaces isobaths ~8 m, so
+      // thinning makes neighbouring isobaths CROSS -> invalid chart (crossing constraints, v1).
+      // Real cartography avoids exactly this by keeping the ladder sparse at small scales.
+      if (denom > 0.0 && step < 2.5)
+      {
+        std::fprintf(stderr, "\nSKIP ladder %.1f x thinning %.0fk: DP epsilon exceeds isobath spacing on flanks\n",
+                     step, denom / 1000.0);
+        continue;
+      }
+      const DigSummary s = densityVariant(truth, step, denom);
+      std::fprintf(stderr,
+                   "CURVE ladder %3.1f thin=%-3s  ch %6.1f%% bank %6.1f%% slope %6.1f%% | flats ch %5.2f (n=%-5d) "
+                   "slope %5.2f (n=%-5d) | rmse ch %6.4f->%6.4f\n",
+                   step, denom > 0.0 ? "50k" : "off", s.medClosure[0], s.medClosure[1], s.medClosure[2], s.flatGap[0],
+                   s.flatN[0], s.flatGap[2], s.flatN[2], s.rmsePlain[0], s.rmseFormula[0]);
+    }
+  }
   return 0;
 }
 
@@ -902,6 +994,10 @@ int main(int argc, char **argv)
   if (argc > 1 && std::string(argv[1]) == "--tune")
   {
     return runTune();
+  }
+  if (argc > 1 && std::string(argv[1]) == "--density")
+  {
+    return runDensity();
   }
   if (argc > 2 && std::string(argv[1]) == "--real")
   {

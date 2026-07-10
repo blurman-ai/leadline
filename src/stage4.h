@@ -30,6 +30,11 @@ struct Stage4Mesh
 // synthetic contours to scale (086) so densify task doesn't degenerate; 0 = raw input.
 [[nodiscard]] Stage4Mesh buildStage4Mesh(const TruthField &truth, double targetScaleDenom = 0.0);
 
+// Same analytic-scene assembly (standard quay wall + its protect/break lines added internally,
+// which overwrite opts.protectLines/breakLines), but with caller-supplied ChartBuildOptions —
+// the knob for chart-density experiments (isobath ladder step, thinning on/off).
+[[nodiscard]] Stage4Mesh buildStage4MeshWithOpts(const TruthField &truth, ChartBuildOptions opts);
+
 // Build Stage4Mesh from ready sparse chart (real ENC or synthetic): cdt -> wall-depth
 // -> tin -> dcel -> aniso, quantizer from chart.scale/origin, chart's own walls. Single
 // chart->mesh for CLI stage4, headline_real, and probe #103 for consistent measurement surface.

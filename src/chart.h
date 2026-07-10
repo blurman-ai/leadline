@@ -84,6 +84,10 @@ Wall buildWall(const SeabedParams &params, const Quantizer &quant);
 // (analytical wall — buildWall; real ones from ENC) so assembly is source-agnostic.
 SparseChart buildSparseChart(const TruthField &field, const Quantizer &quant, const ChartBuildOptions &opts);
 
+// Uniform isobath ladder {step, 2*step, ...} up to maxLevel inclusive — the knob of the
+// chart-density experiments (fabrication side; real charts carry non-uniform ladders).
+[[nodiscard]] std::vector<double> ladderLevels(double step, double maxLevel);
+
 // Text serialization of chart. Coordinates integer (exact); double with precision 17 (round-trip).
 void writeChart(const SparseChart &chart, const std::string &path);
 SparseChart readChart(const std::string &path);
