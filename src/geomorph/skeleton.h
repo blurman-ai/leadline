@@ -2,6 +2,7 @@
 
 #include <vector>
 
+#include "chart.h"
 #include "dcel.h"
 #include "point.h"
 #include "tin_field.h"
@@ -45,19 +46,31 @@ struct AxisSegment
 // Deterministic (segment order). Source: Douglas & Peucker 1973 (line simplification).
 [[nodiscard]] std::vector<std::vector<Point>> skeletonPolylines(const std::vector<AxisSegment> &segments, double tol);
 
-// Classify every flat face as channel-bottom pit (1) or shoal bank (2), else 0 (non-flat). Index = face.
-// detectFlatFeatures classifies only RIM faces (an interior flat has same-level neighbours, so its
-// bank/pit sign is undetermined there); this floods each rim verdict across the connected same-level
-// flat region, so a whole pocket/bank is marked, not just its edge. Deterministic (face-index flood).
+// Classify every flat face as channel-bottom pit (1) or shoal bank (2), else 0. Index = face.
+// Component-level: each connected flat pocket (flooded inside its bounding isobaths/walls) gets ONE
+// verdict from the apex depths across its bounding contour edges — shallower outside = pit, deeper =
+// bank, no contour rim = 0 (don't fabricate). Interior soundings carry no vote (a deeper mark inside
+// a dredged bed is the pocket's own deep anchor, not environment — v2 fixture промер 2026-07-10).
+// Deterministic (face-index order).
 [[nodiscard]] std::vector<int> floodFlatClass(const TinField &tin, const Dcel &dcel);
 
 // Restrict a raw contour skeleton to CHANNEL-BOTTOM flats: keep only segments whose container face is
-// a flat pocket deeper than its surroundings (detectFlatFeatures, !isBank). This turns the raw medial
+// a flat pocket deeper than its surroundings (floodFlatClass == pit). This turns the raw medial
 // axis — which has one axis per inter-contour strip (parallel lines) plus bank-top ridges — into the
 // single thalweg line on the flat channel bottom. Author steer 2026-07-07: a thalweg is a skeleton
 // BUILT on the flat, so keep it where the flat actually is (the deep pocket), not on the slopes
-// between contours nor on shallow bank tops. Deterministic (segment order).
+// between contours nor on shallow bank tops. Also drops WALL-BASE false pockets: a pit component that
+// touches a quay wall anywhere is the wall's own depth step (severed environment reads as a pit), not a
+// navigable channel bottom — the whole tainted component is excluded. Deterministic (segment order).
 [[nodiscard]] std::vector<AxisSegment> thalwegOnFlats(const TinField &tin, const Dcel &dcel,
                                                       const std::vector<AxisSegment> &segments);
+
+// Thalweg on the soundings-free SCAFFOLD (#120): medial axis BUILT from the bounding contours and
+// walls ALONE. On the product mesh every interior sounding fans edges that leave the CAT without
+// chords (measured 2026-07-10: fairway soundings cut v2-fixture coverage to 4/20 bins; US5NY1CM —
+// 0 axes survive pruning), so the axis is built on a scaffold CDT of the chart WITHOUT soundings.
+// The scaffold is a geometry layer only — never the product TIN; depth along the axis is the depth
+// pass's job (#118, deep anchors 042) and stays with the product mesh. Deterministic.
+[[nodiscard]] std::vector<AxisSegment> thalwegFromChart(const SparseChart &chart);
 
 } // namespace leadline

@@ -28,14 +28,17 @@ TinField makeCorridor()
   return buildTinField(delaunayConstrained(pts, cons), depth);
 }
 
-// Flat triangle ABC (z=5) sharing edge AB with neighbour ABD. D deeper (7) → ABC is a shoal bank;
-// D shallower (3) → ABC is a channel-bottom pit. Two faces: 0 = the flat, 1 = the sloping neighbour.
+// Flat triangle ABC (z=5) BOUNDED by the 5 m isobath along AB (constrained, as on a real chart),
+// sharing that edge with neighbour ABD. Apex D across the bounding contour is the environment:
+// D deeper (7) → ABC is a shoal bank; D shallower (3) → ABC is a channel-bottom pit.
+// Two faces: 0 = the flat pocket, 1 = the outside neighbour.
 TinField makeFlatPocket(double dDepth)
 {
   Triangulation t;
   t.vertices = {{0, 0}, {1000, 0}, {500, 1000}, {500, -1000}};
   t.triangles = {{0, 1, 2}, {1, 0, 3}};
-  return buildTinField(ConstrainedTriangulation{std::move(t), {}}, {5.0, 5.0, 5.0, dDepth});
+  return buildTinField(ConstrainedTriangulation{std::move(t), {ConstraintSegment{0, 1, false}}},
+                       {5.0, 5.0, 5.0, dDepth});
 }
 
 } // namespace
@@ -105,6 +108,25 @@ LL_TEST(skeleton_no_contours_empty)
   CHECK(contourSkeleton(tin, dcel).empty());
 }
 
+// Adjacency sizing: a segment order where a LATER segment references only low ids must not shrink the
+// adjacency and drop high-id nodes (the real-ENC crash: dense coincident midpoints reorder ids, a
+// per-segment resize truncated nbr → traceChain read out of bounds). Path A-B, C-D, A-C: without the
+// fix node D (id 3) is dropped and stitching segfaults; with it all four nodes are covered.
+LL_TEST(skeleton_polyline_adjacency_no_shrink)
+{
+  // Non-collinear (zigzag) so decimation keeps every node; the LATER A-C segment references low ids and
+  // (pre-fix) shrank the adjacency, dropping D.
+  const std::vector<AxisSegment> segs = {
+      {Point{0, 0}, Point{100, 80}, 0}, {Point{200, 0}, Point{300, 80}, 0}, {Point{0, 0}, Point{200, 0}, 0}};
+  const std::vector<std::vector<Point>> polys = skeletonPolylines(segs, 0.0);
+  std::size_t verts = 0;
+  for (const std::vector<Point> &p : polys)
+  {
+    verts += p.size();
+  }
+  CHECK(verts >= 4); // A,B,C,D all reachable — no dropped node, no out-of-bounds
+}
+
 // Thalweg = skeleton BUILT on the channel-bottom flat only. Filter tested directly with hand-placed
 // segments (independent of which faces contourSkeleton emits on): a deep pit-flat keeps its axis; a
 // shoal bank drops it; the sloping neighbour face is never kept. Sign is the whole point — a thalweg
@@ -123,9 +145,9 @@ LL_TEST(thalweg_keeps_pit_drops_bank_and_slope)
   CHECK(thalwegOnFlats(bank, buildDcel(bank.ct), {onFlat, onSlope}).empty()); // bank + slope both dropped
 }
 
-// floodFlatClass tags flat faces pit(1)/bank(2), 0 for non-flat, flooding the rim verdict across a
-// connected same-level flat region. On the 2-triangle fixture the sole flat face gets the pit/bank sign
-// by its surroundings; the sloping neighbour stays 0.
+// floodFlatClass tags flat faces pit(1)/bank(2), 0 for non-flat: one verdict per pocket from the apex
+// depths across its bounding isobath. On the 2-triangle fixture the sole flat face gets the pit/bank
+// sign from the apex beyond the constrained edge; the sloping neighbour stays 0.
 LL_TEST(flood_flat_class_pit_bank_sign)
 {
   const TinField pit = makeFlatPocket(3.0); // surroundings shallower -> channel-bottom pit
@@ -159,6 +181,26 @@ LL_TEST(flood_flat_class_marks_only_flats_on_seabed)
   }
   std::fprintf(stderr, "  floodFlatClass: pit=%d bank=%d of %zu faces\n", pit, bank, cls.size());
   CHECK(floodFlatClass(mesh.tin, mesh.dcel) == cls); // determinism
+}
+
+// A wall-base false pocket: a flat pit whose component touches a quay wall is the wall's own depth step
+// (its deep environment is severed, so it reads as a pit), not a channel bottom — thalwegOnFlats drops
+// the WHOLE component. The same geometry without the wall is a genuine pit and is kept.
+LL_TEST(thalweg_drops_wall_tainted_pocket)
+{
+  Triangulation mesh; // all CCW; F0 & F2 share edge B-C; A-B is the bounding isobath; F2's B-E carries the wall
+  mesh.vertices = {{0, 0}, {1000, 0}, {500, 1000}, {500, -1000}, {1000, 1000}};
+  mesh.triangles = {{0, 1, 2}, {1, 0, 3}, {2, 1, 4}}; // F0 flat pit (D beyond A-B is shallower), F2 flat across B-C
+  const std::vector<double> depth = {5, 5, 5, 3, 5};
+  const ConstraintSegment isobath{0, 1, false};
+  const AxisSegment onPocket{Point{400, 300}, Point{600, 400}, 0}; // a segment on the pit component (face F0)
+
+  const TinField clean = buildTinField(ConstrainedTriangulation{mesh, {isobath}}, depth);
+  CHECK(!thalwegOnFlats(clean, buildDcel(clean.ct), {onPocket}).empty()); // genuine pit → kept
+
+  const TinField walled =
+      buildTinField(ConstrainedTriangulation{mesh, {isobath, ConstraintSegment{1, 4, true}}}, depth);
+  CHECK(thalwegOnFlats(walled, buildDcel(walled.ct), {onPocket}).empty()); // component touches wall → dropped
 }
 
 // On the real analytic seabed: thalwegOnFlats is a pure filter of the raw medial axis that keeps ONLY

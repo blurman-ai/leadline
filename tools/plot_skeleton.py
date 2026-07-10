@@ -10,17 +10,23 @@ import matplotlib.pyplot as plt
 from matplotlib.colors import LightSource
 
 lines = sys.stdin.read().splitlines()
-nx, ny = map(int, lines[0].split()[1:3])
-g = np.array([list(map(float, lines[1 + k].split())) for k in range(nx * ny)])
-X = g[:, 0].reshape(ny, nx)
-Y = g[:, 1].reshape(ny, nx)
-Z = g[:, 2].reshape(ny, nx)
-segs = lines[1 + nx * ny:]
-
 fig, ax = plt.subplots(figsize=(7.5, 7.0))
-ls = LightSource(azdeg=315, altdeg=40)
-ax.imshow(ls.hillshade(-Z, vert_exag=6, dx=1, dy=1), cmap="gray", origin="lower",
-          extent=[X.min(), X.max(), Y.min(), Y.max()])
+if lines[0].startswith("BOUNDS"):  # real .chart: no DEM — plain white background over the contour extent
+    xmn, ymn, xmx, ymx = map(float, lines[0].split()[1:5])
+    ax.set_xlim(xmn, xmx)
+    ax.set_ylim(ymn, ymx)
+    ax.set_facecolor("white")
+    segs = lines[1:]
+else:  # GRID: analytic DEM hillshade
+    nx, ny = map(int, lines[0].split()[1:3])
+    g = np.array([list(map(float, lines[1 + k].split())) for k in range(nx * ny)])
+    X = g[:, 0].reshape(ny, nx)
+    Y = g[:, 1].reshape(ny, nx)
+    Z = g[:, 2].reshape(ny, nx)
+    segs = lines[1 + nx * ny:]
+    ls = LightSource(azdeg=315, altdeg=40)
+    ax.imshow(ls.hillshade(-Z, vert_exag=6, dx=1, dy=1), cmap="gray", origin="lower",
+              extent=[X.min(), X.max(), Y.min(), Y.max()])
 nk = npl = nv = 0
 for ln in segs:
     t = ln.split()
@@ -46,6 +52,15 @@ for ln in segs:
         ax.plot([ax_], [ay_], marker="v", color="cyan", ms=7.0, mec="black", mew=0.5, zorder=5)
         ax.annotate(f"{tgt:.0f}", (ax_, ay_), color="cyan", fontsize=6, xytext=(3, 3),
                     textcoords="offset points")
+    elif t[0] == "S":  # chart sounding (cartographic depth mark): position + depth label
+        sx, sy, sz = map(float, t[1:4])
+        ax.plot([sx], [sy], marker=".", color="darkorange", ms=5.0, zorder=4)
+        ax.annotate(f"{sz:.1f}", (sx, sy), color="darkorange", fontsize=5, xytext=(2, 2),
+                    textcoords="offset points")
+    elif t[0] == "F":  # flat-face class (floodFlatClass): 1 = pit/channel-bottom (blue), 2 = bank top (white)
+        fx, fy, fc = float(t[1]), float(t[2]), int(t[3])
+        ax.plot([fx], [fy], marker=".", color="royalblue" if fc == 1 else "white", ms=2.0,
+                alpha=0.5, zorder=2)
 ax.set_title(f"Contour-skeleton: {npl} axes, {nv} vertices (points) between isobaths over seabed")
 ax.set_xticks([])
 ax.set_yticks([])

@@ -9,17 +9,19 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <optional>
 #include <vector>
 
 #include "cdt.h"
-#include "cdt_input.h"
 #include "chart.h"
 #include "dcel.h"
 #include "geomorph/bank_pit.h"
+#include "geomorph/flat_correct.h"
 #include "geomorph/skeleton.h"
 #include "point.h"
 #include "quantizer.h"
 #include "seabed.h"
+#include "stage4.h"
 #include "tin_field.h"
 #include "truth_field.h"
 
@@ -34,21 +36,36 @@ int main(int argc, char **argv)
   // contour segment. Default 2000 ≈ 2 world-units (below contour discretization -> axis follows channel curve
   // and stays INSIDE corridor; tol=20000 cut corners outside contour, gate showed).
   const double tol = argc > 2 ? std::atof(argv[2]) : 2000.0;
-  const GridSpec spec{201, 201, 0.0, 0.0, 5.0, 5.0};
-  const TruthField truth = sampleSeabed(SeabedParams{}, spec);
-  const Quantizer quant(1000.0, 0.0, 0.0);
-  ChartBuildOptions opts;
-  opts.soundingStep = 60;
-  SparseChart chart = buildSparseChart(truth, quant, opts);
-  chart.walls.push_back(buildWall(SeabedParams{}, quant));
-  CdtInput in = cdtInputFromChart(chart);
-  const ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
-  const Dcel dcel = buildDcel(ct);
-  resolveWallNodeDepth(dcel, in);
-  const TinField tin = buildTinField(ct, in.depth);
-  // Thalweg = skeleton BUILT on the flat channel bottom (author 2026-07-07): keep only axis on deep
-  // flat pockets, dropping the parallel per-strip axes and the shallow bank-top ridges.
-  const std::vector<AxisSegment> thalweg = thalwegOnFlats(tin, dcel, contourSkeleton(tin, dcel));
+  // argv[3] = optional real ENC .chart (already-generalized isobaths + soundings + walls, via readChart):
+  // run the SAME flat-thalweg pipeline on real cartographic data, not just the analytic seabed. Both modes
+  // funnel through buildMeshFromChart, so the mesh is built identically — only the source chart differs.
+  // (A raw DEM is NOT used for real mode: marching-squares on unsmoothed bathymetry follows survey noise;
+  // real ENC isobaths are cartographer-generalized, which is the honest input.)
+  const bool real = argc > 3;
+  std::optional<TruthField> truth; // analytic DEM for the hillshade background; absent for a real .chart
+  SparseChart chart;
+  if (real)
+  {
+    chart = readChart(argv[3]);
+  }
+  else
+  {
+    const GridSpec spec{201, 201, 0.0, 0.0, 5.0, 5.0};
+    truth = sampleSeabed(SeabedParams{}, spec);
+    const Quantizer q(1000.0, 0.0, 0.0);
+    ChartBuildOptions opts;
+    opts.soundingStep = 60;
+    chart = buildSparseChart(*truth, q, opts);
+    chart.scale = 1000.0;
+    chart.walls.push_back(buildWall(SeabedParams{}, q));
+  }
+  const Stage4Mesh mesh = buildMeshFromChart(chart);
+  const TinField &tin = mesh.tin;
+  const Dcel &dcel = mesh.dcel;
+  const Quantizer &quant = mesh.quant;
+  // Thalweg = skeleton BUILT on the flat channel bottom (author 2026-07-07), on the soundings-free
+  // scaffold (#120): interior depth marks must not puncture the axis geometry.
+  const std::vector<AxisSegment> thalweg = thalwegFromChart(chart);
   const std::vector<AxisSegment> pruned = pruneSkeletonComponents(thalweg, minLength);
   const std::vector<std::vector<Point>> polys = skeletonPolylines(pruned, tol);
   std::size_t verts = 0;
@@ -58,14 +75,49 @@ int main(int argc, char **argv)
   }
   std::fprintf(stderr, "  skeleton: segs=%zu polylines=%zu verts=%zu soundings=%zu (minLen=%.0f tol=%.0f)\n",
                pruned.size(), polys.size(), verts, chart.soundings.size(), minLength, tol);
-
-  std::printf("GRID %d %d\n", truth.nx(), truth.ny());
-  for (int j = 0; j < truth.ny(); ++j)
+  int pitFaces = 0;
+  int bankFaces = 0;
+  for (const int c : floodFlatClass(tin, dcel))
   {
-    for (int i = 0; i < truth.nx(); ++i)
+    pitFaces += c == 1 ? 1 : 0;
+    bankFaces += c == 2 ? 1 : 0;
+  }
+  std::fprintf(stderr, "  diag: flatFaces=%d (pit=%d bank=%d) rawSkeleton=%zu thalwegPrePrune=%zu\n",
+               flatFaceCount(tin), pitFaces, bankFaces, contourSkeleton(tin, dcel).size(), thalweg.size());
+
+  if (truth) // analytic: real DEM hillshade
+  {
+    std::printf("GRID %d %d\n", truth->nx(), truth->ny());
+    for (int j = 0; j < truth->ny(); ++j)
     {
-      std::printf("%.2f %.2f %.4f\n", truth.worldX(i), truth.worldY(j), truth.at(i, j));
+      for (int i = 0; i < truth->nx(); ++i)
+      {
+        std::printf("%.2f %.2f %.4f\n", truth->worldX(i), truth->worldY(j), truth->at(i, j));
+      }
     }
+  }
+  else // real .chart: no DEM — emit only the contour BOUNDS (plot uses a white background over that extent)
+  {
+    double xmn = 1e18;
+    double xmx = -1e18;
+    double ymn = 1e18;
+    double ymx = -1e18;
+    for (const Contour &c : chart.contours)
+    {
+      for (const Segment &s : c.segments)
+      {
+        for (const Point &q : {s.a, s.b})
+        {
+          const double wx = quant.toWorldX(q.x);
+          const double wy = quant.toWorldY(q.y);
+          xmn = wx < xmn ? wx : xmn;
+          xmx = wx > xmx ? wx : xmx;
+          ymn = wy < ymn ? wy : ymn;
+          ymx = wy > ymx ? wy : ymx;
+        }
+      }
+    }
+    std::printf("BOUNDS %.2f %.2f %.2f %.2f\n", xmn, ymn, xmx, ymx);
   }
   for (const Contour &c : chart.contours)
   {
@@ -87,46 +139,53 @@ int main(int argc, char **argv)
   // Truth overlay (T, validation ONLY — never pipeline input, CLAUDE.md held-out truth): the analytic
   // channel centerline x = channelX0 + channelAmp·sin(channelWave·y). Lets the eye judge whether the built
   // thalweg sits on the real channel axis (промер: red-on-green ⇒ medial line correct where the flat exists).
-  const SeabedParams sp;
-  std::printf("T");
-  for (int j = 0; j < truth.ny(); j += 4)
+  // Analytic only — a real DEM has no closed-form centerline.
+  if (!real)
   {
-    const double wy = truth.worldY(j);
-    std::printf(" %.2f %.2f", sp.channelX0 + sp.channelAmp * std::sin(sp.channelWave * wy), wy);
-  }
-  std::printf("\n");
-  // Промер: offset of each thalweg vertex from the truth centerline (|wx − x(wy)|, world-units). On the
-  // flat channel bottom this must be small (medial line on the real axis); a large outlier flags an
-  // off-channel fragment (e.g. a flat pocket near the quay, not the channel).
-  double onSum = 0.0;
-  int nOn = 0;
-  int nOut = 0; // vertices farther than one channel half-width (sigma) — off-channel fragments
-  for (const std::vector<Point> &poly : polys)
-  {
-    for (const Point &p : poly)
+    const SeabedParams sp;
+    std::printf("T");
+    for (int j = 0; j < truth->ny(); j += 4)
     {
-      const double wy = quant.toWorldY(p.y);
-      const double off =
-          std::fabs(quant.toWorldX(p.x) - (sp.channelX0 + sp.channelAmp * std::sin(sp.channelWave * wy)));
-      if (off > sp.channelSigma)
+      const double wy = truth->worldY(j);
+      std::printf(" %.2f %.2f", sp.channelX0 + sp.channelAmp * std::sin(sp.channelWave * wy), wy);
+    }
+    std::printf("\n");
+    // Промер: offset of each thalweg vertex from the truth centerline (|wx − x(wy)|, world-units). On the
+    // flat channel bottom this must be small (medial line on the real axis); a large outlier flags an
+    // off-channel fragment (e.g. a flat pocket near the quay, not the channel).
+    double onSum = 0.0;
+    int nOn = 0;
+    int nOut = 0; // vertices farther than one channel half-width (sigma) — off-channel fragments
+    for (const std::vector<Point> &poly : polys)
+    {
+      for (const Point &p : poly)
       {
-        ++nOut;
-      }
-      else
-      {
-        onSum += off;
-        ++nOn;
+        const double wy = quant.toWorldY(p.y);
+        const double off =
+            std::fabs(quant.toWorldX(p.x) - (sp.channelX0 + sp.channelAmp * std::sin(sp.channelWave * wy)));
+        if (off > sp.channelSigma)
+        {
+          ++nOut;
+          std::fprintf(stderr, "    off-channel vertex at world (%.0f, %.0f), off=%.0f\n", quant.toWorldX(p.x), wy,
+                       off);
+        }
+        else
+        {
+          onSum += off;
+          ++nOn;
+        }
       }
     }
+    std::fprintf(stderr,
+                 "  thalweg vs truth centerline: on-channel verts=%d mean-offset=%.1f | off-channel(>σ=%.0f)=%d\n", nOn,
+                 nOn ? onSum / nOn : 0.0, sp.channelSigma, nOut);
   }
-  std::fprintf(stderr,
-               "  thalweg vs truth centerline: on-channel verts=%d mean-offset=%.1f | off-channel(>σ=%.0f)=%d\n", nOn,
-               nOn ? onSum / nOn : 0.0, sp.channelSigma, nOut);
-  // Deep anchors (C, mirror of 042): flat pocket whose deepest VISIBLE sounding deeper than level — channel
-  // bottom where thalweg dives. Print pocket face centroid + target depth (A wx wy target).
+  // Deep anchors (A, mirror of 042): flat pocket whose deepest VISIBLE sounding deeper than level — channel
+  // bottom where thalweg dives. Print pocket face centroid + target depth (A wx wy target). Analytic only:
+  // a real harbor has thousands of soundings, so every pit pocket qualifies and the markers bury the axis.
   const std::vector<Triangle> &tris = tin.ct.mesh.triangles;
   const std::vector<Point> &vv = tin.ct.mesh.vertices;
-  for (const BankLift &l : detectBankLifts(tin, dcel, chart))
+  for (const BankLift &l : real ? std::vector<BankLift>{} : detectBankLifts(tin, dcel, chart))
   {
     if (l.isBank)
     {

@@ -10,8 +10,10 @@
 #include <utility>
 #include <vector>
 
-#include "geomorph/bank_pit.h"
+#include "cdt.h"
+#include "cdt_input.h"
 #include "geomorph/flat_correct.h"
+#include "log.h"
 
 namespace leadline
 {
@@ -229,17 +231,22 @@ std::vector<Point> simplify(const std::vector<Point> &pts, double tol)
   return out;
 }
 
-// Skeleton adjacency graph: vertices deduplicated in ids, nbr[v] — list of neighbor vertices.
+// Skeleton adjacency graph: vertices deduplicated in ids, nbr[v] — list of neighbor vertices. Ids are
+// assigned for ALL endpoints first so nbr is sized ONCE to the vertex count: a per-segment
+// nbr.resize(max(a,b)+1) would SHRINK when a later segment references only low ids, dropping high-id
+// nodes and leaving nbr shorter than ids.pts — an out-of-bounds in traceChain on dense real contours.
 std::vector<std::vector<int>> buildAdjacency(const std::vector<AxisSegment> &segments, PointIds &ids)
 {
-  std::vector<std::vector<int>> nbr;
   for (const AxisSegment &s : segments)
   {
-    const int a = ids.of(s.a);
-    const int b = ids.of(s.b);
-    nbr.resize(static_cast<std::size_t>(std::max(a, b)) + 1);
-    nbr[static_cast<std::size_t>(a)].push_back(b);
-    nbr[static_cast<std::size_t>(b)].push_back(a);
+    ids.of(s.a);
+    ids.of(s.b);
+  }
+  std::vector<std::vector<int>> nbr(ids.pts.size());
+  for (const AxisSegment &s : segments)
+  {
+    nbr[static_cast<std::size_t>(ids.of(s.a))].push_back(ids.of(s.b));
+    nbr[static_cast<std::size_t>(ids.of(s.b))].push_back(ids.of(s.a));
   }
   return nbr;
 }
@@ -298,19 +305,136 @@ std::vector<std::vector<Point>> skeletonPolylines(const std::vector<AxisSegment>
   return out;
 }
 
-// Deep(1)/bank(2) class flooded across connected flat regions: detectFlatFeatures classifies only RIM
-// faces (interior flats have same-level neighbours, so it skips them); flood the rim verdict inward so
-// a whole channel-bottom pocket is marked, not just its edge.
+namespace
+{
+
+// Connected flat pocket seeded at f0, flooded across UNCONSTRAINED non-wall edges only: the pocket
+// is the region BOUNDED by its isobaths and quay walls (a thalweg is BUILT on the flat from the
+// bounding contours — author 2026-07-07). Marks visited faces in seen.
+std::vector<int> flatPocket(const TinField &tin, const Dcel &dcel, int f0, std::vector<char> &seen)
+{
+  std::vector<int> faces{f0};
+  seen[static_cast<std::size_t>(f0)] = 1;
+  for (std::size_t k = 0; k < faces.size(); ++k)
+  {
+    for (int e = 0; e < 3; ++e)
+    {
+      const int he = 3 * faces[k] + e;
+      if (dcel.halfEdges[static_cast<std::size_t>(he)].constrained)
+      {
+        continue; // isobath or wall: pocket boundary
+      }
+      const int g = neighborFace(dcel, he);
+      if (g >= 0 && seen[static_cast<std::size_t>(g)] == 0 && isFlatFace(tin, g))
+      {
+        seen[static_cast<std::size_t>(g)] = 1;
+        faces.push_back(g);
+      }
+    }
+  }
+  return faces;
+}
+
+// Pocket verdict from its BOUNDING ISOBATHS: the apex depth across each constrained non-wall rim
+// edge says which side of the contour the environment lies on — shallower outside = channel-bottom
+// pit (1), deeper outside = shoal bank (2), no rim evidence = 0 (don't fabricate). Interior
+// soundings carry NO vote by design: a deeper depth mark inside a dredged bed is the pocket's own
+// deep anchor (042), not environment — the previous per-rim-face voting plus flood race let one
+// 12 m fairway sounding re-label a whole 10 m channel tongue as "bank" (v2 fixture промер,
+// 2026-07-10).
+int pocketClass(const TinField &tin, const Dcel &dcel, const std::vector<int> &faces)
+{
+  const Triangle &t0 = tin.ct.mesh.triangles[static_cast<std::size_t>(faces[0])];
+  const double level = tin.depth[static_cast<std::size_t>(t0.a)];
+  double sum = 0.0;
+  int n = 0;
+  for (const int f : faces)
+  {
+    for (int e = 0; e < 3; ++e)
+    {
+      const HalfEdge &edge = dcel.halfEdges[static_cast<std::size_t>(3 * f + e)];
+      if (!edge.constrained || edge.wall || edge.twin < 0)
+      {
+        continue;
+      }
+      const double z = tin.depth[static_cast<std::size_t>(apexOf(dcel, edge.twin))];
+      if (z != level)
+      {
+        sum += z;
+        ++n;
+      }
+    }
+  }
+  if (n == 0)
+  {
+    return 0;
+  }
+  const double mean = sum / n;
+  return mean < level ? 1 : (mean > level ? 2 : 0);
+}
+
+} // namespace
+
+// Deep(1)/bank(2) verdict PER CONNECTED POCKET (component-level, no per-face flood race): flood the
+// pocket inside its bounding isobaths/walls, then classify the whole pocket by that boundary.
 std::vector<int> floodFlatClass(const TinField &tin, const Dcel &dcel)
 {
-  std::vector<int> cls(tin.ct.mesh.triangles.size(), 0);
-  std::vector<int> stack;
-  for (const FlatFeature &f : detectFlatFeatures(tin, dcel))
+  const int nFaces = static_cast<int>(tin.ct.mesh.triangles.size());
+  std::vector<int> cls(static_cast<std::size_t>(nFaces), 0);
+  std::vector<char> seen(static_cast<std::size_t>(nFaces), 0);
+  int nPockets[3] = {0, 0, 0}; // per verdict: unclassified / pit / bank
+  for (int f = 0; f < nFaces; ++f)
   {
-    if (f.face >= 0)
+    if (seen[static_cast<std::size_t>(f)] != 0 || !isFlatFace(tin, f))
     {
-      cls[static_cast<std::size_t>(f.face)] = f.isBank ? 2 : 1;
-      stack.push_back(f.face);
+      continue;
+    }
+    const std::vector<int> pocket = flatPocket(tin, dcel, f, seen);
+    const int c = pocketClass(tin, dcel, pocket);
+    ++nPockets[c];
+    for (const int g : pocket)
+    {
+      cls[static_cast<std::size_t>(g)] = c;
+    }
+  }
+  LL_LOG("SKELETON", "flat pockets: pit=%d bank=%d unclassified=%d", nPockets[1], nPockets[2], nPockets[0]);
+  return cls;
+}
+
+std::vector<AxisSegment> thalwegFromChart(const SparseChart &chart)
+{
+  SparseChart scaffold = chart;
+  scaffold.soundings.clear(); // geometry from bounding contours/walls only; soundings = depth, not shape
+  CdtInput in = cdtInputFromChart(scaffold);
+  ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
+  resolveWallNodeDepth(buildDcel(ct), in);
+  const TinField tin = buildTinField(std::move(ct), in.depth);
+  const Dcel dcel = buildDcel(tin.ct);
+  LL_LOG("SKELETON", "scaffold: nodes=%zu faces=%zu", tin.ct.mesh.vertices.size(), tin.ct.mesh.triangles.size());
+  return thalwegOnFlats(tin, dcel, contourSkeleton(tin, dcel));
+}
+
+// Pit faces whose connected flat pocket touches a wall anywhere: the quay severs the deep side of the
+// environment, so the contour-rim verdict misreads the wall-base terrace as a channel-bottom pit.
+// Flooded across the pocket (via non-wall edges — neighborFace already returns -1 across a wall) so
+// the WHOLE false pocket is tainted, not just the wall-incident face.
+bool faceTouchesWall(const Dcel &dcel, int face)
+{
+  return dcel.halfEdges[static_cast<std::size_t>(3 * face)].wall ||
+         dcel.halfEdges[static_cast<std::size_t>(3 * face + 1)].wall ||
+         dcel.halfEdges[static_cast<std::size_t>(3 * face + 2)].wall;
+}
+
+std::vector<char> wallTaintedPits(const Dcel &dcel, const std::vector<int> &cls)
+{
+  std::vector<char> tainted(cls.size(), 0);
+  std::vector<int> stack;
+  for (int f = 0; f < static_cast<int>(cls.size()); ++f)
+  {
+    if (cls[static_cast<std::size_t>(f)] == 1 && faceTouchesWall(dcel, f))
+    {
+      tainted[static_cast<std::size_t>(f)] = 1;
+      stack.push_back(f);
     }
   }
   while (!stack.empty())
@@ -320,23 +444,25 @@ std::vector<int> floodFlatClass(const TinField &tin, const Dcel &dcel)
     for (int k = 0; k < 3; ++k)
     {
       const int g = neighborFace(dcel, 3 * f + k);
-      if (g >= 0 && cls[static_cast<std::size_t>(g)] == 0 && isFlatFace(tin, g))
+      if (g >= 0 && cls[static_cast<std::size_t>(g)] == 1 && tainted[static_cast<std::size_t>(g)] == 0)
       {
-        cls[static_cast<std::size_t>(g)] = cls[static_cast<std::size_t>(f)];
+        tainted[static_cast<std::size_t>(g)] = 1;
         stack.push_back(g);
       }
     }
   }
-  return cls;
+  return tainted;
 }
 
 std::vector<AxisSegment> thalwegOnFlats(const TinField &tin, const Dcel &dcel, const std::vector<AxisSegment> &segments)
 {
   const std::vector<int> cls = floodFlatClass(tin, dcel);
+  const std::vector<char> tainted = wallTaintedPits(dcel, cls);
   std::vector<AxisSegment> out;
   for (const AxisSegment &s : segments)
   {
-    if (s.face >= 0 && cls[static_cast<std::size_t>(s.face)] == 1) // channel-bottom flat only
+    // Channel-bottom flat, but not a wall-base false pocket (author 2026-07-07 "ложный карман у стенки").
+    if (s.face >= 0 && cls[static_cast<std::size_t>(s.face)] == 1 && tainted[static_cast<std::size_t>(s.face)] == 0)
     {
       out.push_back(s);
     }
