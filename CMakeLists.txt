@@ -42,6 +42,7 @@ add_library(leadline_core
   src/log.cpp
   src/predicates.cpp
   src/seabed.cpp
+  src/seabed_verif.cpp
   src/truth_field.cpp
   src/contour_extract.cpp
   src/contour_generalize.cpp
@@ -241,6 +242,10 @@ target_link_libraries(dome_gate PRIVATE leadline_core)
 add_executable(skeleton_gate tools/skeleton_gate.cpp)
 target_link_libraries(skeleton_gate PRIVATE leadline_core)
 
+# --- gate: verif_gate (v2 verification scene: recoverable thalweg + nearshore Dean strip) ---
+add_executable(verif_gate tools/verif_gate.cpp)
+target_link_libraries(verif_gate PRIVATE leadline_core)
+
 # --- diag: label_components_dump (component table + summary, 100-audit) ---
 add_executable(label_components_dump tools/label_components_dump.cpp)
 target_link_libraries(label_components_dump PRIVATE leadline_core)
@@ -323,6 +328,7 @@ add_executable(leadline_tests
   tests/curvature_test.cpp
   tests/corridor_test.cpp
   tests/skeleton_test.cpp
+  tests/seabed_verif_test.cpp
   tests/log_test.cpp
   tests/wall_zdouble_test.cpp
   tests/surface_diag_test.cpp
