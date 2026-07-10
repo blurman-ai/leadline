@@ -5,6 +5,10 @@
 #include <cstdio>
 #include <vector>
 
+#include "cdt.h"
+#include "cdt_input.h"
+#include "chart.h"
+#include "dcel.h"
 #include "geomorph/contour_correspondence.h"
 #include "geomorph/contour_graph.h"
 #include "seabed.h"
@@ -130,4 +134,40 @@ LL_TEST(corr_on_seabed_deterministic_and_covered)
   CHECK(correspond(g, lo, hi, CorrMethod::Nearest).size() == nearest.size()); // determinism
 
   CHECK(correspond(g, lo, 999.0, CorrMethod::Nearest).empty()); // non-adjacent level → nothing
+}
+
+// hLocal v2 known answer: two parallel isobaths 500 grid units apart -> every contour vertex gets
+// bandwidth base = the strip spacing (exactly 500); a sounding node stays 0 (estimator fallback).
+LL_TEST(corr_hlocal_equals_strip_spacing)
+{
+  SparseChart chart;
+  chart.scale = 1000.0;
+  Contour c10{10.0, {}};
+  Contour c20{20.0, {}};
+  for (std::int64_t x = 0; x < 1000; x += 100)
+  {
+    c10.segments.push_back(Segment{Point{x, 0}, Point{x + 100, 0}});
+    c20.segments.push_back(Segment{Point{x, 500}, Point{x + 100, 500}});
+  }
+  chart.contours = {c10, c20};
+  chart.soundings.push_back(Sounding{Point{500, 250}, 15.0, SoundingRole::Cartographic});
+  const CdtInput in = cdtInputFromChart(chart);
+  const Dcel dcel = buildDcel(delaunayConstrained(in.nodes, in.constraints));
+  const std::vector<double> h = hLocalFromCorrespondence(chart, dcel);
+  REQUIRE(h.size() == dcel.vertices.size());
+  int contourNodes = 0;
+  for (std::size_t v = 0; v < h.size(); ++v)
+  {
+    const bool onContour = dcel.vertices[v].y == 0 || dcel.vertices[v].y == 500;
+    if (onContour)
+    {
+      ++contourNodes;
+      CHECK(h[v] == 500.0); // the strip spacing, exact
+    }
+    else
+    {
+      CHECK(h[v] == 0.0); // sounding: no pin, estimator falls back to mean incident edge
+    }
+  }
+  CHECK(contourNodes == 22); // 11 vertices per line
 }

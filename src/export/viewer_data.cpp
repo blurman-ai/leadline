@@ -565,16 +565,6 @@ void emitCorrespondence(Probe &probe, const Stage4Mesh &mesh)
 namespace
 {
 
-std::map<std::pair<std::int64_t, std::int64_t>, int> vertexIndex(const Dcel &dcel)
-{
-  std::map<std::pair<std::int64_t, std::int64_t>, int> m;
-  for (std::size_t i = 0; i < dcel.vertices.size(); ++i)
-  {
-    m[{dcel.vertices[i].x, dcel.vertices[i].y}] = static_cast<int>(i);
-  }
-  return m;
-}
-
 // Steepest non-flat face incident to vertex vi — the start face for a downhill trace; -1 if none.
 int steepestIncidentFace(const TinField &tin, const Dcel &dcel, int vi)
 {

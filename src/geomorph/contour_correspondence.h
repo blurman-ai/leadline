@@ -3,6 +3,7 @@
 #include <array>
 #include <vector>
 
+#include "dcel.h"
 #include "geomorph/contour_graph.h"
 
 namespace leadline
@@ -42,5 +43,13 @@ struct Corr
 // `targetLevel` (must be adjacent rungs; empty if either level is absent from the ladder).
 [[nodiscard]] std::vector<Corr> correspond(const ContourGraph &g, double sourceLevel, double targetLevel,
                                            CorrMethod method);
+
+// hLocal v2 (117 part 3 / handoff §4): per-vertex kernel bandwidth base = the CROSS-STRUCTURE
+// spacing, i.e. the distance from a contour vertex to its corresponding point on the ADJACENT
+// isobath (Nearest method for total coverage; min over both neighbour rungs). Indexed by mesh node
+// (dcel); non-contour nodes stay 0 -> the estimator falls back to the mean incident edge. Units:
+// grid (same as AnisoField.hLocal), so the h/feature ratio is chart-scale-free by construction.
+// Deterministic (ladder + line/vertex order).
+[[nodiscard]] std::vector<double> hLocalFromCorrespondence(const SparseChart &chart, const Dcel &dcel);
 
 } // namespace leadline

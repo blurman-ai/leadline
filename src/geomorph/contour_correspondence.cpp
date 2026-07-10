@@ -2,7 +2,10 @@
 
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <limits>
+#include <map>
+#include <utility>
 
 namespace leadline
 {
@@ -217,6 +220,35 @@ std::vector<Corr> correspond(const ContourGraph &g, double sourceLevel, double t
     }
   }
   return correspondByLines(source, target, method);
+}
+
+std::vector<double> hLocalFromCorrespondence(const SparseChart &chart, const Dcel &dcel)
+{
+  const ContourGraph g = buildContourGraph(chart);
+  const std::map<std::pair<std::int64_t, std::int64_t>, int> vidx = vertexIndex(dcel);
+  std::vector<double> h(dcel.vertices.size(), 0.0);
+  for (const double level : g.levels)
+  {
+    for (const double nb : neighborLevels(g, level))
+    {
+      for (const Corr &c : correspond(g, level, nb, CorrMethod::Nearest))
+      {
+        if (!c.valid)
+        {
+          continue;
+        }
+        const auto it = vidx.find({std::llround(c.from[0]), std::llround(c.from[1])});
+        if (it == vidx.end())
+        {
+          continue; // contour vertex not a mesh node (e.g. generalized away) — no bandwidth pin
+        }
+        const double s = std::hypot(c.to[0] - c.from[0], c.to[1] - c.from[1]);
+        double &hv = h[static_cast<std::size_t>(it->second)];
+        hv = (hv <= 0.0 || s < hv) ? s : hv; // min over adjacent contours = the narrowest strip
+      }
+    }
+  }
+  return h;
 }
 
 } // namespace leadline

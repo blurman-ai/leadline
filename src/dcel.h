@@ -1,5 +1,8 @@
 #pragma once
 
+#include <cstdint>
+#include <map>
+#include <utility>
 #include <vector>
 
 #include "cdt.h"
@@ -39,5 +42,10 @@ Dcel buildDcel(const ConstrainedTriangulation &ct);
 
 // Face across half-edge he accounting for walls: -1 if he is a wall (barrier) or hull boundary.
 [[nodiscard]] int neighborFace(const Dcel &dcel, int he);
+
+// Vertex lookup by exact integer coordinate (chart originals are never moved, so a chart point maps
+// to at most one node). Shared by layers that bind chart geometry back to mesh nodes (viewer
+// slope-lines, hLocal fill).
+[[nodiscard]] std::map<std::pair<std::int64_t, std::int64_t>, int> vertexIndex(const Dcel &dcel);
 
 } // namespace leadline

@@ -32,6 +32,7 @@
 #include "cdt_input.h"
 #include "chart.h"
 #include "dcel.h"
+#include "geomorph/contour_correspondence.h"
 #include "geomorph/feature_support.h"
 #include "geomorph/flat_correct.h"
 #include "geomorph/thalweg.h"
@@ -871,11 +872,13 @@ std::vector<double> localFeatureScale(const TinField &tin, const AnisoField &af,
   return out;
 }
 
-int runTune()
+int runTune(double targetScaleDenom)
 {
   const GridSpec spec{401, 401, 0.0, 0.0, 2.5, 2.5};
   const TruthField truth = sampleSeabed(SeabedParams{}, spec);
-  const Stage4Mesh base = buildStage4Mesh(truth);
+  // denom > 0 = 086-thinned chart: contour-vertex density then matches a real generalized chart,
+  // which changes which bandwidth BASE wins (raw contours make the mean incident edge tiny).
+  const Stage4Mesh base = buildStage4Mesh(truth, targetScaleDenom);
   const WallField wfBase = buildWallField(base.dcel, base.tin);
   const std::vector<double> levels = chartLevelsUnique(base.chart);
   const UpscaleAuditReport audit = runUpscaleAudit(base);
@@ -886,8 +889,8 @@ int runTune()
   {
     int k;
     double h;
-    double a; // aMax: along-structure stretch — narrow ACROSS the channel without starving the fit
-    bool adaptive;
+    double a;     // aMax: along-structure stretch — narrow ACROSS the channel without starving the fit
+    int adaptive; // 0 = global h, 1 = localFeatureScale (adaptive-v1, lost), 2 = correspondence spacing (hLocal v2)
   };
   // Round 1 (coarse, both meshes) found: base k2 h0.35 best (channel 49.5%); densified mesh
   // POISONS the fit (inserted P1-z nodes make the stencil self-referential -> closure ~0), so the
@@ -895,8 +898,12 @@ int runTune()
   // Round 3: ADAPTIVE bandwidth (hLocal = local feature scale, hScale = the fraction of it)
   // against the best global configs. Round-1/2 history: global optimum k2 h0.35 (channel 49.5%),
   // plateau 49-50 for h in [0.30,0.40]; aMax 8/12 no help; densified mesh poisons the fit.
-  const Cfg cfgs[] = {{2, 0.35, 4.0, false}, {2, 0.75, 4.0, true}, {2, 0.50, 4.0, true},
-                      {2, 0.35, 4.0, true},  {2, 0.25, 4.0, true}, {1, 0.50, 4.0, true}};
+  // Round 4 (hLocal v2, handoff §4): bandwidth base = correspondence spacing between adjacent
+  // isobaths (adaptive=2). The промер: the optimum hScale over this base must CONVERGE across
+  // charts (synthetic + the three real CV charts) — a global fraction of a local physical scale.
+  const Cfg cfgs[] = {{2, 0.35, 4.0, 0}, {2, 0.75, 4.0, 1}, {2, 0.50, 4.0, 1}, {2, 0.35, 4.0, 1}, {2, 0.25, 4.0, 1},
+                      {1, 0.50, 4.0, 1}, {2, 1.00, 4.0, 2}, {2, 0.75, 4.0, 2}, {2, 0.50, 4.0, 2}, {2, 0.35, 4.0, 2},
+                      {2, 0.25, 4.0, 2}, {2, 0.20, 4.0, 2}, {2, 0.15, 4.0, 2}, {2, 0.10, 4.0, 2}};
   (void)p1;
   (void)wfP1;
   for (const Cfg &c : cfgs)
@@ -907,12 +914,17 @@ int runTune()
     ap.aMax = c.a;
     ap.tension = false; // vgrad/tension feed only the CT path; MlsC0 sweep does not use them
     AnisoField af = buildAnisoField(base.tin, base.dcel, ap);
-    if (c.adaptive)
+    if (c.adaptive == 1)
     {
       af.hLocal = localFeatureScale(base.tin, af, base.dcel, 0.5);
     }
+    else if (c.adaptive == 2)
+    {
+      af.hLocal = hLocalFromCorrespondence(base.chart, base.dcel);
+    }
     char tag[48];
-    std::snprintf(tag, sizeof(tag), "base k%d h%.2f %s", c.k, c.h, c.adaptive ? "ADAPT" : "global");
+    const char *kind = c.adaptive == 2 ? "CORR" : (c.adaptive == 1 ? "ADAPT" : "global");
+    std::snprintf(tag, sizeof(tag), "base k%d h%.2f %s", c.k, c.h, kind);
     tuneConfig(tag, base, af, wfBase, truth, levels);
   }
   return 0;
@@ -972,6 +984,21 @@ int runRealChart(const std::string &path, int budget)
   const Stage4Mesh adaptMesh{base.tin, base.dcel, std::move(afAdapt), base.quant, base.chart};
   printCv("real-adapt", cvReport(adaptMesh, wfB, sp.heldOut));
 
+  // hLocal v2 (handoff §4): bandwidth base = correspondence spacing. The промер across charts is
+  // CONVERGENCE of the optimal hScale over this base (kill if per-chart optima still diverge).
+  const std::vector<double> hCorr = hLocalFromCorrespondence(base.chart, base.dcel);
+  for (const double hs : {0.25, 0.35, 0.5, 0.75, 1.0})
+  {
+    AnisoParams ap;
+    ap.hScale = hs;
+    AnisoField af = buildAnisoField(base.tin, base.dcel, ap);
+    af.hLocal = hCorr;
+    const Stage4Mesh m{base.tin, base.dcel, std::move(af), base.quant, base.chart};
+    char tag[32];
+    std::snprintf(tag, sizeof(tag), "real-corr h%.2f", hs);
+    printCv(tag, cvReport(m, wfB, sp.heldOut));
+  }
+
   RefineParams rp = upscaleRefineParams();
   rp.maxIterations = budget;
   const UpscaleAuditReport audit = runUpscaleAudit(base, rp);
@@ -993,7 +1020,7 @@ int main(int argc, char **argv)
   }
   if (argc > 1 && std::string(argv[1]) == "--tune")
   {
-    return runTune();
+    return runTune(argc > 2 ? std::atof(argv[2]) : 0.0);
   }
   if (argc > 1 && std::string(argv[1]) == "--density")
   {

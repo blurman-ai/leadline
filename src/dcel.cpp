@@ -98,4 +98,14 @@ Dcel buildDcel(const ConstrainedTriangulation &ct)
   return d;
 }
 
+std::map<std::pair<std::int64_t, std::int64_t>, int> vertexIndex(const Dcel &dcel)
+{
+  std::map<std::pair<std::int64_t, std::int64_t>, int> m;
+  for (std::size_t i = 0; i < dcel.vertices.size(); ++i)
+  {
+    m[{dcel.vertices[i].x, dcel.vertices[i].y}] = static_cast<int>(i);
+  }
+  return m;
+}
+
 } // namespace leadline
