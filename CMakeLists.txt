@@ -39,6 +39,7 @@ endif()
 # --- core library ---------------------------------------------------------
 add_library(leadline_core
   src/quantizer.cpp
+  src/log.cpp
   src/predicates.cpp
   src/seabed.cpp
   src/truth_field.cpp
@@ -322,6 +323,7 @@ add_executable(leadline_tests
   tests/curvature_test.cpp
   tests/corridor_test.cpp
   tests/skeleton_test.cpp
+  tests/log_test.cpp
   tests/wall_zdouble_test.cpp
   tests/surface_diag_test.cpp
   tests/section_probe_test.cpp
