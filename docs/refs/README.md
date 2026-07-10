@@ -1,8 +1,51 @@
-# Reference sources on thalwegs / channel networks (Stage 4)
+# docs/refs — local knowledge base index
 
-Freely available public works on thalweg, channel and valley-line extraction — selected for
-clean-room (CLAUDE.md §1: methods without public source not taken) and to clear paywall-blockers from
-Stage 4 tasks and `docs/GEOMORPHOLOGY_METHODS.md` §6, §13.
+Compiled/last reorganized 2026-07-10 (backlog task #121, "local knowledge base: consolidate ALL
+external findings into docs/refs"). Every externally-sourced method/claim the project relies on
+should have a LOCAL digest here, so a future session never needs to re-search the web for
+already-settled knowledge. **REFERENCE ONLY — not ground truth**; each digest carries its own
+per-entry confidence flag ([verified from document] / [search-snippet only] / [from project docs
+only — verify before external citation]) — check the flag before citing externally (in an article,
+a DECISIONS.md entry, or GLOSSARY.md).
+
+The master technical reference that most digests condense is `docs/GEOMORPHOLOGY_METHODS.md`
+(the "dossier") — it already carries full per-method formulas, algorithms, clean-room notes and its
+own verification tags ("(verified)" / "(uncertain)" / rejected stop-flags from a prior deep-research
+pass). These `docs/refs/*_DIGEST.md` files exist ALONGSIDE it as citation-only, topic-clustered,
+portable summaries (no formulas/algorithm detail) matching the original two digests' compact style.
+
+## Index of digests
+
+| Digest | Topic |
+|---|---|
+| `THALWEG_CHANNEL_ALGO_DIGEST.md` | Thalweg/channel-line tracing on a DTM: D8-LTD (Orlandini 2003/2009), GeoNet geodesic (Passalacqua 2010), Thommeret 2010, LANDMARK (Moretti-Orlandini 2023) — the 5-paper synthesis on "no post-hoc smoothing, prevention at trace time" |
+| `SYNTHETIC_FIXTURE_DESIGN_DIGEST.md` | v2 verification-fixture design: dredged-channel flat bed (PIANC/USACE/S-57), Dean equilibrium beach profile, thalweg-slope-vs-cross-slope contrast |
+| `CDT_PREDICATES_DIGEST.md` | Exact geometric predicates (Shewchuk), Delaunay/CDT construction (Bowyer-Watson, Anglada, Sloan), walk-based point location, off-center Steiner refinement (Ungor), snap-rounding (Hobby, Halperin-Packer), isobath contouring/degeneracy (marching-squares lineage, Simulation of Simplicity) |
+| `CONTOUR_SKELETON_MEDIAL_AXIS_DIGEST.md` | Chordal Axis Transform (Prasad 1997) + Voronoi medial axis (Thibault-Gold 2000, Dakowicz-Gold) as the thalweg/ridge PRIOR from contour shape alone (tasks 083/120) |
+| `CORRESPONDENCE_SLOPE_LINES_DIGEST.md` | Contour-to-contour correspondence (Christiansen-Sederberg, Fuchs-Kedem-Uselton, Gale-Shapley stable matching) and slope-line/steepest-path reconstruction (Hormann-Spinello-Schroder, Ardiansyah-Yokoyama) — tasks 090/091/092 |
+| `TERRAIN_MORPHOMETRY_FLOW_DIGEST.md` | Slope/aspect/curvature on TIN, D8/D-infinity flow, flow accumulation, drainage enforcement/carving (Hutchinson/ANUDEM, Priority-Flood), morphometric point classification (Wood 1996, TPI), surface networks + Morse-Smale/persistence (tasks #108/#113) |
+| `TIN_INTERPOLATION_SMOOTHNESS_DIGEST.md` | P1/natural-neighbor/Coons/Clough-Tocher/Powell-Sabin interpolation, C0-vs-C1 smoothness measurement, crease/breakline detection, data-dependent triangulation (Dyn-Levin-Rippa ABN) |
+| `CHART_STANDARDS_GENERALIZATION_DIGEST.md` | IHO S-57/S-58/S-4/S-44/S-67/S-68/S-101/S-129 chart-format semantics; Douglas-Peucker/Chaikin simplification and generalization; rule-of-V's contour-bend typing |
+| `ROUTING_UKC_CONFIDENCE_DIGEST.md` | UKC passability (PIANC 121-2014), advisory TIN routing cost (He 2024, Mannarini 2016), confidence/uncertainty field (Etherington 2020, Amante-Eakins 2016), AIS overlay background |
+
+## Coverage table (cited-source-cluster -> digest, or reason not digested)
+
+| Source cluster (as swept from GLOSSARY/DECISIONS/THIRD_PARTY/ALGO_WIKI/JOURNEY/backlog) | Digest file | Notes |
+|---|---|---|
+| Thalweg/channel-line raster papers (Orlandini x2, Passalacqua, Thommeret, Moretti-Orlandini) | `THALWEG_CHANNEL_ALGO_DIGEST.md` | pre-existing, not touched by #121 |
+| Verification-fixture design (PIANC/USACE/Dean/Bruun/Cohen) | `SYNTHETIC_FIXTURE_DESIGN_DIGEST.md` | pre-existing, not touched by #121 |
+| Exact predicates, CDT/Delaunay construction, point location, Steiner/off-center refinement, snap-rounding, contouring degeneracy (SoS) | `CDT_PREDICATES_DIGEST.md` | new (#121) |
+| Chordal Axis Transform + Voronoi medial axis from contours | `CONTOUR_SKELETON_MEDIAL_AXIS_DIGEST.md` | new (#121); resolved a real gap — "Prasad 1997" had no full citation anywhere in the project's own docs before this pass |
+| Contour correspondence + slope-line reconstruction | `CORRESPONDENCE_SLOPE_LINES_DIGEST.md` | new (#121) |
+| Slope/aspect/curvature, D8/D-infinity, flow accumulation, drainage enforcement/carving, morphometric classification, surface networks, Morse-Smale/persistence | `TERRAIN_MORPHOMETRY_FLOW_DIGEST.md` | new (#121); largest cluster |
+| TIN interpolation methods (P1/NN/Coons/CT/Powell-Sabin), smoothness measurement, crease/breakline detection, DDT | `TIN_INTERPOLATION_SMOOTHNESS_DIGEST.md` | new (#121) |
+| IHO S-series chart standards; Douglas-Peucker/Chaikin/generalization | `CHART_STANDARDS_GENERALIZATION_DIGEST.md` | new (#121) |
+| UKC/PIANC, advisory routing cost, confidence field, AIS background | `ROUTING_UKC_CONFIDENCE_DIGEST.md` | new (#121) |
+| Agent geometry validation / CAD-loop references (#100/#103) | *(this file, section below)* | already lives directly in this README — not split into a separate digest, kept as-is |
+| Dataset licensing (EMODnet/GEBCO/NOAA BlueTopo/Marine Cadastre AIS/DMA/BarentsWatch) | **not digested: already covered in `docs/DATA_SOURCES.md`** and `docs/GEOMORPHOLOGY_METHODS.md` §11 | licensing/access detail, not an external METHOD — out of #121's method-digest scope |
+| `docs/GEOMORPHOLOGY_METHODS.md` itself (the "dossier") | **not digested: it IS the master technical reference** these digests condense; read it directly for formulas/algorithms/full clean-room notes, not just citations | — |
+| `backlog/citation_decisions.md` (7 clean-room stop-point citations, 2026-06-27) | folded into `CORRESPONDENCE_SLOPE_LINES_DIGEST.md` + `ROUTING_UKC_CONFIDENCE_DIGEST.md` + `TIN_INTERPOLATION_SMOOTHNESS_DIGEST.md` | source sheet itself left in place, not deleted |
+| "Bai-Latecki-Lee 2007" (named in the #121 task brief as an expected skeleton-cluster member) | **not digested: not actually cited anywhere in the project** (grepped GLOSSARY/DECISIONS/ALGO_WIKI/backlog/JOURNEY — zero hits) | recorded so nobody assumes it was missed; it was never adopted |
 
 ## Storage policy (important for portfolio repo)
 

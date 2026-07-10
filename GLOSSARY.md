@@ -63,10 +63,13 @@ CLAUDE.md §1). Expands as new concepts emerge.
 - **Thalweg** — LINE of greatest depths along channel (channel bed axis, 1D). On sparse contours constructed from medial
   axis and asymmetrically pulled to deepest visible sounding (deep-bias). NOT synonym for "channel". *Aumann, Ebner &
   Tang 1991 (skeleton lines from contours); Thibault & Gold 2000.*
-- **Channel** — AREA-corridor (2D) where bed deepens toward center (kc<0, both flanks shoal outward); thalweg is its bed
-  axis. *Peckham 2011; Wood 1996.*
-- **Ridge / bank** — mirror of channel: bed shallows toward center (kc>0). Bank is special case (shallow protrusion-hazard,
-  anchored to shallowest sounding, shoal-bias; bank-lift — 042). *Wood 1996.*
+- **Channel** — AREA-corridor (2D) where bed deepens toward center; thalweg is its bed axis. NOTE: the per-face
+  plan-curvature sign (kc<0) as the OPERATIVE definition was rejected in #108/#113 (scatter, not corridors — see
+  docs/ALGO_WIKI.md); the corridor comes from the persistence network, curvature remains an areal background weight.
+  *Peckham 2011; Wood 1996 (background only).*
+- **Ridge / bank** — mirror of channel: bed shallows toward center (same #108 demotion of the per-face kc>0 sign).
+  Bank is special case (shallow protrusion-hazard, anchored to shallowest sounding, shoal-bias; bank-lift — 042).
+  *Wood 1996 (background only).*
 - **Slope** — transit region (|kc|≤τ or flank signs diverge): no directed reconstruction, nothing augmented. *Peckham 2011.*
 - **Medial axis / skeleton** — SYMMETRIC axial between pair of contours (dual to CDT); prior for thalweg/ridge line where
   no soundings. *Thibault & Gold 2000; Prasad 1997 (Chordal Axis Transform).*
