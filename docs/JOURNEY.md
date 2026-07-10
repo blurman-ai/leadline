@@ -2026,3 +2026,43 @@ contradiction candidates — the author asked exactly for this pass:
    2017/2025 entries) — marked [incomplete] in the digests; complete before citing externally.
 Bonus: Prasad 1997 (Chordal Axis Transform) was cited project-wide with no full source — now
 pinned: CNLS Newsletter No. 139, LALP-97-010-139, Los Alamos National Laboratory.
+
+### The isobath eye: judge like a mathematician and a cartographer (2026-07-11)
+
+Author steer: "научись смотреть как математик и картограф — на поверхность и на изобаты". The
+pipeline's product IS isobaths densified between charted ones, so the verdict instrument now draws
+exactly them: `tools/isobath_gate` marches MID-level isobaths (between adjacent chart rungs) of the
+naive TIN and of the geomorph surface (viewer's own sub-lattice; C0 jumps stay visible as breaks)
+against the truth's, and prints the mathematician's numbers (components, noise islands, length,
+mean turning angle). First run caught four facts the rmse tables never showed:
+1. Geomorph mid-isobaths are cartographic CONFETTI — 235-327 stitched components vs truth's 2-5,
+   mean turn 15-20° vs 1° — the per-face C0 field breaks the PRODUCT, not just the wrinkle gauge.
+2. Yet on real structure (flanks, bank ring) the red curves track truth CLOSER than naive — the
+   field adds geomorphology where there is geomorphology.
+3. Naive's 12.5 m line zigzags at 13.5° mean turn — the #084 DDT "railroad" measured in product
+   space.
+4. On v2 the naive TIN bows the sounding-free Dean strip's isobaths tens of meters seaward (P1 sag
+   between bounding isobaths) — invisible in the strip rmse 0.256; geomorph holds the position
+   (bias ~0) but pays with zigzag at the channel-wall corridor, which is where its worse rmse
+   (0.373) actually lives. Aggregate numbers hid both; the eye separates them.
+Fix landed from finding 1's autopsy: the field now returns EXACT silence on flat faces (case-2
+contract enforcement; --spots flats harm = +0.000 exactly). Honest note: that did NOT remove the
+confetti — an exactly-flat face at level L cannot produce an L±2.5 segment at all, so the confetti
+is C0-jump territory (densify-then-read / smoother blend — the known line, now with a product-space
+промер to judge it by).
+
+### hLocal v2 measured: the bandwidth base story inverts on chart-realistic density (2026-07-11)
+
+`hLocalFromCorrespondence` (spacing to the corresponding point on the adjacent isobath, #092 layer →
+117 §4 design) + lab wiring (--tune CORR configs, --tune <denom>, --real corr ladder). Interim
+tally, final NY/AK runs pending:
+- RAW synthetic (dense marching-squares vertices): mean-edge base wins big (channel 49.5% vs CORR
+  26.5% at its own optimum h0.15) — but that vertex density does not exist on real charts;
+- 086-THINNED synthetic (chart-realistic): the global mean-edge base COLLAPSES (channel 4.9%),
+  CORR holds 19-22% with optimum hScale 0.25-0.35;
+- real US5CA13M: CORR h0.35 → +10.79% CV vs +4.45% global h0.35 (optimum at 0.35, exactly the
+  hypothesized window).
+Reading: the mean incident edge was never a physical scale — it is an artifact of contour vertex
+density; the correspondence spacing is the physical cross-structure scale and transfers. The 117
+"bandwidth does not transfer" riddle looks solved by construction, pending the NY/AK convergence
+tally.
