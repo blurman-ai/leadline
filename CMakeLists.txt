@@ -246,6 +246,10 @@ target_link_libraries(skeleton_gate PRIVATE leadline_core)
 add_executable(verif_gate tools/verif_gate.cpp)
 target_link_libraries(verif_gate PRIVATE leadline_core)
 
+# --- gate: isobath_gate (isobath eye: mid-level isobaths of naive/geomorph/truth) ---
+add_executable(isobath_gate tools/isobath_gate.cpp)
+target_link_libraries(isobath_gate PRIVATE leadline_core)
+
 # --- diag: label_components_dump (component table + summary, 100-audit) ---
 add_executable(label_components_dump tools/label_components_dump.cpp)
 target_link_libraries(label_components_dump PRIVATE leadline_core)
