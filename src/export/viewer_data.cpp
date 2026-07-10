@@ -19,6 +19,7 @@
 #include "geomorph/contour_graph.h"
 #include "geomorph/contour_slope_line.h"
 #include "geomorph/flow_direction.h"
+#include "geomorph/skeleton.h"
 #include "geomorph/slope.h"
 #include "geomorph/wall_zdouble.h"
 #include "interpolate/sample.h"
@@ -674,6 +675,36 @@ void emitSlopeLines(Probe &probe, const Stage4Mesh &mesh)
   }
   emitSegLayer(probe, arrived, "slopeline/arrived", "#38d16a"); // reached the deeper isobath
   emitSegLayer(probe, stalled, "slopeline/stalled", "#8a8f98"); // barriered on flat/pit/valley first
+}
+
+void emitThalweg(Probe &probe, const Stage4Mesh &mesh)
+{
+  const StageScope s = probe.stage("thalweg");
+  constexpr double kMinLenM = 20.0; // world meters — the skeleton_gate defaults
+  constexpr double kTolM = 2.0;
+  const std::vector<AxisSegment> pruned =
+      pruneSkeletonComponents(thalwegFromChart(mesh.chart), kMinLenM * mesh.chart.scale);
+  int hint = 0;
+  std::vector<Vec3> segs;
+  for (const std::vector<Point> &poly : skeletonPolylines(pruned, kTolM * mesh.chart.scale))
+  {
+    for (std::size_t i = 0; i + 1 < poly.size(); ++i)
+    {
+      const int f0 = locateFace(mesh.dcel, poly[i], hint);
+      hint = f0 >= 0 ? f0 : hint;
+      const int f1 = locateFace(mesh.dcel, poly[i + 1], hint);
+      hint = f1 >= 0 ? f1 : hint;
+      if (f0 < 0 || f1 < 0)
+      {
+        continue; // axis endpoint outside the product hull (rare): skip the segment, don't guess z
+      }
+      segs.push_back(corrWorld(mesh.quant, {static_cast<double>(poly[i].x), static_cast<double>(poly[i].y)},
+                               baryDepth(mesh.tin, f0, poly[i])));
+      segs.push_back(corrWorld(mesh.quant, {static_cast<double>(poly[i + 1].x), static_cast<double>(poly[i + 1].y)},
+                               baryDepth(mesh.tin, f1, poly[i + 1])));
+    }
+  }
+  emitSegLayer(probe, segs, "thalweg/scaffold", "#ff5533");
 }
 
 } // namespace leadline

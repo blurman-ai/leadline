@@ -106,4 +106,10 @@ void emitCorrespondence(Probe &probe, const Stage4Mesh &mesh);
 // "slopeline/stalled" (flow barriered on a flat/pit/valley before arriving — the sparse-TIN reality).
 void emitSlopeLines(Probe &probe, const Stage4Mesh &mesh);
 
+// #120 scaffold thalweg as its own layer "thalweg/scaffold" (083's named промер: the skeleton is
+// judged in the 3D gate). Geometry from the soundings-free scaffold (thalwegFromChart, pruned at
+// the skeleton_gate defaults 20 m / 2 m); z = the PRODUCT mesh's naive read at each vertex, so the
+// line lies on the displayed surface.
+void emitThalweg(Probe &probe, const Stage4Mesh &mesh);
+
 } // namespace leadline
