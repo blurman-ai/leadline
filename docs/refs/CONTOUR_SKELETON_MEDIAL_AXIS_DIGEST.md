@@ -22,8 +22,9 @@ for the flow-based family. **REFERENCE ONLY — not ground truth**, confidence f
 - **Known limitation, project-documented (task 120):** raw CAT is sensitive to boundary-sample
   irregularity ("angularities") and, in leadline's usage, a CAT segment only exists where a face has
   two contour<->contour edges — an interior sounding vertex can puncture the chordal axis inside a
-  pocket. Task 120 designs a pocket-boundary-local re-triangulation fix; this is leadline's own
-  adaptation, not from Prasad. Follow-on published fixes to CAT's angularity (not adopted by
+  pocket. Task 120 fixed this (2026-07-10) with a soundings-free SCAFFOLD CDT (thalwegFromChart:
+  bounding contours + walls only; pocket-boundary-local re-triangulation kept as fallback); this is
+  leadline's own adaptation, not from Prasad. Follow-on published fixes to CAT's angularity (not adopted by
   leadline, recorded for completeness): **Prasad group's own rectification papers** — "Rectification
   of the Chordal Axis Transform and a New Criterion for Shape Decomposition," *DGCI 2005* (Springer
   LNCS 3429), and the journal version in *Image and Vision Computing*, add edge valuations to smooth
