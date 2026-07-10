@@ -2066,3 +2066,23 @@ Reading: the mean incident edge was never a physical scale — it is an artifact
 density; the correspondence spacing is the physical cross-structure scale and transfers. The 117
 "bandwidth does not transfer" riddle looks solved by construction, pending the NY/AK convergence
 tally.
+
+### hLocal v2 final tally: KILLED by its own pre-registered criterion (2026-07-11)
+
+The handoff §4 промер said: per-chart optima over the correspondence-spacing base must CONVERGE to
+a global hScale ~0.3-0.4, kill otherwise. Full tally (held-out CV, reduct%):
+- US5CA13M (n=608): corr optimum 0.35 (+10.79 vs +4.45 global) — the poster child;
+- US5NY1CM (n=693): corr 0.35 is NEGATIVE (−1.70), optimum sits at 1.00 (+4.15), curve bimodal;
+- US4AK3DA (n=26): optimum 1.00 (+6.02); production mean-edge base still best there (+6.84);
+- synthetic 086-thinned: optimum 0.25-0.35 (21.6% closure vs global's 4.9);
+- synthetic raw: optimum 0.15 and the mean-edge base wins big (49.5) — but raw vertex density is
+  not chart-realistic (086 exists precisely because of that).
+Verdict: optima span 0.25-1.00 → KILL the "one global fraction of correspondence spacing" claim.
+What survives: (a) the mean incident edge is NOT a physical scale — it collapses on thinned charts
+(49.5→4.9); (b) correspondence spacing IS the right physical scale on shelf-type charts (CA13M,
+thinned synthetic) but its universal fraction does not exist; (c) 117 part 3 stands confirmed from
+a second angle — no bandwidth knob reaches the targets; the designed case-1 answer remains the
+091/092 profile mechanism. Production untouched (hScale 1.0, hLocal empty); the fill function and
+lab configs stay as промер infrastructure. Bonus lesson: the NY run spends ~20 min in the O(n²)
+nearest-correspondence on a full harbor chart — a grid bucket index is queued as a small follow-up
+before 091 leans on this layer.

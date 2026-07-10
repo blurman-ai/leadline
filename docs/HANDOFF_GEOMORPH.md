@@ -62,10 +62,11 @@ the author's pick. Read #117 (Findings + Parts 2-3) and `backlog/new/092_*.md`
 3. **091 profile spike** (Hormann profiles over 092 slope-lines). Own kill criterion:
    `upscale_lab --spots` channel-slopes median ≥60% closure, wrongDir <25%, bank/slope
    not worse than 49.5/22.0/27.3; else kill and report.
-4. **hLocal v2** (bandwidth from correspondence spacing — formula §4). Промер:
-   re-run `--tune` sweep with hLocal filled on synthetic + US5CA13M + US5NY1CM +
-   US4AK3DA; claim under test = per-chart optima CONVERGE (a global hScale ~0.3-0.4
-   works everywhere). Kill if optima still diverge.
+4. **hLocal v2 — RESOLVED 2026-07-11: KILLED by its own criterion.** Optima span 0.25 (CA13M,
+   thinned synthetic) to 1.00 (NY, AK) — no universal fraction. Keep: corr spacing beats the
+   mean-edge base on chart-realistic vertex density (mean edge collapses 49.5→4.9 on the thinned
+   chart — it was a density artifact, not a scale). Fill fn + lab configs remain as промер
+   infrastructure; production hScale stays 1.0. See JOURNEY 2026-07-11.
 5. **#115 provenance flags** (unblocks running the estimator on densified meshes).
 6. **Case-2 thalweg stage** — executable spec: **#118** (bed-lines: channel centerline +
    thalweg on flats; geometry first, depth deferred; per-point check sounding; lit digest
