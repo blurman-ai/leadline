@@ -103,3 +103,14 @@ time. (D) insertion/carving unchanged (029 machinery). Anti-jaggedness is handle
 time per the lit digest (`docs/refs/THALWEG_CHANNEL_ALGO_DIGEST.md`) — no post-hoc smoothing
 without a citation. Execution spec incl. the per-point check sounding table lives in #118 —
 this task keeps ownership of the skeleton (A, committed) and its /view layer.
+
+## Progress 2026-07-10 — pocket classifier reworked (component + bounding-isobath verdict)
+
+floodFlatClass now gives ONE verdict per connected flat pocket from apex depths across its
+BOUNDING contour edges; interior soundings carry no vote (they poisoned the old per-rim flood race
+— a 12 m fairway sounding re-labeled a whole 10 m tongue "bank" on the v2 fixture). v1 gate:
+channel improved (21 verts mean 1.2), true gully at (250,260) now found; real US5NY1CM A/B: no
+regression. Tests updated to chart-realistic fixtures (pocket bounded by a constrained isobath).
+Diagnostic: LL_LOG=SKELETON prints the pocket summary. REMAINING STRUCTURAL LIMIT: soundings
+puncture CAT chords themselves → axis holes; the boundary-CAT redesign is specced as #120 with its
+промеры (verif_gate coverage bins; US5NY1CM continuous-axis bar).

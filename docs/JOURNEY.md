@@ -1917,3 +1917,112 @@ Conclusion: the extension needs a MONOTONE-STRIP visibility (cross only the cont
 levels, not a bank's) — exactly detectBankLifts' 059-B4 rule, reused, not a straight-line test. And a
 prior question: is the deep-basin medial axis already "the thalweg" (shallow mouth = densification), or
 must the line be pushed into the inclined mouth? Left for the author's eye before productizing.
+
+### The bridge was a mixup; limit to flat faces + verify
+
+Author: "почему ты вдруг тальвегом решил что-то пересекать? он же на плоскости строится." I had merged
+two concerns — the thalweg (BUILT on the flat, crosses nothing) and channel-continuity through the
+inclined mouth (a separate densify/carve job). Reverted the whole bridge experiment. New scope: limit to
+flat faces and prove it works. Added a promer to the gate: overlay the held-out analytic centerline (T)
+and print each thalweg vertex's offset from it. Result — where the flat exists the medial line sits on
+the real axis: on-channel verts=14 mean=1.6 (σ=38), i.e. dead on.
+
+Then "б и в": verify on REAL ENC + the false pocket at the quay.
+- **Real ENC** (US5NY1CM harbor via readChart → buildMeshFromChart; the gate now takes a .chart). A raw
+  DEM is the WRONG input — marching-squares on unsmoothed bathymetry follows survey stripes (trench_80
+  gave noise); real ENC isobaths are already cartographer-generalised. On the harbor the flat-thalweg
+  finds the flat-bottomed DREDGED pockets (pit=4464, bank=6070) but only as short fragments — same
+  limit as analytic (flats only where the bed is flat), not a continuous nav-channel line.
+- **A real crash caught by real data**: buildAdjacency did nbr.resize(max(a,b)+1) PER SEGMENT, which
+  SHRINKS when a later segment references only low ids → nbr shorter than the vertex set → traceChain
+  read out of bounds → segfault (only on dense real contours where ids reorder). Fixed: assign all ids
+  first, size nbr once. Regression test skeleton_polyline_adjacency_no_shrink. This is the headline win
+  of "verify on real data".
+- **False pocket at the quay** (в): the 2 off-channel vertices sat at world (743–753, 418–433), hard
+  against the wall (x=770). The quay severs the deep side of the environment, so detectFlatFeatures
+  (which ignores wall neighbours as barriers) misreads the wall-base terrace as a pit. Fix: taint any
+  pit COMPONENT that touches a wall anywhere (flood) and drop it whole — per-face was not enough (the
+  axis face is interior to the pocket). Analytic promer off-channel 2 → 0; main thalweg unchanged
+  (on-channel 10, mean 1.8). Test thalweg_drops_wall_tainted_pocket.
+
+### The verification fixture must make recovery POSSIBLE — and it caught two real defects (2026-07-10)
+
+Author steer: verify that geomorph points really land near the source grid; if they can't, the TEST
+is wrong, not (only) the algorithm. Plus: real channel bottoms are HORIZONTAL (dredging holds a
+project depth — confirmed: PIANC 121-2014, USACE EM 1110-2-1613, S-57 DRGARE one-DRVAL semantics),
+the nearshore is a gentle convex slope (Dean 1991 h=A·y^(2/3)), and the fixture must carry fairway
+soundings on the axis while keeping the nearshore strip sounding-free. Digest:
+`docs/refs/SYNTHETIC_FIXTURE_DESIGN_DIGEST.md`.
+
+- **Reproduced #117 with my own eyes first** (`upscale_lab --spots`): channel median closure −9.6%,
+  clamp cutting fits 15.8→15.0, flats holding 1.94/5.13 m — the промер instruments are complete.
+- **Chart-density sweep** (`upscale_lab --density`, new): same DEM, ladder 5/2.5/1 m × thinning.
+  Slope closure 21.9% → 89.7% (2.5 raw) / 65.6% (1.0 raw); channel −9.6% → +18.8/+23.9%; on the
+  50k-thinned (realistic) charts everything is worse than raw at the same ladder. ANSWER: yes, the
+  5 m headline chart sits at the information-starved end; the estimator's plateau is chart
+  information, not just the window model. Flats' prize (~1.9 m) survives at EVERY density — case-2
+  belongs to the thalweg stage regardless. Bonus: ladder 1 m × 1:50k thinning is UNBUILDABLE
+  (DP makes neighbouring isobaths cross) — real charts are sparse for a reason; the sweep SKIPs it
+  with a printed reason.
+- **v2 verification scene** (`src/seabed_verif.{h,cpp}`, gate `tools/verif_gate.cpp`, images in
+  `gates/verif_scene_*.png`): Dean nearshore (no soundings <5 m BY DESIGN), horizontal 12 m
+  trapezoid channel (1V:3H), fairway soundings every 100 m, one shoal. Its промеры: thalweg
+  geometry vs truth axis (offset + coverage bins), thalweg depth vs project depth (the case-2 gap:
+  naive holds 2.00 m), nearshore rmse/bias (naive bias is negative-shallow as convexity predicts;
+  today's geomorph WORSENS the strip rmse 0.256→0.373 — a clean 091/092 target).
+- **Defect 1 (classifier, FIXED): flood race + interior-sounding poisoning.** The old
+  floodFlatClass classified RIM faces by neighbor apexes (interior soundings included!) and flooded
+  verdicts in race order: one 12 m fairway sounding re-labeled the whole 10 m channel tongue "bank"
+  (the F-layer eye in the gate showed a white dashed line down the bed). New semantics: one verdict
+  per connected pocket from the apexes across its BOUNDING ISOBATH edges only — literally "the
+  thalweg is built on the flat from the bounding contours". Interior soundings get no vote (they
+  are the pocket's own deep anchors, 042). v1 gate after the fix: channel tracked better
+  (21 verts, mean 1.2 m vs 10 @ 1.8 m) AND the true gully at (250,260) is now found; the "off-
+  channel" counter now counts REAL features (gully, shoal passage) — the fixture has more true
+  relief than the old промер assumed. Real ENC A/B: no regression (0 → 0 after prune), cleaner
+  pit set (4464 → 3555 faces).
+- **Defect 2 (structural, DOCUMENTED → #120): soundings puncture the CAT itself.** A CAT segment
+  needs two contour↔contour edges in a face; every sounding's edge fan produces chord-free faces —
+  axis holes no classifier can heal. Fixture with chart-realistic fairway soundings: coverage
+  4/20 bins; sparse-sounding variant: 10/20 with offsets <1 m. US5NY1CM (3464 soundings): 2564 raw
+  segs, 0 survive pruning. The synthetic fixture reproduces the real-ENC failure — which is exactly
+  what a verification fixture is FOR. Fix design (pocket-boundary local CDT → CAT; interior
+  soundings feed depth only) is specced with промеры in `backlog/new/120_*.md`.
+- **LL_LOG runtime log tags** (gm lineage, author pick): `LL_LOG("TAG", ...)` + env
+  `LL_LOG=TAG1,TAG2|all`, stderr-only diagnostics, first consumer = pocket classifier summary.
+  No more commenting out fprintf's.
+
+Session code: seabed_verif fixture + verif_gate + --density mode + floodFlatClass rework + LL_LOG,
+tests green (334), lint clean on src/. Uncommitted (no-commit rule); commit split is the author's.
+
+### #120 same-day: the scaffold beats the puncture (2026-07-10, evening)
+
+Author: "делай сам, коммить автономно". The boundary-CAT redesign turned out to have a minimal
+form: build the axis on a SCAFFOLD CDT of the chart WITHOUT soundings (`thalwegFromChart`) — the
+bounding contours and walls are the only geometry, so interior depth marks cannot puncture the
+sleeve; the product TIN is untouched (scaffold = geometry layer only, depth stays with #118).
+Results at unchanged thresholds: v2 fixture coverage 4/20 → 15/20 bins (axis on the truth axis,
+mean 3.1 m); v1 analytic 19 verts @ 1.3 m, off-channel 0; real US5NY1CM 1 → 16 continuous
+>=200 m axes in the dredged berth pockets (`gates/thalweg_scaffold_US5NY1CM.png`). Bonus lesson
+from the ENC zero: prune thresholds are GRID units and ENC scale is 10, not 1000 — the default
+demanded a 2 km axis; scale-aware defaults queued in #120. Open fairways without a bounding deep
+isobath still carry no axis — that is the #118/#119 case, not a scaffold defect.
+
+### #121 knowledge base: the counter-check found one real doc contradiction (2026-07-10)
+
+A Sonnet sub-agent consolidated ~183 citations into 7 new docs/refs digests + a README coverage
+table (task #121: full local context, no re-searching the web). My counter-check of its
+contradiction candidates — the author asked exactly for this pass:
+1. **REAL lag, fixed:** GLOSSARY "Channel"/"Ridge" still presented the Wood-1996 per-face
+   plan-curvature sign as the OPERATIVE definition, while #108/#113 had rejected it (ALGO_WIKI:
+   "REJECTED as definition, demoted to areal background"). GLOSSARY now points at the persistence
+   network and keeps Wood as background weight. Lesson: closing a research task must sweep
+   GLOSSARY too, not only ALGO_WIKI/DECISIONS.
+2. **Not an error, warning propagated:** "Hormann" name collision — Karl Hormann 1969
+   (geomorphologist) vs Kai Hormann 2003 (C1 terrain reconstruction). GEOMORPHOLOGY_METHODS.md
+   already distinguishes them ("Karl Hormann, not Kai Hormann"); the digest now carries the same
+   warning where future sessions look first.
+3. **Incomplete citations flagged** (Bremer 2004 "et al.", Huang 2001, Li-Openshaw 1992, SoCG
+   2017/2025 entries) — marked [incomplete] in the digests; complete before citing externally.
+Bonus: Prasad 1997 (Chordal Axis Transform) was cited project-wide with no full source — now
+pinned: CNLS Newsletter No. 139, LALP-97-010-139, Los Alamos National Laboratory.

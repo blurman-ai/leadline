@@ -138,3 +138,19 @@ the author's pick; detection + marking + /view render are safe to build first.
 - Session log with all tables: `backlog/wip/117_steiner_by_geomorph_wrinkle_gate.md`.
 - Nothing from this session is committed (no-commit rule); the working tree carries
   #117's diffs. Commit split is the author's call.
+
+## 8. Addendum 2026-07-10 (verification-fixture session)
+
+- **Chart density is a measured axis now**: `upscale_lab --density` prints the closure-vs-density
+  CURVE (same DEM, ladder 5/2.5/1 m × 086 thinning). Slope closure 21.9→89.7/65.6% raw, worse on
+  thinned; flats prize ~1.9 m at every density. The ~50% plateau of §1 is chart-information-bound:
+  the production regime (sparse+thinned) still needs 092/091 + case-2; on denser charts the current
+  estimator already recovers most of the gap.
+- **v2 verification scene** (`src/seabed_verif.*`, `tools/verif_gate.cpp`, gallery
+  `gates/120_verif_scene_GALLERY.md`): recoverable-by-design fixture — horizontal dredged bed
+  (PIANC/USACE/DRGARE), Dean nearshore with a sounding-free strip, fairway soundings on the axis.
+  Its промеры are the acceptance bar for the thalweg stage (#118/#120) and a clean 091 target
+  (nearshore convexity: naive bias −0.047, geomorph currently worsens rmse there).
+- **floodFlatClass reworked** (component verdict from bounding isobaths; interior soundings no
+  vote); structural CAT-puncture limit documented → `backlog/new/120_thalweg_from_pocket_boundary.md`.
+- **LL_LOG env-tag diagnostics** (`src/log.h`): LL_LOG=SKELETON etc; add tags freely.
