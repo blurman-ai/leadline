@@ -29,13 +29,15 @@ using namespace leadline;
 
 int main(int argc, char **argv)
 {
-  // Pruning threshold: min. total length of connected component (grid-units). Default 200000 ≈ 200 world-units
-  // of connected axis (domain ~1000 world): cuts "orphans", keeps channel axes. Real maps — scale-dependent.
-  const double minLength = argc > 1 ? std::atof(argv[1]) : 20000.0;
-  // Douglas-Peucker tolerance for axis decimation (grid-units): vertices not at each chord crossing, but ~ scale of
-  // contour segment. Default 2000 ≈ 2 world-units (below contour discretization -> axis follows channel curve
-  // and stays INSIDE corridor; tol=20000 cut corners outside contour, gate showed).
-  const double tol = argc > 2 ? std::atof(argv[2]) : 2000.0;
+  // Pruning threshold: min. total length of connected component, WORLD METERS (converted via the
+  // chart's own scale below — the 2026-07-10 ENC lesson: grid units are scale-blind, ENC scale 10
+  // vs analytic 1000 silently turned "20 m" into "2 km" and zeroed every axis). Default 20 m cuts
+  // "orphans", keeps channel axes.
+  const double minLengthM = argc > 1 ? std::atof(argv[1]) : 20.0;
+  // Douglas-Peucker tolerance for axis decimation, WORLD METERS: vertices not at each chord crossing,
+  // but ~ contour-link scale. Default 2 m (below contour discretization -> axis follows channel curve
+  // and stays INSIDE corridor; 20 m cut corners outside contour, gate showed).
+  const double tolM = argc > 2 ? std::atof(argv[2]) : 2.0;
   // argv[3] = optional real ENC .chart (already-generalized isobaths + soundings + walls, via readChart):
   // run the SAME flat-thalweg pipeline on real cartographic data, not just the analytic seabed. Both modes
   // funnel through buildMeshFromChart, so the mesh is built identically — only the source chart differs.
@@ -63,6 +65,8 @@ int main(int argc, char **argv)
   const TinField &tin = mesh.tin;
   const Dcel &dcel = mesh.dcel;
   const Quantizer &quant = mesh.quant;
+  const double minLength = minLengthM * chart.scale; // world meters -> this chart's grid units
+  const double tol = tolM * chart.scale;
   // Thalweg = skeleton BUILT on the flat channel bottom (author 2026-07-07), on the soundings-free
   // scaffold (#120): interior depth marks must not puncture the axis geometry.
   const std::vector<AxisSegment> thalweg = thalwegFromChart(chart);
@@ -73,8 +77,8 @@ int main(int argc, char **argv)
   {
     verts += p.size();
   }
-  std::fprintf(stderr, "  skeleton: segs=%zu polylines=%zu verts=%zu soundings=%zu (minLen=%.0f tol=%.0f)\n",
-               pruned.size(), polys.size(), verts, chart.soundings.size(), minLength, tol);
+  std::fprintf(stderr, "  skeleton: segs=%zu polylines=%zu verts=%zu soundings=%zu (minLen=%.0fm tol=%.0fm)\n",
+               pruned.size(), polys.size(), verts, chart.soundings.size(), minLengthM, tolM);
   int pitFaces = 0;
   int bankFaces = 0;
   for (const int c : floodFlatClass(tin, dcel))

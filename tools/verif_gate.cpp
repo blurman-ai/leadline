@@ -10,7 +10,7 @@
 //   3. nearshore Dean strip (NO soundings there by fixture design): naive/geomorph RMSE + signed
 //      bias vs truth — P1 chords read SHALLOWER than the convex profile; recovery must deepen it.
 // argv: [1] isobath ladder step m (0 = standard {2,5,10}), [2] thinning denom (086; 0 = raw),
-//       [3] skeleton prune min-length (grid units), [4] skeleton DP tolerance (grid units),
+//       [3] skeleton prune min-length (WORLD METERS), [4] skeleton DP tolerance (WORLD METERS),
 //       [5] fairway sounding step m (0 = none), [6] extrema-sampler soundingStep (60 = the sparse
 //       setting the 083 skeleton gate uses so soundings don't break sleeve faces).
 // Logic C++; plotting only in Python. Deterministic.
@@ -313,8 +313,8 @@ int main(int argc, char **argv)
 {
   const double step = argc > 1 ? std::atof(argv[1]) : 0.0;
   const double denom = argc > 2 ? std::atof(argv[2]) : 0.0;
-  const double minLength = argc > 3 ? std::atof(argv[3]) : 20000.0;
-  const double tol = argc > 4 ? std::atof(argv[4]) : 2000.0;
+  const double minLengthM = argc > 3 ? std::atof(argv[3]) : 20.0; // world meters (scale-blind grid
+  const double tolM = argc > 4 ? std::atof(argv[4]) : 2.0;        // units bit the ENC promер once)
   VerifSeabedParams p;
   if (argc > 5)
   {
@@ -329,7 +329,8 @@ int main(int argc, char **argv)
   const WallField wf = buildWallField(mesh.dcel, mesh.tin);
   // Axis geometry from the soundings-free scaffold (#120); depth промеры still read the PRODUCT mesh.
   const std::vector<AxisSegment> thalweg = thalwegFromChart(chart);
-  const std::vector<std::vector<Point>> polys = skeletonPolylines(pruneSkeletonComponents(thalweg, minLength), tol);
+  const std::vector<std::vector<Point>> polys =
+      skeletonPolylines(pruneSkeletonComponents(thalweg, minLengthM * chart.scale), tolM * chart.scale);
   std::fprintf(stderr, "verif scene: levels=%zu (step %.1f, thin %.0fk) soundings=%zu meshNodes=%zu thalwegSegs=%zu\n",
                opts.levels.size(), step, denom / 1000.0, chart.soundings.size(), mesh.tin.depth.size(), thalweg.size());
   measureThalwegGeometry(mesh, polys, p);
