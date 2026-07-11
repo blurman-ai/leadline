@@ -6,7 +6,14 @@
 - Status: wip (opened 2026-07-11; author steer of the same date, BINDING)
 - Progress: commits 0–4 DONE 2026-07-11 (5ebf6b4 task, 53cd092 strictlyInsideFace, lab_scene,
   iso_eye pt.1, bb971dc iso_eye pt.2 — every extraction промер byte-identical, full ctest green).
-  The executor starts at commit 5 (`point_probe` core, §7); §4.1 is done history.
+  Commits 5–9 implemented 2026-07-11 (not yet committed to git — awaiting explicit commit command
+  per CLAUDE.md): `src/validate/point_probe.{h,cpp}` (ZRule/zByRule/insertProbe/pickAtWorld/
+  pickNextProduction/probeContext/scoreWindow/midChartLevel) + `tests/point_probe_test.cpp` (7
+  tests, all 5 §5-invariant tests plus 2 pick-determinism tests, all green) + `tools/point_lab.cpp`
+  skeleton (`--pick next` only, `--z p1|geo|hss|<value>`, `--window`, `--k`; `--at`/`--spot`/
+  `--group` deferred to commit 10). Full ctest green throughout (347 tests). First L1-control
+  measurement run and logged in §9. The executor continues at commit 10 (`--at`/`--group N`/
+  `--spot` + stdout plot data, §7).
 - Relates: #117 (Steiner wrinkle gate — the measured facts this task builds on), #115 (vertex
   provenance — deliberately DEFERRED, see §8), #090 (placement-argmax — future rung L4 of the
   ladder, NOT this task), #100/#103 (agent-eyes token canon), #063 (the previous rollback spike)
@@ -271,10 +278,40 @@ insertions, like production); window = padded bbox of all inserted points.
 
 ## 9. Session log (append verdict rows here; do not rewrite history)
 
+**Commit 9's промер block** (`./build/debug/point_lab v2 --pick next --z p1 --window 150`, world
+window 150 m — see calibration note below the table for why the default §8 aperture was overridden
+for this first point):
+
+```
+=== step: scene=v2 pick=next rule=p1 point (840.8,764.8) face=3175 window=150m
+ctx: flat=no wall=no | naive=12.46 geo=11.63 hss=0.00(n/a) TRUTH=12.55 | grad=(0.001,0.011) hLocal=117m
+  corner v=72    w=0.33 coh=1.00 ring=67  range=[ 10.00, 15.00] fit=  11.65         -> wants  -0.81, adds -0.270
+  corner v=32    w=0.33 coh=1.00 ring=88  range=[ 10.00, 15.00] fit=  11.67         -> wants  -0.79, adds -0.263
+  corner v=1824  w=0.33 coh=1.00 ring=50  range=[ 10.00, 15.00] fit=  11.58         -> wants  -0.88, adds -0.295
+insert: z=12.461 rule=p1 bracket[10.00,15.00] OK | created=1 movedSource=0 maxZDelta=0.000 locality OK
+point: z_ins=12.461 truth@q=12.547 err=-0.086
+window n=3600 | rmse P1  0.0823 -> 0.0691 (+16.1%) | rmse GEO 0.8577 -> 0.5221 (+39.1%)
+wrinkle(win): dihedral mean 0.00->0.00 worst 0.0->0.0 badFolds 0->0
+mid-iso L=12.50(win): N comp 1->1 len 228->16m turn 0.0->0.6deg | G comp 1->0 len 118->0m turn 4.8->0.0deg
+truth iso: T comp 1 len 150m turn 0.0deg
+unverified: HSS strip unbounded here (not between two ladder rungs) -> falls back to P1
+```
+
 | # | point (wx,wy) | pick | rule | z_ins | ΔrmseP1 | ΔrmseGEO | Δiso (G comp/turn) | verdict | why |
 |---|---|---|---|---|---|---|---|---|---|
+| 1 | (840.8,764.8) | next | p1 | 12.461 | 0.0823→0.0691 (+16.1%) | 0.8577→0.5221 (+39.1%) | comp 1→0, turn 4.8→0.0deg | ACCEPT | L1's pass bar (§6): rmseP1 improved and N-iso held (comp 1→1, `mid-iso` line) — reproduces #117 "P1 densification does not hurt". Invariants clean: `insert:` line shows created=1 movedSource=0 maxZDelta=0.000 bracket OK, locality OK. G-iso vanished from this tiny window (comp 1→0) — one point, not yet the accumulated confetti of rule (d); watch over more points before treating as a read-path finding. HSS n/a here (`unverified:` line, chart ladder tops out at 10 m, naive=12.46 is above it). |
+| 2 | (840.8,764.8) | next | geo | 11.633 | 0.0823→0.6888 (−736.7%) | 0.8577→0.6732 (+21.5%) | comp 1→0, turn 4.8→0.0deg | REJECT | Same pick, same 150 m window as row 1 (verifier: Fable, 2026-07-11). Loses to L1-control on every column: `point:` err −0.913 vs −0.086 (10×), P1 surface POISONED 8× (`window` line), GEO gain +21.5% < control's +39.1%, and N-iso turn 0.0→4.9° — a jag injected into a previously straight naive isobath (`mid-iso` line). Cause named by the corner traces: all three fits (11.65/11.67/11.58, coh=1.00) confidently pull ~0.8 m toward the 10 m surroundings — k-ring MLS smears the dredged bed; the clamp cannot cut it (fits inside ring range). This is the confetti mechanism observed at birth, per single point. Escalation (a) counter: geo 1 loss in a row. |
 
-(First filled row lands with commit 9's промер block.)
+**Instrument-calibration finding (not a rule/estimator finding — record only, do not fix per §10
+guardrails):** the FIRST literal `--pick next --z p1` run (no `--window` override) used the §8
+default aperture (4×faceMeanEdge of the containing face = 1489 m — this is the very first/largest
+candidate face on an otherwise-untouched sparse v2 chart) and covered n=141904 truth nodes, i.e.
+nearly the entire ~1000×1000 m scene. At that scale ONE point's local effect is diluted into noise:
+`rmse P1  0.6537 -> 0.6558 (-0.3%)` — a 2 mm aggregate move, unusable as a per-point signal. Re-run
+with `--window 150` (comparable to this point's own `hLocal=117m`) isolates the local window
+(n=3600) and produces the informative numbers logged above. The §8 default formula is not wrong on
+average, but on the very first pick of a sparse chart it can degenerate toward whole-domain — worth
+the author's attention when tuning §8's defaults later; not changed here.
 
 ## 10. Guardrails (anti-softening — binding; see memory of #110/#111)
 
