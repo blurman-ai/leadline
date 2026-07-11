@@ -60,6 +60,10 @@ struct RefineResult
   RefineStats stats;
 };
 
+// q STRICTLY inside face: exact orient2d sign positive for all 3 CCW edges, none zero (on
+// edge/vertex → not inside). Shared insertion-safety predicate (refine, upscale_lab, point_probe).
+[[nodiscard]] bool strictlyInsideFace(const TinField &tin, int face, const Point &q);
+
 // Refine TIN. in.nodes/in.depth must align with tin by indices (as from cdtInputFromChart
 // → delaunayConstrained → buildTinField). Returns rebuilt TIN. Deterministic.
 [[nodiscard]] RefineResult refine(const TinField &tin, const CdtInput &in, const RefineParams &params);

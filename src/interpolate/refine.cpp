@@ -29,17 +29,6 @@ Point centroid(const Triangulation &mesh, int face)
   return Point{(a.x + b.x + c.x) / 3, (a.y + b.y + c.y) / 3};
 }
 
-// q STRICTLY inside face: exact orient2d sign for 3 edges positive (face CCW), none
-// zero (on edge/vertex → not inside). No constructed intersections.
-bool strictlyInside(const Triangulation &mesh, int face, const Point &q)
-{
-  const Triangle &t = mesh.triangles[static_cast<std::size_t>(face)];
-  const Point &a = mesh.vertices[static_cast<std::size_t>(t.a)];
-  const Point &b = mesh.vertices[static_cast<std::size_t>(t.b)];
-  const Point &c = mesh.vertices[static_cast<std::size_t>(t.c)];
-  return orient2d(a, b, q) > 0 && orient2d(b, c, q) > 0 && orient2d(c, a, q) > 0;
-}
-
 // Face is refinement candidate. Main criterion: LARGE AND NOT FLAT (mean-edge > threshold,
 // different levels → centroid gives intermediate depth, effectively subdivides). Flat face excluded:
 // subdividing it multiplies flat faces and creates phantom bracket "escape" (barycentric of equal depths
@@ -70,7 +59,7 @@ bool inBracket(const TinField &tin, int face, double z)
 bool acceptCentroid(const TinField &cur, int f, std::set<Key> &taken, InsertSink &sink, RefineStats &stats)
 {
   const Point c = centroid(cur.ct.mesh, f);
-  if (!strictlyInside(cur.ct.mesh, f, c) || taken.count({c.x, c.y}) != 0)
+  if (!strictlyInsideFace(cur, f, c) || taken.count({c.x, c.y}) != 0)
   {
     ++stats.rejected;
     return false;
@@ -158,6 +147,15 @@ TinField refineCore(const TinField &tin, const RefineParams &params, InsertSink 
 }
 
 } // namespace
+
+bool strictlyInsideFace(const TinField &tin, int face, const Point &q)
+{
+  const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
+  const Point &a = tin.ct.mesh.vertices[static_cast<std::size_t>(t.a)];
+  const Point &b = tin.ct.mesh.vertices[static_cast<std::size_t>(t.b)];
+  const Point &c = tin.ct.mesh.vertices[static_cast<std::size_t>(t.c)];
+  return orient2d(a, b, q) > 0 && orient2d(b, c, q) > 0 && orient2d(c, a, q) > 0;
+}
 
 RefineResult refine(const TinField &tin, const CdtInput &in, const RefineParams &params)
 {

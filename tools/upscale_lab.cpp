@@ -38,8 +38,8 @@
 #include "geomorph/thalweg.h"
 #include "geomorph/wall_zdouble.h"
 #include "interpolate/hormann_profile.h"
+#include "interpolate/refine.h"
 #include "interpolate/sample.h"
-#include "predicates.h"
 #include "seabed.h"
 #include "stage4.h"
 #include "tin_field.h"
@@ -186,17 +186,6 @@ CdtInput bakeSteinerZ(const BakeSpec &spec, CdtInput refined, BakeStats &bs)
     ++bs.rebased;
   }
   return refined;
-}
-
-// Mirrors refine.cpp's file-local strictlyInside (exact orient2d, CCW face) — candidate for
-// exporting from refine.h if experiment B graduates from the lab.
-bool strictlyInsideFace(const TinField &tin, int face, const Point &q)
-{
-  const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
-  const Point &a = tin.ct.mesh.vertices[static_cast<std::size_t>(t.a)];
-  const Point &b = tin.ct.mesh.vertices[static_cast<std::size_t>(t.b)];
-  const Point &c = tin.ct.mesh.vertices[static_cast<std::size_t>(t.c)];
-  return orient2d(a, b, q) > 0 && orient2d(b, c, q) > 0 && orient2d(c, a, q) > 0;
 }
 
 // Experiment B (117): Steiner points ALONG the persistent channel/ridge network (#108) instead of
