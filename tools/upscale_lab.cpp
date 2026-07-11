@@ -37,6 +37,7 @@
 #include "geomorph/flat_correct.h"
 #include "geomorph/thalweg.h"
 #include "geomorph/wall_zdouble.h"
+#include "interpolate/hormann_profile.h"
 #include "interpolate/sample.h"
 #include "predicates.h"
 #include "seabed.h"
@@ -371,120 +372,6 @@ struct SpotDef
   double wx;
   double wy;
 };
-
-// --- 091 spike: Hormann-Spinello-Schroeder 2003 shortest-distance profile interpolation
-// (data/refs/Hormann-Spinello-Schroeder-2003_*.pdf, read 2026-07-11). For p in the strip [l1,l2]:
-// d_i = Euclidean nearest distance to the bounding isobath (eq. 3); LINEAR height by eq. 2; C1 by
-// the monotone rational Hermite of Gregory-Delbourgo (eq. 4) with contour slopes from eq. 5
-// (average of one-sided linear slopes toward the NEXT rungs; one-sided at ladder ends). Interior
-// slopes use the closest-point assignment, NOT the paper's Laplace refinement — this is an
-// accuracy replay; Laplace fixes C0 cracks at medial axes, not strip-interior values.
-
-struct LevelLines
-{
-  std::vector<double> levels; // ladder, ascending
-  std::vector<std::vector<ContourLine>> byLevel;
-};
-
-LevelLines buildLevelLines(const SparseChart &chart)
-{
-  LevelLines out;
-  const ContourGraph g = buildContourGraph(chart);
-  out.levels = g.levels;
-  out.byLevel.resize(g.levels.size());
-  for (const ContourLine &l : g.lines)
-  {
-    for (std::size_t i = 0; i < g.levels.size(); ++i)
-    {
-      if (l.level == g.levels[i])
-      {
-        out.byLevel[i].push_back(l);
-      }
-    }
-  }
-  return out;
-}
-
-int levelIndex(const LevelLines &ll, double level)
-{
-  for (std::size_t i = 0; i < ll.levels.size(); ++i)
-  {
-    if (ll.levels[i] == level)
-    {
-      return static_cast<int>(i);
-    }
-  }
-  return -1;
-}
-
-bool distToRung(const LevelLines &ll, int i, const std::array<double, 2> &p, double &d, std::array<double, 2> &q)
-{
-  if (i < 0 || i >= static_cast<int>(ll.byLevel.size()) || ll.byLevel[static_cast<std::size_t>(i)].empty())
-  {
-    return false;
-  }
-  if (!nearestPointOnLines(ll.byLevel[static_cast<std::size_t>(i)], p, q))
-  {
-    return false;
-  }
-  d = std::hypot(q[0] - p[0], q[1] - p[1]);
-  return true;
-}
-
-// Slope of the surface AT a bounding contour, evaluated at its nearest point q (eq. 5): the level
-// gap between the NEXT rungs over the sum of distances to them; one-sided at ladder ends.
-double contourSlope(const LevelLines &ll, int idx, const std::array<double, 2> &q)
-{
-  double dUp = 0.0;
-  double dDn = 0.0;
-  std::array<double, 2> tmp{};
-  const bool haveUp = distToRung(ll, idx - 1, q, dUp, tmp);
-  const bool haveDn = distToRung(ll, idx + 1, q, dDn, tmp);
-  if (haveUp && haveDn && dUp + dDn > 0.0)
-  {
-    return (ll.levels[static_cast<std::size_t>(idx + 1)] - ll.levels[static_cast<std::size_t>(idx - 1)]) / (dUp + dDn);
-  }
-  if (haveDn && dDn > 0.0)
-  {
-    return (ll.levels[static_cast<std::size_t>(idx + 1)] - ll.levels[static_cast<std::size_t>(idx)]) / dDn;
-  }
-  if (haveUp && dUp > 0.0)
-  {
-    return (ll.levels[static_cast<std::size_t>(idx)] - ll.levels[static_cast<std::size_t>(idx - 1)]) / dUp;
-  }
-  return 0.0;
-}
-
-struct HormannSample
-{
-  bool ok = false;
-  double lin = 0.0;
-  double c1 = 0.0;
-};
-
-HormannSample hormannAt(const LevelLines &ll, const std::array<double, 2> &p, double l1, double l2)
-{
-  HormannSample out;
-  const int i1 = levelIndex(ll, l1);
-  const int i2 = levelIndex(ll, l2);
-  double d1 = 0.0;
-  double d2 = 0.0;
-  std::array<double, 2> q1{};
-  std::array<double, 2> q2{};
-  if (i1 < 0 || i2 < 0 || !distToRung(ll, i1, p, d1, q1) || !distToRung(ll, i2, p, d2, q2) || d1 + d2 <= 0.0)
-  {
-    return out; // strip not bounded by two ladder rungs (datum/headroom side) — case-2/edge, skip
-  }
-  out.lin = (l2 * d1 + d2 * l1) / (d1 + d2);
-  const double t1 = contourSlope(ll, i1, q1) * (d1 + d2) / (l2 - l1);
-  const double t2 = contourSlope(ll, i2, q2) * (d1 + d2) / (l2 - l1);
-  const double u1 = d1 + t1 * d2;
-  const double u2 = d2 + t2 * d1;
-  const double den = d1 * u1 + u2 * d2;
-  out.c1 = den > 0.0 ? (l2 * d1 * u1 + u2 * d2 * l1) / den : out.lin;
-  out.ok = true;
-  return out;
-}
 
 // Read-only bundle for the dig mode (keeps per-spot signatures within the arg budget).
 struct DigCtx

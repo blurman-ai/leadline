@@ -1,0 +1,46 @@
+#pragma once
+
+#include <array>
+#include <vector>
+
+#include "chart.h"
+#include "geomorph/contour_graph.h"
+
+namespace leadline
+{
+
+// HSS-2003 shortest-distance contour profile (task 091). Method digest:
+// docs/refs/HORMANN_2003_PROFILE_DIGEST.md (read from the full local PDF); verdict in ALGO_WIKI:
+// ADOPT-AS-PRIOR between contours — the base surface where no sounding influence reaches — and
+// NEVER a replacement for sounding anchoring (real-chart CV −16..−81% as a sounding-blind
+// composite, measured 2026-07-11). LINEAR = eq. 2; C1 = eq. 4 (monotone rational Hermite of
+// Gregory-Delbourgo) with contour slopes from eq. 5, closest-point interior assignment (the
+// paper's Laplace refinement fixes C0 cracks at medial axes, not strip-interior accuracy). The
+// monotone scheme keeps the estimate INSIDE the strip bracket by construction — no clamp needed.
+
+// Chart isobaths stitched into lines and grouped by ladder rung (build once per chart).
+struct LevelLines
+{
+  std::vector<double> levels; // ascending ladder
+  std::vector<std::vector<ContourLine>> byLevel;
+};
+
+[[nodiscard]] LevelLines buildLevelLines(const SparseChart &chart);
+
+struct HormannSample
+{
+  bool ok = false;  // strip bounded by two ladder rungs, both distances found
+  double lin = 0.0; // eq. 2
+  double c1 = 0.0;  // eq. 4 + eq. 5
+};
+
+// Profile sample at grid point p inside the strip [l1, l2]; both levels must be ladder rungs with
+// stitched lines, else ok=false (datum/headroom strips are case-2/edge territory — mark, don't
+// fabricate).
+[[nodiscard]] HormannSample hormannAt(const LevelLines &ll, const std::array<double, 2> &p, double l1, double l2);
+
+// Convenience: pick the strip from a reference depth (e.g. the P1 read at p) — the rung pair
+// bracketing zRef; ok=false outside the ladder span.
+[[nodiscard]] HormannSample hormannAtDepth(const LevelLines &ll, const std::array<double, 2> &p, double zRef);
+
+} // namespace leadline

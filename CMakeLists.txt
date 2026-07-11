@@ -43,6 +43,7 @@ add_library(leadline_core
   src/predicates.cpp
   src/seabed.cpp
   src/seabed_verif.cpp
+  src/interpolate/hormann_profile.cpp
   src/truth_field.cpp
   src/contour_extract.cpp
   src/contour_generalize.cpp
@@ -334,6 +335,7 @@ add_executable(leadline_tests
   tests/skeleton_test.cpp
   tests/seabed_verif_test.cpp
   tests/log_test.cpp
+  tests/hormann_profile_test.cpp
   tests/wall_zdouble_test.cpp
   tests/surface_diag_test.cpp
   tests/section_probe_test.cpp
