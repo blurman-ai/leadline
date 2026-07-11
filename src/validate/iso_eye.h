@@ -4,9 +4,28 @@
 
 #include "contour_extract.h"
 #include "contour_tin.h"
+#include "geomorph/wall_zdouble.h"
+#include "interpolate/hormann_profile.h"
+#include "stage4.h"
 
 namespace leadline
 {
+
+// Which field the sub-TIN samples: the geomorph surface, or the HSS profile prior (091; falls
+// back to the naive P1 read where the strip is not rung-bounded, so H == N there — honest).
+struct SubTinSpec
+{
+  const Stage4Mesh &mesh;
+  const WallField &wf;
+  const LevelLines *ll; // nullptr = geomorph field
+};
+
+// Sampled surface as a marchable sub-TIN: every face carries a barycentric lattice of size k whose
+// vertices sample the chosen field (the viewer's displayed lattice). Faces keep their own lattice
+// copies — a C0 jump across a free edge then appears as a BREAK in the marched isobath,
+// deliberately visible instead of averaged away. faces = optional subset (nullptr = all faces),
+// so point_lab can march a local window only (#122).
+[[nodiscard]] TinField sampledSubTin(const SubTinSpec &spec, int k, const std::vector<int> *faces = nullptr);
 
 // The isobath eye's "mathematician's numbers" for one stitched isobath family at one level
 // (#122; born in the isobath_gate, shared with point_lab): a cartographer rejects zigzag, so the

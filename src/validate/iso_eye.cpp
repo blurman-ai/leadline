@@ -2,8 +2,11 @@
 
 #include <cmath>
 #include <cstddef>
+#include <utility>
 
+#include "cdt.h"
 #include "contour_generalize.h"
+#include "interpolate/sample.h"
 
 namespace leadline
 {
@@ -39,7 +42,83 @@ void accumulateTurns(const std::vector<Point> &poly, double &turnSum, int &turnN
   }
 }
 
+double subTinDepth(const SubTinSpec &spec, int f, const Point &q)
+{
+  if (spec.ll == nullptr)
+  {
+    return geomorphDepthAt(spec.mesh, spec.wf, f, q);
+  }
+  const double zN = baryDepth(spec.mesh.tin, f, q);
+  const HormannSample hs = hormannAtDepth(*spec.ll, {static_cast<double>(q.x), static_cast<double>(q.y)}, zN);
+  return hs.ok ? hs.c1 : zN;
+}
+
+// Lattice vertices of one face (barycentric grid of size k), sampled through the spec's field.
+std::vector<int> latticeVertices(const SubTinSpec &spec, int f, int k, Triangulation &t, std::vector<double> &depth)
+{
+  const Triangle &tri = spec.mesh.tin.ct.mesh.triangles[static_cast<std::size_t>(f)];
+  const std::vector<Point> &v = spec.mesh.tin.ct.mesh.vertices;
+  const Point a = v[static_cast<std::size_t>(tri.a)];
+  const Point b = v[static_cast<std::size_t>(tri.b)];
+  const Point c = v[static_cast<std::size_t>(tri.c)];
+  std::vector<int> id(static_cast<std::size_t>((k + 1) * (k + 1)), -1);
+  for (int i = 0; i <= k; ++i)
+  {
+    for (int j = 0; j <= k - i; ++j)
+    {
+      const double l1 = static_cast<double>(i) / k;
+      const double l2 = static_cast<double>(j) / k;
+      const double l0 = 1.0 - l1 - l2;
+      const Point q{static_cast<std::int64_t>(std::llround(l0 * a.x + l1 * b.x + l2 * c.x)),
+                    static_cast<std::int64_t>(std::llround(l0 * a.y + l1 * b.y + l2 * c.y))};
+      id[static_cast<std::size_t>(i * (k + 1) + j)] = static_cast<int>(t.vertices.size());
+      t.vertices.push_back(q);
+      depth.push_back(subTinDepth(spec, f, q));
+    }
+  }
+  return id;
+}
+
+// One face's barycentric lattice appended to the sub-TIN (own vertex copies per face — see header).
+void faceLattice(const SubTinSpec &spec, int f, int k, Triangulation &t, std::vector<double> &depth)
+{
+  const std::vector<int> id = latticeVertices(spec, f, k, t, depth);
+  const auto at = [&](int i, int j) { return id[static_cast<std::size_t>(i * (k + 1) + j)]; };
+  for (int i = 0; i < k; ++i)
+  {
+    for (int j = 0; j < k - i; ++j)
+    {
+      t.triangles.push_back(Triangle{at(i, j), at(i + 1, j), at(i, j + 1)});
+      if (i + j < k - 1)
+      {
+        t.triangles.push_back(Triangle{at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)});
+      }
+    }
+  }
+}
+
 } // namespace
+
+TinField sampledSubTin(const SubTinSpec &spec, int k, const std::vector<int> *faces)
+{
+  Triangulation t;
+  std::vector<double> depth;
+  if (faces != nullptr)
+  {
+    for (const int f : *faces)
+    {
+      faceLattice(spec, f, k, t, depth);
+    }
+  }
+  else
+  {
+    for (int f = 0; f < static_cast<int>(spec.mesh.tin.ct.mesh.triangles.size()); ++f)
+    {
+      faceLattice(spec, f, k, t, depth);
+    }
+  }
+  return buildTinField(ConstrainedTriangulation{std::move(t), {}}, std::move(depth));
+}
 
 IsoStats isoStats(const std::vector<Segment> &segs, double scale)
 {
