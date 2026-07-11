@@ -15,9 +15,11 @@
 #include <vector>
 
 #include "contour_extract.h"
+#include "contour_tin.h"
 #include "geomorph/feature_support.h"
 #include "geomorph/wall_zdouble.h"
 #include "interpolate/hormann_profile.h"
+#include "interpolate/sample.h"
 #include "quantizer.h"
 #include "stage4.h"
 #include "tin_field.h"
@@ -171,6 +173,71 @@ IsoStats truthIsoStats(const TruthField &truth, const Quantizer &quant, Point ce
   return isoStats(segs, scale);
 }
 
+// stdout plot data for tools/plot_point_lab.py (window only — cropping is C++'s job, §4.3): a
+// diff grid (geomorph(after) - truth), the naive mid-isobath BEFORE (NB) and AFTER (NA), the truth
+// mid-isobath (T), and the inserted point (PT). All world meters.
+void emitWindowIso(const char *tag, const TinField &tin, const Quantizer &q, double midLevel, Point centerQ,
+                   double sideGrid)
+{
+  for (const Segment &s : toSegments(contourLevel(tin, midLevel)))
+  {
+    const Point mid{(s.a.x + s.b.x) / 2, (s.a.y + s.b.y) / 2};
+    if (std::fabs(static_cast<double>(mid.x - centerQ.x)) <= sideGrid &&
+        std::fabs(static_cast<double>(mid.y - centerQ.y)) <= sideGrid)
+    {
+      std::printf("%s %.2f %.2f %.2f %.2f\n", tag, q.toWorldX(s.a.x), q.toWorldY(s.a.y), q.toWorldX(s.b.x),
+                  q.toWorldY(s.b.y));
+    }
+  }
+}
+
+void emitPlot(const Stage4Mesh &before, const InsertOutcome &out, const WallField &afterWf, const TruthField &truth,
+              Point centerQ, double sideGrid, double midLevel, double z)
+{
+  const Quantizer &q = before.quant;
+  constexpr int kN = 60;
+  const double half = sideGrid / q.scale();
+  const double cx = q.toWorldX(centerQ.x);
+  const double cy = q.toWorldY(centerQ.y);
+  const double step = 2.0 * half / (kN - 1);
+  std::printf("GRID %d %d\n", kN, kN);
+  int hint = 0;
+  for (int j = 0; j < kN; ++j)
+  {
+    for (int i = 0; i < kN; ++i)
+    {
+      const double wx = cx - half + i * step;
+      const double wy = cy - half + j * step;
+      const Point gp = q.toGrid(wx, wy);
+      const int f = locateFace(out.after.dcel, gp, hint);
+      double diff = 0.0;
+      if (f >= 0)
+      {
+        hint = f;
+        const int ti =
+            std::clamp(static_cast<int>(std::lround((wx - truth.worldX(0)) / truth.dx())), 0, truth.nx() - 1);
+        const int tj =
+            std::clamp(static_cast<int>(std::lround((wy - truth.worldY(0)) / truth.dy())), 0, truth.ny() - 1);
+        diff = geomorphDepthAt(out.after, afterWf, f, gp) - truth.at(ti, tj);
+      }
+      std::printf("%.2f %.2f %.4f\n", wx, wy, diff);
+    }
+  }
+  emitWindowIso("NB", before.tin, q, midLevel, centerQ, sideGrid);
+  emitWindowIso("NA", out.after.tin, q, midLevel, centerQ, sideGrid);
+  for (const Segment &s : extractLevel(truth, midLevel, q, {}))
+  {
+    const Point mid{(s.a.x + s.b.x) / 2, (s.a.y + s.b.y) / 2};
+    if (std::fabs(static_cast<double>(mid.x - centerQ.x)) <= sideGrid &&
+        std::fabs(static_cast<double>(mid.y - centerQ.y)) <= sideGrid)
+    {
+      std::printf("T %.2f %.2f %.2f %.2f\n", q.toWorldX(s.a.x), q.toWorldY(s.a.y), q.toWorldX(s.b.x),
+                  q.toWorldY(s.b.y));
+    }
+  }
+  std::printf("PT %.2f %.2f %.3f\n", cx, cy, z);
+}
+
 // MANDATORY line (agent-operable canon, §4.3): a green промер proves only what was actually
 // measured — name this run's actual blind spots, not a placeholder.
 void printUnverified(const ProbeContext &ctx, const LocalScore &before, const LocalScore &after)
@@ -183,6 +250,16 @@ void printUnverified(const ProbeContext &ctx, const LocalScore &before, const Lo
   if (!ctx.hss.ok)
   {
     notes.push_back("HSS strip unbounded here (not between two ladder rungs) -> falls back to P1");
+  }
+  if (!ctx.hLocalFromEstimator)
+  {
+    notes.push_back("hLocal shown is correspondence spacing, NOT the estimator's base (af.hLocal empty -> "
+                    "trace used meanIncidentLen)");
+  }
+  if (after.measuredEdges < after.windowFreeEdges)
+  {
+    notes.push_back("wrinkle scope: only " + std::to_string(after.measuredEdges) + "/" +
+                    std::to_string(after.windowFreeEdges) + " window free edges measurable (rest sliver-blind)");
   }
   if (before.n < 30 || after.n < 30)
   {
@@ -297,5 +374,6 @@ int main(int argc, char **argv)
                truthIso.meanTurnDeg);
 
   printUnverified(ctx, before, after);
+  emitPlot(mesh, out, afterWf, sc.truth, pick.q, sideGrid, midLevel, out.zInserted);
   return 0;
 }
