@@ -86,6 +86,7 @@ add_library(leadline_core
   src/validate/geometry_snapshot.cpp
   src/validate/faces_csv.cpp
   src/validate/upscale_audit.cpp
+  src/validate/point_probe.cpp
   src/validate/geometry_inspection_case.cpp
   src/validate/geometry_inspection_export.cpp
   src/validate/geometry_profile.cpp
@@ -233,6 +234,10 @@ target_link_libraries(refine_gate PRIVATE leadline_core)
 add_executable(upscale_lab tools/upscale_lab.cpp)
 target_link_libraries(upscale_lab PRIVATE leadline_core)
 
+# --- lab: point_lab (122, point-insertion microscope: insert ONE point, score its window) ---
+add_executable(point_lab tools/point_lab.cpp)
+target_link_libraries(point_lab PRIVATE leadline_core)
+
 # --- gate: coons_gate (stage4 finale) ---
 add_executable(coons_gate tools/coons_gate.cpp)
 target_link_libraries(coons_gate PRIVATE leadline_core)
@@ -347,6 +352,7 @@ add_executable(leadline_tests
   tests/probe_test.cpp
   tests/upscale_test.cpp
   tests/upscale_audit_test.cpp
+  tests/point_probe_test.cpp
 )
 target_include_directories(leadline_tests PRIVATE tests)
 target_compile_definitions(leadline_tests PRIVATE
