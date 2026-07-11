@@ -73,3 +73,19 @@ production estimator on the SAME node subset for fair comparison).
   method's exact home; naive bows it tens of meters — isobath eye 2026-07-11); wrinkle gauge and
   isobath-eye confetti not worse after integration. Caveat to carry: raw-5m bank horm-C1 pathology
   (−90.6% median — one-sided eq. 5 slopes at the bank ring) — diagnose at productization.
+
+## Productization step 2026-07-11 (same night) — sampler module + named промеры executed
+
+`src/interpolate/hormann_profile.{h,cpp}` (the task's named home): LevelLines, hormannAt,
+hormannAtDepth; lab deduped onto it; known-answer tests (uniform strip == linear exactly;
+non-uniform ladder bends AND keeps the bracket — monotone eq. 4; strip picking; determinism).
+- verif_gate nearshore strip (HSS home turf): hormC1 rmse 0.251 — best of three (naive 0.256,
+  geomorph 0.373), coverage 4994/6655. Gain modest for a named reason: the shore-to-first-rung
+  band is outside the ladder (fallback), and eq. 5 degenerates to one-sided at the shallow end —
+  the fixture needs the COASTLINE as a level-0 rung to give the profile its shore anchor (named
+  next fixture step).
+- isobath eye, H family: v2 — bow gone, 2/4 components, 0 noise islands, turn 6.7/11.3 deg;
+  corridor blobs = channel-machinery territory. v1 — cleanest lines but LENGTH 1098 vs truth 2563
+  (sounding-encoded mounds invisible to a contours-only prior). Both images in gates/, gallery
+  updated. The three промера (full-field, CV-at-soundings, isobath eye) now agree on one verdict:
+  ADOPT-AS-PRIOR between contours + sounding anchoring on top.

@@ -2101,3 +2101,15 @@ The two промера answer different questions (base surface between contours
 the same lesson the isobath eye taught earlier today, now measured from the other side. Verdict in
 ALGO_WIKI: ADOPT-AS-PRIOR / REJECTED-AS-COMPOSITE; production shape = HSS base between contours +
 042 sounding anchoring on top; next промер = the v2 sounding-free strip (its exact home turf).
+
+### The HSS prior through the cartographer's eye (2026-07-11, night)
+
+Productized the 091 profile into `src/interpolate/hormann_profile` and executed its named промеры.
+The isobath eye delivered the verdict visually: on v2 the naive BOW in the sounding-free strip is
+gone and the orange mid-isobaths lie on truth with 2-4 components and zero noise islands (geomorph:
+57-268 confetti); on v1 the same lines are the cleanest of all — and 2.3x SHORTER than truth,
+because the mounds there are sounding-encoded and a contours-only prior walks straight past them.
+Nearshore strip rmse: hormC1 0.251 < naive 0.256 << geomorph 0.373 (75% coverage; the shore band
+needs the coastline as a level-0 rung — named fixture step). Three independent промера (full-field
+closure, CV-at-soundings, isobath eye) now converge on one sentence: the HSS profile is the right
+BASE between contours, and soundings must stay first-class anchors on top of it.

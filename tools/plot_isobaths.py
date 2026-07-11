@@ -25,6 +25,7 @@ STYLE = {  # tag -> (color, linewidth, alpha, dashes)
     "C": ("0.35", 0.9, 0.8, None),
     "N": ("#3b6fd4", 1.1, 0.95, None),
     "G": ("#d43b3b", 1.1, 0.95, None),
+    "H": ("#e8961f", 1.2, 0.95, None),
     "T": ("#2fbf4f", 1.2, 0.9, (4, 3)),
 }
 counts = {t: 0 for t in STYLE}
@@ -40,7 +41,7 @@ for ln in lines[1 + nx * ny:]:
 ax.legend(handles=[Line2D([], [], color=STYLE[t][0], lw=2, dashes=STYLE[t][3] or (None, None),
                           label=f"{n} {counts[t]} segs")
                    for t, n in [("C", "chart"), ("N", "naive mid"), ("G", "geomorph mid"),
-                                ("T", "truth mid")]],
+                                ("H", "HSS prior mid"), ("T", "truth mid")]],
           loc="lower left", fontsize=8, framealpha=0.85)
 ax.set_title("Isobath eye: mid-levels between chart rungs (cartographer's verdict surface)")
 ax.set_xticks([])

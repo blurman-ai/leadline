@@ -23,6 +23,7 @@
 #include "dcel.h"
 #include "geomorph/skeleton.h"
 #include "geomorph/wall_zdouble.h"
+#include "interpolate/hormann_profile.h"
 #include "interpolate/sample.h"
 #include "point.h"
 #include "quantizer.h"
@@ -183,11 +184,16 @@ bool inNearshoreStrip(const TruthField &t, int i, int j, const VerifSeabedParams
 }
 
 // Промер 3: the sounding-free Dean strip. P1 reads shallower than the convex profile (chord under
-// concave h(y)); the промер prints how much depth recovery must add and what geomorph does today.
-void measureNearshore(const Stage4Mesh &mesh, const WallField &wf, const TruthField &t, const VerifSeabedParams &p)
+// concave h(y)); the промер prints how much depth recovery must add, what geomorph does today, and
+// what the HSS profile prior (091, its exact home turf: the paper's no-soundings assumption HOLDS
+// here by fixture design) would do. HSS falls back to naive where the strip is not rung-bounded.
+void measureNearshore(const Stage4Mesh &mesh, const WallField &wf, const TruthField &t, const VerifSeabedParams &p,
+                      const LevelLines &ll)
 {
   RmseBias naive;
   RmseBias geo;
+  RmseBias horm;
+  int hormCovered = 0;
   int hint = 0;
   for (int j = 0; j < t.ny(); j += 2)
   {
@@ -204,14 +210,19 @@ void measureNearshore(const Stage4Mesh &mesh, const WallField &wf, const TruthFi
         continue;
       }
       hint = f;
-      naive.add(baryDepth(mesh.tin, f, q) - t.at(i, j));
+      const double zN = baryDepth(mesh.tin, f, q);
+      naive.add(zN - t.at(i, j));
       geo.add(geomorphDepthAt(mesh, wf, f, q) - t.at(i, j));
+      const HormannSample hs = hormannAtDepth(ll, {static_cast<double>(q.x), static_cast<double>(q.y)}, zN);
+      hormCovered += hs.ok ? 1 : 0;
+      horm.add((hs.ok ? hs.c1 : zN) - t.at(i, j));
     }
   }
   std::fprintf(stderr,
                "  nearshore strip (depth<%.0f, no soundings by design, n=%d): naive rmse=%.3f bias=%+.3f | "
-               "geomorph rmse=%.3f bias=%+.3f m\n",
-               p.nearshoreNoSoundingDepth, naive.n, naive.rmse(), naive.meanBias(), geo.rmse(), geo.meanBias());
+               "geomorph rmse=%.3f bias=%+.3f | hormC1 rmse=%.3f bias=%+.3f (covered %d) m\n",
+               p.nearshoreNoSoundingDepth, naive.n, naive.rmse(), naive.meanBias(), geo.rmse(), geo.meanBias(),
+               horm.rmse(), horm.meanBias(), hormCovered);
 }
 
 // Flat-class eye (F layer): pit/bank verdict of floodFlatClass per flat face — the gate must SHOW
@@ -335,7 +346,7 @@ int main(int argc, char **argv)
                opts.levels.size(), step, denom / 1000.0, chart.soundings.size(), mesh.tin.depth.size(), thalweg.size());
   measureThalwegGeometry(mesh, polys, p);
   measureThalwegDepth(mesh, wf, polys, p);
-  measureNearshore(mesh, wf, truth, p);
+  measureNearshore(mesh, wf, truth, p, buildLevelLines(chart));
   emitGridAndContours(truth, mesh);
   emitAxesAndSoundings(truth, mesh, polys, p);
   emitFlatClasses(mesh);

@@ -27,6 +27,8 @@
 #include "contour_tin.h"
 #include "geomorph/feature_support.h"
 #include "geomorph/wall_zdouble.h"
+#include "interpolate/hormann_profile.h"
+#include "interpolate/sample.h"
 #include "point.h"
 #include "quantizer.h"
 #include "seabed.h"
@@ -67,13 +69,33 @@ Scene buildScene(const std::string &name)
   return Scene{std::move(mesh), std::move(truth)};
 }
 
-// Geomorph surface as a marchable sub-TIN: every face carries a barycentric lattice of size k
-// whose vertices sample geomorphDepthAt (the viewer's displayed surface). Faces keep their own
-// lattice copies — a C0 jump across a free edge then appears as a BREAK in the marched isobath,
-// deliberately visible instead of averaged away.
-void faceLattice(const Stage4Mesh &mesh, const WallField &wf, int f, int k, Triangulation &t,
-                 std::vector<double> &depth)
+// Which field the sub-TIN samples: the geomorph surface, or the HSS profile prior (091; falls
+// back to the naive P1 read where the strip is not rung-bounded, so H == N there — honest).
+struct SubTinSpec
 {
+  const Stage4Mesh &mesh;
+  const WallField &wf;
+  const LevelLines *ll; // nullptr = geomorph field
+};
+
+double subTinDepth(const SubTinSpec &spec, int f, const Point &q)
+{
+  if (spec.ll == nullptr)
+  {
+    return geomorphDepthAt(spec.mesh, spec.wf, f, q);
+  }
+  const double zN = baryDepth(spec.mesh.tin, f, q);
+  const HormannSample hs = hormannAtDepth(*spec.ll, {static_cast<double>(q.x), static_cast<double>(q.y)}, zN);
+  return hs.ok ? hs.c1 : zN;
+}
+
+// Sampled surface as a marchable sub-TIN: every face carries a barycentric lattice of size k whose
+// vertices sample the chosen field (the viewer's displayed lattice). Faces keep their own lattice
+// copies — a C0 jump across a free edge then appears as a BREAK in the marched isobath,
+// deliberately visible instead of averaged away.
+void faceLattice(const SubTinSpec &spec, int f, int k, Triangulation &t, std::vector<double> &depth)
+{
+  const Stage4Mesh &mesh = spec.mesh;
   const Triangle &tri = mesh.tin.ct.mesh.triangles[static_cast<std::size_t>(f)];
   const std::vector<Point> &v = mesh.tin.ct.mesh.vertices;
   const Point a = v[static_cast<std::size_t>(tri.a)];
@@ -91,7 +113,7 @@ void faceLattice(const Stage4Mesh &mesh, const WallField &wf, int f, int k, Tria
                     static_cast<std::int64_t>(std::llround(l0 * a.y + l1 * b.y + l2 * c.y))};
       id[static_cast<std::size_t>(i * (k + 1) + j)] = static_cast<int>(t.vertices.size());
       t.vertices.push_back(q);
-      depth.push_back(geomorphDepthAt(mesh, wf, f, q));
+      depth.push_back(subTinDepth(spec, f, q));
     }
   }
   const auto at = [&](int i, int j) { return id[static_cast<std::size_t>(i * (k + 1) + j)]; };
@@ -108,13 +130,13 @@ void faceLattice(const Stage4Mesh &mesh, const WallField &wf, int f, int k, Tria
   }
 }
 
-TinField geomorphSubTin(const Stage4Mesh &mesh, const WallField &wf, int k)
+TinField sampledSubTin(const SubTinSpec &spec, int k)
 {
   Triangulation t;
   std::vector<double> depth;
-  for (int f = 0; f < static_cast<int>(mesh.tin.ct.mesh.triangles.size()); ++f)
+  for (int f = 0; f < static_cast<int>(spec.mesh.tin.ct.mesh.triangles.size()); ++f)
   {
-    faceLattice(mesh, wf, f, k, t, depth);
+    faceLattice(spec, f, k, t, depth);
   }
   return buildTinField(ConstrainedTriangulation{std::move(t), {}}, std::move(depth));
 }
@@ -204,7 +226,9 @@ int main(int argc, char **argv)
   const Scene sc = buildScene(scene);
   const Stage4Mesh &mesh = sc.mesh;
   const WallField wf = buildWallField(mesh.dcel, mesh.tin);
-  const TinField geoTin = geomorphSubTin(mesh, wf, k);
+  const TinField geoTin = sampledSubTin(SubTinSpec{mesh, wf, nullptr}, k);
+  const LevelLines ll = buildLevelLines(mesh.chart);
+  const TinField hormTin = sampledSubTin(SubTinSpec{mesh, wf, &ll}, k);
   const std::vector<double> levels = chartLevelsUnique(mesh.chart);
   emitTruthGrid(sc.truth);
   for (const Contour &c : mesh.chart.contours)
@@ -218,12 +242,15 @@ int main(int argc, char **argv)
     const double mid = (levels[i] + levels[i + 1]) / 2.0;
     const std::vector<Segment> n = toSegments(contourLevel(mesh.tin, mid));
     const std::vector<Segment> g = toSegments(contourLevel(geoTin, mid));
+    const std::vector<Segment> h = toSegments(contourLevel(hormTin, mid));
     const std::vector<Segment> t = extractLevel(sc.truth, mid, mesh.quant, {});
     printStats("N", mid, n, mesh.chart.scale);
     printStats("G", mid, g, mesh.chart.scale);
+    printStats("H", mid, h, mesh.chart.scale);
     printStats("T", mid, t, mesh.chart.scale);
     emitSegments("N", n, mesh.quant);
     emitSegments("G", g, mesh.quant);
+    emitSegments("H", h, mesh.quant);
     emitSegments("T", t, mesh.quant);
   }
   return 0;
