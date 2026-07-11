@@ -164,11 +164,15 @@ window n=289 | rmse P1  0.4123 -> 0.3981 (-3.4%) | rmse GEO 0.3762 -> 0.3714 (-1
 wrinkle(win): dihedral mean 6.21->6.02 worst 24.1->24.1 badFolds 3->3
 mid-iso L=7.50(win): N comp 4->3 len 388->401m turn 21.3->18.9deg | G comp 9->9 len 402->399m turn 33.0->31.2deg
 truth iso: T comp 1 len 420m turn 8.1deg
+unverified: <what this window did NOT check — e.g. wall faces skipped, HSS strip unbounded, n<30>
 ```
 
-The corner lines reuse the `printCornerTrace` format from `tools/upscale_lab.cpp`. The tool prints
-DELTAS ONLY and **never a verdict** — "closer?" is the agent's judgment (canon of task #100:
-numbers are the primary carrier; a computed boolean would invite blind trust).
+The `unverified:` line is MANDATORY (agent-operable canon: a green промер proves only what was
+actually measured; the evidence must name its own blind spots). The tool prints DELTAS ONLY and
+**never a verdict** — the verdict is the agent's judgment (canon of task #100: numbers are the
+primary carrier; a computed boolean would invite blind trust). One exception, and it is not a
+verdict: on a HARD invariant breach (`created≠1`, `movedSource≠0`, bracket FAIL) the tool exits
+with a NON-ZERO code — escalation rule (b) as executable law, not advice.
 
 ### 4.4 Plot `tools/plot_point_lab.py` (~50 lines, plotting ONLY — no math)
 
@@ -201,8 +205,13 @@ python3 tools/plot_point_lab.py s01.png < s01.txt     # on demand only
 ```
 
 Append ONE row per step to the session log (§9 below):
-`| # | point (wx,wy) | pick | rule | z_ins | ΔrmseP1 | ΔrmseGEO | Δiso (G comp/turn) | closer? | why |`
-The `closer?` column is filled by the AGENT after reading the numbers — never by the tool.
+`| # | point (wx,wy) | pick | rule | z_ins | ΔrmseP1 | ΔrmseGEO | Δiso (G comp/turn) | verdict | why |`
+The `verdict` column is filled by the AGENT after reading the numbers — never by the tool — and
+takes one of FIVE states (closure protocol, agent-operable canon): `ACCEPT` (closer to truth, no
+invariant harm), `REJECT` (worse, or wins only by gaming the window), `MIXED` (better in one
+regime, worse in another — scoping question), `INSUFFICIENT_EVIDENCE` (n too small / unstable /
+not reproducible — re-measure, don't guess), `ESCALATE` (needs an author decision). Every verdict
+must cite the промер line(s) it rests on — no free-form optimistic summaries.
 
 **Experiment ladder** (this is how the task answers "rollback vs fix" — keep the order):
 - **L1 (control):** production rule (`--pick next --z p1`) × N points on scene v2. MUST locally
@@ -262,12 +271,31 @@ insertions, like production); window = padded bbox of all inserted points.
 
 ## 9. Session log (append verdict rows here; do not rewrite history)
 
-| # | point (wx,wy) | pick | rule | z_ins | ΔrmseP1 | ΔrmseGEO | Δiso (G comp/turn) | closer? | why |
+| # | point (wx,wy) | pick | rule | z_ins | ΔrmseP1 | ΔrmseGEO | Δiso (G comp/turn) | verdict | why |
 |---|---|---|---|---|---|---|---|---|---|
 
 (First filled row lands with commit 9's промер block.)
 
 ## 10. Guardrails (anti-softening — binding; see memory of #110/#111)
+
+**Action surface (the "hand" — what this task may touch):**
+```
+Allowed:
+- src/validate/point_probe.{h,cpp}   (new)
+- tools/point_lab.cpp                 (new)
+- tools/plot_point_lab.py             (new)
+- src/validate/lab_scene.{h,cpp}      (spots list only, commit 10)
+- tests/point_probe_test.cpp, CMakeLists.txt (registration lines)
+- this file (§9 log rows, progress header)
+
+Forbidden (escalate instead of touching):
+- src/interpolate/aniso_estimator.*  (the estimator under study — measuring it, not fixing it)
+- src/interpolate/refine.*           (production insertion behavior; reading its API is fine)
+- src/stage4.*, src/geomorph/**      (read-only dependencies)
+- tools/isobath_gate.cpp, tools/verif_gate.cpp, tools/upscale_lab.cpp (existing промеры frozen)
+- anything else not listed above
+```
+A change that "needs" a forbidden file is by definition an ESCALATE, not a workaround.
 
 - The DoD keeps the intent's quantifier: **EVERY commit has its named промер**; the extraction
   commits' промер is **byte-identical** gate output — "roughly the same" is a FAIL.
