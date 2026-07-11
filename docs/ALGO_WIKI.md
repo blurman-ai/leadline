@@ -105,6 +105,20 @@ Source: steered quadratic MLS over k-ring stencils (GEOMORPHOLOGY_METHODS §7/§
   correspondence spacing (plumbed, empty).
 - Check sounding: `upscale_lab --spots / --tune / --real` (baselines 49.5/22.0/27.3 @ k2 h0.35).
 
+## Face-switched MLS field as a RAW READ surface (marched/displayed)
+Source: our own read path — `geomorphDepthAt` (src/stage4.cpp) switches branches per face
+(flat-silence / slope corrections / wall reads); `sampledSubTin` marches it on per-face lattices.
+Verdict: **REJECTED as the raw marched/displayed surface** (isobath eye, 2026-07-11): mid-level
+isobaths shatter into 235–327 components vs truth's 2–5, noise islands 210–276, mean turn 15–20°
+vs ~1°, length inflated ~2× — branch C0 steps surface as cartographic confetti a cartographer
+rejects on sight. Aggregate RMSE hid this for weeks. The FIELD itself as a per-point corrector is
+NOT rejected — it is under per-point adjudication (#122 microscope ladder L1–L4); the insertion
+path (P1 centroids) is measured-good (#117: closure −8.64%→+2.78%, dihedral 9.82°→4.01°).
+Do not retry the raw read as a product surface unless: (a) field continuity is enforced
+independently of face classification, AND (b) the isobath component/turn gate (isoStats,
+`src/validate/iso_eye.h`) is part of the промер. Check sounding: `isobath_gate v1|v2` G-family
+rows; numbers recorded in `gates/isobath_eye_GALLERY.md`.
+
 ## Bed-line trace rules — concept shelf for #118
 Source digests (page-anchored): `docs/refs/THALWEG_CHANNEL_ALGO_DIGEST.md`. All four are
 RASTER implementations; the transferable concepts are recorded there in one line each:
