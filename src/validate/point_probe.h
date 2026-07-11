@@ -79,7 +79,8 @@ struct ProbeContext
   bool wallPath = false;
   HormannSample hss;
   std::array<double, 2> grad{0.0, 0.0}; // world (per-meter) gradient, not raw per-grid-unit
-  double hLocalMean = 0.0;              // grid units, same convention as AnisoField.hLocal
+  double hLocalMean = 0.0;              // grid units; mean correspondence spacing, 0-sentinels skipped
+  bool hLocalFromEstimator = false;     // false = af.hLocal empty, estimator used meanIncidentLen instead
   double zTruth = 0.0;
 };
 
@@ -99,6 +100,8 @@ struct LocalScore
   double dihedralMeanDeg = 0.0;
   double dihedralWorstDeg = 0.0;
   int badFolds = 0;
+  int windowFreeEdges = 0; // free interior edges whose midpoint is in the window (dihedral candidates)
+  int measuredEdges = 0;   // of those, ones edgeDihedral could measure (the rest are sliver-blind)
   IsoStats isoN;
   IsoStats isoG;
 };

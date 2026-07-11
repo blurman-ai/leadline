@@ -43,11 +43,16 @@ bool faceOnWallPath(const Stage4Mesh &mesh, const WallField &wf, int face)
 }
 
 // Nearest dense-truth grid node to a world point (clamped to the grid — #122 CLI picks may probe
-// near the domain edge, unlike the lab's own interior-only fixtures).
+// near the domain edge, unlike the lab's own interior-only fixtures). The inverse of the field's
+// worldX(i)=x0+i*dx map MUST subtract the origin (masked while buildLabScene fixes x0=y0=0, wrong
+// on any georeferenced real-DTM crop); clamp in 64-bit BEFORE narrowing so a far-outside probe
+// can't wrap modulo-2^32 past the clamp.
 double truthAtNearest(const TruthField &truth, double wx, double wy)
 {
-  const int i = std::clamp(static_cast<int>(std::lround(wx / truth.dx())), 0, truth.nx() - 1);
-  const int j = std::clamp(static_cast<int>(std::lround(wy / truth.dy())), 0, truth.ny() - 1);
+  const long li = std::lround((wx - truth.worldX(0)) / truth.dx());
+  const long lj = std::lround((wy - truth.worldY(0)) / truth.dy());
+  const int i = static_cast<int>(std::clamp<long>(li, 0, truth.nx() - 1));
+  const int j = static_cast<int>(std::clamp<long>(lj, 0, truth.ny() - 1));
   return truth.at(i, j);
 }
 
@@ -141,11 +146,13 @@ void accumulateWrinkle(const ProbeEnv &env, const Window &win, LocalScore &sc)
     {
       continue;
     }
+    ++sc.windowFreeEdges;
     const std::optional<std::pair<double, double>> dih = edgeDihedral(env.mesh, env.wf, h, kWrinkleMinAngleDeg);
     if (!dih)
     {
-      continue;
+      continue; // sliver-adjacent: edgeDihedral abstains, this edge's fold is unmeasured (scope gap)
     }
+    ++sc.measuredEdges;
     dihSum += dih->first;
     sc.dihedralWorstDeg = std::max(sc.dihedralWorstDeg, dih->first);
     ++dihN;
@@ -219,6 +226,10 @@ double zByRule(const ProbeEnv &env, ZRule rule, int face, Point q, double explic
 
 InsertOutcome insertProbe(const ProbeEnv &env, const PointPick &pick, ZRule rule, double explicitZ, double sideGrid)
 {
+  if (pick.face < 0) // rejected pick (PointPick contract): never index triangles[(size_t)-1]
+  {
+    return InsertOutcome{env.mesh, 0.0, false, MeshDiff{}}; // empty diff -> caller sees created!=1 breach
+  }
   const double zInserted = zByRule(env, rule, pick.face, pick.q, explicitZ);
   const bool inBracket = inBracketPredicate(env.mesh.tin, pick.face, zInserted);
 
@@ -280,11 +291,25 @@ ProbeContext probeContext(const ProbeEnv &env, int face, Point q)
   const double scale = env.mesh.quant.scale();
   ctx.grad = {fs.dzdx * scale, fs.dzdy * scale};
 
+  // Mean correspondence spacing over the face's corners, skipping the 0.0 sentinel
+  // hLocalFromCorrespondence returns for corners with no contour correspondence (soundings,
+  // coastline, generalized-away vertices) — averaging 0 as a real width understates it up to 3x.
+  // NB this is the correspondence spacing, NOT the estimator's actual bandwidth base: af.hLocal is
+  // empty on the default buildLabScene path, so anisoEstimateTrace fell back to meanIncidentLen.
   const std::vector<double> hLoc = hLocalFromCorrespondence(env.mesh.chart, env.mesh.dcel);
   const Triangle &t = env.mesh.tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
-  ctx.hLocalMean = (hLoc[static_cast<std::size_t>(t.a)] + hLoc[static_cast<std::size_t>(t.b)] +
-                    hLoc[static_cast<std::size_t>(t.c)]) /
-                   3.0;
+  double hSum = 0.0;
+  int hN = 0;
+  for (const int v : {t.a, t.b, t.c})
+  {
+    if (hLoc[static_cast<std::size_t>(v)] > 0.0)
+    {
+      hSum += hLoc[static_cast<std::size_t>(v)];
+      ++hN;
+    }
+  }
+  ctx.hLocalMean = hN > 0 ? hSum / hN : 0.0;
+  ctx.hLocalFromEstimator = !env.mesh.af.hLocal.empty();
 
   ctx.zTruth = truthAtNearest(env.truth, env.mesh.quant.toWorldX(q.x), env.mesh.quant.toWorldY(q.y));
   return ctx;
