@@ -2086,3 +2086,18 @@ a second angle — no bandwidth knob reaches the targets; the designed case-1 an
 lab configs stay as промер infrastructure. Bonus lesson: the NY run spends ~20 min in the O(n²)
 nearest-correspondence on a full harbor chart — a grid bucket index is queued as a small follow-up
 before 091 leans on this layer.
+
+### 091 spike measured in one night: adopt the profile as a PRIOR, never as an anchor (2026-07-11)
+
+Read HSS-2003 in full (PDF fetched to data/refs; method digest in docs/refs — per the author's
+standing order: everything downloaded and used becomes a local md with a verdict). Replayed eq. 2
+and eq. 4+5 in the lab with fair same-subset rows. Split result, both sides load-bearing:
+- On FULL-FIELD truth over generalized charts it beats the production estimator in every region
+  (thinned 5 m: channel 1.138 vs 1.658 mean|err|) — the 091 kill criterion passed;
+- On REAL-chart held-out CV the sounding-blind composite loses catastrophically (−37/−16/−81%) —
+  because held-out soundings ARE the extrema a bracket-bounded profile can never reach; the paper's
+  model has no soundings at all.
+The two промера answer different questions (base surface between contours vs anchor prediction) —
+the same lesson the isobath eye taught earlier today, now measured from the other side. Verdict in
+ALGO_WIKI: ADOPT-AS-PRIOR / REJECTED-AS-COMPOSITE; production shape = HSS base between contours +
+042 sounding anchoring on top; next промер = the v2 sounding-free strip (its exact home turf).

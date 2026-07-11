@@ -27,6 +27,7 @@ portable summaries (no formulas/algorithm detail) matching the original two dige
 | `TIN_INTERPOLATION_SMOOTHNESS_DIGEST.md` | P1/natural-neighbor/Coons/Clough-Tocher/Powell-Sabin interpolation, C0-vs-C1 smoothness measurement, crease/breakline detection, data-dependent triangulation (Dyn-Levin-Rippa ABN) |
 | `CHART_STANDARDS_GENERALIZATION_DIGEST.md` | IHO S-57/S-58/S-4/S-44/S-67/S-68/S-101/S-129 chart-format semantics; Douglas-Peucker/Chaikin simplification and generalization; rule-of-V's contour-bend typing |
 | `ROUTING_UKC_CONFIDENCE_DIGEST.md` | UKC passability (PIANC 121-2014), advisory TIN routing cost (He 2024, Mannarini 2016), confidence/uncertainty field (Etherington 2020, Amante-Eakins 2016), AIS overlay background |
+| `HORMANN_2003_PROFILE_DIGEST.md` | HSS-2003 shortest-distance contour profiles (091 spike source, read from the full local PDF): eq. 2/3/4/5, case taxonomy, discretization; verdict in ALGO_WIKI |
 
 ## Coverage table (cited-source-cluster -> digest, or reason not digested)
 

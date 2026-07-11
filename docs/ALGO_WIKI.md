@@ -32,6 +32,7 @@ reason recorded) · **CONCEPT-SHELF** (transferable idea, not yet used) · **CRO
 | LANDMARK topological assembly | Moretti-Orlandini 2023 | CONCEPT-SHELF (#118) | — |
 | Convergence-threshold thalwegs | Thommeret 2010 | CONCEPT-SHELF (#118) | — |
 | Perona-Malik pre-smoothing | via GeoNet | REJECTED (pipeline op) | — |
+| HSS-2003 shortest-distance profile | Hormann-Spinello-Schröder 2003 | ADOPT-AS-PRIOR (between contours); REJECTED as sounding-blind composite | soundings stay first-class anchors |
 | Contour correspondence + slope-line profiles | Hormann 2003 + | PLANNED (092/091) | — |
 
 ## Contour medial-axis skeleton + MAT constant-slope depth
@@ -128,5 +129,35 @@ ever needed there. Recorded so nobody re-proposes it as "denoising".
 ## Contour correspondence + slope-line profiles (case-1 replacement)
 Source: Hormann-Spinello-Schröder 2003; Christiansen-Sederberg 1978; Fuchs-Kedem-Uselton
 1977; Gale-Shapley 1962; Dakowicz-Gold 2003 (092 file, DECISIONS 2026-06-27). Verdict:
-**PLANNED — running** (092 protocol; 091 spike with kill criterion ≥60% median flank closure).
-Bandwidth v2 for the MLS estimator hangs off this layer's correspondence spacing.
+**PLANNED — running** (092 protocol; 091 spike MEASURED 2026-07-11, see next section).
+Bandwidth v2 measured and KILLED 2026-07-11 (optima 0.25-1.00 across charts, no universal
+fraction — JOURNEY); the correspondence layer itself stands (091 profiles, hLocal plumbing kept).
+
+## HSS-2003 shortest-distance profile (091 spike — the case-1 between-contour BASE)
+Source: Hormann-Spinello-Schröder 2003 (full local digest: docs/refs/HORMANN_2003_PROFILE_DIGEST.md,
+PDF in data/refs, read 2026-07-11). Verdict: **ADOPT-AS-PRIOR / REJECTED-AS-COMPOSITE** —
+adopt eq. 2/4/5 as the BETWEEN-CONTOURS base surface on generalized (chart-realistic) input;
+NEVER as a replacement for sounding anchoring.
+- Промер FOR (full-field truth walk, lab --density, formula@sub = same-subset fair rows):
+  086-thinned 5 m chart — horm-C1 beats the production estimator in EVERY region (channel
+  mean|err| 1.138 vs 1.658, bank 1.590 vs 1.792, slope 1.406 vs 1.569); 2.5 m thinned — channel
+  0.749 vs 0.864, slope 0.611 vs 0.921 (bank −8% the one loss); ladder 2.5 raw channel 0.407 vs
+  0.726. The 091 task's own kill criterion (lower per-region error on 086 mode) PASSED.
+- Промер AGAINST (held-out-sounding CV on real ENC): composite "horm where strip bounded, geomorph
+  elsewhere" LOSES badly — US5CA13M −37%, US4AK3DA −16%, US5NY1CM −81% (vs geomorph +4.8/+2.0/+4.5).
+  Mechanism, not noise: held-out soundings sit at cartographic EXTREMA; a between-contour profile
+  is bounded by the strip bracket BY CONSTRUCTION and cannot predict the very excursions soundings
+  encode; the HSS model contains no soundings at all (paper assumption).
+- WHY/ЗАЧЕМ (production shape that follows): use HSS as the replacement for the P1 sag BETWEEN
+  contours where no sounding influence reaches (the v2 fixture's sounding-free Dean strip is its
+  exact home — naive bows those isobaths tens of meters, isobath-eye 2026-07-11), keep 042-style
+  sounding anchoring on top, and judge with the isobath eye + full-field промеры, not held-out CV
+  alone (CV-at-soundings measures anchor prediction, not base-surface quality).
+- Kept out (with reasons): Laplace interior-slope solve (fixes C0 cracks at medial axes, not
+  accuracy — revisit at productization for the isobath eye's sake); paper's summit/pit s=1
+  headroom (unbounded — leadline's chart-bracket semantics own that); raw-5m-scene regression is
+  expected and acceptable (that vertex density does not exist on real charts — same lesson as
+  hLocal v2).
+- Next промер before production: verif_gate nearshore strip with an HSS column (expect the bow
+  gone and convexity partially recovered via eq. 5 slopes); wrinkle gauge + isobath-eye confetti
+  not worse after integration.

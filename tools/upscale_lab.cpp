@@ -372,6 +372,120 @@ struct SpotDef
   double wy;
 };
 
+// --- 091 spike: Hormann-Spinello-Schroeder 2003 shortest-distance profile interpolation
+// (data/refs/Hormann-Spinello-Schroeder-2003_*.pdf, read 2026-07-11). For p in the strip [l1,l2]:
+// d_i = Euclidean nearest distance to the bounding isobath (eq. 3); LINEAR height by eq. 2; C1 by
+// the monotone rational Hermite of Gregory-Delbourgo (eq. 4) with contour slopes from eq. 5
+// (average of one-sided linear slopes toward the NEXT rungs; one-sided at ladder ends). Interior
+// slopes use the closest-point assignment, NOT the paper's Laplace refinement — this is an
+// accuracy replay; Laplace fixes C0 cracks at medial axes, not strip-interior values.
+
+struct LevelLines
+{
+  std::vector<double> levels; // ladder, ascending
+  std::vector<std::vector<ContourLine>> byLevel;
+};
+
+LevelLines buildLevelLines(const SparseChart &chart)
+{
+  LevelLines out;
+  const ContourGraph g = buildContourGraph(chart);
+  out.levels = g.levels;
+  out.byLevel.resize(g.levels.size());
+  for (const ContourLine &l : g.lines)
+  {
+    for (std::size_t i = 0; i < g.levels.size(); ++i)
+    {
+      if (l.level == g.levels[i])
+      {
+        out.byLevel[i].push_back(l);
+      }
+    }
+  }
+  return out;
+}
+
+int levelIndex(const LevelLines &ll, double level)
+{
+  for (std::size_t i = 0; i < ll.levels.size(); ++i)
+  {
+    if (ll.levels[i] == level)
+    {
+      return static_cast<int>(i);
+    }
+  }
+  return -1;
+}
+
+bool distToRung(const LevelLines &ll, int i, const std::array<double, 2> &p, double &d, std::array<double, 2> &q)
+{
+  if (i < 0 || i >= static_cast<int>(ll.byLevel.size()) || ll.byLevel[static_cast<std::size_t>(i)].empty())
+  {
+    return false;
+  }
+  if (!nearestPointOnLines(ll.byLevel[static_cast<std::size_t>(i)], p, q))
+  {
+    return false;
+  }
+  d = std::hypot(q[0] - p[0], q[1] - p[1]);
+  return true;
+}
+
+// Slope of the surface AT a bounding contour, evaluated at its nearest point q (eq. 5): the level
+// gap between the NEXT rungs over the sum of distances to them; one-sided at ladder ends.
+double contourSlope(const LevelLines &ll, int idx, const std::array<double, 2> &q)
+{
+  double dUp = 0.0;
+  double dDn = 0.0;
+  std::array<double, 2> tmp{};
+  const bool haveUp = distToRung(ll, idx - 1, q, dUp, tmp);
+  const bool haveDn = distToRung(ll, idx + 1, q, dDn, tmp);
+  if (haveUp && haveDn && dUp + dDn > 0.0)
+  {
+    return (ll.levels[static_cast<std::size_t>(idx + 1)] - ll.levels[static_cast<std::size_t>(idx - 1)]) / (dUp + dDn);
+  }
+  if (haveDn && dDn > 0.0)
+  {
+    return (ll.levels[static_cast<std::size_t>(idx + 1)] - ll.levels[static_cast<std::size_t>(idx)]) / dDn;
+  }
+  if (haveUp && dUp > 0.0)
+  {
+    return (ll.levels[static_cast<std::size_t>(idx)] - ll.levels[static_cast<std::size_t>(idx - 1)]) / dUp;
+  }
+  return 0.0;
+}
+
+struct HormannSample
+{
+  bool ok = false;
+  double lin = 0.0;
+  double c1 = 0.0;
+};
+
+HormannSample hormannAt(const LevelLines &ll, const std::array<double, 2> &p, double l1, double l2)
+{
+  HormannSample out;
+  const int i1 = levelIndex(ll, l1);
+  const int i2 = levelIndex(ll, l2);
+  double d1 = 0.0;
+  double d2 = 0.0;
+  std::array<double, 2> q1{};
+  std::array<double, 2> q2{};
+  if (i1 < 0 || i2 < 0 || !distToRung(ll, i1, p, d1, q1) || !distToRung(ll, i2, p, d2, q2) || d1 + d2 <= 0.0)
+  {
+    return out; // strip not bounded by two ladder rungs (datum/headroom side) — case-2/edge, skip
+  }
+  out.lin = (l2 * d1 + d2 * l1) / (d1 + d2);
+  const double t1 = contourSlope(ll, i1, q1) * (d1 + d2) / (l2 - l1);
+  const double t2 = contourSlope(ll, i2, q2) * (d1 + d2) / (l2 - l1);
+  const double u1 = d1 + t1 * d2;
+  const double u2 = d2 + t2 * d1;
+  const double den = d1 * u1 + u2 * d2;
+  out.c1 = den > 0.0 ? (l2 * d1 * u1 + u2 * d2 * l1) / den : out.lin;
+  out.ok = true;
+  return out;
+}
+
 // Read-only bundle for the dig mode (keeps per-spot signatures within the arg budget).
 struct DigCtx
 {
@@ -379,6 +493,7 @@ struct DigCtx
   const WallField &w;
   const TruthField &t;
   const std::vector<double> &levels;
+  const LevelLines &ll; // 091 profile replay
 };
 
 void printSpot(const SpotDef &s, const DigCtx &ctx, int &hint)
@@ -510,7 +625,7 @@ struct DigSummary
   std::array<double, 4> rmseFormula{};
 };
 
-DigSummary fillSummary(const std::array<std::array<CloseAcc, 4>, 3> &acc, const std::array<FlatAcc, 4> &flat,
+DigSummary fillSummary(const std::array<std::array<CloseAcc, 4>, 6> &acc, const std::array<FlatAcc, 4> &flat,
                        const std::array<std::array<double, 4>, 4> &sq, const std::array<int, 4> &nAll)
 {
   DigSummary s;
@@ -535,8 +650,9 @@ DigSummary fillSummary(const std::array<std::array<CloseAcc, 4>, 3> &acc, const 
 DigSummary digStats(const DigCtx &ctx)
 {
   const SeabedParams p;
-  std::array<std::array<CloseAcc, 4>, 3> acc;
+  std::array<std::array<CloseAcc, 4>, 6> acc; // formula/chart-clamp/no-clamp/horm-lin/horm-C1/formula@horm-subset
   std::array<FlatAcc, 4> flat;
+  std::array<int, 4> hormSkipped{};
   std::array<std::array<double, 4>, 4> sq{}; // [region][plain, formula, chartcl-everywhere, case1]
   std::array<int, 4> nAll{};
   int hint = 0;
@@ -594,15 +710,32 @@ DigSummary digStats(const DigCtx &ctx)
       accSuspects(tr, zTruth, acc[0][r]);
       accClosure(tr.naive, zChart, zTruth, acc[1][r]);
       accClosure(tr.naive, replayWithClamp(tr, 1.0, 0.0), zTruth, acc[2][r]);
+      const HormannSample hs =
+          hormannAt(ctx.ll, {static_cast<double>(q.x), static_cast<double>(q.y)}, br.first, br.second);
+      if (hs.ok)
+      {
+        accClosure(tr.naive, hs.lin, zTruth, acc[3][r]);
+        accClosure(tr.naive, hs.c1, zTruth, acc[4][r]);
+        accClosure(tr.naive, tr.estimate, zTruth, acc[5][r]); // formula on the SAME subset — fair rows
+      }
+      else
+      {
+        ++hormSkipped[r];
+      }
     }
   }
   std::fprintf(stderr, "\nSLOPES ONLY (case 1, non-flat faces; every 2nd truth node, |gap|>0.3 m):\n");
-  const char *variantName[3] = {"formula", "chart-clamp", "no-clamp"};
+  const char *variantName[6] = {"formula", "chart-clamp", "no-clamp", "horm-lin", "horm-C1", "formula@sub"};
   for (std::size_t r = 0; r < 4; ++r)
   {
-    for (std::size_t v = 0; v < 3; ++v)
+    for (std::size_t v = 0; v < 6; ++v)
     {
       printCloseStats(variantName[v], kRegionName[r], acc[v][r], v == 0);
+    }
+    if (hormSkipped[r] > 0)
+    {
+      std::fprintf(stderr, "%-12s %-9s skipped=%d (strip not bounded by two ladder rungs)\n", "horm-*", kRegionName[r],
+                   hormSkipped[r]);
     }
   }
   std::fprintf(stderr, "\nFLATS (case 2 — thalweg-stage territory, spline must stay silent):\n");
@@ -706,7 +839,8 @@ int runSpots()
   };
   std::fprintf(stderr, "(no pit in this analytic scene — deepest channel bend is the closest analog)\n");
   const std::vector<double> levels = chartLevelsUnique(mesh.chart);
-  const DigCtx ctx{mesh, wf, truth, levels};
+  const LevelLines ll = buildLevelLines(mesh.chart);
+  const DigCtx ctx{mesh, wf, truth, levels, ll};
   int hint = 0;
   for (const SpotDef &s : spots)
   {
@@ -748,7 +882,8 @@ DigSummary densityVariant(const TruthField &truth, double step, double denom)
                step, denom / 1000.0, opts.levels.size(), contourSegmentCount(mesh.chart), mesh.chart.soundings.size(),
                mesh.tin.depth.size());
   const std::vector<double> levels = chartLevelsUnique(mesh.chart);
-  return digStats(DigCtx{mesh, wf, truth, levels});
+  const LevelLines ll = buildLevelLines(mesh.chart);
+  return digStats(DigCtx{mesh, wf, truth, levels, ll});
 }
 
 int runDensity()
@@ -983,6 +1118,34 @@ int runRealChart(const std::string &path, int budget)
   afAdapt.hLocal = localFeatureScale(base.tin, afAdapt, base.dcel, 0.5);
   const Stage4Mesh adaptMesh{base.tin, base.dcel, std::move(afAdapt), base.quant, base.chart};
   printCv("real-adapt", cvReport(adaptMesh, wfB, sp.heldOut));
+
+  // 091 spike on real data: Hormann composite — profile estimate where the strip is bounded by two
+  // ladder rungs, production geomorph elsewhere — scored on the same held-out soundings.
+  {
+    const LevelLines ll = buildLevelLines(base.chart);
+    const std::vector<double> levels = chartLevelsUnique(base.chart);
+    std::vector<HeldOutSample> hSamples;
+    int hint = 0;
+    int covered = 0;
+    for (const Sounding &so : sp.heldOut)
+    {
+      const int f = locateFace(base.dcel, so.pos, hint);
+      if (f < 0)
+      {
+        continue;
+      }
+      hint = f;
+      const double zn = baryDepth(base.tin, f, so.pos);
+      const std::pair<double, double> br = chartBracket(levels, zn);
+      const HormannSample hs =
+          hormannAt(ll, {static_cast<double>(so.pos.x), static_cast<double>(so.pos.y)}, br.first, br.second);
+      covered += hs.ok ? 1 : 0;
+      hSamples.push_back(HeldOutSample{so.depth, zn, hs.ok ? hs.c1 : geomorphDepthAt(base, wfB, f, so.pos)});
+    }
+    const HeldOutReport hr = heldOutReport(hSamples);
+    std::fprintf(stderr, "[real-hormC1] held-out CV: n=%d covered=%d rmse_naive %.4f rmse_horm %.4f reduct %+.2f%%\n",
+                 hr.naive.n, covered, hr.naive.rmse, hr.geomorph.rmse, hr.reductionPct);
+  }
 
   // hLocal v2 (handoff §4): bandwidth base = correspondence spacing. The промер across charts is
   // CONVERGENCE of the optimal hScale over this base (kill if per-chart optima still diverge).

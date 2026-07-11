@@ -49,3 +49,27 @@ C3 — sampler, not predicate.
 
 Don't implement SSSC. Don't submit as feature before passing kill-criterion. Don't insert Hormann-samples
 as vertices without snap≤1 + bracket.
+
+## Spike log 2026-07-11 (autonomous session) — MEASURED, split verdict
+
+Paper READ IN FULL first (task requirement): local PDF `data/refs/Hormann-Spinello-Schroeder-
+2003_*.pdf`, method digest `docs/refs/HORMANN_2003_PROFILE_DIGEST.md`. Replay implemented in
+`tools/upscale_lab.cpp` (horm-lin = eq. 2, horm-C1 = eq. 4 + eq. 5 slopes, closest-point interior
+assignment; strips not bounded by two ladder rungs skipped and counted; formula@sub row = the
+production estimator on the SAME node subset for fair comparison).
+
+- **PASSED its own kill criterion** ("lower per-region RMSE on generalized/sparse chart, mode
+  086"): thinned 5 m — better in ALL regions (channel mean|err| 1.138 vs 1.658, bank 1.590 vs
+  1.792, slope 1.406 vs 1.569); thinned 2.5 m — channel+slope better, bank −8%; raw 2.5 m —
+  channel 0.407 vs 0.726. Loses only on the RAW 5 m scene (vertex density unreal — hLocal lesson).
+- **FAILED the real-chart held-out CV as a composite**: US5CA13M −37%, US4AK3DA −16%, US5NY1CM
+  −81% (geomorph: +4.8/+2.0/+4.5). Mechanism: held-out soundings sit at extrema; a bracket-bounded
+  between-contour profile cannot predict them; the HSS model has NO soundings (paper assumption).
+- **Verdict (ALGO_WIKI "HSS-2003 shortest-distance profile"): ADOPT-AS-PRIOR between contours,
+  REJECTED as sounding-blind composite.** Production shape: replace the P1 sag between contours
+  where no sounding influence reaches; keep 042 sounding anchoring; judge by isobath eye +
+  full-field промеры (held-out CV alone measures anchor prediction, not base quality).
+- Named next промер: verif_gate nearshore strip + HSS column (the sounding-free strip is the
+  method's exact home; naive bows it tens of meters — isobath eye 2026-07-11); wrinkle gauge and
+  isobath-eye confetti not worse after integration. Caveat to carry: raw-5m bank horm-C1 pathology
+  (−90.6% median — one-sided eq. 5 slopes at the bank ring) — diagnose at productization.

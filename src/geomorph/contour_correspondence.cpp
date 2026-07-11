@@ -222,6 +222,12 @@ std::vector<Corr> correspond(const ContourGraph &g, double sourceLevel, double t
   return correspondByLines(source, target, method);
 }
 
+bool nearestPointOnLines(const std::vector<ContourLine> &lines, const std::array<double, 2> &p,
+                         std::array<double, 2> &out)
+{
+  return nearestOverLines(p, lines, out);
+}
+
 std::vector<double> hLocalFromCorrespondence(const SparseChart &chart, const Dcel &dcel)
 {
   const ContourGraph g = buildContourGraph(chart);

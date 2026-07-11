@@ -52,4 +52,10 @@ struct Corr
 // Deterministic (ladder + line/vertex order).
 [[nodiscard]] std::vector<double> hLocalFromCorrespondence(const SparseChart &chart, const Dcel &dcel);
 
+// Nearest point on a set of contour lines to p (grid doubles); false if lines are empty. Exposed
+// for profile samplers (091): the d_i of Hormann's shortest-distance interpolation are exactly
+// these distances to the strip's bounding isobaths.
+[[nodiscard]] bool nearestPointOnLines(const std::vector<ContourLine> &lines, const std::array<double, 2> &p,
+                                       std::array<double, 2> &out);
+
 } // namespace leadline
