@@ -2113,3 +2113,14 @@ Nearshore strip rmse: hormC1 0.251 < naive 0.256 << geomorph 0.373 (75% coverage
 needs the coastline as a level-0 rung — named fixture step). Three independent промера (full-field
 closure, CV-at-soundings, isobath eye) now converge on one sentence: the HSS profile is the right
 BASE between contours, and soundings must stay first-class anchors on top of it.
+
+### The coastline is a rung (2026-07-11, night): the v2 fixture gains its level-0 contour
+
+The nearshore промер named the missing piece and the fix confirmed it: with the COASTLINE added to
+the v2 chart as an explicit level-0 contour (S-57 charts carry it as a first-class feature;
+marching squares cannot extract a boundary-touching level), the HSS profile's shallow end becomes
+two-sided and the strip промер jumps from rmse 0.251 @ 75% coverage to **0.159 @ 100%** — a 36%
+win over naive (0.249) where geomorph stands at 0.356. Isobath eye refreshed (new 1.0 m mid-level;
+H at 3.5 m: turn 6.1 deg vs naive 12.2). Thalweg промеры unchanged in mechanism (coverage 14/20,
+on-axis mean 3.2 m). Lesson for the article: every chart feature class the fixture omits is a
+handicap the reconstruction pays for measurably.
