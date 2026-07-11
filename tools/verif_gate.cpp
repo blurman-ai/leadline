@@ -289,8 +289,11 @@ void emitAxesAndSoundings(const TruthField &truth, const Stage4Mesh &mesh, const
     }
     std::printf("\n");
   }
+  // Truth axis only while the channel physically EXISTS (cut deeper than Dean bed) — drawing the
+  // axis formula past yFlatEnd would show a "missed" channel that is not there.
+  const double yFlatEnd = std::pow(p.projectDepth / p.deanA, 1.5);
   std::printf("T");
-  for (double y = 0.0; y <= truth.worldY(truth.ny() - 1); y += 20.0)
+  for (double y = 0.0; y <= std::min(yFlatEnd, truth.worldY(truth.ny() - 1)); y += 20.0)
   {
     std::printf(" %.2f %.2f", verifChannelAxisX(p, y), y);
   }
