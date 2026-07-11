@@ -2124,3 +2124,24 @@ win over naive (0.249) where geomorph stands at 0.356. Isobath eye refreshed (ne
 H at 3.5 m: turn 6.1 deg vs naive 12.2). Thalweg промеры unchanged in mechanism (coverage 14/20,
 on-axis mean 3.2 m). Lesson for the article: every chart feature class the fixture omits is a
 handicap the reconstruction pays for measurably.
+
+### The microscope steer (2026-07-11, morning review): judge every insertion, one point at a time
+
+The author looked at the isobath eye and rejected the geomorph confetti on principle ("this cannot
+be, by the construction principles") — and steered back to the abandoned-for-good-reason idea of
+changing everything at once: build a mechanism where an agent inserts ONE point into a ready
+surface with all decision-time data (gradients, classifiers, hLocal, HSS prior), LOOKS via a small
+image + few numbers whether the insertion brought the surface closer to the synthetic truth grid,
+and if not — analyzes why and changes the algorithm. Max visual info per step, min tokens per step.
+He also asked squarely: roll the geomorph field back a third time, or fix what exists?
+
+Exploration reframed the question before designing: the confetti is a READ-path artifact
+(geomorphDepthAt branch switching per face, surfaced by per-face lattices in sampledSubTin), while
+the INSERTION path is plain P1 and measured-good (#117: +2.78% closure, dihedral 9.82->4.01 deg).
+The Coons patch history got re-read on the way (043 honest negative as an evaluator; revived in 090
+as a placement pointer). Recommendation recorded: do NOT roll back a third time — build the
+microscope and let the L1(P1-control)/L2(geo-z)/L3(hss-z)/L4(placement) ladder produce per-point
+evidence; each outcome maps to a different fix (scoping, read-path retirement, or an evidenced
+rollback). The instrument is task #122, written deliberately Sonnet-executable: full glossary,
+fixed архитектура, 12 промер-bearing commits, escalation rules, and anti-softening guardrails
+(quantifiers kept, byte-identical extraction промеры, tool never prints a verdict).

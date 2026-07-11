@@ -1,0 +1,289 @@
+# 122 — Point-insertion microscope: insert ONE point, look with eyes, judge against truth
+
+- Stage: 4 (geomorph / surface quality instrumentation)
+- Module: VALIDATE (library) + tools (CLI + plot)
+- Complexity: medium — but STRICTLY sequenced; 12 small commits, each with its own named промер
+- Status: new (opened 2026-07-11; author steer of the same date, BINDING)
+- Relates: #117 (Steiner wrinkle gate — the measured facts this task builds on), #115 (vertex
+  provenance — deliberately DEFERRED, see §8), #090 (placement-argmax — future rung L4 of the
+  ladder, NOT this task), #100/#103 (agent-eyes token canon), #063 (the previous rollback spike)
+- Executor note: this task is written to be executable WITHOUT prior repo context. Every term is
+  defined in §2. If you meet a term or fact not covered here, READ the referenced file before
+  acting — do not guess.
+
+## 1. Context and goal (read first, do not skip)
+
+The author saw the geomorph surface's mid-isobaths as jagged "confetti" in the isobath-eye gate
+(`gates/isobath_eye_v1.png`, `tools/isobath_gate.cpp`) and demanded a return to the principle
+"one point at a time": a mechanism where an AI agent inserts ONE point (or one small group) into a
+ready surface — with all auxiliary decision-time data (gradients, classifier flags, hLocal, HSS
+prior) — and LOOKS, via a small image plus a few numbers, whether that single insertion brought the
+surface closer to the synthetic truth grid. If it did not, the agent analyzes why, records the
+cause, and changes the algorithm or stops. Maximum visual information per step, minimum tokens per
+step.
+
+**Critical framing — do not "fix" the wrong thing.** The confetti is a READ-PATH artifact:
+`geomorphDepthAt` (src/stage4.cpp) switches branches per face (flat-face silence vs slope
+corrections vs wall reads), and `sampledSubTin` in tools/isobath_gate.cpp samples each face on an
+independent lattice, so the branch steps surface as broken isobaths. The INSERTION path
+(`src/interpolate/refine.cpp`: centroid of worst face, z = plain P1) is measured-good — task #117
+found P1 densification improves global closure (−8.64% → +2.78%) and halves the free-edge dihedral
+(9.82° → 4.01°). This task builds the measuring instrument; it does NOT fix the confetti, does NOT
+change the estimator, does NOT change any production behavior. The instrument's purpose is to turn
+the author's open question "roll the geomorph field back a third time, or fix it?" into a ladder of
+per-point falsifiable measurements (§6).
+
+## 2. Glossary for the executor (one line each; read the file if unsure)
+
+- **Truth grid / TruthField** — dense synthetic seabed used ONLY as held-out validation, never as
+  pipeline input (`src/truth_field.h`). The pipeline sees only the sparse chart built from it.
+- **Scene v1** — the "headline" analytic seabed + its sparse chart; **scene v2** — the verification
+  seabed (Dean nearshore + horizontal dredged channel; `src/seabed_verif.{h,cpp}`). Both are built
+  in `buildScene()` inside `tools/isobath_gate.cpp` (to be extracted, §4 commit 2).
+- **Промер** (check sounding) — a deterministic numeric measurement printed by a tool, judged
+  before/after. A task step without a named промер is under-specified — that rule is binding.
+- **Gate** — a PNG image a human eyeballs; lives in `gates/` (gitignored, described in
+  `gates/*_GALLERY.md`).
+- **Naive / P1** — barycentric interpolation on the TIN face (`baryDepth`, `src/tin_field.h`).
+- **Geomorph field / GEO** — `geomorphDepthAt(mesh, wf, face, q)` (`src/stage4.cpp`): wall-aware
+  read, else `anisoEstimateAt` (MLS corrections; `src/interpolate/aniso_estimator.cpp`).
+- **HSS prior** — contour-profile interpolation `hormannAtDepth(ll, p, zRef)`
+  (`src/interpolate/hormann_profile.h`); refuses (`ok=false`) outside the contour ladder.
+- **Closure** — how much of the naive→truth gap an estimate closes at a point:
+  `(est − naive)/(truth − naive)`, in %. Defined/used in `tools/upscale_lab.cpp`.
+- **Bracket** — an inserted z must lie within its containing face's corner-depth span
+  (`inBracket` in `src/interpolate/refine.cpp`).
+- **Wrinkle gauge** — truth-free surface-quality eye: bad C0 folds on free edges + mean/worst
+  free-edge dihedral (`src/validate/surface_diag.{h,cpp}`).
+- **MeshDiff / snapshot** — before/after mesh comparison: `movedSourceVertices` (must stay empty —
+  originals are immutable), `createdVertices`, `maxZDelta`, locality box
+  (`src/validate/geometry_snapshot.{h,cpp}`).
+- **anisoEstimateTrace** — single-point estimator microscope: per-corner MLS trace (coherence,
+  ring range, raw fit, clamped fit, contribution) (`src/interpolate/aniso_estimator.h`).
+- **hLocal / correspondence** — per-vertex distance to the corresponding neighbor contour
+  (`src/geomorph/contour_correspondence.h`).
+- **AnisoField `af`, WallField `wf`** — precomputed per-face gradients / wall z-doubling; both are
+  members or companions of `Stage4Mesh` (`src/stage4.h`).
+
+## 3. Deliverable — three pieces
+
+1. **Library** `src/validate/point_probe.{h,cpp}` — testable core: pick a point, insert it with a
+   chosen z-rule, score a local window against truth, report context. (Commits 5–8.)
+2. **CLI** `tools/point_lab.cpp` + **plot** `tools/plot_point_lab.py` — the agent-facing tool: one
+   run = one insertion = ≤25 stderr lines + one small (~400 px) PNG on demand. (Commits 9–11.)
+3. **Agent protocol + session log** — §6 of this file; verdict rows are appended HERE.
+
+## 4. Architecture (fixed by the approved plan — do not redesign)
+
+### 4.1 Extractions first (dedup rule: these become 2nd/3rd consumers)
+
+- `strictlyInside` (file-local in `src/interpolate/refine.cpp`) → export from
+  `src/interpolate/refine.h` as `strictlyInsideFace(const TinField&, int face, const Point&)`.
+  Then DELETE the duplicate in `tools/upscale_lab.cpp` (~line 193 — it carries a comment
+  "candidate for exporting from refine.h"; that graduation happens now).
+- `buildScene("v1"|"v2")` (file-local in `tools/isobath_gate.cpp`) → new
+  `src/validate/lab_scene.{h,cpp}`:
+  `struct LabScene { Stage4Mesh mesh; TruthField truth; };`
+  `LabScene buildLabScene(const std::string &name);` — verbatim move, including the v2
+  `buildVerifChart` options. Also home for the future typed spot list `labSpots(name)` (commit 10).
+- `sampledSubTin` / `faceLattice` / `toSegments` + the isobath statistics (components / tiny
+  islands <20 m / length / mean turning angle, currently computed inside `printStats`) →
+  new `src/validate/iso_eye.{h,cpp}`:
+  `struct IsoStats { int components; int tiny; double lengthM; double meanTurnDeg; };`
+  `IsoStats isoStats(const std::vector<Segment>&, double scale);`
+  `sampledSubTin` gains an OPTIONAL face-subset parameter (default = all faces).
+  **Промер of the extraction commits: `isobath_gate v1`/`v2` stdout+stderr stay byte-identical.**
+
+### 4.2 New library `src/validate/point_probe.{h,cpp}`
+
+```cpp
+enum class ZRule : std::uint8_t { P1, Geo, Hss, Explicit };
+struct PointPick { int face; Point q; };            // WHERE, integer grid coords
+struct ProbeContext { AnisoTrace trace; bool flat; bool wallPath;
+                      HormannSample hss; /*grad*/ std::array<double,2> grad;
+                      double hLocalMean; double zTruth; };
+struct LocalScore { double rmseP1; double rmseGeo; int n;
+                    double dihedralMeanDeg; double dihedralWorstDeg; int badFolds;
+                    IsoStats isoN; IsoStats isoG; };
+struct PointProbeReport { ProbeContext ctx; double zInserted; bool inBracket;
+                          MeshDiff diff; LocalScore before; LocalScore after; };
+```
+
+Functions (each REUSES the named existing code — do not reimplement):
+- `pickNextProduction(mesh)` — run `runUpscaleAudit` (`src/validate/upscale_audit.h`) with
+  `upscaleRefineParams()` overridden to `maxIterations=1`; the single `SteinerPoint` in the report
+  is the production pick. Same code path as production — not a lookalike.
+- `pickAtWorld(mesh, wx, wy)` — `mesh.quant.toGrid` → locate containing face (DCEL walk, see
+  `locateFace` usage in the repo) → reject unless `strictlyInsideFace` and not duplicating an
+  existing node key (mirror `refine.cpp`'s integer-key dedup).
+- `zByRule(rule, ...)` — `P1`: `baryDepth`; `Geo`: `geomorphDepthAt`; `Hss`: `hormannAtDepth`
+  with z-ref = naive, falling back to P1 when `!ok` (the isobath_gate convention); `Explicit`: value.
+- `probeContext(...)` — `anisoEstimateTrace` + `isFlatFace` + wall-path flag (extract the small
+  `faceOnWallPath` helper from `tools/upscale_lab.cpp` into the shared surface — ONE copy) +
+  `af.grads[face]` + mean corner `hLocalFromCorrespondence` + truth at nearest grid node.
+  ALL context reads happen on the BEFORE mesh.
+- `insertProbe(mesh, pick, rule)` — `captureSnapshot` → append one node
+  (`alignedChartInput(mesh)` + node with the rule's z) → `buildMeshFromCdtInput` →
+  `diffSnapshots` with a `LocalityBox` = the scoring window; `inBracket` uses the same predicate
+  as `refine.cpp`.
+- `scoreWindow(mesh, wf, truth, centerQ, sideGrid, midLevel, k)` — deterministic index-order walk
+  over truth nodes inside the window: accumulate squared errors of `baryDepth` (rmseP1) and
+  `geomorphDepthAt` (rmseGeo); wrinkle over interior edges with midpoint in window via
+  `edgeDihedral`; mid-isobath stats via `contourLevel` (N family) and
+  `sampledSubTin(..., facesInWindow)` (G family), segments filtered to the window, `isoStats`.
+  `midLevel` = midpoint of the chart-rung pair bracketing `zInserted`
+  (reuse the rung-pair search pattern of `chartBracket` in upscale_lab, WITHOUT its clamping).
+- The AFTER mesh gets its own `buildWallField` and the AnisoField that `buildMeshFromCdtInput`
+  already rebuilds. **The after-GEO read is deliberately the production (possibly
+  stencil-polluted) field — its degradation is a measurement, not a confounder** (§8).
+
+### 4.3 CLI `tools/point_lab.cpp` (thin — all logic in point_probe)
+
+```
+./build/debug/point_lab <v1|v2> [--pick next | --at WX WY | --spot K | --group N]
+                        [--z p1|geo|hss|<value>] [--window M] [--k 4]
+```
+- stdout = plot data for the window ONLY (cropping is C++'s job, not Python's):
+  `GRID nx ny` + rows of `x y diffAfterGeoMinusTruth`, then tagged segments
+  `GB x0 y0 x1 y1` (G mid-iso BEFORE), `GA ...` (G mid-iso AFTER), `T ...` (truth mid-iso),
+  and one `PT wx wy z` row for the inserted point.
+- stderr = the промер, **≤25 lines**, exactly this shape (real numbers will differ):
+
+```
+=== step: scene=v2 pick=next rule=p1 point (512.3,487.5) face=1234 window=210m
+ctx: flat=no wall=no | naive=7.42 geo=7.51 hss=7.66(ok) TRUTH=7.90 | grad=(0.012,-0.003) hLocal=38m
+  corner v=210  w=0.41 coh=0.61 ring=14 range=[ 5.00, 10.00] fit=  8.12          -> wants +0.70, adds +0.176
+  corner v=98   w=0.35 coh=0.20 ring=11 range=[ 5.00, 10.00] fit=  7.61 CLAMPED  -> wants +0.19, adds +0.040
+  corner v=305  w=0.24 coh=0.55 ring=16 range=[ 5.00, 10.00] fit=  8.90          -> wants +1.48, adds +0.191
+insert: z=7.420 rule=p1 bracket[5.00,10.00] OK | created=1 movedSource=0 maxZDelta=0.000 locality OK
+point: z_ins=7.420 truth@q=7.900 err=0.480
+window n=289 | rmse P1  0.4123 -> 0.3981 (-3.4%) | rmse GEO 0.3762 -> 0.3714 (-1.3%)
+wrinkle(win): dihedral mean 6.21->6.02 worst 24.1->24.1 badFolds 3->3
+mid-iso L=7.50(win): N comp 4->3 len 388->401m turn 21.3->18.9deg | G comp 9->9 len 402->399m turn 33.0->31.2deg
+truth iso: T comp 1 len 420m turn 8.1deg
+```
+
+The corner lines reuse the `printCornerTrace` format from `tools/upscale_lab.cpp`. The tool prints
+DELTAS ONLY and **never a verdict** — "closer?" is the agent's judgment (canon of task #100:
+numbers are the primary carrier; a computed boolean would invite blind trust).
+
+### 4.4 Plot `tools/plot_point_lab.py` (~50 lines, plotting ONLY — no math)
+
+Reads the stdin protocol above (same GRID+tags style as `tools/plot_isobaths.py`). One axes,
+figsize 4×4 in @ 100 dpi (≈400 px): `imshow` of the diff grid (diverging `RdBu_r` centered at 0),
+GB thin gray, GA red, T green dashed, PT as a red `+`. No crop logic in Python.
+
+## 5. Invariant tests — `tests/point_probe_test.cpp` (+1 registration line in CMakeLists.txt)
+
+Follow the small-scene pattern of `tests/upscale_audit_test.cpp` (`makeScene`).
+1. `point_probe_locality_bracket` — after `insertProbe`: `diff.createdVertices.size()==1`,
+   `movedSourceVertices` empty, `maxZDelta==0.0`, `inBracket==true`, locality box holds.
+2. `point_probe_deterministic` — two identical runs → identical `zInserted` and identical
+   before/after rmse values (bitwise).
+3. `point_probe_zrules_match_fields` — `zByRule(P1)` equals `baryDepth`; `zByRule(Geo)` equals
+   `geomorphDepthAt`; `Hss` falls back to P1 when the profile refuses.
+4. `point_probe_window_rmse_known_case` — TIN sampled from a plane equal to truth → both rmse
+   exactly 0; TIN offset by a constant c → rmse exactly |c|.
+5. `iso_eye_stats_known_case` — one straight stitched polyline → `components==1`,
+   `meanTurnDeg==0`, exact length.
+
+## 6. Agent protocol (the microscope loop — copy into every session)
+
+Per step (token budget: 1 tool run + ≤25 stderr lines; open the PNG ONLY when the numbers are
+ambiguous, e.g. iso components changed but turn did not):
+
+```
+./build/debug/point_lab v2 --pick next --z p1 > s01.txt 2> s01.промер
+python3 tools/plot_point_lab.py s01.png < s01.txt     # on demand only
+```
+
+Append ONE row per step to the session log (§9 below):
+`| # | point (wx,wy) | pick | rule | z_ins | ΔrmseP1 | ΔrmseGEO | Δiso (G comp/turn) | closer? | why |`
+The `closer?` column is filled by the AGENT after reading the numbers — never by the tool.
+
+**Experiment ladder** (this is how the task answers "rollback vs fix" — keep the order):
+- **L1 (control):** production rule (`--pick next --z p1`) × N points on scene v2. MUST locally
+  reproduce #117's finding (P1 densification does not hurt; window rmse and N-iso improve or hold).
+  If L1 fails, STOP — the microscope itself is broken; fix the instrument before judging any rule.
+- **L2:** the SAME picks with `--z geo`.
+- **L3:** the SAME picks with `--z hss`.
+- **L4 (future, separate task):** placement change — argmax-departure per #090. The microscope is
+  its промер harness; do NOT implement placement changes inside #122.
+
+**Escalation rules (binding):**
+- (a) a rule loses to L1-control on 3 consecutive points → stop that rule, read the corner traces,
+  record the cause in the log (clamp / coh≈0 / flat-silence / wall), move to the next rung.
+- (b) any invariant breach (`created≠1`, `movedSource≠0`, bracket FAIL) → stop the session, file a
+  bug — do not keep measuring on a broken instrument.
+- (c) rmseP1 improves while rmseGEO degrades over ≥5 accumulated points → that is the
+  stencil-pollution signature (#117 measured it) → promote #115 (vertex provenance) to a
+  PREREQUISITE before any multi-point session; record this in #115.
+- (d) G-family iso stats stay confetti (components/turn ≫ N and T) while the N family converges to
+  truth as points accumulate → the fix is READ-PATH (densify-then-read-P1 or read continuity), not
+  placement — stop inserting and write that conclusion here for the author.
+
+## 7. Commit sequence (STRICT; each ≤50 new lines excl. tests, ≤2 new files, ≤1 new class)
+
+| # | Commit | Files | Промер (named, mandatory) |
+|---|---|---|---|
+| 0 | this task file | backlog/new/122_...md | n/a (docs) |
+| 1 | export `strictlyInsideFace`; delete upscale_lab dup | refine.{h,cpp}, upscale_lab.cpp | build+ctest green; `upscale_lab --spots` stderr unchanged (diff) |
+| 2 | extract `lab_scene` | +src/validate/lab_scene.{h,cpp}, isobath_gate.cpp | `isobath_gate v1`/`v2` output byte-identical (diff) |
+| 3 | extract `iso_eye` pt.1: `toSegments` + `IsoStats`/`isoStats` | +src/validate/iso_eye.{h,cpp}, isobath_gate.cpp | stderr byte-identical |
+| 4 | `iso_eye` pt.2: move `sampledSubTin`/`faceLattice` (+face-subset arg) | iso_eye.{h,cpp}, isobath_gate.cpp | stdout byte-identical |
+| 5 | `point_probe` core: `ZRule`/`zByRule`/`insertProbe` (explicit pick) | +src/validate/point_probe.{h,cpp} | tests 1–4 partially (locality, zrules) green |
+| 6 | `pickNextProduction` + `pickAtWorld` + `probeContext` | point_probe.{h,cpp} | pick-determinism test; manual run numbers in commit msg |
+| 7 | `scoreWindow`: rmse + wrinkle | point_probe.{h,cpp} | known-case rmse test green |
+| 8 | `scoreWindow`: mid-iso via iso_eye | point_probe.{h,cpp} | straight-line IsoStats test green |
+| 9 | `tools/point_lab.cpp` skeleton (`--pick next`, `--z`, промер print) + CMake | +point_lab.cpp, CMakeLists.txt | full ≤25-line промер block pasted into §9 |
+| 10 | `--at` / `--group N` / `--spot` (spots in lab_scene) + stdout plot data | point_lab.cpp, lab_scene.{h,cpp} | all 3 modes run; numbers logged in §9 |
+| 11 | `tools/plot_point_lab.py` + first gate image | +plot_point_lab.py, gates/122_point_lab_first_insertion.png | eyeballed PNG referenced in commit msg + GALLERY note |
+
+`--group N` = a sequential loop of `insertProbe` on the evolving mesh (greedy re-pick between
+insertions, like production); window = padded bbox of all inserted points.
+
+## 8. Decided defaults (author may override; do not re-litigate silently)
+
+- **Window aperture:** 4 × `faceMeanEdge` of the containing face (the insertion's own scale);
+  `--window M` (world meters) overrides.
+- **After-GEO honesty:** the after-mesh GEO read is the production field on the rebuilt mesh —
+  possibly polluted by the inserted node in MLS stencils. That degradation is exactly what
+  escalation rule (c) measures. Do NOT special-case it away.
+- **#115 provenance: DEFERRED.** All decision-time context is read on the BEFORE mesh (unpolluted
+  by construction); pollution affects only after-reads inside the window, where rmseGEO measures
+  it. Rule (c) is the promotion trigger — evidence-first beats on-spec.
+- **`--z case1`** (the #117-winning chart-bracket + flat-silence variant): add only AFTER the
+  L1–L3 table exists (it requires extracting `chartBracket`/`replayWithClamp` from upscale_lab —
+  one more small commit, do not fold it into earlier ones).
+- **Session log home:** §9 of this file.
+
+## 9. Session log (append verdict rows here; do not rewrite history)
+
+| # | point (wx,wy) | pick | rule | z_ins | ΔrmseP1 | ΔrmseGEO | Δiso (G comp/turn) | closer? | why |
+|---|---|---|---|---|---|---|---|---|---|
+
+(First filled row lands with commit 9's промер block.)
+
+## 10. Guardrails (anti-softening — binding; see memory of #110/#111)
+
+- The DoD keeps the intent's quantifier: **EVERY commit has its named промер**; the extraction
+  commits' промер is **byte-identical** gate output — "roughly the same" is a FAIL.
+- Do NOT change existing промеры (upscale_lab tables, isobath_gate stats, verif_gate lines) —
+  regression-free is part of the definition of done.
+- Do NOT fix the confetti, the estimator, the clamp, or the flat-silence branch "along the way" —
+  this task builds the instrument only. Findings go to §9 and to the author.
+- Do NOT weaken or reinterpret the escalation rules or the L1-first order.
+- The tool NEVER prints a verdict — if you find yourself adding "IMPROVED/WORSE" output, stop.
+- Determinism everywhere: no wall clock, no unseeded randomness, no hash-order iteration.
+- Originals immutable: `movedSourceVertices` must be empty in every report; a single violation is
+  a session-stopping bug.
+
+## 11. Rollback-vs-fix recommendation (context for the executor; the ladder tests it)
+
+Do NOT roll the geomorph field back a third time on sight: (1) the confetti originates in the read
+path, while insertion is P1 and measured-good (#117); (2) the field is directionally right on
+slopes (~49.5% median closure at tuned bandwidth) — a rollback discards a signal the microscope
+can arbitrate per point; (3) the ladder makes the decision falsifiable: geo-z losing everywhere →
+rollback becomes an evidenced decision; geo-z winning on slopes while harming flats/walls → the
+fix is scoping, not deletion; N-iso converging to truth while G-iso stays confetti → what retires
+is the raw field READ (displayed surface becomes the densified TIN), not the machinery.
