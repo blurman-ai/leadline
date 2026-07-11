@@ -2145,3 +2145,29 @@ evidence; each outcome maps to a different fix (scoping, read-path retirement, o
 rollback). The instrument is task #122, written deliberately Sonnet-executable: full glossary,
 fixed архитектура, 12 промер-bearing commits, escalation rules, and anti-softening guardrails
 (quantifiers kept, byte-identical extraction промеры, tool never prints a verdict).
+
+### The cell pilot: agent executes, adversarial acceptance catches what tests miss (2026-07-11)
+
+Ran #122 as a real agent-cell pilot with role split. Extractions (commits 1-4) by the strong model
+(byte-diff clean; two functions long hidden below the linter in tools/ tripped the complexity
+threshold the moment they moved to src/ — the repo is a zone of uneven strictness, and the move
+exposed it). The microscope core + CLI (commits 5-9) by a cheap model (Sonnet) from the spec alone,
+no repo context: it built, 347/347 tests green, all промеры present, action surface respected. By
+the classic bar, "done".
+
+Then the agent-operable acceptance step — 3 finder agents x Opus, each finding verified by a
+separate pass — caught FOUR real defects that passed all 347 tests: (1) the world->truth-index
+inverse dropped the grid origin x0/y0 (masked only because the test scene fixes x0=0; corrupts the
+truth depth on any georeferenced DEM); (2) insertProbe indexed triangles[(size_t)-1] on a rejected
+pick (UB the next commit's CLI would reach); (3) the instrument printed a self-misreporting number —
+hLocal advertised as the estimator's bandwidth base though the estimator never used it (empty field
+-> meanIncidentLen), and it averaged the 0-sentinel, understating up to 3x; (4) the window wrinkle
+score went silently blind on sliver edges without disclosing it. The honesty instrument printed a
+dishonest number about itself, and its own adversarial acceptance caught it — not a human reading
+the diff. All four fixed before merge (d8a13e9).
+
+Measured lesson for the article (§15 refinement): "cheap executes, strong designs+accepts" holds,
+but tests-green != correct; the acceptance EYE (numbers + adversarial verify) is what catches the
+escapes, not diff reading. Metric: 4 defects passed the local gate, 0 passed acceptance. The visual
+eye landed too (gates/122_point_lab_{p1,geo}.png): P1 point sits on the truth isobath, geo point
+drags the 12.5 contour off truth — the whole thesis in two frames.
