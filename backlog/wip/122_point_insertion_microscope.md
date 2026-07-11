@@ -3,7 +3,10 @@
 - Stage: 4 (geomorph / surface quality instrumentation)
 - Module: VALIDATE (library) + tools (CLI + plot)
 - Complexity: medium — but STRICTLY sequenced; 12 small commits, each with its own named промер
-- Status: new (opened 2026-07-11; author steer of the same date, BINDING)
+- Status: wip (opened 2026-07-11; author steer of the same date, BINDING)
+- Progress: commits 0–4 DONE 2026-07-11 (5ebf6b4 task, 53cd092 strictlyInsideFace, lab_scene,
+  iso_eye pt.1, bb971dc iso_eye pt.2 — every extraction промер byte-identical, full ctest green).
+  The executor starts at commit 5 (`point_probe` core, §7); §4.1 is done history.
 - Relates: #117 (Steiner wrinkle gate — the measured facts this task builds on), #115 (vertex
   provenance — deliberately DEFERRED, see §8), #090 (placement-argmax — future rung L4 of the
   ladder, NOT this task), #100/#103 (agent-eyes token canon), #063 (the previous rollback spike)
