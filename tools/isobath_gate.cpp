@@ -31,43 +31,15 @@
 #include "interpolate/sample.h"
 #include "point.h"
 #include "quantizer.h"
-#include "seabed.h"
-#include "seabed_verif.h"
 #include "stage4.h"
 #include "tin_field.h"
 #include "truth_field.h"
+#include "validate/lab_scene.h"
 
 using namespace leadline;
 
 namespace
 {
-
-struct Scene
-{
-  Stage4Mesh mesh;
-  TruthField truth;
-};
-
-Scene buildScene(const std::string &name)
-{
-  const GridSpec spec{401, 401, 0.0, 0.0, 2.5, 2.5};
-  if (name == "v2")
-  {
-    const VerifSeabedParams p;
-    TruthField truth = sampleVerifSeabed(p, spec);
-    const Quantizer quant(1000.0, 0.0, 0.0);
-    ChartBuildOptions opts;
-    opts.levels = {2.0, 5.0, 10.0};
-    opts.soundingStep = 10;
-    opts.depareZmin = 2.0;
-    opts.depareZmax = 10.0;
-    Stage4Mesh mesh = buildMeshFromChart(buildVerifChart(truth, p, quant, opts));
-    return Scene{std::move(mesh), std::move(truth)};
-  }
-  TruthField truth = sampleSeabed(SeabedParams{}, spec);
-  Stage4Mesh mesh = buildStage4Mesh(truth);
-  return Scene{std::move(mesh), std::move(truth)};
-}
 
 // Which field the sub-TIN samples: the geomorph surface, or the HSS profile prior (091; falls
 // back to the naive P1 read where the strip is not rung-bounded, so H == N there — honest).
@@ -223,7 +195,7 @@ int main(int argc, char **argv)
 {
   const std::string scene = argc > 1 ? argv[1] : "v1";
   const int k = argc > 2 ? std::atoi(argv[2]) : 4;
-  const Scene sc = buildScene(scene);
+  const LabScene sc = buildLabScene(scene);
   const Stage4Mesh &mesh = sc.mesh;
   const WallField wf = buildWallField(mesh.dcel, mesh.tin);
   const TinField geoTin = sampledSubTin(SubTinSpec{mesh, wf, nullptr}, k);

@@ -79,6 +79,7 @@ add_library(leadline_core
   src/interpolate/refine.cpp
   src/interpolate/ddt.cpp
   src/validate/error_metrics.cpp
+  src/validate/lab_scene.cpp
   src/validate/label_components.cpp
   src/validate/geometry_check.cpp
   src/validate/geometry_snapshot.cpp
