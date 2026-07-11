@@ -34,6 +34,7 @@
 #include "stage4.h"
 #include "tin_field.h"
 #include "truth_field.h"
+#include "validate/iso_eye.h"
 #include "validate/lab_scene.h"
 
 using namespace leadline;
@@ -113,59 +114,12 @@ TinField sampledSubTin(const SubTinSpec &spec, int k)
   return buildTinField(ConstrainedTriangulation{std::move(t), {}}, std::move(depth));
 }
 
-// IsoSeg (double grid) -> integer Segment (grid step is ~1 mm at scale 1000: sub-visual rounding),
-// so stitching/length/turning reuse the one shared integer stitcher.
-std::vector<Segment> toSegments(const IsoLevel &iso)
-{
-  std::vector<Segment> out;
-  for (const IsoSeg &s : iso.segs)
-  {
-    const Segment seg{
-        Point{static_cast<std::int64_t>(std::llround(s.ax)), static_cast<std::int64_t>(std::llround(s.ay))},
-        Point{static_cast<std::int64_t>(std::llround(s.bx)), static_cast<std::int64_t>(std::llround(s.by))}};
-    if (!(seg.a == seg.b))
-    {
-      out.push_back(seg);
-    }
-  }
-  return out;
-}
-
-// The mathematician's numbers for one isobath family at one level, computed over stitched
-// polylines: components, tiny "noise islands", total length, mean |turning angle| per interior
-// vertex (jaggedness; straight chain = 0).
+// One stderr row of the mathematician's numbers (isoStats, validate/iso_eye.h).
 void printStats(const char *family, double level, const std::vector<Segment> &segs, double scale)
 {
-  const std::vector<std::vector<Point>> polys = stitchSegments(segs);
-  double totalM = 0.0;
-  double turnSum = 0.0;
-  int turnN = 0;
-  int tiny = 0;
-  for (const std::vector<Point> &poly : polys)
-  {
-    double lenM = 0.0;
-    for (std::size_t i = 0; i + 1 < poly.size(); ++i)
-    {
-      lenM +=
-          std::hypot(static_cast<double>(poly[i + 1].x - poly[i].x), static_cast<double>(poly[i + 1].y - poly[i].y)) /
-          scale;
-    }
-    totalM += lenM;
-    tiny += lenM < 20.0 ? 1 : 0;
-    for (std::size_t i = 1; i + 1 < poly.size(); ++i)
-    {
-      const double a1 =
-          std::atan2(static_cast<double>(poly[i].y - poly[i - 1].y), static_cast<double>(poly[i].x - poly[i - 1].x));
-      const double a2 =
-          std::atan2(static_cast<double>(poly[i + 1].y - poly[i].y), static_cast<double>(poly[i + 1].x - poly[i].x));
-      double d = std::fabs(a2 - a1);
-      d = d > 3.14159265358979323846 ? 2.0 * 3.14159265358979323846 - d : d;
-      turnSum += d;
-      ++turnN;
-    }
-  }
+  const IsoStats st = isoStats(segs, scale);
   std::fprintf(stderr, "  %s L=%-5.2f components=%-4zu tiny(<20m)=%-3d length=%8.1f m  meanTurn=%5.1f deg\n", family,
-               level, polys.size(), tiny, totalM, turnN > 0 ? turnSum / turnN * 180.0 / 3.14159265358979323846 : 0.0);
+               level, st.components, st.tiny, st.lengthM, st.meanTurnDeg);
 }
 
 void emitSegments(const char *tag, double level, const std::vector<Segment> &segs, const Quantizer &q)
