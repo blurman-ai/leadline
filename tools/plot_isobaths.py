@@ -29,6 +29,7 @@ STYLE = {  # tag -> (color, linewidth, alpha, dashes)
     "T": ("#2fbf4f", 1.2, 0.9, (4, 3)),
 }
 counts = {t: 0 for t in STYLE}
+labels = {}  # (tag, level) -> leftmost segment start, for depth labels on C and T
 for ln in lines[1 + nx * ny:]:
     t = ln.split()
     if not t or t[0] not in STYLE:
@@ -38,6 +39,14 @@ for ln in lines[1 + nx * ny:]:
     ax.plot([x0, x1], [y0, y1], "-", color=color, lw=lw, alpha=alpha,
             dashes=dash if dash else (None, None))
     counts[t[0]] += 1
+    if len(t) >= 6 and t[0] in ("C", "T"):
+        key = (t[0], t[5])
+        if key not in labels or x0 < labels[key][0]:
+            labels[key] = (x0, y0)
+for (tag, level), (x, y) in labels.items():
+    ax.annotate(f"{float(level):g}", (x, y), fontsize=7, fontweight="bold",
+                color=STYLE[tag][0], ha="right", va="center",
+                bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none", alpha=0.7))
 ax.legend(handles=[Line2D([], [], color=STYLE[t][0], lw=2, dashes=STYLE[t][3] or (None, None),
                           label=f"{n} {counts[t]} segs")
                    for t, n in [("C", "chart"), ("N", "naive mid"), ("G", "geomorph mid"),

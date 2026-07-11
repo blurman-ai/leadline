@@ -196,12 +196,12 @@ void printStats(const char *family, double level, const std::vector<Segment> &se
                level, polys.size(), tiny, totalM, turnN > 0 ? turnSum / turnN * 180.0 / 3.14159265358979323846 : 0.0);
 }
 
-void emitSegments(const char *tag, const std::vector<Segment> &segs, const Quantizer &q)
+void emitSegments(const char *tag, double level, const std::vector<Segment> &segs, const Quantizer &q)
 {
   for (const Segment &s : segs)
   {
-    std::printf("%s %.2f %.2f %.2f %.2f\n", tag, q.toWorldX(s.a.x), q.toWorldY(s.a.y), q.toWorldX(s.b.x),
-                q.toWorldY(s.b.y));
+    std::printf("%s %.2f %.2f %.2f %.2f %.2f\n", tag, q.toWorldX(s.a.x), q.toWorldY(s.a.y), q.toWorldX(s.b.x),
+                q.toWorldY(s.b.y), level);
   }
 }
 
@@ -233,7 +233,7 @@ int main(int argc, char **argv)
   emitTruthGrid(sc.truth);
   for (const Contour &c : mesh.chart.contours)
   {
-    emitSegments("C", c.segments, mesh.quant);
+    emitSegments("C", c.level, c.segments, mesh.quant);
   }
   std::fprintf(stderr, "isobath eye: scene=%s k=%d faces=%zu subFaces=%zu\n", scene.c_str(), k,
                mesh.tin.ct.mesh.triangles.size(), geoTin.ct.mesh.triangles.size());
@@ -248,10 +248,10 @@ int main(int argc, char **argv)
     printStats("G", mid, g, mesh.chart.scale);
     printStats("H", mid, h, mesh.chart.scale);
     printStats("T", mid, t, mesh.chart.scale);
-    emitSegments("N", n, mesh.quant);
-    emitSegments("G", g, mesh.quant);
-    emitSegments("H", h, mesh.quant);
-    emitSegments("T", t, mesh.quant);
+    emitSegments("N", mid, n, mesh.quant);
+    emitSegments("G", mid, g, mesh.quant);
+    emitSegments("H", mid, h, mesh.quant);
+    emitSegments("T", mid, t, mesh.quant);
   }
   return 0;
 }
