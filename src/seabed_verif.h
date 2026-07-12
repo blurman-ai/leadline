@@ -18,12 +18,33 @@ namespace leadline
 //   Bed depth is recoverable from the fairway axis soundings the fixture adds every
 //   axisSoundingStep meters (real charts carry fairway soundings the same way).
 // - One Gaussian shoal (bank) for feature variety, recoverable from its isobath ring + top sounding.
+// - One Gaussian pit (hole) — the concave analog of the bank (author steer 2026-07-12: the chart
+//   MUST carry pits, not only banks), dipping below the deepest rung so it is recoverable from a
+//   closed 10 m ring + a bottom sounding deeper than any contour (the real-pit case HSS cannot reach).
 // Depth in meters, positive down. Deterministic: same params -> same field/chart.
 struct VerifSeabedParams
 {
-  // Nearshore (Dean): depth = deanA * y^(2/3); sand-typical A (m^(1/3)).
+  // Coast (author steer 2026-07-12: "берег обязательно нужен, он почти на всех картах есть"). The
+  // shoreline (0 m) sits at y = coastY; shoreward of it the terrain rises ABOVE datum (negative depth
+  // = land, a gentle backshore at landSlope), so the chart carries a real coast — LNDARE land area +
+  // COALNE coastline — like almost every real chart. Water features live seaward of coastY.
+  double coastY = 70.0;    // across-shore position of the shoreline (0 m)
+  double landSlope = 0.10; // land rises 1:landSlope shoreward of the shoreline (backshore)
+
+  // Nearshore (Dean): depth = deanA * (y - coastY)^(2/3) seaward of the shoreline; sand-typical A.
   double deanA = 0.15;
-  double nearshoreNoSoundingDepth = 5.0; // strip [0..this) keeps NO cartographic soundings
+  double nearshoreNoSoundingDepth = 5.0; // strip [coastY..) up to this depth keeps NO soundings
+
+  // Offshore shelf break + upper slope (author steer 2026-07-12; grounded in OUR real US4 harbour
+  // charts data/enc/US409860 + US456612: metric isobath suite 5/10/20/30/50 m, median depths
+  // 26-46 m, and the deep contours BUNCHED on the slope). Without it the whole fixture is <18 m
+  // ("очень полого"), so the chart carries only 3 shallow isobaths and no representative slope.
+  // A tanh escarpment offshore of every shelf feature drops the floor from the ~13 m shelf to >50 m,
+  // giving crowded 20/30/50 m isobaths and scattered slope soundings. Shelf features (bank, pit,
+  // channel, Dean nearshore) sit shoreward of escarpY where the term ~ 0, so they are unchanged.
+  double escarpDrop = 40.0; // total added depth on the deep terrace
+  double escarpY = 850.0;   // across-shore centre of the break (all features are shoreward of it)
+  double escarpW = 55.0;    // e-folding half-width; smaller -> steeper break -> tighter isobaths
 
   // Dredged channel: flat bed at projectDepth (constant! horizontal), trapezoid cross-section.
   double projectDepth = 12.0;
@@ -34,11 +55,22 @@ struct VerifSeabedParams
   double channelWave = 0.0055;
   double axisSoundingStep = 100.0; // fairway soundings along the axis, first at step/2
 
-  // Shoal (bank).
+  // Shoal (bank): Gaussian mound, RAISES the floor (shallower). Recoverable from its 10 m isobath
+  // ring + the top sounding.
   double bankHeight = 4.0;
   double bankSigma = 70.0;
   double bankX = 250.0;
   double bankY = 700.0;
+
+  // Pit (hole): Gaussian depression, DEEPENS the floor — the concave analog of the bank (author
+  // steer 2026-07-12: the verification chart must carry pits, not only banks). Placed in ~8 m Dean
+  // water (y≈400) east of the channel so it dips BELOW the 10 m rung: recoverable from its closed
+  // 10 m isobath ring + a bottom sounding that is DEEPER than any contour (the real-pit case that
+  // punished HSS on held-out CV). Kept clear of the channel and the x=900 Dean-profile test column.
+  double pitDepth = 5.0;
+  double pitSigma = 40.0;
+  double pitX = 780.0;
+  double pitY = 400.0;
 };
 
 // Channel centerline x(y) — also the held-out truth axis for the thalweg промер.

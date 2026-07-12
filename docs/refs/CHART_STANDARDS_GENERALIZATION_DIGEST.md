@@ -119,6 +119,43 @@ section where the project recorded one; verify the exact clause before quoting i
   citation to use for "rule of V's" once it graduates from a general convention to a GLOSSARY entry.
   **[from project docs only — specific edition not recorded]**
 
+## E. Sounding selection / density (cartographic sounding generalization) — added 2026-07-12 (#123)
+
+The rules that govern HOW MANY soundings and WHERE on a chart — the basis for making the synthetic
+v2 fixture's soundings look real (scattered shoal-biased, not only in the channel).
+
+- **Three basic rules of cartographic sounding generalization** (widely stated, e.g. Skopeliti/
+  Tsoulos/Pe'eri 2020): (1) select the SHOALEST soundings (safety); (2) produce a REGULAR spatial
+  pattern (not clustered); (3) keep the pattern SHOAL-BIASED. Contours may be displaced only toward
+  GREATER depth; soundings selected toward SHALLOWER — the two are consistent (safe-side).
+  **[search-snippet only — verify before external citation]**
+- **NOAA Nautical Chart Manual — sounding spacing at CHART SCALE** (the concrete density numbers):
+  critical soundings no closer than **6 mm**; FILL soundings **15–30 mm** apart; SUPPORTIVE soundings
+  ≥ **10 mm** apart and 40–100 % of the fill spacing. All distances are AT the compilation scale, so
+  metres = mm × scaleDenominator × 1e-3. This is the citable basis for a fill-sounding spacing on the
+  fixture. **[search-snippet only — verify the exact clause in the current NOAA NCM before external
+  citation]**
+- **Skopeliti, A., Tsoulos, L. & Pe'eri, S. (2020).** "Generalization of Soundings across Scales:
+  From DTM to Harbour and Approach Nautical Charts." *ISPRS IJGI* 9(11):693. DOI:10.3390/ijgi9110693.
+  Introduces the **rhomboidal ("fishnet") reference structure** for laying out a shoal-biased regular
+  sounding pattern: cell size set by the depth range and the compilation scale, pick the shoalest
+  sounding per cell. The method the fixture's scattered fill-soundings imitate. **[search-snippet
+  only — venue/DOI from search, verify before external citation]**
+- **Cartographic sounding selection from composite bathymetric data** (*Geo-spatial Information
+  Science*, 2023, DOI:10.1080/10095020.2023.2266222; UNH-CCOM scholars.unh.edu/ccom/1449) and the
+  **shoal-biased pattern validation** (ICA Abs. 1:163, 2019) — corroborate shoal-bias + feature-driven
+  selection over pure radius/grid thinning (grid thinning alone "does not guarantee safety").
+  **[search-snippet only]**
+- **"Sounding Selection for Nautical Charts: An Expert System Approach"** (ResearchGate 283939752) —
+  expert-system encoding of the shoal-biased selection rules; background. **[search-snippet only]**
+
+**Fixture application (#123, v2):** nominal harbour scale ≈ 1:20 000 → contour vertex density
+0.3 mm × 20 000 = 6 m (§B, IHO/Skopeliti 2021); scattered fill soundings on a rhomboidal fishnet at
+~6 mm × 20 000 ≈ 120 m spacing, shoal-biased (shoalest truth per cell), plus one DEEPEST sounding per
+pit (shoal-bias would otherwise skip a hole). Channel fairway soundings jittered off-axis + irregular
+(real charts do not place them on a perfect centreline at a perfect step). Spacing chosen so the 1 km
+fixture carries a realistic scatter; real-chart spacing scales with the compilation scale as above.
+
 ## Where this feeds the project
 
 `tools/enc_to_chart.py` / `src/depare_contour.{h,cpp}` (S-57/S-58 DEPARE-to-DEPCNT reconstruction);
