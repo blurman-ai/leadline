@@ -29,6 +29,10 @@ struct AnisoParams
   // chart the mean edge ≈ feature width, so the quadratic's WINDOW-AVERAGE curvature smears the
   // trough onto the flanks; <1 localizes the fit). 1.0 = historical behavior.
   double hScale = 1.0;
+  // Cell-declustered MLS weights (Journel 1983; GSLIB): divide each stencil node's weight by its
+  // local multiplicity, so a dense contour chain counts as one curve, not its vertex count, and a
+  // lone sounding keeps its vote. Off = historical behavior (123 investigation knob).
+  bool declusterStencil = false;
   SurfaceMethod method = SurfaceMethod::MlsC0;
   bool tension = true; // tighten gradients against CT-ringing (063: user-controlled, fidelity↔ringing)
 };
@@ -75,6 +79,7 @@ struct CornerTrace
 {
   int vertex = -1;
   double coh = 0.0;    // coherence: scales the whole correction (0 -> corner contributes nothing)
+  double h = 0.0;      // kernel bandwidth actually used, grid units (123: window-vs-feature scale)
   double baryW = 0.0;  // barycentric blend weight of this corner at q
   int ringNodes = 0;   // k-ring stencil size actually used
   double ringLo = 0.0; // clamp range: [min,max] depth over the k-ring nodes

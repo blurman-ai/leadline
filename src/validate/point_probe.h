@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <utility>
 #include <vector>
 
 #include "geomorph/wall_zdouble.h"
@@ -22,12 +23,14 @@ namespace leadline
 
 // Which z the inserted point takes — the microscope's experiment ladder (#122 §6): L1 = P1
 // (production insertion today), L2 = Geo, L3 = Hss; Explicit is the escape hatch for tests/CLI
-// --z <value>.
+// --z <value>. Case1 (#123) = the measured composite: HSS c1 where the strip is genuinely
+// bounded, naive on domes (inside a closed bracketing-rung line), flats and wall paths.
 enum class ZRule : std::uint8_t
 {
   P1,
   Geo,
   Hss,
+  Case1,
   Explicit
 };
 
@@ -53,8 +56,29 @@ struct ProbeEnv
 // z by rule at (face, q) on env.mesh (the BEFORE mesh): P1 = baryDepth (naive); Geo =
 // geomorphDepthAt (production Stage-4 read, wall-aware); Hss = hormannAtDepth with zRef = naive,
 // falling back to P1 when the profile refuses (the isobath_gate convention — see
-// validate/iso_eye.cpp's subTinDepth); Explicit = explicitZ verbatim.
+// validate/iso_eye.cpp's subTinDepth); Case1 = case1Route(...).z; Explicit = explicitZ verbatim.
 [[nodiscard]] double zByRule(const ProbeEnv &env, ZRule rule, int face, Point q, double explicitZ = 0.0);
+
+// #123 introspection of the Case1 decision at (face, q) — zByRule(Case1) IS this route's z.
+// The HSS between-contour prior is used EXCEPT: flat/wall territory, the strip refuses
+// (hssOk=false), or a cartographic sounding in q's k-ring pokes shallower than the prior
+// (shoalAnchored: a shoal the two bounding contours cannot express — the wiki's "soundings stay
+// first-class anchors"), where naive (which carries that sounding node) wins.
+struct Case1Route
+{
+  bool flat = false;
+  bool wall = false;
+  bool hssOk = false;
+  bool shoalAnchored = false;
+  bool bridged = false; // face escapes its strip bracket (coarse-TIN shore->channel bridge triangle)
+  int shoalNodes = 0;   // cartographic soundings in the k-ring shallower than the HSS prior
+  double z = 0.0;
+};
+[[nodiscard]] Case1Route case1Route(const ProbeEnv &env, int face, Point q);
+
+// Chart-interval depth envelope for a face (HANDOFF §2 binding contract): the ladder rungs
+// enclosing [faceLo, faceHi]; falls back to the face span where the ladder does not reach.
+[[nodiscard]] std::pair<double, double> chartIntervalBracket(const LevelLines &ll, double faceLo, double faceHi);
 
 // Locate the face containing world point (wx, wy). face<0 if outside the hull, not strictly
 // inside its face (interpolate/refine.h's strictlyInsideFace), or the grid point duplicates an
@@ -132,5 +156,29 @@ struct InsertOutcome
 
 [[nodiscard]] InsertOutcome insertProbe(const ProbeEnv &env, const PointPick &pick, ZRule rule, double explicitZ,
                                         double sideGrid);
+
+// #123 full-field eye: the 22-point battery is a SAMPLE; this walks EVERY truth node (stride to
+// keep it cheap) and buckets it by the Case1 route's OWN decision (0=hss, 1=shoal->naive, 2=flat,
+// 3=wall) — so "does case1 beat naive where it routes to HSS, and is it worse NOWHERE" is answered
+// over the whole field, not a chosen sample. worseThanNaive counts nodes where |case1-truth|
+// exceeds |naive-truth| by more than a visible margin (the worst-case guard, memory
+// worst-case-not-average). Deterministic index-order walk.
+struct FieldAuditRow
+{
+  int n = 0;
+  double sumAbsNaive = 0.0;
+  double sumAbsGeo = 0.0;
+  double sumAbsCase1 = 0.0;
+  double maxAbsCase1 = 0.0;
+  int worseThanNaive = 0;  // |case1-truth| - |naive-truth| > kFieldWorseMarginM
+  double worstRegr = 0.0;  // max (|case1-truth| - |naive-truth|): the worst case1 REGRESSION vs naive
+  double worstX = 0.0;     // world coords of that worst-regression node (locating the tail)
+  double worstY = 0.0;     //
+  double worstTruth = 0.0; //
+  double worstNaive = 0.0; //
+  double worstCase1 = 0.0; //
+};
+
+[[nodiscard]] std::array<FieldAuditRow, 4> fieldAudit(const ProbeEnv &env, int stride);
 
 } // namespace leadline

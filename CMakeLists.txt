@@ -238,6 +238,18 @@ target_link_libraries(upscale_lab PRIVATE leadline_core)
 add_executable(point_lab tools/point_lab.cpp)
 target_link_libraries(point_lab PRIVATE leadline_core)
 
+# --- lab: case1_field (123, full-field eye: case1 vs naive/geo per route bucket, worst-case guard) ---
+# --- lab: case1_cv (123, real-chart held-out CV of naive/geo/hss/case1 by bank/pit/slope) ---
+# --- lab: case1_profile (123, vertical cross-section: truth/naive/geo/case1 + classification) ---
+add_executable(case1_profile tools/case1_profile.cpp)
+target_link_libraries(case1_profile PRIVATE leadline_core)
+
+add_executable(case1_cv tools/case1_cv.cpp)
+target_link_libraries(case1_cv PRIVATE leadline_core)
+
+add_executable(case1_field tools/case1_field.cpp)
+target_link_libraries(case1_field PRIVATE leadline_core)
+
 # --- gate: coons_gate (stage4 finale) ---
 add_executable(coons_gate tools/coons_gate.cpp)
 target_link_libraries(coons_gate PRIVATE leadline_core)

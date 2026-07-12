@@ -32,9 +32,10 @@ struct Steer
 {
   double cosT;
   double sinT;
-  double invA2; // 1/a²; along structure (perp to gradient) kernel stretches further
-  double h;     // kernel bandwidth ≈ average length of incident edge of vertex
-  double coh;   // coherence of vertex: weight of MLS↔naive correction (c→0 ⇒ exactly naive)
+  double invA2;           // 1/a²; along structure (perp to gradient) kernel stretches further
+  double h;               // kernel bandwidth ≈ average length of incident edge of vertex
+  double coh;             // coherence of vertex: weight of MLS↔naive correction (c→0 ⇒ exactly naive)
+  bool decluster = false; // params.declusterStencil, carried to the fit
 };
 
 double meanIncidentLen(const Est &e, int v)
@@ -63,7 +64,28 @@ Steer vertexSteer(const Est &e, int v)
     return Steer{1.0, 0.0, 1.0, h, 0.0};
   }
   const double a = 1.0 + (e.af.params.aMax - 1.0) * d.coherence;
-  return Steer{std::cos(d.theta), std::sin(d.theta), 1.0 / (a * a), h, d.coherence};
+  return Steer{std::cos(d.theta), std::sin(d.theta), 1.0 / (a * a), h, d.coherence, e.af.params.declusterStencil};
+}
+
+// Cell declustering (Journel 1983; GSLIB): weight of node i is divided by the number of stencil
+// nodes within h/2 of it — a dense contour chain counts as one curve, a lone sounding keeps its vote.
+void declusterWeights(const TinField &tin, const std::vector<int> &nodes, double h, std::vector<double> &w)
+{
+  const std::vector<Point> &vp = tin.ct.mesh.vertices;
+  const double r2 = 0.25 * h * h;
+  for (std::size_t i = 0; i < nodes.size(); ++i)
+  {
+    int m = 0;
+    for (std::size_t j = 0; j < nodes.size(); ++j)
+    {
+      const double dx =
+          static_cast<double>(vp[static_cast<std::size_t>(nodes[j])].x - vp[static_cast<std::size_t>(nodes[i])].x);
+      const double dy =
+          static_cast<double>(vp[static_cast<std::size_t>(nodes[j])].y - vp[static_cast<std::size_t>(nodes[i])].y);
+      m += (dx * dx + dy * dy <= r2) ? 1 : 0;
+    }
+    w[i] /= static_cast<double>(m); // m >= 1 (self)
+  }
 }
 
 double steeredWeight(const Steer &s, const Point &node, const Point &q)
@@ -85,6 +107,10 @@ std::optional<double> mlsQuad(const TinField &tin, const std::vector<int> &nodes
   {
     w.push_back(steeredWeight(s, tin.ct.mesh.vertices[static_cast<std::size_t>(v)], q));
   }
+  if (s.decluster)
+  {
+    declusterWeights(tin, nodes, s.h, w);
+  }
   const std::optional<std::array<double, 6>> c = fitLocalQuad(tin, nodes, w, q, s.h);
   return c ? std::optional<double>((*c)[0]) : std::nullopt;
 }
@@ -101,19 +127,37 @@ std::pair<double, double> nodeRange(const TinField &tin, const std::vector<int> 
   return {lo, hi};
 }
 
+// Trace writers (117 introspection): fill CornerTrace from the SAME values vertexCorrection computes,
+// out-of-line only so the estimator stays under the complexity budget — not a second code path.
+void traceSteer(CornerTrace *tr, int v, const Steer &s, int ringNodes)
+{
+  tr->vertex = v;
+  tr->coh = s.coh;
+  tr->h = s.h;
+  tr->ringNodes = ringNodes;
+}
+
+void traceMlsResult(CornerTrace *tr, const std::pair<double, double> &r, double raw, double clamped)
+{
+  tr->ringLo = r.first;
+  tr->ringHi = r.second;
+  tr->haveMls = true;
+  tr->mlsRaw = raw;
+  tr->mlsClamped = clamped;
+}
+
 // Correction to naive from ONE vertex v, computed at q: coh·(clamp(mls) − naive). Depends only on
 // v and q (not face) → on shared edge matches from both sides. tr (optional, 117): fills the
 // introspection fields from the SAME values this computation uses — no second code path.
 double vertexCorrection(const Est &e, int v, double naive, Point q, CornerTrace *tr)
 {
   const Steer s = vertexSteer(e, v);
-  if (tr)
-  {
-    tr->vertex = v;
-    tr->coh = s.coh;
-  }
   if (s.coh == 0.0)
   {
+    if (tr)
+    {
+      traceSteer(tr, v, s, 0);
+    }
     return 0.0;
   }
   const std::array<int, 3> seeds = {v, v, v};
@@ -121,7 +165,7 @@ double vertexCorrection(const Est &e, int v, double naive, Point q, CornerTrace 
   const std::optional<double> mls = mlsQuad(e.tin, nodes, s, q);
   if (tr)
   {
-    tr->ringNodes = static_cast<int>(nodes.size());
+    traceSteer(tr, v, s, static_cast<int>(nodes.size()));
   }
   if (!mls) // few nodes / degeneracy → no correction
   {
@@ -131,11 +175,7 @@ double vertexCorrection(const Est &e, int v, double naive, Point q, CornerTrace 
   const double clamped = std::min(r.second, std::max(r.first, *mls));
   if (tr)
   {
-    tr->ringLo = r.first;
-    tr->ringHi = r.second;
-    tr->haveMls = true;
-    tr->mlsRaw = *mls;
-    tr->mlsClamped = clamped;
+    traceMlsResult(tr, r, *mls, clamped);
   }
   return s.coh * (clamped - naive);
 }
@@ -239,13 +279,12 @@ std::vector<std::array<double, 2>> vertexGrads(const TinField &tin, const Dcel &
 }
 
 // per-vertex MLS correction, barycentric blend (C0). naive + Σ λ_i·corr_i. tr optional (117).
-double mlsC0At(const TinField &tin, const Dcel &dcel, const AnisoField &af, int face, Point q, AnisoTrace *tr)
+double mlsC0At(const Est &e, int face, Point q, AnisoTrace *tr)
 {
-  const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
+  const Triangle &t = e.tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
   const std::array<int, 3> corner = {t.a, t.b, t.c};
-  const double naive = baryDepth(tin, face, q);
-  const Est e{tin, dcel, af};
-  const std::array<double, 3> w = baryW(tin, face, q);
+  const double naive = baryDepth(e.tin, face, q);
+  const std::array<double, 3> w = baryW(e.tin, face, q);
   double corr = 0.0;
   for (std::size_t i = 0; i < 3; ++i) // blend per-vertex corrections → C0 across edges
   {
@@ -421,7 +460,7 @@ double anisoEstimateAt(const TinField &tin, const Dcel &dcel, const AnisoField &
   {
     return cloughTocherAt(tin, af.vgrad, face, q); // gradients already tensioned (anti-overshoot) in buildAnisoField
   }
-  return mlsC0At(tin, dcel, af, face, q, nullptr);
+  return mlsC0At(Est{tin, dcel, af}, face, q, nullptr);
 }
 
 AnisoTrace anisoEstimateTrace(const TinField &tin, const Dcel &dcel, const AnisoField &af, int face, Point q)
@@ -442,7 +481,7 @@ AnisoTrace anisoEstimateTrace(const TinField &tin, const Dcel &dcel, const Aniso
     tr.naive = tr.estimate = tin.depth[static_cast<std::size_t>(t.a)]; // flat silence mirrors anisoEstimateAt
     return tr;
   }
-  (void)mlsC0At(tin, dcel, af, face, q, &tr);
+  (void)mlsC0At(Est{tin, dcel, af}, face, q, &tr);
   return tr;
 }
 

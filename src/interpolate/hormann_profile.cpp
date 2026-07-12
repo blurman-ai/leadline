@@ -95,6 +95,10 @@ HormannSample hormannAt(const LevelLines &ll, const std::array<double, 2> &p, do
   {
     return out;
   }
+  out.l1 = l1;
+  out.l2 = l2;
+  out.d1 = d1;
+  out.d2 = d2;
   out.lin = (l2 * d1 + d2 * l1) / (d1 + d2);
   const double t1 = contourSlope(ll, i1, q1) * (d1 + d2) / (l2 - l1);
   const double t2 = contourSlope(ll, i2, q2) * (d1 + d2) / (l2 - l1);

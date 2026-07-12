@@ -32,6 +32,11 @@ struct HormannSample
   bool ok = false;  // strip bounded by two ladder rungs, both distances found
   double lin = 0.0; // eq. 2
   double c1 = 0.0;  // eq. 4 + eq. 5
+  // Diagnostic inputs (what drives the estimate): the bracketing levels and the distances to them.
+  double l1 = 0.0;
+  double l2 = 0.0;
+  double d1 = 0.0; // distance to the shallow (l1) contour
+  double d2 = 0.0; // distance to the deep (l2) contour
 };
 
 // Profile sample at grid point p inside the strip [l1, l2]; both levels must be ladder rungs with

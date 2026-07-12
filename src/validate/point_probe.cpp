@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <optional>
+#include <set>
 #include <utility>
 
 #include "cdt_input.h"
@@ -24,11 +26,15 @@ namespace
 
 // Same predicate as interpolate/refine.cpp's file-local inBracket (z within the containing
 // face's corner-depth span) — refine.cpp does not export it, so this is a small mirror, not a
-// call into a shared copy.
-bool inBracketPredicate(const TinField &tin, int face, double z)
+// call into a shared copy. #123 widened the breach envelope to the CHART-INTERVAL bracket
+// (HANDOFF §2 binding contract: "between bracketing isobath levels, never the face-corner span")
+// — an HSS value may legally sit shallower than a sounding corner while staying in its strip.
+bool inBracketPredicate(const ProbeEnv &env, int face, double z)
 {
-  const std::array<double, 3> d = faceDepths(tin, face);
-  return z >= std::min({d[0], d[1], d[2]}) && z <= std::max({d[0], d[1], d[2]});
+  const std::array<double, 3> d = faceDepths(env.mesh.tin, face);
+  const std::pair<double, double> b =
+      chartIntervalBracket(env.ll, std::min({d[0], d[1], d[2]}), std::max({d[0], d[1], d[2]}));
+  return z >= b.first && z <= b.second;
 }
 
 // Mirrors tools/upscale_lab.cpp's private faceOnWallPath (and the inline wall check inside
@@ -202,6 +208,67 @@ void accumulateMidIso(const ProbeEnv &env, const Window &win, double midLevel, i
   sc.isoG = isoStats(gSegs, env.mesh.chart.scale);
 }
 
+// Grid positions of the chart's CARTOGRAPHIC soundings (the anchors HSS is blind to by
+// construction — HSS knows only the two bracketing contours). Fairway/coastline provenance is
+// carried by role; only cartographic depth marks vote as shoal anchors.
+std::set<std::pair<std::int64_t, std::int64_t>> cartographicSoundingSet(const SparseChart &chart)
+{
+  std::set<std::pair<std::int64_t, std::int64_t>> s;
+  for (const Sounding &snd : chart.soundings)
+  {
+    if (snd.role == SoundingRole::Cartographic)
+    {
+      s.insert({snd.pos.x, snd.pos.y});
+    }
+  }
+  return s;
+}
+
+// #123 shoal anchor: does q's k-ring (the estimator's own k=2 stencil) carry a cartographic
+// sounding SHALLOWER than the between-contour HSS prior by a margin — a shoal the two bracketing
+// contours cannot express (the v2 bank crest is 2 m above its 10 m ring)? Then naive, which
+// carries that sounding node, wins — the wiki's "soundings stay first-class anchors". Deep
+// soundings do NOT vote here: a fairway sounding poking BELOW the strip is handled instead by the
+// face-escapes-strip gate (case1Route), which is robust to the coarse-TIN bridge triangles a
+// sounding test is not. Returns {anchored, howManySuchNodes}.
+std::pair<bool, int> shoalAnchorProbe(const ProbeEnv &env, int face, double hssEst)
+{
+  constexpr double kShoalMargin = 0.5; // m: sounding must be meaningfully shallower than the prior
+  const std::set<std::pair<std::int64_t, std::int64_t>> snd = cartographicSoundingSet(env.mesh.chart);
+  const Triangle &t = env.mesh.tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
+  const std::array<int, 3> seeds = {t.a, t.b, t.c};
+  const std::vector<int> nodes =
+      kRingNodes(env.mesh.af, env.mesh.dcel, seeds, env.mesh.af.params.kRing, /*blockWalls=*/true);
+  std::pair<bool, int> r{false, 0};
+  for (const int v : nodes)
+  {
+    const Point &vp = env.mesh.tin.ct.mesh.vertices[static_cast<std::size_t>(v)];
+    const double vz = env.mesh.tin.depth[static_cast<std::size_t>(v)];
+    if (vz < hssEst - kShoalMargin && snd.count({vp.x, vp.y}) > 0)
+    {
+      r.first = true;
+      ++r.second;
+    }
+  }
+  return r;
+}
+
+// #123 face-escapes-strip: HSS interpolates strictly BETWEEN the two bracketing rungs [l1,l2], so
+// its premise holds only where the face itself lies within that strip. A coarse-TIN bridge
+// triangle spanning the shore (0 m) to the dredged channel (12 m) has a corner far OUTSIDE [l1,l2]
+// — HSS on it is garbage (the v2 channel-wall/mouth tail the field eye exposed). The Dean slope
+// faces, by contrast, lie inside their strip (span <= one interval), so they keep HSS. Margin
+// absorbs the contour-snap tolerance at a legitimate rung corner.
+bool faceEscapesStrip(const ProbeEnv &env, int face, double naive)
+{
+  constexpr double kEscapeMarginM = 1.0;
+  const std::array<double, 3> d = faceDepths(env.mesh.tin, face);
+  const std::pair<double, double> strip = chartIntervalBracket(env.ll, naive, naive);
+  const double faceLo = std::min({d[0], d[1], d[2]});
+  const double faceHi = std::max({d[0], d[1], d[2]});
+  return faceLo < strip.first - kEscapeMarginM || faceHi > strip.second + kEscapeMarginM;
+}
+
 } // namespace
 
 double zByRule(const ProbeEnv &env, ZRule rule, int face, Point q, double explicitZ)
@@ -218,10 +285,58 @@ double zByRule(const ProbeEnv &env, ZRule rule, int face, Point q, double explic
     const HormannSample hs = hormannAtDepth(env.ll, {static_cast<double>(q.x), static_cast<double>(q.y)}, zNaive);
     return hs.ok ? hs.c1 : zNaive;
   }
+  case ZRule::Case1:
+    return case1Route(env, face, q).z;
   case ZRule::Explicit:
     return explicitZ;
   }
   return explicitZ;
+}
+
+Case1Route case1Route(const ProbeEnv &env, int face, Point q)
+{
+  Case1Route r;
+  r.z = baryDepth(env.mesh.tin, face, q);
+  r.flat = isFlatFace(env.mesh.tin, face);
+  r.wall = faceOnWallPath(env.mesh, env.wf, face);
+  if (r.flat || r.wall)
+  {
+    return r; // case-2 / wall territory: the composite is silent
+  }
+  const HormannSample hs = hormannAtDepth(env.ll, {static_cast<double>(q.x), static_cast<double>(q.y)}, r.z);
+  r.hssOk = hs.ok;
+  // Anchor to naive ONLY where naive is itself SHALLOWER than the HSS prior — i.e. the cartographic
+  // soundings pull the local surface up to a shoal the between-contour prior misses. On a bank FLANK
+  // naive is DEEPER than hss (hss pulls up toward the true shallowing), so a shallow crest sounding in
+  // the k-ring must NOT veto that legitimate pull (#123 shoal-anchor over-reach, measured 2026-07-12).
+  constexpr double kShoalNaiveMarginM = 0.1;
+  const std::pair<bool, int> anchor = r.hssOk ? shoalAnchorProbe(env, face, hs.c1) : std::pair<bool, int>{false, 0};
+  r.shoalAnchored = anchor.first && r.z < hs.c1 - kShoalNaiveMarginM;
+  r.shoalNodes = anchor.second;
+  r.bridged = r.hssOk && faceEscapesStrip(env, face, r.z);
+  if (r.hssOk && !r.shoalAnchored && !r.bridged)
+  {
+    r.z = hs.c1;
+  }
+  return r;
+}
+
+std::pair<double, double> chartIntervalBracket(const LevelLines &ll, double faceLo, double faceHi)
+{
+  double lo = faceLo;
+  double hi = faceHi;
+  bool haveLo = false;
+  bool haveHi = false;
+  for (const double lv : ll.levels)
+  {
+    const bool betterLo = lv <= faceLo && (!haveLo || lv > lo);
+    const bool betterHi = lv >= faceHi && (!haveHi || lv < hi);
+    lo = betterLo ? lv : lo;
+    hi = betterHi ? lv : hi;
+    haveLo = haveLo || betterLo;
+    haveHi = haveHi || betterHi;
+  }
+  return {lo, hi};
 }
 
 InsertOutcome insertProbe(const ProbeEnv &env, const PointPick &pick, ZRule rule, double explicitZ, double sideGrid)
@@ -231,7 +346,7 @@ InsertOutcome insertProbe(const ProbeEnv &env, const PointPick &pick, ZRule rule
     return InsertOutcome{env.mesh, 0.0, false, MeshDiff{}}; // empty diff -> caller sees created!=1 breach
   }
   const double zInserted = zByRule(env, rule, pick.face, pick.q, explicitZ);
-  const bool inBracket = inBracketPredicate(env.mesh.tin, pick.face, zInserted);
+  const bool inBracket = inBracketPredicate(env, pick.face, zInserted);
 
   const MeshSnapshot before = captureSnapshot(env.mesh.tin);
   CdtInput in = alignedChartInput(env.mesh);
@@ -343,6 +458,74 @@ double midChartLevel(const std::vector<double> &levels, double z)
     }
   }
   return 0.5 * (lo + hi);
+}
+
+namespace
+{
+
+constexpr double kFieldWorseMarginM = 0.25; // "visibly worse than naive" threshold for the field eye
+
+// Bucket index of a Case1 route decision: 0=hss, 1=naive(shoal/bridge/strip-refuse), 2=flat, 3=wall.
+int routeBucket(const Case1Route &r)
+{
+  if (r.wall)
+  {
+    return 3;
+  }
+  if (r.flat)
+  {
+    return 2;
+  }
+  return r.shoalAnchored || r.bridged || !r.hssOk ? 1 : 0;
+}
+
+void accumulateFieldNode(const ProbeEnv &env, int face, Point q, double zt, std::array<FieldAuditRow, 4> &rows)
+{
+  const Case1Route r = case1Route(env, face, q);
+  const double naive = baryDepth(env.mesh.tin, face, q);
+  const double eNaive = std::fabs(naive - zt);
+  const double eGeo = std::fabs(geomorphDepthAt(env.mesh, env.wf, face, q) - zt);
+  const double eCase1 = std::fabs(r.z - zt);
+  FieldAuditRow &row = rows[static_cast<std::size_t>(routeBucket(r))];
+  ++row.n;
+  row.sumAbsNaive += eNaive;
+  row.sumAbsGeo += eGeo;
+  row.sumAbsCase1 += eCase1;
+  row.maxAbsCase1 = std::max(row.maxAbsCase1, eCase1);
+  if (eCase1 - eNaive > row.worstRegr) // track the worst REGRESSION vs naive, not the worst absolute
+  {
+    row.worstRegr = eCase1 - eNaive;
+    row.worstX = env.mesh.quant.toWorldX(q.x);
+    row.worstY = env.mesh.quant.toWorldY(q.y);
+    row.worstTruth = zt;
+    row.worstNaive = naive;
+    row.worstCase1 = r.z;
+  }
+  row.worseThanNaive += eCase1 - eNaive > kFieldWorseMarginM ? 1 : 0;
+}
+
+} // namespace
+
+std::array<FieldAuditRow, 4> fieldAudit(const ProbeEnv &env, int stride)
+{
+  std::array<FieldAuditRow, 4> rows{};
+  const int step = std::max(1, stride);
+  int hint = 0;
+  for (int j = 0; j < env.truth.ny(); j += step) // deterministic index-order walk
+  {
+    for (int i = 0; i < env.truth.nx(); i += step)
+    {
+      const Point q = env.mesh.quant.toGrid(env.truth.worldX(i), env.truth.worldY(j));
+      const int f = locateFace(env.mesh.dcel, q, hint);
+      if (f < 0)
+      {
+        continue; // outside the hull
+      }
+      hint = f;
+      accumulateFieldNode(env, f, q, env.truth.at(i, j), rows);
+    }
+  }
+  return rows;
 }
 
 } // namespace leadline

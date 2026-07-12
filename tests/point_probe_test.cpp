@@ -14,6 +14,7 @@
 #include "test_harness.h"
 #include "tin_field.h"
 #include "truth_field.h"
+#include "validate/lab_scene.h"
 #include "validate/point_probe.h"
 
 using namespace leadline;
@@ -221,4 +222,53 @@ LL_TEST(iso_eye_stats_known_case)
   CHECK(st.components == 1);
   CHECK(st.meanTurnDeg == 0.0);
   CHECK(std::fabs(st.lengthM - 100.0) < 1e-9);
+}
+
+// #123 invariant test 6: the Case1 composite routes by regime on the v2 verification scene.
+// Bank flank (300,680): the single crest sounding (250,700) sits in the k-ring shallower than the
+// HSS prior -> shoalAnchored, z == naive. Dean strip (800,150): no shoal in reach -> HSS, z == hs.c1.
+// Both deterministic. Anchors the mechanism the #123 battery measured (naive on shoals, HSS on
+// bounded strips) so a refactor cannot silently swap the branch.
+LL_TEST(point_probe_case1_regime_routing)
+{
+  const LabScene sc = buildLabScene("v2");
+  const WallField wf = buildWallField(sc.mesh.dcel, sc.mesh.tin);
+  const LevelLines ll = buildLevelLines(sc.mesh.chart);
+  const ProbeEnv env{sc.mesh, wf, ll, sc.truth};
+
+  const PointPick bank = pickAtWorld(sc.mesh, 300.0, 680.0); // bank flank, inside the 10 m ring
+  REQUIRE(bank.face >= 0);
+  const Case1Route br = case1Route(env, bank.face, bank.q);
+  CHECK(br.hssOk);
+  CHECK(br.shoalAnchored);
+  CHECK(br.shoalNodes >= 1);
+  CHECK(br.z == baryDepth(sc.mesh.tin, bank.face, bank.q)); // shoal -> naive, exactly
+
+  // The Dean nearshore strip carries NO soundings by design (recovery from isobaths alone), so it
+  // is the pure between-contour HSS home — no shoal anchor, no bridge. (With the #123 realistic
+  // scattered soundings, an open mid-slope like (820,350) now has a fishnet sounding in reach and
+  // routes to naive — the strip is where HSS genuinely applies.)
+  const PointPick slope = pickAtWorld(sc.mesh, 800.0, 150.0);
+  REQUIRE(slope.face >= 0);
+  const Case1Route sr = case1Route(env, slope.face, slope.q);
+  CHECK(sr.hssOk);
+  CHECK(!sr.shoalAnchored);
+  CHECK(!sr.bridged);
+  const HormannSample hs = hormannAtDepth(ll, {static_cast<double>(slope.q.x), static_cast<double>(slope.q.y)},
+                                          baryDepth(sc.mesh.tin, slope.face, slope.q));
+  REQUIRE(hs.ok);
+  CHECK(sr.z == hs.c1); // no shoal -> HSS prior, exactly
+
+  // Pit bottom (770,390): the pit dips to a ~13 m bottom sounding BELOW its closed 10 m ring, so the
+  // face escapes its [5,10] strip -> bridged -> naive. (The old CHANNEL bridge is gone: the new 20 m
+  // isobath now brackets the 12 m dredged bed, so faceEscapesStrip fires at the pit instead — author
+  // 2026-07-12 added the coast + deep isobaths.)
+  const PointPick bridge = pickAtWorld(sc.mesh, 770.0, 390.0);
+  REQUIRE(bridge.face >= 0);
+  const Case1Route xr = case1Route(env, bridge.face, bridge.q);
+  CHECK(xr.bridged);
+  CHECK(xr.z == baryDepth(sc.mesh.tin, bridge.face, bridge.q)); // escape -> naive, exactly
+
+  const Case1Route br2 = case1Route(env, bank.face, bank.q);
+  CHECK(br2.z == br.z); // deterministic
 }

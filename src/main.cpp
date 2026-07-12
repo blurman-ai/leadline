@@ -24,8 +24,10 @@
 #include "export/vtk_export.h"
 #include "geomorph/confidence.h"
 #include "geomorph/sliver.h"
+#include "geomorph/wall_zdouble.h"
 #include "interpolate/aniso_estimator.h"
 #include "interpolate/ddt.h"
+#include "interpolate/hormann_profile.h"
 #include "interpolate/refine.h"
 #include "interpolate/sample.h"
 #include "point.h"
@@ -36,6 +38,8 @@
 #include "tin_field.h"
 #include "truth_field.h"
 #include "validate/error_metrics.h"
+#include "validate/lab_scene.h"
+#include "validate/point_probe.h"
 #include "validate/upscale_audit.h"
 
 namespace
@@ -707,6 +711,210 @@ int cmdInsertDemo(int argc, char **argv)
   return 0;
 }
 
+// --- viewer-export-insert: the microscope's ONE-point insertion in the main three.js viewer —
+// naive surface BEFORE, naive surface AFTER inserting one point, the chart map, the TIN mesh
+// before/after, and the inserted point as a marker (author request 2026-07-12). Writes the same
+// probe_scene.js the /view server renders, so no viewer JS change.
+leadline::Surface meshNaiveSurface(const leadline::Stage4Mesh &m, const std::string &name)
+{
+  leadline::Surface s;
+  s.name = name;
+  const std::vector<leadline::Point> &vs = m.tin.ct.mesh.vertices;
+  for (std::size_t i = 0; i < vs.size(); ++i)
+  {
+    s.verts.push_back({m.quant.toWorldX(vs[i].x), m.quant.toWorldY(vs[i].y)});
+    s.z.push_back(m.tin.depth[i]);
+  }
+  for (const leadline::Triangle &t : m.tin.ct.mesh.triangles)
+  {
+    s.tris.push_back({t.a, t.b, t.c});
+  }
+  return s;
+}
+
+void emitMeshEdges(leadline::SceneProbe &probe, const leadline::Stage4Mesh &m, const char *layer, const char *color)
+{
+  std::vector<leadline::Vec3> segs;
+  const std::vector<leadline::Point> &vs = m.tin.ct.mesh.vertices;
+  const auto w = [&](int i) -> leadline::Vec3
+  {
+    const std::size_t k = static_cast<std::size_t>(i);
+    return {m.quant.toWorldX(vs[k].x), m.quant.toWorldY(vs[k].y), m.tin.depth[k]};
+  };
+  for (const leadline::Triangle &t : m.tin.ct.mesh.triangles)
+  {
+    const std::array<std::array<int, 2>, 3> es = {{{t.a, t.b}, {t.b, t.c}, {t.c, t.a}}};
+    for (const std::array<int, 2> &e : es)
+    {
+      segs.push_back(w(e[0]));
+      segs.push_back(w(e[1]));
+    }
+  }
+  probe.addSegments(segs, leadline::Attr{layer, color, 0, ""});
+}
+
+void emitLandLayer(leadline::SceneProbe &probe, const leadline::Stage4Mesh &m)
+{
+  std::vector<leadline::Vec3> land;
+  for (const leadline::LandArea &a : m.chart.land)
+  {
+    for (const leadline::Segment &seg : a.boundary)
+    {
+      land.push_back({m.quant.toWorldX(seg.a.x), m.quant.toWorldY(seg.a.y), 0.0});
+      land.push_back({m.quant.toWorldX(seg.b.x), m.quant.toWorldY(seg.b.y), 0.0});
+    }
+  }
+  probe.addSegments(land, leadline::Attr{"map/land", "#c2a26b", 2, "coastline"});
+}
+
+void emitChartMap(leadline::SceneProbe &probe, const leadline::Stage4Mesh &m)
+{
+  std::vector<leadline::Vec3> cs;
+  for (const leadline::Contour &c : m.chart.contours)
+  {
+    for (const leadline::Segment &seg : c.segments)
+    {
+      cs.push_back({m.quant.toWorldX(seg.a.x), m.quant.toWorldY(seg.a.y), c.level});
+      cs.push_back({m.quant.toWorldX(seg.b.x), m.quant.toWorldY(seg.b.y), c.level});
+    }
+  }
+  probe.addSegments(cs, leadline::Attr{"map/contours", "#ff5bd0", 0, ""});
+  std::vector<leadline::Vec3> snd;
+  for (const leadline::Sounding &s : m.chart.soundings)
+  {
+    if (s.role == leadline::SoundingRole::Cartographic)
+    {
+      snd.push_back({m.quant.toWorldX(s.pos.x), m.quant.toWorldY(s.pos.y), s.depth});
+    }
+  }
+  probe.addPoints(snd, leadline::Attr{"map/soundings", "#ffd23d", 4, ""});
+  emitLandLayer(probe, m);
+}
+
+// Optional "--z p1|geo|hss|case1" flag: the depth the point is inserted WITH. Default P1 (= naive, so
+// the surface does not move). geo/hss/case1 insert the estimator's depth so surface/after bends.
+leadline::ZRule insertRuleFromArgv(int argc, char **argv)
+{
+  for (int i = 3; i + 1 < argc; ++i)
+  {
+    if (std::string(argv[i]) != "--z")
+    {
+      continue;
+    }
+    const std::string r = argv[i + 1];
+    if (r == "geo")
+    {
+      return leadline::ZRule::Geo;
+    }
+    if (r == "hss")
+    {
+      return leadline::ZRule::Hss;
+    }
+    if (r == "case1")
+    {
+      return leadline::ZRule::Case1;
+    }
+  }
+  return leadline::ZRule::P1;
+}
+
+leadline::Grid buildTruthDemGrid(const leadline::TruthField &truth, int stride)
+{
+  leadline::Grid dem;
+  dem.name = "dem/truth";
+  dem.x0 = truth.worldX(0);
+  dem.y0 = truth.worldY(0);
+  dem.dx = truth.dx() * stride;
+  dem.dy = truth.dy() * stride;
+  for (int i = 0; i < truth.nx(); i += stride)
+  {
+    ++dem.nx;
+  }
+  for (int j = 0; j < truth.ny(); j += stride)
+  {
+    ++dem.ny;
+  }
+  for (int j = 0; j < truth.ny(); j += stride)
+  {
+    for (int i = 0; i < truth.nx(); i += stride)
+    {
+      dem.z.push_back(truth.at(i, j));
+    }
+  }
+  return dem;
+}
+
+// Assemble the viewer scene for one probe insertion: chart map, before/after naive surfaces + TIN
+// edges, the held-out truth DEM as its own grid layer (author 2026-07-12; reference only, never
+// pipeline input — CLAUDE.md §2), and the inserted point + its landmark.
+void emitInsertScene(leadline::SceneProbe &probe, const leadline::LabScene &sc, const leadline::InsertOutcome &out,
+                     leadline::Point q)
+{
+  using namespace leadline;
+  emitChartMap(probe, sc.mesh);
+  probe.addSurface(meshNaiveSurface(sc.mesh, "surface/before"));
+  probe.addSurface(meshNaiveSurface(out.after, "surface/after"));
+  emitMeshEdges(probe, sc.mesh, "TIN/before", "#5b8aa0");
+  emitMeshEdges(probe, out.after, "TIN/after", "#ff8a3d");
+  probe.addGrid(buildTruthDemGrid(sc.truth, 3));
+  const double wx = sc.mesh.quant.toWorldX(q.x);
+  const double wy = sc.mesh.quant.toWorldY(q.y);
+  probe.addPoints(std::vector<Vec3>{{wx, wy, out.zInserted}}, Attr{"insert/point", "#ff2020", 10, "inserted"});
+  probe.landmark("inserted", {wx, wy, out.zInserted}, 120.0);
+}
+
+// Pick from argv: explicit "<WX> <WY>" (argv[4],[5] not a flag) -> pickAtWorld, else the production
+// worst-face pick. face<0 marks failure (outside hull / on a node / nothing inserted).
+leadline::PointPick resolveInsertPick(const leadline::Stage4Mesh &mesh, int argc, char **argv)
+{
+  const bool haveXY = argc > 5 && argv[4][0] != '-';
+  return haveXY ? leadline::pickAtWorld(mesh, std::atof(argv[4]), std::atof(argv[5]))
+                : leadline::pickNextProduction(mesh);
+}
+
+int runViewerInsert(int argc, char **argv)
+{
+  using namespace leadline;
+  const std::string scene = argc > 3 ? argv[3] : "v2";
+  LabScene sc = buildLabScene(scene);
+  const WallField wf = buildWallField(sc.mesh.dcel, sc.mesh.tin);
+  const LevelLines ll = buildLevelLines(sc.mesh.chart);
+  const ProbeEnv env{sc.mesh, wf, ll, sc.truth};
+  const PointPick pick = resolveInsertPick(sc.mesh, argc, argv);
+  if (pick.face < 0)
+  {
+    std::fprintf(stderr, "viewer-export-insert: pick failed (outside hull / on a node)\n");
+    return 3;
+  }
+  const InsertOutcome out = insertProbe(env, pick, insertRuleFromArgv(argc, argv), 0.0, 1e6);
+  SceneProbe probe;
+  const StageScope s = probe.stage("insert");
+  emitInsertScene(probe, sc, out, pick.q);
+  writeProbeJs(probe.scene(), std::string(argv[2]) + "/probe_scene.js");
+  std::printf("viewer-export-insert: scene=%s inserted z=%.2f nodes %zu->%zu -> %s\n", scene.c_str(), out.zInserted,
+              sc.mesh.tin.ct.mesh.vertices.size(), out.after.tin.ct.mesh.vertices.size(), argv[2]);
+  return 0;
+}
+
+int cmdViewerExportInsert(int argc, char **argv)
+{
+  if (argc < 3)
+  {
+    std::fprintf(stderr, "viewer-export-insert: usage: viewer-export-insert <outdir> [v1|v2] [WX WY] [--z "
+                         "p1|geo|hss|case1]\n");
+    return 2;
+  }
+  try
+  {
+    return runViewerInsert(argc, argv);
+  }
+  catch (const std::exception &e)
+  {
+    std::fprintf(stderr, "viewer-export-insert: %s\n", e.what());
+    return 3;
+  }
+}
+
 // Points inserted in one pass [prevN..), as JSON [[x,y,z]].
 void emitPassPts(std::ofstream &o, std::size_t prevN, const leadline::CdtInput &next, const leadline::Quantizer &q)
 {
@@ -873,7 +1081,7 @@ struct Command
   int (*fn)(int, char **);
 };
 
-const std::array<Command, 14> kCommands = {{
+const std::array<Command, 15> kCommands = {{
     {"gen-seabed", cmdGenSeabed},
     {"stage1", cmdStage1},
     {"stage1-grid", cmdStage1Grid},
@@ -884,6 +1092,7 @@ const std::array<Command, 14> kCommands = {{
     {"vtk-export", cmdVtkExport},
     {"viewer-export", cmdViewerExport},
     {"viewer-export-chart", cmdViewerExportChart},
+    {"viewer-export-insert", cmdViewerExportInsert},
     {"gallery-export", cmdGalleryExport},
     {"insert-demo", cmdInsertDemo},
     {"steps-demo", cmdStepsDemo},

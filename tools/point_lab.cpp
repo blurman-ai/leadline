@@ -12,6 +12,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "contour_extract.h"
@@ -36,8 +37,11 @@ namespace
 void usage(const char *prog)
 {
   std::fprintf(stderr,
-               "usage: %s <v1|v2> [--pick next] [--z p1|geo|hss|<value>] [--window METERS] [--k N]\n"
-               "  (--at/--spot/--group land in backlog #122 commit 10)\n",
+               "usage: %s <v1|v2> [--pick next | --at WX WY] [--z p1|geo|hss|case1|<value>] [--window METERS] [--k N]\n"
+               "          [--method mls|tangent|ct]  (geo surface variant: MlsC0 | tangent-plane blend | Clough-Tocher C1)\n"
+               "          [--decluster]   (#123: cell-declustered MLS stencil weights on the BEFORE mesh)\n"
+               "          [--score]       (opt-in: heavy window RMSE/wrinkle/iso; default = fast point check)\n"
+               "  (--spot/--group land in backlog #122 commit 10)\n",
                prog);
 }
 
@@ -46,8 +50,15 @@ struct Args
   std::string scene;
   std::string pickMode = "next";
   std::string zStr = "p1";
+  double atX = 0.0; // --at world coords (pickMode == "at")
+  double atY = 0.0;
   double windowM = -1.0; // <0 = §8 default: 4 x faceMeanEdge of the containing face
   int k = 4;
+  bool decluster = false; // #123 knob; the rebuilt AFTER-mesh keeps defaults (rmseGEO_after unaffected)
+  bool score = false;     // opt-in heavy window RMSE/wrinkle/iso; default = fast point check only
+  double hscale = -1.0;   // >0 overrides af.params.hScale (MLS bandwidth multiplier) — sweep knob
+  int kring = -1;         // >=0 overrides af.params.kRing (stencil radius) — sweep knob
+  std::string method = "mls"; // geo surface variant: mls (default) | tangent | ct — measure the gradient-primary paths
 };
 
 bool parseArgs(int argc, char **argv, Args &a)
@@ -64,6 +75,12 @@ bool parseArgs(int argc, char **argv, Args &a)
     {
       a.pickMode = argv[++i];
     }
+    else if (arg == "--at" && i + 2 < argc)
+    {
+      a.pickMode = "at";
+      a.atX = std::atof(argv[++i]);
+      a.atY = std::atof(argv[++i]);
+    }
     else if (arg == "--z" && i + 1 < argc)
     {
       a.zStr = argv[++i];
@@ -76,6 +93,30 @@ bool parseArgs(int argc, char **argv, Args &a)
     {
       a.k = std::atoi(argv[++i]);
     }
+    else if (arg == "--decluster")
+    {
+      a.decluster = true;
+    }
+    else if (arg == "--score")
+    {
+      a.score = true;
+    }
+    else if (arg == "--hscale" && i + 1 < argc)
+    {
+      a.hscale = std::atof(argv[++i]);
+    }
+    else if (arg == "--kring" && i + 1 < argc)
+    {
+      a.kring = std::atoi(argv[++i]);
+    }
+    else if (arg == "--method" && i + 1 < argc)
+    {
+      a.method = argv[++i];
+      if (a.method != "mls" && a.method != "tangent" && a.method != "ct")
+      {
+        return false;
+      }
+    }
     else
     {
       return false;
@@ -86,20 +127,15 @@ bool parseArgs(int argc, char **argv, Args &a)
 
 bool parseZRule(const std::string &s, ZRule &rule, double &explicitZ)
 {
-  if (s == "p1")
+  static const std::array<std::pair<const char *, ZRule>, 4> kNamed = {
+      {{"p1", ZRule::P1}, {"geo", ZRule::Geo}, {"hss", ZRule::Hss}, {"case1", ZRule::Case1}}};
+  for (const auto &nr : kNamed)
   {
-    rule = ZRule::P1;
-    return true;
-  }
-  if (s == "geo")
-  {
-    rule = ZRule::Geo;
-    return true;
-  }
-  if (s == "hss")
-  {
-    rule = ZRule::Hss;
-    return true;
+    if (s == nr.first)
+    {
+      rule = nr.second;
+      return true;
+    }
   }
   char *end = nullptr;
   const double v = std::strtod(s.c_str(), &end);
@@ -122,16 +158,18 @@ const char *zRuleName(ZRule r)
     return "geo";
   case ZRule::Hss:
     return "hss";
+  case ZRule::Case1:
+    return "case1";
   case ZRule::Explicit:
     return "explicit";
   }
   return "?";
 }
 
-// Matches upscale_lab.cpp's private printCornerTrace format exactly (§4.3 mandates this stderr
-// shape); upscale_lab.cpp itself is outside this task's action surface (backlog #122 §10, frozen
-// промер), so this is a fresh copy in the new CLI file, not a call into the frozen one.
-void printCornerTrace(const CornerTrace &c, double naive)
+// upscale_lab.cpp's private printCornerTrace format (§4.3) + the h= column (#123: the bandwidth
+// actually used is the number that explains window-vs-feature smearing); upscale_lab.cpp itself
+// stays outside the action surface (backlog #122 §10), so this is a fresh copy, not a call.
+void printCornerTrace(const CornerTrace &c, double naive, double scale)
 {
   if (c.coh == 0.0)
   {
@@ -146,11 +184,11 @@ void printCornerTrace(const CornerTrace &c, double naive)
     return;
   }
   const bool cut = c.mlsRaw < c.ringLo || c.mlsRaw > c.ringHi;
-  std::fprintf(
-      stderr,
-      "  corner v=%-5d w=%.2f coh=%.2f ring=%-3d range=[%6.2f,%6.2f] fit=%7.2f%s -> wants %+6.2f, adds %+6.3f\n",
-      c.vertex, c.baryW, c.coh, c.ringNodes, c.ringLo, c.ringHi, c.mlsRaw, cut ? " CLAMPED" : "        ",
-      c.mlsClamped - naive, c.contribution);
+  std::fprintf(stderr,
+               "  corner v=%-5d w=%.2f coh=%.2f ring=%-3d h=%-4.0f range=[%6.2f,%6.2f] fit=%7.2f%s -> wants %+6.2f, "
+               "adds %+6.3f\n",
+               c.vertex, c.baryW, c.coh, c.ringNodes, c.h / scale, c.ringLo, c.ringHi, c.mlsRaw,
+               cut ? " CLAMPED" : "        ", c.mlsClamped - naive, c.contribution);
 }
 
 // Truth's own mid-isobath at midLevel, clipped to the window: context only (the truth surface
@@ -287,28 +325,48 @@ int main(int argc, char **argv)
     usage(argv[0]);
     return 2;
   }
-  if (a.pickMode != "next")
+  if (a.pickMode != "next" && a.pickMode != "at")
   {
-    std::fprintf(stderr, "point_lab: --pick %s not yet supported (backlog #122 commit 10)\n", a.pickMode.c_str());
+    std::fprintf(stderr, "point_lab: --pick %s not yet supported (backlog #122 commit 10: --spot/--group)\n",
+                 a.pickMode.c_str());
     return 2;
   }
   ZRule rule = ZRule::P1;
   double explicitZ = 0.0;
   if (!parseZRule(a.zStr, rule, explicitZ))
   {
-    std::fprintf(stderr, "point_lab: bad --z '%s' (expected p1|geo|hss|<value>)\n", a.zStr.c_str());
+    std::fprintf(stderr, "point_lab: bad --z '%s' (expected p1|geo|hss|case1|<value>)\n", a.zStr.c_str());
     return 2;
   }
 
-  const LabScene sc = buildLabScene(a.scene);
+  LabScene sc = buildLabScene(a.scene);
+  sc.mesh.af.params.declusterStencil = a.decluster; // fit-time knob only, precomputation untouched
+  if (a.hscale > 0.0)
+  {
+    sc.mesh.af.params.hScale = a.hscale; // sweep: shrink/grow the MLS bandwidth
+  }
+  if (a.kring >= 0)
+  {
+    sc.mesh.af.params.kRing = a.kring; // sweep: stencil radius
+  }
+  if (a.method == "tangent")
+  {
+    sc.mesh.af.params.method = SurfaceMethod::TangentBlend; // gradient-primary: blend of vertex tangent planes
+  }
+  else if (a.method == "ct")
+  {
+    sc.mesh.af.params.method = SurfaceMethod::CloughTocher; // gradient-primary: C1 over per-vertex gradients
+  }
   const Stage4Mesh &mesh = sc.mesh;
   const WallField wf = buildWallField(mesh.dcel, mesh.tin);
   const LevelLines ll = buildLevelLines(mesh.chart);
 
-  const PointPick pick = pickNextProduction(mesh);
+  const PointPick pick = a.pickMode == "at" ? pickAtWorld(mesh, a.atX, a.atY) : pickNextProduction(mesh);
   if (pick.face < 0)
   {
-    std::fprintf(stderr, "point_lab: pick failed (production refine step inserted nothing)\n");
+    std::fprintf(stderr, "point_lab: pick failed (%s)\n",
+                 a.pickMode == "at" ? "point outside hull / on a node / not strictly inside a face"
+                                    : "production refine step inserted nothing");
     return 1;
   }
 
@@ -326,19 +384,48 @@ int main(int argc, char **argv)
                ctx.flat ? "yes" : "no", ctx.wallPath ? "yes" : "no", ctx.trace.naive,
                geomorphDepthAt(mesh, wf, pick.face, pick.q), ctx.hss.c1, ctx.hss.ok ? "ok" : "n/a", ctx.zTruth,
                ctx.grad[0], ctx.grad[1], ctx.hLocalMean / mesh.quant.scale());
+  if (ctx.hss.ok)
+  {
+    const double sc = mesh.quant.scale();
+    std::fprintf(stderr,
+                 "hss inputs: strip[%.1f,%.1f] d1=%.0fm(->l1 shallow) d2=%.0fm(->l2 deep) frac=%.2f | lin=%.2f c1=%.2f\n",
+                 ctx.hss.l1, ctx.hss.l2, ctx.hss.d1 / sc, ctx.hss.d2 / sc,
+                 ctx.hss.d1 / (ctx.hss.d1 + ctx.hss.d2), ctx.hss.lin, ctx.hss.c1);
+  }
+  if (a.decluster)
+  {
+    std::fprintf(stderr, "mode: decluster=on (#123; AFTER-mesh field stays default)\n");
+  }
+  if (rule == ZRule::Case1)
+  {
+    const Case1Route c1 = case1Route(env, pick.face, pick.q);
+    const char *why = c1.flat || c1.wall ? "naive (flat/wall silence)"
+                      : !c1.hssOk        ? "naive (strip refused)"
+                      : c1.shoalAnchored ? "naive (shoal sounding anchors)"
+                      : c1.bridged       ? "naive (face escapes strip: bridge triangle)"
+                                         : "hss";
+    std::fprintf(stderr, "case1: flat=%s wall=%s hssOk=%s shoalAnchored=%s bridged=%s shoalNodes=%d -> %s\n",
+                 c1.flat ? "yes" : "no", c1.wall ? "yes" : "no", c1.hssOk ? "yes" : "no",
+                 c1.shoalAnchored ? "yes" : "no", c1.bridged ? "yes" : "no", c1.shoalNodes, why);
+  }
   for (const CornerTrace &c : ctx.trace.corner)
   {
-    printCornerTrace(c, ctx.trace.naive);
+    printCornerTrace(c, ctx.trace.naive, mesh.quant.scale());
   }
 
   const InsertOutcome out = insertProbe(env, pick, rule, explicitZ, sideGrid);
   const std::array<double, 3> fd = faceDepths(mesh.tin, pick.face);
   const double lo = std::min({fd[0], fd[1], fd[2]});
   const double hi = std::max({fd[0], fd[1], fd[2]});
-  std::fprintf(
-      stderr, "insert: z=%.3f rule=%s bracket[%.2f,%.2f] %s | created=%zu movedSource=%zu maxZDelta=%.3f locality %s\n",
-      out.zInserted, zRuleName(rule), lo, hi, out.inBracket ? "OK" : "FAIL", out.diff.createdVertices.size(),
-      out.diff.movedSourceVertices.size(), out.diff.maxZDelta, out.diff.outsideLocality ? "VIOLATION" : "OK");
+  // OK/FAIL judges the CHART-interval envelope (HANDOFF §2 contract; #123) — the same pair
+  // insertProbe's predicate used; the face-corner span stays printed as context.
+  const std::pair<double, double> cb = chartIntervalBracket(ll, lo, hi);
+  std::fprintf(stderr,
+               "insert: z=%.3f rule=%s bracket chart[%.2f,%.2f] %s face[%.2f,%.2f] | created=%zu movedSource=%zu "
+               "maxZDelta=%.3f locality %s\n",
+               out.zInserted, zRuleName(rule), cb.first, cb.second, out.inBracket ? "OK" : "FAIL", lo, hi,
+               out.diff.createdVertices.size(), out.diff.movedSourceVertices.size(), out.diff.maxZDelta,
+               out.diff.outsideLocality ? "VIOLATION" : "OK");
 
   if (out.diff.createdVertices.size() != 1 || !out.diff.movedSourceVertices.empty() || !out.inBracket)
   {
@@ -348,6 +435,15 @@ int main(int argc, char **argv)
 
   std::fprintf(stderr, "point: z_ins=%.3f truth@q=%.3f err=%+.3f\n", out.zInserted, ctx.zTruth,
                out.zInserted - ctx.zTruth);
+
+  // The check IS the point: z_ins vs truth AT the point (author 2026-07-12). The window RMSE below
+  // averages the surface-vs-truth over ~thousands of truth nodes, but ONE insertion changes only the
+  // handful of triangles it touches — so the window signal is diluted to noise AND its cost is ~1 s.
+  // Slow + uninformative -> don't do it by default (opt-in via --score for the affected-area look).
+  if (!a.score)
+  {
+    return 0;
+  }
 
   const WallField afterWf = buildWallField(out.after.dcel, out.after.tin);
   const double midLevel = midChartLevel(chartLevelsUnique(mesh.chart), out.zInserted);
