@@ -2171,3 +2171,231 @@ but tests-green != correct; the acceptance EYE (numbers + adversarial verify) is
 escapes, not diff reading. Metric: 4 defects passed the local gate, 0 passed acceptance. The visual
 eye landed too (gates/122_point_lab_{p1,geo}.png): P1 point sits on the truth isobath, geo point
 drags the 12.5 contour off truth — the whole thesis in two frames.
+
+## 2026-07-11 — #123: WHY geo loses to P1 on verified slopes (battery + one measured fix attempt)
+
+Author steer, verbatim intent: "понять почему гео хуже P1 на нормальных данных и попытаться
+изменить алгоритм или параметры. Отличная находка!" — after the microscope showed geo dragging
+isobaths off truth even on proper case-1 terrain. Method shift enforced by three prior placement
+blunders: no more hand-picked points — a machine-verified battery (analytic mirror of
+verifSeabedDepth; strata: Dean sounding-free strip / Dean 5-10 m / bank flank inside the 10 m
+ring / wall shoulders; channel-footprint clearance >70 m, meander-aware). Two Sonnet cells ran
+44+22 microscope runs with self-checks (determinism, truth-match, exit codes) — Fable read only
+the tables (~97k junior tokens bought ~44 tool runs).
+
+Found (per-corner traces + new h= column): the window-average quadratic follows whatever
+dominates its bandwidth window (h=47-245 m vs features 70-140 m) — the Dean trend on the strip
+(geo deepens a near-exact naive, mean|err| 0.23 vs 0.10), the contour-chain level on the bank
+flank (loses to naive 7/8; the crest sounding outvoted ~200:1). Key structural insight:
+coherence — the estimator's only confidence gate — measures gradient-DIRECTION consistency and
+is exactly 1.00 where the fit is most wrong (radial bank). Dead end documented, not re-derived:
+hScale/hLocal re-tuning (killed in #117 / 2026-07-11 am).
+
+Fix attempt (cited: cell declustering, Journel 1983/GSLIB; AnisoParams::declusterStencil,
+default OFF): weight / local multiplicity so a contour chain votes as one curve. Dual battery
+verdict: MIXED — mean-level wins on B/C strata, but the worst-case rule kills it: C8 flips to a
+crest-dive (err -0.75 vs naive +0.39; gate pair 123_bank_flank_geo_{off,decluster}.png — OFF all
+red = trend-deep field, ON blue V = one wrong point poisons the window). On single-sided strips
+BOTH weightings fail in opposite directions -> the window regression is the wrong MODEL there,
+not a mis-weighted right one. Battery-supported routing (matches the wiki's measured HSS path):
+bounded strips -> HSS base, bank tops -> naive-with-anchors (estimator silent), wall shoulders ->
+#118 break lines. Knob kept as промер harness; production defaults untouched, tests green.
+
+## 2026-07-11 — Steer: the eye exists so there are NO forks (author, verbatim intent)
+
+Author, after I closed #123 with a MIXED verdict and a "routing fork" for him to pick:
+"я всю эту бодягу с глазами затеял чтобы не слышать от тебя никаких слов про развилки. чтобы ты
+сам мог понимать, почему гипотеза не работает, и брать другую либо настраивать параметры.
+Фиксация отрицательного результата не является опцией — я точно знаю, что геоморф должен
+приближать к реальной поверхности. У тебя есть возможности крутить любые ручки; непонятно —
+задай вопросы."
+
+My conclusion (also requested): I used the microscope as a REPORTING instrument when it was built
+to be an ITERATION instrument. The correct loop is: hypothesis → battery → if it loses, read the
+traces for WHY → next hypothesis or parameter — and the loop ends at a measured positive, not at
+a well-documented negative. A negative verdict is a step INSIDE the loop, never its exit. The
+author affirms the goal is achievable (geomorph must approach the real surface), so "MIXED, here
+is a fork" was me handing back work the eye was built to let me finish. Immediate application:
+the #123 battery already contains the winning direction — per-point, the measured-best value on
+every bounded strip is the HSS base (A 0.08 / B 0.13 vs naive 0.10 / 0.69) and naive on bank
+domes; that composite IS the next hypothesis to implement and measure, not to propose.
+
+## 2026-07-12 — #123 WIN: the Case1 composite (HSS + shoal-anchor) beats naive on every stratum
+
+Following the author's "iterate to a WIN, no forks" steer, I did NOT stop at the decluster MIXED
+verdict. Read the round-2 traces again for the WHY, then built the fix.
+
+The mechanism the battery exposed: geo loses to naive because its window-average quadratic follows
+whatever dominates its bandwidth (h now printed per corner, 47-245 m vs features 70-140 m) — the
+Dean trend on the strip, the contour-chain level on the bank, the 12 m fairway soundings on the
+Dean slope. And its only confidence gate, coherence, measures gradient DIRECTION and is 1.00
+exactly where the fit is wrong. So MLS tuning cannot be the answer; a different base is.
+
+The fix (`ZRule::Case1`): the HSS between-contour prior EXCEPT where a cartographic sounding in the
+k-ring pokes shallower than that prior — a shoal the two bounding contours cannot express, where
+naive (carrying the sounding node) wins. This is exactly the shape the wiki prescribed ("HSS as
+prior, soundings first-class anchors"), now measured per-point. False starts on the way, both
+recorded: (1) hypothesised a "deep moat crossing" gate and built an orient2d contour-crossing test
+— the instrument (LL_CASE1_DBG) showed the bank is an OPEN peninsula (its 10 m ring never closes,
+merges with the Dean sweep) and the vertical path to the far contour rides grid-aligned marching
+vertices so orient2d returns 0 (degenerate). (2) reframed to "naive depth along the path leaves the
+strip" — the instrument showed the bank keeps depth <10 the whole way (no moat), so that fired
+never. The DATA (not reasoning) pointed at the real discriminator: a shoal SOUNDING the contours
+miss, which the k-ring already reaches. Lesson reinforced (memory instrument-to-see-mismatch): two
+wrong hypotheses died in minutes because the probe printed the geometry instead of me guessing it.
+
+Round-3 battery (mean|err| over 22 stratified points): case1 0.320 vs naive 0.498 (-36%) vs geo
+0.470. Every stratum case1 <= naive; worst-case non-wall 0.393 vs naive's 1.494 (-74%). Gate
+123_slope_B3_{p1,case1}: P1 inserts 8.94 (1.5 m deep), case1 inserts 7.38 (on the 7.45 truth line).
+Honest caveat kept in #123: measured on the recoverable-by-design v2 fixture only; real-chart CV is
+the next gate, and the gate falls back to naive (never worse) if soundings are dense.
+
+## 2026-07-12 — #123: the full-field eye caught a tail the 22-point win hid (augment-the-eye steer)
+
+Author steer: "work yourself, don't be afraid; augment the eyes if you doubt the result." I did
+doubt it — the case1 WIN was measured on 22 stratified points, a SAMPLE. Built `tools/case1_field`
++ `fieldAudit`: walk EVERY v2 truth node, bucket by the Case1 route's own decision, report
+per-bucket mean|err| and — the load-bearing column — the worst case1 REGRESSION vs naive and the
+count of nodes >0.25 m worse.
+
+The doubt was justified. First full-field run: case1 worse than naive on 294 nodes, worst +2.27 m
+(a +12 m absolute at the channel mouth) — invisible to the 22-point battery. Made the eye print the
+worst node's coordinates; it sat on the dredged-channel wall, where a coarse-TIN triangle bridges
+shore (0 m) to the 12 m bed and HSS undershoots the incision by 4 m. Two fix hypotheses died on the
+eye within minutes (symmetric sounding anchor broke the B win — the deep fairway sounding is a
+1-ring neighbour 188 m away on the coarse slope TIN; a deepPull proxy didn't separate). The
+faceSpan number the eye printed gave the clean discriminator: bridge faces span [0,12], genuine
+slopes span ≤5. Fix = `faceEscapesStrip` (HSS's between-[l1,l2] premise voids where the face has a
+corner outside its strip). Channel worstRegr +2.27 → +0.85; TOTAL −15% over the whole field;
+22-point battery win unchanged. Residual: 277 nodes worst +0.85 = HSS undershooting Dean convexity
+(known, mild). Lesson (memory worst-case-not-average, verify-on-real-data): a stratified SAMPLE can
+hide a catastrophic localized tail; the full-field worst-regression column is the honest gate, and
+building it changed the verdict from "clean sweep" to "measured win + one named, fixed catastrophe
++ a mild residual." The augment-the-eye instinct paid for itself in one session.
+
+## 2026-07-12 — v2 gets a PIT (author steer); bank/pit symmetry: geo smooths both, case1 defers
+
+Author: the synthetic verification chart should carry pits, not only a bank — if not, redo it. It
+didn't, so I added one: a Gaussian hole (780,400) dipping from ~8 m below the 10 m rung to ~13 m,
+recoverable from a closed 10 m ring + a bottom sounding deeper than any contour (the real-pit case
+HSS cannot reach). +test verif_pit_present_and_recoverable (349 green); flat-feature detector now
+sees pit=219 faces. Measured the pit with the microscope: geo (MLS) UNDER-deepens the pit bottom by
+~1.1 m (fills the hole), exactly mirroring how it over-deepens the bank (fills the shoal) — MLS
+regresses any convex/concave feature to the local trend. case1 defers to naive on both (shoal-anchor
+for the bank, strip-refuse for the pit, since it dips below the deepest contour), so it is never
+worse than naive on either. Gate gates/123_verif_scene_pit.png. This makes the earlier real-chart CV
+finding concrete: geo's bank/pit behavior is a feature-smoothing artifact, and case1's value is
+purely deferring to soundings where the between-contour prior cannot see the feature.
+
+## 2026-07-12 — "каждый я проверил, реально посмотрев" (looking is MY job — the memory already said so)
+
+Committed behavior, in the author's words: **"каждый я проверил, реально посмотрев"** — I verified
+each point by ACTUALLY LOOKING (opening every rendered image via Read, and reading the raw exported
+coordinates), not by quoting numbers. This entry records the phrase and traces WHY it is the rule.
+
+What prompted it: I wrote the `case1_profile` cross-section tool, then pivoted to the viewer WITHOUT
+building/running/looking at it. The author: "то, что ты сам не смотришь профиль — подозрительно;
+кажется, что твой глаз — это фикция." Fair, and it was a violation of guidance I already held.
+
+The memory points that mandate looking (why I decided to do this):
+- **`gate-is-3d-viewer`** (the direct one): "*looking is MY job, not only the author's. The author
+  gave me eyes: I export the scene, render it to a PNG, and READ it back myself... I form the skeptic
+  verdict on the gate myself.*" I had this and skipped it.
+- **`instrument-to-see-mismatch`**: "logs are your eyes; make yourself able to SEE what actually
+  happened — don't theorize in the aggregate."
+- **`visualize-features-through-probe`**: "feature not done until it's visible; reviewed through /view."
+- **`verify-on-real-data`** + CLAUDE.md "Self-checking conclusions": run the mechanism and LOOK
+  before saying "done"; play the skeptic on the picture yourself first.
+
+The correction applied this turn: I Read the pit/bank profiles, the top-down verif scene, and the raw
+`map/contours` coordinates myself, and reported concrete specifics only visible by looking (geo
+bridging the pit and touching truth only at the single bottom sounding; naive/case1 tracking the
+scattered soundings; contour segments now 10–360 m; one "13.1" sounding in the pit). Looking changed
+the conclusion (realistic soundings reconcile synthetic with real charts) — which is the whole point
+of the eye being real, not a fiction.
+
+## #123 — the fabricated fixture was too flat; grounded the redesign in our OWN real charts (2026-07-12)
+
+At the viewer the author rejected three things: (1) the bank carried several soundings where a shoal
+should carry ONE least-depth crest sounding; (2) the production insertion pick landed in an *undefined*
+area — the Dean nearshore strip we deliberately left sounding-free — because it is the biggest
+non-flat face (`refine.cpp`: pick = largest non-flat mean-edge face), and there were too few isobaths
+to pick a meaningful between-contour spot; (3) the whole seabed was "очень полого" — depths <18 m,
+only three shallow isobaths {2,5,10}, no representative slope. He told me to READ real charts with
+depths >30 m — and reminded me we already HAVE them (`data/enc/`).
+
+So I read our own ENC charts instead of the web. Harbour-scale US4 sheets (US409860, US456612) use the
+metric isobath suite 5/10/20/30/50 m, median depths 26–46 m, q75 43–67 m — >30 m is the norm, and the
+deep contours bunch on the slope. Our fixture was a toy by comparison.
+
+Redesign (fabricated input, free to shape): added an **offshore tanh shelf-break escarpment**
+(escarpDrop 40 m at escarpY=850, half-width 55) so the floor drops from the ~13 m shelf to >50 m,
+shoreward of every existing feature (bank, pit, channel, Dean) so they are unchanged. Isobath suite →
+{2,5,10,20,30,50}. Bank → one crowning sounding (`addBankSounding`, fishnet suppressed in the
+footprint), mirroring the pit's one bottom sounding. Measured result: depth 0→54.8 m; 20 m @ y=807 and
+30 m @ y=841 — 34 m apart, i.e. isobaths BUNCHED on a steep slope; scattered slope soundings 32–53 m;
+bank one sounding (250,700)=8.0 m; pit one sounding (780,400)=13.1 m. And the production pick moved on
+its own from the undefined nearshore strip to **(666,818) z=23.3 — between the 20 m and 30 m isobaths
+on the slope**. 350 tests green (added `verif_bank_single_crest_sounding`; relaxed the Dean-convexity
+test to the shelf and asserted the break is steeper + >30 m).
+
+The author then proposed a **second synthetic variant** and asked me to "сделай задачу" from it: take a
+very detailed real chart, build its full TIN as truth, thin it (drop some isobaths AND soundings),
+rebuild naive, run geo, and score reconstruction of the removed detail against the dense TIN. It extends
+`case1_cv` (which holds out only soundings, scores only at points) with a contour hold-out and a
+dense-TIN truth sampled anywhere. Written up self-contained as `backlog/new/124_real_chart_decimation_synthetic.md`.
+
+## #123 — added a coast (author: "берег обязательно нужен, он почти на всех картах есть") (2026-07-12)
+
+The redesigned deep fixture still had no shore — water began at the domain edge (y=0) with no land above
+datum, so it did not read as a coast. Added one: the shoreline (0 m) sits at y=coastY=70; shoreward of it
+the terrain rises ABOVE datum (negative depth = land, a 1:10 backshore, up to +7 m at the domain edge).
+Water features (Dean, escarpment, bank, pit, channel) live seaward, so land stays clean. Populated
+chart.land (LNDARE) with the land strip and emit it as a `map/land` viewer layer; the coastline is an
+explicit level-0 COALNE contour at y=coastY.
+
+Two things the coast surfaced. (1) A straight shoreline CROSSES the channel-wall contours (the channel
+makes 12 m water at the shore) — the CDT rejects crossing constraints and threw. Fixed the way real
+charts do: interrupt the coastline at the harbour mouth (drop shoreline segments where the channel makes
+depth>0 at y=coastY). (2) The old channel BRIDGE regime is gone: the new 20 m isobath now brackets the
+12 m dredged bed, so faceEscapesStrip no longer fires at the channel — it fires at the PIT bottom instead
+(13 m below its closed 10 m ring). Updated the regime test accordingly; added `verif_coast_present`.
+Measured: dem/truth −7.0..54.1 m (7.5% land), coastline present, one bank/one pit sounding. 351 green.
+
+## #123 — soundings were too regular (read as "isobaths from points"); scattered them (2026-07-12)
+
+At the viewer the author saw the fishnet soundings lining up in regular rows (y=252,372,492…) that read
+as isobaths made of points — "такого нет на картах". Kept the shoal-biased fishnet (one shoalest per
+cell, Skopeliti 2020 — a real cartographic principle) but JITTERED each cell centre by a deterministic
+GLSL-style hash of its (row,col) indices (no RNG → byte-reproducible). Result: 49 soundings, 47 distinct
+y-values, zero y-rows with ≥3 soundings (was ~8 per row). Also moved the demo insertion to the bank's
+seaward flank — the transition into deep water next to the bank (260,790, grad 0.18) — where naive
+overshoots truth by ~1.8 m, the meaningful spot to later show a geo/case1 insertion pull the surface to
+truth (the P1 command still only densifies). Refactored the fishnet (extracted shoalestInCell + CellPick)
+to hold the lizard NLOC≤30 / args≤5 gate. 351 green.
+
+## #122/#123 — a performance smell exposed a wrong check: "slow → probably don't do it" (2026-07-12)
+
+The point microscope (`point_lab`) took ~1 s per single-point probe — unacceptable for an iteration tool.
+The author's standing rule: **if something is slow, with high probability the fix is not to optimize it
+but to NOT DO it — and very often that turned out to be right.** So instead of caching/parallelising, we
+opened it up.
+
+Timing (Release): `buildLabScene` 14 ms, `insertProbe` 2 ms, **`scoreWindow` ×2 = 987 ms**. The whole
+second was the window score. Looking at what it computes: `scoreWindow` walks the truth DEM (401×401 @
+2.5 m) and, for every truth node inside the window, evaluates naive + geomorph vs truth to get a local
+RMSE — and the window had blown up to **1100 m / 98 496 nodes** (window = 4×faceMeanEdge, and the deep-
+water face is huge), i.e. ~61 % of the whole domain, done twice.
+
+Then the deeper problem, which the author drove out: **the window RMSE is the wrong check for the
+question the microscope asks.** "Is the inserted point's depth correct" = `z_ins` vs `truth AT the
+point` — a scalar vs a scalar, the `point:` line we already had for free. The surrounding triangles do
+not enter that decision. Worse, one insertion changes only the handful of triangles it touches, so a
+window averaging 98 k nodes dilutes that effect to noise (the reported reductions were ±1 %, pure
+dilution). So the window was slow AND uninformative — exactly the "don't do it" case.
+
+Change: `point_lab`'s default check is now the point error (`z_ins` vs `truth@q`), **18 ms** (was
+1040 ms, 58×). The window RMSE/wrinkle/iso is opt-in behind `--score` (kept for the separate
+affected-area/smoothness question, not the point-correctness decision). `scoreWindow` stays in the
+library (still unit-tested). No optimisation — just stopped doing the slow, wrong thing by default.
+351 tests green.

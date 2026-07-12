@@ -340,3 +340,35 @@ TIN-native, integer-exact sweep; Morse–Smale (#108) is the superset target. Au
 two elongation formulas), #115 (vertex provenance before insertion — extrema-soundings would fabricate
 pits/banks on Steiner points), #116 (surface contour diagnostics; retire dead `writeViewerJs` path),
 #112 (test scratch hygiene). STATUS/ROADMAP/JOURNEY/backlog synced (094 closed, 110/051 → completed).
+
+## #123 Geo-vs-P1 on verified slopes: battery, mechanism, decluster attempt (2026-07-11)
+
+One evening session, ~2.5 h wall. Iterations: 1 battery design (22 stratified points, analytic
+verifier — after 3 hand-placement blunders earlier the same day), 2 junior-cell battery rounds
+(22 + 44 runs, self-checked; ~97k Sonnet tokens), 1 estimator knob (declusterStencil + h= trace
+column, ~45 lines, default OFF, tests green), 1 gate pair. Outcome: mechanism named in numbers
+(window follows dominant trend; coherence gate blind by construction — 1.00 where fit is worst);
+fix attempt verdict MIXED by worst-case rule (C8 crest-dive −0.75), NOT adopted; routing
+conclusion recorded in ALGO_WIKI. Fable tokens spent mostly on reading traces + writing verdicts;
+all mechanical running delegated.
+
+## #123 continued — Case1 composite WIN (HSS + shoal-anchor), 2026-07-12
+
+Author steer mid-task: the eye exists so I iterate to a WIN myself, never hand back a fork; negative
+fixation is not an outcome. Did so. ~2 h: read round-2 traces for the WHY, two wrong gate
+hypotheses killed fast by the LL_CASE1_DBG probe (open-peninsula/grid-degenerate orient2d; no deep
+moat), then the shoal-anchor gate (cartographic sounding in k-ring shallower than the HSS prior ->
+naive). Round-3 battery run by me directly (22×3 = 66 runs, ~1 s each): case1 mean|err| 0.320 vs
+naive 0.498, every stratum <= naive, worst-case non-wall -74%. +1 invariant test (regime routing),
+348/348 green. Deltas: ~90 lines in point_probe.{h,cpp} (case1Route, shoalAnchorProbe,
+chartIntervalBracket), ZRule::Case1 + --z case1 + h= column in the CLI. Production untouched
+(stage4 out of scope); real-chart CV is the next gate.
+
+## #123 continued — full-field eye, channel tail found & fixed (2026-07-12)
+
+Author: augment the eyes if you doubt the result. Did. ~1.5 h: built case1_field + fieldAudit
+(full-field per-bucket audit with worst-regression + worst-node coords), which exposed a +2.27 m
+(12 m absolute) channel tail the 22-point battery hid. Two fix hypotheses killed fast by the eye;
+faceSpan gave the discriminator; faceEscapesStrip gate fixed it (worstRegr 2.27→0.85, battery win
+intact, −15% whole-field). +bridge assertion in the regime test, 348 green, format/lizard clean.
+New keepable instrument: `./build/debug/case1_field v2 [stride]`.

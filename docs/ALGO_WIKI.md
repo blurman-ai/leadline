@@ -101,9 +101,33 @@ Source: steered quadratic MLS over k-ring stencils (GEOMORPHOLOGY_METHODS §7/§
   `docs/HANDOFF_GEOMORPH.md`): k-ring clamp starvation; bandwidth ≈ feature width → window
   smearing (hScale 0.35 → 49.5% flank closure, plateau ~50% = model ceiling); Steiner-z
   stencil poisoning (→ #115 provenance); case-1/case-2 contract — NO insertion on flats.
+- **#123 per-point battery (v2 verified scene, 22 stratified points, 2026-07-11) sharpened the
+  loss mechanism:** the field LOSES to naive on the sounding-free Dean strip (mean|err| 0.23 vs
+  0.10 — deepens a near-exact naive) and on the bank flank (0.34 vs 0.22, 7/8 points) — the
+  window fit follows whatever dominates its h (now printed per corner: 47–245 m vs feature
+  70–140 m): large-scale trend or the contour-chain level; a lone crest sounding is outvoted
+  ~200:1. **Coherence gates by gradient-DIRECTION consistency and is 1.00 exactly where the fit
+  is wrong** — the built-in confidence cannot catch model inadequacy. Cell-declustered weights
+  (Journel 1983; `AnisoParams::declusterStencil`, default OFF) tested as the fix: MIXED —
+  mean-level wins on two strata, but worst case flips to a crest-dive (−0.75 vs naive +0.39)
+  — on single-sided strips both weightings fail in opposite directions; wrong MODEL, not wrong
+  weights. **FIX FOUND (`ZRule::Case1`, MEASURED WIN 2026-07-12):** the composite that beats naive on
+  every stratum is the wiki's own prescribed shape — HSS between-contour prior EXCEPT where a
+  cartographic sounding in q's k-ring pokes shallower than the prior (a shoal the two bounding
+  contours cannot express → naive, which carries the sounding node). Round-3 battery mean|err|:
+  case1 0.320 vs naive 0.498 (−36%), every stratum ≤ naive, worst-case non-wall −74%. **Full-field
+  eye (`tools/case1_field`, 2026-07-12) then caught what the 22-point sample hid:** a +2.27 m
+  (12 m absolute) tail on the dredged-channel wall, where a coarse-TIN triangle bridges shore→channel
+  and HSS undershoots the incision. Fixed by `faceEscapesStrip` (HSS's between-[l1,l2] premise voids
+  where the face has a corner outside its strip → naive): channel worstRegr +2.27→+0.85, whole-field
+  case1 0.307 vs naive 0.361 (−15%), battery win intact. Residual 277 nodes worst +0.85 = HSS
+  undershooting Dean convexity (known, mild). Caveat (next gate): measured on the v2 recoverable
+  fixture only; real-chart dense soundings may collapse case1→naive (conservative, never worse).
+  Numbers: `backlog/wip/123_*.md`; gates `gates/123_point_lab_GALLERY.md`.
 - Replacement path for slopes: 092 correspondence + 091 profiles; bandwidth v2 = hLocal from
   correspondence spacing (plumbed, empty).
-- Check sounding: `upscale_lab --spots / --tune / --real` (baselines 49.5/22.0/27.3 @ k2 h0.35).
+- Check sounding: `upscale_lab --spots / --tune / --real` (baselines 49.5/22.0/27.3 @ k2 h0.35);
+  per-point: the #123 battery (`point_lab v2 --at … --z geo [--decluster]`).
 
 ## Face-switched MLS field as a RAW READ surface (marched/displayed)
 Source: our own read path — `geomorphDepthAt` (src/stage4.cpp) switches branches per face
