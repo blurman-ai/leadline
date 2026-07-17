@@ -1,6 +1,6 @@
 # 135 — Quantizer per-axis + the anisotropic fixture that makes an axis bug LOUD
 
-**Status:** new · **Blocks:** #133 (one-to-one S-57 ingest) · **Found:** 2026-07-17 (#129 audit)
+**Status:** DONE (2026-07-18) · **Blocks:** #133 (one-to-one S-57 ingest) · **Found:** 2026-07-17 (#129 audit)
 **Executor:** SPLIT — §3 (build the gate) is not delegable; §4 (the 29 sites) is Haiku-safe once the gate
 exists and has been proven to fail. See §6. Do not reorder these.
 
@@ -242,3 +242,12 @@ author commits those, convert their 2 sites (both are per-face gradient / world-
 mechanical), then delete `Quantizer::scale()` and the single-scale convenience ctor; the build failing is
 then the completeness report (§4b). Grep to confirm the frontier: `grep -rn '\.scale()' src tools | grep
 -v scaleX`.
+
+## 10. COMPLETE (2026-07-18)
+
+`Quantizer::scale()` is removed. Every metre<->grid site declares its axis intent; the compiler proved
+completeness (§4b) — deleting scale() caught four test stragglers a grep had missed. Final commits:
+98d11bb (author's case1_profile #123 / normal_gap #127b tools + their scaleX conversion), 6d568e0
+(scale() deleted + test conversions). Full suite green; product output byte-identical throughout. The
+two-arg isotropic ctor stays (legitimate until #133). Follow-ups: #133 (one-to-one ingest, now unblocked
+— Quantizer holds two axes), #137 (rigorous per-axis length/area diagnostics, observable only after #133).
