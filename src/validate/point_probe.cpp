@@ -399,11 +399,10 @@ ProbeContext probeContext(const ProbeEnv &env, int face, Point q)
   ctx.flat = isFlatFace(env.mesh.tin, face);
   ctx.wallPath = faceOnWallPath(env.mesh, env.wf, face);
   ctx.hss = hormannAtDepth(env.ll, {static_cast<double>(q.x), static_cast<double>(q.y)}, ctx.trace.naive);
-  // faceSlope (geomorph/slope.cpp) returns depth-per-GRID-UNIT; world (per-meter) gradient needs
-  // the same *scale as surface_diag.cpp's faceGradWorld.
+  // faceSlope (geomorph/slope.cpp) returns depth-per-GRID-UNIT; world (per-meter) gradient is per-axis
+  // (135) — dz/dx by scaleX, dz/dy by scaleY — the same as surface_diag.cpp's faceGradWorld.
   const FaceSlope &fs = env.mesh.af.grads[static_cast<std::size_t>(face)];
-  const double scale = env.mesh.quant.scale();
-  ctx.grad = {fs.dzdx * scale, fs.dzdy * scale};
+  ctx.grad = {fs.dzdx * env.mesh.quant.scaleX(), fs.dzdy * env.mesh.quant.scaleY()};
 
   // Mean correspondence spacing over the face's corners, skipping the 0.0 sentinel
   // hLocalFromCorrespondence returns for corners with no contour correspondence (soundings,

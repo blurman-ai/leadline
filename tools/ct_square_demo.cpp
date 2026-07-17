@@ -201,7 +201,8 @@ void findRealQuad()
   const std::vector<Point> &v = mesh.tin.ct.mesh.vertices;
   const std::vector<Triangle> &tris = mesh.tin.ct.mesh.triangles;
   const std::vector<HalfEdge> &he = mesh.dcel.halfEdges;
-  const double sc = mesh.quant.scale();
+  const double scX = mesh.quant.scaleX(); // 135: world gradient is per-axis (dz/dx by scaleX, dz/dy by
+  const double scY = mesh.quant.scaleY(); // scaleY). Demo runs on synthetic isotropic seabed, so scX==scY.
   const auto third = [&](const Triangle &t, int o, int d)
   { return (t.a != o && t.a != d) ? t.a : ((t.b != o && t.b != d) ? t.b : t.c); };
   double best = 0.0;
@@ -227,8 +228,8 @@ void findRealQuad()
     }
     const FaceSlope s1 = faceSlope(mesh.tin, e.face);
     const FaceSlope s2 = faceSlope(mesh.tin, f2);
-    const G2 g1{s1.dzdx * sc, s1.dzdy * sc};
-    const G2 g2{s2.dzdx * sc, s2.dzdy * sc};
+    const G2 g1{s1.dzdx * scX, s1.dzdy * scY};
+    const G2 g2{s2.dzdx * scX, s2.dzdy * scY};
     const double dih = dihedralDeg(g1, g2);
     if (dih > best && dih < 40.0) // notable but not extreme (sliver)
     {

@@ -50,8 +50,10 @@ int main()
   const Stage4Mesh mesh = buildStage4Mesh(truth);
   const WallField wf = buildWallField(mesh.dcel, mesh.tin);
   const double dRef = referenceScale(mesh.tin);
+  // 135: dRef (grid units) -> metres for a stderr diagnostic. This gate runs on synthetic isotropic
+  // seabed, so scaleX == scaleY; a mean edge length has no single axis anyway.
   std::fprintf(stderr, "  analytics: vertices=%zu faces=%zu dRef=%.1f m (mean edge length)\n",
-               mesh.tin.ct.mesh.vertices.size(), mesh.tin.ct.mesh.triangles.size(), dRef / mesh.quant.scale());
+               mesh.tin.ct.mesh.vertices.size(), mesh.tin.ct.mesh.triangles.size(), dRef / mesh.quant.scaleX());
 
   std::printf("# x_m y_m depth confidence\n");
   sampleConfidenceGrid(mesh, wf, dRef, 240);

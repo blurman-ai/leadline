@@ -79,12 +79,15 @@ void emitSubTris(int k, const std::vector<int> &id, ViewerData &data)
 }
 
 // Slope (world angle) and compass aspect of base face f, replicated to each
-// sub-triangle [fromTri, end). faceSlope gives gradient in grid-units — multiply by scale
-// (grid-per-meter) for world angle, otherwise slope ≈0 everywhere; aspect is scale-invariant.
+// sub-triangle [fromTri, end). faceSlope gives gradient in grid-units; the world gradient is per-axis
+// (135) — dz/dx scales by scaleX, dz/dy by scaleY — otherwise slope ≈0 everywhere; aspect is
+// scale-invariant. On the isotropic grids in use today this equals the old magnitude·scale.
 void emitFaceSlope(const RefineCtx &c, int f, std::size_t fromTri, ViewerData &data)
 {
   const FaceSlope fs = faceSlope(c.mesh.tin, f);
-  const double worldGrad = std::sqrt(fs.dzdx * fs.dzdx + fs.dzdy * fs.dzdy) * c.mesh.quant.scale();
+  const double gx = fs.dzdx * c.mesh.quant.scaleX();
+  const double gy = fs.dzdy * c.mesh.quant.scaleY();
+  const double worldGrad = std::sqrt(gx * gx + gy * gy);
   const double slopeDeg = std::atan(worldGrad) * 180.0 / kPi;
   for (std::size_t s = fromTri; s < data.tris.size(); ++s)
   {
