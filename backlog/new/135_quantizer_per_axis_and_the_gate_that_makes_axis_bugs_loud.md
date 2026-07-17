@@ -189,3 +189,38 @@ per §4, add the site's unit test, build, gate green.
 2. the 3 WIP files are committed or set aside, and #129 is committed, so a post-refactor regression is
    attributable.
 
+## 8. Per-site classification (measured 2026-07-17, after phases 0/1a)
+
+Committed so far: 1c85634 (#129 + phase-0 Quantizer per-axis), 113c11c (surface_diag cluster + gate
+proven to fail on axis-swap), 5faacc4 (4 hand-rolled grid->world reimplementations -> per-axis).
+
+Remaining `.scale()` sites, classified (the classification is the design judgment; conversion is then
+mechanical). Categories: **X/Y** = unambiguous per-axis; **ISO** = isotropic length/radius/tolerance
+(needs the finer-axis policy accessor, `max(scaleX,scaleY)` so a radius never under-covers — NOTE the §4
+draft misnamed this `isotropicScaleLowerBound`; the conservative-radius bound is the UPPER one); **FMT** =
+`chart.scale` serialization, genuinely #133 (chart format carries one scale — grows to two there, not
+here); **FAB** = fabrication side (buildSparseChart builds synthetic charts, always isotropic — lowest
+priority); **GRAD** = per-face gradient magnitude, same bug shape as surface_diag (route via a
+gridGradToWorld-style per-axis form).
+
+| site | category | note |
+|---|---|---|
+| src/export/viewer_data.cpp:87 | GRAD | `sqrt(dzdx²+dzdy²)*scale` → `sqrt((dzdx·sX)²+(dzdy·sY)²)`; measured-output site, do with care |
+| src/validate/point_probe.cpp:405 | (context) | `scale` local; trace its use before naming |
+| src/chart.cpp:139 | FAB/ISO | synthetic-chart protect radius |
+| src/chart.cpp:283 | FMT | `chart.scale = quant.scale()` → #133 |
+| src/chart.cpp:300,301 | FAB/ISO | eps/protect metres→grid, synthetic side |
+| tools/confidence_gate.cpp:54 | ISO | `dRef/scale` reference distance (display) |
+| tools/ct_square_demo.cpp:204 | (context) | demo tool |
+| tools/inspect_at.cpp:392,843,1248,1441 | ISO/(context) | window/probe lengths (2 of 6 already done) |
+| tools/point_lab.cpp:237,373,374,386,389,413 | ISO/(context) | window/side lengths (diagnostic tool) |
+| tools/case1_profile.cpp:1 | HOLD | author WIP |
+| tools/normal_gap.cpp:2 | HOLD | author WIP |
+
+**Finding that reshapes §6's plan:** these are NOT a mechanical fan-out. Every file mixes X/Y, ISO, FMT
+and FAB, so an agent would have to make the classification per site — which §4 says to STOP-and-ask on when
+ambiguous. Blind fan-out therefore yields either silent-wrong-metres or constant stop-asks, no parallelism
+won. The judgment (this table) is central; conversion after it is small. Recommended: convert centrally
+against the byte-identity oracle, hold FMT for #133, hold HOLD for the author, and use agents for
+independent VERIFICATION of the finished conversions rather than to produce them.
+
