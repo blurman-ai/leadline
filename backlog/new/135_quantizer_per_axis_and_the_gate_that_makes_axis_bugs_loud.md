@@ -224,3 +224,21 @@ won. The judgment (this table) is central; conversion after it is small. Recomme
 against the byte-identity oracle, hold FMT for #133, hold HOLD for the author, and use agents for
 independent VERIFICATION of the finished conversions rather than to produce them.
 
+
+## 9. Progress (2026-07-18) — all sites converted except the two author-WIP files
+
+Commits: 1c85634 (phase-0 Quantizer per-axis), 113c11c (surface_diag cluster + gate PROVEN to fail on
+axis-swap), 5faacc4 (grid->world reimplementations), e019d3a (GRAD measurement sites: viewer_data,
+point_probe, ct_square_demo, confidence_gate), 05c6a30 (inspect_at/point_lab diagnostics + chart.cpp
+fabrication; #137 filed for rigorous per-axis diagnostics).
+
+**Done, byte-verified (isotropic output unchanged vs HEAD):** every product/measurement gradient site is
+per-axis; the diagnostic-tool length/area readouts use scaleX() with honest comments (#137 covers the
+rigorous version once #133 makes anisotropy observable); fabrication + chart.scale format noted for #133.
+
+**Remaining before §4b (delete scale()):** only `tools/case1_profile.cpp:121` and
+`tools/normal_gap.cpp:173` — the author's live WIP. `scale()` is kept alive solely for them. When the
+author commits those, convert their 2 sites (both are per-face gradient / world-distance — GRAD/length,
+mechanical), then delete `Quantizer::scale()` and the single-scale convenience ctor; the build failing is
+then the completeness report (§4b). Grep to confirm the frontier: `grep -rn '\.scale()' src tools | grep
+-v scaleX`.
