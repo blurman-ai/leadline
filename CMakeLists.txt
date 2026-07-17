@@ -250,6 +250,10 @@ target_link_libraries(case1_cv PRIVATE leadline_core)
 add_executable(case1_field tools/case1_field.cpp)
 target_link_libraries(case1_field PRIVATE leadline_core)
 
+# --- lab: worst_cell (125, per-cell worst-vs-naive: argmax naive error per cell, geo/hss/case1 there) ---
+add_executable(worst_cell tools/worst_cell.cpp)
+target_link_libraries(worst_cell PRIVATE leadline_core)
+
 # --- gate: coons_gate (stage4 finale) ---
 add_executable(coons_gate tools/coons_gate.cpp)
 target_link_libraries(coons_gate PRIVATE leadline_core)

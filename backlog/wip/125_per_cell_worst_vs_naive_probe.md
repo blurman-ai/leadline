@@ -134,8 +134,26 @@ A stage/tool does not exist without both its output AND its invariant test (CLAU
 
 ### Session table (agent fills — the tool never writes a verdict)
 
+`worst_cell v2 5 5` output (n sums to 160801 = the full 401×401 v2 truth grid — partition
+completeness holds on real data, not just the unit test):
+
+```
+=== absNaiveErr (m), row 0 = south ===
+  1.32  1.63  1.07  1.12  1.32
+  2.46  2.51  3.03  1.15  1.08
+  0.33  0.81  2.71  2.25  2.25
+  0.13  0.15  3.46  3.91  2.12
+  0.30  0.30  5.11  7.28  0.30
+
+top 3 by absNaiveErr:
+cell(3,0) worst@(605,70) n=6400 | truth  12.00 | naive  -7.28 | geo  -6.04 | hss  -9.69 | case1  -9.69
+cell(2,0) worst@(598,70) n=6400 | truth  12.00 | naive  -5.11 | geo  -4.89 | hss  -6.36 | case1  -6.36
+cell(3,1) worst@(700,278) n=6400 | truth   5.29 | naive  +3.91 | geo  +2.95 | hss  +3.80 | case1  +3.80
+```
+
 | # | cellsX×Y | max absNaiveErr @cell | geo beats naive at worst: K/25 | which method wins most worst-nodes | note |
 |---|---|---|---|---|---|
+| 1 | v2 5×5 | 7.28 @ cell(3,0) (605,70) | 23/25 | geo (strict min in 21/25; hss/case1 tie-win the other 4, incl. the 2 where naive already wins — flat-backshore control cells (0,1)/(1,1), naive err <0.15 m) | Reverses the whole-field-mean verdict: on the node where naive is worst PER REGION, geo recovers most of the error (mean cell absNaiveErr 1.92 m). But at the single worst cell overall (3,0), case1/hss are *worse* than naive (-9.69 vs -7.28) while case1 fails to veto via shoal-anchor/bridge — a real gap in the #123 composite worth a follow-up task, out of scope here (§9: measurement instrument only). |
 
 ## 8. Resolved defaults & the one legitimate variant
 
