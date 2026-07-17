@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "geomorph/wall_zdouble.h"
+#include "interpolate/aniso_estimator.h"
 #include "interpolate/hormann_profile.h"
 #include "validate/lab_scene.h"
 #include "validate/point_probe.h"
@@ -89,22 +90,88 @@ void printSummary(const std::vector<CellWorst> &cells)
               geoBeatsNaive, populated, meanAbsNaiveErr, maxAbsNaiveErr, maxCol, maxRow);
 }
 
+// Positional args (scene, cellsX, cellsY) with an optional --method flag anywhere after them —
+// the same geo-surface variants point_lab exposes, so the two eyes read the same surface.
+struct Args
+{
+  std::string scene = "v2";
+  int cellsX = 5;
+  int cellsY = 5;
+  std::string method = "mls"; // mls (production) | tangent | ct — the gradient-primary variants
+};
+
+Args parseArgs(int argc, char **argv)
+{
+  Args a;
+  int pos = 0;
+  for (int i = 1; i < argc; ++i)
+  {
+    const std::string arg = argv[i];
+    if (arg == "--method" && i + 1 < argc)
+    {
+      a.method = argv[++i];
+      continue;
+    }
+    if (pos == 0)
+    {
+      a.scene = arg;
+    }
+    else if (pos == 1)
+    {
+      a.cellsX = std::atoi(arg.c_str());
+    }
+    else if (pos == 2)
+    {
+      a.cellsY = std::atoi(arg.c_str());
+    }
+    ++pos;
+  }
+  return a;
+}
+
+// Mirrors point_lab.cpp's own --method switch: the variant is a fit-time knob on the aniso field,
+// applied BEFORE the wall field / env are built off the scene.
+bool applyMethod(const std::string &method, LabScene &sc)
+{
+  if (method == "mls")
+  {
+    return true; // production default, af.params.method untouched
+  }
+  if (method == "tangent")
+  {
+    sc.mesh.af.params.method = SurfaceMethod::TangentBlend; // gradient-primary: blend of vertex tangent planes
+    return true;
+  }
+  if (method == "ct")
+  {
+    sc.mesh.af.params.method = SurfaceMethod::CloughTocher; // gradient-primary: C1 over per-vertex gradients
+    return true;
+  }
+  return false;
+}
+
 } // namespace
 
 int main(int argc, char **argv)
 {
-  const std::string scene = argc > 1 ? argv[1] : "v2";
-  const int cellsX = argc > 2 ? std::atoi(argv[2]) : 5;
-  const int cellsY = argc > 3 ? std::atoi(argv[3]) : 5;
+  const Args a = parseArgs(argc, argv);
 
-  const LabScene sc = buildLabScene(scene);
+  LabScene sc = buildLabScene(a.scene);
+  if (!applyMethod(a.method, sc))
+  {
+    std::fprintf(stderr, "worst_cell: unknown --method '%s' (want mls|tangent|ct)\n", a.method.c_str());
+    return 1;
+  }
+  const int cellsX = a.cellsX;
+  const int cellsY = a.cellsY;
   const WallField wf = buildWallField(sc.mesh.dcel, sc.mesh.tin);
   const LevelLines ll = buildLevelLines(sc.mesh.chart);
   const ProbeEnv env{sc.mesh, wf, ll, sc.truth};
 
   const std::vector<CellWorst> cells = worstVsNaivePerCell(env, cellsX, cellsY);
 
-  std::printf("=== worst_cell: scene=%s cells=%dx%d ===\n", scene.c_str(), cellsX, cellsY);
+  std::printf("=== worst_cell: scene=%s cells=%dx%d method=%s ===\n", a.scene.c_str(), cellsX, cellsY,
+              a.method.c_str());
   printGrid(cells, cellsX, cellsY);
   printDetail(cells);
   printSummary(cells);
