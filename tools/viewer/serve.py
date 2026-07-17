@@ -13,6 +13,13 @@ FEEDBACK = "feedback.json"
 
 
 class Handler(SimpleHTTPRequestHandler):
+    def end_headers(self):  # noqa: N802 (name is set by base class)
+        # No-store on everything: viewer.js/probe_scene.js are rewritten on every export, and a
+        # browser-cached copy silently shows the PREVIOUS run — the author sees a stale scene and
+        # reports the new code "not working". Correctness of what is on screen beats a cache hit.
+        self.send_header("Cache-Control", "no-store, must-revalidate")
+        super().end_headers()
+
     def do_POST(self):  # noqa: N802 (name is set by base class)
         if self.path != "/feedback":
             self.send_error(404)

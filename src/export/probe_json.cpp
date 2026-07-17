@@ -72,6 +72,10 @@ void emitSurface(std::ofstream &out, const Surface &s)
   }
   out << ']';
   emitScalars(out, "z", s.z);
+  if (!s.color.empty()) // omitted when unset -> viewer keeps its depth colouring, scenes unchanged
+  {
+    out << ",\"color\":\"" << esc(s.color) << '"';
+  }
   out << '}';
 }
 

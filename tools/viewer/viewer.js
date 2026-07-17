@@ -43,15 +43,20 @@ const surfEntries = [];  // subset of surfaces (for section)
 
 function makeSurfaceEntry(s) {
   const geom = new THREE.BufferGeometry();
-  const mesh = new THREE.Mesh(geom,
-    new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.9 }));
+  // s.color set -> flat tint, semi-transparent: identity over terrain-reading, so two overlapping
+  // sheets (before vs after) are told apart at a glance. Unset -> colour by depth, as always.
+  const tint = s.color ? new THREE.Color(s.color) : null;
+  const mesh = new THREE.Mesh(geom, tint
+    ? new THREE.MeshStandardMaterial({ color: tint, side: THREE.DoubleSide, roughness: 0.9,
+        transparent: true, opacity: 0.6 })
+    : new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.9 }));
   scene.add(mesh);
   const rebuild = () => {
     geom.setIndex(s.triangles.flat());
     const V = s.vertices, z = s.z, p = new Float32Array(V.length * 3), col = new Float32Array(V.length * 3);
     for (let i = 0; i < V.length; i++) {
       const v = pos(V[i][0], V[i][1], z[i]); p[i * 3] = v.x; p[i * 3 + 1] = v.y; p[i * 3 + 2] = v.z;
-      const c = depthColor(z[i]); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+      const c = tint || depthColor(z[i]); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
     }
     geom.setAttribute('position', new THREE.BufferAttribute(p, 3));
     geom.setAttribute('color', new THREE.BufferAttribute(col, 3));
