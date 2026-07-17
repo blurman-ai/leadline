@@ -38,7 +38,7 @@ double freeEdgeCrease(const Stage4Mesh &mesh, const GradFn &grad)
 {
   const std::vector<Point> &V = mesh.tin.ct.mesh.vertices;
   const std::vector<HalfEdge> &he = mesh.dcel.halfEdges;
-  const double sc = mesh.quant.scale();
+  const double sc = mesh.quant.scaleX(); // 135: synthetic isotropic scene, scaleX==scaleY (dihedral gradient)
   double sum = 0.0;
   int n = 0;
   for (int h = 0; h < static_cast<int>(he.size()); ++h)

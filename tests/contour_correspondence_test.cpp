@@ -121,7 +121,7 @@ LL_TEST(corr_on_seabed_deterministic_and_covered)
   std::vector<double> len;
   for (const Corr &c : nearest)
   {
-    len.push_back(std::hypot(c.to[0] - c.from[0], c.to[1] - c.from[1]) / mesh.quant.scale());
+    len.push_back(std::hypot(c.to[0] - c.from[0], c.to[1] - c.from[1]) / mesh.quant.scaleX());
   }
   std::sort(len.begin(), len.end());
   std::fprintf(stderr,

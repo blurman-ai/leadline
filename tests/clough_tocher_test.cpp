@@ -123,7 +123,7 @@ LL_TEST(clough_tocher_edge_crease_vs_naive)
   const std::vector<Point> &V = mesh.tin.ct.mesh.vertices;
   const std::vector<HalfEdge> &he = mesh.dcel.halfEdges;
   const std::vector<std::array<double, 2>> &vg = mesh.af.vgrad;
-  const double sc = mesh.quant.scale();
+  const double sc = mesh.quant.scaleX(); // 135: synthetic isotropic scene, scaleX==scaleY (dihedral gradient)
   const auto dih = [&](double ax, double ay, double bx, double by)
   {
     const double dot = ax * bx + ay * by + 1.0;

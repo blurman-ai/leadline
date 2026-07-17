@@ -32,11 +32,6 @@ public:
   [[nodiscard]] double scaleX() const { return scaleX_; }
   [[nodiscard]] double scaleY() const { return scaleY_; }
 
-  // DEPRECATED (135): a single "grid units per metre" is only meaningful on an isotropic grid. Kept ONLY
-  // so the tree builds while the 29 metre<->grid sites are converted one at a time; deleted in 135 step 3,
-  // and the compiler then reports every straggler by name. Do not add callers.
-  [[nodiscard]] double scale() const { return scaleX_; }
-
   [[nodiscard]] double originX() const { return originX_; }
   [[nodiscard]] double originY() const { return originY_; }
 
