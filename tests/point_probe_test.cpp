@@ -272,3 +272,138 @@ LL_TEST(point_probe_case1_regime_routing)
   const Case1Route br2 = case1Route(env, bank.face, bank.q);
   CHECK(br2.z == br.z); // deterministic
 }
+
+namespace
+{
+
+// #125 fixture: the SAME flat sounding grid as point_probe_window_rmse_known_case (naive AND geo
+// are exact there — the flat-face branch mirrors baryDepth), so every source of error is under the
+// test's control: it lives entirely in the truth field the test authors. A 5x5 truth grid over the
+// interior, all nodes at kZ0 except one poked to kZ0+kDelta, gives a KNOWN, single argmax.
+struct FlatFixture
+{
+  Stage4Mesh mesh;
+  WallField wf;
+  LevelLines ll;
+  TruthField truth;
+};
+
+constexpr double kFlatZ0 = 12.0;
+constexpr double kFlatDelta = 7.0;
+constexpr int kPeakI = 2; // (100, 100) in world coords, the grid's center node
+constexpr int kPeakJ = 3; // (100, 140)
+
+FlatFixture makeFlatFixture(bool withPeak)
+{
+  SparseChart chart;
+  chart.scale = 1000.0;
+  for (std::int64_t gx = 0; gx <= 200000; gx += 100000) // 0, 100, 200 m
+  {
+    for (std::int64_t gy = 0; gy <= 200000; gy += 100000)
+    {
+      chart.soundings.push_back(Sounding{Point{gx, gy}, kFlatZ0});
+    }
+  }
+  Stage4Mesh mesh = buildMeshFromChart(chart);
+  WallField wf = buildWallField(mesh.dcel, mesh.tin);
+  LevelLines ll = buildLevelLines(mesh.chart);
+
+  const GridSpec spec{5, 5, 20.0, 20.0, 40.0, 40.0}; // 20..180 m, safely inside the 0..200 hull
+  TruthField truth(spec);
+  for (int j = 0; j < spec.ny; ++j)
+  {
+    for (int i = 0; i < spec.nx; ++i)
+    {
+      truth.set(i, j, kFlatZ0);
+    }
+  }
+  if (withPeak)
+  {
+    truth.set(kPeakI, kPeakJ, kFlatZ0 + kFlatDelta);
+  }
+  return FlatFixture{std::move(mesh), std::move(wf), std::move(ll), std::move(truth)};
+}
+
+} // namespace
+
+// #125 argmax correctness (load-bearing): one truth node poked kDelta above a flat, exact field;
+// with a single cell the finder must return exactly that node's coords/value and absNaiveErr ==
+// kDelta (naive is exact everywhere else, so no other node can beat it). Flat mesh -> geo/hss/case1
+// all read the same exact baryDepth too (window_rmse test's own finding), so those are pinned as well.
+LL_TEST(point_probe_worst_cell_argmax_known_peak)
+{
+  const FlatFixture fx = makeFlatFixture(/*withPeak=*/true);
+  const ProbeEnv env{fx.mesh, fx.wf, fx.ll, fx.truth};
+
+  const std::vector<CellWorst> cells = worstVsNaivePerCell(env, 1, 1);
+  REQUIRE(cells.size() == 1);
+  const CellWorst &c = cells.front();
+  CHECK(c.col == 0);
+  CHECK(c.row == 0);
+  CHECK(c.n == 25);
+  CHECK(std::fabs(c.absNaiveErr - kFlatDelta) < 1e-9);
+  CHECK(std::fabs(c.x - fx.truth.worldX(kPeakI)) < 1e-9);
+  CHECK(std::fabs(c.y - fx.truth.worldY(kPeakJ)) < 1e-9);
+  CHECK(std::fabs(c.truth - (kFlatZ0 + kFlatDelta)) < 1e-9);
+  CHECK(std::fabs(c.naive - kFlatZ0) < 1e-9);
+  CHECK(std::fabs(c.geo - kFlatZ0) < 1e-9);
+  CHECK(std::fabs(c.hss - kFlatZ0) < 1e-9);
+  CHECK(std::fabs(c.case1 - kFlatZ0) < 1e-9);
+}
+
+// #125 partition completeness: cellsX*cellsY cells are ALWAYS returned (empty cells included), and
+// every in-hull truth node is assigned to exactly one cell (sum of n == 25, the full grid, since
+// the whole 20..180 truth extent sits inside the 0..200 flat hull).
+LL_TEST(point_probe_worst_cell_partition_completeness)
+{
+  const FlatFixture fx = makeFlatFixture(/*withPeak=*/true);
+  const ProbeEnv env{fx.mesh, fx.wf, fx.ll, fx.truth};
+
+  const std::vector<CellWorst> cells = worstVsNaivePerCell(env, 3, 3);
+  REQUIRE(cells.size() == 9);
+  int totalN = 0;
+  for (const CellWorst &c : cells)
+  {
+    totalN += c.n;
+  }
+  CHECK(totalN == 25);
+}
+
+// #125 determinism: same scene, same (cellsX,cellsY) -> byte-identical result twice (no wall
+// clock, no hash-order iteration).
+LL_TEST(point_probe_worst_cell_deterministic)
+{
+  const FlatFixture fx = makeFlatFixture(/*withPeak=*/true);
+  const ProbeEnv env{fx.mesh, fx.wf, fx.ll, fx.truth};
+
+  const std::vector<CellWorst> a = worstVsNaivePerCell(env, 3, 3);
+  const std::vector<CellWorst> b = worstVsNaivePerCell(env, 3, 3);
+  REQUIRE(a.size() == b.size());
+  for (std::size_t i = 0; i < a.size(); ++i)
+  {
+    CHECK(a[i].col == b[i].col);
+    CHECK(a[i].row == b[i].row);
+    CHECK(a[i].n == b[i].n);
+    CHECK(a[i].x == b[i].x);
+    CHECK(a[i].y == b[i].y);
+    CHECK(a[i].truth == b[i].truth);
+    CHECK(a[i].naive == b[i].naive);
+    CHECK(a[i].absNaiveErr == b[i].absNaiveErr);
+    CHECK(a[i].geo == b[i].geo);
+    CHECK(a[i].hss == b[i].hss);
+    CHECK(a[i].case1 == b[i].case1);
+  }
+}
+
+// #125 flat cell: no poked node -> naive is exact everywhere (flat mesh, flat truth), so the
+// single cell's max error is exactly 0 — the finder must not manufacture error where none exists.
+LL_TEST(point_probe_worst_cell_flat_is_zero)
+{
+  const FlatFixture fx = makeFlatFixture(/*withPeak=*/false);
+  const ProbeEnv env{fx.mesh, fx.wf, fx.ll, fx.truth};
+
+  const std::vector<CellWorst> cells = worstVsNaivePerCell(env, 1, 1);
+  REQUIRE(cells.size() == 1);
+  CHECK(cells.front().n == 25);
+  CHECK(cells.front().absNaiveErr == 0.0);
+}

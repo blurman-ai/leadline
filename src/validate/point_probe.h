@@ -181,4 +181,27 @@ struct FieldAuditRow
 
 [[nodiscard]] std::array<FieldAuditRow, 4> fieldAudit(const ProbeEnv &env, int stride);
 
+// #125 per-cell worst-vs-naive probe: partition the truth-field extent into cellsX*cellsY
+// rectangles; in each cell find the truth-grid node where naive (P1) is MAXIMALLY wrong, then
+// report every estimator's VALUE at that one node (not pre-differenced errors — canon #100, the
+// caller forms err = value - truth and the verdict). An average over the whole field is dominated
+// by easy terrain where naive cannot lose (memory worst-case-not-average); this answers "where
+// naive is worst in each region, does geomorph recover it" instead.
+struct CellWorst
+{
+  int col = 0, row = 0;    // cell indices (col in x, row in y)
+  int n = 0;               // truth nodes seen in this cell (0 => cell all land/outside hull)
+  double x = 0.0, y = 0.0; // world coords of the worst-naive node
+  double truth = 0.0, naive = 0.0;
+  double absNaiveErr = 0.0;                 // = |naive - truth|, the per-cell maximum
+  double geo = 0.0, hss = 0.0, case1 = 0.0; // estimator VALUES at that node
+};
+
+// Row-major, size cellsX*cellsY (col varies fastest); a cell with n==0 is still emitted
+// (absNaiveErr=0) so the grid is complete. Cell bounds come from the truth field's own extent
+// (worldX(0)..worldX(nx-1), same in y); a node is assigned to its cell by
+// clamp((coord-origin)/cellSize, 0, cells-1). Single index-ordered walk with a warm locateFace
+// hint, the same shape fieldAudit uses.
+[[nodiscard]] std::vector<CellWorst> worstVsNaivePerCell(const ProbeEnv &env, int cellsX, int cellsY);
+
 } // namespace leadline

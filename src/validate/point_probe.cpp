@@ -528,4 +528,142 @@ std::array<FieldAuditRow, 4> fieldAudit(const ProbeEnv &env, int stride)
   return rows;
 }
 
+namespace
+{
+
+// Winning-node bookkeeping the argmax pass needs but CellWorst does not expose to callers: the
+// (face, grid-point) of the current per-cell max, so the second pass (#125 §2 pseudocode) can call
+// zByRule directly instead of re-locating.
+struct CellWinner
+{
+  int face = -1;
+  Point q;
+};
+
+// One truth-grid node's raw readings, bundled so accumulateWorstNode stays under CLAUDE.md's
+// params-<=4 threshold.
+struct NodeSample
+{
+  double wx = 0.0, wy = 0.0, zt = 0.0, naive = 0.0;
+  int face = -1;
+  Point q;
+};
+
+int cellIndex(double coord, double origin, double cellSize, int cells)
+{
+  const int c = cellSize > 0.0 ? static_cast<int>(std::floor((coord - origin) / cellSize)) : 0;
+  return std::clamp(c, 0, cells - 1);
+}
+
+// Cell dimensions bundled with the truth field's own extent (CLAUDE.md params-<=4: walkArgmax
+// would otherwise need cellsX, cellsY, x0, y0, cellW, cellH as six separate arguments).
+struct CellGrid
+{
+  int cellsX = 0, cellsY = 0;
+  double x0 = 0.0, y0 = 0.0, cellW = 0.0, cellH = 0.0;
+};
+
+CellGrid makeCellGrid(const TruthField &truth, int cellsX, int cellsY)
+{
+  CellGrid g;
+  g.cellsX = cellsX;
+  g.cellsY = cellsY;
+  g.x0 = truth.worldX(0);
+  g.y0 = truth.worldY(0);
+  g.cellW = (truth.worldX(truth.nx() - 1) - g.x0) / cellsX;
+  g.cellH = (truth.worldY(truth.ny() - 1) - g.y0) / cellsY;
+  return g;
+}
+
+std::vector<CellWorst> initCellGrid(int cellsX, int cellsY)
+{
+  std::vector<CellWorst> cells(static_cast<std::size_t>(cellsX) * static_cast<std::size_t>(cellsY));
+  for (int row = 0; row < cellsY; ++row)
+  {
+    for (int col = 0; col < cellsX; ++col)
+    {
+      CellWorst &c = cells[static_cast<std::size_t>(row) * cellsX + col];
+      c.col = col;
+      c.row = row;
+    }
+  }
+  return cells;
+}
+
+// Bump the cell's node count; replace the cell's argmax winner if this node's naive error is the
+// new per-cell maximum (the first in-hull node in a cell always seeds it).
+void accumulateWorstNode(std::size_t idx, const NodeSample &s, std::vector<CellWorst> &cells,
+                         std::vector<CellWinner> &winners)
+{
+  CellWorst &c = cells[idx];
+  ++c.n;
+  const double err = std::fabs(s.naive - s.zt);
+  if (c.n == 1 || err > c.absNaiveErr)
+  {
+    c.absNaiveErr = err;
+    c.x = s.wx;
+    c.y = s.wy;
+    c.truth = s.zt;
+    c.naive = s.naive;
+    winners[idx] = CellWinner{s.face, s.q};
+  }
+}
+
+// Second pass (#125 §2 pseudocode): at each cell's winning node, read geo/hss/case1 by calling
+// zByRule directly on the stored (face, q) — cells with no in-hull node (n==0) stay all-zero.
+void fillWinnerEstimators(const ProbeEnv &env, const std::vector<CellWinner> &winners, std::vector<CellWorst> &cells)
+{
+  for (std::size_t idx = 0; idx < cells.size(); ++idx)
+  {
+    if (winners[idx].face < 0)
+    {
+      continue;
+    }
+    CellWorst &c = cells[idx];
+    const CellWinner &w = winners[idx];
+    c.geo = zByRule(env, ZRule::Geo, w.face, w.q);
+    c.hss = zByRule(env, ZRule::Hss, w.face, w.q);
+    c.case1 = zByRule(env, ZRule::Case1, w.face, w.q);
+  }
+}
+
+// First pass (#125 §2 pseudocode): deterministic index-order walk over the truth grid, same shape
+// as fieldAudit's own walk (warm locateFace hint), feeding each in-hull node's naive error into
+// its cell's argmax.
+void walkArgmax(const ProbeEnv &env, const CellGrid &g, std::vector<CellWorst> &cells, std::vector<CellWinner> &winners)
+{
+  int hint = 0;
+  for (int j = 0; j < env.truth.ny(); ++j)
+  {
+    for (int i = 0; i < env.truth.nx(); ++i)
+    {
+      const double wx = env.truth.worldX(i);
+      const double wy = env.truth.worldY(j);
+      const Point q = env.mesh.quant.toGrid(wx, wy);
+      const int f = locateFace(env.mesh.dcel, q, hint);
+      if (f < 0)
+      {
+        continue; // outside the hull
+      }
+      hint = f;
+      const int col = cellIndex(wx, g.x0, g.cellW, g.cellsX);
+      const int row = cellIndex(wy, g.y0, g.cellH, g.cellsY);
+      const std::size_t idx = static_cast<std::size_t>(row) * g.cellsX + col;
+      accumulateWorstNode(idx, NodeSample{wx, wy, env.truth.at(i, j), baryDepth(env.mesh.tin, f, q), f, q}, cells,
+                          winners);
+    }
+  }
+}
+
+} // namespace
+
+std::vector<CellWorst> worstVsNaivePerCell(const ProbeEnv &env, int cellsX, int cellsY)
+{
+  std::vector<CellWorst> cells = initCellGrid(cellsX, cellsY);
+  std::vector<CellWinner> winners(cells.size());
+  walkArgmax(env, makeCellGrid(env.truth, cellsX, cellsY), cells, winners);
+  fillWinnerEstimators(env, winners, cells);
+  return cells;
+}
+
 } // namespace leadline
