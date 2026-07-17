@@ -5,6 +5,48 @@ public source is not accepted (clean-room, CLAUDE.md §1) — a stop is placed i
 
 ---
 
+## 2026-07-17 — 129: real-ENC ingest grid = centimetre (SUPERSEDED same day by 133 — read the amendment)
+
+> **AMENDMENT (2026-07-17, author steer "один в один надо переносить").** This decision is a stopgap, not
+> the answer, and the reasoning below contains the flaw that gives it away: it argues from *margin*
+> ("perturbation ≤0.5 cm") where the invariant needed is *injectivity*. Measured after the fact: the cm
+> grid still welds **31 distinct source vertices** together across 18 of 602 cells (dm welded 472 in
+> US409860 alone). A transfer that merges charted vertices is a simplification of the source, which the
+> project forbids. Superseded by **task 133**: read the S-57's own integer coordinates one-to-one. Keep cm
+> only until 130 lands — it is strictly better than dm and unblocks US409860.
+
+**Decision.** `tools/enc_to_chart.py` projects lon/lat onto a **centimetre** grid (`SCALE = 100`), not
+the decimetre grid used until now. The CDT's crossing-constraints guard and its test stay exactly as
+they are.
+
+**Reason.** The ingest grid is not a display preference — it decides whether the source's topology
+survives. Rounding to decimetres moved chart vertices by up to 5 cm and flipped them across features they
+only *touch* in the ENC, manufacturing crossing constraints the chart does not contain: 5 of 577 cells
+died in `delaunayConstrained` and were silently dropped from every mesh-based промер. Proven against the
+raw S-57 in exact rational arithmetic — e.g. in US409860 the 0 m DEPCNT and the COALNE coastline share
+their terminal vertex *exactly*, and only our `round()` made them cross. Our grid was **coarser than the
+source's own quantum** (S-57 COMF ≈ 1e-7° ≈ 1.1 cm), so we re-quantized on top of an already-quantized
+chart and destroyed a guarantee the source had paid for.
+
+**Why cm and not finer.** Ceiling, not tuning: coordinates must stay within `kGridMax` (`grid.h`) so
+`inCircle` is exact in `__int128`. The widest cell in the corpus (US3HA04M, ~655 km) reaches 6.5e7 at cm
+(margin ×8.2) and would overflow at mm. So cm is the finest *uniform* grid that keeps predicates exact.
+
+**Verification.** `tools/crossing_audit --brief data/enc/*.chart` → **0 crossings / 602 cells** (was 5/577
+at dm). US409860 builds a mesh, `case1_cv` runs on it, `chart_audit` reports `origBad=0`. The guard still
+fires on genuinely crossing synthetic input (`cdt_test.cpp::constrained_rejects_crossing_constraints`).
+
+**Honest limit — and the reason this is superseded.** cm buys margin (perturbation ≤0.5 cm), it does not
+prove safety: a cell with sub-cm clearance could still flip, and 31 source vertices still merge. That
+sentence was written as a caveat and should have been read as a refutation: margin is not an invariant.
+`crossing_audit` stays as the permanent instrument over the corpus, and the guard stays up. Discriminator
+if it ever fires again: *a genuine crossing survives grid refinement, a quantization artifact dies.*
+
+**Not a v2-relax.** No snap-rounding, no epsilon, no moved originals in the pipeline: this changes only
+how the ENC is read into a chart. Downstream, chart vertices remain immutable and predicates exact.
+
+---
+
 ## 2026-06-27 — 086: corner-smooth the SYNTHETIC test chart (pointwise Chaikin), not the pipeline
 
 **Decision.** When synthesizing the synthetic test chart from the analytic DEM, after Douglas-Peucker

@@ -254,6 +254,10 @@ target_link_libraries(case1_field PRIVATE leadline_core)
 add_executable(worst_cell tools/worst_cell.cpp)
 target_link_libraries(worst_cell PRIVATE leadline_core)
 
+# --- probe: crossing_audit (129, who makes crossing constraints on a real ENC: ingest-only, sweepable) ---
+add_executable(crossing_audit tools/crossing_audit.cpp)
+target_link_libraries(crossing_audit PRIVATE leadline_core)
+
 # --- gate: coons_gate (stage4 finale) ---
 add_executable(coons_gate tools/coons_gate.cpp)
 target_link_libraries(coons_gate PRIVATE leadline_core)
@@ -300,6 +304,7 @@ add_executable(leadline_tests
   tests/test_main.cpp
   tests/geometry_test.cpp
   tests/predicates_test.cpp
+  tests/quantizer_test.cpp
   tests/profile_test.cpp
   tests/seabed_test.cpp
   tests/contour_test.cpp

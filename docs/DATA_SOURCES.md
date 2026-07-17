@@ -91,6 +91,11 @@ Public NOAA ENC (S-57) — real isobaths/hydrographer soundings (not DTM-synthes
   `OGR_S57_OPTIONS="SPLIT_MULTIPOINT=ON,ADD_SOUNDG_DEPTH=ON"`. Layers: DEPCNT (isobaths, `VALDCO`),
   SOUNDG (soundings, depth in Z), DEPARE, COALNE.
 - Convert to our `sparse.chart`: `tools/enc_to_chart.py <.000> <out.chart>` (projection lon/lat → local
-  metric integer grid, decimeters). Product run: `tools/chart_audit <out.chart>`.
+  metric integer grid, centimeters). Product run: `tools/chart_audit <out.chart>`.
+- **Grid quantum is load-bearing, not cosmetic (task 129):** rounding to the grid must stay far below the
+  clearances the ENC itself guarantees, or it flips vertices across features they only touch and
+  manufactures crossings the chart does not contain. The decimetre grid did exactly that on 5 of 577
+  cells. Ceiling is `kGridMax` (`src/grid.h`): the widest cell reaches 6.5e7 at cm, so mm would overflow
+  exact `inCircle`. Audit any fresh batch with `tools/crossing_audit --brief data/enc/*.chart` — expect 0.
 - Files `.000`/`.chart` — in gitignored `data/enc/`; commit only tools and manifest.
 - Clean-room: S-57 — public IHO standard; NOAA data public; GDAL parsing public. Tasks 068/070.

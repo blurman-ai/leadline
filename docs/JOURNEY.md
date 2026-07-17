@@ -2399,3 +2399,157 @@ Change: `point_lab`'s default check is now the point error (`z_ins` vs `truth@q`
 affected-area/smoothness question, not the point-correctness decision). `scoreWindow` stays in the
 library (still unit-tested). No optimisation — just stopped doing the slow, wrong thing by default.
 351 tests green.
+
+### The chart never crossed: we rounded it into crossing (2026-07-17, #129)
+
+**Author's steer:** "нечего на s57 пересекаться. поставь задачу поисследовать это." That premise turned
+out to be exactly right, and it was the whole key — the CDT's "crossing constraints unsupported (v1,
+single chart)" had been read for months as a *limitation we live with*, when it was a *bug report we
+filed against ourselves and never opened*.
+
+**The промер, in the order it discriminated.** `tools/crossing_audit` (new, ingest-only, so it sweeps the
+whole corpus in 30 s where the full `chart_audit` needed 2 min/chart): read the `.chart`, test every pair
+of constraint segments the CDT will be fed, report crossings with provenance. Three numbers, each one
+killing a suspect:
+
+1. **US409860: exactly ONE crossing pair**, `DEPCNT@0 × WALL`, with endpoints one grid cell apart. One
+   pair — not a systematic plumbing bug. That alone refuted suspect 1 (DEPARE and DEPCNT both ingested):
+   `cdtInputFromChart` uses DEPARE contours *only* when DEPCNT is absent, and this cell has 9 DEPCNT
+   levels.
+2. **The population: 5 of 577 cells, one pair each.** 4× `DEPCNT@0 × WALL` (= 0 m isobath vs COALNE
+   coastline — two S-57 feature classes tracing the same shoreline, digitized independently), 1×
+   `DEPCNT@91.4` crossing *itself* (a hairpin: segments 1 and 3 of one polyline).
+3. **The raw S-57, in exact rational arithmetic.** Decisive, and *not* what I had guessed. In US409860 the
+   DEPCNT@0 polyline and the COALNE polyline **share their terminal vertex exactly** — identical lon/lat.
+   They touch. They do not cross. What crosses is what we wrote: the DEPCNT vertex sitting 0.26 dm
+   (2.6 cm) *above* the coastline rounds down to the decimetre grid and lands 0.18 dm *below* it. The
+   sign flips; the crossing is born. Same story on the hairpin. **We manufactured every one of them.**
+
+**Cause: `enc_to_chart.py`, `round()` at SCALE=10.** We re-projected lon/lat onto our own decimetre grid —
+*coarser than the source's own quantum* (S-57 COMF ≈ 1e-7° ≈ 1.1 cm). CLAUDE.md §3 says "chart coords live
+on a fixed integer grid (S-57 already quantizes via COMF/SOMF)" — the design intent was to inherit the
+source's grid, and instead we re-rounded on top of it, at 10× its step, destroying the topology guarantee
+the source had paid for.
+
+**Fix: SCALE 10 → 100 (centimetre).** Not a tuned epsilon — a ceiling argument. The grid must be as fine as
+possible so the rounding perturbation stays far under the ENC's real clearances, and the ceiling is
+`kGridMax = 2^29` (grid.h), which keeps `inCircle` exact in `__int128`. The widest cell (US3HA04M, ~655 km)
+reaches 6.5e7 at cm — margin ×8.2 — and would overflow at mm. So cm is *the finest uniform grid that keeps
+predicates exact*. Result: **0 crossings / 602 cells**; US409860 builds a mesh; `case1_cv` runs on it.
+
+**The discriminator worth keeping:** *a genuine crossing survives grid refinement; a quantization artifact
+dies.* All five died. That covers all five without needing to raw-probe each one.
+
+**Corroboration we already had and hadn't connected.** §35 (2026-06-22) found the dm grid inflating the
+fold counter 15× versus the mm grid — "a coarse grid INFLATES the counter", and the lesson written there
+was "fix the ruler first, then the surface." The ruler was flagged as too coarse a month ago, by an
+unrelated промер, and the connection to a *dead chart* was never made. Two independent symptoms, one
+cause.
+
+**What did NOT happen** (the guardrails held): the guard was not relaxed, nothing was epsilon-nudged, no
+constraint was dropped, snap-rounding (v2-relax) was not reached for. The trip-wire still fires on
+genuinely crossing synthetic input (`cdt_test.cpp::constrained_rejects_crossing_constraints`) — it now
+*names* what crossed, with provenance and coords, instead of throwing a bare string.
+
+**Honest residue.** cm does not *prove* safety, it buys margin: perturbation drops from ≤5 cm to ≤0.5 cm.
+A cell with sub-cm clearance could still flip. That is why `crossing_audit` stays as the permanent
+instrument over the corpus, and why the guard stays up.
+
+**Lesson.** The failure was *silent-by-selection*: charts that threw got dropped from batches, so our
+measured population was "charts our ingest doesn't break" — and the sample looked fine. A trip-wire that
+only says "unsupported" invites being read as a property of the world. Make the guard *name what it
+caught*, or it will be mistaken for a limitation and left alone. And when the author says "that can't
+happen in the data" — that is a measurement to run, not an opinion to weigh
+([[suspect-own-implementation-first]]).
+
+### "Один в один надо переносить": the fix was still a simplification (2026-07-17, #129 continued)
+
+**Author's steer, on reading the fix:** *"нельзя ничего упрощать при чтении s57 карт!!! один в один надо
+переносить!!!"* — and it landed on exactly the sentence I had written myself under "honest residue": *"cm
+buys margin, it does not prove safety."* I had diagnosed the disease correctly and then prescribed a
+smaller dose of it. A margin is not an invariant.
+
+**The steer, made measurable.** The right question is not "how big is the rounding error" but "is the
+transfer **injective**". Count distinct source vertices vs distinct grid cells they land on:
+
+| grid | source-distinct vertices merged |
+|---|---|
+| dm (before) | **472** in US409860 alone |
+| cm (my fix) | **31**, across 18 of 602 cells |
+| native S-57 integers | **0 by construction** |
+
+So the cm grid still silently welds distinct charted vertices together. Same disease as the manufactured
+crossings — a non-injective map — just a rarer symptom. The crossing guard caught the loud form; nothing
+at all caught this one, because merging two vertices throws no exception.
+
+**Feasible?** Measured, not assumed: **COMF = 1e7 exactly** on these cells (every lon/lat is an exact
+multiple of 1e-7°, confirmed to double-noise). Native integer spans fit `kGridMax` with margin ×8.5 on the
+widest cell (US3HA04M: 6.28e7 × 3.99e7 vs 5.37e8). CLAUDE.md §3 said this from the start — *"chart coords
+live on a fixed integer grid (S-57 already quantizes via COMF/SOMF)"* — the design intent was always to
+**inherit** the source grid. We invented our own and re-rounded on top of it.
+
+**The tension this exposes, honestly.** The S-57 grid is lon/lat, so it is *anisotropic*: 1e-7° of latitude
+is 1.11 cm everywhere, but 1e-7° of longitude is 1.11·cos(lat) cm — 1.4% squash in Panama, **81% in
+Alaska**. Consequences split cleanly:
+- `orient2d` sign is invariant under positive diagonal scaling ⇒ **all topology, all crossing detection,
+  all constraint insertion are unaffected**. The correctness win is free.
+- `inCircle` is **not** invariant ⇒ Delaunay would be computed in stretched space; triangles elongate E–W
+  at high latitude. A quality cost, not a correctness one.
+- `Quantizer` carries a single `scale` — one number for both axes — wired into **25 files / 184 sites**.
+  One-to-one ingest forces `scaleX`/`scaleY`. That is the real price.
+
+An exact escape exists and is worth trying: multiply the source integers by *integers* a, b with
+a/b ≈ cos(lat0) (continued-fraction rational). Integer multiply is exact, injective and order-preserving —
+still one-to-one — and it makes the grid near-isotropic. Budget permitting: for the Alaska harbour cells
+(small spans, worst anisotropy) 16/29 hits cos(56.5°) to 0.03%; for the huge low-latitude overview cells
+the `kGridMax` headroom (×8) only allows crude ratios. So: exact everywhere, near-isotropic where it
+matters most.
+
+**The wider audit the steer prompted** ("проверь, нет ли ещё упрощений или искажений"). Three more found,
+one of them worse than the rounding:
+
+1. **The projection is not a projection.** `mx = 111320·cos(lat0)`, `my = 111320` — a sphere scaled by a
+   single mean-latitude parallel. Against true WGS84 geodesics on US409860: **+0.65% (362 m over 56 km)
+   N–S, −0.08% E–W**. It is *anisotropically* wrong, so it distorts **shape**, not just scale — every slope
+   and every metre we report inherits it. Topologically harmless (smooth and monotone, so it cannot make
+   crossings), which is exactly why it went unnoticed. This one dwarfs the quantization error we just spent
+   the day on.
+2. **Depth-bearing chart features never read at all:** `UWTROC` (underwater rocks), `OBSTRN`
+   (obstructions), `WRECKS` — all carry `VALSOU`, all are charted depth, all ignored; present in most of
+   the corpus (`UWTROC`/`OBSTRN` in ~380 cells). And `SLCONS` (shoreline construction — quays, piers): we
+   read `COALNE` as our "wall" while the actual vertical man-made structure is in `SLCONS`, unread — in
+   ~250 cells. BRIEF's quay wall is *literally this layer*.
+3. **Checked and clean:** `VALDCO` NaN drops = 0 across the corpus; `round(level, 2)` never alters a level.
+
+**A correction I had to make to my own write-up, and the reason it matters.** Both the #129 task and this
+journal first said the re-ingest meant "every real-chart number shifts". Asked to check rather than assert,
+I measured: the same cell at dm and at cm produces an **identical** `chart_audit` line-for-line except
+`dihWorst` (0.1°). The pipeline is scale-invariant by construction — integer coords + exact predicates for
+the TIN, dimensionless geomorph thresholds, depth already in metres. I had written a plausible consequence
+instead of a measured one, in the very write-up whose lesson was "measure, don't assert". The same fact
+then demolished a *second* claim of mine: I had specified #135's gate as "every output byte-identical, an
+exact mechanical oracle" — but if almost nothing depends on scale, that oracle is nearly blind. Doubling
+`META scale` on a real chart moves **two numbers** in the whole of `chart_audit`, and leaves `case1_cv`
+untouched. Scale-invariance is excellent engineering and a terrible test surface, and I had managed to call
+the same fact a risk in one document and an exact oracle in another.
+
+**Lesson.** "Reduce the error" and "preserve the invariant" are different engineering acts, and the first
+one impersonates the second convincingly — it makes the symptom rare enough to look fixed. The test that
+separates them is not a magnitude, it is a property: *is the map injective?* Ask that and the answer is a
+count, not a tolerance. Also: the loud defect (crossings) had a guard and got found; the quiet one (welded
+vertices) had none and sat next to it for months. **The distortions that throw no exception are the ones
+worth hunting deliberately** — hence this audit, and hence the projection error, which is the biggest of
+them all and had never been looked at.
+
+**The author's own answer, and the measurement that backed it.** *"Почему бы нам не читать в единицах
+s57, только сдвинув их к нулю? Там же уже целые есть."* — which is the whole fix in one sentence, and the
+measurements say yes: COMF = 1e7 exactly, native spans fit `kGridMax` with margin ×8.5, collapse 0 by
+construction. The only wrinkle is that lon/lat is anisotropic, and it dissolves too: scale the source
+integers by *integers* a/b ≈ cos(lat0) — exact, injective, order-preserving, still one-to-one — and the
+worst anisotropy in the corpus falls from **377% to 5.1%**, with **0 of 602 cells** short of `kGridMax`
+budget. It works because the two constraints anti-correlate: the badly-anisotropic cells are high-latitude
+and *small*, so the multiplier budget is ample (Alaska US4AK3QY: 81% → `70/127` → 0.005%), while the cells
+with no budget are the huge overview sheets — low-latitude, barely anisotropic to begin with. Filed as
+**#133** (one-to-one ingest) and **#134** (the projection). DECISIONS' cm entry amended in place to say
+outright that it is a stopgap and *why* its reasoning was wrong, rather than leaving a decision record that
+argues from margin.

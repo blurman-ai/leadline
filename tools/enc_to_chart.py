@@ -1,7 +1,7 @@
 #!/ usr / bin / env python3
 """Real NOAA ENC (S-57 .000) → leadline sparse.chart. Read DEPCNT (isobaths, VALDCO) and SOUNDG
 (soundings, depth in Z) via GDAL/pyogrio, project lon/lat to local metric integer grid
-(decimeters), write our format. READ/project only — no densify geometry.
+(centimeters), write our format. READ/project only — no densify geometry.
 
 Usage: OGR_S57_OPTIONS="SPLIT_MULTIPOINT=ON,ADD_SOUNDG_DEPTH=ON" python3 tools/enc_to_chart.py <.000> <out.chart>
 """
@@ -11,7 +11,13 @@ import sys
 import numpy as np
 import pyogrio
 
-SCALE = 10.0  # grid units per meter (decimeter) — 0.1 m precision, coords integer
+# Centimetre grid. NOT a free parameter (task 129): at the old decimetre grid, round() moved chart
+# vertices up to 5 cm and flipped them across features they legitimately only TOUCH in the ENC —
+# manufacturing crossing constraints that the source does not contain (5 of 577 cells died in the CDT;
+# proven against raw S-57 with exact rational arithmetic). Ceiling: coords must stay within kGridMax
+# (2^29, grid.h) so inCircle is exact in __int128 — the widest cell (US3HA04M, ~655 km) reaches 6.5e7
+# at cm and would overflow at mm. So cm is the finest uniform grid that keeps predicates exact.
+SCALE = 100.0  # grid units per meter (centimeter) — 0.01 m precision, coords integer
 
 
 class _Empty:
@@ -165,7 +171,7 @@ def main():
 
     print(f"wrote {out}: levels={len(by_level)} ({sorted(by_level)}) segments={ncs} soundings={len(snds)} "
           f"depare={len(depares)} (drgare={len(drgares)}) land={len(lands)} coalne={len(coastlines)}")
-    print(f"grid extent: {round((maxx-minx)*mx*SCALE)} x {round((maxy-miny)*my*SCALE)} (dm)")
+    print(f"grid extent: {round((maxx-minx)*mx*SCALE)} x {round((maxy-miny)*my*SCALE)} (cm)")
 
 
 if __name__ == "__main__":

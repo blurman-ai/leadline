@@ -4,8 +4,9 @@
 #include <array>
 #include <cstdint>
 #include <map>
-#include <set>
+#include <sstream>
 #include <stdexcept>
+#include <string>
 #include <unordered_map>
 #include <utility>
 
@@ -364,12 +365,6 @@ std::array<int, 2> otherTwo(const Triangle &t, int u)
   return (t.b == u) ? std::array<int, 2>{t.a, t.c} : std::array<int, 2>{t.a, t.b};
 }
 
-// Open segments (a,b) and (c,d) cross strictly inside (no endpoint touching).
-bool segProperlyCross(const Point &a, const Point &b, const Point &c, const Point &d)
-{
-  return orient2d(a, b, c) * orient2d(a, b, d) < 0 && orient2d(c, d, a) * orient2d(c, d, b) < 0;
-}
-
 // d strictly inside circle through (a,b,c), normalized by orientation of the triple.
 bool strictlyInCircle(const Point &a, const Point &b, const Point &c, const Point &d)
 {
@@ -396,17 +391,55 @@ bool strictlyBetween(const Point &a, const Point &b, const Point &p)
   return std::min(a.y, b.y) < p.y && p.y < std::max(a.y, b.y);
 }
 
-// Does segment (vi,vj) properly cross any already-locked (constrained) edge?
-bool crossesLocked(const std::vector<Point> &P, int vi, int vj, const std::set<std::pair<int, int>> &locked)
+// First already-locked (constrained) edge that segment (vi,vj) properly crosses; {-1,-1} if none.
+// Returns WHICH edge (not just whether) so the rejection can name it — a crossing here always means
+// some upstream stage fed us geometry the chart does not contain (task 129), and the caller cannot
+// diagnose that from a bare bool.
+std::pair<int, int> firstLockedCrossing(const std::vector<Point> &P, int vi, int vj,
+                                        const std::map<std::pair<int, int>, bool> &locked)
 {
   for (const auto &e : locked)
   {
-    if (segProperlyCross(P[vi], P[vj], P[e.first], P[e.second]))
+    if (segProperlyCross(P[vi], P[vj], P[e.first.first], P[e.first.second]))
     {
-      return true;
+      return e.first;
     }
   }
-  return false;
+  return {-1, -1};
+}
+
+std::string describeSeg(const std::vector<Point> &P, int u, int v, bool wall)
+{
+  std::ostringstream os;
+  os << (wall ? "wall" : "contour") << " v" << u << "(" << P[static_cast<std::size_t>(u)].x << ","
+     << P[static_cast<std::size_t>(u)].y << ")-v" << v << "(" << P[static_cast<std::size_t>(v)].x << ","
+     << P[static_cast<std::size_t>(v)].y << ")";
+  return os.str();
+}
+
+// Chart features do not cross on a published chart, so this is a bug report about our own input, not a
+// property of the data: say exactly what crossed (grid coords; world coords via tools/crossing_audit).
+std::string crossingMessage(const std::vector<Point> &P, const ConstraintSegment &c, std::pair<int, int> e, bool eWall)
+{
+  std::ostringstream os;
+  os << "delaunayConstrained: crossing constraints unsupported (v1, single chart)\n"
+     << "  inserting: " << describeSeg(P, c.u, c.v, c.wall) << "\n"
+     << "  crosses:   " << describeSeg(P, e.first, e.second, eWall) << "\n"
+     << "  chart features do not cross on a published chart -- this geometry was manufactured upstream\n"
+     << "  (quantization / generalize / stitching). Diagnose with: tools/crossing_audit <chart>  [task 129]";
+  return os.str();
+}
+
+// Reject a constraint that properly crosses one already locked in. v1 constructs no intersection
+// points, so this cannot be honoured -- and on chart data it never legitimately arises (task 129).
+void rejectIfCrossesLocked(const std::vector<Point> &P, const ConstraintSegment &c,
+                           const std::map<std::pair<int, int>, bool> &locked)
+{
+  const std::pair<int, int> hit = firstLockedCrossing(P, c.u, c.v, locked);
+  if (hit.first >= 0)
+  {
+    throw std::runtime_error(crossingMessage(P, c, hit, locked.at(hit)));
+  }
 }
 
 struct Entry
@@ -665,22 +698,22 @@ ConstrainedTriangulation delaunayConstrained(const std::vector<Point> &points,
   {
     return out;
   }
-  std::set<std::pair<int, int>> locked;
+  std::map<std::pair<int, int>, bool> locked; // constrained edge -> wall flag (provenance for diagnostics)
   LiveEdges le{buildEdgeMap(out.mesh.triangles), false};
   for (const ConstraintSegment &c : constraints)
   {
     freshen(le, out.mesh.triangles);
     // Constraint already an edge cannot properly cross another mesh edge → locked scan not needed
     // (it was O(constraints^2)). Check crossing only for actually being inserted.
-    if (!isMeshEdge(le.map, c.u, c.v) && crossesLocked(out.mesh.vertices, c.u, c.v, locked))
+    if (!isMeshEdge(le.map, c.u, c.v))
     {
-      throw std::runtime_error("delaunayConstrained: crossing constraints unsupported (v1, single chart)");
+      rejectIfCrossesLocked(out.mesh.vertices, c, locked);
     }
     std::vector<ConstraintSegment> pieces;
     insertConstraintEdge(out.mesh.triangles, out.mesh.vertices, c, le, pieces);
     for (const ConstraintSegment &p : pieces)
     {
-      locked.insert(edgeKey(p.u, p.v));
+      locked.emplace(edgeKey(p.u, p.v), p.wall);
       out.constrained.push_back(p);
     }
   }

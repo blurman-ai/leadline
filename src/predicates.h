@@ -19,4 +19,8 @@ namespace leadline
 // Exact when |coords| <= kGridMax (see grid.h, DECISIONS.md).
 [[nodiscard]] int inCircle(const Point &a, const Point &b, const Point &c, const Point &d);
 
+// Open segments (a,b) and (c,d) cross strictly inside (no endpoint touching, no collinear overlap).
+// Exact: sign products of orient2d only.
+[[nodiscard]] bool segProperlyCross(const Point &a, const Point &b, const Point &c, const Point &d);
+
 } // namespace leadline
