@@ -391,8 +391,11 @@ std::optional<TruthField> sampleGeoField(const Stage4Mesh &mesh, const WallField
   const Quantizer &q = mesh.quant;
   constexpr int kFine = 41;
   const double x0 = gridToWorldX(q, p.center.x - 0.5 * p.side), y0 = gridToWorldY(q, p.center.y - 0.5 * p.side);
-  const double step = (p.side / q.scale()) / (kFine - 1);
-  TruthField field(GridSpec{kFine, kFine, x0, y0, step, step});
+  // 135: a square patch in grid units is a rectangle in world when the grid is anisotropic, so the
+  // sample step is per-axis (p.side/scaleX in x, p.side/scaleY in y).
+  const double stepX = (p.side / q.scaleX()) / (kFine - 1);
+  const double stepY = (p.side / q.scaleY()) / (kFine - 1);
+  TruthField field(GridSpec{kFine, kFine, x0, y0, stepX, stepY});
   int prev = 0;
   for (int jj = 0; jj < kFine; ++jj)
   {
@@ -842,7 +845,7 @@ ProbeResult buildProbe(const Stage4Mesh &mesh, const WallField &wf, const Args &
   const std::vector<BathyFeature> labels = classifyAll(mesh);
   pr.r = Report{args.wx,
                 args.wy,
-                mesh.quant.scale(),
+                mesh.quant.scaleX(),
                 reg,
                 featureName(labels[static_cast<std::size_t>(face)]),
                 componentAt(mesh.tin, mesh.dcel, labels, face),
@@ -1247,7 +1250,10 @@ void printBracketSupport(const Stage4Mesh &mesh, const std::vector<BathyFeature>
 
 void runDensity(const Stage4Mesh &mesh)
 {
-  const double sc = mesh.quant.scale();
+  // 135: segment length / label size / density diagnostics reported in metres. Uses scaleX as a single
+  // representative scale — exact on synthetic charts; on a real anisotropic chart these are approximate
+  // (a segment length is direction-dependent, an area divides by both axes). Rigorous per-axis: #137.
+  const double sc = mesh.quant.scaleX();
   printSegLenByLevel(contourDensity(mesh.chart, sc));
   const std::vector<BathyFeature> labels = classifyAll(mesh);
   printLabelSizeDepth(mesh, labels, sc);
@@ -1440,7 +1446,7 @@ std::optional<double> sideDepth(const Stage4Mesh &mesh, Point v, double nx, doub
 std::vector<Crenulation> detectCrenulations(const Stage4Mesh &mesh)
 {
   std::vector<Crenulation> out;
-  const double sc = mesh.quant.scale();
+  const double sc = mesh.quant.scaleX();
   for (const Contour &c : mesh.chart.contours)
   {
     std::map<std::pair<std::int64_t, std::int64_t>, std::vector<Point>> adj;

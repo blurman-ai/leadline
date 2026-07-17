@@ -136,7 +136,7 @@ std::vector<SoundingCandidate> collectCandidates(const TruthField &field, const 
     {
       const Point p = quant.toGrid(field.worldX(i), field.worldY(j));
       const auto protect =
-          static_cast<std::int64_t>(std::llround(step * std::max(field.dx(), field.dy()) * quant.scale()));
+          static_cast<std::int64_t>(std::llround(step * std::max(field.dx(), field.dy()) * quant.scaleX()));
       if (!nearBreakLine(p, opts.breakLines, protect))
       {
         addIfProminent(i, j, candidateShape(field, i, j, step), minProminence, candidates);
@@ -280,7 +280,10 @@ std::vector<double> ladderLevels(double step, double maxLevel)
 SparseChart buildSparseChart(const TruthField &field, const Quantizer &quant, const ChartBuildOptions &opts)
 {
   SparseChart chart;
-  chart.scale = quant.scale();
+  // 135/133: buildSparseChart is the FABRICATION side — quant is always isotropic here (synthetic
+  // chart), so scaleX == scaleY and every quant.scaleX() below is exact. SparseChart.scale is one
+  // field; #133 (one-to-one real-ENC ingest, where the grid IS anisotropic) is what splits it in two.
+  chart.scale = quant.scaleX();
   chart.originX = quant.originX();
   chart.originY = quant.originY();
   chart.contours.reserve(opts.levels.size());
@@ -297,8 +300,8 @@ SparseChart buildSparseChart(const TruthField &field, const Quantizer &quant, co
     // long edge along constraint spawns sliver (JOURNEY §59).
     constexpr double kBreakLineProtectMeters = 25.0;
     const double epsMeters = kGeneralizeMm * 1e-3 * opts.targetScaleDenom;
-    const auto epsGrid = static_cast<std::int64_t>(std::llround(epsMeters * quant.scale()));
-    const auto protectGrid = static_cast<std::int64_t>(std::llround(kBreakLineProtectMeters * quant.scale()));
+    const auto epsGrid = static_cast<std::int64_t>(std::llround(epsMeters * quant.scaleX()));
+    const auto protectGrid = static_cast<std::int64_t>(std::llround(kBreakLineProtectMeters * quant.scaleX()));
     for (Contour &c : chart.contours)
     {
       c = generalizeContour(c, epsGrid, opts.protectLines, protectGrid, opts.smoothContourCorners);

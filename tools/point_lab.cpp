@@ -234,7 +234,7 @@ void emitPlot(const Stage4Mesh &before, const InsertOutcome &out, const WallFiel
 {
   const Quantizer &q = before.quant;
   constexpr int kN = 60;
-  const double half = sideGrid / q.scale();
+  const double half = sideGrid / q.scaleX();
   const double cx = q.toWorldX(centerQ.x);
   const double cy = q.toWorldY(centerQ.y);
   const double step = 2.0 * half / (kN - 1);
@@ -370,8 +370,12 @@ int main(int argc, char **argv)
     return 1;
   }
 
-  const double windowM = a.windowM > 0.0 ? a.windowM : 4.0 * faceMeanEdge(mesh.tin, pick.face) / mesh.quant.scale();
-  const double sideGrid = 0.5 * windowM * mesh.quant.scale();
+  // 135: point_lab's probe window is a square in grid units and its metre readouts (window size,
+  // hLocal, strip distances) are human-facing diagnostics at %.0f/%.1f precision. It treats the local
+  // window as isotropic (scaleX) — exact on synthetic charts, and below display precision on a real one
+  // within one harbour-scale window. Rigorous per-axis density/area on real charts is deferred (#137).
+  const double windowM = a.windowM > 0.0 ? a.windowM : 4.0 * faceMeanEdge(mesh.tin, pick.face) / mesh.quant.scaleX();
+  const double sideGrid = 0.5 * windowM * mesh.quant.scaleX();
 
   const ProbeEnv env{mesh, wf, ll, sc.truth};
   const ProbeContext ctx = probeContext(env, pick.face, pick.q);
@@ -383,10 +387,10 @@ int main(int argc, char **argv)
                "ctx: flat=%s wall=%s | naive=%.2f geo=%.2f hss=%.2f(%s) TRUTH=%.2f | grad=(%.3f,%.3f) hLocal=%.0fm\n",
                ctx.flat ? "yes" : "no", ctx.wallPath ? "yes" : "no", ctx.trace.naive,
                geomorphDepthAt(mesh, wf, pick.face, pick.q), ctx.hss.c1, ctx.hss.ok ? "ok" : "n/a", ctx.zTruth,
-               ctx.grad[0], ctx.grad[1], ctx.hLocalMean / mesh.quant.scale());
+               ctx.grad[0], ctx.grad[1], ctx.hLocalMean / mesh.quant.scaleX());
   if (ctx.hss.ok)
   {
-    const double sc = mesh.quant.scale();
+    const double sc = mesh.quant.scaleX();
     std::fprintf(stderr,
                  "hss inputs: strip[%.1f,%.1f] d1=%.0fm(->l1 shallow) d2=%.0fm(->l2 deep) frac=%.2f | lin=%.2f c1=%.2f\n",
                  ctx.hss.l1, ctx.hss.l2, ctx.hss.d1 / sc, ctx.hss.d2 / sc,
@@ -410,7 +414,7 @@ int main(int argc, char **argv)
   }
   for (const CornerTrace &c : ctx.trace.corner)
   {
-    printCornerTrace(c, ctx.trace.naive, mesh.quant.scale());
+    printCornerTrace(c, ctx.trace.naive, mesh.quant.scaleX());
   }
 
   const InsertOutcome out = insertProbe(env, pick, rule, explicitZ, sideGrid);
