@@ -315,6 +315,7 @@ add_executable(leadline_tests
   tests/predicates_test.cpp
   tests/quantizer_test.cpp
   tests/surface_diag_aniso_test.cpp
+  tests/surface_diag_aniso_test.cpp
   tests/profile_test.cpp
   tests/seabed_test.cpp
   tests/contour_test.cpp

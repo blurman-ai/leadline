@@ -99,16 +99,22 @@ double dihedralDeg(const Grad &a, const Grad &b)
   return std::acos(std::max(-1.0, std::min(1.0, dot / (na * nb)))) * kDeg;
 }
 
-// Naive P1: constant face gradient (world = grid×scale, as in emitFaceSlope).
+// grad z is dz per GRID unit; dz per world metre is per-axis (135): x-slope scales by scaleX,
+// y-slope by scaleY. On the isotropic grids that exist before 133 this equals the old *scale().
+Grad gridGradToWorld(double dzdx, double dzdy, const Quantizer &quant)
+{
+  return Grad{dzdx * quant.scaleX(), dzdy * quant.scaleY()};
+}
+
+// Naive P1: constant face gradient in world units.
 Grad faceGradWorld(const Stage4Mesh &mesh, int face)
 {
   const FaceSlope fs = faceSlope(mesh.tin, face);
-  const double s = mesh.quant.scale();
-  return Grad{fs.dzdx * s, fs.dzdy * s};
+  return gridGradToWorld(fs.dzdx, fs.dzdy, mesh.quant);
 }
 
 // World plane gradient through 3 (position, z); nullopt if probe collinear (sliver).
-std::optional<Grad> planeGrad(const std::array<Point, 3> &p, const std::array<double, 3> &z, double scale)
+std::optional<Grad> planeGrad(const std::array<Point, 3> &p, const std::array<double, 3> &z, const Quantizer &quant)
 {
   const double x1 = static_cast<double>(p[1].x - p[0].x);
   const double y1 = static_cast<double>(p[1].y - p[0].y);
@@ -121,15 +127,15 @@ std::optional<Grad> planeGrad(const std::array<Point, 3> &p, const std::array<do
   }
   const double d1 = z[1] - z[0];
   const double d2 = z[2] - z[0];
-  return Grad{((d1 * y2 - d2 * y1) / det) * scale, ((x1 * d2 - x2 * d1) / det) * scale};
+  return gridGradToWorld((d1 * y2 - d2 * y1) / det, (x1 * d2 - x2 * d1) / det, quant);
 }
 
 std::optional<Grad> geomorphSideGrad(const Stage4Mesh &mesh, const WallField &wf, int face,
-                                     const std::array<Point, 3> &p, double scale)
+                                     const std::array<Point, 3> &p)
 {
   const std::array<double, 3> z = {geomorphDepthAt(mesh, wf, face, p[0]), geomorphDepthAt(mesh, wf, face, p[1]),
                                    geomorphDepthAt(mesh, wf, face, p[2])};
-  return planeGrad(p, z, scale);
+  return planeGrad(p, z, mesh.quant);
 }
 
 double faceMinAngleDeg(const Stage4Mesh &mesh, int face)
@@ -146,40 +152,10 @@ std::array<Point, 3> probePoints(const Point &a, const Point &b, const Point &m,
   return {lerpI(a, c, 0.25), lerpI(b, c, 0.25), lerpI(m, c, 0.5)};
 }
 
-// Dihedral angle {geomorph, naive} on edge h: one-sided gradients at midpoint (probe triangle
-// pushed into face toward third vertex). nullopt on needle/degeneracy.
-std::optional<std::pair<double, double>> edgeDihedral(const Stage4Mesh &mesh, const WallField &wf, int h, double scale,
-                                                      double minAngle)
-{
-  const Dcel &dc = mesh.dcel;
-  const std::vector<Point> &v = mesh.tin.ct.mesh.vertices;
-  const std::vector<Triangle> &tris = mesh.tin.ct.mesh.triangles;
-  const HalfEdge &e = dc.halfEdges[static_cast<std::size_t>(h)];
-  const int f2 = dc.halfEdges[static_cast<std::size_t>(e.twin)].face;
-  if (faceMinAngleDeg(mesh, e.face) < minAngle || faceMinAngleDeg(mesh, f2) < minAngle)
-  {
-    return std::nullopt; // finite difference on needle unreliable — don't measure
-  }
-  const int dst = halfEdgeDest(dc, h);
-  const Point a = v[static_cast<std::size_t>(e.origin)];
-  const Point b = v[static_cast<std::size_t>(dst)];
-  const Point m = edgeMid(a, b);
-  const Point c1 = v[static_cast<std::size_t>(thirdVertex(tris[static_cast<std::size_t>(e.face)], e.origin, dst))];
-  const Point c2 = v[static_cast<std::size_t>(thirdVertex(tris[static_cast<std::size_t>(f2)], e.origin, dst))];
-  const std::optional<Grad> g1 = geomorphSideGrad(mesh, wf, e.face, probePoints(a, b, m, c1), scale);
-  const std::optional<Grad> g2 = geomorphSideGrad(mesh, wf, f2, probePoints(a, b, m, c2), scale);
-  if (!g1 || !g2)
-  {
-    return std::nullopt;
-  }
-  return std::make_pair(dihedralDeg(*g1, *g2), dihedralDeg(faceGradWorld(mesh, e.face), faceGradWorld(mesh, f2)));
-}
-
 // Mean/worst dihedral angle geomorph and mean naive-baseline over FREE interior edges.
 void accumulateFreeDihedrals(const Stage4Mesh &mesh, const WallField &wf, double minAngle, SurfaceDiag &d)
 {
   const std::vector<HalfEdge> &he = mesh.dcel.halfEdges;
-  const double scale = mesh.quant.scale();
   double freeSum = 0.0;
   double naiveSum = 0.0;
   int freeN = 0;
@@ -190,7 +166,7 @@ void accumulateFreeDihedrals(const Stage4Mesh &mesh, const WallField &wf, double
     {
       continue; // free interior edge, count once
     }
-    const std::optional<std::pair<double, double>> dih = edgeDihedral(mesh, wf, h, scale, minAngle);
+    const std::optional<std::pair<double, double>> dih = edgeDihedral(mesh, wf, h, minAngle);
     if (dih)
     {
       freeSum += dih->first;
@@ -208,10 +184,33 @@ void accumulateFreeDihedrals(const Stage4Mesh &mesh, const WallField &wf, double
 
 } // namespace
 
+// Dihedral angle {geomorph, naive} on edge h: one-sided gradients at midpoint (probe triangle
+// pushed into face toward third vertex). nullopt on needle/degeneracy.
 std::optional<std::pair<double, double>> edgeDihedral(const Stage4Mesh &mesh, const WallField &wf, int h,
                                                       double minAngle)
 {
-  return edgeDihedral(mesh, wf, h, mesh.quant.scale(), minAngle);
+  const Dcel &dc = mesh.dcel;
+  const std::vector<Point> &v = mesh.tin.ct.mesh.vertices;
+  const std::vector<Triangle> &tris = mesh.tin.ct.mesh.triangles;
+  const HalfEdge &e = dc.halfEdges[static_cast<std::size_t>(h)];
+  const int f2 = dc.halfEdges[static_cast<std::size_t>(e.twin)].face;
+  if (faceMinAngleDeg(mesh, e.face) < minAngle || faceMinAngleDeg(mesh, f2) < minAngle)
+  {
+    return std::nullopt; // finite difference on needle unreliable — don't measure
+  }
+  const int dst = halfEdgeDest(dc, h);
+  const Point a = v[static_cast<std::size_t>(e.origin)];
+  const Point b = v[static_cast<std::size_t>(dst)];
+  const Point m = edgeMid(a, b);
+  const Point c1 = v[static_cast<std::size_t>(thirdVertex(tris[static_cast<std::size_t>(e.face)], e.origin, dst))];
+  const Point c2 = v[static_cast<std::size_t>(thirdVertex(tris[static_cast<std::size_t>(f2)], e.origin, dst))];
+  const std::optional<Grad> g1 = geomorphSideGrad(mesh, wf, e.face, probePoints(a, b, m, c1));
+  const std::optional<Grad> g2 = geomorphSideGrad(mesh, wf, f2, probePoints(a, b, m, c2));
+  if (!g1 || !g2)
+  {
+    return std::nullopt;
+  }
+  return std::make_pair(dihedralDeg(*g1, *g2), dihedralDeg(faceGradWorld(mesh, e.face), faceGradWorld(mesh, f2)));
 }
 
 int countSlivers(const Stage4Mesh &mesh, double minAngle)
