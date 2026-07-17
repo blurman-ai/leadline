@@ -18,9 +18,6 @@ namespace leadline
 namespace
 {
 
-double worldX(const Quantizer &q, double gx) { return q.originX() + gx / q.scale(); }
-double worldY(const Quantizer &q, double gy) { return q.originY() + gy / q.scale(); }
-
 LocalityBox boundingBox(const std::vector<Point> &pts)
 {
   LocalityBox box;
@@ -90,8 +87,8 @@ void writeAuditSections(const std::string &path, const TinField &tin, const Quan
       {
         continue;
       }
-      std::fprintf(f, "%.3f,%.2f,%.2f,%.2f,%.2f\n", lv, worldX(quant, s.ax), worldY(quant, s.ay), worldX(quant, s.bx),
-                   worldY(quant, s.by));
+      std::fprintf(f, "%.3f,%.2f,%.2f,%.2f,%.2f\n", lv, quant.toWorldX(s.ax), quant.toWorldY(s.ay),
+                   quant.toWorldX(s.bx), quant.toWorldY(s.by));
     }
   }
   std::fclose(f);

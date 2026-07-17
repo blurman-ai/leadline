@@ -323,8 +323,10 @@ void writeEdgesCsv(const std::string &dir, const std::vector<EdgeRow> &edges, do
 
 // --- horizontal sections (isobaths) over the patch ---
 
-double gridToWorldX(const Quantizer &q, double gx) { return q.originX() + gx / q.scale(); }
-double gridToWorldY(const Quantizer &q, double gy) { return q.originY() + gy / q.scale(); }
+// 135: per-axis — grid x uses scaleX, grid y scaleY (double gx here is a sub-grid section coord,
+// so toWorldX/Y's integer overload does not fit).
+double gridToWorldX(const Quantizer &q, double gx) { return q.originX() + gx / q.scaleX(); }
+double gridToWorldY(const Quantizer &q, double gy) { return q.originY() + gy / q.scaleY(); }
 
 bool nearSourceLevel(double level, const std::vector<double> &chartLevels)
 {
