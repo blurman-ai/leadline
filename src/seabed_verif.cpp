@@ -18,6 +18,12 @@ double verifChannelAxisX(const VerifSeabedParams &p, double y)
   return p.channelX0 + p.channelAmp * std::sin(p.channelWave * y);
 }
 
+double verifChannelCutDepth(const VerifSeabedParams &p, double x, double y)
+{
+  const double off = std::fabs(x - verifChannelAxisX(p, y));
+  return p.projectDepth - std::max(0.0, off - p.bedHalfWidth) * p.sideSlope;
+}
+
 double verifSeabedDepth(const VerifSeabedParams &p, double x, double y)
 {
   // Coast: shoreward of the shoreline (y < coastY) the terrain rises above datum — land, negative
@@ -45,9 +51,7 @@ double verifSeabedDepth(const VerifSeabedParams &p, double x, double y)
   depth += p.pitDepth * gaussian(pitDist2, p.pitSigma);
 
   // Dredged cut: horizontal bed at projectDepth, 1V:3H sides; dredging only ever DEEPENS.
-  const double off = std::fabs(x - verifChannelAxisX(p, y));
-  const double cut = p.projectDepth - std::max(0.0, off - p.bedHalfWidth) * p.sideSlope;
-  return std::max(depth, cut);
+  return std::max(depth, verifChannelCutDepth(p, x, y));
 }
 
 TruthField sampleVerifSeabed(const VerifSeabedParams &p, const GridSpec &spec)

@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <utility>
 #include <vector>
 
@@ -79,6 +80,18 @@ struct Case1Route
 // Chart-interval depth envelope for a face (HANDOFF §2 binding contract): the ladder rungs
 // enclosing [faceLo, faceHi]; falls back to the face span where the ladder does not reach.
 [[nodiscard]] std::pair<double, double> chartIntervalBracket(const LevelLines &ll, double faceLo, double faceHi);
+
+// Is z inside the chart-interval bracket of face (the ladder rungs enclosing its corner-depth span,
+// HANDOFF §2)? The BRIEF §7 bracket invariant, tested per estimate. Exported from the file-local
+// predicate insertProbe already used (#131) so the scoreboard counts bracket violations per estimator.
+[[nodiscard]] bool zInChartBracket(const ProbeEnv &env, int face, double z);
+
+// Shared deterministic truth-node walk (#131, extracted from fieldAudit's own loop): visit every
+// in-hull truth node in index order with a warm locateFace hint, calling fn(face, gridPoint, i, j);
+// stride skips nodes (clamped to >=1). The one primitive behind fieldAudit and geo_scoreboard — a
+// third hand-rolled copy of this loop is exactly the archcheck --duplication defect (#110).
+void forEachInHullTruthNode(const Stage4Mesh &mesh, const TruthField &truth, int stride,
+                            const std::function<void(int face, Point q, int i, int j)> &fn);
 
 // Locate the face containing world point (wx, wy). face<0 if outside the hull, not strictly
 // inside its face (interpolate/refine.h's strictlyInsideFace), or the grid point duplicates an

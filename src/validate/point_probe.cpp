@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <set>
 #include <utility>
@@ -23,19 +24,6 @@ namespace leadline
 
 namespace
 {
-
-// Same predicate as interpolate/refine.cpp's file-local inBracket (z within the containing
-// face's corner-depth span) — refine.cpp does not export it, so this is a small mirror, not a
-// call into a shared copy. #123 widened the breach envelope to the CHART-INTERVAL bracket
-// (HANDOFF §2 binding contract: "between bracketing isobath levels, never the face-corner span")
-// — an HSS value may legally sit shallower than a sounding corner while staying in its strip.
-bool inBracketPredicate(const ProbeEnv &env, int face, double z)
-{
-  const std::array<double, 3> d = faceDepths(env.mesh.tin, face);
-  const std::pair<double, double> b =
-      chartIntervalBracket(env.ll, std::min({d[0], d[1], d[2]}), std::max({d[0], d[1], d[2]}));
-  return z >= b.first && z <= b.second;
-}
 
 // Mirrors tools/upscale_lab.cpp's private faceOnWallPath (and the inline wall check inside
 // stage4.cpp's geomorphDepthAt). Neither is exported, and upscale_lab.cpp/stage4.cpp are both
@@ -339,6 +327,17 @@ std::pair<double, double> chartIntervalBracket(const LevelLines &ll, double face
   return {lo, hi};
 }
 
+// #123 widened the breach envelope from refine.cpp's face-corner span to the CHART-INTERVAL bracket
+// (HANDOFF §2: "between bracketing isobath levels, never the face-corner span") — an HSS value may
+// legally sit shallower than a sounding corner while staying inside its strip.
+bool zInChartBracket(const ProbeEnv &env, int face, double z)
+{
+  const std::array<double, 3> d = faceDepths(env.mesh.tin, face);
+  const std::pair<double, double> b =
+      chartIntervalBracket(env.ll, std::min({d[0], d[1], d[2]}), std::max({d[0], d[1], d[2]}));
+  return z >= b.first && z <= b.second;
+}
+
 InsertOutcome insertProbe(const ProbeEnv &env, const PointPick &pick, ZRule rule, double explicitZ, double sideGrid)
 {
   if (pick.face < 0) // rejected pick (PointPick contract): never index triangles[(size_t)-1]
@@ -346,7 +345,7 @@ InsertOutcome insertProbe(const ProbeEnv &env, const PointPick &pick, ZRule rule
     return InsertOutcome{env.mesh, 0.0, false, MeshDiff{}}; // empty diff -> caller sees created!=1 breach
   }
   const double zInserted = zByRule(env, rule, pick.face, pick.q, explicitZ);
-  const bool inBracket = inBracketPredicate(env, pick.face, zInserted);
+  const bool inBracket = zInChartBracket(env, pick.face, zInserted);
 
   const MeshSnapshot before = captureSnapshot(env.mesh.tin);
   CdtInput in = alignedChartInput(env.mesh);
@@ -506,25 +505,32 @@ void accumulateFieldNode(const ProbeEnv &env, int face, Point q, double zt, std:
 
 } // namespace
 
-std::array<FieldAuditRow, 4> fieldAudit(const ProbeEnv &env, int stride)
+void forEachInHullTruthNode(const Stage4Mesh &mesh, const TruthField &truth, int stride,
+                            const std::function<void(int, Point, int, int)> &fn)
 {
-  std::array<FieldAuditRow, 4> rows{};
   const int step = std::max(1, stride);
   int hint = 0;
-  for (int j = 0; j < env.truth.ny(); j += step) // deterministic index-order walk
+  for (int j = 0; j < truth.ny(); j += step) // deterministic index-order walk, not hash-order
   {
-    for (int i = 0; i < env.truth.nx(); i += step)
+    for (int i = 0; i < truth.nx(); i += step)
     {
-      const Point q = env.mesh.quant.toGrid(env.truth.worldX(i), env.truth.worldY(j));
-      const int f = locateFace(env.mesh.dcel, q, hint);
+      const Point q = mesh.quant.toGrid(truth.worldX(i), truth.worldY(j));
+      const int f = locateFace(mesh.dcel, q, hint);
       if (f < 0)
       {
         continue; // outside the hull
       }
       hint = f;
-      accumulateFieldNode(env, f, q, env.truth.at(i, j), rows);
+      fn(f, q, i, j);
     }
   }
+}
+
+std::array<FieldAuditRow, 4> fieldAudit(const ProbeEnv &env, int stride)
+{
+  std::array<FieldAuditRow, 4> rows{};
+  forEachInHullTruthNode(env.mesh, env.truth, stride, [&](int f, Point q, int i, int j)
+                         { accumulateFieldNode(env, f, q, env.truth.at(i, j), rows); });
   return rows;
 }
 

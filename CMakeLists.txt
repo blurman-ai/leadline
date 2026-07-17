@@ -87,6 +87,7 @@ add_library(leadline_core
   src/validate/faces_csv.cpp
   src/validate/upscale_audit.cpp
   src/validate/point_probe.cpp
+  src/validate/scoreboard.cpp
   src/validate/geometry_inspection_case.cpp
   src/validate/geometry_inspection_export.cpp
   src/validate/geometry_profile.cpp
@@ -254,6 +255,14 @@ target_link_libraries(case1_field PRIVATE leadline_core)
 add_executable(worst_cell tools/worst_cell.cpp)
 target_link_libraries(worst_cell PRIVATE leadline_core)
 
+# --- lab: profile_shape (127, is the between-contour profile learnable/self-similar: (t,znorm) cloud) ---
+add_executable(profile_shape tools/profile_shape.cpp)
+target_link_libraries(profile_shape PRIVATE leadline_core)
+
+# --- lab: geo_scoreboard (131, per-category fidelity + smoothness across the estimator zoo) ---
+add_executable(geo_scoreboard tools/geo_scoreboard.cpp)
+target_link_libraries(geo_scoreboard PRIVATE leadline_core)
+
 # --- probe: crossing_audit (129, who makes crossing constraints on a real ENC: ingest-only, sweepable) ---
 add_executable(crossing_audit tools/crossing_audit.cpp)
 target_link_libraries(crossing_audit PRIVATE leadline_core)
@@ -305,6 +314,7 @@ add_executable(leadline_tests
   tests/geometry_test.cpp
   tests/predicates_test.cpp
   tests/quantizer_test.cpp
+  tests/surface_diag_aniso_test.cpp
   tests/profile_test.cpp
   tests/seabed_test.cpp
   tests/contour_test.cpp
@@ -374,6 +384,7 @@ add_executable(leadline_tests
   tests/upscale_test.cpp
   tests/upscale_audit_test.cpp
   tests/point_probe_test.cpp
+  tests/scoreboard_test.cpp
 )
 target_include_directories(leadline_tests PRIVATE tests)
 target_compile_definitions(leadline_tests PRIVATE
@@ -393,3 +404,7 @@ if(NODE_EXECUTABLE)
             ${CMAKE_SOURCE_DIR}/tests/fixtures/real/enc_us5ny1cm_sub.chart
             ${NODE_EXECUTABLE})
 endif()
+
+# --- lab: normal_gap (127b, are the thinned chart's spline normals wrong, and where?) ---
+add_executable(normal_gap tools/normal_gap.cpp)
+target_link_libraries(normal_gap PRIVATE leadline_core)

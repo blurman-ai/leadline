@@ -76,6 +76,11 @@ struct VerifSeabedParams
 // Channel centerline x(y) — also the held-out truth axis for the thalweg промер.
 [[nodiscard]] double verifChannelAxisX(const VerifSeabedParams &p, double y);
 
+// Dredged-cut depth at (x, y): projectDepth on the flat bed, rising 1V:3H up the trapezoid sides
+// (going very negative far from the axis). The channel exists exactly where this WINS the max in
+// verifSeabedDepth — which is the categorizer's channel predicate (src/validate/scoreboard.*).
+[[nodiscard]] double verifChannelCutDepth(const VerifSeabedParams &p, double x, double y);
+
 // Analytic depth at world (x, y).
 [[nodiscard]] double verifSeabedDepth(const VerifSeabedParams &p, double x, double y);
 
