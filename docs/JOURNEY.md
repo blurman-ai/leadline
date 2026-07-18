@@ -2673,3 +2673,33 @@ coarse TIN has no bed node until 120 m in; faces bridge rim→rim and rim→shor
 where truth is 12. A z-rule on a face whose corners never sampled the bed cannot recover it — the
 error is *topology*, and the cure is the product thesis itself: insert points between the contours.
 Author, seeing the numbers: "беру bridge-треугольники (данные указывают туда)" → #139.
+
+### #138 opened — the same earmark's z-half, restated as a spline-reach question, literature pass first (2026-07-18)
+
+The author restated the earmark from the other end: *"при построении сплайна для вставки Штейнера
+использовать не только входящие в зону ребра градиенты — но и дальше, чтобы учитывать возможные резаки и
+наклоны. просто исследование на нашей синт поверхности."* It reads as a second sentence but it is the
+same finding seen from two ends — "данные указывают туда" and "градиенты дальше" both say *the local
+edge zone does not carry the incision signal; the data further out does.* We split it: **#139** = the
+topology / **where** to insert (which bridge-triangles get a point); **#138** = the **z-mechanism**, how
+far the insertion spline's gradient reaches to set that point's height. Reconnaissance pinned exactly
+where "the edge zone" lives — both the anisotropy steering direction (`vertexDirections`, structure
+tensor `S=Σ A_f g_f g_fᵀ`) and the spline endpoint gradient (`vgrad`, least-squares plane) accumulate
+over the **immediate 1-ring only**; the sole existing wider reach is the MLS *value* stencil (k=2), a
+different knob.
+
+Literature first, per the loop. "Reach the gradient further" already has a name: the structure tensor's
+**integration scale ρ** (Weickert; Förstner-Gülch; Bigün) — and the standard result is that a larger ρ
+trades localization for noise-robustness. That is not a promise but the exact cost leadline already
+measured **twice** (#117 window-smearing, #127b perfect-normals-worsen-max-error), so an isotropic
+widening is predicted to lose by construction. The only widening with a literature basis for *not*
+smearing is anisotropic + breakline-guarded (Jones-Durand-Desbrun feature-preserving bilateral; reach
+along coherence, stop at a dihedral crease) — the reach-side generalization of #136's along-tangent
+"cheap-B." Digested to `TIN_INTERPOLATION_SMOOTHNESS_DIGEST.md §J`; verdict PLANNED in `ALGO_WIKI`
+before any code.
+
+The honest fork #138 carries rather than hides: at the bridge-triangle JOURNEY warns *no z-rule recovers
+a bed a face never sampled.* So a wider support helps **only if it reaches a node that did sample the
+bed** (the axis sounding) — fork (i); if even the wider ring is bed-blind, the cure is an inserted node
+(→ #139), not a wider z-rule — fork (ii). Which one v2 shows is #138's headline промер. No production
+touched; the whole task is a lab-only ρ knob on the 1-ring builder + the existing eyes.
