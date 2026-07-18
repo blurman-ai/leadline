@@ -8,6 +8,7 @@
 #include <fstream>
 #include <iomanip>
 #include <limits>
+#include <sstream>
 
 #include "contour_generalize.h"
 
@@ -281,9 +282,9 @@ SparseChart buildSparseChart(const TruthField &field, const Quantizer &quant, co
 {
   SparseChart chart;
   // 135/133: buildSparseChart is the FABRICATION side — quant is always isotropic here (synthetic
-  // chart), so scaleX == scaleY and every quant.scaleX() below is exact. SparseChart.scale is one
-  // field; #133 (one-to-one real-ENC ingest, where the grid IS anisotropic) is what splits it in two.
-  chart.scale = quant.scaleX();
+  // chart), so scaleX == scaleY and every quant.scaleX() below is exact.
+  chart.scaleX = quant.scaleX();
+  chart.scaleY = quant.scaleY();
   chart.originX = quant.originX();
   chart.originY = quant.originY();
   chart.contours.reserve(opts.levels.size());
@@ -390,11 +391,31 @@ void readWallBlock(std::ifstream &in, SparseChart &chart)
   chart.walls.push_back(w);
 }
 
+// META line: backward-compatible. Legacy 3-token "scale originX originY" (isotropic) OR new 4-token
+// "scaleX scaleY originX originY" (133, anisotropic one-to-one ingest).
+void parseMeta(std::ifstream &in, SparseChart &chart)
+{
+  std::string rest;
+  std::getline(in, rest);
+  std::istringstream ss(rest);
+  std::vector<double> vals;
+  double v = 0.0;
+  while (ss >> v)
+  {
+    vals.push_back(v);
+  }
+  const bool twoScale = vals.size() >= 4;
+  chart.scaleX = vals[0];
+  chart.scaleY = twoScale ? vals[1] : vals[0];
+  chart.originX = vals[twoScale ? 2 : 1];
+  chart.originY = vals[twoScale ? 3 : 2];
+}
+
 void readBlock(const std::string &kw, std::ifstream &in, SparseChart &chart)
 {
   if (kw == "META")
   {
-    in >> chart.scale >> chart.originX >> chart.originY;
+    parseMeta(in, chart);
   }
   else if (kw == "CONTOUR")
   {
@@ -437,7 +458,7 @@ void writeChart(const SparseChart &chart, const std::string &path)
   std::ofstream out(path);
   out << std::setprecision(17);
   out << "# leadline sparse chart v1\n";
-  out << "META " << chart.scale << ' ' << chart.originX << ' ' << chart.originY << '\n';
+  out << "META " << chart.scaleX << ' ' << chart.scaleY << ' ' << chart.originX << ' ' << chart.originY << '\n';
   for (const Contour &c : chart.contours)
   {
     out << "CONTOUR " << c.level << ' ' << c.segments.size() << '\n';

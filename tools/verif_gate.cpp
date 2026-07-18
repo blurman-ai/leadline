@@ -344,7 +344,7 @@ int main(int argc, char **argv)
   // Axis geometry from the soundings-free scaffold (#120); depth промеры still read the PRODUCT mesh.
   const std::vector<AxisSegment> thalweg = thalwegFromChart(chart);
   const std::vector<std::vector<Point>> polys =
-      skeletonPolylines(pruneSkeletonComponents(thalweg, minLengthM * chart.scale), tolM * chart.scale);
+      skeletonPolylines(pruneSkeletonComponents(thalweg, minLengthM * chart.scaleX), tolM * chart.scaleX);
   std::fprintf(stderr, "verif scene: levels=%zu (step %.1f, thin %.0fk) soundings=%zu meshNodes=%zu thalwegSegs=%zu\n",
                opts.levels.size(), step, denom / 1000.0, chart.soundings.size(), mesh.tin.depth.size(), thalweg.size());
   measureThalwegGeometry(mesh, polys, p);

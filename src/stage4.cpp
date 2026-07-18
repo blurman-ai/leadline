@@ -30,7 +30,7 @@ Stage4Mesh buildMeshFromCdtInput(CdtInput in, const Quantizer &quant, const Spar
 
 Stage4Mesh buildMeshFromChart(const SparseChart &chart)
 {
-  const Quantizer quant(chart.scale, chart.originX, chart.originY);
+  const Quantizer quant(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
   return buildMeshFromCdtInput(cdtInputFromChart(chart), quant, chart);
 }
 

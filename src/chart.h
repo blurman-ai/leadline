@@ -38,9 +38,12 @@ struct LandArea
 
 // Sparse chart = PIPELINE INPUT (BRIEF §1): contours, soundings, DEPARE, walls.
 // scale/origin — quantization parameters (grid ↔ world) for render to return to world.
+// PER-AXIS (133): a one-to-one S-57 ingest carries the chart's own lon/lat integers, whose grid is
+// anisotropic (scaleX != scaleY). Synthetic charts set scaleX == scaleY.
 struct SparseChart
 {
-  double scale = 1.0;
+  double scaleX = 1.0;
+  double scaleY = 1.0;
   double originX = 0.0;
   double originY = 0.0;
   std::vector<Contour> contours;

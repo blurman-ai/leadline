@@ -31,8 +31,8 @@ void emit(const char *tag, const TinField &tin, const SparseChart &chart, int or
   std::printf("%s %zu %zu %d %d\n", tag, v.size(), t.size(), flatFaceCount(tin), origV);
   for (std::size_t i = 0; i < v.size(); ++i)
   {
-    const double wx = chart.originX + static_cast<double>(v[i].x) / chart.scale;
-    const double wy = chart.originY + static_cast<double>(v[i].y) / chart.scale;
+    const double wx = chart.originX + static_cast<double>(v[i].x) / chart.scaleX;
+    const double wy = chart.originY + static_cast<double>(v[i].y) / chart.scaleY;
     std::printf("%.3f %.3f %.3f\n", wx, wy, tin.depth[i]);
   }
   for (int f = 0; f < static_cast<int>(t.size()); ++f)

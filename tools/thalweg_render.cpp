@@ -121,7 +121,7 @@ Stage4Mesh meshFromChart(const SparseChart &chart)
   ap.method = SurfaceMethod::CloughTocher;
   AnisoField af = buildAnisoField(tin, dcel, ap);
   return Stage4Mesh{std::move(tin), std::move(dcel), std::move(af),
-                    Quantizer(chart.scale, chart.originX, chart.originY), chart};
+                    Quantizer(chart.scaleX, chart.scaleY, chart.originX, chart.originY), chart};
 }
 
 // World bbox from TIN vertices.

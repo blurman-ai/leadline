@@ -51,7 +51,7 @@ struct DdtLimits
 // PARAMETERS (calibration 2026-06-23; candidates for config export — DdtParams):
 [[nodiscard]] DdtResult
 ddtSwap(const TinField &tin,
-        // Chart scale units/meter (= chart.scale; analytics 1000, New York harbor US5NY1CM = 10). Scales
+        // Chart scale units/meter (= chart.scaleX; analytics 1000, New York harbor US5NY1CM = 10). Scales
         // z (meters) to xy units before normal calculation. WITHOUT it xy(units)≫z(meters) → normals nearly
         // vertical → ABN artificially tiny (analytics yielded 1e-6) AND scale-dependent (threshold doesn't
         // transfer between charts). MANDATORY, no default. Affects: absolute ABN/score magnitude.

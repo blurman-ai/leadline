@@ -137,7 +137,7 @@ ProvCount findCrossings(std::vector<TaggedSeg> &segs, const Quantizer &quant, bo
 int auditChart(const std::string &path, bool brief)
 {
   const SparseChart chart = readChart(path);
-  const Quantizer quant(chart.scale, chart.originX, chart.originY);
+  const Quantizer quant(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
   std::vector<TaggedSeg> segs = constraintSegs(chart);
   int printed = 0;
   if (!brief)

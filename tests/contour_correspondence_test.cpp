@@ -141,7 +141,7 @@ LL_TEST(corr_on_seabed_deterministic_and_covered)
 LL_TEST(corr_hlocal_equals_strip_spacing)
 {
   SparseChart chart;
-  chart.scale = 1000.0;
+  chart.scaleX = 1000.0;
   Contour c10{10.0, {}};
   Contour c20{20.0, {}};
   for (std::int64_t x = 0; x < 1000; x += 100)

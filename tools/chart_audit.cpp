@@ -306,7 +306,7 @@ int main(int argc, char **argv)
   ap.method = SurfaceMethod::CloughTocher;
   AnisoField af = buildAnisoField(tin, dcel, ap);
   const Stage4Mesh mesh{std::move(tin), std::move(dcel), std::move(af),
-                        Quantizer(chart.scale, chart.originX, chart.originY), chart};
+                        Quantizer(chart.scaleX, chart.scaleY, chart.originX, chart.originY), chart};
   const WallField wf = buildWallField(mesh.dcel, mesh.tin);
 
   // Wall nodes: how many got two-sided depth (resolved) and max water-back contrast.

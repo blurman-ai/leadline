@@ -15,7 +15,7 @@ namespace
 SparseChart rungChart(const std::vector<std::array<double, 2>> &rungs)
 {
   SparseChart chart;
-  chart.scale = 1000.0;
+  chart.scaleX = 1000.0;
   for (const std::array<double, 2> &r : rungs)
   {
     Contour c{r[0], {}};

@@ -166,7 +166,7 @@ LL_TEST(point_probe_deterministic)
 LL_TEST(point_probe_window_rmse_known_case)
 {
   SparseChart chart;
-  chart.scale = 1000.0;
+  chart.scaleX = 1000.0;
   constexpr double kZ0 = 12.0;
   for (std::int64_t gx = 0; gx <= 200000; gx += 100000) // 0, 100, 200 m
   {
@@ -296,7 +296,7 @@ constexpr int kPeakJ = 3; // (100, 140)
 FlatFixture makeFlatFixture(bool withPeak)
 {
   SparseChart chart;
-  chart.scale = 1000.0;
+  chart.scaleX = 1000.0;
   for (std::int64_t gx = 0; gx <= 200000; gx += 100000) // 0, 100, 200 m
   {
     for (std::int64_t gy = 0; gy <= 200000; gy += 100000)

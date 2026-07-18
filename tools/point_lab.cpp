@@ -469,7 +469,7 @@ int main(int argc, char **argv)
                before.isoN.meanTurnDeg, after.isoN.meanTurnDeg, before.isoG.components, after.isoG.components,
                before.isoG.lengthM, after.isoG.lengthM, before.isoG.meanTurnDeg, after.isoG.meanTurnDeg);
 
-  const IsoStats truthIso = truthIsoStats(sc.truth, mesh.quant, pick.q, sideGrid, midLevel, mesh.chart.scale);
+  const IsoStats truthIso = truthIsoStats(sc.truth, mesh.quant, pick.q, sideGrid, midLevel, mesh.chart.scaleX);
   std::fprintf(stderr, "truth iso: T comp %zu len %.0fm turn %.1fdeg\n", truthIso.components, truthIso.lengthM,
                truthIso.meanTurnDeg);
 

@@ -67,7 +67,7 @@ Mesh oneSidedWallMesh()
 {
   const Quantizer quant(1000.0, 0.0, 0.0);
   SparseChart chart;
-  chart.scale = 1000.0;
+  chart.scaleX = 1000.0;
   for (int iy = 1; iy <= 9; ++iy)
   {
     const double y = 100.0 * iy;

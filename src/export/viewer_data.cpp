@@ -676,10 +676,10 @@ void emitThalweg(Probe &probe, const Stage4Mesh &mesh)
   constexpr double kMinLenM = 20.0; // world meters — the skeleton_gate defaults
   constexpr double kTolM = 2.0;
   const std::vector<AxisSegment> pruned =
-      pruneSkeletonComponents(thalwegFromChart(mesh.chart), kMinLenM * mesh.chart.scale);
+      pruneSkeletonComponents(thalwegFromChart(mesh.chart), kMinLenM * mesh.chart.scaleX);
   int hint = 0;
   std::vector<Vec3> segs;
-  for (const std::vector<Point> &poly : skeletonPolylines(pruned, kTolM * mesh.chart.scale))
+  for (const std::vector<Point> &poly : skeletonPolylines(pruned, kTolM * mesh.chart.scaleX))
   {
     for (std::size_t i = 0; i + 1 < poly.size(); ++i)
     {

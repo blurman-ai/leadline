@@ -200,7 +200,7 @@ SurfaceMethod famMethod(SurfFamily fam)
 // dihedral at that family's method — geo pair for a geomorph family, naive pair for the naive family.
 void printFamilyRow(const SmoothEnv &se, GeoCat c, double level, SurfFamily fam, const char *famName)
 {
-  const double scale = se.ctx.sc.mesh.chart.scale;
+  const double scale = se.ctx.sc.mesh.chart.scaleX;
   const TinField surf = familySurface(se.ctx, FamilySpec{fam, se.k});
   const IsoStats iso = isoStatsInCategory(toSegments(contourLevel(surf, level)), scale, c, se.gridCat);
   printIsoLine(geoCatName(c), level, famName, iso);
@@ -217,7 +217,7 @@ void printFamilyRow(const SmoothEnv &se, GeoCat c, double level, SurfFamily fam,
 
 void printCategorySmoothness(const SmoothEnv &se, GeoCat c, double level, const std::array<bool, kEstColCount> &methods)
 {
-  const double scale = se.ctx.sc.mesh.chart.scale;
+  const double scale = se.ctx.sc.mesh.chart.scaleX;
   const IsoStats truthIso =
       isoStatsInCategory(extractLevel(se.ctx.sc.truth, level, se.ctx.sc.mesh.quant), scale, c, se.gridCat);
   printIsoLine(geoCatName(c), level, "truth", truthIso);

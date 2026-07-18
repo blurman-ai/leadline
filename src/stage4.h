@@ -36,7 +36,7 @@ struct Stage4Mesh
 [[nodiscard]] Stage4Mesh buildStage4MeshWithOpts(const TruthField &truth, ChartBuildOptions opts);
 
 // Build Stage4Mesh from ready sparse chart (real ENC or synthetic): cdt -> wall-depth
-// -> tin -> dcel -> aniso, quantizer from chart.scale/origin, chart's own walls. Single
+// -> tin -> dcel -> aniso, quantizer from chart.scaleX/origin, chart's own walls. Single
 // chart->mesh for CLI stage4, headline_real, and probe #103 for consistent measurement surface.
 [[nodiscard]] Stage4Mesh buildMeshFromChart(const SparseChart &chart);
 

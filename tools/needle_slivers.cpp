@@ -231,7 +231,7 @@ int main(int argc, char **argv)
   {
     std::ofstream nf(argv[3]);
     nf << "NEEDLES " << needles.size() << ' ' << (needles.empty() ? -1 : static_cast<long>(worst)) << '\n';
-    nf << "SCALE " << chart.scale << ' ' << chart.originX << ' ' << chart.originY << '\n';
+    nf << "SCALE " << chart.scaleX << ' ' << chart.originX << ' ' << chart.originY << '\n';
     for (const NeedleRec &r : needles)
     {
       nf << r.face << ' ' << r.a << ' ' << r.b << ' ' << r.c << ' ' << r.su << ' ' << r.sv << ' ' << r.minAngleDeg

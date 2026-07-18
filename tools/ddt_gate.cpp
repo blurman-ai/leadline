@@ -67,7 +67,7 @@ TinField chartTin(const std::string &path, double &sx, double &ox, double &oy)
   CdtInput in = cdtInputFromChart(chart);
   const ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
   resolveWallNodeDepth(buildDcel(ct), in);
-  sx = chart.scale;
+  sx = chart.scaleX;
   ox = chart.originX;
   oy = chart.originY;
   return buildTinField(ct, in.depth);

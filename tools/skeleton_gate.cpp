@@ -58,15 +58,15 @@ int main(int argc, char **argv)
     ChartBuildOptions opts;
     opts.soundingStep = 60;
     chart = buildSparseChart(*truth, q, opts);
-    chart.scale = 1000.0;
+    chart.scaleX = 1000.0;
     chart.walls.push_back(buildWall(SeabedParams{}, q));
   }
   const Stage4Mesh mesh = buildMeshFromChart(chart);
   const TinField &tin = mesh.tin;
   const Dcel &dcel = mesh.dcel;
   const Quantizer &quant = mesh.quant;
-  const double minLength = minLengthM * chart.scale; // world meters -> this chart's grid units
-  const double tol = tolM * chart.scale;
+  const double minLength = minLengthM * chart.scaleX; // world meters -> this chart's grid units
+  const double tol = tolM * chart.scaleX;
   // Thalweg = skeleton BUILT on the flat channel bottom (author 2026-07-07), on the soundings-free
   // scaffold (#120): interior depth marks must not puncture the axis geometry.
   const std::vector<AxisSegment> thalweg = thalwegFromChart(chart);

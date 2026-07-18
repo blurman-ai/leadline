@@ -97,10 +97,10 @@ int main(int argc, char **argv)
     const std::vector<Segment> g = toSegments(contourLevel(geoTin, mid));
     const std::vector<Segment> h = toSegments(contourLevel(hormTin, mid));
     const std::vector<Segment> t = extractLevel(sc.truth, mid, mesh.quant, {});
-    printStats("N", mid, n, mesh.chart.scale);
-    printStats("G", mid, g, mesh.chart.scale);
-    printStats("H", mid, h, mesh.chart.scale);
-    printStats("T", mid, t, mesh.chart.scale);
+    printStats("N", mid, n, mesh.chart.scaleX);
+    printStats("G", mid, g, mesh.chart.scaleX);
+    printStats("H", mid, h, mesh.chart.scaleX);
+    printStats("T", mid, t, mesh.chart.scaleX);
     emitSegments("N", mid, n, mesh.quant);
     emitSegments("G", mid, g, mesh.quant);
     emitSegments("H", mid, h, mesh.quant);

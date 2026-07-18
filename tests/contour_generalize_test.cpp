@@ -150,7 +150,8 @@ LL_TEST(generalize_synthetic_median_edge_in_real_corridor)
   {
     for (const Segment &s : c.segments)
     {
-      const double d = std::hypot(static_cast<double>(s.b.x - s.a.x), static_cast<double>(s.b.y - s.a.y)) / chart.scale;
+      const double d =
+          std::hypot(static_cast<double>(s.b.x - s.a.x), static_cast<double>(s.b.y - s.a.y)) / chart.scaleX;
       if (d > 0.0)
       {
         len.push_back(d);

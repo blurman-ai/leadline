@@ -71,7 +71,7 @@ void writeTin(const std::string &path, const leadline::Triangulation &tin, const
               const std::vector<leadline::ConstraintSegment> &constrained, const leadline::SparseChart &chart)
 {
   std::ofstream out(path);
-  out << "TIN " << chart.scale << ' ' << chart.originX << ' ' << chart.originY << '\n';
+  out << "TIN " << chart.scaleX << ' ' << chart.originX << ' ' << chart.originY << '\n';
   out << "V " << tin.vertices.size() << '\n';
   for (std::size_t i = 0; i < tin.vertices.size(); ++i)
   {
@@ -143,7 +143,7 @@ void writeIso(const std::string &path, const std::vector<leadline::IsoLevel> &is
     throw std::runtime_error("cannot open output " + path);
   }
   out << std::setprecision(17);
-  out << "ISO " << chart.scale << ' ' << chart.originX << ' ' << chart.originY << '\n';
+  out << "ISO " << chart.scaleX << ' ' << chart.originX << ' ' << chart.originY << '\n';
   for (const leadline::IsoLevel &lv : isos)
   {
     out << "L " << lv.level << ' ' << lv.segs.size() << '\n';
@@ -168,7 +168,7 @@ std::vector<leadline::IsoLevel> densifyChart(const leadline::SparseChart &chart,
   {
     return leadline::contourLevels(tin, levels);
   }
-  return leadline::densifyAdaptive(tin, chart.scale, p, levels);
+  return leadline::densifyAdaptive(tin, chart.scaleX, p, levels);
 }
 
 bool isFlag(const char *a) { return std::string(a) == "--uniform"; }
@@ -291,7 +291,7 @@ Stage4Mesh buildDisplayMesh(const leadline::TruthField &truth, double targetScal
 // isobaths change on channel/near quay. unitsPerMeter = map scale.
 [[maybe_unused]] Stage4Mesh buildDdtMesh(const Stage4Mesh &base)
 {
-  leadline::DdtResult r = leadline::ddtSwap(base.tin, base.chart.scale);
+  leadline::DdtResult r = leadline::ddtSwap(base.tin, base.chart.scaleX);
   leadline::Dcel dcel = leadline::buildDcel(r.tin.ct);
   leadline::AnisoParams p;
   p.method = leadline::SurfaceMethod::CloughTocher;
@@ -435,7 +435,7 @@ leadline::Stage4Mesh buildChartMesh(const leadline::SparseChart &chart)
   ap.method = SurfaceMethod::CloughTocher;
   AnisoField af = buildAnisoField(tin, dcel, ap);
   return Stage4Mesh{std::move(tin), std::move(dcel), std::move(af),
-                    Quantizer(chart.scale, chart.originX, chart.originY), chart};
+                    Quantizer(chart.scaleX, chart.scaleY, chart.originX, chart.originY), chart};
 }
 
 // gallery-export <outdir> <chart...> : per-chart probe scene (source+TIN+classifier) +
@@ -697,7 +697,7 @@ int cmdInsertDemo(int argc, char **argv)
   {
     const int passes = (argc > 4) ? std::atoi(argv[4]) : 12;
     const leadline::SparseChart chart = leadline::readChart(argv[2]);
-    const leadline::Quantizer q(chart.scale, chart.originX, chart.originY);
+    const leadline::Quantizer q(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
     const InsertDemo d = buildInsertDemo(chart, passes);
     writeInsertJs(argv[3], d, q);
     std::printf("insert-demo: passes=%d nodes %zu→%zu spanning %zu→%zu (remaining %zu) -> %s\n", passes, d.n0,
@@ -1062,7 +1062,7 @@ int cmdStepsDemo(int argc, char **argv)
   try
   {
     const leadline::SparseChart chart = leadline::readChart(argv[2]);
-    const leadline::Quantizer q(chart.scale, chart.originX, chart.originY);
+    const leadline::Quantizer q(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
     writeStepsJs(argv[3], chart, q);
     std::printf("steps-demo: 6 passes -> %s\n", argv[3]);
   }

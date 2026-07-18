@@ -159,7 +159,7 @@ void reportLevelFit(const SparseChart &chart, const char *label)
       for (const Point &p : {s.a, s.b})
       {
         const double dev =
-            std::abs(seabedDepth(sp, chart.originX + p.x / chart.scale, chart.originY + p.y / chart.scale) - c.level);
+            std::abs(seabedDepth(sp, chart.originX + p.x / chart.scaleX, chart.originY + p.y / chart.scaleY) - c.level);
         worst = std::max(worst, dev);
         sum += dev;
         ++n;
@@ -171,11 +171,11 @@ void reportLevelFit(const SparseChart &chart, const char *label)
 
 void reportChart(const SparseChart &chart, const char *label)
 {
-  std::printf("=== %s  (scale=%.3g units/m, %zu contours) ===\n", label, chart.scale, chart.contours.size());
+  std::printf("=== %s  (scale=%.3g units/m, %zu contours) ===\n", label, chart.scaleX, chart.contours.size());
   std::printf("  level(m)   nSeg   median(m)   p25    p75     min     max\n");
   for (const Contour &c : chart.contours)
   {
-    std::vector<double> len = segLenMeters(c, chart.scale);
+    std::vector<double> len = segLenMeters(c, chart.scaleX);
     const double med = median(len); // median() sorts len in-place
     std::printf("  %7.2f  %6zu   %8.2f  %6.2f %6.2f  %6.2f  %7.2f\n", c.level, len.size(), med, quantile(len, 0.25),
                 quantile(len, 0.75), len.empty() ? 0.0 : len.front(), len.empty() ? 0.0 : len.back());

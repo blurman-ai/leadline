@@ -53,7 +53,8 @@ Stage4Mesh buildQuad(const Quantizer &quant)
     in.wallNode.push_back(false);
   }
   SparseChart chart;
-  chart.scale = quant.scaleX();
+  chart.scaleX = quant.scaleX();
+  chart.scaleY = quant.scaleY();
   return buildMeshFromCdtInput(in, quant, chart);
 }
 

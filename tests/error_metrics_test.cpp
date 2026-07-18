@@ -138,7 +138,7 @@ RegRmse headlineRmse()
 // Build a Stage-4 mesh from a chart whose soundings were already reduced (chart's own walls kept).
 Stage4Mesh meshFromChart(const SparseChart &chart)
 {
-  const Quantizer quant(chart.scale, chart.originX, chart.originY);
+  const Quantizer quant(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
   CdtInput in = cdtInputFromChart(chart);
   ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
   resolveWallNodeDepth(buildDcel(ct), in);

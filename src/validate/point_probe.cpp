@@ -188,12 +188,12 @@ std::vector<int> facesInWindow(const TinField &tin, const Window &win)
 void accumulateMidIso(const ProbeEnv &env, const Window &win, double midLevel, int k, LocalScore &sc)
 {
   const std::vector<Segment> nSegs = clipToWindow(toSegments(contourLevel(env.mesh.tin, midLevel)), win);
-  sc.isoN = isoStats(nSegs, env.mesh.chart.scale);
+  sc.isoN = isoStats(nSegs, env.mesh.chart.scaleX);
 
   const std::vector<int> faces = facesInWindow(env.mesh.tin, win);
   const TinField subTin = sampledSubTin(SubTinSpec{env.mesh, env.wf, nullptr}, k, &faces);
   const std::vector<Segment> gSegs = clipToWindow(toSegments(contourLevel(subTin, midLevel)), win);
-  sc.isoG = isoStats(gSegs, env.mesh.chart.scale);
+  sc.isoG = isoStats(gSegs, env.mesh.chart.scaleX);
 }
 
 // Grid positions of the chart's CARTOGRAPHIC soundings (the anchors HSS is blind to by

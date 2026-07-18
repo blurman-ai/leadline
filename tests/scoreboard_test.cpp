@@ -197,9 +197,9 @@ LL_TEST(scoreboard_iso_identity_filter)
   const TinField naive = familySurface(ctx, FamilySpec{SurfFamily::Naive, 4});
   const std::vector<Segment> segs = toSegments(contourLevel(naive, 10.0));
   REQUIRE(!segs.empty());
-  const IsoStats all = isoStats(segs, sc.mesh.chart.scale);
+  const IsoStats all = isoStats(segs, sc.mesh.chart.scaleX);
   const IsoStats filt =
-      isoStatsInCategory(segs, sc.mesh.chart.scale, GeoCat::Slope, [](double, double) { return GeoCat::Slope; });
+      isoStatsInCategory(segs, sc.mesh.chart.scaleX, GeoCat::Slope, [](double, double) { return GeoCat::Slope; });
   CHECK(filt.components == all.components);
   CHECK(filt.tiny == all.tiny);
   CHECK(std::fabs(filt.lengthM - all.lengthM) < 1e-9);
