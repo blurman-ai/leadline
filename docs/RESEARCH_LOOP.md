@@ -1,0 +1,78 @@
+# RESEARCH_LOOP — how an upscale algorithm gets investigated, tuned, and judged
+
+Canon adopted 2026-07-17 (author steer: "настройка процесса — исследовать алгоритмы
+геоморфологического апскейла через промер/глаз/микроскоп, тюнить параметры до оптимальных метрик
+по гладкости и по идентичности геоморфологическим категориям"). One page: the loop, the population
+rule, the model roles, the handoff rule, and the map of existing eyes.
+
+## Why this exists
+
+Three same-week investigations produced "contradicting" verdicts about the same estimators —
+*geo loses to naive* (#123 field mean), *only ct is worth keeping* (profile eye, pit flank),
+*mls wins 23/25* (#125 worst-per-cell) — because each measured a DIFFERENT node population.
+None was wrong; the claims were population-scoped and quoted unscoped. The loop below makes the
+scope explicit and the comparison uniform, so the next candidate is chosen by the scoreboard, not
+by whichever eye happened to be run last.
+
+## The loop (one algorithm or parameter change per pass)
+
+```
+0 CANDIDATE   literature digest in docs/refs → ALGO_WIKI verdict BEFORE code
+              (cited-is-not-fitting checklist: which of OUR data does the method use/ignore
+              — soundings, gradients, contours; falsify on the worst case, not the easy one)
+1 SPEC        backlog task: mechanism, glossary, промер, DoD quantifier, kill criteria, ladder
+2 LAB         method = a ZRule / SurfaceMethod variant in the lab (src/validate/point_probe);
+              production stage4 is NOT touched; /view visibility via its own probe layer
+              surface/<name> (docs/VIEWER.md pattern) — never via z_geomorph
+3 LADDER      a) point_lab --at on known-hard points (WHY traces: coh/ring/h/wants)
+              b) case1_profile cuts across the features (curve shape, normals, INS bracket)
+              c) geo_scoreboard v2: per-category mean+worst+smoothness       ← #131
+              d) worst_cell 5x5 (spatial completeness — no region silently skipped)
+              e) real charts: case1_cv (+ upscale_lab --real)
+              Each rung gates the next. A failure → read WHY from the traces → next hypothesis
+              (no forks to the author; a recorded negative is a step, not an exit).
+4 TUNE        parameter grid sweep → scoreboard per set → verdict by worst-case-not-average
+5 ACCEPT      adversarial acceptance of any WIN verdict and any weaker-model commit
+              (the #122 pilot: 4 real defects passed 347 green tests, 0 passed acceptance)
+6 AUTHOR GATE /view scene at milestones (product taste — not a per-step blocker)
+7 RECORD      ALGO_WIKI verdict update (+ the промер that drove it), JOURNEY entry,
+              task → completed
+```
+
+**THE POPULATION RULE.** Every estimator claim names the node population it was measured on:
+whole grid / worst-per-cell / a scoreboard category / at-soundings CV. Verdicts from different
+populations do not contradict each other and must not be merged into one sentence without the
+scope. (mls and ct win on *disjoint* populations — measured 2026-07-17.)
+
+## Model roles
+
+| Role | Does | Does NOT |
+|---|---|---|
+| **Fable** (strong) | objective function & scoreboard spec; anomaly/MIXED diagnoses; adversarial acceptance; specs for Sonnet (DoD quantifiers, kill criteria); ALGO_WIKI verdicts on new algorithms; direction & memory revisions | run batteries by hand |
+| **Opus** (researcher) | builds instruments from spec; drives the ladder with its own eyes; writes verdict rows into task tables; escalates MIXED/anomaly/instrument-suspicion to Fable | change direction silently |
+| **Sonnet** (mechanic) | parameter sweeps, batteries, table filling, thin CLIs from a full spec (#125-class) | verdicts; modifying existing промеры; interpretation; specs |
+
+A weaker model's output is not "accepted" until it passes the stronger model's adversarial
+acceptance (finding-level verify, not diff-reading).
+
+**Handoff rule (down the ladder):** a task may be handed to a weaker model only when it carries
+all four: {named промер + DoD with the intent's quantifier + kill criteria + glossary free of
+repo jargon}. Anything less is under-specified — fix the spec, not the executor.
+
+## Map of existing eyes (what measures what)
+
+| Eye | Population / question | Invocation |
+|---|---|---|
+| point_lab | ONE point: why is z THIS (corner traces, window score) | `point_lab v2 --at X Y --z p1\|geo\|hss\|case1 [--method mls\|tangent\|ct]` |
+| case1_profile | a cut: curve shape vs truth + normals + CT bracket | `case1_profile v2 <fixed> <r0> <r1> [step] [ins] [--axis x\|y]` |
+| case1_field | whole v2 grid, bucketed by Case1 route; worst regression | `case1_field v2 [stride]` |
+| worst_cell | per-cell argmax of naive error; estimators there | `worst_cell v2 5 5 [--method ...]` |
+| geo_scoreboard (#131) | per-CATEGORY mean/worst/bracket + smoothness | `geo_scoreboard v2 [stride] [--methods ...]` |
+| case1_cv | REAL charts, held-out at-sounding accuracy per class | `case1_cv data/enc/<CHART>.chart [foldK]` |
+| profile_shape | is the between-contour profile learnable (t, znorm) | `profile_shape <v2\|chart> [bins]` |
+| isobath_gate | cartographic isobath quality per family (IsoStats) | `isobath_gate [scene] [k]` |
+| verif_gate | v2 thalweg geometry/depth + flat classes | `verif_gate [...]` |
+| upscale_lab | MLS estimator lab: per-region reduction, dihedral, CV | `upscale_lab [--spots\|--real <chart>]` |
+| wrinkle_diag | CT overshoot faces / oscillating edges on a real chart | `wrinkle_diag <sparse.chart>` |
+
+Details and trust caveats: memory `case1-eyes-how-to-use`; per-tool headers are authoritative.
