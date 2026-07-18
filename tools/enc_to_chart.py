@@ -1,7 +1,8 @@
 #!/ usr / bin / env python3
 """Real NOAA ENC (S-57 .000) → leadline sparse.chart. Read DEPCNT (isobaths, VALDCO) and SOUNDG
-(soundings, depth in Z) via GDAL/pyogrio, project lon/lat to local metric integer grid
-(centimeters), write our format. READ/project only — no densify geometry.
+(soundings, depth in Z) via GDAL/pyogrio, carry the source's OWN lon/lat integers (COMF=1e-7 deg)
+shifted to zero and exact-integer-rescaled to near-isotropy — a one-to-one transfer (task 133), no
+re-quantization. READ only — no densify geometry. Fails loudly if the transfer is not injective.
 
 Usage: OGR_S57_OPTIONS="SPLIT_MULTIPOINT=ON,ADD_SOUNDG_DEPTH=ON" python3 tools/enc_to_chart.py <.000> <out.chart>
 """
@@ -11,13 +12,41 @@ import sys
 import numpy as np
 import pyogrio
 
-# Centimetre grid. NOT a free parameter (task 129): at the old decimetre grid, round() moved chart
-# vertices up to 5 cm and flipped them across features they legitimately only TOUCH in the ENC —
-# manufacturing crossing constraints that the source does not contain (5 of 577 cells died in the CDT;
-# proven against raw S-57 with exact rational arithmetic). Ceiling: coords must stay within kGridMax
-# (2^29, grid.h) so inCircle is exact in __int128 — the widest cell (US3HA04M, ~655 km) reaches 6.5e7
-# at cm and would overflow at mm. So cm is the finest uniform grid that keeps predicates exact.
-SCALE = 100.0  # grid units per meter (centimeter) — 0.01 m precision, coords integer
+# ONE-TO-ONE ingest (task 133). S-57 stores coordinates as integers * 1e-7 deg (COMF). We carry THOSE
+# integers, shifted to zero — no re-quantization, so the transfer is injective (distinct source vertices
+# stay distinct) and every orient2d sign is the source's own. The old cm grid re-rounded on top of an
+# already-quantized chart and still merged 31 vertices corpus-wide (#129 was a stopgap).
+#
+# lon/lat is anisotropic (1e-7 deg lat = 1.11 cm; lon = 1.11*cos(lat) cm), so we scale the axes by exact
+# INTEGERS a/b ~ cos(lat0) to make the grid near-isotropic for Delaunay WHILE STAYING EXACT (integer
+# multiply is injective, order-preserving). Bound: a*span_x, b*span_y <= kGridMax so inCircle is exact.
+COMF = 1e7  # S-57 coordinate multiplication factor — verified exact on this corpus (STOP if not, below)
+KGRIDMAX = 1 << 29  # grid.h: |coord| <= 2^29 keeps inCircle exact in __int128
+
+
+def to_int(deg):
+    """Recover the exact S-57 integer (deg / 1e-7). STOP if COMF != 1e7 — the design rests on it (§8)."""
+    v = deg * COMF
+    r = round(v)
+    if abs(v - r) > 1e-3:
+        sys.exit(f"COMF != 1e7 (|{deg}*1e7 - round| = {abs(v - r):.3g}) — task 133 rests on COMF=1e7, STOP")
+    return r
+
+
+def choose_rescale(span_x, span_y, cos_lat0):
+    """Integers a,b with a/b ~ cos(lat0), a*span_x and b*span_y within kGridMax. Exact + injective."""
+    amax = KGRIDMAX // max(span_x, 1)
+    bmax = KGRIDMAX // max(span_y, 1)
+    if amax < 1 or bmax < 1:
+        sys.exit(f"span exceeds kGridMax at a=b=1 (spans {span_x} x {span_y}) — cannot ingest exactly, STOP")
+    best = None
+    for b in range(1, min(bmax, 20000) + 1):
+        a = round(cos_lat0 * b)
+        if 1 <= a <= amax:
+            err = abs(a / b - cos_lat0)
+            if best is None or err < best[0]:
+                best = (err, a, b)
+    return (best[1], best[2]) if best else (1, 1)
 
 
 class _Empty:
@@ -64,11 +93,22 @@ def main():
         sys.exit(f"no geometry for projection: {src} (neither DEPCNT, nor DEPARE/LNDARE/COALNE/SOUNDG)")
     minx, miny, maxx, maxy = bounds
     lat0 = math.radians((miny + maxy) / 2)
-    mx = 111320.0 * math.cos(lat0)
-    my = 111320.0
+    cos_lat0 = math.cos(lat0)
+    lon0_int, lat0_int = to_int(minx), to_int(miny)
+    span_x, span_y = to_int(maxx) - lon0_int, to_int(maxy) - lat0_int
+    rx, ry = choose_rescale(span_x, span_y, cos_lat0)
+    # World metres per grid unit are per-axis (equirectangular metric kept — the PROJECTION is task 134):
+    # world_x = grid_x / rx * 1e-7 * (111320*cos_lat0)  ->  scaleX = grid units per metre = rx / (1e-7 * mx).
+    mx, my = 111320.0 * cos_lat0, 111320.0
+    scale_x, scale_y = rx / (1e-7 * mx), ry / (1e-7 * my)
+    src_pts, grid_pts = set(), set()  # collapsed probe (§5): distinct source vs distinct grid vertices
 
     def grid(lon, lat):
-        return (round((lon - minx) * mx * SCALE), round((lat - miny) * my * SCALE))
+        li, la = to_int(lon), to_int(lat)
+        gx, gy = (li - lon0_int) * rx, (la - lat0_int) * ry
+        src_pts.add((li, la))
+        grid_pts.add((gx, gy))
+        return (gx, gy)
 
 # Isobaths: group segments by level
     by_level = {}
@@ -145,7 +185,7 @@ def main():
 
     with open(out, "w") as f:
         f.write("# leadline sparse chart v1 (real NOAA ENC)\n")
-        f.write(f"META {SCALE:g} 0 0\n")
+        f.write(f"META {scale_x:.10g} {scale_y:.10g} 0 0\n")
         ncs = 0
         for lvl, segs in sorted(by_level.items()):
             f.write(f"CONTOUR {lvl:g} {len(segs)}\n")
@@ -169,9 +209,20 @@ def main():
             for x, y in pts:
                 f.write(f"{x} {y}\n")
 
+    collapsed = len(src_pts) - len(grid_pts)
+    aniso = abs(scale_x - scale_y) / max(scale_x, scale_y)
+    gx_max, gy_max = span_x * rx, span_y * ry
     print(f"wrote {out}: levels={len(by_level)} ({sorted(by_level)}) segments={ncs} soundings={len(snds)} "
           f"depare={len(depares)} (drgare={len(drgares)}) land={len(lands)} coalne={len(coastlines)}")
-    print(f"grid extent: {round((maxx-minx)*mx*SCALE)} x {round((maxy-miny)*my*SCALE)} (cm)")
+    print(f"grid: native S-57 ints, rescale a/b={rx}/{ry} (cos_lat0={cos_lat0:.4f}), "
+          f"scaleX={scale_x:.4g} scaleY={scale_y:.4g} grid/m, residual-aniso={100 * aniso:.2f}%, "
+          f"extent {gx_max} x {gy_max} (kGridMax {KGRIDMAX})")
+    # The task's whole invariant (§5): the transfer must be injective. This is not a tolerance, it's a count.
+    print(f"collapsed={collapsed}  (distinct source vertices {len(src_pts)} -> distinct grid {len(grid_pts)})")
+    if collapsed != 0:
+        sys.exit(f"INJECTIVITY VIOLATED: {collapsed} source vertices merged — task 133 acceptance is collapsed=0, STOP")
+    if gx_max > KGRIDMAX or gy_max > KGRIDMAX:
+        sys.exit(f"grid extent {gx_max} x {gy_max} exceeds kGridMax {KGRIDMAX} — inCircle not exact, STOP")
 
 
 if __name__ == "__main__":
