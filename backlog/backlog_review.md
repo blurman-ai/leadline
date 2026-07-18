@@ -115,6 +115,11 @@ gated behind Stage-4 geomorph closing. Not stale — sequenced.
 - **Active front:** the estimator/insertion thread (122/123/127 wip + 128/130/132/134/136/137/138/139).
 - **At-risk/parked:** the 098 upscale umbrella cluster (088/090/091/092) and older wip (084) — the
   #122+ pivot overtook them; author to confirm park-or-fold.
+  **RESOLVED 2026-07-18 (Fable, verdicts appended to each file):** 084/088/091/098 FOLDED →
+  completed (084 measured JOURNEY §61 + absorbed by #139; 088 superseded by normal_gap +
+  Renka–Cline; 091 spike ANSWERED → shipped as hss/case1, scope = nearshore per #131; 098 umbrella
+  program replaced by RESEARCH_LOOP). 090/092 PARKED with scoped revival conditions (092 may feed
+  #138 bandwidth; 090's placement question migrated to #139/#136 structure-first).
 - **needs-citation / clean-room stop:** none this pass (134 uses standard geodesy; 138 cites
   Weickert / Jones-Durand-Desbrun — both public).
 - No calendar-stale (>30d) tasks; no empty templates requiring deletion.

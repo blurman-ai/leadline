@@ -91,3 +91,13 @@ field was NOT the bottleneck there. The 'root cause' framing should be re-valida
 the trace before investing.
 CHECK SOUNDING: anisoEstimateTrace at typed spots (coherence/ring columns) + `upscale_lab --spots` closure
 tables before/after any gradient-source change; wrinkle gauge not worse.
+
+## Verdict (2026-07-18, backlog review — fold)
+
+CLOSED, superseded by measurement (#127b, 2026-07-18). `tools/normal_gap.cpp` on
+production-realistic input (all contours kept, only soundings thinned): the production normals are
+already directionally near-perfect — median angle ≈0°, ratio 1.00. And the Renka–Cline 1984 oracle
+caps what even PERFECT normals buy: ≈½ digit on the mean, max error WORSENS. The residual
+(collapse-to-flat far from soundings, ~9–24%) is a sounding-DENSITY problem — the insertion road
+(#139/#136) — not a gradient-estimator one. Do not reopen without a промер showing a directional
+gradient error on real input. Citations: docs/ALGO_WIKI.md transfer rulings + EXEMPLAR digest.

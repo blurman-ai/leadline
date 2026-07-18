@@ -3,7 +3,7 @@
 - Stage: 4 (foundation layer for 088/090/091)
 - Module: GEOMORPH / INGEST (contour graph)
 - Complexity: hard
-- Status: wip (started 2026-07-06)
+- Status: parked (2026-07-18 — see Verdict at tail; steps 1-3 committed and stand)
 - Depends on: contour_extract (exists), 083 (contour skeleton = locus of ambiguity), 030/088 (gradient for slope-line tracing)
 - Blocks: 090, 091 (and feeds 088)
 
@@ -267,3 +267,13 @@ detect. The convergence code was reverted (it was uncommitted); steps 1-3 (case-
 correspondence + slope-lines) stand. The channel/thalweg axis belongs to the BUILD-the-skeleton line
 of work (contour skeleton / medial axis), NOT to this correspondence layer. No ambiguity/branch
 marking here.
+
+## Verdict (2026-07-18, backlog review — PARKED, split)
+
+- As GRADIENT SOURCE: dead — same measurement as 088 (`normal_gap`: production normals already
+  median ≈0°; Renka–Cline caps the payoff). Do not revive for gradients.
+- As CORRESPONDENCE/BANDWIDTH source: potentially alive — hLocal-v2 "from correspondence spacing"
+  is plumbed-but-empty, and #138 (insertion-spline ρ) may want the Hormann distance. Revive ONLY
+  from a measured need named by #138/#139, not on spec.
+- Steps 1–3 stand committed (201d47a); step 4 stays reverted (author frame 2026-07-07: a thalweg
+  is BUILT from bounding contours — skeleton line #083/#120 — not FOUND by surface analysis).

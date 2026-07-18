@@ -102,3 +102,11 @@ with kill-criterion; 090 after. Densification alone flips the global sign (+2.8%
 mechanism fix (self-referential stencils — see 115).
 CHECK SOUNDING: the #117 battery — upscale_lab --spots (closure medians), --tune, --real CV on 3 charts,
 wrinkle gauge, headline_gate; targets recorded in 092's protocol (60% flank closure etc.).
+
+## Verdict (2026-07-18, backlog review — umbrella folded)
+
+CLOSED. Members settled: 087, 089 completed; 091 answered (adopt-as-prior → hss/case1, scope =
+nearshore per #131); 088 superseded by measurement (normal_gap + Renka–Cline oracle); 092 and 090
+PARKED with scoped revival conditions. The program "rebuild upscale as a chain of foundation
+layers" was replaced by the measured loop (docs/RESEARCH_LOOP.md: microscope → scoreboard →
+structure-first insertion #139/#136); 095/096 remain as independent fixture/budget tasks.

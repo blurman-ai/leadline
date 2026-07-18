@@ -89,3 +89,11 @@ non-uniform ladder bends AND keeps the bracket — monotone eq. 4; strip picking
   (sounding-encoded mounds invisible to a contours-only prior). Both images in gates/, gallery
   updated. The three промера (full-field, CV-at-soundings, isobath eye) now agree on one verdict:
   ADOPT-AS-PRIOR between contours + sounding anchoring on top.
+
+## Verdict (2026-07-18, backlog review — fold: spike ANSWERED)
+
+CLOSED as answered. The three промера above agreed on "ADOPT-AS-PRIOR between contours + sounding
+anchoring on top" — that verdict shipped as `ZRule::Hss`/`Case1` over `hormann_profile`. The #131
+scoreboard then scoped exactly where the prior wins: nearshore ONLY (hss 0.127 / case1 0.130 vs
+naive 0.150, population = 26745 stride-1 nodes); it loses every other category. A C1 upgrade of a
+prior that loses outside its home has no measured demand — the C1 question dies with the scope.

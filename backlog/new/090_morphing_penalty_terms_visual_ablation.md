@@ -3,6 +3,7 @@
 - Stage: 4
 - Module: GEOMORPH / INTERPOLATE / VALIDATE
 - Complexity: hard
+- Status: parked (2026-07-18 — see Verdict at tail)
 - Depends on: 092 (slope-lines / contour correspondence — define band and cross-direction), 088 (gradient_field), 089 (patch label — strategy), 091 (Hormann — 1D sampler), 087; refine.cpp
 - Blocks: —
 
@@ -108,3 +109,14 @@ extra points HURT (F4/X4: p1 quality degrades past ~600 pts on the 401 scene), s
 'when to stop'.
 CHECK SOUNDING: upscale_lab insert variants (regional RMSE + wrinkle gauge + counters) at equal budgets;
 worst-case rule per region, not global average.
+
+## Verdict (2026-07-18, backlog review — PARKED)
+
+The QUESTION here ("where to place a point" — principled placement) is precisely the live
+frontier. The MECHANISM is not: argmax |higher-order − P1| places points where the higher-order
+surface departs most, and #131 measured that these surfaces depart most exactly where they are
+WRONG — they invent curvature in information gaps (ct: pit 0.782 vs naive 0.664, escarp 0.642 vs
+0.513). Argmax-departure would concentrate insertions at the estimator's failure sites. Placement
+is now attacked STRUCTURE-first (#139 channel axis / bridge faces, #136 elastic z, #083/#120
+skeleton). Revive this error-driven mechanism only if structure-first stalls AND an estimator
+earns trust on the scoreboard where it would steer placement.

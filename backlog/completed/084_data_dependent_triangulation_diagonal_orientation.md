@@ -152,3 +152,13 @@ elongated along wall/channel — a good anisotropic face, do NOT touch. Otherwis
 **CONVERGENCE (key):** at feature locations (channel/quay) diagonal flip (084) = sliver kill (077) =
 thalweg bed vertex insertion (083) — ONE operation: vertex on feature axis with correct depth. No conflict;
 guard (point 1) needed only for "empty" oblique slivers without feature. The 083/084/077 node reduces to one.
+
+## Verdict (2026-07-18, backlog review — fold)
+
+CLOSED as measured + absorbed. The channel half was measured: diagonal swap does NOT fix the
+channel (JOURNEY §61), and this task's own CONVERGENCE paragraph already reduced flip (084) =
+directional sliver kill (077) = bed-vertex insertion (083) to ONE operation — "vertex on feature
+axis with correct depth" — which is exactly #139's subject (bridge faces at the channel entrance).
+The non-feature half (generic DDT for slope smoothness) has no measured demand; the #131
+scoreboard's per-category dihedral rows are the промер that would revive it. 077 keeps the
+direction-aware sliver definition note recorded there.
