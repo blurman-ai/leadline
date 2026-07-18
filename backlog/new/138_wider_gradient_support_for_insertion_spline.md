@@ -1,5 +1,7 @@
 # 138 — Reach the insertion spline's gradient past the edge zone: catch резаки/наклоны the 1-ring can't see
 
+- Complexity: medium — lab-only ρ integration-scale knob on the 1-ring gradient/steering builder (`vgrad`/`vertexDirections`) + existing eyes; literature-gated (isotropic widening predicted to lose, only anisotropic breakline-guarded reach has a basis, §7). No production touch.
+
 **Status:** new · **Author idea:** 2026-07-18 · **Owner:** — (Opus-researcher class: build the instrument, drive the ladder, write the verdict)
 
 > **Author, 2026-07-18 (verbatim):** *"при построении сплайна для вставки Штейнера использовать не

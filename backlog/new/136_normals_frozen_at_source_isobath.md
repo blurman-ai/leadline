@@ -1,5 +1,7 @@
 # 136 — Inserted points on elastic: do they inherit a frozen "downhill" normal, and should heights relax?
 
+- Complexity: hard — research: a NEW relaxation mechanism (inserted-point z as an elastic DOF that settles under the surface), not a knob on existing code; the frozen-normal over-deepening at v2 (198,200) is the first probe of the general principle. Investigation + design before any production touch.
+
 **Status:** new · **Author idea:** 2026-07-17 (in /view on the #125 defect @ v2 (198,200)) · **Owner:** —
 
 > **Author, 2026-07-17 — the bigger frame this sits inside (stated long before, restated here):**
