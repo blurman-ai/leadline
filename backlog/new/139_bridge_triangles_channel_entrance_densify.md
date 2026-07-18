@@ -110,7 +110,7 @@ Truth is held out. The chart evidence available to choose (x,y) and z:
 ## 6. Guardrails
 
 - **Lab only** (RESEARCH_LOOP rung 2): production stage4/densify untouched; /view via a probe
-  layer `surface/bridge138`, never z_geomorph.
+  layer `surface/bridge139`, never z_geomorph.
 - New points go **strictly inside faces** — and are NEVER constrained edges
   ([[constraints-are-chart-features-only]]); no snap-rounding needed (grid coords).
 - No raster anywhere; the axis/skeleton is TIN/contour geometry (TIN-only constraint).
