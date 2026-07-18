@@ -30,6 +30,7 @@ portable summaries (no formulas/algorithm detail) matching the original two dige
 | `EXEMPLAR_FRACTAL_TRANSFER_DIGEST.md` | Whether exemplar/fractal/self-similarity SHAPE transfer and roughness synthesis buy accuracy or only plausibility: the 2σ²_k doubling theorem; fractal coding (Wohlberg §IV-F), self-exemplar SR (Zontak, SelfExSR), example-based/analogies (Freeman, Yang, SRGAN), terrain synthesis (Argudo's decisive 2–3×-worse-than-bicubic table); and the DERIVATIVE-prior ceiling (Renka-Cline oracle, Stead multiquadric, Goff-Jordan) — corroborates #127's negative from the literature (#127/#127b) |
 | `ROUTING_UKC_CONFIDENCE_DIGEST.md` | UKC passability (PIANC 121-2014), advisory TIN routing cost (He 2024, Mannarini 2016), confidence/uncertainty field (Etherington 2020, Amante-Eakins 2016), AIS overlay background |
 | `HORMANN_2003_PROFILE_DIGEST.md` | HSS-2003 shortest-distance contour profiles (091 spike source, read from the full local PDF): eq. 2/3/4/5, case taxonomy, discretization; verdict in ALGO_WIKI |
+| `CHANNEL_CROSS_PROFILE_DIGEST.md` | Cross-profile channel recognition (#142, author steer 2026-07-18): bankfull rim-pair per cross-section (HydXS/Garber 2024, MDPI IJGI 2019), Steger 1998 point+orientation linking, submarine cross-section practice, V-BET/MRVBF valley-bottom, geomorphons lineage |
 
 ## Coverage table (cited-source-cluster -> digest, or reason not digested)
 

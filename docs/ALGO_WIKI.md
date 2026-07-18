@@ -94,6 +94,43 @@ kept only as areal background (Slope/Flat) weight.
   connected valley here". The #103 coherence filter was a symptom patch — being removed with
   the network wiring (#108 commit 3).
 
+## Cross-profile channel recognizer (rim-pair bankfull + point-orientation linking) — #142
+Source: HydXS/bankfull family (Garber 2024 WRR; MDPI IJGI 2019), Steger 1998 TPAMI (line points
+with orientation + linking), submarine cross-section practice (Geosphere 2018; Marine Geology
+2024), V-BET/MRVBF for the corridor-as-area; digest: docs/refs/CHANNEL_CROSS_PROFILE_DIGEST.md.
+Verdict: **ADOPT as THE channel recognizer** (author steer 2026-07-18, #140 acceptance).
+- Shape: per cross-profile of the TIN (baryDepth transects, no raster), detect a deepening whose
+  two banks rise to ~equal height (bankfull rim pair; HydXS argmax hydraulic-depth is the
+  published objective) → that profile yields a channel POINT + ORIENTATION (profile normal);
+  refine orientation by the bounding isobath edge directions; greedily chain proven profiles
+  into a centerline inside the bounding isobaths (Steger's detect-then-link template); mark the
+  crossed/contained faces Channel.
+- Why now: #140 промер showed the per-face corridor operator DOES fire on the cut (38/63) but
+  `classifyAll` and the #108 network CONTRADICT each other and the demotion erases the correct
+  answers — an architecture defect (two independent authorities for one label). The recognizer
+  replaces that arbitration: one authority, evidence = the profile chain itself.
+- Relation to neighbors: does NOT reopen Wood-1996-as-definition (still rejected — this is not a
+  per-face curvature test); does NOT depend on the contour medial axis or `thalwegFromChart`
+  (#141 CDT bug stays parked); geomorphons lineage notes our corridor probe is already the local
+  half — the rim-EQUALITY test and the LINKING stage are what it lacked.
+- Adaptations, промер-driven (#142 lab, 2026-07-18; instrument `tools/channel_profile_lab.cpp`):
+  - **Rim ≠ arm minimum.** The fluvial "bank crest" does not exist on a dredged trapezoid cut
+    into a monotone shelf (no levee): shoulder-as-whole-arm-minimum was measured unsatisfiable by
+    construction (0/33 stations, all clipped). Use the HydXS argmax level as the rim and take
+    per-arm rim levels from a BOUNDED window (30 m) beyond each spill crossing.
+  - **Orientation from the profile, isobaths only refine.** A radius-mean of ALL constrained
+    edges is hijacked by the coastline at a harbour mouth (measured: 10° across a ~59° channel).
+    Scan axial directions at the seed, keep the passing profile's normal; when refining by
+    isobath edges, depth-filter them to the profile's own (spill, bed) window.
+  - **Rim equality is slope-relative.** An oblique channel's TRUE rims differ across the ambient
+    depth gradient (Dean shelf: up to ~2 m on v2), so fixed rimTol conflates terrain anisotropy
+    with asymmetry; v2 passes at rimTol=2.0, a v3 should detrend rims by the local ambient.
+  - **Endpoint overshoots on a sparse-contour TIN.** The interpolated mesh keeps drawing a
+    rim-pair deepening 1-2 steps past the real channel end (accepted cuts 1.9-2.5 there) — the
+    recognizer's stop rule cannot fix this chart-only; the principled endpoint is maintained-depth
+    evidence from fairway soundings (#139 lane). Result on v2: 22/22 axis faces covered, 0
+    off-axis, A==B blocked only by that 2-face overshoot tail.
+
 ## Slope-area channel initiation
 Source: Montgomery-Dietrich 1992 (027, `channel_init`). Verdict: **CROSS-CHECK-ONLY**.
 - Underwater there is no precipitation: accumulation ≠ discharge; slope-area thresholds lose

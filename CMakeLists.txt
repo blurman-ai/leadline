@@ -88,6 +88,7 @@ add_library(leadline_core
   src/validate/upscale_audit.cpp
   src/validate/point_probe.cpp
   src/validate/scoreboard.cpp
+  src/validate/face_set.cpp
   src/validate/geometry_inspection_case.cpp
   src/validate/geometry_inspection_export.cpp
   src/validate/geometry_profile.cpp
@@ -262,6 +263,10 @@ target_link_libraries(profile_shape PRIVATE leadline_core)
 # --- lab: geo_scoreboard (131, per-category fidelity + smoothness across the estimator zoo) ---
 add_executable(geo_scoreboard tools/geo_scoreboard.cpp)
 target_link_libraries(geo_scoreboard PRIVATE leadline_core)
+
+# --- lab: channel_profile_lab (142, cross-profile channel recognizer: rim-pair predicate + chaining) ---
+add_executable(channel_profile_lab tools/channel_profile_lab.cpp)
+target_link_libraries(channel_profile_lab PRIVATE leadline_core)
 
 # --- probe: crossing_audit (129, who makes crossing constraints on a real ENC: ingest-only, sweepable) ---
 add_executable(crossing_audit tools/crossing_audit.cpp)

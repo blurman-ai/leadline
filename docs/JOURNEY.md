@@ -2924,3 +2924,36 @@ from the author in one sentence, cost nothing to ask, and was aimed at the weake
 conclusion. I had graded my own claims honestly enough to name which two were soft; the author simply
 told me to go and test them. One held with better reasoning, one broke. That is a much better return on
 a single sentence than agreement would have been.
+
+## 2026-07-18 — #142: the "failure" was my spec, and the table that proved the negative also disproved it
+
+The cross-profile recognizer's first run was a clean measured negative: 0/33 oracle stations
+passed the rim-pair predicate at any threshold, no seed chained, |B|=0 everywhere. The author saw
+"опять неудача". A second look at the SAME station table said otherwise: rimDelta 0.11-0.56 with
+cut 5.8-6.05 at y=260-300, hydxsD>1.6 through y=600 — the author's rim-pair signal was sitting in
+the numbers while the verdict line said none exists. What was unsatisfiable was my §2 spec: I had
+formalized "берег поднимается до примерно одинаковой высоты" as shoulder = MINIMUM depth over the
+whole arm, strictly inside the transect — a fluvial bank-crest assumption. A dredged trapezoid cut
+into a monotone shelf has no levee; a raw-depth dump along one transect (5 m steps, the промер
+that settled it) showed the arm minimum always walks to the transect edge, with millimetre-scale
+interior minima only. Zero detections regardless of thresholds, by construction.
+
+Fixes were mostly the literature we had already digested, used properly this time: the HydXS
+argmax (cited from day one, but v1 only PRINTED it) became the rim level, per-arm rims moved to
+bounded 30 m windows beyond the spill crossings; and orientation moved from "mean of all
+constrained edges in 50 m" — which the coastline hijacks at the mouth (10° across a ~59° channel)
+— to the author's own sentence read literally: the proven profile gives the orientation, isobath
+edges only refine (implemented as a 12-direction axial scan; refinement edges depth-filtered to
+the profile's own spill..bed window). Same fixture, same промер: 32/33 stations detect, both
+seeds chain, the chain covers all 22 axis faces with zero off-axis centers, and A==B fails by
+exactly two faces — both past the analytic channel end, where the sparse-contour TIN goes on
+drawing a rim-pair deepening that the terrain no longer has. That endpoint belongs to fairway
+soundings (#139), not to more thresholds here.
+
+Two lessons worth the ink. A negative промер indicts the weakest link in the chain
+hypothesis-spec-code, and the spec is a link: I checked Sonnet's code and the fixture before
+suspecting my own formalization, though the disproof was in the very table the tool printed.
+And terrain vetoed a "reasonable" default: cross-sections perpendicular to the axis are the
+textbook choice, but a channel crossing its shelf's depth gradient obliquely has legitimately
+unequal rims in exactly that direction — the equal-rim direction on v2 is shore-parallel, and only
+the profile itself could tell us that.
