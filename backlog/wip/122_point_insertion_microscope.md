@@ -355,3 +355,69 @@ can arbitrate per point; (3) the ladder makes the decision falsifiable: geo-z lo
 rollback becomes an evidenced decision; geo-z winning on slopes while harming flats/walls → the
 fix is scoping, not deletion; N-iso converging to truth while G-iso stays confetti → what retires
 is the raw field READ (displayed surface becomes the densified TIN), not the machinery.
+
+## 12. Status report (2026-07-12, appended — reconciled against `git log` and `docs/JOURNEY.md`)
+
+**Delivered.** All 11 commits landed (commit 10 partially — see below):
+
+| Commit | SHA | What |
+|---|---|---|
+| 0 | `5ebf6b4` | task file |
+| 1 | `53cd092` | `strictlyInsideFace` exported from `refine.h`; dup deleted from `upscale_lab.cpp` |
+| 2 | `b1741cd` | `lab_scene.{h,cpp}` extracted from `isobath_gate.cpp` |
+| 3 | `7cb3a45` | `iso_eye` pt.1 — `toSegments`/`IsoStats`/`isoStats` |
+| 4 | `bb971dc` | `iso_eye` pt.2 — `sampledSubTin`/`faceLattice` + face-subset arg |
+| 5–8 | `4e0cc07` | `point_probe` core (`ZRule`/`zByRule`/`insertProbe`/`pickNextProduction`/`pickAtWorld`/`probeContext`/`scoreWindow`) |
+| 9 | `3db65ee` | `tools/point_lab.cpp` CLI skeleton, `--pick next --z p1\|geo\|hss` |
+| — | `5270d5f` | L2 verdict row appended to §9 |
+| — | `d8a13e9` | 4 defects fixed (see below) |
+| 10 (partial) + 11 | `3d4f93d` | window-only stdout plot data + `tools/plot_point_lab.py`; first gate pair. `--spot`/`--group N` still **deferred** — commit 10 is not fully closed. (`--at` was later built under #123 — see correction below.) |
+| docs | `61fdd48` | `docs/JOURNEY.md` cell-pilot write-up |
+
+**Byte-identical extraction промеры held throughout** (commits 1–4); 347/347 tests green at every step.
+
+**The cell-pilot finding (the headline result of this task, not just plumbing).** #122 was run as a
+role-split pilot: the extraction commits (1–4) by the strong model, the microscope core + CLI
+(5–9) by Sonnet from the spec alone, no repo context. It built, all tests green, all промеры
+present — "done" by the classic bar. Adversarial acceptance (3 finder agents × Opus, each finding
+independently verified) then caught **4 real defects that had passed all 347 tests**, fixed in
+`d8a13e9`:
+1. `truthAtNearest` dropped the truth-grid origin `x0/y0` in the world→index inverse — masked only
+   because the test scene fixes `x0=0`; would corrupt `TRUTH=`/`err=` on any georeferenced crop.
+2. `insertProbe` indexed `triangles[(size_t)-1]` on a rejected pick (`face<0`) — UB the deferred
+   `--at` CLI path would have hit.
+3. `hLocalMean` averaged the 0.0 no-correspondence sentinel (understating up to 3×) and was
+   mislabeled as the estimator's bandwidth base, though the default path never uses it
+   (`meanIncidentLen` is what's actually used) — now carries an explicit
+   `hLocalFromEstimator=false` flag.
+4. The window wrinkle score went silently blind on sliver-adjacent free edges — now counts
+   `windowFreeEdges`/`measuredEdges` so `unverified:` names the gap.
+
+Lesson recorded in JOURNEY (2026-07-11): green tests proved the tool ran, not that it was honest —
+the instrument itself printed a self-misreporting number (finding 3), and it took the
+agent-operable acceptance step (numbers + adversarial verify), not diff-reading, to catch it. 4/4
+escapes passed the local gate, 0/4 passed acceptance.
+
+**Ladder progress vs the §6 plan.** Only L1 and L2 were run and verdicted inside #122 itself
+(§9 rows 1–2, both on point `(840.8,764.8)`, window 150 m):
+- **L1 (control, `--z p1`): ACCEPT.** rmseP1 0.082→0.069 (+16%), N-iso held, invariants clean —
+  locally reproduces #117 ("P1 densification does not hurt"). Gate: `gates/122_point_lab_p1.png`.
+- **L2 (`--z geo`): REJECT.** Same pick — err −0.913 vs L1's −0.086 (10×), rmseP1 poisoned 8×
+  (0.082→0.689), a straight naive isobath gains a 4.9° jag. Corner traces name the cause: all
+  three MLS fits agree (coh=1.00) and confidently pull ~0.8 m toward the surrounding 10 m ring —
+  the confetti mechanism caught at birth, on a single point. Gate: `gates/122_point_lab_geo.png`.
+- **L3 (`--z hss`) and L4 (placement)** were **not run under #122.** Per the author's 2026-07-11
+  steer "the eye exists so there are no forks" ([[iterate-hypotheses-no-forks]]), the WHY-does-geo-lose
+  investigation continued as its own task, **#123**, using this microscope as its iteration
+  instrument rather than staying inside #122's ladder rungs. #123's own arc (battery-driven, not
+  hand-picked points; decluster MIXED; then a Case1 composite that beat naive on every synthetic
+  stratum) is logged there and in `docs/JOURNEY.md` 2026-07-11/12 — **not duplicated here.** Per
+  memory ([[case1-estimator-status]]), that synthetic win has since been found NOT to transfer to
+  real charts; production is untouched either way.
+
+**What's still open in #122 itself, if anyone picks it back up** (corrected 2026-07-17 — the
+original note overstated: `--at WX WY` and `--z case1` WERE subsequently built under #123, see
+`tools/point_lab.cpp` usage): commit 10's `--spot`/`--group N` modes (sequential greedy re-pick
+over an evolving mesh) were never built.
+The task's own two-row ladder (L1/L2) stands as the instrument's validation, not as a completed
+rollback-vs-fix verdict — that verdict now lives in #123's later results.
