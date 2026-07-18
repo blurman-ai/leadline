@@ -230,6 +230,134 @@ LL_TEST(scoreboard_category_dihedral)
   CHECK(a.naiveMeanDeg > 0.0); // P1 is faceted (C0, not C1) — a real crease baseline
 }
 
+// #132 test 1: sweeping a knob over the SINGLE value equal to its own entry default reproduces the
+// baseline exactly, so every delta is 0.0 — the delta math itself (sMean-bMean etc.) is sound.
+LL_TEST(sweep_identity_at_default)
+{
+  LabScene sc = buildLabScene("v2");
+  const WallField wf = buildWallField(sc.mesh.dcel, sc.mesh.tin);
+  const LevelLines ll = buildLevelLines(sc.mesh.chart);
+  const ScoreCtx ctx{sc, wf, ll};
+  const VerifSeabedParams p;
+  SweepSpec spec;
+  spec.knob = SweepKnob::HScale;
+  spec.values = {sc.mesh.af.params.hScale}; // == entry default, by construction
+  spec.board.stride = 6;
+  spec.board.methods = allEst();
+  spec.board.categorize = [p](double wx, double wy) { return categorizeV2Node(p, wx, wy); };
+  const SweepResult r = runSweep(ctx, spec);
+  REQUIRE(r.perValue.size() == 1);
+  const DeltaGrid d = sweepDelta(r.baseline, r.perValue[0]);
+  for (int c = 0; c < kGeoCatCount; ++c)
+  {
+    for (int e = 0; e < kEstColCount; ++e)
+    {
+      const CatEstDelta &x = d[static_cast<std::size_t>(c)][static_cast<std::size_t>(e)];
+      CHECK(x.dMean == 0.0 && x.dWorst == 0.0 && !x.worstMoved && x.dBracketViol == 0);
+    }
+  }
+}
+
+// #132 test 2: the Naive column reads only baryDepth(tin,...) — never AnisoParams — so across EVERY
+// swept value of EVERY knob its delta is exactly 0.0 in every category: the control column proving
+// the sweep only reaches the estimators that actually consult af.params.
+LL_TEST(sweep_naive_column_invariant)
+{
+  LabScene sc = buildLabScene("v2");
+  const WallField wf = buildWallField(sc.mesh.dcel, sc.mesh.tin);
+  const LevelLines ll = buildLevelLines(sc.mesh.chart);
+  const ScoreCtx ctx{sc, wf, ll};
+  const VerifSeabedParams p;
+  const SweepKnob knobs[5] = {SweepKnob::AMax, SweepKnob::KRing, SweepKnob::HScale, SweepKnob::Decluster,
+                              SweepKnob::Tension};
+  for (const SweepKnob knob : knobs)
+  {
+    SweepSpec spec;
+    spec.knob = knob;
+    spec.values = {0.0, 1.0, 3.0}; // spans both branches of the bool knobs too
+    spec.board.stride = 8;
+    spec.board.methods = allEst();
+    spec.board.categorize = [p](double wx, double wy) { return categorizeV2Node(p, wx, wy); };
+    const SweepResult r = runSweep(ctx, spec);
+    for (const ScoreboardGrid &g : r.perValue)
+    {
+      const DeltaGrid d = sweepDelta(r.baseline, g);
+      for (int c = 0; c < kGeoCatCount; ++c)
+      {
+        const CatEstDelta &naive = d[static_cast<std::size_t>(c)][est(EstCol::Naive)];
+        CHECK(naive.dMean == 0.0 && naive.dWorst == 0.0 && !naive.worstMoved && naive.dBracketViol == 0);
+      }
+    }
+  }
+}
+
+// #132 test 3: same ctx + spec → byte-identical baseline and per-value grids twice.
+LL_TEST(sweep_deterministic)
+{
+  LabScene sc = buildLabScene("v2");
+  const WallField wf = buildWallField(sc.mesh.dcel, sc.mesh.tin);
+  const LevelLines ll = buildLevelLines(sc.mesh.chart);
+  const ScoreCtx ctx{sc, wf, ll};
+  const VerifSeabedParams p;
+  SweepSpec spec;
+  spec.knob = SweepKnob::KRing;
+  spec.values = {1.0, 2.0, 3.0, 4.0};
+  spec.board.stride = 8;
+  spec.board.methods = allEst();
+  spec.board.categorize = [p](double wx, double wy) { return categorizeV2Node(p, wx, wy); };
+  const SweepResult a = runSweep(ctx, spec);
+  const SweepResult b = runSweep(ctx, spec);
+  REQUIRE(a.perValue.size() == b.perValue.size());
+  for (int c = 0; c < kGeoCatCount; ++c)
+  {
+    for (int e = 0; e < kEstColCount; ++e)
+    {
+      const CatEstStat &xa = a.baseline[static_cast<std::size_t>(c)][static_cast<std::size_t>(e)];
+      const CatEstStat &xb = b.baseline[static_cast<std::size_t>(c)][static_cast<std::size_t>(e)];
+      CHECK(xa.n == xb.n && xa.sumAbs == xb.sumAbs && xa.worstAbs == xb.worstAbs);
+    }
+  }
+  for (std::size_t i = 0; i < a.perValue.size(); ++i)
+  {
+    for (int c = 0; c < kGeoCatCount; ++c)
+    {
+      for (int e = 0; e < kEstColCount; ++e)
+      {
+        const CatEstStat &xa = a.perValue[i][static_cast<std::size_t>(c)][static_cast<std::size_t>(e)];
+        const CatEstStat &xb = b.perValue[i][static_cast<std::size_t>(c)][static_cast<std::size_t>(e)];
+        CHECK(xa.n == xb.n && xa.sumAbs == xb.sumAbs && xa.worstAbs == xb.worstAbs && xa.bracketViol == xb.bracketViol);
+      }
+    }
+  }
+}
+
+// #132 test 4: after runSweep touches af.params for every swept value (aMax AND method), the field
+// is restored to its EXACT entry snapshot — no knob leaks into whatever the caller runs next.
+LL_TEST(sweep_restores_params)
+{
+  LabScene sc = buildLabScene("v1");
+  const WallField wf = buildWallField(sc.mesh.dcel, sc.mesh.tin);
+  const LevelLines ll = buildLevelLines(sc.mesh.chart);
+  const ScoreCtx ctx{sc, wf, ll};
+  sc.mesh.af.params.aMax = 5.5; // a deliberately non-default entry state
+  sc.mesh.af.params.method = SurfaceMethod::CloughTocher;
+  const AnisoParams entry = sc.mesh.af.params;
+  SweepSpec spec;
+  spec.knob = SweepKnob::AMax;
+  spec.values = {1.0, 2.0, 8.0};
+  spec.board.stride = 8;
+  spec.board.methods = allEst();
+  spec.board.categorize = [](double wx, double) { return wx < 500.0 ? GeoCat::Channel : GeoCat::Slope; };
+  const SweepResult discarded = runSweep(ctx, spec);
+  (void)discarded;
+  CHECK(sc.mesh.af.params.aMax == entry.aMax);
+  CHECK(sc.mesh.af.params.kRing == entry.kRing);
+  CHECK(sc.mesh.af.params.hScale == entry.hScale);
+  CHECK(sc.mesh.af.params.declusterStencil == entry.declusterStencil);
+  CHECK(sc.mesh.af.params.method == entry.method);
+  CHECK(sc.mesh.af.params.tension == entry.tension);
+}
+
 // #131 test 6: the v2 scene's held-out truth IS sampleVerifSeabed(default params) — guard against a
 // silent desync between the mesh's truth and the analytic categorizer that reads the same params.
 LL_TEST(scoreboard_v2_params_in_sync)
