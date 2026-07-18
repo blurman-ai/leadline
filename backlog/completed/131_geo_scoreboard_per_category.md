@@ -1,10 +1,25 @@
 # 131 — geo_scoreboard: the per-category fidelity + smoothness scoreboard (BRIEF §7 materialized)
 
-**Status:** wip (built + first run done, 2026-07-17; uncommitted) · **Author steer:** 2026-07-17 ("настройка процесса… оптимальных метрик по
+**Status:** completed · **End date:** 2026-07-17 (committed d3abca5) · **Author steer:** 2026-07-17 ("настройка процесса… оптимальных метрик по
 гладкости и по идентичности геоморфологическим категориям — канал, склон, тальвег, стена, банка,
 яма и т.д."; decided same day: head block = per-category accuracy strata; feature-detector
 identity = a LATER separate task) · **Owner:** Opus (spec by Fable; design verified against
 sources by a max-effort Plan pass 2026-07-17)
+
+> **Done — what this produced, for the next session:**
+> - `geo_scoreboard [v1|v2] [stride] [--methods ...] [--k] [--no-smooth]` +
+>   `src/validate/scoreboard.{h,cpp}` + 8 invariant tests. Deterministic; partition exact.
+> - **The authoritative first run is §8** (v2 stride 1): naive is the floor almost everywhere;
+>   ct wins ONLY curvature-anchored categories (thalweg −10%, bank −4%) and LOSES where curvature
+>   must be invented (pit, escarp); mls dominated + thousands of bracket violations; hss/case1 win
+>   only nearshore. Every claim names its category row (population rule).
+> - **Ceiling analysis (§8): a PERFECT category-gated ct moves the whole field only −1.25%** —
+>   estimator-level headroom is nearly exhausted on this fixture.
+> - **Author decision (2026-07-17): dig at the flat+channel error (14.7% of field error on 4.7%
+>   of nodes, channel entrance ~(605,70)) — bridge triangles, a TRIANGULATION lever → #138.**
+> - Follow-ups spun off: #132 (sweep, Sonnet), #128 (curvy fixture → re-baseline §8 after),
+>   per-category level *set* for smoothness (deferred, §8 Build state), real-chart categorizer
+>   on the NodeCategorizer seam (deferred, §9).
 
 ## 1. Context and goal
 
@@ -230,6 +245,18 @@ Population = each category's in-hull truth nodes at full resolution. Per-categor
 6. **The biggest naive headroom (flat 1.313, channel 0.982) is a TRIANGULATION problem, not an estimator one** — the channel-entrance bed (605,70), where coarse-TIN bridge triangles span the dredged cut (#123 faceEscapesStrip); NO estimator helps there (all ≥ naive). Points at the TIN topology / #130 coastline-stencil, not the depth rule.
 
 **Next candidate (what the scoreboard chooses):** the estimator-level win available is ct on thalweg/bank (modest, and it must be gated OFF on pit/escarp — a curvature-confidence gate, the idea #127 superseded but which the per-category split now re-motivates precisely). The LARGER headroom (flat/channel) is triangulation, a separate lever from the depth estimator. Production untouched.
+
+### Ceiling analysis + author decision (2026-07-17, closes the task)
+
+Weighted from the §8 table (population = the same stride-1 grid): even a PERFECT category gate —
+ct exactly on its winning categories (thalweg/bank/flat), naive elsewhere, chosen by TRUTH —
+moves the whole-field mean|err| only 0.3758 → 0.3711 = **−1.25%**. Meanwhile flat+channel hold
+**14.7% of total field error on 4.7% of nodes** and NO estimator moves them (finding 6): the
+error lives in the TIN topology (bridge triangles spanning the dredged cut at the channel
+entrance), not in any depth rule. **Author (2026-07-17): "беру bridge-треугольники (данные
+указывают туда)"** → spun off as **#138** (channel-entrance densification); the ct
+curvature-confidence gate is a parallel estimator lane (measured ceiling −1.25% field-level,
+but it removes ct's pit/escarp regressions — see `tools/curvature_gate.cpp` session).
 
 ### Build state (2026-07-17, uncommitted — 11 planned commits' worth of code)
 
