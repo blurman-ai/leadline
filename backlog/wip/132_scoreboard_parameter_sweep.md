@@ -1,7 +1,7 @@
 # 132 — Parameter sweep over the scoreboard: tune knobs against per-category worst-case
 
-**Status:** new · **Blocked by:** #131 (geo_scoreboard must exist) · **Owner:** Sonnet
-(spec by Fable; acceptance by the strong model per docs/RESEARCH_LOOP.md)
+**Status:** wip · **Start Date:** 2026-07-18 · **Blocked by:** #131 (geo_scoreboard must exist, DONE) ·
+**Owner:** Sonnet (spec by Fable; acceptance by the strong model per docs/RESEARCH_LOOP.md)
 
 ## 1. Context and goal
 
@@ -65,6 +65,29 @@ Determinism: same invocation → byte-identical output (double-run diff is the �
 
 | # | knob | range | category most improved (worst-case) | category most harmed | verdict |
 |---|---|---|---|---|---|
+| 1 | hScale | 0.25:2.0:0.25, v2, stride 2, all 6 methods (`--sweep hScale=0.25:2.0:0.25`) | thalweg (Δmean −0.674 @0.25, flat −0.665, channel −0.305, bank −0.208 — all monotonic vs v, largest swing at the low end) | **pit** (Δmean **+0.064 @0.25** — worse at the SAME v that helps thalweg/flat/channel/bank most; slope also flips sign at 0.25, +0.010, though marginal) | measured, **not accepted** — pending strong-model review (RESEARCH_LOOP §Accept; Sonnet scope) |
+
+**Sonnet's measured note (not a verdict, factual only):** naive/tangent/ct/hss/case1 columns are the
+control and print exactly `dM+0.000` for every category at every swept `v` (confirms hScale only
+reaches the MlsC0 correction path). mls deltas are **monotonic in v** for every category except pit
+and slope, which are non-monotone (best around v=0.5–0.75, worse again at the v=0.25 extreme) — by
+[[worst-case-not-average]], **no single hScale value is a pure win**: v=0.25 is the best mean-improver
+for 8/10 categories but is simultaneously the worst point tested for pit. Full per-category Δmean
+table (mls column) across all 8 values is in the run output, not reproduced here — rerun via
+`geo_scoreboard v2 --sweep hScale=0.25:2.0:0.25` (deterministic, ~30s).
+
+**Implementation note surfaced during this task (kept honest per §"Self-checking conclusions"):**
+the first `runSweep` draft mutated `af.params` in place and left `af.vgrad`/`af.dirs` untouched —
+this is CORRECT for aMax/hScale/kRing/decluster (read live per query inside `vertexSteer`/
+`mlsC0At`/`kRingNodes`, confirmed by measured nonzero deltas), but SILENTLY NO-OPS `tension`
+(baked into `af.vgrad` once inside `buildAnisoField`'s `tensionGradients` call, never re-read per
+query — measured: `--sweep tension=0:1:1` printed `dM+0.000` for every column at v=0, which is
+wrong, tension≠default there). Fixed by having `runSweep` rebuild the whole `AnisoField` per swept
+value via the already-exported `buildAnisoField(tin, dcel, params)` (not a change to production
+code — production already calls this same function; the sweep tool just re-invokes it with the
+knob applied) and restoring the full entry `AnisoField` afterward. Re-verified: `tension=0:1:1` now
+shows real deltas on tangent/ct (which consume `af.vgrad`) and correctly stays `+0.000` on mls
+(which fits its own local quadratic per query, never touching `af.vgrad`) — internally consistent.
 
 ## 7. Guardrails
 
