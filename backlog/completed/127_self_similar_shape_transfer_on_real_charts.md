@@ -1,9 +1,11 @@
 # 127 — Self-similar SHAPE TRANSFER of the between-contour profile, validated on REAL charts
 
-**Status:** measured — **NEGATIVE, kill criterion met (§4.1 + §4.3 of the original brief)** ·
-**Author steer:** 2026-07-12 ("нужной кривизны нет в данных — идея в том, чтобы подобрать кривизну по
-типа фрактальной упаковке того, что есть … перенос ФОРМЫ по самоподобию именно! … поставь задачу по
-исследованию на картах") · **Start Date:** 2026-07-17 · **Owner:** —
+**Status:** **COMPLETED — NEGATIVE (whole transfer arc closed).** The author's self-similarity
+hypothesis, taken through every form it could take (shape, roughness, normals, cross-scale-band), did
+not survive contact with the data or the literature. Kill criteria met (§4.1 + §4.3); the extended
+arc is §9. · **Author steer:** 2026-07-12 ("нужной кривизны нет в данных — идея в том, чтобы подобрать
+кривизну по типа фрактальной упаковке того, что есть … перенос ФОРМЫ по самоподобию именно! … поставь
+задачу по исследованию на картах") · **Start:** 2026-07-17 · **Closed:** 2026-07-18 · **Owner:** —
 
 ## 0. Verdict (read this first)
 
@@ -194,3 +196,87 @@ the same seabed, so the verdict is unchanged:
 grid US409860 builds a 45 205-vertex mesh, and `case1_cv` runs on it directly: bank naive 7.87 / geo 8.21,
 pit 10.97 / 10.82, slope 0.26 / 0.71, ALL naive 8.13 / geo 8.24. So the chart #127 was specified on now
 carries its own estimator numbers, not borrowed ones.
+
+## 9. The extended arc (#127b) — every OTHER form of the transfer idea, also closed
+
+Once shape transfer (§0–§8) failed, the hypothesis was pursued through every remaining form it could
+take, so the negative is a real dead-end and not a straw man. Each was measured on our own data or
+settled by primary literature. All instruments are lab-only; production (`geomorphDepthAt`/stage4)
+was never touched.
+
+### 9.1 Roughness synthesis — PROVEN to raise error
+Not a measurement but a theorem (`docs/refs/EXEMPLAR_FRACTAL_TRANSFER_DIGEST.md` §A):
+`MSE_s = 2·σ²_k` (Marcotte-Allard 2018; Chilès-Delfiner 2012). Adding correctly-covarianced roughness
+to the best estimate exactly **doubles** the error variance (+41% RMSE), for any covariance model.
+Corroborated by every terrain-synthesis paper (Argudo 2018: example-based amplification is **2–3×
+worse than plain bicubic** vs real 2 m truth; SRGAN scores below bicubic). Legit use of roughness =
+the confidence field only (BRIEF §0.5), never the depth value.
+
+### 9.2 Transfer better NORMALS/gradients — doubly closed
+Instrument `tools/normal_gap.cpp` (thin a dense real chart, its own dense TIN = truth, compare the
+CT spline's per-vertex gradients). On **production-realistic** input (all charted contours kept — they
+are immutable, the pipeline never drops them — only soundings thinned, `keepLevel=1`):
+- normals are already **directionally near-perfect: median angle ≈0°, magnitude ratio 1.00**;
+- residual = collapse-to-flat far from soundings (~9→24% as distance grows) = a sounding-DENSITY
+  problem (the escarpment), not a normals one.
+And the ceiling above that: Renka-Cline 1984's "true-derivatives ORACLE" — *perfect* gradients buy
+≈half a digit on the mean and WORSEN the max error. So the direction is closed from both ends: there
+is almost no normal error to recover, and even a perfect oracle wouldn't help the worst case.
+(Correction logged: a first pass used `keepLevel=2`, dropping contours too, and over-stated the gap —
+that measured the decimation, not the estimator. Skeptic check with all contours kept halved it.)
+
+### 9.3 Cross scale-band transfer — no shared seabed in our corpus
+Instrument `tools/scale_band_subset.py` (reads RAW ENC lon/lat, bypassing our per-chart-localized
+`.chart` frame). The IHO "ladder" (S-4/S-67, Skopeliti 2020) predicts a coarse chart's soundings are a
+subset of the fine chart's. Measured on every cross-band overlap we have: coastal(band-3) and
+harbour(band-5) soundings sit over **disjoint water** (US3CA14M has 2801/2804 points in the open
+Pacific, **0** inside SF Bay where US5CA13M lives; NY identical). No band-4-approach cell overlaps
+either band-5 harbour cell. **The transfer's geometry is simply absent from the data** — you cannot
+apply a harbour-learned prior to a coastal chart when they never cover the same seabed.
+
+### 9.4 The residual it pointed at — curvature-confidence gate — also a measured negative
+The one thing left after transfer died: route CT off where curvature is unanchored. Instrument
+`tools/curvature_gate.cpp` (v2, |err| by distance to nearest sounding). Signal is real (CT regresses
+vs naive 14→17→35% as distance grows) but **no gate variant beats plain naive** (naive 0.374, ct
+0.454, far→naive 0.426, far→mls 0.464), the worst CT regression sits 23 m from a sounding (distance
+can't catch it), and mls — which wins the escarpment knee locally (0.17 vs ct 1.70) — is the WORST
+method overall (0.523). It is a per-population **routing** problem (Case1Route's domain), not a single
+gate; sounding-distance is not a clean router. Full state: [[case1-estimator-status]].
+
+### 9.5 What survived
+- HSS's linear diagonal **is** the correct conditional mean between contours; the residual is
+  variance the cross-contour position cannot see, and no `g(t)` sees it either.
+- Self-affinity is real but is a statement about *roughness statistics*, not a recoverable *shape*
+  (Mandelbrot's own distinction); the seafloor has **no single transferable Hurst H** (bathymetry
+  H≈0.46 but ν ranges 0.4–0.9, scale-broken, anisotropic, usually *assumed* not measured —
+  Goff/Herzfeld/Gagnon/Mark-Aronson).
+- One reusable guard (the real transferable lesson): **when a prior is LEARNED using a quantity the
+  query will not have, score it under an assignment that does not consult that quantity** — else the
+  validation inherits the very bias it exists to catch (the §3 censoring trap).
+
+## 10. Cost accounting (this is the point of the record)
+
+The shape of this task: **the author voiced one hypothesis and read one verdict.** Everything between
+was delegated and measured.
+- **Research (background agents): ~137 min wall-clock, ~505k tokens**, across 4 agents —
+  chart-standards/generalization (13.5 min), fractal/exemplar/derivative-prior literature (73.9 min),
+  seafloor-Hurst primary sources (41.5 min), PDF re-download+verify after a reboot (8.3 min).
+- **Instruments built & driven (foreground):** `profile_shape.cpp`, `normal_gap.cpp`,
+  `scale_band_subset.py`, `curvature_gate.cpp` — each deterministic, kept, self-documenting.
+- **Knowledge captured:** 3 new/upgraded digests in `docs/refs/`
+  (`EXEMPLAR_FRACTAL_TRANSFER_DIGEST.md`, `SCALE_BANDS_CROSS_SCALE_TRANSFER_DIGEST.md`,
+  `CHART_STANDARDS_GENERALIZATION_DIGEST.md` §E upgraded to verified), 8 primary PDFs persisted in
+  `data/refs/`, ALGO_WIKI verdicts, this task, and [[case1-estimator-status]].
+- **Author time:** stating the idea, and reading this verdict. That asymmetry — one sentence of
+  intent, a couple of hours of delegated adversarial research returning a defensible negative — is the
+  method this repo is documenting.
+
+## 11. Changed files (whole arc)
+
+- `tools/profile_shape.cpp`, `tools/normal_gap.cpp`, `tools/curvature_gate.cpp` (+ CMake), and
+  `tools/scale_band_subset.py` (new instruments).
+- `docs/refs/EXEMPLAR_FRACTAL_TRANSFER_DIGEST.md`, `SCALE_BANDS_CROSS_SCALE_TRANSFER_DIGEST.md` (new),
+  `CHART_STANDARDS_GENERALIZATION_DIGEST.md`, `TIN_INTERPOLATION_SMOOTHNESS_DIGEST.md`, `README.md`
+  (updated); `data/refs/*.pdf` (8, gitignored).
+- `docs/ALGO_WIKI.md`, `docs/JOURNEY.md`; `backlog/wip/123_*` (direction corrected).
+- No production/pipeline code touched.

@@ -3,8 +3,10 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <vector>
 
 #include "geomorph/wall_zdouble.h"
+#include "interpolate/aniso_estimator.h"
 #include "interpolate/hormann_profile.h"
 #include "point.h"
 #include "seabed.h"
@@ -145,5 +147,55 @@ struct CatDihedral
 // Free-edge dihedral over the edges whose BOTH faces are in cat, for the CURRENT SurfaceMethod on
 // ctx.sc.mesh (the caller toggles for per-method rows); the naive pair comes free from edgeDihedral.
 [[nodiscard]] CatDihedral categoryDihedral(const ScoreCtx &ctx, const std::vector<GeoCat> &faceCat, GeoCat cat);
+
+// The live AnisoParams sweep axis (backlog #132, §2): the CLI's --sweep argument names one of
+// these. kRing/decluster/tension truncate the swept double (kRing → int; decluster/tension →
+// value != 0.0); aMax/hScale use it directly.
+enum class SweepKnob : std::uint8_t
+{
+  AMax,
+  KRing,
+  HScale,
+  Decluster,
+  Tension
+};
+
+// Writes ONE field of params from a sweep value; the caller owns snapshot/restore (runSweep does).
+void setSweepKnob(AnisoParams &params, SweepKnob knob, double value);
+
+struct SweepSpec
+{
+  SweepKnob knob;
+  std::vector<double> values; // one scoreboardAudit run per value, in this order
+  ScoreboardSpec board;       // stride/methods/categorize — same shape as the errors block
+};
+
+struct SweepResult
+{
+  ScoreboardGrid baseline;              // scoreboardAudit at the ENTRY params (knob untouched)
+  std::vector<ScoreboardGrid> perValue; // grid[i] = board run with the knob set to spec.values[i]
+};
+
+// Runs the baseline once at the entry AnisoField, then one scoreboardAudit per swept value with
+// ONLY the named knob changed from entry params (a FULL AnisoField rebuild via buildAnisoField,
+// not a params-only mutation — `tension` is baked into vgrad at construction and never re-read
+// per query, so a params-only write would silently no-op it; the other knobs are read live and
+// pay only the extra rebuild cost). Restores ctx.sc.mesh.af to the exact entry snapshot before
+// returning — no knob, and no rebuilt field, leaks past this call.
+[[nodiscard]] SweepResult runSweep(const ScoreCtx &ctx, const SweepSpec &spec);
+
+// One (category × estimator) cell of a DELTA block — swept run minus baseline. VALUES only, same
+// canon #100 rule as CatEstStat: the CLI forms no verdict here, the agent does in the task's §6.
+struct CatEstDelta
+{
+  double dMean = 0.0;      // Δ mean|err| = sweptMean − baselineMean (0 when both n==0)
+  double dWorst = 0.0;     // Δ worst|err| = swept.worstAbs − baseline.worstAbs
+  bool worstMoved = false; // true iff the (x,y) of the worst node differs from the baseline's
+  int dBracketViol = 0;    // Δ bracket violations
+};
+using DeltaGrid = std::array<std::array<CatEstDelta, kEstColCount>, kGeoCatCount>;
+
+// Per (category × estimator) delta of swept vs baseline — pure subtraction, no I/O.
+[[nodiscard]] DeltaGrid sweepDelta(const ScoreboardGrid &baseline, const ScoreboardGrid &swept);
 
 } // namespace leadline

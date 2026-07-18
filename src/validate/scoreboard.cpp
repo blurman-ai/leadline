@@ -296,6 +296,71 @@ bool freeInCatEdge(const Stage4Mesh &mesh, const std::vector<GeoCat> &faceCat, G
 }
 } // namespace
 
+void setSweepKnob(AnisoParams &params, SweepKnob knob, double value)
+{
+  switch (knob)
+  {
+  case SweepKnob::AMax:
+    params.aMax = value;
+    return;
+  case SweepKnob::KRing:
+    params.kRing = static_cast<int>(value);
+    return;
+  case SweepKnob::HScale:
+    params.hScale = value;
+    return;
+  case SweepKnob::Decluster:
+    params.declusterStencil = value != 0.0;
+    return;
+  case SweepKnob::Tension:
+    params.tension = value != 0.0;
+    return;
+  }
+}
+
+SweepResult runSweep(const ScoreCtx &ctx, const SweepSpec &spec)
+{
+  const AnisoField entry = ctx.sc.mesh.af; // full snapshot: params AND the precomputed grads/vgrad
+  SweepResult result;
+  result.baseline = scoreboardAudit(ctx, spec.board); // af still at its entry state here
+  result.perValue.reserve(spec.values.size());
+  for (const double v : spec.values)
+  {
+    AnisoParams p = entry.params; // only ONE field differs from baseline per run
+    setSweepKnob(p, spec.knob, v);
+    // FULL rebuild, not a params-only mutation: `tension` is baked into vgrad inside
+    // buildAnisoField (tensionGradients runs once at construction) and never re-read per query —
+    // a params-only mutation would silently no-op that knob (measured: 0.000 delta at tension=0
+    // vs the tension=1 baseline). aMax/hScale/kRing/decluster ARE read live per query, so the
+    // rebuild is a no-op-equivalent for them beyond the recompute cost.
+    ctx.sc.mesh.af = buildAnisoField(ctx.sc.mesh.tin, ctx.sc.mesh.dcel, p);
+    result.perValue.push_back(scoreboardAudit(ctx, spec.board));
+  }
+  ctx.sc.mesh.af = entry; // no knob, and no rebuilt field, leaks past this call
+  return result;
+}
+
+DeltaGrid sweepDelta(const ScoreboardGrid &baseline, const ScoreboardGrid &swept)
+{
+  DeltaGrid d{};
+  for (int c = 0; c < kGeoCatCount; ++c)
+  {
+    for (int e = 0; e < kEstColCount; ++e)
+    {
+      const CatEstStat &b = baseline[static_cast<std::size_t>(c)][static_cast<std::size_t>(e)];
+      const CatEstStat &s = swept[static_cast<std::size_t>(c)][static_cast<std::size_t>(e)];
+      CatEstDelta &out = d[static_cast<std::size_t>(c)][static_cast<std::size_t>(e)];
+      const double bMean = b.n > 0 ? b.sumAbs / b.n : 0.0;
+      const double sMean = s.n > 0 ? s.sumAbs / s.n : 0.0;
+      out.dMean = sMean - bMean;
+      out.dWorst = s.worstAbs - b.worstAbs;
+      out.worstMoved = s.worstX != b.worstX || s.worstY != b.worstY;
+      out.dBracketViol = s.bracketViol - b.bracketViol;
+    }
+  }
+  return d;
+}
+
 CatDihedral categoryDihedral(const ScoreCtx &ctx, const std::vector<GeoCat> &faceCat, GeoCat cat)
 {
   CatDihedral d;
