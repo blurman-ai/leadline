@@ -20,8 +20,10 @@ Mechanism, seen with the profile eye (`case1_profile v2 70 540 670 4` across the
   around the cut — the information is on the chart.
 - But the TIN's nodes there are all RIM nodes (10 m and shallower) plus backshore land nodes
   (one face corner at −7.0 m, x=650): coarse generalized contours put nodes every ~30 m
-  along-contour, and the cut is ~80 m wide → faces **bridge** rim→rim and rim→shore,
-  and the bed has NO node until the first axis sounding at y=120 (`V 120.0 12.000`).
+  along-contour, and the cut is ~80 m wide → faces **bridge** rim→rim and rim→shore.
+  On the axis cut, the first bed-depth node its faces meet is the sounding at y=120
+  (`V 120.0 12.000`) — population: faces crossed by the x=605 cut; whether an off-axis bed
+  node exists anywhere in y∈[70,120] is exactly what L0's enumeration must establish.
 - Result: west of the rim naive reads a flat **10.000 vs truth 12.000** (route 'f'); over the
   mouth naive reads **4.81 vs truth 12.0** at x=604 — the field-worst **−7.28 @(605,70)**
   (== `worst_cell v2 5 5` cell(3,0)). Along the axis naive is 5.79→11.1 over y∈[74,110].
