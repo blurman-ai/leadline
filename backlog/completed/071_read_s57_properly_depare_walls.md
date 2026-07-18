@@ -57,3 +57,10 @@ DEPARE can RECOVER isobath value even if VALDCO absent/suspect.
   breakline, vertex carries two z values.
 
 ## Findings → JOURNEY mandatory.
+
+## SUPERSEDED (2026-07-18, /status-review)
+
+All of it landed in `tools/enc_to_chart.py`: DEPARE ranges (DRVAL1/DRVAL2, incl. DRGARE), isobath
+value (VALDCO), walls from COALNE, DEPARE-in-range checked by `chart_audit`. The remaining "range
+validation" is now covered by `#133`'s collapsed-probe (injectivity) + `crossing_audit` (0/602).
+See completed `129`, `133`.

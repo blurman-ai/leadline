@@ -372,3 +372,45 @@ Author: augment the eyes if you doubt the result. Did. ~1.5 h: built case1_field
 faceSpan gave the discriminator; faceEscapesStrip gate fixed it (worstRegr 2.27→0.85, battery win
 intact, −15% whole-field). +bridge assertion in the regime test, 348 green, format/lizard clean.
 New keepable instrument: `./build/debug/case1_field v2 [stride]`.
+
+## #125/#131 — per-cell worst-vs-naive probe, then a scoreboard (2026-07-13/17)
+
+The whole-field mean said "naive wins"; that was the wrong question. #125 partitioned v2 into cells and
+asked, in each, the one thing the mean cannot: at the node where naive is *worst*, does geomorph beat it?
+It does — geo(mls) at the per-region worst node wins 23/25. #131 turned that into a standing scoreboard
+(`geo_scoreboard`): per-category fidelity + smoothness, ct-gate ceiling measured at −1.25%. Together they
+reformulated the headline (BRIEF §7) instead of "fixing" a surface that was never systematically broken —
+which retroactively closed the #063 SPIKE. New keepable instruments: `worst_cell`, `geo_scoreboard`.
+<!-- TODO: hours (parallel-session work, not fully self-timed) -->
+
+## #129 → #133 — "crossing constraints" were ours; then a one-to-one S-57 ingest (2026-07-17/18)
+
+`case1_cv` died on US409860 with "crossing constraints unsupported (v1)". That message had been read for
+months as a limitation. It was a bug report against ourselves: on a published S-57 chart features do not
+cross, so any crossing the CDT saw was manufactured between the file and the triangulator. Proven in exact
+rational arithmetic against the raw .000 — our `round()` onto a decimetre grid, *coarser than the source's
+own quantum*, flipped vertices across features they only touch. #129 moved to a centimetre grid (stopgap,
+0/602 crossings) and made the guard *name* what crossed (`crossing_audit`, ingest-only, sweeps the corpus
+in 30 s). But cm still merged 31 charted vertices corpus-wide — a simplification of the source the project
+forbids. #133 replaced it with what the author asked from the start: carry the S-57's own integer
+coordinates (COMF=1e-7°), shift to zero, exact-integer-rescale by rx/ry≈cos(lat0) to near-isotropy. Integer
+multiply is injective and order-preserving, so the transfer is one-to-one — **collapsed=0 on all 602
+cells**, and the ingest now measures that count itself and refuses to write a chart that violates it. The
+chart format grew a second scale (`META scaleX scaleY`), readChart kept backward-compatible. US409860, dead
+for months, now builds a 45 205-vertex mesh with origBad=0. A re-baseline of #123/#125/#127 barely moved —
+a one-to-one transfer is the same seabed, which is the strongest confirmation the fix preserved it. Bug
+worth keeping: my rescale ints were named `a,b`, and the contour loop's `for a,b in zip(...)` rebound them
+to point tuples → tuple-repetition of millions, a 60 s hang on a 28 KB cell, caught by the промер, not by
+reasoning. ~1 working day (self-timed). Commits 1c85634, 9b548b9, 4a97600.
+
+## #135 — Quantizer per-axis, and a gate that makes an axis bug loud (2026-07-17/18)
+
+A lon/lat grid (coming with #133) is anisotropic, so "grid units per metre" is two numbers, not one. The
+danger was not the plumbing but that with a single scale an axis confusion is *untestable* — swapping x for
+y changes nothing when scaleX==scaleY. So the deliverable was the gate first: an anisotropic fixture whose
+naive dihedral is checked against an independent per-axis reference, and proven to FAIL when the axes are
+deliberately swapped — the only thing that can see the bug. Then the 29 metre↔grid sites were converted one
+at a time (product gradients per-axis and byte-verified; diagnostics scaleX-with-comment, #137 for the
+rigorous version); finally `Quantizer::scale()` was deleted, and the compiler's build failure *was* the
+completeness report — it caught four stragglers in tests a grep had missed. Behaviour byte-identical
+throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commits 113c11c, 6d568e0.

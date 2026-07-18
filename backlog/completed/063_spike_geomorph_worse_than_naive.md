@@ -104,3 +104,16 @@ forbids reaching truth between sparse isobaths (37% of channel nodes structurall
 (3) case-1/case-2 regime mixing (flats belong to the thalweg stage); (4) wall z-double resolved
 but amplitude-degenerate (0.62 m of a 5 m fault). Residue if any → 092/091/115, each with its own check sounding.
 CHECK SOUNDING for the residue: upscale_lab --spots / --tune / --real (all built in #117).
+
+## SUBSUMED — verdict delivered by the estimator thread (2026-07-18, /status-review)
+
+The SPIKE question — "is the geomorph/CT surface SYSTEMATICALLY worse than naive P1 on the headline
+RMSE?" — was answered, not by fixing blindly but by remeasuring the question:
+- `#125` (per-cell worst-vs-naive): the whole-field mean *is* worse, but at the per-region WORST node
+  geo(mls) beats naive **23/25** — the mean was the wrong question (naive is unbeatable on easy terrain).
+- `#131` (scoreboard): per-category fidelity + smoothness; ct-gate ceiling −1.25%.
+- `#123`/`#127`: geo/hss regress on the slope stratum where naive is near-exact; case1 is a conservative
+  composite that never loses to naive by construction; no transferable between-contour shape exists.
+
+Verdict: the headline was reformulated (BRIEF §7 / STATUS) rather than the surface "fixed". 063 is closed
+by that reformulation; live follow-ups are the insertion thread (136/138/139).

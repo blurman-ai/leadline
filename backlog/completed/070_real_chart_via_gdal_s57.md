@@ -46,3 +46,9 @@ so the direct S-57 path above is truer. Downstream is identical: project lat/lon
 `sparse.chart` → pipeline; product invariants (originals-exact, bracket, no NaN/crashes) apply the same.
 
 ## Findings → JOURNEY mandatory.
+
+## SUPERSEDED (2026-07-18, /status-review)
+
+Done by `012` + `068` (completed) + `tools/enc_to_chart.py`, which reads real S-57 (.000) via
+pyogrio (DEPCNT/VALDCO, SOUNDG, DEPARE, COALNE) and was hardened one-to-one by `#129` (crossing
+constraints are ours) and `#133` (native lon/lat integers, collapsed=0/602). Nothing left to build here.

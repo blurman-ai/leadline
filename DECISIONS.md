@@ -5,6 +5,43 @@ public source is not accepted (clean-room, CLAUDE.md §1) — a stop is placed i
 
 ---
 
+## 2026-07-18 — 133: real-ENC ingest is one-to-one (native S-57 integers + exact integer rescale)
+
+**Decision.** `tools/enc_to_chart.py` carries the source's own S-57 coordinates — `round(lon*1e7)`,
+`round(lat*1e7)` (COMF = 1e-7°) — shifted to zero and scaled per axis by **integers** `rx/ry ≈ cos(lat0)`.
+No re-projection of the geometry, no re-rounding. The chart format carries per-axis `scaleX scaleY`
+(`SparseChart`, `META`, `Quantizer`), `readChart` stays backward-compatible with the legacy single-scale
+form. The ingest reports `collapsed = distinct-source − distinct-grid` and **exits non-zero on collapsed>0**.
+
+**Source.** IHO S-57 ed.3.1 (coordinates already quantized via COMF/SOMF — verified COMF=1e7 exact on this
+corpus). Anisotropy handling is elementary: `orient2d` sign is invariant under positive diagonal scaling
+(topology exact regardless), and a continued-fraction integer ratio `rx/ry ≈ cos(lat0)` makes the grid
+near-isotropic for `inCircle`/Delaunay while staying exact — no cited algorithm, only integer arithmetic.
+
+**Reason.** Integer subtract + integer multiply is injective and order-preserving, so the transfer is
+one-to-one: distinct charted vertices stay distinct, every orientation is the source's own. Measured on all
+602 cells: **collapsed=0** (the cm stopgap of #129 still merged 31), crossings 0/602, US409860 builds with
+`origBad=0`. Bound: `rx*span_x, ry*span_y ≤ kGridMax` (grid.h) keeps `inCircle` exact in `__int128`; the
+widest cell fits with the integer-ratio search never exceeding it (worst residual anisotropy 5.07%). The
+equirectangular *metric* (metres per grid unit) is unchanged and still ~0.65% wrong — that is task **#134**,
+cleanly separable now that geometry is exact integers and metres are a read-only conversion.
+
+---
+
+## 2026-07-18 — 135: Quantizer carries a per-axis scale (scaleX, scaleY); scale() removed
+
+**Decision.** `Quantizer` exposes `scaleX()`/`scaleY()` (no single `scale()`); every metre↔grid conversion
+declares which axis it means. A single-scale (isotropic) convenience constructor stays for synthetic
+charts. Not a cited method — an internal refactor forced by #133's anisotropic grid; clean-room N/A.
+
+**Reason.** With one scale an axis confusion is untestable (swap is a no-op when scaleX==scaleY). Gated by
+an anisotropic fixture proven to fail on a deliberate axis swap; completeness of the conversion proven by
+deleting `scale()` and letting the compiler enumerate stragglers. Behaviour byte-identical on today's
+isotropic charts. Diagnostics that convert lengths/areas use scaleX as a representative pending the
+rigorous per-axis version (**#137**).
+
+---
+
 ## 2026-07-17 — 129: real-ENC ingest grid = centimetre (SUPERSEDED 2026-07-18 by 133 — read the amendment)
 
 > **SUPERSEDED — 133 LANDED 2026-07-18.** `enc_to_chart.py` now carries the S-57's own lon/lat integers

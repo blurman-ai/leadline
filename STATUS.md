@@ -3,7 +3,7 @@
 A snapshot of where we are. Auto-regenerated; source of truth for what is done — `git` + `TIMELOG.md`,
 for scope — [docs/ROADMAP.md](docs/ROADMAP.md). Updated via `/status-review`.
 
-_Updated: 2026-07-02._
+_Updated: 2026-07-18._
 
 ## Phase
 
@@ -22,6 +22,33 @@ it cannot be trusted.
 **Experiment path:** MLS/TangentBlend/DDT/sliver-refine/skeleton/Hormann/placement operators are
 lab hypotheses with their own kill-criteria and gate images. They can become product path only after
 separate testing, visual gate, and decision recording.
+
+## Recent delta (2026-07-13/18) — estimator scoreboard + a one-to-one ingest
+
+- **The headline question was reformulated, not the surface "fixed" (#125/#131/#123/#127).** The
+  whole-field mean says "naive wins", but at the per-region *worst* node geo(mls) beats naive **23/25**
+  (`worst_cell`); `geo_scoreboard` (#131) makes this a standing per-category fidelity+smoothness board
+  (ct-gate ceiling −1.25%). #123/#127: geo/hss regress only on the slope stratum where naive is already
+  near-exact, `case1` is a conservative composite that never loses to naive by construction, and there is
+  **no transferable between-contour shape** to learn (`profile_shape`: shallow strips are a shotgun cloud).
+  This retroactively closed the #063 SPIKE. New instruments: `worst_cell`, `geo_scoreboard`, `case1_field`,
+  `profile_shape`, `point_lab` microscope.
+- **"Crossing constraints" on real ENC were ours (#129), then a one-to-one ingest (#133).** The CDT throw
+  that killed US409860 for months was our own `round()` onto a grid coarser than S-57's quantum, flipping
+  vertices across features they only touch (proven in exact rational arithmetic). #129: cm-grid stopgap +
+  a *speaking* guard (`crossing_audit`, ingest-only, 0/602). #133: carry the source's native lon/lat
+  integers, shifted to zero, exact-integer-rescaled to near-isotropy — **injective, collapsed=0 on all 602
+  cells** (the ingest measures it and refuses to write a chart that violates it). `META` now per-axis
+  (`scaleX scaleY`), readChart backward-compatible. US409860 builds a 45 205-vertex mesh, origBad=0.
+- **Quantizer per-axis + a gate that makes an axis bug loud (#135).** `Quantizer::scale()` removed; every
+  metre↔grid site declares its axis; an anisotropic fixture proven to FAIL on a deliberate axis-swap is
+  the only thing that can see such a bug. Completeness proven by the compiler (delete `scale()` → build
+  enumerates stragglers). Byte-identical on today's isotropic charts.
+- **Insertion thread opened** (#136 elastic normals / #138 wider spline reach / #139 bridge triangles at
+  the channel entrance) — the z-mechanism and where-to-insert halves of the #131 earmark. Lab-only.
+- **Backlog housekeeping (2026-07-18):** 135 (DONE)/070/071/063 moved to `completed/`; 070/071 superseded
+  by the ingest work, 063 subsumed by the estimator thread. Follow-ups filed: #134 (projection ~0.65%),
+  #137 (rigorous per-axis diagnostics).
 
 ## Recent delta (2026-06-26/28, since the #106 TIMELOG marker)
 
@@ -90,7 +117,11 @@ Stage 4 — IN PROGRESS (advisory surface + morphology; methods in docs/GEOMORPH
 [x] coastline/quay → zero datum (#107, wip — visual gate pending)
 [x] channels from coherent connected components, not per-face curvature (dd41b3b)
 [x] 094 wall-aware contour extraction — isobaths snap to break-line at wall (3621a78)
+[x] one-to-one S-57 ingest: native integers, collapsed=0/602, per-axis Quantizer (#129/#133/#135)
+[x] estimator scoreboard: worst_cell/geo_scoreboard/case1_field/profile_shape; headline reformulated
+    (#125/#131/#123/#127) — geo wins at per-region worst; no transferable between-contour shape
 [~] curvature/flow/thalweg/carve/DDT/sliver/skeleton — partially implemented as experiments/gates
+[~] insertion thread: elastic normals #136 · wider spline reach #138 · bridge triangles #139 (lab)
 [ ] product closure: 085 visual probe gate · 083 skeleton+anchor thalweg
 [ ] validation/story: honest per-region RMSE + confidence/advisory framing, no false "geomorph beats P1"
 ```
@@ -109,8 +140,8 @@ Stage 4 — IN PROGRESS (advisory surface + morphology; methods in docs/GEOMORPH
   local feature detectors, Hormann/placement backlog. These modules are not product default without
   separate decision and gate.
 - **Tests:** `leadline_tests` + node↔C++ profile parity in ctest. `scripts/check.sh` remains canonical
-  heavy gate (lint + pre-push build/ctest). 299 test(s), 0 failed (`leadline_tests`, LL_TEST cases);
-  ctest suites 2/2 green (`leadline_tests`, `gallery_profile_parity`) — verified 2026-07-02.
+  heavy gate (lint + pre-push build/ctest). 368 test(s), 0 failed (`leadline_tests`, LL_TEST cases);
+  ctest suites 2/2 green (`leadline_tests`, `gallery_profile_parity`) — verified 2026-07-18.
 - **Quality/CI:** `.clang-format`, `.clang-tidy`, `scripts/check.sh`, `.github/workflows/ci.yml`.
 - **License:** `LICENSE` — MIT. Repo is now English-only (#109).
 - Real data fixtures: `tests/fixtures/real/{trench_80.grid, enc_us5ny1cm_sub.chart, SOURCE.md}`.
@@ -119,18 +150,23 @@ Stage 4 — IN PROGRESS (advisory surface + morphology; methods in docs/GEOMORPH
 
 ## Blockers / expectations
 
-- **085 probe viewer gate**: code infrastructure exists, but interactive visual gate must be
-  accepted by author's eyes.
-- **083 skeleton+soundings thalweg**: current primary path for channels; blocks honest closure of
-  asymmetric channels/flat pockets.
-- **#107 coastline zero-datum**: shipped but still wip — author's visual gate pending.
-- `scripts/check.sh` is considered canonical check; manual `ctest --test-dir build` on CMake 3.18 may
-  show 0 tests, must run from build directory or via hook.
+- **Insertion z-vs-where (#136/#138/#139)**: the active front. #138 (wider spline reach) is literature-
+  gated (ρ integration scale — isotropic widening predicted to lose, only breakline-guarded anisotropic
+  reach has a basis); #139 (bridge triangles) is the where-to-insert half. Lab-only until a v2 win.
+- **#134 projection**: the equirectangular metric is ~0.65% wrong (anisotropic → distorts shape). Open
+  design choice — needs a measured decision (per-axis geodetic scales vs a real projection) before code.
+- **085 probe viewer gate / 083 skeleton+anchor thalweg**: still the product-closure path for channels;
+  author's visual gate pending.
+- **The 098 upscale umbrella (088/090/091/092)** and the oldest wip (084) look parked by the #122+ pivot —
+  author to confirm park-or-fold (see `backlog/backlog_review.md`).
+- `scripts/check.sh` is the canonical check; manual `ctest --test-dir build` on CMake 3.18 may show 0
+  tests — run from the build directory or via the hook.
 
 ## Next step
 
-1. Advance 085 to visual `/view`-gate and make probe mandatory channel for new feature tasks.
-2. Continue 083 as primary channel/thalweg path (087 closed as a rejected spike, see
-   `backlog/completed/`); 088 requires visual audit of per-face vs vertex-gradient first; 089–091 depend
-   on this block.
-3. Author's visual gate on #107 (coastline zero-datum).
+1. Insertion thread: #138 literature verdict → v2 lab промер (does a wider ρ reach a node that sampled the
+   bed, or is an inserted node needed → #139).
+2. Decide #134 (projection) — measure per-axis geodetic error vs a real projection, then pick.
+3. Quick wins ready-to-take: #137 (rigorous per-axis diagnostics, unblocked by #133) — note it is medium
+   not trivial (isoStats + ~10 inspect_at length/area sites), not the free win it looked.
+4. Product closure still owed: 085 visual gate · 083 thalweg · #107 coastline zero-datum author gate.
