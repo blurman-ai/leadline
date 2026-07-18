@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "contour_extract.h"
@@ -29,6 +30,15 @@ using namespace leadline;
 namespace
 {
 
+// One parsed --sweep NAME=LO:HI:STEP argument, before it is expanded into concrete values.
+struct SweepArg
+{
+  bool present = false;
+  SweepKnob knob = SweepKnob::AMax;
+  std::string name;
+  double lo = 0.0, hi = 0.0, step = 1.0;
+};
+
 struct Args
 {
   std::string scene = "v2";
@@ -36,9 +46,70 @@ struct Args
   int k = 4;
   bool smooth = true;
   std::array<bool, kEstColCount> methods{true, true, true, true, true, true};
+  SweepArg sweep;
+  std::string sweepRaw; // set iff --sweep was seen at all, even if parseSweep rejected it
 };
 
 const std::array<const char *, kEstColCount> kEstNames{"naive", "mls", "tangent", "ct", "hss", "case1"};
+
+const std::array<std::pair<const char *, SweepKnob>, 5> kSweepKnobNames{{{"aMax", SweepKnob::AMax},
+                                                                         {"kRing", SweepKnob::KRing},
+                                                                         {"hScale", SweepKnob::HScale},
+                                                                         {"decluster", SweepKnob::Decluster},
+                                                                         {"tension", SweepKnob::Tension}}};
+
+// Parses "name=lo:hi:step" (§2/§3 of #132). Returns present=false (caller reports) on a bad shape
+// or an unknown knob name — never guesses.
+SweepArg parseSweep(const std::string &arg)
+{
+  SweepArg s;
+  const std::size_t eq = arg.find('=');
+  if (eq == std::string::npos)
+  {
+    return s;
+  }
+  s.name = arg.substr(0, eq);
+  const std::string range = arg.substr(eq + 1);
+  const std::size_t c1 = range.find(':');
+  const std::size_t c2 = c1 == std::string::npos ? std::string::npos : range.find(':', c1 + 1);
+  if (c1 == std::string::npos || c2 == std::string::npos)
+  {
+    return s;
+  }
+  for (const auto &[name, knob] : kSweepKnobNames)
+  {
+    if (s.name == name)
+    {
+      s.knob = knob;
+      s.present = true;
+    }
+  }
+  if (!s.present)
+  {
+    return s;
+  }
+  s.lo = std::atof(range.substr(0, c1).c_str());
+  s.hi = std::atof(range.substr(c1 + 1, c2 - c1 - 1).c_str());
+  s.step = std::atof(range.substr(c2 + 1).c_str());
+  return s;
+}
+
+// lo, lo+step, ... up to hi inclusive (index-based to avoid float drift across many additions).
+std::vector<double> sweepValues(const SweepArg &s)
+{
+  std::vector<double> values;
+  if (s.step <= 0.0 || s.hi < s.lo)
+  {
+    return values;
+  }
+  const int count = static_cast<int>(std::round((s.hi - s.lo) / s.step)) + 1;
+  values.reserve(static_cast<std::size_t>(count));
+  for (int i = 0; i < count; ++i)
+  {
+    values.push_back(s.lo + static_cast<double>(i) * s.step);
+  }
+  return values;
+}
 
 void parseMethods(const std::string &csv, std::array<bool, kEstColCount> &out)
 {
@@ -91,6 +162,11 @@ Args parseArgs(int argc, char **argv)
     else if (arg == "--no-smooth")
     {
       a.smooth = false;
+    }
+    else if (arg == "--sweep" && i + 1 < argc)
+    {
+      a.sweepRaw = argv[++i];
+      a.sweep = parseSweep(a.sweepRaw);
     }
     else
     {
@@ -147,6 +223,56 @@ void printErrorsBlock(const ScoreboardGrid &grid, const std::array<bool, kEstCol
     sumN += grid[static_cast<std::size_t>(c)][static_cast<std::size_t>(firstEnabled)].n;
   }
   std::printf("TOTAL      n=%6d\n", sumN); // every node in exactly one category
+}
+
+void printDeltaCatRow(int c, const DeltaGrid &grid, const std::array<bool, kEstColCount> &methods)
+{
+  const auto &row = grid[static_cast<std::size_t>(c)];
+  std::printf("%-10s", geoCatName(static_cast<GeoCat>(c)));
+  for (int e = 0; e < kEstColCount; ++e)
+  {
+    if (!methods[static_cast<std::size_t>(e)])
+    {
+      continue;
+    }
+    const CatEstDelta &d = row[static_cast<std::size_t>(e)];
+    std::printf(" | %s dM%+.3f dW%+.3f mv%d dbv%+d", kEstNames[static_cast<std::size_t>(e)], d.dMean, d.dWorst,
+                d.worstMoved ? 1 : 0, d.dBracketViol);
+  }
+  std::printf("\n");
+}
+
+// One DELTA block (§3 of #132): swept-value grid minus baseline, per category × enabled estimator.
+// mls/tangent/ct move with an AnisoParams knob; naive/hss/case1 print too (dM/dW/dbv == 0, mv0) —
+// the control that proves the sweep is isolated to the geo estimator path (canon #100: values only).
+void printSweepValueBlock(double v, const ScoreboardGrid &baseline, const ScoreboardGrid &swept,
+                          const std::array<bool, kEstColCount> &methods)
+{
+  std::printf("--- v=%g ---\n", v);
+  const DeltaGrid delta = sweepDelta(baseline, swept);
+  for (int c = 0; c < kGeoCatCount; ++c)
+  {
+    printDeltaCatRow(c, delta, methods);
+  }
+}
+
+void runSweepMode(const ScoreCtx &ctx, const Args &a)
+{
+  SweepSpec spec;
+  spec.knob = a.sweep.knob;
+  spec.values = sweepValues(a.sweep);
+  spec.board.stride = a.stride;
+  spec.board.methods = a.methods;
+  spec.board.categorize = worldCategorizer(a.scene);
+  std::printf("=== sweep: knob=%s range=%g:%g:%g (%zu values) ===\n", a.sweep.name.c_str(), a.sweep.lo, a.sweep.hi,
+              a.sweep.step, spec.values.size());
+  const SweepResult result = runSweep(ctx, spec);
+  std::printf("--- baseline (entry params) ---\n");
+  printErrorsBlock(result.baseline, a.methods);
+  for (std::size_t i = 0; i < spec.values.size(); ++i)
+  {
+    printSweepValueBlock(spec.values[i], result.baseline, result.perValue[i], a.methods);
+  }
 }
 
 // Mean truth depth per category (deterministic walk) → each category's mid-ladder isobath level.
@@ -261,11 +387,25 @@ void printSmoothnessBlock(const ScoreCtx &ctx, const NodeCategorizer &worldCat, 
 int main(int argc, char **argv)
 {
   const Args a = parseArgs(argc, argv);
+  if (!a.sweepRaw.empty() && !a.sweep.present)
+  {
+    std::fprintf(stderr,
+                 "geo_scoreboard: bad --sweep '%s' (want NAME=lo:hi:step, NAME in "
+                 "aMax|kRing|hScale|decluster|tension)\n",
+                 a.sweepRaw.c_str());
+    return 1;
+  }
   LabScene sc = buildLabScene(a.scene);
   const WallField wf = buildWallField(sc.mesh.dcel, sc.mesh.tin);
   const LevelLines ll = buildLevelLines(sc.mesh.chart);
   const ScoreCtx ctx{sc, wf, ll};
   const NodeCategorizer worldCat = worldCategorizer(a.scene);
+
+  if (a.sweep.present)
+  {
+    runSweepMode(ctx, a);
+    return 0;
+  }
 
   std::string methodList;
   for (int e = 0; e < kEstColCount; ++e)
