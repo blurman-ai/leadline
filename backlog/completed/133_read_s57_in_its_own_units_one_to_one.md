@@ -1,9 +1,45 @@
 # 133 — Read S-57 in its own units, shifted to zero: a one-to-one ingest
 
-**Status:** new · **Depends on:** #135 (Quantizer per-axis + anisotropic gate — MUST land first)
-**Executor:** Haiku-safe once #135 is in — see §8. · **Author steer:** 2026-07-17 ("нельзя ничего упрощать при чтении s57 карт!!! один в
-один надо переносить!!!" / "почему бы нам не читать в единицах s57, только сдвинув их к нулю — там же
-уже целые есть") · **Supersedes:** DECISIONS 2026-07-17 (cm grid, #129 stopgap)
+**Status:** DONE (2026-07-18) · **Depends on:** #135 (landed) · **Author steer:** 2026-07-17 ("нельзя ничего
+упрощать при чтении s57 карт!!! один в один надо переносить!!!" / "почему бы нам не читать в единицах s57,
+только сдвинув их к нулю — там же уже целые есть") · **Supersedes:** DECISIONS 2026-07-17 (cm grid, #129 stopgap)
+
+## 0. DONE — what landed (2026-07-18)
+
+Two commits: **9b548b9** (chart format carries per-axis scaleX/scaleY; readChart backward-compatible with
+legacy 3-token META; every chart.scale consumer updated) and **4a97600** (enc_to_chart.py native one-to-one
+read + the collapsed промер).
+
+**The ingest now carries the source's own S-57 integers** (`round(lon*1e7)`), shifted to zero, exact-integer
+rescaled by `rx/ry ≈ cos(lat0)` (near-isotropic for Delaunay, still injective). No re-projection, no
+re-rounding of the geometry.
+
+**Acceptance — all met, measured on all 602 cells:**
+- `collapsed=0` on every cell (the injectivity invariant; the ingest reports it and exits non-zero on n>0).
+- worst residual anisotropy **5.07%** (one large low-latitude sheet; all others ≤2%); **0 cells** short of
+  kGridMax budget.
+- `crossing_audit --brief` → **0/602**.
+- **US409860** (dead in #129) builds a 45 205-vertex mesh, `chart_audit` `degen=0 nan=0 origBad=0`.
+- `case1_cv` runs; numbers ≈ unchanged from the cm grid (naive 8.1322 identical) — same seabed, near-isotropic.
+- full suite green; CDT crossing guard untouched.
+
+**One bug found & fixed mid-implementation** (kept honest for the article): my rescale ints were named
+`a, b`, which the contour loop's `for a, b in zip(...)` rebound to point tuples — `(li-lon0)*a` then became
+tuple-repetition of millions of elements (60s hang on a 28 KB cell). Renamed to `rx, ry`. Lesson: a closure
+sharing a scope with a `for` loop is one careless name away from silent catastrophe; the промер (a tiny cell
+timing out) is what exposed it.
+
+**Left for the author (their WIP files, not swept into my commits):** DECISIONS 2026-07-17 (cm entry) and
+JOURNEY still describe cm as current — they should note #133 landed and cm is superseded. The `data/enc/*.chart`
+are re-ingested (gitignored, not committed). Fixture `tests/fixtures/real/enc_us5ny1cm_sub.chart` stays
+legacy-3-token on purpose — backward-compat readChart handles it, and regenerating would churn a golden.
+
+**Follow-ups now unblocked:** #134 (projection — the ~0.65% equirectangular error, now cleanly separable),
+#137 (rigorous per-axis length/area diagnostics, observable at last). Re-baseline #123/#125/#127 on the new
+grid (numbers moved slightly).
+
+---
+
 
 ## 1. Goal
 
