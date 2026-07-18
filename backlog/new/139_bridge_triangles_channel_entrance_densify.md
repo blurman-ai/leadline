@@ -1,4 +1,4 @@
-# 138 — Bridge triangles at the channel entrance: densify the TIN where faces span the dredged cut
+# 139 — Bridge triangles at the channel entrance: densify the TIN where faces span the dredged cut
 
 **Status:** new · **Author decision:** 2026-07-17 ("беру bridge-треугольники (данные указывают
 туда)" — chosen over the ct curvature-gate after #131's ceiling analysis) · **Owner:** Opus

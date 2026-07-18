@@ -2648,3 +2648,28 @@ reproduced to the digit. A re-baseline that changes nothing is the strongest con
 preserved what it was supposed to. The one thing that *did* change: US409860, dead in #127 because its CDT
 threw on the manufactured crossings, now builds a 45 205-vertex mesh — so the chart both tasks were
 specified on finally carries its own numbers instead of borrowed ones.
+
+## #131 — one scoreboard ended three verdict wars, then pointed away from estimators (2026-07-17/18)
+
+Three same-week investigations "contradicted" each other: geo loses (field mean), only ct is worth
+keeping (profile eye), mls wins 23/25 (per-cell worst). None was wrong — each measured a different
+node population and quoted the claim unscoped. The fix was procedural, not algorithmic:
+`geo_scoreboard` (#131) prints every estimator × every geomorphological category (10 analytic
+strata on v2: channel/slope/thalweg/wall/bank/pit/escarp/flat/nearshore/land) on ONE surface —
+accuracy, worst node, bracket violations, isobath smoothness. The population rule became canon
+(docs/RESEARCH_LOOP.md): every verdict names its node population.
+
+The first full-resolution run settled the estimator zoo in one table: naive is the floor almost
+everywhere; ct beats it ONLY where curvature is *anchored* (thalweg −10%, bank −4%) and loses where
+curvature must be *invented* (pit, escarp — the #123 knee); mls is dominated in every category with
+thousands of bracket escapes; hss/case1 win only their designed home (nearshore). And the ceiling
+analysis was the real verdict: a PERFECT category-gated ct improves the whole field by 1.25%. The
+estimator lane is nearly mined out on this fixture.
+
+What the table pointed at instead: flat+channel hold 14.7% of total error on 4.7% of nodes, and NO
+depth rule moves them. The profile eye showed why — at the channel entrance the chart carries the
+information (2/5/10 m isobaths crowd around the mouth, axis soundings pin the 12 m bed), but the
+coarse TIN has no bed node until 120 m in; faces bridge rim→rim and rim→shore, and naive reads 4.8 m
+where truth is 12. A z-rule on a face whose corners never sampled the bed cannot recover it — the
+error is *topology*, and the cure is the product thesis itself: insert points between the contours.
+Author, seeing the numbers: "беру bridge-треугольники (данные указывают туда)" → #139.

@@ -16,7 +16,7 @@ sources by a max-effort Plan pass 2026-07-17)
 > - **Ceiling analysis (§8): a PERFECT category-gated ct moves the whole field only −1.25%** —
 >   estimator-level headroom is nearly exhausted on this fixture.
 > - **Author decision (2026-07-17): dig at the flat+channel error (14.7% of field error on 4.7%
->   of nodes, channel entrance ~(605,70)) — bridge triangles, a TRIANGULATION lever → #138.**
+>   of nodes, channel entrance ~(605,70)) — bridge triangles, a TRIANGULATION lever → #139.**
 > - Follow-ups spun off: #132 (sweep, Sonnet), #128 (curvy fixture → re-baseline §8 after),
 >   per-category level *set* for smoothness (deferred, §8 Build state), real-chart categorizer
 >   on the NodeCategorizer seam (deferred, §9).
@@ -254,7 +254,7 @@ moves the whole-field mean|err| only 0.3758 → 0.3711 = **−1.25%**. Meanwhile
 **14.7% of total field error on 4.7% of nodes** and NO estimator moves them (finding 6): the
 error lives in the TIN topology (bridge triangles spanning the dredged cut at the channel
 entrance), not in any depth rule. **Author (2026-07-17): "беру bridge-треугольники (данные
-указывают туда)"** → spun off as **#138** (channel-entrance densification); the ct
+указывают туда)"** → spun off as **#139** (channel-entrance densification); the ct
 curvature-confidence gate is a parallel estimator lane (measured ceiling −1.25% field-level,
 but it removes ct's pit/escarp regressions — see `tools/curvature_gate.cpp` session).
 
