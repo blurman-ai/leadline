@@ -2743,3 +2743,184 @@ what is missing. It is to treat every complexity tag as provisional until the co
 scope-check before promising anything, and to be **most** sceptical of the items that look cheapest. The
 review's value was not the six labels; it was that acting on them exposed the labels as wrong. A plan that
 survives being executed is the only kind worth the name.
+
+## #127 — a hypothesis stated in one sentence, closed by a couple of hours of delegated research (2026-07-17/18)
+
+The author had an idea worth taking seriously: the curvature we need to reconstruct the seabed between
+contours isn't in the sparse chart, so *supply* it by self-similarity — "перенос ФОРМЫ по самоподобию",
+a kind of fractal packing of what exists. He voiced it, said "поставь задачу по исследованию на картах",
+and — this is the point of the entry — **from there did nothing but read the verdict.**
+
+Everything between the sentence and the verdict was delegated and measured. The hypothesis was taken
+through *every* form it could take, so the negative is a real dead-end and not a straw man:
+
+- **Shape transfer** (`profile_shape.cpp`): the "learnable" between-contour profile turned out to be a
+  censoring artifact of the mechanism as specified (assigning a sounding's strip by its own depth forces
+  the normalized depth into [0,1] and manufactures a curve out of a flat truth). The honest CV flips a
+  +15–26% "win" into a 17–32% loss. A pure-math simulation with an exactly-linear profile reproduced the
+  fake signal. `t` explains only 8–40% of the variance where it matters.
+- **Roughness synthesis**: a theorem, not a measurement — adding correctly-covarianced roughness doubles
+  the error variance (Marcotte-Allard, +41% RMSE). Terrain-synthesis papers agree (Argudo 2018:
+  example-based amplification is 2–3× worse than plain bicubic against real truth).
+- **Transfer better normals** (`normal_gap.cpp`): on production-realistic input the CT spline's normals
+  are already directionally near-perfect (median angle ≈0°); and Renka-Cline's 1984 "true-derivatives
+  oracle" caps even *perfect* normals at half a digit while worsening the max error. Closed from both ends.
+- **Cross scale-band transfer** (`scale_band_subset.py`): coastal and harbour charts in our corpus cover
+  disjoint water — 0–1 of 2804 coastal soundings fall inside the harbour footprint. The transfer's
+  geometry simply doesn't exist in the data.
+- **The residual it pointed at** — a curvature-confidence gate keyed on sounding-distance
+  (`curvature_gate.cpp`) — also measured negative: the signal is real (CT regresses 14→35% with distance)
+  but no gate variant beats plain naive, and the worst regression sits 23 m from a sounding. It's a
+  per-population routing problem, not a gate.
+
+**The accounting is the story.** ~137 min of background-agent wall-clock and ~505k tokens across four
+research agents (chart generalization standards; the fractal/exemplar/derivative-prior literature; the
+seafloor-Hurst primary sources; a PDF re-fetch after a reboot), plus four self-written, deterministic,
+kept instruments — returning three cited digests, eight persisted primary PDFs, and a defensible NO.
+Author cost: one sentence of intent, one reading of the verdict.
+
+**But that asymmetry is only earned by the EYES — and this is the load-bearing half of the method.**
+The cheap author-cost at the *end* is possible only because the author invested, up front and into the
+repo itself, the instruments that make a delegated verdict *trustworthy* rather than merely fast: the
+промеры, the visual gates, and the standing discipline — measure on real data, suspect your own code
+first, judge the worst case not the mean, put diagnostics into the base code. Without those eyes, a
+delegated negative is just a plausible-sounding claim with nobody to check it. With them, it is a
+*defensible* NO. The proof is in this very task: **the first result LOOKED positive** — shape transfer
+returned +15–26% and the CV agreed; a delegation without eyes would have reported a win. It was the
+промер (scoring under two strip assignments) plus the "suspect yourself first" rule that turned the
+false plus into the correct minus. Across the session the eyes caught **four** of the agent's own errors
+— the censoring artifact, a flipped quantizer scale, comparing tensioned vs raw gradients, a mean over a
+heavy tail — each before it reached the author. The one-sentence-in, one-verdict-out economy is real,
+but it is the *return* on the eyes, not a substitute for them. That is the whole method: the author
+builds the eyes once, then spends only intent and judgment; the agent does the work and the eyes keep it
+honest.
+
+What survived is worth keeping: HSS's straight line *is* the correct conditional mean between contours;
+self-affinity is a statement about roughness *statistics*, not a recoverable *shape* (there is no single
+transferable seafloor Hurst — bathymetry H≈0.46 but ν ranges 0.4–0.9, scale-broken, usually assumed not
+measured); and one reusable guard — when a prior is learned using a quantity the query won't have, score
+it under an assignment that doesn't consult that quantity, or the validation inherits the bias it exists
+to catch. A negative result, fully documented, is a result.
+
+## 2026-07-18 — #139: the instrument I built to prove a mechanism disproved its own name
+
+The task was written around "bridge triangles at the channel entrance". #131 had localized the largest
+remaining field error to two scoreboard categories — `flat` 1.313 m and `channel` 0.982 m, together
+14.7% of the field error on 4.7% of the nodes — and a profile cut across the dredged cut showed the TIN
+reading 10 m over a bed truly at 12 m, and 4.8 m over the mouth. The diagnosis wrote itself: coarse
+generalized contours put nodes ~30 m apart, the cut is ~80 m wide, so faces must be *bridging* it. #123
+even had a predicate for exactly that shape — `faceEscapesStrip`, a face whose corner depths escape the
+chart-interval strip its own depth sits in. L0 was specified as: enumerate those faces and show they own
+the error.
+
+They own **none** of it. `faceEscapesStrip` flags 87 of 366 faces, and they carry 24.8% of the field
+error — every bit of it in land, slope, pit and escarpment. In `flat`, `channel` and `thalweg` it flags
+**zero faces and 0.00% of the error**. The reason is embarrassingly mechanical once measured: the rim is
+10 m and the bed is 12 m, and both sit inside the *same* chart interval [10, 20]. A face spanning rim to
+bed never escapes its strip. The predicate is blind to this defect by construction — not by accident,
+and not by a bug. The pre-existing profile eye agreed independently: the routes across the mouth are
+`f` and `s`, never the `x` that marks a bridge face.
+
+Then the same instrument took the second claim. Banding the channel-family error in y showed the
+entrance owns **9.4%** of it; the peak band is y ∈ [200, 300], hundreds of metres offshore. The spec had
+generalized from a *maximum* to a *total* — the entrance genuinely holds the field-worst node (−7.28 m)
+and the worst category mean, which is what the profile and worst-cell eyes had shown, and neither eye
+was ever asked what fraction of the error lived there.
+
+What was actually wrong is simpler and bigger than either claim: the dredged bed, ~700 m by 80 m, is
+sampled by **exactly 7 TIN nodes** — the fairway axis soundings, ~100 m apart, all on the axis. Off-axis:
+zero. Between soundings: zero. The bed reads too shallow everywhere except at those seven points.
+
+The fix followed the product thesis unchanged (N→N+1, z from chart evidence, originals pinned), and the
+ladder then paid for itself twice more. Densifying the *axis* alone — the literal reading of "thalweg
+from the skeleton" — took `thalweg` from 0.928 to 0.391 and moved `flat` by 0.148: a line cannot cover a
+width. Sampling across the bed at 12.5 m × ±40 m took `flat` to **0.214** and `thalweg` to **0.018**,
+with originals bit-identical (231/231), no bracket violation introduced, byte-identical reruns. And
+`channel` — the 1V:3H side slopes — did not move at all (0.982 → 0.900), because no point is inserted
+there by construction. I then tested the obvious hand-off, and it failed too: on the densified TIN the
+Case1 z-rule reads 1.028 against plain naive's 0.906. Neither lane closes that row today.
+
+Two things I had to keep honest against myself. The `flat` win is *placement coverage*, not depth
+cleverness — the bed is horizontal and the chart states its level, so any node landing on it is right by
+construction; the real difficulty is entirely in recovering axis and width from the chart, which is the
+next rung, and these numbers only bound what that rung can be worth. And the field-worst node at
+(605, 70) never budged at any density, because there the cut meets the shoreline and truth jumps 0 → 12 m
+across nothing: that is a discontinuity for the wall lane, not an under-sampling defect, and the
+completeness rung's "worst must move off (605,70)" is not this mechanism's to satisfy.
+
+The lesson worth keeping: **a specification's mechanism is a hypothesis, and the first rung's job is to
+try to kill it.** The spec was internally inconsistent and I could have read it that way — §1 said the
+naive plateau rode route `f`, while §2 defined the defect as route `x` — but no amount of re-reading
+would have produced the 9.4%. Only counting did. The task's *direction* (insert bed nodes) was right and
+the author's instinct ("the data points there") was right; the *name* and the *place* were both wrong,
+and an agent that had set out to confirm the spec would have inserted two to five points at the mouth,
+measured a small win, and reported success against 9% of the target.
+
+## #127b — the author asked for iron proof, and one of my four pillars fell (2026-07-18)
+
+I had just closed the whole transfer arc and written it up. The author read the verdict and asked the
+one question I had not asked myself: *is there still a probability you are wrong, and what deterministic
+proof do you have that the result is trustworthy?*
+
+Grading my own claims by evidence strength was uncomfortable in a useful way. Some were deductive — the
+censoring artifact is a mathematical necessity, not an observation, since assigning a sounding to the
+strip bracketing its own depth forces `znorm ∈ [0,1]` by construction. Some were strong empirical. But
+two sat at the bottom, and I said so: the curvature-gate negative had been judged partly on a field
+mean, a lens I had myself called wrong in the same file; and the normals verdict used, as "truth", a
+denser reconstruction of the same chart rather than real seabed. I offered to go re-measure both. The
+author said: делай.
+
+**The gate survived, but not for the reason I had given.** Re-read on the worst-naive population it
+looked like a clean reversal — mls 2.040 against naive's 2.667 on the hardest 1%, exactly the #125
+population rule paying off. I nearly reported that. Then the obvious objection: ranking nodes *by
+naive's own error* selects the places naive was unlucky, so every rival gains by regression to the mean.
+Ranked instead by truth curvature — a difficulty measure no estimator can influence — naive wins again
+(1.559 vs ct 1.600 vs mls 2.121). The reversal was selection bias. A second and better kill turned up in
+the same table: on the hard populations the gated columns are *identical* to plain ct, because those
+nodes all sit within 150 m of a sounding. The distance gate never fires where help is needed. Right
+verdict, wrong reasoning, now replaced.
+
+**The normals verdict did not survive.** Against a dense TIN of the same chart: angle median 0.0–1.4°,
+magnitude ratio 1.00 — "the normals are already near-perfect". Against a real EMODnet DTM: angle median
+10–20°, ratio **0.13**, 57% collapsed to flat. The agreement in the first row was agreement on *being
+flat* — both sides printed slope `0.0000 m/m`, and 1864 vertices were skipped as "truth itself is flat"
+where the real seabed slopes. A denser reconstruction of the same chart shares the very defect it is
+being used to detect. It is a mirror, and I had read it as a truth.
+
+Before believing the new number I tried to kill it too, because a uniform ratio of 0.13 smells like a
+unit error — I have made exactly that mistake in this file before. Registration first: chart vertex z
+against DTM z, median 0.060 m, so the frames align. Units re-derived from `Quantizer` rather than
+recalled. Then the scale hypothesis, which was the strongest innocent explanation: the DTM has 61 m
+cells and chart vertices are kilometres apart, so of course a one-cell difference asks for roughness no
+chart carries. Sweeping the difference stencil from 122 m to 3.9 km, the ratio stayed 0.12–0.14. Not
+scale. The mechanism is in our own knowledge base already: flat-triangle/terracing on contour-derived
+TINs (Ware 1998) — a contour vertex whose TIN neighbours all lie on the same isobath has no
+cross-contour information, so its gradient collapses. It also explains, retroactively, why `ct` tracks
+`naive` so closely everywhere: a Clough-Tocher spline with collapsed gradients degenerates toward the
+linear surface.
+
+What this does *not* do is revive the author's hypothesis. Cross-chart transfer stays dead for its own
+independent reasons — disjoint water between scale bands, the roughness theorem, and the censoring
+result, none of which leaned on the normals claim. What is retracted is only "there is little normal
+error to recover". There is a lot of it, and the lead it opens is **local**: fix the collapse from the
+chart's own geometry rather than importing normals from another chart.
+
+Then the caveat I nearly left standing: all of that was one chart against one DTM. The repo has a
+hundred real EMODnet tiles sitting in `data/real_tiles/`, and `stage1-grid` turns any of them into a
+chart, so the honest move was to measure rather than hedge. Across **60 tiles**: ratio median **0.01**,
+angle median 15.9°, collapse median 33% — and **zero tiles** where the spline's slope comes within a
+factor of two of the seabed's. The signature is sharper at that scale than on any single tile: seabed
+slope varies by a factor of **161** across the corpus while the spline's varies by **10.7**. The
+gradient is barely a function of the terrain at all. It is a function of contour geometry.
+
+Two lessons, both now memories. *A truth derived from the same source as the thing under test is a
+mirror, not a truth* — and the tell is available for free: when both sides of a comparison report ~zero
+for the quantity being compared, print the absolute magnitudes, because a ratio of 1.00 between two
+zeros means nothing. And: *when a population-restricted ranking reverses a result, re-rank by something
+the estimators cannot influence before believing it.*
+
+The part worth recording about the method, though, is not either finding. It is that the question came
+from the author in one sentence, cost nothing to ask, and was aimed at the weakest joint rather than the
+conclusion. I had graded my own claims honestly enough to name which two were soft; the author simply
+told me to go and test them. One held with better reasoning, one broke. That is a much better return on
+a single sentence than agreement would have been.

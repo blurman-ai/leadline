@@ -160,6 +160,30 @@ Under that assignment `g` loses.
   in strip [20,30]). So the *absolute* `--geo` numbers are contaminated; the conclusion rests on the
   simulation in §3 and on the direction of the flip, not on those magnitudes.
 
+### 4.1 The gap in §3 closed — the artifact is now SUBTRACTED, not just demonstrated (2026-07-18)
+§3 showed the censoring reproduces the *sign and rough size* of the departure, but never subtracted it,
+so "how much is artifact and how much might be real shape" stayed open. Closed by
+`profile_shape <chart> 5 --decompose`, analytically (no sampling): within a strip the population is
+exactly `znorm ∈ [0,1]`, i.e. a two-sided truncation, whose mean and variance are the published
+doubly-truncated-normal moments (Johnson & Kotz). Under the null "the profile IS linear", the one free
+parameter σ is calibrated to the strip's own observed spread, and the dev it predicts is subtracted.
+
+Two decisive readings on `US409860`:
+- **5 of 8 strips saturate**: observed spread ≥ the shotgun limit 0.2887, so no finite σ fits and the
+  model degenerates to `dev = 0.5 − t`. Verified numerically that `|dev|` is monotone in σ and tends
+  exactly to `0.5 − t`, so that degenerate value is a **strict upper bound** on the artifact — and it
+  exceeds the measured dev in magnitude. Those strips' departure is *fully* inside what truncation
+  alone can produce.
+- **The model-free number**: the observed mean-curve slope `d(meanZ)/dt`. HSS's linear diagonal *is*
+  slope 1. Deep strips measure **0.88 / 1.03 / 0.88** — HSS is essentially right there, nothing to
+  transfer. Shallow strips measure 0.24–0.52, and that flattening is exactly what the calibrated
+  truncation predicts.
+
+The one properly-calibrated strip with residual left, `[0,5]` (σ=0.364, residual slope −0.215), still
+fails the only test that matters: at most 0.215 × 5 m ≈ **1.08 m of shape sitting inside 1.17 m of
+irreducible scatter**, and under honest geometric assignment the learned `g` is **+25.9% worse** than
+the plain HSS diagonal on held-out soundings (fresh CV, 2026-07-18). Nothing exploitable survives.
+
 ## 5. What this closes and what it points at
 
 - HSS's linear diagonal **is already the correct conditional mean** between contours. There is no bias
@@ -225,6 +249,75 @@ is almost no normal error to recover, and even a perfect oracle wouldn't help th
 (Correction logged: a first pass used `keepLevel=2`, dropping contours too, and over-stated the gap —
 that measured the decimation, not the estimator. Skeptic check with all contours kept halved it.)
 
+#### 9.2-RETRACTION (2026-07-18) — the "normals are already near-perfect" half is WRONG
+The author asked what iron proof stood behind these verdicts. Grading them by evidence strength put
+this one at the bottom: its "truth" was **a denser reconstruction of the same chart**, not seabed.
+Re-measured against a real EMODnet DTM (`normal_gap data/real_sparse.chart --dtm data/real_truth.grid`,
+registration checked first: |chart z − DTM z| med 0.060 m):
+
+| truth used | angle med | ratio med | collapsed |
+|---|---|---|---|
+| dense TIN of the same chart | 0.0–1.4° | **1.00** | 44–54% |
+| real EMODnet DTM | 10–20° | **0.13** | 57% |
+
+The first row's agreement is **agreement on being flat** — both sides print slope `0.0000 m/m`, and
+1864 vertices are skipped as "truth itself is flat" where the real seabed slopes. A denser
+reconstruction of the same chart shares the very defect it is used to detect. Controls run before
+believing it: the gap does **not** close when the truth gradient is read at coarser scales (swept
+122 m → 3.9 km, ratio stays 0.12–0.14), so it is not chart-scale smoothing; and the unit direction was
+re-derived from `Quantizer` (`scaleX` = grid units per world unit → multiply is correct).
+
+Mechanism, already in our KB: the **flat-triangle / terracing** failure of contour-derived TINs
+(Ware 1998, `docs/refs/TIN_INTERPOLATION_SMOOTHNESS_DIGEST.md`) — a contour vertex whose TIN
+neighbours all lie on the same isobath carries no cross-contour information, so its gradient
+collapses. This also explains why `ct` tracks `naive` so closely in `curvature_gate`: a CT spline with
+collapsed gradients degenerates toward the linear surface.
+
+**Settled across the corpus, not on one pair.** Re-run on **60 real EMODnet tiles** (each turned into a
+chart by `leadline stage1-grid`, then measured by this tool):
+
+| statistic | min | p25 | median | p75 | max |
+|---|---|---|---|---|---|
+| angle (deg) | 1.3 | 11.2 | **15.9** | 21.3 | 37.9 |
+| ratio \|g_spline\|/\|g_seabed\| | 0.00 | 0.01 | **0.01** | 0.03 | 0.12 |
+| collapsed to flat | 7% | 24% | **33%** | 52% | 90% |
+
+**Zero of 60 tiles** reach ratio 0.5. The mechanism's signature is the decoupling: across those tiles
+the seabed slope spans a factor of **161** (0.0022 → 0.3550 m/m) while the spline's spans only **10.7**
+(0.0003 → 0.0032), correlation +0.31. The spline's gradient magnitude is set by contour geometry, not
+by how steep the seabed actually is. Registration checked on every tile (median |Δz| 1.20 m, consistent
+with contour vertices sitting on cell edges), and it cannot produce this: a registration error adds
+noise to the truth gradient, it does not systematically flatten the spline's.
+
+**Where the fix lives — measured, and it is the reason the transfer arc stays closed.** If the gradient
+collapses, is the missing information absent from the chart or merely unused by the estimator? Read
+HSS's own d1/d2 geometry as a DIRECTION (nearest point on the shallow rung → nearest point on the deep
+one — no transfer, no fit, no new data) and compare to the seabed gradient. Angle to truth, median over
+**57 real tiles** (lower better; random = 90°):
+
+| | median | p25 | p75 |
+|---|---|---|---|
+| `af.vgrad`, where it survives | 15.4° | 11.2 | 20.8 |
+| cross-contour direction, SAME vertices | 17.4° | 12.8 | 29.2 |
+| cross-contour direction, **where `vgrad` COLLAPSED** | **29.0°** | 19.7 | 56.4 |
+
+On the collapsed population — **70 680 vertices**, where `vgrad` supplies no direction at all — the
+chart's own adjacent isobath beats random on **56 of 57** tiles and lands under 45° on 39. It is *not*
+a drop-in replacement: where `vgrad` lives it wins (cross beats it on only 14/57 tiles). So the shape of
+the fix is a **fallback on collapsed vertices**, and the deficit is **local** — nothing needs importing
+from another chart, which is independently why the self-similar transfer arc stays closed.
+
+**One argument withdrawn.** The Renka-Cline "perfect gradients buy ≈½ digit" ceiling was measured in a
+regime where gradients are already reasonable. Ours are collapsed (ratio 0.01), a different regime, so
+that ceiling is NOT established here and is no longer cited in support of "better normals aren't worth
+it" ([[cited-is-not-fitting]]).
+
+**What this does and does not reopen.** The Renka-Cline oracle ceiling stands, and cross-chart/
+cross-band *transfer* stays dead for its own independent reasons (§9.1, §9.3, and the §2–3 censoring
+result). What is retracted is only the claim that there is little normal error to recover — there is a
+lot. The live lead is therefore **local**: fix the gradient collapse from the chart's own geometry, not
+by importing normals from another chart. Recorded in `docs/ALGO_WIKI.md` as its own row.
+
 ### 9.3 Cross scale-band transfer — no shared seabed in our corpus
 Instrument `tools/scale_band_subset.py` (reads RAW ENC lon/lat, bypassing our per-chart-localized
 `.chart` frame). The IHO "ladder" (S-4/S-67, Skopeliti 2020) predicts a coarse chart's soundings are a
@@ -242,6 +335,26 @@ vs naive 14→17→35% as distance grows) but **no gate variant beats plain naiv
 can't catch it), and mls — which wins the escarpment knee locally (0.17 vs ct 1.70) — is the WORST
 method overall (0.523). It is a per-population **routing** problem (Case1Route's domain), not a single
 gate; sounding-distance is not a clean router. Full state: [[case1-estimator-status]].
+
+#### 9.4-RECHECK (2026-07-18) — re-read on the right population; the verdict SURVIVES
+This verdict was reached partly on the **field mean**, a lens §9.4 itself calls wrong (#125). Re-read
+two more ways (`curvature_gate v2 3`, new population blocks):
+
+| population | naive | hss | mls | ct |
+|---|---|---|---|---|
+| worst-naive top 1% | 2.667 | 2.626 | **2.040** | 2.909 |
+| curviest top 1% (truth curvature) | **1.559** | 1.700 | 2.121 | 1.600 |
+| whole field | **0.374** | 0.760 | 0.523 | 0.454 |
+
+The first row looks like a reversal — mls beating naive by 23%. It is **selection bias**: ranking nodes
+by naive's own error picks exactly where naive was unlucky, so every rival gains by regression to the
+mean. Ranking by truth curvature cannot bias any estimator, and there no method beats naive. The
+net-negative verdict therefore stands. A second, independent kill also surfaced: on the worst
+populations the gated columns are *identical* to plain ct, because those nodes all sit within 150 m of
+a sounding — **the distance gate never fires where help is needed**.
+
+Guard worth keeping: *when a population-restricted ranking reverses a result, re-rank by something the
+estimators cannot influence before believing it.*
 
 ### 9.5 What survived
 - HSS's linear diagonal **is** the correct conditional mean between contours; the residual is
@@ -270,6 +383,16 @@ was delegated and measured.
 - **Author time:** stating the idea, and reading this verdict. That asymmetry — one sentence of
   intent, a couple of hours of delegated adversarial research returning a defensible negative — is the
   method this repo is documenting.
+
+**The load-bearing half: the EYES.** The cheap author-cost at the end is *earned* by the instruments
+and discipline the author built into the repo up front — the промеры, the visual gates, and the
+standing rules (measure on real data, suspect your own code first, worst-case not mean, diagnostics
+into base code). Without them a delegated negative is an unverifiable claim; with them it is defensible.
+This task is the proof: the FIRST result looked positive (shape transfer +15–26%, CV agreeing) and a
+delegation without eyes would have reported a win — the промер (two strip assignments) + "suspect
+yourself first" turned the false plus into the correct minus, and the eyes caught **four** agent errors
+this session before any reached the author. One-sentence-in / one-verdict-out is the *return* on the
+eyes, not a substitute for them (JOURNEY 2026-07-17/18; cf. [[point-microscope-case-doc]]).
 
 ## 11. Changed files (whole arc)
 
