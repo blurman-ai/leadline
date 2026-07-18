@@ -249,3 +249,58 @@ reconciles synthetic and real charts (geo the smoother loses; sounding-anchored 
 CONSEQUENCE: the battery/case1_field numbers above are superseded on the realistic fixture — re-run
 before any case1 claim; the honest standing conclusion is the real-chart one (geo/naive robust,
 HSS/case1 no better than naive where soundings are dense).
+
+## The profile eye (`case1_profile` + `plot_profile.py`) — the "why is the height THIS" cut (2026-07-12, fixed 2026-07-17; uncommitted)
+
+Author asked to SEE it: "хочу видеть в разрезе вертикального профиля линию, куда вставляется точка,
+и нормали, и почему именно такая высота". `tools/case1_profile.cpp` rewritten (working tree, not
+yet committed):
+- cut along x at fixed y (default) or along y at fixed x (`--axis y` — for the across-shore
+  escarpment); usage `case1_profile <v1|v2> <fixed> <r0> <r1> [step=4] [ins] [--axis x|y]`;
+- per step prints truth / naive / mls / tangent-blend / clough-tocher / Case1 route char;
+- NORMALS block: vertices of the faces the cut traverses, each with depth + along-cut gradient —
+  `plot_profile.py` draws them as slope ticks (truth green, naive gray, mls red, tan orange, ct
+  purple; insert vline; route-colored bands);
+- INS diagnostic (stderr): face corner bracket vs `cloughTocherControlSpan` — does ct's overshoot
+  of TRUTH stay INSIDE the corner bracket, where the bracket-based `tensionGradients` is blind?
+Gates (gitignored): `gates/profile_pit_y400.png`, `gates/profile_bank_y700.png`,
+`gates/profile_escarp_x150.png` (the last from `case1_profile v2 150 780 920 4 830 --axis y`).
+2026-07-17 fix: `--axis y` without positional step/ins mis-parsed the axis value as an insertion
+request (bogus `INS 0.0` line); positional parsing now skips `--axis <v>` properly.
+
+**The closing finding (feeds #127).** At the shelf-break knee ct overshoots truth by **+1.7 m and
+the overshoot sits INSIDE the face corner bracket** — the bracket-based tension structurally cannot
+see it. The plotted normals are TANGENT to truth (the gradient field is right); the error is an
+**information gap**: a 29 m band with no node between the 20 m and 30 m isobath nodes, where the
+2-point Hermite must invent the curvature and inverts it (concave where truth is convex). Where
+curvature IS anchored ct is the best recoverer (pit flank: naive −0.86, mls −1.33, **ct +0.01**).
+Author verdict on the geomorph methods (naive is the BASELINE, not one of them): everything except
+ct is not the way. The direction once tried was **self-similar SHAPE transfer** — observe the
+between-contour profile where soundings anchor it, transfer it into bare strips (HSS = its linear
+special case). Spun off **#127** (shape transfer, validated on real charts) and **#125** (per-cell
+worst-vs-naive mechanized search).
+
+**UPDATE 2026-07-18 — the transfer direction is CLOSED (see [[case1-estimator-status]]).** #127 and
+its #127b extension measured the whole transfer/self-similarity arc dead for accuracy: shape g(t) is
+a censoring artifact (`profile_shape --cv`), roughness synthesis is a +41% RMSE theorem, "better
+normals" is capped by the Renka-Cline oracle AND unnecessary (normal_gap: production-realistic normals
+already median-≈0°), and cross scale-band has no shared water in our corpus (`scale_band_subset.py`).
+The escarpment overshoot here is therefore NOT fixable by transfer; the honest remaining lever is the
+**curvature-confidence gate** (route ct off / fall back where curvature is unanchored). Digests:
+`docs/refs/EXEMPLAR_FRACTAL_TRANSFER_DIGEST.md`, `SCALE_BANDS_CROSS_SCALE_TRANSFER_DIGEST.md`.
+What #123 itself still owes: nothing blocking; the standing conclusion is the "Fixture made realistic"
+section above.
+
+## Re-baseline on the one-to-one grid (#133, 2026-07-18)
+
+The real-chart CV (the wiki's US5CA13M/US5NY1CM/US4AK3DA промер) reproduces on the native-integer grid —
+one-to-one preserved the seabed, so the estimator verdict holds. Per stratum, mean|err| m naive/geo/hss/case1:
+
+| chart | slope | ALL |
+|---|---|---|
+| US5CA13M (n=608) | 0.21 / 0.26 / 0.43 / 0.33 | 1.17 / 1.19 / 1.31 / 1.24 |
+| US5NY1CM (n=693) | 0.21 / 0.23 / 0.86 / 0.79 | 0.56 / 0.52 / 1.04 / 0.99 |
+| US4AK3DA (n=26)  | — | 36.27 / 33.06 / 32.88 / 32.46 |
+
+geo/hss/case1 still regress vs naive on the slope stratum (the strata where naive is already near-exact),
+exactly as before #133. The v2 22-point battery and `case1_field` are synthetic → unchanged (see #125).

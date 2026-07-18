@@ -2400,6 +2400,76 @@ affected-area/smoothness question, not the point-correctness decision). `scoreWi
 library (still unit-tested). No optimisation — just stopped doing the slow, wrong thing by default.
 351 tests green.
 
+## #127 — the idea that measured well because the measurement was rigged (2026-07-17)
+
+The author's idea was elegant: the curvature we need isn't in the data, so *supply* it by self-similar
+shape transfer. HSS-2003 **assumes** the between-contour profile is a straight line
+(`z = l1 + t·(l2−l1)`); the seabed is approximately self-affine; so observe the profile where the chart
+anchors it — every sounding inside a strip gives a `(t, znorm)` pair — fit `g(t)`, and transfer that
+shape into the bare strips. HSS becomes the `g(t)=t` special case. Task #127 said: measure whether it
+holds on **real** charts, and named its own kill criterion.
+
+Built `tools/profile_shape.cpp` and ran it on US409860. The cloud came out near-shotgun: per-`t`-bin sd
+0.15–0.28 against 0.289 for a uniform shotgun, `t` explaining 8–40 % of the variance in the strips that
+matter. But the *mean* curve carried a clean, systematic signal — flatter than the diagonal,
+`dev` positive at low `t`, negative at high `t`, consistent across every strip and both charts. That is
+exactly the learnable departure the task was hunting. A held-out CV agreed: learned `g(t)` beat
+HSS-linear by 15–26 % on the shallow strips. Green light.
+
+It was an artifact — of our own learning procedure. The mechanism assigns each training sounding to the
+strip that brackets **its own depth**, which forces `znorm` into `[0,1]` *by construction*. Near the
+shallow rung, soundings shallower than `l1` are booked to the strip below and never appear; near the
+deep rung, the mirror. One-sided truncation at both ends → the mean gets pushed up at low `t` and down
+at high `t` → a flatter-than-linear curve, out of a seabed with no shape at all. The proof needed no
+geometry: simulate `znorm = t + N(0, σ)` — an *exactly linear* profile — apply only the censoring, and
+out comes dev `+0.122 … −0.123` against the measured `+0.138 … −0.218`. Same signs, same magnitudes.
+
+The sharpest part is why the CV blessed it. Train and test soundings are censored *identically*, so
+`g` — the censored cloud's own conditional mean — necessarily predicts censored held-out soundings
+better than the diagonal. The CV was measuring the artifact and calling it a win. Production can't even
+use that assignment: at a bare query there is no depth to bracket with (`point_probe.cpp` reads
+`zRef = naive`). Fix the strip *without* consulting the depth and the 15–26 % win flips to a 17–32 %
+loss. `profile_shape --cv` now prints both assignments side by side, precisely so the flip is visible.
+
+What survived: HSS's straight line **is** the right conditional mean between contours — the residual
+isn't shape, it's local morphology that the cross-contour position cannot see, and no `g(t)` can see it
+either. The lesson generalises past this task: **when a prior is learned using a quantity the query
+will not have, it must be scored under an assignment that doesn't consult that quantity** — otherwise
+the validation inherits the very bias it exists to catch. The citation (self-affinity) was real; it was
+a citation for the *premise*, and the premise didn't survive contact with our data.
+
+## #127/#129 — "known v1 limit": a bug wearing a comforting label (2026-07-17)
+
+While grounding #127's numbers, `case1_cv` died on US409860:
+
+```
+delaunayConstrained: crossing constraints unsupported (v1, single chart)
+```
+
+I wrote that up as a *known v1 limitation* (BRIEF §8.1 defers overlay/snap-rounding), quoted the
+estimator baseline from other charts, and moved on. The author stopped it in one line: **nothing on
+S-57 can cross.** Isobaths don't intersect each other or the coastline — that is a cartographic
+invariant of a published ENC, not a hope. So if our CDT sees crossing constraints on real ENC input,
+**we made the crossing**, somewhere between the S-57 file and `delaunayConstrained`.
+
+The failure mode is worth naming, because it is not about geometry. The exception message *contained*
+its own excuse — "(v1, single chart)" — and I accepted the label instead of the fact. A message written
+by us, asserting a limitation, is not evidence of a limitation; it is a hypothesis someone typed once.
+The standing rule ([[suspect-own-implementation-first]]) says suspect our code before declaring a limit
+— and here the label did the suspecting for me, in the wrong direction.
+
+The second-order cost is worse than one lost chart: charts that throw get silently dropped from batch
+runs, so the population we habitually measure on is **"the charts our ingest doesn't break"**. That is
+the same hidden selection #127 had just been burned by — and it survived one turn later, in a different
+costume, unnoticed. Two prime suspects for the real cause: the same geometry ingested twice from two
+S-57 sources (`chart.h` says DEPARE's boundary is the union of the zmin/zmax isobaths — and DEPCNT
+supplies those very isobaths), or quantization snapping two disjoint lines onto each other. Both are
+ours. Task #129 has the промер: the throw must first be made to *say what crossed*, with provenance —
+today it throws a bare string, which is exactly why it sat unexamined this long.
+
+The trip-wire itself stays up. It is correct: v1 forbids constructed intersections by construction. A
+guard firing is not the guard being wrong ([[question-guards-before-removing]]).
+
 ### The chart never crossed: we rounded it into crossing (2026-07-17, #129)
 
 **Author's steer:** "нечего на s57 пересекаться. поставь задачу поисследовать это." That premise turned
@@ -2553,3 +2623,28 @@ with no budget are the huge overview sheets — low-latitude, barely anisotropic
 **#133** (one-to-one ingest) and **#134** (the projection). DECISIONS' cm entry amended in place to say
 outright that it is a stopgap and *why* its reasoning was wrong, rather than leaving a decision record that
 argues from margin.
+
+### #133 landed: one-to-one ingest, and the re-baseline that proved it changed nothing (2026-07-18)
+
+The cm grid (#129) was a stopgap that still merged 31 charted vertices corpus-wide — a *simplification* of
+the source the project forbids. #133 replaced it with what the author asked for from the start: carry the
+S-57's own integer coordinates (COMF=1e-7 deg), shifted to zero, exact-integer-rescaled by `rx/ry ≈
+cos(lat0)` to near-isotropy. Integer multiply is injective and order-preserving, so the transfer is
+one-to-one: **collapsed=0 on all 602 cells**, and the ingest now measures that count itself and refuses to
+write a chart that violates it. The chart format grew a second scale (`META scaleX scaleY`), with readChart
+kept backward-compatible so the legacy cm charts still load.
+
+**A bug worth keeping for the method thesis.** My rescale integers were named `a, b`; the contour loop's
+`for a, b in zip(...)` rebound them to point tuples, so `(li - lon0)*a` silently became tuple-repetition of
+millions of elements — a 60-second hang on a *28 KB* cell. The промер (a tiny cell timing out where it
+should finish in 0.3 s) is what exposed it; reasoning about the code did not. A closure sharing a scope with
+a `for` loop is one careless name away from catastrophe.
+
+**The re-baseline is the real evidence.** After re-ingesting, I re-ran the #123/#125/#127 промеры, expecting
+shifts. They barely moved — and that is exactly right: a one-to-one transfer is the same seabed. #125
+(synthetic) is byte-invariant (23/25 holds). #127's shallow-strip learnability is 6.9/16/34.5/39.5 % (was
+"8–40 %") — still a shotgun, shape still not transferable. #123's real-chart slope-naive is 0.21 m,
+reproduced to the digit. A re-baseline that changes nothing is the strongest confirmation that the fix
+preserved what it was supposed to. The one thing that *did* change: US409860, dead in #127 because its CDT
+threw on the manufactured crossings, now builds a 45 205-vertex mesh — so the chart both tasks were
+specified on finally carries its own numbers instead of borrowed ones.

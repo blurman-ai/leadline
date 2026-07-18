@@ -5,15 +5,21 @@ public source is not accepted (clean-room, CLAUDE.md §1) — a stop is placed i
 
 ---
 
-## 2026-07-17 — 129: real-ENC ingest grid = centimetre (SUPERSEDED same day by 133 — read the amendment)
+## 2026-07-17 — 129: real-ENC ingest grid = centimetre (SUPERSEDED 2026-07-18 by 133 — read the amendment)
 
+> **SUPERSEDED — 133 LANDED 2026-07-18.** `enc_to_chart.py` now carries the S-57's own lon/lat integers
+> (COMF=1e-7 deg), shifted to zero and exact-integer rescaled to near-isotropy — an injective, one-to-one
+> transfer. Measured on all 602 cells: **collapsed=0 everywhere** (was 31 at cm), crossings 0/602, US409860
+> builds with origBad=0. The chart format (`META`) now carries per-axis `scaleX scaleY`; readChart stays
+> backward-compatible with the legacy 3-token cm charts. Commits 9b548b9 / 4a97600. The cm grid below is
+> history.
+>
 > **AMENDMENT (2026-07-17, author steer "один в один надо переносить").** This decision is a stopgap, not
 > the answer, and the reasoning below contains the flaw that gives it away: it argues from *margin*
 > ("perturbation ≤0.5 cm") where the invariant needed is *injectivity*. Measured after the fact: the cm
 > grid still welds **31 distinct source vertices** together across 18 of 602 cells (dm welded 472 in
 > US409860 alone). A transfer that merges charted vertices is a simplification of the source, which the
-> project forbids. Superseded by **task 133**: read the S-57's own integer coordinates one-to-one. Keep cm
-> only until 130 lands — it is strictly better than dm and unblocks US409860.
+> project forbids. Superseded by **task 133**: read the S-57's own integer coordinates one-to-one.
 
 **Decision.** `tools/enc_to_chart.py` projects lon/lat onto a **centimetre** grid (`SCALE = 100`), not
 the decimetre grid used until now. The CDT's crossing-constraints guard and its test stay exactly as

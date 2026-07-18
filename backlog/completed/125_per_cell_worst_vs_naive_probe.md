@@ -1,8 +1,23 @@
 # 125 — Per-cell worst-vs-naive probe: find where naive fails hardest, test geomorph THERE
 
-**Status:** wip · **Start Date:** 2026-07-17 · **Author steer:** 2026-07-12 ("возьми в разных участках,
-например 25 точек — в центрах ячеек 5 на 5; и найди там точку сетки максимально отстоящую от наива; и там
-посчитай геоморф. сделай отдельную задачу для сонета") · **Owner:** —
+**Status:** completed · **Start Date:** 2026-07-17 · **End Date:** 2026-07-17 · **Author steer:**
+2026-07-12 ("возьми в разных участках, например 25 точек — в центрах ячеек 5 на 5; и найди там точку
+сетки максимально отстоящую от наива; и там посчитай геоморф. сделай отдельную задачу для сонета") ·
+**Owner:** —
+
+> **Done — all 3 commits (§7). What this task produced, for the next session:**
+> - `worstVsNaivePerCell(env, cellsX, cellsY)` in [point_probe.h](../../src/validate/point_probe.h) +
+>   CLI `worst_cell [v1|v2] [cellsX] [cellsY] [--method mls|tangent|ct]`.
+> - **Headline:** the whole-field mean said "naive wins"; per-region worst node says **geo(mls) wins
+>   23/25**. The mean was hiding the estimator's whole job. Method sweep: **mls 23/25, tangent 7/25,
+>   ct 7/25**.
+> - **Two live findings this probe surfaced** (both out of scope here — instrument only, §9):
+>   1. **MLS stencil eats land across the coastline** — the only 2 cells geo loses, and it's a
+>      locatable defect, not noise (see the CORRECTION block in §7). Best next task.
+>   2. **case1/hss are worse than naive at the single worst cell** (3,0) and case1's shoal/bridge
+>      guard fails to veto.
+> - **Known blind spot:** this metric (argmax naive error) cannot see mls's pit-flank break, because
+>   naive is fine there. §8's `--metric geo-naive` is the probe that would — not built.
 
 ## 1. Context and goal
 
@@ -132,6 +147,11 @@ A stage/tool does not exist without both its output AND its invariant test (CLAU
 | 2 | `tools/worst_cell.cpp` CLI + CMake registration | run `worst_cell v2 5 5`, paste the 5×5 grid + top-3 detail lines into the session table below |
 | 3 | (optional, §8) `--method mls\|tangent\|ct` on worst_cell | re-run per method, one comparison row per method |
 
+All three done (2026-07-17). Commit 3's промер additionally cross-checked the `--method` wiring against
+the independent eye: `point_lab --at 700 278 --method {mls,tangent,ct}` reads geo = {8.24, 9.20, 9.67},
+matching worst_cell's {+2.95, +3.91, +4.37} vs truth 5.29 exactly — the two tools read the same surface,
+so the tangent==naive ties below are a property of the method, not a wiring bug.
+
 ### Session table (agent fills — the tool never writes a verdict)
 
 `worst_cell v2 5 5` output (n sums to 160801 = the full 401×401 v2 truth grid — partition
@@ -153,7 +173,44 @@ cell(3,1) worst@(700,278) n=6400 | truth   5.29 | naive  +3.91 | geo  +2.95 | hs
 
 | # | cellsX×Y | max absNaiveErr @cell | geo beats naive at worst: K/25 | which method wins most worst-nodes | note |
 |---|---|---|---|---|---|
-| 1 | v2 5×5 | 7.28 @ cell(3,0) (605,70) | 23/25 | geo (strict min in 21/25; hss/case1 tie-win the other 4, incl. the 2 where naive already wins — flat-backshore control cells (0,1)/(1,1), naive err <0.15 m) | Reverses the whole-field-mean verdict: on the node where naive is worst PER REGION, geo recovers most of the error (mean cell absNaiveErr 1.92 m). But at the single worst cell overall (3,0), case1/hss are *worse* than naive (-9.69 vs -7.28) while case1 fails to veto via shoal-anchor/bridge — a real gap in the #123 composite worth a follow-up task, out of scope here (§9: measurement instrument only). |
+| 1 | v2 5×5 `--method mls` (production) | 7.28 @ cell(3,0) (605,70) | **23/25** | mls | Reverses the whole-field-mean verdict: on the node where naive is worst PER REGION, geo recovers most of the error (mean cell absNaiveErr 1.92 m). Gap: at the single worst cell (3,0) case1/hss are *worse* than naive (-9.69 vs -7.28) and case1 fails to veto via shoal-anchor/bridge — follow-up, out of scope (§9: instrument only). |
+| 2 | v2 5×5 `--method tangent` | 7.28 (same — the metric is naive's error, method-independent) | **7/25** | — | TangentBlend returns *exactly* naive at most worst nodes (-7.28/-7.28, +3.91/+3.91, +2.25/+2.25): where the local surface is planar, a blend of vertex tangent planes reproduces that same plane. Not a wiring bug — `point_lab --at 700 278 --method tangent` independently reads geo=9.20=naive. It cannot fix what naive gets wrong, by construction. |
+| 3 | v2 5×5 `--method ct` | 7.28 (same) | **7/25** | — | Clough-Tocher mostly *amplifies* naive's error on the worst nodes (+3.91→+4.37, +2.51→+3.16, -0.30→-0.75). |
+
+**Method verdict: mls wins the worst-node contest 23/25; tangent and ct win 7/25 each.** This does NOT
+retract §8's ct motivation — it re-scopes it. The §8 claim reproduces on the *pit flank* (770,390),
+which is a different node population (naive is only −0.46 there, nowhere near a cell max):
+
+```
+pit flank (770,390) TRUTH=11.71 | naive 11.25 (−0.46) | geo mls 10.22 (−1.49) | geo ct 11.75 (+0.04)
+```
+So **ct wins where mls actively breaks; mls wins where naive is worst.** Neither dominates — and this
+probe's metric (argmax naive error) is blind to the mls pit-flank break by construction, because naive
+is fine there. That break is exactly what §8's `--metric geo-naive` variant would surface. Recommend it
+as the next probe rather than a method switch.
+
+#### CORRECTION (2026-07-17): the "flat backshore control" note in row 1's first draft was WRONG
+
+I wrote that the 2 cells where geo loses to naive — (0,1)@(198,200) and (1,1)@(398,200) — were
+"flat-backshore control cells". They are not. Both sit at **truth 3.85 m depth, 130 m SEAWARD of the
+shoreline** (`coastY=70`), in the **Dean nearshore sounding-free strip** — the strip the fixture makes
+recoverable from isobaths alone. Verified from first principles against `seabed_verif.h` params:
+Dean `0.15·(200−70)^(2/3) = 3.849` = the reported truth exactly. Only the "naive err < 0.15 m" half of
+that note was true; the explanation attached to it was invented.
+
+**The real mechanism** (`point_lab --at 198 200`, whose stencil dump is what exposed it):
+
+```
+ctx: flat=no wall=no | naive=3.72 geo=4.39 hss=3.88(ok) TRUTH=3.85 | strip[2.0,5.0]
+  corner v=130  w=0.39  ring=42  range=[-7.00, 6.31]  fit=5.44  -> wants +1.72, adds +0.671
+```
+Naive is near-exact (−0.13) because Dean's convex `y^(2/3)` is nearly linear across the 2 m→5 m strip.
+Geo(mls) breaks it (+0.54) because the k-ring stencil of face corner **v=130 crosses the coastline and
+swallows backshore land nodes** — `range=[-7.00, …]`, and −7.00 m is exactly the backshore top
+(`landSlope=0.10 × coastY=70`). That land pulls v=130's fit to 5.44 against a local truth of 3.85, and
+at weight 0.39 it drags the water surface down 0.54 m. **The MLS stencil eats land across a level-0
+coastline** — memory `case1-estimator-status` ("geo smooths features") in its sharpest, locatable form.
+Worth its own task: `kRingNodes` blocks walls (`blockWalls=true`) but not the coastline constraint.
 
 ## 8. Resolved defaults & the one legitimate variant
 
@@ -189,3 +246,10 @@ cell(3,1) worst@(700,278) n=6400 | truth   5.29 | naive  +3.91 | geo  +2.95 | hs
 
 The mean said "naive wins." The author's instinct — look where naive is *worst*, per region, and test
 geomorph there — turns a misleading average into a falsifiable, spatially-complete worst-case probe.
+
+## Re-baseline on the one-to-one grid (#133, 2026-07-18)
+
+INVARIANT — #125 needs no new baseline. Its промеры run on the SYNTHETIC v2 scene, which #133 does not
+touch (synthetic charts are isotropic, scaleX==scaleY, byte-identical before/after). Confirmed:
+`case1_field v2` TOTAL naive **0.3738** / geo 0.5233 / case1 0.5546; `worst_cell v2 5 5` geo beats naive
+at the worst node **23/25**. The per-region-worst headline stands unchanged.
