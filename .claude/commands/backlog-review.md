@@ -26,7 +26,15 @@ Adapted from archcheck project for leadline's document model (stages + gates).
    Read each one (can use parallel `general-purpose` agents in groups of 5–10, model=sonnet).
 
 2. **Classify active tasks** (`new/` + `wip/`):
-   - **Complexity:** `quick_win` (< 1 day) / `medium` (1–3 days) / `hard` (> 3 days) / `unknown`.
+   - **Complexity — INHERIT, do not re-guess.** Read the creator's `Complexity:` field (set at creation
+     with the code open — it is a measurement; the title is not). **Carry it through unchanged by
+     default.** You may adjust the tier ONLY after re-opening the code, and you must say so in the report
+     (`re-scoped medium→quick_win: read src/…, it is a one-line change`). **Never downgrade from the title**
+     — that is exactly the error JOURNEY 2026-07-18 records (six tasks tagged `quick_win` from their titles;
+     116/115 already carried `small-medium`/`medium`; none survived contact with the code). Be *most*
+     sceptical of anything that looks like a quick_win — it is the tier most likely to be wishful. A task
+     with **no** `Complexity:` field → mark `unknown`, do not invent a rosy one; flag it for the author to
+     set (a missing estimate is a smell, per `backlog/README.md`).
    - **Module:** INGEST / PREDICATES / CDT / WALLS / DCEL / INTERPOLATE / CONTOUR /
      GEOMORPH / ROUTING / VALIDATE / BUILD / TOOLS / TESTS / GATES / DOCS.
    - **Stage** (BRIEF.md §6): 1–6, which one it belongs to.

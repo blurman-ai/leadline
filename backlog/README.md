@@ -16,10 +16,19 @@ or via skills (`/backlog-review` only proposes, doesn't move).
 ```
 - Stage: <0 foundation | 1..6>
 - Module: <INGEST|PREDICATES|CDT|WALLS|DCEL|INTERPOLATE|CONTOUR|GEOMORPH|ROUTING|VALIDATE|BUILD|TOOLS|TESTS|GATES|DOCS>
-- Complexity: <quick_win | medium | hard>
+- Complexity: <quick_win | medium | hard> — <one-line basis: which files/sites, shared modules, deps>
 - Depends on: <NNN | —>
 - Blocks: <NNN | —>
 ```
+
+**Estimate complexity at creation, with the code open, and record its basis** (mandatory — no field is a
+smell). A task is usually born from touching something, so that is the one moment the estimate is a
+*measurement*, not a title-guess: name what it actually touches (`medium — shared isoStats + ~10 inspect_at
+length sites, direction-dependent`), not just the tier. The basis is what makes the estimate auditable and
+its *staleness visible* — an estimate decays as the code moves under it (JOURNEY 2026-07-18: #137 became
+medium once #133 changed the ingest; #128 became risky once the baselines were re-cut). A later reader
+adjusts the tier only after re-opening the code, and says so — never re-guesses from the title (see
+`/backlog-review`).
 
 Gate rule: task for stage N does not start until there is a gate image for stage N−1.
 Method without public source → `needs-citation`, this is a stop point (CLAUDE.md §1).
