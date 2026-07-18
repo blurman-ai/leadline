@@ -34,6 +34,12 @@ reason recorded) · **CONCEPT-SHELF** (transferable idea, not yet used) · **CRO
 | Perona-Malik pre-smoothing | via GeoNet | REJECTED (pipeline op) | — |
 | HSS-2003 shortest-distance profile | Hormann-Spinello-Schröder 2003 | ADOPT-AS-PRIOR (between contours); REJECTED as sounding-blind composite | soundings stay first-class anchors |
 | Contour correspondence + slope-line profiles | Hormann 2003 + | PLANNED (092/091) | — |
+| Self-similar between-contour shape transfer | Mandelbrot/Turcotte self-affinity (as premise) | REJECTED on real charts (#127) | the "learnable shape" is a censoring artifact |
+| Exemplar/fractal SHAPE or ROUGHNESS transfer | Jacquin 1992, Glasner 2009, Argudo 2018, Marcotte-Allard 2018 | REJECTED for accuracy (#127b, literature) | measured 2-3x worse than bicubic; +roughness = 2σ²_k by theorem |
+| Cross scale-band prior transfer (band5→band3) | IHO S-4/S-67 ladder; Skopeliti 2020/2021 | CLOSED for this corpus (#127b, measured) | subset промер: coastal & harbour soundings over DISJOINT water (0-1 of 2804 inside); no adjacent-band cells share water |
+| Better vertex normals/derivatives for CT | Renka-Cline 1984 oracle; Stead 1984 | CEILING-BOUNDED (#127b) | perfect normals buy ≈½ digit on mean, worsen max error; normal_gap: normals already median-correct |
+| Statistic (covariance/anisotropy) transfer | Goff-Jordan 1988; Mardia 1996 | OPEN-WEAK (#127b) | no single seafloor H; params are abyssal-hill not harbour |
+| Wider derivative support for the insertion spline (integration scale ρ) | Weickert 1999 struct-tensor; Jones-Durand-Desbrun 2003; Stead 1984 | PLANNED (#138, v2 only) | anisotropic/breakline-guarded widening only; isotropic predicted to smear (#117/#127b) |
 
 ## Contour medial-axis skeleton + MAT constant-slope depth
 Source: Thibault-Gold 2000, Dakowicz-Gold 2002, Aumann-Ebner-Tang 1991 (GEOMORPHOLOGY_METHODS §6;
@@ -199,3 +205,70 @@ NEVER as a replacement for sounding anchoring.
 - Next промер before production: verif_gate nearshore strip with an HSS column (expect the bow
   gone and convexity partially recovered via eq. 5 slopes); wrinkle gauge + isobath-eye confetti
   not worse after integration.
+
+## Self-similar between-contour SHAPE TRANSFER (#127 — learn g(t), replace HSS's linear diagonal)
+Source: the *premise* is seabed self-affinity (Mandelbrot; Turcotte, *Fractals and Chaos in Geology*);
+the mechanism itself was ours. Verdict: **REJECTED on real charts** — measured 2026-07-17, промер
+`tools/profile_shape.cpp` (`--cv`, `--geo`), full write-up in `backlog/wip/127_*`.
+- The idea: HSS *assumes* the between-contour profile is distance-linear (`z = l1 + t·(l2−l1)`).
+  Observe it instead where the chart anchors it — every in-strip sounding gives `(t, znorm)` — fit
+  `g(t)`, transfer it to bare strips of the same level-pair. HSS = the `g(t)=t` special case.
+- Промер AGAINST (learnability, US409860): `t` explains only **8–40 %** of `znorm` variance in the
+  0–30 m strips; per-`t`-bin sd 0.15–0.28 against **0.289 for a pure shotgun**. Best-possible `g(t)`
+  still leaves **1.2–2.3 m** residual, against naive's **0.21 m** on the `slope` class that a
+  between-contour prior serves (`case1_cv`, US5CA13M/US5NY1CM) — 5–10× coarser than what it would
+  improve. Restricting to soundings that genuinely straddle their two rungs does not tighten it.
+- Промер AGAINST (held-out CV, per strip, in metres): learned `g(t)` LOSES to HSS-linear once the
+  strip is assigned without consulting the depth (+25.9 % / +31.9 % / +17.3 % on the shallow strips);
+  and it is worse than linear on ~50 % of individual points even where it wins on the mean.
+- **The trap — why the obvious CV lies.** Assigning each training sounding to the strip bracketing
+  ITS OWN depth (the natural formulation) forces `znorm ∈ [0,1]` by construction: near the shallow
+  rung only deeper-than-`l1` soundings survive, near the deep rung only shallower-than-`l2` ones. That
+  one-sided truncation manufactures a flatter-than-diagonal mean curve *out of nothing*. A pure-math
+  simulation with an **exactly linear** profile plus that censoring reproduces the measured departure
+  (sim dev +0.122…−0.123 vs measured +0.138…−0.218). Train and test are censored identically, so a CV
+  over cartographic soundings **confirms** the artifact (−15…−26 %). Production cannot use that
+  assignment anyway — at a bare query it has no depth (`point_probe.cpp` uses `zRef = naive TIN read`).
+- WHY/ЗАЧЕМ (what follows): HSS's linear diagonal **is** already the correct conditional mean between
+  contours — there is no systematic bias left for a learned shape to remove, only variance that the
+  cross-contour position cannot see. This strengthens the 091 verdict above rather than replacing it.
+  Curvature that is not locally sampled cannot be recovered from `t`; the #123 escarpment overshoot
+  needs the curvature-confidence gate, not a transferred profile.
+- Not refuted: seabed self-affinity as such (a statement about roughness statistics, not about a
+  deterministic profile recoverable from `t`) — see [[cited-is-not-fitting]]: the citation was for the
+  premise, and the premise did not survive contact with our data.
+- **Reusable guard:** whenever a prior is LEARNED using a quantity the query will not have, score it
+  under an assignment that does not consult that quantity. `profile_shape --cv` runs both and shows
+  the flip.
+
+## Wider derivative support for the insertion spline (#138 — integration scale ρ beyond the 1-ring)
+Source: `docs/refs/TIN_INTERPOLATION_SMOOTHNESS_DIGEST.md` §J (Weickert 1999 structure-tensor
+integration scale; Jones-Durand-Desbrun 2003 feature-preserving bilateral; Stead 1984 gradient-from-
+scattered-data). Verdict: **PLANNED — research on the v2 synthetic surface only** (author steer
+2026-07-18: *"просто исследование на нашей синт поверхности"*). No production change in this task.
+- **The idea.** Today `vertexDirections` accumulates the structure tensor `S = Σ_f A_f g_f g_fᵀ` over
+  the **1-ring** (`src/geomorph/anisotropy.cpp:35-60`), and the spline endpoint gradient `vgrad`
+  (read by CT/Nielson/Coons/TangentBlend) is a 1-ring least-squares plane
+  (`aniso_estimator.cpp:208-268`). In structure-tensor terms both use integration scale ρ = 1-ring.
+  Widen ρ so the insertion spline "sees" incisions (*резаки*) / slopes (*наклоны*) that begin beyond
+  the immediate edge zone. (The MLS value-fit already reaches a k=2 stencil, but that widens the
+  VALUE support, not the direction/normal that shapes the curve — a distinct knob.)
+- **What already bounds it (do not re-measure these).** #117: isotropic bandwidth ≈ feature width
+  smears (window-smearing, ~50 % closure ceiling). #127b: perfect normals buy ≈½ digit on the mean
+  but **worsen MAX error** — derivative *quality* is already near-ceiling on the 1-ring. #123: the
+  HSS distance-diagonal is already the correct between-contour conditional mean; curvature that is
+  not locally sampled cannot be recovered from position. → **isotropic widening is predicted to
+  LOSE.** The literature agrees: integration scale ρ↑ trades localization for noise-robustness.
+- **Falsifiable form (what #138 actually tests).** Only an **anisotropic, breakline-guarded**
+  widening has a literature basis for not smearing (reach along the coherence direction / isobath
+  tangent; a dihedral breakline stops the reach). Sibling of #136 (which fixes the *direction* of
+  the 1-ring tensor; this fixes its *reach*) and of **#139** (the topology / where-to-insert half —
+  if no ρ reaches a bed-sampling node at a bridge-triangle, the cure is an inserted node (#139), not
+  a wider z-rule). Промер: `case1_profile v2` (its NORMALS block prints
+  the very endpoint tangents the splines read) + `point_lab v2 --at` across the v2 dredged-channel
+  wall (резак) and the tanh escarpment / Dean slope (наклон); worst-case guard via `worst_cell v2`.
+  DoD quantifier: the wider-support spline recovers the beyond-1-ring feature with **zero** regression
+  on the smooth strata (worst-case-not-average). Kill: if the guarded widening does not beat the
+  1-ring baseline on the beyond-ring feature, or regresses any smooth stratum → REJECTED, recorded.
+- Check sounding: the #138 battery (to be built as a lab-only integration-scale knob on the gradient/
+  direction builder, exercised via `point_probe`/`point_lab`, never production — the #136/#122 pattern).

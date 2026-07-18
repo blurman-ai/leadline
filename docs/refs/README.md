@@ -25,7 +25,9 @@ portable summaries (no formulas/algorithm detail) matching the original two dige
 | `CORRESPONDENCE_SLOPE_LINES_DIGEST.md` | Contour-to-contour correspondence (Christiansen-Sederberg, Fuchs-Kedem-Uselton, Gale-Shapley stable matching) and slope-line/steepest-path reconstruction (Hormann-Spinello-Schroder, Ardiansyah-Yokoyama) — tasks 090/091/092 |
 | `TERRAIN_MORPHOMETRY_FLOW_DIGEST.md` | Slope/aspect/curvature on TIN, D8/D-infinity flow, flow accumulation, drainage enforcement/carving (Hutchinson/ANUDEM, Priority-Flood), morphometric point classification (Wood 1996, TPI), surface networks + Morse-Smale/persistence (tasks #108/#113) |
 | `TIN_INTERPOLATION_SMOOTHNESS_DIGEST.md` | P1/natural-neighbor/Coons/Clough-Tocher/Powell-Sabin interpolation, C0-vs-C1 smoothness measurement, crease/breakline detection, data-dependent triangulation (Dyn-Levin-Rippa ABN) |
-| `CHART_STANDARDS_GENERALIZATION_DIGEST.md` | IHO S-57/S-58/S-4/S-44/S-67/S-68/S-101/S-129 chart-format semantics; Douglas-Peucker/Chaikin simplification and generalization; rule-of-V's contour-bend typing |
+| `CHART_STANDARDS_GENERALIZATION_DIGEST.md` | IHO S-57/S-58/S-4/S-44/S-67/S-68/S-101/S-129 chart-format semantics; Douglas-Peucker/Chaikin simplification and generalization; rule-of-V's contour-bend typing; §E sounding selection (shoal bias, fishnet, ladder) + §E.1 the S-4 safety constraint and its automated triangle/edge tests |
+| `SCALE_BANDS_CROSS_SCALE_TRANSFER_DIGEST.md` | ENC usage bands and the ladder rule (S-67/S-4, NOAA ENC Design Handbook Table 3 per-band contour intervals, 16:1 nesting); one-sided contour displacement; MRDB cross-LoD matching; exemplar/training-image DEM super-resolution lessons — and the verdict on whether a prior learned on a detailed chart transfers to a coarse one (#127b) |
+| `EXEMPLAR_FRACTAL_TRANSFER_DIGEST.md` | Whether exemplar/fractal/self-similarity SHAPE transfer and roughness synthesis buy accuracy or only plausibility: the 2σ²_k doubling theorem; fractal coding (Wohlberg §IV-F), self-exemplar SR (Zontak, SelfExSR), example-based/analogies (Freeman, Yang, SRGAN), terrain synthesis (Argudo's decisive 2–3×-worse-than-bicubic table); and the DERIVATIVE-prior ceiling (Renka-Cline oracle, Stead multiquadric, Goff-Jordan) — corroborates #127's negative from the literature (#127/#127b) |
 | `ROUTING_UKC_CONFIDENCE_DIGEST.md` | UKC passability (PIANC 121-2014), advisory TIN routing cost (He 2024, Mannarini 2016), confidence/uncertainty field (Etherington 2020, Amante-Eakins 2016), AIS overlay background |
 | `HORMANN_2003_PROFILE_DIGEST.md` | HSS-2003 shortest-distance contour profiles (091 spike source, read from the full local PDF): eq. 2/3/4/5, case taxonomy, discretization; verdict in ALGO_WIKI |
 
@@ -66,6 +68,23 @@ portable summaries (no formulas/algorithm detail) matching the original two dige
 | `data/refs/Passalacqua-etal-2010_GeoNet…_JGR.pdf` *(gitignored)* | Passalacqua P., Do Trung T., Foufoula-Georgiou E., Sapiro G., Dietrich W.E. (2010). A geometric framework for channel network extraction from lidar: Nonlinear diffusion and geodesic paths. *JGR: Earth Surface* 115, F01002. DOI:10.1029/2009JF001254 | Channels as "least effort" geodesics by accumulation+contour curvature (GeoNet foundation) | free-to-read (UMN repository); not CC-BY | https://conservancy.umn.edu/server/api/core/bitstreams/25a78eac-fa6a-4c6c-8518-f08615f72bea/content |
 | `data/refs/Orlandini-etal-2003_D8-LTD…_WRR.pdf` *(gitignored)* | Orlandini S., Moretti G., Franchini M., Aldighieri B., Testa B. (2003). Path-based methods for the determination of nondispersive drainage directions in grid-based DEMs. *WRR* 39(6), 1144. DOI:10.1029/2002WR001639 | D8-LTD: non-dispersive drainage directions along slope-lines (thalweg tracing without jagging) | free-to-read (unimore self-archive); not CC-BY | http://idrologia.unimore.it/orlandini/web-archive/papers/2002WR001639.pdf |
 | `data/refs/Orlandini-Moretti-2009_surface-flow-paths-D8LTD_WRR.pdf` *(gitignored)* | Orlandini S., Moretti G. (2009). Determination of surface flow paths from gridded elevation data. *WRR* 45, W03417. DOI:10.1029/2008WR007099 | Application of D8-LTD to surface flow paths | free-to-read (unimore self-archive); not CC-BY | https://idrologia.unimore.it/orlandini/web-archive/gidded%20data%20analysis/2008WR007099.pdf |
+
+### #127b batch — scale-band / exemplar-transfer sources (fetched 2026-07-17, all gitignored in `data/refs/`)
+
+Digested in `SCALE_BANDS_CROSS_SCALE_TRANSFER_DIGEST.md` and `EXEMPLAR_FRACTAL_TRANSFER_DIGEST.md`;
+quotes confirmed verbatim against these PDFs.
+
+| File | Work | License / access route |
+|---|---|---|
+| `peters2014_voronoi-depth-contours_marine-geodesy.pdf` | Peters, Ledoux, Meijers (2014). A Voronoi-Based Approach to Generating Depth-Contours. *Marine Geodesy* 37(2). DOI:10.1080/01490419.2014.902882 | Wiley-paywalled; **author copy at gdmc.nl** (TU Delft). Cornerstone anti-raster citation. |
+| `skopeliti2020_soundings-across-scales_ijgi.pdf` | Skopeliti, Stamou, Tsoulos, Pe'eri (2020). Generalization of Soundings across Scales. *ISPRS IJGI* 9(11):693 | **CC-BY**; MDPI `www.mdpi.com` Cloudflare-blocks curl, use mirror `mdpi-res.com/d_attachment/ijgi/…` with browser UA |
+| `skopeliti2021_contour-coastline-generalization_ijgi.pdf` | Skopeliti, Tsoulos, Pe'eri (2021). Depth Contours and Coastline Generalization. *ISPRS IJGI* 10(4):197 | **CC-BY**; same MDPI mirror |
+| `masetti2018_chart-survey-discrepancies_ijgi.pdf` | Masetti, Faulkes, Kastrisios (2018). Automated Identification of Discrepancies between Charts and Survey Soundings. *ISPRS IJGI* 7(10):392 | **CC-BY**; same MDPI mirror |
+| `noaa_enc_design_handbook_2024.pdf` | NOAA (2024). ENC Design Handbook. Office of Coast Survey | US-gov public domain (nauticalcharts.noaa.gov) |
+| `gagnon2006_multifractal-topography_npg.pdf` | Gagnon, Lovejoy, Schertzer (2006). Multifractal earth topography. *NPG* 13(5) | **CC-BY** (Copernicus); also physics.mcgill.ca |
+| `goff2004_abyssal-hill-morphology_oceanography.pdf` | Goff, Smith, Marks (2004). Contributions of Abyssal Hill Morphology… *Oceanography* 17(1) | open (TOS) |
+| `renka-cline1984_triangle-C1-interpolation_rmjm.pdf` | Renka, Cline (1984). A triangle-based C¹ interpolation method. *Rocky Mtn J. Math.* 14(1) | open (Project Euclid) |
+| *NOT obtained* | Argudo, Chica, Andújar (2018). Terrain Super-resolution through Aerial Imagery and FCNs. *CGF* 37(2). DOI:10.1111/cgf.13345 | **paywalled everywhere** (Wiley; Eurographics/UPCommons bitstreams 401/403). Table 3 was read once this session (pre-reboot) but the PDF is now lost — re-verification needs a library login. |
 
 ## What this resolves / corrects
 

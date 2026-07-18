@@ -202,6 +202,109 @@ truth.**
   text before implementing; "where the patch is safe" (face-quality gating, e.g. min-angle/aspect
   ratio) is leadline's OWN heuristic, not a published criterion. **[from project docs only]**
 
+## I. Laplace/Voronoi interpolation on a TIN for SAFE depth contours (added 2026-07-17, #127b)
+
+**Peters, R., Ledoux, H., Meijers, M. (2014). "A Voronoi-Based Approach to Generating Depth-Contours
+for Hydrographic Charts." *Marine Geodesy* 37(2), 145–166.** DOI:10.1080/01490419.2014.902882.
+`[agent-reported — local PDF NOT retrieved to docs/refs; verify before external citation]`
+
+The most directly relevant published method paper for leadline's own architecture — **TIN-only, no
+grid**, safety-constrained, parameter-free.
+
+- **Laplace (Voronoi) interpolant on a TIN.** Properties they rely on and why: **exact at the sample
+  points** (an *inexact* interpolant "might violate the hydrographic safety constraint at the
+  locations of sample points" — the published argument for our own originals-exact rule), C¹ almost
+  everywhere, **local**, **parameter-free**, and adaptive to anisotropic sample distributions
+  (Gold & Condal 1995) — i.e. built for exactly our SBES-legacy sparse-chart situation.
+- **Three surface operators — smoothing, densification, reshaping** — each gated by
+  `InterpolateCheckDepth`: "the newly interpolated depth is **only returned if it is shallower** than
+  the current depth at the vertex." A strictly **one-sided** operator. Consequence they state
+  outright: "**contours can only be pushed towards the deeper side during generalisation**."
+- **The anti-raster proof — a direct citation for CLAUDE.md §2 (TIN only, depth grid banned).** They
+  demonstrate that virtual gridding, max rasterization, IDW rasterization and **raster coarsening**
+  all violate the safety constraint, and that "the number and severity of these violations is related
+  to the cellsize… **it is not possible to reduce the cellsize such that the safety issue can be
+  guaranteed**." They further note the **Navigational Surface** (Smith et al. 2002; Smith 2003)
+  derives contours by raster coarsening + double-buffer and is therefore "**not guaranteed to be
+  safe**." → Until now our no-grid constraint rested on a resampling argument of our own; this is the
+  published, citable version of it. Worth promoting into DECISIONS/GLOSSARY once verified.
+- Four-constraint framing (legibility / safety / topology / morphology, after Zhang & Guilbert 2011)
+  with the explicit note that **morphology and legibility are mutually incompatible**.
+- **Licensing — DOUBLE-BANNED code:** their implementation `github.com/Ylannl/Surfonoi` is **GPL-3.0
+  AND built on CGAL**. Reimplement from the paper only; do **not** read the source (clean-room,
+  CLAUDE.md §1/§4).
+- Related contour-generalization lineage `[agent-reported]`: **Guilbert, E. (2016)**, *Transactions in
+  GIS* 20(1), 126–143, DOI:10.1111/tgis.12147 (feature-driven isobath generalization, multi-agent);
+  **Zhang & Guilbert (2011)**; **Guilbert & Lin (2007) / Guilbert & Saux (2008)** (spline-snake
+  smoothing + displacement under the safety constraint); **Miao & Calder** (B-splines for gradual
+  contour generalization). Peters et al. note these assume the input is already clean and encoded as
+  b-splines, and "do not consider how to safely obtain these in the first place."
+
+## J. Derivative-support REACH for the insertion spline — integration scale, bias–variance, feature-preserving widening (added 2026-07-18, #138)
+
+The question #138 poses: the between-contour insertion spline's endpoint derivatives (the vertex
+gradient/normal that CT/Nielson/Coons/TangentBlend read, and the anisotropy steering direction the
+MLS kernel points along) are today accumulated over the **1-ring of incident faces only** — "the
+gradients entering the edge zone" (`vertexDirections` `src/geomorph/anisotropy.cpp:35-60`;
+`ringNormalEqs`/`vgrad` `src/interpolate/aniso_estimator.cpp:208-268`). The author's hypothesis:
+that support should reach **further**, so the spline can lean toward an incision (a *резак* — a
+narrow channel/escarpment) or a slope (a *наклон*) that begins **beyond** the immediate ring instead
+of being invisible to it. Literature on the REACH parameter itself:
+
+- **Structure-tensor integration scale — the published name for "reach the gradient further."**
+  Förstner–Gülch 1987 (second-moment matrix); Bigün–Granlund 1987 (orientation by symmetry);
+  Weickert 1999, *Coherence-Enhancing Diffusion Filtering*, IJCV 31(2/3):111–127. The structure
+  tensor `J = K_ρ * (∇z ∇zᵀ)` carries TWO scales: a differentiation (noise/local) scale for the
+  gradient, and an **integration scale ρ** = the spatial window over which the outer products are
+  averaged (`μ(x;t,s) = ∫ (∇z)(x−ξ)(∇z)ᵀ(x−ξ) w(ξ;s) dξ`). **leadline's `S = Σ_f A_f g_f g_fᵀ` is
+  exactly this tensor with the integration window pinned to the 1-ring.** Increasing ρ = semilocal
+  averaging: "more robust in the face of noise, at the cost of diminished spatial resolution" — a
+  wider window pools gradients over a larger region and *loses fine-detail localization*. Coherence
+  `c = ((λ1−λ2)/(λ1+λ2))²` is already what `solve2x2` computes (`anisotropy.cpp:25`).
+  `[integration-scale formalism + coherence verified this session from the standard structure-tensor
+  presentation (en.wikipedia.org/wiki/Structure_tensor); primary attributions from general
+  expertise — verify exact page before external citation]`. → the direct citation for widening the
+  direction support; but the SAME source names the localization cost that leadline has already
+  MEASURED as window-smearing (#117) — see the net below.
+
+- **Bias–variance of the derivative stencil — why "just reach further" isotropically is not free.**
+  Stead, S. (1984), "Estimation of gradients from scattered data," *Rocky Mtn J. Math.* 14(1)
+  (already digested #127b); Lancaster–Salkauskas MLS; the "gradient estimation from scattered/
+  irregular data" cluster. A small stencil → high **variance** (noisy derivative); a large stencil →
+  **bias/oversmoothing** (a wide fit follows the dominant trend and erases the local feature). This
+  is the theory underneath #117's measured "bandwidth ≈ feature width → window smearing (hScale 0.35
+  → 49.5 % flank closure, plateau ~50 % = model ceiling)" and #127b's "perfect normals buy ≈½ digit
+  on the mean but **worsen the MAX error**." A monotone isotropic widening is therefore predicted to
+  LOSE on features by construction. `[general principle verified this session across multiple
+  sources; Stead 1984 already in KB]`.
+
+- **Feature-preserving / anisotropic widening — the sharp version that could actually win.**
+  Jones, T.R., Durand, F., Desbrun, M. (2003), "Non-Iterative, Feature-Preserving Mesh Smoothing,"
+  *SIGGRAPH 2003 / ACM TOG* 22(3):943–949; Fleishman, Drori, Cohen-Or (2003), "Bilateral Mesh
+  Denoising," same session. Reach over a WIDE spatial neighborhood, but weight each contributor by
+  an **influence** term (normal / height difference) on top of the spatial-closeness weight, so
+  support flows ALONG a smooth region and is **blocked across a sharp edge**. Anisotropic-neighborhood
+  variants pick the support by normal-weighted distance — reach further along a feature, not across
+  it. This is the literature form of #136's "cheap-B" (steer along the isobath tangent) generalized
+  to a wider-but-guarded support: reach out to catch a резак/наклон, but a **breakline** (Botsch–
+  Kobbelt dihedral, §E) stops the reach so the incision is not smeared.
+  `[Jones-Durand-Desbrun: search-snippet only — PDF not text-extracted this session; Fleishman et al.
+  companion from general expertise; verify venue/pages before external citation]`.
+
+- **Multiscale-morphometry corroboration (already in KB).** Wood 1996
+  (`TERRAIN_MORPHOMETRY_FLOW_DIGEST.md`) parameterizes slope/curvature by window size — "look
+  further" is the *scale* of a morphometric operator; a feature invisible at the 1-ring can appear at
+  a larger window and vice-versa. Same bias–variance tradeoff on the terrain side.
+
+**Net for #138 (candidate verdict, pre-code — full entry in `docs/ALGO_WIKI.md`).** Widening the
+derivative support is a named, citable operation (integration scale ρ), but every source pairs it
+with a localization cost, and leadline has already measured that cost twice (#117 smearing, #127b
+max-error). The only widening with a literature basis for NOT smearing is **anisotropic / feature-
+preserving** (reach along coherence, stop at breaklines). So the falsifiable form of the author's
+idea is: *does an anisotropic, breakline-guarded wider support recover a резак/наклон that begins
+beyond the 1-ring on the v2 synthetic surface WITHOUT regressing the smooth strata
+(worst-case-not-average)* — not "does an isotropic wider stencil help" (predicted: no).
+
 ## Where this feeds the project
 
 `src/interpolate/` (P1 sampler, Clough-Tocher, Powell-Sabin attempt, Coons experiment);

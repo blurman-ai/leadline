@@ -135,19 +135,78 @@ v2 fixture's soundings look real (scattered shoal-biased, not only in the channe
   metres = mm × scaleDenominator × 1e-3. This is the citable basis for a fill-sounding spacing on the
   fixture. **[search-snippet only — verify the exact clause in the current NOAA NCM before external
   citation]**
-- **Skopeliti, A., Tsoulos, L. & Pe'eri, S. (2020).** "Generalization of Soundings across Scales:
-  From DTM to Harbour and Approach Nautical Charts." *ISPRS IJGI* 9(11):693. DOI:10.3390/ijgi9110693.
-  Introduces the **rhomboidal ("fishnet") reference structure** for laying out a shoal-biased regular
-  sounding pattern: cell size set by the depth range and the compilation scale, pick the shoalest
-  sounding per cell. The method the fixture's scattered fill-soundings imitate. **[search-snippet
-  only — venue/DOI from search, verify before external citation]**
+- **Skopeliti, A., Stamou, L., Tsoulos, L. & Pe'eri, S. (2020).** "Generalization of Soundings across
+  Scales: From DTM to Harbour and Approach Nautical Charts." *ISPRS IJGI* 9(11):693.
+  DOI:10.3390/ijgi9110693. CC-BY. Introduces the **rhomboidal ("fishnet") reference structure** for
+  laying out a shoal-biased regular sounding pattern: cell size set by the depth range and the
+  compilation scale, pick the shoalest sounding per cell. The method the fixture's scattered
+  fill-soundings imitate. **[verified from document — full PDF read 2026-07-17 (#127b)]**
+  Upgraded facts from the PDF itself:
+  - **Ladder approach**, verbatim: "any sounding portrayed on a smaller scale chart should also be
+    depicted on larger scale charts"; compile the largest scale from source, then each smaller scale
+    from the next larger one.
+  - **Only the elimination operator applies** to soundings — no displacement.
+  - **Table 3 — rhombus cell size:** 1:10K→125 m, 1:20K→250 m, 1:40K→500 m, 1:80K→1000 m (R = half
+    the cell). The window is fixed in CHART units ⇒ its ground size scales with the scale denominator.
+  - Shoal rule as they quote S-4: shoals retained, but "sufficient numbers of deep soundings should be
+    retained to show the full range of depths" ⇒ the chart is shoal-**biased**, not shoal-**minimal**;
+    do not model it as a clean shallow envelope.
+  - Selection classes: Prime (shallowest per cell, + deepest if ≥20% deeper) / Background (deepest per
+    cell where no Prime) / Fill (both extremes) / Morphology. **[agent-reported — not spot-checked]**
 - **Cartographic sounding selection from composite bathymetric data** (*Geo-spatial Information
   Science*, 2023, DOI:10.1080/10095020.2023.2266222; UNH-CCOM scholars.unh.edu/ccom/1449) and the
   **shoal-biased pattern validation** (ICA Abs. 1:163, 2019) — corroborate shoal-bias + feature-driven
   selection over pure radius/grid thinning (grid thinning alone "does not guarantee safety").
   **[search-snippet only]**
-- **"Sounding Selection for Nautical Charts: An Expert System Approach"** (ResearchGate 283939752) —
-  expert-system encoding of the shoal-biased selection rules; background. **[search-snippet only]**
+- **"Sounding Selection for Nautical Charts: An Expert System Approach"** (Tsoulos, L. & Stefanakis,
+  K., Proc. 18th ICC, Stockholm 1997) — expert-system encoding of the shoal-biased selection rules;
+  **uses a TIN as the auxiliary seabed structure (no grid)**. Background. **[agent-reported]**
+
+### E.1 The safety constraint and its automated tests — added 2026-07-17 (#127b)
+
+The rules above have a *machine-checkable* form, already TIN-based. This is directly reusable as our
+own cross-chart invariant test.
+
+- **IHO S-4, *Regulations of the IHO for International (INT) Charts and Chart Specifications*,
+  Ed. 4.7.0.** The normative safety constraint: the expected depth based on charted bathymetry "must
+  not appear, at any location, deeper than the source information." Enforced by the **triangular
+  method of selection**: the **triangle test** (no source sounding inside a triangle of selected
+  soundings is shallower than the least of its edge soundings) + the **edge test** (no source sounding
+  between two adjacent selected soundings is shallower than the lesser of the two).
+  **[agent-reported via Kastrisios 2019 / Skopeliti 2020 — verify the S-4 clause before citing]**
+- **Kastrisios, C., Calder, B., Masetti, G., Holmberg, P. (2019).** "Towards automated validation of
+  charted soundings: Existing tests and limitations." *Geo-spatial Information Science* 22(4),
+  290–303. DOI:10.1080/10095020.2019.1618636. Open access. First automated **edge test**; improved
+  triangle test using all chart bathymetry to kill false positives near coastlines/contours.
+  **Delaunay/TIN — no grid.** Their own limitation, verbatim: the two tests "share the intrinsic
+  limitation of **missing discrepancies between the charted and source bathymetric information, even
+  if they are significant**", and a fully automated verbatim S-4 implementation "does not seem
+  feasible." **[agent-reported]** → the safety envelope **leaks**: real charts contain places where
+  the implied surface IS deeper than truth. Do not assume the invariant holds in downloaded data.
+- **Masetti, G., Faulkes, T., Kastrisios, C. (2018).** "Automated Identification of Discrepancies
+  between Nautical Charts and Survey Soundings." *ISPRS IJGI* 7(10), 392. Open access. Derives a
+  depth-point set from the chart, **builds a TIN, applies a tilted-triangle test** to survey
+  soundings, then feature-specific point-in-polygon tests. **TIN, no grid.** Near-exact template for a
+  chart-vs-chart (cross-band) промер. **[agent-reported — local PDF retrieved 2026-07-17]**
+- **Nada, T., Kastrisios, C., Calder, B., et al. (2024).** "Towards automating the nautical chart
+  generalization workflow." *Geo-spatial Information Science*. DOI:10.1080/10095020.2024.2366873.
+  Multi-agent, S-4 rules → machine-readable. Their verdict worth quoting: the model "utilizes readily
+  available algorithms that, generally, **compromise safety**." **[agent-reported]**
+- **Dyer, N., Kastrisios, C., De Floriani, L. (2022/2023).** Label-based generalization
+  (*CaGIS* 49(4), 338–353, DOI:10.1080/15230406.2021.2014974) and chart features/data quality/scale
+  (*GSIS* 27(5), 1542–1567, DOI:10.1080/10095020.2023.2266222 — studies **the effect of contour
+  generalization on the sounding-selection distribution**). Uses a DSM. **Implementation
+  `github.com/NoelDyer/Sounding-Selection` has NO LICENSE FILE → all rights reserved, legally
+  unusable — clean-room from the paper only.** **[agent-reported]**
+- Other selection lineage, all `[agent-reported]`: **Oraas (1975)**, *Int. Hydrographic Review* 52,
+  103–115 (shoalest first; regular triangular pattern; spacing varies with depth); **Sui, Zhu & Zhang
+  (2005)**, *Marine Geodesy* 28, 159–165 (the "**influence circle**": only the shoalest sounding
+  inside survives); **Zoraster & Bayer**, *IHR* 59, 57–61 (prime/background/limiting classes; select
+  by max residual from an interpolated **grid** bottom model, biased shoaler — **grid-based, prior art
+  only, not adoptable**); **Du, Lu & Zhai (2001)**, Proc. 20th ICC (terrain-feature recognition via
+  **Delaunay**); **Yu (2017)**, *Marine Geodesy* 41, 68–85 (complexity-index-driven density,
+  **DTM required**); **Töpfer & Pillewizer (1966)**, *Cartographic Journal* 3(1), 10–16 (radical law
+  N_d = N_s·√(M_s/M_d) — object counts only, used merely as a stopping check).
 
 **Fixture application (#123, v2):** nominal harbour scale ≈ 1:20 000 → contour vertex density
 0.3 mm × 20 000 = 6 m (§B, IHO/Skopeliti 2021); scattered fill soundings on a rhomboidal fishnet at
