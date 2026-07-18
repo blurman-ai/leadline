@@ -159,12 +159,20 @@ int main(int argc, char **argv)
 {
   if (argc < 2)
   {
-    std::fprintf(stderr, "usage: %s <chart> [keepLevel=2] [keepSounding=4]\n"
-                         "  keepLevel=2: keep every 2nd isobath rung; keepSounding=4: keep every 4th sounding\n",
+    std::fprintf(stderr,
+                 "usage: %s <chart> [keepLevel=1] [keepSounding=4]\n"
+                 "  keepLevel=1: keep EVERY isobath (production-realistic — contours are immutable\n"
+                 "               originals the pipeline never drops; only soundings are sparse); this\n"
+                 "               isolates the sounding-sparsity effect on the normals.\n"
+                 "  keepLevel=2: ALSO drop every 2nd isobath rung — a harder semi-synthetic test that\n"
+                 "               CONFLATES contour-sparsity in (measured 2026-07-18: it roughly doubles\n"
+                 "               collapse-to-flat vs keepLevel=1, because it removes the contours that\n"
+                 "               carry the slope — not an estimator weakness). Use 1 to judge the normals.\n"
+                 "  keepSounding=4: keep every 4th sounding.\n",
                  argv[0]);
     return 2;
   }
-  const int keepLevel = argc > 2 ? std::atoi(argv[2]) : 2;
+  const int keepLevel = argc > 2 ? std::atoi(argv[2]) : 1;
   const int keepSounding = argc > 3 ? std::atoi(argv[3]) : 4;
 
   const SparseChart full = readChart(argv[1]);

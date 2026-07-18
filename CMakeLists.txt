@@ -315,7 +315,6 @@ add_executable(leadline_tests
   tests/predicates_test.cpp
   tests/quantizer_test.cpp
   tests/surface_diag_aniso_test.cpp
-  tests/surface_diag_aniso_test.cpp
   tests/profile_test.cpp
   tests/seabed_test.cpp
   tests/contour_test.cpp
@@ -409,3 +408,7 @@ endif()
 # --- lab: normal_gap (127b, are the thinned chart's spline normals wrong, and where?) ---
 add_executable(normal_gap tools/normal_gap.cpp)
 target_link_libraries(normal_gap PRIVATE leadline_core)
+
+# --- lab: curvature_gate (123, does sounding-distance predict ct overshoot? gate premise) ---
+add_executable(curvature_gate tools/curvature_gate.cpp)
+target_link_libraries(curvature_gate PRIVATE leadline_core)

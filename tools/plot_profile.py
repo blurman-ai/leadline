@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Vertical seabed profile with NORMALS (#123): depth vs x along a horizontal cut. Shows why each
-method picks the height it does. Lines: truth (green), naive/TIN (gray), mls (red), tangent (orange),
-clough-tocher (purple). Short slope ticks at TIN vertices = the dz/dx gradient the estimators read
-(the visible "normals/gradient field"). Vertical dashed line = where a probe point is inserted.
-Background band = Case1 route (s=slope b=bank p=pit x=bridge f=flat). Depth axis inverted. Plotting
-only. Input stdin: data rows `x truth naive mls tan ct route`, `V x z dzdx`, `INS x truth..ct`;
-argv[1]=out.png, argv[2]=title."""
+"""Vertical seabed profile with NORMALS (#123): depth along a cut (x at fixed y, or y at fixed x —
+see case1_profile --axis). Shows why each method picks the height it does. Lines: truth (green),
+naive/TIN (gray), mls (red), tangent (orange), clough-tocher (purple). Short slope ticks at TIN
+vertices = the along-cut gradient the estimators read (the visible "normals/gradient field").
+Vertical dashed line = where a probe point is inserted. Background band = Case1 route (s=slope
+b=bank p=pit x=bridge f=flat). Depth axis inverted. Plotting only. Input stdin: data rows
+`t truth naive mls tan ct route`, `V t z dzdt`, `INS t truth..ct`; argv[1]=out.png, argv[2]=title."""
 import sys
 import matplotlib
 
@@ -57,7 +57,7 @@ if ins:
     ax.annotate("insert", xy=(xi, min(truth)), fontsize=8, ha="center", va="bottom", color="#333333")
 
 ax.invert_yaxis()  # depth: deeper is down
-ax.set_xlabel("x (m)")
+ax.set_xlabel("along cut (m)")
 ax.set_ylabel("depth (m, down)")
 ax.grid(True, alpha=0.25)
 ax.legend(loc="best", fontsize=8, framealpha=0.9)
