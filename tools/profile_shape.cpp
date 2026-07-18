@@ -36,8 +36,8 @@ namespace
 // One in-strip sounding, reduced to the profile's own two coordinates.
 struct Obs
 {
-  double t = 0.0;     // cross-contour fraction d1/(d1+d2): 0 at the shallow rung, 1 at the deep one
-  double znorm = 0.0; // (depth-l1)/(l2-l1), in [0,1] by construction (the strip brackets the depth)
+  double t = 0.0;        // cross-contour fraction d1/(d1+d2): 0 at the shallow rung, 1 at the deep one
+  double znorm = 0.0;    // (depth-l1)/(l2-l1), in [0,1] by construction (the strip brackets the depth)
   double straddle = 0.0; // see straddleDeg: is this sounding geometrically BETWEEN its two rungs?
   double l1 = 0.0;
   double l2 = 0.0;
@@ -121,6 +121,58 @@ bool geoStrip(const LevelLines &ll, const std::array<double, 2> &p, double &l1, 
     }
   }
   return found;
+}
+
+// Mean and variance of N(mu, sigma) truncated to [0,1] — the doubly-truncated normal moments
+// (Johnson & Kotz, Continuous Univariate Distributions I, ch.13; standard published formulas).
+// This is the censoring written down exactly: a sounding lands in the strip that brackets its depth,
+// so WITHIN a strip the population is exactly {znorm in [0,1]} — a two-sided truncation, nothing else.
+void truncMoments(double mu, double sigma, double &mean, double &var)
+{
+  const double kSqrt2Pi = 2.50662827463100050242;
+  const double a = -mu / sigma;
+  const double b = (1.0 - mu) / sigma;
+  const double pa = std::exp(-0.5 * a * a) / kSqrt2Pi;
+  const double pb = std::exp(-0.5 * b * b) / kSqrt2Pi;
+  const double z = 0.5 * (std::erfc(-b / std::sqrt(2.0)) - std::erfc(-a / std::sqrt(2.0)));
+  if (z < 1e-12)
+  {
+    mean = std::min(1.0, std::max(0.0, mu));
+    var = 0.0;
+    return;
+  }
+  const double r = (pa - pb) / z;
+  mean = mu + sigma * r;
+  var = sigma * sigma * (1.0 + (a * pa - b * pb) / z - r * r);
+}
+
+// Pooled sd the truncation model predicts for these t under a LINEAR truth with noise sigma.
+double modelSd(const std::vector<Obs> &obs, double sigma)
+{
+  double sum = 0.0;
+  for (const Obs &o : obs)
+  {
+    double m = 0.0;
+    double v = 0.0;
+    truncMoments(o.t, sigma, m, v);
+    sum += v;
+  }
+  return obs.empty() ? 0.0 : std::sqrt(sum / obs.size());
+}
+
+// The pre-truncation noise sigma that reproduces the OBSERVED spread. Needed because the observed sd
+// is itself shrunk by the truncation, so it cannot be used as sigma directly. Monotone in sigma =>
+// bisection is exact to tolerance and deterministic.
+double calibrateSigma(const std::vector<Obs> &obs, double sdObs)
+{
+  double lo = 1e-4;
+  double hi = 50.0;
+  for (int it = 0; it < 200; ++it)
+  {
+    const double mid = 0.5 * (lo + hi);
+    (modelSd(obs, mid) < sdObs ? lo : hi) = mid;
+  }
+  return 0.5 * (lo + hi);
 }
 
 Strip &stripFor(std::vector<Strip> &strips, double l1, double l2)
@@ -251,6 +303,139 @@ void reportBins(const std::vector<Obs> &obs, const Strip &s, int bins, const cha
   }
 }
 
+// DECOMPOSITION (#127 follow-up, 2026-07-18): how much of the measured departure-from-diagonal is
+// the censoring artifact alone, and how much is left over? Null hypothesis: the profile IS
+// distance-linear (E[znorm | t] = t) and every observed dev comes from truncating a spread of noise
+// to [0,1]. Calibrate that null's one free parameter (sigma) to the strip's OWN observed spread, then
+// read the dev it predicts per bin. residual = measured - predicted is what the null cannot explain,
+// and is the only part that could be real seabed shape. Closes the gap left in #127: the earlier
+// simulation reproduced the sign and rough size of dev but was never subtracted off.
+// Running sums over the bins, so the two summary slopes are one least-squares each.
+struct ResidAcc
+{
+  double n = 0.0;
+  double sumR = 0.0;
+  double sumT = 0.0;
+  double sumTT = 0.0;
+  double sumTR = 0.0;
+  double sumZ = 0.0;
+  double sumTZ = 0.0;
+};
+
+void accumulate(ResidAcc &a, const BinStat &b, double r)
+{
+  a.n += 1.0;
+  a.sumR += r;
+  a.sumT += b.meanT;
+  a.sumTT += b.meanT * b.meanT;
+  a.sumTR += b.meanT * r;
+  a.sumZ += b.meanZ;
+  a.sumTZ += b.meanT * b.meanZ;
+}
+
+double sdOf(const std::vector<Obs> &obs)
+{
+  double sum = 0.0;
+  for (const Obs &o : obs)
+  {
+    sum += o.znorm;
+  }
+  const double mean = sum / obs.size();
+  double ss = 0.0;
+  for (const Obs &o : obs)
+  {
+    ss += (o.znorm - mean) * (o.znorm - mean);
+  }
+  return std::sqrt(ss / obs.size());
+}
+
+// Mean dev the truncation null predicts across the bin's own t values.
+double predictedDev(const std::vector<Obs> &obs, double sigma, double t0, double t1)
+{
+  double pred = 0.0;
+  int n = 0;
+  for (const Obs &o : obs)
+  {
+    if (o.t < t0 || o.t >= t1)
+    {
+      continue;
+    }
+    double m = 0.0;
+    double v = 0.0;
+    truncMoments(o.t, sigma, m, v);
+    pred += m - o.t;
+    ++n;
+  }
+  return n > 0 ? pred / n : 0.0;
+}
+
+// sigma runs away exactly when the observed spread reaches the uniform limit: as sigma -> inf the
+// truncated normal tends to uniform on [0,1], whose sd is kShotgunSd. Saturation is therefore not a
+// solver failure but the finding itself — the cloud is at the shotgun limit and the linear-truth
+// model degenerates to "znorm is uniform regardless of t", which predicts dev = 0.5 - t. That limit
+// is a STRICT upper bound on the artifact: |dev| is monotone in sigma and tends exactly to 0.5 - t
+// (verified numerically 2026-07-18), so a measured dev smaller than it is fully explicable.
+void printSigma(double sigma, double sdObs)
+{
+  if (sigma > 49.0)
+  {
+    std::fprintf(stderr,
+                 "  -- decompose: sigma SATURATED (obs sd %.3f >= shotgun %.3f) — cloud is at the\n"
+                 "     uniform limit; truncation model degenerates to dev = 0.5 - t (an UPPER bound\n"
+                 "     on the artifact, so a negative-sloping residual means dev is fully explained)\n",
+                 sdObs, kShotgunSd);
+    return;
+  }
+  std::fprintf(stderr, "  -- decompose: calibrated pre-truncation sigma %.3f (obs sd %.3f)\n", sigma, sdObs);
+}
+
+// The whole point of the decomposition, in two numbers. OFFSET (mean residual) is not a profile shape:
+// a constant znorm bias says only that this strip's soundings sit deeper than its midpoint on average
+// — a fact about where cartographers place soundings, transferable to nothing. SLOPE is the only part
+// that would be a transferable shape, since a shape claim is exactly "znorm bends with t". And the
+// number that decides the hypothesis with no model at all: the slope of the observed mean curve
+// itself. HSS's linear diagonal IS slope 1; a slope near 1 says the chart's own soundings agree with
+// HSS on the mean, and the departure this tool first reported was the truncation, not the seabed.
+void printResidual(const ResidAcc &a)
+{
+  const double den = a.n * a.sumTT - a.sumT * a.sumT;
+  if (a.n < 2.0 || std::fabs(den) < 1e-12)
+  {
+    return;
+  }
+  std::fprintf(stderr,
+               "  -- residual after truncation: offset %+.3f (no shape) | SLOPE vs t %+.3f "
+               "(the only transferable-shape term)\n"
+               "  -- observed mean-curve slope d(meanZ)/dt = %.3f (HSS linear diagonal = 1.000)\n",
+               a.sumR / a.n, (a.n * a.sumTR - a.sumT * a.sumR) / den, (a.n * a.sumTZ - a.sumT * a.sumZ) / den);
+}
+
+void reportDecompose(const Strip &s, int bins)
+{
+  const double sdObs = sdOf(s.obs);
+  const double sigma = calibrateSigma(s.obs, sdObs);
+  printSigma(sigma, sdObs);
+  ResidAcc a;
+  for (int i = 0; i < bins; ++i)
+  {
+    const double t0 = static_cast<double>(i) / bins;
+    const double t1 = i + 1 == bins ? 1.0001 : static_cast<double>(i + 1) / bins;
+    const BinStat b = binStats(s.obs, t0, t1);
+    if (b.n == 0)
+    {
+      continue;
+    }
+    const double devMeas = b.meanZ - b.meanT;
+    const double devPred = predictedDev(s.obs, sigma, t0, t1);
+    const double r = devMeas - devPred;
+    std::printf("D %.1f %.1f %.3f %d %.4f %.4f %.4f\n", s.l1, s.l2, 0.5 * (t0 + t1), b.n, devMeas, devPred, r);
+    std::fprintf(stderr, "     t=[%.2f,%.2f) n=%6d | dev measured %+.3f | truncation predicts %+.3f | RESIDUAL %+.3f\n",
+                 t0, std::min(t1, 1.0), b.n, devMeas, devPred, r);
+    accumulate(a, b, r);
+  }
+  printResidual(a);
+}
+
 // THE learnability headline (#127 step 1). A transferable shape is worth having only if knowing t
 // tells you znorm. Compare the scatter of znorm around the best-possible function of t (the binned
 // mean curve — the g(t) a fit could ever reach) against its scatter around a constant: `explains` is
@@ -275,18 +460,21 @@ void reportLearnability(const Strip &s, int bins)
   for (const Obs &o : s.obs)
   {
     const int i = std::min(bins - 1, static_cast<int>(o.t * bins));
-    const BinStat b = binStats(s.obs, static_cast<double>(i) / bins, i + 1 == bins ? 1.0001 : static_cast<double>(i + 1) / bins);
+    const BinStat b =
+        binStats(s.obs, static_cast<double>(i) / bins, i + 1 == bins ? 1.0001 : static_cast<double>(i + 1) / bins);
     ssTotal += (o.znorm - mean) * (o.znorm - mean);
     ssResid += (o.znorm - b.meanZ) * (o.znorm - b.meanZ);
   }
   const double explains = ssTotal > 0.0 ? 1.0 - ssResid / ssTotal : 0.0;
   const double span = s.l2 - s.l1;
-  std::fprintf(stderr, "  -- learnability: t explains %.1f%% of znorm variance | resid sd %.3f (%.2f m) vs const %.3f (%.2f m)\n",
-               100.0 * explains, std::sqrt(ssResid / s.obs.size()), std::sqrt(ssResid / s.obs.size()) * span,
-               std::sqrt(ssTotal / s.obs.size()), std::sqrt(ssTotal / s.obs.size()) * span);
+  std::fprintf(
+      stderr,
+      "  -- learnability: t explains %.1f%% of znorm variance | resid sd %.3f (%.2f m) vs const %.3f (%.2f m)\n",
+      100.0 * explains, std::sqrt(ssResid / s.obs.size()), std::sqrt(ssResid / s.obs.size()) * span,
+      std::sqrt(ssTotal / s.obs.size()), std::sqrt(ssTotal / s.obs.size()) * span);
 }
 
-void reportStrip(Strip &s, int bins)
+void reportStrip(Strip &s, int bins, bool decompose)
 {
   std::sort(s.obs.begin(), s.obs.end(), [](const Obs &a, const Obs &b) { return a.t < b.t; });
   std::vector<Obs> straddling;
@@ -309,6 +497,10 @@ void reportStrip(Strip &s, int bins)
   reportLearnability(s, bins);
   reportBins(s.obs, s, bins, "all");
   reportBins(straddling, s, bins, "straddling");
+  if (decompose && s.obs.size() >= 2)
+  {
+    reportDecompose(s, bins);
+  }
 }
 
 // g(t) as the binned mean curve of the training cloud, read piecewise-linearly between bin centres
@@ -316,7 +508,8 @@ void reportStrip(Strip &s, int bins)
 double gEval(const Strip &s, int bins, double t)
 {
   const int i = std::min(bins - 1, std::max(0, static_cast<int>(t * bins)));
-  const BinStat b = binStats(s.obs, static_cast<double>(i) / bins, i + 1 == bins ? 1.0001 : static_cast<double>(i + 1) / bins);
+  const BinStat b =
+      binStats(s.obs, static_cast<double>(i) / bins, i + 1 == bins ? 1.0001 : static_cast<double>(i + 1) / bins);
   return b.n > 0 ? b.meanZ : t;
 }
 
@@ -360,7 +553,8 @@ void reportCv(const SparseChart &chart, const LevelLines &ll, bool geo, int bins
     {
       continue;
     }
-    std::fprintf(stderr, "   [%6.1f,%6.1f] n=%4d | HSS-linear %7.3f m | learned g(t) %7.3f m | %+6.1f%% | g worse on %d%%\n",
+    std::fprintf(stderr,
+                 "   [%6.1f,%6.1f] n=%4d | HSS-linear %7.3f m | learned g(t) %7.3f m | %+6.1f%% | g worse on %d%%\n",
                  s.l1, s.l2, n, sumLin / n, sumG / n, 100.0 * (sumG - sumLin) / sumLin, 100 * worseG / n);
   }
 }
@@ -371,9 +565,12 @@ int main(int argc, char **argv)
 {
   if (argc < 2)
   {
-    std::fprintf(stderr, "usage: %s <v1|v2|chart-path> [bins=5] [--geo] [--cv]\n"
-                         "  --geo: assign each sounding's strip GEOMETRICALLY, not by its own depth\n"
-                         "         (removes the [0,1] censoring the depth-assignment builds in)\n",
+    std::fprintf(stderr,
+                 "usage: %s <v1|v2|chart-path> [bins=5] [--geo] [--cv] [--decompose]\n"
+                 "  --geo: assign each sounding's strip GEOMETRICALLY, not by its own depth\n"
+                 "         (removes the [0,1] censoring the depth-assignment builds in)\n"
+                 "  --decompose: split the measured departure-from-diagonal into the part a pure\n"
+                 "         truncation-to-[0,1] of a LINEAR truth predicts, and the residual\n",
                  argv[0]);
     return 2;
   }
@@ -385,10 +582,12 @@ int main(int argc, char **argv)
   }
   bool geo = false;
   bool cv = false;
+  bool decompose = false;
   for (int i = 2; i < argc; ++i)
   {
     geo = std::string(argv[i]) == "--geo" ? true : geo;
     cv = std::string(argv[i]) == "--cv" ? true : cv;
+    decompose = std::string(argv[i]) == "--decompose" ? true : decompose;
   }
 
   const SparseChart chart = loadChart(argv[1]);
@@ -409,9 +608,13 @@ int main(int argc, char **argv)
   std::fprintf(stderr, "=== profile shape: %s (strip-by-%s, strips %zu, refused soundings %d) ===\n", argv[1],
                geo ? "GEOMETRY" : "own-depth", strips.size(), refused);
   std::printf("# cloud: S l1 l2 t znorm straddle | bins: B tag l1 l2 tmid n meanZ sd lo hi\n");
+  if (decompose)
+  {
+    std::printf("# decompose: D l1 l2 tmid n devMeasured devPredictedByTruncation devResidual\n");
+  }
   for (Strip &s : strips)
   {
-    reportStrip(s, bins);
+    reportStrip(s, bins, decompose);
   }
   return 0;
 }

@@ -18,6 +18,18 @@
 // curvature (pit flank), mls on the unsampled escarpment knee. It is a per-population ROUTING problem
 // (Case1Route's domain), and sounding-distance is not a clean router. Kept as the promer that showed it.
 //
+// RE-MEASURED ON THE RIGHT POPULATION (2026-07-18) — the verdict above was reached partly on the field
+// mean, the lens this very header calls wrong, so it was re-read two more ways:
+//   worst-naive top 1%   : mls 2.040 beats naive 2.667 and ct 2.909 — an apparent REVERSAL, and
+//   curviest top 1%      : naive 1.559 beats ct 1.600 and mls 2.121 — the reversal evaporates.
+// The first ranking selects nodes BY naive's own error, so naive is picked exactly where it was
+// unlucky and every rival gains by regression to the mean; ranking by truth curvature cannot bias any
+// estimator and shows no method beating naive. The net-negative verdict therefore SURVIVES the
+// corrected lens. Second, independent kill of the gate: on the worst populations the gated columns are
+// identical to plain ct, because those nodes all sit within 150 m of a sounding — the distance gate
+// never fires where help is needed. Lesson kept: when a population-restricted ranking reverses a
+// result, re-rank by something the estimators cannot influence before believing it.
+//
 // v2 has analytic truth everywhere. Walk the truth field, and at each node bucket |err| for
 // naive / hss / ct by distance to the nearest cartographic sounding. Reports per bucket, plus the
 // single worst ct overshoot and ITS sounding distance (is the known escarpment failure in the
@@ -67,15 +79,65 @@ double distToSounding(const SparseChart &chart, const Quantizer &q, double wx, d
   return best;
 }
 
+// One sampled node, kept so the verdict can be re-read on the population that matters rather than on
+// the field mean. #125 population rule: most of v2 is flat, where naive is exact and any cubic can
+// only lose, so a field mean answers a question nobody asked. The population the estimator exists for
+// is the nodes where naive is WORST — that is where a better method has to earn its keep.
+struct Sample
+{
+  double eN = 0.0;
+  double eH = 0.0;
+  double eM = 0.0;
+  double eC = 0.0;
+  double d = 0.0;
+  double curv = 0.0; // |discrete Laplacian of TRUTH| — see below
+};
+
+// Terrain difficulty read from the truth field alone, independent of any estimator. Needed because
+// ranking nodes by naive's own error and then comparing methods there is a selection trap: naive is
+// picked precisely where it was unlucky, so every rival looks better by regression to the mean. A
+// method-agnostic ranking cannot bias any method, so a win that survives BOTH rankings is real.
+double truthCurvature(const TruthField &t, int i, int j, int stride)
+{
+  const int i0 = std::max(0, i - stride);
+  const int i1 = std::min(t.nx() - 1, i + stride);
+  const int j0 = std::max(0, j - stride);
+  const int j1 = std::min(t.ny() - 1, j + stride);
+  return std::fabs(t.at(i1, j) + t.at(i0, j) + t.at(i, j1) + t.at(i, j0) - 4.0 * t.at(i, j));
+}
+
+// Method means and gate variants over an already-selected population.
+void printPopulation(const char *label, const std::vector<Sample> &v, std::size_t upto)
+{
+  if (upto == 0)
+  {
+    return;
+  }
+  double sN = 0.0, sH = 0.0, sM = 0.0, sC = 0.0, sGN = 0.0, sGM = 0.0;
+  for (std::size_t i = 0; i < upto; ++i)
+  {
+    const Sample &s = v[i];
+    sN += s.eN;
+    sH += s.eH;
+    sM += s.eM;
+    sC += s.eC;
+    sGN += s.d > 150.0 ? s.eN : s.eC;
+    sGM += s.d > 150.0 ? s.eM : s.eC;
+  }
+  const double inv = 1.0 / upto;
+  std::printf("%-22s n=%6zu | naive %.3f  hss %.3f  mls %.3f  ct %.3f | GATED far->naive %.3f  far->mls %.3f\n", label,
+              upto, sN * inv, sH * inv, sM * inv, sC * inv, sGN * inv, sGM * inv);
+}
+
 struct Bucket
 {
   int n = 0;
-  double sumN = 0.0;      // |naive - truth|
-  double sumH = 0.0;      // |hss - truth|
-  double sumC = 0.0;      // |ct - truth|
-  double sumM = 0.0;      // |mls - truth|
-  int ctRegrVsNaive = 0;  // |ct-truth| exceeds |naive-truth| by > kMargin — the gate's target zone
-  int ctBeatsNaive = 0;   // |ct-truth| beats |naive-truth| by > kMargin — where the gate must NOT fire
+  double sumN = 0.0;     // |naive - truth|
+  double sumH = 0.0;     // |hss - truth|
+  double sumC = 0.0;     // |ct - truth|
+  double sumM = 0.0;     // |mls - truth|
+  int ctRegrVsNaive = 0; // |ct-truth| exceeds |naive-truth| by > kMargin — the gate's target zone
+  int ctBeatsNaive = 0;  // |ct-truth| beats |naive-truth| by > kMargin — where the gate must NOT fire
 };
 
 constexpr double kMargin = 0.25;
@@ -122,6 +184,7 @@ int main(int argc, char **argv)
   double worstY = 0.0;
   double worstDist = 0.0;
   int hint = 0;
+  std::vector<Sample> samples;
   for (int j = 0; j < sc.truth.ny(); j += stride)
   {
     for (int i = 0; i < sc.truth.nx(); i += stride)
@@ -152,6 +215,7 @@ int main(int argc, char **argv)
       {
         ++b;
       }
+      samples.push_back(Sample{eN, eH, eM, eC, d, truthCurvature(sc.truth, i, j, stride)});
       Bucket &bk = byDist[b];
       ++bk.n;
       bk.sumN += eN;
@@ -182,18 +246,39 @@ int main(int argc, char **argv)
   for (std::size_t b = 0; b < byDist.size(); ++b)
   {
     nAll += byDist[b].n;
-    sN += byDist[b].sumN; sC += byDist[b].sumC; sM += byDist[b].sumM;
+    sN += byDist[b].sumN;
+    sC += byDist[b].sumC;
+    sM += byDist[b].sumM;
     sGN += farBucket(static_cast<int>(b)) ? byDist[b].sumN : byDist[b].sumC; // far->naive
     sGM += farBucket(static_cast<int>(b)) ? byDist[b].sumM : byDist[b].sumC; // far->mls
   }
   if (nAll > 0)
   {
-    std::printf("FIELD mean|err|: naive %.3f  mls %.3f  ct %.3f | GATED far->naive %.3f  far->mls %.3f\n",
-                sN / nAll, sM / nAll, sC / nAll, sGN / nAll, sGM / nAll);
+    std::printf("FIELD mean|err|: naive %.3f  mls %.3f  ct %.3f | GATED far->naive %.3f  far->mls %.3f\n", sN / nAll,
+                sM / nAll, sC / nAll, sGN / nAll, sGM / nAll);
     std::printf("(BUT field mean is dominated by easy flats — #125: judge worst-naive cells, not the mean)\n");
   }
   std::printf("worst ct REGRESSION vs naive (|ct-t|-|naive-t|): +%.2f m @ world(%.0f,%.0f), %.0f m from sounding\n",
               worstRegr, worstX, worstY, worstDist);
   std::printf("(gate has signal iff ct's regression-vs-naive share GROWS with sounding distance)\n");
+
+  // The same verdict re-read on the population the estimator exists for (#125), not on the field mean.
+  // Rank by naive's own error: the hardest nodes first. If no method beats naive even HERE, the field
+  // mean was never the reason the gate lost.
+  std::sort(samples.begin(), samples.end(), [](const Sample &a, const Sample &b) { return a.eN > b.eN; });
+  std::printf("\n=== same field, re-read on the WORST-NAIVE population (#125 population rule) ===\n");
+  printPopulation("worst-naive top 1%", samples, samples.size() / 100);
+  printPopulation("worst-naive top 5%", samples, samples.size() / 20);
+  printPopulation("worst-naive top 10%", samples, samples.size() / 10);
+  printPopulation("worst-naive top 25%", samples, samples.size() / 4);
+  printPopulation("whole field", samples, samples.size());
+
+  // Same populations, ranked by a measure no estimator can bias (see truthCurvature).
+  std::sort(samples.begin(), samples.end(), [](const Sample &a, const Sample &b) { return a.curv > b.curv; });
+  std::printf("\n=== ranked by TRUTH CURVATURE instead (estimator-agnostic — the selection-bias control) ===\n");
+  printPopulation("curviest top 1%", samples, samples.size() / 100);
+  printPopulation("curviest top 5%", samples, samples.size() / 20);
+  printPopulation("curviest top 10%", samples, samples.size() / 10);
+  printPopulation("curviest top 25%", samples, samples.size() / 4);
   return 0;
 }
