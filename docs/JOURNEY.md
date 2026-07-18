@@ -2703,3 +2703,43 @@ a bed a face never sampled.* So a wider support helps **only if it reaches a nod
 bed** (the axis sounding) — fork (i); if even the wider ring is bed-blind, the cure is an inserted node
 (→ #139), not a wider z-rule — fork (ii). Which one v2 shows is #138's headline промер. No production
 touched; the whole task is a lab-only ρ knob on the 1-ring builder + the existing eyes.
+
+### The "quick win" I labelled from the title, then couldn't cash (2026-07-18)
+
+Running `/backlog-review`, I tagged six tasks `quick_win` (< 1 day): 137, 128, 116, 114, 060, 115. When
+the author said "do the quick wins", I opened each to start — and **none survived contact with the code.**
+Not one. That is not five near-misses; it is a wrong *category*, and worth writing down because the error
+was structural, not careless.
+
+What each title hid:
+
+- **#137 "per-axis length/area diagnostics"** reads like a mechanical `scale → scaleX` swap. The code is
+  `isoStats` (a *shared* validate helper, three callers) plus ~10 sites in `inspect_at`, and a length on an
+  anisotropic grid is not a scalar rescale — it is `sqrt((dx/sX)² + (dy/sY)²)`, direction-dependent; an
+  area divides by *both* axes. Medium effort, touching shared code, for a ≤5% correction.
+- **#128 "make the isobaths curvy"** sounds like a one-liner on the fixture. It rewrites the v2 *synthetic
+  scene* — which invalidates every baseline in the repo, including the re-baseline I had just finished an
+  hour earlier. The blast radius is the whole test corpus, hidden behind a friendly verb.
+- **#115 "vertex provenance"** depends on #098, an umbrella the estimator pivot had already parked.
+- **#116 "surface diagnostics into the probe"** is additive-sounding but needs the author's intent for a
+  specific existing console diagnostic — I would be guessing what to surface.
+- **#060 "golden-crop fixtures"** turns out to be a *catalogue and plan* whose own first line says "don't
+  cut data at this step".
+
+**Why I got it wrong.** The complexity tag was assigned at review altitude — from the title and the module
+column — because that is what a backlog review reads. But effort does not live in the title. It lives in
+exactly what the title omits: which shared module the change fans into, whether the maths is
+direction-dependent, whether the one file it touches is load-bearing for every other test, whether the
+dependency it names is alive or parked. A title carries the *what*; the cost lives in the *how*, and the
+how is only visible in the code. "Quick win" is the most dangerous label of the set precisely because it
+promises free value — it is the category most likely to be wishful, and the one I should have distrusted
+most, not least.
+
+**The pattern, again.** This is the same lesson the project keeps relearning from the other end — #129's
+"known v1 limit" that was a bug, #133's re-baseline that I predicted would move numbers and didn't:
+*I asserted where I should have measured.* A complexity estimate read off a title is an assertion; opening
+the file is the measurement. The honest fix is not "estimate better from titles" — a title cannot carry
+what is missing. It is to treat every complexity tag as provisional until the code is opened, to timebox a
+scope-check before promising anything, and to be **most** sceptical of the items that look cheapest. The
+review's value was not the six labels; it was that acting on them exposed the labels as wrong. A plan that
+survives being executed is the only kind worth the name.
