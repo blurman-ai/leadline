@@ -241,12 +241,8 @@ std::pair<bool, int> shoalAnchorProbe(const ProbeEnv &env, int face, double hssE
   return r;
 }
 
-// #123 face-escapes-strip: HSS interpolates strictly BETWEEN the two bracketing rungs [l1,l2], so
-// its premise holds only where the face itself lies within that strip. A coarse-TIN bridge
-// triangle spanning the shore (0 m) to the dredged channel (12 m) has a corner far OUTSIDE [l1,l2]
-// — HSS on it is garbage (the v2 channel-wall/mouth tail the field eye exposed). The Dean slope
-// faces, by contrast, lie inside their strip (span <= one interval), so they keep HSS. Margin
-// absorbs the contour-snap tolerance at a legitimate rung corner.
+} // namespace
+
 bool faceEscapesStrip(const ProbeEnv &env, int face, double naive)
 {
   constexpr double kEscapeMarginM = 1.0;
@@ -256,8 +252,6 @@ bool faceEscapesStrip(const ProbeEnv &env, int face, double naive)
   const double faceHi = std::max({d[0], d[1], d[2]});
   return faceLo < strip.first - kEscapeMarginM || faceHi > strip.second + kEscapeMarginM;
 }
-
-} // namespace
 
 double zByRule(const ProbeEnv &env, ZRule rule, int face, Point q, double explicitZ)
 {

@@ -77,6 +77,17 @@ struct Case1Route
 };
 [[nodiscard]] Case1Route case1Route(const ProbeEnv &env, int face, Point q);
 
+// #123 face-escapes-strip: HSS interpolates strictly BETWEEN the two bracketing rungs [l1,l2], so
+// its premise holds only where the face itself lies within that strip. A coarse-TIN bridge triangle
+// spanning the shore (0 m) to the dredged channel (12 m) has a corner far OUTSIDE [l1,l2] — HSS on
+// it is garbage (the v2 channel-wall/mouth tail the field eye exposed). The Dean slope faces, by
+// contrast, lie inside their strip (span <= one interval), so they keep HSS. Margin absorbs the
+// contour-snap tolerance at a legitimate rung corner. `naive` selects the strip (the rung interval
+// containing it) — case1Route passes the query point's P1 depth; a whole-face audit (#139 L0)
+// passes the face centroid's. Exported for tools/bridge_audit.cpp: Case1Route::bridged already
+// carries this AND-ed with hssOk, so it cannot count the topology defect where HSS refuses.
+[[nodiscard]] bool faceEscapesStrip(const ProbeEnv &env, int face, double naive);
+
 // Chart-interval depth envelope for a face (HANDOFF §2 binding contract): the ladder rungs
 // enclosing [faceLo, faceHi]; falls back to the face span where the ladder does not reach.
 [[nodiscard]] std::pair<double, double> chartIntervalBracket(const LevelLines &ll, double faceLo, double faceHi);
