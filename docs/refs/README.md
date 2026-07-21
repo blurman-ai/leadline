@@ -31,6 +31,7 @@ portable summaries (no formulas/algorithm detail) matching the original two dige
 | `ROUTING_UKC_CONFIDENCE_DIGEST.md` | UKC passability (PIANC 121-2014), advisory TIN routing cost (He 2024, Mannarini 2016), confidence/uncertainty field (Etherington 2020, Amante-Eakins 2016), AIS overlay background |
 | `HORMANN_2003_PROFILE_DIGEST.md` | HSS-2003 shortest-distance contour profiles (091 spike source, read from the full local PDF): eq. 2/3/4/5, case taxonomy, discretization; verdict in ALGO_WIKI |
 | `CHANNEL_CROSS_PROFILE_DIGEST.md` | Cross-profile channel recognition (#142, author steer 2026-07-18): bankfull rim-pair per cross-section (HydXS/Garber 2024, MDPI IJGI 2019), Steger 1998 point+orientation linking, submarine cross-section practice, V-BET/MRVBF valley-bottom, geomorphons lineage |
+| `CLASSIFIER_FUSION_SOFT_LABELS_DIGEST.md` | Combining independent classifiers + per-face soft labels (#143, author steer 2026-07-18): Kittler 1998 sum-vs-product rules (our veto = the product pathology), score normalization (Tulyakov review), fuzzy landform membership (Fisher-Wood-Cheng 2004, Burrough 2000, MacMillan 2000), Dempster-Shafer considered-not-adopted |
 
 ## Coverage table (cited-source-cluster -> digest, or reason not digested)
 
@@ -69,6 +70,29 @@ portable summaries (no formulas/algorithm detail) matching the original two dige
 | `data/refs/Passalacqua-etal-2010_GeoNet…_JGR.pdf` *(gitignored)* | Passalacqua P., Do Trung T., Foufoula-Georgiou E., Sapiro G., Dietrich W.E. (2010). A geometric framework for channel network extraction from lidar: Nonlinear diffusion and geodesic paths. *JGR: Earth Surface* 115, F01002. DOI:10.1029/2009JF001254 | Channels as "least effort" geodesics by accumulation+contour curvature (GeoNet foundation) | free-to-read (UMN repository); not CC-BY | https://conservancy.umn.edu/server/api/core/bitstreams/25a78eac-fa6a-4c6c-8518-f08615f72bea/content |
 | `data/refs/Orlandini-etal-2003_D8-LTD…_WRR.pdf` *(gitignored)* | Orlandini S., Moretti G., Franchini M., Aldighieri B., Testa B. (2003). Path-based methods for the determination of nondispersive drainage directions in grid-based DEMs. *WRR* 39(6), 1144. DOI:10.1029/2002WR001639 | D8-LTD: non-dispersive drainage directions along slope-lines (thalweg tracing without jagging) | free-to-read (unimore self-archive); not CC-BY | http://idrologia.unimore.it/orlandini/web-archive/papers/2002WR001639.pdf |
 | `data/refs/Orlandini-Moretti-2009_surface-flow-paths-D8LTD_WRR.pdf` *(gitignored)* | Orlandini S., Moretti G. (2009). Determination of surface flow paths from gridded elevation data. *WRR* 45, W03417. DOI:10.1029/2008WR007099 | Application of D8-LTD to surface flow paths | free-to-read (unimore self-archive); not CC-BY | https://idrologia.unimore.it/orlandini/web-archive/gidded%20data%20analysis/2008WR007099.pdf |
+
+### #142/#143 batch — cross-profile channel + classifier-fusion sources (fetched 2026-07-19)
+
+Digested in `CHANNEL_CROSS_PROFILE_DIGEST.md` and `CLASSIFIER_FUSION_SOFT_LABELS_DIGEST.md`; the
+key claims marked [verified from document] there were checked against these PDFs verbatim.
+
+| File / where | Work | License / access route |
+|---|---|---|
+| `docs/refs/DeRosa-Fredduzzi-Cencetti-2019_bankfull-detection-DEM_IJGI.pdf` **(in git)** | De Rosa P., Fredduzzi A., Cencetti C. (2019). A GIS-Based Tool for Automatic Bankfull Detection from Airborne High Resolution DEM. *ISPRS IJGI* 8(11):480. DOI:10.3390/ijgi8110480 | **CC-BY 4.0** (stated in the PDF) ✓; fetched via `mdpi-res.com` mirror with browser UA |
+| `data/refs/Kittler-etal-1998_on-combining-classifiers_TPAMI.pdf` *(gitignored)* | Kittler J., Hatef M., Duin R.P.W., Matas J. (1998). On Combining Classifiers. *IEEE TPAMI* 20(3):226-239. DOI:10.1109/34.667881 | IEEE copyright; course-reading copy (sabanciuniv.edu) |
+| `data/refs/Steger-1998_unbiased-curvilinear-detector_TPAMI.pdf` *(gitignored)* | Steger C. (1998). An Unbiased Detector of Curvilinear Structures. *IEEE TPAMI* 20(2):113-125. DOI:10.1109/34.659930 | IEEE copyright; mirror copy (howardzzh.com) |
+| `data/refs/Tulyakov-etal_classifier-combination-review.pdf` *(gitignored)* | Tulyakov S., Jaeger S., Govindaraju V., Doermann D. Review of Classifier Combination Methods (in *Machine Learning in Document Analysis and Recognition*, Springer). | author self-archive (buffalo.edu) |
+| `data/refs/Stepinski-Jasiewicz-2011_geomorphons_geomorphometry.pdf` *(gitignored)* | Stepinski T., Jasiewicz J. (2011). Geomorphons — a new approach to classification of landforms. *Proc. Geomorphometry 2011*. (Local copy = the proceedings version; the journal version is Jasiewicz-Stepinski 2013, *Geomorphology* 182:147-156, DOI:10.1016/j.geomorph.2012.11.005) | freely hosted by geomorphometry.org |
+| — (DOI only; Wiley `pdfdirect` returns an HTML block page) | Garber J. et al. (2024). AI and Objective-Function Methods Can Identify Bankfull River Channel Extents (HydXS). *WRR* 60. DOI:10.1029/2023WR035269 | paywalled |
+| — (DOI only) | Fisher P., Wood J., Cheng T. (2004). Where is Helvellyn? Fuzziness of multi-scale landscape morphometry. *TIBG* 29(1):106-128. DOI:10.1111/j.0020-2754.2004.00117.x | paywalled (Wiley) |
+| — (DOI only) | Burrough P.A., van Gaans P.F.M., MacMillan R.A. (2000). High-resolution landform classification using fuzzy k-means. *Fuzzy Sets and Systems* 113(1):37-52. DOI:10.1016/S0165-0114(99)00011-1 | paywalled (Elsevier) |
+| — (DOI only) | MacMillan R.A. et al. (2000). A generic procedure for automatically segmenting landforms... *Fuzzy Sets and Systems* 113:81-109. DOI:10.1016/S0165-0114(99)00014-7 | paywalled (Elsevier) |
+| — (DOI only) | Gilbert J.T., Macfarlane W.W., Wheaton J.M. (2016). V-BET. *Computers & Geosciences* 97:1-14. DOI:10.1016/j.cageo.2016.07.014 | paywalled (Elsevier) |
+| — (DOI only) | Gallant J.C., Dowling T.I. (2003). MRVBF. *WRR* 39(12):1347. DOI:10.1029/2002WR001426 | paywalled (AGU) |
+| — (DOI only) | Hiatt M. et al. (2020). Geometry and Topology of Estuary and Braided River Channel Networks... *JGR Earth Surface*. DOI:10.1029/2019JF005206 | paywalled |
+| — (DOI only) | "An improved method for semi-automated identification of submarine canyons and sea channels..." (2024). *Marine Geology*. S0025322724001233 | paywalled (Elsevier) |
+| — (DOI only) | Alkoot F.M., Kittler J. (2001)... sum and product rules. *Pattern Recognition Letters*. DOI:10.1016/S0167-8655(01)00073-3 | paywalled |
+| — (DOI only) | Shafer G. (1976). *A Mathematical Theory of Evidence*. Princeton UP | book; considered-not-adopted |
 
 ### #127b batch — scale-band / exemplar-transfer sources (fetched 2026-07-17, all gitignored in `data/refs/`)
 

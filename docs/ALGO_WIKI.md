@@ -41,6 +41,7 @@ reason recorded) · **CONCEPT-SHELF** (transferable idea, not yet used) · **CRO
 | Flat-triangle / terracing gradient collapse on contour TINs | Ware 1998 (TIN_INTERPOLATION_SMOOTHNESS_DIGEST §) | CONFIRMED ON OUR DATA (#127b, 2026-07-18) | a contour vertex whose TIN neighbours all sit on the same isobath has no cross-contour information, so its estimated gradient collapses to ~0; median 33% of sloping-seabed vertices affected across 60 real tiles (max 90%). Explains why ct tracks naive closely (`curvature_gate`): CT with collapsed gradients degenerates toward the linear surface. **This is the live lead the transfer arc left behind.** Where the fix lives is MEASURED (57 tiles): reading HSS's own d1/d2 as a DIRECTION (shallow rung → deep rung) gives 29.0° median to the true seabed gradient on the collapsed population (70 680 vertices, beats random on 56/57 tiles, under 45° on 39), where `vgrad` gives no direction at all. NOT a replacement — `vgrad` wins where it survives (15.4° vs 17.4°, cross ahead on only 14/57). Shape of the fix = **fallback on collapsed vertices**; the deficit is LOCAL, nothing imported. Промер: `normal_gap <chart> --dtm <grid>` |
 | Statistic (covariance/anisotropy) transfer | Goff-Jordan 1988; Mardia 1996 | OPEN-WEAK (#127b) | no single seafloor H; params are abyssal-hill not harbour |
 | Wider derivative support for the insertion spline (integration scale ρ) | Weickert 1999 struct-tensor; Jones-Durand-Desbrun 2003; Stead 1984 | PLANNED (#138, v2 only) | anisotropic/breakline-guarded widening only; isotropic predicted to smear (#117/#127b) |
+| Sum-rule fusion of independent per-face classifiers (soft labels) | Kittler 1998; Fisher-Wood-Cheng 2004; Burrough 2000 | PLANNED (#143) | current classifyAll veto = the product-rule pathology; witnesses emit [0,1] memberships, weighted SUM fuses, winning score = the face's classification weight (feeds BRIEF §0.5 confidence) |
 
 ## Contour medial-axis skeleton + MAT constant-slope depth
 Source: Thibault-Gold 2000, Dakowicz-Gold 2002, Aumann-Ebner-Tang 1991 (GEOMORPHOLOGY_METHODS §6;
@@ -130,8 +131,46 @@ Verdict: **ADOPT as THE channel recognizer** (author steer 2026-07-18, #140 acce
     recognizer's stop rule cannot fix this chart-only; the principled endpoint is maintained-depth
     evidence from fairway soundings (#139 lane). Result on v2: 22/22 axis faces covered, 0
     off-axis, A==B blocked only by that 2-face overshoot tail.
+- **Framing superseded by #143 (author steer, same day):** not "one authority" — the recognizer
+  becomes the STRONGEST WITNESS for Channel inside a sum-rule fusion of independent per-face
+  classifiers (see the next entry); no witness vetoes another.
 
-## Slope-area channel initiation
+## Per-face soft classification + sum-rule fusion (replaces the classifyAll arbitration) — #143
+Source: Kittler-Hatef-Duin-Matas 1998 (TPAMI 20(3), sum vs product rules), Fisher-Wood-Cheng 2004
+(multi-scale fuzzy membership — already the `bankMembershipAt` precedent in curvature.cpp),
+Burrough-van Gaans-MacMillan 2000, MacMillan 2000 (fuzzy heuristic landform rules); score
+normalization: Tulyakov review. Digest: docs/refs/CLASSIFIER_FUSION_SOFT_LABELS_DIGEST.md.
+Verdict: **ADOPT — measured working in lab (#143 L0/L1, 2026-07-19); L2 production rewiring is a
+separate task.** `tools/fusion_lab.cpp` (chain mechanism shared via `src/validate/profile_chain.{h,cpp}`).
+- Measured (v2, 108-cell sweep): best cell (weightNetwork=0.5, weightChain=2.0, theta=1.0) reaches
+  falsePosSuppressed=12/13, axisCovered=22/22, newChannelOutsideFamily=4 — vs production
+  `classifyAll`'s 0/63 family Channel + 13/13 false positives kept. All four residual faces are
+  attributed: one is a DoD self-contradiction (face 105 ∈ setA but centroid-cat bank — the промер's
+  two counters quote different populations, `F POPCHECK setAInFamily=21/22`), two are the #142
+  endpoint-overshoot faces beyond yEnd (#139-lane), one is the sub-coast cut notch (categorizer
+  domain edge). Zero failures attributable to the fusion rule itself.
+- Adaptation notes for L2: (1) the network witness's flat-1.0 fallback (no per-path persistence
+  exposed) is what pins low-theta cells at 0/13 suppression — expose persistence from
+  `persistentNetwork` and grade it; (2) the identity промер must name ONE population
+  (line-crossing OR centroid-category), not a conjunction over two.
+- The measured defect in fusion terms: `classifyAll`'s network-first veto + demotion IS a
+  degenerate PRODUCT rule over hard 0/1 labels — one witness's zero annihilates another's
+  confident one, which is precisely the product rule's known pathology (Kittler). The literature
+  fix: independent witnesses emit per-face per-label memberships in [0,1]; a weighted SUM fuses
+  them; the winning score is the face's classification WEIGHT (the author's «вес классификации»),
+  and it feeds the BRIEF §0.5 confidence field — disagreement lowers confidence instead of
+  silently erasing a label.
+- Witnesses (all existing mechanisms, repackaged; each = one file + one registration line,
+  Open/Closed): corridor operator (membership from its own closure stats/kc), #108 persistence
+  network (weight = normalized path persistence; no veto), #142 cross-profile chain (membership
+  from profile quality: cut, rim agreement), flood-flat pocket class (Flat/Pit context),
+  `featureSupported` (a multiplicative confidence DISCOUNT, not a veto — removes the second
+  silent veto too).
+- Known hard part (Tulyakov): heterogeneous score calibration — memberships must be normalized
+  per witness on MEASURED v2 distributions (lab table first), not guessed.
+- Промер: v2 confusion — Channel row concentrated on channel-family (the 13 bank/escarpment false
+  positives below threshold, the #142 axis faces recovered); v1 + real-chart census regression;
+  z-outputs byte-identical (labels are a classification layer, never depth).
 Source: Montgomery-Dietrich 1992 (027, `channel_init`). Verdict: **CROSS-CHECK-ONLY**.
 - Underwater there is no precipitation: accumulation ≠ discharge; slope-area thresholds lose
   their physical meaning and the method degrades on sparse-contour input (JOURNEY §54).

@@ -136,6 +136,13 @@ struct FamilySpec
 // category dihedral (and the ready seam for face-restricted sampling).
 [[nodiscard]] std::vector<GeoCat> faceCategories(const Stage4Mesh &mesh, const NodeCategorizer &categorize);
 
+// Per-face cross-tab of the PRODUCTION classifier's label against an analytic category (#139 L2,
+// author 2026-07-18 "убедись сначала, что ты правильно определяешь синтетический канал"): rows =
+// BathyFeature (8, enum order), columns = GeoCat. The FACE CENTROID decides both labels, so the two
+// always describe the same triangle. Counts only — the caller judges (canon #100). Deterministic.
+using ClassifierConfusion = std::array<std::array<int, kGeoCatCount>, 8>;
+[[nodiscard]] ClassifierConfusion classifierConfusion(const Stage4Mesh &mesh, const NodeCategorizer &categorize);
+
 struct CatDihedral
 {
   double geoMeanDeg = 0.0, geoWorstDeg = 0.0;

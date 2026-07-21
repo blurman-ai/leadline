@@ -18,6 +18,7 @@
 #include "dcel.h"
 #include "debug/insert_probe_sink.h"
 #include "densify.h"
+#include "export/classifier_scene.h"
 #include "export/gallery_export.h"
 #include "export/probe_json.h"
 #include "export/viewer_json.h"
@@ -998,6 +999,44 @@ int cmdViewerExportInsert(int argc, char **argv)
   }
 }
 
+// --- viewer-export-verif: the LabScene (v2 by default) with the PRODUCTION per-face classifier on
+// top (#139 L2 opener, author request 2026-07-18: "покажи мне view с классификатором" — eyeball
+// WHERE classifyAll sees the channel on the synthetic verification chart). Same probe_scene.js the
+// /view server renders; no inserted point, no lab surfaces — chart map + naive TIN + truth DEM +
+// classifier faces only.
+int cmdViewerExportVerif(int argc, char **argv)
+{
+  using namespace leadline;
+  if (argc < 3)
+  {
+    std::fprintf(stderr, "viewer-export-verif: usage: viewer-export-verif <outdir> [v1|v2]\n");
+    return 2;
+  }
+  try
+  {
+    const std::string scene = argc > 3 ? argv[3] : "v2";
+    LabScene sc = buildLabScene(scene);
+    SceneProbe probe;
+    const StageScope s = probe.stage("geomorph");
+    emitChartMap(probe, sc.mesh);
+    Surface naive = meshNaiveSurface(sc.mesh, "surface/naive");
+    naive.color = "#9aa7b0";
+    probe.addSurface(std::move(naive));
+    emitMeshEdges(probe, sc.mesh, "TIN/edges", "#5b8aa0");
+    probe.addGrid(buildTruthDemGrid(sc.truth, 3));
+    emitClassifierScene(probe, sc.mesh);
+    writeProbeJs(probe.scene(), std::string(argv[2]) + "/probe_scene.js");
+    std::printf("viewer-export-verif: scene=%s nodes=%zu faces=%zu -> %s\n", scene.c_str(),
+                sc.mesh.tin.ct.mesh.vertices.size(), sc.mesh.tin.ct.mesh.triangles.size(), argv[2]);
+    return 0;
+  }
+  catch (const std::exception &e)
+  {
+    std::fprintf(stderr, "viewer-export-verif: %s\n", e.what());
+    return 3;
+  }
+}
+
 // Points inserted in one pass [prevN..), as JSON [[x,y,z]].
 void emitPassPts(std::ofstream &o, std::size_t prevN, const leadline::CdtInput &next, const leadline::Quantizer &q)
 {
@@ -1164,7 +1203,7 @@ struct Command
   int (*fn)(int, char **);
 };
 
-const std::array<Command, 15> kCommands = {{
+const std::array<Command, 16> kCommands = {{
     {"gen-seabed", cmdGenSeabed},
     {"stage1", cmdStage1},
     {"stage1-grid", cmdStage1Grid},
@@ -1176,6 +1215,7 @@ const std::array<Command, 15> kCommands = {{
     {"viewer-export", cmdViewerExport},
     {"viewer-export-chart", cmdViewerExportChart},
     {"viewer-export-insert", cmdViewerExportInsert},
+    {"viewer-export-verif", cmdViewerExportVerif},
     {"gallery-export", cmdGalleryExport},
     {"insert-demo", cmdInsertDemo},
     {"steps-demo", cmdStepsDemo},

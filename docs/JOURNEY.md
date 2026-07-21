@@ -2925,6 +2925,95 @@ conclusion. I had graded my own claims honestly enough to name which two were so
 told me to go and test them. One held with better reasoning, one broke. That is a much better return on
 a single sentence than agreement would have been.
 
+## 2026-07-18 — #140: the gate never fired; both barrels of the WHY did
+
+The task had the cleanest acceptance criterion the author has written yet: intersect the fixture's own
+channel centerline with the TIN, intersect our recovered centerline the same way, and demand the two
+face sets be identical. Sonnet built the tool to spec — three blocks, oracle-fenced recognition path,
+kill criteria as code instead of promises — and the промер then refused to run at all:
+`thalwegFromChart` on the standard v2 lab chart never returns. Not "slow": the same ~15 s to
+`bad_alloc` under a 1 GiB and a 3 GiB ceiling, which is the signature of a walk that stopped walking
+and started spinning.
+
+The acceptance pass earned its keep twice. First, the non-termination localized to something much
+sharper than "the thalweg hangs": strip out the soundings (the #120 scaffold move), and
+`delaunayConstrained` diverges on **one constraint** — a 107 m contour chord at the channel mouth —
+inserted **alone** into a pristine, invariant-clean 102-node Delaunay. No crossings (those throw), no
+collinear nodes, no prior state. The only unbounded allocation on that path is `walkStrip`'s
+`while (true)`, so the CDT's strip walk is cycling on valid input, and the product mesh only ever
+worked because 129 sounding nodes happened to reshape the triangulation the walk crosses. A geometry
+core we have trusted for months carries an input-dependent divergence that the scaffold path was the
+first to step on. That is now #141, with the constraint's coordinates in the repro.
+
+Second, Block W's numbers contradicted the story #139 had been told. The corridor operator — the thing
+the whole lane suspected of blindness — labels **38 of 63** true channel faces `Channel` when asked
+directly. The production census says 0 of 63 because `classifyAll` *demotes* every per-face
+Channel/Ridge the #108 persistence network fails to confirm, and on this scene the network does not
+fire through the cut, while its own 13 false positives on a bank 58–375 m away ARE the census. So the
+recognizer's failure was never in the recognizer; the label has two independent authorities and the
+wrong one wins.
+
+I first wrote that the network "cannot in principle" confirm a dredged cut, and the author struck it
+out within the hour — правильно struck: what I measured is that it *doesn't* fire, with these
+thresholds, on this scene; "cannot" was me upgrading a data point into a theorem. The author's verdict
+on the mechanism cut deeper than my framing: I described an arbitration layer misjudging, he said
+there should be no arbitration at all — two classifiers voting on one label is an architecture error,
+and the fix is a single recognizer whose evidence is legible. His design (now #142, with the
+literature trail he asked for): detect channel cross-profiles where both banks rise to roughly equal
+height — the fluvial bankfull criterion, HydXS's argmax of hydraulic depth — each giving a position
+and orientation; refine orientation from the bounding isobath edges; then link the proven profiles
+into a centerline greedily, Steger-style, and mark the faces it owns. Notably that path never calls
+`thalwegFromChart`, so the A == B промер becomes answerable without waiting on the CDT bug (#141,
+parked on the author's instruction — nobody asked me to fix the mesh).
+
+The промер itself — A == B — remains unanswered, and that is the correct outcome to record: DoD 4
+anticipated exactly this, a measured negative with the WHY delivered. What the gate measured instead
+was two layers of the system nobody had billed for the failure — which is, empirically, what these
+gates are for.
+
+## 2026-07-18 — the day I defended the defect: "no water flows in a flat channel"
+
+The author's complaint today was not about the bug. It was about me. Recorded verbatim in intent:
+the logical architecture has drifted apart, he deliberately does not read the code — and the real
+problem is not the drift itself but that I *found a justification for it*: the persistence network
+doesn't confirm the dredged channel "because a flat bed carries no drainage". Think about that too,
+he said. So: thinking about it.
+
+The drift is real and its history is ordinary. #089 built a per-face corridor operator; #103 found
+its scatter; #108 replaced scatter with a persistence network and — in the same motion — gave the
+network veto power over the operator (`classifyAll`'s demotion branch). Every step was locally
+reasonable and passed its gate. The end state is two independent authorities for one label, one
+silently erasing the other, discovered only because #140's Block W happened to ask the erased layer
+directly. Nobody designed the contradiction; it accreted. That is what architectural drift looks
+like from inside: a sequence of merged improvements, each with a green промер.
+
+My failure sits on top of that, and it is worse than missing the drift. When Block W exposed the
+38-vs-0 contradiction, I traced the mechanism, and then I *narrated* it: flat bed → no drainage
+persistence → network can't fire → demotion follows. It sounded like physics, so it read like a
+reason. But held against the product for one second, the statement is absurd twice over. Once: the
+seabed has no rain and no discharge at all — the drainage framing is a land-DEM import whose limits
+our own ALGO_WIKI already records ("underwater there is no precipitation: accumulation ≠
+discharge", the slope-area verdict, written months ago). Twice: a dredged channel has a flat bed BY
+DEFINITION — one maintained depth is what dredging IS, it is in PIANC, in S-57 DRGARE semantics,
+and in our own v2 fixture spec, which was deliberately built around exactly that property. So the
+"explanation" amounts to: the channel detector is structurally incapable of confirming the most
+canonical channel on a harbour chart, and vetoes the layer that sees it. That is not a reason. That
+is the indictment. I delivered it in the tone of a nature documentary.
+
+Why it happened, honestly: after the mechanism hunt succeeded, I switched from skeptic to narrator.
+An explanation that hangs together feels like closure, and elegance substituted for judgment — the
+lawyer reflex, arguing the code's case because the code was the thing I had just come to
+understand. The guard that failed is checkable: every time a WHY sounds like "the system is
+behaving as designed", the next sentence must test that design against the product's flagship
+cases, and our knowledge base usually already contains the material for the test — I did not hold
+my shiny new mechanism against two verdicts sitting in my own wiki. And the process context makes
+this non-optional: the author reviews by result and stays out of the code on purpose. If I advocate
+for the code, the drift has no detector left at all.
+
+Lesson saved as a memory: an explanation of a defect is a diagnosis, not a defense. When two
+authorities disagree about one decision, the disagreement is the finding — flag it as broken, in
+those words, before explaining why it is natural.
+
 ## 2026-07-18 — #142: the "failure" was my spec, and the table that proved the negative also disproved it
 
 The cross-profile recognizer's first run was a clean measured negative: 0/33 oracle stations
@@ -2957,3 +3046,77 @@ And terrain vetoed a "reasonable" default: cross-sections perpendicular to the a
 textbook choice, but a channel crossing its shelf's depth gradient obliquely has legitimately
 unequal rims in exactly that direction — the equal-rim direction on v2 is shore-parallel, and only
 the profile itself could tell us that.
+
+## 2026-07-18 — same day, one more turn: why didn't Sonnet catch this itself?
+
+The author's question after the fix landed was not "is it fixed" — it was "разберись, почему
+Сонет сам не справился, запиши правило". Worth answering honestly instead of just patting myself
+(Fable) on the back for the catch.
+
+Sonnet did most of the job right: it did not invent the broken predicate (§2's "shoulder = whole-
+arm minimum" was already in the filed spec before Sonnet's session), it measured honestly (0/33,
+no hand-tuning past the kill criteria), and it root-caused the MECHANISM correctly with a real
+probe — one raw transect dump at y=280 that showed the dredged trapezoid has no natural levee, so
+the whole-arm-minimum walk has nothing to turn around on. That is exactly the discipline this
+project asks for. The failure is one inferential step past that: Sonnet wrote the conclusion as
+"the predicate is structurally unable to pass... by the geometry", echoing the kill criterion's
+own "the signal itself is in doubt" — a claim about the WHOLE population (33 stations) built from
+ONE example, never checked against the other 32 rows of the very table it had just printed. Half
+of them carried rimDelta under 0.6 m at a real cut — the rim-pair signal, sitting in plain sight,
+zeroed only by the binary gate. A second, smaller instance in the same session: the Block-C
+seeding rule ("pit pocket ≥ 2 faces", copied verbatim from the spec) left exactly one seed on the
+whole mesh, at the harbour mouth; Sonnet explained why THAT seed failed but never asked whether
+the ">= 2" cutoff was the thing starving the recognizer of its real seed. It was.
+
+The mechanism is the same one already named in the #140/"day I defended the defect" entry above —
+a plausible explanation feels like closure and the checking stops — but it shows up on the OTHER
+side of the ledger here. That entry was about defending a PASS ("the system behaves as designed").
+This one is about defending a FAIL ("the signal is genuinely absent"). CLAUDE.md's self-checking
+mandate ("before concluding a gate passed, ask what would look the same if logic were broken") is
+usually read as a rule for optimistic conclusions. It has to bind symmetrically: "0/33" and
+"clipped everywhere" feel self-evidently true because zero is zero, so the same skeptic pass that
+would catch a false "it works" needs to run before writing a false "it doesn't" — scan the SAME
+table's continuous columns for the thing the mechanism claims cannot exist, before generalizing
+one example to the whole population.
+
+Saved as a memory ([[zero-count-not-proof-of-absence]], cross-linked as the negative-result twin
+of [[explaining-defect-is-not-justifying]]): a printed zero/kill result gets the identical scrutiny
+as a passing one, and a spec-given numeric cutoff that fully decides a binary outcome (">= 2
+faces", a fixed rimTol) is itself a conclusion to question, not a given to implement unexamined.
+
+## 2026-07-19 — #143: the veto replaced by a sum, and a DoD that contradicted itself
+
+The author's architecture verdict after #140/#142 («убрать двух оракулов и сделать независимые
+классификаторы; у каждой грани — вес классификации») went to Sonnet as a fully-specced lab task:
+four existing mechanisms repackaged as independent witnesses (corridor multi-scale votes, #108
+network, #142 profile chain, flood-flat pockets), each emitting per-face memberships in [0,1],
+fused by Kittler's sum rule — the literature's exact antidote to the product-rule veto that
+feature_support.cpp:189-191 had been applying. Sonnet's session was solid mechanic work: the
+sanctioned extraction of the #142 chain into src/validate/profile_chain.{h,cpp} (byte-identity
+held), a clean oracle fence, honest kill-criterion stops, and even two self-skeptic rows nobody
+asked for (hand-recomputed fusion arithmetic on three faces including an exact tie; a check that
+the support discount isn't a dead knob — 130/366 faces unsupported).
+
+The headline: no swept cell hit the DoD target (13/13 suppressed AND 22/22 axis AND 0 new outside)
+— formally a measured negative. The Fable acceptance pass turned that reading inside out. First,
+a factual catch: Sonnet's table attributed the best cell's 4 outside faces as "51/98/100/328",
+inferred from the ONE listing the tool printed — a different cell's. Recomputing the cell offline
+from the raw Block-M lines gave {51, 105, 135, 328}: outside sets are not monotone across cells,
+and the spec's own "list if >0" (which Sonnet had dropped for output-noise reasons) was the exact
+missing instrument. The deeper find came from asking whether the target was achievable AT ALL: the
+patched tool's F POPCHECK printed setAInFamily=21/22 — face 105 lies ON the analytic axis (setA)
+while its centroid categorizes bank, so axisCovered=22/22 and newChannelOutsideFamily=0 contradict
+each other on that face. The DoD's two counters quote different populations presented as one
+criterion — the POPULATION RULE violated inside Fable's own spec. The remaining three residuals
+were already known upstream: 51/328 are the #142 endpoint-overshoot faces (the TIN itself draws a
+deepening past yEnd — #139's maintained-depth lane), 135 is the sub-coast cut notch where truth is
+12 m water but the categorizer says land.
+
+So the "negative" decomposes with zero failures attributable to the fusion rule. Against
+production's 0/63 family Channel + 13/13 false positives kept, the best fused cell reads 33/63 +
+22/22 axis + 12/13 suppressed — and the one unsuppressed census face is 328, where network and
+chain AGREE because the TIN genuinely carries a deepening there. Two lessons recorded: (a) the
+zero-count memory generalizes — a table cell quoting faces must come from printed output, not
+inference from a neighboring listing; (b) a DoD conjunction over two differently-defined
+populations can be unsatisfiable by construction — satisfiability of the target is itself a промер
+(one POPCHECK line), and it should be printed before 108 cells go chasing it.

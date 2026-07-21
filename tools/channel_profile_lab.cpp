@@ -18,13 +18,17 @@
 // orientation the same way — Geosphere 2018, digest §A), refined by bounding isobath edges
 // depth-filtered to the profile's own rim window (v1's unfiltered radius mean was hijacked by the
 // coastline at the harbour mouth: dirDeg=10 across a ~59-degree channel, session row 8).
+//
+// #143: the profile/chain mechanism itself (evalProfile, pitPockets, chainForPocket, chainsToPolys)
+// moved to src/validate/profile_chain.{h,cpp} so the classifier-fusion lab can build the SAME
+// chains without a second copy (archcheck-dup rule) — see that task's session table for the
+// byte-identity re-verification of this tool's stdout across the move.
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib>
-#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -32,12 +36,12 @@
 
 #include "dcel.h"
 #include "geomorph/skeleton.h"
-#include "interpolate/sample.h"
 #include "point.h"
 #include "seabed_verif.h"
 #include "tin_field.h"
 #include "validate/face_set.h"
 #include "validate/lab_scene.h"
+#include "validate/profile_chain.h"
 
 using namespace leadline;
 
@@ -45,24 +49,16 @@ namespace
 {
 
 constexpr double kDegPerRad = 180.0 / M_PI;
-constexpr double kBankWinM = 30.0;      // bounded rim window beyond each spill crossing (v2)
-constexpr double kRimMarginM = 0.3;     // rim-isobath depth-window margin for the iso filter (v2)
-constexpr double kBoundingEdgeR = 50.0; // radius for bounding-edge direction (task §2)
-constexpr int kFailStop = 2;            // consecutive predicate failures that end a chain walk
-constexpr int kScanDirs = 12;           // axial direction scan at seeds/stations: 0..165 deg by 15
-
-enum class Orient
-{
-  Prev,
-  Iso
-};
+constexpr int kScanDirs = 12; // axial direction scan at stations: 0..165 deg by 15 (mirrors
+                              // profile_chain.cpp's own scan constant for Block C; Block P's use
+                              // here is oracle-side diagnostics, not recognition)
 
 struct Args
 {
   double stepM = 25.0;
   double rimTolM = 0.5;
   double minCutM = 1.0;
-  Orient orient = Orient::Prev;
+  ChainOrient orient = ChainOrient::Prev;
 };
 
 Args parseArgs(int argc, char **argv)
@@ -86,7 +82,7 @@ Args parseArgs(int argc, char **argv)
     else if (arg == "--orient" && i + 1 < argc)
     {
       const std::string v = argv[++i];
-      a.orient = (v == "iso") ? Orient::Iso : Orient::Prev;
+      a.orient = (v == "iso") ? ChainOrient::Iso : ChainOrient::Prev;
     }
   }
   return a;
@@ -133,314 +129,9 @@ Vec2 normalized(Vec2 v)
 }
 
 // ---------------------------------------------------------------------------------------------
-// The v2 profile predicate (task §3a). Oracle-legal only via ITS CALLERS (Block P passes oracle
-// stations; Block C passes chart-derived centers/directions) — everything below reads only the
-// product TIN via sampleDepth, no VerifSeabed*/categorizeV2Node.
-// ---------------------------------------------------------------------------------------------
-
-// Transect sampled every 1 m: signed offsets s, depths d (nullopt = outside hull), deepest sample.
-struct Transect
-{
-  std::vector<double> s;
-  std::vector<std::optional<double>> d;
-  int deepIdx = -1;
-  double deepVal = 0.0;
-};
-
-Transect sampleTransect(const TinField &tin, const Dcel &dcel, const Quantizer &quant, double cx, double cy, double nx,
-                        double ny, double H)
-{
-  Transect t;
-  const int n = static_cast<int>(H);
-  for (int i = -n; i <= n; ++i)
-  {
-    const double si = static_cast<double>(i);
-    t.s.push_back(si);
-    t.d.push_back(sampleDepth(tin, dcel, quant.toGrid(cx + si * nx, cy + si * ny)));
-  }
-  for (std::size_t i = 0; i < t.d.size(); ++i)
-  {
-    if (t.d[i] && (t.deepIdx < 0 || *t.d[i] > t.deepVal))
-    {
-      t.deepVal = *t.d[i];
-      t.deepIdx = static_cast<int>(i);
-    }
-  }
-  return t;
-}
-
-struct HydxsPick
-{
-  double z = 0.0, D = 0.0;
-  int lo = -1, hi = -1;
-};
-
-// HydXS argmax hydraulic depth (Garber et al. 2024 WRR, DOI:10.1029/2023WR035269; depth is
-// positive DOWN here, so "submerged below trial level z" means depth_i > z): sweep z downward from
-// the deepest sample in 0.05 m steps; wet span = contiguous samples deeper than z around the
-// deepest; D = area/width. The sweep stops when the span reaches the transect end or a hull gap —
-// beyond that D is edge-truncated, not a channel measure. The argmax level IS the rim level.
-std::optional<HydxsPick> hydxsArgmax(const Transect &t)
-{
-  const int n = static_cast<int>(t.d.size());
-  HydxsPick best;
-  int lo = t.deepIdx, hi = t.deepIdx;
-  for (double z = t.deepVal - 0.05;; z -= 0.05)
-  {
-    while (lo > 0 && t.d[static_cast<std::size_t>(lo - 1)] && *t.d[static_cast<std::size_t>(lo - 1)] > z)
-    {
-      --lo;
-    }
-    while (hi < n - 1 && t.d[static_cast<std::size_t>(hi + 1)] && *t.d[static_cast<std::size_t>(hi + 1)] > z)
-    {
-      ++hi;
-    }
-    if (lo == 0 || hi == n - 1 || !t.d[static_cast<std::size_t>(lo - 1)] || !t.d[static_cast<std::size_t>(hi + 1)])
-    {
-      break;
-    }
-    const double width = t.s[static_cast<std::size_t>(hi)] - t.s[static_cast<std::size_t>(lo)];
-    if (width <= 0.0)
-    {
-      continue;
-    }
-    double area = 0.0;
-    for (int i = lo; i < hi; ++i)
-    {
-      area += 0.5 * (std::max(0.0, *t.d[static_cast<std::size_t>(i)] - z) +
-                     std::max(0.0, *t.d[static_cast<std::size_t>(i + 1)] - z));
-    }
-    const double dz = area / width;
-    if (dz > best.D)
-    {
-      best = {z, dz, lo, hi};
-    }
-  }
-  if (best.lo < 0)
-  {
-    return std::nullopt;
-  }
-  return best;
-}
-
-// Linear-interpolated s of the crossing of level z between samples i and j (both non-null).
-double interpCross(const Transect &t, int i, int j, double z)
-{
-  const double di = *t.d[static_cast<std::size_t>(i)];
-  const double dj = *t.d[static_cast<std::size_t>(j)];
-  if (di == dj)
-  {
-    return t.s[static_cast<std::size_t>(i)];
-  }
-  const double f = (z - di) / (dj - di);
-  return t.s[static_cast<std::size_t>(i)] + f * (t.s[static_cast<std::size_t>(j)] - t.s[static_cast<std::size_t>(i)]);
-}
-
-struct Bank
-{
-  double level = 0.0;
-  bool clipped = true;
-};
-
-// Per-arm rim level: the shallowest depth within kBankWinM beyond the spill crossing — a BOUNDED
-// window (v2). The v1 whole-arm minimum was unsatisfiable by construction on a levee-less
-// trapezoid cut into a monotone shelf (session rows 5-6). Clipped when the window leaves the
-// transect or the hull.
-Bank bankBeyond(const Transect &t, double crossS, int dirSign)
-{
-  Bank b;
-  const double s0 = crossS;
-  const double s1 = crossS + dirSign * kBankWinM;
-  const double lo = std::min(s0, s1);
-  const double hi = std::max(s0, s1);
-  if (lo < t.s.front() || hi > t.s.back())
-  {
-    return b;
-  }
-  double level = 1e18;
-  for (std::size_t i = 0; i < t.s.size(); ++i)
-  {
-    if (t.s[i] < lo || t.s[i] > hi)
-    {
-      continue;
-    }
-    if (!t.d[i])
-    {
-      return b;
-    }
-    level = std::min(level, *t.d[i]);
-  }
-  b.level = level;
-  b.clipped = false;
-  return b;
-}
-
-struct ProfileResult
-{
-  bool ok = false; // interior deepest sample AND a HydXS argmax with interior crossings exist
-  bool clippedL = false, clippedR = false;
-  double shoulderL = 0.0, shoulderR = 0.0; // v2: bounded-window rim levels (bankBeyond)
-  double deepestDepth = 0.0;
-  double rimDelta = 0.0;
-  double cutDepth = 0.0;
-  double width = 0.0;
-  double centerOffSigned = 0.0; // signed s (meters) of the crossings' midpoint, relative to (cx,cy)
-  double hydxsZ = 0.0, hydxsD = 0.0;
-};
-
-ProfileResult evalProfile(const TinField &tin, const Dcel &dcel, const Quantizer &quant, double cx, double cy,
-                          double nx, double ny, double H)
-{
-  ProfileResult r;
-  const Transect t = sampleTransect(tin, dcel, quant, cx, cy, nx, ny, H);
-  const int n = static_cast<int>(t.d.size());
-  if (t.deepIdx <= 0 || t.deepIdx >= n - 1)
-  {
-    return r;
-  }
-  r.deepestDepth = t.deepVal;
-  const std::optional<HydxsPick> hx = hydxsArgmax(t);
-  if (!hx)
-  {
-    return r;
-  }
-  r.hydxsZ = hx->z;
-  r.hydxsD = hx->D;
-  const double crossL = interpCross(t, hx->lo - 1, hx->lo, hx->z);
-  const double crossR = interpCross(t, hx->hi, hx->hi + 1, hx->z);
-  r.width = crossR - crossL;
-  r.centerOffSigned = 0.5 * (crossL + crossR);
-  const Bank bl = bankBeyond(t, crossL, -1);
-  const Bank br = bankBeyond(t, crossR, +1);
-  r.clippedL = bl.clipped;
-  r.clippedR = br.clipped;
-  r.shoulderL = bl.level;
-  r.shoulderR = br.level;
-  if (!bl.clipped && !br.clipped)
-  {
-    r.rimDelta = std::fabs(bl.level - br.level);
-    r.cutDepth = t.deepVal - std::max(bl.level, br.level);
-  }
-  r.ok = true;
-  return r;
-}
-
-bool passesPredicate(const ProfileResult &r, double rimTol, double minCut)
-{
-  return r.ok && !r.clippedL && !r.clippedR && r.rimDelta <= rimTol && r.cutDepth >= minCut;
-}
-
-// ---------------------------------------------------------------------------------------------
-// Direction machinery (v2). Chart-only: reads constrained edges and TIN depths.
-// ---------------------------------------------------------------------------------------------
-
-// Length-weighted axial mean (angles mod pi via the doubled-angle vector, Mardia & Jupp 2000).
-struct AxialMean
-{
-  double sumCos = 0.0, sumSin = 0.0;
-  void add(double ex, double ey, double w)
-  {
-    const double th = std::atan2(ey, ex);
-    sumCos += w * std::cos(2.0 * th);
-    sumSin += w * std::sin(2.0 * th);
-  }
-  [[nodiscard]] bool empty() const { return sumCos == 0.0 && sumSin == 0.0; }
-  [[nodiscard]] double rad() const { return 0.5 * std::atan2(sumSin, sumCos); }
-};
-
-// Bounding-edge direction at (wx, wy): axial mean over constrained non-wall edges with midpoint
-// within R. v2: when a rim depth window (winLo, winHi) is given, keep only edges whose mean
-// endpoint depth lies inside it — the deepening's OWN bounding isobaths ("ограничивающих рёбер
-// изобат"); this excludes the coastline and ambient-level contours, whose direction near the
-// harbour mouth was measured to hijack the unfiltered mean (session row 8: dirDeg=10 across a
-// ~59-degree channel). Falls back to the unfiltered mean when no rim edge is in range.
-double boundingEdgeDirectionRad(const Stage4Mesh &mesh, double wx, double wy, double R, bool useWin, double winLo,
-                                double winHi)
-{
-  AxialMean filt, all;
-  const Dcel &dcel = mesh.dcel;
-  for (std::size_t he = 0; he < dcel.halfEdges.size(); ++he)
-  {
-    const HalfEdge &e = dcel.halfEdges[he];
-    if (!e.constrained || e.wall)
-    {
-      continue;
-    }
-    const int dst = halfEdgeDest(dcel, static_cast<int>(he));
-    const Point &ov = dcel.vertices[static_cast<std::size_t>(e.origin)];
-    const Point &dv = dcel.vertices[static_cast<std::size_t>(dst)];
-    const double ox = mesh.quant.toWorldX(ov.x), oy = mesh.quant.toWorldY(ov.y);
-    const double dx = mesh.quant.toWorldX(dv.x), dy = mesh.quant.toWorldY(dv.y);
-    if (std::hypot(0.5 * (ox + dx) - wx, 0.5 * (oy + dy) - wy) > R)
-    {
-      continue;
-    }
-    const double ex = dx - ox, ey = dy - oy;
-    const double length = std::hypot(ex, ey);
-    if (length <= 0.0)
-    {
-      continue;
-    }
-    all.add(ex, ey, length);
-    const double dm =
-        0.5 * (mesh.tin.depth[static_cast<std::size_t>(e.origin)] + mesh.tin.depth[static_cast<std::size_t>(dst)]);
-    if (useWin && dm > winLo && dm < winHi)
-    {
-      filt.add(ex, ey, length);
-    }
-  }
-  const AxialMean &use = (useWin && !filt.empty()) ? filt : all;
-  return use.empty() ? 0.0 : use.rad();
-}
-
-// Pick the axial representative (theta or theta+pi) closest to ref — axial data has no forward/
-// backward, but the chain walk does; without this the iso update could silently reverse the walk.
-double alignAxial(double axialRad, double refRad)
-{
-  return std::cos(axialRad - refRad) < 0.0 ? axialRad + M_PI : axialRad;
-}
-
-// Iso-refined direction at an accepted center, filtered to the profile's own rim depth window.
-double isoDirAt(const Stage4Mesh &mesh, double wx, double wy, const ProfileResult &prof)
-{
-  const double lo = prof.hydxsZ + kRimMarginM;
-  const double hi = prof.deepestDepth - kRimMarginM;
-  return boundingEdgeDirectionRad(mesh, wx, wy, kBoundingEdgeR, hi > lo, lo, hi);
-}
-
-// Deterministic axial direction scan: the author's design takes orientation FROM the proven
-// profile ("такой профиль даёт позицию и примерную ориентацию"); v1's radius edge-mean is only the
-// REFINEMENT step. Among directions whose profile passes the predicate, pick the largest cutDepth;
-// if none passes, report the best unclipped profile with pass=false (numbers, not a detection).
-struct ScanPick
-{
-  bool pass = false;
-  double dirRad = 0.0;
-  ProfileResult prof;
-};
-
-ScanPick directionScan(const Stage4Mesh &mesh, double cx, double cy, double H, double rimTol, double minCut)
-{
-  ScanPick best, bestAny;
-  for (int k = 0; k < kScanDirs; ++k)
-  {
-    const double th = M_PI * k / kScanDirs;
-    const ProfileResult r = evalProfile(mesh.tin, mesh.dcel, mesh.quant, cx, cy, std::cos(th), std::sin(th), H);
-    if (passesPredicate(r, rimTol, minCut) && (!best.pass || r.cutDepth > best.prof.cutDepth))
-    {
-      best = {true, th, r};
-    }
-    if (r.ok && !r.clippedL && !r.clippedR && r.cutDepth > bestAny.prof.cutDepth)
-    {
-      bestAny = {false, th, r};
-    }
-  }
-  return best.pass ? best : bestAny;
-}
-
-// ---------------------------------------------------------------------------------------------
 // Block P — predicate on ORACLE stations (task §3 Block P). Oracle-legal: stations come from the
 // known axis, this block measures whether the profile signal exists, it recognizes nothing.
+// evalProfile/ProfileResult/passesPredicate are the shared #142 mechanism (src/validate/profile_chain.h).
 // ---------------------------------------------------------------------------------------------
 
 struct StationRow
@@ -565,190 +256,15 @@ void runBlockP(const std::vector<StationRow> &rows, const Args &args)
 // ---------------------------------------------------------------------------------------------
 // Block C — chart-only recognition (task §3 Block C). ORACLE FENCE: nothing below this point up to
 // runBlockC's return may call verifSeabed*/verifChannel*/categorizeV2Node — checked first by
-// reading includes/call sites (task §3, mirrors #140's Block S fence).
+// reading includes/call sites (task §3, mirrors #140's Block S fence). pitPockets/chainForPocket
+// are the shared #142 mechanism (src/validate/profile_chain.h) — this file only seeds, prints, and
+// sweeps.
 // ---------------------------------------------------------------------------------------------
-
-// Connected components of PIT faces (floodFlatClass == 1) on the PRODUCT TIN: BFS via
-// neighborFace, face-index order for determinism.
-std::vector<std::vector<int>> pitPockets(const Dcel &dcel, const std::vector<int> &cls)
-{
-  std::vector<std::vector<int>> pockets;
-  std::vector<char> seen(cls.size(), 0);
-  for (int f = 0; f < static_cast<int>(cls.size()); ++f)
-  {
-    if (cls[static_cast<std::size_t>(f)] != 1 || seen[static_cast<std::size_t>(f)])
-    {
-      continue;
-    }
-    std::vector<int> pocket;
-    std::vector<int> stack{f};
-    seen[static_cast<std::size_t>(f)] = 1;
-    while (!stack.empty())
-    {
-      const int cur = stack.back();
-      stack.pop_back();
-      pocket.push_back(cur);
-      for (int k = 0; k < 3; ++k)
-      {
-        const int g = neighborFace(dcel, 3 * cur + k);
-        if (g >= 0 && cls[static_cast<std::size_t>(g)] == 1 && !seen[static_cast<std::size_t>(g)])
-        {
-          seen[static_cast<std::size_t>(g)] = 1;
-          stack.push_back(g);
-        }
-      }
-    }
-    std::sort(pocket.begin(), pocket.end());
-    pockets.push_back(pocket);
-  }
-  return pockets;
-}
-
-double faceAreaWorld(const Stage4Mesh &mesh, int face)
-{
-  const Triangle &t = mesh.tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
-  const std::vector<Point> &v = mesh.tin.ct.mesh.vertices;
-  const double ax = mesh.quant.toWorldX(v[static_cast<std::size_t>(t.a)].x);
-  const double ay = mesh.quant.toWorldY(v[static_cast<std::size_t>(t.a)].y);
-  const double bx = mesh.quant.toWorldX(v[static_cast<std::size_t>(t.b)].x);
-  const double by = mesh.quant.toWorldY(v[static_cast<std::size_t>(t.b)].y);
-  const double cx = mesh.quant.toWorldX(v[static_cast<std::size_t>(t.c)].x);
-  const double cy = mesh.quant.toWorldY(v[static_cast<std::size_t>(t.c)].y);
-  return 0.5 * std::fabs((bx - ax) * (cy - ay) - (cx - ax) * (by - ay));
-}
 
 Vec2 worldFaceCentroid(const Stage4Mesh &mesh, int face)
 {
   const Point c = faceCentroid(mesh.tin, face);
   return {mesh.quant.toWorldX(c.x), mesh.quant.toWorldY(c.y)};
-}
-
-// Area-weighted centroid of a pocket's faces (task §3 Block C seeding).
-Vec2 pocketCentroid(const Stage4Mesh &mesh, const std::vector<int> &pocket)
-{
-  double sumX = 0.0, sumY = 0.0, sumA = 0.0;
-  for (int f : pocket)
-  {
-    const double a = faceAreaWorld(mesh, f);
-    const Vec2 c = worldFaceCentroid(mesh, f);
-    sumX += a * c.x;
-    sumY += a * c.y;
-    sumA += a;
-  }
-  return sumA > 0.0 ? Vec2{sumX / sumA, sumY / sumA} : Vec2{0.0, 0.0};
-}
-
-struct ChainPoint
-{
-  double wx = 0.0, wy = 0.0;
-  double anglePrevDeg = 0.0, angleIsoDeg = 0.0;
-  double cut = 0.0, rim = 0.0; // the accepted profile's cutDepth/rimDelta (diagnostics)
-};
-
-struct Chain
-{
-  int seedPocket = -1;
-  std::vector<ChainPoint> points; // ordered polyline, backward-end .. forward-end
-};
-
-// Greedy walk in ONE direction (dirSign = +1 forward / -1 backward) from an accepted seed.
-// Advances by stepM every iteration regardless of pass/fail (a transect may fail once and resume);
-// re-centers on the detected deepening center at each pass; direction updates on a PASS per
-// --orient; the iso candidate is sign-aligned to the walk (alignAxial). Stops after kFailStop
-// consecutive failures or when the walk exits the hull.
-std::vector<ChainPoint> walkChain(const Stage4Mesh &mesh, double seedX, double seedY, double initialDirRad, double H,
-                                  double rimTol, double minCut, double stepM, Orient orient, int dirSign)
-{
-  std::vector<ChainPoint> out;
-  double curX = seedX, curY = seedY;
-  double curDir = initialDirRad;
-  int consecFail = 0;
-  while (true)
-  {
-    curX += dirSign * stepM * std::cos(curDir);
-    curY += dirSign * stepM * std::sin(curDir);
-    if (!sampleDepth(mesh.tin, mesh.dcel, mesh.quant.toGrid(curX, curY)))
-    {
-      break;
-    }
-    const double pd = curDir + M_PI / 2.0;
-    const ProfileResult r = evalProfile(mesh.tin, mesh.dcel, mesh.quant, curX, curY, std::cos(pd), std::sin(pd), H);
-    if (!passesPredicate(r, rimTol, minCut))
-    {
-      ++consecFail;
-      if (consecFail >= kFailStop)
-      {
-        break;
-      }
-      continue;
-    }
-    consecFail = 0;
-    const double detX = curX + r.centerOffSigned * std::cos(pd);
-    const double detY = curY + r.centerOffSigned * std::sin(pd);
-    const double iso = alignAxial(isoDirAt(mesh, detX, detY, r), curDir);
-    out.push_back({detX, detY, curDir * kDegPerRad, iso * kDegPerRad, r.cutDepth, r.rimDelta});
-    curX = detX;
-    curY = detY;
-    if (orient == Orient::Iso)
-    {
-      curDir = iso;
-    }
-  }
-  return out;
-}
-
-// One pocket's full outcome: the seed direction scan + the assembled chain (empty when the scan
-// finds no passing profile). ONE function for the printing and the quiet-sweep callers.
-struct SeedOutcome
-{
-  Vec2 seed;
-  ScanPick scan;
-  double chainDirRad = 0.0;
-  Chain chain;
-};
-
-SeedOutcome chainForPocket(const Stage4Mesh &mesh, int pocketId, const std::vector<int> &pocket, double H,
-                           double rimTol, double minCut, double stepM, Orient orient)
-{
-  SeedOutcome o;
-  o.chain.seedPocket = pocketId;
-  o.seed = pocketCentroid(mesh, pocket);
-  o.scan = directionScan(mesh, o.seed.x, o.seed.y, H, rimTol, minCut);
-  if (!o.scan.pass)
-  {
-    return o;
-  }
-  const double pd = o.scan.dirRad;
-  o.chainDirRad = pd + M_PI / 2.0;
-  const ProfileResult &r = o.scan.prof;
-  const double sx = o.seed.x + r.centerOffSigned * std::cos(pd);
-  const double sy = o.seed.y + r.centerOffSigned * std::sin(pd);
-  const std::vector<ChainPoint> back = walkChain(mesh, sx, sy, o.chainDirRad, H, rimTol, minCut, stepM, orient, -1);
-  const std::vector<ChainPoint> fwd = walkChain(mesh, sx, sy, o.chainDirRad, H, rimTol, minCut, stepM, orient, +1);
-  o.chain.points.reserve(back.size() + fwd.size() + 1);
-  for (auto it = back.rbegin(); it != back.rend(); ++it)
-  {
-    o.chain.points.push_back(*it);
-  }
-  const double seedIso = alignAxial(isoDirAt(mesh, sx, sy, r), o.chainDirRad);
-  o.chain.points.push_back({sx, sy, o.chainDirRad * kDegPerRad, seedIso * kDegPerRad, r.cutDepth, r.rimDelta});
-  for (const ChainPoint &pt : fwd)
-  {
-    o.chain.points.push_back(pt);
-  }
-  return o;
-}
-
-// Quiet variant for the Block G' sweep (36 reruns) — same chainForPocket, no printing.
-std::vector<Chain> runChainsQuiet(const Stage4Mesh &mesh, const std::vector<std::vector<int>> &pockets, double H,
-                                  double rimTol, double minCut, double stepM, Orient orient)
-{
-  std::vector<Chain> chains;
-  for (std::size_t i = 0; i < pockets.size(); ++i)
-  {
-    chains.push_back(chainForPocket(mesh, static_cast<int>(i), pockets[i], H, rimTol, minCut, stepM, orient).chain);
-  }
-  return chains;
 }
 
 std::vector<Chain> runBlockC(const Stage4Mesh &mesh, double H, const Args &args)
@@ -778,7 +294,7 @@ std::vector<Chain> runBlockC(const Stage4Mesh &mesh, double H, const Args &args)
         chainForPocket(mesh, static_cast<int>(i), pockets[i], H, args.rimTolM, args.minCutM, args.stepM, args.orient);
     std::printf("C SEED pocket=%zu faces=%zu wx=%.1f wy=%.1f scanPass=%d profDirDeg=%.0f cut=%.2f rim=%.2f "
                 "chainDirDeg=%.1f\n",
-                i, pockets[i].size(), o.seed.x, o.seed.y, o.scan.pass ? 1 : 0, o.scan.dirRad * kDegPerRad,
+                i, pockets[i].size(), o.seed[0], o.seed[1], o.scan.pass ? 1 : 0, o.scan.dirRad * kDegPerRad,
                 o.scan.prof.cutDepth, o.scan.prof.rimDelta, o.chainDirRad * kDegPerRad);
     seedsPassed += o.scan.pass ? 1 : 0;
     double lenM = 0.0;
@@ -802,31 +318,23 @@ std::vector<Chain> runBlockC(const Stage4Mesh &mesh, double H, const Args &args)
   return chains;
 }
 
+// Quiet variant for the Block G' sweep (36 reruns) — same chainForPocket, no printing.
+std::vector<Chain> runChainsQuiet(const Stage4Mesh &mesh, const std::vector<std::vector<int>> &pockets, double H,
+                                  double rimTol, double minCut, double stepM, ChainOrient orient)
+{
+  std::vector<Chain> chains;
+  for (std::size_t i = 0; i < pockets.size(); ++i)
+  {
+    chains.push_back(chainForPocket(mesh, static_cast<int>(i), pockets[i], H, rimTol, minCut, stepM, orient).chain);
+  }
+  return chains;
+}
+
 // ---------------------------------------------------------------------------------------------
 // Block G' — the face-set промер, re-pointed at Block C's chains (task §3 Block G'). Oracle-legal
 // (this is the acceptance criterion, not recognition) — mirrors #140 Block G exactly, reusing the
 // SAME shared face-set sampler (src/validate/face_set.h) for both Set A and Set B.
 // ---------------------------------------------------------------------------------------------
-
-std::vector<std::vector<Point>> chainsToPolys(const Stage4Mesh &mesh, const std::vector<Chain> &chains)
-{
-  std::vector<std::vector<Point>> polys;
-  for (const Chain &c : chains)
-  {
-    if (c.points.size() < 2)
-    {
-      continue;
-    }
-    std::vector<Point> poly;
-    poly.reserve(c.points.size());
-    for (const ChainPoint &pt : c.points)
-    {
-      poly.push_back(mesh.quant.toGrid(pt.wx, pt.wy));
-    }
-    polys.push_back(std::move(poly));
-  }
-  return polys;
-}
 
 void printMissListing(const Stage4Mesh &mesh, const char *which, const std::vector<int> &faces)
 {
@@ -1011,7 +519,7 @@ int main(int argc, char **argv)
   std::printf("=== channel_profile_lab: scene=v2 faces=%zu nodes=%zu step=%.0fm rimtol=%.1f mincut=%.1f orient=%s "
               "===\n",
               sc.mesh.tin.ct.mesh.triangles.size(), sc.mesh.tin.ct.mesh.vertices.size(), args.stepM, args.rimTolM,
-              args.minCutM, args.orient == Orient::Iso ? "iso" : "prev");
+              args.minCutM, args.orient == ChainOrient::Iso ? "iso" : "prev");
 
   const std::vector<StationRow> stations = collectStations(sc.mesh, p, yEnd, H);
   runBlockP(stations, args);

@@ -7,6 +7,8 @@
 
 #include "contour_tin.h"
 #include "dcel.h"
+#include "geomorph/feature_label.h"
+#include "geomorph/feature_support.h"
 #include "interpolate/aniso_estimator.h"
 #include "interpolate/sample.h"
 #include "stage4.h"
@@ -265,6 +267,19 @@ IsoStats isoStatsInCategory(const std::vector<Segment> &segs, double scale, GeoC
     }
   }
   return isoStats(in, scale);
+}
+
+ClassifierConfusion classifierConfusion(const Stage4Mesh &mesh, const NodeCategorizer &categorize)
+{
+  const std::vector<BathyFeature> labels = classifyAll(mesh);
+  ClassifierConfusion m{};
+  for (std::size_t f = 0; f < labels.size(); ++f)
+  {
+    const Point c = faceCentroid(mesh.tin, static_cast<int>(f));
+    const GeoCat gc = categorize(mesh.quant.toWorldX(c.x), mesh.quant.toWorldY(c.y));
+    ++m[static_cast<std::size_t>(labels[f])][static_cast<std::size_t>(gc)];
+  }
+  return m;
 }
 
 std::vector<GeoCat> faceCategories(const Stage4Mesh &mesh, const NodeCategorizer &categorize)
