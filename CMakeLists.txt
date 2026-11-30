@@ -113,6 +113,7 @@ add_library(leadline_core
   src/geomorph/skeleton.cpp
   src/validate/surface_diag.cpp
   src/validate/section_probe.cpp
+  src/validate/strip_bench.cpp
   src/debug/probe.cpp
 )
 target_include_directories(leadline_core PUBLIC src)
@@ -329,6 +330,10 @@ target_link_libraries(depare_contours PRIVATE leadline_core)
 add_executable(section_profile tools/section_profile.cpp)
 target_link_libraries(section_profile PRIVATE leadline_core)
 
+# --- #145: strip lab (hidden-isobath bench + triptych data; plot with tools/plot_strip_lab.py) ---
+add_executable(strip_lab tools/strip_lab.cpp)
+target_link_libraries(strip_lab PRIVATE leadline_core)
+
 # --- tests ----------------------------------------------------------------
 enable_testing()
 add_executable(leadline_tests
@@ -407,6 +412,7 @@ add_executable(leadline_tests
   tests/upscale_audit_test.cpp
   tests/point_probe_test.cpp
   tests/scoreboard_test.cpp
+  tests/strip_bench_test.cpp
 )
 target_include_directories(leadline_tests PRIVATE tests)
 target_compile_definitions(leadline_tests PRIVATE

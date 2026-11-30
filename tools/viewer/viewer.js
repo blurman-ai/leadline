@@ -110,27 +110,39 @@ function makeLayerEntry(ly) {
   return e;
 }
 
-// section — also an entity (march over first visible surface)
-const section = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xff3b6b }));
-scene.add(section);
-function updateSection() {
-  section.geometry.dispose();
-  const a = surfEntries.find((e) => e.obj.visible);
-  if (!a) { section.geometry = new THREE.BufferGeometry(); return; }
-  const s = a.surf, V = s.vertices, tris = s.triangles, z = s.z, pts = [];
-  for (const [p0, p1, p2] of tris) {
-    const idx = [p0, p1, p2], cross = [];
-    for (let k = 0; k < 3; k++) {
-      const i0 = idx[k], i1 = idx[(k + 1) % 3];
-      if ((z[i0] < curLevel) === (z[i1] < curLevel)) continue;
-      const lo = Math.min(i0, i1), hi = Math.max(i0, i1), t = (curLevel - z[lo]) / (z[hi] - z[lo]);
-      cross.push([V[lo][0] + t * (V[hi][0] - V[lo][0]), V[lo][1] + t * (V[hi][1] - V[lo][1])]);
-    }
-    if (cross.length === 2) pts.push(pos(cross[0][0], cross[0][1], curLevel), pos(cross[1][0], cross[1][1], curLevel));
-  }
-  section.geometry = new THREE.BufferGeometry().setFromPoints(pts);
+// section — also an entity. #145: draw the Section L contour on EVERY visible surface, each in that
+// surface's own colour (tinted sheets keep their tint; depth-coloured sheets take the depth colour at
+// the current level), so before/after and DEM/TIN can be compared in one slice.
+const sectionGroup = new THREE.Group(); scene.add(sectionGroup);
+let secInfo = null; // panel status line, assigned when the section group is built
+function sectionColor(e) {
+  return e.surf.color ? new THREE.Color(e.surf.color) : depthColor(curLevel);
 }
-const sectionEntry = { group: 'section', sub: 'section', obj: section, on: true, stage: null,
+function updateSection() {
+  for (const o of sectionGroup.children) { o.geometry.dispose(); o.material.dispose(); }
+  sectionGroup.clear();
+  for (const e of surfEntries) {
+    if (!e.obj.visible) continue;
+    const s = e.surf, V = s.vertices, tris = s.triangles, z = s.z, pts = [];
+    for (const [p0, p1, p2] of tris) {
+      const idx = [p0, p1, p2], cross = [];
+      for (let k = 0; k < 3; k++) {
+        const i0 = idx[k], i1 = idx[(k + 1) % 3];
+        if ((z[i0] < curLevel) === (z[i1] < curLevel)) continue;
+        const lo = Math.min(i0, i1), hi = Math.max(i0, i1), t = (curLevel - z[lo]) / (z[hi] - z[lo]);
+        cross.push([V[lo][0] + t * (V[hi][0] - V[lo][0]), V[lo][1] + t * (V[hi][1] - V[lo][1])]);
+      }
+      if (cross.length === 2) pts.push(pos(cross[0][0], cross[0][1], curLevel), pos(cross[1][0], cross[1][1], curLevel));
+    }
+    if (!pts.length) continue;
+    const line = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts),
+      new THREE.LineBasicMaterial({ color: sectionColor(e), depthTest: false, transparent: true, opacity: 0.95 }));
+    line.name = 'section:' + e.group + '/' + e.sub;
+    sectionGroup.add(line);
+  }
+  if (secInfo) secInfo.textContent = sectionGroup.children.length + ' visible surface(s) sliced at this L';
+}
+const sectionEntry = { group: 'section', sub: 'section', obj: sectionGroup, on: true, stage: null,
   color: '#ff3b6b', rebuild: updateSection };
 
 // Regular grid (DEM): triangulate in JS (passed compactly as z[], mesh built by viewer) and run
@@ -198,6 +210,27 @@ const sg = grp('Section L = — m'); const lvl = document.createElement('input')
 lvl.type = 'range'; lvl.min = (zmin + 0.05).toFixed(2); lvl.max = (zmax - 0.05).toFixed(2); lvl.step = '0.05';
 lvl.value = refD.toFixed(2); sg.appendChild(lvl);
 lvl.addEventListener('input', () => { curLevel = +lvl.value; sg.querySelector('strong').textContent = 'Section L = ' + curLevel.toFixed(2) + ' m'; updateSection(); });
+secInfo = document.createElement('div'); secInfo.style.cssText = 'font-size:11px;color:#9fb0c0;margin-top:4px';
+sg.appendChild(secInfo);
+
+// #145 side view: the horizontal Section L slice is seen edge-on from a low camera, so all visible
+// surfaces' vertical relief (and their section colours) line up left-to-right in one profile.
+const viewg = grp('View');
+const viewRow = document.createElement('div'); viewRow.style.cssText = 'display:flex;gap:6px;margin-top:4px';
+function viewButton(label, cb) {
+  const b = document.createElement('button'); b.className = 'btn'; b.textContent = label;
+  b.addEventListener('click', cb); return b;
+}
+viewRow.append(
+  viewButton('Side view', () => {
+    const target = pos(cx, cy, refD);
+    tween(target, new THREE.Vector3(target.x, target.y + span * 0.06, target.z - span * 1.4));
+  }),
+  viewButton('Top view', () => {
+    const target = pos(cx, cy, refD);
+    tween(target, new THREE.Vector3(target.x, target.y + span * 1.5, target.z + 1));
+  }));
+viewg.appendChild(viewRow);
 // surface view: solid/wireframe — global for ALL surfaces, regardless of layers
 const wg = grp('Surface view');
 wg.appendChild(check('wireframe', false, (on) => { for (const e of surfEntries) e.obj.material.wireframe = on; }));

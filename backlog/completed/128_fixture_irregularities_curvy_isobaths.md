@@ -54,6 +54,6 @@ scene, author watching).
 ## Verdict (2026-11-30 — FOLDED into #145)
 
 CLOSED (folded). The curvy-isobath synthetic slope requirement (headlands/embayments stressing
-non-parallel strips) is absorbed into **#145** (`backlog/new/145_strip_view_and_hidden_isobath_bench.md`)
+non-parallel strips) is absorbed into **#145** (`backlog/completed/145_strip_view_and_hidden_isobath_bench.md`)
 as a dedicated `curvy` scene, avoiding the blast radius of mutating `v2` across 368 existing baseline
 tests (noted in JOURNEY 2026-07-18). Moved to `backlog/completed/` so `backlog/new/` stays clean.

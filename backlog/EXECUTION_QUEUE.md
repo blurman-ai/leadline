@@ -12,37 +12,38 @@ Master architectural context: [docs/STRIP_DENSIFY_PLAN.md](../docs/STRIP_DENSIFY
 
 ## Primary Track: Strip-Based TIN Densification on General Curved Slopes
 
-### Step 1 — `#145`: Strip inspector & hidden-isobath benchmark
-- **File:** [backlog/new/145_strip_view_and_hidden_isobath_bench.md](new/145_strip_view_and_hidden_isobath_bench.md)
+### Step 1 — `#145`: Strip inspector & hidden-isobath benchmark — **DONE 2026-11-30**
+- **File:** [backlog/completed/145_strip_view_and_hidden_isobath_bench.md](completed/145_strip_view_and_hidden_isobath_bench.md)
+- **Result:** world-metre curved-gradient benchmark with honest bracketed/unbounded populations;
+  `strip_lab` + triptych renders (`gates/145_strip_*.png`); multi-surface `Section L` and Side/Top views
+  in the viewer (`gates/145_viewer_section.png`). ctest 2/2, 377 unit tests, scoped lint clean.
+  The two-level real fixture reports an honest unbracketed result (no lower neighbour).
 - **What it delivers:** curved-slope synthetic scene (`curvy`) + real-chart contour hold-out benchmark +
   3-panel vector triptych (`Plan + Cross-Strip Section + Along-Strip Section`) + multi-surface `Section L`
   fix in `viewer.js`.
 - **Prompt to paste to executor:**
   ```text
-  Read CLAUDE.md, docs/STRIP_DENSIFY_PLAN.md, and backlog/new/145_strip_view_and_hidden_isobath_bench.md.
-  Move #145 to backlog/wip/ (set Start date and Status: wip) and implement it step by step.
-  Respect all hard invariants in STRIP_DENSIFY_PLAN.md §3, run full ctest and scripts/lint.sh,
-  generate the baseline triptych gate renders on `curvy` and `tests/fixtures/real/enc_us5ny1cm_sub.chart`
-  (plus `data/enc/US409860.chart` if present), and fill the session log table in the ticket with real numbers.
-  Do not git commit until asked.
+  Read CLAUDE.md, docs/STRIP_DENSIFY_PLAN.md, and backlog/completed/145_strip_view_and_hidden_isobath_bench.md
+  (historical; #145 is already done). Continue with Step 2.
   ```
-- **Check before moving to Step 2:**
-  1. `( cd build/debug && ctest --output-on-failure )` and `scripts/lint.sh` pass.
-  2. Triptych PNG shows Naive P1 chord-sagging on curved bends and `Cross-Strip Section` cuts cleanly
-     through `L1 -> p -> L2` with frozen y-scale.
-  3. Bracketed-strip numbers are printed separately from chart-border segments.
+- **Check before moving to Step 2 — PASSED:**
+  1. `( cd build && ctest --output-on-failure )` 2/2 and scoped `scripts/lint.sh` clean.
+  2. `gates/145_strip_curvy.png` / `gates/145_strip_curvy_after.png` show the red P1 reconstruction
+     chord-sagging away from the green held-out bend; `Cross-Strip Section` cuts `L1 -> p -> L2` with
+     frozen y-scale (10 → 11.582 m at `t=0` after the oracle insertion).
+  3. Bracketed and unbounded populations are printed separately (`POP recon_bracketed` etc.).
 
 ---
 
 ### Step 2 — `#146`: Strip-aware TIN densification on curved slopes
 - **File:** [backlog/new/146_strip_tin_densify_on_curved_slopes.md](new/146_strip_tin_densify_on_curved_slopes.md)
-- **Prerequisite:** `#145` accepted and committed.
+- **Prerequisite:** `#145` accepted and committed (2026-11-30).
 - **What it delivers:** `src/interpolate/strip_refine.{h,cpp}` — inserts free integer-grid TIN vertices into
   flat contour-bend "ears" (`L1-L1-L1`) and wide spanning triangles (`L1-L2`), assigning height `z` from the
   strip distance profile (`hormann_profile`).
 - **Prompt to paste to executor:**
   ```text
-  Read CLAUDE.md, docs/STRIP_DENSIFY_PLAN.md, backlog/wip/145_strip_view_and_hidden_isobath_bench.md (or completed/),
+  Read CLAUDE.md, docs/STRIP_DENSIFY_PLAN.md, backlog/completed/145_strip_view_and_hidden_isobath_bench.md,
   and backlog/new/146_strip_tin_densify_on_curved_slopes.md.
   Move #146 to backlog/wip/ and implement strip_refine + tests/strip_refine_test.cpp.
   Use #145's strip_lab and triptych renders on every iteration to compare Naive P1 vs linear vs C1 strip profile.

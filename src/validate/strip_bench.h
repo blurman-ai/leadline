@@ -1,0 +1,112 @@
+#pragma once
+
+#include <array>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "chart.h"
+#include "contour_extract.h"
+#include "geomorph/contour_graph.h"
+#include "quantizer.h"
+#include "stage4.h"
+#include "truth_field.h"
+#include "validate/iso_eye.h"
+
+namespace leadline
+{
+
+// #145 — strip view + hidden-isobath bench. The bench is the MEASURING half: hold out one charted
+// rung, reconstruct it through the production TIN (buildMeshFromChart + contourLevel), and measure
+// plan-view deviation in WORLD METRES from the held-out truth. Reports the bracketed population
+// (point lies between its nearest points on the two neighbouring rungs) separately from the
+// unbounded remainder (extrapolation past the ladder). No pass/fail threshold lives here; the gate
+// is the triptych (`tools/strip_lab.cpp` + `tools/plot_strip_lab.py`).
+//
+// Units: every public number is meters (or a chart level in meters); grid coordinates stay inside.
+// Determinism: all walks are index order, sampling is fixed-step arc length — repeated runs produce
+// byte-identical numbers.
+
+// A synthetic curved-slope scene built FOR #145 (not the existing v1/v2): 1000 x 1000 m, a
+// monotone slope bent by a bank and an embayment, charted rungs {5,10,15} with 10 held out as the
+// hidden isobath, plus the chart's own cartographic soundings. It deliberately looks like a real
+// chart's smooth generalized isobaths (targetScaleDenom > 0 + corner smoothing), not a raw DEM.
+struct CurvyScene
+{
+  CurvyScene() : truth(GridSpec{1, 1, 0.0, 0.0, 1.0, 1.0}) {}
+
+  TruthField truth;
+  SparseChart chart; // FULL chart, INCLUDING the hidden rung
+  double holdoutLevel = 10.0;
+};
+
+[[nodiscard]] CurvyScene buildCurvyScene();
+
+// Thinned chart (the hidden rung's Contour removed) plus that level's stitched reference lines and
+// raw segments. Soundings, other rungs, DEPARE and walls are untouched.
+struct HoldoutChart
+{
+  SparseChart chart;
+  std::vector<ContourLine> referenceLines;
+  std::vector<Segment> referenceSegments;
+  double level = 0.0;
+};
+
+[[nodiscard]] HoldoutChart holdOutLevel(const SparseChart &chart, double level);
+
+// Middle rung of the chart's sorted unique levels (towards the deeper side for an even ladder).
+// Returns 0.0 when the chart has fewer than 2 levels.
+[[nodiscard]] double autoHoldoutLevel(const SparseChart &chart);
+
+struct StripDevStats
+{
+  int n = 0;
+  double mean = 0.0;
+  double p95 = 0.0;
+  double max = 0.0;
+  double worstX = 0.0; // world metres at the maximum
+  double worstY = 0.0;
+};
+
+struct StripBenchOptions
+{
+  double holdoutLevel = 0.0;  // 0 -> autoHoldoutLevel()
+  double sampleStepM = 10.0;  // arc-length spacing of plan-view deviation samples
+  double bracketReachM = 0.0; // 0 -> auto = 2 x median bracketed strip width
+};
+
+struct StripBenchResult
+{
+  double holdoutLevel = 0.0;
+  double l1 = 0.0;
+  double l2 = 0.0;
+  bool haveStrip = false;
+  double bracketReachM = 0.0; // < 0 -> unbounded (no width filter)
+  StripDevStats reconBracketed;
+  StripDevStats reconUnbounded;
+  StripDevStats refBracketed;
+  StripDevStats refUnbounded;
+  std::array<double, 2> worstAt{}; // bracketed worst if one exists, else overall worst
+  bool worstBracketed = false;
+  std::optional<Stage4Mesh> mesh;          // BEFORE mesh built on the thinned chart (unset if no holdout)
+  SparseChart fullChart;                   // original chart (incl. hidden rung)
+  std::vector<ContourLine> referenceLines; // hidden rung, stitched
+  std::vector<Segment> referenceSegments;  // hidden rung, raw marching segments
+  std::vector<Segment> reconstruction;     // contourLevel(mesh.tin, holdout), integer-rounded
+};
+
+// Full benchmark: hold out, build the thinned mesh, reconstruct, sample both directions, classify
+// each sample against the nearest points on l1/l2, and report bracketed/unbounded populations.
+[[nodiscard]] StripBenchResult runStripBenchmark(const SparseChart &chart, const StripBenchOptions &opts = {});
+
+// Convenience: buildCurvyScene() then runStripBenchmark(scene.chart, opts).
+[[nodiscard]] StripBenchResult runCurvyBenchmark(const StripBenchOptions &opts = {});
+
+// Low-level, unit-testable plan-view metric: walk `from` segments at ~stepM arc-length spacing and
+// measure each sample's nearest distance to `to` (both in world metres via `quant`). Deterministic
+// in segment order; duplicate samples at shared endpoints are harmless (zero distance for identical
+// geometry). This is the primitive the bench uses for both directions.
+[[nodiscard]] StripDevStats deviationStats(const std::vector<Segment> &from, const std::vector<Segment> &to,
+                                           const Quantizer &quant, double stepM);
+
+} // namespace leadline

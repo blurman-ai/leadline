@@ -3,7 +3,7 @@
 A snapshot of where we are. Auto-regenerated; source of truth for what is done — `git` + `TIMELOG.md`,
 for scope — [docs/ROADMAP.md](docs/ROADMAP.md). Updated via `/status-review`.
 
-_Updated: 2026-07-18._
+_Updated: 2026-11-30._
 
 ## Phase
 
@@ -22,6 +22,22 @@ it cannot be trusted.
 **Experiment path:** MLS/TangentBlend/DDT/sliver-refine/skeleton/Hormann/placement operators are
 lab hypotheses with their own kill-criteria and gate images. They can become product path only after
 separate testing, visual gate, and decision recording.
+
+## Recent delta (2026-11-30) — strip inspector + hidden-isobath benchmark
+
+- **#145 DONE — the strip track now has one eye and one ruler.** `src/validate/strip_bench.{h,cpp}` holds
+  out one charted rung, rebuilds the TIN and measures the reconstructed rung against truth **in world
+  metres** (per-axis `Quantizer`), separating bracketed-strip from unbounded/border samples. The `curvy`
+  synthetic scene (headland + embayment bends) reports bracketed recon n=117, mean 46.71 / p95 100.83 /
+  max 102.65 m, and the oracle insertion at the worst point drops CROSS `max abs(TIN − truth)` from
+  1.975 to 0.969 m (156 after edges). The two-level real fixture honestly reports `have_strip=0`
+  (unbracketed n=277, mean 6410.73 m) because it has no lower neighbour.
+- **Instruments:** `strip_lab` emits deterministic PLAN/SECTION rows and `tools/plot_strip_lab.py` draws
+  the plan + cross + along triptych with per-panel frozen depth axes (`gates/145_strip_*.png`). The viewer's `Section L`
+  now slices **every visible surface** in its own colour and gained Side/Top view buttons
+  (`gates/145_viewer_section.png`, 4 surfaces sliced).
+- **Gates:** ctest 2/2 (83.87 s), 377 unit tests 0 failed, scoped lint clean (format/cppcheck/lizard).
+  Committed 2026-11-30.
 
 ## Recent delta (2026-07-13/18) — estimator scoreboard + a one-to-one ingest
 
@@ -131,8 +147,9 @@ Stage 4 — IN PROGRESS (advisory surface + morphology; methods in docs/GEOMORPH
 - **Gates:** Stages 1–3 closed; Stage 4 has honest negative gate
   `gates/stage4_honest_geomorph_vs_naive.png`, a set of experimental gates
   (`headline_*`, `confidence_analytic.png`, `084_ddt_*`, `skeleton_083a.png`, wall/profile, etc.), and
-  the #103 set (`103_depare_*`, `103_section_*`, `103_sndonly_support.png`). The #106 gate is the
-  interactive gallery viewer (by design, not a PNG).
+  the #103 set (`103_depare_*`, `103_section_*`, `103_sndonly_support.png`), and the #145 strip
+  triptychs (`145_strip_*`, `145_viewer_section.png`). The #106 gate is the interactive gallery viewer
+  (by design, not a PNG).
 - **Product pipeline:** `predicates`/`quantizer`/`grid` + sparse chart ingest (now incl. DEPARE-only and
   sounding-only) → CDT/DCEL/wall barrier → `tin_field` P1 baseline → `CloughTocher` display/advisory
   surface → confidence → VTK/viewer/probe/gallery export.
@@ -140,8 +157,8 @@ Stage 4 — IN PROGRESS (advisory surface + morphology; methods in docs/GEOMORPH
   local feature detectors, Hormann/placement backlog. These modules are not product default without
   separate decision and gate.
 - **Tests:** `leadline_tests` + node↔C++ profile parity in ctest. `scripts/check.sh` remains canonical
-  heavy gate (lint + pre-push build/ctest). 368 test(s), 0 failed (`leadline_tests`, LL_TEST cases);
-  ctest suites 2/2 green (`leadline_tests`, `gallery_profile_parity`) — verified 2026-07-18.
+  heavy gate (lint + pre-push build/ctest). 377 test(s), 0 failed (`leadline_tests`, LL_TEST cases);
+  ctest suites 2/2 green (`leadline_tests`, `gallery_profile_parity`) — verified 2026-11-30 after #145.
 - **Quality/CI:** `.clang-format`, `.clang-tidy`, `scripts/check.sh`, `.github/workflows/ci.yml`.
 - **License:** `LICENSE` — MIT. Repo is now English-only (#109).
 - Real data fixtures: `tests/fixtures/real/{trench_80.grid, enc_us5ny1cm_sub.chart, SOURCE.md}`.
