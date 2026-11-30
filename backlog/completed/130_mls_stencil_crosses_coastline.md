@@ -74,3 +74,11 @@ Memory `question-guards-before-removing` applies in reverse here — name what a
 Estimator-internal. Do NOT touch the fixture (v2's coast is correct and is what exposed this), the
 #125 probe, or the case1 composite. The separate case1 gap #125 found (case1/hss worse than naive at
 cell (3,0), shoal/bridge guard failing to veto) is a **different** task — do not merge them.
+
+
+## Verdict (2026-11-30 — FOLDED into #147)
+
+CLOSED (folded). Fencing water-side neighborhood walks and stencils at the level-0 coastline / land
+(`z <= 0`) boundary — together with the located `v2 (198, 200)` / `(398, 200)` check — is absorbed
+into **#147** (`backlog/new/147_sounding_aware_elastic_strip_relaxation.md`). Moved to
+`backlog/completed/` as the root-cause reference.

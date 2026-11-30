@@ -111,10 +111,8 @@ Do **not** mix these into Steps 1–4. Pick from here only after Step 4 lands:
 
 ---
 
-## Tickets Superseded or Absorbed by `#145`–`#148` (do NOT hand out separately right now)
+## Already Folded / Closed (moved to `backlog/completed/` — do NOT hand out)
 
-- `#124`, `#128` — core benchmark & curvy-slope fixtures are built cleanly inside **`#145`** without
-  breaking existing `v2` test baselines.
-- `#115`, `#130`, `#136` — provenance, coastline barrier, and elastic relaxation for slopes are delivered
-  concretely inside **`#147`** + **`#148`**.
+- `#124`, `#128` (`completed/`) — folded into **`#145`** (curved-slope scene + hidden-isobath benchmark).
+- `#115`, `#130`, `#136` (`completed/`) — folded into **`#147`** + **`#148`** (provenance, coastline barrier, and elastic relaxation).
 - `#092`, `#138` — parked; only revisit if a specific measured gap remains after `#148`.

@@ -9,8 +9,8 @@
 
 > **Master context:** read [docs/STRIP_DENSIFY_PLAN.md](../../docs/STRIP_DENSIFY_PLAN.md) first for build
 > commands, C++ style/lizard rules, and hard invariants vs executor freedom.
-> Related prior specs: [#124](124_real_chart_decimation_synthetic.md) (real-chart decimation),
-> [#128](128_fixture_irregularities_curvy_isobaths.md) (curvy synthetic contours).
+> Folded background references: [#124](../completed/124_real_chart_decimation_synthetic.md) (real-chart decimation),
+> [#128](../completed/128_fixture_irregularities_curvy_isobaths.md) (curvy synthetic contours).
 
 ---
 

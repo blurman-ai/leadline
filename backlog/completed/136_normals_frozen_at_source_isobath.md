@@ -144,3 +144,12 @@ is a decision — freeze / recompute / better prior — backed by a промер
 justified production task. Ties into the standing estimator finding
 ([[case1-estimator-status]]: "geo smooths features"): a downhill-leaning direction is one concrete
 reason it does.
+
+
+## Verdict (2026-11-30 — FOLDED into #147)
+
+CLOSED (folded). The "inserted points on elastic" principle (`Original` chart nodes pinned exact,
+`Inserted` heights relaxing deterministically within their `[L1, L2]` chart bracket) is materialized
+as a synchronous order-independent solver in **#147**
+(`backlog/new/147_sounding_aware_elastic_strip_relaxation.md`), superseding sequential insertion-time
+normal recomputation. Moved to `backlog/completed/` as the conceptual reference.

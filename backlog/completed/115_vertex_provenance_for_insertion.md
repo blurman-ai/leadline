@@ -97,3 +97,13 @@ the estimator.
 CHECK SOUNDING: `upscale_lab --tune` on the refined mesh: closure must RECOVER to base-mesh levels when
 fits are restricted to original-provenance nodes (today: base ~49.5% vs refined ~0-9% — that gap
 IS the measurement).
+
+
+## Verdict (2026-11-30 — FOLDED into #147 / #148)
+
+CLOSED (folded). Problem analysis and acceptance invariants (`Original` vs `Inserted` vertex
+provenance, `emitExtremaSoundings` guard against fake Steiner extrema, and split `original-exact` /
+`inserted-bracket` checks) are absorbed directly into the active strip-densification track:
+- **#147** (`backlog/new/147_sounding_aware_elastic_strip_relaxation.md`) — provenance model + unit invariants;
+- **#148** (`backlog/new/148_wire_strip_densify_into_pipeline_and_viewer.md`) — `emitExtremaSoundings` guard + end-to-end pipeline gate.
+Moved to `backlog/completed/` as historical design reference so `backlog/new/` has no duplicate work.

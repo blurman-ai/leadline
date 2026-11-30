@@ -164,3 +164,12 @@ world coords.
 | # | chart | drop | sample set | regime | naive | geo | case1 | verdict (agent) |
 |---|-------|------|-----------|--------|-------|-----|-------|-----------------|
 |   |       |      |           |        |       |     |       |                 |
+
+
+## Verdict (2026-11-30 — FOLDED into #145 / #147)
+
+CLOSED (folded). Real-chart contour + sounding hold-out validation is absorbed into **#145**
+(`backlog/new/145_strip_view_and_hidden_isobath_bench.md`, upgraded to measure direct plan-view
+polyline offset against the held-out S-57 contour rather than only `truthMesh` grid averages) and
+used as the real-data acceptance benchmark in **#146–#148**. Moved to `backlog/completed/` to avoid
+duplicate execution.

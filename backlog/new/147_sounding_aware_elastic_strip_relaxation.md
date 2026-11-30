@@ -8,9 +8,9 @@
 - Status: new
 
 > **Master context:** read [docs/STRIP_DENSIFY_PLAN.md](../../docs/STRIP_DENSIFY_PLAN.md) first.
-> Incorporates the practical core of [#115](115_vertex_provenance_for_insertion.md) (provenance),
-> [#130](130_mls_stencil_crosses_coastline.md) (coastline barrier), and
-> [#136](136_normals_frozen_at_source_isobath.md) (inserted points on elastic).
+> Absorbs and closes [#115](../completed/115_vertex_provenance_for_insertion.md) (provenance),
+> [#130](../completed/130_mls_stencil_crosses_coastline.md) (coastline barrier), and
+> [#136](../completed/136_normals_frozen_at_source_isobath.md) (inserted points on elastic).
 
 ---
 
@@ -67,9 +67,10 @@ This task reconciles contour-strip geometry with point soundings cleanly on the 
   constant or decaying with distance to nearest sounding, over ~15–30 iterations). Use `#145`'s triptych
   on `curvy` (with interior soundings) and on a real S-57 chart hold-out to tune `alpha` / edge weights so
   neither sounding pull nor contour-bend smoothness is lost.
-- If you also want to apply the same coastline barrier check to `kRingNodes` in `aniso_estimator.cpp` (only
-  if trivial and non-regressing on existing `ctest`), check tests first; otherwise keep the barrier cleanly
-  inside the new strip module and note `#130` follow-up in the log.
+- Also apply the coastline/land (`z <= 0` / level-0 coastline constraint) barrier to `kRingNodes` in
+  `src/interpolate/aniso_estimator.cpp` when `blockWalls=true` (closing `#130` cleanly — verify with
+  `point_lab v2 --at 198 200` and `worst_cell v2 5 5` that `range=[-7.00, ...]` disappears and existing
+  `ctest` stays green; if any legacy test explicitly expects land-in-stencil, report it in §5).
 
 ---
 
