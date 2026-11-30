@@ -21,13 +21,22 @@ simple, understandable and unmixed with lab hypotheses.
 error-driven placement and feature-labeling — separate hypotheses. They pass through testing + visual
 gate + kill-criterion before becoming part of product path.
 
-**Now:** the estimator question has been reformulated (not "geomorph beats P1" but "where naive is worst,
-does it help?"), and the real-ENC ingest is now **one-to-one** — native S-57 integers, injective,
-collapsed=0/602, per-axis Quantizer (#129/#133/#135). Active front: the **insertion thread** — where to
-add a point (#139 bridge triangles) and how far its spline gradient reaches to set the height (#138), the
-z-and-topology halves of the #131 scoreboard earmark; lab-only until a v2 win. Open decision: **#134**
-(the equirectangular metric is ~0.65% wrong). Product-closure still owed: 085 (probe/viewer gate), 083
-(contour-skeleton + sounding-anchor thalweg). 094 (wall-aware source contours) closed (3621a78).
+**Now (updated 2026-11-30 — Strip-Based TIN Densification track, see [STRIP_DENSIFY_PLAN.md](STRIP_DENSIFY_PLAN.md)):**
+single-point estimator tuning hit a measured ceiling (−1.25% on `geo_scoreboard`, #131/#132), and
+channel-specific work was a special case while general curved-slope densification remained stuck on
+`refine.cpp`'s planar `centroid + baryDepth`. Meanwhile real-ENC ingest is **one-to-one** — native S-57
+integers, injective, collapsed=0/602, per-axis Quantizer (#129/#133/#135).
+Active front is now the **4-step general strip densification sequence (#145 → #146 → #147 → #148)**:
+1. **#145** — strip triptych inspector (plan + cross-strip & along-strip sections) and hidden-isobath
+   contour-recovery benchmark (curved synthetic slope + real-chart level hold-out).
+2. **#146** — strip-aware TIN vertex insertion on curved slopes (breaking flat contour-bend ears and
+   spanning faces with strip distance-profile depths).
+3. **#147** — vertex provenance (`Original` vs `Inserted`), coastline/wall barrier, and bounded "elastic"
+   relaxation reconciling strip profiles with interior `SOUNDG` soundings.
+4. **#148** — wiring the strip-densified TIN into production `leadline densify` and `/view` (closing the
+   063/085 lab-to-product gap).
+Channel-specific tasks (#139/#142/#143 L2) and projection decision (#134) remain queued behind general
+slope densification. Product-closure owed: 085 (probe/viewer gate), 083 (thalweg). 094 closed (3621a78).
 
 Recently landed (06-26/27): the **gallery viewer + 2-click cross-section** gate (#106) and the
 **sparse/sounding-only input** path (#103 — reconstruct isobaths from DEPARE depth-areas, sounding-density
