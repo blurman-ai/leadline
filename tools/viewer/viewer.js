@@ -164,7 +164,7 @@ entries.push(sectionEntry);
 for (const ly of (P.layers || [])) entries.push(makeLayerEntry(ly));
 
 function applyVis() { for (const e of entries) e.obj.visible = e.on; } // no stage filter — layers controlled directly
-function rebuildAll() { for (const e of entries) e.rebuild(); updateSection(); applyVis(); }
+function rebuildAll() { for (const e of entries) e.rebuild(); applyVis(); updateSection(); }
 
 // --- camera fly / pick --------------------------------------------------------------------------
 function tween(t1, c1) {
@@ -274,7 +274,7 @@ renderer.domElement.addEventListener('click', (ev) => {
 
 // --- init ---------------------------------------------------------------------------------------
 sg.querySelector('strong').textContent = 'Section L = ' + curLevel.toFixed(2) + ' m';
-updateSection(); applyVis();
+applyVis(); updateSection();
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight);
 });

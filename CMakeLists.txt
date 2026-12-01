@@ -77,6 +77,8 @@ add_library(leadline_core
   src/interpolate/local_quad.cpp
   src/interpolate/coons.cpp
   src/interpolate/refine.cpp
+  src/interpolate/strip_refine.cpp
+  src/interpolate/strip_relax.cpp
   src/interpolate/ddt.cpp
   src/validate/error_metrics.cpp
   src/validate/iso_eye.cpp
@@ -413,6 +415,9 @@ add_executable(leadline_tests
   tests/point_probe_test.cpp
   tests/scoreboard_test.cpp
   tests/strip_bench_test.cpp
+  tests/strip_refine_test.cpp
+  tests/strip_relax_test.cpp
+  tests/strip_pipeline_test.cpp
 )
 target_include_directories(leadline_tests PRIVATE tests)
 target_compile_definitions(leadline_tests PRIVATE

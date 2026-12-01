@@ -8,6 +8,8 @@
 #include "chart.h"
 #include "contour_extract.h"
 #include "geomorph/contour_graph.h"
+#include "interpolate/strip_refine.h"
+#include "interpolate/strip_relax.h"
 #include "quantizer.h"
 #include "stage4.h"
 #include "truth_field.h"
@@ -68,11 +70,24 @@ struct StripDevStats
   double worstY = 0.0;
 };
 
+// Densification applied to the thinned chart before reconstruction. Naive keeps the #145 baseline
+// (production P1 mesh, default); StripRefine densifies it with #146 strip-aware profile-z Steiner
+// points; StripRelax (#147) additionally relaxes the Steiner depths toward interior soundings.
+enum class StripDensify
+{
+  Naive,
+  StripRefine,
+  StripRelax
+};
+
 struct StripBenchOptions
 {
   double holdoutLevel = 0.0;  // 0 -> autoHoldoutLevel()
   double sampleStepM = 10.0;  // arc-length spacing of plan-view deviation samples
   double bracketReachM = 0.0; // 0 -> auto = 2 x median bracketed strip width
+  StripDensify densify = StripDensify::Naive;
+  StripRefineParams stripParams; // used when densify != StripDensify::Naive
+  StripRelaxParams relaxParams;  // iterations/alpha for densify == StripDensify::StripRelax
 };
 
 struct StripBenchResult
@@ -88,11 +103,15 @@ struct StripBenchResult
   StripDevStats refUnbounded;
   std::array<double, 2> worstAt{}; // bracketed worst if one exists, else overall worst
   bool worstBracketed = false;
-  std::optional<Stage4Mesh> mesh;          // BEFORE mesh built on the thinned chart (unset if no holdout)
-  SparseChart fullChart;                   // original chart (incl. hidden rung)
-  std::vector<ContourLine> referenceLines; // hidden rung, stitched
-  std::vector<Segment> referenceSegments;  // hidden rung, raw marching segments
-  std::vector<Segment> reconstruction;     // contourLevel(mesh.tin, holdout), integer-rounded
+  std::optional<Stage4Mesh> mesh;             // BEFORE mesh built on the thinned chart (unset if no holdout)
+  SparseChart fullChart;                      // original chart (incl. hidden rung)
+  std::vector<ContourLine> referenceLines;    // hidden rung, stitched
+  std::vector<Segment> referenceSegments;     // hidden rung, raw marching segments
+  std::vector<Segment> reconstruction;        // contourLevel(mesh.tin, holdout), integer-rounded
+  std::optional<StripRefineStats> stripStats; // set when densify != StripDensify::Naive
+  std::optional<StripRelaxStats> relaxStats;  // set when densify == StripDensify::StripRelax
+  std::vector<Point> steinerNodes;            // appended free Steiner vertices (tail of the input)
+  std::vector<double> steinerDepth;           // profile-z of each Steiner vertex (parallel)
 };
 
 // Full benchmark: hold out, build the thinned mesh, reconstruct, sample both directions, classify

@@ -269,6 +269,19 @@ std::vector<std::vector<int>> nodeAdjacency(const ViewerData &d)
   return adj;
 }
 
+// Strict extremum among edge neighbours: +1 pit (deeper than all), -1 bank (shallower than all).
+int extremumKind(const ViewerData &d, std::size_t i, const std::vector<std::vector<int>> &adj)
+{
+  const double z = d.tinNodeZ[i];
+  bool deepest = true, shallowest = true;
+  for (int j : adj[i])
+  {
+    deepest = deepest && z > d.tinNodeZ[static_cast<std::size_t>(j)];
+    shallowest = shallowest && z < d.tinNodeZ[static_cast<std::size_t>(j)];
+  }
+  return deepest ? 1 : shallowest ? -1 : 0;
+}
+
 void emitExtremaSoundings(Probe &probe, const ViewerData &d)
 {
   const StageScope s = probe.stage("ingest");
@@ -276,25 +289,18 @@ void emitExtremaSoundings(Probe &probe, const ViewerData &d)
   std::vector<Vec3> pits, banks;
   for (std::size_t i = 0; i < d.tinNodes.size(); ++i)
   {
-    if (adj[i].size() < 3) // boundary/dangling nodes — not extrema
+    if (adj[i].size() < 3 || (d.originalNodeCount >= 0 && static_cast<int>(i) >= d.originalNodeCount))
+    {
+      // boundary/dangling nodes are not extrema; Inserted Steiner nodes are never chart soundings
+      // (#115/#148 provenance guard)
+      continue;
+    }
+    const int kind = extremumKind(d, i, adj);
+    if (kind == 0)
     {
       continue;
     }
-    const double z = d.tinNodeZ[i];
-    bool deepest = true, shallowest = true;
-    for (int j : adj[i])
-    {
-      deepest = deepest && z > d.tinNodeZ[static_cast<std::size_t>(j)];
-      shallowest = shallowest && z < d.tinNodeZ[static_cast<std::size_t>(j)];
-    }
-    if (deepest) // deeper than all neighbors = pit bottom
-    {
-      pits.push_back({d.tinNodes[i][0], d.tinNodes[i][1], z});
-    }
-    else if (shallowest) // shallower than all = bank crest
-    {
-      banks.push_back({d.tinNodes[i][0], d.tinNodes[i][1], z});
-    }
+    (kind > 0 ? pits : banks).push_back({d.tinNodes[i][0], d.tinNodes[i][1], d.tinNodeZ[i]});
   }
   probe.addPoints(pits, Attr{"map/soundings-pits", "#d946ef", 4, ""});
   probe.addPoints(banks, Attr{"map/soundings-banks", "#ffb300", 4, ""});
@@ -468,7 +474,10 @@ ViewerData buildViewerData(const Stage4Mesh &mesh, const TruthField &truth, cons
   emitDemGrid(probe, data);
   emitContours(probe, data); // contours already thinned + corner-smoothed at source (generalization 086)
   emitSoundings(probe, data);
-  emitExtremaSoundings(probe, data);               // synth soundings at pits/banks (triangulation extrema)
+  if (opts.extremaSoundings)
+  {
+    emitExtremaSoundings(probe, data); // synth soundings at pits/banks (triangulation extrema)
+  }
   emitWalls(probe, data);                          // walls — source (ingest), needed to see isobath relative to wall
   emitOneSurface(probe, data, "surface/naive", 0); // naive adds its surface
   return data;
@@ -698,6 +707,73 @@ void emitThalweg(Probe &probe, const Stage4Mesh &mesh)
     }
   }
   emitSegLayer(probe, segs, "thalweg/scaffold", "#ff5533");
+}
+// "surface/strip-tin": the product TIN itself — true vertices (N_orig + N_ins), relaxed P1 depths —
+// the triangles `densify --strip` slices (docs/VIEWER.md: product, not the estimator's dense field).
+void emitStripTin(Probe &probe, const Stage4Mesh &strip)
+{
+  Surface tin;
+  tin.name = "surface/strip-tin";
+  const std::vector<Point> &verts = strip.tin.ct.mesh.vertices;
+  tin.verts.reserve(verts.size());
+  tin.z.reserve(verts.size());
+  for (std::size_t i = 0; i < verts.size(); ++i)
+  {
+    tin.verts.push_back({strip.quant.toWorldX(verts[i].x), strip.quant.toWorldY(verts[i].y)});
+    tin.z.push_back(strip.tin.depth[i]);
+  }
+  tin.tris.reserve(strip.tin.ct.mesh.triangles.size());
+  for (const Triangle &t : strip.tin.ct.mesh.triangles)
+  {
+    tin.tris.push_back({t.a, t.b, t.c});
+  }
+  probe.addSurface(std::move(tin));
+}
+
+// "contours/strip-densified": the isobaths `densify --strip` writes, extracted from the same TIN.
+void emitStripContours(Probe &probe, const Stage4Mesh &strip, const std::vector<double> &levels)
+{
+  std::vector<Vec3> segs;
+  for (const IsoLevel &lv : contourLevels(strip.tin, levels))
+  {
+    for (const IsoSeg &sg : lv.segs)
+    {
+      segs.push_back({strip.quant.toWorldX(sg.ax), strip.quant.toWorldY(sg.ay), lv.level});
+      segs.push_back({strip.quant.toWorldX(sg.bx), strip.quant.toWorldY(sg.by), lv.level});
+    }
+  }
+  probe.addSegments(segs, Attr{"contours/strip-densified", "#38d996", 1, ""});
+}
+
+// Extrema soundings from the strip TIN's nodes, provenance-guarded (#115): only Original chart nodes
+// may be drawn; the guard runs through a lightweight ViewerData carrier.
+void emitGuardedExtrema(Probe &probe, const Stage4Mesh &strip, int originalNodeCount)
+{
+  const std::vector<Point> &verts = strip.tin.ct.mesh.vertices;
+  ViewerData d;
+  d.tinNodes.reserve(verts.size());
+  d.tinNodeZ = strip.tin.depth;
+  d.originalNodeCount = originalNodeCount;
+  for (const Point &p : verts)
+  {
+    d.tinNodes.push_back({strip.quant.toWorldX(p.x), strip.quant.toWorldY(p.y)});
+  }
+  for (const Triangle &t : strip.tin.ct.mesh.triangles)
+  {
+    const std::array<std::array<int, 2>, 3> es = {{{t.a, t.b}, {t.b, t.c}, {t.c, t.a}}};
+    for (const std::array<int, 2> &e : es)
+    {
+      d.edges.push_back({e[0], e[1], 0});
+    }
+  }
+  emitExtremaSoundings(probe, d);
+}
+
+void emitStripScene(Probe &probe, const Stage4Mesh &strip, int originalNodeCount, const std::vector<double> &levels)
+{
+  emitStripTin(probe, strip);
+  emitStripContours(probe, strip, levels);
+  emitGuardedExtrema(probe, strip, originalNodeCount);
 }
 
 } // namespace leadline

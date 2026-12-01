@@ -376,12 +376,40 @@ void tensionGradients(const TinField &tin, std::vector<std::array<double, 2>> &v
 
 } // namespace
 
+// Depth-stencil fence (blockWalls=true): wall edges/nodes (054/§59) and land behind the level-0
+// coastline (130) are impassable — the stencil must not pull elevations across a charted boundary.
+struct StencilFence
+{
+  const AnisoField *af = nullptr;
+  bool haveWall = false;
+  bool haveLand = false;
+
+  bool blocked(const Dcel &dcel, int he, int w) const
+  {
+    if (dcel.halfEdges[static_cast<std::size_t>(he)].wall)
+    {
+      return true;
+    }
+    return (haveWall && af->wallNode[static_cast<std::size_t>(w)]) ||
+           (haveLand && af->landNode[static_cast<std::size_t>(w)]);
+  }
+};
+
+StencilFence makeFence(const AnisoField &af, bool blockWalls)
+{
+  StencilFence fence;
+  fence.af = &af;
+  fence.haveWall = blockWalls && !af.wallNode.empty();
+  fence.haveLand = blockWalls && !af.landNode.empty();
+  return fence;
+}
+
 std::vector<int> kRingNodes(const AnisoField &af, const Dcel &dcel, const std::array<int, 3> &seeds, int k,
                             bool blockWalls)
 {
   std::set<int> seen(seeds.begin(), seeds.end());
   std::vector<int> frontier(seen.begin(), seen.end());
-  const bool haveWall = blockWalls && !af.wallNode.empty();
+  const StencilFence fence = makeFence(af, blockWalls);
   for (int hop = 0; hop < k; ++hop)
   {
     std::vector<int> next;
@@ -390,9 +418,7 @@ std::vector<int> kRingNodes(const AnisoField &af, const Dcel &dcel, const std::a
       for (const int he : af.incident[static_cast<std::size_t>(u)])
       {
         const int w = halfEdgeDest(dcel, he);
-        // Wall edge OR wall node — barrier (when blockWalls): don't cross break
-        // (back→wall-node→water) over NON-wall edges, else stencil pulls wrong side (054/§59).
-        if (dcel.halfEdges[static_cast<std::size_t>(he)].wall || (haveWall && af.wallNode[static_cast<std::size_t>(w)]))
+        if (fence.blocked(dcel, he, w))
         {
           continue;
         }
@@ -407,7 +433,7 @@ std::vector<int> kRingNodes(const AnisoField &af, const Dcel &dcel, const std::a
   return std::vector<int>(seen.begin(), seen.end());
 }
 
-AnisoField buildAnisoField(const TinField &tin, const Dcel &dcel, AnisoParams params)
+AnisoField buildAnisoField(const TinField &tin, const Dcel &dcel, const AnisoParams &params)
 {
   AnisoField af;
   af.params = params;
@@ -426,6 +452,11 @@ AnisoField buildAnisoField(const TinField &tin, const Dcel &dcel, AnisoParams pa
     }
   }
   af.vgrad = vertexGrads(tin, dcel, af.grads, af.incident);
+  af.landNode.assign(tin.ct.mesh.vertices.size(), false);
+  for (std::size_t v = 0; v < tin.depth.size(); ++v) // land = elevation above datum (130 barrier)
+  {
+    af.landNode[v] = tin.depth[v] < 0.0;
+  }
   if (params.tension)
   {
     tensionGradients(tin, af.vgrad); // reduce gradients against CT-ringing (anti-overshoot), C1 preserved

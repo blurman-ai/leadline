@@ -4,6 +4,8 @@
 
 #include "chart.h"
 #include "contour_tin.h"
+#include "interpolate/strip_refine.h"
+#include "interpolate/strip_relax.h"
 #include "tin_field.h"
 
 namespace leadline
@@ -36,5 +38,27 @@ std::vector<double> densifiedLevels(const SparseChart &chart, const DensifyParam
 // holds (isobath still strictly between face corner depths). Deterministic.
 std::vector<IsoLevel> densifyAdaptive(const TinField &tin, double scale, const DensifyParams &p,
                                       const std::vector<double> &levels);
+
+// The strip-densified product surface (#148): Stage-3 build -> #146 strip-aware refinement ->
+// #147 sounding-aware relaxation of the Steiner depths. input keeps the append-only node order, so
+// provenance is [0, originalNodeCount) = Original chart vertices, the tail = Inserted Steiner nodes.
+// Slicing this tin with contourLevels/densifyAdaptive gives exactly what `densify --strip` writes.
+struct StripSurface
+{
+  TinField tin;
+  CdtInput input;
+  int originalNodeCount = 0;
+  StripRefineStats refine;
+  StripRelaxStats relax;
+};
+
+// Build the strip surface from a chart. Deterministic; originals keep exact coordinates and depths.
+[[nodiscard]] StripSurface buildStripSurface(const SparseChart &chart, const StripRefineParams &refineParams = {},
+                                             const StripRelaxParams &relaxParams = {});
+
+// Full strip-mode densify pipeline (#148): build the strip surface, then slice it exactly like the
+// naive path (density-adaptive or uniform). surfaceOut carries the provenance/stats for callers.
+std::vector<IsoLevel> densifyChartStrip(const SparseChart &chart, const DensifyParams &p, bool adaptive,
+                                        StripSurface &surfaceOut);
 
 } // namespace leadline

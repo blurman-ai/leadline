@@ -5,8 +5,12 @@
 //
 // Usage:
 //   strip_lab curvy [--holdout L] [--at WX WY] [--insert WX WY Z | --oracle-at WX WY]
-//                   [--window M] [--step M] [--n N]
+//                   [--window M] [--step M] [--n N] [--strip-refine]
 //   strip_lab --chart PATH [same options]        (no truth section; --oracle-at invalid)
+//
+// --strip-refine (#146): densify the thinned TIN with strip-aware profile-z Steiner points before
+// reconstruction. TINB/BEFORE rows keep the naive P1 mesh, TINA/AFTER + LREC/POP rows describe the
+// refined mesh; extra ISO/STRIPREFINE stderr rows appear. Default output stays byte-identical.
 //
 // stderr = numbers only, no verdict. stdout = deterministic plotting rows (META/PLAN/SECTION).
 #include <algorithm>
@@ -30,8 +34,10 @@
 #include "quantizer.h"
 #include "stage4.h"
 #include "truth_field.h"
+#include "validate/iso_eye.h"
 #include "validate/point_probe.h"
 #include "validate/strip_bench.h"
+#include "validate/surface_diag.h"
 
 using namespace leadline;
 
@@ -56,13 +62,19 @@ struct Args
   double windowM = 0.0; // 0 = auto from strip width
   double stepM = 10.0;
   int n = 201;
+  bool stripRefine = false;
+  bool stripRelax = false;
+  StripRefineParams strip; // overrides, all defaulted (see --strip-* flags)
+  StripRelaxParams relax;  // --relax-alpha (near-sounding tether) / --relax-iters overrides
 };
 
 void usage(const char *prog)
 {
   std::fprintf(stderr,
                "usage: %s curvy [--holdout L] [--at WX WY] [--insert WX WY Z | --oracle-at WX WY]\n"
-               "          [--window M] [--step M] [--n N]\n"
+               "          [--window M] [--step M] [--n N] [--strip-refine] [--strip-c1]\n"
+               "          [--strip-span M] [--strip-spacing M] [--strip-passes N]\n"
+               "          [--strip-relax] [--relax-alpha A] [--relax-range M] [--relax-iters N]\n"
                "       %s --chart PATH [same options]   (real chart: --oracle-at invalid)\n",
                prog, prog);
 }
@@ -130,6 +142,43 @@ bool parseArgs(int argc, char **argv, Args &a)
     {
       a.n = std::atoi(argv[++i]);
     }
+    else if (arg == "--strip-refine")
+    {
+      a.stripRefine = true;
+    }
+    else if (arg == "--strip-c1")
+    {
+      a.strip.useC1 = true;
+    }
+    else if (arg == "--strip-span" && i + 1 < argc)
+    {
+      a.strip.maxSpanM = std::atof(argv[++i]);
+    }
+    else if (arg == "--strip-spacing" && i + 1 < argc)
+    {
+      a.strip.minSpacingM = std::atof(argv[++i]);
+    }
+    else if (arg == "--strip-passes" && i + 1 < argc)
+    {
+      a.strip.maxPasses = std::atoi(argv[++i]);
+    }
+    else if (arg == "--strip-relax")
+    {
+      a.stripRelax = true;
+      a.stripRefine = true; // #147 relaxes the #146 refinement
+    }
+    else if (arg == "--relax-alpha" && i + 1 < argc)
+    {
+      a.relax.alphaNear = std::atof(argv[++i]);
+    }
+    else if (arg == "--relax-range" && i + 1 < argc)
+    {
+      a.relax.soundingRangeM = std::atof(argv[++i]);
+    }
+    else if (arg == "--relax-iters" && i + 1 < argc)
+    {
+      a.relax.iterations = std::atoi(argv[++i]);
+    }
     else
     {
       return false;
@@ -141,7 +190,6 @@ bool parseArgs(int argc, char **argv, Args &a)
   }
   return a.stepM > 0.0 && a.n >= 2;
 }
-
 
 [[nodiscard]] double truthBilinear(const TruthField &f, double wx, double wy)
 {
@@ -286,8 +334,22 @@ void emitSoundings(const SparseChart &chart, const Window &w)
   }
 }
 
-} // namespace
+// #146 diagnostic: the inserted free Steiner vertices with their profile-z (world metres).
+void emitSteiners(const StripBenchResult &bench, const Quantizer &quant, const Window &w)
+{
+  for (std::size_t i = 0; i < bench.steinerNodes.size(); ++i)
+  {
+    const Point &p = bench.steinerNodes[i];
+    const double x = quant.toWorldX(p.x);
+    const double y = quant.toWorldY(p.y);
+    if (inWindow(w, x, y))
+    {
+      std::printf("PLAN STEINER %.4f %.4f %.4f\n", x, y, bench.steinerDepth[i]);
+    }
+  }
+}
 
+} // namespace
 
 int main(int argc, char **argv)
 {
@@ -313,13 +375,30 @@ int main(int argc, char **argv)
   StripBenchOptions opts;
   opts.holdoutLevel = args.holdout;
   opts.sampleStepM = args.stepM;
+  if (args.stripRelax)
+  {
+    opts.densify = StripDensify::StripRelax;
+    opts.stripParams = args.strip;
+    opts.relaxParams = args.relax;
+  }
+  else if (args.stripRefine)
+  {
+    opts.densify = StripDensify::StripRefine;
+    opts.stripParams = args.strip;
+  }
   const StripBenchResult bench = runStripBenchmark(chart, opts);
   if (!bench.mesh.has_value())
   {
     std::fprintf(stderr, "strip_lab: no holdout level (chart needs >= 2 rungs)\n");
     return 1;
   }
-  const Stage4Mesh &before = *bench.mesh;
+  // --strip-refine: the bench mesh is the REFINED surface; the naive P1 mesh is rebuilt as BEFORE.
+  std::optional<Stage4Mesh> stripBefore;
+  if (args.stripRefine)
+  {
+    stripBefore = buildMeshFromChart(holdOutLevel(bench.fullChart, bench.holdoutLevel).chart);
+  }
+  const Stage4Mesh &before = stripBefore.has_value() ? *stripBefore : *bench.mesh;
   const SparseChart &fullChart = bench.fullChart;
   const TruthField *truth = scene.has_value() ? &scene->truth : nullptr;
 
@@ -358,7 +437,6 @@ int main(int argc, char **argv)
     std::fprintf(stderr, "strip_lab: no reference geometry to place a section\n");
     return 1;
   }
-
 
   const LevelLines ll = buildLevelLines(before.chart);
   const Point pGrid = before.quant.toGrid(px, py);
@@ -425,9 +503,8 @@ int main(int argc, char **argv)
     crossUy = tx;
   }
 
-  const double windowM = args.windowM > 0.0
-                             ? args.windowM
-                             : (stripW > 1e-9 ? std::clamp(2.5 * stripW, 200.0, 1200.0) : 400.0);
+  const double windowM =
+      args.windowM > 0.0 ? args.windowM : (stripW > 1e-9 ? std::clamp(2.5 * stripW, 200.0, 1200.0) : 400.0);
   if (crossHalf <= 0.0)
   {
     crossHalf = 0.5 * windowM;
@@ -435,7 +512,6 @@ int main(int argc, char **argv)
   const Window win{px - 0.5 * windowM, py - 0.5 * windowM, px + 0.5 * windowM, py + 0.5 * windowM};
   const double alongUx = -crossUy;
   const double alongUy = crossUx;
-
 
   // AFTER surface: insert at the probe point with an explicit z (the oracle height on `curvy`, or a
   // user-supplied height on a real chart). `insertProbe` is the production insertion path, so the
@@ -473,12 +549,15 @@ int main(int argc, char **argv)
       std::fprintf(stderr, "strip_lab: insertion point is outside the hull or on an existing node\n");
     }
   }
+  if (args.stripRefine)
+  {
+    after = bench.mesh; // the strip-refined surface replaces the probe insertion as AFTER
+  }
 
   std::printf("META scene=%s holdout=%.6f l1=%.6f l2=%.6f have_strip=%d reach_m=%.6f window_m=%.6f "
               "px=%.4f py=%.4f bracketed=%d after=%d cross_ux=%.6f cross_uy=%.6f cross_half=%.4f\n",
-              args.scene.c_str(), bench.holdoutLevel, bench.l1, bench.l2, bench.haveStrip ? 1 : 0,
-              bench.bracketReachM, windowM, px, py, bench.worstBracketed ? 1 : 0, after.has_value() ? 1 : 0,
-              crossUx, crossUy, crossHalf);
+              args.scene.c_str(), bench.holdoutLevel, bench.l1, bench.l2, bench.haveStrip ? 1 : 0, bench.bracketReachM,
+              windowM, px, py, bench.worstBracketed ? 1 : 0, after.has_value() ? 1 : 0, crossUx, crossUy, crossHalf);
   std::printf("PLAN WIN %.4f %.4f %.4f %.4f\n", win.x0, win.y0, win.x1, win.y1);
   emitContourLevel(fullChart, bench.holdoutLevel, "LREF", before.quant, win);
   emitContourLevel(fullChart, bench.l1, "L1", before.quant, win);
@@ -490,6 +569,10 @@ int main(int argc, char **argv)
     emitTinEdges(*after, "TINA", win);
   }
   emitSoundings(before.chart, win);
+  if (args.stripRefine)
+  {
+    emitSteiners(bench, before.quant, win);
+  }
   std::printf("PLAN CROSS %.4f %.4f %.4f %.4f\n", px - crossUx * crossHalf, py - crossUy * crossHalf,
               px + crossUx * crossHalf, py + crossUy * crossHalf);
   std::printf("PLAN ALONG %.4f %.4f %.4f %.4f\n", px - alongUx * 0.5 * windowM, py - alongUy * 0.5 * windowM,
@@ -505,14 +588,12 @@ int main(int argc, char **argv)
   std::printf("PLAN P %.4f %.4f\n", px, py);
   emitSection(before, after.has_value() ? &*after : nullptr, truth, px, py, crossUx, crossUy, crossHalf, args.n,
               "CROSS");
-  emitSection(before, after.has_value() ? &*after : nullptr, truth, px, py, alongUx, alongUy, 0.5 * windowM,
-              args.n, "ALONG");
+  emitSection(before, after.has_value() ? &*after : nullptr, truth, px, py, alongUx, alongUy, 0.5 * windowM, args.n,
+              "ALONG");
 
-
-  std::fprintf(stderr,
-               "STRIP scene=%s holdout=%.6f l1=%.6f l2=%.6f have_strip=%d reach_m=%.6f window_m=%.6f\n",
-               args.scene.c_str(), bench.holdoutLevel, bench.l1, bench.l2, bench.haveStrip ? 1 : 0,
-               bench.bracketReachM, windowM);
+  std::fprintf(stderr, "STRIP scene=%s holdout=%.6f l1=%.6f l2=%.6f have_strip=%d reach_m=%.6f window_m=%.6f\n",
+               args.scene.c_str(), bench.holdoutLevel, bench.l1, bench.l2, bench.haveStrip ? 1 : 0, bench.bracketReachM,
+               windowM);
   const struct
   {
     const char *tag;
@@ -523,11 +604,42 @@ int main(int argc, char **argv)
               {"ref_unbracketed", bench.refUnbounded}};
   for (const auto &pop : pops)
   {
-    std::fprintf(stderr, "POP %s n=%d mean_m=%.6f p95_m=%.6f max_m=%.6f worst_x=%.4f worst_y=%.4f\n",
-                 pop.tag, pop.s.n, pop.s.mean, pop.s.p95, pop.s.max, pop.s.worstX, pop.s.worstY);
+    std::fprintf(stderr, "POP %s n=%d mean_m=%.6f p95_m=%.6f max_m=%.6f worst_x=%.4f worst_y=%.4f\n", pop.tag, pop.s.n,
+                 pop.s.mean, pop.s.p95, pop.s.max, pop.s.worstX, pop.s.worstY);
   }
   std::fprintf(stderr, "POINT x=%.4f y=%.4f bracketed=%d q1_x=%.4f q1_y=%.4f q2_x=%.4f q2_y=%.4f\n", px, py,
                bench.worstBracketed ? 1 : 0, haveQ1 ? q1[0] : 0.0, haveQ1 ? q1[1] : 0.0, haveQ2 ? q2[0] : 0.0,
                haveQ2 ? q2[1] : 0.0);
+  if (args.stripRefine)
+  {
+    if (bench.stripStats.has_value())
+    {
+      const StripRefineStats &ss = *bench.stripStats;
+      std::fprintf(stderr, "STRIPREFINE inserted=%d rejected=%d passes=%d bracket_violations=%d flat=%d->%d\n",
+                   ss.inserted, ss.rejected, ss.passes, ss.bracketViolations, ss.flatBefore, ss.flatAfter);
+    }
+    // Isobath-eye numbers for the reconstructed holdout on both surfaces (confetti check, #146).
+    const double isoScale = before.quant.scaleX();
+    const IsoStats sb = isoStats(toSegments(contourLevel(before.tin, bench.holdoutLevel)), isoScale);
+    const IsoStats sa = isoStats(bench.reconstruction, isoScale);
+    std::fprintf(stderr, "ISO variant=before components=%zu tiny=%d length_m=%.3f mean_turn_deg=%.4f\n", sb.components,
+                 sb.tiny, sb.lengthM, sb.meanTurnDeg);
+    std::fprintf(stderr, "ISO variant=after components=%zu tiny=%d length_m=%.3f mean_turn_deg=%.4f\n", sa.components,
+                 sa.tiny, sa.lengthM, sa.meanTurnDeg);
+    // Free-edge dihedral of the P1 surface (#147 bench: relaxation must stay smooth).
+    const SurfaceDiag sdB = surfaceDiagnostics(before, buildWallField(before.dcel, before.tin), 5.0, 0.05);
+    std::fprintf(stderr, "WRINKLE variant=before naive_dihedral_mean_deg=%.4f\n", sdB.naiveFreeDihedralMeanDeg);
+    if (after.has_value())
+    {
+      const SurfaceDiag sdA = surfaceDiagnostics(*after, buildWallField(after->dcel, after->tin), 5.0, 0.05);
+      std::fprintf(stderr, "WRINKLE variant=after naive_dihedral_mean_deg=%.4f\n", sdA.naiveFreeDihedralMeanDeg);
+    }
+    if (bench.relaxStats.has_value())
+    {
+      const StripRelaxStats &rs = *bench.relaxStats;
+      std::fprintf(stderr, "RELAX relaxed=%d pinned=%d no_bracket=%d violations=%d iterations=%d max_shift_m=%.4f\n",
+                   rs.relaxed, rs.pinned, rs.noBracket, rs.bracketViolations, rs.iterations, rs.maxPriorShift);
+    }
+  }
   return 0;
 }

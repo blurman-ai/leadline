@@ -172,7 +172,37 @@ std::vector<leadline::IsoLevel> densifyChart(const leadline::SparseChart &chart,
   return leadline::densifyAdaptive(tin, chart.scaleX, p, levels);
 }
 
-bool isFlag(const char *a) { return std::string(a) == "--uniform"; }
+bool isFlag(const char *a)
+{
+  return std::string(a) == "--uniform" || std::string(a) == "--naive" || std::string(a) == "--strip";
+}
+
+// Densify surface-mode flags (#148). DEFAULT is the strip path (#146 refinement + #147 relaxation);
+// --naive keeps the raw Stage-3 P1 path byte-reproducible for A/B comparison; --uniform keeps its
+// uniform-stepping meaning (level stepping) in either surface mode.
+struct DensifyFlags
+{
+  bool uniform = false;
+  bool naive = false;
+};
+
+DensifyFlags parseDensifyFlags(int argc, char **argv)
+{
+  DensifyFlags f;
+  for (int i = 4; i < argc; ++i)
+  {
+    const std::string a = argv[i];
+    if (a == "--uniform")
+    {
+      f.uniform = true;
+    }
+    else if (a == "--naive")
+    {
+      f.naive = true;
+    }
+  }
+  return f;
+}
 
 leadline::DensifyParams parseDensifyParams(int argc, char **argv)
 {
@@ -188,27 +218,60 @@ leadline::DensifyParams parseDensifyParams(int argc, char **argv)
   return p;
 }
 
+// Context of one `densify` run (parameter bundling to stay within the argument budget).
+struct DensifyRun
+{
+  const leadline::DensifyParams *p = nullptr;
+  bool adaptive = false;
+  const leadline::SparseChart *chart = nullptr;
+  const char *outPath = nullptr;
+};
+
+// Write the .iso and print the run summary. The naive line (strip == nullptr) stays byte-identical
+// to pre-#148; otherwise the strip stats are appended to the line.
+void writeDensifyOutput(const DensifyRun &run, const std::vector<leadline::IsoLevel> &levels,
+                        const leadline::StripSurface *strip)
+{
+  const std::string mode = std::string(strip == nullptr ? "" : "strip-") + (run.adaptive ? "adaptive" : "uniform");
+  writeIso(run.outPath, levels, *run.chart);
+  if (strip == nullptr)
+  {
+    std::printf("densify: %zu levels (step %.3g, cap %.3g, %s) -> wrote %s\n", levels.size(), run.p->interval,
+                run.p->maxDepth, mode.c_str(), run.outPath);
+    return;
+  }
+  std::size_t segs = 0;
+  for (const leadline::IsoLevel &lv : levels)
+  {
+    segs += lv.segs.size();
+  }
+  std::printf("densify: %zu levels (step %.3g, cap %.3g, %s) -> %zu segments, nodes %d->%d (refined %d, relaxed "
+              "%d), wrote %s\n",
+              levels.size(), run.p->interval, run.p->maxDepth, mode.c_str(), segs, strip->originalNodeCount,
+              static_cast<int>(strip->input.nodes.size()), strip->refine.inserted, strip->relax.relaxed, run.outPath);
+}
+
 int cmdDensify(int argc, char **argv)
 {
   if (argc < 4)
   {
-    std::fprintf(stderr, "densify: usage: densify <chart> <out.iso> [interval] [maxDepth] [--uniform]\n");
+    std::fprintf(stderr, "densify: usage: densify <chart> <out.iso> [interval] [maxDepth] [--strip|--naive] "
+                         "[--uniform]\n  (default: strip = #146 refinement + #147 relaxation; --naive = raw "
+                         "Stage-3 P1, byte-reproducible)\n");
     return 2;
   }
   const leadline::DensifyParams p = parseDensifyParams(argc, argv);
-  const bool adaptive = !isFlag(argv[argc - 1]);
+  const DensifyFlags flags = parseDensifyFlags(argc, argv);
+  const bool adaptive = !flags.uniform;
   const leadline::SparseChart chart = leadline::readChart(argv[2]);
   try
   {
-    const std::vector<leadline::IsoLevel> isos = densifyChart(chart, p, adaptive);
-    std::size_t segs = 0;
-    for (const leadline::IsoLevel &lv : isos)
-    {
-      segs += lv.segs.size();
-    }
-    writeIso(argv[3], isos, chart);
-    std::printf("densify: %zu levels (step %.3g, cap %.3g, %s) -> %zu segments, wrote %s\n", isos.size(), p.interval,
-                p.maxDepth, adaptive ? "adaptive" : "uniform", segs, argv[3]);
+    leadline::StripSurface strip;
+    // naive: raw Stage-3 P1, byte-identical to the pre-#148 oracle; strip (default): #146 + #147.
+    const std::vector<leadline::IsoLevel> isos =
+        flags.naive ? densifyChart(chart, p, adaptive) : leadline::densifyChartStrip(chart, p, adaptive, strip);
+    DensifyRun run{&p, adaptive, &chart, argv[3]};
+    writeDensifyOutput(run, isos, flags.naive ? nullptr : &strip);
   }
   catch (const std::exception &e)
   {
@@ -387,6 +450,17 @@ void emitViewerOverlays(const Stage4Mesh &mesh, const leadline::TruthField &trut
   leadline::emitThalweg(probe, mesh);
 }
 
+// #148: build the strip surface of `chart` and emit its viewer layers (true N_orig+N_ins TIN,
+// strip-densified isobaths, provenance-guarded extrema soundings) into `probe`.
+leadline::StripSurface emitChartStripScene(const leadline::SparseChart &chart, const leadline::Quantizer &quant,
+                                           leadline::SceneProbe &probe)
+{
+  const leadline::StripSurface strip = leadline::buildStripSurface(chart);
+  const leadline::Stage4Mesh stripMesh = leadline::buildMeshFromCdtInput(strip.input, quant, chart);
+  leadline::emitStripScene(probe, stripMesh, strip.originalNodeCount, leadline::densifiedLevels(chart, {}));
+  return strip;
+}
+
 int cmdViewerExport(int argc, char **argv)
 {
   if (argc < 3)
@@ -404,9 +478,13 @@ int cmdViewerExport(int argc, char **argv)
     leadline::SceneProbe probe;
     leadline::ViewerOptions opts;
     opts.truthStride = 3;
+    // #148: strip layers alongside naive; extrema soundings re-emitted provenance-guarded from the
+    // strip TIN, so the base must not double-emit them.
+    opts.extremaSoundings = false;
     // Base (DEM+contours+naive) + UPSCALING PHASE: geomorph/thalweg surface (naive↔geomorph toggle) and
     // inserted points (Steiner) as separate layer "upscale/refine (Steiner)"—otherwise only naive in viewer.
     const leadline::ViewerData data = leadline::buildViewerData(mesh, truth, opts, probe);
+    emitChartStripScene(mesh.chart, mesh.quant, probe);
     // 086 raw-contour underlay, upscale/geomorph phase + Steiner, and 092 correspondence layers.
     emitViewerOverlays(mesh, truth, probe);
     leadline::writeSectionGolden(mesh, data, {11.0, 12.0, 13.0, 14.0}, std::string(argv[2]) + "/section_golden.txt");
@@ -511,24 +589,26 @@ int cmdUpscaleAudit(int argc, char **argv)
   return 0;
 }
 
-int cmdViewerExportChart(int argc, char **argv)
+// Scene body of viewer-export-chart (#148): naive base + strip layers alongside it.
+int runViewerExportChart(const leadline::SparseChart &chart, const char *outDir)
 {
-  if (argc < 4)
-  {
-    std::fprintf(stderr, "viewer-export-chart: usage: viewer-export-chart <chart> <outdir>\n");
-    return 2;
-  }
-  using namespace leadline;
   try
   {
-    const SparseChart chart = readChart(argv[2]);
-    const Stage4Mesh mesh = buildChartMesh(chart);
-    SceneProbe probe;
-    // STEP 1: base (DEM+contours+naive). Do not call upscale phase.
-    const ViewerData data = buildViewerData(mesh, TruthField{GridSpec{}}, {}, probe);
-    writeSectionGolden(mesh, data, {5.0, 10.0, 15.0, 20.0}, std::string(argv[3]) + "/section_golden.txt");
-    writeProbeJs(probe.scene(), std::string(argv[3]) + "/probe_scene.js");
-    std::printf("viewer-export-chart: wrote probe_scene.js + section_golden.txt to %s\n", argv[3]);
+    const leadline::Stage4Mesh mesh = buildChartMesh(chart);
+    leadline::SceneProbe probe;
+    // Base (DEM+contours+naive). Extrema soundings come from the strip TIN instead
+    // (provenance-guarded, #148), so the base must not double-emit them.
+    leadline::ViewerOptions opts;
+    opts.extremaSoundings = false;
+    const leadline::ViewerData data =
+        leadline::buildViewerData(mesh, leadline::TruthField{leadline::GridSpec{}}, opts, probe);
+    leadline::writeSectionGolden(mesh, data, {5.0, 10.0, 15.0, 20.0}, std::string(outDir) + "/section_golden.txt");
+    const leadline::StripSurface strip = emitChartStripScene(chart, mesh.quant, probe);
+    leadline::writeProbeJs(probe.scene(), std::string(outDir) + "/probe_scene.js");
+    std::printf("viewer-export-chart: wrote probe_scene.js + section_golden.txt to %s (strip: %d->%d nodes, refined "
+                "%d, relaxed %d)\n",
+                outDir, strip.originalNodeCount, static_cast<int>(strip.input.nodes.size()), strip.refine.inserted,
+                strip.relax.relaxed);
   }
   catch (const std::exception &e)
   {
@@ -536,6 +616,16 @@ int cmdViewerExportChart(int argc, char **argv)
     return 3;
   }
   return 0;
+}
+
+int cmdViewerExportChart(int argc, char **argv)
+{
+  if (argc < 4)
+  {
+    std::fprintf(stderr, "viewer-export-chart: usage: viewer-export-chart <chart> <outdir>\n");
+    return 2;
+  }
+  return runViewerExportChart(leadline::readChart(argv[2]), argv[3]);
 }
 
 // --- insert-demo: three layers for viewer (TIN before insert / inserted points / TIN after) ---

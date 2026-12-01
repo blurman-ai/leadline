@@ -46,6 +46,9 @@ struct AnisoField
   std::vector<std::vector<int>> incident;   // incident[v] = half-edges with origin v
   std::vector<std::array<double, 2>> vgrad; // per-vertex (dz/dx, dz/dy) in grid-units
   std::vector<bool> wallNode;               // v incident to wall-edge: barrier for k-ring (054/§59)
+  std::vector<bool> landNode;               // v with depth < 0 (backshore land behind the level-0
+                                            // coastline): k-ring barrier like wallNode (130 — the MLS
+                                            // stencil must not eat land across the coastline)
   // Optional per-vertex kernel bandwidth base (grid units; hScale still multiplies). Empty or <=0
   // entry -> default mean incident edge. Filled by callers that know the LOCAL feature scale
   // (117: e.g. distance to the nearest node of meaningfully different depth) — the sweep showed a
@@ -54,7 +57,7 @@ struct AnisoField
   AnisoParams params;
 };
 
-[[nodiscard]] AnisoField buildAnisoField(const TinField &tin, const Dcel &dcel, AnisoParams params = {});
+[[nodiscard]] AnisoField buildAnisoField(const TinField &tin, const Dcel &dcel, const AnisoParams &params = {});
 
 // Nodes within k hops on grid from seeds, NOT crossing wall edges (steering kernel and
 // quadratic fit support breaks at wall). Deterministic. Reused by curvature detector.

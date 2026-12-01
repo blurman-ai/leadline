@@ -55,12 +55,16 @@ using ViewerPt = std::array<double, 2>;
 // serialized to VTK (050) and JSON (051), does not reconstruct geometry.
 struct ViewerData
 {
-  std::vector<ViewerVertex> surface;        // refined mesh vertices
-  std::vector<std::array<int, 3>> tris;     // triangles (indices into surface)
-  std::vector<double> triSlopeDeg;          // slope of base face (degrees), parallel to tris
-  std::vector<double> triAspectDeg;         // compass aspect of base face [0,360); -1=flat
-  std::vector<ViewerPt> tinNodes;           // base CDT nodes (world)
-  std::vector<double> tinNodeZ;             // CDT node depth (= z_naive == z_geomorph there)
+  std::vector<ViewerVertex> surface;    // refined mesh vertices
+  std::vector<std::array<int, 3>> tris; // triangles (indices into surface)
+  std::vector<double> triSlopeDeg;      // slope of base face (degrees), parallel to tris
+  std::vector<double> triAspectDeg;     // compass aspect of base face [0,360); -1=flat
+  std::vector<ViewerPt> tinNodes;       // base CDT nodes (world)
+  std::vector<double> tinNodeZ;         // CDT node depth (= z_naive == z_geomorph there)
+  // Vertex provenance (#115/#148): nodes [0, originalNodeCount) are source chart vertices, the tail
+  // is Inserted Steiner nodes. -1 = untracked (legacy paths): every node treated as chart data, so
+  // emitExtremaSoundings scans all — byte-identical to the pre-provenance behaviour.
+  int originalNodeCount = -1;
   std::vector<ViewerEdge> edges;            // base CDT edges with type
   std::vector<ViewerSeg> contours;          // source isobaths
   std::vector<ViewerSounding> soundings;    // source soundings
@@ -77,6 +81,8 @@ struct ViewerOptions
   int truthStride = 2;                 // thinning of truth grid (>=1)
   std::string surfaceName = "surface"; // label for surface layer
   bool fullScene = true;               // (deprecated) does not affect content — base always naive+contours+dem
+  bool extremaSoundings = true;        // emit map/soundings-pits/-banks from this mesh's nodes; off
+                                       // when a strip-aware scene re-emits them provenance-guarded
 };
 
 // Collect display data from Stage4Mesh. Deterministic. probe (085): pipeline draws THROUGH probe the ENTIRE scene
@@ -105,6 +111,15 @@ void emitCorrespondence(Probe &probe, const Stage4Mesh &mesh);
 // DCEL to the next-deeper contour (SSSC). Layers "slopeline/arrived" (reached the deeper isobath) and
 // "slopeline/stalled" (flow barriered on a flat/pit/valley before arriving — the sparse-TIN reality).
 void emitSlopeLines(Probe &probe, const Stage4Mesh &mesh);
+
+// #148 strip-aware scene layers alongside surface/naive (call after buildViewerData):
+// - "surface/strip-tin": the ACTUAL strip-densified product TIN — true vertex count N_orig + N_ins,
+//   z = the relaxed P1 depth; NOT a dense k-lattice, so `Section L` slices the triangles `densify`
+//   slices (docs/VIEWER.md product-vs-field rule).
+// - "contours/strip-densified": the isobaths extracted from that TIN at `levels`.
+// - "map/soundings-pits"/"-banks": extrema soundings re-emitted from the strip TIN's nodes with the
+//   provenance guard (only [0, originalNodeCount) may be drawn as chart soundings, #115).
+void emitStripScene(Probe &probe, const Stage4Mesh &strip, int originalNodeCount, const std::vector<double> &levels);
 
 // #120 scaffold thalweg as its own layer "thalweg/scaffold" (083's named промер: the skeleton is
 // judged in the 3D gate). Geometry from the soundings-free scaffold (thalwegFromChart, pruned at

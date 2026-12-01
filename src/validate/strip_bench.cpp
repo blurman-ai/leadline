@@ -337,6 +337,51 @@ StripDevStats deviationStats(const std::vector<Segment> &from, const std::vector
 namespace
 {
 
+// The thinned-chart surface. Naive: the production P1 mesh (#145 baseline, unchanged path).
+// StripRefine (#146): strip-refined with profile-z Steiner points. StripRelax (#147): additionally
+// relaxed toward interior soundings. Fills the stats and the final Steiner tail into `res`.
+Stage4Mesh buildDensifiedMesh(const SparseChart &heldChart, const StripBenchOptions &opts, StripBenchResult &res)
+{
+  if (opts.densify == StripDensify::Naive)
+  {
+    return buildMeshFromChart(heldChart);
+  }
+  const Stage4Mesh base = buildMeshFromChart(heldChart);
+  const CdtInput in = cdtInputFromChart(heldChart); // same pure assembly as above: index-aligned
+  const StripRefineResult rr = stripRefine(base.tin, in, heldChart, opts.stripParams);
+  res.stripStats = rr.stats;
+  CdtInput densified = rr.input;
+  if (opts.densify == StripDensify::StripRelax)
+  {
+    StripRelaxParams rp = opts.relaxParams;
+    rp.originalNodeCount = rr.originalNodeCount;
+    const StripRelaxResult rl = stripRelax(rr.tin, densified, heldChart, rp);
+    res.relaxStats = rl.stats;
+    densified = rl.input;
+  }
+  const std::size_t orig = in.nodes.size();
+  res.steinerNodes.assign(densified.nodes.begin() + static_cast<std::ptrdiff_t>(orig), densified.nodes.end());
+  res.steinerDepth.assign(densified.depth.begin() + static_cast<std::ptrdiff_t>(orig), densified.depth.end());
+  return buildMeshFromCdtInput(densified, base.quant, heldChart);
+}
+
+// Ladder neighbours of the held-out level from the thinned chart.
+void pickLadder(StripBenchResult &res, const SparseChart &thinned, double holdout)
+{
+  for (const double lv : chartLevelsUnique(thinned))
+  {
+    if (lv < holdout)
+    {
+      res.l1 = lv;
+    }
+    else if (lv > holdout && res.l2 == 0.0)
+    {
+      res.l2 = lv;
+    }
+  }
+  res.haveStrip = res.l1 > 0.0 && res.l2 > 0.0;
+}
+
 // Build the thinned mesh once; the reference rung is moved into `res` so callers can plot it.
 bool prepareHoldout(StripBenchResult &res, const SparseChart &chart, const StripBenchOptions &opts)
 {
@@ -349,20 +394,9 @@ bool prepareHoldout(StripBenchResult &res, const SparseChart &chart, const Strip
   HoldoutChart held = holdOutLevel(chart, res.holdoutLevel);
   res.referenceLines = std::move(held.referenceLines);
   res.referenceSegments = std::move(held.referenceSegments);
-  res.mesh.emplace(buildMeshFromChart(held.chart));
+  res.mesh.emplace(buildDensifiedMesh(held.chart, opts, res));
   res.reconstruction = toSegments(contourLevel(res.mesh->tin, res.holdoutLevel));
-  for (const double lv : chartLevelsUnique(held.chart))
-  {
-    if (lv < res.holdoutLevel)
-    {
-      res.l1 = lv;
-    }
-    else if (lv > res.holdoutLevel && res.l2 == 0.0)
-    {
-      res.l2 = lv;
-    }
-  }
-  res.haveStrip = res.l1 > 0.0 && res.l2 > 0.0;
+  pickLadder(res, held.chart, res.holdoutLevel);
   return true;
 }
 
