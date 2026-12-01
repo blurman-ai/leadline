@@ -21,34 +21,24 @@ simple, understandable and unmixed with lab hypotheses.
 error-driven placement and feature-labeling — separate hypotheses. They pass through testing + visual
 gate + kill-criterion before becoming part of product path.
 
-**Now (updated 2026-12-01 — #149/#150 real-ENC validation, 80× CDT speedup & text optics LANDED):**
-The `#145–#148` strip densification track + `#149–#150` real-ENC hardening are **complete and merged**:
-1. **#145–#148 (DONE)** — strip triptych & hidden-isobath benchmark, `strip_refine` + `strip_relax`,
-   production `leadline densify` (`--strip` default, `--naive` preserved) and `/view` (`surface/strip-tin`).
-2. **#149 (DONE)** — `tools/enc_to_chart.py` handles non-polygon `DEPARE`/`LNDARE`/`COALNE`/`SOUNDG`
-   (all 12 Japanese & Greek Band 3/4 + Band 5 cells convert `collapsed=0`) + `GEOREF` header +
-   `tools/crossband_bench` scoring coarse Band 3/4 cells against overlapping Band 5 `SOUNDG` & absent isobaths.
-3. **#150 (DONE)** — fixed the P0 real-ENC regression (`JP44MONC` `427.9 → 125.7 m`, confetti `254 → 14`
-   loops vs Naive `15`, `69 s → 3.5 s`):
-   - **~80× CDT speedup (`src/cdt.cpp`):** 71k nodes `26.8 s → 0.33 s` via generation-stamped cavity,
-     incremental `LiveMesh`, `vTri` fan-walk `findEntry`, and Morton insertion order; plus STR R-tree
-     `src/geomorph/segment_index.{h,cpp}` (bit-equal to linear scan).
-   - **Sounding-safe production default:** flat-ear-only densification + elastic relax beats Naive on
-     5/6 Band-5 `SOUNDG` RMSE pairs, 4/6 over-depth p95 safety ratios, and pulls the absent `30 m`
-     isobath **7.5–10.1% closer** to Band-5 truth; `--strip-spanning` opt-in retains `trench_80` **−38%**
-     (`88.4 m`) and `curvy` bend recovery.
-   - **Text-only agent optics:** `strip_lab --viewpoints K [--truth-chart ...]` prints Top-K diagnostic cards
-     with 1D cross-strip profiles, sounding conflict, barrier crossings, and failure tags.
-   - 394/394 unit tests + `gallery_profile_parity` green, `scripts/lint.sh` & `archcheck` clean.
-
-**Next focus (high-leverage product work):**
-1. **Per-sounding local residual / smooth surface vs ears-only on Band-5 `SOUNDG`:** ears-only is safe and
-   beats Naive across 5/6 pairs, but the gain on open strips is modest (~1–3% RMSE, 8–10% on absent 30 m
-   isobath) because spanning faces are skipped where soundings exist. Next leap: **local per-sounding
-   correction** (smoothly anchoring the strip profile to actual `SOUNDG` points rather than vetoing whole
-   strips) or **channel bed carving (`#139/#142/#143`)** wired into the strip pipeline.
-2. **Stage 5 thin navigation/passability slice:** draft clearance + confidence overlay on real JP/GR ENC
-   charts (using the now-fast 0.33 s CDT and Band-5 `shoal_overdepth_p95` safety metric).
+**Now (updated 2026-12-02 — 5-Region Band 3/4 → Band 5 Study LANDED; next: Ceiling-only DEPARE + Stage 5 Navigation/Confidence):**
+Across **15 overlapping Band 3/4 → Band 5 ENC pairs across 5 regions** (JP, GR, NO, AU, US; 24 cells,
+`collapsed=0`, full report in [backlog/glm/enc_breakthrough/REPORT.md](../backlog/glm/enc_breakthrough/REPORT.md)):
+1. **Information ceiling proven:** the −1..−3% Band-5 `SOUNDG` RMSE ceiling is a chart-vs-chart data
+   discrepancy floor (JP deep west passage absent from Band 3; NO un-sounded fjord shelves >2 km from
+   any coarse sounding). Near coarse data (`0–100 m`), all methods converge.
+2. **Wider-corpus regressions found & contained:** the `#150` ears-only default regressed US estuaries
+   (`US5BALAF +77%`, `BALAE +13.3%`, `BALAD +6.3%`) and `NO5D1211 (+8.4%)`. New opt-in modules landed:
+   - `flatEarsShallowOnly` (`--strip-ears-shallow`) eliminates all US estuary over-depth regressions
+     (`BALAD 0.994`, `BALAE 0.999`, `BALAF 1.022`) and gives the first win on `JP54NC8H` (`0.992`).
+   - `depare_index.{h,cpp}` (`--depare-clamp`) taps the chart's own `DEPARE` depth areas (quantified
+     −5.1..−6.6% JP/AU potential; record `7.385 m` on `GR5QQK08`); `sounding_field.{h,cpp}` (Wendland
+     residual field) & `XB strata` diagnostics added. 398/398 unit tests, `lint.sh` & `archcheck` clean.
+3. **Next focus (Stage 4 hardening → Stage 5 navigation slice):**
+   - **Ceiling-only DEPARE (`z <= DRVAL2`)** + meaningful-change insertion gate (fixing `NO5D1211`
+     retriangulation noise) + truth-bbox-clipped absent-isobath metric → promote safe global default.
+   - **Stage 5 thin navigation/passability + confidence slice** evaluated against all 15 Band-5 pairs
+     (false-safe grounding rate, false-block rate, and confidence calibration where Band 3/4 lacks data).
 
 Recently landed (06-26/27): the **gallery viewer + 2-click cross-section** gate (#106) and the
 **sparse/sounding-only input** path (#103 — reconstruct isobaths from DEPARE depth-areas, sounding-density

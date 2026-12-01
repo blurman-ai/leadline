@@ -3,7 +3,7 @@
 A snapshot of where we are. Auto-regenerated; source of truth for what is done — `git` + `TIMELOG.md`,
 for scope — [docs/ROADMAP.md](docs/ROADMAP.md). Updated via `/status-review`.
 
-_Updated: 2026-12-01._
+_Updated: 2026-12-02._
 
 ## Phase
 
@@ -22,6 +22,22 @@ it cannot be trusted.
 **Experiment path:** MLS/TangentBlend/DDT/sliver-refine/skeleton/Hormann/placement operators are
 lab hypotheses with their own kill-criteria and gate images. They can become product path only after
 separate testing, visual gate, and decision recording.
+
+## Recent delta (2026-12-02) — 5-region Band 3/4 → Band 5 study (JP/GR/NO/AU/US)
+
+- **15-pair cross-band validation landed (`ef783dc`).** Full report in
+  `backlog/glm/enc_breakthrough/REPORT.md`. New opt-in modules: `depare_index.{h,cpp}` (point-in-DEPARE
+  brackets), `sounding_field.{h,cpp}` (Wendland C2 residual field), `flatEarsShallowOnly`
+  (`--strip-ears-shallow`), `hormannPrior()` dedup, and `crossband_bench` stratified error anatomy
+  (`XB strata`, `XB depare_clamp`, `XB worst_site`).
+- **Key findings:**
+  - The −1..−3% Band-5 `SOUNDG` RMSE ceiling is a proven chart-vs-chart information floor (JP/NO cards).
+  - `#150` default regressed US estuaries (`US5BALAF +77%`, `BALAE +13.3%`, `BALAD +6.3%`) and `NO5D1211`
+    (`+8.4%`); `shallow+depare` eliminates all US regressions (`0.994 / 0.999 / 1.022`), flips `JP54NC8H`
+    to a win (`0.992`), and hits the best-ever `GR5QQK08` (`7.385 m`).
+  - `DEPARE` ceiling-only enforcement (`z <= DRVAL2`) carries −5.1..−6.6% JP/AU potential without floor
+    conflicts.
+- **Gates:** `ctest` 2/2 (398 unit tests, 10.6 s Release), `scripts/lint.sh` & `archcheck` (0 new clones) clean.
 
 ## Recent delta (2026-12-01 night) — real-ENC #149/#150, 80× CDT speedup, text optics
 
