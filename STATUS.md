@@ -3,7 +3,7 @@
 A snapshot of where we are. Auto-regenerated; source of truth for what is done — `git` + `TIMELOG.md`,
 for scope — [docs/ROADMAP.md](docs/ROADMAP.md). Updated via `/status-review`.
 
-_Updated: 2026-11-30._
+_Updated: 2026-12-01._
 
 ## Phase
 
@@ -22,6 +22,24 @@ it cannot be trusted.
 **Experiment path:** MLS/TangentBlend/DDT/sliver-refine/skeleton/Hormann/placement operators are
 lab hypotheses with their own kill-criteria and gate images. They can become product path only after
 separate testing, visual gate, and decision recording.
+
+## Recent delta (2026-12-01) — strip densification track (#145–#148) landed
+
+- **#146–#148 DONE and wired into production (`853f77a`, `8d78542`).** General curved-slope strip
+  densification (`strip_refine.{h,cpp}`) + sounding-aware elastic relaxation (`strip_relax.{h,cpp}`) are
+  now the default path of `leadline densify` (`--naive` kept for Stage-3 comparison) and exposed in `/view`
+  (`surface/strip-tin`, `map/strip-mid-isobaths`). Shared helpers deduplicated in `strip_common.h` (0
+  `archcheck` strip clones).
+- **Real multi-rung seabed result (EMODnet `trench_80`, 7 levels, 220 m held out):** auto-C1 on interior
+  strips (both outer rungs present) cuts held-out contour error from **146.23 → 94.72 m (−35.2%)**
+  (`ref mean 160.41 → 102.94 m`, −35.8%), drops flat faces **472 → 20**, halves free-edge dihedral
+  (`0.2418° → 0.1185°`), and relaxes `281 / 1906` vertices around `Cartographic` soundings (`violations=0`,
+  `originals-exact=0`). On 2-rung `curvy` (`{5, 15}`), linear profile stays active (`46.71 → 45.58 m`,
+  `mean_turn 11.45° → 3.99°`).
+- **Gates:** `ctest` 2/2 (390 unit tests + `gallery_profile_parity`), `scripts/lint.sh` clean,
+  `archcheck --duplication` 0 new clones.
+- **Next:** cross-band real ENC validation (Band 3/4 coarse charts vs Band 5 harbour truth underneath —
+  Japan & Greece), followed by strip-side correspondence on sharp bends and channel/Stage-5 integration.
 
 ## Recent delta (2026-11-30) — strip inspector + hidden-isobath benchmark
 
@@ -136,6 +154,8 @@ Stage 4 — IN PROGRESS (advisory surface + morphology; methods in docs/GEOMORPH
 [x] one-to-one S-57 ingest: native integers, collapsed=0/602, per-axis Quantizer (#129/#133/#135)
 [x] estimator scoreboard: worst_cell/geo_scoreboard/case1_field/profile_shape; headline reformulated
     (#125/#131/#123/#127) — geo wins at per-region worst; no transferable between-contour shape
+[x] strip-based TIN densification + sounding-aware elastic relaxation wired into `densify` & `/view`
+    (#145–#148: −35.2% held-out contour error on real EMODnet `trench_80`, 390/390 tests green)
 [~] curvature/flow/thalweg/carve/DDT/sliver/skeleton — partially implemented as experiments/gates
 [~] insertion thread: elastic normals #136 · wider spline reach #138 · bridge triangles #139 (lab)
 [ ] product closure: 085 visual probe gate · 083 skeleton+anchor thalweg

@@ -1,12 +1,19 @@
 # Execution Queue — Which Tickets to Hand Out One by One
 
-_Updated: 2026-11-30._
+_Updated: 2026-12-01._
 
 This is the single ordered queue for handing tasks to an executor agent (e.g. DeepSeek), **one ticket per
-session, strictly in order**. Ignore older research/channel tickets in `backlog/new/` and `backlog/wip/`
-until the primary 4-ticket general-slope track below is complete.
+session, strictly in order**.
 
 Master architectural context: [docs/STRIP_DENSIFY_PLAN.md](../docs/STRIP_DENSIFY_PLAN.md).
+
+> **Track status (2026-12-01):** All 4 tickets of the primary strip-densification track (`#145 → #146 → #147 → #148`)
+> are **DONE** and merged into `master` (`8d78542`).
+>
+> **Next phase:** Real cross-band ENC validation — select characteristic Usage Band 3/4 cells with Usage Band 5
+> harbour charts underneath (e.g. Japan & Greece) to benchmark `leadline densify` against real hydrographer
+> Band 5 contours/soundings in `strip_lab` and `/view`, then target concrete failure modes (sharp-bend
+> correspondence, channel carving, Stage 5 passability demo).
 
 ---
 
@@ -35,8 +42,8 @@ Master architectural context: [docs/STRIP_DENSIFY_PLAN.md](../docs/STRIP_DENSIFY
 
 ---
 
-### Step 2 — `#146`: Strip-aware TIN densification on curved slopes
-- **File:** [backlog/new/146_strip_tin_densify_on_curved_slopes.md](new/146_strip_tin_densify_on_curved_slopes.md)
+### Step 2 — `#146`: Strip-aware TIN densification on curved slopes — **DONE 2026-12-01**
+- **File:** [backlog/completed/146_strip_tin_densify_on_curved_slopes.md](completed/146_strip_tin_densify_on_curved_slopes.md)
 - **Prerequisite:** `#145` accepted and committed (2026-11-30).
 - **What it delivers:** `src/interpolate/strip_refine.{h,cpp}` — inserts free integer-grid TIN vertices into
   flat contour-bend "ears" (`L1-L1-L1`) and wide spanning triangles (`L1-L2`), assigning height `z` from the
@@ -57,8 +64,8 @@ Master architectural context: [docs/STRIP_DENSIFY_PLAN.md](../docs/STRIP_DENSIFY
 
 ---
 
-### Step 3 — `#147`: Sounding-aware elastic strip relaxation
-- **File:** [backlog/new/147_sounding_aware_elastic_strip_relaxation.md](new/147_sounding_aware_elastic_strip_relaxation.md)
+### Step 3 — `#147`: Sounding-aware elastic strip relaxation — **DONE 2026-12-01**
+- **File:** [backlog/completed/147_sounding_aware_elastic_strip_relaxation.md](completed/147_sounding_aware_elastic_strip_relaxation.md)
 - **Prerequisite:** `#146` accepted and committed.
 - **What it delivers:** `Original` vs `Inserted` vertex provenance, coastline (`COALNE` / `z <= 0`) + wall
   barrier, and synchronous deterministic relaxation (`src/interpolate/strip_relax.{h,cpp}`) within `[L1, L2]`
@@ -77,8 +84,8 @@ Master architectural context: [docs/STRIP_DENSIFY_PLAN.md](../docs/STRIP_DENSIFY
 
 ---
 
-### Step 4 — `#148`: Wire strip densification into `leadline densify` & `/view`
-- **File:** [backlog/new/148_wire_strip_densify_into_pipeline_and_viewer.md](new/148_wire_strip_densify_into_pipeline_and_viewer.md)
+### Step 4 — `#148`: Wire strip densification into `leadline densify` & `/view` — **DONE 2026-12-01**
+- **File:** [backlog/completed/148_wire_strip_densify_into_pipeline_and_viewer.md](completed/148_wire_strip_densify_into_pipeline_and_viewer.md)
 - **Prerequisite:** `#147` accepted and committed.
 - **What it delivers:** connects `#146` + `#147` into `leadline densify` (keeping `--naive` for Stage-3
   comparison) and adds the true `N_orig + N_ins` TIN surface + mid-isobaths to `/view` (`viewer-export` /

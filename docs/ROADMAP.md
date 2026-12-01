@@ -21,22 +21,32 @@ simple, understandable and unmixed with lab hypotheses.
 error-driven placement and feature-labeling — separate hypotheses. They pass through testing + visual
 gate + kill-criterion before becoming part of product path.
 
-**Now (updated 2026-11-30 — Strip-Based TIN Densification track, see [STRIP_DENSIFY_PLAN.md](STRIP_DENSIFY_PLAN.md)):**
-single-point estimator tuning hit a measured ceiling (−1.25% on `geo_scoreboard`, #131/#132), and
-channel-specific work was a special case while general curved-slope densification remained stuck on
-`refine.cpp`'s planar `centroid + baryDepth`. Meanwhile real-ENC ingest is **one-to-one** — native S-57
-integers, injective, collapsed=0/602, per-axis Quantizer (#129/#133/#135).
-Active front is now the **4-step general strip densification sequence (#145 → #146 → #147 → #148)**:
-1. **#145** — strip triptych inspector (plan + cross-strip & along-strip sections) and hidden-isobath
-   contour-recovery benchmark (curved synthetic slope + real-chart level hold-out).
-2. **#146** — strip-aware TIN vertex insertion on curved slopes (breaking flat contour-bend ears and
-   spanning faces with strip distance-profile depths).
-3. **#147** — vertex provenance (`Original` vs `Inserted`), coastline/wall barrier, and bounded "elastic"
-   relaxation reconciling strip profiles with interior `SOUNDG` soundings.
-4. **#148** — wiring the strip-densified TIN into production `leadline densify` and `/view` (closing the
-   063/085 lab-to-product gap).
-Channel-specific tasks (#139/#142/#143 L2) and projection decision (#134) remain queued behind general
-slope densification. Product-closure owed: 085 (probe/viewer gate), 083 (thalweg). 094 closed (3621a78).
+**Now (updated 2026-12-01 — Strip-Based TIN Densification #145–#148 LANDED; next: real Band 3/4 vs Band 5 ENC validation):**
+The 4-step general strip densification track ([STRIP_DENSIFY_PLAN.md](STRIP_DENSIFY_PLAN.md)) is **complete and wired into production** (`56a7f9e`, `853f77a`, `8d78542`):
+1. **#145 (DONE)** — world-metre strip triptych inspector (`strip_lab`, Plan + Cross-Strip + Along-Strip) and
+   hidden-isobath contour-recovery benchmark + multi-surface `Section L` in `/view`.
+2. **#146 (DONE)** — `strip_refine.{h,cpp}`: inserts free integer-grid Steiner vertices into flat bend ears
+   and wide spanning faces with Hormann strip-profile depths (auto-C1 on interior multi-rung strips where both
+   outer rungs exist; linear on boundary/2-rung strips). Measured on real 7-level EMODnet terrain (`trench_80`,
+   220 m held out): **`recon mean 146.2 m → 94.7 m` (−35.2%)**, `ref mean 160.4 m → 102.9 m` (−35.8%),
+   flat faces `472 → 20`, `bracket_violations = 0`, `originals-exact = 0`.
+3. **#147 (DONE)** — `strip_relax.{h,cpp}`: `Original` vs `Inserted` vertex provenance, coastline (`z < 0`)
+   and wall barriers, and deterministic Jacobi relaxation around `Cartographic` soundings (ignoring
+   `NeatlineSupport` scaffolding, #095) with adaptive sounding-spacing reach.
+4. **#148 (DONE)** — wired into `leadline densify` (default `--strip`, preserving `--naive` for Stage-3
+   comparison) and `/view` (`surface/strip-tin` + `map/strip-mid-isobaths`), with `emitExtremaSoundings`
+   guarded by provenance. 390/390 unit tests + `gallery_profile_parity` green, 0 `archcheck` strip clones.
+
+**Next focus (real-world validation & product convergence):**
+1. **Cross-band real ENC validation (Band 3/4 → Band 5 truth):** select characteristic Usage Band 3/4
+   coastal/approach cells where Usage Band 5 harbour charts exist underneath (e.g. Japan & Greece: complex
+   coastlines, narrow straits, islands, steep shelves) — run `leadline densify` on the coarse Band 3/4 cell
+   and compare against the hydrographer's Band 5 contours/soundings in `strip_lab` and `/view`.
+2. **Strip-side correspondence on sharp bends & bifurcations:** replace `nearestPointOnLines` where Band 3/4
+   vs Band 5 exposes cross-flank jumps on tight headlands, horseshoe bays, or contour forks.
+3. **Channels + Stage 5 navigation slice:** connect the validated cross-profile channel recognizer
+   (#142/#143) + bed carving (#139) into the strip pipeline, then move to the thin Stage 5 routing/passability
+   demo (draft + confidence overlay) once real ENC visual gates pass in `/view`.
 
 Recently landed (06-26/27): the **gallery viewer + 2-click cross-section** gate (#106) and the
 **sparse/sounding-only input** path (#103 — reconstruct isobaths from DEPARE depth-areas, sounding-density
