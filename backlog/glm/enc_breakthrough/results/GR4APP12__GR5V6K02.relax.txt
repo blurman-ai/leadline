@@ -1,0 +1,5 @@
+XB pair=/home/localadm/projects/leadline_glm_enc_breakthrough/data/enc/crossband/GR4APP12.chart->/home/localadm/projects/leadline_glm_enc_breakthrough/data/enc/crossband/GR5V6K02.chart variant=relax levels=10 absent_iso=0
+XB surf nodes=50909 originals=46470 growth=1.096 wall_s=5.47
+XB snd n=294 in_hull=294 mean_abs=2.968 rmse=4.305 p95_abs=9.661 p95_over=5.962 max_over=16.946
+XB snd_bracketed n=262 mean_abs=2.986 rmse=4.376 p95_over=5.130
+XB snd_unbracketed n=32 mean_abs=2.814

@@ -1,0 +1,23 @@
+XB pair=/home/localadm/projects/leadline_glm_enc_breakthrough/data/enc/crossband/GR3CFQQK.chart->/home/localadm/projects/leadline_glm_enc_breakthrough/data/enc/crossband/GR5QQK01.chart variant=naive levels=6 absent_iso=1
+XB surf nodes=70165 originals=70165 growth=1.000 wall_s=3.45
+XB snd n=2089 in_hull=2089 mean_abs=4.582 rmse=6.308 p95_abs=13.637 p95_over=7.700 max_over=20.979
+XB snd_bracketed n=1552 mean_abs=4.583 rmse=6.551 p95_over=3.200
+XB snd_unbracketed n=537 mean_abs=4.579
+XB strata kind=dsnd bucket=0-100 n=113 rmse=5.403 mean_over=0.826 mean_under=-2.047 p95_over=5.324
+XB strata kind=dsnd bucket=100-250 n=436 rmse=5.461 mean_over=0.936 mean_under=-2.759 p95_over=6.021
+XB strata kind=dsnd bucket=250-500 n=932 rmse=6.637 mean_over=1.529 mean_under=-3.329 p95_over=9.100
+XB strata kind=dsnd bucket=500-1000 n=567 rmse=6.527 mean_over=1.890 mean_under=-3.185 p95_over=9.250
+XB strata kind=dsnd bucket=>1000 n=41 rmse=6.274 mean_over=3.607 mean_under=-2.002 p95_over=9.400
+XB strata kind=drung bucket=0-100 n=884 rmse=5.919 mean_over=1.715 mean_under=-2.385 p95_over=8.700
+XB strata kind=drung bucket=100-250 n=545 rmse=6.803 mean_over=2.109 mean_under=-3.161 p95_over=9.200
+XB strata kind=drung bucket=250-500 n=324 rmse=7.679 mean_over=1.340 mean_under=-4.730 p95_over=9.400
+XB strata kind=drung bucket=500-1000 n=171 rmse=6.228 mean_over=0.209 mean_under=-4.460 p95_over=9.900
+XB strata kind=drung bucket=>1000 n=165 rmse=2.692 mean_over=0.069 mean_under=-1.816 p95_over=2.177
+XB strata kind=slope bucket=0-1% n=2089 rmse=6.308 mean_over=1.506 mean_under=-3.076 p95_over=9.046
+XB strata kind=depth bucket=0-5 n=537 rmse=5.546 mean_over=4.535 mean_under=-0.045 p95_over=9.100
+XB strata kind=depth bucket=5-10 n=225 rmse=3.202 mean_over=1.977 mean_under=-0.166 p95_over=4.500
+XB strata kind=depth bucket=10-20 n=326 rmse=3.116 mean_over=0.207 mean_under=-2.071 p95_over=4.119
+XB strata kind=depth bucket=20-50 n=482 rmse=7.968 mean_over=0.385 mean_under=-5.648 p95_over=13.490
+XB strata kind=depth bucket=50-100 n=519 rmse=7.670 mean_over=0.026 mean_under=-5.716 p95_over=1.793
+XB iso level=30 truth_segs=1826 recon_segs=14590 comps=42 tiny=0 length_m=716007
+XB iso_dev recon_to_truth n=51403 mean=27677.357 p95=51357.009 | truth_to_recon n=4109 mean=145.205 p95=522.692

@@ -1,0 +1,59 @@
+Run an autonomous overnight research & engineering session in /home/localadm/projects/leadline_glm_enc_breakthrough (branch glm/enc-breakthrough). Do not ask questions — think deeply, explore widely, measure honestly, and log everything. Do not push to master.
+
+Read first:
+- /home/localadm/projects/leadline_glm_enc_breakthrough/CLAUDE.md
+- /home/localadm/projects/leadline_glm_enc_breakthrough/backlog/glm/night_enc_study/REPORT.md (your own previous study — build on it, do not repeat dead ends!)
+
+Environment already prepared:
+- 24 real ENC charts across 5 contrasting regions in data/enc/crossband/ (all converted with GEOREF, collapsed=0 — ~15 overlapping Band 3/4 -> Band 5 pairs!):
+  * Japan (archipelago/straits): JP34NC8G -> JP54NC8H, JP54NC8J (plus JP44MONC for holdout)
+  * Greece (steep island shelves): GR3CFQQK -> GR5QQK01, GR5QQK08; GR4APP12 -> GR5V6K02, GR5V6K03
+  * Norway (steep fjords/skerries): NO3B1208 -> NO5D1211, NO5D1311, NO5E1209
+  * Australia (shoals/reefs/approaches): AU439145 -> AU5CPT01, AU5HAS01, AU5HIN01
+  * USA (dredged channels/estuaries): US3EC08M -> US5BALAD, US5BALAE, US5BALAF
+  * Plus regression guards: EMODnet trench_80 (grid_to_chart) and synthetic curvy.
+- Tools already built in Release (build_rel/): crossband_bench, strip_lab (--viewpoints K --truth-chart ...), grid_to_chart, leadline.
+- Live experiment log (update after EVERY iteration, including dead ends): backlog/glm/enc_breakthrough/LAB_LOG.md
+
+---
+THE REAL PROBLEM TO CRACK (open-ended, think big!)
+
+In the previous study (#149/#150), we killed the P0 regression and made CDT ~80x faster (0.33 s on 71k nodes). The safe production default (flat-ears-only + elastic relax) beats Naive P1 on 5/6 JP/GR Band-5 pairs — **but the gain on real ENC is still modest (-1% to -3% Band-5 SOUNDG RMSE, -8% to -10% on absent isobaths)** because we skip spanning faces whenever soundings exist, leaving most of the seabed untouched as raw P1 chords.
+
+Meanwhile, on sounding-sparse terrain (trench_80), strip densification already beats Naive by **-38%**.
+
+**Core research question:**
+Can we break past the -1..-3% ceiling on real multi-region ENC charts (JP, GR, NO, AU, US) **without** bringing back confetti loops, shoal over-depth hazards, or slow runtimes? And if certain seabed regimes genuinely have an information-theoretic ceiling against Band-5 truth, **prove where the ceiling is and where real gains actually live** (e.g. steep shelves vs flat basins vs narrow channels vs shoals vs absent isobaths)!
+
+You have **full creative freedom** — do NOT restrict yourself to small tweaks of strip_refine parameters. Think across genuinely different geometric & numerical ideas, for example (purely inspiration, invent your own!):
+- **Per-sounding local residual / kriging-like or biharmonic/thin-plate correction over the Hormann prior** (so the prior smoothly passes *through* every charted SOUNDG instead of fighting it and creating bullseyes — then spanning insertion becomes safe even around soundings!).
+- **Adaptive / anisotropic TIN refinement & edge flipping (DDT / curvature-aligned / slope-aligned)** on coarse spanning chords where Band-3/4 triangles cut diagonally across bends or channels.
+- **Channel / shoal / wall-aware surface shaping** (e.g. connecting the existing cross-profile channel recognizer #142/#143 or concave/convex slope curvature from outer rungs + soundings).
+- **Multi-scale / harmonic / Laplace-Beltrami or screened-Poisson depth field on the refined TIN** (still TIN-only, exact vertices, bracket-safe!) that reconciles contours AND soundings in one coherent solve instead of stamp-then-relax.
+- **Stratified diagnostics:** use your text-only `--viewpoints` optics (upgrade them whenever blind!) to split Band-5 error by seabed regime (flat basin / steep slope / shoal / channel / bend ear / wide un-sounded gap) so you see *exactly* where Naive P1 loses badly to Band 5 and where P1 is already near-optimal.
+
+---
+HONEST MEASUREMENT & INVARIANTS (light guardrails, not a straitjacket)
+
+Hard invariants (from CLAUDE.md — non-negotiable):
+- Originals immutable (`originals_moved == 0`, `max_z_delta_orig == 0.0`), `bracket_violations == 0`, deterministic, TIN-only (no depth rasters, no synthetic constrained edges).
+- No catastrophe (no confetti explosion like 15 -> 254; reasonable Release wall time on 20k-280k vertex cells).
+
+Measure every serious idea across the **5-region Band 3/4 -> Band 5 corpus** + `trench_80` + `curvy`:
+- Band-5 `SOUNDG` depth RMSE ratio vs Naive (`< 1.00` wins)
+- Band-5 `shoal_overdepth_p95` (safety: predicting deeper than reality on shoals!)
+- Band-5 absent-level isobath error (e.g. 30 m in GR, and any other levels present in NO/AU/US Band 5 but absent in Band 3/4)
+- In-chart holdout `recon_ratio` / `ref_ratio` / `comp_ratio`
+- Wall time & vertex growth.
+
+---
+MORNING DELIVERABLES (on branch glm/enc-breakthrough, no push to master)
+
+1. Best clean implementation (only promote what genuinely wins across regions without regressions; if a bold idea wins on a specific regime, measure the trade-off honestly) + passing full `ctest`, clean `scripts/lint.sh`, 0 new `archcheck` clones.
+2. Complete `backlog/glm/enc_breakthrough/LAB_LOG.md` (every idea tried, numbers, text-viewpoint insights, and dead ends).
+3. Crisp `backlog/glm/enc_breakthrough/REPORT.md`:
+   - Executive summary: did we break the -1..-3% ceiling? Where did real gains come from, and where is the true information ceiling?
+   - Full 5-region Band 3/4 -> Band 5 table (Naive vs previous #150 default vs your best approaches).
+   - Stratified error breakdown (which seabed regimes actually improve and which don't).
+   - Verbatim text viewpoint cards showing the most revealing wins and remaining failures.
+   - Honest kill-log + concrete recommendation for what to build next.

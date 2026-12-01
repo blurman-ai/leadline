@@ -46,21 +46,38 @@ struct StripRefineParams
                               // this — on a flat wide strip the profile prior's tiny depth noise
                               // amplifies into large isobath wander (VP evidence, JP44MONC), while
                               // steep strips keep the trench_80 win (2-4% slopes there)
+  // enc_breakthrough Idea A (2026-12-01): sounding-residual correction field (sounding_field.h).
+  // The Hormann prior plus a Wendland-C2 partition-of-unity blend of the charted soundings' own
+  // prior residuals — the corrected prior PASSES THROUGH every ladder-span SOUNDG, so spanning
+  // insertion no longer stamps confetti bullseyes around measured depths and the contradiction
+  // guard becomes unnecessary (superseded, not tightened).
+  bool soundingField = false;         // apply prior += SoundingField::at(p) at every accepted candidate
+  double soundingFieldSupportM = 0.0; // 0 -> auto: max(10, 3 x median usable sounding spacing)
+  // enc_breakthrough: tighten every inserted height into the containing DEPARE [DRVAL1, DRVAL2]
+  // bracket (depare_index.h). Charted data only ever TIGHTENS the clamp — dredged channels collapse
+  // onto their exact project depth, shallow-band areas cap over-deep ears. Strip bracket stays
+  // authoritative where the two brackets disagree (disjoint DEPARE is counted, not applied).
+  bool depareClamp = false;
   // Production default = flat-ear-only (2026-12-01, #150): on real JP/GR ENC the sounding-blind
   // spanning prior always lost to Naive P1 (recon 1.03-1.34x, confetti components up to 16.9x);
   // densifying ONLY the flat bend-ear pockets is the one mechanism that never regresses a real
   // cell (JP44MONC recon 0.998-ref/14-vs-15 loops, GR4APP12 0.991x, GR3CFQQK 0.48x) while
   // trench_80-class sounding-sparse DTM terrain keeps its spanning win via spanning=true.
   bool flatEarsOnly = true;
-  bool spanning = false;      // ALSO densify coarse spanning chords with the Hormann profile prior
-                              // (auto: contradiction guard + 1% slope gate + insertion budget) —
-                              // the sounding-sparse/steep terrain regime (trench_80 -35%)
-  bool forceLin = false;      // regime switch: eq. 2 everywhere (no auto-C1 on interior strips) —
-                              // the rational Hermite bends, the linear profile stays smooth
-  bool residualPrior = false; // instead of skipping: blend the prior by the LOCAL RESIDUAL,
-                              // z = clamp(z + IDW(sounding_z - hormann_z(sounding_pos))), support
-                              // 0.75 x strip width — corrects toward the measured seabed while
-                              // keeping the profile's bend shape.
+  bool flatEarsShallowOnly = false; // skip flat-ear candidates whose polarity DEEPENS the pocket:
+                                    // in dredged estuaries / fjord flats the deepening profile stamps
+                                    // shelf-adjacent pockets toward the channel depth (measured
+                                    // 2026-12-01: US over-depth p95 1.50 -> 2.10 m); shallowing ears
+                                    // keep the safe direction
+  bool spanning = false;            // ALSO densify coarse spanning chords with the Hormann profile prior
+                                    // (auto: contradiction guard + 1% slope gate + insertion budget) —
+                                    // the sounding-sparse/steep terrain regime (trench_80 -35%)
+  bool forceLin = false;            // regime switch: eq. 2 everywhere (no auto-C1 on interior strips) —
+                                    // the rational Hermite bends, the linear profile stays smooth
+  bool residualPrior = false;       // instead of skipping: blend the prior by the LOCAL RESIDUAL,
+                                    // z = clamp(z + IDW(sounding_z - hormann_z(sounding_pos))), support
+                                    // 0.75 x strip width — corrects toward the measured seabed while
+                                    // keeping the profile's bend shape.
 };
 
 struct StripRefineStats
@@ -77,6 +94,10 @@ struct StripRefineStats
   int sndFreeVeto = 0;        // presence vetoes in pass 1 (autoRegime diagnostic)
   int sndFreeTotal = 0;       // candidates seen by the presence veto in pass 1
   bool sndFreeActive = false; // veto actually enforced after the auto-regime decision
+  int fieldApplied = 0;       // candidates whose height was corrected by the sounding field
+  double maxFieldCorr = 0.0;  // max |correction| actually applied (world m, diagnostic)
+  int depareClamped = 0;      // candidates tightened by a containing DEPARE bracket
+  int depareDisjoint = 0;     // DEPARE bracket disjoint from the strip bracket (strip kept)
 };
 
 struct StripRefineResult

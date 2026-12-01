@@ -1,0 +1,9 @@
+XB pair=/home/localadm/projects/leadline_glm_enc_breakthrough/data/enc/crossband/US3EC08M.chart->/home/localadm/projects/leadline_glm_enc_breakthrough/data/enc/crossband/US5BALAE.chart variant=relax levels=5 absent_iso=2
+XB surf nodes=186611 originals=179700 growth=1.038 wall_s=305.49
+XB snd n=287 in_hull=287 mean_abs=0.697 rmse=1.145 p95_abs=2.516 p95_over=1.236 max_over=4.975
+XB snd_bracketed n=287 mean_abs=0.697 rmse=1.145 p95_over=1.236
+XB snd_unbracketed n=0 mean_abs=0.000
+XB iso level=2 truth_segs=227 recon_segs=21741 comps=341 tiny=0 length_m=2702488
+XB iso_dev recon_to_truth n=140572 mean=114379.711 p95=237425.387 | truth_to_recon n=646 mean=359.075 p95=754.747
+XB iso level=4 truth_segs=295 recon_segs=21168 comps=340 tiny=0 length_m=2947008
+XB iso_dev recon_to_truth n=150083 mean=105206.144 p95=234630.234 | truth_to_recon n=857 mean=208.957 p95=459.215

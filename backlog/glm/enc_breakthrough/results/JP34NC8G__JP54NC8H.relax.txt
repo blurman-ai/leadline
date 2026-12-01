@@ -1,0 +1,5 @@
+XB pair=/home/localadm/projects/leadline_glm_enc_breakthrough/data/enc/crossband/JP34NC8G.chart->/home/localadm/projects/leadline_glm_enc_breakthrough/data/enc/crossband/JP54NC8H.chart variant=relax levels=6 absent_iso=0
+XB surf nodes=56394 originals=48496 growth=1.163 wall_s=8.94
+XB snd n=3862 in_hull=3862 mean_abs=6.069 rmse=8.633 p95_abs=17.832 p95_over=6.600 max_over=24.038
+XB snd_bracketed n=3570 mean_abs=5.328 rmse=7.253 p95_over=7.124
+XB snd_unbracketed n=292 mean_abs=15.125

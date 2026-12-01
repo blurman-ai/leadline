@@ -1,0 +1,5 @@
+XB pair=/home/localadm/projects/leadline_glm_enc_breakthrough/data/enc/crossband/NO3B1208.chart->/home/localadm/projects/leadline_glm_enc_breakthrough/data/enc/crossband/NO5D1311.chart variant=relax levels=22 absent_iso=0
+XB surf nodes=186956 originals=178007 growth=1.050 wall_s=101.87
+XB snd n=253 in_hull=253 mean_abs=14.559 rmse=19.433 p95_abs=49.000 p95_over=19.563 max_over=71.674
+XB snd_bracketed n=104 mean_abs=19.683 rmse=25.803 p95_over=23.829
+XB snd_unbracketed n=149 mean_abs=10.983

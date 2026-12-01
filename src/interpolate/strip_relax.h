@@ -35,6 +35,10 @@ struct StripRelaxParams
   double alphaNear = 0.30;
   double soundingRangeM = 0.0; // 0 -> max(0.65 x link, 0.5 x median sounding spacing), capped at 6 x link
   bool barrierLand = true;     // exclude depth<0 land neighbours across the level-0 coastline (130)
+  // enc_breakthrough: intersect each Inserted vertex's clamp bracket with the containing DEPARE
+  // [DRVAL1, DRVAL2] (depare_index.h) — charted data tightening the clamp; strip bracket wins on
+  // contradiction. Once per vertex in the plan, applied every sweep.
+  bool depareClamp = false;
 };
 
 struct StripRelaxStats
@@ -43,6 +47,8 @@ struct StripRelaxStats
   int pinned = 0;            // Original vertices kept bit-exact
   int noBracket = 0;         // Inserted without an honest chart bracket: left at the #146 prior
   int bracketViolations = 0; // Inserted outside their bracket after the final clamp (target 0)
+  int depareClamped = 0;     // vertices whose plan bracket was tightened by a DEPARE area
+  int depareDisjoint = 0;    // DEPARE bracket disjoint from the strip bracket (strip kept)
   int iterations = 0;
   double maxPriorShift = 0.0; // max |z_final - z_prior| over Inserted (elastic displacement, m)
 };

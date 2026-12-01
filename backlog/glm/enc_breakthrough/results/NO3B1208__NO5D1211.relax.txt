@@ -1,0 +1,9 @@
+XB pair=/home/localadm/projects/leadline_glm_enc_breakthrough/data/enc/crossband/NO3B1208.chart->/home/localadm/projects/leadline_glm_enc_breakthrough/data/enc/crossband/NO5D1211.chart variant=relax levels=22 absent_iso=2
+XB surf nodes=186956 originals=178007 growth=1.050 wall_s=101.69
+XB snd n=402 in_hull=402 mean_abs=26.435 rmse=37.152 p95_abs=87.000 p95_over=87.000 max_over=97.000
+XB snd_bracketed n=216 mean_abs=30.093 rmse=37.488 p95_over=70.000
+XB snd_unbracketed n=186 mean_abs=22.187
+XB iso level=30 truth_segs=315 recon_segs=45336 comps=202 tiny=0 length_m=3672696
+XB iso_dev recon_to_truth n=215167 mean=57773.947 p95=101902.506 | truth_to_recon n=650 mean=420.505 p95=1082.169
+XB iso level=40 truth_segs=79 recon_segs=44991 comps=220 tiny=0 length_m=3609288
+XB iso_dev recon_to_truth n=212052 mean=58665.087 p95=104463.566 | truth_to_recon n=189 mean=1578.798 p95=1891.295

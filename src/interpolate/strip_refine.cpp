@@ -15,8 +15,10 @@
 #include "dcel.h"
 #include "geomorph/contour_correspondence.h"
 #include "geomorph/flat_correct.h"
+#include "interpolate/depare_index.h"
 #include "interpolate/hormann_profile.h"
 #include "interpolate/refine.h"
+#include "interpolate/sounding_field.h"
 #include "interpolate/strip_common.h"
 #include "quantizer.h"
 
@@ -48,6 +50,11 @@ constexpr double kSpacingLinkFloor = 0.4;
 // Sounding-guard contradiction threshold, as a fraction of the bracket: a nearer sounding disagreeing
 // with the prior by more than a quarter of the rung gap vetoes the insertion (guard mode).
 constexpr double kGuardTheta = 0.25;
+// Sounding-field correction cap, as a fraction of the bracket: the Wendland field may move a
+// candidate's height by at most this share of (L2 - L1) — deepening is bounded the same way, so a
+// charted shoal cannot drag the corrected prior into an over-depth spike (measured 2026-12-01:
+// uncapped field GR5QQK01 max_over 21.0 -> 35.2 m).
+constexpr double kFieldCapTheta = 0.25;
 // Auto minimum spanning-strip slope: |L2-L1| / width below this = the isobath position is
 // slope-amplified and P1 bridging is already as good as any prior (measured 2026-12-01: separates
 // trench_80's 2-4% winning strips from JP44MONC's 0.26% flat strait).
@@ -266,7 +273,9 @@ struct RefineCtx
   double linkM = 0.0;
   const strip_detail::SoundingGrid *soundings = nullptr;
   double sndSpacingM = 0.0;
-  bool sndFreeActive = false; // presence veto enforced this pass (autoRegime-decided)
+  bool sndFreeActive = false;           // presence veto enforced this pass (autoRegime-decided)
+  const SoundingField *field = nullptr; // active sounding-residual correction (Idea A) or null
+  const DepareIndex *depare = nullptr;  // active DEPARE bracket clamp or null
 };
 
 // Bracket of face f's strip: flat pocket polarity, or the span face's corner rungs (only faces whose
@@ -280,7 +289,12 @@ Bracket faceBracket(const TinField &cur, const Dcel &dcel, int f, RefineCtx &ctx
   }
   if (fs.flat)
   {
-    return flatBracket(cur, dcel, f, *ctx.ll, fs.rung);
+    Bracket out = flatBracket(cur, dcel, f, *ctx.ll, fs.rung);
+    if (ctx.params->flatEarsShallowOnly && out.ok && out.i2 > fs.rung)
+    {
+      return Bracket{}; // deepening polarity: vetoed in the shallow-ears regime
+    }
+    return out;
   }
   if (ctx.params->flatEarsOnly && !ctx.params->spanning)
   {
@@ -321,7 +335,7 @@ double profileZ(RefineCtx &ctx, const Bracket &b, const Point &p)
   // Use Hormann C1 (eq. 4/5) on interior strips where both outer rungs carry true cross-slope
   // curvature; stay linear on boundary / 2-rung strips where eq. 5 degenerates to one-sided slopes.
   const bool hasOuter = b.i1 > 0 && b.i2 + 1 < static_cast<int>(ctx.ll->levels.size());
-  const double raw = (!ctx.params->forceLin && (ctx.params->useC1 || hasOuter)) ? hs.c1 : hs.lin;
+  const double raw = hormannPrior(hs, ctx.params->useC1 || hasOuter, ctx.params->forceLin);
   if (raw < b.l1 || raw > b.l2)
   {
     ++ctx.stats->bracketViolations;
@@ -346,7 +360,7 @@ double priorAt(RefineCtx &ctx, const Bracket &b, const Point &q)
     return std::numeric_limits<double>::quiet_NaN();
   }
   const bool hasOuter = b.i1 > 0 && b.i2 + 1 < static_cast<int>(ctx.ll->levels.size());
-  return (ctx.params->useC1 || hasOuter) && !ctx.params->forceLin ? hs.c1 : hs.lin;
+  return hormannPrior(hs, ctx.params->useC1 || hasOuter, ctx.params->forceLin);
 }
 
 // Stricter presence veto: any charted sounding near the candidate -> it owns the surface.
@@ -444,6 +458,42 @@ bool spanningGates(RefineCtx &ctx, const Bracket &b, const TinField &cur, int f)
   return faceMeanEdgeM(cur, f, *ctx.quant) <= spanLimit;
 }
 
+// Idea A height correction: prior += Wendland field, capped at kFieldCapTheta x bracket, re-clamped
+// strictly inside the strip bracket.
+double applySoundingField(RefineCtx &ctx, const Bracket &b, const Point &p, double z)
+{
+  const double eps = kBracketEps * (b.l2 - b.l1);
+  const double corrCap = kFieldCapTheta * (b.l2 - b.l1);
+  const double corr = std::clamp(ctx.field->at(p), -corrCap, corrCap);
+  ++ctx.stats->fieldApplied;
+  ctx.stats->maxFieldCorr = std::max(ctx.stats->maxFieldCorr, std::abs(corr));
+  return std::clamp(z + corr, b.l1 + eps, b.l2 - eps);
+}
+
+// DEPARE bracket clamp: intersect the strip bracket with the containing area's [DRVAL1, DRVAL2];
+// a DISJOINT area is contradictory chart data — the strip bracket stays authoritative (counted).
+double applyDepareClamp(RefineCtx &ctx, const Bracket &b, const Point &p, double z)
+{
+  const std::optional<DepareRange> hit = ctx.depare->containing(p);
+  if (!hit.has_value())
+  {
+    return z;
+  }
+  if (hit->zmin > b.l2 || hit->zmax < b.l1)
+  {
+    ++ctx.stats->depareDisjoint;
+    return z;
+  }
+  const double dzMin = std::max(b.l1, hit->zmin);
+  const double dzMax = std::min(b.l2, hit->zmax);
+  if (z < dzMin || z > dzMax)
+  {
+    ++ctx.stats->depareClamped;
+    return std::clamp(z, dzMin, dzMax);
+  }
+  return z;
+}
+
 std::optional<Candidate> faceCandidate(const TinField &cur, const Dcel &dcel, int f, RefineCtx &ctx)
 {
   const Bracket b = faceBracket(cur, dcel, f, ctx);
@@ -452,12 +502,9 @@ std::optional<Candidate> faceCandidate(const TinField &cur, const Dcel &dcel, in
     return std::nullopt;
   }
   const Point p = faceCentroid(cur, f);
-  if (!strictlyInsideFace(cur, f, p))
-  {
-    ++ctx.stats->rejected;
-    return std::nullopt;
-  }
-  if (spanningGates(ctx, b, cur, f) || guardVeto(ctx, b, p))
+  // Idea A: the sounding field supersedes the contradiction guard (the corrected prior honours the
+  // soundings the guard was vetoing against).
+  if (!strictlyInsideFace(cur, f, p) || spanningGates(ctx, b, cur, f) || (ctx.field == nullptr && guardVeto(ctx, b, p)))
   {
     ++ctx.stats->rejected;
     return std::nullopt;
@@ -467,6 +514,14 @@ std::optional<Candidate> faceCandidate(const TinField &cur, const Dcel &dcel, in
   {
     ++ctx.stats->rejected;
     return std::nullopt;
+  }
+  if (ctx.field != nullptr && !ctx.field->empty())
+  {
+    z = applySoundingField(ctx, b, p, z);
+  }
+  if (ctx.depare != nullptr)
+  {
+    z = applyDepareClamp(ctx, b, p, z);
   }
   z = residualBlend(ctx, b, p, z);
   return Candidate{p, z, b.widthM, faceMeanEdgeM(cur, f, *ctx.quant), f, b.i1, b.i2};
@@ -551,15 +606,53 @@ TinField runRefinePasses(TinField cur, RefineCtx &ctx, int maxPasses)
   return cur;
 }
 
+// Optional prior-correction machinery for one stripRefine run (built only when enabled).
+struct RefineAux
+{
+  std::optional<SoundingField> field;
+  std::optional<DepareIndex> depare;
+};
+
+RefineAux buildAux(const SparseChart &chart, const LevelLines &ll, const Quantizer &quant,
+                   const StripRefineParams &params)
+{
+  RefineAux aux;
+  if (params.soundingField)
+  {
+    aux.field.emplace(chart, ll, quant, SoundingFieldParams{params.soundingFieldSupportM});
+  }
+  if (params.depareClamp)
+  {
+    aux.depare.emplace(chart.depare, quant, 100.0);
+  }
+  return aux;
+}
+
+// Provenance + flat-face census before the passes run (startRefine) and the budget/bounds bookkeeping
+// after them (finishRefine) — stripRefine stays an orchestration shell.
+void startRefine(StripRefineResult &res, const CdtInput &in, const TinField &tin)
+{
+  res.input = in;
+  res.originalNodeCount = static_cast<int>(in.nodes.size());
+  res.stats.flatBefore = flatFaceCount(tin);
+}
+
+TinField finishRefine(StripRefineResult &res, TinField cur, RefineCtx &ctx, const StripRefineParams &params)
+{
+  res.stats.budget = params.insertBudget > 0 ? params.insertBudget : std::max(1024, res.originalNodeCount);
+  cur = runRefinePasses(cur, ctx, params.maxPasses);
+  res.stats.sndFreeActive = params.soundingFree;
+  res.stats.flatAfter = flatFaceCount(cur);
+  return cur;
+}
+
 } // namespace
 
 StripRefineResult stripRefine(const TinField &tin, const CdtInput &in, const SparseChart &chart,
                               const StripRefineParams &params)
 {
   StripRefineResult res;
-  res.input = in;
-  res.originalNodeCount = static_cast<int>(in.nodes.size());
-  res.stats.flatBefore = flatFaceCount(tin);
+  startRefine(res, in, tin);
   const Quantizer quant(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
   const LevelLines ll = buildLevelLines(chart);
   const double linkM = medianLinkM(in, quant);
@@ -568,12 +661,21 @@ StripRefineResult stripRefine(const TinField &tin, const CdtInput &in, const Spa
   const double sndSpacingM = strip_detail::medianSoundingSpacingM(chart.soundings, quant);
   const strip_detail::SoundingGrid soundings(chart.soundings, quant,
                                              std::max(1.0, std::max(linkM, 0.25 * sndSpacingM)));
-  RefineCtx ctx{&ll,   &quant,     &params,     &res.input,         &taken, &grid, &res.stats,
-                linkM, &soundings, sndSpacingM, params.soundingFree};
-  res.stats.budget = params.insertBudget > 0 ? params.insertBudget : std::max(1024, res.originalNodeCount);
-  res.tin = runRefinePasses(tin, ctx, params.maxPasses);
-  res.stats.sndFreeActive = params.soundingFree;
-  res.stats.flatAfter = flatFaceCount(res.tin);
+  const RefineAux aux = buildAux(chart, ll, quant, params);
+  RefineCtx ctx{&ll,
+                &quant,
+                &params,
+                &res.input,
+                &taken,
+                &grid,
+                &res.stats,
+                linkM,
+                &soundings,
+                sndSpacingM,
+                params.soundingFree,
+                aux.field.has_value() ? &aux.field.value() : nullptr,
+                aux.depare.has_value() ? &aux.depare.value() : nullptr};
+  res.tin = finishRefine(res, tin, ctx, params);
   return res;
 }
 

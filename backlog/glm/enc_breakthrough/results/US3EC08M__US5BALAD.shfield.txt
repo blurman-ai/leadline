@@ -1,0 +1,2 @@
+XB striprefine inserted=2132 rejected=2026 guard=0 field=4158 max_field_corr=1.825 budget=179700 capped=0 bracket_viol=0 passes=2 depare=0
+XB striprelax relaxed=746 no_bracket=0 max_shift=0.999 iters=24

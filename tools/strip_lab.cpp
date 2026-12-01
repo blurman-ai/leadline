@@ -80,7 +80,8 @@ void usage(const char *prog)
                "usage: %s curvy [--holdout L] [--at WX WY] [--insert WX WY Z | --oracle-at WX WY]\n"
                "          [--window M] [--step M] [--n N] [--strip-refine] [--strip-c1]\n"
                "          [--strip-span M] [--strip-spacing M] [--strip-passes N]\n"
-               "          [--strip-guard] [--strip-residual]\n"
+               "          [--strip-guard] [--strip-residual] [--strip-field] [--strip-field-support M]\n"
+               "          [--strip-ears-shallow] [--depare-clamp]\n"
                "          [--strip-relax] [--relax-alpha A] [--relax-range M] [--relax-iters N]\n"
                "          [--viewpoints K] [--truth-chart PATH]\n"
                "       %s --chart PATH [same options]   (real chart: --oracle-at invalid)\n"
@@ -183,6 +184,23 @@ bool parseArgs(int argc, char **argv, Args &a)
     else if (arg == "--strip-residual")
     {
       a.strip.residualPrior = true;
+    }
+    else if (arg == "--strip-field")
+    {
+      a.strip.soundingField = true; // Idea A: sounding-residual correction field (spanning-safe prior)
+    }
+    else if (arg == "--strip-field-support" && i + 1 < argc)
+    {
+      a.strip.soundingFieldSupportM = std::atof(argv[++i]);
+    }
+    else if (arg == "--depare-clamp")
+    {
+      a.strip.depareClamp = true;
+      a.relax.depareClamp = true;
+    }
+    else if (arg == "--strip-ears-shallow")
+    {
+      a.strip.flatEarsShallowOnly = true;
     }
     else if (arg == "--strip-spanning")
     {

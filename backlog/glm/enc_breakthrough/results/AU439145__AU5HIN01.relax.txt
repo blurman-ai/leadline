@@ -1,0 +1,5 @@
+XB pair=/home/localadm/projects/leadline_glm_enc_breakthrough/data/enc/crossband/AU439145.chart->/home/localadm/projects/leadline_glm_enc_breakthrough/data/enc/crossband/AU5HIN01.chart variant=relax levels=8 absent_iso=0
+XB surf nodes=287746 originals=279593 growth=1.029 wall_s=144.43
+XB snd n=349 in_hull=349 mean_abs=1.279 rmse=1.829 p95_abs=3.900 p95_over=1.188 max_over=2.384
+XB snd_bracketed n=251 mean_abs=1.475 rmse=2.085 p95_over=0.586
+XB snd_unbracketed n=98 mean_abs=0.776

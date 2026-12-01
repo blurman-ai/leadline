@@ -1,0 +1,16 @@
+XB pair=/home/localadm/projects/leadline_glm_enc_breakthrough/data/enc/crossband/AU439145.chart->/home/localadm/projects/leadline_glm_enc_breakthrough/data/enc/crossband/AU5HAS01.chart variant=naive levels=8 absent_iso=0
+XB surf nodes=279593 originals=279593 growth=1.000 wall_s=65.38
+XB snd n=417 in_hull=417 mean_abs=0.957 rmse=1.457 p95_abs=2.700 p95_over=1.447 max_over=2.779
+XB snd_bracketed n=289 mean_abs=1.131 rmse=1.690 p95_over=1.625
+XB snd_unbracketed n=128 mean_abs=0.561
+XB strata kind=dsnd bucket=0-100 n=83 rmse=0.797 mean_over=0.094 mean_under=-0.245 p95_over=0.972
+XB strata kind=dsnd bucket=100-250 n=226 rmse=1.613 mean_over=0.395 mean_under=-0.748 p95_over=1.867
+XB strata kind=dsnd bucket=250-500 n=108 rmse=1.506 mean_over=0.472 mean_under=-0.569 p95_over=1.721
+XB strata kind=drung bucket=0-100 n=267 rmse=1.551 mean_over=0.349 mean_under=-0.672 p95_over=1.759
+XB strata kind=drung bucket=100-250 n=107 rmse=1.323 mean_over=0.445 mean_under=-0.480 p95_over=2.300
+XB strata kind=drung bucket=250-500 n=41 rmse=1.168 mean_over=0.177 mean_under=-0.485 p95_over=1.376
+XB strata kind=drung bucket=500-1000 n=2 rmse=0.018 mean_over=0.000 mean_under=-0.013 p95_over=0.000
+XB strata kind=slope bucket=0-1% n=417 rmse=1.457 mean_over=0.355 mean_under=-0.601 p95_over=1.759
+XB strata kind=depth bucket=0-5 n=184 rmse=0.906 mean_over=0.437 mean_under=-0.215 p95_over=1.400
+XB strata kind=depth bucket=5-10 n=75 rmse=2.110 mean_over=0.308 mean_under=-1.065 p95_over=1.882
+XB strata kind=depth bucket=10-20 n=158 rmse=1.592 mean_over=0.282 mean_under=-0.831 p95_over=2.497

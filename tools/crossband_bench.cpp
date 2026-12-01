@@ -18,18 +18,27 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <map>
 #include <numeric>
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "chart.h"
 #include "contour_extract.h"
 #include "contour_tin.h"
 #include "geomorph/segment_index.h"
+#include "interpolate/aniso_estimator.h"
+#include "interpolate/ddt.h"
+#include "interpolate/depare_index.h"
+#include "interpolate/hormann_profile.h"
 #include "interpolate/sample.h"
+#include "interpolate/strip_common.h"
 #include "interpolate/strip_refine.h"
 #include "interpolate/strip_relax.h"
 #include "quantizer.h"
@@ -95,7 +104,16 @@ struct Args
   double holdout = 0.0;
   double isoStep = 25.0;
   double sampleStep = 25.0;
-  bool spanning = false; // --strip-spanning: sounding-sparse terrain regime (see strip_refine.h)
+  bool spanning = false;        // --strip-spanning: sounding-sparse terrain regime (see strip_refine.h)
+  bool stripField = false;      // --strip-field: Idea A sounding-residual correction prior
+  double fieldSupportM = 0.0;   // --strip-field-support M (0 -> auto)
+  double relaxAlpha = -1.0;     // --relax-alpha A (<0 -> default 0.30 tether)
+  int relaxIters = -1;          // --relax-iters N (<0 -> default 24 sweeps)
+  bool depareClamp = false;     // --depare-clamp: DEPARE [DRVAL1,DRVAL2] bracket on inserted heights
+  bool earsShallowOnly = false; // --strip-ears-shallow: veto deepening flat-ear candidates
+  bool ddt = false;             // --ddt: DDT edge-swap pass on the final TIN (topology only)
+  double ddtMinGain = 0.01;     // --ddt-min-gain: flip significance threshold
+  double ddtAlign = 0.0;        // --ddt-align: structure-alignment term weight
 };
 
 bool parseArgs(int argc, char **argv, Args &a)
@@ -131,6 +149,42 @@ bool parseArgs(int argc, char **argv, Args &a)
     {
       a.spanning = true;
     }
+    else if (arg == "--strip-field")
+    {
+      a.stripField = true;
+    }
+    else if (arg == "--strip-field-support" && i + 1 < argc)
+    {
+      a.fieldSupportM = std::atof(argv[++i]);
+    }
+    else if (arg == "--relax-alpha" && i + 1 < argc)
+    {
+      a.relaxAlpha = std::atof(argv[++i]);
+    }
+    else if (arg == "--relax-iters" && i + 1 < argc)
+    {
+      a.relaxIters = std::atoi(argv[++i]);
+    }
+    else if (arg == "--depare-clamp")
+    {
+      a.depareClamp = true;
+    }
+    else if (arg == "--strip-ears-shallow")
+    {
+      a.earsShallowOnly = true;
+    }
+    else if (arg == "--ddt")
+    {
+      a.ddt = true;
+    }
+    else if (arg == "--ddt-min-gain" && i + 1 < argc)
+    {
+      a.ddtMinGain = std::atof(argv[++i]);
+    }
+    else if (arg == "--ddt-align" && i + 1 < argc)
+    {
+      a.ddtAlign = std::atof(argv[++i]);
+    }
     else
     {
       return false;
@@ -139,28 +193,77 @@ bool parseArgs(int argc, char **argv, Args &a)
   return !a.coarsePath.empty() && !a.truthPath.empty();
 }
 
-// Densified coarse surface per --variant, mirroring strip_bench's buildDensifiedMesh paths.
-Stage4Mesh buildVariant(const SparseChart &chart, const std::string &variant, bool spanning)
+// Idea C: DDT edge-swap pass over the built mesh — topology only (originals' coords/depths and
+// constraints untouched, Dyn-Levin-Rippa ABN + optional feature alignment).
+void applyDdt(const Args &args, Stage4Mesh &mesh, const SparseChart &chart)
+{
+  if (!args.ddt)
+  {
+    return;
+  }
+  const DdtResult dr = ddtSwap(mesh.tin, chart.scaleX, args.ddtMinGain, args.ddtAlign);
+  mesh.tin = dr.tin;
+  mesh.dcel = buildDcel(mesh.tin.ct);
+  mesh.af = buildAnisoField(mesh.tin, mesh.dcel, AnisoParams{});
+  std::fprintf(stderr, "XB ddt flips=%d abn=%.4f->%.4f\n", dr.flips, dr.abnBefore, dr.abnAfter);
+}
+
+// Densified coarse surface per --variant, mirroring strip_bench's buildDensifiedMesh paths; also
+// carries the appended Steiner nodes so strata can attribute errors to the insertions.
+struct VariantBuild
+{
+  Stage4Mesh mesh;
+  std::vector<Point> inserted;
+};
+
+VariantBuild buildVariant(const SparseChart &chart, const std::string &variant, const Args &args)
 {
   if (variant == "naive")
   {
-    return buildMeshFromChart(chart);
+    Stage4Mesh mesh = buildMeshFromChart(chart);
+    applyDdt(args, mesh, chart);
+    return VariantBuild{std::move(mesh), {}};
   }
   const Stage4Mesh base = buildMeshFromChart(chart);
   const CdtInput in = cdtInputFromChart(chart);
   StripRefineParams sp;
-  sp.spanning = spanning;
-  sp.flatEarsOnly = !spanning;
+  sp.spanning = args.spanning;
+  sp.flatEarsOnly = !args.spanning;
+  sp.soundingField = args.stripField;
+  sp.soundingFieldSupportM = args.fieldSupportM;
+  sp.depareClamp = args.depareClamp;
+  sp.flatEarsShallowOnly = args.earsShallowOnly;
   const StripRefineResult rr = stripRefine(base.tin, in, chart, sp);
   CdtInput densified = rr.input;
+  std::fprintf(stderr,
+               "XB striprefine inserted=%d rejected=%d guard=%d field=%d max_field_corr=%.3f budget=%d "
+               "capped=%d bracket_viol=%d passes=%d depare=%d\n",
+               rr.stats.inserted, rr.stats.rejected, rr.stats.guardSkipped, rr.stats.fieldApplied,
+               rr.stats.maxFieldCorr, rr.stats.budget, rr.stats.budgetCapped, rr.stats.bracketViolations,
+               rr.stats.passes, rr.stats.depareClamped);
+  const std::vector<Point> inserted(densified.nodes.begin() + static_cast<std::ptrdiff_t>(rr.originalNodeCount),
+                                    densified.nodes.end());
   if (variant == "relax")
   {
     StripRelaxParams rp;
     rp.originalNodeCount = rr.originalNodeCount;
+    if (args.relaxAlpha >= 0.0)
+    {
+      rp.alphaNear = args.relaxAlpha;
+    }
+    if (args.relaxIters >= 0)
+    {
+      rp.iterations = args.relaxIters;
+    }
+    rp.depareClamp = args.depareClamp;
     const StripRelaxResult rl = stripRelax(rr.tin, densified, chart, rp);
     densified = rl.input;
+    std::fprintf(stderr, "XB striprelax relaxed=%d no_bracket=%d max_shift=%.3f iters=%d\n", rl.stats.relaxed,
+                 rl.stats.noBracket, rl.stats.maxPriorShift, rl.stats.iterations);
   }
-  return buildMeshFromCdtInput(densified, base.quant, chart);
+  Stage4Mesh mesh = buildMeshFromCdtInput(densified, base.quant, chart);
+  applyDdt(args, mesh, chart);
+  return VariantBuild{std::move(mesh), inserted};
 }
 
 struct ErrStats
@@ -332,6 +435,314 @@ void isoDeviation(const std::vector<Segment> &recon, const std::vector<Segment> 
                p95(devRecon), nTruth, nTruth ? sumTruthToRecon / nTruth : 0.0, p95(devTruth));
 }
 
+// ---- Stratified error diagnostics (enc_breakthrough): WHERE does the Band-5 error live? ----
+// Each truth sounding in the coarse hull is bucketed by four local-regime keys of the COARSE chart:
+//   dsnd  — distance to the nearest charted coarse SOUNDG (sounded vs un-sounded seabed);
+//   drung — distance to the nearest charted isobath of any rung (mid-strip vs near-data);
+//   slope — |grad z| of the local P1 face (flat basin / gentle shelf / steep wall);
+//   depth — the truth depth itself (ladder band).
+// For every bucket: n, rmse, mean over-depth (surface deeper than truth, +) and mean under-depth
+// (surface shallower, -, printed negative), p95 over-depth. All in metres.
+
+struct StrataAgg
+{
+  int n = 0;
+  double sumSq = 0.0;
+  double sumOver = 0.0;
+  double sumUnder = 0.0;
+  std::vector<double> overs;
+};
+
+struct SndSample
+{
+  double err = 0.0;       // z_coarse - z_truth (+: surface deeper)
+  double dsnd = 0.0;      // world m to nearest coarse cartographic sounding
+  double drung = 0.0;     // world m to nearest coarse isobath (any rung)
+  double slope = 0.0;     // |grad z| of the containing P1 face, world m per m
+  double depth = 0.0;     // truth depth
+  double dsteiner = -1.0; // world m to nearest INSERTED vertex (-1: naive variant, no insertions)
+  double wx = 0.0;        // world position (coarse frame) — the worst-site cards' coordinates
+  double wy = 0.0;
+  double zSurface = 0.0;
+  double zDepMin = 0.0; // containing DEPARE bracket (zDepMax < zDepMin = none)
+  double zDepMax = -1.0;
+  double sndDepth = -1.0; // nearest charted coarse sounding: depth (-1 = none within 2 km) + distance
+  double sndDist = -1.0;
+};
+
+// Index of the bucket v falls into given ascending edge list.
+std::size_t bucketIndex(double v, const std::vector<double> &edges)
+{
+  std::size_t i = 0;
+  while (i < edges.size() && v >= edges[i])
+  {
+    ++i;
+  }
+  return i;
+}
+
+void printStrata(const std::string &kind, const std::vector<std::string> &labels, std::vector<StrataAgg> &agg)
+{
+  for (std::size_t i = 0; i < labels.size(); ++i)
+  {
+    StrataAgg &a = agg[i];
+    if (a.n == 0)
+    {
+      continue;
+    }
+    double p95Over = 0.0;
+    if (!a.overs.empty())
+    {
+      std::sort(a.overs.begin(), a.overs.end());
+      p95Over = a.overs[static_cast<std::size_t>(std::ceil(0.95 * static_cast<double>(a.overs.size()))) - 1];
+    }
+    const double meanOver = a.sumOver / static_cast<double>(a.n);
+    const double meanUnder = a.sumUnder / static_cast<double>(a.n);
+    std::fprintf(stderr, "XB strata kind=%s bucket=%s n=%d rmse=%.3f mean_over=%.3f mean_under=%.3f p95_over=%.3f\n",
+                 kind.c_str(), labels[i].c_str(), a.n, std::sqrt(a.sumSq / static_cast<double>(a.n)), meanOver,
+                 meanUnder, p95Over);
+  }
+}
+
+using StrataKeyFn = double (*)(const SndSample &);
+
+// Accumulate one key function's buckets and print its rows; edges.size() == labels.size() - 1.
+void strataRows(const std::string &kind, const std::vector<double> &edges, const std::vector<std::string> &labels,
+                const std::vector<SndSample> &samples, StrataKeyFn key)
+{
+  std::vector<StrataAgg> agg(labels.size());
+  for (const SndSample &s : samples)
+  {
+    StrataAgg &a = agg[bucketIndex(key(s), edges)];
+    a.n += 1;
+    a.sumSq += s.err * s.err;
+    a.sumOver += std::max(0.0, s.err);
+    a.sumUnder += std::min(0.0, s.err);
+    if (s.err > 0.0)
+    {
+      a.overs.push_back(s.err);
+    }
+  }
+  printStrata(kind, labels, agg);
+}
+
+// P1 gradient magnitude of the face containing q (world metres); 0 when q is off-mesh.
+double faceSlopeAt(const Stage4Mesh &mesh, const Point &q, int hint)
+{
+  const int f = locateFace(mesh.dcel, q, hint);
+  if (f < 0)
+  {
+    return 0.0;
+  }
+  const Triangle &t = mesh.tin.ct.mesh.triangles[static_cast<std::size_t>(f)];
+  const Point *p[3] = {&mesh.tin.ct.mesh.vertices[static_cast<std::size_t>(t.a)],
+                       &mesh.tin.ct.mesh.vertices[static_cast<std::size_t>(t.b)],
+                       &mesh.tin.ct.mesh.vertices[static_cast<std::size_t>(t.c)]};
+  const double *z = &mesh.tin.depth[static_cast<std::size_t>(t.a)];
+  const Quantizer &quant = mesh.quant;
+  const double ex[2] = {static_cast<double>(p[1]->x - p[0]->x), static_cast<double>(p[1]->y - p[0]->y)};
+  const double ey[2] = {static_cast<double>(p[2]->x - p[0]->x), static_cast<double>(p[2]->y - p[0]->y)};
+  double de[2] = {z[1] - z[0], z[2] - z[0]};
+  const double det = ex[0] * ey[1] - ex[1] * ey[0];
+  if (det == 0.0)
+  {
+    return 0.0;
+  }
+  const double gx = (de[0] * ey[1] - de[1] * ey[0]) / det / quant.scaleX();
+  const double gy = (ex[0] * de[1] - ex[1] * de[0]) / det / quant.scaleY();
+  return std::hypot(gx, gy);
+}
+
+// Distance to the nearest charted isobath over ALL coarse ladder rungs (world metres).
+double nearestRungM(const LevelLines &ll, const Point &q, const Quantizer &quant)
+{
+  double best = std::numeric_limits<double>::infinity();
+  std::array<double, 2> p{static_cast<double>(q.x), static_cast<double>(q.y)};
+  std::array<double, 2> out{};
+  for (std::size_t i = 0; i < ll.levels.size(); ++i)
+  {
+    if (ll.nearestOnRung(static_cast<int>(i), p, out))
+    {
+      best = std::min(best, strip_detail::worldLen(quant, out[0] - p[0], out[1] - p[1]));
+    }
+  }
+  return best;
+}
+
+// Per-truth-sounding regime context + the stratified error tables. `inserted` carries the variant's
+// appended Steiner nodes (empty for naive): kind=dsteiner then attributes each error sample to the
+// distance of the nearest insertion, separating "the ears did it" from "the chords did it".
+void stratifySoundings(const Stage4Mesh &mesh, const SparseChart &truth, const SparseChart &coarse, const Affine &aff,
+                       const std::vector<Point> &inserted)
+{
+  const Quantizer &quant = mesh.quant;
+  const strip_detail::SoundingGrid snd(coarse.soundings, quant, 100.0);
+  const LevelLines ll = buildLevelLines(coarse);
+  const DepareIndex depareIdx(coarse.depare, quant, 100.0);
+  std::vector<Sounding> steinerSnd;
+  steinerSnd.reserve(inserted.size());
+  for (const Point &p : inserted)
+  {
+    steinerSnd.push_back(Sounding{p, 0.0, SoundingRole::Cartographic});
+  }
+  const strip_detail::SoundingGrid steinerGrid(steinerSnd, quant, 50.0);
+  std::vector<SndSample> samples;
+  int hint = 0;
+  for (const Sounding &s : truth.soundings)
+  {
+    const double wx = aff.sx * static_cast<double>(s.pos.x) / truth.scaleX + aff.tx;
+    const double wy = aff.sy * static_cast<double>(s.pos.y) / truth.scaleY + aff.ty;
+    const Point q = mesh.quant.toGrid(wx, wy);
+    const std::optional<double> z = sampleDepth(mesh.tin, mesh.dcel, q, hint);
+    if (!z.has_value())
+    {
+      continue;
+    }
+    hint = 0;
+    SndSample sm;
+    sm.err = *z - s.depth;
+    sm.depth = s.depth;
+    sm.dsnd = snd.nearestWithinM(q, 2000.0);
+    sm.drung = nearestRungM(ll, q, quant);
+    sm.slope = faceSlopeAt(mesh, q, 0);
+    sm.wx = wx;
+    sm.wy = wy;
+    sm.zSurface = *z;
+    const std::optional<DepareRange> hit = depareIdx.containing(q);
+    if (hit.has_value())
+    {
+      sm.zDepMin = hit->zmin;
+      sm.zDepMax = hit->zmax;
+    }
+    std::vector<strip_detail::SoundingEntry> nearSnd;
+    snd.collectWithin(q, 2000.0, nearSnd);
+    double bestSnd = std::numeric_limits<double>::infinity();
+    for (const strip_detail::SoundingEntry &e : nearSnd)
+    {
+      const double d = strip_detail::worldLen(quant, q.x - e.pos.x, q.y - e.pos.y);
+      if (d < bestSnd)
+      {
+        bestSnd = d;
+        sm.sndDepth = e.depth;
+      }
+    }
+    sm.sndDist = std::isfinite(bestSnd) ? bestSnd : -1.0;
+    if (!steinerSnd.empty())
+    {
+      const double d = steinerGrid.nearestWithinM(q, 500.0);
+      sm.dsteiner = std::isfinite(d) ? d : 501.0;
+    }
+    samples.push_back(sm);
+  }
+  const std::vector<double> distEdges = {100.0, 250.0, 500.0, 1000.0};
+  const std::vector<std::string> distLabels = {"0-100", "100-250", "250-500", "500-1000", ">1000"};
+  const std::vector<double> slopeEdges = {0.01, 0.03, 0.10};
+  const std::vector<std::string> slopeLabels = {"0-1%", "1-3%", "3-10%", ">10%"};
+  const std::vector<double> depthEdges = {5.0, 10.0, 20.0, 50.0, 100.0};
+  const std::vector<std::string> depthLabels = {"0-5", "5-10", "10-20", "20-50", "50-100", ">100"};
+  strataRows("dsnd", distEdges, distLabels, samples, [](const SndSample &s) { return s.dsnd; });
+  strataRows("drung", distEdges, distLabels, samples, [](const SndSample &s) { return s.drung; });
+  strataRows("slope", slopeEdges, slopeLabels, samples, [](const SndSample &s) { return s.slope; });
+  strataRows("depth", depthEdges, depthLabels, samples, [](const SndSample &s) { return s.depth; });
+  if (!steinerSnd.empty())
+  {
+    const std::vector<double> insEdges = {50.0, 150.0, 500.0};
+    const std::vector<std::string> insLabels = {"0-50", "50-150", "150-500", ">500"};
+    strataRows("dsteiner", insEdges, insLabels, samples, [](const SndSample &s) { return s.dsteiner; });
+  }
+  // Worst-site cards: top-K |error| truth soundings with their local regime context (the text
+  // optics for cross-band pairs — in-chart strip_lab cards sample the coarse cell, missing the
+  // small truth footprint; these are tied to the Band-5 metric itself).
+  std::vector<std::size_t> order(samples.size());
+  for (std::size_t i = 0; i < order.size(); ++i)
+  {
+    order[i] = i;
+  }
+  const int topK = std::min<int>(5, static_cast<int>(order.size()));
+  std::partial_sort(order.begin(), order.begin() + topK, order.end(), [&samples](std::size_t a, std::size_t b)
+                    { return std::abs(samples[a].err) > std::abs(samples[b].err); });
+  for (int k = 0; k < topK; ++k)
+  {
+    const SndSample &sm = samples[order[static_cast<std::size_t>(k)]];
+    std::fprintf(stderr,
+                 "XB worst_site k=%d err=%+.3f z=%.3f truth=%.3f wx=%.1f wy=%.1f drung=%.0f slope=%.4f "
+                 "depare=%.1f-%.1f near_snd=%.1f@%.0fm\n",
+                 k + 1, sm.err, sm.zSurface, sm.depth, sm.wx, sm.wy, sm.drung, sm.slope, sm.zDepMin, sm.zDepMax,
+                 sm.sndDepth, sm.sndDist);
+  }
+}
+
+// ---- DEPARE range-clamp potential probe (enc_breakthrough) ----
+// The coarse chart's DEPARE areas carry an honest depth bracket [DRVAL1, DRVAL2] per region — data
+// the interpolator currently ignores (JP deep fairway is DEPARE [20,200] while the contour ladder
+// tops out at 30 m; NO fjord basins are bracketed to 650 m; dredged channels are exact zmin==zmax).
+// This probe measures what a clamp z <- clamp(z, zmin, zmax) of the containing area would do to the
+// Band-5 sounding error — pure sampling-side arithmetic, the TIN stays untouched (the product-side
+// clamp on inserted heights lives in src/interpolate/depare_index.{h,cpp}).
+
+// Sampling-side DEPARE clamp potential: raw vs clamped error over the same truth soundings.
+void depareClampProbe(const Stage4Mesh &mesh, const SparseChart &truth, const SparseChart &coarse, const Affine &aff)
+{
+  const DepareIndex idx(coarse.depare, mesh.quant, 100.0);
+  if (idx.empty())
+  {
+    std::fprintf(stderr, "XB depare_clamp n_in=0 (no depare)\n");
+    return;
+  }
+  double sqRaw = 0.0;
+  double sqClamped = 0.0;
+  int n = 0;
+  int nIn = 0;
+  int lifts = 0;
+  int ceilings = 0;
+  std::vector<double> overRaw;
+  std::vector<double> overClamped;
+  int hint = 0;
+  for (const Sounding &s : truth.soundings)
+  {
+    const double wx = aff.sx * static_cast<double>(s.pos.x) / truth.scaleX + aff.tx;
+    const double wy = aff.sy * static_cast<double>(s.pos.y) / truth.scaleY + aff.ty;
+    const Point q = mesh.quant.toGrid(wx, wy);
+    const std::optional<double> z = sampleDepth(mesh.tin, mesh.dcel, q, hint);
+    if (!z.has_value())
+    {
+      continue;
+    }
+    hint = 0;
+    double zc = *z;
+    const std::optional<DepareRange> hit = idx.containing(q);
+    if (hit.has_value())
+    {
+      ++nIn;
+      const double zClamped = std::clamp(*z, hit->zmin, hit->zmax);
+      lifts += zClamped > *z ? 1 : 0;
+      ceilings += zClamped < *z ? 1 : 0;
+      zc = zClamped;
+    }
+    const double eRaw = *z - s.depth;
+    const double eCl = zc - s.depth;
+    sqRaw += eRaw * eRaw;
+    sqClamped += eCl * eCl;
+    overRaw.push_back(std::max(0.0, eRaw));
+    overClamped.push_back(std::max(0.0, eCl));
+    ++n;
+  }
+  auto p95 = [](std::vector<double> v)
+  {
+    if (v.empty())
+    {
+      return 0.0;
+    }
+    std::sort(v.begin(), v.end());
+    return v[static_cast<std::size_t>(std::ceil(0.95 * static_cast<double>(v.size()))) - 1];
+  };
+  std::fprintf(stderr,
+               "XB depare_clamp n=%d n_in=%d rmse_raw=%.3f rmse_clamped=%.3f lifts=%d ceilings=%d "
+               "p95_over_raw=%.3f p95_over_clamped=%.3f\n",
+               n, nIn, n > 0 ? std::sqrt(sqRaw / n) : 0.0, n > 0 ? std::sqrt(sqClamped / n) : 0.0, lifts, ceilings,
+               p95(overRaw), p95(overClamped));
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -375,7 +786,8 @@ int main(int argc, char **argv)
   }
 
   const auto t0 = std::chrono::steady_clock::now();
-  const Stage4Mesh mesh = buildVariant(coarse, args.variant, args.spanning);
+  const VariantBuild built = buildVariant(coarse, args.variant, args);
+  const Stage4Mesh &mesh = built.mesh;
   const double wall = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
   std::size_t originals = 0;
   {
@@ -389,6 +801,8 @@ int main(int argc, char **argv)
                originals, growth, wall);
 
   evalSoundings(mesh, truth, aff, ladderMin, ladderMax);
+  depareClampProbe(mesh, truth, coarse, aff);
+  stratifySoundings(mesh, truth, coarse, aff, built.inserted);
 
   for (const double level : absent)
   {

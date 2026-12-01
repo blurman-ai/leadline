@@ -6,10 +6,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <utility>
 
 #include "dcel.h"
 #include "geomorph/contour_correspondence.h"
+#include "interpolate/depare_index.h"
 #include "interpolate/hormann_profile.h"
 #include "interpolate/strip_common.h"
 #include "quantizer.h"
@@ -122,6 +124,7 @@ struct SweepCtx
   const std::vector<double> *alpha = nullptr;
   const std::vector<RelaxBracket> *brackets = nullptr;
   const std::vector<bool> *pinned = nullptr;
+  const std::vector<DepareRange> *depareRanges = nullptr;
 };
 
 // One synchronous Jacobi sweep in fixed vertex-index order: reads ONLY the previous buffer, writes the
@@ -147,6 +150,11 @@ void relaxSweep(const SweepCtx &ctx, const std::vector<double> &z, std::vector<d
     const RelaxBracket &b = (*ctx.brackets)[v];
     zNext[v] = (1.0 - (*ctx.alpha)[v]) * (acc / wsum) + (*ctx.alpha)[v] * (*ctx.prior)[v];
     zNext[v] = std::clamp(zNext[v], b.l1, b.l2);
+    if (v < ctx.depareRanges->size() && (*ctx.depareRanges)[v].zmax >= (*ctx.depareRanges)[v].zmin)
+    {
+      const DepareRange &dz = (*ctx.depareRanges)[v];
+      zNext[v] = std::clamp(zNext[v], std::max(b.l1, dz.zmin), std::min(b.l2, dz.zmax));
+    }
   }
 }
 
@@ -155,7 +163,8 @@ struct RelaxPlan
 {
   std::vector<bool> pinned;
   std::vector<RelaxBracket> brackets;
-  std::vector<double> alpha; // 1.0 = keep the #146 prior untouched
+  std::vector<double> alpha;       // 1.0 = keep the #146 prior untouched
+  std::vector<DepareRange> depare; // tightened clamp per vertex (zmin > zmax = none/disjoint)
 };
 
 struct PlanCtx
@@ -168,7 +177,29 @@ struct PlanCtx
   int originalCount = 0;
   StripRelaxStats *stats = nullptr;
   RelaxPlan *plan = nullptr;
+  const DepareIndex *depare = nullptr;
 };
+
+// Intersect the vertex's strip bracket with its containing DEPARE area; a DISJOINT area is
+// contradictory chart data — the strip bracket stays authoritative (counted, not applied).
+void planDepareBracket(std::size_t v, PlanCtx &c)
+{
+  const std::optional<DepareRange> hit = c.depare->containing(c.tin->ct.mesh.vertices[v]);
+  if (!hit.has_value())
+  {
+    return;
+  }
+  const RelaxBracket &b = c.plan->brackets[v];
+  if (hit->zmin <= b.l2 && hit->zmax >= b.l1)
+  {
+    c.plan->depare[v] = DepareRange{std::max(b.l1, hit->zmin), std::min(b.l2, hit->zmax)};
+    ++c.stats->depareClamped;
+  }
+  else
+  {
+    ++c.stats->depareDisjoint;
+  }
+}
 
 void planVertex(std::size_t v, PlanCtx &c)
 {
@@ -186,6 +217,10 @@ void planVertex(std::size_t v, PlanCtx &c)
   {
     const double d = c.soundings->nearestWithinM(c.tin->ct.mesh.vertices[v], c.rangeM);
     c.plan->alpha[v] = c.params->alphaNear + (1.0 - c.params->alphaNear) * std::min(1.0, d / c.rangeM);
+  }
+  if (c.depare != nullptr)
+  {
+    planDepareBracket(v, c);
   }
 }
 
@@ -210,6 +245,7 @@ RelaxPlan initPlan(std::size_t n, int originalCount)
   plan.pinned.assign(n, false);
   plan.brackets.assign(n, RelaxBracket{});
   plan.alpha.assign(n, 1.0);
+  plan.depare.assign(n, DepareRange{1.0, 0.0}); // zmin > zmax = no DEPARE tightening here
   for (int i = 0; i < originalCount; ++i)
   {
     plan.pinned[static_cast<std::size_t>(i)] = true;
@@ -231,7 +267,14 @@ RelaxPlan preparePlan(const TinField &tin, const CdtInput &in, const SparseChart
   RelaxPlan plan = initPlan(n, originalCount);
   stats.pinned = originalCount;
   const LevelLines ll = buildLevelLines(chart);
-  PlanCtx ctx{&tin, &ll, &soundings, &params, rangeM, originalCount, &stats, &plan};
+  std::optional<DepareIndex> depare;
+  if (params.depareClamp)
+  {
+    depare.emplace(chart.depare, quant, 100.0);
+  }
+  PlanCtx ctx{&tin,    &ll,    &soundings,
+              &params, rangeM, originalCount,
+              &stats,  &plan,  depare.has_value() ? &depare.value() : nullptr};
   for (std::size_t v = static_cast<std::size_t>(originalCount); v < n; ++v)
   {
     planVertex(v, ctx);
@@ -284,7 +327,7 @@ StripRelaxResult stripRelax(const TinField &tin, const CdtInput &in, const Spars
   const Quantizer quant(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
   RelaxPlan plan = preparePlan(tin, in, chart, params, res.stats);
   std::vector<std::vector<RingNeighbor>> ring = buildRing(dcel, tin.depth, quant, params.barrierLand);
-  SweepCtx sweep{&ring, &tin.depth, &plan.alpha, &plan.brackets, &plan.pinned};
+  SweepCtx sweep{&ring, &tin.depth, &plan.alpha, &plan.brackets, &plan.pinned, &plan.depare};
 
   std::vector<double> z = tin.depth;
   std::vector<double> zNext(tin.depth.size(), 0.0);

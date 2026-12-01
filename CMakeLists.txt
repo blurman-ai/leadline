@@ -77,6 +77,8 @@ add_library(leadline_core
   src/interpolate/local_quad.cpp
   src/interpolate/coons.cpp
   src/interpolate/refine.cpp
+  src/interpolate/depare_index.cpp
+  src/interpolate/sounding_field.cpp
   src/interpolate/strip_refine.cpp
   src/interpolate/strip_relax.cpp
   src/interpolate/ddt.cpp
@@ -425,6 +427,7 @@ add_executable(leadline_tests
   tests/point_probe_test.cpp
   tests/scoreboard_test.cpp
   tests/strip_bench_test.cpp
+  tests/depare_index_test.cpp
   tests/strip_refine_test.cpp
   tests/strip_relax_test.cpp
   tests/strip_pipeline_test.cpp

@@ -80,11 +80,13 @@ inline int findLevelIndex(const std::vector<double> &levels, double depth)
   return -1;
 }
 
-// Cartographic sounding with its charted depth (grid position + metres).
+// Cartographic sounding with its charted depth (grid position + metres). index = position in the
+// source chart's soundings vector (SoundingField residuals align by it; -1 = not tracked).
 struct SoundingEntry
 {
   Point pos;
   double depth = 0.0;
+  int index = -1;
 };
 
 // Bucket grid over cartographic soundings for bounded nearest / collect queries (world metres;
@@ -97,13 +99,15 @@ public:
   SoundingGrid(const std::vector<Sounding> &soundings, const Quantizer &quant, double cellM)
       : quant_(quant), cell_(cellM > 0.0 ? cellM : 1.0)
   {
+    int next = 0;
     for (const Sounding &s : soundings)
     {
+      const int index = next++;
       if (s.role != SoundingRole::Cartographic)
       {
         continue;
       }
-      cells_[worldCellKey(quant_, s.pos, cell_)].push_back(SoundingEntry{s.pos, s.depth});
+      cells_[worldCellKey(quant_, s.pos, cell_)].push_back(SoundingEntry{s.pos, s.depth, index});
     }
   }
 

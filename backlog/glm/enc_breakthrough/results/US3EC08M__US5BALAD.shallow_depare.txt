@@ -1,0 +1,29 @@
+XB striprefine inserted=2161 rejected=2024 guard=0 field=0 max_field_corr=0.000 budget=179700 capped=0 bracket_viol=0 passes=2 depare=158
+XB striprelax relaxed=732 no_bracket=0 max_shift=0.896 iters=24
+XB pair=/home/localadm/projects/leadline_glm_enc_breakthrough/data/enc/crossband/US3EC08M.chart->/home/localadm/projects/leadline_glm_enc_breakthrough/data/enc/crossband/US5BALAD.chart variant=relax levels=5 absent_iso=2
+XB surf nodes=181861 originals=179700 growth=1.012 wall_s=324.75
+XB snd n=624 in_hull=624 mean_abs=0.835 rmse=1.129 p95_abs=2.389 p95_over=1.484 max_over=4.389
+XB snd_bracketed n=624 mean_abs=0.835 rmse=1.129 p95_over=1.484
+XB snd_unbracketed n=0 mean_abs=0.000
+XB depare_clamp n=624 n_in=624 rmse_raw=1.129 rmse_clamped=1.129 lifts=5 ceilings=3 p95_over_raw=1.484 p95_over_clamped=1.484
+XB strata kind=dsnd bucket=0-100 n=23 rmse=0.152 mean_over=0.086 mean_under=-0.011 p95_over=0.477
+XB strata kind=dsnd bucket=100-250 n=54 rmse=0.837 mean_over=0.147 mean_under=-0.449 p95_over=1.434
+XB strata kind=dsnd bucket=250-500 n=204 rmse=1.051 mean_over=0.122 mean_under=-0.705 p95_over=1.493
+XB strata kind=dsnd bucket=500-1000 n=274 rmse=0.957 mean_over=0.213 mean_under=-0.544 p95_over=1.800
+XB strata kind=dsnd bucket=>1000 n=69 rmse=2.018 mean_over=1.189 mean_under=-0.412 p95_over=4.094
+XB strata kind=drung bucket=0-100 n=114 rmse=0.788 mean_over=0.192 mean_under=-0.436 p95_over=1.084
+XB strata kind=drung bucket=100-250 n=124 rmse=0.914 mean_over=0.241 mean_under=-0.408 p95_over=1.484
+XB strata kind=drung bucket=250-500 n=120 rmse=0.936 mean_over=0.164 mean_under=-0.564 p95_over=1.466
+XB strata kind=drung bucket=500-1000 n=164 rmse=1.240 mean_over=0.272 mean_under=-0.669 p95_over=3.237
+XB strata kind=drung bucket=>1000 n=102 rmse=1.608 mean_over=0.580 mean_under=-0.669 p95_over=4.104
+XB strata kind=slope bucket=0-1% n=624 rmse=1.129 mean_over=0.281 mean_under=-0.555 p95_over=2.920
+XB strata kind=depth bucket=0-5 n=277 rmse=1.181 mean_over=0.608 mean_under=-0.221 p95_over=3.200
+XB strata kind=depth bucket=5-10 n=347 rmse=1.086 mean_over=0.020 mean_under=-0.821 p95_over=0.300
+XB strata kind=dsteiner bucket=0-50 n=3 rmse=1.057 mean_over=0.855 mean_under=0.000 p95_over=1.721
+XB strata kind=dsteiner bucket=50-150 n=24 rmse=0.584 mean_over=0.366 mean_under=-0.075 p95_over=1.362
+XB strata kind=dsteiner bucket=150-500 n=183 rmse=0.987 mean_over=0.266 mean_under=-0.456 p95_over=1.670
+XB strata kind=dsteiner bucket=>500 n=414 rmse=1.210 mean_over=0.278 mean_under=-0.630 p95_over=3.240
+XB iso level=2 truth_segs=171 recon_segs=7399 comps=36 tiny=0 length_m=1637523
+XB iso_dev recon_to_truth n=76631 mean=104855.413 p95=232750.466 | truth_to_recon n=496 mean=611.954 p95=1922.578
+XB iso level=4 truth_segs=518 recon_segs=8105 comps=79 tiny=0 length_m=1803928
+XB iso_dev recon_to_truth n=84341 mean=103240.841 p95=227970.411 | truth_to_recon n=1426 mean=627.560 p95=1885.122

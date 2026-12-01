@@ -1,0 +1,23 @@
+XB striprefine inserted=7898 rejected=9178 guard=0 field=17076 max_field_corr=2.500 budget=48496 capped=0 bracket_viol=0 passes=2
+XB striprelax relaxed=2550 no_bracket=0 max_shift=4.740 iters=24
+XB pair=/home/localadm/projects/leadline_glm_enc_breakthrough/data/enc/crossband/JP34NC8G.chart->/home/localadm/projects/leadline_glm_enc_breakthrough/data/enc/crossband/JP54NC8H.chart variant=relax levels=6 absent_iso=0
+XB surf nodes=56394 originals=48496 growth=1.163 wall_s=9.52
+XB snd n=3862 in_hull=3862 mean_abs=6.100 rmse=8.676 p95_abs=17.714 p95_over=6.567 max_over=24.038
+XB snd_bracketed n=3570 mean_abs=5.358 rmse=7.299 p95_over=7.046
+XB snd_unbracketed n=292 mean_abs=15.175
+XB strata kind=dsnd bucket=0-100 n=227 rmse=7.254 mean_over=0.172 mean_under=-3.627 p95_over=5.873
+XB strata kind=dsnd bucket=100-250 n=628 rmse=9.385 mean_over=0.713 mean_under=-6.159 p95_over=10.098
+XB strata kind=dsnd bucket=250-500 n=1349 rmse=9.241 mean_over=1.046 mean_under=-5.611 p95_over=14.757
+XB strata kind=dsnd bucket=500-1000 n=1154 rmse=8.307 mean_over=1.121 mean_under=-4.557 p95_over=13.397
+XB strata kind=dsnd bucket=>1000 n=504 rmse=7.536 mean_over=1.165 mean_under=-4.484 p95_over=17.800
+XB strata kind=drung bucket=0-100 n=1261 rmse=9.778 mean_over=0.597 mean_under=-6.520 p95_over=8.961
+XB strata kind=drung bucket=100-250 n=1213 rmse=8.045 mean_over=1.093 mean_under=-4.471 p95_over=9.092
+XB strata kind=drung bucket=250-500 n=557 rmse=8.780 mean_over=1.667 mean_under=-4.300 p95_over=18.030
+XB strata kind=drung bucket=500-1000 n=395 rmse=8.644 mean_over=1.153 mean_under=-5.206 p95_over=18.503
+XB strata kind=drung bucket=>1000 n=436 rmse=6.632 mean_over=0.727 mean_under=-3.857 p95_over=17.800
+XB strata kind=slope bucket=0-1% n=3862 rmse=8.676 mean_over=0.979 mean_under=-5.121 p95_over=14.823
+XB strata kind=depth bucket=0-5 n=618 rmse=6.357 mean_over=4.001 mean_under=-0.542 p95_over=17.529
+XB strata kind=depth bucket=5-10 n=533 rmse=5.249 mean_over=1.664 mean_under=-2.359 p95_over=12.827
+XB strata kind=depth bucket=10-20 n=1260 rmse=7.294 mean_over=0.237 mean_under=-5.686 p95_over=8.398
+XB strata kind=depth bucket=20-50 n=1449 rmse=11.179 mean_over=0.083 mean_under=-7.554 p95_over=3.243
+XB strata kind=depth bucket=50-100 n=2 rmse=38.100 mean_over=0.000 mean_under=-37.844 p95_over=0.000

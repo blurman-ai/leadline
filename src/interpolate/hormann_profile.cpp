@@ -146,4 +146,9 @@ HormannSample hormannAtDepth(const LevelLines &ll, const std::array<double, 2> &
   return HormannSample{};
 }
 
+double hormannPrior(const HormannSample &s, bool c1Wanted, bool forceLin)
+{
+  return !forceLin && c1Wanted ? s.c1 : s.lin;
+}
+
 } // namespace leadline
