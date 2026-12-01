@@ -25,6 +25,8 @@ using namespace leadline;
 namespace
 {
 
+StripRefineParams spanningParams(); // defined below (spanning-regime test params)
+
 // The two #148 surfaces: the synthetic curved slope (FULL chart, no holdout — the production path)
 // and the real S-57 fixture.
 std::vector<SparseChart> pipelineCharts()
@@ -134,16 +136,28 @@ std::string isoBytes(const std::vector<IsoLevel> &isos)
   return out;
 }
 
+// The mechanisms under test here (profile-z spanning insertions, bend recovery, sounding pull on
+// Steiner tails) live in the SPANNING regime; production defaults are ears-only for real-ENC
+// safety (#150, 2026-12-01).
+StripRefineParams spanningParams()
+{
+  StripRefineParams p;
+  p.spanning = true;
+  p.flatEarsOnly = false;
+  return p;
+}
+
 } // namespace
 
 // originals-exact end-to-end: the strip pipeline (refine + relax) keeps every source chart node —
 // soundings, contour vertices, walls — at its exact coordinate and depth, and never adds constraints.
+
 LL_TEST(strip_pipeline_originals_exact)
 {
   for (const SparseChart &chart : pipelineCharts())
   {
     const CdtInput base = cdtInputFromChart(chart);
-    const StripSurface strip = buildStripSurface(chart);
+    const StripSurface strip = buildStripSurface(chart, spanningParams(), {});
     REQUIRE(strip.input.nodes.size() > base.nodes.size());
     CHECK(strip.originalNodeCount == static_cast<int>(base.nodes.size()));
     for (std::size_t i = 0; i < base.nodes.size(); ++i)
@@ -171,7 +185,7 @@ LL_TEST(strip_pipeline_iso_bracket)
 {
   for (const SparseChart &chart : pipelineCharts())
   {
-    const StripSurface strip = buildStripSurface(chart);
+    const StripSurface strip = buildStripSurface(chart, spanningParams(), {});
     const Stage4Mesh mesh =
         buildMeshFromCdtInput(strip.input, Quantizer(chart.scaleX, chart.scaleY, chart.originX, chart.originY), chart);
     const DensifyParams p;
@@ -271,7 +285,7 @@ LL_TEST(strip_pipeline_byte_determinism)
 
   for (int run = 0; run < 2; ++run)
   {
-    const StripSurface strip = buildStripSurface(chart);
+    const StripSurface strip = buildStripSurface(chart, spanningParams(), {});
     const Stage4Mesh stripMesh = buildMeshFromCdtInput(strip.input, mesh.quant, chart);
     const DensifyParams p;
     const std::vector<IsoLevel> isos = densifyAdaptive(strip.tin, chart.scaleX, p, densifiedLevels(chart, p));

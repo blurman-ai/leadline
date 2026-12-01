@@ -5,6 +5,7 @@
 
 #include "chart.h"
 #include "geomorph/contour_graph.h"
+#include "geomorph/segment_index.h"
 
 namespace leadline
 {
@@ -18,11 +19,17 @@ namespace leadline
 // paper's Laplace refinement fixes C0 cracks at medial axes, not strip-interior accuracy). The
 // monotone scheme keeps the estimate INSIDE the strip bracket by construction — no clamp needed.
 
-// Chart isobaths stitched into lines and grouped by ladder rung (build once per chart).
+// Chart isobaths stitched into lines and grouped by ladder rung (build once per chart). Each rung
+// carries an R-tree over its segments (#150): rung distances and strip widths are queried per face
+// per pass, and a linear segment scan on a 20k-vertex cell costs ~69 s.
 struct LevelLines
 {
   std::vector<double> levels; // ascending ladder
   std::vector<std::vector<ContourLine>> byLevel;
+  std::vector<SegmentIndex> index; // per-level, over byLevel[i] segments (grid coordinates)
+
+  // Nearest point on rung `i` (grid units); false when the rung has no geometry.
+  [[nodiscard]] bool nearestOnRung(int i, const std::array<double, 2> &p, std::array<double, 2> &q) const;
 };
 
 [[nodiscard]] LevelLines buildLevelLines(const SparseChart &chart);

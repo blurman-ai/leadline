@@ -1,0 +1,310 @@
+#include "geomorph/segment_index.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <limits>
+#include <numeric>
+#include <utility>
+
+namespace leadline
+{
+
+namespace
+{
+
+using Vec2 = std::array<double, 2>;
+
+double dist2ToSeg(const Vec2 &p, const SegmentIndex::Seg &s)
+{
+  const double ex = s.b[0] - s.a[0];
+  const double ey = s.b[1] - s.a[1];
+  const double len2 = ex * ex + ey * ey;
+  double t = 0.0;
+  if (len2 > 0.0)
+  {
+    t = ((p[0] - s.a[0]) * ex + (p[1] - s.a[1]) * ey) / len2;
+    t = std::clamp(t, 0.0, 1.0);
+  }
+  const double dx = s.a[0] + t * ex - p[0];
+  const double dy = s.a[1] + t * ey - p[1];
+  return dx * dx + dy * dy;
+}
+
+// Sign of the z-component of (b-a) x (c-a); 0 exactly on the line.
+double orientSign(const Vec2 &a, const Vec2 &b, const Vec2 &c)
+{
+  const double v = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  return v > 0.0 ? 1.0 : (v < 0.0 ? -1.0 : 0.0);
+}
+
+bool segmentsProperCross(const SegmentIndex::Seg &s, const Vec2 &p, const Vec2 &q)
+{
+  const double s1 = orientSign(s.a, s.b, p);
+  const double s2 = orientSign(s.a, s.b, q);
+  if (s1 == 0.0 || s2 == 0.0 || s1 == s2)
+  {
+    return false;
+  }
+  const double s3 = orientSign(p, q, s.a);
+  const double s4 = orientSign(p, q, s.b);
+  return s3 != 0.0 && s4 != 0.0 && s3 != s4;
+}
+
+// Deterministic best-first heap order: strictly closer first; distance ties by node index.
+bool heapAfter(const std::pair<double, int> &x, const std::pair<double, int> &y)
+{
+  return x.first > y.first || (x.first == y.first && x.second > y.second);
+}
+
+// STR packing key: the coordinate midpoint of an interval (segment extent or node bbox extent).
+double midCoord(double a, double b) { return 0.5 * (a + b); }
+
+} // namespace
+
+void SegmentIndex::build(const std::vector<std::pair<Point, Point>> &segs)
+{
+  std::vector<std::pair<Vec2, Vec2>> segsD;
+  segsD.reserve(segs.size());
+  for (const auto &[a, b] : segs)
+  {
+    segsD.push_back({Vec2{static_cast<double>(a.x), static_cast<double>(a.y)},
+                     Vec2{static_cast<double>(b.x), static_cast<double>(b.y)}});
+  }
+  build(segsD);
+}
+
+void SegmentIndex::build(const std::vector<std::pair<Vec2, Vec2>> &segsD)
+{
+  segs_.clear();
+  segOrder_.clear();
+  nodes_.clear();
+  children_.clear();
+  segs_.reserve(segsD.size());
+  for (const auto &[a, b] : segsD)
+  {
+    segs_.push_back(Seg{a, b});
+  }
+  if (segs_.empty())
+  {
+    return;
+  }
+  packLeaves();
+  std::size_t levelFirst = 0;
+  std::size_t levelCount = nodes_.size();
+  while (levelCount > 1)
+  {
+    const std::size_t parentsBefore = nodes_.size();
+    packUpper(levelFirst, levelCount);
+    levelFirst = parentsBefore; // the parents packUpper just appended are the next level
+    levelCount = nodes_.size() - levelFirst;
+  }
+}
+
+// STR packing, first level: sort segment indices by center x, slice into kLeafCap leaves.
+void SegmentIndex::packLeaves()
+{
+  segOrder_.resize(segs_.size());
+  std::iota(segOrder_.begin(), segOrder_.end(), std::size_t{0});
+  const auto centerX = [this](std::size_t i) { return midCoord(segs_[i].a[0], segs_[i].b[0]); };
+  std::sort(segOrder_.begin(), segOrder_.end(),
+            [&centerX](std::size_t i, std::size_t j) { return centerX(i) < centerX(j); });
+  for (std::size_t first = 0; first < segOrder_.size(); first += kLeafCap)
+  {
+    Node n;
+    n.first = static_cast<int>(first);
+    n.count = static_cast<int>(std::min<std::size_t>(kLeafCap, segOrder_.size() - first));
+    appendNode(n);
+  }
+}
+
+// One upper STR level: pack the current level's nodes by center y into parents of kNodeCap
+// children (flattened into children_). Parents are appended after their (already built) children.
+void SegmentIndex::packUpper(std::size_t levelFirst, std::size_t levelCount)
+{
+  std::vector<std::size_t> order(levelCount);
+  std::iota(order.begin(), order.end(), levelFirst);
+  const auto centerY = [this](std::size_t i) { return midCoord(nodes_[i].mn[1], nodes_[i].mx[1]); };
+  std::sort(order.begin(), order.end(), [&centerY](std::size_t i, std::size_t j) { return centerY(i) < centerY(j); });
+  for (std::size_t first = 0; first < order.size(); first += kNodeCap)
+  {
+    Node n;
+    n.count = static_cast<int>(std::min<std::size_t>(kNodeCap, order.size() - first));
+    n.child = static_cast<int>(children_.size());
+    children_.insert(children_.end(), order.begin() + static_cast<std::ptrdiff_t>(first),
+                     order.begin() + static_cast<std::ptrdiff_t>(first + n.count));
+    appendNode(n);
+  }
+}
+
+// Append a node and compute its bbox (children precede parents, so the bbox is final here).
+void SegmentIndex::appendNode(const Node &n)
+{
+  nodes_.push_back(n);
+  finishNode(static_cast<int>(nodes_.size()) - 1);
+}
+
+// Grow [mn, mx] to include p.
+void growBbox(Vec2 &mn, Vec2 &mx, const Vec2 &p)
+{
+  mn[0] = std::min(mn[0], p[0]);
+  mn[1] = std::min(mn[1], p[1]);
+  mx[0] = std::max(mx[0], p[0]);
+  mx[1] = std::max(mx[1], p[1]);
+}
+
+// Recompute a node's bbox from its leaf entries or children (children precede parents in nodes_).
+void SegmentIndex::finishNode(int nodeIdx)
+{
+  Node &n = nodes_[static_cast<std::size_t>(nodeIdx)];
+  Vec2 mn{std::numeric_limits<double>::max(), std::numeric_limits<double>::max()};
+  Vec2 mx{std::numeric_limits<double>::lowest(), std::numeric_limits<double>::lowest()};
+  if (n.child < 0)
+  {
+    for (int k = 0; k < n.count; ++k)
+    {
+      const Seg &s = segs_[segOrder_[static_cast<std::size_t>(n.first + k)]];
+      growBbox(mn, mx, s.a);
+      growBbox(mn, mx, s.b);
+    }
+  }
+  else
+  {
+    for (int k = 0; k < n.count; ++k)
+    {
+      const Node &c = nodes_[static_cast<std::size_t>(children_[static_cast<std::size_t>(n.child + k)])];
+      growBbox(mn, mx, c.mn);
+      growBbox(mn, mx, c.mx);
+    }
+  }
+  n.mn = mn;
+  n.mx = mx;
+}
+
+double SegmentIndex::bboxDist2(const Vec2 &p, const Node &n)
+{
+  const double dx = p[0] < n.mn[0] ? n.mn[0] - p[0] : (p[0] > n.mx[0] ? p[0] - n.mx[0] : 0.0);
+  const double dy = p[1] < n.mn[1] ? n.mn[1] - p[1] : (p[1] > n.mx[1] ? p[1] - n.mx[1] : 0.0);
+  return dx * dx + dy * dy;
+}
+
+bool SegmentIndex::bboxOverlap(const Node &n, const Vec2 &p, const Vec2 &q)
+{
+  const double mnX = std::min(p[0], q[0]);
+  const double mxX = std::max(p[0], q[0]);
+  const double mnY = std::min(p[1], q[1]);
+  const double mxY = std::max(p[1], q[1]);
+  return n.mn[0] <= mxX && n.mx[0] >= mnX && n.mn[1] <= mxY && n.mx[1] >= mnY;
+}
+
+// Clamped projection of p onto segment s.
+void projectOnSeg(const Vec2 &p, const SegmentIndex::Seg &s, Vec2 &out)
+{
+  const double ex = s.b[0] - s.a[0];
+  const double ey = s.b[1] - s.a[1];
+  const double len2 = ex * ex + ey * ey;
+  double t = len2 > 0.0 ? ((p[0] - s.a[0]) * ex + (p[1] - s.a[1]) * ey) / len2 : 0.0;
+  t = std::clamp(t, 0.0, 1.0);
+  out = {s.a[0] + t * ex, s.a[1] + t * ey};
+}
+
+// Leaf scan: merge the leaf's segments into the (distance, segment-index) best.
+void SegmentIndex::leafBest(const Vec2 &p, const Node &n, double &bestD2, std::size_t &bestSeg) const
+{
+  for (int k = 0; k < n.count; ++k)
+  {
+    const std::size_t si = segOrder_[static_cast<std::size_t>(n.first + k)];
+    const double sd = dist2ToSeg(p, segs_[si]);
+    if (sd < bestD2 || (sd == bestD2 && si < bestSeg))
+    {
+      bestD2 = sd;
+      bestSeg = si;
+    }
+  }
+}
+
+bool SegmentIndex::nearest(const Vec2 &p, Vec2 &out) const
+{
+  if (segs_.empty())
+  {
+    return false;
+  }
+  // Best-first descent: the heap pops the closest bbox first, so `bestD2` tightens quickly and any
+  // subtree with bboxDist2 > bestD2 cannot hold a closer segment (prune). `>` keeps equal-distance
+  // subtrees alive so the lowest-segment-index tie-break sees every equidistant candidate.
+  std::vector<std::pair<double, int>> heap;
+  double bestD2 = std::numeric_limits<double>::max();
+  std::size_t bestSeg = 0;
+  heap.push_back({bboxDist2(p, nodes_.back()), static_cast<int>(nodes_.size()) - 1}); // nodes_.back() = root
+  while (!heap.empty())
+  {
+    std::pop_heap(heap.begin(), heap.end(), heapAfter);
+    const auto [d2, idx] = heap.back();
+    heap.pop_back();
+    if (d2 > bestD2)
+    {
+      break;
+    }
+    const Node &n = nodes_[static_cast<std::size_t>(idx)];
+    if (n.child < 0)
+    {
+      leafBest(p, n, bestD2, bestSeg);
+    }
+    else
+    {
+      for (int k = 0; k < n.count; ++k)
+      {
+        const int c = children_[static_cast<std::size_t>(n.child + k)];
+        heap.push_back({bboxDist2(p, nodes_[static_cast<std::size_t>(c)]), c});
+        std::push_heap(heap.begin(), heap.end(), heapAfter);
+      }
+    }
+  }
+  projectOnSeg(p, segs_[bestSeg], out);
+  return true;
+}
+
+// Leaf test: proper crossing of p->q with any of the leaf's segments (packed order).
+bool SegmentIndex::leafCrosses(const Vec2 &p, const Vec2 &q, const Node &n) const
+{
+  for (int k = 0; k < n.count; ++k)
+  {
+    if (segmentsProperCross(segs_[segOrder_[static_cast<std::size_t>(n.first + k)]], p, q))
+    {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool SegmentIndex::crossesAny(const Vec2 &p, const Vec2 &q) const
+{
+  if (segs_.empty())
+  {
+    return false;
+  }
+  // Depth-first over overlapping subtrees, children in packed order: the first crossing found is
+  // deterministic, and most queries return from the top levels.
+  std::vector<int> stack{0};
+  while (!stack.empty())
+  {
+    const int idx = stack.back();
+    stack.pop_back();
+    const Node &n = nodes_[static_cast<std::size_t>(idx)];
+    if (!bboxOverlap(n, p, q))
+    {
+      continue;
+    }
+    if (n.child < 0 && leafCrosses(p, q, n))
+    {
+      return true;
+    }
+    for (int k = 0; n.child >= 0 && k < n.count; ++k)
+    {
+      stack.push_back(children_[static_cast<std::size_t>(n.child + k)]);
+    }
+  }
+  return false;
+}
+
+} // namespace leadline

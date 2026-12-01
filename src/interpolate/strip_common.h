@@ -4,11 +4,14 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
+#include <map>
 #include <set>
 #include <utility>
 #include <vector>
 
 #include "cdt_input.h"
+#include "chart.h"
 #include "point.h"
 #include "quantizer.h"
 
@@ -75,6 +78,122 @@ inline int findLevelIndex(const std::vector<double> &levels, double depth)
     }
   }
   return -1;
+}
+
+// Cartographic sounding with its charted depth (grid position + metres).
+struct SoundingEntry
+{
+  Point pos;
+  double depth = 0.0;
+};
+
+// Bucket grid over cartographic soundings for bounded nearest / collect queries (world metres;
+// map-keyed, so an answer never depends on iteration order; ring scans run in fixed dx/dy order).
+// Ignores NeatlineSupport scaffolding (095). Shared by strip_relax (tether weight) and
+// strip_refine (sounding guard / residual prior, #150).
+class SoundingGrid
+{
+public:
+  SoundingGrid(const std::vector<Sounding> &soundings, const Quantizer &quant, double cellM)
+      : quant_(quant), cell_(cellM > 0.0 ? cellM : 1.0)
+  {
+    for (const Sounding &s : soundings)
+    {
+      if (s.role != SoundingRole::Cartographic)
+      {
+        continue;
+      }
+      cells_[worldCellKey(quant_, s.pos, cell_)].push_back(SoundingEntry{s.pos, s.depth});
+    }
+  }
+
+  [[nodiscard]] bool empty() const { return cells_.empty(); }
+
+  // Nearest sounding distance within capM; infinity when none lives within the cap.
+  [[nodiscard]] double nearestWithinM(const Point &p, double capM) const
+  {
+    double best = std::numeric_limits<double>::infinity();
+    forEachWithin(p, capM, [&best, &p, this](const SoundingEntry &e)
+                  { best = std::min(best, worldLen(quant_, p.x - e.pos.x, p.y - e.pos.y)); });
+    return best;
+  }
+
+  // All soundings within capM, deterministic order (ring scan, fixed dx/dy, insertion order in cell).
+  void collectWithin(const Point &p, double capM, std::vector<SoundingEntry> &out) const
+  {
+    forEachWithin(p, capM, [&out](const SoundingEntry &e) { out.push_back(e); });
+  }
+
+private:
+  using Key = GridKey;
+
+  // Ring scan around p's cell in fixed dx/dy order, visiting every sounding within capM (world m).
+  template <typename F> void forEachWithin(const Point &p, double capM, F &&visit) const
+  {
+    const Key base = worldCellKey(quant_, p, cell_);
+    const std::int64_t r = static_cast<std::int64_t>(std::ceil(capM / cell_));
+    for (std::int64_t dy = -r; dy <= r; ++dy)
+    {
+      for (std::int64_t dx = -r; dx <= r; ++dx)
+      {
+        const auto it = cells_.find({base.first + dx, base.second + dy});
+        if (it == cells_.end())
+        {
+          continue;
+        }
+        for (const SoundingEntry &e : it->second)
+        {
+          if (worldLen(quant_, p.x - e.pos.x, p.y - e.pos.y) <= capM)
+          {
+            visit(e);
+          }
+        }
+      }
+    }
+  }
+  const Quantizer &quant_;
+  double cell_;
+  std::map<Key, std::vector<SoundingEntry>> cells_;
+};
+
+// Nearest OTHER point distance (world metres) — helper of medianSoundingSpacingM.
+inline double nearestOtherM(const std::vector<Point> &pts, std::size_t i, const Quantizer &quant)
+{
+  double best = std::numeric_limits<double>::infinity();
+  for (std::size_t j = 0; j < pts.size(); ++j)
+  {
+    if (i != j)
+    {
+      best = std::min(best, worldLen(quant, pts[i].x - pts[j].x, pts[i].y - pts[j].y));
+    }
+  }
+  return best;
+}
+
+// Median nearest-neighbour distance between cartographic soundings (world metres); 0 when < 2.
+// Deterministic stride keeps worst-case cost bounded on dense ENC SOUNDG clouds.
+inline double medianSoundingSpacingM(const std::vector<Sounding> &soundings, const Quantizer &quant)
+{
+  std::vector<Point> pts;
+  for (const Sounding &snd : soundings)
+  {
+    if (snd.role == SoundingRole::Cartographic)
+    {
+      pts.push_back(snd.pos);
+    }
+  }
+  if (pts.size() < 2)
+  {
+    return 0.0;
+  }
+  const std::size_t step = std::max<std::size_t>(1, pts.size() / 256);
+  std::vector<double> nn;
+  for (std::size_t i = 0; i < pts.size(); i += step)
+  {
+    nn.push_back(nearestOtherM(pts, i, quant));
+  }
+  std::sort(nn.begin(), nn.end());
+  return nn[nn.size() / 2];
 }
 
 } // namespace leadline::strip_detail

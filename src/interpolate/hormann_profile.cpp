@@ -9,12 +9,36 @@
 namespace leadline
 {
 
+namespace
+{
+
+// Flat segment list of a rung (including each closed ring's closing segment), the R-tree build input.
+std::vector<std::pair<Point, Point>> segmentsOfRung(const std::vector<ContourLine> &lines)
+{
+  std::vector<std::pair<Point, Point>> out;
+  for (const ContourLine &l : lines)
+  {
+    for (std::size_t i = 0; i + 1 < l.pts.size(); ++i)
+    {
+      out.emplace_back(l.pts[i], l.pts[i + 1]);
+    }
+    if (l.closed && l.pts.size() >= 3)
+    {
+      out.emplace_back(l.pts.back(), l.pts.front());
+    }
+  }
+  return out;
+}
+
+} // namespace
+
 LevelLines buildLevelLines(const SparseChart &chart)
 {
   LevelLines out;
   const ContourGraph g = buildContourGraph(chart);
   out.levels = g.levels;
   out.byLevel.resize(g.levels.size());
+  out.index.resize(g.levels.size());
   for (const ContourLine &l : g.lines)
   {
     for (std::size_t i = 0; i < g.levels.size(); ++i)
@@ -25,7 +49,20 @@ LevelLines buildLevelLines(const SparseChart &chart)
       }
     }
   }
+  for (std::size_t i = 0; i < out.byLevel.size(); ++i)
+  {
+    out.index[i].build(segmentsOfRung(out.byLevel[i]));
+  }
   return out;
+}
+
+bool LevelLines::nearestOnRung(int i, const std::array<double, 2> &p, std::array<double, 2> &q) const
+{
+  if (i < 0 || i >= static_cast<int>(byLevel.size()) || byLevel[static_cast<std::size_t>(i)].empty())
+  {
+    return false;
+  }
+  return index[static_cast<std::size_t>(i)].nearest(p, q);
 }
 
 namespace
@@ -35,11 +72,7 @@ int levelIndex(const LevelLines &ll, double level) { return strip_detail::findLe
 
 bool distToRung(const LevelLines &ll, int i, const std::array<double, 2> &p, double &d, std::array<double, 2> &q)
 {
-  if (i < 0 || i >= static_cast<int>(ll.byLevel.size()) || ll.byLevel[static_cast<std::size_t>(i)].empty())
-  {
-    return false;
-  }
-  if (!nearestPointOnLines(ll.byLevel[static_cast<std::size_t>(i)], p, q))
+  if (!ll.nearestOnRung(i, p, q))
   {
     return false;
   }

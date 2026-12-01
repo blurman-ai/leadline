@@ -13,6 +13,7 @@
 #include "geomorph/contour_correspondence.h"
 #include "geomorph/contour_graph.h"
 #include "geomorph/feature_support.h"
+#include "geomorph/segment_index.h"
 
 namespace leadline
 {
@@ -91,30 +92,35 @@ struct Projection
 
 [[nodiscard]] double pointSegDist2(const std::array<double, 2> &p, const WorldSeg &s) { return projectOnSeg(p, s).d2; }
 
-[[nodiscard]] double nearestDistance(const std::vector<WorldSeg> &segs, const std::array<double, 2> &p)
+// R-tree over a world-metre segment list (#150): the bench walks 10-60k samples per side, and a
+// linear segment scan per sample was seconds on 50k-vertex cells.
+[[nodiscard]] SegmentIndex indexSegs(const std::vector<WorldSeg> &segs)
 {
-  double best = std::numeric_limits<double>::infinity();
+  std::vector<std::pair<std::array<double, 2>, std::array<double, 2>>> pairs;
+  pairs.reserve(segs.size());
   for (const WorldSeg &s : segs)
   {
-    best = std::min(best, pointSegDist2(p, s));
+    pairs.push_back({{s.ax, s.ay}, {s.bx, s.by}});
   }
-  return std::sqrt(best);
+  SegmentIndex idx;
+  idx.build(pairs);
+  return idx;
 }
 
-[[nodiscard]] bool nearestPointOnSegs(const std::vector<WorldSeg> &segs, const std::array<double, 2> &p,
+[[nodiscard]] double nearestDistance(const SegmentIndex &idx, const std::array<double, 2> &p)
+{
+  std::array<double, 2> q{};
+  if (!idx.nearest(p, q))
+  {
+    return std::numeric_limits<double>::infinity();
+  }
+  return std::hypot(q[0] - p[0], q[1] - p[1]);
+}
+
+[[nodiscard]] bool nearestPointOnSegs(const SegmentIndex &idx, const std::array<double, 2> &p,
                                       std::array<double, 2> &out)
 {
-  double best = std::numeric_limits<double>::infinity();
-  for (const WorldSeg &s : segs)
-  {
-    const Projection pr = projectOnSeg(p, s);
-    if (pr.d2 < best)
-    {
-      best = pr.d2;
-      out = pr.q;
-    }
-  }
-  return best < std::numeric_limits<double>::infinity();
+  return idx.nearest(p, out);
 }
 
 // Walk every segment at ~stepM arc length, including both endpoints (shared endpoints duplicate
@@ -194,8 +200,7 @@ struct BracketGeom
   std::array<double, 2> q2{};
 };
 
-[[nodiscard]] BracketGeom bracketAt(const std::vector<WorldSeg> &l1, const std::vector<WorldSeg> &l2,
-                                    const std::array<double, 2> &p)
+[[nodiscard]] BracketGeom bracketAt(const SegmentIndex &l1, const SegmentIndex &l2, const std::array<double, 2> &p)
 {
   BracketGeom b;
   if (l1.empty() || l2.empty())
@@ -326,10 +331,10 @@ StripDevStats deviationStats(const std::vector<Segment> &from, const std::vector
   {
     return acc.finish();
   }
-  const std::vector<WorldSeg> target = toWorld(to, quant);
+  const SegmentIndex idx = indexSegs(toWorld(to, quant));
   for (const std::array<double, 2> &p : sampleWorld(from, quant, stepM))
   {
-    acc.add(nearestDistance(target, p), p);
+    acc.add(nearestDistance(idx, p), p);
   }
   return acc.finish();
 }
@@ -420,17 +425,17 @@ void fillNoStrip(StripBenchResult &res, const std::vector<std::array<double, 2>>
 {
   res.l1 = 0.0; // report no bracket, not a half ladder
   res.l2 = 0.0;
-  const std::vector<WorldSeg> refWorld = toWorld(res.referenceSegments, res.mesh->quant);
-  const std::vector<WorldSeg> reconWorld = toWorld(res.reconstruction, res.mesh->quant);
+  const SegmentIndex refIdx = indexSegs(toWorld(res.referenceSegments, res.mesh->quant));
+  const SegmentIndex reconIdx = indexSegs(toWorld(res.reconstruction, res.mesh->quant));
   DistAccum a;
   for (const std::array<double, 2> &p : reconPts)
   {
-    a.add(nearestDistance(refWorld, p), p);
+    a.add(nearestDistance(refIdx, p), p);
   }
   DistAccum b;
   for (const std::array<double, 2> &p : refPts)
   {
-    b.add(nearestDistance(reconWorld, p), p);
+    b.add(nearestDistance(reconIdx, p), p);
   }
   res.reconUnbounded = a.finish();
   res.refUnbounded = b.finish();
@@ -451,8 +456,8 @@ SideSamples sampleSides(const StripBenchResult &res, double stepM)
 
 struct BracketLines
 {
-  const std::vector<WorldSeg> &l1;
-  const std::vector<WorldSeg> &l2;
+  const SegmentIndex &l1;
+  const SegmentIndex &l2;
 };
 
 struct BracketPopulation
@@ -492,8 +497,8 @@ double pickReach(const StripBenchOptions &opts, const std::vector<double> &width
 void fillStrip(StripBenchResult &res, const BracketLines &lines, const std::vector<std::array<double, 2>> &reconPts,
                const std::vector<std::array<double, 2>> &refPts, const BracketPopulation &pop)
 {
-  const std::vector<WorldSeg> refWorld = toWorld(res.referenceSegments, res.mesh->quant);
-  const std::vector<WorldSeg> reconWorld = toWorld(res.reconstruction, res.mesh->quant);
+  const SegmentIndex refIdx = indexSegs(toWorld(res.referenceSegments, res.mesh->quant));
+  const SegmentIndex reconIdx = indexSegs(toWorld(res.reconstruction, res.mesh->quant));
   DistAccum rb;
   DistAccum ru;
   DistAccum fb;
@@ -502,12 +507,12 @@ void fillStrip(StripBenchResult &res, const BracketLines &lines, const std::vect
   {
     const std::array<double, 2> &p = reconPts[k];
     DistAccum &acc = insideBracket(pop.geom[k], p, res.bracketReachM) ? rb : ru;
-    acc.add(nearestDistance(refWorld, p), p);
+    acc.add(nearestDistance(refIdx, p), p);
   }
   for (const std::array<double, 2> &p : refPts)
   {
     DistAccum &acc = insideBracket(bracketAt(lines.l1, lines.l2, p), p, res.bracketReachM) ? fb : fu;
-    acc.add(nearestDistance(reconWorld, p), p);
+    acc.add(nearestDistance(reconIdx, p), p);
   }
   res.reconBracketed = rb.finish();
   res.reconUnbounded = ru.finish();
@@ -540,7 +545,9 @@ StripBenchResult runStripBenchmark(const SparseChart &chart, const StripBenchOpt
     fillNoStrip(res, pts.recon, pts.ref);
     return res;
   }
-  const BracketLines lines{i1->second, i2->second};
+  const SegmentIndex l1Idx = indexSegs(i1->second);
+  const SegmentIndex l2Idx = indexSegs(i2->second);
+  const BracketLines lines{l1Idx, l2Idx};
   const BracketPopulation pop = bracketPopulation(lines, pts.recon);
   res.bracketReachM = pickReach(opts, pop.widths);
   fillStrip(res, lines, pts.recon, pts.ref, pop);

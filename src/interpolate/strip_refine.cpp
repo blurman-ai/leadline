@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <limits>
 #include <map>
+#include <optional>
 #include <set>
 #include <utility>
 #include <vector>
@@ -34,12 +35,23 @@ using strip_detail::worldLen;
 
 // z clearance kept from the bracket ends so extracted isobaths never touch a source rung.
 constexpr double kBracketEps = 1e-6;
-// Derived thresholds (world metres) as multiples of the median contour link / local strip width,
-// calibrated on the #145 curvy scene (median link 153 m, strip ~500 m: span 38 m / spacing 61 m)
-// and sanity-checked on the two-rung real fixture (median link 5.5 m).
+// Derived thresholds (world metres). kSpanLinkFactor is the #145 curvy calibration floor (153 m
+// links, 500 m strips -> 38 m span); kSpanWidthFactor ties the span test to the LOCAL strip width —
+// without it, dense-harbour ENC cells (links of a few metres) carpeted whole straits with tens of
+// thousands of Steiner points (#150 root cause 2). kSpacingWidthFactor sets insertion density; the
+// old 0.4 x link CAP is gone — it was the carpet driver. kSpacingLinkFloor remains only so a
+// narrow pocket with no honest width still admits points at the link scale.
 constexpr double kSpanLinkFactor = 0.25;
+constexpr double kSpanWidthFactor = 0.10;
 constexpr double kSpacingWidthFactor = 0.15;
-constexpr double kSpacingLinkCap = 0.4;
+constexpr double kSpacingLinkFloor = 0.4;
+// Sounding-guard contradiction threshold, as a fraction of the bracket: a nearer sounding disagreeing
+// with the prior by more than a quarter of the rung gap vetoes the insertion (guard mode).
+constexpr double kGuardTheta = 0.25;
+// Auto minimum spanning-strip slope: |L2-L1| / width below this = the isobath position is
+// slope-amplified and P1 bridging is already as good as any prior (measured 2026-12-01: separates
+// trench_80's 2-4% winning strips from JP44MONC's 0.26% flat strait).
+constexpr double kMinStripSlope = 0.01;
 
 // Bucket grid over node coordinates for world-metre minimum-spacing queries. Bucketed in world
 // coordinates (per-axis scale), keyed by a std::map so the answer never depends on iteration order.
@@ -57,6 +69,16 @@ public:
 
   void add(const Point &p) { cells_[worldCellKey(quant_, p, cell_)].push_back(p); }
 
+  // Drop accepted candidates (autoRegime undo keeps the query state consistent with the input).
+  void reset(const std::vector<Point> &nodes)
+  {
+    cells_.clear();
+    for (const Point &p : nodes)
+    {
+      add(p);
+    }
+  }
+
   [[nodiscard]] bool tooClose(const Point &p, double minSpacingM) const
   {
     if (minSpacingM <= 0.0)
@@ -65,21 +87,20 @@ public:
     }
     const Key base = worldCellKey(quant_, p, cell_);
     const std::int64_t r = static_cast<std::int64_t>(std::ceil(minSpacingM / cell_));
+    const auto cellBusy = [this, &p, minSpacingM](const Key &k)
+    {
+      const auto it = cells_.find(k);
+      return it != cells_.end() &&
+             std::any_of(it->second.begin(), it->second.end(), [this, &p, minSpacingM](const Point &q)
+                         { return worldLen(quant_, p.x - q.x, p.y - q.y) < minSpacingM; });
+    };
     for (std::int64_t dy = -r; dy <= r; ++dy)
     {
       for (std::int64_t dx = -r; dx <= r; ++dx)
       {
-        const auto it = cells_.find({base.first + dx, base.second + dy});
-        if (it == cells_.end())
+        if (cellBusy({base.first + dx, base.second + dy}))
         {
-          continue;
-        }
-        for (const Point &q : it->second)
-        {
-          if (worldLen(quant_, p.x - q.x, p.y - q.y) < minSpacingM)
-          {
-            return true;
-          }
+          return true;
         }
       }
     }
@@ -141,7 +162,8 @@ FaceStrip classifyFace(const TinField &tin, int f, const std::vector<double> &le
   return out;
 }
 
-// Strip bracket of a face; ok=false -> skip the face.
+// Strip bracket of a face; ok=false -> skip the face. widthM = local strip width at the face
+// (world metres) — reused for the span test, spacing and budget-priority coarseness.
 struct Bracket
 {
   bool ok = false;
@@ -149,6 +171,7 @@ struct Bracket
   int i2 = -1;
   double l1 = 0.0;
   double l2 = 0.0;
+  double widthM = 0.0;
 };
 
 // Depth evidence across the pocket's FREE edges: does any neighbour corner sit strictly deeper or
@@ -223,8 +246,7 @@ double stripWidthM(const LevelLines &ll, int i1, int i2, const Point &p, const Q
   const std::array<double, 2> pd{static_cast<double>(p.x), static_cast<double>(p.y)};
   std::array<double, 2> q1{};
   std::array<double, 2> q2{};
-  if (!nearestPointOnLines(ll.byLevel[static_cast<std::size_t>(i1)], pd, q1) ||
-      !nearestPointOnLines(ll.byLevel[static_cast<std::size_t>(i2)], pd, q2))
+  if (!ll.nearestOnRung(i1, pd, q1) || !ll.nearestOnRung(i2, pd, q2))
   {
     return 0.0;
   }
@@ -242,6 +264,9 @@ struct RefineCtx
   SpacingGrid *grid = nullptr;
   StripRefineStats *stats = nullptr;
   double linkM = 0.0;
+  const strip_detail::SoundingGrid *soundings = nullptr;
+  double sndSpacingM = 0.0;
+  bool sndFreeActive = false; // presence veto enforced this pass (autoRegime-decided)
 };
 
 // Bracket of face f's strip: flat pocket polarity, or the span face's corner rungs (only faces whose
@@ -257,26 +282,29 @@ Bracket faceBracket(const TinField &cur, const Dcel &dcel, int f, RefineCtx &ctx
   {
     return flatBracket(cur, dcel, f, *ctx.ll, fs.rung);
   }
-  const double spanLimit = ctx.params->maxSpanM > 0.0 ? ctx.params->maxSpanM : ctx.linkM * kSpanLinkFactor;
-  if (faceMeanEdgeM(cur, f, *ctx.quant) <= spanLimit)
+  if (ctx.params->flatEarsOnly && !ctx.params->spanning)
   {
-    return Bracket{};
+    return Bracket{}; // production default: leave spanning chords to P1 (sounding-blind prior)
   }
   Bracket out;
-  out.ok = true;
   out.i1 = fs.i1;
   out.i2 = fs.i2;
   out.l1 = fs.l1;
   out.l2 = fs.l2;
+  out.widthM = stripWidthM(*ctx.ll, fs.i1, fs.i2, faceCentroid(cur, f), *ctx.quant);
+  out.ok = true;
   return out;
 }
 
 // One insertion candidate: face centroid (integer grid), height from the strip distance profile.
+// coarse = faceMeanEdge / span limit — the budget spends points on the COARSEST chords first.
 struct Candidate
 {
-  bool usable = false;
   Point p;
   double z = 0.0;
+  double widthM = 0.0;
+  double coarse = 0.0;
+  int face = -1;
   int i1 = -1;
   int i2 = -1;
 };
@@ -293,7 +321,7 @@ double profileZ(RefineCtx &ctx, const Bracket &b, const Point &p)
   // Use Hormann C1 (eq. 4/5) on interior strips where both outer rungs carry true cross-slope
   // curvature; stay linear on boundary / 2-rung strips where eq. 5 degenerates to one-sided slopes.
   const bool hasOuter = b.i1 > 0 && b.i2 + 1 < static_cast<int>(ctx.ll->levels.size());
-  const double raw = (ctx.params->useC1 || hasOuter) ? hs.c1 : hs.lin;
+  const double raw = (!ctx.params->forceLin && (ctx.params->useC1 || hasOuter)) ? hs.c1 : hs.lin;
   if (raw < b.l1 || raw > b.l2)
   {
     ++ctx.stats->bracketViolations;
@@ -302,44 +330,165 @@ double profileZ(RefineCtx &ctx, const Bracket &b, const Point &p)
   return std::clamp(raw, b.l1 + eps, b.l2 - eps);
 }
 
-Candidate faceCandidate(const TinField &cur, const Dcel &dcel, int f, RefineCtx &ctx)
+// #150 root cause 1 remedies. guardVeto = the CONTRADICTION probe (also the autoRegime statistic):
+// veto the candidate when a charted sounding within max(0.5 x width, median sounding spacing)
+// disagrees with the Hormann prior there by > kGuardTheta x bracket. Runs BEFORE the slope/span
+// acceptance gates so the autoRegime rate sees every spanning candidate. In the dense regime the
+// stricter presence veto (any sounding within the strip width) replaces it. residualBlend = soft
+// correction: z += IDW(sounding_z - hormann_z(at the sounding)) within max(0.75 x width, 2 x spacing),
+// re-clamped into the bracket. Deterministic (fixed ring order).
+// Prior height the profile would claim at q (the guard's reference); NaN off-ladder.
+double priorAt(RefineCtx &ctx, const Bracket &b, const Point &q)
 {
-  Candidate out;
+  const HormannSample hs = hormannAt(*ctx.ll, {static_cast<double>(q.x), static_cast<double>(q.y)}, b.l1, b.l2);
+  if (!hs.ok)
+  {
+    return std::numeric_limits<double>::quiet_NaN();
+  }
+  const bool hasOuter = b.i1 > 0 && b.i2 + 1 < static_cast<int>(ctx.ll->levels.size());
+  return (ctx.params->useC1 || hasOuter) && !ctx.params->forceLin ? hs.c1 : hs.lin;
+}
+
+// Stricter presence veto: any charted sounding near the candidate -> it owns the surface.
+bool presenceVeto(RefineCtx &ctx, const Bracket &b, const Point &p)
+{
+  std::vector<strip_detail::SoundingEntry> near;
+  ctx.stats->sndFreeTotal += 1;
+  ctx.soundings->collectWithin(p, std::max(b.widthM, 2.0 * ctx.sndSpacingM), near);
+  if (!near.empty())
+  {
+    ++ctx.stats->guardSkipped;
+    ++ctx.stats->sndFreeVeto;
+    return true;
+  }
+  return false;
+}
+
+// Contradiction veto: a nearby charted sounding disagreeing with the Hormann prior by more than
+// kGuardTheta x bracket vetoes the insertion (the stamped prior is what confetti bullseyes are).
+bool contradictionVeto(RefineCtx &ctx, const Bracket &b, const Point &p)
+{
+  std::vector<strip_detail::SoundingEntry> near;
+  ctx.soundings->collectWithin(p, std::max(0.5 * b.widthM, ctx.sndSpacingM), near);
+  for (const strip_detail::SoundingEntry &e : near)
+  {
+    const double zh = priorAt(ctx, b, e.pos);
+    if (std::isfinite(zh) && std::abs(e.depth - zh) > kGuardTheta * (b.l2 - b.l1))
+    {
+      ++ctx.stats->guardSkipped;
+      return true;
+    }
+  }
+  return false;
+}
+
+bool guardVeto(RefineCtx &ctx, const Bracket &b, const Point &p)
+{
+  if (ctx.soundings == nullptr || ctx.soundings->empty() || !ctx.params->soundingGuard || b.widthM <= 0.0)
+  {
+    return false;
+  }
+  if (ctx.sndFreeActive)
+  {
+    return presenceVeto(ctx, b, p);
+  }
+  return contradictionVeto(ctx, b, p);
+}
+
+double residualBlend(RefineCtx &ctx, const Bracket &b, const Point &p, double z)
+{
+  if (ctx.soundings == nullptr || ctx.soundings->empty() || !ctx.params->residualPrior || b.widthM <= 0.0)
+  {
+    return z;
+  }
+  std::vector<strip_detail::SoundingEntry> near;
+  ctx.soundings->collectWithin(p, std::max(0.75 * b.widthM, 2.0 * ctx.sndSpacingM), near);
+  double acc = 0.0;
+  double wsum = 0.0;
+  for (const strip_detail::SoundingEntry &e : near)
+  {
+    const double zh = priorAt(ctx, b, e.pos);
+    if (!std::isfinite(zh))
+    {
+      continue;
+    }
+    const double d = std::max(worldLen(*ctx.quant, p.x - e.pos.x, p.y - e.pos.y), 1e-6);
+    const double resid = std::clamp(e.depth - zh, -(b.l2 - b.l1), b.l2 - b.l1);
+    acc += resid / d;
+    wsum += 1.0 / d;
+  }
+  if (wsum > 0.0)
+  {
+    z = std::clamp(z + acc / wsum, b.l1 + kBracketEps * (b.l2 - b.l1), b.l2 - kBracketEps * (b.l2 - b.l1));
+  }
+  return z;
+}
+
+// Acceptance gates for SPANNING candidates only (flat ears carry width 0 — the slope test would
+// wrongly kill every bend-ear): flat-slope veto, then coarse-chord veto.
+bool spanningGates(RefineCtx &ctx, const Bracket &b, const TinField &cur, int f)
+{
+  if (b.widthM <= 0.0)
+  {
+    return false;
+  }
+  const double slope = (b.l2 - b.l1) / b.widthM;
+  const double minSlope = ctx.params->minStripSlope > 0.0 ? ctx.params->minStripSlope : kMinStripSlope;
+  if (slope < minSlope)
+  {
+    return true; // too flat for geometry to control the isobath position — keep P1
+  }
+  const double spanLimit = ctx.params->maxSpanM > 0.0
+                               ? ctx.params->maxSpanM
+                               : std::max(ctx.linkM * kSpanLinkFactor, kSpanWidthFactor * b.widthM);
+  return faceMeanEdgeM(cur, f, *ctx.quant) <= spanLimit;
+}
+
+std::optional<Candidate> faceCandidate(const TinField &cur, const Dcel &dcel, int f, RefineCtx &ctx)
+{
   const Bracket b = faceBracket(cur, dcel, f, ctx);
   if (!b.ok)
   {
-    return out;
+    return std::nullopt;
   }
   const Point p = faceCentroid(cur, f);
   if (!strictlyInsideFace(cur, f, p))
   {
     ++ctx.stats->rejected;
-    return out;
+    return std::nullopt;
   }
-  const double z = profileZ(ctx, b, p);
+  if (spanningGates(ctx, b, cur, f) || guardVeto(ctx, b, p))
+  {
+    ++ctx.stats->rejected;
+    return std::nullopt;
+  }
+  double z = profileZ(ctx, b, p);
   if (!std::isfinite(z))
   {
     ++ctx.stats->rejected;
-    return out;
+    return std::nullopt;
   }
-  out.usable = true;
+  z = residualBlend(ctx, b, p, z);
+  Candidate out;
   out.p = p;
   out.z = z;
+  out.widthM = b.widthM;
   out.i1 = b.i1;
   out.i2 = b.i2;
+  out.face = f;
+  out.coarse = faceMeanEdgeM(cur, f, *ctx.quant);
   return out;
 }
 
-// Derived minimum spacing: a fraction of the LOCAL strip width, capped at the contour link scale so
-// small bend pockets still admit a point.
+// Derived minimum spacing: a fraction of the LOCAL strip width (the density knob); falls back to
+// the link scale when the pocket has no honest width.
 double localSpacingM(RefineCtx &ctx, const Candidate &c)
 {
   if (ctx.params->minSpacingM > 0.0)
   {
     return ctx.params->minSpacingM;
   }
-  const double width = stripWidthM(*ctx.ll, c.i1, c.i2, c.p, *ctx.quant);
-  return std::min(kSpacingWidthFactor * width, kSpacingLinkCap * ctx.linkM);
+  return c.widthM > 0.0 ? kSpacingWidthFactor * c.widthM : kSpacingLinkFloor * ctx.linkM;
 }
 
 bool acceptCandidate(RefineCtx &ctx, const Candidate &c)
@@ -359,15 +508,41 @@ bool acceptCandidate(RefineCtx &ctx, const Candidate &c)
   return true;
 }
 
-// One pass over the current mesh in face-index order; returns how many vertices were accepted.
+// RefineCtx aggregate (keeps signatures within the argument budget).
+RefineCtx makeRefineCtx(const LevelLines *ll, const Quantizer *quant, const StripRefineParams *params, CdtInput *io,
+                        std::set<Key> *taken, SpacingGrid *grid, StripRefineStats *stats, double linkM,
+                        const strip_detail::SoundingGrid *soundings, double sndSpacingM)
+{
+  return RefineCtx{ll, quant, params, io, taken, grid, stats, linkM, soundings, sndSpacingM, false};
+}
+
+// One pass: collect every candidate, then accept COARSEST chords first (coarse desc, face index asc
+// — deterministic) until the budget is spent. The budget is the hard guard that keeps 20k-50k-vertex
+// ENC cells inside the wall-time veto even when the strip-width filter alone would still admit a lot.
 int collectPass(const TinField &cur, const Dcel &dcel, RefineCtx &ctx)
 {
-  int added = 0;
   const int nf = static_cast<int>(cur.ct.mesh.triangles.size());
+  std::vector<Candidate> cands;
   for (int f = 0; f < nf; ++f)
   {
-    const Candidate c = faceCandidate(cur, dcel, f, ctx);
-    if (c.usable && acceptCandidate(ctx, c))
+    std::optional<Candidate> c = faceCandidate(cur, dcel, f, ctx);
+    if (c.has_value())
+    {
+      cands.push_back(*c);
+    }
+  }
+  std::sort(cands.begin(), cands.end(), [](const Candidate &a, const Candidate &b)
+            { return a.coarse != b.coarse ? a.coarse > b.coarse : a.face < b.face; });
+  const int budget = ctx.stats->budget;
+  int added = 0;
+  for (std::size_t k = 0; k < cands.size(); ++k)
+  {
+    if (ctx.stats->inserted >= budget)
+    {
+      ctx.stats->budgetCapped += static_cast<int>(cands.size() - k);
+      break;
+    }
+    if (acceptCandidate(ctx, cands[k]))
     {
       ++added;
     }
@@ -389,9 +564,15 @@ StripRefineResult stripRefine(const TinField &tin, const CdtInput &in, const Spa
   const double linkM = medianLinkM(in, quant);
   SpacingGrid grid(in.nodes, quant, std::max(linkM, 1.0));
   std::set<Key> taken = nodeKeySet(in.nodes);
-  RefineCtx ctx{&ll, &quant, &params, &res.input, &taken, &grid, &res.stats, linkM};
+  const double sndSpacingM = strip_detail::medianSoundingSpacingM(chart.soundings, quant);
+  const strip_detail::SoundingGrid soundings(chart.soundings, quant,
+                                             std::max(1.0, std::max(linkM, 0.25 * sndSpacingM)));
+  RefineCtx ctx =
+      makeRefineCtx(&ll, &quant, &params, &res.input, &taken, &grid, &res.stats, linkM, &soundings, sndSpacingM);
+  res.stats.budget = params.insertBudget > 0 ? params.insertBudget : std::max(1024, res.originalNodeCount);
   TinField cur = tin;
   const int passes = std::max(1, params.maxPasses);
+  ctx.sndFreeActive = params.soundingFree;
   for (int pass = 0; pass < passes; ++pass)
   {
     const Dcel dcel = buildDcel(cur.ct);
@@ -404,6 +585,7 @@ StripRefineResult stripRefine(const TinField &tin, const CdtInput &in, const Spa
     ++res.stats.passes;
   }
   res.tin = std::move(cur);
+  res.stats.sndFreeActive = params.soundingFree;
   res.stats.flatAfter = flatFaceCount(res.tin);
   return res;
 }

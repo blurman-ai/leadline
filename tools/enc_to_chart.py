@@ -49,6 +49,20 @@ def choose_rescale(span_x, span_y, cos_lat0):
     return (best[1], best[2]) if best else (1, 1)
 
 
+def iter_parts(geom, want):
+    """Yield every part of `geom` whose geom_type is in `want`, descending into Multi* and
+    GeometryCollection. S-57 DEPARE/LNDARE carry LineString / Point / GeometryCollection alongside
+    Polygon (task 149) — callers decide which parts they can represent and skip the rest."""
+    if geom is None:
+        return
+    t = geom.geom_type
+    if t in want:
+        yield geom
+    elif t.startswith("Multi") or t == "GeometryCollection":
+        for part in geom.geoms:
+            yield from iter_parts(part, want)
+
+
 class _Empty:
     """Stub for missing optional S-57 layer: empty .geometry/.DRVAL1/.DRVAL2 — iteration
     yields zero rows. Many cells lack DRGARE/LNDARE/COALNE/DEPARE — normal, not an error."""
@@ -113,9 +127,7 @@ def main():
 # Isobaths: group segments by level
     by_level = {}
     for geom, lvl in zip(dc.geometry, dc.VALDCO):
-        if geom is None:
-            continue
-        lines = geom.geoms if geom.geom_type == "MultiLineString" else [geom]
+        lines = iter_parts(geom, {"LineString"})
         for ln in lines:
             xy = [grid(x, y) for x, y in ln.coords]
             segs = by_level.setdefault(round(float(lvl), 2), [])
@@ -136,8 +148,11 @@ def main():
     def read_depth_areas(df, drgare):
         # drgare = True: dredged area guarantees depth >= DRVAL1; DRVAL2 in ENC is empty
         # (NaN), so set upper strip bound to DRVAL1 (point = strip). Reuses
-        # DEPARE machinery, no new block type.
+        # DEPARE machinery, no new block type. Non-polygon parts (task 149: Band 5 cells
+        # store open DEPARE boundary LineStrings alongside polygons) are counted and
+        # skipped: an open line cannot bound a depth range — write nothing we cannot defend.
         out = []
+        skipped = 0
         for geom, lo, hi in zip(df.geometry, df.DRVAL1, df.DRVAL2):
             if geom is None or lo is None or not np.isfinite(lo):
                 continue
@@ -145,46 +160,47 @@ def main():
                 if not drgare:
                     continue
                 hi = lo  # DRGARE w/o DRVAL2: strip [DRVAL1, DRVAL1]
-            polys = geom.geoms if geom.geom_type == "MultiPolygon" else [geom]
-            for poly in polys:
+            for poly in iter_parts(geom, {"Polygon"}):
                 segs = poly_segs(poly)
                 if segs:
                     out.append((float(lo), float(hi), segs))
-        return out
+            skipped += sum(1 for _ in iter_parts(geom, {"LineString", "Point"}))
+        return out, skipped
 
-    depares = read_depth_areas(da, drgare=False)
-    drgares = read_depth_areas(dr, drgare=True)
+    depares, depare_skipped = read_depth_areas(da, drgare=False)
+    drgares, drgare_skipped = read_depth_areas(dr, drgare=True)
     depares += drgares
+    skipped_nonpolygon = depare_skipped + drgare_skipped
 
 # LNDARE: land. Polygon (exterior + interior = holes) → boundary segments, like DEPARE.
-# Land mask in product: do NOT interpolate depth over land (else nonsense).
+# Land mask in product: do NOT interpolate depth over land (else nonsense). Points / lines
+# in the layer (task 149, e.g. GR3CFQQK's 18 LNDARE points) carry no area to mask — skipped.
     lands = []
+    land_skipped = 0
     for geom in la.geometry:
-        if geom is None:
-            continue
-        polys = geom.geoms if geom.geom_type == "MultiPolygon" else [geom]
+        polys = list(iter_parts(geom, {"Polygon"}))
         for poly in polys:
-            if poly.geom_type != "Polygon":
-                continue
             segs = poly_segs(poly)
             if segs:
                 lands.append(segs)
+        if not polys:  # count unrepresentable geometry once per feature (task 149 visibility)
+            land_skipped += sum(1 for _ in iter_parts(geom, {"LineString", "Point"}))
 
 # COALNE: coastline as hard land/water break line. Our Wall is exactly a polyline-break,
 # reuse it (walls and contours are handled downstream differently).
     coastlines = []
     for geom in co.geometry:
-        if geom is None:
-            continue
-        lines = geom.geoms if geom.geom_type == "MultiLineString" else [geom]
-        for ln in lines:
+        for ln in iter_parts(geom, {"LineString"}):
             pts = [grid(x, y) for x, y in ln.coords]
             pts = [p for i, p in enumerate(pts) if i == 0 or p != pts[i - 1]]
             if len(pts) >= 2:
                 coastlines.append(pts)
 
     with open(out, "w") as f:
-        f.write("# leadline sparse chart v1 (real NOAA ENC)\n")
+        # Line 1 is ignored by readChart (consumed as the header) — carries the absolute
+        # georeference for cross-band alignment (task 149): world_x = (lon - lon0)*mx exactly.
+        f.write(f"# leadline sparse chart v1 (real ENC) GEOREF lon0={lon0_int} lat0={lat0_int} "
+                f"mx={mx:.17g} my={my:.17g}\n")
         f.write(f"META {scale_x:.10g} {scale_y:.10g} 0 0\n")
         ncs = 0
         for lvl, segs in sorted(by_level.items()):
@@ -192,7 +208,8 @@ def main():
             for (ax, ay), (bx, by) in segs:
                 f.write(f"{ax} {ay} {bx} {by}\n")
             ncs += len(segs)
-        snds = [(grid(p.x, p.y), float(p.z)) for p in sg.geometry if p is not None]
+        snds = [(grid(p.x, p.y), float(p.z))
+                for g in sg.geometry for p in iter_parts(g, {"Point"})]
         f.write(f"SOUNDING {len(snds)}\n")
         for (x, y), d in snds:
             f.write(f"{x} {y} {d}\n")
@@ -213,7 +230,8 @@ def main():
     aniso = abs(scale_x - scale_y) / max(scale_x, scale_y)
     gx_max, gy_max = span_x * rx, span_y * ry
     print(f"wrote {out}: levels={len(by_level)} ({sorted(by_level)}) segments={ncs} soundings={len(snds)} "
-          f"depare={len(depares)} (drgare={len(drgares)}) land={len(lands)} coalne={len(coastlines)}")
+          f"depare={len(depares)} (drgare={len(drgares)}) land={len(lands)} coalne={len(coastlines)} "
+          f"skipped_nonpolygon(depare/land)={skipped_nonpolygon + land_skipped}")
     print(f"grid: native S-57 ints, rescale a/b={rx}/{ry} (cos_lat0={cos_lat0:.4f}), "
           f"scaleX={scale_x:.4g} scaleY={scale_y:.4g} grid/m, residual-aniso={100 * aniso:.2f}%, "
           f"extent {gx_max} x {gy_max} (kGridMax {KGRIDMAX})")

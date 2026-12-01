@@ -1,0 +1,51 @@
+Run an autonomous overnight research & engineering session in /home/localadm/projects/leadline_glm_night_enc (branch glm/night-enc-optics). Do not ask questions — decide, test, measure, and log everything. Do not push to master.
+
+Read first (do not skip):
+- /home/localadm/projects/leadline_glm_night_enc/CLAUDE.md
+- /home/localadm/projects/leadline_glm_night_enc/backlog/new/149_enc_ingest_fix_and_crossband_bench.md
+- /home/localadm/projects/leadline_glm_night_enc/backlog/new/150_strip_refine_real_enc_regression.md
+
+Environment already prepared:
+- 12 Japanese & Greek ENC cells (Band 3/4 + Band 5 pairs): data/enc/crossband/
+- Python venv (pyogrio, geopandas, shapely, numpy): /tmp/enc_venv/bin/python
+- Release build dir (configured): build_rel/
+- Live experiment log (update after EVERY iteration, including dead ends): backlog/glm/night_enc_study/LAB_LOG.md
+
+---
+MISSION (two equally important goals)
+
+1. TEXT-ONLY AGENT OPTICS & VIEWPOINT SELECTION (NO PNG inspection):
+   Invent and build a reusable text diagnostic mode (in strip_lab or a companion tool) that picks Top-K informative viewpoints on a 50 km chart (e.g. Worst Holdout Error, Worst Band-5 Sounding Error, Confetti Loop Cluster, Sounding-vs-Prior Conflict, Cross-Barrier Jump, plus Best Win) and prints a compact ~15–25 line text card per viewpoint:
+   - local strip [L1, L2], strip width, nearby Cartographic sounding count/range, flat-ear flag;
+   - 1D cross-strip profile table (L1 -> p -> L2, 9–11 samples: t | dist_m | naive_z | strip_z | b5/truth_z | near_snd);
+   - failure-mode tag.
+   After every iteration in LAB_LOG.md, explicitly answer: "What did this text viewpoint make obvious? What was STILL invisible until I added a new diagnostic?" Upgrade the optics whenever you hit a blind spot.
+
+2. OPEN-ENDED EXPLORATION OF #149 + #150:
+   - Fix tools/enc_to_chart.py (#149) so all 12 JP/GR cells in data/enc/crossband/ convert with collapsed=0, and build the Band 3/4 -> Band 5 cross-band benchmark + v1 text Scorecard.
+   - Speed up nearestPointOnLines (spatial index) so 20k–50k ENC Release runs take seconds instead of 69 s.
+   - Explore at least 4 genuinely different algorithmic approaches to #150 across the JP/GR Band 3/4 -> Band 5 pairs + trench_80 + curvy (e.g. flat-ear-only control, sounding-guarded insertion, sounding-blended/residual prior, barrier-aware / TIN-geodesic strip distance, regime-switched hybrids, or whatever your text viewpoints reveal). Do not tune one hack in circles if another mechanism fits the data better.
+
+---
+SCORECARD (all ratios normalized to Naive P1 = 1.00)
+
+Hard Vetos (rejected if violated):
+- Project invariants: originals_moved == 0, max_z_delta_orig == 0.0, bracket_violations == 0, deterministic, TIN-only (no depth rasters, no synthetic constrained edges).
+- Catastrophe guards: comp_ratio <= 2.5 (no confetti explosion like 15 -> 254) and wall_time_s <= 20.0 on 20k–50k ENC cells in Release.
+
+Soft Targets (prefer, do not auto-reject promising prototypes):
+- comp_ratio <= 1.25, vertex_growth <= 2.5, wall_time_s <= 5.0.
+
+Normalized Objective (MINIMIZE; < 1.00 beats Naive P1):
+- recon_ratio & ref_ratio (symmetric within-chart holdout contour error vs Naive, bracketed)
+- b5_snd_rmse_ratio (depth RMSE vs independent Band 5 SOUNDG in the overlapping footprint)
+- b5_iso_ratio (horizontal error vs independent Band 5 intermediate isobaths, e.g. 30 m in GR5QQK08 vs GR3CFQQK [20, 50])
+- shoal_overdepth_p95 (95th percentile of max(0, predicted_z - true_b5_z) — do not predict deeper than reality on shoals)
+Also evaluate whether a composite scalar (e.g. geometric mean or minimax) is useful or gets gamed.
+
+---
+MORNING DELIVERABLES (on branch glm/night-enc-optics, no push to master)
+
+1. Winning clean implementation + passing full ctest + clean scripts/lint.sh + 0 new archcheck clones.
+2. Complete backlog/glm/night_enc_study/LAB_LOG.md (every iteration, including discarded dead ends).
+3. Crisp backlog/glm/night_enc_study/REPORT.md: executive summary, text-optics CLI + 2–3 verbatim before/after viewpoint cards + blind spots fixed, full comparison table (all approaches x JP/GR/Band 5/trench_80/curvy), kill-log of dead ends, and open questions for morning review.

@@ -19,6 +19,9 @@
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
+#include <limits>
+#include <map>
 #include <optional>
 #include <string>
 #include <utility>
@@ -34,6 +37,7 @@
 #include "quantizer.h"
 #include "stage4.h"
 #include "truth_field.h"
+#include "validate/georef.h"
 #include "validate/iso_eye.h"
 #include "validate/point_probe.h"
 #include "validate/strip_bench.h"
@@ -64,8 +68,10 @@ struct Args
   int n = 201;
   bool stripRefine = false;
   bool stripRelax = false;
-  StripRefineParams strip; // overrides, all defaulted (see --strip-* flags)
-  StripRelaxParams relax;  // --relax-alpha (near-sounding tether) / --relax-iters overrides
+  StripRefineParams strip;    // overrides, all defaulted (see --strip-* flags)
+  StripRelaxParams relax;     // --relax-alpha (near-sounding tether) / --relax-iters overrides
+  int viewpoints = 0;         // --viewpoints K: print K text cards instead of the plot rows
+  std::string truthChartPath; // --truth-chart: independent Band-5 chart as the card's truth column
 };
 
 void usage(const char *prog)
@@ -74,8 +80,12 @@ void usage(const char *prog)
                "usage: %s curvy [--holdout L] [--at WX WY] [--insert WX WY Z | --oracle-at WX WY]\n"
                "          [--window M] [--step M] [--n N] [--strip-refine] [--strip-c1]\n"
                "          [--strip-span M] [--strip-spacing M] [--strip-passes N]\n"
+               "          [--strip-guard] [--strip-residual]\n"
                "          [--strip-relax] [--relax-alpha A] [--relax-range M] [--relax-iters N]\n"
-               "       %s --chart PATH [same options]   (real chart: --oracle-at invalid)\n",
+               "          [--viewpoints K] [--truth-chart PATH]\n"
+               "       %s --chart PATH [same options]   (real chart: --oracle-at invalid)\n"
+               " --viewpoints K: K text diagnostic cards (worst holdout, sounding conflict, confetti\n"
+               " loop, cross-barrier jump, best win) instead of the plotting rows.\n",
                prog, prog);
 }
 
@@ -162,6 +172,31 @@ bool parseArgs(int argc, char **argv, Args &a)
     {
       a.strip.maxPasses = std::atoi(argv[++i]);
     }
+    else if (arg == "--strip-guard")
+    {
+      a.strip.soundingGuard = true;
+    }
+    else if (arg == "--strip-sndfree")
+    {
+      a.strip.soundingFree = true;
+    }
+    else if (arg == "--strip-residual")
+    {
+      a.strip.residualPrior = true;
+    }
+    else if (arg == "--strip-spanning")
+    {
+      a.strip.spanning = true;
+      a.strip.flatEarsOnly = false; // spanning mode replaces the ears-only default
+    }
+    else if (arg == "--strip-slope" && i + 1 < argc)
+    {
+      a.strip.minStripSlope = std::atof(argv[++i]);
+    }
+    else if (arg == "--strip-lin")
+    {
+      a.strip.forceLin = true;
+    }
     else if (arg == "--strip-relax")
     {
       a.stripRelax = true;
@@ -178,6 +213,14 @@ bool parseArgs(int argc, char **argv, Args &a)
     else if (arg == "--relax-iters" && i + 1 < argc)
     {
       a.relax.iterations = std::atoi(argv[++i]);
+    }
+    else if (arg == "--viewpoints" && i + 1 < argc)
+    {
+      a.viewpoints = std::atoi(argv[++i]);
+    }
+    else if (arg == "--truth-chart" && i + 1 < argc)
+    {
+      a.truthChartPath = argv[++i];
     }
     else
     {
@@ -223,7 +266,7 @@ bool parseArgs(int argc, char **argv, Args &a)
                                   std::array<double, 2> &q)
 {
   const std::size_t i = levelIndex(ll.levels, level);
-  return i < ll.levels.size() && nearestPointOnLines(ll.byLevel[i], p, q);
+  return i < ll.levels.size() && ll.nearestOnRung(static_cast<int>(i), p, q);
 }
 
 struct Window
@@ -347,6 +390,626 @@ void emitSteiners(const StripBenchResult &bench, const Quantizer &quant, const W
       std::printf("PLAN STEINER %.4f %.4f %.4f\n", x, y, bench.steinerDepth[i]);
     }
   }
+}
+
+// --- text viewpoints (#150 optics) ---------------------------------------------------------
+
+// One candidate viewpoint site with the failure evidence used to rank it.
+struct VpSite
+{
+  double x = 0.0;
+  double y = 0.0;
+  double score = 0.0;
+  const char *kind = "";
+};
+
+// Connected components of the reconstructed isobath (endpoint-jointed segments): the confetti
+// detector. Small CLOSED components far from the reference rung are fake bullseyes.
+struct LoopComp
+{
+  double cx = 0.0;
+  double cy = 0.0;
+  double lengthM = 0.0;
+  bool closed = false;
+};
+
+[[nodiscard]] double worldSegLen(const Segment &s, const Quantizer &quant)
+{
+  const double dx = quant.toWorldX(s.b.x) - quant.toWorldX(s.a.x);
+  const double dy = quant.toWorldY(s.b.y) - quant.toWorldY(s.a.y);
+  return std::hypot(dx, dy);
+}
+
+[[nodiscard]] std::vector<LoopComp> loopComponents(const std::vector<Segment> &segs, const Quantizer &quant)
+{
+  std::map<std::pair<std::int64_t, std::int64_t>, int> endpoint;
+  std::vector<LoopComp> comps;
+  std::vector<std::vector<std::size_t>> compSegs;
+  const auto keyOf = [](const Point &p) { return std::make_pair(p.x, p.y); };
+  for (std::size_t i = 0; i < segs.size(); ++i)
+  {
+    const std::pair<std::int64_t, std::int64_t> ka = keyOf(segs[i].a);
+    const std::pair<std::int64_t, std::int64_t> kb = keyOf(segs[i].b);
+    const auto ia = endpoint.find(ka);
+    const auto ib = endpoint.find(kb);
+    if (ia != endpoint.end() && ib != endpoint.end() && ia->second != ib->second)
+    { // merge b's component into a's
+      for (const std::size_t si : compSegs[static_cast<std::size_t>(ib->second)])
+      {
+        compSegs[static_cast<std::size_t>(ia->second)].push_back(si);
+      }
+      compSegs[static_cast<std::size_t>(ib->second)].clear();
+      compSegs[static_cast<std::size_t>(ia->second)].push_back(i);
+      endpoint[kb] = ia->second;
+      continue;
+    }
+    int cid = ia != endpoint.end() ? ia->second : (ib != endpoint.end() ? ib->second : -1);
+    if (cid < 0)
+    {
+      cid = static_cast<int>(compSegs.size());
+      compSegs.emplace_back();
+    }
+    compSegs[static_cast<std::size_t>(cid)].push_back(i);
+    endpoint[ka] = cid;
+    endpoint[kb] = cid;
+  }
+  for (const auto &cs : compSegs)
+  {
+    LoopComp out;
+    if (cs.empty())
+    {
+      continue;
+    }
+    double sx = 0.0;
+    double sy = 0.0;
+    std::int64_t degreeOdd = 0;
+    std::map<std::pair<std::int64_t, std::int64_t>, int> deg;
+    for (const std::size_t si : cs)
+    {
+      const Segment &sg = segs[si];
+      sx += 0.5 * (quant.toWorldX(sg.a.x) + quant.toWorldX(sg.b.x));
+      sy += 0.5 * (quant.toWorldY(sg.a.y) + quant.toWorldY(sg.b.y));
+      out.lengthM += worldSegLen(sg, quant);
+      ++deg[keyOf(sg.a)];
+      ++deg[keyOf(sg.b)];
+    }
+    for (const auto &d : deg)
+    {
+      degreeOdd += d.second % 2;
+    }
+    out.cx = sx / static_cast<double>(cs.size());
+    out.cy = sy / static_cast<double>(cs.size());
+    out.closed = degreeOdd == 0;
+    comps.push_back(out);
+  }
+  std::sort(comps.begin(), comps.end(), [](const LoopComp &a, const LoopComp &b) { return a.lengthM < b.lengthM; });
+  return comps;
+}
+
+// Everything a card needs, built once for all sites.
+struct VpCtx
+{
+  const StripBenchResult *benchN = nullptr;
+  const StripBenchResult *benchV = nullptr;
+  const SparseChart *chart = nullptr;
+  const LevelLines *ll = nullptr;
+  double l1 = 0.0;
+  double l2 = 0.0;
+  bool haveStrip = false;
+  const TruthField *truth = nullptr;     // curvy scene ground truth
+  const Stage4Mesh *truthMesh = nullptr; // --truth-chart surface (P1)
+  GeorefAffine truthAff;                 // coarse world -> truth world
+  bool haveTruthMesh = false;
+  SegmentIndex barrier; // LAND + WALL boundaries (grid coords)
+  double stepM = 10.0;
+};
+
+[[nodiscard]] std::vector<std::array<double, 2>> sampleSegsWorld(const std::vector<Segment> &segs,
+                                                                 const Quantizer &quant, double stepM)
+{
+  std::vector<std::array<double, 2>> out;
+  for (const Segment &s : segs)
+  {
+    const double ax = quant.toWorldX(s.a.x);
+    const double ay = quant.toWorldY(s.a.y);
+    const double bx = quant.toWorldX(s.b.x);
+    const double by = quant.toWorldY(s.b.y);
+    const double len = std::hypot(bx - ax, by - ay);
+    const int n = std::max(1, static_cast<int>(std::ceil(len / stepM)));
+    for (int k = 0; k <= n; ++k)
+    {
+      const double t = static_cast<double>(k) / n;
+      out.push_back({ax + t * (bx - ax), ay + t * (by - ay)});
+    }
+  }
+  return out;
+}
+
+[[nodiscard]] std::optional<double> surfaceZ(const Stage4Mesh &mesh, double wx, double wy)
+{
+  int hint = 0;
+  return sampleDepth(mesh.tin, mesh.dcel, mesh.quant.toGrid(wx, wy), hint);
+}
+
+[[nodiscard]] std::optional<double> truthZ(const VpCtx &ctx, double wx, double wy)
+{
+  if (ctx.truth != nullptr)
+  {
+    return truthBilinear(*ctx.truth, wx, wy);
+  }
+  if (ctx.haveTruthMesh)
+  {
+    return surfaceZ(*ctx.truthMesh, ctx.truthAff.sx * wx + ctx.truthAff.tx, ctx.truthAff.sy * wy + ctx.truthAff.ty);
+  }
+  return std::nullopt;
+}
+
+struct NearSnd
+{
+  double depth = 0.0;
+  double distM = 0.0;
+  bool ok = false;
+};
+
+[[nodiscard]] NearSnd nearestSounding(const SparseChart &chart, const Quantizer &quant, double wx, double wy)
+{
+  NearSnd out;
+  double best = std::numeric_limits<double>::infinity();
+  for (const Sounding &s : chart.soundings)
+  {
+    if (s.role != SoundingRole::Cartographic)
+    {
+      continue;
+    }
+    const double sx = quant.toWorldX(s.pos.x);
+    const double sy = quant.toWorldY(s.pos.y);
+    const double d = std::hypot(sx - wx, sy - wy);
+    if (d < best)
+    {
+      best = d;
+      out.depth = s.depth;
+      out.distM = d;
+      out.ok = true;
+    }
+  }
+  return out;
+}
+
+// Rank viewpoint sites of one kind, keeping the best `want` that are pairwise separated.
+void takeSites(std::vector<VpSite> &out, std::vector<VpSite> cands, std::size_t want, double minSepM)
+{
+  std::sort(cands.begin(), cands.end(),
+            [](const VpSite &a, const VpSite &b) { return a.score != b.score ? a.score > b.score : a.x < b.x; });
+  for (const VpSite &c : cands)
+  {
+    if (out.size() >= want)
+    {
+      break;
+    }
+    bool far = true;
+    for (const VpSite &o : out)
+    {
+      far = far && std::hypot(o.x - c.x, o.y - c.y) > minSepM;
+    }
+    if (far)
+    {
+      out.push_back(c);
+    }
+  }
+}
+
+// --- card emission --------------------------------------------------------------------------
+
+// Failure-mode tag from local evidence, in priority order: land/wall between the site and a
+// bracketing rung (jump), a charted sounding contradicting the strip prior (bullseye), a flat
+// bend-ear pocket (ear), else plain strip bias.
+[[nodiscard]] const char *failureTag(const VpCtx &ctx, double wx, double wy, double width, double stripZ,
+                                     const std::array<double, 2> &q1g, const std::array<double, 2> &q2g)
+{
+  const Quantizer &quant = ctx.benchV->mesh->quant;
+  const Point pg = quant.toGrid(wx, wy);
+  const std::array<double, 2> pgd{static_cast<double>(pg.x), static_cast<double>(pg.y)};
+  if (ctx.barrier.crossesAny(pgd, q1g) || ctx.barrier.crossesAny(pgd, q2g))
+  {
+    return "cross-barrier-jump";
+  }
+  const NearSnd ns = nearestSounding(*ctx.chart, quant, wx, wy);
+  if (ns.ok && ns.distM < 0.5 * width && std::abs(ns.depth - stripZ) > 0.25 * (ctx.l2 - ctx.l1))
+  {
+    return "sounding-conflict";
+  }
+  if (const int f = locateFace(ctx.benchV->mesh->dcel, pg, 0); f >= 0)
+  {
+    const std::array<double, 3> d = faceDepths(ctx.benchV->mesh->tin, f);
+    if (d[0] == d[1] && d[1] == d[2])
+    {
+      return "flat-ear";
+    }
+  }
+  return "strip-bias";
+}
+
+// One 1D profile row of the card.
+void emitCardRow(const VpCtx &ctx, const Stage4Mesh &naiveMesh, double wx, double wy, double tNorm, double distM)
+{
+  const std::optional<double> zn = surfaceZ(naiveMesh, wx, wy);
+  const std::optional<double> zv = surfaceZ(*ctx.benchV->mesh, wx, wy);
+  const std::optional<double> zt = truthZ(ctx, wx, wy);
+  const NearSnd ns = nearestSounding(*ctx.chart, ctx.benchV->mesh->quant, wx, wy);
+  auto cell = [](const std::optional<double> &v)
+  {
+    if (v.has_value())
+    {
+      std::printf("%9.2f ", *v);
+    }
+    else
+    {
+      std::printf("%9s ", "-"); // outside the hull — honest blank, not a fake 0 m
+    }
+  };
+  std::printf("  %6.3f %8.1f ", tNorm, distM);
+  cell(zn);
+  cell(zv);
+  cell(zt);
+  if (ns.ok)
+  {
+    std::printf("%5.1f@%.0fm\n", ns.depth, ns.distM);
+  }
+  else
+  {
+    std::printf("    none\n");
+  }
+}
+
+void emitCard(const VpCtx &ctx, const Stage4Mesh &naiveMesh, const VpSite &site, int idx, int total)
+{
+  const Quantizer &quant = ctx.benchV->mesh->quant;
+  const Point pg = quant.toGrid(site.x, site.y);
+  const std::array<double, 2> pd{static_cast<double>(pg.x), static_cast<double>(pg.y)};
+  std::array<double, 2> q1g{};
+  std::array<double, 2> q2g{};
+  const bool have1 = ctx.haveStrip && ctx.ll->nearestOnRung(static_cast<int>(ctx.ll->levels.size()) - 2, pd, q1g);
+  int i1 = -1;
+  int i2 = -1;
+  for (std::size_t i = 0; i + 1 < ctx.ll->levels.size(); ++i)
+  {
+    if (ctx.ll->levels[i] == ctx.l1 && ctx.ll->levels[i + 1] == ctx.l2)
+    {
+      i1 = static_cast<int>(i);
+      i2 = static_cast<int>(i) + 1;
+    }
+  }
+  const bool have12 = i1 >= 0 && ctx.ll->nearestOnRung(i1, pd, q1g) && ctx.ll->nearestOnRung(i2, pd, q2g);
+  double width = 0.0;
+  double d1 = 0.0;
+  double d2 = 0.0;
+  double ux = 1.0;
+  double uy = 0.0;
+  if (have12 || have1)
+  {
+    const double q1x = quant.toWorldX(std::llround(q1g[0]));
+    const double q1y = quant.toWorldY(std::llround(q1g[1]));
+    const double q2x = have12 ? quant.toWorldX(std::llround(q2g[0])) : q1x;
+    const double q2y = have12 ? quant.toWorldY(std::llround(q2g[1])) : q1y;
+    width = std::hypot(q2x - q1x, q2y - q1y);
+    d1 = std::hypot(q1x - site.x, q1y - site.y);
+    d2 = have12 ? std::hypot(q2x - site.x, q2y - site.y) : 0.0;
+    if (width > 1e-9)
+    {
+      ux = (q2x - q1x) / width;
+      uy = (q2y - q1y) / width;
+    }
+  }
+  const std::optional<double> zv = surfaceZ(*ctx.benchV->mesh, site.x, site.y);
+  const NearSnd nsSite = nearestSounding(*ctx.chart, quant, site.x, site.y);
+  const char *tag = failureTag(ctx, site.x, site.y, std::max(width, 1.0), zv.value_or(0.0), q1g, q2g);
+  if (std::strcmp(site.kind, "confetti-loop") == 0)
+  {
+    std::printf("VP %d/%d kind=%s tag=%s loop_len=%.1fm\n", idx, total, site.kind, tag,
+                1.0 / std::max(site.score, 1e-12));
+  }
+  else
+  {
+    std::printf("VP %d/%d kind=%s tag=%s score=%.1f\n", idx, total, site.kind, tag, site.score);
+  }
+  std::printf("  site=(%.1f, %.1f) strip=[%.0f, %.0f] width=%.0fm d1=%.0fm d2=%.0fm\n", site.x, site.y, ctx.l1, ctx.l2,
+              width, d1, d2);
+  if (nsSite.ok)
+  {
+    std::printf("  near_snd depth=%.1f@%.0fm conflict=%.2f (|z-stripZ|/(l2-l1))\n", nsSite.depth, nsSite.distM,
+                std::abs(nsSite.depth - zv.value_or(0.0)) / std::max(1e-9, ctx.l2 - ctx.l1));
+  }
+  else
+  {
+    std::printf("  near_snd none\n");
+  }
+  std::printf("  barrier: q1_cross=%d q2_cross=%d\n", ctx.barrier.crossesAny(pd, q1g) ? 1 : 0,
+              ctx.barrier.crossesAny(pd, q2g) ? 1 : 0);
+  std::printf("  t    dist_m   naive_z   strip_z   truth_z  near_snd\n");
+  const double start = -0.15 * width - d1;
+  for (int k = 0; k < 11; ++k)
+  {
+    const double dist = start + static_cast<double>(k) * (1.3 * width) / 10.0;
+    const double tNorm = width > 1e-9 ? (dist + d1) / width : 0.0;
+    emitCardRow(ctx, naiveMesh, site.x + ux * dist, site.y + uy * dist, tNorm, dist);
+  }
+}
+
+// Project a world point onto the held-out strip axis (q1->q2); -2 when the rungs are missing.
+double stripProjection(const LevelLines &ll, double l1, double l2, const Quantizer &quant, double wx, double wy)
+{
+  const Point pg = quant.toGrid(wx, wy);
+  const std::array<double, 2> pgd{static_cast<double>(pg.x), static_cast<double>(pg.y)};
+  int i1 = -1;
+  for (std::size_t i = 0; i + 1 < ll.levels.size(); ++i)
+  {
+    if (ll.levels[i] == l1 && ll.levels[i + 1] == l2)
+    {
+      i1 = static_cast<int>(i);
+    }
+  }
+  if (i1 < 0)
+  {
+    return -2.0;
+  }
+  std::array<double, 2> qa{};
+  std::array<double, 2> qb{};
+  if (!ll.nearestOnRung(i1, pgd, qa) || !ll.nearestOnRung(i1 + 1, pgd, qb))
+  {
+    return -2.0;
+  }
+  const double ax = quant.toWorldX(std::llround(qa[0]));
+  const double ay = quant.toWorldY(std::llround(qa[1]));
+  const double bx = quant.toWorldX(std::llround(qb[0]));
+  const double by = quant.toWorldY(std::llround(qb[1]));
+  const double wx2 = bx - ax;
+  const double wy2 = by - ay;
+  const double len2 = wx2 * wx2 + wy2 * wy2;
+  if (len2 <= 1e-9)
+  {
+    return -2.0;
+  }
+  return ((quant.toWorldX(pg.x) - ax) * wx2 + (quant.toWorldY(pg.y) - ay) * wy2) / len2;
+}
+
+// Charted soundings that contradict the variant surface, inside the strip's projection band.
+std::vector<VpSite> stripConflictSites(const LevelLines &ll, const StripBenchResult &benchN,
+                                       const StripBenchResult &benchV, double l1, double l2)
+{
+  const Quantizer &quant = benchV.mesh->quant;
+  // Sampling AT the sounding returns its own node depth (soundings are TIN nodes) — score the
+  // surface AROUND the sounding on a small 4-point ring (2 m) instead.
+  const double ex = 2.0;
+  const double ey = 2.0;
+  std::vector<VpSite> out;
+  for (const Sounding &snd : benchN.fullChart.soundings)
+  {
+    const double wx = quant.toWorldX(snd.pos.x);
+    const double wy = quant.toWorldY(snd.pos.y);
+    double worstDev = 0.0;
+    bool anyInHull = false;
+    for (const auto &[dx, dy] : {std::array<double, 2>{ex, 0.0}, {-ex, 0.0}, {0.0, ey}, {0.0, -ey}})
+    {
+      const std::optional<double> z = surfaceZ(*benchV.mesh, wx + dx, wy + dy);
+      if (!z.has_value())
+      {
+        continue;
+      }
+      anyInHull = true;
+      worstDev = std::max(worstDev, std::abs(*z - snd.depth));
+    }
+    if (!anyInHull)
+    {
+      continue;
+    }
+    const double tProj = stripProjection(ll, l1, l2, quant, wx, wy);
+    if (tProj >= -0.2 && tProj <= 1.2)
+    {
+      out.push_back(VpSite{wx, wy, worstDev, "sounding-conflict"});
+    }
+  }
+  return out;
+}
+
+// Build candidate sites per category, merge to K separated viewpoints, print cards.
+int runViewpoints(const Args &args, const std::optional<CurvyScene> &scene, const SparseChart &chart)
+{
+  StripBenchOptions optsN;
+  optsN.holdoutLevel = args.holdout;
+  optsN.sampleStepM = args.stepM;
+  StripBenchOptions optsV = optsN;
+  if (args.stripRelax)
+  {
+    optsV.densify = StripDensify::StripRelax;
+    optsV.stripParams = args.strip;
+    optsV.relaxParams = args.relax;
+  }
+  else if (args.stripRefine)
+  {
+    optsV.densify = StripDensify::StripRefine;
+    optsV.stripParams = args.strip;
+  }
+  const StripBenchResult benchN = runStripBenchmark(chart, optsN);
+  const StripBenchResult benchV = runStripBenchmark(chart, optsV);
+  if (!benchV.mesh.has_value() || !benchN.mesh.has_value())
+  {
+    std::fprintf(stderr, "strip_lab: viewpoints need >= 2 rungs\n");
+    return 1;
+  }
+  VpCtx ctx;
+  ctx.benchN = &benchN;
+  ctx.benchV = &benchV;
+  ctx.chart = &benchN.fullChart;
+  const double l1 = benchN.l1;
+  const double l2 = benchN.l2;
+  ctx.l1 = l1;
+  ctx.l2 = l2;
+  ctx.haveStrip = benchN.haveStrip;
+  ctx.stepM = args.stepM;
+  const Quantizer &quant = benchV.mesh->quant;
+  // Ladder WITHOUT the held-out rung (the bench's own bracket): on the full chart the holdout level
+  // sits inside the ladder and the (l1, l2) adjacent pair does not exist.
+  const LevelLines ll = buildLevelLines(holdOutLevel(benchN.fullChart, benchN.holdoutLevel).chart);
+  ctx.ll = &ll;
+  // Truth surface: curvy scene field, or an independent chart (--truth-chart, georef-aligned).
+  std::optional<Stage4Mesh> truthMeshStorage;
+  if (scene.has_value())
+  {
+    ctx.truth = &scene->truth;
+  }
+  else if (!args.truthChartPath.empty())
+  {
+    ChartGeoref gFrom;
+    ChartGeoref gTo;
+    if (!readChartGeoref(args.chartPath, gFrom) || !readChartGeoref(args.truthChartPath, gTo))
+    {
+      std::fprintf(stderr, "strip_lab: --truth-chart needs GEOREF headers in both charts\n");
+      return 1;
+    }
+    ctx.truthAff = georefAffine(gTo, gFrom); // coarse world -> truth world
+    truthMeshStorage = buildMeshFromChart(readChart(args.truthChartPath));
+    ctx.truthMesh = &*truthMeshStorage;
+    ctx.haveTruthMesh = true;
+  }
+  // Barrier index over LAND + WALL boundaries of the full chart (grid coordinates).
+  std::vector<std::pair<Point, Point>> barrierSegs;
+  for (const LandArea &land : benchN.fullChart.land)
+  {
+    for (const Segment &sg : land.boundary)
+    {
+      barrierSegs.emplace_back(sg.a, sg.b);
+    }
+  }
+  for (const Wall &wall : benchN.fullChart.walls)
+  {
+    for (std::size_t i = 0; i + 1 < wall.line.size(); ++i)
+    {
+      barrierSegs.emplace_back(wall.line[i], wall.line[i + 1]);
+    }
+  }
+  ctx.barrier.build(barrierSegs);
+
+  // Candidates per category (world metres).
+  const SegmentIndex reconVIdx = [&benchV, &quant]()
+  {
+    SegmentIndex i;
+    std::vector<std::pair<std::array<double, 2>, std::array<double, 2>>> pairs;
+    for (const Segment &sg : benchV.reconstruction)
+    {
+      pairs.push_back(
+          {{quant.toWorldX(sg.a.x), quant.toWorldY(sg.a.y)}, {quant.toWorldX(sg.b.x), quant.toWorldY(sg.b.y)}});
+    }
+    i.build(pairs);
+    return i;
+  }();
+  const SegmentIndex reconNIdx = [&benchN]()
+  {
+    const Quantizer &q = benchN.mesh->quant;
+    SegmentIndex i;
+    std::vector<std::pair<std::array<double, 2>, std::array<double, 2>>> pairs;
+    for (const Segment &sg : benchN.reconstruction)
+    {
+      pairs.push_back({{q.toWorldX(sg.a.x), q.toWorldY(sg.a.y)}, {q.toWorldX(sg.b.x), q.toWorldY(sg.b.y)}});
+    }
+    i.build(pairs);
+    return i;
+  }();
+  const SegmentIndex refIdx = [&benchN]()
+  {
+    const Quantizer &q = benchN.mesh->quant;
+    SegmentIndex i;
+    std::vector<std::pair<std::array<double, 2>, std::array<double, 2>>> pairs;
+    for (const Segment &sg : benchN.referenceSegments)
+    {
+      pairs.push_back({{q.toWorldX(sg.a.x), q.toWorldY(sg.a.y)}, {q.toWorldX(sg.b.x), q.toWorldY(sg.b.y)}});
+    }
+    i.build(pairs);
+    return i;
+  }();
+  std::vector<VpSite> worst;
+  std::vector<VpSite> win;
+  for (const std::array<double, 2> &p : sampleSegsWorld(benchN.referenceSegments, benchN.mesh->quant, args.stepM))
+  {
+    std::array<double, 2> q{};
+    const double dV = reconVIdx.nearest(p, q) ? std::hypot(q[0] - p[0], q[1] - p[1]) : 100000.0;
+    const double dN = reconNIdx.nearest(p, q) ? std::hypot(q[0] - p[0], q[1] - p[1]) : 100000.0;
+    worst.push_back(VpSite{p[0], p[1], dV, "worst-holdout"});
+    win.push_back(VpSite{p[0], p[1], dN - dV, "best-win"});
+  }
+  // Soundings whose depth contradicts the variant surface, restricted to the held-out strip's
+  // projection band (deep-water P1 misses are a different failure — the snd metrics cover them).
+  std::vector<VpSite> conflict = stripConflictSites(*ctx.ll, benchN, benchV, l1, l2);
+  std::vector<VpSite> confetti;
+  {
+    const std::vector<LoopComp> loops = loopComponents(benchV.reconstruction, quant);
+    double medianLen = 0.0;
+    if (!loops.empty())
+    {
+      medianLen = loops[loops.size() / 2].lengthM;
+    }
+    for (const LoopComp &lc : loops)
+    {
+      if (!lc.closed || lc.lengthM > medianLen)
+      {
+        continue;
+      }
+      std::array<double, 2> q{};
+      const double dRef = refIdx.nearest({lc.cx, lc.cy}, q) ? std::hypot(q[0] - lc.cx, q[1] - lc.cy) : 0.0;
+      if (dRef > lc.lengthM)
+      {
+        confetti.push_back(VpSite{lc.cx, lc.cy, 1.0 / std::max(lc.lengthM, 1.0), "confetti-loop"});
+      }
+    }
+  }
+  // Dedup scale = half the bench bracket reach (2x median strip width): viewpoints must not
+  // cluster inside one wide strait.
+  const double minSep = ctx.haveStrip ? 0.5 * benchN.bracketReachM : 400.0;
+  const std::size_t want = static_cast<std::size_t>(std::max(1, args.viewpoints));
+  // Round-robin across kinds so K cards cover K DIFFERENT failure modes, not K copies of one.
+  std::vector<std::vector<VpSite>> kinds;
+  kinds.push_back(std::move(worst));
+  kinds.push_back(std::move(conflict));
+  kinds.push_back(std::move(confetti));
+  kinds.push_back(std::move(win));
+  for (std::vector<VpSite> &k : kinds)
+  {
+    std::sort(k.begin(), k.end(),
+              [](const VpSite &a, const VpSite &b) { return a.score != b.score ? a.score > b.score : a.x < b.x; });
+  }
+  std::vector<VpSite> picked;
+  for (std::size_t round = 0; round < want && picked.size() < want; ++round)
+  {
+    for (std::vector<VpSite> &k : kinds)
+    {
+      if (picked.size() >= want)
+      {
+        break;
+      }
+      for (std::size_t ci = 0; ci < k.size(); ++ci)
+      {
+        const VpSite &cand = k[ci];
+        bool far = true;
+        for (const VpSite &o : picked)
+        {
+          far = far && std::hypot(o.x - cand.x, o.y - cand.y) > minSep;
+        }
+        if (far)
+        {
+          picked.push_back(cand);
+          k.erase(k.begin() + static_cast<std::ptrdiff_t>(ci));
+          break;
+        }
+      }
+    }
+  }
+  std::printf("VPSET chart=%s holdout=%.1f naive_recon=%.2f variant_recon=%.2f sites=%zu\n", args.chartPath.c_str(),
+              benchN.holdoutLevel, benchN.reconBracketed.mean, benchV.reconBracketed.mean, picked.size());
+  int idx = 1;
+  for (const VpSite &site : picked)
+  {
+    emitCard(ctx, *benchN.mesh, site, idx++, static_cast<int>(picked.size()));
+  }
+  return 0;
 }
 
 } // namespace
@@ -554,6 +1217,11 @@ int main(int argc, char **argv)
     after = bench.mesh; // the strip-refined surface replaces the probe insertion as AFTER
   }
 
+  if (args.viewpoints > 0)
+  {
+    return runViewpoints(args, scene, chart);
+  }
+
   std::printf("META scene=%s holdout=%.6f l1=%.6f l2=%.6f have_strip=%d reach_m=%.6f window_m=%.6f "
               "px=%.4f py=%.4f bracketed=%d after=%d cross_ux=%.6f cross_uy=%.6f cross_half=%.4f\n",
               args.scene.c_str(), bench.holdoutLevel, bench.l1, bench.l2, bench.haveStrip ? 1 : 0, bench.bracketReachM,
@@ -615,8 +1283,11 @@ int main(int argc, char **argv)
     if (bench.stripStats.has_value())
     {
       const StripRefineStats &ss = *bench.stripStats;
-      std::fprintf(stderr, "STRIPREFINE inserted=%d rejected=%d passes=%d bracket_violations=%d flat=%d->%d\n",
-                   ss.inserted, ss.rejected, ss.passes, ss.bracketViolations, ss.flatBefore, ss.flatAfter);
+      std::fprintf(stderr,
+                   "STRIPREFINE inserted=%d rejected=%d passes=%d bracket_violations=%d flat=%d->%d "
+                   "guard_skipped=%d snd_free=%d snd_total=%d\n",
+                   ss.inserted, ss.rejected, ss.passes, ss.bracketViolations, ss.flatBefore, ss.flatAfter,
+                   ss.guardSkipped, ss.sndFreeVeto, ss.sndFreeTotal);
     }
     // Isobath-eye numbers for the reconstructed holdout on both surfaces (confetti check, #146).
     const double isoScale = before.quant.scaleX();

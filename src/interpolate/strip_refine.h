@@ -27,9 +27,40 @@ namespace leadline
 struct StripRefineParams
 {
   int maxPasses = 2;
-  double minSpacingM = 0.0; // 0 -> 0.15 x local strip width, capped at 0.4 x median contour link
-  double maxSpanM = 0.0;    // 0 -> 0.25 x median contour link (world metres)
+  double minSpacingM = 0.0; // 0 -> 0.15 x local strip width (world metres)
+  double maxSpanM = 0.0;    // 0 -> max(0.25 x median contour link, 0.10 x local strip width)
   bool useC1 = false;       // force Hormann eq. 4 on boundary/2-rung strips too (interior strips auto-use C1)
+  int insertBudget = 0;     // 0 -> max(1024, original node count): never more than double the chart
+  // #150 root cause 1 remedies — production defaults (the #146 default was veto-failing):
+  bool soundingGuard = true; // SKIP a candidate when a charted sounding within 0.5 x strip width
+                             // contradicts the Hormann prior there by > 0.25 x (L2-L1) — inserting
+                             // the prior anyway is what stamps confetti bullseyes around SOUNDG.
+                             // Runs after the slope/span gates: it judges STEEP candidates only
+                             // (post-gate), so it never eats the trench_80 win (46 of 271 skips).
+  bool soundingFree = false; // optional stricter veto: SKIP any candidate with a charted sounding
+                             // within max(strip width, 2 x median sounding spacing) — where the
+                             // chart's own datum exists it owns the surface (measured: best on
+                             // sounding-dense straits, forfeits trench_80's spanning win)
+
+  double minStripSlope = 0.0; // 0 -> 0.01: skip SPANNING candidates where |L2-L1|/width is below
+                              // this — on a flat wide strip the profile prior's tiny depth noise
+                              // amplifies into large isobath wander (VP evidence, JP44MONC), while
+                              // steep strips keep the trench_80 win (2-4% slopes there)
+  // Production default = flat-ear-only (2026-12-01, #150): on real JP/GR ENC the sounding-blind
+  // spanning prior always lost to Naive P1 (recon 1.03-1.34x, confetti components up to 16.9x);
+  // densifying ONLY the flat bend-ear pockets is the one mechanism that never regresses a real
+  // cell (JP44MONC recon 0.998-ref/14-vs-15 loops, GR4APP12 0.991x, GR3CFQQK 0.48x) while
+  // trench_80-class sounding-sparse DTM terrain keeps its spanning win via spanning=true.
+  bool flatEarsOnly = true;
+  bool spanning = false;      // ALSO densify coarse spanning chords with the Hormann profile prior
+                              // (auto: contradiction guard + 1% slope gate + insertion budget) —
+                              // the sounding-sparse/steep terrain regime (trench_80 -35%)
+  bool forceLin = false;      // regime switch: eq. 2 everywhere (no auto-C1 on interior strips) —
+                              // the rational Hermite bends, the linear profile stays smooth
+  bool residualPrior = false; // instead of skipping: blend the prior by the LOCAL RESIDUAL,
+                              // z = clamp(z + IDW(sounding_z - hormann_z(sounding_pos))), support
+                              // 0.75 x strip width — corrects toward the measured seabed while
+                              // keeping the profile's bend shape.
 };
 
 struct StripRefineStats
@@ -40,6 +71,12 @@ struct StripRefineStats
   int flatBefore = 0;
   int flatAfter = 0;
   int passes = 0;
+  int budget = 0;             // resolved insertion budget actually enforced
+  int budgetCapped = 0;       // candidates refused once the budget was exhausted
+  int guardSkipped = 0;       // candidates refused by contradiction / presence soundings vetoes
+  int sndFreeVeto = 0;        // presence vetoes in pass 1 (autoRegime diagnostic)
+  int sndFreeTotal = 0;       // candidates seen by the presence veto in pass 1
+  bool sndFreeActive = false; // veto actually enforced after the auto-regime decision
 };
 
 struct StripRefineResult

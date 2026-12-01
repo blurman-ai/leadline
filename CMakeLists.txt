@@ -107,6 +107,7 @@ add_library(leadline_core
   src/geomorph/contour_loop.cpp
   src/geomorph/contour_graph.cpp
   src/geomorph/contour_correspondence.cpp
+  src/geomorph/segment_index.cpp
   src/geomorph/contour_slope_line.cpp
   src/geomorph/thalweg.cpp
   src/geomorph/carve.cpp
@@ -336,6 +337,14 @@ target_link_libraries(section_profile PRIVATE leadline_core)
 add_executable(strip_lab tools/strip_lab.cpp)
 target_link_libraries(strip_lab PRIVATE leadline_core)
 
+# --- lab: real DTM fixture -> sparse chart (trench_80 etc.) -------------------------
+add_executable(grid_to_chart tools/grid_to_chart.cpp)
+target_link_libraries(grid_to_chart PRIVATE leadline_core)
+
+# --- #149: Band 3/4 coarse chart vs Band 5 ENC truth --------------------------------
+add_executable(crossband_bench tools/crossband_bench.cpp)
+target_link_libraries(crossband_bench PRIVATE leadline_core)
+
 # --- tests ----------------------------------------------------------------
 enable_testing()
 add_executable(leadline_tests
@@ -383,6 +392,7 @@ add_executable(leadline_tests
   tests/contour_loop_test.cpp
   tests/contour_graph_test.cpp
   tests/contour_correspondence_test.cpp
+  tests/segment_index_test.cpp
   tests/contour_slope_line_test.cpp
   tests/thalweg_test.cpp
   tests/carve_test.cpp

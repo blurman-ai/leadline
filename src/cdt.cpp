@@ -4,6 +4,8 @@
 #include <array>
 #include <cstdint>
 #include <map>
+#include <numeric>
+#include <optional>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -75,6 +77,8 @@ struct Builder
   std::vector<bool> dead_;
   std::vector<int> vertTri_; // vertex -> any incident live triangle (walk start)
   int lastLive_ = 0;         // backup walk start if vertex sample is empty
+  std::vector<int> stamp_;   // cavity membership stamp (generation, avoids per-insert O(T) init)
+  int stampGen_ = 0;
 
   explicit Builder(const std::vector<Point> &points) : v(points), vertTri_(points.size(), -1) {}
 
@@ -111,8 +115,12 @@ struct Builder
   int sampleStart(int ip) const;
   int walkTo(int start, const Point &p) const;
   int locate(int ip) const;
-  std::vector<int> cavity(int start, int ip) const;
-  std::vector<Bound> boundary(const std::vector<int> &bad, const std::vector<bool> &inBad) const;
+  std::vector<int> cavity(int start, int ip);
+  std::vector<Bound> boundary(const std::vector<int> &bad) const;
+  [[nodiscard]] bool inCavity(int t) const
+  {
+    return static_cast<std::size_t>(t) < stamp_.size() && stamp_[static_cast<std::size_t>(t)] == stampGen_;
+  }
   void linkSpoke(int nt, int w, int ip, std::map<int, int> &seen);
   void insert(int ip);
 };
@@ -176,25 +184,31 @@ int Builder::walkTo(int start, const Point &p) const
 int Builder::locate(int ip) const { return walkTo(sampleStart(ip), v[static_cast<std::size_t>(ip)]); }
 
 // Bowyer–Watson cavity around ip: BFS from start through neighbors; inCircle tested only at
-// cavity boundary (not over all triangles — this is the O(n²) → local optimization).
-std::vector<int> Builder::cavity(int start, int ip) const
+// cavity boundary (not over all triangles — this is the O(n²) → local optimization). Membership is
+// a generation stamp into a shared int buffer (reallocated as the mesh grows): a fresh vector<bool>
+// per insertion was O(triangles) init per point — the hidden quadratic on 50k-vertex ENC cells.
+std::vector<int> Builder::cavity(int start, int ip)
 {
+  ++stampGen_;
+  if (stamp_.size() < tris_.size())
+  {
+    stamp_.resize(tris_.size(), 0);
+  }
   std::vector<int> bad = {start};
-  std::vector<bool> inBad(tris_.size(), false);
-  inBad[static_cast<std::size_t>(start)] = true;
+  stamp_[static_cast<std::size_t>(start)] = stampGen_;
   for (std::size_t qi = 0; qi < bad.size(); ++qi)
   {
     const int t = bad[qi];
     for (int k = 0; k < 3; ++k)
     {
       const int nb = nbr_[static_cast<std::size_t>(t)][static_cast<std::size_t>(k)];
-      if (nb < 0 || inBad[static_cast<std::size_t>(nb)])
+      if (nb < 0 || stamp_[static_cast<std::size_t>(nb)] == stampGen_)
       {
         continue;
       }
       if (inCircumcircle(v, tris_[static_cast<std::size_t>(nb)], ip))
       {
-        inBad[static_cast<std::size_t>(nb)] = true;
+        stamp_[static_cast<std::size_t>(nb)] = stampGen_;
         bad.push_back(nb);
       }
     }
@@ -204,7 +218,7 @@ std::vector<int> Builder::cavity(int start, int ip) const
 
 // Cavity boundary bad = edges whose neighbor is outside cavity; in (u,v) order as in original triangle
 // (CCW) so that (u,v,ip) is CCW "outside-in".
-std::vector<Bound> Builder::boundary(const std::vector<int> &bad, const std::vector<bool> &inBad) const
+std::vector<Bound> Builder::boundary(const std::vector<int> &bad) const
 {
   std::vector<Bound> out;
   for (const int t : bad)
@@ -212,7 +226,7 @@ std::vector<Bound> Builder::boundary(const std::vector<int> &bad, const std::vec
     for (int k = 0; k < 3; ++k)
     {
       const int nb = nbr_[static_cast<std::size_t>(t)][static_cast<std::size_t>(k)];
-      if (nb >= 0 && inBad[static_cast<std::size_t>(nb)])
+      if (nb >= 0 && inCavity(nb))
       {
         continue;
       }
@@ -245,13 +259,11 @@ void Builder::linkSpoke(int nt, int w, int ip, std::map<int, int> &seen)
 void Builder::insert(int ip)
 {
   const std::vector<int> bad = cavity(locate(ip), ip);
-  std::vector<bool> inBad(tris_.size(), false);
   for (const int t : bad)
   {
-    inBad[static_cast<std::size_t>(t)] = true;
     dead_[static_cast<std::size_t>(t)] = true;
   }
-  const std::vector<Bound> bnd = boundary(bad, inBad);
+  const std::vector<Bound> bnd = boundary(bad);
   std::map<int, int> seen;
   for (const Bound &b : bnd)
   {
@@ -345,6 +357,44 @@ int neighborAcross(const EdgeMap &m, int u, int v, int cur)
     }
   }
   return -1;
+}
+
+// Live mesh for the constraint phase. Removed strips are marked dead and retriangulated triangles
+// are APPENDED — triangle indices stay stable, so the edge map is maintained incrementally (the
+// old lazy full rebuild after every strip rebuild was O(constraints x triangles): ~26 s of the 69 s
+// wall on JP44MONC). vTri keeps one incident triangle per vertex for findEntry's fan walk.
+struct LiveMesh
+{
+  std::vector<Triangle> tris;
+  std::vector<char> dead;
+  EdgeMap map;
+  std::vector<int> vTri;
+};
+
+// Remove ti from its three edge keys (a boundary edge keeps its outer neighbor).
+void detachTri(EdgeMap &m, int ti, const Triangle &t)
+{
+  for (const std::array<int, 2> &e :
+       {std::array<int, 2>{t.a, t.b}, std::array<int, 2>{t.b, t.c}, std::array<int, 2>{t.c, t.a}})
+  {
+    const std::int64_t key = packEdge(e[0], e[1]);
+    const auto it = m.find(key);
+    if (it == m.end())
+    {
+      continue;
+    }
+    for (int k = 0; k < 2; ++k)
+    {
+      if (it->second.t[static_cast<std::size_t>(k)] == ti)
+      {
+        it->second.t[static_cast<std::size_t>(k)] = -1;
+      }
+    }
+    if (it->second.t[0] < 0 && it->second.t[1] < 0)
+    {
+      m.erase(it);
+    }
+  }
 }
 
 int triApex(const Triangle &t, int u, int v)
@@ -476,12 +526,53 @@ Entry classifyIncident(const Triangle &t, int triIndex, const std::vector<Point>
   return en;
 }
 
-// Triangle at vi through whose opposite edge (vi,vj) exits.
-Entry findEntry(const std::vector<Triangle> &tris, const std::vector<Point> &P, int vi, int vj)
+// Fan walk around vi over the edge map from vTri[vi]; nullopt when the walk finds nothing.
+std::optional<Entry> fanFindEntry(const LiveMesh &mesh, const std::vector<Point> &P, int vi, int vj)
 {
-  for (int ti = 0; ti < static_cast<int>(tris.size()); ++ti)
+  std::vector<int> visited;
+  std::vector<int> stack;
+  const int start = mesh.vTri[static_cast<std::size_t>(vi)];
+  if (start >= 0 && !mesh.dead[static_cast<std::size_t>(start)])
   {
-    const Triangle &t = tris[static_cast<std::size_t>(ti)];
+    stack.push_back(start);
+  }
+  while (!stack.empty() && visited.size() < 4096)
+  {
+    const int t = stack.back();
+    stack.pop_back();
+    if (std::find(visited.begin(), visited.end(), t) != visited.end())
+    {
+      continue;
+    }
+    visited.push_back(t);
+    const Triangle &tr = mesh.tris[static_cast<std::size_t>(t)];
+    const Entry en = classifyIncident(tr, t, P, vi, vj);
+    if (en.tri >= 0 || en.split >= 0)
+    {
+      return en;
+    }
+    for (const int w : otherTwo(tr, vi))
+    {
+      const int nb = neighborAcross(mesh.map, vi, w, t);
+      if (nb >= 0 && !mesh.dead[static_cast<std::size_t>(nb)])
+      {
+        stack.push_back(nb);
+      }
+    }
+  }
+  return std::nullopt;
+}
+
+// Full-scan fallback for a stale vTri (rare; keeps the old exact semantics).
+std::optional<Entry> scanFindEntry(const LiveMesh &mesh, const std::vector<Point> &P, int vi, int vj)
+{
+  for (int ti = 0; ti < static_cast<int>(mesh.tris.size()); ++ti)
+  {
+    if (mesh.dead[static_cast<std::size_t>(ti)])
+    {
+      continue;
+    }
+    const Triangle &t = mesh.tris[static_cast<std::size_t>(ti)];
     if (t.a != vi && t.b != vi && t.c != vi)
     {
       continue;
@@ -492,7 +583,21 @@ Entry findEntry(const std::vector<Triangle> &tris, const std::vector<Point> &P, 
       return en;
     }
   }
-  return Entry{};
+  return std::nullopt;
+}
+
+// Triangle at vi through whose opposite edge (vi,vj) exits. Walks the 1-fan of vi over the edge map
+// starting at vTri[vi] (a full mesh scan per constraint was the second O(constraints x triangles)
+// tail on 50k-vertex cells); the full scan stays as the stale-index fallback.
+Entry findEntry(const LiveMesh &mesh, const std::vector<Point> &P, int vi, int vj)
+{
+  const std::optional<Entry> fan = fanFindEntry(mesh, P, vi, vj);
+  if (fan.has_value())
+  {
+    return *fan;
+  }
+  const std::optional<Entry> scanned = scanFindEntry(mesh, P, vi, vj);
+  return scanned.has_value() ? *scanned : Entry{};
 }
 
 struct Strip
@@ -537,10 +642,12 @@ void walkStrip(const std::vector<Triangle> &tris, const std::vector<Point> &P, c
 
 // Strip of triangles crossed by (seg) and two chains of boundary vertices (left/right).
 // m is the current edgeMap of the mesh (provides neighborAcross in strip-walk without rebuild per step).
-Strip collectStrip(const std::vector<Triangle> &tris, const std::vector<Point> &P, const EdgeMap &m, Seg seg)
+Strip collectStrip(const LiveMesh &mesh, const std::vector<Point> &P, Seg seg)
 {
+  const std::vector<Triangle> &tris = mesh.tris;
+  const EdgeMap &m = mesh.map;
   Strip s;
-  const Entry en = findEntry(tris, P, seg.u, seg.v);
+  const Entry en = findEntry(mesh, P, seg.u, seg.v);
   if (en.split >= 0)
   {
     s.split = en.split;
@@ -585,68 +692,77 @@ std::vector<int> chainPoly(int vi, const std::vector<int> &mid, int vj)
   return poly;
 }
 
-// Remove the crossed strip and re-triangulate both pseudopolygonal sides.
-void rebuildCavity(std::vector<Triangle> &tris, const std::vector<Point> &P, const Strip &s, int u, int v)
-{
-  std::vector<bool> removed(tris.size(), false);
-  for (const int ti : s.crossed)
-  {
-    removed[static_cast<std::size_t>(ti)] = true;
-  }
-  std::vector<Triangle> kept;
-  for (std::size_t i = 0; i < tris.size(); ++i)
-  {
-    if (!removed[i])
-    {
-      kept.push_back(tris[i]);
-    }
-  }
-  retriangulate(P, chainPoly(u, s.left, v), kept);
-  retriangulate(P, chainPoly(u, s.right, v), kept);
-  tris = kept;
-}
-
 // Is (u,v) already an edge of the mesh? via edgeMap — O(1). collectStrip cannot be called on existing edge
 // (findEntry would return empty → UB), so this check is mandatory before it.
 bool isMeshEdge(const EdgeMap &m, int u, int v) { return m.find(packEdge(u, v)) != m.end(); }
 
-// Current mesh edgeMap + staleness flag: after actual rebuild (dirty), map is
-// re-built from tris LAZILY — between rebuilds, thousands of existing edges use O(1)-map.
-struct LiveEdges
+// Mark the strip's triangles dead, detach their edges, clear stale vTri entries.
+void detachStrip(LiveMesh &mesh, const std::vector<int> &crossed)
 {
-  EdgeMap map;
-  bool dirty = false;
-};
-
-void freshen(LiveEdges &le, const std::vector<Triangle> &tris)
-{
-  if (le.dirty)
+  for (const int ti : crossed)
   {
-    le.map = buildEdgeMap(tris);
-    le.dirty = false;
+    mesh.dead[static_cast<std::size_t>(ti)] = 1;
+    detachTri(mesh.map, ti, mesh.tris[static_cast<std::size_t>(ti)]);
+    for (const int w : {mesh.tris[static_cast<std::size_t>(ti)].a, mesh.tris[static_cast<std::size_t>(ti)].b,
+                        mesh.tris[static_cast<std::size_t>(ti)].c})
+    {
+      if (mesh.vTri[static_cast<std::size_t>(w)] == ti)
+      {
+        mesh.vTri[static_cast<std::size_t>(w)] = -1;
+      }
+    }
   }
 }
 
-// Insert constraint c: splits at collinear vertex; otherwise rebuilds cavity. produced
-// collects actual edges (after splitting). le is lazy edgeMap of mesh (see LiveEdges).
-void insertConstraintEdge(std::vector<Triangle> &tris, const std::vector<Point> &P, const ConstraintSegment &c,
-                          LiveEdges &le, std::vector<ConstraintSegment> &produced)
+// Attach the appended triangles [base, tris.size()) to the edge map and refresh vTri.
+void attachStrip(LiveMesh &mesh, std::size_t base)
 {
-  freshen(le, tris); // strip-walk and "is-edge?" check require fresh map after rebuild
-  if (isMeshEdge(le.map, c.u, c.v))
+  mesh.dead.resize(mesh.tris.size(), 0); // appended triangles are live
+  for (std::size_t i = base; i < mesh.tris.size(); ++i)
+  {
+    const Triangle &t = mesh.tris[i];
+    addIncidence(mesh.map, t.a, t.b, static_cast<int>(i));
+    addIncidence(mesh.map, t.b, t.c, static_cast<int>(i));
+    addIncidence(mesh.map, t.c, t.a, static_cast<int>(i));
+    for (const int w : {t.a, t.b, t.c})
+    {
+      const int cur = mesh.vTri[static_cast<std::size_t>(w)];
+      if (cur < 0 || mesh.dead[static_cast<std::size_t>(cur)])
+      {
+        mesh.vTri[static_cast<std::size_t>(w)] = static_cast<int>(i);
+      }
+    }
+  }
+}
+
+// Rebuild the crossed strip: mark dead, detach, retriangulate both sides (appended), attach + vTri.
+void rebuildCavity(LiveMesh &mesh, const std::vector<Point> &P, const Strip &s, int u, int v)
+{
+  const std::size_t base = mesh.tris.size();
+  detachStrip(mesh, s.crossed);
+  retriangulate(P, chainPoly(u, s.left, v), mesh.tris);
+  retriangulate(P, chainPoly(u, s.right, v), mesh.tris);
+  attachStrip(mesh, base);
+}
+
+// Insert constraint c: splits at collinear vertex; otherwise rebuilds cavity. produced
+// collects actual edges (after splitting). mesh carries the always-current edge map.
+void insertConstraintEdge(LiveMesh &mesh, const std::vector<Point> &P, const ConstraintSegment &c,
+                          std::vector<ConstraintSegment> &produced)
+{
+  if (isMeshEdge(mesh.map, c.u, c.v))
   {
     produced.push_back(c);
     return;
   }
-  const Strip s = collectStrip(tris, P, le.map, Seg{c.u, c.v});
+  const Strip s = collectStrip(mesh, P, Seg{c.u, c.v});
   if (s.split >= 0)
   {
-    insertConstraintEdge(tris, P, ConstraintSegment{c.u, s.split, c.wall}, le, produced);
-    insertConstraintEdge(tris, P, ConstraintSegment{s.split, c.v, c.wall}, le, produced);
+    insertConstraintEdge(mesh, P, ConstraintSegment{c.u, s.split, c.wall}, produced);
+    insertConstraintEdge(mesh, P, ConstraintSegment{s.split, c.v, c.wall}, produced);
     return;
   }
-  rebuildCavity(tris, P, s, c.u, c.v);
-  le.dirty = true;
+  rebuildCavity(mesh, P, s, c.u, c.v);
   produced.push_back(c);
 }
 
@@ -661,6 +777,49 @@ Triangle ccwTriangle(const std::vector<Point> &v, int a, int b, int c)
   return Triangle{a, b, c};
 }
 
+// Morton (Z-order) code of a point, coordinates shifted to non-negative and interleaved bit-wise.
+// Inserting points in Morton order keeps Bowyer–Watson cavities local on chart-ordered input (raw
+// order walks each coastline in sequence, and near-co-linear contour chains then produce huge
+// cavities — the O(n²) tail on 50k-vertex cells). Pure function of the coordinates: determinism is
+// unchanged; only the triangle collection order in the output differs. (Morton 1966; the standard
+// insertion-order practice of Shewchuk's Triangle; jump-and-walk already cited above.)
+std::uint64_t spreadBits32(std::uint32_t x)
+{
+  x = (x | (x << 16)) & 0x0000ffff0000ffffu;
+  x = (x | (x << 8)) & 0x00ff00ff00ff00ffu;
+  x = (x | (x << 4)) & 0x0f0f0f0f0f0f0f0fu;
+  x = (x | (x << 2)) & 0x3333333333333333u;
+  x = (x | (x << 1)) & 0x5555555555555555u;
+  return x;
+}
+
+std::uint64_t mortonKey(const Point &p, const Point &minP)
+{
+  const std::uint64_t x = static_cast<std::uint64_t>(p.x - minP.x);
+  const std::uint64_t y = static_cast<std::uint64_t>(p.y - minP.y);
+  return spreadBits32(static_cast<std::uint32_t>(x)) | (spreadBits32(static_cast<std::uint32_t>(y)) << 1);
+}
+
+// Morton insertion order (see mortonKey): stable sort keeps duplicate points in input order.
+std::vector<int> mortonOrder(const std::vector<Point> &points)
+{
+  Point minP{points.front().x, points.front().y};
+  for (const Point &p : points)
+  {
+    minP.x = std::min(minP.x, p.x);
+    minP.y = std::min(minP.y, p.y);
+  }
+  std::vector<int> order(points.size());
+  std::iota(order.begin(), order.end(), 0);
+  std::stable_sort(order.begin(), order.end(),
+                   [&points, &minP](int a, int b)
+                   {
+                     return mortonKey(points[static_cast<std::size_t>(a)], minP) <
+                            mortonKey(points[static_cast<std::size_t>(b)], minP);
+                   });
+  return order;
+}
+
 Triangulation delaunay(const std::vector<Point> &points)
 {
   Triangulation tri;
@@ -672,7 +831,7 @@ Triangulation delaunay(const std::vector<Point> &points)
   const int s0 = addSuperTriangle(tri.vertices);
   Builder b(tri.vertices);
   b.add(ccwTriangle(tri.vertices, s0, s0 + 1, s0 + 2), {-1, -1, -1});
-  for (int ip = 0; ip < static_cast<int>(points.size()); ++ip)
+  for (const int ip : mortonOrder(points))
   {
     b.insert(ip);
   }
@@ -688,6 +847,43 @@ Triangulation delaunay(const std::vector<Point> &points)
   return tri;
 }
 
+// Live mesh over the fresh Delaunay triangulation: one incident triangle per vertex for fan walks.
+LiveMesh initLiveMesh(const std::vector<Point> &vertices, std::vector<Triangle> &&tris)
+{
+  LiveMesh mesh;
+  mesh.tris = std::move(tris);
+  mesh.dead.assign(mesh.tris.size(), 0);
+  mesh.map = buildEdgeMap(mesh.tris);
+  mesh.vTri.assign(vertices.size(), -1);
+  for (int ti = 0; ti < static_cast<int>(mesh.tris.size()); ++ti)
+  {
+    for (const int w : {mesh.tris[static_cast<std::size_t>(ti)].a, mesh.tris[static_cast<std::size_t>(ti)].b,
+                        mesh.tris[static_cast<std::size_t>(ti)].c})
+    {
+      if (mesh.vTri[static_cast<std::size_t>(w)] < 0)
+      {
+        mesh.vTri[static_cast<std::size_t>(w)] = ti;
+      }
+    }
+  }
+  return mesh;
+}
+
+// Dead-filtered triangle list (stable order: originals minus removed strips).
+std::vector<Triangle> liveTriangles(const LiveMesh &mesh)
+{
+  std::vector<Triangle> out;
+  out.reserve(mesh.tris.size());
+  for (std::size_t i = 0; i < mesh.tris.size(); ++i)
+  {
+    if (!mesh.dead[i])
+    {
+      out.push_back(mesh.tris[i]);
+    }
+  }
+  return out;
+}
+
 ConstrainedTriangulation delaunayConstrained(const std::vector<Point> &points,
                                              const std::vector<ConstraintSegment> &constraints)
 {
@@ -699,24 +895,24 @@ ConstrainedTriangulation delaunayConstrained(const std::vector<Point> &points,
     return out;
   }
   std::map<std::pair<int, int>, bool> locked; // constrained edge -> wall flag (provenance for diagnostics)
-  LiveEdges le{buildEdgeMap(out.mesh.triangles), false};
+  LiveMesh mesh = initLiveMesh(out.mesh.vertices, std::move(out.mesh.triangles));
   for (const ConstraintSegment &c : constraints)
   {
-    freshen(le, out.mesh.triangles);
     // Constraint already an edge cannot properly cross another mesh edge → locked scan not needed
     // (it was O(constraints^2)). Check crossing only for actually being inserted.
-    if (!isMeshEdge(le.map, c.u, c.v))
+    if (!isMeshEdge(mesh.map, c.u, c.v))
     {
       rejectIfCrossesLocked(out.mesh.vertices, c, locked);
     }
     std::vector<ConstraintSegment> pieces;
-    insertConstraintEdge(out.mesh.triangles, out.mesh.vertices, c, le, pieces);
+    insertConstraintEdge(mesh, out.mesh.vertices, c, pieces);
     for (const ConstraintSegment &p : pieces)
     {
       locked.emplace(edgeKey(p.u, p.v), p.wall);
       out.constrained.push_back(p);
     }
   }
+  out.mesh.triangles = liveTriangles(mesh);
   return out;
 }
 

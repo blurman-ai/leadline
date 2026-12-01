@@ -25,6 +25,8 @@ using namespace leadline;
 namespace
 {
 
+StripRefineParams spanningParams(); // defined below (spanning-regime test params)
+
 // [10, 20] strip on a mm grid (scale 1000): two charted rungs as straight chains, one interior
 // sounding at z = 12.0, off centre. keepSounding=false builds the fold-out variant (#124 style).
 SparseChart stripChart(bool keepSounding, double landSndDepth = 12.0)
@@ -63,7 +65,7 @@ StripResult runStrip(const SparseChart &chart, bool relax, const StripRelaxParam
 {
   const Stage4Mesh base = buildMeshFromChart(chart);
   const CdtInput in = cdtInputFromChart(chart);
-  const StripRefineResult rr = stripRefine(base.tin, in, chart);
+  const StripRefineResult rr = stripRefine(base.tin, in, chart, spanningParams());
   StripResult out;
   out.originalCount = rr.originalNodeCount;
   out.input = rr.input;
@@ -103,10 +105,26 @@ double naiveDihedralMean(const SparseChart &chart, const CdtInput &input)
   return sd.naiveFreeDihedralMeanDeg;
 }
 
+// The mechanisms under test here (profile-z spanning insertions, bend recovery, sounding pull on
+// Steiner tails) live in the SPANNING regime; production defaults are ears-only for real-ENC
+// safety (#150, 2026-12-01).
+StripRefineParams spanningParams()
+{
+  StripRefineParams p;
+  p.spanning = true;
+  p.flatEarsOnly = false;
+  // #147 under test: relaxation must SEE near-sounding Steiner points. The production
+  // contradiction guard vetoes exactly those (#150), which would leave relax nothing to pull —
+  // so the relax fixtures run the pre-guard prior.
+  p.soundingGuard = false;
+  return p;
+}
+
 } // namespace
 
 // originals_pinned_exact: every Original vertex (contours + soundings + walls) is bit-identical after
 // relaxation — the elastic degrees of freedom are the Inserted tail only.
+
 LL_TEST(strip_relax_originals_pinned_exact)
 {
   const CurvyScene scene = buildCurvyScene();
@@ -332,7 +350,7 @@ LL_TEST(strip_relax_order_and_run_determinism)
   const SparseChart chart = staggeredStripChart();
   const Stage4Mesh base = buildMeshFromChart(chart);
   const CdtInput in = cdtInputFromChart(chart);
-  const StripRefineResult rr = stripRefine(base.tin, in, chart);
+  const StripRefineResult rr = stripRefine(base.tin, in, chart, spanningParams());
   StripRelaxParams rp;
   rp.originalNodeCount = rr.originalNodeCount;
   const StripRelaxResult r1 = stripRelax(rr.tin, rr.input, chart, rp);

@@ -44,12 +44,24 @@ bool sameConstraint(const ConstraintSegment &a, const ConstraintSegment &b)
 
 // originals-exact: every original node keeps its exact coordinate and depth through the refinement;
 // constraints are untouched (no synthetic constrained edges) and the appended nodes are free.
+
+// The mechanisms under test here (profile-z spanning insertions, bend recovery, sounding pull on
+// Steiner tails) live in the SPANNING regime; production defaults are ears-only for real-ENC
+// safety (#150, 2026-12-01).
+StripRefineParams spanningParams()
+{
+  StripRefineParams p;
+  p.spanning = true;
+  p.flatEarsOnly = false;
+  return p;
+}
+
 LL_TEST(strip_refine_originals_exact)
 {
   const CurvyBase b = buildCurvyBase();
   REQUIRE(b.mesh.tin.ct.mesh.vertices.size() == b.input.nodes.size());
   const MeshSnapshot before = captureSnapshot(b.mesh.tin);
-  const StripRefineResult res = stripRefine(b.mesh.tin, b.input, b.chart);
+  const StripRefineResult res = stripRefine(b.mesh.tin, b.input, b.chart, spanningParams());
   const MeshDiff diff = diffSnapshots(before, captureSnapshot(res.tin));
   CHECK(diff.movedSourceVertices.empty());
   CHECK(diff.maxZDelta == 0.0);
@@ -79,7 +91,7 @@ LL_TEST(strip_refine_originals_exact)
 LL_TEST(strip_refine_bracket)
 {
   const CurvyBase b = buildCurvyBase();
-  const StripRefineResult res = stripRefine(b.mesh.tin, b.input, b.chart);
+  const StripRefineResult res = stripRefine(b.mesh.tin, b.input, b.chart, spanningParams());
   REQUIRE(res.stats.inserted > 0);
   CHECK(res.stats.bracketViolations == 0);
 
@@ -123,6 +135,7 @@ LL_TEST(strip_refine_curved_bend_recovery)
   const StripBenchResult base = runCurvyBenchmark();
   StripBenchOptions strip;
   strip.densify = StripDensify::StripRefine;
+  strip.stripParams = spanningParams(); // bend recovery is a spanning-regime property (#150)
   const StripBenchResult refined = runCurvyBenchmark(strip);
   REQUIRE(base.mesh.has_value());
   REQUIRE(refined.mesh.has_value());
@@ -149,7 +162,7 @@ LL_TEST(strip_refine_curved_bend_recovery)
   const LabScene v2 = buildLabScene("v2");
   const SparseChart &chart = v2.mesh.chart;
   const CdtInput in = cdtInputFromChart(chart);
-  const StripRefineResult rr = stripRefine(v2.mesh.tin, in, chart);
+  const StripRefineResult rr = stripRefine(v2.mesh.tin, in, chart, spanningParams());
   std::printf("strip_refine_curved_bend_recovery: v2 inserted=%d flat=%d->%d violations=%d\n", rr.stats.inserted,
               rr.stats.flatBefore, rr.stats.flatAfter, rr.stats.bracketViolations);
   CHECK(rr.stats.flatBefore > 0);
@@ -161,7 +174,7 @@ LL_TEST(strip_refine_curved_bend_recovery)
 LL_TEST(strip_refine_determinism)
 {
   const CurvyBase b = buildCurvyBase();
-  const StripRefineParams params;
+  const StripRefineParams params = spanningParams();
   const StripRefineResult r1 = stripRefine(b.mesh.tin, b.input, b.chart, params);
   const StripRefineResult r2 = stripRefine(b.mesh.tin, b.input, b.chart, params);
   REQUIRE(r1.input.nodes.size() == r2.input.nodes.size());
