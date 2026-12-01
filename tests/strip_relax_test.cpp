@@ -142,7 +142,11 @@ LL_TEST(strip_relax_originals_pinned_exact)
 LL_TEST(strip_relax_bracket_preserved)
 {
   const CurvyScene scene = buildCurvyScene();
-  const SparseChart chart = holdOutLevel(scene.chart, scene.holdoutLevel).chart;
+  SparseChart chart = holdOutLevel(scene.chart, scene.holdoutLevel).chart;
+  // curvy's border points are NeatlineSupport (ignored by SoundingGrid, 095); add one interior
+  // cartographic sounding inside the [5, 15] strip so relaxation actively pulls neighbouring nodes.
+  const Quantizer quant(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
+  chart.soundings.push_back(Sounding{quant.toGrid(250.0, 420.0), 11.5, SoundingRole::Cartographic});
   const StripResult r = runStrip(chart, /*relax=*/true);
   REQUIRE(r.relaxStats.relaxed > 0);
   CHECK(r.relaxStats.bracketViolations == 0);

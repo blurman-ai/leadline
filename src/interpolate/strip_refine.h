@@ -29,7 +29,7 @@ struct StripRefineParams
   int maxPasses = 2;
   double minSpacingM = 0.0; // 0 -> 0.15 x local strip width, capped at 0.4 x median contour link
   double maxSpanM = 0.0;    // 0 -> 0.25 x median contour link (world metres)
-  bool useC1 = false;       // Hormann eq. 4 instead of linear eq. 2 (both bracket-safe; measure both)
+  bool useC1 = false;       // force Hormann eq. 4 on boundary/2-rung strips too (interior strips auto-use C1)
 };
 
 struct StripRefineStats

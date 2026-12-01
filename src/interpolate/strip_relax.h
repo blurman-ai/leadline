@@ -33,7 +33,7 @@ struct StripRelaxParams
   // near a sounding the 1-ring laplace dominates (the pinned SOUNDG pulls), far away alpha -> 1 and
   // the #146 contour-profile prior is preserved untouched.
   double alphaNear = 0.30;
-  double soundingRangeM = 0.0; // 0 -> 0.65 x median contour link (world metres)
+  double soundingRangeM = 0.0; // 0 -> max(0.65 x link, 0.5 x median sounding spacing), capped at 6 x link
   bool barrierLand = true;     // exclude depth<0 land neighbours across the level-0 coastline (130)
 };
 

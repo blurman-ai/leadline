@@ -118,14 +118,6 @@ bool readFile(const std::string &path, std::string &out)
   return true;
 }
 
-void writeText(const std::string &path, const std::string &data)
-{
-  FILE *f = std::fopen(path.c_str(), "wb");
-  REQUIRE(f != nullptr);
-  std::fwrite(data.data(), 1, data.size(), f);
-  std::fclose(f);
-}
-
 // The .iso content contract (main.cpp's writeIso layout) rendered into a string for byte comparison.
 std::string isoBytes(const std::vector<IsoLevel> &isos)
 {

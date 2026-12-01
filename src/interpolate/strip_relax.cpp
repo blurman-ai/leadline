@@ -11,6 +11,7 @@
 #include "dcel.h"
 #include "geomorph/contour_correspondence.h"
 #include "interpolate/hormann_profile.h"
+#include "interpolate/strip_common.h"
 #include "quantizer.h"
 
 namespace leadline
@@ -19,40 +20,19 @@ namespace leadline
 namespace
 {
 
+using Key = strip_detail::GridKey;
+using strip_detail::medianLinkM;
+using strip_detail::worldCellKey;
+using strip_detail::worldLen;
+
 constexpr double kSoundingRangeLinkFactor =
     0.65; // curvy plateau 90-120 m at link 153 m: sounding-local pull, prior preserved outside
+constexpr double kSoundingRangeSpacingFactor = 0.5;
+constexpr double kSoundingRangeLinkCap = 6.0;
 
-// World-metre length of a grid displacement (per-axis Quantizer; grid units are not metres).
-double worldLen(const Quantizer &quant, double dxGrid, double dyGrid)
-{
-  return std::hypot(dxGrid / quant.scaleX(), dyGrid / quant.scaleY());
-}
-
-// Median world length of contour links — the chart's own scale for the sounding-reach default.
-double medianLinkM(const CdtInput &in, const Quantizer &quant)
-{
-  std::vector<double> len;
-  for (const ConstraintSegment &c : in.constraints)
-  {
-    if (c.wall)
-    {
-      continue;
-    }
-    const Point &a = in.nodes[static_cast<std::size_t>(c.u)];
-    const Point &b = in.nodes[static_cast<std::size_t>(c.v)];
-    len.push_back(worldLen(quant, a.x - b.x, a.y - b.y));
-  }
-  if (len.empty())
-  {
-    return 0.0;
-  }
-  std::sort(len.begin(), len.end());
-  return len[len.size() / 2];
-}
-
-// Bucket grid over the charted soundings for bounded nearest-sounding queries (world metres;
-// map-keyed, so the answer never depends on iteration order). Only distances up to a cap matter:
-// alpha saturates at the cap, so the scan never grows past it.
+// Bucket grid over cartographic soundings for bounded nearest-sounding queries (world metres;
+// map-keyed, so the answer never depends on iteration order). Ignores NeatlineSupport scaffolding
+// (095). Only distances up to a cap matter: alpha saturates at the cap, so the scan stays local.
 class SoundingGrid
 {
 public:
@@ -61,7 +41,11 @@ public:
   {
     for (const Sounding &s : soundings)
     {
-      cells_[cellKey(s.pos)].push_back(s.pos);
+      if (s.role != SoundingRole::Cartographic)
+      {
+        continue;
+      }
+      cells_[worldCellKey(quant_, s.pos, cell_)].push_back(s.pos);
     }
   }
 
@@ -71,12 +55,13 @@ public:
   [[nodiscard]] double nearestWithinM(const Point &p, double capM) const
   {
     double best = std::numeric_limits<double>::infinity();
+    const Key base = worldCellKey(quant_, p, cell_);
     const std::int64_t r = static_cast<std::int64_t>(std::ceil(capM / cell_));
     for (std::int64_t dy = -r; dy <= r; ++dy)
     {
       for (std::int64_t dx = -r; dx <= r; ++dx)
       {
-        const auto it = cells_.find({cellKey(p).first + dx, cellKey(p).second + dy});
+        const auto it = cells_.find({base.first + dx, base.second + dy});
         if (it == cells_.end())
         {
           continue;
@@ -91,15 +76,6 @@ public:
   }
 
 private:
-  using Key = std::pair<std::int64_t, std::int64_t>;
-
-  [[nodiscard]] Key cellKey(const Point &p) const
-  {
-    const double wx = static_cast<double>(p.x) / quant_.scaleX();
-    const double wy = static_cast<double>(p.y) / quant_.scaleY();
-    return {static_cast<std::int64_t>(std::floor(wx / cell_)), static_cast<std::int64_t>(std::floor(wy / cell_))};
-  }
-
   const Quantizer &quant_;
   double cell_;
   std::map<Key, std::vector<Point>> cells_;
@@ -264,10 +240,57 @@ void planVertex(std::size_t v, PlanCtx &c)
   }
 }
 
-// Sounding reach in world metres: explicit override, else a multiple of the chart's link scale.
-double resolveRangeM(const StripRelaxParams &params, double linkM)
+double nearestOtherM(const std::vector<Point> &pts, std::size_t i, const Quantizer &quant)
 {
-  return params.soundingRangeM > 0.0 ? params.soundingRangeM : kSoundingRangeLinkFactor * std::max(linkM, 1.0);
+  double best = std::numeric_limits<double>::infinity();
+  for (std::size_t j = 0; j < pts.size(); ++j)
+  {
+    if (i != j)
+    {
+      best = std::min(best, worldLen(quant, pts[i].x - pts[j].x, pts[i].y - pts[j].y));
+    }
+  }
+  return best;
+}
+
+// Median nearest-neighbour distance between cartographic soundings (world metres); 0 when < 2.
+// Deterministic stride keeps worst-case cost bounded on dense ENC SOUNDG clouds.
+double medianSoundingSpacingM(const std::vector<Sounding> &soundings, const Quantizer &quant)
+{
+  std::vector<Point> pts;
+  for (const Sounding &s : soundings)
+  {
+    if (s.role == SoundingRole::Cartographic)
+    {
+      pts.push_back(s.pos);
+    }
+  }
+  if (pts.size() < 2)
+  {
+    return 0.0;
+  }
+  const std::size_t step = std::max<std::size_t>(1, pts.size() / 256);
+  std::vector<double> nn;
+  for (std::size_t i = 0; i < pts.size(); i += step)
+  {
+    nn.push_back(nearestOtherM(pts, i, quant));
+  }
+  std::sort(nn.begin(), nn.end());
+  return nn[nn.size() / 2];
+}
+
+// Sounding reach in world metres: explicit override, else max(0.65 * linkM, 0.5 * medianSndSpacing),
+// capped at 6 * linkM so sparse extrema-only charts don't stretch relaxation across unrelated strips.
+double resolveRangeM(const StripRelaxParams &params, double linkM, double sndSpacingM)
+{
+  if (params.soundingRangeM > 0.0)
+  {
+    return params.soundingRangeM;
+  }
+  const double clampedLink = std::max(linkM, 1.0);
+  const double base = kSoundingRangeLinkFactor * clampedLink;
+  const double fromSnd = std::min(kSoundingRangeSpacingFactor * sndSpacingM, kSoundingRangeLinkCap * clampedLink);
+  return std::max(base, fromSnd);
 }
 
 // Pin flags for the Original prefix, blank brackets, prior-keeping alpha.
@@ -292,8 +315,9 @@ RelaxPlan preparePlan(const TinField &tin, const CdtInput &in, const SparseChart
   const int originalCount = std::clamp(params.originalNodeCount, 0, static_cast<int>(n));
   const Quantizer quant(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
   const double linkM = medianLinkM(in, quant);
-  const SoundingGrid soundings(chart.soundings, quant, std::max(linkM, 1.0));
-  const double rangeM = resolveRangeM(params, linkM);
+  const double sndSpacingM = medianSoundingSpacingM(chart.soundings, quant);
+  const double rangeM = resolveRangeM(params, linkM, sndSpacingM);
+  const SoundingGrid soundings(chart.soundings, quant, std::max(rangeM, 1.0));
   RelaxPlan plan = initPlan(n, originalCount);
   stats.pinned = originalCount;
   const LevelLines ll = buildLevelLines(chart);

@@ -8,6 +8,7 @@
 
 #include "geomorph/flat_correct.h"
 #include "interpolate/sample.h"
+#include "interpolate/strip_common.h"
 #include "predicates.h"
 
 namespace leadline
@@ -114,22 +115,12 @@ int collectPass(const TinField &cur, const RefineParams &params, std::set<Key> &
   return added;
 }
 
-std::set<Key> nodeKeys(const std::vector<Point> &nodes)
-{
-  std::set<Key> taken;
-  for (const Point &v : nodes)
-  {
-    taken.insert({v.x, v.y});
-  }
-  return taken;
-}
-
 // Refinement core: passes of centroid insertion via sink, TIN rebuild between passes.
 // Returns refined TIN. sink.io() progressively filled with Steiner nodes.
 TinField refineCore(const TinField &tin, const RefineParams &params, InsertSink &sink, RefineStats &stats)
 {
   stats.flatBefore = flatFaceCount(tin);
-  std::set<Key> taken = nodeKeys(sink.io().nodes);
+  std::set<Key> taken = strip_detail::nodeKeySet(sink.io().nodes);
   TinField cur = tin;
   const int iters = std::max(1, params.maxIterations);
   for (int it = 0; it < iters; ++it)

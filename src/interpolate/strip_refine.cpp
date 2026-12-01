@@ -16,6 +16,7 @@
 #include "geomorph/flat_correct.h"
 #include "interpolate/hormann_profile.h"
 #include "interpolate/refine.h"
+#include "interpolate/strip_common.h"
 #include "quantizer.h"
 
 namespace leadline
@@ -24,7 +25,12 @@ namespace leadline
 namespace
 {
 
-using Key = std::pair<std::int64_t, std::int64_t>;
+using Key = strip_detail::GridKey;
+using strip_detail::findLevelIndex;
+using strip_detail::medianLinkM;
+using strip_detail::nodeKeySet;
+using strip_detail::worldCellKey;
+using strip_detail::worldLen;
 
 // z clearance kept from the bracket ends so extracted isobaths never touch a source rung.
 constexpr double kBracketEps = 1e-6;
@@ -34,34 +40,6 @@ constexpr double kBracketEps = 1e-6;
 constexpr double kSpanLinkFactor = 0.25;
 constexpr double kSpacingWidthFactor = 0.15;
 constexpr double kSpacingLinkCap = 0.4;
-
-// World-metre length of a grid displacement (per-axis Quantizer: grid units are not metres, 133).
-double worldLen(const Quantizer &quant, double dxGrid, double dyGrid)
-{
-  return std::hypot(dxGrid / quant.scaleX(), dyGrid / quant.scaleY());
-}
-
-// Median world length of contour links (non-wall constraints) — the chart's own vertex spacing scale.
-double medianLinkM(const CdtInput &in, const Quantizer &quant)
-{
-  std::vector<double> len;
-  for (const ConstraintSegment &c : in.constraints)
-  {
-    if (c.wall)
-    {
-      continue;
-    }
-    const Point &a = in.nodes[static_cast<std::size_t>(c.u)];
-    const Point &b = in.nodes[static_cast<std::size_t>(c.v)];
-    len.push_back(worldLen(quant, a.x - b.x, a.y - b.y));
-  }
-  if (len.empty())
-  {
-    return 0.0;
-  }
-  std::sort(len.begin(), len.end());
-  return len[len.size() / 2];
-}
 
 // Bucket grid over node coordinates for world-metre minimum-spacing queries. Bucketed in world
 // coordinates (per-axis scale), keyed by a std::map so the answer never depends on iteration order.
@@ -77,7 +55,7 @@ public:
     }
   }
 
-  void add(const Point &p) { cells_[cellKey(p)].push_back(p); }
+  void add(const Point &p) { cells_[worldCellKey(quant_, p, cell_)].push_back(p); }
 
   [[nodiscard]] bool tooClose(const Point &p, double minSpacingM) const
   {
@@ -85,7 +63,7 @@ public:
     {
       return false;
     }
-    const Key base = cellKey(p);
+    const Key base = worldCellKey(quant_, p, cell_);
     const std::int64_t r = static_cast<std::int64_t>(std::ceil(minSpacingM / cell_));
     for (std::int64_t dy = -r; dy <= r; ++dy)
     {
@@ -109,33 +87,10 @@ public:
   }
 
 private:
-  using Key = std::pair<std::int64_t, std::int64_t>;
-
-  [[nodiscard]] Key cellKey(const Point &p) const
-  {
-    const double wx = static_cast<double>(p.x) / quant_.scaleX();
-    const double wy = static_cast<double>(p.y) / quant_.scaleY();
-    return {static_cast<std::int64_t>(std::floor(wx / cell_)), static_cast<std::int64_t>(std::floor(wy / cell_))};
-  }
-
   const Quantizer &quant_;
   double cell_;
   std::map<Key, std::vector<Point>> cells_;
 };
-
-// Ladder index by exact level match (chart contour depths carry the exact level doubles, as in
-// hormann_profile's levelIndex). -1 when the depth is a sounding / wall stub / non-ladder value.
-int rungIndex(const std::vector<double> &levels, double depth)
-{
-  for (std::size_t i = 0; i < levels.size(); ++i)
-  {
-    if (levels[i] == depth)
-    {
-      return static_cast<int>(i);
-    }
-  }
-  return -1;
-}
 
 // Which strip a face belongs to. Flat ear pocket: all three corners at one exact rung depth (polarity
 // resolved separately). Spanning strip face: ALL corner depths (contour rungs AND interior soundings)
@@ -155,7 +110,7 @@ struct FaceStrip
 // A face with all three corner depths equal: an ear pocket only if the depth is a ladder rung.
 FaceStrip flatRung(FaceStrip out, const std::vector<double> &levels, double depth)
 {
-  out.rung = rungIndex(levels, depth);
+  out.rung = findLevelIndex(levels, depth);
   out.usable = out.rung >= 0;
   out.flat = out.usable;
   return out;
@@ -335,7 +290,10 @@ double profileZ(RefineCtx &ctx, const Bracket &b, const Point &p)
   {
     return std::numeric_limits<double>::quiet_NaN();
   }
-  const double raw = ctx.params->useC1 ? hs.c1 : hs.lin;
+  // Use Hormann C1 (eq. 4/5) on interior strips where both outer rungs carry true cross-slope
+  // curvature; stay linear on boundary / 2-rung strips where eq. 5 degenerates to one-sided slopes.
+  const bool hasOuter = b.i1 > 0 && b.i2 + 1 < static_cast<int>(ctx.ll->levels.size());
+  const double raw = (ctx.params->useC1 || hasOuter) ? hs.c1 : hs.lin;
   if (raw < b.l1 || raw > b.l2)
   {
     ++ctx.stats->bracketViolations;
@@ -417,16 +375,6 @@ int collectPass(const TinField &cur, const Dcel &dcel, RefineCtx &ctx)
   return added;
 }
 
-std::set<Key> existingNodeKeys(const std::vector<Point> &nodes)
-{
-  std::set<Key> taken;
-  for (const Point &v : nodes)
-  {
-    taken.insert({v.x, v.y});
-  }
-  return taken;
-}
-
 } // namespace
 
 StripRefineResult stripRefine(const TinField &tin, const CdtInput &in, const SparseChart &chart,
@@ -440,7 +388,7 @@ StripRefineResult stripRefine(const TinField &tin, const CdtInput &in, const Spa
   const LevelLines ll = buildLevelLines(chart);
   const double linkM = medianLinkM(in, quant);
   SpacingGrid grid(in.nodes, quant, std::max(linkM, 1.0));
-  std::set<Key> taken = existingNodeKeys(in.nodes);
+  std::set<Key> taken = nodeKeySet(in.nodes);
   RefineCtx ctx{&ll, &quant, &params, &res.input, &taken, &grid, &res.stats, linkM};
   TinField cur = tin;
   const int passes = std::max(1, params.maxPasses);

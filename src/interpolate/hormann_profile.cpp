@@ -4,6 +4,7 @@
 #include <cstddef>
 
 #include "geomorph/contour_correspondence.h"
+#include "interpolate/strip_common.h"
 
 namespace leadline
 {
@@ -30,17 +31,7 @@ LevelLines buildLevelLines(const SparseChart &chart)
 namespace
 {
 
-int levelIndex(const LevelLines &ll, double level)
-{
-  for (std::size_t i = 0; i < ll.levels.size(); ++i)
-  {
-    if (ll.levels[i] == level)
-    {
-      return static_cast<int>(i);
-    }
-  }
-  return -1;
-}
+int levelIndex(const LevelLines &ll, double level) { return strip_detail::findLevelIndex(ll.levels, level); }
 
 bool distToRung(const LevelLines &ll, int i, const std::array<double, 2> &p, double &d, std::array<double, 2> &q)
 {
