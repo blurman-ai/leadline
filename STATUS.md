@@ -23,6 +23,22 @@ it cannot be trusted.
 lab hypotheses with their own kill-criteria and gate images. They can become product path only after
 separate testing, visual gate, and decision recording.
 
+## Recent delta (2026-12-01 night) — real-ENC #149/#150, 80× CDT speedup, text optics
+
+- **#149 DONE:** `tools/enc_to_chart.py` handles non-polygon `DEPARE`/`LNDARE`/`COALNE`/`SOUNDG` (all 12
+  JP/GR Band 3/4 + Band 5 cells convert `collapsed=0`) + `GEOREF` header; new `tools/crossband_bench`
+  scores coarse Band 3/4 cells against overlapping Band 5 `SOUNDG` RMSE, `shoal_overdepth_p95`, and absent
+  intermediate isobaths.
+- **#150 DONE — P0 real-ENC regression fixed + ~80× CDT speedup:**
+  - `src/cdt.cpp`: generation-stamped cavity, incremental `LiveMesh`, `vTri` fan-walk `findEntry`, Morton
+    insertion order — **71k-node CDT 26.8 s → 0.33 s**; `JP44MONC` strip pipeline **69 s → 3.5 s**.
+  - `src/geomorph/segment_index.{h,cpp}`: STR R-tree (nearest + proper-crossing, bit-equal to linear scan).
+  - `strip_refine`: sounding-safe flat-ear-only default + relax fixes `JP44MONC` (`427.9 → 125.7 m`,
+    `254 → 14` loops vs Naive `15`), beats Naive on **5/6 Band-5 `SOUNDG` RMSE**, **4/6 over-depth p95**,
+    and cuts absent `30 m` isobath error by **7.5–10.1%**; `--strip-spanning` keeps `trench_80` **−38%**.
+  - Text-only agent optics: `strip_lab --viewpoints K [--truth-chart ...]` emits Top-K diagnostic cards.
+  - Gates: `ctest` 2/2 (394 unit tests, 10.5 s Release), `scripts/lint.sh` & `archcheck` clean.
+
 ## Recent delta (2026-12-01) — strip densification track (#145–#148) landed
 
 - **#146–#148 DONE and wired into production (`853f77a`, `8d78542`).** General curved-slope strip

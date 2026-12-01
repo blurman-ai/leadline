@@ -526,6 +526,18 @@ Entry classifyIncident(const Triangle &t, int triIndex, const std::vector<Point>
   return en;
 }
 
+void pushFanNeighbors(const LiveMesh &mesh, const Triangle &tr, int vi, int t, std::vector<int> &stack)
+{
+  for (const int w : otherTwo(tr, vi))
+  {
+    const int nb = neighborAcross(mesh.map, vi, w, t);
+    if (nb >= 0 && !mesh.dead[static_cast<std::size_t>(nb)])
+    {
+      stack.push_back(nb);
+    }
+  }
+}
+
 // Fan walk around vi over the edge map from vTri[vi]; nullopt when the walk finds nothing.
 std::optional<Entry> fanFindEntry(const LiveMesh &mesh, const std::vector<Point> &P, int vi, int vj)
 {
@@ -551,14 +563,7 @@ std::optional<Entry> fanFindEntry(const LiveMesh &mesh, const std::vector<Point>
     {
       return en;
     }
-    for (const int w : otherTwo(tr, vi))
-    {
-      const int nb = neighborAcross(mesh.map, vi, w, t);
-      if (nb >= 0 && !mesh.dead[static_cast<std::size_t>(nb)])
-      {
-        stack.push_back(nb);
-      }
-    }
+    pushFanNeighbors(mesh, tr, vi, t, stack);
   }
   return std::nullopt;
 }

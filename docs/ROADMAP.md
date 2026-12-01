@@ -21,32 +21,34 @@ simple, understandable and unmixed with lab hypotheses.
 error-driven placement and feature-labeling — separate hypotheses. They pass through testing + visual
 gate + kill-criterion before becoming part of product path.
 
-**Now (updated 2026-12-01 — Strip-Based TIN Densification #145–#148 LANDED; next: real Band 3/4 vs Band 5 ENC validation):**
-The 4-step general strip densification track ([STRIP_DENSIFY_PLAN.md](STRIP_DENSIFY_PLAN.md)) is **complete and wired into production** (`56a7f9e`, `853f77a`, `8d78542`):
-1. **#145 (DONE)** — world-metre strip triptych inspector (`strip_lab`, Plan + Cross-Strip + Along-Strip) and
-   hidden-isobath contour-recovery benchmark + multi-surface `Section L` in `/view`.
-2. **#146 (DONE)** — `strip_refine.{h,cpp}`: inserts free integer-grid Steiner vertices into flat bend ears
-   and wide spanning faces with Hormann strip-profile depths (auto-C1 on interior multi-rung strips where both
-   outer rungs exist; linear on boundary/2-rung strips). Measured on real 7-level EMODnet terrain (`trench_80`,
-   220 m held out): **`recon mean 146.2 m → 94.7 m` (−35.2%)**, `ref mean 160.4 m → 102.9 m` (−35.8%),
-   flat faces `472 → 20`, `bracket_violations = 0`, `originals-exact = 0`.
-3. **#147 (DONE)** — `strip_relax.{h,cpp}`: `Original` vs `Inserted` vertex provenance, coastline (`z < 0`)
-   and wall barriers, and deterministic Jacobi relaxation around `Cartographic` soundings (ignoring
-   `NeatlineSupport` scaffolding, #095) with adaptive sounding-spacing reach.
-4. **#148 (DONE)** — wired into `leadline densify` (default `--strip`, preserving `--naive` for Stage-3
-   comparison) and `/view` (`surface/strip-tin` + `map/strip-mid-isobaths`), with `emitExtremaSoundings`
-   guarded by provenance. 390/390 unit tests + `gallery_profile_parity` green, 0 `archcheck` strip clones.
+**Now (updated 2026-12-01 — #149/#150 real-ENC validation, 80× CDT speedup & text optics LANDED):**
+The `#145–#148` strip densification track + `#149–#150` real-ENC hardening are **complete and merged**:
+1. **#145–#148 (DONE)** — strip triptych & hidden-isobath benchmark, `strip_refine` + `strip_relax`,
+   production `leadline densify` (`--strip` default, `--naive` preserved) and `/view` (`surface/strip-tin`).
+2. **#149 (DONE)** — `tools/enc_to_chart.py` handles non-polygon `DEPARE`/`LNDARE`/`COALNE`/`SOUNDG`
+   (all 12 Japanese & Greek Band 3/4 + Band 5 cells convert `collapsed=0`) + `GEOREF` header +
+   `tools/crossband_bench` scoring coarse Band 3/4 cells against overlapping Band 5 `SOUNDG` & absent isobaths.
+3. **#150 (DONE)** — fixed the P0 real-ENC regression (`JP44MONC` `427.9 → 125.7 m`, confetti `254 → 14`
+   loops vs Naive `15`, `69 s → 3.5 s`):
+   - **~80× CDT speedup (`src/cdt.cpp`):** 71k nodes `26.8 s → 0.33 s` via generation-stamped cavity,
+     incremental `LiveMesh`, `vTri` fan-walk `findEntry`, and Morton insertion order; plus STR R-tree
+     `src/geomorph/segment_index.{h,cpp}` (bit-equal to linear scan).
+   - **Sounding-safe production default:** flat-ear-only densification + elastic relax beats Naive on
+     5/6 Band-5 `SOUNDG` RMSE pairs, 4/6 over-depth p95 safety ratios, and pulls the absent `30 m`
+     isobath **7.5–10.1% closer** to Band-5 truth; `--strip-spanning` opt-in retains `trench_80` **−38%**
+     (`88.4 m`) and `curvy` bend recovery.
+   - **Text-only agent optics:** `strip_lab --viewpoints K [--truth-chart ...]` prints Top-K diagnostic cards
+     with 1D cross-strip profiles, sounding conflict, barrier crossings, and failure tags.
+   - 394/394 unit tests + `gallery_profile_parity` green, `scripts/lint.sh` & `archcheck` clean.
 
-**Next focus (real-world validation & product convergence):**
-1. **Cross-band real ENC validation (Band 3/4 → Band 5 truth):** select characteristic Usage Band 3/4
-   coastal/approach cells where Usage Band 5 harbour charts exist underneath (e.g. Japan & Greece: complex
-   coastlines, narrow straits, islands, steep shelves) — run `leadline densify` on the coarse Band 3/4 cell
-   and compare against the hydrographer's Band 5 contours/soundings in `strip_lab` and `/view`.
-2. **Strip-side correspondence on sharp bends & bifurcations:** replace `nearestPointOnLines` where Band 3/4
-   vs Band 5 exposes cross-flank jumps on tight headlands, horseshoe bays, or contour forks.
-3. **Channels + Stage 5 navigation slice:** connect the validated cross-profile channel recognizer
-   (#142/#143) + bed carving (#139) into the strip pipeline, then move to the thin Stage 5 routing/passability
-   demo (draft + confidence overlay) once real ENC visual gates pass in `/view`.
+**Next focus (high-leverage product work):**
+1. **Per-sounding local residual / smooth surface vs ears-only on Band-5 `SOUNDG`:** ears-only is safe and
+   beats Naive across 5/6 pairs, but the gain on open strips is modest (~1–3% RMSE, 8–10% on absent 30 m
+   isobath) because spanning faces are skipped where soundings exist. Next leap: **local per-sounding
+   correction** (smoothly anchoring the strip profile to actual `SOUNDG` points rather than vetoing whole
+   strips) or **channel bed carving (`#139/#142/#143`)** wired into the strip pipeline.
+2. **Stage 5 thin navigation/passability slice:** draft clearance + confidence overlay on real JP/GR ENC
+   charts (using the now-fast 0.33 s CDT and Band-5 `shoal_overdepth_p95` safety metric).
 
 Recently landed (06-26/27): the **gallery viewer + 2-click cross-section** gate (#106) and the
 **sparse/sounding-only input** path (#103 — reconstruct isobaths from DEPARE depth-areas, sounding-density

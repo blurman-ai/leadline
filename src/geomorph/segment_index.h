@@ -65,6 +65,7 @@ private:
   [[nodiscard]] static double bboxDist2(const std::array<double, 2> &p, const Node &n);
   [[nodiscard]] static bool bboxOverlap(const Node &n, const std::array<double, 2> &p, const std::array<double, 2> &q);
   void leafBest(const std::array<double, 2> &p, const Node &n, double &bestD2, std::size_t &bestSeg) const;
+  void pushChildren(const std::array<double, 2> &p, const Node &n, std::vector<std::pair<double, int>> &heap) const;
   [[nodiscard]] bool leafCrosses(const std::array<double, 2> &p, const std::array<double, 2> &q, const Node &n) const;
 
   static constexpr int kLeafCap = 8;

@@ -64,34 +64,6 @@ struct WorldSeg
   return out;
 }
 
-// Squared point-to-segment distance in world metres.
-struct Projection
-{
-  double d2 = std::numeric_limits<double>::infinity();
-  std::array<double, 2> q{};
-};
-
-[[nodiscard]] Projection projectOnSeg(const std::array<double, 2> &p, const WorldSeg &s)
-{
-  const double dx = s.bx - s.ax;
-  const double dy = s.by - s.ay;
-  const double len2 = dx * dx + dy * dy;
-  double t = 0.0;
-  if (len2 > kEps)
-  {
-    t = ((p[0] - s.ax) * dx + (p[1] - s.ay) * dy) / len2;
-    t = std::clamp(t, 0.0, 1.0);
-  }
-  Projection out;
-  out.q = {s.ax + t * dx, s.ay + t * dy};
-  const double ex = out.q[0] - p[0];
-  const double ey = out.q[1] - p[1];
-  out.d2 = ex * ex + ey * ey;
-  return out;
-}
-
-[[nodiscard]] double pointSegDist2(const std::array<double, 2> &p, const WorldSeg &s) { return projectOnSeg(p, s).d2; }
-
 // R-tree over a world-metre segment list (#150): the bench walks 10-60k samples per side, and a
 // linear segment scan per sample was seconds on 50k-vertex cells.
 [[nodiscard]] SegmentIndex indexSegs(const std::vector<WorldSeg> &segs)

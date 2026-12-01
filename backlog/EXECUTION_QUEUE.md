@@ -10,14 +10,9 @@ Master architectural context: [docs/STRIP_DENSIFY_PLAN.md](../docs/STRIP_DENSIFY
 > **Track status (2026-12-01):** All 4 tickets of the primary strip-densification track (`#145 → #146 → #147 → #148`)
 > are **DONE** and merged into `master` (`8d78542`).
 >
-> **Next phase (2026-12-01):** First real-ENC test on Japan & Greece Band 3/4 + Band 5 cells (`data/enc/crossband/`)
-> immediately exposed two concrete blockers. Hand out `#149` and `#150` in order:
-> 1. **`#149`** — [backlog/new/149_enc_ingest_fix_and_crossband_bench.md](new/149_enc_ingest_fix_and_crossband_bench.md):
->    fix `enc_to_chart.py` crash on non-polygon `DEPARE`/`LNDARE` (Greek Band 5) and add the cross-band
->    Band 3/4 → Band 5 benchmark.
-> 2. **`#150`** — [backlog/new/150_strip_refine_real_enc_regression.md](new/150_strip_refine_real_enc_regression.md):
->    fix the P0 real-ENC regression on `JP44MONC` (`recon mean 124.8 → 427.9 m`, `15 → 254` confetti loops,
->    57k Steiner blow-up, 69 s Release runtime).
+> **Completed (2026-12-01):** `#145–#148` (strip track) AND `#149–#150` (JP/GR Band 3/4 → Band 5 ingest
+> & cross-band bench, ~80× CDT speedup, sounding-safe strip regimes, text-only `--viewpoints` optics) are
+> **DONE** and merged into `master`. Full overnight study in `backlog/glm/night_enc_study/REPORT.md`.
 
 ---
 

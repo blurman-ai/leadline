@@ -469,15 +469,7 @@ std::optional<Candidate> faceCandidate(const TinField &cur, const Dcel &dcel, in
     return std::nullopt;
   }
   z = residualBlend(ctx, b, p, z);
-  Candidate out;
-  out.p = p;
-  out.z = z;
-  out.widthM = b.widthM;
-  out.i1 = b.i1;
-  out.i2 = b.i2;
-  out.face = f;
-  out.coarse = faceMeanEdgeM(cur, f, *ctx.quant);
-  return out;
+  return Candidate{p, z, b.widthM, faceMeanEdgeM(cur, f, *ctx.quant), f, b.i1, b.i2};
 }
 
 // Derived minimum spacing: a fraction of the LOCAL strip width (the density knob); falls back to
@@ -506,14 +498,6 @@ bool acceptCandidate(RefineCtx &ctx, const Candidate &c)
   ctx.grid->add(c.p);
   ++ctx.stats->inserted;
   return true;
-}
-
-// RefineCtx aggregate (keeps signatures within the argument budget).
-RefineCtx makeRefineCtx(const LevelLines *ll, const Quantizer *quant, const StripRefineParams *params, CdtInput *io,
-                        std::set<Key> *taken, SpacingGrid *grid, StripRefineStats *stats, double linkM,
-                        const strip_detail::SoundingGrid *soundings, double sndSpacingM)
-{
-  return RefineCtx{ll, quant, params, io, taken, grid, stats, linkM, soundings, sndSpacingM, false};
 }
 
 // One pass: collect every candidate, then accept COARSEST chords first (coarse desc, face index asc
@@ -550,6 +534,23 @@ int collectPass(const TinField &cur, const Dcel &dcel, RefineCtx &ctx)
   return added;
 }
 
+TinField runRefinePasses(TinField cur, RefineCtx &ctx, int maxPasses)
+{
+  const int passes = std::max(1, maxPasses);
+  for (int pass = 0; pass < passes; ++pass)
+  {
+    const Dcel dcel = buildDcel(cur.ct);
+    if (collectPass(cur, dcel, ctx) == 0)
+    {
+      break;
+    }
+    const ConstrainedTriangulation ct = delaunayConstrained(ctx.io->nodes, ctx.io->constraints);
+    cur = buildTinField(ct, ctx.io->depth);
+    ++ctx.stats->passes;
+  }
+  return cur;
+}
+
 } // namespace
 
 StripRefineResult stripRefine(const TinField &tin, const CdtInput &in, const SparseChart &chart,
@@ -567,24 +568,10 @@ StripRefineResult stripRefine(const TinField &tin, const CdtInput &in, const Spa
   const double sndSpacingM = strip_detail::medianSoundingSpacingM(chart.soundings, quant);
   const strip_detail::SoundingGrid soundings(chart.soundings, quant,
                                              std::max(1.0, std::max(linkM, 0.25 * sndSpacingM)));
-  RefineCtx ctx =
-      makeRefineCtx(&ll, &quant, &params, &res.input, &taken, &grid, &res.stats, linkM, &soundings, sndSpacingM);
+  RefineCtx ctx{&ll,   &quant,     &params,     &res.input,         &taken, &grid, &res.stats,
+                linkM, &soundings, sndSpacingM, params.soundingFree};
   res.stats.budget = params.insertBudget > 0 ? params.insertBudget : std::max(1024, res.originalNodeCount);
-  TinField cur = tin;
-  const int passes = std::max(1, params.maxPasses);
-  ctx.sndFreeActive = params.soundingFree;
-  for (int pass = 0; pass < passes; ++pass)
-  {
-    const Dcel dcel = buildDcel(cur.ct);
-    if (collectPass(cur, dcel, ctx) == 0)
-    {
-      break;
-    }
-    const ConstrainedTriangulation ct = delaunayConstrained(ctx.io->nodes, ctx.io->constraints);
-    cur = buildTinField(ct, ctx.io->depth);
-    ++res.stats.passes;
-  }
-  res.tin = std::move(cur);
+  res.tin = runRefinePasses(tin, ctx, params.maxPasses);
   res.stats.sndFreeActive = params.soundingFree;
   res.stats.flatAfter = flatFaceCount(res.tin);
   return res;

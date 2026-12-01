@@ -575,29 +575,6 @@ struct NearSnd
   return out;
 }
 
-// Rank viewpoint sites of one kind, keeping the best `want` that are pairwise separated.
-void takeSites(std::vector<VpSite> &out, std::vector<VpSite> cands, std::size_t want, double minSepM)
-{
-  std::sort(cands.begin(), cands.end(),
-            [](const VpSite &a, const VpSite &b) { return a.score != b.score ? a.score > b.score : a.x < b.x; });
-  for (const VpSite &c : cands)
-  {
-    if (out.size() >= want)
-    {
-      break;
-    }
-    bool far = true;
-    for (const VpSite &o : out)
-    {
-      far = far && std::hypot(o.x - c.x, o.y - c.y) > minSepM;
-    }
-    if (far)
-    {
-      out.push_back(c);
-    }
-  }
-}
-
 // --- card emission --------------------------------------------------------------------------
 
 // Failure-mode tag from local evidence, in priority order: land/wall between the site and a

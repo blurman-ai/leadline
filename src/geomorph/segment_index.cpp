@@ -223,6 +223,24 @@ void SegmentIndex::leafBest(const Vec2 &p, const Node &n, double &bestD2, std::s
   }
 }
 
+void SegmentIndex::pushChildren(const Vec2 &p, const Node &n, std::vector<std::pair<double, int>> &heap) const
+{
+  for (int k = 0; k < n.count; ++k)
+  {
+    const int c = children_[static_cast<std::size_t>(n.child + k)];
+    heap.push_back({bboxDist2(p, nodes_[static_cast<std::size_t>(c)]), c});
+    std::push_heap(heap.begin(), heap.end(), heapAfter);
+  }
+}
+
+std::pair<double, int> popMinHeap(std::vector<std::pair<double, int>> &heap)
+{
+  std::pop_heap(heap.begin(), heap.end(), heapAfter);
+  const auto top = heap.back();
+  heap.pop_back();
+  return top;
+}
+
 bool SegmentIndex::nearest(const Vec2 &p, Vec2 &out) const
 {
   if (segs_.empty())
@@ -238,9 +256,7 @@ bool SegmentIndex::nearest(const Vec2 &p, Vec2 &out) const
   heap.push_back({bboxDist2(p, nodes_.back()), static_cast<int>(nodes_.size()) - 1}); // nodes_.back() = root
   while (!heap.empty())
   {
-    std::pop_heap(heap.begin(), heap.end(), heapAfter);
-    const auto [d2, idx] = heap.back();
-    heap.pop_back();
+    const auto [d2, idx] = popMinHeap(heap);
     if (d2 > bestD2)
     {
       break;
@@ -252,12 +268,7 @@ bool SegmentIndex::nearest(const Vec2 &p, Vec2 &out) const
     }
     else
     {
-      for (int k = 0; k < n.count; ++k)
-      {
-        const int c = children_[static_cast<std::size_t>(n.child + k)];
-        heap.push_back({bboxDist2(p, nodes_[static_cast<std::size_t>(c)]), c});
-        std::push_heap(heap.begin(), heap.end(), heapAfter);
-      }
+      pushChildren(p, n, heap);
     }
   }
   projectOnSeg(p, segs_[bestSeg], out);
