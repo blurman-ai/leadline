@@ -33,6 +33,7 @@
 #include "contour_generalize.h"
 #include "contour_tin.h"
 #include "geomorph/feature_support.h"
+#include "interpolate/hormann_profile.h"
 #include "interpolate/sample.h"
 #include "predicates.h"
 #include "interpolate/strip_refine.h"
@@ -85,6 +86,10 @@ struct LabArgs
   bool flipNoGuard = false; // --flip-noguard: disable the sliver guard (diagnostic only)
   double flipGain = 0.0;  // --flip-gain G: minimum local energy drop for a flip
   int flipMax = 100000;   // --flip-passes N: flip budget
+  int insertN = 0;        // --insert N: tension-driven Steiner insertion budget (cycle 2)
+  double mu = 0.01;       // --mu X: keep an insertion only if dE < -X (complexity cost, tau units)
+  int sweeps = 30;        // --sweeps K: z-descent sweep ceiling
+  bool relaxZ = false;    // --relax-z: z-only coordinate descent on free vertices
   std::string levelsCsv;
 };
 
@@ -124,6 +129,8 @@ struct Patch
   std::vector<unsigned char> fCrop;           // face touches the crop boundary -> frozen
   std::set<std::pair<int, int>> conSet;       // canonical constrained pairs (patch-local)
   std::set<std::pair<int, int>> wallSet;      // canonical wall pairs (patch-local)
+  int origCount = 0;                          // verts [0, origCount) = pinned source chart vertices
+  std::vector<double> vLo, vHi;               // depth bracket per FREE vertex (strict inside)
   [[nodiscard]] TinField tin() const
   {
     return buildTinField(ConstrainedTriangulation{Triangulation{verts, tris}, {}}, z);
@@ -280,6 +287,22 @@ bool parseFlag(LabArgs &a, const std::string &arg, int argc, char **argv, int &i
   else if (arg == "--flip-passes" && i + 1 < argc)
   {
     a.flipMax = std::atoi(argv[++i]);
+  }
+  else if (arg == "--insert" && i + 1 < argc)
+  {
+    a.insertN = std::atoi(argv[++i]);
+  }
+  else if (arg == "--mu" && i + 1 < argc)
+  {
+    a.mu = std::atof(argv[++i]);
+  }
+  else if (arg == "--sweeps" && i + 1 < argc)
+  {
+    a.sweeps = std::atoi(argv[++i]);
+  }
+  else if (arg == "--relax-z")
+  {
+    a.relaxZ = true;
   }
   else
   {
@@ -556,6 +579,7 @@ Patch cropPatch(const Stage4Mesh &mesh, const Win &win)
     }
     (c.wall ? p.wallSet : p.conSet).emplace(std::min(ru->second, rv->second), std::max(ru->second, rv->second));
   }
+  p.origCount = static_cast<int>(p.verts.size()); // every cropped vertex is a pinned chart datum
   rebuildEdges(p);
   return p;
 }
@@ -1033,6 +1057,244 @@ void printTauTop(const Patch &p, double eps, int k, const std::vector<CornerSrc>
   }
 }
 
+// --- cycle 2: tension-driven Steiner insertion + z-only kink descent -------------------------
+
+// Vertex -> incident face lists (index order; rebuilt after topology changes).
+std::vector<std::vector<int>> vertexFaces(const Patch &p)
+{
+  std::vector<std::vector<int>> vf(p.verts.size());
+  for (std::size_t f = 0; f < p.tris.size(); ++f)
+  {
+    const Triangle &t = p.tris[f];
+    vf[static_cast<std::size_t>(t.a)].push_back(static_cast<int>(f));
+    vf[static_cast<std::size_t>(t.b)].push_back(static_cast<int>(f));
+    vf[static_cast<std::size_t>(t.c)].push_back(static_cast<int>(f));
+  }
+  return vf;
+}
+
+// Sum of tau over the DISTINCT edges of the faces incident to vertex v (its z moves all of them).
+double vertexLocalEnergy(const Patch &p, const std::vector<std::vector<int>> &vf, int v, double eps)
+{
+  int edges[64];
+  int n = 0;
+  for (const int f : vf[static_cast<std::size_t>(v)])
+  {
+    for (const int e : p.tE[static_cast<std::size_t>(f)])
+    {
+      bool seen = false;
+      for (int i = 0; i < n; ++i)
+      {
+        seen = seen || edges[i] == e;
+      }
+      if (!seen && n < 64)
+      {
+        edges[n++] = e;
+      }
+    }
+  }
+  double s = 0.0;
+  for (int i = 0; i < n; ++i)
+  {
+    s += edgeKink(p, edges[i], eps).tau;
+  }
+  return s;
+}
+
+// One coordinate-descent step for free vertex v: probe fractional bracket steps, keep the best
+// strict improvement. Returns true when z moved.
+bool descendVertexZ(Patch &p, const std::vector<std::vector<int>> &vf, int v, double eps)
+{
+  const double lo = p.vLo[static_cast<std::size_t>(v)];
+  const double hi = p.vHi[static_cast<std::size_t>(v)];
+  const double z0 = p.z[static_cast<std::size_t>(v)];
+  double e0 = vertexLocalEnergy(p, vf, v, eps);
+  double bestZ = z0;
+  double bestE = e0;
+  for (const double frac : {0.3, 0.15, 0.05, 0.015})
+  {
+    const double step = frac * (hi - lo);
+    for (const double cand : {z0 - step, z0 + step})
+    {
+      if (cand <= lo || cand >= hi || cand == z0)
+      {
+        continue;
+      }
+      p.z[static_cast<std::size_t>(v)] = cand;
+      const double e = vertexLocalEnergy(p, vf, v, eps);
+      if (e < bestE - 1e-15)
+      {
+        bestE = e;
+        bestZ = cand;
+      }
+    }
+  }
+  p.z[static_cast<std::size_t>(v)] = bestZ;
+  return bestZ != z0;
+}
+
+// Full z-only coordinate descent over free vertices (index order, until no improvement).
+int relaxZSweep(Patch &p, double eps, int maxSweeps)
+{
+  const std::vector<std::vector<int>> vf = vertexFaces(p);
+  int moved = 0;
+  for (int sweep = 0; sweep < maxSweeps; ++sweep)
+  {
+    bool any = false;
+    for (int v = p.origCount; v < static_cast<int>(p.verts.size()); ++v)
+    {
+      if (descendVertexZ(p, vf, v, eps))
+      {
+        any = true;
+        ++moved;
+      }
+    }
+    if (!any)
+    {
+      break;
+    }
+  }
+  return moved;
+}
+
+// Max tau over a face's edges (its insertion priority; 0 when everything is frozen).
+double faceTension(const Patch &p, int f, double eps)
+{
+  double best = 0.0;
+  for (const int e : p.tE[static_cast<std::size_t>(f)])
+  {
+    best = std::max(best, edgeKink(p, e, eps).tau);
+  }
+  return best;
+}
+
+// Snapped centroid strictly inside face f and not an existing vertex, or {-1,-1}.
+Point snappedCentroid(const Patch &p, int f, const std::set<std::pair<std::int64_t, std::int64_t>> &taken)
+{
+  const Triangle &t = p.tris[static_cast<std::size_t>(f)];
+  const Point w{static_cast<std::int64_t>(std::llround(
+                    (static_cast<double>(p.verts[static_cast<std::size_t>(t.a)].x) +
+                     static_cast<double>(p.verts[static_cast<std::size_t>(t.b)].x) +
+                     static_cast<double>(p.verts[static_cast<std::size_t>(t.c)].x)) / 3.0)),
+                static_cast<std::int64_t>(std::llround(
+                    (static_cast<double>(p.verts[static_cast<std::size_t>(t.a)].y) +
+                     static_cast<double>(p.verts[static_cast<std::size_t>(t.b)].y) +
+                     static_cast<double>(p.verts[static_cast<std::size_t>(t.c)].y)) / 3.0))};
+  const auto &V = p.verts;
+  const auto o = [&V](int a, int b, const Point &q)
+  { return orient2d(V[static_cast<std::size_t>(a)], V[static_cast<std::size_t>(b)], q); };
+  if (taken.count({w.x, w.y}) > 0 || o(t.a, t.b, w) <= 0 || o(t.b, t.c, w) <= 0 || o(t.c, t.a, w) <= 0)
+  {
+    return Point{-1, -1};
+  }
+  return w;
+}
+
+struct InsertStats
+{
+  int kept = 0;
+  int rejected = 0;
+  int invalid = 0; // no legal snapped centroid at the worst face
+  double eBefore = 0.0;
+  double eAfter = 0.0;
+};
+
+// Greedy residual-tension insertion: insert at the worst-tension face's snapped centroid with the
+// Hormann prior height (bracket from the ladder), descend its z, keep only if dE beats mu.
+InsertStats tensionInsert(Patch &p, const LevelLines &ll, double eps, double mu, int budget, int sweeps)
+{
+  InsertStats st;
+  st.eBefore = energyStats(p, eps).total;
+  std::set<std::pair<std::int64_t, std::int64_t>> taken;
+  for (const Point &v : p.verts)
+  {
+    taken.emplace(v.x, v.y);
+  }
+  std::vector<bool> blocked(p.tris.size(), false);
+  for (int iter = 0; iter < budget; ++iter)
+  {
+    int worst = -1;
+    double worstTau = mu; // faces below the keep-threshold are not worth visiting
+    for (std::size_t f = 0; f < p.tris.size(); ++f)
+    {
+      if (blocked[f] || p.fCrop[f] != 0)
+      {
+        continue;
+      }
+      const double t = faceTension(p, static_cast<int>(f), eps);
+      if (t > worstTau)
+      {
+        worstTau = t;
+        worst = static_cast<int>(f);
+      }
+    }
+    if (worst < 0)
+    {
+      break;
+    }
+    const Point w = snappedCentroid(p, worst, taken);
+    if (w.x < 0)
+    {
+      blocked[static_cast<std::size_t>(worst)] = true;
+      ++st.invalid;
+      continue;
+    }
+    const Triangle orig = p.tris[static_cast<std::size_t>(worst)];
+    const double zP1 = p.z[static_cast<std::size_t>(orig.a)] * (1.0 / 3.0) +
+                       p.z[static_cast<std::size_t>(orig.b)] * (1.0 / 3.0) +
+                       p.z[static_cast<std::size_t>(orig.c)] * (1.0 / 3.0);
+    const HormannSample hs = hormannAtDepth(ll, {static_cast<double>(w.x), static_cast<double>(w.y)}, zP1);
+    double lo = zP1;
+    double hi = zP1;
+    if (hs.ok)
+    {
+      lo = std::min(hs.l1, hs.l2);
+      hi = std::max(hs.l1, hs.l2);
+    }
+    const double zW = hs.ok ? std::clamp(hs.c1, lo + 1e-9 * (hi - lo), hi - 1e-9 * (hi - lo)) : zP1;
+    std::printf("INSERTV f=%d tau=%.6g hs_ok=%d bracket=(%.3f,%.3f) zP1=%.3f zW=%.3f\n", worst, worstTau,
+                hs.ok ? 1 : 0, lo, hi, zP1, zW);
+    const int v = static_cast<int>(p.verts.size());
+    p.verts.push_back(w);
+    p.z.push_back(zW);
+    p.vLo.push_back(lo);
+    p.vHi.push_back(hi);
+    p.tris[static_cast<std::size_t>(worst)] = Triangle{orig.a, orig.b, v};
+    p.tris.push_back(Triangle{orig.b, orig.c, v});
+    p.tris.push_back(Triangle{orig.c, orig.a, v});
+    rebuildEdges(p);
+    const std::vector<std::vector<int>> vf = vertexFaces(p);
+    for (int k = 0; k < sweeps; ++k)
+    {
+      if (!descendVertexZ(p, vf, v, eps))
+      {
+        break;
+      }
+    }
+    const double gain = st.eBefore - energyStats(p, eps).total;
+    if (gain > mu)
+    {
+      ++st.kept;
+      st.eBefore -= gain;
+      taken.emplace(w.x, w.y);
+    }
+    else
+    {
+      ++st.rejected;
+      p.tris.resize(p.tris.size() - 2);
+      p.tris[static_cast<std::size_t>(worst)] = orig;
+      p.verts.pop_back();
+      p.z.pop_back();
+      p.vLo.pop_back();
+      p.vHi.pop_back();
+      rebuildEdges(p);
+      blocked[static_cast<std::size_t>(worst)] = true;
+    }
+  }
+  st.eAfter = energyStats(p, eps).total;
+  return st;
+}
+
 // --- isobath eyes --------------------------------------------------------------
 
 double turnSigned(const Point &p0, const Point &p1, const Point &p2)
@@ -1356,6 +1618,18 @@ int main(int argc, char **argv)
     flipDiag(p, a.eps, a.flipGain);
     const FlipStats fs = kinkFlips(p, a.eps, a.flipGain, a.flipMax, !a.flipNoGuard, a.topk > 0);
     std::printf("FLIP flips=%d E=%.6g -> %.6g\n", fs.flips, fs.eBefore, fs.eAfter);
+  }
+  if (a.insertN > 0)
+  {
+    const LevelLines ll = buildLevelLines(in.chart);
+    const InsertStats is = tensionInsert(p, ll, a.eps, a.mu, a.insertN, 12);
+    std::printf("INSERT kept=%d rejected=%d invalid=%d E=%.6g -> %.6g\n", is.kept, is.rejected, is.invalid,
+                is.eBefore, is.eAfter);
+  }
+  if (a.relaxZ)
+  {
+    const int moved = relaxZSweep(p, a.eps, a.sweeps);
+    std::printf("RELAXZ moved=%d\n", moved);
   }
   reportAll(p, in, a);
   return 0;

@@ -121,3 +121,46 @@ pair's min angle < 20° AND worse than the old pair (Rippa 1992 thin-along-featu
 descent on E with bracket clamps (brackets from the rung ladder, Hormann prior heights). Insertion
 sites = residual-tension edges e* that flips cannot relieve; keep-if dE > mu. Corner allowance
 phi_allow arrives with cycle 3 or together (measure first: how much E sits near source corners?).
+### Cycle 2 — tension-driven Steiner insertion + z-only kink descent
+
+**Mechanism:** greedy insertion at the worst-tension face's snapped centroid (fan split, exact
+orient2d, dedup on the integer grid); height = Hormann C1 prior clamped strictly inside the ladder
+bracket (l1,l2 from `hormannAtDepth`); local z-descent (fractional bracket steps), keep iff dE > mu;
+undo otherwise. Global z-descent over free vertices (`--relax-z`). Originals pinned via
+`origCount` (z-descent only touches v >= origCount).
+
+**Eyes added:** INSERTV rows (face, tau, hs_ok, bracket, zP1 vs Hormann zW) — caught two things:
+1. The INSERT card's "E before" printed the RUNNING post-keep baseline, not the start total —
+   looked like "E unchanged by 12 kept insertions". Relabelled reading: P3 actually went
+   34.3669 -> 33.80 (-1.7%, 31 kept of 200 budget, mu=1e-6).
+2. Bracket plumbing works (ladder rungs, e.g. (30,50) at the strait wall; hs_ok=1 everywhere).
+
+**Numbers (mu small, budget-bounded):**
+
+| P | kept/budget | dE | truth | ISO cards |
+|---|---|---|---|---|
+| P1 curvy | 9/60 | -3.0% | grid 0.2091->**0.2085 (-0.3%, SAFE)** | L=10 maxTurn 58.71 **BIT-IDENTICAL** |
+| P3 GR4APP12 | 31/200 | -1.7% | SOUNDG 4.3133->4.3177 (+0.1%, in veto) | (unchanged) |
+
+**Lessons (the important cycle so far):**
+- **z-descent is INERT on top of the Hormann prior** (RELAXZ moved=0 everywhere, local descents keep
+  the prior): the prior already sits at the local optimum of the kink energy. z-freedom matters only
+  to REPAIR a bad prior, not to find better heights. The prior is not the bottleneck.
+- **Insertion with a profile prior releases only -2..-3% E and moves NO isobath card.** Why: a
+  centroid insertion with z ~ on-plane reproduces the same P1 surface (gradients unchanged); the
+  Hormann prior is off-plane by only +-0.01..0.25 m on these faces. The visible kinks (58.7 deg on
+  P1 L=10) persist bit-exactly.
+- **Physics read of why:** a kinked edge (a,b) is FORCED by pinned corner depths; a single free
+  vertex w adjacent to it can align g(a,b,w) with the far side (killing that crossing kink) but
+  creates counter-kinks at (a,w),(b,w) — and tau's |dz|*phi/d weighting prices the trade as
+  roughly neutral. The landscape is honest; the DEFAULT TARGETING is wrong: tau/d clusters
+  insertions at short wall-sliver edges (huge |dz|/d) while isobath fairness cares about theta per
+  crossed edge regardless of d.
+- mu=0.01 (default) exceeds P1's ENTIRE energy scale (max tau 0.0062) — a fixed mu does not
+  transfer across patches; either mu shrinks to ~0 (budget-bounded) or scales with the patch.
+
+**Next (cycle 3):** (a) the DIRECT objective as an eye — per extracted level, kinks on CROSSED edges
+with distance-to-source-corner classification (justified vs unjustified); (b) targeted insertion AT
+crossed kinked edges (insert into the adjacent face, z solves the alignment) instead of generic
+worst-tau; (c) formulation experiment: drop the /d weighting (tau = |dz|*phi) and see where
+insertions land. Corner allowance phi_allow lands with the corner-distance data of (a).
