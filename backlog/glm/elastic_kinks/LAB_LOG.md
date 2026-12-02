@@ -77,3 +77,47 @@ untouched tonight.
 **Next (cycle 1):** first mechanism — kink-driven EDGE FLIPS with the 2D gradient-turn cost (DDT
 family, Dyn-Levin-Rippa 1990, new cost = sum of tau over quad edges), no insertion, z untouched.
 Question: how much E is releasable by topology alone on each patch, and does the truth move?
+
+### Cycle 1 — kink-driven edge flips (DDT family with the 2D gradient-turn cost)
+
+**Mechanism:** greedy flip scan (deterministic, restart-on-flip; a flip's GLOBAL ΔE equals its local
+5-edge ΔE exactly — diag + 4 outer edges — so greedy is monotonically E-decreasing). Guards: quad
+strictly convex (exact orient2d over the TRUE boundary cycle c1->u->c2->v), flip rejected if the new
+pair's min angle < 20° AND worse than the old pair (Rippa 1992 thin-along-feature exception),
+--flip-gain significance floor, crop-frozen faces never flip.
+
+**Blind spots the funnel eye exposed (two of them mine):**
+1. FLIPDIAG funnel card added (edges -> cands -> convex -> gainPos -> sliverRej). First run: convex=0
+   EVERYWHERE -> my convexity test used the wrong vertex order (u,c1,v,c2 = a butterfly path, signs
+   always mixed). Correct boundary cycle: (c1,u,c2,v).
+2. Before that: quadOfEdge searched the ORDERED pair (u,v) in face 2, which stores (v,u) -> ok=false
+   for every quad -> 0 flips silently. Text-eyes discipline caught both.
+3. Also caught mid-cycle: my rebuildEdges refactor dropped WALL edges from the excluded set (walls
+   went to wallSet only) -> P3/P4 E silently tripled with flips=0. Walls are constrained -> excluded
+   from tau. The suite's baseline E values (cycle-0 card) are the tripwire that caught it.
+
+**Numbers (suite, naive-flip vs naive):**
+
+| P | gainPos/flips | sliverRej | dE | truth | verdict |
+|---|---|---|---|---|---|
+| P1 curvy | 10 / 2 | 6 | -8.8% | grid 0.2091->0.2201 (**+5.3%**) | **FIDELITY VETO FAIL** |
+| P2 JP44MONC | 36 / 4 | 31 | -7.7% | HOLD 50.98 unchanged | neutral |
+| P3 GR4APP12 | 507 / 63 | 448 | -4.4% | SOUNDG 4.3133->4.3093 (-0.1%) | ok, tiny |
+| P4 NO5D1211 | 124 / **0** | **124/124** | 0% | - | fully sliver-blocked |
+| P5 trench_80 | 160 / 2 | 158 | -0.05% | grid 0.9762->0.9859 (**+1.0%**) | veto-marginal |
+
+**Lessons:**
+- **The kinks live on slivers.** tau ~ |dz|*phi/d explodes on small-d edges; on the fjord wall patch
+  every gain-positive flip is sliver-rejected (124/124). Flips alone cannot touch the big energy.
+- Guard-off probe on P4 (diagnostic only): E 244.5 -> 103.8 (-58%) with 192 flips — but slivers
+  386->426, flat_faces 547->619. The energy IS releasable by re-slivering along the gradient —
+  exactly the Rippa trade: thin ALONG feature. Whether that is honest smoothing or Goodhart needs
+  the isobath/truth eyes on a truth-bearing patch (P3 next cycle).
+- FLIPE trace on P1: the two applied flips sit at SPARSE CHART CORNERS (quads spanning contour
+  corner vertices) — without a corner allowance phi_allow, the energy fights REAL data turns, and
+  the P1 fidelity veto fails. **phi_allow is not optional: it is what makes tau truthful.**
+
+**Next (cycle 2):** the main DOF — tension-driven INSERTION of free vertices + z-only coordinate
+descent on E with bracket clamps (brackets from the rung ladder, Hormann prior heights). Insertion
+sites = residual-tension edges e* that flips cannot relieve; keep-if dE > mu. Corner allowance
+phi_allow arrives with cycle 3 or together (measure first: how much E sits near source corners?).

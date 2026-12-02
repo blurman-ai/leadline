@@ -34,6 +34,7 @@
 #include "contour_tin.h"
 #include "geomorph/feature_support.h"
 #include "interpolate/sample.h"
+#include "predicates.h"
 #include "interpolate/strip_refine.h"
 #include "interpolate/strip_relax.h"
 #include "quantizer.h"
@@ -80,6 +81,10 @@ struct LabArgs
   double probeX = 0.0;  // --probe WX WY: sample the patch surface at this world point
   double probeY = 0.0;
   bool haveProbe = false;
+  bool flipKink = false;  // --flip-kink: kink-driven DDT edge flips (cycle 1)
+  bool flipNoGuard = false; // --flip-noguard: disable the sliver guard (diagnostic only)
+  double flipGain = 0.0;  // --flip-gain G: minimum local energy drop for a flip
+  int flipMax = 100000;   // --flip-passes N: flip budget
   std::string levelsCsv;
 };
 
@@ -117,6 +122,8 @@ struct Patch
   std::vector<unsigned char> eCon;            // constrained edge (source chart)
   std::vector<unsigned char> eWall;           // wall edge (source chart)
   std::vector<unsigned char> fCrop;           // face touches the crop boundary -> frozen
+  std::set<std::pair<int, int>> conSet;       // canonical constrained pairs (patch-local)
+  std::set<std::pair<int, int>> wallSet;      // canonical wall pairs (patch-local)
   [[nodiscard]] TinField tin() const
   {
     return buildTinField(ConstrainedTriangulation{Triangulation{verts, tris}, {}}, z);
@@ -257,6 +264,22 @@ bool parseFlag(LabArgs &a, const std::string &arg, int argc, char **argv, int &i
     a.probeX = std::atof(argv[++i]);
     a.probeY = std::atof(argv[++i]);
     a.haveProbe = true;
+  }
+  else if (arg == "--flip-kink")
+  {
+    a.flipKink = true;
+  }
+  else if (arg == "--flip-noguard")
+  {
+    a.flipNoGuard = true;
+  }
+  else if (arg == "--flip-gain" && i + 1 < argc)
+  {
+    a.flipGain = std::atof(argv[++i]);
+  }
+  else if (arg == "--flip-passes" && i + 1 < argc)
+  {
+    a.flipMax = std::atoi(argv[++i]);
   }
   else
   {
@@ -457,30 +480,38 @@ int edgeId(std::map<std::pair<int, int>, int> &edgeOf, Patch &p, int u, int v, i
   return id;
 }
 
-void markConstrained(Patch &p, const ConstrainedTriangulation &ct, const std::map<int, int> &remap)
+// Rebuild the edge table + frozen flags from the triangle list. Flips preserve the triangulated
+// REGION (its boundary), so this is the single source of truth after every mutation.
+void rebuildEdges(Patch &p)
 {
+  p.eU.clear();
+  p.eV.clear();
+  p.eF1.clear();
+  p.eF2.clear();
+  p.eCon.clear();
+  p.eWall.clear();
+  p.tE.clear();
+  p.fCrop.assign(p.tris.size(), 0);
   std::map<std::pair<int, int>, int> edgeOf;
+  for (std::size_t f = 0; f < p.tris.size(); ++f)
+  {
+    const Triangle &t = p.tris[f];
+    const int fid = static_cast<int>(f);
+    const int e0 = edgeId(edgeOf, p, t.a, t.b, fid);
+    const int e1 = edgeId(edgeOf, p, t.b, t.c, fid);
+    const int e2 = edgeId(edgeOf, p, t.c, t.a, fid);
+    p.tE.push_back({e0, e1, e2});
+  }
   for (std::size_t e = 0; e < p.eU.size(); ++e)
   {
-    edgeOf.emplace(std::make_pair(std::min(p.eU[e], p.eV[e]), std::max(p.eU[e], p.eV[e])),
-                   static_cast<int>(e));
-  }
-  for (const ConstraintSegment &c : ct.constrained)
-  {
-    const auto ru = remap.find(c.u);
-    const auto rv = remap.find(c.v);
-    if (ru == remap.end() || rv == remap.end())
+    const auto key = std::make_pair(std::min(p.eU[e], p.eV[e]), std::max(p.eU[e], p.eV[e]));
+    const bool wall = p.wallSet.count(key) > 0;
+    p.eWall[e] = wall ? 1 : 0;
+    p.eCon[e] = (wall || p.conSet.count(key) > 0) ? 1 : 0; // walls are constrained too -> excluded
+    if (p.eF2[e] < 0)
     {
-      continue;
+      p.fCrop[static_cast<std::size_t>(p.eF1[e])] = 1;
     }
-    const auto key = std::make_pair(std::min(ru->second, rv->second), std::max(ru->second, rv->second));
-    const auto it = edgeOf.find(key);
-    if (it == edgeOf.end())
-    {
-      continue;
-    }
-    p.eCon[static_cast<std::size_t>(it->second)] = 1;
-    p.eWall[static_cast<std::size_t>(it->second)] = c.wall ? 1 : 0;
   }
 }
 
@@ -504,7 +535,6 @@ Patch cropPatch(const Stage4Mesh &mesh, const Win &win)
     sel[f] = (a && b && c) ? 1 : 0;
   }
   std::map<int, int> remap;
-  std::map<std::pair<int, int>, int> edgeOf;
   for (std::size_t f = 0; f < trisAll.size(); ++f)
   {
     if (sel[f] == 0)
@@ -515,24 +545,18 @@ Patch cropPatch(const Stage4Mesh &mesh, const Win &win)
     const Triangle q{remapVert(p, remap, tin, t.a), remapVert(p, remap, tin, t.b),
                      remapVert(p, remap, tin, t.c)};
     p.tris.push_back(q);
-    const int fid = static_cast<int>(p.tris.size()) - 1;
-    const int e0 = edgeId(edgeOf, p, q.a, q.b, fid);
-    const int e1 = edgeId(edgeOf, p, q.b, q.c, fid);
-    const int e2 = edgeId(edgeOf, p, q.c, q.a, fid);
-    p.tE.push_back({e0, e1, e2});
   }
-  markConstrained(p, tin.ct, remap);
-  p.fCrop.assign(p.tris.size(), 0);
-  for (std::size_t f = 0; f < p.tE.size(); ++f)
+  for (const ConstraintSegment &c : tin.ct.constrained)
   {
-    for (const int e : p.tE[f])
+    const auto ru = remap.find(c.u);
+    const auto rv = remap.find(c.v);
+    if (ru == remap.end() || rv == remap.end())
     {
-      if (p.eF2[static_cast<std::size_t>(e)] < 0)
-      {
-        p.fCrop[f] = 1;
-      }
+      continue;
     }
+    (c.wall ? p.wallSet : p.conSet).emplace(std::min(ru->second, rv->second), std::max(ru->second, rv->second));
   }
+  rebuildEdges(p);
   return p;
 }
 
@@ -541,15 +565,14 @@ Patch cropPatch(const Stage4Mesh &mesh, const Win &win)
 double wxAt(const Patch &p, int i) { return p.quant.toWorldX(p.verts[static_cast<std::size_t>(i)].x); }
 double wyAt(const Patch &p, int i) { return p.quant.toWorldY(p.verts[static_cast<std::size_t>(i)].y); }
 
-Grad2 faceGrad(const Patch &p, int f)
+Grad2 faceGrad3(const Patch &p, int a, int b, int c)
 {
-  const Triangle &t = p.tris[static_cast<std::size_t>(f)];
-  const double ax = wxAt(p, t.a), ay = wyAt(p, t.a);
-  const double bx = wxAt(p, t.b), by = wyAt(p, t.b);
-  const double cx = wxAt(p, t.c), cy = wyAt(p, t.c);
+  const double ax = wxAt(p, a), ay = wyAt(p, a);
+  const double bx = wxAt(p, b), by = wyAt(p, b);
+  const double cx = wxAt(p, c), cy = wyAt(p, c);
   const double ux = bx - ax, uy = by - ay, vx = cx - ax, vy = cy - ay;
-  const double du = p.z[static_cast<std::size_t>(t.b)] - p.z[static_cast<std::size_t>(t.a)];
-  const double dv = p.z[static_cast<std::size_t>(t.c)] - p.z[static_cast<std::size_t>(t.a)];
+  const double du = p.z[static_cast<std::size_t>(b)] - p.z[static_cast<std::size_t>(a)];
+  const double dv = p.z[static_cast<std::size_t>(c)] - p.z[static_cast<std::size_t>(a)];
   const double det = ux * vy - uy * vx;
   if (det == 0.0)
   {
@@ -558,6 +581,12 @@ Grad2 faceGrad(const Patch &p, int f)
   const double gx = (du * vy - dv * uy) / det;
   const double gy = (ux * dv - vx * du) / det;
   return Grad2{gx, gy, std::hypot(gx, gy)};
+}
+
+Grad2 faceGrad(const Patch &p, int f)
+{
+  const Triangle &t = p.tris[static_cast<std::size_t>(f)];
+  return faceGrad3(p, t.a, t.b, t.c);
 }
 
 bool edgeFrozen(const Patch &p, int e)
@@ -612,6 +641,304 @@ double minAngleDeg(const Patch &p, int f)
   double best = ang(a, b, c);
   best = std::min(best, ang(b, a, c));
   return deg(std::min(best, ang(c, a, b)));
+}
+
+// --- cycle 1: kink-driven edge flips (DDT family, Dyn-Levin-Rippa 1990, 2D gradient-turn cost) ---
+
+EnergyStats energyStats(const Patch &p, double eps);
+
+// Min interior angle (deg) of the triangle (a,b,c) by vertex indices.
+double minAngleDeg3(const Patch &p, int a, int b, int c)
+{
+  const double ax = wxAt(p, a), ay = wyAt(p, a);
+  const double bx = wxAt(p, b), by = wyAt(p, b);
+  const double cx = wxAt(p, c), cy = wyAt(p, c);
+  const double la = std::hypot(bx - cx, by - cy);
+  const double lb = std::hypot(ax - cx, ay - cy);
+  const double lc = std::hypot(ax - bx, ay - by);
+  const auto ang = [a, b, c](double opp, double s1, double s2)
+  { return (opp > 0.0 && s1 > 0.0 && s2 > 0.0) ? std::acos(std::clamp((s1 * s1 + s2 * s2 - opp * opp) / (2.0 * s1 * s2), -1.0, 1.0)) : kPi; };
+  double best = ang(la, lb, lc);
+  best = std::min(best, ang(lb, la, lc));
+  return deg(std::min(best, ang(lc, la, lb)));
+}
+
+// tau of edge (a,b) between two triangles given by their third corners (x, y); a negative corner
+// (or a frozen/boundary/constrained pair) means the edge carries no tension in that configuration.
+double tauPair(const Patch &p, int a, int b, int x, int y, double eps)
+{
+  if (x < 0 || y < 0)
+  {
+    return 0.0;
+  }
+  const double dz = std::fabs(p.z[static_cast<std::size_t>(a)] - p.z[static_cast<std::size_t>(b)]);
+  const double dM = std::hypot(wxAt(p, a) - wxAt(p, b), wyAt(p, a) - wyAt(p, b));
+  if (dM <= 0.0 || dz <= 0.0)
+  {
+    return 0.0;
+  }
+  const Grad2 g1 = faceGrad3(p, a, b, x);
+  const Grad2 g2 = faceGrad3(p, b, a, y);
+  if (g1.mag < kFlatEps || g2.mag < kFlatEps)
+  {
+    return 0.0;
+  }
+  const double dot = g1.gx * g2.gx + g1.gy * g2.gy;
+  const double phi = 1.0 - dot / (g1.mag * g2.mag + eps * eps);
+  return dz * std::max(0.0, phi) / dM;
+}
+
+// Local flip candidate: edge uv shared by T1=(u,v,c1) and T2=(v,u,c2) (both CCW), quad c1,u,c2,v.
+struct QuadCand
+{
+  bool ok = false;
+  int u = 0, v = 0, c1 = 0, c2 = 0;
+};
+
+QuadCand quadOfEdge(const Patch &p, int e)
+{
+  QuadCand q;
+  const int f1 = p.eF1[static_cast<std::size_t>(e)];
+  const int f2 = p.eF2[static_cast<std::size_t>(e)];
+  if (f2 < 0 || p.eCon[static_cast<std::size_t>(e)] != 0)
+  {
+    return q; // boundary or constrained diagonal: never flipped
+  }
+  if (p.fCrop[static_cast<std::size_t>(f1)] != 0 || p.fCrop[static_cast<std::size_t>(f2)] != 0)
+  {
+    return q; // the frozen crop zone keeps its triangulation
+  }
+  const int u = p.eU[static_cast<std::size_t>(e)];
+  const int v = p.eV[static_cast<std::size_t>(e)];
+  const auto third = [&p, u, v](int f, bool forward)
+  {
+    const Triangle &t = p.tris[static_cast<std::size_t>(f)];
+    for (int i = 0; i < 3; ++i)
+    {
+      const int a = (&t.a)[i];
+      const int b = (&t.a)[(i + 1) % 3];
+      if (a == (forward ? u : v) && b == (forward ? v : u))
+      {
+        return (&t.a)[(i + 2) % 3];
+      }
+    }
+    return -1;
+  };
+  q.u = u;
+  q.v = v;
+  q.c1 = third(f1, true);  // f1 carries u->v in CCW order (edge inserted as (t.a, t.b))
+  q.c2 = third(f2, false); // f2 carries the reversed v->u
+  q.ok = q.c1 >= 0 && q.c2 >= 0;
+  return q;
+}
+
+// Face across quad edge (a,b) other than face f; -1 = boundary / constrained / frozen neighbour
+// (the edge carries no tension in any configuration of the quad).
+int otherFace(const Patch &p, const std::map<std::pair<int, int>, int> &edgeOf, int a, int b, int f)
+{
+  const auto it = edgeOf.find({std::min(a, b), std::max(a, b)});
+  if (it == edgeOf.end())
+  {
+    return -1;
+  }
+  const int e = it->second;
+  if (p.eCon[static_cast<std::size_t>(e)] != 0)
+  {
+    return -1;
+  }
+  const int fa = p.eF1[static_cast<std::size_t>(e)];
+  const int fb = p.eF2[static_cast<std::size_t>(e)];
+  const int other = fa == f ? fb : fa;
+  if (other < 0 || p.fCrop[static_cast<std::size_t>(other)] != 0)
+  {
+    return -1;
+  }
+  return other;
+}
+
+// Third corner of face f (index) besides a and b, or -1.
+int thirdCornerOfFace(const Patch &p, int f, int a, int b)
+{
+  const Triangle &t = p.tris[static_cast<std::size_t>(f)];
+  for (int i = 0; i < 3; ++i)
+  {
+    const int c = (&t.a)[i];
+    if (c != a && c != b)
+    {
+      return c;
+    }
+  }
+  return -1;
+}
+
+// tau of a quad-outer edge (a,b): local quad face contributes third corner x, the untouched
+// neighbour (or nothing — boundary/frozen/constrained) contributes its own third corner.
+double outerTau(const Patch &p, const std::map<std::pair<int, int>, int> &edgeOf, int a, int b, int x,
+                int localFace, double eps)
+{
+  const int nf = otherFace(p, edgeOf, a, b, localFace);
+  const int ny = nf >= 0 ? thirdCornerOfFace(p, nf, a, b) : -1;
+  return tauPair(p, a, b, x, ny, eps);
+}
+
+// Local kink energy of the quad around edge uv (5 terms): the diagonal plus the 4 outer edges.
+double quadEnergy(const Patch &p, const QuadCand &q, const std::map<std::pair<int, int>, int> &edgeOf,
+                  int localFace, bool flipped, double eps)
+{
+  const int u = q.u, v = q.v, c1 = q.c1, c2 = q.c2;
+  if (flipped) // new diagonal (c1,c2), new faces (c1,u,c2) and (c1,c2,v)
+  {
+    return tauPair(p, c1, c2, u, v, eps) + outerTau(p, edgeOf, c1, u, c2, localFace, eps) +
+           outerTau(p, edgeOf, u, c2, c1, localFace, eps) + outerTau(p, edgeOf, v, c1, c2, localFace, eps) +
+           outerTau(p, edgeOf, c2, v, c1, localFace, eps);
+  }
+  return tauPair(p, u, v, c1, c2, eps) + outerTau(p, edgeOf, v, c1, u, localFace, eps) +
+         outerTau(p, edgeOf, c1, u, v, localFace, eps) + outerTau(p, edgeOf, u, c2, v, localFace, eps) +
+         outerTau(p, edgeOf, c2, v, u, localFace, eps);
+}
+
+bool quadConvex(const Patch &p, const QuadCand &q)
+{
+  // Boundary cycle of the quad is c1 -> u -> c2 -> v (T1=(u,v,c1), T2=(v,u,c2), both CCW);
+  // strict convexity = all four cycle turns left (exact orient2d).
+  const auto &V = p.verts;
+  const auto o = [&V](int a, int b, int c)
+  { return orient2d(V[static_cast<std::size_t>(a)], V[static_cast<std::size_t>(b)], V[static_cast<std::size_t>(c)]); };
+  return o(q.c1, q.u, q.c2) > 0 && o(q.u, q.c2, q.v) > 0 && o(q.c2, q.v, q.c1) > 0 && o(q.v, q.c1, q.u) > 0;
+}
+
+// Replace the two triangles across edge e with the flipped diagonal (c1,c2).
+void applyFlip(Patch &p, int e, const QuadCand &q)
+{
+  const int f1 = p.eF1[static_cast<std::size_t>(e)];
+  const int f2 = p.eF2[static_cast<std::size_t>(e)];
+  p.tris[static_cast<std::size_t>(f1)] = Triangle{q.c1, q.u, q.c2};
+  p.tris[static_cast<std::size_t>(f2)] = Triangle{q.c1, q.c2, q.v};
+}
+
+struct FlipStats
+{
+  int flips = 0;
+  int passes = 0;
+  double eBefore = 0.0;
+  double eAfter = 0.0;
+};
+
+std::map<std::pair<int, int>, int> edgeMapOf(const Patch &p)
+{
+  std::map<std::pair<int, int>, int> edgeOf;
+  for (std::size_t e = 0; e < p.eU.size(); ++e)
+  {
+    edgeOf.emplace(std::make_pair(std::min(p.eU[e], p.eV[e]), std::max(p.eU[e], p.eV[e])), static_cast<int>(e));
+  }
+  return edgeOf;
+}
+
+// Deterministic flip scan: restart from edge 0 after every flip so each decision sees the current
+// topology (a flip's GLOBAL energy change equals its local 5-edge change exactly, so greedy
+// sequential flips monotonically decrease E). Bounded by the flip budget.
+int flipPass(Patch &p, double eps, double minGain, int maxFlips, bool guard, std::vector<QuadCand> *applied)
+{
+  int flips = 0;
+  bool again = true;
+  while (again && flips < maxFlips)
+  {
+    again = false;
+    std::map<std::pair<int, int>, int> edgeOf = edgeMapOf(p);
+    for (std::size_t e = 0; e < p.eU.size(); ++e)
+    {
+      const QuadCand q = quadOfEdge(p, static_cast<int>(e));
+      if (!q.ok || !quadConvex(p, q))
+      {
+        continue;
+      }
+      const int f1 = p.eF1[e];
+      const double oldE = quadEnergy(p, q, edgeOf, f1, false, eps);
+      const double newE = quadEnergy(p, q, edgeOf, f1, true, eps);
+      if (oldE - newE <= minGain)
+      {
+        continue;
+      }
+      if (guard)
+      {
+        const double oldMin = std::min(minAngleDeg(p, p.eF1[e]), minAngleDeg(p, p.eF2[e]));
+        const double newMin = std::min(minAngleDeg3(p, q.c1, q.u, q.c2), minAngleDeg3(p, q.c1, q.c2, q.v));
+        if (newMin < 20.0 && newMin < oldMin)
+        {
+          continue;
+        }
+      }
+      applyFlip(p, static_cast<int>(e), q);
+      rebuildEdges(p);
+      if (applied != nullptr)
+      {
+        applied->push_back(q);
+      }
+      ++flips;
+      again = true;
+      break;
+    }
+  }
+  return flips;
+}
+
+FlipStats kinkFlips(Patch &p, double eps, double minGain, int maxFlips, bool guard, bool trace)
+{
+  FlipStats st;
+  st.eBefore = energyStats(p, eps).total;
+  std::vector<QuadCand> applied;
+  st.flips = flipPass(p, eps, minGain, maxFlips, guard, trace ? &applied : nullptr);
+  for (const QuadCand &q : applied)
+  {
+    const double mx = 0.5 * (wxAt(p, q.u) + wxAt(p, q.v));
+    const double my = 0.5 * (wyAt(p, q.u) + wyAt(p, q.v));
+    std::printf("FLIPE mid=(%.1f,%.1f) quad=(%.1f,%.1f|%.1f,%.1f)\n", mx, my, wxAt(p, q.c1), wyAt(p, q.c1),
+                wxAt(p, q.c2), wyAt(p, q.c2));
+  }
+  st.eAfter = energyStats(p, eps).total;
+  return st;
+}
+
+// Flip-funnel diagnostic (text eye): how far does any edge get before rejection?
+// FLIPDIAG edges cands convex gainPos bestGain sliverRej
+void flipDiag(const Patch &p, double eps, double minGain)
+{
+  const std::map<std::pair<int, int>, int> edgeOf = edgeMapOf(p);
+  int cands = 0, convex = 0, gainPos = 0, sliver = 0;
+  double bestGain = 0.0;
+  for (std::size_t e = 0; e < p.eU.size(); ++e)
+  {
+    const QuadCand q = quadOfEdge(p, static_cast<int>(e));
+    if (!q.ok)
+    {
+      continue;
+    }
+    ++cands;
+    if (!quadConvex(p, q))
+    {
+      continue;
+    }
+    ++convex;
+    const int f1 = p.eF1[e];
+    const double gain = quadEnergy(p, q, edgeOf, f1, false, eps) - quadEnergy(p, q, edgeOf, f1, true, eps);
+    if (gain > bestGain)
+    {
+      bestGain = gain;
+    }
+    if (gain <= minGain)
+    {
+      continue;
+    }
+    ++gainPos;
+    const double oldMin = std::min(minAngleDeg(p, p.eF1[e]), minAngleDeg(p, p.eF2[e]));
+    const double newMin = std::min(minAngleDeg3(p, q.c1, q.u, q.c2), minAngleDeg3(p, q.c1, q.c2, q.v));
+    if (newMin < 20.0 && newMin < oldMin)
+    {
+      ++sliver;
+    }
+  }
+  std::printf("FLIPDIAG edges=%zu cands=%d convex=%d gainPos=%d bestGain=%.6g sliverRej=%d\n", p.eU.size(),
+              cands, convex, gainPos, bestGain, sliver);
 }
 
 EnergyStats energyStats(const Patch &p, double eps)
@@ -1023,7 +1350,13 @@ int main(int argc, char **argv)
   }
   const LabInput in = loadInput(a);
   const Stage4Mesh mesh = buildVariantMesh(in, a);
-  const Patch p = cropPatch(mesh, a.win);
+  Patch p = cropPatch(mesh, a.win);
+  if (a.flipKink)
+  {
+    flipDiag(p, a.eps, a.flipGain);
+    const FlipStats fs = kinkFlips(p, a.eps, a.flipGain, a.flipMax, !a.flipNoGuard, a.topk > 0);
+    std::printf("FLIP flips=%d E=%.6g -> %.6g\n", fs.flips, fs.eBefore, fs.eAfter);
+  }
   reportAll(p, in, a);
   return 0;
 }
