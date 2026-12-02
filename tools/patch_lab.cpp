@@ -101,6 +101,7 @@ struct LabArgs
   bool invd = false;      // --invd: drop the /d weighting from tau (formulation experiment)
   int ctK = 0;            // --ct K: also march a K-lattice Clough-Tocher display surface (baseline)
   double allow = 0.0;     // --allow A: phi_allow from source turning density (A deg per unit turn)
+  bool moveXY = false;    // --move-xy: +-1 grid-cell moves of free vertices (cycle 6 ablation)
   std::string levelsCsv;
 };
 
@@ -412,6 +413,10 @@ bool parseFlag(LabArgs &a, const std::string &arg, int argc, char **argv, int &i
   else if (arg == "--allow" && i + 1 < argc)
   {
     a.allow = std::atof(argv[++i]);
+  }
+  else if (arg == "--move-xy")
+  {
+    a.moveXY = true;
   }
   else
   {
@@ -1274,6 +1279,74 @@ bool descendVertexZ(Patch &p, const std::vector<std::vector<int>> &vf, int v, do
   }
   p.z[static_cast<std::size_t>(v)] = bestZ;
   return bestZ != z0;
+}
+
+// xy coordinate descent for free vertices: try the 8 neighbour grid cells, keep the best strict
+// energy improvement that leaves every incident triangle non-degenerate (exact orient2d, CCW,
+// min angle not below 5 deg). Deterministic index order, single pass per sweep.
+int moveXYSweep(Patch &p, double eps, int maxSweeps)
+{
+  int moved = 0;
+  for (int sweep = 0; sweep < maxSweeps; ++sweep)
+  {
+    bool any = false;
+    const std::vector<std::vector<int>> vf = vertexFaces(p);
+    for (int v = p.origCount; v < static_cast<int>(p.verts.size()); ++v)
+    {
+      const double e0 = vertexLocalEnergy(p, vf, v, eps);
+      const Point base = p.verts[static_cast<std::size_t>(v)];
+      Point bestPos = base;
+      double bestE = e0;
+      for (int dx = -1; dx <= 1; ++dx)
+      {
+        for (int dy = -1; dy <= 1; ++dy)
+        {
+          if (dx == 0 && dy == 0)
+          {
+            continue;
+          }
+          const Point cand{base.x + dx, base.y + dy};
+          bool degenerate = false;
+          for (const int f : vf[static_cast<std::size_t>(v)])
+          {
+            const Triangle t = p.tris[static_cast<std::size_t>(f)];
+            const auto o2 = [&](int a, int b, int c)
+            { return orient2d(p.verts[static_cast<std::size_t>(a)] == base ? cand : p.verts[static_cast<std::size_t>(a)],
+                              p.verts[static_cast<std::size_t>(b)] == base ? cand : p.verts[static_cast<std::size_t>(b)],
+                              p.verts[static_cast<std::size_t>(c)] == base ? cand : p.verts[static_cast<std::size_t>(c)]); };
+            if (o2(t.a, t.b, t.c) <= 0)
+            {
+              degenerate = true;
+              break;
+            }
+          }
+          if (degenerate)
+          {
+            continue;
+          }
+          p.verts[static_cast<std::size_t>(v)] = cand;
+          const double e = vertexLocalEnergy(p, vf, v, eps);
+          if (e < bestE - 1e-15)
+          {
+            bestE = e;
+            bestPos = cand;
+          }
+        }
+      }
+      p.verts[static_cast<std::size_t>(v)] = bestPos;
+      if (bestPos.x != base.x || bestPos.y != base.y)
+      {
+        any = true;
+        ++moved;
+      }
+    }
+    if (!any)
+    {
+      break;
+    }
+    rebuildEdges(p);
+  }
+  return moved;
 }
 
 // Full z-only coordinate descent over free vertices (index order, until no improvement).
@@ -2193,6 +2266,11 @@ int main(int argc, char **argv)
   {
     const int moved = relaxZSweep(p, a.eps, a.sweeps);
     std::printf("RELAXZ moved=%d\n", moved);
+  }
+  if (a.moveXY)
+  {
+    const int moved = moveXYSweep(p, a.eps, a.sweeps);
+    std::printf("MOVEXY moved=%d\n", moved);
   }
   if (a.insertKinkN > 0)
   {

@@ -279,3 +279,25 @@ promotion rule not met — no corpus Band-5 win possible from these numbers); CT
 smoothness; the durable value of this night is the ALLOWANCE-AWARE KINK AUDIT as a chart-QC eye
 (it found foldbacks, wall-population tension, and fully-explained charts) plus a truth-safe opt-in
 flip relief that nobody needs yet.
+### Cycle 6 — xy-move ablation + winner veto table
+
+**MOVEXY (±1 grid-cell moves of free vertices, exact-orient2d degeneracy guard):** moved=0 on P3
+with 16 inserted vertices present. The xy DOF is INERT: the snapped centroid/edge-hinge placements
+already sit at grid-local energy optima. (Ablation verdict: delete — nothing earns it.)
+
+**Winner candidate (allow 1.0 + flips) full suite veto table:**
+
+| patch | flips | truth vs naive | verdict |
+|---|---|---|---|
+| P1 curvy | 0 (nothing to relieve) | bit-identical | safe |
+| P2 JP44MONC | 2 | HOLD 50.981 bit-identical; ISO L=10 meanTurn 21.18 -> **17.57 (-17%)** | safe, one real stitched win |
+| P3 GR4APP12 | 23 | SOUNDG +0.35% | in veto |
+| P4 NO5D1211 | 0 (all sliver-guarded) | n/a | safe |
+| P5 trench_80 | 2 | grid +1.0% | in veto, negative |
+| all patches | - | ORIG eyes 0.0000 everywhere | invariants hold |
+
+**Verdict locked:** allow+flips releases ~0-56% of the ALLOWED energy per patch but the absolute
+gains are ~0-2% of naive E; stitched-isobath improvement exists only on P2's mean turn; truth never
+improves and sometimes pays. Not promotable under DECISIONS 2026-12-02 (and no plausible Band-5
+effect). The durable product-shaped output is the AUDIT (allowance-aware kink census), not a densify
+change.
