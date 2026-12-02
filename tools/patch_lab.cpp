@@ -1324,6 +1324,7 @@ struct KinkCard
   int k45 = 0;
   int u30 = 0;
   int u45 = 0;
+  int u45m = 0; // mid-edge crossings only (t in [0.2, 0.8]): these become stitched polyline turns
   double maxTheta = 0.0;
   double meanTheta = 0.0;
 };
@@ -1366,6 +1367,8 @@ KinkCard kinkCardAt(const Patch &p, double level, double eps, const std::vector<
     const bool unjustified = cd < 0.0 || cd > cornerM;
     c.u30 += (k.phiDeg > 30.0 && unjustified) ? 1 : 0;
     c.u45 += (k.phiDeg > 45.0 && unjustified) ? 1 : 0;
+    const double tCross = (level - zlo) / (zhi - zlo);
+    c.u45m += (k.phiDeg > 45.0 && unjustified && tCross >= 0.2 && tCross <= 0.8) ? 1 : 0;
   }
   c.meanTheta = c.crossed > 0 ? thetaSum / static_cast<double>(c.crossed) : 0.0;
   return c;
@@ -1377,8 +1380,8 @@ void printKinkCards(const Patch &p, double eps, const std::vector<double> &level
   for (const double lv : levels)
   {
     const KinkCard c = kinkCardAt(p, lv, eps, corners, cornerM);
-    std::printf("KINK L=%g crossed=%d k30=%d k45=%d u30=%d u45=%d max=%.2fdeg mean=%.2fdeg\n", c.level,
-                c.crossed, c.k30, c.k45, c.u30, c.u45, c.maxTheta, c.meanTheta);
+    std::printf("KINK L=%g crossed=%d k30=%d k45=%d u30=%d u45=%d u45m=%d max=%.2fdeg mean=%.2fdeg\n", c.level,
+                c.crossed, c.k30, c.k45, c.u30, c.u45, c.u45m, c.maxTheta, c.meanTheta);
   }
 }
 
@@ -1434,7 +1437,7 @@ int unjustifiedCount(const Patch &p, double eps, const std::vector<double> &leve
   for (const double lv : levels)
   {
     const KinkCard c = kinkCardAt(p, lv, eps, corners, cornerM);
-    n += c.u30;
+    n += c.u45m; // mid-edge unjustified steep kinks = the stitched-turn population
   }
   return n;
 }
@@ -1483,7 +1486,7 @@ InsertAttempt attemptInsert(Patch &p, const LevelLines &ll, int f, double eps, i
   const double my = 0.5 * (wyAt(p, eu) + wyAt(p, ev));
   const double cx = (wxAt(p, orig.a) + wxAt(p, orig.b) + wxAt(p, orig.c)) / 3.0;
   const double cy = (wyAt(p, orig.a) + wyAt(p, orig.b) + wyAt(p, orig.c)) / 3.0;
-  const Point w = p.quant.toGrid(mx + 0.5 * (cx - mx), my + 0.5 * (cy - my));
+  const Point w = p.quant.toGrid(mx + 0.2 * (cx - mx), my + 0.2 * (cy - my)); // near-edge hinge
   std::set<std::pair<std::int64_t, std::int64_t>> taken;
   for (const Point &v : p.verts)
   {
@@ -1594,7 +1597,8 @@ KinkInsertStats kinkInsert(Patch &p, const LevelLines &ll, double eps, double mu
       bool crossed = false;
       for (const double lv : levels)
       {
-        crossed = crossed || (zlo <= lv && lv < zhi);
+        const double t = (lv - zlo) / (zhi - zlo);
+        crossed = crossed || (zlo <= lv && lv < zhi && t >= 0.2 && t <= 0.8); // mid-edge crossings only
       }
       if (!crossed)
       {

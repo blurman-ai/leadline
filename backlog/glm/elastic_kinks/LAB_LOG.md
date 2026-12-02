@@ -212,3 +212,27 @@ placeholder — stopped, reverted, rewrote attemptInsert/undoInsert as a clean m
 **Next (cycle 4):** insertion placement — the hinge variant: insert ON the kinked edge itself (exact
 edge split, quad -> 4 triangles), z redistributing the bend into two half-bends; compare against the
 centroid-fan variant (the task's "midpoint? circumcenter? between centroids?" question).
+### Cycle 4 — mid-edge targeting + near-edge hinge placement
+
+**Changes:** KINK cards gain u45m (crossings with t in [0.2,0.8] along the edge — near-endpoint
+crossings blend through the vertex and never become stitched turns; cycle-3's L=5 "55 deg" was one
+of those, which is why the ISO stitched card never showed it); targeting and the count objective
+switch to u45m; placement moves from 50% to 20% toward the centroid (near-edge hinge).
+
+**P3 numbers (naive -> directed insert, kept=16/rejected=58):**
+- u45m 65 -> **54 (-17%)** (23->17, 16->13, 6->6, 10->9, 10->9)
+- E 34.367 -> 36.026 (**+4.8%** — the count rule is buying counts with energy)
+- TRUTH SOUNDG **bit-identical 4.3133** (insertions landed away from the 264 truth soundings)
+- ISO stitched L=5: kink45 60 -> 58, meanTurn 39.32 -> 38.45 — barely moves
+
+**Lessons:**
+- The count objective I can steer (u45m) and the stitched objective (ISO turns) are only loosely
+  coupled: reducing mid-edge theta>45 counts by 17% moved stitched kink45 by ~2-3.
+- The u45m population is dominantly on the 2/5 m rungs of the strait walls (23+16 of 65) — dense
+  shallow rungs on steep terrain. These are chart-data layout, not interpolation failure.
+- Fidelity is untouched everywhere (veto never in danger), but NOTHING improves truth either —
+  four mechanisms, zero truth wins, consistent with the enc_breakthrough ceiling finding.
+
+**Next (cycle 5):** the missing baseline — the C1 Clough-Tocher display surface's own isobath
+fairness on the same patches (the honest "is the smoothness problem already solved in display
+space?" row), plus the full composition matrix on all 5 patches.
