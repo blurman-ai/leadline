@@ -13,6 +13,11 @@ Master architectural context: [docs/STRIP_DENSIFY_PLAN.md](../docs/STRIP_DENSIFY
 > **Completed (2026-12-01):** `#145–#148` (strip track) AND `#149–#150` (JP/GR Band 3/4 → Band 5 ingest
 > & cross-band bench, ~80× CDT speedup, sounding-safe strip regimes, text-only `--viewpoints` optics) are
 > **DONE** and merged into `master`. Full overnight study in `backlog/glm/night_enc_study/REPORT.md`.
+>
+> **Active P0 ticket (2026-12-02):**
+> - **`#151`** — [backlog/new/151_isobath_continuity_and_land_mask_invariant.md](new/151_isobath_continuity_and_land_mask_invariant.md):
+>   hard invariant **`dangling_interior_ends == 0`** (isobaths cannot break in open water — fixes
+>   per-face `densifyAdaptive` gaps) + **`isobath_on_land == 0`** (mask `LNDARE` faces during contour extraction).
 
 ---
 
