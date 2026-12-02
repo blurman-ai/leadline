@@ -301,3 +301,17 @@ gains are ~0-2% of naive E; stitched-isobath improvement exists only on P2's mea
 improves and sometimes pays. Not promotable under DECISIONS 2026-12-02 (and no plausible Band-5
 effect). The durable product-shaped output is the AUDIT (allowance-aware kink census), not a densify
 change.
+### Cycle 7 — full-chart scale test (winner: allowance + flips)
+
+| chart (full) | nodes | naive E | allowed E | +flips E | flips | wall | fidelity |
+|---|---:|---:|---:|---:|---:|---:|---|
+| trench_80 | 563 | 0.345 | 0.341 | 0.340 | 2 | 0.02 s | grid +1.0% |
+| NO5D1211 | 12.9k | 663.95 | 663.95* | 655.66 (-1.2%) | 315 | 17.9 s | ORIG 0.0000 |
+| JP44MONC | 17.7k | 59.35 | 41.21 (-30.6%) | **33.24 (-44% vs naive)** | 869 | 82 s | **HOLD 198.28 -> 197.76 (-0.26%, BETTER)**, ORIG 0.0000 |
+
+*NO5D1211's full-chart allowance exemption is negligible (wall regime), consistent with patch P4.
+
+Read-outs: the mechanism SCALES (deterministic, invariants hold, fidelity neutral-to-better) but the
+82 s JP44MONC wall is the restart-on-flip scan (O(flips x E)); a production version would use a
+touched-edge queue (~0.5-2 s projected). The energy released is real but the fidelity/smoothness
+story does not change with scale: no Band-5 argument, marginal stitched gains (P2 meanTurn -17%).
