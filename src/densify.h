@@ -40,6 +40,11 @@ std::vector<double> densifiedLevels(const SparseChart &chart, const DensifyParam
 std::vector<IsoLevel> densifyAdaptive(const TinField &tin, double scale, const DensifyParams &p,
                                       const std::vector<double> &levels, const std::vector<bool> &skipFace = {});
 
+// Uniform extraction with the LNDARE mask applied to underwater (L > 0) levels. Shared by the naive
+// and strip products so land is cut identically; empty mask = no filtering.
+std::vector<IsoLevel> contourLevelsMasked(const TinField &tin, const std::vector<double> &levels,
+                                          const std::vector<bool> &landMask);
+
 // The strip-densified product surface (#148): Stage-3 build -> #146 strip-aware refinement ->
 // #147 sounding-aware relaxation of the Steiner depths. input keeps the append-only node order, so
 // provenance is [0, originalNodeCount) = Original chart vertices, the tail = Inserted Steiner nodes.

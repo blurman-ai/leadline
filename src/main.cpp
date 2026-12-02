@@ -170,13 +170,7 @@ std::vector<leadline::IsoLevel> densifyChart(const leadline::SparseChart &chart,
   const std::vector<bool> landMask = leadline::landFaceMask(tin, chart);
   if (!adaptive)
   {
-    std::vector<leadline::IsoLevel> out;
-    out.reserve(levels.size());
-    for (const double level : levels)
-    {
-      out.push_back(level > 0.0 ? leadline::contourLevel(tin, level, landMask) : leadline::contourLevel(tin, level));
-    }
-    return out;
+    return leadline::contourLevelsMasked(tin, levels, landMask);
   }
   return leadline::densifyAdaptive(tin, chart.scaleX, p, levels, landMask);
 }
@@ -236,6 +230,14 @@ struct DensifyRun
   const char *outPath = nullptr;
 };
 
+void printDensifyInvariants(const leadline::StripSurface &strip, const leadline::SparseChart &chart,
+                            const std::vector<leadline::IsoLevel> &isos)
+{
+  const leadline::IsobathInvariantStats st = leadline::checkIsobathInvariants(strip.tin, chart, isos);
+  std::printf("densify invariants: dangling_interior_ends=%ld isobath_on_land=%ld (levels=%ld segments=%ld)\n",
+              st.danglingInteriorEnds, st.isobathOnLand, st.levels, st.segments);
+}
+
 // Write the .iso and print the run summary. The naive line (strip == nullptr) stays byte-identical
 // to pre-#148; otherwise the strip stats are appended to the line.
 void writeDensifyOutput(const DensifyRun &run, const std::vector<leadline::IsoLevel> &levels,
@@ -258,6 +260,7 @@ void writeDensifyOutput(const DensifyRun &run, const std::vector<leadline::IsoLe
               "%d), wrote %s\n",
               levels.size(), run.p->interval, run.p->maxDepth, mode.c_str(), segs, strip->originalNodeCount,
               static_cast<int>(strip->input.nodes.size()), strip->refine.inserted, strip->relax.relaxed, run.outPath);
+  printDensifyInvariants(*strip, *run.chart, levels);
 }
 
 int cmdDensify(int argc, char **argv)
@@ -281,12 +284,6 @@ int cmdDensify(int argc, char **argv)
         flags.naive ? densifyChart(chart, p, adaptive) : leadline::densifyChartStrip(chart, p, adaptive, strip);
     DensifyRun run{&p, adaptive, &chart, argv[3]};
     writeDensifyOutput(run, isos, flags.naive ? nullptr : &strip);
-    if (!flags.naive)
-    {
-      const leadline::IsobathInvariantStats st = leadline::checkIsobathInvariants(strip.tin, chart, isos);
-      std::printf("densify invariants: dangling_interior_ends=%ld isobath_on_land=%ld (levels=%ld segments=%ld)\n",
-                  st.danglingInteriorEnds, st.isobathOnLand, st.levels, st.segments);
-    }
   }
   catch (const std::exception &e)
   {
@@ -1109,6 +1106,18 @@ int cmdViewerExportInsert(int argc, char **argv)
 // WHERE classifyAll sees the channel on the synthetic verification chart). Same probe_scene.js the
 // /view server renders; no inserted point, no lab surfaces — chart map + naive TIN + truth DEM +
 // classifier faces only.
+void emitVerifScene(leadline::SceneProbe &probe, const leadline::LabScene &sc)
+{
+  using namespace leadline;
+  emitChartMap(probe, sc.mesh);
+  Surface naive = meshNaiveSurface(sc.mesh, "surface/naive");
+  naive.color = "#9aa7b0";
+  probe.addSurface(std::move(naive));
+  emitMeshEdges(probe, sc.mesh, "TIN/edges", "#5b8aa0");
+  probe.addGrid(buildTruthDemGrid(sc.truth, 3));
+  emitClassifierScene(probe, sc.mesh);
+}
+
 int cmdViewerExportVerif(int argc, char **argv)
 {
   using namespace leadline;
@@ -1123,13 +1132,7 @@ int cmdViewerExportVerif(int argc, char **argv)
     LabScene sc = buildLabScene(scene);
     SceneProbe probe;
     const StageScope s = probe.stage("geomorph");
-    emitChartMap(probe, sc.mesh);
-    Surface naive = meshNaiveSurface(sc.mesh, "surface/naive");
-    naive.color = "#9aa7b0";
-    probe.addSurface(std::move(naive));
-    emitMeshEdges(probe, sc.mesh, "TIN/edges", "#5b8aa0");
-    probe.addGrid(buildTruthDemGrid(sc.truth, 3));
-    emitClassifierScene(probe, sc.mesh);
+    emitVerifScene(probe, sc);
     writeProbeJs(probe.scene(), std::string(argv[2]) + "/probe_scene.js");
     std::printf("viewer-export-verif: scene=%s nodes=%zu faces=%zu -> %s\n", scene.c_str(),
                 sc.mesh.tin.ct.mesh.vertices.size(), sc.mesh.tin.ct.mesh.triangles.size(), argv[2]);

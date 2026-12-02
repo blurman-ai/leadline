@@ -453,6 +453,27 @@ void writeWalls(std::ofstream &out, const std::vector<Wall> &walls)
 
 } // namespace
 
+bool boundaryContainsPoint(const std::vector<Segment> &boundary, double x, double y)
+{
+  bool inside = false;
+  for (const Segment &s : boundary)
+  {
+    const double ay = static_cast<double>(s.a.y);
+    const double by = static_cast<double>(s.b.y);
+    if ((ay > y) == (by > y))
+    {
+      continue;
+    }
+    const double ax = static_cast<double>(s.a.x);
+    const double bx = static_cast<double>(s.b.x);
+    if (ax + (y - ay) / (by - ay) * (bx - ax) > x)
+    {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
 void writeChart(const SparseChart &chart, const std::string &path)
 {
   std::ofstream out(path);

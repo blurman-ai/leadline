@@ -95,4 +95,8 @@ SparseChart buildSparseChart(const TruthField &field, const Quantizer &quant, co
 void writeChart(const SparseChart &chart, const std::string &path);
 SparseChart readChart(const std::string &path);
 
+// Even-odd point-in-polygon over a boundary segment list (exterior ring plus holes in one list, so
+// even-odd excludes the holes). Shared by LNDARE masking and DEPARE audits.
+[[nodiscard]] bool boundaryContainsPoint(const std::vector<Segment> &boundary, double x, double y);
+
 } // namespace leadline

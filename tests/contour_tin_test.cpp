@@ -61,11 +61,19 @@ LL_TEST(contour_no_crossing_outside_range)
   CHECK(contourLevel(tin, 5.0).segs.empty());  // shallower than all corners
 }
 
-// Level exactly at sole "upper" vertex -> zero-length segment dropped (0 segments).
-LL_TEST(contour_vertex_on_level_drops_zero_length)
+// Level exactly at a local maximum vertex: the tie is symbolically perturbed (#151), so the two
+// crossings move just inside their edges and form a tiny — but non-degenerate — loop instead of
+// collapsing to one point (a zero-length segment would leave a degree-1 end elsewhere).
+LL_TEST(contour_vertex_on_level_emits_non_degenerate_tie_segment)
 {
   const TinField tin = triTin(15.0, 10.0, 10.0); // vertex 0 == L, rest below
-  CHECK(contourLevel(tin, 15.0).segs.empty());
+  const IsoLevel lv = contourLevel(tin, 15.0);
+  REQUIRE(lv.segs.size() == 1);
+  const leadline::IsoSeg &s = lv.segs[0];
+  CHECK(finiteSeg(s));
+  CHECK(s.ax != s.bx || s.ay != s.by);              // not the old zero-length drop
+  CHECK(std::hypot(s.ax - 0.0, s.ay - 0.0) < 1e-6); // still pinned to the level vertex
+  CHECK(std::hypot(s.bx - 0.0, s.by - 0.0) < 1e-6);
 }
 
 // Level at vertex, but isolevel is real (vertex at segment endpoint) -> one valid segment.

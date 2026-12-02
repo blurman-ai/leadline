@@ -438,6 +438,7 @@ add_executable(leadline_tests
 target_include_directories(leadline_tests PRIVATE tests)
 target_compile_definitions(leadline_tests PRIVATE
   LEADLINE_FIXTURES_DIR="${CMAKE_SOURCE_DIR}/tests/fixtures"
+  LEADLINE_DATA_DIR="${CMAKE_SOURCE_DIR}/data"
   LEADLINE_TEST_SCRATCH_DIR="${CMAKE_BINARY_DIR}/test_scratch")
 target_link_libraries(leadline_tests PRIVATE leadline_core)
 add_test(NAME leadline_tests COMMAND leadline_tests)

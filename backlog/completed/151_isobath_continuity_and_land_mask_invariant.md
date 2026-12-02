@@ -1,6 +1,6 @@
 # 151 — Hard Invariant: Isobath Continuity (No Interior Dangling Ends) & No Isobaths on Land
 
-**Status:** new  
+**Status:** completed (2026-12-02)
 **Area:** `src/densify.{h,cpp}`, `src/contour_tin.{h,cpp}`, `tests/`, `CLAUDE.md`  
 **Severity:** P0 (fundamental cartographic invariant violated by current default `densify`)
 
@@ -58,3 +58,32 @@ Visual inspection of `leadline densify` output on real ENC charts (`gates/synth_
 - New continuity + land-mask invariant tests pass (`dangling_interior_ends == 0`, `isobath_on_land == 0`) on both synthetic charts and real ENC fixtures (`JP44MONC`, `GR4APP12`, `NO5D1211`, `US5BALAD`).
 - Full `ctest` green, `scripts/lint.sh` clean, `archcheck` 0 new clones.
 - Regenerated `gates/synth_sections/*.png` show unbroken isobaths terminating only at chart frame / coastline / walls, with zero spikes onto land.
+
+---
+
+## Result (2026-12-02)
+
+- **Continuity fix (`contour_tin.cpp`):** whole-level thinning alone was not enough. A level exactly
+  equal to a vertex depth (common: soundings at round chart depths) collapsed crossings onto that
+  vertex; an edge between two equal-depth vertices does not straddle, so the isobath ended there with
+  odd degree. Crossings are now symbolically nudged `1e-9` inside their edge, so a depth plateau is
+  skirted by a non-degenerate micro-segment instead of terminating.
+- **Land mask (`land_mask.cpp`):** point samples (vertices/edge midpoints/centroid) missed thin or
+  small `LNDARE` islands lying wholly inside one large TIN face. `landFaceMask` now also tests exact
+  triangle/land-segment overlap (closed intersection + containment) through a uniform-grid index.
+- **Shared extraction (`densify.cpp`):** `contourLevelsMasked` is the one masked-extraction path for
+  the naive and strip products (removed the duplicated loop in `main.cpp`).
+- **Real-chart result (production strip path, same interval/cap as the gate):**
+
+  | chart | levels | segments | dangling_interior_ends | isobath_on_land |
+  |---|---|---|---|---|
+  | JP44MONC | 11 | 9653 | 0 | 0 |
+  | GR4APP12 | 7 | 63426 | 0 | 0 |
+  | NO5D1211 | 14 | 14694 | 0 | 0 |
+  | US5BALAD | 8 | 6459 | 0 | 0 |
+  | trench_80 | 18 | 306 | 0 | 0 |
+
+- **Tests:** `tests/isobath_invariant_test.cpp` covers the legacy "red" control (per-face thinning
+  must fail), whole-level adaptive extraction, the land mask, the committed ENC fixture, and the five
+  real charts when `data/` is present. Full `ctest`: 403/403 green. Lint (format/cppcheck/lizard) OK;
+  `archcheck --diff db356b0` reports 0 new clones.

@@ -1,5 +1,6 @@
 #include "contour_tin.h"
 
+#include <algorithm>
 #include <array>
 #include <cassert>
 #include <cstddef>
@@ -27,13 +28,22 @@ struct EdgeEnd
   double z;
 };
 
+// Symbolic tie perturbation: when level equals an endpoint depth (t == 0 or 1), the crossing would
+// sit exactly on a TIN vertex. A whole edge of vertices at the level (a plateau: soundings and
+// contour nodes often carry exact chart depths) then has no straddle, so the contour terminates
+// there with an odd degree — a degree-1 "dangling" end in open water (#151). Nudging t by a
+// relative 1e-9 moves each crossing just inside its edge: the plateau is skirted, adjacent faces
+// still share the byte-identical point (canonized lo→hi), and the sub-micron shift is far below
+// any output tolerance.
+constexpr double kTieOffset = 1e-9;
+
 // Intersection point of level with edge (a,b). Division canonized lo→hi by vertex index
 // so shared edge of two faces yields byte-identical point (determinism).
 Crossing edgeCrossing(const std::vector<Point> &v, EdgeEnd a, EdgeEnd b, double level)
 {
   const EdgeEnd lo = (a.idx <= b.idx) ? a : b;
   const EdgeEnd hi = (a.idx <= b.idx) ? b : a;
-  const double t = (level - lo.z) / (hi.z - lo.z);
+  const double t = std::clamp((level - lo.z) / (hi.z - lo.z), kTieOffset, 1.0 - kTieOffset);
   const Point &pl = v[static_cast<std::size_t>(lo.idx)];
   const Point &ph = v[static_cast<std::size_t>(hi.idx)];
   return Crossing{static_cast<double>(pl.x) + t * static_cast<double>(ph.x - pl.x),

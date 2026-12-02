@@ -18,6 +18,7 @@
 #include "geomorph/wall_zdouble.h"
 #include "interpolate/aniso_estimator.h"
 #include "interpolate/sample.h"
+#include "land_mask.h"
 #include "predicates.h"
 #include "quantizer.h"
 #include "stage4.h"
@@ -29,63 +30,10 @@ using namespace leadline;
 namespace
 {
 
-// Ray-casting point-in-polygon on set of boundary segments (DEPARE ring). Ray right along +x;
-// count crossings with segments whose y-interval spans qy. Odd → inside.
+// Ray-casting point-in-polygon on a set of boundary segments (DEPARE ring).
 bool pointInDepare(const DeparePolygon &dep, Point q)
 {
-  bool inside = false;
-  const double qx = static_cast<double>(q.x);
-  const double qy = static_cast<double>(q.y);
-  for (const Segment &s : dep.boundary)
-  {
-    const double ay = static_cast<double>(s.a.y);
-    const double by = static_cast<double>(s.b.y);
-    if ((ay > qy) == (by > qy))
-    {
-      continue;
-    }
-    const double ax = static_cast<double>(s.a.x);
-    const double bx = static_cast<double>(s.b.x);
-    const double xCross = ax + (qy - ay) / (by - ay) * (bx - ax);
-    if (xCross > qx)
-    {
-      inside = !inside;
-    }
-  }
-  return inside;
-}
-
-// Point on land if inside ANY LandArea (even-odd ray-cast on its boundary: exterior
-// and holes-islands in one segment list, so water-inside-island excludes itself).
-bool pointInLand(const std::vector<LandArea> &lands, Point q)
-{
-  const double qx = static_cast<double>(q.x);
-  const double qy = static_cast<double>(q.y);
-  for (const LandArea &l : lands)
-  {
-    bool inside = false;
-    for (const Segment &s : l.boundary)
-    {
-      const double ay = static_cast<double>(s.a.y);
-      const double by = static_cast<double>(s.b.y);
-      if ((ay > qy) == (by > qy))
-      {
-        continue;
-      }
-      const double ax = static_cast<double>(s.a.x);
-      const double bx = static_cast<double>(s.b.x);
-      const double xCross = ax + (qy - ay) / (by - ay) * (bx - ax);
-      if (xCross > qx)
-      {
-        inside = !inside;
-      }
-    }
-    if (inside)
-    {
-      return true;
-    }
-  }
-  return false;
+  return boundaryContainsPoint(dep.boundary, static_cast<double>(q.x), static_cast<double>(q.y));
 }
 
 struct Violation

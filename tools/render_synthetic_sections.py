@@ -23,6 +23,7 @@ Usage:
 import argparse
 import math
 import sys
+from collections import defaultdict
 
 import matplotlib
 
@@ -80,16 +81,45 @@ def chart_segments_world(chart):
     return out
 
 
+def chain_rings(poly, chart):
+    """Chain a block's unordered LAND segments into closed rings (point tuples, world metres).
+
+    A .chart LAND block may hold one exterior ring plus interior holes, and the stored segment
+    order is not guaranteed to walk the ring. Concatenating them blindly makes a self-intersecting
+    polygon that fills water; walking shared endpoints gives the real rings (even-odd semantics).
+    """
+    pts = seg_lines(poly, chart)
+    adj = defaultdict(list)
+    for i, (a, b) in enumerate(pts):
+        adj[a].append((b, i))
+        adj[b].append((a, i))
+    used = set()
+    rings = []
+    for i, (a, b) in enumerate(pts):
+        if i in used:
+            continue
+        used.add(i)
+        ring = [a, b]
+        cur = b
+        while ring[0] != cur:
+            step = next(((q, j) for q, j in adj[cur] if j not in used), None)
+            if step is None:
+                break
+            q, j = step
+            used.add(j)
+            ring.append(q)
+            cur = q
+        if len(ring) >= 4 and ring[0] == ring[-1]:
+            rings.append(ring[:-1])
+    return rings
+
+
 def land_polygons_world(chart):
-    """LAND (LNDARE) rings in world metres; the .chart stores ordered closed segment chains."""
+    """LAND (LNDARE) rings in world metres, one closed ring per entry (holes stay separate)."""
     polys = []
     for poly in chart["land"]:
-        if not poly:
-            continue
-        pts = seg_lines(poly, chart)
-        xs = [pts[0][0][0]] + [b[0] for _a, b in pts]
-        ys = [pts[0][0][1]] + [b[1] for _a, b in pts]
-        polys.append((xs, ys))
+        for ring in chain_rings(poly, chart):
+            polys.append(([p[0] for p in ring], [p[1] for p in ring]))
     return polys
 
 

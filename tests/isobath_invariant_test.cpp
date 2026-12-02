@@ -1,4 +1,7 @@
 #include <cmath>
+#include <cstdio>
+#include <fstream>
+#include <string>
 #include <vector>
 
 #include "cdt.h"
@@ -11,9 +14,14 @@
 #include "test_harness.h"
 #include "tin_field.h"
 #include "validate/isobath_invariants.h"
+#include "validate/strip_bench.h"
 
 #ifndef LEADLINE_FIXTURES_DIR
 #define LEADLINE_FIXTURES_DIR "tests/fixtures"
+#endif
+
+#ifndef LEADLINE_DATA_DIR
+#define LEADLINE_DATA_DIR "data"
 #endif
 
 using namespace leadline;
@@ -140,6 +148,21 @@ LL_TEST(isobath_land_mask_keeps_underwater_contours_off_lndare)
   CHECK(masked.danglingInteriorEnds == 0); // ends at the mask boundary are legitimate
 }
 
+// Synthetic curved-slope scene through the production strip path: no land, so the check is pure
+// continuity (every degree-1 end is on the TIN frame or a wall).
+LL_TEST(isobath_invariants_hold_on_synthetic_curvy)
+{
+  const SparseChart chart = buildCurvyScene().chart;
+  DensifyParams p;
+  StripSurface surf;
+  const std::vector<IsoLevel> isos = densifyChartStrip(chart, p, true, surf);
+  const IsobathInvariantStats st = checkIsobathInvariants(surf.tin, chart, isos);
+  std::printf("curvy: levels=%ld segments=%ld dangling=%ld on_land=%ld\n", st.levels, st.segments,
+              st.danglingInteriorEnds, st.isobathOnLand);
+  CHECK(st.danglingInteriorEnds == 0);
+  CHECK(st.isobathOnLand == 0);
+}
+
 // The invariant survives real (committed, tiny) ENC geometry through the naive TIN path.
 LL_TEST(isobath_continuity_holds_on_real_enc_fixture)
 {
@@ -154,4 +177,56 @@ LL_TEST(isobath_continuity_holds_on_real_enc_fixture)
               st.danglingInteriorEnds, st.isobathOnLand);
   CHECK(st.danglingInteriorEnds == 0);
   CHECK(st.isobathOnLand == 0);
+}
+
+namespace
+{
+
+bool fileExists(const std::string &path)
+{
+  std::ifstream f(path);
+  return f.good();
+}
+
+struct RealCase
+{
+  const char *name;
+  double interval;
+  double maxDepth;
+};
+
+} // namespace
+
+// Production strip path on the five real ENC charts used by the #151 gate. data/ is gitignored, so
+// each chart is checked when present and skipped (CI) otherwise. Same interval/cap as the gate runs.
+LL_TEST(isobath_invariants_hold_on_real_enc_charts)
+{
+  const RealCase cases[] = {{"JP44MONC", 2.0, 40.0},
+                            {"GR4APP12", 5.0, 60.0},
+                            {"NO5D1211", 2.5, 50.0},
+                            {"US5BALAD", 0.9, 15.0},
+                            {"trench_80", 5.0, 300.0}};
+  int checked = 0;
+  for (const RealCase &c : cases)
+  {
+    const std::string path = std::string(LEADLINE_DATA_DIR) + "/enc/crossband/" + c.name + ".chart";
+    if (!fileExists(path))
+    {
+      std::printf("real %s: skipped (missing %s)\n", c.name, path.c_str());
+      continue;
+    }
+    const SparseChart chart = readChart(path);
+    DensifyParams p;
+    p.interval = c.interval;
+    p.maxDepth = c.maxDepth;
+    StripSurface surf;
+    const std::vector<IsoLevel> isos = densifyChartStrip(chart, p, true, surf);
+    const IsobathInvariantStats st = checkIsobathInvariants(surf.tin, chart, isos);
+    std::printf("real %s: levels=%ld segments=%ld dangling=%ld on_land=%ld\n", c.name, st.levels, st.segments,
+                st.danglingInteriorEnds, st.isobathOnLand);
+    CHECK(st.danglingInteriorEnds == 0);
+    CHECK(st.isobathOnLand == 0);
+    ++checked;
+  }
+  std::printf("real charts verified: %d/5\n", checked);
 }

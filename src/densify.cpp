@@ -113,6 +113,18 @@ std::vector<IsoLevel> densifyAdaptive(const TinField &tin, double scale, const D
   return out;
 }
 
+std::vector<IsoLevel> contourLevelsMasked(const TinField &tin, const std::vector<double> &levels,
+                                          const std::vector<bool> &landMask)
+{
+  std::vector<IsoLevel> out;
+  out.reserve(levels.size());
+  for (const double level : levels)
+  {
+    out.push_back(level > 0.0 ? contourLevel(tin, level, landMask) : contourLevel(tin, level));
+  }
+  return out;
+}
+
 StripSurface buildStripSurface(const SparseChart &chart, const StripRefineParams &refineParams,
                                const StripRelaxParams &relaxParams)
 {
@@ -141,13 +153,7 @@ std::vector<IsoLevel> densifyChartStrip(const SparseChart &chart, const DensifyP
   const std::vector<bool> landMask = landFaceMask(surfaceOut.tin, chart);
   if (!adaptive)
   {
-    std::vector<IsoLevel> out;
-    out.reserve(levels.size());
-    for (const double level : levels)
-    {
-      out.push_back(level > 0.0 ? contourLevel(surfaceOut.tin, level, landMask) : contourLevel(surfaceOut.tin, level));
-    }
-    return out;
+    return contourLevelsMasked(surfaceOut.tin, levels, landMask);
   }
   return densifyAdaptive(surfaceOut.tin, chart.scaleX, p, levels, landMask);
 }

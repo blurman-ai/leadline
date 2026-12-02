@@ -2,8 +2,13 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <limits>
+#include <utility>
+#include <vector>
+
+#include "predicates.h"
 
 namespace leadline
 {
@@ -19,15 +24,21 @@ struct Bbox
   double maxy = std::numeric_limits<double>::lowest();
 };
 
+void grow(Bbox &b, const Point &p)
+{
+  b.minx = std::min(b.minx, static_cast<double>(p.x));
+  b.miny = std::min(b.miny, static_cast<double>(p.y));
+  b.maxx = std::max(b.maxx, static_cast<double>(p.x));
+  b.maxy = std::max(b.maxy, static_cast<double>(p.y));
+}
+
 Bbox areaBbox(const LandArea &area)
 {
   Bbox b;
   for (const Segment &s : area.boundary)
   {
-    b.minx = std::min(b.minx, static_cast<double>(std::min(s.a.x, s.b.x)));
-    b.miny = std::min(b.miny, static_cast<double>(std::min(s.a.y, s.b.y)));
-    b.maxx = std::max(b.maxx, static_cast<double>(std::max(s.a.x, s.b.x)));
-    b.maxy = std::max(b.maxy, static_cast<double>(std::max(s.a.y, s.b.y)));
+    grow(b, s.a);
+    grow(b, s.b);
   }
   return b;
 }
@@ -40,27 +51,7 @@ bool inBbox(const Bbox &b, double x, double y)
 }
 
 // Even-odd ray-cast for one LandArea (exterior + hole segments in one list).
-bool insideArea(const LandArea &area, double qx, double qy)
-{
-  bool inside = false;
-  for (const Segment &s : area.boundary)
-  {
-    const double ay = static_cast<double>(s.a.y);
-    const double by = static_cast<double>(s.b.y);
-    if ((ay > qy) == (by > qy))
-    {
-      continue;
-    }
-    const double ax = static_cast<double>(s.a.x);
-    const double bx = static_cast<double>(s.b.x);
-    const double xCross = ax + (qy - ay) / (by - ay) * (bx - ax);
-    if (xCross > qx)
-    {
-      inside = !inside;
-    }
-  }
-  return inside;
-}
+bool insideArea(const LandArea &area, double qx, double qy) { return boundaryContainsPoint(area.boundary, qx, qy); }
 
 class LandIndex
 {
@@ -91,7 +82,180 @@ private:
   std::vector<Bbox> boxes_;
 };
 
-bool faceOnLand(const LandIndex &index, const TinField &tin, int face)
+// Triangle vertices are CCW (cdt invariant), so all three exact orientations are >= 0 inside.
+bool pointInTriangle(const Point &a, const Point &b, const Point &c, const Point &p)
+{
+  return orient2d(a, b, p) >= 0 && orient2d(b, c, p) >= 0 && orient2d(c, a, p) >= 0;
+}
+
+bool onSegment(const Point &a, const Point &b, const Point &p)
+{
+  return orient2d(a, b, p) == 0 && std::min(a.x, b.x) <= p.x && p.x <= std::max(a.x, b.x) &&
+         std::min(a.y, b.y) <= p.y && p.y <= std::max(a.y, b.y);
+}
+
+bool straddles(int oa, int ob) { return (oa > 0 && ob < 0) || (oa < 0 && ob > 0); }
+
+bool touchesEndpoint(int o, const Point &a, const Point &b, const Point &p) { return o == 0 && onSegment(a, b, p); }
+
+// Closed segment intersection (touch and collinear overlap count): masking a face that only grazes
+// the coastline is what keeps extracted isobath endpoints from landing exactly on a land edge.
+bool segmentsIntersect(const Point &a, const Point &b, const Point &c, const Point &d)
+{
+  const int o1 = orient2d(a, b, c);
+  const int o2 = orient2d(a, b, d);
+  const int o3 = orient2d(c, d, a);
+  const int o4 = orient2d(c, d, b);
+  if (straddles(o1, o2) && straddles(o3, o4))
+  {
+    return true;
+  }
+  return touchesEndpoint(o1, a, b, c) || touchesEndpoint(o2, a, b, d) || touchesEndpoint(o3, c, d, a) ||
+         touchesEndpoint(o4, c, d, b);
+}
+
+bool segmentHitsTriangle(const Segment &s, const Point &a, const Point &b, const Point &c)
+{
+  if (pointInTriangle(a, b, c, s.a) || pointInTriangle(a, b, c, s.b))
+  {
+    return true;
+  }
+  return segmentsIntersect(s.a, s.b, a, b) || segmentsIntersect(s.a, s.b, b, c) || segmentsIntersect(s.a, s.b, c, a);
+}
+
+// Uniform-grid index over land boundary segments. A sampled-point test misses a thin island that
+// lies wholly inside one (possibly large) TIN face; this catches every face the land polygon
+// actually overlaps, without an O(faces x segments) scan.
+class LandSegmentIndex
+{
+public:
+  explicit LandSegmentIndex(const std::vector<LandArea> &land)
+  {
+    const Bbox all = collectSegments(land);
+    if (segs_.empty())
+    {
+      return;
+    }
+    initGrid(all);
+  }
+
+  [[nodiscard]] bool overlapsTriangle(const Point &a, const Point &b, const Point &c) const
+  {
+    if (segs_.empty())
+    {
+      return false;
+    }
+    ++stamp_;
+    const int cx0 = cellX(std::min({a.x, b.x, c.x}));
+    const int cx1 = cellX(std::max({a.x, b.x, c.x}));
+    const int cy0 = cellY(std::min({a.y, b.y, c.y}));
+    const int cy1 = cellY(std::max({a.y, b.y, c.y}));
+    for (int cy = cy0; cy <= cy1; ++cy)
+    {
+      for (int cx = cx0; cx <= cx1; ++cx)
+      {
+        if (cellHits(cx, cy, a, b, c))
+        {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+private:
+  [[nodiscard]] Bbox collectSegments(const std::vector<LandArea> &land)
+  {
+    Bbox all;
+    for (const LandArea &area : land)
+    {
+      for (const Segment &s : area.boundary)
+      {
+        segs_.push_back(&s);
+        grow(all, s.a);
+        grow(all, s.b);
+      }
+    }
+    return all;
+  }
+
+  void initGrid(const Bbox &all)
+  {
+    const double spanX = std::max(all.maxx - all.minx, 1.0);
+    const double spanY = std::max(all.maxy - all.miny, 1.0);
+    nx_ = std::max(1, static_cast<int>(std::ceil(std::sqrt(static_cast<double>(segs_.size())))));
+    ny_ = nx_;
+    minx_ = all.minx;
+    miny_ = all.miny;
+    cellW_ = spanX / static_cast<double>(nx_);
+    cellH_ = spanY / static_cast<double>(ny_);
+    cells_.resize(static_cast<std::size_t>(nx_) * static_cast<std::size_t>(ny_));
+    marks_.assign(segs_.size(), 0);
+    for (int i = 0; i < static_cast<int>(segs_.size()); ++i)
+    {
+      insert(i);
+    }
+  }
+
+  [[nodiscard]] bool cellHits(int cx, int cy, const Point &a, const Point &b, const Point &c) const
+  {
+    const std::vector<int> &cell =
+        cells_[static_cast<std::size_t>(cy) * static_cast<std::size_t>(nx_) + static_cast<std::size_t>(cx)];
+    for (const int si : cell)
+    {
+      if (marks_[static_cast<std::size_t>(si)] == stamp_)
+      {
+        continue;
+      }
+      marks_[static_cast<std::size_t>(si)] = stamp_;
+      if (segmentHitsTriangle(*segs_[static_cast<std::size_t>(si)], a, b, c))
+      {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  [[nodiscard]] int cellX(long long x) const
+  {
+    return std::clamp(static_cast<int>((static_cast<double>(x) - minx_) / cellW_), 0, nx_ - 1);
+  }
+
+  [[nodiscard]] int cellY(long long y) const
+  {
+    return std::clamp(static_cast<int>((static_cast<double>(y) - miny_) / cellH_), 0, ny_ - 1);
+  }
+
+  void insert(int index)
+  {
+    const Segment &s = *segs_[static_cast<std::size_t>(index)];
+    const int cx0 = cellX(std::min(s.a.x, s.b.x));
+    const int cx1 = cellX(std::max(s.a.x, s.b.x));
+    const int cy0 = cellY(std::min(s.a.y, s.b.y));
+    const int cy1 = cellY(std::max(s.a.y, s.b.y));
+    for (int cy = cy0; cy <= cy1; ++cy)
+    {
+      for (int cx = cx0; cx <= cx1; ++cx)
+      {
+        cells_[static_cast<std::size_t>(cy) * static_cast<std::size_t>(nx_) + static_cast<std::size_t>(cx)].push_back(
+            index);
+      }
+    }
+  }
+
+  std::vector<const Segment *> segs_;
+  std::vector<std::vector<int>> cells_;
+  mutable std::vector<unsigned> marks_;
+  mutable unsigned stamp_ = 0;
+  double minx_ = 0.0;
+  double miny_ = 0.0;
+  double cellW_ = 1.0;
+  double cellH_ = 1.0;
+  int nx_ = 1;
+  int ny_ = 1;
+};
+
+bool faceOnLand(const LandIndex &index, const LandSegmentIndex &segIndex, const TinField &tin, int face)
 {
   const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
   const std::vector<Point> &v = tin.ct.mesh.vertices;
@@ -117,7 +281,7 @@ bool faceOnLand(const LandIndex &index, const TinField &tin, int face)
       return true;
     }
   }
-  return false;
+  return segIndex.overlapsTriangle(a, b, c);
 }
 
 } // namespace
@@ -147,9 +311,10 @@ std::vector<bool> landFaceMask(const TinField &tin, const SparseChart &chart)
     return mask;
   }
   const LandIndex index(chart.land);
+  const LandSegmentIndex segIndex(chart.land);
   for (int f = 0; f < static_cast<int>(mask.size()); ++f)
   {
-    mask[static_cast<std::size_t>(f)] = faceOnLand(index, tin, f);
+    mask[static_cast<std::size_t>(f)] = faceOnLand(index, segIndex, tin, f);
   }
   return mask;
 }
