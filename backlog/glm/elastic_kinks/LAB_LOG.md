@@ -236,3 +236,46 @@ switch to u45m; placement moves from 50% to 20% toward the centroid (near-edge h
 **Next (cycle 5):** the missing baseline — the C1 Clough-Tocher display surface's own isobath
 fairness on the same patches (the honest "is the smoothness problem already solved in display
 space?" row), plus the full composition matrix on all 5 patches.
+### Cycle 5 — CT baseline + composition matrix + phi_allow (source-turning density): THE STRATIFICATION
+
+**CT display-surface baseline (`--ct K`)**: K-lattice per face sampled through the product C1
+Clough-Tocher, marched with the same ISO cards. P1 L=10: meanTurn **10.19 deg vs naive 25.12** — CT
+really is ~2.5x smoother in the mean — but its lattice marching shows foldback artifacts
+(maxTurn 139-180 deg) and fragments (comps 3 vs 1). The display smoothness problem is already solved
+in display space.
+
+**Composition matrix (4 variants x 5 patches)**: NO configuration beats naive meaningfully anywhere.
+Flips: P1 truth +5.3% (VETO FAIL), P5 +1.0%. insertK: truth-neutral, E up. P1/P2/P5 insertK kept 0
+(no mid-edge u45m targets). The matrix is FLAT.
+
+**phi_allow implemented properly (`--allow A`)**: source contour segments are UNCHAINED in the chart
+file (corners=0 was the tell), so the field is built from STITCHED polylines: per source vertex,
+its direction change; per edge, allowance = min(90 deg, A * sum(turnDeg * exp(-d/R))) with
+R = 2 x median contour link; phi(e) -= phi_allow_units (1-cos form). tauPair (flip energy) honors it.
+
+**The stratification result (E surviving the allowance, A=1.0):**
+
+| patch | naive E | allowed E | reading |
+|---|---:|---:|---|
+| P1 curvy | 0.0315 | **0.0 (100% exempt!)** | smoothed-chart isobaths turn continuously; EVERY kink is data-forced; the elastic program has nothing legitimate to do |
+| P3 GR4APP12 | 34.37 | 15.50 (55% exempt) | HALF the tension is not explainable by local source turning |
+| P4 NO5D1211 | 244.53 | 244.38 (0.1% exempt) | wall bending sits between sparse rungs — no source vertices nearby; the tension IS the terrain layout |
+| P5 trench_80 | 0.345 | 0.341 (1.3% exempt) | same regime |
+
+**Mechanisms on the ALLOWED tension (P3):** flips 23, E 15.50->15.16, truth +0.35% (**veto now PASSES**
+— without the allowance the same flips broke P1's veto by +5.3%; the allowance is what makes the
+mechanism truthful). insertK on allowed tension: E still rises (+9.9%), truth neutral.
+
+**Lessons (the night's central finding):**
+1. **The 2D kink tension is real and measurable, but it is ~mostly DATA, not defect.** The allowance
+   converts tau from "total bending" into "bending NOT explained by the chart's own turning" — and
+   that quantity is 0% on a smoothed chart, ~45% on the strait, ~0% on sparse-rung walls.
+2. With the allowance, flips become truth-safe (veto passes everywhere) but release only ~2% of the
+   surviving energy. Nothing releases more: the surviving kinks are one-vertex-unrelievable.
+3. Nothing improves truth anywhere (ceiling confirmed by 4 independent mechanisms).
+
+**Emerging verdict (to be confirmed by cycles 6-7):** naive default stands (DECISIONS 2026-12-02
+promotion rule not met — no corpus Band-5 win possible from these numbers); CT already owns display
+smoothness; the durable value of this night is the ALLOWANCE-AWARE KINK AUDIT as a chart-QC eye
+(it found foldbacks, wall-population tension, and fully-explained charts) plus a truth-safe opt-in
+flip relief that nobody needs yet.

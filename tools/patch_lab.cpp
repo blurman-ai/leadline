@@ -33,6 +33,8 @@
 #include "contour_generalize.h"
 #include "contour_tin.h"
 #include "geomorph/feature_support.h"
+#include "interpolate/aniso_estimator.h"
+#include "interpolate/clough_tocher.h"
 #include "interpolate/hormann_profile.h"
 #include "interpolate/sample.h"
 #include "predicates.h"
@@ -53,6 +55,10 @@ namespace
 constexpr double kPi = 3.14159265358979323846;
 constexpr double kFlatEps = 1e-9; // gradient magnitude (m/m) treated as exactly flat
 constexpr double kCornerMinDeg = 45.0;
+
+double deg(double rad) { return rad * 180.0 / kPi; }
+double rad(double d) { return d * kPi / 180.0; }
+constexpr auto leadline_deg = [](double r) { return r * 180.0 / kPi; };
 
 struct Win
 {
@@ -93,6 +99,8 @@ struct LabArgs
   int insertKinkN = 0;    // --insert-kink N: directed insertion at crossed kinked edges (cycle 3)
   double cornerM = 100.0; // --corner-m M: kinks farther than M from a source corner are unjustified
   bool invd = false;      // --invd: drop the /d weighting from tau (formulation experiment)
+  int ctK = 0;            // --ct K: also march a K-lattice Clough-Tocher display surface (baseline)
+  double allow = 0.0;     // --allow A: phi_allow from source turning density (A deg per unit turn)
   std::string levelsCsv;
 };
 
@@ -117,6 +125,82 @@ struct LabInput
   std::vector<CornerSrc> corners;
 };
 
+double turnSigned(const Point &p0, const Point &p1, const Point &p2);
+
+// Source contour direction-change field (world m + deg), built from STITCHED source polylines
+// (per-level stitchSegments — raw contour segments are unchained, so vertex turns need stitching).
+// The phi_allow basis: an edge may carry a turn where the SOURCE itself turns nearby.
+struct TurnField
+{
+  std::vector<double> wx, wy, turnDeg;
+  double cell = 1.0;
+  std::map<std::pair<std::int64_t, std::int64_t>, std::vector<std::size_t>> buckets;
+
+  void build(const SparseChart &chart, const Quantizer &quant, double cellM)
+  {
+    cell = cellM > 0.0 ? cellM : 1.0;
+    std::vector<Segment> segs;
+    for (const Contour &c : chart.contours)
+    {
+      for (const Segment &sg : c.segments)
+      {
+        segs.push_back(sg);
+      }
+    }
+    for (const std::vector<Point> &poly : stitchSegments(segs))
+    {
+      for (std::size_t i = 1; i + 1 < poly.size(); ++i)
+      {
+        const double t = std::fabs(turnSigned(poly[i - 1], poly[i], poly[i + 1]));
+        const double wxv = quant.toWorldX(poly[i].x);
+        const double wyv = quant.toWorldY(poly[i].y);
+        if (leadline_deg(t) > 2.0) // ignore sub-noise wobble
+        {
+          wx.push_back(wxv);
+          wy.push_back(wyv);
+          turnDeg.push_back(leadline_deg(t));
+          buckets[{static_cast<std::int64_t>(std::floor(wxv / cell)),
+                   static_cast<std::int64_t>(std::floor(wyv / cell))}]
+              .push_back(wx.size() - 1);
+        }
+      }
+    }
+  }
+
+  // Sum of source turning (deg) within radiusM of (qx, qy); deterministic ring scan.
+  [[nodiscard]] double sumWithin(double qx, double qy, double radiusM) const
+  {
+    if (wx.empty())
+    {
+      return 0.0;
+    }
+    const auto base = std::make_pair(static_cast<std::int64_t>(std::floor(qx / cell)),
+                                     static_cast<std::int64_t>(std::floor(qy / cell)));
+    const std::int64_t r = static_cast<std::int64_t>(std::ceil(radiusM / cell));
+    double sum = 0.0;
+    for (std::int64_t dy = -r; dy <= r; ++dy)
+    {
+      for (std::int64_t dx = -r; dx <= r; ++dx)
+      {
+        const auto it = buckets.find({base.first + dx, base.second + dy});
+        if (it == buckets.end())
+        {
+          continue;
+        }
+        for (const std::size_t idx : it->second)
+        {
+          const double d = std::hypot(wx[idx] - qx, wy[idx] - qy);
+          if (d <= radiusM)
+          {
+            sum += turnDeg[idx] * std::exp(-d / radiusM);
+          }
+        }
+      }
+    }
+    return sum;
+  }
+};
+
 // Cropped sub-TIN with the frozen/crop classification the energy needs (passive data carrier).
 struct Patch
 {
@@ -135,6 +219,9 @@ struct Patch
   int origCount = 0;                          // verts [0, origCount) = pinned source chart vertices
   std::vector<double> vLo, vHi;               // depth bracket per FREE vertex (strict inside)
   bool invd = false;                          // tau weighting experiment: drop the /d factor
+  const TurnField *tf = nullptr;              // source-turn field for phi_allow (null = off)
+  double allowA = 0.0;                        // allowance scale A (deg of allowed turn per unit source turn)
+  double allowR = 100.0;                      // allowance decay radius (world m)
   [[nodiscard]] TinField tin() const
   {
     return buildTinField(ConstrainedTriangulation{Triangulation{verts, tris}, {}}, z);
@@ -206,8 +293,6 @@ void usage(const char *prog)
                "       %s --chart PATH [--truth-chart PATH | --truth-grid PATH] [same flags]\n",
                prog, prog);
 }
-
-double deg(double rad) { return rad * 180.0 / kPi; }
 
 // --- args ----------------------------------------------------------------------
 
@@ -319,6 +404,14 @@ bool parseFlag(LabArgs &a, const std::string &arg, int argc, char **argv, int &i
   else if (arg == "--invd")
   {
     a.invd = true;
+  }
+  else if (arg == "--ct" && i + 1 < argc)
+  {
+    a.ctK = std::atoi(argv[++i]);
+  }
+  else if (arg == "--allow" && i + 1 < argc)
+  {
+    a.allow = std::atof(argv[++i]);
   }
   else
   {
@@ -663,6 +756,13 @@ EdgeKink edgeKink(const Patch &p, int e, double eps)
   const double cosT = std::clamp(dot / (g1.mag * g2.mag), -1.0, 1.0);
   k.phiDeg = deg(std::acos(cosT));
   k.phi = 1.0 - dot / (g1.mag * g2.mag + eps * eps);
+  if (p.tf != nullptr && p.allowA > 0.0)
+  {
+    const double mx = 0.5 * (wxAt(p, u) + wxAt(p, v));
+    const double my = 0.5 * (wyAt(p, u) + wyAt(p, v));
+    const double allowDeg = std::min(90.0, p.allowA * p.tf->sumWithin(mx, my, p.allowR));
+    k.phi = std::max(0.0, k.phi - 0.5 * rad(allowDeg) * rad(allowDeg));
+  }
   k.tau = k.dz * std::max(0.0, k.phi) * (p.invd ? 1.0 : 1.0 / k.dM);
   return k;
 }
@@ -724,7 +824,14 @@ double tauPair(const Patch &p, int a, int b, int x, int y, double eps)
     return 0.0;
   }
   const double dot = g1.gx * g2.gx + g1.gy * g2.gy;
-  const double phi = 1.0 - dot / (g1.mag * g2.mag + eps * eps);
+  double phi = 1.0 - dot / (g1.mag * g2.mag + eps * eps);
+  if (p.tf != nullptr && p.allowA > 0.0)
+  {
+    const double mx = 0.5 * (wxAt(p, a) + wxAt(p, b));
+    const double my = 0.5 * (wyAt(p, a) + wyAt(p, b));
+    const double allowDeg = std::min(90.0, p.allowA * p.tf->sumWithin(mx, my, p.allowR));
+    phi = std::max(0.0, phi - 0.5 * rad(allowDeg) * rad(allowDeg));
+  }
   return dz * std::max(0.0, phi) * (p.invd ? 1.0 : 1.0 / dM);
 }
 
@@ -1071,6 +1178,26 @@ void printTauTop(const Patch &p, double eps, int k, const std::vector<CornerSrc>
     std::printf("TAU k=%d e=%d tau=%.6g theta=%.2fdeg phi=%.5f dz=%.3fm d=%.1fm mid=(%.1f,%.1f) corner=%.1fm@%.0fdeg\n",
                 r + 1, e, kk.tau, kk.phiDeg, kk.phi, kk.dz, kk.dM, mx, my, cd, cdeg);
   }
+}
+
+// Median world-metre length of source contour links (the chart's own vertex spacing scale).
+double medianContourLinkM(const SparseChart &chart, const Quantizer &quant)
+{
+  std::vector<double> len;
+  for (const Contour &c : chart.contours)
+  {
+    for (const Segment &sg : c.segments)
+    {
+      len.push_back(std::hypot(quant.toWorldX(sg.a.x) - quant.toWorldX(sg.b.x),
+                               quant.toWorldY(sg.a.y) - quant.toWorldY(sg.b.y)));
+    }
+  }
+  if (len.empty())
+  {
+    return 100.0;
+  }
+  std::sort(len.begin(), len.end());
+  return len[len.size() / 2];
 }
 
 // --- cycle 2: tension-driven Steiner insertion + z-only kink descent -------------------------
@@ -1671,9 +1798,8 @@ double turnSigned(const Point &p0, const Point &p1, const Point &p2)
   return d;
 }
 
-IsoCard isoCardAt(const Patch &p, double level)
+IsoCard isoCardAt(const TinField &tin, const Quantizer &quant, double level)
 {
-  const TinField tin = p.tin();
   const IsoLevel iso = contourLevel(tin, level);
   const std::vector<Segment> segs = toSegments(iso);
   const std::vector<std::vector<Point>> polys = stitchSegments(segs);
@@ -1689,7 +1815,7 @@ IsoCard isoCardAt(const Patch &p, double level)
     {
       c.lenM += std::hypot(static_cast<double>(poly[i + 1].x - poly[i].x),
                            static_cast<double>(poly[i + 1].y - poly[i].y)) /
-                p.quant.scaleX();
+                quant.scaleX();
     }
     for (std::size_t i = 1; i + 1 < poly.size(); ++i)
     {
@@ -1719,9 +1845,10 @@ IsoCard isoCardAt(const Patch &p, double level)
 
 void printIsoCards(const Patch &p, const std::vector<double> &levels)
 {
+  const TinField tin = p.tin();
   for (const double lv : levels)
   {
-    const IsoCard c = isoCardAt(p, lv);
+    const IsoCard c = isoCardAt(tin, p.quant, lv);
     std::printf(
         "ISO L=%g comps=%d len=%.1fm turns=%d meanTurn=%.2fdeg maxTurn=%.2fdeg kink30=%d kink45=%d zig=%d (%.1f/100)\n",
         c.level, c.comps, c.lenM, c.turns, c.meanTurnDeg, c.maxTurnDeg, c.kink30, c.kink45, c.zig, c.zigPer100);
@@ -1921,6 +2048,71 @@ void holdoutCard(const Patch &p, const LabInput &in, const LabArgs &a)
               dev.n, static_cast<int>(ref.size()), dev.mean, dev.p95, dev.max, dev.worstX, dev.worstY);
 }
 
+
+// --- cycle 5: Clough-Tocher display-surface baseline -----------------------------------------
+
+// Barycentric K-lattice over every patch face, sampled through the C1 Clough-Tocher display
+// surface (the product path's smooth view). Marched with the SAME iso cards for the CT row.
+TinField ctLatticeTin(const Patch &p, int k)
+{
+  const TinField tin = p.tin();
+  const Dcel dcel = buildDcel(ConstrainedTriangulation{Triangulation{p.verts, p.tris}, {}});
+  AnisoParams ap;
+  ap.method = SurfaceMethod::CloughTocher;
+  ap.tension = true;
+  const AnisoField af = buildAnisoField(tin, dcel, ap);
+  Triangulation t;
+  std::vector<double> depth;
+  for (std::size_t f = 0; f < p.tris.size(); ++f)
+  {
+    const Triangle &tri = p.tris[f];
+    const int base = static_cast<int>(t.vertices.size());
+    for (int i = 0; i <= k; ++i)
+    {
+      for (int j = 0; j <= k - i; ++j)
+      {
+        const double l1 = static_cast<double>(i) / k;
+        const double l2 = static_cast<double>(j) / k;
+        const double l0 = 1.0 - l1 - l2;
+        const Point q{static_cast<std::int64_t>(std::llround(l0 * p.verts[static_cast<std::size_t>(tri.a)].x +
+                                                           l1 * p.verts[static_cast<std::size_t>(tri.b)].x +
+                                                           l2 * p.verts[static_cast<std::size_t>(tri.c)].x)),
+                      static_cast<std::int64_t>(std::llround(l0 * p.verts[static_cast<std::size_t>(tri.a)].y +
+                                                           l1 * p.verts[static_cast<std::size_t>(tri.b)].y +
+                                                           l2 * p.verts[static_cast<std::size_t>(tri.c)].y))};
+        t.vertices.push_back(q);
+        depth.push_back(cloughTocherAt(tin, af.vgrad, static_cast<int>(f), q));
+      }
+    }
+    const auto at = [base, k](int i, int j)
+    { return base + i * (k + 1) - i * (i - 1) / 2 + j; };
+    for (int i = 0; i < k; ++i)
+    {
+      for (int j = 0; j < k - i; ++j)
+      {
+        t.triangles.push_back(Triangle{at(i, j), at(i + 1, j), at(i, j + 1)});
+        if (i + j < k - 1)
+        {
+          t.triangles.push_back(Triangle{at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)});
+        }
+      }
+    }
+  }
+  return buildTinField(ConstrainedTriangulation{std::move(t), {}}, std::move(depth));
+}
+
+void printCtIsoCards(const Patch &p, int k, const std::vector<double> &levels)
+{
+  const TinField ct = ctLatticeTin(p, k);
+  for (const double lv : levels)
+  {
+    const IsoCard c = isoCardAt(ct, p.quant, lv);
+    std::printf(
+        "ISOCT L=%g comps=%d len=%.1fm turns=%d meanTurn=%.2fdeg maxTurn=%.2fdeg kink30=%d kink45=%d zig=%d (%.1f/100)\n",
+        c.level, c.comps, c.lenM, c.turns, c.meanTurnDeg, c.maxTurnDeg, c.kink30, c.kink45, c.zig, c.zigPer100);
+  }
+}
+
 // --- main ----------------------------------------------------------------------
 
 void reportAll(const Patch &p, const LabInput &in, const LabArgs &a)
@@ -1937,6 +2129,10 @@ void reportAll(const Patch &p, const LabInput &in, const LabArgs &a)
   }
   printIsoCards(p, levels);
   printKinkCards(p, a.eps, levels, in.corners, a.cornerM);
+  if (a.ctK > 0)
+  {
+    printCtIsoCards(p, a.ctK, levels);
+  }
   const PatchView view = buildView(p);
   if (a.haveProbe)
   {
@@ -1972,6 +2168,14 @@ int main(int argc, char **argv)
   const LabInput in = loadInput(a);
   const Stage4Mesh mesh = buildVariantMesh(in, a);
   Patch p = cropPatch(mesh, a.win);
+  TurnField tf;
+  if (a.allow > 0.0)
+  {
+    tf.build(in.fullChart, in.quant, std::max(10.0, 0.5 * medianContourLinkM(in.fullChart, in.quant)));
+    p.tf = &tf;
+    p.allowA = a.allow;
+    p.allowR = 2.0 * medianContourLinkM(in.fullChart, in.quant);
+  }
   if (a.flipKink)
   {
     flipDiag(p, a.eps, a.flipGain);
