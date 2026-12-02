@@ -55,7 +55,7 @@ struct HormannSample
 // bracketing zRef; ok=false outside the ladder span.
 [[nodiscard]] HormannSample hormannAtDepth(const LevelLines &ll, const std::array<double, 2> &p, double zRef);
 
-// Profile height with the auto-C1 rule (shared by strip_refine / sounding_field / relax diagnostics):
+// Profile height with the auto-C1 rule (shared by strip_refine / relax diagnostics):
 // rational-Hermite C1 (eq. 4/5) where the caller wants C1 (interior strips — and anywhere when the
 // caller forces C1); linear eq. 2 elsewhere (boundary/2-rung strips) — and everywhere with forceLin.
 [[nodiscard]] double hormannPrior(const HormannSample &s, bool c1Wanted, bool forceLin);

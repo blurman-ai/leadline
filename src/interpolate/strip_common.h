@@ -81,7 +81,7 @@ inline int findLevelIndex(const std::vector<double> &levels, double depth)
 }
 
 // Cartographic sounding with its charted depth (grid position + metres). index = position in the
-// source chart's soundings vector (SoundingField residuals align by it; -1 = not tracked).
+// source chart's soundings vector (-1 = not tracked).
 struct SoundingEntry
 {
   Point pos;

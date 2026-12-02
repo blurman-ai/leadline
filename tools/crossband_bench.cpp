@@ -105,8 +105,6 @@ struct Args
   double isoStep = 25.0;
   double sampleStep = 25.0;
   bool spanning = false;        // --strip-spanning: sounding-sparse terrain regime (see strip_refine.h)
-  bool stripField = false;      // --strip-field: Idea A sounding-residual correction prior
-  double fieldSupportM = 0.0;   // --strip-field-support M (0 -> auto)
   double relaxAlpha = -1.0;     // --relax-alpha A (<0 -> default 0.30 tether)
   int relaxIters = -1;          // --relax-iters N (<0 -> default 24 sweeps)
   bool depareClamp = false;     // --depare-clamp: DEPARE [DRVAL1,DRVAL2] bracket on inserted heights
@@ -148,14 +146,6 @@ bool parseArgs(int argc, char **argv, Args &a)
     else if (arg == "--strip-spanning")
     {
       a.spanning = true;
-    }
-    else if (arg == "--strip-field")
-    {
-      a.stripField = true;
-    }
-    else if (arg == "--strip-field-support" && i + 1 < argc)
-    {
-      a.fieldSupportM = std::atof(argv[++i]);
     }
     else if (arg == "--relax-alpha" && i + 1 < argc)
     {
@@ -229,18 +219,15 @@ VariantBuild buildVariant(const SparseChart &chart, const std::string &variant, 
   StripRefineParams sp;
   sp.spanning = args.spanning;
   sp.flatEarsOnly = !args.spanning;
-  sp.soundingField = args.stripField;
-  sp.soundingFieldSupportM = args.fieldSupportM;
   sp.depareClamp = args.depareClamp;
   sp.flatEarsShallowOnly = args.earsShallowOnly;
   const StripRefineResult rr = stripRefine(base.tin, in, chart, sp);
   CdtInput densified = rr.input;
   std::fprintf(stderr,
-               "XB striprefine inserted=%d rejected=%d guard=%d field=%d max_field_corr=%.3f budget=%d "
+               "XB striprefine inserted=%d rejected=%d guard=%d budget=%d "
                "capped=%d bracket_viol=%d passes=%d depare=%d\n",
-               rr.stats.inserted, rr.stats.rejected, rr.stats.guardSkipped, rr.stats.fieldApplied,
-               rr.stats.maxFieldCorr, rr.stats.budget, rr.stats.budgetCapped, rr.stats.bracketViolations,
-               rr.stats.passes, rr.stats.depareClamped);
+               rr.stats.inserted, rr.stats.rejected, rr.stats.guardSkipped, rr.stats.budget, rr.stats.budgetCapped,
+               rr.stats.bracketViolations, rr.stats.passes, rr.stats.depareClamped);
   const std::vector<Point> inserted(densified.nodes.begin() + static_cast<std::ptrdiff_t>(rr.originalNodeCount),
                                     densified.nodes.end());
   if (variant == "relax")

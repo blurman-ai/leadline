@@ -79,7 +79,6 @@ add_library(leadline_core
   src/interpolate/coons.cpp
   src/interpolate/refine.cpp
   src/interpolate/depare_index.cpp
-  src/interpolate/sounding_field.cpp
   src/interpolate/strip_refine.cpp
   src/interpolate/strip_relax.cpp
   src/interpolate/ddt.cpp

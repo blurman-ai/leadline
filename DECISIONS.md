@@ -5,6 +5,30 @@ public source is not accepted (clean-room, CLAUDE.md §1) — a stop is placed i
 
 ---
 
+## 2026-12-02 — `leadline densify` defaults back to naive P1; strip path is opt-in (`--strip`)
+
+**Decision.** `densify` runs the raw Stage-3 P1 path by default; the #146–#148 strip path
+(flat-ear refinement + elastic relax) is selected with `--strip` (`--naive` is still accepted).
+The Wendland sounding-residual field (`sounding_field.{h,cpp}`, `--strip-field`) is removed.
+Other strip regimes stay as documented opt-in knobs.
+
+**Reason.** The #148 switch to the strip default (2026-12-01) was never recorded here, and the
+15-pair Band 3/4 → Band 5 study on the same day (`backlog/glm/enc_breakthrough/REPORT.md`, `ef783dc`)
+measured the ears-only default **corpus-worse than naive**: geomean Band-5 SOUNDG RMSE ratio 1.050,
+US5BALAF +77%, US5BALAE +13.3%, US5BALAD +6.3%, NO5D1211 +8.4%. The best measured opt-in combination
+(`--strip-ears-shallow --depare-clamp`) is corpus-neutral (1.003), not a win. A default that does worse
+than doing nothing contradicts the v1 canon (chart-preserving advisory reconstruction). The Wendland
+field was killed in the same study (US5BALAF +27.7%; extrema-anticorrelated residuals defeat any
+positive kernel) and had no remaining caller outside the lab flags.
+
+**Promotion rule.** The strip path may become the default again only with a corpus-wide geomean below
+1.0 on the Band-5 scorecard, no single cell worse than +2%, and a gate image in `gates/`.
+
+**Public source.** No new method; product decision. Methods kept are cited in GLOSSARY (Morton
+order, STR R-tree, added today) and earlier in this log (Hormann et al. strip profile).
+
+---
+
 ## 2026-07-18 — 133: real-ENC ingest is one-to-one (native S-57 integers + exact integer rescale)
 
 **Decision.** `tools/enc_to_chart.py` carries the source's own S-57 coordinates — `round(lon*1e7)`,

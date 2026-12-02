@@ -2,7 +2,6 @@
 #include <vector>
 
 #include "interpolate/depare_index.h"
-#include "interpolate/sounding_field.h"
 #include "test_harness.h"
 
 using namespace leadline;
@@ -106,13 +105,4 @@ LL_TEST(depare_index_empty_chart_is_empty)
   const DepareIndex empty(bare.depare, Quantizer(1.0, 0.0, 0.0), 100.0);
   CHECK(empty.empty());
   CHECK(!empty.containing(Point{100, 50}).has_value());
-}
-
-LL_TEST(wendland_c2_kernel_support_and_value)
-{
-  CHECK(wendlandC2(0.0) == 1.0);
-  CHECK(wendlandC2(-0.5) == 0.0); // outside [0, 1): zero
-  CHECK(wendlandC2(1.0) == 0.0);  // at the support edge: zero
-  CHECK(wendlandC2(0.5) > 0.0);
-  CHECK(wendlandC2(0.9) < wendlandC2(0.5)); // monotone decay
 }

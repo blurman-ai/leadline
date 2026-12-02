@@ -18,7 +18,6 @@
 #include "interpolate/depare_index.h"
 #include "interpolate/hormann_profile.h"
 #include "interpolate/refine.h"
-#include "interpolate/sounding_field.h"
 #include "interpolate/strip_common.h"
 #include "quantizer.h"
 
@@ -50,11 +49,6 @@ constexpr double kSpacingLinkFloor = 0.4;
 // Sounding-guard contradiction threshold, as a fraction of the bracket: a nearer sounding disagreeing
 // with the prior by more than a quarter of the rung gap vetoes the insertion (guard mode).
 constexpr double kGuardTheta = 0.25;
-// Sounding-field correction cap, as a fraction of the bracket: the Wendland field may move a
-// candidate's height by at most this share of (L2 - L1) — deepening is bounded the same way, so a
-// charted shoal cannot drag the corrected prior into an over-depth spike (measured 2026-12-01:
-// uncapped field GR5QQK01 max_over 21.0 -> 35.2 m).
-constexpr double kFieldCapTheta = 0.25;
 // Auto minimum spanning-strip slope: |L2-L1| / width below this = the isobath position is
 // slope-amplified and P1 bridging is already as good as any prior (measured 2026-12-01: separates
 // trench_80's 2-4% winning strips from JP44MONC's 0.26% flat strait).
@@ -273,9 +267,8 @@ struct RefineCtx
   double linkM = 0.0;
   const strip_detail::SoundingGrid *soundings = nullptr;
   double sndSpacingM = 0.0;
-  bool sndFreeActive = false;           // presence veto enforced this pass (autoRegime-decided)
-  const SoundingField *field = nullptr; // active sounding-residual correction (Idea A) or null
-  const DepareIndex *depare = nullptr;  // active DEPARE bracket clamp or null
+  bool sndFreeActive = false;          // presence veto enforced this pass (autoRegime-decided)
+  const DepareIndex *depare = nullptr; // active DEPARE bracket clamp or null
 };
 
 // Bracket of face f's strip: flat pocket polarity, or the span face's corner rungs (only faces whose
@@ -458,18 +451,6 @@ bool spanningGates(RefineCtx &ctx, const Bracket &b, const TinField &cur, int f)
   return faceMeanEdgeM(cur, f, *ctx.quant) <= spanLimit;
 }
 
-// Idea A height correction: prior += Wendland field, capped at kFieldCapTheta x bracket, re-clamped
-// strictly inside the strip bracket.
-double applySoundingField(RefineCtx &ctx, const Bracket &b, const Point &p, double z)
-{
-  const double eps = kBracketEps * (b.l2 - b.l1);
-  const double corrCap = kFieldCapTheta * (b.l2 - b.l1);
-  const double corr = std::clamp(ctx.field->at(p), -corrCap, corrCap);
-  ++ctx.stats->fieldApplied;
-  ctx.stats->maxFieldCorr = std::max(ctx.stats->maxFieldCorr, std::abs(corr));
-  return std::clamp(z + corr, b.l1 + eps, b.l2 - eps);
-}
-
 // DEPARE bracket clamp: intersect the strip bracket with the containing area's [DRVAL1, DRVAL2];
 // a DISJOINT area is contradictory chart data — the strip bracket stays authoritative (counted).
 double applyDepareClamp(RefineCtx &ctx, const Bracket &b, const Point &p, double z)
@@ -502,9 +483,7 @@ std::optional<Candidate> faceCandidate(const TinField &cur, const Dcel &dcel, in
     return std::nullopt;
   }
   const Point p = faceCentroid(cur, f);
-  // Idea A: the sounding field supersedes the contradiction guard (the corrected prior honours the
-  // soundings the guard was vetoing against).
-  if (!strictlyInsideFace(cur, f, p) || spanningGates(ctx, b, cur, f) || (ctx.field == nullptr && guardVeto(ctx, b, p)))
+  if (!strictlyInsideFace(cur, f, p) || spanningGates(ctx, b, cur, f) || guardVeto(ctx, b, p))
   {
     ++ctx.stats->rejected;
     return std::nullopt;
@@ -514,10 +493,6 @@ std::optional<Candidate> faceCandidate(const TinField &cur, const Dcel &dcel, in
   {
     ++ctx.stats->rejected;
     return std::nullopt;
-  }
-  if (ctx.field != nullptr && !ctx.field->empty())
-  {
-    z = applySoundingField(ctx, b, p, z);
   }
   if (ctx.depare != nullptr)
   {
@@ -609,18 +584,12 @@ TinField runRefinePasses(TinField cur, RefineCtx &ctx, int maxPasses)
 // Optional prior-correction machinery for one stripRefine run (built only when enabled).
 struct RefineAux
 {
-  std::optional<SoundingField> field;
   std::optional<DepareIndex> depare;
 };
 
-RefineAux buildAux(const SparseChart &chart, const LevelLines &ll, const Quantizer &quant,
-                   const StripRefineParams &params)
+RefineAux buildAux(const SparseChart &chart, const Quantizer &quant, const StripRefineParams &params)
 {
   RefineAux aux;
-  if (params.soundingField)
-  {
-    aux.field.emplace(chart, ll, quant, SoundingFieldParams{params.soundingFieldSupportM});
-  }
   if (params.depareClamp)
   {
     aux.depare.emplace(chart.depare, quant, 100.0);
@@ -661,7 +630,7 @@ StripRefineResult stripRefine(const TinField &tin, const CdtInput &in, const Spa
   const double sndSpacingM = strip_detail::medianSoundingSpacingM(chart.soundings, quant);
   const strip_detail::SoundingGrid soundings(chart.soundings, quant,
                                              std::max(1.0, std::max(linkM, 0.25 * sndSpacingM)));
-  const RefineAux aux = buildAux(chart, ll, quant, params);
+  const RefineAux aux = buildAux(chart, quant, params);
   RefineCtx ctx{&ll,
                 &quant,
                 &params,
@@ -673,7 +642,6 @@ StripRefineResult stripRefine(const TinField &tin, const CdtInput &in, const Spa
                 &soundings,
                 sndSpacingM,
                 params.soundingFree,
-                aux.field.has_value() ? &aux.field.value() : nullptr,
                 aux.depare.has_value() ? &aux.depare.value() : nullptr};
   res.tin = finishRefine(res, tin, ctx, params);
   return res;

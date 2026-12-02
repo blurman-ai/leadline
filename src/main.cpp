@@ -180,13 +180,14 @@ bool isFlag(const char *a)
   return std::string(a) == "--uniform" || std::string(a) == "--naive" || std::string(a) == "--strip";
 }
 
-// Densify surface-mode flags (#148). DEFAULT is the strip path (#146 refinement + #147 relaxation);
-// --naive keeps the raw Stage-3 P1 path byte-reproducible for A/B comparison; --uniform keeps its
-// uniform-stepping meaning (level stepping) in either surface mode.
+// Densify surface-mode flags. DEFAULT is the raw Stage-3 P1 path (naive): the 15-pair Band 3/4 ->
+// Band 5 study (backlog/glm/enc_breakthrough/REPORT.md) measured the strip path corpus-WORSE than naive
+// (geomean RMSE 1.050, US5BALAF +77%), so it is opt-in via --strip (DECISIONS 2026-12-02). --naive is
+// still accepted (explicit default); --uniform keeps its level-stepping meaning in either mode.
 struct DensifyFlags
 {
   bool uniform = false;
-  bool naive = false;
+  bool naive = true;
 };
 
 DensifyFlags parseDensifyFlags(int argc, char **argv)
@@ -202,6 +203,10 @@ DensifyFlags parseDensifyFlags(int argc, char **argv)
     else if (a == "--naive")
     {
       f.naive = true;
+    }
+    else if (a == "--strip")
+    {
+      f.naive = false;
     }
   }
   return f;
@@ -268,8 +273,8 @@ int cmdDensify(int argc, char **argv)
   if (argc < 4)
   {
     std::fprintf(stderr, "densify: usage: densify <chart> <out.iso> [interval] [maxDepth] [--strip|--naive] "
-                         "[--uniform]\n  (default: strip = #146 refinement + #147 relaxation; --naive = raw "
-                         "Stage-3 P1, byte-reproducible)\n");
+                         "[--uniform]\n  (default: naive = raw Stage-3 P1; --strip = #146 refinement + #147 "
+                         "relaxation, opt-in: corpus-worse than naive on real ENC)\n");
     return 2;
   }
   const leadline::DensifyParams p = parseDensifyParams(argc, argv);
@@ -279,7 +284,7 @@ int cmdDensify(int argc, char **argv)
   try
   {
     leadline::StripSurface strip;
-    // naive: raw Stage-3 P1, byte-identical to the pre-#148 oracle; strip (default): #146 + #147.
+    // naive (default): raw Stage-3 P1; strip (--strip, opt-in): #146 + #147.
     const std::vector<leadline::IsoLevel> isos =
         flags.naive ? densifyChart(chart, p, adaptive) : leadline::densifyChartStrip(chart, p, adaptive, strip);
     DensifyRun run{&p, adaptive, &chart, argv[3]};

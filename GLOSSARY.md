@@ -34,6 +34,8 @@ CLAUDE.md §1). Expands as new concepts emerge.
 - **Exact geometric predicates** — exact sign of orient2d/incircle (integer/adaptive arithmetic), no double. *Shewchuk 1997; Kettner et al., Classroom Examples of Robustness Problems.*
 - **Coons patch** — smooth surface interpolation along boundary curves. *Farin, CAGD (classic 1960s).*
 - **TIN contouring** — extracting isolines directly from triangular network (not raster).
+- **Morton (Z-order) insertion order** — points sorted by bit-interleaved coordinates before incremental Delaunay insertion so Bowyer–Watson cavities stay local (`src/cdt.cpp`, #150). Pure function of the coordinates; determinism unchanged. *Morton 1966, IBM Canada technical report "A computer oriented geodetic data base and a new technique in file sequencing"; Bowyer 1981 / Watson 1981, Comput. J. 24(2).*
+- **STR-packed R-tree** — static R-tree bulk-loaded by Sort-Tile-Recursive packing; used for nearest-segment and proper-crossing queries over isobath segments (`src/geomorph/segment_index`, #150), bit-equal to the linear scan. *Guttman 1984, SIGMOD, DOI 10.1145/602259.602266; Leutenegger, Lopez & Edgington 1997, ICDE, DOI 10.1109/ICDE.1997.582015.*
 
 ## Data-dependent triangulation (DDT, task 084)
 
