@@ -164,3 +164,51 @@ with distance-to-source-corner classification (justified vs unjustified); (b) ta
 crossed kinked edges (insert into the adjacent face, z solves the alignment) instead of generic
 worst-tau; (c) formulation experiment: drop the /d weighting (tau = |dz|*phi) and see where
 insertions land. Corner allowance phi_allow lands with the corner-distance data of (a).
+### Cycle 3 — the DIRECT objective as an eye + edge-directed insertion with a count keep-rule
+
+**New eyes:**
+- `KINK L=...` cards: the direct objective with NO marching/stitching — every edge whose depths
+  straddle the level (half-open span; the strict version silently dropped ALL vertex-on-level edges
+  — on charts every contour vertex sits exactly ON a rung, killing the whole card: caught on first
+  run) is crossed by the isobath; per level: crossed / k30 / k45 / u30 / u45 (unjustified =
+  farther than --corner-m 100 m from any charted >=45 deg source corner) / max / mean theta.
+  CAVEAT learned by comparing with ISO stitched cards: a crossing NEAR AN ENDPOINT of the edge
+  turns less than theta(e) (the polyline blends through the vertex), so KINK overestimates those;
+  ISO stitched cards stay the report metric, KINK is the targeting metric.
+- P3 baseline KINK exposed the real population: **u45 = 132-139 on a 1960-tri patch** (L=2 alone:
+  48, max theta 176-178 deg = near-FOLDBACKS — gradients anti-parallel across an edge, the same
+  fold-backs the LREC stitching shows). These are the target population.
+
+**New mechanism (directed insertion):** target = worst unjustified crossed kink; insert into one of
+the edge's two faces at 50% toward the centroid from the edge midpoint; z = CLOSED-FORM gradient
+alignment `alignZ` (solve g(a,b,w) = A + z*D parallel to the far-side gradient; exact linear algebra,
+clamped into the ladder bracket; Hormann C1 as fallback) + local descent. Keep-rule REFORMULATED
+after the energy-only rule kept nothing: **keep iff dE > mu OR the unjustified-kink count drops**
+(the count is the actual objective; spending energy to remove a kink is the point of mu).
+
+**Spaghetti check (self-caught):** first attempt threaded count-deltas through out-params with a
+placeholder — stopped, reverted, rewrote attemptInsert/undoInsert as a clean mutate-then-decide pair.
+
+**Numbers:**
+
+| P | kept/budget | dE | truth | unjustified |
+|---|---|---|---|---|
+| P1 curvy | 1/100 (then converged) | -4.1% | grid +0.8% (in veto) | u45 1->**0** (55.3->37.1 deg); L=10 kink NOT relievable |
+| P3 GR4APP12 | 33/100 | **+0.8%** (count rule spends E) | SOUNDG +0.3% (in veto) | u30 243->**235**, u45 139->**132** |
+
+**Lessons:**
+- Directed insertion is the first mechanism that moves the ACTUAL objective (u45 1->0 on P1, -5..6%
+  u30/u45 on P3) with fidelity inside the veto. Energy-only keep-rules are blind to it; count-aware
+  keep is required.
+- Most kinks are NOT relievable by one vertex: after the first keep, every remaining >30 deg target
+  was tried and rejected (the alignment z trades the removed kink for counter-kinks at net-zero or
+  worse). P3's u45 population (132) is dominated by pinned-data layout — dense 2 m rungs on steep
+  strait walls make gradients turn at nearly every vertex. **The "unjustified" classifier (distance
+  to a charted corner) is too crude: between-rung kinks 100+ m from a corner vertex are still
+  data-forced.** The corner-allowance formulation must be about the source's own turning density,
+  not corner proximity alone.
+- E is the wrong ONLY ruler: on P3 the winning moves RAISE E (+0.8%) while improving the count.
+
+**Next (cycle 4):** insertion placement — the hinge variant: insert ON the kinked edge itself (exact
+edge split, quad -> 4 triangles), z redistributing the bend into two half-bends; compare against the
+centroid-fan variant (the task's "midpoint? circumcenter? between centroids?" question).

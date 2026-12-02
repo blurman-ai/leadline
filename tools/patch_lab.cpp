@@ -90,6 +90,9 @@ struct LabArgs
   double mu = 0.01;       // --mu X: keep an insertion only if dE < -X (complexity cost, tau units)
   int sweeps = 30;        // --sweeps K: z-descent sweep ceiling
   bool relaxZ = false;    // --relax-z: z-only coordinate descent on free vertices
+  int insertKinkN = 0;    // --insert-kink N: directed insertion at crossed kinked edges (cycle 3)
+  double cornerM = 100.0; // --corner-m M: kinks farther than M from a source corner are unjustified
+  bool invd = false;      // --invd: drop the /d weighting from tau (formulation experiment)
   std::string levelsCsv;
 };
 
@@ -131,6 +134,7 @@ struct Patch
   std::set<std::pair<int, int>> wallSet;      // canonical wall pairs (patch-local)
   int origCount = 0;                          // verts [0, origCount) = pinned source chart vertices
   std::vector<double> vLo, vHi;               // depth bracket per FREE vertex (strict inside)
+  bool invd = false;                          // tau weighting experiment: drop the /d factor
   [[nodiscard]] TinField tin() const
   {
     return buildTinField(ConstrainedTriangulation{Triangulation{verts, tris}, {}}, z);
@@ -303,6 +307,18 @@ bool parseFlag(LabArgs &a, const std::string &arg, int argc, char **argv, int &i
   else if (arg == "--relax-z")
   {
     a.relaxZ = true;
+  }
+  else if (arg == "--insert-kink" && i + 1 < argc)
+  {
+    a.insertKinkN = std::atoi(argv[++i]);
+  }
+  else if (arg == "--corner-m" && i + 1 < argc)
+  {
+    a.cornerM = std::atof(argv[++i]);
+  }
+  else if (arg == "--invd")
+  {
+    a.invd = true;
   }
   else
   {
@@ -647,7 +663,7 @@ EdgeKink edgeKink(const Patch &p, int e, double eps)
   const double cosT = std::clamp(dot / (g1.mag * g2.mag), -1.0, 1.0);
   k.phiDeg = deg(std::acos(cosT));
   k.phi = 1.0 - dot / (g1.mag * g2.mag + eps * eps);
-  k.tau = k.dz * std::max(0.0, k.phi) / k.dM;
+  k.tau = k.dz * std::max(0.0, k.phi) * (p.invd ? 1.0 : 1.0 / k.dM);
   return k;
 }
 
@@ -709,7 +725,7 @@ double tauPair(const Patch &p, int a, int b, int x, int y, double eps)
   }
   const double dot = g1.gx * g2.gx + g1.gy * g2.gy;
   const double phi = 1.0 - dot / (g1.mag * g2.mag + eps * eps);
-  return dz * std::max(0.0, phi) / dM;
+  return dz * std::max(0.0, phi) * (p.invd ? 1.0 : 1.0 / dM);
 }
 
 // Local flip candidate: edge uv shared by T1=(u,v,c1) and T2=(v,u,c2) (both CCW), quad c1,u,c2,v.
@@ -1295,7 +1311,345 @@ InsertStats tensionInsert(Patch &p, const LevelLines &ll, double eps, double mu,
   return st;
 }
 
-// --- isobath eyes --------------------------------------------------------------
+// --- cycle 3: per-level crossed-edge kink eye + edge-directed insertion ---------------------
+
+// Every edge whose endpoint depths straddle level L is crossed by the L-isobath; its plan turn is
+// theta(e). This is the DIRECT objective (no marching, no stitching): count/max/mean turns per
+// level, split justified/unjustified by distance to the nearest charted source corner.
+struct KinkCard
+{
+  double level = 0.0;
+  int crossed = 0;
+  int k30 = 0;
+  int k45 = 0;
+  int u30 = 0;
+  int u45 = 0;
+  double maxTheta = 0.0;
+  double meanTheta = 0.0;
+};
+
+KinkCard kinkCardAt(const Patch &p, double level, double eps, const std::vector<CornerSrc> &corners,
+                    double cornerM)
+{
+  KinkCard c;
+  c.level = level;
+  double thetaSum = 0.0;
+  for (std::size_t e = 0; e < p.eU.size(); ++e)
+  {
+    const EdgeKink k = edgeKink(p, static_cast<int>(e), eps);
+    if (edgeFrozen(p, static_cast<int>(e)) || k.tau <= 0.0 && k.phiDeg <= 0.0)
+    {
+      continue;
+    }
+    const int u = p.eU[e], v = p.eV[e];
+    const double za = p.z[static_cast<std::size_t>(u)];
+    const double zb = p.z[static_cast<std::size_t>(v)];
+    const double zlo = std::min(za, zb);
+    const double zhi = std::max(za, zb);
+    if (!(zlo <= level && level < zhi)) // half-open: a vertex sitting exactly ON the level counts
+    {
+      continue; // the isobath never crosses this edge
+    }
+    ++c.crossed;
+    thetaSum += k.phiDeg;
+    c.maxTheta = std::max(c.maxTheta, k.phiDeg);
+    c.k30 += k.phiDeg > 30.0 ? 1 : 0;
+    c.k45 += k.phiDeg > 45.0 ? 1 : 0;
+    double cd = -1.0;
+    if (!corners.empty())
+    {
+      const double mx = 0.5 * (wxAt(p, u) + wxAt(p, v));
+      const double my = 0.5 * (wyAt(p, u) + wyAt(p, v));
+      double cdDummy = 0.0;
+      cd = nearestCornerM(corners, mx, my, &cdDummy);
+    }
+    const bool unjustified = cd < 0.0 || cd > cornerM;
+    c.u30 += (k.phiDeg > 30.0 && unjustified) ? 1 : 0;
+    c.u45 += (k.phiDeg > 45.0 && unjustified) ? 1 : 0;
+  }
+  c.meanTheta = c.crossed > 0 ? thetaSum / static_cast<double>(c.crossed) : 0.0;
+  return c;
+}
+
+void printKinkCards(const Patch &p, double eps, const std::vector<double> &levels,
+                    const std::vector<CornerSrc> &corners, double cornerM)
+{
+  for (const double lv : levels)
+  {
+    const KinkCard c = kinkCardAt(p, lv, eps, corners, cornerM);
+    std::printf("KINK L=%g crossed=%d k30=%d k45=%d u30=%d u45=%d max=%.2fdeg mean=%.2fdeg\n", c.level,
+                c.crossed, c.k30, c.k45, c.u30, c.u45, c.maxTheta, c.meanTheta);
+  }
+}
+
+// Closed-form z for the new vertex w (inside face (a,b,x)) making gradient(a,b,w) PARALLEL to
+// gradient of the reference triple (b,a,y): g(z) = A + z*D, cross(g, gRef) = 0. Returns false when
+// w's z cannot influence the gradient (|D x gRef| ~ 0).
+bool alignZ(const Patch &p, int a, int b, int x, int yRef, double *zOut)
+{
+  const double ax = wxAt(p, a), ay = wyAt(p, a);
+  const double bx = wxAt(p, b), by = wyAt(p, b);
+  const double xx = wxAt(p, x), xy = wyAt(p, x);
+  const double det = (bx - ax) * (xy - ay) - (by - ay) * (xx - ax);
+  if (det == 0.0)
+  {
+    return false;
+  }
+  const double za = p.z[static_cast<std::size_t>(a)];
+  const double zb = p.z[static_cast<std::size_t>(b)];
+  const double zx = p.z[static_cast<std::size_t>(x)];
+  // g(zw) = A + zw * D in world-metre gradient space
+  const double dX = -(by - ay) / det;
+  const double dY = (bx - ax) / det;
+  const double aX = ((zb - za) * (xy - ay) - (zx - za) * (by - ay)) / det;
+  const double aY = ((zx - za) * (bx - ax) - (zb - za) * (xx - ax)) / det;
+  // reference gradient (triangle (b,a,yRef))
+  const double rx = wxAt(p, yRef), ry = wyAt(p, yRef);
+  const double det2 = (ax - bx) * (ry - by) - (ay - by) * (rx - bx);
+  if (det2 == 0.0)
+  {
+    return false;
+  }
+  const double za2 = p.z[static_cast<std::size_t>(a)];
+  const double zb2 = p.z[static_cast<std::size_t>(b)];
+  const double zr = p.z[static_cast<std::size_t>(yRef)];
+  const double g2x = ((za2 - zb2) * (ry - by) - (zr - zb2) * (ay - by)) / det2;
+  const double g2y = ((zr - zb2) * (ax - bx) - (za2 - zb2) * (rx - bx)) / det2;
+  const double dCross = dX * g2y - dY * g2x;
+  if (std::fabs(dCross) < 1e-30)
+  {
+    return false;
+  }
+  const double aCross = aX * g2y - aY * g2x;
+  *zOut = -aCross / dCross;
+  return true;
+}
+
+// Total unjustified kink count (theta > 30 deg on crossed edges far from source corners) — the
+// count objective the keep-rule may trade energy for.
+int unjustifiedCount(const Patch &p, double eps, const std::vector<double> &levels,
+                     const std::vector<CornerSrc> &corners, double cornerM)
+{
+  int n = 0;
+  for (const double lv : levels)
+  {
+    const KinkCard c = kinkCardAt(p, lv, eps, corners, cornerM);
+    n += c.u30;
+  }
+  return n;
+}
+
+struct KinkInsertStats
+{
+  int kept = 0;
+  int rejected = 0;
+  int invalid = 0;
+  double eStart = 0.0;
+  double eEnd = 0.0;
+};
+
+// One insertion ATTEMPT: placement + fan split + Hormann/aligned z + local descent, patch left
+// MUTATED. The caller measures and decides keep (>=1 rule) or undo.
+struct InsertAttempt
+{
+  bool placed = false;
+  int vertex = -1;
+  int face = -1;
+  Triangle orig;
+  double gain = 0.0;
+};
+
+InsertAttempt attemptInsert(Patch &p, const LevelLines &ll, int f, double eps, int sweeps)
+{
+  InsertAttempt att;
+  const Triangle orig = p.tris[static_cast<std::size_t>(f)];
+  double bestTau = 0.0;
+  int be = -1;
+  for (const int e : p.tE[static_cast<std::size_t>(f)])
+  {
+    const double t = edgeKink(p, e, eps).tau;
+    if (t > bestTau)
+    {
+      bestTau = t;
+      be = e;
+    }
+  }
+  if (be < 0)
+  {
+    return att;
+  }
+  const int eu = p.eU[static_cast<std::size_t>(be)], ev = p.eV[static_cast<std::size_t>(be)];
+  const double mx = 0.5 * (wxAt(p, eu) + wxAt(p, ev));
+  const double my = 0.5 * (wyAt(p, eu) + wyAt(p, ev));
+  const double cx = (wxAt(p, orig.a) + wxAt(p, orig.b) + wxAt(p, orig.c)) / 3.0;
+  const double cy = (wyAt(p, orig.a) + wyAt(p, orig.b) + wyAt(p, orig.c)) / 3.0;
+  const Point w = p.quant.toGrid(mx + 0.5 * (cx - mx), my + 0.5 * (cy - my));
+  std::set<std::pair<std::int64_t, std::int64_t>> taken;
+  for (const Point &v : p.verts)
+  {
+    taken.emplace(v.x, v.y);
+  }
+  const auto &V = p.verts;
+  const auto o = [&V](int a, int b, const Point &q)
+  { return orient2d(V[static_cast<std::size_t>(a)], V[static_cast<std::size_t>(b)], q); };
+  if (taken.count({w.x, w.y}) > 0 || o(orig.a, orig.b, w) <= 0 || o(orig.b, orig.c, w) <= 0 ||
+      o(orig.c, orig.a, w) <= 0)
+  {
+    return att;
+  }
+  const double eStart = energyStats(p, eps).total;
+  const double zP1 = (p.z[static_cast<std::size_t>(orig.a)] + p.z[static_cast<std::size_t>(orig.b)] +
+                      p.z[static_cast<std::size_t>(orig.c)]) / 3.0;
+  const HormannSample hs = hormannAtDepth(ll, {static_cast<double>(w.x), static_cast<double>(w.y)}, zP1);
+  double lo = zP1;
+  double hi = zP1;
+  if (hs.ok)
+  {
+    lo = std::min(hs.l1, hs.l2);
+    hi = std::max(hs.l1, hs.l2);
+  }
+  int otherCorner = -1;
+  for (const int c : {orig.a, orig.b, orig.c})
+  {
+    if (c != eu && c != ev)
+    {
+      otherCorner = c;
+    }
+  }
+  const int nf = otherFace(p, edgeMapOf(p), eu, ev, f);
+  const int nc = nf >= 0 ? thirdCornerOfFace(p, nf, eu, ev) : -1;
+  double zW = hs.ok ? std::clamp(hs.c1, lo + 1e-9 * (hi - lo), hi - 1e-9 * (hi - lo)) : zP1;
+  if (nc >= 0)
+  {
+    double zAlign = 0.0;
+    if (alignZ(p, eu, ev, otherCorner, nc, &zAlign) && zAlign > lo && zAlign < hi)
+    {
+      zW = zAlign; // direct gradient alignment across the targeted edge
+    }
+  }
+  att.vertex = static_cast<int>(p.verts.size());
+  att.face = f;
+  att.orig = orig;
+  p.verts.push_back(w);
+  p.z.push_back(zW);
+  p.vLo.push_back(lo);
+  p.vHi.push_back(hi);
+  p.tris[static_cast<std::size_t>(f)] = Triangle{orig.a, orig.b, att.vertex};
+  p.tris.push_back(Triangle{orig.b, orig.c, att.vertex});
+  p.tris.push_back(Triangle{orig.c, orig.a, att.vertex});
+  rebuildEdges(p);
+  const std::vector<std::vector<int>> vf = vertexFaces(p);
+  for (int k = 0; k < sweeps; ++k)
+  {
+    if (!descendVertexZ(p, vf, att.vertex, eps))
+    {
+      break;
+    }
+  }
+  att.gain = eStart - energyStats(p, eps).total;
+  att.placed = true;
+  return att;
+}
+
+void undoInsert(Patch &p, const InsertAttempt &att)
+{
+  p.tris.resize(p.tris.size() - 2);
+  p.tris[static_cast<std::size_t>(att.face)] = att.orig;
+  p.verts.pop_back();
+  p.z.pop_back();
+  p.vLo.pop_back();
+  p.vHi.pop_back();
+  rebuildEdges(p);
+}
+
+// Directed insertion: target the worst UNJUSTIFIED kink on an edge crossed by a chart level; keep
+// the insertion if it releases energy (gain > mu) OR reduces the unjustified-kink count.
+KinkInsertStats kinkInsert(Patch &p, const LevelLines &ll, double eps, double mu, int budget, int sweeps,
+                           const std::vector<double> &levels, const std::vector<CornerSrc> &corners,
+                           double cornerM)
+{
+  KinkInsertStats st;
+  st.eStart = energyStats(p, eps).total;
+  std::set<std::pair<int, int>> blocked; // canonical vertex pairs — edge ids shift after rebuilds
+  for (int iter = 0; iter < budget; ++iter)
+  {
+    int worstE = -1;
+    double worstScore = 1e-9;
+    for (std::size_t e = 0; e < p.eU.size(); ++e)
+    {
+      const auto key = std::make_pair(std::min(p.eU[e], p.eV[e]), std::max(p.eU[e], p.eV[e]));
+      if (blocked.count(key) > 0)
+      {
+        continue;
+      }
+      const int eid = static_cast<int>(e);
+      const EdgeKink k = edgeKink(p, eid, eps);
+      if (edgeFrozen(p, eid) || k.phiDeg <= 30.0)
+      {
+        continue;
+      }
+      const int u = p.eU[e], v = p.eV[e];
+      const double zlo = std::min(p.z[u], p.z[v]);
+      const double zhi = std::max(p.z[u], p.z[v]);
+      bool crossed = false;
+      for (const double lv : levels)
+      {
+        crossed = crossed || (zlo <= lv && lv < zhi);
+      }
+      if (!crossed)
+      {
+        continue;
+      }
+      const double mx = 0.5 * (wxAt(p, u) + wxAt(p, v));
+      const double my = 0.5 * (wyAt(p, u) + wyAt(p, v));
+      double cdDummy = 0.0;
+      const double cd = nearestCornerM(corners, mx, my, &cdDummy);
+      if (!corners.empty() && cd <= cornerM)
+      {
+        continue; // justified: the source chart itself turns here
+      }
+      if (k.phiDeg > worstScore)
+      {
+        worstScore = k.phiDeg;
+        worstE = eid;
+      }
+    }
+    if (worstE < 0)
+    {
+      break;
+    }
+    const int uBefore = unjustifiedCount(p, eps, levels, corners, cornerM);
+    bool done = false;
+    for (const int f : {p.eF1[static_cast<std::size_t>(worstE)], p.eF2[static_cast<std::size_t>(worstE)]})
+    {
+      if (f < 0 || p.fCrop[static_cast<std::size_t>(f)] != 0)
+      {
+        continue;
+      }
+      InsertAttempt att = attemptInsert(p, ll, f, eps, sweeps);
+      if (!att.placed)
+      {
+        continue;
+      }
+      const int uAfter = unjustifiedCount(p, eps, levels, corners, cornerM);
+      if (att.gain > mu || uAfter < uBefore)
+      {
+        done = true;
+        ++st.kept;
+        break;
+      }
+      undoInsert(p, att);
+    }
+    if (!done)
+    {
+      ++st.rejected;
+      blocked.emplace(std::min(p.eU[static_cast<std::size_t>(worstE)], p.eV[static_cast<std::size_t>(worstE)]),
+                      std::max(p.eU[static_cast<std::size_t>(worstE)], p.eV[static_cast<std::size_t>(worstE)]));
+    }
+  }
+  st.eEnd = energyStats(p, eps).total;
+  return st;
+}
 
 double turnSigned(const Point &p0, const Point &p1, const Point &p2)
 {
@@ -1578,6 +1932,7 @@ void reportAll(const Patch &p, const LabInput &in, const LabArgs &a)
     levels = chartLevelsUnique(in.chart);
   }
   printIsoCards(p, levels);
+  printKinkCards(p, a.eps, levels, in.corners, a.cornerM);
   const PatchView view = buildView(p);
   if (a.haveProbe)
   {
@@ -1630,6 +1985,15 @@ int main(int argc, char **argv)
   {
     const int moved = relaxZSweep(p, a.eps, a.sweeps);
     std::printf("RELAXZ moved=%d\n", moved);
+  }
+  if (a.insertKinkN > 0)
+  {
+    const LevelLines ll = buildLevelLines(in.chart);
+    p.invd = a.invd;
+    const KinkInsertStats ks =
+        kinkInsert(p, ll, a.eps, a.mu, a.insertKinkN, 12, chartLevelsUnique(in.chart), in.corners, a.cornerM);
+    std::printf("INSERTK kept=%d rejected=%d invalid=%d E=%.6g -> %.6g\n", ks.kept, ks.rejected, ks.invalid,
+                ks.eStart, ks.eEnd);
   }
   reportAll(p, in, a);
   return 0;
