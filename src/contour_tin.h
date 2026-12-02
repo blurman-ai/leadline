@@ -28,6 +28,11 @@ struct IsoLevel
 // Face-marching over TIN: on each face, level crosses exactly 2 straddling edges → one
 // segment (P1-linear depth). Walls are barriers by construction (per-face cut). See DECISIONS.
 IsoLevel contourLevel(const TinField &tin, double level);
+
+// Masked variant: faces with skipFace[f] == true produce no segment. Used to keep underwater
+// isobaths off charted LNDARE land (see land_mask.h). Empty mask = no filtering.
+IsoLevel contourLevel(const TinField &tin, double level, const std::vector<bool> &skipFace);
+
 std::vector<IsoLevel> contourLevels(const TinField &tin, const std::vector<double> &levels);
 
 } // namespace leadline

@@ -65,7 +65,9 @@ int faceCrossings(const std::vector<Point> &v, const std::array<int, 3> &idx, co
 
 } // namespace
 
-IsoLevel contourLevel(const TinField &tin, double level)
+IsoLevel contourLevel(const TinField &tin, double level) { return contourLevel(tin, level, {}); }
+
+IsoLevel contourLevel(const TinField &tin, double level, const std::vector<bool> &skipFace)
 {
   IsoLevel out;
   out.level = level;
@@ -73,6 +75,10 @@ IsoLevel contourLevel(const TinField &tin, double level)
   const std::vector<Triangle> &tris = tin.ct.mesh.triangles;
   for (int f = 0; f < static_cast<int>(tris.size()); ++f)
   {
+    if (static_cast<std::size_t>(f) < skipFace.size() && skipFace[static_cast<std::size_t>(f)])
+    {
+      continue;
+    }
     const Triangle &t = tris[static_cast<std::size_t>(f)];
     assert(orient2d(v[static_cast<std::size_t>(t.a)], v[static_cast<std::size_t>(t.b)],
                     v[static_cast<std::size_t>(t.c)]) != 0); // trip-wire: zero-area face

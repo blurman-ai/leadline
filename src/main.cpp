@@ -31,6 +31,7 @@
 #include "interpolate/hormann_profile.h"
 #include "interpolate/refine.h"
 #include "interpolate/sample.h"
+#include "land_mask.h"
 #include "point.h"
 #include "preprocess/contour_collapse.h"
 #include "quantizer.h"
@@ -39,6 +40,7 @@
 #include "tin_field.h"
 #include "truth_field.h"
 #include "validate/error_metrics.h"
+#include "validate/isobath_invariants.h"
 #include "validate/lab_scene.h"
 #include "validate/point_probe.h"
 #include "validate/upscale_audit.h"
@@ -165,11 +167,18 @@ std::vector<leadline::IsoLevel> densifyChart(const leadline::SparseChart &chart,
   leadline::resolveWallNodeDepth(leadline::buildDcel(ct), in);
   const leadline::TinField tin = leadline::buildTinField(ct, in.depth);
   const std::vector<double> levels = leadline::densifiedLevels(chart, p);
+  const std::vector<bool> landMask = leadline::landFaceMask(tin, chart);
   if (!adaptive)
   {
-    return leadline::contourLevels(tin, levels);
+    std::vector<leadline::IsoLevel> out;
+    out.reserve(levels.size());
+    for (const double level : levels)
+    {
+      out.push_back(level > 0.0 ? leadline::contourLevel(tin, level, landMask) : leadline::contourLevel(tin, level));
+    }
+    return out;
   }
-  return leadline::densifyAdaptive(tin, chart.scaleX, p, levels);
+  return leadline::densifyAdaptive(tin, chart.scaleX, p, levels, landMask);
 }
 
 bool isFlag(const char *a)
@@ -272,6 +281,12 @@ int cmdDensify(int argc, char **argv)
         flags.naive ? densifyChart(chart, p, adaptive) : leadline::densifyChartStrip(chart, p, adaptive, strip);
     DensifyRun run{&p, adaptive, &chart, argv[3]};
     writeDensifyOutput(run, isos, flags.naive ? nullptr : &strip);
+    if (!flags.naive)
+    {
+      const leadline::IsobathInvariantStats st = leadline::checkIsobathInvariants(strip.tin, chart, isos);
+      std::printf("densify invariants: dangling_interior_ends=%ld isobath_on_land=%ld (levels=%ld segments=%ld)\n",
+                  st.danglingInteriorEnds, st.isobathOnLand, st.levels, st.segments);
+    }
   }
   catch (const std::exception &e)
   {

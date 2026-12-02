@@ -253,6 +253,10 @@ Tests assert the invariants, not just that code runs (BRIEF.md §7):
   deviation).
 - **Bracket:** any synthetic isobath between two source contours stays numerically
   between them (a 12 m line never leaves 10–15); count violations, target 0.
+- **Isobath continuity & land mask (#151):** an extracted isobath cannot break in open
+  water (`dangling_interior_ends == 0`; degree-1 endpoints are allowed only on TIN/chart
+  boundaries, `WALL` break-lines, or `LNDARE` coastline/land edges), and no underwater
+  (`L > 0`) isobath segment may enter charted `LNDARE` land polygons (`isobath_on_land == 0`).
 - **Predicate exactness:** near-collinear / long-edge cases where `double` flips sign
   must yield the correct exact sign.
 - **Fidelity & the headline number:** synthetic-vs-truth RMSE/mean-abs/max per region,

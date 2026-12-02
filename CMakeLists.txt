@@ -55,6 +55,7 @@ add_library(leadline_core
   src/preprocess/contour_collapse.cpp
   src/dcel.cpp
   src/tin_field.cpp
+  src/land_mask.cpp
   src/contour_tin.cpp
   src/densify.cpp
   src/stage4.cpp
@@ -117,6 +118,7 @@ add_library(leadline_core
   src/geomorph/sliver.cpp
   src/geomorph/skeleton.cpp
   src/validate/surface_diag.cpp
+  src/validate/isobath_invariants.cpp
   src/validate/section_probe.cpp
   src/validate/strip_bench.cpp
   src/debug/probe.cpp
@@ -431,6 +433,7 @@ add_executable(leadline_tests
   tests/strip_refine_test.cpp
   tests/strip_relax_test.cpp
   tests/strip_pipeline_test.cpp
+  tests/isobath_invariant_test.cpp
 )
 target_include_directories(leadline_tests PRIVATE tests)
 target_compile_definitions(leadline_tests PRIVATE

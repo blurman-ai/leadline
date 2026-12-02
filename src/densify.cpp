@@ -5,6 +5,8 @@
 #include <cstddef>
 #include <utility>
 
+#include "land_mask.h"
+
 namespace leadline
 {
 
@@ -68,27 +70,45 @@ int faceStride(const TinField &tin, int face, double scale, const DensifyParams 
   return std::clamp(stride, 1, p.maxStride);
 }
 
+namespace
+{
+
+// Thinning granularity is the WHOLE level: take the finest local stride anywhere along the level
+// and keep/drop every segment together. Dropping individual segments would leave degree-1 ends in
+// open water (isobath continuity invariant, #151); dropping a whole component/level cannot.
+int levelStride(const TinField &tin, double scale, const DensifyParams &p, const IsoLevel &level)
+{
+  int stride = p.maxStride;
+  for (const IsoSeg &s : level.segs)
+  {
+    if (s.face >= 0 && s.face < static_cast<int>(tin.ct.mesh.triangles.size()))
+    {
+      stride = std::min(stride, faceStride(tin, s.face, scale, p));
+    }
+  }
+  return std::max(1, stride);
+}
+
+} // namespace
+
 std::vector<IsoLevel> densifyAdaptive(const TinField &tin, double scale, const DensifyParams &p,
-                                      const std::vector<double> &levels)
+                                      const std::vector<double> &levels, const std::vector<bool> &skipFace)
 {
   std::vector<IsoLevel> out;
   out.reserve(levels.size());
   const double base = levels.empty() ? 0.0 : levels.front();
-  const int nFaces = static_cast<int>(tin.ct.mesh.triangles.size());
   for (const double level : levels)
   {
     const int idx = latticeIndex(level, base, p.interval);
-    IsoLevel full = contourLevel(tin, level);
-    IsoLevel kept;
-    kept.level = level;
-    for (const IsoSeg &s : full.segs)
+    const bool underwater = level > 0.0;
+    const IsoLevel full = underwater ? contourLevel(tin, level, skipFace) : contourLevel(tin, level);
+    if (full.segs.empty())
     {
-      if (s.face >= 0 && s.face < nFaces && idx % faceStride(tin, s.face, scale, p) == 0)
-      {
-        kept.segs.push_back(s);
-      }
+      out.push_back(IsoLevel{level, {}});
+      continue;
     }
-    out.push_back(std::move(kept));
+    const int stride = levelStride(tin, scale, p, full);
+    out.push_back(idx % stride == 0 ? full : IsoLevel{level, {}});
   }
   return out;
 }
@@ -118,11 +138,18 @@ std::vector<IsoLevel> densifyChartStrip(const SparseChart &chart, const DensifyP
 {
   surfaceOut = buildStripSurface(chart);
   const std::vector<double> levels = densifiedLevels(chart, p);
+  const std::vector<bool> landMask = landFaceMask(surfaceOut.tin, chart);
   if (!adaptive)
   {
-    return contourLevels(surfaceOut.tin, levels);
+    std::vector<IsoLevel> out;
+    out.reserve(levels.size());
+    for (const double level : levels)
+    {
+      out.push_back(level > 0.0 ? contourLevel(surfaceOut.tin, level, landMask) : contourLevel(surfaceOut.tin, level));
+    }
+    return out;
   }
-  return densifyAdaptive(surfaceOut.tin, chart.scaleX, p, levels);
+  return densifyAdaptive(surfaceOut.tin, chart.scaleX, p, levels, landMask);
 }
 
 } // namespace leadline

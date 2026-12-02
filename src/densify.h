@@ -33,11 +33,12 @@ std::vector<double> densifiedLevels(const SparseChart &chart, const DensifyParam
 // 1 on dense faces, up to maxStride on sparse. Deterministic (integer from linear scale).
 [[nodiscard]] int faceStride(const TinField &tin, int face, double scale, const DensifyParams &p);
 
-// Density-adaptive densification: slices TIN by base levels, but on each face keeps
-// only levels whose ordinal in the grid is divisible by face's local stride. Bracket
-// holds (isobath still strictly between face corner depths). Deterministic.
+// Density-adaptive densification: slices TIN by base levels, thinning WHOLE levels only — a level
+// whose lattice ordinal is not divisible by the coarsest local stride found along it is dropped
+// entirely. Never drops individual segments, so an emitted isobath stays 1-manifold (continuity
+// invariant). skipFace masks land faces for L > 0 (see land_mask.h); empty = no mask. Deterministic.
 std::vector<IsoLevel> densifyAdaptive(const TinField &tin, double scale, const DensifyParams &p,
-                                      const std::vector<double> &levels);
+                                      const std::vector<double> &levels, const std::vector<bool> &skipFace = {});
 
 // The strip-densified product surface (#148): Stage-3 build -> #146 strip-aware refinement ->
 // #147 sounding-aware relaxation of the Steiner depths. input keeps the append-only node order, so
