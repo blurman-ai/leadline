@@ -58,6 +58,29 @@ CLAUDE.md §1). Expands as new concepts emerge.
 - **Kill** — fallback: if oblique sliver still arises in feature-location, insert vertex on feature AXIS (channel bed) with
   correct Z; does not reverse alignment. *task 077, project policy.*
 
+## Elastic-kinks (2D edge-kink tension, night 144)
+
+- **2D edge-kink tension tau(e)** — bending price of a FREE interior TIN edge:
+  tau = |z_B - z_A| * max(0, phi - phi_allow) / d_e with phi = 1 - (g1.g2)/(|g1||g2|) in WORLD-metre
+  gradients (per-axis quant). Every isobath crossing e bends by theta(e) = angle(g1,g2) and the
+  depth measure is |z_B - z_A|, so tau is the level-integrated kink load (~ int kappa^2 ds); phi ~
+  theta^2/2 is already the quadratic term — do NOT square it. NO eps^2 in the denominator: it makes
+  exactly-parallel gradients carry phantom tension (the plane unit test guards this). Flat faces
+  carry zero tension by construction — watch flat_faces for plateau escapes. DDT family with a NEW
+  cost function. *Dyn, Levin & Rippa 1990; Rippa 1992 (thin-along-feature sliver exception).*
+- **phi_allow (source-turning allowance)** — a chart whose own isobaths turn nearby may carry kinks
+  there: allowanceDeg(e) = min(90, A * sum(turn(v)·exp(-d(v,e)/R))) over STITCHED source-contour
+  vertices (raw chart segments are unchained; stitch first), R ~ 2 x median contour link, converted
+  to phi units as (1-cos). Measured stratification: smoothed synthetic chart 100% of E exempt,
+  GR strait 45% exempt, sparse-rung fjord wall ~0% exempt. One dimensionless parameter A.
+  *Same Dyn-Levin-Rippa DDT family; the stitched-turn field is the project's own design.*
+- **Kink audit (kink_audit)** — allowance-aware census: energy totals, per-level crossed/k30/k45/
+  u30/u45/u45m cards (u45m = MID-EDGE crossings only — near-endpoint crossings blend through the
+  vertex and understate the turn), worst edges. Diagnostic/QC eye, not a densify step.
+- **Foldback** — an edge with theta(e) near 180 deg: gradients ANTI-parallel across it, the
+  extracted isobath reverses direction (direction fold, seen as 180 deg stitched turns / LREC
+  direction reversals). Distinct from a mere sharp kink.
+
 ## Geomorphology over TIN
 
 - **Per-face gradient / slope** — inclination computed on TIN face.

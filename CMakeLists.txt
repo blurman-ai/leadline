@@ -120,6 +120,7 @@ add_library(leadline_core
   src/validate/isobath_invariants.cpp
   src/validate/section_probe.cpp
   src/validate/strip_bench.cpp
+  src/validate/kink_audit.cpp
   src/debug/probe.cpp
 )
 target_include_directories(leadline_core PUBLIC src)
@@ -433,6 +434,7 @@ add_executable(leadline_tests
   tests/scoreboard_test.cpp
   tests/strip_bench_test.cpp
   tests/depare_index_test.cpp
+  tests/kink_audit_test.cpp
   tests/strip_refine_test.cpp
   tests/strip_relax_test.cpp
   tests/strip_pipeline_test.cpp

@@ -37,9 +37,9 @@
 #include "interpolate/clough_tocher.h"
 #include "interpolate/hormann_profile.h"
 #include "interpolate/sample.h"
-#include "predicates.h"
 #include "interpolate/strip_refine.h"
 #include "interpolate/strip_relax.h"
+#include "predicates.h"
 #include "quantizer.h"
 #include "stage4.h"
 #include "tin_field.h"
@@ -75,7 +75,7 @@ struct Win
 
 struct LabArgs
 {
-  std::string scene;          // "curvy" or "chart"
+  std::string scene; // "curvy" or "chart"
   std::string chartPath;
   std::string truthChartPath; // Band-5 SOUNDG truth (world positions)
   std::string truthGridPath;  // text TruthField (curvy / trench_80 class)
@@ -88,20 +88,20 @@ struct LabArgs
   double probeX = 0.0;  // --probe WX WY: sample the patch surface at this world point
   double probeY = 0.0;
   bool haveProbe = false;
-  bool flipKink = false;  // --flip-kink: kink-driven DDT edge flips (cycle 1)
+  bool flipKink = false;    // --flip-kink: kink-driven DDT edge flips (cycle 1)
   bool flipNoGuard = false; // --flip-noguard: disable the sliver guard (diagnostic only)
-  double flipGain = 0.0;  // --flip-gain G: minimum local energy drop for a flip
-  int flipMax = 100000;   // --flip-passes N: flip budget
-  int insertN = 0;        // --insert N: tension-driven Steiner insertion budget (cycle 2)
-  double mu = 0.01;       // --mu X: keep an insertion only if dE < -X (complexity cost, tau units)
-  int sweeps = 30;        // --sweeps K: z-descent sweep ceiling
-  bool relaxZ = false;    // --relax-z: z-only coordinate descent on free vertices
-  int insertKinkN = 0;    // --insert-kink N: directed insertion at crossed kinked edges (cycle 3)
-  double cornerM = 100.0; // --corner-m M: kinks farther than M from a source corner are unjustified
-  bool invd = false;      // --invd: drop the /d weighting from tau (formulation experiment)
-  int ctK = 0;            // --ct K: also march a K-lattice Clough-Tocher display surface (baseline)
-  double allow = 0.0;     // --allow A: phi_allow from source turning density (A deg per unit turn)
-  bool moveXY = false;    // --move-xy: +-1 grid-cell moves of free vertices (cycle 6 ablation)
+  double flipGain = 0.0;    // --flip-gain G: minimum local energy drop for a flip
+  int flipMax = 100000;     // --flip-passes N: flip budget
+  int insertN = 0;          // --insert N: tension-driven Steiner insertion budget (cycle 2)
+  double mu = 0.01;         // --mu X: keep an insertion only if dE < -X (complexity cost, tau units)
+  int sweeps = 30;          // --sweeps K: z-descent sweep ceiling
+  bool relaxZ = false;      // --relax-z: z-only coordinate descent on free vertices
+  int insertKinkN = 0;      // --insert-kink N: directed insertion at crossed kinked edges (cycle 3)
+  double cornerM = 100.0;   // --corner-m M: kinks farther than M from a source corner are unjustified
+  bool invd = false;        // --invd: drop the /d weighting from tau (formulation experiment)
+  int ctK = 0;              // --ct K: also march a K-lattice Clough-Tocher display surface (baseline)
+  double allow = 0.0;       // --allow A: phi_allow from source turning density (A deg per unit turn)
+  bool moveXY = false;      // --move-xy: +-1 grid-cell moves of free vertices (cycle 6 ablation)
   std::string levelsCsv;
 };
 
@@ -114,8 +114,8 @@ struct CornerSrc
 
 struct LabInput
 {
-  SparseChart chart;     // possibly thinned by --holdout
-  SparseChart fullChart; // pre-holdout (corner source)
+  SparseChart chart;                                    // possibly thinned by --holdout
+  SparseChart fullChart;                                // pre-holdout (corner source)
   TruthField truth{GridSpec{1, 1, 0.0, 0.0, 1.0, 1.0}}; // valid when truthGrid
   SparseChart truthChart;
   bool truthGrid = false;
@@ -209,20 +209,20 @@ struct Patch
   std::vector<Point> verts; // patch-local integer vertices
   std::vector<double> z;    // depths (m), aligned with verts
   std::vector<Triangle> tris;
-  std::vector<std::array<int, 3>> tE;         // face -> its 3 edge ids
-  std::vector<int> eU, eV;                    // edge endpoints (patch-local)
-  std::vector<int> eF1, eF2;                  // edge -> adjacent faces; eF2 < 0 = crop side
-  std::vector<unsigned char> eCon;            // constrained edge (source chart)
-  std::vector<unsigned char> eWall;           // wall edge (source chart)
-  std::vector<unsigned char> fCrop;           // face touches the crop boundary -> frozen
-  std::set<std::pair<int, int>> conSet;       // canonical constrained pairs (patch-local)
-  std::set<std::pair<int, int>> wallSet;      // canonical wall pairs (patch-local)
-  int origCount = 0;                          // verts [0, origCount) = pinned source chart vertices
-  std::vector<double> vLo, vHi;               // depth bracket per FREE vertex (strict inside)
-  bool invd = false;                          // tau weighting experiment: drop the /d factor
-  const TurnField *tf = nullptr;              // source-turn field for phi_allow (null = off)
-  double allowA = 0.0;                        // allowance scale A (deg of allowed turn per unit source turn)
-  double allowR = 100.0;                      // allowance decay radius (world m)
+  std::vector<std::array<int, 3>> tE;    // face -> its 3 edge ids
+  std::vector<int> eU, eV;               // edge endpoints (patch-local)
+  std::vector<int> eF1, eF2;             // edge -> adjacent faces; eF2 < 0 = crop side
+  std::vector<unsigned char> eCon;       // constrained edge (source chart)
+  std::vector<unsigned char> eWall;      // wall edge (source chart)
+  std::vector<unsigned char> fCrop;      // face touches the crop boundary -> frozen
+  std::set<std::pair<int, int>> conSet;  // canonical constrained pairs (patch-local)
+  std::set<std::pair<int, int>> wallSet; // canonical wall pairs (patch-local)
+  int origCount = 0;                     // verts [0, origCount) = pinned source chart vertices
+  std::vector<double> vLo, vHi;          // depth bracket per FREE vertex (strict inside)
+  bool invd = false;                     // tau weighting experiment: drop the /d factor
+  const TurnField *tf = nullptr;         // source-turn field for phi_allow (null = off)
+  double allowA = 0.0;                   // allowance scale A (deg of allowed turn per unit source turn)
+  double allowR = 100.0;                 // allowance decay radius (world m)
   [[nodiscard]] TinField tin() const
   {
     return buildTinField(ConstrainedTriangulation{Triangulation{verts, tris}, {}}, z);
@@ -265,8 +265,8 @@ struct EnergyStats
   double maxTau = 0.0;
   double meanTau = 0.0;
   double p90Tau = 0.0;
-  int edges = 0;   // counted (free, interior, non-frozen) edges
-  int kinked = 0;  // counted edges with tau > 0
+  int edges = 0;  // counted (free, interior, non-frozen) edges
+  int kinked = 0; // counted edges with tau > 0
   int flatFaces = 0;
   int slivers = 0; // faces with min interior angle < 5 deg
   int faces = 0;
@@ -679,8 +679,7 @@ Patch cropPatch(const Stage4Mesh &mesh, const Win &win)
       continue;
     }
     const Triangle &t = trisAll[f];
-    const Triangle q{remapVert(p, remap, tin, t.a), remapVert(p, remap, tin, t.b),
-                     remapVert(p, remap, tin, t.c)};
+    const Triangle q{remapVert(p, remap, tin, t.a), remapVert(p, remap, tin, t.b), remapVert(p, remap, tin, t.c)};
     p.tris.push_back(q);
   }
   for (const ConstraintSegment &c : tin.ct.constrained)
@@ -760,7 +759,8 @@ EdgeKink edgeKink(const Patch &p, int e, double eps)
   const double dot = g1.gx * g2.gx + g1.gy * g2.gy;
   const double cosT = std::clamp(dot / (g1.mag * g2.mag), -1.0, 1.0);
   k.phiDeg = deg(std::acos(cosT));
-  k.phi = 1.0 - dot / (g1.mag * g2.mag + eps * eps);
+  // eps^2 bias removed: with the flat guard in place, exactly parallel gradients must give phi == 0.
+  k.phi = 1.0 - dot / (g1.mag * g2.mag);
   if (p.tf != nullptr && p.allowA > 0.0)
   {
     const double mx = 0.5 * (wxAt(p, u) + wxAt(p, v));
@@ -782,7 +782,11 @@ double minAngleDeg(const Patch &p, int f)
   const double b = std::hypot(ax - cx, ay - cy);
   const double c = std::hypot(ax - bx, ay - by);
   const auto ang = [a, b, c](double opp, double s1, double s2)
-  { return (opp > 0.0 && s1 > 0.0 && s2 > 0.0) ? std::acos(std::clamp((s1 * s1 + s2 * s2 - opp * opp) / (2.0 * s1 * s2), -1.0, 1.0)) : kPi; };
+  {
+    return (opp > 0.0 && s1 > 0.0 && s2 > 0.0)
+               ? std::acos(std::clamp((s1 * s1 + s2 * s2 - opp * opp) / (2.0 * s1 * s2), -1.0, 1.0))
+               : kPi;
+  };
   double best = ang(a, b, c);
   best = std::min(best, ang(b, a, c));
   return deg(std::min(best, ang(c, a, b)));
@@ -802,7 +806,11 @@ double minAngleDeg3(const Patch &p, int a, int b, int c)
   const double lb = std::hypot(ax - cx, ay - cy);
   const double lc = std::hypot(ax - bx, ay - by);
   const auto ang = [a, b, c](double opp, double s1, double s2)
-  { return (opp > 0.0 && s1 > 0.0 && s2 > 0.0) ? std::acos(std::clamp((s1 * s1 + s2 * s2 - opp * opp) / (2.0 * s1 * s2), -1.0, 1.0)) : kPi; };
+  {
+    return (opp > 0.0 && s1 > 0.0 && s2 > 0.0)
+               ? std::acos(std::clamp((s1 * s1 + s2 * s2 - opp * opp) / (2.0 * s1 * s2), -1.0, 1.0))
+               : kPi;
+  };
   double best = ang(la, lb, lc);
   best = std::min(best, ang(lb, la, lc));
   return deg(std::min(best, ang(lc, la, lb)));
@@ -925,8 +933,8 @@ int thirdCornerOfFace(const Patch &p, int f, int a, int b)
 
 // tau of a quad-outer edge (a,b): local quad face contributes third corner x, the untouched
 // neighbour (or nothing — boundary/frozen/constrained) contributes its own third corner.
-double outerTau(const Patch &p, const std::map<std::pair<int, int>, int> &edgeOf, int a, int b, int x,
-                int localFace, double eps)
+double outerTau(const Patch &p, const std::map<std::pair<int, int>, int> &edgeOf, int a, int b, int x, int localFace,
+                double eps)
 {
   const int nf = otherFace(p, edgeOf, a, b, localFace);
   const int ny = nf >= 0 ? thirdCornerOfFace(p, nf, a, b) : -1;
@@ -934,8 +942,8 @@ double outerTau(const Patch &p, const std::map<std::pair<int, int>, int> &edgeOf
 }
 
 // Local kink energy of the quad around edge uv (5 terms): the diagonal plus the 4 outer edges.
-double quadEnergy(const Patch &p, const QuadCand &q, const std::map<std::pair<int, int>, int> &edgeOf,
-                  int localFace, bool flipped, double eps)
+double quadEnergy(const Patch &p, const QuadCand &q, const std::map<std::pair<int, int>, int> &edgeOf, int localFace,
+                  bool flipped, double eps)
 {
   const int u = q.u, v = q.v, c1 = q.c1, c2 = q.c2;
   if (flipped) // new diagonal (c1,c2), new faces (c1,u,c2) and (c1,c2,v)
@@ -1089,8 +1097,8 @@ void flipDiag(const Patch &p, double eps, double minGain)
       ++sliver;
     }
   }
-  std::printf("FLIPDIAG edges=%zu cands=%d convex=%d gainPos=%d bestGain=%.6g sliverRej=%d\n", p.eU.size(),
-              cands, convex, gainPos, bestGain, sliver);
+  std::printf("FLIPDIAG edges=%zu cands=%d convex=%d gainPos=%d bestGain=%.6g sliverRej=%d\n", p.eU.size(), cands,
+              convex, gainPos, bestGain, sliver);
 }
 
 EnergyStats energyStats(const Patch &p, double eps)
@@ -1138,9 +1146,8 @@ EnergyStats energyStats(const Patch &p, double eps)
 void printEnergy(const Patch &p, double eps)
 {
   const EnergyStats st = energyStats(p, eps);
-  std::printf("ENERGY E=%.6g edges=%d kinked=%d mean=%.6g max=%.6g p90=%.6g flat_faces=%d/%d slivers=%d\n",
-              st.total, st.edges, st.kinked, st.meanTau, st.maxTau, st.p90Tau, st.flatFaces, st.faces,
-              st.slivers);
+  std::printf("ENERGY E=%.6g edges=%d kinked=%d mean=%.6g max=%.6g p90=%.6g flat_faces=%d/%d slivers=%d\n", st.total,
+              st.edges, st.kinked, st.meanTau, st.maxTau, st.p90Tau, st.flatFaces, st.faces, st.slivers);
 }
 
 double nearestCornerM(const std::vector<CornerSrc> &corners, double wx, double wy, double *outDeg)
@@ -1193,8 +1200,8 @@ double medianContourLinkM(const SparseChart &chart, const Quantizer &quant)
   {
     for (const Segment &sg : c.segments)
     {
-      len.push_back(std::hypot(quant.toWorldX(sg.a.x) - quant.toWorldX(sg.b.x),
-                               quant.toWorldY(sg.a.y) - quant.toWorldY(sg.b.y)));
+      len.push_back(
+          std::hypot(quant.toWorldX(sg.a.x) - quant.toWorldX(sg.b.x), quant.toWorldY(sg.a.y) - quant.toWorldY(sg.b.y)));
     }
   }
   if (len.empty())
@@ -1311,9 +1318,12 @@ int moveXYSweep(Patch &p, double eps, int maxSweeps)
           {
             const Triangle t = p.tris[static_cast<std::size_t>(f)];
             const auto o2 = [&](int a, int b, int c)
-            { return orient2d(p.verts[static_cast<std::size_t>(a)] == base ? cand : p.verts[static_cast<std::size_t>(a)],
-                              p.verts[static_cast<std::size_t>(b)] == base ? cand : p.verts[static_cast<std::size_t>(b)],
-                              p.verts[static_cast<std::size_t>(c)] == base ? cand : p.verts[static_cast<std::size_t>(c)]); };
+            {
+              return orient2d(
+                  p.verts[static_cast<std::size_t>(a)] == base ? cand : p.verts[static_cast<std::size_t>(a)],
+                  p.verts[static_cast<std::size_t>(b)] == base ? cand : p.verts[static_cast<std::size_t>(b)],
+                  p.verts[static_cast<std::size_t>(c)] == base ? cand : p.verts[static_cast<std::size_t>(c)]);
+            };
             if (o2(t.a, t.b, t.c) <= 0)
             {
               degenerate = true;
@@ -1388,14 +1398,14 @@ double faceTension(const Patch &p, int f, double eps)
 Point snappedCentroid(const Patch &p, int f, const std::set<std::pair<std::int64_t, std::int64_t>> &taken)
 {
   const Triangle &t = p.tris[static_cast<std::size_t>(f)];
-  const Point w{static_cast<std::int64_t>(std::llround(
-                    (static_cast<double>(p.verts[static_cast<std::size_t>(t.a)].x) +
-                     static_cast<double>(p.verts[static_cast<std::size_t>(t.b)].x) +
-                     static_cast<double>(p.verts[static_cast<std::size_t>(t.c)].x)) / 3.0)),
-                static_cast<std::int64_t>(std::llround(
-                    (static_cast<double>(p.verts[static_cast<std::size_t>(t.a)].y) +
-                     static_cast<double>(p.verts[static_cast<std::size_t>(t.b)].y) +
-                     static_cast<double>(p.verts[static_cast<std::size_t>(t.c)].y)) / 3.0))};
+  const Point w{static_cast<std::int64_t>(std::llround((static_cast<double>(p.verts[static_cast<std::size_t>(t.a)].x) +
+                                                        static_cast<double>(p.verts[static_cast<std::size_t>(t.b)].x) +
+                                                        static_cast<double>(p.verts[static_cast<std::size_t>(t.c)].x)) /
+                                                       3.0)),
+                static_cast<std::int64_t>(std::llround((static_cast<double>(p.verts[static_cast<std::size_t>(t.a)].y) +
+                                                        static_cast<double>(p.verts[static_cast<std::size_t>(t.b)].y) +
+                                                        static_cast<double>(p.verts[static_cast<std::size_t>(t.c)].y)) /
+                                                       3.0))};
   const auto &V = p.verts;
   const auto o = [&V](int a, int b, const Point &q)
   { return orient2d(V[static_cast<std::size_t>(a)], V[static_cast<std::size_t>(b)], q); };
@@ -1468,8 +1478,8 @@ InsertStats tensionInsert(Patch &p, const LevelLines &ll, double eps, double mu,
       hi = std::max(hs.l1, hs.l2);
     }
     const double zW = hs.ok ? std::clamp(hs.c1, lo + 1e-9 * (hi - lo), hi - 1e-9 * (hi - lo)) : zP1;
-    std::printf("INSERTV f=%d tau=%.6g hs_ok=%d bracket=(%.3f,%.3f) zP1=%.3f zW=%.3f\n", worst, worstTau,
-                hs.ok ? 1 : 0, lo, hi, zP1, zW);
+    std::printf("INSERTV f=%d tau=%.6g hs_ok=%d bracket=(%.3f,%.3f) zP1=%.3f zW=%.3f\n", worst, worstTau, hs.ok ? 1 : 0,
+                lo, hi, zP1, zW);
     const int v = static_cast<int>(p.verts.size());
     p.verts.push_back(w);
     p.z.push_back(zW);
@@ -1529,8 +1539,7 @@ struct KinkCard
   double meanTheta = 0.0;
 };
 
-KinkCard kinkCardAt(const Patch &p, double level, double eps, const std::vector<CornerSrc> &corners,
-                    double cornerM)
+KinkCard kinkCardAt(const Patch &p, double level, double eps, const std::vector<CornerSrc> &corners, double cornerM)
 {
   KinkCard c;
   c.level = level;
@@ -1702,7 +1711,8 @@ InsertAttempt attemptInsert(Patch &p, const LevelLines &ll, int f, double eps, i
   }
   const double eStart = energyStats(p, eps).total;
   const double zP1 = (p.z[static_cast<std::size_t>(orig.a)] + p.z[static_cast<std::size_t>(orig.b)] +
-                      p.z[static_cast<std::size_t>(orig.c)]) / 3.0;
+                      p.z[static_cast<std::size_t>(orig.c)]) /
+                     3.0;
   const HormannSample hs = hormannAtDepth(ll, {static_cast<double>(w.x), static_cast<double>(w.y)}, zP1);
   double lo = zP1;
   double hi = zP1;
@@ -1768,8 +1778,7 @@ void undoInsert(Patch &p, const InsertAttempt &att)
 // Directed insertion: target the worst UNJUSTIFIED kink on an edge crossed by a chart level; keep
 // the insertion if it releases energy (gain > mu) OR reduces the unjustified-kink count.
 KinkInsertStats kinkInsert(Patch &p, const LevelLines &ll, double eps, double mu, int budget, int sweeps,
-                           const std::vector<double> &levels, const std::vector<CornerSrc> &corners,
-                           double cornerM)
+                           const std::vector<double> &levels, const std::vector<CornerSrc> &corners, double cornerM)
 {
   KinkInsertStats st;
   st.eStart = energyStats(p, eps).total;
@@ -1886,9 +1895,9 @@ IsoCard isoCardAt(const TinField &tin, const Quantizer &quant, double level)
   {
     for (std::size_t i = 0; i + 1 < poly.size(); ++i)
     {
-      c.lenM += std::hypot(static_cast<double>(poly[i + 1].x - poly[i].x),
-                           static_cast<double>(poly[i + 1].y - poly[i].y)) /
-                quant.scaleX();
+      c.lenM +=
+          std::hypot(static_cast<double>(poly[i + 1].x - poly[i].x), static_cast<double>(poly[i + 1].y - poly[i].y)) /
+          quant.scaleX();
     }
     for (std::size_t i = 1; i + 1 < poly.size(); ++i)
     {
@@ -1961,10 +1970,7 @@ void printTruth(const TruthStats &st, const char *kind)
   std::printf("TRUTH %s n=%d rmse=%.4f mean=%+.4f maxAbs=%.4f\n", kind, st.n, st.rmse, st.mean, st.maxAbs);
 }
 
-std::optional<double> viewSample(const PatchView &v, Point q)
-{
-  return sampleDepth(v.tin, v.dcel, q);
-}
+std::optional<double> viewSample(const PatchView &v, Point q) { return sampleDepth(v.tin, v.dcel, q); }
 
 TruthStats truthGridCard(const Patch &p, const PatchView &v, const TruthField &truth, const Win &win)
 {
@@ -2089,9 +2095,9 @@ TruthStats truthOrigCard(const Patch &p, const PatchView &v, const SparseChart &
   std::sort(worst.begin(), worst.end(), [](const Bad &a, const Bad &b) { return std::fabs(a.err) > std::fabs(b.err); });
   for (std::size_t i = 0; i < worst.size() && i < 3; ++i)
   {
-    std::printf("ORIGQ err=%+.4f wx=%.2f wy=%.2f grid=(%lld,%lld) sampled=%.4f level=%.4f\n", worst[i].err,
-                worst[i].wx, worst[i].wy, static_cast<long long>(worst[i].gx), static_cast<long long>(worst[i].gy),
-                worst[i].z, worst[i].level);
+    std::printf("ORIGQ err=%+.4f wx=%.2f wy=%.2f grid=(%lld,%lld) sampled=%.4f level=%.4f\n", worst[i].err, worst[i].wx,
+                worst[i].wy, static_cast<long long>(worst[i].gx), static_cast<long long>(worst[i].gy), worst[i].z,
+                worst[i].level);
   }
   return truthFinish(st);
 }
@@ -2117,10 +2123,9 @@ void holdoutCard(const Patch &p, const LabInput &in, const LabArgs &a)
   const std::vector<Segment> recon = segsInWindow(toSegments(iso), p.quant, a.win);
   const std::vector<Segment> ref = segsInWindow(in.refSegs, p.quant, a.win);
   const StripDevStats dev = deviationStats(recon, ref, p.quant, a.stepM);
-  std::printf("HOLD L=%g recon_n=%d ref_n=%d mean=%.3f p95=%.3f max=%.3f worst=(%.1f,%.1f)\n", in.holdout,
-              dev.n, static_cast<int>(ref.size()), dev.mean, dev.p95, dev.max, dev.worstX, dev.worstY);
+  std::printf("HOLD L=%g recon_n=%d ref_n=%d mean=%.3f p95=%.3f max=%.3f worst=(%.1f,%.1f)\n", in.holdout, dev.n,
+              static_cast<int>(ref.size()), dev.mean, dev.p95, dev.max, dev.worstX, dev.worstY);
 }
-
 
 // --- cycle 5: Clough-Tocher display-surface baseline -----------------------------------------
 
@@ -2148,17 +2153,16 @@ TinField ctLatticeTin(const Patch &p, int k)
         const double l2 = static_cast<double>(j) / k;
         const double l0 = 1.0 - l1 - l2;
         const Point q{static_cast<std::int64_t>(std::llround(l0 * p.verts[static_cast<std::size_t>(tri.a)].x +
-                                                           l1 * p.verts[static_cast<std::size_t>(tri.b)].x +
-                                                           l2 * p.verts[static_cast<std::size_t>(tri.c)].x)),
+                                                             l1 * p.verts[static_cast<std::size_t>(tri.b)].x +
+                                                             l2 * p.verts[static_cast<std::size_t>(tri.c)].x)),
                       static_cast<std::int64_t>(std::llround(l0 * p.verts[static_cast<std::size_t>(tri.a)].y +
-                                                           l1 * p.verts[static_cast<std::size_t>(tri.b)].y +
-                                                           l2 * p.verts[static_cast<std::size_t>(tri.c)].y))};
+                                                             l1 * p.verts[static_cast<std::size_t>(tri.b)].y +
+                                                             l2 * p.verts[static_cast<std::size_t>(tri.c)].y))};
         t.vertices.push_back(q);
         depth.push_back(cloughTocherAt(tin, af.vgrad, static_cast<int>(f), q));
       }
     }
-    const auto at = [base, k](int i, int j)
-    { return base + i * (k + 1) - i * (i - 1) / 2 + j; };
+    const auto at = [base, k](int i, int j) { return base + i * (k + 1) - i * (i - 1) / 2 + j; };
     for (int i = 0; i < k; ++i)
     {
       for (int j = 0; j < k - i; ++j)
@@ -2180,9 +2184,9 @@ void printCtIsoCards(const Patch &p, int k, const std::vector<double> &levels)
   for (const double lv : levels)
   {
     const IsoCard c = isoCardAt(ct, p.quant, lv);
-    std::printf(
-        "ISOCT L=%g comps=%d len=%.1fm turns=%d meanTurn=%.2fdeg maxTurn=%.2fdeg kink30=%d kink45=%d zig=%d (%.1f/100)\n",
-        c.level, c.comps, c.lenM, c.turns, c.meanTurnDeg, c.maxTurnDeg, c.kink30, c.kink45, c.zig, c.zigPer100);
+    std::printf("ISOCT L=%g comps=%d len=%.1fm turns=%d meanTurn=%.2fdeg maxTurn=%.2fdeg kink30=%d kink45=%d zig=%d "
+                "(%.1f/100)\n",
+                c.level, c.comps, c.lenM, c.turns, c.meanTurnDeg, c.maxTurnDeg, c.kink30, c.kink45, c.zig, c.zigPer100);
   }
 }
 
@@ -2259,8 +2263,8 @@ int main(int argc, char **argv)
   {
     const LevelLines ll = buildLevelLines(in.chart);
     const InsertStats is = tensionInsert(p, ll, a.eps, a.mu, a.insertN, 12);
-    std::printf("INSERT kept=%d rejected=%d invalid=%d E=%.6g -> %.6g\n", is.kept, is.rejected, is.invalid,
-                is.eBefore, is.eAfter);
+    std::printf("INSERT kept=%d rejected=%d invalid=%d E=%.6g -> %.6g\n", is.kept, is.rejected, is.invalid, is.eBefore,
+                is.eAfter);
   }
   if (a.relaxZ)
   {
@@ -2278,8 +2282,8 @@ int main(int argc, char **argv)
     p.invd = a.invd;
     const KinkInsertStats ks =
         kinkInsert(p, ll, a.eps, a.mu, a.insertKinkN, 12, chartLevelsUnique(in.chart), in.corners, a.cornerM);
-    std::printf("INSERTK kept=%d rejected=%d invalid=%d E=%.6g -> %.6g\n", ks.kept, ks.rejected, ks.invalid,
-                ks.eStart, ks.eEnd);
+    std::printf("INSERTK kept=%d rejected=%d invalid=%d E=%.6g -> %.6g\n", ks.kept, ks.rejected, ks.invalid, ks.eStart,
+                ks.eEnd);
   }
   reportAll(p, in, a);
   return 0;

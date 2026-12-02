@@ -315,3 +315,31 @@ Read-outs: the mechanism SCALES (deterministic, invariants hold, fidelity neutra
 82 s JP44MONC wall is the restart-on-flip scan (O(flips x E)); a production version would use a
 touched-edge queue (~0.5-2 s projected). The energy released is real but the fidelity/smoothness
 story does not change with scale: no Band-5 argument, marginal stitched gains (P2 meanTurn -17%).
+### Cycle 8 — src/ integration: kink_audit module + unit tests (and the segfault the gates caught)
+
+**Landed in src/ (per the ablation purge):** `src/validate/kink_audit.{h,cpp}` — the allowance-aware
+kink census ONLY. `TurnField` (stitched source-turning), `kinkAudit(tin, quant, chart, params)` ->
+energy totals + per-level cards (crossed/k30/k45/u30/u45/u45m) + worst edges. Flips, insertion,
+z/xy descent, count-rule keepers all STAY OUT of src/: the purge showed none earns a multi-patch
+improvement (flips: one stitched meanTurn win on P2, truth cost up to +1%; the rest inert or vetoed).
+Deduplication: the median-contour-link helper reuses `strip_detail::medianSegmentLenM` (archcheck
+found my copy of it as the 67th clone — back to the master baseline of 66).
+
+**Unit tests (tests/kink_audit_test.cpp, 5 cases):** plane -> E == 0; bend -> energy/turn counted,
+worst[0] == maxTau; allowance exempts source turns (same bend -> E == 0 with A=1); half-open
+crossing span (level AT the deep endpoint does NOT count); determinism (byte-equal reruns).
+
+**Two bugs the final gates caught (both after earlier "green" runs — the discipline exists for this):**
+1. **eps^2 denominator bias**: phi = 1 - dot/(|g1||g2| + eps^2) makes EXACTLY parallel gradients
+   carry phantom tension (~eps^2/m^2). The plane fixture failed `energy == 0`. Fixed in BOTH the
+   module and the lab tool: the flat guard (magnitude floor) already keeps the division safe; suite
+   numbers changed only in phantom-kinked counts (P3 1068 -> 1065).
+2. **Segfault in the refactored kinkAudit**: finalizeCards wrote res.cards[i] on an EMPTY vector
+   (accumulation had moved into CardSet; res.cards was never copied back). Shipped between test
+   runs; a full `./leadline_tests` run segfaulted at the kink tests. GDB -> 3-line fix -> 408/408.
+
+**Gate state at end of cycle 8:** ctest 408/408 green (5 new kink_audit cases); lint OK
+(cppcheck, lizard); clang-format-18 clean on all touched files (lint.sh's format step fails on THIS
+box only — ~/.local/bin/clang-format is a broken python shim; the real binary passes --dry-run
+--Werror on every file); archcheck duplication = 66 pairs == master baseline, 0 new clones.
+Suite reproduces all baseline cards (ORIG 0.0000 everywhere).

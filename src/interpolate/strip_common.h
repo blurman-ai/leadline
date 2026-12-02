@@ -26,10 +26,26 @@ inline double worldLen(const Quantizer &quant, double dxGrid, double dyGrid)
   return std::hypot(dxGrid / quant.scaleX(), dyGrid / quant.scaleY());
 }
 
+// Median world length of a segment list (world metres); 0.0 when empty.
+inline double medianSegmentLenM(const std::vector<Segment> &segs, const Quantizer &quant)
+{
+  std::vector<double> len;
+  for (const Segment &s : segs)
+  {
+    len.push_back(worldLen(quant, s.a.x - s.b.x, s.a.y - s.b.y));
+  }
+  if (len.empty())
+  {
+    return 0.0;
+  }
+  std::sort(len.begin(), len.end());
+  return len[len.size() / 2];
+}
+
 // Median world length of contour links (non-wall constraints) — the chart's own vertex spacing scale.
 inline double medianLinkM(const CdtInput &in, const Quantizer &quant)
 {
-  std::vector<double> len;
+  std::vector<Segment> segs;
   for (const ConstraintSegment &c : in.constraints)
   {
     if (c.wall)
@@ -38,14 +54,9 @@ inline double medianLinkM(const CdtInput &in, const Quantizer &quant)
     }
     const Point &a = in.nodes[static_cast<std::size_t>(c.u)];
     const Point &b = in.nodes[static_cast<std::size_t>(c.v)];
-    len.push_back(worldLen(quant, a.x - b.x, a.y - b.y));
+    segs.push_back(Segment{a, b});
   }
-  if (len.empty())
-  {
-    return 0.0;
-  }
-  std::sort(len.begin(), len.end());
-  return len[len.size() / 2];
+  return medianSegmentLenM(segs, quant);
 }
 
 // Bucket key for world-metre spatial hash grids (deterministic std::map ordering).
