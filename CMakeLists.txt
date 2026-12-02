@@ -348,6 +348,10 @@ target_link_libraries(grid_to_chart PRIVATE leadline_core)
 add_executable(crossband_bench tools/crossband_bench.cpp)
 target_link_libraries(crossband_bench PRIVATE leadline_core)
 
+# --- elastic-kinks lab: patch crop + 2D edge-kink tension eyes -----------------------
+add_executable(patch_lab tools/patch_lab.cpp)
+target_link_libraries(patch_lab PRIVATE leadline_core)
+
 # --- tests ----------------------------------------------------------------
 enable_testing()
 add_executable(leadline_tests

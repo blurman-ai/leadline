@@ -1,0 +1,79 @@
+# Evolutionary Lab Log — Elastic Vertices, 2D Edge-Kink Tension & Tension-Driven Insertion
+
+_Branch:_ `glm/elastic-kinks`  
+_Clone:_ `/home/localadm/projects/leadline_glm_elastic_kinks`  
+_Started:_ 2026-12-02
+
+Log EVERY cycle of the self-learning loop below:
+- **Cycle N:** hypothesis / mechanism → text-eye observation → blind spot discovered & new diagnostic added (if any) → metrics across patches (internal energy `E` + external unjustified kinks / zig-zags / truth error) → lesson learned & next mutation.
+
+---
+
+## Starting Baseline (`97d51ca`: #151 continuity & land mask; densify default = naive, strip opt-in via `--strip`)
+
+- Hard invariants active: `originals == 0`, `bracket == 0`, `dangling_interior_ends == 0`, `isobath_on_land == 0`.
+- Current `strip_refine` + `strip_relax` places vertices at geometric centroids with Hormann/Laplace heights and never measures or optimizes 2D gradient-turn kinks across free TIN edges.
+
+---
+
+## Cycles
+
+### Cycle 0 — patch extractor + v1 text kink-optics (commit `lab(cycle 0)`)
+
+**Built:** `tools/patch_lab.cpp` (+ `backlog/glm/elastic_kinks/suite.sh`). Crop = face-subset of the
+FULL-chart CDT (all 3 corners inside the world-metre window; original triangulation preserved — a crop
+cannot create kinks). Patch edges classified: constrained / wall / crop-boundary; faces touching the
+crop boundary FROZEN and excluded from tau. Energy exactly as briefed:
+`tau(e) = |z_B - z_A| * phi(e) / d_e`, `phi = 1 - g1.g2/(|g1||g2| + eps^2)`, gradients in WORLD metres
+(per-axis quant), flat side => phi := 0 (flat_faces is the standing plateau eye).
+
+**Eyes added:** ENERGY (E, kinked/edges, mean/max/p90 tau, flat_faces, slivers<5°), TAU top-k cards
+(with distance-to-nearest-source-corner ≥45°), ISO cards per level (comps/len/meanTurn/maxTurn/
+kink30/kink45/zig-per-100), TRUTH grid / SOUNDG (GEOREF-affined Band-5) / ORIG (originals-exact) /
+HOLD (held-out rung plan deviation), PROBE.
+
+**Blind spots caught by the eyes on their first duty (this is why the discipline exists):**
+1. Crop bug: vertex remap pushed one verts-entry per FACE corner while z was sized by UNIQUE count —
+   z misaligned with verts (Release = NDEBUG, the alignment assert never fired). Every metric read
+   garbage; PROBE(500,500)=outside on the curvy scene center gave it away. Fix: append verts/z exactly
+   once per unique vertex at remap time.
+2. ORIG eye non-zero on naive: two legitimate pipeline merge conventions — a contour vertex coinciding
+   EXACTLY with a charted SOUNDING keeps the sounding depth (soundings are added first in
+   `cdtInputFromChart`), and a position charted by contours of TWO levels keeps the first level. The
+   eye skips both; after the fix ORIG == 0.0000 exactly on naive for every patch.
+3. ORIG eye on `--strip` (my lab wrapper) showed rmse 0.78 / maxAbs 9.45 on GR4APP12: my buildStripMesh
+   passed default `StripRelaxParams` — `originalNodeCount = 0` unpins EVERYTHING and stripRelax relaxed
+   the original vertices. Production (`strip_bench::buildDensifiedMesh`) sets
+   `rp.originalNodeCount = rr.originalNodeCount`. Fixed to mirror production. (The eye later also
+   caught a real production-path subtlety, see Cycle 1.)
+4. GEOREF affine: `georefAffine(to, from)` maps FROM world -> TO world; truth soundings need its
+   INVERSE. First attempt passed the pair in the wrong order; JP44MONC accidentally still sampled 181
+   points (partial overlap) — a false positive the NO3B1208→NO5D1211 rmse=34.2731 bit-match against
+   enc_breakthrough's scorecard finally pinned down. After the fix: GR4APP12 samples ALL 294 GR5V6K02
+   soundings (rmse 4.3133), and crossband_bench itself confirms JP44MONC->JP54MONC n=0 (truth cell
+   outside the coarse water hull — holdout is JP44MONC's fidelity metric).
+
+**Patch suite (final windows, world m; naive P1 numbers = the baseline of record):**
+
+| patch | window | tris | E | kinked/edges | maxTau | flat | sliv | fidelity |
+|---|---|---:|---:|---|---:|---:|---:|---|
+| P1 curvy | whole scene | 86 | 0.0315 | 27/30 | 0.0062 | 3/86 | 4 | grid 0.2091 |
+| P2 JP44MONC bank | 600..1700 × 3500..4300 | 339 | 0.507 | 101/291 | 0.0364 | 217/339 | 71 | HOLD5 50.98 (p95 227.8) |
+| P3 GR4APP12 strait | 3900..6900 × 10400..12300 | 1960 | 34.37 | 1068/1860 | 0.816 | 784/1960 | 185 | SOUNDG 4.3133 (n=264) |
+| P4 NO5D1211 wall | 1900..2400 × 3000..3700 | 931 | 244.5 | 264/869 | 36.16 | 547/931 | 386 | (no charted rung in-window: stress patch) |
+| P5 trench_80 | whole chart | 1090 | 0.345 | 429/1032 | 0.0107 | 612/1090 | 559 | grid 0.9762 |
+
+Full-chart `--strip` (production opt-in, ears-only) baseline: E WORSE on every patch it inserts into
+(P2 0.507→1.221, P3 34.4→36.7, P4 244.5→258.2, P5 0.345→0.585); fidelity mixed (P3 soundg 4.2365 better,
+P5 grid 0.9564 better, P2 HOLD5 61.33 worse than naive 50.98). First lesson: **the strip path adds
+kinks — insertion is not kink-aware; ears-only reduces flat faces (P2 217→134 of 382) but bends harder
+across the new edges.** Suite runtime 2.5 s (whole loop = seconds; cycles are cheap).
+
+Also: P4 window contains NO charted rungs (the reconstruction crosses levels 2/5/20 there between
+sparse rungs — the absent-isobath regime), so P4 is the wall/sliver stress patch; truth is carried by
+P1/P2/P3/P5. Known pre-existing lizard debt in `src/validate/profile_chain.cpp` (filed task #144) —
+untouched tonight.
+
+**Next (cycle 1):** first mechanism — kink-driven EDGE FLIPS with the 2D gradient-turn cost (DDT
+family, Dyn-Levin-Rippa 1990, new cost = sum of tau over quad edges), no insertion, z untouched.
+Question: how much E is releasable by topology alone on each patch, and does the truth move?
