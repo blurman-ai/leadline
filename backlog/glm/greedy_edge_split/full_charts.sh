@@ -6,7 +6,7 @@ cd "$(dirname "$0")/../../.."
 BIN=./build_rel/patch_lab
 D=data/enc/crossband
 OUT=backlog/glm/greedy_edge_split/logs
-SEL="--gs-sigma 0.05 --gs-flip-sliver --gs-mu-rel 0.1"
+SEL="--gs-sigma 0.05 --gs-mu-rel 0.1"
 
 run() { # name chart budget extra...
   local name=$1 chart=$2 budget=$3; shift 3

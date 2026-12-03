@@ -3120,3 +3120,12 @@ zero-count memory generalizes — a table cell quoting faces must come from prin
 inference from a neighboring listing; (b) a DoD conjunction over two differently-defined
 populations can be unsatisfiable by construction — satisfiability of the target is itself a промер
 (one POPCHECK line), and it should be printed before 108 cells go chasing it.
+
+### 2026-12-03 — insertion zoo cleanup
+
+The author rejected the accumulation of mutually contradictory insertion flags and the disappearance of
+measured algorithm verdicts into disconnected reports. DeepSeek's read-only audit established the key
+facts: production `densify` is still naive P1 by default, `--strip` exposes only the measured-worse
+ears-only strip configuration, and greedy edge-split exists only inside `tools/patch_lab.cpp`. The first
+cleanup pass removes Powell-Sabin and the orphaned residual-prior knob, records strip/greedy verdicts in
+`docs/ALGO_WIKI.md`, and creates #152 for productionizing and corpus-testing the greedy mechanism.

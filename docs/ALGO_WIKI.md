@@ -33,6 +33,9 @@ reason recorded) · **CONCEPT-SHELF** (transferable idea, not yet used) · **CRO
 | Convergence-threshold thalwegs | Thommeret 2010 | CONCEPT-SHELF (#118) | — |
 | Perona-Malik pre-smoothing | via GeoNet | REJECTED (pipeline op) | — |
 | HSS-2003 shortest-distance profile | Hormann-Spinello-Schröder 2003 | ADOPT-AS-PRIOR (between contours); REJECTED as sounding-blind composite | soundings stay first-class anchors |
+| Strip Hormann densification #146/#147 | Hormann-Spinello-Schröder 2003 + strip relaxation | EXPERIMENTAL OPT-IN ONLY | corpus-worse as default (1.050); best knobs corpus-neutral (1.003) |
+| Greedy edge-split + immediate local relaxation | local angular defect / DT edge split | LAB WINNER, not production | EU -30..-63% on patches; corpus Band-5 gate missing |
+| Powell-Sabin C1 quadratic | Powell-Sabin 1977 | REJECTED, implementation deleted | no callers; measured crease 7.4° vs P1 0.6° |
 | Contour correspondence + slope-line profiles | Hormann 2003 + | PLANNED (092/091) | — |
 | Self-similar between-contour shape transfer | Mandelbrot/Turcotte self-affinity (as premise) | REJECTED on real charts (#127) | the "learnable shape" is a censoring artifact |
 | Exemplar/fractal SHAPE or ROUGHNESS transfer | Jacquin 1992, Glasner 2009, Argudo 2018, Marcotte-Allard 2018 | REJECTED for accuracy (#127b, literature) | measured 2-3x worse than bicubic; +roughness = 2σ²_k by theorem |
@@ -282,6 +285,29 @@ NEVER as a replacement for sounding anchoring.
 - Next промер before production: verif_gate nearshore strip with an HSS column (expect the bow
   gone and convexity partially recovered via eq. 5 slopes); wrinkle gauge + isobath-eye confetti
   not worse after integration.
+
+## Strip Hormann densification (#146/#147)
+
+`strip_refine` inserts free Steiner vertices between adjacent charted rungs with Hormann/HSS strip
+heights; `strip_relax` moves only inserted vertices toward soundings under hard bracket and barrier
+constraints. It remains an experimental opt-in because the corpus verdict is negative as a default
+(15-pair geomean 1.050) and only neutral in its best measured knob combination (1.003). Keep it as the
+measured strip baseline, not as evidence for enabling insertion by default.
+
+## Greedy edge-split + immediate local relaxation
+
+The selected lab operator splits the highest-tension free interior water edge at its snapped midpoint,
+starts at edge-linear P1 height, immediately relaxes height with a dimensionless tethered prior, and
+repairs only sliver topology. It is a lab winner (EU -30..-63% on five patches; full charts
+fidelity-neutral smoothness wins) but not production because the 15-pair Band-5 scorecard is missing.
+A surface-preserving midpoint split is itself a P1 no-op: benefit comes only from height relaxation and
+topology repair.
+
+## Powell-Sabin C1 quadratic (rejected)
+
+Deleted from the live build on 2026-12-03. It had no production caller and its measured free-edge crease
+remained worse than naive P1 (7.4° versus 0.6°). The implementation remains recoverable from git history
+if a future cited exact recipe justifies a fresh experiment.
 
 ## Self-similar between-contour SHAPE TRANSFER (#127 — learn g(t), replace HSS's linear diagonal)
 Source: the *premise* is seabed self-affinity (Mandelbrot; Turcotte, *Fractals and Chaos in Geology*);

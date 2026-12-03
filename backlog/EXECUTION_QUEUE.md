@@ -1,6 +1,12 @@
 # Execution Queue — Which Tickets to Hand Out One by One
 
-_Updated: 2026-12-01._
+_Updated: 2026-12-03._
+
+> **2026-12-03 insertion-core reset.** The strip track below is completed history, not the active
+> architecture. `#151` is complete on master; production densify defaults to naive P1 by the 2026-12-02
+> decision. The next insertion ticket is **`#152` — productionize and corpus-test greedy edge-split**
+> (`backlog/new/152_greedy_edge_split_productionization.md`). Stage-5 navigation/passability tickets are
+> deferred until #152 accepts or rejects the insertion mechanism on the 15-pair Band-5 corpus.
 
 This is the single ordered queue for handing tasks to an executor agent (e.g. DeepSeek), **one ticket per
 session, strictly in order**.
@@ -14,7 +20,10 @@ Master architectural context: [docs/STRIP_DENSIFY_PLAN.md](../docs/STRIP_DENSIFY
 > & cross-band bench, ~80× CDT speedup, sounding-safe strip regimes, text-only `--viewpoints` optics) are
 > **DONE** and merged into `master`. Full overnight study in `backlog/glm/night_enc_study/REPORT.md`.
 >
-> **Active P0 ticket (2026-12-02):**
+> **Active P0 ticket (2026-12-03):**
+> - **`#152`** — see `backlog/new/152_greedy_edge_split_productionization.md`.
+>
+> **Completed earlier P0:**
 > - **`#151`** — [backlog/new/151_isobath_continuity_and_land_mask_invariant.md](new/151_isobath_continuity_and_land_mask_invariant.md):
 >   hard invariant **`dangling_interior_ends == 0`** (isobaths cannot break in open water — fixes
 >   per-face `densifyAdaptive` gaps) + **`isobath_on_land == 0`** (mask `LNDARE` faces during contour extraction).

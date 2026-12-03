@@ -40,7 +40,8 @@ struct StripRefineParams
   bool soundingFree = false; // optional stricter veto: SKIP any candidate with a charted sounding
                              // within max(strip width, 2 x median sounding spacing) — where the
                              // chart's own datum exists it owns the surface (measured: best on
-                             // sounding-dense straits, forfeits trench_80's spanning win)
+                             // sounding-dense straits, forfeits trench_80's spanning win). Plain
+                             // lab switch, not an auto-regime decision.
 
   double minStripSlope = 0.0; // 0 -> 0.01: skip SPANNING candidates where |L2-L1|/width is below
                               // this — on a flat wide strip the profile prior's tiny depth noise
@@ -68,10 +69,6 @@ struct StripRefineParams
                                     // the sounding-sparse/steep terrain regime (trench_80 -35%)
   bool forceLin = false;            // regime switch: eq. 2 everywhere (no auto-C1 on interior strips) —
                                     // the rational Hermite bends, the linear profile stays smooth
-  bool residualPrior = false;       // instead of skipping: blend the prior by the LOCAL RESIDUAL,
-                                    // z = clamp(z + IDW(sounding_z - hormann_z(sounding_pos))), support
-                                    // 0.75 x strip width — corrects toward the measured seabed while
-                                    // keeping the profile's bend shape.
 };
 
 struct StripRefineStats
@@ -85,9 +82,9 @@ struct StripRefineStats
   int budget = 0;             // resolved insertion budget actually enforced
   int budgetCapped = 0;       // candidates refused once the budget was exhausted
   int guardSkipped = 0;       // candidates refused by contradiction / presence soundings vetoes
-  int sndFreeVeto = 0;        // presence vetoes in pass 1 (autoRegime diagnostic)
-  int sndFreeTotal = 0;       // candidates seen by the presence veto in pass 1
-  bool sndFreeActive = false; // veto actually enforced after the auto-regime decision
+  int sndFreeVeto = 0;        // presence vetoes (plain --strip-sndfree lab switch)
+  int sndFreeTotal = 0;       // candidates seen by the presence veto
+  bool sndFreeActive = false; // presence veto actually enforced
   int depareClamped = 0;      // candidates tightened by a containing DEPARE bracket
   int depareDisjoint = 0;     // DEPARE bracket disjoint from the strip bracket (strip kept)
 };

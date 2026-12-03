@@ -80,7 +80,7 @@ void usage(const char *prog)
                "usage: %s curvy [--holdout L] [--at WX WY] [--insert WX WY Z | --oracle-at WX WY]\n"
                "          [--window M] [--step M] [--n N] [--strip-refine] [--strip-c1]\n"
                "          [--strip-span M] [--strip-spacing M] [--strip-passes N]\n"
-               "          [--strip-guard] [--strip-residual]\n"
+               "          [--strip-guard]\n"
                "          [--strip-ears-shallow] [--depare-clamp]\n"
                "          [--strip-relax] [--relax-alpha A] [--relax-range M] [--relax-iters N]\n"
                "          [--viewpoints K] [--truth-chart PATH]\n"
@@ -180,10 +180,6 @@ bool parseArgs(int argc, char **argv, Args &a)
     else if (arg == "--strip-sndfree")
     {
       a.strip.soundingFree = true;
-    }
-    else if (arg == "--strip-residual")
-    {
-      a.strip.residualPrior = true;
     }
     else if (arg == "--depare-clamp")
     {

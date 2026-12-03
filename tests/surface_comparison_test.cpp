@@ -9,7 +9,6 @@
 #include "interpolate/aniso_estimator.h"
 #include "interpolate/clough_tocher.h"
 #include "interpolate/nielson.h"
-#include "interpolate/powell_sabin.h"
 #include "interpolate/sample.h"
 #include "seabed.h"
 #include "stage4.h"
@@ -100,7 +99,7 @@ std::array<double, 2> overshoot(const Stage4Mesh &mesh, const ZFn &z)
 } // namespace
 
 // COMPLETE comparison of smoothing methods on REAL seabed (we don't measure through constraints). Printed: report.
-// Crease: analytic gradient (P1/CT/PS). Overshoot: per-face for [min,max] corners. Coons — by
+// Crease: analytic gradient (P1/CT). Overshoot: per-face for [min,max] corners. Coons — by
 // construction (bilinear = convex combination → crease 0, overshoot 0; only on good quad).
 LL_TEST(surface_methods_full_comparison)
 {
@@ -119,10 +118,8 @@ LL_TEST(surface_methods_full_comparison)
     return std::array<double, 2>{s.dzdx, s.dzdy};
   };
   const GradFn gCT = [&](int f, Point q) { return cloughTocherGradAt(mesh.tin, vg, f, q); };
-  const GradFn gPS = [&](int f, Point q) { return powellSabinGradAt(mesh.tin, vg, f, q); };
   const ZFn zP1 = [&](int f, Point q) { return baryDepth(mesh.tin, f, q); };
   const ZFn zCT = [&](int f, Point q) { return cloughTocherAt(mesh.tin, vg, f, q); };
-  const ZFn zPS = [&](int f, Point q) { return powellSabinAt(mesh.tin, vg, f, q); };
 
   std::fprintf(stderr, "  === Methods comparison on REAL seabed (free edges; constrained NOT measured) ===\n");
   std::fprintf(stderr, "  method         crease(°)  overshoot worst(m)  ringing(%%faces) continuity\n");
@@ -132,9 +129,6 @@ LL_TEST(surface_methods_full_comparison)
   const std::array<double, 2> oCT = overshoot(mesh, zCT);
   std::fprintf(stderr, "  Clough-Tocher   %6.3f       %6.3f        %5.1f       C1\n", freeEdgeCrease(mesh, gCT), oCT[0],
                oCT[1]);
-  const std::array<double, 2> oPS = overshoot(mesh, zPS);
-  std::fprintf(stderr, "  Powell-Sabin    %6.3f       %6.3f        %5.1f       C1-WIP (crease not 0)\n",
-               freeEdgeCrease(mesh, gPS), oPS[0], oPS[1]);
   const ZFn zNi = [&](int f, Point q) { return nielsonAt(mesh.tin, vg, f, q); };
   const std::array<double, 2> oNi = overshoot(mesh, zNi);
   std::fprintf(stderr, "  Nielson side-v   (~23° demo)  %6.3f        %5.1f       C1-WIP (crease not 0, need recipe)\n",

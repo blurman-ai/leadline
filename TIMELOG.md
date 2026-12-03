@@ -16,6 +16,15 @@ Format of record:
 
 ---
 
+## 2026-12-03 — insertion zoo cleanup
+
+DeepSeek read-only audit mapped the insertion architecture; first cleanup pass removed Powell-Sabin
+and the orphaned strip residual-prior path, corrected the strip-default documentation contradiction,
+made opt-in `--strip` use the measured-best shallow+DEPARE configuration, archived stale GLM handoff
+packages outside the repo, and opened #152 for greedy edge-split productionization + corpus validation.
+Verification in progress: clean release build, 405/405 unit tests before the final densify config edit,
+real-fixture naive/strip smoke after it.
+
 ## 2026-06-19 — Project framework (before code)
 - Time: —
 - Iterations: —
@@ -414,3 +423,4 @@ at a time (product gradients per-axis and byte-verified; diagnostics scaleX-with
 rigorous version); finally `Quantizer::scale()` was deleted, and the compiler's build failure *was* the
 completeness report — it caught four stragglers in tests a grep had missed. Behaviour byte-identical
 throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commits 113c11c, 6d568e0.
+| 2026-12-03 | #152 greedy extraction checkpoint: production module + tests + crossband variant; full tests green; real smoke correct but full-rebuild bookkeeping not corpus-viable | 1.5h |

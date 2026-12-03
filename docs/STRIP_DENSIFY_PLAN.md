@@ -2,6 +2,13 @@
 
 _Created: 2026-11-30._
 
+> **Status 2026-12-03: historical design document, not the active default.** The strip path remains an
+> experimental opt-in because the 15-pair corpus measured its ears-only default as worse than naive P1
+> (geomean 1.050) and its best knob combination as only corpus-neutral (1.003). Do not treat this file's
+> "active development track" wording as current. The active insertion candidate is greedy edge-split +
+> immediate local relaxation (`backlog/glm/greedy_edge_split/REPORT.md`), which still needs production
+> modularization and the corpus Band-5 promotion measurement.
+
 This document defines the active development track for moving `leadline` out of single-point estimator
 stalemate and into **product-level isobath densification on general curved slopes** (with soundings,
 coastlines, and real S-57 charts).

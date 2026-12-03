@@ -337,13 +337,10 @@ double profileZ(RefineCtx &ctx, const Bracket &b, const Point &p)
   return std::clamp(raw, b.l1 + eps, b.l2 - eps);
 }
 
-// #150 root cause 1 remedies. guardVeto = the CONTRADICTION probe (also the autoRegime statistic):
-// veto the candidate when a charted sounding within max(0.5 x width, median sounding spacing)
-// disagrees with the Hormann prior there by > kGuardTheta x bracket. Runs BEFORE the slope/span
-// acceptance gates so the autoRegime rate sees every spanning candidate. In the dense regime the
-// stricter presence veto (any sounding within the strip width) replaces it. residualBlend = soft
-// correction: z += IDW(sounding_z - hormann_z(at the sounding)) within max(0.75 x width, 2 x spacing),
-// re-clamped into the bracket. Deterministic (fixed ring order).
+// #150 root cause 1 remedies. guardVeto = the CONTRADICTION probe: veto the candidate when a
+// charted sounding within max(0.5 x width, median sounding spacing) disagrees with the Hormann
+// prior there by > kGuardTheta x bracket. In the dense regime the stricter presence veto (any
+// sounding within the strip width) replaces it as a plain lab switch. Deterministic (fixed ring order).
 // Prior height the profile would claim at q (the guard's reference); NaN off-ladder.
 double priorAt(RefineCtx &ctx, const Bracket &b, const Point &q)
 {
@@ -400,35 +397,6 @@ bool guardVeto(RefineCtx &ctx, const Bracket &b, const Point &p)
     return presenceVeto(ctx, b, p);
   }
   return contradictionVeto(ctx, b, p);
-}
-
-double residualBlend(RefineCtx &ctx, const Bracket &b, const Point &p, double z)
-{
-  if (ctx.soundings == nullptr || ctx.soundings->empty() || !ctx.params->residualPrior || b.widthM <= 0.0)
-  {
-    return z;
-  }
-  std::vector<strip_detail::SoundingEntry> near;
-  ctx.soundings->collectWithin(p, std::max(0.75 * b.widthM, 2.0 * ctx.sndSpacingM), near);
-  double acc = 0.0;
-  double wsum = 0.0;
-  for (const strip_detail::SoundingEntry &e : near)
-  {
-    const double zh = priorAt(ctx, b, e.pos);
-    if (!std::isfinite(zh))
-    {
-      continue;
-    }
-    const double d = std::max(worldLen(*ctx.quant, p.x - e.pos.x, p.y - e.pos.y), 1e-6);
-    const double resid = std::clamp(e.depth - zh, -(b.l2 - b.l1), b.l2 - b.l1);
-    acc += resid / d;
-    wsum += 1.0 / d;
-  }
-  if (wsum > 0.0)
-  {
-    z = std::clamp(z + acc / wsum, b.l1 + kBracketEps * (b.l2 - b.l1), b.l2 - kBracketEps * (b.l2 - b.l1));
-  }
-  return z;
 }
 
 // Acceptance gates for SPANNING candidates only (flat ears carry width 0 — the slope test would
@@ -498,7 +466,6 @@ std::optional<Candidate> faceCandidate(const TinField &cur, const Dcel &dcel, in
   {
     z = applyDepareClamp(ctx, b, p, z);
   }
-  z = residualBlend(ctx, b, p, z);
   return Candidate{p, z, b.widthM, faceMeanEdgeM(cur, f, *ctx.quant), f, b.i1, b.i2};
 }
 

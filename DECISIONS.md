@@ -5,6 +5,32 @@ public source is not accepted (clean-room, CLAUDE.md §1) — a stop is placed i
 
 ---
 
+## 2026-12-03 — insertion zoo cleanup: measured dead ends leave the codebase
+
+**Decision.** Production insertion flags may parameterize insertion cost, budget, spacing, prior
+strength, and safety clamps, but must not select mutually contradictory insertion mechanisms. The
+production default remains naive Stage-3 P1 because the corpus promotion rule above is still unmet;
+strip densification stays experimental opt-in. Greedy edge-split is the next candidate, but it is
+lab-only until it is a reusable `src/` module and passes the 15-pair Band-5 scorecard.
+When a user explicitly opts into `--strip`, production now uses the best measured strip
+configuration (shallow-polarity ears + DEPARE clamp) rather than the corpus-worse ears-only baseline.
+
+**Removed now.** Powell-Sabin is deleted from the build: it had no production caller and its measured
+C1 crease was worse than naive P1 (7.4° vs 0.6° in the recorded real-seabed comparison). The orphaned
+strip `residualPrior` / `--strip-residual` path is deleted because the Wendland residual field that
+superseded it was itself measured corpus-unsafe and removed on 2026-12-02.
+
+**Kept, but quarantined.** Coons and Clough-Tocher remain surface/validation machinery, not insertion
+operators. HSS/Hormann remains the strip prior and contour-profile baseline. Skeleton/thalweg/carve
+remain geomorphology experiments until their measured insertion closure exists. `tools/patch_lab.cpp`
+keeps only the selected greedy mechanism plus numeric parameters; failed ablations live in
+`backlog/glm/greedy_edge_split/LAB_LOG.md`, not in permanent flags.
+
+**Public source.** No new method; product decision. Existing methods remain cited in their original
+entries and in `docs/ALGO_WIKI.md`.
+
+---
+
 ## 2026-12-02 — `leadline densify` defaults back to naive P1; strip path is opt-in (`--strip`)
 
 **Decision.** `densify` runs the raw Stage-3 P1 path by default; the #146–#148 strip path

@@ -70,6 +70,16 @@ separate testing, visual gate, and decision recording.
   - Text-only agent optics: `strip_lab --viewpoints K [--truth-chart ...]` emits Top-K diagnostic cards.
   - Gates: `ctest` 2/2 (394 unit tests, 10.5 s Release), `scripts/lint.sh` & `archcheck` clean.
 
+## Recent delta (2026-12-02/03) — strip-default correction and insertion cleanup
+
+- **2026-12-02 decision controls:** `leadline densify` defaults to naive Stage-3 P1. The strip path is
+  experimental opt-in (`--strip`) because the 15-pair corpus measured its previous default as worse than
+  doing nothing (geomean 1.050). The lines in the older 2026-12-01 delta below that say "now the default"
+  are historical, not current.
+- **2026-12-03 cleanup:** Powell-Sabin and the orphaned strip residual-prior knob are removed as measured
+  dead ends. Greedy edge-split is the current lab candidate, not production; see
+  `backlog/glm/greedy_edge_split/REPORT.md` and DECISIONS 2026-12-03.
+
 ## Recent delta (2026-12-01) — strip densification track (#145–#148) landed
 
 - **#146–#148 DONE and wired into production (`853f77a`, `8d78542`).** General curved-slope strip

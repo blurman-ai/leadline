@@ -4,6 +4,7 @@
 # Build output
 /build/
 /build-*/
+/build_rel/
 
 # Stray ctest artifacts (when ctest is run outside the build dir)
 /Testing/
@@ -51,6 +52,9 @@ gallery_test_*/
 /gates/*.png
 /gates/*.dat
 /gates/*_GALLERY.md
+/gates/**/*.png
+/gates/**/*.dat
+/gates/**/*_GALLERY.md
 
 # 085 probe: local feedback channel + probe scene (not committed)
 tools/viewer/feedback.json

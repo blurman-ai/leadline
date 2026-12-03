@@ -148,7 +148,15 @@ StripSurface buildStripSurface(const SparseChart &chart, const StripRefineParams
 std::vector<IsoLevel> densifyChartStrip(const SparseChart &chart, const DensifyParams &p, bool adaptive,
                                         StripSurface &surfaceOut)
 {
-  surfaceOut = buildStripSurface(chart);
+  // Opt-in strip uses the best measured strip configuration, not the historical ears-only baseline:
+  // shallow-polarity ears avoid the US estuary over-depth regressions and the DEPARE clamp keeps
+  // inserted heights inside the chart's own depth-area bracket.
+  StripRefineParams refineParams;
+  refineParams.flatEarsShallowOnly = true;
+  refineParams.depareClamp = true;
+  StripRelaxParams relaxParams;
+  relaxParams.depareClamp = true;
+  surfaceOut = buildStripSurface(chart, refineParams, relaxParams);
   const std::vector<double> levels = densifiedLevels(chart, p);
   const std::vector<bool> landMask = landFaceMask(surfaceOut.tin, chart);
   if (!adaptive)

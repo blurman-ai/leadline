@@ -39,7 +39,6 @@
 #include "geomorph/feature_support.h"
 #include "interpolate/aniso_estimator.h"
 #include "interpolate/clough_tocher.h"
-#include "interpolate/hormann_profile.h"
 #include "interpolate/sample.h"
 #include "interpolate/strip_refine.h"
 #include "interpolate/strip_relax.h"
@@ -61,10 +60,9 @@ namespace
 constexpr double kPi = 3.14159265358979323846;
 constexpr double kFlatEps = 1e-9; // gradient magnitude (m/m) treated as exactly flat
 constexpr double kCornerMinDeg = 45.0;
+constexpr double kCornerM = 100.0; // KINK card: kinks farther than this from a source corner are unjustified
 
 double deg(double rad) { return rad * 180.0 / kPi; }
-double rad(double d) { return d * kPi / 180.0; }
-constexpr auto leadline_deg = [](double r) { return r * 180.0 / kPi; };
 
 struct Win
 {
@@ -94,40 +92,16 @@ struct LabArgs
   double probeX = 0.0;  // --probe WX WY: sample the patch surface at this world point
   double probeY = 0.0;
   bool haveProbe = false;
-  bool flipKink = false;    // --flip-kink: kink-driven DDT edge flips (cycle 1)
-  bool flipNoGuard = false; // --flip-noguard: disable the sliver guard (diagnostic only)
-  double flipGain = 0.0;    // --flip-gain G: minimum local energy drop for a flip
-  int flipMax = 100000;     // --flip-passes N: flip budget
-  int insertN = 0;          // --insert N: tension-driven Steiner insertion budget (cycle 2)
-  double mu = 0.01;         // --mu X: keep an insertion only if dE < -X (complexity cost, tau units)
-  int sweeps = 30;          // --sweeps K: z-descent sweep ceiling
-  bool relaxZ = false;      // --relax-z: z-only coordinate descent on free vertices
-  int insertKinkN = 0;      // --insert-kink N: directed insertion at crossed kinked edges (cycle 3)
-  double cornerM = 100.0;   // --corner-m M: kinks farther than M from a source corner are unjustified
-  bool invd = false;        // --invd: drop the /d weighting from tau (formulation experiment)
   int ctK = 0;              // --ct K: also march a K-lattice Clough-Tocher display surface (baseline)
-  double allow = 0.0;       // --allow A: phi_allow from source turning density (A deg per unit turn)
-  bool moveXY = false;      // --move-xy: +-1 grid-cell moves of free vertices (cycle 6 ablation)
   std::string levelsCsv;
-  // Greedy free-edge split + immediate local relaxation (greedy-edge-split study).
-  int gsN = 0;                 // --gs N: kept-insertion budget
-  std::string gsOrder = "tau"; // --gs-order tau|len|sliver: which edge the queue pops first
-  double gsMu = 0.0;           // --gs-mu M: keep iff local unnormalized energy gain > M
-  double gsMuRel = 0.0;        // --gs-mu-rel U: keep iff gain > U * EU0 / freeEdges (dimensionless)
-  bool gsNoZ = false;          // --gs-no-z: no local z descent
-  bool gsNoFlip = false;       // --gs-no-flip: no local flips
-  bool gsFlipSliver = false;   // --gs-flip-sliver: flips only where they repair <20 deg faces
-  double gsFlipGain = 0.0;     // --gs-flip-gain G: minimum local EU drop for a flip
-  bool gsXY = false;           // --gs-xy: +-1 cell xy nudges in the local relaxation
-  double gsXYSteps = 1.0;      // --gs-xy-steps K: nudge magnitude in grid cells (coarse step test)
-  double gsTether = 0.0;       // --gs-tether L: z tether to the P1 prior (absolute, 1/m^2)
-  double gsSigma = 0.0;        // --gs-sigma S: prior std as a fraction of the local bracket span
-  double gsZFrac = 1.0;        // --gs-zfrac F: max |z - P1 prior| as a fraction of the bracket span
-  bool gsBatch = false;        // --gs-batch: insert first, relax once at the end
-  double gsMinLen = 0.0;       // --gs-minlen M: never split a free edge shorter than M world metres
-  std::string gsPlace = "mid"; // --gs-place mid|hinge: midpoint on the edge vs 20% toward centroid
-  bool invariants = false;     // --inv: print the #151 isobath invariant card
-  std::string isoOut;          // --iso-out PATH: write the patch isobaths for the renderer gate
+  // Greedy free-edge split + immediate local relaxation (selected mechanism).
+  int gsN = 0;         // --gs N: kept-insertion budget
+  double gsMu = 0.0;   // --gs-mu M: keep iff local unnormalized energy gain > M (absolute point cost)
+  double gsMuRel = 0.0; // --gs-mu-rel U: keep iff gain > U * EU0 / freeEdges (dimensionless point cost)
+  double gsSigma = 0.0; // --gs-sigma S: prior std as a fraction of the local bracket span
+  double gsZFrac = 1.0; // --gs-zfrac F: max |z - P1 prior| as a fraction of the bracket span
+  bool invariants = false; // --inv: print the #151 isobath invariant card
+  std::string isoOut;      // --iso-out PATH: write the patch isobaths for the renderer gate
 };
 
 struct CornerSrc
@@ -151,82 +125,6 @@ struct LabInput
   std::vector<CornerSrc> corners;
 };
 
-double turnSigned(const Point &p0, const Point &p1, const Point &p2);
-
-// Source contour direction-change field (world m + deg), built from STITCHED source polylines
-// (per-level stitchSegments — raw contour segments are unchained, so vertex turns need stitching).
-// The phi_allow basis: an edge may carry a turn where the SOURCE itself turns nearby.
-struct TurnField
-{
-  std::vector<double> wx, wy, turnDeg;
-  double cell = 1.0;
-  std::map<std::pair<std::int64_t, std::int64_t>, std::vector<std::size_t>> buckets;
-
-  void build(const SparseChart &chart, const Quantizer &quant, double cellM)
-  {
-    cell = cellM > 0.0 ? cellM : 1.0;
-    std::vector<Segment> segs;
-    for (const Contour &c : chart.contours)
-    {
-      for (const Segment &sg : c.segments)
-      {
-        segs.push_back(sg);
-      }
-    }
-    for (const std::vector<Point> &poly : stitchSegments(segs))
-    {
-      for (std::size_t i = 1; i + 1 < poly.size(); ++i)
-      {
-        const double t = std::fabs(turnSigned(poly[i - 1], poly[i], poly[i + 1]));
-        const double wxv = quant.toWorldX(poly[i].x);
-        const double wyv = quant.toWorldY(poly[i].y);
-        if (leadline_deg(t) > 2.0) // ignore sub-noise wobble
-        {
-          wx.push_back(wxv);
-          wy.push_back(wyv);
-          turnDeg.push_back(leadline_deg(t));
-          buckets[{static_cast<std::int64_t>(std::floor(wxv / cell)),
-                   static_cast<std::int64_t>(std::floor(wyv / cell))}]
-              .push_back(wx.size() - 1);
-        }
-      }
-    }
-  }
-
-  // Sum of source turning (deg) within radiusM of (qx, qy); deterministic ring scan.
-  [[nodiscard]] double sumWithin(double qx, double qy, double radiusM) const
-  {
-    if (wx.empty())
-    {
-      return 0.0;
-    }
-    const auto base = std::make_pair(static_cast<std::int64_t>(std::floor(qx / cell)),
-                                     static_cast<std::int64_t>(std::floor(qy / cell)));
-    const std::int64_t r = static_cast<std::int64_t>(std::ceil(radiusM / cell));
-    double sum = 0.0;
-    for (std::int64_t dy = -r; dy <= r; ++dy)
-    {
-      for (std::int64_t dx = -r; dx <= r; ++dx)
-      {
-        const auto it = buckets.find({base.first + dx, base.second + dy});
-        if (it == buckets.end())
-        {
-          continue;
-        }
-        for (const std::size_t idx : it->second)
-        {
-          const double d = std::hypot(wx[idx] - qx, wy[idx] - qy);
-          if (d <= radiusM)
-          {
-            sum += turnDeg[idx] * std::exp(-d / radiusM);
-          }
-        }
-      }
-    }
-    return sum;
-  }
-};
-
 // Cropped sub-TIN with the frozen/crop classification the energy needs (passive data carrier).
 struct Patch
 {
@@ -246,10 +144,6 @@ struct Patch
   std::vector<double> vLo, vHi;          // depth bracket per FREE vertex (strict inside)
   std::vector<double> vPrior;            // P1 height at insertion (tether target / fidelity anchor)
   std::vector<double> vTether;           // per-vertex prior weight (1/m^2; 0 = free)
-  bool invd = false;                     // tau weighting experiment: drop the /d factor
-  const TurnField *tf = nullptr;         // source-turn field for phi_allow (null = off)
-  double allowA = 0.0;                   // allowance scale A (deg of allowed turn per unit source turn)
-  double allowR = 100.0;                 // allowance decay radius (world m)
   [[nodiscard]] TinField tin() const
   {
     return buildTinField(ConstrainedTriangulation{Triangulation{verts, tris}, {}}, z);
@@ -392,69 +286,13 @@ bool parseFlag(LabArgs &a, const std::string &arg, int argc, char **argv, int &i
     a.probeY = std::atof(argv[++i]);
     a.haveProbe = true;
   }
-  else if (arg == "--flip-kink")
-  {
-    a.flipKink = true;
-  }
-  else if (arg == "--flip-noguard")
-  {
-    a.flipNoGuard = true;
-  }
-  else if (arg == "--flip-gain" && i + 1 < argc)
-  {
-    a.flipGain = std::atof(argv[++i]);
-  }
-  else if (arg == "--flip-passes" && i + 1 < argc)
-  {
-    a.flipMax = std::atoi(argv[++i]);
-  }
-  else if (arg == "--insert" && i + 1 < argc)
-  {
-    a.insertN = std::atoi(argv[++i]);
-  }
-  else if (arg == "--mu" && i + 1 < argc)
-  {
-    a.mu = std::atof(argv[++i]);
-  }
-  else if (arg == "--sweeps" && i + 1 < argc)
-  {
-    a.sweeps = std::atoi(argv[++i]);
-  }
-  else if (arg == "--relax-z")
-  {
-    a.relaxZ = true;
-  }
-  else if (arg == "--insert-kink" && i + 1 < argc)
-  {
-    a.insertKinkN = std::atoi(argv[++i]);
-  }
-  else if (arg == "--corner-m" && i + 1 < argc)
-  {
-    a.cornerM = std::atof(argv[++i]);
-  }
-  else if (arg == "--invd")
-  {
-    a.invd = true;
-  }
   else if (arg == "--ct" && i + 1 < argc)
   {
     a.ctK = std::atoi(argv[++i]);
   }
-  else if (arg == "--allow" && i + 1 < argc)
-  {
-    a.allow = std::atof(argv[++i]);
-  }
-  else if (arg == "--move-xy")
-  {
-    a.moveXY = true;
-  }
   else if (arg == "--gs" && i + 1 < argc)
   {
     a.gsN = std::atoi(argv[++i]);
-  }
-  else if (arg == "--gs-order" && i + 1 < argc)
-  {
-    a.gsOrder = argv[++i];
   }
   else if (arg == "--gs-mu" && i + 1 < argc)
   {
@@ -464,34 +302,6 @@ bool parseFlag(LabArgs &a, const std::string &arg, int argc, char **argv, int &i
   {
     a.gsMuRel = std::atof(argv[++i]);
   }
-  else if (arg == "--gs-no-z")
-  {
-    a.gsNoZ = true;
-  }
-  else if (arg == "--gs-no-flip")
-  {
-    a.gsNoFlip = true;
-  }
-  else if (arg == "--gs-flip-gain" && i + 1 < argc)
-  {
-    a.gsFlipGain = std::atof(argv[++i]);
-  }
-  else if (arg == "--gs-flip-sliver")
-  {
-    a.gsFlipSliver = true;
-  }
-  else if (arg == "--gs-xy")
-  {
-    a.gsXY = true;
-  }
-  else if (arg == "--gs-xy-steps" && i + 1 < argc)
-  {
-    a.gsXYSteps = std::atof(argv[++i]);
-  }
-  else if (arg == "--gs-tether" && i + 1 < argc)
-  {
-    a.gsTether = std::atof(argv[++i]);
-  }
   else if (arg == "--gs-sigma" && i + 1 < argc)
   {
     a.gsSigma = std::atof(argv[++i]);
@@ -499,18 +309,6 @@ bool parseFlag(LabArgs &a, const std::string &arg, int argc, char **argv, int &i
   else if (arg == "--gs-zfrac" && i + 1 < argc)
   {
     a.gsZFrac = std::atof(argv[++i]);
-  }
-  else if (arg == "--gs-batch")
-  {
-    a.gsBatch = true;
-  }
-  else if (arg == "--gs-minlen" && i + 1 < argc)
-  {
-    a.gsMinLen = std::atof(argv[++i]);
-  }
-  else if (arg == "--gs-place" && i + 1 < argc)
-  {
-    a.gsPlace = argv[++i];
   }
   else if (arg == "--inv")
   {
@@ -869,15 +667,8 @@ EdgeKink edgeKink(const Patch &p, int e, double /*eps*/)
   k.phiDeg = deg(std::acos(cosT));
   // eps^2 bias removed: with the flat guard in place, exactly parallel gradients must give phi == 0.
   k.phi = 1.0 - dot / (g1.mag * g2.mag);
-  if (p.tf != nullptr && p.allowA > 0.0)
-  {
-    const double mx = 0.5 * (wxAt(p, u) + wxAt(p, v));
-    const double my = 0.5 * (wyAt(p, u) + wyAt(p, v));
-    const double allowDeg = std::min(90.0, p.allowA * p.tf->sumWithin(mx, my, p.allowR));
-    k.phi = std::max(0.0, k.phi - 0.5 * rad(allowDeg) * rad(allowDeg));
-  }
   k.tauU = k.dz * std::max(0.0, k.phi);
-  k.tau = k.tauU * (p.invd ? 1.0 : 1.0 / k.dM);
+  k.tau = k.tauU / k.dM;
   return k;
 }
 
@@ -901,7 +692,7 @@ double minAngleDeg(const Patch &p, int f)
   return deg(std::min(best, ang(c, a, b)));
 }
 
-// --- cycle 1: kink-driven edge flips (DDT family, Dyn-Levin-Rippa 1990, 2D gradient-turn cost) ---
+// --- shared flip/energy machinery (quad candidates, exact-convexity checks, local quad energy) ---
 
 EnergyStats energyStats(const Patch &p, double eps);
 
@@ -947,16 +738,9 @@ double tauPair(const Patch &p, int a, int b, int x, int y, double /*eps*/, bool 
   }
   const double dot = g1.gx * g2.gx + g1.gy * g2.gy;
   // Same phi as edgeKink (no eps^2 bias): a flip must be scored by the objective it optimises.
-  double phi = 1.0 - dot / (g1.mag * g2.mag);
-  if (p.tf != nullptr && p.allowA > 0.0)
-  {
-    const double mx = 0.5 * (wxAt(p, a) + wxAt(p, b));
-    const double my = 0.5 * (wyAt(p, a) + wyAt(p, b));
-    const double allowDeg = std::min(90.0, p.allowA * p.tf->sumWithin(mx, my, p.allowR));
-    phi = std::max(0.0, phi - 0.5 * rad(allowDeg) * rad(allowDeg));
-  }
+  const double phi = 1.0 - dot / (g1.mag * g2.mag);
   const double tau = dz * std::max(0.0, phi);
-  return unnorm ? tau : tau * (p.invd ? 1.0 : 1.0 / dM);
+  return unnorm ? tau : tau / dM;
 }
 
 // Local flip candidate: edge uv shared by T1=(u,v,c1) and T2=(v,u,c2) (both CCW), quad c1,u,c2,v.
@@ -1079,23 +863,6 @@ bool quadConvex(const Patch &p, const QuadCand &q)
   return o(q.c1, q.u, q.c2) > 0 && o(q.u, q.c2, q.v) > 0 && o(q.c2, q.v, q.c1) > 0 && o(q.v, q.c1, q.u) > 0;
 }
 
-// Replace the two triangles across edge e with the flipped diagonal (c1,c2).
-void applyFlip(Patch &p, int e, const QuadCand &q)
-{
-  const int f1 = p.eF1[static_cast<std::size_t>(e)];
-  const int f2 = p.eF2[static_cast<std::size_t>(e)];
-  p.tris[static_cast<std::size_t>(f1)] = Triangle{q.c1, q.u, q.c2};
-  p.tris[static_cast<std::size_t>(f2)] = Triangle{q.c1, q.c2, q.v};
-}
-
-struct FlipStats
-{
-  int flips = 0;
-  int passes = 0;
-  double eBefore = 0.0;
-  double eAfter = 0.0;
-};
-
 std::map<std::pair<int, int>, int> edgeMapOf(const Patch &p)
 {
   std::map<std::pair<int, int>, int> edgeOf;
@@ -1104,113 +871,6 @@ std::map<std::pair<int, int>, int> edgeMapOf(const Patch &p)
     edgeOf.emplace(std::make_pair(std::min(p.eU[e], p.eV[e]), std::max(p.eU[e], p.eV[e])), static_cast<int>(e));
   }
   return edgeOf;
-}
-
-// Deterministic flip scan: restart from edge 0 after every flip so each decision sees the current
-// topology (a flip's GLOBAL energy change equals its local 5-edge change exactly, so greedy
-// sequential flips monotonically decrease E). Bounded by the flip budget.
-int flipPass(Patch &p, double eps, double minGain, int maxFlips, bool guard, std::vector<QuadCand> *applied)
-{
-  int flips = 0;
-  bool again = true;
-  while (again && flips < maxFlips)
-  {
-    again = false;
-    std::map<std::pair<int, int>, int> edgeOf = edgeMapOf(p);
-    for (std::size_t e = 0; e < p.eU.size(); ++e)
-    {
-      const QuadCand q = quadOfEdge(p, static_cast<int>(e));
-      if (!q.ok || !quadConvex(p, q))
-      {
-        continue;
-      }
-      const int f1 = p.eF1[e];
-      const double oldE = quadEnergy(p, q, edgeOf, f1, false, eps);
-      const double newE = quadEnergy(p, q, edgeOf, f1, true, eps);
-      if (oldE - newE <= minGain)
-      {
-        continue;
-      }
-      if (guard)
-      {
-        const double oldMin = std::min(minAngleDeg(p, p.eF1[e]), minAngleDeg(p, p.eF2[e]));
-        const double newMin = std::min(minAngleDeg3(p, q.c1, q.u, q.c2), minAngleDeg3(p, q.c1, q.c2, q.v));
-        if (newMin < 20.0 && newMin < oldMin)
-        {
-          continue;
-        }
-      }
-      applyFlip(p, static_cast<int>(e), q);
-      rebuildEdges(p);
-      if (applied != nullptr)
-      {
-        applied->push_back(q);
-      }
-      ++flips;
-      again = true;
-      break;
-    }
-  }
-  return flips;
-}
-
-FlipStats kinkFlips(Patch &p, double eps, double minGain, int maxFlips, bool guard, bool trace)
-{
-  FlipStats st;
-  st.eBefore = energyStats(p, eps).total;
-  std::vector<QuadCand> applied;
-  st.flips = flipPass(p, eps, minGain, maxFlips, guard, trace ? &applied : nullptr);
-  for (const QuadCand &q : applied)
-  {
-    const double mx = 0.5 * (wxAt(p, q.u) + wxAt(p, q.v));
-    const double my = 0.5 * (wyAt(p, q.u) + wyAt(p, q.v));
-    std::printf("FLIPE mid=(%.1f,%.1f) quad=(%.1f,%.1f|%.1f,%.1f)\n", mx, my, wxAt(p, q.c1), wyAt(p, q.c1),
-                wxAt(p, q.c2), wyAt(p, q.c2));
-  }
-  st.eAfter = energyStats(p, eps).total;
-  return st;
-}
-
-// Flip-funnel diagnostic (text eye): how far does any edge get before rejection?
-// FLIPDIAG edges cands convex gainPos bestGain sliverRej
-void flipDiag(const Patch &p, double eps, double minGain)
-{
-  const std::map<std::pair<int, int>, int> edgeOf = edgeMapOf(p);
-  int cands = 0, convex = 0, gainPos = 0, sliver = 0;
-  double bestGain = 0.0;
-  for (std::size_t e = 0; e < p.eU.size(); ++e)
-  {
-    const QuadCand q = quadOfEdge(p, static_cast<int>(e));
-    if (!q.ok)
-    {
-      continue;
-    }
-    ++cands;
-    if (!quadConvex(p, q))
-    {
-      continue;
-    }
-    ++convex;
-    const int f1 = p.eF1[e];
-    const double gain = quadEnergy(p, q, edgeOf, f1, false, eps) - quadEnergy(p, q, edgeOf, f1, true, eps);
-    if (gain > bestGain)
-    {
-      bestGain = gain;
-    }
-    if (gain <= minGain)
-    {
-      continue;
-    }
-    ++gainPos;
-    const double oldMin = std::min(minAngleDeg(p, p.eF1[e]), minAngleDeg(p, p.eF2[e]));
-    const double newMin = std::min(minAngleDeg3(p, q.c1, q.u, q.c2), minAngleDeg3(p, q.c1, q.c2, q.v));
-    if (newMin < 20.0 && newMin < oldMin)
-    {
-      ++sliver;
-    }
-  }
-  std::printf("FLIPDIAG edges=%zu cands=%d convex=%d gainPos=%d bestGain=%.6g sliverRej=%d\n", p.eU.size(), cands,
-              convex, gainPos, bestGain, sliver);
 }
 
 EnergyStats energyStats(const Patch &p, double eps)
@@ -1312,28 +972,6 @@ void printTauTop(const Patch &p, double eps, int k, const std::vector<CornerSrc>
   }
 }
 
-// Median world-metre length of source contour links (the chart's own vertex spacing scale).
-double medianContourLinkM(const SparseChart &chart, const Quantizer &quant)
-{
-  std::vector<double> len;
-  for (const Contour &c : chart.contours)
-  {
-    for (const Segment &sg : c.segments)
-    {
-      len.push_back(
-          std::hypot(quant.toWorldX(sg.a.x) - quant.toWorldX(sg.b.x), quant.toWorldY(sg.a.y) - quant.toWorldY(sg.b.y)));
-    }
-  }
-  if (len.empty())
-  {
-    return 100.0;
-  }
-  std::sort(len.begin(), len.end());
-  return len[len.size() / 2];
-}
-
-// --- cycle 2: tension-driven Steiner insertion + z-only kink descent -------------------------
-
 // Vertex -> incident face lists (index order; rebuilt after topology changes).
 std::vector<std::vector<int>> vertexFaces(const Patch &p)
 {
@@ -1348,304 +986,7 @@ std::vector<std::vector<int>> vertexFaces(const Patch &p)
   return vf;
 }
 
-// Sum of tau over the DISTINCT edges of the faces incident to vertex v (its z moves all of them).
-double vertexLocalEnergy(const Patch &p, const std::vector<std::vector<int>> &vf, int v, double eps)
-{
-  int edges[64];
-  int n = 0;
-  for (const int f : vf[static_cast<std::size_t>(v)])
-  {
-    for (const int e : p.tE[static_cast<std::size_t>(f)])
-    {
-      bool seen = false;
-      for (int i = 0; i < n; ++i)
-      {
-        seen = seen || edges[i] == e;
-      }
-      if (!seen && n < 64)
-      {
-        edges[n++] = e;
-      }
-    }
-  }
-  double s = 0.0;
-  for (int i = 0; i < n; ++i)
-  {
-    s += edgeKink(p, edges[i], eps).tau;
-  }
-  return s;
-}
-
-// One coordinate-descent step for free vertex v: probe fractional bracket steps, keep the best
-// strict improvement. Returns true when z moved.
-bool descendVertexZ(Patch &p, const std::vector<std::vector<int>> &vf, int v, double eps)
-{
-  const double lo = p.vLo[static_cast<std::size_t>(v)];
-  const double hi = p.vHi[static_cast<std::size_t>(v)];
-  const double z0 = p.z[static_cast<std::size_t>(v)];
-  double e0 = vertexLocalEnergy(p, vf, v, eps);
-  double bestZ = z0;
-  double bestE = e0;
-  for (const double frac : {0.3, 0.15, 0.05, 0.015})
-  {
-    const double step = frac * (hi - lo);
-    for (const double cand : {z0 - step, z0 + step})
-    {
-      if (cand <= lo || cand >= hi || cand == z0)
-      {
-        continue;
-      }
-      p.z[static_cast<std::size_t>(v)] = cand;
-      const double e = vertexLocalEnergy(p, vf, v, eps);
-      if (e < bestE - 1e-15)
-      {
-        bestE = e;
-        bestZ = cand;
-      }
-    }
-  }
-  p.z[static_cast<std::size_t>(v)] = bestZ;
-  return bestZ != z0;
-}
-
-// xy coordinate descent for free vertices: try the 8 neighbour grid cells, keep the best strict
-// energy improvement that leaves every incident triangle non-degenerate (exact orient2d, CCW,
-// min angle not below 5 deg). Deterministic index order, single pass per sweep.
-int moveXYSweep(Patch &p, double eps, int maxSweeps)
-{
-  int moved = 0;
-  for (int sweep = 0; sweep < maxSweeps; ++sweep)
-  {
-    bool any = false;
-    const std::vector<std::vector<int>> vf = vertexFaces(p);
-    for (int v = p.origCount; v < static_cast<int>(p.verts.size()); ++v)
-    {
-      const double e0 = vertexLocalEnergy(p, vf, v, eps);
-      const Point base = p.verts[static_cast<std::size_t>(v)];
-      Point bestPos = base;
-      double bestE = e0;
-      for (int dx = -1; dx <= 1; ++dx)
-      {
-        for (int dy = -1; dy <= 1; ++dy)
-        {
-          if (dx == 0 && dy == 0)
-          {
-            continue;
-          }
-          const Point cand{base.x + dx, base.y + dy};
-          bool degenerate = false;
-          for (const int f : vf[static_cast<std::size_t>(v)])
-          {
-            const Triangle t = p.tris[static_cast<std::size_t>(f)];
-            const auto o2 = [&](int a, int b, int c)
-            {
-              return orient2d(
-                  p.verts[static_cast<std::size_t>(a)] == base ? cand : p.verts[static_cast<std::size_t>(a)],
-                  p.verts[static_cast<std::size_t>(b)] == base ? cand : p.verts[static_cast<std::size_t>(b)],
-                  p.verts[static_cast<std::size_t>(c)] == base ? cand : p.verts[static_cast<std::size_t>(c)]);
-            };
-            if (o2(t.a, t.b, t.c) <= 0)
-            {
-              degenerate = true;
-              break;
-            }
-          }
-          if (degenerate)
-          {
-            continue;
-          }
-          p.verts[static_cast<std::size_t>(v)] = cand;
-          const double e = vertexLocalEnergy(p, vf, v, eps);
-          if (e < bestE - 1e-15)
-          {
-            bestE = e;
-            bestPos = cand;
-          }
-        }
-      }
-      p.verts[static_cast<std::size_t>(v)] = bestPos;
-      if (bestPos.x != base.x || bestPos.y != base.y)
-      {
-        any = true;
-        ++moved;
-      }
-    }
-    if (!any)
-    {
-      break;
-    }
-    rebuildEdges(p);
-  }
-  return moved;
-}
-
-// Full z-only coordinate descent over free vertices (index order, until no improvement).
-int relaxZSweep(Patch &p, double eps, int maxSweeps)
-{
-  const std::vector<std::vector<int>> vf = vertexFaces(p);
-  int moved = 0;
-  for (int sweep = 0; sweep < maxSweeps; ++sweep)
-  {
-    bool any = false;
-    for (int v = p.origCount; v < static_cast<int>(p.verts.size()); ++v)
-    {
-      if (descendVertexZ(p, vf, v, eps))
-      {
-        any = true;
-        ++moved;
-      }
-    }
-    if (!any)
-    {
-      break;
-    }
-  }
-  return moved;
-}
-
-// Max tau over a face's edges (its insertion priority; 0 when everything is frozen).
-double faceTension(const Patch &p, int f, double eps)
-{
-  double best = 0.0;
-  for (const int e : p.tE[static_cast<std::size_t>(f)])
-  {
-    best = std::max(best, edgeKink(p, e, eps).tau);
-  }
-  return best;
-}
-
-// Snapped centroid strictly inside face f and not an existing vertex, or {-1,-1}.
-Point snappedCentroid(const Patch &p, int f, const std::set<std::pair<std::int64_t, std::int64_t>> &taken)
-{
-  const Triangle &t = p.tris[static_cast<std::size_t>(f)];
-  const Point w{static_cast<std::int64_t>(std::llround((static_cast<double>(p.verts[static_cast<std::size_t>(t.a)].x) +
-                                                        static_cast<double>(p.verts[static_cast<std::size_t>(t.b)].x) +
-                                                        static_cast<double>(p.verts[static_cast<std::size_t>(t.c)].x)) /
-                                                       3.0)),
-                static_cast<std::int64_t>(std::llround((static_cast<double>(p.verts[static_cast<std::size_t>(t.a)].y) +
-                                                        static_cast<double>(p.verts[static_cast<std::size_t>(t.b)].y) +
-                                                        static_cast<double>(p.verts[static_cast<std::size_t>(t.c)].y)) /
-                                                       3.0))};
-  const auto &V = p.verts;
-  const auto o = [&V](int a, int b, const Point &q)
-  { return orient2d(V[static_cast<std::size_t>(a)], V[static_cast<std::size_t>(b)], q); };
-  if (taken.count({w.x, w.y}) > 0 || o(t.a, t.b, w) <= 0 || o(t.b, t.c, w) <= 0 || o(t.c, t.a, w) <= 0)
-  {
-    return Point{-1, -1};
-  }
-  return w;
-}
-
-struct InsertStats
-{
-  int kept = 0;
-  int rejected = 0;
-  int invalid = 0; // no legal snapped centroid at the worst face
-  double eBefore = 0.0;
-  double eAfter = 0.0;
-};
-
-// Greedy residual-tension insertion: insert at the worst-tension face's snapped centroid with the
-// Hormann prior height (bracket from the ladder), descend its z, keep only if dE beats mu.
-InsertStats tensionInsert(Patch &p, const LevelLines &ll, double eps, double mu, int budget, int sweeps)
-{
-  InsertStats st;
-  st.eBefore = energyStats(p, eps).total;
-  std::set<std::pair<std::int64_t, std::int64_t>> taken;
-  for (const Point &v : p.verts)
-  {
-    taken.emplace(v.x, v.y);
-  }
-  std::vector<bool> blocked(p.tris.size(), false);
-  for (int iter = 0; iter < budget; ++iter)
-  {
-    int worst = -1;
-    double worstTau = mu; // faces below the keep-threshold are not worth visiting
-    for (std::size_t f = 0; f < p.tris.size(); ++f)
-    {
-      if (blocked[f] || p.fCrop[f] != 0)
-      {
-        continue;
-      }
-      const double t = faceTension(p, static_cast<int>(f), eps);
-      if (t > worstTau)
-      {
-        worstTau = t;
-        worst = static_cast<int>(f);
-      }
-    }
-    if (worst < 0)
-    {
-      break;
-    }
-    const Point w = snappedCentroid(p, worst, taken);
-    if (w.x < 0)
-    {
-      blocked[static_cast<std::size_t>(worst)] = true;
-      ++st.invalid;
-      continue;
-    }
-    const Triangle orig = p.tris[static_cast<std::size_t>(worst)];
-    const double zP1 = p.z[static_cast<std::size_t>(orig.a)] * (1.0 / 3.0) +
-                       p.z[static_cast<std::size_t>(orig.b)] * (1.0 / 3.0) +
-                       p.z[static_cast<std::size_t>(orig.c)] * (1.0 / 3.0);
-    const HormannSample hs = hormannAtDepth(ll, {static_cast<double>(w.x), static_cast<double>(w.y)}, zP1);
-    double lo = zP1;
-    double hi = zP1;
-    if (hs.ok)
-    {
-      lo = std::min(hs.l1, hs.l2);
-      hi = std::max(hs.l1, hs.l2);
-    }
-    const double zW = hs.ok ? std::clamp(hs.c1, lo + 1e-9 * (hi - lo), hi - 1e-9 * (hi - lo)) : zP1;
-    std::printf("INSERTV f=%d tau=%.6g hs_ok=%d bracket=(%.3f,%.3f) zP1=%.3f zW=%.3f\n", worst, worstTau, hs.ok ? 1 : 0,
-                lo, hi, zP1, zW);
-    const int v = static_cast<int>(p.verts.size());
-    p.verts.push_back(w);
-    p.z.push_back(zW);
-    p.vLo.push_back(lo);
-    p.vHi.push_back(hi);
-    p.vPrior.push_back(zW);
-    p.vTether.push_back(0.0);
-    p.tris[static_cast<std::size_t>(worst)] = Triangle{orig.a, orig.b, v};
-    p.tris.push_back(Triangle{orig.b, orig.c, v});
-    p.tris.push_back(Triangle{orig.c, orig.a, v});
-    rebuildEdges(p);
-    const std::vector<std::vector<int>> vf = vertexFaces(p);
-    for (int k = 0; k < sweeps; ++k)
-    {
-      if (!descendVertexZ(p, vf, v, eps))
-      {
-        break;
-      }
-    }
-    const double gain = st.eBefore - energyStats(p, eps).total;
-    if (gain > mu)
-    {
-      ++st.kept;
-      st.eBefore -= gain;
-      taken.emplace(w.x, w.y);
-    }
-    else
-    {
-      ++st.rejected;
-      p.tris.resize(p.tris.size() - 2);
-      p.tris[static_cast<std::size_t>(worst)] = orig;
-      p.verts.pop_back();
-      p.z.pop_back();
-      p.vLo.pop_back();
-      p.vHi.pop_back();
-      p.vPrior.pop_back();
-      p.vTether.pop_back();
-      rebuildEdges(p);
-      blocked[static_cast<std::size_t>(worst)] = true;
-    }
-  }
-  st.eAfter = energyStats(p, eps).total;
-  return st;
-}
-
-// --- cycle 3: per-level crossed-edge kink eye + edge-directed insertion ---------------------
+// --- cycle 3: per-level crossed-edge kink eye ----------------------------------------------
 
 // Every edge whose endpoint depths straddle level L is crossed by the L-isobath; its plan turn is
 // theta(e). This is the DIRECT objective (no marching, no stitching): count/max/mean turns per
@@ -1718,286 +1059,14 @@ void printKinkCards(const Patch &p, double eps, const std::vector<double> &level
   }
 }
 
-// Closed-form z for the new vertex w (inside face (a,b,x)) making gradient(a,b,w) PARALLEL to
-// gradient of the reference triple (b,a,y): g(z) = A + z*D, cross(g, gRef) = 0. Returns false when
-// w's z cannot influence the gradient (|D x gRef| ~ 0).
-bool alignZ(const Patch &p, int a, int b, int x, int yRef, double *zOut)
-{
-  const double ax = wxAt(p, a), ay = wyAt(p, a);
-  const double bx = wxAt(p, b), by = wyAt(p, b);
-  const double xx = wxAt(p, x), xy = wyAt(p, x);
-  const double det = (bx - ax) * (xy - ay) - (by - ay) * (xx - ax);
-  if (det == 0.0)
-  {
-    return false;
-  }
-  const double za = p.z[static_cast<std::size_t>(a)];
-  const double zb = p.z[static_cast<std::size_t>(b)];
-  const double zx = p.z[static_cast<std::size_t>(x)];
-  // g(zw) = A + zw * D in world-metre gradient space
-  const double dX = -(by - ay) / det;
-  const double dY = (bx - ax) / det;
-  const double aX = ((zb - za) * (xy - ay) - (zx - za) * (by - ay)) / det;
-  const double aY = ((zx - za) * (bx - ax) - (zb - za) * (xx - ax)) / det;
-  // reference gradient (triangle (b,a,yRef))
-  const double rx = wxAt(p, yRef), ry = wyAt(p, yRef);
-  const double det2 = (ax - bx) * (ry - by) - (ay - by) * (rx - bx);
-  if (det2 == 0.0)
-  {
-    return false;
-  }
-  const double za2 = p.z[static_cast<std::size_t>(a)];
-  const double zb2 = p.z[static_cast<std::size_t>(b)];
-  const double zr = p.z[static_cast<std::size_t>(yRef)];
-  const double g2x = ((za2 - zb2) * (ry - by) - (zr - zb2) * (ay - by)) / det2;
-  const double g2y = ((zr - zb2) * (ax - bx) - (za2 - zb2) * (rx - bx)) / det2;
-  const double dCross = dX * g2y - dY * g2x;
-  if (std::fabs(dCross) < 1e-30)
-  {
-    return false;
-  }
-  const double aCross = aX * g2y - aY * g2x;
-  *zOut = -aCross / dCross;
-  return true;
-}
-
-// Total unjustified kink count (theta > 30 deg on crossed edges far from source corners) — the
-// count objective the keep-rule may trade energy for.
-int unjustifiedCount(const Patch &p, double eps, const std::vector<double> &levels,
-                     const std::vector<CornerSrc> &corners, double cornerM)
-{
-  int n = 0;
-  for (const double lv : levels)
-  {
-    const KinkCard c = kinkCardAt(p, lv, eps, corners, cornerM);
-    n += c.u45m; // mid-edge unjustified steep kinks = the stitched-turn population
-  }
-  return n;
-}
-
-struct KinkInsertStats
-{
-  int kept = 0;
-  int rejected = 0;
-  int invalid = 0;
-  double eStart = 0.0;
-  double eEnd = 0.0;
-};
-
-// One insertion ATTEMPT: placement + fan split + Hormann/aligned z + local descent, patch left
-// MUTATED. The caller measures and decides keep (>=1 rule) or undo.
-struct InsertAttempt
-{
-  bool placed = false;
-  int vertex = -1;
-  int face = -1;
-  Triangle orig;
-  double gain = 0.0;
-};
-
-InsertAttempt attemptInsert(Patch &p, const LevelLines &ll, int f, double eps, int sweeps)
-{
-  InsertAttempt att;
-  const Triangle orig = p.tris[static_cast<std::size_t>(f)];
-  double bestTau = 0.0;
-  int be = -1;
-  for (const int e : p.tE[static_cast<std::size_t>(f)])
-  {
-    const double t = edgeKink(p, e, eps).tau;
-    if (t > bestTau)
-    {
-      bestTau = t;
-      be = e;
-    }
-  }
-  if (be < 0)
-  {
-    return att;
-  }
-  const int eu = p.eU[static_cast<std::size_t>(be)], ev = p.eV[static_cast<std::size_t>(be)];
-  const double mx = 0.5 * (wxAt(p, eu) + wxAt(p, ev));
-  const double my = 0.5 * (wyAt(p, eu) + wyAt(p, ev));
-  const double cx = (wxAt(p, orig.a) + wxAt(p, orig.b) + wxAt(p, orig.c)) / 3.0;
-  const double cy = (wyAt(p, orig.a) + wyAt(p, orig.b) + wyAt(p, orig.c)) / 3.0;
-  const Point w = p.quant.toGrid(mx + 0.2 * (cx - mx), my + 0.2 * (cy - my)); // near-edge hinge
-  std::set<std::pair<std::int64_t, std::int64_t>> taken;
-  for (const Point &v : p.verts)
-  {
-    taken.emplace(v.x, v.y);
-  }
-  const auto &V = p.verts;
-  const auto o = [&V](int a, int b, const Point &q)
-  { return orient2d(V[static_cast<std::size_t>(a)], V[static_cast<std::size_t>(b)], q); };
-  if (taken.count({w.x, w.y}) > 0 || o(orig.a, orig.b, w) <= 0 || o(orig.b, orig.c, w) <= 0 ||
-      o(orig.c, orig.a, w) <= 0)
-  {
-    return att;
-  }
-  const double eStart = energyStats(p, eps).total;
-  const double zP1 = (p.z[static_cast<std::size_t>(orig.a)] + p.z[static_cast<std::size_t>(orig.b)] +
-                      p.z[static_cast<std::size_t>(orig.c)]) /
-                     3.0;
-  const HormannSample hs = hormannAtDepth(ll, {static_cast<double>(w.x), static_cast<double>(w.y)}, zP1);
-  double lo = zP1;
-  double hi = zP1;
-  if (hs.ok)
-  {
-    lo = std::min(hs.l1, hs.l2);
-    hi = std::max(hs.l1, hs.l2);
-  }
-  int otherCorner = -1;
-  for (const int c : {orig.a, orig.b, orig.c})
-  {
-    if (c != eu && c != ev)
-    {
-      otherCorner = c;
-    }
-  }
-  const int nf = otherFace(p, edgeMapOf(p), eu, ev, f);
-  const int nc = nf >= 0 ? thirdCornerOfFace(p, nf, eu, ev) : -1;
-  double zW = hs.ok ? std::clamp(hs.c1, lo + 1e-9 * (hi - lo), hi - 1e-9 * (hi - lo)) : zP1;
-  if (nc >= 0)
-  {
-    double zAlign = 0.0;
-    if (alignZ(p, eu, ev, otherCorner, nc, &zAlign) && zAlign > lo && zAlign < hi)
-    {
-      zW = zAlign; // direct gradient alignment across the targeted edge
-    }
-  }
-  att.vertex = static_cast<int>(p.verts.size());
-  att.face = f;
-  att.orig = orig;
-  p.verts.push_back(w);
-  p.z.push_back(zW);
-  p.vLo.push_back(lo);
-  p.vHi.push_back(hi);
-  p.vPrior.push_back(zW);
-  p.vTether.push_back(0.0);
-  p.tris[static_cast<std::size_t>(f)] = Triangle{orig.a, orig.b, att.vertex};
-  p.tris.push_back(Triangle{orig.b, orig.c, att.vertex});
-  p.tris.push_back(Triangle{orig.c, orig.a, att.vertex});
-  rebuildEdges(p);
-  const std::vector<std::vector<int>> vf = vertexFaces(p);
-  for (int k = 0; k < sweeps; ++k)
-  {
-    if (!descendVertexZ(p, vf, att.vertex, eps))
-    {
-      break;
-    }
-  }
-  att.gain = eStart - energyStats(p, eps).total;
-  att.placed = true;
-  return att;
-}
-
-void undoInsert(Patch &p, const InsertAttempt &att)
-{
-  p.tris.resize(p.tris.size() - 2);
-  p.tris[static_cast<std::size_t>(att.face)] = att.orig;
-  p.verts.pop_back();
-  p.z.pop_back();
-  p.vLo.pop_back();
-  p.vHi.pop_back();
-  p.vPrior.pop_back();
-  p.vTether.pop_back();
-  rebuildEdges(p);
-}
-
-// Directed insertion: target the worst UNJUSTIFIED kink on an edge crossed by a chart level; keep
-// the insertion if it releases energy (gain > mu) OR reduces the unjustified-kink count.
-KinkInsertStats kinkInsert(Patch &p, const LevelLines &ll, double eps, double mu, int budget, int sweeps,
-                           const std::vector<double> &levels, const std::vector<CornerSrc> &corners, double cornerM)
-{
-  KinkInsertStats st;
-  st.eStart = energyStats(p, eps).total;
-  std::set<std::pair<int, int>> blocked; // canonical vertex pairs — edge ids shift after rebuilds
-  for (int iter = 0; iter < budget; ++iter)
-  {
-    int worstE = -1;
-    double worstScore = 1e-9;
-    for (std::size_t e = 0; e < p.eU.size(); ++e)
-    {
-      const auto key = std::make_pair(std::min(p.eU[e], p.eV[e]), std::max(p.eU[e], p.eV[e]));
-      if (blocked.count(key) > 0)
-      {
-        continue;
-      }
-      const int eid = static_cast<int>(e);
-      const EdgeKink k = edgeKink(p, eid, eps);
-      if (edgeFrozen(p, eid) || k.phiDeg <= 30.0)
-      {
-        continue;
-      }
-      const int u = p.eU[e], v = p.eV[e];
-      const double zlo = std::min(p.z[u], p.z[v]);
-      const double zhi = std::max(p.z[u], p.z[v]);
-      bool crossed = false;
-      for (const double lv : levels)
-      {
-        const double t = (lv - zlo) / (zhi - zlo);
-        crossed = crossed || (zlo <= lv && lv < zhi && t >= 0.2 && t <= 0.8); // mid-edge crossings only
-      }
-      if (!crossed)
-      {
-        continue;
-      }
-      const double mx = 0.5 * (wxAt(p, u) + wxAt(p, v));
-      const double my = 0.5 * (wyAt(p, u) + wyAt(p, v));
-      double cdDummy = 0.0;
-      const double cd = nearestCornerM(corners, mx, my, &cdDummy);
-      if (!corners.empty() && cd <= cornerM)
-      {
-        continue; // justified: the source chart itself turns here
-      }
-      if (k.phiDeg > worstScore)
-      {
-        worstScore = k.phiDeg;
-        worstE = eid;
-      }
-    }
-    if (worstE < 0)
-    {
-      break;
-    }
-    const int uBefore = unjustifiedCount(p, eps, levels, corners, cornerM);
-    bool done = false;
-    for (const int f : {p.eF1[static_cast<std::size_t>(worstE)], p.eF2[static_cast<std::size_t>(worstE)]})
-    {
-      if (f < 0 || p.fCrop[static_cast<std::size_t>(f)] != 0)
-      {
-        continue;
-      }
-      InsertAttempt att = attemptInsert(p, ll, f, eps, sweeps);
-      if (!att.placed)
-      {
-        continue;
-      }
-      const int uAfter = unjustifiedCount(p, eps, levels, corners, cornerM);
-      if (att.gain > mu || uAfter < uBefore)
-      {
-        done = true;
-        ++st.kept;
-        break;
-      }
-      undoInsert(p, att);
-    }
-    if (!done)
-    {
-      ++st.rejected;
-      blocked.emplace(std::min(p.eU[static_cast<std::size_t>(worstE)], p.eV[static_cast<std::size_t>(worstE)]),
-                      std::max(p.eU[static_cast<std::size_t>(worstE)], p.eV[static_cast<std::size_t>(worstE)]));
-    }
-  }
-  st.eEnd = energyStats(p, eps).total;
-  return st;
-}
-
 // --- greedy free-edge split + immediate local relaxation (backlog/glm/greedy_edge_split) ------
 //
-// Objective: EU = sum over free interior edges of |dz| * phi (NO /d). A split at the snapped
-// midpoint with z = 0.5(zA+zB) is surface-invariant on the P1 TIN, so the pay-off is entirely in
-// the immediate local relaxation: z descent inside the edge bracket, convexity/guard-checked
-// flips, and (optional) xy nudges. Everything below is deterministic (ordered containers).
+// The SELECTED mechanism (REPORT.md §2): greedy priority queue over free interior water edges,
+// popped by tau = |dz| * phi (no /d); split at the snapped midpoint with initial z = 0.5(zA+zB);
+// immediately relax the star with z descent bounded by the dimensionless sigma prior, then
+// sliver-repair flips (20-degree rule), and keep the insertion iff gain > mu + muRel*EU0/freeEdges.
+// No xy, no hinge placement, no len/sliver order, no energy-driven flips, no batch — those
+// ablations lost and were purged. Everything below is deterministic (ordered containers).
 
 using EdgeKey = std::pair<int, int>;
 
@@ -2006,21 +1075,10 @@ EdgeKey canonEdge(int a, int b) { return {std::min(a, b), std::max(a, b)}; }
 struct SplitParams
 {
   int budget = 0;
-  std::string order = "tau"; // tau | len | sliver
-  double mu = 0.0;
-  bool relaxZ = true;
-  bool flip = true;
-  double flipGain = 0.0;
-  bool flipSliver = false; // only repair faces below 20 deg (mesh quality, not energy)
-  bool xy = false;
-  double xySteps = 1.0;
-  double tether = 0.0; // absolute prior weight (1/m^2); lab ablation
-  double sigma = 0.0;  // dimensionless: prior std as a fraction of the bracket span (0 = off)
-  double muRel = 0.0;  // dimensionless point cost: keep iff gain > muRel * EU0 / freeEdges
-  double zFrac = 1.0;
-  bool batch = false;
-  double minLenM = 0.0;
-  std::string place = "mid";
+  double mu = 0.0;   // absolute point cost (EU units)
+  double muRel = 0.0; // dimensionless point cost: keep iff gain > muRel * EU0 / freeEdges
+  double sigma = 0.0; // dimensionless: prior std as a fraction of the bracket span (0 = off)
+  double zFrac = 1.0; // hard safety bound: max |z - P1 prior| as a fraction of the bracket span
 };
 
 struct SplitCtx
@@ -2033,9 +1091,8 @@ struct SplitCtx
 struct SplitStats
 {
   int kept = 0, rejected = 0, invalid = 0, attempts = 0;
-  int zMoves = 0, flips = 0, xyMoves = 0;
+  int zMoves = 0, flips = 0;
   double e0 = 0.0, e1 = 0.0;
-  double gainBatch = 0.0; // batch-mode post-hoc relaxation gain (already inside e0 -> e1)
   double seconds = 0.0;
 };
 
@@ -2064,12 +1121,6 @@ void setZ(Patch &p, UndoLog &u, int v, double z)
 {
   u.verts.push_back({v, p.verts[static_cast<std::size_t>(v)], p.z[static_cast<std::size_t>(v)]});
   p.z[static_cast<std::size_t>(v)] = z;
-}
-
-void setPos(Patch &p, UndoLog &u, int v, const Point &q)
-{
-  u.verts.push_back({v, p.verts[static_cast<std::size_t>(v)], p.z[static_cast<std::size_t>(v)]});
-  p.verts[static_cast<std::size_t>(v)] = q;
 }
 
 void undoPatch(Patch &p, const UndoLog &u)
@@ -2107,13 +1158,6 @@ void undoPatch(Patch &p, const UndoLog &u)
   p.vPrior.resize(u.vertCount);
   p.vTether.resize(u.vertCount);
   rebuildEdges(p);
-}
-
-double edgeLenM(const Patch &p, int e)
-{
-  const int u = p.eU[static_cast<std::size_t>(e)];
-  const int v = p.eV[static_cast<std::size_t>(e)];
-  return std::hypot(wxAt(p, u) - wxAt(p, v), wyAt(p, u) - wyAt(p, v));
 }
 
 // Diagnostic eye (LL_GS_CHECK=1): count non-CCW faces and name the operation that broke them.
@@ -2243,37 +1287,19 @@ private:
   std::map<EdgeKey, double> cur_;
 };
 
-// The queue score of a free edge. tau = unnormalised kink energy; len = world length of a kinked
-// edge; sliver = length weighted by how far the worse incident face is below 20 degrees.
-double splitScore(const Patch &p, int e, const SplitParams &pr, double eps)
-{
-  if (pr.order == "len")
-  {
-    return edgeKink(p, e, eps).tauU > 0.0 ? edgeLenM(p, e) : 0.0;
-  }
-  if (pr.order == "sliver")
-  {
-    const double bad = std::max(0.0, 20.0 - std::min(minAngleDeg(p, p.eF1[static_cast<std::size_t>(e)]),
-                                                     p.eF2[static_cast<std::size_t>(e)] >= 0
-                                                         ? minAngleDeg(p, p.eF2[static_cast<std::size_t>(e)])
-                                                         : 180.0));
-    return bad > 0.0 ? edgeLenM(p, e) * bad / 20.0 : 0.0;
-  }
-  return edgeKink(p, e, eps).tauU;
-}
-
-double keyScore(const Patch &p, const EdgeKey &k, const std::map<EdgeKey, int> &edgeOf, const SplitParams &pr,
-                double eps)
+// The queue score of a free edge: its unnormalised kink energy tau = |dz| * phi (the selected
+// objective; the len/sliver order ablations were purged).
+double keyScore(const Patch &p, const EdgeKey &k, const std::map<EdgeKey, int> &edgeOf, double eps)
 {
   const auto it = edgeOf.find(k);
   if (it == edgeOf.end() || edgeFrozen(p, it->second))
   {
     return 0.0;
   }
-  return splitScore(p, it->second, pr, eps);
+  return edgeKink(p, it->second, eps).tauU;
 }
 
-void resetQueue(TauQueue &q, const Patch &p, const SplitParams &pr, double eps)
+void resetQueue(TauQueue &q, const Patch &p, double eps)
 {
   for (std::size_t e = 0; e < p.eU.size(); ++e)
   {
@@ -2282,7 +1308,7 @@ void resetQueue(TauQueue &q, const Patch &p, const SplitParams &pr, double eps)
     {
       continue;
     }
-    const double s = splitScore(p, eid, pr, eps);
+    const double s = edgeKink(p, eid, eps).tauU;
     if (s > 0.0)
     {
       q.set(canonEdge(p.eU[e], p.eV[e]), s);
@@ -2290,9 +1316,9 @@ void resetQueue(TauQueue &q, const Patch &p, const SplitParams &pr, double eps)
   }
 }
 
-// Split the free edge at a snapped midpoint (or a hinge 20% toward the quad centroid). Atomic:
-// every orientation is validated on the integer grid before any write. Returns the new vertex or
-// -1. `structGain` is the exact EU drop of the topology change alone (before relaxation).
+// Split the free edge at a snapped midpoint. Atomic: every orientation is validated on the integer
+// grid before any write. Returns the new vertex or -1. `structGain` is the exact EU drop of the
+// topology change alone (before relaxation).
 struct SplitOut
 {
   int w = -1;
@@ -2310,10 +1336,6 @@ SplitOut splitFreeEdge(Patch &p, const EdgeKey &key, const SplitCtx &ctx, const 
     return out;
   }
   const int e = it->second;
-  if (edgeLenM(p, e) < ctx.pr.minLenM)
-  {
-    return out; // never split an edge shorter than the declared floor (Goodhart micro-sliver guard)
-  }
   const QuadCand q = quadOfEdge(p, e);
   if (!q.ok || !quadConvex(p, q))
   {
@@ -2322,15 +1344,7 @@ SplitOut splitFreeEdge(Patch &p, const EdgeKey &key, const SplitCtx &ctx, const 
   const int a = q.u, b = q.v, c1 = q.c1, c2 = q.c2;
   const double mx = 0.5 * (wxAt(p, a) + wxAt(p, b));
   const double my = 0.5 * (wyAt(p, a) + wyAt(p, b));
-  double px = mx;
-  double py = my;
-  if (ctx.pr.place == "hinge")
-  {
-    // 20% from the edge midpoint toward the quad centroid.
-    px = 0.8 * mx + 0.05 * (wxAt(p, a) + wxAt(p, b) + wxAt(p, c1) + wxAt(p, c2));
-    py = 0.8 * my + 0.05 * (wyAt(p, a) + wyAt(p, b) + wyAt(p, c1) + wyAt(p, c2));
-  }
-  Point w = p.quant.toGrid(px, py);
+  Point w = p.quant.toGrid(mx, my);
   const auto &V = p.verts;
   const Point &va = V[static_cast<std::size_t>(a)];
   const Point &vb = V[static_cast<std::size_t>(b)];
@@ -2343,10 +1357,6 @@ SplitOut splitFreeEdge(Patch &p, const EdgeKey &key, const SplitCtx &ctx, const 
   if ((w.x == va.x && w.y == va.y) || (w.x == vb.x && w.y == vb.y))
   {
     return out;
-  }
-  if (ctx.pr.place == "hinge" && !okQuad(w))
-  {
-    w = p.quant.toGrid(mx, my); // degenerate hinge -> midpoint
   }
   if (ctx.taken.count({w.x, w.y}) > 0 || !okQuad(w))
   {
@@ -2380,7 +1390,7 @@ SplitOut splitFreeEdge(Patch &p, const EdgeKey &key, const SplitCtx &ctx, const 
   p.vHi.push_back(hi);
   p.vPrior.push_back(p.z.back());
   const double relW = ctx.pr.sigma > 0.0 ? 1.0 / (ctx.pr.sigma * (hi - lo)) / (ctx.pr.sigma * (hi - lo)) : 0.0;
-  p.vTether.push_back(ctx.pr.tether + relW);
+  p.vTether.push_back(relW);
   setTri(p, u, f1, Triangle{a, nv, c1});
   setTri(p, u, f2, Triangle{nv, b, c1});
   p.tris.push_back(Triangle{b, nv, c2});
@@ -2472,58 +1482,6 @@ double descendZOne(Patch &p, const std::vector<std::vector<int>> &vf, const std:
   return e0 - bestE;
 }
 
-// One xy probe for free vertex v: 8 directions at +-step grid cells, exact orient2d validity on
-// every incident triangle, strict EU improvement only. Returns the EU drop.
-double moveXYOne(Patch &p, const std::vector<std::vector<int>> &vf, const std::map<EdgeKey, int> &edgeOf, int v,
-                 double eps, int step, UndoLog &u)
-{
-  const Point base = p.verts[static_cast<std::size_t>(v)];
-  const double e0 = vertexEnergyU(p, vf, edgeOf, v, eps);
-  Point bestPos = base;
-  double bestE = e0;
-  for (int dx = -1; dx <= 1; ++dx)
-  {
-    for (int dy = -1; dy <= 1; ++dy)
-    {
-      if (dx == 0 && dy == 0)
-      {
-        continue;
-      }
-      const Point cand{base.x + static_cast<std::int64_t>(dx) * step, base.y + static_cast<std::int64_t>(dy) * step};
-      bool degenerate = false;
-      for (const int f : vf[static_cast<std::size_t>(v)])
-      {
-        const Triangle &t = p.tris[static_cast<std::size_t>(f)];
-        const auto vv = [&p, v, &base, &cand](int a)
-        { return p.verts[static_cast<std::size_t>(a)] == base ? cand : p.verts[static_cast<std::size_t>(a)]; };
-        if (orient2d(vv(t.a), vv(t.b), vv(t.c)) <= 0)
-        {
-          degenerate = true;
-          break;
-        }
-      }
-      if (degenerate)
-      {
-        continue;
-      }
-      p.verts[static_cast<std::size_t>(v)] = cand;
-      const double e = vertexEnergyU(p, vf, edgeOf, v, eps);
-      if (e < bestE - 1e-15)
-      {
-        bestE = e;
-        bestPos = cand;
-      }
-    }
-  }
-  p.verts[static_cast<std::size_t>(v)] = base;
-  if (bestPos == base)
-  {
-    return 0.0;
-  }
-  setPos(p, u, v, bestPos);
-  return e0 - bestE;
-}
-
 // Local flip pass seeded by the affected faces. Every accepted flip's global EU change equals its
 // 5-edge quad change exactly; the same 20-degree Rippa guard as the global path is applied.
 int localFlipPass(Patch &p, const std::vector<int> &seeds, double eps, double minGain, bool sliverOnly, int maxFlips,
@@ -2601,64 +1559,39 @@ void collectRegionKeys(const Patch &p, const std::vector<std::vector<int>> &vf, 
   }
 }
 
-// Immediate local relaxation around the inserted vertex: z descent, flips, optional xy; two sweeps.
+// Immediate local relaxation around the inserted vertex: z descent then sliver-repair flips, two
+// sweeps (the selected winner: always z, always sliver-repair flips, no xy, no energy-driven flips).
 double relaxNeighborhood(Patch &p, const std::vector<int> &seeds, const SplitCtx &ctx, UndoLog &u, SplitStats &st,
                          std::set<EdgeKey> &tracked)
 {
   double gain = 0.0;
-  const int stepCells = std::max(1, static_cast<int>(std::lround(ctx.pr.xySteps)));
   for (int sweep = 0; sweep < 2; ++sweep)
   {
     bool changed = false;
-    if (ctx.pr.relaxZ)
+    const std::vector<std::vector<int>> vf = vertexFaces(p);
+    const std::map<EdgeKey, int> edgeOf = edgeMapOf(p);
+    for (const int v : seeds)
     {
-      const std::vector<std::vector<int>> vf = vertexFaces(p);
-      const std::map<EdgeKey, int> edgeOf = edgeMapOf(p);
-      for (const int v : seeds)
+      if (v < p.origCount)
       {
-        if (v < p.origCount)
-        {
-          continue;
-        }
-        const double d = descendZOne(p, vf, edgeOf, v, ctx.eps, ctx.pr.zFrac, u);
-        if (d != 0.0)
-        {
-          gain += d;
-          ++st.zMoves;
-          changed = true;
-          debugCheck(p, "z");
-        }
+        continue;
       }
-    }
-    if (ctx.pr.flip)
-    {
-      double fd = 0.0;
-      const int n = localFlipPass(p, seeds, ctx.eps, ctx.pr.flipGain, ctx.pr.flipSliver, 24, u, &fd, tracked);
-      if (n > 0)
+      const double d = descendZOne(p, vf, edgeOf, v, ctx.eps, ctx.pr.zFrac, u);
+      if (d != 0.0)
       {
-        gain += fd;
-        st.flips += n;
+        gain += d;
+        ++st.zMoves;
         changed = true;
+        debugCheck(p, "z");
       }
     }
-    if (ctx.pr.xy)
+    double fd = 0.0;
+    const int n = localFlipPass(p, seeds, ctx.eps, 0.0, true, 24, u, &fd, tracked);
+    if (n > 0)
     {
-      const std::vector<std::vector<int>> vf = vertexFaces(p);
-      const std::map<EdgeKey, int> edgeOf = edgeMapOf(p);
-      for (const int v : seeds)
-      {
-        if (v < p.origCount)
-        {
-          continue;
-        }
-        const double d = moveXYOne(p, vf, edgeOf, v, ctx.eps, stepCells, u);
-        if (d != 0.0)
-        {
-          gain += d;
-          ++st.xyMoves;
-          changed = true;
-        }
-      }
+      gain += fd;
+      st.flips += n;
+      changed = true;
     }
     if (!changed)
     {
@@ -2701,58 +1634,8 @@ void refreshQueue(TauQueue &q, const Patch &p, const SplitCtx &ctx, const std::s
   const std::map<EdgeKey, int> edgeOf = edgeMapOf(p);
   for (const EdgeKey &k : keys)
   {
-    q.set(k, keyScore(p, k, edgeOf, ctx.pr, ctx.eps));
+    q.set(k, keyScore(p, k, edgeOf, ctx.eps));
   }
-}
-
-// Global unnormalised relaxation for the batch ablation (insert first, relax once).
-double globalRelaxU(Patch &p, const SplitCtx &ctx, SplitStats &st)
-{
-  double gain = 0.0;
-  UndoLog drop; // batch relaxation is never rolled back
-  drop.triCount = p.tris.size();
-  drop.vertCount = p.verts.size();
-  for (int sweep = 0; sweep < 3; ++sweep)
-  {
-    bool changed = false;
-    const std::vector<std::vector<int>> vf = vertexFaces(p);
-    const std::map<EdgeKey, int> edgeOf = edgeMapOf(p);
-    if (ctx.pr.relaxZ)
-    {
-      for (int v = p.origCount; v < static_cast<int>(p.verts.size()); ++v)
-      {
-        const double d = descendZOne(p, vf, edgeOf, v, ctx.eps, ctx.pr.zFrac, drop);
-        if (d != 0.0)
-        {
-          gain += d;
-          ++st.zMoves;
-          changed = true;
-        }
-      }
-    }
-    if (ctx.pr.flip)
-    {
-      std::set<EdgeKey> tracked;
-      double fd = 0.0;
-      std::vector<int> all;
-      for (int v = 0; v < static_cast<int>(p.verts.size()); ++v)
-      {
-        all.push_back(v);
-      }
-      const int n = localFlipPass(p, all, ctx.eps, ctx.pr.flipGain, ctx.pr.flipSliver, 100000, drop, &fd, tracked);
-      if (n > 0)
-      {
-        gain += fd;
-        st.flips += n;
-        changed = true;
-      }
-    }
-    if (!changed)
-    {
-      break;
-    }
-  }
-  return gain;
 }
 
 SplitStats greedySplit(Patch &p, SplitCtx &ctx)
@@ -2763,16 +1646,12 @@ SplitStats greedySplit(Patch &p, SplitCtx &ctx)
   st.e0 = est0.totalU;
   const double muEff = ctx.pr.mu + ctx.pr.muRel * st.e0 / static_cast<double>(std::max(1, est0.edges));
   TauQueue q;
-  resetQueue(q, p, ctx.pr, ctx.eps);
+  resetQueue(q, p, ctx.eps);
   std::set<EdgeKey> banned;
   while (st.kept < ctx.pr.budget)
   {
     TauNode top;
-    if (!q.top(&top))
-    {
-      break;
-    }
-    if (ctx.pr.order == "len" ? top.score < ctx.pr.minLenM : top.score <= muEff)
+    if (!q.top(&top) || top.score <= muEff)
     {
       break;
     }
@@ -2783,22 +1662,6 @@ SplitStats greedySplit(Patch &p, SplitCtx &ctx)
       continue;
     }
     ++st.attempts;
-    if (ctx.pr.batch)
-    {
-      const std::map<EdgeKey, int> edgeOf = edgeMapOf(p);
-      UndoLog u;
-      const SplitOut so = splitFreeEdge(p, key, ctx, edgeOf, u);
-      if (so.w < 0)
-      {
-        ++st.invalid;
-        banned.insert(key);
-        continue;
-      }
-      ctx.taken.insert({p.verts[static_cast<std::size_t>(so.w)].x, p.verts[static_cast<std::size_t>(so.w)].y});
-      ++st.kept;
-      resetQueue(q, p, ctx.pr, ctx.eps); // batch: the topology moved under the queue
-      continue;
-    }
     UndoLog u;
     u.triCount = p.tris.size();
     u.vertCount = p.verts.size();
@@ -2825,10 +1688,6 @@ SplitStats greedySplit(Patch &p, SplitCtx &ctx)
       ++st.rejected;
       banned.insert(key);
     }
-  }
-  if (ctx.pr.batch && st.kept > 0)
-  {
-    st.gainBatch = globalRelaxU(p, ctx, st);
   }
   st.e1 = energyStats(p, ctx.eps).totalU;
   st.seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
@@ -2863,10 +1722,10 @@ void printGreedy(const Patch &p, const SplitStats &st)
       ++inverted;
     }
   }
-  std::printf("GREEDY kept=%d rejected=%d invalid=%d attempts=%d z=%d flips=%d xy=%d EU=%.6g -> %.6g "
+  std::printf("GREEDY kept=%d rejected=%d invalid=%d attempts=%d z=%d flips=%d EU=%.6g -> %.6g "
               "bracket_violations=%d originals_moved=%d inverted_tris=%d t=%.3fs\n",
-              st.kept, st.rejected, st.invalid, st.attempts, st.zMoves, st.flips, st.xyMoves, st.e0, st.e1, bracket,
-              movedOrig, inverted, st.seconds);
+              st.kept, st.rejected, st.invalid, st.attempts, st.zMoves, st.flips, st.e0, st.e1, bracket, movedOrig,
+              inverted, st.seconds);
 }
 
 double turnSigned(const Point &p0, const Point &p1, const Point &p2)
@@ -3250,7 +2109,7 @@ void reportAll(const Patch &p, const LabInput &in, const LabArgs &a)
     levels = chartLevelsUnique(in.chart);
   }
   printIsoCards(p, levels);
-  printKinkCards(p, a.eps, levels, in.corners, a.cornerM);
+  printKinkCards(p, a.eps, levels, in.corners, kCornerM);
   if (a.ctK > 0)
   {
     printCtIsoCards(p, a.ctK, levels);
@@ -3298,65 +2157,14 @@ int main(int argc, char **argv)
   const LabInput in = loadInput(a);
   const Stage4Mesh mesh = buildVariantMesh(in, a);
   Patch p = cropPatch(mesh, a.win);
-  TurnField tf;
-  if (a.allow > 0.0)
-  {
-    tf.build(in.fullChart, in.quant, std::max(10.0, 0.5 * medianContourLinkM(in.fullChart, in.quant)));
-    p.tf = &tf;
-    p.allowA = a.allow;
-    p.allowR = 2.0 * medianContourLinkM(in.fullChart, in.quant);
-  }
-  if (a.flipKink)
-  {
-    flipDiag(p, a.eps, a.flipGain);
-    const FlipStats fs = kinkFlips(p, a.eps, a.flipGain, a.flipMax, !a.flipNoGuard, a.topk > 0);
-    std::printf("FLIP flips=%d E=%.6g -> %.6g\n", fs.flips, fs.eBefore, fs.eAfter);
-  }
-  if (a.insertN > 0)
-  {
-    const LevelLines ll = buildLevelLines(in.chart);
-    const InsertStats is = tensionInsert(p, ll, a.eps, a.mu, a.insertN, 12);
-    std::printf("INSERT kept=%d rejected=%d invalid=%d E=%.6g -> %.6g\n", is.kept, is.rejected, is.invalid, is.eBefore,
-                is.eAfter);
-  }
-  if (a.relaxZ)
-  {
-    const int moved = relaxZSweep(p, a.eps, a.sweeps);
-    std::printf("RELAXZ moved=%d\n", moved);
-  }
-  if (a.moveXY)
-  {
-    const int moved = moveXYSweep(p, a.eps, a.sweeps);
-    std::printf("MOVEXY moved=%d\n", moved);
-  }
-  if (a.insertKinkN > 0)
-  {
-    const LevelLines ll = buildLevelLines(in.chart);
-    p.invd = a.invd;
-    const KinkInsertStats ks =
-        kinkInsert(p, ll, a.eps, a.mu, a.insertKinkN, 12, chartLevelsUnique(in.chart), in.corners, a.cornerM);
-    std::printf("INSERTK kept=%d rejected=%d invalid=%d E=%.6g -> %.6g\n", ks.kept, ks.rejected, ks.invalid, ks.eStart,
-                ks.eEnd);
-  }
   if (a.gsN > 0)
   {
     SplitCtx ctx;
     ctx.pr.budget = a.gsN;
-    ctx.pr.order = a.gsOrder;
     ctx.pr.mu = a.gsMu;
     ctx.pr.muRel = a.gsMuRel;
-    ctx.pr.relaxZ = !a.gsNoZ;
-    ctx.pr.flip = !a.gsNoFlip;
-    ctx.pr.flipGain = a.gsFlipGain;
-    ctx.pr.flipSliver = a.gsFlipSliver;
-    ctx.pr.xy = a.gsXY;
-    ctx.pr.xySteps = a.gsXYSteps;
-    ctx.pr.tether = a.gsTether;
     ctx.pr.sigma = a.gsSigma;
     ctx.pr.zFrac = a.gsZFrac;
-    ctx.pr.batch = a.gsBatch;
-    ctx.pr.minLenM = a.gsMinLen;
-    ctx.pr.place = a.gsPlace;
     ctx.eps = a.eps;
     for (const Point &v : p.verts)
     {
