@@ -27,11 +27,13 @@ Measured on P1, 20 splits, no relaxation: `EU 8.96238 → 8.96226`, `TRUTH grid 
 `ISO` cards **byte-identical**. Split-only is a no-op on the surface and on every smoothness card
 (sliver count even rises 4→5: splitting a long edge does not change the two sharp apex angles).
 
-The previous insertion stalled for a stronger reason than the `/d` trap: insertion alone cannot
-move a surface functional. Only **height relaxation** (tilts the four sub-faces) and **flips**
-(change the diagonal, hence the surface) can. The `/d` removal matters because it reweights *who*
-gets relaxed and *which* flips look good: short wall edges no longer dominate (P4 EU 802 vs the
-old E 244 which was driven by 1.3 m edges), so long steep edges become the targets.
+The previous insertion stalled for a stronger reason than the `/d` trap: a **surface-preserving**
+insertion cannot move a surface functional. An insertion with a non-P1 height can, but then the
+height choice — not the insertion — is doing the work; #146's Hormann heights were exactly that,
+and the confetti came with them. Here the surface moves only through **height relaxation** (tilts
+the four sub-faces) and **flips** (change the diagonal). The `/d` removal matters because it
+reweights *who* gets relaxed and *which* flips look good: short wall edges no longer dominate (P4
+EU 802 vs the old E 244 which was driven by 1.3 m edges), so long steep edges become the targets.
 
 ## 2. The selected mechanism
 
