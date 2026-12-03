@@ -173,6 +173,10 @@ bool parseArgs(int argc, char **argv, Args &a)
     {
       a.strip.maxPasses = std::atoi(argv[++i]);
     }
+    else if (arg == "--strip-budget" && i + 1 < argc)
+    {
+      a.strip.insertBudget = std::atoi(argv[++i]);
+    }
     else if (arg == "--strip-guard")
     {
       a.strip.soundingGuard = true;

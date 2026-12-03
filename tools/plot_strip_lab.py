@@ -20,6 +20,7 @@ lines = sys.stdin.read().splitlines()
 meta = {}
 segs = defaultdict(list)   # tag -> [(x0, y0, x1, y1)]
 snd = []                   # (x, y, z, role)
+steiner = []               # inserted Steiner vertices: (x, y, z)
 section = defaultdict(list)  # (which, series) -> [(t, z)]
 window = None
 
@@ -33,6 +34,8 @@ for ln in lines:
         window = tuple(map(float, t[2:6]))
     elif t[0] == "PLAN" and len(t) == 6 and t[1] == "SND":
         snd.append(tuple(map(float, t[2:5])) + (float(t[5]),))
+    elif t[0] == "PLAN" and len(t) == 5 and t[1] == "STEINER":
+        steiner.append(tuple(map(float, t[2:5])))
     elif t[0] == "PLAN" and len(t) == 4:
         segs[t[1]].append(tuple(map(float, t[2:4])))
     elif t[0] == "PLAN" and len(t) == 6:
@@ -70,6 +73,13 @@ def draw_plan(ax):
         ax.plot([xa, xb], [ya, yb], color="#2fbf4f", lw=1.5, ls=(0, (5, 3)), zorder=4)
     for xa, ya, xb, yb in segs.get("LREC", []):
         ax.plot([xa, xb], [ya, yb], color="#d43b3b", lw=1.8, zorder=5)
+    if steiner:
+        sx = [p[0] for p in steiner]
+        sy = [p[1] for p in steiner]
+        sz = [p[2] for p in steiner]
+        sc = ax.scatter(sx, sy, c=sz, s=15, marker="o", cmap="autumn", edgecolors="#301a00",
+                        linewidths=0.35, zorder=6)
+        ax.figure.colorbar(sc, ax=ax, shrink=0.72, label="inserted z, m")
     if snd:
         sx = [s[0] for s in snd if s[3] < 0.5]
         sy = [s[1] for s in snd if s[3] < 0.5]
@@ -134,6 +144,8 @@ if segs.get("TINB"):
 if segs.get("TINA"):
     legend.append(Line2D([], [], color="#2b6cb0", lw=1.2, label="TIN after"))
 legend.append(Line2D([], [], color="#b7791f", lw=1.0, ls=":", label="section cuts"))
+if steiner:
+    legend.append(Line2D([], [], color="#e66100", marker="o", ls="", ms=5, label=f"inserted ({len(steiner)})"))
 legend.append(Line2D([], [], color="black", marker="+", ls="", ms=9, label="probe"))
 fig.legend(handles=legend, loc="lower center", ncol=len(legend), fontsize=7.5, frameon=False,
            bbox_to_anchor=(0.5, -0.005))
