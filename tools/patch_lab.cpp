@@ -19,6 +19,7 @@
 // All rows deterministic; repeated runs are byte-identical.
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
@@ -103,6 +104,19 @@ struct LabArgs
   double allow = 0.0;       // --allow A: phi_allow from source turning density (A deg per unit turn)
   bool moveXY = false;      // --move-xy: +-1 grid-cell moves of free vertices (cycle 6 ablation)
   std::string levelsCsv;
+  // Greedy free-edge split + immediate local relaxation (greedy-edge-split study).
+  int gsN = 0;                 // --gs N: kept-insertion budget
+  std::string gsOrder = "tau"; // --gs-order tau|len|sliver: which edge the queue pops first
+  double gsMu = 0.0;           // --gs-mu M: keep iff local unnormalized energy gain > M
+  bool gsNoZ = false;          // --gs-no-z: no local z descent
+  bool gsNoFlip = false;       // --gs-no-flip: no local flips
+  bool gsXY = false;           // --gs-xy: +-1 cell xy nudges in the local relaxation
+  double gsXYSteps = 1.0;      // --gs-xy-steps K: nudge magnitude in grid cells (coarse step test)
+  double gsTether = 0.0;       // --gs-tether L: z tether to the P1 prior (energy units per m^2)
+  double gsZFrac = 1.0;        // --gs-zfrac F: max |z - P1 prior| as a fraction of the bracket span
+  bool gsBatch = false;        // --gs-batch: insert first, relax once at the end
+  double gsMinLen = 0.0;       // --gs-minlen M: never split a free edge shorter than M world metres
+  std::string gsPlace = "mid"; // --gs-place mid|hinge: midpoint on the edge vs 20% toward centroid
 };
 
 struct CornerSrc
@@ -219,6 +233,7 @@ struct Patch
   std::set<std::pair<int, int>> wallSet; // canonical wall pairs (patch-local)
   int origCount = 0;                     // verts [0, origCount) = pinned source chart vertices
   std::vector<double> vLo, vHi;          // depth bracket per FREE vertex (strict inside)
+  std::vector<double> vPrior;            // P1 height at insertion (tether target / fidelity anchor)
   bool invd = false;                     // tau weighting experiment: drop the /d factor
   const TurnField *tf = nullptr;         // source-turn field for phi_allow (null = off)
   double allowA = 0.0;                   // allowance scale A (deg of allowed turn per unit source turn)
@@ -250,7 +265,8 @@ struct Grad2
 
 struct EdgeKink
 {
-  double tau = 0.0;
+  double tau = 0.0;  // |dz| * phi / d (the historical normalised tension)
+  double tauU = 0.0; // |dz| * phi (unnormalised angular kink energy; the greedy-split objective)
   double phi = 0.0;
   double phiDeg = 0.0;
   double dz = 0.0;
@@ -262,6 +278,7 @@ struct EdgeKink
 struct EnergyStats
 {
   double total = 0.0;
+  double totalU = 0.0;
   double maxTau = 0.0;
   double meanTau = 0.0;
   double p90Tau = 0.0;
@@ -417,6 +434,54 @@ bool parseFlag(LabArgs &a, const std::string &arg, int argc, char **argv, int &i
   else if (arg == "--move-xy")
   {
     a.moveXY = true;
+  }
+  else if (arg == "--gs" && i + 1 < argc)
+  {
+    a.gsN = std::atoi(argv[++i]);
+  }
+  else if (arg == "--gs-order" && i + 1 < argc)
+  {
+    a.gsOrder = argv[++i];
+  }
+  else if (arg == "--gs-mu" && i + 1 < argc)
+  {
+    a.gsMu = std::atof(argv[++i]);
+  }
+  else if (arg == "--gs-no-z")
+  {
+    a.gsNoZ = true;
+  }
+  else if (arg == "--gs-no-flip")
+  {
+    a.gsNoFlip = true;
+  }
+  else if (arg == "--gs-xy")
+  {
+    a.gsXY = true;
+  }
+  else if (arg == "--gs-xy-steps" && i + 1 < argc)
+  {
+    a.gsXYSteps = std::atof(argv[++i]);
+  }
+  else if (arg == "--gs-tether" && i + 1 < argc)
+  {
+    a.gsTether = std::atof(argv[++i]);
+  }
+  else if (arg == "--gs-zfrac" && i + 1 < argc)
+  {
+    a.gsZFrac = std::atof(argv[++i]);
+  }
+  else if (arg == "--gs-batch")
+  {
+    a.gsBatch = true;
+  }
+  else if (arg == "--gs-minlen" && i + 1 < argc)
+  {
+    a.gsMinLen = std::atof(argv[++i]);
+  }
+  else if (arg == "--gs-place" && i + 1 < argc)
+  {
+    a.gsPlace = argv[++i];
   }
   else
   {
@@ -693,6 +758,11 @@ Patch cropPatch(const Stage4Mesh &mesh, const Win &win)
     (c.wall ? p.wallSet : p.conSet).emplace(std::min(ru->second, rv->second), std::max(ru->second, rv->second));
   }
   p.origCount = static_cast<int>(p.verts.size()); // every cropped vertex is a pinned chart datum
+  // Bracket arrays are per-vertex (previously only inserted vertices were pushed, so indexing by
+  // the global vertex id was out of bounds). Originals get a zero-width bracket = pinned.
+  p.vPrior = p.z;
+  p.vLo = p.z;
+  p.vHi = p.z;
   rebuildEdges(p);
   return p;
 }
@@ -737,7 +807,7 @@ bool edgeFrozen(const Patch &p, int e)
   return p.fCrop[static_cast<std::size_t>(f1)] != 0 || p.fCrop[static_cast<std::size_t>(f2)] != 0;
 }
 
-EdgeKink edgeKink(const Patch &p, int e, double eps)
+EdgeKink edgeKink(const Patch &p, int e, double /*eps*/)
 {
   EdgeKink k;
   k.f1 = p.eF1[static_cast<std::size_t>(e)];
@@ -768,7 +838,8 @@ EdgeKink edgeKink(const Patch &p, int e, double eps)
     const double allowDeg = std::min(90.0, p.allowA * p.tf->sumWithin(mx, my, p.allowR));
     k.phi = std::max(0.0, k.phi - 0.5 * rad(allowDeg) * rad(allowDeg));
   }
-  k.tau = k.dz * std::max(0.0, k.phi) * (p.invd ? 1.0 : 1.0 / k.dM);
+  k.tauU = k.dz * std::max(0.0, k.phi);
+  k.tau = k.tauU * (p.invd ? 1.0 : 1.0 / k.dM);
   return k;
 }
 
@@ -818,7 +889,7 @@ double minAngleDeg3(const Patch &p, int a, int b, int c)
 
 // tau of edge (a,b) between two triangles given by their third corners (x, y); a negative corner
 // (or a frozen/boundary/constrained pair) means the edge carries no tension in that configuration.
-double tauPair(const Patch &p, int a, int b, int x, int y, double eps)
+double tauPair(const Patch &p, int a, int b, int x, int y, double /*eps*/, bool unnorm = false)
 {
   if (x < 0 || y < 0)
   {
@@ -837,7 +908,8 @@ double tauPair(const Patch &p, int a, int b, int x, int y, double eps)
     return 0.0;
   }
   const double dot = g1.gx * g2.gx + g1.gy * g2.gy;
-  double phi = 1.0 - dot / (g1.mag * g2.mag + eps * eps);
+  // Same phi as edgeKink (no eps^2 bias): a flip must be scored by the objective it optimises.
+  double phi = 1.0 - dot / (g1.mag * g2.mag);
   if (p.tf != nullptr && p.allowA > 0.0)
   {
     const double mx = 0.5 * (wxAt(p, a) + wxAt(p, b));
@@ -845,7 +917,8 @@ double tauPair(const Patch &p, int a, int b, int x, int y, double eps)
     const double allowDeg = std::min(90.0, p.allowA * p.tf->sumWithin(mx, my, p.allowR));
     phi = std::max(0.0, phi - 0.5 * rad(allowDeg) * rad(allowDeg));
   }
-  return dz * std::max(0.0, phi) * (p.invd ? 1.0 : 1.0 / dM);
+  const double tau = dz * std::max(0.0, phi);
+  return unnorm ? tau : tau * (p.invd ? 1.0 : 1.0 / dM);
 }
 
 // Local flip candidate: edge uv shared by T1=(u,v,c1) and T2=(v,u,c2) (both CCW), quad c1,u,c2,v.
@@ -934,27 +1007,28 @@ int thirdCornerOfFace(const Patch &p, int f, int a, int b)
 // tau of a quad-outer edge (a,b): local quad face contributes third corner x, the untouched
 // neighbour (or nothing — boundary/frozen/constrained) contributes its own third corner.
 double outerTau(const Patch &p, const std::map<std::pair<int, int>, int> &edgeOf, int a, int b, int x, int localFace,
-                double eps)
+                double eps, bool unnorm)
 {
   const int nf = otherFace(p, edgeOf, a, b, localFace);
   const int ny = nf >= 0 ? thirdCornerOfFace(p, nf, a, b) : -1;
-  return tauPair(p, a, b, x, ny, eps);
+  return tauPair(p, a, b, x, ny, eps, unnorm);
 }
 
 // Local kink energy of the quad around edge uv (5 terms): the diagonal plus the 4 outer edges.
 double quadEnergy(const Patch &p, const QuadCand &q, const std::map<std::pair<int, int>, int> &edgeOf, int localFace,
-                  bool flipped, double eps)
+                  bool flipped, double eps, bool unnorm = false)
 {
   const int u = q.u, v = q.v, c1 = q.c1, c2 = q.c2;
   if (flipped) // new diagonal (c1,c2), new faces (c1,u,c2) and (c1,c2,v)
   {
-    return tauPair(p, c1, c2, u, v, eps) + outerTau(p, edgeOf, c1, u, c2, localFace, eps) +
-           outerTau(p, edgeOf, u, c2, c1, localFace, eps) + outerTau(p, edgeOf, v, c1, c2, localFace, eps) +
-           outerTau(p, edgeOf, c2, v, c1, localFace, eps);
+    return tauPair(p, c1, c2, u, v, eps, unnorm) + outerTau(p, edgeOf, c1, u, c2, localFace, eps, unnorm) +
+           outerTau(p, edgeOf, u, c2, c1, localFace, eps, unnorm) +
+           outerTau(p, edgeOf, v, c1, c2, localFace, eps, unnorm) +
+           outerTau(p, edgeOf, c2, v, c1, localFace, eps, unnorm);
   }
-  return tauPair(p, u, v, c1, c2, eps) + outerTau(p, edgeOf, v, c1, u, localFace, eps) +
-         outerTau(p, edgeOf, c1, u, v, localFace, eps) + outerTau(p, edgeOf, u, c2, v, localFace, eps) +
-         outerTau(p, edgeOf, c2, v, u, localFace, eps);
+  return tauPair(p, u, v, c1, c2, eps, unnorm) + outerTau(p, edgeOf, v, c1, u, localFace, eps, unnorm) +
+         outerTau(p, edgeOf, c1, u, v, localFace, eps, unnorm) + outerTau(p, edgeOf, u, c2, v, localFace, eps, unnorm) +
+         outerTau(p, edgeOf, c2, v, u, localFace, eps, unnorm);
 }
 
 bool quadConvex(const Patch &p, const QuadCand &q)
@@ -1120,6 +1194,7 @@ EnergyStats energyStats(const Patch &p, double eps)
     }
     ++st.kinked;
     st.total += k.tau;
+    st.totalU += k.tauU;
     st.maxTau = std::max(st.maxTau, k.tau);
     taus.push_back(k.tau);
   }
@@ -1146,8 +1221,9 @@ EnergyStats energyStats(const Patch &p, double eps)
 void printEnergy(const Patch &p, double eps)
 {
   const EnergyStats st = energyStats(p, eps);
-  std::printf("ENERGY E=%.6g edges=%d kinked=%d mean=%.6g max=%.6g p90=%.6g flat_faces=%d/%d slivers=%d\n", st.total,
-              st.edges, st.kinked, st.meanTau, st.maxTau, st.p90Tau, st.flatFaces, st.faces, st.slivers);
+  std::printf("ENERGY E=%.6g EU=%.6g edges=%d kinked=%d mean=%.6g max=%.6g p90=%.6g flat_faces=%d/%d slivers=%d\n",
+              st.total, st.totalU, st.edges, st.kinked, st.meanTau, st.maxTau, st.p90Tau, st.flatFaces, st.faces,
+              st.slivers);
 }
 
 double nearestCornerM(const std::vector<CornerSrc> &corners, double wx, double wy, double *outDeg)
@@ -1547,7 +1623,7 @@ KinkCard kinkCardAt(const Patch &p, double level, double eps, const std::vector<
   for (std::size_t e = 0; e < p.eU.size(); ++e)
   {
     const EdgeKink k = edgeKink(p, static_cast<int>(e), eps);
-    if (edgeFrozen(p, static_cast<int>(e)) || k.tau <= 0.0 && k.phiDeg <= 0.0)
+    if (edgeFrozen(p, static_cast<int>(e)) || (k.tau <= 0.0 && k.phiDeg <= 0.0))
     {
       continue;
     }
@@ -1862,6 +1938,864 @@ KinkInsertStats kinkInsert(Patch &p, const LevelLines &ll, double eps, double mu
   }
   st.eEnd = energyStats(p, eps).total;
   return st;
+}
+
+// --- greedy free-edge split + immediate local relaxation (backlog/glm/greedy_edge_split) ------
+//
+// Objective: EU = sum over free interior edges of |dz| * phi (NO /d). A split at the snapped
+// midpoint with z = 0.5(zA+zB) is surface-invariant on the P1 TIN, so the pay-off is entirely in
+// the immediate local relaxation: z descent inside the edge bracket, convexity/guard-checked
+// flips, and (optional) xy nudges. Everything below is deterministic (ordered containers).
+
+using EdgeKey = std::pair<int, int>;
+
+EdgeKey canonEdge(int a, int b) { return {std::min(a, b), std::max(a, b)}; }
+
+struct SplitParams
+{
+  int budget = 0;
+  std::string order = "tau"; // tau | len | sliver
+  double mu = 0.0;
+  bool relaxZ = true;
+  bool flip = true;
+  bool xy = false;
+  double xySteps = 1.0;
+  double tether = 0.0;
+  double zFrac = 1.0;
+  bool batch = false;
+  double minLenM = 0.0;
+  std::string place = "mid";
+};
+
+struct SplitCtx
+{
+  SplitParams pr;
+  double eps = 0.0;
+  std::set<std::pair<std::int64_t, std::int64_t>> taken;
+};
+
+struct SplitStats
+{
+  int kept = 0, rejected = 0, invalid = 0, attempts = 0;
+  int zMoves = 0, flips = 0, xyMoves = 0;
+  double e0 = 0.0, e1 = 0.0;
+  double gainBatch = 0.0; // batch-mode post-hoc relaxation gain (already inside e0 -> e1)
+  double seconds = 0.0;
+};
+
+// Undo journal: only writes are recorded, so an attempt costs O(local ops) to roll back.
+struct UndoLog
+{
+  std::size_t triCount = 0;
+  std::size_t vertCount = 0;
+  std::vector<std::pair<int, Triangle>> tris;
+  struct VState
+  {
+    int v = 0;
+    Point pos;
+    double z = 0.0;
+  };
+  std::vector<VState> verts;
+};
+
+void setTri(Patch &p, UndoLog &u, int f, const Triangle &t)
+{
+  u.tris.emplace_back(f, p.tris[static_cast<std::size_t>(f)]);
+  p.tris[static_cast<std::size_t>(f)] = t;
+}
+
+void setZ(Patch &p, UndoLog &u, int v, double z)
+{
+  u.verts.push_back({v, p.verts[static_cast<std::size_t>(v)], p.z[static_cast<std::size_t>(v)]});
+  p.z[static_cast<std::size_t>(v)] = z;
+}
+
+void setPos(Patch &p, UndoLog &u, int v, const Point &q)
+{
+  u.verts.push_back({v, p.verts[static_cast<std::size_t>(v)], p.z[static_cast<std::size_t>(v)]});
+  p.verts[static_cast<std::size_t>(v)] = q;
+}
+
+void undoPatch(Patch &p, const UndoLog &u)
+{
+  if (std::getenv("LL_GS_CHECK") != nullptr)
+  {
+    std::fprintf(stderr, "UNDO triCount=%zu vertCount=%zu writes=%zu:", u.triCount, u.vertCount, u.tris.size());
+    for (const auto &kv : u.tris)
+    {
+      std::fprintf(stderr, " %d", kv.first);
+    }
+    std::fprintf(stderr, "\n");
+  }
+  p.tris.resize(u.triCount);
+  // Reverse replay: the same face can be written more than once; only the oldest value is right.
+  for (auto it = u.tris.rbegin(); it != u.tris.rend(); ++it)
+  {
+    if (it->first < static_cast<int>(p.tris.size()))
+    {
+      p.tris[static_cast<std::size_t>(it->first)] = it->second;
+    }
+  }
+  for (auto it = u.verts.rbegin(); it != u.verts.rend(); ++it)
+  {
+    if (it->v < static_cast<int>(u.vertCount))
+    {
+      p.verts[static_cast<std::size_t>(it->v)] = it->pos;
+      p.z[static_cast<std::size_t>(it->v)] = it->z;
+    }
+  }
+  p.verts.resize(u.vertCount);
+  p.z.resize(u.vertCount);
+  p.vLo.resize(u.vertCount);
+  p.vHi.resize(u.vertCount);
+  p.vPrior.resize(u.vertCount);
+  rebuildEdges(p);
+}
+
+double edgeLenM(const Patch &p, int e)
+{
+  const int u = p.eU[static_cast<std::size_t>(e)];
+  const int v = p.eV[static_cast<std::size_t>(e)];
+  return std::hypot(wxAt(p, u) - wxAt(p, v), wyAt(p, u) - wyAt(p, v));
+}
+
+// Diagnostic eye (LL_GS_CHECK=1): count non-CCW faces and name the operation that broke them.
+int countInverted(const Patch &p)
+{
+  int n = 0;
+  for (const Triangle &t : p.tris)
+  {
+    if (orient2d(p.verts[static_cast<std::size_t>(t.a)], p.verts[static_cast<std::size_t>(t.b)],
+                 p.verts[static_cast<std::size_t>(t.c)]) <= 0)
+    {
+      ++n;
+    }
+  }
+  return n;
+}
+
+void debugCheck(const Patch &p, const char *tag)
+{
+  if (std::getenv("LL_GS_CHECK") == nullptr)
+  {
+    return;
+  }
+  const int n = countInverted(p);
+  if (n > 0)
+  {
+    for (std::size_t f = 0; f < p.tris.size(); ++f)
+    {
+      const Triangle &t = p.tris[f];
+      const Point &A = p.verts[static_cast<std::size_t>(t.a)];
+      const Point &B = p.verts[static_cast<std::size_t>(t.b)];
+      const Point &C = p.verts[static_cast<std::size_t>(t.c)];
+      if (orient2d(A, B, C) <= 0)
+      {
+        std::fprintf(stderr, "INV %s n=%d tris=%zu f=%zu tri=(%d:%lld,%lld|%d:%lld,%lld|%d:%lld,%lld)\n", tag, n,
+                     p.tris.size(), f, t.a, static_cast<long long>(A.x), static_cast<long long>(A.y), t.b,
+                     static_cast<long long>(B.x), static_cast<long long>(B.y), t.c, static_cast<long long>(C.x),
+                     static_cast<long long>(C.y));
+        break;
+      }
+    }
+  }
+}
+
+double sumPairsU(const Patch &p, const std::map<EdgeKey, int> &edgeOf, const std::set<EdgeKey> &keys, double eps)
+{
+  double s = 0.0;
+  for (const EdgeKey &k : keys)
+  {
+    const auto it = edgeOf.find(k);
+    if (it == edgeOf.end())
+    {
+      continue;
+    }
+    s += edgeKink(p, it->second, eps).tauU;
+  }
+  return s;
+}
+
+std::set<EdgeKey> pairsOfFaces(const Patch &p, std::initializer_list<int> faces)
+{
+  std::set<EdgeKey> keys;
+  for (const int f : faces)
+  {
+    const Triangle &t = p.tris[static_cast<std::size_t>(f)];
+    keys.insert(canonEdge(t.a, t.b));
+    keys.insert(canonEdge(t.b, t.c));
+    keys.insert(canonEdge(t.c, t.a));
+  }
+  return keys;
+}
+
+// A queue node ordered by score (descending) then canonical vertex pair (deterministic ties).
+struct TauNode
+{
+  double score = 0.0;
+  EdgeKey key;
+};
+
+struct TauNodeLess
+{
+  bool operator()(const TauNode &a, const TauNode &b) const
+  {
+    if (a.score != b.score)
+    {
+      return a.score > b.score;
+    }
+    return a.key < b.key;
+  }
+};
+
+class TauQueue
+{
+public:
+  void set(const EdgeKey &k, double score)
+  {
+    const auto it = cur_.find(k);
+    if (it != cur_.end())
+    {
+      if (it->second == score)
+      {
+        return;
+      }
+      nodes_.erase(TauNode{it->second, k});
+      cur_.erase(it);
+    }
+    if (score > 0.0)
+    {
+      cur_.emplace(k, score);
+      nodes_.insert(TauNode{score, k});
+    }
+  }
+  [[nodiscard]] bool top(TauNode *out) const
+  {
+    if (nodes_.empty())
+    {
+      return false;
+    }
+    *out = *nodes_.begin();
+    return true;
+  }
+  void pop(const EdgeKey &k) { set(k, 0.0); }
+  [[nodiscard]] std::size_t size() const { return nodes_.size(); }
+
+private:
+  std::set<TauNode, TauNodeLess> nodes_;
+  std::map<EdgeKey, double> cur_;
+};
+
+// The queue score of a free edge. tau = unnormalised kink energy; len = world length of a kinked
+// edge; sliver = length weighted by how far the worse incident face is below 20 degrees.
+double splitScore(const Patch &p, int e, const SplitParams &pr, double eps)
+{
+  if (pr.order == "len")
+  {
+    return edgeKink(p, e, eps).tauU > 0.0 ? edgeLenM(p, e) : 0.0;
+  }
+  if (pr.order == "sliver")
+  {
+    const double bad = std::max(0.0, 20.0 - std::min(minAngleDeg(p, p.eF1[static_cast<std::size_t>(e)]),
+                                                     p.eF2[static_cast<std::size_t>(e)] >= 0
+                                                         ? minAngleDeg(p, p.eF2[static_cast<std::size_t>(e)])
+                                                         : 180.0));
+    return bad > 0.0 ? edgeLenM(p, e) * bad / 20.0 : 0.0;
+  }
+  return edgeKink(p, e, eps).tauU;
+}
+
+double keyScore(const Patch &p, const EdgeKey &k, const std::map<EdgeKey, int> &edgeOf, const SplitParams &pr,
+                double eps)
+{
+  const auto it = edgeOf.find(k);
+  if (it == edgeOf.end() || edgeFrozen(p, it->second))
+  {
+    return 0.0;
+  }
+  return splitScore(p, it->second, pr, eps);
+}
+
+void resetQueue(TauQueue &q, const Patch &p, const SplitParams &pr, double eps)
+{
+  for (std::size_t e = 0; e < p.eU.size(); ++e)
+  {
+    const int eid = static_cast<int>(e);
+    if (edgeFrozen(p, eid))
+    {
+      continue;
+    }
+    const double s = splitScore(p, eid, pr, eps);
+    if (s > 0.0)
+    {
+      q.set(canonEdge(p.eU[e], p.eV[e]), s);
+    }
+  }
+}
+
+// Split the free edge at a snapped midpoint (or a hinge 20% toward the quad centroid). Atomic:
+// every orientation is validated on the integer grid before any write. Returns the new vertex or
+// -1. `structGain` is the exact EU drop of the topology change alone (before relaxation).
+struct SplitOut
+{
+  int w = -1;
+  int a = -1, b = -1, c1 = -1, c2 = -1;
+  double structGain = 0.0;
+};
+
+SplitOut splitFreeEdge(Patch &p, const EdgeKey &key, const SplitCtx &ctx, const std::map<EdgeKey, int> &edgeOf,
+                       UndoLog &u)
+{
+  SplitOut out;
+  const auto it = edgeOf.find(key);
+  if (it == edgeOf.end() || edgeFrozen(p, it->second))
+  {
+    return out;
+  }
+  const int e = it->second;
+  const QuadCand q = quadOfEdge(p, e);
+  if (!q.ok || !quadConvex(p, q))
+  {
+    return out;
+  }
+  const int a = q.u, b = q.v, c1 = q.c1, c2 = q.c2;
+  const double mx = 0.5 * (wxAt(p, a) + wxAt(p, b));
+  const double my = 0.5 * (wyAt(p, a) + wyAt(p, b));
+  double px = mx;
+  double py = my;
+  if (ctx.pr.place == "hinge")
+  {
+    px = 0.5 * mx + 0.125 * (wxAt(p, a) + wxAt(p, b) + wxAt(p, c1) + wxAt(p, c2));
+    py = 0.5 * my + 0.125 * (wyAt(p, a) + wyAt(p, b) + wyAt(p, c1) + wyAt(p, c2));
+  }
+  Point w = p.quant.toGrid(px, py);
+  const auto &V = p.verts;
+  const Point &va = V[static_cast<std::size_t>(a)];
+  const Point &vb = V[static_cast<std::size_t>(b)];
+  const Point &vc1 = V[static_cast<std::size_t>(c1)];
+  const Point &vc2 = V[static_cast<std::size_t>(c2)];
+  const auto okQuad = [&](const Point &q)
+  {
+    return orient2d(va, q, vc1) > 0 && orient2d(q, vb, vc1) > 0 && orient2d(vb, q, vc2) > 0 && orient2d(q, va, vc2) > 0;
+  };
+  if ((w.x == va.x && w.y == va.y) || (w.x == vb.x && w.y == vb.y))
+  {
+    return out;
+  }
+  if (ctx.pr.place == "hinge" && !okQuad(w))
+  {
+    w = p.quant.toGrid(mx, my); // degenerate hinge -> midpoint
+  }
+  if (ctx.taken.count({w.x, w.y}) > 0 || !okQuad(w))
+  {
+    return out;
+  }
+  if (std::getenv("LL_GS_CHECK") != nullptr)
+  {
+    std::fprintf(stderr, "SPLIT a=%d b=%d c1=%d c2=%d w=(%lld,%lld) f1=%d f2=%d o=%lld,%lld,%lld,%lld\n", a, b, c1, c2,
+                 static_cast<long long>(w.x), static_cast<long long>(w.y), p.eF1[static_cast<std::size_t>(e)],
+                 p.eF2[static_cast<std::size_t>(e)], static_cast<long long>(orient2d(va, w, vc1)),
+                 static_cast<long long>(orient2d(w, vb, vc1)), static_cast<long long>(orient2d(vb, w, vc2)),
+                 static_cast<long long>(orient2d(w, va, vc2)));
+  }
+  const double lo = std::min(p.z[static_cast<std::size_t>(a)], p.z[static_cast<std::size_t>(b)]);
+  const double hi = std::max(p.z[static_cast<std::size_t>(a)], p.z[static_cast<std::size_t>(b)]);
+  if (!(hi > lo))
+  {
+    return out;
+  }
+  const int f1 = p.eF1[static_cast<std::size_t>(e)];
+  const int f2 = p.eF2[static_cast<std::size_t>(e)];
+  const std::set<EdgeKey> before = pairsOfFaces(p, {f1, f2});
+  const double beforeSum = sumPairsU(p, edgeOf, before, ctx.eps);
+  const int nv = static_cast<int>(p.verts.size());
+  const int f3 = static_cast<int>(p.tris.size());
+  u.triCount = p.tris.size();
+  u.vertCount = p.verts.size();
+  p.verts.push_back(w);
+  p.z.push_back(0.5 * (p.z[static_cast<std::size_t>(a)] + p.z[static_cast<std::size_t>(b)]));
+  p.vLo.push_back(lo);
+  p.vHi.push_back(hi);
+  p.vPrior.push_back(p.z.back());
+  setTri(p, u, f1, Triangle{a, nv, c1});
+  setTri(p, u, f2, Triangle{nv, b, c1});
+  p.tris.push_back(Triangle{b, nv, c2});
+  p.tris.push_back(Triangle{nv, a, c2});
+  rebuildEdges(p);
+  debugCheck(p, "split");
+  if (std::getenv("LL_GS_CHECK") != nullptr && countInverted(p) > 0)
+  {
+    const Triangle t1 = p.tris[static_cast<std::size_t>(f1)];
+    const Triangle t2 = p.tris[static_cast<std::size_t>(f2)];
+    const Triangle t3 = p.tris[static_cast<std::size_t>(f3)];
+    const Triangle t4 = p.tris[static_cast<std::size_t>(f3 + 1)];
+    std::fprintf(stderr, "  WROTE f1=%d(%d,%d,%d) f2=%d(%d,%d,%d) f3=%d(%d,%d,%d) f4=%d(%d,%d,%d)\n", f1, t1.a, t1.b,
+                 t1.c, f2, t2.a, t2.b, t2.c, f3, t3.a, t3.b, t3.c, f3 + 1, t4.a, t4.b, t4.c);
+  }
+  const std::map<EdgeKey, int> afterEdgeOf = edgeMapOf(p);
+  const std::set<EdgeKey> after = pairsOfFaces(p, {f1, f2, f3, f3 + 1});
+  out.structGain = beforeSum - sumPairsU(p, afterEdgeOf, after, ctx.eps);
+  out.w = nv;
+  out.a = a;
+  out.b = b;
+  out.c1 = c1;
+  out.c2 = c2;
+  return out;
+}
+
+// Local EU of vertex v over the distinct edges of its incident faces (+ optional tether to prior).
+double vertexEnergyU(const Patch &p, const std::vector<std::vector<int>> &vf, const std::map<EdgeKey, int> &edgeOf,
+                     int v, double eps, double tether)
+{
+  std::set<EdgeKey> keys;
+  for (const int f : vf[static_cast<std::size_t>(v)])
+  {
+    for (const int e : p.tE[static_cast<std::size_t>(f)])
+    {
+      keys.insert(canonEdge(p.eU[static_cast<std::size_t>(e)], p.eV[static_cast<std::size_t>(e)]));
+    }
+  }
+  double s = sumPairsU(p, edgeOf, keys, eps);
+  if (tether > 0.0)
+  {
+    const double d = p.z[static_cast<std::size_t>(v)] - p.vPrior[static_cast<std::size_t>(v)];
+    s += tether * d * d;
+  }
+  return s;
+}
+
+// One strict euclidean/ladder-bracket z descent probe for free vertex v. Returns the EU drop.
+double descendZOne(Patch &p, const std::vector<std::vector<int>> &vf, const std::map<EdgeKey, int> &edgeOf, int v,
+                   double eps, double tether, double zFrac, UndoLog &u)
+{
+  const double lo = p.vLo[static_cast<std::size_t>(v)];
+  const double hi = p.vHi[static_cast<std::size_t>(v)];
+  if (!(hi > lo))
+  {
+    return 0.0;
+  }
+  const double z0 = p.z[static_cast<std::size_t>(v)];
+  const double prior = p.vPrior[static_cast<std::size_t>(v)];
+  const double lim = zFrac * (hi - lo);
+  const double e0 = vertexEnergyU(p, vf, edgeOf, v, eps, tether);
+  double bestZ = z0;
+  double bestE = e0;
+  for (const double frac : {0.5, 0.25, 0.1, 0.03, 0.01})
+  {
+    const double step = frac * (hi - lo);
+    for (const double cand : {z0 - step, z0 + step})
+    {
+      if (cand <= lo || cand >= hi || cand == z0 || std::fabs(cand - prior) > lim + 1e-12)
+      {
+        continue;
+      }
+      p.z[static_cast<std::size_t>(v)] = cand;
+      const double e = vertexEnergyU(p, vf, edgeOf, v, eps, tether);
+      if (e < bestE - 1e-15)
+      {
+        bestE = e;
+        bestZ = cand;
+      }
+    }
+  }
+  p.z[static_cast<std::size_t>(v)] = z0;
+  if (bestZ == z0)
+  {
+    return 0.0;
+  }
+  setZ(p, u, v, bestZ);
+  return e0 - bestE;
+}
+
+// One xy probe for free vertex v: 8 directions at +-step grid cells, exact orient2d validity on
+// every incident triangle, strict EU improvement only. Returns the EU drop.
+double moveXYOne(Patch &p, const std::vector<std::vector<int>> &vf, const std::map<EdgeKey, int> &edgeOf, int v,
+                 double eps, double tether, int step, UndoLog &u)
+{
+  const Point base = p.verts[static_cast<std::size_t>(v)];
+  const double e0 = vertexEnergyU(p, vf, edgeOf, v, eps, tether);
+  Point bestPos = base;
+  double bestE = e0;
+  for (int dx = -1; dx <= 1; ++dx)
+  {
+    for (int dy = -1; dy <= 1; ++dy)
+    {
+      if (dx == 0 && dy == 0)
+      {
+        continue;
+      }
+      const Point cand{base.x + static_cast<std::int64_t>(dx) * step, base.y + static_cast<std::int64_t>(dy) * step};
+      bool degenerate = false;
+      for (const int f : vf[static_cast<std::size_t>(v)])
+      {
+        const Triangle &t = p.tris[static_cast<std::size_t>(f)];
+        const auto vv = [&p, v, &base, &cand](int a)
+        { return p.verts[static_cast<std::size_t>(a)] == base ? cand : p.verts[static_cast<std::size_t>(a)]; };
+        if (orient2d(vv(t.a), vv(t.b), vv(t.c)) <= 0)
+        {
+          degenerate = true;
+          break;
+        }
+      }
+      if (degenerate)
+      {
+        continue;
+      }
+      p.verts[static_cast<std::size_t>(v)] = cand;
+      const double e = vertexEnergyU(p, vf, edgeOf, v, eps, tether);
+      if (e < bestE - 1e-15)
+      {
+        bestE = e;
+        bestPos = cand;
+      }
+    }
+  }
+  p.verts[static_cast<std::size_t>(v)] = base;
+  if (bestPos == base)
+  {
+    return 0.0;
+  }
+  setPos(p, u, v, bestPos);
+  return e0 - bestE;
+}
+
+// Local flip pass seeded by the affected faces. Every accepted flip's global EU change equals its
+// 5-edge quad change exactly; the same 20-degree Rippa guard as the global path is applied.
+int localFlipPass(Patch &p, const std::vector<int> &seeds, double eps, double minGain, int maxFlips, UndoLog &u,
+                  double *delta, std::set<EdgeKey> &tracked)
+{
+  int flips = 0;
+  bool again = true;
+  while (again && flips < maxFlips)
+  {
+    again = false;
+    const std::map<EdgeKey, int> edgeOf = edgeMapOf(p);
+    const std::vector<std::vector<int>> vf = vertexFaces(p);
+    std::set<int> cands;
+    for (const int s : seeds)
+    {
+      for (const int f : vf[static_cast<std::size_t>(s)])
+      {
+        for (const int e : p.tE[static_cast<std::size_t>(f)])
+        {
+          cands.insert(e);
+        }
+      }
+    }
+    for (const int e : cands)
+    {
+      const QuadCand q = quadOfEdge(p, e);
+      if (!q.ok || !quadConvex(p, q))
+      {
+        continue;
+      }
+      const int f1 = p.eF1[static_cast<std::size_t>(e)];
+      const int f2 = p.eF2[static_cast<std::size_t>(e)];
+      const double oldE = quadEnergy(p, q, edgeOf, f1, false, eps, true);
+      const double newE = quadEnergy(p, q, edgeOf, f1, true, eps, true);
+      if (oldE - newE <= minGain)
+      {
+        continue;
+      }
+      const double oldMin = std::min(minAngleDeg(p, f1), minAngleDeg(p, f2));
+      const double newMin = std::min(minAngleDeg3(p, q.c1, q.u, q.c2), minAngleDeg3(p, q.c1, q.c2, q.v));
+      if (newMin < 20.0 && newMin < oldMin)
+      {
+        continue;
+      }
+      tracked.insert(canonEdge(q.u, q.v));
+      setTri(p, u, f1, Triangle{q.c1, q.u, q.c2});
+      setTri(p, u, f2, Triangle{q.c1, q.c2, q.v});
+      *delta += oldE - newE;
+      ++flips;
+      again = true;
+      rebuildEdges(p);
+      debugCheck(p, "flip");
+      break;
+    }
+  }
+  return flips;
+}
+
+void collectRegionKeys(const Patch &p, const std::vector<std::vector<int>> &vf, const std::vector<int> &seeds,
+                       std::set<EdgeKey> &out)
+{
+  for (const int s : seeds)
+  {
+    for (const int f : vf[static_cast<std::size_t>(s)])
+    {
+      for (const int e : p.tE[static_cast<std::size_t>(f)])
+      {
+        out.insert(canonEdge(p.eU[static_cast<std::size_t>(e)], p.eV[static_cast<std::size_t>(e)]));
+      }
+    }
+  }
+}
+
+// Immediate local relaxation around the inserted vertex: z descent, flips, optional xy; two sweeps.
+double relaxNeighborhood(Patch &p, const std::vector<int> &seeds, const SplitCtx &ctx, UndoLog &u, SplitStats &st,
+                         std::set<EdgeKey> &tracked)
+{
+  double gain = 0.0;
+  const int stepCells = std::max(1, static_cast<int>(std::lround(ctx.pr.xySteps)));
+  for (int sweep = 0; sweep < 2; ++sweep)
+  {
+    bool changed = false;
+    if (ctx.pr.relaxZ)
+    {
+      const std::vector<std::vector<int>> vf = vertexFaces(p);
+      const std::map<EdgeKey, int> edgeOf = edgeMapOf(p);
+      for (const int v : seeds)
+      {
+        if (v < p.origCount)
+        {
+          continue;
+        }
+        const double d = descendZOne(p, vf, edgeOf, v, ctx.eps, ctx.pr.tether, ctx.pr.zFrac, u);
+        if (d != 0.0)
+        {
+          gain += d;
+          ++st.zMoves;
+          changed = true;
+          debugCheck(p, "z");
+        }
+      }
+    }
+    if (ctx.pr.flip)
+    {
+      double fd = 0.0;
+      const int n = localFlipPass(p, seeds, ctx.eps, 0.0, 24, u, &fd, tracked);
+      if (n > 0)
+      {
+        gain += fd;
+        st.flips += n;
+        changed = true;
+      }
+    }
+    if (ctx.pr.xy)
+    {
+      const std::vector<std::vector<int>> vf = vertexFaces(p);
+      const std::map<EdgeKey, int> edgeOf = edgeMapOf(p);
+      for (const int v : seeds)
+      {
+        if (v < p.origCount)
+        {
+          continue;
+        }
+        const double d = moveXYOne(p, vf, edgeOf, v, ctx.eps, ctx.pr.tether, stepCells, u);
+        if (d != 0.0)
+        {
+          gain += d;
+          ++st.xyMoves;
+          changed = true;
+        }
+      }
+    }
+    if (!changed)
+    {
+      break;
+    }
+  }
+  return gain;
+}
+
+struct Attempt
+{
+  bool placed = false;
+  double gain = 0.0;
+  std::vector<int> seeds;
+};
+
+Attempt attemptGreedySplit(Patch &p, const EdgeKey &key, SplitCtx &ctx, const std::map<EdgeKey, int> &edgeOf,
+                           UndoLog &u, SplitStats &st, std::set<EdgeKey> &tracked)
+{
+  Attempt att;
+  const SplitOut so = splitFreeEdge(p, key, ctx, edgeOf, u);
+  if (so.w < 0)
+  {
+    return att;
+  }
+  att.placed = true;
+  att.gain = so.structGain;
+  att.seeds = {so.w, so.a, so.b, so.c1, so.c2};
+  std::sort(att.seeds.begin(), att.seeds.end());
+  att.gain += relaxNeighborhood(p, att.seeds, ctx, u, st, tracked);
+  return att;
+}
+
+void refreshQueue(TauQueue &q, const Patch &p, const SplitCtx &ctx, const std::set<EdgeKey> &tracked,
+                  const std::vector<int> &seeds)
+{
+  std::set<EdgeKey> keys = tracked;
+  const std::vector<std::vector<int>> vf = vertexFaces(p);
+  collectRegionKeys(p, vf, seeds, keys);
+  const std::map<EdgeKey, int> edgeOf = edgeMapOf(p);
+  for (const EdgeKey &k : keys)
+  {
+    q.set(k, keyScore(p, k, edgeOf, ctx.pr, ctx.eps));
+  }
+}
+
+// Global unnormalised relaxation for the batch ablation (insert first, relax once).
+double globalRelaxU(Patch &p, const SplitCtx &ctx, SplitStats &st)
+{
+  double gain = 0.0;
+  UndoLog drop; // batch relaxation is never rolled back
+  drop.triCount = p.tris.size();
+  drop.vertCount = p.verts.size();
+  for (int sweep = 0; sweep < 3; ++sweep)
+  {
+    bool changed = false;
+    const std::vector<std::vector<int>> vf = vertexFaces(p);
+    const std::map<EdgeKey, int> edgeOf = edgeMapOf(p);
+    if (ctx.pr.relaxZ)
+    {
+      for (int v = p.origCount; v < static_cast<int>(p.verts.size()); ++v)
+      {
+        const double d = descendZOne(p, vf, edgeOf, v, ctx.eps, ctx.pr.tether, ctx.pr.zFrac, drop);
+        if (d != 0.0)
+        {
+          gain += d;
+          ++st.zMoves;
+          changed = true;
+        }
+      }
+    }
+    if (ctx.pr.flip)
+    {
+      std::set<EdgeKey> tracked;
+      double fd = 0.0;
+      std::vector<int> all;
+      for (int v = 0; v < static_cast<int>(p.verts.size()); ++v)
+      {
+        all.push_back(v);
+      }
+      const int n = localFlipPass(p, all, ctx.eps, 0.0, 100000, drop, &fd, tracked);
+      if (n > 0)
+      {
+        gain += fd;
+        st.flips += n;
+        changed = true;
+      }
+    }
+    if (!changed)
+    {
+      break;
+    }
+  }
+  return gain;
+}
+
+SplitStats greedySplit(Patch &p, SplitCtx &ctx)
+{
+  SplitStats st;
+  const auto t0 = std::chrono::steady_clock::now();
+  st.e0 = energyStats(p, ctx.eps).totalU;
+  TauQueue q;
+  resetQueue(q, p, ctx.pr, ctx.eps);
+  std::set<EdgeKey> banned;
+  while (st.kept < ctx.pr.budget)
+  {
+    TauNode top;
+    if (!q.top(&top))
+    {
+      break;
+    }
+    if (ctx.pr.order == "len" ? top.score < ctx.pr.minLenM : top.score <= ctx.pr.mu)
+    {
+      break;
+    }
+    const EdgeKey key = top.key;
+    q.pop(key);
+    if (banned.count(key) > 0)
+    {
+      continue;
+    }
+    ++st.attempts;
+    if (ctx.pr.batch)
+    {
+      const std::map<EdgeKey, int> edgeOf = edgeMapOf(p);
+      UndoLog u;
+      const SplitOut so = splitFreeEdge(p, key, ctx, edgeOf, u);
+      if (so.w < 0)
+      {
+        ++st.invalid;
+        banned.insert(key);
+        continue;
+      }
+      ctx.taken.insert({p.verts[static_cast<std::size_t>(so.w)].x, p.verts[static_cast<std::size_t>(so.w)].y});
+      ++st.kept;
+      resetQueue(q, p, ctx.pr, ctx.eps); // batch: the topology moved under the queue
+      continue;
+    }
+    UndoLog u;
+    u.triCount = p.tris.size();
+    u.vertCount = p.verts.size();
+    std::map<EdgeKey, int> edgeOf = edgeMapOf(p);
+    std::set<EdgeKey> tracked;
+    const Attempt att = attemptGreedySplit(p, key, ctx, edgeOf, u, st, tracked);
+    if (!att.placed)
+    {
+      ++st.invalid;
+      banned.insert(key);
+      continue;
+    }
+    if (att.gain > ctx.pr.mu)
+    {
+      // The inserted vertex is the largest index in the sorted seed list.
+      const int wv = *std::max_element(att.seeds.begin(), att.seeds.end());
+      ctx.taken.insert({p.verts[static_cast<std::size_t>(wv)].x, p.verts[static_cast<std::size_t>(wv)].y});
+      ++st.kept;
+      refreshQueue(q, p, ctx, tracked, att.seeds);
+    }
+    else
+    {
+      undoPatch(p, u);
+      ++st.rejected;
+      banned.insert(key);
+    }
+  }
+  if (ctx.pr.batch && st.kept > 0)
+  {
+    st.gainBatch = globalRelaxU(p, ctx, st);
+  }
+  st.e1 = energyStats(p, ctx.eps).totalU;
+  st.seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+  return st;
+}
+
+void printGreedy(const Patch &p, const SplitStats &st)
+{
+  int bracket = 0;
+  for (int v = p.origCount; v < static_cast<int>(p.verts.size()); ++v)
+  {
+    const double z = p.z[static_cast<std::size_t>(v)];
+    if (z < p.vLo[static_cast<std::size_t>(v)] - 1e-9 || z > p.vHi[static_cast<std::size_t>(v)] + 1e-9)
+    {
+      ++bracket;
+    }
+  }
+  int movedOrig = 0;
+  for (int v = 0; v < p.origCount; ++v)
+  {
+    if (p.z[static_cast<std::size_t>(v)] != p.vPrior[static_cast<std::size_t>(v)])
+    {
+      ++movedOrig;
+    }
+  }
+  int inverted = 0;
+  for (const Triangle &t : p.tris)
+  {
+    if (orient2d(p.verts[static_cast<std::size_t>(t.a)], p.verts[static_cast<std::size_t>(t.b)],
+                 p.verts[static_cast<std::size_t>(t.c)]) <= 0)
+    {
+      ++inverted;
+    }
+  }
+  std::printf("GREEDY kept=%d rejected=%d invalid=%d attempts=%d z=%d flips=%d xy=%d EU=%.6g -> %.6g "
+              "bracket_violations=%d originals_moved=%d inverted_tris=%d t=%.3fs\n",
+              st.kept, st.rejected, st.invalid, st.attempts, st.zMoves, st.flips, st.xyMoves, st.e0, st.e1, bracket,
+              movedOrig, inverted, st.seconds);
 }
 
 double turnSigned(const Point &p0, const Point &p1, const Point &p2)
@@ -2284,6 +3218,29 @@ int main(int argc, char **argv)
         kinkInsert(p, ll, a.eps, a.mu, a.insertKinkN, 12, chartLevelsUnique(in.chart), in.corners, a.cornerM);
     std::printf("INSERTK kept=%d rejected=%d invalid=%d E=%.6g -> %.6g\n", ks.kept, ks.rejected, ks.invalid, ks.eStart,
                 ks.eEnd);
+  }
+  if (a.gsN > 0)
+  {
+    SplitCtx ctx;
+    ctx.pr.budget = a.gsN;
+    ctx.pr.order = a.gsOrder;
+    ctx.pr.mu = a.gsMu;
+    ctx.pr.relaxZ = !a.gsNoZ;
+    ctx.pr.flip = !a.gsNoFlip;
+    ctx.pr.xy = a.gsXY;
+    ctx.pr.xySteps = a.gsXYSteps;
+    ctx.pr.tether = a.gsTether;
+    ctx.pr.zFrac = a.gsZFrac;
+    ctx.pr.batch = a.gsBatch;
+    ctx.pr.minLenM = a.gsMinLen;
+    ctx.pr.place = a.gsPlace;
+    ctx.eps = a.eps;
+    for (const Point &v : p.verts)
+    {
+      ctx.taken.insert({v.x, v.y});
+    }
+    const SplitStats gs = greedySplit(p, ctx);
+    printGreedy(p, gs);
   }
   reportAll(p, in, a);
   return 0;
