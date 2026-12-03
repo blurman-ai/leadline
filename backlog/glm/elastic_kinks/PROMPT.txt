@@ -1,0 +1,119 @@
+Run an autonomous overnight research & self-directed learning session in /home/localadm/projects/leadline_glm_elastic_kinks (branch glm/elastic-kinks). Do not ask questions. Do not push to master.
+
+Read first:
+- /home/localadm/projects/leadline_glm_elastic_kinks/CLAUDE.md (including the new #151 continuity & land-mask invariants)
+- /home/localadm/projects/leadline_glm_elastic_kinks/backlog/glm/enc_breakthrough/REPORT.md (context on the 5-region corpus)
+- DECISIONS.md entry 2026-12-02 (commit 97d51ca): `leadline densify` now defaults to naive P1; the strip path
+  (#146 refine + #147 relax) is opt-in via `--strip`, because the ears-only strip default was corpus-worse than
+  naive (geomean 1.050, US5BALAF +77%). The Wendland sounding field / `--strip-field` were removed. Your
+  production baseline is therefore naive P1, and any recommendation to change the `densify` default must meet
+  that entry's promotion rule: corpus-wide Band-5 geomean < 1.0 vs naive, no cell worse than +2%, a gate image.
+- PRIOR ART ALREADY IN THIS REPO (read before cycle 0, do not rediscover it): GLOSSARY.md "Data-dependent
+  triangulation (DDT, task 084)" and DECISIONS.md on DDT/ABN (Dyn, Levin & Rippa 1990 — edge flips driven by a
+  data cost; ABN = angle between 3D normals). Your 2D gradient-turn cost is a NEW cost function in that same DDT
+  family; enc_breakthrough measured plain DDT flips as having no Band-5 truth effect. Also: the product path
+  already has a C1 Clough-Tocher display surface (STATUS.md) whose isobaths are not P1-kinked.
+
+Environment already prepared:
+- 24 real ENC charts across 5 regions (JP, GR, NO, AU, US) + trench_80.chart in data/enc/crossband/
+- Release build ready in build_rel/ (runs in milliseconds on patches, seconds on full charts)
+- Live evolutionary lab journal (update on EVERY cycle!): backlog/glm/elastic_kinks/LAB_LOG.md
+
+---
+CORE IDEA: ELASTIC VERTICES, 2D EDGE-KINK TENSION, AND TENSION-DRIVEN INSERTION
+
+In nature, seabed slopes do not have sharp angular creases in open water; sharp corners exist on charts ONLY where charted contours/coastlines/walls/soundings explicitly have sharp bends or breaks.
+Yet on a P1 TIN, every extracted isobath is straight inside each triangle and bends ONLY across mesh edges. Specifically, across any interior free edge e = (A, B) shared by triangles T1, T2 with 2D depth gradients g1, g2, EVERY isobath crossing e bends by the exact 2D gradient-turn angle:
+  theta(e) = angle(g1, g2)   (or smooth differentiable phi(e) = 1 - (g1 . g2) / (|g1| |g2|)),
+and the measure of depth levels crossing e is |z_B - z_A|. (Note: 3D dihedral angle is blind on 1% seabed slopes — a 90 deg plan kink has only ~0.8 deg 3D dihedral! Always measure in 2D plan gradient space.)
+
+ENERGY FORM — STARTING POINT (you may change it, but record why in LAB_LOG):
+  tau(e) = |z_B - z_A| * max(0, phi(e) - phi_allow(e)) / d_e,  phi(e) = 1 - g1.g2 / (|g1||g2| + eps^2)
+  - Do NOT square phi: phi ~ theta^2/2 is ALREADY the quadratic bending term, so |dz| * phi / d_e is the discrete
+    sum of theta^2/ds over the isobaths crossing e (~ integral of kappa^2 ds). phi^2 ~ theta^4 would ignore
+    moderate 15-30 deg kinks and act like a max-angle objective with a flat gradient near the optimum.
+  - eps (tied to the strip slope (L2-L1)/width) keeps d(phi)/dz finite on near-flat faces, where 1/|g| blows up.
+  - Make every term dimensionless: z-tether as ((z_k - z_prior)/(L2 - L1))^2, mu in units of tau, so the 2-3
+    final parameters really are chart-independent.
+  - Flat triangles carry ZERO kink energy by construction — a plateau is the cheapest Goodhart escape. Keep
+    the flat-face count as a standing external eye on every cycle.
+
+We want to unify three physical ideas into ONE optimizable variational system ("points on rubber bands"):
+1. **Edge Kink Tension tau(e) ("Class-A fairness on TIN edges"):**
+   Free edges in open water carry high tension when they force an unjustified 2D gradient turn (weighted by |z_B - z_A| and cross-edge spacing, while allowing turns near real sharp corners of source contours, walls, or soundings).
+2. **Inserted Points on Rubber Bands (z, x, y + edge flips):**
+   Source chart vertices (contours, land/coastline, walls, SOUNDG) are nailed down (immutable).
+   Inserted Steiner vertices sit on elastic tethers: they can adjust depth z strictly inside their bracket (L1, L2), shift (x, y) on the integer grid without inverting/degenerating triangles, and trigger edge flips — all driven to minimize total energy E.
+3. **Need to Insert a New Point = Residual Unrelieved Edge Tension:**
+   Do NOT blindly carpet triangles with points! First let existing free vertices + flips relax E. Where an edge e* STILL holds high residual tension tau(e*) that existing degrees of freedom cannot relieve, the mesh physically lacks a hinge there — spawn a new point near e*, relax locally, and keep it ONLY if the energy drop Delta_E beats a complexity cost mu.
+
+---
+HOW YOU MUST WORK: AN ITERATIVE SELF-LEARNING LOOP (NOT A ONE-SHOT IMPLEMENTATION!)
+
+Do NOT design one formula on paper, code it once, and stop. Your real task is to **run a tight closed-loop evolutionary study (aim for 10–20+ fast cycles)** on **multiple small contrasting surface patches** (50–400 triangles each, running in milliseconds!) cropped from real & synthetic data:
+- Patch 1: `curvy` headland + embayment bend (known exact analytic truth)
+- Patch 2: `JP44MONC` island bank window (~x:[500..2200], y:[3200..4500], where synthetic 4/7/9 m isobaths currently show angular TIN kinks)
+- Patch 3: `GR4APP12` narrow island strait (~x:[13500..17500], y:[20500..25500])
+- Patch 4: `US5BALAD` dredged channel / flank or `NO5D1211` steep fjord wall
+- Patch 5: `trench_80` real multi-rung EMODnet slope
+(Window coordinates above are approximate WORLD METRES from the chart origin as strip_lab/crossband_bench print
+them, not raw grid integers — verify on cycle 0 that each window really holds 50-400 triangles of the intended
+feature. Patch boundary edges and their faces are FROZEN and excluded from tau: a crop must not create kinks.)
+
+BASELINES on every patch and every full chart: naive P1, current `--strip`, and the Clough-Tocher display surface
+(kink metrics only; it is not a TIN). If CT already gives the smoothness you are after, say so — the remaining
+value is then only in the P1 TIN / .iso output, and the report must state that plainly.
+
+**On EVERY cycle of your loop, follow this discipline:**
+1. **Observe with text eyes:** inspect the patch's worst-tension edges, extracted isobath kink distributions (unjustified kinks > 30°/45° away from source corners, bending energy, inflection/zig-zag sign-change density), and truth/Band-5 error.
+2. **Upgrade your eyes whenever anything is unclear!** If an optimization stalls, creates slivers, cheats the metric (Goodhart's Law: e.g. flattening z_A == z_B to zero out |z_B - z_A|, or creating flat plateaus, or drifting away from truth), **immediately write a new text diagnostic** into your patch lab tool so you can *see* the exact failure mechanism in text.
+3. **Mutate / invent / test competing mechanisms:**
+   - Different formulations of tau(e) and source-corner allowance phi_allow(e) (how does a source contour's sharp corner decay across the strip?).
+   - Separate and combined degrees of freedom:
+     * z-only gradient/coordinate descent on edge-kink energy,
+     * kink-driven edge flips (does flipping edges to align with contour flow kill half the kinks for free?),
+     * (x, y) elastic vertex movement on the integer grid + mesh-quality barrier,
+     * greedy residual-tension point insertion (where to place the new point relative to e*? midpoint? circumcenter? between centroids? how to pick mu?).
+   - Check external reality on every cycle — NEVER trust your internal energy E alone! Verify against independent contour smoothness metrics (unjustified kinks, zig-zag inflections) AND Band-5 / analytic truth accuracy.
+4. **Commit every cycle that changes code** on glm/elastic-kinks (small commits, message `lab(cycle N): ...`), so a
+   dead end is a `git revert`, not a manual cleanup. Never push to master.
+5. **Record every cycle in `LAB_LOG.md`:** what you tried, what your text eyes showed, what blind spot you discovered & what eye you added, numbers across the patches, and what you learned for the next cycle.
+
+Once a clear winning formulation emerges on the patches, **scale-test it on full real charts** (JP44MONC, GR4APP12, US5BALAD, trench_80 + cross-band Band-5 pairs) to verify runtime and global behavior.
+
+---
+ANTI-SPAGHETTI / OCCAM'S RAZOR RULE (CRITICAL!)
+
+In a 20-cycle loop it is fatally easy to grow a hairball of stacked `if` guards, magic thresholds, and 10 boolean flags. Prevent that DURING the loop, not after:
+1. **Replace, never stack patches:** when Cycle N exposes a flaw in Cycle N-1's formula, do NOT slap an `if (ratio > 1.37 && slope < 0.012)` band-aid on top. Reformulate the underlying energy term or revert the failed branch (`git checkout` / clean helper) and record the dead end in `LAB_LOG.md`.
+2. **Complexity budget for the final algorithm in `src/`:**
+   - At most **2–3 dimensionless parameters** with clear physical meaning (e.g. tether stiffness, corner-allowance decay scale, point-insertion cost `mu`). Zero chart-specific magic numbers.
+   - **Mandatory ablation purge before finishing:** for every term/guard/step in your final candidate, turn it off one by one across all 5 patches. Any piece that does not earn a clear, multi-patch improvement (or only rescues one outlier corner) MUST be deleted from `src/` before your final commit.
+3. **Delete dead experiments from code, keep them in `LAB_LOG.md`:** discarded variants belong in `LAB_LOG.md` tables, NOT as permanent `--flag-v1..v8` branches cluttering `src/` headers. Keep diagnostics/eyes clean and reusable; keep the solver itself minimal (~150–300 LOC, clean functions).
+
+---
+HARD INVARIANTS (non-negotiable, CLAUDE.md)
+
+- Originals immutable (`originals_moved == 0`, `max_z_delta_orig == 0.0`)
+- `bracket_violations == 0` (every inserted vertex strictly inside its strip bracket)
+- Isobath continuity & land mask (#151): `dangling_interior_ends == 0`, `isobath_on_land == 0`
+- Deterministic, TIN-only (no depth rasters, no synthetic constrained edges, integer grid coordinates)
+- Clean-room (CLAUDE.md section 1): every adopted method needs a public citation in GLOSSARY.md (DDT: Dyn-Levin-Rippa
+  1990; greedy error-driven insertion: Garland & Heckbert 1995, "Fast polygonal approximation of terrains and
+  height fields", CMU-CS-95-181). No citation -> STOP that branch and log it.
+- Fidelity is a hard veto, smoothness is the objective: a variant that lowers kink energy but worsens Band-5 /
+  holdout error vs naive on any patch by more than 2% is rejected, however pretty its isobaths.
+- Full `ctest` green, `scripts/lint.sh` clean (format, cppcheck, lizard NLOC<=30/CCN<=15/args<=5), 0 new `archcheck` clones.
+
+---
+MORNING DELIVERABLES (on branch glm/elastic-kinks, no push to master)
+
+1. Clean reusable `patch_lab` (or diagnostic/optimization module in `src/` + `tools/`) + the winning elastic/kink-driven refinement & relaxation implementation + unit tests (`ctest`, `scripts/lint.sh`, `archcheck` all green).
+2. Complete evolutionary `backlog/glm/elastic_kinks/LAB_LOG.md` showing the real 10–20+ cycle learning trajectory (including Goodhart traps caught, new text eyes added, and dead ends discarded).
+3. Crisp `backlog/glm/elastic_kinks/REPORT.md`:
+   - What physical/mathematical law actually worked (which degrees of freedom — z, flips, xy, tension-insertion — contributed how much, measured by ablation across all 5 patches!).
+   - How you defeated metric-cheating / Goodhart traps (e.g. plateau flattening, sliver creation).
+   - Verbatim text-eye cards before vs after on the patches.
+   - Full-chart validation table (smoothness: unjustified kinks & inflection zig-zags; fidelity: holdout & Band-5 truth; wall time).
+   - Honest limits & concrete recommendation for wiring into production `densify`, judged against the
+     DECISIONS 2026-12-02 promotion rule (or an explicit "display/.iso only, not the default" verdict).

@@ -3,7 +3,7 @@
 A snapshot of where we are. Auto-regenerated; source of truth for what is done — `git` + `TIMELOG.md`,
 for scope — [docs/ROADMAP.md](docs/ROADMAP.md). Updated via `/status-review`.
 
-_Updated: 2026-12-02._
+_Updated: 2026-12-03._
 
 ## Phase
 
@@ -22,6 +22,21 @@ it cannot be trusted.
 **Experiment path:** MLS/TangentBlend/DDT/sliver-refine/skeleton/Hormann/placement operators are
 lab hypotheses with their own kill-criteria and gate images. They can become product path only after
 separate testing, visual gate, and decision recording.
+
+## Recent delta (2026-12-03) — 2D edge-kink tension & `kink_audit` (`glm/elastic-kinks`)
+
+- **9-cycle evolutionary patch study landed (`b864aea`).** Full trajectory and ablation in
+  `backlog/glm/elastic_kinks/{REPORT.md,LAB_LOG.md}`. Shipped `src/validate/kink_audit.{h,cpp}` (+ 5 unit
+  tests) and `tools/patch_lab.cpp` (`suite.sh`, 5 real/synthetic patches in 2.5 s).
+- **Findings:** source-turning allowance (`phi_allow`) proves ~100% of edge-kink tension on `curvy` and
+  ~55% on `GR4APP12` is explained by the chart's own contour turns; on steep walls (`NO5D1211`,
+  `trench_80`) kinks sit on slivers where ~99% of flips hit the Rippa-92 guard. `z`-descent on top of
+  Hormann C1 and integer `xy` moves are inert (`moved=0`); allowance-guarded flips drop `JP44MONC`
+  unexplained kink energy **−44%** (`HOLD −0.26%`), and directed hinge insertion cuts `GR4APP12` mid-edge
+  unjustified kinks **−17%** (`65 → 54`), while Band-5 truth RMSE stays flat (smoothness and fidelity
+  decouple; C1 Clough-Tocher already gives `10.2°` vs P1 `25.1°` for display). Naive P1 `densify` default
+  stands per `DECISIONS.md` 2026-12-02.
+- **Gates:** `ctest` 2/2 (408 unit tests), `scripts/lint.sh` & `archcheck` (0 new clones) clean.
 
 ## Recent delta (2026-12-02) — 5-region Band 3/4 → Band 5 study (JP/GR/NO/AU/US)
 
