@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Historical measurement script: the rejected greedy operator was removed from the live tree after the negative corpus verdict; rerun from c562fbb or earlier.
 # Full-chart scale test: baseline vs selected greedy config.
 # Budget is ~5% of free? No: fixed per chart by size (see BUDGET) to keep wall time sane.
 set -e

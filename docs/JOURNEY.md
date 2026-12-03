@@ -3146,4 +3146,4 @@ edge-kink energy falls sharply (`212811 → 164326` at budget 1024). That separa
 operator really smooths the mesh, but elastic smoothing does not know the seabed depth at Band-5
 soundings. Greedy edge-split is therefore recorded as a measured negative for production insertion;
 naive P1 remains the default, and the insertion-core frontier moves to the height source rather than
-to another queue/order ablation.
+to another queue/order ablation. Since the verdict is negative, the live extraction and the lab copy were removed again after the measurement; `c562fbb` preserves the implementation in git history without keeping a dead insertion path in the tree.

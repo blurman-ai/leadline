@@ -28,7 +28,8 @@ separate testing, visual gate, and decision recording.
 - **#152 closed.** The selected greedy edge-split operator was extracted into
   `src/interpolate/greedy_split.{h,cpp}`, given deterministic/invariant tests, wired as
   `crossband_bench --variant greedy`, and made corpus-viable by orientation-aware incremental topology
-  updates. Full suite remains 408/408 green.
+  updates. After the negative verdict the live extraction was removed again; commit `c562fbb` preserves
+  it as history rather than leaving another insertion path in `src/`; post-cleanup suite is 405/405 green.
 - **Binding corpus result:** all 15 Band 3/4 → Band 5 pairs ran at budget 1024. Band-5 SOUNDG RMSE
   geomean ratio greedy/naive is **1.0010**; worst cell `AU439145→AU5HAS01` is **1.0096**. Invariants
   are clean everywhere (`bracket_viol`, `orig_moved`, `inverted`, `topo_viol` all zero), but the

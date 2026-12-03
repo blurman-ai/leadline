@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Historical measurement script: the rejected greedy operator was removed from the live tree after the negative corpus verdict; rerun from c562fbb or earlier.
 # Five-patch smoke matrix for the SELECTED greedy edge-split mechanism.
 # Historical ablation flags are intentionally gone; their commands and numbers live in LAB_LOG.md.
 set -e

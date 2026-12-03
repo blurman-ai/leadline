@@ -73,7 +73,6 @@ add_library(leadline_core
   src/geomorph/anisotropy.cpp
   src/interpolate/aniso_estimator.cpp
   src/interpolate/clough_tocher.cpp
-  src/interpolate/greedy_split.cpp
   src/interpolate/nielson.cpp
   src/interpolate/local_quad.cpp
   src/interpolate/coons.cpp
@@ -434,7 +433,6 @@ add_executable(leadline_tests
   tests/strip_bench_test.cpp
   tests/depare_index_test.cpp
   tests/kink_audit_test.cpp
-  tests/greedy_split_test.cpp
   tests/strip_refine_test.cpp
   tests/strip_relax_test.cpp
   tests/strip_pipeline_test.cpp

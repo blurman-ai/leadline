@@ -11,7 +11,7 @@
 //           the surface and measure horizontal deviation both ways + component count (confetti);
 //   surf  — mesh size vs originals (vertex growth) and wall seconds of the mesh build.
 //
-// usage: crossband_bench --coarse B4.chart --truth B5.chart [--variant naive|refine|relax|greedy]
+// usage: crossband_bench --coarse B4.chart --truth B5.chart [--variant naive|refine|relax]
 //                        [--holdout L] [--iso-step M] [--sample-step M]
 // --holdout L additionally runs the in-chart hidden-isobath bench (recon/ref ratios for the
 // Scorecard) on the same variant — one process prints the whole column.
@@ -36,7 +36,6 @@
 #include "interpolate/aniso_estimator.h"
 #include "interpolate/ddt.h"
 #include "interpolate/depare_index.h"
-#include "interpolate/greedy_split.h"
 #include "interpolate/hormann_profile.h"
 #include "interpolate/sample.h"
 #include "interpolate/strip_common.h"
@@ -108,7 +107,6 @@ struct Args
   bool spanning = false;        // --strip-spanning: sounding-sparse terrain regime (see strip_refine.h)
   double relaxAlpha = -1.0;     // --relax-alpha A (<0 -> default 0.30 tether)
   int relaxIters = -1;          // --relax-iters N (<0 -> default 24 sweeps)
-  int greedyBudget = 1024;      // --greedy-budget N: deterministic insertion cap for --variant greedy
   bool depareClamp = false;     // --depare-clamp: DEPARE [DRVAL1,DRVAL2] bracket on inserted heights
   bool earsShallowOnly = false; // --strip-ears-shallow: veto deepening flat-ear candidates
   bool ddt = false;             // --ddt: DDT edge-swap pass on the final TIN (topology only)
@@ -156,10 +154,6 @@ bool parseArgs(int argc, char **argv, Args &a)
     else if (arg == "--relax-iters" && i + 1 < argc)
     {
       a.relaxIters = std::atoi(argv[++i]);
-    }
-    else if (arg == "--greedy-budget" && i + 1 < argc)
-    {
-      a.greedyBudget = std::atoi(argv[++i]);
     }
     else if (arg == "--depare-clamp")
     {
@@ -222,28 +216,6 @@ VariantBuild buildVariant(const SparseChart &chart, const std::string &variant, 
   }
   const Stage4Mesh base = buildMeshFromChart(chart);
   const CdtInput in = cdtInputFromChart(chart);
-  if (variant == "greedy")
-  {
-    GreedySplitParams gp;
-    gp.insertionBudget = args.greedyBudget;
-    gp.relativePointCost = 0.1;
-    gp.priorSigma = 0.05;
-    gp.maxPriorShiftFraction = 1.0;
-    const GreedySplitResult gr = greedySplitDensify(base.tin, in, base.quant, gp);
-    const std::vector<Point> inserted(gr.input.nodes.begin() + static_cast<std::ptrdiff_t>(gr.originalNodeCount),
-                                      gr.input.nodes.end());
-    std::fprintf(stderr,
-                 "XB greedy kept=%d rejected=%d invalid=%d z=%d flips=%d EU=%.6g->%.6g "
-                 "bracket_viol=%d orig_moved=%d inverted=%d topo_viol=%d greedy_s=%.2f\n",
-                 gr.stats.kept, gr.stats.rejected, gr.stats.invalid, gr.stats.zMoves, gr.stats.flips,
-                 gr.stats.energyBefore, gr.stats.energyAfter, gr.stats.bracketViolations, gr.stats.originalsMoved,
-                 gr.stats.invertedTriangles, gr.stats.topologyViolations, gr.stats.seconds);
-    Dcel dcel = buildDcel(gr.tin.ct);
-    AnisoField af = buildAnisoField(gr.tin, dcel, AnisoParams{});
-    Stage4Mesh mesh{gr.tin, std::move(dcel), std::move(af), base.quant, chart};
-    applyDdt(args, mesh, chart);
-    return VariantBuild{std::move(mesh), inserted};
-  }
   StripRefineParams sp;
   sp.spanning = args.spanning;
   sp.flatEarsOnly = !args.spanning;
@@ -766,7 +738,7 @@ int main(int argc, char **argv)
   if (!parseArgs(argc, argv, args))
   {
     std::fprintf(stderr,
-                 "usage: %s --coarse B4.chart --truth B5.chart [--variant naive|refine|relax|greedy] "
+                 "usage: %s --coarse B4.chart --truth B5.chart [--variant naive|refine|relax] "
                  "[--holdout L] [--iso-step M] [--sample-step M]\n",
                  argv[0]);
     return 2;

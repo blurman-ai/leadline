@@ -26,7 +26,7 @@ Format of record:
   Band-5 SOUNDG RMSE does not improve (geomean 1.0010, worst 1.0096). Budget 4096 leaves the GR4 RMSE
   unchanged, so the issue is the height source, not insertion density.
 - Main takeaway in plain words: elastic smoothing is not a depth estimator. Naive P1 remains default;
-  future insertion work must choose heights from chart morphology or channel evidence.
+  future insertion work must choose heights from chart morphology or channel evidence. Because the verdict was negative, the extracted live implementation and lab copy were removed again rather than left as another insertion path; `c562fbb` preserves them in history.
 
 ## 2026-12-03 — insertion zoo cleanup
 

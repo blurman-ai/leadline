@@ -8,9 +8,10 @@ public source is not accepted (clean-room, CLAUDE.md §1) — a stop is placed i
 ## 2026-12-03 — greedy edge-split rejected as production insertion after the 15-pair corpus
 
 **Decision.** Greedy edge-split + immediate local relaxation is not promoted and `leadline densify`
-remains naive Stage-3 P1 by default. The extracted implementation may remain only as a measurement
-scaffold (`src/interpolate/greedy_split`, `crossband_bench --variant greedy`) for future insertion
-experiments; it is not evidence for enabling insertion by default and must not grow mechanism flags.
+remains naive Stage-3 P1 by default. Because the corpus verdict is negative, the extracted live
+implementation is removed again rather than kept as another experimental insertion path; it remains
+recoverable from commit `c562fbb` if a future height-source experiment needs the incremental-topology
+scaffold. The measurement logs and corpus runner stay in `backlog/glm/greedy_edge_split/`.
 
 **Measurement.** The binding corpus runner is `backlog/glm/greedy_edge_split/corpus_152.sh`; logs and
 summary live in `backlog/glm/greedy_edge_split/corpus152/`. Over all 15 Band 3/4 → Band 5 pairs at

@@ -303,9 +303,10 @@ repairs only sliver topology. It is a lab smoothness winner (EU -30..-63% on fiv
 geomean ratio **1.0010**, worst cell **1.0096**, over-depth p95/max essentially unchanged, invariants
 clean. A budget-4096 probe does not move RMSE, so this is not under-densification. Interpretation:
 edge-kink energy measures mesh smoothness, not seabed fidelity; the elastic z-rule is not an adequate
-depth prior. A surface-preserving midpoint split is itself a P1 no-op. The extracted implementation is
-kept only as an invariant-tested insertion scaffold for future height-source experiments, not as a
-production candidate. Промер: `backlog/glm/greedy_edge_split/corpus152/summary.tsv`.
+depth prior. A surface-preserving midpoint split is itself a P1 no-op. The extracted live implementation
+was removed after the negative verdict to avoid another experimental insertion path; commit `c562fbb`
+preserves the invariant-tested scaffold if a future height-source experiment needs it. Промер:
+`backlog/glm/greedy_edge_split/corpus152/summary.tsv`.
 
 ## Powell-Sabin C1 quadratic (rejected)
 

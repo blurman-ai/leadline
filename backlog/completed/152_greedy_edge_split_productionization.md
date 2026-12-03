@@ -63,15 +63,15 @@ not part of the production implementation.
 
 Numeric parameters only: insertion budget, absolute/relative point cost, prior uncertainty `sigma`, and
 maximum prior-shift fraction. There are no xy, hinge, queue-order, batch, no-z, or no-flip mechanism
-flags. `crossband_bench --variant greedy --greedy-budget N` runs the corpus configuration; production
-`leadline densify` does not call the module.
+flags. `crossband_bench --variant greedy --greedy-budget N` ran the corpus configuration in the measurement
+commits; production `leadline densify` never called the module.
 
 ### What it connects to
 
 The module consumes the existing `TinField` and returns both a mutated `TinField` and a `CdtInput` with
 inserted vertices appended. `tools/crossband_bench` builds the benchmark `Stage4Mesh` directly from that
-TIN. `tools/patch_lab.cpp` still owns the crop-boundary laboratory harness; migrating that harness onto
-the production module is not needed after the negative corpus verdict.
+TIN. The crop-boundary measurement harness remains in `tools/patch_lab.cpp`, but the rejected greedy
+operator was removed from it as well; the implementation is history, not a live experiment path.
 
 ### Diagnostics
 
@@ -90,9 +90,10 @@ in all greedy cells. Representative energy reduction is real (`GR4APP12` EU `212
 budget-4096 probe on the same pair leaves RMSE at `4.355 m`, so the negative is not explained by low
 insertion density.
 
-**Verdict:** greedy edge-split is rejected as production insertion. It is retained only as an
-invariant-tested measurement scaffold for future inserted-height experiments; it is not a reason to
-change the naive default. The corpus shows that edge-kink energy is a smoothness objective, not a
+**Verdict:** greedy edge-split is rejected as production insertion. The extracted live implementation
+was removed after the corpus verdict rather than kept as another experiment-only insertion path; commit
+`c562fbb` preserves the invariant-tested code and tests if a future inserted-height mechanism needs the
+incremental-topology scaffold. The corpus shows that edge-kink energy is a smoothness objective, not a
 depth-fidelity objective. The next insertion mechanism must get inserted heights from chart morphology
 or another independently validated depth prior.
 
@@ -102,4 +103,4 @@ or another independently validated depth prior.
 - Corpus completeness check: 30/30 variant logs contain final SOUNDG and wall-time lines; no failures.
 - GR4APP12 budget-1024 smoke: `bracket_viol=0 orig_moved=0 inverted=0 topo_viol=0`.
 - Implementation commits: `a0cf37c` (extraction/cleanup), `bc3819c` (incremental topology), `0a43f3c`
-  (corpus runner).
+  (corpus runner), `c562fbb` (corpus verdict). The subsequent cleanup commit removes the rejected live path.

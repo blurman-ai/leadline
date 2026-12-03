@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Binding #152 corpus: fresh naive vs production greedy extraction over all 15 Band 3/4 -> Band 5 pairs.
+# Historical reruns require a tree at or before c562fbb; the rejected live greedy path was then removed.
 # The greedy budget is explicit and fixed (1024), matching the full-chart lab scale tests.
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
