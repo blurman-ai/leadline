@@ -85,3 +85,56 @@ curve is monotone in the tether. P5 (100 splits, tether 10): `EU 333.4 → 139.7
 tether (per m²) does not transfer between charts (P1 needs ~100, P3 ~10, P5 ~10). Next cycle:
 replace it with a dimensionless bracket-fraction bound and sweep; then run the full 5-patch
 ablation matrix and greedy-vs-batch.
+
+### Cycle 2 — dimensionless prior, the holdout eye bug, sliver-only flips (2026-12-03)
+
+**Dimensionless prior:** replaced the per-m² tether with `w_v = 1/(σ·span_v)²`, where `span_v` is
+the vertex's own depth bracket (the depth difference of the split edge) and `σ` is a dimensionless
+fraction: the prior std is σ of the bracket. The penalty is `w_v (z-z_P1)²`, so at σ=0.05 a vertex
+would have to move 5% of its bracket to pay 1 EU unit. This transfers across P1/P3/P5 where the
+absolute tether did not. Hard `--gs-zfrac` remains as a safety bound.
+
+**Eye bug found (important beyond this lab):** the HOLD card samples `from = reconstructed`, `to =
+reference`, restarting the step at every segment, so **subdividing an identical polyline changes the
+number**. Split-only (a provably surface-invariant refinement) moved P2 HOLD 50.981 → 46.230 with
+no geometric change. Added `HOLDREF` = `deviationStats(reference, reconstructed)`: fixed reference
+points, nearest distance to a polyline, subdivision-invariant. Split-only then reads exactly
+143.696 = baseline, and all variants are 143.44–143.99 (±0.2%). The production strip benchmark uses
+the same recon→ref direction; this is reported to the owner in REPORT.md, not silently changed.
+
+**Flip policy:** plain energy flips fail the P1 grid guard (+3.3%); a gain threshold does not fix it
+(0.2137–0.2264 at gains 0.005–0.2). Replaced with **sliver-repair flips**: a flip is accepted only
+when the worse incident face is below 20° and the flip strictly raises the minimum angle. This is a
+mesh-quality rule, not an energy rule. Result on P1: grid **0.2091 → 0.2041 (−2.4%, better)**,
+EU 8.96 → 6.86; on P5 sliver fraction 51.3% → 41.2%; P3 SOUNDG 4.3133 → 4.3114. The P1 truth
+*improved* precisely because the flips fix geometry rather than chase the energy objective.
+
+**Matrix:** `matrix.sh` + `summarize.py` (raw logs in `logs/`) run 12 variants × 5 patches in 38 s.
+Highlights (σ=0.05, 100 splits; P1 budget 20):
+- P2 plain flips HOLDREF 143.946 (+0.17%) but FID was the old artifact; plain flips also gave
+  u45 5→2 and max 76.76→66.71.
+- xy: `--gs-xy-steps 1` is inert (0.36 mm on GR); at 1000 cells it finally moves (P3 300+ moves),
+  EU P3 1431 vs 1484, P4 439 vs 584 — the old "xy inert" was a step-scale artifact, as suspected.
+- hinge placement: P1 truth 0.2218 (+6.1%, veto) — purged; midpoint stays.
+- allowance (`--allow 1.0`): no fidelity gain over the σ prior, one more parameter — not selected.
+
+**Winner after cycle 2: split + z (σ=0.05) + sliver-repair flips, midpoint, no xy.**
+Guardrail: P1 grid −2.4%, P2 HOLDREF +0.2%, P3 SOUNDG +0.2%, P5 grid +0.6% — all inside 2%.
+All runs: `bracket_violations=0`, `originals_moved=0`, `inverted_tris=0`.
+
+### Cycle 3 — point cost, greedy vs batch, xy, full charts (2026-12-03)
+
+**Dimensionless point cost:** `--gs-mu-rel U` keeps an insertion iff `ΔEU > U · EU0 / freeEdges`.
+At U=0.1 on P1 only 12 points are kept (vs 20) with EU 5.81 (vs 6.11) and grid 0.1998 (−4.4%):
+the low-value insertions are pruned and the surface is *better*. On P2 it stops at 40 points with
+EU 27.84 — the same smoothness win05 reaches with 100 (28.99). P3–P5 stay budget-bound (100).
+
+**Greedy vs batch** (same budget, σ=0.05, sliver flips): greedy EU is lower on every patch at
+equal points — P2 28.99 vs 41.84, P5 129.3 vs 163.3, P3 1484 vs 1611, P4 584 vs 684, P1 6.11 vs
+6.99. Immediate local relaxation earns its keep; batch needs ~30–50% more points for the same EU.
+
+**Full charts** (whole chart, budget ≈5% of vertices) and #151: `--inv` added; production land
+masking (`contourLevelsMasked` + `landFaceMask`) is required — without it the card falsely reads
+`isobath_on_land=531..20031` because land faces are contoured at all. With the prod mask all five
+baselines and all five winners read `dangling_interior_ends=0 isobath_on_land=0`. Results in
+REPORT.md.

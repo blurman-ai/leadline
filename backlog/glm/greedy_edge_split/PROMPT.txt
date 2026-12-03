@@ -1,0 +1,119 @@
+Run an autonomous overnight research & self-directed learning session in /home/localadm/projects/leadline (branch ds/greedy-edge-split). Do not ask questions. Do not push to master.
+
+Read first:
+- /home/localadm/projects/leadline/CLAUDE.md (hard invariants incl. #151 continuity & land mask)
+- /home/localadm/projects/leadline/backlog/glm/elastic_kinks/REPORT.md (your previous study — we just diagnosed WHY insertion & rubber-band relaxation stalled there!)
+
+Environment already prepared:
+- `tools/patch_lab.cpp` + `src/validate/kink_audit.{h,cpp}` + 5-patch `suite.sh` ALREADY exist on master (`ceaff15`)!
+- 24 real ENC charts across 5 regions (JP, GR, NO, AU, US) + trench_80.chart in `data/enc/crossband/`
+- Release build ready in `build_rel/` (`leadline`, `patch_lab`, `strip_lab`, `crossband_bench`)
+- Live evolutionary lab journal (update on EVERY cycle!): `backlog/glm/greedy_edge_split/LAB_LOG.md`
+
+---
+THE DIAGNOSIS OF LAST NIGHT — AND THE NEW MECHANISM TO EXPLORE
+
+Why did insertion and `(x, y, z)` relaxation stall in `elastic_kinks`?
+**Two concrete mathematical/architectural bugs in our previous setup:**
+1. **The `/ d_e` scale-invariance trap:** we wrote `tau(e) = |dz| * phi(e) / d_e ~ |dz| * theta^2 / (2 d_e)`.
+   When you insert a vertex and smoothly split one sharp `60 deg` corner into two soft `30 deg` corners,
+   `d_e` halves too: `2 * (30^2 / (d/2)) == 60^2 / d` — **ZERO energy drop!** Integral bending energy
+   is blind to rounding a sharp polygon corner into a smooth arc, so the energy actively refused to reward
+   insertion or `(x, y)` rubber-band moves.
+   **Fix:** drop `/ d_e`! Minimize **unnormalized angular kink energy**
+     `tau(e) = |z_B - z_A| * max(0, phi(e) - phi_allow(e))`   (no `/ d_e`!)
+   Now splitting one `60 deg` kink into two `30 deg` kinks cuts energy in **HALF** (`3600 -> 900 + 900 = 1800`)!
+   Insertions and rubber-band moves now have a strong, honest gradient — bounded cleanly by point cost `mu`.
+2. **Wrong starting point & wrong placement:**
+   - Earlier `#146` stamped **sounding-blind Hormann heights** into triangle centroids (causing 254 confetti
+     loops around `SOUNDG` and failing to break `10 x 300 m` slivers).
+   - **New baseline:** start every newly inserted vertex from **P1 linear height** (which ALREADY respects
+     every charted `SOUNDG` with zero confetti and zero RMSE shock!), and **split the long/kinked FREE edge
+     itself** (midpoint / along the edge, breaking `10 x 300 m` slivers in half into healthier triangles) —
+     rather than only dropping points into triangle centroids.
+
+---
+THE CORE ALGORITHM: GREEDY EDGE-SPLIT + IMMEDIATE LOCAL RELAXATION (PRIORITY QUEUE)
+
+Do NOT batch-insert blindly and relax only at the end. Run a **greedy local loop** driven by a priority queue
+(deterministic tie-breaking by exact grid coordinates / edge key):
+1. Pop the highest-tension **free interior water edge** `e* = (A, B)` (largest `tau(e)` without `/ d_e`,
+   and/or sliver aspect when `tau(e)` is high).
+2. **Insert ONE free integer-grid vertex `w`** splitting `e*` (e.g. snapped midpoint of `(A, B)`, splitting the
+   two incident triangles into four — never splitting a `constrained` contour/wall edge!), with initial height
+   `z_w = 0.5 * (z_A + z_B)` (exact P1, strictly inside `[min(z_A,z_B), max(z_A,z_B)]` and strip bracket).
+3. **IMMEDIATELY relax the affected local neighborhood (1–2 rings around `w`) BEFORE picking the next edge:**
+   - Local **edge flips** in the affected star that strictly reduce local `E` (respecting orient2d convexity
+     and Rippa-92 min-angle guard).
+   - Local **height `z` relaxation** of `w` AND its neighboring **free** (inserted) vertices inside their
+     strict brackets `(L1, L2)` — using the `tau(e)` kink energy (+ optional gentle tether toward P1/prior so
+     fidelity cannot drift). Source vertices (`originals`) stay nailed down forever!
+   - Optional local **`(x, y)` integer-grid rubber-band nudges** of `w` and free neighbors (test in ablation:
+     does `(x, y)` actually move now that `/ d_e` is gone?).
+   - Recompute `tau(e)` ONLY for the affected local edges and update the priority queue!
+   *Why immediate local relaxation matters:* the newly relaxed heights & flips around `w` immediately relieve
+   neighboring tension (avoiding redundant points) AND reshape the local gradient to guide where the NEXT
+   point is truly needed.
+4. **Accept/Stop rule:** keep `w` (and its local relaxation) iff `Delta_E = E_before - E_after > mu` (or stop
+   when the queue's top edge cannot beat `mu` or the vertex budget is spent). Because every operation is local
+   (`~10-20` triangles), this runs in milliseconds on patches and a few seconds on full 20k-vertex charts!
+
+---
+SELF-LEARNING EVOLUTIONARY LOOP (10–15+ FAST CYCLES ON THE 5 PATCHES -> FULL CHARTS)
+
+Build directly on `tools/patch_lab.cpp` and the 5 patches (`P1 curvy`, `P2 JP44MONC bank`, `P3 GR4APP12 strait`,
+`P4 NO5D1211 fjord wall`, `P5 trench_80`).
+
+On EVERY cycle:
+1. Measure with text eyes: `E` (no `/ d_e`), `u45m` & `u30m` (unjustified mid-edge kinks), **stitched isobath
+   `meanTurn` / `maxTurn` / `kink45` / inflection zig-zags**, **`slivers` count**, **`flat_faces` count**,
+   **`dangling_interior_ends` & `isobath_on_land` (#151)**, AND **truth fidelity** (`grid RMSE` / `HOLD` /
+   `Band-5 SOUNDG RMSE`).
+2. Whenever something stalls or cheats (Goodhart: e.g. plateauing, micro-slivers, drifting from truth, or
+   edge-split creating skinny triangles when splitting a short edge instead of a long edge), **upgrade your
+   text eyes** to expose it and reformulate cleanly.
+3. Test genuine variations & ablations:
+   - Pure P1-height edge-split + immediate local `z` kink-descent vs adding local flips vs adding local `(x, y)` moves.
+   - Splitting only the longest/sliver-breaking free edge vs splitting the highest-`tau(e)` edge directly.
+   - Effect of `z`-tether stiffness `lambda_z` (to P1 vs Hormann C1 prior) on the smoothness-vs-fidelity trade-off.
+   - How does immediate greedy relaxation compare against batch-insert-then-relax (prove whether greedy
+     actually uses fewer points for the same smoothness!).
+4. Commit every code-changing cycle (`lab(cycle N): ...`) on `ds/greedy-edge-split`, and update `LAB_LOG.md`.
+5. Once the mechanism wins cleanly on the 5 patches, **scale-test on full real charts** (`JP44MONC`,
+   `GR4APP12`, `NO5D1211`, `US5BALAD`, `trench_80`) AND regenerate 2–3 before/after PNGs via
+   `tools/render_synthetic_sections.py` (for morning human visual inspection — do not use PNGs as your own
+   loop eyes).
+
+---
+ANTI-SPAGHETTI / OCCAM'S RAZOR RULE
+
+- Replace failed formulas; never stack `if`-band-aids.
+- Final solver in `src/`: at most **2–3 dimensionless parameters** (`mu`, `lambda_z`, `phi_allow` scale),
+  zero chart-specific constants, mandatory ablation purge of any piece that does not earn multi-patch gains.
+- Dead experiments live in `LAB_LOG.md`, NOT as permanent flags in `src/`.
+
+---
+HARD INVARIANTS (non-negotiable, CLAUDE.md)
+
+- `originals_moved == 0`, `max_z_delta_orig == 0.0`, `bracket_violations == 0`
+- #151: `dangling_interior_ends == 0`, `isobath_on_land == 0`
+- Fidelity guardrail: do NOT regress Band-5 / holdout / truth error vs Naive by more than 2% on any patch or
+  full chart (target: neutral or better, zero confetti loops).
+- Deterministic, TIN-only (no depth rasters, no synthetic constrained edges, integer grid coordinates).
+- Clean-room citations in `GLOSSARY.md` for any new method adopted (e.g. Rivara 1984 longest-edge bisection /
+  Ruppert 1995 / Garland & Heckbert 1995 / Dyn-Levin-Rippa 1990).
+- Full `ctest` green, `scripts/lint.sh` clean (`PATH="/usr/bin:$PATH" scripts/lint.sh ...`), 0 new `archcheck` clones.
+
+---
+MORNING DELIVERABLES (on branch ds/greedy-edge-split, no push to master)
+
+1. Clean reusable solver module (if it genuinely wins!) + unit tests + updated `patch_lab` (`ctest`, `lint.sh`,
+   `archcheck` all green).
+2. Complete `backlog/glm/greedy_edge_split/LAB_LOG.md` (every cycle + ablations + greedy vs batch comparison).
+3. Crisp `backlog/glm/greedy_edge_split/REPORT.md`:
+   - Did dropping `/ d_e` + splitting free edges from P1 + immediate greedy local relaxation finally unlock
+     real sliver reduction AND stitched-isobath smoothness (`meanTurn`, `maxTurn`, `u45m`, `slivers`) WITHOUT
+     hurting Band-5 / holdout fidelity or creating confetti?
+   - Full ablation table across all 5 patches (`flips` / `edge-split+z` / `+flips` / `+xy` / `greedy vs batch`).
+   - Full-chart table (`JP44MONC`, `GR4APP12`, `NO5D1211`, `US5BALAD`, `trench_80`) + wall time + #151 invariants.
+   - Before/after text cards + paths to regenerated human-review PNGs in `gates/greedy_split/`.

@@ -24,6 +24,8 @@
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib>
+#include <fstream>
+#include <iomanip>
 #include <map>
 #include <set>
 #include <string>
@@ -33,6 +35,7 @@
 #include "chart.h"
 #include "contour_generalize.h"
 #include "contour_tin.h"
+#include "densify.h"
 #include "geomorph/feature_support.h"
 #include "interpolate/aniso_estimator.h"
 #include "interpolate/clough_tocher.h"
@@ -40,12 +43,14 @@
 #include "interpolate/sample.h"
 #include "interpolate/strip_refine.h"
 #include "interpolate/strip_relax.h"
+#include "land_mask.h"
 #include "predicates.h"
 #include "quantizer.h"
 #include "stage4.h"
 #include "tin_field.h"
 #include "truth_field.h"
 #include "validate/georef.h"
+#include "validate/isobath_invariants.h"
 #include "validate/strip_bench.h"
 
 using namespace leadline;
@@ -108,15 +113,21 @@ struct LabArgs
   int gsN = 0;                 // --gs N: kept-insertion budget
   std::string gsOrder = "tau"; // --gs-order tau|len|sliver: which edge the queue pops first
   double gsMu = 0.0;           // --gs-mu M: keep iff local unnormalized energy gain > M
+  double gsMuRel = 0.0;        // --gs-mu-rel U: keep iff gain > U * EU0 / freeEdges (dimensionless)
   bool gsNoZ = false;          // --gs-no-z: no local z descent
   bool gsNoFlip = false;       // --gs-no-flip: no local flips
+  bool gsFlipSliver = false;   // --gs-flip-sliver: flips only where they repair <20 deg faces
+  double gsFlipGain = 0.0;     // --gs-flip-gain G: minimum local EU drop for a flip
   bool gsXY = false;           // --gs-xy: +-1 cell xy nudges in the local relaxation
   double gsXYSteps = 1.0;      // --gs-xy-steps K: nudge magnitude in grid cells (coarse step test)
-  double gsTether = 0.0;       // --gs-tether L: z tether to the P1 prior (energy units per m^2)
+  double gsTether = 0.0;       // --gs-tether L: z tether to the P1 prior (absolute, 1/m^2)
+  double gsSigma = 0.0;        // --gs-sigma S: prior std as a fraction of the local bracket span
   double gsZFrac = 1.0;        // --gs-zfrac F: max |z - P1 prior| as a fraction of the bracket span
   bool gsBatch = false;        // --gs-batch: insert first, relax once at the end
   double gsMinLen = 0.0;       // --gs-minlen M: never split a free edge shorter than M world metres
   std::string gsPlace = "mid"; // --gs-place mid|hinge: midpoint on the edge vs 20% toward centroid
+  bool invariants = false;     // --inv: print the #151 isobath invariant card
+  std::string isoOut;          // --iso-out PATH: write the patch isobaths for the renderer gate
 };
 
 struct CornerSrc
@@ -234,6 +245,7 @@ struct Patch
   int origCount = 0;                     // verts [0, origCount) = pinned source chart vertices
   std::vector<double> vLo, vHi;          // depth bracket per FREE vertex (strict inside)
   std::vector<double> vPrior;            // P1 height at insertion (tether target / fidelity anchor)
+  std::vector<double> vTether;           // per-vertex prior weight (1/m^2; 0 = free)
   bool invd = false;                     // tau weighting experiment: drop the /d factor
   const TurnField *tf = nullptr;         // source-turn field for phi_allow (null = off)
   double allowA = 0.0;                   // allowance scale A (deg of allowed turn per unit source turn)
@@ -285,7 +297,8 @@ struct EnergyStats
   int edges = 0;  // counted (free, interior, non-frozen) edges
   int kinked = 0; // counted edges with tau > 0
   int flatFaces = 0;
-  int slivers = 0; // faces with min interior angle < 5 deg
+  int slivers = 0;      // faces with min interior angle < 5 deg
+  int microSlivers = 0; // faces with min interior angle < 1 deg (the Goodhart micro-sliver eye)
   int faces = 0;
 };
 
@@ -447,6 +460,10 @@ bool parseFlag(LabArgs &a, const std::string &arg, int argc, char **argv, int &i
   {
     a.gsMu = std::atof(argv[++i]);
   }
+  else if (arg == "--gs-mu-rel" && i + 1 < argc)
+  {
+    a.gsMuRel = std::atof(argv[++i]);
+  }
   else if (arg == "--gs-no-z")
   {
     a.gsNoZ = true;
@@ -454,6 +471,14 @@ bool parseFlag(LabArgs &a, const std::string &arg, int argc, char **argv, int &i
   else if (arg == "--gs-no-flip")
   {
     a.gsNoFlip = true;
+  }
+  else if (arg == "--gs-flip-gain" && i + 1 < argc)
+  {
+    a.gsFlipGain = std::atof(argv[++i]);
+  }
+  else if (arg == "--gs-flip-sliver")
+  {
+    a.gsFlipSliver = true;
   }
   else if (arg == "--gs-xy")
   {
@@ -466,6 +491,10 @@ bool parseFlag(LabArgs &a, const std::string &arg, int argc, char **argv, int &i
   else if (arg == "--gs-tether" && i + 1 < argc)
   {
     a.gsTether = std::atof(argv[++i]);
+  }
+  else if (arg == "--gs-sigma" && i + 1 < argc)
+  {
+    a.gsSigma = std::atof(argv[++i]);
   }
   else if (arg == "--gs-zfrac" && i + 1 < argc)
   {
@@ -482,6 +511,14 @@ bool parseFlag(LabArgs &a, const std::string &arg, int argc, char **argv, int &i
   else if (arg == "--gs-place" && i + 1 < argc)
   {
     a.gsPlace = argv[++i];
+  }
+  else if (arg == "--inv")
+  {
+    a.invariants = true;
+  }
+  else if (arg == "--iso-out" && i + 1 < argc)
+  {
+    a.isoOut = argv[++i];
   }
   else
   {
@@ -763,6 +800,7 @@ Patch cropPatch(const Stage4Mesh &mesh, const Win &win)
   p.vPrior = p.z;
   p.vLo = p.z;
   p.vHi = p.z;
+  p.vTether.assign(p.z.size(), 0.0);
   rebuildEdges(p);
   return p;
 }
@@ -1210,9 +1248,14 @@ EnergyStats energyStats(const Patch &p, double eps)
     {
       ++st.flatFaces;
     }
-    if (minAngleDeg(p, static_cast<int>(f)) < 5.0)
+    const double amin = minAngleDeg(p, static_cast<int>(f));
+    if (amin < 5.0)
     {
       ++st.slivers;
+    }
+    if (amin < 1.0)
+    {
+      ++st.microSlivers;
     }
   }
   return st;
@@ -1221,9 +1264,10 @@ EnergyStats energyStats(const Patch &p, double eps)
 void printEnergy(const Patch &p, double eps)
 {
   const EnergyStats st = energyStats(p, eps);
-  std::printf("ENERGY E=%.6g EU=%.6g edges=%d kinked=%d mean=%.6g max=%.6g p90=%.6g flat_faces=%d/%d slivers=%d\n",
+  std::printf("ENERGY E=%.6g EU=%.6g edges=%d kinked=%d mean=%.6g max=%.6g p90=%.6g flat_faces=%d/%d slivers=%d "
+              "micro=%d\n",
               st.total, st.totalU, st.edges, st.kinked, st.meanTau, st.maxTau, st.p90Tau, st.flatFaces, st.faces,
-              st.slivers);
+              st.slivers, st.microSlivers);
 }
 
 double nearestCornerM(const std::vector<CornerSrc> &corners, double wx, double wy, double *outDeg)
@@ -1561,6 +1605,8 @@ InsertStats tensionInsert(Patch &p, const LevelLines &ll, double eps, double mu,
     p.z.push_back(zW);
     p.vLo.push_back(lo);
     p.vHi.push_back(hi);
+    p.vPrior.push_back(zW);
+    p.vTether.push_back(0.0);
     p.tris[static_cast<std::size_t>(worst)] = Triangle{orig.a, orig.b, v};
     p.tris.push_back(Triangle{orig.b, orig.c, v});
     p.tris.push_back(Triangle{orig.c, orig.a, v});
@@ -1589,6 +1635,8 @@ InsertStats tensionInsert(Patch &p, const LevelLines &ll, double eps, double mu,
       p.z.pop_back();
       p.vLo.pop_back();
       p.vHi.pop_back();
+      p.vPrior.pop_back();
+      p.vTether.pop_back();
       rebuildEdges(p);
       blocked[static_cast<std::size_t>(worst)] = true;
     }
@@ -1823,6 +1871,8 @@ InsertAttempt attemptInsert(Patch &p, const LevelLines &ll, int f, double eps, i
   p.z.push_back(zW);
   p.vLo.push_back(lo);
   p.vHi.push_back(hi);
+  p.vPrior.push_back(zW);
+  p.vTether.push_back(0.0);
   p.tris[static_cast<std::size_t>(f)] = Triangle{orig.a, orig.b, att.vertex};
   p.tris.push_back(Triangle{orig.b, orig.c, att.vertex});
   p.tris.push_back(Triangle{orig.c, orig.a, att.vertex});
@@ -1848,6 +1898,8 @@ void undoInsert(Patch &p, const InsertAttempt &att)
   p.z.pop_back();
   p.vLo.pop_back();
   p.vHi.pop_back();
+  p.vPrior.pop_back();
+  p.vTether.pop_back();
   rebuildEdges(p);
 }
 
@@ -1958,9 +2010,13 @@ struct SplitParams
   double mu = 0.0;
   bool relaxZ = true;
   bool flip = true;
+  double flipGain = 0.0;
+  bool flipSliver = false; // only repair faces below 20 deg (mesh quality, not energy)
   bool xy = false;
   double xySteps = 1.0;
-  double tether = 0.0;
+  double tether = 0.0; // absolute prior weight (1/m^2); lab ablation
+  double sigma = 0.0;  // dimensionless: prior std as a fraction of the bracket span (0 = off)
+  double muRel = 0.0;  // dimensionless point cost: keep iff gain > muRel * EU0 / freeEdges
   double zFrac = 1.0;
   bool batch = false;
   double minLenM = 0.0;
@@ -2049,6 +2105,7 @@ void undoPatch(Patch &p, const UndoLog &u)
   p.vLo.resize(u.vertCount);
   p.vHi.resize(u.vertCount);
   p.vPrior.resize(u.vertCount);
+  p.vTether.resize(u.vertCount);
   rebuildEdges(p);
 }
 
@@ -2317,6 +2374,8 @@ SplitOut splitFreeEdge(Patch &p, const EdgeKey &key, const SplitCtx &ctx, const 
   p.vLo.push_back(lo);
   p.vHi.push_back(hi);
   p.vPrior.push_back(p.z.back());
+  const double relW = ctx.pr.sigma > 0.0 ? 1.0 / (ctx.pr.sigma * (hi - lo)) / (ctx.pr.sigma * (hi - lo)) : 0.0;
+  p.vTether.push_back(ctx.pr.tether + relW);
   setTri(p, u, f1, Triangle{a, nv, c1});
   setTri(p, u, f2, Triangle{nv, b, c1});
   p.tris.push_back(Triangle{b, nv, c2});
@@ -2345,7 +2404,7 @@ SplitOut splitFreeEdge(Patch &p, const EdgeKey &key, const SplitCtx &ctx, const 
 
 // Local EU of vertex v over the distinct edges of its incident faces (+ optional tether to prior).
 double vertexEnergyU(const Patch &p, const std::vector<std::vector<int>> &vf, const std::map<EdgeKey, int> &edgeOf,
-                     int v, double eps, double tether)
+                     int v, double eps)
 {
   std::set<EdgeKey> keys;
   for (const int f : vf[static_cast<std::size_t>(v)])
@@ -2356,6 +2415,7 @@ double vertexEnergyU(const Patch &p, const std::vector<std::vector<int>> &vf, co
     }
   }
   double s = sumPairsU(p, edgeOf, keys, eps);
+  const double tether = p.vTether[static_cast<std::size_t>(v)];
   if (tether > 0.0)
   {
     const double d = p.z[static_cast<std::size_t>(v)] - p.vPrior[static_cast<std::size_t>(v)];
@@ -2366,7 +2426,7 @@ double vertexEnergyU(const Patch &p, const std::vector<std::vector<int>> &vf, co
 
 // One strict euclidean/ladder-bracket z descent probe for free vertex v. Returns the EU drop.
 double descendZOne(Patch &p, const std::vector<std::vector<int>> &vf, const std::map<EdgeKey, int> &edgeOf, int v,
-                   double eps, double tether, double zFrac, UndoLog &u)
+                   double eps, double zFrac, UndoLog &u)
 {
   const double lo = p.vLo[static_cast<std::size_t>(v)];
   const double hi = p.vHi[static_cast<std::size_t>(v)];
@@ -2377,7 +2437,7 @@ double descendZOne(Patch &p, const std::vector<std::vector<int>> &vf, const std:
   const double z0 = p.z[static_cast<std::size_t>(v)];
   const double prior = p.vPrior[static_cast<std::size_t>(v)];
   const double lim = zFrac * (hi - lo);
-  const double e0 = vertexEnergyU(p, vf, edgeOf, v, eps, tether);
+  const double e0 = vertexEnergyU(p, vf, edgeOf, v, eps);
   double bestZ = z0;
   double bestE = e0;
   for (const double frac : {0.5, 0.25, 0.1, 0.03, 0.01})
@@ -2390,7 +2450,7 @@ double descendZOne(Patch &p, const std::vector<std::vector<int>> &vf, const std:
         continue;
       }
       p.z[static_cast<std::size_t>(v)] = cand;
-      const double e = vertexEnergyU(p, vf, edgeOf, v, eps, tether);
+      const double e = vertexEnergyU(p, vf, edgeOf, v, eps);
       if (e < bestE - 1e-15)
       {
         bestE = e;
@@ -2410,10 +2470,10 @@ double descendZOne(Patch &p, const std::vector<std::vector<int>> &vf, const std:
 // One xy probe for free vertex v: 8 directions at +-step grid cells, exact orient2d validity on
 // every incident triangle, strict EU improvement only. Returns the EU drop.
 double moveXYOne(Patch &p, const std::vector<std::vector<int>> &vf, const std::map<EdgeKey, int> &edgeOf, int v,
-                 double eps, double tether, int step, UndoLog &u)
+                 double eps, int step, UndoLog &u)
 {
   const Point base = p.verts[static_cast<std::size_t>(v)];
-  const double e0 = vertexEnergyU(p, vf, edgeOf, v, eps, tether);
+  const double e0 = vertexEnergyU(p, vf, edgeOf, v, eps);
   Point bestPos = base;
   double bestE = e0;
   for (int dx = -1; dx <= 1; ++dx)
@@ -2442,7 +2502,7 @@ double moveXYOne(Patch &p, const std::vector<std::vector<int>> &vf, const std::m
         continue;
       }
       p.verts[static_cast<std::size_t>(v)] = cand;
-      const double e = vertexEnergyU(p, vf, edgeOf, v, eps, tether);
+      const double e = vertexEnergyU(p, vf, edgeOf, v, eps);
       if (e < bestE - 1e-15)
       {
         bestE = e;
@@ -2461,8 +2521,8 @@ double moveXYOne(Patch &p, const std::vector<std::vector<int>> &vf, const std::m
 
 // Local flip pass seeded by the affected faces. Every accepted flip's global EU change equals its
 // 5-edge quad change exactly; the same 20-degree Rippa guard as the global path is applied.
-int localFlipPass(Patch &p, const std::vector<int> &seeds, double eps, double minGain, int maxFlips, UndoLog &u,
-                  double *delta, std::set<EdgeKey> &tracked)
+int localFlipPass(Patch &p, const std::vector<int> &seeds, double eps, double minGain, bool sliverOnly, int maxFlips,
+                  UndoLog &u, double *delta, std::set<EdgeKey> &tracked)
 {
   int flips = 0;
   bool again = true;
@@ -2499,6 +2559,10 @@ int localFlipPass(Patch &p, const std::vector<int> &seeds, double eps, double mi
       }
       const double oldMin = std::min(minAngleDeg(p, f1), minAngleDeg(p, f2));
       const double newMin = std::min(minAngleDeg3(p, q.c1, q.u, q.c2), minAngleDeg3(p, q.c1, q.c2, q.v));
+      if (sliverOnly && !(oldMin < 20.0 && newMin > oldMin + 1e-9))
+      {
+        continue;
+      }
       if (newMin < 20.0 && newMin < oldMin)
       {
         continue;
@@ -2551,7 +2615,7 @@ double relaxNeighborhood(Patch &p, const std::vector<int> &seeds, const SplitCtx
         {
           continue;
         }
-        const double d = descendZOne(p, vf, edgeOf, v, ctx.eps, ctx.pr.tether, ctx.pr.zFrac, u);
+        const double d = descendZOne(p, vf, edgeOf, v, ctx.eps, ctx.pr.zFrac, u);
         if (d != 0.0)
         {
           gain += d;
@@ -2564,7 +2628,7 @@ double relaxNeighborhood(Patch &p, const std::vector<int> &seeds, const SplitCtx
     if (ctx.pr.flip)
     {
       double fd = 0.0;
-      const int n = localFlipPass(p, seeds, ctx.eps, 0.0, 24, u, &fd, tracked);
+      const int n = localFlipPass(p, seeds, ctx.eps, ctx.pr.flipGain, ctx.pr.flipSliver, 24, u, &fd, tracked);
       if (n > 0)
       {
         gain += fd;
@@ -2582,7 +2646,7 @@ double relaxNeighborhood(Patch &p, const std::vector<int> &seeds, const SplitCtx
         {
           continue;
         }
-        const double d = moveXYOne(p, vf, edgeOf, v, ctx.eps, ctx.pr.tether, stepCells, u);
+        const double d = moveXYOne(p, vf, edgeOf, v, ctx.eps, stepCells, u);
         if (d != 0.0)
         {
           gain += d;
@@ -2652,7 +2716,7 @@ double globalRelaxU(Patch &p, const SplitCtx &ctx, SplitStats &st)
     {
       for (int v = p.origCount; v < static_cast<int>(p.verts.size()); ++v)
       {
-        const double d = descendZOne(p, vf, edgeOf, v, ctx.eps, ctx.pr.tether, ctx.pr.zFrac, drop);
+        const double d = descendZOne(p, vf, edgeOf, v, ctx.eps, ctx.pr.zFrac, drop);
         if (d != 0.0)
         {
           gain += d;
@@ -2670,7 +2734,7 @@ double globalRelaxU(Patch &p, const SplitCtx &ctx, SplitStats &st)
       {
         all.push_back(v);
       }
-      const int n = localFlipPass(p, all, ctx.eps, 0.0, 100000, drop, &fd, tracked);
+      const int n = localFlipPass(p, all, ctx.eps, ctx.pr.flipGain, ctx.pr.flipSliver, 100000, drop, &fd, tracked);
       if (n > 0)
       {
         gain += fd;
@@ -2690,7 +2754,9 @@ SplitStats greedySplit(Patch &p, SplitCtx &ctx)
 {
   SplitStats st;
   const auto t0 = std::chrono::steady_clock::now();
-  st.e0 = energyStats(p, ctx.eps).totalU;
+  const EnergyStats est0 = energyStats(p, ctx.eps);
+  st.e0 = est0.totalU;
+  const double muEff = ctx.pr.mu + ctx.pr.muRel * st.e0 / static_cast<double>(std::max(1, est0.edges));
   TauQueue q;
   resetQueue(q, p, ctx.pr, ctx.eps);
   std::set<EdgeKey> banned;
@@ -2701,7 +2767,7 @@ SplitStats greedySplit(Patch &p, SplitCtx &ctx)
     {
       break;
     }
-    if (ctx.pr.order == "len" ? top.score < ctx.pr.minLenM : top.score <= ctx.pr.mu)
+    if (ctx.pr.order == "len" ? top.score < ctx.pr.minLenM : top.score <= muEff)
     {
       break;
     }
@@ -2740,7 +2806,7 @@ SplitStats greedySplit(Patch &p, SplitCtx &ctx)
       banned.insert(key);
       continue;
     }
-    if (att.gain > ctx.pr.mu)
+    if (att.gain > muEff)
     {
       // The inserted vertex is the largest index in the sorted seed list.
       const int wv = *std::max_element(att.seeds.begin(), att.seeds.end());
@@ -3057,8 +3123,13 @@ void holdoutCard(const Patch &p, const LabInput &in, const LabArgs &a)
   const std::vector<Segment> recon = segsInWindow(toSegments(iso), p.quant, a.win);
   const std::vector<Segment> ref = segsInWindow(in.refSegs, p.quant, a.win);
   const StripDevStats dev = deviationStats(recon, ref, p.quant, a.stepM);
+  // Subdivision-invariant twin: ref points are fixed, the nearest distance to a polyline does not
+  // depend on how that polyline is split. The recon->ref sampling above does (each segment restarts
+  // its own step), so split-only — a surface-invariant refinement — moved it 50.98 -> 46.23 on P2.
+  const StripDevStats dev2 = deviationStats(ref, recon, p.quant, a.stepM);
   std::printf("HOLD L=%g recon_n=%d ref_n=%d mean=%.3f p95=%.3f max=%.3f worst=(%.1f,%.1f)\n", in.holdout, dev.n,
               static_cast<int>(ref.size()), dev.mean, dev.p95, dev.max, dev.worstX, dev.worstY);
+  std::printf("HOLDREF L=%g n=%d mean=%.3f p95=%.3f max=%.3f\n", in.holdout, dev2.n, dev2.mean, dev2.p95, dev2.max);
 }
 
 // --- cycle 5: Clough-Tocher display-surface baseline -----------------------------------------
@@ -3126,6 +3197,41 @@ void printCtIsoCards(const Patch &p, int k, const std::vector<double> &levels)
 
 // --- main ----------------------------------------------------------------------
 
+// #151: isobath continuity + land mask over the patch's own TIN (use on whole charts).
+void printInvariants(const Patch &p, const SparseChart &chart)
+{
+  const TinField tin = p.tin();
+  const std::vector<double> levels = chartLevelsUnique(chart);
+  // Production masking: underwater (L > 0) isobaths must not be extracted on LNDARE faces.
+  const std::vector<bool> landMask = landFaceMask(tin, chart);
+  const std::vector<IsoLevel> isos = contourLevelsMasked(tin, levels, landMask);
+  const IsobathInvariantStats st = checkIsobathInvariants(tin, chart, isos);
+  std::printf("INVARIANT dangling_interior_ends=%ld isobath_on_land=%ld (levels=%ld segments=%ld)\n",
+              st.danglingInteriorEnds, st.isobathOnLand, st.levels, st.segments);
+}
+
+// Same .iso text format as the production writer (tools/render_synthetic_sections.py reads it).
+void writeIsoFile(const std::string &path, const TinField &tin, const SparseChart &chart)
+{
+  std::ofstream out(path);
+  if (!out)
+  {
+    std::fprintf(stderr, "cannot open %s\n", path.c_str());
+    return;
+  }
+  out << std::setprecision(17);
+  out << "ISO " << chart.scaleX << ' ' << chart.originX << ' ' << chart.originY << '\n';
+  const std::vector<bool> mask = landFaceMask(tin, chart);
+  for (const IsoLevel &lv : contourLevelsMasked(tin, chartLevelsUnique(chart), mask))
+  {
+    out << "L " << lv.level << ' ' << lv.segs.size() << '\n';
+    for (const IsoSeg &s : lv.segs)
+    {
+      out << s.ax << ' ' << s.ay << ' ' << s.bx << ' ' << s.by << '\n';
+    }
+  }
+}
+
 void reportAll(const Patch &p, const LabInput &in, const LabArgs &a)
 {
   std::printf("PATCH verts=%zu tris=%zu edges=%zu crop_faces=%zu con_edges=%d corners=%zu\n", p.verts.size(),
@@ -3163,6 +3269,14 @@ void reportAll(const Patch &p, const LabInput &in, const LabArgs &a)
   if (in.holdout > 0.0)
   {
     holdoutCard(p, in, a);
+  }
+  if (a.invariants)
+  {
+    printInvariants(p, in.chart);
+  }
+  if (!a.isoOut.empty())
+  {
+    writeIsoFile(a.isoOut, p.tin(), in.chart);
   }
 }
 
@@ -3225,11 +3339,15 @@ int main(int argc, char **argv)
     ctx.pr.budget = a.gsN;
     ctx.pr.order = a.gsOrder;
     ctx.pr.mu = a.gsMu;
+    ctx.pr.muRel = a.gsMuRel;
     ctx.pr.relaxZ = !a.gsNoZ;
     ctx.pr.flip = !a.gsNoFlip;
+    ctx.pr.flipGain = a.gsFlipGain;
+    ctx.pr.flipSliver = a.gsFlipSliver;
     ctx.pr.xy = a.gsXY;
     ctx.pr.xySteps = a.gsXYSteps;
     ctx.pr.tether = a.gsTether;
+    ctx.pr.sigma = a.gsSigma;
     ctx.pr.zFrac = a.gsZFrac;
     ctx.pr.batch = a.gsBatch;
     ctx.pr.minLenM = a.gsMinLen;
