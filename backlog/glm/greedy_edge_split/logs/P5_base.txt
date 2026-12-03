@@ -1,0 +1,19 @@
+PATCH verts=563 tris=1090 edges=1652 crop_faces=34 con_edges=536 corners=0
+ENERGY E=0.345181 EU=333.437 edges=1032 kinked=429 mean=0.000804618 max=0.0107149 p90=0.00231595 flat_faces=612/1090 slivers=559 micro=85
+ISO L=160 comps=1 len=1845.9m turns=19 meanTurn=10.41deg maxTurn=41.86deg kink30=1 kink45=0 zig=3 (15.8/100)
+ISO L=180 comps=1 len=3464.7m turns=39 meanTurn=8.59deg maxTurn=41.87deg kink30=2 kink45=0 zig=8 (20.5/100)
+ISO L=200 comps=1 len=5869.9m turns=66 meanTurn=10.04deg maxTurn=34.94deg kink30=2 kink45=0 zig=12 (18.2/100)
+ISO L=220 comps=1 len=6029.8m turns=38 meanTurn=15.18deg maxTurn=35.37deg kink30=2 kink45=0 zig=15 (39.5/100)
+ISO L=240 comps=1 len=5959.0m turns=29 meanTurn=15.92deg maxTurn=39.35deg kink30=2 kink45=0 zig=13 (44.8/100)
+ISO L=260 comps=1 len=5746.4m turns=26 meanTurn=13.07deg maxTurn=34.53deg kink30=1 kink45=0 zig=14 (53.8/100)
+ISO L=280 comps=1 len=1372.5m turns=11 meanTurn=10.47deg maxTurn=33.94deg kink30=1 kink45=0 zig=4 (36.4/100)
+KINK L=160 crossed=43 k30=10 k45=0 u30=10 u45=0 u45m=0 max=44.26deg mean=18.22deg
+KINK L=180 crossed=80 k30=9 k45=3 u30=9 u45=3 u45m=0 max=55.88deg mean=13.99deg
+KINK L=200 crossed=80 k30=9 k45=2 u30=9 u45=2 u45m=0 max=50.09deg mean=14.90deg
+KINK L=220 crossed=52 k30=1 k45=0 u30=1 u45=0 u45m=0 max=34.32deg mean=10.36deg
+KINK L=240 crossed=38 k30=0 k45=0 u30=0 u45=0 u45m=0 max=29.91deg mean=12.65deg
+KINK L=260 crossed=30 k30=4 k45=0 u30=4 u45=0 u45m=0 max=34.93deg mean=15.32deg
+KINK L=280 crossed=12 k30=1 k45=0 u30=1 u45=0 u45m=0 max=43.70deg mean=12.88deg
+TRUTH grid n=6400 rmse=0.9762 mean=-0.0649 maxAbs=4.0728
+TRUTH orig n=543 rmse=0.0000 mean=+0.0000 maxAbs=0.0000
+INVARIANT dangling_interior_ends=0 isobath_on_land=0 (levels=7 segments=391)

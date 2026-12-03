@@ -136,6 +136,14 @@ contract says 20%. After fixing it, hinge no longer fails P1 (0.2041, −2.4%) a
 midpoint on P3/P5. It remains purged (extra placement DOF; midpoint retains the exact split
 invariance), but the recorded ablation is the corrected one.
 
+**Second contract bug: `--gs-minlen` was not applied in τ mode.** It only stopped the `len`-ordered
+queue, while the flag says "never split a free edge shorter than M". Implemented the floor in
+`splitFreeEdge` and measured it: on P4 a 1 m / 2 m floor changes EU 542.9 → 538.9 / 536.3 and,
+more tellingly, the historical `/d` energy 465 → 383 / 276 (fewer short edges created) with the
+same sliver/micro counts; on P5 (edges ~800 m) a 20 m floor changes nothing. It is left **off** in
+the selection: the benefit is one patch and the floor is dimensional. The micro-sliver eye
+(107/1131 on P4 after 100 splits) stays clean without it.
+
 **Same audit, other purged pieces:** xy's step is grid-cell-scaled and at ±1 cell is physically
 0.36 mm on GR — the step parameter is doing the work, not the mechanism; with a 1000-cell step it
 wins EU but costs P5 truth (+0.95%). `--allow` changes EU0 itself, so its ΔEU must be read against
@@ -157,8 +165,20 @@ equal points — P2 28.99 vs 41.84, P5 129.3 vs 163.3, P3 1484 vs 1611, P4 584 v
 **Final selection: split (midpoint) + z descent (σ=0.05) + sliver-repair flips + μ_rel=0.1, no
 xy, no allowance, no hinge.** Budget 20/100 on the patches; full charts below.
 
-**Full charts** (whole chart, budget ≈5% of vertices) and #151: `--inv` added; production land
-masking (`contourLevelsMasked` + `landFaceMask`) is required — without it the card falsely reads
-`isobath_on_land=531..20031` because land faces are contoured at all. With the prod mask all five
-baselines and all five winners read `dangling_interior_ends=0 isobath_on_land=0`. Results in
-REPORT.md.
+**Full charts** (whole chart, budget 1000/1000/1000/500/100) and #151: `--inv` added; production
+land masking (`contourLevelsMasked` + `landFaceMask`) is required — without it the card falsely
+reads `isobath_on_land=531..20031` because land faces are contoured at all. With the prod mask all
+five baselines and all five winners read `dangling_interior_ends=0 isobath_on_land=0`.
+
+| chart | EU | fidelity | sliver fraction | u45 (levels) | wall |
+|---|---|---|---|---|---|
+| JP44MONC | −20.3% | HOLDREF +0.38% | 17.0→15.5% | L2 428→345, L10 240→222 | 132 s |
+| GR4APP12 | −22.8% | SOUNDG +0.31%, HOLDREF +0.004% | 14.1→13.6% | L2 2644→2462, L10 2200→1924, L20 1295→1111 | 524 s |
+| NO5D1211 | −35.9% | HOLDREF +0.74% | 19.2→18.4% | L0.5 206→168, L2 191→151, L10 137→97 | 96 s |
+| US5BALAD | −30.1% | originals exact | 20.1→17.9% | L3.6 118→54, L1.8 10→5 | 35 s |
+| trench_80 | −62.5% | grid +0.95% | 51.3→38.7% | L180 3→1, L200 2→0 | 0.5 s |
+
+`u45` falls at every level; `u45m` is mixed at shallow levels (GR L=2 1227→1351, NO L=0.5 9→30,
+L=2 81→91) while deep levels fall. ISO means fall on every level that moves. The full GR4APP12
+run is the wall-time warning: 1000 insertions take 524 s because every mutation rebuilds the whole
+135k-edge table. Results in REPORT.md.

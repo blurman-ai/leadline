@@ -1,0 +1,26 @@
+GREEDY kept=100 rejected=0 invalid=24 attempts=124 z=211 flips=64 xy=0 EU=2046.71 -> 1611.4 bracket_violations=0 originals_moved=0 inverted_tris=0 t=0.420s
+PATCH verts=1116 tris=2160 edges=3275 crop_faces=64 con_edges=998 corners=536
+ENERGY E=48.7543 EU=1611.4 edges=2160 kinked=1357 mean=0.035928 max=1.22001 p90=0.0822787 flat_faces=782/2160 slivers=194 micro=18
+ISO L=2 comps=11 len=6934.4m turns=205 meanTurn=41.98deg maxTurn=180.00deg kink30=88 kink45=59 zig=78 (38.0/100)
+ISO L=5 comps=6 len=5644.7m turns=223 meanTurn=32.38deg maxTurn=168.23deg kink30=80 kink45=50 zig=99 (44.4/100)
+ISO L=10 comps=5 len=5442.9m turns=140 meanTurn=28.91deg maxTurn=180.00deg kink30=44 kink45=25 zig=58 (41.4/100)
+ISO L=20 comps=2 len=5767.6m turns=169 meanTurn=19.14deg maxTurn=106.86deg kink30=26 kink45=18 zig=64 (37.9/100)
+ISO L=30 comps=1 len=5725.6m turns=169 meanTurn=23.62deg maxTurn=180.00deg kink30=38 kink45=24 zig=67 (39.6/100)
+ISO L=50 comps=3 len=4607.8m turns=110 meanTurn=19.00deg maxTurn=98.67deg kink30=15 kink45=5 zig=35 (31.8/100)
+ISO L=100 comps=0 len=0.0m turns=0 meanTurn=0.00deg maxTurn=0.00deg kink30=0 kink45=0 zig=0 (0.0/100)
+ISO L=200 comps=0 len=0.0m turns=0 meanTurn=0.00deg maxTurn=0.00deg kink30=0 kink45=0 zig=0 (0.0/100)
+ISO L=500 comps=0 len=0.0m turns=0 meanTurn=0.00deg maxTurn=0.00deg kink30=0 kink45=0 zig=0 (0.0/100)
+ISO L=1000 comps=0 len=0.0m turns=0 meanTurn=0.00deg maxTurn=0.00deg kink30=0 kink45=0 zig=0 (0.0/100)
+KINK L=2 crossed=227 k30=96 k45=63 u30=64 u45=40 u45m=19 max=168.21deg mean=38.33deg
+KINK L=5 crossed=246 k30=69 k45=43 u30=42 u45=25 u45m=8 max=151.58deg mean=26.38deg
+KINK L=10 crossed=268 k30=57 k45=24 u30=29 u45=9 u45m=1 max=94.66deg mean=19.47deg
+KINK L=20 crossed=266 k30=55 k45=26 u30=26 u45=9 u45m=1 max=106.85deg mean=20.68deg
+KINK L=30 crossed=244 k30=46 k45=19 u30=25 u45=10 u45m=1 max=176.43deg mean=18.52deg
+KINK L=50 crossed=40 k30=5 k45=1 u30=5 u45=1 u45m=0 max=49.66deg mean=15.80deg
+KINK L=100 crossed=0 k30=0 k45=0 u30=0 u45=0 u45m=0 max=0.00deg mean=0.00deg
+KINK L=200 crossed=0 k30=0 k45=0 u30=0 u45=0 u45m=0 max=0.00deg mean=0.00deg
+KINK L=500 crossed=0 k30=0 k45=0 u30=0 u45=0 u45m=0 max=0.00deg mean=0.00deg
+KINK L=1000 crossed=0 k30=0 k45=0 u30=0 u45=0 u45m=0 max=0.00deg mean=0.00deg
+TRUTH orig n=587 rmse=0.0000 mean=+0.0000 maxAbs=0.0000
+TRUTH soundg n=264 rmse=4.3232 mean=-0.1822 maxAbs=17.2664
+INVARIANT dangling_interior_ends=0 isobath_on_land=0 (levels=10 segments=869)

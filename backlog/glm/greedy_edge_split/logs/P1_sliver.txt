@@ -1,0 +1,12 @@
+GREEDY kept=20 rejected=16 invalid=36 attempts=72 z=13 flips=0 xy=0 EU=8.96238 -> 7.5164 bracket_violations=0 originals_moved=0 inverted_tris=0 t=0.007s
+PATCH verts=87 tris=126 edges=212 crop_faces=42 con_edges=24 corners=0
+ENERGY E=0.0380605 EU=7.5164 edges=90 kinked=86 mean=0.000442564 max=0.00616953 p90=0.00139669 flat_faces=3/126 slivers=9 micro=2
+ISO L=5 comps=1 len=1011.1m turns=5 meanTurn=9.89deg maxTurn=15.31deg kink30=0 kink45=0 zig=1 (20.0/100)
+ISO L=10 comps=1 len=1122.0m turns=7 meanTurn=25.12deg maxTurn=58.71deg kink30=1 kink45=1 zig=3 (42.9/100)
+ISO L=15 comps=1 len=1028.1m turns=7 meanTurn=12.46deg maxTurn=15.79deg kink30=0 kink45=0 zig=3 (42.9/100)
+KINK L=5 crossed=13 k30=1 k45=1 u30=1 u45=1 u45m=0 max=55.27deg mean=13.72deg
+KINK L=10 crossed=26 k30=0 k45=0 u30=0 u45=0 u45m=0 max=26.69deg mean=8.88deg
+KINK L=15 crossed=2 k30=0 k45=0 u30=0 u45=0 u45m=0 max=20.36deg mean=12.46deg
+TRUTH grid n=160801 rmse=0.2077 mean=+0.0036 maxAbs=0.7977
+TRUTH orig n=27 rmse=0.0000 mean=+0.0000 maxAbs=0.0000
+INVARIANT dangling_interior_ends=0 isobath_on_land=0 (levels=3 segments=62)

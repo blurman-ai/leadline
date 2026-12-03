@@ -2310,6 +2310,10 @@ SplitOut splitFreeEdge(Patch &p, const EdgeKey &key, const SplitCtx &ctx, const 
     return out;
   }
   const int e = it->second;
+  if (edgeLenM(p, e) < ctx.pr.minLenM)
+  {
+    return out; // never split an edge shorter than the declared floor (Goodhart micro-sliver guard)
+  }
   const QuadCand q = quadOfEdge(p, e);
   if (!q.ok || !quadConvex(p, q))
   {
