@@ -38,6 +38,7 @@ struct GreedySplitStats
   int bracketViolations = 0;
   int originalsMoved = 0;
   int invertedTriangles = 0;
+  int topologyViolations = 0;
   double energyBefore = 0.0;
   double energyAfter = 0.0;
   double seconds = 0.0;

@@ -3,9 +3,11 @@
 
 #include "cdt_input.h"
 #include "contour_tin.h"
+#include "dcel.h"
 #include "interpolate/greedy_split.h"
 #include "stage4.h"
 #include "test_harness.h"
+#include "validate/geometry_check.h"
 #include "validate/lab_scene.h"
 #include "validate/strip_bench.h"
 
@@ -57,6 +59,15 @@ LL_TEST(greedy_split_invariants_and_energy)
   CHECK(res.stats.bracketViolations == 0);
   CHECK(res.stats.originalsMoved == 0);
   CHECK(res.stats.invertedTriangles == 0);
+  CHECK(res.stats.topologyViolations == 0);
+  const Dcel dcel = buildDcel(res.tin.ct);
+  const std::vector<Violation> violations = geometrySmokeCheck(res.tin, dcel);
+  if (!violations.empty())
+  {
+    std::printf("first greedy topology violation: %s face=%d %s\n", violationKindName(violations[0].kind),
+                violations[0].face, violations[0].detail.c_str());
+  }
+  CHECK(violations.empty());
   CHECK(res.stats.energyBefore == before);
   CHECK(res.input.nodes.size() == b.input.nodes.size() + static_cast<std::size_t>(res.stats.kept));
   for (std::size_t i = 0; i < b.input.nodes.size(); ++i)

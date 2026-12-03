@@ -234,10 +234,10 @@ VariantBuild buildVariant(const SparseChart &chart, const std::string &variant, 
                                       gr.input.nodes.end());
     std::fprintf(stderr,
                  "XB greedy kept=%d rejected=%d invalid=%d z=%d flips=%d EU=%.6g->%.6g "
-                 "bracket_viol=%d orig_moved=%d inverted=%d greedy_s=%.2f\n",
+                 "bracket_viol=%d orig_moved=%d inverted=%d topo_viol=%d greedy_s=%.2f\n",
                  gr.stats.kept, gr.stats.rejected, gr.stats.invalid, gr.stats.zMoves, gr.stats.flips,
                  gr.stats.energyBefore, gr.stats.energyAfter, gr.stats.bracketViolations, gr.stats.originalsMoved,
-                 gr.stats.invertedTriangles, gr.stats.seconds);
+                 gr.stats.invertedTriangles, gr.stats.topologyViolations, gr.stats.seconds);
     Dcel dcel = buildDcel(gr.tin.ct);
     AnisoField af = buildAnisoField(gr.tin, dcel, AnisoParams{});
     Stage4Mesh mesh{gr.tin, std::move(dcel), std::move(af), base.quant, chart};

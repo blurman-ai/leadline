@@ -77,6 +77,7 @@ struct Mesh
   std::vector<unsigned char> eWall;
   std::vector<unsigned char> eActive;
   std::vector<std::vector<int>> vf;
+  std::map<std::pair<int, int>, int> edgeOf;
   std::vector<unsigned char> fCrop;
   std::set<std::pair<int, int>> conSet;
   std::set<std::pair<int, int>> wallSet;
@@ -115,16 +116,17 @@ void rebuildEdges(Mesh &p)
   p.eF2.clear();
   p.eCon.clear();
   p.eWall.clear();
+  p.eActive.clear();
   p.tE.clear();
+  p.edgeOf.clear();
   p.fCrop.assign(p.tris.size(), 0);
-  std::map<std::pair<int, int>, int> edgeOf;
   for (std::size_t f = 0; f < p.tris.size(); ++f)
   {
     const Triangle &t = p.tris[f];
     const int fid = static_cast<int>(f);
-    const int e0 = edgeId(edgeOf, p, t.a, t.b, fid);
-    const int e1 = edgeId(edgeOf, p, t.b, t.c, fid);
-    const int e2 = edgeId(edgeOf, p, t.c, t.a, fid);
+    const int e0 = edgeId(p.edgeOf, p, t.a, t.b, fid);
+    const int e1 = edgeId(p.edgeOf, p, t.b, t.c, fid);
+    const int e2 = edgeId(p.edgeOf, p, t.c, t.a, fid);
     p.tE.push_back({e0, e1, e2});
   }
   for (std::size_t e = 0; e < p.eU.size(); ++e)
@@ -315,26 +317,35 @@ QuadCand quadOfEdge(const Mesh &p, int e)
   {
     return q; // the frozen crop zone keeps its triangulation
   }
-  const int u = p.eU[static_cast<std::size_t>(e)];
-  const int v = p.eV[static_cast<std::size_t>(e)];
-  const auto third = [&p, u, v](int f, bool forward)
+  const auto third = [&p](int f, int a, int b)
   {
     const Triangle &t = p.tris[static_cast<std::size_t>(f)];
     for (int i = 0; i < 3; ++i)
     {
-      const int a = (&t.a)[i];
-      const int b = (&t.a)[(i + 1) % 3];
-      if (a == (forward ? u : v) && b == (forward ? v : u))
+      const int x = (&t.a)[i];
+      const int y = (&t.a)[(i + 1) % 3];
+      if (x == a && y == b)
       {
         return (&t.a)[(i + 2) % 3];
       }
     }
     return -1;
   };
-  q.u = u;
-  q.v = v;
-  q.c1 = third(f1, true);  // f1 carries u->v in CCW order (edge inserted as (t.a, t.b))
-  q.c2 = third(f2, false); // f2 carries the reversed v->u
+  const int eu = p.eU[static_cast<std::size_t>(e)];
+  const int ev = p.eV[static_cast<std::size_t>(e)];
+  q.c1 = third(f1, eu, ev);
+  if (q.c1 >= 0)
+  {
+    q.u = eu;
+    q.v = ev;
+  }
+  else
+  {
+    q.c1 = third(f1, ev, eu);
+    q.u = ev;
+    q.v = eu;
+  }
+  q.c2 = q.c1 >= 0 ? third(f2, q.v, q.u) : -1;
   q.ok = q.c1 >= 0 && q.c2 >= 0;
   return q;
 }
@@ -415,16 +426,6 @@ bool quadConvex(const Mesh &p, const QuadCand &q)
   return o(q.c1, q.u, q.c2) > 0 && o(q.u, q.c2, q.v) > 0 && o(q.c2, q.v, q.c1) > 0 && o(q.v, q.c1, q.u) > 0;
 }
 
-std::map<std::pair<int, int>, int> edgeMapOfMesh(const Mesh &p)
-{
-  std::map<std::pair<int, int>, int> edgeOf;
-  for (std::size_t e = 0; e < p.eU.size(); ++e)
-  {
-    edgeOf.emplace(std::make_pair(std::min(p.eU[e], p.eV[e]), std::max(p.eU[e], p.eV[e])), static_cast<int>(e));
-  }
-  return edgeOf;
-}
-
 EnergyStats energyStats(const Mesh &p, double eps)
 {
   EnergyStats st;
@@ -475,19 +476,6 @@ EnergyStats energyStats(const Mesh &p, double eps)
     }
   }
   return st;
-}
-
-std::vector<std::vector<int>> vertexFacesMesh(const Mesh &p)
-{
-  std::vector<std::vector<int>> vf(p.verts.size());
-  for (std::size_t f = 0; f < p.tris.size(); ++f)
-  {
-    const Triangle &t = p.tris[f];
-    vf[static_cast<std::size_t>(t.a)].push_back(static_cast<int>(f));
-    vf[static_cast<std::size_t>(t.b)].push_back(static_cast<int>(f));
-    vf[static_cast<std::size_t>(t.c)].push_back(static_cast<int>(f));
-  }
-  return vf;
 }
 
 // --- cycle 3: per-level crossed-edge kink eye ----------------------------------------------
@@ -769,6 +757,21 @@ void resetQueue(TauQueue &q, const Mesh &p, double eps)
   }
 }
 
+void replaceFaceIncidence(Mesh &p, int e, int oldFace, int newFace);
+int appendFreeEdge(Mesh &p, int u, int v, int f1, int f2);
+void deactivateEdge(Mesh &p, int e);
+bool edgeIdAt(const Mesh &p, int a, int b, int *out);
+
+void appendTri(Mesh &p, const Triangle &t)
+{
+  const int f = static_cast<int>(p.tris.size());
+  p.tris.push_back(t);
+  p.fCrop.push_back(0);
+  addFaceRef(p, t.a, f);
+  addFaceRef(p, t.b, f);
+  addFaceRef(p, t.c, f);
+}
+
 // Split the free edge at a snapped midpoint. Atomic: every orientation is validated on the integer
 // grid before any write. Returns the new vertex or -1. `structGain` is the exact EU drop of the
 // topology change alone (before relaxation).
@@ -831,6 +834,12 @@ SplitOut splitFreeEdge(Mesh &p, const EdgeKey &key, const SolverCtx &ctx, const 
   }
   const int f1 = p.eF1[static_cast<std::size_t>(e)];
   const int f2 = p.eF2[static_cast<std::size_t>(e)];
+  int eC1U = -1, eVC1 = -1, eC2V = -1, eUC2 = -1;
+  if (!edgeIdAt(p, c1, a, &eC1U) || !edgeIdAt(p, b, c1, &eVC1) || !edgeIdAt(p, c2, b, &eC2V) ||
+      !edgeIdAt(p, a, c2, &eUC2))
+  {
+    return out;
+  }
   const std::set<EdgeKey> before = pairsOfFaces(p, {f1, f2});
   const double beforeSum = sumPairsU(p, edgeOf, before, ctx.eps);
   const int nv = static_cast<int>(p.verts.size());
@@ -847,9 +856,20 @@ SplitOut splitFreeEdge(Mesh &p, const EdgeKey &key, const SolverCtx &ctx, const 
   p.vf.push_back({});
   setTri(p, u, f1, Triangle{a, nv, c1});
   setTri(p, u, f2, Triangle{nv, b, c1});
-  p.tris.push_back(Triangle{b, nv, c2});
-  p.tris.push_back(Triangle{nv, a, c2});
-  rebuildEdges(p);
+  appendTri(p, Triangle{b, nv, c2});
+  appendTri(p, Triangle{nv, a, c2});
+  replaceFaceIncidence(p, eVC1, f1, f2);
+  replaceFaceIncidence(p, eC2V, f2, f3);
+  replaceFaceIncidence(p, eUC2, f2, f3 + 1);
+  deactivateEdge(p, e);
+  const int eUW = appendFreeEdge(p, a, nv, f1, f3 + 1);
+  const int eWC1 = appendFreeEdge(p, nv, c1, f1, f2);
+  const int eWV = appendFreeEdge(p, nv, b, f2, f3);
+  const int eWC2 = appendFreeEdge(p, nv, c2, f3, f3 + 1);
+  p.tE[static_cast<std::size_t>(f1)] = {eUW, eWC1, eC1U};
+  p.tE[static_cast<std::size_t>(f2)] = {eWV, eVC1, eWC1};
+  p.tE.push_back({eWV, eWC2, eC2V});
+  p.tE.push_back({eUW, eUC2, eWC2});
   debugCheck(p, "split");
   if (std::getenv("LL_GS_CHECK") != nullptr && countInverted(p) > 0)
   {
@@ -860,7 +880,7 @@ SplitOut splitFreeEdge(Mesh &p, const EdgeKey &key, const SolverCtx &ctx, const 
     std::fprintf(stderr, "  WROTE f1=%d(%d,%d,%d) f2=%d(%d,%d,%d) f3=%d(%d,%d,%d) f4=%d(%d,%d,%d)\n", f1, t1.a, t1.b,
                  t1.c, f2, t2.a, t2.b, t2.c, f3, t3.a, t3.b, t3.c, f3 + 1, t4.a, t4.b, t4.c);
   }
-  const std::map<EdgeKey, int> afterEdgeOf = edgeMapOfMesh(p);
+  const std::map<EdgeKey, int> &afterEdgeOf = p.edgeOf;
   const std::set<EdgeKey> after = pairsOfFaces(p, {f1, f2, f3, f3 + 1});
   out.structGain = beforeSum - sumPairsU(p, afterEdgeOf, after, ctx.eps);
   out.w = nv;
@@ -936,6 +956,71 @@ double descendZOne(Mesh &p, const std::vector<std::vector<int>> &vf, const std::
   return e0 - bestE;
 }
 
+void replaceFaceIncidence(Mesh &p, int e, int oldFace, int newFace)
+{
+  if (p.eF1[static_cast<std::size_t>(e)] == oldFace)
+  {
+    p.eF1[static_cast<std::size_t>(e)] = newFace;
+    return;
+  }
+  if (p.eF2[static_cast<std::size_t>(e)] == oldFace)
+  {
+    p.eF2[static_cast<std::size_t>(e)] = newFace;
+  }
+}
+
+int appendFreeEdge(Mesh &p, int u, int v, int f1, int f2)
+{
+  const int id = static_cast<int>(p.eU.size());
+  p.eU.push_back(u);
+  p.eV.push_back(v);
+  p.eF1.push_back(f1);
+  p.eF2.push_back(f2);
+  p.eCon.push_back(0);
+  p.eWall.push_back(0);
+  p.eActive.push_back(1);
+  p.edgeOf.emplace(canonEdge(u, v), id);
+  return id;
+}
+
+void deactivateEdge(Mesh &p, int e)
+{
+  p.edgeOf.erase(canonEdge(p.eU[static_cast<std::size_t>(e)], p.eV[static_cast<std::size_t>(e)]));
+  p.eActive[static_cast<std::size_t>(e)] = 0;
+  p.eF1[static_cast<std::size_t>(e)] = -1;
+  p.eF2[static_cast<std::size_t>(e)] = -1;
+}
+
+bool edgeIdAt(const Mesh &p, int a, int b, int *out)
+{
+  const auto it = p.edgeOf.find(canonEdge(a, b));
+  if (it == p.edgeOf.end())
+  {
+    return false;
+  }
+  *out = it->second;
+  return true;
+}
+
+bool flipTopology(Mesh &p, UndoLog &u, int e, const QuadCand &q, int f1, int f2)
+{
+  int eC1U = -1, eUC2 = -1, eC2V = -1, eVC1 = -1;
+  if (!edgeIdAt(p, q.c1, q.u, &eC1U) || !edgeIdAt(p, q.u, q.c2, &eUC2) || !edgeIdAt(p, q.c2, q.v, &eC2V) ||
+      !edgeIdAt(p, q.v, q.c1, &eVC1))
+  {
+    return false;
+  }
+  setTri(p, u, f1, Triangle{q.c1, q.u, q.c2});
+  setTri(p, u, f2, Triangle{q.c1, q.c2, q.v});
+  replaceFaceIncidence(p, eVC1, f1, f2);
+  replaceFaceIncidence(p, eUC2, f2, f1);
+  deactivateEdge(p, e);
+  const int eC1C2 = appendFreeEdge(p, q.c2, q.c1, f1, f2);
+  p.tE[static_cast<std::size_t>(f1)] = {eC1U, eUC2, eC1C2};
+  p.tE[static_cast<std::size_t>(f2)] = {eC1C2, eC2V, eVC1};
+  return true;
+}
+
 // Local flip pass seeded by the affected faces. Every accepted flip's global EU change equals its
 // 5-edge quad change exactly; the same 20-degree Rippa guard as the global path is applied.
 int localFlipPass(Mesh &p, const std::vector<int> &seeds, double eps, double minGain, bool sliverOnly, int maxFlips,
@@ -946,16 +1031,17 @@ int localFlipPass(Mesh &p, const std::vector<int> &seeds, double eps, double min
   while (again && flips < maxFlips)
   {
     again = false;
-    const std::map<EdgeKey, int> edgeOf = edgeMapOfMesh(p);
-    const std::vector<std::vector<int>> vf = vertexFacesMesh(p);
     std::set<int> cands;
     for (const int s : seeds)
     {
-      for (const int f : vf[static_cast<std::size_t>(s)])
+      for (const int f : p.vf[static_cast<std::size_t>(s)])
       {
         for (const int e : p.tE[static_cast<std::size_t>(f)])
         {
-          cands.insert(e);
+          if (p.eActive[static_cast<std::size_t>(e)] != 0)
+          {
+            cands.insert(e);
+          }
         }
       }
     }
@@ -968,8 +1054,8 @@ int localFlipPass(Mesh &p, const std::vector<int> &seeds, double eps, double min
       }
       const int f1 = p.eF1[static_cast<std::size_t>(e)];
       const int f2 = p.eF2[static_cast<std::size_t>(e)];
-      const double oldE = quadEnergy(p, q, edgeOf, f1, false, eps, true);
-      const double newE = quadEnergy(p, q, edgeOf, f1, true, eps, true);
+      const double oldE = quadEnergy(p, q, p.edgeOf, f1, false, eps, true);
+      const double newE = quadEnergy(p, q, p.edgeOf, f1, true, eps, true);
       if (oldE - newE <= minGain)
       {
         continue;
@@ -984,19 +1070,21 @@ int localFlipPass(Mesh &p, const std::vector<int> &seeds, double eps, double min
       {
         continue;
       }
+      if (!flipTopology(p, u, e, q, f1, f2))
+      {
+        continue;
+      }
       tracked.insert(canonEdge(q.u, q.v));
-      setTri(p, u, f1, Triangle{q.c1, q.u, q.c2});
-      setTri(p, u, f2, Triangle{q.c1, q.c2, q.v});
       *delta += oldE - newE;
       ++flips;
       again = true;
-      rebuildEdges(p);
       debugCheck(p, "flip");
       break;
     }
   }
   return flips;
 }
+
 void collectRegionKeys(const Mesh &p, const std::vector<std::vector<int>> &vf, const std::vector<int> &seeds,
                        std::set<EdgeKey> &out)
 {
@@ -1021,8 +1109,8 @@ double relaxNeighborhood(Mesh &p, const std::vector<int> &seeds, const SolverCtx
   for (int sweep = 0; sweep < 2; ++sweep)
   {
     bool changed = false;
-    const std::vector<std::vector<int>> vf = vertexFacesMesh(p);
-    const std::map<EdgeKey, int> edgeOf = edgeMapOfMesh(p);
+    const std::vector<std::vector<int>> &vf = p.vf;
+    const std::map<EdgeKey, int> &edgeOf = p.edgeOf;
     for (const int v : seeds)
     {
       if (v < p.origCount)
@@ -1082,9 +1170,9 @@ void refreshQueue(TauQueue &q, const Mesh &p, const SolverCtx &ctx, const std::s
                   const std::vector<int> &seeds)
 {
   std::set<EdgeKey> keys = tracked;
-  const std::vector<std::vector<int>> vf = vertexFacesMesh(p);
+  const std::vector<std::vector<int>> &vf = p.vf;
   collectRegionKeys(p, vf, seeds, keys);
-  const std::map<EdgeKey, int> edgeOf = edgeMapOfMesh(p);
+  const std::map<EdgeKey, int> &edgeOf = p.edgeOf;
   for (const EdgeKey &k : keys)
   {
     q.set(k, keyScore(p, k, edgeOf, ctx.eps));
@@ -1118,7 +1206,7 @@ SolverStats runGreedySplit(Mesh &p, SolverCtx &ctx)
     UndoLog u;
     u.triCount = p.tris.size();
     u.vertCount = p.verts.size();
-    std::map<EdgeKey, int> edgeOf = edgeMapOfMesh(p);
+    std::map<EdgeKey, int> edgeOf = p.edgeOf;
     std::set<EdgeKey> tracked;
     const Attempt att = attemptGreedySplit(p, key, ctx, edgeOf, u, st, tracked);
     if (!att.placed)
@@ -1202,6 +1290,75 @@ int countMovedOriginals(const Mesh &p)
   return n;
 }
 
+bool faceHasVertex(const Triangle &t, int v) { return t.a == v || t.b == v || t.c == v; }
+
+bool edgeHasFace(const Mesh &p, int e, int f)
+{
+  return p.eF1[static_cast<std::size_t>(e)] == f || p.eF2[static_cast<std::size_t>(e)] == f;
+}
+
+int countTopologyViolations(const Mesh &p)
+{
+  int bad = 0;
+  for (std::size_t fi = 0; fi < p.tris.size(); ++fi)
+  {
+    const int f = static_cast<int>(fi);
+    const Triangle &t = p.tris[fi];
+    const int corners[3] = {t.a, t.b, t.c};
+    for (const int v : corners)
+    {
+      const auto &faces = p.vf[static_cast<std::size_t>(v)];
+      if (!std::binary_search(faces.begin(), faces.end(), f))
+      {
+        ++bad;
+      }
+    }
+    const int endp[3][2] = {{t.a, t.b}, {t.b, t.c}, {t.c, t.a}};
+    for (int side = 0; side < 3; ++side)
+    {
+      const int e = p.tE[fi][static_cast<std::size_t>(side)];
+      if (e < 0 || static_cast<std::size_t>(e) >= p.eU.size() || p.eActive[static_cast<std::size_t>(e)] == 0 ||
+          canonEdge(p.eU[static_cast<std::size_t>(e)], p.eV[static_cast<std::size_t>(e)]) !=
+              canonEdge(endp[side][0], endp[side][1]) ||
+          !edgeHasFace(p, e, f))
+      {
+        ++bad;
+      }
+    }
+  }
+  for (std::size_t ei = 0; ei < p.eU.size(); ++ei)
+  {
+    if (p.eActive[ei] == 0)
+    {
+      continue;
+    }
+    const int e = static_cast<int>(ei);
+    const auto key = canonEdge(p.eU[ei], p.eV[ei]);
+    const auto it = p.edgeOf.find(key);
+    if (it == p.edgeOf.end() || it->second != e)
+    {
+      ++bad;
+    }
+    const int u = p.eU[ei];
+    const int v = p.eV[ei];
+    const int f1 = p.eF1[ei];
+    const int f2 = p.eF2[ei];
+    if (f1 < 0 || static_cast<std::size_t>(f1) >= p.tris.size() ||
+        !faceHasVertex(p.tris[static_cast<std::size_t>(f1)], u) ||
+        !faceHasVertex(p.tris[static_cast<std::size_t>(f1)], v))
+    {
+      ++bad;
+    }
+    if (f2 >= 0 &&
+        (static_cast<std::size_t>(f2) >= p.tris.size() || !faceHasVertex(p.tris[static_cast<std::size_t>(f2)], u) ||
+         !faceHasVertex(p.tris[static_cast<std::size_t>(f2)], v)))
+    {
+      ++bad;
+    }
+  }
+  return bad;
+}
+
 TinField meshTin(const Mesh &p)
 {
   return buildTinField(ConstrainedTriangulation{Triangulation{p.verts, p.tris}, p.constraints}, p.z);
@@ -1247,6 +1404,7 @@ GreedySplitResult greedySplitDensify(const TinField &tin, const CdtInput &in, co
   res.stats.bracketViolations = countBracketViolations(mesh);
   res.stats.originalsMoved = countMovedOriginals(mesh);
   res.stats.invertedTriangles = countInverted(mesh);
+  res.stats.topologyViolations = countTopologyViolations(mesh);
   for (int v = res.originalNodeCount; v < static_cast<int>(mesh.verts.size()); ++v)
   {
     res.input.nodes.push_back(mesh.verts[static_cast<std::size_t>(v)]);
