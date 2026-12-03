@@ -99,7 +99,7 @@ reference`, restarting the step at every segment, so **subdividing an identical 
 number**. Split-only (a provably surface-invariant refinement) moved P2 HOLD 50.981 → 46.230 with
 no geometric change. Added `HOLDREF` = `deviationStats(reference, reconstructed)`: fixed reference
 points, nearest distance to a polyline, subdivision-invariant. Split-only then reads exactly
-143.696 = baseline, and all variants are 143.44–143.99 (±0.2%). The production strip benchmark uses
+143.696 = baseline, and all variants are 143.44–144.09 (−0.18%/+0.28%). The production strip benchmark uses
 the same recon→ref direction; this is reported to the owner in REPORT.md, not silently changed.
 
 **Flip policy:** plain energy flips fail the P1 grid guard (+3.3%); a gain threshold does not fix it
@@ -109,18 +109,38 @@ mesh-quality rule, not an energy rule. Result on P1: grid **0.2091 → 0.2041 (�
 EU 8.96 → 6.86; on P5 sliver fraction 51.3% → 41.2%; P3 SOUNDG 4.3133 → 4.3114. The P1 truth
 *improved* precisely because the flips fix geometry rather than chase the energy objective.
 
-**Matrix:** `matrix.sh` + `summarize.py` (raw logs in `logs/`) run 12 variants × 5 patches in 38 s.
+**Matrix:** `matrix.sh` + `summarize.py` (raw logs in `logs/`); this cycle started with 12 variants
+× 5 patches in 38 s, the final runner has 15.
 Highlights (σ=0.05, 100 splits; P1 budget 20):
 - P2 plain flips HOLDREF 143.946 (+0.17%) but FID was the old artifact; plain flips also gave
   u45 5→2 and max 76.76→66.71.
 - xy: `--gs-xy-steps 1` is inert (0.36 mm on GR); at 1000 cells it finally moves (P3 300+ moves),
   EU P3 1431 vs 1484, P4 439 vs 584 — the old "xy inert" was a step-scale artifact, as suspected.
-- hinge placement: P1 truth 0.2218 (+6.1%, veto) — purged; midpoint stays.
+- hinge placement: initially reported as P1 truth 0.2218 (+6.1%, veto). **Correction (cycle 4):
+  the `--gs-place hinge` arithmetic implemented a 50% shift, not the stated 20%** (0.5·mid +
+  0.125·Σcorners instead of 0.8·mid + 0.05·Σcorners). With the stated 20%: P1 grid 0.2041 (−2.4%),
+  P3 EU 1382 / SOUNDG 4.3313 / ISO 32.28, P5 EU 117 / grid 0.9812 — slightly better than midpoint
+  on P3/P5 and neutral on P1. Still purged for parameter economy and because only midpoint keeps
+  the exact split-surface invariance; the corrected number is recorded so the ablation is honest.
 - allowance (`--allow 1.0`): no fidelity gain over the σ prior, one more parameter — not selected.
 
 **Winner after cycle 2: split + z (σ=0.05) + sliver-repair flips, midpoint, no xy.**
 Guardrail: P1 grid −2.4%, P2 HOLDREF +0.2%, P3 SOUNDG +0.2%, P5 grid +0.6% — all inside 2%.
 All runs: `bracket_violations=0`, `originals_moved=0`, `inverted_tris=0`.
+
+### Cycle 4 — self-audit of the purged variants (2026-12-03)
+
+**Hinge arithmetic error caught by re-reading the code, not by a metric.** The ablation had used
+`0.5·mid + 0.125·(A+B+C1+C2)`, which is a 50% shift toward the quad centroid, while the flag's
+contract says 20%. After fixing it, hinge no longer fails P1 (0.2041, −2.4%) and slightly beats
+midpoint on P3/P5. It remains purged (extra placement DOF; midpoint retains the exact split
+invariance), but the recorded ablation is the corrected one.
+
+**Same audit, other purged pieces:** xy's step is grid-cell-scaled and at ±1 cell is physically
+0.36 mm on GR — the step parameter is doing the work, not the mechanism; with a 1000-cell step it
+wins EU but costs P5 truth (+0.95%). `--allow` changes EU0 itself, so its ΔEU must be read against
+the allowed baseline (P3 −47%, P5 −63%), and it adds a parameter without a fidelity gain. `len`
+and `sliver` order are weaker than τ on every patch.
 
 ### Cycle 3 — point cost, greedy vs batch, xy, full charts (2026-12-03)
 
@@ -131,7 +151,11 @@ EU 27.84 — the same smoothness win05 reaches with 100 (28.99). P3–P5 stay bu
 
 **Greedy vs batch** (same budget, σ=0.05, sliver flips): greedy EU is lower on every patch at
 equal points — P2 28.99 vs 41.84, P5 129.3 vs 163.3, P3 1484 vs 1611, P4 584 vs 684, P1 6.11 vs
-6.99. Immediate local relaxation earns its keep; batch needs ~30–50% more points for the same EU.
+6.99. Immediate local relaxation earns its keep; batch needs ~30–50% more points for the same EU
+(P5: greedy 50 points → EU 146.4; batch needs >150 points; batch at 250 *raises* EU to 169.6).
+
+**Final selection: split (midpoint) + z descent (σ=0.05) + sliver-repair flips + μ_rel=0.1, no
+xy, no allowance, no hinge.** Budget 20/100 on the patches; full charts below.
 
 **Full charts** (whole chart, budget ≈5% of vertices) and #151: `--inv` added; production land
 masking (`contourLevelsMasked` + `landFaceMask`) is required — without it the card falsely reads

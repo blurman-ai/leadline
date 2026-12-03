@@ -2322,8 +2322,9 @@ SplitOut splitFreeEdge(Patch &p, const EdgeKey &key, const SplitCtx &ctx, const 
   double py = my;
   if (ctx.pr.place == "hinge")
   {
-    px = 0.5 * mx + 0.125 * (wxAt(p, a) + wxAt(p, b) + wxAt(p, c1) + wxAt(p, c2));
-    py = 0.5 * my + 0.125 * (wyAt(p, a) + wyAt(p, b) + wyAt(p, c1) + wyAt(p, c2));
+    // 20% from the edge midpoint toward the quad centroid.
+    px = 0.8 * mx + 0.05 * (wxAt(p, a) + wxAt(p, b) + wxAt(p, c1) + wxAt(p, c2));
+    py = 0.8 * my + 0.05 * (wyAt(p, a) + wyAt(p, b) + wyAt(p, c1) + wyAt(p, c2));
   }
   Point w = p.quant.toGrid(px, py);
   const auto &V = p.verts;
