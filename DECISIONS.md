@@ -5,6 +5,33 @@ public source is not accepted (clean-room, CLAUDE.md §1) — a stop is placed i
 
 ---
 
+## 2026-12-03 — greedy edge-split rejected as production insertion after the 15-pair corpus
+
+**Decision.** Greedy edge-split + immediate local relaxation is not promoted and `leadline densify`
+remains naive Stage-3 P1 by default. The extracted implementation may remain only as a measurement
+scaffold (`src/interpolate/greedy_split`, `crossband_bench --variant greedy`) for future insertion
+experiments; it is not evidence for enabling insertion by default and must not grow mechanism flags.
+
+**Measurement.** The binding corpus runner is `backlog/glm/greedy_edge_split/corpus_152.sh`; logs and
+summary live in `backlog/glm/greedy_edge_split/corpus152/`. Over all 15 Band 3/4 → Band 5 pairs at
+budget 1024, Band-5 SOUNDG RMSE geomean ratio greedy/naive is **1.0010**; worst cell is
+`AU439145→AU5HAS01` **1.0096** (`1.457 → 1.471 m`). Every cell satisfies the no-regression clause
+(< +2%), but the promotion clause requires geomean < 1.0 and fails. Invariants are clean everywhere
+(`bracket_viol=0`, `orig_moved=0`, `inverted=0`, `topo_viol=0`). Over-depth p95/max are essentially
+unchanged; absent-isobath deviation is unchanged to slightly worse where present. A budget-4096 probe
+on `GR4APP12→GR5V6K02` leaves RMSE at `4.355 m`, so the neutral result is not explained by insertion
+density. Edge-kink energy does fall (for example `212811 → 164326` on GR4APP12), confirming that the
+mechanism smooths the TIN without supplying a better depth estimator at Band-5 soundings.
+
+**Consequence.** Edge-kink energy is a mesh/smoothness objective, not a fidelity objective. The next
+insertion mechanism must choose inserted heights from chart morphology or another independently
+validated depth prior; elastic smoothing alone is closed as a production candidate. Stage-5 navigation
+work remains deferred until the insertion core has a measured positive mechanism.
+
+**Public source.** No new method; product decision on the project corpus measurement.
+
+---
+
 ## 2026-12-03 — insertion zoo cleanup: measured dead ends leave the codebase
 
 **Decision.** Production insertion flags may parameterize insertion cost, budget, spacing, prior

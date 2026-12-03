@@ -23,6 +23,23 @@ it cannot be trusted.
 lab hypotheses with their own kill-criteria and gate images. They can become product path only after
 separate testing, visual gate, and decision recording.
 
+## Recent delta (2026-12-03) — greedy edge-split corpus closes as measured negative
+
+- **#152 closed.** The selected greedy edge-split operator was extracted into
+  `src/interpolate/greedy_split.{h,cpp}`, given deterministic/invariant tests, wired as
+  `crossband_bench --variant greedy`, and made corpus-viable by orientation-aware incremental topology
+  updates. Full suite remains 408/408 green.
+- **Binding corpus result:** all 15 Band 3/4 → Band 5 pairs ran at budget 1024. Band-5 SOUNDG RMSE
+  geomean ratio greedy/naive is **1.0010**; worst cell `AU439145→AU5HAS01` is **1.0096**. Invariants
+  are clean everywhere (`bracket_viol`, `orig_moved`, `inverted`, `topo_viol` all zero), but the
+  promotion gate requires geomean < 1.0, so greedy is rejected as production insertion. Over-depth
+  p95/max are essentially unchanged; absent-isobath deviation is unchanged to slightly worse where
+  present.
+- **Interpretation:** edge-kink energy is a smoothness objective, not a depth-fidelity objective.
+  On GR4APP12 the energy falls `212811 → 164326` while RMSE stays `4.341 → 4.355`; budget 4096 still
+  leaves RMSE `4.355`. Production default remains naive P1. Logs:
+  `backlog/glm/greedy_edge_split/corpus152/summary.tsv`.
+
 ## Recent delta (2026-12-03) — 2D edge-kink tension & `kink_audit` (`glm/elastic-kinks`)
 
 - **9-cycle evolutionary patch study landed (`b864aea`).** Full trajectory and ablation in

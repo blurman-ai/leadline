@@ -1,0 +1,34 @@
+XB greedy kept=1024 rejected=193 invalid=200 z=2235 flips=1565 EU=104069->87894.1 bracket_viol=0 orig_moved=0 inverted=0 topo_viol=0 greedy_s=20.79
+XB pair=data/enc/crossband/JP34NC8G.chart->data/enc/crossband/JP54NC8J.chart variant=greedy levels=6 absent_iso=0
+XB surf nodes=49520 originals=48496 growth=1.021 wall_s=24.45
+XB snd n=3617 in_hull=3617 mean_abs=8.005 rmse=12.959 p95_abs=27.719 p95_over=4.400 max_over=18.512
+XB snd_bracketed n=2882 mean_abs=4.790 rmse=6.457 p95_over=4.500
+XB snd_unbracketed n=735 mean_abs=20.610
+XB depare_clamp n=3617 n_in=3381 rmse_raw=12.959 rmse_clamped=12.310 lifts=385 ceilings=5 p95_over_raw=4.400 p95_over_clamped=4.500
+XB strata kind=dsnd bucket=0-100 n=178 rmse=6.334 mean_over=0.192 mean_under=-3.245 p95_over=4.100
+XB strata kind=dsnd bucket=100-250 n=513 rmse=10.282 mean_over=0.537 mean_under=-6.046 p95_over=4.800
+XB strata kind=dsnd bucket=250-500 n=1021 rmse=13.666 mean_over=0.683 mean_under=-7.854 p95_over=6.100
+XB strata kind=dsnd bucket=500-1000 n=1466 rmse=14.410 mean_over=0.769 mean_under=-8.188 p95_over=9.124
+XB strata kind=dsnd bucket=>1000 n=439 rmse=10.770 mean_over=1.084 mean_under=-6.017 p95_over=12.014
+XB strata kind=drung bucket=0-100 n=1656 rmse=10.330 mean_over=0.502 mean_under=-6.577 p95_over=6.200
+XB strata kind=drung bucket=100-250 n=1143 rmse=11.840 mean_over=1.053 mean_under=-5.801 p95_over=6.841
+XB strata kind=drung bucket=250-500 n=401 rmse=14.412 mean_over=0.888 mean_under=-8.345 p95_over=11.554
+XB strata kind=drung bucket=500-1000 n=214 rmse=24.416 mean_over=0.186 mean_under=-15.389 p95_over=4.600
+XB strata kind=drung bucket=>1000 n=203 rmse=17.135 mean_over=0.883 mean_under=-10.746 p95_over=11.214
+XB strata kind=slope bucket=0-1% n=3617 rmse=12.959 mean_over=0.722 mean_under=-7.283 p95_over=7.801
+XB strata kind=depth bucket=0-5 n=790 rmse=3.702 mean_over=2.400 mean_under=-0.378 p95_over=7.700
+XB strata kind=depth bucket=5-10 n=559 rmse=3.350 mean_over=0.411 mean_under=-2.179 p95_over=6.841
+XB strata kind=depth bucket=10-20 n=905 rmse=7.101 mean_over=0.310 mean_under=-5.593 p95_over=6.069
+XB strata kind=depth bucket=20-50 n=1115 rmse=14.384 mean_over=0.105 mean_under=-11.384 p95_over=10.985
+XB strata kind=depth bucket=50-100 n=233 rmse=32.805 mean_over=0.367 mean_under=-26.745 p95_over=12.700
+XB strata kind=depth bucket=>100 n=15 rmse=64.933 mean_over=0.000 mean_under=-56.054 p95_over=0.000
+XB strata kind=dsteiner bucket=0-50 n=11 rmse=16.102 mean_over=2.112 mean_under=-10.352 p95_over=9.500
+XB strata kind=dsteiner bucket=50-150 n=118 rmse=15.398 mean_over=2.076 mean_under=-9.468 p95_over=10.806
+XB strata kind=dsteiner bucket=150-500 n=890 rmse=15.560 mean_over=0.995 mean_under=-9.451 p95_over=10.689
+XB strata kind=dsteiner bucket=>500 n=2598 rmse=11.789 mean_over=0.561 mean_under=-6.428 p95_over=4.820
+XB worst_site k=1 err=-104.912 z=27.088 truth=132.000 wx=91559.0 wy=14856.6 drung=637 slope=0.0000 depare=20.0-200.0 near_snd=35.0@744m
+XB worst_site k=2 err=-97.945 z=29.055 truth=127.000 wx=91517.5 wy=15058.1 drung=842 slope=0.0000 depare=20.0-200.0 near_snd=35.0@557m
+XB worst_site k=3 err=-96.865 z=22.135 truth=119.000 wx=91453.2 wy=14404.8 drung=224 slope=0.0000 depare=20.0-200.0 near_snd=18.4@401m
+XB worst_site k=4 err=-92.887 z=24.113 truth=117.000 wx=91293.1 wy=14638.8 drung=505 slope=0.0000 depare=20.0-200.0 near_snd=18.4@683m
+XB worst_site k=5 err=-78.000 z=20.000 truth=98.000 wx=91250.3 wy=14056.4 drung=182 slope=0.0000 depare=20.0-200.0 near_snd=18.4@375m
+TIME wall=24.87 rss=86108

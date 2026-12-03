@@ -23,8 +23,18 @@ def grab(pat, s, cast=float, default=None):
     m = re.search(pat, s)
     return cast(m.group(1)) if m else default
 
+def snd(pair, variant, field):
+    patterns = {
+        "mean_abs": r"XB snd n=\d+ in_hull=\d+ mean_abs=([\d.]+)",
+        "rmse": r"XB snd n=\d+ in_hull=\d+ mean_abs=[\d.]+ rmse=([\d.]+)",
+        "p95_over": r"XB snd n=\d+ in_hull=\d+ mean_abs=[\d.]+ rmse=[\d.]+ p95_abs=[\d.]+ p95_over=([\d.]+)",
+        "max_over": r"XB snd n=\d+ in_hull=\d+ mean_abs=[\d.]+ rmse=[\d.]+ p95_abs=[\d.]+ p95_over=[\d.]+ max_over=([\d.]+)",
+    }
+    return grab(patterns[field], text(pair, variant))
+
+
 def rmse(pair, variant):
-    return grab(r"XB snd n=\d+ in_hull=\d+ mean_abs=[\d.]+ rmse=([\d.]+)", text(pair, variant))
+    return snd(pair, variant, "rmse")
 
 def iso_mean(pair, variant):
     vals = [float(x) for x in re.findall(r"XB iso_dev .*truth_to_recon n=\d+ mean=([\d.]+)", text(pair, variant))]
@@ -38,7 +48,7 @@ def gstat(pair, name, cast=int):
     m = re.search(name + r"=([\d.]+)", s)
     return cast(m.group(1)) if m else None
 
-print("pair\tnaive\tgreedy\tratio\tnaive_iso\tgreedy_iso\tkept\trejected\tinvalid\tbracket\torig_moved\tinverted\ttopo\twall_naive\twall_greedy")
+print("pair\tnaive\tgreedy\tratio\tnaive_mean_abs\tgreedy_mean_abs\tnaive_p95_over\tgreedy_p95_over\tnaive_max_over\tgreedy_max_over\tnaive_iso\tgreedy_iso\tkept\trejected\tinvalid\tbracket\torig_moved\tinverted\ttopo\twall_naive\twall_greedy")
 ratios = []
 worst = (0.0, None, None, None)
 for pair in pairs:
@@ -56,6 +66,12 @@ for pair in pairs:
         f"{n:.3f}" if n else "NA",
         f"{g:.3f}" if g else "NA",
         f"{ratio:.4f}" if ratio else "NA",
+        f"{snd(pair, 'naive', 'mean_abs'):.3f}" if snd(pair, "naive", "mean_abs") is not None else "NA",
+        f"{snd(pair, 'greedy', 'mean_abs'):.3f}" if snd(pair, "greedy", "mean_abs") is not None else "NA",
+        f"{snd(pair, 'naive', 'p95_over'):.3f}" if snd(pair, "naive", "p95_over") is not None else "NA",
+        f"{snd(pair, 'greedy', 'p95_over'):.3f}" if snd(pair, "greedy", "p95_over") is not None else "NA",
+        f"{snd(pair, 'naive', 'max_over'):.3f}" if snd(pair, "naive", "max_over") is not None else "NA",
+        f"{snd(pair, 'greedy', 'max_over'):.3f}" if snd(pair, "greedy", "max_over") is not None else "NA",
         f"{ni:.3f}" if ni else "NA",
         f"{gi:.3f}" if gi else "NA",
         str(gstat(pair, "kept") or 0),

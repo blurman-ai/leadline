@@ -21,7 +21,7 @@ simple, understandable and unmixed with lab hypotheses.
 error-driven placement and feature-labeling — separate hypotheses. They pass through testing + visual
 gate + kill-criterion before becoming part of product path.
 
-**Now (updated 2026-12-03 — insertion-core cleanup; next: greedy edge-split corpus gate):**
+**Now (updated 2026-12-03 — greedy edge-split closed negative; insertion height source is the frontier):**
 Across **15 overlapping Band 3/4 → Band 5 ENC pairs across 5 regions** (JP, GR, NO, AU, US; 24 cells,
 `collapsed=0`, full report in [backlog/glm/enc_breakthrough/REPORT.md](../backlog/glm/enc_breakthrough/REPORT.md)):
 1. **Information ceiling proven:** the −1..−3% Band-5 `SOUNDG` RMSE ceiling is a chart-vs-chart data
@@ -34,11 +34,12 @@ Across **15 overlapping Band 3/4 → Band 5 ENC pairs across 5 regions** (JP, GR
    - `depare_index.{h,cpp}` (`--depare-clamp`) taps the chart's own `DEPARE` depth areas (quantified
      −5.1..−6.6% JP/AU potential; record `7.385 m` on `GR5QQK08`); `sounding_field.{h,cpp}` (Wendland
      residual field) & `XB strata` diagnostics added. 398/398 unit tests, `lint.sh` & `archcheck` clean.
-3. **Next focus (insertion core closure; Stage 5 deferred):**
-   - productionize the greedy edge-split winner as one `src/interpolate` operator with numeric-only
-     parameters (#152), then run the full 15-pair Band-5 corpus promotion gate;
-   - keep naive P1 as the default unless that gate passes; ceiling-only DEPARE and channel-aware
-     insertion are follow-ups only after the insertion operator itself is accepted or rejected.
+3. **Insertion core status (Stage 5 deferred):** greedy edge-split (#152) is closed as a measured
+   negative — invariant-clean and energy-reducing, but 15-pair Band-5 RMSE geomean **1.0010** rather
+   than `< 1.0` (worst cell **1.0096**). Naive P1 remains the default. The open frontier is the
+   inserted-height source (chart morphology / channel evidence), not another edge-queue or elastic
+   smoothing ablation. Ceiling-only DEPARE and channel-aware insertion remain follow-ups only after a
+   height-source mechanism shows a corpus-positive measurement.
 
 Recently landed (06-26/27): the **gallery viewer + 2-click cross-section** gate (#106) and the
 **sparse/sounding-only input** path (#103 — reconstruct isobaths from DEPARE depth-areas, sounding-density

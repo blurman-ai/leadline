@@ -16,6 +16,18 @@ Format of record:
 
 ---
 
+## 2026-12-03 — #152 greedy edge-split corpus measured negative
+- Time: ~2.5h (after the extraction checkpoint)
+- Iterations: local topology rewrite + budget ladder + 30 corpus runs (15 naive, 15 greedy)
+- What was done: orientation-aware incremental topology updates made the extracted operator
+  corpus-viable; all 15 Band 3/4 → Band 5 pairs were measured against fresh naive baselines; a
+  budget-4096 probe checked whether the neutral result was just under-densification.
+- Where we got stuck / what was unexpected: the mechanism does reduce edge-kink energy sharply, but
+  Band-5 SOUNDG RMSE does not improve (geomean 1.0010, worst 1.0096). Budget 4096 leaves the GR4 RMSE
+  unchanged, so the issue is the height source, not insertion density.
+- Main takeaway in plain words: elastic smoothing is not a depth estimator. Naive P1 remains default;
+  future insertion work must choose heights from chart morphology or channel evidence.
+
 ## 2026-12-03 — insertion zoo cleanup
 
 DeepSeek read-only audit mapped the insertion architecture; first cleanup pass removed Powell-Sabin
@@ -424,3 +436,4 @@ rigorous version); finally `Quantizer::scale()` was deleted, and the compiler's 
 completeness report — it caught four stragglers in tests a grep had missed. Behaviour byte-identical
 throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commits 113c11c, 6d568e0.
 | 2026-12-03 | #152 greedy extraction checkpoint: production module + tests + crossband variant; full tests green; real smoke correct but full-rebuild bookkeeping not corpus-viable | 1.5h |
+| 2026-12-03 | #152 corpus completion: incremental topology validated, 15/15 naive+greedy cells measured; geomean 1.0010, worst 1.0096, invariants clean; measured negative recorded | ~2.5h |

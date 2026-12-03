@@ -3129,3 +3129,21 @@ facts: production `densify` is still naive P1 by default, `--strip` exposes only
 ears-only strip configuration, and greedy edge-split exists only inside `tools/patch_lab.cpp`. The first
 cleanup pass removes Powell-Sabin and the orphaned residual-prior knob, records strip/greedy verdicts in
 `docs/ALGO_WIKI.md`, and creates #152 for productionizing and corpus-testing the greedy mechanism.
+
+### 2026-12-03 — greedy edge-split closes as a measured negative
+
+#152 turned the lab winner into a real implementation: canonical `src/interpolate/greedy_split`,
+numeric-only parameters, deterministic invariant tests, a `crossband_bench --variant greedy` hook, and
+orientation-aware incremental topology updates. The engineering part mattered: the first extraction
+rebuilt the whole edge table after every local flip and was not corpus-viable; the corrected local
+updater brought GR4APP12 budget-1024 insertion to roughly 17 seconds with `topo_viol=0`.
+
+The binding corpus then answered the product question. Across all 15 Band 3/4 → Band 5 pairs the
+Band-5 SOUNDG RMSE geomean ratio is **1.0010** and the worst cell is **1.0096**. The no-regression
+clause passes, but the required improvement clause fails. The result is not an under-densification
+artifact: on GR4APP12 budget 4096 leaves RMSE at `4.355`, the same value as budget 1024. Meanwhile the
+edge-kink energy falls sharply (`212811 → 164326` at budget 1024). That separation is the lesson: the
+operator really smooths the mesh, but elastic smoothing does not know the seabed depth at Band-5
+soundings. Greedy edge-split is therefore recorded as a measured negative for production insertion;
+naive P1 remains the default, and the insertion-core frontier moves to the height source rather than
+to another queue/order ablation.

@@ -2,11 +2,11 @@
 
 _Updated: 2026-12-03._
 
-> **2026-12-03 insertion-core reset.** The strip track below is completed history, not the active
-> architecture. `#151` is complete on master; production densify defaults to naive P1 by the 2026-12-02
-> decision. The next insertion ticket is **`#152` — productionize and corpus-test greedy edge-split**
-> (`backlog/new/152_greedy_edge_split_productionization.md`). Stage-5 navigation/passability tickets are
-> deferred until #152 accepts or rejects the insertion mechanism on the 15-pair Band-5 corpus.
+> **2026-12-03 insertion-core status.** `#152` is closed as a measured negative: greedy edge-split
+> is technically correct and invariant-clean, but the 15-pair Band-5 corpus gives RMSE geomean **1.0010**
+> instead of the required `< 1.0`. Production densify therefore remains naive P1. There is no promoted
+> insertion mechanism; the next insertion work must change the inserted-height source, not merely the
+> edge queue or elastic smoother. Stage-5 navigation/passability tickets remain deferred.
 
 This is the single ordered queue for handing tasks to an executor agent (e.g. DeepSeek), **one ticket per
 session, strictly in order**.
@@ -20,8 +20,8 @@ Master architectural context: [docs/STRIP_DENSIFY_PLAN.md](../docs/STRIP_DENSIFY
 > & cross-band bench, ~80× CDT speedup, sounding-safe strip regimes, text-only `--viewpoints` optics) are
 > **DONE** and merged into `master`. Full overnight study in `backlog/glm/night_enc_study/REPORT.md`.
 >
-> **Active P0 ticket (2026-12-03):**
-> - **`#152`** — see `backlog/new/152_greedy_edge_split_productionization.md`.
+> **Active P0 ticket:** none. Greedy edge-split is closed negative; do not hand out Stage-5 work until
+> a new inserted-height mechanism has a corpus-positive measurement.
 >
 > **Completed earlier P0:**
 > - **`#151`** — [backlog/new/151_isobath_continuity_and_land_mask_invariant.md](new/151_isobath_continuity_and_land_mask_invariant.md):

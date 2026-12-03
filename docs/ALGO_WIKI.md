@@ -34,7 +34,7 @@ reason recorded) · **CONCEPT-SHELF** (transferable idea, not yet used) · **CRO
 | Perona-Malik pre-smoothing | via GeoNet | REJECTED (pipeline op) | — |
 | HSS-2003 shortest-distance profile | Hormann-Spinello-Schröder 2003 | ADOPT-AS-PRIOR (between contours); REJECTED as sounding-blind composite | soundings stay first-class anchors |
 | Strip Hormann densification #146/#147 | Hormann-Spinello-Schröder 2003 + strip relaxation | EXPERIMENTAL OPT-IN ONLY | corpus-worse as default (1.050); best knobs corpus-neutral (1.003) |
-| Greedy edge-split + immediate local relaxation | local angular defect / DT edge split | LAB WINNER, not production | EU -30..-63% on patches; corpus Band-5 gate missing |
+| Greedy edge-split + immediate local relaxation | local angular defect / DT edge split | REJECTED as production insertion | EU falls, but 15-pair Band-5 RMSE geomean 1.0010; smoothing is not depth fidelity |
 | Powell-Sabin C1 quadratic | Powell-Sabin 1977 | REJECTED, implementation deleted | no callers; measured crease 7.4° vs P1 0.6° |
 | Contour correspondence + slope-line profiles | Hormann 2003 + | PLANNED (092/091) | — |
 | Self-similar between-contour shape transfer | Mandelbrot/Turcotte self-affinity (as premise) | REJECTED on real charts (#127) | the "learnable shape" is a censoring artifact |
@@ -298,10 +298,14 @@ measured strip baseline, not as evidence for enabling insertion by default.
 
 The selected lab operator splits the highest-tension free interior water edge at its snapped midpoint,
 starts at edge-linear P1 height, immediately relaxes height with a dimensionless tethered prior, and
-repairs only sliver topology. It is a lab winner (EU -30..-63% on five patches; full charts
-fidelity-neutral smoothness wins) but not production because the 15-pair Band-5 scorecard is missing.
-A surface-preserving midpoint split is itself a P1 no-op: benefit comes only from height relaxation and
-topology repair.
+repairs only sliver topology. It is a lab smoothness winner (EU -30..-63% on five patches) but is
+**rejected as production insertion** by the binding 15-pair Band 3/4 → Band 5 corpus: SOUNDG RMSE
+geomean ratio **1.0010**, worst cell **1.0096**, over-depth p95/max essentially unchanged, invariants
+clean. A budget-4096 probe does not move RMSE, so this is not under-densification. Interpretation:
+edge-kink energy measures mesh smoothness, not seabed fidelity; the elastic z-rule is not an adequate
+depth prior. A surface-preserving midpoint split is itself a P1 no-op. The extracted implementation is
+kept only as an invariant-tested insertion scaffold for future height-source experiments, not as a
+production candidate. Промер: `backlog/glm/greedy_edge_split/corpus152/summary.tsv`.
 
 ## Powell-Sabin C1 quadratic (rejected)
 
