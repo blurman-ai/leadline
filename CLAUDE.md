@@ -83,7 +83,7 @@ These are the rules most likely to be broken without noticing. All are load-bear
    so it is a regression GUARD, never the optimization target — the objective is surface shape quality
    (isobath smoothness/reconstruction, geomorphological plausibility), see DECISIONS 2026-12-04.
 
-5. **Framing — advisory only.** This is *not* a navigation product and produces *no*
+6. **Framing — advisory only.** This is *not* a navigation product and produces *no*
    authoritative depths. Synthetic depth is an advisory reconstruction for
    simulation/appraisal, validated against held-out public bathymetry, never used as
    trustworthy nav depth. No output (code comments, figures, article) may drift from
@@ -91,7 +91,7 @@ These are the rules most likely to be broken without noticing. All are load-bear
    per-cell confidence field and *shows* it (transparency/hatching where
    interpolation is least reliable) — see BRIEF.md §0.5.
 
-6. **`leadline` is a name, not logic.** Keep it to the repo/package name so a rename
+7. **`leadline` is a name, not logic.** Keep it to the repo/package name so a rename
    is one `sed`. Don't hard-wire it into code paths or behavior.
 
 ## Working rhythm
