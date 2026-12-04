@@ -1,0 +1,260 @@
+#pragma once
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <optional>
+#include <queue>
+#include <set>
+#include <utility>
+#include <vector>
+
+#include "cdt.h"
+#include "cdt_input.h"
+#include "chart.h"
+#include "interpolate/strip_common.h"
+#include "quantizer.h"
+#include "tin_field.h"
+
+namespace leadline
+{
+
+// Why a point is proposed: the registered evidence source that owns the candidate.
+enum class InsertKind : std::uint8_t
+{
+  CoarseFace = 0, // under-resolved non-flat face, P1 (barycentric) height
+  FlatEar = 1     // flat contour-bend pocket, strip-profile height
+};
+
+[[nodiscard]] const char *insertKindName(InsertKind kind);
+
+// Why a proposal was refused (at proposal time or when it came up for insertion).
+enum class RejectReason : std::uint8_t
+{
+  None = 0,
+  StaleOwner,    // the owner face is no longer the topological object the candidate was proposed on
+  Geometry,      // the point is not strictly inside its owner face
+  Duplicate,     // the identity already is a node
+  Bracket,       // the height lies outside its hard bracket
+  Land,          // inside charted LNDARE land
+  Spacing,       // closer than spacingM to an existing node
+  NoHeight,      // the strip profile has no honest sample at the point
+  SoundingGuard, // a charted sounding contradicts the strip prior there
+  NoScale        // a need whose bracketing rungs give no measurable width at the point
+};
+
+constexpr std::size_t kRejectReasonCount = 10;
+[[nodiscard]] const char *rejectReasonName(RejectReason reason);
+
+struct SchedulerParams
+{
+  int budget = 1024;             // hard cap on inserted vertices
+  double targetLinkFactor = 1.0; // resolution score h* = max(targetLinkFactor x median link, targetWidthFactor x width)
+  double targetWidthFactor = 0.10;  //
+  double spacingWidthFactor = 0.15; // min spacing = spacingWidthFactor x strip width, else spacingLinkFactor x link
+  double spacingLinkFactor = 0.4;   //
+  double soundingGuardTheta = 0.25; // ear veto: a charted sounding within 0.5 x strip width disagreeing with the
+                                    // prior by more than theta x bracket (>= 1 disables the guard)
+};
+
+// Resolution score of a face: how far it exceeds the chart's own local scale.
+// h* = max(targetLinkFactor x median contour link, targetWidthFactor x local strip width); widthM 0.0
+// (no bracketing rung pair) leaves the link term alone.
+[[nodiscard]] inline double localTargetM(double widthM, double linkM, const SchedulerParams &p)
+{
+  return std::max(p.targetLinkFactor * linkM, p.targetWidthFactor * widthM);
+}
+
+// Dimensionless oversize ratio: mean face edge / h*. Above 1.0 is a need.
+[[nodiscard]] inline double oversizeRatio(double meanEdgeM, double widthM, double linkM, const SchedulerParams &p)
+{
+  return meanEdgeM / localTargetM(widthM, linkM, p);
+}
+
+// Minimum distance to any other node required of a point measured against the same local scale.
+[[nodiscard]] inline double localSpacingM(double widthM, double linkM, const SchedulerParams &p)
+{
+  return widthM > 0.0 ? p.spacingWidthFactor * widthM : p.spacingLinkFactor * linkM;
+}
+
+struct InsertPoint
+{
+  Point p;
+  double z = 0.0;
+};
+
+// One living candidate on the current TIN. It is valid only while `owner` still carries
+// `ownerVersion`: the face must be the same topological object it was proposed on.
+struct InsertCandidate
+{
+  InsertKind kind = InsertKind::CoarseFace;
+  int owner = -1;                 // live face slot
+  std::uint64_t ownerVersion = 0; // version of `owner` at proposal time
+  InsertPoint point;              // the one member the scheduler may insert
+  std::vector<InsertPoint> group; // further members of an explicit group: never executed stale
+  double bracketLo = 0.0;         // hard bracket of the height evidence, [lo, hi]
+  double bracketHi = 0.0;
+  double benefitM = 0.0;  // the common metric: isobath-error area (m^2) the insertion removes
+  double priority = 0.0;  // resolution score (oversize ratio): ranks the zero-benefit class
+  double meanEdgeM = 0.0; // priority payload, measured on the live owner face
+  double targetM = 0.0;
+  double spacingM = 0.0;
+  std::uint64_t serial = 0; // creation order: the journal identity and the tie-break
+};
+
+// What one call to an evidence source yielded for a face.
+struct Proposal
+{
+  std::optional<InsertCandidate> candidate;
+  Point refusedAt{};                         // identity of a refused need
+  RejectReason refusal = RejectReason::None; // set when the face IS a need but the evidence refuses it
+};
+
+// One registered evidence source: proposes at most one candidate owned by `face` of the current mesh.
+struct EvidenceSource
+{
+  InsertKind kind = InsertKind::CoarseFace;
+  std::function<Proposal(const LiveCdt &tin, int face)> propose;
+};
+
+enum class AuditEvent : std::uint8_t
+{
+  Generated,    // proposed on the current mesh
+  Inserted,     // the one insertion operator took it
+  Invalidated,  // its owner face changed before it could fire
+  Regenerated,  // proposed anew at the identity of an invalidated candidate (link = that serial)
+  GroupDropped, // a group member beyond the first: never executed, must be re-proposed
+  Rejected      // refused at proposal or at insertion time (reason)
+};
+
+[[nodiscard]] const char *auditEventName(AuditEvent event);
+
+// One journal row. step = insertions completed before the event.
+struct AuditRow
+{
+  int step = 0;
+  std::uint64_t serial = 0;
+  InsertKind kind = InsertKind::CoarseFace;
+  int owner = -1;
+  std::uint64_t ownerVersion = 0;
+  double x = 0.0; // grid coordinates of the identity
+  double y = 0.0;
+  double z = 0.0;
+  double bracketLo = 0.0;
+  double bracketHi = 0.0;
+  double benefitM = 0.0;
+  double priority = 0.0;
+  double meanEdgeM = 0.0; // priority payload as proposed
+  double targetM = 0.0;
+  AuditEvent event = AuditEvent::Generated;
+  RejectReason reason = RejectReason::None;
+  std::uint64_t link = 0; // Regenerated: serial of the invalidated candidate at the same identity
+};
+
+struct SchedulerStats
+{
+  int inserted = 0;
+  int insertedCoarse = 0;
+  int insertedEars = 0;
+  int generated = 0;                              // every proposal admitted to the queue, initial and regenerated
+  int regenerated = 0;                            // of which at the identity of an invalidated candidate
+  int invalidated = 0;                            // live candidates dropped because their owner face changed
+  int groupDropped = 0;                           // group members beyond the first, never executed
+  std::array<int, kRejectReasonCount> rejected{}; // by RejectReason
+  int pending = 0;                                // live candidates left in the queue when the run stopped
+};
+
+// Chart-visible defect one insertion removes at `p` on the live face: the isobath displacement of the
+// face's own surface error (depth error over the strip's mean slope gap/width), times the face extent.
+[[nodiscard]] inline double isobathDefectM2(double heightErrorM, double widthM, double gapM, double meanEdgeM)
+{
+  return gapM > 0.0 ? std::abs(heightErrorM) * (widthM / gapM) * meanEdgeM : 0.0;
+}
+
+// The canonical adaptive insertion scheduler (#153): living candidates on the current TIN.
+// Each step pops the best candidate by the common metric (ties: older serial), revalidates it against
+// the exact current topology and node set, inserts that ONE point, invalidates every candidate whose
+// owner face changed, and regenerates on the newborn and touched faces only. No full rebuild, no
+// hash or clock order: identical input gives byte-identical insertion order and final TIN.
+class InsertScheduler
+{
+public:
+  // `chart` supplies water validity (LNDARE land); the scheduler copies what it keeps.
+  InsertScheduler(const CdtInput &in, std::vector<EvidenceSource> sources, const SparseChart &chart,
+                  const SchedulerParams &params = {});
+  InsertScheduler(const InsertScheduler &) = delete;
+  InsertScheduler &operator=(const InsertScheduler &) = delete;
+
+  // Canonical loop until the budget is spent or no valid candidate remains.
+  void run();
+
+  // Step-wise pieces (falsification tests, candidate audit). next() pops until a candidate passes
+  // validate(); refused ones are journaled. nullopt when the queue is exhausted.
+  [[nodiscard]] std::optional<InsertCandidate> next();
+  [[nodiscard]] RejectReason validate(const InsertCandidate &cand) const;
+  // The one insertion operator. A candidate that fails validate() here is refused, never inserted.
+  void insert(const InsertCandidate &cand);
+
+  [[nodiscard]] const LiveCdt &mesh() const;
+  [[nodiscard]] TinField tin() const;
+  [[nodiscard]] CdtInput input() const;
+  [[nodiscard]] int originalNodeCount() const { return originalNodeCount_; }
+  [[nodiscard]] const SchedulerStats &stats() const { return stats_; }
+  [[nodiscard]] const std::vector<AuditRow> &audit() const { return audit_; }
+
+private:
+  using Key = std::pair<std::int64_t, std::int64_t>;
+
+  struct Entry
+  {
+    double benefitM = 0.0;
+    double priority = 0.0;
+    std::uint64_t serial = 0;
+  };
+  // Max-heap by the metric, then the resolution score, then the older serial.
+  struct EntryLess
+  {
+    bool operator()(const Entry &a, const Entry &b) const
+    {
+      if (a.benefitM != b.benefitM)
+      {
+        return a.benefitM < b.benefitM;
+      }
+      return a.priority != b.priority ? a.priority < b.priority : a.serial > b.serial;
+    }
+  };
+
+  void generate(int face);
+  void admit(const InsertCandidate &cand);
+  void refuse(const InsertCandidate &cand, RejectReason reason);
+  void refuseAt(const Proposal &proposal, InsertKind kind, int face);
+  void commit(const InsertCandidate &taken);
+  void invalidate(int face);
+  void dropGroup(const InsertCandidate &cand);
+  void repair(const TopologyChange &change);
+  void log(const InsertCandidate &cand, AuditEvent event, RejectReason reason, std::uint64_t link);
+  [[nodiscard]] bool isLive(const InsertCandidate &cand) const;
+  void countPending();
+
+  SchedulerParams params_;
+  int originalNodeCount_ = 0;
+  std::uint64_t serial_ = 0;
+  Quantizer quant_;
+  LiveCdt mesh_;
+  std::vector<EvidenceSource> sources_;
+  std::vector<LandArea> land_; // charted LNDARE, owned: the scheduler never dangles on its caller
+  strip_detail::SpacingGrid grid_;
+  std::set<Key> taken_;                      // every node identity: originals + inserted
+  std::set<Key> banned_;                     // identities refused for a reason no later topology change can repair
+  std::map<Key, std::uint64_t> invalidated_; // identity -> serial of the invalidated candidate
+  std::vector<InsertCandidate> candidates_;  // by serial - 1
+  std::vector<std::uint64_t> ownerSerial_;   // face -> serial of its live candidate, 0 none
+  std::priority_queue<Entry, std::vector<Entry>, EntryLess> heap_;
+  std::vector<AuditRow> audit_;
+  SchedulerStats stats_;
+};
+
+} // namespace leadline

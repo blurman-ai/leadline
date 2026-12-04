@@ -28,14 +28,19 @@ namespace
 {
 
 using Key = strip_detail::GridKey;
+using strip_detail::Bracket;
 using strip_detail::findLevelIndex;
+using strip_detail::flatBracket;
+using strip_detail::kBracketEps;
 using strip_detail::medianLinkM;
 using strip_detail::nodeKeySet;
+using strip_detail::PocketEvidence;
+using strip_detail::SpacingGrid;
+using strip_detail::stripWidthM;
+using strip_detail::triMeanEdgeM;
 using strip_detail::worldCellKey;
 using strip_detail::worldLen;
 
-// z clearance kept from the bracket ends so extracted isobaths never touch a source rung.
-constexpr double kBracketEps = 1e-6;
 // Derived thresholds (world metres). kSpanLinkFactor is the #145 curvy calibration floor (153 m
 // links, 500 m strips -> 38 m span); kSpanWidthFactor ties the span test to the LOCAL strip width —
 // without it, dense-harbour ENC cells (links of a few metres) carpeted whole straits with tens of
@@ -53,66 +58,6 @@ constexpr double kGuardTheta = 0.25;
 // slope-amplified and P1 bridging is already as good as any prior (measured 2026-12-01: separates
 // trench_80's 2-4% winning strips from JP44MONC's 0.26% flat strait).
 constexpr double kMinStripSlope = 0.01;
-
-// Bucket grid over node coordinates for world-metre minimum-spacing queries. Bucketed in world
-// coordinates (per-axis scale), keyed by a std::map so the answer never depends on iteration order.
-class SpacingGrid
-{
-public:
-  SpacingGrid(const std::vector<Point> &nodes, const Quantizer &quant, double cellM)
-      : quant_(quant), cell_(cellM > 0.0 ? cellM : 1.0)
-  {
-    for (const Point &p : nodes)
-    {
-      add(p);
-    }
-  }
-
-  void add(const Point &p) { cells_[worldCellKey(quant_, p, cell_)].push_back(p); }
-
-  // Drop accepted candidates (autoRegime undo keeps the query state consistent with the input).
-  void reset(const std::vector<Point> &nodes)
-  {
-    cells_.clear();
-    for (const Point &p : nodes)
-    {
-      add(p);
-    }
-  }
-
-  [[nodiscard]] bool tooClose(const Point &p, double minSpacingM) const
-  {
-    if (minSpacingM <= 0.0)
-    {
-      return false;
-    }
-    const Key base = worldCellKey(quant_, p, cell_);
-    const std::int64_t r = static_cast<std::int64_t>(std::ceil(minSpacingM / cell_));
-    const auto cellBusy = [this, &p, minSpacingM](const Key &k)
-    {
-      const auto it = cells_.find(k);
-      return it != cells_.end() &&
-             std::any_of(it->second.begin(), it->second.end(), [this, &p, minSpacingM](const Point &q)
-                         { return worldLen(quant_, p.x - q.x, p.y - q.y) < minSpacingM; });
-    };
-    for (std::int64_t dy = -r; dy <= r; ++dy)
-    {
-      for (std::int64_t dx = -r; dx <= r; ++dx)
-      {
-        if (cellBusy({base.first + dx, base.second + dy}))
-        {
-          return true;
-        }
-      }
-    }
-    return false;
-  }
-
-private:
-  const Quantizer &quant_;
-  double cell_;
-  std::map<Key, std::vector<Point>> cells_;
-};
 
 // Which strip a face belongs to. Flat ear pocket: all three corners at one exact rung depth (polarity
 // resolved separately). Spanning strip face: ALL corner depths (contour rungs AND interior soundings)
@@ -163,26 +108,7 @@ FaceStrip classifyFace(const TinField &tin, int f, const std::vector<double> &le
   return out;
 }
 
-// Strip bracket of a face; ok=false -> skip the face. widthM = local strip width at the face
-// (world metres) — reused for the span test, spacing and budget-priority coarseness.
-struct Bracket
-{
-  bool ok = false;
-  int i1 = -1;
-  int i2 = -1;
-  double l1 = 0.0;
-  double l2 = 0.0;
-  double widthM = 0.0;
-};
-
-// Depth evidence across the pocket's FREE edges: does any neighbour corner sit strictly deeper or
-// shallower? Constrained/wall edges bound the pocket — no morphological neighbour behind them.
-struct PocketEvidence
-{
-  bool deeper = false;
-  bool shallower = false;
-};
-
+// Depth evidence across the pocket's FREE edges, read from the rebuilt DCEL of a TinField.
 PocketEvidence pocketEvidence(const TinField &tin, const Dcel &dcel, int f, double level)
 {
   PocketEvidence out;
@@ -203,55 +129,20 @@ PocketEvidence pocketEvidence(const TinField &tin, const Dcel &dcel, int f, doub
   return out;
 }
 
-// Polarity of a flat pocket (which neighbour rung its interior transitions toward): read from the
-// depths across the pocket's FREE edges. Mixed evidence (both deeper and shallower neighbours) or a
-// missing neighbour rung (open past the charted ladder) refuses the bracket: closed single-rung
-// pockets stay untouched.
+// Polarity bracket of flat pocket f: cross-edge evidence, then the shared rung-pair rule.
 Bracket flatBracket(const TinField &tin, const Dcel &dcel, int f, const LevelLines &ll, int rung)
 {
-  Bracket out;
-  const double level = ll.levels[static_cast<std::size_t>(rung)];
-  const PocketEvidence ev = pocketEvidence(tin, dcel, f, level);
-  if (ev.deeper == ev.shallower)
-  {
-    return out;
-  }
-  const int target = ev.deeper ? rung + 1 : rung - 1;
-  if (target < 0 || target >= static_cast<int>(ll.levels.size()))
-  {
-    return out;
-  }
-  out.ok = true;
-  out.i1 = std::min(rung, target);
-  out.i2 = std::max(rung, target);
-  out.l1 = ll.levels[static_cast<std::size_t>(out.i1)];
-  out.l2 = ll.levels[static_cast<std::size_t>(out.i2)];
-  return out;
+  return strip_detail::flatBracket(rung, pocketEvidence(tin, dcel, f, ll.levels[static_cast<std::size_t>(rung)]),
+                                   ll.levels);
 }
 
 // Mean edge length of a face in world metres (grid mean edge is not a length on an anisotropic grid).
 double faceMeanEdgeM(const TinField &tin, int f, const Quantizer &quant)
 {
   const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(f)];
-  const Point &a = tin.ct.mesh.vertices[static_cast<std::size_t>(t.a)];
-  const Point &b = tin.ct.mesh.vertices[static_cast<std::size_t>(t.b)];
-  const Point &c = tin.ct.mesh.vertices[static_cast<std::size_t>(t.c)];
-  return (worldLen(quant, a.x - b.x, a.y - b.y) + worldLen(quant, b.x - c.x, b.y - c.y) +
-          worldLen(quant, c.x - a.x, c.y - a.y)) /
-         3.0;
-}
-
-// Local strip width (world m): distance between the nearest points on the two bracketing rungs.
-double stripWidthM(const LevelLines &ll, int i1, int i2, const Point &p, const Quantizer &quant)
-{
-  const std::array<double, 2> pd{static_cast<double>(p.x), static_cast<double>(p.y)};
-  std::array<double, 2> q1{};
-  std::array<double, 2> q2{};
-  if (!ll.nearestOnRung(i1, pd, q1) || !ll.nearestOnRung(i2, pd, q2))
-  {
-    return 0.0;
-  }
-  return worldLen(quant, q2[0] - q1[0], q2[1] - q1[1]);
+  const std::vector<Point> &v = tin.ct.mesh.vertices;
+  return triMeanEdgeM(v[static_cast<std::size_t>(t.a)], v[static_cast<std::size_t>(t.b)],
+                      v[static_cast<std::size_t>(t.c)], quant);
 }
 
 // Everything the per-face walk reads/writes, bundled so helpers stay within the argument budget.

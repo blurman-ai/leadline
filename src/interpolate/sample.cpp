@@ -82,19 +82,14 @@ int locateFace(const Dcel &dcel, Point q, int startFace)
   return bruteLocate(dcel, q);
 }
 
-double baryDepth(const TinField &tin, int face, Point q)
+double baryDepth(const P1Triangle &tri, Point q)
 {
-  const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
-  const Point &a = tin.ct.mesh.vertices[static_cast<std::size_t>(t.a)];
-  const Point &b = tin.ct.mesh.vertices[static_cast<std::size_t>(t.b)];
-  const Point &c = tin.ct.mesh.vertices[static_cast<std::size_t>(t.c)];
-  const double za = tin.depth[static_cast<std::size_t>(t.a)];
-  const double zb = tin.depth[static_cast<std::size_t>(t.b)];
-  const double zc = tin.depth[static_cast<std::size_t>(t.c)];
-  return (static_cast<double>(det2(q, b, c)) * za + static_cast<double>(det2(a, q, c)) * zb +
-          static_cast<double>(det2(a, b, q)) * zc) /
-         static_cast<double>(det2(a, b, c));
+  return (static_cast<double>(det2(q, tri.b, tri.c)) * tri.za + static_cast<double>(det2(tri.a, q, tri.c)) * tri.zb +
+          static_cast<double>(det2(tri.a, tri.b, q)) * tri.zc) /
+         static_cast<double>(det2(tri.a, tri.b, tri.c));
 }
+
+double baryDepth(const TinField &tin, int face, Point q) { return baryDepth(faceTriangle(tin, face), q); }
 
 std::optional<double> sampleDepth(const TinField &tin, const Dcel &dcel, Point q, int startFace)
 {

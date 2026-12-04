@@ -57,4 +57,9 @@ bool segProperlyCross(const Point &a, const Point &b, const Point &c, const Poin
   return orient2d(a, b, c) * orient2d(a, b, d) < 0 && orient2d(c, d, a) * orient2d(c, d, b) < 0;
 }
 
+bool strictlyInsideTriangle(const Point &a, const Point &b, const Point &c, const Point &q)
+{
+  return orient2d(a, b, q) > 0 && orient2d(b, c, q) > 0 && orient2d(c, a, q) > 0;
+}
+
 } // namespace leadline

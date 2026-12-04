@@ -39,4 +39,16 @@ struct Violation
 // Write violations to a file in flat list format (one per line).
 void writeViolations(std::FILE *out, const std::vector<Violation> &violations);
 
+// Local-Delaunay / constraint audit of a triangulation (#153): what a CDT must satisfy once built and
+// after every local insertion. All counts must be zero.
+struct CdtLegality
+{
+  int inverted = 0;           // faces that are not strictly CCW (exact orient2d <= 0)
+  int badIncidence = 0;       // edges with more than two incident faces, or two faces on one side
+  int nonDelaunay = 0;        // free interior edges whose opposite apex is strictly inside the circumcircle
+  int missingConstraints = 0; // constrained edges absent from the mesh
+};
+
+[[nodiscard]] CdtLegality cdtLegality(const ConstrainedTriangulation &ct);
+
 } // namespace leadline

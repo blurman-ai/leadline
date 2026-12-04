@@ -18,11 +18,19 @@ TinField buildTinField(ConstrainedTriangulation ct, std::vector<double> depth)
   return tin;
 }
 
-std::array<double, 3> faceDepths(const TinField &tin, int face)
+P1Triangle faceTriangle(const TinField &tin, int face)
 {
   const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
-  return {tin.depth[static_cast<std::size_t>(t.a)], tin.depth[static_cast<std::size_t>(t.b)],
-          tin.depth[static_cast<std::size_t>(t.c)]};
+  const std::vector<Point> &v = tin.ct.mesh.vertices;
+  return P1Triangle{v[static_cast<std::size_t>(t.a)],         v[static_cast<std::size_t>(t.b)],
+                    v[static_cast<std::size_t>(t.c)],         tin.depth[static_cast<std::size_t>(t.a)],
+                    tin.depth[static_cast<std::size_t>(t.b)], tin.depth[static_cast<std::size_t>(t.c)]};
+}
+
+std::array<double, 3> faceDepths(const TinField &tin, int face)
+{
+  const P1Triangle tri = faceTriangle(tin, face);
+  return {tri.za, tri.zb, tri.zc};
 }
 
 double faceMeanEdge(const TinField &tin, int face)
@@ -35,15 +43,11 @@ double faceMeanEdge(const TinField &tin, int face)
          3.0;
 }
 
-Point faceCentroid(const TinField &tin, int face)
+Point centroid(const P1Triangle &tri)
 {
-  const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
-  const std::vector<Point> &v = tin.ct.mesh.vertices;
-  return Point{
-      (v[static_cast<std::size_t>(t.a)].x + v[static_cast<std::size_t>(t.b)].x + v[static_cast<std::size_t>(t.c)].x) /
-          3,
-      (v[static_cast<std::size_t>(t.a)].y + v[static_cast<std::size_t>(t.b)].y + v[static_cast<std::size_t>(t.c)].y) /
-          3};
+  return Point{(tri.a.x + tri.b.x + tri.c.x) / 3, (tri.a.y + tri.b.y + tri.c.y) / 3};
 }
+
+Point faceCentroid(const TinField &tin, int face) { return centroid(faceTriangle(tin, face)); }
 
 } // namespace leadline

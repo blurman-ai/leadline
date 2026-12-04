@@ -1,0 +1,757 @@
+// #153 — the canonical adaptive insertion scheduler: falsification tests.
+//
+// Two layers. The scheduler's mechanics (stale owner, regeneration, group rule) run against scripted
+// sources on hand-built meshes, so every event is forced by construction. The ported evidence sources
+// (coarse face, flat ear) run on a chart whose one ear collapses under an independent coarse-face
+// insertion, and on the real ENC fixture for determinism and invariants.
+
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <map>
+#include <memory>
+#include <random>
+#include <set>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "cdt.h"
+#include "cdt_input.h"
+#include "chart.h"
+#include "densify.h"
+#include "interpolate/insert_generators.h"
+#include "interpolate/insert_scheduler.h"
+#include "interpolate/sample.h"
+#include "land_mask.h"
+#include "predicates.h"
+#include "test_harness.h"
+#include "tin_field.h"
+#include "validate/geometry_check.h"
+#include "validate/isobath_invariants.h"
+
+#ifndef LEADLINE_FIXTURES_DIR
+#define LEADLINE_FIXTURES_DIR "tests/fixtures"
+#endif
+
+using namespace leadline;
+
+namespace
+{
+
+using EdgeKey = std::pair<int, int>;
+using FaceKey = std::array<int, 3>;
+
+// --- scripted evidence -------------------------------------------------------------------------------
+//
+// One scripted entry: a fixed point with a height and a benefit, optionally leading a group. The source
+// proposes the first entry whose point lies strictly inside the face it is asked about. Because the rule
+// is geometric, a point re-proposed on a rewritten face is a fresh proposal — exactly what the
+// regeneration and group tests need to observe.
+
+struct Scripted
+{
+  Point p{};
+  double z = 0.0;
+  double benefitM = 0.0;
+  std::vector<InsertPoint> group;
+};
+
+InsertCandidate candidateAt(const Scripted &s, int face, std::uint64_t version)
+{
+  InsertCandidate cand;
+  cand.owner = face;
+  cand.ownerVersion = version;
+  cand.point = InsertPoint{s.p, s.z};
+  cand.group = s.group;
+  cand.bracketLo = s.z;
+  cand.bracketHi = s.z;
+  cand.benefitM = s.benefitM;
+  cand.spacingM = 1.0;
+  return cand;
+}
+
+EvidenceSource scriptedSource(std::vector<Scripted> script)
+{
+  const auto propose = [script = std::move(script)](const LiveCdt &tin, int face)
+  {
+    Proposal out;
+    const Triangle t = tin.face(face);
+    for (const Scripted &s : script)
+    {
+      if (strictlyInsideTriangle(tin.vertex(t.a), tin.vertex(t.b), tin.vertex(t.c), s.p))
+      {
+        out.candidate = candidateAt(s, face, tin.version(face));
+        break;
+      }
+    }
+    return out;
+  };
+  return EvidenceSource{InsertKind::CoarseFace, propose};
+}
+
+// --- journal and mesh readers -----------------------------------------------------------------------
+
+std::vector<AuditRow> rowsOf(const std::vector<AuditRow> &audit, AuditEvent event)
+{
+  std::vector<AuditRow> out;
+  for (const AuditRow &r : audit)
+  {
+    if (r.event == event)
+    {
+      out.push_back(r);
+    }
+  }
+  return out;
+}
+
+Point identityOf(const AuditRow &r) { return Point{static_cast<std::int64_t>(r.x), static_cast<std::int64_t>(r.y)}; }
+
+bool hasIdentity(const std::vector<AuditRow> &rows, const Point &p)
+{
+  for (const AuditRow &r : rows)
+  {
+    if (identityOf(r) == p)
+    {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool isNode(const CdtInput &in, const Point &p)
+{
+  return std::find(in.nodes.begin(), in.nodes.end(), p) != in.nodes.end();
+}
+
+// First live face that strictly contains p, -1 when none does.
+int faceContaining(const LiveCdt &tin, const Point &p)
+{
+  for (int f = 0; f < tin.faceCount(); ++f)
+  {
+    const Triangle t = tin.face(f);
+    if (strictlyInsideTriangle(tin.vertex(t.a), tin.vertex(t.b), tin.vertex(t.c), p))
+    {
+      return f;
+    }
+  }
+  return -1;
+}
+
+std::set<EdgeKey> constraintEdges(const ConstrainedTriangulation &ct)
+{
+  std::set<EdgeKey> out;
+  for (const ConstraintSegment &c : ct.constrained)
+  {
+    out.insert(EdgeKey{std::min(c.u, c.v), std::max(c.u, c.v)});
+  }
+  return out;
+}
+
+bool flatFace(const P1Triangle &t) { return t.za == t.zb && t.zb == t.zc; }
+
+// --- the quad mesh of the mechanic tests ---------------------------------------------------------------
+//
+//   D(0,120)           C(190,100)
+//        o-------------o
+//        |            / |
+//        |   T2     /   |
+//        |        /     |
+//        o-----o-------o
+//   A(0,0)   (diagonal)  B(200,0)
+//
+// AC is the Delaunay diagonal (D lies outside circumcircle(A,B,C)); T1 = ABC, T2 = ACD. Inserting the
+// centroid P of T1 puts D strictly inside circumcircle(C,A,P), so legalization flips AC to PD and
+// rewrites BOTH slots. Q, the centroid of T2, stays strictly inside the newborn face APD.
+
+CdtInput quadInput()
+{
+  CdtInput in;
+  in.nodes = {Point{0, 0}, Point{200, 0}, Point{190, 100}, Point{0, 120}};
+  in.depth = {10.0, 10.0, 20.0, 30.0};
+  return in;
+}
+
+SparseChart blankChart()
+{
+  SparseChart chart;
+  chart.scaleX = 1.0;
+  chart.scaleY = 1.0;
+  return chart;
+}
+
+constexpr Point kP{130, 33}; // centroid of T1
+constexpr Point kQ{63, 73};  // centroid of T2
+
+// The scripted pair: P wins (benefit 10), Q waits (benefit 5) on the face the flip rewrites.
+std::vector<Scripted> quadScript() { return {Scripted{kP, 13.0, 10.0, {}}, Scripted{kQ, 20.0, 5.0, {}}}; }
+
+// --- the ear-collapse chart ------------------------------------------------------------------------------
+//
+//   5 m  o-o-o-o-o-o-o-o-o-o-o-o-o-o-o-o-o   y=300, links 20 m -> median link 20 m
+//   10 m ----------o       o---------o------   a(-100,0)  b(30,120)  c(100,0)
+//                  \     /
+//                   \   /        <- the flat ear (a,b,c), all on the 10 m rung
+//                    \ /
+//   20 m --------------o-------------------   d(0,-150): deeper apex across the ear's free chord a-c
+//
+// The chord face N = (a,c,d) is coarse against the 20 m link (mean edge 187 m). Its centroid (0,-50)
+// is close enough to the chord for b to fall strictly inside circumcircle(a,c,centroid): legalizing N's
+// insertion flips the chord and rewrites the ear's slot.
+
+SparseChart earCollapseChart()
+{
+  SparseChart chart;
+  Contour five;
+  five.level = 5.0;
+  for (int x = -300; x < 300; x += 20)
+  {
+    five.segments.push_back(Segment{Point{x, 300}, Point{x + 20, 300}});
+  }
+  Contour ten;
+  ten.level = 10.0;
+  const Point rung[] = {Point{-300, 0}, Point{-100, 0}, Point{30, 120}, Point{100, 0}, Point{300, 0}};
+  for (int i = 0; i < 4; ++i)
+  {
+    ten.segments.push_back(Segment{rung[i], rung[i + 1]});
+  }
+  Contour twenty;
+  twenty.level = 20.0;
+  twenty.segments = {Segment{Point{-300, -150}, Point{0, -150}}, Segment{Point{0, -150}, Point{300, -150}}};
+  chart.contours = {five, ten, twenty};
+  chart.scaleX = 1.0;
+  chart.scaleY = 1.0;
+  return chart;
+}
+
+struct EarFixture
+{
+  int ear = -1;
+  int chordFace = -1;
+};
+
+int faceWithVertices(const LiveCdt &tin, int u, int v, int w)
+{
+  for (int f = 0; f < tin.faceCount(); ++f)
+  {
+    const std::array<int, 3> verts{tin.face(f).a, tin.face(f).b, tin.face(f).c};
+    if (std::find(verts.begin(), verts.end(), u) != verts.end() &&
+        std::find(verts.begin(), verts.end(), v) != verts.end() &&
+        std::find(verts.begin(), verts.end(), w) != verts.end())
+    {
+      return f;
+    }
+  }
+  return -1;
+}
+
+// The one flat face on the 10 m rung whose free chord has the deeper apex, and the face behind it.
+EarFixture locateEar(const LiveCdt &tin)
+{
+  for (int f = 0; f < tin.faceCount(); ++f)
+  {
+    const P1Triangle t = tin.faceP1(f);
+    if (!flatFace(t) || t.za != 10.0)
+    {
+      continue;
+    }
+    for (int k = 0; k < 3; ++k)
+    {
+      const int apex = tin.edgeFree(f, k) ? tin.apexAcross(f, k) : -1;
+      if (apex >= 0 && tin.depth(apex) == 20.0)
+      {
+        const Triangle tri = tin.face(f);
+        const int ends[3] = {tri.a, tri.b, tri.c};
+        return EarFixture{f, faceWithVertices(tin, apex, ends[(k + 1) % 3], ends[(k + 2) % 3])};
+      }
+    }
+  }
+  return EarFixture{};
+}
+
+// The independent coarse-face candidate: the centroid of the chord face, carrying a benefit above the
+// ear's. A P1 face carries no height evidence, so its benefit is 0; any surface-changing source outranks it.
+EvidenceSource winningChordSource(int face)
+{
+  const auto propose = [face](const LiveCdt &tin, int f)
+  {
+    Proposal out;
+    if (f == face && tin.version(f) == 0)
+    {
+      const P1Triangle t = tin.faceP1(f);
+      Scripted s;
+      s.p = centroid(t);
+      s.z = baryDepth(t, s.p);
+      s.benefitM = 1e9;
+      out.candidate = candidateAt(s, f, 0);
+    }
+    return out;
+  };
+  return EvidenceSource{InsertKind::CoarseFace, propose};
+}
+
+// --- LiveCdt random mesh ----------------------------------------------------------------------------------
+
+CdtInput randomInput(std::mt19937_64 &rng)
+{
+  CdtInput in;
+  constexpr std::int64_t kSpan = 400000000; // inside kGridMax: the predicates stay exact
+  for (int i = 0; i < 2000; ++i)
+  {
+    const auto ux = static_cast<std::int64_t>(rng() % (2 * kSpan)) - kSpan;
+    const auto uy = static_cast<std::int64_t>(rng() % (2 * kSpan)) - kSpan;
+    in.nodes.push_back(Point{ux, uy});
+    in.depth.push_back(10.0);
+  }
+  // One non-crossing interior constraint family: the 30 points nearest the centre, chained in x order
+  // (x-ordered segments have disjoint x ranges). It must stay clear of the hull: the unconstrained
+  // mesh has a scalloped boundary, and a constraint running along it leaves the triangulated region.
+  std::vector<int> order(in.nodes.size());
+  for (std::size_t i = 0; i < order.size(); ++i)
+  {
+    order[i] = static_cast<int>(i);
+  }
+  const auto &nodes = in.nodes;
+  const auto nearCentre = [&nodes](int a, int b)
+  {
+    const Point &pa = nodes[static_cast<std::size_t>(a)];
+    const Point &pb = nodes[static_cast<std::size_t>(b)];
+    return pa.x * pa.x + pa.y * pa.y < pb.x * pb.x + pb.y * pb.y;
+  };
+  std::sort(order.begin(), order.end(), nearCentre);
+  order.resize(30);
+  std::sort(order.begin(), order.end(), [&nodes](int a, int b)
+            { return nodes[static_cast<std::size_t>(a)].x < nodes[static_cast<std::size_t>(b)].x; });
+  for (std::size_t i = 0; i + 1 < order.size(); ++i)
+  {
+    in.constraints.push_back(ConstraintSegment{order[i], order[i + 1], false});
+  }
+  return in;
+}
+
+FaceKey faceKey(const Triangle &t)
+{
+  FaceKey k{t.a, t.b, t.c};
+  std::sort(k.begin(), k.end());
+  return k;
+}
+
+// Vertices on the hull of a triangulation plus their one-ring: the band a rebuild may legally re-triangulate.
+std::set<int> hullBand(const ConstrainedTriangulation &ct)
+{
+  std::map<EdgeKey, int> uses;
+  std::set<int> band;
+  const auto &tris = ct.mesh.triangles;
+  for (const Triangle &t : tris)
+  {
+    const int cyc[3][2] = {{t.a, t.b}, {t.b, t.c}, {t.c, t.a}};
+    for (const auto &e : cyc)
+    {
+      uses[EdgeKey{std::min(e[0], e[1]), std::max(e[0], e[1])}] += 1;
+    }
+  }
+  for (const auto &kv : uses)
+  {
+    if (kv.second == 1)
+    {
+      band.insert(kv.first.first);
+      band.insert(kv.first.second);
+    }
+  }
+  std::set<int> wide = band;
+  for (const Triangle &t : tris)
+  {
+    const int v[3] = {t.a, t.b, t.c};
+    for (int k = 0; k < 3; ++k)
+    {
+      if (band.count(v[k]) != 0)
+      {
+        wide.insert(v[0]);
+        wide.insert(v[1]);
+        wide.insert(v[2]);
+      }
+    }
+  }
+  return wide;
+}
+
+// Triangles clear of a hull band. The caller passes the UNION of both meshes' bands: a rebuilt mesh
+// scallops its own boundary, so each mesh must be judged against the wider of the two.
+std::set<FaceKey> interiorFaces(const ConstrainedTriangulation &ct, const std::set<int> &band)
+{
+  std::set<FaceKey> out;
+  for (const Triangle &t : ct.mesh.triangles)
+  {
+    if (band.count(t.a) == 0 && band.count(t.b) == 0 && band.count(t.c) == 0)
+    {
+      out.insert(faceKey(t));
+    }
+  }
+  return out;
+}
+
+// Centroid insertions at random faces; returns how many were strictly inside their face.
+int insertRandomly(LiveCdt &mesh, std::mt19937_64 &rng, int steps)
+{
+  int inserted = 0;
+  for (int i = 0; i < steps; ++i)
+  {
+    const int face = static_cast<int>(rng() % static_cast<std::uint64_t>(mesh.faceCount()));
+    const P1Triangle t = mesh.faceP1(face);
+    const Point p = centroid(t);
+    TopologyChange change;
+    inserted += mesh.insert(p, baryDepth(t, p), face, change) >= 0 ? 1 : 0;
+  }
+  return inserted;
+}
+
+CdtLegality legalityOf(const LiveCdt &mesh) { return cdtLegality(mesh.snapshot().ct); }
+
+} // namespace
+
+// Stale owner: a candidate whose face was rewritten by another insertion cannot fire, even though its
+// (x, y) still lies strictly inside a live face. The version test is what stops it: a candidate built on
+// the rewritten slot with the old version is refused as stale before geometry is even looked at.
+LL_TEST(insert_scheduler_stale_owner_never_fires)
+{
+  InsertScheduler sched(quadInput(), {scriptedSource(quadScript())}, blankChart(), SchedulerParams{});
+  const auto first = sched.next();
+  REQUIRE(first.has_value() && first->point.p == kP);
+  REQUIRE(sched.validate(*first) == RejectReason::None);
+  sched.insert(*first);
+
+  const int slot = faceContaining(sched.mesh(), kQ); // the rewritten slot, now holding APD
+  REQUIRE(slot >= 0);
+  CHECK(sched.mesh().version(slot) == 1);
+  InsertCandidate stale; // a point valid on the rewritten face, proposed on the version before it
+  stale.owner = slot;
+  stale.ownerVersion = 0;
+  const P1Triangle live = sched.mesh().faceP1(slot);
+  stale.point.p = centroid(live);
+  stale.point.z = baryDepth(live, stale.point.p);
+  stale.bracketLo = stale.point.z;
+  stale.bracketHi = stale.point.z;
+  stale.spacingM = 1.0;
+  CHECK(sched.validate(stale) == RejectReason::StaleOwner); // the version test, not geometry
+  const int before = sched.mesh().vertexCount();
+  sched.insert(stale);
+  CHECK(sched.mesh().vertexCount() == before); // refused, not inserted
+  CHECK(sched.stats().inserted == 1);
+  const std::vector<AuditRow> refused = rowsOf(sched.audit(), AuditEvent::Rejected);
+  CHECK(refused.size() == 1 && refused[0].reason == RejectReason::StaleOwner);
+}
+
+// Regeneration: Q's need survives the flip as a geometric fact, so the scripted source re-proposes it on
+// the face that now holds it. That is a NEW candidate — new serial, current owner version — journaled as
+// Regenerated with a link to the invalidated one; and it can fire.
+LL_TEST(insert_scheduler_regenerates_a_fresh_candidate)
+{
+  SchedulerParams params;
+  params.budget = 2;
+  InsertScheduler sched(quadInput(), {scriptedSource(quadScript())}, blankChart(), params);
+  const std::vector<AuditRow> generated = rowsOf(sched.audit(), AuditEvent::Generated);
+  REQUIRE(generated.size() == 2);
+  std::optional<AuditRow> oldQ;
+  for (const AuditRow &r : generated)
+  {
+    if (identityOf(r) == kQ)
+    {
+      oldQ = r;
+    }
+  }
+  REQUIRE(oldQ.has_value());
+
+  sched.run();
+
+  const std::vector<AuditRow> regenerated = rowsOf(sched.audit(), AuditEvent::Regenerated);
+  REQUIRE(regenerated.size() == 1);
+  CHECK(identityOf(regenerated[0]) == kQ);
+  CHECK(regenerated[0].link == oldQ->serial);
+  CHECK(regenerated[0].serial > oldQ->serial);
+  CHECK(regenerated[0].ownerVersion != oldQ->ownerVersion);
+  const std::vector<AuditRow> invalidated = rowsOf(sched.audit(), AuditEvent::Invalidated);
+  CHECK(invalidated.size() == 1 && invalidated[0].serial == oldQ->serial);
+  CHECK(sched.stats().inserted == 2);
+  CHECK(sched.stats().regenerated == 1);
+  CHECK(isNode(sched.input(), kQ));
+}
+
+// Group semantics: only the leading point is inserted; the rest of the group is journalled GroupDropped,
+// never executed, and re-proposed as fresh candidates on the new TIN.
+LL_TEST(insert_scheduler_group_is_not_executed_stale)
+{
+  const Point m2{100, 10}; // inside ABP once P is inserted
+  const Point m3{170, 40}; // inside BCP once P is inserted
+  std::vector<Scripted> script;
+  Scripted lead;
+  lead.p = kP;
+  lead.z = 13.0;
+  lead.benefitM = 10.0;
+  lead.group = {InsertPoint{m2, 12.0}, InsertPoint{m3, 14.0}};
+  script.push_back(lead);
+  script.push_back(Scripted{m2, 12.0, 1.0, {}});
+  script.push_back(Scripted{m3, 14.0, 1.0, {}});
+  SchedulerParams params;
+  params.budget = 3;
+  InsertScheduler sched(quadInput(), {scriptedSource(script)}, blankChart(), params);
+  sched.run();
+
+  const std::vector<AuditRow> inserted = rowsOf(sched.audit(), AuditEvent::Inserted);
+  REQUIRE(inserted.size() == 3);
+  CHECK(inserted[0].step == 0 && identityOf(inserted[0]) == kP);
+  const std::vector<AuditRow> dropped = rowsOf(sched.audit(), AuditEvent::GroupDropped);
+  CHECK(dropped.size() == 2);
+  CHECK(hasIdentity(dropped, m2) && hasIdentity(dropped, m3));
+  for (const AuditRow &d : dropped)
+  {
+    CHECK(d.serial == inserted[0].serial); // journalled under the leader's serial
+    CHECK(d.step == inserted[0].step + 1); // by its insertion (events a step causes carry step + 1)
+  }
+  for (const AuditRow &r : inserted)
+  {
+    if (identityOf(r) != kP)
+    {
+      CHECK(r.serial != inserted[0].serial); // fresh candidates, never the dropped members
+    }
+  }
+  CHECK(sched.stats().groupDropped == 2);
+  CHECK(isNode(sched.input(), m2) && isNode(sched.input(), m3));
+}
+
+// Ear collapse: the flat ear is a live candidate when an independent coarse-face candidate wins. The
+// coarse insertion legalizes the chord and rewrites the ear's slot; the ear candidate is Invalidated and
+// never fires, although nothing but its owner version changed about its point.
+LL_TEST(insert_scheduler_ear_collapses_under_a_coarse_insertion)
+{
+  const SparseChart chart = earCollapseChart();
+  const CdtInput in = cdtInputFromChart(chart);
+  const EarFixture fix = locateEar(LiveCdt(in));
+  REQUIRE(fix.ear >= 0 && fix.chordFace >= 0);
+  ChartEvidence evidence(chart, in, SchedulerParams{});
+  std::vector<EvidenceSource> sources{winningChordSource(fix.chordFace)};
+  for (const EvidenceSource &s : evidence.sources())
+  {
+    sources.push_back(s);
+  }
+  SchedulerParams params;
+  params.budget = 3;
+  InsertScheduler sched(in, sources, chart, params);
+  std::optional<AuditRow> earRow;
+  for (const AuditRow &r : rowsOf(sched.audit(), AuditEvent::Generated))
+  {
+    if (r.kind == InsertKind::FlatEar)
+    {
+      earRow = r;
+    }
+  }
+  REQUIRE(earRow.has_value()); // the ear is a live candidate before anything is inserted
+  const Point earPoint = identityOf(*earRow);
+
+  const auto winner = sched.next(); // the independent coarse face outranks the ear
+  REQUIRE(winner.has_value() && winner->owner == fix.chordFace);
+  sched.insert(*winner);
+  bool earInvalidated = false;
+  for (const AuditRow &r : rowsOf(sched.audit(), AuditEvent::Invalidated))
+  {
+    earInvalidated = earInvalidated || (r.serial == earRow->serial && r.step == 1); // by the first insertion
+  }
+  CHECK(earInvalidated);
+  CHECK(sched.mesh().version(fix.ear) == 1); // the flip rewrote the ear's slot
+  CHECK(!flatFace(sched.mesh().faceP1(fix.ear)));
+  CHECK(faceContaining(sched.mesh(), earPoint) >= 0); // its point still lies inside a live face
+
+  sched.run(); // the loop goes on: the stale ear must never fire
+  CHECK(sched.stats().inserted == 3);
+  CHECK(sched.stats().insertedEars == 0);
+  CHECK(!isNode(sched.input(), earPoint));
+  const CdtLegality legal = cdtLegality(sched.tin().ct);
+  CHECK(legal.inverted == 0 && legal.badIncidence == 0 && legal.nonDelaunay == 0 && legal.missingConstraints == 0);
+}
+
+// Determinism: identical input gives byte-identical insertion order, coordinates, heights and final TIN.
+
+bool sameAudit(const std::vector<AuditRow> &a, const std::vector<AuditRow> &b)
+{
+  if (a.size() != b.size())
+  {
+    return false;
+  }
+  for (std::size_t i = 0; i < a.size(); ++i)
+  {
+    const AuditRow &x = a[i];
+    const AuditRow &y = b[i];
+    if (x.step != y.step || x.serial != y.serial || x.kind != y.kind || x.owner != y.owner ||
+        x.ownerVersion != y.ownerVersion || x.x != y.x || x.y != y.y || x.z != y.z || x.bracketLo != y.bracketLo ||
+        x.bracketHi != y.bracketHi || x.benefitM != y.benefitM || x.priority != y.priority ||
+        x.meanEdgeM != y.meanEdgeM || x.targetM != y.targetM || x.event != y.event || x.reason != y.reason ||
+        x.link != y.link)
+    {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool sameMesh(const LiveCdt &a, const LiveCdt &b)
+{
+  if (a.faceCount() != b.faceCount() || a.vertexCount() != b.vertexCount())
+  {
+    return false;
+  }
+  for (int f = 0; f < a.faceCount(); ++f)
+  {
+    const Triangle x = a.face(f);
+    const Triangle y = b.face(f);
+    if (x.a != y.a || x.b != y.b || x.c != y.c || a.version(f) != b.version(f))
+    {
+      return false;
+    }
+  }
+  return true;
+}
+
+std::unique_ptr<InsertScheduler> runChart(const SparseChart &chart, int budget)
+{
+  const CdtInput in = cdtInputFromChart(chart);
+  ChartEvidence evidence(chart, in, SchedulerParams{});
+  SchedulerParams params;
+  params.budget = budget;
+  return std::make_unique<InsertScheduler>(in, evidence.sources(), chart, params);
+}
+
+LL_TEST(insert_scheduler_deterministic)
+{
+  const SparseChart real = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");
+  const SparseChart ear = earCollapseChart();
+  const std::vector<const SparseChart *> charts{&real, &ear};
+  for (const SparseChart *chart : charts)
+  {
+    std::unique_ptr<InsertScheduler> a = runChart(*chart, 60);
+    std::unique_ptr<InsertScheduler> b = runChart(*chart, 60);
+    a->run();
+    b->run();
+    CHECK(a->stats().inserted >= 1);
+    CHECK(sameAudit(a->audit(), b->audit()));
+    CHECK(a->input().nodes == b->input().nodes && a->input().depth == b->input().depth);
+    CHECK(sameMesh(a->mesh(), b->mesh()));
+  }
+}
+
+// Invariants on real data: originals exact, every inserted height inside its bracket, no inverted
+// triangle, constraints untouched, the mesh a constrained Delaunay triangulation, and the product's
+// isobath invariants (#151) on the refined surface.
+
+void checkOriginalsExact(const InsertScheduler &sched, const CdtInput &in)
+{
+  const CdtInput out = sched.input();
+  for (std::size_t i = 0; i < in.nodes.size(); ++i)
+  {
+    if (out.nodes[i] != in.nodes[i] || out.depth[i] != in.depth[i])
+    {
+      CHECK(false);
+      return;
+    }
+  }
+  CHECK(out.nodes.size() == in.nodes.size() + static_cast<std::size_t>(sched.stats().inserted));
+}
+
+void checkBrackets(const std::vector<AuditRow> &audit)
+{
+  for (const AuditRow &r : rowsOf(audit, AuditEvent::Inserted))
+  {
+    CHECK(r.z >= r.bracketLo && r.z <= r.bracketHi);
+  }
+}
+
+void checkTopology(const InsertScheduler &sched, const CdtInput &in)
+{
+  const TinField tin = sched.tin();
+  const CdtLegality legal = cdtLegality(tin.ct);
+  CHECK(legal.inverted == 0 && legal.badIncidence == 0 && legal.nonDelaunay == 0 && legal.missingConstraints == 0);
+  const ConstrainedTriangulation base = delaunayConstrained(in.nodes, in.constraints);
+  CHECK(constraintEdges(tin.ct) == constraintEdges(base));
+}
+
+LL_TEST(insert_scheduler_invariants_hold_on_real_chart)
+{
+  const SparseChart chart = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");
+  const CdtInput in = cdtInputFromChart(chart);
+  std::unique_ptr<InsertScheduler> sched = runChart(chart, 150);
+  sched->run();
+  REQUIRE(sched->stats().inserted > 50);
+  checkOriginalsExact(*sched, in);
+  checkBrackets(sched->audit());
+  checkTopology(*sched, in);
+  const TinField tin = sched->tin();
+  const std::vector<double> levels = densifiedLevels(chart, DensifyParams{});
+  const std::vector<IsoLevel> isos =
+      densifyAdaptive(tin, chart.scaleX, DensifyParams{}, levels, landFaceMask(tin, chart));
+  const IsobathInvariantStats iso = checkIsobathInvariants(tin, chart, isos);
+  CHECK(iso.danglingInteriorEnds == 0);
+  CHECK(iso.isobathOnLand == 0);
+}
+
+// The `densify` default (DECISIONS 2026-12-04): the canonical pipeline puts its insertions on the
+// chart's own mesh. Originals keep exact coordinates and the depths the naive build gives them, and
+// the isobaths pass the #151 invariants. Budget 0 is the naive mesh without a point added.
+LL_TEST(densify_canonical_is_the_chart_plus_insertions)
+{
+  const SparseChart chart = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");
+  CdtInput naive = cdtInputFromChart(chart);
+  resolveWallNodeDepth(buildDcel(delaunayConstrained(naive.nodes, naive.constraints)), naive);
+  CanonicalSurface surface;
+  const std::vector<IsoLevel> isos = densifyChartCanonical(chart, DensifyParams{}, true, surface);
+  CHECK(surface.originalNodeCount == static_cast<int>(naive.nodes.size()));
+  CHECK(surface.stats.inserted > 50);
+  CHECK(surface.stats.insertedCoarse + surface.stats.insertedEars == surface.stats.inserted);
+  CHECK(static_cast<int>(surface.input.nodes.size()) == surface.originalNodeCount + surface.stats.inserted);
+  CHECK(std::equal(naive.nodes.begin(), naive.nodes.end(), surface.input.nodes.begin()));
+  CHECK(std::equal(naive.depth.begin(), naive.depth.end(), surface.input.depth.begin()));
+  const IsobathInvariantStats iso = checkIsobathInvariants(surface.tin, chart, isos);
+  CHECK(iso.danglingInteriorEnds == 0);
+  CHECK(iso.isobathOnLand == 0);
+  SchedulerParams none;
+  none.budget = 0;
+  const CanonicalSurface raw = buildCanonicalSurface(chart, none);
+  CHECK(raw.stats.inserted == 0);
+  CHECK(raw.input.nodes == naive.nodes && raw.input.depth == naive.depth);
+}
+
+// LiveCdt: random centroid insertions under one constraint family keep the mesh a constrained Delaunay
+// triangulation — every free interior edge locally Delaunay, incidence exact, constraints in place.
+LL_TEST(live_cdt_stays_constrained_delaunay)
+{
+  std::mt19937_64 rng(153u);
+  CdtInput in = randomInput(rng);
+  LiveCdt mesh(in);
+  const CdtLegality start = legalityOf(mesh);
+  CHECK(start.inverted == 0 && start.badIncidence == 0 && start.nonDelaunay == 0 && start.missingConstraints == 0);
+  int inserted = 0;
+  for (int round = 0; round < 8; ++round)
+  {
+    inserted += insertRandomly(mesh, rng, 60);
+    const CdtLegality legal = legalityOf(mesh);
+    if (legal.inverted != 0 || legal.badIncidence != 0 || legal.nonDelaunay != 0 || legal.missingConstraints != 0)
+    {
+      CHECK(false);
+      return;
+    }
+  }
+  CHECK(inserted > 470); // degenerate picks (collinear integer centroid) are rare
+  CHECK(mesh.vertexCount() == static_cast<int>(in.nodes.size()) + inserted);
+}
+
+LL_TEST(live_cdt_matches_rebuild_in_the_interior)
+{
+  std::mt19937_64 rng(153u);
+  CdtInput in = randomInput(rng);
+  LiveCdt mesh(in);
+  insertRandomly(mesh, rng, 400);
+  const CdtInput full = mesh.input();
+  const ConstrainedTriangulation rebuild = delaunayConstrained(full.nodes, full.constraints);
+  const ConstrainedTriangulation live = mesh.snapshot().ct;
+  std::set<int> band = hullBand(live);
+  band.merge(hullBand(rebuild));
+  CHECK(interiorFaces(live, band) == interiorFaces(rebuild, band));
+  CHECK(constraintEdges(live) == constraintEdges(rebuild));
+}

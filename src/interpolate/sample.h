@@ -19,6 +19,9 @@ namespace leadline
 // one double division. At original vertex returns its depth EXACTLY (originals-exact).
 [[nodiscard]] double baryDepth(const TinField &tin, int face, Point q);
 
+// Same P1 depth on one raw triangle — for operators that read a live mesh that is not a TinField.
+[[nodiscard]] double baryDepth(const P1Triangle &tri, Point q);
+
 // Localize + sample P1-depth; nullopt if q outside hull.
 [[nodiscard]] std::optional<double> sampleDepth(const TinField &tin, const Dcel &dcel, Point q, int startFace = 0);
 

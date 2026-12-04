@@ -10,10 +10,14 @@
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 
+#include "cdt_input.h"
+#include "dcel.h"
 #include "predicates.h"
 #include "profile/profiler.h"
+#include "tin_field.h"
 
 namespace leadline
 {
@@ -328,16 +332,21 @@ void addIncidence(EdgeMap &m, int u, int v, int ti)
   (et.t[0] < 0 ? et.t[0] : et.t[1]) = ti;
 }
 
+// Register face ti on its three edges.
+void attachTri(EdgeMap &m, int ti, const Triangle &t)
+{
+  addIncidence(m, t.a, t.b, ti);
+  addIncidence(m, t.b, t.c, ti);
+  addIncidence(m, t.c, t.a, ti);
+}
+
 EdgeMap buildEdgeMap(const std::vector<Triangle> &tris)
 {
   EdgeMap m;
   m.reserve(tris.size() * 3);
   for (int ti = 0; ti < static_cast<int>(tris.size()); ++ti)
   {
-    const Triangle &t = tris[static_cast<std::size_t>(ti)];
-    addIncidence(m, t.a, t.b, ti);
-    addIncidence(m, t.b, t.c, ti);
-    addIncidence(m, t.c, t.a, ti);
+    attachTri(m, ti, tris[static_cast<std::size_t>(ti)]);
   }
   return m;
 }
@@ -990,5 +999,266 @@ int IncrementalDelaunay::insertVertex(const Point &p)
 }
 
 Triangulation IncrementalDelaunay::snapshot() const { return impl_->snapshot(); }
+
+// --- 153: live constrained TIN -----------------------------------------------------------------
+// Slot table + edge incidence is the adjacency (as in the constraint phase above); versions make a
+// face slot a provable identity. No slot ever dies: a rewrite is a death and a birth in one slot.
+struct LiveCdt::Impl
+{
+  CdtInput src;                               // vertices / depths (wall-resolved) / constraints, append-only
+  std::vector<Triangle> tris;                 // face slot -> CCW triangle
+  std::vector<std::uint64_t> ver;             // face slot -> version, +1 on every rewrite
+  EdgeMap map;                                // undirected edge -> incident face slots
+  std::unordered_set<std::int64_t> locked;    // constrained / wall edges (packed): never flipped
+  std::vector<ConstraintSegment> constrained; // as built: the constraint list of every snapshot
+  std::vector<unsigned> stamp;                // changed-slot membership stamp for the ring
+  unsigned stampGen = 0;
+};
+
+namespace
+{
+
+int triVertex(const Triangle &t, int k) { return k == 0 ? t.a : (k == 1 ? t.b : t.c); }
+
+// Slot of vertex v in triangle t.
+int vertexSlot(const Triangle &t, int v) { return t.a == v ? 0 : (t.b == v ? 1 : 2); }
+
+const Point &liveVertex(const LiveCdt::Impl &m, int v) { return m.src.nodes[static_cast<std::size_t>(v)]; }
+
+// The old face in `slot` dies (version + 1) and a new one is born with triangle t. Edge incidence is
+// the caller's: detach every old triangle BEFORE any attach, or a shared edge briefly has three faces.
+void rebirthFace(LiveCdt::Impl &m, int slot, const Triangle &t, TopologyChange &chg)
+{
+  m.tris[static_cast<std::size_t>(slot)] = t;
+  ++m.ver[static_cast<std::size_t>(slot)];
+  chg.vanished.push_back(slot);
+  chg.created.push_back(slot);
+}
+
+// Newborn face (version 1) appended to the slot table.
+int appendFace(LiveCdt::Impl &m, const Triangle &t, TopologyChange &chg)
+{
+  const int slot = static_cast<int>(m.tris.size());
+  m.tris.push_back(t);
+  m.ver.push_back(1);
+  m.stamp.resize(m.tris.size(), 0);
+  attachTri(m.map, slot, t);
+  chg.created.push_back(slot);
+  return slot;
+}
+
+// The edge opposite ip in a face, and what a flip would join it to.
+struct FlipTarget
+{
+  int u = -1;
+  int v = -1;
+  int g = -1; // face across the edge (u, v)
+  int y = -1; // apex of that face
+};
+
+// y strictly inside the circumcircle of face t: the edge is not locally Delaunay.
+bool strictlyNonDelaunay(const LiveCdt::Impl &m, const Triangle &t, int y)
+{
+  return inCircle(liveVertex(m, t.a), liveVertex(m, t.b), liveVertex(m, t.c), liveVertex(m, y)) > 0;
+}
+
+// Both faces of the flip x–y are strictly CCW: the quad around the edge is convex.
+bool convexQuad(const LiveCdt::Impl &m, int x, const FlipTarget &e)
+{
+  const Point &px = liveVertex(m, x);
+  const Point &py = liveVertex(m, e.y);
+  return orient2d(px, liveVertex(m, e.u), py) > 0 && orient2d(py, liveVertex(m, e.v), px) > 0;
+}
+
+// Whether the edge opposite ip in face f may flip to the diagonal ip–y: free (not constrained),
+// interior, strictly non-Delaunay, and both new faces strictly CCW (a non-convex quad cannot flip).
+bool mayFlip(const LiveCdt::Impl &m, int f, int ip, FlipTarget &e)
+{
+  const Triangle t = m.tris[static_cast<std::size_t>(f)];
+  const int k = vertexSlot(t, ip);
+  e.u = triVertex(t, (k + 1) % 3);
+  e.v = triVertex(t, (k + 2) % 3);
+  if (m.locked.count(packEdge(e.u, e.v)) != 0)
+  {
+    return false;
+  }
+  e.g = neighborAcross(m.map, e.u, e.v, f);
+  if (e.g < 0)
+  {
+    return false;
+  }
+  e.y = triApex(m.tris[static_cast<std::size_t>(e.g)], e.u, e.v);
+  return strictlyNonDelaunay(m, t, e.y) && convexQuad(m, ip, e);
+}
+
+// Lawson step for the edge opposite the new vertex ip in face f: (x=ip, u, v) with the neighbour (v,
+// u, y). A flip rewrites both slots (versions +1); both new faces re-enter the stack. Detach every
+// old triangle BEFORE any attach, or a shared edge briefly has three faces.
+void legalizeEdge(LiveCdt::Impl &m, int f, int ip, TopologyChange &chg, std::vector<int> &stack)
+{
+  FlipTarget e;
+  if (!mayFlip(m, f, ip, e))
+  {
+    return;
+  }
+  const Triangle t = m.tris[static_cast<std::size_t>(f)];
+  const Triangle gf{ip, e.u, e.y};
+  const Triangle gg{e.y, e.v, ip};
+  detachTri(m.map, e.g, m.tris[static_cast<std::size_t>(e.g)]);
+  detachTri(m.map, f, t);
+  rebirthFace(m, e.g, gg, chg);
+  rebirthFace(m, f, gf, chg);
+  attachTri(m.map, e.g, gg);
+  attachTri(m.map, f, gf);
+  stack.push_back(f);
+  stack.push_back(e.g);
+}
+
+// Lawson legalization of the star around the new vertex ip: every face on the stack contains ip, the
+// edge opposite ip is checked, and both faces of a flip re-enter the stack.
+void legalizeStar(LiveCdt::Impl &m, std::vector<int> stack, int ip, TopologyChange &chg)
+{
+  while (!stack.empty())
+  {
+    const int f = stack.back();
+    stack.pop_back();
+    legalizeEdge(m, f, ip, chg, stack);
+  }
+}
+
+// Surviving faces adjacent to a changed slot: their neighbourhood changed although they did not.
+void collectRing(LiveCdt::Impl &m, const TopologyChange &chg, std::vector<int> &ring)
+{
+  ++m.stampGen;
+  for (const int slot : chg.created)
+  {
+    m.stamp[static_cast<std::size_t>(slot)] = m.stampGen;
+  }
+  for (const int slot : chg.created)
+  {
+    const Triangle &t = m.tris[static_cast<std::size_t>(slot)];
+    for (const std::array<int, 2> &e :
+         {std::array<int, 2>{t.a, t.b}, std::array<int, 2>{t.b, t.c}, std::array<int, 2>{t.c, t.a}})
+    {
+      const int nb = neighborAcross(m.map, e[0], e[1], slot);
+      if (nb >= 0 && m.stamp[static_cast<std::size_t>(nb)] != m.stampGen)
+      {
+        ring.push_back(nb);
+      }
+    }
+  }
+}
+
+void sortUnique(std::vector<int> &v)
+{
+  std::sort(v.begin(), v.end());
+  v.erase(std::unique(v.begin(), v.end()), v.end());
+}
+
+// Insert p strictly inside face f: split f into three, legalize, report the exact change.
+int insertLive(LiveCdt::Impl &m, const Point &p, double z, int f, TopologyChange &chg)
+{
+  const Triangle t = m.tris[static_cast<std::size_t>(f)];
+  if (!strictlyInsideTriangle(liveVertex(m, t.a), liveVertex(m, t.b), liveVertex(m, t.c), p))
+  {
+    return -1;
+  }
+  const int ip = static_cast<int>(m.src.nodes.size());
+  m.src.nodes.push_back(p);
+  m.src.depth.push_back(z);
+  m.src.wallNode.push_back(false);
+  const Triangle f0{t.a, t.b, ip};
+  const Triangle f1{t.b, t.c, ip};
+  const Triangle f2{t.c, t.a, ip};
+  detachTri(m.map, f, t);
+  rebirthFace(m, f, f0, chg);
+  attachTri(m.map, f, f0);
+  const int g1 = appendFace(m, f1, chg);
+  const int g2 = appendFace(m, f2, chg);
+  legalizeStar(m, {f, g1, g2}, ip, chg);
+  collectRing(m, chg, chg.ring);
+  sortUnique(chg.vanished);
+  sortUnique(chg.created);
+  sortUnique(chg.ring);
+  return ip;
+}
+
+void initLive(LiveCdt::Impl &m, const CdtInput &in)
+{
+  m.src = in;
+  const ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
+  if (std::any_of(in.wallNode.begin(), in.wallNode.end(), [](bool w) { return w; }))
+  {
+    resolveWallNodeDepth(buildDcel(ct), m.src);
+  }
+  m.tris = ct.mesh.triangles;
+  m.ver.assign(m.tris.size(), 0);
+  m.stamp.assign(m.tris.size(), 0);
+  m.map = buildEdgeMap(m.tris);
+  m.constrained = ct.constrained;
+  for (const ConstraintSegment &c : m.constrained)
+  {
+    m.locked.insert(packEdge(c.u, c.v));
+  }
+}
+
+} // namespace
+
+LiveCdt::LiveCdt(const CdtInput &in) : impl_(std::make_unique<Impl>()) { initLive(*impl_, in); }
+
+LiveCdt::~LiveCdt() = default;
+LiveCdt::LiveCdt(LiveCdt &&) noexcept = default;
+LiveCdt &LiveCdt::operator=(LiveCdt &&) noexcept = default;
+
+int LiveCdt::faceCount() const { return static_cast<int>(impl_->tris.size()); }
+
+int LiveCdt::vertexCount() const { return static_cast<int>(impl_->src.nodes.size()); }
+
+std::uint64_t LiveCdt::version(int face) const { return impl_->ver[static_cast<std::size_t>(face)]; }
+
+Triangle LiveCdt::face(int face) const { return impl_->tris[static_cast<std::size_t>(face)]; }
+
+P1Triangle LiveCdt::faceP1(int face) const
+{
+  const Triangle t = impl_->tris[static_cast<std::size_t>(face)];
+  return P1Triangle{liveVertex(*impl_, t.a),
+                    liveVertex(*impl_, t.b),
+                    liveVertex(*impl_, t.c),
+                    impl_->src.depth[static_cast<std::size_t>(t.a)],
+                    impl_->src.depth[static_cast<std::size_t>(t.b)],
+                    impl_->src.depth[static_cast<std::size_t>(t.c)]};
+}
+
+const Point &LiveCdt::vertex(int v) const { return liveVertex(*impl_, v); }
+
+double LiveCdt::depth(int v) const { return impl_->src.depth[static_cast<std::size_t>(v)]; }
+
+int LiveCdt::apexAcross(int face, int k) const
+{
+  const Triangle t = impl_->tris[static_cast<std::size_t>(face)];
+  const int u = triVertex(t, (k + 1) % 3);
+  const int v = triVertex(t, (k + 2) % 3);
+  const int g = neighborAcross(impl_->map, u, v, face);
+  return g < 0 ? -1 : triApex(impl_->tris[static_cast<std::size_t>(g)], u, v);
+}
+
+bool LiveCdt::edgeFree(int face, int k) const
+{
+  const Triangle t = impl_->tris[static_cast<std::size_t>(face)];
+  return impl_->locked.count(packEdge(triVertex(t, (k + 1) % 3), triVertex(t, (k + 2) % 3))) == 0;
+}
+
+int LiveCdt::insert(const Point &p, double z, int face, TopologyChange &change)
+{
+  return insertLive(*impl_, p, z, face, change);
+}
+
+TinField LiveCdt::snapshot() const
+{
+  return buildTinField(ConstrainedTriangulation{Triangulation{impl_->src.nodes, impl_->tris}, impl_->constrained},
+                       impl_->src.depth);
+}
+
+const CdtInput &LiveCdt::input() const { return impl_->src; }
 
 } // namespace leadline

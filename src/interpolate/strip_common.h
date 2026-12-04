@@ -12,6 +12,7 @@
 
 #include "cdt_input.h"
 #include "chart.h"
+#include "interpolate/hormann_profile.h"
 #include "point.h"
 #include "quantizer.h"
 
@@ -65,6 +66,19 @@ inline GridKey worldCellKey(const Quantizer &quant, const Point &p, double cellM
   const double wx = static_cast<double>(p.x) / quant.scaleX();
   const double wy = static_cast<double>(p.y) / quant.scaleY();
   return {static_cast<std::int64_t>(std::floor(wx / cellM)), static_cast<std::int64_t>(std::floor(wy / cellM))};
+}
+
+// Chart's own isobath ladder: unique contour levels, ascending (the rungs every strip hangs on).
+inline std::vector<double> ladderLevels(const SparseChart &chart)
+{
+  std::vector<double> out;
+  for (const Contour &c : chart.contours)
+  {
+    out.push_back(c.level);
+  }
+  std::sort(out.begin(), out.end());
+  out.erase(std::unique(out.begin(), out.end()), out.end());
+  return out;
 }
 
 // Exact integer-grid coordinate set of existing mesh nodes for Steiner dedup.
@@ -169,6 +183,134 @@ private:
   const Quantizer &quant_;
   double cell_;
   std::map<Key, std::vector<SoundingEntry>> cells_;
+};
+
+// z clearance kept from the bracket ends so extracted isobaths never touch a source rung.
+inline constexpr double kBracketEps = 1e-6;
+
+// Mean edge length (world metres) of one triangle — grid mean edge is not a length on an anisotropic grid.
+inline double triMeanEdgeM(const Point &a, const Point &b, const Point &c, const Quantizer &quant)
+{
+  return (worldLen(quant, a.x - b.x, a.y - b.y) + worldLen(quant, b.x - c.x, b.y - c.y) +
+          worldLen(quant, c.x - a.x, c.y - a.y)) /
+         3.0;
+}
+
+// Local strip width at p (world metres): distance between the nearest points of rungs i1 and i2.
+// 0.0 when a rung has no stitched geometry.
+inline double stripWidthM(const LevelLines &ll, int i1, int i2, const Point &p, const Quantizer &quant)
+{
+  const std::array<double, 2> pd{static_cast<double>(p.x), static_cast<double>(p.y)};
+  std::array<double, 2> q1{};
+  std::array<double, 2> q2{};
+  if (!ll.nearestOnRung(i1, pd, q1) || !ll.nearestOnRung(i2, pd, q2))
+  {
+    return 0.0;
+  }
+  return worldLen(quant, q2[0] - q1[0], q2[1] - q1[1]);
+}
+
+// Strip bracket of a face: rung pair [i1, i2] with its levels. widthM = local strip width at the face
+// (world metres); 0.0 when the pocket has no honest width.
+struct Bracket
+{
+  bool ok = false;
+  int i1 = -1;
+  int i2 = -1;
+  double l1 = 0.0;
+  double l2 = 0.0;
+  double widthM = 0.0;
+};
+
+// Depth evidence across a pocket's FREE edges: does any neighbour corner sit strictly deeper or
+// shallower? Constrained/wall edges bound the pocket — no morphological neighbour behind them.
+struct PocketEvidence
+{
+  bool deeper = false;
+  bool shallower = false;
+};
+
+// Polarity of a flat pocket at `rung` from its cross-edge evidence: the rung it transitions toward.
+// Mixed evidence (deeper AND shallower) or a missing neighbour rung (open past the charted ladder)
+// refuses the bracket: closed single-rung pockets stay untouched.
+inline Bracket flatBracket(int rung, const PocketEvidence &ev, const std::vector<double> &levels)
+{
+  Bracket out;
+  if (ev.deeper == ev.shallower)
+  {
+    return out;
+  }
+  const int target = ev.deeper ? rung + 1 : rung - 1;
+  if (target < 0 || target >= static_cast<int>(levels.size()))
+  {
+    return out;
+  }
+  out.ok = true;
+  out.i1 = std::min(rung, target);
+  out.i2 = std::max(rung, target);
+  out.l1 = levels[static_cast<std::size_t>(out.i1)];
+  out.l2 = levels[static_cast<std::size_t>(out.i2)];
+  return out;
+}
+
+// Bucket grid over node coordinates for world-metre minimum-spacing queries. Bucketed in world
+// coordinates (per-axis scale), keyed by a std::map so the answer never depends on iteration order.
+class SpacingGrid
+{
+public:
+  SpacingGrid(const std::vector<Point> &nodes, const Quantizer &quant, double cellM)
+      : quant_(quant), cell_(cellM > 0.0 ? cellM : 1.0)
+  {
+    for (const Point &p : nodes)
+    {
+      add(p);
+    }
+  }
+
+  void add(const Point &p) { cells_[worldCellKey(quant_, p, cell_)].push_back(p); }
+
+  // Drop accepted candidates (autoRegime undo keeps the query state consistent with the input).
+  void reset(const std::vector<Point> &nodes)
+  {
+    cells_.clear();
+    for (const Point &p : nodes)
+    {
+      add(p);
+    }
+  }
+
+  [[nodiscard]] bool tooClose(const Point &p, double minSpacingM) const
+  {
+    if (minSpacingM <= 0.0)
+    {
+      return false;
+    }
+    const GridKey base = worldCellKey(quant_, p, cell_);
+    const std::int64_t r = static_cast<std::int64_t>(std::ceil(minSpacingM / cell_));
+    const auto cellBusy = [this, &p, minSpacingM](const GridKey &k)
+    {
+      const auto it = cells_.find(k);
+      return it != cells_.end() &&
+             std::any_of(it->second.begin(), it->second.end(), [this, &p, minSpacingM](const Point &q)
+                         { return worldLen(quant_, p.x - q.x, p.y - q.y) < minSpacingM; });
+    };
+    for (std::int64_t dy = -r; dy <= r; ++dy)
+    {
+      for (std::int64_t dx = -r; dx <= r; ++dx)
+      {
+        if (cellBusy({base.first + dx, base.second + dy}))
+        {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+private:
+  const Quantizer &quant_;
+  double cell_;
+  std::map<GridKey, std::vector<Point>> cells_;
 };
 
 // Nearest OTHER point distance (world metres) — helper of medianSoundingSpacingM.

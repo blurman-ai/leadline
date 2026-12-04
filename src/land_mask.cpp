@@ -16,13 +16,7 @@ namespace leadline
 namespace
 {
 
-struct Bbox
-{
-  double minx = std::numeric_limits<double>::max();
-  double miny = std::numeric_limits<double>::max();
-  double maxx = std::numeric_limits<double>::lowest();
-  double maxy = std::numeric_limits<double>::lowest();
-};
+using Bbox = LandQuery::Box;
 
 void grow(Bbox &b, const Point &p)
 {
@@ -53,34 +47,33 @@ bool inBbox(const Bbox &b, double x, double y)
 // Even-odd ray-cast for one LandArea (exterior + hole segments in one list).
 bool insideArea(const LandArea &area, double qx, double qy) { return boundaryContainsPoint(area.boundary, qx, qy); }
 
-class LandIndex
+} // namespace
+
+LandQuery::LandQuery(const std::vector<LandArea> &land) : land_(&land)
 {
-public:
-  explicit LandIndex(const std::vector<LandArea> &land) : land_(land)
+  boxes_.reserve(land.size());
+  for (const LandArea &a : land)
   {
-    boxes_.reserve(land.size());
-    for (const LandArea &a : land)
+    boxes_.push_back(areaBbox(a));
+  }
+}
+
+bool LandQuery::contains(double x, double y) const
+{
+  for (std::size_t i = 0; i < land_->size(); ++i)
+  {
+    if (inBbox(boxes_[i], x, y) && insideArea((*land_)[i], x, y))
     {
-      boxes_.push_back(areaBbox(a));
+      return true;
     }
   }
+  return false;
+}
 
-  [[nodiscard]] bool contains(double x, double y) const
-  {
-    for (std::size_t i = 0; i < land_.size(); ++i)
-    {
-      if (inBbox(boxes_[i], x, y) && insideArea(land_[i], x, y))
-      {
-        return true;
-      }
-    }
-    return false;
-  }
+bool LandQuery::contains(Point q) const { return contains(static_cast<double>(q.x), static_cast<double>(q.y)); }
 
-private:
-  const std::vector<LandArea> &land_;
-  std::vector<Bbox> boxes_;
-};
+namespace
+{
 
 // Triangle vertices are CCW (cdt invariant), so all three exact orientations are >= 0 inside.
 bool pointInTriangle(const Point &a, const Point &b, const Point &c, const Point &p)
@@ -255,7 +248,7 @@ private:
   int ny_ = 1;
 };
 
-bool faceOnLand(const LandIndex &index, const LandSegmentIndex &segIndex, const TinField &tin, int face)
+bool faceOnLand(const LandQuery &index, const LandSegmentIndex &segIndex, const TinField &tin, int face)
 {
   const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
   const std::vector<Point> &v = tin.ct.mesh.vertices;
@@ -310,7 +303,7 @@ std::vector<bool> landFaceMask(const TinField &tin, const SparseChart &chart)
   {
     return mask;
   }
-  const LandIndex index(chart.land);
+  const LandQuery index(chart.land);
   const LandSegmentIndex segIndex(chart.land);
   for (int f = 0; f < static_cast<int>(mask.size()); ++f)
   {

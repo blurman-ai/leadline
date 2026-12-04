@@ -1,7 +1,11 @@
 #include "validate/geometry_check.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <map>
+#include <set>
+#include <utility>
 
 #include "predicates.h"
 
@@ -100,6 +104,69 @@ void checkDcel(const TinField &tin, const Dcel &dcel, std::vector<Violation> &ou
   }
 }
 
+// Undirected edge of a triangulation and how faces use it (#153 legality audit).
+struct EdgeUse
+{
+  int faces[2] = {-1, -1};
+  int count = 0;
+  int dirSum = 0; // +1 for each face that walks the edge low->high, -1 for high->low
+};
+
+using EdgeKey = std::pair<int, int>;
+
+std::set<EdgeKey> lockedEdges(const ConstrainedTriangulation &ct)
+{
+  std::set<EdgeKey> out;
+  for (const ConstraintSegment &c : ct.constrained)
+  {
+    out.insert({std::min(c.u, c.v), std::max(c.u, c.v)});
+  }
+  return out;
+}
+
+void useEdges(const Triangle &t, int face, std::map<EdgeKey, EdgeUse> &edges)
+{
+  const int cyc[3][2] = {{t.a, t.b}, {t.b, t.c}, {t.c, t.a}};
+  for (int k = 0; k < 3; ++k)
+  {
+    EdgeUse &e = edges[{std::min(cyc[k][0], cyc[k][1]), std::max(cyc[k][0], cyc[k][1])}];
+    e.faces[e.count < 2 ? e.count : 1] = face;
+    ++e.count;
+    e.dirSum += cyc[k][0] < cyc[k][1] ? 1 : -1;
+  }
+}
+
+// Apex of the face across an interior edge (the vertex that is not on the edge), or -1.
+int oppositeApex(const ConstrainedTriangulation &ct, const EdgeKey &e, int face)
+{
+  const Triangle &t = ct.mesh.triangles[static_cast<std::size_t>(face)];
+  if (t.a != e.first && t.a != e.second)
+  {
+    return t.a;
+  }
+  return (t.b != e.first && t.b != e.second) ? t.b : t.c;
+}
+
+void auditEdge(const ConstrainedTriangulation &ct, const EdgeKey &key, const EdgeUse &e,
+               const std::set<EdgeKey> &locked, CdtLegality &out)
+{
+  if (e.count > 2 || (e.count == 2 && e.dirSum != 0))
+  {
+    ++out.badIncidence;
+  }
+  if (e.count != 2 || locked.count(key) != 0)
+  {
+    return;
+  }
+  const Triangle &t1 = ct.mesh.triangles[static_cast<std::size_t>(e.faces[0])];
+  const std::vector<Point> &v = ct.mesh.vertices;
+  if (inCircle(v[static_cast<std::size_t>(t1.a)], v[static_cast<std::size_t>(t1.b)], v[static_cast<std::size_t>(t1.c)],
+               v[static_cast<std::size_t>(oppositeApex(ct, key, e.faces[1]))]) > 0)
+  {
+    ++out.nonDelaunay;
+  }
+}
+
 } // namespace
 
 const char *violationKindName(ViolationKind k)
@@ -119,6 +186,33 @@ std::vector<Violation> geometrySmokeCheck(const TinField &tin, const Dcel &dcel)
   checkTriangles(tin, violations);
   checkDcel(tin, dcel, violations);
   return violations;
+}
+
+CdtLegality cdtLegality(const ConstrainedTriangulation &ct)
+{
+  CdtLegality out;
+  const std::vector<Point> &v = ct.mesh.vertices;
+  std::map<EdgeKey, EdgeUse> edges;
+  for (std::size_t f = 0; f < ct.mesh.triangles.size(); ++f)
+  {
+    const Triangle &t = ct.mesh.triangles[f];
+    if (orient2d(v[static_cast<std::size_t>(t.a)], v[static_cast<std::size_t>(t.b)],
+                 v[static_cast<std::size_t>(t.c)]) <= 0)
+    {
+      ++out.inverted;
+    }
+    useEdges(t, static_cast<int>(f), edges);
+  }
+  const std::set<EdgeKey> locked = lockedEdges(ct);
+  for (const auto &kv : edges)
+  {
+    auditEdge(ct, kv.first, kv.second, locked, out);
+  }
+  for (const EdgeKey &e : locked)
+  {
+    out.missingConstraints += edges.find(e) == edges.end() ? 1 : 0;
+  }
+  return out;
 }
 
 void writeViolations(std::FILE *out, const std::vector<Violation> &violations)

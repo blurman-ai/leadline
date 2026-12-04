@@ -134,16 +134,23 @@ HormannSample hormannAt(const LevelLines &ll, const std::array<double, 2> &p, do
   return out;
 }
 
-HormannSample hormannAtDepth(const LevelLines &ll, const std::array<double, 2> &p, double zRef)
+int rungPairAt(const LevelLines &ll, double zRef)
 {
   for (std::size_t i = 0; i + 1 < ll.levels.size(); ++i)
   {
     if (zRef >= ll.levels[i] && zRef <= ll.levels[i + 1])
     {
-      return hormannAt(ll, p, ll.levels[i], ll.levels[i + 1]);
+      return static_cast<int>(i);
     }
   }
-  return HormannSample{};
+  return -1;
+}
+
+HormannSample hormannAtDepth(const LevelLines &ll, const std::array<double, 2> &p, double zRef)
+{
+  const int i = rungPairAt(ll, zRef);
+  return i < 0 ? HormannSample{}
+               : hormannAt(ll, p, ll.levels[static_cast<std::size_t>(i)], ll.levels[static_cast<std::size_t>(i) + 1]);
 }
 
 double hormannPrior(const HormannSample &s, bool c1Wanted, bool forceLin)

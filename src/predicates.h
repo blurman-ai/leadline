@@ -23,4 +23,8 @@ namespace leadline
 // Exact: sign products of orient2d only.
 [[nodiscard]] bool segProperlyCross(const Point &a, const Point &b, const Point &c, const Point &d);
 
+// q strictly inside the CCW triangle (a,b,c): exact orient2d > 0 on all three edges. A q on an edge
+// or a vertex is NOT inside — the test that keeps inserted points away from constructed intersections.
+[[nodiscard]] bool strictlyInsideTriangle(const Point &a, const Point &b, const Point &c, const Point &q);
+
 } // namespace leadline

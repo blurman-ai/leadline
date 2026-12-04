@@ -80,6 +80,8 @@ add_library(leadline_core
   src/interpolate/depare_index.cpp
   src/interpolate/strip_refine.cpp
   src/interpolate/strip_relax.cpp
+  src/interpolate/insert_scheduler.cpp
+  src/interpolate/insert_generators.cpp
   src/interpolate/ddt.cpp
   src/validate/error_metrics.cpp
   src/validate/iso_eye.cpp
@@ -348,6 +350,10 @@ target_link_libraries(grid_to_chart PRIVATE leadline_core)
 add_executable(crossband_bench tools/crossband_bench.cpp)
 target_link_libraries(crossband_bench PRIVATE leadline_core)
 
+# --- #153: insertion scheduler lab (candidate audit + insertion-map rows for plot_insertion_map.py) ---
+add_executable(insert_lab tools/insert_lab.cpp)
+target_link_libraries(insert_lab PRIVATE leadline_core)
+
 # --- elastic-kinks lab: patch crop + 2D edge-kink tension eyes -----------------------
 add_executable(patch_lab tools/patch_lab.cpp)
 target_link_libraries(patch_lab PRIVATE leadline_core)
@@ -437,6 +443,7 @@ add_executable(leadline_tests
   tests/strip_relax_test.cpp
   tests/strip_pipeline_test.cpp
   tests/isobath_invariant_test.cpp
+  tests/insert_scheduler_test.cpp
 )
 target_include_directories(leadline_tests PRIVATE tests)
 target_compile_definitions(leadline_tests PRIVATE

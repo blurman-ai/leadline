@@ -83,4 +83,62 @@ private:
   std::unique_ptr<Impl> impl_;
 };
 
+struct CdtInput;
+struct P1Triangle;
+struct TinField;
+
+// --- Live constrained TIN (task 153) -----------------------------------------------------------
+// What one local insertion did to the face set. Slots are stable: a slot whose triangle was rewritten
+// died and a new face was born in it (version + 1).
+struct TopologyChange
+{
+  std::vector<int> vanished; // slots rewritten by the insertion (split target + flipped pairs)
+  std::vector<int> created;  // newborn live faces: rewritten slots + appended slots
+  std::vector<int> ring;     // surviving faces adjacent to a vanished/created face (sorted, unique)
+};
+
+// Long-lived constrained TIN: built once from CdtInput, then updated ONE point at a time without a
+// rebuild — the owner-face identity the insertion scheduler needs. Face slot k of a fresh mesh is
+// triangle k of delaunayConstrained (the TinField / Dcel index); every rewrite bumps the slot's
+// version, so a candidate can prove its owner is still the same topological object.
+// One insertion = split the containing face + Lawson legalization (free interior edges only:
+// constrained and wall edges never flip). Originals are immutable, inserted vertices append. Outside
+// created ∪ ring every face keeps its triangle, its neighbours and its version. Deterministic.
+class LiveCdt
+{
+public:
+  explicit LiveCdt(const CdtInput &in);
+  ~LiveCdt();
+  LiveCdt(const LiveCdt &) = delete;
+  LiveCdt &operator=(const LiveCdt &) = delete;
+  LiveCdt(LiveCdt &&) noexcept;
+  LiveCdt &operator=(LiveCdt &&) noexcept;
+
+  [[nodiscard]] int faceCount() const;
+  [[nodiscard]] int vertexCount() const;
+  [[nodiscard]] std::uint64_t version(int face) const;
+  [[nodiscard]] Triangle face(int face) const;
+  // The same face as a raw P1 triangle (corners + depths), for the shared face helpers.
+  [[nodiscard]] P1Triangle faceP1(int face) const;
+  [[nodiscard]] const Point &vertex(int v) const;
+  [[nodiscard]] double depth(int v) const;
+  // Apex of the face across edge k (the edge opposite vertex k); -1 on the convex hull.
+  [[nodiscard]] int apexAcross(int face, int k) const;
+  // Edge k is free: neither constrained nor a wall (walls are constrained too).
+  [[nodiscard]] bool edgeFree(int face, int k) const;
+  // Insert p strictly inside `face` (exact orient2d; anything else returns -1 and changes nothing).
+  // Returns the new vertex index and reports what the insertion changed.
+  int insert(const Point &p, double z, int face, TopologyChange &change);
+  // Current mesh as a TinField: live faces in slot order, constraints as built.
+  [[nodiscard]] TinField snapshot() const;
+  // The input with wall depths resolved and inserted vertices appended as free nodes.
+  [[nodiscard]] const CdtInput &input() const;
+
+  // Defined in .cpp: slot table + edge incidence. Named by the local helpers there.
+  struct Impl;
+
+private:
+  std::unique_ptr<Impl> impl_;
+};
+
 } // namespace leadline
