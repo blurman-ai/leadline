@@ -85,6 +85,70 @@ LL_TEST(contour_morph_drops_unsupported_open_tails)
   CHECK(r.stats.dropped > 0);
 }
 
+// Sounding fusion side rule on parallel rungs: a shallower-than-z* sounding inside the strip forces
+// the line onto its deep side. With consistent dense evidence the whole reach migrates there instead
+// of oscillating around individual points, and the correct-side invariant is exact on this fixture.
+LL_TEST(contour_morph_fusion_migrates_deep_of_shallow_soundings)
+{
+  SparseChart c = parallelChart();
+  for (int x = 0; x <= 10000; x += 1000)
+  {
+    c.soundings.push_back(Sounding{Point{x, 200}, 80.0, SoundingRole::Cartographic});
+  }
+  const MorphResult backbone = buildMorphLines(c, 50.0, 200.0, 1.0 / 3.0, CorrMethod::Nearest);
+  SoundingFusionParams params;
+  params.shallowLevel = 50.0;
+  params.deepLevel = 200.0;
+  params.targetLevel = 100.0;
+  params.influenceM = 1000.0;
+  params.clearanceM = 20.0;
+  const FusedMorphResult fused = fuseMorphWithSoundings(c, backbone, params);
+  REQUIRE(!fused.morph.lines.empty());
+  CHECK(fused.fusion.insideSoundings == 11);
+  CHECK(fused.fusion.shallowEvidence == 11);
+  CHECK(fused.fusion.deepEvidence == 0);
+  CHECK(fused.fusion.shiftedVertices == static_cast<int>(fused.morph.lines.front().pts.size()));
+  for (const auto &p : fused.morph.lines.front().pts)
+  {
+    CHECK(std::abs(p[1] - 220.0) < 1e-9);
+  }
+  CHECK(fused.fusion.violationsBefore == 11);
+  CHECK(fused.fusion.violationsAfter == 0);
+
+  const FusedMorphResult again = fuseMorphWithSoundings(c, backbone, params);
+  CHECK(again.morph.lines.front().pts == fused.morph.lines.front().pts);
+  CHECK(again.fusion.violationsAfter == fused.fusion.violationsAfter);
+}
+
+// Opposite side rule: a deeper-than-z* sounding forces the line onto its shallow side. The target
+// depth is only the classifier; the horizontal displacement follows the strip frame, not a depth fit.
+LL_TEST(contour_morph_fusion_moves_shallow_of_deep_soundings)
+{
+  SparseChart c = parallelChart();
+  for (int x = 0; x <= 10000; x += 1000)
+  {
+    c.soundings.push_back(Sounding{Point{x, 120}, 120.0, SoundingRole::Cartographic});
+  }
+  const MorphResult backbone = buildMorphLines(c, 50.0, 200.0, 1.0 / 3.0, CorrMethod::Nearest);
+  SoundingFusionParams params;
+  params.shallowLevel = 50.0;
+  params.deepLevel = 200.0;
+  params.targetLevel = 100.0;
+  params.influenceM = 1000.0;
+  params.clearanceM = 20.0;
+  const FusedMorphResult fused = fuseMorphWithSoundings(c, backbone, params);
+  REQUIRE(!fused.morph.lines.empty());
+  CHECK(fused.fusion.insideSoundings == 11);
+  CHECK(fused.fusion.shallowEvidence == 0);
+  CHECK(fused.fusion.deepEvidence == 11);
+  for (const auto &p : fused.morph.lines.front().pts)
+  {
+    CHECK(std::abs(p[1] - 100.0) < 1e-9);
+  }
+  CHECK(fused.fusion.violationsBefore == 11);
+  CHECK(fused.fusion.violationsAfter == 0);
+}
+
 // Synthetic curvy valley (#145 fixture): construction is deterministic and reports honest partial
 // support rather than assuming one-component complete coverage.
 LL_TEST(contour_morph_curvy_scene_deterministic)

@@ -8,6 +8,8 @@
 #include <map>
 #include <utility>
 
+#include "geomorph/strip_frame.h"
+
 namespace leadline
 {
 
@@ -222,6 +224,17 @@ bool connectable(const Anchor &a, const Anchor &b)
   return a.valid && b.valid && a.targetLine >= 0 && a.targetLine == b.targetLine;
 }
 
+double polylineLengthM(const std::vector<Vec2> &pts, bool closed)
+{
+  double length = 0.0;
+  const std::size_t nseg = pts.size() - 1 + (closed ? 1 : 0);
+  for (std::size_t i = 0; i < nseg; ++i)
+  {
+    length += dist(pts[i], pts[(i + 1) % pts.size()]);
+  }
+  return length;
+}
+
 struct RunInfo
 {
   std::vector<Vec2> pts;
@@ -250,11 +263,7 @@ void appendRun(MorphResult &out, const RunInfo &info)
     p[0] /= kMmPerM;
     p[1] /= kMmPerM;
   }
-  const std::size_t nseg = line.pts.size() - 1 + (line.closed ? 1 : 0);
-  for (std::size_t i = 0; i < nseg; ++i)
-  {
-    line.lengthM += dist(line.pts[i], line.pts[(i + 1) % line.pts.size()]);
-  }
+  line.lengthM = polylineLengthM(line.pts, line.closed);
   out.stats.lengthM += line.lengthM;
   out.lines.push_back(line);
 }
@@ -404,6 +413,286 @@ void buildOneLine(const ContourLine &line, const MorphBuild &build, int lineIdx,
   emitRuns(line, anchors, out, lineIdx);
 }
 
+enum class SoundingSide : std::uint8_t
+{
+  Exact,
+  LineDeeper,
+  LineShallower
+};
+
+SoundingSide sideOf(double depth, double target)
+{
+  if (depth < target)
+  {
+    return SoundingSide::LineDeeper;
+  }
+  return depth > target ? SoundingSide::LineShallower : SoundingSide::Exact;
+}
+
+struct StripSounding
+{
+  Vec2 pos{};
+  StripFrame frame;
+  SoundingSide side = SoundingSide::Exact;
+};
+
+struct FusionFrame
+{
+  const SegmentIndex &shallow;
+  const SegmentIndex &deep;
+  const SoundingFusionParams &params;
+};
+
+std::vector<StripSounding> collectStripSoundings(const SparseChart &chart, const FusionFrame &fusion,
+                                                 SoundingFusionStats &stats)
+{
+  const Quantizer quant(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
+  std::vector<StripSounding> out;
+  for (const Sounding &s : chart.soundings)
+  {
+    if (s.role != SoundingRole::Cartographic)
+    {
+      continue;
+    }
+    const Vec2 p{quant.toWorldX(s.pos.x), quant.toWorldY(s.pos.y)};
+    const StripFrame frame = stripFrameAt(fusion.shallow, fusion.deep, p);
+    if (!frame.inside(-1.0))
+    {
+      continue;
+    }
+    const SoundingSide side = sideOf(s.depth, fusion.params.targetLevel);
+    ++stats.insideSoundings;
+    stats.shallowEvidence += side == SoundingSide::LineDeeper ? 1 : 0;
+    stats.deepEvidence += side == SoundingSide::LineShallower ? 1 : 0;
+    out.push_back(StripSounding{p, frame, side});
+  }
+  return out;
+}
+
+struct FusionWork
+{
+  const SegmentIndex &shallow;
+  const SegmentIndex &deep;
+  const std::vector<StripSounding> &soundings;
+  const SoundingFusionParams &params;
+  SoundingFusionStats &stats;
+  double shiftSum = 0.0;
+};
+
+struct ShiftBounds
+{
+  double lower = -std::numeric_limits<double>::infinity();
+  double upper = std::numeric_limits<double>::infinity();
+  double lowerWeight = 0.0;
+  double upperWeight = 0.0;
+  int lowerCount = 0;
+  int upperCount = 0;
+
+  [[nodiscard]] bool constrained() const { return lowerCount + upperCount > 0; }
+  [[nodiscard]] bool conflicted() const { return lower > upper; }
+
+  void addLower(double shift, double weight)
+  {
+    ++lowerCount;
+    lowerWeight += weight;
+    lower = std::max(lower, shift);
+  }
+
+  void addUpper(double shift, double weight)
+  {
+    ++upperCount;
+    upperWeight += weight;
+    upper = std::min(upper, shift);
+  }
+
+  void dropWeakerSide()
+  {
+    if (lowerWeight >= upperWeight)
+    {
+      upper = std::numeric_limits<double>::infinity();
+    }
+    else
+    {
+      lower = -std::numeric_limits<double>::infinity();
+    }
+  }
+};
+
+ShiftBounds boundsForVertex(const Vec2 &p, const StripFrame &vertexFrame, const FusionWork &work)
+{
+  ShiftBounds out;
+  for (const StripSounding &s : work.soundings)
+  {
+    if (s.side == SoundingSide::Exact)
+    {
+      continue;
+    }
+    const double d = dist(p, s.pos);
+    const bool separated = work.shallow.crossesAny(p, s.pos) || work.deep.crossesAny(p, s.pos);
+    if (d > work.params.influenceM || separated)
+    {
+      continue;
+    }
+    const double weight = 1.0 / (d + 1.0);
+    if (s.side == SoundingSide::LineDeeper)
+    {
+      out.addLower(s.frame.crossM + work.params.clearanceM - vertexFrame.crossM, weight);
+    }
+    else
+    {
+      out.addUpper(s.frame.crossM - work.params.clearanceM - vertexFrame.crossM, weight);
+    }
+  }
+  return out;
+}
+
+double clampToBounds(double shift, const ShiftBounds &bounds) { return std::clamp(shift, bounds.lower, bounds.upper); }
+
+double smoothedShiftAt(const std::vector<double> &shifts, int at, bool closed)
+{
+  const int n = static_cast<int>(shifts.size());
+  if (n == 1)
+  {
+    return shifts[0];
+  }
+  if (closed)
+  {
+    const int prev = (at + n - 1) % n;
+    const int next = (at + 1) % n;
+    return 0.5 * shifts[static_cast<std::size_t>(at)] +
+           0.25 * (shifts[static_cast<std::size_t>(prev)] + shifts[static_cast<std::size_t>(next)]);
+  }
+  if (at == 0)
+  {
+    return 0.5 * (shifts[0] + shifts[1]);
+  }
+  if (at + 1 == n)
+  {
+    return 0.5 * (shifts[static_cast<std::size_t>(n - 1)] + shifts[static_cast<std::size_t>(n - 2)]);
+  }
+  return 0.5 * shifts[static_cast<std::size_t>(at)] +
+         0.25 * (shifts[static_cast<std::size_t>(at - 1)] + shifts[static_cast<std::size_t>(at + 1)]);
+}
+
+void smoothShifts(std::vector<double> &shifts, const std::vector<ShiftBounds> &bounds, bool closed, int passes)
+{
+  for (int pass = 0; pass < passes; ++pass)
+  {
+    const std::vector<double> before = shifts;
+    for (std::size_t i = 0; i < shifts.size(); ++i)
+    {
+      shifts[i] = clampToBounds(smoothedShiftAt(before, static_cast<int>(i), closed), bounds[i]);
+    }
+  }
+}
+
+std::vector<double> lineShiftPlan(const MorphLine &line, const std::vector<StripFrame> &frames, FusionWork &work)
+{
+  std::vector<ShiftBounds> bounds(line.pts.size());
+  std::vector<double> shifts(line.pts.size(), 0.0);
+  for (std::size_t i = 0; i < line.pts.size(); ++i)
+  {
+    if (!frames[i].inside(-1.0))
+    {
+      continue;
+    }
+    bounds[i] = boundsForVertex(line.pts[i], frames[i], work);
+    if (bounds[i].conflicted())
+    {
+      ++work.stats.conflictedVertices;
+      bounds[i].dropWeakerSide();
+    }
+    work.stats.constrainedVertices += bounds[i].constrained() ? 1 : 0;
+    shifts[i] = clampToBounds(0.0, bounds[i]);
+  }
+  smoothShifts(shifts, bounds, line.closed, work.params.smoothPasses);
+  return shifts;
+}
+
+void applyLineShifts(MorphLine &line, const std::vector<StripFrame> &frames, const std::vector<double> &shifts,
+                     FusionWork &work)
+{
+  for (std::size_t i = 0; i < line.pts.size(); ++i)
+  {
+    const double shift = shifts[i];
+    if (shift == 0.0)
+    {
+      continue;
+    }
+    line.pts[i][0] += frames[i].axis[0] * shift;
+    line.pts[i][1] += frames[i].axis[1] * shift;
+    ++work.stats.shiftedVertices;
+    work.shiftSum += std::abs(shift);
+    work.stats.maxShiftM = std::max(work.stats.maxShiftM, std::abs(shift));
+  }
+  line.lengthM = polylineLengthM(line.pts, line.closed);
+}
+
+void deformOneLine(MorphLine &line, FusionWork &work)
+{
+  std::vector<StripFrame> frames;
+  frames.reserve(line.pts.size());
+  for (const Vec2 &p : line.pts)
+  {
+    frames.push_back(stripFrameAt(work.shallow, work.deep, p));
+  }
+  const std::vector<double> shifts = lineShiftPlan(line, frames, work);
+  applyLineShifts(line, frames, shifts, work);
+}
+
+template <typename F> void forEachMorphSegment(const MorphResult &morph, F &&visit)
+{
+  for (const MorphLine &line : morph.lines)
+  {
+    const std::size_t nseg = line.pts.size() - 1 + (line.closed ? 1 : 0);
+    for (std::size_t i = 0; i < nseg; ++i)
+    {
+      visit(line.pts[i], line.pts[(i + 1) % line.pts.size()]);
+    }
+  }
+}
+
+std::vector<std::pair<Vec2, Vec2>> morphPairs(const MorphResult &morph)
+{
+  std::vector<std::pair<Vec2, Vec2>> out;
+  forEachMorphSegment(morph, [&out](const Vec2 &a, const Vec2 &b) { out.push_back({a, b}); });
+  return out;
+}
+
+int countViolations(const std::vector<StripSounding> &soundings, const SegmentIndex &shallow, const SegmentIndex &deep,
+                    const MorphResult &morph)
+{
+  SegmentIndex lineIdx;
+  lineIdx.build(morphPairs(morph));
+  int violations = 0;
+  for (const StripSounding &s : soundings)
+  {
+    if (s.side == SoundingSide::Exact)
+    {
+      continue;
+    }
+    Vec2 onLine{};
+    if (!lineIdx.nearest(s.pos, onLine))
+    {
+      continue;
+    }
+    const StripFrame lineFrame = stripFrameAt(shallow, deep, onLine);
+    const bool shallowViolated = s.side == SoundingSide::LineDeeper && lineFrame.crossM <= s.frame.crossM;
+    const bool deepViolated = s.side == SoundingSide::LineShallower && lineFrame.crossM >= s.frame.crossM;
+    violations += shallowViolated || deepViolated ? 1 : 0;
+  }
+  return violations;
+}
+
+void recomputeMorphLength(MorphResult &morph)
+{
+  morph.stats.lengthM = 0.0;
+  for (MorphLine &line : morph.lines)
+  {
+    morph.stats.lengthM += line.lengthM;
+  }
+}
+
 } // namespace
 
 MorphResult buildMorphLines(const SparseChart &chart, double l1, double l2, double fraction, CorrMethod method)
@@ -430,19 +719,37 @@ MorphResult buildMorphLines(const SparseChart &chart, double l1, double l2, doub
   return out;
 }
 
+FusedMorphResult fuseMorphWithSoundings(const SparseChart &chart, const MorphResult &backbone,
+                                        const SoundingFusionParams &params)
+{
+  FusedMorphResult out;
+  out.morph = backbone;
+  const Quantizer quant(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
+  const SegmentIndex shallow = indexWorldSegments(worldLevelSegments(chart, params.shallowLevel, quant));
+  const SegmentIndex deep = indexWorldSegments(worldLevelSegments(chart, params.deepLevel, quant));
+  if (shallow.empty() || deep.empty() || out.morph.lines.empty() || params.influenceM <= 0.0)
+  {
+    return out;
+  }
+  const FusionFrame frame{shallow, deep, params};
+  const std::vector<StripSounding> soundings = collectStripSoundings(chart, frame, out.fusion);
+  out.fusion.violationsBefore = countViolations(soundings, shallow, deep, out.morph);
+  FusionWork work{shallow, deep, soundings, params, out.fusion};
+  for (MorphLine &line : out.morph.lines)
+  {
+    deformOneLine(line, work);
+  }
+  out.fusion.meanAbsShiftM = out.fusion.shiftedVertices > 0 ? work.shiftSum / out.fusion.shiftedVertices : 0.0;
+  recomputeMorphLength(out.morph);
+  out.fusion.violationsAfter = countViolations(soundings, shallow, deep, out.morph);
+  return out;
+}
+
 std::vector<Segment> morphSegments(const MorphResult &morph, const Quantizer &quant)
 {
   std::vector<Segment> out;
-  for (const MorphLine &line : morph.lines)
-  {
-    const std::size_t nseg = line.pts.size() - 1 + (line.closed ? 1 : 0);
-    for (std::size_t i = 0; i < nseg; ++i)
-    {
-      const Vec2 &a = line.pts[i];
-      const Vec2 &b = line.pts[(i + 1) % line.pts.size()];
-      out.push_back(Segment{quant.toGrid(a[0], a[1]), quant.toGrid(b[0], b[1])});
-    }
-  }
+  forEachMorphSegment(morph, [&out, &quant](const Vec2 &a, const Vec2 &b)
+                      { out.push_back(Segment{quant.toGrid(a[0], a[1]), quant.toGrid(b[0], b[1])}); });
   return out;
 }
 

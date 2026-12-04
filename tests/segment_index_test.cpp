@@ -103,6 +103,21 @@ LL_TEST(segment_index_crosses_any_barriers)
   CHECK(!idx.crossesAny(std::array<double, 2>{100, 200}, std::array<double, 2>{200, 200})); // endpoint touch only
 }
 
+LL_TEST(segment_index_crosses_any_descends_from_root_in_packed_tree)
+{
+  // More than one leaf: x=200 is packed outside the first leaf, so starting traversal at node 0
+  // (a leaf) misses it. The crossing query must descend from the root, exactly like nearest().
+  std::vector<std::pair<Point, Point>> walls;
+  for (int x = 0; x <= 230; x += 10)
+  {
+    walls.push_back({Point{x, 0}, Point{x, 100}});
+  }
+  SegmentIndex idx;
+  idx.build(walls);
+  CHECK(idx.crossesAny(std::array<double, 2>{195, 50}, std::array<double, 2>{205, 50}));
+  CHECK(!idx.crossesAny(std::array<double, 2>{196, 50}, std::array<double, 2>{199, 50}));
+}
+
 LL_TEST(segment_index_empty_and_single)
 {
   SegmentIndex idx;

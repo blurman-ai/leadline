@@ -112,6 +112,7 @@ add_library(leadline_core
   src/geomorph/contour_correspondence.cpp
   src/geomorph/contour_morph.cpp
   src/geomorph/segment_index.cpp
+  src/geomorph/strip_frame.cpp
   src/geomorph/contour_slope_line.cpp
   src/geomorph/thalweg.cpp
   src/geomorph/carve.cpp

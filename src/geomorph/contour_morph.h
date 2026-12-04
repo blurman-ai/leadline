@@ -46,6 +46,47 @@ struct MorphResult
   MorphStats stats;
 };
 
+// Sounding-constraint fusion inputs and numerical scales. Levels are part of the input, not tuning:
+// targetLevel is z*. `influenceM` is the spatial support over which discrete soundings constrain one
+// line vertex; `clearanceM` is the horizontal clearance kept so correct-side means a visible side,
+// not a machine-epsilon tie. Laplacian smoothPasses propagate a consistent local migration instead of
+// drawing a notch around every isolated sounding.
+struct SoundingFusionParams
+{
+  double shallowLevel = 0.0;
+  double deepLevel = 0.0;
+  double targetLevel = 0.0;
+  double influenceM = 500.0;
+  double clearanceM = 20.0;
+  int smoothPasses = 8;
+};
+
+struct SoundingFusionStats
+{
+  int insideSoundings = 0;
+  int shallowEvidence = 0; // zs < z*: line must pass on the deep side
+  int deepEvidence = 0;    // zs > z*: line must pass on the shallow side
+  int constrainedVertices = 0;
+  int conflictedVertices = 0;
+  int shiftedVertices = 0;
+  int violationsBefore = 0;
+  int violationsAfter = 0;
+  double meanAbsShiftM = 0.0;
+  double maxShiftM = 0.0;
+};
+
+struct FusedMorphResult
+{
+  MorphResult morph;
+  SoundingFusionStats fusion;
+};
+
+// Deform the morph backbone across the strip so strip soundings are on the required side. Positive
+// displacement is along the shallow->deep strip axis; the morph's along-strip shape is not resampled.
+// This is geometry construction only: chart originals are never edited.
+[[nodiscard]] FusedMorphResult fuseMorphWithSoundings(const SparseChart &chart, const MorphResult &backbone,
+                                                      const SoundingFusionParams &params);
+
 // Construct the z* line at fraction t=(z*-l1)/(l2-l1) along point-to-point correspondences from
 // the shallow rung l1 to the deep rung l2. Correspondence geometry is evaluated in world metres
 // (the ENC chart grid is anisotropic); internally it is quantized to millimetres only so the

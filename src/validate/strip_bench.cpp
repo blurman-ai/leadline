@@ -17,6 +17,7 @@
 #include "geomorph/contour_graph.h"
 #include "geomorph/feature_support.h"
 #include "geomorph/segment_index.h"
+#include "geomorph/strip_frame.h"
 
 namespace leadline
 {
@@ -25,62 +26,6 @@ namespace
 {
 
 constexpr double kEps = 1e-9;
-
-struct WorldSeg
-{
-  double ax = 0.0;
-  double ay = 0.0;
-  double bx = 0.0;
-  double by = 0.0;
-};
-
-[[nodiscard]] WorldSeg toWorld(const Segment &s, const Quantizer &quant)
-{
-  return WorldSeg{quant.toWorldX(s.a.x), quant.toWorldY(s.a.y), quant.toWorldX(s.b.x), quant.toWorldY(s.b.y)};
-}
-
-[[nodiscard]] std::vector<WorldSeg> toWorld(const std::vector<Segment> &segs, const Quantizer &quant)
-{
-  std::vector<WorldSeg> out;
-  out.reserve(segs.size());
-  for (const Segment &s : segs)
-  {
-    out.push_back(toWorld(s, quant));
-  }
-  return out;
-}
-
-// World-space ladder segments. Bracket classification and widths must be in metres: the Quantizer
-// is per-axis (133), so a grid-space width is not a length. Segments (not ContourLine) carry the
-// exact double endpoints; nothing is rounded back to the integer grid.
-[[nodiscard]] std::map<double, std::vector<WorldSeg>> worldLadder(const SparseChart &chart, const Quantizer &quant)
-{
-  std::map<double, std::vector<WorldSeg>> out;
-  for (const Contour &c : chart.contours)
-  {
-    std::vector<WorldSeg> &level = out[c.level];
-    for (const Segment &s : c.segments)
-    {
-      level.push_back(toWorld(s, quant));
-    }
-  }
-  return out;
-}
-
-// R-tree over a world-metre segment list (#150): the bench walks 10-60k samples per side, and a
-// linear segment scan per sample was seconds on 50k-vertex cells.
-[[nodiscard]] SegmentIndex indexSegs(const std::vector<WorldSeg> &segs)
-{
-  std::vector<std::pair<std::array<double, 2>, std::array<double, 2>>> pairs;
-  pairs.reserve(segs.size());
-  for (const WorldSeg &s : segs)
-  {
-    pairs.push_back({{s.ax, s.ay}, {s.bx, s.by}});
-  }
-  SegmentIndex idx;
-  idx.build(pairs);
-  return idx;
-}
 
 [[nodiscard]] double nearestDistance(const SegmentIndex &idx, const std::array<double, 2> &p)
 {
@@ -92,12 +37,6 @@ struct WorldSeg
   return std::hypot(q[0] - p[0], q[1] - p[1]);
 }
 
-[[nodiscard]] bool nearestPointOnSegs(const SegmentIndex &idx, const std::array<double, 2> &p,
-                                      std::array<double, 2> &out)
-{
-  return idx.nearest(p, out);
-}
-
 // Walk every segment at ~stepM arc length, including both endpoints (shared endpoints duplicate
 // between adjacent segments, which is harmless for nearest-distance statistics).
 [[nodiscard]] std::vector<std::array<double, 2>> sampleWorld(const std::vector<Segment> &segs, const Quantizer &quant,
@@ -107,7 +46,7 @@ struct WorldSeg
   std::vector<std::array<double, 2>> out;
   for (const Segment &s : segs)
   {
-    const WorldSeg w = toWorld(s, quant);
+    const WorldSeg w = segmentToWorld(s, quant);
     const double len = std::hypot(w.bx - w.ax, w.by - w.ay);
     const int n = std::max(1, static_cast<int>(std::ceil(len / step)));
     for (int k = 0; k <= n; ++k)
@@ -213,57 +152,6 @@ struct DistAccum
     return s;
   }
 };
-
-// Nearest points on the two bracketing rungs. `have` only says both lines exist; `inside` also
-// requires the query to lie between them: the strip width is bounded by the reach, and the query's
-// projection onto q1->q2 falls on the segment (not past either rung). The 1.5 width slack keeps a
-// point slightly off the q1->q2 normal but genuinely between the isobaths.
-struct BracketGeom
-{
-  bool have = false;
-  double d1 = 0.0;
-  double d2 = 0.0;
-  std::array<double, 2> q1{};
-  std::array<double, 2> q2{};
-};
-
-[[nodiscard]] BracketGeom bracketAt(const SegmentIndex &l1, const SegmentIndex &l2, const std::array<double, 2> &p)
-{
-  BracketGeom b;
-  if (l1.empty() || l2.empty())
-  {
-    return b;
-  }
-  if (!nearestPointOnSegs(l1, p, b.q1) || !nearestPointOnSegs(l2, p, b.q2))
-  {
-    return b;
-  }
-  b.have = true;
-  b.d1 = std::hypot(b.q1[0] - p[0], b.q1[1] - p[1]);
-  b.d2 = std::hypot(b.q2[0] - p[0], b.q2[1] - p[1]);
-  return b;
-}
-
-[[nodiscard]] double bracketWidth(const BracketGeom &b) { return std::hypot(b.q2[0] - b.q1[0], b.q2[1] - b.q1[1]); }
-
-[[nodiscard]] bool insideBracket(const BracketGeom &b, const std::array<double, 2> &p, double reachM)
-{
-  if (!b.have)
-  {
-    return false;
-  }
-  const double w = bracketWidth(b);
-  if (w <= kEps || (reachM >= 0.0 && w > reachM))
-  {
-    return false;
-  }
-  const double t = ((p[0] - b.q1[0]) * (b.q2[0] - b.q1[0]) + (p[1] - b.q1[1]) * (b.q2[1] - b.q1[1])) / (w * w);
-  if (t < 0.0 || t > 1.0)
-  {
-    return false;
-  }
-  return b.d1 + b.d2 <= 1.5 * w + kEps;
-}
 
 [[nodiscard]] double median(std::vector<double> values)
 {
@@ -441,7 +329,7 @@ StripDevStats deviationStats(const std::vector<Segment> &from, const std::vector
   {
     return acc.finish();
   }
-  const SegmentIndex idx = indexSegs(toWorld(to, quant));
+  const SegmentIndex idx = indexWorldSegments(segmentsToWorld(to, quant));
   for (const std::array<double, 2> &p : sampleWorld(from, quant, stepM))
   {
     acc.add(nearestDistance(idx, p), p);
@@ -595,8 +483,8 @@ void fillNoStrip(StripBenchResult &res, const std::vector<std::array<double, 2>>
 {
   res.l1 = 0.0; // report no bracket, not a half ladder
   res.l2 = 0.0;
-  const SegmentIndex refIdx = indexSegs(toWorld(res.referenceSegments, res.mesh->quant));
-  const SegmentIndex reconIdx = indexSegs(toWorld(res.reconstruction, res.mesh->quant));
+  const SegmentIndex refIdx = indexWorldSegments(segmentsToWorld(res.referenceSegments, res.mesh->quant));
+  const SegmentIndex reconIdx = indexWorldSegments(segmentsToWorld(res.reconstruction, res.mesh->quant));
   DistAccum a;
   for (const std::array<double, 2> &p : reconPts)
   {
@@ -632,7 +520,7 @@ struct BracketLines
 
 struct BracketPopulation
 {
-  std::vector<BracketGeom> geom;
+  std::vector<StripFrame> geom;
   std::vector<double> widths;
 };
 
@@ -642,15 +530,14 @@ BracketPopulation bracketPopulation(const BracketLines &lines, const std::vector
   out.geom.reserve(pts.size());
   for (const std::array<double, 2> &p : pts)
   {
-    const BracketGeom b = bracketAt(lines.l1, lines.l2, p);
+    const StripFrame b = stripFrameAt(lines.l1, lines.l2, p);
     out.geom.push_back(b);
     if (!b.have)
     {
       continue;
     }
-    const double w = bracketWidth(b);
-    const double t = ((p[0] - b.q1[0]) * (b.q2[0] - b.q1[0]) + (p[1] - b.q1[1]) * (b.q2[1] - b.q1[1])) / (w * w);
-    if (w > kEps && t >= 0.0 && t <= 1.0)
+    const double w = b.widthM;
+    if (w > kEps && b.projectionT >= 0.0 && b.projectionT <= 1.0)
     {
       out.widths.push_back(w);
     }
@@ -724,11 +611,11 @@ BracketedLineEval evaluateSamples(const EvalInput &in)
   for (std::size_t k = 0; k < in.linePts.size(); ++k)
   {
     const std::array<double, 2> &p = in.linePts[k];
-    acc.addLine(insideBracket(in.pop.geom[k], p, in.reachM), nearestDistance(in.refIdx, p), p);
+    acc.addLine(in.pop.geom[k].inside(in.reachM), nearestDistance(in.refIdx, p), p);
   }
   for (const std::array<double, 2> &p : in.refPts)
   {
-    const bool inside = insideBracket(bracketAt(in.lines.l1, in.lines.l2, p), p, in.reachM);
+    const bool inside = stripFrameAt(in.lines.l1, in.lines.l2, p).inside(in.reachM);
     acc.addRef(inside, nearestDistance(in.lineIdx, p), p);
   }
   BracketedLineEval out = acc.finish();
@@ -765,17 +652,17 @@ void copyEval(StripBenchResult &res, const BracketedLineEval &eval)
 
 BracketedLineEval bracketedLineDeviation(const BracketedLineQuery &query)
 {
-  const std::map<double, std::vector<WorldSeg>> ladder = worldLadder(query.chart, query.quant);
+  const std::map<double, std::vector<WorldSeg>> ladder = worldLadderSegments(query.chart, query.quant);
   const auto i1 = ladder.find(query.l1);
   const auto i2 = ladder.find(query.l2);
   if (i1 == ladder.end() || i2 == ladder.end() || i1->second.empty() || i2->second.empty())
   {
     return BracketedLineEval{};
   }
-  const SegmentIndex l1Idx = indexSegs(i1->second);
-  const SegmentIndex l2Idx = indexSegs(i2->second);
-  const SegmentIndex lineIdx = indexSegs(toWorld(query.line, query.quant));
-  const SegmentIndex refIdx = indexSegs(toWorld(query.reference, query.quant));
+  const SegmentIndex l1Idx = indexWorldSegments(i1->second);
+  const SegmentIndex l2Idx = indexWorldSegments(i2->second);
+  const SegmentIndex lineIdx = indexWorldSegments(segmentsToWorld(query.line, query.quant));
+  const SegmentIndex refIdx = indexWorldSegments(segmentsToWorld(query.reference, query.quant));
   const LineEvalGeometry geom{l1Idx, l2Idx, lineIdx, refIdx};
   const std::vector<std::array<double, 2>> linePts = sampleWorld(query.line, query.quant, query.sampleStepM);
   const std::vector<std::array<double, 2>> refPts = sampleWorld(query.reference, query.quant, query.sampleStepM);
@@ -795,7 +682,7 @@ StripBenchResult runStripBenchmark(const SparseChart &chart, const StripBenchOpt
     fillNoStrip(res, pts.recon, pts.ref);
     return res;
   }
-  const std::map<double, std::vector<WorldSeg>> ladder = worldLadder(res.fullChart, res.mesh->quant);
+  const std::map<double, std::vector<WorldSeg>> ladder = worldLadderSegments(res.fullChart, res.mesh->quant);
   const auto i1 = ladder.find(res.l1);
   const auto i2 = ladder.find(res.l2);
   if (i1 == ladder.end() || i2 == ladder.end() || i1->second.empty() || i2->second.empty())
@@ -804,10 +691,10 @@ StripBenchResult runStripBenchmark(const SparseChart &chart, const StripBenchOpt
     fillNoStrip(res, pts.recon, pts.ref);
     return res;
   }
-  const SegmentIndex l1Idx = indexSegs(i1->second);
-  const SegmentIndex l2Idx = indexSegs(i2->second);
-  const SegmentIndex reconIdx = indexSegs(toWorld(res.reconstruction, res.mesh->quant));
-  const SegmentIndex refIdx = indexSegs(toWorld(res.referenceSegments, res.mesh->quant));
+  const SegmentIndex l1Idx = indexWorldSegments(i1->second);
+  const SegmentIndex l2Idx = indexWorldSegments(i2->second);
+  const SegmentIndex reconIdx = indexWorldSegments(segmentsToWorld(res.reconstruction, res.mesh->quant));
+  const SegmentIndex refIdx = indexWorldSegments(segmentsToWorld(res.referenceSegments, res.mesh->quant));
   const LineEvalGeometry geom{l1Idx, l2Idx, reconIdx, refIdx};
   copyEval(res, evaluateLineSamples(geom, pts.recon, pts.ref, opts.bracketReachM));
   return res;

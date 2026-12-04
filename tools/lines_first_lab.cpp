@@ -25,6 +25,9 @@ struct Args
   double l1 = 0.0;
   double l2 = 0.0;
   double stepM = 10.0;
+  double influenceM = 500.0;
+  double clearanceM = 20.0;
+  int smoothPasses = 8;
   bool help = false;
 };
 
@@ -55,6 +58,12 @@ Args parse(int argc, char **argv)
       a.l2 = std::atof(argv[++i]);
     else if (s == "--step" && i + 1 < argc)
       a.stepM = std::atof(argv[++i]);
+    else if (s == "--influence" && i + 1 < argc)
+      a.influenceM = std::atof(argv[++i]);
+    else if (s == "--clearance" && i + 1 < argc)
+      a.clearanceM = std::atof(argv[++i]);
+    else if (s == "--smooth-passes" && i + 1 < argc)
+      a.smoothPasses = std::atoi(argv[++i]);
     else if (s == "--help")
       a.help = true;
     else if (!s.empty() && s[0] != '-')
@@ -153,7 +162,8 @@ int main(int argc, char **argv)
   const Args args = parse(argc, argv);
   if (args.help || args.chart.empty() || args.out.empty())
   {
-    std::fprintf(stderr, "usage: lines_first_lab CHART --out FILE [--level H --l1 A --l2 B] [--step M]\n");
+    std::fprintf(stderr, "usage: lines_first_lab CHART --out FILE [--level H --l1 A --l2 B] [--step M]\n"
+                         "                         [--influence M] [--clearance M] [--smooth-passes N]\n");
     return args.help ? 0 : 1;
   }
   const SparseChart chart = readChart(args.chart);
@@ -180,6 +190,14 @@ int main(int argc, char **argv)
   const MorphResult normal = buildMorphLines(chart, l1, l2, fraction, CorrMethod::NormalRay);
   const MorphResult mutual = buildMorphLines(chart, l1, l2, fraction, CorrMethod::Mutual);
   const MorphResult midline = buildMorphLines(chart, l1, l2, 0.5, CorrMethod::Nearest);
+  SoundingFusionParams fusionParams;
+  fusionParams.shallowLevel = l1;
+  fusionParams.deepLevel = l2;
+  fusionParams.targetLevel = holdout;
+  fusionParams.influenceM = args.influenceM;
+  fusionParams.clearanceM = args.clearanceM;
+  fusionParams.smoothPasses = args.smoothPasses;
+  const FusedMorphResult fused = fuseMorphWithSoundings(chart, nearest, fusionParams);
 
   StripBenchOptions benchOpts;
   benchOpts.holdoutLevel = holdout;
@@ -207,11 +225,19 @@ int main(int argc, char **argv)
   writeStats(f, "normal_ray", normal, held.referenceSegments, quant, args.stepM);
   writeStats(f, "mutual", mutual, held.referenceSegments, quant, args.stepM);
   writeStats(f, "midline_nearest_t05", midline, held.referenceSegments, quant, args.stepM);
+  writeStats(f, "fused", fused.morph, held.referenceSegments, quant, args.stepM);
+  f << "FUSION inside_soundings " << fused.fusion.insideSoundings << " shallow_evidence "
+    << fused.fusion.shallowEvidence << " deep_evidence " << fused.fusion.deepEvidence << " constrained_vertices "
+    << fused.fusion.constrainedVertices << " conflicted_vertices " << fused.fusion.conflictedVertices
+    << " shifted_vertices " << fused.fusion.shiftedVertices << " violations_before " << fused.fusion.violationsBefore
+    << " violations_after " << fused.fusion.violationsAfter << " mean_abs_shift_m " << fused.fusion.meanAbsShiftM
+    << " max_shift_m " << fused.fusion.maxShiftM << '\n';
   writeBracketStats(f, "naive_surface", naive.reconstruction, evalCtx);
   writeBracketMorph(f, "nearest", nearest, evalCtx);
   writeBracketMorph(f, "normal_ray", normal, evalCtx);
   writeBracketMorph(f, "mutual", mutual, evalCtx);
   writeBracketMorph(f, "midline_nearest_t05", midline, evalCtx);
+  writeBracketMorph(f, "fused", fused.morph, evalCtx);
   writeSegments(f, "L1", l1segs, quant);
   writeSegments(f, "L2", l2segs, quant);
   writeSegments(f, "REF", held.referenceSegments, quant);
@@ -220,6 +246,7 @@ int main(int argc, char **argv)
   writeMorph(f, "NORMAL", normal);
   writeMorph(f, "MUTUAL", mutual);
   writeMorph(f, "MIDLINE", midline);
+  writeMorph(f, "FUSED", fused.morph);
   std::printf("wrote %s (holdout %.6g, bracket %.6g..%.6g, t %.6g)\n", args.out.c_str(), holdout, l1, l2, fraction);
   return 0;
 }

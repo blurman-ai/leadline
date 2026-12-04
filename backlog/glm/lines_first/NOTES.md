@@ -124,3 +124,6 @@ Worklog:
 - Completed the mandated read-in: task addendum, phase-1 notes, `contour_morph.h`, and `strip_bench.h`.
 - Debug and Release baseline builds completed successfully; starting measurement-harness implementation.
 - M1 harness baseline on GR4APP12: naive 141.368/130.432 m bracketed line/ref means, nearest backbone 275.298/251.432 m; nearest coverage100/250/500 = 0.296/0.641/0.869 vs naive 0.466/0.880/0.992.
+- Implemented first sounding-fusion path (constraint classification, conflict-resolved cross-strip shifts, Laplacian smoothing); unit tests for both side rules pass, full debug suite 428/428 before lab integration.
+- M2 default measurement (influence 500 m, clearance 20 m, 8 smooth passes): fused 242.259/226.269 m vs backbone 275.298/251.432 m and naive 141.368/130.432 m; fused coverage100/250/500 = 0.364/0.701/0.884; 896 strip soundings (583 shallow/312 deep evidence), 4123 constrained vertices, 247 conflicts, violations 323->260.
+- Found and fixed a real `SegmentIndex::crossesAny` root-traversal bug while wiring the topological guard; added a packed-tree regression test. Without it the rung-crossing guard only inspected the first leaf.
