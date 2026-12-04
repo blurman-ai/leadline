@@ -142,10 +142,9 @@ TinField refineCore(const TinField &tin, const RefineParams &params, InsertSink 
 bool strictlyInsideFace(const TinField &tin, int face, const Point &q)
 {
   const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
-  const Point &a = tin.ct.mesh.vertices[static_cast<std::size_t>(t.a)];
-  const Point &b = tin.ct.mesh.vertices[static_cast<std::size_t>(t.b)];
-  const Point &c = tin.ct.mesh.vertices[static_cast<std::size_t>(t.c)];
-  return orient2d(a, b, q) > 0 && orient2d(b, c, q) > 0 && orient2d(c, a, q) > 0;
+  const std::vector<Point> &v = tin.ct.mesh.vertices;
+  return strictlyInsideTriangle(v[static_cast<std::size_t>(t.a)], v[static_cast<std::size_t>(t.b)],
+                                v[static_cast<std::size_t>(t.c)], q);
 }
 
 RefineResult refine(const TinField &tin, const CdtInput &in, const RefineParams &params)
