@@ -114,6 +114,7 @@ struct StripBenchOptions
   double bracketReachM = 0.0;            // 0 -> auto = 2 x median bracketed strip width
   int oracleBudget = 0;                  // 0 -> off; N hidden-rung soundings (bench-only ceiling probe)
   double oracleDepthOffsetFrac = 0.0001; // bracket-depth fraction added to holdoutLevel (tie avoidance)
+  bool exactLevelEdges = false;          // #156 probe: emit exact-exact mesh edges in the reconstruction
   StripDensify densify = StripDensify::Naive;
   StripRefineParams stripParams;   // used when densify != StripDensify::Naive
   StripRelaxParams relaxParams;    // iterations/alpha for densify == StripDensify::StripRelax

@@ -4,6 +4,8 @@
 #include <array>
 #include <cassert>
 #include <cstddef>
+#include <set>
+#include <utility>
 
 #include "predicates.h"
 
@@ -73,6 +75,43 @@ int faceCrossings(const std::vector<Point> &v, const std::array<int, 3> &idx, co
   return n;
 }
 
+struct ExactEdgeScan
+{
+  const TinField &tin;
+  double level = 0.0;
+  std::set<std::pair<int, int>> emitted;
+};
+
+void exactEdgeSegment(const ExactEdgeScan &scan, int a, int b, int face, IsoLevel &out)
+{
+  const Point &pa = scan.tin.ct.mesh.vertices[static_cast<std::size_t>(a)];
+  const Point &pb = scan.tin.ct.mesh.vertices[static_cast<std::size_t>(b)];
+  out.segs.push_back(IsoSeg{static_cast<double>(pa.x), static_cast<double>(pa.y), static_cast<double>(pb.x),
+                            static_cast<double>(pb.y), face});
+}
+
+void exactEdgesInFace(ExactEdgeScan &scan, int f, IsoLevel &out)
+{
+  const Triangle &t = scan.tin.ct.mesh.triangles[static_cast<std::size_t>(f)];
+  const std::array<int, 3> idx = {t.a, t.b, t.c};
+  const std::array<double, 3> z = faceDepths(scan.tin, f);
+  if (z[0] == scan.level && z[1] == scan.level && z[2] == scan.level)
+  {
+    return;
+  }
+  for (int k = 0; k < 3; ++k)
+  {
+    const int a = idx[static_cast<std::size_t>(k)];
+    const int b = idx[static_cast<std::size_t>((k + 1) % 3)];
+    const bool exact =
+        z[static_cast<std::size_t>(k)] == scan.level && z[static_cast<std::size_t>((k + 1) % 3)] == scan.level;
+    if (exact && scan.emitted.insert(std::minmax(a, b)).second)
+    {
+      exactEdgeSegment(scan, a, b, f, out);
+    }
+  }
+}
+
 } // namespace
 
 IsoLevel contourLevel(const TinField &tin, double level) { return contourLevel(tin, level, {}); }
@@ -99,6 +138,17 @@ IsoLevel contourLevel(const TinField &tin, double level, const std::vector<bool>
     {
       out.segs.push_back(IsoSeg{pts[0].x, pts[0].y, pts[1].x, pts[1].y, f});
     }
+  }
+  return out;
+}
+
+IsoLevel contourLevelExactEdges(const TinField &tin, double level)
+{
+  IsoLevel out = contourLevel(tin, level);
+  ExactEdgeScan scan{tin, level, {}};
+  for (int f = 0; f < static_cast<int>(tin.ct.mesh.triangles.size()); ++f)
+  {
+    exactEdgesInFace(scan, f, out);
   }
   return out;
 }

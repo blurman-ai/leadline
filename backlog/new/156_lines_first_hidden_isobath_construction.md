@@ -112,3 +112,40 @@ isobath at depth z* (l1 < z* < l2):
   if you need a method you cannot cite, STOP and ask.
 - TIN-only, exact predicates, deterministic — the project non-negotiables apply in full.
 - No push, no merge — clean commits per phase on the worktree branch.
+
+## Phase-0 addendum — implementation decisions (2026-12-04)
+
+Development case: **GR4APP12, hidden 100 m rung between the charted 50 m and 200 m rungs**, so the
+morph fraction is fixed at `t = 1/3`. The hidden 100 m geometry is validation data only.
+
+**Starting correspondence: nearest-point (Christiansen-Sederberg), with normal-ray and mutual kept
+behind `CorrMethod`.** This is not because nearest is presumed correct; it is the only one of the
+three existing methods that produced a connected, locally readable morph line in the phase-1 gate.
+Normal-ray is sensitive to chart polyline winding: shooting both normals is an unbounded intersection
+search, and even after orienting the ray toward the nearest deep-rung point and capping the hit at
+four local strip widths it produced crossing/chorded artefacts on GR4APP12. Mutual nearest supplies
+only sparse anchors (150 direct anchors over 5,940 shallow vertices in the development strip); most of
+its line is therefore interpolation, not independent evidence. Nearest is the starting control, not a
+promotion decision.
+
+**Exact-level extraction: choose option (b) for this task — the constructed line is the output
+geometry, with z*-sandwich extraction used as a consistency check when insertion is built.** The
+cheapest exact-topology prototype was implemented as opt-in `contourLevelExactEdges`: ordinary strict
+extraction plus each mesh edge whose two endpoints are exactly z*. On GR4APP12 oracle budget 4096 at
+exact depth 100.000 m, strict extraction gave bracketed reconstruction/reference deviation
+**6.750/11.652 m** and 31 reconstruction components. Emitting exact-exact edges improved coverage to
+**2.857 m reference-to-reconstruction**, but degraded reconstruction placement to **15.019 m** and
+fragmented/noised the output to **390 components**. That is the same failure shape as the #155
+alternating-epsilon probe: coverage is bought by drawing triangulation edges, not by recovering a clean
+one-manifold contour. A real marching-through-exact-vertices implementation needs edge-incidence
+topology and a cited public method; it is not the cheapest safe prerequisite for phases 1–3. Constant
+epsilon was already measured in #155 to be sign-sensitive, and a micro-ramp is an insertion-profile
+decision, so neither is selected as the extraction answer here. The probe remains opt-in
+(`--exact-level-edges`) and is not a production default.
+
+**Phase-1 kill criterion used here:** compare the nearest morph and the deliberately dumb nearest
+strip midline (`t=0.5`) against the held-out true 100 m line in both directions at 10 m sampling, and
+inspect the rendered line against the bracketing rungs. If neither direction nor the visual gate is
+better than midline, stop before insertion work. The comparison is a line-only measurement; the
+#155 oracle ceiling of 4.10 m is a bracketed surface-extraction measurement at budget 16384 and is a
+yardstick, not a like-for-like line population.

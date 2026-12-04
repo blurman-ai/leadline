@@ -564,7 +564,8 @@ bool prepareHoldout(StripBenchResult &res, const SparseChart &chart, const Strip
   pickLadder(res, held.chart, res.holdoutLevel);
   applyOracle(held.chart, opts, res);
   res.mesh.emplace(buildDensifiedMesh(held.chart, opts, res));
-  res.reconstruction = toSegments(contourLevel(res.mesh->tin, res.holdoutLevel));
+  res.reconstruction = toSegments(opts.exactLevelEdges ? contourLevelExactEdges(res.mesh->tin, res.holdoutLevel)
+                                                       : contourLevel(res.mesh->tin, res.holdoutLevel));
   return true;
 }
 

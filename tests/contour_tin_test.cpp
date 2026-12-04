@@ -14,6 +14,7 @@ using leadline::CdtInput;
 using leadline::cdtInputFromChart;
 using leadline::ConstrainedTriangulation;
 using leadline::contourLevel;
+using leadline::contourLevelExactEdges;
 using leadline::delaunayConstrained;
 using leadline::IsoLevel;
 using leadline::Point;
@@ -83,4 +84,23 @@ LL_TEST(contour_vertex_on_level_valid_segment)
   const IsoLevel lv = contourLevel(tin, 15.0);
   REQUIRE(lv.segs.size() == 1);
   CHECK(finiteSeg(lv.segs[0]));
+}
+
+// #156 phase-0 probe: depths (L,L,deeper) mathematically intersect the horizontal plane in the
+// exact-level edge. Strict extraction sees no straddle; exact-edge topology emits that edge once.
+LL_TEST(contour_exact_edge_is_the_level_intersection)
+{
+  const TinField tin = triTin(10.0, 10.0, 11.0);
+  CHECK(contourLevel(tin, 10.0).segs.empty());
+  const IsoLevel lv = contourLevelExactEdges(tin, 10.0);
+  REQUIRE(lv.segs.size() == 1);
+  CHECK(lv.segs[0].ax == 0.0 && lv.segs[0].ay == 0.0);
+  CHECK(lv.segs[0].bx == 100.0 && lv.segs[0].by == 0.0);
+}
+
+// A wholly level face is a plateau area, not a line: the probe does not invent interior edges.
+LL_TEST(contour_exact_edges_skip_wholly_level_faces)
+{
+  const TinField tin = triTin(10.0, 10.0, 10.0);
+  CHECK(contourLevelExactEdges(tin, 10.0).segs.empty());
 }

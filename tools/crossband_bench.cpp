@@ -122,21 +122,22 @@ struct Args
   std::string recordsPath;   // --records PATH: per-truth-sounding table for the two-axis summarizer
   double isoStep = 25.0;
   double sampleStep = 25.0;
-  bool spanning = false;              // --strip-spanning: sounding-sparse terrain regime (see strip_refine.h)
-  double relaxAlpha = -1.0;           // --relax-alpha A (<0 -> default 0.30 tether)
-  int relaxIters = -1;                // --relax-iters N (<0 -> default 24 sweeps)
-  bool depareClamp = false;           // --depare-clamp: DEPARE [DRVAL1,DRVAL2] bracket on inserted heights
-  bool earsShallowOnly = false;       // --strip-ears-shallow: veto deepening flat-ear candidates
-  bool ddt = false;                   // --ddt: DDT edge-swap pass on the final TIN (topology only)
-  double ddtMinGain = 0.01;           // --ddt-min-gain: flip significance threshold
-  double ddtAlign = 0.0;              // --ddt-align: structure-alignment term weight
-  int stripBudget = 0;                // --strip-budget N: cap the strip variants' insertions (0 -> strip default)
-  int schedBudget = 1024;             // --sched-budget N: #153 scheduler variant, hard insertion cap
-  int oracleBudget = 1024;            // --oracle-budget N: hidden-rung oracle samples in the holdout bench
+  bool spanning = false;                 // --strip-spanning: sounding-sparse terrain regime (see strip_refine.h)
+  double relaxAlpha = -1.0;              // --relax-alpha A (<0 -> default 0.30 tether)
+  int relaxIters = -1;                   // --relax-iters N (<0 -> default 24 sweeps)
+  bool depareClamp = false;              // --depare-clamp: DEPARE [DRVAL1,DRVAL2] bracket on inserted heights
+  bool earsShallowOnly = false;          // --strip-ears-shallow: veto deepening flat-ear candidates
+  bool ddt = false;                      // --ddt: DDT edge-swap pass on the final TIN (topology only)
+  double ddtMinGain = 0.01;              // --ddt-min-gain: flip significance threshold
+  double ddtAlign = 0.0;                 // --ddt-align: structure-alignment term weight
+  int stripBudget = 0;                   // --strip-budget N: cap the strip variants' insertions (0 -> strip default)
+  int schedBudget = 1024;                // --sched-budget N: #153 scheduler variant, hard insertion cap
+  int oracleBudget = 1024;               // --oracle-budget N: hidden-rung oracle samples in the holdout bench
   double oracleDepthOffsetFrac = 0.0001; // --oracle-depth-offset-frac F: extraction-degeneracy offset
-  double schedGuard = -1.0;           // --sched-guard T: ear sounding-guard theta (<0 -> scheduler default; 1 disables)
-  double schedLink = -1.0;            // --sched-link F: resolution-score link factor (<0 -> scheduler default)
-  bool schedEarsOnly = false;         // --sched-ears-only: run the flat-ear source alone
+  bool exactLevelEdges = false;          // --exact-level-edges: #156 phase-0 extraction probe
+  double schedGuard = -1.0;     // --sched-guard T: ear sounding-guard theta (<0 -> scheduler default; 1 disables)
+  double schedLink = -1.0;      // --sched-link F: resolution-score link factor (<0 -> scheduler default)
+  bool schedEarsOnly = false;   // --sched-ears-only: run the flat-ear source alone
   bool schedCoarseOnly = false; // --sched-coarse-only: run the P1 coarse-face source alone (the flip-effect control)
 };
 
@@ -221,6 +222,10 @@ bool parseArgs(int argc, char **argv, Args &a)
     else if (arg == "--oracle-depth-offset-frac" && i + 1 < argc)
     {
       a.oracleDepthOffsetFrac = std::atof(argv[++i]);
+    }
+    else if (arg == "--exact-level-edges")
+    {
+      a.exactLevelEdges = true;
     }
     else if (arg == "--sched-guard" && i + 1 < argc)
     {
@@ -1003,6 +1008,7 @@ int main(int argc, char **argv)
     opts.stripParams.spanning = args.spanning;
     opts.stripParams.flatEarsOnly = !args.spanning;
     opts.schedulerParams = schedulerParamsFromArgs(args);
+    opts.exactLevelEdges = args.exactLevelEdges;
     if (args.variant == "oracle")
     {
       opts.oracleBudget = args.oracleBudget;
