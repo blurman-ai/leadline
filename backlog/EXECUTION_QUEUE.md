@@ -127,10 +127,13 @@ Master architectural context: [docs/STRIP_DENSIFY_PLAN.md](../docs/STRIP_DENSIFY
 
 Do **not** mix these into Steps 1–4. Pick from here only after Step 4 lands:
 
-1. **`#153`** — DONE, moved to `completed/`. Next frontier: the inserted-height source for the
-   scheduler (chart morphology / channel evidence); the ear-guard default question is open
-   (guard-off geomean 0.9910 vs guard-on 0.9945, chart-specific).
-2. **`#144`** ([new/144_profile_chain_lizard_debt.md](new/144_profile_chain_lizard_debt.md)) — mechanical
+1. **`#154`** ([new/154_shape_quality_promotion_gate.md](new/154_shape_quality_promotion_gate.md)) —
+   rewire the promotion gate: shape quality (hidden-isobath deviation, iso-eye stats) is the objective,
+   SOUNDG RMSE demoted to regression guard (DECISIONS 2026-12-04). This is the prerequisite for honest
+   height-source work — without it every insertion experiment is scored on an axis that cannot reward
+   what the product is for. Includes a two-axis re-score of the existing corpus, which may revise how
+   the #153 promotion itself reads.
+2. **`#144`**2. **`#144`** ([new/144_profile_chain_lizard_debt.md](new/144_profile_chain_lizard_debt.md)) — mechanical
    lizard refactor of `src/validate/profile_chain.cpp` (split functions >30 NLOC, stdout byte-identical).
    Ideal standalone mechanic task for DeepSeek.
 2. **Channel specialization (`#143` L2 → `#139` L2):** once general slopes work in production (`#148`),

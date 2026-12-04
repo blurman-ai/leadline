@@ -1618,3 +1618,35 @@ frontier heuristic / product decision, now with cited background support.
 **Source.** All citations independently web-verified (DOI/ISBN/official URL) with an adversarial
 check that each source actually describes the named method, per CLAUDE.md §1. Research record:
 `backlog/citation_decisions.md`.
+
+## 2026-12-04 — Measurement architecture: shape quality is the objective, depth RMSE is the guard
+
+**Decision.** Every insertion promotion/ablation gate is scored on two axes, not one:
+
+1. **Objective (must improve): surface shape quality.** Primary: hidden-isobath reconstruction
+   deviation in world metres (`strip_bench`, #145 — hold out a charted rung, reconstruct through the
+   surface, plan-view deviation) and absent-level isobath horizontal error in the crossband corpus.
+   Secondary: `isoStats` of the densified output (mean turning angle, fragmentation/tiny islands —
+   "a cartographer rejects zigzag"), flat-face/terrace census.
+2. **Guard (must not degrade beyond tolerance): depth fidelity.** Band-5 SOUNDG RMSE geomean ratio
+   ≤ 1.02 vs the naive baseline, no cell catastrophically worse; hard zero on the invariants
+   (bracket, originals-exact, no inverted, dangling/land isobaths). RMSE *improvement* is welcome but
+   is NOT required for promotion, because the probe is structurally insertion-hostile: a P1-height
+   insertion leaves the surface unchanged (ratio exactly 1.0 — measured on the NO pairs), and any
+   other height is a bet scored at 90–400 sparse truth soundings over 46k–280k nodes (24–97% of
+   samples untouched per pair — measured). A metric that cannot reward shape and mostly measures noise
+   cannot be the objective of a shape product.
+3. **Probe honesty rules.** RMSE effects are reported stratified to insertion-affected samples
+   (`XB strata`), never only as whole-chart geomeans; a ratio of exactly 1.0000 on a pair means
+   "probe blind there", not "no effect", and does not count as evidence either way.
+
+**Reason.** Three consecutive insertion lines (strip corpus-worse, greedy 1.0010, naive-default
+restorations) were read as "insertion loses to plain CDT". That reading confuses the mechanism with
+the product: the mechanisms were genuinely weak (greedy did not improve even absent-isobath
+deviation), but the arena also structurally cannot reward what the product is for. Author steer
+2026-12-04: the goal is where to insert and how heights settle for a smoother, more geomorphological
+surface — and the dedicated shape-measuring machinery (the isobath eye, the hidden-rung bench, the
+viewer gates) exists precisely to score that, not to decide whether a point may exist at all.
+
+**Public source.** No new method — a measurement-design decision; the shape metrics themselves are
+the already-cited #145 hidden-isobath bench and the #122 isobath eye.

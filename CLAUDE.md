@@ -71,6 +71,18 @@ These are the rules most likely to be broken without noticing. All are load-bear
    from public formulas; own face-marching contouring. Record every external
    dependency and its license in `DECISIONS.md` and `THIRD_PARTY.md`.
 
+5. **Insertion is the product — "don't insert" is never a verdict.** The goal is never to choose
+   between inserting points and not inserting them. Plain CDT + slicing is the *skeleton*, not the
+   product (BRIEF §1). The only legitimate questions are **where** to insert, **at what height**, and
+   how heights settle on the elastic. A corpus-negative insertion mechanism is a negative result about
+   THAT mechanism's placement or height source — it must end in "what we learned about where/z", never
+   in "naive wins, stop inserting". Any agent concluding "no insertion is better" as a product-level
+   answer has misunderstood the task; the correct conclusion is "this insertion mechanism is wrong,
+   the search continues". Depth-RMSE at sparse soundings is structurally insertion-hostile (a P1-height
+   insertion leaves the surface unchanged; any other height is a bet measured at a handful of points),
+   so it is a regression GUARD, never the optimization target — the objective is surface shape quality
+   (isobath smoothness/reconstruction, geomorphological plausibility), see DECISIONS 2026-12-04.
+
 5. **Framing — advisory only.** This is *not* a navigation product and produces *no*
    authoritative depths. Synthetic depth is an advisory reconstruction for
    simulation/appraisal, validated against held-out public bathymetry, never used as
