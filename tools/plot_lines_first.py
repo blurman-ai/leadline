@@ -4,6 +4,7 @@ import sys
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.collections import LineCollection
 
 inp, outbase = sys.argv[1], sys.argv[2]
 rows = []
@@ -43,13 +44,10 @@ def draw(tagset, suffix, center=None, half=2500.0):
               "FALLBACK": ("#17becf", 0.8, "coverage fallback")}
     for tag in tagset:
         color, width, label = styles[tag]
-        first = True
-        for rowtag, s in rows:
-            if rowtag != tag or s[2] < x0 or s[0] > x1 or s[3] < y0 or s[1] > y1:
-                continue
-            ax.plot([s[0], s[2]], [s[1], s[3]], color=color, lw=width, alpha=0.85,
-                    label=label if first else None)
-            first = False
+        segs = [[(s[0], s[1]), (s[2], s[3])] for rowtag, s in rows
+                if rowtag == tag and not (s[2] < x0 or s[0] > x1 or s[3] < y0 or s[1] > y1)]
+        if segs:
+            ax.add_collection(LineCollection(segs, colors=color, linewidths=width, alpha=0.85, label=label))
     for tag, px, py in points:
         if x0 <= px <= x1 and y0 <= py <= y1:
             ax.scatter([px], [py], s=5, c="#d62728" if tag == "SHALLOW_SND" else "#9467bd", alpha=0.35,

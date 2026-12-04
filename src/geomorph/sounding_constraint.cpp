@@ -170,12 +170,14 @@ void smoothScalarLine(std::vector<double> &x, const std::vector<double> &x0, std
       double den = 1.0;
       if (i > 0)
       {
-        num += params.smoothLambda * x[static_cast<std::size_t>(i - 1)];
+        const std::size_t j = static_cast<std::size_t>(i - 1);
+        num += params.smoothLambda * (x[j] + x0[static_cast<std::size_t>(i)] - x0[j]);
         den += params.smoothLambda;
       }
       if (i + 1 < n)
       {
-        num += params.smoothLambda * x[static_cast<std::size_t>(i + 1)];
+        const std::size_t j = static_cast<std::size_t>(i + 1);
+        num += params.smoothLambda * (x[j] + x0[static_cast<std::size_t>(i)] - x0[j]);
         den += params.smoothLambda;
       }
       x[static_cast<std::size_t>(i)] = num / den;
@@ -186,7 +188,7 @@ void smoothScalarLine(std::vector<double> &x, const std::vector<double> &x0, std
 
 void moveToScalar(MorphLine &line, const std::vector<double> &target, const StripFrame &frame)
 {
-  for (int pass = 0; pass < 2; ++pass)
+  for (int pass = 0; pass < 5; ++pass)
   {
     for (std::size_t i = 0; i < line.pts.size(); ++i)
     {
