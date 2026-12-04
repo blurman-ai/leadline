@@ -283,3 +283,45 @@ LL_TEST(strip_bench_widest_holdout_level_picks_the_drawn_rung)
   const CurvyScene scene = buildCurvyScene();
   CHECK(widestHoldoutLevel(scene.chart) == 10.0);
 }
+
+// Arbitrary constructed lines use the same #145 bracket split as a surface reconstruction. On parallel
+// rungs a line 50 m from the reference inside the strip is bracketed; past the deep rung it is unbounded.
+LL_TEST(strip_bench_arbitrary_line_bracket_population)
+{
+  const Quantizer q(1.0, 0.0, 0.0);
+  const std::vector<Segment> shallow = {{Point{0, 0}, Point{10, 0}}};
+  const std::vector<Segment> deep = {{Point{0, 500}, Point{10, 500}}};
+  const std::vector<Segment> reference = {{Point{0, 250}, Point{10, 250}}};
+  const std::vector<Segment> insideLine = {{Point{0, 200}, Point{10, 200}}};
+  const std::vector<Segment> outsideLine = {{Point{0, 600}, Point{10, 600}}};
+
+  BracketDeviationInput in{&insideLine, &reference, &shallow, &deep, &q, 2.0, -1.0};
+  const BracketDeviation inside = directionalBracketedDeviation(in);
+  CHECK(inside.bracketed.n == 6);
+  CHECK(std::abs(inside.bracketed.mean - 50.0) < 1e-12);
+  CHECK(inside.unbounded.n == 0);
+
+  in.from = &outsideLine;
+  const BracketDeviation outside = directionalBracketedDeviation(in);
+  CHECK(outside.bracketed.n == 0);
+  CHECK(outside.unbounded.n == 6);
+  CHECK(std::abs(outside.unbounded.mean - 350.0) < 1e-12);
+}
+
+// Coverage is arc length, not component count: a 100 m reference half-covered at 1 m resolution reports
+// 50 covered metres and fraction 1/2 on its own stitched component row.
+LL_TEST(strip_bench_component_coverage_arc_fraction)
+{
+  const Quantizer q(1.0, 0.0, 0.0);
+  const ContourLine line{100.0, {Point{0, 0}, Point{100, 0}}, false};
+  const std::vector<ContourLine> refs{line};
+  const std::vector<Segment> constructed = {{Point{0, 0}, Point{50, 0}}};
+  const CoverageMeasureInput in{&refs, &constructed, &q, 10.0, 1.0};
+  const std::vector<ComponentCoverage> rows = coverageByReferenceComponent(in);
+  REQUIRE(rows.size() == 1);
+  CHECK(rows[0].component == 0);
+  CHECK(std::abs(rows[0].lengthM - 100.0) < 1e-12);
+  CHECK(std::abs(rows[0].coveredM - 50.0) < 1e-12);
+  CHECK(std::abs(rows[0].fraction - 0.5) < 1e-12);
+  CHECK(coverageByReferenceComponent(CoverageMeasureInput{&refs, nullptr, &q, 10.0, 1.0}).empty());
+}

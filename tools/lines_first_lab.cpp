@@ -101,6 +101,58 @@ void writeStats(std::ofstream &f, const char *name, const MorphResult &morph, co
     << rev.mean << " ref2line_p95 " << rev.p95 << " ref2line_max " << rev.max << '\n';
 }
 
+struct MeasureContext
+{
+  const std::vector<Segment> *ref = nullptr;
+  const std::vector<Segment> *l1 = nullptr;
+  const std::vector<Segment> *l2 = nullptr;
+  const Quantizer *quant = nullptr;
+  double stepM = 10.0;
+  double reachM = -1.0;
+};
+
+void writeBracketStats(std::ofstream &f, const char *name, const std::vector<Segment> &line, const MeasureContext &ctx)
+{
+  const BracketDeviationInput fwdIn{&line, ctx.ref, ctx.l1, ctx.l2, ctx.quant, ctx.stepM, ctx.reachM};
+  const BracketDeviationInput revIn{ctx.ref, &line, ctx.l1, ctx.l2, ctx.quant, ctx.stepM, ctx.reachM};
+  const BracketDeviation fwd = directionalBracketedDeviation(fwdIn);
+  const BracketDeviation rev = directionalBracketedDeviation(revIn);
+  f << "SUMMARY_BRACKET " << name << " line_br_n " << fwd.bracketed.n << " line_br_mean " << fwd.bracketed.mean
+    << " line_br_p95 " << fwd.bracketed.p95 << " line_un_n " << fwd.unbounded.n << " line_un_mean "
+    << fwd.unbounded.mean << " ref_br_n " << rev.bracketed.n << " ref_br_mean " << rev.bracketed.mean << " ref_br_p95 "
+    << rev.bracketed.p95 << " ref_un_n " << rev.unbounded.n << " ref_un_mean " << rev.unbounded.mean << '\n';
+}
+
+void writeNaiveBracketStats(std::ofstream &f, const StripBenchResult &bench)
+{
+  f << "SUMMARY_BRACKET naive_surface line_br_n " << bench.reconBracketed.n << " line_br_mean "
+    << bench.reconBracketed.mean << " line_br_p95 " << bench.reconBracketed.p95 << " line_un_n "
+    << bench.reconUnbounded.n << " line_un_mean " << bench.reconUnbounded.mean << " ref_br_n " << bench.refBracketed.n
+    << " ref_br_mean " << bench.refBracketed.mean << " ref_br_p95 " << bench.refBracketed.p95 << " ref_un_n "
+    << bench.refUnbounded.n << " ref_un_mean " << bench.refUnbounded.mean << '\n';
+}
+
+void writeCoverage(std::ofstream &f, const char *name, const std::vector<Segment> &line,
+                   const std::vector<ContourLine> &refLines, const Quantizer &q, double stepM)
+{
+  for (const double radius : {100.0, 250.0, 500.0})
+  {
+    const CoverageMeasureInput in{&refLines, &line, &q, stepM, radius};
+    const std::vector<ComponentCoverage> rows = coverageByReferenceComponent(in);
+    double length = 0.0;
+    double covered = 0.0;
+    for (const ComponentCoverage &row : rows)
+    {
+      length += row.lengthM;
+      covered += row.coveredM;
+      f << "COVERAGE_COMPONENT " << name << " radius_m " << radius << " component " << row.component << " length_m "
+        << row.lengthM << " covered_m " << row.coveredM << " fraction " << row.fraction << '\n';
+    }
+    f << "COVERAGE " << name << " radius_m " << radius << " ref_length_m " << length << " covered_m " << covered
+      << " fraction " << (length > 0.0 ? covered / length : 0.0) << '\n';
+  }
+}
+
 bool neighbours(const ContourGraph &g, double holdout, double &l1, double &l2)
 {
   const auto it = std::lower_bound(g.levels.begin(), g.levels.end(), holdout);
@@ -147,6 +199,10 @@ int main(int argc, char **argv)
   const MorphResult normal = buildMorphLines(chart, l1, l2, fraction, CorrMethod::NormalRay);
   const MorphResult mutual = buildMorphLines(chart, l1, l2, fraction, CorrMethod::Mutual);
   const MorphResult midline = buildMorphLines(chart, l1, l2, 0.5, CorrMethod::Nearest);
+  StripBenchOptions benchOpts;
+  benchOpts.holdoutLevel = holdout;
+  benchOpts.sampleStepM = args.stepM;
+  const StripBenchResult naiveBench = runStripBenchmark(chart, benchOpts);
 
   std::ofstream f(args.out);
   if (!f)
@@ -156,14 +212,23 @@ int main(int argc, char **argv)
   }
   f.precision(12);
   f << "META chart " << args.chart << " holdout " << holdout << " l1 " << l1 << " l2 " << l2 << " fraction " << fraction
-    << " step_m " << args.stepM << " oracle_ceiling_m 4.10 oracle_context GR4APP12_budget16384_bracketed\n";
+    << " step_m " << args.stepM << " bracket_reach_m " << naiveBench.bracketReachM
+    << " oracle_ceiling_m 4.10 oracle_context GR4APP12_budget16384_bracketed\n";
   writeStats(f, "nearest", nearest, held.referenceSegments, quant, args.stepM);
   writeStats(f, "normal_ray", normal, held.referenceSegments, quant, args.stepM);
   writeStats(f, "mutual", mutual, held.referenceSegments, quant, args.stepM);
   writeStats(f, "midline_nearest_t05", midline, held.referenceSegments, quant, args.stepM);
+  writeNaiveBracketStats(f, naiveBench);
+  const MeasureContext measure{&held.referenceSegments, &l1segs, &l2segs, &quant, args.stepM, naiveBench.bracketReachM};
+  const std::vector<Segment> nearestSegs = morphSegments(nearest, quant);
+  writeBracketStats(f, "nearest", nearestSegs, measure);
+  writeBracketStats(f, "midline_nearest_t05", morphSegments(midline, quant), measure);
+  writeCoverage(f, "nearest", nearestSegs, held.referenceLines, quant, args.stepM);
+  writeCoverage(f, "naive_surface", naiveBench.reconstruction, held.referenceLines, quant, args.stepM);
   writeSegments(f, "L1", l1segs, quant);
   writeSegments(f, "L2", l2segs, quant);
   writeSegments(f, "REF", held.referenceSegments, quant);
+  writeSegments(f, "NAIVE", naiveBench.reconstruction, quant);
   writeMorph(f, "NEAREST", nearest);
   writeMorph(f, "NORMAL", normal);
   writeMorph(f, "MUTUAL", mutual);
