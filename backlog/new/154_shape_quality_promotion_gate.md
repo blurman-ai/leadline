@@ -34,8 +34,13 @@ it; any other height is a bet scored at sparse points) — this is why agents ke
 3. **Stratified guard reporting:** RMSE split into insertion-affected vs untouched samples
    (`XB strata` infra exists); exact-1.0000 pairs are labelled probe-blind, not evidence.
 4. **Rewrite the promotion rule in the bench output and in `backlog/EXECUTION_QUEUE.md`:** promotion
-   requires objective-axis improvement (hidden-isobath deviation and/or iso-eye stats) with the guard
-   axis inside tolerance (RMSE geomean ratio ≤ 1.02, invariants zero). No mechanism flag changes.
+   requires objective-axis improvement (hidden-isobath deviation and/or iso-eye stats) with invariants
+   zero. RMSE is NOT a scored guard at this stage (staging amendment, DECISIONS 2026-12-04): while
+   baseline error is 4–34 m of structural missing morphology, ±1% RMSE differences are noise without
+   discriminating power. Depth sanity is enforced by construction (rung brackets, DEPARE clamps,
+   pinned soundings). What stays is a catastrophe tripwire — a strip-style +8%/+77% cell regression
+   blocks promotion because it is visible above any noise. RMSE returns as a discriminating instrument
+   in phase B, once shape quality exists. No mechanism flag changes.
 5. **Re-interpret #152/#153 in the new frame** in the report: greedy was genuinely weak even on the
    shape axis; strip's confetti is an iso-eye-visible failure — verify both claims with the numbers,
    don't inherit them.
@@ -51,4 +56,6 @@ it; any other height is a bet scored at sparse points) — this is why agents ke
 
 - No new insertion mechanism, no height-source work — measurement only.
 - No changing of the canonical default in this task; if the re-score shows the promotion was
-  unjustified on the shape axis, that finding goes to the author as its own decision.
+  unjustified on the shape axis, that finding goes to the author as its own decision. Note the
+  promotion was scored on an RMSE noise floor (staging amendment) — expect the re-score to be the
+  first honest measurement of what the canonical default actually buys.

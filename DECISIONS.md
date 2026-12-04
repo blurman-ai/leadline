@@ -1650,3 +1650,15 @@ viewer gates) exists precisely to score that, not to decide whether a point may 
 
 **Public source.** No new method — a measurement-design decision; the shape metrics themselves are
 the already-cited #145 hidden-isobath bench and the #122 isobath eye.
+
+**Staging amendment (author steer, same day).** The depth-RMSE guard is *harnessed later*, not now.
+The author's analogy: bolting two wheels on a car, observing it does not drive, and concluding the
+other two wheels are unnecessary. While we cannot yet build smooth surfaces, baseline RMSE is 4–34 m
+of structural missing-morphology error, and every mechanism scores within noise of it — the probe has
+no discriminating power, so even the ≤ 1.02 guard band is noise-chasing (the 0.9945 promotion win is,
+honestly, noise too). At this stage depth sanity is enforced **by construction**, not by measurement:
+inserted heights live inside hard rung brackets, DEPARE clamps, and pinned sounding nodes — those
+invariants are the real guard. RMSE returns as a discriminating instrument in phase B, once shape
+quality exists and the residual error is small enough that mechanism differences exceed the noise
+floor; a catastrophic-regression tripwire (strip-style +8%/+77% cells) still applies because that is
+visible above any noise.
