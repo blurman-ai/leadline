@@ -3,7 +3,7 @@
 A snapshot of where we are. Auto-regenerated; source of truth for what is done — `git` + `TIMELOG.md`,
 for scope — [docs/ROADMAP.md](docs/ROADMAP.md). Updated via `/status-review`.
 
-_Updated: 2026-12-03._
+_Updated: 2026-12-04._
 
 ## Phase
 
@@ -22,6 +22,62 @@ it cannot be trusted.
 **Experiment path:** MLS/TangentBlend/DDT/sliver-refine/skeleton/Hormann/placement operators are
 lab hypotheses with their own kill-criteria and gate images. They can become product path only after
 separate testing, visual gate, and decision recording.
+
+## Recent delta (2026-12-04) — `leadline densify` builds the canonical surface by default (#153 promoted)
+
+- **The product default inserts points.** `leadline densify` without flags builds the canonical
+  surface — the Stage-3 mesh with the #153 insertion scheduler's points on it
+  (`densifyChartCanonical`, `src/densify.{h,cpp}`). `--naive` keeps the old raw P1 mesh; `--strip` stays
+  opt-in. DECISIONS 2026-12-04.
+- **Corpus (15 pairs × 9 variants, 135 cells, 0 failed;** `backlog/glm/insert_scheduler/REPORT.md`**):**
+  `sched` SOUNDG RMSE geomean **0.9945** of naive, worst 1.0060, no cell above +2% — the #152 promotion
+  rule is MET. Controls: coarse-only points 0.9976 (so ≈ 0.3% is the scheduler's own), ears only 0.9959,
+  guard off 0.9910, budget 4096 0.9955, link 0.25 0.9968. The strip path at the same 1024 points is
+  1.0038 with two cells above +2% (`NO5D1211` 1.0807, `US5BALAF` 1.0218) — NOT MET; ranked live
+  selection beats census order on 10 of 15 pairs (`guardoff / strip` geomean 0.9872).
+- **Honest size:** one chart at −5.2% (`GR3CFQQK→GR5QQK08`), most within ±0.6%, the three NO pairs
+  unchanged (253–431 truth soundings on 178k nodes). The corpus is a soundings-vs-soundings probe; the
+  visual gate for the promoted default is still to be cut.
+- **Speed:** on `JP34NC8G` (48k nodes) the default takes 11.5 s against 3.2 s for `--naive`. The first
+  build took 33 s: `checkIsobathInvariants` ray-cast every land area per segment end. `LandQuery`
+  (`src/land_mask.h`) keeps a bounding box per area and the slicing's land mask is reused: 4 s.
+- **Gates:** full Release build clean, `leadline_tests` **414/414** (new
+  `densify_canonical_is_the_chart_plus_insertions`), scoped `lint.sh` green, `archcheck` 63 pairs
+  (baseline 64). `--naive` and `--strip` `.iso` and stdout byte-identical to the previous binary; the
+  default prints the insertions the corpus measured (`GR4APP12` 900 + 124, `JP34NC8G` 799 + 225).
+
+## Recent delta (2026-12-03) — #153 canonical insertion scheduler: living candidates on the current TIN
+
+- **#153 implemented on branch `ds/153-canonical-insertion-scheduler`** (promoted to the `densify`
+  default on 2026-12-04, see the delta above). `LiveCdt` (`src/cdt.{h,cpp}`): a constrained Delaunay
+  triangulation kept by
+  point insertion + Lawson legalization, per-slot versions, exact `TopologyChange`.
+  `InsertScheduler` (`src/interpolate/insert_scheduler.{h,cpp}`): one loop — pop best, revalidate against
+  the current topology, insert one point, invalidate what the rewritten slots owned, regenerate on
+  newborn/touched faces only; journal, ban list, lazy heap. Sources: `ChartEvidence` — `CoarseFace` (P1,
+  resolution) and `FlatEar` (strip-profile height) in `src/interpolate/insert_generators.{h,cpp}`.
+- **Metric (measured into shape, recorded in the task file):** first the isobath-error area an insertion
+  removes (`|z − z_P1| × W/G × meanEdge`), P1 faces are 0 and rank by the oversize ratio
+  (`meanEdge / max(link, 0.10 × W)`, link factor 1.0); ears need no size gate, the #150 guard is live
+  for them; water validity is LNDARE only. No mechanism flags. Benefit 0 means "no height evidence",
+  not "no change": in the corpus bench 1024 coarse-only points still move 937 of 3862 samples on
+  `JP34NC8G→JP54NC8H` (Lawson flips), so every corpus run carries a coarse-only control.
+- **Gates:** Release `leadline_tests` **413/413**, Debug `ctest` **2/2**, scoped `lint.sh` green
+  (clang-format-18, cppcheck, lizard), `archcheck --duplication` 64 pairs (baseline 66, none in the new
+  code). Falsification tests: ear collapse, stale owner, regeneration, determinism, invariants, group
+  rule, `LiveCdt` legality + interior identity vs rebuild.
+- **Real chart (GR4APP12, 92 890 faces, budget 1000):** 876 coarse + 124 ears, run 0.75 s, build 2.5 s,
+  peak RSS 94 MB, all topology and #151 isobath invariants 0. AU439145 (559 123 faces): run 5.5 s per
+  1000 insertions, build 49.5 s, RSS 422 MB. No rebuild per insertion. Release `ctest` 2/2 as well.
+  With the ear guard off (`--guard 1`) the whole budget goes to ears on GR4APP12 (1000 / 0).
+- **Side fix:** `resolveWallNodeDepth` was O(wall nodes × half-edges) (1.46 s on GR4APP12, ~66 s on
+  AU439145) — now one vertex → half-edge index, bit-identical depths.
+- **Corpus hook ready:** `crossband_bench --variant sched` (budget, guard, link, ears-only,
+  coarse-only) evaluates the scheduler's own TIN; naive reproduces the #152 numbers exactly
+  (`JP34NC8G 8.507`, `GR4APP12 4.341`).
+- **Promoted 2026-12-04:** the scheduler is the `densify` default (delta above). Still open: a
+  pre-existing `delaunayConstrained` hang when a constraint runs along the scalloped hull (own ticket),
+  initial census cost on the largest chart (~45 s), a y-interval index for the land ray-cast.
 
 ## Recent delta (2026-12-03) — greedy edge-split corpus closes as measured negative
 

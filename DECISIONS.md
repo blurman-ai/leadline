@@ -5,6 +5,127 @@ public source is not accepted (clean-room, CLAUDE.md §1) — a stop is placed i
 
 ---
 
+## 2026-12-04 — `leadline densify` builds the canonical surface by default (#153 promoted)
+
+**Decision.** The default of `leadline densify` is the **canonical surface**: the Stage-3 mesh with
+the #153 insertion scheduler's points on it (`densifyChartCanonical` / `buildCanonicalSurface`,
+`src/densify.{h,cpp}`; both evidence sources, budget 1024, ear guard 0.25, link factor 1.0). `--naive`
+keeps the raw Stage-3 P1 mesh without an inserted point; `--strip` (#146 + #147) stays opt-in. The three
+modes share one slicing tail (`sliceChartSurface`). "Canonical" is the project's word for the
+scheduler's single loop, not a claim about depth truth.
+
+**Public source.** The scheduler's own — unchanged from the 2026-12-03 entry below; the promotion
+rests on a measurement, not on a new method.
+
+**Reason.** The 15-pair Band 3/4 → Band 5 corpus of the #152 rule, 135 cells, 0 failed
+(`backlog/glm/insert_scheduler/REPORT.md`; `naive` equals the #152 baseline on all 15 pairs):
+
+| variant (budget 1024) | geomean vs naive | worst cell | cells > +2% | rule |
+|---|---|---|---|---|
+| `sched` — the scheduler | **0.9945** | 1.0060 `AU439145__AU5HIN01` | 0 | MET |
+| `coarseonly` — P1 points only, the Lawson-flip control | 0.9976 | 1.0053 | 0 | MET |
+| `earsonly` | 0.9959 | 1.0000 | 0 | MET |
+| `guardoff` | 0.9910 | 1.0009 | 0 | MET |
+| `sched4096` | 0.9955 | 1.0097 | 0 | MET |
+| `strip` — ears in census order, same budget | 1.0038 | 1.0807 `NO3B1208__NO5D1211` | 2 | NOT MET |
+
+The promotion rule (geomean < 1.0, no cell above +2%) is met. Honest size: about 0.24% of the 0.55%
+comes from inserting any 1024 points (`coarseonly`), so the scheduler's own share is ≈ 0.3%, and it is
+uneven — `GR3CFQQK→GR5QQK08` −5.2%, the three NO pairs unchanged (253–431 truth soundings on 178k
+nodes). What the scheduler clearly buys is safety at equal budget: census-order strip is worse than
+doing nothing on two charts, and ranked live selection beats it on 10 of 15 pairs (`guardoff / strip`
+geomean 0.9872). A default that inserted no point was the "triangulate-and-slice" the BRIEF argues
+against (BRIEF §0–1). The author ordered the promotion on 2026-12-04 after reviewing the numbers.
+
+**Cost and a fix that came with it.** On `JP34NC8G` (48k nodes) `densify` now takes 11.5 s against 3.2 s
+for `--naive`: scheduler 4.9 s, slicing 2.7 s, the invariants line 3.7 s. The first build of this default
+took 33 s because `checkIsobathInvariants` ray-cast every charted land area for each of 400k segment
+ends (24 s). `LandQuery` (`src/land_mask.h`) now keeps a bounding box per area and reuses the slicing's
+land mask: same answers, 4 s. The ray-cast itself is still O(boundary) per query — an index by
+y-interval is the known next step, not done here.
+
+**Verified.** The CLI default prints the insertions the corpus measured (`GR4APP12` 900 coarse + 124
+ears, `JP34NC8G` 799 + 225); `--naive` and `--strip` `.iso` and stdout byte-identical to the previous
+binary; #151 isobath invariants 0/0 on both charts; full Release build clean, `leadline_tests`
+414/414 (new: `densify_canonical_is_the_chart_plus_insertions`), scoped `lint.sh` green,
+`archcheck --duplication` 63 pairs (baseline 64). Not re-measured after the wiring: the corpus itself —
+the default runs the same scheduler with the same parameters as its `sched` variant.
+
+## 2026-12-03 — canonical adaptive insertion scheduler: living candidates on the current TIN (#153)
+
+**Decision.** Insertion candidates are no longer a batch census accepted into the input before a
+rebuild. `InsertScheduler` (`src/interpolate/insert_scheduler.{h,cpp}`) keeps living candidates on
+`LiveCdt` (`src/cdt.{h,cpp}`): each step pops the best candidate by one metric, revalidates it against
+the exact current topology (owner face slot and version, point strictly inside, identity, land, spacing,
+height bracket), inserts that one point with a local split plus Lawson legalization, invalidates every
+candidate whose owner slot was rewritten, and regenerates only on the newborn and touched faces. No
+rebuild after an insertion. Evidence sources are candidate producers, not separate algorithms: the two
+ported ones are `CoarseFace` (barycentric P1 height, a resolution need) and `FlatEar` (strip-profile
+height at a flat contour bend). The scheduler is **infrastructure and stays out of the production
+default**; `leadline densify` remains naive P1 and no depth-quality claim is made — a later corpus
+measurement decides any height model built on it.
+
+**Metric.** Candidates are ordered by the chart-visible defect one insertion removes, measured on the
+live owner face at proposal time: `benefit = |z − z_P1(p)| × (W / G) × meanEdge`, the isobath-error
+area in m² (depth error over the strip's mean slope `G / W`, times the face extent). Ties go to the
+oversize ratio `meanEdge / max(1.0 × median contour link, 0.10 × W)`, then to the older serial. A P1
+coarse-face candidate carries no height evidence (its z is read off the surface it sits on), so its
+benefit is 0 and it ranks behind every ear. That is a statement about evidence, not about change: the
+split itself is coplanar, but each insertion restores the Delaunay property with flips that
+re-triangulate its ring — on `JP34NC8G→JP54NC8H` 1024 coarse-only points change the sampled depth at
+937 of 3862 Band-5 soundings (up to 17.5 m; RMSE 8.508 → 8.464). The corpus therefore carries a
+coarse-only control.
+The rules and the measurements that forced them are in
+`backlog/wip/153_canonical_adaptive_insertion_scheduler.md`; in short: a coarse face needs a charted
+rung pair and a measurable width at its centroid (the first version sent the whole budget into a basin
+deeper than the last contour); ears need no size gate (the strip path never applied one and #150
+measured ears at 5/6 Band-5 wins) and the #150 sounding guard is live for them (it was inert in
+`strip_refine` because an ear carried width 0); the link factor is 1.0 (never target finer than the
+chart samples; `strip_refine` keeps 0.25 for itself); water validity is LNDARE only — a DEPARE-coverage
+rule refused exactly the same 4 387 proposals as LNDARE on GR4APP12 and, vacuously true on `curvy`
+(no cartographic soundings there), all 16 candidates that scene has. Groups are
+non-atomic: only `point` is inserted, the rest is journalled `GroupDropped` and must be re-proposed.
+
+**Measurement (2026-12-03).** GR4APP12 (92 890 faces, 46 470 nodes), budget 1000: 876 coarse + 124
+ears, run 0.75 s, build 2.5 s, peak RSS 94 MB; journal 45 896 generated, 11 071 invalidated (17 ears),
+4 815 regenerated; originals moved 0, inverted 0, non-Delaunay 0, missing constraints 0; #151 isobath
+invariants 0/0. The same run with the ear guard switched off spends the whole budget on ears (1000
+ears, 0 coarse): a live ear always outranks a P1 face, so on this chart the guard is what keeps coarse
+resolution in the budget. AU439145 (559 123 faces): build 49.5 s, run 5.5 s, peak RSS 422 MB,
+invariants 0/0.
+Falsification tests (`tests/insert_scheduler_test.cpp`): ear collapse under an independent coarse
+insertion, stale owner never fires, regeneration is a fresh candidate, determinism, invariants on the
+real fixture, group semantics, `LiveCdt` legality under random insertions and interior identity against
+a rebuild. The initial census is O(faces) once and is dominated by rung nearest-point queries (≈130 µs
+per face on AU439145), the cost of one `strip_refine` pass.
+
+**Also fixed here.** `resolveWallNodeDepth` was O(wall nodes × half-edges): `oneRingNearestNonWall`
+rescanned the whole DCEL for every wall node. It now builds a vertex → outgoing half-edge index once;
+same visiting order, bit-identical depths (13 796 wall nodes on GR4APP12, 0 differences), 1.46 s →
+0.002 s there; end to end the scheduler build on AU439145 went 103.9 s → 49.5 s (`LiveCdt`
+construction alone had measured 65.9 s there, against 3.3 s for the CDT itself).
+
+**Public source.** Restoring a Delaunay triangulation after a point insertion by flipping edges —
+**Lawson, C. L. (1977), *Software for C¹ surface interpolation*, in J. R. Rice (ed.), Mathematical
+Software III, Academic Press, pp. 161–194, DOI 10.1016/B978-0-12-587260-7.50011-X**; incremental Delaunay
+insertion itself — **Bowyer (1981), *The Computer Journal* 24(2):162–166, DOI 10.1093/comjnl/24.2.162**
+and **Watson (1981), *The Computer Journal* 24(2):167–172, DOI 10.1093/comjnl/24.2.167**. Applying the
+same flips while never flipping a constrained edge is the Sloan variant the 2026-06-20 entry calls
+"equivalent in result" — **Sloan, S. W. (1993), *Computers & Structures* 47(3):441–450, DOI
+10.1016/0045-7949(93)90239-A**; why that is enough — a triangulation is a constrained Delaunay
+triangulation iff every non-constrained edge is locally Delaunay — **Lee, D.-T. & Lin, A.-K. (1986),
+*Discrete & Computational Geometry* 1(3):201–217, DOI 10.1007/BF02187695** (the build phase itself
+stays Anglada 1997, DOI 10.1016/S0097-8493(96)00085-4). The flip test — only when the opposite apex is
+strictly inside the circumcircle and both new faces are strictly CCW — follows **de Berg, Cheong, van
+Kreveld & Overmars (2008), *Computational Geometry: Algorithms and Applications*, 3rd ed., Springer,
+ch. 9, DOI 10.1007/978-3-540-77974-2**. The queue is a binary max-heap with lazy deletion — **Cormen,
+Leiserson, Rivest & Stein (2009), *Introduction to Algorithms*, 3rd ed., MIT Press, ch. 6, ISBN
+978-0-262-03384-8**. Strip heights: Hormann et al., as cited for the strip prior. **The metric is not a
+literature method**: it is a project definition (isobath-error area) with a worked example and the
+falsification tests above. All DOIs checked against Crossref on 2026-12-03.
+
+---
+
 ## 2026-12-03 — greedy edge-split rejected as production insertion after the 15-pair corpus
 
 **Decision.** Greedy edge-split + immediate local relaxation is not promoted and `leadline densify`

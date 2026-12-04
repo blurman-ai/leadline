@@ -1,0 +1,27 @@
+XB sched inserted=1024 coarse=666 ears=358 regenerated=7599 invalidated=15250 pending=168243 budget=1024 guard=0.25 link=0.25 ears_only=0 coarse_only=0
+XB pair=data/enc/crossband/AU439145.chart->data/enc/crossband/AU5CPT01.chart variant=sched levels=8 absent_iso=0
+XB surf nodes=280617 originals=279593 growth=1.004 wall_s=56.71
+XB snd n=90 in_hull=90 mean_abs=0.789 rmse=1.128 p95_abs=2.300 p95_over=1.172 max_over=2.091
+XB snd_bracketed n=76 mean_abs=0.810 rmse=1.178 p95_over=1.037
+XB snd_unbracketed n=14 mean_abs=0.675
+XB depare_clamp n=90 n_in=90 rmse_raw=1.128 rmse_clamped=1.062 lifts=6 ceilings=2 p95_over_raw=1.172 p95_over_clamped=1.172
+XB strata kind=dsnd bucket=0-100 n=18 rmse=0.340 mean_over=0.052 mean_under=-0.158 p95_over=0.669
+XB strata kind=dsnd bucket=100-250 n=44 rmse=1.321 mean_over=0.225 mean_under=-0.705 p95_over=1.300
+XB strata kind=dsnd bucket=250-500 n=27 rmse=1.143 mean_over=0.367 mean_under=-0.583 p95_over=2.091
+XB strata kind=dsnd bucket=500-1000 n=1 rmse=0.646 mean_over=0.646 mean_under=0.000 p95_over=0.646
+XB strata kind=drung bucket=0-100 n=58 rmse=1.053 mean_over=0.251 mean_under=-0.504 p95_over=1.419
+XB strata kind=drung bucket=100-250 n=17 rmse=1.563 mean_over=0.234 mean_under=-0.859 p95_over=1.172
+XB strata kind=drung bucket=250-500 n=15 rmse=0.761 mean_over=0.191 mean_under=-0.384 p95_over=0.806
+XB strata kind=slope bucket=0-1% n=90 rmse=1.128 mean_over=0.238 mean_under=-0.551 p95_over=1.419
+XB strata kind=depth bucket=0-5 n=31 rmse=0.733 mean_over=0.304 mean_under=-0.271 p95_over=1.300
+XB strata kind=depth bucket=5-10 n=19 rmse=1.627 mean_over=0.139 mean_under=-0.931 p95_over=0.900
+XB strata kind=depth bucket=10-20 n=40 rmse=1.091 mean_over=0.233 mean_under=-0.589 p95_over=2.091
+XB strata kind=dsteiner bucket=50-150 n=1 rmse=0.781 mean_over=0.000 mean_under=-0.781 p95_over=0.000
+XB strata kind=dsteiner bucket=150-500 n=4 rmse=1.428 mean_over=1.020 mean_under=-0.329 p95_over=2.091
+XB strata kind=dsteiner bucket=>500 n=85 rmse=1.115 mean_over=0.204 mean_under=-0.559 p95_over=1.300
+XB worst_site k=1 err=-4.648 z=3.452 truth=8.100 wx=19379.9 wy=68910.8 drung=107 slope=0.0000 depare=5.0-10.0 near_snd=9.0@206m
+XB worst_site k=2 err=-3.288 z=5.212 truth=8.500 wx=19289.0 wy=70023.6 drung=4 slope=0.0000 depare=5.0-10.0 near_snd=2.8@112m
+XB worst_site k=3 err=-2.600 z=10.000 truth=12.600 wx=19886.2 wy=68700.6 drung=98 slope=0.0000 depare=10.0-15.0 near_snd=11.5@233m
+XB worst_site k=4 err=-2.544 z=5.956 truth=8.500 wx=19299.2 wy=70340.6 drung=22 slope=0.0000 depare=5.0-10.0 near_snd=6.9@183m
+XB worst_site k=5 err=-2.300 z=10.000 truth=12.300 wx=19724.9 wy=70656.8 drung=99 slope=0.0000 depare=10.0-15.0 near_snd=6.8@292m
+TIME wall=57.02 rss=621776

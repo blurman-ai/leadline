@@ -103,6 +103,35 @@ CLAUDE.md §1). Expands as new concepts emerge.
 - **Curvature morphometry** — detecting ridges/banks by surface curvature. *Wood 1996 (morphometry thesis).*
 - **Drainage enforcement** — "burning" thalwegs for flow connectivity. *Hutchinson ANUDEM (from public description).*
 
+## Insertion scheduler (task 153)
+
+- **LiveCdt** — a constrained Delaunay triangulation that is kept, not rebuilt: a point is inserted by
+  splitting its face into three and legalizing with edge flips that never touch a constrained edge.
+  Every face slot carries a version; a rewrite (split or flip) is version +1. *Lawson 1977; Sloan 1993;
+  local-Delaunay criterion Lee & Lin 1986.*
+- **Living candidate** — a proposed insertion `(x, y, z)` bound to the face slot it was measured on and
+  to that slot's version. It is valid only while the slot still carries the version: once a flip or a
+  split rewrites the slot, the candidate is *invalidated* and can never fire, even if its `(x, y)` now
+  lies inside a live face. *Project term (#153); the fact it rests on — a flip rewrites both adjacent
+  triangles — is Lawson 1977.*
+- **Owner version** — the version of the owner face slot at proposal time, stored in the candidate and
+  re-checked before any insertion. *Project term (#153).*
+- **Benefit (isobath-error area)** — the scheduler's common currency: `|z − z_P1| × (W / G) × meanEdge`
+  in m², i.e. how far an isobath is displaced by the face's own surface error, times the face extent. A
+  coarse-face candidate has no height evidence, so its benefit is 0 — the split is coplanar, but the
+  Lawson flips it triggers do re-triangulate the ring (measured, #153). *Project definition (#153), not a
+  literature method; the depth-error-over-slope relation behind it is elementary (isobath spacing =
+  depth interval / slope).*
+- **Oversize ratio** — resolution score of a face: `meanEdge / max(1.0 × median contour link, 0.10 ×
+  local strip width)`. Ranks the zero-benefit class; a coarse face is a candidate only above 1. *Project
+  definition (#153).*
+- **Regenerated** — a new candidate proposed at the identity of an invalidated one because the need
+  survived the topology change; journalled with a link to the old serial, never a revival of the old one.
+  *Project term (#153).*
+- **Group rule** — a candidate may carry a group, but only its `point` is inserted; the other members
+  are journalled `GroupDropped` and must be re-proposed on the new TIN. No atomic group insertion
+  exists. *Project rule (#153).*
+
 ## Project
 
 - **Sparse-source trick** — extract coarse contours + sparse soundings from dense DTM (this is INPUT), set dense DTM aside as

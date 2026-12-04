@@ -20,10 +20,14 @@ Master architectural context: [docs/STRIP_DENSIFY_PLAN.md](../docs/STRIP_DENSIFY
 > & cross-band bench, ~80× CDT speedup, sounding-safe strip regimes, text-only `--viewpoints` optics) are
 > **DONE** and merged into `master`. Full overnight study in `backlog/glm/night_enc_study/REPORT.md`.
 >
-> **Active P0 ticket:** `#153` — [new/153_canonical_adaptive_insertion_scheduler.md](new/153_canonical_adaptive_insertion_scheduler.md):
-> design and implement the canonical adaptive insertion scheduler (living candidates on the current TIN).
-> Greedy edge-split is closed negative; do not hand out Stage-5 work until a new insertion mechanism built
-> on this scheduler has a corpus-positive measurement.
+> **P0 `#153` — DONE 2026-12-04, promoted to the `densify` default** — [completed/153_canonical_adaptive_insertion_scheduler.md](completed/153_canonical_adaptive_insertion_scheduler.md):
+> the canonical adaptive insertion scheduler (living candidates on the current TIN) is implemented and
+> corpus-positive: `sched` SOUNDG RMSE geomean **0.9945** of naive on the 15-pair corpus (135 cells,
+> 0 failed), worst 1.0060, promotion rule MET. `leadline densify` now builds the canonical surface by
+> default; `--naive` is the raw P1 comparison mode. Next insertion work is the inserted-height source
+> (chart morphology / channel evidence), not more queue machinery. Follow-ups in the task file: the
+> `delaunayConstrained` hang on a constraint along the scalloped hull (own ticket), the initial census
+> cost on the largest charts, the ear-guard default question (guard-off geomean 0.9910).
 >
 > **Completed earlier P0:**
 > - **`#151`** — [backlog/new/151_isobath_continuity_and_land_mask_invariant.md](new/151_isobath_continuity_and_land_mask_invariant.md):
@@ -123,9 +127,9 @@ Master architectural context: [docs/STRIP_DENSIFY_PLAN.md](../docs/STRIP_DENSIFY
 
 Do **not** mix these into Steps 1–4. Pick from here only after Step 4 lands:
 
-1. **`#153`** ([new/153_canonical_adaptive_insertion_scheduler.md](new/153_canonical_adaptive_insertion_scheduler.md)) —
-   canonical adaptive insertion scheduler. This is the insertion-core prerequisite for any further strip,
-   channel, Coons, or bed-node insertion work.
+1. **`#153`** — DONE, moved to `completed/`. Next frontier: the inserted-height source for the
+   scheduler (chart morphology / channel evidence); the ear-guard default question is open
+   (guard-off geomean 0.9910 vs guard-on 0.9945, chart-specific).
 2. **`#144`** ([new/144_profile_chain_lizard_debt.md](new/144_profile_chain_lizard_debt.md)) — mechanical
    lizard refactor of `src/validate/profile_chain.cpp` (split functions >30 NLOC, stdout byte-identical).
    Ideal standalone mechanic task for DeepSeek.

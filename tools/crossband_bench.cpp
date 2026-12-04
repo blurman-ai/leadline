@@ -11,8 +11,10 @@
 //           the surface and measure horizontal deviation both ways + component count (confetti);
 //   surf  — mesh size vs originals (vertex growth) and wall seconds of the mesh build.
 //
-// usage: crossband_bench --coarse B4.chart --truth B5.chart [--variant naive|refine|relax]
+// usage: crossband_bench --coarse B4.chart --truth B5.chart [--variant naive|refine|relax|sched]
 //                        [--holdout L] [--iso-step M] [--sample-step M]
+// --variant sched runs the #153 insertion scheduler (--sched-budget, --sched-guard, --sched-link,
+// --sched-ears-only, --sched-coarse-only) and prints an "XB sched" line with its counters.
 // --holdout L additionally runs the in-chart hidden-isobath bench (recon/ref ratios for the
 // Scorecard) on the same variant — one process prints the whole column.
 #include <algorithm>
@@ -32,11 +34,14 @@
 #include "chart.h"
 #include "contour_extract.h"
 #include "contour_tin.h"
+#include "dcel.h"
 #include "geomorph/segment_index.h"
 #include "interpolate/aniso_estimator.h"
 #include "interpolate/ddt.h"
 #include "interpolate/depare_index.h"
 #include "interpolate/hormann_profile.h"
+#include "interpolate/insert_generators.h"
+#include "interpolate/insert_scheduler.h"
 #include "interpolate/sample.h"
 #include "interpolate/strip_common.h"
 #include "interpolate/strip_refine.h"
@@ -112,6 +117,12 @@ struct Args
   bool ddt = false;             // --ddt: DDT edge-swap pass on the final TIN (topology only)
   double ddtMinGain = 0.01;     // --ddt-min-gain: flip significance threshold
   double ddtAlign = 0.0;        // --ddt-align: structure-alignment term weight
+  int stripBudget = 0;          // --strip-budget N: cap the strip variants' insertions (0 -> strip default)
+  int schedBudget = 1024;       // --sched-budget N: #153 scheduler variant, hard insertion cap
+  double schedGuard = -1.0;     // --sched-guard T: ear sounding-guard theta (<0 -> scheduler default; 1 disables)
+  double schedLink = -1.0;      // --sched-link F: resolution-score link factor (<0 -> scheduler default)
+  bool schedEarsOnly = false;   // --sched-ears-only: run the flat-ear source alone
+  bool schedCoarseOnly = false; // --sched-coarse-only: run the P1 coarse-face source alone (the flip-effect control)
 };
 
 bool parseArgs(int argc, char **argv, Args &a)
@@ -175,6 +186,30 @@ bool parseArgs(int argc, char **argv, Args &a)
     {
       a.ddtAlign = std::atof(argv[++i]);
     }
+    else if (arg == "--strip-budget" && i + 1 < argc)
+    {
+      a.stripBudget = std::atoi(argv[++i]);
+    }
+    else if (arg == "--sched-budget" && i + 1 < argc)
+    {
+      a.schedBudget = std::atoi(argv[++i]);
+    }
+    else if (arg == "--sched-guard" && i + 1 < argc)
+    {
+      a.schedGuard = std::atof(argv[++i]);
+    }
+    else if (arg == "--sched-link" && i + 1 < argc)
+    {
+      a.schedLink = std::atof(argv[++i]);
+    }
+    else if (arg == "--sched-ears-only")
+    {
+      a.schedEarsOnly = true;
+    }
+    else if (arg == "--sched-coarse-only")
+    {
+      a.schedCoarseOnly = true;
+    }
     else
     {
       return false;
@@ -206,6 +241,62 @@ struct VariantBuild
   std::vector<Point> inserted;
 };
 
+// #153: the canonical insertion scheduler as a variant. The sources can be filtered so the corpus can
+// tell what each evidence kind contributes: ears alone carry every height change; the coarse-face
+// source alone carries none, so what it still moves is the Lawson flips of 1024 P1 insertions.
+std::vector<EvidenceSource> scheduledSources(const SparseChart &chart, const CdtInput &in, const Args &args,
+                                             SchedulerParams &sp)
+{
+  sp.budget = args.schedBudget;
+  if (args.schedGuard >= 0.0)
+  {
+    sp.soundingGuardTheta = args.schedGuard;
+  }
+  if (args.schedLink >= 0.0)
+  {
+    sp.targetLinkFactor = args.schedLink;
+  }
+  std::vector<EvidenceSource> out;
+  for (const EvidenceSource &source : ChartEvidence(chart, in, sp).sources())
+  {
+    const bool isEar = source.kind == InsertKind::FlatEar;
+    const bool wanted = (!args.schedEarsOnly && !args.schedCoarseOnly) || args.schedEarsOnly == isEar;
+    if (wanted)
+    {
+      out.push_back(source);
+    }
+  }
+  return out;
+}
+
+VariantBuild buildScheduled(const SparseChart &chart, const Args &args)
+{
+  const Stage4Mesh base = buildMeshFromChart(chart);
+  const CdtInput in = cdtInputFromChart(chart);
+  SchedulerParams sp;
+  const std::vector<EvidenceSource> sources = scheduledSources(chart, in, args, sp);
+  InsertScheduler sched(in, sources, chart, sp);
+  sched.run();
+  const SchedulerStats &st = sched.stats();
+  std::fprintf(stderr,
+               "XB sched inserted=%d coarse=%d ears=%d regenerated=%d invalidated=%d pending=%d budget=%d "
+               "guard=%.2f link=%.2f ears_only=%d coarse_only=%d\n",
+               st.inserted, st.insertedCoarse, st.insertedEars, st.regenerated, st.invalidated, st.pending, sp.budget,
+               sp.soundingGuardTheta, sp.targetLinkFactor, args.schedEarsOnly ? 1 : 0, args.schedCoarseOnly ? 1 : 0);
+  const CdtInput densified = sched.input();
+  const std::vector<Point> inserted(densified.nodes.begin() + static_cast<std::ptrdiff_t>(sched.originalNodeCount()),
+                                    densified.nodes.end());
+  // The scheduler's own TIN, not a rebuild: a rebuild re-resolves wall-node depths against the
+  // densified mesh (JP34NC8G: 206 of 3862 truth soundings change, up to 9.1 m), the scheduler keeps
+  // the base-resolved depths like naive does. With the scheduler's depths a rebuild samples identically.
+  TinField tin = sched.tin();
+  Dcel dcel = buildDcel(tin.ct);
+  AnisoField af = buildAnisoField(tin, dcel, AnisoParams{});
+  Stage4Mesh mesh{std::move(tin), std::move(dcel), std::move(af), base.quant, chart};
+  applyDdt(args, mesh, chart);
+  return VariantBuild{std::move(mesh), inserted};
+}
+
 VariantBuild buildVariant(const SparseChart &chart, const std::string &variant, const Args &args)
 {
   if (variant == "naive")
@@ -214,10 +305,15 @@ VariantBuild buildVariant(const SparseChart &chart, const std::string &variant, 
     applyDdt(args, mesh, chart);
     return VariantBuild{std::move(mesh), {}};
   }
+  if (variant == "sched")
+  {
+    return buildScheduled(chart, args);
+  }
   const Stage4Mesh base = buildMeshFromChart(chart);
   const CdtInput in = cdtInputFromChart(chart);
   StripRefineParams sp;
   sp.spanning = args.spanning;
+  sp.insertBudget = args.stripBudget;
   sp.flatEarsOnly = !args.spanning;
   sp.depareClamp = args.depareClamp;
   sp.flatEarsShallowOnly = args.earsShallowOnly;
@@ -738,8 +834,10 @@ int main(int argc, char **argv)
   if (!parseArgs(argc, argv, args))
   {
     std::fprintf(stderr,
-                 "usage: %s --coarse B4.chart --truth B5.chart [--variant naive|refine|relax] "
-                 "[--holdout L] [--iso-step M] [--sample-step M]\n",
+                 "usage: %s --coarse B4.chart --truth B5.chart [--variant naive|refine|relax|sched] "
+                 "[--holdout L] [--iso-step M] [--sample-step M]\n"
+                 "       sched: [--sched-budget N] [--sched-guard T] [--sched-link F] "
+                 "[--sched-ears-only | --sched-coarse-only]\n",
                  argv[0]);
     return 2;
   }

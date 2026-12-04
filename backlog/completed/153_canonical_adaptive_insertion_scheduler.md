@@ -6,7 +6,10 @@
 - Complexity: large
 - Depends on: #078 incremental insertion scaffold, #145–#150 strip measurements, #152 greedy negative
 - Blocks: any production insertion default; later channel/bed insertion work including #139
-- Status: wip (design recorded below before coding, 2026-12-03)
+- Status: completed — implemented 2026-12-03, corpus-measured and promoted to the `densify` default
+  2026-12-04 (`sched` geomean 0.9945 of naive, worst 1.0060, promotion rule MET; DECISIONS 2026-12-04);
+  gates and session log at the end of this file. Open follow-ups: the `delaunayConstrained` scalloped-hull
+  hang (own ticket), initial census cost on the largest charts, the ear-guard default question.
 
 ## Goal
 
@@ -251,9 +254,19 @@ order    = benefitM ↓  →  ratio ↓  →  serial ↑           # lexicograph
 - **`FlatEar`** carries `benefitM > 0` by construction (the prior differs from the rung level), so it
   needs no size gate — as in the strip path. An ear whose height collapses onto its own rung after the
   clamps (`|z − L| ≤ 2 × bracket eps × G`) is `Rejected(bracket)`: DEPARE contradicts its polarity.
-- **`CoarseFace`** is P1, hence surface-preserving: the plane through the inserted point is the owner's
-  plane, no isobath moves, `benefitM = 0` exactly. It competes only in the zero class by `ratio`, and
-  is a candidate iff `ratio > 1`. Its value is resolution, stated, not promised.
+- **`CoarseFace`** carries no height evidence: its z is read off the plane of the face it sits on, so
+  `benefitM = 0`. It competes only in the zero class by `ratio`, and is a candidate iff `ratio > 1`.
+  That is a statement about evidence, not about change. The split itself is coplanar, but each
+  insertion restores the Delaunay property with Lawson flips that re-triangulate the ring around the
+  new point — measured in the corpus bench (`tools/crossband_bench --variant sched
+  --sched-coarse-only`, budget 1024): on `JP34NC8G→JP54NC8H` the sampled depth changes at **937 of
+  3862** Band-5 soundings (up to 17.46 m; RMSE 8.5075 → 8.4636), on `GR4APP12→GR5V6K02` at 2 of 294
+  (up to 0.95 m; 4.3408 → 4.3416). A corpus on this scheduler therefore needs a coarse-only control.
+  The same probe showed that a full rebuild from the scheduler's `CdtInput` samples identically when
+  fed the scheduler's depths (0 differences) — and that `buildMeshFromCdtInput` re-resolves wall-node
+  depths against the densified mesh (JP34NC8G: 26 750 wall nodes, 206 of 3862 samples change, up to
+  9.1 m). The bench evaluates the scheduler's own TIN; naive resolves wall depths on the base mesh, as
+  the scheduler does.
 - `kLink = 1.0`, `kW = 0.10`. Session 1 inherited the strip path's `kSpanLinkFactor = 0.25`; on a real
   chart (median link 31.7 m) that floor is 7.9 m, a quarter of the chart's own sampling: 225 m slivers
   in narrow coastal strips scored 28 and one lineage absorbed up to five consecutive insertions. With
@@ -315,7 +328,8 @@ A candidate point must lie outside charted LNDARE land — the production rule o
 premise that DEPARE is the chart's water coverage. Measurement removed the rule: on `GR4APP12` the
 holes of the DEPARE cover are the islands, so it refused exactly the same 4387 proposals LNDARE
 refuses (4263 coarse + 124 ear) and added nothing; on the synthetic scenes it was vacuously true (no
-cartographic soundings) and refused all 16 `curvy` ears. DEPARE keeps one role: where a point falls
+cartographic soundings) and refused all 16 candidates `curvy` has, leaving it without a single
+insertion. DEPARE keeps one role: where a point falls
 inside an area, its `[DRVAL1, DRVAL2]` may tighten the ear bracket, never widen it.
 
 ### Journal
@@ -348,86 +362,188 @@ the same identity is journaled `Regenerated(link)`.
 
 ### Diagnostics
 
-`insert_lab <chart> --budget N [--audit K] [--window ...]`: stderr summary (by-kind insertions,
-generated / invalidated / regenerated / rejected by reason, invariant counters, wall time), stdout
-`PLAN STEINER` rows plus the per-step candidate audit for the first K insertions.
+`build_rel/insert_lab <chart> --budget N [--audit K] [--link F] [--width F] [--spacing-w F] [--guard T]`,
+or `--curvy` for the #146 working set. stderr: `SCHED` (by-kind insertions, generated / regenerated /
+invalidated / pending), `REJECT` by reason, `EVIDENCE`, `INV` (originals, inverted, incidence,
+Delaunay, constraints), `INVISO` (#151 on the densified product), `SCALE` (median link, chart rungs),
+`OWNED` (what each source owned before the first insertion), `TIME` (build / run / check, faces).
+stdout: `PLAN STEINER x y z` rows for `tools/plot_insertion_map.py` and the `AUDIT` rows of the first
+K steps — `step serial event kind owner@version x y z bracket benefit ratio edge target reason link`.
 
-## Session status — 2026-12-03 evening (resume from here)
+Every run of this tool on a real chart is made under a cap: `( ulimit -v 7000000; timeout 600 … )`.
+Measured peak RSS: GR4APP12 94 MB, AU439145 422 MB. The caps are not for this tool — see the OOM note
+in the session log — but they stay.
 
-Written after an OOM: a test run of an earlier fixture reached 23.8 GB and the kernel killed it (and,
-in the same pressure, the user's `zcode-cli` and `node`). Branch `ds/153-canonical-insertion-scheduler`,
-cut from `ds/greedy-edge-split` tip `257f106`. **Nothing is committed. `master` is untouched.**
+---
 
-### Safety rules for every further run (non-negotiable)
+## Session log — 2026-12-03
 
-- Every test / lab run goes under a cap: `( ulimit -v 4000000; timeout 900 <cmd> )`. Never uncapped.
-- No parallel heavy jobs, no `-j8` on the test target (use `-j2`). One big chart at a time.
-- Do not run `AU439145` (559k faces) without measuring RSS first (`/usr/bin/time -v`).
+Branch `ds/153-canonical-insertion-scheduler`, cut from the `ds/greedy-edge-split` tip `257f106`
+(the task file existed only there). **Nothing is committed. `master` is untouched.**
 
-### Done (working tree, all under `build_rel` = Release)
+### What was measured, and what it changed
 
-| Piece | State |
+| Observation (real data) | Consequence in the design |
 |---|---|
-| `LiveCdt` (`src/cdt.{h,cpp}`) | done; split + Lawson legalization, per-slot versions, `TopologyChange`; interior identity vs rebuild + legality under 480 random insertions are unit-tested |
-| `InsertScheduler` (`src/interpolate/insert_scheduler.{h,cpp}`) | done; benefit-first metric, LNDARE-only water rule (scheduler owns its land copy), journal with bracket/benefit, ban list, lazy heap |
-| `ChartEvidence` sources (`src/interpolate/insert_generators.{h,cpp}`) | done; `CoarseFace` (P1, benefit 0, needs rung pair + width + ratio > 1) and `FlatEar` (profile height, benefit > 0, no size gate, guard live, rung-collapse → `bracket`) |
-| `cdtLegality` (`src/validate/geometry_check.*`) | done |
-| `tools/insert_lab.cpp` (+ `--curvy`) | done; `OWNED step0`, chart rungs in `SCALE` |
-| `tests/insert_scheduler_test.cpp` (8 tests) | done; Release suite **413 / 413 green** under `ulimit -v 4000000` |
-| Design + metric revision + water rule | recorded above in this file |
+| Size-only metric (session 1): 0 candidates of either kind on `curvy`; GR4APP12 998 coarse vs 1–4 ears | Metric became "isobath-error area removed"; P1 coarse faces are exactly 0 and rank by the oversize ratio |
+| First benefit-free version sent all 1000 points into a basin deeper than the last contour (no rung pair → width 0 → link floor only) | A coarse face needs a charted rung pair and a measurable width at its centroid |
+| `kLink = 0.25` on GR4APP12 (median link 31.7 m → floor 7.9 m): 225 m slivers scored 28, one lineage took 5 consecutive insertions; 16 of 1000 insertions within 50 m of the previous one | `kLink = 1.0`: 2 of 1000; never target finer than the chart samples |
+| DEPARE-coverage water rule refused exactly the same 4 387 proposals as LNDARE (the DEPARE holes are the islands); on `curvy` it was vacuously true (no cartographic soundings) and refused all 16 of its candidates | Water validity is LNDARE only; DEPARE just tightens ear brackets |
+| "A P1 insertion changes nothing" is false in the bench: 1024 coarse-only points move 937 of 3862 samples on a JP pair (flips), and a rebuild re-resolves wall depths (206 samples) | Benefit 0 means "no height evidence", not "no change"; the corpus carries a coarse-only control; the bench evaluates the scheduler's own TIN |
+| `resolveWallNodeDepth` = O(wall nodes × half-edges): 1.46 s of a 3.4 s build on GR4APP12, 65.9 s of `LiveCdt` construction on AU439145 | Fixed in `src/cdt_input.cpp`: one vertex → half-edge index; bit-identical depths (13 796 wall nodes, 0 differences), 0.002 s |
 
-Measured, GR4APP12 (92 890 faces, 46 470 nodes), budget 1000, code before the last three no-behaviour
-edits (land copy, bracket in audit, coarse early-out) — **re-measure before quoting**: inserted 1000
-(876 coarse + 124 ears), generated 45 896, regenerated 4 815, invalidated 11 071 (17 of them ears),
-pending 33 825; refusals: spacing 11 229, sounding guard 7 391, land 4 387, bracket 102, no_scale 1;
-owned at step 0: 31 917 coarse, 110 ears; every invariant 0; run 0.53 s, build 3.4 s, check 18 s.
-The 4 387 `land` refusals are exactly the 4 387 `uncharted` refusals of the DEPARE-coverage rule: the
-holes of the DEPARE cover are the islands.
+### Gates (final code)
 
-Gates `gates/153_insert_1000_map_gr4.png`, `gates/153_insert_1000_zoom_gr4.png` (PNG, git-ignored) and
-`gates/153_insert_audit_gr4.txt` exist but were produced **before** the last edits (old audit format,
-`uncharted` reasons): regenerate.
+| Run | Result |
+|---|---|
+| GR4APP12, budget 1000 (92 890 faces, 46 470 nodes) | inserted 1000 = 876 coarse + 124 ears; generated 45 896, regenerated 4 815, invalidated 11 071 (17 ears), pending 33 825; refused: spacing 11 229, sounding guard 7 391, land 4 387, bracket 102, no_scale 1; owned at step 0: 31 917 coarse, 110 ears; `INV` all 0; `INVISO` 43 levels, 359 981 segments, dangling 0, on land 0; build 2.55 s, run 0.75 s, check 16.2 s; peak RSS 94 MB |
+| AU439145, budget 1000 (559 123 faces, 279 593 nodes) | inserted 1000 = 641 coarse + 359 ears; generated 187 628, regenerated 8 737, invalidated 18 169; `INV` all 0; `INVISO` 531 834 segments, 0/0; build 49.5 s (was 103.9 s), run 5.51 s, check 227 s; peak RSS 422 MB |
+| GR4APP12, budget 1000, `--guard 1` (guard off, diagnostic only) | inserted 1000 = 0 coarse + **1000 ears**; refused: spacing 16 127, land 5 793, bracket 106, no_scale 2; `INV`/`INVISO` all 0 — ears outrank every P1 face, so without the guard nothing else fires |
+| real fixture `enc_us5ny1cm_sub`, budget 1000 | queue exhausted at 84 coarse (0 ears: 16 refused by the bracket rule); complete journal in the audit gate |
 
-### Findings to carry into the report (not fixed here)
+Artifacts: `gates/153_insert_1000_map_gr4.png`, `gates/153_insert_1000_zoom_gr4.png` (window
+`14000 13000 23000 23000`, central basins; PNGs are git-ignored as all gates are),
+`gates/153_insert_audit_gr4.txt` (lifecycle of the first 40 GR4APP12 insertions: 40 inserted, 228
+invalidated, 97 regenerated, 245 generated, 326 refused) and `gates/153_insert_audit_fixture.txt`
+(every event of the small fixture run: 84 / 319 / 147 / 256 / 438).
 
-1. **`delaunayConstrained` hangs on a constraint that leaves the triangulated region.** The
-   unconstrained mesh has a scalloped boundary (reflex vertices); my first random fixture chained the
-   30 leftmost points in x order, i.e. along that boundary, and the constraint phase
-   (`insertConstraintEdge`) looped appending triangles until the OOM killer came. Under a 2.5 GB cap it
-   segfaults in `orient2d`. An interior chain (30 points nearest the centre, x-ordered) is fine — the
-   test uses that. Pre-existing hazard in production CDT code; needs its own ticket.
-2. **`resolveWallNodeDepth` is O(wallNodes × halfEdges).** `oneRingNearestNonWall` (`src/cdt_input.cpp`)
-   scans every half-edge per wall node. GR4APP12 (13 796 wall nodes): 1.47 s of a 3.4 s build.
-   `AU439145` (559 123 faces): `LiveCdt` construction 65.9 s against 3.3 s for the CDT itself; the
-   scheduler ctor 108.9 s in total. Called from `main.cpp`, `densify.cpp`, `stage4.cpp`,
-   `skeleton.cpp` too. Fix is local: one vertex → first half-edge index, walk each wall node's fan;
-   same candidate order (ascending half-edge) keeps the tie rule bit-identical.
-3. `stripWidthM` costs ~130 µs per call on `AU439145` (rung nearest-point queries): ~40 s of the
-   initial generation there. Parity with `strip_refine`'s per-pass census, not a regression.
-4. Scheduler run time is fine: GR4APP12 0.53 s / 1000 insertions; AU439145 4.7 s / 1000 (old binary).
+Reading the zoom: points sit on the slopes between charted contours where faces are coarse against the
+local strip width, and at flat pockets where the strip profile disagrees with the flat level — not in
+chains along every contour bend. The journal shows the live behaviour on real data: the first ear
+insertion retires 11 coarse candidates at once (`Invalidated`), two are re-proposed at the same
+identity with new serials (`Regenerated link=…`), and a flat face that has no journal row at step 0 becomes a
+candidate once its neighbourhood changes (`generated flat_ear f49824@0` at step 1, inserted next).
 
-### Remaining, in order
+### Verification
 
-1. Fix finding 2 (small, local, in `src/cdt_input.cpp`); re-time GR4APP12 under a cap; keep
-   `wall_depth_test` / `wall_zdouble_test` green; record in `DECISIONS.md`.
-2. Regenerate the three gate artifacts with the final code (map, zoom window `14000 13000 23000 23000`,
-   audit of the first 40 steps) and paste the final numbers into this file.
-3. Runtime gate: quote GR4APP12; for AU439145 measure RSS first, then one capped run.
-4. Debug: `cmake --build build -j2` (stale tree since Nov 30, full rebuild), `ctest` under a cap.
-5. `scripts/lint.sh` (clang-format-18 on changed files, cppcheck, lizard) and
-   `archcheck --duplication src` (baseline 66 pairs); fix what they report.
-6. Docs: this file's final session log, `DECISIONS.md` (public sources: Lawson 1977, Sloan 1993,
-   Lee & Lin 1986 / Anglada 1997, de Berg et al., Bowyer/Watson, Hormann et al. 2003, CLRS lazy heap),
-   `GLOSSARY.md` (live candidate, owner version, benefit), `docs/ALGO_WIKI.md`, `STATUS.md`,
-   `docs/ROADMAP.md`, `TIMELOG.md`, `backlog/EXECUTION_QUEUE.md`.
-7. Final report: nothing committed; suggested commit split (helpers → `LiveCdt` + legality →
-   scheduler + generators → tool → tests → docs); open questions (ear guard live vs strip path's inert
-   guard, `kLink = 1.0` default, `resolveWallNodeDepth` fix).
+- Release `leadline_tests`: **413 / 413** (405 before + 8 new), under `ulimit -v 4000000`; Release
+  `ctest` (`build_rel/`) **2 / 2**.
+- Debug `ctest` (`build/`): **2 / 2** (`leadline_tests` 85.7 s, `gallery_profile_parity`), under a cap.
+- The GR4APP12 gate run is byte-identical when repeated with the final binary (every `PLAN`/`AUDIT`
+  row and the whole summary): the later refactors changed no behaviour, and the run is deterministic.
+- `scripts/lint.sh` scoped to the changed files: clang-format-18 OK, cppcheck OK, lizard OK (four
+  functions were split to get there: `legalizeEdge`, `InsertScheduler::insert`, `earHeight`, `proposeEar`).
+  The full-tree run still fails, on debt outside this change: `tests/sliver_test.cpp:343–345`
+  (format) and `src/validate/profile_chain.cpp` (lizard — ticket #144).
+- `archcheck --duplication src`: 64 pairs (baseline 66), none in the new code (one new clone,
+  `attachTri` vs `buildEdgeMap`, was removed by sharing the helper).
+- `tests/insert_scheduler_test.cpp`: `insert_scheduler_stale_owner_never_fires`,
+  `insert_scheduler_regenerates_a_fresh_candidate`, `insert_scheduler_group_is_not_executed_stale`,
+  `insert_scheduler_ear_collapses_under_a_coarse_insertion`, `insert_scheduler_deterministic`,
+  `insert_scheduler_invariants_hold_on_real_chart`, `live_cdt_stays_constrained_delaunay`,
+  `live_cdt_matches_rebuild_in_the_interior`.
 
-### How to resume
+### The OOM, and the rule that came out of it
+
+A first random fixture for the `LiveCdt` tests chained 30 constraints along the left edge of the point
+set in x order. The unconstrained mesh has a scalloped boundary, so that chain runs outside the
+triangulated region, and the existing constraint phase (`insertConstraintEdge`) never terminated: it
+kept appending triangles until the kernel killed `leadline_tests` at 23.8 GB — and in the same memory
+pressure the user's `zcode-cli` and `node`. Not a scheduler defect (the same input segfaults the plain
+`delaunayConstrained` under a 2.5 GB cap), but two things follow:
+
+1. **Every run of a test or a lab tool is capped:** `( ulimit -v 4000000; timeout 900 <cmd> )`, builds
+   with `-j2`, one big chart at a time. Record the peak RSS of a new chart before scaling up.
+2. **The hazard is real production code** and gets its own ticket: a constraint that leaves the
+triangulated region hangs `delaunayConstrained` instead of failing. The tests now use an interior chain
+(30 points nearest the centre, x-ordered).
+
+### Open questions (for the reviewer, not decided here)
+
+1. **The ear guard is live in the scheduler and inert in `strip_refine`** (there an ear carried width 0,
+   which short-circuits the guard). On GR4APP12 it refuses 7 391 ear needs. With the guard off
+   (`--guard 1`, final code) the whole budget goes to ears: **1000 ears, 0 coarse**, against 124 + 876
+   with it on — on this chart the guard, not the metric, is what keeps coarse resolution in the budget.
+   Which regime scores better is a corpus question (#150 measured the unguarded ears at 5/6 Band-5 wins).
+2. **`kLink = 1.0`** is a measured default of this scheduler only, from one chart's cluster counts
+   (16 → 2 of 1000 within 50 m). It is the one constant without a corpus behind it.
+3. **Census cost:** the initial generation is O(faces) and pays ~130 µs per face in rung nearest-point
+   queries on AU439145 (≈45 s). Parity with one `strip_refine` pass; optimising the rung R-tree query
+   would pay off everywhere, but is not part of this task.
+4. **Ears first:** because ears carry a positive benefit and P1 faces zero, any live ear outranks any
+   coarse face. On charts where many ears pass the guard the budget goes to ears first — the opposite
+   of the old complaint only because each ear is now revalidated on the live mesh and ranked by defect.
+
+### Corpus measurement (idle run, 2026-12-04)
+
+The full 15-pair × 9-variant crossband corpus (135 cells) finished with 0 failed: 64 cells were run
+and checked in the warm session (phase 1 on all pairs, phases 2–4 on one NO/AU/US pair each), the
+remaining 71 in the idle run (phases 2, 3, 4 launched 02:09–02:36 by `corpus_153.sh`, every cell under
+an 8 GB cap and a 30-minute timeout). `naive` equals the #152 baseline on all 15 pairs to three
+decimals. Full tables and the interpretation (Q1–Q7): `backlog/glm/insert_scheduler/REPORT.md`; logs
+and `summary.tsv`: `backlog/glm/insert_scheduler/corpus153/`. Verdict lines verbatim:
+
+```
+# variant=sched cells=15/15 geomean_vs_naive=0.9945 worst=1.0060(AU439145__AU5HIN01) cells_above_+2pct=0 cells_below_-2pct=1 geomean_vs_coarseonly=0.9969 mean_ears=319 rule(<1.0, worst<=1.02)=MET
+# variant=coarseonly cells=15/15 geomean_vs_naive=0.9976 worst=1.0053(AU439145__AU5CPT01) cells_above_+2pct=0 cells_below_-2pct=0 geomean_vs_coarseonly=1.0000 mean_ears=0 rule(<1.0, worst<=1.02)=MET
+# variant=guardoff cells=15/15 geomean_vs_naive=0.9910 worst=1.0009(US3EC08M__US5BALAD) cells_above_+2pct=0 cells_below_-2pct=1 geomean_vs_coarseonly=0.9934 mean_ears=952 rule(<1.0, worst<=1.02)=MET
+# variant=strip cells=15/15 geomean_vs_naive=1.0038 worst=1.0807(NO3B1208__NO5D1211) cells_above_+2pct=2 cells_below_-2pct=0 geomean_vs_coarseonly=1.0063 mean_ears=NA rule(<1.0, worst<=1.02)=NOT MET
+# variant=earsonly cells=15/15 geomean_vs_naive=0.9959 worst=1.0000(GR4APP12__GR5V6K02) cells_above_+2pct=0 cells_below_-2pct=1 geomean_vs_coarseonly=0.9984 mean_ears=314 rule(<1.0, worst<=1.02)=MET
+# variant=link025 cells=15/15 geomean_vs_naive=0.9968 worst=1.0097(NO3B1208__NO5D1311) cells_above_+2pct=0 cells_below_-2pct=1 geomean_vs_coarseonly=0.9993 mean_ears=315 rule(<1.0, worst<=1.02)=MET
+# variant=sched4096 cells=15/15 geomean_vs_naive=0.9955 worst=1.0097(NO3B1208__NO5D1311) cells_above_+2pct=0 cells_below_-2pct=1 geomean_vs_coarseonly=0.9979 mean_ears=328 rule(<1.0, worst<=1.02)=MET
+# variant=guardoff4096 cells=15/15 geomean_vs_naive=0.9901 worst=1.0041(GR4APP12__GR5V6K02) cells_above_+2pct=0 cells_below_-2pct=2 geomean_vs_coarseonly=0.9925 mean_ears=1768 rule(<1.0, worst<=1.02)=MET
+# selection_at_equal_budget_1024: guardoff_over_strip geomean=0.9872 worst=1.0081(JP34NC8G__JP54NC8H) (below 1.0 = ranked live selection beat census order; neither has a guard)
+# cells_not_ok=0 of 135
+# cost: cells=135/135 wall_total_s=2773 peak_rss_mb=634(AU439145__AU5HIN01.guardoff4096) slowest_s=73.3(AU439145__AU5HIN01.sched4096)
+```
+
+Geomeans vs naive (from `REPORT.md`):
+
+| variant | geomean | worst cell | cells > +2% | cells < −2% | cells run | vs coarseonly | rule (< 1.0, worst <= 1.02) |
+|---|---|---|---|---|---|---|---|
+| `sched` — scheduler defaults (guard on, link 1.0, both sources), budget 1024 | 0.9945 | 1.0060 `AU439145__AU5HIN01` | 0 | 1 | 15/15 | 0.9969 | MET |
+| `coarseonly` — coarse-face source alone (P1): the flip-effect control | 0.9976 | 1.0053 `AU439145__AU5CPT01` | 0 | 0 | 15/15 | 1.0000 | MET |
+| `guardoff` — scheduler, ear guard off, budget 1024 | 0.9910 | 1.0009 `US3EC08M__US5BALAD` | 0 | 1 | 15/15 | 0.9934 | MET |
+| `strip` — strip_refine ears in census order, budget 1024 | 1.0038 | 1.0807 `NO3B1208__NO5D1211` | 2 | 0 | 15/15 | 1.0063 | NOT MET |
+| `earsonly` — flat-ear source alone, budget 1024 | 0.9959 | 1.0000 `GR4APP12__GR5V6K02` | 0 | 1 | 15/15 | 0.9984 | MET |
+| `link025` — scheduler with link factor 0.25, budget 1024 | 0.9968 | 1.0097 `NO3B1208__NO5D1311` | 0 | 1 | 15/15 | 0.9993 | MET |
+| `sched4096` — scheduler defaults, budget 4096 | 0.9955 | 1.0097 `NO3B1208__NO5D1311` | 0 | 1 | 15/15 | 0.9979 | MET |
+| `guardoff4096` — scheduler, ear guard off, budget 4096 | 0.9901 | 1.0041 `GR4APP12__GR5V6K02` | 0 | 2 | 15/15 | 0.9925 | MET |
+
+Cells not finished: none (135/135). Q1–Q6 in one sentence each:
+
+- **Q1** — `sched` vs naive 0.9945 (worst 1.0060, no cell above +2%, MET) and vs `coarseonly` 0.9969;
+  the coarseonly comparison is the honest one for "the scheduler helps", because any 1024-point
+  insertion already moves the surface through Lawson flips.
+- **Q2** — the flip control `coarseonly` scores 0.9976 (cells −1.2% `GR5QQK08` to +0.5% `AU5CPT01`),
+  so roughly half of `sched`'s win over naive is re-triangulation, not the scheduler.
+- **Q3** — the ear effect (`earsonly`/`coarseonly`, overall 0.9984) is negative where it matters
+  (GR3 0.9848) and ≈ neutral elsewhere, matching the sign of `sched`/`coarseonly` only on GR3; ears
+  insert fewest points on GR4 (122 per pair).
+- **Q4** — the guard is chart-specific: guard-off is better on 6 of the 7 pairs that differ by more
+  than 0.5% (up to −2.0% on `AU5HIN01`), guard-on wins only on `JP54NC8H` (+0.52%); no `guardoff`
+  cell above +2%.
+- **Q5** — ranked live selection beat census order on 10 of 15 pairs (`guardoff`/`strip` geomean
+  0.9872; −7.5% on `NO5D1211`, −5.4% on `GR5QQK08`), losing at most +0.8% (`JP54NC8H`); the two strip
+  cells above +2% vs naive are exactly where the live ranking avoids the worst insertions.
+- **Q6** — neither budget 4096 (`sched4096`/`sched` geomean 1.0010, `guardoff4096`/`guardoff` 0.9991)
+  nor link 0.25 (`link025`/`sched` 1.0023) moves anything directionally beyond noise; individual
+  cells reshuffle by up to ±1%.
+
+### Suggested commit split (nothing committed yet; ≤ 2 new files and ≤ 1 new class each)
+
+1. Shared helpers: `predicates`, `tin_field`, `sample`, `hormann_profile`, `strip_common` and
+   `strip_refine` using them (no behaviour change) + the `resolveWallNodeDepth` fix. 0 new files.
+2. `LiveCdt` in `cdt.{h,cpp}` + `cdtLegality` in `validate/geometry_check.*`. 1 new class.
+3. `interpolate/insert_scheduler.{h,cpp}` + its CMake line. 2 new files, 1 new class.
+4. `interpolate/insert_generators.{h,cpp}` + its CMake line. 2 new files, 1 new class.
+5. `tools/insert_lab.cpp` + CMake target. 1 new file.
+6. `tests/insert_scheduler_test.cpp` + its CMake line. 1 new file.
+7. Corpus hook: `tools/crossband_bench.cpp` (`--variant sched`, `--sched-*`, `--strip-budget`) +
+   `backlog/glm/insert_scheduler/{corpus_153.sh,summarize_corpus_153.py,REPORT.md,IDLE_TASK.md}` and,
+   as #152 did, the `corpus153/*.txt` logs and `summary.tsv` (the `.out` stdout copies are not needed).
+8. Docs: this file (the rename from `backlog/new/` is half staged: `git add -A backlog` completes it),
+   `DECISIONS.md`, `GLOSSARY.md`, `docs/ALGO_WIKI.md`, `STATUS.md`, `docs/ROADMAP.md`, `TIMELOG.md`,
+   `backlog/EXECUTION_QUEUE.md`; the two audit texts if wanted in git (PNGs are ignored).
+
+### Reproduce
 
 ```
 cmake --build build_rel --target insert_lab leadline_tests -j2
-( ulimit -v 4000000; timeout 900 build_rel/leadline_tests | tail -2 )      # expect: 413 test(s), 0 failed
-( ulimit -v 6000000; timeout 300 build_rel/insert_lab data/enc/crossband/GR4APP12.chart --budget 1000 --audit 40 )
+( ulimit -v 4000000; timeout 900 build_rel/leadline_tests | tail -2 )          # 413 test(s), 0 failed
+( ulimit -v 7000000; timeout 600 build_rel/insert_lab data/enc/crossband/GR4APP12.chart     --budget 1000 --audit 40 > gr4.txt 2> gr4.err )
+python3 tools/plot_insertion_map.py data/enc/crossband/GR4APP12.chart gr4.txt map.png "title"
+python3 tools/plot_insertion_map.py data/enc/crossband/GR4APP12.chart gr4.txt zoom.png "title"     --win 14000 13000 23000 23000
+PATH=/usr/bin:$PATH scripts/lint.sh <changed files>                               # clang-format-18
+/home/localadm/projects/cpparch/build/release/src/archcheck --duplication src      # 64 pairs
 ```

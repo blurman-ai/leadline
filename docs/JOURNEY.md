@@ -3147,3 +3147,25 @@ operator really smooths the mesh, but elastic smoothing does not know the seabed
 soundings. Greedy edge-split is therefore recorded as a measured negative for production insertion;
 naive P1 remains the default, and the insertion-core frontier moves to the height source rather than
 to another queue/order ablation. Since the verdict is negative, the live extraction and the lab copy were removed again after the measurement; `c562fbb` preserves the implementation in git history without keeping a dead insertion path in the tree.
+
+## 2026-12-04 — #153: the product finally inserts points by default
+
+The author's criticism that started it: "вставка точек — это не только форма дна, но и гладкость изобат";
+then, watching the strip insertion map (1000 points chained along contour bends): "вставлять во все уши
+точки — это не правильно, некоторые уши могут схлопнуться в процессе вставки в другие места". The design
+he dictated: every step generates candidates from ALL causes (long edges, ears, Coons patches, channels),
+ranks them by one metric, inserts only the winner, and re-validates every candidate against the current
+TIN after the retriangulation — a living candidate set, not a static census.
+
+GLM implemented it overnight as `LiveCdt` + `InsertScheduler` (#153): per-slot topology versions, exact
+invalidation, regeneration only in the changed cavity, a metric measured into shape (isobath-error area
+removed; P1 faces rank by oversize because they carry no height evidence). The 15-pair corpus with the
+honest controls (135 cells, 0 failed): `sched` geomean 0.9945 of naive — the #152 promotion rule MET —
+but the coarse-only control scores 0.9976, so about half the win is the Lawson flips any insertion buys.
+The clear product win is safety at equal budget: census-order strip insertion is worse than doing
+nothing on two charts (+8.1% NO, +2.2% US), ranked live selection beats it on 10 of 15 pairs.
+
+`leadline densify` now builds the canonical surface by default (DECISIONS 2026-12-04) — the BRIEF's
+"не просто CDT" is finally true out of the box. Open: the inserted-height source is still the strip
+profile (the frontier), the ear guard is chart-specific (off = 0.9910), NO pairs unchanged (sparse
+truth probe), a pre-existing CDT walk hang on scalloped-hull constraints (#141 family).

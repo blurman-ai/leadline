@@ -16,6 +16,32 @@ Format of record:
 
 ---
 
+## 2026-12-03 — #153 canonical adaptive insertion scheduler (living candidates on the current TIN)
+- Time: ~1 working day
+- Iterations: design + metric recorded before coding → `LiveCdt` (split + Lawson flips, slot versions)
+  probed in scratch against a full rebuild → scheduler + two ported sources → three metric revisions
+  forced by real charts → 8 falsification tests → gates on GR4APP12 and the largest chart → docs
+- What was done: replaced the batch insertion census with one loop that re-scores candidates on the mesh
+  as it is now, invalidates what a flip or split rewrote, and regenerates only there. Recorded the rules
+  (lifetime, group, water, journal) and the worked example first, then changed them where measurement
+  said so, writing down why each time.
+- Where we got stuck / what was unexpected: (1) the first metric (face size against a local target) gave
+  zero candidates on `curvy` and buried ears on GR4APP12 — a size ratio cannot see the one defect the
+  product shows, so the metric became "isobath-error area removed", with P1 faces at 0 (no height
+  evidence); (2) "a P1 insertion changes nothing" turned out false in the corpus bench — the Lawson
+  flips of 1024 coarse-only points move 937 of 3862 samples on a JP pair, up to 17.5 m — so the corpus
+  carries a coarse-only control; (3) with
+  the old 0.25 link factor the scheduler hammered 225 m slivers toward 8 m on a 31.7 m-link chart;
+  (4) a DEPARE-coverage water rule turned out to duplicate the land rule exactly; (5) my first random
+  test fixture chained constraints along the scalloped hull and the existing `delaunayConstrained`
+  looped until the OOM killer stopped it at 23.8 GB, taking the user's other processes with it — every
+  run now goes under a memory cap and a timeout, and the hazard is recorded for its own ticket;
+  (6) `resolveWallNodeDepth` was quadratic in wall nodes (66 s on the largest chart) and was fixed on
+  the way.
+- Main takeaway in plain words: the scheduler is a correct, fast, deterministic insertion core, but it
+  is only the road — nothing here improves depth by itself, and the default stays naive P1 until a
+  height source proves itself on the corpus. Release 413/413, Debug ctest 2/2, lint green.
+
 ## 2026-12-03 — #152 greedy edge-split corpus measured negative
 - Time: ~2.5h (after the extraction checkpoint)
 - Iterations: local topology rewrite + budget ladder + 30 corpus runs (15 naive, 15 greedy)
@@ -437,3 +463,5 @@ completeness report — it caught four stragglers in tests a grep had missed. Be
 throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commits 113c11c, 6d568e0.
 | 2026-12-03 | #152 greedy extraction checkpoint: production module + tests + crossband variant; full tests green; real smoke correct but full-rebuild bookkeeping not corpus-viable | 1.5h |
 | 2026-12-03 | #152 corpus completion: incremental topology validated, 15/15 naive+greedy cells measured; geomean 1.0010, worst 1.0096, invariants clean; measured negative recorded | ~2.5h |
+| 2026-12-03 | #153 canonical insertion scheduler: LiveCdt + scheduler + 2 sources, 3 measured metric revisions, 8 falsification tests, GR4APP12/AU439145 gates, resolveWallNodeDepth fix; Release 413/413, Debug 2/2, lint green | ~1 day |
+| 2026-12-04 | #153 idle corpus: 15 pairs x 9 variants, scheduler vs naive/strip; geomean sched 0.9945 vs naive, 0.9969 vs coarseonly (flip control 0.9976), strip 1.0038 NOT MET, guardoff/strip 0.9872; nothing promoted | ~0.5h |

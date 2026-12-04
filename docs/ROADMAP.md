@@ -39,7 +39,15 @@ Across **15 overlapping Band 3/4 → Band 5 ENC pairs across 5 regions** (JP, GR
    than `< 1.0` (worst cell **1.0096**). Naive P1 remains the default. The open frontier is the
    inserted-height source (chart morphology / channel evidence), not another edge-queue or elastic
    smoothing ablation. Ceiling-only DEPARE and channel-aware insertion remain follow-ups only after a
-   height-source mechanism shows a corpus-positive measurement.
+   height-source mechanism shows a corpus-positive measurement. The prerequisite landed with #153
+   (2026-12-03/04): one canonical insertion scheduler with living candidates on the current TIN
+   (`LiveCdt` + `InsertScheduler`), exact invalidation and regeneration, a measured common metric
+   (isobath-error area removed), falsification tests and real-chart gates. Its corpus measurement MET
+   the #152 promotion rule (geomean **0.9945** of naive, worst 1.0060, no cell above +2%), so
+   `leadline densify` now builds the canonical surface by default — the product finally inserts points
+   out of the box. Honest size: ≈ 0.3% of the win is the scheduler's own (the rest is the Lawson-flip
+   effect of any insertion), uneven across regions. The next step is a stronger inserted-height source
+   (chart morphology / channel evidence) measured on this scheduler, not more queue work.
 
 Recently landed (06-26/27): the **gallery viewer + 2-click cross-section** gate (#106) and the
 **sparse/sounding-only input** path (#103 — reconstruct isobaths from DEPARE depth-areas, sounding-density

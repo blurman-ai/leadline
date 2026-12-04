@@ -35,6 +35,7 @@ reason recorded) · **CONCEPT-SHELF** (transferable idea, not yet used) · **CRO
 | HSS-2003 shortest-distance profile | Hormann-Spinello-Schröder 2003 | ADOPT-AS-PRIOR (between contours); REJECTED as sounding-blind composite | soundings stay first-class anchors |
 | Strip Hormann densification #146/#147 | Hormann-Spinello-Schröder 2003 + strip relaxation | EXPERIMENTAL OPT-IN ONLY | corpus-worse as default (1.050); best knobs corpus-neutral (1.003) |
 | Greedy edge-split + immediate local relaxation | local angular defect / DT edge split | REJECTED as production insertion | EU falls, but 15-pair Band-5 RMSE geomean 1.0010; smoothing is not depth fidelity |
+| Canonical insertion scheduler (#153): living candidates on a live CDT | Lawson 1977; Sloan 1993; Lee–Lin 1986 | ADOPTED-ADAPTED as infrastructure, out of the default | benefit = isobath-error area removed; P1 coarse faces benefit 0; ears first by defect |
 | Powell-Sabin C1 quadratic | Powell-Sabin 1977 | REJECTED, implementation deleted | no callers; measured crease 7.4° vs P1 0.6° |
 | Contour correspondence + slope-line profiles | Hormann 2003 + | PLANNED (092/091) | — |
 | Self-similar between-contour shape transfer | Mandelbrot/Turcotte self-affinity (as premise) | REJECTED on real charts (#127) | the "learnable shape" is a censoring artifact |
@@ -307,6 +308,36 @@ depth prior. A surface-preserving midpoint split is itself a P1 no-op. The extra
 was removed after the negative verdict to avoid another experimental insertion path; commit `c562fbb`
 preserves the invariant-tested scaffold if a future height-source experiment needs it. Промер:
 `backlog/glm/greedy_edge_split/corpus152/summary.tsv`.
+
+## Canonical adaptive insertion scheduler (#153): living candidates on the current TIN
+
+`InsertScheduler` (`src/interpolate/insert_scheduler`) replaces the batch census: candidates live on
+`LiveCdt` and are re-scored on the mesh as it is now. Each step: pop the best by the common metric,
+revalidate (owner slot version, strictly inside, identity, land, spacing, bracket), insert one point by a
+split + Lawson legalization, invalidate what the rewritten slots owned, regenerate on newborn and touched
+faces only. Evidence sources are producers feeding the one queue: `CoarseFace` (P1 height, resolution)
+and `FlatEar` (strip-profile height at a flat bend). Metric: isobath-error area the insertion removes,
+`|z − z_P1| × (W / G) × meanEdge`; a coarse-face candidate carries no height evidence (benefit 0), so
+coarse faces rank behind every ear and compete by the oversize ratio `meanEdge / max(link, 0.10 × W)`.
+Not "a P1 insertion changes nothing": the split is coplanar, but the Lawson flips that restore the
+Delaunay property re-triangulate the ring — 1024 coarse-only points on `JP34NC8G→JP54NC8H` change the
+sampled depth at 937 of 3862 Band-5 soundings (up to 17.5 m, RMSE 8.508 → 8.464), on
+`GR4APP12→GR5V6K02` at 2 of 294. Any corpus on this scheduler needs a coarse-only control.
+Related measurement: rebuilding a mesh from the scheduler's `CdtInput` re-resolves wall-node depths
+against the densified mesh (206 of 3862 samples there, up to 9.1 m); the scheduler itself keeps the
+base-resolved depths, and with those a full rebuild samples identically (0 differences).
+
+Verdict — **ADOPTED-ADAPTED as infrastructure, not promoted**: `leadline densify` stays naive P1. Check
+soundings (GR4APP12, budget 1000): 876 coarse + 124 ears, run 0.75 s, all topology and #151 isobath
+invariants 0; AU439145 (559k faces): run 5.5 s per 1000 insertions, no rebuild. The measurements that
+changed the design are recorded in the task file: a size-only metric produced zero candidates on `curvy`
+and buried ears on GR4APP12 (hence the benefit-first metric); the link factor 0.25 hammered 225 m slivers
+toward 8 m on a 31.7 m-link chart (hence 1.0); a DEPARE-coverage water rule duplicated LNDARE (removed);
+the #150 guard is live for ears here, unlike in `strip_refine`. Falsification tests in
+`tests/insert_scheduler_test.cpp`. No depth-quality claim: a separate corpus run decides any height model
+built on it. Open notes: `delaunayConstrained` hangs when a constraint runs along the scalloped hull
+outside the triangulated region (pre-existing, needs its own ticket); the initial census is O(faces) and
+dominated by rung nearest-point queries.
 
 ## Powell-Sabin C1 quadratic (rejected)
 
