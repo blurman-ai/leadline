@@ -106,3 +106,19 @@ python3 tools/plot_lines_first.py gates/156_lines_first.txt gates/156_lines_firs
   --oracle-budget 4096 --oracle-depth-offset-frac 0 --sample-step 10
 # add --exact-level-edges for the phase-0 probe arm
 ```
+
+## Phase 2 worklog
+
+Execution plan:
+1. Read the phase-2 mandate, phase-1 notes, contour-morph interface, and strip-bench public surface.
+2. Build a measurement harness for bracketed-population line evaluation plus the naive-surface control.
+3. Measure the phase-1 backbone as the baseline and commit the harness.
+4. Implement sounding constraint-side classification and the simplest smooth deformation/fallback path.
+5. Add unit tests for side classification, no-violation behavior, and determinism.
+6. Measure fused lines on GR4APP12, render one gate, inspect it visually, and commit the floor.
+7. Iterate on oscillation, migration, and coverage gaps with one measurement row and commit per iteration.
+8. Produce the final fused/backbone/naive matrix, coverage rows, gates, and phase-3 handoff notes.
+
+Worklog:
+- Started Debug and Release builds in background; wrote this execution plan before deeper analysis.
+- Completed the mandated read-in: task addendum, phase-1 notes, `contour_morph.h`, and `strip_bench.h`.
