@@ -93,11 +93,26 @@ enum class StripDensify
   Scheduler
 };
 
+// Oracle sample positions along the hidden rung before collision filtering. `spacingM` is the nominal
+// spacing totalLengthM / budget in arc length; rounding to the integer grid can merge adjacent samples.
+struct OracleSample
+{
+  std::vector<Point> points;
+  double lengthM = 0.0;
+  double spacingM = 0.0;
+};
+
+// Even-arc-length oracle positions over the stitched reference lines, in line order and vertex order.
+// The budget is global across the rung's total drawn length; gaps between disconnected lines do not count.
+[[nodiscard]] OracleSample sampleOraclePoints(const std::vector<ContourLine> &lines, const Quantizer &quant,
+                                              int budget);
+
 struct StripBenchOptions
 {
   double holdoutLevel = 0.0;  // 0 -> autoHoldoutLevel()
   double sampleStepM = 10.0;  // arc-length spacing of plan-view deviation samples
   double bracketReachM = 0.0; // 0 -> auto = 2 x median bracketed strip width
+  int oracleBudget = 0;       // 0 -> off; N hidden-rung soundings at exactly holdoutLevel (bench-only)
   StripDensify densify = StripDensify::Naive;
   StripRefineParams stripParams;   // used when densify != StripDensify::Naive
   StripRelaxParams relaxParams;    // iterations/alpha for densify == StripDensify::StripRelax
@@ -127,6 +142,11 @@ struct StripBenchResult
   std::optional<SchedulerStats> schedulerStats; // set when densify == StripDensify::Scheduler
   std::vector<Point> steinerNodes;              // appended free Steiner vertices (tail of the input)
   std::vector<double> steinerDepth;             // profile-z of each Steiner vertex (parallel)
+  int oracleRequested = 0;                      // requested oracle budget (0 = oracle off)
+  int oracleCount = 0;                          // appended after integer-grid/existing-node dedup
+  int oracleSkipped = 0;                        // requested samples lost to collisions/rounding duplicates
+  double oracleSpacingM = 0.0;                  // nominal even arc spacing before rounding
+  std::vector<Sounding> oracleSoundings;        // the appended oracle soundings, in rung order
 };
 
 // Full benchmark: hold out, build the thinned mesh, reconstruct, sample both directions, classify

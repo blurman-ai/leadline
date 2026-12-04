@@ -4,11 +4,14 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <map>
+#include <set>
 #include <utility>
 #include <vector>
 
+#include "cdt_input.h"
 #include "contour_tin.h"
 #include "geomorph/contour_correspondence.h"
 #include "geomorph/contour_graph.h"
@@ -114,6 +117,58 @@ struct WorldSeg
     }
   }
   return out;
+}
+
+// One polyline segment of the hidden rung in world metres, with its cumulative arc interval.
+// Concatenation order is the reference-line order; no arc length is invented across disconnected lines.
+struct OracleArcSeg
+{
+  double s0 = 0.0;
+  double s1 = 0.0;
+  double ax = 0.0;
+  double ay = 0.0;
+  double bx = 0.0;
+  double by = 0.0;
+};
+
+void appendOracleArc(std::vector<OracleArcSeg> &out, const Point &a, const Point &b, const Quantizer &quant, double &at)
+{
+  const double ax = quant.toWorldX(a.x);
+  const double ay = quant.toWorldY(a.y);
+  const double bx = quant.toWorldX(b.x);
+  const double by = quant.toWorldY(b.y);
+  const double len = std::hypot(bx - ax, by - ay);
+  if (len <= kEps)
+  {
+    return;
+  }
+  out.push_back(OracleArcSeg{at, at + len, ax, ay, bx, by});
+  at += len;
+}
+
+[[nodiscard]] std::vector<OracleArcSeg> oracleArcs(const std::vector<ContourLine> &lines, const Quantizer &quant)
+{
+  std::vector<OracleArcSeg> out;
+  double at = 0.0;
+  for (const ContourLine &line : lines)
+  {
+    if (line.pts.size() < 2)
+    {
+      continue;
+    }
+    const std::size_t nseg = line.pts.size() - 1 + (line.closed ? 1 : 0);
+    for (std::size_t k = 0; k < nseg; ++k)
+    {
+      appendOracleArc(out, line.pts[k], line.pts[(k + 1) % line.pts.size()], quant, at);
+    }
+  }
+  return out;
+}
+
+[[nodiscard]] std::array<double, 2> oracleArcPoint(const OracleArcSeg &seg, double target)
+{
+  const double t = std::clamp((target - seg.s0) / (seg.s1 - seg.s0), 0.0, 1.0);
+  return {seg.ax + t * (seg.bx - seg.ax), seg.ay + t * (seg.by - seg.ay)};
 }
 
 struct DistAccum
@@ -343,6 +398,35 @@ HoldoutChart holdOutLevel(const SparseChart &chart, double level)
   return out;
 }
 
+OracleSample sampleOraclePoints(const std::vector<ContourLine> &lines, const Quantizer &quant, int budget)
+{
+  OracleSample out;
+  if (budget <= 0)
+  {
+    return out;
+  }
+  const std::vector<OracleArcSeg> arcs = oracleArcs(lines, quant);
+  if (arcs.empty())
+  {
+    return out;
+  }
+  out.lengthM = arcs.back().s1;
+  out.spacingM = out.lengthM / static_cast<double>(budget);
+  std::size_t at = 0;
+  out.points.reserve(static_cast<std::size_t>(budget));
+  for (int k = 0; k < budget; ++k)
+  {
+    const double target = (static_cast<double>(k) + 0.5) * out.spacingM;
+    while (at + 1 < arcs.size() && target > arcs[at].s1)
+    {
+      ++at;
+    }
+    const std::array<double, 2> p = oracleArcPoint(arcs[at], target);
+    out.points.push_back(quant.toGrid(p[0], p[1]));
+  }
+  return out;
+}
+
 StripDevStats deviationStats(const std::vector<Segment> &from, const std::vector<Segment> &to, const Quantizer &quant,
                              double stepM)
 {
@@ -361,6 +445,45 @@ StripDevStats deviationStats(const std::vector<Segment> &from, const std::vector
 
 namespace
 {
+
+[[nodiscard]] std::set<std::pair<std::int64_t, std::int64_t>> occupiedNodes(const SparseChart &chart)
+{
+  const CdtInput existing = cdtInputFromChart(chart);
+  std::set<std::pair<std::int64_t, std::int64_t>> out;
+  for (const Point &p : existing.nodes)
+  {
+    out.emplace(p.x, p.y);
+  }
+  return out;
+}
+
+// Bench-only ceiling probe: inject the hidden rung as perfect soundings into the THINNED chart.
+// Exact-coordinate collisions are skipped rather than overwriting an original node's depth or duplicating
+// a rounded oracle sample; the requested/actual counts make that loss explicit.
+void applyOracle(SparseChart &heldChart, const StripBenchOptions &opts, StripBenchResult &res)
+{
+  if (opts.oracleBudget <= 0)
+  {
+    return;
+  }
+  const Quantizer quant(heldChart.scaleX, heldChart.scaleY, heldChart.originX, heldChart.originY);
+  const OracleSample sample = sampleOraclePoints(res.referenceLines, quant, opts.oracleBudget);
+  res.oracleRequested = opts.oracleBudget;
+  res.oracleSpacingM = sample.spacingM;
+  std::set<std::pair<std::int64_t, std::int64_t>> occupied = occupiedNodes(heldChart);
+  for (const Point &p : sample.points)
+  {
+    if (!occupied.emplace(p.x, p.y).second)
+    {
+      ++res.oracleSkipped;
+      continue;
+    }
+    const Sounding s{p, res.holdoutLevel, SoundingRole::Cartographic};
+    heldChart.soundings.push_back(s);
+    res.oracleSoundings.push_back(s);
+  }
+  res.oracleCount = static_cast<int>(res.oracleSoundings.size());
+}
 
 // The canonical surface (#153) on the thinned chart: the scheduler's own TIN, with the appended tail
 // kept as provenance for the bench result.
@@ -436,6 +559,7 @@ bool prepareHoldout(StripBenchResult &res, const SparseChart &chart, const Strip
   HoldoutChart held = holdOutLevel(chart, res.holdoutLevel);
   res.referenceLines = std::move(held.referenceLines);
   res.referenceSegments = std::move(held.referenceSegments);
+  applyOracle(held.chart, opts, res);
   res.mesh.emplace(buildDensifiedMesh(held.chart, opts, res));
   res.reconstruction = toSegments(contourLevel(res.mesh->tin, res.holdoutLevel));
   pickLadder(res, held.chart, res.holdoutLevel);

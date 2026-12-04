@@ -1,6 +1,9 @@
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
+#include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "chart.h"
@@ -35,6 +38,17 @@ std::size_t countLevel(const SparseChart &chart, double level)
     }
   }
   return n;
+}
+
+std::map<std::pair<std::int64_t, std::int64_t>, double> meshDepthByPosition(const StripBenchResult &r)
+{
+  std::map<std::pair<std::int64_t, std::int64_t>, double> out;
+  const std::vector<Point> &vertices = r.mesh->tin.ct.mesh.vertices;
+  for (std::size_t i = 0; i < vertices.size(); ++i)
+  {
+    out[{vertices[i].x, vertices[i].y}] = r.mesh->tin.depth[i];
+  }
+  return out;
 }
 
 } // namespace
@@ -102,6 +116,57 @@ LL_TEST(strip_bench_holdout_removes_only_the_hidden_rung)
   }
   CHECK(!held.referenceLines.empty());
   CHECK(!held.referenceSegments.empty());
+}
+
+// #155 oracle sampler: the budget is global arc length over the stitched rung. On a closed 40 m square
+// four samples land at arc positions 5/15/25/35 m, including the closing segment, in vertex order.
+LL_TEST(strip_bench_oracle_sampling_is_even_and_deterministic)
+{
+  const Quantizer q(1.0, 0.0, 0.0);
+  const ContourLine line{10.0, {Point{0, 0}, Point{10, 0}, Point{10, 10}, Point{0, 10}}, true};
+  const OracleSample a = sampleOraclePoints({line}, q, 4);
+  REQUIRE(a.points.size() == 4);
+  CHECK(a.lengthM == 40.0);
+  CHECK(a.spacingM == 10.0);
+  const std::vector<Point> expected{Point{5, 0}, Point{10, 5}, Point{5, 10}, Point{0, 5}};
+  for (std::size_t i = 0; i < expected.size(); ++i)
+  {
+    CHECK(a.points[i] == expected[i]);
+  }
+
+  const OracleSample b = sampleOraclePoints({line}, q, 4);
+  CHECK(b.points == a.points);
+  CHECK(b.lengthM == a.lengthM);
+  CHECK(b.spacingM == a.spacingM);
+}
+
+// #155 instrument soundness: perfect positional+depth information must collapse the measured hidden-rung
+// deviation on the curvy scene. The oracle soundings are real pinned TIN nodes at exactly the holdout depth.
+LL_TEST(strip_bench_oracle_pins_depth_and_collapses_curvy_deviation)
+{
+  StripBenchOptions oracleOpts;
+  oracleOpts.sampleStepM = 20.0;
+  oracleOpts.oracleBudget = 256;
+  const StripBenchResult oracle = runCurvyBenchmark(oracleOpts);
+  StripBenchOptions naiveOpts;
+  naiveOpts.sampleStepM = 20.0;
+  const StripBenchResult naive = runCurvyBenchmark(naiveOpts);
+  REQUIRE(oracle.mesh.has_value());
+  REQUIRE(naive.mesh.has_value());
+  CHECK(oracle.oracleRequested == 256);
+  CHECK(oracle.oracleCount == 256);
+  CHECK(oracle.oracleSkipped == 0);
+  CHECK(oracle.oracleSpacingM > 0.0);
+
+  const std::map<std::pair<std::int64_t, std::int64_t>, double> depthAt = meshDepthByPosition(oracle);
+  for (const Sounding &s : oracle.oracleSoundings)
+  {
+    const auto it = depthAt.find({s.pos.x, s.pos.y});
+    REQUIRE(it != depthAt.end());
+    CHECK(it->second == oracle.holdoutLevel);
+  }
+  CHECK(naive.reconBracketed.mean > 0.0);
+  CHECK(oracle.reconBracketed.mean < 0.30 * naive.reconBracketed.mean);
 }
 
 // The full synthetic bench: middle rung hidden, two neighbours bracket it, reconstruction exists and
