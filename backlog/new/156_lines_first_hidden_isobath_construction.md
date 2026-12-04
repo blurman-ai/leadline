@@ -46,6 +46,32 @@ that read like a hydrographer drew them: lines are the object, points are scaffo
    a measurement question, not a taste question: prototype the cheapest option on the GR4APP12
    oracle cell where the ceiling is 4 m and the dropout is visible.
 
+## Maintainer addendum after phase 1 (2026-12-05) — read before phase 2
+
+Phases 0–1 done and merged (`3203df2`). Findings: nearest-morph beats the dumb midline by only
+12–30%, absolute deviation ~424 m, normal-ray visually rejected, mutual too sparse. The maintainer's
+own reading of the gates (`gates/156_lines_first_nearest_overview.png` + east/west zooms in the
+worktree) adds three facts the phase-2 design must be built around:
+
+1. **The true hidden line HUGS the shallow rung.** On GR4APP12 the real 100 m line runs nearly
+   overlapping the 50 m line for kilometres — the slope profile is strongly concave (steep near 50,
+   gentle below). A fixed-t geometric morph at t=1/3 sits systematically too far into the strip and
+   CANNOT reproduce this no matter how good the correspondence is: cross-strip position is not
+   determined by bracket geometry. It is determined by the depth-profile shape — whose evidence in
+   the chart is the SOUNDINGS. Phase 2 is therefore not "deform the morph slightly": soundings are
+   the primary cross-strip position source, the morph supplies the smooth shape backbone where
+   soundings are absent.
+2. **Coverage failure dominates the bad numbers.** Long reaches (the north–south corridor) have no
+   constructed line at all — ref→line 534 m is mostly absence, not misplacement. A method that
+   constructs nothing cannot win. Component emergence (75 shallow / 19 true / 9 deep components)
+   needs an explicit answer, and coverage is a first-class metric in every phase-2 table.
+3. **The real competitor is the naive surface, not the midline.** Naive P1 reconstruction is
+   sounding-informed by construction (soundings are pinned nodes) — GR4APP12 bracketed 141 m in
+   #154. All phase-2/3 measurements must therefore be reported on the #145 bracketed population
+   (same filtering as the corpus cells) so numbers compare like-for-like with #154/#155, AND
+   against the naive-surface reconstruction as the control. Raw full-line deviations may be
+   reported additionally but are not the decision metric.
+
 ## The architecture to build
 
 For one strip between bracketing rungs l1 (shallow) and l2 (deep), constructing an intermediate
