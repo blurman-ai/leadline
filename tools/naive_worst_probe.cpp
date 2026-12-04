@@ -12,7 +12,11 @@
 #include <vector>
 
 #include "chart.h"
+#include "contour_generalize.h"
+#include "geomorph/contour_morph.h"
+#include "geomorph/sounding_constraint.h"
 #include "quantizer.h"
+#include "validate/iso_eye.h"
 #include "validate/strip_bench.h"
 
 using namespace leadline;
@@ -55,6 +59,24 @@ void writeSample(std::ofstream &f, const StripProbeSample &s)
     << s.devM << " cross " << s.crossM << " along " << s.alongM << " width " << s.widthM << " u " << s.u << " snd "
     << s.sndDistM << " bend " << s.bendDeg << " wig " << s.wigDeg << " end " << s.endDistM << " brsh "
     << s.branchShallow << " brdp " << s.branchDeep << " refcomp " << s.refComp << '\n';
+}
+
+// Iso-eye row for Q2: fragmentation (components, tiny noise islands, total length) and jaggedness
+// (mean |turning| per interior vertex, plus the interior-vertex count so total turning per
+// kilometre can normalize across different vertex densities — isoStats' mean alone is
+// density-confounded when comparing mesh-scale reconstruction against generalized chart lines).
+void writeIsoEye(std::ofstream &f, const char *name, const std::vector<Segment> &segs, double scale)
+{
+  const IsoStats st = isoStats(segs, scale);
+  int interiorVerts = 0;
+  for (const std::vector<Point> &poly : stitchSegments(segs))
+  {
+    interiorVerts += static_cast<int>(poly.size()) > 2 ? static_cast<int>(poly.size()) - 2 : 0;
+  }
+  const double turnPerKm = st.lengthM > 0.0 ? st.meanTurnDeg * interiorVerts / (st.lengthM / 1000.0) : 0.0;
+  f << "ISOEYE " << name << " comps " << st.components << " tiny " << st.tiny << " length_m " << st.lengthM
+    << " mean_turn_deg " << st.meanTurnDeg << " interior_verts " << interiorVerts << " turn_deg_per_km " << turnPerKm
+    << '\n';
 }
 
 void writeRefLines(std::ofstream &f, const std::vector<ContourLine> &lines, const Quantizer &q)
@@ -111,6 +133,26 @@ int main(int argc, char **argv)
   {
     writeSample(f, s);
   }
+  // Q2: the fused construction exactly as lines_first_lab builds it from master's pieces
+  // (nearest morph backbone + normalized-distance fallback away from the backbone + the
+  // sounding-constraint deformation of sounding_constraint.cpp, merged in #156 phase 2).
+  const double l2frac = (bench.holdoutLevel - bench.l1) / (bench.l2 - bench.l1);
+  const MorphResult nearest = buildMorphLines(chart, bench.l1, bench.l2, l2frac, CorrMethod::Nearest);
+  const StripFrame frame = buildStripFrame(chart, bench.l1, bench.l2);
+  const std::vector<MorphLine> normalized = normalizedDistanceLines(bench.mesh->tin, frame, bench.mesh->quant, l2frac);
+  std::vector<MorphLine> fusedInput = nearest.lines;
+  const std::vector<MorphLine> fallback = fallbackAwayFromBackbone(normalized, nearest.lines, 250.0);
+  fusedInput.insert(fusedInput.end(), fallback.begin(), fallback.end());
+  const HoldoutChart held = holdOutLevel(chart, bench.holdoutLevel);
+  SoundingConstraintParams constraintParams;
+  constraintParams.zStar = bench.holdoutLevel;
+  const SoundingConstraintResult fused = deformBySoundings(fusedInput, held.chart, frame, constraintParams);
+  MorphResult fusedMorph;
+  fusedMorph.lines = fused.lines;
+  const double scale = bench.mesh->quant.scaleX();
+  writeIsoEye(f, "naive", bench.reconstruction, scale);
+  writeIsoEye(f, "fused", morphSegments(fusedMorph, bench.mesh->quant), scale);
+  writeIsoEye(f, "ref", bench.referenceSegments, scale);
   writeRefLines(f, bench.referenceLines, bench.mesh->quant);
   std::printf("wrote %s: %zu samples (holdout %.6g, bracket %.6g..%.6g)\n", args.out.c_str(), samples.size(),
               bench.holdoutLevel, bench.l1, bench.l2);
