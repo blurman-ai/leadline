@@ -22,7 +22,7 @@
 // brackets, DEPARE clamps, pinned soundings). `--records` plus `summarize_corpus_154.py` produce the
 // two-axis corpus table.
 //
-// usage: crossband_bench --coarse B4.chart --truth B5.chart [--variant naive|refine|relax|sched]
+// usage: crossband_bench --coarse B4.chart --truth B5.chart [--variant naive|refine|relax|sched|oracle]
 //                        [--holdout L] [--iso-step M] [--sample-step M] [--records PATH]
 // --variant sched runs the #153 insertion scheduler (--sched-budget, --sched-guard, --sched-link,
 // --sched-ears-only, --sched-coarse-only) and prints an "XB sched" line with its counters.
@@ -122,19 +122,21 @@ struct Args
   std::string recordsPath;   // --records PATH: per-truth-sounding table for the two-axis summarizer
   double isoStep = 25.0;
   double sampleStep = 25.0;
-  bool spanning = false;        // --strip-spanning: sounding-sparse terrain regime (see strip_refine.h)
-  double relaxAlpha = -1.0;     // --relax-alpha A (<0 -> default 0.30 tether)
-  int relaxIters = -1;          // --relax-iters N (<0 -> default 24 sweeps)
-  bool depareClamp = false;     // --depare-clamp: DEPARE [DRVAL1,DRVAL2] bracket on inserted heights
-  bool earsShallowOnly = false; // --strip-ears-shallow: veto deepening flat-ear candidates
-  bool ddt = false;             // --ddt: DDT edge-swap pass on the final TIN (topology only)
-  double ddtMinGain = 0.01;     // --ddt-min-gain: flip significance threshold
-  double ddtAlign = 0.0;        // --ddt-align: structure-alignment term weight
-  int stripBudget = 0;          // --strip-budget N: cap the strip variants' insertions (0 -> strip default)
-  int schedBudget = 1024;       // --sched-budget N: #153 scheduler variant, hard insertion cap
-  double schedGuard = -1.0;     // --sched-guard T: ear sounding-guard theta (<0 -> scheduler default; 1 disables)
-  double schedLink = -1.0;      // --sched-link F: resolution-score link factor (<0 -> scheduler default)
-  bool schedEarsOnly = false;   // --sched-ears-only: run the flat-ear source alone
+  bool spanning = false;              // --strip-spanning: sounding-sparse terrain regime (see strip_refine.h)
+  double relaxAlpha = -1.0;           // --relax-alpha A (<0 -> default 0.30 tether)
+  int relaxIters = -1;                // --relax-iters N (<0 -> default 24 sweeps)
+  bool depareClamp = false;           // --depare-clamp: DEPARE [DRVAL1,DRVAL2] bracket on inserted heights
+  bool earsShallowOnly = false;       // --strip-ears-shallow: veto deepening flat-ear candidates
+  bool ddt = false;                   // --ddt: DDT edge-swap pass on the final TIN (topology only)
+  double ddtMinGain = 0.01;           // --ddt-min-gain: flip significance threshold
+  double ddtAlign = 0.0;              // --ddt-align: structure-alignment term weight
+  int stripBudget = 0;                // --strip-budget N: cap the strip variants' insertions (0 -> strip default)
+  int schedBudget = 1024;             // --sched-budget N: #153 scheduler variant, hard insertion cap
+  int oracleBudget = 1024;            // --oracle-budget N: hidden-rung oracle samples in the holdout bench
+  double oracleDepthOffsetFrac = 0.0001; // --oracle-depth-offset-frac F: extraction-degeneracy offset
+  double schedGuard = -1.0;           // --sched-guard T: ear sounding-guard theta (<0 -> scheduler default; 1 disables)
+  double schedLink = -1.0;            // --sched-link F: resolution-score link factor (<0 -> scheduler default)
+  bool schedEarsOnly = false;         // --sched-ears-only: run the flat-ear source alone
   bool schedCoarseOnly = false; // --sched-coarse-only: run the P1 coarse-face source alone (the flip-effect control)
 };
 
@@ -211,6 +213,14 @@ bool parseArgs(int argc, char **argv, Args &a)
     else if (arg == "--sched-budget" && i + 1 < argc)
     {
       a.schedBudget = std::atoi(argv[++i]);
+    }
+    else if (arg == "--oracle-budget" && i + 1 < argc)
+    {
+      a.oracleBudget = std::atoi(argv[++i]);
+    }
+    else if (arg == "--oracle-depth-offset-frac" && i + 1 < argc)
+    {
+      a.oracleDepthOffsetFrac = std::atof(argv[++i]);
     }
     else if (arg == "--sched-guard" && i + 1 < argc)
     {
@@ -301,8 +311,9 @@ VariantBuild buildScheduled(const SparseChart &chart, const Args &args)
 
 VariantBuild buildVariant(const SparseChart &chart, const std::string &variant, const Args &args)
 {
-  if (variant == "naive")
+  if (variant == "naive" || variant == "oracle")
   {
+    // The oracle exists only inside the thinned holdout bench; the full-chart surface stays the naive control.
     Stage4Mesh mesh = buildMeshFromChart(chart);
     applyDdt(args, mesh, chart);
     return VariantBuild{std::move(mesh), {}};
@@ -883,10 +894,11 @@ int main(int argc, char **argv)
   if (!parseArgs(argc, argv, args))
   {
     std::fprintf(stderr,
-                 "usage: %s --coarse B4.chart --truth B5.chart [--variant naive|refine|relax|sched] "
+                 "usage: %s --coarse B4.chart --truth B5.chart [--variant naive|refine|relax|sched|oracle] "
                  "[--holdout L] [--iso-step M] [--sample-step M] [--records PATH]\n"
                  "       sched: [--sched-budget N] [--sched-guard T] [--sched-link F] "
                  "[--sched-ears-only | --sched-coarse-only]\n"
+                 "       oracle: [--oracle-budget N] [--oracle-depth-offset-frac F]\n"
                  "       --holdout L (0 = middle rung) adds the hidden-isobath shape axis\n",
                  argv[0]);
     return 2;
@@ -991,6 +1003,11 @@ int main(int argc, char **argv)
     opts.stripParams.spanning = args.spanning;
     opts.stripParams.flatEarsOnly = !args.spanning;
     opts.schedulerParams = schedulerParamsFromArgs(args);
+    if (args.variant == "oracle")
+    {
+      opts.oracleBudget = args.oracleBudget;
+      opts.oracleDepthOffsetFrac = args.oracleDepthOffsetFrac;
+    }
     if (args.variant == "refine")
     {
       opts.densify = StripDensify::StripRefine;
@@ -1011,11 +1028,12 @@ int main(int argc, char **argv)
       std::fprintf(stderr,
                    "XB holdout level=%.1f l1=%.1f l2=%.1f strip=%d reach_m=%.1f recon_br_n=%d recon_br_mean=%.3f "
                    "recon_br_p95=%.3f recon_un_n=%d recon_un_mean=%.3f ref_br_n=%d ref_br_mean=%.3f ref_br_p95=%.3f "
-                   "steiner=%zu\n",
+                   "steiner=%zu oracle_n=%d oracle_skipped=%d oracle_spacing_m=%.3f oracle_depth=%.6f\n",
                    bench.holdoutLevel, bench.l1, bench.l2, bench.haveStrip ? 1 : 0, bench.bracketReachM,
                    bench.reconBracketed.n, bench.reconBracketed.mean, bench.reconBracketed.p95, bench.reconUnbounded.n,
                    bench.reconUnbounded.mean, bench.refBracketed.n, bench.refBracketed.mean, bench.refBracketed.p95,
-                   bench.steinerNodes.size());
+                   bench.steinerNodes.size(), bench.oracleCount, bench.oracleSkipped, bench.oracleSpacingM,
+                   bench.oracleDepth);
       std::fprintf(
           stderr, "XB holdout_iso comps=%zu tiny=%d turn_deg=%.2f ref_comps=%zu ref_tiny=%d ref_turn_deg=%.2f\n",
           reconIso.components, reconIso.tiny, reconIso.meanTurnDeg, refIso.components, refIso.tiny, refIso.meanTurnDeg);

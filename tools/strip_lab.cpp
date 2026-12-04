@@ -68,10 +68,12 @@ struct Args
   int n = 201;
   bool stripRefine = false;
   bool stripRelax = false;
-  StripRefineParams strip;    // overrides, all defaulted (see --strip-* flags)
-  StripRelaxParams relax;     // --relax-alpha (near-sounding tether) / --relax-iters overrides
-  int viewpoints = 0;         // --viewpoints K: print K text cards instead of the plot rows
-  std::string truthChartPath; // --truth-chart: independent Band-5 chart as the card's truth column
+  int oracleBudget = 0;               // --oracle-budget N: bench-only hidden-rung ceiling probe
+  double oracleDepthOffsetFrac = 0.0001; // --oracle-depth-offset-frac F
+  StripRefineParams strip;            // overrides, all defaulted (see --strip-* flags)
+  StripRelaxParams relax;             // --relax-alpha (near-sounding tether) / --relax-iters overrides
+  int viewpoints = 0;                 // --viewpoints K: print K text cards instead of the plot rows
+  std::string truthChartPath;         // --truth-chart: independent Band-5 chart as the card's truth column
 };
 
 void usage(const char *prog)
@@ -152,6 +154,14 @@ bool parseArgs(int argc, char **argv, Args &a)
     else if (arg == "--n" && i + 1 < argc)
     {
       a.n = std::atoi(argv[++i]);
+    }
+    else if (arg == "--oracle-budget" && i + 1 < argc)
+    {
+      a.oracleBudget = std::atoi(argv[++i]);
+    }
+    else if (arg == "--oracle-depth-offset-frac" && i + 1 < argc)
+    {
+      a.oracleDepthOffsetFrac = std::atof(argv[++i]);
     }
     else if (arg == "--strip-refine")
     {
@@ -383,6 +393,19 @@ void emitSoundings(const SparseChart &chart, const Window &w)
     if (inWindow(w, x, y))
     {
       std::printf("PLAN SND %.4f %.4f %.4f %d\n", x, y, s.depth, static_cast<int>(s.role));
+    }
+  }
+}
+
+void emitOracleSoundings(const StripBenchResult &bench, const Quantizer &quant, const Window &w)
+{
+  for (const Sounding &s : bench.oracleSoundings)
+  {
+    const double x = quant.toWorldX(s.pos.x);
+    const double y = quant.toWorldY(s.pos.y);
+    if (inWindow(w, x, y))
+    {
+      std::printf("PLAN ORACLE %.4f %.4f %.4f\n", x, y, s.depth);
     }
   }
 }
@@ -1025,6 +1048,8 @@ int main(int argc, char **argv)
   StripBenchOptions opts;
   opts.holdoutLevel = args.holdout;
   opts.sampleStepM = args.stepM;
+  opts.oracleBudget = args.oracleBudget;
+  opts.oracleDepthOffsetFrac = args.oracleDepthOffsetFrac;
   if (args.stripRelax)
   {
     opts.densify = StripDensify::StripRelax;
@@ -1224,6 +1249,7 @@ int main(int argc, char **argv)
     emitTinEdges(*after, "TINA", win);
   }
   emitSoundings(before.chart, win);
+  emitOracleSoundings(bench, before.quant, win);
   if (args.stripRefine)
   {
     emitSteiners(bench, before.quant, win);

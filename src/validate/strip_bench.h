@@ -109,10 +109,11 @@ struct OracleSample
 
 struct StripBenchOptions
 {
-  double holdoutLevel = 0.0;  // 0 -> autoHoldoutLevel()
-  double sampleStepM = 10.0;  // arc-length spacing of plan-view deviation samples
-  double bracketReachM = 0.0; // 0 -> auto = 2 x median bracketed strip width
-  int oracleBudget = 0;       // 0 -> off; N hidden-rung soundings at exactly holdoutLevel (bench-only)
+  double holdoutLevel = 0.0;             // 0 -> autoHoldoutLevel()
+  double sampleStepM = 10.0;             // arc-length spacing of plan-view deviation samples
+  double bracketReachM = 0.0;            // 0 -> auto = 2 x median bracketed strip width
+  int oracleBudget = 0;                  // 0 -> off; N hidden-rung soundings (bench-only ceiling probe)
+  double oracleDepthOffsetFrac = 0.0001; // bracket-depth fraction added to holdoutLevel (tie avoidance)
   StripDensify densify = StripDensify::Naive;
   StripRefineParams stripParams;   // used when densify != StripDensify::Naive
   StripRelaxParams relaxParams;    // iterations/alpha for densify == StripDensify::StripRelax
@@ -146,6 +147,7 @@ struct StripBenchResult
   int oracleCount = 0;                          // appended after integer-grid/existing-node dedup
   int oracleSkipped = 0;                        // requested samples lost to collisions/rounding duplicates
   double oracleSpacingM = 0.0;                  // nominal even arc spacing before rounding
+  double oracleDepth = 0.0;                     // holdoutLevel plus the bench-only extraction offset
   std::vector<Sounding> oracleSoundings;        // the appended oracle soundings, in rung order
 };
 

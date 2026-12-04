@@ -470,6 +470,8 @@ void applyOracle(SparseChart &heldChart, const StripBenchOptions &opts, StripBen
   const OracleSample sample = sampleOraclePoints(res.referenceLines, quant, opts.oracleBudget);
   res.oracleRequested = opts.oracleBudget;
   res.oracleSpacingM = sample.spacingM;
+  const double bracketDepth = res.haveStrip ? res.l2 - res.l1 : 0.0;
+  res.oracleDepth = res.holdoutLevel + opts.oracleDepthOffsetFrac * bracketDepth;
   std::set<std::pair<std::int64_t, std::int64_t>> occupied = occupiedNodes(heldChart);
   for (const Point &p : sample.points)
   {
@@ -478,7 +480,7 @@ void applyOracle(SparseChart &heldChart, const StripBenchOptions &opts, StripBen
       ++res.oracleSkipped;
       continue;
     }
-    const Sounding s{p, res.holdoutLevel, SoundingRole::Cartographic};
+    const Sounding s{p, res.oracleDepth, SoundingRole::Cartographic};
     heldChart.soundings.push_back(s);
     res.oracleSoundings.push_back(s);
   }
@@ -559,10 +561,10 @@ bool prepareHoldout(StripBenchResult &res, const SparseChart &chart, const Strip
   HoldoutChart held = holdOutLevel(chart, res.holdoutLevel);
   res.referenceLines = std::move(held.referenceLines);
   res.referenceSegments = std::move(held.referenceSegments);
+  pickLadder(res, held.chart, res.holdoutLevel);
   applyOracle(held.chart, opts, res);
   res.mesh.emplace(buildDensifiedMesh(held.chart, opts, res));
   res.reconstruction = toSegments(contourLevel(res.mesh->tin, res.holdoutLevel));
-  pickLadder(res, held.chart, res.holdoutLevel);
   return true;
 }
 

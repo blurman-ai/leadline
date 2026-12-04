@@ -157,13 +157,14 @@ LL_TEST(strip_bench_oracle_pins_depth_and_collapses_curvy_deviation)
   CHECK(oracle.oracleCount == 256);
   CHECK(oracle.oracleSkipped == 0);
   CHECK(oracle.oracleSpacingM > 0.0);
+  CHECK(oracle.oracleDepth == oracle.holdoutLevel + 0.0001 * (oracle.l2 - oracle.l1));
 
   const std::map<std::pair<std::int64_t, std::int64_t>, double> depthAt = meshDepthByPosition(oracle);
   for (const Sounding &s : oracle.oracleSoundings)
   {
     const auto it = depthAt.find({s.pos.x, s.pos.y});
     REQUIRE(it != depthAt.end());
-    CHECK(it->second == oracle.holdoutLevel);
+    CHECK(it->second == oracle.oracleDepth);
   }
   CHECK(naive.reconBracketed.mean > 0.0);
   CHECK(oracle.reconBracketed.mean < 0.30 * naive.reconBracketed.mean);

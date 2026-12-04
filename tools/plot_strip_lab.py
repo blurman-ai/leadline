@@ -20,6 +20,7 @@ lines = sys.stdin.read().splitlines()
 meta = {}
 segs = defaultdict(list)   # tag -> [(x0, y0, x1, y1)]
 snd = []                   # (x, y, z, role)
+oracle = []                # oracle soundings: (x, y, z)
 steiner = []               # inserted Steiner vertices: (x, y, z)
 section = defaultdict(list)  # (which, series) -> [(t, z)]
 window = None
@@ -34,6 +35,8 @@ for ln in lines:
         window = tuple(map(float, t[2:6]))
     elif t[0] == "PLAN" and len(t) == 6 and t[1] == "SND":
         snd.append(tuple(map(float, t[2:5])) + (float(t[5]),))
+    elif t[0] == "PLAN" and len(t) == 5 and t[1] == "ORACLE":
+        oracle.append(tuple(map(float, t[2:5])))
     elif t[0] == "PLAN" and len(t) == 5 and t[1] == "STEINER":
         steiner.append(tuple(map(float, t[2:5])))
     elif t[0] == "PLAN" and len(t) == 4:
@@ -80,6 +83,9 @@ def draw_plan(ax):
         sc = ax.scatter(sx, sy, c=sz, s=15, marker="o", cmap="autumn", edgecolors="#301a00",
                         linewidths=0.35, zorder=6)
         ax.figure.colorbar(sc, ax=ax, shrink=0.72, label="inserted z, m")
+    if oracle:
+        ax.plot([p[0] for p in oracle], [p[1] for p in oracle], "o", color="#7b1fa2",
+                ms=2.4, mew=0, zorder=6)
     if snd:
         sx = [s[0] for s in snd if s[3] < 0.5]
         sy = [s[1] for s in snd if s[3] < 0.5]
@@ -146,6 +152,8 @@ if segs.get("TINA"):
 legend.append(Line2D([], [], color="#b7791f", lw=1.0, ls=":", label="section cuts"))
 if steiner:
     legend.append(Line2D([], [], color="#e66100", marker="o", ls="", ms=5, label=f"inserted ({len(steiner)})"))
+if oracle:
+    legend.append(Line2D([], [], color="#7b1fa2", marker="o", ls="", ms=4, label=f"oracle ({len(oracle)})"))
 legend.append(Line2D([], [], color="black", marker="+", ls="", ms=9, label="probe"))
 fig.legend(handles=legend, loc="lower center", ncol=len(legend), fontsize=7.5, frameon=False,
            bbox_to_anchor=(0.5, -0.005))
