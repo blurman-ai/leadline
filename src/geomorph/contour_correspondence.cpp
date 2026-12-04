@@ -88,27 +88,47 @@ Vec2d normalAt(const ContourLine &l, std::size_t i)
   return len > 0.0 ? Vec2d{-ty / len, tx / len} : Vec2d{0.0, 0.0};
 }
 
-// Nearest ray hit against the target lines, shooting both ±normal (the target sits on one side).
-bool rayNearestHit(const Vec2d &p, const Vec2d &nrm, const std::vector<ContourLine> &target, Vec2d &out)
+void shootRay(const Vec2d &p, const Vec2d &dir, const std::vector<ContourLine> &target, RayHit &best)
 {
-  RayHit best;
-  for (int sign = -1; sign <= 1; sign += 2)
+  for (const ContourLine &l : target)
   {
-    const Vec2d dir{nrm[0] * sign, nrm[1] * sign};
-    for (const ContourLine &l : target)
+    for (std::size_t i = 0; i + 1 < l.pts.size(); ++i)
     {
-      for (std::size_t i = 0; i + 1 < l.pts.size(); ++i)
-      {
-        raySegHit(p, dir, toD(l.pts[i]), toD(l.pts[i + 1]), best);
-      }
-      if (l.closed && l.pts.size() >= 3)
-      {
-        raySegHit(p, dir, toD(l.pts.back()), toD(l.pts.front()), best);
-      }
+      raySegHit(p, dir, toD(l.pts[i]), toD(l.pts[i + 1]), best);
+    }
+    if (l.closed && l.pts.size() >= 3)
+    {
+      raySegHit(p, dir, toD(l.pts.back()), toD(l.pts.front()), best);
     }
   }
+}
+
+// Normal-ray correspondence. Chart polylines have no reliable winding, so the normal is oriented
+// toward the nearest deep-rung point; shooting both sides is not a correspondence but an unbounded
+// intersection search and visibly jumps across the strip. A hit farther than four times that local
+// strip width is a miss, not a plausible morphological neighbour.
+bool rayNearestHit(const Vec2d &p, const Vec2d &nrm, const std::vector<ContourLine> &target, Vec2d &out)
+{
+  Vec2d nearest{};
+  if (!nearestOverLines(p, target, nearest))
+  {
+    return false;
+  }
+  const double side = nrm[0] * (nearest[0] - p[0]) + nrm[1] * (nearest[1] - p[1]);
+  RayHit best;
+  if (std::fabs(side) < 1e-12)
+  {
+    shootRay(p, Vec2d{nrm[0], nrm[1]}, target, best);
+    shootRay(p, Vec2d{-nrm[0], -nrm[1]}, target, best);
+  }
+  else
+  {
+    const double sign = side > 0.0 ? 1.0 : -1.0;
+    shootRay(p, Vec2d{nrm[0] * sign, nrm[1] * sign}, target, best);
+  }
   out = best.p;
-  return best.t < std::numeric_limits<double>::max();
+  const double nearD = std::sqrt(d2(p, nearest));
+  return best.t < std::numeric_limits<double>::max() && best.t <= 4.0 * nearD;
 }
 
 std::vector<Vec2d> allVerts(const std::vector<ContourLine> &lines)
