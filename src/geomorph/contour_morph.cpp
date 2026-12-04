@@ -434,6 +434,7 @@ struct StripSounding
   Vec2 pos{};
   StripFrame frame;
   SoundingSide side = SoundingSide::Exact;
+  double depth = 0.0;
 };
 
 struct FusionFrame
@@ -464,17 +465,15 @@ std::vector<StripSounding> collectStripSoundings(const SparseChart &chart, const
     ++stats.insideSoundings;
     stats.shallowEvidence += side == SoundingSide::LineDeeper ? 1 : 0;
     stats.deepEvidence += side == SoundingSide::LineShallower ? 1 : 0;
-    out.push_back(StripSounding{p, frame, side});
+    out.push_back(StripSounding{p, frame, side, s.depth});
   }
   return out;
 }
 
 struct FusionWork
 {
-  const SegmentIndex &shallow;
-  const SegmentIndex &deep;
+  const FusionFrame &fusion;
   const std::vector<StripSounding> &soundings;
-  const SoundingFusionParams &params;
   SoundingFusionStats &stats;
   double shiftSum = 0.0;
 };
@@ -487,9 +486,11 @@ struct ShiftBounds
   double upperWeight = 0.0;
   int lowerCount = 0;
   int upperCount = 0;
+  std::vector<std::pair<double, double>> targetSamples;
 
   [[nodiscard]] bool constrained() const { return lowerCount + upperCount > 0; }
   [[nodiscard]] bool conflicted() const { return lower > upper; }
+  [[nodiscard]] bool hasTarget() const { return !targetSamples.empty(); }
 
   void addLower(double shift, double weight)
   {
@@ -505,6 +506,29 @@ struct ShiftBounds
     upper = std::min(upper, shift);
   }
 
+  void addTarget(double crossM, double weight) { targetSamples.push_back({crossM, weight}); }
+
+  [[nodiscard]] double targetCrossM() const
+  {
+    std::vector<std::pair<double, double>> ordered = targetSamples;
+    std::sort(ordered.begin(), ordered.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
+    double total = 0.0;
+    for (const auto &[cross, weight] : ordered)
+    {
+      total += weight;
+    }
+    double acc = 0.0;
+    for (const auto &[cross, weight] : ordered)
+    {
+      acc += weight;
+      if (acc >= 0.5 * total)
+      {
+        return cross;
+      }
+    }
+    return ordered.empty() ? 0.0 : ordered.back().first;
+  }
+
   void dropWeakerSide()
   {
     if (lowerWeight >= upperWeight)
@@ -518,30 +542,48 @@ struct ShiftBounds
   }
 };
 
+[[nodiscard]] bool compatibleFrames(const Vec2 &p, const StripFrame &vertexFrame, const StripSounding &s,
+                                    const SoundingFusionParams &params)
+{
+  const double vx = s.pos[0] - p[0];
+  const double vy = s.pos[1] - p[1];
+  const double geometricDelta = vx * vertexFrame.axis[0] + vy * vertexFrame.axis[1];
+  const double frameDelta = s.frame.crossM - vertexFrame.crossM;
+  const double tolerance = 0.1 * std::min(vertexFrame.widthM, s.frame.widthM) + params.clearanceM;
+  return s.frame.widthM > 0.0 && std::abs(frameDelta - geometricDelta) <= tolerance;
+}
+
+void addSoundingEvidence(ShiftBounds &out, const Vec2 &p, const StripFrame &vertexFrame, const StripSounding &s,
+                         const FusionWork &work)
+{
+  const double d = dist(p, s.pos);
+  const double influence = std::max(work.fusion.params.influenceM, 0.5 * vertexFrame.widthM);
+  const bool separated = work.fusion.shallow.crossesAny(p, s.pos) || work.fusion.deep.crossesAny(p, s.pos);
+  if (d > influence || separated || !compatibleFrames(p, vertexFrame, s, work.fusion.params))
+  {
+    return;
+  }
+  const double taper = (1.0 - d / influence) * (1.0 - d / influence);
+  const double weight = taper / (d + 1.0);
+  const double depthGradient = (work.fusion.params.deepLevel - work.fusion.params.shallowLevel) / s.frame.widthM;
+  const double implied = s.frame.crossM + (work.fusion.params.targetLevel - s.depth) / depthGradient;
+  out.addTarget(std::clamp(implied, 0.0, s.frame.widthM), weight);
+  if (s.side == SoundingSide::LineDeeper)
+  {
+    out.addLower(s.frame.crossM + work.fusion.params.clearanceM - vertexFrame.crossM, weight);
+  }
+  else if (s.side == SoundingSide::LineShallower)
+  {
+    out.addUpper(s.frame.crossM - work.fusion.params.clearanceM - vertexFrame.crossM, weight);
+  }
+}
+
 ShiftBounds boundsForVertex(const Vec2 &p, const StripFrame &vertexFrame, const FusionWork &work)
 {
   ShiftBounds out;
   for (const StripSounding &s : work.soundings)
   {
-    if (s.side == SoundingSide::Exact)
-    {
-      continue;
-    }
-    const double d = dist(p, s.pos);
-    const bool separated = work.shallow.crossesAny(p, s.pos) || work.deep.crossesAny(p, s.pos);
-    if (d > work.params.influenceM || separated)
-    {
-      continue;
-    }
-    const double weight = 1.0 / (d + 1.0);
-    if (s.side == SoundingSide::LineDeeper)
-    {
-      out.addLower(s.frame.crossM + work.params.clearanceM - vertexFrame.crossM, weight);
-    }
-    else
-    {
-      out.addUpper(s.frame.crossM - work.params.clearanceM - vertexFrame.crossM, weight);
-    }
+    addSoundingEvidence(out, p, vertexFrame, s, work);
   }
   return out;
 }
@@ -602,10 +644,11 @@ std::vector<double> lineShiftPlan(const MorphLine &line, const std::vector<Strip
       ++work.stats.conflictedVertices;
       bounds[i].dropWeakerSide();
     }
-    work.stats.constrainedVertices += bounds[i].constrained() ? 1 : 0;
-    shifts[i] = clampToBounds(0.0, bounds[i]);
+    work.stats.constrainedVertices += bounds[i].constrained() || bounds[i].hasTarget() ? 1 : 0;
+    const double desired = bounds[i].hasTarget() ? bounds[i].targetCrossM() - frames[i].crossM : 0.0;
+    shifts[i] = clampToBounds(desired, bounds[i]);
   }
-  smoothShifts(shifts, bounds, line.closed, work.params.smoothPasses);
+  smoothShifts(shifts, bounds, line.closed, work.fusion.params.smoothPasses);
   return shifts;
 }
 
@@ -634,7 +677,7 @@ void deformOneLine(MorphLine &line, FusionWork &work)
   frames.reserve(line.pts.size());
   for (const Vec2 &p : line.pts)
   {
-    frames.push_back(stripFrameAt(work.shallow, work.deep, p));
+    frames.push_back(stripFrameAt(work.fusion.shallow, work.fusion.deep, p));
   }
   const std::vector<double> shifts = lineShiftPlan(line, frames, work);
   applyLineShifts(line, frames, shifts, work);
@@ -734,7 +777,7 @@ FusedMorphResult fuseMorphWithSoundings(const SparseChart &chart, const MorphRes
   const FusionFrame frame{shallow, deep, params};
   const std::vector<StripSounding> soundings = collectStripSoundings(chart, frame, out.fusion);
   out.fusion.violationsBefore = countViolations(soundings, shallow, deep, out.morph);
-  FusionWork work{shallow, deep, soundings, params, out.fusion};
+  FusionWork work{frame, soundings, out.fusion};
   for (MorphLine &line : out.morph.lines)
   {
     deformOneLine(line, work);

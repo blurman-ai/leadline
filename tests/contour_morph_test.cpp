@@ -85,9 +85,9 @@ LL_TEST(contour_morph_drops_unsupported_open_tails)
   CHECK(r.stats.dropped > 0);
 }
 
-// Sounding fusion side rule on parallel rungs: a shallower-than-z* sounding inside the strip forces
-// the line onto its deep side. With consistent dense evidence the whole reach migrates there instead
-// of oscillating around individual points, and the correct-side invariant is exact on this fixture.
+// Sounding fusion on parallel rungs: a shallower-than-z* sounding inside the strip forces the line
+// onto its deep side. The strip-linear depth estimate places z* at 266 2/3 m here, beyond the minimum
+// 20 m clearance; consistent dense evidence migrates the whole reach there instead of oscillating.
 LL_TEST(contour_morph_fusion_migrates_deep_of_shallow_soundings)
 {
   SparseChart c = parallelChart();
@@ -110,7 +110,7 @@ LL_TEST(contour_morph_fusion_migrates_deep_of_shallow_soundings)
   CHECK(fused.fusion.shiftedVertices == static_cast<int>(fused.morph.lines.front().pts.size()));
   for (const auto &p : fused.morph.lines.front().pts)
   {
-    CHECK(std::abs(p[1] - 220.0) < 1e-9);
+    CHECK(std::abs(p[1] - 266.6666666667) < 1e-6);
   }
   CHECK(fused.fusion.violationsBefore == 11);
   CHECK(fused.fusion.violationsAfter == 0);
@@ -120,8 +120,8 @@ LL_TEST(contour_morph_fusion_migrates_deep_of_shallow_soundings)
   CHECK(again.fusion.violationsAfter == fused.fusion.violationsAfter);
 }
 
-// Opposite side rule: a deeper-than-z* sounding forces the line onto its shallow side. The target
-// depth is only the classifier; the horizontal displacement follows the strip frame, not a depth fit.
+// Opposite side rule: a deeper-than-z* sounding forces the line onto its shallow side. Here the
+// strip-linear depth estimate places z* at 53 1/3 m, so fusion moves beyond the minimum clearance.
 LL_TEST(contour_morph_fusion_moves_shallow_of_deep_soundings)
 {
   SparseChart c = parallelChart();
@@ -143,7 +143,7 @@ LL_TEST(contour_morph_fusion_moves_shallow_of_deep_soundings)
   CHECK(fused.fusion.deepEvidence == 11);
   for (const auto &p : fused.morph.lines.front().pts)
   {
-    CHECK(std::abs(p[1] - 100.0) < 1e-9);
+    CHECK(std::abs(p[1] - 53.3333333333) < 1e-6);
   }
   CHECK(fused.fusion.violationsBefore == 11);
   CHECK(fused.fusion.violationsAfter == 0);

@@ -46,11 +46,12 @@ struct MorphResult
   MorphStats stats;
 };
 
-// Sounding-constraint fusion inputs and numerical scales. Levels are part of the input, not tuning:
-// targetLevel is z*. `influenceM` is the spatial support over which discrete soundings constrain one
-// line vertex; `clearanceM` is the horizontal clearance kept so correct-side means a visible side,
-// not a machine-epsilon tie. Laplacian smoothPasses propagate a consistent local migration instead of
-// drawing a notch around every isolated sounding.
+// Sounding-fusion inputs and numerical scales. Levels are part of the input, not tuning: targetLevel
+// is z*. `influenceM` is the minimum spatial support over which discrete soundings position one line
+// vertex; the effective support grows to half the local strip width because cross-strip evidence is
+// meaningless on a scale much smaller than the strip. `clearanceM` is the horizontal clearance kept
+// so correct-side means a visible side, not a machine-epsilon tie. Laplacian smoothPasses propagate a
+// consistent local migration instead of drawing a notch around every isolated sounding.
 struct SoundingFusionParams
 {
   double shallowLevel = 0.0;
@@ -81,9 +82,10 @@ struct FusedMorphResult
   SoundingFusionStats fusion;
 };
 
-// Deform the morph backbone across the strip so strip soundings are on the required side. Positive
-// displacement is along the shallow->deep strip axis; the morph's along-strip shape is not resampled.
-// This is geometry construction only: chart originals are never edited.
+// Deform the morph backbone across the strip toward the z* position implied by nearby strip
+// soundings, clamped so their correct-side constraints are not contradicted. Positive displacement is
+// along the shallow->deep strip axis; the morph's along-strip shape is not resampled. This is
+// geometry construction only: chart originals are never edited.
 [[nodiscard]] FusedMorphResult fuseMorphWithSoundings(const SparseChart &chart, const MorphResult &backbone,
                                                       const SoundingFusionParams &params);
 
