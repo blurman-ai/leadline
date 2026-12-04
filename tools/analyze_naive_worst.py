@@ -229,6 +229,76 @@ def joint_table(br):
     return out
 
 
+def rule_coverage(br):
+    """The decisive table: simple interpretable rules, their population share, the share of the
+    p95+ tail they capture, and the mean deviation inside vs outside the rule. If a small-share
+    rule captures most of the tail AND the outside mean drops to the noise floor, the tail is one
+    morphological population; if capture stays proportional, the tail is spread noise."""
+    rules = [
+        ("snd>=500 (sounding-sparse)", lambda s: s["snd"] >= 500),
+        ("width>=2000 (wide)", lambda s: s["width"] >= 2000),
+        ("snd>=500 AND width>=1500", lambda s: s["snd"] >= 500 and s["width"] >= 1500),
+        ("snd>=500 OR width>=2000", lambda s: s["snd"] >= 500 or s["width"] >= 2000),
+        ("closed nearest rung", lambda s: s["end"] < 0),
+        ("bend>=120 (tight bend)", lambda s: s["bend"] >= 120),
+        ("bend>=60", lambda s: s["bend"] >= 60),
+        ("snd>=500 OR width>=2000 OR closed", lambda s: s["snd"] >= 500 or s["width"] >= 2000 or s["end"] < 0),
+        ("snd>=250 AND width>=1500", lambda s: s["snd"] >= 250 and s["width"] >= 1500),
+    ]
+    out = ["## Rule coverage of the tail (bracketed population)\n"]
+    for direction in (0, 1):
+        pop = [s for s in br if s["dir"] == direction]
+        devs = [s["dev"] for s in pop]
+        cut = percentile(devs, 95)
+        tail = [s for s in pop if s["dev"] >= cut]
+        out.append("### Direction %d (p95 cutoff %.1f m, tail n=%d of %d)\n" % (direction, cut, len(tail), len(pop)))
+        out.append("| rule | pop % | tail capture % | concentration | mean in | mean out | p95 out | max out |")
+        out.append("|---|---:|---:|---:|---:|---:|---:|---:|")
+        for name, rule in rules:
+            inside = [s["dev"] for s in pop if rule(s)]
+            outside = [s["dev"] for s in pop if not rule(s)]
+            tailin = sum(1 for s in tail if rule(s))
+            ps = 100.0 * len(inside) / max(1, len(pop))
+            ts = 100.0 * tailin / max(1, len(tail))
+            conc = ts / ps if ps > 0 else 0.0
+            mi = sum(inside) / len(inside) if inside else 0.0
+            mo = sum(outside) / len(outside) if outside else 0.0
+            po = percentile(outside, 95)
+            xo = max(outside) if outside else 0.0
+            out.append("| %s | %.1f | %.1f | %.2f | %.0f | %.0f | %.0f | %.0f |" % (name, ps, ts, conc, mi, mo, po, xo))
+        out.append("")
+    return out
+
+
+def truth_position_analysis(br):
+    """Where the true hidden rung sits inside the strip (dir-1 samples measure truth's own u) and
+    what deviation costs at each position. The hugging asymmetry is exam-data diagnosis, not a
+    prediction input — it says WHETHER systematic structure exists for morphology to exploit."""
+    out = ["## Truth cross-strip position vs deviation (dir 1, bracketed)\n"]
+    pop = [s for s in br if s["dir"] == 1]
+    hug = [s for s in pop if s["u"] < 0.2]
+    mid = [s for s in pop if 0.3 <= s["u"] <= 0.7]
+    deep = [s for s in pop if s["u"] > 0.8]
+    out.append("truth arc fraction u<0.2 (hugging shallow): %.3f;  mid-strip 0.3-0.7: %.3f;  u>0.8: %.3f\n" %
+               (len(hug) / len(pop), len(mid) / len(pop), len(deep) / len(pop)))
+    out.append("| population | n | mean dev | p95 |")
+    out.append("|---|---:|---:|---:|")
+    for label, group in (("u<0.2 hugging", hug), ("0.3-0.7 mid-strip", mid), ("u>0.8 hugging deep", deep)):
+        n, mean, p95, _ = stats([s["dev"] for s in group])
+        out.append("| %s | %d | %.1f | %.1f |" % (label, n, mean, p95))
+    out.append("")
+    out.append("Split by width:\n")
+    out.append("| width | u<0.2 mean (n) | mid-strip mean (n) |")
+    out.append("|---|---:|---:|")
+    for wname, wtest in (("<1500", lambda s: s["width"] < 1500), (">=1500", lambda s: s["width"] >= 1500)):
+        a = [s["dev"] for s in hug if wtest(s)]
+        b = [s["dev"] for s in mid if wtest(s)]
+        out.append("| %s | %.0f (%d) | %.0f (%d) |" %
+                   (wname, sum(a) / max(1, len(a)), len(a), sum(b) / max(1, len(b)), len(b)))
+    out.append("")
+    return out
+
+
 def refcomp_table(br):
     out = ["## Per-reference-component (dir 1, bracketed)\n",
            "| refcomp | n | mean | p95 | max |", "|---:|---:|---:|---:|---:|"]
@@ -471,6 +541,8 @@ def main():
     print("\n".join(decomposition_tables(br)))
     print("\n".join(joint_table(br)))
     print("\n".join(tail_analysis(br)))
+    print("\n".join(rule_coverage(br)))
+    print("\n".join(truth_position_analysis(br)))
     print("\n".join(refcomp_table(br)))
     if "--verify-chart" in sys.argv:
         idx = sys.argv.index("--verify-chart")
