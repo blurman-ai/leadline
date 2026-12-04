@@ -9,6 +9,7 @@
 #include "chart.h"
 #include "geomorph/contour_graph.h"
 #include "geomorph/contour_morph.h"
+#include "geomorph/sounding_constraint.h"
 #include "quantizer.h"
 #include "validate/strip_bench.h"
 
@@ -153,6 +154,47 @@ void writeCoverage(std::ofstream &f, const char *name, const std::vector<Segment
   }
 }
 
+void writeSoundingPoints(std::ofstream &f, const SparseChart &chart, const StripFrame &frame, double zStar)
+{
+  const Quantizer q(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
+  for (const Sounding &s : chart.soundings)
+  {
+    if (s.role != SoundingRole::Cartographic)
+    {
+      continue;
+    }
+    const std::array<double, 2> p{q.toWorldX(s.pos.x), q.toWorldY(s.pos.y)};
+    if (!stripGeometryAt(frame, p).inside)
+    {
+      continue;
+    }
+    f << "PNT " << (s.depth < zStar ? "SHALLOW_SND" : "DEEP_SND") << ' ' << p[0] << ' ' << p[1] << ' ' << s.depth
+      << '\n';
+  }
+}
+
+MorphResult asMorphResult(const std::vector<MorphLine> &lines)
+{
+  MorphResult out;
+  out.lines = lines;
+  for (const MorphLine &line : lines)
+  {
+    out.stats.lengthM += line.lengthM;
+  }
+  return out;
+}
+
+void writeConstraintStats(std::ofstream &f, const SoundingConstraintResult &r, int fallbackLines, double fallbackLen)
+{
+  const SoundingConstraintStats &s = r.stats;
+  f << "SUMMARY_CONSTRAINT fused comps " << r.lines.size() << " soundings " << s.soundings << " inside_strip "
+    << s.insideStrip << " ignored_band " << s.ignoredBand << " assigned " << s.assigned << " skipped_far "
+    << s.skippedFar << " conflict_vertices " << s.conflictVertices << " dropped " << s.droppedConstraints
+    << " constrained_vertices " << s.constrainedVertices << " residual_violations " << s.residualViolations
+    << " max_residual_u " << s.maxResidualU << " fallback_lines " << fallbackLines << " fallback_length_m "
+    << fallbackLen << '\n';
+}
+
 bool neighbours(const ContourGraph &g, double holdout, double &l1, double &l2)
 {
   const auto it = std::lower_bound(g.levels.begin(), g.levels.end(), holdout);
@@ -204,6 +246,26 @@ int main(int argc, char **argv)
   benchOpts.sampleStepM = args.stepM;
   const StripBenchResult naiveBench = runStripBenchmark(chart, benchOpts);
 
+  const StripFrame frame = buildStripFrame(chart, l1, l2);
+  std::vector<MorphLine> fallback;
+  if (naiveBench.mesh.has_value())
+  {
+    const std::vector<MorphLine> normalized = normalizedDistanceLines(naiveBench.mesh->tin, frame, quant, fraction);
+    fallback = fallbackAwayFromBackbone(normalized, nearest.lines, 250.0);
+  }
+  std::vector<MorphLine> fusedInput = nearest.lines;
+  fusedInput.insert(fusedInput.end(), fallback.begin(), fallback.end());
+  SoundingConstraintParams constraintParams;
+  constraintParams.zStar = holdout;
+  const SoundingConstraintResult fused = deformBySoundings(fusedInput, held.chart, frame, constraintParams);
+  const MorphResult fusedMorph = asMorphResult(fused.lines);
+  const MorphResult fallbackMorph = asMorphResult(fallback);
+  double fallbackLen = 0.0;
+  for (const MorphLine &line : fallback)
+  {
+    fallbackLen += line.lengthM;
+  }
+
   std::ofstream f(args.out);
   if (!f)
   {
@@ -223,8 +285,13 @@ int main(int argc, char **argv)
   const std::vector<Segment> nearestSegs = morphSegments(nearest, quant);
   writeBracketStats(f, "nearest", nearestSegs, measure);
   writeBracketStats(f, "midline_nearest_t05", morphSegments(midline, quant), measure);
+  const std::vector<Segment> fusedSegs = morphSegments(fusedMorph, quant);
+  writeBracketStats(f, "fused", fusedSegs, measure);
   writeCoverage(f, "nearest", nearestSegs, held.referenceLines, quant, args.stepM);
+  writeCoverage(f, "fused", fusedSegs, held.referenceLines, quant, args.stepM);
   writeCoverage(f, "naive_surface", naiveBench.reconstruction, held.referenceLines, quant, args.stepM);
+  writeConstraintStats(f, fused, static_cast<int>(fallback.size()), fallbackLen);
+  writeSoundingPoints(f, held.chart, frame, holdout);
   writeSegments(f, "L1", l1segs, quant);
   writeSegments(f, "L2", l2segs, quant);
   writeSegments(f, "REF", held.referenceSegments, quant);
@@ -233,6 +300,8 @@ int main(int argc, char **argv)
   writeMorph(f, "NORMAL", normal);
   writeMorph(f, "MUTUAL", mutual);
   writeMorph(f, "MIDLINE", midline);
+  writeMorph(f, "FUSED", fusedMorph);
+  writeMorph(f, "FALLBACK", fallbackMorph);
   std::printf("wrote %s (holdout %.6g, bracket %.6g..%.6g, t %.6g)\n", args.out.c_str(), holdout, l1, l2, fraction);
   return 0;
 }
