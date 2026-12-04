@@ -280,7 +280,7 @@ python3 tools/analyze_naive_worst.py /tmp/probe_gr4.txt \
 ./build_rel/naive_worst_probe data/enc/crossband/US3EC08M.chart --out /tmp/probe_us3.txt --step 10
 python3 tools/analyze_naive_worst.py /tmp/probe_us3.txt   # transfer row
 grep '^ISOEYE' /tmp/probe_gr4.txt                          # raw look rows
-# uniform-resample look comparison: see NOTES worklog M3 (python resample at 100/250 m arc)
+# the uniform-resample look table is the last section of analyze_naive_worst.py output
 ```
 
 ### Probe caveats
@@ -294,3 +294,4 @@ grep '^ISOEYE' /tmp/probe_gr4.txt                          # raw look rows
 - brdp is constant 1 on GR4APP12 (the 200 m rung never self-approaches within 500 m) — the
   feature is degenerate on this chart, not evidence of anything.
 - M4: report appended (Probe — naive worst-case decomposition) with Q1/Q2 verdicts, US3EC08M transfer row, reproduction commands.
+- M4 amendment: probe now emits PLAN NAIVE/FUSED/REF rows; the uniform-resample look comparison is committed in analyze_naive_worst.py (reproduces scratch numbers exactly: naive 12.99/132, fused 19.62/197, truth 18.87/191).

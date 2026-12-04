@@ -61,6 +61,15 @@ void writeSample(std::ofstream &f, const StripProbeSample &s)
     << s.branchShallow << " brdp " << s.branchDeep << " refcomp " << s.refComp << '\n';
 }
 
+void writePlanSegs(std::ofstream &f, const char *tag, const std::vector<Segment> &segs, const Quantizer &q)
+{
+  for (const Segment &s : segs)
+  {
+    f << "PLAN " << tag << ' ' << q.toWorldX(s.a.x) << ' ' << q.toWorldY(s.a.y) << ' ' << q.toWorldX(s.b.x) << ' '
+      << q.toWorldY(s.b.y) << '\n';
+  }
+}
+
 // Iso-eye row for Q2: fragmentation (components, tiny noise islands, total length) and jaggedness
 // (mean |turning| per interior vertex, plus the interior-vertex count so total turning per
 // kilometre can normalize across different vertex densities — isoStats' mean alone is
@@ -150,9 +159,13 @@ int main(int argc, char **argv)
   MorphResult fusedMorph;
   fusedMorph.lines = fused.lines;
   const double scale = bench.mesh->quant.scaleX();
+  const std::vector<Segment> fusedSegs = morphSegments(fusedMorph, bench.mesh->quant);
   writeIsoEye(f, "naive", bench.reconstruction, scale);
-  writeIsoEye(f, "fused", morphSegments(fusedMorph, bench.mesh->quant), scale);
+  writeIsoEye(f, "fused", fusedSegs, scale);
   writeIsoEye(f, "ref", bench.referenceSegments, scale);
+  writePlanSegs(f, "NAIVE", bench.reconstruction, bench.mesh->quant);
+  writePlanSegs(f, "FUSED", fusedSegs, bench.mesh->quant);
+  writePlanSegs(f, "REF", bench.referenceSegments, bench.mesh->quant);
   writeRefLines(f, bench.referenceLines, bench.mesh->quant);
   std::printf("wrote %s: %zu samples (holdout %.6g, bracket %.6g..%.6g)\n", args.out.c_str(), samples.size(),
               bench.holdoutLevel, bench.l1, bench.l2);

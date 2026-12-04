@@ -518,6 +518,118 @@ def verify(chart_path, meta, samples):
               (s["dir"], p[0], p[1], s["dev"], s["width"], w, s["u"], u, s["snd"], snd, bendtxt, endtxt))
 
 
+# ---- uniform-resample look comparison (Q2): turning at fixed arc density, comparable across arms ----
+
+def parse_plan_rows(path):
+    segs = {"NAIVE": [], "FUSED": [], "REF": []}
+    for line in open(path):
+        tok = line.split()
+        if tok and tok[0] == "PLAN" and tok[1] in segs:
+            segs[tok[1]].append(tuple(float(v) for v in tok[2:6]))
+    return segs
+
+
+def stitch_world(segs):
+    def key(p):
+        return (round(p[0], 3), round(p[1], 3))
+
+    adj = {}
+    for i, (ax, ay, bx, by) in enumerate(segs):
+        adj.setdefault(key((ax, ay)), []).append(i)
+        adj.setdefault(key((bx, by)), []).append(i)
+    used = [False] * len(segs)
+    lines = []
+    for i0 in range(len(segs)):
+        if used[i0]:
+            continue
+        ax, ay, bx, by = segs[i0]
+        chain = [(ax, ay), (bx, by)]
+        used[i0] = True
+        for backward in (True, False):
+            while True:
+                endp = chain[0] if backward else chain[-1]
+                nxt = None
+                for ci in adj.get(key(endp), []):
+                    if not used[ci]:
+                        nxt = ci
+                        break
+                if nxt is None:
+                    break
+                used[nxt] = True
+                a2, b2, c2, d2 = segs[nxt]
+                far = (c2, d2) if key((a2, b2)) == key(endp) else (a2, b2)
+                if backward:
+                    chain.insert(0, far)
+                else:
+                    chain.append(far)
+        lines.append(chain)
+    return lines
+
+
+def resample_arc(pw, step):
+    out = [pw[0]]
+    acc = 0.0
+    i = 0
+    cur = list(pw[0])
+    while i + 1 < len(pw):
+        x0, y0 = cur
+        x1, y1 = pw[i + 1]
+        seg = math.hypot(x1 - x0, y1 - y0)
+        if seg <= 0.0:
+            i += 1
+            continue
+        if acc + seg >= step:
+            t = (step - acc) / seg
+            cur = [x0 + t * (x1 - x0), y0 + t * (y1 - y0)]
+            out.append(tuple(cur))
+            acc = 0.0
+        else:
+            acc += seg
+            cur = [x1, y1]
+            i += 1
+    return out
+
+
+def resample_turning(lines, step):
+    tot_turn = 0.0
+    tot_n = 0
+    tot_len = 0.0
+    for pw in lines:
+        rs = resample_arc(pw, step)
+        if len(rs) < 3:
+            continue
+        tot_len += sum(math.hypot(rs[k + 1][0] - rs[k][0], rs[k + 1][1] - rs[k][1]) for k in range(len(rs) - 1))
+        for k in range(1, len(rs) - 1):
+            a1 = math.atan2(rs[k][1] - rs[k - 1][1], rs[k][0] - rs[k - 1][0])
+            a2 = math.atan2(rs[k + 1][1] - rs[k][1], rs[k + 1][0] - rs[k][0])
+            d = abs(a2 - a1)
+            if d > math.pi:
+                d = 2 * math.pi - d
+            tot_turn += math.degrees(d)
+            tot_n += 1
+    mean_turn = tot_turn / tot_n if tot_n else 0.0
+    per_km = tot_turn / (tot_len / 1000.0) if tot_len else 0.0
+    return mean_turn, per_km
+
+
+def isoeye_table(path):
+    """Q2 fair look comparison: raw isoStats mean turning is vertex-density confounded, so the
+    stitched polylines are resampled to uniform 100/250 m arc vertices before measuring turning."""
+    segs = parse_plan_rows(path)
+    out = ["## Uniform-resample look comparison (Q2)\n",
+           "| arm | comps | mean turn deg @100 m | turn deg/km @100 m | mean turn deg @250 m | turn deg/km @250 m |",
+           "|---|---:|---:|---:|---:|---:|"]
+    for tag, name in (("NAIVE", "naive"), ("FUSED", "fused"), ("REF", "truth")):
+        if not segs[tag]:
+            continue
+        lines = stitch_world(segs[tag])
+        mt1, pk1 = resample_turning(lines, 100.0)
+        mt2, pk2 = resample_turning(lines, 250.0)
+        out.append("| %s | %d | %.2f | %.0f | %.2f | %.0f |" % (name, len(lines), mt1, pk1, mt2, pk2))
+    out.append("")
+    return out
+
+
 def main():
     if len(sys.argv) < 2:
         sys.stderr.write("usage: analyze_naive_worst.py PROBE_TXT [--verify-chart CHART]\n")
@@ -544,6 +656,7 @@ def main():
     print("\n".join(rule_coverage(br)))
     print("\n".join(truth_position_analysis(br)))
     print("\n".join(refcomp_table(br)))
+    print("\n".join(isoeye_table(sys.argv[1])))
     if "--verify-chart" in sys.argv:
         idx = sys.argv.index("--verify-chart")
         verify(sys.argv[idx + 1], meta, samples)
