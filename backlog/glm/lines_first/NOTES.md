@@ -197,3 +197,100 @@ first-order and would contaminate both measurements.
 - M1 ready: per-sample emission via probeStripSamples in strip_bench + naive_worst_probe tool + analyze_naive_worst.py; reproduction exact (141.368/374.303 dir0, 130.432/318.537 dir1); verification: width/u/snd/bend/end all match independent python brute force on 5 samples incl. both worst; archcheck duplication 61<=64 after upscale_audit writeDump dedup and rung-index reuse; bend redesigned to net signed turning + wig (abs-sum was digitization wiggle, mean 15.7deg per 43m vertex); compn replaced by brsh/brdp (compn was width-confounded).
 - M2: Q1 verdict evidence complete. CONCENTRATED, not noise floor: (1) rule snd>=500 OR width>=2000 OR closed-rung = 34% of population captures 89.5% of dir0 p95+ tail (outside mean 113/p95 275 vs inside mean 197); snd>=500 alone conc 8.8 (5.7% pop, 49.8% tail). (2) tail clusters geographically at island/bay/loop complexity (map verified). (3) truth hugs shallow: 50.9% of true 100m arc at u<0.2 with mean dev 165 vs 80 mid-strip — systematic structure for morphology to exploit. (4) narrow+dense floor mean 26-61m — tail is not proportional noise. dir1 (coverage) concentration weaker but same direction.
 - M3: Q2 iso-eye measured. Raw isoStats (density-confounded) plus fair uniform-resample turning comparison: at 100m resample mean turn naive 13.0 / fused 19.6 / truth 18.9 deg; turn/km naive 132 / fused 197 / truth 191. Fragmentation: naive 13 comps, fused 124 comps, truth 19. Verdict: fusion does NOT win the look — texture slightly closer to truth than over-smooth naive, but 6.5x fragmentation dominates; naive over-smooths but is continuous.
+
+## Probe — naive worst-case decomposition
+
+Probe of #157: where the naive reconstruction's remaining error lives. Pure measurement; no
+production default changed. Per-sample rows: `tools/naive_worst_probe.cpp` (probeStripSamples in
+`src/validate/strip_bench.*`); binning: `tools/analyze_naive_worst.py`. Features per sample: strip
+width, cross-strip position u, distance to nearest strip sounding, net bend and wiggle of the
+nearest bracketing contour over ±250 m of arc, arc distance to contour endpoint, shallow/deep
+branching counts, reference component, cross/along deviation split.
+
+Verification: probe rows reproduce the bench summary exactly (dir0 141.368/374.303, dir1
+130.432/318.537); width/u/snd/bend/end match an independent python brute-force recomputation on
+the chart for 5 samples including both worst samples; strip-sounding count 896 matches phase 2.
+
+### Q1 verdict — the tail is CONCENTRATED, not noise floor
+
+Direction 0 (placement), bracketed, GR4APP12, p95 cutoff 374.3 m, tail n=865 of 17,296:
+
+| rule | pop % | tail capture % | concentration | mean in | mean out | p95 out |
+|---|---:|---:|---:|---:|---:|---:|
+| snd>=500 (sounding-sparse) | 5.7 | 49.8 | 8.81 | 382 | 127 | 325 |
+| width>=2000 (wide) | 22.6 | 62.4 | 2.77 | 194 | 126 | 309 |
+| snd>=500 OR width>=2000 | 25.8 | 79.9 | 3.10 | 208 | 118 | 290 |
+| closed nearest rung | 10.9 | 27.5 | 2.53 | 200 | 134 | 353 |
+| bend>=120 (tight bend) | 22.9 | 39.8 | 1.74 | 165 | 134 | 344 |
+| **snd>=500 OR width>=2000 OR closed** | **34.0** | **89.5** | **2.63** | **197** | **113** | **275** |
+
+The noise-floor counter-evidence: inside narrow sounding-dense reaches the floor is low (width
+<500 & snd<500 mean 26–51 m; width <1000 & snd<100 mean 60 m), so the tail is not proportional
+noise — it is a distinct population. On the map the tail clusters tightly at island/bay/loop
+complexity (inspected, not just tabulated): corner-cutting across embayment mouths, island
+shadows, closed-loop banks. Per-reference-component means are flat (47–163 m), so components are
+NOT the axis; situational features cut across components.
+
+The morphological mechanism the numbers expose: **50.9% of the true 100 m arc hugs the shallow
+bracket (u<0.2)**, where mean deviation is 165.5 m vs 80.4 m mid-strip (narrow: 149 vs 61; wide:
+192 vs 100). Linear interpolation places the line near mid-strip; the truth is systematically
+shallow-skewed, and 80% of the tail's deviation vectors point shallow-ward (recon sits deep of
+truth). This is exactly the structure morphology can exploit — the attack surface, precisely:
+
+1. wide + sounding-sparse strips (snd>=500, conc 8.8): interpolation unpinned, error 380–990 m;
+2. coastal-complexity reaches where truth hugs the shallow rung — measurable proxies: closed
+   nearest rung (conc 2.5), tight bend (conc 1.7), wide strip (conc 2.8).
+
+Direction 1 (coverage) shows the same ordering weaker (best rule capture 58.6% at 31% pop);
+coverage failure is less morphology-localized than placement. The unbounded population (24,947
+samples, widths beyond the 3.2 km reach or outside the q1→q2 projection) was not decomposed —
+the exam is defined on the bracketed population.
+
+### Q2 verdict — fusion does not win the look either
+
+Iso-eye at uniform resample density (raw isoStats are vertex-density confounded; turn/km and the
+100 m resample are the fair comparison):
+
+| arm | comps | length km | mean turn deg @100 m | turn deg/km @100 m |
+|---|---:|---:|---:|---:|
+| naive | 13 | 249.9 | 12.99 | 132 |
+| fused | 124 | 284.6 | 19.62 | 197 |
+| truth | 19 | 243.7 | 18.87 | 191 |
+
+Fused texture nearly matches truth (197 vs 191 deg/km; naive over-smooths at 132), but the fused
+line work is broken into 124 components vs 19 truth / 13 naive — the fallback branches fragment
+it. Continuity dominates any cartographic reading: no morphology margin in the look. Position
+loss (phase 2) is not compensated by a smoothness win.
+
+### Transfer check — US3EC08M (auto holdout 9.1 m, bracket 5.4–10.9, different terrain)
+
+dir0 mean/p95 199.8/599.3 m. snd saturates there (77.4% of the bracketed population is already
+snd>=500 — strips are uniformly sounding-sparse) but width leads the same way: width>=2000 is
+29.7% of population capturing 82.6% of the tail (conc 2.78, mean-in 343 vs mean-out 139);
+snd>=250 AND width>=1500 captures 82.9% at 39.3% pop with p95-out 397 vs 599 overall. The
+concentration verdict transfers; the leading feature depends on the chart's sounding density.
+
+### Reproduction
+
+```sh
+./build_rel/naive_worst_probe data/enc/crossband/GR4APP12.chart --level 100 \
+  --out /tmp/probe_gr4.txt --step 10
+python3 tools/analyze_naive_worst.py /tmp/probe_gr4.txt \
+  --verify-chart data/enc/crossband/GR4APP12.chart   # decomposition + spot-check table
+./build_rel/naive_worst_probe data/enc/crossband/US3EC08M.chart --out /tmp/probe_us3.txt --step 10
+python3 tools/analyze_naive_worst.py /tmp/probe_us3.txt   # transfer row
+grep '^ISOEYE' /tmp/probe_gr4.txt                          # raw look rows
+# uniform-resample look comparison: see NOTES worklog M3 (python resample at 100/250 m arc)
+```
+
+### Probe caveats
+
+- bend/wig measure the NEARER bracketing rung, not the reconstruction; they are situational
+  descriptors of the location, not properties of the constructed line.
+- cross/along deviation split is near-isotropic in the tail (|cross|/dev 0.60, |along|/dev 0.64;
+  isotropic = 0.64) — corner-cutting mixes directions, so this split does not separate placement
+  from fragmentation on its own; the shallow-ward sign asymmetry (0.20 deep fraction) is the
+  usable part.
+- brdp is constant 1 on GR4APP12 (the 200 m rung never self-approaches within 500 m) — the
+  feature is degenerate on this chart, not evidence of anything.
+- M4: report appended (Probe — naive worst-case decomposition) with Q1/Q2 verdicts, US3EC08M transfer row, reproduction commands.
