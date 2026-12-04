@@ -111,6 +111,7 @@ add_library(leadline_core
   src/geomorph/contour_graph.cpp
   src/geomorph/contour_correspondence.cpp
   src/geomorph/contour_morph.cpp
+  src/geomorph/sounding_constraint.cpp
   src/geomorph/segment_index.cpp
   src/geomorph/contour_slope_line.cpp
   src/geomorph/thalweg.cpp
@@ -388,6 +389,7 @@ add_executable(leadline_tests
   tests/tin_field_test.cpp
   tests/contour_tin_test.cpp
   tests/contour_morph_test.cpp
+  tests/sounding_constraint_test.cpp
   tests/densify_test.cpp
   tests/stage3_bracket_test.cpp
   tests/sample_test.cpp

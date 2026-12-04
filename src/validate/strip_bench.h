@@ -166,4 +166,48 @@ struct StripBenchResult
 [[nodiscard]] StripDevStats deviationStats(const std::vector<Segment> &from, const std::vector<Segment> &to,
                                            const Quantizer &quant, double stepM);
 
+// Non-owning input of a one-direction bracketed line measurement. `reachM < 0` disables the width
+// filter but keeps the projection/sum bracket test, matching the bench's no-width fallback.
+struct BracketDeviationInput
+{
+  const std::vector<Segment> *from = nullptr;
+  const std::vector<Segment> *to = nullptr;
+  const std::vector<Segment> *shallow = nullptr;
+  const std::vector<Segment> *deep = nullptr;
+  const Quantizer *quant = nullptr;
+  double stepM = 10.0;
+  double reachM = -1.0;
+};
+
+struct BracketDeviation
+{
+  StripDevStats bracketed;
+  StripDevStats unbounded;
+};
+
+// One direction of the #145 population split for an arbitrary segment set. The reach is caller-supplied
+// so competing constructions are filtered by exactly the same bracket as the naive control.
+[[nodiscard]] BracketDeviation directionalBracketedDeviation(const BracketDeviationInput &input);
+
+struct CoverageMeasureInput
+{
+  const std::vector<ContourLine> *referenceLines = nullptr;
+  const std::vector<Segment> *constructed = nullptr;
+  const Quantizer *quant = nullptr;
+  double stepM = 10.0;
+  double radiusM = 100.0;
+};
+
+struct ComponentCoverage
+{
+  int component = -1;
+  double lengthM = 0.0;
+  double coveredM = 0.0;
+  double fraction = 0.0;
+};
+
+// Midpoint-sampled arc-length coverage of each stitched reference component: the length fraction whose
+// nearest point on the constructed segment set is within `radiusM`. No arc is invented across components.
+[[nodiscard]] std::vector<ComponentCoverage> coverageByReferenceComponent(const CoverageMeasureInput &input);
+
 } // namespace leadline

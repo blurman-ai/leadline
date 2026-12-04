@@ -443,6 +443,88 @@ StripDevStats deviationStats(const std::vector<Segment> &from, const std::vector
   return acc.finish();
 }
 
+BracketDeviation directionalBracketedDeviation(const BracketDeviationInput &input)
+{
+  BracketDeviation out;
+  if (input.from == nullptr || input.to == nullptr || input.shallow == nullptr || input.deep == nullptr ||
+      input.quant == nullptr || input.to->empty())
+  {
+    return out;
+  }
+  const SegmentIndex toIdx = indexSegs(toWorld(*input.to, *input.quant));
+  const SegmentIndex l1Idx = indexSegs(toWorld(*input.shallow, *input.quant));
+  const SegmentIndex l2Idx = indexSegs(toWorld(*input.deep, *input.quant));
+  DistAccum inside;
+  DistAccum outside;
+  for (const std::array<double, 2> &p : sampleWorld(*input.from, *input.quant, input.stepM))
+  {
+    const BracketGeom b = bracketAt(l1Idx, l2Idx, p);
+    DistAccum &acc = insideBracket(b, p, input.reachM) ? inside : outside;
+    acc.add(nearestDistance(toIdx, p), p);
+  }
+  out.bracketed = inside.finish();
+  out.unbounded = outside.finish();
+  return out;
+}
+
+namespace
+{
+
+struct CoverageAccum
+{
+  double lengthM = 0.0;
+  double coveredM = 0.0;
+};
+
+void coverSegment(const Point &a, const Point &b, const CoverageMeasureInput &input, const SegmentIndex &constructed,
+                  CoverageAccum &acc)
+{
+  const double ax = input.quant->toWorldX(a.x);
+  const double ay = input.quant->toWorldY(a.y);
+  const double bx = input.quant->toWorldX(b.x);
+  const double by = input.quant->toWorldY(b.y);
+  const double len = std::hypot(bx - ax, by - ay);
+  if (len <= kEps)
+  {
+    return;
+  }
+  const int n = std::max(1, static_cast<int>(std::ceil(len / std::max(input.stepM, kEps))));
+  const double weight = len / n;
+  for (int k = 0; k < n; ++k)
+  {
+    const double t = (static_cast<double>(k) + 0.5) / n;
+    const std::array<double, 2> p{ax + t * (bx - ax), ay + t * (by - ay)};
+    acc.lengthM += weight;
+    acc.coveredM += nearestDistance(constructed, p) <= input.radiusM ? weight : 0.0;
+  }
+}
+
+} // namespace
+
+std::vector<ComponentCoverage> coverageByReferenceComponent(const CoverageMeasureInput &input)
+{
+  std::vector<ComponentCoverage> out;
+  if (input.referenceLines == nullptr || input.constructed == nullptr || input.quant == nullptr ||
+      input.constructed->empty())
+  {
+    return out;
+  }
+  const SegmentIndex constructed = indexSegs(toWorld(*input.constructed, *input.quant));
+  for (std::size_t li = 0; li < input.referenceLines->size(); ++li)
+  {
+    const ContourLine &line = (*input.referenceLines)[li];
+    CoverageAccum acc;
+    const std::size_t nseg = line.pts.size() - 1 + (line.closed ? 1 : 0);
+    for (std::size_t k = 0; k < nseg; ++k)
+    {
+      coverSegment(line.pts[k], line.pts[(k + 1) % line.pts.size()], input, constructed, acc);
+    }
+    out.push_back(ComponentCoverage{static_cast<int>(li), acc.lengthM, acc.coveredM,
+                                    acc.lengthM > 0.0 ? acc.coveredM / acc.lengthM : 0.0});
+  }
+  return out;
+}
+
 namespace
 {
 
