@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <utility>
 
+#include "interpolate/insert_generators.h"
 #include "land_mask.h"
 
 namespace leadline
@@ -125,6 +126,22 @@ std::vector<IsoLevel> contourLevelsMasked(const TinField &tin, const std::vector
   return out;
 }
 
+std::vector<IsoLevel> sliceChartSurface(const TinField &tin, const SparseChart &chart, const DensifyParams &p,
+                                        bool adaptive, std::vector<bool> *maskOut)
+{
+  const std::vector<double> levels = densifiedLevels(chart, p);
+  const std::vector<bool> landMask = landFaceMask(tin, chart);
+  if (maskOut != nullptr)
+  {
+    *maskOut = landMask;
+  }
+  if (!adaptive)
+  {
+    return contourLevelsMasked(tin, levels, landMask);
+  }
+  return densifyAdaptive(tin, chart.scaleX, p, levels, landMask);
+}
+
 StripSurface buildStripSurface(const SparseChart &chart, const StripRefineParams &refineParams,
                                const StripRelaxParams &relaxParams)
 {
@@ -146,7 +163,7 @@ StripSurface buildStripSurface(const SparseChart &chart, const StripRefineParams
 }
 
 std::vector<IsoLevel> densifyChartStrip(const SparseChart &chart, const DensifyParams &p, bool adaptive,
-                                        StripSurface &surfaceOut)
+                                        StripSurface &surfaceOut, std::vector<bool> *maskOut)
 {
   // Opt-in strip uses the best measured strip configuration, not the historical ears-only baseline:
   // shallow-polarity ears avoid the US estuary over-depth regressions and the DEPARE clamp keeps
@@ -157,13 +174,28 @@ std::vector<IsoLevel> densifyChartStrip(const SparseChart &chart, const DensifyP
   StripRelaxParams relaxParams;
   relaxParams.depareClamp = true;
   surfaceOut = buildStripSurface(chart, refineParams, relaxParams);
-  const std::vector<double> levels = densifiedLevels(chart, p);
-  const std::vector<bool> landMask = landFaceMask(surfaceOut.tin, chart);
-  if (!adaptive)
-  {
-    return contourLevelsMasked(surfaceOut.tin, levels, landMask);
-  }
-  return densifyAdaptive(surfaceOut.tin, chart.scaleX, p, levels, landMask);
+  return sliceChartSurface(surfaceOut.tin, chart, p, adaptive, maskOut);
+}
+
+CanonicalSurface buildCanonicalSurface(const SparseChart &chart, const SchedulerParams &params)
+{
+  const CdtInput in = cdtInputFromChart(chart);
+  const ChartEvidence evidence(chart, in, params);
+  InsertScheduler sched(in, evidence.sources(), chart, params);
+  sched.run();
+  CanonicalSurface out;
+  out.tin = sched.tin();
+  out.input = sched.input();
+  out.originalNodeCount = sched.originalNodeCount();
+  out.stats = sched.stats();
+  return out;
+}
+
+std::vector<IsoLevel> densifyChartCanonical(const SparseChart &chart, const DensifyParams &p, bool adaptive,
+                                            CanonicalSurface &surfaceOut, std::vector<bool> *maskOut)
+{
+  surfaceOut = buildCanonicalSurface(chart);
+  return sliceChartSurface(surfaceOut.tin, chart, p, adaptive, maskOut);
 }
 
 } // namespace leadline

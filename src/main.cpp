@@ -60,7 +60,8 @@ void printHelp()
   std::printf("  leadline stage1-grid <in.grid> <out>    Stage 1 on a real DTM grid -> out chart\n");
   std::printf("  leadline triangulate <chart> <out.tin>  Delaunay TIN over chart soundings\n");
   std::printf("  leadline cdt <chart> <out.tin>          constrained Delaunay TIN (contours+walls)\n");
-  std::printf("  leadline densify <chart> <out.iso> [step] [maxDepth] [--uniform]  dense isobaths (Stage 3)\n");
+  std::printf("  leadline densify <chart> <out.iso> [step] [maxDepth] [--naive|--strip] [--uniform]  dense "
+              "isobaths (Stage 3; default: canonical surface)\n");
   std::printf("  leadline stage4 <outdir>                naive/geomorph/confidence grids + RMSE (Stage 4)\n");
   std::printf("  leadline vtk-export <outdir>            ParaView .vtk bundle (surface/edges/truth/sparse)\n");
   std::printf("  leadline viewer-export <outdir>         three.js viewer_data.js + section golden\n");
@@ -157,22 +158,15 @@ void writeIso(const std::string &path, const std::vector<leadline::IsoLevel> &is
   }
 }
 
-// Complete Stage 3 pipeline: chart -> CDT -> honest wall depth -> TIN -> density-adaptive isobaths
-// with depth-cap. adaptive=false -> uniform step over all faces (baseline for gate contrast).
+// Naive surface: chart -> CDT -> honest wall depth -> P1 TIN, no inserted point; then the shared
+// slicing tail. adaptive=false -> uniform step over all faces (baseline for gate contrast).
 std::vector<leadline::IsoLevel> densifyChart(const leadline::SparseChart &chart, const leadline::DensifyParams &p,
                                              bool adaptive)
 {
   leadline::CdtInput in = leadline::cdtInputFromChart(chart);
   const leadline::ConstrainedTriangulation ct = leadline::delaunayConstrained(in.nodes, in.constraints);
   leadline::resolveWallNodeDepth(leadline::buildDcel(ct), in);
-  const leadline::TinField tin = leadline::buildTinField(ct, in.depth);
-  const std::vector<double> levels = leadline::densifiedLevels(chart, p);
-  const std::vector<bool> landMask = leadline::landFaceMask(tin, chart);
-  if (!adaptive)
-  {
-    return leadline::contourLevelsMasked(tin, levels, landMask);
-  }
-  return leadline::densifyAdaptive(tin, chart.scaleX, p, levels, landMask);
+  return leadline::sliceChartSurface(leadline::buildTinField(ct, in.depth), chart, p, adaptive);
 }
 
 bool isFlag(const char *a)
@@ -180,14 +174,23 @@ bool isFlag(const char *a)
   return std::string(a) == "--uniform" || std::string(a) == "--naive" || std::string(a) == "--strip";
 }
 
-// Densify surface-mode flags. DEFAULT is the raw Stage-3 P1 path (naive): the 15-pair Band 3/4 ->
-// Band 5 study (backlog/glm/enc_breakthrough/REPORT.md) measured the strip path corpus-WORSE than naive
-// (geomean RMSE 1.050, US5BALAF +77%), so it is opt-in via --strip (DECISIONS 2026-12-02). --naive is
-// still accepted (explicit default); --uniform keeps its level-stepping meaning in either mode.
+// Densify surface modes. DEFAULT is the canonical surface (#153, DECISIONS 2026-12-04): the Stage-3
+// mesh with the insertion scheduler's points on it. On the 15-pair Band 3/4 -> Band 5 corpus its
+// SOUNDG RMSE geomean is 0.9945 of naive with no cell above +2%. --naive is the raw Stage-3 P1 mesh
+// without an inserted point. --strip (#146 refinement + #147 relaxation) stays opt-in: it measured
+// corpus-WORSE than naive (geomean RMSE 1.050, US5BALAF +77%; DECISIONS 2026-12-02). --uniform keeps
+// its level-stepping meaning in every mode.
+enum class SurfaceMode
+{
+  Canonical,
+  Naive,
+  Strip
+};
+
 struct DensifyFlags
 {
   bool uniform = false;
-  bool naive = true;
+  SurfaceMode mode = SurfaceMode::Canonical;
 };
 
 DensifyFlags parseDensifyFlags(int argc, char **argv)
@@ -202,11 +205,11 @@ DensifyFlags parseDensifyFlags(int argc, char **argv)
     }
     else if (a == "--naive")
     {
-      f.naive = true;
+      f.mode = SurfaceMode::Naive;
     }
     else if (a == "--strip")
     {
-      f.naive = false;
+      f.mode = SurfaceMode::Strip;
     }
   }
   return f;
@@ -226,31 +229,73 @@ leadline::DensifyParams parseDensifyParams(int argc, char **argv)
   return p;
 }
 
-// Context of one `densify` run (parameter bundling to stay within the argument budget).
+// Context of one `densify` run (parameter bundling to stay within the argument budget). The run owns
+// the surface it sliced — exactly one of `canonical` / `strip` is filled — so the summary never
+// dangles. `tin` null = naive, which has no provenance to report.
 struct DensifyRun
 {
   const leadline::DensifyParams *p = nullptr;
   bool adaptive = false;
-  const leadline::SparseChart *chart = nullptr;
   const char *outPath = nullptr;
+  const char *modePrefix = nullptr;
+  const leadline::SparseChart *chart = nullptr;
+  const leadline::TinField *tin = nullptr;
+  int originalNodes = 0;
+  int finalNodes = 0;
+  std::string detail{};
+  std::vector<bool> landMask{}; // the mask the slicing used: the invariants line reuses it
+  leadline::CanonicalSurface canonical{};
+  leadline::StripSurface strip{};
 };
 
-void printDensifyInvariants(const leadline::StripSurface &strip, const leadline::SparseChart &chart,
-                            const std::vector<leadline::IsoLevel> &isos)
+// Prefix of the summary line for a surface mode; the naive line has none (pre-#148 format).
+const char *modePrefix(SurfaceMode mode)
 {
-  const leadline::IsobathInvariantStats st = leadline::checkIsobathInvariants(strip.tin, chart, isos);
+  switch (mode)
+  {
+  case SurfaceMode::Naive:
+    return "";
+  case SurfaceMode::Strip:
+    return "strip-";
+  case SurfaceMode::Canonical:
+    return "canonical-";
+  }
+  return "";
+}
+
+void printDensifyInvariants(const DensifyRun &run, const std::vector<leadline::IsoLevel> &isos)
+{
+  const leadline::IsobathInvariantStats st = leadline::checkIsobathInvariants(*run.tin, *run.chart, isos, run.landMask);
   std::printf("densify invariants: dangling_interior_ends=%ld isobath_on_land=%ld (levels=%ld segments=%ld)\n",
               st.danglingInteriorEnds, st.isobathOnLand, st.levels, st.segments);
 }
 
-// Write the .iso and print the run summary. The naive line (strip == nullptr) stays byte-identical
-// to pre-#148; otherwise the strip stats are appended to the line.
-void writeDensifyOutput(const DensifyRun &run, const std::vector<leadline::IsoLevel> &levels,
-                        const leadline::StripSurface *strip)
+// Summary of a `densify` run from the surface that was sliced.
+void describeSurface(DensifyRun &run, const leadline::StripSurface &strip)
 {
-  const std::string mode = std::string(strip == nullptr ? "" : "strip-") + (run.adaptive ? "adaptive" : "uniform");
+  run.tin = &strip.tin;
+  run.originalNodes = strip.originalNodeCount;
+  run.finalNodes = static_cast<int>(strip.input.nodes.size());
+  run.detail = "refined " + std::to_string(strip.refine.inserted) + ", relaxed " + std::to_string(strip.relax.relaxed);
+}
+
+void describeSurface(DensifyRun &run, const leadline::CanonicalSurface &canonical)
+{
+  const leadline::SchedulerStats &st = canonical.stats;
+  run.tin = &canonical.tin;
+  run.originalNodes = canonical.originalNodeCount;
+  run.finalNodes = static_cast<int>(canonical.input.nodes.size());
+  run.detail = "inserted " + std::to_string(st.inserted) + ": coarse " + std::to_string(st.insertedCoarse) + ", ears " +
+               std::to_string(st.insertedEars);
+}
+
+// Write the .iso and print the run summary. The naive line stays byte-identical to pre-#148; a mode
+// with a surface appends its node counts and the isobath invariants.
+void writeDensifyOutput(const DensifyRun &run, const std::vector<leadline::IsoLevel> &levels)
+{
+  const std::string mode = std::string(run.modePrefix) + (run.adaptive ? "adaptive" : "uniform");
   writeIso(run.outPath, levels, *run.chart);
-  if (strip == nullptr)
+  if (run.tin == nullptr)
   {
     std::printf("densify: %zu levels (step %.3g, cap %.3g, %s) -> wrote %s\n", levels.size(), run.p->interval,
                 run.p->maxDepth, mode.c_str(), run.outPath);
@@ -261,34 +306,56 @@ void writeDensifyOutput(const DensifyRun &run, const std::vector<leadline::IsoLe
   {
     segs += lv.segs.size();
   }
-  std::printf("densify: %zu levels (step %.3g, cap %.3g, %s) -> %zu segments, nodes %d->%d (refined %d, relaxed "
-              "%d), wrote %s\n",
-              levels.size(), run.p->interval, run.p->maxDepth, mode.c_str(), segs, strip->originalNodeCount,
-              static_cast<int>(strip->input.nodes.size()), strip->refine.inserted, strip->relax.relaxed, run.outPath);
-  printDensifyInvariants(*strip, *run.chart, levels);
+  std::printf("densify: %zu levels (step %.3g, cap %.3g, %s) -> %zu segments, nodes %d->%d (%s), wrote %s\n",
+              levels.size(), run.p->interval, run.p->maxDepth, mode.c_str(), segs, run.originalNodes, run.finalNodes,
+              run.detail.c_str(), run.outPath);
+  printDensifyInvariants(run, levels);
+}
+
+// Build the isobaths of the run's mode; a mode with a surface also fills the run summary.
+std::vector<leadline::IsoLevel> buildDensifySurface(DensifyRun &run, const leadline::SparseChart &chart,
+                                                    const leadline::DensifyParams &p, SurfaceMode mode)
+{
+  switch (mode)
+  {
+  case SurfaceMode::Naive:
+    return densifyChart(chart, p, run.adaptive);
+  case SurfaceMode::Strip:
+  {
+    std::vector<leadline::IsoLevel> isos =
+        leadline::densifyChartStrip(chart, p, run.adaptive, run.strip, &run.landMask);
+    describeSurface(run, run.strip);
+    return isos;
+  }
+  case SurfaceMode::Canonical:
+  {
+    std::vector<leadline::IsoLevel> isos =
+        leadline::densifyChartCanonical(chart, p, run.adaptive, run.canonical, &run.landMask);
+    describeSurface(run, run.canonical);
+    return isos;
+  }
+  }
+  return {};
 }
 
 int cmdDensify(int argc, char **argv)
 {
   if (argc < 4)
   {
-    std::fprintf(stderr, "densify: usage: densify <chart> <out.iso> [interval] [maxDepth] [--strip|--naive] "
-                         "[--uniform]\n  (default: naive = raw Stage-3 P1; --strip = #146 refinement + #147 "
-                         "relaxation, opt-in: corpus-worse than naive on real ENC)\n");
+    std::fprintf(stderr, "densify: usage: densify <chart> <out.iso> [interval] [maxDepth] [--naive|--strip] "
+                         "[--uniform]\n  (default: canonical = Stage-3 mesh + #153 insertion scheduler; --naive = raw "
+                         "Stage-3 P1, no inserted point; --strip = #146 refinement + #147 relaxation, opt-in: "
+                         "corpus-worse than naive on real ENC)\n");
     return 2;
   }
   const leadline::DensifyParams p = parseDensifyParams(argc, argv);
   const DensifyFlags flags = parseDensifyFlags(argc, argv);
-  const bool adaptive = !flags.uniform;
   const leadline::SparseChart chart = leadline::readChart(argv[2]);
+  DensifyRun run{&p, !flags.uniform, argv[3], modePrefix(flags.mode), &chart};
   try
   {
-    leadline::StripSurface strip;
-    // naive (default): raw Stage-3 P1; strip (--strip, opt-in): #146 + #147.
-    const std::vector<leadline::IsoLevel> isos =
-        flags.naive ? densifyChart(chart, p, adaptive) : leadline::densifyChartStrip(chart, p, adaptive, strip);
-    DensifyRun run{&p, adaptive, &chart, argv[3]};
-    writeDensifyOutput(run, isos, flags.naive ? nullptr : &strip);
+    const std::vector<leadline::IsoLevel> isos = buildDensifySurface(run, chart, p, flags.mode);
+    writeDensifyOutput(run, isos);
   }
   catch (const std::exception &e)
   {

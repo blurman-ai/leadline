@@ -4,6 +4,7 @@
 
 #include "chart.h"
 #include "contour_tin.h"
+#include "interpolate/insert_scheduler.h"
 #include "interpolate/strip_refine.h"
 #include "interpolate/strip_relax.h"
 #include "tin_field.h"
@@ -45,6 +46,12 @@ std::vector<IsoLevel> densifyAdaptive(const TinField &tin, double scale, const D
 std::vector<IsoLevel> contourLevelsMasked(const TinField &tin, const std::vector<double> &levels,
                                           const std::vector<bool> &landMask);
 
+// Shared tail of every densify mode: slice a built surface exactly like the naive product (levels
+// between the chart's own, density-adaptive or uniform, land cut identically). `maskOut`, when given,
+// receives the land mask the slicing used, so checkIsobathInvariants need not build it again.
+std::vector<IsoLevel> sliceChartSurface(const TinField &tin, const SparseChart &chart, const DensifyParams &p,
+                                        bool adaptive, std::vector<bool> *maskOut = nullptr);
+
 // The strip-densified product surface (#148): Stage-3 build -> #146 strip-aware refinement ->
 // #147 sounding-aware relaxation of the Steiner depths. input keeps the append-only node order, so
 // provenance is [0, originalNodeCount) = Original chart vertices, the tail = Inserted Steiner nodes.
@@ -63,8 +70,31 @@ struct StripSurface
                                              const StripRelaxParams &relaxParams = {});
 
 // Full strip-mode densify pipeline (#148): build the strip surface, then slice it exactly like the
-// naive path (density-adaptive or uniform). surfaceOut carries the provenance/stats for callers.
+// naive path (density-adaptive or uniform). surfaceOut carries the provenance/stats for callers;
+// maskOut, when given, receives the land mask the slicing used.
 std::vector<IsoLevel> densifyChartStrip(const SparseChart &chart, const DensifyParams &p, bool adaptive,
-                                        StripSurface &surfaceOut);
+                                        StripSurface &surfaceOut, std::vector<bool> *maskOut = nullptr);
+
+// The canonical surface (#153): the Stage-3 mesh with the insertion scheduler's points on it. Both
+// evidence sources, ranked by the isobath defect an insertion removes; originals keep exact
+// coordinates and depths. input keeps the append-only node order like StripSurface:
+// [0, originalNodeCount) = chart vertices, the tail = inserted nodes.
+struct CanonicalSurface
+{
+  TinField tin;
+  CdtInput input;
+  int originalNodeCount = 0;
+  SchedulerStats stats;
+};
+
+// Build the canonical surface from a chart. Deterministic: identical input gives the same
+// insertions and the same TIN.
+[[nodiscard]] CanonicalSurface buildCanonicalSurface(const SparseChart &chart, const SchedulerParams &params = {});
+
+// Full canonical-mode densify pipeline: build the canonical surface, then slice it exactly like the
+// naive path. surfaceOut carries the provenance/stats for callers; maskOut, when given, receives the
+// land mask the slicing used.
+std::vector<IsoLevel> densifyChartCanonical(const SparseChart &chart, const DensifyParams &p, bool adaptive,
+                                            CanonicalSurface &surfaceOut, std::vector<bool> *maskOut = nullptr);
 
 } // namespace leadline

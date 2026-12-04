@@ -111,13 +111,11 @@ bool endpointLegit(const TinField &tin, const std::map<EdgeKey, EdgeInfo> &edges
 
 double normZero(double v) { return v == 0.0 ? 0.0 : v; }
 
-bool segmentOnLand(const std::vector<LandArea> &land, const IsoSeg &s)
+bool segmentOnLand(const LandQuery &land, const IsoSeg &s)
 {
-  if (pointInLand(land, 0.5 * (s.ax + s.bx), 0.5 * (s.ay + s.by)))
-  {
-    return true;
-  }
-  return pointInLand(land, s.ax, s.ay) || pointInLand(land, s.bx, s.by);
+  const double mx = 0.5 * (s.ax + s.bx);
+  const double my = 0.5 * (s.ay + s.by);
+  return land.contains(mx, my) || land.contains(s.ax, s.ay) || land.contains(s.bx, s.by);
 }
 
 void addEnd(std::map<std::pair<double, double>, EndInfo> &ends, double x, double y, int face)
@@ -127,7 +125,7 @@ void addEnd(std::map<std::pair<double, double>, EndInfo> &ends, double x, double
   e.face = face;
 }
 
-void accumulateLevel(const TinField &tin, const SparseChart &chart, const std::map<EdgeKey, EdgeInfo> &edges,
+void accumulateLevel(const TinField &tin, const LandQuery &land, const std::map<EdgeKey, EdgeInfo> &edges,
                      const IsoLevel &level, IsobathInvariantStats &out)
 {
   ++out.levels;
@@ -135,7 +133,7 @@ void accumulateLevel(const TinField &tin, const SparseChart &chart, const std::m
   std::map<std::pair<double, double>, EndInfo> ends;
   for (const IsoSeg &s : level.segs)
   {
-    if (level.level > 0.0 && !chart.land.empty() && segmentOnLand(chart.land, s))
+    if (level.level > 0.0 && segmentOnLand(land, s))
     {
       ++out.isobathOnLand;
     }
@@ -163,10 +161,11 @@ IsobathInvariantStats checkIsobathInvariants(const TinField &tin, const SparseCh
 {
   const std::vector<bool> mask = landMask.empty() ? landFaceMask(tin, chart) : landMask;
   const std::map<EdgeKey, EdgeInfo> edges = buildEdgeInfo(tin, mask);
+  const LandQuery land(chart.land);
   IsobathInvariantStats out;
   for (const IsoLevel &level : isos)
   {
-    accumulateLevel(tin, chart, edges, level, out);
+    accumulateLevel(tin, land, edges, level, out);
   }
   return out;
 }
