@@ -717,6 +717,29 @@ LL_TEST(densify_canonical_is_the_chart_plus_insertions)
   CHECK(raw.input.nodes == naive.nodes && raw.input.depth == naive.depth);
 }
 
+// #154 evidence filter: the corpus ablations route through ONE surface builder. Filtering to one
+// source must leave the other source's counter at zero, and both filters keep the original nodes.
+LL_TEST(densify_canonical_evidence_filter_selects_one_source)
+{
+  const SparseChart chart = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");
+  SchedulerParams ears;
+  ears.earsOnly = true;
+  const CanonicalSurface earSurface = buildCanonicalSurface(chart, ears);
+  CHECK(earSurface.stats.insertedCoarse == 0); // this fixture's budget goes to coarse faces, not ears
+  CHECK(earSurface.stats.inserted == earSurface.stats.insertedEars);
+  SchedulerParams coarse;
+  coarse.coarseOnly = true;
+  const CanonicalSurface coarseSurface = buildCanonicalSurface(chart, coarse);
+  CHECK(coarseSurface.stats.insertedCoarse > 0);
+  CHECK(coarseSurface.stats.insertedEars == 0);
+  CHECK(earSurface.originalNodeCount == coarseSurface.originalNodeCount);
+  // The probe mesh is the scheduler's own TIN, not a rebuild of the densified input.
+  const Stage4Mesh mesh = canonicalMesh(chart, earSurface);
+  CHECK(mesh.tin.ct.mesh.vertices == earSurface.tin.ct.mesh.vertices);
+  CHECK(mesh.tin.depth == earSurface.tin.depth);
+  CHECK(mesh.quant.scaleX() == chart.scaleX);
+}
+
 // LiveCdt: random centroid insertions under one constraint family keep the mesh a constrained Delaunay
 // triangulation — every free interior edge locally Delaunay, incidence exact, constraints in place.
 LL_TEST(live_cdt_stays_constrained_delaunay)

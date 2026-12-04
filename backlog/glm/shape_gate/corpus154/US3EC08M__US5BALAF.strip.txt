@@ -1,0 +1,41 @@
+XB axes objective=shape(hidden_isobath,iso_eye,flat_census) guard=rmse(tripwire=+2%,stratified) rule=shape_first
+XB striprefine inserted=1024 rejected=5 guard=0 budget=1024 capped=3464 bracket_viol=0 passes=1 depare=148
+XB pair=data/enc/crossband/US3EC08M.chart->data/enc/crossband/US5BALAF.chart variant=refine levels=5 absent_iso=2
+XB surf nodes=180724 originals=179700 growth=1.006 wall_s=13.77
+XB flat faces=304846 total=361362
+XB snd n=548 in_hull=548 mean_abs=1.202 rmse=1.546 p95_abs=3.300 p95_over=2.700 max_over=5.003
+XB snd_bracketed n=548 mean_abs=1.202 rmse=1.546 p95_over=2.700
+XB snd_unbracketed n=0 mean_abs=0.000
+XB depare_clamp n=548 n_in=512 rmse_raw=1.546 rmse_clamped=1.546 lifts=0 ceilings=0 p95_over_raw=2.700 p95_over_clamped=2.700
+XB strata kind=dsnd bucket=0-100 n=10 rmse=0.085 mean_over=0.047 mean_under=-0.012 p95_over=0.185
+XB strata kind=dsnd bucket=100-250 n=10 rmse=0.163 mean_over=0.028 mean_under=-0.078 p95_over=0.284
+XB strata kind=dsnd bucket=250-500 n=69 rmse=1.171 mean_over=0.350 mean_under=-0.541 p95_over=2.615
+XB strata kind=dsnd bucket=500-1000 n=123 rmse=1.410 mean_over=0.610 mean_under=-0.448 p95_over=3.600
+XB strata kind=dsnd bucket=>1000 n=336 rmse=1.700 mean_over=0.327 mean_under=-1.059 p95_over=4.703
+XB strata kind=drung bucket=0-100 n=3 rmse=1.097 mean_over=0.000 mean_under=-0.962 p95_over=0.000
+XB strata kind=drung bucket=100-250 n=8 rmse=0.338 mean_over=0.107 mean_under=-0.146 p95_over=0.286
+XB strata kind=drung bucket=250-500 n=14 rmse=0.847 mean_over=0.321 mean_under=-0.341 p95_over=1.252
+XB strata kind=drung bucket=500-1000 n=29 rmse=1.224 mean_over=0.536 mean_under=-0.362 p95_over=3.271
+XB strata kind=drung bucket=>1000 n=494 rmse=1.592 mean_over=0.383 mean_under=-0.870 p95_over=4.278
+XB strata kind=slope bucket=0-1% n=548 rmse=1.546 mean_over=0.383 mean_under=-0.819 p95_over=3.600
+XB strata kind=depth bucket=0-5 n=517 rmse=1.547 mean_over=0.405 mean_under=-0.807 p95_over=3.600
+XB strata kind=depth bucket=5-10 n=31 rmse=1.532 mean_over=0.017 mean_under=-1.022 p95_over=0.286
+XB strata kind=dsteiner bucket=50-150 n=1 rmse=0.356 mean_over=0.356 mean_under=0.000 p95_over=0.356
+XB strata kind=dsteiner bucket=150-500 n=20 rmse=2.435 mean_over=1.602 mean_under=-0.124 p95_over=5.003
+XB strata kind=dsteiner bucket=>500 n=527 rmse=1.504 mean_over=0.337 mean_under=-0.847 p95_over=3.600
+XB guard affected_m=150 affected_n=1 affected_rmse=0.356 unaffected_n=547 unaffected_rmse=1.548
+XB records n=548 path=backlog/glm/shape_gate/corpus154/US3EC08M__US5BALAF.strip.records.tsv
+XB worst_site k=1 err=-5.100 z=0.000 truth=5.100 wx=23453.8 wy=261206.1 drung=2525 slope=0.0000 depare=0.0-5.4 near_snd=1.5@1651m
+XB worst_site k=2 err=+5.003 z=5.303 truth=0.300 wx=25810.3 wy=254975.7 drung=1276 slope=0.0000 depare=0.0-5.4 near_snd=3.9@1086m
+XB worst_site k=3 err=+4.853 z=5.153 truth=0.300 wx=24730.3 wy=257577.3 drung=2781 slope=0.0000 depare=0.0-5.4 near_snd=1.5@956m
+XB worst_site k=4 err=+4.774 z=5.074 truth=0.300 wx=26033.3 wy=254251.0 drung=1357 slope=0.0000 depare=0.0-5.4 near_snd=3.9@1076m
+XB worst_site k=5 err=+4.703 z=5.303 truth=0.600 wx=25723.2 wy=254550.0 drung=1132 slope=0.0000 depare=0.0-5.4 near_snd=5.4@1136m
+XB iso level=2 truth_segs=1226 recon_segs=7392 comps=37 tiny=0 length_m=1631772 turn_deg=39.36 truth_comps=6 truth_tiny=0 truth_length_m=33803 truth_turn_deg=9.17
+XB iso_dev recon_to_truth n=76390 mean=104524.018 p95=232990.211
+XB iso_dev truth_to_recon n=3251 mean=866.971 p95=1910.902
+XB iso level=4 truth_segs=468 recon_segs=8087 comps=79 tiny=0 length_m=1793612 turn_deg=35.26 truth_comps=2 truth_tiny=0 truth_length_m=16178 truth_turn_deg=11.11
+XB iso_dev recon_to_truth n=83897 mean=103460.931 p95=226728.030
+XB iso_dev truth_to_recon n=1376 mean=451.837 p95=1572.598
+XB holdout level=9.1 l1=5.4 l2=10.9 strip=1 reach_m=3742.8 recon_br_n=74874 recon_br_mean=197.947 recon_br_p95=586.423 recon_un_n=43321 recon_un_mean=458.493 ref_br_n=83708 ref_br_mean=264.668 ref_br_p95=887.919 steiner=1024
+XB holdout_iso comps=31 tiny=0 turn_deg=19.91 ref_comps=67 ref_tiny=0 ref_turn_deg=11.69
+TIME wall=34.49 rss=384636

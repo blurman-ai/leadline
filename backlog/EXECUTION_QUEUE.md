@@ -13,6 +13,24 @@ session, strictly in order**.
 
 Master architectural context: [docs/STRIP_DENSIFY_PLAN.md](../docs/STRIP_DENSIFY_PLAN.md).
 
+> **Promotion rule since `#154` (2026-12-04).** Every insertion ablation is scored on two axes, and the
+> gate reads them in this order:
+>
+> 1. **Objective — surface shape quality.** Hidden-isobath reconstruction deviation in world metres
+>    (`#145` hold-out bench: one charted rung removed, reconstructed through the variant surface, plan-view
+>    deviation; rung = the chart's longest drawn interior isobath), the isobath eye's mean turning angle /
+>    components / tiny islands, and the flat-face census. A variant promotes only on this axis:
+>    `shape_geomean < 1.0` with no chart worse by more than 5%.
+> 2. **Guard — depth fidelity, as a tripwire only.** Band-5 SOUNDG RMSE: any cell above +2% blocks
+>    promotion, and any strip-style +8%/+77% cell blocks it outright. RMSE is **not** scored while the
+>    baseline error is 4–34 m of structural missing morphology — ±1% differences there are noise
+>    (DECISIONS 2026-12-04, staging amendment). It returns as a discriminating instrument in phase B.
+>    Report it stratified to insertion-affected vs untouched samples; a pair whose ratio is exactly
+>    1.0000 is **probe-blind** there, not "no effect".
+>
+> Numbers, tables and the re-score of `#152`/`#153` under this rule:
+> [glm/shape_gate/REPORT.md](glm/shape_gate/REPORT.md). One command: `backlog/glm/shape_gate/corpus_154.sh`.
+
 > **Track status (2026-12-01):** All 4 tickets of the primary strip-densification track (`#145 → #146 → #147 → #148`)
 > are **DONE** and merged into `master` (`8d78542`).
 >
@@ -21,13 +39,15 @@ Master architectural context: [docs/STRIP_DENSIFY_PLAN.md](../docs/STRIP_DENSIFY
 > **DONE** and merged into `master`. Full overnight study in `backlog/glm/night_enc_study/REPORT.md`.
 >
 > **P0 `#153` — DONE 2026-12-04, promoted to the `densify` default** — [completed/153_canonical_adaptive_insertion_scheduler.md](completed/153_canonical_adaptive_insertion_scheduler.md):
-> the canonical adaptive insertion scheduler (living candidates on the current TIN) is implemented and
-> corpus-positive: `sched` SOUNDG RMSE geomean **0.9945** of naive on the 15-pair corpus (135 cells,
-> 0 failed), worst 1.0060, promotion rule MET. `leadline densify` now builds the canonical surface by
+> the canonical adaptive insertion scheduler (living candidates on the current TIN) is implemented.
+> Its original promotion was scored on SOUNDG RMSE alone (geomean 0.9945 of naive, 135 cells); `#154`
+> re-scored it on the shape axis: **0.9973 over six coarse charts** (7 of 10 direction, US −3.1%, JP −1.1%,
+> GR4 −1.6%, GR3 +0.03%, AU +3.7%, NO unchanged) — smaller than the RMSE win suggested and not uniform, see
+> [glm/shape_gate/REPORT.md](glm/shape_gate/REPORT.md). `leadline densify` builds the canonical surface by
 > default; `--naive` is the raw P1 comparison mode. Next insertion work is the inserted-height source
 > (chart morphology / channel evidence), not more queue machinery. Follow-ups in the task file: the
 > `delaunayConstrained` hang on a constraint along the scalloped hull (own ticket), the initial census
-> cost on the largest charts, the ear-guard default question (guard-off geomean 0.9910).
+> cost on the largest charts, the ear-guard default question.
 >
 > **Completed earlier P0:**
 > - **`#151`** — [backlog/new/151_isobath_continuity_and_land_mask_invariant.md](new/151_isobath_continuity_and_land_mask_invariant.md):
@@ -127,19 +147,20 @@ Master architectural context: [docs/STRIP_DENSIFY_PLAN.md](../docs/STRIP_DENSIFY
 
 Do **not** mix these into Steps 1–4. Pick from here only after Step 4 lands:
 
-1. **`#154`** ([new/154_shape_quality_promotion_gate.md](new/154_shape_quality_promotion_gate.md)) —
-   rewire the promotion gate: shape quality (hidden-isobath deviation, iso-eye stats) is the objective,
-   SOUNDG RMSE demoted to regression guard (DECISIONS 2026-12-04). This is the prerequisite for honest
-   height-source work — without it every insertion experiment is scored on an axis that cannot reward
-   what the product is for. Includes a two-axis re-score of the existing corpus, which may revise how
-   the #153 promotion itself reads.
-2. **`#144`**2. **`#144`** ([new/144_profile_chain_lizard_debt.md](new/144_profile_chain_lizard_debt.md)) — mechanical
+1. **`#154` — DONE 2026-12-04** — [completed/154_shape_quality_promotion_gate.md](completed/154_shape_quality_promotion_gate.md):
+   the promotion gate is rewired (rule block at the top of this file; measurement in
+   [glm/shape_gate/REPORT.md](glm/shape_gate/REPORT.md)). `crossband_bench --holdout` now scores every
+   variant's own surface on the hidden-isobath axis (`StripDensify::Scheduler` in `strip_bench`), prints
+   the isobath eye and the flat census, and `--records` writes the per-sounding table the summarizer joins
+   into matched guard strata. This is the prerequisite for honest height-source work: every insertion
+   experiment is now scored on the axis the product is for.
+2. **`#144`** ([new/144_profile_chain_lizard_debt.md](new/144_profile_chain_lizard_debt.md)) — mechanical
    lizard refactor of `src/validate/profile_chain.cpp` (split functions >30 NLOC, stdout byte-identical).
    Ideal standalone mechanic task for DeepSeek.
-2. **Channel specialization (`#143` L2 → `#139` L2):** once general slopes work in production (`#148`),
+3. **Channel specialization (`#143` L2 → `#139` L2):** once general slopes work in production (`#148`),
    return to dredged/navigation channels (`wip/139_bridge_triangles_channel_entrance_densify.md` using the
    accepted `#142`/`#143` cross-profile recognizer).
-3. **`#134`** ([new/134_ingest_metric_is_a_fake_projection.md](new/134_ingest_metric_is_a_fake_projection.md))
+4. **`#134`** ([new/134_ingest_metric_is_a_fake_projection.md](new/134_ingest_metric_is_a_fake_projection.md))
    — measure WGS84 vs equirectangular metric distortion (~0.65%) and decide projection policy.
 
 ---

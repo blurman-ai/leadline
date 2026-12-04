@@ -7,6 +7,7 @@
 #include "interpolate/insert_scheduler.h"
 #include "interpolate/strip_refine.h"
 #include "interpolate/strip_relax.h"
+#include "stage4.h"
 #include "tin_field.h"
 
 namespace leadline
@@ -96,5 +97,10 @@ struct CanonicalSurface
 // land mask the slicing used.
 std::vector<IsoLevel> densifyChartCanonical(const SparseChart &chart, const DensifyParams &p, bool adaptive,
                                             CanonicalSurface &surfaceOut, std::vector<bool> *maskOut = nullptr);
+
+// The canonical surface as a Stage-4 mesh for the probes that need dcel/aniso, not just the field.
+// Carries the scheduler's OWN TIN, not a rebuild: a rebuild re-resolves wall-node depths against the
+// densified mesh (JP34NC8G: 206 of 3862 Band-5 soundings, up to 9.1 m — DECISIONS 2026-12-03).
+[[nodiscard]] Stage4Mesh canonicalMesh(const SparseChart &chart, const CanonicalSurface &surface);
 
 } // namespace leadline

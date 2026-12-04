@@ -7,7 +7,9 @@
 
 #include "chart.h"
 #include "contour_extract.h"
+#include "densify.h"
 #include "geomorph/contour_graph.h"
+#include "interpolate/insert_scheduler.h"
 #include "interpolate/strip_refine.h"
 #include "interpolate/strip_relax.h"
 #include "quantizer.h"
@@ -60,6 +62,15 @@ struct HoldoutChart
 // Returns 0.0 when the chart has fewer than 2 levels.
 [[nodiscard]] double autoHoldoutLevel(const SparseChart &chart);
 
+// The interior rung (both neighbours exist, and the lower one is not the zero datum) with the most
+// drawn length. A hold-out measurement only says something where the hidden isobath is well represented:
+// the middle rung of a 22-rung fjord ladder can be a 550 m line drawn once, and its "reconstruction"
+// then measures spurious deep loops instead of shape (#154). A rung whose only lower neighbour is the
+// 0 m datum is excluded too: the bench brackets against two rungs strictly inside the ladder, so a 0
+// there would mean "no lower neighbour" and the measurement would report an empty bracketed population.
+// Ties go to the shallower level; 0.0 when no such rung exists.
+[[nodiscard]] double widestHoldoutLevel(const SparseChart &chart);
+
 struct StripDevStats
 {
   int n = 0;
@@ -72,12 +83,14 @@ struct StripDevStats
 
 // Densification applied to the thinned chart before reconstruction. Naive keeps the #145 baseline
 // (production P1 mesh, default); StripRefine densifies it with #146 strip-aware profile-z Steiner
-// points; StripRelax (#147) additionally relaxes the Steiner depths toward interior soundings.
+// points; StripRelax (#147) additionally relaxes the Steiner depths toward interior soundings;
+// Scheduler is the canonical surface (#153) — the one `leadline densify` builds by default.
 enum class StripDensify
 {
   Naive,
   StripRefine,
-  StripRelax
+  StripRelax,
+  Scheduler
 };
 
 struct StripBenchOptions
@@ -86,8 +99,9 @@ struct StripBenchOptions
   double sampleStepM = 10.0;  // arc-length spacing of plan-view deviation samples
   double bracketReachM = 0.0; // 0 -> auto = 2 x median bracketed strip width
   StripDensify densify = StripDensify::Naive;
-  StripRefineParams stripParams; // used when densify != StripDensify::Naive
-  StripRelaxParams relaxParams;  // iterations/alpha for densify == StripDensify::StripRelax
+  StripRefineParams stripParams;   // used when densify != StripDensify::Naive
+  StripRelaxParams relaxParams;    // iterations/alpha for densify == StripDensify::StripRelax
+  SchedulerParams schedulerParams; // budget/guard/link for densify == StripDensify::Scheduler
 };
 
 struct StripBenchResult
@@ -103,15 +117,16 @@ struct StripBenchResult
   StripDevStats refUnbounded;
   std::array<double, 2> worstAt{}; // bracketed worst if one exists, else overall worst
   bool worstBracketed = false;
-  std::optional<Stage4Mesh> mesh;             // BEFORE mesh built on the thinned chart (unset if no holdout)
-  SparseChart fullChart;                      // original chart (incl. hidden rung)
-  std::vector<ContourLine> referenceLines;    // hidden rung, stitched
-  std::vector<Segment> referenceSegments;     // hidden rung, raw marching segments
-  std::vector<Segment> reconstruction;        // contourLevel(mesh.tin, holdout), integer-rounded
-  std::optional<StripRefineStats> stripStats; // set when densify != StripDensify::Naive
-  std::optional<StripRelaxStats> relaxStats;  // set when densify == StripDensify::StripRelax
-  std::vector<Point> steinerNodes;            // appended free Steiner vertices (tail of the input)
-  std::vector<double> steinerDepth;           // profile-z of each Steiner vertex (parallel)
+  std::optional<Stage4Mesh> mesh;               // BEFORE mesh built on the thinned chart (unset if no holdout)
+  SparseChart fullChart;                        // original chart (incl. hidden rung)
+  std::vector<ContourLine> referenceLines;      // hidden rung, stitched
+  std::vector<Segment> referenceSegments;       // hidden rung, raw marching segments
+  std::vector<Segment> reconstruction;          // contourLevel(mesh.tin, holdout), integer-rounded
+  std::optional<StripRefineStats> stripStats;   // set for StripRefine / StripRelax
+  std::optional<StripRelaxStats> relaxStats;    // set when densify == StripDensify::StripRelax
+  std::optional<SchedulerStats> schedulerStats; // set when densify == StripDensify::Scheduler
+  std::vector<Point> steinerNodes;              // appended free Steiner vertices (tail of the input)
+  std::vector<double> steinerDepth;             // profile-z of each Steiner vertex (parallel)
 };
 
 // Full benchmark: hold out, build the thinned mesh, reconstruct, sample both directions, classify

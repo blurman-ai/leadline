@@ -181,7 +181,15 @@ CanonicalSurface buildCanonicalSurface(const SparseChart &chart, const Scheduler
 {
   const CdtInput in = cdtInputFromChart(chart);
   const ChartEvidence evidence(chart, in, params);
-  InsertScheduler sched(in, evidence.sources(), chart, params);
+  std::vector<EvidenceSource> sources = evidence.sources();
+  if (params.earsOnly || params.coarseOnly)
+  {
+    const InsertKind wanted = params.earsOnly ? InsertKind::FlatEar : InsertKind::CoarseFace;
+    sources.erase(
+        std::remove_if(sources.begin(), sources.end(), [wanted](const EvidenceSource &s) { return s.kind != wanted; }),
+        sources.end());
+  }
+  InsertScheduler sched(in, sources, chart, params);
   sched.run();
   CanonicalSurface out;
   out.tin = sched.tin();
@@ -196,6 +204,14 @@ std::vector<IsoLevel> densifyChartCanonical(const SparseChart &chart, const Dens
 {
   surfaceOut = buildCanonicalSurface(chart);
   return sliceChartSurface(surfaceOut.tin, chart, p, adaptive, maskOut);
+}
+
+Stage4Mesh canonicalMesh(const SparseChart &chart, const CanonicalSurface &surface)
+{
+  Dcel dcel = buildDcel(surface.tin.ct);
+  AnisoField af = buildAnisoField(surface.tin, dcel, AnisoParams{});
+  return Stage4Mesh{surface.tin, std::move(dcel), std::move(af),
+                    Quantizer(chart.scaleX, chart.scaleY, chart.originX, chart.originY), chart};
 }
 
 } // namespace leadline

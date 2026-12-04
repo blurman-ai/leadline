@@ -160,3 +160,60 @@ LL_TEST(strip_bench_real_chart_runs_unbracketed)
   CHECK(std::isfinite(r.reconUnbounded.p95));
   CHECK(std::isfinite(r.reconUnbounded.max));
 }
+
+// #154 shape axis: the hold-out bench must measure the surface a variant actually builds. The
+// scheduler mode runs the canonical scheduler on the THINNED chart, reconstructs the hidden rung
+// through the scheduler's own TIN, and reports the appended tail as provenance. Deterministic.
+LL_TEST(strip_bench_scheduler_holdout_measures_the_canonical_surface)
+{
+  StripBenchOptions opts;
+  opts.sampleStepM = 20.0;
+  opts.densify = StripDensify::Scheduler;
+  opts.schedulerParams.budget = 64;
+  const StripBenchResult a = runCurvyBenchmark(opts);
+  REQUIRE(a.mesh.has_value());
+  REQUIRE(a.schedulerStats.has_value());
+  CHECK(a.schedulerStats->inserted > 0);
+  CHECK(a.steinerNodes.size() == static_cast<std::size_t>(a.schedulerStats->inserted));
+  CHECK(a.steinerDepth.size() == a.steinerNodes.size());
+  CHECK(!a.reconstruction.empty());
+  CHECK(a.reconBracketed.n > 0);
+
+  const StripBenchResult b = runCurvyBenchmark(opts);
+  REQUIRE(b.mesh.has_value());
+  CHECK(b.steinerNodes.size() == a.steinerNodes.size());
+  CHECK(sameStats(a.reconBracketed, b.reconBracketed));
+  CHECK(a.reconstruction.size() == b.reconstruction.size());
+}
+
+// #154: the hold-out rung is chosen where the chart actually draws an isobath. On a deep fjord ladder
+// the middle rung can be a 550 m line drawn once; reconstructing it measures spurious deep loops, not
+// shape. The widest interior rung is the informative one; the ladder ends are never eligible.
+LL_TEST(strip_bench_widest_holdout_level_picks_the_drawn_rung)
+{
+  const Quantizer q(1.0, 0.0, 0.0);
+  SparseChart chart;
+  chart.scaleX = 1.0;
+  chart.scaleY = 1.0;
+  chart.originX = 0.0;
+  chart.originY = 0.0;
+  // rungs 1, 5, 50, 100: 5 is the middle-by-index nowhere, 50 is drawn longest (30 m), 1 and 100 are
+  // the ladder ends and must never be picked even if they were longer.
+  const std::vector<std::pair<double, std::int64_t>> ladder = {{1.0, 40}, {5.0, 10}, {50.0, 30}, {100.0, 90}};
+  for (const auto &rung : ladder)
+  {
+    Contour c;
+    c.level = rung.first;
+    c.segments.push_back(Segment{Point{0, 0}, Point{rung.second, 0}});
+    chart.contours.push_back(c);
+  }
+  CHECK(widestHoldoutLevel(chart) == 50.0);
+  CHECK(autoHoldoutLevel(chart) == 50.0); // 4 rungs: middle-by-index lands on the same rung here
+  SparseChart two = chart;
+  two.contours.pop_back();
+  two.contours.pop_back(); // rungs 1 and 5 only: no interior rung
+  CHECK(widestHoldoutLevel(two) == 0.0);
+
+  const CurvyScene scene = buildCurvyScene();
+  CHECK(widestHoldoutLevel(scene.chart) == 10.0);
+}

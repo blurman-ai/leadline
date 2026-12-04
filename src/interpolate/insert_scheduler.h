@@ -58,6 +58,10 @@ struct SchedulerParams
   double spacingLinkFactor = 0.4;   //
   double soundingGuardTheta = 0.25; // ear veto: a charted sounding within 0.5 x strip width disagreeing with the
                                     // prior by more than theta x bracket (>= 1 disables the guard)
+  // Evidence filter (corpus controls, both false = the product's both-source default): run only the
+  // flat-ear source or only the P1 coarse-face source, so an ablation attributes what each carries.
+  bool earsOnly = false;
+  bool coarseOnly = false;
 };
 
 // Resolution score of a face: how far it exceeds the chart's own local scale.

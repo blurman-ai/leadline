@@ -8,11 +8,22 @@
 //           (over-depth = max(0, predicted - true), the dangerous direction) + max_over,
 //           split into ladder-bracketed (true depth inside [minL, maxL]) vs unbracketed;
 //   iso   — Band-5 isobath at a level ABSENT from the coarse ladder: reconstruct that level from
-//           the surface and measure horizontal deviation both ways + component count (confetti);
+//           the surface and measure horizontal deviation both ways + the isobath-eye stats
+//           (components/tiny islands/mean turning angle) against the truth segmentions' own;
+//   shape — hidden-isobath bench (--holdout): hold a charted rung out of the coarse chart, rebuild
+//           the variant surface on the thinned chart, reconstruct the hidden rung through it and
+//           measure plan-view deviation in world metres. This is the OBJECTIVE axis (#154);
+//   guard — depth error at Band-5 SOUNDG positions, split into insertion-affected vs untouched
+//           samples (plus --records, a per-sounding table the summarizer joins across variants);
 //   surf  — mesh size vs originals (vertex growth) and wall seconds of the mesh build.
 //
+// Promotion rule (#154, DECISIONS 2026-12-04): the shape axis decides; the depth guard is a
+// catastrophe tripwire, not a scoring instrument. Depth sanity is enforced by construction (rung
+// brackets, DEPARE clamps, pinned soundings). `--records` plus `summarize_corpus_154.py` produce the
+// two-axis corpus table.
+//
 // usage: crossband_bench --coarse B4.chart --truth B5.chart [--variant naive|refine|relax|sched]
-//                        [--holdout L] [--iso-step M] [--sample-step M]
+//                        [--holdout L] [--iso-step M] [--sample-step M] [--records PATH]
 // --variant sched runs the #153 insertion scheduler (--sched-budget, --sched-guard, --sched-link,
 // --sched-ears-only, --sched-coarse-only) and prints an "XB sched" line with its counters.
 // --holdout L additionally runs the in-chart hidden-isobath bench (recon/ref ratios for the
@@ -35,12 +46,12 @@
 #include "contour_extract.h"
 #include "contour_tin.h"
 #include "dcel.h"
+#include "densify.h"
+#include "geomorph/flat_correct.h"
 #include "geomorph/segment_index.h"
 #include "interpolate/aniso_estimator.h"
 #include "interpolate/ddt.h"
 #include "interpolate/depare_index.h"
-#include "interpolate/hormann_profile.h"
-#include "interpolate/insert_generators.h"
 #include "interpolate/insert_scheduler.h"
 #include "interpolate/sample.h"
 #include "interpolate/strip_common.h"
@@ -106,7 +117,9 @@ struct Args
   std::string coarsePath;
   std::string truthPath;
   std::string variant = "naive";
-  double holdout = 0.0;
+  double holdout = 0.0;      // --holdout L: hidden-isobath bench level (0 = middle charted rung)
+  bool holdoutBench = false; // --holdout given: run the shape axis (the objective)
+  std::string recordsPath;   // --records PATH: per-truth-sounding table for the two-axis summarizer
   double isoStep = 25.0;
   double sampleStep = 25.0;
   bool spanning = false;        // --strip-spanning: sounding-sparse terrain regime (see strip_refine.h)
@@ -144,7 +157,12 @@ bool parseArgs(int argc, char **argv, Args &a)
     }
     else if (arg == "--holdout" && i + 1 < argc)
     {
+      a.holdoutBench = true;
       a.holdout = std::atof(argv[++i]);
+    }
+    else if (arg == "--records" && i + 1 < argc)
+    {
+      a.recordsPath = argv[++i];
     }
     else if (arg == "--iso-step" && i + 1 < argc)
     {
@@ -241,12 +259,12 @@ struct VariantBuild
   std::vector<Point> inserted;
 };
 
-// #153: the canonical insertion scheduler as a variant. The sources can be filtered so the corpus can
-// tell what each evidence kind contributes: ears alone carry every height change; the coarse-face
+// #153: the canonical insertion scheduler as a variant. The evidence sources can be filtered so the
+// corpus can tell what each kind contributes: ears alone carry every height change; the coarse-face
 // source alone carries none, so what it still moves is the Lawson flips of 1024 P1 insertions.
-std::vector<EvidenceSource> scheduledSources(const SparseChart &chart, const CdtInput &in, const Args &args,
-                                             SchedulerParams &sp)
+SchedulerParams schedulerParamsFromArgs(const Args &args)
 {
+  SchedulerParams sp;
   sp.budget = args.schedBudget;
   if (args.schedGuard >= 0.0)
   {
@@ -256,43 +274,27 @@ std::vector<EvidenceSource> scheduledSources(const SparseChart &chart, const Cdt
   {
     sp.targetLinkFactor = args.schedLink;
   }
-  std::vector<EvidenceSource> out;
-  for (const EvidenceSource &source : ChartEvidence(chart, in, sp).sources())
-  {
-    const bool isEar = source.kind == InsertKind::FlatEar;
-    const bool wanted = (!args.schedEarsOnly && !args.schedCoarseOnly) || args.schedEarsOnly == isEar;
-    if (wanted)
-    {
-      out.push_back(source);
-    }
-  }
-  return out;
+  sp.earsOnly = args.schedEarsOnly;
+  sp.coarseOnly = args.schedCoarseOnly;
+  return sp;
 }
 
 VariantBuild buildScheduled(const SparseChart &chart, const Args &args)
 {
-  const Stage4Mesh base = buildMeshFromChart(chart);
-  const CdtInput in = cdtInputFromChart(chart);
-  SchedulerParams sp;
-  const std::vector<EvidenceSource> sources = scheduledSources(chart, in, args, sp);
-  InsertScheduler sched(in, sources, chart, sp);
-  sched.run();
-  const SchedulerStats &st = sched.stats();
+  const SchedulerParams sp = schedulerParamsFromArgs(args);
+  CanonicalSurface surf = buildCanonicalSurface(chart, sp);
+  const SchedulerStats &st = surf.stats;
   std::fprintf(stderr,
                "XB sched inserted=%d coarse=%d ears=%d regenerated=%d invalidated=%d pending=%d budget=%d "
                "guard=%.2f link=%.2f ears_only=%d coarse_only=%d\n",
                st.inserted, st.insertedCoarse, st.insertedEars, st.regenerated, st.invalidated, st.pending, sp.budget,
                sp.soundingGuardTheta, sp.targetLinkFactor, args.schedEarsOnly ? 1 : 0, args.schedCoarseOnly ? 1 : 0);
-  const CdtInput densified = sched.input();
-  const std::vector<Point> inserted(densified.nodes.begin() + static_cast<std::ptrdiff_t>(sched.originalNodeCount()),
-                                    densified.nodes.end());
+  const std::size_t orig = static_cast<std::size_t>(surf.originalNodeCount);
+  std::vector<Point> inserted(surf.input.nodes.begin() + static_cast<std::ptrdiff_t>(orig), surf.input.nodes.end());
   // The scheduler's own TIN, not a rebuild: a rebuild re-resolves wall-node depths against the
   // densified mesh (JP34NC8G: 206 of 3862 truth soundings change, up to 9.1 m), the scheduler keeps
-  // the base-resolved depths like naive does. With the scheduler's depths a rebuild samples identically.
-  TinField tin = sched.tin();
-  Dcel dcel = buildDcel(tin.ct);
-  AnisoField af = buildAnisoField(tin, dcel, AnisoParams{});
-  Stage4Mesh mesh{std::move(tin), std::move(dcel), std::move(af), base.quant, chart};
+  // the base-resolved depths like naive does (DECISIONS 2026-12-03).
+  Stage4Mesh mesh = canonicalMesh(chart, surf);
   applyDdt(args, mesh, chart);
   return VariantBuild{std::move(mesh), inserted};
 }
@@ -513,9 +515,10 @@ void isoDeviation(const std::vector<Segment> &recon, const std::vector<Segment> 
     std::sort(v.begin(), v.end());
     return v[static_cast<std::size_t>(std::ceil(0.95 * static_cast<double>(v.size()))) - 1];
   };
-  std::fprintf(stderr, "XB iso_dev recon_to_truth n=%zu mean=%.3f p95=%.3f | truth_to_recon n=%d mean=%.3f p95=%.3f\n",
-               devRecon.size(), devRecon.empty() ? 0.0 : sumReconToTruth / static_cast<double>(devRecon.size()),
-               p95(devRecon), nTruth, nTruth ? sumTruthToRecon / nTruth : 0.0, p95(devTruth));
+  std::fprintf(stderr, "XB iso_dev recon_to_truth n=%zu mean=%.3f p95=%.3f\n", devRecon.size(),
+               devRecon.empty() ? 0.0 : sumReconToTruth / static_cast<double>(devRecon.size()), p95(devRecon));
+  std::fprintf(stderr, "XB iso_dev truth_to_recon n=%d mean=%.3f p95=%.3f\n", nTruth,
+               nTruth ? sumTruthToRecon / nTruth : 0.0, p95(devTruth));
 }
 
 // ---- Stratified error diagnostics (enc_breakthrough): WHERE does the Band-5 error live? ----
@@ -652,11 +655,34 @@ double nearestRungM(const LevelLines &ll, const Point &q, const Quantizer &quant
   return best;
 }
 
+// Per-sounding table for cross-variant joining: one row per truth sounding located in the surface,
+// in walk order (deterministic). Coordinates are coarse world metres, so the same sounding matches
+// across variants of one pair. Depths/errors in metres.
+void writeRecords(const std::string &path, const std::vector<SndSample> &samples)
+{
+  std::FILE *out = std::fopen(path.c_str(), "w");
+  if (out == nullptr)
+  {
+    std::fprintf(stderr, "XB records FAILED path=%s\n", path.c_str());
+    return;
+  }
+  std::fprintf(out, "wx\twy\ttruth\tz_surface\terr\tdsnd\tdrung\tslope\tdsteiner\n");
+  for (const SndSample &s : samples)
+  {
+    std::fprintf(out, "%.3f\t%.3f\t%.3f\t%.3f\t%+.4f\t%.1f\t%.2f\t%.5f\t%.1f\n", s.wx, s.wy, s.depth, s.zSurface, s.err,
+                 s.dsnd, s.drung, s.slope, s.dsteiner);
+  }
+  std::fclose(out);
+  std::fprintf(stderr, "XB records n=%zu path=%s\n", samples.size(), path.c_str());
+}
+
 // Per-truth-sounding regime context + the stratified error tables. `inserted` carries the variant's
 // appended Steiner nodes (empty for naive): kind=dsteiner then attributes each error sample to the
 // distance of the nearest insertion, separating "the ears did it" from "the chords did it".
+// `recordsPath`, when given, receives one row per truth sounding so a summarizer can join variants
+// sample by sample (exact matched strata, not whole-chart geomeans — #154).
 void stratifySoundings(const Stage4Mesh &mesh, const SparseChart &truth, const SparseChart &coarse, const Affine &aff,
-                       const std::vector<Point> &inserted)
+                       const std::vector<Point> &inserted, const std::string &recordsPath)
 {
   const Quantizer &quant = mesh.quant;
   const strip_detail::SoundingGrid snd(coarse.soundings, quant, 100.0);
@@ -732,6 +758,29 @@ void stratifySoundings(const Stage4Mesh &mesh, const SparseChart &truth, const S
     const std::vector<double> insEdges = {50.0, 150.0, 500.0};
     const std::vector<std::string> insLabels = {"0-50", "50-150", "150-500", ">500"};
     strataRows("dsteiner", insEdges, insLabels, samples, [](const SndSample &s) { return s.dsteiner; });
+  }
+  // Guard strata (#154): the depth-guard number split by whether the sample sits near an insertion of
+  // THIS variant. A P1-height insertion leaves the surface where it was, so the naive value is the
+  // control for the untouched stratum and every variant effect is inside the affected one.
+  {
+    constexpr double kAffectedM = 150.0;
+    double sqA = 0.0;
+    double sqU = 0.0;
+    int nA = 0;
+    int nU = 0;
+    for (const SndSample &s : samples)
+    {
+      const bool affected = s.dsteiner >= 0.0 && s.dsteiner <= kAffectedM;
+      (affected ? sqA : sqU) += s.err * s.err;
+      (affected ? nA : nU) += 1;
+    }
+    std::fprintf(stderr,
+                 "XB guard affected_m=%.0f affected_n=%d affected_rmse=%.3f unaffected_n=%d unaffected_rmse=%.3f\n",
+                 kAffectedM, nA, nA > 0 ? std::sqrt(sqA / nA) : 0.0, nU, nU > 0 ? std::sqrt(sqU / nU) : 0.0);
+  }
+  if (!recordsPath.empty())
+  {
+    writeRecords(recordsPath, samples);
   }
   // Worst-site cards: top-K |error| truth soundings with their local regime context (the text
   // optics for cross-band pairs — in-chart strip_lab cards sample the coarse cell, missing the
@@ -835,9 +884,10 @@ int main(int argc, char **argv)
   {
     std::fprintf(stderr,
                  "usage: %s --coarse B4.chart --truth B5.chart [--variant naive|refine|relax|sched] "
-                 "[--holdout L] [--iso-step M] [--sample-step M]\n"
+                 "[--holdout L] [--iso-step M] [--sample-step M] [--records PATH]\n"
                  "       sched: [--sched-budget N] [--sched-guard T] [--sched-link F] "
-                 "[--sched-ears-only | --sched-coarse-only]\n",
+                 "[--sched-ears-only | --sched-coarse-only]\n"
+                 "       --holdout L (0 = middle rung) adds the hidden-isobath shape axis\n",
                  argv[0]);
     return 2;
   }
@@ -850,6 +900,11 @@ int main(int argc, char **argv)
   }
   const SparseChart coarse = readChart(args.coarsePath);
   SparseChart truth = readChart(args.truthPath);
+  // The promotion rule this bench feeds (#154, DECISIONS 2026-12-04): the shape axis decides, depth
+  // RMSE is a catastrophe tripwire reported stratified, never the objective.
+  std::fprintf(stderr,
+               "XB axes objective=shape(hidden_isobath,iso_eye,flat_census) guard=rmse(tripwire=+2%%,stratified) "
+               "rule=shape_first\n");
   const Affine aff = truthToCoarse(gc, gt);
   // Truth isobath levels absent from the coarse ladder: horizontal-error targets.
   std::vector<double> absent;
@@ -884,10 +939,13 @@ int main(int argc, char **argv)
                args.truthPath.c_str(), args.variant.c_str(), coarse.contours.size(), absent.size());
   std::fprintf(stderr, "XB surf nodes=%zu originals=%zu growth=%.3f wall_s=%.2f\n", mesh.tin.ct.mesh.vertices.size(),
                originals, growth, wall);
+  // Flat-face census (041 scene): equal-depth triangles draw a false terrace/plateau. Naive's cells
+  // carry the "before" of every variant pair.
+  std::fprintf(stderr, "XB flat faces=%d total=%zu\n", flatFaceCount(mesh.tin), mesh.tin.ct.mesh.triangles.size());
 
   evalSoundings(mesh, truth, aff, ladderMin, ladderMax);
   depareClampProbe(mesh, truth, coarse, aff);
-  stratifySoundings(mesh, truth, coarse, aff, built.inserted);
+  stratifySoundings(mesh, truth, coarse, aff, built.inserted, args.recordsPath);
 
   for (const double level : absent)
   {
@@ -912,15 +970,27 @@ int main(int argc, char **argv)
     }
     const std::vector<Segment> recon = toSegments(contourLevel(mesh.tin, level));
     const IsoStats iso = isoStats(recon, mesh.quant.scaleX());
-    std::fprintf(stderr, "XB iso level=%.0f truth_segs=%zu recon_segs=%zu comps=%zu tiny=%d length_m=%.0f\n", level,
-                 truthSegs.size(), recon.size(), iso.components, iso.tiny, iso.lengthM);
+    const IsoStats refIso = isoStats(truthSegs, mesh.quant.scaleX());
+    std::fprintf(stderr,
+                 "XB iso level=%.0f truth_segs=%zu recon_segs=%zu comps=%zu tiny=%d length_m=%.0f turn_deg=%.2f "
+                 "truth_comps=%zu truth_tiny=%d truth_length_m=%.0f truth_turn_deg=%.2f\n",
+                 level, truthSegs.size(), recon.size(), iso.components, iso.tiny, iso.lengthM, iso.meanTurnDeg,
+                 refIso.components, refIso.tiny, refIso.lengthM, refIso.meanTurnDeg);
     isoDeviation(recon, truthSegs, mesh.quant, args.isoStep);
   }
 
-  if (args.holdout > 0.0)
+  if (args.holdoutBench)
   {
+    // The shape axis: the same thinned-chart hold-out for every variant, measured on the surface the
+    // variant actually builds (the scheduler's own TIN included, not a rebuild).
     StripBenchOptions opts;
-    opts.holdoutLevel = args.holdout;
+    opts.holdoutLevel = args.holdout > 0.0 ? args.holdout : widestHoldoutLevel(coarse);
+    opts.stripParams.depareClamp = args.depareClamp;
+    opts.stripParams.flatEarsShallowOnly = args.earsShallowOnly;
+    opts.stripParams.insertBudget = args.stripBudget;
+    opts.stripParams.spanning = args.spanning;
+    opts.stripParams.flatEarsOnly = !args.spanning;
+    opts.schedulerParams = schedulerParamsFromArgs(args);
     if (args.variant == "refine")
     {
       opts.densify = StripDensify::StripRefine;
@@ -929,12 +999,30 @@ int main(int argc, char **argv)
     {
       opts.densify = StripDensify::StripRelax;
     }
+    else if (args.variant == "sched")
+    {
+      opts.densify = StripDensify::Scheduler;
+    }
     const StripBenchResult bench = runStripBenchmark(coarse, opts);
     if (bench.mesh.has_value())
     {
-      std::fprintf(stderr, "XB holdout level=%.1f recon_br n=%d mean=%.3f p95=%.3f | ref_br n=%d mean=%.3f p95=%.3f\n",
-                   bench.holdoutLevel, bench.reconBracketed.n, bench.reconBracketed.mean, bench.reconBracketed.p95,
-                   bench.refBracketed.n, bench.refBracketed.mean, bench.refBracketed.p95);
+      const IsoStats reconIso = isoStats(bench.reconstruction, mesh.quant.scaleX());
+      const IsoStats refIso = isoStats(bench.referenceSegments, mesh.quant.scaleX());
+      std::fprintf(stderr,
+                   "XB holdout level=%.1f l1=%.1f l2=%.1f strip=%d reach_m=%.1f recon_br_n=%d recon_br_mean=%.3f "
+                   "recon_br_p95=%.3f recon_un_n=%d recon_un_mean=%.3f ref_br_n=%d ref_br_mean=%.3f ref_br_p95=%.3f "
+                   "steiner=%zu\n",
+                   bench.holdoutLevel, bench.l1, bench.l2, bench.haveStrip ? 1 : 0, bench.bracketReachM,
+                   bench.reconBracketed.n, bench.reconBracketed.mean, bench.reconBracketed.p95, bench.reconUnbounded.n,
+                   bench.reconUnbounded.mean, bench.refBracketed.n, bench.refBracketed.mean, bench.refBracketed.p95,
+                   bench.steinerNodes.size());
+      std::fprintf(
+          stderr, "XB holdout_iso comps=%zu tiny=%d turn_deg=%.2f ref_comps=%zu ref_tiny=%d ref_turn_deg=%.2f\n",
+          reconIso.components, reconIso.tiny, reconIso.meanTurnDeg, refIso.components, refIso.tiny, refIso.meanTurnDeg);
+    }
+    else
+    {
+      std::fprintf(stderr, "XB holdout level=0 not_applicable=no_holdout_level\n");
     }
   }
   return 0;

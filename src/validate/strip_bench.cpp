@@ -269,6 +269,54 @@ double autoHoldoutLevel(const SparseChart &chart)
   return levels[levels.size() / 2];
 }
 
+namespace
+{
+
+// Drawn length of every charted level, world metres (per-axis grid scale applied).
+[[nodiscard]] std::map<double, double> drawnLengthM(const SparseChart &chart)
+{
+  const Quantizer quant(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
+  std::map<double, double> out;
+  for (const Contour &c : chart.contours)
+  {
+    double &len = out[c.level];
+    for (const Segment &s : c.segments)
+    {
+      len += strip_detail::worldLen(quant, s.b.x - s.a.x, s.b.y - s.a.y);
+    }
+  }
+  return out;
+}
+
+} // namespace
+
+double widestHoldoutLevel(const SparseChart &chart)
+{
+  const std::vector<double> levels = chartLevelsUnique(chart);
+  if (levels.size() < 3)
+  {
+    return 0.0;
+  }
+  const std::map<double, double> lengthM = drawnLengthM(chart);
+  double best = 0.0;
+  double bestLen = -1.0;
+  for (std::size_t i = 1; i + 1 < levels.size(); ++i) // index 0 and back() are the ladder ends
+  {
+    if (levels[i - 1] <= 0.0) // no lower neighbour above the 0 m datum
+    {
+      continue;
+    }
+    const auto it = lengthM.find(levels[i]);
+    const double len = it == lengthM.end() ? 0.0 : it->second;
+    if (len > bestLen)
+    {
+      bestLen = len;
+      best = levels[i];
+    }
+  }
+  return bestLen > 0.0 ? best : 0.0;
+}
+
 HoldoutChart holdOutLevel(const SparseChart &chart, double level)
 {
   HoldoutChart out;
@@ -314,14 +362,31 @@ StripDevStats deviationStats(const std::vector<Segment> &from, const std::vector
 namespace
 {
 
+// The canonical surface (#153) on the thinned chart: the scheduler's own TIN, with the appended tail
+// kept as provenance for the bench result.
+Stage4Mesh buildScheduledMesh(const SparseChart &heldChart, const StripBenchOptions &opts, StripBenchResult &res)
+{
+  CanonicalSurface surf = buildCanonicalSurface(heldChart, opts.schedulerParams);
+  res.schedulerStats = surf.stats;
+  const std::size_t orig = static_cast<std::size_t>(surf.originalNodeCount);
+  res.steinerNodes.assign(surf.input.nodes.begin() + static_cast<std::ptrdiff_t>(orig), surf.input.nodes.end());
+  res.steinerDepth.assign(surf.input.depth.begin() + static_cast<std::ptrdiff_t>(orig), surf.input.depth.end());
+  return canonicalMesh(heldChart, surf);
+}
+
 // The thinned-chart surface. Naive: the production P1 mesh (#145 baseline, unchanged path).
 // StripRefine (#146): strip-refined with profile-z Steiner points. StripRelax (#147): additionally
-// relaxed toward interior soundings. Fills the stats and the final Steiner tail into `res`.
+// relaxed toward interior soundings. Scheduler (#153): the canonical surface. Fills the stats and the
+// final Steiner tail into `res`.
 Stage4Mesh buildDensifiedMesh(const SparseChart &heldChart, const StripBenchOptions &opts, StripBenchResult &res)
 {
   if (opts.densify == StripDensify::Naive)
   {
     return buildMeshFromChart(heldChart);
+  }
+  if (opts.densify == StripDensify::Scheduler)
+  {
+    return buildScheduledMesh(heldChart, opts, res);
   }
   const Stage4Mesh base = buildMeshFromChart(heldChart);
   const CdtInput in = cdtInputFromChart(heldChart); // same pure assembly as above: index-aligned

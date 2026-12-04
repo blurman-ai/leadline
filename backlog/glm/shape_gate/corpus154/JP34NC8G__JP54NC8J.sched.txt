@@ -1,0 +1,40 @@
+XB axes objective=shape(hidden_isobath,iso_eye,flat_census) guard=rmse(tripwire=+2%,stratified) rule=shape_first
+XB sched inserted=1024 coarse=799 ears=225 regenerated=4255 invalidated=9106 pending=16744 budget=1024 guard=0.25 link=1.00 ears_only=0 coarse_only=0
+XB pair=data/enc/crossband/JP34NC8G.chart->data/enc/crossband/JP54NC8J.chart variant=sched levels=6 absent_iso=0
+XB surf nodes=49520 originals=48496 growth=1.021 wall_s=5.07
+XB flat faces=48924 total=98965
+XB snd n=3617 in_hull=3617 mean_abs=7.961 rmse=12.877 p95_abs=27.719 p95_over=4.400 max_over=18.476
+XB snd_bracketed n=2882 mean_abs=4.776 rmse=6.443 p95_over=4.500
+XB snd_unbracketed n=735 mean_abs=20.451
+XB depare_clamp n=3617 n_in=3381 rmse_raw=12.877 rmse_clamped=12.275 lifts=387 ceilings=8 p95_over_raw=4.400 p95_over_clamped=4.500
+XB strata kind=dsnd bucket=0-100 n=178 rmse=6.332 mean_over=0.191 mean_under=-3.245 p95_over=4.100
+XB strata kind=dsnd bucket=100-250 n=513 rmse=10.255 mean_over=0.537 mean_under=-6.034 p95_over=4.800
+XB strata kind=dsnd bucket=250-500 n=1021 rmse=13.611 mean_over=0.678 mean_under=-7.843 p95_over=6.000
+XB strata kind=dsnd bucket=500-1000 n=1466 rmse=14.307 mean_over=0.748 mean_under=-8.146 p95_over=8.411
+XB strata kind=dsnd bucket=>1000 n=439 rmse=10.612 mean_over=1.083 mean_under=-5.919 p95_over=12.807
+XB strata kind=drung bucket=0-100 n=1656 rmse=10.312 mean_over=0.497 mean_under=-6.574 p95_over=5.884
+XB strata kind=drung bucket=100-250 n=1143 rmse=11.762 mean_over=1.031 mean_under=-5.780 p95_over=6.305
+XB strata kind=drung bucket=250-500 n=401 rmse=14.335 mean_over=0.873 mean_under=-8.308 p95_over=11.025
+XB strata kind=drung bucket=500-1000 n=214 rmse=24.187 mean_over=0.186 mean_under=-15.231 p95_over=4.600
+XB strata kind=drung bucket=>1000 n=203 rmse=16.891 mean_over=0.895 mean_under=-10.527 p95_over=10.522
+XB strata kind=slope bucket=0-1% n=3617 rmse=12.877 mean_over=0.712 mean_under=-7.250 p95_over=7.322
+XB strata kind=depth bucket=0-5 n=790 rmse=3.657 mean_over=2.368 mean_under=-0.378 p95_over=7.200
+XB strata kind=depth bucket=5-10 n=559 rmse=3.329 mean_over=0.403 mean_under=-2.180 p95_over=6.305
+XB strata kind=depth bucket=10-20 n=905 rmse=7.100 mean_over=0.304 mean_under=-5.600 p95_over=5.400
+XB strata kind=depth bucket=20-50 n=1115 rmse=14.323 mean_over=0.105 mean_under=-11.348 p95_over=10.676
+XB strata kind=depth bucket=50-100 n=233 rmse=32.464 mean_over=0.372 mean_under=-26.362 p95_over=11.173
+XB strata kind=depth bucket=>100 n=15 rmse=64.831 mean_over=0.000 mean_under=-56.133 p95_over=0.000
+XB strata kind=dsteiner bucket=0-50 n=21 rmse=12.310 mean_over=2.218 mean_under=-5.076 p95_over=7.286
+XB strata kind=dsteiner bucket=50-150 n=111 rmse=16.909 mean_over=1.113 mean_under=-8.002 p95_over=6.569
+XB strata kind=dsteiner bucket=150-500 n=744 rmse=13.614 mean_over=0.557 mean_under=-8.422 p95_over=9.371
+XB strata kind=dsteiner bucket=>500 n=2741 rmse=12.480 mean_over=0.726 mean_under=-6.917 p95_over=7.100
+XB guard affected_m=150 affected_n=132 affected_rmse=16.265 unaffected_n=3485 unaffected_rmse=12.731
+XB records n=3617 path=backlog/glm/shape_gate/corpus154/JP34NC8G__JP54NC8J.sched.records.tsv
+XB worst_site k=1 err=-104.912 z=27.088 truth=132.000 wx=91559.0 wy=14856.6 drung=637 slope=0.0000 depare=20.0-200.0 near_snd=35.0@744m
+XB worst_site k=2 err=-97.945 z=29.055 truth=127.000 wx=91517.5 wy=15058.1 drung=842 slope=0.0000 depare=20.0-200.0 near_snd=35.0@557m
+XB worst_site k=3 err=-96.865 z=22.135 truth=119.000 wx=91453.2 wy=14404.8 drung=224 slope=0.0000 depare=20.0-200.0 near_snd=18.4@401m
+XB worst_site k=4 err=-92.887 z=24.113 truth=117.000 wx=91293.1 wy=14638.8 drung=505 slope=0.0000 depare=20.0-200.0 near_snd=18.4@683m
+XB worst_site k=5 err=-78.000 z=20.000 truth=98.000 wx=91250.3 wy=14056.4 drung=182 slope=0.0000 depare=20.0-200.0 near_snd=18.4@375m
+XB holdout level=20.0 l1=10.0 l2=30.0 strip=1 reach_m=7083.5 recon_br_n=35943 recon_br_mean=374.208 recon_br_p95=1097.847 recon_un_n=57011 recon_un_mean=1011.008 ref_br_n=30279 ref_br_mean=390.248 ref_br_p95=1406.274 steiner=1024
+XB holdout_iso comps=66 tiny=0 turn_deg=30.00 ref_comps=228 ref_tiny=1 ref_turn_deg=11.01
+TIME wall=14.28 rss=97232

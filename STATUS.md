@@ -23,6 +23,33 @@ it cannot be trusted.
 lab hypotheses with their own kill-criteria and gate images. They can become product path only after
 separate testing, visual gate, and decision recording.
 
+## Recent delta (2026-12-04) — shape quality is the promotion objective, and the canonical default does not measurably buy it (#154)
+
+- **The gate has two axes.** Objective: hidden-isobath reconstruction deviation (world m), isobath-eye
+  stats, flat-face census. Guard: Band-5 SOUNDG RMSE as a catastrophe tripwire only, reported stratified
+  to insertion-affected vs untouched samples. Rule block in `backlog/EXECUTION_QUEUE.md`; measurement
+  architecture in DECISIONS 2026-12-04.
+- **`crossband_bench` scores the surface every variant actually builds.** `--holdout [L]` runs the hidden
+  rung hold-out through the variant (new `StripDensify::Scheduler` — the canonical scheduler on the
+  thinned chart, scheduler's own TIN), `--records` writes a per-sounding table the summarizer joins into
+  matched strata; `XB iso` now carries the isobath eye for reconstruction and truth; `XB flat` the
+  flat-face census. One command: `backlog/glm/shape_gate/corpus_154.sh`.
+- **Re-score, 15 pairs × 6 variants, 90 cells, 0 failed** (`backlog/glm/shape_gate/REPORT.md`): shape
+  geomean vs naive — `sched` **0.9932** (3/6 charts better, worst `JP34NC8G` +4.5%), `coarseonly`
+  0.9927, `earsonly` 0.9977, `guardoff` 1.0092, `strip` 0.9919. **`sched / coarseonly` = 1.0006**: the
+  scheduler's ranking and ear heights add nothing measurable over inserting 1024 P1 points and letting
+  the Lawson flips re-triangulate. The isobath eye agrees (turn improves on 6/6 charts, but `coarseonly`
+  reproduces it). The 0.9945 RMSE promotion was noise, and the shape benefit it was meant to justify is
+  not visible either — the default's justification is now the author's decision, not a measurement.
+- **Harness findings worth keeping:** the hold-out rung must be the chart's longest drawn interior rung
+  (`widestHoldoutLevel`) — the middle rung of a fjord ladder is a 550 m line drawn once and the axis dies
+  (74 957 m deviation, identical for every variant); a rung whose only lower neighbour is the 0 m datum
+  leaves no bracket (`US3EC08M` 5.4 m). Guard strata: 0–192 of 90–3 862 soundings sit within 150 m of an
+  insertion, and the *untouched* stratum also moves — flips are non-local, so `coarseonly` is the flip
+  control, not "untouched".
+- **Gates:** Debug ctest 2/2 (417 unit tests, three new), Release clean, scoped `lint.sh` green,
+  `archcheck --duplication` 64 pairs (baseline 64).
+
 ## Recent delta (2026-12-04) — `leadline densify` builds the canonical surface by default (#153 promoted)
 
 - **The product default inserts points.** `leadline densify` without flags builds the canonical

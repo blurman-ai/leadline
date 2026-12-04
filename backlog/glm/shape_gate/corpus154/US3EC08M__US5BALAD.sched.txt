@@ -1,0 +1,40 @@
+XB axes objective=shape(hidden_isobath,iso_eye,flat_census) guard=rmse(tripwire=+2%,stratified) rule=shape_first
+XB sched inserted=1024 coarse=752 ears=272 regenerated=3845 invalidated=8302 pending=23654 budget=1024 guard=0.25 link=1.00 ears_only=0 coarse_only=0
+XB pair=data/enc/crossband/US3EC08M.chart->data/enc/crossband/US5BALAD.chart variant=sched levels=5 absent_iso=2
+XB surf nodes=180724 originals=179700 growth=1.006 wall_s=14.25
+XB flat faces=307441 total=361362
+XB snd n=624 in_hull=624 mean_abs=0.833 rmse=1.134 p95_abs=2.389 p95_over=1.500 max_over=4.500
+XB snd_bracketed n=624 mean_abs=0.833 rmse=1.134 p95_over=1.500
+XB snd_unbracketed n=0 mean_abs=0.000
+XB depare_clamp n=624 n_in=624 rmse_raw=1.134 rmse_clamped=1.134 lifts=3 ceilings=8 p95_over_raw=1.500 p95_over_clamped=1.500
+XB strata kind=dsnd bucket=0-100 n=23 rmse=0.153 mean_over=0.086 mean_under=-0.011 p95_over=0.477
+XB strata kind=dsnd bucket=100-250 n=54 rmse=0.845 mean_over=0.148 mean_under=-0.453 p95_over=1.800
+XB strata kind=dsnd bucket=250-500 n=204 rmse=1.059 mean_over=0.118 mean_under=-0.718 p95_over=1.493
+XB strata kind=dsnd bucket=500-1000 n=274 rmse=0.949 mean_over=0.200 mean_under=-0.544 p95_over=1.800
+XB strata kind=dsnd bucket=>1000 n=69 rmse=2.042 mean_over=1.196 mean_under=-0.414 p95_over=4.200
+XB strata kind=drung bucket=0-100 n=114 rmse=0.789 mean_over=0.189 mean_under=-0.440 p95_over=1.108
+XB strata kind=drung bucket=100-250 n=124 rmse=0.910 mean_over=0.237 mean_under=-0.409 p95_over=1.200
+XB strata kind=drung bucket=250-500 n=120 rmse=0.918 mean_over=0.150 mean_under=-0.560 p95_over=1.578
+XB strata kind=drung bucket=500-1000 n=164 rmse=1.245 mean_over=0.268 mean_under=-0.672 p95_over=3.300
+XB strata kind=drung bucket=>1000 n=102 rmse=1.638 mean_over=0.572 mean_under=-0.689 p95_over=4.200
+XB strata kind=slope bucket=0-1% n=624 rmse=1.134 mean_over=0.274 mean_under=-0.559 p95_over=3.000
+XB strata kind=depth bucket=0-5 n=277 rmse=1.199 mean_over=0.593 mean_under=-0.238 p95_over=3.300
+XB strata kind=depth bucket=5-10 n=347 rmse=1.079 mean_over=0.020 mean_under=-0.815 p95_over=0.300
+XB strata kind=dsteiner bucket=150-500 n=13 rmse=1.806 mean_over=0.000 mean_under=-1.420 p95_over=0.000
+XB strata kind=dsteiner bucket=>500 n=611 rmse=1.115 mean_over=0.280 mean_under=-0.541 p95_over=3.000
+XB guard affected_m=150 affected_n=0 affected_rmse=0.000 unaffected_n=624 unaffected_rmse=1.134
+XB records n=624 path=backlog/glm/shape_gate/corpus154/US3EC08M__US5BALAD.sched.records.tsv
+XB worst_site k=1 err=+4.500 z=5.400 truth=0.900 wx=9203.5 wy=259656.3 drung=1488 slope=0.0000 depare=0.0-5.4 near_snd=4.5@1878m
+XB worst_site k=2 err=+4.200 z=5.400 truth=1.200 wx=9496.0 wy=259379.7 drung=1365 slope=0.0000 depare=0.0-5.4 near_snd=-1.0@-1m
+XB worst_site k=3 err=+4.200 z=5.400 truth=1.200 wx=9549.1 wy=259656.0 drung=1174 slope=0.0000 depare=0.0-5.4 near_snd=4.5@1782m
+XB worst_site k=4 err=+3.900 z=5.400 truth=1.500 wx=9883.3 wy=259313.1 drung=1083 slope=0.0000 depare=0.0-5.4 near_snd=3.6@1879m
+XB worst_site k=5 err=+3.900 z=5.400 truth=1.500 wx=9419.2 wy=259961.0 drung=1189 slope=0.0000 depare=0.0-5.4 near_snd=4.5@1518m
+XB iso level=2 truth_segs=171 recon_segs=7507 comps=36 tiny=0 length_m=1736417 turn_deg=38.06 truth_comps=5 truth_tiny=0 truth_length_m=6044 truth_turn_deg=8.70
+XB iso_dev recon_to_truth n=80819 mean=108840.039 p95=231345.025
+XB iso_dev truth_to_recon n=496 mean=616.384 p95=1921.024
+XB iso level=4 truth_segs=518 recon_segs=7462 comps=65 tiny=0 length_m=1713864 turn_deg=34.69 truth_comps=14 truth_tiny=0 truth_length_m=16272 truth_turn_deg=10.12
+XB iso_dev recon_to_truth n=79783 mean=104968.935 p95=228694.488
+XB iso_dev truth_to_recon n=1426 mean=598.944 p95=1881.336
+XB holdout level=9.1 l1=5.4 l2=10.9 strip=1 reach_m=3720.6 recon_br_n=72960 recon_br_mean=193.612 recon_br_p95=586.613 recon_un_n=44251 recon_un_mean=620.649 ref_br_n=83370 ref_br_mean=266.731 ref_br_p95=867.636 steiner=1024
+XB holdout_iso comps=44 tiny=0 turn_deg=18.85 ref_comps=67 ref_tiny=0 ref_turn_deg=11.69
+TIME wall=38.24 rss=287736
