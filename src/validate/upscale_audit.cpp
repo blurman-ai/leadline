@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <fstream>
+#include <functional>
 #include <sstream>
 
 #include "contour_tin.h"
@@ -64,6 +65,21 @@ struct Region
   double cx = 0.0, cy = 0.0, half = 0.0;
 };
 
+// One open/write/close pass over a diagnostic dump with the audit's silent-skip contract: a dump
+// whose file cannot be opened writes nothing (the audit is diagnostic output; failing the whole
+// audit run over an unwritable dump path would hide the numbers it exists to show). Shared by the
+// three writers below — the open/null-check/close prologue used to be pasted into each.
+void writeDump(const std::string &path, const std::function<void(std::FILE *)> &body)
+{
+  std::FILE *f = std::fopen(path.c_str(), "w");
+  if (!f)
+  {
+    return;
+  }
+  body(f);
+  std::fclose(f);
+}
+
 // Naive (P1) isobaths of tin at the chart's own levels, clipped to win (grid units). Only the P1
 // field is compared before/after: geomorph/aniso sections would need a rebuilt AnisoField over the
 // refined mesh, and even that field is a per-face ESTIMATE from the same P1 corners -- naive is the
@@ -71,42 +87,38 @@ struct Region
 void writeAuditSections(const std::string &path, const TinField &tin, const Quantizer &quant,
                         const std::vector<double> &levels, const Region &win)
 {
-  std::FILE *f = std::fopen(path.c_str(), "w");
-  if (!f)
-  {
-    return;
-  }
-  std::fprintf(f, "level,ax,ay,bx,by\n");
-  for (double lv : levels)
-  {
-    const IsoLevel iso = contourLevel(tin, lv);
-    for (const IsoSeg &s : iso.segs)
-    {
-      const double mx = 0.5 * (s.ax + s.bx), my = 0.5 * (s.ay + s.by);
-      if (std::fabs(mx - win.cx) > win.half || std::fabs(my - win.cy) > win.half)
-      {
-        continue;
-      }
-      std::fprintf(f, "%.3f,%.2f,%.2f,%.2f,%.2f\n", lv, quant.toWorldX(s.ax), quant.toWorldY(s.ay),
-                   quant.toWorldX(s.bx), quant.toWorldY(s.by));
-    }
-  }
-  std::fclose(f);
+  writeDump(path,
+            [&](std::FILE *f)
+            {
+              std::fprintf(f, "level,ax,ay,bx,by\n");
+              for (double lv : levels)
+              {
+                const IsoLevel iso = contourLevel(tin, lv);
+                for (const IsoSeg &s : iso.segs)
+                {
+                  const double mx = 0.5 * (s.ax + s.bx), my = 0.5 * (s.ay + s.by);
+                  if (std::fabs(mx - win.cx) > win.half || std::fabs(my - win.cy) > win.half)
+                  {
+                    continue;
+                  }
+                  std::fprintf(f, "%.3f,%.2f,%.2f,%.2f,%.2f\n", lv, quant.toWorldX(s.ax), quant.toWorldY(s.ay),
+                               quant.toWorldX(s.bx), quant.toWorldY(s.by));
+                }
+              }
+            });
 }
 
 void writeSteinerCsv(const std::string &path, const std::vector<SteinerPoint> &pts)
 {
-  std::FILE *f = std::fopen(path.c_str(), "w");
-  if (!f)
-  {
-    return;
-  }
-  std::fprintf(f, "x,y,z\n");
-  for (const SteinerPoint &p : pts)
-  {
-    std::fprintf(f, "%.2f,%.2f,%.3f\n", p.wx, p.wy, p.z);
-  }
-  std::fclose(f);
+  writeDump(path,
+            [&](std::FILE *f)
+            {
+              std::fprintf(f, "x,y,z\n");
+              for (const SteinerPoint &p : pts)
+              {
+                std::fprintf(f, "%.2f,%.2f,%.3f\n", p.wx, p.wy, p.z);
+              }
+            });
 }
 
 std::string slurp(const std::string &path)

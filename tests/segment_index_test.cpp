@@ -118,6 +118,24 @@ LL_TEST(segment_index_crosses_any_descends_from_root_in_packed_tree)
   CHECK(!idx.crossesAny(std::array<double, 2>{196, 50}, std::array<double, 2>{199, 50}));
 }
 
+LL_TEST(segment_index_nearest_with_id_reports_source_segment)
+{
+  std::vector<std::pair<Point, Point>> segs = {{{0, 0}, {100, 0}}, {{0, 500}, {100, 500}}, {{0, 900}, {100, 900}}};
+  SegmentIndex idx;
+  idx.build(segs);
+  std::array<double, 2> q{};
+  std::size_t id = 999;
+  REQUIRE(idx.nearestWithId({50, 480}, q, id));
+  CHECK(id == 1); // the middle segment owns the nearest point
+  CHECK(std::abs(q[1] - 500.0) < 1e-6);
+  // The id-bearing query agrees with plain nearest() on the same point.
+  std::array<double, 2> plain{};
+  REQUIRE(idx.nearest({50, 480}, plain));
+  CHECK(std::abs(plain[0] - q[0]) < 1e-9 && std::abs(plain[1] - q[1]) < 1e-9);
+  REQUIRE(idx.nearestWithId({50, -30}, q, id));
+  CHECK(id == 0);
+}
+
 LL_TEST(segment_index_empty_and_single)
 {
   SegmentIndex idx;

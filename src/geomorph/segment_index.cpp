@@ -243,13 +243,16 @@ std::pair<double, int> popMinHeap(std::vector<std::pair<double, int>> &heap)
 
 bool SegmentIndex::nearest(const Vec2 &p, Vec2 &out) const
 {
-  if (segs_.empty())
-  {
-    return false;
-  }
-  // Best-first descent: the heap pops the closest bbox first, so `bestD2` tightens quickly and any
-  // subtree with bboxDist2 > bestD2 cannot hold a closer segment (prune). `>` keeps equal-distance
-  // subtrees alive so the lowest-segment-index tie-break sees every equidistant candidate.
+  std::size_t segId = 0;
+  return nearestWithId(p, out, segId);
+}
+
+// Best-first descent returning the nearest segment's insertion ordinal: the heap pops the closest
+// bbox first, so `bestD2` tightens quickly and any subtree with bboxDist2 > bestD2 cannot hold a
+// closer segment (prune). `>` keeps equal-distance subtrees alive so the lowest-segment-index
+// tie-break sees every equidistant candidate.
+std::size_t SegmentIndex::nearestSeg(const Vec2 &p) const
+{
   std::vector<std::pair<double, int>> heap;
   double bestD2 = std::numeric_limits<double>::max();
   std::size_t bestSeg = 0;
@@ -271,7 +274,17 @@ bool SegmentIndex::nearest(const Vec2 &p, Vec2 &out) const
       pushChildren(p, n, heap);
     }
   }
-  projectOnSeg(p, segs_[bestSeg], out);
+  return bestSeg;
+}
+
+bool SegmentIndex::nearestWithId(const Vec2 &p, Vec2 &out, std::size_t &segId) const
+{
+  if (segs_.empty())
+  {
+    return false;
+  }
+  segId = nearestSeg(p);
+  projectOnSeg(p, segs_[segId], out);
   return true;
 }
 

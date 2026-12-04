@@ -808,4 +808,454 @@ StripBenchResult runCurvyBenchmark(const StripBenchOptions &opts)
   return runStripBenchmark(scene.chart, withLevel);
 }
 
+// ---- #157 worst-case probe: per-sample deviation records with situational features ----
+
+namespace
+{
+
+constexpr double kBendHalfWindowM = 250.0; // arc half-window of the bend feature
+constexpr double kCompNearRadiusM = 500.0; // planar radius of the component-count feature
+constexpr double kPiProbe = 3.14159265358979323846;
+
+// One bracketing-rung component in world metres with cumulative arc per vertex. `turn` holds the
+// SIGNED turning angle (degrees) at every interior vertex; endpoints of an open line keep 0.
+struct RungLine
+{
+  std::vector<std::array<double, 2>> pts;
+  std::vector<double> arc;  // cumulative arc per vertex, arc[0] = 0
+  std::vector<double> turn; // signed turning angle per vertex, degrees
+  bool closed = false;
+  double lengthM = 0.0; // full loop length for a closed line (incl. the closing segment)
+  std::array<double, 2> mn{};
+  std::array<double, 2> mx{};
+};
+
+// Id-aware nearest index over one rung: segment ordinal -> (line, segment position within the line).
+struct RungIndex
+{
+  SegmentIndex idx;
+  std::vector<RungLine> lines;
+  std::vector<int> segLine;
+  std::vector<int> segPos;
+};
+
+[[nodiscard]] double turnAtVertex(const std::vector<std::array<double, 2>> &pts, std::size_t i, std::size_t prev,
+                                  std::size_t next)
+{
+  const double a1 = std::atan2(pts[i][1] - pts[prev][1], pts[i][0] - pts[prev][0]);
+  const double a2 = std::atan2(pts[next][1] - pts[i][1], pts[next][0] - pts[i][0]);
+  double d = a2 - a1;
+  while (d > kPiProbe)
+  {
+    d -= 2.0 * kPiProbe;
+  }
+  while (d < -kPiProbe)
+  {
+    d += 2.0 * kPiProbe;
+  }
+  return d * 180.0 / kPiProbe;
+}
+
+// Signed turning per vertex; endpoints of an open line keep 0 (they have no two segments).
+void fillVertexTurns(RungLine &line)
+{
+  const std::size_t n = line.pts.size();
+  line.turn.assign(n, 0.0);
+  for (std::size_t i = 0; i < n; ++i)
+  {
+    const bool interior = line.closed || (i > 0 && i + 1 < n);
+    if (interior && n > 2)
+    {
+      line.turn[i] = turnAtVertex(line.pts, i, (i + n - 1) % n, (i + 1) % n);
+    }
+  }
+}
+
+[[nodiscard]] RungLine worldRungLine(const ContourLine &line, const Quantizer &quant)
+{
+  RungLine out;
+  out.closed = line.closed;
+  const std::size_t n = line.pts.size();
+  out.pts.reserve(n);
+  out.arc.assign(n, 0.0);
+  out.mn = {std::numeric_limits<double>::max(), std::numeric_limits<double>::max()};
+  out.mx = {std::numeric_limits<double>::lowest(), std::numeric_limits<double>::lowest()};
+  for (std::size_t i = 0; i < n; ++i)
+  {
+    out.pts.push_back({quant.toWorldX(line.pts[i].x), quant.toWorldY(line.pts[i].y)});
+    growBbox(out.mn, out.mx, out.pts.back());
+    if (i > 0)
+    {
+      out.arc[i] = out.arc[i - 1] + std::hypot(out.pts[i][0] - out.pts[i - 1][0], out.pts[i][1] - out.pts[i - 1][1]);
+    }
+  }
+  fillVertexTurns(out);
+  out.lengthM = out.arc.empty() ? 0.0 : out.arc.back();
+  if (out.closed && n > 1)
+  {
+    out.lengthM += std::hypot(out.pts[0][0] - out.pts[n - 1][0], out.pts[0][1] - out.pts[n - 1][1]);
+  }
+  return out;
+}
+
+// Index every segment of the rung's lines (closing segment of a ring included), recording the
+// owning line and the in-line position per insertion ordinal for the id-aware nearest query.
+void indexRungSegments(RungIndex &out)
+{
+  std::vector<std::pair<std::array<double, 2>, std::array<double, 2>>> segs;
+  for (std::size_t li = 0; li < out.lines.size(); ++li)
+  {
+    const RungLine &rl = out.lines[li];
+    const std::size_t nseg = rl.pts.size() - 1 + (rl.closed ? 1 : 0);
+    for (std::size_t k = 0; k < nseg; ++k)
+    {
+      segs.push_back({rl.pts[k], rl.pts[(k + 1) % rl.pts.size()]});
+      out.segLine.push_back(static_cast<int>(li));
+      out.segPos.push_back(static_cast<int>(k));
+    }
+  }
+  out.idx.build(segs);
+}
+
+[[nodiscard]] RungIndex buildRungIndex(const ContourGraph &graph, double level, const Quantizer &quant)
+{
+  RungIndex out;
+  for (const ContourLine &line : graph.lines)
+  {
+    if (std::abs(line.level - level) <= kEps && line.pts.size() >= 2)
+    {
+      out.lines.push_back(worldRungLine(line, quant));
+    }
+  }
+  indexRungSegments(out);
+  return out;
+}
+
+// Arc position of the nearest point on segment `pos` of `line`, given the query point.
+[[nodiscard]] double arcPositionOnLine(const RungLine &line, int pos, const std::array<double, 2> &p)
+{
+  const std::size_t i = static_cast<std::size_t>(pos);
+  const std::array<double, 2> &a = line.pts[i];
+  const std::array<double, 2> &b = line.pts[(i + 1) % line.pts.size()];
+  const double ex = b[0] - a[0];
+  const double ey = b[1] - a[1];
+  const double len2 = ex * ex + ey * ey;
+  double t = len2 > 0.0 ? ((p[0] - a[0]) * ex + (p[1] - a[1]) * ey) / len2 : 0.0;
+  t = std::clamp(t, 0.0, 1.0);
+  return line.arc[i] + t * std::sqrt(len2);
+}
+
+// Window bend statistics of the line's vertices inside the arc window [s-hw, s+hw]: `net` is the
+// absolute value of the SIGNED turning sum (coherent heading change of a real bend; digitization
+// wiggle cancels), `gross` the total absolute turning (small-scale contour roughness). A closed
+// line wraps the window around the loop; an open line clamps at its endpoints.
+struct WindowBend
+{
+  double netDeg = 0.0;
+  double grossDeg = 0.0;
+};
+
+[[nodiscard]] WindowBend windowTurningDeg(const RungLine &line, double s, double hw)
+{
+  double signedSum = 0.0;
+  double grossSum = 0.0;
+  for (std::size_t i = 0; i < line.pts.size(); ++i)
+  {
+    if (line.turn[i] == 0.0)
+    {
+      continue;
+    }
+    double delta = line.arc[i] - s;
+    if (line.closed && line.lengthM > kEps)
+    {
+      delta -= line.lengthM * std::floor(delta / line.lengthM + 0.5);
+    }
+    if (std::fabs(delta) <= hw)
+    {
+      signedSum += line.turn[i];
+      grossSum += std::fabs(line.turn[i]);
+    }
+  }
+  return WindowBend{std::fabs(signedSum), grossSum};
+}
+
+// Arc distance along the line to the nearer endpoint; -1 for a closed loop (no endpoint exists).
+[[nodiscard]] double endArcDist(const RungLine &line, double s)
+{
+  if (line.closed)
+  {
+    return -1.0;
+  }
+  return std::min(s, std::max(0.0, line.lengthM - s));
+}
+
+// Planar distance from p to the nearest segment of the line (closing segment included).
+[[nodiscard]] double lineMinDist(const RungLine &line, const std::array<double, 2> &p)
+{
+  double best = std::numeric_limits<double>::max();
+  const std::size_t nseg = line.pts.size() - 1 + (line.closed ? 1 : 0);
+  for (std::size_t k = 0; k < nseg; ++k)
+  {
+    const std::array<double, 2> &a = line.pts[k];
+    const std::array<double, 2> &b = line.pts[(k + 1) % line.pts.size()];
+    const double ex = b[0] - a[0];
+    const double ey = b[1] - a[1];
+    const double len2 = ex * ex + ey * ey;
+    double t = len2 > 0.0 ? ((p[0] - a[0]) * ex + (p[1] - a[1]) * ey) / len2 : 0.0;
+    t = std::clamp(t, 0.0, 1.0);
+    const double dx = a[0] + t * ex - p[0];
+    const double dy = a[1] + t * ey - p[1];
+    best = std::min(best, dx * dx + dy * dy);
+  }
+  return std::sqrt(best);
+}
+
+[[nodiscard]] double bboxDist(const RungLine &line, const std::array<double, 2> &p)
+{
+  const double dx = p[0] < line.mn[0] ? line.mn[0] - p[0] : (p[0] > line.mx[0] ? p[0] - line.mx[0] : 0.0);
+  const double dy = p[1] < line.mn[1] ? line.mn[1] - p[1] : (p[1] > line.mx[1] ? p[1] - line.mx[1] : 0.0);
+  return std::hypot(dx, dy);
+}
+
+// Cartographic soundings morphologically inside the strip (no width cap: the bracket-reach filter is
+// a measurement population cut, not a property of the seabed), in world metres.
+[[nodiscard]] std::vector<std::array<double, 2>> stripSoundingPoints(const SparseChart &chart, const SegmentIndex &l1,
+                                                                     const SegmentIndex &l2, const Quantizer &quant)
+{
+  std::vector<std::array<double, 2>> out;
+  for (const Sounding &s : chart.soundings)
+  {
+    if (s.role != SoundingRole::Cartographic)
+    {
+      continue;
+    }
+    const std::array<double, 2> p{quant.toWorldX(s.pos.x), quant.toWorldY(s.pos.y)};
+    const BracketGeom b = bracketAt(l1, l2, p);
+    if (insideBracket(b, p, -1.0))
+    {
+      out.push_back(p);
+    }
+  }
+  return out;
+}
+
+[[nodiscard]] double soundingDist(const std::vector<std::array<double, 2>> &soundings, const std::array<double, 2> &p)
+{
+  double best = std::numeric_limits<double>::max();
+  for (const std::array<double, 2> &s : soundings)
+  {
+    best = std::min(best, std::hypot(s[0] - p[0], s[1] - p[1]));
+  }
+  return best;
+}
+
+// Reference segments indexed through the same rung machinery so the nearest-hit ordinal maps back
+// to the reference component it belongs to (dir-0 refComp). `compOfLine` keeps the ORIGINAL
+// referenceLines index per kept line — degenerate one-point lines are skipped here exactly as in
+// referenceSamples, but the component annotation stays the reference's own numbering.
+struct RefIndex
+{
+  RungIndex rung;
+  std::vector<int> compOfLine;
+};
+
+[[nodiscard]] RefIndex buildRefIndex(const std::vector<ContourLine> &lines, const Quantizer &quant)
+{
+  RefIndex out;
+  for (std::size_t li = 0; li < lines.size(); ++li)
+  {
+    if (lines[li].pts.size() >= 2)
+    {
+      out.rung.lines.push_back(worldRungLine(lines[li], quant));
+      out.compOfLine.push_back(static_cast<int>(li));
+    }
+  }
+  indexRungSegments(out.rung);
+  return out;
+}
+
+// Reference-line samples at the bench's spacing rule, annotated with their component (dir-1 rows).
+struct CompSample
+{
+  std::array<double, 2> p;
+  int comp = -1;
+};
+
+void appendCompSamples(std::vector<CompSample> &out, const ContourLine &line, int comp, const Quantizer &quant,
+                       double stepM)
+{
+  const std::size_t nseg = line.pts.size() - 1 + (line.closed ? 1 : 0);
+  for (std::size_t k = 0; k < nseg; ++k)
+  {
+    const Point &pa = line.pts[k];
+    const Point &pb = line.pts[(k + 1) % line.pts.size()];
+    const double ax = quant.toWorldX(pa.x);
+    const double ay = quant.toWorldY(pa.y);
+    const double len = std::hypot(quant.toWorldX(pb.x) - ax, quant.toWorldY(pb.y) - ay);
+    const int n = std::max(1, static_cast<int>(std::ceil(len / std::max(stepM, 1.0e-6))));
+    for (int j = 0; j <= n; ++j)
+    {
+      const double t = static_cast<double>(j) / n;
+      out.push_back(CompSample{{ax + t * (quant.toWorldX(pb.x) - ax), ay + t * (quant.toWorldY(pb.y) - ay)}, comp});
+    }
+  }
+}
+
+[[nodiscard]] std::vector<CompSample> referenceSamples(const std::vector<ContourLine> &lines, const Quantizer &quant,
+                                                       double stepM)
+{
+  std::vector<CompSample> out;
+  for (std::size_t li = 0; li < lines.size(); ++li)
+  {
+    if (lines[li].pts.size() >= 2)
+    {
+      appendCompSamples(out, lines[li], static_cast<int>(li), quant, stepM);
+    }
+  }
+  return out;
+}
+
+// Everything precomputed once for the per-sample feature fill.
+struct ProbeGeo
+{
+  RungIndex shallow;
+  RungIndex deep;
+  SegmentIndex reconIdx;
+  RefIndex ref;
+  std::vector<std::array<double, 2>> soundings;
+  double reachM = -1.0;
+};
+
+struct NearestRungHit
+{
+  BracketGeom geom;
+  std::size_t shallowSeg = 0;
+  std::size_t deepSeg = 0;
+};
+
+[[nodiscard]] NearestRungHit hitAt(const ProbeGeo &geo, const std::array<double, 2> &p)
+{
+  NearestRungHit hit;
+  hit.geom.have = geo.shallow.idx.nearestWithId(p, hit.geom.q1, hit.shallowSeg) &&
+                  geo.deep.idx.nearestWithId(p, hit.geom.q2, hit.deepSeg);
+  if (hit.geom.have)
+  {
+    hit.geom.d1 = std::hypot(hit.geom.q1[0] - p[0], hit.geom.q1[1] - p[1]);
+    hit.geom.d2 = std::hypot(hit.geom.q2[0] - p[0], hit.geom.q2[1] - p[1]);
+  }
+  return hit;
+}
+
+// Deviation-vector decomposition along the local strip frame: cross = shallow→deep direction of the
+// bracket (positive deep-ward), along = its perpendicular. Degenerate width zeroes both.
+void stripComponents(StripProbeSample &s, const BracketGeom &b, const std::array<double, 2> &nearestOpp)
+{
+  const double w = bracketWidth(b);
+  if (w <= kEps)
+  {
+    return;
+  }
+  const double ux = (b.q2[0] - b.q1[0]) / w;
+  const double uy = (b.q2[1] - b.q1[1]) / w;
+  const double vx = nearestOpp[0] - s.x;
+  const double vy = nearestOpp[1] - s.y;
+  s.crossM = vx * ux + vy * uy;
+  s.alongM = -vx * uy + vy * ux;
+}
+
+// Bend/end features of the nearest bracketing contour: the nearer rung owns the sample locally.
+void bendFeatures(StripProbeSample &s, const ProbeGeo &geo, const NearestRungHit &hit, const std::array<double, 2> &p)
+{
+  const bool useShallow = hit.geom.d1 <= hit.geom.d2;
+  const RungIndex &rung = useShallow ? geo.shallow : geo.deep;
+  const std::size_t seg = useShallow ? hit.shallowSeg : hit.deepSeg;
+  const RungLine &line = rung.lines[static_cast<std::size_t>(rung.segLine[seg])];
+  const double arcPos = arcPositionOnLine(line, rung.segPos[seg], p);
+  const WindowBend wb = windowTurningDeg(line, arcPos, kBendHalfWindowM);
+  s.bendDeg = wb.netDeg;
+  s.wigDeg = wb.grossDeg;
+  s.endDistM = endArcDist(line, arcPos);
+}
+
+// Branching of the strip at the sample: distinct components of each rung near the sample's OWN hit
+// point on that rung. Centering on the hit (not the sample) keeps the measure independent of the
+// strip width: an unbranched strip scores 1/1 however wide it is, a split rung scores >=2.
+void branchFeatures(StripProbeSample &s, const ProbeGeo &geo, const NearestRungHit &hit)
+{
+  for (const RungLine &line : geo.shallow.lines)
+  {
+    if (bboxDist(line, hit.geom.q1) <= kCompNearRadiusM && lineMinDist(line, hit.geom.q1) <= kCompNearRadiusM)
+    {
+      ++s.branchShallow;
+    }
+  }
+  for (const RungLine &line : geo.deep.lines)
+  {
+    if (bboxDist(line, hit.geom.q2) <= kCompNearRadiusM && lineMinDist(line, hit.geom.q2) <= kCompNearRadiusM)
+    {
+      ++s.branchDeep;
+    }
+  }
+}
+
+[[nodiscard]] StripProbeSample probeOne(const ProbeGeo &geo, const std::array<double, 2> &p, int direction, int ownComp)
+{
+  StripProbeSample s;
+  s.direction = direction;
+  s.x = p[0];
+  s.y = p[1];
+  const NearestRungHit hit = hitAt(geo, p);
+  s.bracketed = insideBracket(hit.geom, p, geo.reachM);
+  const SegmentIndex &opp = direction == 0 ? geo.ref.rung.idx : geo.reconIdx;
+  std::array<double, 2> q{};
+  std::size_t oppSeg = 0;
+  if (!opp.nearestWithId(p, q, oppSeg))
+  {
+    return s;
+  }
+  s.devM = std::hypot(q[0] - p[0], q[1] - p[1]);
+  s.sndDistM = soundingDist(geo.soundings, p);
+  if (!hit.geom.have)
+  {
+    return s;
+  }
+  s.widthM = bracketWidth(hit.geom);
+  const double dsum = hit.geom.d1 + hit.geom.d2;
+  s.u = dsum > kEps ? hit.geom.d1 / dsum : 0.0;
+  s.refComp = direction == 1 ? ownComp : geo.ref.compOfLine[static_cast<std::size_t>(geo.ref.rung.segLine[oppSeg])];
+  stripComponents(s, hit.geom, q);
+  bendFeatures(s, geo, hit, p);
+  branchFeatures(s, geo, hit);
+  return s;
+}
+
+} // namespace
+
+std::vector<StripProbeSample> probeStripSamples(const StripBenchResult &bench, double stepM)
+{
+  std::vector<StripProbeSample> out;
+  if (!bench.mesh.has_value() || !bench.haveStrip || bench.reconstruction.empty())
+  {
+    return out;
+  }
+  const Quantizer &quant = bench.mesh->quant;
+  const ContourGraph graph = buildContourGraph(bench.fullChart);
+  ProbeGeo geo;
+  geo.shallow = buildRungIndex(graph, bench.l1, quant);
+  geo.deep = buildRungIndex(graph, bench.l2, quant);
+  geo.reconIdx = indexSegs(toWorld(bench.reconstruction, quant));
+  geo.ref = buildRefIndex(bench.referenceLines, quant);
+  geo.soundings = stripSoundingPoints(bench.fullChart, geo.shallow.idx, geo.deep.idx, quant);
+  geo.reachM = bench.bracketReachM;
+  for (const std::array<double, 2> &p : sampleWorld(bench.reconstruction, quant, stepM))
+  {
+    out.push_back(probeOne(geo, p, 0, -1));
+  }
+  for (const CompSample &cs : referenceSamples(bench.referenceLines, quant, stepM))
+  {
+    out.push_back(probeOne(geo, cs.p, 1, cs.comp));
+  }
+  return out;
+}
+
 } // namespace leadline

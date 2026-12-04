@@ -11,6 +11,10 @@
 namespace leadline
 {
 
+// Grow an axis-aligned bounding box [mn, mx] to include p. Shared tiny geometry helper (the index's
+// own packing and validate/strip_bench's per-component boxes).
+void growBbox(std::array<double, 2> &mn, std::array<double, 2> &mx, const std::array<double, 2> &p);
+
 // Static STR-packed R-tree over 2D segments for nearest-point and crossing queries (#150).
 // `nearestPointOnLines` scans every segment of a level per query; the Hormann profile needs 2 rung
 // queries + 2-4 slope queries per sample, per face, per pass — ~1e10 distance tests on a 20k-vertex
@@ -44,6 +48,11 @@ public:
   // Nearest point on any indexed segment (grid units); false when the index is empty.
   [[nodiscard]] bool nearest(const std::array<double, 2> &p, std::array<double, 2> &out) const;
 
+  // Same query additionally reporting the insertion-order index of the segment the nearest point
+  // lies on, so callers can map hits back to source geometry (polyline/component identity).
+  [[nodiscard]] bool nearestWithId(const std::array<double, 2> &p, std::array<double, 2> &out,
+                                   std::size_t &segId) const;
+
   // Proper crossing of the open segment p->q with any indexed segment (endpoint touches do not
   // count as crossing). Grid units.
   [[nodiscard]] bool crossesAny(const std::array<double, 2> &p, const std::array<double, 2> &q) const;
@@ -64,6 +73,7 @@ private:
   void appendNode(const Node &n);
   [[nodiscard]] static double bboxDist2(const std::array<double, 2> &p, const Node &n);
   [[nodiscard]] static bool bboxOverlap(const Node &n, const std::array<double, 2> &p, const std::array<double, 2> &q);
+  [[nodiscard]] std::size_t nearestSeg(const std::array<double, 2> &p) const;
   void leafBest(const std::array<double, 2> &p, const Node &n, double &bestD2, std::size_t &bestSeg) const;
   void pushChildren(const std::array<double, 2> &p, const Node &n, std::vector<std::pair<double, int>> &heap) const;
   [[nodiscard]] bool leafCrosses(const std::array<double, 2> &p, const std::array<double, 2> &q, const Node &n) const;

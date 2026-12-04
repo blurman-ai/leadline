@@ -347,6 +347,10 @@ target_link_libraries(strip_lab PRIVATE leadline_core)
 add_executable(lines_first_lab tools/lines_first_lab.cpp)
 target_link_libraries(lines_first_lab PRIVATE leadline_core)
 
+# --- #157: naive worst-case probe (per-sample strip measurement rows for analyze_naive_worst.py) ---
+add_executable(naive_worst_probe tools/naive_worst_probe.cpp)
+target_link_libraries(naive_worst_probe PRIVATE leadline_core)
+
 # --- lab: real DTM fixture -> sparse chart (trench_80 etc.) -------------------------
 add_executable(grid_to_chart tools/grid_to_chart.cpp)
 target_link_libraries(grid_to_chart PRIVATE leadline_core)

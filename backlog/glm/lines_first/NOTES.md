@@ -190,3 +190,8 @@ current fused construction to insertion. The next unit is support-gated fallback
 construction; only after that should spatially variable t or transfer to US3EC08M be interpreted.
 Those optional probes were not run in this phase because the support/artifact failure is already
 first-order and would contaminate both measurements.
+
+## Probe worklog
+
+- start: branch bb/probe-naive-worst off 5cba131; builds current; read NOTES/strip_bench/lines_first_lab/iso_eye; probe design: per-sample feature emission in strip_bench + naive_worst_probe tool + committed python analysis.
+- M1 ready: per-sample emission via probeStripSamples in strip_bench + naive_worst_probe tool + analyze_naive_worst.py; reproduction exact (141.368/374.303 dir0, 130.432/318.537 dir1); verification: width/u/snd/bend/end all match independent python brute force on 5 samples incl. both worst; archcheck duplication 61<=64 after upscale_audit writeDump dedup and rung-index reuse; bend redesigned to net signed turning + wig (abs-sum was digitization wiggle, mean 15.7deg per 43m vertex); compn replaced by brsh/brdp (compn was width-confounded).

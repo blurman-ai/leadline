@@ -210,4 +210,34 @@ struct ComponentCoverage
 // nearest point on the constructed segment set is within `radiusM`. No arc is invented across components.
 [[nodiscard]] std::vector<ComponentCoverage> coverageByReferenceComponent(const CoverageMeasureInput &input);
 
+// Per-sample diagnostic record of the hidden-isobath deviation measurement (#157 worst-case probe).
+// Every position/distance is world metres. The features are measurable situational descriptors of the
+// sample location so the deviation distribution can be decomposed by morphology instead of only
+// summarized: WHERE the error lives, not just how large it is. `direction`: 0 = reconstruction walks
+// toward the reference (placement), 1 = reference walks toward the reconstruction (coverage-included).
+struct StripProbeSample
+{
+  int direction = 0;
+  bool bracketed = false; // inside the same bracket population filter as the bench summary
+  double x = 0.0;
+  double y = 0.0;
+  double devM = 0.0;     // nearest distance to the opposite line set
+  double crossM = 0.0;   // deviation-vector component along the local shallow→deep direction (signed)
+  double alongM = 0.0;   // deviation-vector component along the strip (signed; axis orientation arbitrary)
+  double widthM = 0.0;   // local strip width: distance between the nearest points on the two rungs
+  double u = 0.0;        // normalized cross-strip position d1/(d1+d2); 0 on shallow rung, 1 on deep
+  double sndDistM = 0.0; // planar distance to the nearest strip sounding (cartographic, in-strip)
+  double bendDeg = 0.0;  // |net heading change| of the nearest bracketing contour over ±250 m of arc (deg)
+  double wigDeg = 0.0;   // total |turning| over the same window — small-scale contour roughness (deg)
+  double endDistM = 0.0; // arc distance along that contour to its nearest endpoint; -1 on a closed line
+  int branchShallow = 0; // distinct shallow-rung components within 500 m of the sample's shallow hit
+  int branchDeep = 0;    // distinct deep-rung components within 500 m of the sample's deep hit
+  int refComp = -1;      // reference component: own (dir 1) or of the nearest reference point (dir 0)
+};
+
+// The bench measurement exploded into per-sample rows. Population classification (bracket reach,
+// step) is exactly the bench's own, so per-direction means over the bracketed rows reproduce the
+// summary numbers of `bench`. Empty when the bench has no strip or no mesh.
+[[nodiscard]] std::vector<StripProbeSample> probeStripSamples(const StripBenchResult &bench, double stepM);
+
 } // namespace leadline
