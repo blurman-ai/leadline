@@ -28,6 +28,17 @@ struct Args
   bool help = false;
 };
 
+struct EvalContext
+{
+  const SparseChart &chart;
+  const std::vector<Segment> &reference;
+  const Quantizer &quant;
+  double l1 = 0.0;
+  double l2 = 0.0;
+  double stepM = 10.0;
+  double reachM = 0.0;
+};
+
 Args parse(int argc, char **argv)
 {
   Args a;
@@ -101,6 +112,28 @@ void writeStats(std::ofstream &f, const char *name, const MorphResult &morph, co
     << rev.mean << " ref2line_p95 " << rev.p95 << " ref2line_max " << rev.max << '\n';
 }
 
+BracketedLineEval evalSegments(const std::vector<Segment> &segs, const EvalContext &ctx)
+{
+  const BracketedLineQuery query{ctx.chart, segs, ctx.reference, ctx.quant, ctx.l1, ctx.l2, ctx.stepM, ctx.reachM};
+  return bracketedLineDeviation(query);
+}
+
+void writeBracketStats(std::ofstream &f, const char *name, const std::vector<Segment> &segs, const EvalContext &ctx)
+{
+  const BracketedLineEval eval = evalSegments(segs, ctx);
+  f << "BRACKET " << name << " reach_m " << eval.bracketReachM << " line_b_n " << eval.lineBracketed.n
+    << " line_b_mean " << eval.lineBracketed.mean << " line_b_p95 " << eval.lineBracketed.p95 << " line_b_max "
+    << eval.lineBracketed.max << " ref_b_n " << eval.refBracketed.n << " ref_b_mean " << eval.refBracketed.mean
+    << " ref_b_p95 " << eval.refBracketed.p95 << " ref_b_max " << eval.refBracketed.max << " cover100 "
+    << eval.refCover100 << " cover250 " << eval.refCover250 << " cover500 " << eval.refCover500 << " line_u_n "
+    << eval.lineUnbounded.n << " ref_u_n " << eval.refUnbounded.n << '\n';
+}
+
+void writeBracketMorph(std::ofstream &f, const char *name, const MorphResult &morph, const EvalContext &ctx)
+{
+  writeBracketStats(f, name, morphSegments(morph, ctx.quant), ctx);
+}
+
 bool neighbours(const ContourGraph &g, double holdout, double &l1, double &l2)
 {
   const auto it = std::lower_bound(g.levels.begin(), g.levels.end(), holdout);
@@ -148,6 +181,18 @@ int main(int argc, char **argv)
   const MorphResult mutual = buildMorphLines(chart, l1, l2, fraction, CorrMethod::Mutual);
   const MorphResult midline = buildMorphLines(chart, l1, l2, 0.5, CorrMethod::Nearest);
 
+  StripBenchOptions benchOpts;
+  benchOpts.holdoutLevel = holdout;
+  benchOpts.sampleStepM = args.stepM;
+  benchOpts.densify = StripDensify::Naive;
+  const StripBenchResult naive = runStripBenchmark(chart, benchOpts);
+  if (!naive.mesh.has_value() || !naive.haveStrip)
+  {
+    std::fprintf(stderr, "naive surface control has no usable %.6g bracket\n", holdout);
+    return 1;
+  }
+  const EvalContext evalCtx{chart, held.referenceSegments, quant, l1, l2, args.stepM, naive.bracketReachM};
+
   std::ofstream f(args.out);
   if (!f)
   {
@@ -156,14 +201,21 @@ int main(int argc, char **argv)
   }
   f.precision(12);
   f << "META chart " << args.chart << " holdout " << holdout << " l1 " << l1 << " l2 " << l2 << " fraction " << fraction
-    << " step_m " << args.stepM << " oracle_ceiling_m 4.10 oracle_context GR4APP12_budget16384_bracketed\n";
+    << " step_m " << args.stepM << " bracket_reach_m " << naive.bracketReachM
+    << " oracle_ceiling_m 4.10 oracle_context GR4APP12_budget16384_bracketed\n";
   writeStats(f, "nearest", nearest, held.referenceSegments, quant, args.stepM);
   writeStats(f, "normal_ray", normal, held.referenceSegments, quant, args.stepM);
   writeStats(f, "mutual", mutual, held.referenceSegments, quant, args.stepM);
   writeStats(f, "midline_nearest_t05", midline, held.referenceSegments, quant, args.stepM);
+  writeBracketStats(f, "naive_surface", naive.reconstruction, evalCtx);
+  writeBracketMorph(f, "nearest", nearest, evalCtx);
+  writeBracketMorph(f, "normal_ray", normal, evalCtx);
+  writeBracketMorph(f, "mutual", mutual, evalCtx);
+  writeBracketMorph(f, "midline_nearest_t05", midline, evalCtx);
   writeSegments(f, "L1", l1segs, quant);
   writeSegments(f, "L2", l2segs, quant);
   writeSegments(f, "REF", held.referenceSegments, quant);
+  writeSegments(f, "NAIVE", naive.reconstruction, quant);
   writeMorph(f, "NEAREST", nearest);
   writeMorph(f, "NORMAL", normal);
   writeMorph(f, "MUTUAL", mutual);

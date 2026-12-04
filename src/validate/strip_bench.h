@@ -81,6 +81,23 @@ struct StripDevStats
   double worstY = 0.0;
 };
 
+// Bracketed hidden-line evaluation for ANY line geometry (constructed morph line or extracted surface
+// contour). The bracket filter is the same one runStripBenchmark applies: nearest points on l1/l2,
+// projection inside q1->q2, and the strip-width reach. The coverage fields are fractions of the
+// bracketed REFERENCE samples whose nearest line point is within 100/250/500 m; they make absence
+// visible instead of letting a sparse-but-well-placed line win on forward deviation alone.
+struct BracketedLineEval
+{
+  double bracketReachM = -1.0; // < 0 means no width cap, projection still required
+  StripDevStats lineBracketed;
+  StripDevStats lineUnbounded;
+  StripDevStats refBracketed;
+  StripDevStats refUnbounded;
+  double refCover100 = 0.0;
+  double refCover250 = 0.0;
+  double refCover500 = 0.0;
+};
+
 // Densification applied to the thinned chart before reconstruction. Naive keeps the #145 baseline
 // (production P1 mesh, default); StripRefine densifies it with #146 strip-aware profile-z Steiner
 // points; StripRelax (#147) additionally relaxes the Steiner depths toward interior soundings;
@@ -165,5 +182,25 @@ struct StripBenchResult
 // geometry). This is the primitive the bench uses for both directions.
 [[nodiscard]] StripDevStats deviationStats(const std::vector<Segment> &from, const std::vector<Segment> &to,
                                            const Quantizer &quant, double stepM);
+
+// Input bundle for arbitrary hidden-rung line evaluation. `chart` supplies only the l1/l2 rung geometry
+// (it may be the full chart). `bracketReachM > 0` fixes one common reach for method comparisons, `0`
+// repeats the bench's auto reach (2 x median strip width estimated from the evaluated line), and `< 0`
+// disables the width cap. References are borrowed for the duration of the call.
+struct BracketedLineQuery
+{
+  const SparseChart &chart;
+  const std::vector<Segment> &line;
+  const std::vector<Segment> &reference;
+  const Quantizer &quant;
+  double l1 = 0.0;
+  double l2 = 0.0;
+  double sampleStepM = 10.0;
+  double bracketReachM = 0.0;
+};
+
+// Evaluate arbitrary hidden-rung line segments against the held-out reference on the #145 bracketed
+// population. This is the line-level counterpart of runStripBenchmark's reconstruction measurement.
+[[nodiscard]] BracketedLineEval bracketedLineDeviation(const BracketedLineQuery &query);
 
 } // namespace leadline

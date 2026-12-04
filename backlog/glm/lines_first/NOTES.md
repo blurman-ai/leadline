@@ -122,3 +122,5 @@ Execution plan:
 Worklog:
 - Started Debug and Release builds in background; wrote this execution plan before deeper analysis.
 - Completed the mandated read-in: task addendum, phase-1 notes, `contour_morph.h`, and `strip_bench.h`.
+- Debug and Release baseline builds completed successfully; starting measurement-harness implementation.
+- M1 harness baseline on GR4APP12: naive 141.368/130.432 m bracketed line/ref means, nearest backbone 275.298/251.432 m; nearest coverage100/250/500 = 0.296/0.641/0.869 vs naive 0.466/0.880/0.992.

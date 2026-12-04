@@ -17,7 +17,7 @@ for line in open(inp):
         rows.append((p[1], [float(x) for x in p[2:6]]))
     elif p[0] == "META":
         meta = {p[i]: p[i + 1] for i in range(1, len(p) - 1, 2)}
-    elif p[0] == "SUMMARY":
+    elif p[0] in ("SUMMARY", "BRACKET"):
         summary.append(line.strip())
 
 def draw(tagset, suffix, center=None, half=2500.0):
@@ -35,7 +35,8 @@ def draw(tagset, suffix, center=None, half=2500.0):
     styles = {"L1": ("#1f77b4", 1.1, "50 m"), "L2": ("#9467bd", 1.1, "200 m"),
               "REF": ("#2ca02c", 1.6, "true hidden 100 m"), "NEAREST": ("#d62728", 1.0, "nearest morph"),
               "NORMAL": ("#ff7f0e", 1.0, "normal-ray morph"), "MUTUAL": ("#8c564b", 1.0, "mutual morph"),
-              "MIDLINE": ("#7f7f7f", 1.0, "nearest midpoint")}
+              "MIDLINE": ("#7f7f7f", 1.0, "nearest midpoint"), "NAIVE": ("#17becf", 1.0, "naive surface"),
+              "FUSED": ("#e377c2", 1.4, "sounding-fused line")}
     for tag in tagset:
         color, width, label = styles[tag]
         first = True
@@ -50,11 +51,11 @@ def draw(tagset, suffix, center=None, half=2500.0):
     ax.legend(loc="best", fontsize=8); ax.grid(alpha=0.2)
     fig.tight_layout(); fig.savefig(f"{outbase}_{suffix}.png", dpi=150); plt.close(fig)
 
-alltags = ["L1", "L2", "REF", "NEAREST", "NORMAL", "MUTUAL", "MIDLINE"]
+alltags = ["L1", "L2", "REF", "NEAREST", "NORMAL", "MUTUAL", "MIDLINE", "NAIVE", "FUSED"]
 draw(alltags, "overview")
-draw(["L1", "L2", "REF", "NEAREST", "MIDLINE"], "nearest_overview")
-draw(["L1", "L2", "REF", "NEAREST", "MIDLINE"], "nearest_zoom_west", center=(9000.0, 16000.0), half=4500.0)
-draw(["L1", "L2", "REF", "NEAREST", "MIDLINE"], "nearest_zoom_east", center=(21000.0, 30000.0), half=5500.0)
+draw(["L1", "L2", "REF", "NEAREST", "MIDLINE", "NAIVE", "FUSED"], "nearest_overview")
+draw(["L1", "L2", "REF", "NEAREST", "MIDLINE", "NAIVE", "FUSED"], "nearest_zoom_west", center=(9000.0, 16000.0), half=4500.0)
+draw(["L1", "L2", "REF", "NEAREST", "MIDLINE", "NAIVE", "FUSED"], "nearest_zoom_east", center=(21000.0, 30000.0), half=5500.0)
 # Fixed development zooms on large coherent GR4APP12 structures, plus worst-region windows selected
 # only from chart geometry extents (truth is never used to tune construction).
 draw(alltags, "zoom_west", center=(9000.0, 16000.0), half=4500.0)

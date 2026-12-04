@@ -227,6 +227,59 @@ LL_TEST(strip_bench_real_chart_runs_unbracketed)
   CHECK(std::isfinite(r.reconUnbounded.max));
 }
 
+// #156 phase-2 harness primitive: arbitrary constructed lines use the same bracketed population as
+// the surface bench, and reverse coverage is explicit at the reporting radii. On parallel rungs the
+// answer is exact: the width cap is twice the local strip width and a 13 m offset is 13 m everywhere.
+LL_TEST(strip_bench_bracketed_line_eval_known_geometry)
+{
+  SparseChart chart;
+  chart.scaleX = 1.0;
+  chart.scaleY = 1.0;
+  Contour shallow;
+  shallow.level = 50.0;
+  shallow.segments.push_back(Segment{Point{0, 0}, Point{100, 0}});
+  Contour deep;
+  deep.level = 200.0;
+  deep.segments.push_back(Segment{Point{0, 500}, Point{100, 500}});
+  chart.contours = {shallow, deep};
+  const Quantizer q(1.0, 0.0, 0.0);
+  const std::vector<Segment> reference{{Point{0, 167}, Point{100, 167}}};
+  const std::vector<Segment> line{{Point{0, 180}, Point{100, 180}}};
+
+  const BracketedLineQuery query{chart, line, reference, q, 50.0, 200.0, 10.0, 0.0};
+  const BracketedLineEval eval = bracketedLineDeviation(query);
+  CHECK(eval.bracketReachM == 1000.0);
+  CHECK(eval.lineBracketed.n == 11);
+  CHECK(eval.refBracketed.n == 11);
+  CHECK(std::abs(eval.lineBracketed.mean - 13.0) < 1e-12);
+  CHECK(std::abs(eval.refBracketed.mean - 13.0) < 1e-12);
+  CHECK(eval.refCover100 == 1.0);
+  CHECK(eval.refCover250 == 1.0);
+  CHECK(eval.refCover500 == 1.0);
+  CHECK(eval.lineUnbounded.n == 0);
+  CHECK(eval.refUnbounded.n == 0);
+}
+
+// The public line evaluator is not a parallel metric: with the bench reach fixed, it reproduces the
+// bench's own reconstruction statistics exactly on the same input segments.
+LL_TEST(strip_bench_bracketed_line_eval_reproduces_bench_filter)
+{
+  StripBenchOptions opts;
+  opts.sampleStepM = 20.0;
+  const StripBenchResult bench = runCurvyBenchmark(opts);
+  REQUIRE(bench.mesh.has_value());
+  const CurvyScene scene = buildCurvyScene();
+  const BracketedLineQuery query{
+      scene.chart, bench.reconstruction, bench.referenceSegments, bench.mesh->quant, bench.l1,
+      bench.l2,    opts.sampleStepM,     bench.bracketReachM};
+  const BracketedLineEval eval = bracketedLineDeviation(query);
+  CHECK(sameStats(eval.lineBracketed, bench.reconBracketed));
+  CHECK(sameStats(eval.lineUnbounded, bench.reconUnbounded));
+  CHECK(sameStats(eval.refBracketed, bench.refBracketed));
+  CHECK(sameStats(eval.refUnbounded, bench.refUnbounded));
+  CHECK(eval.bracketReachM == bench.bracketReachM);
+}
+
 // #154 shape axis: the hold-out bench must measure the surface a variant actually builds. The
 // scheduler mode runs the canonical scheduler on the THINNED chart, reconstructs the hidden rung
 // through the scheduler's own TIN, and reports the appended tail as provenance. Deterministic.

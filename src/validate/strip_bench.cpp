@@ -275,6 +275,12 @@ struct BracketGeom
   return values[values.size() / 2];
 }
 
+[[nodiscard]] double widthReach(const std::vector<double> &widths)
+{
+  const double reach = 2.0 * median(widths);
+  return reach > 0.0 ? reach : -1.0;
+}
+
 double curvyDepth(double x, double y)
 {
   const double base = 1.0 + 0.020 * y; // rungs 5/10/15 cross at y = 200/450/700 m
@@ -652,40 +658,129 @@ BracketPopulation bracketPopulation(const BracketLines &lines, const std::vector
   return out;
 }
 
-double pickReach(const StripBenchOptions &opts, const std::vector<double> &widths)
+struct LineEvalGeometry
 {
-  const double reach = opts.bracketReachM > 0.0 ? opts.bracketReachM : 2.0 * median(widths);
-  return reach > 0.0 ? reach : -1.0; // -1: no width filter, but still project inside q1->q2
+  const SegmentIndex &l1;
+  const SegmentIndex &l2;
+  const SegmentIndex &line;
+  const SegmentIndex &ref;
+};
+
+struct EvalAccum
+{
+  DistAccum lineB;
+  DistAccum lineU;
+  DistAccum refB;
+  DistAccum refU;
+  int refBn = 0;
+  int cover100 = 0;
+  int cover250 = 0;
+  int cover500 = 0;
+
+  void addLine(bool inside, double d, const std::array<double, 2> &p) { (inside ? lineB : lineU).add(d, p); }
+
+  void addRef(bool inside, double d, const std::array<double, 2> &p)
+  {
+    refBn += inside ? 1 : 0;
+    cover100 += inside && d <= 100.0 ? 1 : 0;
+    cover250 += inside && d <= 250.0 ? 1 : 0;
+    cover500 += inside && d <= 500.0 ? 1 : 0;
+    (inside ? refB : refU).add(d, p);
+  }
+
+  [[nodiscard]] double coverFraction(int hits) const
+  {
+    return refBn > 0 ? static_cast<double>(hits) / static_cast<double>(refBn) : 0.0;
+  }
+
+  [[nodiscard]] BracketedLineEval finish() const
+  {
+    BracketedLineEval out;
+    out.lineBracketed = lineB.finish();
+    out.lineUnbounded = lineU.finish();
+    out.refBracketed = refB.finish();
+    out.refUnbounded = refU.finish();
+    out.refCover100 = coverFraction(cover100);
+    out.refCover250 = coverFraction(cover250);
+    out.refCover500 = coverFraction(cover500);
+    return out;
+  }
+};
+
+struct EvalInput
+{
+  const BracketLines &lines;
+  const BracketPopulation &pop;
+  const std::vector<std::array<double, 2>> &linePts;
+  const std::vector<std::array<double, 2>> &refPts;
+  const SegmentIndex &lineIdx;
+  const SegmentIndex &refIdx;
+  double reachM = -1.0;
+};
+
+BracketedLineEval evaluateSamples(const EvalInput &in)
+{
+  EvalAccum acc;
+  for (std::size_t k = 0; k < in.linePts.size(); ++k)
+  {
+    const std::array<double, 2> &p = in.linePts[k];
+    acc.addLine(insideBracket(in.pop.geom[k], p, in.reachM), nearestDistance(in.refIdx, p), p);
+  }
+  for (const std::array<double, 2> &p : in.refPts)
+  {
+    const bool inside = insideBracket(bracketAt(in.lines.l1, in.lines.l2, p), p, in.reachM);
+    acc.addRef(inside, nearestDistance(in.lineIdx, p), p);
+  }
+  BracketedLineEval out = acc.finish();
+  out.bracketReachM = in.reachM;
+  return out;
 }
 
-void fillStrip(StripBenchResult &res, const BracketLines &lines, const std::vector<std::array<double, 2>> &reconPts,
-               const std::vector<std::array<double, 2>> &refPts, const BracketPopulation &pop)
+double resolveReach(double requested, const std::vector<double> &widths)
 {
-  const SegmentIndex refIdx = indexSegs(toWorld(res.referenceSegments, res.mesh->quant));
-  const SegmentIndex reconIdx = indexSegs(toWorld(res.reconstruction, res.mesh->quant));
-  DistAccum rb;
-  DistAccum ru;
-  DistAccum fb;
-  DistAccum fu;
-  for (std::size_t k = 0; k < reconPts.size(); ++k)
-  {
-    const std::array<double, 2> &p = reconPts[k];
-    DistAccum &acc = insideBracket(pop.geom[k], p, res.bracketReachM) ? rb : ru;
-    acc.add(nearestDistance(refIdx, p), p);
-  }
-  for (const std::array<double, 2> &p : refPts)
-  {
-    DistAccum &acc = insideBracket(bracketAt(lines.l1, lines.l2, p), p, res.bracketReachM) ? fb : fu;
-    acc.add(nearestDistance(reconIdx, p), p);
-  }
-  res.reconBracketed = rb.finish();
-  res.reconUnbounded = ru.finish();
-  res.refBracketed = fb.finish();
-  res.refUnbounded = fu.finish();
+  return requested != 0.0 ? requested : widthReach(widths);
+}
+
+BracketedLineEval evaluateLineSamples(const LineEvalGeometry &geom, const std::vector<std::array<double, 2>> &linePts,
+                                      const std::vector<std::array<double, 2>> &refPts, double requestedReach)
+{
+  const BracketLines lines{geom.l1, geom.l2};
+  const BracketPopulation pop = bracketPopulation(lines, linePts);
+  const double reach = resolveReach(requestedReach, pop.widths);
+  const EvalInput input{lines, pop, linePts, refPts, geom.line, geom.ref, reach};
+  return evaluateSamples(input);
+}
+
+void copyEval(StripBenchResult &res, const BracketedLineEval &eval)
+{
+  res.bracketReachM = eval.bracketReachM;
+  res.reconBracketed = eval.lineBracketed;
+  res.reconUnbounded = eval.lineUnbounded;
+  res.refBracketed = eval.refBracketed;
+  res.refUnbounded = eval.refUnbounded;
   pickWorst(res);
 }
 
 } // namespace
+
+BracketedLineEval bracketedLineDeviation(const BracketedLineQuery &query)
+{
+  const std::map<double, std::vector<WorldSeg>> ladder = worldLadder(query.chart, query.quant);
+  const auto i1 = ladder.find(query.l1);
+  const auto i2 = ladder.find(query.l2);
+  if (i1 == ladder.end() || i2 == ladder.end() || i1->second.empty() || i2->second.empty())
+  {
+    return BracketedLineEval{};
+  }
+  const SegmentIndex l1Idx = indexSegs(i1->second);
+  const SegmentIndex l2Idx = indexSegs(i2->second);
+  const SegmentIndex lineIdx = indexSegs(toWorld(query.line, query.quant));
+  const SegmentIndex refIdx = indexSegs(toWorld(query.reference, query.quant));
+  const LineEvalGeometry geom{l1Idx, l2Idx, lineIdx, refIdx};
+  const std::vector<std::array<double, 2>> linePts = sampleWorld(query.line, query.quant, query.sampleStepM);
+  const std::vector<std::array<double, 2>> refPts = sampleWorld(query.reference, query.quant, query.sampleStepM);
+  return evaluateLineSamples(geom, linePts, refPts, query.bracketReachM);
+}
 
 StripBenchResult runStripBenchmark(const SparseChart &chart, const StripBenchOptions &opts)
 {
@@ -711,10 +806,10 @@ StripBenchResult runStripBenchmark(const SparseChart &chart, const StripBenchOpt
   }
   const SegmentIndex l1Idx = indexSegs(i1->second);
   const SegmentIndex l2Idx = indexSegs(i2->second);
-  const BracketLines lines{l1Idx, l2Idx};
-  const BracketPopulation pop = bracketPopulation(lines, pts.recon);
-  res.bracketReachM = pickReach(opts, pop.widths);
-  fillStrip(res, lines, pts.recon, pts.ref, pop);
+  const SegmentIndex reconIdx = indexSegs(toWorld(res.reconstruction, res.mesh->quant));
+  const SegmentIndex refIdx = indexSegs(toWorld(res.referenceSegments, res.mesh->quant));
+  const LineEvalGeometry geom{l1Idx, l2Idx, reconIdx, refIdx};
+  copyEval(res, evaluateLineSamples(geom, pts.recon, pts.ref, opts.bracketReachM));
   return res;
 }
 
