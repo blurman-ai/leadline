@@ -49,20 +49,18 @@ Master architectural context: [docs/STRIP_DENSIFY_PLAN.md](../docs/STRIP_DENSIFY
 > `delaunayConstrained` hang on a constraint along the scalloped hull (own ticket), the initial census
 > cost on the largest charts, the ear-guard default question.
 >
-> **Active P0 `#155` — oracle calibration of the shape axis** — [new/155_oracle_calibration_shape_axis.md](new/155_oracle_calibration_shape_axis.md):
-> before building the morphological insertion source, calibrate the measuring instrument itself —
-> insert points ON the true hidden rung at its exact depth (instrument ceiling, bench-only) and scan
-> the budget {256…16384}. Verdict names one of three worlds: instrument-blind (fix the bench),
-> density-limited (1024 points cannot control a tens-of-km corridor), or height-limited (only the
-> height source matters). Produces the per-chart ceiling number #156 is measured against.
+> **DONE `#155` — oracle calibration of the shape axis** — [completed/155_oracle_calibration_shape_axis.md](completed/155_oracle_calibration_shape_axis.md):
+> world = **density-limited** (oracle/naive geomean 0.60/0.39/0.28 at budgets 1024/4096/16384 — the
+> instrument is live but needs dense corridor sampling). Per-chart ceilings are the #156 yardstick.
+> Found the exact-level extraction dropout — a required design decision for #156. Report:
+> [glm/oracle_155/REPORT.md](glm/oracle_155/REPORT.md).
 >
-> **Next P1 `#156` — lines-first hidden-isobath construction** — [new/156_lines_first_hidden_isobath_construction.md](new/156_lines_first_hidden_isobath_construction.md),
-> **blocked by `#155`**: the inversion of control that is the core of synthetic bathymetry — the
-> intermediate contour is DECIDED first (correspondence morph between bracketing rungs, deformed to
-> respect strip soundings), and insertion serves the line, instead of scattering defect-driven
-> points and hoping the line emerges. Uses the #092 correspondence layer (steps 1–3 committed) and
-> the #153 scheduler as a candidate generator. Measured against BOTH the oracle ceiling and the
-> `coarseonly` flip control.
+> **Active P0 `#156` — lines-first hidden-isobath construction** — [new/156_lines_first_hidden_isobath_construction.md](new/156_lines_first_hidden_isobath_construction.md):
+> the inversion of control that is the core of synthetic bathymetry — the intermediate contour is
+> DECIDED first (correspondence morph between bracketing rungs, deformed to respect strip soundings),
+> and insertion serves the line, instead of scattering defect-driven points and hoping the line
+> emerges. Uses the #092 correspondence layer (steps 1–3 committed) and the #153 scheduler as a
+> candidate generator. Measured against BOTH the oracle ceiling and the `coarseonly` flip control.
 >
 > **Completed earlier P0:**
 > - **`#151`** — [backlog/new/151_isobath_continuity_and_land_mask_invariant.md](new/151_isobath_continuity_and_land_mask_invariant.md):

@@ -1,0 +1,218 @@
+== start 02:09:47 pairs=15 phases='2'
+SKIP JP34NC8G__JP54NC8H coarseonly (done)
+SKIP JP34NC8G__JP54NC8H guardoff (done)
+SKIP JP34NC8G__JP54NC8H strip (done)
+RUN  JP34NC8G__JP54NC8J coarseonly 02:09:47
+OK   JP34NC8G__JP54NC8J coarseonly TIME wall=3.69 rss=111416
+RUN  JP34NC8G__JP54NC8J guardoff 02:09:51
+OK   JP34NC8G__JP54NC8J guardoff TIME wall=4.30 rss=113276
+RUN  JP34NC8G__JP54NC8J strip 02:09:55
+OK   JP34NC8G__JP54NC8J strip TIME wall=2.00 rss=91200
+SKIP GR3CFQQK__GR5QQK01 coarseonly (done)
+SKIP GR3CFQQK__GR5QQK01 guardoff (done)
+RUN  GR3CFQQK__GR5QQK01 strip 02:09:57
+OK   GR3CFQQK__GR5QQK01 strip TIME wall=3.53 rss=126052
+SKIP GR3CFQQK__GR5QQK08 coarseonly (done)
+SKIP GR3CFQQK__GR5QQK08 guardoff (done)
+RUN  GR3CFQQK__GR5QQK08 strip 02:10:01
+OK   GR3CFQQK__GR5QQK08 strip TIME wall=3.51 rss=128600
+RUN  GR4APP12__GR5V6K02 coarseonly 02:10:04
+OK   GR4APP12__GR5V6K02 coarseonly TIME wall=2.76 rss=114016
+RUN  GR4APP12__GR5V6K02 guardoff 02:10:07
+OK   GR4APP12__GR5V6K02 guardoff TIME wall=2.99 rss=113188
+RUN  GR4APP12__GR5V6K02 strip 02:10:10
+OK   GR4APP12__GR5V6K02 strip TIME wall=1.67 rss=89024
+RUN  GR4APP12__GR5V6K03 coarseonly 02:10:12
+OK   GR4APP12__GR5V6K03 coarseonly TIME wall=3.00 rss=115536
+RUN  GR4APP12__GR5V6K03 guardoff 02:10:15
+OK   GR4APP12__GR5V6K03 guardoff TIME wall=3.27 rss=114720
+RUN  GR4APP12__GR5V6K03 strip 02:10:18
+OK   GR4APP12__GR5V6K03 strip TIME wall=1.94 rss=88600
+SKIP NO3B1208__NO5D1211 coarseonly (done)
+SKIP NO3B1208__NO5D1211 guardoff (done)
+SKIP NO3B1208__NO5D1211 strip (done)
+RUN  NO3B1208__NO5D1311 coarseonly 02:10:20
+OK   NO3B1208__NO5D1311 coarseonly TIME wall=31.76 rss=388632
+RUN  NO3B1208__NO5D1311 guardoff 02:10:52
+OK   NO3B1208__NO5D1311 guardoff TIME wall=36.01 rss=391072
+RUN  NO3B1208__NO5D1311 strip 02:11:28
+OK   NO3B1208__NO5D1311 strip TIME wall=27.36 rss=327212
+RUN  NO3B1208__NO5E1209 coarseonly 02:11:55
+OK   NO3B1208__NO5E1209 coarseonly TIME wall=34.14 rss=394968
+RUN  NO3B1208__NO5E1209 guardoff 02:12:29
+OK   NO3B1208__NO5E1209 guardoff TIME wall=37.31 rss=397576
+RUN  NO3B1208__NO5E1209 strip 02:13:07
+OK   NO3B1208__NO5E1209 strip TIME wall=27.48 rss=333744
+SKIP AU439145__AU5CPT01 coarseonly (done)
+SKIP AU439145__AU5CPT01 guardoff (done)
+SKIP AU439145__AU5CPT01 strip (done)
+RUN  AU439145__AU5HAS01 coarseonly 02:13:34
+OK   AU439145__AU5HAS01 coarseonly TIME wall=50.30 rss=621624
+RUN  AU439145__AU5HAS01 guardoff 02:14:25
+OK   AU439145__AU5HAS01 guardoff TIME wall=60.29 rss=624348
+RUN  AU439145__AU5HAS01 strip 02:15:25
+OK   AU439145__AU5HAS01 strip TIME wall=17.75 rss=498832
+RUN  AU439145__AU5HIN01 coarseonly 02:15:43
+OK   AU439145__AU5HIN01 coarseonly TIME wall=50.34 rss=622020
+RUN  AU439145__AU5HIN01 guardoff 02:16:33
+OK   AU439145__AU5HIN01 guardoff TIME wall=60.64 rss=624456
+RUN  AU439145__AU5HIN01 strip 02:17:34
+OK   AU439145__AU5HIN01 strip TIME wall=17.62 rss=499708
+SKIP US3EC08M__US5BALAD coarseonly (done)
+SKIP US3EC08M__US5BALAD guardoff (done)
+SKIP US3EC08M__US5BALAD strip (done)
+RUN  US3EC08M__US5BALAE coarseonly 02:17:51
+OK   US3EC08M__US5BALAE coarseonly TIME wall=12.65 rss=348068
+RUN  US3EC08M__US5BALAE guardoff 02:18:04
+OK   US3EC08M__US5BALAE guardoff TIME wall=14.29 rss=349448
+RUN  US3EC08M__US5BALAE strip 02:18:18
+OK   US3EC08M__US5BALAE strip TIME wall=7.66 rss=301332
+RUN  US3EC08M__US5BALAF coarseonly 02:18:26
+OK   US3EC08M__US5BALAF coarseonly TIME wall=12.83 rss=348672
+RUN  US3EC08M__US5BALAF guardoff 02:18:39
+OK   US3EC08M__US5BALAF guardoff TIME wall=14.42 rss=350012
+RUN  US3EC08M__US5BALAF strip 02:18:53
+OK   US3EC08M__US5BALAF strip TIME wall=7.76 rss=301456
+== phase 2 finished 02:19:01
+# variant=sched cells=15/15 geomean_vs_naive=0.9945 worst=1.0060(AU439145__AU5HIN01) cells_above_+2pct=0 cells_below_-2pct=1 geomean_vs_coarseonly=0.9969 mean_ears=319 rule(<1.0, worst<=1.02)=MET
+# variant=coarseonly cells=15/15 geomean_vs_naive=0.9976 worst=1.0053(AU439145__AU5CPT01) cells_above_+2pct=0 cells_below_-2pct=0 geomean_vs_coarseonly=1.0000 mean_ears=0 rule(<1.0, worst<=1.02)=MET
+# variant=guardoff cells=15/15 geomean_vs_naive=0.9910 worst=1.0009(US3EC08M__US5BALAD) cells_above_+2pct=0 cells_below_-2pct=1 geomean_vs_coarseonly=0.9934 mean_ears=952 rule(<1.0, worst<=1.02)=MET
+# variant=strip cells=15/15 geomean_vs_naive=1.0038 worst=1.0807(NO3B1208__NO5D1211) cells_above_+2pct=2 cells_below_-2pct=0 geomean_vs_coarseonly=1.0063 mean_ears=NA rule(<1.0, worst<=1.02)=NOT MET
+# variant=earsonly cells=6/15 geomean_vs_naive=0.9913 worst=1.0000(NO3B1208__NO5D1211) cells_above_+2pct=0 cells_below_-2pct=1 geomean_vs_coarseonly=0.9938 mean_ears=292 rule(<1.0, worst<=1.02)=MET
+# variant=link025 cells=4/15 geomean_vs_naive=0.9984 worst=1.0000(NO3B1208__NO5D1211) cells_above_+2pct=0 cells_below_-2pct=0 geomean_vs_coarseonly=0.9979 mean_ears=368 rule(<1.0, worst<=1.02)=MET
+# variant=sched4096 cells=4/15 geomean_vs_naive=1.0006 worst=1.0057(NO3B1208__NO5D1211) cells_above_+2pct=0 cells_below_-2pct=0 geomean_vs_coarseonly=1.0001 mean_ears=384 rule(<1.0, worst<=1.02)=NOT MET
+# variant=guardoff4096 cells=4/15 geomean_vs_naive=0.9976 worst=1.0009(US3EC08M__US5BALAD) cells_above_+2pct=0 cells_below_-2pct=0 geomean_vs_coarseonly=0.9971 mean_ears=1836 rule(<1.0, worst<=1.02)=MET
+# selection_at_equal_budget_1024: guardoff_over_strip geomean=0.9872 worst=1.0081(JP34NC8G__JP54NC8H) (below 1.0 = ranked live selection beat census order; neither has a guard)
+# cells_not_ok=42 of 135 (first: JP34NC8G__JP54NC8J.earsonly: not run ; JP34NC8G__JP54NC8J.link025: not run ; JP34NC8G__JP54NC8J.sched4096: not run ; JP34NC8G__JP54NC8J.guardoff4096: not run ; GR3CFQQK__GR5QQK01.link025: not run ; GR3CFQQK__GR5QQK01.sched4096: not run ; GR3CFQQK__GR5QQK01.guardoff4096: not run ; GR3CFQQK__GR5QQK08.link025: not run ; ...; full list in REPORT.md)
+# cost: cells=93/135 wall_total_s=1754 peak_rss_mb=633(AU439145__AU5CPT01.guardoff4096) slowest_s=68.4(AU439145__AU5CPT01.sched4096)
+== all requested cells are done or marked failed: 0 failed, 02:19:01
+== start 02:19:14 pairs=15 phases='3'
+SKIP JP34NC8G__JP54NC8H earsonly (done)
+SKIP JP34NC8G__JP54NC8H link025 (done)
+RUN  JP34NC8G__JP54NC8J earsonly 02:19:14
+OK   JP34NC8G__JP54NC8J earsonly TIME wall=3.08 rss=103912
+RUN  JP34NC8G__JP54NC8J link025 02:19:17
+OK   JP34NC8G__JP54NC8J link025 TIME wall=5.35 rss=115588
+SKIP GR3CFQQK__GR5QQK01 earsonly (done)
+RUN  GR3CFQQK__GR5QQK01 link025 02:19:22
+OK   GR3CFQQK__GR5QQK01 link025 TIME wall=7.28 rss=167508
+SKIP GR3CFQQK__GR5QQK08 earsonly (done)
+RUN  GR3CFQQK__GR5QQK08 link025 02:19:29
+OK   GR3CFQQK__GR5QQK08 link025 TIME wall=7.21 rss=170412
+RUN  GR4APP12__GR5V6K02 earsonly 02:19:37
+OK   GR4APP12__GR5V6K02 earsonly TIME wall=1.84 rss=97164
+RUN  GR4APP12__GR5V6K02 link025 02:19:38
+OK   GR4APP12__GR5V6K02 link025 TIME wall=3.42 rss=114828
+RUN  GR4APP12__GR5V6K03 earsonly 02:19:42
+OK   GR4APP12__GR5V6K03 earsonly TIME wall=2.08 rss=99352
+RUN  GR4APP12__GR5V6K03 link025 02:19:44
+OK   GR4APP12__GR5V6K03 link025 TIME wall=3.67 rss=116168
+SKIP NO3B1208__NO5D1211 earsonly (done)
+SKIP NO3B1208__NO5D1211 link025 (done)
+RUN  NO3B1208__NO5D1311 earsonly 02:19:48
+OK   NO3B1208__NO5D1311 earsonly TIME wall=25.67 rss=365716
+RUN  NO3B1208__NO5D1311 link025 02:20:13
+OK   NO3B1208__NO5D1311 link025 TIME wall=43.00 rss=405768
+RUN  NO3B1208__NO5E1209 earsonly 02:20:56
+OK   NO3B1208__NO5E1209 earsonly TIME wall=25.51 rss=371920
+RUN  NO3B1208__NO5E1209 link025 02:21:22
+OK   NO3B1208__NO5E1209 link025 TIME wall=45.00 rss=411620
+SKIP AU439145__AU5CPT01 earsonly (done)
+SKIP AU439145__AU5CPT01 link025 (done)
+RUN  AU439145__AU5HAS01 earsonly 02:22:07
+OK   AU439145__AU5HAS01 earsonly TIME wall=18.53 rss=560588
+RUN  AU439145__AU5HAS01 link025 02:22:25
+OK   AU439145__AU5HAS01 link025 TIME wall=60.33 rss=621820
+RUN  AU439145__AU5HIN01 earsonly 02:23:26
+OK   AU439145__AU5HIN01 earsonly TIME wall=18.57 rss=560816
+RUN  AU439145__AU5HIN01 link025 02:23:44
+OK   AU439145__AU5HIN01 link025 TIME wall=60.68 rss=622484
+SKIP US3EC08M__US5BALAD earsonly (done)
+SKIP US3EC08M__US5BALAD link025 (done)
+RUN  US3EC08M__US5BALAE earsonly 02:24:45
+OK   US3EC08M__US5BALAE earsonly TIME wall=10.40 rss=343736
+RUN  US3EC08M__US5BALAE link025 02:24:55
+OK   US3EC08M__US5BALAE link025 TIME wall=16.85 rss=349736
+RUN  US3EC08M__US5BALAF earsonly 02:25:12
+OK   US3EC08M__US5BALAF earsonly TIME wall=8.84 rss=343864
+RUN  US3EC08M__US5BALAF link025 02:25:21
+OK   US3EC08M__US5BALAF link025 TIME wall=16.48 rss=349992
+== phase 3 finished 02:25:38
+# variant=sched cells=15/15 geomean_vs_naive=0.9945 worst=1.0060(AU439145__AU5HIN01) cells_above_+2pct=0 cells_below_-2pct=1 geomean_vs_coarseonly=0.9969 mean_ears=319 rule(<1.0, worst<=1.02)=MET
+# variant=coarseonly cells=15/15 geomean_vs_naive=0.9976 worst=1.0053(AU439145__AU5CPT01) cells_above_+2pct=0 cells_below_-2pct=0 geomean_vs_coarseonly=1.0000 mean_ears=0 rule(<1.0, worst<=1.02)=MET
+# variant=guardoff cells=15/15 geomean_vs_naive=0.9910 worst=1.0009(US3EC08M__US5BALAD) cells_above_+2pct=0 cells_below_-2pct=1 geomean_vs_coarseonly=0.9934 mean_ears=952 rule(<1.0, worst<=1.02)=MET
+# variant=strip cells=15/15 geomean_vs_naive=1.0038 worst=1.0807(NO3B1208__NO5D1211) cells_above_+2pct=2 cells_below_-2pct=0 geomean_vs_coarseonly=1.0063 mean_ears=NA rule(<1.0, worst<=1.02)=NOT MET
+# variant=earsonly cells=15/15 geomean_vs_naive=0.9959 worst=1.0000(GR4APP12__GR5V6K02) cells_above_+2pct=0 cells_below_-2pct=1 geomean_vs_coarseonly=0.9984 mean_ears=314 rule(<1.0, worst<=1.02)=MET
+# variant=link025 cells=15/15 geomean_vs_naive=0.9968 worst=1.0097(NO3B1208__NO5D1311) cells_above_+2pct=0 cells_below_-2pct=1 geomean_vs_coarseonly=0.9993 mean_ears=315 rule(<1.0, worst<=1.02)=MET
+# variant=sched4096 cells=4/15 geomean_vs_naive=1.0006 worst=1.0057(NO3B1208__NO5D1211) cells_above_+2pct=0 cells_below_-2pct=0 geomean_vs_coarseonly=1.0001 mean_ears=384 rule(<1.0, worst<=1.02)=NOT MET
+# variant=guardoff4096 cells=4/15 geomean_vs_naive=0.9976 worst=1.0009(US3EC08M__US5BALAD) cells_above_+2pct=0 cells_below_-2pct=0 geomean_vs_coarseonly=0.9971 mean_ears=1836 rule(<1.0, worst<=1.02)=MET
+# selection_at_equal_budget_1024: guardoff_over_strip geomean=0.9872 worst=1.0081(JP34NC8G__JP54NC8H) (below 1.0 = ranked live selection beat census order; neither has a guard)
+# cells_not_ok=22 of 135 (first: JP34NC8G__JP54NC8J.sched4096: not run ; JP34NC8G__JP54NC8J.guardoff4096: not run ; GR3CFQQK__GR5QQK01.sched4096: not run ; GR3CFQQK__GR5QQK01.guardoff4096: not run ; GR3CFQQK__GR5QQK08.sched4096: not run ; GR3CFQQK__GR5QQK08.guardoff4096: not run ; GR4APP12__GR5V6K02.sched4096: not run ; GR4APP12__GR5V6K02.guardoff4096: not run ; ...; full list in REPORT.md)
+# cost: cells=113/135 wall_total_s=2138 peak_rss_mb=633(AU439145__AU5CPT01.guardoff4096) slowest_s=68.4(AU439145__AU5CPT01.sched4096)
+== all requested cells are done or marked failed: 0 failed, 02:25:38
+== start 02:25:45 pairs=15 phases='4'
+SKIP JP34NC8G__JP54NC8H sched4096 (done)
+SKIP JP34NC8G__JP54NC8H guardoff4096 (done)
+RUN  JP34NC8G__JP54NC8J sched4096 02:25:45
+OK   JP34NC8G__JP54NC8J sched4096 TIME wall=8.21 rss=129260
+RUN  JP34NC8G__JP54NC8J guardoff4096 02:25:53
+OK   JP34NC8G__JP54NC8J guardoff4096 TIME wall=7.00 rss=128972
+RUN  GR3CFQQK__GR5QQK01 sched4096 02:26:00
+OK   GR3CFQQK__GR5QQK01 sched4096 TIME wall=9.70 rss=185676
+RUN  GR3CFQQK__GR5QQK01 guardoff4096 02:26:10
+OK   GR3CFQQK__GR5QQK01 guardoff4096 TIME wall=8.46 rss=182696
+RUN  GR3CFQQK__GR5QQK08 sched4096 02:26:19
+OK   GR3CFQQK__GR5QQK08 sched4096 TIME wall=9.62 rss=189148
+RUN  GR3CFQQK__GR5QQK08 guardoff4096 02:26:28
+OK   GR3CFQQK__GR5QQK08 guardoff4096 TIME wall=8.36 rss=186056
+RUN  GR4APP12__GR5V6K02 sched4096 02:26:37
+OK   GR4APP12__GR5V6K02 sched4096 TIME wall=6.36 rss=130280
+RUN  GR4APP12__GR5V6K02 guardoff4096 02:26:43
+OK   GR4APP12__GR5V6K02 guardoff4096 TIME wall=4.55 rss=129044
+RUN  GR4APP12__GR5V6K03 sched4096 02:26:47
+OK   GR4APP12__GR5V6K03 sched4096 TIME wall=5.90 rss=132684
+RUN  GR4APP12__GR5V6K03 guardoff4096 02:26:53
+OK   GR4APP12__GR5V6K03 guardoff4096 TIME wall=4.75 rss=130988
+SKIP NO3B1208__NO5D1211 sched4096 (done)
+SKIP NO3B1208__NO5D1211 guardoff4096 (done)
+RUN  NO3B1208__NO5D1311 sched4096 02:26:58
+OK   NO3B1208__NO5D1311 sched4096 TIME wall=43.03 rss=402732
+RUN  NO3B1208__NO5D1311 guardoff4096 02:27:41
+OK   NO3B1208__NO5D1311 guardoff4096 TIME wall=43.28 rss=401364
+RUN  NO3B1208__NO5E1209 sched4096 02:28:25
+OK   NO3B1208__NO5E1209 sched4096 TIME wall=44.35 rss=409204
+RUN  NO3B1208__NO5E1209 guardoff4096 02:29:09
+OK   NO3B1208__NO5E1209 guardoff4096 TIME wall=44.79 rss=407944
+SKIP AU439145__AU5CPT01 sched4096 (done)
+SKIP AU439145__AU5CPT01 guardoff4096 (done)
+RUN  AU439145__AU5HAS01 sched4096 02:29:54
+OK   AU439145__AU5HAS01 sched4096 TIME wall=71.91 rss=647228
+RUN  AU439145__AU5HAS01 guardoff4096 02:31:06
+OK   AU439145__AU5HAS01 guardoff4096 TIME wall=71.83 rss=648448
+RUN  AU439145__AU5HIN01 sched4096 02:32:17
+OK   AU439145__AU5HIN01 sched4096 TIME wall=73.33 rss=647544
+RUN  AU439145__AU5HIN01 guardoff4096 02:33:31
+OK   AU439145__AU5HIN01 guardoff4096 TIME wall=72.31 rss=648952
+SKIP US3EC08M__US5BALAD sched4096 (done)
+SKIP US3EC08M__US5BALAD guardoff4096 (done)
+RUN  US3EC08M__US5BALAE sched4096 02:34:43
+OK   US3EC08M__US5BALAE sched4096 TIME wall=24.60 rss=366296
+RUN  US3EC08M__US5BALAE guardoff4096 02:35:08
+OK   US3EC08M__US5BALAE guardoff4096 TIME wall=23.64 rss=365568
+RUN  US3EC08M__US5BALAF sched4096 02:35:31
+OK   US3EC08M__US5BALAF sched4096 TIME wall=24.95 rss=366396
+RUN  US3EC08M__US5BALAF guardoff4096 02:35:56
+OK   US3EC08M__US5BALAF guardoff4096 TIME wall=23.66 rss=365240
+== phase 4 finished 02:36:20
+# variant=sched cells=15/15 geomean_vs_naive=0.9945 worst=1.0060(AU439145__AU5HIN01) cells_above_+2pct=0 cells_below_-2pct=1 geomean_vs_coarseonly=0.9969 mean_ears=319 rule(<1.0, worst<=1.02)=MET
+# variant=coarseonly cells=15/15 geomean_vs_naive=0.9976 worst=1.0053(AU439145__AU5CPT01) cells_above_+2pct=0 cells_below_-2pct=0 geomean_vs_coarseonly=1.0000 mean_ears=0 rule(<1.0, worst<=1.02)=MET
+# variant=guardoff cells=15/15 geomean_vs_naive=0.9910 worst=1.0009(US3EC08M__US5BALAD) cells_above_+2pct=0 cells_below_-2pct=1 geomean_vs_coarseonly=0.9934 mean_ears=952 rule(<1.0, worst<=1.02)=MET
+# variant=strip cells=15/15 geomean_vs_naive=1.0038 worst=1.0807(NO3B1208__NO5D1211) cells_above_+2pct=2 cells_below_-2pct=0 geomean_vs_coarseonly=1.0063 mean_ears=NA rule(<1.0, worst<=1.02)=NOT MET
+# variant=earsonly cells=15/15 geomean_vs_naive=0.9959 worst=1.0000(GR4APP12__GR5V6K02) cells_above_+2pct=0 cells_below_-2pct=1 geomean_vs_coarseonly=0.9984 mean_ears=314 rule(<1.0, worst<=1.02)=MET
+# variant=link025 cells=15/15 geomean_vs_naive=0.9968 worst=1.0097(NO3B1208__NO5D1311) cells_above_+2pct=0 cells_below_-2pct=1 geomean_vs_coarseonly=0.9993 mean_ears=315 rule(<1.0, worst<=1.02)=MET
+# variant=sched4096 cells=15/15 geomean_vs_naive=0.9955 worst=1.0097(NO3B1208__NO5D1311) cells_above_+2pct=0 cells_below_-2pct=1 geomean_vs_coarseonly=0.9979 mean_ears=328 rule(<1.0, worst<=1.02)=MET
+# variant=guardoff4096 cells=15/15 geomean_vs_naive=0.9901 worst=1.0041(GR4APP12__GR5V6K02) cells_above_+2pct=0 cells_below_-2pct=2 geomean_vs_coarseonly=0.9925 mean_ears=1768 rule(<1.0, worst<=1.02)=MET
+# selection_at_equal_budget_1024: guardoff_over_strip geomean=0.9872 worst=1.0081(JP34NC8G__JP54NC8H) (below 1.0 = ranked live selection beat census order; neither has a guard)
+# cells_not_ok=0 of 135
+# cost: cells=135/135 wall_total_s=2773 peak_rss_mb=634(AU439145__AU5HIN01.guardoff4096) slowest_s=73.3(AU439145__AU5HIN01.sched4096)
+== all requested cells are done or marked failed: 0 failed, 02:36:20

@@ -94,3 +94,22 @@ blocks #156 until fixed; it is a successful result of this task, not a failure o
   (implementation+tests, crossband wiring, corpus+report).
 - Repo artifacts in English; CLAUDE.md constraints apply (exact predicates, no raster, ≤30-line
   functions, lint + archcheck clean before each commit).
+
+## Verdict (2026-12-05 — completed, merged to master at 57443a7)
+
+**World: density-limited.** The oracle moves the shape axis strongly once the hidden rung is sampled
+densely enough: geomean(oracle/naive) over six charts = 0.904 / 0.602 / 0.386 / 0.276 at budgets
+256 / 1024 / 4096 / 16384. The instrument is NOT blind, and the signature is NOT height-limited —
+no collapse at small budgets. Consequence for #156: insertion budget must concentrate along the
+hidden-line corridor at a spacing small against the strip width; 1024 points spread over a whole
+chart cannot control a rung hundreds of kilometres long. Per-chart ceilings at 16384:
+GR4APP12 0.029 (knee 1024), US3EC08M 0.279, NO3B1208 0.301 (still falling at 228 m spacing),
+JP34NC8G 0.481, AU439145 0.545, GR3CFQQK 0.687. Full report: backlog/glm/oracle_155/REPORT.md.
+
+**Instrument defect found, load-bearing for #156:** exact-level extraction dropout. A vertex pinned
+at exactly the extracted level is classified by the strict `z < level` test with the deep side, so
+an oracle vertex whose neighbours are all equal-depth-or-deeper has zero straddling edges and the
+contour cannot pass through it — even with perfect placement. No constant sign offset repairs it
+(sign-dependent, chart-dependent). #156 inserts points AT the constructed line depth, so this hits
+directly: the extraction topology for exact-level vertices (or the output architecture — the
+constructed line as the isobath geometry itself) is a required design decision there, not a detail.

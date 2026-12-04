@@ -7,7 +7,7 @@
 - Depends on: #155 (oracle ceiling — read its REPORT first and adjust expectations), #092 steps 1–3
   (committed: correspondence anchors + slope-line tracing, `201d47a`), #154 (the shape axis gate)
 - Blocks: Stage 5
-- Status: new — blocked by #155; the brief is the research frame, the #155 verdict refines the target
+- Status: new — unblocked: #155 completed 2026-12-05, its verdict is incorporated below
 
 ## Why this task exists (the inversion of control)
 
@@ -19,6 +19,32 @@ first** — as a morph between the bracketing charted contours, corrected by the
 strip — and point insertion then serves the line. That inversion is the core of synthetic
 bathymetry and it is absent from the product. The product's own goal (BRIEF §0) is denser isobaths
 that read like a hydrographer drew them: lines are the object, points are scaffolding.
+
+## What #155 settled (read its REPORT.md first — backlog/glm/oracle_155/REPORT.md)
+
+1. **World: density-limited.** The oracle (points ON the true hidden rung at exact depth) reduces
+   reconstruction deviation by 40% at budget 1024, 61% at 4096, 72% at 16384 — so the instrument is
+   live, but only when insertion spacing along the corridor is small against the strip width.
+   Consequence: insertion budget must CONCENTRATE along the constructed line, not spread over the
+   chart. Budgets of 1024 total are far too small for long rungs; expect to need thousands of points
+   in dense corridors, and design the scheduler budget accordingly (per-strip, not per-chart).
+2. **Per-chart oracle ceilings at 16384** — the yardstick for phase 3: GR4APP12 0.029, US3EC08M
+   0.279, NO3B1208 0.301, JP34NC8G 0.481, AU439145 0.545, GR3CFQQK 0.687 (ratio to naive; lower =
+   closer to perfect). Note GR3CFQQK and AU439145 keep a high floor even for the oracle — part of
+   their gap may be intrinsic ambiguity, not method. Compare like-for-like: fraction of the
+   oracle-gap closed, not absolute deviation.
+3. **Exact-level extraction dropout — the first design problem of this task.** A vertex pinned at
+   exactly the extracted level classifies with the deep side (strict `z < level`), so a chain of
+   exact-depth points with deeper neighbours has no straddling edges and the extracted contour
+   cannot thread through it — measured on GR4APP12 (triangular bypass around the true line) and on a
+   minimal 1-triangle probe. No constant epsilon sign fixes it. Since this task inserts points AT the
+   constructed line depth z*, extraction of z* degenerates exactly where the work matters. Decide in
+   phase 0 and document: either (a) fix extraction topology for exact-level vertices (marching
+   through vertices is published — cite it), or (b) the constructed line IS the output isobath
+   geometry and surface consistency is asserted by sandwiching extraction at z*±ε converging to the
+   line, or (c) insert along a micro-ramp so vertices straddle z* in a controlled way. The choice is
+   a measurement question, not a taste question: prototype the cheapest option on the GR4APP12
+   oracle cell where the ceiling is 4 m and the dropout is visible.
 
 ## The architecture to build
 
