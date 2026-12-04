@@ -296,7 +296,7 @@ bool SegmentIndex::crossesAny(const Vec2 &p, const Vec2 &q) const
   }
   // Depth-first over overlapping subtrees, children in packed order: the first crossing found is
   // deterministic, and most queries return from the top levels.
-  std::vector<int> stack{0};
+  std::vector<int> stack{static_cast<int>(nodes_.size()) - 1}; // nodes_.back() = root, as in nearest()
   while (!stack.empty())
   {
     const int idx = stack.back();
