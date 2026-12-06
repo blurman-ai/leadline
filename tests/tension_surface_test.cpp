@@ -14,6 +14,7 @@
 #include "tin_field.h"
 #include "validate/geometry_check.h"
 #include "validate/isobath_invariants.h"
+#include "validate/strip_bench.h"
 
 #ifndef LEADLINE_FIXTURES_DIR
 #define LEADLINE_FIXTURES_DIR "tests/fixtures"
@@ -54,4 +55,22 @@ LL_TEST(tension_surface_originals_exact_invariants_and_determinism)
   const IsobathInvariantStats iso = checkIsobathInvariants(a.tin, chart, isos);
   CHECK(iso.danglingInteriorEnds == 0);
   CHECK(iso.isobathOnLand == 0);
+}
+
+LL_TEST(holdout_widens_depares_no_hidden_rung_leak)
+{
+  SparseChart chart;
+  chart.contours.push_back(Contour{5.0, {{{0, 0}, {100, 0}}}});
+  chart.contours.push_back(Contour{10.0, {{{0, 50}, {100, 50}}}});
+  chart.contours.push_back(Contour{20.0, {{{0, 100}, {100, 100}}}});
+  chart.depare.push_back(DeparePolygon{5.0, 10.0, {}});
+  chart.depare.push_back(DeparePolygon{10.0, 20.0, {}});
+
+  const HoldoutChart ho = holdOutLevel(chart, 10.0);
+  REQUIRE(ho.chart.depare.size() == 2);
+  for (const DeparePolygon &dp : ho.chart.depare)
+  {
+    CHECK(dp.zmin == 5.0);
+    CHECK(dp.zmax == 20.0);
+  }
 }

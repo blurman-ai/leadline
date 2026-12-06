@@ -58,4 +58,7 @@ gallery_test_*/
 
 # 085 probe: local feedback channel + probe scene (not committed)
 tools/viewer/feedback.json
+
+# Overnight tension study raw probe/crossband dumps (~860 MB, resumable locally)
+backlog/glm/tension_study/runs/
 tools/viewer/probe_scene.js

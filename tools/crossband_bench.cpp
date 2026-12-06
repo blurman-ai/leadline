@@ -141,7 +141,49 @@ struct Args
   bool schedEarsOnly = false;   // --sched-ears-only: run the flat-ear source alone
   bool schedCoarseOnly = false; // --sched-coarse-only: run the P1 coarse-face source alone (the flip-effect control)
   bool schedProfile = false;    // --sched-profile: calibrated 2D strip-profile spanning height
+  TensionSurfaceParams tensionParams;
 };
+
+bool parseTensionFlag(int &i, int argc, char **argv, TensionSurfaceParams &p)
+{
+  const std::string arg = argv[i];
+  if (arg == "--tension-scale" && i + 1 < argc)
+  {
+    p.tensionScale = std::atof(argv[++i]);
+    return true;
+  }
+  if (arg == "--tension-density" && i + 1 < argc)
+  {
+    p.densityFactor = std::atof(argv[++i]);
+    return true;
+  }
+  if (arg == "--tension-max-free" && i + 1 < argc)
+  {
+    p.maxFreeNodes = std::atoi(argv[++i]);
+    return true;
+  }
+  if (arg == "--tension-odt" && i + 1 < argc)
+  {
+    p.odtIters = std::atoi(argv[++i]);
+    return true;
+  }
+  if (arg == "--tension-pcg" && i + 1 < argc)
+  {
+    p.pcgIters = std::atoi(argv[++i]);
+    return true;
+  }
+  if (arg == "--tension-warm" && i + 1 < argc)
+  {
+    p.harmonicWarmIters = std::atoi(argv[++i]);
+    return true;
+  }
+  if (arg == "--tension-no-depare")
+  {
+    p.depareClamp = false;
+    return true;
+  }
+  return false;
+}
 
 bool parseArgs(int argc, char **argv, Args &a)
 {
@@ -249,6 +291,9 @@ bool parseArgs(int argc, char **argv, Args &a)
     {
       a.schedProfile = true;
     }
+    else if (parseTensionFlag(i, argc, argv, a.tensionParams))
+    {
+    }
     else
     {
       return false;
@@ -338,7 +383,7 @@ VariantBuild buildVariant(const SparseChart &chart, const std::string &variant, 
   {
     const Stage4Mesh base = buildMeshFromChart(chart);
     const CdtInput in = cdtInputFromChart(chart);
-    const TensionSurfaceResult tr = buildTensionSurface(base.tin, in, chart);
+    const TensionSurfaceResult tr = buildTensionSurface(base.tin, in, chart, args.tensionParams);
     std::fprintf(stderr, "XB tension orig=%d free=%d med_edge_m=%.1f pcg=%d br_clamp=%d depare_clamp=%d\n",
                  tr.stats.originalNodes, tr.stats.freeNodes, tr.stats.medianEdgeM, tr.stats.pcgItersRun,
                  tr.stats.bracketClamped, tr.stats.depareClamped);
@@ -1048,6 +1093,7 @@ int main(int argc, char **argv)
     else if (args.variant == "tension")
     {
       opts.densify = StripDensify::Tension;
+      opts.tensionParams = args.tensionParams;
     }
     const StripBenchResult bench = runStripBenchmark(coarse, opts);
     if (bench.mesh.has_value())

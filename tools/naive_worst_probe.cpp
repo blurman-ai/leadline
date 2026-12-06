@@ -35,8 +35,50 @@ struct Args
   bool schedProfile = false;
   bool tension = false;
   int schedBudget = 4096;
+  TensionSurfaceParams tensionParams;
   bool help = false;
 };
+
+bool parseTensionFlag(int &i, int argc, char **argv, TensionSurfaceParams &p)
+{
+  const std::string s = argv[i];
+  if (s == "--tension-scale" && i + 1 < argc)
+  {
+    p.tensionScale = std::atof(argv[++i]);
+    return true;
+  }
+  if (s == "--tension-density" && i + 1 < argc)
+  {
+    p.densityFactor = std::atof(argv[++i]);
+    return true;
+  }
+  if (s == "--tension-max-free" && i + 1 < argc)
+  {
+    p.maxFreeNodes = std::atoi(argv[++i]);
+    return true;
+  }
+  if (s == "--tension-odt" && i + 1 < argc)
+  {
+    p.odtIters = std::atoi(argv[++i]);
+    return true;
+  }
+  if (s == "--tension-pcg" && i + 1 < argc)
+  {
+    p.pcgIters = std::atoi(argv[++i]);
+    return true;
+  }
+  if (s == "--tension-warm" && i + 1 < argc)
+  {
+    p.harmonicWarmIters = std::atoi(argv[++i]);
+    return true;
+  }
+  if (s == "--tension-no-depare")
+  {
+    p.depareClamp = false;
+    return true;
+  }
+  return false;
+}
 
 Args parse(int argc, char **argv)
 {
@@ -58,6 +100,9 @@ Args parse(int argc, char **argv)
       a.tension = true;
     else if (s == "--sched-budget" && i + 1 < argc)
       a.schedBudget = std::atoi(argv[++i]);
+    else if (parseTensionFlag(i, argc, argv, a.tensionParams))
+    {
+    }
     else if (s == "--help")
       a.help = true;
     else if (!s.empty() && s[0] != '-')
@@ -163,6 +208,7 @@ int main(int argc, char **argv)
   if (args.tension)
   {
     benchOpts.densify = StripDensify::Tension;
+    benchOpts.tensionParams = args.tensionParams;
   }
   else if (args.schedProfile)
   {
