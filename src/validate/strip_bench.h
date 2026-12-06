@@ -12,6 +12,7 @@
 #include "interpolate/insert_scheduler.h"
 #include "interpolate/strip_refine.h"
 #include "interpolate/strip_relax.h"
+#include "interpolate/tension_surface.h"
 #include "quantizer.h"
 #include "stage4.h"
 #include "truth_field.h"
@@ -90,7 +91,8 @@ enum class StripDensify
   Naive,
   StripRefine,
   StripRelax,
-  Scheduler
+  Scheduler,
+  Tension
 };
 
 // Oracle sample positions along the hidden rung before collision filtering. `spacingM` is the nominal
@@ -116,9 +118,10 @@ struct StripBenchOptions
   double oracleDepthOffsetFrac = 0.0001; // bracket-depth fraction added to holdoutLevel (tie avoidance)
   bool exactLevelEdges = false;          // #156 probe: emit exact-exact mesh edges in the reconstruction
   StripDensify densify = StripDensify::Naive;
-  StripRefineParams stripParams;   // used when densify != StripDensify::Naive
-  StripRelaxParams relaxParams;    // iterations/alpha for densify == StripDensify::StripRelax
-  SchedulerParams schedulerParams; // budget/guard/link for densify == StripDensify::Scheduler
+  StripRefineParams stripParams;      // used when densify != StripDensify::Naive
+  StripRelaxParams relaxParams;       // iterations/alpha for densify == StripDensify::StripRelax
+  SchedulerParams schedulerParams;    // budget/guard/link for densify == StripDensify::Scheduler
+  TensionSurfaceParams tensionParams; // density/ODT/PCG params for densify == StripDensify::Tension
 };
 
 struct StripBenchResult

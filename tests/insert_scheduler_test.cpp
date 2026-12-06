@@ -778,3 +778,24 @@ LL_TEST(live_cdt_matches_rebuild_in_the_interior)
   CHECK(interiorFaces(live, band) == interiorFaces(rebuild, band));
   CHECK(constraintEdges(live) == constraintEdges(rebuild));
 }
+
+LL_TEST(insert_scheduler_profile_spanning_invariants_and_determinism)
+{
+  const SparseChart chart = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");
+  SchedulerParams p;
+  p.budget = 200;
+  p.profileSpanning = true;
+  const CanonicalSurface a = buildCanonicalSurface(chart, p);
+  const CanonicalSurface b = buildCanonicalSurface(chart, p);
+  REQUIRE(a.stats.inserted > 50);
+  CHECK(a.input.nodes == b.input.nodes);
+  CHECK(a.input.depth == b.input.depth);
+  const CdtLegality legal = cdtLegality(a.tin.ct);
+  CHECK(legal.inverted == 0 && legal.badIncidence == 0 && legal.nonDelaunay == 0 && legal.missingConstraints == 0);
+  const std::vector<double> levels = densifiedLevels(chart, DensifyParams{});
+  const std::vector<IsoLevel> isos =
+      densifyAdaptive(a.tin, chart.scaleX, DensifyParams{}, levels, landFaceMask(a.tin, chart));
+  const IsobathInvariantStats iso = checkIsobathInvariants(a.tin, chart, isos);
+  CHECK(iso.danglingInteriorEnds == 0);
+  CHECK(iso.isobathOnLand == 0);
+}

@@ -57,6 +57,7 @@
 #include "interpolate/strip_common.h"
 #include "interpolate/strip_refine.h"
 #include "interpolate/strip_relax.h"
+#include "interpolate/tension_surface.h"
 #include "quantizer.h"
 #include "stage4.h"
 #include "validate/iso_eye.h"
@@ -139,6 +140,7 @@ struct Args
   double schedLink = -1.0;      // --sched-link F: resolution-score link factor (<0 -> scheduler default)
   bool schedEarsOnly = false;   // --sched-ears-only: run the flat-ear source alone
   bool schedCoarseOnly = false; // --sched-coarse-only: run the P1 coarse-face source alone (the flip-effect control)
+  bool schedProfile = false;    // --sched-profile: calibrated 2D strip-profile spanning height
 };
 
 bool parseArgs(int argc, char **argv, Args &a)
@@ -243,6 +245,10 @@ bool parseArgs(int argc, char **argv, Args &a)
     {
       a.schedCoarseOnly = true;
     }
+    else if (arg == "--sched-profile")
+    {
+      a.schedProfile = true;
+    }
     else
     {
       return false;
@@ -291,6 +297,7 @@ SchedulerParams schedulerParamsFromArgs(const Args &args)
   }
   sp.earsOnly = args.schedEarsOnly;
   sp.coarseOnly = args.schedCoarseOnly;
+  sp.profileSpanning = args.schedProfile;
   return sp;
 }
 
@@ -326,6 +333,18 @@ VariantBuild buildVariant(const SparseChart &chart, const std::string &variant, 
   if (variant == "sched")
   {
     return buildScheduled(chart, args);
+  }
+  if (variant == "tension")
+  {
+    const Stage4Mesh base = buildMeshFromChart(chart);
+    const CdtInput in = cdtInputFromChart(chart);
+    const TensionSurfaceResult tr = buildTensionSurface(base.tin, in, chart);
+    std::fprintf(stderr, "XB tension orig=%d free=%d med_edge_m=%.1f pcg=%d br_clamp=%d depare_clamp=%d\n",
+                 tr.stats.originalNodes, tr.stats.freeNodes, tr.stats.medianEdgeM, tr.stats.pcgItersRun,
+                 tr.stats.bracketClamped, tr.stats.depareClamped);
+    const std::vector<Point> inserted(tr.input.nodes.begin() + static_cast<std::ptrdiff_t>(tr.stats.originalNodes),
+                                      tr.input.nodes.end());
+    return VariantBuild{buildMeshFromCdtInput(tr.input, base.quant, chart), inserted};
   }
   const Stage4Mesh base = buildMeshFromChart(chart);
   const CdtInput in = cdtInputFromChart(chart);
@@ -1025,6 +1044,10 @@ int main(int argc, char **argv)
     else if (args.variant == "sched")
     {
       opts.densify = StripDensify::Scheduler;
+    }
+    else if (args.variant == "tension")
+    {
+      opts.densify = StripDensify::Tension;
     }
     const StripBenchResult bench = runStripBenchmark(coarse, opts);
     if (bench.mesh.has_value())

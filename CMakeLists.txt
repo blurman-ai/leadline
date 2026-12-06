@@ -82,6 +82,7 @@ add_library(leadline_core
   src/interpolate/strip_relax.cpp
   src/interpolate/insert_scheduler.cpp
   src/interpolate/insert_generators.cpp
+  src/interpolate/tension_surface.cpp
   src/interpolate/ddt.cpp
   src/validate/error_metrics.cpp
   src/validate/iso_eye.cpp
@@ -455,6 +456,7 @@ add_executable(leadline_tests
   tests/strip_pipeline_test.cpp
   tests/isobath_invariant_test.cpp
   tests/insert_scheduler_test.cpp
+  tests/tension_surface_test.cpp
 )
 target_include_directories(leadline_tests PRIVATE tests)
 target_compile_definitions(leadline_tests PRIVATE

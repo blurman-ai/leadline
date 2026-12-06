@@ -15,6 +15,7 @@
 #include "contour_generalize.h"
 #include "geomorph/contour_morph.h"
 #include "geomorph/sounding_constraint.h"
+#include "interpolate/hormann_profile.h"
 #include "quantizer.h"
 #include "validate/iso_eye.h"
 #include "validate/strip_bench.h"
@@ -30,6 +31,10 @@ struct Args
   std::string out;
   double holdout = 0.0;
   double stepM = 10.0;
+  bool skipFused = false;
+  bool schedProfile = false;
+  bool tension = false;
+  int schedBudget = 4096;
   bool help = false;
 };
 
@@ -45,6 +50,14 @@ Args parse(int argc, char **argv)
       a.holdout = std::atof(argv[++i]);
     else if (s == "--step" && i + 1 < argc)
       a.stepM = std::atof(argv[++i]);
+    else if (s == "--no-fused")
+      a.skipFused = true;
+    else if (s == "--sched-profile")
+      a.schedProfile = true;
+    else if (s == "--tension")
+      a.tension = true;
+    else if (s == "--sched-budget" && i + 1 < argc)
+      a.schedBudget = std::atoi(argv[++i]);
     else if (s == "--help")
       a.help = true;
     else if (!s.empty() && s[0] != '-')
@@ -88,6 +101,35 @@ void writeIsoEye(std::ofstream &f, const char *name, const std::vector<Segment> 
     << '\n';
 }
 
+void writeSoundingProfile(std::ofstream &f, const SparseChart &chart, const StripFrame &frame, double l1, double l2)
+{
+  const Quantizer q(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
+  const LevelLines ll = buildLevelLines(chart);
+  const double gap = l2 - l1;
+  if (gap <= 0.0)
+  {
+    return;
+  }
+  for (const Sounding &s : chart.soundings)
+  {
+    if (s.role != SoundingRole::Cartographic || s.depth <= l1 || s.depth >= l2)
+    {
+      continue;
+    }
+    const std::array<double, 2> pw{q.toWorldX(s.pos.x), q.toWorldY(s.pos.y)};
+    const StripGeometry g = stripGeometryAt(frame, pw);
+    if (!g.ok || !g.inside)
+    {
+      continue;
+    }
+    const HormannSample hs = hormannAt(ll, {static_cast<double>(s.pos.x), static_cast<double>(s.pos.y)}, l1, l2);
+    const double tSnd = (s.depth - l1) / gap;
+    const double tC1 = hs.ok ? (hs.c1 - l1) / gap : g.u;
+    f << "SND_PROFILE x " << pw[0] << " y " << pw[1] << " z " << s.depth << " u " << g.u << " t " << tSnd << " tc1 "
+      << tC1 << " width " << g.widthM << '\n';
+  }
+}
+
 void writeRefLines(std::ofstream &f, const std::vector<ContourLine> &lines, const Quantizer &q)
 {
   for (std::size_t li = 0; li < lines.size(); ++li)
@@ -118,6 +160,16 @@ int main(int argc, char **argv)
   StripBenchOptions benchOpts;
   benchOpts.holdoutLevel = args.holdout;
   benchOpts.sampleStepM = args.stepM;
+  if (args.tension)
+  {
+    benchOpts.densify = StripDensify::Tension;
+  }
+  else if (args.schedProfile)
+  {
+    benchOpts.densify = StripDensify::Scheduler;
+    benchOpts.schedulerParams.budget = args.schedBudget;
+    benchOpts.schedulerParams.profileSpanning = true;
+  }
   const StripBenchResult bench = runStripBenchmark(chart, benchOpts);
   if (!bench.mesh.has_value() || !bench.haveStrip)
   {
@@ -146,26 +198,31 @@ int main(int argc, char **argv)
   // (nearest morph backbone + normalized-distance fallback away from the backbone + the
   // sounding-constraint deformation of sounding_constraint.cpp, merged in #156 phase 2).
   const double l2frac = (bench.holdoutLevel - bench.l1) / (bench.l2 - bench.l1);
-  const MorphResult nearest = buildMorphLines(chart, bench.l1, bench.l2, l2frac, CorrMethod::Nearest);
   const StripFrame frame = buildStripFrame(chart, bench.l1, bench.l2);
-  const std::vector<MorphLine> normalized = normalizedDistanceLines(bench.mesh->tin, frame, bench.mesh->quant, l2frac);
-  std::vector<MorphLine> fusedInput = nearest.lines;
-  const std::vector<MorphLine> fallback = fallbackAwayFromBackbone(normalized, nearest.lines, 250.0);
-  fusedInput.insert(fusedInput.end(), fallback.begin(), fallback.end());
   const HoldoutChart held = holdOutLevel(chart, bench.holdoutLevel);
-  SoundingConstraintParams constraintParams;
-  constraintParams.zStar = bench.holdoutLevel;
-  const SoundingConstraintResult fused = deformBySoundings(fusedInput, held.chart, frame, constraintParams);
-  MorphResult fusedMorph;
-  fusedMorph.lines = fused.lines;
+  writeSoundingProfile(f, held.chart, frame, bench.l1, bench.l2);
   const double scale = bench.mesh->quant.scaleX();
-  const std::vector<Segment> fusedSegs = morphSegments(fusedMorph, bench.mesh->quant);
   writeIsoEye(f, "naive", bench.reconstruction, scale);
-  writeIsoEye(f, "fused", fusedSegs, scale);
   writeIsoEye(f, "ref", bench.referenceSegments, scale);
   writePlanSegs(f, "NAIVE", bench.reconstruction, bench.mesh->quant);
-  writePlanSegs(f, "FUSED", fusedSegs, bench.mesh->quant);
   writePlanSegs(f, "REF", bench.referenceSegments, bench.mesh->quant);
+  if (!args.skipFused)
+  {
+    const MorphResult nearest = buildMorphLines(chart, bench.l1, bench.l2, l2frac, CorrMethod::Nearest);
+    const std::vector<MorphLine> normalized =
+        normalizedDistanceLines(bench.mesh->tin, frame, bench.mesh->quant, l2frac);
+    std::vector<MorphLine> fusedInput = nearest.lines;
+    const std::vector<MorphLine> fallback = fallbackAwayFromBackbone(normalized, nearest.lines, 250.0);
+    fusedInput.insert(fusedInput.end(), fallback.begin(), fallback.end());
+    SoundingConstraintParams constraintParams;
+    constraintParams.zStar = bench.holdoutLevel;
+    const SoundingConstraintResult fused = deformBySoundings(fusedInput, held.chart, frame, constraintParams);
+    MorphResult fusedMorph;
+    fusedMorph.lines = fused.lines;
+    const std::vector<Segment> fusedSegs = morphSegments(fusedMorph, bench.mesh->quant);
+    writeIsoEye(f, "fused", fusedSegs, scale);
+    writePlanSegs(f, "FUSED", fusedSegs, bench.mesh->quant);
+  }
   writeRefLines(f, bench.referenceLines, bench.mesh->quant);
   std::printf("wrote %s: %zu samples (holdout %.6g, bracket %.6g..%.6g)\n", args.out.c_str(), samples.size(),
               bench.holdoutLevel, bench.l1, bench.l2);

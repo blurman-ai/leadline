@@ -25,6 +25,80 @@ using strip_detail::medianSoundingSpacingM;
 using strip_detail::stripWidthM;
 using strip_detail::triMeanEdgeM;
 
+// One strip's sounding-calibrated power-law profile (Dean 1991, u^p, with Shepard IDW local p).
+struct PowerSample
+{
+  double wx = 0.0;
+  double wy = 0.0;
+  double logP = 0.0;
+};
+
+struct StripPowerCal
+{
+  double medianLogP = 0.0;
+  std::vector<PowerSample> samples;
+};
+
+// World-metre normalized cross-strip coordinate u = d(i1) / (d(i1) + d(i2)), or -1 if unavailable.
+double worldStripU(const LevelLines &ll, int i1, int i2, const Point &p, const Quantizer &q)
+{
+  std::array<double, 2> q1{};
+  std::array<double, 2> q2{};
+  const std::array<double, 2> pg{static_cast<double>(p.x), static_cast<double>(p.y)};
+  if (!ll.nearestOnRung(i1, pg, q1) || !ll.nearestOnRung(i2, pg, q2))
+  {
+    return -1.0;
+  }
+  const double d1 = strip_detail::worldLen(q, pg[0] - q1[0], pg[1] - q1[1]);
+  const double d2 = strip_detail::worldLen(q, pg[0] - q2[0], pg[1] - q2[1]);
+  return d1 + d2 > 0.0 ? d1 / (d1 + d2) : -1.0;
+}
+
+double medianLogPower(const std::vector<PowerSample> &samples)
+{
+  if (samples.size() < 5)
+  {
+    return 0.0;
+  }
+  std::vector<double> vals;
+  vals.reserve(samples.size());
+  for (const PowerSample &sp : samples)
+  {
+    vals.push_back(sp.logP);
+  }
+  std::nth_element(vals.begin(), vals.begin() + static_cast<std::ptrdiff_t>(vals.size() / 2), vals.end());
+  return std::clamp(vals[vals.size() / 2], std::log(0.35), std::log(2.5));
+}
+
+std::vector<StripPowerCal> buildPowerCal(const SparseChart &chart, const LevelLines &ll, const Quantizer &q)
+{
+  const std::size_t nStrips = ll.levels.size() > 1 ? ll.levels.size() - 1 : 0;
+  std::vector<StripPowerCal> out(nStrips);
+  for (const Sounding &s : chart.soundings)
+  {
+    const int i1 = s.role == SoundingRole::Cartographic ? rungPairAt(ll, s.depth) : -1;
+    if (i1 < 0 || static_cast<std::size_t>(i1) >= nStrips)
+    {
+      continue;
+    }
+    const double l1 = ll.levels[static_cast<std::size_t>(i1)];
+    const double l2 = ll.levels[static_cast<std::size_t>(i1 + 1)];
+    const double t = l2 > l1 ? (s.depth - l1) / (l2 - l1) : -1.0;
+    const double u = worldStripU(ll, i1, i1 + 1, s.pos, q);
+    if (u > 0.05 && u < 0.95 && t > 0.05 && t < 0.95)
+    {
+      const double p = std::clamp(std::log(t) / std::log(u), 0.25, 3.0);
+      out[static_cast<std::size_t>(i1)].samples.push_back(
+          PowerSample{q.toWorldX(s.pos.x), q.toWorldY(s.pos.y), std::log(p)});
+    }
+  }
+  for (StripPowerCal &cal : out)
+  {
+    cal.medianLogP = medianLogPower(cal.samples);
+  }
+  return out;
+}
+
 // Chart-side context every proposal reads. Built once per run.
 struct ChartEvidence::State
 {
@@ -35,6 +109,7 @@ struct ChartEvidence::State
   double sndSpacingM; // median cartographic sounding spacing (world m)
   strip_detail::SoundingGrid soundings;
   std::optional<DepareIndex> depare;
+  std::vector<StripPowerCal> powerCal;
   EvidenceStats stats;
 
   State(const SparseChart &chart, const CdtInput &in, const SchedulerParams &p)
@@ -42,7 +117,8 @@ struct ChartEvidence::State
         linkM(medianLinkM(in, quant)), sndSpacingM(medianSoundingSpacingM(chart.soundings, quant)),
         soundings(chart.soundings, quant, std::max(1.0, std::max(linkM, 0.25 * sndSpacingM))),
         depare(chart.depare.empty() ? std::nullopt
-                                    : std::optional<DepareIndex>(DepareIndex(chart.depare, quant, 100.0)))
+                                    : std::optional<DepareIndex>(DepareIndex(chart.depare, quant, 100.0))),
+        powerCal(p.profileSpanning ? buildPowerCal(chart, ll, quant) : std::vector<StripPowerCal>{})
   {
   }
 };
@@ -110,6 +186,91 @@ InsertCandidate startCandidate(const ChartEvidence::State &s, const LiveCdt &tin
   return cand;
 }
 
+// Local power exponent p(x,y) by Shepard IDW over strip calibration soundings, regularized to the strip median.
+double localPowerAt(const StripPowerCal &cal, double wx, double wy, double widthM)
+{
+  const double rad = std::max(2.0 * widthM, 2000.0);
+  double wSum = 1.0;
+  double lpSum = cal.medianLogP;
+  for (const PowerSample &sp : cal.samples)
+  {
+    const double d = std::hypot(wx - sp.wx, wy - sp.wy);
+    if (d < rad)
+    {
+      const double t = 1.0 - d / rad;
+      const double w = t * t;
+      wSum += w;
+      lpSum += w * sp.logP;
+    }
+  }
+  return std::clamp(std::exp(lpSum / wSum), 0.35, 2.5);
+}
+
+// Weight of the strip profile relative to P1: 0 near charted soundings (so soundings stay undisturbed),
+// ramping smoothly to 1 in sounding-sparse spans where P1 has no interior evidence.
+double soundingBlendAlpha(const ChartEvidence::State &s, const Point &p, double widthM)
+{
+  if (s.soundings.empty())
+  {
+    return 1.0;
+  }
+  const double rLo = std::max(0.25 * widthM, 200.0);
+  const double rHi = std::max(0.75 * widthM, 500.0);
+  const double dSnd = s.soundings.nearestWithinM(p, rHi);
+  if (dSnd >= rHi)
+  {
+    return 1.0;
+  }
+  return dSnd <= rLo ? 0.0 : (dSnd - rLo) / (rHi - rLo);
+}
+
+// Tighten [lo, hi] by the containing DEPARE range; returns false when DEPARE is strictly disjoint
+// (the point lies on the other side of a bounding contour, so this strip's profile must not apply).
+bool clampStripDepare(const ChartEvidence::State &s, const Point &p, double &lo, double &hi)
+{
+  const std::optional<DepareRange> area = s.depare.has_value() ? s.depare->containing(p) : std::nullopt;
+  if (!area.has_value())
+  {
+    return true;
+  }
+  if (area->zmin >= hi || area->zmax <= lo)
+  {
+    return false;
+  }
+  lo = std::max(lo, area->zmin);
+  hi = std::min(hi, area->zmax);
+  return lo < hi;
+}
+
+// Apply calibrated 2D strip-profile height to a spanning coarse face inside [l1, l2].
+void applyProfileSpanHeight(ChartEvidence::State &s, int i1, const P1Triangle &tri, const Need &need,
+                            InsertCandidate &cand)
+{
+  const double l1 = s.ll.levels[static_cast<std::size_t>(i1)];
+  const double l2 = s.ll.levels[static_cast<std::size_t>(i1 + 1)];
+  if (std::min({tri.za, tri.zb, tri.zc}) < l1 || std::max({tri.za, tri.zb, tri.zc}) > l2)
+  {
+    return;
+  }
+  const double u = worldStripU(s.ll, i1, i1 + 1, cand.point.p, s.quant);
+  const double eps = kBracketEps * (l2 - l1);
+  double lo = l1 + eps;
+  double hi = l2 - eps;
+  if (u <= 0.0 || u >= 1.0 || !clampStripDepare(s, cand.point.p, lo, hi))
+  {
+    return;
+  }
+  const double pLoc = localPowerAt(s.powerCal[static_cast<std::size_t>(i1)], s.quant.toWorldX(cand.point.p.x),
+                                   s.quant.toWorldY(cand.point.p.y), need.widthM);
+  const double zProf = l1 + (l2 - l1) * std::pow(u, pLoc);
+  const double alpha = soundingBlendAlpha(s, cand.point.p, need.widthM);
+  const double zP1 = cand.point.z;
+  cand.bracketLo = l1;
+  cand.bracketHi = l2;
+  cand.point.z = std::clamp((1.0 - alpha) * zP1 + alpha * zProf, lo, hi);
+  cand.benefitM = isobathDefectM2(cand.point.z - zP1, need.widthM, need.gapM, need.meanEdgeM);
+}
+
 // CoarseFace: a non-flat face coarser than its local target. Height = barycentric P1 of the live face,
 // so the candidate carries no height evidence of its own and its benefit is 0 (the split is coplanar;
 // the Lawson flips it triggers still re-triangulate the ring — measured, see the task file). Only faces
@@ -118,29 +279,26 @@ InsertCandidate startCandidate(const ChartEvidence::State &s, const LiveCdt &tin
 Proposal proposeCoarse(ChartEvidence::State &s, const LiveCdt &tin, int face)
 {
   const P1Triangle tri = tin.faceP1(face);
-  if (tri.za == tri.zb && tri.zb == tri.zc)
-  {
-    return Proposal{}; // flat: the ear source's domain
-  }
   const Point p = centroid(tri);
-  if (triMeanEdgeM(tri.a, tri.b, tri.c, s.quant) <= s.params.targetLinkFactor * s.linkM)
-  {
-    return Proposal{}; // under the link floor no width can make it a need: spare the rung queries
-  }
-  const int i1 = rungPairAt(s.ll, baryDepth(tri, p)); // the strip the P1 read falls in
-  if (i1 < 0)
+  if ((tri.za == tri.zb && tri.zb == tri.zc) ||
+      triMeanEdgeM(tri.a, tri.b, tri.c, s.quant) <= s.params.targetLinkFactor * s.linkM)
   {
     return Proposal{};
   }
-  const std::optional<Need> need = measureNeed(s, tri, i1, i1 + 1);
+  const int i1 = rungPairAt(s.ll, baryDepth(tri, p));
+  const std::optional<Need> need = i1 >= 0 ? measureNeed(s, tri, i1, i1 + 1) : std::nullopt;
   if (!need.has_value() || need->widthM <= 0.0 || need->ratio <= 1.0)
   {
-    return Proposal{}; // no charted width here, or within the local target
+    return Proposal{};
   }
   InsertCandidate cand = startCandidate(s, tin, face, *need);
   cand.bracketLo = std::min({tri.za, tri.zb, tri.zc});
   cand.bracketHi = std::max({tri.za, tri.zb, tri.zc});
   cand.point.z = std::clamp(baryDepth(tri, cand.point.p), cand.bracketLo, cand.bracketHi);
+  if (s.params.profileSpanning && static_cast<std::size_t>(i1) < s.powerCal.size())
+  {
+    applyProfileSpanHeight(s, i1, tri, *need, cand);
+  }
   return proposalOf(cand);
 }
 

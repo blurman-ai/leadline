@@ -62,6 +62,9 @@ struct SchedulerParams
   // flat-ear source or only the P1 coarse-face source, so an ablation attributes what each carries.
   bool earsOnly = false;
   bool coarseOnly = false;
+  // Opt-in 2D strip-profile spanning height (Dean 1991 power-law profile calibrated by strip SOUNDG
+  // via Shepard IDW, blended to P1 near soundings so charted soundings stay undisturbed).
+  bool profileSpanning = false;
 };
 
 // Resolution score of a face: how far it exceeds the chart's own local scale.

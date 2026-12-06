@@ -595,6 +595,16 @@ Stage4Mesh buildDensifiedMesh(const SparseChart &heldChart, const StripBenchOpti
   {
     return buildScheduledMesh(heldChart, opts, res);
   }
+  if (opts.densify == StripDensify::Tension)
+  {
+    const Stage4Mesh base = buildMeshFromChart(heldChart);
+    const CdtInput in = cdtInputFromChart(heldChart);
+    const TensionSurfaceResult tr = buildTensionSurface(base.tin, in, heldChart, opts.tensionParams);
+    const std::size_t orig = in.nodes.size();
+    res.steinerNodes.assign(tr.input.nodes.begin() + static_cast<std::ptrdiff_t>(orig), tr.input.nodes.end());
+    res.steinerDepth.assign(tr.input.depth.begin() + static_cast<std::ptrdiff_t>(orig), tr.input.depth.end());
+    return buildMeshFromCdtInput(tr.input, base.quant, heldChart);
+  }
   const Stage4Mesh base = buildMeshFromChart(heldChart);
   const CdtInput in = cdtInputFromChart(heldChart); // same pure assembly as above: index-aligned
   const StripRefineResult rr = stripRefine(base.tin, in, heldChart, opts.stripParams);
