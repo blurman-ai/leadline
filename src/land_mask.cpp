@@ -47,14 +47,47 @@ bool inBbox(const Bbox &b, double x, double y)
 // Even-odd ray-cast for one LandArea (exterior + hole segments in one list).
 bool insideArea(const LandArea &area, double qx, double qy) { return boundaryContainsPoint(area.boundary, qx, qy); }
 
+int slabOf(double y, double miny, double slabH, int nSlabs)
+{
+  return std::clamp(static_cast<int>(std::floor((y - miny) / slabH)), 0, nSlabs - 1);
+}
+
+LandQuery::YSlabs buildYSlabs(const LandArea &area, const Bbox &box)
+{
+  LandQuery::YSlabs out;
+  constexpr std::size_t kMinSegs = 64;
+  if (area.boundary.size() < kMinSegs || box.maxy <= box.miny)
+  {
+    return out;
+  }
+  const int nSlabs = static_cast<int>(std::clamp<std::size_t>(area.boundary.size() / 8, 16, 1024));
+  out.miny = box.miny;
+  out.slabH = (box.maxy - box.miny) / static_cast<double>(nSlabs);
+  out.slabs.resize(static_cast<std::size_t>(nSlabs));
+  for (const Segment &s : area.boundary)
+  {
+    const double lo = static_cast<double>(std::min(s.a.y, s.b.y));
+    const double hi = static_cast<double>(std::max(s.a.y, s.b.y));
+    const int k0 = slabOf(lo, out.miny, out.slabH, nSlabs);
+    const int k1 = slabOf(hi, out.miny, out.slabH, nSlabs);
+    for (int k = k0; k <= k1; ++k)
+    {
+      out.slabs[static_cast<std::size_t>(k)].push_back(s);
+    }
+  }
+  return out;
+}
+
 } // namespace
 
 LandQuery::LandQuery(const std::vector<LandArea> &land) : land_(&land)
 {
   boxes_.reserve(land.size());
+  slabs_.reserve(land.size());
   for (const LandArea &a : land)
   {
     boxes_.push_back(areaBbox(a));
+    slabs_.push_back(buildYSlabs(a, boxes_.back()));
   }
 }
 
@@ -62,7 +95,18 @@ bool LandQuery::contains(double x, double y) const
 {
   for (std::size_t i = 0; i < land_->size(); ++i)
   {
-    if (inBbox(boxes_[i], x, y) && insideArea((*land_)[i], x, y))
+    if (!inBbox(boxes_[i], x, y))
+    {
+      continue;
+    }
+    const YSlabs &ys = slabs_[i];
+    const bool hit =
+        ys.slabs.empty()
+            ? insideArea((*land_)[i], x, y)
+            : boundaryContainsPoint(
+                  ys.slabs[static_cast<std::size_t>(slabOf(y, ys.miny, ys.slabH, static_cast<int>(ys.slabs.size())))],
+                  x, y);
+    if (hit)
     {
       return true;
     }

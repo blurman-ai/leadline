@@ -28,6 +28,13 @@ public:
     double maxy = std::numeric_limits<double>::lowest();
   };
 
+  struct YSlabs
+  {
+    double miny = 0.0;
+    double slabH = 1.0;
+    std::vector<std::vector<Segment>> slabs;
+  };
+
   explicit LandQuery(const std::vector<LandArea> &land);
   [[nodiscard]] bool contains(double x, double y) const;
   [[nodiscard]] bool contains(Point q) const;
@@ -35,6 +42,7 @@ public:
 private:
   const std::vector<LandArea> *land_ = nullptr;
   std::vector<Box> boxes_;
+  std::vector<YSlabs> slabs_;
 };
 
 // Face mask for underwater isobath extraction: true = face overlaps charted LNDARE land and must
