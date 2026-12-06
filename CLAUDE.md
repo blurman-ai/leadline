@@ -258,6 +258,33 @@ shows the conclusion was unfounded.
   Diagnostics are a keepable surface: they stay visible to you and the author. (Exception: truly
   one-off probe not tied to product; but if a signal explains pipeline behavior — it belongs in code.)
 
+## Creative research posture (agent as researcher)
+
+Pattern to break: tweak an existing knob → report a better scalar metric → wait for the author to
+say "it still looks ugly" or to tell you what to invent next.
+
+- **Think beyond what is already in the repo.** When existing mechanisms hit a wall or produce ugly
+  geometry, do not merely recombine existing flags. Search the public literature (computational
+  geometry, PDE surface reconstruction, mesh optimization, hydrography), formulate genuinely new
+  hypotheses (clean-room, cited), and test them.
+- **Iterate fast on a characteristic chart patch first — Python prototypes in `scratch/` are welcome.**
+  Do not burn 5–30 minutes on full-chart corpora or write 400 lines of C++ for an untested idea.
+  Cut a small representative window (e.g. headland + bay + wide sounding-sparse span + soundings)
+  and prototype math hypotheses quickly in Python (`scratch/`, using ready libraries like `numpy` /
+  `matplotlib.tri` / `scipy`) so each experiment takes seconds and renders a visual gate immediately.
+  Once a hypothesis wins visually and quantitatively on 2+ distinct patches, port it cleanly to C++
+  on our constrained TIN (`src/` remains strictly C++, zero Python in the repo pipeline).
+- **Judge the visual output yourself before handing it over.** A 30% drop in mean deviation does NOT
+  mean the output is good if the isobath is jagged, angular, or spawns fake islands. Inspect the
+  rendered zoom yourself as a critical hydrographer, state plainly what looks better or worse and
+  why, and propose the next hypothesis proactively instead of waiting for the author to point out
+  obvious visual defects.
+- **Density and smoothness are first-class constraints.** Sparse P1 triangles cannot draw smooth
+  hydrographic contours regardless of vertex height: treat local mesh density (e.g., ≥ 2× source
+  chart density, adaptive to depth and local feature size), triangle regularity (refinement +
+  relocation/flips), and absence of spurious interior extrema (maximum principle) as primary design
+  axes alongside positional accuracy.
+
 ## What "verified" means
 
 Tests assert the invariants, not just that code runs (BRIEF.md §7):

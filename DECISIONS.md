@@ -1662,3 +1662,33 @@ invariants are the real guard. RMSE returns as a discriminating instrument in ph
 quality exists and the residual error is small enough that mechanism differences exceed the noise
 floor; a catastrophic-regression tripwire (strip-style +8%/+77% cells) still applies because that is
 visible above any noise.
+
+## 2026-12-06 — Dense ODT TIN + Tensioned Continuous-Curvature Spline (`tension_surface`)
+
+**Decision.** Add an opt-in surface densifier (`src/interpolate/tension_surface.{h,cpp}`) that builds
+an adaptively dense, regular constrained TIN (free integer vertices inserted in water at ≥ 2× local
+source density, graded by depth, relaxed with ODT/Lloyd smoothing while pinning all originals and
+constrained edges) and solves a **tensioned biharmonic (continuous-curvature) spline** directly over
+the TIN using positive cotangent weights and preconditioned conjugate gradients (PCG), with exact
+Dirichlet boundary conditions at all original contour vertices and cartographic `SOUNDG`, plus strict
+per-strip `[l1, l2]` and `DEPARE` bracket clamping.
+
+**Reason.** Two findings from patch exploration on `GR4APP12` and `US3EC08M`:
+1. Sparse P1 refinements (4096 points over a full chart) leave 200–500 m triangles that cannot yield
+   smooth hydrographic contours regardless of height accuracy (`turn_deg ~ 29°`).
+2. On a dense regular TIN, pure 2D harmonic interpolation ($\Delta z = 0$) has a $\ln r$ point
+   singularity that pinches concentric "mound/dimple" rings around isolated `SOUNDG` points, whereas
+   the biharmonic operator ($\Delta^2 z = 0$) has a $C^1$ fundamental solution ($r^2 \ln r$) so
+   soundings smoothly bend the surrounding slope; adding a small harmonic tension term
+   $\varepsilon = 1 / (2.5 h)^2$ plus per-strip bracket clamping eliminates thin-plate overshoot
+   while preserving smooth, non-staircasing intermediate isobath families.
+
+**Public sources (clean-room):**
+- **Smith, W. H. F. & Wessel, P. (1990).** *Gridding with continuous curvature splines in tension.*
+  Geophysics, 55(3):293–305. DOI: `10.1190/1.1442837`. (Tensioned biharmonic energy functional;
+  adapted here directly to an unstructured constrained TIN without any raster grid.)
+- **Bobenko, A. I. & Springborn, B. A. (2007).** *A Discrete Laplace–Beltrami Operator for Simplicial
+  Surfaces.* Discrete & Computational Geometry, 38(4):740–756. DOI: `10.1007/s00454-007-9006-1`.
+  (Positive-weight cotangent Laplacian on Delaunay meshes.)
+- **Chen, L. & Xu, J. (2004).** *Optimal Delaunay Triangulations.* Journal of Computational
+  Mathematics, 22(2):299–308. (Area-weighted ODT vertex smoothing on free interior nodes.)

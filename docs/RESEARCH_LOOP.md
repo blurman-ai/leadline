@@ -39,6 +39,19 @@ by whichever eye happened to be run last.
               task → completed
 ```
 
+**THE RESEARCHER POSTURE (added 2026-12-06).** Do not stay trapped inside the repo's existing
+mechanisms when the output looks bad:
+- Search public literature for fresh, clean-room methods (e.g. PDE / maximum-principle surfaces,
+  mesh sizing fields + ODT/Lloyd optimization, AMLE / intrinsic Delaunay Laplacians).
+- Prototype and iterate on a **small characteristic real-chart patch** (seconds per run, not
+  minutes) before touching full-chart corpora. Quick throwaway **Python prototypes in `scratch/`**
+  using ready scientific libraries (`numpy`, `matplotlib.tri`, `scipy`, etc.) are explicitly
+  encouraged during exploration to test PDE/geometry hypotheses fast and eyeball the result; only
+  the winning method gets ported cleanly to C++ inside the repo.
+- Inspect the rendered zoom yourself and be your own harshest visual critic: if mean deviation
+  drops 30% but the contour is still jagged or spawns fake islands, call it ugly yourself, diagnose
+  the geometric cause, and propose the next experiment proactively.
+
 **THE POPULATION RULE.** Every estimator claim names the node population it was measured on:
 whole grid / worst-per-cell / a scoreboard category / at-soundings CV. Verdicts from different
 populations do not contradict each other and must not be merged into one sentence without the
