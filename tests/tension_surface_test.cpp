@@ -1,6 +1,7 @@
 // Unit tests for dense ODT TIN + tensioned biharmonic spline (Smith & Wessel 1990 on TIN).
 
 #include <algorithm>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -8,6 +9,7 @@
 #include "cdt_input.h"
 #include "chart.h"
 #include "densify.h"
+#include "export/tension_recompute.h"
 #include "interpolate/tension_surface.h"
 #include "land_mask.h"
 #include "test_harness.h"
@@ -272,4 +274,69 @@ LL_TEST(tension_surface_p9_river_bend_opposite_sign_to_p3)
   }
   REQUIRE(nApex > 0);
   CHECK(sumRiver > sumCoast);
+}
+
+LL_TEST(tension_surface_odt_cache_matches_full_build)
+{
+  const SparseChart chart = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");
+  const CdtInput in = cdtInputFromChart(chart);
+  const ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
+  const TinField baseTin = buildTinField(ct, in.depth);
+
+  TensionSurfaceParams p1;
+  p1.tensionScale = 2.5;
+  p1.anisoGain = 1.0;
+  TensionSurfaceParams p2 = p1;
+  p2.tensionScale = 5.0;
+  p2.planCurvGain = 0.5;
+  p2.fcNormalWeight = 2.0;
+
+  const TensionOdtCache cache = prepareTensionMesh(baseTin, in, chart, p1);
+  const TensionSurfaceResult fromCache1 = solveTensionSurface(cache, baseTin, chart, p1);
+  const TensionSurfaceResult direct1 = buildTensionSurface(baseTin, in, chart, p1);
+  REQUIRE(fromCache1.input.nodes == direct1.input.nodes);
+  REQUIRE(fromCache1.input.depth == direct1.input.depth);
+
+  const TensionSurfaceResult fromCache2 = solveTensionSurface(cache, baseTin, chart, p2);
+  const TensionSurfaceResult direct2 = buildTensionSurface(baseTin, in, chart, p2);
+  REQUIRE(fromCache2.input.nodes == direct2.input.nodes);
+  REQUIRE(fromCache2.input.depth == direct2.input.depth);
+}
+
+LL_TEST(tension_recompute_exact_originals_and_deterministic)
+{
+  const std::string chartPath = std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart";
+  const SparseChart full = readChart(chartPath);
+  const Quantizer q(full.scaleX, full.scaleY, full.originX, full.originY);
+  REQUIRE(!full.contours.empty() && !full.contours[0].segments.empty());
+  const Point p0 = full.contours[0].segments[0].a;
+  const double wx = q.toWorldX(p0.x);
+  const double wy = q.toWorldY(p0.y);
+  const SparseChart cropped = cropChart(full, wx - 1e6, wy - 1e6, wx + 1e6, wy + 1e6);
+  CHECK(cropped.contours.size() == full.contours.size());
+  CHECK(cropped.soundings.size() == full.soundings.size());
+
+  TensionRecomputeSession session;
+  TensionRecomputeRequest req;
+  req.chartPath = chartPath;
+  req.params.tensionScale = 3.0;
+  req.params.anisoGain = 1.5;
+
+  const RecomputeOutput r1 = session.recompute(req);
+  const RecomputeOutput r2 = session.recompute(req);
+  CHECK(r1.maxOriginalDiffM == 0.0);
+  CHECK(r2.maxOriginalDiffM == 0.0);
+  CHECK(!r1.scene.surfaces.empty());
+  CHECK(r1.scene.surfaces[0].name == "tension/live");
+  CHECK(r1.metrics.originalNodes > 0);
+  CHECK(r1.metrics.freeNodes > 0);
+
+  RecomputeOutput r1Deterministic = r1;
+  RecomputeOutput r2Deterministic = r2;
+  r1Deterministic.metrics.wallMs = 0.0;
+  r2Deterministic.metrics.wallMs = 0.0;
+  std::ostringstream s1, s2;
+  writeRecomputeJson(r1Deterministic, s1);
+  writeRecomputeJson(r2Deterministic, s2);
+  CHECK(s1.str() == s2.str());
 }

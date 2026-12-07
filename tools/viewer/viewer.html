@@ -1,12 +1,10 @@
 <!DOCTYPE html>
 <!--
-  leadline interactive viewer (052+085) — PURE VISUALIZATION.
-  Reads window.LEADLINE_PROBE (from probe_scene.js, written by `leadline viewer-export`) and draws:
-  the pipeline drew the entire scene through probe — surface(s) + chart + debug.
-  Does NOT compute geometry/depths/sections — only displays what was computed in C++.
-  Section reuses face-marching contract from src/contour_tin.cpp.
+  leadline interactive viewer (052+085+160) — PURE VISUALIZATION.
+  Reads window.LEADLINE_PROBE (from probe_scene.js) or live JSON from POST /recompute
+  (computed in C++ by tension_viewer_recompute). Does NOT compute geometry/depths/sections.
   WARNING: advisory reconstruction, NOT navigational depth.
-  Open via local http server (ES modules blocked from file://): see /view skill.
+  Open via local http server (ES modules blocked from file://): python3 tools/viewer/serve.py
 -->
 <html lang="en">
 <head>
@@ -15,29 +13,38 @@
   <style>
     body { margin: 0; font: 13px/1.4 system-ui, sans-serif; background: #11151c; color: #dfe6ee; }
     #c { position: fixed; inset: 0; }
-    #panel { position: fixed; top: 10px; left: 10px; width: 230px; padding: 12px 14px;
+    .hud { position: fixed; top: 10px; padding: 12px 14px; max-height: calc(100vh - 56px); overflow-y: auto;
       background: rgba(20,26,34,.92); border: 1px solid #2c3744; border-radius: 8px; }
-    #panel h1 { font-size: 14px; margin: 0 0 8px; }
-    #panel label { display: block; margin: 3px 0; cursor: pointer; }
+    #panel { left: 10px; width: 230px; }
+    #knobs { right: 10px; width: 280px; }
+    .hud h1 { font-size: 14px; margin: 0 0 8px; display: flex; justify-content: space-between; align-items: center; }
+    .hud label { display: block; margin: 3px 0; cursor: pointer; }
     .sw { display: inline-block; width: 11px; height: 11px; border-radius: 2px; vertical-align: middle;
       margin-right: 6px; }
     .grp { border-top: 1px solid #2c3744; margin-top: 10px; padding-top: 8px; }
-    input[type=range] { width: 100%; }
-    .btn { flex: 1; padding: 4px 6px; font: inherit; font-size: 12px; color: #dfe6ee; cursor: pointer;
+    input[type=range] { width: 100%; margin: 2px 0; }
+    select { width: 100%; padding: 4px 6px; font: inherit; color: #dfe6ee; background: #1b2430;
+      border: 1px solid #3a4a5c; border-radius: 5px; }
+    .btn { flex: 1; padding: 4px 6px; font: inherit; font-size: 11.5px; color: #dfe6ee; cursor: pointer;
       background: #263241; border: 1px solid #3a4a5c; border-radius: 5px; }
     .btn:hover { background: #324255; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .val { font-variant-numeric: tabular-nums; color: #7dd3fc; font-size: 12px; }
+    .badge { background: #17202b; border: 1px solid #2c3744; border-radius: 6px; padding: 6px 8px;
+      font-size: 11.5px; font-variant-numeric: tabular-nums; line-height: 1.5; margin-top: 8px; }
+    .badge b { color: #7dd3fc; }
+    .muted { color: #9fb0c0; font-size: 11px; }
     #caveat { position: fixed; bottom: 8px; left: 10px; right: 10px; text-align: center;
-      color: #c98; font-size: 12px; }
-    #lvl { font-variant-numeric: tabular-nums; }
+      color: #c98; font-size: 12px; pointer-events: none; }
     .err { color: #f88; padding: 20px; }
   </style>
 </head>
 <body>
   <canvas id="c"></canvas>
-  <div id="panel">
+  <div id="panel" class="hud">
     <h1>leadline viewer</h1>
-    <!-- the entire panel (Surface/Section/Vertical/Stages/Layers/Fly here) is built by viewer.js from probe_scene.js -->
   </div>
+  <div id="knobs" class="hud"></div>
   <div id="caveat">advisory reconstruction — NOT navigational depth</div>
 
   <script src="probe_scene.js"></script>
@@ -45,10 +52,5 @@
     { "imports": { "three": "./vendor/three.module.js" } }
   </script>
   <script type="module" src="viewer.js"></script>
-  <script type="module">
-    if (!window.LEADLINE_PROBE) {
-      document.body.innerHTML = '<div class="err">No probe_scene.js. Run: leadline viewer-export tools/viewer</div>';
-    }
-  </script>
 </body>
 </html>

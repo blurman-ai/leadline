@@ -63,6 +63,7 @@ add_library(leadline_core
   src/export/vtk_export.cpp
   src/export/viewer_json.cpp
   src/export/probe_json.cpp
+  src/export/tension_recompute.cpp
   src/export/classifier_scene.cpp
   src/export/gallery_export.cpp
   src/interpolate/sample.cpp
@@ -367,6 +368,10 @@ target_link_libraries(insert_lab PRIVATE leadline_core)
 # --- elastic-kinks lab: patch crop + 2D edge-kink tension eyes -----------------------
 add_executable(patch_lab tools/patch_lab.cpp)
 target_link_libraries(patch_lab PRIVATE leadline_core)
+
+# --- #160: interactive tension knobs viewer recompute endpoint -----------------------
+add_executable(tension_viewer_recompute tools/tension_viewer_recompute.cpp)
+target_link_libraries(tension_viewer_recompute PRIVATE leadline_core)
 
 # --- tests ----------------------------------------------------------------
 enable_testing()

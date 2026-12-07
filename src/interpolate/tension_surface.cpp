@@ -1031,33 +1031,51 @@ void solveAndClampDepths(const GeomorphCtx &gctx, const ConstrainedTriangulation
 
 } // namespace
 
-TensionSurfaceResult buildTensionSurface(const TinField &baseTin, const CdtInput &baseIn, const SparseChart &chart,
-                                         const TensionSurfaceParams &params)
+TensionOdtCache prepareTensionMesh(const TinField &baseTin, const CdtInput &baseIn, const SparseChart &chart,
+                                   const TensionSurfaceParams &params)
 {
-  TensionSurfaceResult out;
-  out.input = baseIn;
+  TensionOdtCache cache;
+  cache.input = baseIn;
   const int origN = static_cast<int>(baseIn.nodes.size());
-  out.stats.originalNodes = origN;
+  cache.originalNodes = origN;
   const Quantizer q(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
   const DensityField df = buildDensityField(baseIn.nodes, q, strip_detail::medianLinkM(baseIn, q));
   const std::vector<FreeSeed> seeds = seedWaterFreeNodes(baseTin, landFaceMask(baseTin, chart), df, q, params);
-  out.input.nodes.reserve(baseIn.nodes.size() + seeds.size());
-  out.input.depth.reserve(baseIn.depth.size() + seeds.size());
+  cache.input.nodes.reserve(baseIn.nodes.size() + seeds.size());
+  cache.input.depth.reserve(baseIn.depth.size() + seeds.size());
   for (const FreeSeed &s : seeds)
   {
-    out.input.nodes.push_back(s.pos);
-    out.input.depth.push_back(s.zP1);
+    cache.input.nodes.push_back(s.pos);
+    cache.input.depth.push_back(s.zP1);
   }
-  out.stats.freeNodes = static_cast<int>(seeds.size());
+  cache.freeNodes = static_cast<int>(seeds.size());
   for (int it = 0; it < params.odtIters && !seeds.empty(); ++it)
+    odtRelaxStep(cache.input, origN, q);
+  cache.ct = delaunayConstrained(cache.input.nodes, cache.input.constraints);
+  cache.initTin = buildTinField(cache.ct, cache.input.depth);
+  return cache;
+}
+
+TensionSurfaceResult solveTensionSurface(const TensionOdtCache &cache, const TinField &baseTin,
+                                         const SparseChart &chart, const TensionSurfaceParams &params)
+{
+  TensionSurfaceResult out;
+  out.input = cache.input;
+  out.tin = cache.initTin;
+  out.stats.originalNodes = cache.originalNodes;
+  out.stats.freeNodes = cache.freeNodes;
+  if (cache.freeNodes > 0)
   {
-    odtRelaxStep(out.input, origN, q);
+    const Quantizer q(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
+    solveAndClampDepths(GeomorphCtx{&baseTin, &chart, &q, &params}, cache.ct, out);
   }
-  const ConstrainedTriangulation ct = delaunayConstrained(out.input.nodes, out.input.constraints);
-  out.tin = buildTinField(ct, out.input.depth);
-  if (!seeds.empty())
-    solveAndClampDepths(GeomorphCtx{&baseTin, &chart, &q, &params}, ct, out);
   return out;
+}
+
+TensionSurfaceResult buildTensionSurface(const TinField &baseTin, const CdtInput &baseIn, const SparseChart &chart,
+                                         const TensionSurfaceParams &params)
+{
+  return solveTensionSurface(prepareTensionMesh(baseTin, baseIn, chart, params), baseTin, chart, params);
 }
 
 } // namespace leadline

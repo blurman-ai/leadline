@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <fstream>
 #include <map>
+#include <ostream>
 #include <vector>
 
 #include "export/json_util.h"
@@ -50,15 +51,15 @@ std::string esc(const std::string &s)
   return out;
 }
 
-void emitVec3(std::ofstream &out, const Vec3 &v) { out << '[' << v[0] << ',' << v[1] << ',' << v[2] << ']'; }
+void emitVec3(std::ostream &out, const Vec3 &v) { out << '[' << v[0] << ',' << v[1] << ',' << v[2] << ']'; }
 
-void emitScalars(std::ofstream &out, const char *key, const std::vector<double> &v)
+void emitScalars(std::ostream &out, const char *key, const std::vector<double> &v)
 {
   out << ",\"" << key << "\":";
   emitJsonArray(out, v);
 }
 
-void emitSurface(std::ofstream &out, const Surface &s)
+void emitSurface(std::ostream &out, const Surface &s)
 {
   out << "{\"name\":\"" << esc(s.name) << "\",\"stage\":\"" << esc(s.stage) << "\",\"vertices\":[";
   for (std::size_t i = 0; i < s.verts.size(); ++i)
@@ -79,7 +80,7 @@ void emitSurface(std::ofstream &out, const Surface &s)
   out << '}';
 }
 
-void emitGrid(std::ofstream &out, const Grid &g)
+void emitGrid(std::ostream &out, const Grid &g)
 {
   out << "{\"name\":\"" << esc(g.name) << "\",\"stage\":\"" << esc(g.stage) << "\",\"nx\":" << g.nx
       << ",\"ny\":" << g.ny << ",\"x0\":" << g.x0 << ",\"y0\":" << g.y0 << ",\"dx\":" << g.dx << ",\"dy\":" << g.dy
@@ -91,7 +92,7 @@ void emitGrid(std::ofstream &out, const Grid &g)
   out << "]}";
 }
 
-void emitPts(std::ofstream &out, const std::vector<Vec3> &pts)
+void emitPts(std::ostream &out, const std::vector<Vec3> &pts)
 {
   out << '[';
   for (std::size_t i = 0; i < pts.size(); ++i)
@@ -131,7 +132,7 @@ std::vector<Layer> groupLayers(const DebugScene &scene)
   return layers;
 }
 
-void emitLayer(std::ofstream &out, const Layer &ly)
+void emitLayer(std::ostream &out, const Layer &ly)
 {
   out << "{\"name\":\"" << esc(ly.name) << "\",\"stage\":\"" << esc(ly.stage) << "\",\"kind\":\"" << kindStr(ly.kind)
       << "\",\"prims\":[";
@@ -195,7 +196,7 @@ std::array<double, 6> sceneBbox(const DebugScene &scene)
   return empty ? std::array<double, 6>{0, 0, 0, 0, 0, 0} : b;
 }
 
-void writeBbox(std::ofstream &out, const std::array<double, 6> &b)
+void writeBbox(std::ostream &out, const std::array<double, 6> &b)
 {
   out << "\"bbox\":[";
   for (std::size_t i = 0; i < b.size(); ++i)
@@ -205,7 +206,7 @@ void writeBbox(std::ofstream &out, const std::array<double, 6> &b)
   out << "]";
 }
 
-void writeStages(std::ofstream &out, const DebugScene &scene)
+void writeStages(std::ostream &out, const DebugScene &scene)
 {
   out << ",\"stages\":[";
   for (std::size_t i = 0; i < scene.stages.size(); ++i)
@@ -215,7 +216,7 @@ void writeStages(std::ofstream &out, const DebugScene &scene)
   out << "]";
 }
 
-void writeLandmarks(std::ofstream &out, const DebugScene &scene)
+void writeLandmarks(std::ostream &out, const DebugScene &scene)
 {
   out << ",\"landmarks\":[";
   for (std::size_t i = 0; i < scene.landmarks.size(); ++i)
@@ -228,7 +229,7 @@ void writeLandmarks(std::ofstream &out, const DebugScene &scene)
   out << "]";
 }
 
-void writeSurfaces(std::ofstream &out, const DebugScene &scene)
+void writeSurfaces(std::ostream &out, const DebugScene &scene)
 {
   out << ",\"surfaces\":[";
   for (std::size_t i = 0; i < scene.surfaces.size(); ++i)
@@ -239,7 +240,7 @@ void writeSurfaces(std::ofstream &out, const DebugScene &scene)
   out << "]";
 }
 
-void writeGrids(std::ofstream &out, const DebugScene &scene)
+void writeGrids(std::ostream &out, const DebugScene &scene)
 {
   out << ",\"grids\":[";
   for (std::size_t i = 0; i < scene.grids.size(); ++i)
@@ -250,7 +251,7 @@ void writeGrids(std::ofstream &out, const DebugScene &scene)
   out << "]";
 }
 
-void writeLayers(std::ofstream &out, const DebugScene &scene)
+void writeLayers(std::ostream &out, const DebugScene &scene)
 {
   out << ",\"layers\":[";
   const std::vector<Layer> layers = groupLayers(scene);
@@ -264,17 +265,24 @@ void writeLayers(std::ofstream &out, const DebugScene &scene)
 
 } // namespace
 
-void writeProbeJs(const DebugScene &scene, const std::string &path, const std::string &assignLhs)
+void writeProbeJson(const DebugScene &scene, std::ostream &out)
 {
-  std::ofstream out(path);
-  out << assignLhs << "={";
+  out << "{";
   writeBbox(out, sceneBbox(scene));
   writeStages(out, scene);
   writeLandmarks(out, scene);
   writeSurfaces(out, scene);
   writeGrids(out, scene);
   writeLayers(out, scene);
-  out << "};\n";
+  out << "}";
+}
+
+void writeProbeJs(const DebugScene &scene, const std::string &path, const std::string &assignLhs)
+{
+  std::ofstream out(path);
+  out << assignLhs << "=";
+  writeProbeJson(scene, out);
+  out << ";\n";
 }
 
 void writeProbeJs(const DebugScene &scene, const std::string &path)

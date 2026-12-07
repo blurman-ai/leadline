@@ -49,6 +49,27 @@ struct TensionSurfaceResult
   TensionSurfaceStats stats;
 };
 
+struct TensionOdtCache
+{
+  CdtInput input;
+  ConstrainedTriangulation ct;
+  TinField initTin;
+  int originalNodes = 0;
+  int freeNodes = 0;
+};
+
+// Phase 1 of buildTensionSurface: seed water free vertices, run ODT relaxation, and build the
+// constrained Delaunay triangulation. Independent of PDE/geomorphology knobs so interactive callers
+// can cache it across parameter updates.
+[[nodiscard]] TensionOdtCache prepareTensionMesh(const TinField &baseTin, const CdtInput &baseIn,
+                                                 const SparseChart &chart, const TensionSurfaceParams &params = {});
+
+// Phase 2 of buildTensionSurface: solve the tensioned biharmonic spline and clamp free vertices on
+// a pre-built ODT/CDT mesh. Produces identical output to buildTensionSurface for the same params.
+[[nodiscard]] TensionSurfaceResult solveTensionSurface(const TensionOdtCache &cache, const TinField &baseTin,
+                                                       const SparseChart &chart,
+                                                       const TensionSurfaceParams &params = {});
+
 // Build a dense, regular constrained TIN over water and solve a tensioned biharmonic spline with
 // exact Dirichlet boundary conditions at all original chart vertices (contours + SOUNDG).
 // Deterministic; originals keep exact coordinates and depths; free vertices stay strictly in water
