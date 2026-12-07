@@ -284,6 +284,13 @@ say "it still looks ugly" or to tell you what to invent next.
   chart density, adaptive to depth and local feature size), triangle regularity (refinement +
   relocation/flips), and absence of spurious interior extrema (maximum principle) as primary design
   axes alongside positional accuracy.
+- **Preparing overnight / idle-run tasks (`IDLE_TASK.md` for GLM or autonomous runners):**
+  - Deduplicate/sanitize input data before triangulation and benchmarking (e.g. filter `DEPARE`
+    polygons that duplicate charted `DEPCNT` contours via `filterRedundantDepare`).
+  - **Always explicitly authorize bug-fixing in the idle task prompt:** state clearly that if the
+    agent encounters bugs along the way that affect the goal (measurement/bench bugs, data-prep
+    duplication/leakage, crashes), it must fix them freely (with tests) instead of restricting
+    itself to read-only workarounds or reporting invalid numbers. See `docs/RESEARCH_LOOP.md`.
 
 ## What "verified" means
 

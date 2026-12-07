@@ -450,7 +450,7 @@ RefineAux buildAux(const SparseChart &chart, const Quantizer &quant, const Strip
   RefineAux aux;
   if (params.depareClamp)
   {
-    aux.depare.emplace(chart.depare, quant, 100.0);
+    aux.depare.emplace(filterRedundantDepare(chart), quant, 100.0);
   }
   return aux;
 }

@@ -543,10 +543,11 @@ void solveAndClampDepths(const ConstrainedTriangulation &ct, const SparseChart &
   const double lt = std::max(1.0, params.tensionScale * g.medianEdgeM);
   out.stats.pcgItersRun = solveTensionPcg(g, origN, 1.0 / (lt * lt), params.pcgIters, out.input.depth);
   const std::vector<double> levels = strip_detail::ladderLevels(chart);
+  const std::vector<DeparePolygon> filteredDepare =
+      params.depareClamp ? filterRedundantDepare(chart) : std::vector<DeparePolygon>{};
   const double depareCell = std::max(250.0, 2.5 * g.medianEdgeM);
-  const std::optional<DepareIndex> depare = (params.depareClamp && !chart.depare.empty())
-                                                ? std::optional<DepareIndex>(DepareIndex(chart.depare, q, depareCell))
-                                                : std::nullopt;
+  const std::optional<DepareIndex> depare =
+      !filteredDepare.empty() ? std::optional<DepareIndex>(DepareIndex(filteredDepare, q, depareCell)) : std::nullopt;
   const ClampCtx ctx{&levels, &depare, &out.stats};
   for (std::size_t i = static_cast<std::size_t>(origN); i < out.input.depth.size(); ++i)
   {

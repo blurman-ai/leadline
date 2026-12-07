@@ -116,8 +116,12 @@ struct ChartEvidence::State
       : ll(buildLevelLines(chart)), quant(chart.scaleX, chart.scaleY, chart.originX, chart.originY), params(p),
         linkM(medianLinkM(in, quant)), sndSpacingM(medianSoundingSpacingM(chart.soundings, quant)),
         soundings(chart.soundings, quant, std::max(1.0, std::max(linkM, 0.25 * sndSpacingM))),
-        depare(chart.depare.empty() ? std::nullopt
-                                    : std::optional<DepareIndex>(DepareIndex(chart.depare, quant, 100.0))),
+        depare(
+            [&]() -> std::optional<DepareIndex>
+            {
+              const std::vector<DeparePolygon> filtered = filterRedundantDepare(chart);
+              return filtered.empty() ? std::nullopt : std::optional<DepareIndex>(DepareIndex(filtered, quant, 100.0));
+            }()),
         powerCal(p.profileSpanning ? buildPowerCal(chart, ll, quant) : std::vector<StripPowerCal>{})
   {
   }

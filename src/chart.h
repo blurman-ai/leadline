@@ -99,4 +99,10 @@ SparseChart readChart(const std::string &path);
 // even-odd excludes the holes). Shared by LNDARE masking and DEPARE audits.
 [[nodiscard]] bool boundaryContainsPoint(const std::vector<Segment> &boundary, double x, double y);
 
+// Filter out DEPARE polygons whose [zmin, zmax] bounds duplicate existing charted contours (or
+// shoreline 0 m + a charted contour) before triangulation / clamping. Preserves DEPARE-only charts
+// (when chart.contours is empty), exact dredged areas (DRGARE, zmin == zmax), and depth areas
+// carrying bounds not already represented by DEPCNT.
+[[nodiscard]] std::vector<DeparePolygon> filterRedundantDepare(const SparseChart &chart);
+
 } // namespace leadline

@@ -74,3 +74,27 @@ LL_TEST(holdout_widens_depares_no_hidden_rung_leak)
     CHECK(dp.zmax == 20.0);
   }
 }
+
+LL_TEST(filter_redundant_depare_removes_contour_duplicates_keeps_unique)
+{
+  SparseChart chart;
+  chart.contours.push_back(Contour{5.0, {{{0, 0}, {100, 0}}}});
+  chart.contours.push_back(Contour{10.0, {{{0, 50}, {100, 50}}}});
+  chart.contours.push_back(Contour{20.0, {{{0, 100}, {100, 100}}}});
+  chart.land.push_back(LandArea{{{{0, -10}, {100, -10}}}});
+  chart.depare.push_back(DeparePolygon{0.0, 5.0, {}});   // duplicates shore..5
+  chart.depare.push_back(DeparePolygon{5.0, 10.0, {}});  // duplicates 5..10
+  chart.depare.push_back(DeparePolygon{10.0, 20.0, {}}); // duplicates 10..20
+  chart.depare.push_back(DeparePolygon{12.5, 12.5, {}}); // DRGARE exact depth -> keep
+  chart.depare.push_back(DeparePolygon{14.4, 20.0, {}}); // non-contour zmin -> keep
+
+  const std::vector<DeparePolygon> filtered = filterRedundantDepare(chart);
+  REQUIRE(filtered.size() == 2);
+  CHECK(filtered[0].zmin == 12.5 && filtered[0].zmax == 12.5);
+  CHECK(filtered[1].zmin == 14.4 && filtered[1].zmax == 20.0);
+
+  // DEPARE-only chart (no contours) keeps all DEPARE polygons intact.
+  SparseChart depareOnly;
+  depareOnly.depare = chart.depare;
+  CHECK(filterRedundantDepare(depareOnly).size() == chart.depare.size());
+}

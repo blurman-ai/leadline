@@ -72,6 +72,20 @@ acceptance (finding-level verify, not diff-reading).
 all four: {named промер + DoD with the intent's quantifier + kill criteria + glossary free of
 repo jargon}. Anything less is under-specified — fix the spec, not the executor.
 
+**Idle-run / overnight task preparation rules (added 2026-12-07):**
+- **Clean input data before triangulation & benchmarking:** filter duplicated or leaking chart
+  data up front (e.g. `DEPARE` polygons whose `[zmin, zmax]` merely duplicate existing `DEPCNT`
+  isobaths via `filterRedundantDepare`, and `holdOutLevel` widening any remaining `DEPARE` bounds
+  so a holdout bench can never peek at the hidden isobath).
+- **Explicit bug-fixing autonomy in `IDLE_TASK.md`:** every idle-run task prompt MUST explicitly
+  instruct the agent that **if it discovers bugs along the way that affect the goal (measurement
+  bugs, data-preparation bugs, leakage, crashes, broken scripts), it is free and expected to fix
+  them directly (with tests and a short note in the report) rather than restricting itself to
+  read-only mode or producing invalid numbers.**
+- **Concrete, visual, non-slop reporting:** require concrete reach-level examples (coordinates,
+  before/after numbers, visual zoom crops) answering the user's actual questions directly — never
+  walls of aggregate tables over an unverified or leaked run.
+
 ## Map of existing eyes (what measures what)
 
 | Eye | Population / question | Invocation |

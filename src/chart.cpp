@@ -517,4 +517,34 @@ SparseChart readChart(const std::string &path)
   return chart;
 }
 
+std::vector<DeparePolygon> filterRedundantDepare(const SparseChart &chart)
+{
+  if (chart.contours.empty() || chart.depare.empty())
+  {
+    return chart.depare;
+  }
+  constexpr double kEps = 1e-6;
+  const bool hasShore = !chart.land.empty() || !chart.walls.empty();
+  auto hasLevel = [&](double z)
+  {
+    if (hasShore && std::abs(z) <= kEps)
+      return true;
+    for (const Contour &c : chart.contours)
+      if (std::abs(c.level - z) <= kEps)
+        return true;
+    return false;
+  };
+  std::vector<DeparePolygon> out;
+  out.reserve(chart.depare.size());
+  for (const DeparePolygon &d : chart.depare)
+  {
+    const bool duplicatesContours = (d.zmax > d.zmin + kEps) && hasLevel(d.zmin) && hasLevel(d.zmax);
+    if (!duplicatesContours)
+    {
+      out.push_back(d);
+    }
+  }
+  return out;
+}
+
 } // namespace leadline

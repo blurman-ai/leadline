@@ -32,7 +32,7 @@ This overnight run investigates **four concrete scientific questions**:
 ## Hard Rules
 
 1. **No git write operations.** Do not run `git commit`, `git push`, `git checkout`, `git reset`, or `git stash`.
-2. **Do not modify `src/`, `tests/`, or `tools/`.** This is a pure measurement & analysis study. Any scratch analysis or prototype scripts go under `backlog/glm/tension_study/prototypes/`.
+2. **Fix bugs that affect the goal freely.** If you discover any bug along the way that affects the validity of the study (e.g., data-preparation duplication, benchmark leakage, crashes, parser bugs), **fix it directly in `src/`, `tools/`, or scripts (and add/run a unit test)** instead of working around it or reporting invalid numbers, and document the fix clearly in `REPORT.md`. Keep exploratory scratch prototypes under `backlog/glm/tension_study/prototypes/`.
 3. **Resumable, disk-first execution.** Every single run writes its output and `TIME wall=... rss=...` marker to `backlog/glm/tension_study/runs/`. Never delete `runs/`. After every phase, update `backlog/glm/tension_study/REPORT.md` immediately so an interruption at any moment preserves all completed measurements and interpretation.
 4. **Memory & time caps on every run.** Always execute via `backlog/glm/tension_study/run_tension_study.sh` (which enforces `ulimit -v 6000MB` and `timeout 1800`). Never run uncapped binaries directly.
 5. **English-only in repository files** (`REPORT.md`, scripts, comments).

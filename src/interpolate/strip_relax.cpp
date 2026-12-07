@@ -270,7 +270,7 @@ RelaxPlan preparePlan(const TinField &tin, const CdtInput &in, const SparseChart
   std::optional<DepareIndex> depare;
   if (params.depareClamp)
   {
-    depare.emplace(chart.depare, quant, 100.0);
+    depare.emplace(filterRedundantDepare(chart), quant, 100.0);
   }
   PlanCtx ctx{&tin,    &ll,    &soundings,
               &params, rangeM, originalCount,
