@@ -122,3 +122,154 @@ LL_TEST(tension_surface_navier_and_dean_power_preserve_invariants)
   const CdtLegality legal = cdtLegality(r.tin.ct);
   CHECK(legal.inverted == 0 && legal.badIncidence == 0 && legal.nonDelaunay == 0 && legal.missingConstraints == 0);
 }
+
+LL_TEST(tension_surface_p1_p2_p3_p8_p10_promoted_defaults)
+{
+  const SparseChart chart = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");
+  CdtInput in = cdtInputFromChart(chart);
+  const ConstrainedTriangulation baseCt = delaunayConstrained(in.nodes, in.constraints);
+  resolveWallNodeDepth(buildDcel(baseCt), in);
+  const TinField baseTin = buildTinField(baseCt, in.depth);
+
+  TensionSurfaceParams p; // promoted #159 defaults: P1 + P2/P10 + P3 + P8
+  p.maxFreeNodes = 1200;
+  p.odtIters = 1;
+  p.harmonicWarmIters = 40;
+  p.pcgIters = 80;
+  CHECK(p.navierContours);
+  CHECK(p.adaptiveDepthPower);
+  CHECK(p.fcNormalWeight > 0.0);
+  CHECK(p.planCurvGain < 0.0);
+  CHECK(p.anisoGain > 0.0);
+
+  const TensionSurfaceResult a = buildTensionSurface(baseTin, in, chart, p);
+  const TensionSurfaceResult b = buildTensionSurface(baseTin, in, chart, p);
+  REQUIRE(a.stats.freeNodes > 0);
+  CHECK(a.stats.usedDepthPower >= 1.0 && a.stats.usedDepthPower <= 1.7);
+  CHECK(a.input.nodes == b.input.nodes);
+  CHECK(a.input.depth == b.input.depth);
+  CHECK(std::equal(in.depth.begin(), in.depth.end(), a.input.depth.begin()));
+}
+
+LL_TEST(tension_surface_p4_harbour_quay_wall_berth)
+{
+  // Synthetic harbour berth: quay wall at y=0 separates shallow back (0 m) from dredged berth (12 m) & outer (15 m).
+  SparseChart chart;
+  chart.scaleX = chart.scaleY = 1.0;
+  chart.walls.push_back(Wall{{{0, 0}, {100, 0}, {200, 0}, {300, 0}, {400, 0}}});
+  chart.contours.push_back(Contour{
+      0.0,
+      {{{0, -100}, {100, -100}}, {{100, -100}, {200, -100}}, {{200, -100}, {300, -100}}, {{300, -100}, {400, -100}}}});
+  chart.contours.push_back(Contour{
+      15.0, {{{0, 300}, {100, 300}}, {{100, 300}, {200, 300}}, {{200, 300}, {300, 300}}, {{300, 300}, {400, 300}}}});
+  chart.soundings.push_back(Sounding{{100, 20}, 12.0});
+  chart.soundings.push_back(Sounding{{200, 20}, 12.0});
+  chart.soundings.push_back(Sounding{{300, 20}, 12.0});
+  chart.soundings.push_back(Sounding{{200, -50}, 0.0});
+  chart.depare.push_back(
+      DeparePolygon{12.0, 12.0, {{{0, 0}, {400, 0}}, {{400, 0}, {400, 80}}, {{400, 80}, {0, 80}}, {{0, 80}, {0, 0}}}});
+
+  CdtInput in = cdtInputFromChart(chart);
+  const ConstrainedTriangulation baseCt = delaunayConstrained(in.nodes, in.constraints);
+  resolveWallNodeDepth(buildDcel(baseCt), in);
+  const TinField baseTin = buildTinField(baseCt, in.depth);
+
+  TensionSurfaceParams p;
+  p.minSpacingM = 25.0;
+  p.maxSpacingM = 60.0;
+  p.odtIters = 1;
+  p.harmonicWarmIters = 40;
+  p.pcgIters = 80;
+  const TensionSurfaceResult r = buildTensionSurface(baseTin, in, chart, p);
+  REQUIRE(r.stats.freeNodes > 0);
+  CHECK(std::equal(in.depth.begin(), in.depth.end(), r.input.depth.begin()));
+  const CdtLegality legal = cdtLegality(r.tin.ct);
+  CHECK(legal.inverted == 0 && legal.badIncidence == 0 && legal.missingConstraints == 0);
+  // Berth free nodes inside [0..400] x [10..70] must hold deep berth depth (>= 10 m) right up to quay wall.
+  int berthNodes = 0;
+  double minBerthZ = 1e9;
+  for (std::size_t i = static_cast<std::size_t>(r.stats.originalNodes); i < r.input.nodes.size(); ++i)
+  {
+    const Point pt = r.input.nodes[i];
+    if (pt.x > 50 && pt.x < 350 && pt.y > 10 && pt.y < 70)
+    {
+      ++berthNodes;
+      minBerthZ = std::min(minBerthZ, r.input.depth[i]);
+    }
+  }
+  CHECK(berthNodes > 0);
+  CHECK(minBerthZ >= 10.0);
+}
+
+LL_TEST(tension_surface_p5_p6_p7_opt_in_geomorph_guidance)
+{
+  const SparseChart chart = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");
+  CdtInput in = cdtInputFromChart(chart);
+  const ConstrainedTriangulation baseCt = delaunayConstrained(in.nodes, in.constraints);
+  resolveWallNodeDepth(buildDcel(baseCt), in);
+  const TinField baseTin = buildTinField(baseCt, in.depth);
+
+  TensionSurfaceParams p;
+  p.maxFreeNodes = 1000;
+  p.odtIters = 1;
+  p.harmonicWarmIters = 30;
+  p.pcgIters = 60;
+  p.bankWeight = 1.0;
+  p.thalwegWeight = 1.0;
+  const TensionSurfaceResult r = buildTensionSurface(baseTin, in, chart, p);
+  REQUIRE(r.stats.freeNodes > 0);
+  CHECK(std::equal(in.depth.begin(), in.depth.end(), r.input.depth.begin()));
+  const CdtLegality legal = cdtLegality(r.tin.ct);
+  CHECK(legal.inverted == 0 && legal.badIncidence == 0 && legal.nonDelaunay == 0 && legal.missingConstraints == 0);
+}
+
+LL_TEST(tension_surface_p9_river_bend_opposite_sign_to_p3)
+{
+  // Synthetic curved river bend: concave shallow bank (10 m) wrapping around deeper channel (30 m), with 0 m outer.
+  SparseChart chart;
+  chart.scaleX = chart.scaleY = 1.0;
+  // Inner (shallow=0m), middle (10m, curved concave toward deep y>0), deep (30m)
+  chart.contours.push_back(Contour{
+      0.0,
+      {{{0, -120}, {100, -150}}, {{100, -150}, {200, -180}}, {{200, -180}, {300, -150}}, {{300, -150}, {400, -120}}}});
+  chart.contours.push_back(Contour{
+      10.0, {{{0, 0}, {100, -40}}, {{100, -40}, {200, -60}}, {{200, -60}, {300, -40}}, {{300, -40}, {400, 0}}}});
+  chart.contours.push_back(Contour{
+      30.0, {{{0, 200}, {100, 200}}, {{100, 200}, {200, 200}}, {{200, 200}, {300, 200}}, {{300, 200}, {400, 200}}}});
+
+  CdtInput in = cdtInputFromChart(chart);
+  const ConstrainedTriangulation baseCt = delaunayConstrained(in.nodes, in.constraints);
+  const TinField baseTin = buildTinField(baseCt, in.depth);
+
+  TensionSurfaceParams pCoast; // P3 open-coast wave refraction: concave bay gentler
+  pCoast.minSpacingM = 30.0;
+  pCoast.maxSpacingM = 60.0;
+  pCoast.odtIters = 1;
+  pCoast.harmonicWarmIters = 40;
+  pCoast.pcgIters = 80;
+  pCoast.adaptiveDepthPower = false;
+  pCoast.planCurvGain = -0.5;
+
+  TensionSurfaceParams pRiver = pCoast; // P9 fluvial cut-bank: concave outer bank steeper (deeper near bank)
+  pRiver.planCurvGain = +0.5;
+
+  const TensionSurfaceResult rCoast = buildTensionSurface(baseTin, in, chart, pCoast);
+  const TensionSurfaceResult rRiver = buildTensionSurface(baseTin, in, chart, pRiver);
+  REQUIRE(rCoast.input.nodes == rRiver.input.nodes);
+
+  // Near the concave bend apex (x in [140..260], y in [-50..80]), river cut-bank must be deeper than open-coast bay.
+  double sumCoast = 0.0, sumRiver = 0.0;
+  int nApex = 0;
+  for (std::size_t i = static_cast<std::size_t>(rCoast.stats.originalNodes); i < rCoast.input.nodes.size(); ++i)
+  {
+    const Point pt = rCoast.input.nodes[i];
+    if (pt.x >= 140 && pt.x <= 260 && pt.y >= -50 && pt.y <= 80)
+    {
+      sumCoast += rCoast.input.depth[i];
+      sumRiver += rRiver.input.depth[i];
+      ++nApex;
+    }
+  }
+  REQUIRE(nApex > 0);
+  CHECK(sumRiver > sumCoast);
+}

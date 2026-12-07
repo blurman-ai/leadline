@@ -13,6 +13,9 @@
 #include <vector>
 
 #include "cdt.h"
+#include "dcel.h"
+#include "geomorph/bank_pit.h"
+#include "geomorph/skeleton.h"
 #include "interpolate/depare_index.h"
 #include "interpolate/sample.h"
 #include "interpolate/strip_common.h"
@@ -746,50 +749,280 @@ FcPenalty buildFcPenalty(const CotanGraph &g, const CdtInput &in, const Quantize
   return out;
 }
 
-void solveFieldInSpace(const CotanGraph &g, const Quantizer &q, const TensionSurfaceParams &params,
-                       const std::vector<double> &zP1, TensionSurfaceResult &out)
+// P10: Dean (1991) contour slope-ratio estimator for equilibrium coastal shelf exponent p in [1.0, 1.7].
+// Uses contour slopes (S-/S+ across each contour level), avoiding cartographic SOUNDG shoal-bias.
+double estimateAdaptiveDepthPower(const CotanGraph &g, const CdtInput &in, const Quantizer &q,
+                                  const std::vector<double> &zP1, const std::vector<double> &levels)
 {
-  const int origN = out.stats.originalNodes;
-  const bool usePower = std::abs(params.depthPower - 1.0) > 1e-6 && params.depthPower > 0.1;
-  if (usePower)
+  if (levels.size() < 3)
+    return 1.0;
+  const ContourSlopes cs = computeContourSlopes(g, in, q, zP1);
+  std::vector<double> samples;
+  for (std::size_t i = 0; i < zP1.size(); ++i)
   {
-    for (double &z : out.input.depth)
-      z = std::pow(std::max(0.0, z), params.depthPower);
+    if (!cs.isContour[i] || cs.sMinus[i] <= 1e-6 || cs.sPlus[i] <= 1e-6)
+      continue;
+    for (std::size_t k = 1; k + 1 < levels.size(); ++k)
+    {
+      if (std::abs(zP1[i] - levels[k]) < 1e-3)
+      {
+        const double zSh = 0.5 * (levels[k - 1] + levels[k]);
+        const double zDp = 0.5 * (levels[k] + levels[k + 1]);
+        if (zSh > 1e-3 && zDp > zSh * 1.05)
+          samples.push_back(std::clamp(1.0 + std::log(cs.sMinus[i] / cs.sPlus[i]) / std::log(zDp / zSh), 0.5, 2.5));
+        break;
+      }
+    }
   }
-  const std::vector<double> zWorkInit = out.input.depth;
-  harmonicWarmStart(g, origN, params.harmonicWarmIters, out.input.depth);
-  if (params.amleIters > 0)
-    solveAmle(buildDistAdj(g, out.input.nodes, q), origN, params.amleIters, out.input.depth);
-  const bool useNavier = params.navierContours || params.fcNormalWeight > 0.0;
-  const std::vector<bool> zeroCurv = useNavier ? constrainedVertexMask(out.input, origN) : std::vector<bool>{};
-  const FcPenalty fc = params.fcNormalWeight > 0.0 ? buildFcPenalty(g, out.input, q, zWorkInit, params) : FcPenalty{};
-  const double lt = std::max(1.0, params.tensionScale * g.medianEdgeM);
-  const TensionSolveCfg cfg{&zeroCurv, &fc.diag, &fc.rhs, origN, 1.0 / (lt * lt), params.pcgIters};
-  out.stats.pcgItersRun = solveTensionPcg(g, cfg, out.input.depth);
-  if (usePower)
+  if (samples.size() < 10)
+    return 1.0;
+  const auto mid = samples.begin() + static_cast<std::ptrdiff_t>(samples.size() / 2);
+  std::nth_element(samples.begin(), mid, samples.end());
+  return std::clamp(*mid, 1.0, 1.7);
+}
+
+struct OrientationField
+{
+  std::vector<double> c2;
+  std::vector<double> s2;
+  std::vector<bool> pinned;
+};
+
+void normalizeOrientation(OrientationField &f, bool pinnedOnly)
+{
+  for (std::size_t i = 0; i < f.c2.size(); ++i)
   {
-    const double invP = 1.0 / params.depthPower;
-    for (std::size_t i = 0; i < static_cast<std::size_t>(origN); ++i)
-      out.input.depth[i] = zP1[i];
-    for (std::size_t i = static_cast<std::size_t>(origN); i < out.input.depth.size(); ++i)
-      out.input.depth[i] = std::pow(std::max(0.0, out.input.depth[i]), invP);
+    const double r = std::hypot(f.c2[i], f.s2[i]);
+    if ((!pinnedOnly || f.pinned[i]) && r > 1e-9)
+    {
+      f.c2[i] /= r;
+      f.s2[i] /= r;
+    }
   }
 }
 
-void solveAndClampDepths(const ConstrainedTriangulation &ct, const SparseChart &chart, const Quantizer &q,
-                         const TensionSurfaceParams &params, TensionSurfaceResult &out)
+OrientationField initContourOrientation(const CdtInput &in, const Quantizer &q)
+{
+  const std::size_t n = in.nodes.size();
+  OrientationField f{std::vector<double>(n, 0.0), std::vector<double>(n, 0.0), std::vector<bool>(n, false)};
+  for (const ConstraintSegment &seg : in.constraints)
+  {
+    if (seg.wall)
+      continue;
+    const double dx = q.toWorldX(in.nodes[seg.v].x) - q.toWorldX(in.nodes[seg.u].x);
+    const double dy = q.toWorldY(in.nodes[seg.v].y) - q.toWorldY(in.nodes[seg.u].y);
+    const double d2 = dx * dx + dy * dy;
+    if (d2 <= 1e-12)
+      continue;
+    const double ux = (dx * dx - dy * dy) / d2, uy = (2.0 * dx * dy) / d2;
+    f.c2[seg.u] += ux;
+    f.s2[seg.u] += uy;
+    f.c2[seg.v] += ux;
+    f.s2[seg.v] += uy;
+    f.pinned[seg.u] = f.pinned[seg.v] = true;
+  }
+  normalizeOrientation(f, true);
+  return f;
+}
+
+void diffuseOrientation(const CotanGraph &g, int iters, OrientationField &f)
+{
+  const std::size_t n = f.c2.size();
+  std::vector<double> nc(n), ns(n);
+  for (int it = 0; it < iters; ++it)
+  {
+    std::fill(nc.begin(), nc.end(), 0.0);
+    std::fill(ns.begin(), ns.end(), 0.0);
+    for (const CotanGraph::Edge &e : g.edges)
+    {
+      nc[e.u] += e.w * f.c2[e.v];
+      ns[e.u] += e.w * f.s2[e.v];
+      nc[e.v] += e.w * f.c2[e.u];
+      ns[e.v] += e.w * f.s2[e.u];
+    }
+    for (std::size_t i = 0; i < n; ++i)
+    {
+      if (!f.pinned[i] && g.rowSum[i] > 1e-12)
+      {
+        f.c2[i] = nc[i] / g.rowSum[i];
+        f.s2[i] = ns[i] / g.rowSum[i];
+      }
+    }
+  }
+}
+
+void scaleGraphByOrientation(const CdtInput &in, const Quantizer &q, const OrientationField &f, double gain,
+                             CotanGraph &g)
+{
+  std::fill(g.rowSum.begin(), g.rowSum.end(), 0.0);
+  for (CotanGraph::Edge &e : g.edges)
+  {
+    const double dx = q.toWorldX(in.nodes[e.v].x) - q.toWorldX(in.nodes[e.u].x);
+    const double dy = q.toWorldY(in.nodes[e.v].y) - q.toWorldY(in.nodes[e.u].y);
+    const double d2 = dx * dx + dy * dy;
+    const double mc = 0.5 * (f.c2[e.u] + f.c2[e.v]), ms = 0.5 * (f.s2[e.u] + f.s2[e.v]);
+    const double r = std::hypot(mc, ms);
+    if (d2 > 1e-12 && r > 1e-9)
+    {
+      const double dot = ((dx * dx - dy * dy) * mc + (2.0 * dx * dy) * ms) / d2;
+      e.w *= 1.0 + gain * std::max(0.0, 0.5 * (r + dot));
+    }
+    g.rowSum[e.u] += e.w;
+    g.rowSum[e.v] += e.w;
+  }
+}
+
+// P8: Merwade et al. (2006) along-contour-strike anisotropic cotangent weights on the TIN.
+void applyStrikeAnisotropy(const CdtInput &in, const Quantizer &q, double gain, CotanGraph &g)
+{
+  OrientationField f = initContourOrientation(in, q);
+  diffuseOrientation(g, 40, f);
+  scaleGraphByOrientation(in, q, f, gain, g);
+}
+
+struct GeomorphCtx
+{
+  const TinField *baseTin = nullptr;
+  const SparseChart *chart = nullptr;
+  const Quantizer *q = nullptr;
+  const TensionSurfaceParams *params = nullptr;
+  double effPower = 1.0;
+};
+
+void applyOneBankLift(const GeomorphCtx &gctx, const CotanGraph &g, const BankLift &lift, TensionSurfaceResult &out,
+                      FcPenalty &pen)
+{
+  const double w = lift.isBank ? gctx.params->bankWeight : gctx.params->thalwegWeight;
+  const auto &bv = gctx.baseTin->ct.mesh.vertices;
+  const auto &bt = gctx.baseTin->ct.mesh.triangles;
+  if (w <= 1e-9 || lift.face < 0 || static_cast<std::size_t>(lift.face) >= bt.size())
+    return;
+  const Triangle &t = bt[static_cast<std::size_t>(lift.face)];
+  const std::int64_t x0 = std::min({bv[t.a].x, bv[t.b].x, bv[t.c].x});
+  const std::int64_t x1 = std::max({bv[t.a].x, bv[t.b].x, bv[t.c].x});
+  const std::int64_t y0 = std::min({bv[t.a].y, bv[t.b].y, bv[t.c].y});
+  const std::int64_t y1 = std::max({bv[t.a].y, bv[t.b].y, bv[t.c].y});
+  const double invL2 = 1.0 / std::max(1.0, g.medianEdgeM * g.medianEdgeM);
+  for (std::size_t i = static_cast<std::size_t>(out.stats.originalNodes); i < out.input.nodes.size(); ++i)
+  {
+    const Point &pt = out.input.nodes[i];
+    if (pt.x < x0 || pt.x > x1 || pt.y < y0 || pt.y > y1 || !strictlyInsideTriangle(bv[t.a], bv[t.b], bv[t.c], pt))
+      continue;
+    const double wt = w * g.rowSum[i] * invL2;
+    pen.diag[i] += wt;
+    pen.rhs[i] += wt * std::pow(std::max(0.0, bankDomeAt(*gctx.baseTin, lift, pt)), gctx.effPower);
+  }
+}
+
+// P5 (shoal-bias banks) & P6 (deep-bias channel pits): add soft quadratic guidance from bank_pit lifts.
+void addBankPitGuidance(const GeomorphCtx &gctx, const CotanGraph &g, TensionSurfaceResult &out, FcPenalty &pen)
+{
+  const std::vector<BankLift> lifts = detectBankLifts(*gctx.baseTin, buildDcel(gctx.baseTin->ct), *gctx.chart);
+  if (lifts.empty())
+    return;
+  if (pen.diag.empty())
+  {
+    pen.diag.assign(out.input.nodes.size(), 0.0);
+    pen.rhs.assign(out.input.nodes.size(), 0.0);
+  }
+  for (const BankLift &lift : lifts)
+    applyOneBankLift(gctx, g, lift, out, pen);
+}
+
+// P6+P7: boost edge conductance along typed contour-skeleton (channel/ridge) medial axes.
+void applySkeletonAxisBoost(const GeomorphCtx &gctx, const CdtInput &in, double gain, CotanGraph &g)
+{
+  const Dcel baseDcel = buildDcel(gctx.baseTin->ct);
+  const std::vector<AxisSegment> skel = contourSkeleton(*gctx.baseTin, baseDcel);
+  if (skel.empty())
+    return;
+  const std::vector<int> flatCls = floodFlatClass(*gctx.baseTin, baseDcel);
+  const std::size_t n = in.nodes.size();
+  OrientationField f{std::vector<double>(n, 0.0), std::vector<double>(n, 0.0), {}};
+  const auto &bt = gctx.baseTin->ct.mesh.triangles;
+  for (const AxisSegment &seg : skel)
+  {
+    if (seg.face < 0 || static_cast<std::size_t>(seg.face) >= flatCls.size() || flatCls[seg.face] == 0)
+      continue;
+    const double dx = gctx.q->toWorldX(seg.b.x) - gctx.q->toWorldX(seg.a.x);
+    const double dy = gctx.q->toWorldY(seg.b.y) - gctx.q->toWorldY(seg.a.y);
+    const double d2 = dx * dx + dy * dy;
+    if (d2 <= 1e-12)
+      continue;
+    const Triangle &t = bt[static_cast<std::size_t>(seg.face)];
+    for (int v : {t.a, t.b, t.c})
+      if (v >= 0 && static_cast<std::size_t>(v) < n)
+        f.c2[v] += (dx * dx - dy * dy) / d2, f.s2[v] += (2.0 * dx * dy) / d2;
+  }
+  normalizeOrientation(f, false);
+  scaleGraphByOrientation(in, *gctx.q, f, gain, g);
+}
+
+void transformPowerSpace(std::vector<double> &depth, const std::vector<double> &zP1, int origN, double effPower,
+                         bool inverse)
+{
+  if (std::abs(effPower - 1.0) <= 1e-6 || effPower <= 0.1)
+    return;
+  if (!inverse)
+  {
+    for (double &z : depth)
+      z = std::pow(std::max(0.0, z), effPower);
+    return;
+  }
+  const double invP = 1.0 / effPower;
+  for (std::size_t i = 0; i < static_cast<std::size_t>(origN); ++i)
+    depth[i] = zP1[i];
+  for (std::size_t i = static_cast<std::size_t>(origN); i < depth.size(); ++i)
+    depth[i] = std::pow(std::max(0.0, depth[i]), invP);
+}
+
+void solveFieldInSpace(const GeomorphCtx &gctx, const CotanGraph &g, const std::vector<double> &zP1, double effPower,
+                       TensionSurfaceResult &out)
+{
+  const int origN = out.stats.originalNodes;
+  const TensionSurfaceParams &p = *gctx.params;
+  out.stats.usedDepthPower = effPower;
+  transformPowerSpace(out.input.depth, zP1, origN, effPower, false);
+  const std::vector<double> zWorkInit = out.input.depth;
+  harmonicWarmStart(g, origN, p.harmonicWarmIters, out.input.depth);
+  if (p.amleIters > 0)
+    solveAmle(buildDistAdj(g, out.input.nodes, *gctx.q), origN, p.amleIters, out.input.depth);
+  const std::vector<bool> zeroCurv =
+      (p.navierContours || p.fcNormalWeight > 0.0) ? constrainedVertexMask(out.input, origN) : std::vector<bool>{};
+  FcPenalty fc = p.fcNormalWeight > 0.0 ? buildFcPenalty(g, out.input, *gctx.q, zWorkInit, p) : FcPenalty{};
+  if (p.bankWeight > 1e-9 || p.thalwegWeight > 1e-9)
+  {
+    GeomorphCtx g2 = gctx;
+    g2.effPower = effPower;
+    addBankPitGuidance(g2, g, out, fc);
+  }
+  const double lt = std::max(1.0, p.tensionScale * g.medianEdgeM);
+  const TensionSolveCfg cfg{&zeroCurv, &fc.diag, &fc.rhs, origN, 1.0 / (lt * lt), p.pcgIters};
+  out.stats.pcgItersRun = solveTensionPcg(g, cfg, out.input.depth);
+  transformPowerSpace(out.input.depth, zP1, origN, effPower, true);
+}
+
+void solveAndClampDepths(const GeomorphCtx &gctx, const ConstrainedTriangulation &ct, TensionSurfaceResult &out)
 {
   const int origN = out.stats.originalNodes;
   const std::vector<double> zP1 = out.input.depth;
-  const CotanGraph g = buildCotanGraph(out.tin, landFaceMask(out.tin, chart), q);
+  const TensionSurfaceParams &p = *gctx.params;
+  CotanGraph g = buildCotanGraph(out.tin, landFaceMask(out.tin, *gctx.chart), *gctx.q);
+  if (p.anisoGain > 1e-6)
+    applyStrikeAnisotropy(out.input, *gctx.q, p.anisoGain, g);
+  if (p.thalwegWeight > 1e-6)
+    applySkeletonAxisBoost(gctx, out.input, p.thalwegWeight, g);
   out.stats.medianEdgeM = g.medianEdgeM;
-  solveFieldInSpace(g, q, params, zP1, out);
-  const std::vector<double> levels = strip_detail::ladderLevels(chart);
+  const std::vector<double> levels = strip_detail::ladderLevels(*gctx.chart);
+  const bool useAdaptive = p.adaptiveDepthPower && std::abs(p.depthPower - 1.0) <= 1e-6;
+  const double effPower = useAdaptive ? estimateAdaptiveDepthPower(g, out.input, *gctx.q, zP1, levels) : p.depthPower;
+  solveFieldInSpace(gctx, g, zP1, effPower, out);
   const std::vector<DeparePolygon> filteredDepare =
-      params.depareClamp ? filterRedundantDepare(chart) : std::vector<DeparePolygon>{};
+      p.depareClamp ? filterRedundantDepare(*gctx.chart) : std::vector<DeparePolygon>{};
   const double depareCell = std::max(250.0, 2.5 * g.medianEdgeM);
   const std::optional<DepareIndex> depare =
-      !filteredDepare.empty() ? std::optional<DepareIndex>(DepareIndex(filteredDepare, q, depareCell)) : std::nullopt;
+      !filteredDepare.empty() ? std::optional<DepareIndex>(DepareIndex(filteredDepare, *gctx.q, depareCell))
+                              : std::nullopt;
   const ClampCtx ctx{&levels, &depare, &out.stats};
   for (std::size_t i = static_cast<std::size_t>(origN); i < out.input.depth.size(); ++i)
     clampOneFreeVertex(out.input.nodes[i], zP1[i], ctx, out.input.depth[i]);
@@ -823,9 +1056,7 @@ TensionSurfaceResult buildTensionSurface(const TinField &baseTin, const CdtInput
   const ConstrainedTriangulation ct = delaunayConstrained(out.input.nodes, out.input.constraints);
   out.tin = buildTinField(ct, out.input.depth);
   if (!seeds.empty())
-  {
-    solveAndClampDepths(ct, chart, q, params, out);
-  }
+    solveAndClampDepths(GeomorphCtx{&baseTin, &chart, &q, &params}, ct, out);
   return out;
 }
 

@@ -1692,3 +1692,64 @@ per-strip `[l1, l2]` and `DEPARE` bracket clamping.
   (Positive-weight cotangent Laplacian on Delaunay meshes.)
 - **Chen, L. & Xu, J. (2004).** *Optimal Delaunay Triangulations.* Journal of Computational
   Mathematics, 22(2):299–308. (Area-weighted ODT vertex smoothing on free interior nodes.)
+
+## 2026-12-07 — Geomorphological Principles in `tension_surface` (`#159`): Promoted Defaults, Opt-In Hooks & Rejected Ideas
+
+**Decision.** Promote the corpus-positive geomorphological quartet (**P1 + P2/P10 + P3 + P8**) to
+`TensionSurfaceParams` defaults, wire standalone geomorphology primitives (**P5**, **P6/P7**) and
+fluvial bend curvature (**P9**) as opt-in levers, verify quay walls (**P4**) via dedicated berth unit
+tests, and **reject** zero-curvature / FC-slope capping on isolated `SOUNDG` vertices (**P11**) and
+standalone AMLE (**P12**).
+
+**Promoted defaults (verified on 5 ENC probe charts + 5 Band-5 cross-band pairs):**
+- **P1 (`navierContours = true`, `fcNormalWeight = 4.0`):** Zero curvature ($\Delta z = 0$) on
+  constrained contour vertices + Fritsch & Carlson (1980) monotone harmonic-mean normal slopes.
+  Stops biharmonic lever overshoot across shelf breaks (`GR3CFQQK` `ref 98.7 → 87.1 m`,
+  `AU439145` `recon 79.0 → 65.1 m`, removes 140 m fake trough on `GR4APP12 rc=22`).
+- **P2 + P10 (`adaptiveDepthPower = true`):** Dean (1991) power-space solve $w = z^p$ with chart
+  exponent $p \in [1.0, 1.7]$ estimated from contour slope ratios $S_-/S_+$ across consecutive depth
+  levels (`GR4APP12 1.475`, `AU439145 1.569`, `GR3CFQQK 1.251`, flat `US3EC08M 1.032`, `JP34NC8G 1.000`).
+  Contour slope ratios are used instead of `SOUNDG` depths because cartographic soundings are
+  systematically shoal-biased (IHO S-4) and skewed naive sounding-based $p$ estimates below `0.5`.
+- **P3 (`planCurvGain = -0.5`):** Open-coast wave-refraction plan-curvature modulation (steeper off
+  convex headlands, gentler in concave bays; improves 4/5 charts).
+- **P8 (`anisoGain = 1.0`):** Merwade et al. (2006) along-contour-strike cotangent conductance boost
+  via diffused double-angle contour tangent $(\cos 2\theta, \sin 2\theta)$. Improves 4/5 probe charts
+  and 4/5 cross-band pairs (`GR3CFQQK recon 291.3 → 279.4 m`, `JP34NC8G ref 369.0 → 359.8 m`,
+  `US3EC08M b5_p95_over 1.234 → 1.173 m`).
+
+**Kept opt-in (`0.0` default):**
+- **P5 (`bankWeight`, Wood 1996 / IHO S-4)** & **P6+P7 (`thalwegWeight`, Thibault & Gold 2000 /
+  Prasad 1997 / Dakowicz & Gold 2002):** Wired from `src/geomorph/bank_pit.h` and
+  `src/geomorph/skeleton.h`, helping `JP34NC8G` / `AU439145` slightly, but competing with biharmonic
+  `SOUNDG` domes and over-deepening wide flat bays on `US3EC08M` (`recon 170.8 → 177.3 m`).
+- **P9 (`planCurvGain = +0.5`):** Fluvial river-bend asymmetry (*cut bank* steeper, *point bar*
+  gentler — opposite sign to open-coast **P3**). Verified by synthetic bend test; kept opt-in until
+  an explicit river-corridor detector separates fluvial bends from open wave coasts.
+
+**Rejected ideas (do not re-introduce without a different mathematical mechanism):**
+1. **P11 — Hinged-pin ($\Delta z = 0$) at isolated `SOUNDG` vertices (`sg=1`, `sg=2`):**
+   - *Observation:* Locally cut `GR3CFQQK rc=10` vertical profile RMSE (`11.02 → 8.66 m`, gate
+     `gates/159_p11_rc10_profile.png`), **but regressed 4/5 charts** (`US3EC08M ref 258.6 → 277.8 m`,
+     `JP34NC8G xb ref 369.0 → 505.3 m`) and tripped Band-5 `p95_over` on `US3EC08M` (`1.23 → 1.70 m`).
+   - *Root cause:* In 2D, 1D contour lines have non-zero harmonic capacity so Navier $\Delta z = 0$ on
+     contours works cleanly; isolated 0D `SOUNDG` points have **zero harmonic capacity** and rely on
+     biharmonic bending stiffness at the point to pull the surrounding seabed. Zeroing curvature at
+     `SOUNDG` turns soundings into zero-influence pinpricks.
+2. **P11 — FC monotone slope penalty at `SOUNDG` keeping full biharmonic capacity (`sg=3`):**
+   - *Observation:* Improved 4/5 probe charts (especially `US3EC08M` −4.5 m), **but failed the
+     cross-band corpus**: regressed `GR4APP12` (`recon 99.8 → 117.1 m`), `JP34NC8G` (`ref 369 → 447 m`),
+     and tripped Band-5 `p95_over` on `US3EC08M` (`1.234 → 1.764 m`, worse than `naive 1.500`).
+   - *Root cause:* Initial `zP1` slopes incident to isolated soundings on long coarse triangles are noisy
+     (e.g. bridging 100 m → 27 m), so anchoring PCG slopes to `zP1` at point soundings locks in P1 artifacts.
+3. **P10 (sounding-based `p` estimator):**
+   - *Rejected before C++ port:* Estimating Dean $p$ from interior `SOUNDG` depths vs. contour distance
+     produced `p ≈ 0.4` across nearly all shallow strips due to IHO S-4 cartographic shoal-bias of
+     charted soundings. Replaced with contour slope-ratio estimator ($S_-/S_+$).
+4. **P12 — Standalone AMLE / $\infty$-Laplacian (`amle400`, Oberman 2005 / Almansa et al. 2002):**
+   - *Rejected (`#158`):* Worse than both `naive` and `s2.5` (`GR4 50.0 m`, `GR3 103.4 m`, rougher
+     `turn° 19.4–22.1°`). Kept as opt-in `amleIters = 0` only for diagnostic comparison.
+
+**Public sources:** Fritsch & Carlson (1980, *SIAM JNA* 17(2):238–246); Dean (1991, *J. Coastal Res.*
+7(1):53–84); Merwade et al. (2006, *J. Hydrology* 331:731–741); Wood (1996); Thibault & Gold (2000);
+Prasad (1997); Dakowicz & Gold (2002/2003); IHO S-4 / C-13; Oberman (2005); Almansa et al. (2002).

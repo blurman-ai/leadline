@@ -92,6 +92,11 @@ bool parseTensionFlag(int &i, int argc, char **argv, TensionSurfaceParams &p)
     p.depthPower = std::atof(argv[++i]);
     return true;
   }
+  if (s == "--tension-adaptive-power")
+  {
+    p.adaptiveDepthPower = true;
+    return true;
+  }
   if (s == "--tension-fc-normal" && i + 1 < argc)
   {
     p.fcNormalWeight = std::atof(argv[++i]);
@@ -100,6 +105,21 @@ bool parseTensionFlag(int &i, int argc, char **argv, TensionSurfaceParams &p)
   if (s == "--tension-curv-gain" && i + 1 < argc)
   {
     p.planCurvGain = std::atof(argv[++i]);
+    return true;
+  }
+  if (s == "--tension-aniso" && i + 1 < argc)
+  {
+    p.anisoGain = std::atof(argv[++i]);
+    return true;
+  }
+  if (s == "--tension-bank" && i + 1 < argc)
+  {
+    p.bankWeight = std::atof(argv[++i]);
+    return true;
+  }
+  if (s == "--tension-thalweg" && i + 1 < argc)
+  {
+    p.thalwegWeight = std::atof(argv[++i]);
     return true;
   }
   return false;

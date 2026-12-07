@@ -192,6 +192,36 @@ bool parseTensionFlag(int &i, int argc, char **argv, TensionSurfaceParams &p)
     p.depthPower = std::atof(argv[++i]);
     return true;
   }
+  if (arg == "--tension-adaptive-power")
+  {
+    p.adaptiveDepthPower = true;
+    return true;
+  }
+  if (arg == "--tension-fc-normal" && i + 1 < argc)
+  {
+    p.fcNormalWeight = std::atof(argv[++i]);
+    return true;
+  }
+  if (arg == "--tension-curv-gain" && i + 1 < argc)
+  {
+    p.planCurvGain = std::atof(argv[++i]);
+    return true;
+  }
+  if (arg == "--tension-aniso" && i + 1 < argc)
+  {
+    p.anisoGain = std::atof(argv[++i]);
+    return true;
+  }
+  if (arg == "--tension-bank" && i + 1 < argc)
+  {
+    p.bankWeight = std::atof(argv[++i]);
+    return true;
+  }
+  if (arg == "--tension-thalweg" && i + 1 < argc)
+  {
+    p.thalwegWeight = std::atof(argv[++i]);
+    return true;
+  }
   return false;
 }
 
@@ -394,9 +424,9 @@ VariantBuild buildVariant(const SparseChart &chart, const std::string &variant, 
     const Stage4Mesh base = buildMeshFromChart(chart);
     const CdtInput in = cdtInputFromChart(chart);
     const TensionSurfaceResult tr = buildTensionSurface(base.tin, in, chart, args.tensionParams);
-    std::fprintf(stderr, "XB tension orig=%d free=%d med_edge_m=%.1f pcg=%d br_clamp=%d depare_clamp=%d\n",
-                 tr.stats.originalNodes, tr.stats.freeNodes, tr.stats.medianEdgeM, tr.stats.pcgItersRun,
-                 tr.stats.bracketClamped, tr.stats.depareClamped);
+    std::fprintf(stderr, "XB tension orig=%d free=%d med_edge_m=%.1f p=%.3f pcg=%d br_clamp=%d depare_clamp=%d\n",
+                 tr.stats.originalNodes, tr.stats.freeNodes, tr.stats.medianEdgeM, tr.stats.usedDepthPower,
+                 tr.stats.pcgItersRun, tr.stats.bracketClamped, tr.stats.depareClamped);
     const std::vector<Point> inserted(tr.input.nodes.begin() + static_cast<std::ptrdiff_t>(tr.stats.originalNodes),
                                       tr.input.nodes.end());
     return VariantBuild{buildMeshFromCdtInput(tr.input, base.quant, chart), inserted};

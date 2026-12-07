@@ -32,8 +32,32 @@ struct ProfileArgs
   double tensionScale = 2.5;
   bool navierContours = false;
   double depthPower = 1.0;
+  bool adaptiveDepthPower = false;
   double fcNormalWeight = 0.0;
+  double planCurvGain = 0.0;
+  double anisoGain = 0.0;
 };
+
+void parseOptFlag(int &i, int argc, char **argv, ProfileArgs &a)
+{
+  const std::string s = argv[i];
+  if (s == "--compare-holdout" && i + 1 < argc)
+    a.holdout = std::atof(argv[++i]);
+  else if (s == "--tension-scale" && i + 1 < argc)
+    a.tensionScale = std::atof(argv[++i]);
+  else if (s == "--tension-navier-contours")
+    a.navierContours = true;
+  else if (s == "--tension-power" && i + 1 < argc)
+    a.depthPower = std::atof(argv[++i]);
+  else if (s == "--tension-adaptive-power")
+    a.adaptiveDepthPower = true;
+  else if (s == "--tension-fc-normal" && i + 1 < argc)
+    a.fcNormalWeight = std::atof(argv[++i]);
+  else if (s == "--tension-curv-gain" && i + 1 < argc)
+    a.planCurvGain = std::atof(argv[++i]);
+  else if (s == "--tension-aniso" && i + 1 < argc)
+    a.anisoGain = std::atof(argv[++i]);
+}
 
 bool parseArgs(int argc, char **argv, ProfileArgs &a)
 {
@@ -49,19 +73,7 @@ bool parseArgs(int argc, char **argv, ProfileArgs &a)
   if (i < argc && argv[i][0] != '-')
     a.n = std::atoi(argv[i++]);
   for (; i < argc; ++i)
-  {
-    const std::string s = argv[i];
-    if (s == "--compare-holdout" && i + 1 < argc)
-      a.holdout = std::atof(argv[++i]);
-    else if (s == "--tension-scale" && i + 1 < argc)
-      a.tensionScale = std::atof(argv[++i]);
-    else if (s == "--tension-navier-contours")
-      a.navierContours = true;
-    else if (s == "--tension-power" && i + 1 < argc)
-      a.depthPower = std::atof(argv[++i]);
-    else if (s == "--tension-fc-normal" && i + 1 < argc)
-      a.fcNormalWeight = std::atof(argv[++i]);
-  }
+    parseOptFlag(i, argc, argv, a);
   return a.n > 0;
 }
 
@@ -84,17 +96,26 @@ void writeSingleProfile(const leadline::Stage4Mesh &mesh, const ProfileArgs &a, 
   std::printf("wrote %s: %d/%d samples on-mesh along %.1f m\n", a.out.c_str(), hit, a.n + 1, len);
 }
 
+leadline::TensionSurfaceParams tensionParamsFromArgs(const ProfileArgs &a)
+{
+  leadline::TensionSurfaceParams tp;
+  tp.tensionScale = a.tensionScale;
+  tp.navierContours = a.navierContours;
+  tp.depthPower = a.depthPower;
+  tp.adaptiveDepthPower = a.adaptiveDepthPower;
+  tp.fcNormalWeight = a.fcNormalWeight;
+  tp.planCurvGain = a.planCurvGain;
+  tp.anisoGain = a.anisoGain;
+  return tp;
+}
+
 void writeCompareProfile(const leadline::SparseChart &chart, const ProfileArgs &a, std::FILE *f)
 {
   const leadline::Stage4Mesh full = leadline::buildMeshFromChart(chart);
   const leadline::HoldoutChart held = leadline::holdOutLevel(chart, *a.holdout);
   const leadline::Stage4Mesh naive = leadline::buildMeshFromChart(held.chart);
-  leadline::TensionSurfaceParams tp;
-  tp.tensionScale = a.tensionScale;
-  tp.navierContours = a.navierContours;
-  tp.depthPower = a.depthPower;
-  tp.fcNormalWeight = a.fcNormalWeight;
-  const auto tens = leadline::buildTensionSurface(naive.tin, leadline::cdtInputFromChart(held.chart), held.chart, tp);
+  const auto tens = leadline::buildTensionSurface(naive.tin, leadline::cdtInputFromChart(held.chart), held.chart,
+                                                  tensionParamsFromArgs(a));
   const leadline::Dcel tensDcel = leadline::buildDcel(tens.tin.ct);
   std::fprintf(f, "dist_m,z_full,z_naive,z_tension,wx,wy\n");
   const double dx = a.x2 - a.x1, dy = a.y2 - a.y1, len = std::hypot(dx, dy);
