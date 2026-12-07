@@ -397,6 +397,8 @@ void harmonicWarmStart(const CotanGraph &g, int origN, int iters, std::vector<do
 struct PcgWork
 {
   const CotanGraph *g = nullptr;
+  const std::vector<bool> *zeroCurv = nullptr;
+  const std::vector<double> *diagPen = nullptr;
   int origN = 0;
   double epsHarm = 0.0;
   std::vector<double> lv;
@@ -409,25 +411,28 @@ void applyTensionH(PcgWork &wk, const std::vector<double> &v, std::vector<double
   wk.scaled.resize(v.size());
   for (std::size_t i = 0; i < v.size(); ++i)
   {
-    wk.scaled[i] = wk.g->invMass[i] * wk.lv[i];
+    const bool masked = (wk.zeroCurv != nullptr && !wk.zeroCurv->empty() && (*wk.zeroCurv)[i]);
+    wk.scaled[i] = masked ? 0.0 : (wk.g->invMass[i] * wk.lv[i]);
   }
   applyLcot(*wk.g, wk.scaled, out);
   for (std::size_t i = 0; i < static_cast<std::size_t>(wk.origN); ++i)
   {
     out[i] = 0.0;
   }
+  const bool hasPen = wk.diagPen != nullptr && !wk.diagPen->empty();
   for (std::size_t i = static_cast<std::size_t>(wk.origN); i < v.size(); ++i)
   {
-    out[i] += wk.epsHarm * wk.lv[i];
+    out[i] += wk.epsHarm * wk.lv[i] + (hasPen ? (*wk.diagPen)[i] * v[i] : 0.0);
   }
 }
 
-std::vector<double> buildDiagPrecond(const CotanGraph &g, int origN, double epsHarm)
+std::vector<double> buildDiagPrecond(const CotanGraph &g, const std::vector<double> *diagPen, int origN, double epsHarm)
 {
   std::vector<double> invP(g.rowSum.size(), 0.0);
+  const bool hasPen = diagPen != nullptr && !diagPen->empty();
   for (std::size_t i = static_cast<std::size_t>(origN); i < invP.size(); ++i)
   {
-    const double d = g.rowSum[i] * g.rowSum[i] * g.invMass[i] + epsHarm * g.rowSum[i];
+    const double d = g.rowSum[i] * g.rowSum[i] * g.invMass[i] + epsHarm * g.rowSum[i] + (hasPen ? (*diagPen)[i] : 0.0);
     invP[i] = d > 1e-12 ? 1.0 / d : 0.0;
   }
   return invP;
@@ -469,26 +474,106 @@ double pcgStep(PcgState &st, double rz, std::vector<double> &z)
   return rzNew;
 }
 
-int solveTensionPcg(const CotanGraph &g, int origN, double epsHarm, int maxIters, std::vector<double> &z)
+struct TensionSolveCfg
 {
-  const std::vector<double> invP = buildDiagPrecond(g, origN, epsHarm);
-  PcgWork wk{&g, origN, epsHarm, {}, {}};
-  PcgState st{&invP, origN, {}, std::vector<double>(z.size(), 0.0), {}};
-  applyTensionH(wk, z, st.r);
-  double rz = 0.0;
-  for (std::size_t i = static_cast<std::size_t>(origN); i < z.size(); ++i)
+  const std::vector<bool> *zeroCurv = nullptr;
+  const std::vector<double> *diagPen = nullptr;
+  const std::vector<double> *rhsPen = nullptr;
+  int origN = 0;
+  double epsHarm = 0.0;
+  int maxIters = 0;
+};
+
+int solveTensionPcg(const CotanGraph &g, const TensionSolveCfg &cfg, std::vector<double> &z)
+{
+  if (cfg.maxIters <= 0)
   {
-    st.r[i] = -st.r[i];
+    return 0;
+  }
+  const std::vector<double> invP = buildDiagPrecond(g, cfg.diagPen, cfg.origN, cfg.epsHarm);
+  PcgWork wk{&g, cfg.zeroCurv, cfg.diagPen, cfg.origN, cfg.epsHarm, {}, {}};
+  PcgState st{&invP, cfg.origN, {}, std::vector<double>(z.size(), 0.0), {}};
+  applyTensionH(wk, z, st.r);
+  const bool hasRhs = cfg.rhsPen != nullptr && !cfg.rhsPen->empty();
+  double rz = 0.0;
+  for (std::size_t i = static_cast<std::size_t>(cfg.origN); i < z.size(); ++i)
+  {
+    st.r[i] = (hasRhs ? (*cfg.rhsPen)[i] : 0.0) - st.r[i];
     st.pDir[i] = invP[i] * st.r[i];
     rz += st.r[i] * st.pDir[i];
   }
   int it = 0;
-  for (; it < maxIters && rz > 1e-18; ++it)
+  for (; it < cfg.maxIters && rz > 1e-18; ++it)
   {
     applyTensionH(wk, st.pDir, st.ap);
     rz = pcgStep(st, rz, z);
   }
   return it;
+}
+
+using DistAdj = std::vector<std::vector<std::pair<int, double>>>;
+
+DistAdj buildDistAdj(const CotanGraph &g, const std::vector<Point> &verts, const Quantizer &q)
+{
+  DistAdj adj(verts.size());
+  for (const CotanGraph::Edge &e : g.edges)
+  {
+    const double d =
+        std::max(1e-3, strip_detail::worldLen(q, verts[e.u].x - verts[e.v].x, verts[e.u].y - verts[e.v].y));
+    adj[e.u].push_back({e.v, d});
+    adj[e.v].push_back({e.u, d});
+  }
+  return adj;
+}
+
+double amleVertexUpdate(const std::vector<std::pair<int, double>> &nbrs, const std::vector<double> &z, double zi)
+{
+  double sMax = -std::numeric_limits<double>::infinity();
+  double sMin = std::numeric_limits<double>::infinity();
+  double zHi = zi, dHi = 1.0, zLo = zi, dLo = 1.0;
+  for (const auto &[j, d] : nbrs)
+  {
+    const double sl = (z[j] - zi) / d;
+    if (sl > sMax)
+    {
+      sMax = sl;
+      zHi = z[j];
+      dHi = d;
+    }
+    if (sl < sMin)
+    {
+      sMin = sl;
+      zLo = z[j];
+      dLo = d;
+    }
+  }
+  return (dLo * zHi + dHi * zLo) / (dHi + dLo);
+}
+
+// Oberman (2005) / Almansa et al. (2002) discrete AMLE (infinity-Laplacian) relaxation on water TIN edges.
+void solveAmle(const DistAdj &adj, int origN, int iters, std::vector<double> &z)
+{
+  for (int it = 0; it < iters; ++it)
+  {
+    for (std::size_t i = static_cast<std::size_t>(origN); i < z.size(); ++i)
+    {
+      if (!adj[i].empty())
+        z[i] = amleVertexUpdate(adj[i], z, z[i]);
+    }
+  }
+}
+
+std::vector<bool> constrainedVertexMask(const CdtInput &in, int origN)
+{
+  std::vector<bool> mask(in.nodes.size(), false);
+  for (const ConstraintSegment &seg : in.constraints)
+  {
+    if (seg.u >= 0 && seg.u < origN)
+      mask[static_cast<std::size_t>(seg.u)] = true;
+    if (seg.v >= 0 && seg.v < origN)
+      mask[static_cast<std::size_t>(seg.v)] = true;
+  }
+  return mask;
 }
 
 std::pair<double, double> stripBracketOf(double zRef, const std::vector<double> &levels)
@@ -532,6 +617,165 @@ void clampOneFreeVertex(const Point &pt, double zRef, const ClampCtx &ctx, doubl
   }
 }
 
+struct FcPenalty
+{
+  std::vector<double> diag;
+  std::vector<double> rhs;
+};
+
+struct ContourSlopes
+{
+  std::vector<bool> isContour;
+  std::vector<double> sMinus;
+  std::vector<double> sPlus;
+};
+
+ContourSlopes computeContourSlopes(const CotanGraph &g, const CdtInput &in, const Quantizer &q,
+                                   const std::vector<double> &zWork)
+{
+  const std::size_t n = in.nodes.size();
+  ContourSlopes cs{std::vector<bool>(n, false), std::vector<double>(n, 0.0), std::vector<double>(n, 0.0)};
+  for (const ConstraintSegment &seg : in.constraints)
+  {
+    if (!seg.wall)
+      cs.isContour[static_cast<std::size_t>(seg.u)] = cs.isContour[static_cast<std::size_t>(seg.v)] = true;
+  }
+  for (const CotanGraph::Edge &e : g.edges)
+  {
+    const double d =
+        std::max(1e-3, strip_detail::worldLen(q, in.nodes[e.u].x - in.nodes[e.v].x, in.nodes[e.u].y - in.nodes[e.v].y));
+    const double sl = (zWork[e.v] - zWork[e.u]) / d;
+    if (cs.isContour[e.u])
+    {
+      cs.sPlus[e.u] = std::max(cs.sPlus[e.u], sl);
+      cs.sMinus[e.u] = std::max(cs.sMinus[e.u], -sl);
+    }
+    if (cs.isContour[e.v])
+    {
+      cs.sPlus[e.v] = std::max(cs.sPlus[e.v], -sl);
+      cs.sMinus[e.v] = std::max(cs.sMinus[e.v], sl);
+    }
+  }
+  return cs;
+}
+
+std::vector<std::array<double, 2>> contourUnitBends(const CdtInput &in, const Quantizer &q, std::vector<int> &deg)
+{
+  const std::size_t n = in.nodes.size();
+  std::vector<std::array<double, 2>> bend(n, {0.0, 0.0});
+  deg.assign(n, 0);
+  for (const ConstraintSegment &seg : in.constraints)
+  {
+    if (seg.wall)
+      continue;
+    const double dx = q.toWorldX(in.nodes[seg.v].x) - q.toWorldX(in.nodes[seg.u].x);
+    const double dy = q.toWorldY(in.nodes[seg.v].y) - q.toWorldY(in.nodes[seg.u].y);
+    const double d = std::hypot(dx, dy);
+    if (d <= 1e-6)
+      continue;
+    bend[seg.u][0] += dx / d;
+    bend[seg.u][1] += dy / d;
+    bend[seg.v][0] -= dx / d;
+    bend[seg.v][1] -= dy / d;
+    ++deg[seg.u];
+    ++deg[seg.v];
+  }
+  return bend;
+}
+
+std::vector<double> computeContourBendToDeep(const CotanGraph &g, const CdtInput &in, const Quantizer &q,
+                                             const std::vector<double> &zWork)
+{
+  std::vector<int> deg;
+  const std::vector<std::array<double, 2>> bend = contourUnitBends(in, q, deg);
+  const std::size_t n = in.nodes.size();
+  std::vector<std::array<double, 2>> deepDir(n, {0.0, 0.0});
+  for (const CotanGraph::Edge &e : g.edges)
+  {
+    const double dx = q.toWorldX(in.nodes[e.v].x) - q.toWorldX(in.nodes[e.u].x);
+    const double dy = q.toWorldY(in.nodes[e.v].y) - q.toWorldY(in.nodes[e.u].y);
+    const double d = std::hypot(dx, dy);
+    if (d <= 1e-6)
+      continue;
+    const double sgn = (zWork[e.v] > zWork[e.u] + 1e-6) ? 1.0 : ((zWork[e.u] > zWork[e.v] + 1e-6) ? -1.0 : 0.0);
+    if (sgn == 0.0)
+      continue;
+    const int dst = sgn > 0.0 ? e.u : e.v;
+    deepDir[dst][0] += sgn * dx / d;
+    deepDir[dst][1] += sgn * dy / d;
+  }
+  std::vector<double> c(n, 0.0);
+  for (std::size_t i = 0; i < n; ++i)
+  {
+    const double nd = std::hypot(deepDir[i][0], deepDir[i][1]);
+    if (deg[i] == 2 && nd > 1e-6)
+      c[i] = (bend[i][0] * deepDir[i][0] + bend[i][1] * deepDir[i][1]) / nd;
+  }
+  return c;
+}
+
+// Fritsch & Carlson (1980, SIAM J. Numer. Anal. 17(2):238-246) monotone harmonic-mean normal slope
+// on non-wall contour vertices, optionally modulated by signed plan curvature toward deeper water.
+FcPenalty buildFcPenalty(const CotanGraph &g, const CdtInput &in, const Quantizer &q, const std::vector<double> &zWork,
+                         const TensionSurfaceParams &params)
+{
+  const ContourSlopes cs = computeContourSlopes(g, in, q, zWork);
+  const std::vector<double> cDeep =
+      std::abs(params.planCurvGain) > 1e-9 ? computeContourBendToDeep(g, in, q, zWork) : std::vector<double>{};
+  const std::size_t n = in.nodes.size();
+  FcPenalty out{std::vector<double>(n, 0.0), std::vector<double>(n, 0.0)};
+  for (const CotanGraph::Edge &e : g.edges)
+  {
+    const int ci = cs.isContour[e.u] ? e.u : (cs.isContour[e.v] ? e.v : -1);
+    const int fj = cs.isContour[e.u] ? e.v : e.u;
+    if (ci < 0 || cs.isContour[fj] || cs.sMinus[ci] <= 1e-9 || cs.sPlus[ci] <= 1e-9)
+      continue;
+    const double d =
+        std::max(1e-3, strip_detail::worldLen(q, in.nodes[ci].x - in.nodes[fj].x, in.nodes[ci].y - in.nodes[fj].y));
+    const double sl = (zWork[fj] - zWork[ci]) / d;
+    if (std::abs(sl) <= 1e-12)
+      continue;
+    double sFc = 2.0 * cs.sMinus[ci] * cs.sPlus[ci] / (cs.sMinus[ci] + cs.sPlus[ci]);
+    if (!cDeep.empty())
+      sFc *= std::clamp(1.0 + params.planCurvGain * cDeep[ci], 0.25, 2.5);
+    const double cosTheta = sl > 0.0 ? (sl / cs.sPlus[ci]) : (sl / cs.sMinus[ci]);
+    const double wt = params.fcNormalWeight * e.w / (d * d);
+    out.diag[fj] += wt;
+    out.rhs[fj] += wt * (zWork[ci] + d * cosTheta * sFc);
+  }
+  return out;
+}
+
+void solveFieldInSpace(const CotanGraph &g, const Quantizer &q, const TensionSurfaceParams &params,
+                       const std::vector<double> &zP1, TensionSurfaceResult &out)
+{
+  const int origN = out.stats.originalNodes;
+  const bool usePower = std::abs(params.depthPower - 1.0) > 1e-6 && params.depthPower > 0.1;
+  if (usePower)
+  {
+    for (double &z : out.input.depth)
+      z = std::pow(std::max(0.0, z), params.depthPower);
+  }
+  const std::vector<double> zWorkInit = out.input.depth;
+  harmonicWarmStart(g, origN, params.harmonicWarmIters, out.input.depth);
+  if (params.amleIters > 0)
+    solveAmle(buildDistAdj(g, out.input.nodes, q), origN, params.amleIters, out.input.depth);
+  const bool useNavier = params.navierContours || params.fcNormalWeight > 0.0;
+  const std::vector<bool> zeroCurv = useNavier ? constrainedVertexMask(out.input, origN) : std::vector<bool>{};
+  const FcPenalty fc = params.fcNormalWeight > 0.0 ? buildFcPenalty(g, out.input, q, zWorkInit, params) : FcPenalty{};
+  const double lt = std::max(1.0, params.tensionScale * g.medianEdgeM);
+  const TensionSolveCfg cfg{&zeroCurv, &fc.diag, &fc.rhs, origN, 1.0 / (lt * lt), params.pcgIters};
+  out.stats.pcgItersRun = solveTensionPcg(g, cfg, out.input.depth);
+  if (usePower)
+  {
+    const double invP = 1.0 / params.depthPower;
+    for (std::size_t i = 0; i < static_cast<std::size_t>(origN); ++i)
+      out.input.depth[i] = zP1[i];
+    for (std::size_t i = static_cast<std::size_t>(origN); i < out.input.depth.size(); ++i)
+      out.input.depth[i] = std::pow(std::max(0.0, out.input.depth[i]), invP);
+  }
+}
+
 void solveAndClampDepths(const ConstrainedTriangulation &ct, const SparseChart &chart, const Quantizer &q,
                          const TensionSurfaceParams &params, TensionSurfaceResult &out)
 {
@@ -539,9 +783,7 @@ void solveAndClampDepths(const ConstrainedTriangulation &ct, const SparseChart &
   const std::vector<double> zP1 = out.input.depth;
   const CotanGraph g = buildCotanGraph(out.tin, landFaceMask(out.tin, chart), q);
   out.stats.medianEdgeM = g.medianEdgeM;
-  harmonicWarmStart(g, origN, params.harmonicWarmIters, out.input.depth);
-  const double lt = std::max(1.0, params.tensionScale * g.medianEdgeM);
-  out.stats.pcgItersRun = solveTensionPcg(g, origN, 1.0 / (lt * lt), params.pcgIters, out.input.depth);
+  solveFieldInSpace(g, q, params, zP1, out);
   const std::vector<double> levels = strip_detail::ladderLevels(chart);
   const std::vector<DeparePolygon> filteredDepare =
       params.depareClamp ? filterRedundantDepare(chart) : std::vector<DeparePolygon>{};
@@ -550,9 +792,7 @@ void solveAndClampDepths(const ConstrainedTriangulation &ct, const SparseChart &
       !filteredDepare.empty() ? std::optional<DepareIndex>(DepareIndex(filteredDepare, q, depareCell)) : std::nullopt;
   const ClampCtx ctx{&levels, &depare, &out.stats};
   for (std::size_t i = static_cast<std::size_t>(origN); i < out.input.depth.size(); ++i)
-  {
     clampOneFreeVertex(out.input.nodes[i], zP1[i], ctx, out.input.depth[i]);
-  }
   out.tin = buildTinField(ct, out.input.depth);
 }
 

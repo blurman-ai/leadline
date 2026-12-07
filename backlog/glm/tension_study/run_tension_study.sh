@@ -68,9 +68,11 @@ probe_flags() {
     tension_s5.0)     echo "--tension --tension-scale 5.0" ;;
     tension_s10.0)    echo "--tension --tension-scale 10.0" ;;
     tension_odt0)     echo "--tension --tension-scale 2.5 --tension-odt 0" ;;
-    tension_d3)       echo "--tension --tension-scale 2.5 --tension-density 3.0 --tension-max-free 60000" ;;
-    tension_pcg500)   echo "--tension --tension-scale 2.5 --tension-pcg 500" ;;
-    tension_nodepare) echo "--tension --tension-scale 2.5 --tension-no-depare" ;;
+    tension_d3)         echo "--tension --tension-scale 2.5 --tension-density 3.0 --tension-max-free 60000" ;;
+    tension_d3_pcg1000) echo "--tension --tension-scale 2.5 --tension-density 3.0 --tension-max-free 60000 --tension-pcg 1000" ;;
+    tension_pcg500)     echo "--tension --tension-scale 2.5 --tension-pcg 500" ;;
+    tension_warm0)      echo "--tension --tension-scale 2.5 --tension-warm 0" ;;
+    tension_nodepare)   echo "--tension --tension-scale 2.5 --tension-no-depare" ;;
     *) return 1 ;;
   esac
 }
@@ -85,8 +87,9 @@ xb_flags() {
     tension_s5.0)     echo "--variant tension --tension-scale 5.0" ;;
     tension_s10.0)    echo "--variant tension --tension-scale 10.0" ;;
     tension_odt0)     echo "--variant tension --tension-scale 2.5 --tension-odt 0" ;;
-    tension_d3)       echo "--variant tension --tension-scale 2.5 --tension-density 3.0 --tension-max-free 60000" ;;
-    tension_nodepare) echo "--variant tension --tension-scale 2.5 --tension-no-depare" ;;
+    tension_d3)          echo "--variant tension --tension-scale 2.5 --tension-density 3.0 --tension-max-free 60000" ;;
+    tension_nodepare)    echo "--variant tension --tension-scale 2.5 --tension-no-depare" ;;
+    tension_navier_p1.5) echo "--variant tension --tension-scale 2.5 --tension-navier-contours --tension-power 1.5" ;;
     *) return 1 ;;
   esac
 }
@@ -191,7 +194,7 @@ phase2() {
   echo "=== Phase 2: Tension-scale spectrum & ablation per-sample probes (core 4 charts) ==="
   for chart in "${CORE_CHARTS[@]}"; do
     match_only "$chart" || continue
-    for variant in tension_s0.5 tension_s1.0 tension_s5.0 tension_s10.0 tension_odt0 tension_d3 tension_pcg500 tension_nodepare; do
+    for variant in tension_s0.5 tension_s1.0 tension_s5.0 tension_s10.0 tension_odt0 tension_d3 tension_d3_pcg1000 tension_pcg500 tension_warm0 tension_nodepare; do
       throttle
       run_probe_cell "$chart" "$variant" &
     done
@@ -207,7 +210,11 @@ phase3() {
     if ! match_only "$pair" && ! match_only "$coarse"; then
       continue
     fi
-    for variant in naive tension_s0.5 tension_s1.0 tension_s2.5 tension_s5.0 tension_s10.0 tension_odt0 tension_d3 tension_nodepare; do
+    local variants=(naive tension_s0.5 tension_s1.0 tension_s2.5 tension_s5.0 tension_s10.0 tension_odt0 tension_d3 tension_nodepare tension_navier_p1.5)
+    if [ "$coarse" = "NO3B1208" ]; then
+      variants=(naive tension_s2.5)
+    fi
+    for variant in "${variants[@]}"; do
       throttle
       run_xb_cell "$pair" "$variant" &
     done

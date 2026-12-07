@@ -77,6 +77,31 @@ bool parseTensionFlag(int &i, int argc, char **argv, TensionSurfaceParams &p)
     p.depareClamp = false;
     return true;
   }
+  if (s == "--tension-navier-contours")
+  {
+    p.navierContours = true;
+    return true;
+  }
+  if (s == "--tension-amle" && i + 1 < argc)
+  {
+    p.amleIters = std::atoi(argv[++i]);
+    return true;
+  }
+  if (s == "--tension-power" && i + 1 < argc)
+  {
+    p.depthPower = std::atof(argv[++i]);
+    return true;
+  }
+  if (s == "--tension-fc-normal" && i + 1 < argc)
+  {
+    p.fcNormalWeight = std::atof(argv[++i]);
+    return true;
+  }
+  if (s == "--tension-curv-gain" && i + 1 < argc)
+  {
+    p.planCurvGain = std::atof(argv[++i]);
+    return true;
+  }
   return false;
 }
 

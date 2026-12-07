@@ -2,7 +2,7 @@
 
 ## Goal
 
-We now have a smooth, ODT-densified, tensioned biharmonic TIN surface (`src/interpolate/tension_surface.{h,cpp}`, Smith & Wessel 1990 + Bobenko–Springborn 2007 cotangent Laplacian + Chen–Xu 2004 ODT). It already cuts hidden-isobath error dramatically on 4 charts (`-6%` to `-65%`) while keeping contours smooth (`turn_deg ~ 16°`) and strictly bracketed (`bracket_viol == 0`).
+We now have a smooth, ODT-densified, tensioned biharmonic TIN surface (`src/interpolate/tension_surface.{h,cpp}`, Smith & Wessel 1990 + Bobenko–Springborn 2007 cotangent Laplacian + Chen–Xu 2004 ODT). It produces smoother contours (`turn_deg` reduced ~18–31%) and stays strictly bracketed (`bracket_viol == 0`), while leak-free hidden-isobath accuracy vs. `naive` varies substantially across charts (from −10% on `GR4APP12` to +8.6% on `GR3CFQQK`).
 
 This overnight run investigates **four concrete scientific questions**:
 

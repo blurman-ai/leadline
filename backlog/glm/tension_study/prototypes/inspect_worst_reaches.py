@@ -105,7 +105,7 @@ def classify(reach: List[Dict[str, float]], chart_p75_w: float,
              scale_means: Dict[float, float]) -> Tuple[str, str]:
     base = mean([s["dev"] for s in reach])
     gains = {s: (base - m) / base for s, m in scale_means.items() if s != 2.5 and not math.isnan(m)}
-    best_gain_scale = min(gains, key=gains.get) if gains else None
+    best_gain_scale = max(gains, key=gains.get) if gains else None
 
     med_w = med([s["width"] for s in reach])
     med_snd = med([s["snd"] for s in reach])

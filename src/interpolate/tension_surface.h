@@ -20,6 +20,12 @@ struct TensionSurfaceParams
   int pcgIters = 250;          // preconditioned conjugate gradient iterations for tensioned spline
   double tensionScale = 2.5;   // dimensionless tension length L_t = tensionScale * medianEdgeM
   bool depareClamp = true;     // tighten free-vertex brackets by containing DEPARE [DRVAL1, DRVAL2]
+  bool navierContours = false; // zero curvature (Delta z = 0) at constrained contour vertices (no cross-strip bleed)
+  int amleIters = 0;           // if > 0, Oberman (2005) / Almansa et al. (2002) AMLE relaxation passes
+  double depthPower = 1.0;     // Dean (1991) power transform w = z^p (p > 1 => concave-down shelf profile z ~ u^(1/p))
+  double fcNormalWeight = 0.0; // Fritsch-Carlson (1980) monotone contour-normal penalty weight (>0 enables Navier+FC)
+  double planCurvGain =
+      0.0; // contour plan-curvature normal modulation (+: steeper in bays/cut-banks, gentler on headlands)
 };
 
 struct TensionSurfaceStats

@@ -88,8 +88,17 @@ repo jargon}. Anything less is under-specified — fix the spec, not the executo
 
 ## Map of existing eyes (what measures what)
 
+**Eyes-first rule:** whenever a 2D isobath diverges from truth or a metric regresses, **inspect the
+surface with existing eyes first** (especially a 1D vertical cross-section via `section_profile`
+alongside the 2D crop) instead of guessing from plan-view or scalar tables. **If existing eyes do
+not expose the root cause, stop guessing and proactively propose to the author building a new
+diagnostic tool or extending an existing one.**
+
 | Eye | Population / question | Invocation |
 |---|---|---|
+| section_profile (#6/#158) | 1D vertical seabed cross-section $z(s)$ perpendicular to an isobath (full vs naive vs tension holdout) | `section_profile <chart> x1 y1 x2 y2 out.csv [n] [--compare-holdout H --tension-scale S ...]` |
+| naive_worst_probe (#157) | per-sample hidden-isobath deviations + features + plan segments (`PLAN NAIVE`/`REF`) | `naive_worst_probe <chart> --out FILE --step 25 --no-fused [--tension ...]` |
+| crossband_bench (#149) | 2-axis real ENC corpus (hidden-isobath shape + Band-5 `SOUNDG` over-depth guard) | `crossband_bench --coarse B4.chart --truth B5.chart --holdout 0 --variant ...` |
 | point_lab | ONE point: why is z THIS (corner traces, window score) | `point_lab v2 --at X Y --z p1\|geo\|hss\|case1 [--method mls\|tangent\|ct]` |
 | case1_profile | a cut: curve shape vs truth + normals + CT bracket | `case1_profile v2 <fixed> <r0> <r1> [step] [ins] [--axis x\|y]` |
 | case1_field | whole v2 grid, bucketed by Case1 route; worst regression | `case1_field v2 [stride]` |

@@ -11,7 +11,7 @@
 ## Questions to Answer (Direct, Concrete, Visual)
 
 1. **Q1 — Where does `tension_surface` land close vs. far from the hidden isobath?**
-   On real ENC charts (`GR4APP12`, `US3EC08M`, `GR3CFQQK`; optionally `AU439145`, `JP34NC8G`), identify **5 concrete "close" reaches** and **5 concrete "far" reaches** (1 km segments along the hidden isobath). For each reach, report:
+   On real ENC charts (`GR4APP12`, `US3EC08M`, `GR3CFQQK`; optionally `AU439145`, `JP34NC8G`), identify **5 concrete "close" reaches** and **5 concrete "far" reaches** (1 km segments along the hidden isobath, diverse across `GR4APP12`, `GR3CFQQK` — including reaches where `tension` regresses vs. `naive` — and `US3EC08M`, at most 1 reach per `refcomp` so data-void duplicates on `US3EC08M` do not consume all 5 slots). For each reach, report:
    - Chart, holdout level, `(x, y)` centroid, strip width, nearest interior `SOUNDG` distance, bend angle, and error in metres (`naive` vs. default `tension_s2.5`).
    - A small rendered zoom crop (`gates/158_*.png` or `backlog/glm/tension_study/crops/*.png`) showing visible `l1`/`l2` contours, `SOUNDG`, hidden truth contour, and reconstructed contour.
 

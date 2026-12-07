@@ -98,3 +98,27 @@ LL_TEST(filter_redundant_depare_removes_contour_duplicates_keeps_unique)
   depareOnly.depare = chart.depare;
   CHECK(filterRedundantDepare(depareOnly).size() == chart.depare.size());
 }
+
+LL_TEST(tension_surface_navier_and_dean_power_preserve_invariants)
+{
+  const SparseChart chart = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");
+  CdtInput in = cdtInputFromChart(chart);
+  const ConstrainedTriangulation baseCt = delaunayConstrained(in.nodes, in.constraints);
+  resolveWallNodeDepth(buildDcel(baseCt), in);
+  const TinField baseTin = buildTinField(baseCt, in.depth);
+
+  TensionSurfaceParams p;
+  p.maxFreeNodes = 1200;
+  p.odtIters = 1;
+  p.harmonicWarmIters = 40;
+  p.pcgIters = 80;
+  p.navierContours = true;
+  p.depthPower = 1.5;
+  const TensionSurfaceResult r = buildTensionSurface(baseTin, in, chart, p);
+
+  REQUIRE(r.stats.freeNodes > 0);
+  CHECK(std::equal(in.nodes.begin(), in.nodes.end(), r.input.nodes.begin()));
+  CHECK(std::equal(in.depth.begin(), in.depth.end(), r.input.depth.begin()));
+  const CdtLegality legal = cdtLegality(r.tin.ct);
+  CHECK(legal.inverted == 0 && legal.badIncidence == 0 && legal.nonDelaunay == 0 && legal.missingConstraints == 0);
+}

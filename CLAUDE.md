@@ -263,6 +263,14 @@ shows the conclusion was unfounded.
 Pattern to break: tweak an existing knob → report a better scalar metric → wait for the author to
 say "it still looks ugly" or to tell you what to invent next.
 
+- **Use existing diagnostic eyes first — and propose new ones when blind.** Before guessing from
+  2D plan-view crops or aggregate tables why an isobath missed or a metric regressed, inspect the
+  surface directly with the existing diagnostic eyes in `tools/` (see `docs/RESEARCH_LOOP.md`
+  "Map of existing eyes" — especially `section_profile --compare-holdout` for perpendicular vertical
+  cross-sections $z(s)$, `inspect_at` + `render_probe.py`, `kink_audit`, `wrinkle_diag`). **If the
+  existing diagnostics are not enough to see the root cause, do not keep pushing or guessing —
+  proactively propose to the author creating a new diagnostic tool or extending an existing one.**
+  Creating and using our own "hands and eyes" is a core goal of the project.
 - **Think beyond what is already in the repo.** When existing mechanisms hit a wall or produce ugly
   geometry, do not merely recombine existing flags. Search the public literature (computational
   geometry, PDE surface reconstruction, mesh optimization, hydrography), formulate genuinely new

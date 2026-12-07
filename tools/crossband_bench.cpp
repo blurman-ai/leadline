@@ -182,6 +182,16 @@ bool parseTensionFlag(int &i, int argc, char **argv, TensionSurfaceParams &p)
     p.depareClamp = false;
     return true;
   }
+  if (arg == "--tension-navier-contours")
+  {
+    p.navierContours = true;
+    return true;
+  }
+  if (arg == "--tension-power" && i + 1 < argc)
+  {
+    p.depthPower = std::atof(argv[++i]);
+    return true;
+  }
   return false;
 }
 

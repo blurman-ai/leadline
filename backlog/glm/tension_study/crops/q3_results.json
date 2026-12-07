@@ -1,0 +1,67 @@
+[
+  {
+    "idx": 1,
+    "chart": "GR4APP12",
+    "refcomp": 53,
+    "naive": 321.88449418178004,
+    "s2.5": 293.588271720575,
+    "navier": 323.444378195655,
+    "power1.5": 297.32996616037497,
+    "navier_p1.5": 304.7704696983825,
+    "delta_vs_s25_pct": 3.808802685568534,
+    "delta_vs_naive_pct": -5.316821652717643,
+    "crop": "backlog/glm/tension_study/crops/q3_compare_1_GR4APP12_rc53.png"
+  },
+  {
+    "idx": 2,
+    "chart": "GR4APP12",
+    "refcomp": 22,
+    "naive": 156.426199784605,
+    "s2.5": 225.639578634175,
+    "navier": 241.66542881537504,
+    "power1.5": 217.34519010508,
+    "navier_p1.5": 233.383661223675,
+    "delta_vs_s25_pct": 3.4320586115148437,
+    "delta_vs_naive_pct": 49.19729658141573,
+    "crop": "backlog/glm/tension_study/crops/q3_compare_2_GR4APP12_rc22.png"
+  },
+  {
+    "idx": 3,
+    "chart": "GR3CFQQK",
+    "refcomp": 22,
+    "naive": 756.0231219665294,
+    "s2.5": 780.326563644375,
+    "navier": 697.487219973975,
+    "power1.5": 732.289531836725,
+    "navier_p1.5": 627.038516698,
+    "delta_vs_s25_pct": -19.644089293906745,
+    "delta_vs_naive_pct": -17.06093392130933,
+    "crop": "backlog/glm/tension_study/crops/q3_compare_3_GR3CFQQK_rc22.png"
+  },
+  {
+    "idx": 4,
+    "chart": "GR3CFQQK",
+    "refcomp": 10,
+    "naive": 169.79031009831496,
+    "s2.5": 423.33208315722493,
+    "navier": 424.30095539267506,
+    "power1.5": 373.934661048525,
+    "navier_p1.5": 395.363711011725,
+    "delta_vs_s25_pct": -6.6067215923987765,
+    "delta_vs_naive_pct": 132.8541073885751,
+    "crop": "backlog/glm/tension_study/crops/q3_compare_4_GR3CFQQK_rc10.png"
+  },
+  {
+    "idx": 5,
+    "chart": "US3EC08M",
+    "refcomp": 39,
+    "naive": 2778.547582927941,
+    "s2.5": 2867.6246881735,
+    "navier": 2847.8120807655,
+    "power1.5": 2848.79259390575,
+    "navier_p1.5": 2822.60073273825,
+    "delta_vs_s25_pct": -1.5700783865104626,
+    "delta_vs_naive_pct": 1.5854740109898333,
+    "crop": "backlog/glm/tension_study/crops/q3_compare_5_US3EC08M_rc39.png"
+  }
+]
