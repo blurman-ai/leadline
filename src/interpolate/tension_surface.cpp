@@ -581,9 +581,19 @@ std::vector<bool> constrainedVertexMask(const CdtInput &in, int origN)
 
 std::pair<double, double> stripBracketOf(double zRef, const std::vector<double> &levels)
 {
+  for (std::size_t k = 0; k < levels.size(); ++k)
+  {
+    if (std::abs(zRef - levels[k]) <= 1e-6)
+    {
+      const double lo = k > 0 ? levels[k - 1] + strip_detail::kBracketEps * (levels[k] - levels[k - 1]) : levels[0];
+      const double hi =
+          k + 1 < levels.size() ? levels[k + 1] - strip_detail::kBracketEps * (levels[k + 1] - levels[k]) : 1e18;
+      return {lo, hi};
+    }
+  }
   for (std::size_t k = 0; k + 1 < levels.size(); ++k)
   {
-    if (zRef >= levels[k] && zRef <= levels[k + 1])
+    if (zRef > levels[k] && zRef < levels[k + 1])
     {
       const double eps = strip_detail::kBracketEps * (levels[k + 1] - levels[k]);
       return {levels[k] + eps, levels[k + 1] - eps};

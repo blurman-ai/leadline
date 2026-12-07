@@ -276,6 +276,48 @@ LL_TEST(tension_surface_p9_river_bend_opposite_sign_to_p3)
   CHECK(sumRiver > sumCoast);
 }
 
+LL_TEST(tension_surface_flat_face_at_contour_level_does_not_spike)
+{
+  // Regression: a free vertex seeded inside a flat 20 m bay face (zP1 == 20.0) surrounded by deeper water
+  // must not be hard-clamped to the shallow [10, 20] strip as a frozen pyramid spike.
+  SparseChart chart;
+  chart.scaleX = chart.scaleY = 1.0;
+  chart.contours.push_back(
+      Contour{10.0, {{{0, -100}, {100, -100}}, {{100, -100}, {200, -100}}, {{200, -100}, {300, -100}}}});
+  chart.contours.push_back(
+      Contour{20.0, {{{0, 0}, {100, 0}}, {{100, 0}, {150, -40}}, {{150, -40}, {200, 0}}, {{200, 0}, {300, 0}}}});
+  chart.contours.push_back(Contour{50.0, {{{0, 200}, {100, 200}}, {{100, 200}, {200, 200}}, {{200, 200}, {300, 200}}}});
+  chart.soundings.push_back(Sounding{{150, 40}, 32.0});
+
+  CdtInput in = cdtInputFromChart(chart);
+  const ConstrainedTriangulation baseCt = delaunayConstrained(in.nodes, in.constraints);
+  const TinField baseTin = buildTinField(baseCt, in.depth);
+
+  TensionSurfaceParams p;
+  p.minSpacingM = 12.0;
+  p.maxSpacingM = 20.0;
+  p.odtIters = 1;
+  p.harmonicWarmIters = 40;
+  p.pcgIters = 80;
+  const TensionSurfaceResult r = buildTensionSurface(baseTin, in, chart, p);
+  REQUIRE(r.stats.freeNodes > 0);
+
+  // Free vertices inside the flat 20 m bay mouth (x in [110..190], y in [-35..0]) must deepen > 20.5 m.
+  int bayNodes = 0;
+  double maxBayZ = 0.0;
+  for (std::size_t i = static_cast<std::size_t>(r.stats.originalNodes); i < r.input.nodes.size(); ++i)
+  {
+    const Point pt = r.input.nodes[i];
+    if (pt.x >= 110 && pt.x <= 190 && pt.y >= -35 && pt.y <= 0)
+    {
+      ++bayNodes;
+      maxBayZ = std::max(maxBayZ, r.input.depth[i]);
+    }
+  }
+  REQUIRE(bayNodes > 0);
+  CHECK(maxBayZ > 20.5);
+}
+
 LL_TEST(tension_surface_odt_cache_matches_full_build)
 {
   const SparseChart chart = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");
