@@ -22,6 +22,10 @@ export function depthColor01(depth, minDepth, maxDepth) {
   return sampleDepthRamp(span > 0 ? (depth - minDepth) / span : 0.5);
 }
 
+export function srgbToLinear01(rgb) {
+  return rgb.map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+}
+
 export function rgb01ToHex(rgb) {
   const part = (v) => Math.round(clamp01(v) * 255).toString(16).padStart(2, '0');
   return `#${part(rgb[0])}${part(rgb[1])}${part(rgb[2])}`;
@@ -86,9 +90,9 @@ export function confidenceHatchOpacity(confidence) {
 export function mockConfidence01(nx, ny) {
   const x = clamp01(nx) * 2 - 1;
   const y = clamp01(ny) * 2 - 1;
-  const broadGap = Math.max(0, Math.sin(2.2 * x - 1.1 * y + 0.35));
-  const patch = 0.5 + 0.5 * Math.sin(5.1 * x + 2.7 * y) * Math.cos(3.3 * x - 4.4 * y);
-  return clamp01(0.86 - 0.38 * broadGap - 0.2 * patch);
+  const broadGap = Math.max(0, Math.sin(2.2 * x - 1.1 * y + 0.35)) ** 3;
+  const patch = Math.max(0, Math.sin(5.1 * x + 2.7 * y) * Math.cos(3.3 * x - 4.4 * y)) ** 2;
+  return clamp01(0.88 - 0.36 * broadGap - 0.18 * patch);
 }
 
 export function withMockConfidence(scene) {
@@ -99,8 +103,8 @@ export function withMockConfidence(scene) {
     ...scene,
     surfaces: (scene.surfaces || []).map((surface) => ({
       ...surface,
-      _CONFIDENCE: surface.vertices.map(([x, y]) => mockConfidence01((x - xmin) / sx, (y - ymin) / sy)),
-      _CONFIDENCE_PROVENANCE: 'mock display attribute — replace with product confidence from #171',
+      _CONFIDENCE: surface._CONFIDENCE ?? surface.vertices.map(([x, y]) => mockConfidence01((x - xmin) / sx, (y - ymin) / sy)),
+      _CONFIDENCE_PROVENANCE: surface._CONFIDENCE ? 'product _CONFIDENCE attribute' : 'mock display attribute — replace with product confidence from #171',
     })),
   };
 }
@@ -108,6 +112,7 @@ export function withMockConfidence(scene) {
 export function contourLabelPlacements(segments, options = {}) {
   const maxLabels = options.maxLabels ?? 36;
   const minLengthM = options.minLengthM ?? 0;
+  const minSeparationM = options.minSeparationM ?? 0;
   const byLevel = new Map();
   for (const seg of segments) {
     const dx = seg.b[0] - seg.a[0];
@@ -124,8 +129,13 @@ export function contourLabelPlacements(segments, options = {}) {
   for (const [level, rows] of levelRows) {
     rows.sort((a, b) => (a.a[0] + a.b[0]) - (b.a[0] + b.b[0]) || (a.a[1] + a.b[1]) - (b.a[1] + b.b[1]));
     const stride = Math.max(1, Math.ceil(rows.length / perLevel));
+    const chosen = [];
     for (let i = Math.floor(stride / 2); i < rows.length && out.length < maxLabels; i += stride) {
       const seg = rows[i];
+      const mx = (seg.a[0] + seg.b[0]) / 2;
+      const my = (seg.a[1] + seg.b[1]) / 2;
+      if (chosen.some((other) => Math.hypot(mx - other[0], my - other[1]) < minSeparationM)) continue;
+      chosen.push([mx, my]);
       out.push({
         level,
         text: String(level).replace(/\.0+$/, ''),
@@ -161,6 +171,13 @@ uniform vec3 uHatchColor;
 uniform float uHatchSpacingPx;
 uniform float uHatchOpacity;
 uniform float uLowConfidence;
+uniform float uUseS52;
+uniform vec3 uS52Thresholds;
+uniform vec3 uS52Intertidal;
+uniform vec3 uS52VeryShallow;
+uniform vec3 uS52Shallow;
+uniform vec3 uS52MediumDeep;
+uniform vec3 uS52Deep;
 
 float leadlineMultidirectionalRelief(vec3 rawNormal) {
   vec3 n = normalize(rawNormal);
@@ -170,6 +187,14 @@ float leadlineMultidirectionalRelief(vec3 rawNormal) {
     illumination += uReliefWeights[i] * max(dot(n, normalize(uReliefLights[i])), 0.0);
   }
   return clamp(uReliefAmbient + uReliefStrength * illumination, 0.0, 1.25);
+}
+
+vec3 leadlineS52Color(float depth) {
+  if (depth < 0.0) return uS52Intertidal;
+  if (depth <= uS52Thresholds.x) return uS52VeryShallow;
+  if (depth <= uS52Thresholds.y) return uS52Shallow;
+  if (depth <= uS52Thresholds.z) return uS52MediumDeep;
+  return uS52Deep;
 }
 
 vec3 leadlineApplyConfidenceHatch(vec3 color, float confidence) {
@@ -185,12 +210,15 @@ export const surfaceVertexShader = `
 varying vec3 vColor;
 varying vec3 vNormal;
 varying float vConfidence;
+varying float vDepth;
 attribute float confidence;
+attribute float depth;
 
 void main() {
   vColor = color;
   vNormal = normal;
   vConfidence = confidence;
+  vDepth = depth;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }
 `;
@@ -199,14 +227,30 @@ export const surfaceFragmentShader = `
 varying vec3 vColor;
 varying vec3 vNormal;
 varying float vConfidence;
+varying float vDepth;
 ${reliefShaderChunk}
 
 void main() {
-  vec3 color = vColor * leadlineMultidirectionalRelief(vNormal);
+  vec3 baseColor = mix(vColor, leadlineS52Color(vDepth), step(0.5, uUseS52));
+  vec3 color = baseColor * leadlineMultidirectionalRelief(vNormal);
   color = leadlineApplyConfidenceHatch(color, vConfidence);
   gl_FragColor = vec4(color, 1.0);
+  #include <colorspace_fragment>
 }
 `;
+
+export function s52UniformValues(settings = s52Settings()) {
+  const linearHex = (hex) => srgbToLinear01(hexToRgb01(hex));
+  return {
+    uUseS52: { value: 0 },
+    uS52Thresholds: { value: [settings.shallowContourM, settings.safetyContourM, settings.deepContourM] },
+    uS52Intertidal: { value: linearHex(tokens.color.s52Day.intertidal) },
+    uS52VeryShallow: { value: linearHex(tokens.color.s52Day.veryShallow) },
+    uS52Shallow: { value: linearHex(tokens.color.s52Day.shallow) },
+    uS52MediumDeep: { value: linearHex(tokens.color.s52Day.mediumDeep) },
+    uS52Deep: { value: linearHex(tokens.color.s52Day.deep) },
+  };
+}
 
 export function reliefUniformValues(theme = tokens.color.light) {
   return {
@@ -214,7 +258,7 @@ export function reliefUniformValues(theme = tokens.color.light) {
     uReliefWeights: { value: [...tokens.relief.weights] },
     uReliefAmbient: { value: tokens.relief.ambient },
     uReliefStrength: { value: tokens.relief.strength },
-    uHatchColor: { value: hexToRgb01(theme.hatch) },
+    uHatchColor: { value: srgbToLinear01(hexToRgb01(theme.hatch)) },
     uHatchSpacingPx: { value: tokens.confidence.hatchSpacingPx },
     uHatchOpacity: { value: tokens.confidence.hatchOpacity },
     uLowConfidence: { value: tokens.confidence.lowThreshold },

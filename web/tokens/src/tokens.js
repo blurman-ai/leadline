@@ -1,5 +1,6 @@
 // Authoritative visual-system tokens for the advisory reconstruction workspace.
 // The depth ramp is cmocean `deep` (MIT), sampled at 17 control points from the public 256-entry table.
+// Source: https://github.com/matplotlib/cmocean ; full license: ../LICENSE-cmocean.txt.
 
 export const tokens = Object.freeze({
   color: Object.freeze({

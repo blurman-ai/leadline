@@ -16,7 +16,9 @@ import {
   s52Band,
   s52Color01,
   s52Settings,
+  s52UniformValues,
   sampleDepthRamp,
+  srgbToLinear01,
   surfaceFragmentShader,
   tokens,
   withMockConfidence,
@@ -44,6 +46,10 @@ test('S-52-like bands use draft-derived safety contour and exact boundaries', ()
   assert.equal(s52Band(30, settings), 'mediumDeep');
   assert.equal(s52Band(30.1, settings), 'deep');
   assert.deepEqual(s52Color01(3, settings), hexToRgb01(tokens.color.s52Day.veryShallow));
+  const uniforms = s52UniformValues(settings);
+  assert.deepEqual(uniforms.uS52Thresholds.value, [5, 10, 30]);
+  assert.deepEqual(uniforms.uS52VeryShallow.value, srgbToLinear01(hexToRgb01(tokens.color.s52Day.veryShallow)));
+  assert.match(surfaceFragmentShader, /leadlineS52Color\(vDepth\)/);
   assert.equal(contourLineWidthPx(10, 10), tokens.s52.safetyContourWidthPx);
   assert.equal(contourLineWidthPx(5, 10), tokens.s52.contourWidthPx);
 });
@@ -75,6 +81,9 @@ test('withMockConfidence writes the contracted uppercase per-vertex attribute', 
   assert.match(out.surfaces[0]._CONFIDENCE_PROVENANCE, /mock display attribute/);
   assert.equal(confidenceAt(out.surfaces[0], 0), out.surfaces[0]._CONFIDENCE[0]);
   assert.equal(confidenceAt({}, 0), 1);
+  const product = withMockConfidence({ ...scene, surfaces: [{ ...scene.surfaces[0], _CONFIDENCE: [0.2, 0.8] }] });
+  assert.deepEqual([...product.surfaces[0]._CONFIDENCE], [0.2, 0.8]);
+  assert.match(product.surfaces[0]._CONFIDENCE_PROVENANCE, /product/);
 });
 
 test('contour label placements are deterministic and tangent to their segment', () => {
@@ -88,6 +97,12 @@ test('contour label placements are deterministic and tangent to their segment', 
   assert.ok(labels.length > 0 && labels.length <= 4);
   assert.ok(labels.every((label) => label.text === '10'));
   assert.ok(labels.every((label) => Number.isFinite(label.angleRad)));
+  const separated = contourLabelPlacements(segments, { maxLabels: 12, minLengthM: 2, minSeparationM: 25 });
+  for (let i = 0; i < separated.length; i += 1) {
+    for (let j = i + 1; j < separated.length; j += 1) {
+      assert.ok(Math.hypot(separated[i].x - separated[j].x, separated[i].y - separated[j].y) >= 25);
+    }
+  }
 });
 
 test('relief shader is multidirectional and confidence-aware', () => {
