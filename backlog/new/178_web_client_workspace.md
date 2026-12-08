@@ -9,7 +9,7 @@
 - Touches: web/client/ (new)
 - Executor: agent
 - Filed: 2026-12-08 (audit of the week 2026-11-30 … 2026-12-07)
-- Completed: 2026-12-08, author usability decision still pending
+- Reopened 2026-12-08 (audit/orchestrator): author usability decision and full live payload parity remain pending
 
 ## Goal
 One web app where the main view is the 2D chart (plan), with a synced 3D view, a cross-section drawer, a parameter inspector generated from the schema, a history of runs, and an A/B swipe between any two runs (e.g. naive vs product).
@@ -24,7 +24,7 @@ Hydrographers verify mostly on flat 2D displays and use 3D to spot features (IHR
 - Exports: PNG figure with caveat, GeoJSON isobaths, GLB surface.
 
 ## Definition of Done
-- [x] Parity with today's viewer features (layers, section, knobs, landmarks) on the three presets — agent portion implemented against the gateway scene contract; payload-dependent gaps are listed below rather than hidden.
+- [ ] Parity with today's viewer features (layers, section, knobs, landmarks) on the three presets — target not fully met in live evidence: landmarks and `_CONFIDENCE` do not arrive in current live scenes; payload-dependent gaps are listed below rather than hidden.
 - [ ] Usability check with the author: build a run, compare to naive, export a figure in < 2 min — **pending human decision**.
 
 ## How it works
