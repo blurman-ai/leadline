@@ -58,6 +58,9 @@ function validateRecomputeBody(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     throw httpError(400, 'recompute request must be a JSON object');
   }
+  for (const key of ['protocol', 'id', 'op']) {
+    if (Object.hasOwn(body, key)) throw httpError(400, `${key} is reserved by the worker protocol`);
+  }
   if (body.params !== undefined && (typeof body.params !== 'object' || body.params === null || Array.isArray(body.params))) {
     throw httpError(400, 'params must be an object');
   }

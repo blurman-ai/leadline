@@ -155,6 +155,10 @@ async function testGatewayHttp() {
     assert.equal(forwarded.holdout, 12);
     assert.equal('preset' in forwarded, false);
 
+    const reserved = await postRaw(base, '/recompute', { preset: 'crop-preset', op: 'prepare', protocol: 2, id: 'client' });
+    assert.equal(reserved.response.status, 400, 'worker protocol fields must be rejected');
+    assert.match(reserved.text, /reserved by the worker protocol/);
+
     await postRaw(base, '/recompute', { preset: 'crop-preset', params: { tensionScale: 3, counter: 1 } });
     await postRaw(base, '/recompute', { preset: 'crop-preset', params: { tensionScale: 4, counter: 1 } });
     const evicted = await postRaw(base, '/recompute', firstBody);

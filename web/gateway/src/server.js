@@ -226,7 +226,7 @@ async function handleRecompute(req, res, ctx) {
   const worker = ctx.pool.workerFor(chartKey);
   let response;
   try {
-    response = await worker.call({ protocol: 1, id: `recompute:${context.id}`, op: 'recompute', ...input }, ctx.config.workerTimeoutMs);
+    response = await worker.call({ ...input, protocol: 1, id: `recompute:${context.id}`, op: 'recompute' }, ctx.config.workerTimeoutMs);
   } catch (error) {
     sendError(res, recomputeWorkerStatus(error), error.message, error.code || 'worker_error');
     return;
