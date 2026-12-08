@@ -388,6 +388,13 @@ target_link_libraries(patch_lab PRIVATE leadline_core)
 add_executable(tension_viewer_recompute tools/tension_viewer_recompute.cpp)
 target_link_libraries(tension_viewer_recompute PRIVATE leadline_core)
 
+# --- #175: versioned compute-service worker (JSON-lines protocol v1) ------------------
+add_executable(leadline_service_worker
+  src/service/worker_main.cpp
+  src/service/service_worker.cpp
+)
+target_link_libraries(leadline_service_worker PRIVATE leadline_core)
+
 # --- tests ----------------------------------------------------------------
 enable_testing()
 add_executable(leadline_tests
