@@ -126,6 +126,8 @@ struct Args
   bool holdoutBench = false;   // --holdout given: run the shape axis (the objective)
   std::string recordsPath;     // --records PATH: per-truth-sounding table for the two-axis summarizer
   std::string holdoutPlotPath; // --holdout-plot PATH: deterministic rows for plan crops + sections
+  double plotCenterX = -1.0;   // --plot-center X Y: fixed crop centre for cross-variant comparable renders
+  double plotCenterY = -1.0;   //   (negative = per-variant worst site, the bench default)
   double isoStep = 25.0;
   double sampleStep = 25.0;              // --sample-step M: hidden-rung deviation sampling step
   int oracleBudget = 1024;               // --oracle-budget N: hidden-rung oracle samples in the holdout bench
@@ -216,6 +218,11 @@ bool parseArgs(int argc, char **argv, Args &a)
     else if (arg == "--holdout-plot" && i + 1 < argc)
     {
       a.holdoutPlotPath = argv[++i];
+    }
+    else if (arg == "--plot-center" && i + 2 < argc)
+    {
+      a.plotCenterX = std::atof(argv[++i]);
+      a.plotCenterY = std::atof(argv[++i]);
     }
     else
     {
@@ -610,10 +617,16 @@ std::array<double, 2> plotGridToWorld(const Quantizer &quant, const std::array<d
   return {quant.originX() + p[0] / quant.scaleX(), quant.originY() + p[1] / quant.scaleY()};
 }
 
-PlotWindow holdoutPlotWindow(const StripBenchResult &bench, const Quantizer &quant)
+PlotWindow holdoutPlotWindow(const StripBenchResult &bench, const Quantizer &quant, double centerX = -1.0,
+                             double centerY = -1.0)
 {
   double cx = bench.worstAt[0];
   double cy = bench.worstAt[1];
+  if (centerX >= 0.0 && centerY >= 0.0)
+  {
+    cx = centerX;
+    cy = centerY;
+  }
   if (bench.reconBracketed.n + bench.reconUnbounded.n == 0 && !bench.referenceSegments.empty())
   {
     const Segment &s = bench.referenceSegments.front();
@@ -722,7 +735,8 @@ void emitHoldoutProfiles(std::FILE *out, const Stage4Mesh &fullMesh, const Stage
 }
 
 void writeHoldoutPlot(const std::string &path, const SparseChart &chart, const Stage4Mesh &fullMesh,
-                      const StripBenchResult &bench, const std::string &variant)
+                      const StripBenchResult &bench, const std::string &variant, double centerX = -1.0,
+                      double centerY = -1.0)
 {
   std::FILE *out = std::fopen(path.c_str(), "w");
   if (out == nullptr)
@@ -730,7 +744,7 @@ void writeHoldoutPlot(const std::string &path, const SparseChart &chart, const S
     std::fprintf(stderr, "XB holdout_plot FAILED path=%s\n", path.c_str());
     return;
   }
-  const PlotWindow w = holdoutPlotWindow(bench, fullMesh.quant);
+  const PlotWindow w = holdoutPlotWindow(bench, fullMesh.quant, centerX, centerY);
   std::fprintf(out,
                "META variant=%s holdout=%.6f l1=%.6f l2=%.6f recon_mean=%.6f recon_p95=%.6f worst_x=%.4f "
                "worst_y=%.4f x0=%.4f y0=%.4f x1=%.4f y1=%.4f sx1=%.4f sy1=%.4f sx2=%.4f sy2=%.4f\n",
@@ -1151,7 +1165,7 @@ int main(int argc, char **argv)
           reconIso.components, reconIso.tiny, reconIso.meanTurnDeg, refIso.components, refIso.tiny, refIso.meanTurnDeg);
       if (!args.holdoutPlotPath.empty())
       {
-        writeHoldoutPlot(args.holdoutPlotPath, coarse, mesh, bench, args.variant);
+        writeHoldoutPlot(args.holdoutPlotPath, coarse, mesh, bench, args.variant, args.plotCenterX, args.plotCenterY);
       }
     }
     else

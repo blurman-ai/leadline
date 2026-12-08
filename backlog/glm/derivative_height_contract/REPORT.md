@@ -221,6 +221,18 @@ The frozen split reuses the same coarse charts in tune and holdout with differen
 4. Strip-profile allocation vs resolution-only topology (both with tension solve): near-equal geomeans (0.9594 vs 0.9602) but canonical has the tighter interval (ci95 upper 0.9927 vs 1.0008), no guard regression on NO3B1208__NO5D1311 (1.0000 vs canonicalres 1.0198, just under the +2% tripwire), and far fewer bracket clamps corpus-wide (2218 vs 7729). The allocation repair is a robustness improvement, not a mean-score jump.
 5. Dense tension reference is not a free win either: best mean shape (0.9405) but fails the frozen rule — shape regression +6.2% on AU439145, and on tune a +14.6% guard regression on US3EC08M__US5BALAD (affected stratum RMSE 1.078 -> 1.233 m, untouched 0.981 -> 1.127 m). Density alone does not solve the shape/guard trade-off.
 
+### Visual gate (author review entry point)
+
+Rendered review set: `corpus191_controls/crops/INDEX.md` — six representative pairs x two figures each
+(plan + vertical section), all six variants in one fixed window per pair. Covers both region-separated
+holdout regions (NO3B1208, JP44MONC), the strongest positive case (GR4APP12), and the worst
+final-canonical regressions/risks (GR3CFQQK, AU439145, JP34NC8G guard worst). The exact GR3 causal figure
+is `gr3_headline/budget_ablation/GR3CFQQK_causal_separation.png`; the blind-pocket gate figure is
+`blind_pit_cross_section.png`. Rows for the renders were re-exported with `--plot-center` fixed at the
+naive worst point per pair (`render_corpus_cells_191.sh`), because the bench default centres each crop on
+the variant's own worst point, which makes cross-variant panels incomparable; surfaces are deterministic,
+so the re-export changes only the window.
+
 ### Worst cases (archived)
 
 Worst final-canonical holdout shape regressions: GR3CFQQK +1.42% and AU439145 +1.05% — both tuned-region-overlap charts; neither exceeds the +5% per-chart blocker. Worst guard ratios for final canonical: JP34NC8G__JP54NC8J 1.0002, everything else at or below 1.0000. Per-pair plot rows and records are archived gzipped in `corpus191_controls/`; `ANALYSIS.md` ranks the worst cells with exact file references. The control-regression evidence (canonicaltopo +10.4% on US3EC08M__US5BALAE) is in `US3EC08M__US5BALAE.canonicaltopo.{plot.gz,records.tsv.gz}`.
