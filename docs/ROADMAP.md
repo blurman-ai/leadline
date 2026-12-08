@@ -89,4 +89,5 @@ v2-relax for separate refinement tasks, not as general silent-resample policy.
 
 ROADMAP = scope + current focus. Concrete done items — `git`/`TIMELOG.md`.
 Snapshot "where we are now" — [STATUS.md](../STATUS.md). Task queue — [backlog/](../backlog/).
-Divergence between this file and reality caught by `/status-review`.
+Divergence between this file and reality is caught by `/status-review` and warned about in CI by
+`scripts/doc_staleness.sh` when the file lags the newest `src/` commit by more than seven days.
