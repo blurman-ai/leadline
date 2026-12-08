@@ -177,11 +177,9 @@ UpscaleAuditReport runUpscaleAudit(const Stage4Mesh &mesh) { return runUpscaleAu
 
 CdtInput alignedChartInput(const Stage4Mesh &mesh)
 {
-  // cdtInputFromChart alone leaves wall nodes at their stub-0 depth (resolveWallNodeDepth is a
-  // separate step, applied when mesh.tin itself was built -- see buildMeshFromCdtInput). Reuse
-  // mesh.tin.depth (same order: both derive deterministically from the same chart) so the input
-  // matches mesh.tin exactly; otherwise every rebuild pass after the first would silently
-  // revert wall-node depth to 0 (found via this very diff -- see backlog #103).
+  // Reuse mesh.tin.depth (same order: both derive deterministically from the same chart) so the input
+  // matches mesh.tin exactly even if a future upscale stage intentionally edits heights. Wall depths
+  // themselves are already resolved by cdtInputFromChart (#192).
   CdtInput in = cdtInputFromChart(mesh.chart);
   in.depth = mesh.tin.depth;
   return in;

@@ -62,7 +62,6 @@ Densified densify(const SparseChart &chart)
 {
   CdtInput in = cdtInputFromChart(chart);
   const ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
-  resolveWallNodeDepth(buildDcel(ct), in);
   TinField tin = buildTinField(ct, in.depth);
   const std::vector<double> levels = {11.0, 12.0, 13.0, 14.0, 16.0, 17.0, 18.0, 19.0};
   std::vector<IsoLevel> isos = contourLevels(tin, levels);

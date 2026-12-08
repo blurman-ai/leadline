@@ -64,7 +64,6 @@ Mesh buildMesh()
   chart.walls.push_back(buildWall(params, quant));
   CdtInput in = cdtInputFromChart(chart);
   ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
-  resolveWallNodeDepth(buildDcel(ct), in);
   TinField tin = buildTinField(ct, in.depth);
   Dcel d = buildDcel(tin.ct);
   AnisoField iso = field(tin, d, 1.0);

@@ -127,6 +127,8 @@ void cropWalls(const SparseChart &src, const GridBox &box, SparseChart &dst)
   for (const Wall &w : src.walls)
   {
     Wall cur;
+    cur.type = w.type;
+    cur.drySideHeightM = w.drySideHeightM;
     for (std::size_t i = 1; i < w.line.size(); ++i)
     {
       const Segment s{w.line[i - 1], w.line[i]};
@@ -281,8 +283,9 @@ void emitChartBaseLayers(SceneProbe &probe, const SparseChart &chart, const Quan
   {
     for (std::size_t i = 1; i < w.line.size(); ++i)
     {
-      wPts.push_back(Vec3{q.toWorldX(w.line[i - 1].x), q.toWorldY(w.line[i - 1].y), 0.0});
-      wPts.push_back(Vec3{q.toWorldX(w.line[i].x), q.toWorldY(w.line[i].y), 0.0});
+      const double z = wallDryDepth(w);
+      wPts.push_back(Vec3{q.toWorldX(w.line[i - 1].x), q.toWorldY(w.line[i - 1].y), z});
+      wPts.push_back(Vec3{q.toWorldX(w.line[i].x), q.toWorldY(w.line[i].y), z});
     }
   }
   if (!wPts.empty())

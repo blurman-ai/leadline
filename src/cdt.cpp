@@ -1278,7 +1278,6 @@ void initLive(LiveCdt::Impl &m, const CdtInput &in)
   const ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
   if (std::any_of(in.wallNode.begin(), in.wallNode.end(), [](bool w) { return w; }))
   {
-    resolveWallNodeDepth(buildDcel(ct), m.src);
   }
   m.tris = ct.mesh.triangles;
   m.ver.assign(m.tris.size(), 0);

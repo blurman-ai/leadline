@@ -35,12 +35,12 @@ struct Stage4Mesh
 // the knob for chart-density experiments (isobath ladder step, thinning on/off).
 [[nodiscard]] Stage4Mesh buildStage4MeshWithOpts(const TruthField &truth, ChartBuildOptions opts);
 
-// Build Stage4Mesh from ready sparse chart (real ENC or synthetic): cdt -> wall-depth
+// Build Stage4Mesh from ready sparse chart (real ENC or synthetic): typed chart input
 // -> tin -> dcel -> aniso, quantizer from chart.scaleX/origin, chart's own walls. Single
 // chart->mesh for CLI stage4, headline_real, and probe #103 for consistent measurement surface.
 [[nodiscard]] Stage4Mesh buildMeshFromChart(const SparseChart &chart);
 
-// Shared tail of buildMeshFromChart: wall-depth -> tin -> dcel -> aniso, for a CdtInput that is
+// Shared tail of buildMeshFromChart: typed input -> tin -> dcel -> aniso, for a CdtInput that is
 // already assembled (e.g. cdtInputFromChart's output PLUS Steiner nodes appended by refine()).
 // quant/chart are passed through unchanged (same chart, denser mesh) -- so a "before" and "after"
 // mesh built this way are directly comparable (103 upscale-audit observability contract).

@@ -46,7 +46,6 @@ Built buildAnalytic()
   chart.walls.push_back(buildWall(params, quant));
   CdtInput in = cdtInputFromChart(chart);
   ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
-  resolveWallNodeDepth(buildDcel(ct), in);
   TinField tin = buildTinField(ct, in.depth);
   Dcel d = buildDcel(tin.ct);
   AnisoField af = buildAnisoField(tin, d, AnisoParams{});
@@ -141,7 +140,6 @@ Stage4Mesh meshFromChart(const SparseChart &chart)
   const Quantizer quant(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
   CdtInput in = cdtInputFromChart(chart);
   ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
-  resolveWallNodeDepth(buildDcel(ct), in);
   TinField tin = buildTinField(ct, in.depth);
   Dcel dcel = buildDcel(tin.ct);
   AnisoField af = buildAnisoField(tin, dcel, AnisoParams{});

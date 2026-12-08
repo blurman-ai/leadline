@@ -18,10 +18,10 @@ double geomorphDepthAt(const Stage4Mesh &mesh, const WallField &wf, int face, Po
   return wall ? wallBaryDepth(mesh.tin, wf, face, q) : anisoEstimateAt(mesh.tin, mesh.dcel, mesh.af, face, q);
 }
 
+// cppcheck-suppress passedByValue
 Stage4Mesh buildMeshFromCdtInput(CdtInput in, const Quantizer &quant, const SparseChart &chart)
 {
   ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
-  resolveWallNodeDepth(buildDcel(ct), in);
   TinField tin = buildTinField(ct, in.depth);
   Dcel dcel = buildDcel(tin.ct);
   AnisoField af = buildAnisoField(tin, dcel, AnisoParams{});

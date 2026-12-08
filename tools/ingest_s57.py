@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Ingest a NOAA ENC (S-57) cell into a leadline sparse.chart of REAL chart objects.
 
-INGEST BOUNDARY ONLY (BRIEF §4, CLAUDE.md §4): reads DEPCNT / SOUNDG / DEPARE / SLCONS
+INGEST BOUNDARY ONLY (BRIEF §4, CLAUDE.md §4): reads DEPCNT / SOUNDG / DEPARE / COALNE / SLCONS
 via pyogrio (bundled GDAL/OGR S-57 driver), projects lon/lat -> a local metric frame,
 quantizes to the integer grid, and writes our sparse.chart. No geometry logic here;
 S-57 object semantics come from the public IHO S-57 catalogue.
@@ -62,12 +62,16 @@ def safe_float(v, default=0.0):
 def main():
     path, out = sys.argv[1], sys.argv[2]
     scale = float(sys.argv[3]) if len(sys.argv) > 3 else 100.0
-    bbox = tuple(float(x) for x in sys.argv[4:8]) if len(sys.argv) >= 8 else None
+    bbox = None
+    if len(sys.argv) >= 8:
+        minlon, minlat, maxlon, maxlat = (float(x) for x in sys.argv[4:8])
+        bbox = (minlon, maxlon, minlat, maxlat)  # GDAL raw.read bbox order: xmin,xmax,ymin,ymax
 
     depcnt, depf = read_layer(path, "DEPCNT", ["VALDCO"], bbox)
     soundg, _ = read_layer(path, "SOUNDG", ["RCID"], bbox)
     depare, darf = read_layer(path, "DEPARE", ["DRVAL1", "DRVAL2"], bbox)
-    slcons, slcf = read_layer(path, "SLCONS", ["CATSLC"], bbox)
+    coalne, _coaf = read_layer(path, "COALNE", ["CATCOA"], bbox)
+    slcons, slcf = read_layer(path, "SLCONS", ["CATSLC", "HEIGHT", "VERLEN"], bbox)
 
     xs, ys = [], []
     for g in depcnt + depare:
@@ -106,13 +110,22 @@ def main():
                 f.write(f"DEPARE {safe_float(z1)} {safe_float(z2)} {len(segs)}\n")
                 f.writelines(f"{s[0]} {s[1]} {s[2]} {s[3]}\n" for s in segs)
                 nd += 1
-        for g, cat in zip(slcons, slcf["CATSLC"]):
-            if safe_float(cat, -1) not in (4.0, 5.0, 6.0):  # pier / promenade-pier / wharf-quay
-                continue
+        for g in coalne:
             for line in lines_of(g):
                 gp = [to_grid(x, y) for (x, y, *_) in line]
                 if len(gp) >= 2:
-                    f.write(f"WALL {len(gp)}\n")
+                    f.write(f"WALL COASTLINE 0 {len(gp)}\n")
+                    f.writelines(f"{p[0]} {p[1]}\n" for p in gp)
+                    nw += 1
+        for g, cat, height, verlen in zip(slcons, slcf["CATSLC"], slcf["HEIGHT"], slcf["VERLEN"]):
+            if safe_float(cat, -1) not in (4.0, 5.0, 6.0):  # pier / promenade-pier / wharf-quay
+                continue
+            top = next((v for v in (safe_float(height, float("nan")), safe_float(verlen, float("nan")))
+                        if math.isfinite(v)), 3.0)
+            for line in lines_of(g):
+                gp = [to_grid(x, y) for (x, y, *_) in line]
+                if len(gp) >= 2:
+                    f.write(f"WALL QUAY {top:.17g} {len(gp)}\n")
                     f.writelines(f"{p[0]} {p[1]}\n" for p in gp)
                     nw += 1
 

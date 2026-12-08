@@ -252,7 +252,7 @@ int main(int argc, char **argv)
   report.args = &args;
   report.buildSeconds = secondsSince(t0);
   report.facesBefore = sched.mesh().faceCount();
-  const CdtInput base = sched.input(); // wall depths resolved, nothing inserted yet
+  const CdtInput base = sched.input(); // typed chart input, nothing inserted yet
   const auto t1 = std::chrono::steady_clock::now();
   sched.run();
   report.runSeconds = secondsSince(t1);

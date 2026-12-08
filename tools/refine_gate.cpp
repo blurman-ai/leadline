@@ -49,7 +49,6 @@ int main(int argc, char **argv)
   const SparseChart chart = readChart(path);
   CdtInput in = cdtInputFromChart(chart);
   const ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
-  resolveWallNodeDepth(buildDcel(ct), in);
   const TinField tin = buildTinField(ct, in.depth);
   const int origV = static_cast<int>(tin.ct.mesh.vertices.size());
 

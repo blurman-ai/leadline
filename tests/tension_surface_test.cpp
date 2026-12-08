@@ -29,7 +29,6 @@ LL_TEST(tension_surface_originals_exact_invariants_and_determinism)
   const SparseChart chart = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");
   CdtInput in = cdtInputFromChart(chart);
   const ConstrainedTriangulation baseCt = delaunayConstrained(in.nodes, in.constraints);
-  resolveWallNodeDepth(buildDcel(baseCt), in);
   const TinField baseTin = buildTinField(baseCt, in.depth);
 
   TensionSurfaceParams p;
@@ -106,7 +105,6 @@ LL_TEST(tension_surface_navier_and_dean_power_preserve_invariants)
   const SparseChart chart = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");
   CdtInput in = cdtInputFromChart(chart);
   const ConstrainedTriangulation baseCt = delaunayConstrained(in.nodes, in.constraints);
-  resolveWallNodeDepth(buildDcel(baseCt), in);
   const TinField baseTin = buildTinField(baseCt, in.depth);
 
   TensionSurfaceParams p;
@@ -130,7 +128,6 @@ LL_TEST(tension_surface_p1_p2_p3_p8_p10_promoted_defaults)
   const SparseChart chart = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");
   CdtInput in = cdtInputFromChart(chart);
   const ConstrainedTriangulation baseCt = delaunayConstrained(in.nodes, in.constraints);
-  resolveWallNodeDepth(buildDcel(baseCt), in);
   const TinField baseTin = buildTinField(baseCt, in.depth);
 
   TensionSurfaceParams p; // promoted #159 defaults: P1 + P2/P10 + P3 + P8
@@ -173,7 +170,6 @@ LL_TEST(tension_surface_p4_harbour_quay_wall_berth)
 
   CdtInput in = cdtInputFromChart(chart);
   const ConstrainedTriangulation baseCt = delaunayConstrained(in.nodes, in.constraints);
-  resolveWallNodeDepth(buildDcel(baseCt), in);
   const TinField baseTin = buildTinField(baseCt, in.depth);
 
   TensionSurfaceParams p;
@@ -208,7 +204,6 @@ LL_TEST(tension_surface_p5_p6_p7_opt_in_geomorph_guidance)
   const SparseChart chart = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");
   CdtInput in = cdtInputFromChart(chart);
   const ConstrainedTriangulation baseCt = delaunayConstrained(in.nodes, in.constraints);
-  resolveWallNodeDepth(buildDcel(baseCt), in);
   const TinField baseTin = buildTinField(baseCt, in.depth);
 
   TensionSurfaceParams p;

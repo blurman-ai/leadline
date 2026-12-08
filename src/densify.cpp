@@ -54,7 +54,6 @@ BaseTin buildBaseTin(const SparseChart &chart)
   BaseTin out;
   out.input = cdtInputFromChart(chart);
   ConstrainedTriangulation ct = delaunayConstrained(out.input.nodes, out.input.constraints);
-  resolveWallNodeDepth(buildDcel(ct), out.input);
   out.tin = buildTinField(std::move(ct), out.input.depth);
   return out;
 }
@@ -386,9 +385,7 @@ TensionOdtCache canonicalHeightCache(const CanonicalSurface &surface)
   {
     const std::size_t idx = static_cast<std::size_t>(i);
     cache.wallNodes += surface.input.wallNode[idx] ? 1 : 0;
-    cache.wallDepthPlaceholders += surface.input.wallNode[idx] && surface.input.depth[idx] == 0.0 ? 1 : 0;
   }
-  cache.wallDepthResolved = 0;
   return cache;
 }
 
@@ -429,7 +426,7 @@ SurfaceBuild buildCanonicalEntry(const SparseChart &chart, const SurfaceParams &
                "/" + std::to_string(ts.freeNodes) + ", coplanar-p1 " + std::to_string(ts.coplanarFreeNodes) +
                ", closedct " + std::to_string(ts.closedContourPockets) + "/" + std::to_string(ts.closedContourNodes) +
                ", clamps " + std::to_string(ts.bracketClamped) + "/" + std::to_string(ts.depareClamped) +
-               ", wall zero-datum " + std::to_string(ts.wallDepthPlaceholders) + "/" + std::to_string(ts.wallNodes);
+               ", wall-nodes " + std::to_string(ts.wallNodes);
   out.input = heights.input;
   out.tin = heights.tin;
   out.tensionStats = ts;
@@ -468,8 +465,8 @@ SurfaceBuild buildTensionEntry(const SparseChart &chart, const SurfaceParams &pa
                ", evidence nonP1 " + std::to_string(ts.nonP1FreeNodes) + "/" + std::to_string(ts.freeNodes) +
                ", coplanar-p1 " + std::to_string(ts.coplanarFreeNodes) + ", closedct " +
                std::to_string(ts.closedContourPockets) + "/" + std::to_string(ts.closedContourNodes) + ", clamps " +
-               std::to_string(ts.bracketClamped) + "/" + std::to_string(ts.depareClamped) + ", wall zero-datum " +
-               std::to_string(ts.wallDepthPlaceholders) + "/" + std::to_string(ts.wallNodes);
+               std::to_string(ts.bracketClamped) + "/" + std::to_string(ts.depareClamped) + ", wall-nodes " +
+               std::to_string(ts.wallNodes);
   out.input = std::move(tension.input);
   out.tin = std::move(tension.tin);
   out.tensionStats = ts;
