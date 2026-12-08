@@ -43,10 +43,10 @@ run() {
 }
 
 need_build() {
-  if [ ! -f "$BUILD_DIR/build.ninja" ]; then
-    run cmake -B "$BUILD_DIR" -S . -G Ninja -DCMAKE_BUILD_TYPE="$BUILD_TYPE"
+  if [ ! -f "$BUILD_DIR/build.ninja" ] || ! grep -q '^LEADLINE_BUILD_LABS:BOOL=ON$' "$BUILD_DIR/CMakeCache.txt" 2>/dev/null; then
+    run cmake -B "$BUILD_DIR" -S . -G Ninja -DCMAKE_BUILD_TYPE="$BUILD_TYPE" -DLEADLINE_BUILD_LABS=ON
   fi
-  run cmake --build "$BUILD_DIR" -- -j"$JOBS"
+  run cmake --build "$BUILD_DIR" --target leadline headline_gate -- -j"$JOBS"
 }
 
 ensure_rasterio_python() {
