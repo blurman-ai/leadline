@@ -387,8 +387,9 @@ SurfaceBuild buildTensionEntry(const SparseChart &chart, const SurfaceParams &pa
                ", evidence nonP1 " + std::to_string(ts.nonP1FreeNodes) + "/" + std::to_string(ts.freeNodes) +
                ", coplanar-p1 " + std::to_string(ts.coplanarFreeNodes) + ", closedct " +
                std::to_string(ts.closedContourPockets) + "/" + std::to_string(ts.closedContourNodes) + ", clamps " +
-               std::to_string(ts.bracketClamped) + "/" + std::to_string(ts.depareClamped) + ", wall " +
-               std::to_string(ts.wallDepthResolved) + "/" + std::to_string(ts.wallDepthPlaceholders);
+               std::to_string(ts.bracketClamped) + "/" + std::to_string(ts.depareClamped) + ", wall copied " +
+               std::to_string(ts.wallDepthResolved) + "/" + std::to_string(ts.wallDepthPlaceholders) + " zero-datum " +
+               std::to_string(ts.wallDepthPlaceholders - ts.wallDepthResolved);
   out.input = std::move(tension.input);
   out.tin = std::move(tension.tin);
   out.tensionStats = ts;

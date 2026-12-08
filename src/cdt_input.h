@@ -24,9 +24,10 @@ struct CdtInput
 // Assemble CDT input from chart. Dedup by coordinate merges common endpoints of adjacent segments.
 CdtInput cdtInputFromChart(const SparseChart &chart);
 
-// Replace stub depths at wall nodes with depth of the nearest non-wall chart node reachable through
-// the triangulation (shortest mesh path; deterministic ties). Wall-only one-rings must not keep the
-// input placeholder zero in deep water. Returns how many wall nodes received chart-depth evidence.
+// Replace stub depths only at wall nodes with non-wall chart evidence on BOTH geometric sides of the
+// incident wall segment (nearest such neighbour, deterministic ties). If one side is empty, that side is
+// dry land under the #107 coastline rule and the wall node intentionally remains at datum 0; the chart
+// format does not yet distinguish COALNE from SLCONS/quay walls. Returns how many wall nodes were copied.
 // dcel.vertices must match in.nodes by index.
 int resolveWallNodeDepth(const Dcel &dcel, CdtInput &in);
 

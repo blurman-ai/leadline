@@ -1,15 +1,13 @@
 #include "cdt_input.h"
 
 #include <algorithm>
-#include <cmath>
 #include <cstdint>
-#include <limits>
 #include <map>
-#include <set>
 #include <utility>
 #include <vector>
 
 #include "depare_contour.h"
+#include "predicates.h"
 
 namespace leadline
 {
@@ -64,68 +62,81 @@ std::vector<std::vector<int>> buildNodeAdjacency(const Dcel &dcel)
   return adjacency;
 }
 
-struct NearestNonWall
+std::int64_t sqDist(const Point &a, const Point &b)
 {
-  double distance = std::numeric_limits<double>::infinity();
-  int source = -1;
-};
+  const std::int64_t dx = a.x - b.x;
+  const std::int64_t dy = a.y - b.y;
+  return dx * dx + dy * dy;
+}
 
-using ActiveNearest = std::set<std::pair<double, int>>;
-
-struct NearestSearch
+std::vector<int> wallReferenceNeighbors(const CdtInput &in)
 {
-  const Dcel *dcel = nullptr;
-  const std::vector<std::vector<int>> *adjacency = nullptr;
-  std::vector<NearestNonWall> *nearest = nullptr;
-  ActiveNearest *active = nullptr;
-};
-
-void relaxNearestNonWall(const NearestSearch &search, double du, int u)
-{
-  std::vector<NearestNonWall> &nearest = *search.nearest;
-  ActiveNearest &active = *search.active;
-  const int sourceU = nearest[static_cast<std::size_t>(u)].source;
-  for (const int v : (*search.adjacency)[static_cast<std::size_t>(u)])
+  std::vector<int> ref(in.nodes.size(), -1);
+  for (const ConstraintSegment &c : in.constraints)
   {
-    const Point &a = search.dcel->vertices[static_cast<std::size_t>(u)];
-    const Point &b = search.dcel->vertices[static_cast<std::size_t>(v)];
-    const double length = std::hypot(static_cast<double>(a.x - b.x), static_cast<double>(a.y - b.y));
-    const double candidate = du + length;
-    NearestNonWall &target = nearest[static_cast<std::size_t>(v)];
-    if (candidate < target.distance ||
-        (candidate == target.distance && sourceU >= 0 && (target.source < 0 || sourceU < target.source)))
+    if (!c.wall)
     {
-      active.erase({target.distance, v});
-      target = {candidate, sourceU};
-      active.insert({target.distance, v});
+      continue;
     }
+    if (ref[static_cast<std::size_t>(c.u)] < 0 || c.v < ref[static_cast<std::size_t>(c.u)])
+    {
+      ref[static_cast<std::size_t>(c.u)] = c.v;
+    }
+    if (ref[static_cast<std::size_t>(c.v)] < 0 || c.u < ref[static_cast<std::size_t>(c.v)])
+    {
+      ref[static_cast<std::size_t>(c.v)] = c.u;
+    }
+  }
+  return ref;
+}
+
+struct WallOneRingEvidence
+{
+  int positive = -1;
+  int negative = -1;
+  int nearest = -1;
+};
+
+void updateNearest(int &best, std::int64_t &bestD2, int candidate, std::int64_t d2)
+{
+  if (best < 0 || d2 < bestD2 || (d2 == bestD2 && candidate < best))
+  {
+    best = candidate;
+    bestD2 = d2;
   }
 }
 
-// Multi-source Dijkstra from every non-wall chart node. Wall-only one-rings occur where dense wall
-// polylines are themselves the only triangulation vertices; walking through those wall nodes keeps the
-// copied depth tied to real chart depth evidence instead of leaving the input placeholder zero.
-std::vector<NearestNonWall> nearestNonWallSources(const Dcel &dcel, const std::vector<bool> &wallNode)
+// Nearest non-wall nodes around v, split by exact side of the incident wall segment v→ref. A non-wall
+// neighbour on only one side means the other side is empty dry land under #107, not evidence to copy.
+WallOneRingEvidence scanWallOneRing(const Dcel &dcel, const std::vector<std::vector<int>> &adjacency,
+                                    const std::vector<bool> &wallNode, int v, int ref)
 {
-  const int n = static_cast<int>(dcel.vertices.size());
-  const auto adjacency = buildNodeAdjacency(dcel);
-  std::vector<NearestNonWall> nearest(static_cast<std::size_t>(n));
-  ActiveNearest active;
-  for (int v = 0; v < n; ++v)
+  WallOneRingEvidence out;
+  std::int64_t posD2 = 0;
+  std::int64_t negD2 = 0;
+  std::int64_t nearestD2 = 0;
+  const Point &pv = dcel.vertices[static_cast<std::size_t>(v)];
+  const Point &pr = dcel.vertices[static_cast<std::size_t>(ref)];
+  for (const int w : adjacency[static_cast<std::size_t>(v)])
   {
-    if (!wallNode[static_cast<std::size_t>(v)])
+    if (wallNode[static_cast<std::size_t>(w)])
     {
-      nearest[static_cast<std::size_t>(v)] = {0.0, v};
-      active.insert({0.0, v});
+      continue;
     }
+    const Point &pw = dcel.vertices[static_cast<std::size_t>(w)];
+    const std::int64_t d2 = sqDist(pv, pw);
+    const int side = orient2d(pv, pr, pw);
+    if (side > 0)
+    {
+      updateNearest(out.positive, posD2, w, d2);
+    }
+    else if (side < 0)
+    {
+      updateNearest(out.negative, negD2, w, d2);
+    }
+    updateNearest(out.nearest, nearestD2, w, d2);
   }
-  while (!active.empty())
-  {
-    const auto [du, u] = *active.begin();
-    active.erase(active.begin());
-    relaxNearestNonWall(NearestSearch{&dcel, &adjacency, &nearest, &active}, du, u);
-  }
-  return nearest;
+  return out;
 }
 
 } // namespace
@@ -173,16 +184,22 @@ int resolveWallNodeDepth(const Dcel &dcel, CdtInput &in)
   {
     return 0;
   }
-  const auto nearest = nearestNonWallSources(dcel, in.wallNode);
+  const auto adjacency = buildNodeAdjacency(dcel);
+  const std::vector<int> refs = wallReferenceNeighbors(in);
   int resolved = 0;
   for (int v = 0; v < static_cast<int>(in.wallNode.size()); ++v)
   {
-    const int source = nearest[static_cast<std::size_t>(v)].source;
-    if (!in.wallNode[static_cast<std::size_t>(v)] || source < 0)
+    const int ref = refs[static_cast<std::size_t>(v)];
+    if (!in.wallNode[static_cast<std::size_t>(v)] || ref < 0)
     {
       continue;
     }
-    in.depth[static_cast<std::size_t>(v)] = in.depth[static_cast<std::size_t>(source)];
+    const WallOneRingEvidence evidence = scanWallOneRing(dcel, adjacency, in.wallNode, v, ref);
+    if (evidence.positive < 0 || evidence.negative < 0 || evidence.nearest < 0)
+    {
+      continue; // empty dry side: coastline datum stays 0 until the format carries wall type
+    }
+    in.depth[static_cast<std::size_t>(v)] = in.depth[static_cast<std::size_t>(evidence.nearest)];
     ++resolved;
   }
   return resolved;

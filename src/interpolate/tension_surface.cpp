@@ -1209,9 +1209,10 @@ struct WallDepthAudit
   int resolved = 0;
 };
 
-// Height-input contract of the spline: wall nodes are chart geometry, not depth-zero seabed samples.
-// Resolve placeholders here as well as in the naive base builder so no caller can accidentally pass a
-// fresh cdtInputFromChart copy whose wall nodes still carry the stub zero.
+// Height-input contract of the spline: wall nodes are chart geometry, not generic seabed samples.
+// Apply the central wall rule here as well as in the naive base builder so no caller can pass a fresh
+// cdtInputFromChart copy without it. Two-sided walls may inherit nearby water depth; a wall with an
+// empty dry side intentionally remains at coastline datum 0 until the chart format carries wall type.
 WallDepthAudit resolveWallDepthContract(const TinField &baseTin, CdtInput &input)
 {
   WallDepthAudit audit;
