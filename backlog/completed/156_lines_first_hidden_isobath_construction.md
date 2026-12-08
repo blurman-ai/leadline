@@ -7,7 +7,7 @@
 - Depends on: #155 (oracle ceiling — read its REPORT first and adjust expectations), #092 steps 1–3
   (committed: correspondence anchors + slope-line tracing, `201d47a`), #154 (the shape axis gate)
 - Blocks: Stage 5
-- Status: new — unblocked: #155 completed 2026-12-05, its verdict is incorporated below
+- Status: completed 2026-12-08 — honest negative for the phase-2 fused construction; do not hand out as active P0
 
 ## Why this task exists (the inversion of control)
 
@@ -175,3 +175,62 @@ inspect the rendered line against the bracketing rungs. If neither direction nor
 better than midline, stop before insertion work. The comparison is a line-only measurement; the
 #155 oracle ceiling of 4.10 m is a bracketed surface-extraction measurement at budget 16384 and is a
 yardstick, not a like-for-like line population.
+
+---
+
+## Completion verdict — honest negative (2026-12-08)
+
+Phases 0–2 are complete and merged (`f7a228c`); phase 3 was correctly **not** entered. Sounding fusion
+is real, but the implemented construction is not competitive with the surface control and must not be
+promoted to insertion. This is a negative verdict about this mechanism's line construction and fallback,
+not a verdict that line-first insertion is impossible.
+
+GR4APP12, hidden 100 m rung, bracketed samples at 10 m:
+
+| arm | line→ref mean / p95 | ref→line mean / p95 | coverage at 250 m |
+|---|---:|---:|---:|
+| naive surface control | **141.4 / 374.3 m** | **130.4 / 318.5 m** | **85.2%** |
+| nearest morph, fixed `t=1/3` | 275.3 / 939.9 m | 251.4 / 794.9 m | 43.6% |
+| sounding-fused probe | 282.5 / 1013.6 m | 174.0 / 492.3 m | 58.3% |
+
+Fusion improves coverage and reverse placement over the pure morph backbone, but forward placement does
+not improve and naive remains much better in both directions. Uniform-density iso-eye comparison explains
+why the look does not rescue it: fused texture is close to truth (197 vs 191 deg/km; naive 132), but the
+line work fragments into 124 components against 19 truth and 13 naive. The next research unit is
+support-gated fallback plus component-aware construction, not scheduler wiring.
+
+## How it works
+
+- `src/geomorph/contour_morph.*` constructs intermediate polylines from adjacent charted rungs through
+  the public correspondence methods already introduced in #092. Unsupported open tails are dropped and
+  target-component jumps are broken rather than bridged.
+- `src/geomorph/sounding_constraint.*` builds a world-metre normalized strip frame, converts strip
+  soundings into side constraints at the target depth, and relaxes only the cross-strip displacement.
+  A normalized-distance isoline fallback fills absent reaches; in the measured implementation that
+  fallback is also the source of the unsupported artifacts.
+- `tools/lines_first_lab.cpp` emits the measurement and plotting rows; `tools/plot_lines_first.py` only
+  renders them. `src/validate/strip_bench.*` measures arbitrary constructed lines on the same bracketed
+  population as the hidden-isobath corpus.
+
+## What controls it
+
+Nothing here is a production default or a `densify` input. The lab entry point is
+`lines_first_lab <chart> --level <hidden> [--l1 L1 --l2 L2 --step M --out FILE]`; the exact-level probe
+remains opt-in as `--exact-level-edges` in `crossband_bench`. Correspondence method, morph fraction,
+sounding band, smoothing, and fallback radius are lab parameters, not product settings.
+
+## What it connects to
+
+The task consumes the #092 correspondence layer, the #145 bracketed hold-out measurement, and the #155
+oracle ceiling. It does not connect to the #153 insertion scheduler: that connection was conditional on
+beating both naive and the `coarseonly` control, and the phase-2 result did not satisfy the prerequisite.
+
+## Diagnostics
+
+Primary evidence: `backlog/glm/lines_first/NOTES.md`. Gates inspected but intentionally gitignored:
+`gates/156_lines_first_nearest_{overview,zoom_west,zoom_east}.png` and
+`gates/156_phase2_iter2_{fused_overview,fused_zoom_west,fused_zoom_east,fallback_zoom_west}.png`.
+Invariant/unit coverage: `contour_morph_test`, `sounding_constraint_test`, and
+`strip_bench_arbitrary_line_bracket_population` / `strip_bench_component_coverage_arc_fraction` in
+`tests/strip_bench_test.cpp`. Reproduction commands are in the NOTES file; do not treat raw full-line
+deviations as comparable to the #154/#155 bracketed surface axis.

@@ -4,11 +4,12 @@ _Updated: 2026-12-08._
 
 > **2026-12-08:** tickets #161–#187 run in parallel waves — see [LAUNCH_2026-12-08.md](LAUNCH_2026-12-08.md). The one-by-one order below is kept for the older tickets.
 
-> **2026-12-03 insertion-core status.** `#152` is closed as a measured negative: greedy edge-split
-> is technically correct and invariant-clean, but the 15-pair Band-5 corpus gives RMSE geomean **1.0010**
-> instead of the required `< 1.0`. Production densify therefore remains naive P1. There is no promoted
-> insertion mechanism; the next insertion work must change the inserted-height source, not merely the
-> edge queue or elastic smoother. Stage-5 navigation/passability tickets remain deferred.
+> **Historical insertion-core status (2026-12-03), superseded by `#153`/`#161`.** `#152` closed as a
+> measured negative: greedy edge-split is technically correct and invariant-clean, but the 15-pair
+> Band-5 corpus gives RMSE geomean **1.0010** instead of the required `< 1.0`. At that time production
+> densify remained naive P1. Since 2026-12-04 the default is the `canonical` insertion surface; since
+> `#161` (2026-12-08) it is frozen and may change only through a hold-out gate report plus a DECISIONS
+> entry. Stage-5 navigation/passability tickets remain deferred until the Stage-4 surface core closes.
 
 This is the single ordered queue for handing tasks to an executor agent (e.g. DeepSeek), **one ticket per
 session, strictly in order**.
@@ -57,12 +58,13 @@ Master architectural context: [docs/STRIP_DENSIFY_PLAN.md](../docs/STRIP_DENSIFY
 > Found the exact-level extraction dropout — a required design decision for #156. Report:
 > [glm/oracle_155/REPORT.md](glm/oracle_155/REPORT.md).
 >
-> **Active P0 `#156` — lines-first hidden-isobath construction** — [new/156_lines_first_hidden_isobath_construction.md](new/156_lines_first_hidden_isobath_construction.md):
-> the inversion of control that is the core of synthetic bathymetry — the intermediate contour is
-> DECIDED first (correspondence morph between bracketing rungs, deformed to respect strip soundings),
-> and insertion serves the line, instead of scattering defect-driven points and hoping the line
-> emerges. Uses the #092 correspondence layer (steps 1–3 committed) and the #153 scheduler as a
-> candidate generator. Measured against BOTH the oracle ceiling and the `coarseonly` flip control.
+> **Completed P0 `#156` — lines-first hidden-isobath construction, honest negative** —
+> [completed/156_lines_first_hidden_isobath_construction.md](completed/156_lines_first_hidden_isobath_construction.md):
+> phases 0–2 merged in `f7a228c`. Sounding fusion improves the pure morph backbone's coverage
+> (43.6%→58.3% at 250 m) and reverse placement, but remains much worse than the naive surface control
+> and fragments into 124 components against 19 truth / 13 naive on GR4APP12. Do not hand this out as
+> active work; the follow-up research unit is support-gated fallback plus component-aware construction,
+> not scheduler wiring.
 >
 > **Completed earlier P0:**
 > - **`#151`** — [backlog/new/151_isobath_continuity_and_land_mask_invariant.md](new/151_isobath_continuity_and_land_mask_invariant.md):
