@@ -16,6 +16,41 @@ Rebuild the Stage-4 product surface so inserted/free vertices receive heights fr
 ## Why (evidence)
 Git archaeology on 2026-12-08 showed that least-squares gradients, edge-Hermite/Nielson, Clough–Tocher, Hörmann strip profiles, and tensioned continuous-curvature splines exist in the project, but the canonical insertion path drifted into mostly coplanar P1 resolution scaffolding. The GR3CFQQK shelf/pit artifact made that visible: the product can increase mesh resolution without actually changing surface shape. The author decided not to spend more time isolating the old defect forensically; the corrective action is to rebuild Stage 4 around the intended derivative-aware mechanism and redo the affected evidence.
 
+
+## Mandatory first gate — blind-pit synthetic fixture before any broad rewrite/corpus
+
+Use the existing verification seabed line as the shortest controlled experiment, but add a **blind-pit variant**:
+the Gaussian pit remains in hidden truth and produces its closed 10 m contour ring, while no cartographic sounding
+inside the pit footprint is present in the chart. The current fixture deliberately adds a bottom sounding; the new
+variant must omit it without disturbing the existing recoverable fixture.
+
+Why this is the right first gate:
+
+- the input evidence is realistic and minimal: a closed 10 m ring in an otherwise sloping seabed;
+- the interior is underdetermined in exact depth but not qualitatively ambiguous: crossing the ring inward should
+  continue downward, not become an artificial flat 10 m shelf;
+- hidden truth is analytic and exact, so naive/product/new-surface error can be measured without waiting for a
+  corpus;
+- the failure mode is the same shape as the GR3CFQQK author complaint, but small, deterministic, and cheap.
+
+Implementation order is mandatory:
+
+1. Build the blind-pit fixture and export a focused cross-section/rows through rim → interior → opposite rim.
+2. Measure the current naive/canonical baseline and show the artificial shelf/plateau honestly.
+3. Implement the derivative-aware height mechanism against this fixture first.
+4. Only after the fixture passes, run larger GR3CFQQK/corpus evidence. Do not start with a full corpus run.
+
+Minimum acceptance shape for the fixture (calibrate exact constants from the analytic truth, but do not weaken the
+qualitative requirements):
+
+- the chart contains no cartographic sounding inside the pit footprint;
+- naive or old canonical demonstrably forms a near-level interior shelf if it does so;
+- the new surface inside the closed ring becomes deeper than the rim level in the interior, increases inward along
+  representative spokes, and reaches a meaningful fraction of the hidden truth depression rather than staying glued
+  to the rim plane;
+- no fixture-specific coordinate hack and no truth leakage into the pipeline; truth is validation only;
+- uncertainty/confidence must not be used to pretend the shelf is acceptable.
+
 ## Architecture direction
 - Preferred direction: repair and complete the existing dense-TIN + tensioned continuous-curvature spline line (`src/interpolate/tension_surface.*`) as the shape-bearing product mechanism, or use the insertion scheduler only as topology/scaffolding below such a height solve.
 - Do not create another permanent method zoo. The result should be one explainable Stage-4 product height architecture with explicit evidence classes.
@@ -34,6 +69,7 @@ Git archaeology on 2026-12-08 showed that least-squares gradients, edge-Hermite/
 - Do not close #172, do not promote a default, and do not decide #170 in this ticket. Produce the corrected machinery and evidence needed for those re-runs.
 
 ## Definition of Done
+- [ ] Blind-pit fixture exists, is truth-clean, and the new surface passes its slope-continuation/non-shelf acceptance before broader evidence is run.
 - [ ] One documented Stage-4 height architecture is implemented or a precise blocker is recorded; “CT exists elsewhere” is not closure.
 - [ ] Every inserted/free vertex height carries an explicit evidence class; audit/summary proves the coplanar/P1 fraction and nonzero height-effect coverage.
 - [ ] The wall-depth input contract is fixed or ruled out with evidence; no accidental depth-zero wall nodes participate in the height solve.
