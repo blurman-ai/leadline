@@ -10,6 +10,8 @@
 - Executor: agent
 - Filed: 2026-12-08 (audit of the week 2026-11-30 … 2026-12-07)
 
+> **Frozen 2026-12-09 (author, #192):** the external-user web product waits until Stage 4 closes and Stage 5 delivers its figure. Merged code stays as is; do not start or extend this ticket.
+
 ## Goal
 The service can be deployed, updated and rolled back repeatably; failures are visible; user data survives a lost machine.
 
@@ -28,4 +30,4 @@ External users need uptime and data durability that a desktop viewer never did.
 
 ## Rules
 Work in branch `t/184-*` (own worktree). Stay inside **Touches**; if you must edit another file, say so in the PR. Rebase on `master` before the PR; ctest + lint green. Close per backlog/README.md (move to completed/ with How it works / Diagnostics).
-Clean-room, TIN-only, exact predicates, advisory framing — CLAUDE.md §1–§6 apply unchanged.
+Clean-room, TIN-only, exact predicates, advisory framing — AGENTS.md §1–§6 apply unchanged.

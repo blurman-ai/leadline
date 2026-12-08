@@ -10,6 +10,8 @@
 - Executor: human (legal review) + agent drafts
 - Filed: 2026-12-08 (audit of the week 2026-11-30 … 2026-12-07)
 
+> **Frozen 2026-12-09 (author, #192):** the external-user web product waits until Stage 4 closes and Stage 5 delivers its figure. Merged code stays as is; do not start or extend this ticket.
+
 ## Goal
 The service shows and lets users process only data they may use, every output carries the advisory / not-for-navigation statement, and users accept terms that say so.
 
@@ -27,4 +29,4 @@ The 2026-12 corpus mixes NOAA ENC (public) with JP/GR/NO/AU cells whose redistri
 
 ## Rules
 Work in branch `t/183-*` (own worktree). Stay inside **Touches**; if you must edit another file, say so in the PR. Rebase on `master` before the PR; ctest + lint green. Close per backlog/README.md (move to completed/ with How it works / Diagnostics).
-Clean-room, TIN-only, exact predicates, advisory framing — CLAUDE.md §1–§6 apply unchanged.
+Clean-room, TIN-only, exact predicates, advisory framing — AGENTS.md §1–§6 apply unchanged.

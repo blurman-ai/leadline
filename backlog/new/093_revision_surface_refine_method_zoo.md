@@ -28,7 +28,7 @@ working code**; remove/isolate knowingly dead code.
 - For each: verdict **KEEP** (working/chosen/needed for comparison) / **QUARANTINE** (behind flag, not
   in pipeline, test "no-op in product") / **REMOVE** (dead, git history preserves).
 - Do not mix with integration of 087–091; separate small commits, tests green between. "Never
-  refactor during feature / without passing tests / code you don't understand" (CLAUDE.md).
+  refactor during feature / without passing tests / code you don't understand" (AGENTS.md).
 - What is removed/isolated and why (with link to measured negative) — in DECISIONS, to avoid revisiting.
 
 ## Gate + test
@@ -41,7 +41,7 @@ working code**; remove/isolate knowingly dead code.
 ## Public sources
 
 Measured negatives already in DECISIONS/JOURNEY (030 CORRECTION; 043; 063; `refineSliversInterior` §).
-Policy: CLAUDE.md — "solve problem by removing code"; "commented-out/dead code is not left behind —
+Policy: AGENTS.md — "solve problem by removing code"; "commented-out/dead code is not left behind —
 git history preserves it".
 
 ## Clean-room notes

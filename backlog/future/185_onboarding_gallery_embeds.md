@@ -10,6 +10,8 @@
 - Executor: agent
 - Filed: 2026-12-08 (audit of the week 2026-11-30 … 2026-12-07)
 
+> **Frozen 2026-12-09 (author, #192):** the external-user web product waits until Stage 4 closes and Stage 5 delivers its figure. Merged code stays as is; do not start or extend this ticket.
+
 ## Goal
 A new user reaches a convincing result in under five minutes on a sample chart; any run can be published to a gallery and embedded as an interactive figure (A/B swipe, section, three-mode route) — the same embeds illustrate the article.
 
@@ -29,4 +31,4 @@ External users judge a tool in the first minutes; Leapfrog and Surfer reviews pr
 
 ## Rules
 Work in branch `t/185-*` (own worktree). Stay inside **Touches**; if you must edit another file, say so in the PR. Rebase on `master` before the PR; ctest + lint green. Close per backlog/README.md (move to completed/ with How it works / Diagnostics).
-Clean-room, TIN-only, exact predicates, advisory framing — CLAUDE.md §1–§6 apply unchanged.
+Clean-room, TIN-only, exact predicates, advisory framing — AGENTS.md §1–§6 apply unchanged.

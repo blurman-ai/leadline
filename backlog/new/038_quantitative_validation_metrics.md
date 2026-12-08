@@ -22,7 +22,7 @@ Turn "looks better by eye" into number. Compute via held-out bathymetry-truth RM
 - **Contribution to Stage-6 gate:** metrics table (RMSE/mean-abs/max per-region for naive and geomorph) + bar-chart with clearly highlighted headline error-reduction. Picture shows geomorph-RMSE lower than naive-RMSE in channel/slope (where layer should help), and final %-number visible. This is the article's headline number.
 - **Invariant-test** (`tests/validate_test.cpp`, harness `LL_TEST`):
   1. *Metric correctness on known-input:* on synthetic array pair with pre-computed RMSE/mean-abs/max — `computeStats` gives exact expected values (not just "code ran").
-  2. *Determinism:* two runs on same fixture → byte-identical exported CSV (one input → byte-identical output, BRIEF/CLAUDE.md).
+  2. *Determinism:* two runs on same fixture → byte-identical exported CSV (one input → byte-identical output, BRIEF/AGENTS.md).
   3. *Consistency-sanity:* at nodes matching original soundings/contour vertices, error strictly 0 (surface reproduces originals — intersection with hard-invariant §7).
   4. *Direction of benefit:* on fixture with known "terraced" naive and smoother geomorph-surface `reductionPct > 0` in channel/slope (sign test, not specific number).
 - (Project rule: stage doesn't exist without gate-picture AND invariant-test.)
