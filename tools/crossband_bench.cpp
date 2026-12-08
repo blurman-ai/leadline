@@ -22,15 +22,18 @@
 // brackets, DEPARE clamps, pinned soundings). `--records` plus `summarize_corpus_154.py` produce the
 // two-axis corpus table.
 //
-// usage: crossband_bench --coarse B4.chart --truth B5.chart [--variant naive|refine|relax|sched|oracle]
-//                        [--holdout L] [--iso-step M] [--sample-step M] [--records PATH]
-// --variant sched runs the #153 insertion scheduler (--sched-budget, --sched-guard, --sched-link,
-// --sched-ears-only, --sched-coarse-only) and prints an "XB sched" line with its counters.
+// usage: crossband_bench --coarse B4.chart --truth B5.chart [--variant naive|canonical|strip|tension|oracle]
+//                        [--holdout L] [--iso-step M] [--sample-step M] [--records PATH] [--holdout-plot PATH]
+// --variant names are the #161 product registry entries; scheduler ablations are schema flags on
+// `canonical` (for example `--variant canonical --sched-coarse-only` is the P1 flip control). `oracle` is
+// not a surface method: it is the bench-only hidden-rung ceiling probe over the naive registry surface.
 // --holdout L additionally runs the in-chart hidden-isobath bench (recon/ref ratios for the
-// Scorecard) on the same variant — one process prints the whole column.
+// Scorecard) on the same surface parameters — one process prints the whole column.
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -51,14 +54,10 @@
 #include "geomorph/flat_correct.h"
 #include "geomorph/segment_index.h"
 #include "interpolate/aniso_estimator.h"
-#include "interpolate/ddt.h"
 #include "interpolate/depare_index.h"
 #include "interpolate/insert_scheduler.h"
 #include "interpolate/sample.h"
 #include "interpolate/strip_common.h"
-#include "interpolate/strip_refine.h"
-#include "interpolate/strip_relax.h"
-#include "interpolate/tension_surface.h"
 #include "params/param_schema.h"
 #include "params/provenance.h"
 #include "quantizer.h"
@@ -121,20 +120,12 @@ struct Args
   std::string coarsePath;
   std::string truthPath;
   std::string variant = "naive";
-  double holdout = 0.0;      // --holdout L: hidden-isobath bench level (0 = middle charted rung)
-  bool holdoutBench = false; // --holdout given: run the shape axis (the objective)
-  std::string recordsPath;   // --records PATH: per-truth-sounding table for the two-axis summarizer
+  double holdout = 0.0;        // --holdout L: hidden-isobath bench level (0 = middle charted rung)
+  bool holdoutBench = false;   // --holdout given: run the shape axis (the objective)
+  std::string recordsPath;     // --records PATH: per-truth-sounding table for the two-axis summarizer
+  std::string holdoutPlotPath; // --holdout-plot PATH: deterministic rows for plan crops + sections
   double isoStep = 25.0;
-  double sampleStep = 25.0;
-  bool spanning = false;                 // --strip-spanning: sounding-sparse terrain regime (see strip_refine.h)
-  double relaxAlpha = -1.0;              // --relax-alpha A (<0 -> default 0.30 tether)
-  int relaxIters = -1;                   // --relax-iters N (<0 -> default 24 sweeps)
-  bool depareClamp = false;              // --depare-clamp: DEPARE [DRVAL1,DRVAL2] bracket on inserted heights
-  bool earsShallowOnly = false;          // --strip-ears-shallow: veto deepening flat-ear candidates
-  bool ddt = false;                      // --ddt: DDT edge-swap pass on the final TIN (topology only)
-  double ddtMinGain = 0.01;              // --ddt-min-gain: flip significance threshold
-  double ddtAlign = 0.0;                 // --ddt-align: structure-alignment term weight
-  int stripBudget = 0;                   // --strip-budget N: cap the strip variants' insertions (0 -> strip default)
+  double sampleStep = 25.0;              // --sample-step M: hidden-rung deviation sampling step
   int oracleBudget = 1024;               // --oracle-budget N: hidden-rung oracle samples in the holdout bench
   double oracleDepthOffsetFrac = 0.0001; // --oracle-depth-offset-frac F: extraction-degeneracy offset
   bool exactLevelEdges = false;          // --exact-level-edges: #156 phase-0 extraction probe
@@ -206,42 +197,6 @@ bool parseArgs(int argc, char **argv, Args &a)
     {
       a.sampleStep = std::atof(argv[++i]);
     }
-    else if (arg == "--strip-spanning")
-    {
-      a.spanning = true;
-    }
-    else if (arg == "--relax-alpha" && i + 1 < argc)
-    {
-      a.relaxAlpha = std::atof(argv[++i]);
-    }
-    else if (arg == "--relax-iters" && i + 1 < argc)
-    {
-      a.relaxIters = std::atoi(argv[++i]);
-    }
-    else if (arg == "--depare-clamp")
-    {
-      a.depareClamp = true;
-    }
-    else if (arg == "--strip-ears-shallow")
-    {
-      a.earsShallowOnly = true;
-    }
-    else if (arg == "--ddt")
-    {
-      a.ddt = true;
-    }
-    else if (arg == "--ddt-min-gain" && i + 1 < argc)
-    {
-      a.ddtMinGain = std::atof(argv[++i]);
-    }
-    else if (arg == "--ddt-align" && i + 1 < argc)
-    {
-      a.ddtAlign = std::atof(argv[++i]);
-    }
-    else if (arg == "--strip-budget" && i + 1 < argc)
-    {
-      a.stripBudget = std::atoi(argv[++i]);
-    }
     else if (arg == "--oracle-budget" && i + 1 < argc)
     {
       a.oracleBudget = std::atoi(argv[++i]);
@@ -254,124 +209,54 @@ bool parseArgs(int argc, char **argv, Args &a)
     {
       a.exactLevelEdges = true;
     }
+    else if (arg == "--holdout-plot" && i + 1 < argc)
+    {
+      a.holdoutPlotPath = argv[++i];
+    }
     else
     {
       return false;
     }
   }
-  return !a.coarsePath.empty() && !a.truthPath.empty();
+  return !a.coarsePath.empty() && !a.truthPath.empty() &&
+         (findSurfaceMethod(a.variant) != nullptr || a.variant == "oracle");
 }
 
-// Idea C: DDT edge-swap pass over the built mesh — topology only (originals' coords/depths and
-// constraints untouched, Dyn-Levin-Rippa ABN + optional feature alignment).
-void applyDdt(const Args &args, Stage4Mesh &mesh, const SparseChart &chart)
-{
-  if (!args.ddt)
-  {
-    return;
-  }
-  const DdtResult dr = ddtSwap(mesh.tin, chart.scaleX, args.ddtMinGain, args.ddtAlign);
-  mesh.tin = dr.tin;
-  mesh.dcel = buildDcel(mesh.tin.ct);
-  mesh.af = buildAnisoField(mesh.tin, mesh.dcel, AnisoParams{});
-  std::fprintf(stderr, "XB ddt flips=%d abn=%.4f->%.4f\n", dr.flips, dr.abnBefore, dr.abnAfter);
-}
-
-// Densified coarse surface per --variant, mirroring strip_bench's buildDensifiedMesh paths; also
-// carries the appended Steiner nodes so strata can attribute errors to the insertions.
+// Densified coarse surface per --variant. The surface itself comes only from the #161 product
+// registry; the bench adds mesh diagnostics around it and carries the appended Steiner nodes so
+// strata can attribute errors to the insertions.
 struct VariantBuild
 {
   Stage4Mesh mesh;
   std::vector<Point> inserted;
 };
 
-// #153: the canonical insertion scheduler as a variant. The evidence sources can be filtered so the
-// corpus can tell what each kind contributes: ears alone carry every height change; the coarse-face
-// source alone carries none, so what it still moves is the Lawson flips of 1024 P1 insertions.
 SchedulerParams schedulerParamsFromArgs(const Args &args) { return args.surface.scheduler; }
 
-VariantBuild buildScheduled(const SparseChart &chart, const Args &args)
+Stage4Mesh meshFromRegistrySurface(SurfaceBuild &surface, const SparseChart &chart)
 {
-  const SchedulerParams sp = schedulerParamsFromArgs(args);
-  CanonicalSurface surf = buildCanonicalSurface(chart, sp);
-  const SchedulerStats &st = surf.stats;
-  std::fprintf(stderr,
-               "XB sched inserted=%d coarse=%d ears=%d regenerated=%d invalidated=%d pending=%d budget=%d "
-               "guard=%.2f link=%.2f ears_only=%d coarse_only=%d\n",
-               st.inserted, st.insertedCoarse, st.insertedEars, st.regenerated, st.invalidated, st.pending, sp.budget,
-               sp.soundingGuardTheta, sp.targetLinkFactor, sp.earsOnly ? 1 : 0, sp.coarseOnly ? 1 : 0);
-  const std::size_t orig = static_cast<std::size_t>(surf.originalNodeCount);
-  std::vector<Point> inserted(surf.input.nodes.begin() + static_cast<std::ptrdiff_t>(orig), surf.input.nodes.end());
-  // The scheduler's own TIN, not a rebuild: a rebuild re-resolves wall-node depths against the
-  // densified mesh (JP34NC8G: 206 of 3862 truth soundings change, up to 9.1 m), the scheduler keeps
-  // the base-resolved depths like naive does (DECISIONS 2026-12-03).
-  Stage4Mesh mesh = canonicalMesh(chart, surf);
-  applyDdt(args, mesh, chart);
-  return VariantBuild{std::move(mesh), inserted};
+  Dcel dcel = buildDcel(surface.tin.ct);
+  AnisoField af = buildAnisoField(surface.tin, dcel, AnisoParams{});
+  const Quantizer quant(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
+  return Stage4Mesh{std::move(surface.tin), std::move(dcel), std::move(af), quant, chart};
 }
 
 VariantBuild buildVariant(const SparseChart &chart, const std::string &variant, const Args &args)
 {
-  if (variant == "naive" || variant == "oracle")
+  const SurfaceMethodInfo *info = findSurfaceMethod(variant);
+  const surface::SurfaceMethod method = info != nullptr ? info->method : surface::SurfaceMethod::Naive;
+  SurfaceBuild surface = buildSurface(chart, method, args.surface);
+  const std::size_t orig = static_cast<std::size_t>(surface.originalNodeCount);
+  std::vector<Point> inserted;
+  if (orig < surface.input.nodes.size())
   {
-    // The oracle exists only inside the thinned holdout bench; the full-chart surface stays the naive control.
-    Stage4Mesh mesh = buildMeshFromChart(chart);
-    applyDdt(args, mesh, chart);
-    return VariantBuild{std::move(mesh), {}};
+    inserted.assign(surface.input.nodes.begin() + static_cast<std::ptrdiff_t>(orig), surface.input.nodes.end());
   }
-  if (variant == "sched")
+  if (!surface.detail.empty())
   {
-    return buildScheduled(chart, args);
+    std::fprintf(stderr, "XB surface method=%s detail=%s\n", surfaceMethodInfo(method).name, surface.detail.c_str());
   }
-  if (variant == "tension")
-  {
-    const Stage4Mesh base = buildMeshFromChart(chart);
-    const CdtInput in = cdtInputFromChart(chart);
-    const TensionSurfaceResult tr = buildTensionSurface(base.tin, in, chart, args.surface.tension);
-    std::fprintf(stderr, "XB tension orig=%d free=%d med_edge_m=%.1f p=%.3f pcg=%d br_clamp=%d depare_clamp=%d\n",
-                 tr.stats.originalNodes, tr.stats.freeNodes, tr.stats.medianEdgeM, tr.stats.usedDepthPower,
-                 tr.stats.pcgItersRun, tr.stats.bracketClamped, tr.stats.depareClamped);
-    const std::vector<Point> inserted(tr.input.nodes.begin() + static_cast<std::ptrdiff_t>(tr.stats.originalNodes),
-                                      tr.input.nodes.end());
-    return VariantBuild{buildMeshFromCdtInput(tr.input, base.quant, chart), inserted};
-  }
-  const Stage4Mesh base = buildMeshFromChart(chart);
-  const CdtInput in = cdtInputFromChart(chart);
-  StripRefineParams sp;
-  sp.spanning = args.spanning;
-  sp.insertBudget = args.stripBudget;
-  sp.flatEarsOnly = !args.spanning;
-  sp.depareClamp = args.depareClamp;
-  sp.flatEarsShallowOnly = args.earsShallowOnly;
-  const StripRefineResult rr = stripRefine(base.tin, in, chart, sp);
-  CdtInput densified = rr.input;
-  std::fprintf(stderr,
-               "XB striprefine inserted=%d rejected=%d guard=%d budget=%d "
-               "capped=%d bracket_viol=%d passes=%d depare=%d\n",
-               rr.stats.inserted, rr.stats.rejected, rr.stats.guardSkipped, rr.stats.budget, rr.stats.budgetCapped,
-               rr.stats.bracketViolations, rr.stats.passes, rr.stats.depareClamped);
-  const std::vector<Point> inserted(densified.nodes.begin() + static_cast<std::ptrdiff_t>(rr.originalNodeCount),
-                                    densified.nodes.end());
-  if (variant == "relax")
-  {
-    StripRelaxParams rp;
-    rp.originalNodeCount = rr.originalNodeCount;
-    if (args.relaxAlpha >= 0.0)
-    {
-      rp.alphaNear = args.relaxAlpha;
-    }
-    if (args.relaxIters >= 0)
-    {
-      rp.iterations = args.relaxIters;
-    }
-    rp.depareClamp = args.depareClamp;
-    const StripRelaxResult rl = stripRelax(rr.tin, densified, chart, rp);
-    densified = rl.input;
-    std::fprintf(stderr, "XB striprelax relaxed=%d no_bracket=%d max_shift=%.3f iters=%d\n", rl.stats.relaxed,
-                 rl.stats.noBracket, rl.stats.maxPriorShift, rl.stats.iterations);
-  }
-  Stage4Mesh mesh = buildMeshFromCdtInput(densified, base.quant, chart);
-  applyDdt(args, mesh, chart);
+  Stage4Mesh mesh = meshFromRegistrySurface(surface, chart);
   return VariantBuild{std::move(mesh), inserted};
 }
 
@@ -681,15 +566,184 @@ double nearestRungM(const LevelLines &ll, const Point &q, const Quantizer &quant
   return best;
 }
 
+struct PlotWindow
+{
+  double x0 = 0.0;
+  double y0 = 0.0;
+  double x1 = 0.0;
+  double y1 = 0.0;
+  double sx1 = 0.0;
+  double sy1 = 0.0;
+  double sx2 = 0.0;
+  double sy2 = 0.0;
+};
+
+bool inPlotWindow(const PlotWindow &w, double x, double y) { return x >= w.x0 && x <= w.x1 && y >= w.y0 && y <= w.y1; }
+
+std::size_t plotLevelIndex(const LevelLines &ll, double level)
+{
+  for (std::size_t i = 0; i < ll.levels.size(); ++i)
+  {
+    if (std::abs(ll.levels[i] - level) <= 1e-9)
+    {
+      return i;
+    }
+  }
+  return ll.levels.size();
+}
+
+bool nearestOnPlotLevel(const LevelLines &ll, double level, const std::array<double, 2> &p, std::array<double, 2> &q)
+{
+  const std::size_t i = plotLevelIndex(ll, level);
+  return i < ll.levels.size() && ll.nearestOnRung(static_cast<int>(i), p, q);
+}
+
+std::array<double, 2> plotGridToWorld(const Quantizer &quant, const std::array<double, 2> &p)
+{
+  return {quant.originX() + p[0] / quant.scaleX(), quant.originY() + p[1] / quant.scaleY()};
+}
+
+PlotWindow holdoutPlotWindow(const StripBenchResult &bench, const Quantizer &quant)
+{
+  double cx = bench.worstAt[0];
+  double cy = bench.worstAt[1];
+  if (bench.reconBracketed.n + bench.reconUnbounded.n == 0 && !bench.referenceSegments.empty())
+  {
+    const Segment &s = bench.referenceSegments.front();
+    cx = 0.5 * (quant.toWorldX(s.a.x) + quant.toWorldX(s.b.x));
+    cy = 0.5 * (quant.toWorldY(s.a.y) + quant.toWorldY(s.b.y));
+  }
+  const Point pg = quant.toGrid(cx, cy);
+  const std::array<double, 2> p{static_cast<double>(pg.x), static_cast<double>(pg.y)};
+  const LevelLines ll = buildLevelLines(bench.fullChart);
+  std::array<double, 2> q1{};
+  std::array<double, 2> q2{};
+  const bool have1 = bench.haveStrip && nearestOnPlotLevel(ll, bench.l1, p, q1);
+  const bool have2 = bench.haveStrip && nearestOnPlotLevel(ll, bench.l2, p, q2);
+  double ux = 1.0;
+  double uy = 0.0;
+  double stripW = 0.0;
+  if (have1 && have2)
+  {
+    const std::array<double, 2> w1 = plotGridToWorld(quant, q1);
+    const std::array<double, 2> w2 = plotGridToWorld(quant, q2);
+    stripW = std::hypot(w2[0] - w1[0], w2[1] - w1[1]);
+    if (stripW > 1e-9)
+    {
+      ux = (w2[0] - w1[0]) / stripW;
+      uy = (w2[1] - w1[1]) / stripW;
+    }
+  }
+  const double crossHalf = stripW > 1e-9 ? std::clamp(0.8 * stripW, 400.0, 3500.0) : 1200.0;
+  const double side = stripW > 1e-9 ? std::clamp(4.0 * stripW, 1600.0, 8000.0) : 3200.0;
+  PlotWindow w;
+  w.x0 = cx - 0.5 * side;
+  w.x1 = cx + 0.5 * side;
+  w.y0 = cy - 0.5 * side;
+  w.y1 = cy + 0.5 * side;
+  w.sx1 = cx - ux * crossHalf;
+  w.sy1 = cy - uy * crossHalf;
+  w.sx2 = cx + ux * crossHalf;
+  w.sy2 = cy + uy * crossHalf;
+  return w;
+}
+
+void emitPlotSegments(std::FILE *out, const char *tag, const std::vector<Segment> &segs, const Quantizer &quant,
+                      const PlotWindow &w)
+{
+  for (const Segment &s : segs)
+  {
+    const double ax = quant.toWorldX(s.a.x);
+    const double ay = quant.toWorldY(s.a.y);
+    const double bx = quant.toWorldX(s.b.x);
+    const double by = quant.toWorldY(s.b.y);
+    if (inPlotWindow(w, 0.5 * (ax + bx), 0.5 * (ay + by)))
+    {
+      std::fprintf(out, "PLAN %s %.4f %.4f %.4f %.4f\n", tag, ax, ay, bx, by);
+    }
+  }
+}
+
+void emitChartLevel(std::FILE *out, const SparseChart &chart, double level, const char *tag, const Quantizer &quant,
+                    const PlotWindow &w)
+{
+  if (level <= 0.0)
+  {
+    return;
+  }
+  for (const Contour &c : chart.contours)
+  {
+    if (std::abs(c.level - level) <= 1e-9)
+    {
+      emitPlotSegments(out, tag, c.segments, quant, w);
+    }
+  }
+}
+
+void emitPlotSoundings(std::FILE *out, const SparseChart &chart, const Quantizer &quant, const PlotWindow &w)
+{
+  for (const Sounding &s : chart.soundings)
+  {
+    const double x = quant.toWorldX(s.pos.x);
+    const double y = quant.toWorldY(s.pos.y);
+    if (inPlotWindow(w, x, y))
+    {
+      std::fprintf(out, "PLAN SND %.4f %.4f %.3f %d\n", x, y, s.depth, static_cast<int>(s.role));
+    }
+  }
+}
+
+void emitHoldoutProfiles(std::FILE *out, const Stage4Mesh &fullMesh, const Stage4Mesh &holdoutMesh, const PlotWindow &w)
+{
+  constexpr int kSamples = 240;
+  const double dx = w.sx2 - w.sx1;
+  const double dy = w.sy2 - w.sy1;
+  const double len = std::hypot(dx, dy);
+  for (int i = 0; i <= kSamples; ++i)
+  {
+    const double t = static_cast<double>(i) / kSamples;
+    const double wx = w.sx1 + t * dx;
+    const double wy = w.sy1 + t * dy;
+    const Point q = fullMesh.quant.toGrid(wx, wy);
+    const std::optional<double> zf = sampleDepth(fullMesh.tin, fullMesh.dcel, q, 0);
+    const std::optional<double> zh = sampleDepth(holdoutMesh.tin, holdoutMesh.dcel, q, 0);
+    if (zf.has_value() && zh.has_value())
+    {
+      std::fprintf(out, "PROFILE %.4f %.5f %.5f %.4f %.4f\n", t * len, *zf, *zh, wx, wy);
+    }
+  }
+}
+
+void writeHoldoutPlot(const std::string &path, const SparseChart &chart, const Stage4Mesh &fullMesh,
+                      const StripBenchResult &bench, const std::string &variant)
+{
+  std::FILE *out = std::fopen(path.c_str(), "w");
+  if (out == nullptr)
+  {
+    std::fprintf(stderr, "XB holdout_plot FAILED path=%s\n", path.c_str());
+    return;
+  }
+  const PlotWindow w = holdoutPlotWindow(bench, fullMesh.quant);
+  std::fprintf(out,
+               "META variant=%s holdout=%.6f l1=%.6f l2=%.6f recon_mean=%.6f recon_p95=%.6f worst_x=%.4f "
+               "worst_y=%.4f x0=%.4f y0=%.4f x1=%.4f y1=%.4f sx1=%.4f sy1=%.4f sx2=%.4f sy2=%.4f\n",
+               variant.c_str(), bench.holdoutLevel, bench.l1, bench.l2, bench.reconBracketed.mean,
+               bench.reconBracketed.p95, bench.worstAt[0], bench.worstAt[1], w.x0, w.y0, w.x1, w.y1, w.sx1, w.sy1,
+               w.sx2, w.sy2);
+  emitPlotSegments(out, "REF", bench.referenceSegments, fullMesh.quant, w);
+  emitChartLevel(out, bench.fullChart, bench.l1, "L1", fullMesh.quant, w);
+  emitChartLevel(out, bench.fullChart, bench.l2, "L2", fullMesh.quant, w);
+  emitPlotSegments(out, "RECON", bench.reconstruction, fullMesh.quant, w);
+  emitPlotSoundings(out, chart, fullMesh.quant, w);
+  emitHoldoutProfiles(out, fullMesh, *bench.mesh, w);
+  std::fclose(out);
+  std::fprintf(stderr, "XB holdout_plot path=%s\n", path.c_str());
+}
+
 surface::SurfaceMethod benchSurfaceMethod(const std::string &variant)
 {
-  if (variant == "sched")
-    return surface::SurfaceMethod::Canonical;
-  if (variant == "tension")
-    return surface::SurfaceMethod::Tension;
-  if (variant == "refine" || variant == "relax")
-    return surface::SurfaceMethod::Strip;
-  return surface::SurfaceMethod::Naive;
+  const SurfaceMethodInfo *info = findSurfaceMethod(variant);
+  return info != nullptr ? info->method : surface::SurfaceMethod::Naive;
 }
 
 OutputProvenance benchProvenance(const Args &args)
@@ -924,6 +978,33 @@ void depareClampProbe(const Stage4Mesh &mesh, const SparseChart &truth, const Sp
                p95(overRaw), p95(overClamped));
 }
 
+void configureHoldoutOptions(const Args &args, const SparseChart &chart, StripBenchOptions &opts)
+{
+  opts.holdoutLevel = args.holdout > 0.0 ? args.holdout : widestHoldoutLevel(chart);
+  opts.sampleStepM = args.sampleStep;
+  opts.oracleBudget = args.variant == "oracle" ? args.oracleBudget : 0;
+  opts.oracleDepthOffsetFrac = args.oracleDepthOffsetFrac;
+  opts.exactLevelEdges = args.exactLevelEdges;
+  opts.schedulerParams = schedulerParamsFromArgs(args);
+  const surface::SurfaceMethod method = benchSurfaceMethod(args.variant);
+  if (method == surface::SurfaceMethod::Canonical)
+  {
+    opts.densify = StripDensify::Scheduler;
+  }
+  else if (method == surface::SurfaceMethod::Tension)
+  {
+    opts.densify = StripDensify::Tension;
+    opts.tensionParams = args.surface.tension;
+  }
+  else if (method == surface::SurfaceMethod::Strip)
+  {
+    opts.densify = StripDensify::StripRelax;
+    opts.stripParams.flatEarsShallowOnly = true;
+    opts.stripParams.depareClamp = true;
+    opts.relaxParams.depareClamp = true;
+  }
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -932,12 +1013,11 @@ int main(int argc, char **argv)
   if (!parseArgs(argc, argv, args))
   {
     std::fprintf(stderr,
-                 "usage: %s --coarse B4.chart --truth B5.chart [--variant naive|refine|relax|sched|oracle] "
-                 "[--holdout L] [--iso-step M] [--sample-step M] [--records PATH]\n"
-                 "       sched: [--sched-budget N] [--sched-guard T] [--sched-link F] "
-                 "[--sched-ears-only | --sched-coarse-only]\n"
-                 "       oracle: [--oracle-budget N] [--oracle-depth-offset-frac F]\n"
-                 "       --holdout L (0 = middle rung) adds the hidden-isobath shape axis\n",
+                 "usage: %s --coarse B4.chart --truth B5.chart [--variant naive|canonical|strip|tension|oracle] "
+                 "[--holdout L] [--iso-step M] [--sample-step M] [--records PATH] [--holdout-plot PATH]\n"
+                 "       canonical scheduler controls come from the parameter schema, e.g. "
+                 "--sched-ears-only or --sched-coarse-only; oracle: [--oracle-budget N]\n"
+                 "       --holdout L (0 = widest interior rung) adds the hidden-isobath shape axis\n",
                  argv[0]);
     return 2;
   }
@@ -1034,36 +1114,7 @@ int main(int argc, char **argv)
     // The shape axis: the same thinned-chart hold-out for every variant, measured on the surface the
     // variant actually builds (the scheduler's own TIN included, not a rebuild).
     StripBenchOptions opts;
-    opts.holdoutLevel = args.holdout > 0.0 ? args.holdout : widestHoldoutLevel(coarse);
-    opts.stripParams.depareClamp = args.depareClamp;
-    opts.stripParams.flatEarsShallowOnly = args.earsShallowOnly;
-    opts.stripParams.insertBudget = args.stripBudget;
-    opts.stripParams.spanning = args.spanning;
-    opts.stripParams.flatEarsOnly = !args.spanning;
-    opts.schedulerParams = schedulerParamsFromArgs(args);
-    opts.exactLevelEdges = args.exactLevelEdges;
-    if (args.variant == "oracle")
-    {
-      opts.oracleBudget = args.oracleBudget;
-      opts.oracleDepthOffsetFrac = args.oracleDepthOffsetFrac;
-    }
-    if (args.variant == "refine")
-    {
-      opts.densify = StripDensify::StripRefine;
-    }
-    else if (args.variant == "relax")
-    {
-      opts.densify = StripDensify::StripRelax;
-    }
-    else if (args.variant == "sched")
-    {
-      opts.densify = StripDensify::Scheduler;
-    }
-    else if (args.variant == "tension")
-    {
-      opts.densify = StripDensify::Tension;
-      opts.tensionParams = args.surface.tension;
-    }
+    configureHoldoutOptions(args, coarse, opts);
     const StripBenchResult bench = runStripBenchmark(coarse, opts);
     if (bench.mesh.has_value())
     {
@@ -1081,6 +1132,10 @@ int main(int argc, char **argv)
       std::fprintf(
           stderr, "XB holdout_iso comps=%zu tiny=%d turn_deg=%.2f ref_comps=%zu ref_tiny=%d ref_turn_deg=%.2f\n",
           reconIso.components, reconIso.tiny, reconIso.meanTurnDeg, refIso.components, refIso.tiny, refIso.meanTurnDeg);
+      if (!args.holdoutPlotPath.empty())
+      {
+        writeHoldoutPlot(args.holdoutPlotPath, coarse, mesh, bench, args.variant);
+      }
     }
     else
     {
