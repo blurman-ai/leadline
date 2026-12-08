@@ -1,7 +1,10 @@
 #include <algorithm>
 #include <array>
+#include <fstream>
 #include <set>
+#include <sstream>
 #include <stdexcept>
+#include <string>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -95,6 +98,51 @@ std::set<std::pair<long, long>> vertCoordSet(const Triangulation &t)
   for (const Point &v : t.vertices)
   {
     out.insert({v.x, v.y});
+  }
+  return out;
+}
+
+struct ScaffoldFixture
+{
+  std::vector<Point> nodes;
+  std::vector<ConstraintSegment> constraints;
+};
+
+ScaffoldFixture readScaffoldFixture(const char *path)
+{
+  std::ifstream in(path);
+  ScaffoldFixture out;
+  std::string line;
+  std::string section;
+  int remaining = 0;
+  while (std::getline(in, line))
+  {
+    if (line.empty() || line[0] == '#')
+    {
+      continue;
+    }
+    std::istringstream ls(line);
+    if (remaining == 0)
+    {
+      ls >> section >> remaining;
+      continue;
+    }
+    if (section == "POINTS")
+    {
+      std::int64_t x = 0;
+      std::int64_t y = 0;
+      ls >> x >> y;
+      out.nodes.push_back(Point{x, y});
+    }
+    else
+    {
+      int u = 0;
+      int v = 0;
+      int wall = 0;
+      ls >> u >> v >> wall;
+      out.constraints.push_back(ConstraintSegment{u, v, wall != 0});
+    }
+    --remaining;
   }
   return out;
 }
@@ -303,4 +351,25 @@ LL_TEST(incremental_set_identical_on_real_enc_subset)
   CHECK(vertCoordSet(got) == vertCoordSet(scratch));
   CHECK(triCoordSet(got) == triCoordSet(scratch));
   CHECK(got.triangles.size() == scratch.triangles.size());
+}
+
+// #141 regression: on the soundings-free v2 scaffold the first super-triangle left holes near the
+// lower hull rim, so the strip walk for contour segment 9->10 had no valid entry and diverged. The
+// first attempt still uses the historical mesh (valid-walk outputs stay byte-identical); the walk
+// failure itself is the exact trigger for rebuilding on a larger exact super-triangle.
+LL_TEST(cdt_v2_scaffold_strip_entry_regression)
+{
+  const ScaffoldFixture fixture = readScaffoldFixture(LEADLINE_FIXTURES_DIR "/synthetic/cdt_v2_scaffold_nodes.txt");
+  REQUIRE(fixture.nodes.size() == 102);
+  REQUIRE(fixture.constraints.size() == 1);
+  const Triangulation plain = delaunay(fixture.nodes);
+  REQUIRE(!meshHasEdge(plain, 9, 10)); // the constraint really uses the strip walk
+  const ConstrainedTriangulation ct = delaunayConstrained(fixture.nodes, fixture.constraints);
+  CHECK(ct.mesh.triangles.size() == 187); // rescued mesh covers the convex hull (102 nodes, 15 hull vertices)
+  CHECK(meshHasEdge(ct.mesh, 9, 10));
+  CHECK(allConstraintsArePresent(ct));
+  for (const Triangle &tr : ct.mesh.triangles)
+  {
+    CHECK(ccw(ct.mesh, tr));
+  }
 }
