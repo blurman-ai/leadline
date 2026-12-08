@@ -1,0 +1,43 @@
+XB axes objective=shape(hidden_isobath,iso_eye,flat_census) guard=rmse(tripwire=+2%,stratified) rule=shape_first
+XB surface method=tension detail=free 31093, pcg 220
+XB pair=data/enc/crossband/US3EC08M.chart->data/enc/crossband/US5BALAF.chart variant=tension levels=5 absent_iso=2
+XB surf nodes=210793 originals=179700 growth=1.173 wall_s=19.43
+XB flat faces=297955 total=421500
+XB snd n=548 in_hull=548 mean_abs=1.115 rmse=1.362 p95_abs=2.650 p95_over=0.432 max_over=1.976
+XB snd_bracketed n=548 mean_abs=1.115 rmse=1.362 p95_over=0.432
+XB snd_unbracketed n=0 mean_abs=nan
+XB depare_clamp n=548 n_in=512 rmse_raw=1.362 rmse_clamped=1.362 lifts=0 ceilings=0 p95_over_raw=0.432 p95_over_clamped=0.432
+XB strata kind=dsnd bucket=0-100 n=10 rmse=0.108 mean_over=0.050 mean_under=-0.034 p95_over=0.197
+XB strata kind=dsnd bucket=100-250 n=10 rmse=0.362 mean_over=0.016 mean_under=-0.298 p95_over=0.159
+XB strata kind=dsnd bucket=250-500 n=69 rmse=1.175 mean_over=0.201 mean_under=-0.763 p95_over=1.860
+XB strata kind=dsnd bucket=500-1000 n=123 rmse=1.258 mean_over=0.129 mean_under=-0.929 p95_over=1.391
+XB strata kind=dsnd bucket=>1000 n=336 rmse=1.470 mean_over=0.008 mean_under=-1.215 p95_over=1.765
+XB strata kind=drung bucket=0-100 n=3 rmse=1.086 mean_over=0.000 mean_under=-0.954 p95_over=0.000
+XB strata kind=drung bucket=100-250 n=8 rmse=0.357 mean_over=0.132 mean_under=-0.149 p95_over=0.391
+XB strata kind=drung bucket=250-500 n=14 rmse=0.832 mean_over=0.286 mean_under=-0.353 p95_over=1.147
+XB strata kind=drung bucket=500-1000 n=29 rmse=0.840 mean_over=0.226 mean_under=-0.449 p95_over=1.157
+XB strata kind=drung bucket=>1000 n=494 rmse=1.410 mean_over=0.043 mean_under=-1.126 p95_over=1.860
+XB strata kind=slope bucket=0-1% n=548 rmse=1.362 mean_over=0.060 mean_under=-1.055 p95_over=1.765
+XB strata kind=depth bucket=0-5 n=517 rmse=1.355 mean_over=0.063 mean_under=-1.057 p95_over=1.765
+XB strata kind=depth bucket=5-10 n=31 rmse=1.480 mean_over=0.020 mean_under=-1.032 p95_over=0.226
+XB strata kind=dsteiner bucket=0-50 n=2 rmse=0.964 mean_over=0.573 mean_under=-0.368 p95_over=1.147
+XB strata kind=dsteiner bucket=50-150 n=23 rmse=1.246 mean_over=0.203 mean_under=-0.829 p95_over=1.391
+XB strata kind=dsteiner bucket=150-500 n=86 rmse=1.044 mean_over=0.233 mean_under=-0.578 p95_over=1.860
+XB strata kind=dsteiner bucket=>500 n=437 rmse=1.424 mean_over=0.016 mean_under=-1.164 p95_over=1.157
+XB guard affected_m=150 affected_n=25 affected_rmse=1.226 unaffected_n=523 unaffected_rmse=1.368
+XB records n=548 path=backlog/glm/tension_gate/corpus170/US3EC08M__US5BALAF.tension.records.tsv
+XB worst_site k=1 err=-5.100 z=0.000 truth=5.100 wx=23453.8 wy=261206.1 drung=2525 slope=0.0000 depare=0.0-5.4 near_snd=1.5@1651m
+XB worst_site k=2 err=-4.200 z=0.000 truth=4.200 wx=23486.2 wy=261247.4 drung=2551 slope=0.0000 depare=0.0-5.4 near_snd=1.5@1699m
+XB worst_site k=3 err=-4.200 z=0.000 truth=4.200 wx=23371.6 wy=261082.3 drung=2466 slope=0.0000 depare=0.0-5.4 near_snd=1.5@1512m
+XB worst_site k=4 err=-4.200 z=0.000 truth=4.200 wx=23430.0 wy=261161.5 drung=2509 slope=0.0000 depare=0.0-5.4 near_snd=1.5@1602m
+XB worst_site k=5 err=-3.300 z=0.000 truth=3.300 wx=23342.3 wy=260981.2 drung=2453 slope=0.0000 depare=0.0-5.4 near_snd=1.5@1407m
+XB iso level=2 truth_segs=1226 recon_segs=6496 comps=20 tiny=0 length_m=1122162 turn_deg=18.92 truth_comps=6 truth_tiny=0 truth_length_m=33803 truth_turn_deg=9.17
+XB iso_dev recon_to_truth n=54656 mean=108377.027 p95=230967.931
+XB iso_dev truth_to_recon n=3251 mean=1288.174 p95=2948.623
+XB iso level=4 truth_segs=468 recon_segs=7787 comps=30 tiny=0 length_m=1238980 turn_deg=17.70 truth_comps=2 truth_tiny=0 truth_length_m=16178 truth_turn_deg=11.11
+XB iso_dev recon_to_truth n=61361 mean=107121.912 p95=229766.407
+XB iso_dev truth_to_recon n=1376 mean=427.362 p95=2145.229
+XB holdout level=9.1 l1=5.4 l2=10.9 strip=1 reach_m=3616.3 recon_br_n=32940 recon_br_mean=170.835 recon_br_p95=548.404 recon_un_n=20744 recon_un_mean=1067.622 ref_br_n=37753 ref_br_mean=255.079 ref_br_p95=846.268 steiner=33535 oracle_n=0 oracle_skipped=0 oracle_spacing_m=0.000 oracle_depth=0.000000
+XB holdout_iso comps=28 tiny=0 turn_deg=13.87 ref_comps=67 ref_tiny=0 ref_turn_deg=11.69
+XB holdout_plot path=backlog/glm/tension_gate/corpus170/US3EC08M__US5BALAF.tension.plot
+TIME wall=45.30 rss=377888

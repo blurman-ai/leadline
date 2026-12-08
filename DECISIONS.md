@@ -1857,3 +1857,29 @@ on the product TIN also avoids resampling the chart through a raster, preserving
 Heuvelink & Pebesma (2002) and the kriging literature already cited in `docs/GEOMORPHOLOGY_METHODS.md`
 for uncertainty as a spatially varying field. The exact exponential/width/ambiguity composition remains a
 project engineering composition under stop-flag 031, not a copied or externally validated uncertainty law.
+
+
+## 2026-12-08 — tension surface promotion evidence; agent recommendation is keep opt-in (`#170`)
+
+**Decision.** No product-default flip is taken in this ticket, and the author promotion decision remains
+pending. The agent recommendation is **keep `tension` opt-in, not reject it**: the mechanism produces a
+large smoothness/eye improvement, but the frozen promotion rule is not met.
+
+**Evidence.** The #170 registry corpus ran all 68 tune+hold-out cells with zero failures. On the frozen
+12-pair hold-out, tension's hidden-rung shape geomean is 0.9474 with deterministic 95% bootstrap CI
+[0.8515,1.0264], four charts better and three worse; JP44MONC is 1.0632 and AU439145 1.0614, so two
+charts breach the +5% per-chart limit. Against the coarse-only flip control, positional shape is 0.9567
+with CI [0.8695,1.0338], while mean turning angle is 0.6865 with CI [0.5193,0.8748]. Guard RMSE is a
+tripwire, not the objective: its geomean improves to 0.9152, but NO3B1208__NO5E1209 is 1.0660, above
+the +2% block. Flat-face fraction and isobath turning angle improve in every hold-out chart. On AU439145,
+tension's maximum bench wall time is 132.29 s versus 176.99 s for canonical, but peak RSS is 533.7 MiB
+versus 351.9 MiB for naive. Full evidence is `backlog/glm/tension_gate/REPORT.md`.
+
+**Reason.** Promotion requires the upper end of the hold-out shape interval below 1.0, no chart worse
+than +5%, and a clean guard tripwire. Tension fails all three independent requirements despite a positive
+shape point estimate. Keeping it opt-in preserves a useful experiment while making the wall-depth and
+hidden-bench instrumentation discrepancies explicit before any future default proposal.
+
+**Public sources.** No new geometric method is introduced here. The measured method remains the public
+biharmonic/tension literature cited for `#159`; the interval rule uses Efron & Tibshirani (1993),
+*An Introduction to the Bootstrap*, Chapter 13, as recorded in the `#167` decision.

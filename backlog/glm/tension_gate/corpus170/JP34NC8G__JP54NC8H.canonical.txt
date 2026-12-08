@@ -1,0 +1,40 @@
+XB axes objective=shape(hidden_isobath,iso_eye,flat_census) guard=rmse(tripwire=+2%,stratified) rule=shape_first
+XB surface method=canonical detail=inserted 1024: coarse 767, ears 257
+XB pair=data/enc/crossband/JP34NC8G.chart->data/enc/crossband/JP54NC8H.chart variant=canonical levels=6 absent_iso=0
+XB surf nodes=49520 originals=48496 growth=1.021 wall_s=10.39
+XB flat faces=48813 total=98965
+XB snd n=3862 in_hull=3862 mean_abs=5.991 rmse=8.472 p95_abs=17.731 p95_over=8.300 max_over=24.038
+XB snd_bracketed n=3570 mean_abs=5.256 rmse=7.103 p95_over=8.683
+XB snd_unbracketed n=292 mean_abs=14.987
+XB depare_clamp n=3862 n_in=3730 rmse_raw=8.472 rmse_clamped=7.940 lifts=463 ceilings=17 p95_over_raw=8.300 p95_over_clamped=8.400
+XB strata kind=dsnd bucket=0-100 n=227 rmse=7.132 mean_over=0.196 mean_under=-3.427 p95_over=5.279
+XB strata kind=dsnd bucket=100-250 n=628 rmse=9.149 mean_over=1.095 mean_under=-5.625 p95_over=9.800
+XB strata kind=dsnd bucket=250-500 n=1349 rmse=9.265 mean_over=1.375 mean_under=-5.378 p95_over=15.000
+XB strata kind=dsnd bucket=500-1000 n=1154 rmse=7.994 mean_over=1.268 mean_under=-4.275 p95_over=12.799
+XB strata kind=dsnd bucket=>1000 n=504 rmse=6.835 mean_over=1.464 mean_under=-3.675 p95_over=17.800
+XB strata kind=drung bucket=0-100 n=1261 rmse=9.693 mean_over=0.670 mean_under=-6.385 p95_over=9.600
+XB strata kind=drung bucket=100-250 n=1213 rmse=8.048 mean_over=1.568 mean_under=-4.096 p95_over=9.700
+XB strata kind=drung bucket=250-500 n=557 rmse=8.505 mean_over=1.951 mean_under=-3.869 p95_over=17.847
+XB strata kind=drung bucket=500-1000 n=395 rmse=7.664 mean_over=1.468 mean_under=-4.195 p95_over=17.731
+XB strata kind=drung bucket=>1000 n=436 rmse=6.182 mean_over=0.857 mean_under=-3.484 p95_over=16.700
+XB strata kind=slope bucket=0-1% n=3862 rmse=8.472 mean_over=1.240 mean_under=-4.752 p95_over=14.244
+XB strata kind=depth bucket=0-5 n=618 rmse=7.125 mean_over=5.222 mean_under=-0.326 p95_over=17.318
+XB strata kind=depth bucket=5-10 n=533 rmse=4.936 mean_over=2.145 mean_under=-1.436 p95_over=12.955
+XB strata kind=depth bucket=10-20 n=1260 rmse=6.519 mean_over=0.248 mean_under=-5.042 p95_over=8.024
+XB strata kind=depth bucket=20-50 n=1449 rmse=11.035 mean_over=0.072 mean_under=-7.561 p95_over=3.855
+XB strata kind=depth bucket=50-100 n=2 rmse=37.705 mean_over=0.000 mean_under=-37.487 p95_over=0.000
+XB strata kind=dsteiner bucket=0-50 n=28 rmse=6.885 mean_over=0.733 mean_under=-4.577 p95_over=7.412
+XB strata kind=dsteiner bucket=50-150 n=156 rmse=8.788 mean_over=0.759 mean_under=-5.876 p95_over=10.427
+XB strata kind=dsteiner bucket=150-500 n=870 rmse=9.364 mean_over=0.909 mean_under=-5.908 p95_over=9.600
+XB strata kind=dsteiner bucket=>500 n=2808 rmse=8.172 mean_over=1.374 mean_under=-4.333 p95_over=15.781
+XB guard affected_m=150 affected_n=184 affected_rmse=8.526 unaffected_n=3678 unaffected_rmse=8.469
+XB records n=3862 path=backlog/glm/tension_gate/corpus170/JP34NC8G__JP54NC8H.canonical.records.tsv
+XB worst_site k=1 err=-41.542 z=9.458 truth=51.000 wx=38721.6 wy=17542.4 drung=217 slope=0.0000 depare=20.0-200.0 near_snd=45.0@468m
+XB worst_site k=2 err=-40.410 z=2.590 truth=43.000 wx=35046.5 wy=25166.6 drung=70 slope=0.0000 depare=0.0-5.0 near_snd=0.9@72m
+XB worst_site k=3 err=-40.000 z=5.000 truth=45.000 wx=38026.1 wy=16593.3 drung=110 slope=0.0000 depare=0.0-5.0 near_snd=16.5@364m
+XB worst_site k=4 err=-38.827 z=6.173 truth=45.000 wx=38545.6 wy=17533.8 drung=55 slope=0.0000 depare=20.0-200.0 near_snd=45.0@469m
+XB worst_site k=5 err=-37.000 z=5.000 truth=42.000 wx=45163.6 wy=16223.2 drung=4 slope=0.0000 depare=0.0-5.0 near_snd=5.8@412m
+XB holdout level=20.0 l1=10.0 l2=30.0 strip=1 reach_m=6455.8 recon_br_n=16101 recon_br_mean=355.343 recon_br_p95=1014.971 recon_un_n=26189 recon_un_mean=963.320 ref_br_n=14134 ref_br_mean=396.218 ref_br_p95=1441.693 steiner=1024 oracle_n=0 oracle_skipped=0 oracle_spacing_m=0.000 oracle_depth=0.000000
+XB holdout_iso comps=64 tiny=0 turn_deg=29.99 ref_comps=228 ref_tiny=1 ref_turn_deg=11.01
+XB holdout_plot path=backlog/glm/tension_gate/corpus170/JP34NC8G__JP54NC8H.canonical.plot
+TIME wall=20.42 rss=89060
