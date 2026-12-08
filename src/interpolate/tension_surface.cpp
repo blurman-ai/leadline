@@ -1225,11 +1225,7 @@ WallDepthAudit resolveWallDepthContract(const TinField &baseTin, CdtInput &input
     ++audit.wallNodes;
     audit.placeholders += before[i] == 0.0 ? 1 : 0;
   }
-  resolveWallNodeDepth(buildDcel(baseTin.ct), input);
-  for (std::size_t i = 0; i < input.wallNode.size(); ++i)
-  {
-    audit.resolved += input.wallNode[i] && before[i] == 0.0 && input.depth[i] != 0.0 ? 1 : 0;
-  }
+  audit.resolved = resolveWallNodeDepth(buildDcel(baseTin.ct), input);
   return audit;
 }
 
