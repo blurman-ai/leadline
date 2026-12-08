@@ -28,6 +28,7 @@
 #include "interpolate/sample.h"
 #include "land_mask.h"
 #include "params/param_schema.h"
+#include "profile/profiler.h"
 #include "quantizer.h"
 #include "tin_field.h"
 #include "truth_field.h"
@@ -647,10 +648,7 @@ void writeStats(std::ostream &out, const Counts &c, const SurfaceBuild &naive, c
       << '\n';
 }
 
-double nowSeconds()
-{
-  return static_cast<double>(std::clock()) / CLOCKS_PER_SEC;
-}
+double nowSeconds() { return static_cast<double>(std::clock()) / CLOCKS_PER_SEC; }
 
 void phase(const char *name, double since)
 {
@@ -661,7 +659,11 @@ int run(const Args &args)
 {
   double clock0 = nowSeconds();
   const SparseChart chart = readChart(args.chartPath);
-  const TruthBundle truth = loadTruth(args, chart);
+  const TruthBundle truth = [&args, &chart]()
+  {
+    LL_PROFILE_SCOPE("headline.load_truth");
+    return loadTruth(args, chart);
+  }();
   const Window window = chooseWindow(truth, args.windowM);
   phase("load+window", clock0);
   const SurfaceMethodInfo *info = findSurfaceMethod(args.surfaceName);
@@ -673,13 +675,25 @@ int run(const Args &args)
   params.densify.interval = args.interval;
   params.densify.maxDepth = args.maxDepth;
   double mark = nowSeconds();
-  const SurfaceBuild naive = buildSurface(chart, surface::SurfaceMethod::Naive, params);
+  const SurfaceBuild naive = [&chart, &params]()
+  {
+    LL_PROFILE_SCOPE("headline.naive_surface");
+    return buildSurface(chart, surface::SurfaceMethod::Naive, params);
+  }();
   phase("naive-surface", mark);
   mark = nowSeconds();
-  const SurfaceBuild product = buildSurface(chart, info->method, params);
+  const SurfaceBuild product = [&chart, &params, info]()
+  {
+    LL_PROFILE_SCOPE("headline.product_surface");
+    return buildSurface(chart, info->method, params);
+  }();
   phase("product-surface", mark);
   mark = nowSeconds();
-  const ConfidenceField confidence(chart, product.input, product.originalNodeCount);
+  const ConfidenceField confidence = [&chart, &product]()
+  {
+    LL_PROFILE_SCOPE("headline.confidence_field_build");
+    return ConfidenceField(chart, product.input, product.originalNodeCount);
+  }();
   phase("confidence-field", mark);
   const OutputProvenance provenance = params::makeOutputProvenance(info->method, params);
 
@@ -691,17 +705,26 @@ int run(const Args &args)
   out << std::setprecision(8);
   writeHeader(out, args, window, provenance);
   Counts counts;
-  emitSource(out, chart, window, counts);
-  emitIsobaths(out, chart, naive, window, "NAIVE", counts);
-  emitIsobaths(out, chart, product, window, "PRODUCT", counts);
-  emitTruthIsobaths(out, chart, truth, unionLevels(naive, product), window, counts);
+  mark = nowSeconds();
+  {
+    LL_PROFILE_SCOPE("headline.emit_isobath_rows");
+    emitSource(out, chart, window, counts);
+    emitIsobaths(out, chart, naive, window, "NAIVE", counts);
+    emitIsobaths(out, chart, product, window, "PRODUCT", counts);
+    emitTruthIsobaths(out, chart, truth, unionLevels(naive, product), window, counts);
+  }
+  phase("emit-isobath-rows", mark);
   mark = nowSeconds();
   int profileRows = 0;
-  emitProfiles(out, chart, naive, product, truth, confidence, window, profileRows);
-  phase("emit-plan+truth", mark);
+  {
+    LL_PROFILE_SCOPE("headline.emit_profile_rows");
+    emitProfiles(out, chart, naive, product, truth, confidence, window, profileRows);
+  }
+  phase("emit-profile-rows", mark);
   writeStats(out, counts, naive, product, profileRows);
   std::fprintf(stderr, "headline_stage4 case=%s source=%d naive=%d product=%d truth=%d profile_rows=%d\n",
                args.label.c_str(), counts.source, counts.naive, counts.product, counts.truth, profileRows);
+  LL_PROFILE_REPORT();
   return 0;
 }
 
