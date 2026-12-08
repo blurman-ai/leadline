@@ -148,6 +148,32 @@ int runWorker()
   return 0;
 }
 
+bool parseRecomputeCli(int argc, char **argv, leadline::TensionRecomputeRequest &req, std::string &outPath)
+{
+  leadline::SurfaceParams surface;
+  for (int i = 1; i < argc; ++i)
+  {
+    const std::string arg = argv[i];
+    std::string schemaError;
+    if (parseSchemaFlag(i, argc, argv, surface, schemaError))
+    {
+      if (!schemaError.empty())
+      {
+        std::cerr << "tension_viewer_recompute: " << schemaError << '\n';
+        return false;
+      }
+      continue;
+    }
+    if (!parseValueFlag(i, argc, argv, req, outPath))
+    {
+      std::cerr << "tension_viewer_recompute: unknown or invalid argument: " << arg << '\n';
+      return false;
+    }
+  }
+  req.params = surface.tension;
+  return true;
+}
+
 void writeOutput(const leadline::RecomputeOutput &out, const std::string &outPath)
 {
   if (outPath.empty())
@@ -171,28 +197,9 @@ int main(int argc, char **argv)
       return runWorker();
   }
   leadline::TensionRecomputeRequest req;
-  leadline::SurfaceParams surface;
   std::string outPath;
-  for (int i = 1; i < argc; ++i)
-  {
-    const std::string arg = argv[i];
-    std::string schemaError;
-    if (parseSchemaFlag(i, argc, argv, surface, schemaError))
-    {
-      if (!schemaError.empty())
-      {
-        std::cerr << "tension_viewer_recompute: " << schemaError << '\n';
-        return 2;
-      }
-      continue;
-    }
-    if (!parseValueFlag(i, argc, argv, req, outPath))
-    {
-      std::cerr << "tension_viewer_recompute: unknown or invalid argument: " << arg << '\n';
-      return 2;
-    }
-  }
-  req.params = surface.tension;
+  if (!parseRecomputeCli(argc, argv, req, outPath))
+    return 2;
   if (req.preset.empty() && req.chartPath.empty())
     req.preset = "gr3cfqqk_rc22";
   leadline::TensionRecomputeSession session;
