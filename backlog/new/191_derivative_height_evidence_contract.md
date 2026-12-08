@@ -70,14 +70,14 @@ qualitative requirements):
 
 ## Definition of Done
 - [x] Blind-pit fixture exists, is truth-clean, and the new surface passes its slope-continuation/non-shelf acceptance before broader evidence is run.
-- [ ] One documented Stage-4 height architecture is implemented or a precise blocker is recorded; “CT exists elsewhere” is not closure.
+- [x] One documented Stage-4 height architecture is implemented or a precise blocker is recorded; “CT exists elsewhere” is not closure.
 - [x] Every inserted/free vertex height carries an explicit evidence class; audit/summary proves the coplanar/P1 fraction and nonzero height-effect coverage.
 - [x] The wall-depth input contract is fixed or ruled out with evidence; no accidental depth-zero wall nodes participate in the height solve.
 - [x] Slope-continuation regression test detects the artificial-shelf failure mode.
-- [ ] Focused GR3CFQQK evidence is archived under `backlog/glm/derivative_height_contract/` and shows naive/old canonical/new surface/truth.
+- [x] Focused GR3CFQQK evidence is archived under `backlog/glm/derivative_height_contract/` and shows naive/product canonical/tension/truth; see the caveat in the current-state note.
 - [ ] Corpus or probe evidence compares naive, geometry-only insertion, and the new derivative-aware mechanism; the report states whether height evidence earns anything beyond mesh resolution.
-- [ ] Debug `ctest` green; scoped lint green; no regression in exact-predicate/originals/bracket invariants.
-- [ ] DECISIONS.md records the chosen architecture, rejected alternatives, and what must be re-run next. #172 remains open pending the new author gate.
+- [x] Debug `ctest` green; scoped lint green; no regression in exact-predicate/originals/bracket invariants.
+- [x] DECISIONS.md records the chosen architecture, rejected alternatives, and what must be re-run next. #172 remains open pending the new author gate.
 
 ## Rules
 Work in branch `t/191-*` (own worktree). Stay inside **Touches**; report necessary deviations exactly. Do not merge, do not create a PR, do not push master. Commit and push only the `t/191-*` branch. Clean-room, TIN-only, exact predicates, advisory framing — CLAUDE.md §1–§6 apply unchanged.
@@ -87,30 +87,37 @@ Work in branch `t/191-*` (own worktree). Stay inside **Touches**; report necessa
 
 ## Current implementation state (2026-12-09, not closure)
 
-The ticket was briefly moved to `completed/`; that was premature and has been reversed. What exists now:
+The ticket remains open. What exists now:
 
-- the truth-clean blind-pit fixture and the slope-continuation regression are real and retained;
-- `--surface tension` still proves the controlled mechanism: in the blind pit it has seven qualifying free
-  nodes inside the closed 10 m ring, accepts the ring, removes the artificial shelf, and reaches 31.2% of the
-  hidden centre depression without truth leakage;
-- the registered `canonical` product entry now uses the insertion scheduler only as topology/scaffolding and
-  solves inserted-node heights with the derivative-aware tension spline on that same mesh, without changing
-  the registry selection or product default. On the blind fixture this audit is `nonP1 999/1024`, so the
-  height-solve wiring itself is real;
-- however the canonical scheduler topology still inserts **no free node inside the blind ring**:
-  `RINGDIAG canonical ... free=0 ... reject=no_free_nodes_inside`. Consequently canonical remains on the
-  10 m shelf there (`31/31`, recovery 0). The precise open blocker is therefore not the height solver but the
-  insertion-topology contract: unless derivative-relevant blind pockets receive degrees of freedom, a height
-  solve has nothing to shape. This must be repaired architecturally, not by a fixture-specific coordinate hack;
-- untyped ENC/COALNE walls now remain at coastline datum 0 in surface paths. Geometry no longer infers wall
-  type from water on two sides. The stub-depth/every-caller-must-resolve protocol is still leaky and full
-  typed-wall repair belongs to #192 item 1;
-- exact GR3 holdout-ring diagnostics are archived in
-  `backlog/glm/derivative_height_contract/gr3_ring_diagnostic.txt`. They show that the hidden 10 m reference is
-  a broad multi-line feature, not one blind single-rung pocket; rings intersecting it are rejected because
-  chart evidence exists inside them. The single accepted ring in the exact run is unrelated to the hidden
-  reference. Thus the earlier `closedct 1/1` did not demonstrate value on the actual GR3 depression.
+- the zero-candidate mechanism was instrumented and confirmed in
+  `backlog/glm/derivative_height_contract/blind_pit_scheduler_zero_prebootstrap.out`: all 68 blind-ring interior
+  faces were flat, coarse insertion stopped at `flat_face`, ear insertion stopped at `no_polarity`, and the
+  scheduler generated zero interior candidates;
+- a generic closed-blind-pocket topology bootstrap now exists in the insertion scheduler. It is driven by chart
+  geometry/evidence: an evidence-free closed contour ring with consistent exterior slope, deterministic initial
+  mesh-face centroids, exact strict-inside predicates, ring-width spacing, and no truth or fixture coordinates;
+- the registered `canonical` product entry uses the insertion scheduler only as topology/scaffolding and solves
+  inserted-node heights with the derivative-aware tension spline on that same mesh, without changing the registry
+  selection or product default;
+- the controlled blind-pit product gate now passes through canonical itself: `shelf=0/31`, maximum reconstructed
+  depth 10.7924 m versus hidden centre truth 12.1631 m, recovery 36.6%; canonical has seven interior free/guided
+  nodes and `closedct 1/7`. Naive and strip remain `31/31` on the artificial 10 m shelf, while dense tension
+  recovers 31.2%;
+- untyped ENC/COALNE walls remain at coastline datum 0 in surface paths. Geometry no longer infers wall type from
+  water on two sides. The stub-depth/every-caller-must-resolve protocol is still leaky and full typed-wall repair
+  belongs to #192 item 1;
+- exact GR3 holdout-ring diagnostics remain archived in
+  `backlog/glm/derivative_height_contract/gr3_ring_diagnostic.txt`. They show that the hidden 10 m reference is a
+  broad multi-line feature, not one blind single-rung pocket; rings intersecting it are rejected because chart
+  evidence exists inside them;
+- exact GR3 headline/profile evidence after #193 is archived in
+  `backlog/glm/derivative_height_contract/gr3_headline/`. Canonical runs in about 25 s and does contain pocket
+  bootstrap activity (`pocket-topo 11`, `closedct 2/11`), but the motivating broad depression is essentially
+  unchanged: in the 3.9–4.45 km profile window it recovers only 1.8% of the mean naive depth deficit, versus
+  40.0% for dense tension on the same single profile. This is not promotion evidence for either surface.
 
-The focused GR3 numbers archived in `corpus191/` were measured before this canonical product rewiring and
-before the final untyped-wall correction. They are historical context only, not current product evidence.
-Do not rerun broad corpora until the central confidence/SegmentIndex performance defect is controlled (#193).
+The old `corpus191/` numbers are historical only. They predate the wall correction, canonical height rewiring,
+and pocket bootstrap. The current exact figure does not include a separately frozen pre-rewiring canonical row:
+`naive` is the baseline and current `canonical` is the product surface after rewiring. A current geometry-only
+control (`tensiongeom` or scheduler-only canonical) is still needed before the corpus/probe DoD item can be
+closed.

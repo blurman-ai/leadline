@@ -48,7 +48,45 @@ work, not an open question (see AGENTS.md "What to ask the author").
 
 ---
 
+## 2026-12-09 — #191 closed-blind-pocket topology bootstrap; GR3 artifact remains open
+
+**Decision/status.** The zero-candidate diagnosis in #191 is accepted as measured fact: inside the controlled
+blind closed ring every interior face is flat, coarse insertion stops at `flat_face`, ear insertion stops at
+`no_polarity`, and the scheduler generates zero interior candidates. The corrective mechanism is therefore a
+topology bootstrap in the insertion scheduler, not another height patch. For an evidence-free closed contour ring
+with consistent exterior slope and no initial interior free vertex, `ChartEvidence` supplies deterministic initial
+mesh-face centroid seeds with ring-width spacing. Initial seed heights use the same public continuation formula as
+closed-contour height evidence; final product heights remain the responsibility of the derivative-aware tension
+solve on the scheduler topology. The chart contour ring stays a fixed constraint and originals remain immutable.
+
+**Accepted controlled evidence.** The registered canonical surface now has seven interior free/guided vertices in
+the synthetic blind pit and leaves the artificial shelf: `shelf=0/31`, maximum reconstructed depth 10.7924 m
+versus hidden centre truth 12.1631 m, recovery 36.6%. This closes the specific no-interior-degree-of-freedom
+blocker for blind single-rung closed pockets. It is controlled fixture evidence, not corpus or promotion evidence.
+
+**Not accepted as GR3 closure.** Exact GR3CFQQK headline/profile evidence after #193 shows that the motivating
+broad depression is still essentially unshaped in canonical: only 1.8% of the mean naive depth deficit in the
+3.9–4.45 km profile window is recovered, versus 40.0% for dense tension on the same single profile. This agrees
+with the exact ring diagnostic: the hidden reference is broad and evidence-bearing, while the bootstrap applies
+only to evidence-free closed rings. The next architecture question is the evidence-bearing depression class,
+including whether canonical's fixed insertion budget/topology starvation prevents the already-wired spline from
+using available interior evidence. No broad corpus, default flip, #170 decision, or #172 closure follows from
+this result.
+
+**Rejected alternatives.** Fixture coordinates, hidden truth, raster depth grids, hard-coded pocket centres,
+floating-point geometric predicates, mutation of original contour vertices, and a second divergent closed-ring
+classifier are rejected. Geometry-only/raw scheduler surfaces remain validation controls rather than the product
+height architecture.
+
+**Public source.** No new interpolation or geometry method beyond the cited tensioned continuous-curvature spline
+and existing exact-predicate/TIN machinery. The bootstrap is an architecture decision using the already cited
+closed-contour continuation evidence; no uncited terrain method is introduced.
+
+---
+
 ## 2026-12-09 — #191 status correction: partial canonical height wiring, insertion-topology blocker
+
+**Supersession note.** The insertion-topology blocker described below was subsequently repaired for evidence-free blind closed pockets by the bootstrap entry above. This entry remains the record of the earlier blocked state.
 
 **Status correction.** #191 is not closed. The earlier move to `backlog/completed/` was premature because it
 mistook a positive controlled tension fixture for a rebuilt product surface. The ticket is back in

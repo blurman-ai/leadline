@@ -1,0 +1,8 @@
+headline_stage4 phase load+window        cpu=0.2s
+headline_stage4 phase naive-surface      cpu=8.9s
+headline_stage4 phase product-surface    cpu=15.0s
+headline_stage4 phase confidence-field   cpu=0.1s
+headline_stage4 phase emit-isobath-rows  cpu=0.2s
+headline_stage4 phase emit-profile-rows  cpu=0.5s
+headline_stage4 case=GR3CFQQK-tension source=1428 naive=16232 product=17623 truth=74049 profile_rows=177
+TIME tension wall=24.88 user=24.67 sys=0.15 rss=176484

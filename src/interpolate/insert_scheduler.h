@@ -26,8 +26,9 @@ namespace leadline
 // Why a point is proposed: the registered evidence source that owns the candidate.
 enum class InsertKind : std::uint8_t
 {
-  CoarseFace = 0, // under-resolved non-flat face, P1 (barycentric) height
-  FlatEar = 1     // flat contour-bend pocket, strip-profile height
+  CoarseFace = 0,  // under-resolved non-flat face, P1 (barycentric) height
+  FlatEar = 1,     // flat contour-bend pocket, strip-profile height
+  ClosedPocket = 2 // closed blind-ring topology seed, derivative-continuation scaffolding height
 };
 
 [[nodiscard]] const char *insertKindName(InsertKind kind);
@@ -167,6 +168,7 @@ struct SchedulerStats
   int inserted = 0;
   int insertedCoarse = 0;
   int insertedEars = 0;
+  int insertedPockets = 0;
   int generated = 0;                              // every proposal admitted to the queue, initial and regenerated
   int regenerated = 0;                            // of which at the identity of an invalidated candidate
   int invalidated = 0;                            // live candidates dropped because their owner face changed

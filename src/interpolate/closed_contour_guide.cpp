@@ -203,15 +203,13 @@ RingMembers freeRingMembers(const std::vector<Segment> &boundary, const Quantize
 void applyRingTargets(const ContourLine &line, double slopeOut, const RingMembers &members, ClosedContourGuidance &out)
 {
   ++out.pockets;
-  const double slopeIn = -slopeOut;
   for (const auto &[nodeIndex, distM] : members.items)
   {
     if (out.guided[nodeIndex])
     {
       continue;
     }
-    const double shaped = distM * (1.0 - 0.5 * distM / members.radiusM);
-    out.targetDepth[nodeIndex] = std::max(0.0, line.level + slopeIn * shaped);
+    out.targetDepth[nodeIndex] = closedContourContinuationDepth(line.level, slopeOut, distM, members.radiusM);
     out.guided[nodeIndex] = true;
     ++out.nodes;
   }
@@ -306,6 +304,12 @@ bool guideOneRing(const RingEvalInput &ctx, ClosedContourDiagnostics &out)
 }
 
 } // namespace
+
+double closedContourContinuationDepth(double level, double slopeOut, double distanceInM, double radiusM)
+{
+  const double shaped = radiusM > 1e-6 ? distanceInM * (1.0 - 0.5 * distanceInM / radiusM) : distanceInM;
+  return std::max(0.0, level - slopeOut * shaped);
+}
 
 const char *closedContourRejectName(ClosedContourReject reason)
 {

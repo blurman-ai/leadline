@@ -374,6 +374,19 @@ LL_TEST(verif_blind_pit_canonical_heights_use_tension_evidence)
     tensionEvidence += (surface.heightEvidence[i] & height_evidence::kTensionSpline) != 0 ? 1 : 0;
   }
   CHECK(tensionEvidence == surface.tensionStats.freeNodes);
+
+  const CanonicalSurface topology = buildCanonicalSurface(chart, params.scheduler);
+  CHECK(topology.stats.insertedPockets > 0);
+  CHECK(surface.tensionStats.closedContourPockets >= 1);
+  CHECK(surface.tensionStats.closedContourNodes >= topology.stats.insertedPockets);
+  const Quantizer quant(1000.0, 0.0, 0.0);
+  const Dcel dcel = buildDcel(surface.tin.ct);
+  const std::optional<double> center = sampleDepth(surface.tin, dcel, quant.toGrid(p.pitX, p.pitY));
+  const std::optional<double> west = sampleDepth(surface.tin, dcel, quant.toGrid(p.pitX - 45.0, p.pitY));
+  const std::optional<double> east = sampleDepth(surface.tin, dcel, quant.toGrid(p.pitX + 45.0, p.pitY));
+  REQUIRE(center.has_value() && west.has_value() && east.has_value());
+  CHECK(*center > *west + 0.05);
+  CHECK(*center > *east + 0.05);
 }
 
 LL_TEST(verif_chart_deterministic)

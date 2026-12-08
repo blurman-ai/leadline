@@ -1,3 +1,23 @@
+FACEZERO face=151 centroid_world_m=739.3,423.5 flat=1 coarse=flat_face cw=0.00 cr=0.000 ear=no_polarity rung=3 polarity=0 ew=0.00 er=0.000
+FACEZERO face=236 centroid_world_m=765.5,406.7 flat=1 coarse=flat_face cw=0.00 cr=0.000 ear=no_polarity rung=3 polarity=0 ew=0.00 er=0.000
+FACEZERO face=437 centroid_world_m=794.4,408.3 flat=1 coarse=flat_face cw=0.00 cr=0.000 ear=no_polarity rung=3 polarity=0 ew=0.00 er=0.000
+FACEZERO face=438 centroid_world_m=765.7,411.7 flat=1 coarse=flat_face cw=0.00 cr=0.000 ear=no_polarity rung=3 polarity=0 ew=0.00 er=0.000
+FACEZERO face=443 centroid_world_m=794.5,413.3 flat=1 coarse=flat_face cw=0.00 cr=0.000 ear=no_polarity rung=3 polarity=0 ew=0.00 er=0.000
+FACEZERO face=444 centroid_world_m=766.0,416.7 flat=1 coarse=flat_face cw=0.00 cr=0.000 ear=no_polarity rung=3 polarity=0 ew=0.00 er=0.000
+FACEZERO face=482 centroid_world_m=794.3,418.3 flat=1 coarse=flat_face cw=0.00 cr=0.000 ear=no_polarity rung=3 polarity=0 ew=0.00 er=0.000
+FACEZERO face=483 centroid_world_m=766.7,421.9 flat=1 coarse=flat_face cw=0.00 cr=0.000 ear=no_polarity rung=3 polarity=0 ew=0.00 er=0.000
+FACEZERO face=493 centroid_world_m=794.0,423.7 flat=1 coarse=flat_face cw=0.00 cr=0.000 ear=no_polarity rung=3 polarity=0 ew=0.00 er=0.000
+FACEZERO face=494 centroid_world_m=820.7,423.5 flat=1 coarse=flat_face cw=0.00 cr=0.000 ear=no_polarity rung=3 polarity=0 ew=0.00 er=0.000
+FACEZERO face=653 centroid_world_m=790.6,365.9 flat=1 coarse=flat_face cw=0.00 cr=0.000 ear=no_polarity rung=3 polarity=0 ew=0.00 er=0.000
+FACEZERO face=702 centroid_world_m=798.7,368.8 flat=1 coarse=flat_face cw=0.00 cr=0.000 ear=no_polarity rung=3 polarity=0 ew=0.00 er=0.000
+BOOTSEED line=3 level=10.0 world_m=780.0,408.0 z=10.9181 dist=43.26 width=86.51 gap=3.00 deeper=1 slope=-0.042452 bracket=10.000..13.000
+BOOTSEED line=3 level=10.0 world_m=794.4,408.3 z=10.8171 dist=28.91 width=86.51 gap=3.00 deeper=1 slope=-0.042452 bracket=10.000..13.000
+BOOTSEED line=3 level=10.0 world_m=765.5,406.7 z=10.8152 dist=28.77 width=86.51 gap=3.00 deeper=1 slope=-0.042452 bracket=10.000..13.000
+BOOTSEED line=3 level=10.0 world_m=766.7,421.9 z=10.7511 dist=24.80 width=86.51 gap=3.00 deeper=1 slope=-0.042452 bracket=10.000..13.000
+BOOTSEED line=3 level=10.0 world_m=794.0,423.7 z=10.7192 dist=23.12 width=86.51 gap=3.00 deeper=1 slope=-0.042452 bracket=10.000..13.000
+BOOTSEED line=3 level=10.0 world_m=791.7,388.5 z=10.6685 dist=20.70 width=86.51 gap=3.00 deeper=1 slope=-0.042452 bracket=10.000..13.000
+BOOTSEED line=3 level=10.0 world_m=766.7,385.5 z=10.5867 dist=17.27 width=86.51 gap=3.00 deeper=1 slope=-0.042452 bracket=10.000..13.000
+SCHEDZERO faces=68 flat=68 coarse_flat=68 coarse_candidatepath=0 ear_nopolarity=68 ear_candidatepath=0 audit_inside=40 generated_inside=20 inserted_inside=7 rejected_inside=0 inserted=1024 pending=360 pocket_seeds=7
 METHOD naive nodes=1298 orig=1298 detail=
 ROW naive 700.0 10.000000 7.839772
 ROW naive 702.5 10.000000 7.928374
@@ -65,74 +85,74 @@ ROW naive 855.0 9.283141 8.025204
 ROW naive 857.5 9.226860 7.928374
 ROW naive 860.0 9.170579 7.839772
 METRIC naive inside=31 shelf=31 maxz=10.0000 truthcenter=12.1631 frac=0.000
-METHOD canonical nodes=2322 orig=1298 detail=inserted 1024: coarse-topo 1019, hormann-topo 5, tension-heights nonP1 999/1024, coplanar-p1 25, closedct 0/0, clamps 0/0, wall zero-datum 0/0
-RINGDIAG canonical level=10.0 centroid_world_m=780.0,408.0 interior=0/0 free=0 guided=0 reject=no_free_nodes_inside
-ROW canonical 700.0 8.431973 7.839772
-ROW canonical 702.5 8.426359 7.928374
-ROW canonical 705.0 8.420745 8.025204
-ROW canonical 707.5 8.525596 8.130498
-ROW canonical 710.0 8.645279 8.244421
-ROW canonical 712.5 8.764962 8.367048
-ROW canonical 715.0 8.884645 8.498355
-ROW canonical 717.5 9.004328 8.638209
-ROW canonical 720.0 9.124011 8.786358
-ROW canonical 722.5 9.245775 8.942422
-ROW canonical 725.0 9.377237 9.105886
-ROW canonical 727.5 9.508635 9.276098
-ROW canonical 730.0 9.632654 9.452262
-ROW canonical 732.5 9.756674 9.633445
-ROW canonical 735.0 9.880693 9.818575
-ROW canonical 737.5 10.000000 10.006451
-ROW canonical 740.0 10.000000 10.195749
-ROW canonical 742.5 10.000000 10.385039
-ROW canonical 745.0 10.000000 10.572799
-ROW canonical 747.5 10.000000 10.757433
-ROW canonical 750.0 10.000000 10.937294
-ROW canonical 752.5 10.000000 11.110703
-ROW canonical 755.0 10.000000 11.275983
-ROW canonical 757.5 10.000000 11.431477
-ROW canonical 760.0 10.000000 11.575580
-ROW canonical 762.5 10.000000 11.706764
-ROW canonical 765.0 10.000000 11.823608
-ROW canonical 767.5 10.000000 11.924820
-ROW canonical 770.0 10.000000 12.009262
-ROW canonical 772.5 10.000000 12.075973
-ROW canonical 775.0 10.000000 12.124185
-ROW canonical 777.5 10.000000 12.153339
-ROW canonical 780.0 10.000000 12.163096
-ROW canonical 782.5 10.000000 12.153339
-ROW canonical 785.0 10.000000 12.124185
-ROW canonical 787.5 10.000000 12.075973
-ROW canonical 790.0 10.000000 12.009262
-ROW canonical 792.5 10.000000 11.924820
-ROW canonical 795.0 10.000000 11.823608
-ROW canonical 797.5 10.000000 11.706764
-ROW canonical 800.0 10.000000 11.575580
-ROW canonical 802.5 10.000000 11.431477
-ROW canonical 805.0 10.000000 11.275983
-ROW canonical 807.5 10.000000 11.110703
-ROW canonical 810.0 10.000000 10.937294
-ROW canonical 812.5 10.000000 10.757433
-ROW canonical 815.0 10.000000 10.572799
-ROW canonical 817.5 10.000000 10.385039
-ROW canonical 820.0 10.000000 10.195749
-ROW canonical 822.5 10.000000 10.006451
-ROW canonical 825.0 9.936761 9.818575
-ROW canonical 827.5 9.871025 9.633445
-ROW canonical 830.0 9.805288 9.452262
-ROW canonical 832.5 9.739551 9.276098
-ROW canonical 835.0 9.673814 9.105886
-ROW canonical 837.5 9.608078 8.942422
-ROW canonical 840.0 9.542341 8.786358
-ROW canonical 842.5 9.476604 8.638209
-ROW canonical 845.0 9.410867 8.498355
-ROW canonical 847.5 9.345131 8.367048
-ROW canonical 850.0 9.279394 8.244421
-ROW canonical 852.5 9.213657 8.130498
-ROW canonical 855.0 9.147344 8.025204
-ROW canonical 857.5 9.081009 7.928374
-ROW canonical 860.0 9.014675 7.839772
-METRIC canonical inside=31 shelf=31 maxz=10.0000 truthcenter=12.1631 frac=0.000
+METHOD canonical nodes=2322 orig=1298 detail=inserted 1024: coarse-topo 1012, hormann-topo 5, pocket-topo 7, tension-heights nonP1 997/1024, coplanar-p1 27, closedct 1/7, clamps 0/0, wall zero-datum 0/0
+RINGDIAG canonical level=10.0 centroid_world_m=780.0,408.0 interior=0/0 free=7 guided=7 reject=accepted
+ROW canonical 700.0 8.481778 7.839772
+ROW canonical 702.5 8.478054 7.928374
+ROW canonical 705.0 8.474331 8.025204
+ROW canonical 707.5 8.575680 8.130498
+ROW canonical 710.0 8.691136 8.244421
+ROW canonical 712.5 8.806593 8.367048
+ROW canonical 715.0 8.922049 8.498355
+ROW canonical 717.5 9.037506 8.638209
+ROW canonical 720.0 9.152962 8.786358
+ROW canonical 722.5 9.270485 8.942422
+ROW canonical 725.0 9.397640 9.105886
+ROW canonical 727.5 9.524733 9.276098
+ROW canonical 730.0 9.644689 9.452262
+ROW canonical 732.5 9.764646 9.633445
+ROW canonical 735.0 9.884602 9.818575
+ROW canonical 737.5 10.002561 10.006451
+ROW canonical 740.0 10.069961 10.195749
+ROW canonical 742.5 10.137361 10.385039
+ROW canonical 745.0 10.204760 10.572799
+ROW canonical 747.5 10.272160 10.757433
+ROW canonical 750.0 10.339560 10.937294
+ROW canonical 752.5 10.403978 11.110703
+ROW canonical 755.0 10.468081 11.275983
+ROW canonical 757.5 10.526414 11.431477
+ROW canonical 760.0 10.583132 11.575580
+ROW canonical 762.5 10.639851 11.706764
+ROW canonical 765.0 10.696569 11.823608
+ROW canonical 767.5 10.728079 11.924820
+ROW canonical 770.0 10.745496 12.009262
+ROW canonical 772.5 10.762913 12.075973
+ROW canonical 775.0 10.780330 12.124185
+ROW canonical 777.5 10.784911 12.153339
+ROW canonical 780.0 10.788046 12.163096
+ROW canonical 782.5 10.791181 12.153339
+ROW canonical 785.0 10.792372 12.124185
+ROW canonical 787.5 10.771983 12.075973
+ROW canonical 790.0 10.751593 12.009262
+ROW canonical 792.5 10.731204 11.924820
+ROW canonical 795.0 10.685199 11.823608
+ROW canonical 797.5 10.627928 11.706764
+ROW canonical 800.0 10.570657 11.575580
+ROW canonical 802.5 10.513386 11.431477
+ROW canonical 805.0 10.456114 11.275983
+ROW canonical 807.5 10.397869 11.110703
+ROW canonical 810.0 10.334662 10.937294
+ROW canonical 812.5 10.269654 10.757433
+ROW canonical 815.0 10.202875 10.572799
+ROW canonical 817.5 10.136096 10.385039
+ROW canonical 820.0 10.069317 10.195749
+ROW canonical 822.5 10.002538 10.006451
+ROW canonical 825.0 9.933775 9.818575
+ROW canonical 827.5 9.864934 9.633445
+ROW canonical 830.0 9.796093 9.452262
+ROW canonical 832.5 9.727253 9.276098
+ROW canonical 835.0 9.658412 9.105886
+ROW canonical 837.5 9.589571 8.942422
+ROW canonical 840.0 9.520730 8.786358
+ROW canonical 842.5 9.451889 8.638209
+ROW canonical 845.0 9.383048 8.498355
+ROW canonical 847.5 9.314208 8.367048
+ROW canonical 850.0 9.245367 8.244421
+ROW canonical 852.5 9.176526 8.130498
+ROW canonical 855.0 9.108871 8.025204
+ROW canonical 857.5 9.041258 7.928374
+ROW canonical 860.0 8.973646 7.839772
+METRIC canonical inside=31 shelf=0 maxz=10.7924 truthcenter=12.1631 frac=0.366
 METHOD strip nodes=1312 orig=1298 detail=refined 14, relaxed 1, hormann-strip 14
 ROW strip 700.0 9.423582 7.839772
 ROW strip 702.5 9.460879 7.928374

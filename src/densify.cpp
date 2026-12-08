@@ -284,9 +284,18 @@ void assignCanonicalHeightEvidence(const InsertScheduler &sched, CanonicalSurfac
     const auto it = nodeIndex.find({static_cast<std::int64_t>(row.x), static_cast<std::int64_t>(row.y)});
     if (it != nodeIndex.end())
     {
-      surface.heightEvidence[it->second] |= row.kind == InsertKind::CoarseFace
-                                                ? (height_evidence::kCoarseP1 | height_evidence::kP1ResolutionOnly)
-                                                : height_evidence::kHormannStrip;
+      if (row.kind == InsertKind::CoarseFace)
+      {
+        surface.heightEvidence[it->second] |= height_evidence::kCoarseP1 | height_evidence::kP1ResolutionOnly;
+      }
+      else if (row.kind == InsertKind::FlatEar)
+      {
+        surface.heightEvidence[it->second] |= height_evidence::kHormannStrip;
+      }
+      else
+      {
+        surface.heightEvidence[it->second] |= height_evidence::kClosedContourDerivative;
+      }
     }
   }
 }
@@ -388,12 +397,12 @@ SurfaceBuild buildCanonicalEntry(const SparseChart &chart, const SurfaceParams &
   const SchedulerStats &st = canonical.stats;
   const TensionSurfaceStats &ts = heights.stats;
   out.detail = "inserted " + std::to_string(st.inserted) + ": coarse-topo " + std::to_string(st.insertedCoarse) +
-               ", hormann-topo " + std::to_string(st.insertedEars) + ", tension-heights nonP1 " +
-               std::to_string(ts.nonP1FreeNodes) + "/" + std::to_string(ts.freeNodes) + ", coplanar-p1 " +
-               std::to_string(ts.coplanarFreeNodes) + ", closedct " + std::to_string(ts.closedContourPockets) + "/" +
-               std::to_string(ts.closedContourNodes) + ", clamps " + std::to_string(ts.bracketClamped) + "/" +
-               std::to_string(ts.depareClamped) + ", wall zero-datum " + std::to_string(ts.wallDepthPlaceholders) +
-               "/" + std::to_string(ts.wallNodes);
+               ", hormann-topo " + std::to_string(st.insertedEars) + ", pocket-topo " +
+               std::to_string(st.insertedPockets) + ", tension-heights nonP1 " + std::to_string(ts.nonP1FreeNodes) +
+               "/" + std::to_string(ts.freeNodes) + ", coplanar-p1 " + std::to_string(ts.coplanarFreeNodes) +
+               ", closedct " + std::to_string(ts.closedContourPockets) + "/" + std::to_string(ts.closedContourNodes) +
+               ", clamps " + std::to_string(ts.bracketClamped) + "/" + std::to_string(ts.depareClamped) +
+               ", wall zero-datum " + std::to_string(ts.wallDepthPlaceholders) + "/" + std::to_string(ts.wallNodes);
   out.input = heights.input;
   out.tin = heights.tin;
   out.tensionStats = ts;

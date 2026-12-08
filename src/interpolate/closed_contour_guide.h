@@ -22,6 +22,11 @@ struct ClosedContourGuidance
   int nodes = 0;
 };
 
+// Shared derivative-continuation height used both as a soft tension target and as the initial height of a
+// topology bootstrap seed. Positive slopeOut means the exterior gets deeper outward (shoal interior);
+// negative means it gets shallower outward (depression interior).
+[[nodiscard]] double closedContourContinuationDepth(double level, double slopeOut, double distanceInM, double radiusM);
+
 enum class ClosedContourReject : std::uint8_t
 {
   None = 0,
