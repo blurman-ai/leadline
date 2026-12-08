@@ -66,14 +66,49 @@ export function depthRgba(depth: number, zmin: number, zmax: number, alpha = 235
 }
 
 export function sceneDepthRange(scene: ProbeScene): [number, number] {
-  const zmin = scene.bbox[4];
-  const zmax = scene.bbox[5];
+  let zmin = Number.POSITIVE_INFINITY;
+  let zmax = Number.NEGATIVE_INFINITY;
+  for (const surface of scene.surfaces ?? []) {
+    for (const depth of surface.z) {
+      if (!Number.isFinite(depth)) continue;
+      zmin = Math.min(zmin, depth);
+      zmax = Math.max(zmax, depth);
+    }
+  }
+  for (const grid of scene.grids ?? []) {
+    for (const depth of grid.z) {
+      if (!Number.isFinite(depth)) continue;
+      zmin = Math.min(zmin, depth);
+      zmax = Math.max(zmax, depth);
+    }
+  }
+  if (!Number.isFinite(zmin) || !Number.isFinite(zmax)) {
+    zmin = scene.bbox[4];
+    zmax = scene.bbox[5];
+  }
   return zmax > zmin ? [zmin, zmax] : [zmin, zmin + 1];
 }
 
 export function sceneSpan(scene: ProbeScene): number {
   const [xmin, ymin, xmax, ymax] = sceneFocusBounds(scene);
   return Math.max(1, xmax - xmin, ymax - ymin);
+}
+
+
+export function sceneMeanDepth(scene: ProbeScene): number {
+  const surfaces = scene.surfaces?.length ? scene.surfaces : (scene.grids ?? []).map(gridToSurface);
+  let sum = 0;
+  let count = 0;
+  for (const surface of surfaces) {
+    for (const depth of surface.z) {
+      if (!Number.isFinite(depth)) continue;
+      sum += depth;
+      count += 1;
+    }
+  }
+  if (count) return sum / count;
+  const [zmin, zmax] = sceneDepthRange(scene);
+  return (zmin + zmax) / 2;
 }
 
 export function surfaceConfidence(surface: ProbeSurface, index: number): number {

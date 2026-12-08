@@ -56,8 +56,10 @@ function controlFor(spec: ParamSpec, value: number | boolean, onParam: (key: str
     return row;
   }
   const head = el('span', 'param-head');
+  const format = (next: number) => `${next.toFixed(spec.ui?.decimals ?? (spec.type === 'int' ? 0 : 2))}${spec.unit === 'x' ? '×' : ` ${spec.unit}`}`;
   head.appendChild(el('span', 'param-name', spec.key));
-  head.appendChild(el('span', 'param-value ll-numeric', `${Number(value).toFixed(spec.ui?.decimals ?? (spec.type === 'int' ? 0 : 2))}${spec.unit === 'x' ? '×' : ` ${spec.unit}`}`));
+  const valueLabel = el('span', 'param-value ll-numeric', format(Number(value)));
+  head.appendChild(valueLabel);
   row.appendChild(head);
   const input = document.createElement('input');
   const ui = spec.ui;
@@ -68,7 +70,10 @@ function controlFor(spec: ParamSpec, value: number | boolean, onParam: (key: str
   input.value = String(value);
   input.addEventListener('input', () => {
     const next = spec.type === 'int' ? Number.parseInt(input.value, 10) : Number(input.value);
-    if (Number.isFinite(next)) onParam(spec.key, next);
+    if (Number.isFinite(next)) {
+      valueLabel.textContent = format(next);
+      onParam(spec.key, next);
+    }
   });
   row.appendChild(input);
   return row;

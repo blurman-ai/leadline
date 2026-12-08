@@ -11,7 +11,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:browser": "node test/browser-smoke.mjs"
   },
   "dependencies": {
     "@deck.gl/core": "9.4.2",
