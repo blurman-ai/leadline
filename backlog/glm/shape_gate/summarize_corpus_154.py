@@ -15,6 +15,7 @@ pair's naive and variant records are joined sample by sample, so affected / unto
 exactly the same soundings on both sides. A pair whose RMSE ratio is exactly 1.0000 is labelled
 probe-blind (the surface did not move at a measured sounding), not evidence.
 """
+import argparse
 import glob
 import gzip
 import math
@@ -22,9 +23,8 @@ import os
 import re
 import sys
 
-VARIANTS = ["naive", "sched", "coarseonly", "earsonly", "guardoff", "strip"]
-VAR_ORDER = {v: i for i, v in enumerate(VARIANTS)}
-PAIR_ORDER = [
+DEFAULT_VARIANTS = ["naive", "sched", "coarseonly", "earsonly", "guardoff", "strip"]
+DEFAULT_PAIR_ORDER = [
     "JP34NC8G__JP54NC8H", "JP34NC8G__JP54NC8J",
     "GR3CFQQK__GR5QQK01", "GR3CFQQK__GR5QQK08",
     "GR4APP12__GR5V6K02", "GR4APP12__GR5V6K03",
@@ -33,6 +33,8 @@ PAIR_ORDER = [
     "US3EC08M__US5BALAD", "US3EC08M__US5BALAE", "US3EC08M__US5BALAF",
 ]
 AFFECTED_M = 150.0
+BOOTSTRAP_REPLICAS = 10000
+BOOTSTRAP_SEED = 16720261208
 
 
 def kv(line):
@@ -58,7 +60,7 @@ def parse_log(path):
         "iso_truth_comps": math.nan, "iso_tiny": math.nan, "iso_levels": 0,
         "iso_dev": math.nan, "iso_dev_rev": math.nan,
         "flat": math.nan, "faces": math.nan, "nodes": math.nan, "growth": math.nan,
-        "rmse": math.nan, "mean_abs": math.nan, "wall": math.nan, "rss": math.nan,
+        "rmse": math.nan, "mean_abs": math.nan, "snd_n": math.nan, "wall": math.nan, "rss": math.nan,
         "guard_aff_n": math.nan, "guard_aff_rmse": math.nan,
         "guard_un_n": math.nan, "guard_un_rmse": math.nan,
         "done": False, "absent_iso": math.nan,
@@ -87,6 +89,7 @@ def parse_log(path):
                 cell["growth"] = num(d, "growth")
             elif line.startswith("XB snd n="):
                 d = kv(line)
+                cell["snd_n"] = num(d, "n")
                 cell["rmse"] = num(d, "rmse")
                 cell["mean_abs"] = num(d, "mean_abs")
             elif line.startswith("XB flat "):
@@ -188,10 +191,94 @@ def ratio(a, b):
     return a / b
 
 
-def load(outdir):
+def read_pair_file(path):
+    """Frozen corpus file: one <coarse>__<truth> pair per line, # comments allowed."""
+    pairs = []
+    with open(path, encoding="utf-8") as fh:
+        for line in fh:
+            pair = line.strip()
+            if pair and not pair.startswith("#"):
+                if "__" not in pair:
+                    raise ValueError(f"bad corpus pair line in {path}: {pair}")
+                pairs.append(pair)
+    if not pairs:
+        raise ValueError(f"no corpus pairs in {path}")
+    return pairs
+
+
+def percentile(sorted_values, q):
+    """Linear-interpolated percentile of an already sorted non-empty list."""
+    pos = (len(sorted_values) - 1) * q
+    lo = int(math.floor(pos))
+    hi = int(math.ceil(pos))
+    if lo == hi:
+        return sorted_values[lo]
+    frac = pos - lo
+    return sorted_values[lo] * (1.0 - frac) + sorted_values[hi] * frac
+
+
+def xorshift64(state):
+    """One deterministic xorshift64 step, modulo 2^64."""
+    state ^= (state << 13) & 0xFFFFFFFFFFFFFFFF
+    state ^= state >> 7
+    state ^= (state << 17) & 0xFFFFFFFFFFFFFFFF
+    return state & 0xFFFFFFFFFFFFFFFF
+
+
+def bootstrap_seed(seed):
+    state = seed & 0xFFFFFFFFFFFFFFFF
+    return state if state else 0x9E3779B97F4A7C15
+
+
+def bootstrap_geomean_ci(values, replicas=BOOTSTRAP_REPLICAS, seed=BOOTSTRAP_SEED):
+    """Deterministic percentile-bootstrap 95% CI for the geomean of per-chart ratios.
+
+    The resampling unit is one chart. The tiny xorshift64 generator is written out here so the
+    interval is byte-reproducible and does not depend on Python or platform RNG implementation details.
+    """
+    vals = [v for v in values if v > 0 and math.isfinite(v)]
+    if not vals:
+        return math.nan, math.nan
+    state = bootstrap_seed(seed)
+    n = len(vals)
+    boot = []
+    for _ in range(replicas):
+        log_sum = 0.0
+        for _chart in range(n):
+            state = xorshift64(state)
+            log_sum += math.log(vals[state % n])
+        boot.append(math.exp(log_sum / n))
+    boot.sort()
+    return percentile(boot, 0.025), percentile(boot, 0.975)
+
+
+def bootstrap_clustered_geomean_ci(clusters, replicas=BOOTSTRAP_REPLICAS, seed=BOOTSTRAP_SEED + 1):
+    """Percentile-bootstrap CI for a pair-level geomean, resampling whole coarse-chart clusters.
+
+    Several Band-5 truth cells can share one coarse chart. Their guard ratios are not independent
+    surface measurements, so the resampling unit remains the chart even though the point estimate is
+    the historical pair-level geomean.
+    """
+    groups = [[v for v in vals if v > 0 and math.isfinite(v)] for vals in clusters.values()]
+    groups = [vals for vals in groups if vals]
+    if not groups:
+        return math.nan, math.nan
+    state = bootstrap_seed(seed)
+    boot = []
+    for _ in range(replicas):
+        sampled = []
+        for _chart in range(len(groups)):
+            state = xorshift64(state)
+            sampled.extend(groups[state % len(groups)])
+        boot.append(math.exp(sum(math.log(v) for v in sampled) / len(sampled)))
+    boot.sort()
+    return percentile(boot, 0.025), percentile(boot, 0.975)
+
+
+def load(outdir, pairs, variants):
     cells = {}
-    for variant in VARIANTS:
-        for pair in PAIR_ORDER:
+    for variant in variants:
+        for pair in pairs:
             log = os.path.join(outdir, f"{pair}.{variant}.txt")
             if not os.path.exists(log):
                 continue
@@ -199,13 +286,13 @@ def load(outdir):
     return cells
 
 
-def matched_strata(cells, outdir):
+def matched_strata(cells, outdir, pairs, variants):
     """naive vs variant RMSE on the SAME soundings, split by the variant's insertion distance."""
     strata = {}
-    for variant in VARIANTS:
+    for variant in variants:
         if variant == "naive":
             continue
-        for pair in PAIR_ORDER:
+        for pair in pairs:
             base = read_records(os.path.join(outdir, f"{pair}.naive.records.tsv"))
             var = read_records(os.path.join(outdir, f"{pair}.{variant}.records.tsv"))
             if not base or not var:
@@ -242,13 +329,13 @@ def table(header, rows, aligns):
     return "\n".join(out)
 
 
-def unique_charts(cells):
+def unique_charts(cells, pairs):
     """The hold-out bench depends only on the coarse chart: pairs sharing one coarse cell repeat it.
 
-    Returns coarse cell -> first pair that ran it, in PAIR_ORDER.
+    Returns coarse cell -> first pair that ran it, in corpus order.
     """
     out = {}
-    for pair in PAIR_ORDER:
+    for pair in pairs:
         if (pair, "naive") in cells:
             out.setdefault(pair.split("__")[0], pair)
     return out
@@ -256,10 +343,12 @@ def unique_charts(cells):
 
 # The flip control: what 1024 P1 insertions alone carry. A variant's own share is its shape ratio
 # against `coarseonly`, not against naive.
-def versus_flip_control(cells):
-    charts = unique_charts(cells)
+def versus_flip_control(cells, pairs, variants):
+    charts = unique_charts(cells, pairs)
+    if not any((pair, "coarseonly") in cells for pair in pairs):
+        return []
     lines = []
-    for variant in VARIANTS:
+    for variant in variants:
         if variant in ("naive", "coarseonly"):
             continue
         ratios = []
@@ -275,20 +364,25 @@ def versus_flip_control(cells):
             t = ratio(var["shape_turn"], base["shape_turn"])
             if math.isfinite(t):
                 turn.append(t)
+        shape_lo, shape_hi = bootstrap_geomean_ci(ratios, seed=BOOTSTRAP_SEED + 2)
+        turn_lo, turn_hi = bootstrap_geomean_ci(turn, seed=BOOTSTRAP_SEED + 3)
         lines.append(f"VSFLIP variant={variant} shape_geomean_over_coarseonly={geomean(ratios):.4f} "
-                     f"turn_geomean_over_coarseonly={geomean(turn):.4f}")
+                     f"shape_ci95=[{shape_lo:.4f},{shape_hi:.4f}] "
+                     f"turn_geomean_over_coarseonly={geomean(turn):.4f} turn_ci95=[{turn_lo:.4f},{turn_hi:.4f}]")
     return lines
 
 
-def verdicts(cells, strata):
-    charts = unique_charts(cells)
+def verdicts(cells, pairs, variants):
+    charts = unique_charts(cells, pairs)
     lines = []
-    for variant in VARIANTS:
+    for variant in variants:
         if variant == "naive":
             continue
         shape_r = []
         rmse_r = []
+        rmse_clusters = {}
         blind = 0
+        unmeasured = 0
         worse5 = 0
         for pair in charts.values():
             base = cells.get((pair, "naive"))
@@ -299,7 +393,7 @@ def verdicts(cells, strata):
             if math.isfinite(r):
                 shape_r.append(r)
                 worse5 += 1 if r > 1.05 else 0
-        for pair in PAIR_ORDER:
+        for pair in pairs:
             base = cells.get((pair, "naive"))
             var = cells.get((pair, variant))
             if not base or not var:
@@ -307,59 +401,70 @@ def verdicts(cells, strata):
             m = ratio(var["rmse"], base["rmse"])
             if math.isfinite(m):
                 rmse_r.append(m)
+                rmse_clusters.setdefault(pair.split("__")[0], []).append(m)
                 blind += 1 if abs(m - 1.0) < 5e-5 else 0
+            else:
+                unmeasured += 1
         g_shape = geomean(shape_r)
+        shape_lo, shape_hi = bootstrap_geomean_ci(shape_r)
         g_rmse = geomean(rmse_r)
+        guard_lo, guard_hi = bootstrap_clustered_geomean_ci(rmse_clusters)
         worst_rmse = max(rmse_r) if rmse_r else math.nan
-        improvements = sum(1 for r in shape_r if r < 1.0)
-        shape_met = math.isfinite(g_shape) and g_shape < 1.0 and worse5 == 0
+        better = sum(1 for r in shape_r if r < 1.0)
+        worse = sum(1 for r in shape_r if r > 1.0)
+        unchanged = len(shape_r) - better - worse
+        shape_met = math.isfinite(shape_hi) and shape_hi < 1.0 and worse5 == 0
         guard_ok = math.isfinite(worst_rmse) and worst_rmse <= 1.02
         rule = "MET" if (shape_met and guard_ok) else "NOT MET"
         lines.append(
-            f"VERDICT variant={variant} shape_geomean={g_shape:.4f} shape_charts_better={improvements}/{len(shape_r)} "
-            f"shape_charts_worse_than_+5%={worse5} guard_geomean={g_rmse:.4f} guard_worst={worst_rmse:.4f} "
+            f"VERDICT variant={variant} shape_geomean={g_shape:.4f} shape_ci95=[{shape_lo:.4f},{shape_hi:.4f}] "
+            f"shape_signs better={better} worse={worse} unchanged={unchanged} of={len(shape_r)} "
+            f"shape_charts_worse_than_+5%={worse5} guard_geomean={g_rmse:.4f} guard_ci95=[{guard_lo:.4f},{guard_hi:.4f}] "
+            f"guard_worst={worst_rmse:.4f} guard_measured_pairs={len(rmse_r)} guard_unmeasured_pairs={unmeasured} "
             f"guard_probe_blind_pairs={blind} rule={rule}"
         )
     return lines
 
 
-def summarize(outdir):
-    cells = load(outdir)
-    strata = matched_strata(cells, outdir)
+def summarize(outdir, pairs, variants):
+    cells = load(outdir, pairs, variants)
+    strata = matched_strata(cells, outdir, pairs, variants)
     if not cells:
         return "no cells in " + outdir
     out = []
-    out.append("<!-- generated by summarize_corpus_154.py from corpus154/ — do not hand-edit -->")
+    out.append(f"<!-- generated by summarize_corpus_154.py from {outdir} — do not hand-edit -->")
     out.append("")
     out.append("## Axis 1 — shape (objective): hidden-isobath reconstruction deviation, world m")
     out.append("")
+    chart_count = len({pair.split("__")[0] for pair in pairs if (pair, "naive") in cells})
     out.append("The hold-out bench is a property of the COARSE chart: one charted rung is removed from it, "
                "the variant surface is rebuilt on the thinned chart and the hidden rung is reconstructed "
-               "through it. Six coarse charts carry the fifteen pairs, so this axis has six cells, not fifteen. "
+               f"through it. {chart_count} coarse charts carry the {len(pairs)} pairs, so this axis has "
+               f"{chart_count} cells, not {len(pairs)}. "
                "The rung is the chart's longest drawn interior isobath (a deep rung drawn once measures "
                "spurious loops, see REPORT.md). `recon` = reconstruction → hidden rung, bracketed population; "
                "`ref` = the same backwards. Lower is better.")
     out.append("")
-    charts = unique_charts(cells)
+    charts = unique_charts(cells, pairs)
     rows = []
     for chart, pair in charts.items():
         row = [chart, f"{cells[(pair, 'naive')]['holdout_level']:.0f}"]
-        for variant in VARIANTS:
+        for variant in variants:
             c = cells.get((pair, variant))
             row.append(fmt(c["shape_mean"]) if c and math.isfinite(c["shape_mean"]) else "-")
         rows.append(row)
-    out.append(table(["coarse chart", "hidden rung"] + VARIANTS, rows, ["---", "---:"] + ["---:"] * len(VARIANTS)))
+    out.append(table(["coarse chart", "hidden rung"] + variants, rows, ["---", "---:"] + ["---:"] * len(variants)))
     out.append("")
     out.append("Backwards direction (`ref`, hidden rung → reconstruction):")
     out.append("")
     rows = []
     for chart, pair in charts.items():
         row = [chart]
-        for variant in VARIANTS:
+        for variant in variants:
             c = cells.get((pair, variant))
             row.append(fmt(c["shape_ref"]) if c and math.isfinite(c["shape_ref"]) else "-")
         rows.append(row)
-    out.append(table(["coarse chart"] + VARIANTS, rows, ["---"] + ["---:"] * len(VARIANTS)))
+    out.append(table(["coarse chart"] + variants, rows, ["---"] + ["---:"] * len(variants)))
     out.append("")
     out.append("Ratio to naive (1.0000 = unchanged, below 1 = closer to the hidden rung):")
     out.append("")
@@ -367,7 +472,7 @@ def summarize(outdir):
     for chart, pair in charts.items():
         base = cells.get((pair, "naive"))
         row = [chart]
-        for variant in VARIANTS:
+        for variant in variants:
             if variant == "naive":
                 row.append("1.0000")
                 continue
@@ -375,7 +480,7 @@ def summarize(outdir):
             r = ratio(c["shape_mean"], base["shape_mean"]) if c and base else math.nan
             row.append(fmt(r, 4))
         rows.append(row)
-    out.append(table(["coarse chart"] + VARIANTS, rows, ["---"] + ["---:"] * len(VARIANTS)))
+    out.append(table(["coarse chart"] + variants, rows, ["---"] + ["---:"] * len(variants)))
     out.append("")
     out.append("## Axis 1b — isobath eye: reconstruction of the hidden rung and of the absent Band-5 levels")
     out.append("")
@@ -387,31 +492,31 @@ def summarize(outdir):
     rows = []
     for chart, pair in charts.items():
         row = [chart]
-        for variant in VARIANTS:
+        for variant in variants:
             c = cells.get((pair, variant))
             row.append(fmt(c["shape_turn"], 2) if c and math.isfinite(c["shape_turn"]) else "-")
         row.append(fmt(cells[(pair, "naive")]["shape_ref_turn"], 2) if (pair, "naive") in cells else "-")
         rows.append(row)
     out.append("Hidden-rung reconstruction, mean turning angle (deg):")
     out.append("")
-    out.append(table(["coarse chart"] + VARIANTS + ["truth"], rows, ["---"] + ["---:"] * (len(VARIANTS) + 1)))
+    out.append(table(["coarse chart"] + variants + ["truth"], rows, ["---"] + ["---:"] * (len(variants) + 1)))
     out.append("")
     rows = []
     for chart, pair in charts.items():
         row = [chart]
-        for variant in VARIANTS:
+        for variant in variants:
             c = cells.get((pair, variant))
             row.append(str(int(c["shape_comps"])) if c and math.isfinite(c["shape_comps"]) else "-")
         row.append(str(int(cells[(pair, "naive")]["shape_ref_comps"])) if (pair, "naive") in cells else "-")
         rows.append(row)
     out.append("Hidden-rung reconstruction, components:")
     out.append("")
-    out.append(table(["coarse chart"] + VARIANTS + ["truth"], rows, ["---"] + ["---:"] * (len(VARIANTS) + 1)))
+    out.append(table(["coarse chart"] + variants + ["truth"], rows, ["---"] + ["---:"] * (len(variants) + 1)))
     out.append("")
     rows = []
-    for pair in PAIR_ORDER:
+    for pair in pairs:
         row = [pair]
-        for variant in VARIANTS:
+        for variant in variants:
             c = cells.get((pair, variant))
             if not c or not c["iso_levels"]:
                 row.append("n/a")
@@ -421,12 +526,12 @@ def summarize(outdir):
     out.append("Absent-level isobath: reconstruction/truth mean turning angle (deg); `n/a` = no truth level "
                "absent from the coarse ladder, nothing to reconstruct there.")
     out.append("")
-    out.append(table(["pair"] + VARIANTS, rows, ["---"] + ["---:"] * len(VARIANTS)))
+    out.append(table(["pair"] + variants, rows, ["---"] + ["---:"] * len(variants)))
     out.append("")
     rows = []
-    for pair in PAIR_ORDER:
+    for pair in pairs:
         row = [pair]
-        for variant in VARIANTS:
+        for variant in variants:
             c = cells.get((pair, variant))
             if not c or not c["iso_levels"]:
                 row.append("n/a")
@@ -435,50 +540,62 @@ def summarize(outdir):
         rows.append(row)
     out.append("Absent-level isobath: components reconstruction/truth (fragmentation; more = confetti):")
     out.append("")
-    out.append(table(["pair"] + VARIANTS, rows, ["---"] + ["---:"] * len(VARIANTS)))
+    out.append(table(["pair"] + variants, rows, ["---"] + ["---:"] * len(variants)))
     out.append("")
     out.append("## Axis 1c — flat-face census (equal-depth triangles, the false-terrace eye)")
     out.append("")
     rows = []
     for chart, pair in charts.items():
         row = [chart]
-        for variant in VARIANTS:
+        for variant in variants:
             c = cells.get((pair, variant))
             row.append(f"{int(c['flat'])}/{int(c['faces'])}" if c and math.isfinite(c["flat"]) else "-")
         rows.append(row)
-    out.append(table(["coarse chart"] + VARIANTS, rows, ["---"] + ["---:"] * len(VARIANTS)))
+    out.append(table(["coarse chart"] + variants, rows, ["---"] + ["---:"] * len(variants)))
     out.append("")
     out.append("## Axis 2 — depth guard: Band-5 SOUNDG RMSE (m), catastrophe tripwire only")
     out.append("")
     out.append("Not a scored axis at this stage (DECISIONS 2026-12-04 staging amendment): baseline error is "
                "structural missing morphology, so ±1% differences are noise. A cell above +2% blocks promotion, "
                "as does any +8%/+77%-style strip regression. A ratio of exactly 1.0000 is marked `blind`: the "
-               "surface did not move at a measured sounding, so the pair says nothing either way.")
+               "surface did not move at a measured sounding, so the pair says nothing either way. `n=0` means "
+               "the truth chart contributes no soundings inside the coarse hull; that pair is unmeasured on "
+               "the guard axis and is excluded from guard ratios rather than counted as evidence.")
     out.append("")
     rows = []
-    for pair in PAIR_ORDER:
+    for pair in pairs:
         row = [pair]
-        for variant in VARIANTS:
+        for variant in variants:
             c = cells.get((pair, variant))
-            row.append(fmt(c["rmse"]) if c and math.isfinite(c["rmse"]) else "-")
+            if c and math.isfinite(c["rmse"]):
+                row.append(fmt(c["rmse"]))
+            elif c and math.isfinite(c["snd_n"]) and c["snd_n"] == 0:
+                row.append("n=0")
+            else:
+                row.append("-")
         rows.append(row)
-    out.append(table(["pair"] + VARIANTS, rows, ["---"] + ["---:"] * len(VARIANTS)))
+    out.append(table(["pair"] + variants, rows, ["---"] + ["---:"] * len(variants)))
     out.append("")
     rows = []
-    for pair in PAIR_ORDER:
+    for pair in pairs:
         base = cells.get((pair, "naive"))
         row = [pair]
-        for variant in VARIANTS:
+        for variant in variants:
             if variant == "naive":
                 row.append("1.0000")
                 continue
             c = cells.get((pair, variant))
             r = ratio(c["rmse"], base["rmse"]) if c and base else math.nan
-            row.append(fmt(r, 4) + (" blind" if math.isfinite(r) and abs(r - 1.0) < 5e-5 else ""))
+            if math.isfinite(r):
+                row.append(fmt(r, 4) + (" blind" if abs(r - 1.0) < 5e-5 else ""))
+            elif c and base and (c["snd_n"] == 0 or base["snd_n"] == 0):
+                row.append("n=0")
+            else:
+                row.append("-")
         rows.append(row)
     out.append("Ratio to naive:")
     out.append("")
-    out.append(table(["pair"] + VARIANTS, rows, ["---"] + ["---:"] * len(VARIANTS)))
+    out.append(table(["pair"] + variants, rows, ["---"] + ["---:"] * len(variants)))
     out.append("")
     out.append("## Axis 2b — matched guard strata (same soundings on both sides)")
     out.append("")
@@ -486,10 +603,10 @@ def summarize(outdir):
                "rest are `untouched`. `naive→variant` is the RMSE change on that exact population.")
     out.append("")
     rows = []
-    for variant in VARIANTS:
+    for variant in variants:
         if variant == "naive":
             continue
-        for pair in PAIR_ORDER:
+        for pair in pairs:
             rec = strata.get((pair, variant))
             if not rec:
                 continue
@@ -505,16 +622,21 @@ def summarize(outdir):
     out.append("")
     out.append("## Verdicts (shape first, guard second)")
     out.append("")
-    out.append("Promotion requires objective-axis improvement (`shape_geomean` < 1.0, no cell worse by more "
-               "than 5%) with the guard tripwire clean (no cell above +2%). RMSE is not scored: it is the "
-               "sanity check on the way in, and a discriminating instrument only in phase B.")
+    out.append("Promotion requires the objective axis to clear the noise floor on the frozen hold-out: "
+               "the upper end of `shape_ci95` must be below 1.0 and no chart may be worse by more than 5%. "
+               "The guard tripwire must also be clean (no measured cell above +2%). RMSE is not scored: it "
+               "is the sanity check on the way in, and a discriminating instrument only in phase B. "
+               "`shape_ci95` is a deterministic percentile bootstrap over coarse charts; `guard_ci95` "
+               "resamples whole coarse-chart clusters because several truth cells share one coarse surface. "
+               f"Both use {BOOTSTRAP_REPLICAS} replicas and fixed seed {BOOTSTRAP_SEED}. Small chart counts "
+               "make these intervals wide; that width is the promotion signal, not a reporting defect.")
     out.append("")
     out.append("```")
-    out.extend(verdicts(cells, strata))
-    out.extend(versus_flip_control(cells))
-    missing = [f"{p}.{v}" for p in PAIR_ORDER for v in VARIANTS if (p, v) not in cells]
+    out.extend(verdicts(cells, pairs, variants))
+    out.extend(versus_flip_control(cells, pairs, variants))
+    missing = [f"{p}.{v}" for p in pairs for v in variants if (p, v) not in cells]
     failed = sorted(os.path.basename(p) for p in glob.glob(os.path.join(outdir, "*.status")))
-    out.append(f"CELLS present={len(cells)} of {len(PAIR_ORDER) * len(VARIANTS)} failed={len(failed)}")
+    out.append(f"CELLS present={len(cells)} of {len(pairs) * len(variants)} failed={len(failed)}")
     if missing:
         out.append("MISSING " + " ".join(missing))
     if failed:
@@ -523,16 +645,16 @@ def summarize(outdir):
     return "\n".join(out)
 
 
-def summarize_tsv(outdir):
-    cells = load(outdir)
-    strata = matched_strata(cells, outdir)
+def summarize_tsv(outdir, pairs, variants):
+    cells = load(outdir, pairs, variants)
+    strata = matched_strata(cells, outdir, pairs, variants)
     cols = ["pair", "variant", "shape_mean", "shape_p95", "shape_ref", "shape_turn", "shape_comps",
             "iso_turn", "iso_truth_turn", "iso_comps", "iso_truth_comps", "iso_dev", "flat", "faces",
             "rmse", "aff_n", "aff_naive_rmse", "aff_var_rmse", "un_n", "un_naive_rmse", "un_var_rmse",
             "growth", "wall", "done"]
     print("\t".join(cols))
-    for pair in PAIR_ORDER:
-        for variant in VARIANTS:
+    for pair in pairs:
+        for variant in variants:
             c = cells.get((pair, variant))
             if not c:
                 continue
@@ -549,14 +671,21 @@ def summarize_tsv(outdir):
 
 
 def main(argv):
-    if len(argv) < 2:
-        print("usage: summarize_corpus_154.py [--tsv] <corpus154 dir>", file=sys.stderr)
-        return 2
-    outdir = argv[-1]
-    if "--tsv" in argv:
-        summarize_tsv(outdir)
+    parser = argparse.ArgumentParser(description="two-axis cross-band corpus summary")
+    parser.add_argument("outdir", help="directory with <pair>.<variant>.txt bench logs")
+    parser.add_argument("--tsv", action="store_true", help="print one TSV row per cell instead of markdown")
+    parser.add_argument("--pairs", help="frozen corpus file; defaults to the historical #154 15-pair order")
+    parser.add_argument("--variants", default=",".join(DEFAULT_VARIANTS),
+                        help="comma-separated variant names in report order")
+    args = parser.parse_args(argv[1:])
+    pairs = read_pair_file(args.pairs) if args.pairs else list(DEFAULT_PAIR_ORDER)
+    variants = [v for v in args.variants.split(",") if v]
+    if "naive" not in variants:
+        parser.error("--variants must include the baseline variant 'naive'")
+    if args.tsv:
+        summarize_tsv(args.outdir, pairs, variants)
     else:
-        print(summarize(outdir))
+        print(summarize(args.outdir, pairs, variants))
     return 0
 
 
