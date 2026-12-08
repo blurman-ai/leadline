@@ -15,11 +15,13 @@
 #include "cdt.h"
 #include "dcel.h"
 #include "geomorph/bank_pit.h"
+#include "geomorph/segment_index.h"
 #include "geomorph/skeleton.h"
 #include "interpolate/depare_index.h"
 #include "interpolate/sample.h"
 #include "interpolate/strip_common.h"
 #include "land_mask.h"
+#include "log.h"
 #include "predicates.h"
 #include "quantizer.h"
 
@@ -890,6 +892,38 @@ void applyStrikeAnisotropy(const CdtInput &in, const Quantizer &q, double gain, 
   scaleGraphByOrientation(in, q, f, gain, g);
 }
 
+// One entry per eligible skeleton segment (on any classified flat face), in skeleton order, with the
+// flat-corridor half-width at its midpoint (axis to nearest chart constraint, world m). Shared gate
+// evidence for the axis boost and the channel-pit lift gate — measured once per surface build.
+struct AxisCorridor
+{
+  std::vector<AxisSegment> segs; // OWNS copies: the source skeleton vector dies with measureAxisCorridors
+  std::vector<double> halfWidthM;
+  std::vector<std::array<double, 2>> midWorld; // segment midpoint, world m
+
+  // Nearest axis midpoint to a world point; false when none is within maxDistM. Reports the distance
+  // too (callers test "is the feature INSIDE that axis's corridor"). Brute force: eligible axis counts
+  // are small (thousands) and callers are few; ties keep the lowest index (deterministic).
+  [[nodiscard]] bool nearestAxisM(double wx, double wy, double maxDistM, std::size_t &idx, double &distM) const
+  {
+    double best = maxDistM * maxDistM;
+    bool found = false;
+    for (std::size_t i = 0; i < midWorld.size(); ++i)
+    {
+      const double dx = midWorld[i][0] - wx, dy = midWorld[i][1] - wy;
+      const double d2 = dx * dx + dy * dy;
+      if (d2 < best)
+      {
+        best = d2;
+        idx = i;
+        found = true;
+      }
+    }
+    distM = std::sqrt(best);
+    return found;
+  }
+};
+
 struct GeomorphCtx
 {
   const TinField *baseTin = nullptr;
@@ -897,7 +931,51 @@ struct GeomorphCtx
   const Quantizer *q = nullptr;
   const TensionSurfaceParams *params = nullptr;
   double effPower = 1.0;
+  const AxisCorridor *corridor = nullptr; // eligible skeleton axes + half-widths (thalwegWeight > 0 only)
 };
+
+// Spatial index over the chart constraints of `in` (nearest-constraint queries for corridor widths).
+[[nodiscard]] SegmentIndex buildConstraintIndex(const CdtInput &in)
+{
+  SegmentIndex idx;
+  std::vector<std::pair<Point, Point>> segs;
+  segs.reserve(in.constraints.size());
+  for (const ConstraintSegment &cs : in.constraints)
+    segs.emplace_back(in.nodes[cs.u], in.nodes[cs.v]);
+  idx.build(segs);
+  return idx;
+}
+
+// Measure the eligible skeleton axes of the base TIN: skeleton segments on classified flat faces, each
+// with its corridor half-width. Building the skeleton + flat classes + constraint index here (once per
+// surface build) is cheaper than recomputing per gate decision.
+[[nodiscard]] AxisCorridor measureAxisCorridors(const GeomorphCtx &gctx, const CdtInput &in)
+{
+  AxisCorridor ac;
+  const Dcel baseDcel = buildDcel(gctx.baseTin->ct);
+  const std::vector<AxisSegment> skel = contourSkeleton(*gctx.baseTin, baseDcel);
+  const std::vector<int> flatCls = floodFlatClass(*gctx.baseTin, baseDcel);
+  const SegmentIndex constraintIdx = buildConstraintIndex(in);
+  for (const AxisSegment &seg : skel)
+  {
+    if (seg.face < 0 || static_cast<std::size_t>(seg.face) >= flatCls.size() || flatCls[seg.face] == 0)
+      continue;
+    const double ax = gctx.q->toWorldX(seg.a.x), ay = gctx.q->toWorldY(seg.a.y);
+    const double bx = gctx.q->toWorldX(seg.b.x), by = gctx.q->toWorldY(seg.b.y);
+    const std::array<double, 2> midGrid{0.5 * (seg.a.x + seg.b.x), 0.5 * (seg.a.y + seg.b.y)};
+    double half = 0.0;
+    std::array<double, 2> near{};
+    if (constraintIdx.nearest(midGrid, near))
+    {
+      const double dgx = midGrid[0] - near[0], dgy = midGrid[1] - near[1];
+      half = std::hypot(dgx / gctx.q->scaleX(), dgy / gctx.q->scaleY());
+    }
+    ac.segs.push_back(seg);
+    ac.halfWidthM.push_back(half);
+    ac.midWorld.push_back({0.5 * (ax + bx), 0.5 * (ay + by)});
+  }
+  return ac;
+}
 
 void applyOneBankLift(const GeomorphCtx &gctx, const CotanGraph &g, const BankLift &lift, TensionSurfaceResult &out,
                       FcPenalty &pen)
@@ -924,46 +1002,107 @@ void applyOneBankLift(const GeomorphCtx &gctx, const CotanGraph &g, const BankLi
   }
 }
 
+// Channel-pit evidence for the corridor gate (lift.face must be valid): the pit sits INSIDE its axis's
+// corridor — within 2× the nearest axis half-width + 100 m junction margin — and that corridor is narrow
+// (half-width ≤ gate). "Near SOME narrow axis" is not enough: bay flats always have a small densified
+// pocket nearby.
+[[nodiscard]] bool insideNarrowCorridor(const GeomorphCtx &gctx, const BankLift &lift, double gate)
+{
+  const auto &bt = gctx.baseTin->ct.mesh.triangles;
+  const auto &bv = gctx.baseTin->ct.mesh.vertices;
+  const Triangle &t = bt[static_cast<std::size_t>(lift.face)];
+  const double wx = (gctx.q->toWorldX(bv[t.a].x) + gctx.q->toWorldX(bv[t.b].x) + gctx.q->toWorldX(bv[t.c].x)) / 3.0;
+  const double wy = (gctx.q->toWorldY(bv[t.a].y) + gctx.q->toWorldY(bv[t.b].y) + gctx.q->toWorldY(bv[t.c].y)) / 3.0;
+  const AxisCorridor &ac = *gctx.corridor;
+  std::size_t idx = 0;
+  double axisDistM = 0.0;
+  if (!ac.nearestAxisM(wx, wy, std::max(2000.0, 3.0 * gate), idx, axisDistM))
+    return false;
+  return ac.halfWidthM[idx] <= gate && axisDistM <= 2.0 * ac.halfWidthM[idx] + 100.0;
+}
+
 // P5 (shoal-bias banks) & P6 (deep-bias channel pits): add soft quadratic guidance from bank_pit lifts.
+//
+// Channel-study gate (2026-12-07, opt-in `thalwegMaxCorridorM > 0`): with `thalwegWeight > 0` a pit
+// (deep-bias) lift is applied only when it sits inside a narrow skeleton corridor (insideNarrowCorridor).
+// floodFlatClass labels wide bay flats "channel pits" too, and the ungated deep-bias lifts are what
+// regressed US3EC08M. Bank (shoal-bias) lifts follow `bankWeight` and are never gated.
 void addBankPitGuidance(const GeomorphCtx &gctx, const CotanGraph &g, TensionSurfaceResult &out, FcPenalty &pen)
 {
   const std::vector<BankLift> lifts = detectBankLifts(*gctx.baseTin, buildDcel(gctx.baseTin->ct), *gctx.chart);
   if (lifts.empty())
     return;
+  const double gate = gctx.params->thalwegMaxCorridorM;
+  const bool gatePits = gate > 0.0 && gctx.params->thalwegWeight > 1e-9 && gctx.corridor != nullptr;
+  const std::size_t nFaces = gctx.baseTin->ct.mesh.triangles.size();
   if (pen.diag.empty())
   {
     pen.diag.assign(out.input.nodes.size(), 0.0);
     pen.rhs.assign(out.input.nodes.size(), 0.0);
   }
+  int keptPits = 0, skippedPits = 0;
   for (const BankLift &lift : lifts)
+  {
+    const bool gatedPit = gatePits && !lift.isBank && lift.face >= 0 && static_cast<std::size_t>(lift.face) < nFaces;
+    if (gatedPit && !insideNarrowCorridor(gctx, lift, gate))
+    {
+      ++skippedPits;
+      continue;
+    }
+    if (!lift.isBank)
+      ++keptPits;
     applyOneBankLift(gctx, g, lift, out, pen);
+  }
+  LL_LOG("THALGATE", "pit lifts kept=%d skipped=%d", keptPits, skippedPits);
+}
+
+// Add one axis segment's double-angle direction (world m) to the orientation field of its face vertices.
+void addAxisDirection(const GeomorphCtx &gctx, const AxisSegment &seg, std::size_t n, OrientationField &f)
+{
+  const double dx = gctx.q->toWorldX(seg.b.x) - gctx.q->toWorldX(seg.a.x);
+  const double dy = gctx.q->toWorldY(seg.b.y) - gctx.q->toWorldY(seg.a.y);
+  const double d2 = dx * dx + dy * dy;
+  if (d2 <= 1e-12)
+    return;
+  const Triangle &t = gctx.baseTin->ct.mesh.triangles[static_cast<std::size_t>(seg.face)];
+  for (int v : {t.a, t.b, t.c})
+    if (v >= 0 && static_cast<std::size_t>(v) < n)
+      f.c2[v] += (dx * dx - dy * dy) / d2, f.s2[v] += (2.0 * dx * dy) / d2;
 }
 
 // P6+P7: boost edge conductance along typed contour-skeleton (channel/ridge) medial axes.
+//
+// Channel-study gate (2026-12-07, OPT-IN, default off): a skeleton segment earns the boost only when its
+// flat corridor is channel-like — half-width (axis to nearest chart constraint) within
+// `thalwegMaxCorridorM`. Measured on the 4-chart probe sweep: gate=300 halves the hook's worst regression
+// (US3EC08M +5.1 → +3.2 m vs plain tension) and keeps trench_80's −36 m win, but also clips JP34NC8G's
+// −3.1 m win (its corridors run 300–800 m wide) — width does NOT separate win reaches from loss reaches
+// on real data, so the gate ships opt-in only and the default path is byte-identical to the ungated
+// behavior. Gate stats are logged under the THALGATE tag. See backlog/glm/channel_study/REPORT.md.
 void applySkeletonAxisBoost(const GeomorphCtx &gctx, const CdtInput &in, double gain, CotanGraph &g)
 {
-  const Dcel baseDcel = buildDcel(gctx.baseTin->ct);
-  const std::vector<AxisSegment> skel = contourSkeleton(*gctx.baseTin, baseDcel);
-  if (skel.empty())
+  if (gctx.corridor == nullptr || gctx.corridor->segs.empty())
     return;
-  const std::vector<int> flatCls = floodFlatClass(*gctx.baseTin, baseDcel);
+  const AxisCorridor &ac = *gctx.corridor;
+  const double gate = gctx.params->thalwegMaxCorridorM;
   const std::size_t n = in.nodes.size();
   OrientationField f{std::vector<double>(n, 0.0), std::vector<double>(n, 0.0), {}};
-  const auto &bt = gctx.baseTin->ct.mesh.triangles;
-  for (const AxisSegment &seg : skel)
+  int kept = 0, skipped = 0;
+  double halfSum = 0.0, halfMax = 0.0;
+  for (std::size_t i = 0; i < ac.segs.size(); ++i)
   {
-    if (seg.face < 0 || static_cast<std::size_t>(seg.face) >= flatCls.size() || flatCls[seg.face] == 0)
+    if (gate > 0.0 && ac.halfWidthM[i] > gate)
+    {
+      ++skipped;
       continue;
-    const double dx = gctx.q->toWorldX(seg.b.x) - gctx.q->toWorldX(seg.a.x);
-    const double dy = gctx.q->toWorldY(seg.b.y) - gctx.q->toWorldY(seg.a.y);
-    const double d2 = dx * dx + dy * dy;
-    if (d2 <= 1e-12)
-      continue;
-    const Triangle &t = bt[static_cast<std::size_t>(seg.face)];
-    for (int v : {t.a, t.b, t.c})
-      if (v >= 0 && static_cast<std::size_t>(v) < n)
-        f.c2[v] += (dx * dx - dy * dy) / d2, f.s2[v] += (2.0 * dx * dy) / d2;
+    }
+    ++kept;
+    halfSum += ac.halfWidthM[i];
+    halfMax = std::max(halfMax, ac.halfWidthM[i]);
+    addAxisDirection(gctx, ac.segs[i], n, f);
   }
+  LL_LOG("THALGATE", "axis segs kept=%d skipped=%d keptHalf mean=%.0fm max=%.0fm gate=%.0fm", kept, skipped,
+         kept > 0 ? halfSum / kept : 0.0, halfMax, gate);
   normalizeOrientation(f, false);
   scaleGraphByOrientation(in, *gctx.q, f, gain, g);
 }
@@ -1077,7 +1216,14 @@ TensionSurfaceResult solveTensionSurface(const TensionOdtCache &cache, const Tin
   if (cache.freeNodes > 0)
   {
     const Quantizer q(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
-    solveAndClampDepths(GeomorphCtx{&baseTin, &chart, &q, &params}, cache.ct, out);
+    GeomorphCtx gctx{&baseTin, &chart, &q, &params};
+    AxisCorridor corridor;
+    if (params.thalwegWeight > 1e-6)
+    {
+      corridor = measureAxisCorridors(gctx, cache.input);
+      gctx.corridor = &corridor;
+    }
+    solveAndClampDepths(gctx, cache.ct, out);
   }
   return out;
 }

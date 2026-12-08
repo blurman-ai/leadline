@@ -29,6 +29,9 @@ struct TensionSurfaceParams
   double anisoGain = 1.0;         // P8: Merwade et al. (2006) along-contour-strike cotangent conductance boost
   double bankWeight = 0.0;        // P5 (opt-in): Wood (1996) / IHO S-4 shoal-biased bank dome guidance weight
   double thalwegWeight = 0.0;     // P6+P7 (opt-in): Thibault & Gold (2000) / Prasad (1997) skeleton axis guidance
+  // P6 corridor gate (opt-in, 0 = off): largest flat-corridor half-width (world m) that still earns the
+  // thalweg axis boost / channel-pit lift. Wider corridors are treated as bay flats, not channels.
+  double thalwegMaxCorridorM = 0.0;
 };
 
 struct TensionSurfaceStats
