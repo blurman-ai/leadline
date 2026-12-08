@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { encodeGlbSurface, isobathsGeoJson } from '../src/exporters';
 import { contourCrossings, interpolateSurface, sampleSurfaceLine } from '../src/section';
+import { buildDeckLayers } from '../src/rendering';
 import { gridToSurface, makeChartProjection } from '../src/scene';
 import type { ProbeScene, ProbeSurface } from '../src/types';
 import { readWorkspaceHash, writeWorkspaceHash } from '../src/url-state';
@@ -103,6 +104,27 @@ describe('GeoJSON export', () => {
       [1, 2],
       [3, 4],
     ]);
+  });
+});
+
+
+describe('surface rendering parity helpers', () => {
+  it('adds confidence hatching and a depth-slice layer for uncertain surfaces', () => {
+    const scene: ProbeScene = { bbox: [0, 0, 100, 100, 0, 30], surfaces: [surface] };
+    const layers = buildDeckLayers(scene, {
+      mode: 'plan',
+      projection: makeChartProjection(scene),
+      visible: {},
+      wireframe: false,
+      confidenceEncoding: true,
+      verticalExaggeration: 8,
+      sliceLevel: 20,
+      idPrefix: 'test',
+    });
+    const ids = layers.map((layer) => String((layer as { id?: string }).id));
+    expect(ids).toContain('test:surface:surface/test');
+    expect(ids).toContain('test:surface-confidence:surface/test');
+    expect(ids).toContain('test:depth-slice');
   });
 });
 

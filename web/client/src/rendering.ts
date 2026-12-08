@@ -93,6 +93,40 @@ function surfaceTriangles(surface: ProbeSurface, scene: ProbeScene, options: Ren
   });
 }
 
+
+function surfaceConfidenceHatches(surface: ProbeSurface, scene: ProbeScene, options: RenderOptions): LineDatum[] {
+  if (!options.confidenceEncoding) return [];
+  const out: LineDatum[] = [];
+  for (const triangle of surface.triangles) {
+    const indices = triangle;
+    const meanConfidence = indices.reduce((sum, index) => sum + surfaceConfidence(surface, index), 0) / indices.length;
+    const uncertainty = 1 - meanConfidence;
+    if (uncertainty < 0.12) continue;
+    const [ia, ib, ic] = indices;
+    const a = surface.vertices[ia];
+    const b = surface.vertices[ib];
+    const c = surface.vertices[ic];
+    const za = surface.z[ia];
+    const zb = surface.z[ib];
+    const zc = surface.z[ic];
+    if (!a || !b || !c || za === undefined || zb === undefined || zc === undefined) continue;
+    for (const fraction of [0.25, 0.5, 0.75]) {
+      const p0: Vec2 = [a[0] + (b[0] - a[0]) * fraction, a[1] + (b[1] - a[1]) * fraction];
+      const p1: Vec2 = [a[0] + (c[0] - a[0]) * fraction, a[1] + (c[1] - a[1]) * fraction];
+      const z0 = za + (zb - za) * fraction;
+      const z1 = za + (zc - za) * fraction;
+      out.push({
+        sourcePosition: displayPosition(options.mode, scene, options.projection, p0, z0, options.verticalExaggeration),
+        targetPosition: displayPosition(options.mode, scene, options.projection, p1, z1, options.verticalExaggeration),
+        color: [23, 40, 50, Math.min(170, Math.round(60 + uncertainty * 130))],
+        width: 0.8,
+        label: `${surface.name}: confidence ${meanConfidence.toFixed(2)}`,
+      });
+    }
+  }
+  return out;
+}
+
 function primitiveColor(primitive: ProbePrimitive, alpha = 235): Rgba {
   return rgba(primitive.color, alpha);
 }
@@ -374,6 +408,23 @@ export function buildDeckLayers(scene: ProbeScene, options: RenderOptions): Laye
         coordinateSystem: options.mode === 'orbit' ? COORDINATE_SYSTEM.CARTESIAN : COORDINATE_SYSTEM.LNGLAT,
       }),
     );
+    const hatches = surfaceConfidenceHatches(surface, scene, options);
+    if (hatches.length) {
+      layers.push(
+        new LineLayer<LineDatum>({
+          id: `${options.idPrefix}:surface-confidence:${surface.name}`,
+          data: hatches,
+          getSourcePosition: (d) => d.sourcePosition,
+          getTargetPosition: (d) => d.targetPosition,
+          getColor: (d) => d.color,
+          getWidth: (d) => d.width,
+          widthUnits: 'pixels',
+          widthMinPixels: 0.5,
+          pickable: false,
+          coordinateSystem: options.mode === 'orbit' ? COORDINATE_SYSTEM.CARTESIAN : COORDINATE_SYSTEM.LNGLAT,
+        }),
+      );
+    }
   }
   for (const layer of scene.layers ?? []) {
     if (options.visible[layer.name] === false) continue;

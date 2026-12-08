@@ -7,7 +7,7 @@ import { chartGrid, chartPlateStyle } from './basemap';
 import { advisoryCaveat, composePlanPng, downloadBlob, downloadText, encodeGlbSurface, isobathsGeoJson } from './exporters';
 import { presetById, chartPresets } from './presets';
 import { buildDeckLayers, buildCatalog, type CatalogEntry } from './rendering';
-import { defaultLayerVisible, finiteScene, makeChartProjection, sceneDepthRange, sceneFocusBounds, sceneSpan, type ChartProjection } from './scene';
+import { defaultLayerVisible, finiteScene, makeChartProjection, sceneDepthRange, sceneFocusBounds, sceneMeanDepth, sceneSpan, type ChartProjection } from './scene';
 import { canonicalParams, normalizeParams, schemaDefaults } from './schema';
 import { buildSectionProfile } from './section';
 import type { ParamSchema, ParamValues, ProbeScene, RunRecord, RunRequest, SectionPoints, Vec2 } from './types';
@@ -341,7 +341,7 @@ export class WorkspaceApp {
       depthRange = sceneDepthRange(scene);
       if (this.slicePresetKey !== this.presetId || this.sliceLevel === null || this.sliceLevel < depthRange[0] || this.sliceLevel > depthRange[1]) {
         this.slicePresetKey = this.presetId;
-        this.sliceLevel = (depthRange[0] + depthRange[1]) / 2;
+        this.sliceLevel = sceneMeanDepth(scene);
       }
     }
     renderLayerTree(this.shell.layerPanel, {
@@ -629,6 +629,10 @@ export class WorkspaceApp {
       record.status = submission.status;
       record.progress = submission.progress;
       this.runs.set(record.id, record);
+      for (const previous of this.runs.values()) {
+        if (previous.id === record.id || !previous.autoActivate || ['completed', 'failed', 'cancelled'].includes(previous.status)) continue;
+        void cancelRun(this.apiBase, previous.id).catch(() => undefined);
+      }
       this.observe(record.id, sequence);
       this.render();
     } catch (error) {
