@@ -11,6 +11,8 @@
 - Filed: 2026-12-08 (audit of the week 2026-11-30 … 2026-12-07)
 - Reopened 2026-12-08 (audit/orchestrator): author usability decision and full live payload parity remain pending
 
+> **Frozen 2026-12-09 (author, #192):** the external-user web product waits until Stage 4 closes and Stage 5 delivers its figure. Merged code stays as is; do not start or extend this ticket.
+
 ## Goal
 One web app where the main view is the 2D chart (plan), with a synced 3D view, a cross-section drawer, a parameter inspector generated from the schema, a history of runs, and an A/B swipe between any two runs (e.g. naive vs product).
 

@@ -11,6 +11,8 @@
 - Filed: 2026-12-08 (audit of the week 2026-11-30 … 2026-12-07)
 - Reopened: 2026-12-08 (audit)
 
+> **Frozen 2026-12-09 (author, #192):** the external-user web product waits until Stage 4 closes and Stage 5 delivers its figure. Merged code stays as is; do not start or extend this ticket.
+
 ## Reopened 2026-12-08 (audit)
 
 Waiting for the author's preferred visual pick; a ticket with that decision pending is not completed. The variants are:

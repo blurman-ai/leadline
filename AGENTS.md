@@ -138,6 +138,48 @@ the ticket (#107 step 2 waited from 2026-06-26 to 2026-12-08 on such a menu; see
 A ticket marked "waiting for the author" must name which of the four reasons above applies; otherwise
 it is not blocked.
 
+## Standing lessons from the author (all agents)
+
+These were Claude-only memory until 2026-12-09; they bind every agent. Each came from a real miss.
+
+- **Worst case, not average.** Acceptance is zero visibly inadequate places (a diagonal across a channel, a
+  spike, a false terrace), not a better mean. Harnesses hunt the worst case and regressions.
+- **Judge as a mathematician and a cartographer.** Besides metrics, look at intermediate isobaths of naive vs
+  candidate vs truth: ladder nesting, bracket, monotonicity, zigzags, noise islands, plausible spacing.
+- **Suspect your own implementation first.** When an idea "doesn't work", look for the bug in the code before
+  declaring the idea a dead end. Measure the simplest discriminating number first (e.g. points inserted per
+  sliver per pass) — a real but secondary cause will absorb the blame.
+- **Instrument the mismatch.** When behaviour differs from expectation, add logging/diagnostics anchored to that
+  place and read what happened, before theorising. Keep the diagnostic in base code.
+- **Name the guard before removing it.** A check removed in a refactor may have protected a second invariant.
+- **Every task names its check sounding (промер):** the exact command, which numbers, which direction — the
+  agent reads it itself. A claim without one is the agent grading itself.
+- **Populations and independent truth.** Every verdict names the node population it measured. Ground truth
+  must be causally independent of the estimator (a denser TIN of the same chart is a mirror, not truth).
+- **Zero is not absence; quote only what was printed.** A `0/N` needs the same skeptic pass as a pass. Table
+  specifics (face ids, listings) must come from printed output for that exact configuration.
+- **Explaining a defect is not justifying it.** A mechanism "why" is a diagnosis; test "works as designed"
+  against the product's flagship case before accepting it.
+- **Cited is not fitting.** A published method must be audited against our data (soundings, gradients, sparse
+  charts) before adoption; prefer methods that use more of what we have.
+- **Constrained edges are chart features only** — contours, coastlines, quay walls. Never constrain an internal
+  edge to "protect" it.
+- **Inserted points sit on an elastic.** Original vertices are pinned exactly; inserted heights are free degrees
+  of freedom that settle under their neighbourhood, always inside their chart-interval bracket.
+- **Slow usually means "don't do it".** First check whether the slow work is needed at all.
+- **Close your own tails; no forks.** Finish what is closable in the same session, implement small things
+  instead of writing them up, keep the author's quantifier in a DoD ("all" stays "all"), and iterate
+  hypotheses yourself instead of handing the author a fork. A documented negative is a step, not an exit.
+- **No Stage 5 demo before insertion works** (author, 2026-07-18; reaffirmed by the 2026-12-09 web freeze).
+
+Knowledge base before searching or re-deriving: `docs/refs/README.md`, `docs/ALGO_WIKI.md` (algorithm verdicts
+and our adaptations), `docs/RESEARCH_LOOP.md` (investigation canon), `docs/VIEWER.md` (the 3D gate). Keep
+`docs/JOURNEY.md` (dead ends and author corrections, with commit/date) updated. Gate images go to `gates/` and are
+gitignored; describe them in `gates/<NNN>_*_GALLERY.md`.
+
+Procedures in `.claude/commands/*.md` (`commit`, `checkpoint`, `issue`, `backlog-review`, `status-review`,
+`view`, ...) are plain Markdown instructions: any agent follows them by reading the file, not only Claude Code.
+
 ## Stack, layout, and intended commands
 
 - **Language: C++ from the start** for all logic (irregular half-edge graph work

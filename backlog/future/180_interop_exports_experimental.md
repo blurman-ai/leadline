@@ -10,6 +10,8 @@
 - Executor: agent
 - Filed: 2026-12-08 (audit of the week 2026-11-30 … 2026-12-07)
 
+> **Frozen 2026-12-09 (author, #192):** the external-user web product waits until Stage 4 closes and Stage 5 delivers its figure. Merged code stays as is; do not start or extend this ticket.
+
 ## Goal
 Users can take results into QGIS/ArcGIS/Global Mapper: isobaths with level/synthetic/confidence attributes, and — explicitly as a derived, advisory, export-only product — an S-102-style gridded surface sampled from the TIN with an uncertainty layer.
 
