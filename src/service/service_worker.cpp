@@ -67,21 +67,26 @@ std::string stringMember(const JsonValue &object, const std::string &key, const 
   return v->string;
 }
 
+std::array<double, 4> parseCropArray(const JsonValue &value)
+{
+  if (value.kind != JsonKind::Array || value.array.size() != 4)
+    throw std::invalid_argument("crop must be [x0,y0,x1,y1]");
+  std::array<double, 4> crop{};
+  for (std::size_t i = 0; i < 4; ++i)
+  {
+    if (value.array[i].kind != JsonKind::Number)
+      throw std::invalid_argument("crop entries must be numbers");
+    crop[i] = value.array[i].number;
+  }
+  return crop;
+}
+
 std::optional<std::array<double, 4>> cropMember(const JsonValue &object)
 {
   const JsonValue *v = member(object, "crop");
   if (v == nullptr || v->kind == JsonKind::Null)
     return std::nullopt;
-  if (v->kind != JsonKind::Array || v->array.size() != 4)
-    throw std::invalid_argument("crop must be [x0,y0,x1,y1]");
-  std::array<double, 4> crop{};
-  for (std::size_t i = 0; i < 4; ++i)
-  {
-    if (v->array[i].kind != JsonKind::Number)
-      throw std::invalid_argument("crop entries must be numbers");
-    crop[i] = v->array[i].number;
-  }
-  return crop;
+  return parseCropArray(*v);
 }
 
 void applyOneParam(SurfaceParams &params, const std::string &key, const JsonValue &value)
@@ -122,6 +127,81 @@ void applyRequestParams(SurfaceParams &params, const JsonValue &request)
 {
   if (const JsonValue *v = member(request, "params"))
     applyParamsObject(params, *v);
+}
+
+bool applyRecomputeKey(TensionRecomputeRequest &req, const std::string &key, const JsonValue &value)
+{
+  if (key == "preset")
+  {
+    if (value.kind != JsonKind::String)
+      throw std::invalid_argument("preset must be a string");
+    req.preset = value.string;
+    return true;
+  }
+  if (key == "chart")
+  {
+    if (value.kind != JsonKind::String)
+      throw std::invalid_argument("chart must be a string");
+    req.chartPath = value.string;
+    return true;
+  }
+  if (key == "holdout")
+  {
+    if (value.kind != JsonKind::Number)
+      throw std::invalid_argument("holdout must be a number");
+    req.holdoutLevel = value.number;
+    return true;
+  }
+  if (key == "crop")
+  {
+    req.crop = parseCropArray(value);
+    return true;
+  }
+  return false;
+}
+
+void mergeRecomputeParams(JsonValue &tension, const JsonValue &params)
+{
+  if (params.kind != JsonKind::Object)
+    throw std::invalid_argument("params must be a JSON object");
+  for (const auto &param : params.object)
+  {
+    if (param.first != "tension")
+    {
+      tension.object[param.first] = param.second;
+      continue;
+    }
+    if (param.second.kind != JsonKind::Object)
+      throw std::invalid_argument("params.tension must be a JSON object");
+    for (const auto &nested : param.second.object)
+      tension.object[nested.first] = nested.second;
+  }
+}
+
+TensionRecomputeRequest parseRecomputeRequest(const JsonValue &root)
+{
+  if (root.kind != JsonKind::Object)
+    throw std::invalid_argument("recompute request must be a JSON object");
+  TensionRecomputeRequest req;
+  JsonValue tension;
+  tension.kind = JsonKind::Object;
+  for (const auto &entry : root.object)
+  {
+    if (entry.first == "protocol" || entry.first == "id" || entry.first == "op")
+      continue;
+    if (applyRecomputeKey(req, entry.first, entry.second))
+      continue;
+    if (entry.first == "params")
+      mergeRecomputeParams(tension, entry.second);
+    else if (params::findParam(params::ParamGroup::Tension, entry.first) != nullptr)
+      tension.object[entry.first] = entry.second;
+    else
+      throw std::invalid_argument("unknown recompute parameter: " + entry.first);
+  }
+  SurfaceParams surface;
+  params::applyParamsJson(surface, params::ParamGroup::Tension, tension);
+  req.params = surface.tension;
+  return req;
 }
 
 ServiceWorker::PreparedKey parsePreparedKey(const JsonValue &request)
@@ -447,6 +527,30 @@ std::string ServiceWorker::handleCancel(const std::string &id, const JsonValue &
          ",\"note\":\"active synchronous solves are cancelled by the pool through process termination\"}";
 }
 
+std::string ServiceWorker::handleRecompute(const std::string &id, const JsonValue &root)
+{
+  const TensionRecomputeRequest request = parseRecomputeRequest(root);
+  const RecomputeOutput output = recompute_.recompute(request);
+  std::ostringstream body;
+  writeRecomputeJson(output, body);
+  return okPrefix(id) + ",\"recompute\":" + body.str() + "}";
+}
+
+std::string ServiceWorker::dispatchOp(const std::string &id, const JsonValue &root, const std::string &op)
+{
+  if (op == "prepare")
+    return handlePrepare(id, root);
+  if (op == "solve")
+    return handleSolve(id, root);
+  if (op == "export" || op == "metrics")
+    return handleExportOrMetrics(id, root, op == "export");
+  if (op == "cancel")
+    return handleCancel(id, root);
+  if (op == "recompute")
+    return handleRecompute(id, root);
+  throw std::invalid_argument("unknown worker op: " + op);
+}
+
 std::string ServiceWorker::handleLine(const std::string &line)
 {
   std::string id;
@@ -462,15 +566,7 @@ std::string ServiceWorker::handleLine(const std::string &line)
       throw std::invalid_argument("request requires string id and op");
     if (protocol == nullptr || protocol->kind != JsonKind::Number || protocol->number != kWorkerProtocolVersion)
       throw std::invalid_argument("unsupported worker protocol version");
-    if (op == "prepare")
-      return handlePrepare(id, root);
-    if (op == "solve")
-      return handleSolve(id, root);
-    if (op == "export" || op == "metrics")
-      return handleExportOrMetrics(id, root, op == "export");
-    if (op == "cancel")
-      return handleCancel(id, root);
-    throw std::invalid_argument("unknown worker op: " + op);
+    return dispatchOp(id, root, op);
   }
   catch (const std::exception &e)
   {

@@ -24,6 +24,9 @@ export function defaultConfig(overrides = {}) {
     workerTimeoutMs: integerEnv('LEADLINE_WORKER_TIMEOUT_MS', 30_000, 100),
     artifactRoot: process.env.LEADLINE_ARTIFACT_DIR || path.join(os.tmpdir(), 'leadline-gateway-artifacts'),
     maxBodyBytes: 256 * 1024,
+    viewerRoot: path.join(repoRoot, 'tools', 'viewer'),
+    feedbackFile: process.env.LEADLINE_VIEWER_FEEDBACK || path.join(repoRoot, 'tools', 'viewer', 'feedback.json'),
+    viewerCacheEntries: integerEnv('LEADLINE_VIEWER_CACHE_ENTRIES', 16, 1),
     chartDirs: ['tests/fixtures/real', 'data/enc/crossband'],
     ...overrides,
   };

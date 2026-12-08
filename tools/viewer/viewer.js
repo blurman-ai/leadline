@@ -509,7 +509,7 @@ function setBadge(metrics, statusText) {
 
 async function runRecompute() {
   if (!knobState.schema) {
-    setBadge(null, 'schema unavailable; live knobs require serve.py');
+    setBadge(null, 'schema unavailable; live knobs require the gateway');
     return;
   }
   if (!knobState.preset) {
@@ -528,13 +528,14 @@ async function runRecompute() {
     });
     const data = await resp.json();
     if (!resp.ok || data.error) {
-      setBadge(null, 'error: ' + (data.error || resp.status));
+      const message = typeof data.error === 'object' && data.error !== null ? data.error.message : data.error;
+      setBadge(null, 'error: ' + (message || resp.status));
     } else {
       loadScene(data.scene, resetCam);
       setBadge(data.metrics);
     }
   } catch (err) {
-    setBadge(null, 'recompute unavailable (serve.py required)');
+    setBadge(null, 'recompute unavailable (gateway required)');
   } finally {
     inflight = false;
     if (pendingRecompute) { pendingRecompute = false; runRecompute(); }
@@ -702,7 +703,7 @@ function buildSchemaError(err) {
   knobsRoot.innerHTML = '';
   const badge = document.createElement('div');
   badge.className = 'badge';
-  badge.innerHTML = `<span class="muted">${err.message}; live knobs require serve.py.</span>`;
+  badge.innerHTML = `<span class="muted">${err.message}; live knobs require the gateway.</span>`;
   knobsRoot.appendChild(badge);
 }
 
