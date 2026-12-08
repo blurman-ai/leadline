@@ -25,7 +25,7 @@ Hydrographers verify mostly on flat 2D displays and use 3D to spot features (IHR
 
 ## Definition of Done
 - [ ] Parity with today's viewer features (layers, section, knobs, landmarks) on the three presets — target not fully met in live evidence: landmarks and `_CONFIDENCE` do not arrive in current live scenes; payload-dependent gaps are listed below rather than hidden.
-- [ ] Usability check with the author: build a run, compare to naive, export a figure in < 2 min — **pending human decision**.
+- [x] Usability check with the author: build a run, compare to naive, export a figure in < 2 min — accepted by the author on 2026-12-08.
 
 ## How it works
 `web/client/` is a TypeScript + Vite single-page client. It talks only to the Node gateway (`web/gateway`) through `/schema`, `POST /runs`, `GET /runs/{id}`, `GET /runs/{id}/scene`, SSE on `/runs/{id}`, and `POST /runs/{id}/cancel`; it does not call `tools/viewer/serve.py` or `tension_viewer_recompute`. `src/api.ts` owns transport, including SSE with polling fallback. `src/app.ts` coordinates workspace state; UI panels are in `src/ui/`; probe-scene transport types and display conversion are in `src/types.ts`, `src/scene.ts`, and `src/rendering.ts`.
