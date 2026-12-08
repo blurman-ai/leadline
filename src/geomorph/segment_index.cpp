@@ -7,6 +7,8 @@
 #include <numeric>
 #include <utility>
 
+#include "profile/profiler.h"
+
 namespace leadline
 {
 
@@ -76,6 +78,7 @@ void SegmentIndex::build(const std::vector<std::pair<Point, Point>> &segs)
 
 void SegmentIndex::build(const std::vector<std::pair<Vec2, Vec2>> &segsD)
 {
+  LL_PROFILE_SCOPE("segment_index.build");
   segs_.clear();
   segOrder_.clear();
   nodes_.clear();
@@ -101,38 +104,72 @@ void SegmentIndex::build(const std::vector<std::pair<Vec2, Vec2>> &segsD)
   }
 }
 
-// STR packing, first level: sort segment indices by center x, slice into kLeafCap leaves.
+// Sort-Tile-Recursive grouping shared by leaves and upper nodes: sort by center x, cut vertical
+// slices, sort each slice by center y, then cut it into cap-sized groups. Sorting one axis alone
+// makes every node span nearly the whole chart on the other axis, so bbox pruning degenerates to a
+// near-full tree walk (Leutenegger, Lopez & Edgington 1997).
+template <typename CenterX, typename CenterY>
+std::vector<std::vector<std::size_t>> strGroups(std::vector<std::size_t> order, std::size_t cap, CenterX centerX,
+                                                CenterY centerY)
+{
+  const auto lessX = [&centerX](std::size_t i, std::size_t j)
+  { return centerX(i) != centerX(j) ? centerX(i) < centerX(j) : i < j; };
+  const auto lessY = [&centerX, &centerY](std::size_t i, std::size_t j)
+  {
+    return centerY(i) != centerY(j) ? centerY(i) < centerY(j)
+                                    : (centerX(i) != centerX(j) ? centerX(i) < centerX(j) : i < j);
+  };
+  std::sort(order.begin(), order.end(), lessX);
+  const std::size_t groupCount = (order.size() + cap - 1) / cap;
+  const std::size_t slices = static_cast<std::size_t>(std::ceil(std::sqrt(static_cast<double>(groupCount))));
+  const std::size_t sliceItems = slices * cap;
+  std::vector<std::vector<std::size_t>> groups;
+  for (std::size_t first = 0; first < order.size(); first += sliceItems)
+  {
+    const std::size_t last = std::min(order.size(), first + sliceItems);
+    std::sort(order.begin() + static_cast<std::ptrdiff_t>(first), order.begin() + static_cast<std::ptrdiff_t>(last),
+              lessY);
+    for (std::size_t group = first; group < last; group += cap)
+    {
+      const std::size_t end = std::min(last, group + cap);
+      groups.emplace_back(order.begin() + static_cast<std::ptrdiff_t>(group),
+                          order.begin() + static_cast<std::ptrdiff_t>(end));
+    }
+  }
+  return groups;
+}
+
 void SegmentIndex::packLeaves()
 {
-  segOrder_.resize(segs_.size());
-  std::iota(segOrder_.begin(), segOrder_.end(), std::size_t{0});
+  std::vector<std::size_t> order(segs_.size());
+  std::iota(order.begin(), order.end(), std::size_t{0});
   const auto centerX = [this](std::size_t i) { return midCoord(segs_[i].a[0], segs_[i].b[0]); };
-  std::sort(segOrder_.begin(), segOrder_.end(),
-            [&centerX](std::size_t i, std::size_t j) { return centerX(i) < centerX(j); });
-  for (std::size_t first = 0; first < segOrder_.size(); first += kLeafCap)
+  const auto centerY = [this](std::size_t i) { return midCoord(segs_[i].a[1], segs_[i].b[1]); };
+  const auto groups = strGroups(std::move(order), kLeafCap, centerX, centerY);
+  segOrder_.clear();
+  for (const std::vector<std::size_t> &group : groups)
   {
     Node n;
-    n.first = static_cast<int>(first);
-    n.count = static_cast<int>(std::min<std::size_t>(kLeafCap, segOrder_.size() - first));
+    n.first = static_cast<int>(segOrder_.size());
+    n.count = static_cast<int>(group.size());
+    segOrder_.insert(segOrder_.end(), group.begin(), group.end());
     appendNode(n);
   }
 }
 
-// One upper STR level: pack the current level's nodes by center y into parents of kNodeCap
-// children (flattened into children_). Parents are appended after their (already built) children.
+// Parents are appended after their already built children, whose flattened lists live in children_.
 void SegmentIndex::packUpper(std::size_t levelFirst, std::size_t levelCount)
 {
   std::vector<std::size_t> order(levelCount);
   std::iota(order.begin(), order.end(), levelFirst);
+  const auto centerX = [this](std::size_t i) { return midCoord(nodes_[i].mn[0], nodes_[i].mx[0]); };
   const auto centerY = [this](std::size_t i) { return midCoord(nodes_[i].mn[1], nodes_[i].mx[1]); };
-  std::sort(order.begin(), order.end(), [&centerY](std::size_t i, std::size_t j) { return centerY(i) < centerY(j); });
-  for (std::size_t first = 0; first < order.size(); first += kNodeCap)
+  for (const std::vector<std::size_t> &group : strGroups(std::move(order), kNodeCap, centerX, centerY))
   {
     Node n;
-    n.count = static_cast<int>(std::min<std::size_t>(kNodeCap, order.size() - first));
+    n.count = static_cast<int>(group.size());
     n.child = static_cast<int>(children_.size());
-    children_.insert(children_.end(), order.begin() + static_cast<std::ptrdiff_t>(first),
-                     order.begin() + static_cast<std::ptrdiff_t>(first + n.count));
+    children_.insert(children_.end(), group.begin(), group.end());
     appendNode(n);
   }
 }
@@ -223,13 +260,18 @@ void SegmentIndex::leafBest(const Vec2 &p, const Node &n, double &bestD2, std::s
   }
 }
 
-void SegmentIndex::pushChildren(const Vec2 &p, const Node &n, std::vector<std::pair<double, int>> &heap) const
+void SegmentIndex::pushChildren(const Vec2 &p, const Node &n, double bestD2,
+                                std::vector<std::pair<double, int>> &heap) const
 {
   for (int k = 0; k < n.count; ++k)
   {
     const int c = children_[static_cast<std::size_t>(n.child + k)];
-    heap.push_back({bboxDist2(p, nodes_[static_cast<std::size_t>(c)]), c});
-    std::push_heap(heap.begin(), heap.end(), heapAfter);
+    const double d2 = bboxDist2(p, nodes_[static_cast<std::size_t>(c)]);
+    if (d2 <= bestD2)
+    {
+      heap.push_back({d2, c});
+      std::push_heap(heap.begin(), heap.end(), heapAfter);
+    }
   }
 }
 
@@ -253,6 +295,7 @@ bool SegmentIndex::nearest(const Vec2 &p, Vec2 &out) const
 // tie-break sees every equidistant candidate.
 std::size_t SegmentIndex::nearestSeg(const Vec2 &p) const
 {
+  LL_PROFILE_SCOPE("segment_index.nearest_seg");
   std::vector<std::pair<double, int>> heap;
   double bestD2 = std::numeric_limits<double>::max();
   std::size_t bestSeg = 0;
@@ -271,7 +314,7 @@ std::size_t SegmentIndex::nearestSeg(const Vec2 &p) const
     }
     else
     {
-      pushChildren(p, n, heap);
+      pushChildren(p, n, bestD2, heap);
     }
   }
   return bestSeg;
@@ -303,6 +346,7 @@ bool SegmentIndex::leafCrosses(const Vec2 &p, const Vec2 &q, const Node &n) cons
 
 bool SegmentIndex::crossesAny(const Vec2 &p, const Vec2 &q) const
 {
+  LL_PROFILE_SCOPE("segment_index.crosses_any");
   if (segs_.empty())
   {
     return false;
