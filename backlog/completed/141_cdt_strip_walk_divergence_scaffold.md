@@ -113,6 +113,11 @@ The fix is deliberately lazy:
    super-triangle does not reintroduce floating-point or overflowed predicates. No external dependency
    was added.
 
+Collinear constraint splitting no longer uses recursive calls. `insertConstraintEdge` keeps an explicit
+LIFO frontier, pushing the right piece before the left piece so valid inputs retain the old depth-first
+piece order. The recorded split depth is bounded by the vertex count; exceeding it throws the same
+constraint-naming `StripWalkError` instead of relying on native stack growth.
+
 The public unconstrained `delaunay` entry point intentionally remains the legacy scale-1 build. The
 rescue is in the constrained path because the strip walk is the witness that hull-rim contamination
 affects the requested output. A global eager rebuild was measured and rejected for this ticket: it did
@@ -130,11 +135,13 @@ as:
 ```
 
 If every scale fails, the final `StripWalkError` reaches the caller with the constraint indices and grid
-coordinates. A future topology cycle is bounded by the mesh slot count and fails instead of eating RAM.
+coordinates. A future topology cycle is bounded by the mesh slot count, and collinear splitting is
+bounded by the vertex count; both fail instead of eating RAM or native stack.
 
 ### What it connects to
 
-- `src/cdt.cpp`: super-triangle construction, strip-walk failure detection, lazy retry ladder.
+- `src/cdt.cpp`: super-triangle construction, strip-walk failure detection, lazy retry ladder, bounded
+  split frontier.
 - `src/predicates.cpp`: exact wide `inCircle` fallback used only outside the `__int128` fast-path box.
 - `src/geomorph/skeleton.cpp::thalwegFromChart`: the soundings-free scaffold path that exposed the
   defect.
@@ -143,6 +150,8 @@ coordinates. A future topology cycle is bounded by the mesh slot count and fails
   `tests/fixtures/synthetic/cdt_v2_scaffold_nodes.txt`: committed regression fixture (102 nodes plus
   constraint `9 10 0`).
 - `tests/predicates_test.cpp::incircle_exact_beyond_fast128_range`: direct wide-predicate sign checks.
+- `tests/insert_scheduler_test.cpp::live_cdt_hull_chain_construction_is_bounded`: the reconstructed #153
+  scalloped-hull chain regression for batch `delaunayConstrained` and `LiveCdt` initial construction.
 
 ### Diagnostics
 
@@ -174,4 +183,27 @@ DoD evidence on this branch:
    - viewer `probe_scene.js` SHA-256
      `d9d02fc60fd7e263852b6e47adac69a978453a6d44486729838f884707ee797d` in both builds; this includes the
      `thalweg/scaffold` layer. No new gate image is needed because the visual layer is byte-identical.
-4. `scripts/lint.sh src/cdt.cpp src/predicates.cpp tests/cdt_test.cpp tests/predicates_test.cpp` is clean.
+4. `scripts/lint.sh src/cdt.cpp src/predicates.cpp tests/cdt_test.cpp tests/predicates_test.cpp`
+   is clean; after the §5 tail the same command plus `tests/insert_scheduler_test.cpp` is clean.
+
+Additional §5 evidence after merging the updated master DoD:
+
+5. **#153 scalloped-hull chain.** The original random fixture was never committed, so the regression
+   reconstructs it from the #153 session log: the same `std::mt19937_64(153)` stream of 2000 nodes used
+   by the LiveCdt tests, with the 31 leftmost vertices chained in x order to make 30 constraints. The
+   test pins the first constraint as `945 -> 1139`, so generator drift is visible. Negative control:
+   the same reconstructed input in the pre-fix Debug build aborts under a 500 MiB cap with the vector
+   bounds assertion (exit 134 here; the #153 Release symptom was the 23.8 GB kernel kill). On this
+   branch `delaunayConstrained` succeeds with 3978 faces and 30/30 constraints; `LiveCdt` initial
+   construction succeeds with the same 3978 faces. `/usr/bin/time -v` on the equivalent probe measured
+   0.06 s / 5372 KiB peak RSS for batch construction and 0.05 s / 5376 KiB for LiveCdt. With
+   `LL_LOG=CDT`, scales 1 and 100 both report the named constraint
+   `v945(-399701882,72805995)-v1139(-399550105,-358661903)` before scale 1024 succeeds. The committed
+   test is `live_cdt_hull_chain_construction_is_bounded`.
+6. **Guard inheritance.** `walkStrip` itself carries the strip-length and boundary guards;
+   `insertConstraintEdge` itself carries the bounded split frontier. `LiveCdt::initLive` constructs its
+   initial mesh by calling `delaunayConstrained`, `buildMeshFromCdtInput` does the same for the Stage-4
+   product mesh, and `tension_surface.cpp` uses `delaunayConstrained` for each ODT relaxation mesh and
+   for the final dense TIN cache. Those paths therefore inherit the guard rather than relying on a
+   caller-side workaround. Valid-walk byte-identity evidence above was re-run after this tail and the
+   master merge; the hashes remained unchanged.
