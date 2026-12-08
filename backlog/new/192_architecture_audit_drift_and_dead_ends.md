@@ -82,8 +82,8 @@ iteration matters).
       real ENC chart: count of coastline nodes with depth ≠ 0 is 0; printed by the tool, not inferred).
 - [ ] Wall type is in the chart format and written by both ingesters; a quay fixture gets its top height.
 - [ ] Tension corpus re-run after item 1; #170 report states the delta against the stub-era numbers.
-- [ ] `leadline` product binary links only product modules; each formerly unreachable module has a verdict
-      (lab / deleted) in this file.
+- [x] `leadline` product binary links only product modules; each formerly unreachable module has a verdict
+      (lab / deleted) in this file (item 2, 2026-12-09).
 - [ ] Display/export/web-section surface identity is either equal to the sliced surface or explicitly labelled.
 - [ ] `ls backlog/wip | wc -l` ≤ 3; no merged ticket left in `new/`; "v2-relax" reconciled with BRIEF.
 - [ ] Debug ctest green; scoped lint green; GitHub CI green on the merge.
@@ -92,3 +92,42 @@ iteration matters).
 Work in branches `t/192-<item>-*`, one item per branch where items do not share files; item 1 coordinates with
 the #191 owner. Clean-room, TIN-only, exact predicates, advisory framing — AGENTS.md §1–§6 apply unchanged.
 Questions to the author only under AGENTS.md "What to ask the author".
+
+## Item 2 module verdicts (2026-12-09)
+
+Boundary evidence: a pre-split linker map showed 28 `leadline_core` compilation units that were never extracted
+into either product binary (`leadline` or `leadline_service_worker`). Those units now form `leadline_lab`;
+product binaries link only `leadline_product`, while tests and lab executables link `leadline_lab`. No module was
+deleted: even the closed-negative comparators below are still live lab evidence through gates/tests, and this item
+does not retire diagnostics.
+
+| module | verdict |
+|---|---|
+| `seabed_verif` | lab — fabricated verification scene and sounding layout; used by verification gates/scoreboards, never by product ingest. |
+| `sounding_sample` | lab — legacy regular-grid sampler has only test callers; the shared `Sounding` type stays in its header in this build-only change. |
+| `preprocess/contour_collapse` | lab — input-collapse experiment for insertion demos and archived sliver probes, not product ingest. |
+| `export/glb_writer` | lab — mesh writer currently exercised by writer tests only; no product export calls it. |
+| `export/fgb_writer` | lab — isobath FlatGeobuf writer currently test-only; product gallery/viewer exports do not call it. |
+| `geomorph/flow_accum` | lab — Priority-Flood research layer used by flow/channel instruments, not by `densify`. |
+| `geomorph/channel_init` | lab — slope-area channel-initiation experiment consumed only by lab/test instrumentation. |
+| `interpolate/nielson` | lab — C1 interpolation comparator kept for method-comparison gates/tests; not a selected product surface. |
+| `interpolate/coons` | lab — closed-negative #043 comparator retained with its gate/test as evidence, not product. |
+| `interpolate/ddt` | lab — data-dependent topology experiment with dedicated gates/truth harness, not `densify` topology. |
+| `validate/lab_scene` | lab — shared fabricated-scene loader for measurement tools. |
+| `validate/label_components` | lab — inspection/classifier diagnostics; no product surface decision. |
+| `validate/geometry_check` | lab — geometry-inspection harness helper, not the product validation path. |
+| `validate/point_probe` | lab — live point-insertion microscope (#122/#139), explicitly diagnostic. |
+| `validate/scoreboard` | lab — estimator comparison scoreboard, not product output. |
+| `validate/face_set` | lab — polyline face-set measurement primitive for #140/#142/#143. |
+| `validate/profile_chain` | lab — cross-profile recognizer chain builder for channel laboratories. |
+| `validate/geometry_inspection_case` | lab — case selection for #100 inspection packages. |
+| `validate/geometry_inspection_export` | lab — #100 inspection-package writer. |
+| `validate/geometry_profile` | lab — profile descriptor for inspection/probe diagnostics. |
+| `geomorph/feature_coherence` | lab — classifier-coherence research patch still discussed in #108/#113; no production classifier path. |
+| `geomorph/contour_morph` | lab — lines-first construction instrument; #156 is negative for promotion, but the instrument remains measurable. |
+| `geomorph/sounding_constraint` | lab — lines-first/strip sounding-fusion instrument; #156 explicitly keeps its parameters lab-only. |
+| `geomorph/carve` | lab — ANUDEM carving prototype/gate; not wired into `densify`. |
+| `geomorph/sliver` | lab — sliver detection/refinement experiment retained for diagnostics and demos, not production refinement. |
+| `validate/surface_diag` | lab — fold/crease surface diagnostic used by audit tools/tests. |
+| `validate/section_probe` | lab — probe-window trust diagnostic for `inspect_at`/section work. |
+| `validate/kink_audit` | lab — elastic-kink measurement harness. |

@@ -4,7 +4,7 @@ A maintained snapshot of where we are. Source of truth for what is done — `git
 for scope — [docs/ROADMAP.md](docs/ROADMAP.md). Refreshed via `/status-review` and drift-checked by
 `scripts/doc_staleness.sh`.
 
-_Updated: 2026-12-08._
+_Updated: 2026-12-09._
 
 ## Phase
 
@@ -30,6 +30,16 @@ shows where it cannot be trusted. #171 still has to carry confidence into every 
 promotion gate. MLS/TangentBlend/DDT/sliver-refine/skeleton/Hormann/placement operators remain lab
 hypotheses with their own kill criteria and gate images. They can become product path only after
 hold-out testing, visual gate, and a DECISIONS entry.
+
+## Recent delta (2026-12-09) — product/lab library boundary (#192 item 2)
+
+- `leadline_core` is split into `leadline_product` and `leadline_lab`. `leadline` and
+  `leadline_service_worker` link only `leadline_product`; tests and lab executables link `leadline_lab`,
+  which depends one-way on the product library. The 28 product-unreachable modules are recorded in
+  [backlog/new/192_architecture_audit_drift_and_dead_ends.md](backlog/new/192_architecture_audit_drift_and_dead_ends.md);
+  none was deleted because the remaining negative comparators are still live gate/test evidence.
+- This is build/library ownership only: no geometry, surface behavior, or the separate #163 compile-time
+  target decision changed.
 
 ## Recent delta (2026-12-08) — public repo, wave execution, frozen surface governance (#161/#164/#165/#169)
 
