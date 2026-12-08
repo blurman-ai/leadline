@@ -40,7 +40,10 @@ struct Wall
 };
 
 // Depth field is positive downward, so a dry-side height above datum is a negative depth.
-[[nodiscard]] inline double wallDryDepth(const Wall &wall) { return -wall.drySideHeightM; }
+[[nodiscard]] inline double wallDryDepth(const Wall &wall)
+{
+  return wall.type == WallType::Coastline ? 0.0 : -wall.drySideHeightM;
+}
 
 // Land area (LNDARE from ENC): boundary segments of rings (exterior + interior-holes in one list,
 // even-odd ray-cast excludes holes). Needed for mask: pipeline does NOT interpolate depth over land.

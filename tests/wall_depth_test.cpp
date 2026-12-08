@@ -77,9 +77,13 @@ void requireWallDepth(const std::vector<double> &depths, double expected)
 // re-inferring wall semantics downstream.
 LL_TEST(wall_type_and_height_roundtrip)
 {
-  SparseChart chart = wallChart(verticalWall(WallType::Quay, 4.25));
+  const SparseChart fixture = readChart(LEADLINE_FIXTURES_DIR "/synthetic/quay_typed.chart");
+  REQUIRE(fixture.walls.size() == 1);
+  CHECK(fixture.walls[0].type == WallType::Quay);
+  CHECK(fixture.walls[0].drySideHeightM == 4.25);
+
   const std::string path = lltest::scratchPath("wall_type_roundtrip.chart");
-  writeChart(chart, path);
+  writeChart(fixture, path);
   const SparseChart back = readChart(path);
   REQUIRE(back.walls.size() == 1);
   CHECK(back.walls[0].type == WallType::Quay);
@@ -98,6 +102,21 @@ LL_TEST(wall_depth_legacy_wall_is_coastline_zero)
   const SparseChart chart = readChart(path);
   REQUIRE(chart.walls.size() == 1);
   CHECK(chart.walls[0].type == WallType::Coastline);
+  const CdtInput input = cdtInputFromChart(chart);
+  for (std::size_t i = 0; i < input.wallNode.size(); ++i)
+  {
+    if (input.wallNode[i])
+    {
+      CHECK(input.depth[i] == 0.0);
+    }
+  }
+}
+
+// Type is authoritative for COALNE: even a malformed nonzero height cannot move coastline nodes off
+// the zero datum. QUAY alone carries a top height.
+LL_TEST(wall_depth_coastline_type_forces_zero)
+{
+  const SparseChart chart = wallChart(verticalWall(WallType::Coastline, 5.0));
   const CdtInput input = cdtInputFromChart(chart);
   for (std::size_t i = 0; i < input.wallNode.size(); ++i)
   {
