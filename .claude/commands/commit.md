@@ -22,10 +22,10 @@ infrastructure already exists (it may not exist on greenfield stage).
    ```
    Any step fails — **stop**, output result, do not proceed until fixed.
 5. **Gate image.** If commit closes/advances a stage — verify its image exists in `gates/`
-   and reference it in body. No image — stage is not closed (CLAUDE.md).
+   and reference it in body. No image — stage is not closed (AGENTS.md).
 6. **Clean-room self-check.** If commit introduces a nontrivial method — is there an entry in
    `DECISIONS.md` with a public source? No source — **stop** and ask the user
-   (CLAUDE.md §1), do not commit.
+   (AGENTS.md §1), do not commit.
 7. Compose message per Conventional Commits:
    ```
    <type>(<scope>): <subject>

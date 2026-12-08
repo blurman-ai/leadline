@@ -46,7 +46,7 @@ originals immutable. **No jaggedness: real seabeds have no broken lines** (#117 
      surfaces (Kimmel 2003, cited there).
   3. **Topological cleanliness + pruning** (Moretti-Orlandini 2023; Thommeret 2010):
      forced trees, elevation-ordered FIFO processing, drop segments below a length floor.
-- A hand-rolled smoothing constant without a citation = STOP (CLAUDE.md §1).
+- A hand-rolled smoothing constant without a citation = STOP (AGENTS.md §1).
 - Constructed axis points snap-round <=1 cell (v2-relax), containment re-checked with
   exact orient2d. No epsilon fixes.
 

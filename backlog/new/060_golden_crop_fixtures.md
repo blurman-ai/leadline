@@ -24,7 +24,7 @@ real crop with expectation catches them in CI, not at author demo.
 - **Snapshot testing** (Jest) — same technique in JS world.
 - **Regression test tiles / reference datasets** — standard in geo industry (GDAL/PROJ/GRASS/PostGIS
   maintain small real tiles with reference outputs).
-- Sanctioned by our CLAUDE.md: *"tiny public-data crops, golden outputs"* under `tests/fixtures/`.
+- Sanctioned by our AGENTS.md: *"tiny public-data crops, golden outputs"* under `tests/fixtures/`.
 
 ## Plan (by steps, data — separate step with approval)
 
@@ -45,4 +45,4 @@ real crop with expectation catches them in CI, not at author demo.
 - 042 A (closed contour) — this test finally exercises it.
 - 059 (invalid-flat catalog), 057 (surface self-test) — candidates for golden-crops.
 - JOURNEY §21–23 — motivation (real data catches what fixture hides).
-- CLAUDE.md §"Self-check" (rule verify-on-real-data), §"What verified means".
+- AGENTS.md §"Self-check" (rule verify-on-real-data), §"What verified means".

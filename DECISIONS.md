@@ -1,7 +1,50 @@
 # DECISIONS
 
 Decision log. Each entry: date, decision, **public source**, reason. A method without a
-public source is not accepted (clean-room, CLAUDE.md §1) — a stop is placed instead of an entry.
+public source is not accepted (clean-room, AGENTS.md §1) — a stop is placed instead of an entry.
+
+---
+
+## 2026-12-09 — Author decisions after the architecture audit (#192)
+
+**Decisions (author, questionnaire 2026-12-09).**
+- **Web product frozen until Stage 5.** The 2026-12-08 launch plan made the web product "for external users"
+  without a DECISIONS entry while Stage 4 was open and Stage 5 not started. Tickets #176, #178–#187 move to
+  `backlog/future/`; merged gateway/client code stays. Order of work: #191 → #170/#172 → #173 (Stage 5).
+- **Product default stays `canonical` until #191/#170 decide.** It was promoted on a noise-level corpus
+  difference and adds no measured shape benefit over geometry-only insertion (`coarseonly`); STATUS must say it
+  is mesh-resolution scaffolding, not geomorphology. No default flip twice.
+- **Backlog hygiene and revised engineering targets are agent decisions.** The #168 WIP moves (wip/ holds 13
+  tickets against the ≤3 limit) and accepting/finishing the unmet targets of #163 (1.50× vs 3× build speed-up)
+  and #176 (scene size) are reversible, data-settled engineering calls: the agent decides, applies, and records
+  the verdict — no author approval needed (see AGENTS.md "What to ask the author").
+- **One rule file for every agent.** `AGENTS.md` is the canon; `CLAUDE.md` only imports it; the standing
+  lessons from Claude's private memory now live in `AGENTS.md`.
+
+**Public source.** None needed — process and scope decisions.
+
+---
+
+## 2026-12-09 — Wall types: coastline at 0 m, quay top from its source height (#107 step 2)
+
+**Decision (author).** `WALL` currently conflates two different chart features: coastline (`COALNE`, written
+by `tools/enc_to_chart.py`; on the real ENC corpus nearly all walls are this) and quays (`SLCONS`, only in
+`tools/ingest_s57.py`). They are settled by the domain, not by an options menu:
+- coastline → the dry side is the land boundary at the 0 m datum;
+- quay → the dry side is the quay top at its height from S-57 (`HEIGHT`/`VERLEN`); a default (3 m) only
+  when the source has none;
+- which one a wall is comes from the source feature: the ingester writes the wall type into the chart
+  format, geometry never guesses it;
+- the dry side is the land side; for a pier in water the ingester marks it from the LNDARE/SLCONS geometry.
+
+**Consequence.** No surface path may copy a neighbour's depth into coastline nodes (`resolveWallNodeDepth`
+does exactly that today in `densify` and, since #191 `0545216`, in `tension`, while only `wall_zdouble`
+puts the coastline at 0). Wall nodes leave `cdtInputFromChart` with a stub depth 0 that every caller must
+resolve — the typed wall should replace that stub. Tension evidence from #158–#170 was measured with
+unresolved wall stubs and must not be compared to post-fix numbers directly. #107 step 2 is implementation
+work, not an open question (see AGENTS.md "What to ask the author").
+
+**Public source.** IHO S-57 object catalogue (COALNE, SLCONS, LNDARE; attributes HEIGHT, VERLEN); no new method.
 
 ---
 

@@ -19,7 +19,7 @@ Assemble Stage-5 gate-picture: same region in three modes side-by-side — `raw`
   - three subplots in row with common axes and common depth color scale;
   - mode 3 renders confidence as alpha and/or hatching (low C → more transparent/denser hatching), confidence scale legend;
   - traces/passability overlay in mode 3;
-  - bold caveat-banner in figure: advisory reconstruction, no authoritative depths, not for navigation (CLAUDE.md §5 / docs 1.x advisory-framing).
+  - bold caveat-banner in figure: advisory reconstruction, no authoritative depths, not for navigation (AGENTS.md §5 / docs 1.x advisory-framing).
 - Save picture to `gates/stage5_*.png` (name per convention gates/), reference from task at completion.
 - Invariant-test (C++, `tests/*_test.cpp`, harness `tests/test_harness.h`, `LL_TEST(...)`):
   - **Passability monotone in depth:** at fixed draft/clearance, passability function nondecreasing in depth — if depth in cell/edge increases (gets deeper), passable-status cannot flip from "passable" to "impassable". Scan thresholds and check absence of non-monotone transitions; violation counter, target 0.
@@ -32,7 +32,7 @@ Assemble Stage-5 gate-picture: same region in three modes side-by-side — `raw`
 - Project rule: stage doesn't exist without gate-picture AND invariant-test — both points above met.
 
 ## Public sources
-- Advisory-framing and mandatory visible uncertainty — internal project spec: `BRIEF.md` §0.5 and CLAUDE.md §5; docs §1 (Introduction, advisory-reconstruction, confidence field shown by transparency/hatching).
+- Advisory-framing and mandatory visible uncertainty — internal project spec: `BRIEF.md` §0.5 and AGENTS.md §5; docs §1 (Introduction, advisory-reconstruction, confidence field shown by transparency/hatching).
 - Confidence field we visualize (drivers and formulas): `docs/GEOMORPHOLOGY_METHODS.md` §8 — Etherington, T.R. (2020), *PeerJ Computer Science* 6:e282, DOI:10.7717/peerj-cs.282 (open access); Amante, C.J. & Eakins, B.W. (2016), *J. Coastal Research* 76(sp1):123–133, DOI:10.2112/SI76-011; Yamamoto, J.K. (2000), *Math. Geology* 32(4):489–509, DOI:10.1023/A:1007577916868. Per-cell uncertainty as domain-language (NOT method to copy): Calder, B.R. & Mayer, L.A. (2003), *G-Cubed* 4(6):1048, DOI:10.1029/2002GC000486.
 - Contouring/interpolation for naive/geomorphology panels — `docs/GEOMORPHOLOGY_METHODS.md` §10 (per-face slicing + face-marching: Peucker et al. 1978; van Kreveld 1997; de Berg et al. 2008) and §9 (Stage-3 barycentric).
 - **needs-citation (stop-point):** specific passability function by depth (draft/under-keel clearance → passable/not) and its monotonicity — in docs NO separate public method for Stage-5 traces/passability (docs §11.2 covers only AIS-data sources, not passability algorithm). Monotonicity here — this is engineering invariant of gate (deeper ⇒ at least as passable), not reproduction of published algorithm; fix specific passability/clearance formula within Stage-5 tasks (035/036) and if needed back with source BEFORE implementation, don't invent method.

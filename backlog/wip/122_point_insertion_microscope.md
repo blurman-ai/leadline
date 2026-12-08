@@ -7,7 +7,7 @@
 - Progress: commits 0–4 DONE 2026-07-11 (5ebf6b4 task, 53cd092 strictlyInsideFace, lab_scene,
   iso_eye pt.1, bb971dc iso_eye pt.2 — every extraction промер byte-identical, full ctest green).
   Commits 5–9 implemented 2026-07-11 (not yet committed to git — awaiting explicit commit command
-  per CLAUDE.md): `src/validate/point_probe.{h,cpp}` (ZRule/zByRule/insertProbe/pickAtWorld/
+  per AGENTS.md): `src/validate/point_probe.{h,cpp}` (ZRule/zByRule/insertProbe/pickAtWorld/
   pickNextProduction/probeContext/scoreWindow/midChartLevel) + `tests/point_probe_test.cpp` (7
   tests, all 5 §5-invariant tests plus 2 pick-determinism tests, all green) + `tools/point_lab.cpp`
   skeleton (`--pick next` only, `--z p1|geo|hss|<value>`, `--window`, `--k`; `--at`/`--spot`/

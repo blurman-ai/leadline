@@ -10,7 +10,7 @@
 ## Status
 
 NEW. Written from a 2026-07-02 audit: commit fe0960b added real contour diagnostics but they
-only reach a hand-run console binary, against the CLAUDE.md rule that a diagnostic needed to
+only reach a hand-run console binary, against the AGENTS.md rule that a diagnostic needed to
 understand behavior belongs in the tool/probe itself, visible to both agent and author, not a
 throwaway.
 
@@ -29,7 +29,7 @@ All three currently only `printf` to the console of a hand-run binary (called fr
 - the pipeline console output during a normal `viewer-export`/`viewer-export-chart` run,
 - or a gate image.
 
-This is exactly the failure mode the CLAUDE.md "diagnostics into base code" rule targets: the
+This is exactly the failure mode the AGENTS.md "diagnostics into base code" rule targets: the
 signal exists, was worth computing, and is invisible to anyone not re-running
 `contour_density` by hand.
 
