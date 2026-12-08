@@ -22,8 +22,8 @@ using leadline::Wall;
 namespace
 {
 
-// Sounding grid 5x5 (depth 10+i) on both sides of vertical wall x=250. Such a two-sided
-// water wall keeps the legacy rule: copy depth from the nearest sounding (10..14).
+// Sounding grid 5x5 (depth 10+i) on both sides of vertical wall x=250. Even with water evidence on
+// both sides, an untyped WALL must remain coastline datum 0 until #192 carries its source type.
 SparseChart wallChart()
 {
   SparseChart c;
@@ -49,8 +49,8 @@ CdtInput resolvedInput()
 
 } // namespace
 
-// Two-sided wall: before resolution wall nodes are stubs; after — real neighbor depth; non-wall untouched.
-LL_TEST(wall_depth_fix_kills_zero_spike)
+// Untyped wall: input starts at datum 0 and resolution must not infer a neighbour depth.
+LL_TEST(wall_depth_untyped_walls_stay_at_zero_datum)
 {
   CdtInput in = cdtInputFromChart(wallChart());
   int wallIdx = -1;
@@ -73,8 +73,7 @@ LL_TEST(wall_depth_fix_kills_zero_spike)
   {
     if (in.wallNode[i])
     {
-      CHECK(in.depth[i] != 0.0);                         // spike killed
-      CHECK(in.depth[i] >= 10.0 && in.depth[i] <= 14.0); // real sounding depth
+      CHECK(in.depth[i] == 0.0); // coastline datum, not inferred water depth
     }
     else
     {

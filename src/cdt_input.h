@@ -24,11 +24,10 @@ struct CdtInput
 // Assemble CDT input from chart. Dedup by coordinate merges common endpoints of adjacent segments.
 CdtInput cdtInputFromChart(const SparseChart &chart);
 
-// Replace stub depths only at wall nodes with non-wall chart evidence on BOTH geometric sides of the
-// incident wall segment (nearest such neighbour, deterministic ties). If one side is empty, that side is
-// dry land under the #107 coastline rule and the wall node intentionally remains at datum 0; the chart
-// format does not yet distinguish COALNE from SLCONS/quay walls. Returns how many wall nodes were copied.
-// dcel.vertices must match in.nodes by index.
+// Keep untyped wall nodes at coastline datum 0. The current chart format does not distinguish COALNE
+// from SLCONS/quay walls, and geometry must not infer that type from neighbouring depths; typed wall
+// heights belong to #192. Returns how many wall nodes were copied from neighbours (currently always 0).
+// The Dcel parameter remains part of the legacy call protocol until #192 removes that leak.
 int resolveWallNodeDepth(const Dcel &dcel, CdtInput &in);
 
 } // namespace leadline

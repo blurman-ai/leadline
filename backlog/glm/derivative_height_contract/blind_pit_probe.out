@@ -65,22 +65,23 @@ ROW naive 855.0 9.283141 8.025204
 ROW naive 857.5 9.226860 7.928374
 ROW naive 860.0 9.170579 7.839772
 METRIC naive inside=31 shelf=31 maxz=10.0000 truthcenter=12.1631 frac=0.000
-METHOD canonical nodes=2322 orig=1298 detail=inserted 1024: coarse-p1 1019, hormann-strip 5
-ROW canonical 700.0 9.083410 7.839772
-ROW canonical 702.5 9.082367 7.928374
-ROW canonical 705.0 9.081325 8.025204
-ROW canonical 707.5 9.149208 8.130498
-ROW canonical 710.0 9.226346 8.244421
-ROW canonical 712.5 9.303484 8.367048
-ROW canonical 715.0 9.380621 8.498355
-ROW canonical 717.5 9.457759 8.638209
-ROW canonical 720.0 9.534897 8.786358
-ROW canonical 722.5 9.610405 8.942422
-ROW canonical 725.0 9.678312 9.105886
-ROW canonical 727.5 9.746185 9.276098
-ROW canonical 730.0 9.810247 9.452262
-ROW canonical 732.5 9.874310 9.633445
-ROW canonical 735.0 9.938372 9.818575
+METHOD canonical nodes=2322 orig=1298 detail=inserted 1024: coarse-topo 1019, hormann-topo 5, tension-heights nonP1 999/1024, coplanar-p1 25, closedct 0/0, clamps 0/0, wall zero-datum 0/0
+RINGDIAG canonical level=10.0 centroid_world_m=780.0,408.0 interior=0/0 free=0 guided=0 reject=no_free_nodes_inside
+ROW canonical 700.0 8.431973 7.839772
+ROW canonical 702.5 8.426359 7.928374
+ROW canonical 705.0 8.420745 8.025204
+ROW canonical 707.5 8.525596 8.130498
+ROW canonical 710.0 8.645279 8.244421
+ROW canonical 712.5 8.764962 8.367048
+ROW canonical 715.0 8.884645 8.498355
+ROW canonical 717.5 9.004328 8.638209
+ROW canonical 720.0 9.124011 8.786358
+ROW canonical 722.5 9.245775 8.942422
+ROW canonical 725.0 9.377237 9.105886
+ROW canonical 727.5 9.508635 9.276098
+ROW canonical 730.0 9.632654 9.452262
+ROW canonical 732.5 9.756674 9.633445
+ROW canonical 735.0 9.880693 9.818575
 ROW canonical 737.5 10.000000 10.006451
 ROW canonical 740.0 10.000000 10.195749
 ROW canonical 742.5 10.000000 10.385039
@@ -116,21 +117,21 @@ ROW canonical 815.0 10.000000 10.572799
 ROW canonical 817.5 10.000000 10.385039
 ROW canonical 820.0 10.000000 10.195749
 ROW canonical 822.5 10.000000 10.006451
-ROW canonical 825.0 9.922150 9.818575
-ROW canonical 827.5 9.841224 9.633445
-ROW canonical 830.0 9.760298 9.452262
-ROW canonical 832.5 9.679373 9.276098
-ROW canonical 835.0 9.598447 9.105886
-ROW canonical 837.5 9.517522 8.942422
-ROW canonical 840.0 9.436596 8.786358
-ROW canonical 842.5 9.355670 8.638209
-ROW canonical 845.0 9.274745 8.498355
-ROW canonical 847.5 9.193819 8.367048
-ROW canonical 850.0 9.112894 8.244421
-ROW canonical 852.5 9.031968 8.130498
-ROW canonical 855.0 8.993343 8.025204
-ROW canonical 857.5 8.956247 7.928374
-ROW canonical 860.0 8.919151 7.839772
+ROW canonical 825.0 9.936761 9.818575
+ROW canonical 827.5 9.871025 9.633445
+ROW canonical 830.0 9.805288 9.452262
+ROW canonical 832.5 9.739551 9.276098
+ROW canonical 835.0 9.673814 9.105886
+ROW canonical 837.5 9.608078 8.942422
+ROW canonical 840.0 9.542341 8.786358
+ROW canonical 842.5 9.476604 8.638209
+ROW canonical 845.0 9.410867 8.498355
+ROW canonical 847.5 9.345131 8.367048
+ROW canonical 850.0 9.279394 8.244421
+ROW canonical 852.5 9.213657 8.130498
+ROW canonical 855.0 9.147344 8.025204
+ROW canonical 857.5 9.081009 7.928374
+ROW canonical 860.0 9.014675 7.839772
 METRIC canonical inside=31 shelf=31 maxz=10.0000 truthcenter=12.1631 frac=0.000
 METHOD strip nodes=1312 orig=1298 detail=refined 14, relaxed 1, hormann-strip 14
 ROW strip 700.0 9.423582 7.839772
@@ -199,7 +200,8 @@ ROW strip 855.0 9.283141 8.025204
 ROW strip 857.5 9.226860 7.928374
 ROW strip 860.0 9.170579 7.839772
 METRIC strip inside=31 shelf=31 maxz=10.0000 truthcenter=12.1631 frac=0.000
-METHOD tension nodes=2884 orig=1298 detail=free 1586, pcg 186, evidence nonP1 1516/1586, coplanar-p1 70, closedct 1/7, clamps 0/0, wall copied 0/0 zero-datum 0
+METHOD tension nodes=2884 orig=1298 detail=free 1586, pcg 186, evidence nonP1 1516/1586, coplanar-p1 70, closedct 1/7, clamps 0/0, wall zero-datum 0/0
+RINGDIAG tension level=10.0 centroid_world_m=780.0,408.0 interior=0/0 free=7 guided=7 reject=accepted
 ROW tension 700.0 8.654165 7.839772
 ROW tension 702.5 8.621747 7.928374
 ROW tension 705.0 8.610839 8.025204

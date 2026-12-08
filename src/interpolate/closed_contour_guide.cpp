@@ -52,17 +52,21 @@ std::vector<Segment> ringBoundary(const ContourLine &line)
   return out;
 }
 
-bool hasInteriorEvidence(const ContourGraph &graph, std::size_t lineIndex, const SparseChart &chart,
-                         const std::vector<Segment> &boundary)
+struct InteriorEvidenceCount
 {
+  int soundings = 0;
+  int contourVertices = 0;
+};
+
+InteriorEvidenceCount countInteriorEvidence(const ContourGraph &graph, std::size_t lineIndex, const SparseChart &chart,
+                                            const std::vector<Segment> &boundary)
+{
+  InteriorEvidenceCount out;
   auto inside = [&boundary](Point p)
   { return boundaryContainsPoint(boundary, static_cast<double>(p.x), static_cast<double>(p.y)); };
   for (const Sounding &s : chart.soundings)
   {
-    if (inside(s.pos))
-    {
-      return true;
-    }
+    out.soundings += inside(s.pos) ? 1 : 0;
   }
   for (std::size_t k = 0; k < graph.lines.size(); ++k)
   {
@@ -72,13 +76,10 @@ bool hasInteriorEvidence(const ContourGraph &graph, std::size_t lineIndex, const
     }
     for (const Point &p : graph.lines[k].pts)
     {
-      if (inside(p))
-      {
-        return true;
-      }
+      out.contourVertices += inside(p) ? 1 : 0;
     }
   }
-  return false;
+  return out;
 }
 
 double medianOf(std::vector<double> values)
@@ -158,14 +159,6 @@ SlopeVote exteriorSlopeVote(const RingScan &scan)
   return vote;
 }
 
-double exteriorSlopeMedian(const RingScan &scan, bool &valid)
-{
-  const SlopeVote vote = exteriorSlopeVote(scan);
-  const std::size_t need = std::max<std::size_t>(3, scan.boundary->size() / 4);
-  valid = vote.slopes.size() >= need && (vote.negative == 0 || vote.positive == 0);
-  return valid ? medianOf(vote.slopes) : 0.0;
-}
-
 double ringDistanceM(const SegmentIndex &index, const Quantizer &q, Point p)
 {
   std::array<double, 2> near{};
@@ -224,48 +217,146 @@ void applyRingTargets(const ContourLine &line, double slopeOut, const RingMember
   }
 }
 
-bool guideOneRing(const RingScan &scan, const CdtInput &input, int originalNodeCount, ClosedContourGuidance &out)
+struct RingEvalInput
 {
-  bool valid = false;
-  const double slopeOut = exteriorSlopeMedian(scan, valid);
-  if (!valid || std::abs(slopeOut) <= 1e-8)
+  const RingScan *scan = nullptr;
+  const ContourGraph *graph = nullptr;
+  std::size_t lineIndex = 0;
+  const SparseChart *chart = nullptr;
+  const CdtInput *input = nullptr;
+  int originalNodeCount = 0;
+};
+
+ClosedContourRingDiagnostic ringLocation(const ContourLine &line, std::size_t lineIndex, const Quantizer &q)
+{
+  ClosedContourRingDiagnostic out;
+  out.level = line.level;
+  out.lineIndex = static_cast<int>(lineIndex);
+  out.vertices = static_cast<int>(line.pts.size());
+  for (const Point &p : line.pts)
   {
+    out.centroidX += p.x / static_cast<std::int64_t>(line.pts.size());
+    out.centroidY += p.y / static_cast<std::int64_t>(line.pts.size());
+  }
+  out.centroidWorldX = q.toWorldX(out.centroidX);
+  out.centroidWorldY = q.toWorldY(out.centroidY);
+  return out;
+}
+
+void fillSlopeDiagnostic(const RingScan &scan, ClosedContourRingDiagnostic &diag)
+{
+  const SlopeVote vote = exteriorSlopeVote(scan);
+  diag.slopeSamples = static_cast<int>(vote.slopes.size());
+  diag.slopeSamplesNeeded = static_cast<int>(std::max<std::size_t>(3, scan.boundary->size() / 4));
+  diag.negativeSlopes = vote.negative;
+  diag.positiveSlopes = vote.positive;
+  diag.medianExteriorSlope = vote.slopes.empty() ? 0.0 : medianOf(vote.slopes);
+}
+
+ClosedContourReject classifyRing(const RingScan &scan, ClosedContourRingDiagnostic &diag)
+{
+  if (scan.line->pts.size() < 6)
+  {
+    return ClosedContourReject::TooShort;
+  }
+  if (diag.interiorSoundings > 0 || diag.interiorContourVertices > 0)
+  {
+    return ClosedContourReject::InteriorEvidence;
+  }
+  fillSlopeDiagnostic(scan, diag);
+  if (diag.slopeSamples < diag.slopeSamplesNeeded)
+  {
+    return ClosedContourReject::InsufficientSlopeSamples;
+  }
+  if (diag.negativeSlopes > 0 && diag.positiveSlopes > 0)
+  {
+    return ClosedContourReject::MixedSlopeSign;
+  }
+  return std::abs(diag.medianExteriorSlope) <= 1e-8 ? ClosedContourReject::ZeroSlope : ClosedContourReject::None;
+}
+
+bool guideOneRing(const RingEvalInput &ctx, ClosedContourDiagnostics &out)
+{
+  const RingScan &scan = *ctx.scan;
+  ClosedContourRingDiagnostic diag = ringLocation(*scan.line, ctx.lineIndex, *scan.q);
+  const InteriorEvidenceCount evidence = countInteriorEvidence(*ctx.graph, ctx.lineIndex, *ctx.chart, *scan.boundary);
+  diag.interiorSoundings = evidence.soundings;
+  diag.interiorContourVertices = evidence.contourVertices;
+  diag.reject = classifyRing(scan, diag);
+  const RingMembers members = freeRingMembers(*scan.boundary, *scan.q, *ctx.input, ctx.originalNodeCount);
+  diag.freeNodesInside = static_cast<int>(members.items.size());
+  if (diag.reject == ClosedContourReject::None && members.items.empty())
+  {
+    diag.reject = ClosedContourReject::NoFreeNodes;
+  }
+  else if (diag.reject == ClosedContourReject::None && members.radiusM <= 1e-6)
+  {
+    diag.reject = ClosedContourReject::DegenerateRadius;
+  }
+  if (diag.reject != ClosedContourReject::None)
+  {
+    out.rings.push_back(diag);
     return false;
   }
-  const RingMembers members = freeRingMembers(*scan.boundary, *scan.q, input, originalNodeCount);
-  if (members.items.empty() || members.radiusM <= 1e-6)
-  {
-    return false;
-  }
-  applyRingTargets(*scan.line, slopeOut, members, out);
+  const int guidedBefore = out.guidance.nodes;
+  applyRingTargets(*scan.line, diag.medianExteriorSlope, members, out.guidance);
+  diag.guidedNodes = out.guidance.nodes - guidedBefore;
+  out.rings.push_back(diag);
   return true;
 }
 
 } // namespace
 
-ClosedContourGuidance detectClosedContourGuidance(const TinField &baseTin, const SparseChart &chart, const Quantizer &q,
-                                                  const CdtInput &input, int originalNodeCount)
+const char *closedContourRejectName(ClosedContourReject reason)
 {
-  ClosedContourGuidance out{std::vector<bool>(input.nodes.size(), false), std::vector<double>(input.nodes.size(), 0.0),
-                            0, 0};
+  switch (reason)
+  {
+  case ClosedContourReject::None:
+    return "accepted";
+  case ClosedContourReject::TooShort:
+    return "too_short";
+  case ClosedContourReject::InteriorEvidence:
+    return "interior_evidence";
+  case ClosedContourReject::InsufficientSlopeSamples:
+    return "insufficient_slope_samples";
+  case ClosedContourReject::MixedSlopeSign:
+    return "mixed_slope_sign";
+  case ClosedContourReject::ZeroSlope:
+    return "zero_slope";
+  case ClosedContourReject::NoFreeNodes:
+    return "no_free_nodes_inside";
+  case ClosedContourReject::DegenerateRadius:
+    return "degenerate_radius";
+  }
+  return "unknown";
+}
+
+ClosedContourDiagnostics diagnoseClosedContourGuidance(const TinField &baseTin, const SparseChart &chart,
+                                                       const Quantizer &q, const CdtInput &input, int originalNodeCount)
+{
+  ClosedContourDiagnostics out;
+  out.guidance = ClosedContourGuidance{std::vector<bool>(input.nodes.size(), false),
+                                       std::vector<double>(input.nodes.size(), 0.0), 0, 0};
   const ContourGraph graph = buildContourGraph(chart);
   const Dcel dcel = buildDcel(baseTin.ct);
   for (std::size_t lineIndex = 0; lineIndex < graph.lines.size(); ++lineIndex)
   {
     const ContourLine &line = graph.lines[lineIndex];
-    if (!line.closed || line.pts.size() < 6)
+    if (!line.closed)
     {
       continue;
     }
     const std::vector<Segment> boundary = ringBoundary(line);
-    if (hasInteriorEvidence(graph, lineIndex, chart, boundary))
-    {
-      continue;
-    }
     const RingScan scan{&baseTin, &dcel, &line, &boundary, &q};
-    guideOneRing(scan, input, originalNodeCount, out);
+    guideOneRing(RingEvalInput{&scan, &graph, lineIndex, &chart, &input, originalNodeCount}, out);
   }
   return out;
+}
+
+ClosedContourGuidance detectClosedContourGuidance(const TinField &baseTin, const SparseChart &chart, const Quantizer &q,
+                                                  const CdtInput &input, int originalNodeCount)
+{
+  return diagnoseClosedContourGuidance(baseTin, chart, q, input, originalNodeCount).guidance;
 }
 
 } // namespace leadline

@@ -62,6 +62,8 @@ struct SurfaceParams
 
 // One built product surface and the isobaths sliced from it. `detail` is the CLI summary tail; an
 // empty detail means the legacy terse naive summary. The land mask is the exact mask used by slicing.
+// Canonical uses the scheduler only for insertion topology; its registered product heights are solved
+// by the derivative-aware tension spline on that same mesh.
 struct SurfaceBuild
 {
   TinField tin;
@@ -71,7 +73,7 @@ struct SurfaceBuild
   std::vector<bool> landMask;
   std::string detail;
   TensionSurfaceStats tensionStats;         // zero for non-tension methods
-  std::vector<std::uint8_t> heightEvidence; // tension: height_evidence bits, empty otherwise
+  std::vector<std::uint8_t> heightEvidence; // height_evidence bits where the method audits them
 };
 
 using SurfaceBuildFn = SurfaceBuild (*)(const SparseChart &, const SurfaceParams &);
@@ -174,6 +176,12 @@ struct CanonicalSurface
 // Build the canonical surface from a chart. Deterministic: identical input gives the same
 // insertions and the same TIN.
 [[nodiscard]] CanonicalSurface buildCanonicalSurface(const SparseChart &chart, const SchedulerParams &params = {});
+
+// Solve the registered product heights on a scheduler-built canonical mesh. The scheduler owns only
+// insertion topology; the returned tension result owns the shape-bearing heights and their evidence audit.
+[[nodiscard]] TensionSurfaceResult solveCanonicalProductHeights(const CanonicalSurface &surface,
+                                                                const TinField &baseTin, const SparseChart &chart,
+                                                                const TensionSurfaceParams &params = {});
 
 // Full canonical-mode densify pipeline: build the canonical surface, then slice it exactly like the
 // naive path. surfaceOut carries the provenance/stats for callers; maskOut, when given, receives the

@@ -349,6 +349,33 @@ LL_TEST(verif_blind_pit_tension_continues_slope_downward)
   CHECK(derivativeEvidence == surface.tensionStats.closedContourNodes);
 }
 
+// #191 product wiring: the registered canonical method may use the scheduler only for topology; every
+// inserted height is then solved and audited by the derivative-aware tension spline on that same mesh.
+LL_TEST(verif_blind_pit_canonical_heights_use_tension_evidence)
+{
+  const VerifSeabedParams p;
+  const SparseChart chart = makeBlindPitChart(p);
+  SurfaceParams params;
+  params.densify.maxDepth = 0.0;
+  params.tension.minSpacingM = 10.0;
+  params.tension.maxSpacingM = 40.0;
+  params.tension.maxFreeNodes = 12000;
+  params.tension.odtIters = 1;
+  params.tension.harmonicWarmIters = 40;
+  params.tension.pcgIters = 80;
+  const SurfaceBuild surface = buildSurface(chart, surface::SurfaceMethod::Canonical, params);
+  REQUIRE(surface.tensionStats.freeNodes > 0);
+  CHECK(surface.tensionStats.nonP1FreeNodes > 0);
+  CHECK(surface.tensionStats.nonP1FreeNodes + surface.tensionStats.coplanarFreeNodes == surface.tensionStats.freeNodes);
+  REQUIRE(surface.heightEvidence.size() == surface.input.nodes.size());
+  int tensionEvidence = 0;
+  for (std::size_t i = static_cast<std::size_t>(surface.originalNodeCount); i < surface.heightEvidence.size(); ++i)
+  {
+    tensionEvidence += (surface.heightEvidence[i] & height_evidence::kTensionSpline) != 0 ? 1 : 0;
+  }
+  CHECK(tensionEvidence == surface.tensionStats.freeNodes);
+}
+
 LL_TEST(verif_chart_deterministic)
 {
   const VerifSeabedParams p;

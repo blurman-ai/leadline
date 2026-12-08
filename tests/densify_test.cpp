@@ -253,9 +253,9 @@ LL_TEST(densify_surface_tension_matches_viewer_worker_pipeline)
   CHECK(productBytes.str() == viewerBytes.str());
 }
 
-// #191: the registry tension entry applies the same wall input contract as the base builder.
-// In this two-sided-water fixture the copied depth must be non-zero rather than the input stub.
-LL_TEST(densify_surface_tension_resolves_wall_depth_placeholders)
+// #191/#192 boundary: the registry tension entry keeps untyped walls at coastline datum 0 even in
+// a two-sided-water fixture. Geometry must not infer wall type from neighbouring depths.
+LL_TEST(densify_surface_tension_keeps_untyped_wall_at_zero)
 {
   SparseChart chart;
   for (int j = 0; j < 5; ++j)
@@ -285,13 +285,12 @@ LL_TEST(densify_surface_tension_resolves_wall_depth_placeholders)
       continue;
     }
     ++wallNodes;
-    CHECK(surface.input.depth[i] != 0.0);
-    CHECK(surface.input.depth[i] >= 10.0 && surface.input.depth[i] <= 14.0);
+    CHECK(surface.input.depth[i] == 0.0);
   }
   CHECK(wallNodes > 0);
   CHECK(surface.tensionStats.wallNodes == wallNodes);
   CHECK(surface.tensionStats.wallDepthPlaceholders == wallNodes);
-  CHECK(surface.tensionStats.wallDepthResolved == wallNodes);
+  CHECK(surface.tensionStats.wallDepthResolved == 0);
 }
 
 // #191 author correction: on real ENC most WALL polylines are COALNE. With chart evidence only on the

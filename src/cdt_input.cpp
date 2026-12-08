@@ -7,7 +7,6 @@
 #include <vector>
 
 #include "depare_contour.h"
-#include "predicates.h"
 
 namespace leadline
 {
@@ -43,100 +42,6 @@ void addConstraint(CdtInput &in, NodeIndex &idx, const Segment &seg, double d, b
   {
     in.constraints.push_back(ConstraintSegment{ia, ib, wall});
   }
-}
-
-std::vector<std::vector<int>> buildNodeAdjacency(const Dcel &dcel)
-{
-  std::vector<std::vector<int>> adjacency(dcel.vertices.size());
-  for (std::size_t h = 0; h < dcel.halfEdges.size(); ++h)
-  {
-    const int u = dcel.halfEdges[h].origin;
-    const int v = halfEdgeDest(dcel, static_cast<int>(h));
-    if (u < 0 || v < 0)
-    {
-      continue;
-    }
-    adjacency[static_cast<std::size_t>(u)].push_back(v);
-    adjacency[static_cast<std::size_t>(v)].push_back(u);
-  }
-  return adjacency;
-}
-
-std::int64_t sqDist(const Point &a, const Point &b)
-{
-  const std::int64_t dx = a.x - b.x;
-  const std::int64_t dy = a.y - b.y;
-  return dx * dx + dy * dy;
-}
-
-std::vector<int> wallReferenceNeighbors(const CdtInput &in)
-{
-  std::vector<int> ref(in.nodes.size(), -1);
-  for (const ConstraintSegment &c : in.constraints)
-  {
-    if (!c.wall)
-    {
-      continue;
-    }
-    if (ref[static_cast<std::size_t>(c.u)] < 0 || c.v < ref[static_cast<std::size_t>(c.u)])
-    {
-      ref[static_cast<std::size_t>(c.u)] = c.v;
-    }
-    if (ref[static_cast<std::size_t>(c.v)] < 0 || c.u < ref[static_cast<std::size_t>(c.v)])
-    {
-      ref[static_cast<std::size_t>(c.v)] = c.u;
-    }
-  }
-  return ref;
-}
-
-struct WallOneRingEvidence
-{
-  int positive = -1;
-  int negative = -1;
-  int nearest = -1;
-};
-
-void updateNearest(int &best, std::int64_t &bestD2, int candidate, std::int64_t d2)
-{
-  if (best < 0 || d2 < bestD2 || (d2 == bestD2 && candidate < best))
-  {
-    best = candidate;
-    bestD2 = d2;
-  }
-}
-
-// Nearest non-wall nodes around v, split by exact side of the incident wall segment v→ref. A non-wall
-// neighbour on only one side means the other side is empty dry land under #107, not evidence to copy.
-WallOneRingEvidence scanWallOneRing(const Dcel &dcel, const std::vector<std::vector<int>> &adjacency,
-                                    const std::vector<bool> &wallNode, int v, int ref)
-{
-  WallOneRingEvidence out;
-  std::int64_t posD2 = 0;
-  std::int64_t negD2 = 0;
-  std::int64_t nearestD2 = 0;
-  const Point &pv = dcel.vertices[static_cast<std::size_t>(v)];
-  const Point &pr = dcel.vertices[static_cast<std::size_t>(ref)];
-  for (const int w : adjacency[static_cast<std::size_t>(v)])
-  {
-    if (wallNode[static_cast<std::size_t>(w)])
-    {
-      continue;
-    }
-    const Point &pw = dcel.vertices[static_cast<std::size_t>(w)];
-    const std::int64_t d2 = sqDist(pv, pw);
-    const int side = orient2d(pv, pr, pw);
-    if (side > 0)
-    {
-      updateNearest(out.positive, posD2, w, d2);
-    }
-    else if (side < 0)
-    {
-      updateNearest(out.negative, negD2, w, d2);
-    }
-    updateNearest(out.nearest, nearestD2, w, d2);
-  }
-  return out;
 }
 
 } // namespace
@@ -178,31 +83,18 @@ CdtInput cdtInputFromChart(const SparseChart &chart)
   return in;
 }
 
-int resolveWallNodeDepth(const Dcel &dcel, CdtInput &in)
+int resolveWallNodeDepth(const Dcel &, CdtInput &in)
 {
-  if (std::none_of(in.wallNode.begin(), in.wallNode.end(), [](bool w) { return w; }))
+  // Until #192 writes wall type into the chart, every WALL is treated with the dominant ENC/COALNE
+  // semantics: coastline datum 0. Geometry must not infer quay-versus-coastline from neighbouring water.
+  for (std::size_t v = 0; v < in.wallNode.size(); ++v)
   {
-    return 0;
-  }
-  const auto adjacency = buildNodeAdjacency(dcel);
-  const std::vector<int> refs = wallReferenceNeighbors(in);
-  int resolved = 0;
-  for (int v = 0; v < static_cast<int>(in.wallNode.size()); ++v)
-  {
-    const int ref = refs[static_cast<std::size_t>(v)];
-    if (!in.wallNode[static_cast<std::size_t>(v)] || ref < 0)
+    if (in.wallNode[v])
     {
-      continue;
+      in.depth[v] = 0.0;
     }
-    const WallOneRingEvidence evidence = scanWallOneRing(dcel, adjacency, in.wallNode, v, ref);
-    if (evidence.positive < 0 || evidence.negative < 0 || evidence.nearest < 0)
-    {
-      continue; // empty dry side: coastline datum stays 0 until the format carries wall type
-    }
-    in.depth[static_cast<std::size_t>(v)] = in.depth[static_cast<std::size_t>(evidence.nearest)];
-    ++resolved;
   }
-  return resolved;
+  return 0;
 }
 
 } // namespace leadline

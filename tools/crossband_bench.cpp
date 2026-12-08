@@ -990,6 +990,7 @@ void configureHoldoutOptions(const Args &args, const SparseChart &chart, StripBe
   if (method == surface::SurfaceMethod::Canonical)
   {
     opts.densify = StripDensify::Scheduler;
+    opts.tensionParams = args.surface.tension;
   }
   else if (method == surface::SurfaceMethod::Tension)
   {

@@ -360,19 +360,45 @@ SurfaceBuild buildStripEntry(const SparseChart &chart, const SurfaceParams &para
   return out;
 }
 
+TensionOdtCache canonicalHeightCache(const CanonicalSurface &surface)
+{
+  TensionOdtCache cache;
+  cache.input = surface.input;
+  cache.ct = surface.tin.ct;
+  cache.initTin = surface.tin;
+  cache.originalNodes = surface.originalNodeCount;
+  cache.freeNodes = static_cast<int>(surface.input.nodes.size()) - surface.originalNodeCount;
+  for (int i = 0; i < surface.originalNodeCount; ++i)
+  {
+    const std::size_t idx = static_cast<std::size_t>(i);
+    cache.wallNodes += surface.input.wallNode[idx] ? 1 : 0;
+    cache.wallDepthPlaceholders += surface.input.wallNode[idx] && surface.input.depth[idx] == 0.0 ? 1 : 0;
+  }
+  cache.wallDepthResolved = 0;
+  return cache;
+}
+
 SurfaceBuild buildCanonicalEntry(const SparseChart &chart, const SurfaceParams &params)
 {
-  CanonicalSurface canonical;
+  const CanonicalSurface canonical = buildCanonicalSurface(chart, params.scheduler);
+  const BaseTin base = buildBaseTin(chart);
+  const TensionSurfaceResult heights = solveCanonicalProductHeights(canonical, base.tin, chart, params.tension);
   SurfaceBuild out;
-  canonical = buildCanonicalSurface(chart, params.scheduler);
-  out.isobaths = sliceChartSurface(canonical.tin, chart, params.densify, params.densify.adaptive, &out.landMask);
-  const SchedulerStats &st = canonical.stats;
   out.originalNodeCount = canonical.originalNodeCount;
-  out.detail = "inserted " + std::to_string(st.inserted) + ": coarse-p1 " + std::to_string(st.insertedCoarse) +
-               ", hormann-strip " + std::to_string(st.insertedEars);
-  out.input = std::move(canonical.input);
-  out.tin = std::move(canonical.tin);
-  out.heightEvidence = std::move(canonical.heightEvidence);
+  const SchedulerStats &st = canonical.stats;
+  const TensionSurfaceStats &ts = heights.stats;
+  out.detail = "inserted " + std::to_string(st.inserted) + ": coarse-topo " + std::to_string(st.insertedCoarse) +
+               ", hormann-topo " + std::to_string(st.insertedEars) + ", tension-heights nonP1 " +
+               std::to_string(ts.nonP1FreeNodes) + "/" + std::to_string(ts.freeNodes) + ", coplanar-p1 " +
+               std::to_string(ts.coplanarFreeNodes) + ", closedct " + std::to_string(ts.closedContourPockets) + "/" +
+               std::to_string(ts.closedContourNodes) + ", clamps " + std::to_string(ts.bracketClamped) + "/" +
+               std::to_string(ts.depareClamped) + ", wall zero-datum " + std::to_string(ts.wallDepthPlaceholders) +
+               "/" + std::to_string(ts.wallNodes);
+  out.input = heights.input;
+  out.tin = heights.tin;
+  out.tensionStats = ts;
+  out.heightEvidence = heights.heightEvidence;
+  sliceBuiltSurface(out, chart, params);
   return out;
 }
 
@@ -387,9 +413,8 @@ SurfaceBuild buildTensionEntry(const SparseChart &chart, const SurfaceParams &pa
                ", evidence nonP1 " + std::to_string(ts.nonP1FreeNodes) + "/" + std::to_string(ts.freeNodes) +
                ", coplanar-p1 " + std::to_string(ts.coplanarFreeNodes) + ", closedct " +
                std::to_string(ts.closedContourPockets) + "/" + std::to_string(ts.closedContourNodes) + ", clamps " +
-               std::to_string(ts.bracketClamped) + "/" + std::to_string(ts.depareClamped) + ", wall copied " +
-               std::to_string(ts.wallDepthResolved) + "/" + std::to_string(ts.wallDepthPlaceholders) + " zero-datum " +
-               std::to_string(ts.wallDepthPlaceholders - ts.wallDepthResolved);
+               std::to_string(ts.bracketClamped) + "/" + std::to_string(ts.depareClamped) + ", wall zero-datum " +
+               std::to_string(ts.wallDepthPlaceholders) + "/" + std::to_string(ts.wallNodes);
   out.input = std::move(tension.input);
   out.tin = std::move(tension.tin);
   out.tensionStats = ts;
@@ -406,6 +431,12 @@ const std::array<SurfaceMethodInfo, 4> kSurfaceMethods{{
 }};
 
 } // namespace
+
+TensionSurfaceResult solveCanonicalProductHeights(const CanonicalSurface &surface, const TinField &baseTin,
+                                                  const SparseChart &chart, const TensionSurfaceParams &params)
+{
+  return solveTensionSurface(canonicalHeightCache(surface), baseTin, chart, params);
+}
 
 const std::array<SurfaceMethodInfo, 4> &surfaceMethodRegistry() { return kSurfaceMethods; }
 

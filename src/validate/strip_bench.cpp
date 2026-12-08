@@ -603,16 +603,25 @@ void applyOracle(SparseChart &heldChart, const StripBenchOptions &opts, StripBen
   res.oracleCount = static_cast<int>(res.oracleSoundings.size());
 }
 
-// The canonical surface (#153) on the thinned chart: the scheduler's own TIN, with the appended tail
+// The canonical surface on the thinned chart: scheduler topology, with product tension heights unless a raw ablation
 // kept as provenance for the bench result.
 Stage4Mesh buildScheduledMesh(const SparseChart &heldChart, const StripBenchOptions &opts, StripBenchResult &res)
 {
   CanonicalSurface surf = buildCanonicalSurface(heldChart, opts.schedulerParams);
   res.schedulerStats = surf.stats;
   const std::size_t orig = static_cast<std::size_t>(surf.originalNodeCount);
-  res.steinerNodes.assign(surf.input.nodes.begin() + static_cast<std::ptrdiff_t>(orig), surf.input.nodes.end());
-  res.steinerDepth.assign(surf.input.depth.begin() + static_cast<std::ptrdiff_t>(orig), surf.input.depth.end());
-  return canonicalMesh(heldChart, surf);
+  const bool rawControl = opts.schedulerParams.coarseOnly || opts.schedulerParams.earsOnly;
+  if (rawControl)
+  {
+    res.steinerNodes.assign(surf.input.nodes.begin() + static_cast<std::ptrdiff_t>(orig), surf.input.nodes.end());
+    res.steinerDepth.assign(surf.input.depth.begin() + static_cast<std::ptrdiff_t>(orig), surf.input.depth.end());
+    return canonicalMesh(heldChart, surf);
+  }
+  const Stage4Mesh base = buildMeshFromChart(heldChart);
+  const TensionSurfaceResult heights = solveCanonicalProductHeights(surf, base.tin, heldChart, opts.tensionParams);
+  res.steinerNodes.assign(heights.input.nodes.begin() + static_cast<std::ptrdiff_t>(orig), heights.input.nodes.end());
+  res.steinerDepth.assign(heights.input.depth.begin() + static_cast<std::ptrdiff_t>(orig), heights.input.depth.end());
+  return buildMeshFromCdtInput(heights.input, base.quant, heldChart);
 }
 
 Stage4Mesh buildTensionMesh(const SparseChart &heldChart, const TensionSurfaceParams &params, StripBenchResult &res)
@@ -649,7 +658,7 @@ Stage4Mesh buildStripMesh(const SparseChart &heldChart, const StripBenchOptions 
 
 // The thinned-chart surface. Naive: the production P1 mesh (#145 baseline, unchanged path).
 // StripRefine (#146): strip-refined with profile-z Steiner points. StripRelax (#147): additionally
-// relaxed toward interior soundings. Scheduler (#153): the canonical surface. Fills the stats and the
+// relaxed toward interior soundings. Scheduler: the canonical product surface. Fills the stats and the
 // final Steiner tail into `res`.
 Stage4Mesh buildDensifiedMesh(const SparseChart &heldChart, const StripBenchOptions &opts, StripBenchResult &res)
 {

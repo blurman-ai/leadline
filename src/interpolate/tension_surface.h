@@ -50,7 +50,7 @@ struct TensionSurfaceStats
   int depareClamped = 0;
   int wallNodes = 0;             // original nodes first created by wall constraints
   int wallDepthPlaceholders = 0; // of those, still carrying the input placeholder depth 0
-  int wallDepthResolved = 0;     // two-sided wall nodes copied from nearest non-wall depth evidence
+  int wallDepthResolved = 0;     // legacy copied-count audit; untyped walls are not copied before #192
   int coplanarFreeNodes = 0;     // final |z - zP1| <= 1 cm: resolution-only despite the solve
   int nonP1FreeNodes = 0;        // final heights measurably departing from coplanar P1
   int closedContourPockets = 0;  // closed single-rung pockets with consistent exterior-slope evidence

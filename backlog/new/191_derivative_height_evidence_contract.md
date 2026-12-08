@@ -70,14 +70,14 @@ qualitative requirements):
 
 ## Definition of Done
 - [x] Blind-pit fixture exists, is truth-clean, and the new surface passes its slope-continuation/non-shelf acceptance before broader evidence is run.
-- [x] One documented Stage-4 height architecture is implemented or a precise blocker is recorded; “CT exists elsewhere” is not closure.
+- [ ] One documented Stage-4 height architecture is implemented or a precise blocker is recorded; “CT exists elsewhere” is not closure.
 - [x] Every inserted/free vertex height carries an explicit evidence class; audit/summary proves the coplanar/P1 fraction and nonzero height-effect coverage.
 - [x] The wall-depth input contract is fixed or ruled out with evidence; no accidental depth-zero wall nodes participate in the height solve.
 - [x] Slope-continuation regression test detects the artificial-shelf failure mode.
-- [x] Focused GR3CFQQK evidence is archived under `backlog/glm/derivative_height_contract/` and shows naive/old canonical/new surface/truth.
-- [x] Corpus or probe evidence compares naive, geometry-only insertion, and the new derivative-aware mechanism; the report states whether height evidence earns anything beyond mesh resolution.
-- [x] Debug `ctest` green; scoped lint green; no regression in exact-predicate/originals/bracket invariants.
-- [x] DECISIONS.md records the chosen architecture, rejected alternatives, and what must be re-run next. #172 remains open pending the new author gate.
+- [ ] Focused GR3CFQQK evidence is archived under `backlog/glm/derivative_height_contract/` and shows naive/old canonical/new surface/truth.
+- [ ] Corpus or probe evidence compares naive, geometry-only insertion, and the new derivative-aware mechanism; the report states whether height evidence earns anything beyond mesh resolution.
+- [ ] Debug `ctest` green; scoped lint green; no regression in exact-predicate/originals/bracket invariants.
+- [ ] DECISIONS.md records the chosen architecture, rejected alternatives, and what must be re-run next. #172 remains open pending the new author gate.
 
 ## Rules
 Work in branch `t/191-*` (own worktree). Stay inside **Touches**; report necessary deviations exactly. Do not merge, do not create a PR, do not push master. Commit and push only the `t/191-*` branch. Clean-room, TIN-only, exact predicates, advisory framing — CLAUDE.md §1–§6 apply unchanged.
@@ -85,87 +85,32 @@ Work in branch `t/191-*` (own worktree). Stay inside **Touches**; report necessa
 
 ---
 
-## How it works
+## Current implementation state (2026-12-09, not closure)
 
-The Stage-4 shape-bearing height architecture is the existing dense-TIN tensioned continuous-curvature
-spline. Insertion/scheduling machinery may refine topology, but coplanar P1 heights are only resolution
-scaffolding. `src/interpolate/closed_contour_guide.{h,cpp}` detects closed single-rung contour pockets
-whose interior has no chart sounding or contour evidence and whose exterior base-TIN slope has one
-consistent sign. For those pockets it derives inward continuation targets from the exterior derivative
-and adds them as soft quadratic guidance inside the existing tension solve. This is not another surface
-method and does not read hidden truth; bracket and DEPARE clamps still apply after the solve.
+The ticket was briefly moved to `completed/`; that was premature and has been reversed. What exists now:
 
-`src/interpolate/height_evidence.h` defines the auditable evidence bits. `TensionSurfaceResult` carries
-one bitset per augmented input node; original chart nodes remain zero. Tension inserted/free nodes start
-as `kTensionSpline`; closed-contour-guided nodes also carry `kClosedContourDerivative`; bank/pit guidance
-keeps its own bit; coplanar resolution-only nodes are counted separately by comparing final height with
-the base P1 plane at one-centimetre tolerance. Canonical and strip surfaces classify their inserted
-vertices as coarse-P1 or Hörmann-strip evidence so downstream audits do not mistake resolution insertion
-for shape evidence.
+- the truth-clean blind-pit fixture and the slope-continuation regression are real and retained;
+- `--surface tension` still proves the controlled mechanism: in the blind pit it has seven qualifying free
+  nodes inside the closed 10 m ring, accepts the ring, removes the artificial shelf, and reaches 31.2% of the
+  hidden centre depression without truth leakage;
+- the registered `canonical` product entry now uses the insertion scheduler only as topology/scaffolding and
+  solves inserted-node heights with the derivative-aware tension spline on that same mesh, without changing
+  the registry selection or product default. On the blind fixture this audit is `nonP1 999/1024`, so the
+  height-solve wiring itself is real;
+- however the canonical scheduler topology still inserts **no free node inside the blind ring**:
+  `RINGDIAG canonical ... free=0 ... reject=no_free_nodes_inside`. Consequently canonical remains on the
+  10 m shelf there (`31/31`, recovery 0). The precise open blocker is therefore not the height solver but the
+  insertion-topology contract: unless derivative-relevant blind pockets receive degrees of freedom, a height
+  solve has nothing to shape. This must be repaired architecturally, not by a fixture-specific coordinate hack;
+- untyped ENC/COALNE walls now remain at coastline datum 0 in surface paths. Geometry no longer infers wall
+  type from water on two sides. The stub-depth/every-caller-must-resolve protocol is still leaky and full
+  typed-wall repair belongs to #192 item 1;
+- exact GR3 holdout-ring diagnostics are archived in
+  `backlog/glm/derivative_height_contract/gr3_ring_diagnostic.txt`. They show that the hidden 10 m reference is
+  a broad multi-line feature, not one blind single-rung pocket; rings intersecting it are rejected because
+  chart evidence exists inside them. The single accepted ring in the exact run is unrelated to the hidden
+  reference. Thus the earlier `closedct 1/1` did not demonstrate value on the actual GR3 depression.
 
-The wall-depth contract is enforced before the spline solve and in the ordinary base-TIN path.
-`resolveWallNodeDepth` copies the nearest non-wall depth only when non-wall chart evidence exists on both
-geometric sides of the incident wall segment. If one side is empty, the wall node intentionally remains at
-datum 0 because current ENC-derived `WALL` polylines are predominantly COALNE coastline. This still does not
-solve explicit coastline/quay typing; that is the open #107 step-2/format problem. Within #191 the rule
-prevents water depth from being copied onto a dry coastline while preserving the legacy two-sided-water case.
-
-## What controls it
-
-- `--surface tension` selects the derivative-aware experimental surface. The product default remains
-  `canonical`; this ticket does not flip it.
-- `--tension-closed-contour <x>` controls the soft closed-contour continuation weight. Default is 4.0;
-  0 disables only that derivative term and was used as the `tensiongeom` control.
-- Existing tension, bracket, DEPARE, ODT, PCG, spacing, and geomorphology parameters retain their prior
-  meanings. No uncertainty/confidence setting is used to excuse a shelf.
-- `TensionSurfaceStats` reports `nonP1FreeNodes`, `coplanarFreeNodes`, `closedContourPockets`,
-  `closedContourNodes`, bracket/DEPARE clamp counts, wall-node counts, and wall-depth resolution counts.
-  Surface detail strings expose the same counts to benches and probes.
-
-## What it connects to
-
-- `src/interpolate/tension_surface.{h,cpp}`: height solve, evidence bits, wall contract audit, guidance
-  integration, final coplanarity census.
-- `src/cdt_input.{h,cpp}`: central wall-depth resolution used by base TIN construction and the tension
-  input copy.
-- `src/densify.{h,cpp}` and surface registry: evidence/stats propagation and printable audit detail for
-  canonical, strip, and tension surfaces.
-- `src/seabed_verif.{h,cpp}`: separate truth-clean blind-pit chart fixture; the recoverable fixture with
-  its bottom sounding remains intact.
-- `tests/seabed_verif_test.cpp`, `tests/wall_depth_test.cpp`, `tests/densify_test.cpp`: fixture,
-  slope-continuation, coastline-zero-datum, and audit regressions.
-- `backlog/glm/derivative_height_contract/`: reproducible blind-pit and focused GR3CFQQK evidence.
-- #172 and #170 consume this machinery later; neither is closed nor decided here.
-
-## Diagnostics
-
-Evidence hub: `backlog/glm/derivative_height_contract/REPORT.md`.
-
-- Blind-pit figure: `backlog/glm/derivative_height_contract/blind_pit_cross_section.png`; rows and
-  metrics are beside it. Naive/canonical/strip retain 31/31 interior samples exactly on the 10 m shelf;
-  tension retains 0/31, reaches 10.6752 m against hidden centre truth 12.1631 m, and recovers 31.2% of
-  the blind depression without truth leakage.
-- Blind-pit audit: `free 1586, pcg 186, evidence nonP1 1516/1586, coplanar-p1 70, closedct 1/7,
-  clamps 0/0, wall copied 0/0 zero-datum 0`.
-- GR3CFQQK focused figures: `backlog/glm/derivative_height_contract/crops/GR3CFQQK__GR5QQK01.plan.png`,
-  `.section.png`, and the corresponding QQK08 pair. Corpus machine output is in `corpus191/summary_gr3.*`.
-- GR3CFQQK focused result after the coastline correction: tension improves hidden-rung shape to `0.9871`
-  versus naive, while the identical geometry-only tension control is `0.9875`; versus coarseonly they are
-  `0.9886` and `0.9890`. Guard RMSE ratios improve to `0.8733/0.9073`. This is positive but narrow focused
-  evidence, not promotion evidence: the closed-contour increment over the same mesh is only `0.0004`.
-- GR3CFQQK mechanistic caveat: only `closedct 1/1` is active there, so the pathway proven by the blind
-  pit is barely exercised. The next diagnostic is to determine whether free nodes are absent inside the
-  ring, the detector is too conservative, or the ring is not truly blind.
-- Wall audit on GR3CFQQK: 779 of 15535 wall nodes copy nearest water depth because they have non-wall
-  evidence on both geometric sides; 14756 remain at datum zero because they have an empty dry side or no
-  non-wall one-ring evidence. Under the current untyped WALL format those zero nodes are treated as COALNE
-  coastline, not accidental deep-water samples.
-- Regression tests: `verif_blind_pit_truth_clean`, `verif_blind_pit_tension_continues_slope_downward`,
-  `wall_depth_empty_dry_side_stays_at_zero_datum`,
-  `densify_surface_tension_resolves_wall_depth_placeholders`, and
-  `densify_surface_tension_keeps_empty_dry_wall_side_at_zero`.
-- Validation recorded for this closure: Debug `leadline_tests` / ctest equivalent — 478 tests, 0 failed;
-  scoped `scripts/lint.sh` — clang-format/cppcheck/lizard all OK.
-- Author visual review of the new Stage-4 gate is still pending. The focused GR3 result is positive but too
-  narrow for promotion and must not be read as permission to promote tension or close #172. Pre-#191 tension
-  numbers from #158–#170 are not directly comparable because they were measured with wall placeholder zeros.
+The focused GR3 numbers archived in `corpus191/` were measured before this canonical product rewiring and
+before the final untyped-wall correction. They are historical context only, not current product evidence.
+Do not rerun broad corpora until the central confidence/SegmentIndex performance defect is controlled.

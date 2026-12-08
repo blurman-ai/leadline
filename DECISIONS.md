@@ -48,7 +48,48 @@ work, not an open question (see AGENTS.md "What to ask the author").
 
 ---
 
+## 2026-12-09 — #191 status correction: partial canonical height wiring, insertion-topology blocker
+
+**Status correction.** #191 is not closed. The earlier move to `backlog/completed/` was premature because it
+mistook a positive controlled tension fixture for a rebuilt product surface. The ticket is back in
+`backlog/new/`; `backlog/glm/derivative_height_contract/REPORT.md` is the current evidence scope statement.
+
+**What is accepted.** The blind-pit fixture is valid controlled evidence: dense tension has seven qualifying
+free nodes inside the closed 10 m ring, accepts derivative continuation, removes the artificial interior shelf,
+and reaches 31.2% of the hidden centre depression without truth leakage. The registered `canonical` selection
+now uses the scheduler only as insertion topology and solves inserted heights with the tension spline on that
+mesh (`nonP1 999/1024` in the blind fixture), while the registry/default selection is unchanged.
+
+**Precise blocker.** Canonical still has zero free vertices inside the same blind ring
+(`reject=no_free_nodes_inside`) and remains at 0% recovery there. The height solve is therefore wired, but the
+insertion-topology contract does not yet provide degrees of freedom in derivative-relevant blind pockets.
+That is the open #191 architecture problem; it must be solved generically before any product-surface closure
+claim. Raw scheduler variants remain validation controls, not the product height architecture.
+
+**GR3 diagnosis.** The exact holdout diagnostic shows the hidden 10 m GR3 reference is a broad chart-spanning
+feature (284 lines, 13 315 vertices), not one blind single-rung pocket. Eight closed detector rings intersect
+hidden-reference vertices and all are rejected because chart evidence exists inside them; several do contain
+free nodes. The only accepted ring is unrelated to the hidden reference. Therefore the archived `closedct 1/1`
+and the 0.0004 tension-over-tensiongeom difference are not evidence of closed-contour value on the actual GR3
+depression.
+
+**Wall rule alignment.** The two-sided-copy heuristic added during #191 is rejected under the wall-type
+decision above. Until #192 types walls, untyped ENC/COALNE wall nodes in surface paths remain at coastline
+datum 0. The stub-depth/every-caller-must-resolve protocol is still a known leak owned by #192 item 1.
+
+**Next evidence constraint.** Do not rerun broad corpora. Exact headline/profile evidence is rerun only after
+the central confidence/SegmentIndex performance defect is controlled. #170 and #172 remain external decisions.
+
+**Public source.** No new method; architecture/status consequence of the author decision and the cited spline
+sources already recorded below.
+
+---
+
 ## 2026-12-08 — #191 product-height architecture: derivative-guided tension variant, no default flip
+
+**Status note (2026-12-09).** Parts of this entry described the then-current branch as if the product
+architecture were already rebuilt and used a two-sided wall-copy heuristic. Those parts are superseded by the
+2026-12-09 status correction above; the entry is retained as the record of the original intended direction.
 
 **Decision.** The corrected Stage-4 architecture is the existing dense-TIN tensioned continuous-curvature spline
 used as the shape-bearing height solve, with the insertion scheduler treated only as mesh topology/scaffolding.
