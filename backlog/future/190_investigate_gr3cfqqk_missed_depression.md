@@ -37,3 +37,10 @@ In the Stage-4 headline profile the green truth line forms a distinct depression
 
 ## Rules
 Work in branch `t/190-*` (own worktree). Stay inside **Touches**; if you must edit another file, report it as a deviation. Do not merge anything, do not create a PR, do not push master. Commit and push only your own `t/190-*` branch. Clean-room, TIN-only, exact predicates, advisory framing — CLAUDE.md §1–§6 apply unchanged.
+
+## Superseded 2026-12-08
+
+The author stopped the forensic investigation: the architectural drift is already clear enough that further
+root-cause archaeology is not the next product action. The corrective work is #191 — rebuild the Stage-4
+surface around derivative-aware spline/slope height evidence. This file remains useful background if the
+exact GR3CFQQK mechanism needs later forensic detail.

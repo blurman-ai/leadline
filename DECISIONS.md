@@ -5,6 +5,31 @@ public source is not accepted (clean-room, CLAUDE.md §1) — a stop is placed i
 
 ---
 
+## 2026-12-08 — Author pivot: rebuild Stage 4 around derivative-aware spline heights (#191)
+
+**Decision.** Stop the #190 forensic investigation before completion. The exact local trigger of the GR3CFQQK
+missed depression is no longer the limiting knowledge: the architectural defect is already established — the
+canonical insertion path can increase mesh resolution while assigning coplanar P1 heights, so derivative-aware
+surface work does not necessarily participate in the product shape. The corrective line is not more archaeology;
+it is to rebuild the Stage-4 product surface around explicit derivative-aware spline/slope height evidence and
+then redo the affected Stage-4 evidence one ticket at a time.
+
+**Invariant restated.** Coplanar P1 insertion is only mesh-resolution scaffolding. Shape-bearing inserted/free
+vertices must receive heights from explicit geomorphological evidence — slope direction, normals/gradients,
+tangents/curvature, or a cited public spline/profile mechanism built from those quantities — and the evidence
+class must be auditable per vertex. Existing machinery (Hörmann profiles, edge-Hermite/Nielson, Clough–Tocher,
+tensioned continuous-curvature spline, slope/census/anisotropy fields) must either become part of that product
+height architecture or remain clearly labelled non-product validation/display machinery.
+
+**Consequence.** #190 is superseded and parked in `future/`. #191 is the next active Stage-4 corrective ticket.
+#172 remains open and its current headline figure is not accepted as Stage-4 closure; the gate must be re-run
+after the corrected surface exists. The #170 tension decision is also deferred because the input-height contract
+and product architecture are being corrected first.
+
+**Public source.** No new method; author architecture decision. Method citations remain in the original entries.
+
+---
+
 ## 2026-12-08 — Architectural drift: coplanar insertion is not geomorphology (#190/#191)
 
 **Finding.** The project did build derivative-aware surface machinery — least-squares vertex gradients,
