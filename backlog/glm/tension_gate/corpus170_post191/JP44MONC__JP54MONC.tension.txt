@@ -1,0 +1,15 @@
+XB axes objective=shape(hidden_isobath,iso_eye,flat_census) guard=rmse(tripwire=+2%,stratified) rule=shape_first
+XB surface method=tension detail=free 37591, pcg 250, evidence nonP1 34901/37591, coplanar-p1 2690, closedct 1/6, clamps 361/0, wall zero-datum 3163/3163
+XB pair=data/enc/crossband/JP44MONC.chart->data/enc/crossband/JP54MONC.chart variant=tension levels=6 absent_iso=0
+XB surf nodes=55303 originals=17712 growth=3.122 wall_s=1.84
+XB flat faces=10544 total=110525
+XB snd n=0 in_hull=0 mean_abs=nan rmse=nan p95_abs=nan p95_over=nan max_over=nan
+XB snd_bracketed n=0 mean_abs=nan rmse=nan p95_over=nan
+XB snd_unbracketed n=0 mean_abs=nan
+XB depare_clamp n=0 n_in=0 rmse_raw=0.000 rmse_clamped=0.000 lifts=0 ceilings=0 p95_over_raw=0.000 p95_over_clamped=0.000
+XB guard affected_m=150 affected_n=0 affected_rmse=nan unaffected_n=0 unaffected_rmse=nan
+XB records n=0 path=backlog/glm/tension_gate/corpus170_post191/JP44MONC__JP54MONC.tension.records.tsv
+XB holdout level=5.0 l1=2.0 l2=10.0 strip=1 reach_m=4855.7 recon_br_n=7823 recon_br_mean=128.685 recon_br_p95=531.205 recon_un_n=5616 recon_un_mean=423.862 ref_br_n=7457 ref_br_mean=88.683 ref_br_p95=277.514 steiner=38140 oracle_n=0 oracle_skipped=0 oracle_spacing_m=0.000 oracle_depth=0.000000
+XB holdout_iso comps=19 tiny=0 turn_deg=16.23 ref_comps=74 ref_tiny=0 ref_turn_deg=11.52
+XB holdout_plot path=backlog/glm/tension_gate/corpus170_post191/JP44MONC__JP54MONC.tension.plot
+TIME wall=3.72 rss=77220

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # #170 tension promotion gate: score the four decision variants on the union of the frozen #167
-# tune and hold-out corpora. Variants:
+# tune and hold-out corpora. OUT can be overridden to keep pre/post-#191 evidence separate. Variants:
 #   naive       — no insertion baseline
 #   canonical   — the current product default scheduler
-#   coarseonly  — canonical restricted to the P1 coarse-face source (the Lawson-flip control)
+#   coarseonly  — canonical restricted to coarse-face topology sources (post-#191: still tension-solved)
 #   tension     — the exact #159 promoted defaults, written explicitly
 #
 # Every cell uses --densify-max-depth 0. crossband_bench evaluates only the surface geometry; the
@@ -14,9 +14,10 @@ set -uo pipefail
 cd "$(dirname "$0")/../../.."
 BIN=./build_rel/crossband_bench
 D=data/enc/crossband
-OUT=backlog/glm/tension_gate/corpus170
+OUT=${OUT:-backlog/glm/tension_gate/corpus170}
 SUM=backlog/glm/shape_gate/summarize_corpus_154.py
 FULL=backlog/glm/tension_gate/corpus_full.txt
+CENTERS=${CENTERS:-backlog/glm/tension_gate/plot_centers.tsv}
 CAP_MB=${CAP_MB:-6000}
 JOBS=${JOBS:-3}
 mkdir -p "$OUT"
@@ -38,6 +39,10 @@ variant_flags() {
     tension) echo "--variant tension --tension-navier-contours --tension-adaptive-power --tension-fc-normal 4.0 --tension-curv-gain -0.5 --tension-aniso 1.0" ;;
     *) return 1 ;;
   esac
+}
+
+plot_center_args() {
+  awk -F '\t' -v pair="$1" '$1==pair {print "--plot-center " $2 " " $3; found=1} END {exit found?0:1}' "$CENTERS" 2>/dev/null || true
 }
 
 capped_cell() {
@@ -64,7 +69,7 @@ run_cell() {
   echo "RUN  $pair $variant $(date +%H:%M:%S)"
   # shellcheck disable=SC2046
   if ( capped_cell "$log" --coarse "$D/$coarse.chart" --truth "$D/$truth.chart" $(variant_flags "$variant") \
-       --densify-max-depth 0 --holdout 0 --records "$records" --holdout-plot "$plot" ); then
+       --densify-max-depth 0 --holdout 0 --records "$records" --holdout-plot "$plot" $(plot_center_args "$pair") ); then
     rm -f "$log.out"
     gzip -f "$records" "$plot"
     echo "OK   $pair $variant $(grep '^TIME' "$log")"
