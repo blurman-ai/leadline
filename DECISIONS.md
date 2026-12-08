@@ -48,6 +48,34 @@ work, not an open question (see AGENTS.md "What to ask the author").
 
 ---
 
+## 2026-12-09 — #191 frozen crossband corpus: mixed-positive, not a promotion case
+
+**Status.** The controlled corpus required by the #191 DoD ran completely on the frozen #170/#167 split
+(5 tune + 12 holdout pairs x 6 variants, 102/102 cells, 0 failures; harness `corpus_191_controls.sh`,
+artifacts `backlog/glm/derivative_height_contract/corpus191_controls/`). GR3CFQQK is labelled a
+development/tuning chart, not independent proof.
+
+**Measured.** Final canonical is the only variant passing the frozen shape-first verdict rule on the holdout
+file: shape geomean 0.9594, ci95 [0.9217,0.9927], no chart worse than +5%, guard worst 1.0002. Controls:
+resolution-only topology with tension heights 0.9602 (ci upper 1.0008 — rule not met); raw strip-profile
+topology heights without the tension solve 0.9902 and guard-hostile (worst +10.4% on US3EC08M__US5BALAE);
+resolution-only raw topology 0.9827 (guard worst +5.5%); dense tension 0.9405 but rule NOT MET (shape +6.2%
+on AU439145; +14.6% guard regression on tune US3EC08M__US5BALAD). The tension height solve is the dominant
+shape term and the guard repair; strip-profile allocation adds robustness (tighter interval, bracket clamps
+2218 vs 7729 resolution-only, no NO3B1208 guard regression) rather than mean score.
+
+**Independence caveat.** The frozen split reuses the same coarse charts in tune and holdout with different
+truth cells. Only NO3B1208 and JP44MONC are region-separated; canonical is better than naive on both
+(0.9776 / 0.9325) with clean guard (JP44MONC guard unmeasured — empty overlap). The holdout-file MET verdict
+is therefore necessary-but-not-independent evidence. Mean shape gain over naive is ~4%; two
+tuned-region-overlap charts regress slightly (GR3CFQQK +1.4%, AU439145 +1.1%).
+
+**Decision boundary.** No default flip, no #170/#161 promotion decision, no #172 closure. Whether the
+region-overlap caveat requires a stricter region-separated split before promotion is even posed is an author
+question, recorded in the #191 report.
+
+---
+
 ## 2026-12-09 — #191 evidence-bearing strip profiles join canonical insertion topology
 
 **Decision/status.** Canonical insertion topology now uses the existing sounding-calibrated Dean strip-profile
@@ -69,8 +97,8 @@ source evidence: adjacent charted contour rungs, strip width, cartographic sound
 strip profile calibrated locally by Shepard IDW. These heights/benefits guide topology; final canonical heights
 remain the derivative-aware tension spline solve on the scheduler mesh.
 
-**Limits.** One exact chart/profile is causal evidence, not corpus promotion evidence. No broad corpus has been
-run. #170 and #172 remain external decisions. The blind-pocket bootstrap remains required and separately keeps
+**Limits.** One exact chart/profile is causal evidence, not corpus promotion evidence. The controlled corpus
+comparison was run later the same day — see the corpus entry above. #170 and #172 remain external decisions. The blind-pocket bootstrap remains required and separately keeps
 the synthetic blind-pit gate green.
 
 **Public sources.** Dean (1991), *Journal of Coastal Research* 7(1):53–84, equilibrium/profile form; Shepard

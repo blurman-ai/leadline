@@ -22,11 +22,13 @@
 // brackets, DEPARE clamps, pinned soundings). `--records` plus `summarize_corpus_154.py` produce the
 // two-axis corpus table.
 //
-// usage: crossband_bench --coarse B4.chart --truth B5.chart [--variant naive|canonical|strip|tension|oracle]
+// usage: crossband_bench --coarse B4.chart --truth B5.chart [--variant
+// naive|canonical|canonicaltopo|strip|tension|oracle]
 //                        [--holdout L] [--iso-step M] [--sample-step M] [--records PATH] [--holdout-plot PATH]
 // --variant names are the #161 product registry entries; scheduler ablations are schema flags on
-// `canonical` (for example `--variant canonical --sched-coarse-only` is the P1 flip control). `oracle` is
-// not a surface method: it is the bench-only hidden-rung ceiling probe over the naive registry surface.
+// `canonical` (for example `--variant canonical --sched-coarse-only` is the P1 flip control). `canonicaltopo`
+// is a bench-only raw-topology diagnostic control outside the registry. `oracle` is not a surface method:
+// it is the bench-only hidden-rung ceiling probe over the naive registry surface.
 // --holdout L additionally runs the in-chart hidden-isobath bench (recon/ref ratios for the
 // Scorecard) on the same surface parameters — one process prints the whole column.
 #include <algorithm>
@@ -132,6 +134,8 @@ struct Args
   SurfaceParams surface;                 // schema-owned scheduler/tension generation knobs (#162)
 };
 
+bool canonicalTopologyControl(const std::string &variant);
+
 bool parseSchemaFlag(int &i, int argc, char **argv, SurfaceParams &params, std::string &error)
 {
   bool negated = false;
@@ -219,7 +223,7 @@ bool parseArgs(int argc, char **argv, Args &a)
     }
   }
   return !a.coarsePath.empty() && !a.truthPath.empty() &&
-         (findSurfaceMethod(a.variant) != nullptr || a.variant == "oracle");
+         (findSurfaceMethod(a.variant) != nullptr || a.variant == "oracle" || canonicalTopologyControl(a.variant));
 }
 
 // Densified coarse surface per --variant. The surface itself comes only from the #161 product
@@ -233,6 +237,8 @@ struct VariantBuild
 
 SchedulerParams schedulerParamsFromArgs(const Args &args) { return args.surface.scheduler; }
 
+bool canonicalTopologyControl(const std::string &variant) { return variant == "canonicaltopo"; }
+
 Stage4Mesh meshFromRegistrySurface(SurfaceBuild &surface, const SparseChart &chart)
 {
   Dcel dcel = buildDcel(surface.tin.ct);
@@ -245,7 +251,8 @@ VariantBuild buildVariant(const SparseChart &chart, const std::string &variant, 
 {
   const SurfaceMethodInfo *info = findSurfaceMethod(variant);
   const surface::SurfaceMethod method = info != nullptr ? info->method : surface::SurfaceMethod::Naive;
-  SurfaceBuild surface = buildSurface(chart, method, args.surface);
+  SurfaceBuild surface = canonicalTopologyControl(variant) ? buildCanonicalTopologyControlSurface(chart, args.surface)
+                                                           : buildSurface(chart, method, args.surface);
   const std::size_t orig = static_cast<std::size_t>(surface.originalNodeCount);
   std::vector<Point> inserted;
   if (orig < surface.input.nodes.size())
@@ -254,7 +261,7 @@ VariantBuild buildVariant(const SparseChart &chart, const std::string &variant, 
   }
   if (!surface.detail.empty())
   {
-    std::fprintf(stderr, "XB surface method=%s detail=%s\n", surfaceMethodInfo(method).name, surface.detail.c_str());
+    std::fprintf(stderr, "XB surface method=%s detail=%s\n", variant.c_str(), surface.detail.c_str());
   }
   Stage4Mesh mesh = meshFromRegistrySurface(surface, chart);
   return VariantBuild{std::move(mesh), inserted};
@@ -742,6 +749,10 @@ void writeHoldoutPlot(const std::string &path, const SparseChart &chart, const S
 
 surface::SurfaceMethod benchSurfaceMethod(const std::string &variant)
 {
+  if (canonicalTopologyControl(variant))
+  {
+    return surface::SurfaceMethod::Canonical;
+  }
   const SurfaceMethodInfo *info = findSurfaceMethod(variant);
   return info != nullptr ? info->method : surface::SurfaceMethod::Naive;
 }
@@ -987,7 +998,11 @@ void configureHoldoutOptions(const Args &args, const SparseChart &chart, StripBe
   opts.exactLevelEdges = args.exactLevelEdges;
   opts.schedulerParams = schedulerParamsFromArgs(args);
   const surface::SurfaceMethod method = benchSurfaceMethod(args.variant);
-  if (method == surface::SurfaceMethod::Canonical)
+  if (canonicalTopologyControl(args.variant))
+  {
+    opts.densify = StripDensify::SchedulerTopology;
+  }
+  else if (method == surface::SurfaceMethod::Canonical)
   {
     opts.densify = StripDensify::Scheduler;
     opts.tensionParams = args.surface.tension;
@@ -1013,13 +1028,14 @@ int main(int argc, char **argv)
   Args args;
   if (!parseArgs(argc, argv, args))
   {
-    std::fprintf(stderr,
-                 "usage: %s --coarse B4.chart --truth B5.chart [--variant naive|canonical|strip|tension|oracle] "
-                 "[--holdout L] [--iso-step M] [--sample-step M] [--records PATH] [--holdout-plot PATH]\n"
-                 "       canonical scheduler controls come from the parameter schema, e.g. "
-                 "--sched-ears-only or --sched-coarse-only; oracle: [--oracle-budget N]\n"
-                 "       --holdout L (0 = widest interior rung) adds the hidden-isobath shape axis\n",
-                 argv[0]);
+    std::fprintf(
+        stderr,
+        "usage: %s --coarse B4.chart --truth B5.chart [--variant naive|canonical|canonicaltopo|strip|tension|oracle] "
+        "[--holdout L] [--iso-step M] [--sample-step M] [--records PATH] [--holdout-plot PATH]\n"
+        "       canonical scheduler controls come from the parameter schema, e.g. "
+        "--sched-ears-only, --sched-coarse-only, --no-sched-profile; oracle: [--oracle-budget N]\n"
+        "       --holdout L (0 = widest interior rung) adds the hidden-isobath shape axis\n",
+        argv[0]);
     return 2;
   }
   Georef gc;

@@ -1,6 +1,6 @@
 # #191 — derivative-aware height contract evidence
 
-Audience: the author/orchestrator deciding what part of the Stage-4 height architecture can be integrated and what must remain open. This report is **not** a closure report and not a promotion claim. The controlled blind-pocket gate passes, and the exact GR3 causal separation now explains why canonical was stuck; broad corpus evidence is still absent.
+Audience: the author/orchestrator deciding what part of the Stage-4 height architecture can be integrated and what must remain open. This report is **not** a closure report and not a promotion claim. The controlled blind-pocket gate passes, the exact GR3 causal separation explains why canonical was stuck, and the frozen crossband corpus (17 pairs x 6 variants, 102/102 cells, 0 failures) now supplies the controlled comparison. The corpus result is mixed-positive, not a promotion case: see the corpus section.
 
 ## Current status
 
@@ -16,7 +16,9 @@ Audience: the author/orchestrator deciding what part of the Stage-4 height archi
    - the tension solve adds further propagation/smoothing on top of it.
 4. Final canonical now recovers 48.0% of the mean naive deficit in the exact GR3 deep-profile window, compared with 1.8% before the topology/evidence repair and 40.0% for dense tension on the same single profile. This is strong local causal evidence, not corpus/promotion evidence.
 
-No broad corpus was run. No surface-registry flip, #170 decision, or #172 closure was made.
+5. The frozen crossband corpus ran completely (102/102 cells, 0 failures): final canonical is the only variant passing the frozen shape-first verdict rule on the holdout file, but the frozen split reuses tuned-region coarse charts, so this is necessary-but-not-independent evidence. The promotion decision remains with #170/#161 and was not made.
+
+No surface-registry flip, #170 decision, or #172 closure was made.
 
 ## Reproduce the current diagnostics
 
@@ -183,6 +185,54 @@ The smallest generic repair was to wire the already existing public source-evide
 
 Budget 4096 is chosen as the smallest tested budget that reaches the source-visible depression region. It is not truth-tuned for the best score; larger budgets do not improve the exact profile and cost memory.
 
+
+## Controlled crossband corpus (102/102 cells, 0 failures)
+
+Harness: `corpus_191_controls.sh` over the frozen #170/#167 corpus (`backlog/glm/tension_gate/corpus_full.txt`, 5 tune + 12 holdout pairs), frozen summarizer `summarize_corpus_154.py`. All cells `--densify-max-depth 0`, memory cap 6000 MB. Artifacts: `corpus191_controls/` (per-cell `.txt`/`.plot.gz`/`.records.tsv.gz`, `summary_tune.md`, `summary_holdout.md`, `summary_full.md`, `ANALYSIS.md`).
+
+Variants (harness labels, not registry entries):
+
+- `naive` — no-insertion baseline;
+- `canonical` — final product default: budget 4096, strip-profile allocation, tension-solve heights;
+- `canonicalres` — resolution-only scheduler topology (`--no-sched-profile`) with tension-solve heights;
+- `canonicaltopo` — strip-profile scheduler topology with raw pre-solve candidate heights (diagnostic control);
+- `canonicaltopores` — resolution-only topology with raw pre-solve heights;
+- `tension` — dense tension reference.
+
+### Verdict lines (frozen shape-first rule)
+
+| variant | tune shape geomean | holdout shape geomean | holdout ci95 | holdout guard worst | rule |
+|---|---:|---:|---|---:|---|
+| canonicalres | 0.9630 | 0.9602 | [0.9094,1.0008] | 1.0198 | NOT MET |
+| canonicaltopores | 0.9831 | 0.9827 | [0.9661,0.9989] | 1.0554 | NOT MET |
+| canonicaltopo | 0.9846 | 0.9902 | [0.9642,1.0118] | 1.1039 | NOT MET |
+| canonical | 0.9612 | 0.9594 | [0.9217,0.9927] | 1.0002 | **MET** |
+| tension | 0.9155 | 0.9405 | [0.8488,1.0147] | 1.0022 | NOT MET |
+
+### Independence caveat (load-bearing)
+
+The frozen split reuses the same coarse charts in tune and holdout with different fine truth cells. GR3CFQQK is a development chart: budget 4096 and the strip-profile wiring were selected while looking at it. Only NO3B1208 and JP44MONC are region-separated holdout charts. On those two, final canonical shape ratios to naive are 0.9776 and 0.9325 (both better), guard ratios clean (1.0000/1.0000; JP44MONC guard unmeasured, overlap empty). Treat the holdout-file MET verdict as necessary-but-not-independent evidence, not as a promotion case.
+
+### Causal decomposition (holdout shape geomean, ratio to naive, lower better)
+
+1. Mesh resolution alone (`canonicaltopores` 0.9827): small effect.
+2. Strip-profile allocation with raw pre-solve heights (`canonicaltopo` 0.9902): no shape gain by itself, and it **hurts the depth guard** — worst +10.4% on US3EC08M__US5BALAE; `canonicaltopores` worst +5.5% on the same pair. Raw strip-profile heights without the tension solve are not viable.
+3. The tension height solve is the dominant shape term: `canonical` 0.9594 vs `canonicaltopo` 0.9902 (same topology); `canonicalres` 0.9602 vs `canonicaltopores` 0.9827. It also repairs the raw-height guard regressions: final canonical guard worst is 1.0002 across all measured holdout pairs, and 1.0000 on the same US3EC08M cell where raw topology hits 1.1039.
+4. Strip-profile allocation vs resolution-only topology (both with tension solve): near-equal geomeans (0.9594 vs 0.9602) but canonical has the tighter interval (ci95 upper 0.9927 vs 1.0008), no guard regression on NO3B1208__NO5D1311 (1.0000 vs canonicalres 1.0198, just under the +2% tripwire), and far fewer bracket clamps corpus-wide (2218 vs 7729). The allocation repair is a robustness improvement, not a mean-score jump.
+5. Dense tension reference is not a free win either: best mean shape (0.9405) but fails the frozen rule — shape regression +6.2% on AU439145, and on tune a +14.6% guard regression on US3EC08M__US5BALAD (affected stratum RMSE 1.078 -> 1.233 m, untouched 0.981 -> 1.127 m). Density alone does not solve the shape/guard trade-off.
+
+### Worst cases (archived)
+
+Worst final-canonical holdout shape regressions: GR3CFQQK +1.42% and AU439145 +1.05% — both tuned-region-overlap charts; neither exceeds the +5% per-chart blocker. Worst guard ratios for final canonical: JP34NC8G__JP54NC8J 1.0002, everything else at or below 1.0000. Per-pair plot rows and records are archived gzipped in `corpus191_controls/`; `ANALYSIS.md` ranks the worst cells with exact file references. The control-regression evidence (canonicaltopo +10.4% on US3EC08M__US5BALAE) is in `US3EC08M__US5BALAE.canonicaltopo.{plot.gz,records.tsv.gz}`.
+
+### Cost
+
+Mean wall per cell: canonical 56 s vs naive 9.5 s (max 177 s, peak RSS 562 MiB) — about 6x the baseline cost, same order as the other insertion variants and the dense tension reference (mean 47 s).
+
+### Corpus conclusion
+
+The corpus evidence is mixed-positive. Final canonical is the only variant passing the frozen verdict rule on the holdout file, and the causal controls now separate the effects cleanly: resolution is a small positive, raw strip-profile heights alone are guard-hostile, the tension solve is the dominant shape term and the guard repair, and strip-profile allocation adds robustness (tighter interval, fewer clamps, no NO3B guard regression). But the independence caveat is real, the mean shape gain over naive is only ~4%, and two tuned-region-overlap charts still regress slightly. This is not a promotion claim; #170/#161 stay open for the author.
+
 ## Stale focused GR3 corpus evidence
 
 The archived `corpus191/` numbers predate the wall correction, canonical rewiring, pocket bootstrap, and strip-profile/budget repair. They are historical only and must not be quoted as current product evidence.
@@ -199,7 +249,8 @@ Scoped lint (`clang-format`, `cppcheck`, `lizard`) on the touched C++ files: gre
 
 ## What remains open
 
-1. Run controlled corpus evidence comparing final canonical against naive, resolution-only canonical, raw topology controls, and dense tension. This exact GR3 profile is causal evidence, not promotion evidence.
-2. Review whether budget 4096 and the strip-profile evidence class hold up geographically rather than only in GR3.
-3. Keep typed walls and the leaky stub-depth caller protocol in #192 item 1.
-4. Do not flip the surface default, close #170/#172, or claim promotion from this single exact profile.
+1. Author review of the corpus evidence: whether the region-overlap caveat requires a stricter region-separated split before any promotion question is even posed. The promotion decision itself belongs to #170/#161 and is not advanced here.
+2. GR3CFQQK and AU439145 hidden-rung shape regressions (+1.4%/+1.1%) — small but real; worth a focused look before any promotion discussion.
+3. The tension reference guard regression on tune US3EC08M__US5BALAD (+14.6%) is unexplained; relevant to #170 rather than this ticket, recorded here so it is not lost.
+4. Keep typed walls and the leaky stub-depth caller protocol in #192 item 1.
+5. Do not flip the surface default, close #170/#172, or claim promotion from this evidence.

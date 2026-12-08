@@ -1,0 +1,44 @@
+XB axes objective=shape(hidden_isobath,iso_eye,flat_census) guard=rmse(tripwire=+2%,stratified) rule=shape_first
+XB surface method=canonicaltopo detail=topology-only inserted 4096: coarse-topo 3888, hormann-topo 202, pocket-topo 6
+XB pair=data/enc/crossband/US3EC08M.chart->data/enc/crossband/US5BALAE.chart variant=canonicaltopo levels=5 absent_iso=2
+XB surf nodes=183796 originals=179700 growth=1.023 wall_s=8.90
+XB flat faces=307662 total=367506
+XB snd n=287 in_hull=287 mean_abs=0.650 rmse=1.116 p95_abs=2.086 p95_over=1.004 max_over=2.751
+XB snd_bracketed n=287 mean_abs=0.650 rmse=1.116 p95_over=1.004
+XB snd_unbracketed n=0 mean_abs=nan
+XB depare_clamp n=287 n_in=287 rmse_raw=1.116 rmse_clamped=0.988 lifts=16 ceilings=2 p95_over_raw=1.004 p95_over_clamped=1.004
+XB strata kind=dsnd bucket=0-100 n=15 rmse=0.095 mean_over=0.034 mean_under=-0.006 p95_over=0.357
+XB strata kind=dsnd bucket=100-250 n=4 rmse=0.346 mean_over=0.270 mean_under=-0.020 p95_over=0.513
+XB strata kind=dsnd bucket=250-500 n=58 rmse=0.728 mean_over=0.210 mean_under=-0.297 p95_over=0.948
+XB strata kind=dsnd bucket=500-1000 n=138 rmse=0.849 mean_over=0.205 mean_under=-0.392 p95_over=1.857
+XB strata kind=dsnd bucket=>1000 n=72 rmse=1.774 mean_over=0.185 mean_under=-0.829 p95_over=1.188
+XB strata kind=drung bucket=0-100 n=39 rmse=0.892 mean_over=0.071 mean_under=-0.527 p95_over=0.439
+XB strata kind=drung bucket=100-250 n=63 rmse=1.095 mean_over=0.237 mean_under=-0.463 p95_over=1.857
+XB strata kind=drung bucket=250-500 n=67 rmse=1.709 mean_over=0.219 mean_under=-0.754 p95_over=1.236
+XB strata kind=drung bucket=500-1000 n=69 rmse=0.770 mean_over=0.283 mean_under=-0.246 p95_over=1.004
+XB strata kind=drung bucket=>1000 n=49 rmse=0.541 mean_over=0.071 mean_under=-0.285 p95_over=0.948
+XB strata kind=slope bucket=0-1% n=287 rmse=1.116 mean_over=0.193 mean_under=-0.457 p95_over=1.236
+XB strata kind=depth bucket=0-5 n=67 rmse=0.835 mean_over=0.493 mean_under=-0.136 p95_over=2.025
+XB strata kind=depth bucket=5-10 n=196 rmse=0.634 mean_over=0.113 mean_under=-0.326 p95_over=1.110
+XB strata kind=depth bucket=10-20 n=24 rmse=3.109 mean_over=0.009 mean_under=-2.423 p95_over=0.158
+XB strata kind=dsteiner bucket=0-50 n=1 rmse=0.294 mean_over=0.000 mean_under=-0.294 p95_over=0.000
+XB strata kind=dsteiner bucket=50-150 n=18 rmse=1.617 mean_over=0.201 mean_under=-0.781 p95_over=1.187
+XB strata kind=dsteiner bucket=150-500 n=100 rmse=1.459 mean_over=0.132 mean_under=-0.709 p95_over=1.110
+XB strata kind=dsteiner bucket=>500 n=168 rmse=0.762 mean_over=0.229 mean_under=-0.274 p95_over=1.857
+XB guard affected_m=150 affected_n=19 affected_rmse=1.576 unaffected_n=268 unaffected_rmse=1.076
+XB records n=287 path=backlog/glm/derivative_height_contract/corpus191_controls/US3EC08M__US5BALAE.canonicaltopo.records.tsv
+XB worst_site k=1 err=-7.355 z=8.145 truth=15.500 wx=18730.3 wy=258267.4 drung=268 slope=0.0000 depare=9.1-10.9 near_snd=7.0@1385m
+XB worst_site k=2 err=-5.768 z=7.932 truth=13.700 wx=18300.7 wy=258921.9 drung=383 slope=0.0000 depare=9.1-10.9 near_snd=7.0@1599m
+XB worst_site k=3 err=-5.545 z=8.155 truth=13.700 wx=18570.3 wy=258791.3 drung=225 slope=0.0000 depare=9.1-10.9 near_snd=7.0@1631m
+XB worst_site k=4 err=-4.854 z=7.946 truth=12.800 wx=18224.1 wy=259148.8 drung=356 slope=0.0000 depare=9.1-10.9 near_snd=7.0@1775m
+XB worst_site k=5 err=-4.270 z=7.830 truth=12.100 wx=17968.3 wy=259450.2 drung=476 slope=0.0000 depare=9.1-10.9 near_snd=5.1@1839m
+XB iso level=2 truth_segs=227 recon_segs=6291 comps=82 tiny=0 length_m=1195696 turn_deg=22.68 truth_comps=3 truth_tiny=0 truth_length_m=7622 truth_turn_deg=15.24
+XB iso_dev recon_to_truth n=57339 mean=114416.781 p95=232521.348
+XB iso_dev truth_to_recon n=646 mean=314.759 p95=685.076
+XB iso level=4 truth_segs=295 recon_segs=6656 comps=44 tiny=1 length_m=1208136 turn_deg=20.66 truth_comps=2 truth_tiny=0 truth_length_m=10475 truth_turn_deg=15.24
+XB iso_dev recon_to_truth n=58335 mean=108392.368 p95=232778.631
+XB iso_dev truth_to_recon n=857 mean=207.291 p95=459.215
+XB holdout level=9.1 l1=5.4 l2=10.9 strip=1 reach_m=3440.7 recon_br_n=32369 recon_br_mean=171.880 recon_br_p95=549.305 recon_un_n=19281 recon_un_mean=382.019 ref_br_n=36609 ref_br_mean=252.823 ref_br_p95=844.577 steiner=4096 oracle_n=0 oracle_skipped=0 oracle_spacing_m=0.000 oracle_depth=0.000000
+XB holdout_iso comps=36 tiny=0 turn_deg=17.56 ref_comps=67 ref_tiny=0 ref_turn_deg=11.69
+XB holdout_plot path=backlog/glm/derivative_height_contract/corpus191_controls/US3EC08M__US5BALAE.canonicaltopo.plot
+TIME wall=16.73 rss=327236

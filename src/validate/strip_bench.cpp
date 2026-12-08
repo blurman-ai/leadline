@@ -610,7 +610,8 @@ Stage4Mesh buildScheduledMesh(const SparseChart &heldChart, const StripBenchOpti
   CanonicalSurface surf = buildCanonicalSurface(heldChart, opts.schedulerParams);
   res.schedulerStats = surf.stats;
   const std::size_t orig = static_cast<std::size_t>(surf.originalNodeCount);
-  const bool rawControl = opts.schedulerParams.coarseOnly || opts.schedulerParams.earsOnly;
+  const bool rawControl = opts.densify == StripDensify::SchedulerTopology || opts.schedulerParams.coarseOnly ||
+                          opts.schedulerParams.earsOnly;
   if (rawControl)
   {
     res.steinerNodes.assign(surf.input.nodes.begin() + static_cast<std::ptrdiff_t>(orig), surf.input.nodes.end());
@@ -666,7 +667,7 @@ Stage4Mesh buildDensifiedMesh(const SparseChart &heldChart, const StripBenchOpti
   {
     return buildMeshFromChart(heldChart);
   }
-  if (opts.densify == StripDensify::Scheduler)
+  if (opts.densify == StripDensify::Scheduler || opts.densify == StripDensify::SchedulerTopology)
   {
     return buildScheduledMesh(heldChart, opts, res);
   }

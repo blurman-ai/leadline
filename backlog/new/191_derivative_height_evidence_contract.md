@@ -75,7 +75,7 @@ qualitative requirements):
 - [x] The wall-depth input contract is fixed or ruled out with evidence; no accidental depth-zero wall nodes participate in the height solve.
 - [x] Slope-continuation regression test detects the artificial-shelf failure mode.
 - [x] Focused GR3CFQQK evidence is archived under `backlog/glm/derivative_height_contract/` and shows naive/product canonical/tension/truth; see the caveat in the current-state note.
-- [ ] Corpus or probe evidence compares naive, geometry-only insertion, and the new derivative-aware mechanism; the report states whether height evidence earns anything beyond mesh resolution.
+- [x] Corpus evidence compares naive, resolution-only and raw-topology controls, final canonical, and dense tension (frozen 17-pair crossband corpus, 102/102 cells, 0 failures); the report separates mesh-resolution, raw-height, tension-solve, and strip-allocation effects.
 - [x] Debug `ctest` green; scoped lint green; no regression in exact-predicate/originals/bracket invariants.
 - [x] DECISIONS.md records the chosen architecture, rejected alternatives, and what must be re-run next. #172 remains open pending the new author gate.
 
@@ -87,8 +87,8 @@ Work in branch `t/191-*` (own worktree). Stay inside **Touches**; report necessa
 
 ## Current implementation state (2026-12-09, not closure)
 
-The ticket remains open. The controlled blind-pocket mechanism and the exact GR3 causal separation are done;
-corpus-scale evidence and author gate review are not.
+The ticket remains open. The controlled blind-pocket mechanism, the exact GR3 causal separation, and the frozen
+crossband corpus comparison are done; author gate review is not.
 
 What exists now:
 
@@ -129,6 +129,19 @@ existing Dean strip-profile height/benefit evidence into canonical. That evidenc
 rungs, strip width, and cartographic soundings, calibrated by Shepard IDW. Final heights remain the
 derivative-aware tension spline on the same scheduler mesh.
 
-Do not treat this as promotion. The exact GR3 result is one chart/profile. The remaining evidence requirement is
-a controlled corpus/probe comparison against naive, geometry-only insertion/topology controls, and dense tension;
-then the author reviews the Stage-4 gate. No broad corpus has been run in this round.
+- frozen crossband corpus evidence (5 tune + 12 holdout pairs x 6 variants; `corpus191_controls/`, frozen
+  #154/#167 summarizer): final canonical is the only variant passing the frozen shape-first verdict rule on the
+  holdout file — shape geomean 0.9594, ci95 [0.9217,0.9927], no chart worse than +5%, guard worst 1.0002. Causal
+  controls on the same corpus: mesh resolution alone 0.9827; raw strip-profile heights without the tension solve
+  are guard-hostile (worst +10.4% on US3EC08M__US5BALAE) and buy no shape (0.9902); the tension solve is the
+  dominant shape term and repairs the guard (canonical worst 1.0002); strip allocation adds robustness rather
+  than mean score (tighter interval, clamps 2218 vs 7729 resolution-only, no NO3B1208 guard regression).
+  Dense tension reference itself fails the rule (shape +6.2% on AU439145; +14.6% guard regression on tune
+  US3EC08M__US5BALAD). Independence caveat is load-bearing: the frozen split reuses tuned-region coarse charts
+  with different truth cells; only NO3B1208 and JP44MONC are region-separated, and canonical is better than
+  naive on both (0.9776 / 0.9325) with clean guard.
+
+Do not treat this as promotion. The corpus verdict is necessary-but-not-independent evidence: GR3CFQQK is a
+development chart, the mean shape gain over naive is ~4%, and two tuned-region-overlap charts still regress
+slightly (+1.4%/+1.1%). The remaining requirement is author review of the Stage-4 gate and the corpus evidence;
+the promotion/default question itself belongs to #170/#161 and is not advanced here.

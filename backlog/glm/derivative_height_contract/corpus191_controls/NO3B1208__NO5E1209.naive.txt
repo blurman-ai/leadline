@@ -1,0 +1,39 @@
+XB axes objective=shape(hidden_isobath,iso_eye,flat_census) guard=rmse(tripwire=+2%,stratified) rule=shape_first
+XB pair=data/enc/crossband/NO3B1208.chart->data/enc/crossband/NO5E1209.chart variant=naive levels=22 absent_iso=2
+XB surf nodes=178007 originals=178007 growth=1.000 wall_s=12.04
+XB flat faces=144374 total=355777
+XB snd n=431 in_hull=431 mean_abs=13.696 rmse=17.735 p95_abs=34.000 p95_over=0.300 max_over=12.154
+XB snd_bracketed n=195 mean_abs=21.694 rmse=24.484 p95_over=0.000
+XB snd_unbracketed n=236 mean_abs=7.087
+XB depare_clamp n=431 n_in=394 rmse_raw=17.735 rmse_clamped=17.735 lifts=0 ceilings=0 p95_over_raw=0.300 p95_over_clamped=0.300
+XB strata kind=dsnd bucket=500-1000 n=14 rmse=13.664 mean_over=0.587 mean_under=-9.481 p95_over=6.020
+XB strata kind=dsnd bucket=>1000 n=417 rmse=17.855 mean_over=0.253 mean_under=-13.565 p95_over=11.516
+XB strata kind=drung bucket=0-100 n=72 rmse=22.551 mean_over=0.816 mean_under=-15.803 p95_over=12.154
+XB strata kind=drung bucket=100-250 n=72 rmse=17.297 mean_over=0.758 mean_under=-12.994 p95_over=11.516
+XB strata kind=drung bucket=250-500 n=94 rmse=17.490 mean_over=0.000 mean_under=-14.010 p95_over=0.000
+XB strata kind=drung bucket=500-1000 n=138 rmse=16.652 mean_over=0.002 mean_under=-12.850 p95_over=0.300
+XB strata kind=drung bucket=>1000 n=55 rmse=13.740 mean_over=0.000 mean_under=-11.376 p95_over=0.000
+XB strata kind=slope bucket=0-1% n=431 rmse=17.735 mean_over=0.264 mean_under=-13.432 p95_over=11.516
+XB strata kind=depth bucket=0-5 n=107 rmse=3.399 mean_over=0.718 mean_under=-2.013 p95_over=12.154
+XB strata kind=depth bucket=5-10 n=42 rmse=6.731 mean_over=0.000 mean_under=-6.473 p95_over=0.000
+XB strata kind=depth bucket=10-20 n=87 rmse=13.360 mean_over=0.199 mean_under=-12.542 p95_over=7.700
+XB strata kind=depth bucket=20-50 n=150 rmse=21.859 mean_over=0.129 mean_under=-19.495 p95_over=10.101
+XB strata kind=depth bucket=50-100 n=43 rmse=30.051 mean_over=0.000 mean_under=-27.293 p95_over=0.000
+XB strata kind=depth bucket=>100 n=2 rmse=56.502 mean_over=0.000 mean_under=-56.500 p95_over=0.000
+XB guard affected_m=150 affected_n=0 affected_rmse=nan unaffected_n=431 unaffected_rmse=17.735
+XB records n=431 path=backlog/glm/derivative_height_contract/corpus191_controls/NO3B1208__NO5E1209.naive.records.tsv
+XB worst_site k=1 err=-57.000 z=50.000 truth=107.000 wx=27332.4 wy=870.4 drung=77 slope=0.0000 depare=50.0-100.0 near_snd=68.0@1989m
+XB worst_site k=2 err=-56.000 z=50.000 truth=106.000 wx=26315.8 wy=1444.5 drung=64 slope=0.0000 depare=20.0-50.0 near_snd=68.0@1138m
+XB worst_site k=3 err=-54.281 z=13.719 truth=68.000 wx=26243.5 wy=2881.8 drung=40 slope=0.0000 depare=0.0-20.0 near_snd=61.0@1958m
+XB worst_site k=4 err=-47.089 z=13.911 truth=61.000 wx=26202.9 wy=3474.9 drung=92 slope=0.0000 depare=0.0-20.0 near_snd=61.0@1441m
+XB worst_site k=5 err=-46.667 z=16.333 truth=63.000 wx=26145.1 wy=3563.3 drung=41 slope=0.0000 depare=0.0-20.0 near_snd=61.0@1336m
+XB iso level=30 truth_segs=3441 recon_segs=47243 comps=188 tiny=0 length_m=3316188 turn_deg=19.69 truth_comps=30 truth_tiny=3 truth_length_m=23162 truth_turn_deg=11.63
+XB iso_dev recon_to_truth n=203544 mean=78041.744 p95=161345.618
+XB iso_dev truth_to_recon n=6978 mean=577.472 p95=1268.471
+XB iso level=40 truth_segs=1903 recon_segs=47498 comps=213 tiny=0 length_m=3385345 turn_deg=19.76 truth_comps=21 truth_tiny=2 truth_length_m=15541 truth_turn_deg=11.60
+XB iso_dev recon_to_truth n=206747 mean=79049.210 p95=163286.449
+XB iso_dev truth_to_recon n=3869 mean=465.748 p95=950.963
+XB holdout level=100.0 l1=50.0 l2=150.0 strip=1 reach_m=930.2 recon_br_n=65581 recon_br_mean=47.695 recon_br_p95=161.578 recon_un_n=83778 recon_un_mean=756.357 ref_br_n=60181 ref_br_mean=71.797 ref_br_p95=278.323 steiner=0 oracle_n=0 oracle_skipped=0 oracle_spacing_m=0.000 oracle_depth=0.000000
+XB holdout_iso comps=133 tiny=0 turn_deg=21.13 ref_comps=182 ref_tiny=0 ref_turn_deg=16.16
+XB holdout_plot path=backlog/glm/derivative_height_contract/corpus191_controls/NO3B1208__NO5E1209.naive.plot
+TIME wall=20.17 rss=248620
