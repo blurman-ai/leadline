@@ -567,10 +567,10 @@ def summarize(outdir, pairs, variants):
         row = [pair]
         for variant in variants:
             c = cells.get((pair, variant))
-            if c and math.isfinite(c["rmse"]):
-                row.append(fmt(c["rmse"]))
-            elif c and math.isfinite(c["snd_n"]) and c["snd_n"] == 0:
+            if c and math.isfinite(c["snd_n"]) and c["snd_n"] == 0:
                 row.append("n=0")
+            elif c and math.isfinite(c["rmse"]):
+                row.append(fmt(c["rmse"]))
             else:
                 row.append("-")
         rows.append(row)
