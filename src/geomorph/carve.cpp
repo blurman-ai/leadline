@@ -31,20 +31,20 @@ double bracketCeil(double d, const std::vector<double> &sortedLevels)
 // vertex index for determinism (equal endpoint depths → smaller index = source).
 std::vector<int> orientDescending(const std::vector<int> &verts, const std::vector<double> &depth)
 {
-  if (verts.size() < 2)
+  bool reverse = false;
+  if (verts.size() >= 2)
   {
-    return verts;
+    const int a = verts.front();
+    const int b = verts.back();
+    const double za = depth[static_cast<std::size_t>(a)];
+    const double zb = depth[static_cast<std::size_t>(b)];
+    reverse = (zb < za) || (zb == za && b < a);
   }
-  const int a = verts.front();
-  const int b = verts.back();
-  const double za = depth[static_cast<std::size_t>(a)];
-  const double zb = depth[static_cast<std::size_t>(b)];
-  const bool reverse = (zb < za) || (zb == za && b < a);
-  if (!reverse)
+  std::vector<int> out(verts.size());
+  for (std::size_t i = 0; i < verts.size(); ++i)
   {
-    return verts;
+    out[i] = reverse ? verts[verts.size() - 1 - i] : verts[i];
   }
-  std::vector<int> out(verts.rbegin(), verts.rend());
   return out;
 }
 

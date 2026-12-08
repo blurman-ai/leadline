@@ -143,26 +143,26 @@ bool descriptorCalibrationPasses()
 std::vector<double> detrendProfile(const std::vector<double> &z)
 {
   const std::size_t n = z.size();
-  if (n < 2)
+  double a = 0.0;
+  double b = 0.0;
+  if (n >= 2)
   {
-    return z;
+    double sx = 0.0, sy = 0.0, sxx = 0.0, sxy = 0.0;
+    for (std::size_t i = 0; i < n; ++i)
+    {
+      const double xi = static_cast<double>(i);
+      sx += xi;
+      sy += z[i];
+      sxx += xi * xi;
+      sxy += xi * z[i];
+    }
+    const double denom = static_cast<double>(n) * sxx - sx * sx;
+    if (std::fabs(denom) >= 1e-12)
+    {
+      a = (static_cast<double>(n) * sxy - sx * sy) / denom;
+      b = (sy - a * sx) / static_cast<double>(n);
+    }
   }
-  double sx = 0.0, sy = 0.0, sxx = 0.0, sxy = 0.0;
-  for (std::size_t i = 0; i < n; ++i)
-  {
-    const double xi = static_cast<double>(i);
-    sx += xi;
-    sy += z[i];
-    sxx += xi * xi;
-    sxy += xi * z[i];
-  }
-  const double denom = static_cast<double>(n) * sxx - sx * sx;
-  if (std::fabs(denom) < 1e-12)
-  {
-    return z;
-  }
-  const double a = (static_cast<double>(n) * sxy - sx * sy) / denom;
-  const double b = (sy - a * sx) / static_cast<double>(n);
   std::vector<double> r(n);
   for (std::size_t i = 0; i < n; ++i)
   {
