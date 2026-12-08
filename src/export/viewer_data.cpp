@@ -223,6 +223,7 @@ void emitOneSurface(Probe &probe, const ViewerData &d, const std::string &name, 
   {
     s.verts.push_back({v.x, v.y});
     s.z.push_back(which == 0 ? v.zNaive : which == 2 ? v.zThal : v.zGeo);
+    s.confidence.push_back(v.conf);
   }
   s.tris = d.tris;
   probe.addSurface(std::move(s));
@@ -710,7 +711,7 @@ void emitThalweg(Probe &probe, const Stage4Mesh &mesh)
 }
 // "surface/strip-tin": the product TIN itself — true vertices (N_orig + N_ins), relaxed P1 depths —
 // the triangles `densify --strip` slices (docs/VIEWER.md: product, not the estimator's dense field).
-void emitStripTin(Probe &probe, const Stage4Mesh &strip)
+void emitStripTin(Probe &probe, const Stage4Mesh &strip, int originalNodeCount)
 {
   Surface tin;
   tin.name = "surface/strip-tin";
@@ -727,6 +728,8 @@ void emitStripTin(Probe &probe, const Stage4Mesh &strip)
   {
     tin.tris.push_back({t.a, t.b, t.c});
   }
+  const CdtInput originalInput = cdtInputFromChart(strip.chart);
+  tin.confidence = ConfidenceField(strip.chart, originalInput, originalNodeCount).vertices(strip.tin);
   probe.addSurface(std::move(tin));
 }
 
@@ -771,7 +774,7 @@ void emitGuardedExtrema(Probe &probe, const Stage4Mesh &strip, int originalNodeC
 
 void emitStripScene(Probe &probe, const Stage4Mesh &strip, int originalNodeCount, const std::vector<double> &levels)
 {
-  emitStripTin(probe, strip);
+  emitStripTin(probe, strip, originalNodeCount);
   emitStripContours(probe, strip, levels);
   emitGuardedExtrema(probe, strip, originalNodeCount);
 }

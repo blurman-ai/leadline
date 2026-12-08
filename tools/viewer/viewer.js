@@ -64,27 +64,61 @@ function disposeObj(obj) {
   });
 }
 
-function makeSurfaceEntry(s) {
-  const geom = new THREE.BufferGeometry();
-  const tint = s.color ? new THREE.Color(s.color) : null;
+let confidenceEncodingOn = true;
+
+function confidenceFragmentPatch() {
+  return `
+  float conf = clamp(vConfidence, 0.0, 1.0);
+  if (uConfidenceEnabled > 0.5) {
+    diffuseColor.a *= mix(0.32, 1.0, conf);
+    float phase = fract((gl_FragCoord.x + gl_FragCoord.y) / 7.0);
+    float stripe = 1.0 - smoothstep(0.45, 0.95, min(phase, 1.0 - phase) * 7.0);
+    float uncertainty = 1.0 - smoothstep(0.47, 0.63, conf);
+    outgoingLight = mix(outgoingLight, uHatchColor, stripe * uncertainty * 0.34);
+  }
+  #include <opaque_fragment>`;
+}
+
+function makeSurfaceMaterial(tint) {
   const mat = tint
     ? new THREE.MeshStandardMaterial({ color: tint, side: THREE.DoubleSide, roughness: 0.9,
         transparent: true, opacity: 0.6, wireframe: wireframeOn })
     : new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.9,
-        wireframe: wireframeOn });
+        transparent: true, wireframe: wireframeOn });
+  mat.userData.uConfidenceEnabled = { value: confidenceEncodingOn ? 1 : 0 };
+  mat.userData.uHatchColor = { value: new THREE.Color(0x182832) };
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uConfidenceEnabled = mat.userData.uConfidenceEnabled;
+    shader.uniforms.uHatchColor = mat.userData.uHatchColor;
+    shader.vertexShader = ('attribute float confidence;\nvarying float vConfidence;\n' + shader.vertexShader)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vConfidence = confidence;');
+    shader.fragmentShader = ('varying float vConfidence;\nuniform float uConfidenceEnabled;\nuniform vec3 uHatchColor;\n' +
+      shader.fragmentShader).replace('#include <opaque_fragment>', confidenceFragmentPatch());
+  };
+  return mat;
+}
+
+function makeSurfaceEntry(s) {
+  const geom = new THREE.BufferGeometry();
+  const tint = s.color ? new THREE.Color(s.color) : null;
+  const mat = makeSurfaceMaterial(tint);
   const mesh = new THREE.Mesh(geom, mat);
   scene.add(mesh);
   const rebuild = () => {
     geom.setIndex(s.triangles.flat());
     const V = s.vertices, z = s.z, p = new Float32Array(V.length * 3), col = new Float32Array(V.length * 3);
+    const confidence = new Float32Array(V.length);
+    const exportedConfidence = s._CONFIDENCE || s.confidence || [];
     for (let i = 0; i < V.length; i++) {
       const v = pos(V[i][0], V[i][1], z[i]);
       p[i * 3] = v.x; p[i * 3 + 1] = v.y; p[i * 3 + 2] = v.z;
       const c = tint || depthColor(z[i]);
       col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+      confidence[i] = Number.isFinite(exportedConfidence[i]) ? exportedConfidence[i] : 1;
     }
     geom.setAttribute('position', new THREE.BufferAttribute(p, 3));
     geom.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    geom.setAttribute('confidence', new THREE.BufferAttribute(confidence, 1));
     geom.computeVertexNormals();
     geom.computeBoundingSphere();
   };
@@ -320,6 +354,10 @@ function rebuildLeftPanel() {
   wg.appendChild(check('wireframe', wireframeOn, (on) => {
     wireframeOn = on;
     for (const e of surfEntries) e.obj.material.wireframe = on;
+  }).label);
+  wg.appendChild(check('confidence opacity + hatching', confidenceEncodingOn, (on) => {
+    confidenceEncodingOn = on;
+    for (const e of surfEntries) e.obj.material.userData.uConfidenceEnabled.value = on ? 1 : 0;
   }).label);
 
   const tree = grp(panel, 'Layers (everything code drew)');
