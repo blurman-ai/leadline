@@ -129,6 +129,11 @@ existing Dean strip-profile height/benefit evidence into canonical. That evidenc
 rungs, strip width, and cartographic soundings, calibrated by Shepard IDW. Final heights remain the
 derivative-aware tension spline on the same scheduler mesh.
 
+- post-#192 typed-wall validation on merge head `d3418b7` (`gr3_headline/postwall_typed/SUMMARY.md`):
+  charts regenerated from raw `.000` with the typed converter — GR3CFQQK carries 366 walls, all COASTLINE 0,
+  zero SLCONS quays; all three exact GR3 controls byte-identical to the accepted rows; blind-pit metrics
+  byte-identical; causal ordering unchanged; `wall zero-datum` symptom retired — input assembly owns typed
+  wall depths at ingest. Legacy-input backward-compatibility rerun kept separate in `gr3_headline/postwall/`;
 - frozen crossband corpus evidence (5 tune + 12 holdout pairs x 6 variants; `corpus191_controls/`, frozen
   #154/#167 summarizer): final canonical is the only variant passing the frozen shape-first verdict rule on the
   holdout file — shape geomean 0.9594, ci95 [0.9217,0.9927], no chart worse than +5%, guard worst 1.0002. Causal

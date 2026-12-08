@@ -85,7 +85,7 @@ ROW naive 855.0 9.283141 8.025204
 ROW naive 857.5 9.226860 7.928374
 ROW naive 860.0 9.170579 7.839772
 METRIC naive inside=31 shelf=31 maxz=10.0000 truthcenter=12.1631 frac=0.000
-METHOD canonical nodes=2550 orig=1298 detail=inserted 1252: coarse-topo 1240, hormann-topo 5, pocket-topo 7, tension-heights nonP1 1222/1252, coplanar-p1 30, closedct 1/7, clamps 0/0, wall zero-datum 0/0, height-src dean 112/coarse-p1 1128/hormann 5/closed-pocket 7
+METHOD canonical nodes=2550 orig=1298 detail=inserted 1252: coarse-topo 1240, hormann-topo 5, pocket-topo 7, tension-heights nonP1 1222/1252, coplanar-p1 30, closedct 1/7, clamps 0/0, wall-nodes 0, height-src dean 112/coarse-p1 1128/hormann 5/closed-pocket 7
 RINGDIAG canonical level=10.0 centroid_world_m=780.0,408.0 interior=0/0 free=7 guided=7 reject=accepted
 ROW canonical 700.0 8.514526 7.839772
 ROW canonical 702.5 8.509141 7.928374
@@ -220,7 +220,7 @@ ROW strip 855.0 9.283141 8.025204
 ROW strip 857.5 9.226860 7.928374
 ROW strip 860.0 9.170579 7.839772
 METRIC strip inside=31 shelf=31 maxz=10.0000 truthcenter=12.1631 frac=0.000
-METHOD tension nodes=2884 orig=1298 detail=free 1586, pcg 186, evidence nonP1 1516/1586, coplanar-p1 70, closedct 1/7, clamps 0/0, wall zero-datum 0/0
+METHOD tension nodes=2884 orig=1298 detail=free 1586, pcg 186, evidence nonP1 1516/1586, coplanar-p1 70, closedct 1/7, clamps 0/0, wall-nodes 0
 RINGDIAG tension level=10.0 centroid_world_m=780.0,408.0 interior=0/0 free=7 guided=7 reject=accepted
 ROW tension 700.0 8.654165 7.839772
 ROW tension 702.5 8.621747 7.928374
