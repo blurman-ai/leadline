@@ -318,6 +318,39 @@ LL_TEST(tension_surface_flat_face_at_contour_level_does_not_spike)
   CHECK(maxBayZ > 20.5);
 }
 
+LL_TEST(tension_recompute_crop_keeps_segment_crossing_box)
+{
+  SparseChart chart;
+  chart.scaleX = chart.scaleY = 1.0;
+  const Segment crossing{{-10, 5}, {10, 5}};
+  const Segment outside{{20, 5}, {30, 5}};
+  chart.contours.push_back(Contour{10.0, {crossing, outside}});
+
+  const SparseChart cropped = cropChart(chart, 0.0, 0.0, 5.0, 10.0);
+  REQUIRE(cropped.contours.size() == 1);
+  REQUIRE(cropped.contours[0].segments.size() == 1);
+  CHECK(cropped.contours[0].segments[0].a == crossing.a);
+  CHECK(cropped.contours[0].segments[0].b == crossing.b);
+}
+
+LL_TEST(tension_recompute_cache_keys_mesh_shape_params)
+{
+  TensionRecomputeRequest req;
+  req.chartPath = std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart";
+  req.params.odtIters = 1;
+  req.params.densityFactor = 1.0;
+
+  TensionRecomputeSession session;
+  const RecomputeOutput coarse1 = session.recompute(req);
+  req.params.densityFactor = 2.0;
+  const RecomputeOutput fine = session.recompute(req);
+  req.params.densityFactor = 1.0;
+  const RecomputeOutput coarse2 = session.recompute(req);
+
+  CHECK(coarse1.metrics.freeNodes == coarse2.metrics.freeNodes);
+  CHECK(coarse1.metrics.freeNodes != fine.metrics.freeNodes);
+}
+
 LL_TEST(tension_surface_odt_cache_matches_full_build)
 {
   const SparseChart chart = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");
