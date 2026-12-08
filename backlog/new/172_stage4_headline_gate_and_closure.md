@@ -131,7 +131,9 @@ reads PENDING REFRESH until that evidence exists. The author eyeball verdict rem
 
 ## Evidence refresh note (2026-12-09, post-#192 typed walls)
 
-Regenerated on post-wall head `d3418b7`. Skeptic measurement: the exported rows are numerically
+Regenerated on post-wall head `d3418b7` ON LEGACY UNTYPED INPUTS (the crossband .chart files in
+data/enc predate typed-wall ingest — claim below is scoped to legacy inputs only, see the typed-input
+correction note after it). Skeptic measurement on those legacy inputs: the exported rows are numerically
 identical to the post-#191/pre-wall export on all three scenes at print precision — only the META
 git_describe and the wall-accounting format in `STATS product_detail` differ (`wall zero-datum
 15535/15535` → `wall-nodes 16000` on GR3; tiny allocation shifts coarse-topo 4060→4061 on GR3 produce
@@ -140,3 +142,19 @@ charts, so typed walls are a semantic/classification change that does not move t
 these windows. zn≠zp divergence is unchanged: trench 240/241 (max 2.43 m), GR3 18/164 (max 10.03 m —
 broad depression remains visible), GR4 68/132 (max 1.54 m). Caption still PENDING REFRESH — no
 authoritative post-wall #170 corpus numbers exist yet. Author eyeball verdict remains pending.
+
+
+## Evidence correction note (2026-12-09, typed inputs)
+
+Orchestrator correction: the crossband `.chart` inputs were legacy untyped, so the previous post-wall
+identity measurement covered only post-wall CODE on legacy converted inputs, not typed-wall ingest
+semantics. Corrected: all four cells (GR3CFQQK, GR5QQK01, GR4APP12, GR5V6K02) were re-converted from raw
+`.000` with the current typed `tools/enc_to_chart.py` into worktree-local `data-local/crossband_typed/`
+(converter needs pyogrio; a throwaway venv was used). Typed WALL records verified: GR3CFQQK 366 COASTLINE,
+GR4APP12 303 COASTLINE, GR5QQK01 140 COASTLINE + 5 QUAY, GR5V6K02 40 COASTLINE — the type field is present
+throughout (`WALL COASTLINE 0 9` vs legacy `WALL 9`). Explicit legacy-vs-typed comparison on regenerated
+rows: GR4APP12 byte-identical; GR3CFQQK differs only in truth-cell planimetry at sub-metre print precision
+(96 diff lines, all `PLAN TRUTH`); zn≠zp divergence unchanged (GR3 18/164 max 10.03 m, GR4 68/132 max
+1.54 m). Properly scoped verdict: on these scenes typed-wall ingest does not measurably move the product
+surface — the visible GR4/GR3 structures are unchanged. The figure was re-rendered on typed rows
+(sha256 e35fa185…). Author eyeball verdict remains pending.
