@@ -438,7 +438,7 @@ void writeRecomputeJson(const RecomputeOutput &out, std::ostream &os)
      << ",\"holdoutLevel\":" << m.holdoutLevel << ",\"hasHoldout\":" << (m.hasHoldout ? "true" : "false")
      << "},\"provenance\":{\"method\":\"" << out.provenance.method << "\",\"params_hash\":\""
      << out.provenance.paramsHash << "\",\"git_describe\":\"" << out.provenance.gitDescribe << "\"},\"scene\":";
-  writeProbeJson(out.scene, os);
+  writeProbeJson(out.scene, os, &out.provenance);
   os << "}";
 }
 

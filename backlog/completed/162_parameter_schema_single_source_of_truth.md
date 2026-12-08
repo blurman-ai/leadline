@@ -62,7 +62,7 @@ params hash, and `git describe`. `leadline densify` writes it as the second `.is
 META method=<method> params_hash=<16 hex> git_describe=<describe>
 ```
 
-The recompute response carries the same fields in its top-level `provenance` object, and cross-band
+The recompute response carries the same fields in its top-level `provenance` object and inside the serialized `scene.provenance` object, and cross-band
 `--records` TSV writes them as a `# method=... params_hash=... git_describe=...` header before the TSV
 column row.
 
@@ -120,7 +120,8 @@ values back to `/recompute`. `DEFAULT_PARAMS` and `OLD_S25_PARAMS` are deleted.
   params_hash=b51139895cd46208 git_describe=d7842d9-dirty`; 14 levels / 62 segments, invariants
   `dangling_interior_ends=0 isobath_on_land=0`. Both updated Python iso readers consumed 14 levels.
 - Recompute worker smoke (`us5ny1cm`) returned provenance `{method: tension,
-  params_hash: beb783257c655bd2, git_describe: d7842d9-dirty}` and a scene; an unknown nested parameter
+  params_hash: beb783257c655bd2, git_describe: <build describe>}` both at the response top level and inside
+  `scene.provenance`; an unknown nested parameter
   returns `{"error":"unknown tension parameter: unknown"}`.
 - Cross-band records smoke (`US3EC08M -> US5BALAD`, naive) wrote first TSV line `# method=naive
   params_hash=81ae743c04e03b9f git_describe=d7842d9-dirty`; out-of-range schema input exits with usage
