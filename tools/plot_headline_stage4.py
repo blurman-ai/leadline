@@ -167,9 +167,11 @@ def draw_strip(ax, row, panel, case_index):
 
 
 def caption_numbers():
-    # Frozen #170 corpus numbers (backlog/glm/tension_gate/REPORT.md), quoted verbatim in the figure.
-    return ("#170 corpus (frozen): shape_geomean=0.9474 CI[0.8515,1.0264]  guard_geomean=0.9152  "
-            "guard_worst=1.0660 — tension NOT promoted; author promote/keep-opt-in decision pending")
+    # The pre-#191 frozen #170 corpus numbers measured the OLD canonical and are stale for this figure.
+    # #170 is being rerun on the post-#191 canonical in parallel; until that finishes the caption only
+    # marks the numbers as pending refresh instead of quoting stale values as current.
+    return ("#170 shape/guard gate numbers: PENDING REFRESH on post-#191 canonical (rerun in progress); "
+            "pre-#191 frozen values measured the old canonical and are not quoted here")
 
 
 def main():
