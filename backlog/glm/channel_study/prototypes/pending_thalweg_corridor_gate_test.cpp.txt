@@ -1,0 +1,74 @@
+// PENDING, NOT compiled, NOT verified, DO NOT RUN UNCAPPED.
+// The same closed-ring geometry blew up to 25-26 GB RSS in two uncapped runs on 2026-12-07
+// (OOM-killed: scratch_gate_probe 21:38, leadline_tests 23:45). Investigate only under
+// run_capped.sh -m 2048. See backlog/glm/channel_study/DEFECT_RUNAWAY_MEMORY.md
+
+LL_TEST(tension_surface_thalweg_corridor_gate)
+{
+  // Channel study (2026-12-07): the opt-in corridor gate (`thalwegMaxCorridorM`) must suppress the
+  // thalweg mechanisms where they carry no narrow-corridor evidence, and leave the default path
+  // (gate = 0) byte-identical to the ungated behavior.
+  //
+  // Synthetic wide bay: a closed 30 m ring (interior 1200 m wide) inside a shallower 20 m contour.
+  // The ring interior triangulates FLAT (ring vertices + interior soundings all at 30 m), so
+  // detectBankLifts finds pit lifts there with a real deep target (the 35 m sounding); the sparse
+  // interior has no narrow skeleton corridor nearby. With gate = 300 every pit lift is skipped
+  // (no axis within its corridor, or the nearest axis corridor is wider than the gate), and the
+  // surface must be byte-equal to the no-thalweg surface. See backlog/glm/channel_study/REPORT.md.
+  SparseChart chart;
+  chart.scaleX = chart.scaleY = 1.0;
+  const std::vector<Point> outer = {{0, -1100}, {4000, -1100}, {4000, 1100}, {0, 1100}};
+  Contour outerC;
+  outerC.level = 20.0;
+  for (std::size_t i = 0; i < outer.size(); ++i)
+    outerC.segments.push_back({outer[i], outer[(i + 1) % outer.size()]});
+  chart.contours.push_back(outerC);
+  std::vector<Point> ringTop, ringBot;
+  for (int x = 500; x <= 3500; x += 500)
+  {
+    ringTop.push_back(Point{x, -600});
+    ringBot.push_back(Point{x, 600});
+  }
+  Contour ringC;
+  ringC.level = 30.0;
+  for (std::size_t i = 0; i + 1 < ringTop.size(); ++i)
+    ringC.segments.push_back({ringTop[i], ringTop[i + 1]});
+  for (std::size_t i = 0; i + 1 < ringBot.size(); ++i)
+    ringC.segments.push_back({ringBot[i], ringBot[i + 1]});
+  ringC.segments.push_back({ringTop.front(), ringBot.front()});
+  ringC.segments.push_back({ringTop.back(), ringBot.back()});
+  chart.contours.push_back(ringC);
+  chart.soundings.push_back(Sounding{{1500, 0}, 30.0});
+  chart.soundings.push_back(Sounding{{2500, 0}, 30.0});
+  chart.soundings.push_back(Sounding{{2000, 0}, 35.0});
+
+  CdtInput in = cdtInputFromChart(chart);
+  const ConstrainedTriangulation baseCt = delaunayConstrained(in.nodes, in.constraints);
+  resolveWallNodeDepth(buildDcel(baseCt), in);
+  const TinField baseTin = buildTinField(baseCt, in.depth);
+
+  TensionSurfaceParams base;
+  base.minSpacingM = 60.0;
+  base.maxSpacingM = 300.0;
+  base.maxFreeNodes = 2000;
+  base.odtIters = 1;
+  base.harmonicWarmIters = 40;
+  base.pcgIters = 100;
+  const TensionSurfaceResult noThalweg = buildTensionSurface(baseTin, in, chart, base);
+  REQUIRE(noThalweg.stats.freeNodes > 0);
+
+  TensionSurfaceParams ungated = base;
+  ungated.thalwegWeight = 1.0;
+  const TensionSurfaceResult gateOff = buildTensionSurface(baseTin, in, chart, ungated);
+  // The pit lifts must actually act with the gate disabled (the mechanism is live on this chart).
+  CHECK(gateOff.input.depth != noThalweg.input.depth);
+
+  TensionSurfaceParams gated = ungated;
+  gated.thalwegMaxCorridorM = 300.0;
+  const TensionSurfaceResult gate300 = buildTensionSurface(baseTin, in, chart, gated);
+  // No narrow-corridor evidence anywhere in the bay: every thalweg mechanism is gated out.
+  CHECK(gate300.input.depth == noThalweg.input.depth);
+  CHECK(std::equal(in.depth.begin(), in.depth.end(), gate300.input.depth.begin()));
+  const CdtLegality legal = cdtLegality(gate300.tin.ct);
+  CHECK(legal.inverted == 0 && legal.badIncidence == 0 && legal.missingConstraints == 0);
+}
