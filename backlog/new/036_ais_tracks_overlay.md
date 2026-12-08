@@ -2,7 +2,7 @@
 
 - Stage: 5
 - Module: ROUTING
-- Complexity: medium
+- Complexity: medium — public AIS ingest/overlay + projection/dedup tests; re-estimated 2026-12-08 as an optional overlay after #173, independent of the surface method
 - Depends on: 035
 - Blocks: 037
 

@@ -2,7 +2,7 @@
 
 - Stage: 6
 - Module: DOCS
-- Complexity: quick_win
+- Complexity: quick_win — packaging existing gates/metrics/time log once #038/#174 outputs exist; re-estimated 2026-12-08, execution folded into #174
 - Depends on: 038
 - Blocks: —
 

@@ -2,7 +2,7 @@
 
 - Stage: 5
 - Module: GATES
-- Complexity: medium
+- Complexity: medium — three-mode panel assembly + passability/uncertainty checks; re-estimated 2026-12-08 as the #173 gate, not separate surface work
 - Depends on: 035, 036
 - Blocks: Stage 6
 

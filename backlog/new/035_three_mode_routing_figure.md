@@ -2,7 +2,7 @@
 
 - Stage: 5
 - Module: ROUTING
-- Complexity: hard
+- Complexity: hard — TIN face-dual route search + raw/naive/advisory mode assembly; re-estimated 2026-12-08 against the #161 surface registry, execution folded into #173
 - Depends on: 034
 - Blocks: 037
 

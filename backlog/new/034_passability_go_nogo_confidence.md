@@ -2,7 +2,7 @@
 
 - Stage: 5
 - Module: ROUTING
-- Complexity: medium
+- Complexity: medium — passability classifier + deterministic export; re-estimated 2026-12-08 against the #161 Canonical surface API and #171 confidence carrier, execution folded into #173
 - Depends on: 031
 - Blocks: 035
 
