@@ -113,4 +113,4 @@ The ticket was briefly moved to `completed/`; that was premature and has been re
 
 The focused GR3 numbers archived in `corpus191/` were measured before this canonical product rewiring and
 before the final untyped-wall correction. They are historical context only, not current product evidence.
-Do not rerun broad corpora until the central confidence/SegmentIndex performance defect is controlled.
+Do not rerun broad corpora until the central confidence/SegmentIndex performance defect is controlled (#193).

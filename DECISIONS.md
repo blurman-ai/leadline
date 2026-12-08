@@ -78,7 +78,7 @@ decision above. Until #192 types walls, untyped ENC/COALNE wall nodes in surface
 datum 0. The stub-depth/every-caller-must-resolve protocol is still a known leak owned by #192 item 1.
 
 **Next evidence constraint.** Do not rerun broad corpora. Exact headline/profile evidence is rerun only after
-the central confidence/SegmentIndex performance defect is controlled. #170 and #172 remain external decisions.
+the central confidence/SegmentIndex performance defect is controlled (#193). #170 and #172 remain external decisions.
 
 **Public source.** No new method; architecture/status consequence of the author decision and the cited spline
 sources already recorded below.

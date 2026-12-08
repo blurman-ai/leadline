@@ -17,7 +17,7 @@ backlog/glm/derivative_height_contract/run_blind_pit_probe.sh
 backlog/glm/derivative_height_contract/run_gr3_ring_diagnostic.sh
 ```
 
-Do not run `corpus_191_gr3.sh` as current validation: it is a focused multi-cell benchmark, its archived outputs are stale after the wall/architecture corrections, and the author ordered exact headline/profile reruns to wait until the central confidence/SegmentIndex performance defect is controlled.
+Do not run `corpus_191_gr3.sh` as current validation: it is a focused multi-cell benchmark, its archived outputs are stale after the wall/architecture corrections, and the author ordered exact headline/profile reruns to wait until the central confidence/SegmentIndex performance defect is controlled (#193).
 
 Python is plotting/rendering only. Ring membership, hidden-rung anchoring, and surface geometry are computed by the archived C++ probes.
 
@@ -136,5 +136,5 @@ Scoped `scripts/lint.sh` over the changed C++ files: clang-format, cppcheck, and
 1. Repair insertion topology so derivative-relevant blind pockets receive free vertices generically; then re-run the blind-pit product acceptance through `canonical` itself.
 2. Decide whether the closed-contour applicability contract should remain strictly evidence-free inside a ring. GR3 shows that the real hidden-rung system is broad and evidence-bearing, so the current mechanism is not a general answer to it.
 3. Leave typed walls and the leaky stub-depth caller protocol to #192 item 1; do not deepen that leak here.
-4. Only after the central confidence/SegmentIndex performance defect is controlled, rerun the exact focused GR3/profile evidence against the then-current product surface. Do not use the stale corpus numbers for promotion.
+4. Only after the central confidence/SegmentIndex performance defect is controlled (#193), rerun the exact focused GR3/profile evidence against the then-current product surface. Do not use the stale corpus numbers for promotion.
 5. #170 and #172 remain external decisions; this ticket does not flip the default or close either gate.
