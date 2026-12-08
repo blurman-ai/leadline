@@ -1955,3 +1955,29 @@ gateway tests.
 
 **Public sources.** No new geometric method or third-party algorithm — this is a service-boundary decision
 based on the implementation evidence recorded in `#175` and the hardening requirements recorded in `#165`.
+
+
+## 2026-12-08 — Lazy exact super-triangle rescue in constrained CDT (`#141`)
+
+**Decision.** `delaunayConstrained` still tries the historical scale-1 super-triangle first, so inputs
+whose constraint walks already completed keep byte-identical meshes. Structural strip-walk failures are
+now typed, bounded errors (no proper entry triangle, hull boundary before the endpoint, more crossed
+slots than the mesh contains, or a collinear apex outside the constraint span). Only that failure makes
+the batch constrained build retry at super-triangle scales 100 and then 1024. The unconstrained
+`delaunay` entry point intentionally keeps the legacy scale-1 behavior; the rescue belongs to the
+constraint phase because the strip walk is the witness that the hull-rim contamination matters. For the
+enlarged super-triangle, `inCircle` keeps the existing `__int128` fast path inside its proven input box
+and falls back to an own exact sign-magnitude 256-bit integer path outside it; no floating-point
+predicate or external dependency is introduced.
+
+**Reason.** On the soundings-free v2 scaffold the scale-1 super-triangle is close enough to contaminate
+the hull-rim triangulation: the 102-node set produced 156 faces instead of the full-hull 187, leaving
+no properly crossed opposite edge for contour segment 9→10. Eagerly enlarging every super-triangle fixed
+coverage but changed the already completing `verif_gate` thalweg (914→973 segments), violating the
+valid-walk compatibility requirement. The lazy ladder fixes only inputs whose walk demonstrably fails;
+`verif_gate` and the viewer scene remain byte-identical.
+
+**Public sources.** No new triangulation method: Bowyer–Watson insertion and Anglada constraint insertion
+remain the methods cited in the 2026-06 CDT entries; robust exact predicates follow the Shewchuk citation
+in the 2026-06-19 predicate entry. The multiword integer arithmetic is ordinary schoolbook exact integer
+arithmetic implemented in-project.
