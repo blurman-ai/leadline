@@ -4,6 +4,7 @@
 
 #include "land_mask.h"
 #include "predicates.h"
+#include "profile/profiler.h"
 
 namespace leadline
 {
@@ -27,6 +28,18 @@ double gridCellM(const CdtInput &in, const Quantizer &quant)
 const char *const kRejectReasonNames[kRejectReasonCount] = {"none",           "stale_owner", "geometry", "duplicate",
                                                             "bracket",        "land",        "spacing",  "no_height",
                                                             "sounding_guard", "no_scale"};
+
+bool landHit(const LandQuery &index, const Point &p)
+{
+  LL_PROFILE_SCOPE("insert_scheduler.validate_land");
+  return index.contains(p);
+}
+
+bool spacingHit(const strip_detail::SpacingGrid &grid, const Point &p, double spacingM)
+{
+  LL_PROFILE_SCOPE("insert_scheduler.validate_spacing");
+  return grid.tooClose(p, spacingM);
+}
 
 } // namespace
 
@@ -58,8 +71,9 @@ InsertScheduler::InsertScheduler(const CdtInput &in, std::vector<EvidenceSource>
                                  const SchedulerParams &params)
     : params_(params), originalNodeCount_(static_cast<int>(in.nodes.size())),
       quant_(chart.scaleX, chart.scaleY, chart.originX, chart.originY), mesh_(in), sources_(std::move(sources)),
-      land_(chart.land), grid_(in.nodes, quant_, gridCellM(in, quant_))
+      land_(chart.land), landIndex_(land_), grid_(in.nodes, quant_, gridCellM(in, quant_))
 {
+  LL_PROFILE_SCOPE("insert_scheduler.initial_census");
   for (const Point &p : in.nodes)
   {
     taken_.insert(keyOf(p));
@@ -73,6 +87,7 @@ InsertScheduler::InsertScheduler(const CdtInput &in, std::vector<EvidenceSource>
 
 RejectReason InsertScheduler::validate(const InsertCandidate &cand) const
 {
+  LL_PROFILE_SCOPE("insert_scheduler.validate");
   if (cand.owner < 0 || cand.owner >= mesh_.faceCount() || mesh_.version(cand.owner) != cand.ownerVersion)
   {
     return RejectReason::StaleOwner;
@@ -86,11 +101,11 @@ RejectReason InsertScheduler::validate(const InsertCandidate &cand) const
   {
     return RejectReason::Duplicate;
   }
-  if (!land_.empty() && pointInLand(land_, cand.point.p))
+  if (!land_.empty() && landHit(landIndex_, cand.point.p))
   {
     return RejectReason::Land;
   }
-  if (grid_.tooClose(cand.point.p, cand.spacingM))
+  if (spacingHit(grid_, cand.point.p, cand.spacingM))
   {
     return RejectReason::Spacing;
   }
@@ -140,6 +155,7 @@ void InsertScheduler::refuseAt(const Proposal &proposal, InsertKind kind, int fa
 
 void InsertScheduler::admit(const InsertCandidate &cand)
 {
+  LL_PROFILE_SCOPE("insert_scheduler.admit");
   if (banned_.count(keyOf(cand.point.p)) != 0)
   {
     return; // permanently refused earlier: the source re-proposed it, the scheduler stays silent
@@ -172,13 +188,18 @@ void InsertScheduler::admit(const InsertCandidate &cand)
 // candidate: the first source that proposes on it owns it.
 void InsertScheduler::generate(int face)
 {
+  LL_PROFILE_SCOPE("insert_scheduler.generate");
   if (face >= static_cast<int>(ownerSerial_.size()))
   {
     ownerSerial_.resize(static_cast<std::size_t>(mesh_.faceCount()), 0);
   }
   for (const EvidenceSource &source : sources_)
   {
-    const Proposal proposal = source.propose(mesh_, face);
+    Proposal proposal;
+    {
+      LL_PROFILE_SCOPE("insert_scheduler.evidence_propose");
+      proposal = source.propose(mesh_, face);
+    }
     if (proposal.candidate.has_value())
     {
       admit(*proposal.candidate);
@@ -208,6 +229,7 @@ void InsertScheduler::invalidate(int face)
 
 std::optional<InsertCandidate> InsertScheduler::next()
 {
+  LL_PROFILE_SCOPE("insert_scheduler.next");
   while (!heap_.empty())
   {
     const Entry entry = heap_.top();
@@ -242,6 +264,7 @@ void InsertScheduler::dropGroup(const InsertCandidate &cand)
 // After one insertion: drop what the changed faces owned, propose anew on the newborn and touched.
 void InsertScheduler::repair(const TopologyChange &change)
 {
+  LL_PROFILE_SCOPE("insert_scheduler.repair");
   for (const int face : change.vanished)
   {
     invalidate(face);
@@ -263,6 +286,7 @@ void InsertScheduler::repair(const TopologyChange &change)
 // The one insertion operator. A candidate that fails validate() here is refused, never inserted.
 void InsertScheduler::insert(const InsertCandidate &cand)
 {
+  LL_PROFILE_SCOPE("insert_scheduler.insert");
   const InsertCandidate taken = cand; // commit() and repair() below append to candidates_
   const RejectReason reason = validate(taken);
   if (reason != RejectReason::None)
@@ -271,7 +295,12 @@ void InsertScheduler::insert(const InsertCandidate &cand)
     return;
   }
   TopologyChange change;
-  if (mesh_.insert(taken.point.p, taken.point.z, taken.owner, change) < 0)
+  int insertedNode = -1;
+  {
+    LL_PROFILE_SCOPE("insert_scheduler.mesh_insert");
+    insertedNode = mesh_.insert(taken.point.p, taken.point.z, taken.owner, change);
+  }
+  if (insertedNode < 0)
   {
     refuse(taken, RejectReason::Geometry);
     return;
@@ -314,6 +343,7 @@ void InsertScheduler::countPending()
 
 void InsertScheduler::run()
 {
+  LL_PROFILE_SCOPE("insert_scheduler.run");
   while (stats_.inserted < params_.budget)
   {
     const std::optional<InsertCandidate> cand = next();

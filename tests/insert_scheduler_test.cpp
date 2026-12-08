@@ -407,6 +407,24 @@ int insertRandomly(LiveCdt &mesh, std::mt19937_64 &rng, int steps)
 
 CdtLegality legalityOf(const LiveCdt &mesh) { return cdtLegality(mesh.snapshot().ct); }
 
+// Rectangle boundary subdivided into short axis-aligned pieces: long vertical/horizontal coastlines
+// are the degenerate case the land index must answer exactly like the linear scan.
+LandArea subdividedRect(std::int64_t x0, std::int64_t y0, std::int64_t x1, std::int64_t y1, std::int64_t step)
+{
+  LandArea out;
+  for (std::int64_t x = x0; x < x1; x += step)
+  {
+    out.boundary.push_back(Segment{Point{x, y0}, Point{x + step, y0}});
+    out.boundary.push_back(Segment{Point{x, y1}, Point{x + step, y1}});
+  }
+  for (std::int64_t y = y0; y < y1; y += step)
+  {
+    out.boundary.push_back(Segment{Point{x0, y}, Point{x0, y + step}});
+    out.boundary.push_back(Segment{Point{x1, y}, Point{x1, y + step}});
+  }
+  return out;
+}
+
 } // namespace
 
 // Stale owner: a candidate whose face was rewritten by another insertion cannot fire, even though its
@@ -798,4 +816,43 @@ LL_TEST(insert_scheduler_profile_spanning_invariants_and_determinism)
   const IsobathInvariantStats iso = checkIsobathInvariants(a.tin, chart, isos);
   CHECK(iso.danglingInteriorEnds == 0);
   CHECK(iso.isobathOnLand == 0);
+}
+
+LL_TEST(land_query_matches_linear_scan_on_boundaries_holes_and_duplicate_segments)
+{
+  LandArea area = subdividedRect(0, -1000, 100, 1000, 10); // 420 vertical/horizontal pieces
+  const LandArea hole = subdividedRect(20, -20, 40, 20, 5);
+  area.boundary.insert(area.boundary.end(), hole.boundary.begin(), hole.boundary.end());
+  area.boundary.push_back(area.boundary.front()); // duplicate segments stay input-order parity events
+  const std::vector<LandArea> land{area};
+  const LandQuery indexed(land);
+  for (int x = -10; x <= 110; x += 5)
+  {
+    for (int y = -1010; y <= 1010; y += 37)
+    {
+      CHECK(indexed.contains(static_cast<double>(x), static_cast<double>(y)) ==
+            pointInLand(land, static_cast<double>(x), static_cast<double>(y)));
+    }
+  }
+  const std::vector<std::array<double, 2>> probes{{0.0, 0.0},      {100.0, 0.0},  {0.0, -1000.0},
+                                                  {100.0, 1000.0}, {30.0, 0.0},   {30.0, -20.0},
+                                                  {50.0, 0.0},     {10.0, 500.0}, {101.0, 500.0}};
+  for (const std::array<double, 2> &p : probes)
+  {
+    CHECK(indexed.contains(p[0], p[1]) == pointInLand(land, p[0], p[1]));
+  }
+  CHECK(indexed.contains(30.0, 0.0) == false); // the even-odd hole is water in both implementations
+  const std::vector<LandArea> empty;
+  CHECK(!LandQuery(empty).contains(0.0, 0.0));
+}
+
+LL_TEST(insert_scheduler_uses_indexed_land_rejection)
+{
+  SparseChart chart = blankChart();
+  chart.land.push_back(subdividedRect(-10, -10, 210, 130, 10)); // covers both scripted candidates
+  InsertScheduler sched(quadInput(), {scriptedSource(quadScript())}, chart, SchedulerParams{});
+  const std::size_t landReject = static_cast<std::size_t>(RejectReason::Land);
+  CHECK(sched.stats().rejected[landReject] == 2);
+  CHECK(sched.stats().generated == 0);
+  CHECK(!sched.next().has_value());
 }

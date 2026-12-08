@@ -16,6 +16,7 @@
 #include "cdt_input.h"
 #include "chart.h"
 #include "interpolate/strip_common.h"
+#include "land_mask.h"
 #include "quantizer.h"
 #include "tin_field.h"
 
@@ -253,6 +254,7 @@ private:
   LiveCdt mesh_;
   std::vector<EvidenceSource> sources_;
   std::vector<LandArea> land_; // charted LNDARE, owned: the scheduler never dangles on its caller
+  LandQuery landIndex_;        // indexed point-in-land queries over land_'s owned copy
   strip_detail::SpacingGrid grid_;
   std::set<Key> taken_;                      // every node identity: originals + inserted
   std::set<Key> banned_;                     // identities refused for a reason no later topology change can repair
