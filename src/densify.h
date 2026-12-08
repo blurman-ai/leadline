@@ -12,6 +12,7 @@
 #include "interpolate/strip_refine.h"
 #include "interpolate/strip_relax.h"
 #include "interpolate/tension_surface.h"
+#include "params/provenance.h"
 #include "stage4.h"
 #include "tin_field.h"
 
@@ -29,6 +30,7 @@ struct DensifyParams
   double denseEdgeM = 50.0;
   double sparseEdgeM = 500.0;
   int maxStride = 8;
+  bool adaptive = true; // density-adaptive level thinning; false = uniform slicing
 };
 
 // Product surface methods reachable through one registry. `Canonical` is the frozen default until a
@@ -50,11 +52,11 @@ constexpr SurfaceMethod kDefaultSurfaceMethod = SurfaceMethod::Canonical;
 } // namespace surface
 
 // Parameters shared by every surface build. Method-specific knobs live in the method's own params
-// struct so the registry entry point stays one signature; today only tension has CLI-visible knobs.
+// struct so the registry entry point stays one signature and the parameter schema can address them.
 struct SurfaceParams
 {
   DensifyParams densify;
-  bool adaptive = true;
+  SchedulerParams scheduler;
   TensionSurfaceParams tension;
 };
 
@@ -120,7 +122,8 @@ std::vector<IsoLevel> sliceChartSurface(const TinField &tin, const SparseChart &
 
 // The .iso byte contract, written with fixed precision and in deterministic level/segment order. Tests
 // compare these bytes directly; file opening stays at the CLI edge.
-void writeIso(std::ostream &out, const std::vector<IsoLevel> &isos, const SparseChart &chart);
+void writeIso(std::ostream &out, const std::vector<IsoLevel> &isos, const SparseChart &chart,
+              const OutputProvenance *provenance = nullptr);
 
 // The strip-densified product surface (#148): Stage-3 build -> #146 strip-aware refinement ->
 // #147 sounding-aware relaxation of the Steiner depths. input keeps the append-only node order, so

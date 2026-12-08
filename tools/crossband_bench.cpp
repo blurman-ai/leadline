@@ -58,6 +58,8 @@
 #include "interpolate/strip_refine.h"
 #include "interpolate/strip_relax.h"
 #include "interpolate/tension_surface.h"
+#include "params/param_schema.h"
+#include "params/provenance.h"
 #include "quantizer.h"
 #include "stage4.h"
 #include "validate/iso_eye.h"
@@ -132,102 +134,31 @@ struct Args
   double ddtMinGain = 0.01;              // --ddt-min-gain: flip significance threshold
   double ddtAlign = 0.0;                 // --ddt-align: structure-alignment term weight
   int stripBudget = 0;                   // --strip-budget N: cap the strip variants' insertions (0 -> strip default)
-  int schedBudget = 1024;                // --sched-budget N: #153 scheduler variant, hard insertion cap
   int oracleBudget = 1024;               // --oracle-budget N: hidden-rung oracle samples in the holdout bench
   double oracleDepthOffsetFrac = 0.0001; // --oracle-depth-offset-frac F: extraction-degeneracy offset
   bool exactLevelEdges = false;          // --exact-level-edges: #156 phase-0 extraction probe
-  double schedGuard = -1.0;     // --sched-guard T: ear sounding-guard theta (<0 -> scheduler default; 1 disables)
-  double schedLink = -1.0;      // --sched-link F: resolution-score link factor (<0 -> scheduler default)
-  bool schedEarsOnly = false;   // --sched-ears-only: run the flat-ear source alone
-  bool schedCoarseOnly = false; // --sched-coarse-only: run the P1 coarse-face source alone (the flip-effect control)
-  bool schedProfile = false;    // --sched-profile: calibrated 2D strip-profile spanning height
-  TensionSurfaceParams tensionParams;
+  SurfaceParams surface;                 // schema-owned scheduler/tension generation knobs (#162)
 };
 
-bool parseTensionFlag(int &i, int argc, char **argv, TensionSurfaceParams &p)
+bool parseSchemaFlag(int &i, int argc, char **argv, SurfaceParams &params, std::string &error)
 {
-  const std::string arg = argv[i];
-  if (arg == "--tension-scale" && i + 1 < argc)
+  bool negated = false;
+  const params::ParamSpec *spec = params::findCliParam(argv[i], negated);
+  if (spec == nullptr)
+    return false;
+  std::string nextValue;
+  const std::string *next = nullptr;
+  if (i + 1 < argc)
   {
-    p.tensionScale = std::atof(argv[++i]);
-    return true;
+    nextValue = argv[i + 1];
+    next = &nextValue;
   }
-  if (arg == "--tension-density" && i + 1 < argc)
-  {
-    p.densityFactor = std::atof(argv[++i]);
-    return true;
-  }
-  if (arg == "--tension-max-free" && i + 1 < argc)
-  {
-    p.maxFreeNodes = std::atoi(argv[++i]);
-    return true;
-  }
-  if (arg == "--tension-odt" && i + 1 < argc)
-  {
-    p.odtIters = std::atoi(argv[++i]);
-    return true;
-  }
-  if (arg == "--tension-pcg" && i + 1 < argc)
-  {
-    p.pcgIters = std::atoi(argv[++i]);
-    return true;
-  }
-  if (arg == "--tension-warm" && i + 1 < argc)
-  {
-    p.harmonicWarmIters = std::atoi(argv[++i]);
-    return true;
-  }
-  if (arg == "--tension-no-depare")
-  {
-    p.depareClamp = false;
-    return true;
-  }
-  if (arg == "--tension-navier-contours")
-  {
-    p.navierContours = true;
-    return true;
-  }
-  if (arg == "--tension-power" && i + 1 < argc)
-  {
-    p.depthPower = std::atof(argv[++i]);
-    return true;
-  }
-  if (arg == "--tension-adaptive-power")
-  {
-    p.adaptiveDepthPower = true;
-    return true;
-  }
-  if (arg == "--tension-fc-normal" && i + 1 < argc)
-  {
-    p.fcNormalWeight = std::atof(argv[++i]);
-    return true;
-  }
-  if (arg == "--tension-curv-gain" && i + 1 < argc)
-  {
-    p.planCurvGain = std::atof(argv[++i]);
-    return true;
-  }
-  if (arg == "--tension-aniso" && i + 1 < argc)
-  {
-    p.anisoGain = std::atof(argv[++i]);
-    return true;
-  }
-  if (arg == "--tension-bank" && i + 1 < argc)
-  {
-    p.bankWeight = std::atof(argv[++i]);
-    return true;
-  }
-  if (arg == "--tension-thalweg" && i + 1 < argc)
-  {
-    p.thalwegWeight = std::atof(argv[++i]);
-    return true;
-  }
-  if (arg == "--tension-thalweg-max-width" && i + 1 < argc)
-  {
-    p.thalwegMaxCorridorM = std::atof(argv[++i]);
-    return true;
-  }
-  return false;
+  const params::CliParamResult r = params::applySurfaceCliParam(params, argv[i], next);
+  if (r.consumedValue && next != nullptr)
+    ++i;
+  if (!r.ok)
+    error = r.error;
+  return true;
 }
 
 bool parseArgs(int argc, char **argv, Args &a)
@@ -235,6 +166,16 @@ bool parseArgs(int argc, char **argv, Args &a)
   for (int i = 1; i < argc; ++i)
   {
     const std::string arg = argv[i];
+    std::string schemaError;
+    if (parseSchemaFlag(i, argc, argv, a.surface, schemaError))
+    {
+      if (!schemaError.empty())
+      {
+        std::fprintf(stderr, "crossband_bench: %s\n", schemaError.c_str());
+        return false;
+      }
+      continue;
+    }
     if (arg == "--coarse" && i + 1 < argc)
     {
       a.coarsePath = argv[++i];
@@ -300,10 +241,6 @@ bool parseArgs(int argc, char **argv, Args &a)
     {
       a.stripBudget = std::atoi(argv[++i]);
     }
-    else if (arg == "--sched-budget" && i + 1 < argc)
-    {
-      a.schedBudget = std::atoi(argv[++i]);
-    }
     else if (arg == "--oracle-budget" && i + 1 < argc)
     {
       a.oracleBudget = std::atoi(argv[++i]);
@@ -315,29 +252,6 @@ bool parseArgs(int argc, char **argv, Args &a)
     else if (arg == "--exact-level-edges")
     {
       a.exactLevelEdges = true;
-    }
-    else if (arg == "--sched-guard" && i + 1 < argc)
-    {
-      a.schedGuard = std::atof(argv[++i]);
-    }
-    else if (arg == "--sched-link" && i + 1 < argc)
-    {
-      a.schedLink = std::atof(argv[++i]);
-    }
-    else if (arg == "--sched-ears-only")
-    {
-      a.schedEarsOnly = true;
-    }
-    else if (arg == "--sched-coarse-only")
-    {
-      a.schedCoarseOnly = true;
-    }
-    else if (arg == "--sched-profile")
-    {
-      a.schedProfile = true;
-    }
-    else if (parseTensionFlag(i, argc, argv, a.tensionParams))
-    {
     }
     else
     {
@@ -373,23 +287,7 @@ struct VariantBuild
 // #153: the canonical insertion scheduler as a variant. The evidence sources can be filtered so the
 // corpus can tell what each kind contributes: ears alone carry every height change; the coarse-face
 // source alone carries none, so what it still moves is the Lawson flips of 1024 P1 insertions.
-SchedulerParams schedulerParamsFromArgs(const Args &args)
-{
-  SchedulerParams sp;
-  sp.budget = args.schedBudget;
-  if (args.schedGuard >= 0.0)
-  {
-    sp.soundingGuardTheta = args.schedGuard;
-  }
-  if (args.schedLink >= 0.0)
-  {
-    sp.targetLinkFactor = args.schedLink;
-  }
-  sp.earsOnly = args.schedEarsOnly;
-  sp.coarseOnly = args.schedCoarseOnly;
-  sp.profileSpanning = args.schedProfile;
-  return sp;
-}
+SchedulerParams schedulerParamsFromArgs(const Args &args) { return args.surface.scheduler; }
 
 VariantBuild buildScheduled(const SparseChart &chart, const Args &args)
 {
@@ -400,7 +298,7 @@ VariantBuild buildScheduled(const SparseChart &chart, const Args &args)
                "XB sched inserted=%d coarse=%d ears=%d regenerated=%d invalidated=%d pending=%d budget=%d "
                "guard=%.2f link=%.2f ears_only=%d coarse_only=%d\n",
                st.inserted, st.insertedCoarse, st.insertedEars, st.regenerated, st.invalidated, st.pending, sp.budget,
-               sp.soundingGuardTheta, sp.targetLinkFactor, args.schedEarsOnly ? 1 : 0, args.schedCoarseOnly ? 1 : 0);
+               sp.soundingGuardTheta, sp.targetLinkFactor, sp.earsOnly ? 1 : 0, sp.coarseOnly ? 1 : 0);
   const std::size_t orig = static_cast<std::size_t>(surf.originalNodeCount);
   std::vector<Point> inserted(surf.input.nodes.begin() + static_cast<std::ptrdiff_t>(orig), surf.input.nodes.end());
   // The scheduler's own TIN, not a rebuild: a rebuild re-resolves wall-node depths against the
@@ -428,7 +326,7 @@ VariantBuild buildVariant(const SparseChart &chart, const std::string &variant, 
   {
     const Stage4Mesh base = buildMeshFromChart(chart);
     const CdtInput in = cdtInputFromChart(chart);
-    const TensionSurfaceResult tr = buildTensionSurface(base.tin, in, chart, args.tensionParams);
+    const TensionSurfaceResult tr = buildTensionSurface(base.tin, in, chart, args.surface.tension);
     std::fprintf(stderr, "XB tension orig=%d free=%d med_edge_m=%.1f p=%.3f pcg=%d br_clamp=%d depare_clamp=%d\n",
                  tr.stats.originalNodes, tr.stats.freeNodes, tr.stats.medianEdgeM, tr.stats.usedDepthPower,
                  tr.stats.pcgItersRun, tr.stats.bracketClamped, tr.stats.depareClamped);
@@ -780,10 +678,30 @@ double nearestRungM(const LevelLines &ll, const Point &q, const Quantizer &quant
   return best;
 }
 
+surface::SurfaceMethod benchSurfaceMethod(const std::string &variant)
+{
+  if (variant == "sched")
+    return surface::SurfaceMethod::Canonical;
+  if (variant == "tension")
+    return surface::SurfaceMethod::Tension;
+  if (variant == "refine" || variant == "relax")
+    return surface::SurfaceMethod::Strip;
+  return surface::SurfaceMethod::Naive;
+}
+
+OutputProvenance benchProvenance(const Args &args)
+{
+  OutputProvenance out;
+  out.method = args.variant;
+  out.paramsHash = params::canonicalSurfaceParamsHash(benchSurfaceMethod(args.variant), args.surface);
+  out.gitDescribe = std::string(params::gitDescribe());
+  return out;
+}
+
 // Per-sounding table for cross-variant joining: one row per truth sounding located in the surface,
 // in walk order (deterministic). Coordinates are coarse world metres, so the same sounding matches
 // across variants of one pair. Depths/errors in metres.
-void writeRecords(const std::string &path, const std::vector<SndSample> &samples)
+void writeRecords(const std::string &path, const std::vector<SndSample> &samples, const OutputProvenance &provenance)
 {
   std::FILE *out = std::fopen(path.c_str(), "w");
   if (out == nullptr)
@@ -791,6 +709,8 @@ void writeRecords(const std::string &path, const std::vector<SndSample> &samples
     std::fprintf(stderr, "XB records FAILED path=%s\n", path.c_str());
     return;
   }
+  std::fprintf(out, "# method=%s params_hash=%s git_describe=%s\n", provenance.method.c_str(),
+               provenance.paramsHash.c_str(), provenance.gitDescribe.c_str());
   std::fprintf(out, "wx\twy\ttruth\tz_surface\terr\tdsnd\tdrung\tslope\tdsteiner\n");
   for (const SndSample &s : samples)
   {
@@ -807,7 +727,7 @@ void writeRecords(const std::string &path, const std::vector<SndSample> &samples
 // `recordsPath`, when given, receives one row per truth sounding so a summarizer can join variants
 // sample by sample (exact matched strata, not whole-chart geomeans — #154).
 void stratifySoundings(const Stage4Mesh &mesh, const SparseChart &truth, const SparseChart &coarse, const Affine &aff,
-                       const std::vector<Point> &inserted, const std::string &recordsPath)
+                       const std::vector<Point> &inserted, const Args &args)
 {
   const Quantizer &quant = mesh.quant;
   const strip_detail::SoundingGrid snd(coarse.soundings, quant, 100.0);
@@ -903,9 +823,9 @@ void stratifySoundings(const Stage4Mesh &mesh, const SparseChart &truth, const S
                  "XB guard affected_m=%.0f affected_n=%d affected_rmse=%.3f unaffected_n=%d unaffected_rmse=%.3f\n",
                  kAffectedM, nA, nA > 0 ? std::sqrt(sqA / nA) : 0.0, nU, nU > 0 ? std::sqrt(sqU / nU) : 0.0);
   }
-  if (!recordsPath.empty())
+  if (!args.recordsPath.empty())
   {
-    writeRecords(recordsPath, samples);
+    writeRecords(args.recordsPath, samples, benchProvenance(args));
   }
   // Worst-site cards: top-K |error| truth soundings with their local regime context (the text
   // optics for cross-band pairs — in-chart strip_lab cards sample the coarse cell, missing the
@@ -1071,7 +991,7 @@ int main(int argc, char **argv)
 
   evalSoundings(mesh, truth, aff, ladderMin, ladderMax);
   depareClampProbe(mesh, truth, coarse, aff);
-  stratifySoundings(mesh, truth, coarse, aff, built.inserted, args.recordsPath);
+  stratifySoundings(mesh, truth, coarse, aff, built.inserted, args);
 
   for (const double level : absent)
   {
@@ -1138,7 +1058,7 @@ int main(int argc, char **argv)
     else if (args.variant == "tension")
     {
       opts.densify = StripDensify::Tension;
-      opts.tensionParams = args.tensionParams;
+      opts.tensionParams = args.surface.tension;
     }
     const StripBenchResult bench = runStripBenchmark(coarse, opts);
     if (bench.mesh.has_value())

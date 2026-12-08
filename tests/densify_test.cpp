@@ -243,7 +243,7 @@ LL_TEST(densify_surface_tension_matches_viewer_worker_pipeline)
   REQUIRE(product.input.depth == viewer.input.depth);
   std::vector<bool> viewerMask;
   const std::vector<IsoLevel> expected =
-      leadline::sliceChartSurface(viewer.tin, chart, params.densify, params.adaptive, &viewerMask);
+      leadline::sliceChartSurface(viewer.tin, chart, params.densify, params.densify.adaptive, &viewerMask);
   CHECK(product.landMask == viewerMask);
   CHECK(sameIso(product.isobaths, expected));
   std::ostringstream productBytes;

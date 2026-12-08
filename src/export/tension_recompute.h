@@ -10,6 +10,7 @@
 #include "chart.h"
 #include "debug/probe.h"
 #include "interpolate/tension_surface.h"
+#include "params/provenance.h"
 #include "stage4.h"
 
 namespace leadline
@@ -54,6 +55,7 @@ struct RecomputeOutput
   std::string presetId;
   std::string label;
   double maxOriginalDiffM = 0.0; // invariant check: must be 0.0
+  OutputProvenance provenance;
 };
 
 // Built-in viewer presets for interactive geomorphology knob exploration (#160).

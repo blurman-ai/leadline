@@ -6,6 +6,7 @@
 #include <exception>
 #include <fstream>
 #include <iomanip>
+#include <iostream>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -32,6 +33,7 @@
 #include "interpolate/refine.h"
 #include "interpolate/sample.h"
 #include "land_mask.h"
+#include "params/param_schema.h"
 #include "point.h"
 #include "preprocess/contour_collapse.h"
 #include "quantizer.h"
@@ -55,6 +57,7 @@ void printHelp()
   std::printf("%s\n", kVersion);
   std::printf("usage:\n");
   std::printf("  leadline --version\n");
+  std::printf("  leadline params --json                print the generation-parameter schema\n");
   std::printf("  leadline gen-seabed <out.grid>          generate the analytic truth seabed\n");
   std::printf("  leadline stage1 <outdir>                analytic Stage 1: truth.grid + sparse.chart\n");
   std::printf("  leadline stage1-grid <in.grid> <out>    Stage 1 on a real DTM grid -> out chart\n");
@@ -139,24 +142,23 @@ int cmdCdt(int argc, char **argv)
   return 0;
 }
 
-void writeIso(const std::string &path, const std::vector<leadline::IsoLevel> &isos, const leadline::SparseChart &chart)
+void writeIso(const std::string &path, const std::vector<leadline::IsoLevel> &isos, const leadline::SparseChart &chart,
+              const leadline::OutputProvenance &provenance)
 {
   std::ofstream out(path);
   if (!out)
   {
     throw std::runtime_error("cannot open output " + path);
   }
-  leadline::writeIso(out, isos, chart);
+  leadline::writeIso(out, isos, chart, &provenance);
 }
 
 // CLI state of one densify invocation. `method` starts at the frozen product default; --naive/--strip
 // are deprecated aliases for `--surface naive|strip`, kept for one release.
 struct DensifyCli
 {
-  leadline::DensifyParams densify;
-  leadline::TensionSurfaceParams tension;
+  leadline::SurfaceParams params;
   leadline::surface::SurfaceMethod method = leadline::surface::kDefaultSurfaceMethod;
-  bool uniform = false;
   std::string error;
 };
 
@@ -166,79 +168,35 @@ struct DensifyParseState
   int positional = 0;
 };
 
-struct TensionValueFlag
-{
-  const char *name;
-  double leadline::TensionSurfaceParams::*asDouble;
-  int leadline::TensionSurfaceParams::*asInt;
-};
-
-constexpr TensionValueFlag kTensionValueFlags[] = {
-    {"--tension-scale", &leadline::TensionSurfaceParams::tensionScale, nullptr},
-    {"--tension-density", &leadline::TensionSurfaceParams::densityFactor, nullptr},
-    {"--tension-power", &leadline::TensionSurfaceParams::depthPower, nullptr},
-    {"--tension-fc-normal", &leadline::TensionSurfaceParams::fcNormalWeight, nullptr},
-    {"--tension-curv-gain", &leadline::TensionSurfaceParams::planCurvGain, nullptr},
-    {"--tension-aniso", &leadline::TensionSurfaceParams::anisoGain, nullptr},
-    {"--tension-bank", &leadline::TensionSurfaceParams::bankWeight, nullptr},
-    {"--tension-thalweg", &leadline::TensionSurfaceParams::thalwegWeight, nullptr},
-    {"--tension-max-free", nullptr, &leadline::TensionSurfaceParams::maxFreeNodes},
-    {"--tension-odt", nullptr, &leadline::TensionSurfaceParams::odtIters},
-    {"--tension-pcg", nullptr, &leadline::TensionSurfaceParams::pcgIters},
-    {"--tension-warm", nullptr, &leadline::TensionSurfaceParams::harmonicWarmIters},
-};
-
-const TensionValueFlag *findTensionValueFlag(const std::string &arg)
-{
-  for (const TensionValueFlag &flag : kTensionValueFlags)
-  {
-    if (arg == flag.name)
-    {
-      return &flag;
-    }
-  }
-  return nullptr;
-}
-
-void applyTensionValueFlag(const TensionValueFlag &flag, const char *value, leadline::TensionSurfaceParams &p)
-{
-  if (flag.asDouble != nullptr)
-  {
-    p.*(flag.asDouble) = std::atof(value);
-  }
-  else
-  {
-    p.*(flag.asInt) = std::atoi(value);
-  }
-}
-
-bool parseTensionSwitchFlag(const std::string &arg, leadline::TensionSurfaceParams &p)
-{
-  if (arg == "--tension-no-depare")
-    p.depareClamp = false;
-  else if (arg == "--tension-navier-contours")
-    p.navierContours = true;
-  else if (arg == "--no-tension-navier-contours")
-    p.navierContours = false;
-  else if (arg == "--tension-adaptive-power")
-    p.adaptiveDepthPower = true;
-  else if (arg == "--no-tension-adaptive-power")
-    p.adaptiveDepthPower = false;
-  else
-    return false;
-  return true;
-}
-
 bool parseDensifySwitch(const std::string &arg, DensifyParseState &st)
 {
   if (arg == "--uniform")
-    st.cli.uniform = true;
+    st.cli.params.densify.adaptive = false;
   else if (arg == "--naive")
     st.cli.method = leadline::surface::SurfaceMethod::Naive;
   else if (arg == "--strip")
     st.cli.method = leadline::surface::SurfaceMethod::Strip;
   else
     return false;
+  return true;
+}
+
+bool parseSchemaParamArg(int &i, int argc, char **argv, DensifyParseState &st)
+{
+  std::string nextValue;
+  const std::string *next = nullptr;
+  if (i + 1 < argc)
+  {
+    nextValue = argv[i + 1];
+    next = &nextValue;
+  }
+  const leadline::params::CliParamResult r = leadline::params::applySurfaceCliParam(st.cli.params, argv[i], next);
+  if (!r.matched)
+    return false;
+  if (r.consumedValue && next != nullptr)
+    ++i;
+  if (!r.ok)
+    st.cli.error = r.error;
   return true;
 }
 
@@ -262,15 +220,14 @@ bool parseSurfaceOption(int &i, int argc, char **argv, DensifyParseState &st)
 
 bool parseDensifyPositional(const std::string &arg, DensifyParseState &st)
 {
-  if (st.positional == 0)
-    st.cli.densify.interval = std::atof(arg.c_str());
-  else if (st.positional == 1)
-    st.cli.densify.maxDepth = std::atof(arg.c_str());
-  else
+  if (st.positional > 1)
   {
     st.cli.error = "unexpected positional argument: " + arg;
     return false;
   }
+  const char *key = st.positional == 0 ? "interval" : "maxDepth";
+  if (!leadline::params::applyParamText(st.cli.params, leadline::params::ParamGroup::Densify, key, arg, st.cli.error))
+    return false;
   ++st.positional;
   return true;
 }
@@ -278,22 +235,10 @@ bool parseDensifyPositional(const std::string &arg, DensifyParseState &st)
 bool parseDensifyArg(int &i, int argc, char **argv, DensifyParseState &st)
 {
   const std::string arg = argv[i];
-  if (parseDensifySwitch(arg, st))
-    return true;
+  if (parseDensifySwitch(arg, st) || parseSchemaParamArg(i, argc, argv, st))
+    return st.cli.error.empty();
   if (arg == "--surface")
     return parseSurfaceOption(i, argc, argv, st);
-  if (const TensionValueFlag *flag = findTensionValueFlag(arg))
-  {
-    if (i + 1 >= argc)
-    {
-      st.cli.error = arg + " requires a value";
-      return false;
-    }
-    applyTensionValueFlag(*flag, argv[++i], st.cli.tension);
-    return true;
-  }
-  if (parseTensionSwitchFlag(arg, st.cli.tension))
-    return true;
   if (arg.rfind("--", 0) == 0)
   {
     st.cli.error = "unknown densify flag: " + arg;
@@ -318,13 +263,10 @@ DensifyCli parseDensifyCli(int argc, char **argv)
 void printDensifyUsage()
 {
   std::fprintf(stderr, "densify: usage: densify <chart> <out.iso> [interval] [maxDepth] "
-                       "[--surface naive|canonical|strip|tension] [--uniform] [tension flags]\n"
+                       "[--surface naive|canonical|strip|tension] [--uniform] [schema flags]\n"
                        "  default: canonical (frozen until a hold-out gate promotion); --naive/--strip are "
                        "deprecated aliases\n"
-                       "  tension flags: --tension-scale N --tension-density N --tension-max-free N --tension-odt N "
-                       "--tension-pcg N --tension-warm N --tension-power X --tension-fc-normal X --tension-aniso X "
-                       "--tension-curv-gain X --tension-bank X --tension-thalweg X --tension-no-depare "
-                       "--[no-]tension-navier-contours --[no-]tension-adaptive-power\n");
+                       "  parameter flags and ranges: leadline params --json\n");
 }
 
 // Context of one `densify` run. The run owns the registry-built surface it sliced, so the summary
@@ -336,6 +278,7 @@ struct DensifyRun
   const char *outPath = nullptr;
   const char *modePrefix = nullptr;
   const leadline::SparseChart *chart = nullptr;
+  leadline::OutputProvenance provenance;
   leadline::SurfaceBuild surface;
 };
 
@@ -352,7 +295,7 @@ void printDensifyInvariants(const DensifyRun &run, const std::vector<leadline::I
 void writeDensifyOutput(const DensifyRun &run, const std::vector<leadline::IsoLevel> &levels)
 {
   const std::string mode = std::string(run.modePrefix) + (run.adaptive ? "adaptive" : "uniform");
-  writeIso(run.outPath, levels, *run.chart);
+  writeIso(run.outPath, levels, *run.chart, run.provenance);
   if (run.surface.detail.empty())
   {
     std::printf("densify: %zu levels (step %.3g, cap %.3g, %s) -> wrote %s\n", levels.size(), run.p->interval,
@@ -371,24 +314,16 @@ void writeDensifyOutput(const DensifyRun &run, const std::vector<leadline::IsoLe
   printDensifyInvariants(run, levels);
 }
 
-leadline::SurfaceParams densifyParamsFromCli(const DensifyCli &cli)
-{
-  leadline::SurfaceParams params;
-  params.densify = cli.densify;
-  params.adaptive = !cli.uniform;
-  params.tension = cli.tension;
-  return params;
-}
-
 DensifyRun makeDensifyRun(const DensifyCli &cli, leadline::SurfaceParams &params, const char *outPath,
                           const leadline::SparseChart &chart)
 {
   DensifyRun run;
   run.p = &params.densify;
-  run.adaptive = params.adaptive;
+  run.adaptive = params.densify.adaptive;
   run.outPath = outPath;
   run.modePrefix = leadline::surfaceMethodInfo(cli.method).summaryPrefix;
   run.chart = &chart;
+  run.provenance = leadline::params::makeOutputProvenance(cli.method, params);
   return run;
 }
 
@@ -423,9 +358,21 @@ int cmdDensify(int argc, char **argv)
     return 2;
   }
   const leadline::SparseChart chart = leadline::readChart(argv[2]);
-  leadline::SurfaceParams params = densifyParamsFromCli(cli);
+  leadline::SurfaceParams params = cli.params;
   DensifyRun run = makeDensifyRun(cli, params, argv[3], chart);
   return executeDensify(run, chart, params, cli.method);
+}
+
+int cmdParams(int argc, char **argv)
+{
+  if (argc != 3 || std::string(argv[2]) != "--json")
+  {
+    std::fprintf(stderr, "params: usage: params --json\n");
+    return 2;
+  }
+  leadline::params::writeSchemaJson(std::cout);
+  std::cout << '\n';
+  return 0;
 }
 
 using leadline::buildStage4Mesh;
@@ -1446,13 +1393,14 @@ struct Command
   int (*fn)(int, char **);
 };
 
-const std::array<Command, 16> kCommands = {{
+const std::array<Command, 17> kCommands = {{
     {"gen-seabed", cmdGenSeabed},
     {"stage1", cmdStage1},
     {"stage1-grid", cmdStage1Grid},
     {"triangulate", cmdTriangulate},
     {"cdt", cmdCdt},
     {"densify", cmdDensify},
+    {"params", cmdParams},
     {"stage4", cmdStage4},
     {"vtk-export", cmdVtkExport},
     {"viewer-export", cmdViewerExport},

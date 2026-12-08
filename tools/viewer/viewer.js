@@ -10,30 +10,6 @@ const PRESETS = [
   { id: 'us5ny1cm', label: 'US5NY1CM harbour' },
 ];
 
-const DEFAULT_PARAMS = {
-  depthPower: 1.0,
-  adaptiveDepthPower: true,
-  fcNormalWeight: 4.0,
-  navierContours: true,
-  anisoGain: 1.0,
-  planCurvGain: -0.5,
-  tensionScale: 2.5,
-  bankWeight: 0.0,
-  thalwegWeight: 0.0,
-};
-
-const OLD_S25_PARAMS = {
-  depthPower: 1.0,
-  adaptiveDepthPower: false,
-  fcNormalWeight: 0.0,
-  navierContours: false,
-  anisoGain: 0.0,
-  planCurvGain: 0.0,
-  tensionScale: 2.5,
-  bankWeight: 0.0,
-  thalwegWeight: 0.0,
-};
-
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x11151c);
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 1e6);
@@ -436,9 +412,10 @@ function loadScene(newScene, resetCamera) {
   updateSection();
 }
 
-// --- right panel: Geomorph Knobs (#159/#160) ----------------------------------------------------
+// --- right panel: Geomorph Knobs (#159/#160/#162) -------------------------------------------------
+// The control set, defaults, ranges, and citations come from the C++ schema served at /schema.
 const knobsRoot = document.getElementById('knobs');
-const knobState = { preset: PRESETS[0].id, params: { ...DEFAULT_PARAMS } };
+const knobState = { preset: PRESETS[0].id, params: {}, schema: null };
 const uiRefs = {};
 let inflight = false, pendingRecompute = false, debounceTimer = null, lastPreset = null;
 
@@ -461,7 +438,6 @@ function setBadge(metrics, statusText) {
     `<div class="row"><span>ref_mean: <b>${refStr}</b></span><span>recon_mean: <b>${recStr}</b></span></div>` +
     `<div class="row"><span>p95: <b>${p95Str}</b></span><span>p_used: <b>${metrics.usedDepthPower.toFixed(2)}</b></span></div>` +
     `<div class="row"><span>nodes: <b>${metrics.originalNodes}+${metrics.freeNodes}</b></span><span>wall: <b>${metrics.wall_ms.toFixed(0)} ms</b></span></div>`;
-  if (uiRefs.pUsedSpan) uiRefs.pUsedSpan.textContent = 'p=' + metrics.usedDepthPower.toFixed(2);
 }
 
 async function runRecompute() {
@@ -495,63 +471,78 @@ function scheduleRecompute() {
   debounceTimer = setTimeout(runRecompute, 35);
 }
 
+async function fetchSchema() {
+  const resp = await fetch('/schema');
+  if (!resp.ok) throw new Error('schema unavailable: HTTP ' + resp.status);
+  return await resp.json();
+}
+
+function schemaParams(schema) {
+  const out = {};
+  for (const spec of schema.groups.tension) out[spec.key] = spec.default;
+  return out;
+}
+
+function schemaUiSpecs(schema) {
+  return schema.groups.tension.filter((spec) => spec.ui);
+}
+
 function syncKnobInputs() {
   for (const [k, el] of Object.entries(uiRefs.sliders)) {
     el.input.value = String(knobState.params[k]);
     el.val.textContent = Number(knobState.params[k]).toFixed(el.dec);
   }
-  uiRefs.adaptiveCb.checked = knobState.params.adaptiveDepthPower;
-  uiRefs.navierCb.checked = knobState.params.navierContours;
+  for (const [k, input] of Object.entries(uiRefs.bools)) input.checked = !!knobState.params[k];
   uiRefs.presetSel.value = knobState.preset;
 }
 
-function buildSlider(parent, key, label, min, max, step, dec) {
+function knobLabel(spec) {
+  return spec.citation ? `${spec.key} (${spec.citation})` : spec.key;
+}
+
+function buildSlider(parent, spec) {
+  const ui = spec.ui;
   const wrap = document.createElement('div');
   wrap.style.marginTop = '6px';
   const hdr = document.createElement('div');
   hdr.className = 'row';
   const lbl = document.createElement('span');
-  lbl.textContent = label;
+  lbl.textContent = knobLabel(spec);
   const val = document.createElement('span');
   val.className = 'val';
-  val.textContent = Number(knobState.params[key]).toFixed(dec);
+  val.textContent = Number(knobState.params[spec.key]).toFixed(ui.decimals);
   hdr.append(lbl, val);
   const inp = document.createElement('input');
   inp.type = 'range';
-  inp.min = String(min);
-  inp.max = String(max);
-  inp.step = String(step);
-  inp.value = String(knobState.params[key]);
+  inp.min = String(ui.min);
+  inp.max = String(ui.max);
+  inp.step = String(ui.step);
+  inp.value = String(knobState.params[spec.key]);
   inp.addEventListener('input', () => {
-    knobState.params[key] = +inp.value;
-    val.textContent = (+inp.value).toFixed(dec);
+    knobState.params[spec.key] = +inp.value;
+    val.textContent = (+inp.value).toFixed(ui.decimals);
     scheduleRecompute();
   });
   wrap.append(hdr, inp);
   parent.appendChild(wrap);
-  uiRefs.sliders[key] = { input: inp, val, dec };
-  return wrap;
+  uiRefs.sliders[spec.key] = { input: inp, val, dec: ui.decimals };
 }
 
-function buildKnobsPanel() {
-  uiRefs.sliders = {};
-  const hdr = document.createElement('h1');
-  hdr.textContent = 'Geomorph Knobs (#159)';
-  const toggleBtn = document.createElement('button');
-  toggleBtn.className = 'btn';
-  toggleBtn.style.flex = '0 0 auto';
-  toggleBtn.textContent = '−';
-  hdr.appendChild(toggleBtn);
-  knobsRoot.appendChild(hdr);
-
-  const body = document.createElement('div');
-  knobsRoot.appendChild(body);
-  toggleBtn.addEventListener('click', () => {
-    const collapsed = body.style.display === 'none';
-    body.style.display = collapsed ? '' : 'none';
-    toggleBtn.textContent = collapsed ? '−' : '+';
+function buildBool(parent, spec) {
+  const ctl = check(knobLabel(spec), !!knobState.params[spec.key], (on) => {
+    knobState.params[spec.key] = on;
+    scheduleRecompute();
   });
+  parent.appendChild(ctl.label);
+  uiRefs.bools[spec.key] = ctl.input;
+}
 
+function buildSchemaControl(parent, spec) {
+  if (spec.type === 'bool') buildBool(parent, spec);
+  else buildSlider(parent, spec);
+}
+
+function buildPresetSelect(body) {
   const pg = grp(body, 'Scene preset');
   pg.style.borderTop = 'none';
   pg.style.marginTop = '0';
@@ -570,62 +561,66 @@ function buildKnobsPanel() {
   });
   pg.appendChild(sel);
   uiRefs.presetSel = sel;
+}
 
-  const prim = grp(body, 'Primary geomorphology');
-  buildSlider(prim, 'depthPower', 'depthPower (P2)', 0.8, 2.0, 0.05, 2);
-  const adaptRow = document.createElement('div');
-  adaptRow.className = 'row';
-  const adaptChk = check('adaptive (P10)', knobState.params.adaptiveDepthPower, (on) => {
-    knobState.params.adaptiveDepthPower = on;
-    scheduleRecompute();
-  });
-  const pUsedSpan = document.createElement('span');
-  pUsedSpan.className = 'val';
-  pUsedSpan.textContent = 'p=—';
-  adaptRow.append(adaptChk.label, pUsedSpan);
-  prim.appendChild(adaptRow);
-  uiRefs.adaptiveCb = adaptChk.input;
-  uiRefs.pUsedSpan = pUsedSpan;
+function buildSchemaGroups(body) {
+  const groups = new Map();
+  for (const spec of schemaUiSpecs(knobState.schema)) {
+    const title = spec.ui.group || 'Parameters';
+    if (!groups.has(title)) groups.set(title, grp(body, title));
+    buildSchemaControl(groups.get(title), spec);
+  }
+}
 
-  buildSlider(prim, 'fcNormalWeight', 'fcNormalWeight (P1)', 0.0, 8.0, 0.5, 1);
-  const navChk = check('navierContours (P1)', knobState.params.navierContours, (on) => {
-    knobState.params.navierContours = on;
-    scheduleRecompute();
-  });
-  prim.appendChild(navChk.label);
-  uiRefs.navierCb = navChk.input;
-
-  buildSlider(prim, 'anisoGain', 'anisoGain (P8)', 0.0, 3.0, 0.25, 2);
-  buildSlider(prim, 'planCurvGain', 'planCurvGain (P3/P9)', -1.0, 1.0, 0.1, 1);
-  buildSlider(prim, 'tensionScale', 'tensionScale', 0.5, 10.0, 0.5, 1);
-
-  const opt = grp(body, 'Optional geomorphology');
-  buildSlider(opt, 'bankWeight', 'bankWeight (P5)', 0.0, 2.0, 0.1, 1);
-  buildSlider(opt, 'thalwegWeight', 'thalwegWeight (P6+P7)', 0.0, 2.0, 0.1, 1);
-
+function buildReset(body) {
   const qg = grp(body, 'Quick presets');
-  const qRow = document.createElement('div');
-  qRow.style.cssText = 'display:flex;gap:5px;margin-top:5px';
-  const mkBtn = (text, fn) => {
-    const b = document.createElement('button');
-    b.className = 'btn';
-    b.textContent = text;
-    b.addEventListener('click', fn);
-    return b;
-  };
-  qRow.append(
-    mkBtn('Old s2.5', () => { knobState.params = { ...OLD_S25_PARAMS }; syncKnobInputs(); runRecompute(); }),
-    mkBtn('#159 Default', () => { knobState.params = { ...DEFAULT_PARAMS }; syncKnobInputs(); runRecompute(); }),
-    mkBtn('Reset', () => { knobState.params = { ...DEFAULT_PARAMS }; syncKnobInputs(); runRecompute(); }),
-  );
-  qg.appendChild(qRow);
+  const row = document.createElement('div');
+  row.style.cssText = 'display:flex;gap:5px;margin-top:5px';
+  const btn = document.createElement('button');
+  btn.className = 'btn';
+  btn.textContent = 'Schema defaults';
+  btn.addEventListener('click', () => {
+    knobState.params = schemaParams(knobState.schema);
+    syncKnobInputs();
+    runRecompute();
+  });
+  row.appendChild(btn);
+  qg.appendChild(row);
+}
 
+function buildCompareLayers(body) {
   const lg = grp(body, 'Compare layers');
   lg.append(
     check('Held-out truth (50m)', true, (on) => setLayerVisible('truth/holdout', on), '#00ff88').label,
     check('Naive P1', true, (on) => setLayerVisible('naive/isobath', on), '#ff6b6b').label,
     check('Synthetic (live)', true, (on) => setLayerVisible('synthetic/live', on), '#38bdf8').label,
   );
+}
+
+function buildKnobsPanel() {
+  uiRefs.sliders = {};
+  uiRefs.bools = {};
+  const hdr = document.createElement('h1');
+  hdr.textContent = 'Geomorph Knobs (#159)';
+  const toggleBtn = document.createElement('button');
+  toggleBtn.className = 'btn';
+  toggleBtn.style.flex = '0 0 auto';
+  toggleBtn.textContent = '−';
+  hdr.appendChild(toggleBtn);
+  knobsRoot.appendChild(hdr);
+
+  const body = document.createElement('div');
+  knobsRoot.appendChild(body);
+  toggleBtn.addEventListener('click', () => {
+    const collapsed = body.style.display === 'none';
+    body.style.display = collapsed ? '' : 'none';
+    toggleBtn.textContent = collapsed ? '−' : '+';
+  });
+
+  buildPresetSelect(body);
+  buildSchemaGroups(body);
+  buildReset(body);
+  buildCompareLayers(body);
 
   const badge = document.createElement('div');
   badge.className = 'badge';
@@ -634,21 +629,38 @@ function buildKnobsPanel() {
   setBadge(null);
 }
 
-buildKnobsPanel();
+function buildSchemaError(err) {
+  knobsRoot.innerHTML = '';
+  const badge = document.createElement('div');
+  badge.className = 'badge';
+  badge.innerHTML = `<span class="muted">${err.message}; live knobs require serve.py.</span>`;
+  knobsRoot.appendChild(badge);
+}
 
 // --- init ---------------------------------------------------------------------------------------
-const urlParams = new URLSearchParams(location.search);
-const urlPreset = urlParams.get('preset');
-if (urlPreset && PRESETS.some((p) => p.id === urlPreset)) {
-  knobState.preset = urlPreset;
-  syncKnobInputs();
-  runRecompute();
-} else if (window.LEADLINE_PROBE) {
-  loadScene(window.LEADLINE_PROBE, true);
-} else {
-  syncKnobInputs();
-  runRecompute();
+async function initViewer() {
+  try {
+    knobState.schema = await fetchSchema();
+    knobState.params = schemaParams(knobState.schema);
+    buildKnobsPanel();
+  } catch (err) {
+    buildSchemaError(err);
+  }
+  const urlParams = new URLSearchParams(location.search);
+  const urlPreset = urlParams.get('preset');
+  if (urlPreset && PRESETS.some((p) => p.id === urlPreset)) {
+    knobState.preset = urlPreset;
+    if (knobState.schema) syncKnobInputs();
+    if (knobState.schema) runRecompute();
+  } else if (window.LEADLINE_PROBE) {
+    loadScene(window.LEADLINE_PROBE, true);
+  } else if (knobState.schema) {
+    syncKnobInputs();
+    runRecompute();
+  }
 }
+
+initViewer();
 
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;

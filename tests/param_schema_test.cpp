@@ -1,0 +1,107 @@
+#include <sstream>
+#include <string>
+
+#include "params/param_schema.h"
+#include "test_harness.h"
+
+namespace
+{
+
+leadline::params::JsonValue schemaDefaults(const leadline::params::JsonValue &schemaRoot, const char *groupName)
+{
+  using leadline::params::JsonKind;
+  using leadline::params::JsonValue;
+  JsonValue out;
+  out.kind = JsonKind::Object;
+  const JsonValue &groups = schemaRoot.object.at("groups");
+  for (const JsonValue &spec : groups.object.at(groupName).array)
+  {
+    out.object.emplace(spec.object.at("key").string, spec.object.at("default"));
+  }
+  return out;
+}
+
+leadline::SurfaceParams defaultsFromSchemaJson(const std::string &schemaJson)
+{
+  using leadline::params::ParamGroup;
+  const leadline::params::JsonValue root = leadline::params::parseJson(schemaJson);
+  leadline::SurfaceParams params;
+  leadline::params::applyParamsJson(params, ParamGroup::Densify, schemaDefaults(root, "densify"));
+  leadline::params::applyParamsJson(params, ParamGroup::Scheduler, schemaDefaults(root, "scheduler"));
+  leadline::params::applyParamsJson(params, ParamGroup::Tension, schemaDefaults(root, "tension"));
+  return params;
+}
+
+} // namespace
+
+LL_TEST(param_schema_round_trip_hash_is_stable)
+{
+  std::ostringstream schemaOut;
+  leadline::params::writeSchemaJson(schemaOut);
+  const leadline::SurfaceParams params = defaultsFromSchemaJson(schemaOut.str());
+  const std::string canonicalHash =
+      leadline::params::canonicalSurfaceParamsHash(leadline::surface::SurfaceMethod::Canonical, params);
+  const std::string tensionHash =
+      leadline::params::canonicalSurfaceParamsHash(leadline::surface::SurfaceMethod::Tension, params);
+  CHECK(canonicalHash == "b51139895cd46208");
+  CHECK(tensionHash == "1f8eaa33206c2039");
+  CHECK(canonicalHash ==
+        leadline::params::canonicalSurfaceParamsHash(leadline::surface::SurfaceMethod::Canonical, params));
+
+  const leadline::OutputProvenance provenance =
+      leadline::params::makeOutputProvenance(leadline::surface::SurfaceMethod::Canonical, params);
+  CHECK(provenance.method == "canonical");
+  CHECK(provenance.paramsHash == canonicalHash);
+  CHECK(!provenance.gitDescribe.empty());
+}
+
+LL_TEST(param_schema_rejects_unknown_malformed_and_out_of_range_values)
+{
+  leadline::SurfaceParams params;
+  std::string error;
+  CHECK(!leadline::params::applyParamText(params, leadline::params::ParamGroup::Tension, "notAKey", "1", error));
+  CHECK(error.find("unknown") != std::string::npos);
+  CHECK(!leadline::params::applyParamText(params, leadline::params::ParamGroup::Tension, "tensionScale", "101", error));
+  CHECK(error.find("outside") != std::string::npos);
+  CHECK(!leadline::params::applyParamText(params, leadline::params::ParamGroup::Tension, "pcgIters", "2.5", error));
+  CHECK(error.find("malformed") != std::string::npos || error.find("integer") != std::string::npos);
+}
+
+LL_TEST(param_schema_cli_parser_consumes_values_and_negative_booleans)
+{
+  leadline::SurfaceParams params;
+  const std::string scaleText = "3.25";
+  const leadline::params::CliParamResult scale =
+      leadline::params::applySurfaceCliParam(params, "--tension-scale", &scaleText);
+  CHECK(scale.matched);
+  CHECK(scale.ok);
+  CHECK(scale.consumedValue);
+  CHECK(params.tension.tensionScale == 3.25);
+
+  const leadline::params::CliParamResult navier =
+      leadline::params::applySurfaceCliParam(params, "--no-tension-navier-contours", nullptr);
+  CHECK(navier.matched);
+  CHECK(navier.ok);
+  CHECK(!navier.consumedValue);
+  CHECK(!params.tension.navierContours);
+
+  const leadline::params::CliParamResult unknown = leadline::params::applySurfaceCliParam(params, "--unknown", nullptr);
+  CHECK(!unknown.matched);
+}
+
+LL_TEST(param_schema_iso_header_carries_method_hash_and_version)
+{
+  leadline::SparseChart chart;
+  chart.scaleX = 100.0;
+  chart.scaleY = 100.0;
+  chart.originX = 1000.0;
+  chart.originY = 2000.0;
+  leadline::SurfaceParams params;
+  const leadline::OutputProvenance provenance =
+      leadline::params::makeOutputProvenance(leadline::surface::SurfaceMethod::Tension, params);
+  std::ostringstream out;
+  leadline::writeIso(out, {}, chart, &provenance);
+  CHECK(out.str().find("ISO 100 1000 2000\n") == 0);
+  CHECK(out.str().find("META method=tension params_hash=" + provenance.paramsHash +
+                       " git_describe=" + provenance.gitDescribe + "\n") != std::string::npos);
+}

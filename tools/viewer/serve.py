@@ -17,7 +17,9 @@ from http.server import HTTPServer, SimpleHTTPRequestHandler
 
 FEEDBACK = "feedback.json"
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-WORKER_BIN = os.path.join(REPO_ROOT, "build_rel", "tension_viewer_recompute")
+BUILD_DIR = os.environ.get("LEADLINE_BUILD_DIR", "build_rel")
+WORKER_BIN = os.path.join(REPO_ROOT, BUILD_DIR, "tension_viewer_recompute")
+LEADLINE_BIN = os.path.join(REPO_ROOT, BUILD_DIR, "leadline")
 MEM_LIMIT_BYTES = 4 * 1024 * 1024 * 1024  # 4 GiB RLIMIT_AS guard
 REQUEST_TIMEOUT_S = 15.0
 
@@ -78,6 +80,17 @@ class RecomputeWorker:
                 raise
 
 
+def schema_json() -> bytes:
+    proc = subprocess.run(
+        [LEADLINE_BIN, "params", "--json"],
+        cwd=REPO_ROOT,
+        check=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    return proc.stdout
+
+
 WORKER = RecomputeWorker()
 
 
@@ -100,6 +113,15 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Origin", "*")
         self.end_headers()
         self.wfile.write(body)
+
+    def do_GET(self):  # noqa: N802 (name is set by base class)
+        if self.path == "/schema":
+            try:
+                self._send_json(200, schema_json())
+            except Exception as e:
+                self._send_json(500, json.dumps({"error": str(e)}).encode("utf-8"))
+            return
+        super().do_GET()
 
     def do_POST(self):  # noqa: N802 (name is set by base class)
         if self.path == "/feedback":
