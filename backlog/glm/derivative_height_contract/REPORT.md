@@ -249,6 +249,21 @@ The corpus evidence is mixed-positive. Final canonical is the only variant passi
 
 The archived `corpus191/` numbers predate the wall correction, canonical rewiring, pocket bootstrap, and strip-profile/budget repair. They are historical only and must not be quoted as current product evidence.
 
+## Post-#192 typed-wall validation (branch at d3418b7)
+
+The accepted causal evidence was re-verified on post-#192 master against charts regenerated from the raw
+`.000` cells with the typed converter — the only inputs that exercise #192 typed-wall ingest. Full details:
+`gr3_headline/postwall_typed/SUMMARY.md`; the legacy-input backward-compatibility rerun is separate in
+`gr3_headline/postwall/SUMMARY.md`. Typed conversion proves the GR3 coarse chart carries 366 walls, all
+`COASTLINE 0`, zero SLCONS quays (the truth chart adds 5 `QUAY 3` walls, scoring-only). Results on typed
+inputs: blind-pit metrics byte-identical (canonical shelf 0/31, recovery 0.368); all three exact GR3
+controls byte-identical to the accepted pre-wall rows (canonical final RMSE 4.2372 / recovery 47.9%,
+resolution-only 4.6790 / 20.7%, dense tension 4.0933 / 40.0%). The causal ordering is unchanged and the
+causal figure still represents current evidence. The retired `wall zero-datum 15535/15535` symptom is
+replaced by a pure `wall-nodes` census: post-#192 input assembly owns wall depth at ingest
+(coastline → 0, quay → source dry height), so zero on a coastline is the correct typed value, not an
+unresolved stub.
+
 ## Validation on the final branch state
 
 - Debug build: green.
