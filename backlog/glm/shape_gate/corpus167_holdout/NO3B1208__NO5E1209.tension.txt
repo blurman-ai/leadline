@@ -1,0 +1,43 @@
+XB axes objective=shape(hidden_isobath,iso_eye,flat_census) guard=rmse(tripwire=+2%,stratified) rule=shape_first
+XB tension orig=178007 free=16124 med_edge_m=174.9 p=1.048 pcg=123 br_clamp=490 depare_clamp=6
+XB pair=data/enc/crossband/NO3B1208.chart->data/enc/crossband/NO5E1209.chart variant=tension levels=22 absent_iso=2
+XB surf nodes=194131 originals=178007 growth=1.091 wall_s=65.17
+XB flat faces=146877 total=388023
+XB snd n=431 in_hull=431 mean_abs=12.136 rmse=15.905 p95_abs=32.000 p95_over=15.900 max_over=18.600
+XB snd_bracketed n=195 mean_abs=17.302 rmse=20.992 p95_over=0.000
+XB snd_unbracketed n=236 mean_abs=7.868
+XB depare_clamp n=431 n_in=394 rmse_raw=15.905 rmse_clamped=15.905 lifts=0 ceilings=45 p95_over_raw=15.900 p95_over_clamped=15.900
+XB strata kind=dsnd bucket=500-1000 n=14 rmse=14.017 mean_over=1.629 mean_under=-9.085 p95_over=12.600
+XB strata kind=dsnd bucket=>1000 n=417 rmse=15.964 mean_over=1.661 mean_under=-10.523 p95_over=18.587
+XB strata kind=drung bucket=0-100 n=72 rmse=21.958 mean_over=2.171 mean_under=-14.179 p95_over=18.400
+XB strata kind=drung bucket=100-250 n=72 rmse=17.331 mean_over=4.600 mean_under=-9.604 p95_over=18.600
+XB strata kind=drung bucket=250-500 n=94 rmse=14.070 mean_over=1.262 mean_under=-10.226 p95_over=18.587
+XB strata kind=drung bucket=500-1000 n=138 rmse=14.012 mean_over=0.542 mean_under=-9.899 p95_over=18.600
+XB strata kind=drung bucket=>1000 n=55 rmse=11.268 mean_over=0.624 mean_under=-8.649 p95_over=18.100
+XB strata kind=slope bucket=0-1% n=431 rmse=15.905 mean_over=1.660 mean_under=-10.476 p95_over=18.587
+XB strata kind=depth bucket=0-5 n=107 rmse=8.490 mean_over=4.105 mean_under=-1.502 p95_over=18.600
+XB strata kind=depth bucket=5-10 n=42 rmse=8.760 mean_over=3.513 mean_under=-4.622 p95_over=13.600
+XB strata kind=depth bucket=10-20 n=87 rmse=11.822 mean_over=1.286 mean_under=-9.233 p95_over=8.000
+XB strata kind=depth bucket=20-50 n=150 rmse=16.996 mean_over=0.111 mean_under=-14.041 p95_over=7.430
+XB strata kind=depth bucket=50-100 n=43 rmse=29.025 mean_over=0.000 mean_under=-26.468 p95_over=0.008
+XB strata kind=depth bucket=>100 n=2 rmse=56.450 mean_over=0.000 mean_under=-56.448 p95_over=0.000
+XB strata kind=dsteiner bucket=0-50 n=2 rmse=27.136 mean_over=0.000 mean_under=-19.681 p95_over=0.000
+XB strata kind=dsteiner bucket=50-150 n=22 rmse=19.668 mean_over=0.338 mean_under=-16.080 p95_over=7.430
+XB strata kind=dsteiner bucket=150-500 n=120 rmse=18.290 mean_over=1.283 mean_under=-12.472 p95_over=18.200
+XB strata kind=dsteiner bucket=>500 n=287 rmse=14.325 mean_over=1.930 mean_under=-9.148 p95_over=18.587
+XB guard affected_m=150 affected_n=24 affected_rmse=20.395 unaffected_n=407 unaffected_rmse=15.600
+XB records n=431 path=backlog/glm/shape_gate/corpus167_holdout/NO3B1208__NO5E1209.tension.records.tsv
+XB worst_site k=1 err=-56.896 z=50.104 truth=107.000 wx=27332.4 wy=870.4 drung=77 slope=0.0000 depare=50.0-100.0 near_snd=68.0@1989m
+XB worst_site k=2 err=-56.000 z=50.000 truth=106.000 wx=26315.8 wy=1444.5 drung=64 slope=0.0000 depare=20.0-50.0 near_snd=68.0@1138m
+XB worst_site k=3 err=-48.000 z=20.000 truth=68.000 wx=26243.5 wy=2881.8 drung=40 slope=0.0000 depare=0.0-20.0 near_snd=61.0@1958m
+XB worst_site k=4 err=-43.000 z=20.000 truth=63.000 wx=26145.1 wy=3563.3 drung=41 slope=0.0000 depare=0.0-20.0 near_snd=61.0@1336m
+XB worst_site k=5 err=-41.000 z=20.000 truth=61.000 wx=26202.9 wy=3474.9 drung=92 slope=0.0000 depare=0.0-20.0 near_snd=61.0@1441m
+XB iso level=30 truth_segs=3441 recon_segs=44501 comps=213 tiny=0 length_m=3546897 turn_deg=20.05 truth_comps=30 truth_tiny=3 truth_length_m=23162 truth_turn_deg=11.63
+XB iso_dev recon_to_truth n=208787 mean=78128.535 p95=160281.542
+XB iso_dev truth_to_recon n=6978 mean=579.683 p95=1266.558
+XB iso level=40 truth_segs=1903 recon_segs=44770 comps=224 tiny=0 length_m=3571401 turn_deg=19.94 truth_comps=21 truth_tiny=2 truth_length_m=15541 truth_turn_deg=11.60
+XB iso_dev recon_to_truth n=210211 mean=79290.574 p95=162857.024
+XB iso_dev truth_to_recon n=3869 mean=467.567 p95=950.963
+XB holdout level=100.0 l1=50.0 l2=150.0 strip=1 reach_m=1081.1 recon_br_n=130163 recon_br_mean=50.671 recon_br_p95=174.800 recon_un_n=188841 recon_un_mean=793.885 ref_br_n=136015 ref_br_mean=84.224 ref_br_p95=346.406 steiner=19885 oracle_n=0 oracle_skipped=0 oracle_spacing_m=0.000 oracle_depth=0.000000
+XB holdout_iso comps=150 tiny=0 turn_deg=20.21 ref_comps=182 ref_tiny=0 ref_turn_deg=16.16
+TIME wall=271.47 rss=358596

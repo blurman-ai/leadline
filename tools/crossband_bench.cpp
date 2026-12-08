@@ -35,6 +35,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <limits>
 #include <map>
 #include <numeric>
 #include <optional>
@@ -376,12 +377,13 @@ VariantBuild buildVariant(const SparseChart &chart, const std::string &variant, 
 
 struct ErrStats
 {
+  static constexpr double kNaN = std::numeric_limits<double>::quiet_NaN();
   int n = 0;
-  double meanAbs = 0.0;
-  double rmse = 0.0;
-  double p95Abs = 0.0;
-  double p95Over = 0.0;
-  double maxOver = 0.0;
+  double meanAbs = kNaN;
+  double rmse = kNaN;
+  double p95Abs = kNaN;
+  double p95Over = kNaN;
+  double maxOver = kNaN;
 };
 
 ErrStats finishErr(std::vector<double> absE, std::vector<double> over)
@@ -392,6 +394,7 @@ ErrStats finishErr(std::vector<double> absE, std::vector<double> over)
   {
     return out;
   }
+  out.meanAbs = 0.0;
   double sumSq = 0.0;
   for (const double e : absE)
   {
@@ -819,9 +822,10 @@ void stratifySoundings(const Stage4Mesh &mesh, const SparseChart &truth, const S
       (affected ? sqA : sqU) += s.err * s.err;
       (affected ? nA : nU) += 1;
     }
+    const double nan = std::numeric_limits<double>::quiet_NaN();
     std::fprintf(stderr,
                  "XB guard affected_m=%.0f affected_n=%d affected_rmse=%.3f unaffected_n=%d unaffected_rmse=%.3f\n",
-                 kAffectedM, nA, nA > 0 ? std::sqrt(sqA / nA) : 0.0, nU, nU > 0 ? std::sqrt(sqU / nU) : 0.0);
+                 kAffectedM, nA, nA > 0 ? std::sqrt(sqA / nA) : nan, nU, nU > 0 ? std::sqrt(sqU / nU) : nan);
   }
   if (!args.recordsPath.empty())
   {

@@ -5,6 +5,42 @@ public source is not accepted (clean-room, CLAUDE.md §1) — a stop is placed i
 
 ---
 
+## 2026-12-08 — tune/hold-out corpus split and bootstrap promotion intervals (#167)
+
+**Decision.** Knob tuning and promotion are different measurements. `corpus/tune.txt` freezes the five
+Band 3/4 → Band 5 pairs used while designing the `#159` tension defaults; `corpus/holdout.txt` freezes
+twelve promotion pairs. The shape statistic is the geomean of per-chart hidden-isobath ratios over the
+**unique coarse charts** (pairs sharing a coarse chart are not independent shape cells). Every promotion
+report prints that geomean with a deterministic 95% bootstrap interval and the per-chart
+better/worse/unchanged sign count. The promotion gate is the upper end of the shape interval below 1.0
+on the hold-out, with no chart worse than +5%. Guard geomeans also carry an interval; because several
+Band-5 truth cells share one coarse surface, the guard bootstrap resamples whole coarse-chart clusters.
+A pair with zero overlapping truth soundings is `unmeasured` on the guard axis, not a zero-error success.
+
+**Public source.** Efron & Tibshirani (1993), *An Introduction to the Bootstrap*, Chapter 13 — the
+percentile bootstrap confidence interval. The implementation in
+`backlog/glm/shape_gate/summarize_corpus_154.py` uses 10 000 resamples, a fixed seed, and a small explicit
+xorshift64 generator so intervals are byte-reproducible.
+
+**Reason.** `#154` already showed that sub-percent RMSE promotions were noise, and `#159` was promoted on
+the same charts that shaped its knobs. A point geomean on six or seven charts cannot distinguish a real
+default-level improvement from a lucky weighting of cells; the small-corpus interval must be shown rather
+than rounded away.
+
+**Measurement.** The `#159` promoted tension defaults were re-scored on the frozen hold-out with their
+exact flags (`backlog/glm/shape_gate/corpus167_holdout/summary.md`, 24/24 cells, 0 failed):
+`shape_geomean=0.9403`, `shape_ci95=[0.8380,1.0259]`, signs 4 better / 3 worse / 0 unchanged,
+one chart worse than +5% (`JP44MONC` ratio 1.0939); `guard_geomean=0.9702`, worst measured pair 0.9987,
+2 guard-unmeasured pairs. Therefore the promoted defaults **do not survive the hold-out** under this rule.
+This is a measurement for the `#170` default decision, not proof that the mechanism is uniformly harmful:
+`GR4APP12` improves by 30.5%, while `JP44MONC` worsens by 9.4%.
+
+**Caveats recorded with the decision.** `JP44MONC` does not overlap `JP54MONC/JP54MOND` in the converted
+public data (`snd n=0`), so those rows contribute only the coarse-chart shape axis. Also, tension shape
+numbers are stable when one command is repeated but not bitwise identical across duplicate fine-cell
+invocations sharing the same coarse chart (ratio spread up to 0.0084); taking the worst duplicate leaves
+the verdict unchanged. That repeatability defect is outside `#167` and needs separate investigation.
+
 ## 2026-12-04 — `leadline densify` builds the canonical surface by default (#153 promoted)
 
 **Decision.** The default of `leadline densify` is the **canonical surface**: the Stage-3 mesh with
