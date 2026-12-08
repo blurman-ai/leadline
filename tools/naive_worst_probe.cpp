@@ -122,6 +122,11 @@ bool parseTensionFlag(int &i, int argc, char **argv, TensionSurfaceParams &p)
     p.thalwegWeight = std::atof(argv[++i]);
     return true;
   }
+  if (s == "--tension-thalweg-max-width" && i + 1 < argc)
+  {
+    p.thalwegMaxCorridorM = std::atof(argv[++i]);
+    return true;
+  }
   return false;
 }
 

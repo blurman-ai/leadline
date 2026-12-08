@@ -36,6 +36,9 @@ struct ProfileArgs
   double fcNormalWeight = 0.0;
   double planCurvGain = 0.0;
   double anisoGain = 0.0;
+  double bankWeight = 0.0;
+  double thalwegWeight = 0.0;
+  double thalwegMaxCorridorM = 0.0;
 };
 
 void parseOptFlag(int &i, int argc, char **argv, ProfileArgs &a)
@@ -59,6 +62,18 @@ void parseOptFlag(int &i, int argc, char **argv, ProfileArgs &a)
     a.anisoGain = std::atof(argv[++i]);
 }
 
+// Opt-in geomorphology flags (P5/P6), parsed apart from parseOptFlag to keep its complexity in budget.
+void parseGeomorphFlag(int &i, int argc, char **argv, ProfileArgs &a)
+{
+  const std::string s = argv[i];
+  if (s == "--tension-bank" && i + 1 < argc)
+    a.bankWeight = std::atof(argv[++i]);
+  else if (s == "--tension-thalweg" && i + 1 < argc)
+    a.thalwegWeight = std::atof(argv[++i]);
+  else if (s == "--tension-thalweg-max-width" && i + 1 < argc)
+    a.thalwegMaxCorridorM = std::atof(argv[++i]);
+}
+
 bool parseArgs(int argc, char **argv, ProfileArgs &a)
 {
   if (argc < 7)
@@ -73,7 +88,10 @@ bool parseArgs(int argc, char **argv, ProfileArgs &a)
   if (i < argc && argv[i][0] != '-')
     a.n = std::atoi(argv[i++]);
   for (; i < argc; ++i)
+  {
     parseOptFlag(i, argc, argv, a);
+    parseGeomorphFlag(i, argc, argv, a);
+  }
   return a.n > 0;
 }
 
@@ -106,6 +124,9 @@ leadline::TensionSurfaceParams tensionParamsFromArgs(const ProfileArgs &a)
   tp.fcNormalWeight = a.fcNormalWeight;
   tp.planCurvGain = a.planCurvGain;
   tp.anisoGain = a.anisoGain;
+  tp.bankWeight = a.bankWeight;
+  tp.thalwegWeight = a.thalwegWeight;
+  tp.thalwegMaxCorridorM = a.thalwegMaxCorridorM;
   return tp;
 }
 
