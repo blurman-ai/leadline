@@ -1,6 +1,8 @@
 # Execution Queue — Which Tickets to Hand Out One by One
 
-_Updated: 2026-12-03._
+_Updated: 2026-12-08._
+
+> **2026-12-08:** tickets #161–#187 run in parallel waves — see [LAUNCH_2026-12-08.md](LAUNCH_2026-12-08.md). The one-by-one order below is kept for the older tickets.
 
 > **2026-12-03 insertion-core status.** `#152` is closed as a measured negative: greedy edge-split
 > is technically correct and invariant-clean, but the 15-pair Band-5 corpus gives RMSE geomean **1.0010**
