@@ -2,7 +2,7 @@
 
 - Stage: 6
 - Module: VALIDATE
-- Complexity: medium
+- Complexity: medium — held-out-truth metrics/report generation against the #161 surface registry; re-estimated 2026-12-08, execution folded into #174
 - Depends on: 033 (Stage-4 geomorphology layer) + Stage 3 (naive base, 020–022)
 - Blocks: 039
 

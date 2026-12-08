@@ -1,125 +1,40 @@
-# Backlog review — 2026-07-18
+# Backlog review — 2026-12-08
 
-Snapshot of the active queue (`new/` + `wip/`) with classification. Auto-overwritten by
-`/backlog-review`. Supersedes the 2026-07-02 snapshot. Counts: **37 new · 16 wip · 73 completed**.
-No task is >30 days by git date (project began 2026-06-19), so "stale" below means *queued/started
-long, not moved, or overtaken by events* — not calendar age.
+Reader: the author approving the ticket-#168 backlog moves. Counts before triage: **49 new · 16 wip · 108 completed · 2 future**.
 
-Complexity for tasks not re-read in full this pass is estimated from title + module; treat as a
-hint, not a verdict.
+This snapshot supersedes the 2026-07-18 review. That review's active front is no longer active: the December program is the surface registry / confidence / Stage-5 restart sequence (#161–#174) plus the web track (#175–#180). No moves have been performed yet because #168 is explicitly author-gated.
 
-## Housekeeping — DONE 2026-07-18 (moved to `completed/`)
+## WIP triage — decisions requested
 
-135, 070, 071, 063 moved this pass (with supersede/verdict notes appended). Table below is the record.
+Approve the table as a whole or edit individual rows. If approved as written, `wip/` becomes empty. That is intentional: none of these sixteen tickets is being actively executed now, and an empty `wip/` is a truthful state under the new WIP≤3 rule.
 
-## Housekeeping — the four actioned
-
-| File | State | Recommendation |
+| Ticket | Proposed move | Verdict / re-entry note |
 |---|---|---|
-| `new/135_quantizer_per_axis…` | **Status: DONE (2026-07-18)** yet sits in `new/` | **Move to `completed/`** — landed (commits 113c11c/6d568e0), scale() removed, gate proven. |
-| `new/070_real_chart_via_gdal_s57` | thin queued task, no status/DoD body | **Move to `completed/` (superseded)** — real S-57 read via pyogrio is done: `012` + `068` (completed) + `enc_to_chart.py`, hardened by `129`/`133`. |
-| `new/071_read_s57_properly_depare_walls` | thin queued task | **Move to `completed/` (superseded)** — DEPARE ranges (DRVAL1/2), VALDCO, COALNE→walls all read by `enc_to_chart.py`; DEPARE-in-range checked by `chart_audit`. Residue ("range validation") now covered by #133 collapsed-probe + crossing_audit. |
-| `wip/063_spike_geomorph_worse_than_naive` | SPIKE, wip since 2026-06-23 | **Move to `completed/` w/ verdict** — the headline "is geomorph systematically worse" question was answered by the estimator thread: `125` (per-region worst: geo wins 23/25), `131` (scoreboard), `123`/`127` (case1 conditional, HSS regresses). 063 is subsumed. |
+| `083_thalweg_contour_skeleton_sounding_anchored` | **completed/** — close with verdict | Delivered the medial-axis/contour-skeleton thalweg scaffold. The sounding/depth part was explicitly re-scoped into #118, and the sounding-puncture blocker was fixed by #120. Later channel and tension-surface work superseded the rest. |
+| `092_contour_correspondence_and_slope_lines` | **future/** — park | Already carries a 2026-07-18 PARKED/split verdict. Committed correspondence/slope-line pieces remain useful inputs to #156; the bandwidth/gradient-source revival is conditional on a measured need, not current work. |
+| `096_reset_quality_budgets_for_cartographic_sparse_input` | **completed/** — close as superseded | Its sparse-input budget premise belongs to the July estimator line. The current binding quality gate is the #154 two-axis corpus gate, with split/CIs owned by #167. Keeping the old retune open would create a competing metric. |
+| `103_agent_section_probe` | **completed/** — close | The file already records “Closed 2026-07-02”; the probe and upscale-audit instrumentation were delivered. It simply never left `wip/`. |
+| `107_coastline_land_at_zero_datum` | **future/** — park | Step 1 (coastline at the zero datum) is done; the remaining quay/wall height semantics depend on the future correct wall representation already represented by #054. Revive together with that wall-model work. |
+| `108_morse_smale_channels` | **completed/** — close as delivered/superseded | The separatrix network was built and wired. Its direct-veto integration was superseded by the #143 sum-rule fusion architecture, where the same network remains a weighted witness. Production L2 rewiring is new work, not continued progress on this ticket. |
+| `111_investigate_agent_task_softening` | **completed/** — close with verdict | The investigation reached its structural conclusion on 2026-06-28 and produced the machine-checkable backlog conventions. The optional essay/writeup is not a reason to keep the investigation active. |
+| `113_flooding_persistence_classifier` | **completed/** — close with measured-negative verdict | The merge-tree/persistence substrate was built and areal features improved, but linear channel features proved to be the wrong primitive for this classifier. Later #108/#142/#143 work superseded it. |
+| `117_steiner_by_geomorph_wrinkle_gate` | **completed/** — close as superseded | The time-boxed research session completed on 2026-07-06 and fed the subsequent insertion investigations. Its open production decision was overtaken by the strip-densify arc (#145–#150) and then by the canonical insertion scheduler (#153). |
+| `120_thalweg_from_pocket_boundary` | **completed/** — close with verdict | Implemented and measured the same day it was filed; the scaffold thalweg improved coverage and the structural conclusion was recorded. Open channel cases live in #118/#119, and the scaffold CDT walk defect is separately queued as #141. |
+| `122_point_insertion_microscope` | **completed/** — close with verdict | The microscope was delivered and validated (L1 accepted, L2 rejected). The never-built `--spot`/`--group` conveniences are residual tooling ideas, not active work. |
+| `123_geo_worse_than_p1_on_slopes` | **completed/** — close with verdict | The investigation answered its core question, re-baselined on the #133 grid, and closed the transfer arc on 2026-07-18. Its own file states that nothing blocking remains. |
+| `126_methods_registry_inventory_purge_lint_hook` | **new/** — requeue with re-measured estimate | Not done: even the inventory artifact named in the checklist is absent, and the registry/lint hook remain unbuilt. Still useful process work, but not active. Re-estimate: **medium — inventory + METHODS.yaml + registry/lint hook across docs and src**; needs a fresh owner/session. |
+| `132_scoreboard_parameter_sweep` | **completed/** — close with measured-negative verdict | The sweep tool and its tests were delivered; the real `hScale` sweep showed no pure win (the best mean-improving values worsened pit), and the estimator-knob lane was later superseded by the #154 two-axis corpus gate. |
+| `139_bridge_triangles_channel_entrance_densify` | **new/** — requeue with re-measured estimate | L0/L1 were measured and the blocker it names (#140) is now answered; #143 also validated the fusion direction. What remains is chart-only dredged-channel footprint/width recognition and re-measurement against the oracle rows. Re-estimate: **hard — recognition + width recovery + oracle-gap measurement**; not active without a fresh owner/session. |
+| `140_channel_axis_face_set_gate` | **completed/** — close with verdict | The gate was built and the author accepted the tool; the Fable промер was a measured negative. The successor recognizer work (#142) is already completed. |
 
-## Active front (current, not stale) — the estimator / insertion thread
+## Stage 5/6 re-estimates
 
-Coherent 2026-07-17/18 cluster, actively worked (some in a parallel session):
+The headers of `new/034`–`new/039` have been re-estimated in place against the #161 surface-method registry/frozen `Canonical` default and the December execution vehicles:
 
-| File | S | Module | Complexity | Note |
-|---|---|---|---|---|
-| `wip/122_point_insertion_microscope` | 4 | VALIDATE/TOOLS | medium | the eyes (point_lab); frozen-instrument промер |
-| `wip/123_geo_worse_than_p1_on_slopes` | 4 | INTERPOLATE | medium | re-baselined on 1-to-1 grid (holds) |
-| `wip/127_self_similar_shape_transfer` | 4 | INTERPOLATE | **closed-negative** | verdict: no transferable shape; re-baselined. Candidate to move to completed. |
-| `new/128_fixture_irregularities_curvy` | 4 | GATES/TESTS | quick_win | make v2 isobaths curvy for the eye |
-| `new/130_mls_stencil_crosses_coastline` | 4 | INTERPOLATE | medium | real bug from #125 (stencil eats land) |
-| `new/132_scoreboard_parameter_sweep` | 4 | VALIDATE | medium | knob sweep vs per-category worst |
-| `new/134_ingest_metric_is_a_fake_projection` | 1 | INGEST | hard | ~0.65% equirectangular error; **design choice open, not Haiku-safe** (my #133 spin-off) |
-| `new/136_normals_frozen_at_source_isobath` | 4 | INTERPOLATE | medium | elastic heights (direction half) |
-| `new/137_per_axis_length_area_diagnostics` | 6 | TOOLS | quick_win | mechanical per-axis in inspect_at/point_lab (my #135 spin-off; was unobservable until #133 — now unblocked) |
-| `new/138_wider_gradient_support_spline` | 4 | INTERPOLATE | medium | ρ integration-scale reach (z half) |
-| `new/139_bridge_triangles_channel_entrance` | 4 | CDT/INTERPOLATE | medium | where-to-insert (topology half) |
+- #034, #035 and #037 are input specifications for **#173** rather than parallel implementations.
+- #036 remains an optional AIS overlay after #173.
+- #038 and #039 are input specifications for **#174**.
 
-## Quick wins (< 1 day)
+## After approval
 
-| File | Goal | Module | Stage |
-|---|---|---|---|
-| `new/137_per_axis_length_area_diagnostics` | scaleX/scaleY in the two inspection tools | TOOLS | 6 |
-| `new/128_fixture_irregularities_curvy_isobaths` | curvy v2 isobaths for the microscope | GATES | 4 |
-| `new/116_contour_diag_surfacing` | surface contour angle/junction diagnostics into probe | VALIDATE | 4 |
-| `new/114_classifier_why_overlay` | per-component "why" overlay in viewer | GATES | 4 |
-| `new/060_golden_crop_fixtures` | golden-crop fixtures from real data | TESTS | — |
-| `new/115_vertex_provenance_for_insertion` | mark source vs inserted before geomorph | INTERPOLATE | 4 |
-
-## Medium
-
-| File | Module | Stage | Note |
-|---|---|---|---|
-| `new/024_perface_slope_aspect_gradient` | GEOMORPH | 4 | foundational geomorph op, still queued |
-| `new/025_tin_curvature_ridges_banks` | GEOMORPH | 4 | curvature + ridge/bank |
-| `new/088_robust_gradient_field_vertex_based` | GEOMORPH | 4 | part of the 098 upscale umbrella (see below) |
-| `new/090_morphing_penalty_terms_visual_ablation` | INTERPOLATE | 4 | 098 umbrella |
-| `new/118_bed_lines_geometry_first` | GEOMORPH | 4 | case-2 bed-lines, thalweg on flats |
-| `new/119_navigation_channel_non_drgare` | GEOMORPH | 4 | ship-passage corridors |
-| `new/124_real_chart_decimation_synthetic` | VALIDATE | 4 | variant-2 harness (normal_gap uses it) |
-| `new/095_cartographic_synthetic_chart_input` | INGEST | 1 | lock synthetic as honest sparse input |
-| `new/064_spike_bank_overdetection` | GEOMORPH | 4 | SPIKE, real-seabed over-detection |
-| `new/065_spike_ct_free_edge_folds` | INTERPOLATE | 4 | SPIKE, CT free-edge folds |
-
-## Hard / research
-
-| File | Module | Note |
-|---|---|---|
-| `new/134_ingest_metric_is_a_fake_projection` | INGEST | open design choice (projection); needs a measured decision first |
-| `wip/108_morse_smale_channels` | GEOMORPH | connected channel network from separatrices |
-| `wip/113_flooding_persistence_classifier` | GEOMORPH | merge-tree + persistence, replaces per-face voting |
-| `wip/083_thalweg_contour_skeleton` | GEOMORPH | medial-axis thalweg, PRIMARY method |
-| `wip/117_steiner_by_geomorph_wrinkle_gate` | INTERPOLATE | Steiner seeding, wrinkle-aware |
-| `wip/111_investigate_agent_task_softening` | DOCS/META | research (spun from #110); not code |
-
-## Stale / at-risk — started, not moved ~12–25 days; likely parked by the estimator pivot
-
-| File | wip since | Assessment |
-|---|---|---|
-| `wip/084_data_dependent_triangulation` | 2026-06-27 | oldest active; ABN diagonal swap — orthogonal to current thread, verify still wanted |
-| `wip/098_upscale_rebuild_umbrella` (+ 088/090/091/092) | 2026-07-06 | the "upscale rebuild" chain (087→088→092→089→091→090). The #122+ case1/scoreboard pivot took a different route; **confirm the umbrella is parked or fold its live ideas (gradient field, slope-lines) into 136/138.** |
-| `wip/091_hormann_c1_slope_line_spike` | 2026-07-11 | SPIKE inside 098 |
-| `wip/092_contour_correspondence_slope_lines` | 2026-07-07 | gradient-field source; may feed 138 |
-| `wip/096_reset_quality_budgets` | 2026-07-06 | budgets retune — depends on the estimator verdict settling (123/131) |
-| `wip/103_agent_section_probe` | 2026-07-06 | agent self-check probe; verify still on the path |
-| `wip/107_coastline_land_at_zero_datum` | 2026-07-02 | "Step 1 — done"? partial; WALL-to-0 datum. Related to 130 (coastline). |
-| `wip/120_thalweg_from_pocket_boundary` | 2026-07-10 | CAT-immune thalweg; part of the thalweg cluster (083/108/118) |
-
-## Later-stage (Stage 5–6, correctly waiting)
-
-`new/034` passability · `035` three-mode routing figure · `036` AIS overlay · `037` stage-5 gate ·
-`038` validation metrics · `039` article assets · `032` DEPARE-gap discriminator. All ~2026-06-27,
-gated behind Stage-4 geomorph closing. Not stale — sequenced.
-
-## Duplicates / related
-
-| Files | Proposal |
-|---|---|
-| 070 / 071 / 012 / 068 | 070+071 superseded by 012+068+enc_to_chart (129/133) — move to completed |
-| 063 / 123 / 125 / 127 / 131 | 063's SPIKE question answered by the estimator thread — move 063 to completed w/ verdict |
-| 098 / 088 / 090 / 091 / 092 | one umbrella + members; decide parked-vs-live as a unit |
-| 083 / 108 / 118 / 120 | thalweg/channel-network cluster — 4 tasks on channels; consider one umbrella |
-| 134 / 137 | both #133/#135 spin-offs; 137 quick + unblocked, 134 hard + needs decision |
-| 138 / 139 | the two halves (z-mechanism / where-to-insert) of one earmark; already cross-linked |
-
-## Summary
-
-- **Total active:** 53 (37 new, 16 wip).
-- **Act now (housekeeping):** 4 to move to completed — **135 (DONE), 070, 071, 063**; plus **127**
-  (closed-negative) a candidate.
-- **Quick wins:** ~6 (137, 128, 116, 114, 060, 115). 137 is unblocked by #133 and mechanical.
-- **Active front:** the estimator/insertion thread (122/123/127 wip + 128/130/132/134/136/137/138/139).
-- **At-risk/parked:** the 098 upscale umbrella cluster (088/090/091/092) and older wip (084) — the
-  #122+ pivot overtook them; author to confirm park-or-fold.
-  **RESOLVED 2026-07-18 (Fable, verdicts appended to each file):** 084/088/091/098 FOLDED →
-  completed (084 measured JOURNEY §61 + absorbed by #139; 088 superseded by normal_gap +
-  Renka–Cline; 091 spike ANSWERED → shipped as hss/case1, scope = nearshore per #131; 098 umbrella
-  program replaced by RESEARCH_LOOP). 090/092 PARKED with scoped revival conditions (092 may feed
-  #138 bandwidth; 090's placement question migrated to #139/#136 structure-first).
-- **needs-citation / clean-room stop:** none this pass (134 uses standard geodesy; 138 cites
-  Weickert / Jones-Durand-Desbrun — both public).
-- No calendar-stale (>30d) tasks; no empty templates requiring deletion.
+Approval means performing the directory moves in the table, appending the corresponding verdict/re-entry note to each moved ticket, and then checking `ls backlog/wip | wc -l` (target 0 under this proposal; requirement is ≤3). Until that author decision is made, the move portion of #168 remains pending.

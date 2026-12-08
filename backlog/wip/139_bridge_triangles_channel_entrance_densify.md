@@ -1,9 +1,8 @@
 # 139 — Bridge triangles at the channel entrance: densify the TIN where faces span the dredged cut
 
-- Complexity: medium — the error is in TIN topology, not a z-rule: detect rim-faces that bridge the dredged cut (info is on the chart — isobaths crowd at the mouth) and densify there via CDT insertion; v2 flat/channel scoreboard промер (7589 nodes). New topology detection + insertion, spec'd.
+- Complexity: hard — re-estimated 2026-12-08 (#168): chart-only dredged-channel footprint/width recognition plus re-run of the L1 oracle rows; #140/#142/#143 gates are now answered, but production fusion/L2 rewiring is not built.
 
-**Status:** wip (PAUSED 2026-07-18 pending #140 — author: "когда она будет сделана, вернёмся к
-этой"; L0/L1 done, L2 = recognize the axis, and #140 is its acceptance gate) ·
+**Status:** wip pending author-approved requeue (#168 triage; L0/L1 done, #140 blocker answered, L2 = recognize the axis) ·
 **Start Date:** 2026-07-18 · **Author decision:** 2026-07-17 ("беру bridge-треугольники (данные указывают
 туда)" — chosen over the ct curvature-gate after #131's ceiling analysis) · **Owner:** Opus
 (research; spec + acceptance Fable per docs/RESEARCH_LOOP.md) · **Blocked by:** nothing ·

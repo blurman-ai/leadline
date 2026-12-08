@@ -8,6 +8,11 @@ One task — one `.md`. Lifecycle by directories:
   DoD sections **How it works / What controls it / What it connects to / Diagnostics**, plus
   link to gate image and tests. So `completed/` becomes living system documentation between sessions.
 
+`wip/` is a hard WIP limit: **at most 3 tickets**. It is not a parking lot — a ticket stays there
+only while someone is actively working on it. When work pauses, decide immediately: move it back to
+`new/` with a re-measured estimate, park it in `future/` with a revival trigger, or close it in
+`completed/` with its verdict.
+
 Don't mix multiple tasks in one file. Moving between directories — manual
 or via skills (`/backlog-review` only proposes, doesn't move).
 
