@@ -85,13 +85,15 @@ struct StripDevStats
 // Densification applied to the thinned chart before reconstruction. Naive keeps the #145 baseline
 // (production P1 mesh, default); StripRefine densifies it with #146 strip-aware profile-z Steiner
 // points; StripRelax (#147) additionally relaxes the Steiner depths toward interior soundings;
-// Scheduler is the canonical surface (#153) — the one `leadline densify` builds by default.
+// Scheduler is the registered canonical product: scheduler topology plus tension-spline heights.
+// SchedulerTopology is a bench-only diagnostic control: the same scheduler topology before that height solve.
 enum class StripDensify
 {
   Naive,
   StripRefine,
   StripRelax,
   Scheduler,
+  SchedulerTopology,
   Tension
 };
 

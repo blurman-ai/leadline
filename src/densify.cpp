@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 #include <iomanip>
+#include <map>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -257,6 +258,54 @@ std::vector<IsoLevel> densifyChartStrip(const SparseChart &chart, const DensifyP
   return sliceChartSurface(surfaceOut.tin, chart, p, adaptive, maskOut);
 }
 
+namespace
+{
+
+std::map<std::pair<std::int64_t, std::int64_t>, std::size_t> insertedNodeIndex(const CanonicalSurface &surface)
+{
+  std::map<std::pair<std::int64_t, std::int64_t>, std::size_t> out;
+  for (std::size_t i = static_cast<std::size_t>(surface.originalNodeCount); i < surface.input.nodes.size(); ++i)
+  {
+    out[{surface.input.nodes[i].x, surface.input.nodes[i].y}] = i;
+  }
+  return out;
+}
+
+std::uint8_t insertionEvidenceBits(const AuditRow &row)
+{
+  if (row.kind == InsertKind::FlatEar)
+  {
+    return height_evidence::kHormannStrip;
+  }
+  if (row.kind == InsertKind::ClosedPocket)
+  {
+    return height_evidence::kClosedContourDerivative;
+  }
+  return row.stripProfileHeight
+             ? height_evidence::kDeanStripProfile
+             : static_cast<std::uint8_t>(height_evidence::kCoarseP1 | height_evidence::kP1ResolutionOnly);
+}
+
+void assignCanonicalHeightEvidence(const InsertScheduler &sched, CanonicalSurface &surface)
+{
+  surface.heightEvidence.assign(surface.input.nodes.size(), 0);
+  const std::map<std::pair<std::int64_t, std::int64_t>, std::size_t> nodeIndex = insertedNodeIndex(surface);
+  for (const AuditRow &row : sched.audit())
+  {
+    if (row.event != AuditEvent::Inserted)
+    {
+      continue;
+    }
+    const auto it = nodeIndex.find({static_cast<std::int64_t>(row.x), static_cast<std::int64_t>(row.y)});
+    if (it != nodeIndex.end())
+    {
+      surface.heightEvidence[it->second] |= insertionEvidenceBits(row);
+    }
+  }
+}
+
+} // namespace
+
 CanonicalSurface buildCanonicalSurface(const SparseChart &chart, const SchedulerParams &params)
 {
   const CdtInput in = cdtInputFromChart(chart);
@@ -276,6 +325,8 @@ CanonicalSurface buildCanonicalSurface(const SparseChart &chart, const Scheduler
   out.input = sched.input();
   out.originalNodeCount = sched.originalNodeCount();
   out.stats = sched.stats();
+  out.audit = sched.audit();
+  assignCanonicalHeightEvidence(sched, out);
   return out;
 }
 
@@ -311,24 +362,98 @@ SurfaceBuild buildStripEntry(const SparseChart &chart, const SurfaceParams &para
   SurfaceBuild out;
   out.isobaths = densifyChartStrip(chart, params.densify, params.densify.adaptive, strip, &out.landMask);
   out.originalNodeCount = strip.originalNodeCount;
-  out.detail = "refined " + std::to_string(strip.refine.inserted) + ", relaxed " + std::to_string(strip.relax.relaxed);
+  out.detail = "refined " + std::to_string(strip.refine.inserted) + ", relaxed " + std::to_string(strip.relax.relaxed) +
+               ", hormann-strip " + std::to_string(strip.refine.inserted);
   out.input = std::move(strip.input);
   out.tin = std::move(strip.tin);
+  out.heightEvidence.assign(out.input.nodes.size(), 0);
+  for (std::size_t i = static_cast<std::size_t>(out.originalNodeCount); i < out.heightEvidence.size(); ++i)
+  {
+    out.heightEvidence[i] |= height_evidence::kHormannStrip;
+  }
+  return out;
+}
+
+TensionOdtCache canonicalHeightCache(const CanonicalSurface &surface)
+{
+  TensionOdtCache cache;
+  cache.input = surface.input;
+  cache.ct = surface.tin.ct;
+  cache.initTin = surface.tin;
+  cache.originalNodes = surface.originalNodeCount;
+  cache.freeNodes = static_cast<int>(surface.input.nodes.size()) - surface.originalNodeCount;
+  for (int i = 0; i < surface.originalNodeCount; ++i)
+  {
+    const std::size_t idx = static_cast<std::size_t>(i);
+    cache.wallNodes += surface.input.wallNode[idx] ? 1 : 0;
+    cache.wallDepthPlaceholders += surface.input.wallNode[idx] && surface.input.depth[idx] == 0.0 ? 1 : 0;
+  }
+  cache.wallDepthResolved = 0;
+  return cache;
+}
+
+struct CanonicalHeightEvidenceCounts
+{
+  int dean = 0;
+  int coarseP1 = 0;
+  int hormann = 0;
+  int closedPocket = 0;
+};
+
+CanonicalHeightEvidenceCounts countCanonicalHeightEvidence(const SurfaceBuild &surface)
+{
+  CanonicalHeightEvidenceCounts out;
+  for (std::size_t i = static_cast<std::size_t>(surface.originalNodeCount); i < surface.heightEvidence.size(); ++i)
+  {
+    const std::uint8_t bits = surface.heightEvidence[i];
+    out.dean += (bits & height_evidence::kDeanStripProfile) != 0 ? 1 : 0;
+    out.coarseP1 += (bits & height_evidence::kCoarseP1) != 0 ? 1 : 0;
+    out.hormann += (bits & height_evidence::kHormannStrip) != 0 ? 1 : 0;
+    out.closedPocket += (bits & height_evidence::kClosedContourDerivative) != 0 ? 1 : 0;
+  }
   return out;
 }
 
 SurfaceBuild buildCanonicalEntry(const SparseChart &chart, const SurfaceParams &params)
 {
-  CanonicalSurface canonical;
+  const CanonicalSurface canonical = buildCanonicalSurface(chart, params.scheduler);
+  const BaseTin base = buildBaseTin(chart);
+  const TensionSurfaceResult heights = solveCanonicalProductHeights(canonical, base.tin, chart, params.tension);
   SurfaceBuild out;
-  canonical = buildCanonicalSurface(chart, params.scheduler);
-  out.isobaths = sliceChartSurface(canonical.tin, chart, params.densify, params.densify.adaptive, &out.landMask);
-  const SchedulerStats &st = canonical.stats;
   out.originalNodeCount = canonical.originalNodeCount;
-  out.detail = "inserted " + std::to_string(st.inserted) + ": coarse " + std::to_string(st.insertedCoarse) + ", ears " +
-               std::to_string(st.insertedEars);
-  out.input = std::move(canonical.input);
-  out.tin = std::move(canonical.tin);
+  const SchedulerStats &st = canonical.stats;
+  const TensionSurfaceStats &ts = heights.stats;
+  out.detail = "inserted " + std::to_string(st.inserted) + ": coarse-topo " + std::to_string(st.insertedCoarse) +
+               ", hormann-topo " + std::to_string(st.insertedEars) + ", pocket-topo " +
+               std::to_string(st.insertedPockets) + ", tension-heights nonP1 " + std::to_string(ts.nonP1FreeNodes) +
+               "/" + std::to_string(ts.freeNodes) + ", coplanar-p1 " + std::to_string(ts.coplanarFreeNodes) +
+               ", closedct " + std::to_string(ts.closedContourPockets) + "/" + std::to_string(ts.closedContourNodes) +
+               ", clamps " + std::to_string(ts.bracketClamped) + "/" + std::to_string(ts.depareClamped) +
+               ", wall zero-datum " + std::to_string(ts.wallDepthPlaceholders) + "/" + std::to_string(ts.wallNodes);
+  out.input = heights.input;
+  out.tin = heights.tin;
+  out.tensionStats = ts;
+  out.heightEvidence = heights.heightEvidence;
+  const CanonicalHeightEvidenceCounts hc = countCanonicalHeightEvidence(out);
+  out.detail += ", height-src dean " + std::to_string(hc.dean) + "/coarse-p1 " + std::to_string(hc.coarseP1) +
+                "/hormann " + std::to_string(hc.hormann) + "/closed-pocket " + std::to_string(hc.closedPocket);
+  sliceBuiltSurface(out, chart, params);
+  return out;
+}
+
+SurfaceBuild buildCanonicalP1Entry(const SparseChart &chart, const SurfaceParams &params)
+{
+  const CanonicalSurface canonical = buildCanonicalSurface(chart, params.scheduler);
+  SurfaceBuild out;
+  out.originalNodeCount = canonical.originalNodeCount;
+  const SchedulerStats &st = canonical.stats;
+  out.detail = "topology-only inserted " + std::to_string(st.inserted) + ": coarse-topo " +
+               std::to_string(st.insertedCoarse) + ", hormann-topo " + std::to_string(st.insertedEars) +
+               ", pocket-topo " + std::to_string(st.insertedPockets);
+  out.input = canonical.input;
+  out.tin = canonical.tin;
+  out.heightEvidence = canonical.heightEvidence;
+  sliceBuiltSurface(out, chart, params);
   return out;
 }
 
@@ -338,9 +463,17 @@ SurfaceBuild buildTensionEntry(const SparseChart &chart, const SurfaceParams &pa
   TensionSurfaceResult tension = buildTensionSurface(base.tin, cdtInputFromChart(chart), chart, params.tension);
   SurfaceBuild out;
   out.originalNodeCount = tension.stats.originalNodes;
-  out.detail = "free " + std::to_string(tension.stats.freeNodes) + ", pcg " + std::to_string(tension.stats.pcgItersRun);
+  const TensionSurfaceStats &ts = tension.stats;
+  out.detail = "free " + std::to_string(ts.freeNodes) + ", pcg " + std::to_string(ts.pcgItersRun) +
+               ", evidence nonP1 " + std::to_string(ts.nonP1FreeNodes) + "/" + std::to_string(ts.freeNodes) +
+               ", coplanar-p1 " + std::to_string(ts.coplanarFreeNodes) + ", closedct " +
+               std::to_string(ts.closedContourPockets) + "/" + std::to_string(ts.closedContourNodes) + ", clamps " +
+               std::to_string(ts.bracketClamped) + "/" + std::to_string(ts.depareClamped) + ", wall zero-datum " +
+               std::to_string(ts.wallDepthPlaceholders) + "/" + std::to_string(ts.wallNodes);
   out.input = std::move(tension.input);
   out.tin = std::move(tension.tin);
+  out.tensionStats = ts;
+  out.heightEvidence = std::move(tension.heightEvidence);
   sliceBuiltSurface(out, chart, params);
   return out;
 }
@@ -353,6 +486,23 @@ const std::array<SurfaceMethodInfo, 4> kSurfaceMethods{{
 }};
 
 } // namespace
+
+SurfaceBuild buildCanonicalTopologyControlSurface(const SparseChart &chart, const SurfaceParams &params)
+{
+  return buildCanonicalP1Entry(chart, params);
+}
+
+TensionSurfaceResult solveCanonicalProductHeights(const CanonicalSurface &surface, const TinField &baseTin,
+                                                  const SparseChart &chart, const TensionSurfaceParams &params)
+{
+  TensionSurfaceResult out = solveTensionSurface(canonicalHeightCache(surface), baseTin, chart, params);
+  const std::size_t n = std::min(out.heightEvidence.size(), surface.heightEvidence.size());
+  for (std::size_t i = 0; i < n; ++i)
+  {
+    out.heightEvidence[i] |= surface.heightEvidence[i];
+  }
+  return out;
+}
 
 const std::array<SurfaceMethodInfo, 4> &surfaceMethodRegistry() { return kSurfaceMethods; }
 

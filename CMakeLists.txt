@@ -105,6 +105,7 @@ add_library(leadline_core
   src/interpolate/insert_scheduler.cpp
   src/interpolate/insert_generators.cpp
   src/interpolate/tension_surface.cpp
+  src/interpolate/closed_contour_guide.cpp
   src/interpolate/ddt.cpp
   src/validate/error_metrics.cpp
   src/validate/iso_eye.cpp

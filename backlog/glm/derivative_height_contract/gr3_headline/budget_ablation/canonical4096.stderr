@@ -1,0 +1,8 @@
+headline_stage4 phase load+window        cpu=0.2s
+headline_stage4 phase naive-surface      cpu=8.4s
+headline_stage4 phase product-surface    cpu=11.9s
+headline_stage4 phase confidence-field   cpu=0.1s
+headline_stage4 phase emit-isobath-rows  cpu=0.1s
+headline_stage4 phase emit-profile-rows  cpu=0.4s
+headline_stage4 case=canonical4096 source=1428 naive=16232 product=16648 truth=74049 profile_rows=177
+TIME canonical4096 wall=21.08 user=20.94 rss=183516

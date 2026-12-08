@@ -3,7 +3,12 @@
 #include <vector>
 
 #include "chart.h"
+#include "dcel.h"
+#include "densify.h"
+#include "geomorph/contour_graph.h"
 #include "geomorph/skeleton.h"
+#include "interpolate/sample.h"
+#include "interpolate/tension_surface.h"
 #include "quantizer.h"
 #include "seabed_verif.h"
 #include "test_harness.h"
@@ -25,6 +30,29 @@ SparseChart makeVerifChart(const VerifSeabedParams &p)
   opts.depareZmin = 2.0;
   opts.depareZmax = 10.0;
   return buildVerifChart(truth, p, quant, opts);
+}
+
+SparseChart makeBlindPitChart(const VerifSeabedParams &p)
+{
+  const GridSpec spec{201, 201, 0.0, 0.0, 5.0, 5.0};
+  const TruthField truth = sampleVerifSeabed(p, spec);
+  const Quantizer quant(1000.0, 0.0, 0.0);
+  ChartBuildOptions opts;
+  opts.levels = {2.0, 5.0, 10.0};
+  opts.soundingStep = 10;
+  opts.depareZmin = 2.0;
+  opts.depareZmax = 10.0;
+  return buildBlindPitVerifChart(truth, p, quant, opts);
+}
+
+std::vector<Segment> closedRingBoundary(const ContourLine &line)
+{
+  std::vector<Segment> out;
+  for (std::size_t i = 0; i < line.pts.size(); ++i)
+  {
+    out.push_back(Segment{line.pts[i], line.pts[(i + 1) % line.pts.size()]});
+  }
+  return out;
 }
 
 } // namespace
@@ -147,6 +175,48 @@ LL_TEST(verif_pit_present_and_recoverable)
   CHECK(bottomSounding); // a >10 m anchor inside the pit the contours cannot express
 }
 
+// #191 blind-pit variant: same truth and same closed 10 m ring, but no cartographic sounding inside
+// the pit footprint. This is the controlled shelf artifact case; the recoverable fixture above keeps
+// its bottom sounding and is deliberately not weakened.
+LL_TEST(verif_blind_pit_truth_clean)
+{
+  const VerifSeabedParams p;
+  const SparseChart normal = makeVerifChart(p);
+  const SparseChart blind = makeBlindPitChart(p);
+  const Quantizer quant(1000.0, 0.0, 0.0);
+
+  int inside = 0;
+  for (const Sounding &s : blind.soundings)
+  {
+    if (s.role == SoundingRole::Cartographic &&
+        verifPitFootprintContains(p, quant.toWorldX(s.pos.x), quant.toWorldY(s.pos.y)))
+    {
+      ++inside;
+    }
+  }
+  CHECK(inside == 0);
+  CHECK(blind.soundings.size() + 1 == normal.soundings.size()); // only the bottom sounding is withheld
+
+  const ContourGraph graph = buildContourGraph(blind);
+  bool closedPitRing = false;
+  for (const ContourLine &line : graph.lines)
+  {
+    if (line.level != 10.0 || !line.closed)
+    {
+      continue;
+    }
+    for (const Point &pt : line.pts)
+    {
+      if (verifPitFootprintContains(p, quant.toWorldX(pt.x), quant.toWorldY(pt.y)))
+      {
+        closedPitRing = true;
+      }
+    }
+  }
+  CHECK(closedPitRing);
+  CHECK(verifSeabedDepth(p, p.pitX, p.pitY) > 10.0); // hidden truth still dips below the ring
+}
+
 // The bank (author steer 2026-07-12: "в банке одна глубина, а не несколько"): a Gaussian shoal that
 // RAISES the floor, carrying exactly ONE crowning least-depth sounding at its crest — the fishnet
 // fill is suppressed inside the footprint, mirroring the pit's single bottom sounding.
@@ -191,6 +261,132 @@ LL_TEST(verif_coast_present)
     coastline = coastline || (c.level == 0.0 && !c.segments.empty());
   }
   CHECK(coastline); // COALNE coastline at level 0
+}
+
+// #191 slope-continuation gate: without a bottom sounding the blind pit must not become a flat
+// resolution-only shelf. The test measures mesh faces whose hidden truth is deeper than the closed
+// 10 m rung; exact truth recovery is impossible and is not demanded — continuation must be qualitative.
+LL_TEST(verif_blind_pit_tension_continues_slope_downward)
+{
+  const VerifSeabedParams p;
+  const SparseChart chart = makeBlindPitChart(p);
+  SurfaceParams params;
+  params.densify.maxDepth = 0.0;
+  params.tension.minSpacingM = 10.0;
+  params.tension.maxSpacingM = 40.0;
+  params.tension.maxFreeNodes = 12000;
+  params.tension.odtIters = 1;
+  params.tension.harmonicWarmIters = 100;
+  params.tension.pcgIters = 250;
+  const SurfaceBuild surface = buildSurface(chart, surface::SurfaceMethod::Tension, params);
+  REQUIRE(surface.originalNodeCount > 0);
+  REQUIRE(surface.input.nodes.size() > static_cast<std::size_t>(surface.originalNodeCount));
+
+  const ContourGraph graph = buildContourGraph(chart);
+  const ContourLine *pitRing = nullptr;
+  for (const ContourLine &line : graph.lines)
+  {
+    if (line.level == 10.0 && line.closed)
+    {
+      bool nearPit = false;
+      const Quantizer quant(1000.0, 0.0, 0.0);
+      for (const Point &pt : line.pts)
+      {
+        nearPit = nearPit || verifPitFootprintContains(p, quant.toWorldX(pt.x), quant.toWorldY(pt.y));
+      }
+      if (nearPit)
+      {
+        pitRing = &line;
+      }
+    }
+  }
+  REQUIRE(pitRing != nullptr);
+  const std::vector<Segment> ring = closedRingBoundary(*pitRing);
+
+  const Quantizer quant(1000.0, 0.0, 0.0);
+  const Dcel dcel = buildDcel(surface.tin.ct);
+  int truthDeepFaces = 0;
+  int continuedFaces = 0;
+  for (std::size_t f = 0; f < surface.tin.ct.mesh.triangles.size(); ++f)
+  {
+    const Point c = faceCentroid(surface.tin, static_cast<int>(f));
+    const double wx = quant.toWorldX(c.x);
+    const double wy = quant.toWorldY(c.y);
+    if (!boundaryContainsPoint(ring, static_cast<double>(c.x), static_cast<double>(c.y)) ||
+        verifSeabedDepth(p, wx, wy) <= 10.0)
+    {
+      continue;
+    }
+    const std::optional<double> z = sampleDepth(surface.tin, dcel, c);
+    REQUIRE(z.has_value());
+    ++truthDeepFaces;
+    continuedFaces += *z > 10.01 ? 1 : 0;
+  }
+  REQUIRE(truthDeepFaces > 0);
+  const double continuedFraction = static_cast<double>(continuedFaces) / static_cast<double>(truthDeepFaces);
+  CHECK(continuedFraction > 1.0 / 3.0);
+
+  const Point center = quant.toGrid(p.pitX, p.pitY);
+  const Point westRim = quant.toGrid(p.pitX - 45.0, p.pitY);
+  const Point eastRim = quant.toGrid(p.pitX + 45.0, p.pitY);
+  const std::optional<double> zCenter = sampleDepth(surface.tin, dcel, center);
+  const std::optional<double> zWest = sampleDepth(surface.tin, dcel, westRim);
+  const std::optional<double> zEast = sampleDepth(surface.tin, dcel, eastRim);
+  REQUIRE(zCenter.has_value() && zWest.has_value() && zEast.has_value());
+  CHECK(*zCenter > *zWest + 0.05);
+  CHECK(*zCenter > *zEast + 0.05);
+
+  CHECK(surface.tensionStats.closedContourPockets >= 1);
+  CHECK(surface.tensionStats.closedContourNodes > 0);
+  CHECK(surface.tensionStats.nonP1FreeNodes > 0);
+  REQUIRE(surface.heightEvidence.size() == surface.input.nodes.size());
+  int derivativeEvidence = 0;
+  for (std::size_t i = static_cast<std::size_t>(surface.originalNodeCount); i < surface.heightEvidence.size(); ++i)
+  {
+    CHECK((surface.heightEvidence[i] & height_evidence::kTensionSpline) != 0);
+    derivativeEvidence += (surface.heightEvidence[i] & height_evidence::kClosedContourDerivative) != 0 ? 1 : 0;
+  }
+  CHECK(derivativeEvidence == surface.tensionStats.closedContourNodes);
+}
+
+// #191 product wiring: the registered canonical method may use the scheduler only for topology; every
+// inserted height is then solved and audited by the derivative-aware tension spline on that same mesh.
+LL_TEST(verif_blind_pit_canonical_heights_use_tension_evidence)
+{
+  const VerifSeabedParams p;
+  const SparseChart chart = makeBlindPitChart(p);
+  SurfaceParams params;
+  params.densify.maxDepth = 0.0;
+  params.tension.minSpacingM = 10.0;
+  params.tension.maxSpacingM = 40.0;
+  params.tension.maxFreeNodes = 12000;
+  params.tension.odtIters = 1;
+  params.tension.harmonicWarmIters = 40;
+  params.tension.pcgIters = 80;
+  const SurfaceBuild surface = buildSurface(chart, surface::SurfaceMethod::Canonical, params);
+  REQUIRE(surface.tensionStats.freeNodes > 0);
+  CHECK(surface.tensionStats.nonP1FreeNodes > 0);
+  CHECK(surface.tensionStats.nonP1FreeNodes + surface.tensionStats.coplanarFreeNodes == surface.tensionStats.freeNodes);
+  REQUIRE(surface.heightEvidence.size() == surface.input.nodes.size());
+  int tensionEvidence = 0;
+  for (std::size_t i = static_cast<std::size_t>(surface.originalNodeCount); i < surface.heightEvidence.size(); ++i)
+  {
+    tensionEvidence += (surface.heightEvidence[i] & height_evidence::kTensionSpline) != 0 ? 1 : 0;
+  }
+  CHECK(tensionEvidence == surface.tensionStats.freeNodes);
+
+  const CanonicalSurface topology = buildCanonicalSurface(chart, params.scheduler);
+  CHECK(topology.stats.insertedPockets > 0);
+  CHECK(surface.tensionStats.closedContourPockets >= 1);
+  CHECK(surface.tensionStats.closedContourNodes >= topology.stats.insertedPockets);
+  const Quantizer quant(1000.0, 0.0, 0.0);
+  const Dcel dcel = buildDcel(surface.tin.ct);
+  const std::optional<double> center = sampleDepth(surface.tin, dcel, quant.toGrid(p.pitX, p.pitY));
+  const std::optional<double> west = sampleDepth(surface.tin, dcel, quant.toGrid(p.pitX - 45.0, p.pitY));
+  const std::optional<double> east = sampleDepth(surface.tin, dcel, quant.toGrid(p.pitX + 45.0, p.pitY));
+  REQUIRE(center.has_value() && west.has_value() && east.has_value());
+  CHECK(*center > *west + 0.05);
+  CHECK(*center > *east + 0.05);
 }
 
 LL_TEST(verif_chart_deterministic)

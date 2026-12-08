@@ -87,6 +87,10 @@ struct VerifSeabedParams
 // Sample the analytic field to a grid (held-out ground truth, never pipeline input).
 [[nodiscard]] TruthField sampleVerifSeabed(const VerifSeabedParams &p, const GridSpec &spec);
 
+// World-space pit footprint used by the chart fabrication rules (1.6 sigma, same footprint in which
+// the fishnet fill is suppressed). Validation may use it to audit chart leakage; pipeline code must not.
+[[nodiscard]] bool verifPitFootprintContains(const VerifSeabedParams &p, double x, double y);
+
 // Fabricate the v2 chart: buildSparseChart(opts) + the two v2-specific sounding rules —
 // drop cartographic soundings shallower than nearshoreNoSoundingDepth (the Dean strip stays
 // empty; NeatlineSupport scaffolding is kept), then add fairway soundings along the channel
@@ -94,5 +98,11 @@ struct VerifSeabedParams
 // as immutable chart originals.
 [[nodiscard]] SparseChart buildVerifChart(const TruthField &truth, const VerifSeabedParams &p, const Quantizer &quant,
                                           const ChartBuildOptions &opts);
+
+// Blind-pit variant (#191): same fabricated chart and same hidden truth, but no cartographic
+// sounding inside the pit footprint. The closed 10 m ring remains the only chart evidence of the
+// depression. The recoverable fixture above is unchanged and keeps its bottom sounding.
+[[nodiscard]] SparseChart buildBlindPitVerifChart(const TruthField &truth, const VerifSeabedParams &p,
+                                                  const Quantizer &quant, const ChartBuildOptions &opts);
 
 } // namespace leadline

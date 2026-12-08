@@ -253,6 +253,88 @@ LL_TEST(densify_surface_tension_matches_viewer_worker_pipeline)
   CHECK(productBytes.str() == viewerBytes.str());
 }
 
+// #191/#192 boundary: the registry tension entry keeps untyped walls at coastline datum 0 even in
+// a two-sided-water fixture. Geometry must not infer wall type from neighbouring depths.
+LL_TEST(densify_surface_tension_keeps_untyped_wall_at_zero)
+{
+  SparseChart chart;
+  for (int j = 0; j < 5; ++j)
+  {
+    for (int i = 0; i < 5; ++i)
+    {
+      chart.soundings.push_back(Sounding{Point{i * 100, j * 100}, 10.0 + i});
+    }
+  }
+  chart.walls = {leadline::Wall{{Point{250, 50}, Point{250, 350}}}};
+
+  leadline::SurfaceParams params;
+  params.tension.minSpacingM = 80.0;
+  params.tension.maxSpacingM = 160.0;
+  params.tension.maxFreeNodes = 100;
+  params.tension.odtIters = 0;
+  params.tension.harmonicWarmIters = 10;
+  params.tension.pcgIters = 20;
+  const leadline::SurfaceBuild surface =
+      leadline::buildSurface(chart, leadline::surface::SurfaceMethod::Tension, params);
+
+  int wallNodes = 0;
+  for (std::size_t i = 0; i < static_cast<std::size_t>(surface.originalNodeCount); ++i)
+  {
+    if (!surface.input.wallNode[i])
+    {
+      continue;
+    }
+    ++wallNodes;
+    CHECK(surface.input.depth[i] == 0.0);
+  }
+  CHECK(wallNodes > 0);
+  CHECK(surface.tensionStats.wallNodes == wallNodes);
+  CHECK(surface.tensionStats.wallDepthPlaceholders == wallNodes);
+  CHECK(surface.tensionStats.wallDepthResolved == 0);
+}
+
+// #191 author correction: on real ENC most WALL polylines are COALNE. With chart evidence only on the
+// wet side, the empty dry side is the zero datum and the tension solve must not copy water depth onto it.
+LL_TEST(densify_surface_tension_keeps_empty_dry_wall_side_at_zero)
+{
+  SparseChart chart;
+  for (int y = 100; y <= 900; y += 100)
+  {
+    chart.soundings.push_back(Sounding{Point{300, y}, 12.0});
+    chart.soundings.push_back(Sounding{Point{450, y}, 14.0});
+  }
+  leadline::Wall wall;
+  for (int y = 0; y <= 1000; y += 50)
+  {
+    wall.line.push_back(Point{500, y});
+  }
+  chart.walls = {wall};
+
+  leadline::SurfaceParams params;
+  params.tension.minSpacingM = 80.0;
+  params.tension.maxSpacingM = 160.0;
+  params.tension.maxFreeNodes = 100;
+  params.tension.odtIters = 0;
+  params.tension.harmonicWarmIters = 10;
+  params.tension.pcgIters = 20;
+  const leadline::SurfaceBuild surface =
+      leadline::buildSurface(chart, leadline::surface::SurfaceMethod::Tension, params);
+
+  int wallNodes = 0;
+  for (std::size_t i = 0; i < static_cast<std::size_t>(surface.originalNodeCount); ++i)
+  {
+    if (!surface.input.wallNode[i])
+    {
+      continue;
+    }
+    ++wallNodes;
+    CHECK(surface.input.depth[i] == 0.0);
+  }
+  CHECK(wallNodes > 0);
+  CHECK(surface.tensionStats.wallDepthPlaceholders == wallNodes);
+  CHECK(surface.tensionStats.wallDepthResolved == 0);
+}
+
 // #171: ISO2 carries per-segment mean/min confidence and refuses unlabelled geometry rather than
 // silently inventing high confidence.
 LL_TEST(iso_v2_confidence_columns_and_missing_rejected)

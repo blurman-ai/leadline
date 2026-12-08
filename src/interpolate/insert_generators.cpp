@@ -7,6 +7,9 @@
 #include <utility>
 #include <vector>
 
+#include "geomorph/contour_graph.h"
+#include "geomorph/segment_index.h"
+#include "interpolate/closed_contour_guide.h"
 #include "interpolate/depare_index.h"
 #include "interpolate/hormann_profile.h"
 #include "interpolate/sample.h"
@@ -102,6 +105,7 @@ std::vector<StripPowerCal> buildPowerCal(const SparseChart &chart, const LevelLi
 // Chart-side context every proposal reads. Built once per run.
 struct ChartEvidence::State
 {
+  const SparseChart &chart;
   LevelLines ll; // chart ladder: stitched lines + per-rung R-trees
   Quantizer quant;
   SchedulerParams params;
@@ -111,10 +115,12 @@ struct ChartEvidence::State
   std::optional<DepareIndex> depare;
   std::vector<StripPowerCal> powerCal;
   EvidenceStats stats;
+  bool pocketScanned = false;
+  std::vector<ClosedPocketSeed> pockets;
 
-  State(const SparseChart &chart, const CdtInput &in, const SchedulerParams &p)
-      : ll(buildLevelLines(chart)), quant(chart.scaleX, chart.scaleY, chart.originX, chart.originY), params(p),
-        linkM(medianLinkM(in, quant)), sndSpacingM(medianSoundingSpacingM(chart.soundings, quant)),
+  State(const SparseChart &chart_, const CdtInput &in, const SchedulerParams &p)
+      : chart(chart_), ll(buildLevelLines(chart_)), quant(chart_.scaleX, chart_.scaleY, chart_.originX, chart_.originY),
+        params(p), linkM(medianLinkM(in, quant)), sndSpacingM(medianSoundingSpacingM(chart.soundings, quant)),
         soundings(chart.soundings, quant, std::max(1.0, std::max(linkM, 0.25 * sndSpacingM))),
         depare(
             [&]() -> std::optional<DepareIndex>
@@ -272,14 +278,16 @@ void applyProfileSpanHeight(ChartEvidence::State &s, int i1, const P1Triangle &t
   cand.bracketLo = l1;
   cand.bracketHi = l2;
   cand.point.z = std::clamp((1.0 - alpha) * zP1 + alpha * zProf, lo, hi);
+  cand.stripProfileHeight = cand.point.z != zP1;
   cand.benefitM = isobathDefectM2(cand.point.z - zP1, need.widthM, need.gapM, need.meanEdgeM);
 }
 
-// CoarseFace: a non-flat face coarser than its local target. Height = barycentric P1 of the live face,
-// so the candidate carries no height evidence of its own and its benefit is 0 (the split is coplanar;
-// the Lawson flips it triggers still re-triangulate the ring — measured, see the task file). Only faces
-// whose P1 read falls between two charted rungs, with a width there, qualify: deeper than the last
-// contour or shallower than the first there is no charted local scale, hence no measurable need.
+// CoarseFace: a non-flat face coarser than its local target. Base height is barycentric P1 of the live
+// face. In the product allocation path `profileSpanning` replaces it with the sounding-calibrated Dean
+// strip-profile height inside the charted rung bracket and the candidate carries nonzero isobath-defect
+// benefit; with the control disabled it remains coplanar and benefit 0. Only faces whose P1 read falls
+// between two charted rungs, with a width there, qualify: deeper than the last contour or shallower than
+// the first there is no charted local scale, hence no measurable need.
 Proposal proposeCoarse(ChartEvidence::State &s, const LiveCdt &tin, int face)
 {
   const P1Triangle tri = tin.faceP1(face);
@@ -492,7 +500,373 @@ Proposal proposeEar(ChartEvidence::State &s, const LiveCdt &tin, int face)
   return earCandidate(s, tin, face, *need, b);
 }
 
+bool onSegmentExact(Point a, Point b, Point p)
+{
+  if (orient2d(a, b, p) != 0)
+  {
+    return false;
+  }
+  return p.x >= std::min(a.x, b.x) && p.x <= std::max(a.x, b.x) && p.y >= std::min(a.y, b.y) &&
+         p.y <= std::max(a.y, b.y);
+}
+
+// Exact even-odd containment for one integer closed ring; boundary itself is outside for seed selection.
+bool pointInRingExact(const std::vector<Point> &ring, Point p)
+{
+  bool inside = false;
+  for (std::size_t i = 0, j = ring.size() - 1; i < ring.size(); j = i++)
+  {
+    const Point a = ring[i];
+    const Point b = ring[j];
+    if (onSegmentExact(a, b, p))
+    {
+      return false;
+    }
+    if ((a.y > p.y) == (b.y > p.y))
+    {
+      continue;
+    }
+    const __int128 den = static_cast<__int128>(b.y) - a.y;
+    const __int128 lhs = (static_cast<__int128>(p.x) - a.x) * den;
+    const __int128 rhs = (static_cast<__int128>(p.y) - a.y) * (static_cast<__int128>(b.x) - a.x);
+    if ((den > 0 && lhs < rhs) || (den < 0 && lhs > rhs))
+    {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
+std::vector<Segment> segmentsOfRing(const std::vector<Point> &ring)
+{
+  std::vector<Segment> out;
+  for (std::size_t i = 0; i < ring.size(); ++i)
+  {
+    out.push_back(Segment{ring[i], ring[(i + 1) % ring.size()]});
+  }
+  return out;
+}
+
+double distanceToRingM(const SegmentIndex &index, const Quantizer &q, Point p)
+{
+  std::array<double, 2> near{};
+  if (!index.nearest({static_cast<double>(p.x), static_cast<double>(p.y)}, near))
+  {
+    return 0.0;
+  }
+  return strip_detail::worldLen(q, static_cast<double>(p.x) - near[0], static_cast<double>(p.y) - near[1]);
+}
+
+struct InteriorPoint
+{
+  Point p;
+  int face = -1;
+  double distM = 0.0;
+  double meanEdgeM = 0.0;
+};
+
+std::optional<InteriorPoint> ringCentroidPoint(const LiveCdt &tin, const std::vector<Point> &ring,
+                                               const SegmentIndex &index, const Quantizer &q)
+{
+  long double x = 0.0;
+  long double y = 0.0;
+  for (const Point &p : ring)
+  {
+    x += static_cast<long double>(p.x);
+    y += static_cast<long double>(p.y);
+  }
+  const Point c{static_cast<std::int64_t>(std::llround(x / static_cast<long double>(ring.size()))),
+                static_cast<std::int64_t>(std::llround(y / static_cast<long double>(ring.size())))};
+  if (!pointInRingExact(ring, c))
+  {
+    return std::nullopt;
+  }
+  for (int face = 0; face < tin.faceCount(); ++face)
+  {
+    const P1Triangle tri = tin.faceP1(face);
+    if (strictlyInsideTriangle(tri.a, tri.b, tri.c, c))
+    {
+      return InteriorPoint{c, face, distanceToRingM(index, q, c), triMeanEdgeM(tri.a, tri.b, tri.c, q)};
+    }
+  }
+  return std::nullopt;
+}
+
+std::vector<InteriorPoint> interiorFacePoints(const LiveCdt &tin, const std::vector<Point> &ring,
+                                              const SegmentIndex &index, const Quantizer &q)
+{
+  std::vector<InteriorPoint> out;
+  for (int face = 0; face < tin.faceCount(); ++face)
+  {
+    const P1Triangle tri = tin.faceP1(face);
+    const Point p = centroid(tri);
+    if (strictlyInsideTriangle(tri.a, tri.b, tri.c, p) && pointInRingExact(ring, p))
+    {
+      out.push_back(InteriorPoint{p, face, distanceToRingM(index, q, p), triMeanEdgeM(tri.a, tri.b, tri.c, q)});
+    }
+  }
+  return out;
+}
+
+std::vector<InteriorPoint> selectSeedPoints(std::vector<InteriorPoint> points, double spacingM, const Quantizer &q)
+{
+  std::sort(points.begin(), points.end(), [](const InteriorPoint &a, const InteriorPoint &b)
+            { return a.distM != b.distM ? a.distM > b.distM : a.face < b.face; });
+  std::vector<InteriorPoint> out;
+  for (const InteriorPoint &p : points)
+  {
+    bool spaced = true;
+    for (const InteriorPoint &t : out)
+    {
+      spaced = spaced && strip_detail::worldLen(q, p.p.x - t.p.x, p.p.y - t.p.y) >= spacingM;
+    }
+    if (spaced)
+    {
+      out.push_back(p);
+    }
+    if (out.size() >= 7)
+    {
+      break;
+    }
+  }
+  return out;
+}
+
+double pocketGapM(const std::vector<double> &levels, double level, bool deeper)
+{
+  if (levels.size() < 2)
+  {
+    return 0.0;
+  }
+  std::vector<double> gaps;
+  for (std::size_t i = 1; i < levels.size(); ++i)
+  {
+    gaps.push_back(levels[i] - levels[i - 1]);
+  }
+  std::sort(gaps.begin(), gaps.end());
+  const int rung = findLevelIndex(levels, level);
+  const int target = rung >= 0 ? rung + (deeper ? 1 : -1) : -1;
+  return target >= 0 && target < static_cast<int>(levels.size())
+             ? std::abs(levels[static_cast<std::size_t>(target)] - level)
+             : gaps[gaps.size() / 2];
+}
+
+ClosedPocketSeed makePocketSeed(const ClosedContourRingDiagnostic &ring, const InteriorPoint &p, double maxDistM,
+                                double widthM, double gapM)
+{
+  ClosedPocketSeed out;
+  out.lineIndex = ring.lineIndex;
+  out.level = ring.level;
+  out.deeper = ring.medianExteriorSlope < 0.0;
+  out.exteriorSlope = ring.medianExteriorSlope;
+  out.point = p.p;
+  out.distanceToRingM = p.distM;
+  out.widthM = widthM;
+  out.gapM = gapM;
+  const double raw = closedContourContinuationDepth(ring.level, ring.medianExteriorSlope, p.distM, maxDistM);
+  const double eps = std::max(1e-5, kBracketEps * gapM);
+  out.bracketLo = out.deeper ? ring.level : ring.level - gapM;
+  out.bracketHi = out.deeper ? ring.level + gapM : ring.level;
+  out.z = out.deeper ? std::clamp(raw, out.bracketLo + eps, out.bracketHi - eps)
+                     : std::clamp(raw, out.bracketLo + eps, out.bracketHi - eps);
+  return out;
+}
+
+SegmentIndex ringIndex(const std::vector<Segment> &boundary)
+{
+  std::vector<std::pair<Point, Point>> pairs;
+  for (const Segment &seg : boundary)
+  {
+    pairs.push_back({seg.a, seg.b});
+  }
+  SegmentIndex index;
+  index.build(pairs);
+  return index;
+}
+
+void appendPocketSeeds(ChartEvidence::State &s, const ClosedContourRingDiagnostic &ring,
+                       std::vector<InteriorPoint> points, double maxDistM)
+{
+  const double widthM = 2.0 * maxDistM;
+  const double spacingM = localSpacingM(widthM, s.linkM, s.params);
+  const double gapM = pocketGapM(s.ll.levels, ring.level, ring.medianExteriorSlope < 0.0);
+  if (gapM <= 0.0)
+  {
+    return;
+  }
+  for (const InteriorPoint &p : selectSeedPoints(std::move(points), spacingM, s.quant))
+  {
+    s.pockets.push_back(makePocketSeed(ring, p, maxDistM, widthM, gapM));
+  }
+}
+
+void scanPocketRing(ChartEvidence::State &s, const LiveCdt &tin, const ClosedContourRingDiagnostic &ring,
+                    const ContourLine &line)
+{
+  ++s.stats.closedPocketRings;
+  const SegmentIndex index = ringIndex(segmentsOfRing(line.pts));
+  std::vector<InteriorPoint> points = interiorFacePoints(tin, line.pts, index, s.quant);
+  const std::optional<InteriorPoint> centre = ringCentroidPoint(tin, line.pts, index, s.quant);
+  if (centre.has_value())
+  {
+    points.push_back(*centre);
+  }
+  double maxDistM = 0.0;
+  for (const InteriorPoint &p : points)
+  {
+    maxDistM = std::max(maxDistM, p.distM);
+  }
+  if (maxDistM > 1e-6)
+  {
+    appendPocketSeeds(s, ring, points, maxDistM);
+  }
+}
+
+void ensurePocketSeeds(ChartEvidence::State &s, const LiveCdt &tin)
+{
+  if (s.pocketScanned)
+  {
+    return;
+  }
+  s.pocketScanned = true;
+  const TinField snapshot = tin.snapshot();
+  const CdtInput &input = tin.input();
+  const ClosedContourDiagnostics diag =
+      diagnoseClosedContourGuidance(snapshot, s.chart, s.quant, input, static_cast<int>(input.nodes.size()));
+  const ContourGraph graph = buildContourGraph(s.chart);
+  for (const ClosedContourRingDiagnostic &ring : diag.rings)
+  {
+    if (ring.reject == ClosedContourReject::NoFreeNodes && ring.lineIndex >= 0 &&
+        static_cast<std::size_t>(ring.lineIndex) < graph.lines.size())
+    {
+      scanPocketRing(s, tin, ring, graph.lines[static_cast<std::size_t>(ring.lineIndex)]);
+    }
+  }
+  s.stats.closedPocketSeeds = static_cast<int>(s.pockets.size());
+}
+
+Proposal proposePocket(ChartEvidence::State &s, const LiveCdt &tin, int face)
+{
+  ensurePocketSeeds(s, tin);
+  const P1Triangle tri = tin.faceP1(face);
+  for (const ClosedPocketSeed &seed : s.pockets)
+  {
+    if (!strictlyInsideTriangle(tri.a, tri.b, tri.c, seed.point))
+    {
+      continue;
+    }
+    InsertCandidate cand;
+    cand.kind = InsertKind::ClosedPocket;
+    cand.owner = face;
+    cand.ownerVersion = tin.version(face);
+    cand.point = InsertPoint{seed.point, seed.z};
+    cand.bracketLo = seed.bracketLo;
+    cand.bracketHi = seed.bracketHi;
+    cand.meanEdgeM = triMeanEdgeM(tri.a, tri.b, tri.c, s.quant);
+    cand.targetM = localTargetM(seed.widthM, s.linkM, s.params);
+    cand.priority = oversizeRatio(cand.meanEdgeM, seed.widthM, s.linkM, s.params);
+    cand.spacingM = localSpacingM(seed.widthM, s.linkM, s.params);
+    cand.benefitM = isobathDefectM2(seed.z - seed.level, seed.widthM, seed.gapM, cand.meanEdgeM);
+    return proposalOf(cand);
+  }
+  return Proposal{};
+}
+
+CoarseDiagnostic diagnoseCoarse(const ChartEvidence::State &s, const LiveCdt &tin, int face,
+                                FaceEvidenceDiagnostic &out)
+{
+  const P1Triangle tri = tin.faceP1(face);
+  if (tri.za == tri.zb && tri.zb == tri.zc)
+  {
+    return CoarseDiagnostic::FlatFace;
+  }
+  if (out.meanEdgeM <= s.params.targetLinkFactor * s.linkM)
+  {
+    return CoarseDiagnostic::WithinLinkTarget;
+  }
+  const int i1 = rungPairAt(s.ll, baryDepth(tri, out.centroid));
+  if (i1 < 0)
+  {
+    return CoarseDiagnostic::NoRungPair;
+  }
+  const std::optional<Need> need = measureNeed(s, tri, i1, i1 + 1);
+  if (!need.has_value())
+  {
+    return CoarseDiagnostic::NeedMeasureFailed;
+  }
+  out.coarseWidthM = need->widthM;
+  out.coarseRatio = need->ratio;
+  if (need->widthM <= 0.0)
+  {
+    return CoarseDiagnostic::NoWidth;
+  }
+  return need->ratio <= 1.0 ? CoarseDiagnostic::NotOversized : CoarseDiagnostic::CandidatePath;
+}
+
+EarDiagnostic diagnoseEar(const ChartEvidence::State &s, const LiveCdt &tin, int face, FaceEvidenceDiagnostic &out)
+{
+  out.earRung = flatRung(s, tin, face);
+  if (out.earRung < 0)
+  {
+    return EarDiagnostic::NotFlatRung;
+  }
+  const Bracket b = earBracket(tin, face, s.ll.levels, out.earRung);
+  out.earPolarity = b.ok;
+  if (!b.ok)
+  {
+    return EarDiagnostic::NoPolarity;
+  }
+  const std::optional<Need> need = measureNeed(s, tin.faceP1(face), b.i1, b.i2);
+  if (!need.has_value())
+  {
+    return EarDiagnostic::NeedMeasureFailed;
+  }
+  out.earWidthM = need->widthM;
+  out.earRatio = need->ratio;
+  return need->widthM <= 0.0 ? EarDiagnostic::NoScale : EarDiagnostic::CandidatePath;
+}
+
 } // namespace
+
+const char *coarseDiagnosticName(CoarseDiagnostic outcome)
+{
+  switch (outcome)
+  {
+  case CoarseDiagnostic::CandidatePath:
+    return "candidate_path";
+  case CoarseDiagnostic::FlatFace:
+    return "flat_face";
+  case CoarseDiagnostic::WithinLinkTarget:
+    return "within_link_target";
+  case CoarseDiagnostic::NoRungPair:
+    return "no_rung_pair";
+  case CoarseDiagnostic::NeedMeasureFailed:
+    return "measure_need_failed";
+  case CoarseDiagnostic::NoWidth:
+    return "no_width";
+  case CoarseDiagnostic::NotOversized:
+    return "not_oversized";
+  }
+  return "unknown";
+}
+
+const char *earDiagnosticName(EarDiagnostic outcome)
+{
+  switch (outcome)
+  {
+  case EarDiagnostic::CandidatePath:
+    return "candidate_path";
+  case EarDiagnostic::NotFlatRung:
+    return "not_flat_rung";
+  case EarDiagnostic::NoPolarity:
+    return "no_polarity";
+  case EarDiagnostic::NeedMeasureFailed:
+    return "measure_need_failed";
+  case EarDiagnostic::NoScale:
+    return "no_scale";
+  }
+  return "unknown";
+}
 
 ChartEvidence::ChartEvidence(const SparseChart &chart, const CdtInput &in, const SchedulerParams &params)
     : state_(std::make_shared<State>(chart, in, params))
@@ -504,9 +878,26 @@ std::vector<EvidenceSource> ChartEvidence::sources() const
   const std::shared_ptr<State> &state = state_;
   const auto coarse = [state](const LiveCdt &tin, int face) { return proposeCoarse(*state, tin, face); };
   const auto ear = [state](const LiveCdt &tin, int face) { return proposeEar(*state, tin, face); };
-  return {EvidenceSource{InsertKind::CoarseFace, coarse}, EvidenceSource{InsertKind::FlatEar, ear}};
+  const auto pocket = [state](const LiveCdt &tin, int face) { return proposePocket(*state, tin, face); };
+  return {EvidenceSource{InsertKind::CoarseFace, coarse}, EvidenceSource{InsertKind::FlatEar, ear},
+          EvidenceSource{InsertKind::ClosedPocket, pocket}};
 }
 
-EvidenceStats ChartEvidence::stats() const { return state_->stats; }
+const EvidenceStats &ChartEvidence::stats() const { return state_->stats; }
+
+const std::vector<ClosedPocketSeed> &ChartEvidence::closedPocketSeeds() const { return state_->pockets; }
+
+FaceEvidenceDiagnostic ChartEvidence::diagnoseFace(const LiveCdt &tin, int face) const
+{
+  FaceEvidenceDiagnostic out;
+  const P1Triangle tri = tin.faceP1(face);
+  out.centroid = centroid(tri);
+  out.depth = baryDepth(tri, out.centroid);
+  out.meanEdgeM = triMeanEdgeM(tri.a, tri.b, tri.c, state_->quant);
+  out.flat = tri.za == tri.zb && tri.zb == tri.zc;
+  out.coarse = diagnoseCoarse(*state_, tin, face, out);
+  out.ear = diagnoseEar(*state_, tin, face, out);
+  return out;
+}
 
 } // namespace leadline

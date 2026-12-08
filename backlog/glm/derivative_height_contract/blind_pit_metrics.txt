@@ -1,0 +1,4 @@
+METRIC naive inside=31 shelf=31 maxz=10.0000 truthcenter=12.1631 frac=0.000
+METRIC canonical inside=31 shelf=0 maxz=10.7960 truthcenter=12.1631 frac=0.368
+METRIC strip inside=31 shelf=31 maxz=10.0000 truthcenter=12.1631 frac=0.000
+METRIC tension inside=31 shelf=0 maxz=10.6752 truthcenter=12.1631 frac=0.312

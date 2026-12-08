@@ -48,6 +48,185 @@ work, not an open question (see AGENTS.md "What to ask the author").
 
 ---
 
+## 2026-12-09 — #191 frozen crossband corpus: mixed-positive, not a promotion case
+
+**Status.** The controlled corpus required by the #191 DoD ran completely on the frozen #170/#167 split
+(5 tune + 12 holdout pairs x 6 variants, 102/102 cells, 0 failures; harness `corpus_191_controls.sh`,
+artifacts `backlog/glm/derivative_height_contract/corpus191_controls/`). GR3CFQQK is labelled a
+development/tuning chart, not independent proof.
+
+**Measured.** Final canonical is the only variant passing the frozen shape-first verdict rule on the holdout
+file: shape geomean 0.9594, ci95 [0.9217,0.9927], no chart worse than +5%, guard worst 1.0002. Controls:
+resolution-only topology with tension heights 0.9602 (ci upper 1.0008 — rule not met); raw strip-profile
+topology heights without the tension solve 0.9902 and guard-hostile (worst +10.4% on US3EC08M__US5BALAE);
+resolution-only raw topology 0.9827 (guard worst +5.5%); dense tension 0.9405 but rule NOT MET (shape +6.2%
+on AU439145; +14.6% guard regression on tune US3EC08M__US5BALAD). The tension height solve is the dominant
+shape term and the guard repair; strip-profile allocation adds robustness (tighter interval, bracket clamps
+2218 vs 7729 resolution-only, no NO3B1208 guard regression) rather than mean score.
+
+**Independence caveat.** The frozen split reuses the same coarse charts in tune and holdout with different
+truth cells. Only NO3B1208 and JP44MONC are region-separated; canonical is better than naive on both
+(0.9776 / 0.9325) with clean guard (JP44MONC guard unmeasured — empty overlap). The holdout-file MET verdict
+is therefore necessary-but-not-independent evidence. Mean shape gain over naive is ~4%; two
+tuned-region-overlap charts regress slightly (GR3CFQQK +1.4%, AU439145 +1.1%).
+
+**Decision boundary.** No default flip, no #170/#161 promotion decision, no #172 closure. Whether the
+region-overlap caveat requires a stricter region-separated split before promotion is even posed is an author
+question, recorded in the #191 report.
+
+---
+
+## 2026-12-09 — #191 evidence-bearing strip profiles join canonical insertion topology
+
+**Decision/status.** Canonical insertion topology now uses the existing sounding-calibrated Dean strip-profile
+mechanism (`profileSpanning`) as a product evidence source, and the scheduler default budget is 4096 vertices.
+This is not a surface-registry default flip: the product remains `canonical`, and `tension` remains an
+experimental surface. The registry is unchanged. `canonicaltopo` exists only as a measurement-tool topology
+control outside the registry; it is not a product method.
+
+**Evidence.** The exact GR3CFQQK causal controls are archived in
+`backlog/glm/derivative_height_contract/gr3_headline/budget_ablation/`. Resolution-only canonical improves
+from 1.8% to 20.7% deep-window deficit recovery when budget grows 1024→4096, then plateaus through 16384.
+The same topology without shape-bearing heights recovers ~0%. Raw scheduler topology with strip-profile
+heights recovers 33.4%; adding the derivative-aware tension solve on the same topology recovers 48.0%.
+At budget 1024 strip-profile allocation places zero insertions in the source-visible depression capsule;
+4096 is the smallest tested budget that reaches it. Larger budgets do not improve the exact profile.
+
+**Meaning.** The missing piece was not a new truth-fitted depression filler. It was product wiring of existing
+source evidence: adjacent charted contour rungs, strip width, cartographic soundings, and a Dean power-law
+strip profile calibrated locally by Shepard IDW. These heights/benefits guide topology; final canonical heights
+remain the derivative-aware tension spline solve on the scheduler mesh.
+
+**Limits.** One exact chart/profile is causal evidence, not corpus promotion evidence. The controlled corpus
+comparison was run later the same day — see the corpus entry above. #170 and #172 remain external decisions. The blind-pocket bootstrap remains required and separately keeps
+the synthetic blind-pit gate green.
+
+**Public sources.** Dean (1991), *Journal of Coastal Research* 7(1):53–84, equilibrium/profile form; Shepard
+(1968), “A two-dimensional interpolation function for irregularly-spaced data”, for IDW calibration. No new
+uncited geometry or terrain method is introduced.
+
+---
+
+## 2026-12-09 — #191 closed-blind-pocket topology bootstrap; GR3 artifact remains open
+
+**Supersession note.** The causal-separation entry above supersedes the “what remains” part of this entry: the broad GR3 depression is now substantially shaped on the exact profile by wiring strip-profile evidence plus a 4096 topology budget. This entry remains the record of the blind-pocket bootstrap and the pre-separation negative state.
+
+**Decision/status.** The zero-candidate diagnosis in #191 is accepted as measured fact: inside the controlled
+blind closed ring every interior face is flat, coarse insertion stops at `flat_face`, ear insertion stops at
+`no_polarity`, and the scheduler generates zero interior candidates. The corrective mechanism is therefore a
+topology bootstrap in the insertion scheduler, not another height patch. For an evidence-free closed contour ring
+with consistent exterior slope and no initial interior free vertex, `ChartEvidence` supplies deterministic initial
+mesh-face centroid seeds with ring-width spacing. Initial seed heights use the same public continuation formula as
+closed-contour height evidence; final product heights remain the responsibility of the derivative-aware tension
+solve on the scheduler topology. The chart contour ring stays a fixed constraint and originals remain immutable.
+
+**Accepted controlled evidence.** The registered canonical surface now has seven interior free/guided vertices in
+the synthetic blind pit and leaves the artificial shelf: `shelf=0/31`, maximum reconstructed depth 10.7924 m
+versus hidden centre truth 12.1631 m, recovery 36.6%. This closes the specific no-interior-degree-of-freedom
+blocker for blind single-rung closed pockets. It is controlled fixture evidence, not corpus or promotion evidence.
+
+**Not accepted as GR3 closure.** Exact GR3CFQQK headline/profile evidence after #193 shows that the motivating
+broad depression is still essentially unshaped in canonical: only 1.8% of the mean naive depth deficit in the
+3.9–4.45 km profile window is recovered, versus 40.0% for dense tension on the same single profile. This agrees
+with the exact ring diagnostic: the hidden reference is broad and evidence-bearing, while the bootstrap applies
+only to evidence-free closed rings. The next architecture question is the evidence-bearing depression class,
+including whether canonical's fixed insertion budget/topology starvation prevents the already-wired spline from
+using available interior evidence. No broad corpus, default flip, #170 decision, or #172 closure follows from
+this result.
+
+**Rejected alternatives.** Fixture coordinates, hidden truth, raster depth grids, hard-coded pocket centres,
+floating-point geometric predicates, mutation of original contour vertices, and a second divergent closed-ring
+classifier are rejected. Geometry-only/raw scheduler surfaces remain validation controls rather than the product
+height architecture.
+
+**Public source.** No new interpolation or geometry method beyond the cited tensioned continuous-curvature spline
+and existing exact-predicate/TIN machinery. The bootstrap is an architecture decision using the already cited
+closed-contour continuation evidence; no uncited terrain method is introduced.
+
+---
+
+## 2026-12-09 — #191 status correction: partial canonical height wiring, insertion-topology blocker
+
+**Supersession note.** The insertion-topology blocker described below was subsequently repaired for evidence-free blind closed pockets by the bootstrap entry above. This entry remains the record of the earlier blocked state.
+
+**Status correction.** #191 is not closed. The earlier move to `backlog/completed/` was premature because it
+mistook a positive controlled tension fixture for a rebuilt product surface. The ticket is back in
+`backlog/new/`; `backlog/glm/derivative_height_contract/REPORT.md` is the current evidence scope statement.
+
+**What is accepted.** The blind-pit fixture is valid controlled evidence: dense tension has seven qualifying
+free nodes inside the closed 10 m ring, accepts derivative continuation, removes the artificial interior shelf,
+and reaches 31.2% of the hidden centre depression without truth leakage. The registered `canonical` selection
+now uses the scheduler only as insertion topology and solves inserted heights with the tension spline on that
+mesh (`nonP1 999/1024` in the blind fixture), while the registry/default selection is unchanged.
+
+**Precise blocker.** Canonical still has zero free vertices inside the same blind ring
+(`reject=no_free_nodes_inside`) and remains at 0% recovery there. The height solve is therefore wired, but the
+insertion-topology contract does not yet provide degrees of freedom in derivative-relevant blind pockets.
+That is the open #191 architecture problem; it must be solved generically before any product-surface closure
+claim. Raw scheduler variants remain validation controls, not the product height architecture.
+
+**GR3 diagnosis.** The exact holdout diagnostic shows the hidden 10 m GR3 reference is a broad chart-spanning
+feature (284 lines, 13 315 vertices), not one blind single-rung pocket. Eight closed detector rings intersect
+hidden-reference vertices and all are rejected because chart evidence exists inside them; several do contain
+free nodes. The only accepted ring is unrelated to the hidden reference. Therefore the archived `closedct 1/1`
+and the 0.0004 tension-over-tensiongeom difference are not evidence of closed-contour value on the actual GR3
+depression.
+
+**Wall rule alignment.** The two-sided-copy heuristic added during #191 is rejected under the wall-type
+decision above. Until #192 types walls, untyped ENC/COALNE wall nodes in surface paths remain at coastline
+datum 0. The stub-depth/every-caller-must-resolve protocol is still a known leak owned by #192 item 1.
+
+**Next evidence constraint.** Do not rerun broad corpora. Exact headline/profile evidence is rerun only after
+the central confidence/SegmentIndex performance defect is controlled (#193). #170 and #172 remain external decisions.
+
+**Public source.** No new method; architecture/status consequence of the author decision and the cited spline
+sources already recorded below.
+
+---
+
+## 2026-12-08 — #191 product-height architecture: derivative-guided tension variant, no default flip
+
+**Status note (2026-12-09).** Parts of this entry described the then-current branch as if the product
+architecture were already rebuilt and used a two-sided wall-copy heuristic. Those parts are superseded by the
+2026-12-09 status correction above; the entry is retained as the record of the original intended direction.
+
+**Decision.** The corrected Stage-4 architecture is the existing dense-TIN tensioned continuous-curvature spline
+used as the shape-bearing height solve, with the insertion scheduler treated only as mesh topology/scaffolding.
+Closed single-rung contour pockets with no interior chart evidence now contribute soft derivative-continuation
+targets (`--tension-closed-contour`, default weight 4.0) inside that same solve; they are not a new surface method.
+Every inserted/free vertex carries auditable height evidence in `src/interpolate/height_evidence.h`, and tension
+reports non-P1/coplanar counts, closed-contour guidance counts, bracket/DEPARE clamp counts, and wall-depth
+resolution counts. Wall input depths follow the #107 default: only wall nodes with non-wall chart evidence on both
+geometric sides copy the nearest such depth; a wall with an empty dry side intentionally remains at coastline datum 0
+because current ENC-derived WALL polylines are predominantly COALNE. Explicit coastline/quay typing remains the open
+#107 step-2/format problem and is not solved here.
+
+**Rejected alternatives.** The canonical coplanar-P1 scheduler is not accepted as geomorphological shape evidence.
+Stacking Clough–Tocher, Nielson, Hörmann, and tension as parallel product methods is rejected as another method zoo;
+those remain validation/display or strip-profile machinery unless a later ticket wires one coherent path. Flipping the
+product default is rejected on the current evidence: the blind-pit contract passes, and after the coastline correction
+focused GR3CFQQK evidence is positive but narrow — shape ratio 0.9871 to naive, versus 0.9875 for the identical
+geometry-only tension control — with only `closedct 1/1`. The controlled mechanism is real, but the incremental
+closed-contour contribution on GR3 is still too thinly exercised for promotion.
+
+**Next reruns.** #172 remains open for the author gate on the new machinery. #170 remains undecided. Before either
+promotion decision, investigate why focused GR3CFQQK guides only one free node (too few inserted nodes, an overly
+conservative ring detector, or a ring that is not truly blind), then rerun the focused GR3 evidence and only afterwards
+the broader hold-out corpus. Treat pre-#191 tension numbers from #158–#170 as non-comparable: they were measured while
+wall nodes carried the input placeholder zero, whereas #191 now applies an explicit coastline/two-sided-wall input
+contract. A wall-type format/ingest decision is still required before real SLCONS/quay walls can be represented
+distinctly from COALNE.
+
+**Evidence.** `backlog/glm/derivative_height_contract/REPORT.md`; blind-pit control reaches 31.2% of the hidden
+depression with zero residual shelf samples versus 0% for naive/canonical/strip. GR3 figures are archived in the same
+directory. This is not a default-change artifact pair under #161.
+
+**Public source.** No new method beyond the architecture decision. The underlying tensioned spline, cotangent mesh
+Laplacian, and ODT mesh machinery remain cited in the 2026-12-06 entry: Smith & Wessel (1990), Bobenko & Springborn
+(2007), and Chen & Xu (2004).
+
+---
+
 ## 2026-12-08 — Author pivot: rebuild Stage 4 around derivative-aware spline heights (#191)
 
 **Decision.** Stop the #190 forensic investigation before completion. The exact local trigger of the GR3CFQQK

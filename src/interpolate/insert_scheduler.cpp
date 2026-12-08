@@ -43,7 +43,19 @@ bool spacingHit(const strip_detail::SpacingGrid &grid, const Point &p, double sp
 
 } // namespace
 
-const char *insertKindName(InsertKind kind) { return kind == InsertKind::CoarseFace ? "coarse_face" : "flat_ear"; }
+const char *insertKindName(InsertKind kind)
+{
+  switch (kind)
+  {
+  case InsertKind::CoarseFace:
+    return "coarse_face";
+  case InsertKind::FlatEar:
+    return "flat_ear";
+  case InsertKind::ClosedPocket:
+    return "closed_pocket";
+  }
+  return "unknown";
+}
 
 const char *rejectReasonName(RejectReason reason) { return kRejectReasonNames[reasonIndex(reason)]; }
 
@@ -126,8 +138,8 @@ void InsertScheduler::log(const InsertCandidate &cand, AuditEvent event, RejectR
 {
   audit_.push_back(AuditRow{stats_.inserted, cand.serial, cand.kind, cand.owner, cand.ownerVersion,
                             static_cast<double>(cand.point.p.x), static_cast<double>(cand.point.p.y), cand.point.z,
-                            cand.bracketLo, cand.bracketHi, cand.benefitM, cand.priority, cand.meanEdgeM, cand.targetM,
-                            event, reason, link});
+                            cand.bracketLo, cand.bracketHi, cand.benefitM, cand.stripProfileHeight, cand.priority,
+                            cand.meanEdgeM, cand.targetM, event, reason, link});
 }
 
 void InsertScheduler::refuse(const InsertCandidate &cand, RejectReason reason)
@@ -326,9 +338,13 @@ void InsertScheduler::commit(const InsertCandidate &taken)
   {
     ++stats_.insertedCoarse;
   }
-  else
+  else if (taken.kind == InsertKind::FlatEar)
   {
     ++stats_.insertedEars;
+  }
+  else
+  {
+    ++stats_.insertedPockets;
   }
 }
 
