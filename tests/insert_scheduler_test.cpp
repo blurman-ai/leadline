@@ -750,7 +750,6 @@ LL_TEST(densify_canonical_is_the_chart_plus_insertions)
 {
   const SparseChart chart = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");
   CdtInput naive = cdtInputFromChart(chart);
-  resolveWallNodeDepth(buildDcel(delaunayConstrained(naive.nodes, naive.constraints)), naive);
   CanonicalSurface surface;
   const std::vector<IsoLevel> isos = densifyChartCanonical(chart, DensifyParams{}, true, surface);
   CHECK(surface.originalNodeCount == static_cast<int>(naive.nodes.size()));

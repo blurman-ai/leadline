@@ -59,8 +59,14 @@ def _consume(toks):
             segs = [(int(take()), int(take()), int(take()), int(take())) for _ in range(n)]
             chart["depare"].append((zmin, zmax, segs))
         elif kw == "WALL":
-            n = int(take())
+            first = take()
+            if first in ("COASTLINE", "QUAY"):
+                wall_type, dry_height, n = first.lower(), float(take()), int(take())
+            else:  # legacy untyped WALL: ENC COALNE semantics
+                wall_type, dry_height, n = "coastline", 0.0, int(first)
             chart["walls"].append([(int(take()), int(take())) for _ in range(n)])
+            chart.setdefault("wall_types", []).append(wall_type)
+            chart.setdefault("wall_dry_heights", []).append(dry_height)
         elif kw == "LAND":  # LNDARE land-polygon boundary segments — the de-facto coastline
             n = int(take())
             chart["land"].append([(int(take()), int(take()), int(take()), int(take())) for _ in range(n)])

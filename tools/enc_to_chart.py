@@ -64,13 +64,16 @@ def iter_parts(geom, want):
 
 
 class _Empty:
-    """Stub for missing optional S-57 layer: empty .geometry/.DRVAL1/.DRVAL2 — iteration
-    yields zero rows. Many cells lack DRGARE/LNDARE/COALNE/DEPARE — normal, not an error."""
+    """Stub for missing optional S-57 layer: empty columns — iteration yields zero rows.
+    Many cells lack DRGARE/LNDARE/COALNE/SLCONS/DEPARE — normal, not an error."""
 
     geometry = []
     DRVAL1 = []
     DRVAL2 = []
     VALDCO = []
+    CATSLC = []
+    HEIGHT = []
+    VERLEN = []
 
 
 def read_opt(src, layer, columns=None):
@@ -97,12 +100,13 @@ def main():
     dr = read_opt(src, "DRGARE", ["DRVAL1", "DRVAL2"])
     la = read_opt(src, "LNDARE")
     co = read_opt(src, "COALNE")
+    sl = read_opt(src, "SLCONS", ["CATSLC", "HEIGHT", "VERLEN"])
     if len(dc.geometry):
         dc = dc[dc.VALDCO.notna()]
 
 # Overall bbox: by DEPCNT if present (coord order unchanged — deterministic); else by DEPARE/land/
 # soundings (DEPARE-only cell). Isobaths will be reconstructed by C++ contoursFromDepare from DEPARE bounds.
-    bounds = dc.total_bounds if len(dc.geometry) else union_bounds(da, dr, la, co, sg)
+    bounds = dc.total_bounds if len(dc.geometry) else union_bounds(da, dr, la, co, sl, sg)
     if bounds is None or not all(math.isfinite(v) for v in bounds):
         sys.exit(f"no geometry for projection: {src} (neither DEPCNT, nor DEPARE/LNDARE/COALNE/SOUNDG)")
     minx, miny, maxx, maxy = bounds
@@ -186,15 +190,42 @@ def main():
         if not polys:  # count unrepresentable geometry once per feature (task 149 visibility)
             land_skipped += sum(1 for _ in iter_parts(geom, {"LineString", "Point"}))
 
-# COALNE: coastline as hard land/water break line. Our Wall is exactly a polyline-break,
-# reuse it (walls and contours are handled downstream differently).
+# COALNE/SLCONS: hard land/water break lines. The chart carries the source type; geometry never
+# infers coastline from quay. Quay dry-side height uses HEIGHT, then VERLEN, then the author-approved
+# 3 m default only when the feature carries neither.
+    def line_parts(geom):
+        for part in iter_parts(geom, {"LineString", "Polygon"}):
+            rings = [part.exterior, *part.interiors] if part.geom_type == "Polygon" else [part]
+            for ring in rings:
+                pts = [grid(x, y) for x, y in ring.coords]
+                pts = [p for i, p in enumerate(pts) if i == 0 or p != pts[i - 1]]
+                if len(pts) >= 2:
+                    yield pts
+
+    def quay_height(height, verlen):
+        for value in (height, verlen):
+            try:
+                out = float(value)
+                if math.isfinite(out):
+                    return out
+            except (TypeError, ValueError):
+                pass
+        return 3.0
+
     coastlines = []
     for geom in co.geometry:
-        for ln in iter_parts(geom, {"LineString"}):
-            pts = [grid(x, y) for x, y in ln.coords]
-            pts = [p for i, p in enumerate(pts) if i == 0 or p != pts[i - 1]]
-            if len(pts) >= 2:
-                coastlines.append(pts)
+        coastlines.extend((pts, "COASTLINE", 0.0) for pts in line_parts(geom))
+    quays = []
+    for geom, cat, height, verlen in zip(sl.geometry, sl.CATSLC, sl.HEIGHT, sl.VERLEN):
+        try:
+            cat_value = float(cat)
+        except (TypeError, ValueError):
+            cat_value = -1.0
+        if cat_value not in (4.0, 5.0, 6.0):  # pier / promenade-pier / wharf-quay
+            continue
+        z = quay_height(height, verlen)
+        quays.extend((pts, "QUAY", z) for pts in line_parts(geom))
+    walls = coastlines + quays
 
     with open(out, "w") as f:
         # Line 1 is ignored by readChart (consumed as the header) — carries the absolute
@@ -221,8 +252,8 @@ def main():
             f.write(f"LAND {len(segs)}\n")
             for (ax, ay), (bx, by) in segs:
                 f.write(f"{ax} {ay} {bx} {by}\n")
-        for pts in coastlines:
-            f.write(f"WALL {len(pts)}\n")
+        for pts, wall_type, dry_height in walls:
+            f.write(f"WALL {wall_type} {dry_height:.17g} {len(pts)}\n")
             for x, y in pts:
                 f.write(f"{x} {y}\n")
 
@@ -230,7 +261,7 @@ def main():
     aniso = abs(scale_x - scale_y) / max(scale_x, scale_y)
     gx_max, gy_max = span_x * rx, span_y * ry
     print(f"wrote {out}: levels={len(by_level)} ({sorted(by_level)}) segments={ncs} soundings={len(snds)} "
-          f"depare={len(depares)} (drgare={len(drgares)}) land={len(lands)} coalne={len(coastlines)} "
+          f"depare={len(depares)} (drgare={len(drgares)}) land={len(lands)} coalne={len(coastlines)} slcons={len(quays)} "
           f"skipped_nonpolygon(depare/land)={skipped_nonpolygon + land_skipped}")
     print(f"grid: native S-57 ints, rescale a/b={rx}/{ry} (cos_lat0={cos_lat0:.4f}), "
           f"scaleX={scale_x:.4g} scaleY={scale_y:.4g} grid/m, residual-aniso={100 * aniso:.2f}%, "

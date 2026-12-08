@@ -54,7 +54,6 @@ TinField analyticTin(double &sx, double &ox, double &oy)
   chart.walls.push_back(buildWall(SeabedParams{}, quant));
   CdtInput in = cdtInputFromChart(chart);
   const ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
-  resolveWallNodeDepth(buildDcel(ct), in);
   sx = 1000.0;
   ox = 0.0;
   oy = 0.0;
@@ -66,7 +65,6 @@ TinField chartTin(const std::string &path, double &sx, double &ox, double &oy)
   const SparseChart chart = readChart(path);
   CdtInput in = cdtInputFromChart(chart);
   const ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
-  resolveWallNodeDepth(buildDcel(ct), in);
   sx = chart.scaleX;
   ox = chart.originX;
   oy = chart.originY;

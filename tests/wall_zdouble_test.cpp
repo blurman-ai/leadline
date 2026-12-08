@@ -55,7 +55,6 @@ Mesh analyticMesh(bool withWall)
   }
   CdtInput in = cdtInputFromChart(chart);
   ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
-  resolveWallNodeDepth(buildDcel(ct), in);
   TinField tin = buildTinField(ct, in.depth);
   Dcel d = buildDcel(tin.ct);
   return Mesh{std::move(tin), std::move(d), quant};
@@ -82,7 +81,6 @@ Mesh oneSidedWallMesh()
   chart.walls.push_back(w);
   CdtInput in = cdtInputFromChart(chart);
   ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
-  resolveWallNodeDepth(buildDcel(ct), in);
   TinField tin = buildTinField(ct, in.depth);
   Dcel d = buildDcel(tin.ct);
   return Mesh{std::move(tin), std::move(d), quant};

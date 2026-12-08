@@ -23,3 +23,14 @@ Tiny committed clips of public data for offline real-ingest tests. Bulk tiles li
   (depth areas, DRVAL1/DRVAL2). Coords projected to a local metric frame, integer-grid.
 - **Date downloaded:** 2026-06-19.
 - **License:** NOAA ENC — **public domain**.
+
+## enc_us5ny1cm_wall_sub.chart
+- **Source:** NOAA ENC cell **US5NY1CM** (New York Harbor), S-57.
+- **Service:** https://www.charts.noaa.gov/ENCs/US5NY1CM.zip
+- **Processing:** `tools/ingest_s57.py` with bbox `Lon(-74.025,-74.005) Lat(40.655,40.67)`, then
+  capped to a tiny subset (4 contours ×≤40 seg, 40 soundings, 2 DEPARE ×≤40 seg, 3 COALNE and
+  4 SLCONS wall polylines ×≤40 vertices). Wall records preserve source type: COALNE at dry-side
+  height 0 m; CATSLC 4/5/6 as quay. This cell carries no HEIGHT/VERLEN on the kept quays, so their
+  encoded top height is the approved 3 m fallback.
+- **Date downloaded:** 2026-12-09.
+- **License:** NOAA ENC — **public domain**.

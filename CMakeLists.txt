@@ -520,6 +520,7 @@ add_executable(leadline_tests
   tests/insert_scheduler_test.cpp
   tests/param_schema_test.cpp
   tests/tension_surface_test.cpp
+  src/service/service_worker.cpp
 )
 target_include_directories(leadline_tests PRIVATE tests)
 target_compile_definitions(leadline_tests PRIVATE

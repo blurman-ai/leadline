@@ -320,7 +320,6 @@ void runTension(const SparseChart &chart, const Quantizer &q, const CapsuleRegio
 {
   CdtInput baseInput = cdtInputFromChart(chart);
   ConstrainedTriangulation ct = delaunayConstrained(baseInput.nodes, baseInput.constraints);
-  resolveWallNodeDepth(buildDcel(ct), baseInput);
   const TinField baseTin = buildTinField(std::move(ct), baseInput.depth);
   const TensionSurfaceResult tension = buildTensionSurface(baseTin, cdtInputFromChart(chart), chart, TensionSurfaceParams{});
   int origIn = 0;

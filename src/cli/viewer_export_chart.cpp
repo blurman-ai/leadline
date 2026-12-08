@@ -30,7 +30,6 @@ leadline::Stage4Mesh buildChartMesh(const leadline::SparseChart &chart)
   using namespace leadline;
   CdtInput in = cdtInputFromChart(chart);
   ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
-  resolveWallNodeDepth(buildDcel(ct), in);
   TinField tin = buildTinField(ct, in.depth);
   Dcel dcel = buildDcel(tin.ct);
   AnisoParams ap;

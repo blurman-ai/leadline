@@ -16,14 +16,15 @@ namespace
 
 using NodeIndex = std::map<std::pair<std::int64_t, std::int64_t>, int>;
 
-// Return index of node p, creating it on first occurrence (dedup by exact coordinate).
-// isWall marks node as wall ONLY on creation — one matching sounding/contour remains non-wall.
+// Return index of node p, creating it on first occurrence (dedup by exact coordinate). A coordinate
+// shared with a sounding/contour is still a wall node: the wall owns the dry side of the vertical step.
 int addNode(CdtInput &in, NodeIndex &idx, const Point &p, double d, bool isWall)
 {
   const auto key = std::make_pair(p.x, p.y);
   const auto it = idx.find(key);
   if (it != idx.end())
   {
+    in.wallNode[it->second] = in.wallNode[it->second] || isWall;
     return it->second;
   }
   const int id = static_cast<int>(in.nodes.size());
@@ -41,6 +42,32 @@ void addConstraint(CdtInput &in, NodeIndex &idx, const Segment &seg, double d, b
   if (ia != ib) // skip degenerate (zero-length) segment
   {
     in.constraints.push_back(ConstraintSegment{ia, ib, wall});
+  }
+}
+
+void addWalls(CdtInput &in, NodeIndex &idx, const std::vector<Wall> &walls)
+{
+  for (const Wall &w : walls)
+  {
+    const double dryDepth = wallDryDepth(w);
+    for (std::size_t i = 0; i + 1 < w.line.size(); ++i)
+    {
+      addConstraint(in, idx, Segment{w.line[i], w.line[i + 1]}, dryDepth, true);
+    }
+  }
+  // At a shared wall vertex, use the highest dry side (the smallest positive-down depth). This is
+  // deterministic and independent of wall order where a quay meets the zero-datum coastline.
+  for (const Wall &w : walls)
+  {
+    const double dryDepth = wallDryDepth(w);
+    for (const Point &p : w.line)
+    {
+      const auto it = idx.find({p.x, p.y});
+      if (it != idx.end() && dryDepth < in.depth[it->second])
+      {
+        in.depth[it->second] = dryDepth;
+      }
+    }
   }
 }
 
@@ -69,32 +96,8 @@ CdtInput cdtInputFromChart(const SparseChart &chart)
       addConstraint(in, idx, seg, c.level, false);
     }
   }
-  // 094 TEMPORARILY DISABLED: naive TIN built ONLY from soundings and isobaths — should not know about
-  // walls (nor about shelves/DEM vertices). Wall as constraint gives wall-nodes → resolveWallNodeDepth
-  // copies neighbor depth into them (terrace) and gap to contour (slivers). Detect wall LATER by
-  // isobath densification + normal kink, not embed it. Code retained for geomorph discussion (054).
-  for (const Wall &w : chart.walls) // EXPERIMENT wall-ON
-  {
-    for (std::size_t i = 0; i + 1 < w.line.size(); ++i)
-    {
-      addConstraint(in, idx, Segment{w.line[i], w.line[i + 1]}, 0.0, true);
-    }
-  }
+  addWalls(in, idx, chart.walls);
   return in;
-}
-
-int resolveWallNodeDepth(const Dcel &, CdtInput &in)
-{
-  // Until #192 writes wall type into the chart, every WALL is treated with the dominant ENC/COALNE
-  // semantics: coastline datum 0. Geometry must not infer quay-versus-coastline from neighbouring water.
-  for (std::size_t v = 0; v < in.wallNode.size(); ++v)
-  {
-    if (in.wallNode[v])
-    {
-      in.depth[v] = 0.0;
-    }
-  }
-  return 0;
 }
 
 } // namespace leadline

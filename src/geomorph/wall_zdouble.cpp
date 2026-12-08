@@ -12,10 +12,6 @@ namespace leadline
 namespace
 {
 
-// Datum of land/shore: empty (dry) side of wall sits at 0 (107). Step 2 (quay height)
-// will replace this with a configurable signed parameter (top of quay above zero).
-constexpr double kCoastlineDatum = 0.0;
-
 // Nearest non-wall neighbors of node on opposite sides of wall line (indices; -1 if none).
 struct SidePair
 {
@@ -100,7 +96,33 @@ SidePair nearestPerSide(const Dcel &dcel, const std::vector<bool> &isWall, int v
   return best;
 }
 
-// Side-dependent depth of one wall node: deeper = water; no pair of sides → fallback to single-z.
+// Geometric-side depths of one wall node. The typed dry-side depth is pinned in the TIN at the wall
+// node itself; the wet side is the deeper nearest non-wall neighbour. Without a chart-encoded side
+// orientation, the deeper neighbour chooses the wet side deterministically (ties -> positive side).
+struct GeometricSideDepths
+{
+  double pos = 0.0;
+  double neg = 0.0;
+  double water = 0.0;
+  double dry = 0.0;
+};
+
+GeometricSideDepths geometricSideDepths(const TinField &tin, const SidePair &s, int v)
+{
+  GeometricSideDepths out;
+  out.dry = tin.depth[static_cast<std::size_t>(v)];
+  const double posData = s.pos >= 0 ? tin.depth[static_cast<std::size_t>(s.pos)] : out.dry;
+  const double negData = s.neg >= 0 ? tin.depth[static_cast<std::size_t>(s.neg)] : out.dry;
+  const bool posWet = s.pos >= 0 && (s.neg < 0 || posData >= negData);
+  const bool negWet = s.neg >= 0 && !posWet;
+  out.water = posWet ? posData : (negWet ? negData : out.dry);
+  out.pos = posWet ? out.water : out.dry;
+  out.neg = negWet ? out.water : out.dry;
+  return out;
+}
+
+// Side-dependent depth of one wall node: typed dry side against the deeper wet side; no wet neighbour
+// → fallback to single-z.
 WallSideDepth resolveNode(const Dcel &dcel, const TinField &tin, const std::vector<bool> &isWall, int v)
 {
   WallSideDepth r;
@@ -109,12 +131,9 @@ WallSideDepth resolveNode(const Dcel &dcel, const TinField &tin, const std::vect
   const SidePair s = (u >= 0) ? nearestPerSide(dcel, isWall, v, u) : SidePair{};
   if (u >= 0 && (s.pos >= 0 || s.neg >= 0))
   {
-    // Empty side = land without nodes → shore datum 0 (107). Shore tears from depth to zero even
-    // when there is no data in the back. Both sides with data (pier-in-water) — previous logic deeper=water.
-    const double a = (s.pos >= 0) ? tin.depth[static_cast<std::size_t>(s.pos)] : kCoastlineDatum;
-    const double b = (s.neg >= 0) ? tin.depth[static_cast<std::size_t>(s.neg)] : kCoastlineDatum;
-    r.water = std::max(a, b);
-    r.back = std::min(a, b);
+    const GeometricSideDepths sides = geometricSideDepths(tin, s, v);
+    r.water = sides.water;
+    r.back = sides.dry;
     r.resolved = true;
   }
   else
@@ -160,10 +179,10 @@ WallField buildWallField(const Dcel &dcel, const TinField &tin)
     {
       continue; // no wall direction or both sides empty → ref=-1 (fallback to naive)
     }
-    // Empty side = land → shore datum 0 (107): shore tears water→0 without back data.
+    const GeometricSideDepths sides = geometricSideDepths(tin, s, v);
     wf.ref[static_cast<std::size_t>(v)] = u;
-    wf.posZ[static_cast<std::size_t>(v)] = (s.pos >= 0) ? tin.depth[static_cast<std::size_t>(s.pos)] : kCoastlineDatum;
-    wf.negZ[static_cast<std::size_t>(v)] = (s.neg >= 0) ? tin.depth[static_cast<std::size_t>(s.neg)] : kCoastlineDatum;
+    wf.posZ[static_cast<std::size_t>(v)] = sides.pos;
+    wf.negZ[static_cast<std::size_t>(v)] = sides.neg;
   }
   return wf;
 }

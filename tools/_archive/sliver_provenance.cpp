@@ -169,7 +169,6 @@ void classifyChart(const std::string &path, Stats &st, int examplesWanted)
   CdtInput in = cdtInputFromChart(chart);
   const ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
   const Dcel dcel = buildDcel(ct);
-  resolveWallNodeDepth(dcel, in);
   const TinField tin = buildTinField(ct, in.depth);
 
   const CMap cmap = buildConstraintMap(ct.constrained);

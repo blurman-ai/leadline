@@ -242,10 +242,8 @@ void runChart(const std::string &path, bool dump)
   const SparseChart chart = readChart(path);
   CdtInput in = collapseContourNeedles(cdtInputFromChart(chart)).input;
   ConstrainedTriangulation baseCT = delaunayConstrained(in.nodes, in.constraints);
-  resolveWallNodeDepth(buildDcel(baseCT), in);
   CdtInput aug = refineSliverClustersIter(in, kMinAngleDeg, 30.0, 0.05, 12);
   ConstrainedTriangulation afterCT = delaunayConstrained(aug.nodes, aug.constraints);
-  resolveWallNodeDepth(buildDcel(afterCT), aug);
 
   const std::vector<double> levels = chartLevels(chart);
   const TinField tin = buildTinField(afterCT, aug.depth);

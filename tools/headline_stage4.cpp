@@ -225,7 +225,6 @@ TinField buildChartTin(const SparseChart &chart)
   CdtInput input = cdtInputFromChart(chart);
   ConstrainedTriangulation ct = delaunayConstrained(input.nodes, input.constraints);
   const Dcel before = buildDcel(ct);
-  resolveWallNodeDepth(before, input);
   return buildTinField(std::move(ct), input.depth);
 }
 

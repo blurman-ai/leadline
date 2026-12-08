@@ -59,7 +59,6 @@ TinField makeAnalytic()
   chart.walls.push_back(buildWall(SeabedParams{}, quant));
   CdtInput in = cdtInputFromChart(chart);
   const ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
-  resolveWallNodeDepth(buildDcel(ct), in);
   return buildTinField(ct, in.depth);
 }
 

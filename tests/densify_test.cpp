@@ -234,7 +234,6 @@ LL_TEST(densify_surface_tension_matches_viewer_worker_pipeline)
 
   CdtInput meshInput = cdtInputFromChart(chart);
   ConstrainedTriangulation baseCt = delaunayConstrained(meshInput.nodes, meshInput.constraints);
-  leadline::resolveWallNodeDepth(leadline::buildDcel(baseCt), meshInput);
   const TinField baseTin = buildTinField(std::move(baseCt), meshInput.depth);
   const TensionOdtCache cache = leadline::prepareTensionMesh(baseTin, cdtInputFromChart(chart), chart, params.tension);
   const TensionSurfaceResult viewer = leadline::solveTensionSurface(cache, baseTin, chart, params.tension);
@@ -289,8 +288,6 @@ LL_TEST(densify_surface_tension_keeps_untyped_wall_at_zero)
   }
   CHECK(wallNodes > 0);
   CHECK(surface.tensionStats.wallNodes == wallNodes);
-  CHECK(surface.tensionStats.wallDepthPlaceholders == wallNodes);
-  CHECK(surface.tensionStats.wallDepthResolved == 0);
 }
 
 // #191 author correction: on real ENC most WALL polylines are COALNE. With chart evidence only on the
@@ -331,8 +328,6 @@ LL_TEST(densify_surface_tension_keeps_empty_dry_wall_side_at_zero)
     CHECK(surface.input.depth[i] == 0.0);
   }
   CHECK(wallNodes > 0);
-  CHECK(surface.tensionStats.wallDepthPlaceholders == wallNodes);
-  CHECK(surface.tensionStats.wallDepthResolved == 0);
 }
 
 // #171: ISO2 carries per-segment mean/min confidence and refuses unlabelled geometry rather than
