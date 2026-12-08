@@ -44,7 +44,8 @@ enum class SurfaceMethod : std::uint8_t
   Naive = 0,
   Canonical = 1,
   Strip = 2,
-  Tension = 3
+  Tension = 3,
+  CanonicalP1 = 4 // diagnostic topology-only control; not a product method
 };
 
 constexpr SurfaceMethod kDefaultSurfaceMethod = SurfaceMethod::Canonical;
@@ -88,7 +89,7 @@ struct SurfaceMethodInfo
 
 // The surface-method registry: naive, canonical, strip, tension. Lookup by enum or CLI name is
 // deterministic and contains no method branches at call sites.
-[[nodiscard]] const std::array<SurfaceMethodInfo, 4> &surfaceMethodRegistry();
+[[nodiscard]] const std::array<SurfaceMethodInfo, 5> &surfaceMethodRegistry();
 [[nodiscard]] const SurfaceMethodInfo &surfaceMethodInfo(surface::SurfaceMethod method);
 [[nodiscard]] const SurfaceMethodInfo *findSurfaceMethod(const std::string &name);
 
@@ -171,6 +172,7 @@ struct CanonicalSurface
   int originalNodeCount = 0;
   SchedulerStats stats;
   std::vector<std::uint8_t> heightEvidence;
+  std::vector<AuditRow> audit;
 };
 
 // Build the canonical surface from a chart. Deterministic: identical input gives the same

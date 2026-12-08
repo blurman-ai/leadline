@@ -183,3 +183,7 @@ These figures must not be quoted as current product evidence. They remain only t
 2. Add a current geometry-only control to exact GR3 evidence if corpus comparison is required; `headline_stage4` currently registers only product surfaces, while `tensiongeom` exists only in benchmark harness plumbing.
 3. Leave typed walls and the leaky stub-depth caller protocol to #192 item 1; do not deepen that leak here.
 4. Do not run broad corpora or flip defaults. #170 and #172 remain external decisions.
+
+## Budget ablation update
+
+See `gr3_headline/budget_ablation/SUMMARY.md`. Budget is causal but not sufficient: canonical recovery rises from 1.8% at 1024 insertions to 20.7% at 4096 and plateaus at 8192, while identical 8192 topology with P1 heights recovers nothing. Thus both topology resolution and derivative heights are necessary; the remaining tension gap requires spatial allocation instrumentation and/or a separate evidence-bearing-depression mechanism.

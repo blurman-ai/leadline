@@ -118,6 +118,4 @@ The ticket remains open. What exists now:
 
 The old `corpus191/` numbers are historical only. They predate the wall correction, canonical height rewiring,
 and pocket bootstrap. The current exact figure does not include a separately frozen pre-rewiring canonical row:
-`naive` is the baseline and current `canonical` is the product surface after rewiring. A current geometry-only
-control (`tensiongeom` or scheduler-only canonical) is still needed before the corpus/probe DoD item can be
-closed.
+`naive` is the baseline and current `canonical` is the product surface after rewiring. A scheduler-only canonical control now exists as diagnostic `canonicalp1`; exact GR3 budget evidence is in `gr3_headline/budget_ablation/`. Budget is causal but insufficient: recovery rises 1.8%→20.7% from 1024 to 4096, plateaus at 8192, and P1 on the same topology recovers nothing. Spatial allocation instrumentation remains the next measurement before naming a new height-evidence class.

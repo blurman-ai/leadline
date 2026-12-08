@@ -321,6 +321,7 @@ CanonicalSurface buildCanonicalSurface(const SparseChart &chart, const Scheduler
   out.input = sched.input();
   out.originalNodeCount = sched.originalNodeCount();
   out.stats = sched.stats();
+  out.audit = sched.audit();
   assignCanonicalHeightEvidence(sched, out);
   return out;
 }
@@ -411,6 +412,22 @@ SurfaceBuild buildCanonicalEntry(const SparseChart &chart, const SurfaceParams &
   return out;
 }
 
+SurfaceBuild buildCanonicalP1Entry(const SparseChart &chart, const SurfaceParams &params)
+{
+  const CanonicalSurface canonical = buildCanonicalSurface(chart, params.scheduler);
+  SurfaceBuild out;
+  out.originalNodeCount = canonical.originalNodeCount;
+  const SchedulerStats &st = canonical.stats;
+  out.detail = "topology-only inserted " + std::to_string(st.inserted) + ": coarse-topo " +
+               std::to_string(st.insertedCoarse) + ", hormann-topo " + std::to_string(st.insertedEars) +
+               ", pocket-topo " + std::to_string(st.insertedPockets);
+  out.input = canonical.input;
+  out.tin = canonical.tin;
+  out.heightEvidence = canonical.heightEvidence;
+  sliceBuiltSurface(out, chart, params);
+  return out;
+}
+
 SurfaceBuild buildTensionEntry(const SparseChart &chart, const SurfaceParams &params)
 {
   const BaseTin base = buildBaseTin(chart);
@@ -432,11 +449,12 @@ SurfaceBuild buildTensionEntry(const SparseChart &chart, const SurfaceParams &pa
   return out;
 }
 
-const std::array<SurfaceMethodInfo, 4> kSurfaceMethods{{
+const std::array<SurfaceMethodInfo, 5> kSurfaceMethods{{
     {surface::SurfaceMethod::Naive, "naive", "", buildNaiveEntry},
     {surface::SurfaceMethod::Canonical, "canonical", "canonical-", buildCanonicalEntry},
     {surface::SurfaceMethod::Strip, "strip", "strip-", buildStripEntry},
     {surface::SurfaceMethod::Tension, "tension", "tension-", buildTensionEntry},
+    {surface::SurfaceMethod::CanonicalP1, "canonicalp1", "canonicalp1-", buildCanonicalP1Entry},
 }};
 
 } // namespace
@@ -447,7 +465,7 @@ TensionSurfaceResult solveCanonicalProductHeights(const CanonicalSurface &surfac
   return solveTensionSurface(canonicalHeightCache(surface), baseTin, chart, params);
 }
 
-const std::array<SurfaceMethodInfo, 4> &surfaceMethodRegistry() { return kSurfaceMethods; }
+const std::array<SurfaceMethodInfo, 5> &surfaceMethodRegistry() { return kSurfaceMethods; }
 
 const SurfaceMethodInfo &surfaceMethodInfo(surface::SurfaceMethod method)
 {

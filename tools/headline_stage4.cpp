@@ -49,6 +49,7 @@ struct Args
   double windowM = 8000.0;
   double interval = 1.0;
   double maxDepth = 50.0;
+  int schedBudget = 1024;
 };
 
 struct Affine
@@ -158,20 +159,24 @@ bool parseArgs(int argc, char **argv, Args &a)
     {
       a.maxDepth = std::atof(argv[++i]);
     }
+    else if (arg == "--sched-budget" && i + 1 < argc)
+    {
+      a.schedBudget = std::atoi(argv[++i]);
+    }
     else
     {
       return false;
     }
   }
   return !a.chartPath.empty() && !a.outPath.empty() && (a.truthChartPath.empty() != a.truthGridPath.empty()) &&
-         a.interval > 0.0 && a.maxDepth > 0.0;
+         a.interval > 0.0 && a.maxDepth > 0.0 && a.schedBudget > 0;
 }
 
 void usage(const char *argv0)
 {
   std::fprintf(stderr,
                "usage: %s --chart CHART (--truth-chart FINE.chart | --truth-grid TRUTH.grid) --out ROWS "
-               "[--label NAME] [--surface canonical] [--window-m M] [--interval M] [--max-depth M]\n",
+               "[--label NAME] [--surface canonical] [--window-m M] [--interval M] [--max-depth M] [--sched-budget N]\n",
                argv0);
 }
 
@@ -674,6 +679,7 @@ int run(const Args &args)
   SurfaceParams params;
   params.densify.interval = args.interval;
   params.densify.maxDepth = args.maxDepth;
+  params.scheduler.budget = args.schedBudget;
   double mark = nowSeconds();
   const SurfaceBuild naive = [&chart, &params]()
   {
