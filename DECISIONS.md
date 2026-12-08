@@ -1753,3 +1753,28 @@ standalone AMLE (**P12**).
 **Public sources:** Fritsch & Carlson (1980, *SIAM JNA* 17(2):238–246); Dean (1991, *J. Coastal Res.*
 7(1):53–84); Merwade et al. (2006, *J. Hydrology* 331:731–741); Wood (1996); Thibault & Gold (2000);
 Prasad (1997); Dakowicz & Gold (2002/2003); IHO S-4 / C-13; Oberman (2005); Almansa et al. (2002).
+
+## 2026-12-08 — One Surface Registry and a Frozen Product Default (`#161`)
+
+**Decision.** `leadline densify` selects its product surface through one registry in
+`src/densify.{h,cpp}`: `naive`, `canonical`, `strip`, and `tension` are registry entries reached by the
+single `buildSurface(chart, method, params)` entry point, not separate CLI branches. The CLI spelling is
+`densify --surface <name>`; `--naive` and `--strip` are deprecated aliases kept for one release. The
+product enum is scoped as `leadline::surface::SurfaceMethod` because the Stage-4 estimator already owns
+`leadline::SurfaceMethod` for per-face interpolation methods.
+
+**Default-promotion rule.** The product default stays `canonical` until `#170` decides otherwise. After
+that decision, the default may change only with **both** artifacts recorded together: (1) a hold-out
+gate/promotion report showing the candidate's shape win and regression cost on data not used to tune it,
+and (2) a dated DECISIONS entry naming the evidence, the old default, the new default, and the rollback
+condition. A convenient implementation win, a bench-only scalar, or a viewer default is never enough.
+
+**Reason.** In the week of 2026-12-01…2026-12-07 the product default moved three times while the bench
+and viewer spoke different flag dialects; the most promising surface, `tension_surface`, was not even
+reachable from the product CLI. One registry plus a recorded promotion rule removes the silent drift:
+reachability is a product invariant, while changing the default is an evidence-backed decision, not a
+side effect of landing an experiment.
+
+**Public source.** No new geometric or interpolation method — this is an API/measurement-governance
+decision. The surface methods themselves keep their existing citations: strip/canonical in the 2026-12
+entries above, and tensioned continuous-curvature splines in the 2026-12-06/07 entries.

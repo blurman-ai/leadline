@@ -3,6 +3,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <iomanip>
+#include <stdexcept>
+#include <string>
 #include <utility>
 
 #include "interpolate/insert_generators.h"
@@ -33,6 +36,25 @@ std::vector<double> sourceLevels(const SparseChart &chart)
 int latticeIndex(double level, double base, double interval)
 {
   return static_cast<int>(std::lround((level - base) / interval));
+}
+
+struct BaseTin
+{
+  CdtInput input;
+  TinField tin;
+};
+
+// The wall-resolved chart CDT used both as the naive product surface and as the base of insertion
+// methods. Keeping construction in one place prevents the same chart from being triangulated by
+// near-identical copies with divergent wall-depth handling.
+BaseTin buildBaseTin(const SparseChart &chart)
+{
+  BaseTin out;
+  out.input = cdtInputFromChart(chart);
+  ConstrainedTriangulation ct = delaunayConstrained(out.input.nodes, out.input.constraints);
+  resolveWallNodeDepth(buildDcel(ct), out.input);
+  out.tin = buildTinField(std::move(ct), out.input.depth);
+  return out;
 }
 
 } // namespace
@@ -142,14 +164,25 @@ std::vector<IsoLevel> sliceChartSurface(const TinField &tin, const SparseChart &
   return densifyAdaptive(tin, chart.scaleX, p, levels, landMask);
 }
 
+void writeIso(std::ostream &out, const std::vector<IsoLevel> &isos, const SparseChart &chart)
+{
+  out << std::setprecision(17);
+  out << "ISO " << chart.scaleX << ' ' << chart.originX << ' ' << chart.originY << '\n';
+  for (const IsoLevel &lv : isos)
+  {
+    out << "L " << lv.level << ' ' << lv.segs.size() << '\n';
+    for (const IsoSeg &s : lv.segs)
+    {
+      out << s.ax << ' ' << s.ay << ' ' << s.bx << ' ' << s.by << '\n';
+    }
+  }
+}
+
 StripSurface buildStripSurface(const SparseChart &chart, const StripRefineParams &refineParams,
                                const StripRelaxParams &relaxParams)
 {
-  CdtInput in = cdtInputFromChart(chart);
-  const ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
-  resolveWallNodeDepth(buildDcel(ct), in);
-  const TinField base = buildTinField(ct, in.depth);
-  const StripRefineResult rr = stripRefine(base, in, chart, refineParams);
+  const BaseTin base = buildBaseTin(chart);
+  const StripRefineResult rr = stripRefine(base.tin, base.input, chart, refineParams);
   StripRelaxParams relax = relaxParams;
   relax.originalNodeCount = rr.originalNodeCount;
   const StripRelaxResult rl = stripRelax(rr.tin, rr.input, chart, relax);
@@ -204,6 +237,104 @@ std::vector<IsoLevel> densifyChartCanonical(const SparseChart &chart, const Dens
 {
   surfaceOut = buildCanonicalSurface(chart);
   return sliceChartSurface(surfaceOut.tin, chart, p, adaptive, maskOut);
+}
+
+namespace
+{
+
+void sliceBuiltSurface(SurfaceBuild &out, const SparseChart &chart, const SurfaceParams &params)
+{
+  out.isobaths = sliceChartSurface(out.tin, chart, params.densify, params.adaptive, &out.landMask);
+}
+
+SurfaceBuild buildNaiveEntry(const SparseChart &chart, const SurfaceParams &params)
+{
+  BaseTin base = buildBaseTin(chart);
+  SurfaceBuild out;
+  out.originalNodeCount = static_cast<int>(base.input.nodes.size());
+  out.input = std::move(base.input);
+  out.tin = std::move(base.tin);
+  sliceBuiltSurface(out, chart, params);
+  return out;
+}
+
+SurfaceBuild buildStripEntry(const SparseChart &chart, const SurfaceParams &params)
+{
+  StripSurface strip;
+  SurfaceBuild out;
+  out.isobaths = densifyChartStrip(chart, params.densify, params.adaptive, strip, &out.landMask);
+  out.originalNodeCount = strip.originalNodeCount;
+  out.detail = "refined " + std::to_string(strip.refine.inserted) + ", relaxed " + std::to_string(strip.relax.relaxed);
+  out.input = std::move(strip.input);
+  out.tin = std::move(strip.tin);
+  return out;
+}
+
+SurfaceBuild buildCanonicalEntry(const SparseChart &chart, const SurfaceParams &params)
+{
+  CanonicalSurface canonical;
+  SurfaceBuild out;
+  out.isobaths = densifyChartCanonical(chart, params.densify, params.adaptive, canonical, &out.landMask);
+  const SchedulerStats &st = canonical.stats;
+  out.originalNodeCount = canonical.originalNodeCount;
+  out.detail = "inserted " + std::to_string(st.inserted) + ": coarse " + std::to_string(st.insertedCoarse) + ", ears " +
+               std::to_string(st.insertedEars);
+  out.input = std::move(canonical.input);
+  out.tin = std::move(canonical.tin);
+  return out;
+}
+
+SurfaceBuild buildTensionEntry(const SparseChart &chart, const SurfaceParams &params)
+{
+  const BaseTin base = buildBaseTin(chart);
+  TensionSurfaceResult tension = buildTensionSurface(base.tin, cdtInputFromChart(chart), chart, params.tension);
+  SurfaceBuild out;
+  out.originalNodeCount = tension.stats.originalNodes;
+  out.detail = "free " + std::to_string(tension.stats.freeNodes) + ", pcg " + std::to_string(tension.stats.pcgItersRun);
+  out.input = std::move(tension.input);
+  out.tin = std::move(tension.tin);
+  sliceBuiltSurface(out, chart, params);
+  return out;
+}
+
+const std::array<SurfaceMethodInfo, 4> kSurfaceMethods{{
+    {surface::SurfaceMethod::Naive, "naive", "", buildNaiveEntry},
+    {surface::SurfaceMethod::Canonical, "canonical", "canonical-", buildCanonicalEntry},
+    {surface::SurfaceMethod::Strip, "strip", "strip-", buildStripEntry},
+    {surface::SurfaceMethod::Tension, "tension", "tension-", buildTensionEntry},
+}};
+
+} // namespace
+
+const std::array<SurfaceMethodInfo, 4> &surfaceMethodRegistry() { return kSurfaceMethods; }
+
+const SurfaceMethodInfo &surfaceMethodInfo(surface::SurfaceMethod method)
+{
+  for (const SurfaceMethodInfo &info : kSurfaceMethods)
+  {
+    if (info.method == method)
+    {
+      return info;
+    }
+  }
+  throw std::invalid_argument("unknown surface method");
+}
+
+const SurfaceMethodInfo *findSurfaceMethod(const std::string &name)
+{
+  for (const SurfaceMethodInfo &info : kSurfaceMethods)
+  {
+    if (name == info.name)
+    {
+      return &info;
+    }
+  }
+  return nullptr;
+}
+
+SurfaceBuild buildSurface(const SparseChart &chart, surface::SurfaceMethod method, const SurfaceParams &params)
+{
+  return surfaceMethodInfo(method).build(chart, params);
 }
 
 Stage4Mesh canonicalMesh(const SparseChart &chart, const CanonicalSurface &surface)
