@@ -32,7 +32,14 @@ Clean-room, TIN-only, exact predicates, advisory framing — CLAUDE.md §1–§6
 
 ---
 
-## Agent-portion status (2026-12-08)
+## Audit/orchestrator note (2026-12-08)
+
+**This ticket is OPEN.** It was prematurely moved to `completed/` in the agent's first wave of
+commits; the move was repaired forward because both human decisions below are still pending. The
+"How it works / What controls it / What it connects to / Diagnostics" sections are kept in place as
+the agent-portion evidence documentation and become final when the ticket closes after the author
+verdicts. The Definition of Done is explicitly **not** satisfied: the author has not eyeballed the
+figure, and STATUS.md must not move to Stage 5 until that happens.
 
 **Both human gates are explicitly PENDING and are not invented here:**
 
