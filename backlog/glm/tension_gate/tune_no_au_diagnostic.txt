@@ -1,0 +1,7 @@
+# Frozen tuning corpus (#167, 2026-12-08).
+# The five Band 3/4 -> Band 5 pairs whose charts were used to design and promote the #159 defaults.
+# Format: <coarse-chart>__<truth-chart>, one pair per line.
+JP34NC8G__JP54NC8H
+GR3CFQQK__GR5QQK01
+GR4APP12__GR5V6K02
+US3EC08M__US5BALAD

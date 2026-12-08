@@ -1,0 +1,9 @@
+XB axes objective=shape(hidden_isobath,iso_eye,flat_census) guard=rmse(tripwire=+2%,stratified) rule=shape_first
+terminate called after throwing an instance of 'std::runtime_error'
+  what():  delaunayConstrained: crossing constraints unsupported (v1, single chart)
+  inserting: wall v279622(50004756,146577160)-v279623(50323716,146541809)
+  crosses:   wall v262451(50288598,146431570)-v262452(50311476,146547536)
+  chart features do not cross on a published chart -- this geometry was manufactured upstream
+  (quantization / generalize / stitching). Diagnose with: tools/crossing_audit <chart>  [task 129]
+Command terminated by signal 6
+TIME wall=10.25 rss=159848

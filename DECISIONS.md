@@ -2235,3 +2235,34 @@ promotion conclusion is trusted.
 
 **Public sources.** No new geometric method is introduced here. The measured methods and bootstrap rule
 remain the public sources already cited for `#159`, `#167`, and `#191`.
+
+## 2026-12-09 — post-#192 typed-wall #170 corpus is blocked before a verdict (`#170`)
+
+**Decision.** No product-default flip is taken, and the author promote / keep-opt-in / reject decision
+remains pending. No promotion conclusion is recorded from the post-#192 corpus: the authoritative typed
+input corpus cannot produce a complete frozen verdict while AU439145 fails constrained-CDT construction.
+
+**Evidence.** The frozen inputs were regenerated separately from all 24 required raw S-57 `.000` files with
+current `tools/enc_to_chart.py` into worktree-local `data-local/crossband_typed/`; the shared legacy inputs
+were not modified. All conversions completed with `collapsed=0`, and non-wall chart content is byte-identical
+to the frozen legacy inputs after stripping `WALL` blocks. Typed ingest adds real CATSLC 4/5/6 `SLCONS`
+quays (all at the default 3 m top height in this corpus where `HEIGHT`/`VERLEN` is absent) and makes
+coastline ownership/zeroing explicit at shared vertices. On the typed AU439145 chart, `crossing_audit`
+finds 27 crossing constraint pairs (24 contour/wall, 3 wall/wall). The first hard failure is a 3 m `QUAY`
+segment crossing a `COASTLINE` segment; all four variants fail in all three AU439145 pairs. The full
+68-cell corpus therefore ends 56 succeeded / 12 failed, with the 12 failures exactly the AU cells. The
+frozen summarizer's Markdown path also crashes on the missing rows, so no replacement full verdict is
+invented. A no-AU diagnostic using the same frozen summarizer gives canonical 0.9526 CI [0.9137,0.9864]
+and tension 0.9219 CI [0.8255,0.9945], both nominally `MET` on six charts, but this omits the chart where
+dense tension failed pre-wall and is not promotion evidence. Full evidence: `backlog/glm/tension_gate/REPORT.md`.
+
+**Reason.** Shape evidence is authoritative only on the frozen seven-chart hold-out. Silently dropping AU,
+falling back to legacy untyped inputs, or averaging older control rows would fabricate a verdict. The
+exposed defect is upstream of tension: typed ingestion can produce mutually crossing hard constraints from
+independently generalized published chart features, while the constrained CDT correctly rejects crossing
+constraints. Repairing exact intersection/splitting or ingest semantics is outside #170; the complete
+corpus must be rerun after that repair before the author decides the default.
+
+**Public sources.** No new geometric method is introduced here. S-57 COALNE/SLCONS and HEIGHT/VERLEN
+semantics are the public sources already cited in the typed-wall decision; the corpus rule remains the
+bootstrap citation recorded for `#167`.

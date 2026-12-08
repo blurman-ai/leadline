@@ -1,0 +1,15 @@
+XB axes objective=shape(hidden_isobath,iso_eye,flat_census) guard=rmse(tripwire=+2%,stratified) rule=shape_first
+XB surface method=canonical detail=inserted 4096: coarse-topo 3978, hormann-topo 28, pocket-topo 90, tension-heights nonP1 3931/4096, coplanar-p1 165, closedct 16/90, clamps 371/0, wall-nodes 3366, height-src dean 3629/coarse-p1 349/hormann 28/closed-pocket 90
+XB pair=data-local/crossband_typed/JP44MONC.chart->data-local/crossband_typed/JP54MONC.chart variant=canonical levels=6 absent_iso=0
+XB surf nodes=21943 originals=17847 growth=1.230 wall_s=1.59
+XB flat faces=14711 total=43813
+XB snd n=0 in_hull=0 mean_abs=nan rmse=nan p95_abs=nan p95_over=nan max_over=nan
+XB snd_bracketed n=0 mean_abs=nan rmse=nan p95_over=nan
+XB snd_unbracketed n=0 mean_abs=nan
+XB depare_clamp n=0 n_in=0 rmse_raw=0.000 rmse_clamped=0.000 lifts=0 ceilings=0 p95_over_raw=0.000 p95_over_clamped=0.000
+XB guard affected_m=150 affected_n=0 affected_rmse=nan unaffected_n=0 unaffected_rmse=nan
+XB records n=0 path=backlog/glm/tension_gate/corpus170_post192/JP44MONC__JP54MONC.canonical.records.tsv
+XB holdout level=5.0 l1=2.0 l2=10.0 strip=1 reach_m=4580.5 recon_br_n=5851 recon_br_mean=116.633 recon_br_p95=467.316 recon_un_n=4278 recon_un_mean=256.444 ref_br_n=7433 ref_br_mean=94.229 ref_br_p95=298.301 steiner=4096 oracle_n=0 oracle_skipped=0 oracle_spacing_m=0.000 oracle_depth=0.000000
+XB holdout_iso comps=16 tiny=0 turn_deg=27.01 ref_comps=74 ref_tiny=0 ref_turn_deg=11.52
+XB holdout_plot path=backlog/glm/tension_gate/corpus170_post192/JP44MONC__JP54MONC.canonical.plot
+TIME wall=3.14 rss=55288
