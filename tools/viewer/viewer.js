@@ -4,11 +4,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
 
-const PRESETS = [
-  { id: 'gr3cfqqk_rc22', label: 'GR3CFQQK bay (H=50m)' },
-  { id: 'gr4app12_rc22', label: 'GR4APP12 shoal/shelf (H=50m)' },
-  { id: 'us5ny1cm', label: 'US5NY1CM harbour' },
-];
+let PRESETS = [];
 
 const DEFAULT_PARAMS = {
   depthPower: 1.0,
@@ -438,9 +434,25 @@ function loadScene(newScene, resetCamera) {
 
 // --- right panel: Geomorph Knobs (#159/#160) ----------------------------------------------------
 const knobsRoot = document.getElementById('knobs');
-const knobState = { preset: PRESETS[0].id, params: { ...DEFAULT_PARAMS } };
+const knobState = { preset: null, params: { ...DEFAULT_PARAMS } };
 const uiRefs = {};
 let inflight = false, pendingRecompute = false, debounceTimer = null, lastPreset = null;
+
+async function fetchPresets() {
+  try {
+    const resp = await fetch('/presets.json');
+    if (!resp.ok) throw new Error('presets HTTP ' + resp.status);
+    const data = await resp.json();
+    const rows = Array.isArray(data) ? data : data.presets;
+    return (rows || []).filter((p) => p && p.id && p.label);
+  } catch (err) {
+    return [];
+  }
+}
+
+function firstAvailablePreset() {
+  return PRESETS.find((p) => p.available !== false) || null;
+}
 
 function setBadge(metrics, statusText) {
   const b = uiRefs.badge;
@@ -465,6 +477,10 @@ function setBadge(metrics, statusText) {
 }
 
 async function runRecompute() {
+  if (!knobState.preset) {
+    setBadge(null, 'no available scene preset');
+    return;
+  }
   if (inflight) { pendingRecompute = true; return; }
   inflight = true;
   const resetCam = lastPreset !== knobState.preset;
@@ -561,7 +577,9 @@ function buildKnobsPanel() {
   for (const p of PRESETS) {
     const opt = document.createElement('option');
     opt.value = p.id;
-    opt.textContent = p.label;
+    opt.textContent = p.label + (p.available === false ? ' (missing data)' : '');
+    opt.disabled = p.available === false;
+    opt.title = p.available === false ? (p.fetch || 'data file missing') : (p.chart || '');
     sel.appendChild(opt);
   }
   sel.addEventListener('change', () => {
@@ -569,6 +587,14 @@ function buildKnobsPanel() {
     runRecompute();
   });
   pg.appendChild(sel);
+  for (const p of PRESETS.filter((row) => row.available === false)) {
+    const missing = document.createElement('div');
+    missing.className = 'muted';
+    missing.style.cssText = 'margin-top:4px;white-space:normal;overflow-wrap:anywhere';
+    missing.textContent = p.label + ' — fetch: ' + (p.fetch || 'data file missing') +
+      (p.source ? ' (source: ' + p.source + ')' : '');
+    pg.appendChild(missing);
+  }
   uiRefs.presetSel = sel;
 
   const prim = grp(body, 'Primary geomorphology');
@@ -634,21 +660,29 @@ function buildKnobsPanel() {
   setBadge(null);
 }
 
-buildKnobsPanel();
-
 // --- init ---------------------------------------------------------------------------------------
-const urlParams = new URLSearchParams(location.search);
-const urlPreset = urlParams.get('preset');
-if (urlPreset && PRESETS.some((p) => p.id === urlPreset)) {
-  knobState.preset = urlPreset;
-  syncKnobInputs();
-  runRecompute();
-} else if (window.LEADLINE_PROBE) {
-  loadScene(window.LEADLINE_PROBE, true);
-} else {
-  syncKnobInputs();
-  runRecompute();
+async function initViewer() {
+  PRESETS = await fetchPresets();
+  const first = firstAvailablePreset();
+  knobState.preset = first ? first.id : null;
+  buildKnobsPanel();
+
+  const urlParams = new URLSearchParams(location.search);
+  const urlPreset = urlParams.get('preset');
+  const urlRow = PRESETS.find((p) => p.id === urlPreset);
+  if (urlRow && urlRow.available !== false) {
+    knobState.preset = urlPreset;
+    syncKnobInputs();
+    runRecompute();
+  } else if (window.LEADLINE_PROBE) {
+    loadScene(window.LEADLINE_PROBE, true);
+  } else {
+    syncKnobInputs();
+    runRecompute();
+  }
 }
+
+initViewer();
 
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;

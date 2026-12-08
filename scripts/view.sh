@@ -13,20 +13,30 @@ set -uo pipefail
 
 cd "$(dirname "$0")/.."
 ROOT="$(pwd)"
-BUILD="$ROOT/build/debug"
+BUILD="${BUILD_DIR:-$ROOT/build/debug}"
+case "$BUILD" in
+  /*) ;;
+  *) BUILD="$ROOT/$BUILD" ;;
+esac
 PORT="${PORT:-8777}"
+HOST="${HOST:-127.0.0.1}"
 
 if [ ! -f "$BUILD/build.ninja" ]; then
   cmake -B "$BUILD" -S . -G Ninja -DCMAKE_BUILD_TYPE=Debug || exit 1
 fi
-cmake --build "$BUILD" || exit 1
+cmake --build "$BUILD" -- -j4 || exit 1
+if [ ! -x "$BUILD/tension_viewer_recompute" ]; then
+  echo "view.sh: missing viewer worker $BUILD/tension_viewer_recompute" >&2
+  echo "view.sh: build it with: cmake --build \"$BUILD\" --target tension_viewer_recompute" >&2
+  exit 1
+fi
 
 # shellcheck disable=SC2086 # VIEW_EXPORT is a command line, word-splitting is the point
 "$BUILD/leadline" ${VIEW_EXPORT:-viewer-export tools/viewer} || exit 1
 
 # Reuse an already running server on this port.
 if ! curl -s "http://localhost:$PORT/viewer.html" -o /dev/null 2>/dev/null; then
-  ( cd tools/viewer && exec python3 serve.py "$PORT" >/tmp/leadline_viewer.log 2>&1 ) &
+  ( cd tools/viewer && exec python3 serve.py "$PORT" --host "$HOST" --build-dir "$BUILD" >/tmp/leadline_viewer.log 2>&1 ) &
   echo $! > /tmp/leadline_viewer.pid
   sleep 1
 fi
