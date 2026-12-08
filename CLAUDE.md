@@ -16,11 +16,12 @@ built one stage at a time with a visual gate at each stage.
 file only summarizes the constraints that are easy to violate by accident. Where
 this file and BRIEF.md disagree, BRIEF.md wins.
 
-**Current state:** greenfield. Only `BRIEF.md` exists; no source, build files, or
-docs yet. The first task is described in BRIEF.md §9 / "First action": write the
-`GLOSSARY.md` / `DECISIONS.md` / `THIRD_PARTY.md` skeletons, stand up CMake + the
-exact-predicate module with its exactness unit tests, then propose the Stage-1 plan
-and **wait for approval before coding later stages.**
+**Current state (2026-12-08):** Stage 4 is in progress; Stages 1–3 are closed. The
+`leadline densify` product default is the frozen `canonical` surface (#161), with
+`tension` reachable as an experimental alternative pending the #170 promotion decision.
+Work is organized in the parallel waves of `backlog/LAUNCH_2026-12-08.md`; there is no
+single active P0 — follow the ticket assigned to your branch/worktree, then read
+`STATUS.md` for the current measured state.
 
 ## Non-negotiable constraints
 
@@ -82,6 +83,10 @@ These are the rules most likely to be broken without noticing. All are load-bear
    insertion leaves the surface unchanged; any other height is a bet measured at a handful of points),
    so it is a regression GUARD, never the optimization target — the objective is surface shape quality
    (isobath smoothness/reconstruction, geomorphological plausibility), see DECISIONS 2026-12-04.
+   **The product default changes only with both artifacts recorded together (#161):** a hold-out
+   gate/promotion report on data not used to tune the candidate, and a dated DECISIONS entry naming
+   the evidence, the old default, the new default, and the rollback condition. A convenient
+   implementation win, a bench-only scalar, or a viewer default is never enough.
 
 6. **Framing — advisory only.** This is *not* a navigation product and produces *no*
    authoritative depths. Synthetic depth is an advisory reconstruction for
@@ -108,6 +113,9 @@ These are the rules most likely to be broken without noticing. All are load-bear
   build **Debug**, not Release.
 - Log time and iterations per stage in `TIMELOG.md` — that log is the body of the
   planned article, so keep it honestly.
+- **WIP ≤ 3.** `backlog/wip/` contains only work actually in progress; never start a
+  fourth ticket. Park, requeue, or close stale WIP with its verdict instead of letting it
+  fossilize (#168).
 - **Out of scope for v1 — do not start** (designed around, not stumbled into):
   multi-chart overlay/clipping and snap-rounding (BRIEF.md §8.1–8.2), and production
   "hydrographer's look" polish (§8.3). Stage 1 deliberately uses a single chart to
