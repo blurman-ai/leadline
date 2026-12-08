@@ -82,6 +82,8 @@ add_library(leadline_core
   src/export/vtk_export.cpp
   src/export/viewer_json.cpp
   src/export/probe_json.cpp
+  src/export/glb_writer.cpp
+  src/export/fgb_writer.cpp
   src/export/tension_recompute.cpp
   src/export/classifier_scene.cpp
   src/export/gallery_export.cpp
@@ -495,6 +497,8 @@ add_executable(leadline_tests
   tests/section_probe_test.cpp
   tests/vtk_export_test.cpp
   tests/viewer_json_test.cpp
+  tests/glb_writer_test.cpp
+  tests/glb_fgb_writer_test.cpp
   tests/gallery_export_test.cpp
   tests/probe_test.cpp
   tests/upscale_test.cpp
