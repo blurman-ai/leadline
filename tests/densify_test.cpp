@@ -253,6 +253,44 @@ LL_TEST(densify_surface_tension_matches_viewer_worker_pipeline)
   CHECK(productBytes.str() == viewerBytes.str());
 }
 
+// #191: the registry tension entry cannot feed wall placeholder zeros into the spline height solve,
+// even though the chart input format creates wall nodes with stub depth 0 before wall resolution.
+LL_TEST(densify_surface_tension_resolves_wall_depth_placeholders)
+{
+  SparseChart chart;
+  for (int j = 0; j < 5; ++j)
+  {
+    for (int i = 0; i < 5; ++i)
+    {
+      chart.soundings.push_back(Sounding{Point{i * 100, j * 100}, 10.0 + i});
+    }
+  }
+  chart.walls = {leadline::Wall{{Point{250, 50}, Point{250, 350}}}};
+
+  leadline::SurfaceParams params;
+  params.tension.minSpacingM = 80.0;
+  params.tension.maxSpacingM = 160.0;
+  params.tension.maxFreeNodes = 100;
+  params.tension.odtIters = 0;
+  params.tension.harmonicWarmIters = 10;
+  params.tension.pcgIters = 20;
+  const leadline::SurfaceBuild surface =
+      leadline::buildSurface(chart, leadline::surface::SurfaceMethod::Tension, params);
+
+  int wallNodes = 0;
+  for (std::size_t i = 0; i < static_cast<std::size_t>(surface.originalNodeCount); ++i)
+  {
+    if (!surface.input.wallNode[i])
+    {
+      continue;
+    }
+    ++wallNodes;
+    CHECK(surface.input.depth[i] != 0.0);
+    CHECK(surface.input.depth[i] >= 10.0 && surface.input.depth[i] <= 14.0);
+  }
+  CHECK(wallNodes > 0);
+}
+
 // #171: ISO2 carries per-segment mean/min confidence and refuses unlabelled geometry rather than
 // silently inventing high confidence.
 LL_TEST(iso_v2_confidence_columns_and_missing_rejected)

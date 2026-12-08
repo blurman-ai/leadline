@@ -43,6 +43,9 @@ struct TensionSurfaceStats
   int pcgItersRun = 0;
   int bracketClamped = 0;
   int depareClamped = 0;
+  int wallNodes = 0;              // original nodes first created by wall constraints
+  int wallDepthPlaceholders = 0;  // of those, still carrying the input placeholder depth 0
+  int wallDepthResolved = 0;      // placeholder depths replaced from nearest non-wall neighbours
 };
 
 struct TensionSurfaceResult
@@ -59,6 +62,9 @@ struct TensionOdtCache
   TinField initTin;
   int originalNodes = 0;
   int freeNodes = 0;
+  int wallNodes = 0;
+  int wallDepthPlaceholders = 0;
+  int wallDepthResolved = 0;
 };
 
 // Phase 1 of buildTensionSurface: seed water free vertices, run ODT relaxation, and build the
