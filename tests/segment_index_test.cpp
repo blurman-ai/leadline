@@ -26,25 +26,41 @@ std::vector<std::pair<Point, Point>> soup(std::size_t n, std::uint64_t seed)
   return out;
 }
 
-double bruteDist2(const std::vector<std::pair<Point, Point>> &segs, const std::array<double, 2> &p)
+double dist2ToPair(const std::pair<Point, Point> &s, const std::array<double, 2> &p)
+{
+  const double ex = static_cast<double>(s.second.x - s.first.x);
+  const double ey = static_cast<double>(s.second.y - s.first.y);
+  const double len2 = ex * ex + ey * ey;
+  double t = 0.0;
+  if (len2 > 0.0)
+  {
+    t = ((p[0] - static_cast<double>(s.first.x)) * ex + (p[1] - static_cast<double>(s.first.y)) * ey) / len2;
+    t = std::clamp(t, 0.0, 1.0);
+  }
+  const double dx = static_cast<double>(s.first.x) + t * ex - p[0];
+  const double dy = static_cast<double>(s.first.y) + t * ey - p[1];
+  return dx * dx + dy * dy;
+}
+
+std::size_t bruteNearestId(const std::vector<std::pair<Point, Point>> &segs, const std::array<double, 2> &p)
 {
   double best = std::numeric_limits<double>::max();
-  for (const auto &[a, b] : segs)
+  std::size_t bestId = 0;
+  for (std::size_t i = 0; i < segs.size(); ++i)
   {
-    const double ex = static_cast<double>(b.x - a.x);
-    const double ey = static_cast<double>(b.y - a.y);
-    const double len2 = ex * ex + ey * ey;
-    double t = 0.0;
-    if (len2 > 0.0)
+    const double d = dist2ToPair(segs[i], p);
+    if (d < best || (d == best && i < bestId))
     {
-      t = ((p[0] - static_cast<double>(a.x)) * ex + (p[1] - static_cast<double>(a.y)) * ey) / len2;
-      t = std::clamp(t, 0.0, 1.0);
+      best = d;
+      bestId = i;
     }
-    const double dx = static_cast<double>(a.x) + t * ex - p[0];
-    const double dy = static_cast<double>(a.y) + t * ey - p[1];
-    best = std::min(best, dx * dx + dy * dy);
   }
-  return best;
+  return bestId;
+}
+
+double bruteDist2(const std::vector<std::pair<Point, Point>> &segs, const std::array<double, 2> &p)
+{
+  return dist2ToPair(segs[bruteNearestId(segs, p)], p);
 }
 
 } // namespace
@@ -146,4 +162,47 @@ LL_TEST(segment_index_empty_and_single)
   REQUIRE(idx.nearest({15, 11}, q));
   // Nearest point on the (10,10)-(20,20) diagonal from (15,11) is (13,13), not (15,11).
   CHECK(std::abs(q[0] - 13.0) < 1e-6 && std::abs(q[1] - 13.0) < 1e-6);
+}
+
+LL_TEST(segment_index_nearest_id_keeps_lowest_index_on_exact_ties)
+{
+  std::vector<std::pair<Point, Point>> segs = {{{-100, 0}, {0, 0}}, {{0, 0}, {100, 0}}, {{0, 100}, {0, 200}}};
+  segs.push_back(segs[0]); // duplicates neither collapse nor steal the earlier insertion ordinal
+  SegmentIndex idx;
+  idx.build(segs);
+  std::array<double, 2> q{};
+  std::size_t id = 99;
+  REQUIRE(idx.nearestWithId({0, 1}, q, id));
+  CHECK(id == 0);
+  CHECK(q[0] == 0.0 && q[1] == 0.0);
+  REQUIRE(idx.nearestWithId({-50, 1}, q, id));
+  CHECK(id == 0);
+}
+
+LL_TEST(segment_index_degenerate_coastline_soup_matches_bruteforce_ids)
+{
+  std::vector<std::pair<Point, Point>> segs;
+  for (int y = 0; y < 1000; ++y)
+  {
+    segs.push_back({Point{1000, y}, Point{1000, y + 1}}); // long dense vertical coastline
+  }
+  for (int x = 0; x < 1000; ++x)
+  {
+    segs.push_back({Point{x, -250}, Point{x + 1, -250}}); // long dense horizontal coastline
+  }
+  segs.push_back({Point{0, -500}, Point{1200, 1500}}); // overlapping long bbox
+  segs.push_back({Point{1200, -500}, Point{0, 1500}}); // a second overlapping long bbox
+  segs.push_back(segs.front());                        // duplicate segment, lowest ordinal wins
+  SegmentIndex idx;
+  idx.build(segs);
+  std::mt19937_64 rng(193);
+  std::uniform_real_distribution<double> ux(-100.0, 1300.0), uy(-600.0, 1600.0);
+  for (int k = 0; k < 200; ++k)
+  {
+    const std::array<double, 2> p{ux(rng), uy(rng)};
+    std::array<double, 2> q{};
+    std::size_t id = segs.size();
+    REQUIRE(idx.nearestWithId(p, q, id));
+    CHECK(id == bruteNearestId(segs, p));
+  }
 }

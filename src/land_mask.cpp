@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "predicates.h"
+#include "profile/profiler.h"
 
 namespace leadline
 {
@@ -82,6 +83,7 @@ LandQuery::YSlabs buildYSlabs(const LandArea &area, const Bbox &box)
 
 LandQuery::LandQuery(const std::vector<LandArea> &land) : land_(&land)
 {
+  LL_PROFILE_SCOPE("land_query.build");
   boxes_.reserve(land.size());
   slabs_.reserve(land.size());
   for (const LandArea &a : land)
@@ -93,6 +95,7 @@ LandQuery::LandQuery(const std::vector<LandArea> &land) : land_(&land)
 
 bool LandQuery::contains(double x, double y) const
 {
+  LL_PROFILE_SCOPE("land_query.contains");
   for (std::size_t i = 0; i < land_->size(); ++i)
   {
     if (!inBbox(boxes_[i], x, y))
@@ -342,6 +345,7 @@ bool pointInLand(const std::vector<LandArea> &land, double x, double y)
 
 std::vector<bool> landFaceMask(const TinField &tin, const SparseChart &chart)
 {
+  LL_PROFILE_SCOPE("land_face_mask.build");
   std::vector<bool> mask(tin.ct.mesh.triangles.size(), false);
   if (chart.land.empty())
   {

@@ -51,5 +51,5 @@ axes** — so this is not a scalar swap:
 - Diagnostic tools only — no product invariant is at stake here (that is why #135 deferred it rather than
   blocking on it). Do not let this creep into the pipeline.
 - Do not add a grid-core "isotropic length" abstraction unless ≥2 sites genuinely share one policy
-  (CLAUDE.md: no abstraction before a second real case) — inline `scaleX()/scaleY()` with a named meaning is
+  (AGENTS.md: no abstraction before a second real case) — inline `scaleX()/scaleY()` with a named meaning is
   usually clearer.

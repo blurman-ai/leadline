@@ -53,13 +53,13 @@ went in after boundary should be reflected in TIMELOG / DECISIONS / THIRD_PARTY 
 
 4. **Check B — gate gaps (strict).** Stage does not exist without image. For each stage
    marked complete (task in `completed/` or commit "stage N done") — is there file in
-   `gates/` for it? No — flag "stage declared without gate". This violates CLAUDE.md
+   `gates/` for it? No — flag "stage declared without gate". This violates AGENTS.md
    ("If it can't be seen, it isn't done").
 
 5. **Check C — DECISIONS / clean-room gaps (strict, legal).** For each commit
    introducing nontrivial method (new module in `src/`, new geomorphology/CDT/
    interpolation algorithm) — is there entry in `DECISIONS.md` with **public source**? No source —
-   flag `MISSING-CITATION` and mark as stop point (CLAUDE.md §1: no public source → STOP).
+   flag `MISSING-CITATION` and mark as stop point (AGENTS.md §1: no public source → STOP).
 
 6. **Check D — THIRD_PARTY gaps.** New external dependency in delta (Triangle, Shewchuk
    predicates, Boost, …) without entry in `THIRD_PARTY.md` with license — flag.
@@ -115,7 +115,7 @@ Apply patches as a batch, **without commit**:
 - Do not move files in `backlog/` — that is `/backlog-review` / `/checkpoint`.
 - Do not invent public source in DECISIONS to "close" flag — this is the exact error clean-room guards against. No source → stop user.
 - Do not run build / tests / render. Not part of audit.
-- Do not edit `BRIEF.md` / `CLAUDE.md` / `GLOSSARY.md`.
+- Do not edit `BRIEF.md` / `AGENTS.md` / `GLOSSARY.md`.
 
 ## Language of descriptions
 

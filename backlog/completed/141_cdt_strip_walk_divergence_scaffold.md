@@ -62,6 +62,26 @@ family (collinear-but-outside apex → non-shrinking recursion in `insertConstra
 3. Existing thalweg users unchanged: `verif_gate` numbers and viewer thalweg layer byte-identical
    on their current inputs (the fix must not alter valid-walk results).
 
+## 5. Second reproducer and severity (added 2026-12-09, #192 audit)
+
+The same family hit the product path independently in #153 (2026-12-03,
+`backlog/completed/153_canonical_adaptive_insertion_scheduler.md`, "The OOM"): a random `LiveCdt` fixture
+chaining 30 constraints along the left edge of the point set (x order) runs outside the scalloped convex
+hull of the unconstrained mesh; `insertConstraintEdge` never terminated and grew to **23.8 GB** before the
+kernel killed `leadline_tests` — taking the author's other processes (`zcode-cli`, `node`) with it. The plain
+`delaunayConstrained` segfaults on the same input under a 2.5 GB cap. #153 worked around it in tests (interior
+chain) and promised "its own ticket" — this is that ticket.
+
+So this is not scaffold-only: any constraint that runs along or outside the hull can hang the product build.
+Until fixed, every test/lab run stays capped (`ulimit -v 4000000; timeout 900`), per #153.
+
+Additional DoD:
+4. A second regression test from the #153 hull-chain fixture: the build either succeeds or fails fast with a
+   diagnostic naming the constraint — never unbounded memory.
+5. The termination guard (strip length ≤ current face count, recursion depth bounded) lives in
+   `walkStrip`/`insertConstraintEdge` themselves, so `LiveCdt`, `delaunayConstrained` and `tension`'s dense
+   TIN build all inherit it.
+
 ---
 
 ## DONE (2026-12-08)

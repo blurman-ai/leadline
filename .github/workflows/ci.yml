@@ -150,7 +150,7 @@ jobs:
             -I src \
             src/
 
-      # lizard: gate. Thresholds from CLAUDE.md / docs/code_quality (CCN<=15, NLOC<=30, args<=5).
+      # lizard: gate. Thresholds from AGENTS.md / docs/code_quality (CCN<=15, NLOC<=30, args<=5).
       # NLOC (not physical length): else documented code penalized for comments.
       # tests/ excluded from complexity budget.
       - name: lizard (cyclomatic complexity + function length)

@@ -26,7 +26,7 @@ Gather in one reproducible set all article artifacts: gate-pictures of all six s
 - Project rule: stage doesn't exist without gate-picture AND invariant-test — here gate = assembled set, test = completeness/determinism/metric-transfer correctness check.
 
 ## Public sources
-- Honest/advisory framing and mandatory uncertainty display — internal project canon: `BRIEF.md §0.5`, `CLAUDE.md` (constraint §5), `docs/GEOMORPHOLOGY_METHODS.md §1.4 (Advisory-framing)` and §8 (confidence field). This is composition-documentation task — no external scientific source needed for export itself.
+- Honest/advisory framing and mandatory uncertainty display — internal project canon: `BRIEF.md §0.5`, `AGENTS.md` (constraint §5), `docs/GEOMORPHOLOGY_METHODS.md §1.4 (Advisory-framing)` and §8 (confidence field). This is composition-documentation task — no external scientific source needed for export itself.
 - Context of confidence-number origin (for disclaimer/manifest text), all from docs §8 / §12: Calder & Mayer (2003), CUBE — per-cell vertical uncertainty, domain-language, DOI:10.1029/2002GC000486; Etherington (2020), cross-validation error-distance, *PeerJ Computer Science*; NOAA BlueTopo (NBS) per-node vertical uncertainty (RAT) as public analog of confidence field — nauticalcharts.noaa.gov/data/bluetopo.html. These citations — for picture/manifest caption, not new method.
 - No visualization method/new algorithm introduced → separate needs-citation not needed.
 
