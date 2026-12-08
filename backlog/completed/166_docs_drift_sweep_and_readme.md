@@ -116,9 +116,9 @@ Skeptic notes:
 
 - The README figure is a real tracked research-validation crop, but it is not a polished product render;
   its caption says explicitly that it is experimental and not the product default.
-- The GitHub page itself was not manually opened in a browser during validation. The rendering evidence
-  is structural: valid Markdown, relative links resolve in the repository, and the referenced image is
-  tracked. This is strong but not a substitute for a visual GitHub inspection after integration.
+- The branch README URL was fetched from GitHub after push; the rendered HTML contains an `<img>` for
+  the tracked figure under `/raw/t/166-docs-drift/...`. That verifies GitHub rendering of the figure on
+  this branch, though final reviewer eyeballing after integration is still useful.
 - The staleness check is intentionally warning-only in CI. It can be bypassed by ignoring warnings; that
   is the ticket's requested behavior, not an enforcement gate.
 
