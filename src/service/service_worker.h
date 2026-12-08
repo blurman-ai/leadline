@@ -9,6 +9,7 @@
 #include <string>
 
 #include "densify.h"
+#include "export/tension_recompute.h"
 #include "interpolate/tension_surface.h"
 #include "params/param_schema.h"
 
@@ -56,11 +57,13 @@ public:
   };
 
 private:
+  [[nodiscard]] std::string dispatchOp(const std::string &id, const params::JsonValue &root, const std::string &op);
   [[nodiscard]] std::string handlePrepare(const std::string &id, const params::JsonValue &root);
   [[nodiscard]] std::string handleSolve(const std::string &id, const params::JsonValue &root);
   [[nodiscard]] std::string handleExportOrMetrics(const std::string &id, const params::JsonValue &root,
                                                   bool exportScene);
   [[nodiscard]] std::string handleCancel(const std::string &id, const params::JsonValue &root);
+  [[nodiscard]] std::string handleRecompute(const std::string &id, const params::JsonValue &root);
   [[nodiscard]] const PreparedChart &prepare(const PreparedKey &key, bool &cacheHit, std::string &cacheKey);
   [[nodiscard]] SolveRecord solve(const PreparedChart &prepared, surface::SurfaceMethod method,
                                   const SurfaceParams &params);
@@ -75,6 +78,7 @@ private:
   std::uint64_t nextPrepared_ = 1;
   std::uint64_t nextSolve_ = 1;
   std::map<std::string, std::string> preparedIds_;
+  TensionRecomputeSession recompute_;
 };
 
 // Runs protocol v1 on stdin/stdout until EOF. Each input line produces exactly one output line.
