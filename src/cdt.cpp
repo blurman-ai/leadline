@@ -15,6 +15,7 @@
 
 #include "cdt_input.h"
 #include "dcel.h"
+#include "log.h"
 #include "predicates.h"
 #include "profile/profiler.h"
 #include "tin_field.h"
@@ -280,8 +281,9 @@ void Builder::insert(int ip)
   }
 }
 
-// Add super-triangle encompassing all points; return base index of its vertices.
-int addSuperTriangle(std::vector<Point> &v)
+// Add super-triangle encompassing all points; return base index of its vertices. `scale` is an
+// exact integer enlargement used only by the batch fallback path; scale=1 is the historical shape.
+int addSuperTriangle(std::vector<Point> &v, std::int64_t scale)
 {
   std::int64_t minx = v[0].x;
   std::int64_t maxx = v[0].x;
@@ -297,10 +299,11 @@ int addSuperTriangle(std::vector<Point> &v)
   const std::int64_t m = std::max(maxx - minx, maxy - miny) + 10;
   const std::int64_t cx = (minx + maxx) / 2;
   const std::int64_t cy = (miny + maxy) / 2;
+  const std::int64_t sm = m * scale;
   const int s0 = static_cast<int>(v.size());
-  v.push_back(Point{cx - 3 * m, cy - 2 * m});
-  v.push_back(Point{cx + 3 * m, cy - 2 * m});
-  v.push_back(Point{cx, cy + 3 * m});
+  v.push_back(Point{cx - 3 * sm, cy - 2 * sm});
+  v.push_back(Point{cx + 3 * sm, cy - 2 * sm});
+  v.push_back(Point{cx, cy + 3 * sm});
   return s0;
 }
 
@@ -629,28 +632,68 @@ struct Seg
   int v = 0;
 };
 
+std::string stripFailure(const std::vector<Point> &P, Seg seg, const std::string &reason)
+{
+  std::ostringstream os;
+  os << "delaunayConstrained: strip walk failed: " << reason << " for constraint v" << seg.u << "("
+     << P[static_cast<std::size_t>(seg.u)].x << "," << P[static_cast<std::size_t>(seg.u)].y << ")-v" << seg.v << "("
+     << P[static_cast<std::size_t>(seg.v)].x << "," << P[static_cast<std::size_t>(seg.v)].y << ")";
+  return os.str();
+}
+
+// Internal control-flow exception: a failed strip may be retried on a larger exact super-triangle.
+class StripWalkError : public std::runtime_error
+{
+public:
+  using std::runtime_error::runtime_error;
+};
+
+// Classify the apex of the next crossed triangle. Returns true when the walk ends at either the
+// constraint endpoint or a strictly-interior collinear split vertex.
+bool finishStripAtApex(const std::vector<Point> &P, Seg seg, int r, Strip &s)
+{
+  if (r == seg.v)
+  {
+    return true;
+  }
+  const int side = orient2d(P[seg.u], P[seg.v], P[r]);
+  if (side != 0)
+  {
+    (side > 0 ? s.left : s.right).push_back(r);
+    return false;
+  }
+  if (!strictlyBetween(P[seg.u], P[seg.v], P[r]))
+  {
+    throw StripWalkError(stripFailure(P, seg, "collinear apex outside the constraint span"));
+  }
+  s.split = r;
+  return true;
+}
+
 // Continue the strip from the current edge (last left/right) to seg.v. Current pl/pr/cur are
-// back() of left/right/crossed chains, so no separate state is needed.
+// back() of left/right/crossed chains, so no separate state is needed. A segment in a valid
+// triangulation crosses each triangle at most once; the slot-count bound turns any future topology
+// corruption into an immediate diagnostic instead of unbounded allocation.
 void walkStrip(const std::vector<Triangle> &tris, const std::vector<Point> &P, const EdgeMap &m, Seg seg, Strip &s)
 {
   while (true)
   {
+    if (s.crossed.size() > tris.size())
+    {
+      throw StripWalkError(stripFailure(P, seg, "crossed more triangles than the mesh contains"));
+    }
     const int pl = s.left.back();
     const int pr = s.right.back();
     const int nti = neighborAcross(m, pl, pr, s.crossed.back());
+    if (nti < 0)
+    {
+      throw StripWalkError(stripFailure(P, seg, "walk reached the mesh boundary before the endpoint"));
+    }
     s.crossed.push_back(nti);
-    const int r = triApex(tris[static_cast<std::size_t>(nti)], pl, pr);
-    if (r == seg.v)
+    if (finishStripAtApex(P, seg, triApex(tris[static_cast<std::size_t>(nti)], pl, pr), s))
     {
       return;
     }
-    const int side = orient2d(P[seg.u], P[seg.v], P[r]);
-    if (side == 0)
-    {
-      s.split = r;
-      return;
-    }
-    (side > 0 ? s.left : s.right).push_back(r);
   }
 }
 
@@ -662,6 +705,10 @@ Strip collectStrip(const LiveMesh &mesh, const std::vector<Point> &P, Seg seg)
   const EdgeMap &m = mesh.map;
   Strip s;
   const Entry en = findEntry(mesh, P, seg.u, seg.v);
+  if (en.tri < 0 && en.split < 0)
+  {
+    throw StripWalkError(stripFailure(P, seg, "no incident triangle properly crosses the segment"));
+  }
   if (en.split >= 0)
   {
     s.split = en.split;
@@ -834,7 +881,7 @@ std::vector<int> mortonOrder(const std::vector<Point> &points)
   return order;
 }
 
-Triangulation delaunay(const std::vector<Point> &points)
+Triangulation buildDelaunay(const std::vector<Point> &points, std::int64_t scale)
 {
   Triangulation tri;
   tri.vertices = points;
@@ -842,7 +889,7 @@ Triangulation delaunay(const std::vector<Point> &points)
   {
     return tri;
   }
-  const int s0 = addSuperTriangle(tri.vertices);
+  const int s0 = addSuperTriangle(tri.vertices, scale);
   Builder b(tri.vertices);
   b.add(ccwTriangle(tri.vertices, s0, s0 + 1, s0 + 2), {-1, -1, -1});
   for (const int ip : mortonOrder(points))
@@ -860,6 +907,8 @@ Triangulation delaunay(const std::vector<Point> &points)
   tri.vertices.resize(static_cast<std::size_t>(s0));
   return tri;
 }
+
+Triangulation delaunay(const std::vector<Point> &points) { return buildDelaunay(points, 1); }
 
 // Live mesh over the fresh Delaunay triangulation: one incident triangle per vertex for fan walks.
 LiveMesh initLiveMesh(const std::vector<Point> &vertices, std::vector<Triangle> &&tris)
@@ -898,12 +947,10 @@ std::vector<Triangle> liveTriangles(const LiveMesh &mesh)
   return out;
 }
 
-ConstrainedTriangulation delaunayConstrained(const std::vector<Point> &points,
-                                             const std::vector<ConstraintSegment> &constraints)
+ConstrainedTriangulation insertConstraints(Triangulation base, const std::vector<ConstraintSegment> &constraints)
 {
-  LL_PROFILE_FUNC();
   ConstrainedTriangulation out;
-  out.mesh = delaunay(points);
+  out.mesh = std::move(base);
   if (out.mesh.triangles.empty())
   {
     return out;
@@ -930,6 +977,31 @@ ConstrainedTriangulation delaunayConstrained(const std::vector<Point> &points,
   return out;
 }
 
+ConstrainedTriangulation delaunayConstrained(const std::vector<Point> &points,
+                                             const std::vector<ConstraintSegment> &constraints)
+{
+  LL_PROFILE_FUNC();
+  // 100 is the smallest decade measured to cover the v2 hull rim; 1024 is deterministic headroom.
+  // Both stay inside the exact 256-bit incircle range for the project's integer-grid contract.
+  for (const std::int64_t scale : {1, 100, 1024})
+  {
+    try
+    {
+      return insertConstraints(buildDelaunay(points, scale), constraints);
+    }
+    catch (const StripWalkError &e)
+    {
+      if (scale == 1024)
+      {
+        throw;
+      }
+      LL_LOG("CDT", "strip walk failed at super-triangle scale %lld: %s; retrying larger",
+             static_cast<long long>(scale), e.what());
+    }
+  }
+  throw std::runtime_error("delaunayConstrained: super-triangle retry ladder exhausted");
+}
+
 // --- 078: incremental local insertion ---------------------------------------------------------
 // Long-lived mesh = same Builder from 076 (adjacency + walk + BFS-cavity), but super-triangle and
 // vertTri_ persist across insertions. New point is appended to shared vertex buffer (Builder.v references
@@ -943,7 +1015,7 @@ struct IncrementalDelaunay::Impl
   explicit Impl(const std::vector<Point> &seed) : verts_(seed), b_(verts_)
   {
     superBase_ = static_cast<int>(verts_.size());
-    addSuperTriangle(verts_);
+    addSuperTriangle(verts_, 1);
     b_.vertTri_.assign(verts_.size(), -1);
     b_.add(ccwTriangle(verts_, superBase_, superBase_ + 1, superBase_ + 2), {-1, -1, -1});
     for (int ip = 0; ip < superBase_; ++ip)
