@@ -8,6 +8,14 @@ import { defaultConfig } from './config.js';
 import { WorkerPool } from './core/pool.js';
 import { RunManager } from './runs/manager.js';
 import { ArtifactStore, sha256Hex } from './store/artifact-store.js';
+import {
+  cacheGet,
+  cacheSet,
+  expandRecomputeRequest,
+  readPresetManifest,
+  serveViewerStatic,
+  validFeedback,
+} from './viewer.js';
 
 const execFileAsync = promisify(execFile);
 const surfaceMethods = new Set(['naive', 'canonical', 'strip', 'tension']);
@@ -22,8 +30,8 @@ function sendJson(res, status, body, headers = {}) {
   res.end(text);
 }
 
-function sendError(res, status, message, code = 'bad_request') {
-  sendJson(res, status, { error: { code, message } });
+function sendError(res, status, message, code = 'bad_request', details = {}) {
+  sendJson(res, status, { error: { code, message }, ...details });
 }
 
 async function readBody(req, limit) {
@@ -119,12 +127,16 @@ async function schemaJson(config, cache) {
   return cache.schemaPromise;
 }
 
-async function runRequestContext(config, cache, input) {
-  const chart = await resolveChart(config, input.chart);
-  const chartHash = sha256Hex(await fs.readFile(chart.abs));
+async function codeVersion(config, cache) {
   const schema = await schemaJson(config, cache);
   if (!cache.workerHashPromise) cache.workerHashPromise = fs.readFile(config.workerBin).then(sha256Hex);
   const workerSha256 = await cache.workerHashPromise;
+  return { gitDescribe: schema.git_describe, workerSha256 };
+}
+
+async function runRequestContext(config, cache, input) {
+  const chart = await resolveChart(config, input.chart);
+  const chartHash = sha256Hex(await fs.readFile(chart.abs));
   const canonical = canonicalize({
     protocol: 1,
     sceneFormat: 'probe-json-v1',
@@ -133,7 +145,7 @@ async function runRequestContext(config, cache, input) {
     method: input.method,
     crop: input.crop,
     params: input.params,
-    codeVersion: { gitDescribe: schema.git_describe, workerSha256 },
+    codeVersion: await codeVersion(config, cache),
   });
   const id = sha256Hex(JSON.stringify(canonical));
   return {
@@ -143,6 +155,93 @@ async function runRequestContext(config, cache, input) {
       chartKey: `${chartHash}:${JSON.stringify(canonical.crop)}`,
     },
   };
+}
+
+function validateRecomputeChart(input) {
+  if (typeof input.chart !== 'string' || input.chart.length === 0) throw Object.assign(new Error('chart is required'), { status: 400 });
+  if (path.isAbsolute(input.chart) || input.chart.split(/[\\/]/).includes('..')) {
+    throw Object.assign(new Error('chart must stay inside the repository'), { status: 400 });
+  }
+  input.chart = input.chart.replaceAll('\\', '/');
+}
+
+async function recomputeContext(config, cache, input) {
+  const chart = await resolveChart(config, input.chart);
+  const chartSha256 = sha256Hex(await fs.readFile(chart.abs));
+  const canonical = canonicalize({
+    endpoint: 'viewer-recompute-v1',
+    chart: chart.rel,
+    chartSha256,
+    request: input,
+    codeVersion: await codeVersion(config, cache),
+  });
+  return { id: sha256Hex(JSON.stringify(canonical)), chart, chartSha256 };
+}
+
+async function handleFeedback(req, res, ctx) {
+  const rec = await readBody(req, ctx.config.maxBodyBytes);
+  if (!validFeedback(rec)) {
+    sendError(res, 400, 'feedback must be {x,y,depth?,note?} with finite numeric x/y');
+    return;
+  }
+  const write = ctx.feedbackQueue.then(() => fs.appendFile(ctx.config.feedbackFile, `${JSON.stringify(rec)}\n`, 'utf8'));
+  ctx.feedbackQueue = write.catch(() => {});
+  try {
+    await write;
+  } catch (error) {
+    sendError(res, 500, `feedback write failed: ${error.message}`, 'feedback_write_failed');
+    return;
+  }
+  sendJson(res, 200, { ok: true });
+}
+
+function recomputeWorkerStatus(error) {
+  if (error.code === 'worker_timeout') return 504;
+  if (error.code === 'worker_missing') return 503;
+  return 502;
+}
+
+async function handleRecompute(req, res, ctx) {
+  let input;
+  try {
+    input = await expandRecomputeRequest(ctx.config, await readBody(req, ctx.config.maxBodyBytes));
+    validateRecomputeChart(input);
+  } catch (error) {
+    sendError(res, error.status || 400, error.message, 'bad_recompute_request', error.details || {});
+    return;
+  }
+  let context;
+  try {
+    context = await recomputeContext(ctx.config, ctx.cache, input);
+  } catch (error) {
+    sendError(res, 400, error.message, 'bad_recompute_request');
+    return;
+  }
+  const hit = cacheGet(ctx.recomputeCache, context.id);
+  if (hit !== undefined) {
+    sendJson(res, 200, hit, { 'x-leadline-cache': 'hit' });
+    return;
+  }
+  const chartKey = `${context.chartSha256}:${JSON.stringify(input.crop ?? null)}`;
+  const worker = ctx.pool.workerFor(chartKey);
+  let response;
+  try {
+    response = await worker.call({ protocol: 1, id: `recompute:${context.id}`, op: 'recompute', ...input }, ctx.config.workerTimeoutMs);
+  } catch (error) {
+    sendError(res, recomputeWorkerStatus(error), error.message, error.code || 'worker_error');
+    return;
+  }
+  if (!response || response.ok !== true) {
+    const workerError = response?.error || {};
+    sendError(res, 422, workerError.message || 'recompute failed', workerError.code || 'recompute_failed');
+    return;
+  }
+  if (typeof response.recomputeJson !== 'string') {
+    sendError(res, 502, 'worker returned no recompute payload', 'worker_bad_response');
+    return;
+  }
+  cacheSet(ctx.recomputeCache, context.id, response.recomputeJson, ctx.config.viewerCacheEntries);
+  sendJson(res, 200, response.recomputeJson, { 'x-leadline-cache': 'miss' });
 }
 
 function writeSse(req, res, manager, run) {
@@ -214,7 +313,7 @@ async function routeRequest(req, res, ctx) {
       service: 'leadline-compute-gateway',
       protocol: 1,
       advisory: 'Synthetic depth is an advisory reconstruction for simulation and appraisal, never authoritative navigation depth.',
-      endpoints: ['/charts', '/schema', '/runs', '/runs/{id}', '/runs/{id}/scene', '/health'],
+      endpoints: ['/charts', '/schema', '/presets.json', '/recompute', '/feedback', '/runs', '/runs/{id}', '/runs/{id}/scene', '/health', '/viewer.html'],
     });
     return;
   }
@@ -232,6 +331,22 @@ async function routeRequest(req, res, ctx) {
     } catch (error) {
       sendError(res, 503, `parameter schema unavailable: ${error.message}`, 'schema_unavailable');
     }
+    return;
+  }
+  if (req.method === 'GET' && pathname === '/presets.json') {
+    try {
+      sendJson(res, 200, await readPresetManifest(ctx.config));
+    } catch (error) {
+      sendError(res, 500, `bad presets manifest: ${error.message}`, 'bad_presets_manifest');
+    }
+    return;
+  }
+  if (req.method === 'POST' && pathname === '/feedback') {
+    await handleFeedback(req, res, ctx);
+    return;
+  }
+  if (req.method === 'POST' && pathname === '/recompute') {
+    await handleRecompute(req, res, ctx);
     return;
   }
   if (req.method === 'POST' && pathname === '/runs') {
@@ -267,6 +382,9 @@ async function routeRequest(req, res, ctx) {
       return;
     }
   }
+  if ((req.method === 'GET' || req.method === 'HEAD') && await serveViewerStatic(ctx.config, res, pathname, req.method)) {
+    return;
+  }
   sendError(res, 404, 'not found', 'not_found');
 }
 
@@ -281,7 +399,7 @@ export async function startGateway(overrides = {}) {
     timeoutMs: config.workerTimeoutMs,
   });
   const manager = new RunManager({ pool, store, workerTimeoutMs: config.workerTimeoutMs });
-  const ctx = { config, store, pool, manager, cache: {} };
+  const ctx = { config, store, pool, manager, cache: {}, recomputeCache: new Map(), feedbackQueue: Promise.resolve() };
   const server = http.createServer((req, res) => {
     routeRequest(req, res, ctx).catch((error) => {
       sendError(res, error.status || 500, error.message || 'internal gateway error', error.code || 'gateway_error');

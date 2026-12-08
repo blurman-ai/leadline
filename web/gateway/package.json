@@ -8,6 +8,7 @@
   },
   "scripts": {
     "start": "node bin/leadline-gateway.js",
-    "test": "node test/load-test.mjs"
+    "test": "node test/gateway-test.mjs",
+    "test:load": "node test/load-test.mjs"
   }
 }

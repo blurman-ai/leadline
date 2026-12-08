@@ -14,14 +14,15 @@ export class WorkerError extends Error {
 // keep the nested scene as the worker's exact raw JSON slice; parsing and re-serializing it in the
 // gateway would serialize the event loop without adding information or validation.
 function parseWorkerLine(line, op) {
-  if (op !== 'export') return JSON.parse(line);
-  const marker = '\"scene\":';
+  const rawField = op === 'export' ? ['scene', 'sceneJson'] : op === 'recompute' ? ['recompute', 'recomputeJson'] : null;
+  if (!rawField) return JSON.parse(line);
+  const marker = `"${rawField[0]}":`;
   const at = line.indexOf(marker);
   if (at < 0 || !line.endsWith('}')) return JSON.parse(line);
-  const sceneStart = at + marker.length;
-  if (line[sceneStart] !== '{') return JSON.parse(line);
-  const envelope = JSON.parse(`${line.slice(0, at)}\"scene\":null}`);
-  envelope.sceneJson = line.slice(sceneStart, -1);
+  const valueStart = at + marker.length;
+  if (line[valueStart] !== '{') return JSON.parse(line);
+  const envelope = JSON.parse(`${line.slice(0, at)}${marker}null}`);
+  envelope[rawField[1]] = line.slice(valueStart, -1);
   return envelope;
 }
 
