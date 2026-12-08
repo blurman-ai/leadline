@@ -1,0 +1,111 @@
+# 172 — Stage-4 headline gate and stage closure
+
+- Stage: 4
+- Module: GATES / VALIDATE
+- Complexity: medium — tools/headline_real.cpp / plot scripts, two real charts + trench_80
+- Depends on: #164, #166, #170, #171
+- Blocks: #173, #174
+- Wave: 4 (start when every "Depends on" ticket is merged)
+- Touches: tools/headline_*.cpp, tools/plot_headline*.py, gates/MANIFEST.md (append), src/densify.cpp (default flag, only if #170 promoted), STATUS.md
+- Executor: agent + author eyeball verdict
+- Filed: 2026-12-08 (audit of the week 2026-11-30 … 2026-12-07)
+
+## Goal
+Close Stage 4 with the figure BRIEF §6 asks for: naive vs reconstruction vs real seabed (three panels) with confidence visible, on one synthetic-from-DTM chart (trench_80) and two real ENC pairs.
+
+## Why (evidence)
+STATUS still lists *product closure: 085 visual probe gate · 083 thalweg* and *validation/story* as open, and the only committed Stage-4 gate is the honest negative `stage4_honest_geomorph_vs_naive.png` from June. Stage 5 is gated on Stage 4's image by the project's own rule.
+
+## Scope
+- Panels: source chart, naive P1 isobaths, product surface isobaths (+ confidence hatching), truth isobaths; one cross-section strip under each.
+- Numbers in the caption: shape geomean and guard from #170.
+- Author verdict recorded in gates/MANIFEST.md.
+- If #170 promoted tension: flip the `densify` default here, update STATUS.
+
+## Definition of Done
+- [ ] Author eyeballs and accepts; STATUS moves to Stage 5.
+
+## Rules
+Work in branch `t/172-*` (own worktree). Stay inside **Touches**; if you must edit another file, say so in the PR. Rebase on `master` before the PR; ctest + lint green. Close per backlog/README.md (move to completed/ with How it works / Diagnostics).
+Clean-room, TIN-only, exact predicates, advisory framing — CLAUDE.md §1–§6 apply unchanged.
+
+
+---
+
+## Agent-portion status (2026-12-08)
+
+**Both human gates are explicitly PENDING and are not invented here:**
+
+1. **Author eyeball verdict on the Stage-4 headline figure** — the Definition of Done. The figure
+   `gates/stage4_headline.png` is produced and registered in `gates/MANIFEST.md` with verdict marked
+   PENDING; STATUS.md does **not** move to Stage 5 until the author accepts.
+2. **Author #170 promote/keep-opt-in/reject decision** — #170 was reopened because this decision is
+   still pending. The conditional scope item "if #170 promoted tension: flip the `densify` default"
+   is therefore **not performed**: the `canonical` default frozen by #161 is untouched, and
+   `src/densify.cpp` is unmodified.
+
+## How it works
+
+`tools/headline_stage4.cpp` (new gate tool, C++ — owns all geometry) builds, for one scene, the naive
+P1 reference surface and the #161 registry-selected product surface (`canonical` default) through
+`buildSurface`, then exports plot rows: the charted source contours/DEPARE/land/walls/soundings, both
+synthetic-isobath sets (with the #171 per-segment mean/min confidence on the product set), truth
+isobaths, and one diagonal cross-section sampled through naive/product/truth plus product confidence.
+Truth is scene-dependent: for the synthetic-from-DTM scene (`trench_80`) it is the held-out
+EMODnet-derived grid (`tests/fixtures/real/trench_80.grid`); for the real ENC crossband pairs it is the
+overlapping fine Band-5 cell triangulated as a TIN and affine-mapped into coarse-chart metres from the
+two charts' GEOREF headers. The crop window is truth-coverage-derived: an 8 km square centred on the
+median truth sounding, clamped inside truth bounds, so all four panels share exactly the same frame.
+
+`tools/plot_headline_stage4.py` (plotting only) draws the closure figure: one row per scene, four
+panels per row — source chart | naive P1 isobaths | product isobaths | truth isobaths — with one
+cross-section strip under each panel. Product isobath segments with mean confidence below 0.55 are
+drawn dashed with a hatch overlay (the BRIEF §0.5 hatching language); the product strip additionally
+shows the confidence profile as a filled band. The figure caption quotes the frozen #170 corpus
+numbers verbatim: shape_geomean=0.9474 CI[0.8515,1.0264], guard_geomean=0.9152, guard_worst=1.0660,
+with the note that tension is not promoted and the author decision is pending.
+
+Scenes in the committed figure: `trench_80` (synthetic-from-DTM, interval 1 m / max-depth 300 m —
+the scene spans 160–280 m, so the 50 m product default cap would emit nothing), and two real ENC
+crossband pairs from the frozen #167 corpus with the strongest truth-sounding overlap
+(GR3CFQQK→GR5QQK01 snd n=2089, US3EC08M→US5BALAD snd n=624) at product defaults (interval 1 m,
+max-depth 50 m). Every scene uses the same naive/product parameter set, so panel pairs are
+apples-to-apples.
+
+## What controls it
+
+- `--chart` / `--truth-chart` / `--truth-grid` select the scene; `--surface` selects the registry
+  method (default `canonical`, the frozen #161 default); `--interval` / `--max-depth` are the densify
+  slicing parameters (product defaults 1 m / 50 m; trench uses 1 m / 300 m because of its depth range);
+  `--window-m` overrides the crop size (default 8000 m, clamped to truth coverage).
+- Nothing here changes the pipeline: the exporter only reads charts and calls `buildSurface`. The
+  product default flip stayed conditional on the pending #170 author decision and did not happen.
+
+## What it connects to
+
+- #161 surface registry (`buildSurface`, `canonical` default) — both panels come from the same
+  registry path the CLI uses.
+- #171 confidence on isobaths (`IsoSeg.meanConfidence/minConfidence`, `ConfidenceField`) — the product
+  panel's hatching and the strip's confidence band are those exact values, not a recomputation.
+- #170 tension gate — caption numbers quote `backlog/glm/tension_gate/REPORT.md`; the promotion
+  decision itself is pending with the author.
+- `gates/MANIFEST.md` — the figure is registered there as the Stage-4 closure gate candidate,
+  verdict PENDING. It replaces the historical diagnostic `headline_analytic.png` row once accepted.
+
+## Diagnostics
+
+- Row-level self-check exported per scene (`STATS` lines): segment counts per panel, node counts
+  naive vs product, inserted-vertex detail, confidence mean/min/low-fraction, profile coverage.
+- Skeptic pass performed during construction: on GR4APP12 the exported naive and product isobaths
+  were byte-identical; traced not to an exporter bug (meshes differ: 46470 vs 47494 nodes) but to
+  product behaviour — on that chart the canonical insertion does not measurably change heights
+  (profile zn≡zp bit-identical at print precision, 0/132 samples differ) whereas on trench_80 the
+  surfaces diverge at 238/241 profile samples by up to 1.11 m. The GR4APP12 rows were therefore not
+  used in the figure; the finding itself is reported in the completion notes for the author.
+- Validation run: `ctest --output-on-failure` 2/2 suites green on the Debug build; `clang-format` and
+  `cppcheck` clean on the new tool (tools/ files are outside the `scripts/lint.sh` src/tests scope by
+  the script's own design, so both were run explicitly).
+- Performance note for the orchestrator: the product synthetic-isobath tail at interval 1 m on
+  real-size charts costs tens of CPU-minutes per scene in Release (the #170 corpus script already
+  documented that this tail dominates wall time). The gate is a one-time evidence render, but a
+  performance ticket may be warranted if interval-1 densify is the intended routine CLI use.
