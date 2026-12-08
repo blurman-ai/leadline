@@ -292,7 +292,7 @@ EvidenceSource winningChordSource(int face)
 
 // --- LiveCdt random mesh ----------------------------------------------------------------------------------
 
-CdtInput randomInput(std::mt19937_64 &rng)
+CdtInput randomNodesInput(std::mt19937_64 &rng)
 {
   CdtInput in;
   constexpr std::int64_t kSpan = 400000000; // inside kGridMax: the predicates stay exact
@@ -303,14 +303,37 @@ CdtInput randomInput(std::mt19937_64 &rng)
     in.nodes.push_back(Point{ux, uy});
     in.depth.push_back(10.0);
   }
-  // One non-crossing interior constraint family: the 30 points nearest the centre, chained in x order
-  // (x-ordered segments have disjoint x ranges). It must stay clear of the hull: the unconstrained
-  // mesh has a scalloped boundary, and a constraint running along it leaves the triangulated region.
+  return in;
+}
+
+std::vector<int> vertexOrder(const CdtInput &in)
+{
   std::vector<int> order(in.nodes.size());
   for (std::size_t i = 0; i < order.size(); ++i)
   {
     order[i] = static_cast<int>(i);
   }
+  return order;
+}
+
+void appendXOrderedChain(CdtInput &in, std::vector<int> order)
+{
+  const auto &nodes = in.nodes;
+  std::sort(order.begin(), order.end(), [&nodes](int a, int b)
+            { return nodes[static_cast<std::size_t>(a)].x < nodes[static_cast<std::size_t>(b)].x; });
+  for (std::size_t i = 0; i + 1 < order.size(); ++i)
+  {
+    in.constraints.push_back(ConstraintSegment{order[i], order[i + 1], false});
+  }
+}
+
+CdtInput randomInput(std::mt19937_64 &rng)
+{
+  CdtInput in = randomNodesInput(rng);
+  // One non-crossing interior constraint family: the 30 points nearest the centre, chained in x order
+  // (x-ordered segments have disjoint x ranges). It must stay clear of the hull: the unconstrained
+  // mesh has a scalloped boundary, and a constraint running along it leaves the triangulated region.
+  std::vector<int> order = vertexOrder(in);
   const auto &nodes = in.nodes;
   const auto nearCentre = [&nodes](int a, int b)
   {
@@ -320,12 +343,23 @@ CdtInput randomInput(std::mt19937_64 &rng)
   };
   std::sort(order.begin(), order.end(), nearCentre);
   order.resize(30);
+  appendXOrderedChain(in, order);
+  return in;
+}
+
+// Reconstruction of the first #153 LiveCdt fixture from its session log: the same seeded point stream,
+// but the chain selects the 31 leftmost vertices, making 30 constraints. The zig-zag chain follows the
+// scalloped hull band.
+CdtInput hullChainInput()
+{
+  std::mt19937_64 rng(153u);
+  CdtInput in = randomNodesInput(rng);
+  std::vector<int> order = vertexOrder(in);
+  const auto &nodes = in.nodes;
   std::sort(order.begin(), order.end(), [&nodes](int a, int b)
             { return nodes[static_cast<std::size_t>(a)].x < nodes[static_cast<std::size_t>(b)].x; });
-  for (std::size_t i = 0; i + 1 < order.size(); ++i)
-  {
-    in.constraints.push_back(ConstraintSegment{order[i], order[i + 1], false});
-  }
+  order.resize(31);
+  appendXOrderedChain(in, order);
   return in;
 }
 
@@ -756,6 +790,26 @@ LL_TEST(densify_canonical_evidence_filter_selects_one_source)
   CHECK(mesh.tin.ct.mesh.vertices == earSurface.tin.ct.mesh.vertices);
   CHECK(mesh.tin.depth == earSurface.tin.depth);
   CHECK(mesh.quant.scaleX() == chart.scaleX);
+}
+
+// #141/#153 regression: the left-edge chain runs outside the scalloped hull of the scale-1 mesh. The
+// shared batch constraint phase must rescue or reject it in bounded memory; LiveCdt inherits that path.
+LL_TEST(live_cdt_hull_chain_construction_is_bounded)
+{
+  const CdtInput in = hullChainInput();
+  REQUIRE(in.nodes.size() == 2000);
+  REQUIRE(in.constraints.size() == 30);
+  REQUIRE(in.constraints.front().u == 945);
+  REQUIRE(in.constraints.front().v == 1139);
+  const ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
+  CHECK(ct.mesh.triangles.size() == 3978); // full hull: 2n-2-h for n=2000, h=20
+  CHECK(ct.constrained.size() == in.constraints.size());
+  const CdtLegality batch = cdtLegality(ct);
+  CHECK(batch.inverted == 0 && batch.badIncidence == 0 && batch.nonDelaunay == 0 && batch.missingConstraints == 0);
+  LiveCdt mesh(in);
+  CHECK(mesh.faceCount() == static_cast<int>(ct.mesh.triangles.size()));
+  const CdtLegality live = legalityOf(mesh);
+  CHECK(live.inverted == 0 && live.badIncidence == 0 && live.nonDelaunay == 0 && live.missingConstraints == 0);
 }
 
 // LiveCdt: random centroid insertions under one constraint family keep the mesh a constrained Delaunay
