@@ -491,6 +491,7 @@ ErrStats finishErr(std::vector<double> absE, std::vector<double> over)
   {
     return out;
   }
+  out.meanAbs = 0.0;
   double sumSq = 0.0;
   for (const double e : absE)
   {
