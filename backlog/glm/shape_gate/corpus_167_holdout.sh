@@ -54,6 +54,7 @@ run_cell() {
   # shellcheck disable=SC2046
   if ( capped_cell "$log" --coarse "$D/$coarse.chart" --truth "$D/$truth.chart" $(variant_flags "$variant") \
        --holdout 0 --records "$records" ); then
+    rm -f "$log.out" # stdout is empty on success; keep it only as a failure artifact
     gzip -f "$records"
     echo "OK   $pair $variant $(grep '^TIME' "$log")"
   else

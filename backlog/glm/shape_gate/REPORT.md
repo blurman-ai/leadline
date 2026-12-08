@@ -4,20 +4,82 @@ Audience: the executor agent who scores the next inserted-height-source experime
 Coons/HSS). This is the baseline table that experiment is compared against, and the rule it is judged by.
 
 Reproduce: `backlog/glm/shape_gate/corpus_154.sh` (15 pairs × 6 variants, ~35 min at `JOBS=3`), then
-`summarize_corpus_154.py`. Raw cells, the per-sounding tables (`.records.tsv.gz`, the join input for the
+`summarize_corpus_154.py`. The frozen `#167` hold-out re-score is
+`backlog/glm/shape_gate/corpus_167_holdout.sh` (12 pairs × 2 variants, 12 min measured at `JOBS=3`).
+Raw cells, the per-sounding tables (`.records.tsv.gz`, the join input for the
 matched strata) and the full generated tables: `corpus154/` (`summary.md`, `summary.tsv`).
 
 ## The rule
 
 1. **Objective — shape.** Hidden-isobath reconstruction deviation in world metres, the isobath eye
-   (mean turning angle, components), the flat-face census. Promotion needs `shape_geomean < 1.0` with no
-   chart worse than +5%.
-2. **Guard — depth, tripwire only.** Band-5 SOUNDG RMSE: any cell above +2% blocks promotion, a
+   (mean turning angle, components), the flat-face census. Since `#167`, promotion needs the frozen
+   `corpus/holdout.txt` re-score whose **95% bootstrap CI of `shape_geomean` ends below 1.0** (the upper
+   bound is the gate), with no chart worse than +5%. The resampling unit is the coarse chart, not the pair.
+2. **Guard — depth, tripwire only.** Band-5 SOUNDG RMSE: any measured cell above +2% blocks promotion, a
    strip-style +8%/+77% cell blocks it outright. RMSE is not scored at this stage (DECISIONS 2026-12-04,
-   staging amendment); it is reported stratified, and a ratio of exactly 1.0000 is marked *probe-blind*.
+   staging amendment); it is reported stratified. A ratio of exactly 1.0000 is marked *probe-blind*;
+   a pair with zero overlapping truth soundings is *unmeasured* and excluded from guard ratios.
 
 The measurements are deterministic: two runs of a cell print identical numbers, so every difference below
-is real, not noise. The question is only whether it is large enough to mean anything.
+is real, not noise. The bootstrap interval answers the remaining question: whether the effect is large
+enough to survive reweighting the small chart population.
+
+### Promotion report template (`#167`)
+
+Every promotion report must state, for each candidate variant:
+
+- the corpus file (`corpus/tune.txt` for tuning experiments, `corpus/holdout.txt` for promotion) and the
+  exact variant flags;
+- the copied `VERDICT` line: `shape_geomean`, `shape_ci95`, per-chart `better/worse/unchanged` signs,
+  charts worse than +5%, `guard_geomean`, `guard_ci95`, worst measured guard ratio, and the measured /
+  unmeasured / probe-blind pair counts;
+- the per-chart ratio table, so one large cell cannot hide inside the geomean;
+- the missing/failed cell list. An incomplete corpus is not a green run.
+
+A point geomean without its interval is not a promotion result. On six or seven charts the interval is
+wide; that width is the cost of the small public corpus, not a defect to be rounded away.
+
+## `#167` hold-out re-score — `#159` tension defaults
+
+Reproduce: `backlog/glm/shape_gate/corpus_167_holdout.sh`. The candidate is `--variant tension` with the
+promoted `#159` knobs written explicitly: `--tension-navier-contours --tension-adaptive-power
+--tension-fc-normal 4.0 --tension-curv-gain -0.5 --tension-aniso 1.0`. Raw cells and generated tables:
+`corpus167_holdout/` (`summary.md`, `summary.tsv`).
+
+Shape ratio to naive on the frozen hold-out (below 1 = closer to the hidden rung):
+
+| coarse chart | ratio |
+|---|---:|
+| NO3B1208 | 0.9569 |
+| JP44MONC | 1.0939 |
+| JP34NC8G | 0.9008 |
+| GR3CFQQK | 1.0265 |
+| GR4APP12 | 0.6947 |
+| AU439145 | 1.0298 |
+| US3EC08M | 0.9389 |
+
+```
+VERDICT variant=tension shape_geomean=0.9403 shape_ci95=[0.8380,1.0259] shape_signs better=4 worse=3 unchanged=0 of=7 shape_charts_worse_than_+5%=1 guard_geomean=0.9702 guard_ci95=[0.9412,0.9871] guard_worst=0.9987 guard_measured_pairs=10 guard_unmeasured_pairs=2 guard_probe_blind_pairs=0 rule=NOT MET
+CELLS present=24 of 24 failed=0
+```
+
+`#159`'s promoted defaults do **not** survive the hold-out under the `#167` rule. The point geomean is a
+6.0% improvement and the guard is clean, but the upper end of the shape interval is 1.0259, the sign
+count is 4 better / 3 worse, and `JP44MONC` is 9.4% worse — over the single-chart +5% stop line. This is
+not evidence that the mechanism is uniformly harmful: `GR4APP12` improves by 30.5%, `JP34NC8G` by 9.9%,
+`US3EC08M` by 6.1%, `NO3B1208` by 4.3%. It is evidence that the tune-corpus promotion does not generalize
+as a default.
+
+Two measurement caveats are part of the result, not footnotes to ignore:
+
+1. `JP44MONC__JP54MONC/MOND` have zero overlapping truth soundings (`snd n=0`): the converted public
+   coarse/fine coverages do not intersect. They still measure the shape axis because that bench is a
+   property of the coarse chart, and they are excluded from guard ratios as `guard_unmeasured_pairs=2`.
+2. Pairs sharing one coarse chart should repeat the same hidden-rung number exactly. `naive` does;
+   `tension` repeats only within 0.0002–0.0084 of ratio across those duplicate harness invocations, while
+   a repeated identical command is stable. Taking the worst duplicate for every chart changes the geomean
+   only to 0.9421 and the interval to `[0.8402, 1.0273]`, with the same `NOT MET` verdict. The loss of
+   bitwise repeatability is an instrument defect outside `#167`; it does not rescue the promotion.
 
 ## What the shape axis measures here
 
@@ -72,14 +134,15 @@ Isobath eye, hidden rung, mean turning angle (deg) — `naive → sched` with th
 ## Verdicts (shape first, guard second)
 
 ```
-VERDICT variant=sched       shape_geomean=0.9932 better=3/6 worst_cell=1.0448  guard_geomean=0.9945 worst=1.0060 blind=3  rule=MET
-VERDICT variant=coarseonly  shape_geomean=0.9927 better=5/6 worst_cell=1.0452  guard_geomean=0.9976 worst=1.0053 blind=3  rule=MET
-VERDICT variant=earsonly    shape_geomean=0.9977 better=3/6 worst_cell=1.0075  guard_geomean=0.9959 worst=1.0000 blind=6  rule=MET
-VERDICT variant=guardoff    shape_geomean=1.0092 better=2/6 worst_cell=1.0795  guard_geomean=0.9910 worst=1.0009 blind=2  rule=NOT MET
-VERDICT variant=strip       shape_geomean=0.9919 better=2/6 worst_cell=1.0282  guard_geomean=1.0038 worst=1.0807 blind=1  rule=NOT MET
-VSFLIP  variant=sched    shape_geomean_over_coarseonly=1.0006  turn_geomean_over_coarseonly=1.0026
-VSFLIP  variant=earsonly shape_geomean_over_coarseonly=1.0051  turn_geomean_over_coarseonly=1.0340
-VSFLIP  variant=strip    shape_geomean_over_coarseonly=0.9992  turn_geomean_over_coarseonly=1.0253
+VERDICT variant=sched shape_geomean=0.9932 shape_ci95=[0.9709,1.0164] shape_signs better=3 worse=3 unchanged=0 of=6 shape_charts_worse_than_+5%=0 guard_geomean=0.9945 guard_ci95=[0.9855,0.9998] guard_worst=1.0060 guard_measured_pairs=15 guard_unmeasured_pairs=0 guard_probe_blind_pairs=3 rule=NOT MET
+VERDICT variant=coarseonly shape_geomean=0.9927 shape_ci95=[0.9717,1.0167] shape_signs better=5 worse=1 unchanged=0 of=6 shape_charts_worse_than_+5%=0 guard_geomean=0.9976 guard_ci95=[0.9946,1.0001] guard_worst=1.0053 guard_measured_pairs=15 guard_unmeasured_pairs=0 guard_probe_blind_pairs=3 rule=NOT MET
+VERDICT variant=earsonly shape_geomean=0.9977 shape_ci95=[0.9910,1.0033] shape_signs better=3 worse=2 unchanged=1 of=6 shape_charts_worse_than_+5%=0 guard_geomean=0.9959 guard_ci95=[0.9888,0.9996] guard_worst=1.0000 guard_measured_pairs=15 guard_unmeasured_pairs=0 guard_probe_blind_pairs=6 rule=NOT MET
+VERDICT variant=guardoff shape_geomean=1.0092 shape_ci95=[0.9798,1.0428] shape_signs better=2 worse=4 unchanged=0 of=6 shape_charts_worse_than_+5%=1 guard_geomean=0.9910 guard_ci95=[0.9804,0.9970] guard_worst=1.0009 guard_measured_pairs=15 guard_unmeasured_pairs=0 guard_probe_blind_pairs=2 rule=NOT MET
+VERDICT variant=strip shape_geomean=0.9919 shape_ci95=[0.9590,1.0148] shape_signs better=2 worse=4 unchanged=0 of=6 shape_charts_worse_than_+5%=0 guard_geomean=1.0038 guard_ci95=[0.9965,1.0128] guard_worst=1.0807 guard_measured_pairs=15 guard_unmeasured_pairs=0 guard_probe_blind_pairs=1 rule=NOT MET
+VSFLIP variant=sched shape_geomean_over_coarseonly=1.0006 shape_ci95=[0.9976,1.0037] turn_geomean_over_coarseonly=1.0026 turn_ci95=[0.9979,1.0076]
+VSFLIP variant=earsonly shape_geomean_over_coarseonly=1.0051 shape_ci95=[0.9787,1.0299] turn_geomean_over_coarseonly=1.0340 turn_ci95=[1.0145,1.0546]
+VSFLIP variant=guardoff shape_geomean_over_coarseonly=1.0166 shape_ci95=[0.9881,1.0517] turn_geomean_over_coarseonly=1.0245 turn_ci95=[1.0091,1.0400]
+VSFLIP variant=strip shape_geomean_over_coarseonly=0.9992 shape_ci95=[0.9598,1.0344] turn_geomean_over_coarseonly=1.0253 turn_ci95=[1.0012,1.0475]
 ```
 
 ## Answer to the question this task exists to ask
@@ -87,7 +150,9 @@ VSFLIP  variant=strip    shape_geomean_over_coarseonly=0.9992  turn_geomean_over
 **Does the canonical default improve shape quality? Not measurably, and not by its own mechanism.**
 
 - `sched` shape geomean 0.9932 — a 0.7% improvement, with the sign split 3/3 across charts: −5.1% on
-  `GR4APP12`, −3.1% on `US3EC08M`, +4.5% on `JP34NC8G`, and ±0.5% on the other three.
+  `GR4APP12`, −3.1% on `US3EC08M`, +4.5% on `JP34NC8G`, and ±0.5% on the other three. Its bootstrap
+  interval is `[0.9709, 1.0164]`: the upper end crosses 1.0, so under `#167` this is noise even before
+  the flip control is considered.
 - The zero-height-evidence control does the same or better: `coarseonly` 0.9927, 5/6 charts better.
   `sched / coarseonly` = **1.0006**. The scheduler's ranking and its strip-profile ear heights add
   nothing to the shape axis over inserting 1024 P1 points and letting the Lawson flips re-triangulate.
