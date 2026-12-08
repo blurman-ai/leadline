@@ -79,8 +79,9 @@ def main():
     title = sys.argv[4] if len(sys.argv) > 4 else "Stage 1 — sparse chart over hidden-truth hillshade"
     ax.set_title(title)
     ax.legend(loc="upper right", fontsize=7, framealpha=0.92)
-    fig.text(0.5, 0.005, "Synthetic data, advisory illustration — not a navigational product.",
-             ha="center", fontsize=7, style="italic")
+    default_caption = "Synthetic data, advisory illustration — not a navigational product."
+    caption = sys.argv[5] if len(sys.argv) > 5 else default_caption
+    fig.text(0.5, 0.005, caption, ha="center", fontsize=7, style="italic")
     fig.savefig(out_path, dpi=130, bbox_inches="tight")
     print(f"wrote {out_path}")
 
