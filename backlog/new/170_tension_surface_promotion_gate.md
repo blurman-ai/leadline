@@ -9,6 +9,11 @@
 - Touches: tools/crossband_bench.cpp (variant via registry), backlog/glm/tension_gate/ (new), DECISIONS.md (append)
 - Executor: agent + author decision
 - Filed: 2026-12-08 (audit of the week 2026-11-30 … 2026-12-07)
+- Reopened: 2026-12-08 (audit)
+
+## Reopened 2026-12-08 (audit)
+
+Waiting for the author's promote / keep opt-in / reject decision; #172 is blocked on that decision for its final default/closure step. The corpus evidence and registry conversion are merged, but evidence collection is not the decision required by this ticket's DoD.
 
 ## Goal
 A recorded decision whether the tensioned biharmonic surface (with #159 defaults) becomes the product default, measured on the full corpus and the hold-out split, against `naive`, `canonical` and the `coarseonly` flip control.
@@ -32,9 +37,9 @@ Work in branch `t/170-*` (own worktree). Stay inside **Touches**; if you must ed
 Clean-room, TIN-only, exact predicates, advisory framing — CLAUDE.md §1–§6 apply unchanged.
 
 
-## Completed implementation (agent portion)
+## Agent evidence (implementation merged)
 
-- Status: completed for the agent portion on 2026-12-08. **Author promotion decision pending.**
+- Status: agent evidence gathered on 2026-12-08, but the ticket is reopened because the author promotion decision is still pending.
 - Branch: `t/170-tension-gate`.
 - Report and evidence: `backlog/glm/tension_gate/REPORT.md`.
 

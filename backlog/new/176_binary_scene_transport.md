@@ -10,6 +10,11 @@
 - Executor: agent
 - Start date: 2026-12-08
 - Filed: 2026-12-08 (audit of the week 2026-11-30 … 2026-12-07)
+- Reopened: 2026-12-08 (audit)
+
+## Reopened 2026-12-08 (audit)
+
+The uncompressed GLB/FGB writers are merged and useful transport primitives, but the ≥5× size target is unmet. Closure requires the author's decision on compressed mesh transport (meshopt/Draco or an explicitly accepted revised target).
 
 ## Goal
 Surfaces travel as glTF/GLB meshes with custom attributes (depth, confidence, provenance original/inserted) and isobaths as FlatGeobuf (GeoJSON for export), so a 500k-face chart loads in the browser in seconds.
@@ -23,7 +28,7 @@ Scenes are emitted as JSON with `vertices: [[x,y],…]`, `z: […]`, `triangles:
 - Coordinates: local metres + georef header (the chart's GEOREF) so the client can place it on a basemap.
 
 ## Definition of Done
-- [x] AU439145 scene: size and load time measured vs JSON. Result: 1.40× smaller and about 95× faster to parse, so the ≥5× size target was **not** met by a spec-compliant uncompressed indexed GLB.
+- [ ] AU439145 scene: size and load time measured vs JSON — **size target not met: 1.40× smaller measured vs ≥5× required**; parse is about 95× faster. Spec-compliant uncompressed indexed GLB cannot meet the size target.
 - [x] Golden test: GLB round-trip equals the TIN fixture topology and transported attributes.
 
 ## Rules

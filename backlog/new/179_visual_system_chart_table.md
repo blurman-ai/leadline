@@ -9,7 +9,16 @@
 - Touches: web/tokens/ (new)
 - Executor: agent
 - Filed: 2026-12-08 (audit of the week 2026-11-30 … 2026-12-07)
-- Completed: 2026-12-08, author visual pick still pending
+- Reopened: 2026-12-08 (audit)
+
+## Reopened 2026-12-08 (audit)
+
+Waiting for the author's preferred visual pick; a ticket with that decision pending is not completed. The variants are:
+
+- continuous cmocean `deep`: `gates/179_visual_system/179_after_gr3cfqqk_rc22.png`, `gates/179_visual_system/179_after_gr4app12_rc22.png`, `gates/179_visual_system/179_after_us5ny1cm.png`;
+- S-52-like discrete bands: `gates/179_visual_system/179_after_gr3cfqqk_rc22_s52.png`, `gates/179_visual_system/179_after_gr4app12_rc22_s52.png`, `gates/179_visual_system/179_after_us5ny1cm_s52.png`.
+
+The token package and capture harness are merged; only the author pick and any resulting product choice remain.
 
 ## Goal
 A production-grade look: light paper-like canvas, perceptually uniform depth ramp, soft multidirectional relief shading, chart-convention typography for soundings and contour labels, confidence hatching, and an optional ECDIS-like 4-shade mode driven by draft/safety contour.

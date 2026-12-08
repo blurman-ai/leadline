@@ -16,6 +16,14 @@ only while someone is actively working on it. When work pauses, decide immediate
 Don't mix multiple tasks in one file. Moving between directories — manual
 or via skills (`/backlog-review` only proposes, doesn't move).
 
+## Done and integration rules
+
+- A DoD checkbox is `[x]` only when the stated target is met. If the measured result misses the target,
+  leave it `[ ]` and record the exact measurement. The ticket may be closed only after the author accepts
+  the result as a revised target in `DECISIONS.md` or after follow-up work meets the original target.
+- In orchestrated waves, a ticket is integrated only after the pushed `master` head has a completed green
+  GitHub CI run (`gh run list` / `gh run view`). Local Debug `ctest` is necessary but not sufficient.
+
 ## Task header
 
 ```

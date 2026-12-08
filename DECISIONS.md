@@ -1883,3 +1883,19 @@ hidden-bench instrumentation discrepancies explicit before any future default pr
 **Public sources.** No new geometric method is introduced here. The measured method remains the public
 biharmonic/tension literature cited for `#159`; the interval rule uses Efron & Tibshirani (1993),
 *An Introduction to the Bootstrap*, Chapter 13, as recorded in the `#167` decision.
+
+## 2026-12-08 — One product server: web/gateway plus leadline_service_worker (`#175`, `#188`)
+
+**Decision.** The only product server is the Node `web/gateway` in front of `leadline_service_worker`.
+`tools/viewer/serve.py` and the separate `tension_viewer_recompute --worker` mode are legacy and are to be
+retired by `#188`; `#178` must consume gateway APIs only.
+
+**Reason.** The gateway owns the worker pool, per-worker failure isolation, content-addressed artifact
+cache, runs/jobs, and `/schema` proxied from `leadline params --json`. Keeping the Python viewer server as
+a second endpoint implementation would duplicate security limits, cache semantics, crop behavior, and
+failure handling. Consolidation does not invalidate the #165 hardening requirements: localhost-first bind,
+bounded bodies, exact crop behavior, serialized worker access, and bounded caching must be carried into
+gateway tests.
+
+**Public sources.** No new geometric method or third-party algorithm — this is a service-boundary decision
+based on the implementation evidence recorded in `#175` and the hardening requirements recorded in `#165`.

@@ -9,8 +9,12 @@
 - Touches: CMakeLists.txt, src/main.cpp → src/cli/ (new), tools/_archive/ (only labs listed in the ticket)
 - Executor: agent
 - Filed: 2026-12-08 (audit of the week 2026-11-30 … 2026-12-07)
+- Reopened: 2026-12-08 (audit)
 - Start date: 2026-12-08
-- Completed: 2026-12-08
+
+## Reopened 2026-12-08 (audit)
+
+The build/CLI split is merged, but the stated ≥3× DoD target was not met (1.50× measured), so the ticket cannot remain closed as written. To close it, the author must either accept 1.50× as the new target through a `DECISIONS.md` entry, or approve/schedule the follow-up compile-time work needed to reach the original target.
 
 ## Goal
 A default build compiles the library, the `leadline` CLI and the tests only; labs are opt-in; dead labs from closed tickets are archived; `main.cpp` becomes a thin dispatcher over `src/cli/*.cpp`.
@@ -25,7 +29,7 @@ A default build compiles the library, the `leadline` CLI and the tests only; lab
 - `leadline --version` prints `git describe` instead of `0.0.0 (scaffold)`.
 
 ## Definition of Done
-- [x] Default configure+build time measured before/after in the PR (target: ≥3× faster) — measured; the 3× target was **not** reached. See Result/Diagnostics.
+- [ ] Default configure+build time measured before/after in the PR (target: ≥3× faster) — **target not met: 1.50× measured**. See Result/Diagnostics.
 - [x] All gate commands documented in docs still run (smoke script).
 - [x] archcheck duplication baseline does not grow.
 
@@ -36,10 +40,11 @@ Clean-room, TIN-only, exact predicates, advisory framing — CLAUDE.md §1–§6
 ## Result
 
 Implemented as a build/CLI split, with a measured negative against the 3× wall-clock speed target.
-The default target set now contains only `leadline_core`, the product `leadline` binary, and
-`leadline_tests`. Every lab/gate executable, including the viewer recompute worker, is behind
-`LEADLINE_BUILD_LABS=ON`; the Release CI job is the single CI lane that enables that flag. Demo and
-verification commands moved from `leadline` to the opt-in `leadline-lab` binary.
+The default target set now contains `leadline_core`, the product `leadline` binary, `leadline_tests`,
+and — after integration with #175 — the production `leadline_service_worker`. Every lab/gate executable,
+including the viewer recompute worker, is behind `LEADLINE_BUILD_LABS=ON`; the Release CI job is the
+single CI lane that enables that flag. Demo and verification commands moved from `leadline` to the
+opt-in `leadline-lab` binary.
 
 The measured comparable before/after build time was **70.72 s → 47.00 s (1.50×)** at `-j4`
 (configure: 0.20 s → 0.18 s). The first pre-edit baseline was 47.64 s, but later core/test compile
@@ -57,8 +62,8 @@ checks against the pre-split binary.
 ## How it works
 
 - `CMakeLists.txt` defines `option(LEADLINE_BUILD_LABS ... OFF)`. The entire lab/gate
-  `add_executable` block is inside that option. Outside the option CMake creates only the core library,
-  `leadline`, and `leadline_tests`.
+  `add_executable` block is inside that option. Outside the option CMake creates the core library,
+  `leadline`, `leadline_tests`, and the production `leadline_service_worker` (the worker is not a lab).
 - `src/main.cpp` is a thin dispatcher. `src/cli/commands.{h,cpp}` owns the common command table type,
   help/version output, unknown-command behavior, and dispatch. `src/cli/product_registry.cpp` registers
   the product commands; each product command implementation is in its own `src/cli/*.cpp` file.
@@ -116,10 +121,10 @@ BUILD_DIR=build/labs scripts/regen_gates.sh 010
 archcheck --duplication src
 ```
 
-Target inventory diagnostic: in a labs-off build `ninja -t targets` has link targets only for
-`leadline` and `leadline_tests`; in a labs-on build `leadline-lab`, `headline_gate`,
-`tension_viewer_recompute`, `patch_lab`, `case1_*`, `normal_gap`, and `curvature_gate` are present,
-while the archived `sliver_*` targets are absent.
+Target inventory diagnostic: in a labs-off build `ninja -t targets` has product link targets for
+`leadline`, `leadline_tests`, and `leadline_service_worker`; in a labs-on build `leadline-lab`,
+`headline_gate`, `tension_viewer_recompute`, `patch_lab`, `case1_*`, `normal_gap`, and `curvature_gate`
+are present, while the archived `sliver_*` targets are absent.
 
 Validation for this completion:
 
