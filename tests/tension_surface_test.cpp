@@ -415,3 +415,88 @@ LL_TEST(tension_recompute_exact_originals_and_deterministic)
   writeRecomputeJson(r2Deterministic, s2);
   CHECK(s1.str() == s2.str());
 }
+
+LL_TEST(tension_recompute_crop_preserves_crossing_features_without_clipping)
+{
+  SparseChart chart;
+  chart.scaleX = chart.scaleY = 1.0;
+  chart.contours.push_back(Contour{10.0, {Segment{{-5, 5}, {5, 5}}, Segment{{30, 5}, {40, 5}}}});
+  chart.soundings.push_back(Sounding{{2, 2}, 12.0});
+  chart.soundings.push_back(Sounding{{30, 30}, 12.0});
+  chart.walls.push_back(Wall{{Point{-5, 5}, Point{5, 5}, Point{15, 5}, Point{25, 5}}});
+  chart.depare.push_back(DeparePolygon{5.0, 20.0, {Segment{{-2, -2}, {2, 2}}, Segment{{2, 2}, {2, -2}}}});
+  chart.land.push_back(LandArea{{Segment{Point{30, 30}, Point{35, 30}}}});
+
+  const SparseChart cropped = cropChart(chart, 0.0, 0.0, 10.0, 10.0);
+  REQUIRE(cropped.contours.size() == 1);
+  CHECK(cropped.contours[0].segments.size() == 1);
+  CHECK(cropped.contours[0].segments[0].a.x == -5);
+  CHECK(cropped.contours[0].segments[0].a.y == 5); // selection preserves original endpoints
+  CHECK(cropped.soundings.size() == 1);
+  CHECK(cropped.soundings[0].pos.x == 2);
+  CHECK(cropped.soundings[0].pos.y == 2);
+  REQUIRE(cropped.walls.size() == 1);
+  CHECK(cropped.walls[0].line == std::vector<Point>({Point{-5, 5}, Point{5, 5}, Point{15, 5}}));
+  REQUIRE(cropped.depare.size() == 1);
+  CHECK(cropped.depare[0].zmin == 5.0);
+  CHECK(cropped.land.empty());
+}
+
+LL_TEST(tension_recompute_presets_are_stable_and_unknown_presets_are_rejected)
+{
+  const std::vector<RecomputePreset> &presets = recomputePresets();
+  REQUIRE(!presets.empty());
+  CHECK(findRecomputePreset("us5ny1cm").has_value());
+  CHECK(findRecomputePreset("us5ny1cm")->label == "US5NY1CM harbour");
+  CHECK(!findRecomputePreset("no-such-preset").has_value());
+
+  TensionRecomputeSession session;
+  TensionRecomputeRequest req;
+  req.preset = "no-such-preset";
+  bool rejected = false;
+  try
+  {
+    (void)session.recompute(req);
+  }
+  catch (const std::runtime_error &)
+  {
+    rejected = true;
+  }
+  CHECK(rejected);
+}
+
+LL_TEST(tension_recompute_holdout_populates_comparison_metrics)
+{
+  TensionRecomputeRequest req;
+  req.chartPath = std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart";
+  req.holdoutLevel = 18.2;
+  req.params.densityFactor = 1.0;
+  req.params.minSpacingM = 80.0;
+  req.params.maxSpacingM = 220.0;
+  req.params.maxFreeNodes = 1200;
+  req.params.odtIters = 1;
+  req.params.harmonicWarmIters = 30;
+  req.params.pcgIters = 60;
+
+  TensionRecomputeSession session;
+  const RecomputeOutput out = session.recompute(req);
+  CHECK(out.metrics.hasHoldout);
+  CHECK(out.metrics.holdoutLevel == 18.2);
+  CHECK(std::isfinite(out.metrics.reconMeanM));
+  CHECK(std::isfinite(out.metrics.refMeanM));
+  CHECK(std::isfinite(out.metrics.p95M));
+  CHECK(out.metrics.reconMeanM >= 0.0);
+  CHECK(out.metrics.refMeanM >= 0.0);
+  CHECK(out.maxOriginalDiffM == 0.0);
+
+  bool sawTruth = false, sawNaiveIso = false, sawSynthetic = false;
+  for (const auto &prim : out.scene.prims)
+  {
+    sawTruth = sawTruth || prim.layer == "truth/holdout";
+    sawNaiveIso = sawNaiveIso || prim.layer == "naive/isobath";
+    sawSynthetic = sawSynthetic || prim.layer == "synthetic/live";
+  }
+  CHECK(sawTruth);
+  CHECK(sawNaiveIso);
+  CHECK(sawSynthetic);
+}

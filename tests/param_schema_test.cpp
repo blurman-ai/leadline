@@ -1,4 +1,5 @@
 #include <sstream>
+#include <stdexcept>
 #include <string>
 
 #include "params/param_schema.h"
@@ -104,4 +105,55 @@ LL_TEST(param_schema_iso_header_carries_method_hash_and_version)
   CHECK(out.str().find("ISO 100 1000 2000\n") == 0);
   CHECK(out.str().find("META method=tension params_hash=" + provenance.paramsHash +
                        " git_describe=" + provenance.gitDescribe + "\n") != std::string::npos);
+}
+
+LL_TEST(param_schema_json_parser_reads_nested_values_and_escapes)
+{
+  const leadline::params::JsonValue root = leadline::params::parseJson(
+      R"({"num":-1.25e2,"yes":true,"no":false,"nothing":null,"text":"a\nb\u0041","arr":[1,{"x":"y"}],"empty":{}})");
+  REQUIRE(root.kind == leadline::params::JsonKind::Object);
+  CHECK(root.object.at("num").number == -125.0);
+  CHECK(root.object.at("yes").boolean);
+  CHECK(!root.object.at("no").boolean);
+  CHECK(root.object.at("nothing").kind == leadline::params::JsonKind::Null);
+  CHECK(root.object.at("text").string == std::string("a\nbA"));
+  REQUIRE(root.object.at("arr").array.size() == 2);
+  CHECK(root.object.at("arr").array[0].number == 1.0);
+  CHECK(root.object.at("arr").array[1].object.at("x").string == "y");
+  CHECK(root.object.at("empty").object.empty());
+}
+
+LL_TEST(param_schema_apply_params_json_typed_values_and_errors)
+{
+  leadline::SurfaceParams params;
+  const leadline::params::JsonValue update =
+      leadline::params::parseJson(R"({"tensionScale":3.5,"pcgIters":77,"navierContours":false})");
+  leadline::params::applyParamsJson(params, leadline::params::ParamGroup::Tension, update);
+  CHECK(params.tension.tensionScale == 3.5);
+  CHECK(params.tension.pcgIters == 77);
+  CHECK(!params.tension.navierContours);
+
+  bool wrongType = false;
+  try
+  {
+    leadline::params::applyParamsJson(params, leadline::params::ParamGroup::Tension,
+                                      leadline::params::parseJson(R"({"tensionScale":"3.5"})"));
+  }
+  catch (const std::invalid_argument &)
+  {
+    wrongType = true;
+  }
+  CHECK(wrongType);
+
+  bool unknown = false;
+  try
+  {
+    leadline::params::applyParamsJson(params, leadline::params::ParamGroup::Tension,
+                                      leadline::params::parseJson(R"({"mystery":1})"));
+  }
+  catch (const std::invalid_argument &)
+  {
+    unknown = true;
+  }
+  CHECK(unknown);
 }

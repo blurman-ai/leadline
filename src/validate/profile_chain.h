@@ -42,10 +42,20 @@ struct ProfileResult
   double hydxsZ = 0.0, hydxsD = 0.0;
 };
 
-// Evaluate the predicate on the transect centered at (cx,cy), unit direction (nx,ny), half-length H
-// (grid meters). Reads only the product TIN (sampleDepth) — chart-only, oracle-legal at any caller.
-[[nodiscard]] ProfileResult evalProfile(const TinField &tin, const Dcel &dcel, const Quantizer &quant, double cx,
-                                        double cy, double nx, double ny, double H);
+// One transect in world coordinates: center, unit direction, half-length (meters).
+struct ProfileQuery
+{
+  double cx = 0.0;
+  double cy = 0.0;
+  double nx = 1.0;
+  double ny = 0.0;
+  double halfLenM = 100.0;
+};
+
+// Evaluate the predicate on `query`. Reads only the product TIN (sampleDepth) — chart-only,
+// oracle-legal at any caller.
+[[nodiscard]] ProfileResult evalProfile(const TinField &tin, const Dcel &dcel, const Quantizer &quant,
+                                        const ProfileQuery &query);
 
 // A transect COUNTS as a channel profile: both shoulders unclipped, rimDelta <= rimTol, cutDepth >=
 // minCut (task #142 §2).
@@ -89,10 +99,21 @@ struct SeedOutcome
   Chain chain;
 };
 
+// Numeric/behavioral parameters of one chain walk (kept together: the scan, the seed, and both
+// one-way walks must see exactly the same predicate).
+struct ChainParams
+{
+  double halfLenM = 200.0;
+  double rimTolM = 2.0;
+  double minCutM = 1.0;
+  double stepM = 50.0;
+  ChainOrient orient = ChainOrient::Prev;
+};
+
 // Seed at the pocket's area-weighted centroid, scan for its passing direction, then greedily chain
-// both ways by stepM, re-centering/re-testing at each step (task #142 §3 Block C).
-[[nodiscard]] SeedOutcome chainForPocket(const Stage4Mesh &mesh, int pocketId, const std::vector<int> &pocket, double H,
-                                         double rimTol, double minCut, double stepM, ChainOrient orient);
+// both ways by params.stepM, re-centering/re-testing at each step (task #142 §3 Block C).
+[[nodiscard]] SeedOutcome chainForPocket(const Stage4Mesh &mesh, int pocketId, const std::vector<int> &pocket,
+                                         const ChainParams &params);
 
 // Chains as quantized polylines, for the face-set промер's shared sampler (face_set.h).
 [[nodiscard]] std::vector<std::vector<Point>> chainsToPolys(const Stage4Mesh &mesh, const std::vector<Chain> &chains);

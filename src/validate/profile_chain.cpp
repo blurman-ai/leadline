@@ -29,16 +29,15 @@ struct Transect
   double deepVal = 0.0;
 };
 
-Transect sampleTransect(const TinField &tin, const Dcel &dcel, const Quantizer &quant, double cx, double cy, double nx,
-                        double ny, double H)
+Transect sampleTransect(const TinField &tin, const Dcel &dcel, const Quantizer &quant, const ProfileQuery &query)
 {
   Transect t;
-  const int n = static_cast<int>(H);
+  const int n = static_cast<int>(query.halfLenM);
   for (int i = -n; i <= n; ++i)
   {
     const double si = static_cast<double>(i);
     t.s.push_back(si);
-    t.d.push_back(sampleDepth(tin, dcel, quant.toGrid(cx + si * nx, cy + si * ny)));
+    t.d.push_back(sampleDepth(tin, dcel, quant.toGrid(query.cx + si * query.nx, query.cy + si * query.ny)));
   }
   for (std::size_t i = 0; i < t.d.size(); ++i)
   {
@@ -62,38 +61,50 @@ struct HydxsPick
 // the deepest sample in 0.05 m steps; wet span = contiguous samples deeper than z around the
 // deepest; D = area/width. The sweep stops when the span reaches the transect end or a hull gap —
 // beyond that D is edge-truncated, not a channel measure. The argmax level IS the rim level.
-std::optional<HydxsPick> hydxsArgmax(const Transect &t)
+void expandWetSpan(const Transect &t, double z, int &lo, int &hi)
 {
   const int n = static_cast<int>(t.d.size());
+  while (lo > 0 && t.d[static_cast<std::size_t>(lo - 1)] && *t.d[static_cast<std::size_t>(lo - 1)] > z)
+  {
+    --lo;
+  }
+  while (hi < n - 1 && t.d[static_cast<std::size_t>(hi + 1)] && *t.d[static_cast<std::size_t>(hi + 1)] > z)
+  {
+    ++hi;
+  }
+}
+
+bool spanBlocked(const Transect &t, int lo, int hi)
+{
+  const int n = static_cast<int>(t.d.size());
+  return lo == 0 || hi == n - 1 || !t.d[static_cast<std::size_t>(lo - 1)] || !t.d[static_cast<std::size_t>(hi + 1)];
+}
+
+double wetArea(const Transect &t, int lo, int hi, double z)
+{
+  double area = 0.0;
+  for (int i = lo; i < hi; ++i)
+  {
+    area += 0.5 * (std::max(0.0, *t.d[static_cast<std::size_t>(i)] - z) +
+                   std::max(0.0, *t.d[static_cast<std::size_t>(i + 1)] - z));
+  }
+  return area;
+}
+
+std::optional<HydxsPick> hydxsArgmax(const Transect &t)
+{
   HydxsPick best;
   int lo = t.deepIdx, hi = t.deepIdx;
   for (double z = t.deepVal - 0.05;; z -= 0.05)
   {
-    while (lo > 0 && t.d[static_cast<std::size_t>(lo - 1)] && *t.d[static_cast<std::size_t>(lo - 1)] > z)
-    {
-      --lo;
-    }
-    while (hi < n - 1 && t.d[static_cast<std::size_t>(hi + 1)] && *t.d[static_cast<std::size_t>(hi + 1)] > z)
-    {
-      ++hi;
-    }
-    if (lo == 0 || hi == n - 1 || !t.d[static_cast<std::size_t>(lo - 1)] || !t.d[static_cast<std::size_t>(hi + 1)])
+    expandWetSpan(t, z, lo, hi);
+    if (spanBlocked(t, lo, hi))
     {
       break;
     }
     const double width = t.s[static_cast<std::size_t>(hi)] - t.s[static_cast<std::size_t>(lo)];
-    if (width <= 0.0)
-    {
-      continue;
-    }
-    double area = 0.0;
-    for (int i = lo; i < hi; ++i)
-    {
-      area += 0.5 * (std::max(0.0, *t.d[static_cast<std::size_t>(i)] - z) +
-                     std::max(0.0, *t.d[static_cast<std::size_t>(i + 1)] - z));
-    }
-    const double dz = area / width;
-    if (dz > best.D)
+    const double dz = width > 0.0 ? wetArea(t, lo, hi, z) / width : 0.0;
+    if (width > 0.0 && dz > best.D)
     {
       best = {z, dz, lo, hi};
     }
@@ -156,28 +167,12 @@ Bank bankBeyond(const Transect &t, double crossS, int dirSign)
   return b;
 }
 
-} // namespace
-
-ProfileResult evalProfile(const TinField &tin, const Dcel &dcel, const Quantizer &quant, double cx, double cy,
-                          double nx, double ny, double H)
+void fillHydxsProfile(ProfileResult &r, const Transect &t, const HydxsPick &hx)
 {
-  ProfileResult r;
-  const Transect t = sampleTransect(tin, dcel, quant, cx, cy, nx, ny, H);
-  const int n = static_cast<int>(t.d.size());
-  if (t.deepIdx <= 0 || t.deepIdx >= n - 1)
-  {
-    return r;
-  }
-  r.deepestDepth = t.deepVal;
-  const std::optional<HydxsPick> hx = hydxsArgmax(t);
-  if (!hx)
-  {
-    return r;
-  }
-  r.hydxsZ = hx->z;
-  r.hydxsD = hx->D;
-  const double crossL = interpCross(t, hx->lo - 1, hx->lo, hx->z);
-  const double crossR = interpCross(t, hx->hi, hx->hi + 1, hx->z);
+  r.hydxsZ = hx.z;
+  r.hydxsD = hx.D;
+  const double crossL = interpCross(t, hx.lo - 1, hx.lo, hx.z);
+  const double crossR = interpCross(t, hx.hi, hx.hi + 1, hx.z);
   r.width = crossR - crossL;
   r.centerOffSigned = 0.5 * (crossL + crossR);
   const Bank bl = bankBeyond(t, crossL, -1);
@@ -192,6 +187,26 @@ ProfileResult evalProfile(const TinField &tin, const Dcel &dcel, const Quantizer
     r.cutDepth = t.deepVal - std::max(bl.level, br.level);
   }
   r.ok = true;
+}
+
+} // namespace
+
+ProfileResult evalProfile(const TinField &tin, const Dcel &dcel, const Quantizer &quant, const ProfileQuery &query)
+{
+  ProfileResult r;
+  const Transect t = sampleTransect(tin, dcel, quant, query);
+  const int n = static_cast<int>(t.d.size());
+  if (t.deepIdx <= 0 || t.deepIdx >= n - 1)
+  {
+    return r;
+  }
+  r.deepestDepth = t.deepVal;
+  const std::optional<HydxsPick> hx = hydxsArgmax(t);
+  if (!hx)
+  {
+    return r;
+  }
+  fillHydxsProfile(r, t, *hx);
   return r;
 }
 
@@ -217,47 +232,80 @@ struct AxialMean
   [[nodiscard]] double rad() const { return 0.5 * std::atan2(sumSin, sumCos); }
 };
 
+struct EdgeDirectionQuery
+{
+  const Stage4Mesh *mesh = nullptr;
+  double wx = 0.0;
+  double wy = 0.0;
+  double radiusM = 0.0;
+  bool useWindow = false;
+  double winLo = 0.0;
+  double winHi = 0.0;
+};
+
+struct WorldEdgeEnds
+{
+  double ox = 0.0, oy = 0.0, dx = 0.0, dy = 0.0;
+  int origin = -1, dest = -1;
+};
+
+WorldEdgeEnds worldEdgeEnds(const Stage4Mesh &mesh, int he)
+{
+  const Dcel &dcel = mesh.dcel;
+  const HalfEdge &e = dcel.halfEdges[static_cast<std::size_t>(he)];
+  const int dst = halfEdgeDest(dcel, he);
+  const Point &ov = dcel.vertices[static_cast<std::size_t>(e.origin)];
+  const Point &dv = dcel.vertices[static_cast<std::size_t>(dst)];
+  return {mesh.quant.toWorldX(ov.x),
+          mesh.quant.toWorldY(ov.y),
+          mesh.quant.toWorldX(dv.x),
+          mesh.quant.toWorldY(dv.y),
+          e.origin,
+          dst};
+}
+
+void accumulateBoundingEdge(const EdgeDirectionQuery &q, int he, AxialMean &filt, AxialMean &all)
+{
+  const Stage4Mesh &mesh = *q.mesh;
+  const HalfEdge &e = mesh.dcel.halfEdges[static_cast<std::size_t>(he)];
+  if (!e.constrained || e.wall)
+  {
+    return;
+  }
+  const WorldEdgeEnds w = worldEdgeEnds(mesh, he);
+  if (std::hypot(0.5 * (w.ox + w.dx) - q.wx, 0.5 * (w.oy + w.dy) - q.wy) > q.radiusM)
+  {
+    return;
+  }
+  const double ex = w.dx - w.ox, ey = w.dy - w.oy;
+  const double length = std::hypot(ex, ey);
+  if (length <= 0.0)
+  {
+    return;
+  }
+  all.add(ex, ey, length);
+  const double dm =
+      0.5 * (mesh.tin.depth[static_cast<std::size_t>(w.origin)] + mesh.tin.depth[static_cast<std::size_t>(w.dest)]);
+  if (q.useWindow && dm > q.winLo && dm < q.winHi)
+  {
+    filt.add(ex, ey, length);
+  }
+}
+
 // Bounding-edge direction at (wx, wy): axial mean over constrained non-wall edges with midpoint
-// within R. When a rim depth window (winLo, winHi) is given, keep only edges whose mean endpoint
+// within radiusM. When a rim depth window (winLo, winHi) is given, keep only edges whose mean endpoint
 // depth lies inside it — the deepening's OWN bounding isobaths, excluding the coastline and
 // ambient-level contours (v1's unfiltered mean was hijacked by the coastline at the harbour mouth).
 // Falls back to the unfiltered mean when no rim edge is in range.
-double boundingEdgeDirectionRad(const Stage4Mesh &mesh, double wx, double wy, double R, bool useWin, double winLo,
-                                double winHi)
+double boundingEdgeDirectionRad(const EdgeDirectionQuery &q)
 {
   AxialMean filt, all;
-  const Dcel &dcel = mesh.dcel;
-  for (std::size_t he = 0; he < dcel.halfEdges.size(); ++he)
+  const std::size_t nhe = q.mesh->dcel.halfEdges.size();
+  for (std::size_t he = 0; he < nhe; ++he)
   {
-    const HalfEdge &e = dcel.halfEdges[he];
-    if (!e.constrained || e.wall)
-    {
-      continue;
-    }
-    const int dst = halfEdgeDest(dcel, static_cast<int>(he));
-    const Point &ov = dcel.vertices[static_cast<std::size_t>(e.origin)];
-    const Point &dv = dcel.vertices[static_cast<std::size_t>(dst)];
-    const double ox = mesh.quant.toWorldX(ov.x), oy = mesh.quant.toWorldY(ov.y);
-    const double dx = mesh.quant.toWorldX(dv.x), dy = mesh.quant.toWorldY(dv.y);
-    if (std::hypot(0.5 * (ox + dx) - wx, 0.5 * (oy + dy) - wy) > R)
-    {
-      continue;
-    }
-    const double ex = dx - ox, ey = dy - oy;
-    const double length = std::hypot(ex, ey);
-    if (length <= 0.0)
-    {
-      continue;
-    }
-    all.add(ex, ey, length);
-    const double dm =
-        0.5 * (mesh.tin.depth[static_cast<std::size_t>(e.origin)] + mesh.tin.depth[static_cast<std::size_t>(dst)]);
-    if (useWin && dm > winLo && dm < winHi)
-    {
-      filt.add(ex, ey, length);
-    }
+    accumulateBoundingEdge(q, static_cast<int>(he), filt, all);
   }
-  const AxialMean &use = (useWin && !filt.empty()) ? filt : all;
+  const AxialMean &use = (q.useWindow && !filt.empty()) ? filt : all;
   return use.empty() ? 0.0 : use.rad();
 }
 
@@ -273,20 +321,21 @@ double isoDirAt(const Stage4Mesh &mesh, double wx, double wy, const ProfileResul
 {
   const double lo = prof.hydxsZ + kRimMarginM;
   const double hi = prof.deepestDepth - kRimMarginM;
-  return boundingEdgeDirectionRad(mesh, wx, wy, kBoundingEdgeR, hi > lo, lo, hi);
+  return boundingEdgeDirectionRad(EdgeDirectionQuery{&mesh, wx, wy, kBoundingEdgeR, hi > lo, lo, hi});
 }
 
 // Deterministic axial direction scan: orientation FROM the proven profile (author's design); among
 // directions whose profile passes the predicate, pick the largest cutDepth; if none passes, report
 // the best unclipped profile with pass=false (numbers, not a detection).
-ScanPick directionScan(const Stage4Mesh &mesh, double cx, double cy, double H, double rimTol, double minCut)
+ScanPick directionScan(const Stage4Mesh &mesh, double cx, double cy, const ChainParams &params)
 {
   ScanPick best, bestAny;
   for (int k = 0; k < kScanDirs; ++k)
   {
     const double th = M_PI * k / kScanDirs;
-    const ProfileResult r = evalProfile(mesh.tin, mesh.dcel, mesh.quant, cx, cy, std::cos(th), std::sin(th), H);
-    if (passesPredicate(r, rimTol, minCut) && (!best.pass || r.cutDepth > best.prof.cutDepth))
+    const ProfileResult r =
+        evalProfile(mesh.tin, mesh.dcel, mesh.quant, ProfileQuery{cx, cy, std::cos(th), std::sin(th), params.halfLenM});
+    if (passesPredicate(r, params.rimTolM, params.minCutM) && (!best.pass || r.cutDepth > best.prof.cutDepth))
     {
       best = {true, th, r};
     }
@@ -332,29 +381,65 @@ std::array<double, 2> pocketCentroid(const Stage4Mesh &mesh, const std::vector<i
   return sumA > 0.0 ? std::array<double, 2>{sumX / sumA, sumY / sumA} : std::array<double, 2>{0.0, 0.0};
 }
 
+struct ChainWalk
+{
+  const Stage4Mesh *mesh = nullptr;
+  double seedX = 0.0;
+  double seedY = 0.0;
+  double initialDirRad = 0.0;
+  const ChainParams *params = nullptr;
+  int dirSign = +1;
+};
+
+struct ChainCursor
+{
+  double x = 0.0;
+  double y = 0.0;
+  double dirRad = 0.0;
+  std::vector<ChainPoint> points;
+};
+
+void acceptChainPoint(const ChainWalk &walk, double profileDirRad, const ProfileResult &r, ChainCursor &cursor)
+{
+  const Stage4Mesh &mesh = *walk.mesh;
+  const double detX = cursor.x + r.centerOffSigned * std::cos(profileDirRad);
+  const double detY = cursor.y + r.centerOffSigned * std::sin(profileDirRad);
+  const double iso = alignAxial(isoDirAt(mesh, detX, detY, r), cursor.dirRad);
+  cursor.points.push_back({detX, detY, cursor.dirRad * kDegPerRad, iso * kDegPerRad, r.cutDepth, r.rimDelta});
+  cursor.x = detX;
+  cursor.y = detY;
+  if (walk.params->orient == ChainOrient::Iso)
+  {
+    cursor.dirRad = iso;
+  }
+}
+
 // Greedy walk in ONE direction (dirSign = +1 forward / -1 backward) from an accepted seed. Advances
 // by stepM every iteration regardless of pass/fail (a transect may fail once and resume); re-centers
 // on the detected deepening center at each pass; direction updates on a PASS per orient; the iso
 // candidate is sign-aligned to the walk (alignAxial). Stops after kFailStop consecutive failures or
 // when the walk exits the hull.
-std::vector<ChainPoint> walkChain(const Stage4Mesh &mesh, double seedX, double seedY, double initialDirRad, double H,
-                                  double rimTol, double minCut, double stepM, ChainOrient orient, int dirSign)
+bool advanceChainCursor(const ChainWalk &walk, ChainCursor &cursor)
 {
-  std::vector<ChainPoint> out;
-  double curX = seedX, curY = seedY;
-  double curDir = initialDirRad;
+  const ChainParams &params = *walk.params;
+  cursor.x += walk.dirSign * params.stepM * std::cos(cursor.dirRad);
+  cursor.y += walk.dirSign * params.stepM * std::sin(cursor.dirRad);
+  const Stage4Mesh &mesh = *walk.mesh;
+  return static_cast<bool>(sampleDepth(mesh.tin, mesh.dcel, mesh.quant.toGrid(cursor.x, cursor.y)));
+}
+
+std::vector<ChainPoint> walkChain(const ChainWalk &walk)
+{
+  ChainCursor cursor{walk.seedX, walk.seedY, walk.initialDirRad, {}};
+  const Stage4Mesh &mesh = *walk.mesh;
+  const ChainParams &params = *walk.params;
   int consecFail = 0;
-  while (true)
+  while (advanceChainCursor(walk, cursor))
   {
-    curX += dirSign * stepM * std::cos(curDir);
-    curY += dirSign * stepM * std::sin(curDir);
-    if (!sampleDepth(mesh.tin, mesh.dcel, mesh.quant.toGrid(curX, curY)))
-    {
-      break;
-    }
-    const double pd = curDir + M_PI / 2.0;
-    const ProfileResult r = evalProfile(mesh.tin, mesh.dcel, mesh.quant, curX, curY, std::cos(pd), std::sin(pd), H);
-    if (!passesPredicate(r, rimTol, minCut))
+    const double pd = cursor.dirRad + M_PI / 2.0;
+    const ProfileResult r = evalProfile(mesh.tin, mesh.dcel, mesh.quant,
+                                        ProfileQuery{cursor.x, cursor.y, std::cos(pd), std::sin(pd), params.halfLenM});
+    if (!passesPredicate(r, params.rimTolM, params.minCutM))
     {
       ++consecFail;
       if (consecFail >= kFailStop)
@@ -364,18 +449,38 @@ std::vector<ChainPoint> walkChain(const Stage4Mesh &mesh, double seedX, double s
       continue;
     }
     consecFail = 0;
-    const double detX = curX + r.centerOffSigned * std::cos(pd);
-    const double detY = curY + r.centerOffSigned * std::sin(pd);
-    const double iso = alignAxial(isoDirAt(mesh, detX, detY, r), curDir);
-    out.push_back({detX, detY, curDir * kDegPerRad, iso * kDegPerRad, r.cutDepth, r.rimDelta});
-    curX = detX;
-    curY = detY;
-    if (orient == ChainOrient::Iso)
+    acceptChainPoint(walk, pd, r, cursor);
+  }
+  return cursor.points;
+}
+
+} // namespace
+
+namespace
+{
+
+std::vector<int> floodPitPocket(const Dcel &dcel, const std::vector<int> &cls, int seed, std::vector<char> &seen)
+{
+  std::vector<int> pocket;
+  std::vector<int> stack{seed};
+  seen[static_cast<std::size_t>(seed)] = 1;
+  while (!stack.empty())
+  {
+    const int cur = stack.back();
+    stack.pop_back();
+    pocket.push_back(cur);
+    for (int k = 0; k < 3; ++k)
     {
-      curDir = iso;
+      const int g = neighborFace(dcel, 3 * cur + k);
+      if (g >= 0 && cls[static_cast<std::size_t>(g)] == 1 && !seen[static_cast<std::size_t>(g)])
+      {
+        seen[static_cast<std::size_t>(g)] = 1;
+        stack.push_back(g);
+      }
     }
   }
-  return out;
+  std::sort(pocket.begin(), pocket.end());
+  return pocket;
 }
 
 } // namespace
@@ -386,41 +491,49 @@ std::vector<std::vector<int>> pitPockets(const Dcel &dcel, const std::vector<int
   std::vector<char> seen(cls.size(), 0);
   for (int f = 0; f < static_cast<int>(cls.size()); ++f)
   {
-    if (cls[static_cast<std::size_t>(f)] != 1 || seen[static_cast<std::size_t>(f)])
+    if (cls[static_cast<std::size_t>(f)] == 1 && !seen[static_cast<std::size_t>(f)])
     {
-      continue;
+      pockets.push_back(floodPitPocket(dcel, cls, f, seen));
     }
-    std::vector<int> pocket;
-    std::vector<int> stack{f};
-    seen[static_cast<std::size_t>(f)] = 1;
-    while (!stack.empty())
-    {
-      const int cur = stack.back();
-      stack.pop_back();
-      pocket.push_back(cur);
-      for (int k = 0; k < 3; ++k)
-      {
-        const int g = neighborFace(dcel, 3 * cur + k);
-        if (g >= 0 && cls[static_cast<std::size_t>(g)] == 1 && !seen[static_cast<std::size_t>(g)])
-        {
-          seen[static_cast<std::size_t>(g)] = 1;
-          stack.push_back(g);
-        }
-      }
-    }
-    std::sort(pocket.begin(), pocket.end());
-    pockets.push_back(pocket);
   }
   return pockets;
 }
 
-SeedOutcome chainForPocket(const Stage4Mesh &mesh, int pocketId, const std::vector<int> &pocket, double H,
-                           double rimTol, double minCut, double stepM, ChainOrient orient)
+namespace
+{
+
+std::vector<ChainPoint> chainAroundSeed(const ChainWalk &walk, const ProfileResult &r)
+{
+  ChainWalk backward = walk;
+  backward.dirSign = -1;
+  const std::vector<ChainPoint> back = walkChain(backward);
+  const std::vector<ChainPoint> fwd = walkChain(walk);
+  std::vector<ChainPoint> points;
+  points.reserve(back.size() + fwd.size() + 1);
+  for (auto it = back.rbegin(); it != back.rend(); ++it)
+  {
+    points.push_back(*it);
+  }
+  const double sx = walk.seedX, sy = walk.seedY;
+  const double chainDirRad = walk.initialDirRad;
+  const double seedIso = alignAxial(isoDirAt(*walk.mesh, sx, sy, r), chainDirRad);
+  points.push_back({sx, sy, chainDirRad * kDegPerRad, seedIso * kDegPerRad, r.cutDepth, r.rimDelta});
+  for (const ChainPoint &pt : fwd)
+  {
+    points.push_back(pt);
+  }
+  return points;
+}
+
+} // namespace
+
+SeedOutcome chainForPocket(const Stage4Mesh &mesh, int pocketId, const std::vector<int> &pocket,
+                           const ChainParams &params)
 {
   SeedOutcome o;
   o.chain.seedPocket = pocketId;
   o.seed = pocketCentroid(mesh, pocket);
-  o.scan = directionScan(mesh, o.seed[0], o.seed[1], H, rimTol, minCut);
+  o.scan = directionScan(mesh, o.seed[0], o.seed[1], params);
   if (!o.scan.pass)
   {
     return o;
@@ -430,19 +543,7 @@ SeedOutcome chainForPocket(const Stage4Mesh &mesh, int pocketId, const std::vect
   const ProfileResult &r = o.scan.prof;
   const double sx = o.seed[0] + r.centerOffSigned * std::cos(pd);
   const double sy = o.seed[1] + r.centerOffSigned * std::sin(pd);
-  const std::vector<ChainPoint> back = walkChain(mesh, sx, sy, o.chainDirRad, H, rimTol, minCut, stepM, orient, -1);
-  const std::vector<ChainPoint> fwd = walkChain(mesh, sx, sy, o.chainDirRad, H, rimTol, minCut, stepM, orient, +1);
-  o.chain.points.reserve(back.size() + fwd.size() + 1);
-  for (auto it = back.rbegin(); it != back.rend(); ++it)
-  {
-    o.chain.points.push_back(*it);
-  }
-  const double seedIso = alignAxial(isoDirAt(mesh, sx, sy, r), o.chainDirRad);
-  o.chain.points.push_back({sx, sy, o.chainDirRad * kDegPerRad, seedIso * kDegPerRad, r.cutDepth, r.rimDelta});
-  for (const ChainPoint &pt : fwd)
-  {
-    o.chain.points.push_back(pt);
-  }
+  o.chain.points = chainAroundSeed(ChainWalk{&mesh, sx, sy, o.chainDirRad, &params, +1}, r);
   return o;
 }
 

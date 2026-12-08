@@ -325,3 +325,128 @@ LL_TEST(strip_bench_component_coverage_arc_fraction)
   CHECK(std::abs(rows[0].fraction - 0.5) < 1e-12);
   CHECK(coverageByReferenceComponent(CoverageMeasureInput{&refs, nullptr, &q, 10.0, 1.0}).empty());
 }
+
+// #157 probe contract: exploding the bench into rows must not become a second measurement. The
+// bracketed rows in each direction reproduce the bench's own populations and means exactly (up to
+// floating-point summation order), and their situational features stay physically meaningful.
+LL_TEST(strip_bench_probe_rows_reproduce_summary_and_features)
+{
+  StripBenchOptions opts;
+  opts.sampleStepM = 20.0;
+  const StripBenchResult bench = runCurvyBenchmark(opts);
+  REQUIRE(bench.mesh.has_value());
+  REQUIRE(bench.haveStrip);
+
+  const std::vector<StripProbeSample> rows = probeStripSamples(bench, opts.sampleStepM);
+  REQUIRE(!rows.empty());
+  int n0 = 0, n1 = 0;
+  double sum0 = 0.0, sum1 = 0.0;
+  bool sawDirection0 = false, sawDirection1 = false;
+  for (const StripProbeSample &row : rows)
+  {
+    CHECK(row.devM >= 0.0);
+    CHECK(row.widthM >= 0.0);
+    CHECK(row.sndDistM >= 0.0);
+    CHECK(row.u >= -1e-12 && row.u <= 1.0 + 1e-12);
+    if (row.direction == 0)
+    {
+      sawDirection0 = true;
+      CHECK(row.refComp >= 0);
+      if (row.bracketed)
+      {
+        ++n0;
+        sum0 += row.devM;
+        CHECK(row.branchShallow >= 1);
+        CHECK(row.branchDeep >= 1);
+      }
+    }
+    else
+    {
+      sawDirection1 = true;
+      CHECK(row.direction == 1);
+      CHECK(row.refComp >= 0);
+      if (row.bracketed)
+      {
+        ++n1;
+        sum1 += row.devM;
+      }
+    }
+  }
+  CHECK(sawDirection0);
+  CHECK(sawDirection1);
+  CHECK(n0 == bench.reconBracketed.n);
+  CHECK(n1 == bench.refBracketed.n);
+  REQUIRE(n0 > 0);
+  REQUIRE(n1 > 0);
+  CHECK(std::abs(sum0 / n0 - bench.reconBracketed.mean) < 1e-9);
+  CHECK(std::abs(sum1 / n1 - bench.refBracketed.mean) < 1e-9);
+
+  const SparseChart real = readChart(LEADLINE_FIXTURES_DIR "/real/enc_us5ny1cm_sub.chart");
+  const StripBenchResult unbracketed = runStripBenchmark(real);
+  REQUIRE(unbracketed.mesh.has_value());
+  CHECK(!unbracketed.haveStrip);
+  CHECK(probeStripSamples(unbracketed, 20.0).empty());
+}
+
+// The bench measures whichever densification product it is asked to measure. StripRefine and
+// StripRelax expose their own stats and appended-node provenance; both still reconstruct the hidden
+// rung through the product TIN rather than through a side-channel oracle.
+LL_TEST(strip_bench_strip_modes_report_provenance_and_reconstruct)
+{
+  for (const StripDensify mode : {StripDensify::StripRefine, StripDensify::StripRelax})
+  {
+    StripBenchOptions opts;
+    opts.sampleStepM = 20.0;
+    opts.densify = mode;
+    const StripBenchResult r = runCurvyBenchmark(opts);
+    REQUIRE(r.mesh.has_value());
+    REQUIRE(r.stripStats.has_value());
+    CHECK(r.steinerNodes.size() == r.steinerDepth.size());
+    CHECK(!r.reconstruction.empty());
+    CHECK(r.reconBracketed.n > 0);
+    if (mode == StripDensify::StripRelax)
+    {
+      REQUIRE(r.relaxStats.has_value());
+      CHECK(r.relaxStats->bracketViolations == 0);
+    }
+    else
+    {
+      CHECK(!r.relaxStats.has_value());
+    }
+  }
+}
+
+// Tension mode is a distinct product surface: free vertices are appended after the chart-pure
+// originals, originals stay pinned, and the hidden-rung reconstruction still comes from that mesh.
+LL_TEST(strip_bench_tension_mode_builds_product_surface)
+{
+  StripBenchOptions opts;
+  opts.sampleStepM = 20.0;
+  opts.densify = StripDensify::Tension;
+  opts.tensionParams.odtIters = 1;
+  opts.tensionParams.harmonicWarmIters = 40;
+  opts.tensionParams.pcgIters = 80;
+  const StripBenchResult r = runCurvyBenchmark(opts);
+  REQUIRE(r.mesh.has_value());
+  CHECK(!r.steinerNodes.empty());
+  CHECK(r.steinerNodes.size() == r.steinerDepth.size());
+  CHECK(!r.reconstruction.empty());
+  CHECK(r.reconBracketed.n > 0);
+  CHECK(r.reconBracketed.mean >= 0.0);
+}
+
+// The exact-edge reconstruction probe follows the same bench pipeline but emits exact exact-level
+// mesh edges. On this synthetic scene it must remain deterministic and populated.
+LL_TEST(strip_bench_exact_level_edges_reconstruction_is_deterministic)
+{
+  StripBenchOptions opts;
+  opts.sampleStepM = 20.0;
+  opts.exactLevelEdges = true;
+  const StripBenchResult a = runCurvyBenchmark(opts);
+  const StripBenchResult b = runCurvyBenchmark(opts);
+  REQUIRE(a.mesh.has_value());
+  CHECK(!a.reconstruction.empty());
+  CHECK(a.reconBracketed.n > 0);
+  CHECK(a.reconstruction.size() == b.reconstruction.size());
+  CHECK(sameStats(a.reconBracketed, b.reconBracketed));
+}
