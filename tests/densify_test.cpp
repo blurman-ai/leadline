@@ -289,6 +289,9 @@ LL_TEST(densify_surface_tension_resolves_wall_depth_placeholders)
     CHECK(surface.input.depth[i] >= 10.0 && surface.input.depth[i] <= 14.0);
   }
   CHECK(wallNodes > 0);
+  CHECK(surface.tensionStats.wallNodes == wallNodes);
+  CHECK(surface.tensionStats.wallDepthPlaceholders == wallNodes);
+  CHECK(surface.tensionStats.wallDepthResolved == wallNodes);
 }
 
 // #171: ISO2 carries per-segment mean/min confidence and refuses unlabelled geometry rather than
