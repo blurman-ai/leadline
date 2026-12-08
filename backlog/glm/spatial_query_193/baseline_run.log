@@ -1,0 +1,32 @@
+start=2026-12-08T19:45:36+03:00
+ 19:45:36 up 1 day,  8:01,  4 users,  load average: 5.83, 5.25, 4.94
+rc=0 end=2026-12-08T20:22:42+03:00
+headline_stage4 phase load+window        cpu=0.2s
+headline_stage4 phase naive-surface      cpu=1007.1s
+headline_stage4 phase product-surface    cpu=1155.4s
+headline_stage4 phase confidence-field   cpu=0.4s
+headline_stage4 phase emit-plan+truth    cpu=0.8s
+headline_stage4 case=GR3 source=1428 naive=16232 product=16443 truth=74049 profile_rows=177
+	Command being timed: "./build/release/headline_stage4 --chart data/enc/crossband/GR3CFQQK.chart --truth-chart data/enc/crossband/GR5QQK01.chart --out /tmp/gr3-canonical.rows --label GR3 --surface canonical"
+	User time (seconds): 2163.89
+	System time (seconds): 0.39
+	Percent of CPU this job got: 97%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 37:05.44
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 156792
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 49245
+	Voluntary context switches: 152
+	Involuntary context switches: 148370
+	Swaps: 0
+	File system inputs: 8
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
