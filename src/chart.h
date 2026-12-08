@@ -23,11 +23,24 @@ struct DeparePolygon
   std::vector<Segment> boundary;
 };
 
-// Wall/quay as break-line (polyline on integer grid).
+// Source type of a hard land/water construction line. The ingester writes it; geometry never guesses it.
+enum class WallType : int
+{
+  Coastline = 0,
+  Quay = 1,
+};
+
+// Wall/quay as break-line (polyline on integer grid). drySideHeightM is positive upward from the
+// vertical datum (S-57 HEIGHT/VERLEN semantics); coastline is exactly 0.
 struct Wall
 {
   std::vector<Point> line;
+  WallType type = WallType::Coastline;
+  double drySideHeightM = 0.0;
 };
+
+// Depth field is positive downward, so a dry-side height above datum is a negative depth.
+[[nodiscard]] inline double wallDryDepth(const Wall &wall) { return -wall.drySideHeightM; }
 
 // Land area (LNDARE from ENC): boundary segments of rings (exterior + interior-holes in one list,
 // even-odd ray-cast excludes holes). Needed for mask: pipeline does NOT interpolate depth over land.

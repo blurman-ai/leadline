@@ -258,6 +258,8 @@ Wall buildWall(const SeabedParams &params, const Quantizer &quant)
   // long slivers and side-dependent z-doubles (054) average into naive. Real wall in chart
   // also dense (vertices along quay). Step ~20 m.
   Wall wall;
+  wall.type = WallType::Quay;
+  wall.drySideHeightM = 0.0; // synthetic truth puts the dry/quay side at datum
   const double step = 20.0;
   const int n = std::max(1, static_cast<int>(std::round((params.wallY1 - params.wallY0) / step)));
   for (int i = 0; i <= n; ++i)
@@ -380,8 +382,18 @@ void readLandBlock(std::ifstream &in, SparseChart &chart)
 void readWallBlock(std::ifstream &in, SparseChart &chart)
 {
   Wall w;
+  std::string first;
+  in >> first;
   std::size_t n = 0;
-  in >> n;
+  if (first == "COASTLINE" || first == "QUAY")
+  {
+    w.type = first == "QUAY" ? WallType::Quay : WallType::Coastline;
+    in >> w.drySideHeightM >> n;
+  }
+  else
+  {
+    n = static_cast<std::size_t>(std::stoull(first)); // legacy untyped WALL: dominant ENC COALNE semantics
+  }
   for (std::size_t k = 0; k < n; ++k)
   {
     Point p;
@@ -443,7 +455,8 @@ void writeWalls(std::ofstream &out, const std::vector<Wall> &walls)
 {
   for (const Wall &w : walls)
   {
-    out << "WALL " << w.line.size() << '\n';
+    out << "WALL " << (w.type == WallType::Quay ? "QUAY" : "COASTLINE") << ' ' << w.drySideHeightM << ' '
+        << w.line.size() << '\n';
     for (const Point &p : w.line)
     {
       out << p.x << ' ' << p.y << '\n';
