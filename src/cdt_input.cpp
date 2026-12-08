@@ -70,6 +70,38 @@ struct NearestNonWall
   int source = -1;
 };
 
+using ActiveNearest = std::set<std::pair<double, int>>;
+
+struct NearestSearch
+{
+  const Dcel *dcel = nullptr;
+  const std::vector<std::vector<int>> *adjacency = nullptr;
+  std::vector<NearestNonWall> *nearest = nullptr;
+  ActiveNearest *active = nullptr;
+};
+
+void relaxNearestNonWall(const NearestSearch &search, double du, int u)
+{
+  std::vector<NearestNonWall> &nearest = *search.nearest;
+  ActiveNearest &active = *search.active;
+  const int sourceU = nearest[static_cast<std::size_t>(u)].source;
+  for (const int v : (*search.adjacency)[static_cast<std::size_t>(u)])
+  {
+    const Point &a = search.dcel->vertices[static_cast<std::size_t>(u)];
+    const Point &b = search.dcel->vertices[static_cast<std::size_t>(v)];
+    const double length = std::hypot(static_cast<double>(a.x - b.x), static_cast<double>(a.y - b.y));
+    const double candidate = du + length;
+    NearestNonWall &target = nearest[static_cast<std::size_t>(v)];
+    if (candidate < target.distance ||
+        (candidate == target.distance && sourceU >= 0 && (target.source < 0 || sourceU < target.source)))
+    {
+      active.erase({target.distance, v});
+      target = {candidate, sourceU};
+      active.insert({target.distance, v});
+    }
+  }
+}
+
 // Multi-source Dijkstra from every non-wall chart node. Wall-only one-rings occur where dense wall
 // polylines are themselves the only triangulation vertices; walking through those wall nodes keeps the
 // copied depth tied to real chart depth evidence instead of leaving the input placeholder zero.
@@ -78,7 +110,7 @@ std::vector<NearestNonWall> nearestNonWallSources(const Dcel &dcel, const std::v
   const int n = static_cast<int>(dcel.vertices.size());
   const auto adjacency = buildNodeAdjacency(dcel);
   std::vector<NearestNonWall> nearest(static_cast<std::size_t>(n));
-  std::set<std::pair<double, int>> active;
+  ActiveNearest active;
   for (int v = 0; v < n; ++v)
   {
     if (!wallNode[static_cast<std::size_t>(v)])
@@ -91,22 +123,7 @@ std::vector<NearestNonWall> nearestNonWallSources(const Dcel &dcel, const std::v
   {
     const auto [du, u] = *active.begin();
     active.erase(active.begin());
-    const int sourceU = nearest[static_cast<std::size_t>(u)].source;
-    for (const int v : adjacency[static_cast<std::size_t>(u)])
-    {
-      const Point &a = dcel.vertices[static_cast<std::size_t>(u)];
-      const Point &b = dcel.vertices[static_cast<std::size_t>(v)];
-      const double length = std::hypot(static_cast<double>(a.x - b.x), static_cast<double>(a.y - b.y));
-      const double candidate = du + length;
-      NearestNonWall &target = nearest[static_cast<std::size_t>(v)];
-      if (candidate < target.distance ||
-          (candidate == target.distance && sourceU >= 0 && (target.source < 0 || sourceU < target.source)))
-      {
-        active.erase({target.distance, v});
-        target = {candidate, sourceU};
-        active.insert({target.distance, v});
-      }
-    }
+    relaxNearestNonWall(NearestSearch{&dcel, &adjacency, &nearest, &active}, du, u);
   }
   return nearest;
 }

@@ -125,10 +125,7 @@ void pushUnique(std::vector<Sounding> &out, const Sounding &s)
   out.push_back(s);
 }
 
-bool inPit(const VerifSeabedParams &p, double x, double y)
-{
-  return verifPitFootprintContains(p, x, y);
-}
+bool inPit(const VerifSeabedParams &p, double x, double y) { return verifPitFootprintContains(p, x, y); }
 
 bool inBank(const VerifSeabedParams &p, double x, double y)
 {
