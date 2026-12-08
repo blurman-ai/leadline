@@ -199,7 +199,7 @@ ROW strip 855.0 9.283141 8.025204
 ROW strip 857.5 9.226860 7.928374
 ROW strip 860.0 9.170579 7.839772
 METRIC strip inside=31 shelf=31 maxz=10.0000 truthcenter=12.1631 frac=0.000
-METHOD tension nodes=2884 orig=1298 detail=free 1586, pcg 186, evidence nonP1 1516/1586, coplanar-p1 70, closedct 1/7, clamps 0/0, wall 0/0
+METHOD tension nodes=2884 orig=1298 detail=free 1586, pcg 186, evidence nonP1 1516/1586, coplanar-p1 70, closedct 1/7, clamps 0/0, wall copied 0/0 zero-datum 0
 ROW tension 700.0 8.654165 7.839772
 ROW tension 702.5 8.621747 7.928374
 ROW tension 705.0 8.610839 8.025204

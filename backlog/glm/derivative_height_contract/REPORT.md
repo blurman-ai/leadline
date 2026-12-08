@@ -17,6 +17,12 @@ python3 backlog/glm/tension_gate/render_gate_crops.py \
 
 Python only renders exported rows. The blind-pit geometry probe is archived as `blind_pit_probe.cpp`; the focused GR3 runner is `corpus_191_gr3.sh`.
 
+## Comparability warning
+
+The focused GR3 numbers in this report were generated after the author's coastline correction to the wall-input contract. They must not be compared directly with pre-#191 tension numbers from #158–#170: those older numbers were measured while wall nodes carried the input placeholder depth zero. An intermediate #191 iteration also copied water depth onto almost all wall nodes, including COALNE; that iteration was wrong and its overwritten GR3 numbers are not evidence.
+
+Current rule: a wall node copies the nearest non-wall depth only when non-wall chart evidence exists on both geometric sides of the wall. If one side is empty, the node intentionally remains at datum 0 because current ENC-derived `WALL` polylines are predominantly COALNE. Explicit coastline/quay typing is the open #107 step-2/format problem and is not solved in #191.
+
 ## Blind-pit gate
 
 Figure: `blind_pit_cross_section.png`; rows: `blind_pit_cross_section.csv`; metrics: `blind_pit_metrics.txt`.
@@ -35,22 +41,26 @@ The tension line deepens inward on both spokes and shallowens symmetrically towa
 The archived probe detail for the same run is:
 
 ```text
-free 1586, pcg 186, evidence nonP1 1516/1586, coplanar-p1 70, closedct 1/7, clamps 0/0, wall 0/0
+free 1586, pcg 186, evidence nonP1 1516/1586, coplanar-p1 70, closedct 1/7, clamps 0/0, wall copied 0/0 zero-datum 0
 ```
 
 Thus 70 inserted/free vertices remain coplanar resolution scaffolding, 1516 measurably depart from the P1 plane, one closed-contour pocket is detected, and seven free nodes receive explicit closed-contour derivative guidance.
 
 ## Wall-depth contract
 
-A direct GR3CFQQK audit before the propagation fix found 15 535 wall nodes, of which 3 836 had no non-wall one-ring neighbour and therefore kept the accidental placeholder depth zero. `resolveWallNodeDepth` now performs deterministic multi-source propagation through wall-only parts of the triangulation and returns the number of wall nodes tied to reachable chart-depth evidence.
-
-After the fix the same audit reports:
+Direct GR3CFQQK audit after the correction:
 
 ```text
-walls=15535 zeroAfter=0 zeroWithZeroNonWall=0 zeroNoNonWall=0 zeroOnlyPositiveNonWall=0
+walls=15535 copied=779 zeroAfter=14756
 ```
 
-The focused corpus detail confirms `wall 15535/15535` in both tension variants. `tests/wall_depth_test.cpp` now includes an inner-wall-inside-closed-wall regression that fails under the old one-ring-only resolver.
+The 779 copied nodes are the legacy two-sided-water case. The 14 756 zero nodes are not accidental placeholder copies of deep water: they either have an empty geometric side or no non-wall one-ring evidence, so under the current untyped WALL/COALNE default they remain at coastline datum 0. `tests/wall_depth_test.cpp` covers both sides of the contract: a two-sided wall still receives non-zero water depth, while a one-sided coastline stays exactly at zero. `tests/densify_test.cpp` repeats both checks through the registry tension entry.
+
+The focused corpus detail confirms the same census in the tension solve:
+
+```text
+wall copied 779/15535 zero-datum 14756
+```
 
 ## GR3CFQQK focused evidence
 
@@ -65,28 +75,29 @@ The figures show naive, old canonical, the geometry-only insertion control in th
 
 Focused shape results for the hidden 10 m rung:
 
-| variant | shape ratio to naive | guard RMSE ratio, QQK01 / QQK08 | interpretation |
-|---|---:|---:|---|
-| canonical | 0.9985 | 0.9960 / 0.9826 | essentially unchanged shape |
-| coarseonly | 0.9991 | 0.9968 / 0.9832 | mesh-resolution control, also essentially unchanged |
-| tensiongeom | 1.0682 | 0.8973 / 0.9252 | same tension mesh/PDE with `--tension-closed-contour 0`; worse hidden-rung shape, better guard |
-| tension | 1.0654 | 0.8973 / 0.9252 | derivative guidance slightly improves tensiongeom, but does not overcome the tension shape cost |
+| variant | shape ratio to naive | shape ratio to coarseonly | guard RMSE ratio, QQK01 / QQK08 | interpretation |
+|---|---:|---:|---:|---|
+| canonical | 0.9985 | 1.0000 | 0.9967 / 0.9821 | essentially unchanged shape |
+| coarseonly | 0.9985 | 1.0000 | 0.9969 / 0.9784 | mesh-resolution control, essentially unchanged |
+| tensiongeom | 0.9875 | 0.9890 | 0.8733 / 0.9073 | same tension mesh/PDE with `--tension-closed-contour 0` |
+| tension | 0.9871 | 0.9886 | 0.8733 / 0.9073 | derivative guidance is only slightly better than tensiongeom |
 
-Versus the geometry-only control, the summary reports `shape_geomean_over_coarseonly`: `tensiongeom=1.0692`, `tension=1.0663`. Therefore the explicit height evidence earns a small improvement relative to the identical mesh without it, but **does not earn a positive hidden-rung shape result beyond mesh resolution on this focused GR3 evidence**. The absent-level isobath is smoother (`turn` 16.97° versus 19.37° for coarseonly), while hidden-rung components increase from 100 to 111. The guard improves substantially, but RMSE is only a catastrophe guard under the project rules.
+The tension variants improve the hidden-rung shape measurement on this focused cell and reduce the flat-face census from `48847/142252` in the coarse-only control to `36434/203884` in tension, while the absent-level isobath turn improves from `18.58°` to `16.28°`. The guard also improves, but RMSE remains only a catastrophe guard under project rules.
+
+This is still not promotion evidence. The probe has only one independent coarse chart, so the bootstrap interval is degenerate. More importantly, derivative-aware tension is only 0.0004 better than the identical geometry-only tension control on shape relative to coarseonly (`0.9886` versus `0.9890`) because the GR3 audit still shows just `closedct 1/1`. The focused result supports the corrected tension architecture, but it does not yet demonstrate a meaningful incremental contribution from the closed-contour derivative term outside the blind-pit fixture.
 
 Tension audit in both GR3 pairs is:
 
 ```text
 free 31840, pcg 250, evidence nonP1 31556/31840, coplanar-p1 284,
-closedct 1/1, clamps 335/9, wall 15535/15535
+closedct 1/1, clamps 335/9, wall copied 779/15535 zero-datum 14756
 ```
-
-This is the important mechanistic caveat: only one free node in this GR3 hold-out cell receives closed-contour continuation. The blind-pit fixture proves the mechanism removes the artificial shelf when a qualifying ring actually contains guided free nodes. The GR3 cell does not yet exercise that pathway broadly, so the remaining GR3 mismatch cannot be used either as proof of success or as proof that the blind-pit mechanism is wrong.
 
 ## Current verdict for the author
 
-- The wall-depth input contract is fixed and audited.
-- The height-evidence audit now distinguishes tension-spline/non-P1 evidence from coplanar P1 scaffolding.
+- The coastline-corrected wall-input contract is implemented and audited. Real wall typing remains open in #107 step 2.
+- The height-evidence audit distinguishes tension-spline/non-P1 evidence from coplanar P1 scaffolding.
 - The controlled blind-pit acceptance passes qualitatively and quantitatively.
-- The product default must remain unchanged. This evidence does not promote tension, does not close #172, and does not decide #170.
-- Before those decisions, the next evidence step should explain why GR3 has only `closedct 1/1`: either qualifying free nodes are absent inside the ring, the detector is too conservative, or the GR3 depression is not actually a blind single-rung pocket under the chart evidence.
+- Focused GR3 evidence is positive for the corrected tension architecture but far too narrow for a default flip.
+- The product default remains unchanged. This evidence does not close #172 and does not decide #170.
+- Before those decisions, explain why GR3 has only `closedct 1/1`: either qualifying free nodes are absent inside the ring, the detector is too conservative, or the GR3 depression is not actually a blind single-rung pocket under the chart evidence.

@@ -6,19 +6,19 @@ The hold-out bench is a property of the COARSE chart: one charted rung is remove
 
 | coarse chart | hidden rung | naive | canonical | coarseonly | tensiongeom | tension |
 |---|---:|---:|---:|---:|---:|---:|
-| GR3CFQQK | 10 | 123.683 | 123.502 | 123.575 | 132.123 | 131.773 |
+| GR3CFQQK | 10 | 142.336 | 142.120 | 142.124 | 140.554 | 140.505 |
 
 Backwards direction (`ref`, hidden rung → reconstruction):
 
 | coarse chart | naive | canonical | coarseonly | tensiongeom | tension |
 |---|---:|---:|---:|---:|---:|
-| GR3CFQQK | 177.590 | 180.742 | 180.572 | 191.525 | 190.538 |
+| GR3CFQQK | 70.350 | 72.581 | 72.726 | 63.808 | 63.794 |
 
 Ratio to naive (1.0000 = unchanged, below 1 = closer to the hidden rung):
 
 | coarse chart | naive | canonical | coarseonly | tensiongeom | tension |
 |---|---:|---:|---:|---:|---:|
-| GR3CFQQK | 1.0000 | 0.9985 | 0.9991 | 1.0682 | 1.0654 |
+| GR3CFQQK | 1.0000 | 0.9985 | 0.9985 | 0.9875 | 0.9871 |
 
 ## Axis 1b — isobath eye: reconstruction of the hidden rung and of the absent Band-5 levels
 
@@ -28,33 +28,33 @@ Hidden-rung reconstruction, mean turning angle (deg):
 
 | coarse chart | naive | canonical | coarseonly | tensiongeom | tension | truth |
 |---|---:|---:|---:|---:|---:|---:|
-| GR3CFQQK | 28.97 | 28.64 | 28.57 | 28.22 | 28.41 | 14.85 |
+| GR3CFQQK | 21.21 | 21.04 | 21.02 | 20.66 | 20.66 | 14.85 |
 
 Hidden-rung reconstruction, components:
 
 | coarse chart | naive | canonical | coarseonly | tensiongeom | tension | truth |
 |---|---:|---:|---:|---:|---:|---:|
-| GR3CFQQK | 100 | 100 | 100 | 109 | 111 | 284 |
+| GR3CFQQK | 146 | 146 | 146 | 147 | 148 | 284 |
 
 Absent-level isobath: reconstruction/truth mean turning angle (deg); `n/a` = no truth level absent from the coarse ladder, nothing to reconstruct there.
 
 | pair | naive | canonical | coarseonly | tensiongeom | tension |
 |---|---:|---:|---:|---:|---:|
-| GR3CFQQK__GR5QQK01 | 19.89/9.75 | 19.44/9.75 | 19.37/9.75 | 16.97/9.75 | 16.97/9.75 |
-| GR3CFQQK__GR5QQK08 | 19.89/4.77 | 19.44/4.77 | 19.37/4.77 | 16.97/4.77 | 16.97/4.77 |
+| GR3CFQQK__GR5QQK01 | 19.03/9.75 | 18.59/9.75 | 18.58/9.75 | 16.28/9.75 | 16.28/9.75 |
+| GR3CFQQK__GR5QQK08 | 19.03/4.77 | 18.59/4.77 | 18.58/4.77 | 16.28/4.77 | 16.28/4.77 |
 
 Absent-level isobath: components reconstruction/truth (fragmentation; more = confetti):
 
 | pair | naive | canonical | coarseonly | tensiongeom | tension |
 |---|---:|---:|---:|---:|---:|
-| GR3CFQQK__GR5QQK01 | 39/10 | 40/10 | 40/10 | 40/10 | 40/10 |
-| GR3CFQQK__GR5QQK08 | 39/12 | 40/12 | 40/12 | 40/12 | 40/12 |
+| GR3CFQQK__GR5QQK01 | 37/10 | 38/10 | 38/10 | 38/10 | 38/10 |
+| GR3CFQQK__GR5QQK08 | 37/12 | 38/12 | 38/12 | 38/12 | 38/12 |
 
 ## Axis 1c — flat-face census (equal-depth triangles, the false-terrace eye)
 
 | coarse chart | naive | canonical | coarseonly | tensiongeom | tension |
 |---|---:|---:|---:|---:|---:|
-| GR3CFQQK | 65116/140204 | 63565/142252 | 64163/142252 | 51572/203884 | 51567/203884 |
+| GR3CFQQK | 49776/140204 | 48576/142252 | 48847/142252 | 36439/203884 | 36434/203884 |
 
 ## Axis 2 — depth guard: Band-5 SOUNDG RMSE (m), catastrophe tripwire only
 
@@ -62,15 +62,15 @@ Not a scored axis at this stage (DECISIONS 2026-12-04 staging amendment): baseli
 
 | pair | naive | canonical | coarseonly | tensiongeom | tension |
 |---|---:|---:|---:|---:|---:|
-| GR3CFQQK__GR5QQK01 | 6.299 | 6.274 | 6.279 | 5.652 | 5.652 |
-| GR3CFQQK__GR5QQK08 | 7.581 | 7.449 | 7.454 | 7.014 | 7.014 |
+| GR3CFQQK__GR5QQK01 | 5.715 | 5.696 | 5.697 | 4.991 | 4.991 |
+| GR3CFQQK__GR5QQK08 | 7.031 | 6.905 | 6.879 | 6.379 | 6.379 |
 
 Ratio to naive:
 
 | pair | naive | canonical | coarseonly | tensiongeom | tension |
 |---|---:|---:|---:|---:|---:|
-| GR3CFQQK__GR5QQK01 | 1.0000 | 0.9960 | 0.9968 | 0.8973 | 0.8973 |
-| GR3CFQQK__GR5QQK08 | 1.0000 | 0.9826 | 0.9832 | 0.9252 | 0.9252 |
+| GR3CFQQK__GR5QQK01 | 1.0000 | 0.9967 | 0.9969 | 0.8733 | 0.8733 |
+| GR3CFQQK__GR5QQK08 | 1.0000 | 0.9821 | 0.9784 | 0.9073 | 0.9073 |
 
 ## Axis 2b — matched guard strata (same soundings on both sides)
 
@@ -78,26 +78,26 @@ Samples within 150 m of one of the variant's inserted vertices are `affected`; t
 
 | variant | pair | affected n: naive→variant | untouched n: naive→variant |
 |---|---|---:|---:|
-| canonical | GR3CFQQK__GR5QQK01 | 73: 9.589→8.930 | 2016: 6.146→6.156 |
-| canonical | GR3CFQQK__GR5QQK08 | 224: 9.711→9.155 | 1851: 7.281→7.215 |
-| coarseonly | GR3CFQQK__GR5QQK01 | 89: 8.528→7.990 | 2000: 6.181→6.192 |
-| coarseonly | GR3CFQQK__GR5QQK08 | 213: 9.159→8.842 | 1862: 7.378→7.278 |
-| tensiongeom | GR3CFQQK__GR5QQK01 | 1075: 6.854→5.812 | 1014: 5.650→5.478 |
-| tensiongeom | GR3CFQQK__GR5QQK08 | 1143: 7.653→6.795 | 932: 7.491→7.274 |
-| tension | GR3CFQQK__GR5QQK01 | 1075: 6.854→5.812 | 1014: 5.650→5.478 |
-| tension | GR3CFQQK__GR5QQK08 | 1143: 7.653→6.795 | 932: 7.491→7.274 |
+| canonical | GR3CFQQK__GR5QQK01 | 91: 8.377→7.918 | 1998: 5.563→5.574 |
+| canonical | GR3CFQQK__GR5QQK08 | 208: 9.682→9.141 | 1867: 6.670→6.609 |
+| coarseonly | GR3CFQQK__GR5QQK01 | 91: 8.202→7.752 | 1998: 5.575→5.586 |
+| coarseonly | GR3CFQQK__GR5QQK08 | 196: 9.761→9.321 | 1879: 6.682→6.572 |
+| tensiongeom | GR3CFQQK__GR5QQK01 | 1075: 6.787→5.730 | 1014: 4.295→4.064 |
+| tensiongeom | GR3CFQQK__GR5QQK08 | 1143: 7.587→6.751 | 932: 6.281→5.891 |
+| tension | GR3CFQQK__GR5QQK01 | 1075: 6.787→5.730 | 1014: 4.295→4.064 |
+| tension | GR3CFQQK__GR5QQK08 | 1143: 7.587→6.751 | 932: 6.281→5.891 |
 
 ## Verdicts (shape first, guard second)
 
 Promotion requires the objective axis to clear the noise floor on the frozen hold-out: the upper end of `shape_ci95` must be below 1.0 and no chart may be worse by more than 5%. The guard tripwire must also be clean (no measured cell above +2%). RMSE is not scored: it is the sanity check on the way in, and a discriminating instrument only in phase B. `shape_ci95` is a deterministic percentile bootstrap over coarse charts; `guard_ci95` resamples whole coarse-chart clusters because several truth cells share one coarse surface. Both use 10000 replicas and fixed seed 16720261208. Small chart counts make these intervals wide; that width is the promotion signal, not a reporting defect.
 
 ```
-VERDICT variant=canonical shape_geomean=0.9985 shape_ci95=[0.9985,0.9985] shape_signs better=1 worse=0 unchanged=0 of=1 shape_charts_worse_than_+5%=0 guard_geomean=0.9893 guard_ci95=[0.9893,0.9893] guard_worst=0.9960 guard_measured_pairs=2 guard_unmeasured_pairs=0 guard_probe_blind_pairs=0 rule=MET
-VERDICT variant=coarseonly shape_geomean=0.9991 shape_ci95=[0.9991,0.9991] shape_signs better=1 worse=0 unchanged=0 of=1 shape_charts_worse_than_+5%=0 guard_geomean=0.9900 guard_ci95=[0.9900,0.9900] guard_worst=0.9968 guard_measured_pairs=2 guard_unmeasured_pairs=0 guard_probe_blind_pairs=0 rule=MET
-VERDICT variant=tensiongeom shape_geomean=1.0682 shape_ci95=[1.0682,1.0682] shape_signs better=0 worse=1 unchanged=0 of=1 shape_charts_worse_than_+5%=1 guard_geomean=0.9111 guard_ci95=[0.9111,0.9111] guard_worst=0.9252 guard_measured_pairs=2 guard_unmeasured_pairs=0 guard_probe_blind_pairs=0 rule=NOT MET
-VERDICT variant=tension shape_geomean=1.0654 shape_ci95=[1.0654,1.0654] shape_signs better=0 worse=1 unchanged=0 of=1 shape_charts_worse_than_+5%=1 guard_geomean=0.9111 guard_ci95=[0.9111,0.9111] guard_worst=0.9252 guard_measured_pairs=2 guard_unmeasured_pairs=0 guard_probe_blind_pairs=0 rule=NOT MET
-VSFLIP variant=canonical shape_geomean_over_coarseonly=0.9994 shape_ci95=[0.9994,0.9994] turn_geomean_over_coarseonly=1.0025 turn_ci95=[1.0025,1.0025]
-VSFLIP variant=tensiongeom shape_geomean_over_coarseonly=1.0692 shape_ci95=[1.0692,1.0692] turn_geomean_over_coarseonly=0.9877 turn_ci95=[0.9877,0.9877]
-VSFLIP variant=tension shape_geomean_over_coarseonly=1.0663 shape_ci95=[1.0663,1.0663] turn_geomean_over_coarseonly=0.9944 turn_ci95=[0.9944,0.9944]
+VERDICT variant=canonical shape_geomean=0.9985 shape_ci95=[0.9985,0.9985] shape_signs better=1 worse=0 unchanged=0 of=1 shape_charts_worse_than_+5%=0 guard_geomean=0.9894 guard_ci95=[0.9894,0.9894] guard_worst=0.9967 guard_measured_pairs=2 guard_unmeasured_pairs=0 guard_probe_blind_pairs=0 rule=MET
+VERDICT variant=coarseonly shape_geomean=0.9985 shape_ci95=[0.9985,0.9985] shape_signs better=1 worse=0 unchanged=0 of=1 shape_charts_worse_than_+5%=0 guard_geomean=0.9876 guard_ci95=[0.9876,0.9876] guard_worst=0.9969 guard_measured_pairs=2 guard_unmeasured_pairs=0 guard_probe_blind_pairs=0 rule=MET
+VERDICT variant=tensiongeom shape_geomean=0.9875 shape_ci95=[0.9875,0.9875] shape_signs better=1 worse=0 unchanged=0 of=1 shape_charts_worse_than_+5%=0 guard_geomean=0.8901 guard_ci95=[0.8901,0.8901] guard_worst=0.9073 guard_measured_pairs=2 guard_unmeasured_pairs=0 guard_probe_blind_pairs=0 rule=MET
+VERDICT variant=tension shape_geomean=0.9871 shape_ci95=[0.9871,0.9871] shape_signs better=1 worse=0 unchanged=0 of=1 shape_charts_worse_than_+5%=0 guard_geomean=0.8901 guard_ci95=[0.8901,0.8901] guard_worst=0.9073 guard_measured_pairs=2 guard_unmeasured_pairs=0 guard_probe_blind_pairs=0 rule=MET
+VSFLIP variant=canonical shape_geomean_over_coarseonly=1.0000 shape_ci95=[1.0000,1.0000] turn_geomean_over_coarseonly=1.0010 turn_ci95=[1.0010,1.0010]
+VSFLIP variant=tensiongeom shape_geomean_over_coarseonly=0.9890 shape_ci95=[0.9890,0.9890] turn_geomean_over_coarseonly=0.9829 turn_ci95=[0.9829,0.9829]
+VSFLIP variant=tension shape_geomean_over_coarseonly=0.9886 shape_ci95=[0.9886,0.9886] turn_geomean_over_coarseonly=0.9829 turn_ci95=[0.9829,0.9829]
 CELLS present=10 of 10 failed=0
 ```

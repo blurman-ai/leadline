@@ -253,8 +253,8 @@ LL_TEST(densify_surface_tension_matches_viewer_worker_pipeline)
   CHECK(productBytes.str() == viewerBytes.str());
 }
 
-// #191: the registry tension entry cannot feed wall placeholder zeros into the spline height solve,
-// even though the chart input format creates wall nodes with stub depth 0 before wall resolution.
+// #191: the registry tension entry applies the same wall input contract as the base builder.
+// In this two-sided-water fixture the copied depth must be non-zero rather than the input stub.
 LL_TEST(densify_surface_tension_resolves_wall_depth_placeholders)
 {
   SparseChart chart;

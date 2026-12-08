@@ -13,20 +13,26 @@ Closed single-rung contour pockets with no interior chart evidence now contribut
 targets (`--tension-closed-contour`, default weight 4.0) inside that same solve; they are not a new surface method.
 Every inserted/free vertex carries auditable height evidence in `src/interpolate/height_evidence.h`, and tension
 reports non-P1/coplanar counts, closed-contour guidance counts, bracket/DEPARE clamp counts, and wall-depth
-resolution counts. Wall placeholder depths are resolved through wall-only mesh regions by deterministic
-multi-source nearest-chart-depth propagation before the solve.
+resolution counts. Wall input depths follow the #107 default: only wall nodes with non-wall chart evidence on both
+geometric sides copy the nearest such depth; a wall with an empty dry side intentionally remains at coastline datum 0
+because current ENC-derived WALL polylines are predominantly COALNE. Explicit coastline/quay typing remains the open
+#107 step-2/format problem and is not solved here.
 
 **Rejected alternatives.** The canonical coplanar-P1 scheduler is not accepted as geomorphological shape evidence.
 Stacking Clough–Tocher, Nielson, Hörmann, and tension as parallel product methods is rejected as another method zoo;
 those remain validation/display or strip-profile machinery unless a later ticket wires one coherent path. Flipping the
-product default is rejected on the current evidence: the blind-pit contract passes, but focused GR3CFQQK evidence has
-shape ratio 1.0654 to naive (geometry-only tension control 1.0682) and only `closedct 1/1`, so the controlled mechanism
-is real but the GR3 pathway is still too thinly exercised for promotion.
+product default is rejected on the current evidence: the blind-pit contract passes, and after the coastline correction
+focused GR3CFQQK evidence is positive but narrow — shape ratio 0.9871 to naive, versus 0.9875 for the identical
+geometry-only tension control — with only `closedct 1/1`. The controlled mechanism is real, but the incremental
+closed-contour contribution on GR3 is still too thinly exercised for promotion.
 
 **Next reruns.** #172 remains open for the author gate on the new machinery. #170 remains undecided. Before either
 promotion decision, investigate why focused GR3CFQQK guides only one free node (too few inserted nodes, an overly
 conservative ring detector, or a ring that is not truly blind), then rerun the focused GR3 evidence and only afterwards
-the broader hold-out corpus.
+the broader hold-out corpus. Treat pre-#191 tension numbers from #158–#170 as non-comparable: they were measured while
+wall nodes carried the input placeholder zero, whereas #191 now applies an explicit coastline/two-sided-wall input
+contract. A wall-type format/ingest decision is still required before real SLCONS/quay walls can be represented
+distinctly from COALNE.
 
 **Evidence.** `backlog/glm/derivative_height_contract/REPORT.md`; blind-pit control reaches 31.2% of the hidden
 depression with zero residual shelf samples versus 0% for naive/canonical/strip. GR3 figures are archived in the same

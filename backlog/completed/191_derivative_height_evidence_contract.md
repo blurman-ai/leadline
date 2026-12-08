@@ -104,11 +104,11 @@ vertices as coarse-P1 or Hörmann-strip evidence so downstream audits do not mis
 for shape evidence.
 
 The wall-depth contract is enforced before the spline solve and in the ordinary base-TIN path.
-`resolveWallNodeDepth` now treats wall vertices as depth-unknown chart geometry, propagates the nearest
-reachable non-wall chart depth through wall-only parts of the triangulation by deterministic multi-source
-shortest mesh paths, and returns the number of wall nodes tied to chart-depth evidence. This prevents a
-dense wall polyline or an inner wall enclosed by an outer wall from entering the solve as an accidental
-depth-zero seabed sample.
+`resolveWallNodeDepth` copies the nearest non-wall depth only when non-wall chart evidence exists on both
+geometric sides of the incident wall segment. If one side is empty, the wall node intentionally remains at
+datum 0 because current ENC-derived `WALL` polylines are predominantly COALNE coastline. This still does not
+solve explicit coastline/quay typing; that is the open #107 step-2/format problem. Within #191 the rule
+prevents water depth from being copied onto a dry coastline while preserving the legacy two-sided-water case.
 
 ## What controls it
 
@@ -133,7 +133,7 @@ depth-zero seabed sample.
 - `src/seabed_verif.{h,cpp}`: separate truth-clean blind-pit chart fixture; the recoverable fixture with
   its bottom sounding remains intact.
 - `tests/seabed_verif_test.cpp`, `tests/wall_depth_test.cpp`, `tests/densify_test.cpp`: fixture,
-  slope-continuation, wall-only-ring, and audit regressions.
+  slope-continuation, coastline-zero-datum, and audit regressions.
 - `backlog/glm/derivative_height_contract/`: reproducible blind-pit and focused GR3CFQQK evidence.
 - #172 and #170 consume this machinery later; neither is closed nor decided here.
 
@@ -146,22 +146,26 @@ Evidence hub: `backlog/glm/derivative_height_contract/REPORT.md`.
   tension retains 0/31, reaches 10.6752 m against hidden centre truth 12.1631 m, and recovers 31.2% of
   the blind depression without truth leakage.
 - Blind-pit audit: `free 1586, pcg 186, evidence nonP1 1516/1586, coplanar-p1 70, closedct 1/7,
-  clamps 0/0, wall 0/0`.
+  clamps 0/0, wall copied 0/0 zero-datum 0`.
 - GR3CFQQK focused figures: `backlog/glm/derivative_height_contract/crops/GR3CFQQK__GR5QQK01.plan.png`,
   `.section.png`, and the corresponding QQK08 pair. Corpus machine output is in `corpus191/summary_gr3.*`.
-- GR3CFQQK focused result: derivative tension improves slightly over the identical tension mesh with the
-  closed-contour term disabled (`shape` ratio to naive 1.0654 versus 1.0682; versus coarseonly 1.0663
-  versus 1.0692), but both are worse than naive on hidden-rung shape. Guard RMSE ratios improve to
-  0.8973/0.9252. This is evidence for the mechanism, not for promotion.
+- GR3CFQQK focused result after the coastline correction: tension improves hidden-rung shape to `0.9871`
+  versus naive, while the identical geometry-only tension control is `0.9875`; versus coarseonly they are
+  `0.9886` and `0.9890`. Guard RMSE ratios improve to `0.8733/0.9073`. This is positive but narrow focused
+  evidence, not promotion evidence: the closed-contour increment over the same mesh is only `0.0004`.
 - GR3CFQQK mechanistic caveat: only `closedct 1/1` is active there, so the pathway proven by the blind
   pit is barely exercised. The next diagnostic is to determine whether free nodes are absent inside the
   ring, the detector is too conservative, or the ring is not truly blind.
-- Wall audit on GR3CFQQK: before propagation 3836 wall nodes had no non-wall one-ring neighbour; after
-  propagation all 15535 wall nodes receive chart-depth evidence and zero wall nodes retain depth zero.
+- Wall audit on GR3CFQQK: 779 of 15535 wall nodes copy nearest water depth because they have non-wall
+  evidence on both geometric sides; 14756 remain at datum zero because they have an empty dry side or no
+  non-wall one-ring evidence. Under the current untyped WALL format those zero nodes are treated as COALNE
+  coastline, not accidental deep-water samples.
 - Regression tests: `verif_blind_pit_truth_clean`, `verif_blind_pit_tension_continues_slope_downward`,
-  `wall_depth_propagates_through_wall_only_rings`, and
-  `densify_surface_tension_resolves_wall_depth_placeholders`.
-- Validation recorded for this closure: Debug `leadline_tests` / ctest equivalent — 477 tests, 0 failed;
+  `wall_depth_empty_dry_side_stays_at_zero_datum`,
+  `densify_surface_tension_resolves_wall_depth_placeholders`, and
+  `densify_surface_tension_keeps_empty_dry_wall_side_at_zero`.
+- Validation recorded for this closure: Debug `leadline_tests` / ctest equivalent — 478 tests, 0 failed;
   scoped `scripts/lint.sh` — clang-format/cppcheck/lizard all OK.
-- Author visual review of the new Stage-4 gate is still pending. That pending review does not change the
-  measured negative GR3 shape result and must not be read as permission to promote tension or close #172.
+- Author visual review of the new Stage-4 gate is still pending. The focused GR3 result is positive but too
+  narrow for promotion and must not be read as permission to promote tension or close #172. Pre-#191 tension
+  numbers from #158–#170 are not directly comparable because they were measured with wall placeholder zeros.

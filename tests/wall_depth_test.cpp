@@ -22,8 +22,8 @@ using leadline::Wall;
 namespace
 {
 
-// Sounding grid 5x5 (depth 10+i) + vertical wall x=250. Wall nodes have no depth
-// (placeholder 0) -> resolveWallNodeDepth must take depth from nearest sounding (10..14).
+// Sounding grid 5x5 (depth 10+i) on both sides of vertical wall x=250. Such a two-sided
+// water wall keeps the legacy rule: copy depth from the nearest sounding (10..14).
 SparseChart wallChart()
 {
   SparseChart c;
@@ -49,7 +49,7 @@ CdtInput resolvedInput()
 
 } // namespace
 
-// "Spikes": before fix wall nodes = 0 (spike), after — real neighbor depth; non-wall untouched.
+// Two-sided wall: before resolution wall nodes are stubs; after — real neighbor depth; non-wall untouched.
 LL_TEST(wall_depth_fix_kills_zero_spike)
 {
   CdtInput in = cdtInputFromChart(wallChart());
