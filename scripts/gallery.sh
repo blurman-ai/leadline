@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 3D viewer gallery (106) "view immediately": build -> gallery-export on chart list ->
-# start http-server -> open gallery.html. Separate from scripts/view.sh, leaves old viewer untouched.
+# start the gateway -> open gallery.html. Separate from scripts/view.sh, leaves old viewer untouched.
 # Pure visualization: viewer only reads already computed in C++ (probe-scene + section-golden).
 #
 # Usage (from repo root):
@@ -38,7 +38,8 @@ echo "gallery-export: ${#CHARTS[@]} charts -> tools/viewer/gallery/ ..."
 "$BUILD/leadline" gallery-export tools/viewer "${CHARTS[@]}" || exit 1
 
 if ! curl -s "http://localhost:$PORT/gallery.html" -o /dev/null 2>/dev/null; then
-  ( cd tools/viewer && exec python3 serve.py "$PORT" >/tmp/leadline_gallery.log 2>&1 ) &
+  LEADLINE_GATEWAY_PORT="$PORT" LEADLINE_BUILD_DIR="$BUILD" \
+    node web/gateway/bin/leadline-gateway.js >/tmp/leadline_gallery.log 2>&1 &
   echo $! > /tmp/leadline_gallery.pid
   sleep 1
 fi

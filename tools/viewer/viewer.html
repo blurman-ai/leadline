@@ -2,9 +2,9 @@
 <!--
   leadline interactive viewer (052+085+160) — PURE VISUALIZATION.
   Reads window.LEADLINE_PROBE (from probe_scene.js) or live JSON from POST /recompute
-  (computed in C++ by tension_viewer_recompute). Does NOT compute geometry/depths/sections.
+  (computed in C++ by leadline_service_worker). Does NOT compute geometry/depths/sections.
   WARNING: advisory reconstruction, NOT navigational depth.
-  Open via local http server (ES modules blocked from file://): python3 tools/viewer/serve.py
+  Open through web/gateway (ES modules blocked from file://): scripts/view.sh
 -->
 <html lang="en">
 <head>

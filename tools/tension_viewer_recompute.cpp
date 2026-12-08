@@ -1,83 +1,15 @@
+#include <array>
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
 #include <sstream>
-#include <stdexcept>
 #include <string>
-#include <vector>
 
 #include "export/tension_recompute.h"
 #include "params/param_schema.h"
 
 namespace
 {
-
-bool parseCropString(const std::string &s, std::array<double, 4> &crop);
-
-bool applyRecomputeKey(leadline::TensionRecomputeRequest &req, const std::string &key,
-                       const leadline::params::JsonValue &v)
-{
-  using leadline::params::JsonKind;
-  if (key == "preset")
-  {
-    if (v.kind != JsonKind::String)
-      throw std::invalid_argument("preset must be a string");
-    req.preset = v.string;
-    return true;
-  }
-  if (key == "chart")
-  {
-    if (v.kind != JsonKind::String)
-      throw std::invalid_argument("chart must be a string");
-    req.chartPath = v.string;
-    return true;
-  }
-  if (key == "holdout")
-  {
-    if (v.kind != JsonKind::Number)
-      throw std::invalid_argument("holdout must be a number");
-    req.holdoutLevel = v.number;
-    return true;
-  }
-  if (key == "crop")
-  {
-    if (v.kind != JsonKind::String || !parseCropString(v.string, req.crop.emplace()))
-      throw std::invalid_argument("invalid crop string");
-    return true;
-  }
-  return false;
-}
-
-leadline::TensionRecomputeRequest parseJsonRequest(const std::string &line)
-{
-  using leadline::params::JsonKind;
-  const leadline::params::JsonValue root = leadline::params::parseJson(line);
-  if (root.kind != JsonKind::Object)
-    throw std::invalid_argument("recompute request must be a JSON object");
-  leadline::TensionRecomputeRequest req;
-  leadline::params::JsonValue tension;
-  tension.kind = JsonKind::Object;
-  for (const auto &entry : root.object)
-  {
-    if (applyRecomputeKey(req, entry.first, entry.second))
-      continue;
-    if (entry.first == "params")
-    {
-      if (entry.second.kind != JsonKind::Object)
-        throw std::invalid_argument("params must be a JSON object");
-      for (const auto &param : entry.second.object)
-        tension.object.emplace(param.first, param.second);
-      continue;
-    }
-    if (leadline::params::findParam(leadline::params::ParamGroup::Tension, entry.first) == nullptr)
-      throw std::invalid_argument("unknown recompute parameter: " + entry.first);
-    tension.object.emplace(entry.first, entry.second);
-  }
-  leadline::SurfaceParams surface;
-  leadline::params::applyParamsJson(surface, leadline::params::ParamGroup::Tension, tension);
-  req.params = surface.tension;
-  return req;
-}
 
 bool parseCropString(const std::string &s, std::array<double, 4> &crop)
 {
@@ -134,29 +66,6 @@ bool parseValueFlag(int &i, int argc, char **argv, leadline::TensionRecomputeReq
   return true;
 }
 
-int runWorker()
-{
-  leadline::TensionRecomputeSession session;
-  std::string line;
-  while (std::getline(std::cin, line))
-  {
-    if (line.empty())
-      continue;
-    try
-    {
-      const leadline::TensionRecomputeRequest req = parseJsonRequest(line);
-      const leadline::RecomputeOutput out = session.recompute(req);
-      leadline::writeRecomputeJson(out, std::cout);
-      std::cout << '\n' << std::flush;
-    }
-    catch (const std::exception &e)
-    {
-      std::cout << "{\"error\":\"" << e.what() << "\"}\n" << std::flush;
-    }
-  }
-  return 0;
-}
-
 bool parseRecomputeCli(int argc, char **argv, leadline::TensionRecomputeRequest &req, std::string &outPath)
 {
   leadline::SurfaceParams surface;
@@ -200,11 +109,6 @@ void writeOutput(const leadline::RecomputeOutput &out, const std::string &outPat
 
 int main(int argc, char **argv)
 {
-  for (int i = 1; i < argc; ++i)
-  {
-    if (std::string(argv[i]) == "--worker")
-      return runWorker();
-  }
   leadline::TensionRecomputeRequest req;
   std::string outPath;
   if (!parseRecomputeCli(argc, argv, req, outPath))
