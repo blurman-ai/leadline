@@ -13,41 +13,37 @@ smooth/approximate it don't give guaranteed RMSE win. So v1-positioning:
 **chart-preserving advisory layer** for simulation/appraisal, with C1/display surface, confidence and honest
 validation. RMSE table remains, but is not promise of victory over P1.
 
-**Product path v1:** sparse chart → CDT/DCEL/walls → P1 baseline → C1/display surface (currently
-Clough-Tocher + tension) → confidence → probe/viewer gate → held-out validation. This path should be
-simple, understandable and unmixed with lab hypotheses.
+**Product path v1:** sparse chart → CDT/DCEL/walls → P1 baseline → one registry-selected product
+surface (`canonical` is the frozen default; `tension` is an opt-in candidate) → confidence →
+probe/viewer gate → held-out validation. This path should be simple, understandable and unmixed with
+lab hypotheses.
 
 **Experiment path:** DDT, sliver/off-center refinement, MLS/TangentBlend, skeleton/thalweg, Hormann,
 error-driven placement and feature-labeling — separate hypotheses. They pass through testing + visual
 gate + kill-criterion before becoming part of product path.
 
-**Now (updated 2026-12-03 — greedy edge-split closed negative; insertion height source is the frontier):**
-Across **15 overlapping Band 3/4 → Band 5 ENC pairs across 5 regions** (JP, GR, NO, AU, US; 24 cells,
-`collapsed=0`, full report in [backlog/glm/enc_breakthrough/REPORT.md](../backlog/glm/enc_breakthrough/REPORT.md)):
-1. **Information ceiling proven:** the −1..−3% Band-5 `SOUNDG` RMSE ceiling is a chart-vs-chart data
-   discrepancy floor (JP deep west passage absent from Band 3; NO un-sounded fjord shelves >2 km from
-   any coarse sounding). Near coarse data (`0–100 m`), all methods converge.
-2. **Wider-corpus regressions found & contained:** the `#150` ears-only default regressed US estuaries
-   (`US5BALAF +77%`, `BALAE +13.3%`, `BALAD +6.3%`) and `NO5D1211 (+8.4%)`. New opt-in modules landed:
-   - `flatEarsShallowOnly` (`--strip-ears-shallow`) eliminates all US estuary over-depth regressions
-     (`BALAD 0.994`, `BALAE 0.999`, `BALAF 1.022`) and gives the first win on `JP54NC8H` (`0.992`).
-   - `depare_index.{h,cpp}` (`--depare-clamp`) taps the chart's own `DEPARE` depth areas (quantified
-     −5.1..−6.6% JP/AU potential; record `7.385 m` on `GR5QQK08`); `sounding_field.{h,cpp}` (Wendland
-     residual field) & `XB strata` diagnostics added. 398/398 unit tests, `lint.sh` & `archcheck` clean.
-3. **Insertion core status (Stage 5 deferred):** greedy edge-split (#152) is closed as a measured
-   negative — invariant-clean and energy-reducing, but 15-pair Band-5 RMSE geomean **1.0010** rather
-   than `< 1.0` (worst cell **1.0096**). Naive P1 remains the default. The open frontier is the
-   inserted-height source (chart morphology / channel evidence), not another edge-queue or elastic
-   smoothing ablation. Ceiling-only DEPARE and channel-aware insertion remain follow-ups only after a
-   height-source mechanism shows a corpus-positive measurement. The prerequisite landed with #153
-   (2026-12-03/04): one canonical insertion scheduler with living candidates on the current TIN
-   (`LiveCdt` + `InsertScheduler`), exact invalidation and regeneration, a measured common metric
-   (isobath-error area removed), falsification tests and real-chart gates. Its corpus measurement MET
-   the #152 promotion rule (geomean **0.9945** of naive, worst 1.0060, no cell above +2%), so
-   `leadline densify` now builds the canonical surface by default — the product finally inserts points
-   out of the box. Honest size: ≈ 0.3% of the win is the scheduler's own (the rest is the Lawson-flip
-   effect of any insertion), uneven across regions. The next step is a stronger inserted-height source
-   (chart morphology / channel evidence) measured on this scheduler, not more queue work.
+**Now (updated 2026-12-08 — frozen default, tension candidate, parallel wave execution):**
+1. **Surface governance (#161):** `leadline densify` reaches `naive`, `canonical`, `strip`, and
+   `tension` through one registry. The product default is `canonical` and is frozen until `#170`; it
+   may change only with a hold-out gate report plus a dated DECISIONS entry. The earlier `#154`
+   re-score showed the canonical scheduler adds no measurable shape over the insertion/flip control
+   (`sched/coarseonly = 1.0006`), so "default" is a governance state, not a claim that the core is solved.
+2. **Leading candidate (#158–#160):** `tension_surface` is a dense-TIN tensioned biharmonic surface.
+   `#159` promotes the geomorphological quartet P1/P2/P10/P3/P8 inside that surface, keeps bank/thalweg
+   and fluvial hooks opt-in, and rejects P11/P12. It smooths isobaths everywhere and improves important
+   chart/corpus cells, but accuracy is chart-dependent; it is **not** the product default before the
+   `#167` corpus split and the `#170` two-axis gate. `#160` makes it interactive in the viewer.
+3. **Insertion morphology frontier:** `#156` lines-first construction closed as an honest negative.
+   Sounding fusion improves the pure morph backbone but loses decisively to the naive surface control
+   and fragments the line work; the next research unit is support-gated fallback plus component-aware
+   construction. The broader open frontier remains the inserted-height source (chart morphology /
+   channel evidence), not more queue machinery.
+4. **Corpus baseline:** across 15 overlapping Band 3/4 → Band 5 ENC pairs in five regions, the
+   −1..−3% Band-5 `SOUNDG` RMSE ceiling is a chart-vs-chart information floor; near coarse data all
+   methods converge. Stage 5 remains deferred until the Stage-4 surface core closes.
+5. **Execution:** tickets `#161`–`#187` run in dependency waves under
+   [backlog/LAUNCH_2026-12-08.md](../backlog/LAUNCH_2026-12-08.md); milestone order and the external-user
+   web-product decision are in [docs/PRODUCT_ROADMAP.md](PRODUCT_ROADMAP.md).
 
 Recently landed (06-26/27): the **gallery viewer + 2-click cross-section** gate (#106) and the
 **sparse/sounding-only input** path (#103 — reconstruct isobaths from DEPARE depth-areas, sounding-density
@@ -93,4 +89,5 @@ v2-relax for separate refinement tasks, not as general silent-resample policy.
 
 ROADMAP = scope + current focus. Concrete done items — `git`/`TIMELOG.md`.
 Snapshot "where we are now" — [STATUS.md](../STATUS.md). Task queue — [backlog/](../backlog/).
-Divergence between this file and reality caught by `/status-review`.
+Divergence between this file and reality is caught by `/status-review` and warned about in CI by
+`scripts/doc_staleness.sh` when the file lags the newest `src/` commit by more than seven days.

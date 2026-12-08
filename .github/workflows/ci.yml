@@ -18,6 +18,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
 
       - name: Install clang-format-18
         run: |
@@ -28,6 +30,9 @@ jobs:
         run: |
           find src tests -type f \( -name '*.h' -o -name '*.cpp' \) \
             | xargs clang-format-18 --dry-run --Werror --style=file
+
+      - name: Documentation staleness (warning-only)
+        run: ./scripts/doc_staleness.sh
 
   build:
     name: Build & test (${{ matrix.compiler }})

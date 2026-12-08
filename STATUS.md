@@ -1,27 +1,77 @@
 # STATUS
 
-A snapshot of where we are. Auto-regenerated; source of truth for what is done — `git` + `TIMELOG.md`,
-for scope — [docs/ROADMAP.md](docs/ROADMAP.md). Updated via `/status-review`.
+A maintained snapshot of where we are. Source of truth for what is done — `git` + `TIMELOG.md`,
+for scope — [docs/ROADMAP.md](docs/ROADMAP.md). Refreshed via `/status-review` and drift-checked by
+`scripts/doc_staleness.sh`.
 
-_Updated: 2026-12-04._
+_Updated: 2026-12-08._
 
 ## Phase
 
-**Stage 4 (geomorphology/advisory surface) — IN PROGRESS; headline reformulated.**
+**Stage 4 (geomorphology/advisory surface) — IN PROGRESS; surface core not closed.**
 Stages 1–3 closed (gates accepted). Old headline "geomorph must beat P1 on RMSE" deemed incorrect for
 current data: P1 on Delaunay TIN proved a strong baseline, and MLS/steered-mean/some C1 operators often
 degraded the surface. Not a failure but a product boundary: leadline builds a **chart-preserving
-advisory-reconstruction** with explicit confidence/morphology, not promising authoritative-depth or
+advisory reconstruction** with explicit confidence/morphology, not promising authoritative depth or
 guaranteed RMSE improvement.
 
-**Product path (v1 canon):** constrained TIN → P1 baseline → C1/display surface (currently
-Clough-Tocher with gradient tension) → confidence → probe/viewer gate → honest per-region validation.
-Value: original chart constraints preserved, surface suitable for simulation/appraisal and shows where
-it cannot be trusted.
+**Current default and active work:** `leadline densify` builds the `canonical` insertion surface by
+default. That default is frozen by #161 until #170 decides on evidence; `tension` is reachable through
+`--surface tension` but is not promoted. There is no single active P0: tickets #161–#187 run in
+dependency waves under [backlog/LAUNCH_2026-12-08.md](backlog/LAUNCH_2026-12-08.md), so a cold agent
+must follow its assigned ticket/worktree rather than the old one-by-one queue.
 
-**Experiment path:** MLS/TangentBlend/DDT/sliver-refine/skeleton/Hormann/placement operators are
-lab hypotheses with their own kill-criteria and gate images. They can become product path only after
-separate testing, visual gate, and decision recording.
+**Product path (v1 canon):** constrained TIN → P1 baseline → one registry-selected surface
+(`canonical` default, `tension` opt-in candidate) → confidence → probe/viewer gate → honest per-region
+validation. Value: original chart constraints preserved, surface suitable for simulation/appraisal and
+shows where it cannot be trusted. #171 still has to carry confidence into every depth-bearing output.
+
+**Experiment path:** `tension_surface` is the leading measured candidate awaiting the #167/#170
+promotion gate. MLS/TangentBlend/DDT/sliver-refine/skeleton/Hormann/placement operators remain lab
+hypotheses with their own kill criteria and gate images. They can become product path only after
+hold-out testing, visual gate, and a DECISIONS entry.
+
+## Recent delta (2026-12-08) — public repo, wave execution, frozen surface governance (#161/#164/#165/#169)
+
+- **The GitHub repo is public:** `github.com/blurman-ai/leadline`. The portfolio-facing root README is
+  part of #166; the accepted-gate provenance trail is [gates/MANIFEST.md](gates/MANIFEST.md), with the
+  regenerated PNG bundle published as release asset `leadline-gate-images-2026-12-08.tar.gz` (#164).
+- **#161 merged:** one surface registry serves `naive | canonical | strip | tension` through
+  `leadline densify --surface <name>`. The default remains `canonical` and is frozen: changing it
+  requires both a hold-out gate/promotion report and a dated DECISIONS entry. `--naive` / `--strip`
+  are deprecated aliases kept for one release, with byte-identical output covered by tests; `tension`
+  parity with the viewer worker is tested.
+- **Wave execution replaces the old queue:** #161, #164, #165, and #169 are already integrated in this
+  base. The rest of #161–#187 starts only when its dependencies merge; see the launch plan, not the
+  historical `EXECUTION_QUEUE` P0 ordering. #165 hardened the local viewer server/preset path and #169
+  added the warning-clean Release CI gate.
+
+## Recent delta (2026-12-07) — `tension_surface` is the leading measured candidate (#158–#160)
+
+- **#158 reach study:** the dense-TIN tensioned biharmonic surface smooths isobaths on every probe
+  chart, but positional accuracy is chart-dependent. Examples: GR4APP12 `ref 48.3 → 43.5 m` (−10.0%)
+  and `p95 164.8 → 133.7 m`; GR3CFQQK regresses `ref 90.9 → 98.7 m` (+8.6%). The only meaningful
+  pre-existing global knob was `tensionScale`; PCG/warm-start/DEPARE-toggle knobs were essentially inert.
+- **#159 principle integration:** inside `tension_surface`, the corpus-positive quartet P1/P2/P10/P3/P8
+  is now the method default (Navier/Fritsch-Carlson contour normals, Dean power-space with adaptive
+  exponent, open-coast curvature modulation, contour-strike anisotropy). Bank/thalweg and fluvial hooks
+  remain opt-in; P11 sounding slope/curvature capping and P12 standalone AMLE are explicitly rejected.
+- **#160 viewer loop:** interactive geomorphology knobs drive the C++ recompute worker with held-out
+  truth overlay; Python/JS render only. This is an investigation eye, not evidence of promotion.
+- **Not the product default:** promotion waits for the #167 tune/held-out corpus split and the #170
+  two-axis gate. Until then any claim that tension is "the surface" is drift.
+
+## Recent delta (2026-12-08) — lines-first hidden-isobath construction closed as an honest negative (#156)
+
+- Phases 0–2 merged in `f7a228c`; phase 3 was not entered because the prerequisite failed. On
+  GR4APP12's bracketed hidden-100 m population, sounding fusion improves the pure morph backbone
+  (`ref→line` 251.4 → 174.0 m, coverage at 250 m 43.6% → 58.3%) but remains far worse than the naive
+  surface control (130.4 m, 85.2%) and does not improve forward placement (275.3 → 282.5 m).
+- Uniform-density iso-eye comparison shows the look is not a win either: fused texture resembles truth
+  (197 vs 191 deg/km; naive 132), but the construction fragments into 124 components versus 19 truth
+  and 13 naive. Verdict and continuation are documented in
+  [backlog/completed/156_lines_first_hidden_isobath_construction.md](backlog/completed/156_lines_first_hidden_isobath_construction.md):
+  next research is support-gated fallback plus component-aware construction, not scheduler wiring.
 
 ## Recent delta (2026-12-04) — shape quality is the promotion objective, and the canonical default does not measurably buy it (#154)
 
@@ -121,7 +171,8 @@ separate testing, visual gate, and decision recording.
   present.
 - **Interpretation:** edge-kink energy is a smoothness objective, not a depth-fidelity objective.
   On GR4APP12 the energy falls `212811 → 164326` while RMSE stays `4.341 → 4.355`; budget 4096 still
-  leaves RMSE `4.355`. Production default remains naive P1. Logs:
+  leaves RMSE `4.355`. At that point the production default remained naive P1 (superseded by the
+  2026-12-04 #153 promotion). Logs:
   `backlog/glm/greedy_edge_split/corpus152/summary.tsv`.
 
 ## Recent delta (2026-12-03) — 2D edge-kink tension & `kink_audit` (`glm/elastic-kinks`)
@@ -314,54 +365,62 @@ Stage 4 — IN PROGRESS (advisory surface + morphology; methods in docs/GEOMORPH
     (#125/#131/#123/#127) — geo wins at per-region worst; no transferable between-contour shape
 [x] strip-based TIN densification + sounding-aware elastic relaxation wired into `densify` & `/view`
     (#145–#148: −35.2% held-out contour error on real EMODnet `trench_80`, 390/390 tests green)
+[x] canonical adaptive insertion scheduler + two-axis shape/depth promotion gate (#153/#154)
+[x] tensioned biharmonic surface study, geomorphology principles, interactive knobs (#158–#160)
+[x] one product-surface registry with frozen `canonical` default (#161)
+[x] lines-first hidden-isobath probe closed as measured negative (#156)
 [~] curvature/flow/thalweg/carve/DDT/sliver/skeleton — partially implemented as experiments/gates
-[~] insertion thread: elastic normals #136 · wider spline reach #138 · bridge triangles #139 (lab)
-[ ] product closure: 085 visual probe gate · 083 skeleton+anchor thalweg
+[~] insertion height-source frontier: support-gated/component-aware morphology after the #156 negative
+[ ] product closure: #167 corpus split · #170 surface decision · #171 confidence outputs · #172 headline
 [ ] validation/story: honest per-region RMSE + confidence/advisory framing, no false "geomorph beats P1"
 ```
 
 ## What already exists
 
-- **Gates:** Stages 1–3 closed; Stage 4 has honest negative gate
-  `gates/stage4_honest_geomorph_vs_naive.png`, a set of experimental gates
-  (`headline_*`, `confidence_analytic.png`, `084_ddt_*`, `skeleton_083a.png`, wall/profile, etc.), and
-  the #103 set (`103_depare_*`, `103_section_*`, `103_sndonly_support.png`), and the #145 strip
-  triptychs (`145_strip_*`, `145_viewer_section.png`). The #106 gate is the interactive gallery viewer
-  (by design, not a PNG).
-- **Product pipeline:** `predicates`/`quantizer`/`grid` + sparse chart ingest (now incl. DEPARE-only and
-  sounding-only) → CDT/DCEL/wall barrier → `tin_field` P1 baseline → `CloughTocher` display/advisory
-  surface → confidence → VTK/viewer/probe/gallery export.
-- **Experiment pipeline:** `MLS/TangentBlend`, DDT, sliver/off-center refinement, thalweg/skeleton/carve,
-  local feature detectors, Hormann/placement backlog. These modules are not product default without
-  separate decision and gate.
+- **Gates:** Stages 1–3 closed, with committed provenance in [gates/MANIFEST.md](gates/MANIFEST.md)
+  and regenerated images in the `gate-images-2026-12-08` release asset. Stage 4 remains open; its
+  historical headline artifact is explicitly diagnostic, not acceptance. Experimental gates include
+  `headline_*`, `confidence_analytic.png`, `084_ddt_*`, `skeleton_083a.png`, the #103 set, the #145 strip
+  triptychs, and the #158–#160 tension/viewer images. The #106 gate is the interactive gallery viewer.
+- **Product pipeline:** `predicates`/`quantizer`/`grid` + sparse chart ingest (including DEPARE-only and
+  sounding-only) → CDT/DCEL/wall barrier → `tin_field` P1 baseline → one registry-selected densify
+  surface (`canonical` default; `naive`, `strip`, `tension` explicit) → VTK/viewer/probe/gallery export.
+  A confidence model exists, but #171 still has to carry it through every depth-bearing output.
+- **Experiment pipeline:** tension-surface geomorphology hooks, `MLS/TangentBlend`, DDT,
+  sliver/off-center refinement, thalweg/skeleton/carve, local feature detectors, Hormann/placement
+  backlog. These modules are not product default without a hold-out gate and a recorded decision.
 - **Tests:** `leadline_tests` + node↔C++ profile parity in ctest. `scripts/check.sh` remains canonical
-  heavy gate (lint + pre-push build/ctest). 377 test(s), 0 failed (`leadline_tests`, LL_TEST cases);
-  ctest suites 2/2 green (`leadline_tests`, `gallery_profile_parity`) — verified 2026-11-30 after #145.
-- **Quality/CI:** `.clang-format`, `.clang-tidy`, `scripts/check.sh`, `.github/workflows/ci.yml`.
-- **License:** `LICENSE` — MIT. Repo is now English-only (#109).
+  heavy gate (lint + pre-push build/ctest). 449 registered `LL_TEST` cases; ctest suites 2/2 green
+  (`leadline_tests`, `gallery_profile_parity`) — verified 2026-12-08 on this branch.
+- **Quality/CI:** `.clang-format`, `.clang-tidy`, `scripts/check.sh`, `.github/workflows/ci.yml`
+  (Debug matrix, Release gcc-13, static analysis, archcheck, coverage).
+- **License:** `LICENSE` — MIT. Repo is English-only (#109) and public at `github.com/blurman-ai/leadline`.
 - Real data fixtures: `tests/fixtures/real/{trench_80.grid, enc_us5ny1cm_sub.chart, SOURCE.md}`.
-- Backlog: Stage 4 currently conducted via WIP 083/085/095/096/103/107 (experiments 063/084/086 also
-  open) and new 108 (+088–093/098 upscale block). GitHub: `blurman-ai/leadline` (private).
+- Backlog: current execution is the #161–#187 wave plan. Sixteen stale July tickets still sit in
+  `backlog/wip/`; #168 owns their triage under the WIP ≤ 3 rule.
 
 ## Blockers / expectations
 
-- **Insertion z-vs-where (#136/#138/#139)**: the active front. #138 (wider spline reach) is literature-
-  gated (ρ integration scale — isotropic widening predicted to lose, only breakline-guarded anisotropic
-  reach has a basis); #139 (bridge triangles) is the where-to-insert half. Lab-only until a v2 win.
+- **Surface promotion is unresolved:** `tension` is promising but not yet gated on the split corpus;
+  #167 and #170 are the measurement path. Until then `canonical` remains the frozen default by governance,
+  not because it demonstrably buys shape.
+- **Confidence is not yet productized:** the model exists, but #171 must carry per-cell confidence into
+  every depth-bearing output before the advisory framing is complete (BRIEF §0.5).
+- **Insertion morphology is still open:** #156 closed the first lines-first construction honestly; the
+  next mechanism must gate fallback branches by independent support and handle component emergence.
 - **#134 projection**: the equirectangular metric is ~0.65% wrong (anisotropic → distorts shape). Open
   design choice — needs a measured decision (per-axis geodetic scales vs a real projection) before code.
-- **085 probe viewer gate / 083 skeleton+anchor thalweg**: still the product-closure path for channels;
-  author's visual gate pending.
-- **The 098 upscale umbrella (088/090/091/092)** and the oldest wip (084) look parked by the #122+ pivot —
-  author to confirm park-or-fold (see `backlog/backlog_review.md`).
+- **Backlog hygiene:** sixteen stale July tickets remain in `backlog/wip/`; #168 owns close/park/requeue
+  triage and the WIP ≤ 3 state.
 - `scripts/check.sh` is the canonical check; manual `ctest --test-dir build` on CMake 3.18 may show 0
   tests — run from the build directory or via the hook.
 
 ## Next step
 
-1. Insertion thread: #138 literature verdict → v2 lab промер (does a wider ρ reach a node that sampled the
-   bed, or is an inserted node needed → #139).
-2. Decide #134 (projection) — measure per-axis geodetic error vs a real projection, then pick.
-3. Quick wins ready-to-take: #137 (rigorous per-axis diagnostics, unblocked by #133) — note it is medium
-   not trivial (isoStats + ~10 inspect_at length/area sites), not the free win it looked.
-4. Product closure still owed: 085 visual gate · 083 thalweg · #107 coastline zero-datum author gate.
+1. Execute the assigned ticket in [backlog/LAUNCH_2026-12-08.md](backlog/LAUNCH_2026-12-08.md); do not
+   resurrect the superseded one-by-one P0 order. Integrated in this base: #161, #164, #165, #169.
+2. Product core path: #162 parameter schema → #167 corpus split/confidence intervals → #170 tension
+   promotion decision → #171 confidence outputs → #172 Stage-4 headline closure.
+3. Research track, capped and lab-only: support-gated/component-aware lines-first morphology,
+   channel/thalweg evidence, DEPARE-gap discrimination. No production default change outside #170's rule.
+4. #168 must restore backlog truth (WIP ≤ 3) before old tickets are handed out again.
