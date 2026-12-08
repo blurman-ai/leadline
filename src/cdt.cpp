@@ -806,25 +806,42 @@ void rebuildCavity(LiveMesh &mesh, const std::vector<Point> &P, const Strip &s, 
   attachStrip(mesh, base);
 }
 
-// Insert constraint c: splits at collinear vertex; otherwise rebuilds cavity. produced
-// collects actual edges (after splitting). mesh carries the always-current edge map.
+struct PendingConstraint
+{
+  ConstraintSegment c;
+  std::size_t depth = 0;
+};
+
+// Insert constraint c: splits at collinear vertices; otherwise rebuilds cavities. produced collects
+// actual edges in the same order as the old depth-first recursion. The explicit LIFO frontier keeps that
+// order (right piece pushed before left) while making the split depth bounded by the vertex count.
 void insertConstraintEdge(LiveMesh &mesh, const std::vector<Point> &P, const ConstraintSegment &c,
                           std::vector<ConstraintSegment> &produced)
 {
-  if (isMeshEdge(mesh.map, c.u, c.v))
+  std::vector<PendingConstraint> pending{PendingConstraint{c, 0}};
+  while (!pending.empty())
   {
-    produced.push_back(c);
-    return;
+    const PendingConstraint cur = pending.back();
+    pending.pop_back();
+    if (cur.depth > P.size())
+    {
+      throw StripWalkError(stripFailure(P, Seg{cur.c.u, cur.c.v}, "constraint split depth exceeds the vertex count"));
+    }
+    if (isMeshEdge(mesh.map, cur.c.u, cur.c.v))
+    {
+      produced.push_back(cur.c);
+      continue;
+    }
+    const Strip s = collectStrip(mesh, P, Seg{cur.c.u, cur.c.v});
+    if (s.split >= 0)
+    {
+      pending.push_back(PendingConstraint{ConstraintSegment{s.split, cur.c.v, cur.c.wall}, cur.depth + 1});
+      pending.push_back(PendingConstraint{ConstraintSegment{cur.c.u, s.split, cur.c.wall}, cur.depth + 1});
+      continue;
+    }
+    rebuildCavity(mesh, P, s, cur.c.u, cur.c.v);
+    produced.push_back(cur.c);
   }
-  const Strip s = collectStrip(mesh, P, Seg{c.u, c.v});
-  if (s.split >= 0)
-  {
-    insertConstraintEdge(mesh, P, ConstraintSegment{c.u, s.split, c.wall}, produced);
-    insertConstraintEdge(mesh, P, ConstraintSegment{s.split, c.v, c.wall}, produced);
-    return;
-  }
-  rebuildCavity(mesh, P, s, c.u, c.v);
-  produced.push_back(c);
 }
 
 } // namespace
