@@ -44,8 +44,7 @@ enum class SurfaceMethod : std::uint8_t
   Naive = 0,
   Canonical = 1,
   Strip = 2,
-  Tension = 3,
-  CanonicalP1 = 4 // diagnostic topology-only control; not a product method
+  Tension = 3
 };
 
 constexpr SurfaceMethod kDefaultSurfaceMethod = SurfaceMethod::Canonical;
@@ -89,12 +88,18 @@ struct SurfaceMethodInfo
 
 // The surface-method registry: naive, canonical, strip, tension. Lookup by enum or CLI name is
 // deterministic and contains no method branches at call sites.
-[[nodiscard]] const std::array<SurfaceMethodInfo, 5> &surfaceMethodRegistry();
+[[nodiscard]] const std::array<SurfaceMethodInfo, 4> &surfaceMethodRegistry();
 [[nodiscard]] const SurfaceMethodInfo &surfaceMethodInfo(surface::SurfaceMethod method);
 [[nodiscard]] const SurfaceMethodInfo *findSurfaceMethod(const std::string &name);
 
 // Single surface-build entry point: build the registered method surface, slice it with the shared
 // densify tail, and carry provenance/summary metadata back to the caller.
+// Diagnostic topology control used by measurement tools: the canonical scheduler mesh before the
+// registered product height solve. Depending on scheduler parameters its coarse heights may be P1 or
+// sounding-calibrated strip-profile heights, so it is a control surface, not a P1/product method.
+// It is deliberately outside the product registry and must not be exposed as a user-selectable surface.
+[[nodiscard]] SurfaceBuild buildCanonicalTopologyControlSurface(const SparseChart &chart, const SurfaceParams &params);
+
 [[nodiscard]] SurfaceBuild buildSurface(const SparseChart &chart, surface::SurfaceMethod method,
                                         const SurfaceParams &params);
 

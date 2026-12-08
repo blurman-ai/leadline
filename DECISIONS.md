@@ -48,7 +48,40 @@ work, not an open question (see AGENTS.md "What to ask the author").
 
 ---
 
+## 2026-12-09 — #191 evidence-bearing strip profiles join canonical insertion topology
+
+**Decision/status.** Canonical insertion topology now uses the existing sounding-calibrated Dean strip-profile
+mechanism (`profileSpanning`) as a product evidence source, and the scheduler default budget is 4096 vertices.
+This is not a surface-registry default flip: the product remains `canonical`, and `tension` remains an
+experimental surface. The registry is unchanged. `canonicaltopo` exists only as a measurement-tool topology
+control outside the registry; it is not a product method.
+
+**Evidence.** The exact GR3CFQQK causal controls are archived in
+`backlog/glm/derivative_height_contract/gr3_headline/budget_ablation/`. Resolution-only canonical improves
+from 1.8% to 20.7% deep-window deficit recovery when budget grows 1024→4096, then plateaus through 16384.
+The same topology without shape-bearing heights recovers ~0%. Raw scheduler topology with strip-profile
+heights recovers 33.4%; adding the derivative-aware tension solve on the same topology recovers 48.0%.
+At budget 1024 strip-profile allocation places zero insertions in the source-visible depression capsule;
+4096 is the smallest tested budget that reaches it. Larger budgets do not improve the exact profile.
+
+**Meaning.** The missing piece was not a new truth-fitted depression filler. It was product wiring of existing
+source evidence: adjacent charted contour rungs, strip width, cartographic soundings, and a Dean power-law
+strip profile calibrated locally by Shepard IDW. These heights/benefits guide topology; final canonical heights
+remain the derivative-aware tension spline solve on the scheduler mesh.
+
+**Limits.** One exact chart/profile is causal evidence, not corpus promotion evidence. No broad corpus has been
+run. #170 and #172 remain external decisions. The blind-pocket bootstrap remains required and separately keeps
+the synthetic blind-pit gate green.
+
+**Public sources.** Dean (1991), *Journal of Coastal Research* 7(1):53–84, equilibrium/profile form; Shepard
+(1968), “A two-dimensional interpolation function for irregularly-spaced data”, for IDW calibration. No new
+uncited geometry or terrain method is introduced.
+
+---
+
 ## 2026-12-09 — #191 closed-blind-pocket topology bootstrap; GR3 artifact remains open
+
+**Supersession note.** The causal-separation entry above supersedes the “what remains” part of this entry: the broad GR3 depression is now substantially shaped on the exact profile by wiring strip-profile evidence plus a 4096 topology budget. This entry remains the record of the blind-pocket bootstrap and the pre-separation negative state.
 
 **Decision/status.** The zero-candidate diagnosis in #191 is accepted as measured fact: inside the controlled
 blind closed ring every interior face is flat, coarse insertion stops at `flat_face`, ear insertion stops at

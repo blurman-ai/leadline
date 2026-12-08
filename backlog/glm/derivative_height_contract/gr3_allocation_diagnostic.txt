@@ -1,0 +1,68 @@
+REGION source_visible_deep_sounding_capsule a=(35340.4,51695.5,z26.0,d0.0m) b=(36160.6,51665.8,z34.0,d0.0m) radius=1000m
+CANONICAL budget=1024 profile=0 inserted=1024 pending=47645 coarse=957 ears=56 pockets=11
+CANONICAL nodes_in_orig=347 nodes_in_inserted=12 nodes_out_orig=69818 nodes_out_inserted=1012 in_kind0=10 in_kind1=2 out_kind0=947 out_kind1=54 out_kind2=11
+CANONICAL radius500 nodes_in_orig=109 nodes_in_inserted=6
+CANONICAL radius250 nodes_in_orig=17 nodes_in_inserted=1
+CANONICAL faces_inside=708 mean_edge_in=129.6 median_edge_in=109.8 faces_outside=141544 mean_edge_out=234.9 median_edge_out=105.9
+AUDIT_IN generated/coarse_face=334 generated/flat_ear=2 inserted/coarse_face=10 inserted/flat_ear=2 invalidated/coarse_face=127 regenerated/coarse_face=84 rejected/coarse_face=52 rejected/flat_ear=40
+AUDIT_OUT generated/closed_pocket=11 generated/coarse_face=51987 generated/flat_ear=58 inserted/closed_pocket=11 inserted/coarse_face=947 inserted/flat_ear=54 invalidated/closed_pocket=10 invalidated/coarse_face=7975 invalidated/flat_ear=4 regenerated/closed_pocket=10 regenerated/coarse_face=4299 rejected/closed_pocket=9 rejected/coarse_face=11601 rejected/flat_ear=7058
+REJECT_IN sounding_guard/flat_ear=38 spacing/coarse_face=52 spacing/flat_ear=2
+REJECT_OUT bracket/flat_ear=1 land/closed_pocket=9 land/coarse_face=156 land/flat_ear=3 sounding_guard/flat_ear=5393 spacing/coarse_face=11445 spacing/flat_ear=1661
+VALUES_IN generated/coarse_face n=334 priority_mean=5.48 priority_med=4.67 benefit_med=0.0 edge_med=127.4
+VALUES_IN generated/flat_ear n=2 priority_mean=4.31 priority_med=4.36 benefit_med=3790.2 edge_med=117.5
+VALUES_IN inserted/coarse_face n=10 priority_mean=14.34 priority_med=13.52 benefit_med=0.0 edge_med=407.9
+VALUES_IN inserted/flat_ear n=2 priority_mean=4.31 priority_med=4.36 benefit_med=3790.2 edge_med=117.5
+VALUES_OUT generated/closed_pocket n=11 priority_mean=6.96 priority_med=6.53 benefit_med=1158.9 edge_med=177.3
+VALUES_OUT generated/coarse_face n=51987 priority_mean=4.97 priority_med=4.66 benefit_med=0.0 edge_med=140.9
+VALUES_OUT generated/flat_ear n=58 priority_mean=5.27 priority_med=4.62 benefit_med=13035.3 edge_med=237.1
+VALUES_OUT inserted/closed_pocket n=11 priority_mean=6.89 priority_med=6.72 benefit_med=1046.2 edge_med=180.9
+VALUES_OUT inserted/coarse_face n=947 priority_mean=13.29 priority_med=12.04 benefit_med=0.0 edge_med=374.6
+VALUES_OUT inserted/flat_ear n=54 priority_mean=5.32 priority_med=4.62 benefit_med=13035.3 edge_med=235.1
+DIAG_IN coarse_candidate_path|ear_not_flat_rung=326 coarse_flat_face|ear_candidate_path=28 coarse_flat_face|ear_no_polarity=89 coarse_flat_face|ear_not_flat_rung=96 coarse_no_rung_pair|ear_not_flat_rung=89 coarse_not_oversized|ear_not_flat_rung=78 coarse_within_link_target|ear_not_flat_rung=2
+DIAG_OUT coarse_candidate_path|ear_not_flat_rung=58708 coarse_flat_face|ear_candidate_path=6382 coarse_flat_face|ear_no_polarity=23418 coarse_flat_face|ear_not_flat_rung=18591 coarse_no_rung_pair|ear_not_flat_rung=15230 coarse_no_width|ear_not_flat_rung=4 coarse_not_oversized|ear_not_flat_rung=11913 coarse_within_link_target|ear_not_flat_rung=7298
+CANONICAL budget=4096 profile=0 inserted=4096 pending=53494 coarse=4029 ears=56 pockets=11
+CANONICAL nodes_in_orig=347 nodes_in_inserted=32 nodes_out_orig=69818 nodes_out_inserted=4064 in_kind0=30 in_kind1=2 out_kind0=3999 out_kind1=54 out_kind2=11
+CANONICAL radius500 nodes_in_orig=109 nodes_in_inserted=16
+CANONICAL radius250 nodes_in_orig=17 nodes_in_inserted=3
+CANONICAL faces_inside=749 mean_edge_in=127.0 median_edge_in=111.4 faces_outside=147647 mean_edge_out=226.6 median_edge_out=110.7
+AUDIT_IN generated/coarse_face=439 generated/flat_ear=2 inserted/coarse_face=30 inserted/flat_ear=2 invalidated/coarse_face=266 regenerated/coarse_face=177 rejected/coarse_face=74 rejected/flat_ear=49
+AUDIT_OUT generated/closed_pocket=11 generated/coarse_face=75887 generated/flat_ear=58 inserted/closed_pocket=11 inserted/coarse_face=3999 inserted/flat_ear=54 invalidated/closed_pocket=10 invalidated/coarse_face=38004 invalidated/flat_ear=4 regenerated/closed_pocket=10 regenerated/coarse_face=19290 rejected/closed_pocket=9 rejected/coarse_face=15061 rejected/flat_ear=9207
+REJECT_IN sounding_guard/flat_ear=47 spacing/coarse_face=74 spacing/flat_ear=2
+REJECT_OUT bracket/flat_ear=1 land/closed_pocket=9 land/coarse_face=173 land/flat_ear=3 sounding_guard/flat_ear=7261 spacing/coarse_face=14888 spacing/flat_ear=1942
+VALUES_IN generated/coarse_face n=439 priority_mean=5.49 priority_med=4.93 benefit_med=0.0 edge_med=138.3
+VALUES_IN generated/flat_ear n=2 priority_mean=4.31 priority_med=4.36 benefit_med=3790.2 edge_med=117.5
+VALUES_IN inserted/coarse_face n=30 priority_mean=10.72 priority_med=9.35 benefit_med=0.0 edge_med=267.3
+VALUES_IN inserted/flat_ear n=2 priority_mean=4.31 priority_med=4.36 benefit_med=3790.2 edge_med=117.5
+VALUES_OUT generated/closed_pocket n=11 priority_mean=6.96 priority_med=6.53 benefit_med=1158.9 edge_med=177.3
+VALUES_OUT generated/coarse_face n=75887 priority_mean=5.08 priority_med=4.88 benefit_med=0.0 edge_med=162.9
+VALUES_OUT generated/flat_ear n=58 priority_mean=5.27 priority_med=4.62 benefit_med=13035.3 edge_med=237.1
+VALUES_OUT inserted/closed_pocket n=11 priority_mean=6.89 priority_med=6.72 benefit_med=1046.2 edge_med=180.9
+VALUES_OUT inserted/coarse_face n=3999 priority_mean=9.95 priority_med=9.03 benefit_med=0.0 edge_med=302.9
+VALUES_OUT inserted/flat_ear n=54 priority_mean=5.32 priority_med=4.62 benefit_med=13035.3 edge_med=235.1
+DIAG_IN coarse_candidate_path|ear_not_flat_rung=379 coarse_flat_face|ear_candidate_path=27 coarse_flat_face|ear_no_polarity=78 coarse_flat_face|ear_not_flat_rung=96 coarse_no_rung_pair|ear_not_flat_rung=89 coarse_not_oversized|ear_not_flat_rung=78 coarse_within_link_target|ear_not_flat_rung=2
+DIAG_OUT coarse_candidate_path|ear_not_flat_rung=66674 coarse_flat_face|ear_candidate_path=6095 coarse_flat_face|ear_no_polarity=21750 coarse_flat_face|ear_not_flat_rung=18559 coarse_no_rung_pair|ear_not_flat_rung=15328 coarse_no_width|ear_not_flat_rung=4 coarse_not_oversized|ear_not_flat_rung=11939 coarse_within_link_target|ear_not_flat_rung=7298
+CANONICAL budget=8192 profile=0 inserted=8192 pending=58972 coarse=8125 ears=56 pockets=11
+CANONICAL nodes_in_orig=347 nodes_in_inserted=57 nodes_out_orig=69818 nodes_out_inserted=8135 in_kind0=55 in_kind1=2 out_kind0=8070 out_kind1=54 out_kind2=11
+CANONICAL radius500 nodes_in_orig=109 nodes_in_inserted=24
+CANONICAL radius250 nodes_in_orig=17 nodes_in_inserted=5
+CANONICAL faces_inside=799 mean_edge_in=122.8 median_edge_in=107.9 faces_outside=155789 mean_edge_out=218.9 median_edge_out=109.4
+AUDIT_IN generated/coarse_face=572 generated/flat_ear=2 inserted/coarse_face=55 inserted/flat_ear=2 invalidated/coarse_face=429 regenerated/coarse_face=281 rejected/coarse_face=87 rejected/flat_ear=57
+AUDIT_OUT generated/closed_pocket=11 generated/coarse_face=98484 generated/flat_ear=58 inserted/closed_pocket=11 inserted/coarse_face=8070 inserted/flat_ear=54 invalidated/closed_pocket=10 invalidated/coarse_face=68577 invalidated/flat_ear=4 regenerated/closed_pocket=10 regenerated/coarse_face=36766 rejected/closed_pocket=9 rejected/coarse_face=19824 rejected/flat_ear=10432
+REJECT_IN sounding_guard/flat_ear=55 spacing/coarse_face=87 spacing/flat_ear=2
+REJECT_OUT bracket/flat_ear=1 land/closed_pocket=9 land/coarse_face=188 land/flat_ear=3 sounding_guard/flat_ear=8374 spacing/coarse_face=19636 spacing/flat_ear=2054
+VALUES_IN generated/coarse_face n=572 priority_mean=5.27 priority_med=4.83 benefit_med=0.0 edge_med=132.6
+VALUES_IN generated/flat_ear n=2 priority_mean=4.31 priority_med=4.36 benefit_med=3790.2 edge_med=117.5
+VALUES_IN inserted/coarse_face n=55 priority_mean=8.99 priority_med=7.98 benefit_med=0.0 edge_med=223.3
+VALUES_IN inserted/flat_ear n=2 priority_mean=4.31 priority_med=4.36 benefit_med=3790.2 edge_med=117.5
+VALUES_OUT generated/closed_pocket n=11 priority_mean=6.96 priority_med=6.53 benefit_med=1158.9 edge_med=177.3
+VALUES_OUT generated/coarse_face n=98484 priority_mean=4.97 priority_med=4.75 benefit_med=0.0 edge_med=154.4
+VALUES_OUT generated/flat_ear n=58 priority_mean=5.27 priority_med=4.62 benefit_med=13035.3 edge_med=237.1
+VALUES_OUT inserted/closed_pocket n=11 priority_mean=6.89 priority_med=6.72 benefit_med=1046.2 edge_med=180.9
+VALUES_OUT inserted/coarse_face n=8070 priority_mean=8.48 priority_med=7.91 benefit_med=0.0 edge_med=252.2
+VALUES_OUT inserted/flat_ear n=54 priority_mean=5.32 priority_med=4.62 benefit_med=13035.3 edge_med=235.1
+DIAG_IN coarse_candidate_path|ear_not_flat_rung=435 coarse_flat_face|ear_candidate_path=24 coarse_flat_face|ear_no_polarity=75 coarse_flat_face|ear_not_flat_rung=96 coarse_no_rung_pair|ear_not_flat_rung=89 coarse_not_oversized|ear_not_flat_rung=78 coarse_within_link_target|ear_not_flat_rung=2
+DIAG_OUT coarse_candidate_path|ear_not_flat_rung=75632 coarse_flat_face|ear_candidate_path=5921 coarse_flat_face|ear_no_polarity=20939 coarse_flat_face|ear_not_flat_rung=18531 coarse_no_rung_pair|ear_not_flat_rung=15450 coarse_no_width|ear_not_flat_rung=5 coarse_not_oversized|ear_not_flat_rung=12011 coarse_within_link_target|ear_not_flat_rung=7300
+TENSION nodes_in_orig=347 nodes_in_free=105 nodes_out_orig=69818 nodes_out_free=31735 free_total=31840
+TENSION faces_inside=892 mean_edge_in=115.4 median_edge_in=110.6 faces_outside=202992 mean_edge_out=200.6 median_edge_out=116.2
+TENSION radius500 nodes_in_orig=109 nodes_in_free=48
+TENSION radius250 nodes_in_orig=17 nodes_in_free=27

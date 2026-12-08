@@ -725,17 +725,20 @@ LL_TEST(densify_canonical_is_the_chart_plus_insertions)
         surface.stats.inserted);
   CHECK(static_cast<int>(surface.input.nodes.size()) == surface.originalNodeCount + surface.stats.inserted);
   int coarseEvidence = 0;
+  int deanEvidence = 0;
   int stripEvidence = 0;
   int pocketEvidence = 0;
   int unclassified = 0;
   for (std::size_t i = static_cast<std::size_t>(surface.originalNodeCount); i < surface.heightEvidence.size(); ++i)
   {
     coarseEvidence += (surface.heightEvidence[i] & height_evidence::kCoarseP1) != 0 ? 1 : 0;
+    deanEvidence += (surface.heightEvidence[i] & height_evidence::kDeanStripProfile) != 0 ? 1 : 0;
     stripEvidence += (surface.heightEvidence[i] & height_evidence::kHormannStrip) != 0 ? 1 : 0;
     pocketEvidence += (surface.heightEvidence[i] & height_evidence::kClosedContourDerivative) != 0 ? 1 : 0;
     unclassified += surface.heightEvidence[i] == 0 ? 1 : 0;
   }
-  CHECK(coarseEvidence == surface.stats.insertedCoarse);
+  CHECK(deanEvidence > 0);
+  CHECK(coarseEvidence + deanEvidence == surface.stats.insertedCoarse);
   CHECK(stripEvidence == surface.stats.insertedEars);
   CHECK(pocketEvidence == surface.stats.insertedPockets);
   CHECK(unclassified == 0);

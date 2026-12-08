@@ -278,14 +278,16 @@ void applyProfileSpanHeight(ChartEvidence::State &s, int i1, const P1Triangle &t
   cand.bracketLo = l1;
   cand.bracketHi = l2;
   cand.point.z = std::clamp((1.0 - alpha) * zP1 + alpha * zProf, lo, hi);
+  cand.stripProfileHeight = cand.point.z != zP1;
   cand.benefitM = isobathDefectM2(cand.point.z - zP1, need.widthM, need.gapM, need.meanEdgeM);
 }
 
-// CoarseFace: a non-flat face coarser than its local target. Height = barycentric P1 of the live face,
-// so the candidate carries no height evidence of its own and its benefit is 0 (the split is coplanar;
-// the Lawson flips it triggers still re-triangulate the ring — measured, see the task file). Only faces
-// whose P1 read falls between two charted rungs, with a width there, qualify: deeper than the last
-// contour or shallower than the first there is no charted local scale, hence no measurable need.
+// CoarseFace: a non-flat face coarser than its local target. Base height is barycentric P1 of the live
+// face. In the product allocation path `profileSpanning` replaces it with the sounding-calibrated Dean
+// strip-profile height inside the charted rung bracket and the candidate carries nonzero isobath-defect
+// benefit; with the control disabled it remains coplanar and benefit 0. Only faces whose P1 read falls
+// between two charted rungs, with a width there, qualify: deeper than the last contour or shallower than
+// the first there is no charted local scale, hence no measurable need.
 Proposal proposeCoarse(ChartEvidence::State &s, const LiveCdt &tin, int face)
 {
   const P1Triangle tri = tin.faceP1(face);

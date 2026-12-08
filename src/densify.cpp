@@ -271,6 +271,21 @@ std::map<std::pair<std::int64_t, std::int64_t>, std::size_t> insertedNodeIndex(c
   return out;
 }
 
+std::uint8_t insertionEvidenceBits(const AuditRow &row)
+{
+  if (row.kind == InsertKind::FlatEar)
+  {
+    return height_evidence::kHormannStrip;
+  }
+  if (row.kind == InsertKind::ClosedPocket)
+  {
+    return height_evidence::kClosedContourDerivative;
+  }
+  return row.stripProfileHeight
+             ? height_evidence::kDeanStripProfile
+             : static_cast<std::uint8_t>(height_evidence::kCoarseP1 | height_evidence::kP1ResolutionOnly);
+}
+
 void assignCanonicalHeightEvidence(const InsertScheduler &sched, CanonicalSurface &surface)
 {
   surface.heightEvidence.assign(surface.input.nodes.size(), 0);
@@ -284,18 +299,7 @@ void assignCanonicalHeightEvidence(const InsertScheduler &sched, CanonicalSurfac
     const auto it = nodeIndex.find({static_cast<std::int64_t>(row.x), static_cast<std::int64_t>(row.y)});
     if (it != nodeIndex.end())
     {
-      if (row.kind == InsertKind::CoarseFace)
-      {
-        surface.heightEvidence[it->second] |= height_evidence::kCoarseP1 | height_evidence::kP1ResolutionOnly;
-      }
-      else if (row.kind == InsertKind::FlatEar)
-      {
-        surface.heightEvidence[it->second] |= height_evidence::kHormannStrip;
-      }
-      else
-      {
-        surface.heightEvidence[it->second] |= height_evidence::kClosedContourDerivative;
-      }
+      surface.heightEvidence[it->second] |= insertionEvidenceBits(row);
     }
   }
 }
@@ -388,6 +392,28 @@ TensionOdtCache canonicalHeightCache(const CanonicalSurface &surface)
   return cache;
 }
 
+struct CanonicalHeightEvidenceCounts
+{
+  int dean = 0;
+  int coarseP1 = 0;
+  int hormann = 0;
+  int closedPocket = 0;
+};
+
+CanonicalHeightEvidenceCounts countCanonicalHeightEvidence(const SurfaceBuild &surface)
+{
+  CanonicalHeightEvidenceCounts out;
+  for (std::size_t i = static_cast<std::size_t>(surface.originalNodeCount); i < surface.heightEvidence.size(); ++i)
+  {
+    const std::uint8_t bits = surface.heightEvidence[i];
+    out.dean += (bits & height_evidence::kDeanStripProfile) != 0 ? 1 : 0;
+    out.coarseP1 += (bits & height_evidence::kCoarseP1) != 0 ? 1 : 0;
+    out.hormann += (bits & height_evidence::kHormannStrip) != 0 ? 1 : 0;
+    out.closedPocket += (bits & height_evidence::kClosedContourDerivative) != 0 ? 1 : 0;
+  }
+  return out;
+}
+
 SurfaceBuild buildCanonicalEntry(const SparseChart &chart, const SurfaceParams &params)
 {
   const CanonicalSurface canonical = buildCanonicalSurface(chart, params.scheduler);
@@ -408,6 +434,9 @@ SurfaceBuild buildCanonicalEntry(const SparseChart &chart, const SurfaceParams &
   out.tin = heights.tin;
   out.tensionStats = ts;
   out.heightEvidence = heights.heightEvidence;
+  const CanonicalHeightEvidenceCounts hc = countCanonicalHeightEvidence(out);
+  out.detail += ", height-src dean " + std::to_string(hc.dean) + "/coarse-p1 " + std::to_string(hc.coarseP1) +
+                "/hormann " + std::to_string(hc.hormann) + "/closed-pocket " + std::to_string(hc.closedPocket);
   sliceBuiltSurface(out, chart, params);
   return out;
 }
@@ -449,23 +478,33 @@ SurfaceBuild buildTensionEntry(const SparseChart &chart, const SurfaceParams &pa
   return out;
 }
 
-const std::array<SurfaceMethodInfo, 5> kSurfaceMethods{{
+const std::array<SurfaceMethodInfo, 4> kSurfaceMethods{{
     {surface::SurfaceMethod::Naive, "naive", "", buildNaiveEntry},
     {surface::SurfaceMethod::Canonical, "canonical", "canonical-", buildCanonicalEntry},
     {surface::SurfaceMethod::Strip, "strip", "strip-", buildStripEntry},
     {surface::SurfaceMethod::Tension, "tension", "tension-", buildTensionEntry},
-    {surface::SurfaceMethod::CanonicalP1, "canonicalp1", "canonicalp1-", buildCanonicalP1Entry},
 }};
 
 } // namespace
 
+SurfaceBuild buildCanonicalTopologyControlSurface(const SparseChart &chart, const SurfaceParams &params)
+{
+  return buildCanonicalP1Entry(chart, params);
+}
+
 TensionSurfaceResult solveCanonicalProductHeights(const CanonicalSurface &surface, const TinField &baseTin,
                                                   const SparseChart &chart, const TensionSurfaceParams &params)
 {
-  return solveTensionSurface(canonicalHeightCache(surface), baseTin, chart, params);
+  TensionSurfaceResult out = solveTensionSurface(canonicalHeightCache(surface), baseTin, chart, params);
+  const std::size_t n = std::min(out.heightEvidence.size(), surface.heightEvidence.size());
+  for (std::size_t i = 0; i < n; ++i)
+  {
+    out.heightEvidence[i] |= surface.heightEvidence[i];
+  }
+  return out;
 }
 
-const std::array<SurfaceMethodInfo, 5> &surfaceMethodRegistry() { return kSurfaceMethods; }
+const std::array<SurfaceMethodInfo, 4> &surfaceMethodRegistry() { return kSurfaceMethods; }
 
 const SurfaceMethodInfo &surfaceMethodInfo(surface::SurfaceMethod method)
 {

@@ -49,7 +49,8 @@ struct Args
   double windowM = 8000.0;
   double interval = 1.0;
   double maxDepth = 50.0;
-  int schedBudget = 1024;
+  int schedBudget = SchedulerParams{}.budget;
+  bool schedProfile = SchedulerParams{}.profileSpanning;
 };
 
 struct Affine
@@ -163,6 +164,14 @@ bool parseArgs(int argc, char **argv, Args &a)
     {
       a.schedBudget = std::atoi(argv[++i]);
     }
+    else if (arg == "--sched-profile")
+    {
+      a.schedProfile = true;
+    }
+    else if (arg == "--no-sched-profile")
+    {
+      a.schedProfile = false;
+    }
     else
     {
       return false;
@@ -176,7 +185,8 @@ void usage(const char *argv0)
 {
   std::fprintf(stderr,
                "usage: %s --chart CHART (--truth-chart FINE.chart | --truth-grid TRUTH.grid) --out ROWS "
-               "[--label NAME] [--surface canonical] [--window-m M] [--interval M] [--max-depth M] [--sched-budget N]\n",
+               "[--label NAME] [--surface canonical] [--window-m M] [--interval M] [--max-depth M] [--sched-budget N] "
+               "[--sched-profile|--no-sched-profile]\n",
                argv0);
 }
 
@@ -671,8 +681,9 @@ int run(const Args &args)
   }();
   const Window window = chooseWindow(truth, args.windowM);
   phase("load+window", clock0);
-  const SurfaceMethodInfo *info = findSurfaceMethod(args.surfaceName);
-  if (info == nullptr)
+  const bool topologyControl = args.surfaceName == "canonicaltopo";
+  const SurfaceMethodInfo *info = topologyControl ? nullptr : findSurfaceMethod(args.surfaceName);
+  if (!topologyControl && info == nullptr)
   {
     throw std::runtime_error("unknown --surface " + args.surfaceName);
   }
@@ -680,6 +691,7 @@ int run(const Args &args)
   params.densify.interval = args.interval;
   params.densify.maxDepth = args.maxDepth;
   params.scheduler.budget = args.schedBudget;
+  params.scheduler.profileSpanning = args.schedProfile;
   double mark = nowSeconds();
   const SurfaceBuild naive = [&chart, &params]()
   {
@@ -688,10 +700,11 @@ int run(const Args &args)
   }();
   phase("naive-surface", mark);
   mark = nowSeconds();
-  const SurfaceBuild product = [&chart, &params, info]()
+  const SurfaceBuild product = [&chart, &params, info, topologyControl]()
   {
     LL_PROFILE_SCOPE("headline.product_surface");
-    return buildSurface(chart, info->method, params);
+    return topologyControl ? buildCanonicalTopologyControlSurface(chart, params)
+                           : buildSurface(chart, info->method, params);
   }();
   phase("product-surface", mark);
   mark = nowSeconds();
@@ -701,7 +714,17 @@ int run(const Args &args)
     return ConfidenceField(chart, product.input, product.originalNodeCount);
   }();
   phase("confidence-field", mark);
-  const OutputProvenance provenance = params::makeOutputProvenance(info->method, params);
+  OutputProvenance provenance;
+  if (topologyControl)
+  {
+    provenance.method = "canonicaltopo-topology-control";
+    provenance.paramsHash = params::canonicalSurfaceParamsHash(surface::SurfaceMethod::Canonical, params);
+    provenance.gitDescribe = std::string(params::gitDescribe());
+  }
+  else
+  {
+    provenance = params::makeOutputProvenance(info->method, params);
+  }
 
   std::ofstream out(args.outPath);
   if (!out)

@@ -87,35 +87,48 @@ Work in branch `t/191-*` (own worktree). Stay inside **Touches**; report necessa
 
 ## Current implementation state (2026-12-09, not closure)
 
-The ticket remains open. What exists now:
+The ticket remains open. The controlled blind-pocket mechanism and the exact GR3 causal separation are done;
+corpus-scale evidence and author gate review are not.
 
-- the zero-candidate mechanism was instrumented and confirmed in
-  `backlog/glm/derivative_height_contract/blind_pit_scheduler_zero_prebootstrap.out`: all 68 blind-ring interior
-  faces were flat, coarse insertion stopped at `flat_face`, ear insertion stopped at `no_polarity`, and the
-  scheduler generated zero interior candidates;
-- a generic closed-blind-pocket topology bootstrap now exists in the insertion scheduler. It is driven by chart
-  geometry/evidence: an evidence-free closed contour ring with consistent exterior slope, deterministic initial
-  mesh-face centroids, exact strict-inside predicates, ring-width spacing, and no truth or fixture coordinates;
-- the registered `canonical` product entry uses the insertion scheduler only as topology/scaffolding and solves
-  inserted-node heights with the derivative-aware tension spline on that same mesh, without changing the registry
-  selection or product default;
-- the controlled blind-pit product gate now passes through canonical itself: `shelf=0/31`, maximum reconstructed
-  depth 10.7924 m versus hidden centre truth 12.1631 m, recovery 36.6%; canonical has seven interior free/guided
-  nodes and `closedct 1/7`. Naive and strip remain `31/31` on the artificial 10 m shelf, while dense tension
-  recovers 31.2%;
-- untyped ENC/COALNE walls remain at coastline datum 0 in surface paths. Geometry no longer infers wall type from
-  water on two sides. The stub-depth/every-caller-must-resolve protocol is still leaky and full typed-wall repair
-  belongs to #192 item 1;
-- exact GR3 holdout-ring diagnostics remain archived in
-  `backlog/glm/derivative_height_contract/gr3_ring_diagnostic.txt`. They show that the hidden 10 m reference is a
-  broad multi-line feature, not one blind single-rung pocket; rings intersecting it are rejected because chart
-  evidence exists inside them;
-- exact GR3 headline/profile evidence after #193 is archived in
-  `backlog/glm/derivative_height_contract/gr3_headline/`. Canonical runs in about 25 s and does contain pocket
-  bootstrap activity (`pocket-topo 11`, `closedct 2/11`), but the motivating broad depression is essentially
-  unchanged: in the 3.9–4.45 km profile window it recovers only 1.8% of the mean naive depth deficit, versus
-  40.0% for dense tension on the same single profile. This is not promotion evidence for either surface.
+What exists now:
 
-The old `corpus191/` numbers are historical only. They predate the wall correction, canonical height rewiring,
-and pocket bootstrap. The current exact figure does not include a separately frozen pre-rewiring canonical row:
-`naive` is the baseline and current `canonical` is the product surface after rewiring. A scheduler-only canonical control now exists as diagnostic `canonicalp1`; exact GR3 budget evidence is in `gr3_headline/budget_ablation/`. Budget is causal but insufficient: recovery rises 1.8%→20.7% from 1024 to 4096, plateaus at 8192, and P1 on the same topology recovers nothing. Spatial allocation instrumentation remains the next measurement before naming a new height-evidence class.
+- the zero-candidate mechanism was instrumented in `blind_pit_scheduler_zero_prebootstrap.out`: all 68 blind-ring
+  interior faces were flat, coarse insertion stopped at `flat_face`, ear insertion stopped at `no_polarity`, and
+  the scheduler generated zero interior candidates;
+- a generic closed-blind-pocket topology bootstrap exists in the insertion scheduler. It is driven by chart
+  geometry/evidence only: evidence-free closed contour ring, consistent exterior slope, deterministic initial
+  mesh-face centroids, exact strict-inside predicates, ring-width spacing, no truth and no fixture coordinates;
+- the blind-pit product gate passes through canonical itself: `shelf=0/31`, maximum reconstructed depth about
+  10.8 m versus hidden centre truth 12.1631 m, recovery about 36–37%; naive and strip remain on the artificial
+  10 m shelf;
+- canonical inserted-node heights are solved by the derivative-aware tension spline on the scheduler topology.
+  Scheduler topology/evidence bits are merged into the final audit instead of being overwritten by the spline;
+- canonical insertion now uses the already existing sounding-calibrated Dean strip-profile evidence class for
+  spanning candidates, and the scheduler default budget is 4096. This is not a registry/default flip: the product
+  remains `canonical`; `tension` remains experimental;
+- `canonicaltopo` exists only as a diagnostic non-registry raw-topology control used by measurement tools;
+- untyped ENC/COALNE walls remain at coastline datum 0 in surface paths. Geometry does not infer wall type from
+  water on two sides. Full typed-wall/input repair remains #192 item 1;
+- exact GR3 allocation evidence is archived in `gr3_allocation_diagnostic.txt` and
+  `gr3_allocation_diagnostic_profile.txt`. At budget 1024 strip-profile allocation places zero insertions in the
+  source-visible depression capsule; resolution-only budget 8192 reaches the broad capsule but leaves only five
+  inserted nodes in the 250 m core. Candidate generation exists inside the region, but resolution-only coarse
+  candidates carry zero isobath benefit and are not preferentially allocated to the depression;
+- exact GR3 causal rows/figure are archived in `gr3_headline/budget_ablation/`. Recovery of the mean naive depth
+  deficit in the fixed 3.9–4.45 km validation window:
+  - canonical 1024 resolution-only: 1.8%;
+  - canonical 4096/8192 resolution-only: about 20.7%, then plateau;
+  - raw topology control without shape heights at 4096: about 0%;
+  - raw topology control with strip-profile heights at 4096: 33.4%;
+  - final canonical 4096 with strip-profile evidence plus tension solve: 48.0%;
+  - dense tension reference on the same single profile: 40.0%.
+
+Causal conclusion: the broad evidence-bearing depression failure was not a missing truth-fitted filler. It was a
+combination of topology starvation at 1024, non-evidence-bearing resolution allocation, and failure to wire the
+existing Dean strip-profile height/benefit evidence into canonical. That evidence uses adjacent source contour
+rungs, strip width, and cartographic soundings, calibrated by Shepard IDW. Final heights remain the
+derivative-aware tension spline on the same scheduler mesh.
+
+Do not treat this as promotion. The exact GR3 result is one chart/profile. The remaining evidence requirement is
+a controlled corpus/probe comparison against naive, geometry-only insertion/topology controls, and dense tension;
+then the author reviews the Stage-4 gate. No broad corpus has been run in this round.

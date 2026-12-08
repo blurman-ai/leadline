@@ -138,8 +138,8 @@ void InsertScheduler::log(const InsertCandidate &cand, AuditEvent event, RejectR
 {
   audit_.push_back(AuditRow{stats_.inserted, cand.serial, cand.kind, cand.owner, cand.ownerVersion,
                             static_cast<double>(cand.point.p.x), static_cast<double>(cand.point.p.y), cand.point.z,
-                            cand.bracketLo, cand.bracketHi, cand.benefitM, cand.priority, cand.meanEdgeM, cand.targetM,
-                            event, reason, link});
+                            cand.bracketLo, cand.bracketHi, cand.benefitM, cand.stripProfileHeight, cand.priority,
+                            cand.meanEdgeM, cand.targetM, event, reason, link});
 }
 
 void InsertScheduler::refuse(const InsertCandidate &cand, RejectReason reason)

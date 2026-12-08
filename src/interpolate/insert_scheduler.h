@@ -53,7 +53,7 @@ constexpr std::size_t kRejectReasonCount = 10;
 
 struct SchedulerParams
 {
-  int budget = 1024;             // hard cap on inserted vertices
+  int budget = 4096;             // hard cap on inserted vertices
   double targetLinkFactor = 1.0; // resolution score h* = max(targetLinkFactor x median link, targetWidthFactor x width)
   double targetWidthFactor = 0.10;  //
   double spacingWidthFactor = 0.15; // min spacing = spacingWidthFactor x strip width, else spacingLinkFactor x link
@@ -64,9 +64,9 @@ struct SchedulerParams
   // flat-ear source or only the P1 coarse-face source, so an ablation attributes what each carries.
   bool earsOnly = false;
   bool coarseOnly = false;
-  // Opt-in 2D strip-profile spanning height (Dean 1991 power-law profile calibrated by strip SOUNDG
+  // Product 2D strip-profile spanning height (Dean 1991 power-law profile calibrated by strip SOUNDG
   // via Shepard IDW, blended to P1 near soundings so charted soundings stay undisturbed).
-  bool profileSpanning = false;
+  bool profileSpanning = true;
 };
 
 // Resolution score of a face: how far it exceeds the chart's own local scale.
@@ -106,9 +106,10 @@ struct InsertCandidate
   std::vector<InsertPoint> group; // further members of an explicit group: never executed stale
   double bracketLo = 0.0;         // hard bracket of the height evidence, [lo, hi]
   double bracketHi = 0.0;
-  double benefitM = 0.0;  // the common metric: isobath-error area (m^2) the insertion removes
-  double priority = 0.0;  // resolution score (oversize ratio): ranks the zero-benefit class
-  double meanEdgeM = 0.0; // priority payload, measured on the live owner face
+  double benefitM = 0.0;           // the common metric: isobath-error area (m^2) the insertion removes
+  bool stripProfileHeight = false; // coarse candidate height came from the sounding-calibrated strip profile
+  double priority = 0.0;           // resolution score (oversize ratio): ranks the zero-benefit class
+  double meanEdgeM = 0.0;          // priority payload, measured on the live owner face
   double targetM = 0.0;
   double spacingM = 0.0;
   std::uint64_t serial = 0; // creation order: the journal identity and the tie-break
@@ -155,6 +156,7 @@ struct AuditRow
   double bracketLo = 0.0;
   double bracketHi = 0.0;
   double benefitM = 0.0;
+  bool stripProfileHeight = false;
   double priority = 0.0;
   double meanEdgeM = 0.0; // priority payload as proposed
   double targetM = 0.0;
