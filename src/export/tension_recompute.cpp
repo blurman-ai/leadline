@@ -11,7 +11,9 @@
 #include "contour_tin.h"
 #include "densify.h"
 #include "export/probe_json.h"
+#include "grid.h"
 #include "land_mask.h"
+#include "predicates.h"
 #include "validate/strip_bench.h"
 
 namespace leadline
@@ -19,19 +21,83 @@ namespace leadline
 namespace
 {
 
-bool inWorldBox(const Point &p, const Quantizer &q, const std::array<double, 4> &box)
+struct GridBox
 {
-  const double wx = q.toWorldX(p.x);
-  const double wy = q.toWorldY(p.y);
-  return wx >= box[0] && wx <= box[2] && wy >= box[1] && wy <= box[3];
+  bool valid = true;
+  std::int64_t x0 = 0;
+  std::int64_t y0 = 0;
+  std::int64_t x1 = 0;
+  std::int64_t y1 = 0;
+};
+
+std::int64_t clampGridCoord(double v)
+{
+  if (v < -static_cast<double>(kGridMax))
+    return -kGridMax;
+  if (v > static_cast<double>(kGridMax))
+    return kGridMax;
+  return static_cast<std::int64_t>(v);
 }
 
-bool segHitsBox(const Segment &s, const Quantizer &q, const std::array<double, 4> &box)
+GridBox makeGridBox(const Quantizer &q, const std::array<double, 4> &box)
 {
-  return inWorldBox(s.a, q, box) || inWorldBox(s.b, q, box);
+  // Convert once, outward by one grid cell: cropping only SELECTS whole original segments, never clips
+  // them, so a conservative integer box cannot manufacture a hole from a floating conversion boundary.
+  const double x0 = std::floor((box[0] - q.originX()) * q.scaleX()) - 1.0;
+  const double y0 = std::floor((box[1] - q.originY()) * q.scaleY()) - 1.0;
+  const double x1 = std::ceil((box[2] - q.originX()) * q.scaleX()) + 1.0;
+  const double y1 = std::ceil((box[3] - q.originY()) * q.scaleY()) + 1.0;
+  const double g = static_cast<double>(kGridMax);
+  const bool valid = x1 >= -g && x0 <= g && y1 >= -g && y0 <= g;
+  return GridBox{valid, clampGridCoord(x0), clampGridCoord(y0), clampGridCoord(x1), clampGridCoord(y1)};
 }
 
-void cropContours(const SparseChart &src, const Quantizer &q, const std::array<double, 4> &box, SparseChart &dst)
+bool inGridBox(const Point &p, const GridBox &box)
+{
+  return box.valid && p.x >= box.x0 && p.x <= box.x1 && p.y >= box.y0 && p.y <= box.y1;
+}
+
+bool onSegment(const Point &a, const Point &b, const Point &p)
+{
+  return p.x >= std::min(a.x, b.x) && p.x <= std::max(a.x, b.x) && p.y >= std::min(a.y, b.y) &&
+         p.y <= std::max(a.y, b.y);
+}
+
+bool collinearOnSegment(int orient, const Point &a, const Point &b, const Point &p)
+{
+  return orient == 0 && onSegment(a, b, p);
+}
+
+bool segmentsIntersect(const Point &a, const Point &b, const Point &c, const Point &d)
+{
+  if (segProperlyCross(a, b, c, d))
+    return true;
+  const int o1 = orient2d(a, b, c);
+  const int o2 = orient2d(a, b, d);
+  const int o3 = orient2d(c, d, a);
+  const int o4 = orient2d(c, d, b);
+  return collinearOnSegment(o1, a, b, c) || collinearOnSegment(o2, a, b, d) || collinearOnSegment(o3, c, d, a) ||
+         collinearOnSegment(o4, c, d, b);
+}
+
+bool segHitsBox(const Segment &s, const GridBox &box)
+{
+  if (!box.valid)
+    return false;
+  if (inGridBox(s.a, box) || inGridBox(s.b, box))
+    return true;
+  if (std::max(s.a.x, s.b.x) < box.x0 || std::min(s.a.x, s.b.x) > box.x1 || std::max(s.a.y, s.b.y) < box.y0 ||
+      std::min(s.a.y, s.b.y) > box.y1)
+    return false;
+  const Point p00{box.x0, box.y0};
+  const Point p10{box.x1, box.y0};
+  const Point p11{box.x1, box.y1};
+  const Point p01{box.x0, box.y1};
+  return segmentsIntersect(s.a, s.b, p00, p10) || segmentsIntersect(s.a, s.b, p10, p11) ||
+         segmentsIntersect(s.a, s.b, p11, p01) || segmentsIntersect(s.a, s.b, p01, p00);
+}
+
+void cropContours(const SparseChart &src, const GridBox &box, SparseChart &dst)
 {
   for (const Contour &c : src.contours)
   {
@@ -39,7 +105,7 @@ void cropContours(const SparseChart &src, const Quantizer &q, const std::array<d
     kept.level = c.level;
     for (const Segment &s : c.segments)
     {
-      if (segHitsBox(s, q, box))
+      if (segHitsBox(s, box))
         kept.segments.push_back(s);
     }
     if (!kept.segments.empty())
@@ -47,45 +113,53 @@ void cropContours(const SparseChart &src, const Quantizer &q, const std::array<d
   }
 }
 
-void cropWalls(const SparseChart &src, const Quantizer &q, const std::array<double, 4> &box, SparseChart &dst)
+void flushWall(Wall &cur, SparseChart &dst)
+{
+  if (cur.line.size() >= 2)
+    dst.walls.push_back(std::move(cur));
+  cur.line.clear();
+}
+
+void cropWalls(const SparseChart &src, const GridBox &box, SparseChart &dst)
 {
   for (const Wall &w : src.walls)
   {
     Wall cur;
-    for (const Point &pt : w.line)
+    for (std::size_t i = 1; i < w.line.size(); ++i)
     {
-      if (inWorldBox(pt, q, box))
+      const Segment s{w.line[i - 1], w.line[i]};
+      if (!segHitsBox(s, box))
       {
-        cur.line.push_back(pt);
+        flushWall(cur, dst);
+        continue;
       }
-      else if (cur.line.size() >= 2)
+      if (cur.line.empty())
+        cur.line.push_back(s.a);
+      else if (cur.line.back() != s.a)
       {
-        dst.walls.push_back(std::move(cur));
-        cur = Wall{};
+        flushWall(cur, dst);
+        cur.line.push_back(s.a);
       }
-      else
-      {
-        cur.line.clear();
-      }
+      if (cur.line.back() != s.b)
+        cur.line.push_back(s.b);
     }
-    if (cur.line.size() >= 2)
-      dst.walls.push_back(std::move(cur));
+    flushWall(cur, dst);
   }
 }
 
-void cropPolygons(const SparseChart &src, const Quantizer &q, const std::array<double, 4> &box, SparseChart &dst)
+void cropPolygons(const SparseChart &src, const GridBox &box, SparseChart &dst)
 {
   for (const DeparePolygon &dp : src.depare)
   {
     const bool any =
-        std::any_of(dp.boundary.begin(), dp.boundary.end(), [&](const Segment &s) { return segHitsBox(s, q, box); });
+        std::any_of(dp.boundary.begin(), dp.boundary.end(), [&](const Segment &s) { return segHitsBox(s, box); });
     if (any)
       dst.depare.push_back(dp);
   }
   for (const LandArea &la : src.land)
   {
     const bool any =
-        std::any_of(la.boundary.begin(), la.boundary.end(), [&](const Segment &s) { return segHitsBox(s, q, box); });
+        std::any_of(la.boundary.begin(), la.boundary.end(), [&](const Segment &s) { return segHitsBox(s, box); });
     if (any)
       dst.land.push_back(la);
   }
@@ -244,13 +318,17 @@ ResolvedSpec resolveRequestSpec(const TensionRecomputeRequest &req)
   return r;
 }
 
-std::string makeCacheKey(const std::string &chartPath, const std::optional<std::array<double, 4>> &crop, double holdout)
+std::string makeCacheKey(const std::string &chartPath, const std::optional<std::array<double, 4>> &crop, double holdout,
+                         const TensionSurfaceParams &params)
 {
   std::ostringstream oss;
-  oss << chartPath << "|";
+  oss << std::setprecision(17) << chartPath << "|";
   if (crop)
     oss << (*crop)[0] << "," << (*crop)[1] << "," << (*crop)[2] << "," << (*crop)[3];
-  oss << "|" << holdout;
+  // Mesh-shape fields only: these are the fields prepareTensionMesh reads. PDE/geomorph knobs are
+  // deliberately absent so interactive knob moves reuse the same ODT/CDT cache entry.
+  oss << "|" << holdout << "|mesh=" << params.densityFactor << "," << params.minSpacingM << "," << params.maxSpacingM
+      << "," << params.maxFreeNodes << "," << params.odtIters;
   return oss.str();
 }
 
@@ -357,15 +435,30 @@ SparseChart cropChart(const SparseChart &chart, double x0, double y0, double x1,
   dst.originY = chart.originY;
   const Quantizer q(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
   const std::array<double, 4> box{std::min(x0, x1), std::min(y0, y1), std::max(x0, x1), std::max(y0, y1)};
-  cropContours(chart, q, box, dst);
+  const GridBox gridBox = makeGridBox(q, box);
+  cropContours(chart, gridBox, dst);
   for (const Sounding &sd : chart.soundings)
   {
-    if (inWorldBox(sd.pos, q, box))
+    if (inGridBox(sd.pos, gridBox))
       dst.soundings.push_back(sd);
   }
-  cropWalls(chart, q, box, dst);
-  cropPolygons(chart, q, box, dst);
+  cropWalls(chart, gridBox, dst);
+  cropPolygons(chart, gridBox, dst);
   return dst;
+}
+
+void TensionRecomputeSession::evictLru()
+{
+  while (cache_.size() > kMaxCachedScenes)
+  {
+    auto oldest = cache_.begin();
+    for (auto it = cache_.begin(); it != cache_.end(); ++it)
+    {
+      if (it->second.lastUsed < oldest->second.lastUsed)
+        oldest = it;
+    }
+    cache_.erase(oldest);
+  }
 }
 
 const TensionRecomputeSession::CachedScene &TensionRecomputeSession::getOrPrepare(const TensionRecomputeRequest &req,
@@ -373,11 +466,17 @@ const TensionRecomputeSession::CachedScene &TensionRecomputeSession::getOrPrepar
 {
   const ResolvedSpec spec = resolveRequestSpec(req);
   presetIdOut = spec.presetId;
-  const std::string key = makeCacheKey(spec.chartPath, spec.crop, spec.holdout);
+  const std::string key = makeCacheKey(spec.chartPath, spec.crop, spec.holdout, req.params);
   const auto it = cache_.find(key);
   if (it != cache_.end())
-    return it->second;
-  return cache_.emplace(key, buildCachedScene(spec, req.params)).first->second;
+  {
+    it->second.lastUsed = ++useCounter_;
+    return it->second.scene;
+  }
+  CacheEntry entry{buildCachedScene(spec, req.params), ++useCounter_};
+  const auto inserted = cache_.emplace(key, std::move(entry));
+  evictLru();
+  return inserted.first->second.scene;
 }
 
 RecomputeOutput TensionRecomputeSession::recompute(const TensionRecomputeRequest &req)

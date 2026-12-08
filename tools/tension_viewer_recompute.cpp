@@ -2,6 +2,7 @@
 #include <fstream>
 #include <iostream>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -82,6 +83,9 @@ leadline::TensionRecomputeRequest parseJsonRequest(const std::string &line)
   parseJsonStringAfter(line, "preset", req.preset);
   parseJsonStringAfter(line, "chart", req.chartPath);
   parseJsonNumberAfter(line, "holdout", req.holdoutLevel);
+  std::string cropText;
+  if (parseJsonStringAfter(line, "crop", cropText) && !parseCropString(cropText, req.crop.emplace()))
+    throw std::runtime_error("invalid crop string");
   parseJsonNumberAfter(line, "depthPower", req.params.depthPower);
   parseJsonBoolAfter(line, "adaptiveDepthPower", req.params.adaptiveDepthPower);
   parseJsonNumberAfter(line, "fcNormalWeight", req.params.fcNormalWeight);
@@ -91,6 +95,14 @@ leadline::TensionRecomputeRequest parseJsonRequest(const std::string &line)
   parseJsonNumberAfter(line, "tensionScale", req.params.tensionScale);
   parseJsonNumberAfter(line, "bankWeight", req.params.bankWeight);
   parseJsonNumberAfter(line, "thalwegWeight", req.params.thalwegWeight);
+  parseJsonNumberAfter(line, "densityFactor", req.params.densityFactor);
+  parseJsonNumberAfter(line, "minSpacingM", req.params.minSpacingM);
+  parseJsonNumberAfter(line, "maxSpacingM", req.params.maxSpacingM);
+  double intParam = 0.0;
+  if (parseJsonNumberAfter(line, "maxFreeNodes", intParam))
+    req.params.maxFreeNodes = static_cast<int>(intParam);
+  if (parseJsonNumberAfter(line, "odtIters", intParam))
+    req.params.odtIters = static_cast<int>(intParam);
   return req;
 }
 
