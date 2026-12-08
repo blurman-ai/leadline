@@ -91,7 +91,7 @@ jobs:
           test "$rc" -eq 2
 
   release-build:
-    name: Release build & test (gcc-13)
+    name: Release build & test (gcc-13, labs on)
     runs-on: ubuntu-24.04
     env:
       CC: gcc-13
@@ -106,11 +106,10 @@ jobs:
           sudo apt-get install -y ninja-build cmake g++-13
 
       - name: Configure (Release, warnings as errors)
-        run: cmake -B build/release -S . -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS=-Werror
+        run: cmake -B build/release -S . -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS=-Werror -DLEADLINE_BUILD_LABS=ON
 
-      # Until #163 adds LEADLINE_BUILD_LABS=OFF, build only the product binaries and tests.
-      - name: Build product targets (labs off)
-        run: cmake --build build/release --target leadline leadline_tests tension_viewer_recompute
+      - name: Build all targets (the single CI lane that compiles labs)
+        run: cmake --build build/release
 
       - name: Test
         working-directory: build/release

@@ -31,6 +31,10 @@ if(NOT LEADLINE_GIT_DESCRIBE)
 endif()
 add_compile_definitions(LEADLINE_GIT_DESCRIBE="${LEADLINE_GIT_DESCRIBE}")
 
+# Experimental lab/gate executables are opt-in; the default build contains only the core library,
+# the product CLI, and tests.
+option(LEADLINE_BUILD_LABS "Build experimental lab and gate executables" OFF)
+
 # Scoped profiler (src/profile/profiler.h): measures wall-clock, diagnostic only,
 # does not affect pipeline output. Off by default → LL_PROFILE_* macros become no-op.
 option(LEADLINE_PROFILE "Enable LL_PROFILE scoped timing instrumentation (diagnostic only)" OFF)
@@ -146,8 +150,43 @@ add_library(leadline_core
 target_include_directories(leadline_core PUBLIC src)
 
 # --- binary ---------------------------------------------------------------
-add_executable(leadline src/main.cpp)
+add_executable(leadline
+  src/main.cpp
+  src/cli/commands.cpp
+  src/cli/product_registry.cpp
+  src/cli/gen_seabed.cpp
+  src/cli/stage1.cpp
+  src/cli/stage1_grid.cpp
+  src/cli/triangulate.cpp
+  src/cli/cdt.cpp
+  src/cli/densify.cpp
+  src/cli/params.cpp
+  src/cli/stage4.cpp
+  src/cli/vtk_export.cpp
+  src/cli/viewer_export.cpp
+  src/cli/viewer_export_chart.cpp
+  src/cli/gallery_export.cpp
+  src/cli/tin_export.cpp
+  src/cli/display_mesh.cpp
+  src/cli/strip_scene.cpp
+)
 target_link_libraries(leadline PRIVATE leadline_core)
+
+if(LEADLINE_BUILD_LABS)
+
+add_executable(leadline-lab
+  src/cli/lab_main.cpp
+  src/cli/commands.cpp
+  src/cli/lab_registry.cpp
+  src/cli/upscale_audit.cpp
+  src/cli/insert_demo.cpp
+  src/cli/steps_demo.cpp
+  src/cli/viewer_export_insert.cpp
+  src/cli/viewer_export_verif.cpp
+  src/cli/demo_tin_json.cpp
+  src/cli/probe_scene_utils.cpp
+)
+target_link_libraries(leadline-lab PRIVATE leadline_core)
 
 # --- demo: Clough-Tocher smoothing on a 4-point square (visual gate) -------------
 add_executable(ct_square_demo tools/ct_square_demo.cpp)
@@ -193,25 +232,9 @@ target_link_libraries(carve_gate PRIVATE leadline_core)
 add_executable(confidence_gate tools/confidence_gate.cpp)
 target_link_libraries(confidence_gate PRIVATE leadline_core)
 
-# --- probe: sliver refinement (case1/case2) on a real chart -----------------------
-add_executable(sliver_probe tools/sliver_probe.cpp)
-target_link_libraries(sliver_probe PRIVATE leadline_core)
-
 # --- run the product on a REAL chart (sparse.chart from NOAA ENC S-57) --------------
 add_executable(chart_audit tools/chart_audit.cpp)
 target_link_libraries(chart_audit PRIVATE leadline_core)
-
-# --- classify slivers by product harm: on-constraint (benign?) vs interior (058) ----
-add_executable(sliver_classify tools/sliver_classify.cpp)
-target_link_libraries(sliver_classify PRIVATE leadline_core)
-
-# --- per-pass distance-of-inserted-points-to-contour probe (cascade diagnosis) ----
-add_executable(sliver_distprobe tools/sliver_distprobe.cpp)
-target_link_libraries(sliver_distprobe PRIVATE leadline_core)
-
-# --- sliver provenance/flatness cross-tab vs invalid-flat (investigation) ----
-add_executable(sliver_provenance tools/sliver_provenance.cpp)
-target_link_libraries(sliver_provenance PRIVATE leadline_core)
 
 # --- gate: needle slivers (near-coincident contour vertices) export for render ----
 add_executable(needle_slivers tools/needle_slivers.cpp)
@@ -220,14 +243,6 @@ target_link_libraries(needle_slivers PRIVATE leadline_core)
 # --- probe: why ridges in channels? (investigation, analytic seabed) ---
 add_executable(thalweg_probe tools/thalweg_probe.cpp)
 target_link_libraries(thalweg_probe PRIVATE leadline_core)
-
-# --- residue: classify spanning slivers surviving cluster-refinement (pinned vs free, span buckets) ----
-add_executable(sliver_residue tools/sliver_residue.cpp)
-target_link_libraries(sliver_residue PRIVATE leadline_core)
-
-# --- harm: do synthetic isobaths fall INTO pinned/free residue slivers? (080) -------------------------
-add_executable(sliver_harm tools/sliver_harm.cpp)
-target_link_libraries(sliver_harm PRIVATE leadline_core)
 
 # --- gate: flat_gate (secondary wave) ---
 add_executable(flat_gate tools/flat_gate.cpp)
@@ -388,6 +403,16 @@ target_link_libraries(patch_lab PRIVATE leadline_core)
 add_executable(tension_viewer_recompute tools/tension_viewer_recompute.cpp)
 target_link_libraries(tension_viewer_recompute PRIVATE leadline_core)
 
+# --- lab: normal_gap (127b, are the thinned chart's spline normals wrong, and where?) ---
+add_executable(normal_gap tools/normal_gap.cpp)
+target_link_libraries(normal_gap PRIVATE leadline_core)
+
+# --- lab: curvature_gate (123, does sounding-distance predict ct overshoot? gate premise) ---
+add_executable(curvature_gate tools/curvature_gate.cpp)
+target_link_libraries(curvature_gate PRIVATE leadline_core)
+
+endif()
+
 # --- tests ----------------------------------------------------------------
 enable_testing()
 add_executable(leadline_tests
@@ -498,11 +523,3 @@ if(NODE_EXECUTABLE)
             ${CMAKE_SOURCE_DIR}/tests/fixtures/real/enc_us5ny1cm_sub.chart
             ${NODE_EXECUTABLE})
 endif()
-
-# --- lab: normal_gap (127b, are the thinned chart's spline normals wrong, and where?) ---
-add_executable(normal_gap tools/normal_gap.cpp)
-target_link_libraries(normal_gap PRIVATE leadline_core)
-
-# --- lab: curvature_gate (123, does sounding-distance predict ct overshoot? gate premise) ---
-add_executable(curvature_gate tools/curvature_gate.cpp)
-target_link_libraries(curvature_gate PRIVATE leadline_core)
