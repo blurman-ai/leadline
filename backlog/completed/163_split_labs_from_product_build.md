@@ -126,6 +126,8 @@ Validation for this completion:
 - Debug labs-off configure/build: green; `ctest --output-on-failure`: 2/2 green (`leadline_tests`,
   `gallery_profile_parity`).
 - Full labs-on Debug build: green for all 220 edges.
+- Exact Release CI shape (`Release`, `-Werror`, `LEADLINE_BUILD_LABS=ON`): full 321-edge build green;
+  `ctest --output-on-failure` 2/2 green in 13.98 s. `.github/workflows/ci.yml` also parses as YAML.
 - `scripts/lint.sh src/main.cpp src/cli/*.cpp src/cli/*.h`: clang-format, cppcheck, and lizard green.
 - `BUILD_DIR=build/labson scripts/smoke_gate_commands.sh`: green; covered product commands, all five
   `leadline-lab` commands, JSON parsing for `params --json`, required output files, and
