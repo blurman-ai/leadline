@@ -1,0 +1,127 @@
+import { depthColor01, hexToRgb01 } from '@leadline/visual-tokens';
+
+import type { ProbeGrid, ProbeScene, ProbeSurface, Rgba, Vec2 } from './types';
+
+export interface ChartProjection {
+  originX: number;
+  originY: number;
+  toLonLat(point: Vec2): [number, number];
+  fromLonLat(lonLat: readonly [number, number]): Vec2;
+  centerLonLat(): [number, number];
+}
+
+
+export function sceneFocusBounds(scene: ProbeScene): [number, number, number, number] {
+  let xmin = Number.POSITIVE_INFINITY;
+  let ymin = Number.POSITIVE_INFINITY;
+  let xmax = Number.NEGATIVE_INFINITY;
+  let ymax = Number.NEGATIVE_INFINITY;
+  for (const surface of scene.surfaces ?? []) {
+    for (const vertex of surface.vertices) {
+      xmin = Math.min(xmin, vertex[0]);
+      ymin = Math.min(ymin, vertex[1]);
+      xmax = Math.max(xmax, vertex[0]);
+      ymax = Math.max(ymax, vertex[1]);
+    }
+  }
+  for (const grid of scene.grids ?? []) {
+    xmin = Math.min(xmin, grid.x0);
+    ymin = Math.min(ymin, grid.y0);
+    xmax = Math.max(xmax, grid.x0 + (grid.nx - 1) * grid.dx);
+    ymax = Math.max(ymax, grid.y0 + (grid.ny - 1) * grid.dy);
+  }
+  if (Number.isFinite(xmin) && Number.isFinite(ymin) && xmax >= xmin && ymax >= ymin) return [xmin, ymin, xmax, ymax];
+  return [scene.bbox[0], scene.bbox[1], scene.bbox[2], scene.bbox[3]];
+}
+
+const metresPerDegreeX = 111320;
+const metresPerDegreeY = 110540;
+
+export function makeChartProjection(scene: ProbeScene): ChartProjection {
+  const [xmin, ymin, xmax, ymax] = sceneFocusBounds(scene);
+  const originX = (xmin + xmax) / 2;
+  const originY = (ymin + ymax) / 2;
+  return {
+    originX,
+    originY,
+    toLonLat: ([x, y]) => [(x - originX) / metresPerDegreeX, (y - originY) / metresPerDegreeY],
+    fromLonLat: ([lon, lat]) => [originX + lon * metresPerDegreeX, originY + lat * metresPerDegreeY],
+    centerLonLat: () => [0, 0],
+  };
+}
+
+export function rgba(hex: string | undefined, alpha = 255): Rgba {
+  if (!hex) return [23, 40, 50, alpha];
+  try {
+    const [r, g, b] = hexToRgb01(hex);
+    return [Math.round(r * 255), Math.round(g * 255), Math.round(b * 255), alpha];
+  } catch {
+    return [23, 40, 50, alpha];
+  }
+}
+
+export function depthRgba(depth: number, zmin: number, zmax: number, alpha = 235): Rgba {
+  const rgb = depthColor01(depth, zmin, zmax);
+  return [Math.round(rgb[0] * 255), Math.round(rgb[1] * 255), Math.round(rgb[2] * 255), alpha];
+}
+
+export function sceneDepthRange(scene: ProbeScene): [number, number] {
+  const zmin = scene.bbox[4];
+  const zmax = scene.bbox[5];
+  return zmax > zmin ? [zmin, zmax] : [zmin, zmin + 1];
+}
+
+export function sceneSpan(scene: ProbeScene): number {
+  const [xmin, ymin, xmax, ymax] = sceneFocusBounds(scene);
+  return Math.max(1, xmax - xmin, ymax - ymin);
+}
+
+export function surfaceConfidence(surface: ProbeSurface, index: number): number {
+  const values = surface._CONFIDENCE ?? surface.confidence;
+  const value = values?.[index];
+  return typeof value === "number" && Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 1;
+}
+
+export function gridToSurface(grid: ProbeGrid): ProbeSurface {
+  const vertices: Vec2[] = [];
+  const z: number[] = [];
+  for (let j = 0; j < grid.ny; j += 1) {
+    for (let i = 0; i < grid.nx; i += 1) {
+      vertices.push([grid.x0 + i * grid.dx, grid.y0 + j * grid.dy]);
+      z.push(grid.z[j * grid.nx + i] ?? Number.NaN);
+    }
+  }
+  const triangles: [number, number, number][] = [];
+  for (let j = 0; j + 1 < grid.ny; j += 1) {
+    for (let i = 0; i + 1 < grid.nx; i += 1) {
+      const a = j * grid.nx + i;
+      triangles.push([a, a + 1, a + grid.nx], [a + 1, a + 1 + grid.nx, a + grid.nx]);
+    }
+  }
+  return grid.stage === undefined
+    ? { name: grid.name, vertices, triangles, z }
+    : { name: grid.name, stage: grid.stage, vertices, triangles, z };
+}
+
+export function displaySurfaces(scene: ProbeScene): ProbeSurface[] {
+  return [...(scene.grids ?? []).map(gridToSurface), ...(scene.surfaces ?? [])];
+}
+
+export function defaultLayerVisible(name: string, surfaceIndex: number): boolean {
+  if (name.startsWith('surface/')) return surfaceIndex === 0;
+  if (name.startsWith('dem/') || name.startsWith('truth/')) return false;
+  return true;
+}
+
+export function layerGroup(name: string): [string, string] {
+  const slash = name.indexOf('/');
+  return slash > 0 ? [name.slice(0, slash), name.slice(slash + 1)] : ['scene', name];
+}
+
+export function isSyntheticIsobathLayer(name: string): boolean {
+  return name === 'synthetic/isobaths' || name.startsWith('synthetic/') || name.startsWith('iso/');
+}
+
+export function finiteScene(scene: ProbeScene): boolean {
+  return Array.isArray(scene.bbox) && scene.bbox.length === 6 && scene.bbox.every(Number.isFinite);
+}
