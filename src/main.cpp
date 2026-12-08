@@ -150,7 +150,7 @@ void writeIso(const std::string &path, const std::vector<leadline::IsoLevel> &is
   {
     throw std::runtime_error("cannot open output " + path);
   }
-  leadline::writeIso(out, isos, chart, &provenance);
+  leadline::writeIsoV2(out, isos, chart, &provenance);
 }
 
 // CLI state of one densify invocation. `method` starts at the frozen product default; --naive/--strip

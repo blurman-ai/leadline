@@ -47,30 +47,10 @@ C_WATER = "#EAF1F7"
 
 
 def read_iso(path):
-    """Read the C++ `leadline densify` .iso export: ISO scale ox oy, then L level n segs."""
-    with open(path) as fh:
-        toks = iter(fh.read().split())
-    nxt = lambda: next(toks)
-    assert nxt() == "ISO"
-    scale, ox, oy = float(nxt()), float(nxt()), float(nxt())
-    levels = []
-    try:
-        while True:
-            tok = nxt()
-            if tok == "META":
-                for _ in range(3):
-                    nxt()
-                continue
-            assert tok == "L"
-            level, n = float(nxt()), int(nxt())
-            segs = []
-            for _ in range(n):
-                ax, ay, bx, by = (float(nxt()) for _ in range(4))
-                segs.append([(ox + ax / scale, oy + ay / scale), (ox + bx / scale, oy + by / scale)])
-            levels.append((level, segs))
-    except StopIteration:
-        return levels
-    return levels
+    """Read .iso v1/v2. ISO2 carries two trailing confidence columns; drawing ignores them."""
+    from render_stage3 import read_iso as read_iso_any  # plotting-only shared parser
+
+    return read_iso_any(path)
 
 
 def land_boundary_world(chart):

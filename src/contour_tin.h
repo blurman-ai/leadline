@@ -16,6 +16,11 @@ struct IsoSeg
   double bx;
   double by;
   int face;
+  // Product confidence attributes (#171). hasConfidence is explicit state: writers must not silently
+  // invent 1.0 for geometry that never went through the confidence model.
+  double meanConfidence = 0.0;
+  double minConfidence = 0.0;
+  bool hasConfidence = false;
 };
 
 // Isobath at one level: unstitched segments (contract like contour_extract — no stitching in v1).

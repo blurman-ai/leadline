@@ -257,3 +257,20 @@ LL_TEST(probe_json_export_deterministic)
     CHECK(a.find(key) != std::string::npos);
   }
 }
+
+LL_TEST(probe_json_serializes_vertex_confidence)
+{
+  SceneProbe probe;
+  Surface s;
+  s.name = "surface/confidence-test";
+  s.verts = {{0, 0}, {1, 0}, {0, 1}};
+  s.tris = {{0, 1, 2}};
+  s.z = {10, 11, 12};
+  s.confidence = {1.0, 0.8, 0.4};
+  probe.addSurface(s);
+  std::ostringstream out;
+  writeProbeJson(probe.scene(), out);
+  const std::string js = out.str();
+  CHECK(js.find("\"_CONFIDENCE\"") != std::string::npos);
+  CHECK(js.find("0.4") != std::string::npos);
+}

@@ -11,6 +11,7 @@
 #include "contour_tin.h"
 #include "densify.h"
 #include "export/probe_json.h"
+#include "geomorph/confidence.h"
 #include "grid.h"
 #include "land_mask.h"
 #include "params/param_schema.h"
@@ -215,6 +216,20 @@ Surface tinToProbeSurface(const std::string &name, const TinField &tin, const Qu
     s.tris.push_back({t.a, t.b, t.c});
   s.z = tin.depth;
   return s;
+}
+
+void emitProductSurfaces(SceneProbe &probe, const TensionRecomputeSession::CachedScene &c,
+                         const TensionSurfaceResult &res)
+{
+  const Quantizer &q = c.naiveMesh->quant;
+  Surface tensionSurface = tinToProbeSurface("tension/live", res.tin, q, "");
+  tensionSurface.confidence = ConfidenceField(c.workChart, res.input, res.stats.originalNodes).vertices(res.tin);
+  probe.addSurface(std::move(tensionSurface));
+  const CdtInput naiveInput = cdtInputFromChart(c.workChart);
+  Surface naiveSurface = tinToProbeSurface("naive/base", c.naiveMesh->tin, q, "#94a3b8");
+  naiveSurface.confidence =
+      ConfidenceField(c.workChart, naiveInput, static_cast<int>(naiveInput.nodes.size())).vertices(c.naiveMesh->tin);
+  probe.addSurface(std::move(naiveSurface));
 }
 
 void emitSegmentsLayer(SceneProbe &probe, const std::vector<Segment> &segs, const Quantizer &q, const Attr &a, double z)
@@ -514,8 +529,7 @@ RecomputeOutput TensionRecomputeSession::recompute(const TensionRecomputeRequest
 
   SceneProbe probe;
   const auto st = probe.stage("tension");
-  probe.addSurface(tinToProbeSurface("tension/live", res.tin, q, ""));
-  probe.addSurface(tinToProbeSurface("naive/base", c.naiveMesh->tin, q, "#94a3b8"));
+  emitProductSurfaces(probe, c, res);
   emitChartBaseLayers(probe, c.workChart, q);
   emitSoundingsLayer(probe, c.workChart, q);
   if (c.hasHoldout)

@@ -6,6 +6,7 @@
 #include <fstream>
 #include <map>
 #include <ostream>
+#include <stdexcept>
 #include <vector>
 
 #include "export/json_util.h"
@@ -73,6 +74,14 @@ void emitSurface(std::ostream &out, const Surface &s)
   }
   out << ']';
   emitScalars(out, "z", s.z);
+  if (!s.confidence.empty())
+  {
+    if (s.confidence.size() != s.verts.size())
+    {
+      throw std::logic_error("surface confidence is not aligned with vertices");
+    }
+    emitScalars(out, "_CONFIDENCE", s.confidence);
+  }
   if (!s.color.empty()) // omitted when unset -> viewer keeps its depth colouring, scenes unchanged
   {
     out << ",\"color\":\"" << esc(s.color) << '"';

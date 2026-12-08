@@ -140,4 +140,15 @@ CLAUDE.md §1). Expands as new concepts emerge.
   LAYERS and naive↔feature toggle: visible how surface and isobaths change from feature introduction. Naive (`z_naive`)
   immutable; each change separate layer. Static image for planar geometry only (dev-aid). No gate means stage not closed.
   *BRIEF §6; DECISIONS 2026-06-23.*
-- **Confidence field** — per-cell trust field: high at constraints, low in wide gaps. *BRIEF §0.5, §4.*
+- **Confidence field** — depth-output trust field evaluated on the product TIN, not on a raster.
+  Product confidence (#171) is exactly 1 at original chart vertices and on original constraint
+  geometry; it decreases away from chart evidence. The implemented composition is
+  `C = exp(-(1+a) · (d/s)^2)` with `s = w·wRef/(w+wRef)`: `d` is distance in world metres to the
+  nearest original constraint edge or original chart vertex, `w` is the local width between the two
+  chart contour rungs bracketing the depth, `wRef` is the chart-wide median such width (a density
+  fallback is used when no contour ladder exists), and `a` is morphology/bracket ambiguity: it rises
+  when the nearest points on the two bracketing contour rungs do not face each other across a simple
+  strip, when a face mixes several strips, or when the point lies outside the chart ladder. Isobath
+  mean/min values are deterministic five-sample summaries along each extracted segment. This is an
+  engineering composition, not a claimed proprietary or universal uncertainty law. *BRIEF §0.5, §4;
+  Amante & Eakins 2016 (distance-from-data uncertainty driver); DECISIONS stop-flag 031.*

@@ -1798,3 +1798,26 @@ DOI `10.5670/oceanog.2016.66`; cmocean MIT license, copyright (c) 2015 Kristen M
 six-direction/Imhof-inspired display principle (principle only, not Esri's raster algorithm); IMO
 Resolution MSC.232(82) §§5.8–5.9 and IHO DIPWG paper TSMAD24-DIPWG4-09.9B for safety-contour emphasis and
 next-deeper-contour fallback. No non-public symbology or rendering implementation is used.
+
+
+## 2026-12-08 — Product-output confidence contract (`#171`)
+
+**Decision.** Product confidence is attached to the artifacts that carry depth rather than kept as a
+Stage-4 demonstration grid. `leadline densify` writes ISO2 rows with per-segment mean/min confidence,
+and probe scenes serialize the per-vertex array as `_CONFIDENCE` (the wire contract already established
+by `#179`; the lowercase word in the ticket names the conceptual attribute, not a second JSON spelling).
+The confidence model is the documented composition now in `GLOSSARY.md`: distance to original chart
+constraint geometry, local contour-strip width normalized against the chart-wide reference width, and a
+morphology/bracket-ambiguity multiplier based on directional disagreement of bracketing rungs plus
+mixed/outside-bracket penalties. ISO2 writing fails if a segment has no confidence value; it never silently
+invents 1. Scene surfaces without measured confidence omit the array, and viewers treat omission as
+display confidence 1 only for backward compatibility with old fixtures.
+
+**Reason.** BRIEF §0.5 makes uncertainty a property of every depth-bearing output. Confidence sampled
+only into `confidence.grid` never reached the `.iso` artifact or live product surface. Keeping the model
+on the product TIN also avoids resampling the chart through a raster, preserving the TIN-only constraint.
+
+**Public sources.** Amante & Eakins (2016) for distance-from-data as an uncertainty driver;
+Heuvelink & Pebesma (2002) and the kriging literature already cited in `docs/GEOMORPHOLOGY_METHODS.md`
+for uncertainty as a spatially varying field. The exact exponential/width/ambiguity composition remains a
+project engineering composition under stop-flag 031, not a copied or externally validated uncertainty law.

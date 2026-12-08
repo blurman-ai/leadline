@@ -58,6 +58,9 @@ struct Surface
   std::vector<Vec2> verts;
   std::vector<std::array<int, 3>> tris;
   std::vector<double> z; // per-vertex depth
+  // Product uncertainty (#171), index-aligned with verts/z; empty means no measured confidence.
+  // Serialized as the #179 wire-contract attribute `_CONFIDENCE`.
+  std::vector<double> confidence;
   // Flat tint ("#rrggbb"). EMPTY = colour by depth, the default every scene used before this field
   // existed. Set it only to tell OVERLAPPING surfaces apart by identity (before vs after) — depth
   // colouring reads the terrain and stays the better default when one surface is shown alone.
