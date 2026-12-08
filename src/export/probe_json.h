@@ -4,12 +4,13 @@
 #include <string>
 
 #include "debug/probe.h"
+#include "params/provenance.h"
 
 namespace leadline
 {
 
 // Serializes DebugScene (085) to pure JSON on any ostream.
-void writeProbeJson(const DebugScene &scene, std::ostream &out);
+void writeProbeJson(const DebugScene &scene, std::ostream &out, const OutputProvenance *provenance = nullptr);
 
 // Serializes DebugScene (085) to JS file: window.LEADLINE_PROBE={...}, alongside viewer_data.js.
 // Layers grouped by name (first-appearance order -> determinism); coordinates are world

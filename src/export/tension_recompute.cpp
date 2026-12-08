@@ -13,6 +13,7 @@
 #include "export/probe_json.h"
 #include "grid.h"
 #include "land_mask.h"
+#include "params/param_schema.h"
 #include "predicates.h"
 #include "validate/strip_bench.h"
 
@@ -354,11 +355,17 @@ void populateHoldoutLayerAndMetrics(SceneProbe &probe, const TensionRecomputeSes
   metrics.p95M = rStats.p95;
 }
 
-void emitAdaptiveSynthetic(SceneProbe &probe, const TinField &tin, const SparseChart &chart,
-                           const std::vector<bool> &mask, const Quantizer &q)
+DensifyParams recomputeDensifyParams()
 {
   DensifyParams dp;
   dp.interval = 2.0;
+  return dp;
+}
+
+void emitAdaptiveSynthetic(SceneProbe &probe, const TinField &tin, const SparseChart &chart,
+                           const std::vector<bool> &mask, const Quantizer &q)
+{
+  const DensifyParams dp = recomputeDensifyParams();
   const std::vector<double> levels = densifiedLevels(chart, dp);
   emitIsoLevelsLayer(probe, "synthetic/live", densifyAdaptive(tin, chart.scaleX, dp, levels, mask), q, "#38bdf8");
 }
@@ -479,6 +486,14 @@ const TensionRecomputeSession::CachedScene &TensionRecomputeSession::getOrPrepar
   return inserted.first->second.scene;
 }
 
+OutputProvenance recomputeProvenance(const TensionSurfaceParams &tension)
+{
+  SurfaceParams surfaceParams;
+  surfaceParams.tension = tension;
+  surfaceParams.densify = recomputeDensifyParams();
+  return params::makeOutputProvenance(surface::SurfaceMethod::Tension, surfaceParams);
+}
+
 RecomputeOutput TensionRecomputeSession::recompute(const TensionRecomputeRequest &req)
 {
   const auto t0 = std::chrono::steady_clock::now();
@@ -494,6 +509,8 @@ RecomputeOutput TensionRecomputeSession::recompute(const TensionRecomputeRequest
   out.maxOriginalDiffM = maxOriginalDepthDiff(c.odtCache.input, res);
   out.metrics = {res.stats.usedDepthPower, 0.0,         0.0, 0.0, 0.0, res.stats.originalNodes, res.stats.freeNodes,
                  c.holdoutLevel,           c.hasHoldout};
+
+  out.provenance = recomputeProvenance(req.params);
 
   SceneProbe probe;
   const auto st = probe.stage("tension");
@@ -518,8 +535,9 @@ void writeRecomputeJson(const RecomputeOutput &out, std::ostream &os)
      << ",\"recon_mean_m\":" << m.reconMeanM << ",\"ref_mean_m\":" << m.refMeanM << ",\"p95_m\":" << m.p95M
      << ",\"wall_ms\":" << m.wallMs << ",\"originalNodes\":" << m.originalNodes << ",\"freeNodes\":" << m.freeNodes
      << ",\"holdoutLevel\":" << m.holdoutLevel << ",\"hasHoldout\":" << (m.hasHoldout ? "true" : "false")
-     << "},\"scene\":";
-  writeProbeJson(out.scene, os);
+     << "},\"provenance\":{\"method\":\"" << out.provenance.method << "\",\"params_hash\":\""
+     << out.provenance.paramsHash << "\",\"git_describe\":\"" << out.provenance.gitDescribe << "\"},\"scene\":";
+  writeProbeJson(out.scene, os, &out.provenance);
   os << "}";
 }
 

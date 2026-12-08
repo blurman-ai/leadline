@@ -265,9 +265,14 @@ void writeLayers(std::ostream &out, const DebugScene &scene)
 
 } // namespace
 
-void writeProbeJson(const DebugScene &scene, std::ostream &out)
+void writeProbeJson(const DebugScene &scene, std::ostream &out, const OutputProvenance *provenance)
 {
   out << "{";
+  if (provenance != nullptr)
+  {
+    out << "\"provenance\":{\"method\":\"" << esc(provenance->method) << "\",\"params_hash\":\""
+        << esc(provenance->paramsHash) << "\",\"git_describe\":\"" << esc(provenance->gitDescribe) << "\"},";
+  }
   writeBbox(out, sceneBbox(scene));
   writeStages(out, scene);
   writeLandmarks(out, scene);

@@ -2,7 +2,7 @@
 """leadline viewer server (085+160+165): static content + /feedback + /recompute bridge.
 
 Pure visualization/IO: serves viewer files, logs validated POST /feedback clicks to feedback.json,
-and forwards POST /recompute requests to the persistent C++ worker
+serves GET /schema from the C++ parameter schema, and forwards POST /recompute requests to the persistent C++ worker
 (<build>/tension_viewer_recompute --worker) with memory/timeout guards. No geometry computed here.
 Launch: python3 serve.py [PORT] [--host HOST] [--build-dir DIR] (default bind: 127.0.0.1).
 """
@@ -166,6 +166,18 @@ def expand_recompute_request(req):
     return out
 
 
+def schema_json(leadline_bin):
+    proc = subprocess.run(
+        [leadline_bin, "params", "--json"],
+        cwd=REPO_ROOT,
+        check=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        timeout=5.0,
+    )
+    return proc.stdout
+
+
 def valid_feedback(rec):
     if not isinstance(rec, dict) or not set(rec).issubset({"x", "y", "depth", "note"}):
         return False
@@ -183,8 +195,9 @@ class ViewerServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
 
-    def __init__(self, address, handler, worker):
+    def __init__(self, address, handler, worker, schema_bin):
         self.worker = worker
+        self.schema_bin = schema_bin
         super().__init__(address, handler)
 
 
@@ -232,6 +245,17 @@ class Handler(SimpleHTTPRequestHandler):
         self._send_json(code, json.dumps(payload, separators=(",", ":")).encode("utf-8"))
 
     def do_GET(self):  # noqa: N802 (name is set by base class)
+        if self.path.split("?", 1)[0] == "/schema":
+            try:
+                body = schema_json(self.server.schema_bin)
+            except FileNotFoundError:
+                self._send_error(503, "missing leadline binary: " + self.server.schema_bin)
+                return
+            except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as e:
+                self._send_error(502, "leadline params --json failed: " + str(e))
+                return
+            self._send_json(200, body)
+            return
         if self.path.split("?", 1)[0] == "/presets.json":
             try:
                 body = json.dumps(read_preset_manifest(), separators=(",", ":")).encode("utf-8")
@@ -305,7 +329,7 @@ def main(argv=None):
     build_dir = resolve_build_dir(args.build_dir)
     worker = RecomputeWorker(build_dir)
     handler = functools.partial(Handler, directory=VIEWER_DIR)
-    server = ViewerServer((args.host, args.port), handler, worker)
+    server = ViewerServer((args.host, args.port), handler, worker, os.path.join(build_dir, "leadline"))
     print(f"leadline viewer server: http://{args.host}:{args.port}/viewer.html (worker build: {build_dir})", flush=True)
     try:
         server.serve_forever()

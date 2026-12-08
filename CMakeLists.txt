@@ -17,6 +17,20 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 add_compile_options(-Wall -Wextra)
 
+# Configure-time provenance stamp for output headers. Plain `--always` also works in
+# repositories without tags; the macro remains a fixed string for one compiled binary.
+execute_process(
+  COMMAND git describe --always --dirty
+  WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+  OUTPUT_VARIABLE LEADLINE_GIT_DESCRIBE
+  OUTPUT_STRIP_TRAILING_WHITESPACE
+  ERROR_QUIET
+)
+if(NOT LEADLINE_GIT_DESCRIBE)
+  set(LEADLINE_GIT_DESCRIBE "unknown")
+endif()
+add_compile_definitions(LEADLINE_GIT_DESCRIBE="${LEADLINE_GIT_DESCRIBE}")
+
 # Scoped profiler (src/profile/profiler.h): measures wall-clock, diagnostic only,
 # does not affect pipeline output. Off by default → LL_PROFILE_* macros become no-op.
 option(LEADLINE_PROFILE "Enable LL_PROFILE scoped timing instrumentation (diagnostic only)" OFF)
@@ -40,6 +54,7 @@ endif()
 add_library(leadline_core
   src/quantizer.cpp
   src/log.cpp
+  src/params/param_schema.cpp
   src/predicates.cpp
   src/seabed.cpp
   src/seabed_verif.cpp
@@ -461,6 +476,7 @@ add_executable(leadline_tests
   tests/strip_pipeline_test.cpp
   tests/isobath_invariant_test.cpp
   tests/insert_scheduler_test.cpp
+  tests/param_schema_test.cpp
   tests/tension_surface_test.cpp
 )
 target_include_directories(leadline_tests PRIVATE tests)

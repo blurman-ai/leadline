@@ -1,0 +1,841 @@
+#include "params/param_schema.h"
+
+#include <algorithm>
+#include <cerrno>
+#include <cmath>
+#include <cstdlib>
+#include <cstring>
+#include <iomanip>
+#include <sstream>
+#include <stdexcept>
+#include <type_traits>
+
+#ifndef LEADLINE_GIT_DESCRIBE
+#define LEADLINE_GIT_DESCRIBE "unknown"
+#endif
+
+namespace leadline::params
+{
+namespace
+{
+
+static_assert(std::is_standard_layout<DensifyParams>::value, "schema offsets require standard layout");
+static_assert(std::is_standard_layout<SchedulerParams>::value, "schema offsets require standard layout");
+static_assert(std::is_standard_layout<TensionSurfaceParams>::value, "schema offsets require standard layout");
+
+// Defaults live in the parameter structs. Entries below add metadata and validation only; no default
+// value is repeated, which is the single-source invariant of this module.
+const std::vector<ParamSpec> kSchema = {
+    {"interval", "--densify-interval", "", "m", "base depth step inserted between adjacent charted contour levels",
+     "project:082", "", ParamType::Double, ParamGroup::Densify, offsetof(DensifyParams, interval), 1e-9, 1000.0, false,
+     0.0, 0.0, 0.0, 0},
+    {"maxDepth", "--densify-max-depth", "", "m", "deepest synthetic isobath level emitted by densify", "project:082",
+     "", ParamType::Double, ParamGroup::Densify, offsetof(DensifyParams, maxDepth), 0.0, 12000.0, false, 0.0, 0.0, 0.0,
+     0},
+    {"denseEdgeM", "--densify-dense-edge", "", "m",
+     "mean TIN edge length at or below which full-density levels are kept", "project:082", "", ParamType::Double,
+     ParamGroup::Densify, offsetof(DensifyParams, denseEdgeM), 1e-9, 100000.0, false, 0.0, 0.0, 0.0, 0},
+    {"sparseEdgeM", "--densify-sparse-edge", "", "m",
+     "mean TIN edge length at or above which maximum level thinning applies", "project:082", "", ParamType::Double,
+     ParamGroup::Densify, offsetof(DensifyParams, sparseEdgeM), 1e-9, 1000000.0, false, 0.0, 0.0, 0.0, 0},
+    {"maxStride", "--densify-max-stride", "", "x", "largest whole-level stride used in density-adaptive thinning",
+     "project:082", "", ParamType::Int, ParamGroup::Densify, offsetof(DensifyParams, maxStride), 1.0, 128.0, false, 0.0,
+     0.0, 0.0, 0},
+    {"adaptive", "--densify-adaptive", "", "bool",
+     "thin whole isobath levels in proportion to local source-data density", "project:082", "", ParamType::Bool,
+     ParamGroup::Densify, offsetof(DensifyParams, adaptive), 0.0, 1.0, false, 0.0, 0.0, 0.0, 0},
+
+    {"budget", "--sched-budget", "", "vertices", "hard cap on insertion-scheduler vertices", "project:153", "",
+     ParamType::Int, ParamGroup::Scheduler, offsetof(SchedulerParams, budget), 0.0, 10000000.0, false, 0.0, 0.0, 0.0,
+     0},
+    {"targetLinkFactor", "--sched-link", "", "x", "resolution-score target as a factor of the median contour link",
+     "project:153", "", ParamType::Double, ParamGroup::Scheduler, offsetof(SchedulerParams, targetLinkFactor), 0.0,
+     100.0, false, 0.0, 0.0, 0.0, 0},
+    {"targetWidthFactor", "--sched-width", "", "x", "resolution-score target as a factor of local strip width",
+     "project:153", "", ParamType::Double, ParamGroup::Scheduler, offsetof(SchedulerParams, targetWidthFactor), 0.0,
+     10.0, false, 0.0, 0.0, 0.0, 0},
+    {"spacingWidthFactor", "--sched-spacing-width", "", "x", "minimum insertion spacing as a factor of strip width",
+     "project:153", "", ParamType::Double, ParamGroup::Scheduler, offsetof(SchedulerParams, spacingWidthFactor), 0.0,
+     10.0, false, 0.0, 0.0, 0.0, 0},
+    {"spacingLinkFactor", "--sched-spacing-link", "", "x",
+     "minimum insertion spacing as a factor of median contour link", "project:153", "", ParamType::Double,
+     ParamGroup::Scheduler, offsetof(SchedulerParams, spacingLinkFactor), 0.0, 100.0, false, 0.0, 0.0, 0.0, 0},
+    {"soundingGuardTheta", "--sched-guard", "", "x", "flat-ear veto threshold as a fraction of the local depth bracket",
+     "project:153", "", ParamType::Double, ParamGroup::Scheduler, offsetof(SchedulerParams, soundingGuardTheta), 0.0,
+     10.0, false, 0.0, 0.0, 0.0, 0},
+    {"earsOnly", "--sched-ears-only", "", "bool", "run only the flat-ear evidence source", "project:153", "",
+     ParamType::Bool, ParamGroup::Scheduler, offsetof(SchedulerParams, earsOnly), 0.0, 1.0, false, 0.0, 0.0, 0.0, 0},
+    {"coarseOnly", "--sched-coarse-only", "", "bool", "run only the coarse-face evidence source", "project:153", "",
+     ParamType::Bool, ParamGroup::Scheduler, offsetof(SchedulerParams, coarseOnly), 0.0, 1.0, false, 0.0, 0.0, 0.0, 0},
+    {"profileSpanning", "--sched-profile", "", "bool", "use calibrated strip-profile heights for spanning insertions",
+     "dean-1991", "", ParamType::Bool, ParamGroup::Scheduler, offsetof(SchedulerParams, profileSpanning), 0.0, 1.0,
+     false, 0.0, 0.0, 0.0, 0},
+
+    {"depthPower", "--tension-power", "", "x",
+     "explicit exponent of the depth-power solve when adaptive estimation is off", "P2", "Primary geomorphology",
+     ParamType::Double, ParamGroup::Tension, offsetof(TensionSurfaceParams, depthPower), 0.1, 4.0, true, 0.8, 2.0, 0.05,
+     2},
+    {"adaptiveDepthPower", "--tension-adaptive-power", "", "bool",
+     "estimate the depth-power exponent from chart contour slopes", "P10", "Primary geomorphology", ParamType::Bool,
+     ParamGroup::Tension, offsetof(TensionSurfaceParams, adaptiveDepthPower), 0.0, 1.0, true, 0.0, 1.0, 1.0, 0},
+    {"fcNormalWeight", "--tension-fc-normal", "", "x", "Fritsch-Carlson monotone contour-normal penalty weight", "P1",
+     "Primary geomorphology", ParamType::Double, ParamGroup::Tension, offsetof(TensionSurfaceParams, fcNormalWeight),
+     0.0, 1000.0, true, 0.0, 8.0, 0.5, 1},
+    {"navierContours", "--tension-navier-contours", "", "bool", "zero normal curvature at constrained contour vertices",
+     "P1", "Primary geomorphology", ParamType::Bool, ParamGroup::Tension,
+     offsetof(TensionSurfaceParams, navierContours), 0.0, 1.0, true, 0.0, 1.0, 1.0, 0},
+    {"anisoGain", "--tension-aniso", "", "x", "along-contour-strike cotangent conductance boost", "P8",
+     "Primary geomorphology", ParamType::Double, ParamGroup::Tension, offsetof(TensionSurfaceParams, anisoGain), 0.0,
+     100.0, true, 0.0, 3.0, 0.25, 2},
+    {"planCurvGain", "--tension-curv-gain", "", "x", "signed plan-curvature modulation of the tensioned surface",
+     "P3/P9", "Primary geomorphology", ParamType::Double, ParamGroup::Tension,
+     offsetof(TensionSurfaceParams, planCurvGain), -10.0, 10.0, true, -1.0, 1.0, 0.1, 1},
+    {"tensionScale", "--tension-scale", "", "x", "tension length as a factor of the median mesh edge",
+     "smith-wessel-1990", "Primary geomorphology", ParamType::Double, ParamGroup::Tension,
+     offsetof(TensionSurfaceParams, tensionScale), 0.01, 100.0, true, 0.5, 10.0, 0.5, 1},
+    {"bankWeight", "--tension-bank", "", "x", "shoal-biased bank dome guidance weight", "P5", "Optional geomorphology",
+     ParamType::Double, ParamGroup::Tension, offsetof(TensionSurfaceParams, bankWeight), 0.0, 100.0, true, 0.0, 2.0,
+     0.1, 1},
+    {"thalwegWeight", "--tension-thalweg", "", "x", "skeleton-axis channel guidance weight", "P6+P7",
+     "Optional geomorphology", ParamType::Double, ParamGroup::Tension, offsetof(TensionSurfaceParams, thalwegWeight),
+     0.0, 100.0, true, 0.0, 2.0, 0.1, 1},
+
+    {"densityFactor", "--tension-density", "", "x", "target free-vertex density multiplier over local source spacing",
+     "project:158", "", ParamType::Double, ParamGroup::Tension, offsetof(TensionSurfaceParams, densityFactor), 0.0,
+     32.0, false, 0.0, 0.0, 0.0, 0},
+    {"minSpacingM", "--tension-min-spacing", "", "m", "lower floor on free-vertex spacing", "project:158", "",
+     ParamType::Double, ParamGroup::Tension, offsetof(TensionSurfaceParams, minSpacingM), 0.0, 1000000.0, false, 0.0,
+     0.0, 0.0, 0},
+    {"maxSpacingM", "--tension-max-spacing", "", "m", "upper cap on free-vertex spacing in wide strips", "project:158",
+     "", ParamType::Double, ParamGroup::Tension, offsetof(TensionSurfaceParams, maxSpacingM), 0.0, 1000000.0, false,
+     0.0, 0.0, 0.0, 0},
+    {"maxFreeNodes", "--tension-max-free", "", "vertices", "global cap on inserted free vertices", "project:158", "",
+     ParamType::Int, ParamGroup::Tension, offsetof(TensionSurfaceParams, maxFreeNodes), 0.0, 10000000.0, false, 0.0,
+     0.0, 0.0, 0},
+    {"odtIters", "--tension-odt", "", "sweeps", "ODT/Lloyd relocation passes on free vertices", "project:158", "",
+     ParamType::Int, ParamGroup::Tension, offsetof(TensionSurfaceParams, odtIters), 0.0, 1000.0, false, 0.0, 0.0, 0.0,
+     0},
+    {"harmonicWarmIters", "--tension-warm", "", "sweeps", "harmonic warm-start sweeps before the biharmonic solve",
+     "smith-wessel-1990", "", ParamType::Int, ParamGroup::Tension, offsetof(TensionSurfaceParams, harmonicWarmIters),
+     0.0, 1000000.0, false, 0.0, 0.0, 0.0, 0},
+    {"pcgIters", "--tension-pcg", "", "iterations", "preconditioned conjugate-gradient iteration cap",
+     "smith-wessel-1990", "", ParamType::Int, ParamGroup::Tension, offsetof(TensionSurfaceParams, pcgIters), 0.0,
+     1000000.0, false, 0.0, 0.0, 0.0, 0},
+    {"depareClamp", "--tension-depare-clamp", "--tension-no-depare", "bool",
+     "tighten inserted depths by containing DEPARE brackets", "iho-s57", "", ParamType::Bool, ParamGroup::Tension,
+     offsetof(TensionSurfaceParams, depareClamp), 0.0, 1.0, false, 0.0, 0.0, 0.0, 0},
+    {"amleIters", "--tension-amle", "", "sweeps", "opt-in absolutely minimizing Lipschitz extension relaxation passes",
+     "oberman-2005", "", ParamType::Int, ParamGroup::Tension, offsetof(TensionSurfaceParams, amleIters), 0.0, 100000.0,
+     false, 0.0, 0.0, 0.0, 0},
+    {"thalwegMaxCorridorM", "--tension-thalweg-max-width", "", "m",
+     "largest flat-corridor width receiving thalweg guidance", "thibault-gold-2000", "", ParamType::Double,
+     ParamGroup::Tension, offsetof(TensionSurfaceParams, thalwegMaxCorridorM), 0.0, 1000000.0, false, 0.0, 0.0, 0.0, 0},
+};
+
+void *groupBase(SurfaceParams &params, ParamGroup group)
+{
+  switch (group)
+  {
+  case ParamGroup::Densify:
+    return &params.densify;
+  case ParamGroup::Scheduler:
+    return &params.scheduler;
+  case ParamGroup::Tension:
+    return &params.tension;
+  }
+  return nullptr;
+}
+
+const void *defaultGroupBase(ParamGroup group)
+{
+  static const DensifyParams densify;
+  static const SchedulerParams scheduler;
+  static const TensionSurfaceParams tension;
+  switch (group)
+  {
+  case ParamGroup::Densify:
+    return &densify;
+  case ParamGroup::Scheduler:
+    return &scheduler;
+  case ParamGroup::Tension:
+    return &tension;
+  }
+  return nullptr;
+}
+
+const char *byteAt(const void *base, const ParamSpec &spec) { return static_cast<const char *>(base) + spec.offset; }
+
+bool readBool(const void *base, const ParamSpec &spec);
+
+template <typename T> T readPOD(const void *base, const ParamSpec &spec)
+{
+  T value{};
+  std::memcpy(&value, byteAt(base, spec), sizeof(T));
+  return value;
+}
+
+double readNumber(const void *base, const ParamSpec &spec)
+{
+  if (spec.type == ParamType::Double)
+    return readPOD<double>(base, spec);
+  if (spec.type == ParamType::Int)
+    return static_cast<double>(readPOD<int>(base, spec));
+  return readBool(base, spec) ? 1.0 : 0.0;
+}
+
+bool readBool(const void *base, const ParamSpec &spec) { return readPOD<bool>(base, spec); }
+
+bool inRange(double value, const ParamSpec &spec)
+{
+  return std::isfinite(value) && value >= spec.minValue && value <= spec.maxValue;
+}
+
+template <typename T> void writePOD(void *base, const ParamSpec &spec, const T &value)
+{
+  std::memcpy(static_cast<char *>(base) + spec.offset, &value, sizeof(T));
+}
+
+void writeNumber(void *base, const ParamSpec &spec, double value)
+{
+  if (spec.type == ParamType::Double)
+    writePOD(base, spec, value);
+  else
+    writePOD(base, spec, static_cast<int>(value));
+}
+
+void writeBool(void *base, const ParamSpec &spec, bool value) { writePOD(base, spec, value); }
+
+std::string keyOf(const ParamSpec &spec) { return std::string(spec.key); }
+
+bool parseDoubleStrict(std::string_view text, double &out)
+{
+  const std::string copy(text);
+  char *end = nullptr;
+  errno = 0;
+  out = std::strtod(copy.c_str(), &end);
+  return end != copy.c_str() && *end == '\0' && errno != ERANGE && std::isfinite(out);
+}
+
+bool parseIntStrict(std::string_view text, double &out)
+{
+  const std::string copy(text);
+  char *end = nullptr;
+  errno = 0;
+  const long long value = std::strtoll(copy.c_str(), &end, 10);
+  out = static_cast<double>(value);
+  return end != copy.c_str() && *end == '\0' && errno != ERANGE;
+}
+
+std::string rangeError(const ParamSpec &spec, double value)
+{
+  std::ostringstream out;
+  out << spec.key << " value " << value << " outside [" << spec.minValue << ',' << spec.maxValue << ']';
+  return out.str();
+}
+
+bool applyNumber(void *base, const ParamSpec &spec, double value, std::string &error)
+{
+  if (!inRange(value, spec))
+  {
+    error = rangeError(spec, value);
+    return false;
+  }
+  if (spec.type == ParamType::Int && std::floor(value) != value)
+  {
+    error = keyOf(spec) + " requires an integer";
+    return false;
+  }
+  writeNumber(base, spec, value);
+  return true;
+}
+
+bool applyNumberText(void *base, const ParamSpec &spec, std::string_view text, std::string &error)
+{
+  double value = 0.0;
+  const bool parsed = spec.type == ParamType::Int ? parseIntStrict(text, value) : parseDoubleStrict(text, value);
+  if (!parsed)
+  {
+    error = keyOf(spec) + " has malformed numeric value: " + std::string(text);
+    return false;
+  }
+  return applyNumber(base, spec, value, error);
+}
+
+std::string canonicalDouble(double value)
+{
+  if (value == 0.0)
+    value = 0.0;
+  std::ostringstream out;
+  out << std::setprecision(17) << value;
+  return out.str();
+}
+
+void writeEscaped(std::ostream &out, std::string_view text)
+{
+  out << '"';
+  for (const char c : text)
+  {
+    if (c == '"' || c == '\\')
+      out << '\\' << c;
+    else if (c == '\n')
+      out << "\\n";
+    else if (c == '\r')
+      out << "\\r";
+    else if (c == '\t')
+      out << "\\t";
+    else
+      out << c;
+  }
+  out << '"';
+}
+
+std::vector<const ParamSpec *> sortedGroup(ParamGroup group)
+{
+  std::vector<const ParamSpec *> out;
+  for (const ParamSpec &spec : schema())
+  {
+    if (spec.group == group)
+      out.push_back(&spec);
+  }
+  std::sort(out.begin(), out.end(), [](const ParamSpec *a, const ParamSpec *b) { return a->key < b->key; });
+  return out;
+}
+
+void writeCanonicalScalar(std::ostream &out, const void *base, const ParamSpec &spec)
+{
+  if (spec.type == ParamType::Bool)
+    out << (readBool(base, spec) ? "true" : "false");
+  else if (spec.type == ParamType::Int)
+    out << static_cast<int>(readNumber(base, spec));
+  else
+    out << canonicalDouble(readNumber(base, spec));
+}
+
+std::string canonicalGroupJson(ParamGroup group, const void *base)
+{
+  std::ostringstream out;
+  out << '{';
+  const std::vector<const ParamSpec *> specs = sortedGroup(group);
+  for (std::size_t i = 0; i < specs.size(); ++i)
+  {
+    out << (i ? "," : "");
+    writeEscaped(out, specs[i]->key);
+    out << ':';
+    writeCanonicalScalar(out, base, *specs[i]);
+  }
+  out << '}';
+  return out.str();
+}
+
+class JsonParser
+{
+public:
+  explicit JsonParser(std::string_view text) : text_(text) {}
+
+  JsonValue parse()
+  {
+    JsonValue value = parseValue();
+    skipWs();
+    if (pos_ != text_.size())
+      fail("trailing characters");
+    return value;
+  }
+
+private:
+  std::string_view text_;
+  std::size_t pos_ = 0;
+
+  void skipWs()
+  {
+    while (pos_ < text_.size() &&
+           (text_[pos_] == ' ' || text_[pos_] == '\t' || text_[pos_] == '\r' || text_[pos_] == '\n'))
+      ++pos_;
+  }
+
+  [[noreturn]] void fail(const std::string &what) const
+  {
+    throw std::invalid_argument("json parse error at byte " + std::to_string(pos_) + ": " + what);
+  }
+
+  char take()
+  {
+    if (pos_ >= text_.size())
+      fail("unexpected end");
+    return text_[pos_++];
+  }
+
+  void expect(char c)
+  {
+    if (take() != c)
+      fail(std::string("expected '") + c + "'");
+  }
+
+  JsonValue parseValue()
+  {
+    skipWs();
+    const char c = take();
+    if (c == '{')
+      return parseObject();
+    if (c == '[')
+      return parseArray();
+    if (c == '"')
+      return parseStringValue();
+    if (c == 't' || c == 'f')
+      return parseBool(c);
+    if (c == 'n')
+      return parseNull();
+    --pos_;
+    return parseNumber();
+  }
+
+  JsonValue parseBool(char first)
+  {
+    const std::string word = first == 't' ? "true" : "false";
+    for (std::size_t i = 1; i < word.size(); ++i)
+    {
+      if (take() != word[i])
+        fail("bad boolean literal");
+    }
+    JsonValue v;
+    v.kind = JsonKind::Bool;
+    v.boolean = first == 't';
+    return v;
+  }
+
+  JsonValue parseNull()
+  {
+    for (const char c : std::string("ull"))
+    {
+      if (take() != c)
+        fail("bad null literal");
+    }
+    return JsonValue{};
+  }
+
+  JsonValue parseNumber()
+  {
+    const std::size_t start = pos_;
+    if (pos_ < text_.size() && text_[pos_] == '-')
+      ++pos_;
+    consumeDigits();
+    if (pos_ < text_.size() && text_[pos_] == '.')
+    {
+      ++pos_;
+      consumeDigits();
+    }
+    consumeExponent();
+    double value = 0.0;
+    if (!parseDoubleStrict(text_.substr(start, pos_ - start), value))
+      fail("bad number");
+    JsonValue v;
+    v.kind = JsonKind::Number;
+    v.number = value;
+    return v;
+  }
+
+  void consumeDigits()
+  {
+    const std::size_t start = pos_;
+    while (pos_ < text_.size() && text_[pos_] >= '0' && text_[pos_] <= '9')
+      ++pos_;
+    if (pos_ == start)
+      fail("expected digit");
+  }
+
+  void consumeExponent()
+  {
+    if (pos_ >= text_.size() || (text_[pos_] != 'e' && text_[pos_] != 'E'))
+      return;
+    ++pos_;
+    if (pos_ < text_.size() && (text_[pos_] == '+' || text_[pos_] == '-'))
+      ++pos_;
+    consumeDigits();
+  }
+
+  JsonValue parseObject()
+  {
+    JsonValue v;
+    v.kind = JsonKind::Object;
+    skipWs();
+    if (pos_ < text_.size() && text_[pos_] == '}')
+    {
+      ++pos_;
+      return v;
+    }
+    while (true)
+    {
+      skipWs();
+      expect('"');
+      const std::string key = parseStringBody();
+      skipWs();
+      expect(':');
+      v.object.emplace(key, parseValue());
+      skipWs();
+      const char c = take();
+      if (c == '}')
+        return v;
+      if (c != ',')
+        fail("expected ',' or '}'");
+    }
+  }
+
+  JsonValue parseArray()
+  {
+    JsonValue v;
+    v.kind = JsonKind::Array;
+    skipWs();
+    if (pos_ < text_.size() && text_[pos_] == ']')
+    {
+      ++pos_;
+      return v;
+    }
+    while (true)
+    {
+      v.array.push_back(parseValue());
+      skipWs();
+      const char c = take();
+      if (c == ']')
+        return v;
+      if (c != ',')
+        fail("expected ',' or ']'");
+    }
+  }
+
+  JsonValue parseStringValue()
+  {
+    JsonValue v;
+    v.kind = JsonKind::String;
+    v.string = parseStringBody();
+    return v;
+  }
+
+  std::string parseStringBody()
+  {
+    std::string out;
+    while (true)
+    {
+      const char c = take();
+      if (c == '"')
+        return out;
+      if (c == '\\')
+        appendEscape(out);
+      else
+        out.push_back(c);
+    }
+  }
+
+  void appendEscape(std::string &out)
+  {
+    const char c = take();
+    if (c == '"' || c == '\\' || c == '/')
+      out.push_back(c);
+    else if (c == 'b')
+      out.push_back('\b');
+    else if (c == 'f')
+      out.push_back('\f');
+    else if (c == 'n')
+      out.push_back('\n');
+    else if (c == 'r')
+      out.push_back('\r');
+    else if (c == 't')
+      out.push_back('\t');
+    else if (c == 'u')
+      appendUnicode(out);
+    else
+      fail("bad string escape");
+  }
+
+  void appendUnicode(std::string &out)
+  {
+    unsigned code = 0;
+    for (int i = 0; i < 4; ++i)
+    {
+      const char c = take();
+      code *= 16;
+      if (c >= '0' && c <= '9')
+        code += static_cast<unsigned>(c - '0');
+      else if (c >= 'a' && c <= 'f')
+        code += static_cast<unsigned>(c - 'a' + 10);
+      else if (c >= 'A' && c <= 'F')
+        code += static_cast<unsigned>(c - 'A' + 10);
+      else
+        fail("bad unicode escape");
+    }
+    appendUtf8(out, code);
+  }
+
+  void appendUtf8(std::string &out, unsigned code)
+  {
+    if (code < 0x80)
+      out.push_back(static_cast<char>(code));
+    else if (code < 0x800)
+    {
+      out.push_back(static_cast<char>(0xc0 | (code >> 6)));
+      out.push_back(static_cast<char>(0x80 | (code & 0x3f)));
+    }
+    else
+    {
+      out.push_back(static_cast<char>(0xe0 | (code >> 12)));
+      out.push_back(static_cast<char>(0x80 | ((code >> 6) & 0x3f)));
+      out.push_back(static_cast<char>(0x80 | (code & 0x3f)));
+    }
+  }
+};
+
+void writeDefaultScalar(std::ostream &out, const ParamSpec &spec)
+{
+  writeCanonicalScalar(out, defaultGroupBase(spec.group), spec);
+}
+
+void writeUiJson(std::ostream &out, const ParamSpec &spec)
+{
+  out << ",\"ui\":{\"group\":";
+  writeEscaped(out, spec.uiGroup);
+  out << ",\"min\":" << canonicalDouble(spec.uiMinValue) << ",\"max\":" << canonicalDouble(spec.uiMaxValue)
+      << ",\"step\":" << canonicalDouble(spec.uiStep) << ",\"decimals\":" << spec.uiDecimals << '}';
+}
+
+void writeSpecJson(std::ostream &out, const ParamSpec &spec)
+{
+  out << "{\"key\":";
+  writeEscaped(out, spec.key);
+  out << ",\"cli\":";
+  writeEscaped(out, spec.cli);
+  out << ",\"type\":";
+  writeEscaped(out, typeName(spec.type));
+  out << ",\"default\":";
+  writeDefaultScalar(out, spec);
+  out << ",\"min\":" << canonicalDouble(spec.minValue) << ",\"max\":" << canonicalDouble(spec.maxValue) << ",\"unit\":";
+  writeEscaped(out, spec.unit);
+  out << ",\"meaning\":";
+  writeEscaped(out, spec.meaning);
+  out << ",\"citation\":";
+  writeEscaped(out, spec.citation);
+  if (spec.uiVisible)
+    writeUiJson(out, spec);
+  out << '}';
+}
+
+void writeGroupJson(std::ostream &out, ParamGroup group)
+{
+  writeEscaped(out, groupName(group));
+  out << ":[";
+  bool first = true;
+  for (const ParamSpec &spec : schema())
+  {
+    if (spec.group != group)
+      continue;
+    out << (first ? "" : ",");
+    first = false;
+    writeSpecJson(out, spec);
+  }
+  out << ']';
+}
+
+void requireKind(const JsonValue &value, JsonKind kind, const ParamSpec &spec)
+{
+  if (value.kind != kind)
+    throw std::invalid_argument(keyOf(spec) + " has the wrong JSON type");
+}
+
+void applyJsonScalar(void *base, const ParamSpec &spec, const JsonValue &value)
+{
+  std::string error;
+  if (spec.type == ParamType::Bool)
+  {
+    requireKind(value, JsonKind::Bool, spec);
+    writeBool(base, spec, value.boolean);
+    return;
+  }
+  requireKind(value, JsonKind::Number, spec);
+  if (!applyNumber(base, spec, value.number, error))
+    throw std::invalid_argument(error);
+}
+
+} // namespace
+
+const std::vector<ParamSpec> &schema() { return kSchema; }
+
+const ParamSpec *findParam(ParamGroup group, std::string_view key)
+{
+  for (const ParamSpec &spec : schema())
+  {
+    if (spec.group == group && spec.key == key)
+      return &spec;
+  }
+  return nullptr;
+}
+
+const ParamSpec *findCliParam(const std::string &flag, bool &negated)
+{
+  negated = false;
+  for (const ParamSpec &spec : schema())
+  {
+    if (!spec.cli.empty() && flag == spec.cli)
+      return &spec;
+    if (spec.type != ParamType::Bool || spec.cli.empty())
+      continue;
+    const std::string off = "--no-" + std::string(spec.cli.substr(2));
+    if (flag == off || (!spec.cliOff.empty() && flag == spec.cliOff))
+    {
+      negated = true;
+      return &spec;
+    }
+  }
+  return nullptr;
+}
+
+std::string_view groupName(ParamGroup group)
+{
+  switch (group)
+  {
+  case ParamGroup::Densify:
+    return "densify";
+  case ParamGroup::Scheduler:
+    return "scheduler";
+  case ParamGroup::Tension:
+    return "tension";
+  }
+  return "unknown";
+}
+
+std::string_view typeName(ParamType type)
+{
+  switch (type)
+  {
+  case ParamType::Double:
+    return "double";
+  case ParamType::Int:
+    return "int";
+  case ParamType::Bool:
+    return "bool";
+  }
+  return "unknown";
+}
+
+std::string_view gitDescribe() { return LEADLINE_GIT_DESCRIBE; }
+
+CliParamResult applySurfaceCliParam(SurfaceParams &params, const std::string &flag, const std::string *value)
+{
+  bool negated = false;
+  const ParamSpec *spec = findCliParam(flag, negated);
+  if (spec == nullptr)
+    return CliParamResult{};
+  CliParamResult result;
+  result.matched = true;
+  if (spec->type == ParamType::Bool)
+  {
+    writeBool(groupBase(params, spec->group), *spec, !negated);
+    return result;
+  }
+  result.consumedValue = true;
+  if (value == nullptr)
+  {
+    result.ok = false;
+    result.error = flag + " requires a value";
+    return result;
+  }
+  result.ok = applyNumberText(groupBase(params, spec->group), *spec, *value, result.error);
+  return result;
+}
+
+bool applyParamText(SurfaceParams &params, ParamGroup group, std::string_view key, std::string_view text,
+                    std::string &error)
+{
+  const ParamSpec *spec = findParam(group, key);
+  if (spec == nullptr)
+  {
+    error = "unknown " + std::string(groupName(group)) + " parameter: " + std::string(key);
+    return false;
+  }
+  if (spec->type == ParamType::Bool)
+  {
+    error = keyOf(*spec) + " is boolean and cannot take a numeric positional value";
+    return false;
+  }
+  return applyNumberText(groupBase(params, group), *spec, text, error);
+}
+
+JsonValue parseJson(std::string_view text) { return JsonParser(text).parse(); }
+
+void applyParamsJson(SurfaceParams &params, ParamGroup group, const JsonValue &object)
+{
+  if (object.kind != JsonKind::Object)
+    throw std::invalid_argument(std::string(groupName(group)) + " params must be a JSON object");
+  for (const auto &entry : object.object)
+  {
+    const ParamSpec *spec = findParam(group, entry.first);
+    if (spec == nullptr)
+      throw std::invalid_argument("unknown " + std::string(groupName(group)) + " parameter: " + entry.first);
+    applyJsonScalar(groupBase(params, group), *spec, entry.second);
+  }
+}
+
+void writeSchemaJson(std::ostream &out)
+{
+  out << "{\"schema_version\":1,\"git_describe\":";
+  writeEscaped(out, gitDescribe());
+  out << ",\"groups\":{";
+  writeGroupJson(out, ParamGroup::Densify);
+  out << ',';
+  writeGroupJson(out, ParamGroup::Scheduler);
+  out << ',';
+  writeGroupJson(out, ParamGroup::Tension);
+  out << "}}";
+}
+
+std::string canonicalParamsJson(const DensifyParams &params)
+{
+  return canonicalGroupJson(ParamGroup::Densify, &params);
+}
+
+std::string canonicalParamsJson(const SchedulerParams &params)
+{
+  return canonicalGroupJson(ParamGroup::Scheduler, &params);
+}
+
+std::string canonicalParamsJson(const TensionSurfaceParams &params)
+{
+  return canonicalGroupJson(ParamGroup::Tension, &params);
+}
+
+std::string canonicalSurfaceParamsJson(surface::SurfaceMethod method, const SurfaceParams &params)
+{
+  std::ostringstream out;
+  out << "{\"densify\":" << canonicalParamsJson(params.densify);
+  if (method == surface::SurfaceMethod::Canonical)
+    out << ",\"scheduler\":" << canonicalParamsJson(params.scheduler);
+  if (method == surface::SurfaceMethod::Tension)
+    out << ",\"tension\":" << canonicalParamsJson(params.tension);
+  out << '}';
+  return out.str();
+}
+
+std::uint64_t stableHash64(std::string_view text)
+{
+  std::uint64_t hash = 14695981039346656037ull;
+  for (const unsigned char c : text)
+  {
+    hash ^= c;
+    hash *= 1099511628211ull;
+  }
+  return hash;
+}
+
+std::string canonicalSurfaceParamsHash(surface::SurfaceMethod method, const SurfaceParams &params)
+{
+  std::ostringstream out;
+  out << std::hex << std::setfill('0') << std::setw(16) << stableHash64(canonicalSurfaceParamsJson(method, params));
+  return out.str();
+}
+
+OutputProvenance makeOutputProvenance(surface::SurfaceMethod method, const SurfaceParams &params)
+{
+  OutputProvenance out;
+  out.method = surfaceMethodInfo(method).name;
+  out.paramsHash = canonicalSurfaceParamsHash(method, params);
+  out.gitDescribe = std::string(gitDescribe());
+  return out;
+}
+
+} // namespace leadline::params

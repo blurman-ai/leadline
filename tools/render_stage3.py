@@ -32,7 +32,12 @@ def read_iso(path):
     levels = []
     try:
         while True:
-            assert nxt() == "L"
+            tok = nxt()
+            if tok == "META":
+                for _ in range(3):
+                    nxt()
+                continue
+            assert tok == "L"
             lv, n = float(nxt()), int(nxt())
             segs = [[(ox + float(nxt()) / scale, oy + float(nxt()) / scale),
                      (ox + float(nxt()) / scale, oy + float(nxt()) / scale)] for _ in range(n)]

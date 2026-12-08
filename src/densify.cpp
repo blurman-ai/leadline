@@ -164,10 +164,16 @@ std::vector<IsoLevel> sliceChartSurface(const TinField &tin, const SparseChart &
   return densifyAdaptive(tin, chart.scaleX, p, levels, landMask);
 }
 
-void writeIso(std::ostream &out, const std::vector<IsoLevel> &isos, const SparseChart &chart)
+void writeIso(std::ostream &out, const std::vector<IsoLevel> &isos, const SparseChart &chart,
+              const OutputProvenance *provenance)
 {
   out << std::setprecision(17);
   out << "ISO " << chart.scaleX << ' ' << chart.originX << ' ' << chart.originY << '\n';
+  if (provenance != nullptr)
+  {
+    out << "META method=" << provenance->method << " params_hash=" << provenance->paramsHash
+        << " git_describe=" << provenance->gitDescribe << '\n';
+  }
   for (const IsoLevel &lv : isos)
   {
     out << "L " << lv.level << ' ' << lv.segs.size() << '\n';
@@ -244,7 +250,7 @@ namespace
 
 void sliceBuiltSurface(SurfaceBuild &out, const SparseChart &chart, const SurfaceParams &params)
 {
-  out.isobaths = sliceChartSurface(out.tin, chart, params.densify, params.adaptive, &out.landMask);
+  out.isobaths = sliceChartSurface(out.tin, chart, params.densify, params.densify.adaptive, &out.landMask);
 }
 
 SurfaceBuild buildNaiveEntry(const SparseChart &chart, const SurfaceParams &params)
@@ -262,7 +268,7 @@ SurfaceBuild buildStripEntry(const SparseChart &chart, const SurfaceParams &para
 {
   StripSurface strip;
   SurfaceBuild out;
-  out.isobaths = densifyChartStrip(chart, params.densify, params.adaptive, strip, &out.landMask);
+  out.isobaths = densifyChartStrip(chart, params.densify, params.densify.adaptive, strip, &out.landMask);
   out.originalNodeCount = strip.originalNodeCount;
   out.detail = "refined " + std::to_string(strip.refine.inserted) + ", relaxed " + std::to_string(strip.relax.relaxed);
   out.input = std::move(strip.input);
@@ -274,7 +280,8 @@ SurfaceBuild buildCanonicalEntry(const SparseChart &chart, const SurfaceParams &
 {
   CanonicalSurface canonical;
   SurfaceBuild out;
-  out.isobaths = densifyChartCanonical(chart, params.densify, params.adaptive, canonical, &out.landMask);
+  canonical = buildCanonicalSurface(chart, params.scheduler);
+  out.isobaths = sliceChartSurface(canonical.tin, chart, params.densify, params.densify.adaptive, &out.landMask);
   const SchedulerStats &st = canonical.stats;
   out.originalNodeCount = canonical.originalNodeCount;
   out.detail = "inserted " + std::to_string(st.inserted) + ": coarse " + std::to_string(st.insertedCoarse) + ", ears " +
