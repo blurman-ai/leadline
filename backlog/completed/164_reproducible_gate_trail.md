@@ -39,7 +39,7 @@ Clean-room, TIN-only, exact predicates, advisory framing — CLAUDE.md §1–§6
 
 `scripts/regen_gates.sh <ticket|all>` regenerates every manifest row. The canonical regenerated PNG set was packaged as `leadline-gate-images-2026-12-08.tar.gz` and uploaded to GitHub release `gate-images-2026-12-08` (EMODnet attribution in the image and release notes).
 
-Important honesty limit: the original June PNG bytes were never in git and are not recoverable. The manifest sha256 values identify the canonical regenerated release artifacts of 2026-12-08, not the lost original files. This is stated at the top of the manifest rather than implied.
+Important honesty limit: the original June PNG bytes were never in git and are not recoverable; even the June commit messages that say a PNG was committed describe commits containing no PNG. The manifest sha256 values identify the canonical regenerated release artifacts of 2026-12-08, not the lost original files. This is stated at the top of the manifest rather than implied.
 
 ## How it works
 

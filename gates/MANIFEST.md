@@ -10,11 +10,11 @@ scripts/regen_gates.sh all
 ```
 
 **Provenance caveat.** The June 2026 PNGs were local-only files and were never recoverable from git
-(the convention changed before they were committed). The hashes below therefore identify the
-canonical regenerated artifact set of 2026-12-08, not the lost original bytes. Acceptance metadata
-comes from the completed tickets, their commit messages, and the recorded author verdicts. PNG bytes
-are byte-reproducible in the same toolchain; across plotting-library versions the requirement is
-visual identity, not byte identity.
+(the June commit messages sometimes say the PNGs were committed, but those commits contain no PNGs).
+The hashes below therefore identify the canonical regenerated artifact set of 2026-12-08, not the lost
+original bytes. Acceptance metadata comes from the completed tickets, their commit messages, and the
+recorded author verdicts. PNG bytes are byte-reproducible in the same toolchain; across plotting-library
+versions the requirement is visual identity, not byte identity.
 
 ## Accepted stage gates
 
