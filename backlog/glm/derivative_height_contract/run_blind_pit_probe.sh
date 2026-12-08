@@ -5,8 +5,8 @@ set -euo pipefail
 cd "$(dirname "$0")/../../.."
 OUT=backlog/glm/derivative_height_contract
 BIN=build/release/blind_pit_probe_191
-cmake --build build/release --target leadline_core -- -j4
-c++ -std=c++20 -O2 -I src "$OUT/blind_pit_probe.cpp" build/release/libleadline_core.a -o "$BIN"
+cmake --build build/release --target leadline_lab -- -j4
+c++ -std=c++20 -O2 -I src "$OUT/blind_pit_probe.cpp" build/release/libleadline_lab.a build/release/libleadline_product.a -o "$BIN"
 "$BIN" > "$OUT/blind_pit_probe.out"
 {
   echo 'method,x,surface,truth'

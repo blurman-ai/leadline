@@ -5,6 +5,22 @@ public source is not accepted (clean-room, AGENTS.md §1) — a stop is placed i
 
 ---
 
+## 2026-12-09 — Product/lab library boundary (#192 item 2)
+
+**Decision.** `leadline_product` owns the current product symbol closure of the `leadline` CLI and the
+production `leadline_service_worker`. `leadline_lab` owns the 28 core compilation units outside that closure
+and depends one-way on `leadline_product`; tests and lab executables may link the lab library. No module was
+deleted: closed-negative comparators that still have gates/tests remain lab evidence rather than disappearing
+into history. This is build ownership only and does not reopen or settle the separate #163 compile-time target.
+
+**Reason.** The single `leadline_core` archive made every research/diagnostic module a product build dependency
+by ownership even when no product binary could reach it. The split makes the dependency direction explicit while
+preserving live diagnostics for ongoing estimator and geometry work.
+
+**Public sources.** None needed — build/library ownership only; no geometric method or third-party algorithm.
+
+---
+
 ## 2026-12-09 — Author decisions after the architecture audit (#192)
 
 **Decisions (author, questionnaire 2026-12-09).**

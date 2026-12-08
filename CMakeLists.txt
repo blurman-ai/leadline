@@ -54,24 +54,23 @@ if(LEADLINE_ENABLE_COVERAGE)
   add_link_options(--coverage)
 endif()
 
-# --- core library ---------------------------------------------------------
-add_library(leadline_core
+# --- product/library boundary ---------------------------------------------
+# Product binaries link only leadline_product. Modules consumed solely by lab
+# executables or tests live in leadline_lab; the dependency is one-way.
+add_library(leadline_product
   src/quantizer.cpp
   src/log.cpp
   src/params/param_schema.cpp
   src/predicates.cpp
   src/seabed.cpp
-  src/seabed_verif.cpp
   src/interpolate/hormann_profile.cpp
   src/truth_field.cpp
   src/contour_extract.cpp
   src/contour_generalize.cpp
-  src/sounding_sample.cpp
   src/chart.cpp
   src/depare_contour.cpp
   src/cdt.cpp
   src/cdt_input.cpp
-  src/preprocess/contour_collapse.cpp
   src/dcel.cpp
   src/tin_field.cpp
   src/land_mask.cpp
@@ -82,22 +81,16 @@ add_library(leadline_core
   src/export/vtk_export.cpp
   src/export/viewer_json.cpp
   src/export/probe_json.cpp
-  src/export/glb_writer.cpp
-  src/export/fgb_writer.cpp
   src/export/tension_recompute.cpp
   src/export/classifier_scene.cpp
   src/export/gallery_export.cpp
   src/interpolate/sample.cpp
   src/geomorph/slope.cpp
   src/geomorph/flow_direction.cpp
-  src/geomorph/flow_accum.cpp
-  src/geomorph/channel_init.cpp
   src/geomorph/anisotropy.cpp
   src/interpolate/aniso_estimator.cpp
   src/interpolate/clough_tocher.cpp
-  src/interpolate/nielson.cpp
   src/interpolate/local_quad.cpp
-  src/interpolate/coons.cpp
   src/interpolate/refine.cpp
   src/interpolate/depare_index.cpp
   src/interpolate/strip_refine.cpp
@@ -106,27 +99,15 @@ add_library(leadline_core
   src/interpolate/insert_generators.cpp
   src/interpolate/tension_surface.cpp
   src/interpolate/closed_contour_guide.cpp
-  src/interpolate/ddt.cpp
   src/validate/error_metrics.cpp
   src/validate/iso_eye.cpp
-  src/validate/lab_scene.cpp
-  src/validate/label_components.cpp
-  src/validate/geometry_check.cpp
   src/validate/geometry_snapshot.cpp
   src/validate/faces_csv.cpp
   src/validate/upscale_audit.cpp
-  src/validate/point_probe.cpp
-  src/validate/scoreboard.cpp
-  src/validate/face_set.cpp
-  src/validate/profile_chain.cpp
-  src/validate/geometry_inspection_case.cpp
-  src/validate/geometry_inspection_export.cpp
-  src/validate/geometry_profile.cpp
   src/geomorph/confidence.cpp
   src/geomorph/curvature.cpp
   src/geomorph/feature_label.cpp
   src/geomorph/feature_support.cpp
-  src/geomorph/feature_coherence.cpp
   src/geomorph/merge_tree.cpp
   src/geomorph/corridor.cpp
   src/geomorph/wall_zdouble.cpp
@@ -134,23 +115,49 @@ add_library(leadline_core
   src/geomorph/contour_loop.cpp
   src/geomorph/contour_graph.cpp
   src/geomorph/contour_correspondence.cpp
-  src/geomorph/contour_morph.cpp
-  src/geomorph/sounding_constraint.cpp
   src/geomorph/segment_index.cpp
   src/geomorph/contour_slope_line.cpp
   src/geomorph/thalweg.cpp
-  src/geomorph/carve.cpp
   src/geomorph/flat_correct.cpp
-  src/geomorph/sliver.cpp
   src/geomorph/skeleton.cpp
-  src/validate/surface_diag.cpp
   src/validate/isobath_invariants.cpp
-  src/validate/section_probe.cpp
   src/validate/strip_bench.cpp
-  src/validate/kink_audit.cpp
   src/debug/probe.cpp
 )
-target_include_directories(leadline_core PUBLIC src)
+target_include_directories(leadline_product PUBLIC src)
+
+add_library(leadline_lab
+  src/seabed_verif.cpp
+  src/sounding_sample.cpp
+  src/preprocess/contour_collapse.cpp
+  src/export/glb_writer.cpp
+  src/export/fgb_writer.cpp
+  src/geomorph/flow_accum.cpp
+  src/geomorph/channel_init.cpp
+  src/interpolate/nielson.cpp
+  src/interpolate/coons.cpp
+  src/interpolate/ddt.cpp
+  src/validate/lab_scene.cpp
+  src/validate/label_components.cpp
+  src/validate/geometry_check.cpp
+  src/validate/point_probe.cpp
+  src/validate/scoreboard.cpp
+  src/validate/face_set.cpp
+  src/validate/profile_chain.cpp
+  src/validate/geometry_inspection_case.cpp
+  src/validate/geometry_inspection_export.cpp
+  src/validate/geometry_profile.cpp
+  src/geomorph/feature_coherence.cpp
+  src/geomorph/contour_morph.cpp
+  src/geomorph/sounding_constraint.cpp
+  src/geomorph/carve.cpp
+  src/geomorph/sliver.cpp
+  src/validate/surface_diag.cpp
+  src/validate/section_probe.cpp
+  src/validate/kink_audit.cpp
+)
+target_include_directories(leadline_lab PUBLIC src)
+target_link_libraries(leadline_lab PUBLIC leadline_product)
 
 # --- binary ---------------------------------------------------------------
 add_executable(leadline
@@ -173,7 +180,7 @@ add_executable(leadline
   src/cli/display_mesh.cpp
   src/cli/strip_scene.cpp
 )
-target_link_libraries(leadline PRIVATE leadline_core)
+target_link_libraries(leadline PRIVATE leadline_product)
 
 if(LEADLINE_BUILD_LABS)
 
@@ -189,234 +196,234 @@ add_executable(leadline-lab
   src/cli/demo_tin_json.cpp
   src/cli/probe_scene_utils.cpp
 )
-target_link_libraries(leadline-lab PRIVATE leadline_core)
+target_link_libraries(leadline-lab PRIVATE leadline_lab)
 
 # --- demo: Clough-Tocher smoothing on a 4-point square (visual gate) -------------
 add_executable(ct_square_demo tools/ct_square_demo.cpp)
-target_link_libraries(ct_square_demo PRIVATE leadline_core)
+target_link_libraries(ct_square_demo PRIVATE leadline_lab)
 
 # --- gate: bank/pit lift on real seabed (CT vs CT+domes) ---------------------------
 add_executable(bank_render tools/bank_render.cpp)
-target_link_libraries(bank_render PRIVATE leadline_core)
+target_link_libraries(bank_render PRIVATE leadline_lab)
 
 # --- audit: run full pipeline on a real bathymetry .grid, report anomalies ----------
 add_executable(audit_grid tools/audit_grid.cpp)
-target_link_libraries(audit_grid PRIVATE leadline_core)
+target_link_libraries(audit_grid PRIVATE leadline_lab)
 
 # --- gate: thalweg/ridge network over analytic seabed ------------------------------
 add_executable(thalweg_render tools/thalweg_render.cpp)
-target_link_libraries(thalweg_render PRIVATE leadline_core)
+target_link_libraries(thalweg_render PRIVATE leadline_lab)
 
 # --- gate: per-face flow direction (026) over analytic seabed -----------------------
 add_executable(flow_dir_render tools/flow_dir_render.cpp)
-target_link_libraries(flow_dir_render PRIVATE leadline_core)
+target_link_libraries(flow_dir_render PRIVATE leadline_lab)
 
 # --- gate: flow accumulation + channel-init (027) over analytic seabed ---------------
 add_executable(flow_accum_render tools/flow_accum_render.cpp)
-target_link_libraries(flow_accum_render PRIVATE leadline_core)
+target_link_libraries(flow_accum_render PRIVATE leadline_lab)
 
 # --- gate: headline RMSE geomorph vs naive vs held-out truth (033/038/069) -------
 add_executable(headline_gate tools/headline_gate.cpp)
-target_link_libraries(headline_gate PRIVATE leadline_core)
+target_link_libraries(headline_gate PRIVATE leadline_lab)
 
 # --- gate: anisotropic interpolation along slope (030) ---------------------------
 add_executable(aniso_gate tools/aniso_gate.cpp)
-target_link_libraries(aniso_gate PRIVATE leadline_core)
+target_link_libraries(aniso_gate PRIVATE leadline_lab)
 
 # --- gate: headline RMSE on REAL chart, held-out cross-validation (069) -----------
 add_executable(headline_real tools/headline_real.cpp)
-target_link_libraries(headline_real PRIVATE leadline_core)
+target_link_libraries(headline_real PRIVATE leadline_lab)
 
 # --- Stage-4 closure: headline figure exporter (172) -------------------------------
 add_executable(headline_stage4 tools/headline_stage4.cpp)
-target_link_libraries(headline_stage4 PRIVATE leadline_core)
+target_link_libraries(headline_stage4 PRIVATE leadline_lab)
 
 # --- gate: carved thalweg depth profile (029) ------------------------------------
 add_executable(carve_gate tools/carve_gate.cpp)
-target_link_libraries(carve_gate PRIVATE leadline_core)
+target_link_libraries(carve_gate PRIVATE leadline_lab)
 
 # --- gate: per-cell confidence display (031) -------------------------------------
 add_executable(confidence_gate tools/confidence_gate.cpp)
-target_link_libraries(confidence_gate PRIVATE leadline_core)
+target_link_libraries(confidence_gate PRIVATE leadline_lab)
 
 # --- run the product on a REAL chart (sparse.chart from NOAA ENC S-57) --------------
 add_executable(chart_audit tools/chart_audit.cpp)
-target_link_libraries(chart_audit PRIVATE leadline_core)
+target_link_libraries(chart_audit PRIVATE leadline_lab)
 
 # --- gate: needle slivers (near-coincident contour vertices) export for render ----
 add_executable(needle_slivers tools/needle_slivers.cpp)
-target_link_libraries(needle_slivers PRIVATE leadline_core)
+target_link_libraries(needle_slivers PRIVATE leadline_lab)
 
 # --- probe: why ridges in channels? (investigation, analytic seabed) ---
 add_executable(thalweg_probe tools/thalweg_probe.cpp)
-target_link_libraries(thalweg_probe PRIVATE leadline_core)
+target_link_libraries(thalweg_probe PRIVATE leadline_lab)
 
 # --- gate: flat_gate (secondary wave) ---
 add_executable(flat_gate tools/flat_gate.cpp)
-target_link_libraries(flat_gate PRIVATE leadline_core)
+target_link_libraries(flat_gate PRIVATE leadline_lab)
 
 # --- gate: ddt_gate (084 DDT ABN swap) — TIN before/after diagonal swap along features ---
 add_executable(ddt_gate tools/ddt_gate.cpp)
-target_link_libraries(ddt_gate PRIVATE leadline_core)
+target_link_libraries(ddt_gate PRIVATE leadline_lab)
 
 # --- harness: ddt_truth (084) — RMSE vs truth + morphological adequacy, parameter sweep ---
 add_executable(ddt_truth tools/ddt_truth.cpp)
-target_link_libraries(ddt_truth PRIVATE leadline_core)
+target_link_libraries(ddt_truth PRIVATE leadline_lab)
 
 # --- diag: channel_probe (084 D) — channel underdive + why cross-edges don't swap ---
 add_executable(channel_probe tools/channel_probe.cpp)
-target_link_libraries(channel_probe PRIVATE leadline_core)
+target_link_libraries(channel_probe PRIVATE leadline_lab)
 
 # --- diag: contour_density (086) — isobath vertex density: synthetic vs real ENC ---
 add_executable(contour_density tools/contour_density.cpp)
-target_link_libraries(contour_density PRIVATE leadline_core)
+target_link_libraries(contour_density PRIVATE leadline_lab)
 
 # --- diag: wrinkle_diag (063) — overshoot vs oscillation of CT-surface with tension ON/OFF ---
 add_executable(wrinkle_diag tools/wrinkle_diag.cpp)
-target_link_libraries(wrinkle_diag PRIVATE leadline_core)
+target_link_libraries(wrinkle_diag PRIVATE leadline_lab)
 
 # --- gate: membership_gate (secondary wave) ---
 add_executable(membership_gate tools/membership_gate.cpp)
-target_link_libraries(membership_gate PRIVATE leadline_core)
+target_link_libraries(membership_gate PRIVATE leadline_lab)
 
 # --- gate: refine_gate (stage4 finale) ---
 add_executable(refine_gate tools/refine_gate.cpp)
-target_link_libraries(refine_gate PRIVATE leadline_core)
+target_link_libraries(refine_gate PRIVATE leadline_lab)
 
 # --- lab: upscale_lab (117, bake geomorph z into Steiner points) ---
 add_executable(upscale_lab tools/upscale_lab.cpp)
-target_link_libraries(upscale_lab PRIVATE leadline_core)
+target_link_libraries(upscale_lab PRIVATE leadline_lab)
 
 # --- lab: point_lab (122, point-insertion microscope: insert ONE point, score its window) ---
 add_executable(point_lab tools/point_lab.cpp)
-target_link_libraries(point_lab PRIVATE leadline_core)
+target_link_libraries(point_lab PRIVATE leadline_lab)
 
 # --- lab: case1_field (123, full-field eye: case1 vs naive/geo per route bucket, worst-case guard) ---
 # --- lab: case1_cv (123, real-chart held-out CV of naive/geo/hss/case1 by bank/pit/slope) ---
 # --- lab: case1_profile (123, vertical cross-section: truth/naive/geo/case1 + classification) ---
 add_executable(case1_profile tools/case1_profile.cpp)
-target_link_libraries(case1_profile PRIVATE leadline_core)
+target_link_libraries(case1_profile PRIVATE leadline_lab)
 
 add_executable(case1_cv tools/case1_cv.cpp)
-target_link_libraries(case1_cv PRIVATE leadline_core)
+target_link_libraries(case1_cv PRIVATE leadline_lab)
 
 add_executable(case1_field tools/case1_field.cpp)
-target_link_libraries(case1_field PRIVATE leadline_core)
+target_link_libraries(case1_field PRIVATE leadline_lab)
 
 # --- lab: worst_cell (125, per-cell worst-vs-naive: argmax naive error per cell, geo/hss/case1 there) ---
 add_executable(worst_cell tools/worst_cell.cpp)
-target_link_libraries(worst_cell PRIVATE leadline_core)
+target_link_libraries(worst_cell PRIVATE leadline_lab)
 
 # --- lab: profile_shape (127, is the between-contour profile learnable/self-similar: (t,znorm) cloud) ---
 add_executable(profile_shape tools/profile_shape.cpp)
-target_link_libraries(profile_shape PRIVATE leadline_core)
+target_link_libraries(profile_shape PRIVATE leadline_lab)
 
 # --- lab: geo_scoreboard (131, per-category fidelity + smoothness across the estimator zoo) ---
 add_executable(geo_scoreboard tools/geo_scoreboard.cpp)
-target_link_libraries(geo_scoreboard PRIVATE leadline_core)
+target_link_libraries(geo_scoreboard PRIVATE leadline_lab)
 
 # --- lab: bridge_audit (139 L0, bridge faces: count/span/bed-corner + the naive error they own) ---
 add_executable(bridge_audit tools/bridge_audit.cpp)
-target_link_libraries(bridge_audit PRIVATE leadline_core)
+target_link_libraries(bridge_audit PRIVATE leadline_lab)
 
 # --- lab: bed_densify_lab (139 L1, insert bed nodes along the channel axis, re-score per category) ---
 add_executable(bed_densify_lab tools/bed_densify_lab.cpp)
-target_link_libraries(bed_densify_lab PRIVATE leadline_core)
+target_link_libraries(bed_densify_lab PRIVATE leadline_lab)
 
 # --- lab: dredged_axis_gate (140, channel-axis face-set промер: analytic vs recovered centerline) ---
 add_executable(dredged_axis_gate tools/dredged_axis_gate.cpp)
-target_link_libraries(dredged_axis_gate PRIVATE leadline_core)
+target_link_libraries(dredged_axis_gate PRIVATE leadline_lab)
 
 # --- lab: channel_profile_lab (142, cross-profile channel recognizer: rim-pair predicate + chaining) ---
 add_executable(channel_profile_lab tools/channel_profile_lab.cpp)
-target_link_libraries(channel_profile_lab PRIVATE leadline_core)
+target_link_libraries(channel_profile_lab PRIVATE leadline_lab)
 
 # --- lab: fusion_lab (143, classifier fusion: independent per-face witnesses, sum-rule, no vetoes) ---
 add_executable(fusion_lab tools/fusion_lab.cpp)
-target_link_libraries(fusion_lab PRIVATE leadline_core)
+target_link_libraries(fusion_lab PRIVATE leadline_lab)
 
 # --- probe: crossing_audit (129, who makes crossing constraints on a real ENC: ingest-only, sweepable) ---
 add_executable(crossing_audit tools/crossing_audit.cpp)
-target_link_libraries(crossing_audit PRIVATE leadline_core)
+target_link_libraries(crossing_audit PRIVATE leadline_lab)
 
 # --- gate: coons_gate (stage4 finale) ---
 add_executable(coons_gate tools/coons_gate.cpp)
-target_link_libraries(coons_gate PRIVATE leadline_core)
+target_link_libraries(coons_gate PRIVATE leadline_lab)
 
 # --- gate: dome_gate (stage4 finale) ---
 add_executable(dome_gate tools/dome_gate.cpp)
-target_link_libraries(dome_gate PRIVATE leadline_core)
+target_link_libraries(dome_gate PRIVATE leadline_lab)
 
 # --- gate: skeleton_gate (083-A contour-skeleton) ---
 add_executable(skeleton_gate tools/skeleton_gate.cpp)
-target_link_libraries(skeleton_gate PRIVATE leadline_core)
+target_link_libraries(skeleton_gate PRIVATE leadline_lab)
 
 # --- gate: verif_gate (v2 verification scene: recoverable thalweg + nearshore Dean strip) ---
 add_executable(verif_gate tools/verif_gate.cpp)
-target_link_libraries(verif_gate PRIVATE leadline_core)
+target_link_libraries(verif_gate PRIVATE leadline_lab)
 
 # --- gate: isobath_gate (isobath eye: mid-level isobaths of naive/geomorph/truth) ---
 add_executable(isobath_gate tools/isobath_gate.cpp)
-target_link_libraries(isobath_gate PRIVATE leadline_core)
+target_link_libraries(isobath_gate PRIVATE leadline_lab)
 
 # --- diag: label_components_dump (component table + summary, 100-audit) ---
 add_executable(label_components_dump tools/label_components_dump.cpp)
-target_link_libraries(label_components_dump PRIVATE leadline_core)
+target_link_libraries(label_components_dump PRIVATE leadline_lab)
 
 # --- #100: inspection package CLI (smoke pre-gate -> select cases -> write package) ---
 add_executable(geometry_inspection_export tools/geometry_inspection_export.cpp)
-target_link_libraries(geometry_inspection_export PRIVATE leadline_core)
+target_link_libraries(geometry_inspection_export PRIVATE leadline_lab)
 
 # --- #100: measure at a viewer-selected world coordinate (feedback -> diagnosis) ---
 add_executable(inspect_at tools/inspect_at.cpp)
-target_link_libraries(inspect_at PRIVATE leadline_core)
+target_link_libraries(inspect_at PRIVATE leadline_lab)
 
 # --- #103 gate: reconstruct isobaths from DEPARE ranges (DEPARE-only charts) ---
 add_executable(depare_contours tools/depare_contours.cpp)
-target_link_libraries(depare_contours PRIVATE leadline_core)
+target_link_libraries(depare_contours PRIVATE leadline_lab)
 
 # --- #103 #6: seabed cross-section (profile) — TIN depth along a world line ---
 add_executable(section_profile tools/section_profile.cpp)
-target_link_libraries(section_profile PRIVATE leadline_core)
+target_link_libraries(section_profile PRIVATE leadline_lab)
 
 # --- #145: strip lab (hidden-isobath bench + triptych data; plot with tools/plot_strip_lab.py) ---
 add_executable(strip_lab tools/strip_lab.cpp)
-target_link_libraries(strip_lab PRIVATE leadline_core)
+target_link_libraries(strip_lab PRIVATE leadline_lab)
 
 add_executable(lines_first_lab tools/lines_first_lab.cpp)
-target_link_libraries(lines_first_lab PRIVATE leadline_core)
+target_link_libraries(lines_first_lab PRIVATE leadline_lab)
 
 # --- #157: naive worst-case probe (per-sample strip measurement rows for analyze_naive_worst.py) ---
 add_executable(naive_worst_probe tools/naive_worst_probe.cpp)
-target_link_libraries(naive_worst_probe PRIVATE leadline_core)
+target_link_libraries(naive_worst_probe PRIVATE leadline_lab)
 
 # --- lab: real DTM fixture -> sparse chart (trench_80 etc.) -------------------------
 add_executable(grid_to_chart tools/grid_to_chart.cpp)
-target_link_libraries(grid_to_chart PRIVATE leadline_core)
+target_link_libraries(grid_to_chart PRIVATE leadline_lab)
 
 # --- #149: Band 3/4 coarse chart vs Band 5 ENC truth --------------------------------
 add_executable(crossband_bench tools/crossband_bench.cpp)
-target_link_libraries(crossband_bench PRIVATE leadline_core)
+target_link_libraries(crossband_bench PRIVATE leadline_lab)
 
 # --- #153: insertion scheduler lab (candidate audit + insertion-map rows for plot_insertion_map.py) ---
 add_executable(insert_lab tools/insert_lab.cpp)
-target_link_libraries(insert_lab PRIVATE leadline_core)
+target_link_libraries(insert_lab PRIVATE leadline_lab)
 
 # --- elastic-kinks lab: patch crop + 2D edge-kink tension eyes -----------------------
 add_executable(patch_lab tools/patch_lab.cpp)
-target_link_libraries(patch_lab PRIVATE leadline_core)
+target_link_libraries(patch_lab PRIVATE leadline_lab)
 
 # --- #160: interactive tension knobs viewer recompute endpoint -----------------------
 add_executable(tension_viewer_recompute tools/tension_viewer_recompute.cpp)
-target_link_libraries(tension_viewer_recompute PRIVATE leadline_core)
+target_link_libraries(tension_viewer_recompute PRIVATE leadline_lab)
 
 # --- lab: normal_gap (127b, are the thinned chart's spline normals wrong, and where?) ---
 add_executable(normal_gap tools/normal_gap.cpp)
-target_link_libraries(normal_gap PRIVATE leadline_core)
+target_link_libraries(normal_gap PRIVATE leadline_lab)
 
 # --- lab: curvature_gate (123, does sounding-distance predict ct overshoot? gate premise) ---
 add_executable(curvature_gate tools/curvature_gate.cpp)
-target_link_libraries(curvature_gate PRIVATE leadline_core)
+target_link_libraries(curvature_gate PRIVATE leadline_lab)
 
 endif()
 
@@ -426,7 +433,7 @@ add_executable(leadline_service_worker
   src/service/worker_main.cpp
   src/service/service_worker.cpp
 )
-target_link_libraries(leadline_service_worker PRIVATE leadline_core)
+target_link_libraries(leadline_service_worker PRIVATE leadline_product)
 
 # --- tests ----------------------------------------------------------------
 enable_testing()
@@ -527,7 +534,7 @@ target_compile_definitions(leadline_tests PRIVATE
   LEADLINE_FIXTURES_DIR="${CMAKE_SOURCE_DIR}/tests/fixtures"
   LEADLINE_DATA_DIR="${CMAKE_SOURCE_DIR}/data"
   LEADLINE_TEST_SCRATCH_DIR="${CMAKE_BINARY_DIR}/test_scratch")
-target_link_libraries(leadline_tests PRIVATE leadline_core)
+target_link_libraries(leadline_tests PRIVATE leadline_lab)
 add_test(NAME leadline_tests COMMAND leadline_tests)
 
 # Parity of JS-profile with C++ golden (106): generate gallery from fixture-chart and verify sampleProfile against
