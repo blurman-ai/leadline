@@ -224,6 +224,10 @@ target_link_libraries(aniso_gate PRIVATE leadline_core)
 add_executable(headline_real tools/headline_real.cpp)
 target_link_libraries(headline_real PRIVATE leadline_core)
 
+# --- Stage-4 closure: headline figure exporter (172) -------------------------------
+add_executable(headline_stage4 tools/headline_stage4.cpp)
+target_link_libraries(headline_stage4 PRIVATE leadline_core)
+
 # --- gate: carved thalweg depth profile (029) ------------------------------------
 add_executable(carve_gate tools/carve_gate.cpp)
 target_link_libraries(carve_gate PRIVATE leadline_core)
