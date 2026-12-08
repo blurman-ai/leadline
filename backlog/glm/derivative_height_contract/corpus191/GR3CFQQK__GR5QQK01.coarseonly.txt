@@ -1,0 +1,43 @@
+XB axes objective=shape(hidden_isobath,iso_eye,flat_census) guard=rmse(tripwire=+2%,stratified) rule=shape_first
+XB surface method=canonical detail=inserted 1024: coarse-p1 1024, hormann-strip 0
+XB pair=data/enc/crossband/GR3CFQQK.chart->data/enc/crossband/GR5QQK01.chart variant=canonical levels=6 absent_iso=1
+XB surf nodes=71189 originals=70165 growth=1.015 wall_s=5.00
+XB flat faces=64163 total=142252
+XB snd n=2089 in_hull=2089 mean_abs=4.583 rmse=6.279 p95_abs=13.497 p95_over=7.700 max_over=20.979
+XB snd_bracketed n=1552 mean_abs=4.590 rmse=6.531 p95_over=3.200
+XB snd_unbracketed n=537 mean_abs=4.564
+XB depare_clamp n=2089 n_in=2025 rmse_raw=6.279 rmse_clamped=6.148 lifts=38 ceilings=10 p95_over_raw=7.700 p95_over_clamped=7.600
+XB strata kind=dsnd bucket=0-100 n=113 rmse=5.396 mean_over=0.828 mean_under=-2.028 p95_over=5.324
+XB strata kind=dsnd bucket=100-250 n=436 rmse=5.512 mean_over=0.934 mean_under=-2.790 p95_over=6.300
+XB strata kind=dsnd bucket=250-500 n=932 rmse=6.542 mean_over=1.520 mean_under=-3.293 p95_over=9.000
+XB strata kind=dsnd bucket=500-1000 n=567 rmse=6.549 mean_over=1.899 mean_under=-3.237 p95_over=9.200
+XB strata kind=dsnd bucket=>1000 n=41 rmse=6.274 mean_over=3.607 mean_under=-2.002 p95_over=9.400
+XB strata kind=drung bucket=0-100 n=884 rmse=5.899 mean_over=1.725 mean_under=-2.371 p95_over=8.700
+XB strata kind=drung bucket=100-250 n=545 rmse=6.712 mean_over=2.134 mean_under=-3.155 p95_over=9.100
+XB strata kind=drung bucket=250-500 n=324 rmse=7.715 mean_over=1.267 mean_under=-4.798 p95_over=9.100
+XB strata kind=drung bucket=500-1000 n=171 rmse=6.191 mean_over=0.186 mean_under=-4.460 p95_over=7.603
+XB strata kind=drung bucket=>1000 n=165 rmse=2.692 mean_over=0.069 mean_under=-1.816 p95_over=2.177
+XB strata kind=slope bucket=0-1% n=2089 rmse=6.279 mean_over=1.504 mean_under=-3.079 p95_over=8.926
+XB strata kind=depth bucket=0-5 n=537 rmse=5.483 mean_over=4.532 mean_under=-0.032 p95_over=9.100
+XB strata kind=depth bucket=5-10 n=225 rmse=3.195 mean_over=1.975 mean_under=-0.157 p95_over=4.500
+XB strata kind=depth bucket=10-20 n=326 rmse=3.101 mean_over=0.200 mean_under=-2.070 p95_over=4.119
+XB strata kind=depth bucket=20-50 n=482 rmse=7.900 mean_over=0.383 mean_under=-5.659 p95_over=12.000
+XB strata kind=depth bucket=50-100 n=519 rmse=7.690 mean_over=0.026 mean_under=-5.737 p95_over=1.793
+XB strata kind=dsteiner bucket=0-50 n=14 rmse=9.770 mean_over=0.916 mean_under=-5.823 p95_over=4.310
+XB strata kind=dsteiner bucket=50-150 n=75 rmse=7.611 mean_over=1.156 mean_under=-4.257 p95_over=6.780
+XB strata kind=dsteiner bucket=150-500 n=508 rmse=6.098 mean_over=1.340 mean_under=-3.045 p95_over=7.900
+XB strata kind=dsteiner bucket=>500 n=1492 rmse=6.223 mean_over=1.583 mean_under=-3.006 p95_over=9.100
+XB guard affected_m=150 affected_n=89 affected_rmse=7.990 unaffected_n=2000 unaffected_rmse=6.192
+XB records n=2089 path=backlog/glm/derivative_height_contract/corpus191/GR3CFQQK__GR5QQK01.coarseonly.records.tsv
+XB worst_site k=1 err=-28.238 z=9.762 truth=38.000 wx=34279.9 wy=52440.7 drung=37 slope=0.0000 depare=0.0-10.0 near_snd=9.2@89m
+XB worst_site k=2 err=-24.000 z=20.000 truth=44.000 wx=31365.7 wy=51739.1 drung=4 slope=0.0000 depare=10.0-20.0 near_snd=11.0@230m
+XB worst_site k=3 err=-23.449 z=53.551 truth=77.000 wx=35151.3 wy=48451.3 drung=459 slope=0.0000 depare=50.0-100.0 near_snd=55.0@578m
+XB worst_site k=4 err=-22.588 z=23.412 truth=46.000 wx=34121.4 wy=52421.6 drung=50 slope=0.0000 depare=20.0-50.0 near_snd=9.2@173m
+XB worst_site k=5 err=-22.435 z=22.565 truth=45.000 wx=32010.0 wy=51358.9 drung=211 slope=0.0000 depare=20.0-50.0 near_snd=49.0@447m
+XB iso level=30 truth_segs=1826 recon_segs=14337 comps=40 tiny=0 length_m=702858 turn_deg=19.37 truth_comps=10 truth_tiny=0 truth_length_m=33077 truth_turn_deg=9.75
+XB iso_dev recon_to_truth n=50490 mean=27621.325 p95=51394.980
+XB iso_dev truth_to_recon n=4109 mean=153.095 p95=546.460
+XB holdout level=10.0 l1=5.0 l2=20.0 strip=1 reach_m=3063.0 recon_br_n=20698 recon_br_mean=123.575 recon_br_p95=501.224 recon_un_n=43392 recon_un_mean=3848.095 ref_br_n=21339 ref_br_mean=180.572 ref_br_p95=872.083 steiner=1024 oracle_n=0 oracle_skipped=0 oracle_spacing_m=0.000 oracle_depth=0.000000
+XB holdout_iso comps=100 tiny=0 turn_deg=28.57 ref_comps=284 ref_tiny=0 ref_turn_deg=14.85
+XB holdout_plot path=backlog/glm/derivative_height_contract/corpus191/GR3CFQQK__GR5QQK01.coarseonly.plot
+TIME wall=12.15 rss=116536

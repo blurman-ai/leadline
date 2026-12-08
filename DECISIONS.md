@@ -5,6 +5,39 @@ public source is not accepted (clean-room, CLAUDE.md §1) — a stop is placed i
 
 ---
 
+## 2026-12-08 — #191 product-height architecture: derivative-guided tension variant, no default flip
+
+**Decision.** The corrected Stage-4 architecture is the existing dense-TIN tensioned continuous-curvature spline
+used as the shape-bearing height solve, with the insertion scheduler treated only as mesh topology/scaffolding.
+Closed single-rung contour pockets with no interior chart evidence now contribute soft derivative-continuation
+targets (`--tension-closed-contour`, default weight 4.0) inside that same solve; they are not a new surface method.
+Every inserted/free vertex carries auditable height evidence in `src/interpolate/height_evidence.h`, and tension
+reports non-P1/coplanar counts, closed-contour guidance counts, bracket/DEPARE clamp counts, and wall-depth
+resolution counts. Wall placeholder depths are resolved through wall-only mesh regions by deterministic
+multi-source nearest-chart-depth propagation before the solve.
+
+**Rejected alternatives.** The canonical coplanar-P1 scheduler is not accepted as geomorphological shape evidence.
+Stacking Clough–Tocher, Nielson, Hörmann, and tension as parallel product methods is rejected as another method zoo;
+those remain validation/display or strip-profile machinery unless a later ticket wires one coherent path. Flipping the
+product default is rejected on the current evidence: the blind-pit contract passes, but focused GR3CFQQK evidence has
+shape ratio 1.0654 to naive (geometry-only tension control 1.0682) and only `closedct 1/1`, so the controlled mechanism
+is real but the GR3 pathway is still too thinly exercised for promotion.
+
+**Next reruns.** #172 remains open for the author gate on the new machinery. #170 remains undecided. Before either
+promotion decision, investigate why focused GR3CFQQK guides only one free node (too few inserted nodes, an overly
+conservative ring detector, or a ring that is not truly blind), then rerun the focused GR3 evidence and only afterwards
+the broader hold-out corpus.
+
+**Evidence.** `backlog/glm/derivative_height_contract/REPORT.md`; blind-pit control reaches 31.2% of the hidden
+depression with zero residual shelf samples versus 0% for naive/canonical/strip. GR3 figures are archived in the same
+directory. This is not a default-change artifact pair under #161.
+
+**Public source.** No new method beyond the architecture decision. The underlying tensioned spline, cotangent mesh
+Laplacian, and ODT mesh machinery remain cited in the 2026-12-06 entry: Smith & Wessel (1990), Bobenko & Springborn
+(2007), and Chen & Xu (2004).
+
+---
+
 ## 2026-12-08 — Author pivot: rebuild Stage 4 around derivative-aware spline heights (#191)
 
 **Decision.** Stop the #190 forensic investigation before completion. The exact local trigger of the GR3CFQQK
