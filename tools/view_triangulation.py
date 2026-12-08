@@ -7,8 +7,6 @@ Usage: view_triangulation.py <in.tin> <out.html> [title]
 """
 import sys
 
-import plotly.graph_objects as go
-
 
 def read_tin(path):
     """Parse .tin v2: 'V' lines carry x y depth; optional 'E' section lists constrained
@@ -60,6 +58,8 @@ def cedges_xy(verts, cedges, want_wall):
 
 
 def main():
+    import plotly.graph_objects as go
+
     tin_path, out = sys.argv[1], sys.argv[2]
     title = sys.argv[3] if len(sys.argv) > 3 else "leadline CDT — zoom & pan"
 

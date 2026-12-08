@@ -75,7 +75,7 @@ def main():
     fig.colorbar(it, ax=axt, shrink=0.7, label="depth, m")
 
     axn = err_panel(fig.add_subplot(gs[0, 1]), en, ext, emax, "|naive P1 − truth|")
-    axg = err_panel(fig.add_subplot(gs[0, 2]), eg, ext, emax, "|geomorph − truth|  ← cooler in channel/bank")
+    axg = err_panel(fig.add_subplot(gs[0, 2]), eg, ext, emax, "|geomorph − truth|")
     fig.colorbar(axg, ax=[fig.axes[2], fig.axes[3]], shrink=0.7, label="|error|, m", location="right")
 
     axb = fig.add_subplot(gs[1, :])
@@ -90,12 +90,12 @@ def main():
     axb.set_xticks(x)
     axb.set_xticklabels([f"{m[0]}\n(n={m[1]})" for m in regs])
     axb.set_ylabel("RMSE vs truth, m")
-    axb.set_title(f"Per-region RMSE — geomorph WINS in channel & bank; loses on smooth slope "
+    axb.set_title(f"Per-region RMSE — positive reduction means geomorph is better "
                   f"(global {glob[4]:+.1f}%)")
     axb.legend()
 
-    fig.suptitle(f"Stage 4 HEADLINE — geomorph beats naive P1 where structure exists "
-                 f"(channel {regs[0][4]:+.0f}%, bank {regs[1][4]:+.0f}%)\n"
+    fig.suptitle(f"Stage 4 HEADLINE — geomorph vs naive P1 "
+                 f"(channel {regs[0][4]:+.0f}%, bank {regs[1][4]:+.0f}%, global {glob[4]:+.1f}%)\n"
                  f"advisory reconstruction, NOT navigational depth",
                  fontsize=13)
     fig.savefig(out, dpi=120, bbox_inches="tight")
