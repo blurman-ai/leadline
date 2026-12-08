@@ -129,7 +129,8 @@ W=data/gate_trail/stage4_closure   # scratch rows directory (gitignored)
 mkdir -p "$W" data-local/crossband_typed
 # re-convert real ENC inputs from raw .000 with the current typed converter (needs pyogrio):
 for c in GR3CFQQK GR5QQK01 GR4APP12 GR5V6K02; do
-  python3 tools/enc_to_chart.py data/enc/crossband/$c.000 data-local/crossband_typed/$c.chart
+  OGR_S57_OPTIONS="SPLIT_MULTIPOINT=ON,ADD_SOUNDG_DEPTH=ON" \
+    python3 tools/enc_to_chart.py data/enc/crossband/$c.000 data-local/crossband_typed/$c.chart
 done
 T=data-local/crossband_typed
 ./build/release/headline_stage4 --chart data/enc/crossband/trench_80.chart --truth-grid tests/fixtures/real/trench_80.grid \
@@ -146,7 +147,7 @@ python3 tools/plot_headline_stage4.py \
 ```
 
 Determinism notes: row export is deterministic for fixed input charts and parameters (the rows carry
-the params hash and git describe in their META line). Wall time is tens of CPU-minutes per real-size
-scene at interval 1 m — the synthetic-isobath tail dominates, as already documented by the #170 corpus
-script. The final crop/level-step display constants are recorded here once the author accepts a layout;
-they are drawing-only choices over the exported rows.
+the params hash and git describe in their META line). After #193/#191 the real-scene export tail is
+seconds-to-minutes rather than the pre-fix tens of CPU-minutes; exact wall time remains machine-dependent.
+The final crop/level-step display constants are recorded here once the author accepts a layout; they are
+drawing-only choices over the exported rows.
