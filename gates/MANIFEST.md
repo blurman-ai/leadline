@@ -116,7 +116,7 @@ It is **not yet an accepted gate**: the author eyeball verdict is pending, so St
 
 | Stage / ticket | File | sha256 of artifact | Source commit | Exact regeneration command | Date | Author verdict / current status |
 |---|---|---|---|---|---|---|
-| Stage 4 closure / #172 | `gates/stage4_headline.png` | `b9f1be9033befd8a771b913e1f71de31abefddfb96db4ba9f46aca1e275b41dd` | `ff58447` | see "172 — Stage-4 closure headline" in Expanded commands | 2026-12-08 | PENDING — author eyeball verdict outstanding. Regenerated 2026-12-08 on post-#191 canonical (insertion heights now mostly non-P1); the caption marks the #170 shape/guard numbers as pending refresh because the frozen pre-#191 corpus numbers measured the old canonical and #170 is being rerun. The canonical default is unchanged. |
+| Stage 4 closure / #172 | `gates/stage4_headline.png` | `e35fa185113c35f55c4c54ddd3c1c99aae1819c08449d8406c77706c92dc3299` | `ff58447` | see "172 — Stage-4 closure headline" in Expanded commands | 2026-12-08 | PENDING — author eyeball verdict outstanding. Regenerated 2026-12-09 on post-wall canonical (d3418b7) with inputs re-converted from raw .000 by the current typed tools/enc_to_chart.py into data-local/crossband_typed/ (WALL records carry types: GR3CFQQK 366 COASTLINE, GR4APP12 303 COASTLINE, truth GR5QQK01 140 COASTLINE + 5 QUAY). Explicit legacy-vs-typed comparison: GR4APP12 rows byte-identical; GR3CFQQK differs only in truth-cell planimetry at sub-metre print precision — typed-wall ingest does not move the measured product surface on these scenes. An earlier interim claim of post-wall identity on LEGACY untyped inputs is superseded context scoped to legacy inputs only. The caption marks the #170 shape/guard numbers as pending refresh because no authoritative post-wall #170 corpus evidence exists yet. The canonical default is unchanged. |
 
 ### 172 — Stage-4 closure headline (expanded commands)
 
@@ -125,18 +125,22 @@ commands are:
 
 ```sh
 cmake --build build/release --target headline_stage4 -- -j4   # or build/debug; rows are identical, only wall time differs
-D=data/enc/crossband
 W=data/gate_trail/stage4_closure   # scratch rows directory (gitignored)
-mkdir -p "$W"
-./build/release/headline_stage4 --chart $D/trench_80.chart --truth-grid tests/fixtures/real/trench_80.grid \
+mkdir -p "$W" data-local/crossband_typed
+# re-convert real ENC inputs from raw .000 with the current typed converter (needs pyogrio):
+for c in GR3CFQQK GR5QQK01 GR4APP12 GR5V6K02; do
+  python3 tools/enc_to_chart.py data/enc/crossband/$c.000 data-local/crossband_typed/$c.chart
+done
+T=data-local/crossband_typed
+./build/release/headline_stage4 --chart data/enc/crossband/trench_80.chart --truth-grid tests/fixtures/real/trench_80.grid \
   --out $W/trench_80.rows --label trench_80 --surface canonical --interval 1 --max-depth 300
-./build/release/headline_stage4 --chart $D/GR3CFQQK.chart --truth-chart $D/GR5QQK01.chart \
+./build/release/headline_stage4 --chart $T/GR3CFQQK.chart --truth-chart $T/GR5QQK01.chart \
   --out $W/GR3CFQQK.rows --label GR3CFQQK --surface canonical
-./build/release/headline_stage4 --chart $D/GR4APP12.chart --truth-chart $D/GR5V6K02.chart \
+./build/release/headline_stage4 --chart $T/GR4APP12.chart --truth-chart $T/GR5V6K02.chart \
   --out $W/GR4APP12.rows --label GR4APP12 --surface canonical
 python3 tools/plot_headline_stage4.py \
   --case trench_80=$W/trench_80.rows --case GR3CFQQK=$W/GR3CFQQK.rows \
-  --case "GR4APP12 (canonical≡naive heights here)"=$W/GR4APP12.rows \
+  --case GR4APP12=$W/GR4APP12.rows \
   --crop-m 0,4000,3500 --level-step 1,3,3 \
   --out gates/stage4_headline.png
 ```
