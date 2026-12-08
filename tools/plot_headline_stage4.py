@@ -177,12 +177,39 @@ def main():
     parser.add_argument("--case", action="append", required=True, help="LABEL=rows-path, one per scene (max 3)")
     parser.add_argument("--out", required=True)
     parser.add_argument("--subtitle", default="")
+    parser.add_argument("--crop-m", type=float, default=0.0,
+                        help="display-only crop: square of this size centred on median exported sounding")
+    parser.add_argument("--level-step", type=int, default=1,
+                        help="display-only thinning: draw every Nth distinct isobath level")
     args = parser.parse_args()
     cases = []
     for spec in args.case:
         label, _, path = spec.partition("=")
         row = parse_rows(path)
         row["label"] = label
+        if args.level_step > 1:
+            for tag in ("NAIVE", "PRODUCT", "TRUTH", "TRUTHCHART", "SRC"):
+                levels = sorted({e[1] for e in row["plan"][tag]})
+                keep = {lv for i, lv in enumerate(levels) if i % args.level_step == 0}
+                row["plan"][tag] = [e for e in row["plan"][tag] if e[1] in keep]
+        if args.crop_m > 0.0:
+            snd = row["soundings"]
+            if snd:
+                xs = sorted(s[0] for s in snd)
+                ys = sorted(s[1] for s in snd)
+                cx, cy = xs[len(xs) // 2], ys[len(ys) // 2]
+            else:
+                cx = 0.5 * (row["meta"]["x0"] + row["meta"]["x1"])
+                cy = 0.5 * (row["meta"]["y0"] + row["meta"]["y1"])
+            half = 0.5 * args.crop_m
+            x0, x1 = cx - half, cx + half
+            y0, y1 = cy - half, cy + half
+            # stay inside the exported frame so the crop never shows unsampled space
+            x0 = max(x0, row["meta"]["x0"])
+            y0 = max(y0, row["meta"]["y0"])
+            x1 = min(x1, row["meta"]["x1"])
+            y1 = min(y1, row["meta"]["y1"])
+            row["meta"]["x0"], row["meta"]["x1"], row["meta"]["y0"], row["meta"]["y1"] = x0, x1, y0, y1
         cases.append(row)
 
     n = len(cases)

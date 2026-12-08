@@ -8,7 +8,7 @@ _Updated: 2026-12-08._
 
 ## Phase
 
-**Stage 4 (geomorphology/advisory surface) — IN PROGRESS; surface core not closed.**
+**Stage 4 (geomorphology/advisory surface) — IN PROGRESS; closure evidence produced, awaiting author verdicts.**
 Stages 1–3 closed (gates accepted). Old headline "geomorph must beat P1 on RMSE" deemed incorrect for
 current data: P1 on Delaunay TIN proved a strong baseline, and MLS/steered-mean/some C1 operators often
 degraded the surface. Not a failure but a product boundary: leadline builds a **chart-preserving
@@ -371,7 +371,7 @@ Stage 4 — IN PROGRESS (advisory surface + morphology; methods in docs/GEOMORPH
 [x] lines-first hidden-isobath probe closed as measured negative (#156)
 [~] curvature/flow/thalweg/carve/DDT/sliver/skeleton — partially implemented as experiments/gates
 [~] insertion height-source frontier: support-gated/component-aware morphology after the #156 negative
-[ ] product closure: #167 corpus split · #170 surface decision · #171 confidence outputs · #172 headline
+[ ] product closure: #167 corpus split done · #170 surface decision PENDING author (reopened) · #171 confidence outputs done · #172 headline evidence produced, PENDING author eyeball
 [ ] validation/story: honest per-region RMSE + confidence/advisory framing, no false "geomorph beats P1"
 ```
 

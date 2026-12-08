@@ -647,11 +647,23 @@ void writeStats(std::ostream &out, const Counts &c, const SurfaceBuild &naive, c
       << '\n';
 }
 
+double nowSeconds()
+{
+  return static_cast<double>(std::clock()) / CLOCKS_PER_SEC;
+}
+
+void phase(const char *name, double since)
+{
+  std::fprintf(stderr, "headline_stage4 phase %-18s cpu=%.1fs\n", name, nowSeconds() - since);
+}
+
 int run(const Args &args)
 {
+  double clock0 = nowSeconds();
   const SparseChart chart = readChart(args.chartPath);
   const TruthBundle truth = loadTruth(args, chart);
   const Window window = chooseWindow(truth, args.windowM);
+  phase("load+window", clock0);
   const SurfaceMethodInfo *info = findSurfaceMethod(args.surfaceName);
   if (info == nullptr)
   {
@@ -660,9 +672,15 @@ int run(const Args &args)
   SurfaceParams params;
   params.densify.interval = args.interval;
   params.densify.maxDepth = args.maxDepth;
+  double mark = nowSeconds();
   const SurfaceBuild naive = buildSurface(chart, surface::SurfaceMethod::Naive, params);
+  phase("naive-surface", mark);
+  mark = nowSeconds();
   const SurfaceBuild product = buildSurface(chart, info->method, params);
+  phase("product-surface", mark);
+  mark = nowSeconds();
   const ConfidenceField confidence(chart, product.input, product.originalNodeCount);
+  phase("confidence-field", mark);
   const OutputProvenance provenance = params::makeOutputProvenance(info->method, params);
 
   std::ofstream out(args.outPath);
@@ -677,8 +695,10 @@ int run(const Args &args)
   emitIsobaths(out, chart, naive, window, "NAIVE", counts);
   emitIsobaths(out, chart, product, window, "PRODUCT", counts);
   emitTruthIsobaths(out, chart, truth, unionLevels(naive, product), window, counts);
+  mark = nowSeconds();
   int profileRows = 0;
   emitProfiles(out, chart, naive, product, truth, confidence, window, profileRows);
+  phase("emit-plan+truth", mark);
   writeStats(out, counts, naive, product, profileRows);
   std::fprintf(stderr, "headline_stage4 case=%s source=%d naive=%d product=%d truth=%d profile_rows=%d\n",
                args.label.c_str(), counts.source, counts.naive, counts.product, counts.truth, profileRows);
