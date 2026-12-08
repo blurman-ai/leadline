@@ -80,3 +80,16 @@ LL_TEST(incircle_large_scale_is_exact)
   CHECK(inCircle(a, b, c, Point{0, -(k - 1)}) > 0); // 1 closer -> inside
   CHECK(inCircle(a, b, c, Point{0, -(k + 1)}) < 0); // 1 farther -> outside
 }
+
+// Super-triangle coordinates can exceed the input grid box. The wide exact fallback must keep
+// the sign exact where the 128-bit fast path is outside its proven range.
+LL_TEST(incircle_exact_beyond_fast128_range)
+{
+  constexpr std::int64_t r = std::int64_t{1} << 31;
+  const Point a{-r, 0};
+  const Point b{r, 0};
+  const Point c{0, r};
+  CHECK(inCircle(a, b, c, Point{0, 1}) > 0);
+  CHECK(inCircle(a, b, c, Point{0, 2 * r}) < 0);
+  CHECK(inCircle(a, b, c, Point{0, -r}) == 0);
+}
