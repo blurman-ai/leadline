@@ -3,7 +3,9 @@
 #include "cdt.h"
 #include "cdt_input.h"
 #include "chart.h"
+#include "dcel.h"
 #include "geomorph/confidence.h"
+#include "interpolate/sample.h"
 #include "point.h"
 #include "test_harness.h"
 #include "tin_field.h"
@@ -12,8 +14,11 @@ using leadline::buildTinField;
 using leadline::CdtInput;
 using leadline::cdtInputFromChart;
 using leadline::confidenceAt;
+using leadline::ConfidenceField;
 using leadline::ConstrainedTriangulation;
+using leadline::Contour;
 using leadline::delaunayConstrained;
+using leadline::locateFace;
 using leadline::Point;
 using leadline::referenceScale;
 using leadline::Sounding;
@@ -52,4 +57,63 @@ LL_TEST(confidence_monotone_and_deterministic)
   const double dRef = referenceScale(tin);
   CHECK(confidenceAt(tin, 0, Point{100, 50}, dRef) > confidenceAt(tin, 0, Point{300, 200}, dRef));
   CHECK(confidenceAt(tin, 0, Point{300, 200}, dRef) == confidenceAt(tin, 0, Point{300, 200}, dRef));
+}
+
+namespace
+{
+
+TinField stripTin(SparseChart &chart, CdtInput &input)
+{
+  // Two nested closed contour rings: 20 m outside, 10 m inside. The bottom strip between y=0 and
+  // y=700 is a simple synthetic strip with an exact charted skeleton on both sides.
+  chart.scaleX = 1.0;
+  chart.scaleY = 1.0;
+  chart.originX = 0.0;
+  chart.originY = 0.0;
+  auto ring = [](double level, int x0, int y0, int x1, int y1)
+  {
+    Contour c;
+    c.level = level;
+    const std::vector<Point> p{Point{x0, y0}, Point{x1, y0}, Point{x1, y1}, Point{x0, y1}};
+    for (int i = 0; i < 4; ++i)
+    {
+      c.segments.push_back(leadline::Segment{p[static_cast<std::size_t>(i)], p[static_cast<std::size_t>((i + 1) % 4)]});
+    }
+    return c;
+  };
+  chart.contours = {ring(20.0, 0, 0, 2000, 2000), ring(10.0, 700, 700, 1300, 1300)};
+  input = cdtInputFromChart(chart);
+  const ConstrainedTriangulation ct = delaunayConstrained(input.nodes, input.constraints);
+  return buildTinField(ct, input.depth);
+}
+
+} // namespace
+
+// #171 DoD: product confidence is exactly 1 at original vertices and monotone non-increasing with
+// distance into a synthetic contour strip (until the strip centreline; the test stops there).
+LL_TEST(product_confidence_originals_one_and_strip_monotone)
+{
+  SparseChart chart;
+  CdtInput input;
+  const TinField tin = stripTin(chart, input);
+  const ConfidenceField confidence(chart, input, static_cast<int>(input.nodes.size()));
+
+  for (int v = 0; v < static_cast<int>(tin.ct.mesh.vertices.size()); ++v)
+  {
+    CHECK(confidence.vertex(tin, v) == 1.0);
+  }
+
+  double previous = 2.0;
+  for (const int y : {20, 100, 200, 300})
+  {
+    const Point q{1000, y};
+    const leadline::Dcel dcel = leadline::buildDcel(tin.ct);
+    const int face = locateFace(dcel, q, 0);
+    REQUIRE(face >= 0);
+    const double depth = leadline::baryDepth(tin, face, q);
+    const double c = confidence.atGrid(tin, face, {1000.0, static_cast<double>(y)}, depth);
+    CHECK(c > 0.0 && c < 1.0);
+    CHECK(c <= previous);
+    previous = c;
+  }
 }
