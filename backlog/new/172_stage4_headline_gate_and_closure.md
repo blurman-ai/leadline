@@ -103,16 +103,27 @@ apples-to-apples.
 
 - Row-level self-check exported per scene (`STATS` lines): segment counts per panel, node counts
   naive vs product, inserted-vertex detail, confidence mean/min/low-fraction, profile coverage.
-- Skeptic pass performed during construction: on GR4APP12 the exported naive and product isobaths
-  were byte-identical; traced not to an exporter bug (meshes differ: 46470 vs 47494 nodes) but to
-  product behaviour — on that chart the canonical insertion does not measurably change heights
-  (profile zn≡zp bit-identical at print precision, 0/132 samples differ) whereas on trench_80 the
-  surfaces diverge at 238/241 profile samples by up to 1.11 m. The GR4APP12 rows were therefore not
-  used in the figure; the finding itself is reported in the completion notes for the author.
+- Skeptic pass performed during construction: on the PRE-#191 canonical the exported naive and
+  product isobaths on GR4APP12/US3EC08M were byte-identical in height; traced not to an exporter bug
+  (meshes differ) but to pre-#191 height evidence. Post-#191 refresh measurements on the SAME
+  deterministic scenes: trench_80 zn≠zp at 240/241 profile samples (max 2.43 m), GR3CFQQK 18/164
+  (max 10.03 m — the broad depression/pit is visibly nonzero in the product panel and strip),
+  GR4APP12 68/132 (max 1.54 m, previously 0/132). Confidence hatching remains visible
+  (GR3 low-confidence segment fraction 0.139, GR4 0.032).
 - Validation run: `ctest --output-on-failure` 2/2 suites green on the Debug build; `clang-format` and
   `cppcheck` clean on the new tool (tools/ files are outside the `scripts/lint.sh` src/tests scope by
   the script's own design, so both were run explicitly).
-- Performance note for the orchestrator: the product synthetic-isobath tail at interval 1 m on
-  real-size charts costs tens of CPU-minutes per scene in Release (the #170 corpus script already
-  documented that this tail dominates wall time). The gate is a one-time evidence render, but a
-  performance ticket may be warranted if interval-1 densify is the intended routine CLI use.
+- Performance note: pre-#191 the synthetic-isobath tail cost tens of CPU-minutes per real scene;
+  after the #191/#193 wave the same export takes seconds (GR3 naive-surface 8.1 s + product-surface
+  12.0 s cpu), so the performance concern is obsolete on the current head.
+
+
+## Evidence refresh note (2026-12-08, post-#191)
+
+The first evidence render measured the pre-#191 canonical. After #191 (derivative height-evidence
+contract) changed canonical materially — insertion heights are now mostly non-P1 (`tension-heights
+nonP1 386/389` on trench_80, dean-sourced) — the figure was regenerated on the post-#191 canonical at
+integration head `13751b3`. Same deterministic scene set, windows, crop, and display thinning as the
+first render; naive/product/truth share each fixed window. The caption no longer quotes the frozen
+pre-#191 #170 corpus numbers as current: #170 is being rerun on the new canonical, so the caption line
+reads PENDING REFRESH until that evidence exists. The author eyeball verdict remains pending.
