@@ -15,20 +15,24 @@ session, strictly in order**.
 
 Master architectural context: [docs/STRIP_DENSIFY_PLAN.md](../docs/STRIP_DENSIFY_PLAN.md).
 
-> **Promotion rule since `#154` (2026-12-04).** Every insertion ablation is scored on two axes, and the
+> **Promotion rule since `#154` (2026-12-04), tightened by `#167` (2026-12-08).** Every insertion ablation is scored on two axes, and the
 > gate reads them in this order:
 >
 > 1. **Objective — surface shape quality.** Hidden-isobath reconstruction deviation in world metres
 >    (`#145` hold-out bench: one charted rung removed, reconstructed through the variant surface, plan-view
 >    deviation; rung = the chart's longest drawn interior isobath), the isobath eye's mean turning angle /
->    components / tiny islands, and the flat-face census. A variant promotes only on this axis:
->    `shape_geomean < 1.0` with no chart worse by more than 5%.
-> 2. **Guard — depth fidelity, as a tripwire only.** Band-5 SOUNDG RMSE: any cell above +2% blocks
+>    components / tiny islands, and the flat-face census. Since `#167` a variant promotes only when the
+>    frozen `corpus/holdout.txt` re-score has **the upper end of the 95% bootstrap CI of `shape_geomean`
+>    below 1.0** (charts resampled, not pairs) **and no chart worse by more than 5%**. A point geomean
+>    below 1.0 whose interval crosses 1.0 is noise, not a win; every promotion report prints the interval
+>    and the per-chart better/worse/unchanged sign count.
+> 2. **Guard — depth fidelity, as a tripwire only.** Band-5 SOUNDG RMSE: any measured cell above +2% blocks
 >    promotion, and any strip-style +8%/+77% cell blocks it outright. RMSE is **not** scored while the
 >    baseline error is 4–34 m of structural missing morphology — ±1% differences there are noise
 >    (DECISIONS 2026-12-04, staging amendment). It returns as a discriminating instrument in phase B.
 >    Report it stratified to insertion-affected vs untouched samples; a pair whose ratio is exactly
->    1.0000 is **probe-blind** there, not "no effect".
+>    1.0000 is **probe-blind** there, not "no effect", and a pair with zero overlapping truth soundings is
+>    **unmeasured**, not evidence either way.
 >
 > Numbers, tables and the re-score of `#152`/`#153` under this rule:
 > [glm/shape_gate/REPORT.md](glm/shape_gate/REPORT.md). One command: `backlog/glm/shape_gate/corpus_154.sh`.

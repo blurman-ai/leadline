@@ -3,6 +3,9 @@
 # The other seven are alternate fine cells in already-tuned regions; the local public corpus has no
 # further non-overlapping regions, so region separation is applied only where possible.
 # Format: <coarse-chart>__<truth-chart>, one pair per line.
+# Caveat measured after the freeze: JP44MONC does not overlap JP54MONC/JP54MOND in the converted
+# public data (snd n=0). Those two rows are shape-axis-only cells; the summarizer excludes them
+# from guard ratios and reports them as guard_unmeasured_pairs.
 NO3B1208__NO5D1211
 NO3B1208__NO5D1311
 NO3B1208__NO5E1209
