@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>leadline visual-system preview</title>
+  <link rel="stylesheet" href="../styles/tokens.css" />
+  <link rel="stylesheet" href="../styles/chart-table.css" />
+  <style>
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; }
+    body { background: var(--ll-paper); }
+    #c { position: fixed; inset: 0; display: block; }
+    #labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+    .label { position: absolute; left: 0; top: 0; white-space: nowrap; transform-origin: 0 50%; }
+    .hud {
+      box-sizing: border-box;
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      width: 292px;
+      max-height: calc(100vh - 24px);
+      overflow: auto;
+      padding: 13px 14px 12px;
+    }
+    .hud-grid { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; margin-top: 9px; }
+    .hud-section { border-top: 1px solid var(--ll-hairline); margin-top: 11px; padding-top: 10px; }
+    .mode-row { display: flex; gap: 6px; margin-top: 7px; }
+    .mode {
+      border: 1px solid var(--ll-hairline);
+      border-radius: 5px;
+      color: var(--ll-ink-soft);
+      background: var(--ll-paper-raised);
+      font: inherit;
+      font-size: 11px;
+      padding: 3px 7px;
+      text-decoration: none;
+    }
+    .mode.active { border-color: var(--ll-focus); color: var(--ll-focus); font-weight: 600; }
+    .ramp { height: 9px; border-radius: 999px; margin-top: 7px; border: 1px solid rgb(23 40 50 / 0.16); }
+    .ramp-caption { display: flex; justify-content: space-between; margin-top: 3px; font-size: 10px; }
+    .legend-row { align-items: center; display: flex; gap: 7px; margin-top: 5px; font-size: 11px; }
+    .legend-line { display: inline-block; width: 22px; border-top: 2px solid currentColor; }
+    .hatch-sample {
+      display: inline-block;
+      width: 24px;
+      height: 12px;
+      border: 1px solid var(--ll-hairline);
+      background: repeating-linear-gradient(135deg, transparent 0 4px, var(--ll-hatch) 4px 5px, transparent 5px 8px);
+      opacity: 0.55;
+    }
+    #caveat {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 8px;
+      pointer-events: none;
+      text-align: center;
+    }
+    #error {
+      position: fixed;
+      right: 12px;
+      top: 12px;
+      max-width: 420px;
+      padding: 10px 12px;
+      color: #8a3d2e;
+      display: none;
+    }
+  </style>
+</head>
+<body class="ll-chart-table">
+  <canvas id="c"></canvas>
+  <div id="labels"></div>
+  <section class="hud ll-panel" aria-label="visual system preview">
+    <h1 class="ll-panel-title">Chart-table visual system</h1>
+    <div class="ll-muted" id="scene-name">loading…</div>
+    <div class="hud-grid ll-numeric" id="metrics"></div>
+    <div class="hud-section">
+      <div class="ll-muted">depth encoding</div>
+      <div class="mode-row" id="modes"></div>
+      <div class="ramp" id="ramp"></div>
+      <div class="ramp-caption ll-muted"><span>shallow</span><span>deep</span></div>
+    </div>
+    <div class="hud-section" id="legend"></div>
+    <div class="hud-section ll-muted" style="font-size:11px">
+      Confidence hatching here uses the contracted mock <span class="ll-numeric">_CONFIDENCE</span> attribute until #171 supplies product confidence.
+    </div>
+  </section>
+  <aside id="error" class="ll-panel"></aside>
+  <div id="caveat" class="ll-caveat">advisory reconstruction — NOT navigational depth</div>
+  <script type="importmap">
+    { "imports": { "three": "../../../tools/viewer/vendor/three.module.js" } }
+  </script>
+  <script type="module" src="./preview.js"></script>
+</body>
+</html>

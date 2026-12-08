@@ -1778,3 +1778,23 @@ side effect of landing an experiment.
 **Public source.** No new geometric or interpolation method — this is an API/measurement-governance
 decision. The surface methods themselves keep their existing citations: strip/canonical in the 2026-12
 entries above, and tensioned continuous-curvature splines in the 2026-12-06/07 entries.
+
+## 2026-12-08 — Chart-table visual tokens (`#179`)
+
+**Decision.** Viewer-facing visual constants live in the permissive `web/tokens/` package, separate from
+pipeline geometry. The continuous bathymetric ramp is cmocean `deep` embedded as 17 control samples with
+its MIT permission text preserved. Relief is an independent weighted six-direction diffuse shader over TIN
+normals for display only. The four-shade mode is explicitly **S-52-like/advisory**, uses draft plus
+under-keel clearance for its default safety contour, resolves a missing requested contour to the next
+deeper available contour, and keeps the non-navigational-depth notice.
+
+**Reason.** The existing dark HSL viewer ramp is not perceptually uniform and mixes analysis overlays with
+application chrome. A token package gives `#178` one display contract without changing the C++ surface or
+introducing raster terrain logic.
+
+**Public sources.** Thyng et al. (2016), “True colors of oceanography”, *Oceanography* 29(3),
+DOI `10.5670/oceanog.2016.66`; cmocean MIT license, copyright (c) 2015 Kristen M. Thyng; Esri,
+“Introducing Esri’s Next Generation Hillshade” (2014) and ArcGIS Pro hillshade documentation for the public
+six-direction/Imhof-inspired display principle (principle only, not Esri's raster algorithm); IMO
+Resolution MSC.232(82) §§5.8–5.9 and IHO DIPWG paper TSMAD24-DIPWG4-09.9B for safety-contour emphasis and
+next-deeper-contour fallback. No non-public symbology or rendering implementation is used.

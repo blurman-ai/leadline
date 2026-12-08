@@ -16,6 +16,7 @@ breaks portfolio goal; CLAUDE.md §4). Entry added when dependency introduced.
 | `plotly` | MIT (permissive) | interactive (zoom/pan) TIN viewer → self-contained HTML | used (`tools/view_triangulation.py`) |
 | `three.js` r160 | MIT (permissive) | 3D scene for interactive viewer (`/view`) | used (vendored `tools/viewer/vendor/three.module.js`, task 052) |
 | `three.js` OrbitControls r160 | MIT (permissive) | orbit/zoom with mouse in viewer | used (vendored `tools/viewer/vendor/OrbitControls.js`, task 052) |
+| cmocean `deep` colour table | public 256-entry table, 17 samples embedded | MIT (permissive) | perceptually uniform depth ramp for advisory viewer surfaces | used (`web/tokens/src/tokens.js`, license `web/tokens/LICENSE-cmocean.txt`, task 179) |
 
 ### Planned (not yet introduced)
 
