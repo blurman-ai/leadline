@@ -39,7 +39,7 @@ by the audit, so that what the product computes, what the viewer shows and what 
    anisotropic rescale is the "fake projection" of open #134. #177 (C++ ingest) is the planned fix.
 5. **Three Delaunay engines in one file.** `src/cdt.cpp` (1264 lines) holds `Builder` (Bowyer–Watson),
    `IncrementalDelaunay` and `LiveCdt`; `tension` builds its own dense ODT TIN. The `delaunayConstrained`
-   hang along a scalloped hull (STATUS 2026-12-03) is still open.
+   hang along the hull is still open since July — tracked separately in #141.
 6. **Default promoted on noise; shape objective not met** (already recorded in #191 / DECISIONS 2026-12-08):
    `canonical` = coplanar `CoarseFace` + `FlatEar`; `sched / coarseonly = 1.0006`.
 7. **Process leaks.** `wip/` holds 13 tickets against the ≤3 limit (#168 closed with moves "pending author");
@@ -70,8 +70,8 @@ iteration matters).
    sliced from, or are labelled as a different surface in the UI and payload. Web client stops re-interpolating
    on its own (#178 payload parity) — when web unfreezes.
 4. **Ingest to C++** stays #177; meanwhile no new semantics in Python ingesters beyond item 1.
-5. **CDT consolidation plan:** document which engine serves which path; fix or isolate the
-   `delaunayConstrained` hang with a reproducer test.
+5. **CDT consolidation plan:** document which engine serves which path. The `delaunayConstrained`
+   hang is its own ticket, #141 (two reproducers, termination guard) — not part of this one.
 6. **Backlog/rules hygiene (agent decides, per DECISIONS 2026-12-09):** apply the #168 moves so `wip/` ≤ 3;
    move merged tickets out of `new/` with their verdicts; settle #163's target; reconcile "v2-relax" with BRIEF
    (BRIEF wins unless the author amends BRIEF); fix the stale module list in AGENTS.md; delete `bb/156-phase2`.
@@ -85,7 +85,6 @@ iteration matters).
 - [ ] `leadline` product binary links only product modules; each formerly unreachable module has a verdict
       (lab / deleted) in this file.
 - [ ] Display/export/web-section surface identity is either equal to the sliced surface or explicitly labelled.
-- [ ] `delaunayConstrained` hang has a reproducer test (fixed or isolated with a precise blocker).
 - [ ] `ls backlog/wip | wc -l` ≤ 3; no merged ticket left in `new/`; "v2-relax" reconciled with BRIEF.
 - [ ] Debug ctest green; scoped lint green; GitHub CI green on the merge.
 
