@@ -615,30 +615,19 @@ Stage4Mesh buildScheduledMesh(const SparseChart &heldChart, const StripBenchOpti
   return canonicalMesh(heldChart, surf);
 }
 
-// The thinned-chart surface. Naive: the production P1 mesh (#145 baseline, unchanged path).
-// StripRefine (#146): strip-refined with profile-z Steiner points. StripRelax (#147): additionally
-// relaxed toward interior soundings. Scheduler (#153): the canonical surface. Fills the stats and the
-// final Steiner tail into `res`.
-Stage4Mesh buildDensifiedMesh(const SparseChart &heldChart, const StripBenchOptions &opts, StripBenchResult &res)
+Stage4Mesh buildTensionMesh(const SparseChart &heldChart, const TensionSurfaceParams &params, StripBenchResult &res)
 {
-  if (opts.densify == StripDensify::Naive)
-  {
-    return buildMeshFromChart(heldChart);
-  }
-  if (opts.densify == StripDensify::Scheduler)
-  {
-    return buildScheduledMesh(heldChart, opts, res);
-  }
-  if (opts.densify == StripDensify::Tension)
-  {
-    const Stage4Mesh base = buildMeshFromChart(heldChart);
-    const CdtInput in = cdtInputFromChart(heldChart);
-    const TensionSurfaceResult tr = buildTensionSurface(base.tin, in, heldChart, opts.tensionParams);
-    const std::size_t orig = in.nodes.size();
-    res.steinerNodes.assign(tr.input.nodes.begin() + static_cast<std::ptrdiff_t>(orig), tr.input.nodes.end());
-    res.steinerDepth.assign(tr.input.depth.begin() + static_cast<std::ptrdiff_t>(orig), tr.input.depth.end());
-    return buildMeshFromCdtInput(tr.input, base.quant, heldChart);
-  }
+  const Stage4Mesh base = buildMeshFromChart(heldChart);
+  const CdtInput in = cdtInputFromChart(heldChart);
+  const TensionSurfaceResult tr = buildTensionSurface(base.tin, in, heldChart, params);
+  const std::size_t orig = in.nodes.size();
+  res.steinerNodes.assign(tr.input.nodes.begin() + static_cast<std::ptrdiff_t>(orig), tr.input.nodes.end());
+  res.steinerDepth.assign(tr.input.depth.begin() + static_cast<std::ptrdiff_t>(orig), tr.input.depth.end());
+  return buildMeshFromCdtInput(tr.input, base.quant, heldChart);
+}
+
+Stage4Mesh buildStripMesh(const SparseChart &heldChart, const StripBenchOptions &opts, StripBenchResult &res)
+{
   const Stage4Mesh base = buildMeshFromChart(heldChart);
   const CdtInput in = cdtInputFromChart(heldChart); // same pure assembly as above: index-aligned
   const StripRefineResult rr = stripRefine(base.tin, in, heldChart, opts.stripParams);
@@ -656,6 +645,27 @@ Stage4Mesh buildDensifiedMesh(const SparseChart &heldChart, const StripBenchOpti
   res.steinerNodes.assign(densified.nodes.begin() + static_cast<std::ptrdiff_t>(orig), densified.nodes.end());
   res.steinerDepth.assign(densified.depth.begin() + static_cast<std::ptrdiff_t>(orig), densified.depth.end());
   return buildMeshFromCdtInput(densified, base.quant, heldChart);
+}
+
+// The thinned-chart surface. Naive: the production P1 mesh (#145 baseline, unchanged path).
+// StripRefine (#146): strip-refined with profile-z Steiner points. StripRelax (#147): additionally
+// relaxed toward interior soundings. Scheduler (#153): the canonical surface. Fills the stats and the
+// final Steiner tail into `res`.
+Stage4Mesh buildDensifiedMesh(const SparseChart &heldChart, const StripBenchOptions &opts, StripBenchResult &res)
+{
+  if (opts.densify == StripDensify::Naive)
+  {
+    return buildMeshFromChart(heldChart);
+  }
+  if (opts.densify == StripDensify::Scheduler)
+  {
+    return buildScheduledMesh(heldChart, opts, res);
+  }
+  if (opts.densify == StripDensify::Tension)
+  {
+    return buildTensionMesh(heldChart, opts.tensionParams, res);
+  }
+  return buildStripMesh(heldChart, opts, res);
 }
 
 // Ladder neighbours of the held-out level from the thinned chart.

@@ -262,8 +262,8 @@ std::vector<Membership> chainWitnessAll(const Stage4Mesh &mesh, int *outPockets,
   std::vector<Chain> chains;
   for (std::size_t i = 0; i < pockets.size(); ++i)
   {
-    chains.push_back(chainForPocket(mesh, static_cast<int>(i), pockets[i], kChainH, kChainRimTol, kChainMinCut,
-                                    kChainStepM, ChainOrient::Prev)
+    chains.push_back(chainForPocket(mesh, static_cast<int>(i), pockets[i],
+                                    ChainParams{kChainH, kChainRimTol, kChainMinCut, kChainStepM, ChainOrient::Prev})
                          .chain);
   }
   std::vector<ChainPoint> allPts;

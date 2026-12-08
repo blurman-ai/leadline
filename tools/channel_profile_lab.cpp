@@ -161,12 +161,12 @@ std::vector<StationRow> collectStations(const Stage4Mesh &mesh, const VerifSeabe
     const double cx = verifChannelAxisX(p, y);
     const double dxdy = (verifChannelAxisX(p, y + kEpsY) - verifChannelAxisX(p, y - kEpsY)) / (2.0 * kEpsY);
     const Vec2 tangent = normalized(Vec2{dxdy, 1.0});
-    row.prof = evalProfile(mesh.tin, mesh.dcel, mesh.quant, cx, y, -tangent.y, tangent.x, H);
+    row.prof = evalProfile(mesh.tin, mesh.dcel, mesh.quant, ProfileQuery{cx, y, -tangent.y, tangent.x, H});
     for (int k = 0; k < kScanDirs; ++k)
     {
       const double th = M_PI * k / kScanDirs;
       row.scan[static_cast<std::size_t>(k)] =
-          evalProfile(mesh.tin, mesh.dcel, mesh.quant, cx, y, std::cos(th), std::sin(th), H);
+          evalProfile(mesh.tin, mesh.dcel, mesh.quant, ProfileQuery{cx, y, std::cos(th), std::sin(th), H});
     }
     rows.push_back(row);
   }
@@ -290,8 +290,8 @@ std::vector<Chain> runBlockC(const Stage4Mesh &mesh, double H, const Args &args)
   int seedsPassed = 0;
   for (std::size_t i = 0; i < pockets.size(); ++i)
   {
-    const SeedOutcome o =
-        chainForPocket(mesh, static_cast<int>(i), pockets[i], H, args.rimTolM, args.minCutM, args.stepM, args.orient);
+    const SeedOutcome o = chainForPocket(mesh, static_cast<int>(i), pockets[i],
+                                         ChainParams{H, args.rimTolM, args.minCutM, args.stepM, args.orient});
     std::printf("C SEED pocket=%zu faces=%zu wx=%.1f wy=%.1f scanPass=%d profDirDeg=%.0f cut=%.2f rim=%.2f "
                 "chainDirDeg=%.1f\n",
                 i, pockets[i].size(), o.seed[0], o.seed[1], o.scan.pass ? 1 : 0, o.scan.dirRad * kDegPerRad,
@@ -325,7 +325,8 @@ std::vector<Chain> runChainsQuiet(const Stage4Mesh &mesh, const std::vector<std:
   std::vector<Chain> chains;
   for (std::size_t i = 0; i < pockets.size(); ++i)
   {
-    chains.push_back(chainForPocket(mesh, static_cast<int>(i), pockets[i], H, rimTol, minCut, stepM, orient).chain);
+    chains.push_back(
+        chainForPocket(mesh, static_cast<int>(i), pockets[i], ChainParams{H, rimTol, minCut, stepM, orient}).chain);
   }
   return chains;
 }
