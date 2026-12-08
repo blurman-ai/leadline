@@ -24,26 +24,43 @@ from chartio import parse_chart, seg_lines  # noqa: E402
 from view_triangulation import edges_xy, read_tin  # noqa: E402
 
 
-def read_iso(path):
-    toks = iter(open(path).read().split())
-    nxt = lambda: next(toks)
-    assert nxt() == "ISO"
-    scale, ox, oy = float(nxt()), float(nxt()), float(nxt())
+def read_iso(path, with_confidence=False):
+    """Parse .iso v1/v2 written by `leadline densify`.
+
+    v1 segment rows have four geometry columns; ISO2 (#171) appends mean/min confidence. The
+    default return shape is unchanged for older callers; with_confidence=True also returns rows.
+    """
+    with open(path) as fh:
+        lines = [ln.split() for ln in fh if ln.strip()]
+    if not lines or lines[0][0] not in ("ISO", "ISO2"):
+        raise ValueError("not an ISO/ISO2 file: " + path)
+    version = lines[0][0]
+    scale, ox, oy = float(lines[0][1]), float(lines[0][2]), float(lines[0][3])
     levels = []
-    try:
-        while True:
-            tok = nxt()
-            if tok == "META":
-                for _ in range(3):
-                    nxt()
-                continue
-            assert tok == "L"
-            lv, n = float(nxt()), int(nxt())
-            segs = [[(ox + float(nxt()) / scale, oy + float(nxt()) / scale),
-                     (ox + float(nxt()) / scale, oy + float(nxt()) / scale)] for _ in range(n)]
-            levels.append((lv, segs))
-    except StopIteration:
-        return levels
+    confidence_rows = []
+    i = 1
+    while i < len(lines):
+        row = lines[i]
+        i += 1
+        if row[0] == "META":
+            continue
+        if row[0] != "L":
+            raise ValueError("bad .iso level row: " + " ".join(row))
+        level, n = float(row[1]), int(row[2])
+        segs = []
+        confs = []
+        for _ in range(n):
+            vals = lines[i]
+            i += 1
+            need = 6 if version == "ISO2" else 4
+            if len(vals) < need:
+                raise ValueError("short .iso segment row")
+            ax, ay, bx, by = (float(vals[j]) for j in range(4))
+            segs.append([(ox + ax / scale, oy + ay / scale), (ox + bx / scale, oy + by / scale)])
+            confs.append((float(vals[4]), float(vals[5])) if version == "ISO2" else None)
+        levels.append((level, segs))
+        confidence_rows.append((level, confs))
+    return (levels, confidence_rows) if with_confidence else levels
 
 
 def read_grid(path):

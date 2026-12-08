@@ -8,6 +8,7 @@
 #include <string>
 #include <utility>
 
+#include "geomorph/confidence.h"
 #include "interpolate/insert_generators.h"
 #include "land_mask.h"
 
@@ -184,6 +185,46 @@ void writeIso(std::ostream &out, const std::vector<IsoLevel> &isos, const Sparse
   }
 }
 
+void writeIsoV2(std::ostream &out, const std::vector<IsoLevel> &isos, const SparseChart &chart,
+                const OutputProvenance *provenance)
+{
+  out << std::setprecision(17);
+  out << "ISO2 " << chart.scaleX << ' ' << chart.originX << ' ' << chart.originY << '\n';
+  if (provenance != nullptr)
+  {
+    out << "META method=" << provenance->method << " params_hash=" << provenance->paramsHash
+        << " git_describe=" << provenance->gitDescribe << '\n';
+  }
+  for (const IsoLevel &lv : isos)
+  {
+    out << "L " << lv.level << ' ' << lv.segs.size() << '\n';
+    for (const IsoSeg &s : lv.segs)
+    {
+      if (!s.hasConfidence)
+      {
+        throw std::logic_error("ISO2 writer received a segment without confidence");
+      }
+      out << s.ax << ' ' << s.ay << ' ' << s.bx << ' ' << s.by << ' ' << s.meanConfidence << ' ' << s.minConfidence
+          << '\n';
+    }
+  }
+}
+
+void attachIsoConfidence(SurfaceBuild &surface, const SparseChart &chart)
+{
+  const ConfidenceField confidence(chart, surface.input, surface.originalNodeCount);
+  for (IsoLevel &level : surface.isobaths)
+  {
+    for (IsoSeg &seg : level.segs)
+    {
+      const IsoConfidence c = confidence.segment(surface.tin, level, seg);
+      seg.meanConfidence = c.mean;
+      seg.minConfidence = c.min;
+      seg.hasConfidence = true;
+    }
+  }
+}
+
 StripSurface buildStripSurface(const SparseChart &chart, const StripRefineParams &refineParams,
                                const StripRelaxParams &relaxParams)
 {
@@ -341,7 +382,9 @@ const SurfaceMethodInfo *findSurfaceMethod(const std::string &name)
 
 SurfaceBuild buildSurface(const SparseChart &chart, surface::SurfaceMethod method, const SurfaceParams &params)
 {
-  return surfaceMethodInfo(method).build(chart, params);
+  SurfaceBuild out = surfaceMethodInfo(method).build(chart, params);
+  attachIsoConfidence(out, chart);
+  return out;
 }
 
 Stage4Mesh canonicalMesh(const SparseChart &chart, const CanonicalSurface &surface)

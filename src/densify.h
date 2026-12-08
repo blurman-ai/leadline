@@ -125,6 +125,14 @@ std::vector<IsoLevel> sliceChartSurface(const TinField &tin, const SparseChart &
 void writeIso(std::ostream &out, const std::vector<IsoLevel> &isos, const SparseChart &chart,
               const OutputProvenance *provenance = nullptr);
 
+// ISO v2 product writer: same level/segment order plus per-segment mean/min confidence. Every
+// segment must carry attached confidence; missing confidence is an error, never silently written as 1.
+void writeIsoV2(std::ostream &out, const std::vector<IsoLevel> &isos, const SparseChart &chart,
+                const OutputProvenance *provenance = nullptr);
+
+// Attach product confidence to every extracted isobath segment of a registry-built surface.
+void attachIsoConfidence(SurfaceBuild &surface, const SparseChart &chart);
+
 // The strip-densified product surface (#148): Stage-3 build -> #146 strip-aware refinement ->
 // #147 sounding-aware relaxation of the Steiner depths. input keeps the append-only node order, so
 // provenance is [0, originalNodeCount) = Original chart vertices, the tail = Inserted Steiner nodes.
