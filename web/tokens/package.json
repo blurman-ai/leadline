@@ -1,0 +1,18 @@
+{
+  "name": "@leadline/visual-tokens",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Leadline chart-table visual system tokens and display-only shader/style helpers.",
+  "exports": {
+    ".": "./src/index.js",
+    "./styles/tokens.css": "./styles/tokens.css",
+    "./styles/chart-table.css": "./styles/chart-table.css"
+  },
+  "scripts": {
+    "build": "node scripts/build-css.mjs",
+    "test": "node --test test/*.test.mjs",
+    "capture": "node scripts/capture-previews.mjs"
+  },
+  "license": "MIT"
+}

@@ -1,0 +1,49 @@
+/* Generated contract for the chart-table theme. Source of truth: ../src/tokens.js. */
+:root {
+  color-scheme: light;
+  --ll-paper: #f3f0e6;
+  --ll-paper-raised: #fbfaf4;
+  --ll-paper-sunken: #e7e2d3;
+  --ll-ink: #172832;
+  --ll-ink-soft: #40545d;
+  --ll-muted: #687b80;
+  --ll-hairline: #b8c2c3;
+  --ll-focus: #0b7285;
+  --ll-land: #e5dcc3;
+  --ll-coastline: #6d6049;
+  --ll-contour: #637f8b;
+  --ll-contour-label: #395967;
+  --ll-sounding: #213a4a;
+  --ll-synthetic: #16778e;
+  --ll-naive: #b95f5f;
+  --ll-truth: #238b67;
+  --ll-warning: #9a681e;
+  --ll-hatch: #213a4a;
+  --ll-safety-contour: #102f46;
+  --ll-font-body: Noto Sans, Source Sans 3, Segoe UI, sans-serif;
+  --ll-font-sounding: Noto Serif, P052, Georgia, serif;
+  --ll-font-numeric: Noto Sans Mono, SFMono-Regular, Consolas, monospace;
+}
+
+[data-ll-theme='projector'] {
+  color-scheme: dark;
+  --ll-paper: #071923;
+  --ll-paper-raised: #0d2631;
+  --ll-paper-sunken: #041018;
+  --ll-ink: #eaf4f1;
+  --ll-ink-soft: #bdd0cf;
+  --ll-muted: #8fa7aa;
+  --ll-hairline: #294852;
+  --ll-focus: #66d0df;
+  --ll-land: #23362f;
+  --ll-coastline: #c4b17f;
+  --ll-contour: #82a9b4;
+  --ll-contour-label: #b6d6dc;
+  --ll-sounding: #d8e5e2;
+  --ll-synthetic: #62c7d9;
+  --ll-naive: #e38a8a;
+  --ll-truth: #65d4a5;
+  --ll-warning: #e4b55f;
+  --ll-hatch: #d8e5e2;
+  --ll-safety-contour: #e7f1ee;
+}

@@ -1,0 +1,57 @@
+.ll-chart-table {
+  background: var(--ll-paper);
+  color: var(--ll-ink);
+  font-family: var(--ll-font-body);
+  font-size: 13px;
+  line-height: 1.42;
+}
+
+.ll-panel {
+  background: color-mix(in srgb, var(--ll-paper-raised) 94%, transparent);
+  border: 1px solid var(--ll-hairline);
+  border-radius: 7px;
+  box-shadow: 0 8px 28px rgb(23 40 50 / 0.12);
+  color: var(--ll-ink);
+}
+
+.ll-panel-title {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.015em;
+  margin: 0;
+}
+
+.ll-muted {
+  color: var(--ll-muted);
+}
+
+.ll-numeric,
+.ll-metric {
+  font-family: var(--ll-font-numeric);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.ll-sounding-label {
+  color: var(--ll-sounding);
+  font-family: var(--ll-font-sounding);
+  font-style: italic;
+  font-variant-numeric: tabular-nums lining-nums;
+  letter-spacing: -0.015em;
+  text-shadow: 0 0 3px var(--ll-paper), 0 0 5px var(--ll-paper);
+}
+
+.ll-contour-label {
+  color: var(--ll-contour-label);
+  font-family: var(--ll-font-sounding);
+  font-style: italic;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums lining-nums;
+  paint-order: stroke;
+  text-shadow: 0 0 3px var(--ll-paper), 0 0 5px var(--ll-paper);
+}
+
+.ll-caveat {
+  color: var(--ll-warning);
+  font-size: 11px;
+  letter-spacing: 0.01em;
+}
