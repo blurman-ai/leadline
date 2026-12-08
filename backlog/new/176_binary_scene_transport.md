@@ -33,7 +33,7 @@ Scenes are emitted as JSON with `vertices: [[x,y],…]`, `z: […]`, `triangles:
 
 ## Rules
 Work in branch `t/176-*` (own worktree). Stay inside **Touches**; if you must edit another file, say so in the PR. Rebase on `master` before the PR; ctest + lint green. Close per backlog/README.md (move to completed/ with How it works / Diagnostics).
-Clean-room, TIN-only, exact predicates, advisory framing — CLAUDE.md §1–§6 apply unchanged.
+Clean-room, TIN-only, exact predicates, advisory framing — AGENTS.md §1–§6 apply unchanged.
 
 
 ---

@@ -127,7 +127,7 @@ likely / noise" is NOT closure):**
   #115 — do not improvise flags.
 - Depth envelope = the CHART-INTERVAL bracket (between bracketing isobath levels), never the
   k-ring/face-corner span, and never unclamped (raw quadratic reached −38.8 m at truth 0.0).
-- Exact predicates only; NO epsilon/long-double "robustness fixes" (CLAUDE.md §3). Correspondence
+- Exact predicates only; NO epsilon/long-double "robustness fixes" (AGENTS.md §3). Correspondence
   geometry (ray-polyline intersections) may construct points: snap-round <=1 cell (v2-relax) and
   re-check containment with exact orient2d.
 - The estimator bandwidth story (117 part 3): a global constant does not transfer across charts;

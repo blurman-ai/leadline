@@ -15,7 +15,7 @@ Adapted from archcheck project for leadline's document model (stages + gates).
 
 **Files managed by this skill:** `backlog/*`.
 **Files under `/status-review`:** `TIMELOG.md`, `DECISIONS.md`, `THIRD_PARTY.md`, `gates/`. No overlap.
-**This skill does NOT edit** `BRIEF.md` / `CLAUDE.md` / `GLOSSARY.md` / spec / framing.
+**This skill does NOT edit** `BRIEF.md` / `AGENTS.md` / `GLOSSARY.md` / spec / framing.
 
 ## Steps
 
@@ -42,7 +42,7 @@ Adapted from archcheck project for leadline's document model (stages + gates).
      a stage N task is blocked until stage N−1's gate image exists.
    - **Is there real analysis or is it a template with no content.**
    - **Clean-room flag:** a task requiring a method without a public source is marked
-     `needs-citation` — this is not quick_win, it is a stop point (see CLAUDE.md §1).
+     `needs-citation` — this is not quick_win, it is a stop point (see AGENTS.md §1).
 
 3. **Find stale items:**
    - Files with no updates for > 30 days (per `git log`).
@@ -75,7 +75,7 @@ Adapted from archcheck project for leadline's document model (stages + gates).
 ## What it does NOT do
 
 - Does not edit `TIMELOG.md` / `DECISIONS.md` / `THIRD_PARTY.md` / `gates/` — that is `/status-review`.
-- Does not edit `BRIEF.md` / `CLAUDE.md` / `GLOSSARY.md` — that is design / framing.
+- Does not edit `BRIEF.md` / `AGENTS.md` / `GLOSSARY.md` — that is design / framing.
 - Does not move tasks between `new/` / `wip/` / `completed/` itself — only proposes.
 - Does not commit. Only writes to `backlog/backlog_review.md` and shows summary.
 - Does not run build / tests / render.

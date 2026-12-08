@@ -47,7 +47,7 @@ adjusts the tier only after re-opening the code, and says so — never re-guesse
 `/backlog-review`).
 
 Gate rule: task for stage N does not start until there is a gate image for stage N−1.
-Method without public source → `needs-citation`, this is a stop point (CLAUDE.md §1).
+Method without public source → `needs-citation`, this is a stop point (AGENTS.md §1).
 
 ## Current milestone
 
