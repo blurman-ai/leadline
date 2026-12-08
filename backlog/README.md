@@ -23,6 +23,9 @@ or via skills (`/backlog-review` only proposes, doesn't move).
   the result as a revised target in `DECISIONS.md` or after follow-up work meets the original target.
 - In orchestrated waves, a ticket is integrated only after the pushed `master` head has a completed green
   GitHub CI run (`gh run list` / `gh run view`). Local Debug `ctest` is necessary but not sufficient.
+- Shape/insertion promotion is never accepted merely because the variant is not worse than naive. The
+  report must include the geometry-only insertion control and must separate mesh-resolution effects from
+  height-evidence effects. Coplanar P1 insertion is resolution scaffolding, not a geomorphology result.
 
 ## Task header
 

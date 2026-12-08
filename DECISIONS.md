@@ -5,6 +5,37 @@ public source is not accepted (clean-room, CLAUDE.md §1) — a stop is placed i
 
 ---
 
+## 2026-12-08 — Architectural drift: coplanar insertion is not geomorphology (#190/#191)
+
+**Finding.** The project did build derivative-aware surface machinery — least-squares vertex gradients,
+edge-Hermite/Nielson, Clough–Tocher C1, and anti-ringing gradient tension on 2026-06-21 (`13ca5d2`,
+`d8140a6`, `cb33b06`, `79df7b8`, `e1f0139`). It then drifted out of the product insertion path. On
+2026-12-03 the insertion-zoo cleanup (`a0cf37c`) explicitly kept Coons and Clough–Tocher quarantined as
+surface/validation machinery, not insertion operators. The canonical scheduler (`54249e4`, #153) shipped
+`CoarseFace` with barycentric P1 height — surface-preserving resolution scaffolding with zero shape benefit —
+plus only `FlatEar` as a non-P1 strip-profile source. That scheduler became the default (`b2f1d95`) after a
+tiny/noise-level corpus win even though the geometry-only `coarseonly` control explained much of it.
+`profileSpanning` (`4fa6281`) later added a non-P1 height source, but only under narrow strip/sounding/face
+conditions. Display/export paths sometimes used Clough–Tocher while production contour slicing read the TIN
+directly, so derivative-aware display machinery could be mistaken for derivative-aware product insertion.
+
+**Decision / invariant.** A coplanar P1 insertion is mesh-resolution scaffolding, never a geomorphology
+mechanism. Shape-bearing insertion heights must carry explicit derivative-aware or geomorphological evidence —
+slope, normal, gradient, tangent, curvature, or a cited public spline/profile built from those quantities. The
+exact method may change, but the height-evidence class must be recorded per inserted point and auditable. A run
+whose inserted heights are all or nearly all coplanar must be reported as resolution-only, not as a successful
+shape reconstruction. Promotion evidence must include the geometry-only insertion control (`coarseonly`) and
+show benefit beyond it; “not worse than naive” is not evidence that a height mechanism earned its keep.
+
+**Consequence.** Stage 4 remains unclosed while #190 investigates the GR3CFQQK shelf/pit artifact. #191 is the
+corrective architecture ticket: make height evidence explicit, measure how much insertion is only coplanar
+resolution, and wire derivative-aware heights back into the canonical product path or record a precise blocker.
+
+**Public source.** No new method; this is an architecture/process correction. The underlying methods remain
+cited in their original entries.
+
+---
+
 ## 2026-12-08 — tune/hold-out corpus split and bootstrap promotion intervals (#167)
 
 **Decision.** Knob tuning and promotion are different measurements. `corpus/tune.txt` freezes the five
