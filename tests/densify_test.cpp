@@ -1,5 +1,9 @@
 #include <algorithm>
+#include <array>
 #include <cstddef>
+#include <sstream>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "cdt.h"
@@ -7,6 +11,7 @@
 #include "chart.h"
 #include "contour_extract.h"
 #include "densify.h"
+#include "interpolate/tension_surface.h"
 #include "point.h"
 #include "test_harness.h"
 #include "tin_field.h"
@@ -25,6 +30,8 @@ using leadline::IsoLevel;
 using leadline::Point;
 using leadline::Sounding;
 using leadline::SparseChart;
+using leadline::TensionOdtCache;
+using leadline::TensionSurfaceResult;
 using leadline::TinField;
 
 namespace
@@ -63,6 +70,33 @@ std::size_t totalSegs(const std::vector<IsoLevel> &isos)
 }
 
 double maxLevel(const std::vector<double> &v) { return v.empty() ? -1.0 : *std::max_element(v.begin(), v.end()); }
+
+// Exact structural equality of extracted isobaths: the .iso writer is deterministic, so equal levels
+// and equal double coordinates here are byte-identical output there.
+bool sameIso(const std::vector<IsoLevel> &a, const std::vector<IsoLevel> &b)
+{
+  if (a.size() != b.size())
+  {
+    return false;
+  }
+  for (std::size_t i = 0; i < a.size(); ++i)
+  {
+    if (a[i].level != b[i].level || a[i].segs.size() != b[i].segs.size())
+    {
+      return false;
+    }
+    for (std::size_t k = 0; k < a[i].segs.size(); ++k)
+    {
+      const auto &sa = a[i].segs[k];
+      const auto &sb = b[i].segs[k];
+      if (sa.ax != sb.ax || sa.ay != sb.ay || sa.bx != sb.bx || sa.by != sb.by)
+      {
+        return false;
+      }
+    }
+  }
+  return true;
+}
 
 } // namespace
 
@@ -163,4 +197,58 @@ LL_TEST(densify_deterministic)
       CHECK(a[i].segs[k].bx == b[i].segs[k].bx && a[i].segs[k].by == b[i].segs[k].by);
     }
   }
+}
+
+// #161: the registry owns exactly the four product surfaces, and the product default is frozen at
+// canonical until a hold-out gate report plus a DECISIONS entry promote another method.
+LL_TEST(surface_registry_is_complete_and_frozen_default)
+{
+  using leadline::surface::SurfaceMethod;
+  CHECK(leadline::surface::kDefaultSurfaceMethod == SurfaceMethod::Canonical);
+  const std::array<leadline::SurfaceMethodInfo, 4> &reg = leadline::surfaceMethodRegistry();
+  CHECK(reg[0].method == SurfaceMethod::Naive && std::string(reg[0].name) == "naive");
+  CHECK(reg[1].method == SurfaceMethod::Canonical && std::string(reg[1].name) == "canonical");
+  CHECK(reg[2].method == SurfaceMethod::Strip && std::string(reg[2].name) == "strip");
+  CHECK(reg[3].method == SurfaceMethod::Tension && std::string(reg[3].name) == "tension");
+  CHECK(leadline::findSurfaceMethod("naive") == &reg[0]);
+  CHECK(leadline::findSurfaceMethod("canonical") == &reg[1]);
+  CHECK(leadline::findSurfaceMethod("strip") == &reg[2]);
+  CHECK(leadline::findSurfaceMethod("tension") == &reg[3]);
+  CHECK(leadline::findSurfaceMethod("bogus") == nullptr);
+  CHECK(leadline::surfaceMethodInfo(SurfaceMethod::Tension).summaryPrefix == std::string("tension-"));
+}
+
+// #161 DoD: the CLI tension surface is the viewer worker's surface for the same chart/params. The
+// worker path is prepareTensionMesh -> solveTensionSurface; equality is exact, not tolerance-based,
+// so the deterministic .iso writer emits byte-identical bytes.
+LL_TEST(densify_surface_tension_matches_viewer_worker_pipeline)
+{
+  using leadline::surface::SurfaceMethod;
+  const SparseChart chart = leadline::readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");
+  leadline::SurfaceParams params;
+  params.tension.maxFreeNodes = 300;
+  params.tension.odtIters = 1;
+  params.tension.harmonicWarmIters = 20;
+  params.tension.pcgIters = 40;
+  const leadline::SurfaceBuild product = leadline::buildSurface(chart, SurfaceMethod::Tension, params);
+
+  CdtInput meshInput = cdtInputFromChart(chart);
+  ConstrainedTriangulation baseCt = delaunayConstrained(meshInput.nodes, meshInput.constraints);
+  leadline::resolveWallNodeDepth(leadline::buildDcel(baseCt), meshInput);
+  const TinField baseTin = buildTinField(std::move(baseCt), meshInput.depth);
+  const TensionOdtCache cache = leadline::prepareTensionMesh(baseTin, cdtInputFromChart(chart), chart, params.tension);
+  const TensionSurfaceResult viewer = leadline::solveTensionSurface(cache, baseTin, chart, params.tension);
+
+  REQUIRE(product.input.nodes == viewer.input.nodes);
+  REQUIRE(product.input.depth == viewer.input.depth);
+  std::vector<bool> viewerMask;
+  const std::vector<IsoLevel> expected =
+      leadline::sliceChartSurface(viewer.tin, chart, params.densify, params.adaptive, &viewerMask);
+  CHECK(product.landMask == viewerMask);
+  CHECK(sameIso(product.isobaths, expected));
+  std::ostringstream productBytes;
+  std::ostringstream viewerBytes;
+  leadline::writeIso(productBytes, product.isobaths, chart);
+  leadline::writeIso(viewerBytes, expected, chart);
+  CHECK(productBytes.str() == viewerBytes.str());
 }

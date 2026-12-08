@@ -1,5 +1,9 @@
 #pragma once
 
+#include <array>
+#include <cstdint>
+#include <ostream>
+#include <string>
 #include <vector>
 
 #include "chart.h"
@@ -7,6 +11,7 @@
 #include "interpolate/insert_scheduler.h"
 #include "interpolate/strip_refine.h"
 #include "interpolate/strip_relax.h"
+#include "interpolate/tension_surface.h"
 #include "stage4.h"
 #include "tin_field.h"
 
@@ -25,6 +30,66 @@ struct DensifyParams
   double sparseEdgeM = 500.0;
   int maxStride = 8;
 };
+
+// Product surface methods reachable through one registry. `Canonical` is the frozen default until a
+// hold-out gate report plus a DECISIONS entry promote another method (#161). The product enum lives
+// in `surface` because the Stage-4 estimator already owns leadline::SurfaceMethod.
+namespace surface
+{
+
+enum class SurfaceMethod : std::uint8_t
+{
+  Naive = 0,
+  Canonical = 1,
+  Strip = 2,
+  Tension = 3
+};
+
+constexpr SurfaceMethod kDefaultSurfaceMethod = SurfaceMethod::Canonical;
+
+} // namespace surface
+
+// Parameters shared by every surface build. Method-specific knobs live in the method's own params
+// struct so the registry entry point stays one signature; today only tension has CLI-visible knobs.
+struct SurfaceParams
+{
+  DensifyParams densify;
+  bool adaptive = true;
+  TensionSurfaceParams tension;
+};
+
+// One built product surface and the isobaths sliced from it. `detail` is the CLI summary tail; an
+// empty detail means the legacy terse naive summary. The land mask is the exact mask used by slicing.
+struct SurfaceBuild
+{
+  TinField tin;
+  CdtInput input;
+  int originalNodeCount = 0;
+  std::vector<IsoLevel> isobaths;
+  std::vector<bool> landMask;
+  std::string detail;
+};
+
+using SurfaceBuildFn = SurfaceBuild (*)(const SparseChart &, const SurfaceParams &);
+
+struct SurfaceMethodInfo
+{
+  surface::SurfaceMethod method;
+  const char *name;
+  const char *summaryPrefix;
+  SurfaceBuildFn build;
+};
+
+// The surface-method registry: naive, canonical, strip, tension. Lookup by enum or CLI name is
+// deterministic and contains no method branches at call sites.
+[[nodiscard]] const std::array<SurfaceMethodInfo, 4> &surfaceMethodRegistry();
+[[nodiscard]] const SurfaceMethodInfo &surfaceMethodInfo(surface::SurfaceMethod method);
+[[nodiscard]] const SurfaceMethodInfo *findSurfaceMethod(const std::string &name);
+
+// Single surface-build entry point: build the registered method surface, slice it with the shared
+// densify tail, and carry provenance/summary metadata back to the caller.
+[[nodiscard]] SurfaceBuild buildSurface(const SparseChart &chart, surface::SurfaceMethod method,
+                                        const SurfaceParams &params);
 
 // Base levels STRICTLY between adjacent chart source levels (step interval),
 // filtered by depth cap (level > maxDepth not emitted). Source levels are not
@@ -52,6 +117,10 @@ std::vector<IsoLevel> contourLevelsMasked(const TinField &tin, const std::vector
 // receives the land mask the slicing used, so checkIsobathInvariants need not build it again.
 std::vector<IsoLevel> sliceChartSurface(const TinField &tin, const SparseChart &chart, const DensifyParams &p,
                                         bool adaptive, std::vector<bool> *maskOut = nullptr);
+
+// The .iso byte contract, written with fixed precision and in deterministic level/segment order. Tests
+// compare these bytes directly; file opening stays at the CLI edge.
+void writeIso(std::ostream &out, const std::vector<IsoLevel> &isos, const SparseChart &chart);
 
 // The strip-densified product surface (#148): Stage-3 build -> #146 strip-aware refinement ->
 // #147 sounding-aware relaxation of the Steiner depths. input keeps the append-only node order, so
