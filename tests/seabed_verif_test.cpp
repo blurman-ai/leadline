@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "chart.h"
+#include "geomorph/contour_graph.h"
 #include "geomorph/skeleton.h"
 #include "quantizer.h"
 #include "seabed_verif.h"
@@ -25,6 +26,19 @@ SparseChart makeVerifChart(const VerifSeabedParams &p)
   opts.depareZmin = 2.0;
   opts.depareZmax = 10.0;
   return buildVerifChart(truth, p, quant, opts);
+}
+
+SparseChart makeBlindPitChart(const VerifSeabedParams &p)
+{
+  const GridSpec spec{201, 201, 0.0, 0.0, 5.0, 5.0};
+  const TruthField truth = sampleVerifSeabed(p, spec);
+  const Quantizer quant(1000.0, 0.0, 0.0);
+  ChartBuildOptions opts;
+  opts.levels = {2.0, 5.0, 10.0};
+  opts.soundingStep = 10;
+  opts.depareZmin = 2.0;
+  opts.depareZmax = 10.0;
+  return buildBlindPitVerifChart(truth, p, quant, opts);
 }
 
 } // namespace
@@ -145,6 +159,48 @@ LL_TEST(verif_pit_present_and_recoverable)
     bottomSounding = bottomSounding || (dx * dx + dy * dy <= p.pitSigma * p.pitSigma);
   }
   CHECK(bottomSounding); // a >10 m anchor inside the pit the contours cannot express
+}
+
+// #191 blind-pit variant: same truth and same closed 10 m ring, but no cartographic sounding inside
+// the pit footprint. This is the controlled shelf artifact case; the recoverable fixture above keeps
+// its bottom sounding and is deliberately not weakened.
+LL_TEST(verif_blind_pit_truth_clean)
+{
+  const VerifSeabedParams p;
+  const SparseChart normal = makeVerifChart(p);
+  const SparseChart blind = makeBlindPitChart(p);
+  const Quantizer quant(1000.0, 0.0, 0.0);
+
+  int inside = 0;
+  for (const Sounding &s : blind.soundings)
+  {
+    if (s.role == SoundingRole::Cartographic &&
+        verifPitFootprintContains(p, quant.toWorldX(s.pos.x), quant.toWorldY(s.pos.y)))
+    {
+      ++inside;
+    }
+  }
+  CHECK(inside == 0);
+  CHECK(blind.soundings.size() + 1 == normal.soundings.size()); // only the bottom sounding is withheld
+
+  const ContourGraph graph = buildContourGraph(blind);
+  bool closedPitRing = false;
+  for (const ContourLine &line : graph.lines)
+  {
+    if (line.level != 10.0 || !line.closed)
+    {
+      continue;
+    }
+    for (const Point &pt : line.pts)
+    {
+      if (verifPitFootprintContains(p, quant.toWorldX(pt.x), quant.toWorldY(pt.y)))
+      {
+        closedPitRing = true;
+      }
+    }
+  }
+  CHECK(closedPitRing);
+  CHECK(verifSeabedDepth(p, p.pitX, p.pitY) > 10.0); // hidden truth still dips below the ring
 }
 
 // The bank (author steer 2026-07-12: "в банке одна глубина, а не несколько"): a Gaussian shoal that

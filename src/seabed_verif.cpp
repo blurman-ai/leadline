@@ -67,6 +67,13 @@ TruthField sampleVerifSeabed(const VerifSeabedParams &p, const GridSpec &spec)
   return field;
 }
 
+bool verifPitFootprintContains(const VerifSeabedParams &p, double x, double y)
+{
+  const double dx = x - p.pitX;
+  const double dy = y - p.pitY;
+  return dx * dx + dy * dy < (1.6 * p.pitSigma) * (1.6 * p.pitSigma);
+}
+
 namespace
 {
 
@@ -120,9 +127,7 @@ void pushUnique(std::vector<Sounding> &out, const Sounding &s)
 
 bool inPit(const VerifSeabedParams &p, double x, double y)
 {
-  const double dx = x - p.pitX;
-  const double dy = y - p.pitY;
-  return dx * dx + dy * dy < (1.6 * p.pitSigma) * (1.6 * p.pitSigma);
+  return verifPitFootprintContains(p, x, y);
 }
 
 bool inBank(const VerifSeabedParams &p, double x, double y)
@@ -253,6 +258,20 @@ SparseChart buildVerifChart(const TruthField &truth, const VerifSeabedParams &p,
   addPitSounding(p, quant, chart.soundings);
   addBankSounding(p, quant, chart.soundings);
   addFairwaySoundings(p, quant, y1, chart.soundings);
+  return chart;
+}
+
+SparseChart buildBlindPitVerifChart(const TruthField &truth, const VerifSeabedParams &p, const Quantizer &quant,
+                                    const ChartBuildOptions &opts)
+{
+  SparseChart chart = buildVerifChart(truth, p, quant, opts);
+  const auto blindPitSounding = [&p, &quant](const Sounding &s)
+  {
+    return s.role == SoundingRole::Cartographic &&
+           verifPitFootprintContains(p, quant.toWorldX(s.pos.x), quant.toWorldY(s.pos.y));
+  };
+  chart.soundings.erase(std::remove_if(chart.soundings.begin(), chart.soundings.end(), blindPitSounding),
+                        chart.soundings.end());
   return chart;
 }
 
