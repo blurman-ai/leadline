@@ -82,13 +82,11 @@ InsertDemo buildInsertDemo(const leadline::SparseChart &chart, int passes)
   using namespace leadline;
   CdtInput in = collapseContourNeedles(cdtInputFromChart(chart)).input;
   ConstrainedTriangulation beforeCT = delaunayConstrained(in.nodes, in.constraints);
-  resolveWallNodeDepth(buildDcel(beforeCT), in);
   TinField before = buildTinField(beforeCT, in.depth);
   const std::size_t spanBefore = spanCount(collectSliverTris(before.ct.mesh, before.depth));
   const std::size_t n0 = in.nodes.size();
   CdtInput aug = refineSliverClustersIter(in, 10.0, 30.0, 0.05, passes);
   ConstrainedTriangulation afterCT = delaunayConstrained(aug.nodes, aug.constraints);
-  resolveWallNodeDepth(buildDcel(afterCT), aug);
   TinField after = buildTinField(afterCT, aug.depth);
   std::vector<std::array<int, 4>> remaining = collectSliverTris(after.ct.mesh, after.depth);
   return InsertDemo{std::move(before), std::move(after), std::move(aug), n0, spanBefore, std::move(remaining)};

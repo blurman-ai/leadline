@@ -76,7 +76,6 @@ Stage4Mesh buildRealMesh(const TruthField &truth, const std::vector<double> &lev
   SparseChart chart = buildSparseChart(truth, quant, opts); // NO wall (real DTM)
   CdtInput in = cdtInputFromChart(chart);
   ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
-  resolveWallNodeDepth(buildDcel(ct), in);
   TinField tin = buildTinField(ct, in.depth);
   Dcel dcel = buildDcel(tin.ct);
   AnisoParams ap;

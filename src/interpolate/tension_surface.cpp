@@ -1202,31 +1202,14 @@ void solveFieldInSpace(const GeomorphCtx &gctx, const CotanGraph &g, const std::
   transformPowerSpace(out.input.depth, zP1, origN, effPower, true);
 }
 
-struct WallDepthAudit
+int countWallNodes(const CdtInput &input)
 {
-  int wallNodes = 0;
-  int placeholders = 0;
-  int resolved = 0;
-};
-
-// Height-input contract of the spline: wall nodes are chart geometry, not generic seabed samples.
-// Apply the central untyped-wall rule here as well as in the naive base builder so no caller can pass a
-// fresh cdtInputFromChart copy without it. Until #192 types walls, all WALL nodes use coastline datum 0.
-WallDepthAudit resolveWallDepthContract(const TinField &baseTin, CdtInput &input)
-{
-  WallDepthAudit audit;
-  std::vector<double> before = input.depth;
-  for (std::size_t i = 0; i < input.wallNode.size(); ++i)
+  int out = 0;
+  for (const bool wall : input.wallNode)
   {
-    if (!input.wallNode[i])
-    {
-      continue;
-    }
-    ++audit.wallNodes;
-    audit.placeholders += before[i] == 0.0 ? 1 : 0;
+    out += wall ? 1 : 0;
   }
-  audit.resolved = resolveWallNodeDepth(buildDcel(baseTin.ct), input);
-  return audit;
+  return out;
 }
 
 void initializeHeightEvidence(TensionSurfaceResult &out, int origN)
@@ -1300,10 +1283,7 @@ TensionOdtCache prepareTensionMesh(const TinField &baseTin, const CdtInput &base
 {
   TensionOdtCache cache;
   cache.input = baseIn;
-  const WallDepthAudit wallAudit = resolveWallDepthContract(baseTin, cache.input);
-  cache.wallNodes = wallAudit.wallNodes;
-  cache.wallDepthPlaceholders = wallAudit.placeholders;
-  cache.wallDepthResolved = wallAudit.resolved;
+  cache.wallNodes = countWallNodes(cache.input);
   const int origN = static_cast<int>(baseIn.nodes.size());
   cache.originalNodes = origN;
   const Quantizer q(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
@@ -1333,8 +1313,6 @@ TensionSurfaceResult solveTensionSurface(const TensionOdtCache &cache, const Tin
   out.stats.originalNodes = cache.originalNodes;
   out.stats.freeNodes = cache.freeNodes;
   out.stats.wallNodes = cache.wallNodes;
-  out.stats.wallDepthPlaceholders = cache.wallDepthPlaceholders;
-  out.stats.wallDepthResolved = cache.wallDepthResolved;
   if (cache.freeNodes > 0)
   {
     const Quantizer q(chart.scaleX, chart.scaleY, chart.originX, chart.originY);

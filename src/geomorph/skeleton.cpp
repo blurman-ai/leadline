@@ -407,7 +407,6 @@ std::vector<AxisSegment> thalwegFromChart(const SparseChart &chart)
   scaffold.soundings.clear(); // geometry from bounding contours/walls only; soundings = depth, not shape
   CdtInput in = cdtInputFromChart(scaffold);
   ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
-  resolveWallNodeDepth(buildDcel(ct), in);
   const TinField tin = buildTinField(std::move(ct), in.depth);
   const Dcel dcel = buildDcel(tin.ct);
   LL_LOG("SKELETON", "scaffold: nodes=%zu faces=%zu", tin.ct.mesh.vertices.size(), tin.ct.mesh.triangles.size());

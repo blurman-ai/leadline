@@ -1,30 +1,33 @@
+#include <array>
+#include <cstddef>
+#include <fstream>
 #include <vector>
 
-#include "cdt.h"
 #include "cdt_input.h"
 #include "chart.h"
-#include "dcel.h"
+#include "densify.h"
 #include "point.h"
+#include "service/service_worker.h"
 #include "test_harness.h"
+#include "test_scratch.h"
 
-using leadline::buildDcel;
+using leadline::buildSurface;
 using leadline::CdtInput;
 using leadline::cdtInputFromChart;
-using leadline::ConstrainedTriangulation;
-using leadline::Dcel;
-using leadline::delaunayConstrained;
 using leadline::Point;
-using leadline::resolveWallNodeDepth;
+using leadline::readChart;
 using leadline::Sounding;
 using leadline::SparseChart;
+using leadline::SurfaceBuild;
+using leadline::SurfaceParams;
 using leadline::Wall;
+using leadline::WallType;
+using leadline::writeChart;
 
 namespace
 {
 
-// Sounding grid 5x5 (depth 10+i) on both sides of vertical wall x=250. Even with water evidence on
-// both sides, an untyped WALL must remain coastline datum 0 until #192 carries its source type.
-SparseChart wallChart()
+SparseChart wallChart(Wall wall)
 {
   SparseChart c;
   for (int j = 0; j < 5; ++j)
@@ -34,97 +37,154 @@ SparseChart wallChart()
       c.soundings.push_back(Sounding{Point{i * 100, j * 100}, 10.0 + i});
     }
   }
-  c.walls = {Wall{{Point{250, 50}, Point{250, 350}}}};
+  c.walls = {std::move(wall)};
   return c;
 }
 
-CdtInput resolvedInput()
+Wall verticalWall(WallType type, double drySideHeightM)
 {
-  CdtInput in = cdtInputFromChart(wallChart());
-  const ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
-  const Dcel d = buildDcel(ct);
-  resolveWallNodeDepth(d, in);
-  return in;
+  Wall wall{{Point{250, 50}, Point{250, 350}}};
+  wall.type = type;
+  wall.drySideHeightM = drySideHeightM;
+  return wall;
+}
+
+std::vector<double> originalWallDepths(const SurfaceBuild &surface)
+{
+  std::vector<double> out;
+  for (std::size_t i = 0; i < static_cast<std::size_t>(surface.originalNodeCount); ++i)
+  {
+    if (surface.input.wallNode[i])
+    {
+      out.push_back(surface.input.depth[i]);
+    }
+  }
+  return out;
+}
+
+void requireWallDepth(const std::vector<double> &depths, double expected)
+{
+  REQUIRE(!depths.empty());
+  for (const double depth : depths)
+  {
+    CHECK(depth == expected);
+  }
 }
 
 } // namespace
 
-// Untyped wall: input starts at datum 0 and resolution must not infer a neighbour depth.
-LL_TEST(wall_depth_untyped_walls_stay_at_zero_datum)
+// The chart format carries wall type and dry-side height; round-trip must preserve both rather than
+// re-inferring wall semantics downstream.
+LL_TEST(wall_type_and_height_roundtrip)
 {
-  CdtInput in = cdtInputFromChart(wallChart());
-  int wallIdx = -1;
-  for (std::size_t i = 0; i < in.wallNode.size(); ++i)
+  SparseChart chart = wallChart(verticalWall(WallType::Quay, 4.25));
+  const std::string path = lltest::scratchPath("wall_type_roundtrip.chart");
+  writeChart(chart, path);
+  const SparseChart back = readChart(path);
+  REQUIRE(back.walls.size() == 1);
+  CHECK(back.walls[0].type == WallType::Quay);
+  CHECK(back.walls[0].drySideHeightM == 4.25);
+}
+
+// Legacy untyped WALL blocks mean COALNE in the ENC corpus, so they assemble at the zero datum.
+LL_TEST(wall_depth_legacy_wall_is_coastline_zero)
+{
+  const std::string path = lltest::scratchPath("legacy_wall.chart");
   {
-    if (in.wallNode[i])
-    {
-      wallIdx = static_cast<int>(i);
-      break;
-    }
+    std::ofstream out(path);
+    out << "# leadline sparse chart v1\nMETA 1.0 0.0 0.0\nSOUNDING 3\n0 0 10\n200 0 12\n0 200 14\n"
+           "WALL 2\n100 0\n100 200\n";
   }
-  REQUIRE(wallIdx >= 0);
-  CHECK(in.depth[static_cast<std::size_t>(wallIdx)] == 0.0); // placeholder before fix
-
-  const std::vector<double> before = in.depth;
-  const ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
-  resolveWallNodeDepth(buildDcel(ct), in);
-
-  for (std::size_t i = 0; i < in.wallNode.size(); ++i)
+  const SparseChart chart = readChart(path);
+  REQUIRE(chart.walls.size() == 1);
+  CHECK(chart.walls[0].type == WallType::Coastline);
+  const CdtInput input = cdtInputFromChart(chart);
+  for (std::size_t i = 0; i < input.wallNode.size(); ++i)
   {
-    if (in.wallNode[i])
+    if (input.wallNode[i])
     {
-      CHECK(in.depth[i] == 0.0); // coastline datum, not inferred water depth
-    }
-    else
-    {
-      CHECK(in.depth[i] == before[i]); // non-wall unchanged
+      CHECK(input.depth[i] == 0.0);
     }
   }
 }
 
-// Determinism: two runs yield identical depths.
-LL_TEST(wall_depth_is_deterministic)
+// Input assembly is the single resolution point. Positive-up S-57 HEIGHT/VERLEN becomes a negative
+// positive-down depth before any triangulation, solver, viewer, or exporter can see the node.
+LL_TEST(wall_depth_quay_height_resolved_in_input_assembly)
 {
-  const CdtInput a = resolvedInput();
-  const CdtInput b = resolvedInput();
-  REQUIRE(a.depth.size() == b.depth.size());
-  for (std::size_t i = 0; i < a.depth.size(); ++i)
+  const SparseChart chart = wallChart(verticalWall(WallType::Quay, 3.0));
+  const CdtInput input = cdtInputFromChart(chart);
+  int wallNodes = 0;
+  for (std::size_t i = 0; i < input.wallNode.size(); ++i)
   {
-    CHECK(a.depth[i] == b.depth[i]);
-  }
-}
-
-// Regression for the #191 contract after the author's COALNE correction: when chart evidence exists only
-// on the wet side, the empty dry side is land at datum 0. The wall node must not inherit water depth.
-LL_TEST(wall_depth_empty_dry_side_stays_at_zero_datum)
-{
-  SparseChart c;
-  for (int y = 100; y <= 900; y += 100)
-  {
-    c.soundings.push_back(Sounding{Point{300, y}, 12.0});
-    c.soundings.push_back(Sounding{Point{450, y}, 14.0});
-  }
-  Wall w;
-  for (int y = 0; y <= 1000; y += 50)
-  {
-    w.line.push_back(Point{500, y});
-  }
-  c.walls = {w};
-
-  CdtInput in = cdtInputFromChart(c);
-  const ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
-  const Dcel d = buildDcel(ct);
-  const int resolved = resolveWallNodeDepth(d, in);
-  int walls = 0;
-  for (std::size_t i = 0; i < in.wallNode.size(); ++i)
-  {
-    if (!in.wallNode[i])
+    if (!input.wallNode[i])
     {
       continue;
     }
-    ++walls;
-    CHECK(in.depth[i] == 0.0);
+    ++wallNodes;
+    CHECK(input.depth[i] == -3.0);
   }
-  CHECK(walls > 0);
-  CHECK(resolved == 0);
+  CHECK(wallNodes == 2);
+}
+
+// Exact chart coincidences do not re-open the contract: a wall vertex is still the typed dry side even
+// when a sounding or contour initially created the same integer-grid coordinate.
+LL_TEST(wall_depth_wall_wins_exact_coordinate_coincidence)
+{
+  SparseChart chart = wallChart(verticalWall(WallType::Quay, 3.0));
+  chart.soundings.push_back(Sounding{Point{250, 50}, 12.0});
+  const CdtInput input = cdtInputFromChart(chart);
+  for (std::size_t i = 0; i < input.nodes.size(); ++i)
+  {
+    if (input.nodes[i] == Point{250, 50})
+    {
+      CHECK(input.wallNode[i]);
+      CHECK(input.depth[i] == -3.0);
+    }
+  }
+}
+
+// Every registry surface entry consumes the already-resolved contract. No surface path may repair or
+// reinterpret wall nodes after assembly.
+LL_TEST(wall_depth_all_surface_paths_preserve_typed_depth)
+{
+  const SparseChart chart = wallChart(verticalWall(WallType::Quay, 3.0));
+  SurfaceParams params;
+  params.tension.minSpacingM = 80.0;
+  params.tension.maxSpacingM = 160.0;
+  params.tension.maxFreeNodes = 100;
+  params.tension.odtIters = 0;
+  params.tension.harmonicWarmIters = 10;
+  params.tension.pcgIters = 20;
+  const std::array<leadline::surface::SurfaceMethod, 4> methods{
+      leadline::surface::SurfaceMethod::Naive, leadline::surface::SurfaceMethod::Canonical,
+      leadline::surface::SurfaceMethod::Strip, leadline::surface::SurfaceMethod::Tension};
+  for (const leadline::surface::SurfaceMethod method : methods)
+  {
+    const SurfaceBuild surface = buildSurface(chart, method, params);
+    requireWallDepth(originalWallDepths(surface), -3.0);
+  }
+}
+
+// The viewer worker consumes the same prepared input rather than patching wall depths later. Its
+// exported scene is the end-to-end evidence: with positive chart depths elsewhere, -3 can only be
+// the typed quay top converted by input assembly.
+LL_TEST(wall_depth_viewer_worker_export_carries_typed_quay_depth)
+{
+  const SparseChart chart = wallChart(verticalWall(WallType::Quay, 3.0));
+  const std::string chartPath = lltest::scratchPath("wall_worker.chart");
+  writeChart(chart, chartPath);
+
+  leadline::service::ServiceWorker worker;
+  const std::string prepared = worker.handleLine("{\"protocol\":1,\"id\":\"prep\",\"op\":\"prepare\",\"chart\":\"" +
+                                                 chartPath + "\",\"method\":\"tension\"}");
+  REQUIRE(prepared.find("\"ok\":true") != std::string::npos);
+  const std::string solved =
+      worker.handleLine("{\"protocol\":1,\"id\":\"solve\",\"op\":\"solve\",\"session\":\"p1\",\"tension\":{"
+                        "\"odtIters\":0,\"harmonicWarmIters\":10,\"pcgIters\":20}}");
+  REQUIRE(solved.find("\"ok\":true") != std::string::npos);
+  const std::string exported =
+      worker.handleLine("{\"protocol\":1,\"id\":\"export\",\"op\":\"export\",\"solve\":\"r1\"}");
+  REQUIRE(exported.find("\"ok\":true") != std::string::npos);
+  CHECK(exported.find("-3") != std::string::npos);
 }

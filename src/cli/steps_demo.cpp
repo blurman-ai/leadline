@@ -58,7 +58,6 @@ void writeStepsJs(const std::string &dir, const leadline::SparseChart &chart, co
   using namespace leadline;
   CdtInput cur = collapseContourNeedles(cdtInputFromChart(chart)).input;
   ConstrainedTriangulation baseCT = delaunayConstrained(cur.nodes, cur.constraints);
-  resolveWallNodeDepth(buildDcel(baseCT), cur);
   const TinField base = buildTinField(baseCT, cur.depth);
   const std::array<double, 6> bb = bboxOf(base.ct.mesh.vertices, base.depth, q);
   std::ofstream o(dir + "/steps_data.js");

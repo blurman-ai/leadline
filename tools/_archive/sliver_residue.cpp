@@ -161,10 +161,8 @@ int main(int argc, char **argv)
       const SparseChart chart = readChart(argv[i]);
       CdtInput in = collapseContourNeedles(cdtInputFromChart(chart)).input;
       ConstrainedTriangulation baseCT = delaunayConstrained(in.nodes, in.constraints);
-      resolveWallNodeDepth(buildDcel(baseCT), in);
       CdtInput aug = refineSliverClustersIter(in, kMinAngleDeg, 30.0, 0.05, 12);
       ConstrainedTriangulation afterCT = delaunayConstrained(aug.nodes, aug.constraints);
-      resolveWallNodeDepth(buildDcel(afterCT), aug);
       std::string name(argv[i]);
       name = name.substr(name.find_last_of('/') + 1);
       report(name, classify(afterCT.mesh, aug));

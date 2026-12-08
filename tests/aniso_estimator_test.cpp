@@ -39,7 +39,6 @@ Mesh analyticMesh()
   chart.walls.push_back(buildWall(params, quant));
   CdtInput in = cdtInputFromChart(chart);
   ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
-  resolveWallNodeDepth(buildDcel(ct), in);
   TinField tin = buildTinField(ct, in.depth);
   Dcel d = buildDcel(tin.ct);
   AnisoField af = buildAnisoField(tin, d, AnisoParams{});

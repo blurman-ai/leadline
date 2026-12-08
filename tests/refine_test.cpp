@@ -53,7 +53,7 @@ TinField makeSlope()
 }
 
 // Real pipeline from an analytic seabed (like gate / probe). Returns TIN and CdtInput aligned
-// by indices (in.nodes == ct.mesh.vertices; resolveWallNodeDepth changes depth only).
+// by indices (in.nodes == ct.mesh.vertices; wall depth is fixed during input assembly).
 struct Analytic
 {
   TinField tin;
@@ -71,7 +71,6 @@ Analytic makeAnalytic()
   chart.walls.push_back(buildWall(SeabedParams{}, quant));
   CdtInput in = cdtInputFromChart(chart);
   const ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
-  resolveWallNodeDepth(buildDcel(ct), in);
   return Analytic{buildTinField(ct, in.depth), std::move(in)};
 }
 

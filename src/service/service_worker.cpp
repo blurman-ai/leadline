@@ -237,9 +237,7 @@ std::string preparedCacheKey(const ServiceWorker::PreparedKey &key)
 TinField buildBaseTin(const CdtInput &input)
 {
   ConstrainedTriangulation ct = delaunayConstrained(input.nodes, input.constraints);
-  CdtInput resolved = input;
-  resolveWallNodeDepth(buildDcel(ct), resolved);
-  return buildTinField(std::move(ct), resolved.depth);
+  return buildTinField(std::move(ct), input.depth);
 }
 
 ServiceWorker::PreparedChart buildPrepared(const ServiceWorker::PreparedKey &key)
@@ -278,7 +276,7 @@ void addChartBreaks(SceneProbe &probe, const SparseChart &chart, const Quantizer
   std::vector<Vec3> walls;
   for (const Wall &w : chart.walls)
     for (std::size_t i = 1; i < w.line.size(); ++i)
-      appendVec3(walls, q, w.line[i - 1], w.line[i], 0.0);
+      appendVec3(walls, q, w.line[i - 1], w.line[i], wallDryDepth(w));
   if (!walls.empty())
     probe.addSegments(walls, Attr{"map/walls", "#f59e0b", 2.0, {}});
   std::vector<Vec3> land;

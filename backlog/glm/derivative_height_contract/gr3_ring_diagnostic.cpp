@@ -106,7 +106,6 @@ int main(int argc, char **argv)
 
   CdtInput input = cdtInputFromChart(chart);
   ConstrainedTriangulation ct = delaunayConstrained(input.nodes, input.constraints);
-  resolveWallNodeDepth(buildDcel(ct), input);
   const TinField baseTin = buildTinField(std::move(ct), input.depth);
   const TensionSurfaceParams params;
   const TensionOdtCache cache = prepareTensionMesh(baseTin, cdtInputFromChart(chart), chart, params);

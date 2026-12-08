@@ -101,7 +101,6 @@ Scene buildScene()
 
   CdtInput in = cdtInputFromChart(chart);
   const ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
-  resolveWallNodeDepth(buildDcel(ct), in);
   TinField tin = buildTinField(ct, in.depth);
   Dcel dcel = buildDcel(tin.ct);
   AnisoField af = buildAnisoField(tin, dcel, AnisoParams{});

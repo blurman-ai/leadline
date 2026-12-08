@@ -127,7 +127,6 @@ int main()
   sp.tension.maxFreeNodes = 12000;
   CdtInput baseInput = cdtInputFromChart(chart);
   ConstrainedTriangulation baseCt = delaunayConstrained(baseInput.nodes, baseInput.constraints);
-  resolveWallNodeDepth(buildDcel(baseCt), baseInput);
   TinField baseTin = buildTinField(std::move(baseCt), baseInput.depth);
   printSchedulerZeroDiagnostic(chart, sp);
   for (surface::SurfaceMethod m : {surface::SurfaceMethod::Naive, surface::SurfaceMethod::Canonical,
