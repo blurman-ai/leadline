@@ -17,6 +17,7 @@
 #include "geomorph/bank_pit.h"
 #include "geomorph/segment_index.h"
 #include "geomorph/skeleton.h"
+#include "interpolate/closed_contour_guide.h"
 #include "interpolate/depare_index.h"
 #include "interpolate/sample.h"
 #include "interpolate/strip_common.h"
@@ -999,6 +1000,10 @@ void applyOneBankLift(const GeomorphCtx &gctx, const CotanGraph &g, const BankLi
     const double wt = w * g.rowSum[i] * invL2;
     pen.diag[i] += wt;
     pen.rhs[i] += wt * std::pow(std::max(0.0, bankDomeAt(*gctx.baseTin, lift, pt)), gctx.effPower);
+    if (!out.heightEvidence.empty())
+    {
+      out.heightEvidence[i] |= height_evidence::kBankPitGuidance;
+    }
   }
 }
 
@@ -1125,6 +1130,47 @@ void transformPowerSpace(std::vector<double> &depth, const std::vector<double> &
     depth[i] = std::pow(std::max(0.0, depth[i]), invP);
 }
 
+void applyClosedContourTargets(const GeomorphCtx &gctx, const CotanGraph &g, const ClosedContourGuidance &guide,
+                               TensionSurfaceResult &out, FcPenalty &pen)
+{
+  const double invL2 = 1.0 / std::max(1.0, g.medianEdgeM * g.medianEdgeM);
+  for (std::size_t i = 0; i < guide.guided.size(); ++i)
+  {
+    if (!guide.guided[i])
+    {
+      continue;
+    }
+    const double targetWork = std::pow(std::max(0.0, guide.targetDepth[i]), gctx.effPower);
+    const double wt = gctx.params->closedContourWeight * g.rowSum[i] * invL2;
+    pen.diag[i] += wt;
+    pen.rhs[i] += wt * targetWork;
+    if (!out.heightEvidence.empty())
+    {
+      out.heightEvidence[i] |= height_evidence::kClosedContourDerivative;
+    }
+  }
+}
+
+// Continue the measured exterior derivative into a closed single-rung pocket as a soft target.
+// The solve remains free to reconcile it with smoothness, contour-normal, bank, bracket, and DEPARE terms.
+void addClosedContourGuidance(const GeomorphCtx &gctx, const CotanGraph &g, TensionSurfaceResult &out, FcPenalty &pen)
+{
+  const TensionSurfaceParams &p = *gctx.params;
+  if (p.closedContourWeight <= 1e-9)
+  {
+    return;
+  }
+  const ClosedContourGuidance guide =
+      detectClosedContourGuidance(*gctx.baseTin, *gctx.chart, *gctx.q, out.input, out.stats.originalNodes);
+  out.stats.closedContourPockets = guide.pockets;
+  out.stats.closedContourNodes = guide.nodes;
+  if (guide.nodes == 0)
+  {
+    return;
+  }
+  applyClosedContourTargets(gctx, g, guide, out, pen);
+}
+
 void solveFieldInSpace(const GeomorphCtx &gctx, const CotanGraph &g, const std::vector<double> &zP1, double effPower,
                        TensionSurfaceResult &out)
 {
@@ -1138,11 +1184,16 @@ void solveFieldInSpace(const GeomorphCtx &gctx, const CotanGraph &g, const std::
     solveAmle(buildDistAdj(g, out.input.nodes, *gctx.q), origN, p.amleIters, out.input.depth);
   const std::vector<bool> zeroCurv =
       (p.navierContours || p.fcNormalWeight > 0.0) ? constrainedVertexMask(out.input, origN) : std::vector<bool>{};
-  FcPenalty fc = p.fcNormalWeight > 0.0 ? buildFcPenalty(g, out.input, *gctx.q, zWorkInit, p) : FcPenalty{};
+  FcPenalty fc{std::vector<double>(out.input.nodes.size(), 0.0), std::vector<double>(out.input.nodes.size(), 0.0)};
+  if (p.fcNormalWeight > 0.0)
+  {
+    fc = buildFcPenalty(g, out.input, *gctx.q, zWorkInit, p);
+  }
+  GeomorphCtx g2 = gctx;
+  g2.effPower = effPower;
+  addClosedContourGuidance(g2, g, out, fc);
   if (p.bankWeight > 1e-9 || p.thalwegWeight > 1e-9)
   {
-    GeomorphCtx g2 = gctx;
-    g2.effPower = effPower;
     addBankPitGuidance(g2, g, out, fc);
   }
   const double lt = std::max(1.0, p.tensionScale * g.medianEdgeM);
@@ -1182,6 +1233,49 @@ WallDepthAudit resolveWallDepthContract(const TinField &baseTin, CdtInput &input
   return audit;
 }
 
+void initializeHeightEvidence(TensionSurfaceResult &out, int origN)
+{
+  out.heightEvidence.assign(out.input.nodes.size(), 0);
+  for (std::size_t i = static_cast<std::size_t>(origN); i < out.heightEvidence.size(); ++i)
+  {
+    out.heightEvidence[i] |= height_evidence::kTensionSpline;
+  }
+}
+
+std::optional<DepareIndex> buildDepareClampIndex(const SparseChart &chart, const Quantizer &q, bool enabled,
+                                                 double medianEdgeM)
+{
+  if (!enabled)
+  {
+    return std::nullopt;
+  }
+  const std::vector<DeparePolygon> filtered = filterRedundantDepare(chart);
+  if (filtered.empty())
+  {
+    return std::nullopt;
+  }
+  return DepareIndex(filtered, q, std::max(250.0, 2.5 * medianEdgeM));
+}
+
+void clampAndAuditFreeDepths(TensionSurfaceResult &out, const std::vector<double> &zP1,
+                             const std::vector<double> &levels, const std::optional<DepareIndex> &depare)
+{
+  const ClampCtx ctx{&levels, &depare, &out.stats};
+  for (std::size_t i = static_cast<std::size_t>(out.stats.originalNodes); i < out.input.depth.size(); ++i)
+  {
+    clampOneFreeVertex(out.input.nodes[i], zP1[i], ctx, out.input.depth[i]);
+    if (std::abs(out.input.depth[i] - zP1[i]) <= height_evidence::kCoplanarEpsM)
+    {
+      ++out.stats.coplanarFreeNodes;
+      out.heightEvidence[i] |= height_evidence::kP1ResolutionOnly;
+    }
+    else
+    {
+      ++out.stats.nonP1FreeNodes;
+    }
+  }
+}
+
 void solveAndClampDepths(const GeomorphCtx &gctx, const ConstrainedTriangulation &ct, TensionSurfaceResult &out)
 {
   const int origN = out.stats.originalNodes;
@@ -1196,16 +1290,10 @@ void solveAndClampDepths(const GeomorphCtx &gctx, const ConstrainedTriangulation
   const std::vector<double> levels = strip_detail::ladderLevels(*gctx.chart);
   const bool useAdaptive = p.adaptiveDepthPower && std::abs(p.depthPower - 1.0) <= 1e-6;
   const double effPower = useAdaptive ? estimateAdaptiveDepthPower(g, out.input, *gctx.q, zP1, levels) : p.depthPower;
+  initializeHeightEvidence(out, origN);
   solveFieldInSpace(gctx, g, zP1, effPower, out);
-  const std::vector<DeparePolygon> filteredDepare =
-      p.depareClamp ? filterRedundantDepare(*gctx.chart) : std::vector<DeparePolygon>{};
-  const double depareCell = std::max(250.0, 2.5 * g.medianEdgeM);
-  const std::optional<DepareIndex> depare =
-      !filteredDepare.empty() ? std::optional<DepareIndex>(DepareIndex(filteredDepare, *gctx.q, depareCell))
-                              : std::nullopt;
-  const ClampCtx ctx{&levels, &depare, &out.stats};
-  for (std::size_t i = static_cast<std::size_t>(origN); i < out.input.depth.size(); ++i)
-    clampOneFreeVertex(out.input.nodes[i], zP1[i], ctx, out.input.depth[i]);
+  const std::optional<DepareIndex> depare = buildDepareClampIndex(*gctx.chart, *gctx.q, p.depareClamp, g.medianEdgeM);
+  clampAndAuditFreeDepths(out, zP1, levels, depare);
   out.tin = buildTinField(ct, out.input.depth);
 }
 

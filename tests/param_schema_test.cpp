@@ -45,7 +45,7 @@ LL_TEST(param_schema_round_trip_hash_is_stable)
   const std::string tensionHash =
       leadline::params::canonicalSurfaceParamsHash(leadline::surface::SurfaceMethod::Tension, params);
   CHECK(canonicalHash == "b51139895cd46208");
-  CHECK(tensionHash == "1f8eaa33206c2039");
+  CHECK(tensionHash == "720bbfdb89cb18cd");
   CHECK(canonicalHash ==
         leadline::params::canonicalSurfaceParamsHash(leadline::surface::SurfaceMethod::Canonical, params));
 

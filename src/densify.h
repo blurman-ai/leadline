@@ -70,6 +70,8 @@ struct SurfaceBuild
   std::vector<IsoLevel> isobaths;
   std::vector<bool> landMask;
   std::string detail;
+  TensionSurfaceStats tensionStats;         // zero for non-tension methods
+  std::vector<std::uint8_t> heightEvidence; // tension: height_evidence bits, empty otherwise
 };
 
 using SurfaceBuildFn = SurfaceBuild (*)(const SparseChart &, const SurfaceParams &);
@@ -166,6 +168,7 @@ struct CanonicalSurface
   CdtInput input;
   int originalNodeCount = 0;
   SchedulerStats stats;
+  std::vector<std::uint8_t> heightEvidence;
 };
 
 // Build the canonical surface from a chart. Deterministic: identical input gives the same

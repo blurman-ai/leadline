@@ -705,6 +705,18 @@ LL_TEST(densify_canonical_is_the_chart_plus_insertions)
   CHECK(surface.stats.inserted > 50);
   CHECK(surface.stats.insertedCoarse + surface.stats.insertedEars == surface.stats.inserted);
   CHECK(static_cast<int>(surface.input.nodes.size()) == surface.originalNodeCount + surface.stats.inserted);
+  int coarseEvidence = 0;
+  int stripEvidence = 0;
+  int unclassified = 0;
+  for (std::size_t i = static_cast<std::size_t>(surface.originalNodeCount); i < surface.heightEvidence.size(); ++i)
+  {
+    coarseEvidence += (surface.heightEvidence[i] & height_evidence::kCoarseP1) != 0 ? 1 : 0;
+    stripEvidence += (surface.heightEvidence[i] & height_evidence::kHormannStrip) != 0 ? 1 : 0;
+    unclassified += surface.heightEvidence[i] == 0 ? 1 : 0;
+  }
+  CHECK(coarseEvidence == surface.stats.insertedCoarse);
+  CHECK(stripEvidence == surface.stats.insertedEars);
+  CHECK(unclassified == 0);
   CHECK(std::equal(naive.nodes.begin(), naive.nodes.end(), surface.input.nodes.begin()));
   CHECK(std::equal(naive.depth.begin(), naive.depth.end(), surface.input.depth.begin()));
   const IsobathInvariantStats iso = checkIsobathInvariants(surface.tin, chart, isos);

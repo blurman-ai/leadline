@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 #include <iomanip>
+#include <map>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -257,6 +258,41 @@ std::vector<IsoLevel> densifyChartStrip(const SparseChart &chart, const DensifyP
   return sliceChartSurface(surfaceOut.tin, chart, p, adaptive, maskOut);
 }
 
+namespace
+{
+
+std::map<std::pair<std::int64_t, std::int64_t>, std::size_t> insertedNodeIndex(const CanonicalSurface &surface)
+{
+  std::map<std::pair<std::int64_t, std::int64_t>, std::size_t> out;
+  for (std::size_t i = static_cast<std::size_t>(surface.originalNodeCount); i < surface.input.nodes.size(); ++i)
+  {
+    out[{surface.input.nodes[i].x, surface.input.nodes[i].y}] = i;
+  }
+  return out;
+}
+
+void assignCanonicalHeightEvidence(const InsertScheduler &sched, CanonicalSurface &surface)
+{
+  surface.heightEvidence.assign(surface.input.nodes.size(), 0);
+  const std::map<std::pair<std::int64_t, std::int64_t>, std::size_t> nodeIndex = insertedNodeIndex(surface);
+  for (const AuditRow &row : sched.audit())
+  {
+    if (row.event != AuditEvent::Inserted)
+    {
+      continue;
+    }
+    const auto it = nodeIndex.find({static_cast<std::int64_t>(row.x), static_cast<std::int64_t>(row.y)});
+    if (it != nodeIndex.end())
+    {
+      surface.heightEvidence[it->second] |= row.kind == InsertKind::CoarseFace
+                                                ? (height_evidence::kCoarseP1 | height_evidence::kP1ResolutionOnly)
+                                                : height_evidence::kHormannStrip;
+    }
+  }
+}
+
+} // namespace
+
 CanonicalSurface buildCanonicalSurface(const SparseChart &chart, const SchedulerParams &params)
 {
   const CdtInput in = cdtInputFromChart(chart);
@@ -276,6 +312,7 @@ CanonicalSurface buildCanonicalSurface(const SparseChart &chart, const Scheduler
   out.input = sched.input();
   out.originalNodeCount = sched.originalNodeCount();
   out.stats = sched.stats();
+  assignCanonicalHeightEvidence(sched, out);
   return out;
 }
 
@@ -311,9 +348,15 @@ SurfaceBuild buildStripEntry(const SparseChart &chart, const SurfaceParams &para
   SurfaceBuild out;
   out.isobaths = densifyChartStrip(chart, params.densify, params.densify.adaptive, strip, &out.landMask);
   out.originalNodeCount = strip.originalNodeCount;
-  out.detail = "refined " + std::to_string(strip.refine.inserted) + ", relaxed " + std::to_string(strip.relax.relaxed);
+  out.detail = "refined " + std::to_string(strip.refine.inserted) + ", relaxed " + std::to_string(strip.relax.relaxed) +
+               ", hormann-strip " + std::to_string(strip.refine.inserted);
   out.input = std::move(strip.input);
   out.tin = std::move(strip.tin);
+  out.heightEvidence.assign(out.input.nodes.size(), 0);
+  for (std::size_t i = static_cast<std::size_t>(out.originalNodeCount); i < out.heightEvidence.size(); ++i)
+  {
+    out.heightEvidence[i] |= height_evidence::kHormannStrip;
+  }
   return out;
 }
 
@@ -325,10 +368,11 @@ SurfaceBuild buildCanonicalEntry(const SparseChart &chart, const SurfaceParams &
   out.isobaths = sliceChartSurface(canonical.tin, chart, params.densify, params.densify.adaptive, &out.landMask);
   const SchedulerStats &st = canonical.stats;
   out.originalNodeCount = canonical.originalNodeCount;
-  out.detail = "inserted " + std::to_string(st.inserted) + ": coarse " + std::to_string(st.insertedCoarse) + ", ears " +
-               std::to_string(st.insertedEars);
+  out.detail = "inserted " + std::to_string(st.inserted) + ": coarse-p1 " + std::to_string(st.insertedCoarse) +
+               ", hormann-strip " + std::to_string(st.insertedEars);
   out.input = std::move(canonical.input);
   out.tin = std::move(canonical.tin);
+  out.heightEvidence = std::move(canonical.heightEvidence);
   return out;
 }
 
@@ -338,9 +382,17 @@ SurfaceBuild buildTensionEntry(const SparseChart &chart, const SurfaceParams &pa
   TensionSurfaceResult tension = buildTensionSurface(base.tin, cdtInputFromChart(chart), chart, params.tension);
   SurfaceBuild out;
   out.originalNodeCount = tension.stats.originalNodes;
-  out.detail = "free " + std::to_string(tension.stats.freeNodes) + ", pcg " + std::to_string(tension.stats.pcgItersRun);
+  const TensionSurfaceStats &ts = tension.stats;
+  out.detail = "free " + std::to_string(ts.freeNodes) + ", pcg " + std::to_string(ts.pcgItersRun) +
+               ", evidence nonP1 " + std::to_string(ts.nonP1FreeNodes) + "/" + std::to_string(ts.freeNodes) +
+               ", coplanar-p1 " + std::to_string(ts.coplanarFreeNodes) + ", closedct " +
+               std::to_string(ts.closedContourPockets) + "/" + std::to_string(ts.closedContourNodes) + ", clamps " +
+               std::to_string(ts.bracketClamped) + "/" + std::to_string(ts.depareClamped) + ", wall " +
+               std::to_string(ts.wallDepthResolved) + "/" + std::to_string(ts.wallDepthPlaceholders);
   out.input = std::move(tension.input);
   out.tin = std::move(tension.tin);
+  out.tensionStats = ts;
+  out.heightEvidence = std::move(tension.heightEvidence);
   sliceBuiltSurface(out, chart, params);
   return out;
 }
