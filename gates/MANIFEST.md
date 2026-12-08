@@ -116,7 +116,7 @@ It is **not yet an accepted gate**: the author eyeball verdict is pending, so St
 
 | Stage / ticket | File | sha256 of artifact | Source commit | Exact regeneration command | Date | Author verdict / current status |
 |---|---|---|---|---|---|---|
-| Stage 4 closure / #172 | `gates/stage4_headline.png` | `b9f1be9033befd8a771b913e1f71de31abefddfb96db4ba9f46aca1e275b41dd` | `ff58447` | see "172 — Stage-4 closure headline" in Expanded commands | 2026-12-08 | PENDING — author eyeball verdict outstanding. Regenerated 2026-12-08 on post-#191 canonical (insertion heights now mostly non-P1); the caption marks the #170 shape/guard numbers as pending refresh because the frozen pre-#191 corpus numbers measured the old canonical and #170 is being rerun. The canonical default is unchanged. |
+| Stage 4 closure / #172 | `gates/stage4_headline.png` | `bafd89894107619987e4db6856e7c803aac59d459d979fc6f7f0c00cdd00cc95` | `ff58447` | see "172 — Stage-4 closure headline" in Expanded commands | 2026-12-08 | PENDING — author eyeball verdict outstanding. Regenerated 2026-12-09 on post-wall canonical (d3418b7, after #192 typed walls); measured numerically identical to the post-#191 pre-wall export on all three scenes at print precision (wall nodes were already zero-datum pre-#192), with only the wall-accounting format in STATS changing — so the post-#191/pre-wall render is superseded context, not a different surface. The caption marks the #170 shape/guard numbers as pending refresh because no authoritative post-wall #170 corpus evidence exists yet. The canonical default is unchanged. |
 
 ### 172 — Stage-4 closure headline (expanded commands)
 

@@ -127,3 +127,16 @@ integration head `13751b3`. Same deterministic scene set, windows, crop, and dis
 first render; naive/product/truth share each fixed window. The caption no longer quotes the frozen
 pre-#191 #170 corpus numbers as current: #170 is being rerun on the new canonical, so the caption line
 reads PENDING REFRESH until that evidence exists. The author eyeball verdict remains pending.
+
+
+## Evidence refresh note (2026-12-09, post-#192 typed walls)
+
+Regenerated on post-wall head `d3418b7`. Skeptic measurement: the exported rows are numerically
+identical to the post-#191/pre-wall export on all three scenes at print precision — only the META
+git_describe and the wall-accounting format in `STATS product_detail` differ (`wall zero-datum
+15535/15535` → `wall-nodes 16000` on GR3; tiny allocation shifts coarse-topo 4060→4061 on GR3 produce
+no measurable height change). Reason: wall nodes were already pinned to zero datum pre-#192 on these
+charts, so typed walls are a semantic/classification change that does not move the measured surface in
+these windows. zn≠zp divergence is unchanged: trench 240/241 (max 2.43 m), GR3 18/164 (max 10.03 m —
+broad depression remains visible), GR4 68/132 (max 1.54 m). Caption still PENDING REFRESH — no
+authoritative post-wall #170 corpus numbers exist yet. Author eyeball verdict remains pending.

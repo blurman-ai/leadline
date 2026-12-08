@@ -170,7 +170,7 @@ def caption_numbers():
     # The pre-#191 frozen #170 corpus numbers measured the OLD canonical and are stale for this figure.
     # #170 is being rerun on the post-#191 canonical in parallel; until that finishes the caption only
     # marks the numbers as pending refresh instead of quoting stale values as current.
-    return ("#170 shape/guard gate numbers: PENDING REFRESH on post-#191 canonical (rerun in progress); "
+    return ("#170 shape/guard gate numbers: PENDING REFRESH on post-wall canonical (rerun in progress); "
             "pre-#191 frozen values measured the old canonical and are not quoted here")
 
 
