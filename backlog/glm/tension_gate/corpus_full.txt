@@ -1,0 +1,20 @@
+# #170 full measurement corpus: the union of the frozen #167 tune and hold-out pairs.
+# Order is deterministic: tune.txt first, then holdout.txt. The promotion decision itself uses
+# corpus/holdout.txt; this file is the full-corpus context requested by #170.
+JP34NC8G__JP54NC8H
+GR3CFQQK__GR5QQK01
+GR4APP12__GR5V6K02
+AU439145__AU5CPT01
+US3EC08M__US5BALAD
+NO3B1208__NO5D1211
+NO3B1208__NO5D1311
+NO3B1208__NO5E1209
+JP44MONC__JP54MONC
+JP44MONC__JP54MOND
+JP34NC8G__JP54NC8J
+GR3CFQQK__GR5QQK08
+GR4APP12__GR5V6K03
+AU439145__AU5HAS01
+AU439145__AU5HIN01
+US3EC08M__US5BALAE
+US3EC08M__US5BALAF
