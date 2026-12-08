@@ -105,3 +105,44 @@ python3 tools/plot_headline.py data/gate_trail/stage4/headline_analytic.txt gate
   `BUILD_DIR`, `BUILD_TYPE`, `JOBS`, or `PYTHON` when needed.
 - The EMODnet conversion needs `rasterio`. If the selected Python does not have it, the script creates
   the ignored local virtualenv `data/gate_trail/venv-rasterio`; it never installs packages globally.
+
+## Stage-4 closure headline candidate (#172) — verdict PENDING
+
+This row is the Stage-4 closure figure required by BRIEF §6: four panels per scene (source chart,
+naive P1 isobaths, product isobaths with confidence hatching, truth isobaths) with one cross-section
+strip under each panel, on one synthetic-from-DTM scene (trench_80) and two real ENC crossband pairs.
+It is **not yet an accepted gate**: the author eyeball verdict is pending, so Stage 4 remains open and
+`headline_analytic.png` stays the historical diagnostic artifact until acceptance.
+
+| Stage / ticket | File | sha256 of artifact | Source commit | Exact regeneration command | Date | Author verdict / current status |
+|---|---|---|---|---|---|---|
+| Stage 4 closure / #172 | `gates/stage4_headline.png` | `e8f6d84c6f3ff7b84b4222fa5d6c5bc33276fb67f2188019545e75bf921e9d69` | `ff58447` | see "172 — Stage-4 closure headline" in Expanded commands | 2026-12-08 | PENDING — author eyeball verdict outstanding; agent evidence complete. Caption quotes frozen #170 corpus numbers (shape_geomean=0.9474 CI[0.8515,1.0264], guard_geomean=0.9152, guard_worst=1.0660); the #170 promote/keep-opt-in decision is also pending, so the canonical default is unchanged. |
+
+### 172 — Stage-4 closure headline (expanded commands)
+
+`scripts/regen_gates.sh` does not own this row yet (the script is outside #172's Touches); the exact
+commands are:
+
+```sh
+cmake --build build/release --target headline_stage4 -- -j4   # or build/debug; rows are identical, only wall time differs
+D=data/enc/crossband
+W=data/gate_trail/stage4_closure   # scratch rows directory (gitignored)
+mkdir -p "$W"
+./build/release/headline_stage4 --chart $D/trench_80.chart --truth-grid tests/fixtures/real/trench_80.grid \
+  --out $W/trench_80.rows --label trench_80 --surface canonical --interval 1 --max-depth 300
+./build/release/headline_stage4 --chart $D/GR3CFQQK.chart --truth-chart $D/GR5QQK01.chart \
+  --out $W/GR3CFQQK.rows --label GR3CFQQK --surface canonical
+./build/release/headline_stage4 --chart $D/GR4APP12.chart --truth-chart $D/GR5V6K02.chart \
+  --out $W/GR4APP12.rows --label GR4APP12 --surface canonical
+python3 tools/plot_headline_stage4.py \
+  --case trench_80=$W/trench_80.rows --case GR3CFQQK=$W/GR3CFQQK.rows \
+  --case "GR4APP12 (canonical≡naive heights here)"=$W/GR4APP12.rows \
+  --crop-m 0,4000,3500 --level-step 1,3,3 \
+  --out gates/stage4_headline.png
+```
+
+Determinism notes: row export is deterministic for fixed input charts and parameters (the rows carry
+the params hash and git describe in their META line). Wall time is tens of CPU-minutes per real-size
+scene at interval 1 m — the synthetic-isobath tail dominates, as already documented by the #170 corpus
+script. The final crop/level-step display constants are recorded here once the author accepts a layout;
+they are drawing-only choices over the exported rows.

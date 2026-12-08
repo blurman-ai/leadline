@@ -177,22 +177,27 @@ def main():
     parser.add_argument("--case", action="append", required=True, help="LABEL=rows-path, one per scene (max 3)")
     parser.add_argument("--out", required=True)
     parser.add_argument("--subtitle", default="")
-    parser.add_argument("--crop-m", type=float, default=0.0,
-                        help="display-only crop: square of this size centred on median exported sounding")
-    parser.add_argument("--level-step", type=int, default=1,
-                        help="display-only thinning: draw every Nth distinct isobath level")
+    parser.add_argument("--crop-m", default="0",
+                        help="display-only crop per case, comma list aligned with --case order "
+                             "(0 = full exported frame); square of this size centred on median exported sounding")
+    parser.add_argument("--level-step", default="1",
+                        help="display-only isobath thinning per case, comma list aligned with --case order")
     args = parser.parse_args()
+    crops = [float(v) for v in args.crop_m.split(",")]
+    steps = [int(v) for v in args.level_step.split(",")]
     cases = []
-    for spec in args.case:
+    for case_index, spec in enumerate(args.case):
         label, _, path = spec.partition("=")
         row = parse_rows(path)
         row["label"] = label
-        if args.level_step > 1:
+        crop_m = crops[case_index] if case_index < len(crops) else crops[-1]
+        level_step = steps[case_index] if case_index < len(steps) else steps[-1]
+        if level_step > 1:
             for tag in ("NAIVE", "PRODUCT", "TRUTH", "TRUTHCHART", "SRC"):
                 levels = sorted({e[1] for e in row["plan"][tag]})
-                keep = {lv for i, lv in enumerate(levels) if i % args.level_step == 0}
+                keep = {lv for i, lv in enumerate(levels) if i % level_step == 0}
                 row["plan"][tag] = [e for e in row["plan"][tag] if e[1] in keep]
-        if args.crop_m > 0.0:
+        if crop_m > 0.0:
             snd = row["soundings"]
             if snd:
                 xs = sorted(s[0] for s in snd)
@@ -201,7 +206,7 @@ def main():
             else:
                 cx = 0.5 * (row["meta"]["x0"] + row["meta"]["x1"])
                 cy = 0.5 * (row["meta"]["y0"] + row["meta"]["y1"])
-            half = 0.5 * args.crop_m
+            half = 0.5 * crop_m
             x0, x1 = cx - half, cx + half
             y0, y1 = cy - half, cy + half
             # stay inside the exported frame so the crop never shows unsampled space
