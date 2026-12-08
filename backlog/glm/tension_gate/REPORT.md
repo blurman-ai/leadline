@@ -1,234 +1,266 @@
-# #170 — tension_surface promotion gate, post-#191 / pre-#192 intermediate control
+# #170 — tension_surface promotion gate, post-#192 typed-wall corpus
 
 Audience: the author deciding whether `tension` becomes the product default in `#172`.
 
 ## Result
 
-`POST-#191 / PRE-#192 INTERMEDIATE CONTROL: dense tension is a diagnostic reference in this state, not a distinct default candidate; this is not final post-wall promotion evidence. Author decision pending.`
+`AUTHORITATIVE POST-WALL VERDICT: BLOCKED BY TYPED-INPUT GEOMETRY, NOT BY A TENSION SCORE.`
 
-This is not the author's promote/keep-opt-in/reject decision and not final post-#192 evidence. It is the
-analytical answer for the intermediate post-#191/pre-#192 state: canonical now uses the same derivative-aware tension height solve on a much smaller
-scheduler topology, and dense tension still does not clear the frozen #167 rule.
+The regenerated typed-wall corpus is the correct post-#192 input basis, but it does not produce a complete
+frozen verdict. AU439145 now ingests real `SLCONS` quays as hard constraints. At least one quay crosses a
+coastline constraint, and the current constrained CDT correctly rejects crossing constraints. Every AU439145
+cell therefore fails before surface construction. Because AU439145 is part of the frozen seven-chart
+hold-out, there is no authoritative shape CI or promote/keep/reject evidence row to hand to the author yet.
 
-## Wall-semantics status
+This is a semantic input/architecture failure exposed by #192, not a tension failure and not something this
+ticket smooths over by silently falling back to legacy untyped charts.
 
-This entire `corpus170_post191` run predates master `d3418b71a06f476d7109f2508910c8110960373a` (#192 typed
-walls). It is retained as a labelled intermediate/control for the post-#191 canonical architecture. Because
-#192 changes wall semantics and real-chart constraints, these numbers must not be quoted as final
-promotion evidence. The authoritative corpus must be rerun after the orchestrator fast-forwards this
-branch to the post-wall head.
+## Typed input regeneration
+
+The frozen shared inputs under `data/enc/crossband/` were not modified. They are legacy untyped (`WALL n`)
+and are now compatibility/control inputs only. The authoritative inputs were regenerated from the existing
+raw S-57 cells into the worktree-local real directory `data-local/crossband_typed/` with the current
+ingester:
+
+```sh
+OGR_S57_OPTIONS="SPLIT_MULTIPOINT=ON,ADD_SOUNDG_DEPTH=ON" \
+  /tmp/enc_venv_314/bin/python tools/enc_to_chart.py \
+  data/enc/crossband/CELL.000 data-local/crossband_typed/CELL.chart
+```
+
+All 24 required raw `.000` files are present; no frozen pair fell back to a legacy chart. Conversion used
+`pyogrio 0.13.0` with `geopandas` in a temporary venv because the older `/tmp/enc_venv` referenced by the
+ENC study no longer exists. All 24 conversions exited 0 with `collapsed=0`.
+
+Provenance:
+
+- [typed_input_conversion_post192.tsv](typed_input_conversion_post192.tsv) — raw/chart sizes and SHA-256,
+  coastline/quay line counts, collapse count for every cell;
+- [slcons_post192_audit.tsv](slcons_post192_audit.tsv) — raw S-57 `SLCONS` row counts and CATSLC 4/5/6
+  counts;
+- [quay_heights_post192.tsv](quay_heights_post192.tsv) — ingested quay heights;
+- [wall_overlap_post192.tsv](wall_overlap_post192.tsv) — assembled wall-node and overlap counts on the
+  seven coarse charts.
+
+After stripping only the `WALL` blocks, all 24 regenerated charts are byte-identical to the frozen legacy
+charts. Therefore the frozen contour/sounding/DEPARE input and the fixed review windows are unchanged; the
+post-wall delta is exactly wall typing plus newly ingested `SLCONS` lines.
+
+Every ingested quay in the frozen corpus uses the default 3 m top height because the retained source rows
+have neither `HEIGHT` nor `VERLEN`. Examples: AU439145 64/64 quays at 3 m, US3EC08M 320/320 at 3 m,
+JP44MONC 26/26 at 3 m, JP34NC8G 1/1 at 3 m.
+
+## Wall-semantics delta
+
+Two different post-#192 effects must not be conflated:
+
+1. **New SLCONS hard constraints.** Typed ingest adds quay lines that were absent from the legacy frozen
+   charts. On coarse charts this adds original nodes: JP34NC8G +14, AU439145 +198, US3EC08M +855,
+   JP44MONC +135. GR3CFQQK, GR4APP12, and NO3B1208 ingest no CATSLC 4/5/6 quays on the coarse side.
+2. **Coastline ownership/zeroing at shared vertices.** Post-#192 input assembly marks a coordinate shared
+   by a wall and a sounding/contour as a wall node. Pre-#192 those overlaps could remain non-wall and keep
+   positive water depths even though the wall constraint existed. This affects charts with zero quays too:
+   GR4APP12 has 915 overlaps with positive source depths, GR3CFQQK 465, NO3B1208 41.
+
+Assembled wall evidence on coarse charts:
+
+| coarse chart | coastline lines | quay lines | wall nodes | negative-depth wall nodes | overlap vertices | overlap positive-depth vertices |
+|---|---:|---:|---:|---:|---:|---:|
+| JP34NC8G | 445 | 1 | 26986 | 16 | 222 | 185 |
+| GR3CFQQK | 366 | 0 | 16000 | 0 | 465 | 465 |
+| GR4APP12 | 303 | 0 | 14711 | 0 | 915 | 915 |
+| AU439145 | 311 | 64 | 37392 | 239 | 82 | 24 |
+| US3EC08M | 525 | 320 | 144242 | 1099 | 83 | 3 |
+| NO3B1208 | 532 | 0 | 45795 | 0 | 41 | 41 |
+| JP44MONC | 179 | 26 | 3366 | 140 | 68 | 15 |
+
+Negative depths are the positive-up 3 m quay tops represented in the positive-down depth field. No positive
+water-depth wall node remains in the typed input assembly.
+
+## AU439145 crossing failure
+
+`tools/crossing_audit` on the typed AU439145 input reports 27 crossing constraint pairs: 24 contour/wall
+and 3 wall/wall. The other six coarse charts report zero crossings. Detailed output:
+[AU439145_typed_crossing_audit.log](AU439145_typed_crossing_audit.log); summary:
+[typed_crossing_summary.tsv](typed_crossing_summary.tsv).
+
+The first hard failure is explicit and reproducible:
+
+```text
+delaunayConstrained: crossing constraints unsupported (v1, single chart)
+inserting: wall v279622(50004756,146577160)-v279623(50323716,146541809)
+crosses:   wall v262451(50288598,146431570)-v262452(50311476,146547536)
+```
+
+The inserting segment is typed `QUAY` record index 315, height 3 m; the crossed segment is typed
+`COASTLINE` record index 251. All four variants fail identically because all surfaces share the same
+constrained base input. This is not a runtime flake. It means typed ingest can manufacture mutually
+crossing hard constraints from independently generalized published chart features; the current pipeline
+has no exact intersection/splitting semantics for them. Repair belongs outside #170.
+
+Because the failure occurs before surface construction, AU439145 has no post-wall surface cost or shape
+row. Its failure wall time is only the time needed to reach the CDT exception, not a surface-build cost.
 
 ## Harness and comparability
 
-The frozen benchmark is unchanged: `corpus_full.txt` is the deterministic union of `corpus/tune.txt` and
-`corpus/holdout.txt` (17 pair cells over 7 coarse charts), scored by the frozen #154/#167
-`summarize_corpus_154.py`. The post-#191 run is in `corpus170_post191/`; the pre-#191 run remains in
-`corpus170/` as superseded context. They are never mixed in one verdict.
+The frozen benchmark harness and spellings are unchanged. The authoritative run uses:
 
-Measured cells:
+```sh
+OUT=backlog/glm/tension_gate/corpus170_post192 \
+DATA=data-local/crossband_typed \
+JOBS=3 CAP_MB=6000 \
+bash backlog/glm/tension_gate/corpus_170.sh
+```
 
-| variant | exact bench spelling | post-#191 meaning |
+Variants:
+
+| variant | exact bench spelling | post-wall meaning |
 |---|---|---|
-| naive | `--variant naive` | no insertion baseline |
-| canonical | `--variant canonical` | product default: scheduler topology, Dean strip-profile allocation/evidence, budget 4096, derivative-aware tension height solve |
-| coarseonly | `--variant canonical --sched-coarse-only` | canonical restricted to coarse-face topology sources; still uses post-#191 evidence-bearing initial heights and the tension height solve |
-| tension | `--variant tension --tension-navier-contours --tension-adaptive-power --tension-fc-normal 4.0 --tension-curv-gain -0.5 --tension-aniso 1.0` | dense ODT topology plus the tensioned height solve |
+| naive | `--variant naive` | no insertion baseline over typed input |
+| canonical | `--variant canonical` | product default over typed input |
+| coarseonly | `--variant canonical --sched-coarse-only` | coarse-topology-source control over typed input; still tension-solved |
+| tension | `--variant tension --tension-navier-contours --tension-adaptive-power --tension-fc-normal 4.0 --tension-curv-gain -0.5 --tension-aniso 1.0` | dense ODT topology plus tensioned height solve |
 
-The coarse-only row is no longer the pre-#191 raw-P1/flip-control meaning. It is now a topology-source
-control, not a control that isolates the tension height solve. The causal raw-height/resolution controls
-belong to #191 and are cited only as context here.
+Every scoring cell uses `--densify-max-depth 0`. Plot rows use fixed centres from `plot_centers.tsv`; the
+centres remain valid because all non-wall chart content is unchanged. The fixed window affects visual rows,
+never scores.
 
-#191 also changed the naive baseline through the wall-depth contract. Therefore absolute pre/post means are
-not a like-for-like time series; only ratios within each epoch are comparable. That is one reason the old
-run is labelled superseded rather than merged into the new tables.
+The full frozen corpus was attempted: 68 cells, 17 pairs × 4 variants. Result: **56 successful cells,
+12 failed cells**. The 12 failures are exactly the three AU439145 pairs across all four variants. Every
+non-AU cell completed. Fixed cross-variant plot windows are internally consistent for all 14 successful
+pair plots.
 
-Every scoring cell uses `--densify-max-depth 0`; this suppresses only the unused synthetic-isobath emission
-tail. Plot rows use fixed centres from `plot_centers.tsv` (the frozen pre-#191 naive worst site for the
-same pair), so all four panels in a crop share the same plan window and section line. The fixed window
-changes only visual rows, never the scores.
+The frozen summarizer writes TSV rows, but its Markdown path is not failure-tolerant: with AU cells missing
+it raises `ValueError: cannot convert float NaN to integer`, leaving the full/tune/holdout Markdown files
+empty. That is a reporting limitation of the frozen tool under a failed corpus, not a score. To avoid
+inventing a replacement benchmark, the only generated Markdown summaries are explicitly labelled
+`*_no_au_diagnostic`; they use the same frozen summarizer and pair format after removing AU rows. They are
+useful diagnostics and are not the authoritative frozen verdict.
 
-## Post-#191 hold-out verdict
+## Post-wall measurements on successful cells
 
-All 48 hold-out cells are present and none failed. Exact generated evidence:
-[summary_holdout.md](corpus170_post191/summary_holdout.md) /
-[summary_holdout.tsv](corpus170_post191/summary_holdout.tsv).
+These rows are evidence about typed-wall impact, but they are **not** the frozen seven-chart verdict while
+AU439145 is absent.
 
-```text
-VERDICT variant=canonical shape_geomean=0.9594 shape_ci95=[0.9217,0.9927] shape_signs better=5 worse=2 unchanged=0 of=7 shape_charts_worse_than_+5%=0 guard_geomean=0.9849 guard_ci95=[0.9695,0.9959] guard_worst=1.0002 guard_measured_pairs=10 guard_unmeasured_pairs=2 guard_probe_blind_pairs=2 rule=MET
-VERDICT variant=coarseonly shape_geomean=0.9878 shape_ci95=[0.9613,1.0105] shape_signs better=4 worse=3 unchanged=0 of=7 shape_charts_worse_than_+5%=0 guard_geomean=0.9878 guard_ci95=[0.9751,0.9963] guard_worst=1.0006 guard_measured_pairs=10 guard_unmeasured_pairs=2 guard_probe_blind_pairs=1 rule=NOT MET
-VERDICT variant=tension shape_geomean=0.9405 shape_ci95=[0.8488,1.0147] shape_signs better=5 worse=2 unchanged=0 of=7 shape_charts_worse_than_+5%=1 guard_geomean=0.9700 guard_ci95=[0.9358,0.9894] guard_worst=1.0022 guard_measured_pairs=10 guard_unmeasured_pairs=2 guard_probe_blind_pairs=0 rule=NOT MET
-VSFLIP variant=canonical shape_geomean_over_coarseonly=0.9712 shape_ci95=[0.9556,0.9863] turn_geomean_over_coarseonly=0.9768 turn_ci95=[0.9616,0.9913]
-VSFLIP variant=tension shape_geomean_over_coarseonly=0.9521 shape_ci95=[0.8778,1.0178] turn_geomean_over_coarseonly=0.6851 turn_ci95=[0.5156,0.8702]
-CELLS present=48 of 48 failed=0
-```
+### Non-authoritative no-AU diagnostic
 
-In this pre-wall intermediate control, canonical passes the frozen hold-out rule and dense tension does not. Dense tension has the better positional
-shape point estimate (0.9405 versus canonical 0.9594), but its interval crosses 1.0 and AU439145 is 1.0616,
-worse than the +5% per-chart limit. Canonical's interval is below 1.0, no chart breaches +5%, and its worst
-guard ratio is 1.0002. Dense tension's guard tripwire is clean in this post-#191 hold-out run (worst 1.0022),
-so the blocker is the shape rule, not a guard catastrophe.
-
-Per-chart hold-out hidden-rung ratios to naive:
-
-| coarse chart | canonical | tension |
-|---|---:|---:|
-| NO3B1208 | 0.9776 | 0.9717 |
-| JP44MONC | 0.9325 | 1.0420 |
-| JP34NC8G | 0.9832 | 0.8971 |
-| GR3CFQQK | 1.0142 | 0.9857 |
-| GR4APP12 | 0.8663 | 0.7112 |
-| AU439145 | 1.0105 | 1.0616 |
-| US3EC08M | 0.9399 | 0.9630 |
-
-The important comparison is no longer “insertion versus no insertion”. Canonical already uses the tensioned
-height solve. Dense tension's remaining distinction is dense topology/global degrees of freedom. That extra
-density buys a better mean shape point estimate on some charts and smoother isobaths, but it is less robust
-on AU/JP44, carries a much larger topology, and fails the frozen decision rule.
-
-## Tune and full-corpus context
-
-The tune split is diagnostic only, not promotion evidence. Its rows still matter because dense tension's
-worst full-corpus guard regression lives there:
+These rows answer what typed walls did on the six charts that can build. They must not be quoted as the
+#170 verdict:
 
 ```text
-TUNE canonical rule=NOT MET shape_geomean=0.9612 shape_ci95=[0.9087,1.0064] guard_worst=1.0016
-TUNE coarseonly rule=NOT MET shape_geomean=0.9833 shape_ci95=[0.9507,1.0129] guard_worst=1.0010
-TUNE tension rule=NOT MET shape_geomean=0.9155 shape_ci95=[0.8066,1.0113] guard_worst=1.1459
-CELLS present=20 of 20 failed=0
+VERDICT variant=canonical shape_geomean=0.9526 shape_ci95=[0.9137,0.9864] shape_signs better=5 worse=1 unchanged=0 of=6 shape_charts_worse_than_+5%=0 guard_geomean=0.9891 guard_ci95=[0.9723,0.9981] guard_worst=1.0002 rule=MET
+VERDICT variant=coarseonly shape_geomean=0.9863 shape_ci95=[0.9562,1.0126] shape_signs better=4 worse=2 unchanged=0 of=6 shape_charts_worse_than_+5%=0 guard_geomean=0.9896 guard_ci95=[0.9731,0.9983] guard_worst=1.0006 rule=NOT MET
+VERDICT variant=tension shape_geomean=0.9219 shape_ci95=[0.8255,0.9945] shape_signs better=5 worse=1 unchanged=0 of=6 shape_charts_worse_than_+5%=0 guard_geomean=0.9652 guard_ci95=[0.9155,0.9886] guard_worst=1.0000 rule=MET
+VSFLIP variant=tension shape_geomean_over_coarseonly=0.9347 shape_ci95=[0.8592,1.0014] turn_geomean_over_coarseonly=0.6402 turn_ci95=[0.4770,0.8287]
+CELLS present=40 of 40 failed=12
 ```
 
-The tune guard regression is dense tension on US3EC08M__US5BALAD (RMSE ratio 1.1459). It does not overturn
-the shape-first hold-out verdict, but it is a retained risk signal and must stay visible. The full union
-summary has 68/68 cells and no missing/failed rows; its canonical row remains MET because the frozen rule
-uses the seven-chart hold-out geometry even when guard coverage is pooled.
+The missing AU chart is decisive: in the pre-wall control AU was exactly where dense tension failed the
++5% shape limit (1.0616). Therefore the no-AU `MET` rows cannot be extrapolated. They only show that, on
+the successful charts, typed-wall semantics did not obviously destroy either canonical or dense tension.
 
+Per-chart diagnostic hidden-rung ratios to naive:
 
-## Shape, eye, and flat-face evidence
+| coarse chart | canonical | coarseonly | tension |
+|---|---:|---:|---:|
+| NO3B1208 | 0.9776 | 1.0185 | 0.9717 |
+| JP44MONC | 0.9432 | 0.9924 | 1.0137 |
+| JP34NC8G | 0.9812 | 0.9963 | 0.8962 |
+| GR3CFQQK | 1.0164 | 1.0273 | 0.9870 |
+| GR4APP12 | 0.8666 | 0.9220 | 0.7112 |
+| US3EC08M | 0.9379 | 0.9650 | 0.9908 |
 
-Dense tension remains the smoothest surface by eye metrics. In the #191 six-variant measurement of the same
-frozen hold-out, tension's mean hidden-rung turning angle is lower than canonical on every chart, with the
-largest differences on GR4APP12, JP34NC8G, JP44MONC, and US3EC08M. It also removes many more equal-depth
-flat faces because it inserts a dense free-node population.
+### Typed-wall impact against the pre-wall control
 
-Those eye benefits do not amount to a separate default case after #191:
+First truth pairing per coarse chart; `recon` is bracketed hidden-rung mean metres. Ratio is typed/post-wall
+over post-#191/pre-wall control, so below 1 is closer after the typed-wall change.
 
-1. canonical already obtains the same derivative-aware height solver on a much smaller topology;
-2. canonical, not dense tension, is the variant that clears the frozen shape-first interval rule;
-3. dense tension still has a >5% positional shape regression on AU439145 and a wide bootstrap interval;
-4. the smoothness benefit is visible, but the frozen objective is hidden-rung reconstruction, not smoothness
-   alone.
+| coarse chart | original-node delta | naive ratio | canonical ratio | tension ratio | reading |
+|---|---:|---:|---:|---:|---|
+| JP34NC8G | +14 | 1.0030 | 1.0010 | 1.0020 | one quay; slight positional worsening |
+| GR3CFQQK | 0 | 0.9722 | 0.9744 | 0.9735 | no quay; coastline ownership/zeroing improves all variants |
+| GR4APP12 | 0 | 1.0000 | 1.0004 | 1.0000 | many overlaps, but this crop is effectively unchanged |
+| AU439145 | +198 input nodes | n/a | n/a | n/a | no surface: crossing constraints |
+| US3EC08M | +855 | 1.0007 | 0.9985 | 1.0296 | canonical nearly unchanged; dense tension materially worse |
+| NO3B1208 | 0 | 1.0000 | 1.0000 | 1.0000 | unchanged in this pairing |
+| JP44MONC | +135 | 1.0013 | 1.0127 | 0.9741 | canonical worse, dense tension better |
 
-Exact post-#191 eye/flat tables are in `corpus170_post191/summary_holdout.md`.
+Dense-tension duplicate-cell spread remains zero on all successful duplicate coarse-chart cells.
 
-## Guard and p95 over-depth
+## Comparison across epochs
 
-Post-#191 dense tension guard is much cleaner than in the superseded pre-#191 run. The worst hold-out RMSE
-ratio is 1.0022, below the +2% tripwire. Canonical is also clean at 1.0002. The guard therefore does not
-rescue or condemn dense tension; it leaves the shape rule as the deciding evidence.
+The three evidence epochs are separated and must not be averaged:
 
-| hold-out pair | naive | canonical | coarseonly | tension |
-|---|---:|---:|---:|---:|
-| NO3B1208__NO5D1211 | 0.000 | 0.000 | 0.000 | 0.000 |
-| NO3B1208__NO5D1311 | 4.069 | 4.069 | 4.069 | 4.069 |
-| NO3B1208__NO5E1209 | 0.300 | 0.300 | 0.300 | 0.818 |
-| JP44MONC__JP54MONC | n/a | n/a | n/a | n/a |
-| JP44MONC__JP54MOND | n/a | n/a | n/a | n/a |
-| JP34NC8G__JP54NC8J | 1.950 | 1.987 | 1.977 | 1.906 |
-| GR3CFQQK__GR5QQK08 | 6.050 | 6.022 | 6.022 | 6.194 |
-| GR4APP12__GR5V6K03 | 7.146 | 7.585 | 7.585 | 8.000 |
-| AU439145__AU5HAS01 | 1.447 | 1.427 | 1.444 | 1.565 |
-| AU439145__AU5HIN01 | 1.264 | 1.264 | 1.264 | 1.305 |
-| US3EC08M__US5BALAE | 1.045 | 1.069 | 1.069 | 0.917 |
-| US3EC08M__US5BALAF | 0.269 | 0.275 | 0.275 | 0.432 |
+| row | pre-#191 legacy/stub era | post-#191/pre-#192 control | post-#192 typed-wall authoritative basis |
+|---|---|---|---|
+| input wall semantics | untyped walls; copied/stub-depth inconsistencies | untyped legacy walls forced to zero in measured paths | typed walls; coastline 0, quays negative dry-side heights |
+| canonical holdout shape / CI | 0.9938 / [0.9795,1.0058] | 0.9594 / [0.9217,0.9927] | BLOCKED — AU missing |
+| canonical rule | NOT MET | MET | BLOCKED — AU missing |
+| tension holdout shape / CI | 0.9474 / [0.8515,1.0264] | 0.9405 / [0.8488,1.0147] | BLOCKED — AU missing |
+| tension rule | NOT MET | NOT MET | BLOCKED — AU missing |
+| tension guard worst | 1.0660 | 1.0022 | BLOCKED — AU missing |
+| verdict usability | superseded | intermediate control only | blocked before a complete frozen verdict |
 
-The p95 rows are a tripwire context, not an objective. They do not change the verdict.
+The post-#191/pre-#192 control remains useful as a compatibility comparison, but it is not authoritative.
+A partial legacy-input post-#192 run was stopped before completion once the input-basis error was found;
+no row from it is used or retained as evidence.
 
-## Cost on AU439145
+## Runtime, RSS, and failure cost
 
-Cost rows are the maximum over the three AU439145 truth cells in the parallel corpus harness. `surface wall`
-is the registry surface-build timer; `total wall` is the complete bench process including hidden-rung
-duplication and guard evaluation. Both exclude production synthetic-isobath emission.
+AU439145 has no surface-build cost because all variants fail in constrained CDT construction. Its maximum
+failure-process cost is not comparable to successful surface builds:
+
+| variant | max total wall s | peak RSS MiB | meaning |
+|---|---:|---:|---|
+| naive | 7.24 | 130.7 | CDT crossing failure |
+| canonical | 7.41 | 157.6 | CDT crossing failure |
+| coarseonly | 10.25 | 157.4 | CDT crossing failure |
+| tension | 7.61 | 130.5 | CDT crossing failure |
+
+For the largest successful typed chart with many quays, US3EC08M, maxima over its three truth cells are:
 
 | variant | max surface wall s | max total wall s | peak RSS MiB |
 |---|---:|---:|---:|
-| naive | 9.51 | 16.74 | 353.2 |
-| canonical | 57.52 | 107.16 | 563.0 |
-| coarseonly | 77.73 | 99.90 | 505.9 |
-| tension | 41.53 | 82.92 | 532.0 |
+| naive | 5.78 | 10.28 | 236.9 |
+| canonical | 20.19 | 39.33 | 365.2 |
+| coarseonly | 14.40 | 19.84 | 292.7 |
+| tension | 23.78 | 45.11 | 382.1 |
 
-Post-#191 dense tension is not cheaper in topology size, but on this AU corpus it is not the costliest
-process: canonical has the larger measured wall/RSS because scheduler allocation and its height solve are
-included in the surface timer. Either way, cost does not compensate for dense tension failing the shape
-gate.
+NO3B1208, whose typed input has no added quay nodes, reached canonical total wall 210.67 s and tension
+170.34 s under external machine load. Because NO3 runtime should not materially depend on added quays, this
+is a warning that wall time in this run is load-contaminated. RSS is the more reliable cost evidence here:
+typed dense tension peaks at 382.1 MiB on successful US cells versus 365.2 MiB for canonical. No runtime
+conclusion beyond that is safe.
 
 ## Visual evidence
 
-Selection rule kept comparable with the pre-#191 report: rank each coarse chart by the tension/naive
-bracketed hidden-rung mean ratio in the first truth pairing, then take the three lowest ratios as best and
-the three highest as worst. The post-#191 ranking keeps the same six charts: best GR4APP12, JP34NC8G,
-US3EC08M; worst GR3CFQQK, JP44MONC, AU439145.
+Best/worst selection can only rank the six successful coarse charts. By first-pair tension/naive
+bracketed hidden-rung ratio, the three best are GR4APP12 (0.7112), JP34NC8G (0.8962), NO3B1208 (0.9717);
+the three worst are JP44MONC (1.0137), US3EC08M (0.9908), GR3CFQQK (0.9870). AU439145 cannot be rendered
+in the authoritative input because no variant builds a surface.
 
-| chart | plan crop | section |
-|---|---|---|
-| GR4APP12__GR5V6K02 | [plan](crops_post191/GR4APP12__GR5V6K02.plan.png) | [section](crops_post191/GR4APP12__GR5V6K02.section.png) |
-| JP34NC8G__JP54NC8H | [plan](crops_post191/JP34NC8G__JP54NC8H.plan.png) | [section](crops_post191/JP34NC8G__JP54NC8H.section.png) |
-| US3EC08M__US5BALAD | [plan](crops_post191/US3EC08M__US5BALAD.plan.png) | [section](crops_post191/US3EC08M__US5BALAD.section.png) |
-| GR3CFQQK__GR5QQK01 | [plan](crops_post191/GR3CFQQK__GR5QQK01.plan.png) | [section](crops_post191/GR3CFQQK__GR5QQK01.section.png) |
-| JP44MONC__JP54MONC | [plan](crops_post191/JP44MONC__JP54MONC.plan.png) | [section](crops_post191/JP44MONC__JP54MONC.section.png) |
-| AU439145__AU5CPT01 | [plan](crops_post191/AU439145__AU5CPT01.plan.png) | [section](crops_post191/AU439145__AU5CPT01.section.png) |
+| case | chart | plan crop | section |
+|---|---|---|---|
+| best | GR4APP12__GR5V6K02 | [plan](crops_post192/GR4APP12__GR5V6K02.plan.png) | [section](crops_post192/GR4APP12__GR5V6K02.section.png) |
+| best | JP34NC8G__JP54NC8H | [plan](crops_post192/JP34NC8G__JP54NC8H.plan.png) | [section](crops_post192/JP34NC8G__JP54NC8H.section.png) |
+| best | NO3B1208__NO5D1211 | [plan](crops_post192/NO3B1208__NO5D1211.plan.png) | [section](crops_post192/NO3B1208__NO5D1211.section.png) |
+| worst | JP44MONC__JP54MONC | [plan](crops_post192/JP44MONC__JP54MONC.plan.png) | [section](crops_post192/JP44MONC__JP54MONC.section.png) |
+| worst | US3EC08M__US5BALAD | [plan](crops_post192/US3EC08M__US5BALAD.plan.png) | [section](crops_post192/US3EC08M__US5BALAD.section.png) |
+| worst | GR3CFQQK__GR5QQK01 | [plan](crops_post192/GR3CFQQK__GR5QQK01.plan.png) | [section](crops_post192/GR3CFQQK__GR5QQK01.section.png) |
 
-The panels use one fixed cross-variant crop and section per pair. In JP34/US/GR4 the dense tension section
-is visibly smoother and often closer to the pinned full-surface profile. In AU/JP44 the same density can
-overshoot or cut across the bracketing structure. Canonical is visibly less smooth than dense tension but
-is the more conservative positional surface. These images explain the numbers; they do not override them.
-
-## Superseded pre-#191 context
-
-These numbers are preserved only to explain what changed. They measured the pre-#191 canonical scheduler
-and the old wall-depth behaviour and must not be quoted as current product evidence.
-
-| evidence row | pre-#191 hold-out | post-#191 hold-out |
-|---|---|---|
-| canonical shape geomean / CI | 0.9938 / [0.9795,1.0058] | 0.9594 / [0.9217,0.9927] |
-| canonical rule | NOT MET | MET |
-| tension shape geomean / CI | 0.9474 / [0.8515,1.0264] | 0.9405 / [0.8488,1.0147] |
-| tension rule | NOT MET | NOT MET |
-| tension guard worst | 1.0660 | 1.0022 |
-| tension vs coarse-only shape / CI | 0.9567 / [0.8695,1.0338] | 0.9521 / [0.8778,1.0178] |
-| tension vs coarse-only turn / CI | 0.6865 / [0.5193,0.8748] | 0.6851 / [0.5156,0.8702] |
-
-The wall-depth caveat in the pre-#191 report is superseded: the post-#191 contract forces untyped ENC/COALNE
-wall nodes to coastline datum 0 in the measured surface paths instead of mixing copied-neighbour depths with
-placeholder zeroes. The remaining architectural input-format repair belongs to #192, not this ticket.
-
-## Duplicate-cell reproducibility
-
-Dense tension duplicate-cell spread is zero in this post-#191 run. For every coarse chart represented by
-multiple truth cells, the bracketed reconstruction means and p95 values agree exactly across duplicates:
-
-| coarse chart | duplicate cells | recon mean range m | relative spread | p95 range m |
-|---|---:|---:|---:|---:|
-| AU439145 | 3 | 155.606–155.606 | 0.000% | 0.000 |
-| GR3CFQQK | 2 | 139.980–139.980 | 0.000% | 0.000 |
-| GR4APP12 | 2 | 97.148–97.148 | 0.000% | 0.000 |
-| JP34NC8G | 2 | 316.111–316.111 | 0.000% | 0.000 |
-| JP44MONC | 2 | 128.685–128.685 | 0.000% | 0.000 |
-| NO3B1208 | 3 | 46.347–46.347 | 0.000% | 0.000 |
-| US3EC08M | 3 | 170.478–170.478 | 0.000% | 0.000 |
-
-This removes the pre-#191 hidden-rung duplicate inconsistency for the measured bench path. It does not by
-itself prove bitwise identity of every internal TIN object, but there is no remaining measured duplicate
-spread in this corpus.
-
+All rendered panels in each pair share one fixed window and section line. Dense tension is still visibly the
+smoothest surface, especially in GR4/JP34/NO3. JP44 shows the central tradeoff clearly: the dense-tension
+line is smoother but sits farther from the pinned full-surface rung. In US3EC08M the added quay constraints
+coincide with a material dense-tension positional worsening. These images explain the diagnostics; they do
+not supply the missing AU verdict.
 
 ## Measurement caveats
 
 1. The hidden-rung instrument remains the frozen `strip_bench` thinned-chart instrument. It is the required
-   comparator for this ticket, not a new claim that it is the ideal instrument.
+   comparator for this ticket, not a claim that it is the ideal instrument.
 2. JP44MONC truth soundings have no overlapping converted public truth coverage (`snd n=0`), so those pairs
    are shape-only and unmeasured on the guard axis.
 3. The hold-out file reuses fine cells in regions already represented in tune. This is the frozen #167
-   split; the independence caveat is unchanged and is why a MET verdict is evidence for the author, not an
-   automatic agent decision.
-4. Cost was measured under corpus parallelism and is comparative, not a production benchmark.
+   split; a MET verdict would still be evidence for the author, not an automatic agent decision.
+4. Runtime was measured under a shared, heavily loaded machine. RSS is more comparable than wall time here.
 5. `--variant oracle` and `canonicaltopo` are bench-only diagnostics, not product surface registry entries.

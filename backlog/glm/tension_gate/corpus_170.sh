@@ -13,7 +13,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/../../.."
 BIN=./build_rel/crossband_bench
-D=data/enc/crossband
+DATA=${DATA:-data/enc/crossband}
 OUT=${OUT:-backlog/glm/tension_gate/corpus170}
 SUM=backlog/glm/shape_gate/summarize_corpus_154.py
 FULL=backlog/glm/tension_gate/corpus_full.txt
@@ -68,7 +68,7 @@ run_cell() {
   fi
   echo "RUN  $pair $variant $(date +%H:%M:%S)"
   # shellcheck disable=SC2046
-  if ( capped_cell "$log" --coarse "$D/$coarse.chart" --truth "$D/$truth.chart" $(variant_flags "$variant") \
+  if ( capped_cell "$log" --coarse "$DATA/$coarse.chart" --truth "$DATA/$truth.chart" $(variant_flags "$variant") \
        --densify-max-depth 0 --holdout 0 --records "$records" --holdout-plot "$plot" $(plot_center_args "$pair") ); then
     rm -f "$log.out"
     gzip -f "$records" "$plot"

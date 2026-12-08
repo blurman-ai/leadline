@@ -1,0 +1,18 @@
+# Frozen promotion hold-out (#167, 2026-12-08).
+# Five pairs are from regions absent from tune.txt: three NO3B1208 pairs and two JP44MONC pairs.
+# The other seven are alternate fine cells in already-tuned regions; the local public corpus has no
+# further non-overlapping regions, so region separation is applied only where possible.
+# Format: <coarse-chart>__<truth-chart>, one pair per line.
+# Caveat measured after the freeze: JP44MONC does not overlap JP54MONC/JP54MOND in the converted
+# public data (snd n=0). Those two rows are shape-axis-only cells; the summarizer excludes them
+# from guard ratios and reports them as guard_unmeasured_pairs.
+NO3B1208__NO5D1211
+NO3B1208__NO5D1311
+NO3B1208__NO5E1209
+JP44MONC__JP54MONC
+JP44MONC__JP54MOND
+JP34NC8G__JP54NC8J
+GR3CFQQK__GR5QQK08
+GR4APP12__GR5V6K03
+US3EC08M__US5BALAE
+US3EC08M__US5BALAF
