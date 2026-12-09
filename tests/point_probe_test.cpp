@@ -224,6 +224,22 @@ LL_TEST(iso_eye_stats_known_case)
   CHECK(std::fabs(st.lengthM - 100.0) < 1e-9);
 }
 
+// #137: on an anisotropic grid a polyline length/turn is measured after carrying each displacement
+// to world metres by its own axis. Here x is twice as fine as y, so each grid diagonal is
+// (20 m, 40 m) in world and the direction reversal is 2*atan2(40,20), not the grid-space 90 deg.
+LL_TEST(iso_eye_stats_per_axis_known_case)
+{
+  const std::vector<Segment> segs = {Segment{Point{0, 0}, Point{40000, 40000}},
+                                     Segment{Point{40000, 40000}, Point{80000, 0}}};
+  const IsoStats st = isoStatsPerAxis(segs, 2000.0, 1000.0);
+  const double leg = std::hypot(20.0, 40.0);
+  const double expectTurn = 2.0 * std::atan2(40.0, 20.0) * 180.0 / 3.14159265358979323846;
+  CHECK(st.components == 1);
+  CHECK(std::fabs(st.lengthM - 2.0 * leg) < 1e-9);
+  CHECK(std::fabs(st.meanTurnDeg - expectTurn) < 1e-9);
+  CHECK(std::fabs(st.meanTurnDeg - 90.0) > 30.0); // teeth: the grid-space angle is observably different
+}
+
 // #123 invariant test 6: the Case1 composite routes by regime on the v2 verification scene.
 // Bank flank (300,680): the single crest sounding (250,700) sits in the k-ring shallower than the
 // HSS prior -> shoalAnchored, z == naive. Dean strip (800,150): no shoal in reach -> HSS, z == hs.c1.

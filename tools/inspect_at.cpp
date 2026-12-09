@@ -35,6 +35,7 @@
 #include "geomorph/skeleton.h"
 #include "geomorph/thalweg.h"
 #include "interpolate/sample.h"
+#include "interpolate/strip_common.h"
 #include "predicates.h"
 #include "seabed.h"
 #include "sounding_sample.h"
@@ -672,7 +673,7 @@ std::vector<double> chartLevelsUnique(const SparseChart &chart)
 // Computed scalars about one probe (the pipeline's CLAIM + raw stats), shared by stdout + meta.txt.
 struct Report
 {
-  double wx, wy, scale;
+  double wx, wy, gridPerM; // conservative finer-axis scale for the isotropic probe window/radius readout
   ProbeRegion reg;
   const char *claimed;
   LabelComponent comp;
@@ -755,7 +756,7 @@ void printSummary(const ProbeResult &pr, double zc)
   const Report &r = pr.r;
   const Grids &g = pr.g;
   const std::vector<EdgeRow> &edges = pr.edges;
-  const double sc = r.scale;
+  const double sc = r.gridPerM;
   std::printf("region: mode=%s  s=%.1fm  d=%.1fm  -> side=%.1fm (half=%.1fm), grid %dx%d\n",
               r.reg.contourMode ? "contour" : "fallback", r.reg.sGrid / sc, r.reg.dGrid / sc, r.reg.side / sc,
               0.5 * r.reg.side / sc, kGridN, kGridN);
@@ -783,7 +784,7 @@ void writeMeta(const std::string &dir, const Report &r, const ProbeTrust &trust)
   {
     return;
   }
-  const double sc = r.scale;
+  const double sc = r.gridPerM;
   std::fprintf(m, "center_x,%.2f\ncenter_y,%.2f\nmode,%s\ns_m,%.2f\nd_m,%.2f\nside_m,%.2f\n", r.wx, r.wy,
                r.reg.contourMode ? "contour" : "fallback", r.reg.sGrid / sc, r.reg.dGrid / sc, r.reg.side / sc);
   std::fprintf(m, "claimed_label,%s\ncomp_faces,%d\ncomp_label,%s\ntouches_frame,%d\ntouches_wall,%d\n", r.claimed,
@@ -845,7 +846,7 @@ ProbeResult buildProbe(const Stage4Mesh &mesh, const WallField &wf, const Args &
   const std::vector<BathyFeature> labels = classifyAll(mesh);
   pr.r = Report{args.wx,
                 args.wy,
-                mesh.quant.scaleX(),
+                std::max(mesh.quant.scaleX(), mesh.quant.scaleY()),
                 reg,
                 featureName(labels[static_cast<std::size_t>(face)]),
                 componentAt(mesh.tin, mesh.dcel, labels, face),
@@ -981,15 +982,15 @@ struct LevelDensity
 };
 
 // Length of segments of each source contour (m), grouped by level-depth -> density(depth).
-std::vector<LevelDensity> contourDensity(const SparseChart &chart, double sc)
+std::vector<LevelDensity> contourDensity(const SparseChart &chart, const Quantizer &quant)
 {
   std::map<double, std::vector<double>> byLevel;
   for (const Contour &c : chart.contours)
   {
     for (const Segment &s : c.segments)
     {
-      byLevel[c.level].push_back(std::hypot(static_cast<double>(s.b.x - s.a.x), static_cast<double>(s.b.y - s.a.y)) /
-                                 sc);
+      byLevel[c.level].push_back(
+          strip_detail::worldLen(quant, static_cast<double>(s.b.x - s.a.x), static_cast<double>(s.b.y - s.a.y)));
     }
   }
   std::vector<LevelDensity> out;
@@ -1025,13 +1026,13 @@ void printSegLenByLevel(const std::vector<LevelDensity> &dens)
   }
 }
 
-void printLabelSizeDepth(const Stage4Mesh &mesh, const std::vector<BathyFeature> &labels, double sc)
+void printLabelSizeDepth(const Stage4Mesh &mesh, const std::vector<BathyFeature> &labels)
 {
   std::array<std::vector<double>, 8> edge, depth;
   for (int f = 0; f < static_cast<int>(labels.size()); ++f)
   {
     const std::size_t li = static_cast<std::size_t>(labels[static_cast<std::size_t>(f)]);
-    edge[li].push_back(faceMeanEdge(mesh.tin, f) / sc);
+    edge[li].push_back(strip_detail::faceMeanEdgeM(mesh.tin, f, mesh.quant));
     depth[li].push_back(faceDepthMean(mesh, f));
   }
   std::printf("face size & depth by corridor label:\n");
@@ -1085,12 +1086,12 @@ void printDepthBandMix(const Stage4Mesh &mesh, const std::vector<BathyFeature> &
 // Reevaluate "anomalously large" face: global cap (× median of all edges) vs DEPTH-DEPENDENT
 // (× expected step at this depth). differ = where verdicts diverge (global cap lies about deep/sparse).
 void printAnomalyReframe(const Stage4Mesh &mesh, const std::vector<BathyFeature> &labels,
-                         const std::vector<LevelDensity> &dens, double sc)
+                         const std::vector<LevelDensity> &dens)
 {
   std::vector<double> allEdge;
   for (int f = 0; f < static_cast<int>(labels.size()); ++f)
   {
-    allEdge.push_back(faceMeanEdge(mesh.tin, f) / sc);
+    allEdge.push_back(strip_detail::faceMeanEdgeM(mesh.tin, f, mesh.quant));
   }
   const double medEdge = quantile(allEdge, 0.5), globalCap = kGiantEdgeFactor * medEdge;
   std::printf("oversized feature faces: global cap=%.0fm (x%.0f * median edge %.0fm) vs depth-aware cap:\n", globalCap,
@@ -1105,7 +1106,7 @@ void printAnomalyReframe(const Stage4Mesh &mesh, const std::vector<BathyFeature>
         continue;
       }
       ++n;
-      const double ed = faceMeanEdge(mesh.tin, f) / sc;
+      const double ed = strip_detail::faceMeanEdgeM(mesh.tin, f, mesh.quant);
       const bool gf = ed > globalCap,
                  df = ed > kGiantEdgeFactor * expectedSpacing(dens, faceDepthMean(mesh, f), medEdge);
       g += gf;
@@ -1141,21 +1142,21 @@ std::vector<Point> collectDatums(const SparseChart &chart)
   return d;
 }
 
-double nearestDatumM(const std::vector<Point> &datums, Point c, double sc)
+double nearestDatumM(const std::vector<Point> &datums, Point c, const Quantizer &quant)
 {
   double best = 1e300;
   for (const Point &p : datums)
   {
-    const double dx = static_cast<double>(p.x - c.x), dy = static_cast<double>(p.y - c.y);
-    best = std::min(best, dx * dx + dy * dy);
+    best =
+        std::min(best, strip_detail::worldLen(quant, static_cast<double>(p.x - c.x), static_cast<double>(p.y - c.y)));
   }
-  return datums.empty() ? 0.0 : std::sqrt(best) / sc;
+  return datums.empty() ? 0.0 : best;
 }
 
 // Verify author's correction: is a large cross-slope edge a gentle slope (data nearby) or a gap (no data)?
 // For each feature label, compare distance-to-datum for small- vs large-edge halves. If
 // it doesn't grow for large ones — size pulls slope, not gap (so measure by datum-distance, not edge).
-void printDatumDistVsSize(const Stage4Mesh &mesh, const std::vector<BathyFeature> &labels, double sc)
+void printDatumDistVsSize(const Stage4Mesh &mesh, const std::vector<BathyFeature> &labels)
 {
   const std::vector<Point> datums = collectDatums(mesh.chart);
   std::printf("feature face dist-to-nearest-datum (m) by edge-size half [slope-vs-gap test, datums=%zu]:\n",
@@ -1167,8 +1168,8 @@ void printDatumDistVsSize(const Stage4Mesh &mesh, const std::vector<BathyFeature
     {
       if (labels[static_cast<std::size_t>(f)] == lab)
       {
-        edge.push_back(faceMeanEdge(mesh.tin, f) / sc);
-        dist.push_back(nearestDatumM(datums, faceCentroidGrid(mesh, f), sc));
+        edge.push_back(strip_detail::faceMeanEdgeM(mesh.tin, f, mesh.quant));
+        dist.push_back(nearestDatumM(datums, faceCentroidGrid(mesh, f), mesh.quant));
       }
     }
     if (edge.empty())
@@ -1250,16 +1251,14 @@ void printBracketSupport(const Stage4Mesh &mesh, const std::vector<BathyFeature>
 
 void runDensity(const Stage4Mesh &mesh)
 {
-  // 135: segment length / label size / density diagnostics reported in metres. Uses scaleX as a single
-  // representative scale — exact on synthetic charts; on a real anisotropic chart these are approximate
-  // (a segment length is direction-dependent, an area divides by both axes). Rigorous per-axis: #137.
-  const double sc = mesh.quant.scaleX();
-  printSegLenByLevel(contourDensity(mesh.chart, sc));
+  // 137: density readouts are world metres per axis — contour segments and datum distances are
+  // direction-dependent, and a face's mean edge is the mean of its three per-axis world edge lengths.
+  printSegLenByLevel(contourDensity(mesh.chart, mesh.quant));
   const std::vector<BathyFeature> labels = classifyAll(mesh);
-  printLabelSizeDepth(mesh, labels, sc);
+  printLabelSizeDepth(mesh, labels);
   printDepthBandMix(mesh, labels);
-  printAnomalyReframe(mesh, labels, contourDensity(mesh.chart, sc), sc);
-  printDatumDistVsSize(mesh, labels, sc);
+  printAnomalyReframe(mesh, labels, contourDensity(mesh.chart, mesh.quant));
+  printDatumDistVsSize(mesh, labels);
   printBracketSupport(mesh, labels);
 }
 
@@ -1435,18 +1434,18 @@ struct Crenulation
   double dCc, dCx; // depth on CONCAVE / CONVEX side (for consistency check)
 };
 
-// TIN depth at step eps (grid) perpendicular to (nx,ny) from contour vertex; nullopt off-mesh.
-std::optional<double> sideDepth(const Stage4Mesh &mesh, Point v, double nx, double ny, double eps)
+// TIN depth at a world-metre offset along world-unit normal (nx,ny) from contour vertex; nullopt off-mesh.
+std::optional<double> sideDepthWorld(const Stage4Mesh &mesh, Point v, double nx, double ny, double distM)
 {
-  const Point p{v.x + static_cast<std::int64_t>(std::llround(nx * eps)),
-                v.y + static_cast<std::int64_t>(std::llround(ny * eps))};
+  const Point p{v.x + static_cast<std::int64_t>(std::llround(nx * distM * mesh.quant.scaleX())),
+                v.y + static_cast<std::int64_t>(std::llround(ny * distM * mesh.quant.scaleY()))};
   return sampleDepth(mesh.tin, mesh.dcel, p, 0);
 }
 
 std::vector<Crenulation> detectCrenulations(const Stage4Mesh &mesh)
 {
   std::vector<Crenulation> out;
-  const double sc = mesh.quant.scaleX();
+  const Quantizer &q = mesh.quant;
   for (const Contour &c : mesh.chart.contours)
   {
     std::map<std::pair<std::int64_t, std::int64_t>, std::vector<Point>> adj;
@@ -1470,28 +1469,31 @@ std::vector<Crenulation> detectCrenulations(const Stage4Mesh &mesh)
       }
       const double e1x = static_cast<double>(v.x - a.x), e1y = static_cast<double>(v.y - a.y);
       const double e2x = static_cast<double>(b.x - v.x), e2y = static_cast<double>(b.y - v.y);
-      const double l1 = std::hypot(e1x, e1y), l2 = std::hypot(e2x, e2y);
-      if (l1 < 1.0 || l2 < 1.0)
+      if (std::hypot(e1x, e1y) < 1.0 || std::hypot(e2x, e2y) < 1.0)
       {
         continue;
       }
-      const double cosTurn = std::max(-1.0, std::min(1.0, (e1x * e2x + e1y * e2y) / (l1 * l2)));
-      const double turnRad = std::acos(cosTurn);                     // [0,pi]: 0=straight, large=sharp bend
-      const double relevance = turnRad * l1 * l2 / ((l1 + l2) * sc); // DCE relevance (m)
+      const double e1xw = e1x / q.scaleX(), e1yw = e1y / q.scaleY();
+      const double e2xw = e2x / q.scaleX(), e2yw = e2y / q.scaleY();
+      const double l1 = std::hypot(e1xw, e1yw), l2 = std::hypot(e2xw, e2yw);
+      const double cosTurn = std::max(-1.0, std::min(1.0, (e1xw * e2xw + e1yw * e2yw) / (l1 * l2)));
+      const double turnRad = std::acos(cosTurn);              // [0,pi]: 0=straight, large=sharp bend
+      const double relevance = turnRad * l1 * l2 / (l1 + l2); // DCE relevance (m)
       if (relevance < kCrenRelevance)
       {
         continue;
       }
       const double tx = static_cast<double>(b.x - a.x), ty = static_cast<double>(b.y - a.y);
-      const double tl = std::hypot(tx, ty);
-      if (tl < 1.0)
+      if (std::hypot(tx, ty) < 1.0)
       {
         continue;
       }
-      const double nlx = -ty / tl, nly = tx / tl; // left normal (orient2d>0 side)
+      const double txw = tx / q.scaleX(), tyw = ty / q.scaleY();
+      const double tlw = std::hypot(txw, tyw);
+      const double nlx = -tyw / tlw, nly = txw / tlw; // world left normal (orient2d>0 side)
       const double h = kCrenStep * 0.5 * (l1 + l2);
-      const std::optional<double> dL = sideDepth(mesh, v, nlx, nly, h);
-      const std::optional<double> dR = sideDepth(mesh, v, -nlx, -nly, h);
+      const std::optional<double> dL = sideDepthWorld(mesh, v, nlx, nly, h);
+      const std::optional<double> dR = sideDepthWorld(mesh, v, -nlx, -nly, h);
       if (!dL || !dR || (*dL - c.level) * (*dR - c.level) >= 0.0)
       {
         continue; // no data / no clean level crossing (transit/noise) -> skip
