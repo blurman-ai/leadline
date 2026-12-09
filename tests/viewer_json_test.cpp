@@ -1,9 +1,13 @@
+#include <array>
 #include <cmath>
+#include <cstdio>
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <vector>
 
 #include "chart.h"
+#include "cli/strip_scene.h"
 #include "debug/probe.h"
 #include "densify.h"
 #include "export/viewer_data.h"
@@ -40,6 +44,118 @@ std::string slurp(const std::string &path)
 }
 
 bool has(const std::string &s, const std::string &sub) { return s.find(sub) != std::string::npos; }
+
+bool sameTinGeometry(const leadline::TinField &a, const leadline::TinField &b)
+{
+  if (a.ct.mesh.vertices.size() != b.ct.mesh.vertices.size() ||
+      a.ct.mesh.triangles.size() != b.ct.mesh.triangles.size() || a.depth.size() != b.depth.size())
+  {
+    return false;
+  }
+  for (std::size_t i = 0; i < a.ct.mesh.vertices.size(); ++i)
+  {
+    if (a.ct.mesh.vertices[i].x != b.ct.mesh.vertices[i].x || a.ct.mesh.vertices[i].y != b.ct.mesh.vertices[i].y ||
+        a.depth[i] != b.depth[i])
+    {
+      return false;
+    }
+  }
+  for (std::size_t i = 0; i < a.ct.mesh.triangles.size(); ++i)
+  {
+    const leadline::Triangle &ta = a.ct.mesh.triangles[i];
+    const leadline::Triangle &tb = b.ct.mesh.triangles[i];
+    if (ta.a != tb.a || ta.b != tb.b || ta.c != tb.c)
+    {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool sameIsobathGeometry(const std::vector<leadline::IsoLevel> &a, const std::vector<leadline::IsoLevel> &b)
+{
+  if (a.size() != b.size())
+  {
+    return false;
+  }
+  for (std::size_t i = 0; i < a.size(); ++i)
+  {
+    if (a[i].level != b[i].level || a[i].segs.size() != b[i].segs.size())
+    {
+      return false;
+    }
+    for (std::size_t j = 0; j < a[i].segs.size(); ++j)
+    {
+      const leadline::IsoSeg &sa = a[i].segs[j];
+      const leadline::IsoSeg &sb = b[i].segs[j];
+      if (sa.ax != sb.ax || sa.ay != sb.ay || sa.bx != sb.bx || sa.by != sb.by || sa.face != sb.face)
+      {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+void checkSceneSurfaceMatches(const leadline::Surface &surface, const leadline::TinField &tin,
+                              const leadline::Quantizer &quant)
+{
+  CHECK(surface.verts.size() == tin.ct.mesh.vertices.size());
+  CHECK(surface.tris.size() == tin.ct.mesh.triangles.size());
+  CHECK(surface.z.size() == tin.depth.size());
+  if (surface.verts.size() != tin.ct.mesh.vertices.size() || surface.tris.size() != tin.ct.mesh.triangles.size() ||
+      surface.z.size() != tin.depth.size())
+  {
+    return;
+  }
+  for (std::size_t i = 0; i < surface.verts.size(); ++i)
+  {
+    const leadline::Point &p = tin.ct.mesh.vertices[i];
+    CHECK(surface.verts[i][0] == quant.toWorldX(p.x));
+    CHECK(surface.verts[i][1] == quant.toWorldY(p.y));
+    CHECK(surface.z[i] == tin.depth[i]);
+  }
+  for (std::size_t i = 0; i < surface.tris.size(); ++i)
+  {
+    const leadline::Triangle &t = tin.ct.mesh.triangles[i];
+    CHECK(surface.tris[i][0] == t.a);
+    CHECK(surface.tris[i][1] == t.b);
+    CHECK(surface.tris[i][2] == t.c);
+  }
+}
+
+void checkStripContourPoints(const leadline::Primitive &layer, const std::vector<leadline::IsoLevel> &isobaths,
+                             const leadline::Quantizer &quant)
+{
+  std::size_t expectedPoints = 0;
+  for (const leadline::IsoLevel &level : isobaths)
+  {
+    expectedPoints += level.segs.size() * 2;
+  }
+  CHECK(layer.pts.size() == expectedPoints);
+  if (layer.pts.size() != expectedPoints)
+  {
+    return;
+  }
+  std::size_t at = 0;
+  for (const leadline::IsoLevel &level : isobaths)
+  {
+    for (const leadline::IsoSeg &seg : level.segs)
+    {
+      const std::array<double, 2> a{quant.originX() + seg.ax / quant.scaleX(),
+                                    quant.originY() + seg.ay / quant.scaleY()};
+      const std::array<double, 2> b{quant.originX() + seg.bx / quant.scaleX(),
+                                    quant.originY() + seg.by / quant.scaleY()};
+      for (const std::array<double, 2> &p : {a, b})
+      {
+        CHECK(std::abs(layer.pts[at][0] - p[0]) < 1e-9);
+        CHECK(std::abs(layer.pts[at][1] - p[1]) < 1e-9);
+        CHECK(layer.pts[at][2] == level.level);
+        ++at;
+      }
+    }
+  }
+}
 
 } // namespace
 
@@ -141,4 +257,45 @@ LL_TEST(viewer_strip_scene_emits_product_tin_contours_and_guarded_extrema)
   CHECK(sawTin);
   CHECK(sawContours);
   CHECK(sawExtrema);
+}
+
+// #192 regression: the static chart strip scene must transport the registry strip SurfaceBuild and its
+// already-sliced adaptive/masked isobaths. On the pre-fix code this fails twice: the mesh is the
+// default-parameter lab strip, and the contour layer is a uniform unmasked re-slice (665 vs 40 segments
+// on this fixture) with fractional endpoints truncated by the integer-only world conversion.
+LL_TEST(viewer_chart_strip_scene_matches_registry_surface_and_isobaths)
+{
+  const leadline::SparseChart chart =
+      leadline::readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");
+  const leadline::Quantizer quant(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
+  const leadline::SurfaceBuild expected = leadline::buildSurface(chart, leadline::surface::SurfaceMethod::Strip, {});
+
+  leadline::SceneProbe probe;
+  const leadline::SurfaceBuild emitted = leadline::cli::emitChartStripScene(chart, quant, probe);
+  CHECK(sameTinGeometry(emitted.tin, expected.tin));
+  CHECK(sameIsobathGeometry(emitted.isobaths, expected.isobaths));
+
+  const leadline::Surface *stripSurface = nullptr;
+  for (const leadline::Surface &surface : probe.scene().surfaces)
+  {
+    stripSurface = surface.name == "surface/strip-tin" ? &surface : stripSurface;
+  }
+  REQUIRE(stripSurface != nullptr);
+  checkSceneSurfaceMatches(*stripSurface, expected.tin, quant);
+
+  const leadline::Primitive *contours = nullptr;
+  for (const leadline::Primitive &prim : probe.scene().prims)
+  {
+    contours = prim.layer == "contours/strip-densified" ? &prim : contours;
+  }
+  REQUIRE(contours != nullptr);
+  checkStripContourPoints(*contours, expected.isobaths, quant);
+
+  std::size_t segments = 0;
+  for (const leadline::IsoLevel &level : expected.isobaths)
+  {
+    segments += level.segs.size();
+  }
+  std::printf("viewer_chart_strip_scene_matches_registry: nodes=%zu triangles=%zu isobath_segments=%zu\n",
+              expected.tin.ct.mesh.vertices.size(), expected.tin.ct.mesh.triangles.size(), segments);
 }
