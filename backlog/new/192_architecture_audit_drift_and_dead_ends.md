@@ -183,7 +183,7 @@ decision changed.
 - The recommended order is explicitly post-#194: pin behavior, implement the author's crossing decision upstream
   of the mesh core, then unify full-mesh construction and internal topology bookkeeping without changing strip
   simultaneous-pass semantics, tension ODT rebuild semantics, DDT/lab operators, or diagnostic probes.
-- Validation on the branch: markdown relative links pass, `git diff --check` passes, all 99 numeric source
+- Validation on the branch: markdown relative links pass, `git diff --check` passes, all 98 numeric source
   references in the document resolve to existing files/ranges, and a 63-anchor function/call-chain grep audit
   has zero mismatches.
 
