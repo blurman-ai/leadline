@@ -248,6 +248,20 @@ int main(int argc, char **argv)
       m = std::max(m, snd.depth);
     }
   }
+  // Same for charted CONTOUR levels: a rung deeper than its area's ceiling is the chart
+  // contradicting its own DEPARE coding; the surface must follow the rung (originals exact).
+  std::map<std::pair<double, double>, double> areaMaxContour;
+  for (const Contour &c : chart.contours)
+    for (const Segment &seg : c.segments)
+    {
+      const Point mid{(seg.a.x + seg.b.x) / 2, (seg.a.y + seg.b.y) / 2};
+      const std::optional<DepareRange> sa = depare.containing(mid);
+      if (sa.has_value())
+      {
+        auto &m = areaMaxContour[{sa->zmin, sa->zmax}];
+        m = std::max(m, c.level);
+      }
+    }
 
   // Chart bbox in world metres.
   double x0 = 1e18, y0 = 1e18, x1 = -1e18, y1 = -1e18;
@@ -311,8 +325,10 @@ int main(int argc, char **argv)
       // contradicting itself (soundings outrank area coding), not a product defect.
       const std::optional<DepareRange> sa = depare.containing(g);
       const auto amax = sa.has_value() ? areaMaxSounding.find({sa->zmin, sa->zmax}) : areaMaxSounding.end();
-      const bool areaHasDeeperSounding = amax != areaMaxSounding.end() && amax->second > sa->zmax + 0.05;
-      if (r.overdeep && areaHasDeeperSounding)
+      const auto cmax = sa.has_value() ? areaMaxContour.find({sa->zmin, sa->zmax}) : areaMaxContour.end();
+      const bool areaHasDeeperEvidence = (amax != areaMaxSounding.end() && amax->second > sa->zmax + 0.05) ||
+                                         (cmax != areaMaxContour.end() && cmax->second > sa->zmax + 0.05);
+      if (r.overdeep && areaHasDeeperEvidence)
       {
         ++depareSoundingConflict;
         r.overdeep = false;
