@@ -124,15 +124,16 @@ originals immutable, adjacency across wall broken.
 
 | Module | What |
 |---|---|
-| `cdt.{h,cpp}` | `delaunay` (Bowyer–Watson, super-triangle + removal); `delauneyConstrained` (Anglada: insert constraint by pseudo-polygon re-triangulation; split on collinear; **intersecting constraints rejected**, not snapped) |
-| `cdt_input.{h,cpp}` | `cdtInputFromChart` — nodes (dedup by exact coordinate), per-node depth, wall-flags, constraints; `resolveWallNodeDepth` — wall-node depth = nearest non-wall neighbor in one-ring (deterministic) |
+| `cdt.{h,cpp}` | `delaunay` (Bowyer–Watson, super-triangle + removal); `delaunayConstrained` (Anglada: insert constraint by pseudo-polygon re-triangulation; split on collinear; **intersecting constraints rejected**, not snapped); `LiveCdt` live insertion for the canonical scheduler — engine inventory in [CDT_ENGINES](CDT_ENGINES.md) |
+| `cdt_input.{h,cpp}` | `cdtInputFromChart` — nodes (dedup by exact coordinate), per-node depth, wall-flags, constraints; typed wall depth resolved here (coastline 0, quay negative dry-side height) |
 | `dcel.{h,cpp}` | `buildDcel` (half-edge: twin/next/face); `neighborFace` = −1 across wall/boundary — **barrier** |
 | `tin_field.{h,cpp}` | `TinField{ct, depth}` + `faceDepths(face)` — depth-bearing surface |
 
 **CLI.** `cdt <chart> <out.tin>` (CDT + `.tin` v2 for viewing constrained mesh);
-`triangulate <chart> <out.tin>` (unconstrained Delaunay). Important: product commands building
-depth surface (`densify`, Stage 4/viewer paths) do `resolveWallNodeDepth` before interpolation;
-raw `cdt`-export doesn't resolve wall-depth itself and should not be considered final depth surface.
+`triangulate <chart> <out.tin>` (unconstrained Delaunay). Typed wall depth is fixed during input
+assembly, so product depth-surface commands do not perform a separate caller-side resolution step;
+two-sided wall substitution remains a stage4/viewer sampling overlay (`geomorph/wall_zdouble`), not
+the triangulation itself. Raw `cdt`/`triangulate` exports are mesh diagnostics, not registry surface artifacts.
 
 **Gates.** `gates/stage2_cdt_analytic.png`, `gates/stage2_cdt_enc_us5ny1cm.png`.
 

@@ -165,6 +165,28 @@ matrix and recommended implementation slices are in `docs/SURFACE_IDENTITY_AUDIT
 - Deferred decisions/implementation: service parity hardening, a registry-built product layer in the legacy
   viewer, estimator-field labelling, and post-Stage-5 web provenance/server-authored exports.
 
+## Item 5 audit evidence (2026-12-09)
+
+Documentation-only branch `t/192-cdt-consolidation-plan`. The deliverable is
+[docs/CDT_ENGINES.md](../../docs/CDT_ENGINES.md), linked from the Stage-2 CDT section of `docs/PIPELINE.md`.
+No geometry, CMake, source behavior, crossing-repair semantics, arrangement support, default, or #194 author
+decision changed.
+
+- The document separates current fact from recommended plan. It identifies the batch Bowyer–Watson builder,
+  batch Anglada constraint insertion, test-only `IncrementalDelaunay`, and live constrained `LiveCdt`; it also
+  corrects the audit shorthand by showing that `tension` reuses batch `delaunayConstrained` rather than owning a
+  separate triangulation algorithm.
+- It maps naive/canonical/strip/tension, service, stage4/viewer, CLI diagnostic, and lab/test paths to their
+  actual construction mechanism; records caller invariants; locates constraint insertion, strip walking, wall
+  handling, spatial indexes, and termination guards; and names concrete duplication/divergence, including
+  copied mesh-assembly wrappers in the service worker and `viewer-export-chart`.
+- The recommended order is explicitly post-#194: pin behavior, implement the author's crossing decision upstream
+  of the mesh core, then unify full-mesh construction and internal topology bookkeeping without changing strip
+  simultaneous-pass semantics, tension ODT rebuild semantics, DDT/lab operators, or diagnostic probes.
+- Validation on the branch: markdown relative links pass, `git diff --check` passes, all 99 numeric source
+  references in the document resolve to existing files/ranges, and a 63-anchor function/call-chain grep audit
+  has zero mismatches.
+
 ## Item 6 hygiene evidence (2026-12-09)
 
 Applied under the author-delegated engineering judgment in DECISIONS 2026-12-09; no geometry/product semantics

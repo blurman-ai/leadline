@@ -31,6 +31,15 @@ promotion gate. MLS/TangentBlend/DDT/sliver-refine/skeleton/Hormann/placement op
 hypotheses with their own kill criteria and gate images. They can become product path only after
 hold-out testing, visual gate, and a DECISIONS entry.
 
+## Recent delta (2026-12-09) — CDT engine inventory and consolidation plan (#192 item 5)
+
+- [docs/CDT_ENGINES.md](docs/CDT_ENGINES.md) is now the architecture reference for which batch/live CDT
+  machinery serves naive, canonical, strip, tension, service, viewer/stage4, diagnostic and lab paths. It
+  separates current fact from a recommended post-#194 consolidation order and is linked from the Stage-2
+  section of [docs/PIPELINE.md](docs/PIPELINE.md).
+- This was documentation-only: no geometry, CMake, product behavior, default, crossing repair, arrangement
+  support, or the open #194 typed-wall semantic decision changed.
+
 ## Recent delta (2026-12-09) — backlog/rules hygiene (#192 item 6)
 
 - The #168 triage moves are applied: twelve stale July tickets closed in `completed/` with verdicts,
