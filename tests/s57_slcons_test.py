@@ -34,6 +34,11 @@ class SlconsWallFilterTest(unittest.TestCase):
             with self.subTest(catslc=catslc):
                 self.assertFalse(is_hard_wall_slcons_part(catslc, "LineString"))
 
+    def test_non_wall_geometry_is_not_promoted_by_catslc(self):
+        for catslc in (4, 5, 6):
+            with self.subTest(catslc=catslc):
+                self.assertFalse(is_hard_wall_slcons_part(catslc, "Point"))
+
     def test_numeric_strings_follow_existing_ingest_conversion(self):
         self.assertEqual(catslc_number("4"), 4.0)
         self.assertTrue(is_open_pier_line("4", "LineString"))

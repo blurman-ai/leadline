@@ -7,6 +7,7 @@ import math
 
 _HARD_WALL_CATSLC = {4.0, 5.0, 6.0}
 _LINEAR_GEOMETRIES = {"LineString", "MultiLineString"}
+_WALL_CAPABLE_GEOMETRIES = _LINEAR_GEOMETRIES | {"Polygon", "MultiPolygon"}
 
 
 def catslc_number(value):
@@ -25,4 +26,5 @@ def is_open_pier_line(catslc, geom_type):
 
 def is_hard_wall_slcons_part(catslc, geom_type):
     """True when this SLCONS part remains a hard wall constraint."""
-    return catslc_number(catslc) in _HARD_WALL_CATSLC and not is_open_pier_line(catslc, geom_type)
+    return (geom_type in _WALL_CAPABLE_GEOMETRIES and catslc_number(catslc) in _HARD_WALL_CATSLC
+            and not is_open_pier_line(catslc, geom_type))
