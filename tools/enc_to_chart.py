@@ -14,6 +14,8 @@ import sys
 import numpy as np
 import pyogrio
 
+from s57_slcons import is_hard_wall_slcons_part, is_open_pier_line
+
 # ONE-TO-ONE ingest (task 133). S-57 stores coordinates as integers * 1e-7 deg (COMF). We carry THOSE
 # integers, shifted to zero — no re-quantization, so the transfer is injective (distinct source vertices
 # stay distinct) and every orient2d sign is the source's own. The old cm grid re-rounded on top of an
@@ -208,7 +210,7 @@ def main():
                 pts = [grid(x, y) for x, y in ring.coords]
                 pts = [p for i, p in enumerate(pts) if i == 0 or p != pts[i - 1]]
                 if len(pts) >= 2:
-                    yield pts
+                    yield part.geom_type, pts
 
     def quay_height(height, verlen):
         for value in (height, verlen):
@@ -222,17 +224,22 @@ def main():
 
     coastlines = []
     for geom in co.geometry:
-        coastlines.extend((pts, "COASTLINE", 0.0) for pts in line_parts(geom))
+        coastlines.extend((pts, "COASTLINE", 0.0) for _geom_type, pts in line_parts(geom))
     quays = []
+    ignored_open_pier_rows = 0
+    ignored_open_pier_lines = 0
     for geom, cat, height, verlen in zip(sl.geometry, sl.CATSLC, sl.HEIGHT, sl.VERLEN):
-        try:
-            cat_value = float(cat)
-        except (TypeError, ValueError):
-            cat_value = -1.0
-        if cat_value not in (4.0, 5.0, 6.0):  # pier / promenade-pier / wharf-quay
-            continue
         z = quay_height(height, verlen)
-        quays.extend((pts, "QUAY", z) for pts in line_parts(geom))
+        ignored_in_row = 0
+        for geom_type, pts in line_parts(geom):
+            if is_open_pier_line(cat, geom_type):
+                ignored_in_row += 1
+                continue
+            if is_hard_wall_slcons_part(cat, geom_type):
+                quays.append((pts, "QUAY", z))
+        ignored_open_pier_lines += ignored_in_row
+        if ignored_in_row:
+            ignored_open_pier_rows += 1
     walls = coastlines + quays
 
     with open(out, "w") as f:
@@ -270,6 +277,7 @@ def main():
     gx_max, gy_max = span_x * rx, span_y * ry
     print(f"wrote {out}: levels={len(by_level)} ({sorted(by_level)}) segments={ncs} soundings={len(snds)} "
           f"depare={len(depares)} (drgare={len(drgares)}) land={len(lands)} coalne={len(coastlines)} slcons={len(quays)} "
+          f"ignored_open_pier(rows={ignored_open_pier_rows} lines={ignored_open_pier_lines}) "
           f"skipped_nonpolygon(depare/land)={skipped_nonpolygon + land_skipped}")
     print(f"grid: native S-57 ints, rescale a/b={rx}/{ry} (cos_lat0={cos_lat0:.4f}), "
           f"scaleX={scale_x:.4g} scaleY={scale_y:.4g} grid/m, residual-aniso={100 * aniso:.2f}%, "

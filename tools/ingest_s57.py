@@ -15,6 +15,8 @@ import numpy as np
 import pyogrio
 import shapely
 
+from s57_slcons import is_hard_wall_slcons_part, is_open_pier_line
+
 
 def read_layer(path, layer, cols, bbox):
     _, _, geom, fields = pyogrio.raw.read(path, layer=layer, columns=cols, bbox=bbox)
@@ -117,19 +119,29 @@ def main():
                     f.write(f"WALL COASTLINE 0 {len(gp)}\n")
                     f.writelines(f"{p[0]} {p[1]}\n" for p in gp)
                     nw += 1
+        ignored_open_pier_rows = 0
+        ignored_open_pier_lines = 0
         for g, cat, height, verlen in zip(slcons, slcf["CATSLC"], slcf["HEIGHT"], slcf["VERLEN"]):
-            if safe_float(cat, -1) not in (4.0, 5.0, 6.0):  # pier / promenade-pier / wharf-quay
+            geom_type = g.geom_type if g is not None else ""
+            lines = lines_of(g)
+            if is_open_pier_line(cat, geom_type):
+                ignored_open_pier_rows += 1
+                ignored_open_pier_lines += len(lines)
+                continue
+            if not is_hard_wall_slcons_part(cat, geom_type):
                 continue
             top = next((v for v in (safe_float(height, float("nan")), safe_float(verlen, float("nan")))
                         if math.isfinite(v)), 3.0)
-            for line in lines_of(g):
+            for line in lines:
                 gp = [to_grid(x, y) for (x, y, *_) in line]
                 if len(gp) >= 2:
                     f.write(f"WALL QUAY {top:.17g} {len(gp)}\n")
                     f.writelines(f"{p[0]} {p[1]}\n" for p in gp)
                     nw += 1
 
-    print(f"wrote {out}: {nc} contours, {ns} soundings, {nd} DEPARE, {nw} walls (origin {lon0:.4f},{lat0:.4f})")
+    print(f"wrote {out}: {nc} contours, {ns} soundings, {nd} DEPARE, {nw} walls "
+          f"(origin {lon0:.4f},{lat0:.4f}; ignored_open_pier rows={ignored_open_pier_rows} "
+          f"lines={ignored_open_pier_lines})")
 
 
 if __name__ == "__main__":

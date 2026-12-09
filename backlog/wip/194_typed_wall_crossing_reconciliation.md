@@ -10,9 +10,9 @@
 - Executor: agent; author decision only if reconciliation is semantic/product rather than clearly implied minimal repair
 - Filed: 2026-12-09
 - Start date: 2026-12-09
-- Status: **needs-author — classification complete, no product code implemented**
+- Status: **in progress — CATSLC 4 linear-pier decision implemented; AU surface smoke and closure review remain open**
 
-Audience for this report: the author, who owns typed-wall semantics, and the #170 executor, who needs to know why AU439145 is still blocked.
+Audience for this report: the author, who owns typed-wall semantics, and the #170 executor, who needs to know why AU439145 was crossing-blocked and what the implemented filter changes.
 
 ## Goal
 
@@ -134,9 +134,9 @@ The geometric part is easy: all intersections can be snap-rounded well inside th
 
 This is a genuine evidence/semantics contradiction, not a domain-obvious engineering call. Per the ticket constraint, no author decision is invented here.
 
-## Author decision needed
+## Author decision requested by classification
 
-The author needs to settle these linked questions before implementation:
+The classification phase asked the author to settle these linked questions before implementation:
 
 1. **Hard-wall class.** Should zero-width CATSLC 4 LineString piers be hard vertical seabed/wall constraints, non-wall chart evidence, or excluded from hard constraints while CATSLC 5/6/15/16 remain hard?
 2. **Contour interaction.** If they remain hard, what does a depth contour do at the pier line: terminate at it, clip on a defined side, pass underneath/through as independent evidence, or interact only with an area/width model?
@@ -146,20 +146,65 @@ The author needs to settle these linked questions before implementation:
 
 Only after those answers exist is there a smallest implementable semantics whose tests can mean something.
 
+## Author decision implemented (2026-12-09)
+
+The author settled the hard-wall class for the AU-blocking evidence: zero-width CATSLC 4 linear piers are most
+likely pile-supported/open structures and must be ignored as hard wall constraints. The implemented rule in both
+active typed S-57 ingest paths (`tools/enc_to_chart.py`, `tools/ingest_s57.py`) is:
+
+- CATSLC 4 `LineString`/`MultiLineString` parts are not emitted as `WALL` records;
+- CATSLC 5/6 remain hard-wall input unchanged, as does CATSLC 4 polygon/area geometry because the decision is
+  explicitly scoped to zero-width linear piers;
+- ingest diagnostics print `ignored_open_pier(rows=... lines=...)` rather than silently dropping the features;
+- no arrangement support, crossing insertion, clipping, moving, snapping, or CDT semantic change was added.
+
+Regression/evidence:
+
+- `tests/s57_slcons_test.py` pins CATSLC 4 linear rejection, CATSLC 4 area preservation, CATSLC 5/6 acceptance,
+  and unsupported-CATSLC rejection; it is registered as ctest `s57_slcons_filter`.
+- Worktree-local typed conversion `data-local/crossband_typed_194/AU439145.chart` (gitignored) reports
+  `slcons=8 ignored_open_pier(rows=56 lines=56)` and `collapsed=0`. The raw AU inventory has exactly 56
+  representable CATSLC 4 LineString parts, 5 CATSLC 4 polygon rings, and 3 CATSLC 6 wall-candidate parts, so the
+  8 emitted walls are the preserved non-linear CATSLC 4 plus CATSLC 6 input rather than hidden CATSLC 4 lines.
+- `crossing_audit data-local/crossband_typed_194/AU439145.chart` prints `crossing pairs: 0` over 277,385
+  constraint segments, versus 27 in the pre-filter typed chart.
+
+This removes `needs-author` for the hard-wall classification point. Questions about full arrangement/two-z
+topology remain future architecture only; they are not needed for this filtered input class. The ticket stays
+open for surface smoke/closure review, not for another semantics decision.
+
 ## Validation performed
 
+Classification-phase validation:
+
 - Configured this worktree Debug with `LEADLINE_BUILD_LABS=ON` and built only `crossing_audit` with `-j4`.
-- Current-branch `crossing_audit --brief` over the seven typed coarse charts reports: AU439145 27; JP34NC8G, GR3CFQQK, GR4APP12, US3EC08M, NO3B1208, JP44MONC all 0.
-- Detailed AU439145 audit reports exactly 14 `DEPCNT@0 × WALL`, 9 `DEPCNT@2 × WALL`, 1 `DEPCNT@5 × WALL`, and 3 `WALL × WALL` pairs.
-- No product/default/promotion code was changed, so implementation-specific tests and before/after surface smoke tests are not applicable yet.
-- Debug `leadline_tests` and `gallery_profile_parity` pass: 2/2 ctest tests, 110.29 s.
+- Pre-filter `crossing_audit --brief` over the seven typed coarse charts reported: AU439145 27; JP34NC8G,
+  GR3CFQQK, GR4APP12, US3EC08M, NO3B1208, JP44MONC all 0.
+- Detailed pre-filter AU439145 audit reported exactly 14 `DEPCNT@0 × WALL`, 9 `DEPCNT@2 × WALL`,
+  1 `DEPCNT@5 × WALL`, and 3 `WALL × WALL` pairs.
+- Debug `leadline_tests` and `gallery_profile_parity` passed then: 2/2 ctest tests, 110.29 s.
+
+Post-decision validation on this branch:
+
+- Debug configured with `LEADLINE_BUILD_LABS=ON`; `leadline`, `leadline_tests`, and `crossing_audit` built with `-j4`.
+- Full ctest passed 3/3 in 110.31 s (`leadline_tests`, `s57_slcons_filter`, `gallery_profile_parity`); after the
+  final helper guard for non-wall geometry, `ctest -R s57_slcons_filter` passed again.
+- `python3 -m py_compile` passes for `tools/s57_slcons.py`, `tools/enc_to_chart.py`, `tools/ingest_s57.py`, and
+  `tests/s57_slcons_test.py`.
+- Worktree-local `tools/enc_to_chart.py` conversion of AU439145 reports `slcons=8`,
+  `ignored_open_pier(rows=56 lines=56)`, and `collapsed=0`; the legacy `tools/ingest_s57.py` path reports the same
+  ignored row/line accounting. Both output charts contain 311 `COASTLINE` and 8 `QUAY` wall records.
+- `crossing_audit data-local/crossband_typed_194/AU439145.chart` prints `crossing pairs: 0` over 277,385
+  constraint segments.
+- No shared `data/enc/crossband` input or typed chart was overwritten; regenerated outputs are only in gitignored
+  `data-local/crossband_typed_194/`.
 
 ## Definition of Done
 
 - [x] A reproducible classification table covers all 27 AU439145 pairs, with no inferred rows.
 - [x] Representative crossing geometry is rendered or otherwise directly inspected and described.
 - [x] The four reconciliation options are compared by evidence discarded/displaced, implementation scope, exactness, determinism, and effect on immutable originals.
-- [x] Either the smallest justified deterministic repair is implemented, or the ticket returns `needs-author` with a decision matrix because the choice is semantic/product. **Result: needs-author.**
+- [x] Either the smallest justified deterministic repair is implemented, or the ticket returns `needs-author` with a decision matrix because the choice is semantic/product. **Result: classification returned `needs-author`; the author then chose CATSLC 4 linear-pier filtering, implemented above.**
 - [ ] If implemented: exact-predicate/unit tests; synthetic crossing fixture(s); typed AU439145 smoke reaches surface construction; crossing_audit before/after is recorded; the other six typed coarse charts remain unchanged unless semantics genuinely affect them.
 - [x] No promotion/default behavior changes.
 - [x] Debug build and relevant tests pass.
@@ -170,4 +215,4 @@ Work in branch `t/194-wall-crossings` in this worktree. Commit and push with `gi
 
 ## Backlog hygiene placement (2026-12-09)
 
-Moved from `new/` to `wip/` in the 2026-12-09 hygiene pass because the classification phase is merged and the ticket is actively waiting on the author semantics decision recorded in this file. This placement is not closure and does not implement any reconciliation.
+Moved from `new/` to `wip/` in the 2026-12-09 hygiene pass because the classification phase is merged and the ticket was actively waiting on the author semantics decision recorded in this file. That wait ended with the author decision implemented above; the wip placement is still not closure because surface smoke and closure review remain open.

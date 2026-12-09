@@ -538,6 +538,11 @@ target_compile_definitions(leadline_tests PRIVATE
 target_link_libraries(leadline_tests PRIVATE leadline_lab)
 add_test(NAME leadline_tests COMMAND leadline_tests)
 
+find_program(PYTHON3_EXECUTABLE python3)
+if(PYTHON3_EXECUTABLE)
+  add_test(NAME s57_slcons_filter COMMAND ${PYTHON3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/s57_slcons_test.py)
+endif()
+
 # Parity of JS-profile with C++ golden (106): generate gallery from fixture-chart and verify sampleProfile against
 # section-golden. Requires node (CI runs with node, without node — silently skipped, build not broken).
 find_program(NODE_EXECUTABLE node)
