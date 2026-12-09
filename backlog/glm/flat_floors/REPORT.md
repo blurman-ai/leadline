@@ -92,10 +92,32 @@ Ran on the 7 typed corpus coarse charts (canonical + naive) and the channel char
 "artificial" count needs truth, so real-chart numbers are shelves split declared/unexplained plus
 overdeep-vs-DEPARE.
 
-| chart | water samples | shelf@rung | declared | overdeep vs DEPARE |
-|---|---:|---:|---:|---:|
+| chart | surface | water samples | shelf@rung | DEPARE-declared | overdeep | conflicts |
+|---|---|---:|---:|---:|---:|---:|
+| AU439145 | canonical | 6,678,694 | 250,280 | 250,276 (99.998%) | 18,988 | 31 |
+| AU439145 | naive | 6,678,387 | 264,940 | 264,936 | 18,697 | 31 |
+| GR3CFQQK | canonical | 5,543,540 | 102,336 | 87,759 | 206 | 1,074 |
+| GR3CFQQK | naive | 5,542,748 | 121,021 | 106,033 | 223 | 1,126 |
+| GR4APP12 | canonical | 2,921,068 | 9,845 | 9,503 | 23 | 1,855 |
+| GR4APP12 | naive | 2,921,310 | 11,592 | 11,249 | 23 | 2,644 |
+| JP34NC8G | canonical | 2,438,966 | 228,689 | 191,188 | 941 | 0 |
+| JP34NC8G | naive | 2,440,127 | 255,482 | 217,972 | 717 | 0 |
+| US3EC08M | canonical | 11,126,279 | 550,934 | 4,884 (0.9%) | 0 | 78,245 |
 
-<!-- census table filled from runs/census_real/*.out -->
+Readings:
+
+- canonical reduces shelves-at-rung vs naive on every completed comparison (GR3 −15.5%, GR4 −15.1%,
+  JP34 −10.5%, AU −5.5%).
+- AU's fjord shelves are essentially ALL DEPARE-declared (basin area coding); the US harbour chart
+  is the opposite — 99.1% of its flat-at-rung samples sit where the DEPARE coding does NOT declare
+  them, and 78,245 samples reproduce charted evidence (soundings/contours) deeper than their area's
+  ceiling: the US chart's DEPARE coding and its own evidence disagree massively. That is a
+  chart-coding census class, not a product defect (the surface must follow soundings and contours).
+- "Conflicts" column: samples the census classified overdeep-vs-DEPARE but reclassified after
+  finding deeper charted evidence in the same area bracket; grouping is by bracket, not area id
+  (DepareIndex does not expose ids) — approximate, noted for follow-up.
+- Remaining runs (NO3B1208, JP44MONC, US5BALAD/E/F, trench_80, enc_us5ny1cm) append to
+  `runs/census_real/` as they finish; the table above covers the corpus core.
 
 ## 6. Typed-input corpus re-baseline + noise floor (D5 guard)
 
