@@ -45,11 +45,11 @@ struct ExtremaCounts
 
 // The exact predicate emitExtremaSoundings uses: a node with >=3 neighbours, strictly deeper or
 // shallower than ALL of them (nodeAdjacency over undirected TIN edges).
-ExtremaCounts extremaByOrigin(const Stage4Mesh &mesh, int originalCount)
+ExtremaCounts extremaByOrigin(const TinField &tin, int originalCount)
 {
-  const std::size_t n = mesh.tin.ct.mesh.vertices.size();
+  const std::size_t n = tin.ct.mesh.vertices.size();
   std::vector<std::vector<int>> adj(n);
-  for (const Triangle &t : mesh.tin.ct.mesh.triangles)
+  for (const Triangle &t : tin.ct.mesh.triangles)
   {
     const std::array<std::array<int, 2>, 3> es = {{{t.a, t.b}, {t.b, t.c}, {t.c, t.a}}};
     for (const std::array<int, 2> &e : es)
@@ -65,13 +65,13 @@ ExtremaCounts extremaByOrigin(const Stage4Mesh &mesh, int originalCount)
     {
       continue;
     }
-    const double z = mesh.tin.depth[i];
+    const double z = tin.depth[i];
     bool deepest = true;
     bool shallowest = true;
     for (const int j : adj[i])
     {
-      deepest = deepest && z > mesh.tin.depth[static_cast<std::size_t>(j)];
-      shallowest = shallowest && z < mesh.tin.depth[static_cast<std::size_t>(j)];
+      deepest = deepest && z > tin.depth[static_cast<std::size_t>(j)];
+      shallowest = shallowest && z < tin.depth[static_cast<std::size_t>(j)];
     }
     if (deepest || shallowest)
     {
@@ -229,12 +229,11 @@ LL_TEST(strip_pipeline_no_fake_extrema_on_inserted)
 {
   const SparseChart chart = readChart(LEADLINE_FIXTURES_DIR "/real/enc_us5ny1cm_sub.chart");
   const Stage4Mesh mesh = buildMeshFromChart(chart);
-  const StripSurface strip = buildStripSurface(chart);
-  const Stage4Mesh stripMesh = buildMeshFromCdtInput(strip.input, mesh.quant, chart);
+  const SurfaceBuild strip = buildSurface(chart, surface::SurfaceMethod::Strip, {});
   REQUIRE(strip.originalNodeCount > 0);
-  REQUIRE(static_cast<std::size_t>(strip.originalNodeCount) < stripMesh.tin.ct.mesh.vertices.size());
+  REQUIRE(static_cast<std::size_t>(strip.originalNodeCount) < strip.tin.ct.mesh.vertices.size());
 
-  const ExtremaCounts counts = extremaByOrigin(stripMesh, strip.originalNodeCount);
+  const ExtremaCounts counts = extremaByOrigin(strip.tin, strip.originalNodeCount);
   std::printf("strip_pipeline_no_fake_extrema_on_inserted: extrema original=%zu inserted=%zu "
               "(inserted are skipped by the guard)\n",
               counts.original, counts.inserted);
@@ -243,7 +242,7 @@ LL_TEST(strip_pipeline_no_fake_extrema_on_inserted)
   ViewerOptions opts;
   opts.extremaSoundings = false; // base must not double-emit; strip scene re-emits guarded
   const ViewerData data = buildViewerData(mesh, TruthField{GridSpec{}}, opts, probe);
-  emitStripScene(probe, stripMesh, strip.originalNodeCount, densifiedLevels(chart, DensifyParams{}));
+  emitStripScene(probe, strip, chart, mesh.quant);
   const DebugScene scene = probe.scene();
   std::size_t emitted = 0;
   for (const Primitive &prim : scene.prims)
@@ -258,9 +257,9 @@ LL_TEST(strip_pipeline_no_fake_extrema_on_inserted)
       bool isOriginal = false;
       for (int i = 0; i < strip.originalNodeCount; ++i)
       {
-        const Point &v = stripMesh.tin.ct.mesh.vertices[static_cast<std::size_t>(i)];
-        if (stripMesh.quant.toWorldX(v.x) == pt[0] && stripMesh.quant.toWorldY(v.y) == pt[1] &&
-            stripMesh.tin.depth[static_cast<std::size_t>(i)] == pt[2])
+        const Point &v = strip.tin.ct.mesh.vertices[static_cast<std::size_t>(i)];
+        if (mesh.quant.toWorldX(v.x) == pt[0] && mesh.quant.toWorldY(v.y) == pt[1] &&
+            strip.tin.depth[static_cast<std::size_t>(i)] == pt[2])
         {
           isOriginal = true;
         }
@@ -285,17 +284,14 @@ LL_TEST(strip_pipeline_byte_determinism)
 
   for (int run = 0; run < 2; ++run)
   {
-    const StripSurface strip = buildStripSurface(chart, spanningParams(), {});
-    const Stage4Mesh stripMesh = buildMeshFromCdtInput(strip.input, mesh.quant, chart);
-    const DensifyParams p;
-    const std::vector<IsoLevel> isos = densifyAdaptive(strip.tin, chart.scaleX, p, densifiedLevels(chart, p));
+    const SurfaceBuild strip = buildSurface(chart, surface::SurfaceMethod::Strip, {});
     std::string &iso = run == 0 ? isoA : isoB;
-    iso = isoBytes(isos);
+    iso = isoBytes(strip.isobaths);
     SceneProbe probe;
     ViewerOptions opts;
     opts.extremaSoundings = false;
     const ViewerData data = buildViewerData(mesh, TruthField{GridSpec{}}, opts, probe);
-    emitStripScene(probe, stripMesh, strip.originalNodeCount, densifiedLevels(chart, p));
+    emitStripScene(probe, strip, chart, mesh.quant);
     writeProbeJs(probe.scene(), run == 0 ? jsPathA : jsPathB);
   }
   CHECK(isoA == isoB);

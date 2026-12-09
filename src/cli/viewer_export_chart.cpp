@@ -52,12 +52,10 @@ int runViewerExportChart(const leadline::SparseChart &chart, const char *outDir)
     const leadline::ViewerData data =
         leadline::buildViewerData(mesh, leadline::TruthField{leadline::GridSpec{}}, opts, probe);
     leadline::writeSectionGolden(mesh, data, {5.0, 10.0, 15.0, 20.0}, std::string(outDir) + "/section_golden.txt");
-    const leadline::StripSurface strip = emitChartStripScene(chart, mesh.quant, probe);
+    const leadline::SurfaceBuild strip = emitChartStripScene(chart, mesh.quant, probe);
     leadline::writeProbeJs(probe.scene(), std::string(outDir) + "/probe_scene.js");
-    std::printf("viewer-export-chart: wrote probe_scene.js + section_golden.txt to %s (strip: %d->%d nodes, refined "
-                "%d, relaxed %d)\n",
-                outDir, strip.originalNodeCount, static_cast<int>(strip.input.nodes.size()), strip.refine.inserted,
-                strip.relax.relaxed);
+    std::printf("viewer-export-chart: wrote probe_scene.js + section_golden.txt to %s (strip: %d->%d nodes, %s)\n",
+                outDir, strip.originalNodeCount, static_cast<int>(strip.input.nodes.size()), strip.detail.c_str());
   }
   catch (const std::exception &e)
   {

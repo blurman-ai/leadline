@@ -10,6 +10,8 @@
 namespace leadline
 {
 
+struct SurfaceBuild;
+
 // Display mesh vertex (world coordinates). z_naive and z_geomorph COINCIDE at original nodes
 // (CONSISTENCY) and diverge in face interiors — so mesh is refined, else toggle "dead".
 // zThal — SEPARATE "thalweg" layer: naive + deflection to deep-anchor (naive untouched, feature = own layer).
@@ -112,14 +114,15 @@ void emitCorrespondence(Probe &probe, const Stage4Mesh &mesh);
 // "slopeline/stalled" (flow barriered on a flat/pit/valley before arriving — the sparse-TIN reality).
 void emitSlopeLines(Probe &probe, const Stage4Mesh &mesh);
 
-// #148 strip-aware scene layers alongside surface/naive (call after buildViewerData):
-// - "surface/strip-tin": the ACTUAL strip-densified product TIN — true vertex count N_orig + N_ins,
-//   z = the relaxed P1 depth; NOT a dense k-lattice, so `Section L` slices the triangles `densify`
-//   slices (docs/VIEWER.md product-vs-field rule).
-// - "contours/strip-densified": the isobaths extracted from that TIN at `levels`.
+// #148 strip-aware scene layers alongside surface/naive (call after buildViewerData). `surface` must be
+// the registry-built strip SurfaceBuild whose isobaths were sliced by the shared product tail; this
+// exporter copies that object and never rebuilds the mesh or re-slices the contours.
+// - "surface/strip-tin": true vertex count N_orig + N_ins, z = the relaxed P1 depth; NOT a dense
+//   k-lattice, so `Section L` slices the triangles the registry surface carries.
+// - "contours/strip-densified": the matching `SurfaceBuild.isobaths` (product adaptive/masked slicing).
 // - "map/soundings-pits"/"-banks": extrema soundings re-emitted from the strip TIN's nodes with the
 //   provenance guard (only [0, originalNodeCount) may be drawn as chart soundings, #115).
-void emitStripScene(Probe &probe, const Stage4Mesh &strip, int originalNodeCount, const std::vector<double> &levels);
+void emitStripScene(Probe &probe, const SurfaceBuild &surface, const SparseChart &chart, const Quantizer &quant);
 
 // #120 scaffold thalweg as its own layer "thalweg/scaffold" (083's named промер: the skeleton is
 // judged in the 3D gate). Geometry from the soundings-free scaffold (thalwegFromChart, pruned at

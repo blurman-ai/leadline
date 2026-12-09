@@ -8,7 +8,7 @@
 namespace leadline::cli
 {
 
-leadline::StripSurface emitChartStripScene(const leadline::SparseChart &chart, const leadline::Quantizer &quant,
+leadline::SurfaceBuild emitChartStripScene(const leadline::SparseChart &chart, const leadline::Quantizer &quant,
                                            leadline::SceneProbe &probe);
 
 } // namespace leadline::cli

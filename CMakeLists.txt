@@ -529,6 +529,7 @@ add_executable(leadline_tests
   tests/tension_surface_test.cpp
   tests/service_worker_test.cpp
   src/service/service_worker.cpp
+  src/cli/strip_scene.cpp
 )
 target_include_directories(leadline_tests PRIVATE tests)
 target_compile_definitions(leadline_tests PRIVATE
