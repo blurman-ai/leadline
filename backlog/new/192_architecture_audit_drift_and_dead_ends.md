@@ -74,7 +74,8 @@ iteration matters).
    hang is its own ticket, #141 (two reproducers, termination guard) — not part of this one.
 6. **Backlog/rules hygiene (agent decides, per DECISIONS 2026-12-09):** apply the #168 moves so `wip/` ≤ 3;
    move merged tickets out of `new/` with their verdicts; settle #163's target; reconcile "v2-relax" with BRIEF
-   (BRIEF wins unless the author amends BRIEF); fix the stale module list in AGENTS.md; delete `bb/156-phase2`.
+   (BRIEF wins unless the author amends BRIEF); fix the stale module list in AGENTS.md; document the exact
+   pending `bb/156-phase2` deletion for author/orchestrator confirmation instead of deleting it here.
 7. Every finished item: STATUS.md delta + DECISIONS entry where a rule changed.
 
 ## Definition of Done
@@ -86,6 +87,9 @@ iteration matters).
       (lab / deleted) in this file (item 2, 2026-12-09).
 - [ ] Display/export/web-section surface identity is either equal to the sliced surface or explicitly labelled.
 - [ ] `ls backlog/wip | wc -l` ≤ 3; no merged ticket left in `new/`; "v2-relax" reconciled with BRIEF.
+      2026-12-09 evidence: WIP count is 2 (#191/#194), v2-relax is reconciled in DECISIONS/AGENTS/ROADMAP,
+      and #163 is completed; the literal no-merged-ticket clause remains unmet because open #170/#172 stay
+      requeued in `new/` with their author gates unchanged.
 - [ ] Debug ctest green; scoped lint green; GitHub CI green on the merge.
 
 ## Rules
@@ -131,3 +135,31 @@ does not retire diagnostics.
 | `validate/surface_diag` | lab — fold/crease surface diagnostic used by audit tools/tests. |
 | `validate/section_probe` | lab — probe-window trust diagnostic for `inspect_at`/section work. |
 | `validate/kink_audit` | lab — elastic-kink measurement harness. |
+
+## Item 6 hygiene evidence (2026-12-09)
+
+Applied under the author-delegated engineering judgment in DECISIONS 2026-12-09; no geometry/product semantics
+were changed.
+
+- #168 moves applied: 083, 096, 103, 108, 111, 113, 117, 120, 122, 123, 132 and 140 moved to `completed/`
+  with verdict notes; 092 and 107 parked in `future/`; 126 and 139 requeued in `new/` with re-measured
+  estimates. `backlog/backlog_review.md` carries the application record.
+- Final WIP count is 2: #191 and #194. They are placed in `wip/` because their implementation/classification
+  evidence is merged and their next action is an active author gate. #170/#172 were not closed and their pending
+  author gates were not altered; they remain requeued in `new/` because their usable evidence is downstream of
+  #191/#194 and the post-wall corpus refresh. This is why the literal "no merged ticket left in `new/`" clause
+  remains unchecked rather than being cosmetically satisfied.
+- #163 moved to `completed/`. The original ≥3× target is still recorded as missed; DECISIONS accepts the
+  measured 1.50× result as the revised terminal engineering target because the post-split build is already
+  CPU-saturated (184.1 s edge time, 46.0 s theoretical four-job minimum, 47.0 s observed).
+- v2-relax reconciliation: DECISIONS now states that the 2026-06-22 relaxation did not amend BRIEF and is not
+  operative permission to move original chart vertices/edges while BRIEF is unchanged. AGENTS.md and
+  docs/ROADMAP.md were aligned, and #194's open decision matrix no longer treats snap-rounding as currently
+  licensed. BRIEF's normative text was not amended.
+- AGENTS.md's stale planned-module inventory now describes the post-#163/#192 `leadline_product` /
+  `leadline_lab` layout and explicitly leaves routing as future Stage-5 work.
+- Branch deletion remains pending. Local branch `bb/156-phase2` has four unmerged commits and is checked out at
+  `/home/localadm/projects/leadline-156b`; no remote branch exists. The worktree also has untracked `data/`.
+  Recommended author/orchestrator action after inspecting/removing or preserving that untracked data:
+  `git worktree remove /home/localadm/projects/leadline-156b && git branch -D bb/156-phase2`. Not executed here
+  because branch/worktree deletion is destructive and requires explicit confirmation.

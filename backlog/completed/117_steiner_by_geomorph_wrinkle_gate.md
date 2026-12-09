@@ -3,8 +3,7 @@
 - Stage: 4 (geomorph surface) / validate
 - Module: GEOMORPH / VALIDATE
 - Complexity: research session (autonomous, author away)
-- Status: wip (opened 2026-07-06; session complete same day — findings F1-F6/X1-X4 measured,
-  JOURNEY summarized; AWAITING AUTHOR: the production decision below)
+- Status: completed (session complete; production line superseded, backlog hygiene close 2026-12-09)
 - Related: 063 (geomorph worse than naive), 085 (probe), 096 (budgets baseline), 098 (upscale umbrella),
   103 (observability contract + upscale-audit), 108 (separatrix network / Channel-Ridge), 115 (provenance)
 
@@ -321,3 +320,7 @@ suite green).
   scale-dependence caveat alive → adaptive-v2 (cross-structure spacing) remains the principled fix.
 - Production still untouched (hScale default 1.0, hLocal empty). Changing the default = author
   decision + DECISIONS entry (bandwidth constant recalibrated by held-out CV on 2 large ENC).
+
+## Backlog hygiene disposition (2026-12-09)
+
+Closed in `completed/` under the agent-applied #168 triage delegated in DECISIONS 2026-12-09. Verdict: superseded — the time-boxed research session completed on 2026-07-06; its open production decision was overtaken by the strip-densify arc (#145–#150) and then by the canonical insertion scheduler (#153).

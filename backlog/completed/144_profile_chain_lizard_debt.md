@@ -206,12 +206,12 @@ Do not adjust expected output, truncate lines, or "fix" the lab.
 
 | # | check | command | result | notes |
 |---|---|---|---|---|
-| 1 | baseline oracle | 4 × `channel_profile_lab`, `fusion_lab` | hashes recorded in `/tmp/144_before/SHA256SUMS` | |
-| 2 | refactor | `src/validate/profile_chain.{h,cpp}` + 2 call sites | files changed | |
-| 3 | lint | `scripts/lint.sh src/validate/profile_chain.cpp src/validate/profile_chain.h` | | |
-| 4 | stdout oracle | 5 × `diff -u` | | |
-| 5 | build + ctest | `cmake --build build -j4`; `ctest` | | |
-| 6 | scope | `git status --short`; `git diff --check` | | |
+| 1 | baseline oracle | 4 × `channel_profile_lab`, `fusion_lab` (Debug, `build/debug`) | hashes recorded in `/tmp/144_before/SHA256SUMS` | cpl_default `02ec3b3f…`, cpl_step50 `cb219a10…`, cpl_iso `236d0efc…`, cpl_step15 `ddc97f72…`, fusion_v2 `f3e00ea0…` |
+| 2 | refactor | `src/validate/profile_chain.{h,cpp}` + 2 call sites | 0 source files changed | branch base already contains the sanctioned split/bundling from `3f1b29d` (#189); lizard was already clean before editing |
+| 3 | lint | `PATH=/usr/bin:$PATH scripts/lint.sh src/validate/profile_chain.cpp src/validate/profile_chain.h` | exit 0; `format: OK`, `cppcheck: OK`, `lizard: OK` | direct lizard summary: 30 functions, 0 warnings, max observed NLOC 25 (`walkChain`) |
+| 4 | stdout oracle | 5 × `diff -u` | 5/5 diffs empty (0 bytes each) | after hashes byte-identical to before; `/tmp/144_after/SHA256SUMS` |
+| 5 | build + ctest | `cmake --build build/debug -j4`; `(cd build/debug && ctest --output-on-failure)` | build OK; 2/2 ctest suites passed, 0 failed | direct `./leadline_tests`: 491 tests, 0 failed, 0 check failures |
+| 6 | scope | `git status --short`; `git diff --check` | only this ticket's session log modified; diff check clean | no CMake, test, production-pipeline, or lab-source edits |
 
 ## 9. Ready-to-paste prompt for GLM
 
@@ -244,3 +244,10 @@ Workflow:
 If you cannot satisfy the budget without suppressions, threshold edits, an algorithm change, or
 files outside the allowed set, stop and report the blocking function instead of forcing it.
 ```
+
+## Completion disposition (2026-12-09)
+
+Closed as already-cleared debt. The verification branch found the sanctioned split/bundling already present from
+`3f1b29d` (#189): scoped lint clean, direct lizard 30 functions / 0 warnings / max NLOC 25, five byte-identity
+oracles empty, Debug ctest 2/2 green. No source refactor was required; the ticket is complete as a verification
+record, not as a new code change.

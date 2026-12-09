@@ -68,7 +68,7 @@ Part of umbrella [053](053_geomorph_surface_umbrella.md). Signed plan-curvature 
 **already done** (`planCurvatureAt` in [curvature.h](../../src/geomorph/curvature.h),
 kc>0 = ridge/bank; numerically confirmed: bank +0.81). Detector says WHERE and WHAT, but
 not HOW MUCH — amplitude of rise must be MEASURED. This re-focus: from line detection to
-**bank reconstruction**, mirror to channel [051](../wip/051_signed_channel_reconstruction.md),
+**bank reconstruction**, mirror to channel [051](../completed/051_signed_channel_reconstruction.md),
 but on light closed object.
 
 **Why bank easier than channel:** bank bounded by SHALLOW side, usually denser sounding coverage

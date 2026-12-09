@@ -304,3 +304,7 @@ one-to-one preserved the seabed, so the estimator verdict holds. Per stratum, me
 
 geo/hss/case1 still regress vs naive on the slope stratum (the strata where naive is already near-exact),
 exactly as before #133. The v2 22-point battery and `case1_field` are synthetic → unchanged (see #125).
+
+## Backlog hygiene disposition (2026-12-09)
+
+Closed in `completed/` under the agent-applied #168 triage delegated in DECISIONS 2026-12-09. Verdict: the investigation answered its core question, re-baselined on the #133 grid, and closed the transfer arc on 2026-07-18; its own file states that nothing blocking remains.

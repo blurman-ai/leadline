@@ -29,7 +29,7 @@ A default build compiles the library, the `leadline` CLI and the tests only; lab
 - `leadline --version` prints `git describe` instead of `0.0.0 (scaffold)`.
 
 ## Definition of Done
-- [ ] Default configure+build time measured before/after in the PR (target: ≥3× faster) — **target not met: 1.50× measured**. See Result/Diagnostics.
+- [x] Default configure+build time measured before/after in the PR (original target: ≥3× faster; measured result: 1.50×). The miss is preserved in Result/Diagnostics and accepted as the revised terminal engineering target in DECISIONS 2026-12-09 because the post-split build is CPU-saturated.
 - [x] All gate commands documented in docs still run (smoke script).
 - [x] archcheck duplication baseline does not grow.
 
@@ -151,3 +151,11 @@ Validation for this completion:
   Summed Ninja edge time fell from 278.8 s/305 edges to 184.1 s/198 edges. The removed labs account for
   the reduction, but the unchanged test binary dominates the remaining work, so the 3× target is not
   met.
+
+## Backlog hygiene closure (2026-12-09)
+
+The original ≥3× target was not met; the measured result remains **70.72 s → 47.00 s (1.50×)** at `-j4`.
+Under the author-delegated engineering decision recorded in DECISIONS 2026-12-09, that result is accepted as
+the terminal outcome of this ticket because the remaining build is CPU-saturated (184.1 s of Ninja edge time,
+a 46.0 s theoretical minimum on four fully occupied jobs). Reaching ≤23.6 s would be separate compile-time
+work on the test binary/header weight, not missing lab-split scope. The later #192 product/lab boundary refines the ownership split further; this ticket remains the CLI/lab-target closure record.

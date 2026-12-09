@@ -3,7 +3,7 @@
 - Stage: 4 (geomorphology)
 - Module: `src/geomorph/` (new `merge_tree`, rework of `feature_support`/`feature_coherence` wiring)
 - Complexity: high (core classifier rebuild; staged, each stage gated)
-- Status: wip
+- Status: completed (measured negative; backlog hygiene close 2026-12-09)
 - Start Date: 2026-07-02
 - Decisions (author, 2026-07-02): persistence threshold unit = **0.5 × local contour interval** (OQ1);
   high-persistence round deep stays a legitimate Pit, only sub-threshold die (OQ2 confirmed);
@@ -269,3 +269,7 @@ fragmentation that started #113) while keeping the old Channel/Ridge until #108;
 NOTE 2026-07-06: no #117 interaction beyond feeding 108 (see 108's triage note).
 CHECK SOUNDING: existing classifier fixtures + /view label layers; for any surface-affecting change add the
 wrinkle gauge (surfaceDiagnostics, measuredEdges-aware) not-worse check.
+
+## Backlog hygiene disposition (2026-12-09)
+
+Closed in `completed/` under the agent-applied #168 triage delegated in DECISIONS 2026-12-09. Verdict: measured negative — the merge-tree/persistence substrate was built and areal features improved, but linear channel features proved to be the wrong primitive; later #108/#142/#143 work superseded it.

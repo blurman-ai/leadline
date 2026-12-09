@@ -1,6 +1,6 @@
 # 107 — Coastline/quay at zero datum: WALL breaks to 0 (+ quay height)
 
-**Status:** wip. Step 1 — done (code+test, **committed `f6310bc`**). Step 2 — open (needs author's A/B/C/D tagging decision).
+**Status:** parked. Step 1 — done (code+test, **committed `f6310bc`**). Step 2 — superseded in progress by typed-wall work; re-evaluate with #054/#192 before revival.
 Author: conversation 2026-06-26.
 
 ---
@@ -109,3 +109,7 @@ human-readable type in format. C — only as quick experiment.
 - 012 ingest SLCONS/COALNE/LNDARE; ingesters `tools/ingest_s57.py`, `tools/enc_to_chart.py`.
 - `DECISIONS.md` — clean-room: S-57 semantics COALNE/LNDARE/SLCONS from public catalog.
 - JOURNEY `#107`.
+
+## Backlog hygiene disposition (2026-12-09)
+
+Parked in `future/` under the agent-applied #168 triage delegated in DECISIONS 2026-12-09. Step 1 (coastline at the zero datum) is done. The remaining quay/wall representation is tied to the wall-model work represented by #054/#192 and must be re-evaluated before revival.
