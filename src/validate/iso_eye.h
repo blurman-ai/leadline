@@ -42,6 +42,11 @@ struct IsoStats
 // Stats over stitched polylines of the segments; scale = grid units per world meter.
 [[nodiscard]] IsoStats isoStats(const std::vector<Segment> &segs, double scale);
 
+// Per-axis form for anisotropic charts: lengths and turning angles are measured after carrying each
+// grid displacement to world metres by its own axis. The scalar form above is kept for callers whose
+// metric contract is the historical representative-scale one; on an isotropic grid the two agree.
+[[nodiscard]] IsoStats isoStatsPerAxis(const std::vector<Segment> &segs, double scaleX, double scaleY);
+
 // IsoSeg (double grid) -> integer Segment (grid step is ~1 mm at scale 1000: sub-visual rounding),
 // so stitching/length/turning reuse the one shared integer stitcher.
 [[nodiscard]] std::vector<Segment> toSegments(const IsoLevel &iso);

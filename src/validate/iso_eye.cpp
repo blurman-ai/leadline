@@ -16,25 +16,28 @@ namespace
 
 constexpr double kPi = 3.14159265358979323846;
 
-double polylineLengthM(const std::vector<Point> &poly, double scale)
+double polylineLengthM(const std::vector<Point> &poly, double scaleX, double scaleY)
 {
   double lenM = 0.0;
   for (std::size_t i = 0; i + 1 < poly.size(); ++i)
   {
-    lenM += std::hypot(static_cast<double>(poly[i + 1].x - poly[i].x), static_cast<double>(poly[i + 1].y - poly[i].y)) /
-            scale;
+    const double dx = static_cast<double>(poly[i + 1].x - poly[i].x);
+    const double dy = static_cast<double>(poly[i + 1].y - poly[i].y);
+    lenM += scaleX == scaleY ? std::hypot(dx, dy) / scaleX : std::hypot(dx / scaleX, dy / scaleY);
   }
   return lenM;
 }
 
-void accumulateTurns(const std::vector<Point> &poly, double &turnSum, int &turnN)
+void accumulateTurns(const std::vector<Point> &poly, double scaleX, double scaleY, double &turnSum, int &turnN)
 {
   for (std::size_t i = 1; i + 1 < poly.size(); ++i)
   {
-    const double a1 =
-        std::atan2(static_cast<double>(poly[i].y - poly[i - 1].y), static_cast<double>(poly[i].x - poly[i - 1].x));
-    const double a2 =
-        std::atan2(static_cast<double>(poly[i + 1].y - poly[i].y), static_cast<double>(poly[i + 1].x - poly[i].x));
+    const double dx1 = static_cast<double>(poly[i].x - poly[i - 1].x);
+    const double dy1 = static_cast<double>(poly[i].y - poly[i - 1].y);
+    const double dx2 = static_cast<double>(poly[i + 1].x - poly[i].x);
+    const double dy2 = static_cast<double>(poly[i + 1].y - poly[i].y);
+    const double a1 = scaleX == scaleY ? std::atan2(dy1, dx1) : std::atan2(dy1 / scaleY, dx1 / scaleX);
+    const double a2 = scaleX == scaleY ? std::atan2(dy2, dx2) : std::atan2(dy2 / scaleY, dx2 / scaleX);
     double d = std::fabs(a2 - a1);
     d = d > kPi ? 2.0 * kPi - d : d;
     turnSum += d;
@@ -120,7 +123,9 @@ TinField sampledSubTin(const SubTinSpec &spec, int k, const std::vector<int> *fa
   return buildTinField(ConstrainedTriangulation{std::move(t), {}}, std::move(depth));
 }
 
-IsoStats isoStats(const std::vector<Segment> &segs, double scale)
+IsoStats isoStats(const std::vector<Segment> &segs, double scale) { return isoStatsPerAxis(segs, scale, scale); }
+
+IsoStats isoStatsPerAxis(const std::vector<Segment> &segs, double scaleX, double scaleY)
 {
   const std::vector<std::vector<Point>> polys = stitchSegments(segs);
   IsoStats st;
@@ -129,10 +134,10 @@ IsoStats isoStats(const std::vector<Segment> &segs, double scale)
   int turnN = 0;
   for (const std::vector<Point> &poly : polys)
   {
-    const double lenM = polylineLengthM(poly, scale);
+    const double lenM = polylineLengthM(poly, scaleX, scaleY);
     st.lengthM += lenM;
     st.tiny += lenM < 20.0 ? 1 : 0;
-    accumulateTurns(poly, turnSum, turnN);
+    accumulateTurns(poly, scaleX, scaleY, turnSum, turnN);
   }
   st.meanTurnDeg = turnN > 0 ? turnSum / turnN * 180.0 / kPi : 0.0;
   return st;
