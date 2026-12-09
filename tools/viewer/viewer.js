@@ -1,6 +1,6 @@
 // leadline viewer (052+085+160) — PURE VISUALIZATION, ONE generic renderer. Reads window.LEADLINE_PROBE
-// or live JSON from POST /recompute and renders surfaces + layers + section slice.
-// Does NOT compute geometry/depths (section reuses face-marching contract src/contour_tin.cpp).
+// or live JSON from POST /recompute and renders surfaces + layers + section slice. Mesh geometry/depths
+// are not reconstructed; dynamic depth-slice intersections are computed here in JS by scanning triangles.
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
 
