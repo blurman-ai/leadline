@@ -100,10 +100,27 @@ overdeep-vs-DEPARE.
 ## 6. Typed-input corpus re-baseline + noise floor (D5 guard)
 
 Frozen corpus (`corpus/tune.txt` + `corpus/holdout.txt`, 17 pairs × 6 variants) on typed charts,
-harness `corpus_typed.sh`, capped cells (6000 MB, 3600 s). Results are appended below when the run
-completes.
+harness `corpus_typed.sh`, capped cells (6000 MB, 3600 s): **102/102 cells, 0 failures**.
+Summaries: `corpus_typed/summary_{tune,holdout,full}.md`.
 
-<!-- corpus table filled from corpus_typed/summary_*.md -->
+Hold-out-file verdict lines (frozen #154/#167 shape-first rule):
+
+| variant | shape geomean | ci95 | rule |
+|---|---:|---|---|
+| canonicalres | 0.9597 | [0.9091, 0.9998] | MET |
+| canonicaltopores | 0.9822 | [0.9658, 0.9980] | NOT MET |
+| canonicaltopo | 0.9903 | [0.9642, 1.0124] | NOT MET |
+| **canonical (product)** | **0.9594** | **[0.9218, 0.9932]** | **MET** |
+| tension | 0.9395 | [0.8478, 1.0134] | NOT MET |
+
+- The typed-input re-baseline reproduces the legacy #191 corpus verdict essentially unchanged:
+  canonical 0.9594 [0.9218, 0.9932] vs the legacy 0.9594 [0.9217, 0.9927] — typed-wall ingest does
+  not measurably move the corpus (consistent with the #172 typed-input correction note).
+- One control shifts across the threshold: `canonicalres` ci95 upper 1.0008 (legacy, NOT MET) →
+  0.9998 (typed, MET). The ordering canonical < canonicalres in interval tightness is unchanged
+  (0.9932 vs 0.9998); no promotion consequence follows from this run (the decision belongs to
+  #170/#161 with the author).
+
 
 **Noise floor (D5).** `US3EC08M__US5BALAD`, variant `canonical`, typed charts, current head
 `0d83efb`: 5 plain (ASLR on) + 2 `setarch -R` runs of `crossband_bench` are **identical on every
