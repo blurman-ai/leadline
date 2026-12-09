@@ -244,3 +244,10 @@ Workflow:
 If you cannot satisfy the budget without suppressions, threshold edits, an algorithm change, or
 files outside the allowed set, stop and report the blocking function instead of forcing it.
 ```
+
+## Completion disposition (2026-12-09)
+
+Closed as already-cleared debt. The verification branch found the sanctioned split/bundling already present from
+`3f1b29d` (#189): scoped lint clean, direct lizard 30 functions / 0 warnings / max NLOC 25, five byte-identity
+oracles empty, Debug ctest 2/2 green. No source refactor was required; the ticket is complete as a verification
+record, not as a new code change.
