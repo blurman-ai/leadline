@@ -24,15 +24,22 @@ namespace
 // Flat-floors study (backlog/glm/flat_floors) + SURFACE_IDENTITY_AUDIT slice 2: the static scene
 // carries the REGISTRY product surfaces, emitted first so the viewer's default-visible surface
 // (the first in the list) is the product `canonical`, not the raw P1 reference. Isobaths come from
-// the same SurfaceBuild (one surface, one name). Confidence is left empty (1.0 placeholder) until
-// #171's per-segment confidence is threaded into the scene.
-void emitProductSurface(leadline::SceneProbe &probe, const leadline::SparseChart &chart,
-                        const leadline::Quantizer &quant, leadline::surface::SurfaceMethod method,
-                        const char *name, const char *contourLayer, const char *color)
+// the same SurfaceBuild (one surface, one name). Confidence is a 1.0 placeholder until #171's
+// per-segment confidence is threaded into the scene.
+struct ProductSurfaceSpec
 {
-  const leadline::SurfaceBuild b = leadline::buildSurface(chart, method, leadline::SurfaceParams{});
+  leadline::surface::SurfaceMethod method = leadline::surface::SurfaceMethod::Canonical;
+  const char *name = "surface/canonical";
+  const char *contourLayer = "map/contours-canonical";
+  const char *color = "#ff9f40";
+};
+
+void emitProductSurface(leadline::SceneProbe &probe, const leadline::SparseChart &chart,
+                        const leadline::Quantizer &quant, const ProductSurfaceSpec &spec)
+{
+  const leadline::SurfaceBuild b = leadline::buildSurface(chart, spec.method, leadline::SurfaceParams{});
   leadline::Surface s;
-  s.name = name;
+  s.name = spec.name;
   s.verts.reserve(b.tin.ct.mesh.vertices.size());
   s.z.reserve(b.tin.depth.size());
   for (const leadline::Point &v : b.tin.ct.mesh.vertices)
@@ -52,10 +59,21 @@ void emitProductSurface(leadline::SceneProbe &probe, const leadline::SparseChart
       iso.push_back({quant.toWorldX(seg.ax), quant.toWorldY(seg.ay), lvl.level});
       iso.push_back({quant.toWorldX(seg.bx), quant.toWorldY(seg.by), lvl.level});
     }
-  probe.addSegments(iso, leadline::Attr{contourLayer, color, 0, ""});
-  std::printf("viewer-export: product surface %s nodes=%zu isobath_levels=%zu\n", name,
+  probe.addSegments(iso, leadline::Attr{spec.contourLayer, spec.color, 0, ""});
+  std::printf("viewer-export: product surface %s nodes=%zu isobath_levels=%zu\n", spec.name,
               b.tin.ct.mesh.vertices.size(), b.isobaths.size());
 }
+
+void emitProductSurfaces(leadline::SceneProbe &probe, const Stage4Mesh &mesh)
+{
+  // Emitted FIRST so the viewer's default-visible surface (first in the list) is the product
+  // `canonical` (flat-floors run 2026-12-09; SURFACE_IDENTITY_AUDIT slice 2). naive stays available
+  // as the raw-P1 reference; lab estimator fields are labelled.
+  emitProductSurface(probe, mesh.chart, mesh.quant, {});
+  emitProductSurface(probe, mesh.chart, mesh.quant,
+                     {leadline::surface::SurfaceMethod::Tension, "surface/tension", "map/contours-tension", "#b197fc"});
+}
+
 
 
 // 040/085: run real Steiner-point insert operators through ProbeInsertSink hook—each draws ITS inserted
@@ -100,13 +118,7 @@ int cmdViewerExport(int argc, char **argv)
     // denom=3125 -> ε≈0.3mm×3125≈0.94 m (half the softening of 6250: DP was eating shape on bends).
     const Stage4Mesh mesh = buildDisplayMesh(truth, 3125.0);
     leadline::SceneProbe probe;
-    // Registry product surfaces FIRST: the viewer shows the first surface by default, so the
-    // default-visible surface is the product `canonical` (flat-floors run 2026-12-09; audit
-    // slice 2). naive stays available as the raw-P1 reference; lab estimator fields are labelled.
-    emitProductSurface(probe, mesh.chart, mesh.quant, leadline::surface::SurfaceMethod::Canonical, "surface/canonical",
-                       "map/contours-canonical", "#ff9f40");
-    emitProductSurface(probe, mesh.chart, mesh.quant, leadline::surface::SurfaceMethod::Tension, "surface/tension",
-                       "map/contours-tension", "#b197fc");
+    emitProductSurfaces(probe, mesh); // product first: the default-visible surface is `canonical`
     leadline::ViewerOptions opts;
     opts.truthStride = 3;
     // #148: strip layers alongside naive; extrema soundings re-emitted provenance-guarded from the
