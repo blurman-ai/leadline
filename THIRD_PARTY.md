@@ -11,6 +11,7 @@ breaks portfolio goal; CLAUDE.md §4). Entry added when dependency introduced.
 | own test-harness | — | — (our code) | unit-tests without external dependency | used (see DECISIONS) |
 | `rasterio` (+ GDAL in wheel) | BSD / MIT-X11 (permissive) | read real DTM (GeoTIFF) at ingest boundary (Python) | used (`tools/ingest_dtm.py`, M2) |
 | `pyogrio` (+ GDAL/OGR in wheel) | MIT (permissive) | read NOAA ENC (S-57) at ingest boundary | used (`tools/ingest_s57.py`, M2) |
+| PROJ executables (`geod`, `proj`) | Expat/MIT-style (permissive) | optional WGS84 geodesic/projection oracle for ingest metric audit | diagnostic only (`tools/enc_metric_audit.py`, #134) |
 | `shapely` | BSD-3 (permissive) | decode WKB-geometry S-57 in ingest converter | used (`tools/ingest_s57.py`, M2) |
 | `numpy` + `matplotlib` | BSD / PSF-style (permissive) | render gates (Python, graphics only) | used (`tools/render_*.py`) |
 | `plotly` | MIT (permissive) | interactive (zoom/pan) TIN viewer → self-contained HTML | used (`tools/view_triangulation.py`) |

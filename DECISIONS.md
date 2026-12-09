@@ -2258,3 +2258,27 @@ valid-walk compatibility requirement. The lazy ladder fixes only inputs whose wa
 remain the methods cited in the 2026-06 CDT entries; robust exact predicates follow the Shewchuk citation
 in the 2026-06-19 predicate entry. The multiword integer arithmetic is ordinary schoolbook exact integer
 arithmetic implemented in-project.
+
+## 2026-12-09 — #134 metric audit is diagnostic-only; no projection conversion chosen
+
+**Decision.** `tools/enc_metric_audit.py` is the standing ingest metric diagnostic, and
+`tools/enc_to_chart.py --metric-audit` exposes the same measurement at conversion time. The audit compares
+planar endpoint distances induced by the current `GEOREF` conversion with WGS84 inverse geodesics from the
+PROJ `geod` executable. It also evaluates two diagnostic candidates — WGS84 meridian/parallel derivatives at
+the cell mean latitude and a cell-centred transverse Mercator — without changing `Quantizer`, chart output,
+or product geometry. Standalone `.chart` recovery uses CONTOUR-block extrema because the ingest bbox is
+contour-derived whenever DEPCNT exists; other layers may legitimately extend outside it.
+
+**Reason.** The projection design decision was under-specified without worst-cell corpus evidence. The 24
+available real crossband ENC cells show current worst deviation 3687.605 m (3.4078%) on NO3B1208. WGS84
+axis derivatives remove the fixed meridian bias but leave 3454.927 m (3.4092%) on the same cell's north edge.
+A cell-centred transverse Mercator is millimetre-level on small/narrow cells but still metres on overview
+cells (7.494 m worst), so a universal few-centimetre target is not evidence-supported. Choosing how the
+product should trade piecewise frames, residual error reporting, and interface complexity remains the human
+design decision named in #134.
+
+**Public sources.** Karney 2013, “Algorithms for geodesics”, *Journal of Geodesy* 87(1):43–55, DOI
+`10.1007/s00190-012-0578-z` (inverse geodesics as implemented by PROJ `geod`/GeographicLib); Snyder 1987,
+*Map Projections: A Working Manual*, USGS Professional Paper 1395 (ellipsoidal curvature radii and transverse
+Mercator); PROJ 9 documentation for the public executable behaviour. PROJ is Expat/MIT-style permissive and
+is recorded in `THIRD_PARTY.md` as diagnostic-only.
