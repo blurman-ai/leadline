@@ -100,17 +100,39 @@ overdeep-vs-DEPARE.
 ## 6. Typed-input corpus re-baseline + noise floor (D5 guard)
 
 Frozen corpus (`corpus/tune.txt` + `corpus/holdout.txt`, 17 pairs × 6 variants) on typed charts,
-harness `corpus_typed.sh`, capped cells (6000 MB, 3600 s). Results + the noise-floor runs
-(US3EC08M__US5BALAD canonical ×5 plain vs ×2 `setarch -R`) are summarized here when the run
+harness `corpus_typed.sh`, capped cells (6000 MB, 3600 s). Results are appended below when the run
 completes.
 
 <!-- corpus table filled from corpus_typed/summary_*.md -->
 
+**Noise floor (D5).** `US3EC08M__US5BALAD`, variant `canonical`, typed charts, current head
+`0d83efb`: 5 plain (ASLR on) + 2 `setarch -R` runs of `crossband_bench` are **identical on every
+metric** (nodes 183810, snd rmse 1.028, iso recon mean 107729.490, flat 307787); the only byte
+difference across the 7 runs is the `wall_s` timing line. The DEFECT_ASLR repro
+(`naive_worst_probe --step 25 --no-fused --tension`) was rerun on the typed chart (3+2 runs) and on
+the LEGACY chart exactly as recorded in DEFECT_ASLR.md (2+2 runs): **all byte-identical, ASLR on
+and off**. The address-dependent wobble (up to ~1.3 m recon mean, documented 2026-12-07 at head
+`3055e22`) does NOT reproduce at this head — it was fixed or masked somewhere in the #191/#192 wave
+(root cause was never found; the repro command is in DEFECT_ASLR.md). Raw runs:
+`noise/` (crossband) and `noise_probe/` (probe, typed + legacy).
+
+
 ## 7. Deploy
 
-Procedure per mandate: dated backup of the live directory, staged sibling directory, file
-replacement in `leadline-6826254c`, `curl` verification that the served scene contains
-`surface/canonical`. Details and the backup path appended below after execution.
+
+**Executed 2026-12-09 22:32 MSK.**
+
+- Backup: `<webroot>/leadline-6826254c.bak-20261209-2232` (full copy of the live dir).
+- Staging dir `leadline-96844770` served the new bundle (HTTP 200, scene contains
+  `surface/canonical`), then the bundle replaced the live files; staging dir removed afterwards.
+- Live verification: `http://<viewer-host>/leadline-6826254c/probe_scene.js` HTTP 200, first surface
+  `surface/canonical`, full order `[canonical, tension, naive, strip-tin (lab), geomorph (lab),
+  thalweg (lab)]`; `viewer.html` and `viewer.js` HTTP 200. The product surface is now the
+  default-visible surface at the author's URL.
+- Nothing else on the host was touched. Only the scene changed on the product side (no surface-path
+  code change tonight), so no corpus gate was required before deploy; the corpus re-baseline still
+  runs to completion (§6) as the promised background evidence.
+
 
 ## 8. Proposed DECISIONS wording
 
