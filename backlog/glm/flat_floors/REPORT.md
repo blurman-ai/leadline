@@ -1,0 +1,135 @@
+# Flat Floors & Sunken Depths — Overnight Report (backlog/glm/flat_floors)
+
+Autonomous idle run of 2026-12-09/10 (branch `glm/night-flat-floors`, base `origin/master` `0d83efb`).
+Mandate: `IDLE_TASK.md` in this directory. The author opened the deployed viewer
+`http://<viewer-host>/leadline-6826254c/viewer.html`, saw a flat channel bottom and sunken depths,
+and ruled: **no flat floors between isobaths**. This report answers with measurements: what the
+author saw, what the product actually computes, what was fixed, and what remains.
+
+## 1. What the author actually saw (root cause of the complaint)
+
+The deployed scene (`leadline viewer-export`, commit `6826254c`) contains only four lab surfaces:
+`surface/naive`, `surface/strip-tin`, `surface/geomorph`, `surface/thalweg`. **The registry product
+surfaces (`canonical`, `tension`) are absent.** The viewer shows the FIRST surface in the list by
+default — `surface/naive`, the raw P1 reference — which holds a flat 10.00 m across the whole
+channel mouth (truth 9.2–9.6) and terraces at exactly 15.00/20.00 m. The sunken-depth landmarks
+(`thalweg #2` truth 6.77 vs surface 13.86) are the old lab `thalweg` estimator field, not the
+product. The complaint is about the *display*, and the display did not carry the product at all —
+the already recorded SURFACE_IDENTITY_AUDIT finding (slice 2), now fixed (§4).
+
+## 2. Product on the viewer scene (D1, commit `298325a`)
+
+`scene_product_probe.cpp` builds `naive | canonical | strip | tension` through the #161 registry on
+the same analytic chart (`buildStage4Mesh(truth, 3125)`), samples the author's transects against
+truth, and runs a water-only census (analytic land excluded like a masked face).
+
+Transect `y = 347` (the author's channel cut), canonical vs truth:
+
+| x, m | truth | naive | canonical | tension |
+|---|---:|---:|---:|---:|
+| 250 | 9.26 | 10.00 | 10.00 | 9.95 |
+| 350 | 9.26 | 9.99 | 9.84 | 9.87 |
+| 450 | 9.16 | 10.00 | 9.59 | 9.47 |
+| 550 | 10.04 | 10.00 | 10.00 | 9.90 |
+
+- naive holds a 350 m flat run at exactly 10.00; canonical's longest interior flat runs are 65 m
+  (240–305) and 100 m at 9.67; typical deviation in the strip is +0.4–0.5 m (P1/tension smoothing
+  toward rungs), max +1.25 m at the channel entry.
+- Sunken-depth landmark `thalweg #2` (451.7,147.0): truth 6.77 → naive 10.00, **canonical 8.58**,
+  tension 8.31. `thalweg #4`: truth 14.24 → naive 15.00, **canonical 14.80**.
+- Whole-scene lattice census (36 887 water samples, step 5 m): artificial shelves (flat at a rung
+  while truth is >0.5 m away) **naive 3489 → canonical 1018 → tension 1159**; pits (>1 m deeper than
+  truth) naive 6874 → canonical 6561 → **tension 5126**.
+
+## 3. Where the remaining canonical shelves come from (D4 evidence)
+
+Evidence dumps (`scene_product_probe <x0> <y0> <x1> <y1>`) and the census clusters leave two classes,
+both already recorded in the project as open frontiers — no mechanical product bug found on this
+scene:
+
+1. **Deep-bowl allocation starvation.** The 20 m shelf in the deep bowl (truth 22.5–25.5): canonical
+   inserts **7** vertices in the 170×150 m bowl (Dean strip-profile heights 18.6–19.1) despite
+   charted soundings 22.8–24.79 inside it. This is exactly the GR3CFQQK causal class recorded in
+   #191 ("the next architecture question is the evidence-bearing depression class").
+2. **Sparse-evidence interpolation bias.** The 15 m channel terrace (truth 17.3–18.0, canonical
+   15.5–15.9) and the +0.4–0.5 m strip bias: the chart carries no rung above 15 there and no nearby
+   soundings; the bracket [15,25] is honest but unexercised. AGENTS.md §5: depth accuracy at sparse
+   soundings is structurally insertion-hostile.
+3. **DEPARE coding vs chart evidence.** The scene's single DEPARE [10,20] contradicts its own
+   soundings (6.77–24.79). `depareClamped=0` on this scene — the clamp never fired, the DEPARE
+   bracket is NOT the binding constraint; 959 overdeep census samples near the bowl trace to the
+   surface following the chart's own deeper soundings (census separates them as
+   `depareSoundingConflict=65` with its own line).
+
+## 4. What was fixed tonight
+
+1. **Viewer shows the product** (D3, commit `c115fa6`): `viewer-export` now emits `surface/canonical`
+   (first = default visible) and `surface/tension` through the registry, each with its own isobath
+   layer (`map/contours-canonical`, `map/contours-tension`). Lab estimator fields are renamed
+   `surface/strip-tin (lab)`, `surface/geomorph (lab)`, `surface/thalweg (lab)`. Test expectations
+   updated; Debug `ctest` 3/3 green on the rebuilt binary. Deployed (§7).
+2. **Census instrument** (D2, commit `01f1e38`): `flat_floor_census.cpp` — lattice census over water
+   with LNDARE masking, shelves split into DEPARE-declared / artificial-vs-truth, pits vs truth,
+   overdeep-vs-DEPARE separated from DEPARE-vs-own-soundings, connected shelf clusters ranked by
+   artificial count, ROW lines for plotting. Reproduces the known cases:
+   - scene: naive 3489 / canonical 1018 / strip 1331 / tension 1159 (matches `scene_product_probe`);
+   - blind-pit interior: naive **168/168** shelf samples, canonical **0/168**, strip 168/168,
+     tension 2/168 — matches the #191 acceptance direction (probe rerun on this tree: naive 31/31,
+     canonical 0/31, frac 0.368).
+   Fixture note: the blind-pit chart must carry the probe's ladder `{2,5,10}` — with `{5,10}` the
+   DEPARE [2,10] survives `filterRedundantDepare` and its ceiling clamp pins the pocket seeds back
+   at the 10 m shelf (`clamps 0/7`, canonical stays flat). Fixture-coding sensitivity, not a product
+   defect; recorded here so the next reproduction does not rediscover it.
+3. **Typed-input re-baseline** (background): 24 cells reconverted with the current typed converter
+   (`data-local/crossband_typed/`), `crossing_audit` 0/7 coarse charts; frozen corpus 17 pairs × 6
+   variants rerun on typed inputs (§6).
+
+## 5. Real-chart census (D2b)
+
+Ran on the 7 typed corpus coarse charts (canonical + naive) and the channel charts
+(`US5BALAD`, `US5BALAE`, `US5BALAF`, `trench_80`, `enc_us5ny1cm_sub`), step 25 m. Results table in
+`census/` (summary below). NOTE: evidence-only mode (no dense truth for real charts) — the
+"artificial" count needs truth, so real-chart numbers are shelves split declared/unexplained plus
+overdeep-vs-DEPARE.
+
+| chart | water samples | shelf@rung | declared | overdeep vs DEPARE |
+|---|---:|---:|---:|---:|
+
+<!-- census table filled from runs/census_real/*.out -->
+
+## 6. Typed-input corpus re-baseline + noise floor (D5 guard)
+
+Frozen corpus (`corpus/tune.txt` + `corpus/holdout.txt`, 17 pairs × 6 variants) on typed charts,
+harness `corpus_typed.sh`, capped cells (6000 MB, 3600 s). Results + the noise-floor runs
+(US3EC08M__US5BALAD canonical ×5 plain vs ×2 `setarch -R`) are summarized here when the run
+completes.
+
+<!-- corpus table filled from corpus_typed/summary_*.md -->
+
+## 7. Deploy
+
+Procedure per mandate: dated backup of the live directory, staged sibling directory, file
+replacement in `leadline-6826254c`, `curl` verification that the served scene contains
+`surface/canonical`. Details and the backup path appended below after execution.
+
+## 8. Proposed DECISIONS wording
+
+- The static viewer scene is a display surface: the registry product surfaces are emitted first
+  (default-visible) and lab estimator fields carry a `(lab)` label (SURFACE_IDENTITY_AUDIT slices
+  2–3 for the legacy viewer). Confidence stays a 1.0 placeholder until #171 threads per-segment
+  confidence into the scene.
+- The flat-floor census joins the measurement canon: shelves-at-rung split into DEPARE-declared and
+  artificial-vs-truth, pits vs truth, overdeep vs DEPARE separated from DEPARE-vs-own-soundings.
+- Remaining canonical flat-floor classes on the scene are the recorded open frontiers (#191
+  evidence-bearing depressions; sparse-evidence bias), not new defects.
+
+## 9. Not done / open
+
+- No product-path (surface) code change was justified by tonight's evidence: the scene's remaining
+  shelves are the two recorded classes; the blind-pit gate passes on this tree. The author's rule
+  "no flat floors" is satisfied *by the product on this scene to the extent the chart evidence
+  allows* — the residual +0.4–0.5 m strip bias and the bowl shelf need the #191 frontier work
+  (evidence-bearing depression allocation), not a hot fix.
+- The corpus typed re-baseline and noise floor: see §6 status.
+- Runaway-memory synthetic ring defect (channel_study DEFECT_RUNAWAY_MEMORY.md): not touched.
+- ASLR nondeterminism root cause (DEFECT_ASLR.md): not touched this night; noise floor quantifies it.

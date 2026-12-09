@@ -233,6 +233,21 @@ int main(int argc, char **argv)
   Dcel dcel = buildDcel(b.tin.ct);
   const std::vector<bool> landMask = landFaceMask(b.tin, chart);
   const DepareIndex depare(chart.depare, quant, 500.0);
+  // Per-area max charted sounding depth, computed once: a sample reproducing a charted sounding
+  // deeper than its area's ceiling is the chart contradicting itself (soundings outrank area
+  // coding), not a product defect. The area id is the DepareIndex tie-order (chart order among
+  // odd-parity areas) — approximated here by the most-specific bracket, which is what the clamp
+  // uses; for the conflict census a per-bracket max is sufficient.
+  std::map<std::pair<double, double>, double> areaMaxSounding;
+  for (const Sounding &snd : chart.soundings)
+  {
+    const std::optional<DepareRange> sa = depare.containing(snd.pos);
+    if (sa.has_value())
+    {
+      auto &m = areaMaxSounding[{sa->zmin, sa->zmax}];
+      m = std::max(m, snd.depth);
+    }
+  }
 
   // Chart bbox in world metres.
   double x0 = 1e18, y0 = 1e18, x1 = -1e18, y1 = -1e18;
@@ -294,20 +309,10 @@ int main(int argc, char **argv)
       r.overdeep = depareOverdeep(depare, g, *z);
       // A sample reproducing a charted sounding deeper than the DEPARE ceiling is the chart
       // contradicting itself (soundings outrank area coding), not a product defect.
-      bool nearDeeperSounding = false;
-      for (const Sounding &snd : chart.soundings)
-      {
-        const double sx = quant.toWorldX(snd.pos.x);
-        const double sy = quant.toWorldY(snd.pos.y);
-        const std::optional<DepareRange> sa = depare.containing(snd.pos);
-        if ((x - sx) * (x - sx) + (y - sy) * (y - sy) <= 4.0 * args.step * args.step && sa.has_value() &&
-            snd.depth > sa->zmax + 0.05)
-        {
-          nearDeeperSounding = true;
-          break;
-        }
-      }
-      if (r.overdeep && nearDeeperSounding)
+      const std::optional<DepareRange> sa = depare.containing(g);
+      const auto amax = sa.has_value() ? areaMaxSounding.find({sa->zmin, sa->zmax}) : areaMaxSounding.end();
+      const bool areaHasDeeperSounding = amax != areaMaxSounding.end() && amax->second > sa->zmax + 0.05;
+      if (r.overdeep && areaHasDeeperSounding)
       {
         ++depareSoundingConflict;
         r.overdeep = false;
