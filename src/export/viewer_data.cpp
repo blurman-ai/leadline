@@ -709,8 +709,9 @@ void emitThalweg(Probe &probe, const Stage4Mesh &mesh)
   }
   emitSegLayer(probe, segs, "thalweg/scaffold", "#ff5533");
 }
-// "surface/strip-tin": the product TIN itself — true vertices (N_orig + N_ins), relaxed P1 depths —
-// the triangles `densify --strip` slices (docs/VIEWER.md: product, not the estimator's dense field).
+// "surface/strip-tin": true vertices (N_orig + N_ins) and relaxed P1 depths of the strip TIN supplied
+// here. emitChartStripScene currently builds default-parameter lab strip, not the #161 registry strip
+// entry (see docs/SURFACE_IDENTITY_AUDIT.md).
 void emitStripTin(Probe &probe, const Stage4Mesh &strip, int originalNodeCount)
 {
   Surface tin;
@@ -733,7 +734,8 @@ void emitStripTin(Probe &probe, const Stage4Mesh &strip, int originalNodeCount)
   probe.addSurface(std::move(tin));
 }
 
-// "contours/strip-densified": the isobaths `densify --strip` writes, extracted from the same TIN.
+// "contours/strip-densified": uniform, unmasked contours extracted from this emitted strip TIN — not
+// necessarily the adaptive, land-masked `.iso` output written by `densify --strip`.
 void emitStripContours(Probe &probe, const Stage4Mesh &strip, const std::vector<double> &levels)
 {
   std::vector<Vec3> segs;

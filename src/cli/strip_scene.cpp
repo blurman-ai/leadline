@@ -6,8 +6,9 @@
 namespace leadline::cli
 {
 
-// #148: build the strip surface of `chart` and emit its viewer layers (true N_orig+N_ins TIN,
-// strip-densified isobaths, provenance-guarded extrema soundings) into `probe`.
+// #148: build the default-parameter strip surface of `chart` and emit its viewer layers (true
+// N_orig+N_ins TIN, strip-densified isobaths, provenance-guarded extrema soundings) into `probe`.
+// This is lab strip evidence, not the #161 registry strip build.
 leadline::StripSurface emitChartStripScene(const leadline::SparseChart &chart, const leadline::Quantizer &quant,
                                            leadline::SceneProbe &probe)
 {

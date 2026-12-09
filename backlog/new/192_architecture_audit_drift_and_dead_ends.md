@@ -32,8 +32,10 @@ by the audit, so that what the product computes, what the viewer shows and what 
    from any product binary (incl. `coons`, `nielson`, `carve`, `sliver` 755, `sounding_constraint` 565,
    `point_probe` 668, `profile_chain` 570). #163 split only the CLIs: `leadline_core` still links everything.
 3. **What is shown is not what is computed.** Isobaths are sliced from the TIN (P1); display/export uses
-   Clough–Tocher; the web client re-interpolates sections itself in TypeScript (`web/client/src/section.ts`:
-   barycentric P1 + bilinear on grids). Three surfaces under one name — the same class of error as #191.
+   Clough–Tocher in analytic viewer/stage4 paths; the web client re-interpolates sections itself in
+   TypeScript (`web/client/src/section.ts`: barycentric P1 over transported triangles; grids are first
+   triangulated client-side — the bilinear helper is currently dead code). Multiple surfaces coexist under
+   product-adjacent names — the same class of error as #191.
 4. **Real-chart ingest logic lives in Python.** `tools/enc_to_chart.py` (247 lines) decides feature semantics
    (COALNE → WALL) and the coordinate transform; AGENTS.md allows Python for plotting only. The integer
    anisotropic rescale is the "fake projection" of open #134. #177 (C++ ingest) is the planned fix.
@@ -135,6 +137,33 @@ does not retire diagnostics.
 | `validate/surface_diag` | lab — fold/crease surface diagnostic used by audit tools/tests. |
 | `validate/section_probe` | lab — probe-window trust diagnostic for `inspect_at`/section work. |
 | `validate/kink_audit` | lab — elastic-kink measurement harness. |
+
+## Item 3 audit evidence (2026-12-09)
+
+Audit-only branch `t/192-surface-identity-audit`; the item-3 DoD is deliberately still unchecked. The full
+matrix and recommended implementation slices are in `docs/SURFACE_IDENTITY_AUDIT.md`.
+
+- The product `.iso` export and the `/runs` service scene are the clean paths: each uses one `SurfaceBuild`
+  object, slices that same TIN, and serializes a topological copy of the same mesh/isobath result. The gateway
+  stores and serves the nested scene byte-for-byte, but scene JSON currently writes precision-12 floating-point
+  values rather than round-trip precision. The tension worker uses the documented prepare/solve split of the same
+  tension algorithm, but bypasses `buildSurface` and drops some metadata (`heightEvidence`, tension stats,
+  ISO confidence state); geometry parity is contractual rather than directly regression-tested.
+- The web client renders the transported TIN triangles without reconstructing topology, and GeoJSON copies
+  transported `synthetic/isobaths` without re-slicing. Its dynamic depth slice and cross-section nevertheless
+  recompute intersections/samples in TypeScript: same continuous P1 mesh in ordinary cases, but not the C++
+  grid-coordinate implementation/edge-case treatment and not byte-identical in degenerate cases.
+- The largest concrete label mismatch is the static chart viewer strip scene: the code comments called
+  `surface/strip-tin` the product TIN, but it is built through default-parameter strip code and a mesh
+  rebuild, while registry strip sets shallow-only and DEPARE clamps; `contours/strip-densified` is a uniform
+  unmasked re-slice, not the adaptive/masked `.iso` output. Frozen-default `canonical` is absent from the static viewer/gallery scenes altogether.
+- Clough-Tocher is confined to analytic/diagnostic display-field paths (`stage4`, VTK, static geomorph
+  field). Those paths mostly carry `geomorph` names, but stale comments called the dense field a product
+  display/export surface. This branch makes only factual comment/header corrections in
+  `src/cli/display_mesh.cpp`, `src/cli/strip_scene.cpp`, `src/export/viewer_data.cpp`, and
+  `tools/viewer/viewer.js`; no geometry, behavior, payload schema, UX, default, or product rename changed.
+- Deferred decisions/implementation: service parity hardening, a registry-built product layer in the legacy
+  viewer, estimator-field labelling, and post-Stage-5 web provenance/server-authored exports.
 
 ## Item 6 hygiene evidence (2026-12-09)
 
