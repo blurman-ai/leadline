@@ -52,9 +52,9 @@ original input segments (`src/cdt.h:34-56`). `buildDcel` copies those flags into
 
 Crossing constraints are currently rejected before insertion: `rejectIfCrossesLocked`
 (`src/cdt.cpp:497`) throws with a diagnostic pointing to `tools/crossing_audit`
-(`tools/crossing_audit.cpp:1-7`). This is a contract, not an oversight. Whether typed CATSLC-4 piers
-should remain hard wall constraints where they cross contours is exactly the unresolved #194 semantic
-question.
+(`tools/crossing_audit.cpp:1-7`). This is a contract, not an oversight. Under the author #194 decision,
+zero-width CATSLC 4 linear piers are filtered out of hard wall input upstream; every remaining hard-input
+proper crossing still rejects here.
 
 ## 3. Engine inventory — current fact
 

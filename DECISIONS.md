@@ -5,6 +5,27 @@ public source is not accepted (clean-room, AGENTS.md §1) — a stop is placed i
 
 ---
 
+## 2026-12-09 — CATSLC 4 linear piers are not hard wall constraints (#194)
+
+**Decision (author).** A zero-width `SLCONS` LineString/MultiLineString with CATSLC 4 (`pier (jetty)`)
+is treated as a pile-supported/open structure for typed ENC ingest and is **not emitted as a hard `WALL`
+constraint**. This is an ingest classification only: CATSLC 5/6 behavior is unchanged; CATSLC 4 polygon/area
+geometry is outside the decision scope and keeps prior typed-wall behavior; no arrangement support,
+intersection insertion, clipping, snapping, or CDT semantics are introduced. Ingest diagnostics count the
+excluded evidence explicitly as `ignored_open_pier(rows=... lines=...)`.
+
+**Reason.** AU439145 showed all 27 blocking proper crossings on zero-width CATSLC 4 pier lines. Public S-57
+defines CATSLC 4 as a long, narrow structure extending into the water but does not establish that every such
+zero-width line is a solid vertical face obstructing depth contours; the catalogue separately carries
+solid-face/open-face wharf usage values. Treating only the zero-width CATSLC 4 linear features as open/pile
+structures avoids inventing a vertical seabed obstruction where the chart carries no width or footprint.
+
+**Public sources.** IHO S-57 Appendix A, chapter 2, attribute CATSLC (`31ApAch2.pdf`, clause 2.84); IHO S-57
+Appendix B.1 Annex A (UOC 4.3.0), clauses 4.5 and 4.5.2 for `SLCONS` shoreline-construction semantics. No new
+geometric method.
+
+---
+
 ## 2026-12-09 — #163 compile-time target settled at 1.50× (agent engineering decision)
 
 **Decision.** The original ≥3× build-speed target for #163 is retired as infeasible for the requested

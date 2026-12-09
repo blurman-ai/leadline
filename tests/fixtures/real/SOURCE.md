@@ -30,7 +30,9 @@ Tiny committed clips of public data for offline real-ingest tests. Bulk tiles li
 - **Processing:** `tools/ingest_s57.py` with bbox `Lon(-74.025,-74.005) Lat(40.655,40.67)`, then
   capped to a tiny subset (4 contours ×≤40 seg, 40 soundings, 2 DEPARE ×≤40 seg, 3 COALNE and
   4 SLCONS wall polylines ×≤40 vertices). Wall records preserve source type: COALNE at dry-side
-  height 0 m; CATSLC 4/5/6 as quay. This cell carries no HEIGHT/VERLEN on the kept quays, so their
-  encoded top height is the approved 3 m fallback.
+  height 0 m; at extraction time CATSLC 4/5/6 were written as quay. This cell carries no HEIGHT/VERLEN
+  on the kept quays, so their encoded top height is the approved 3 m fallback. The fixture is retained as
+  a typed-chart parser/assembly fixture and predates #194: current ingest ignores zero-width CATSLC 4
+  linear piers.
 - **Date downloaded:** 2026-12-09.
 - **License:** NOAA ENC — **public domain**.
