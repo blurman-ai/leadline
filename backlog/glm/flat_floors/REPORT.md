@@ -104,6 +104,15 @@ overdeep-vs-DEPARE.
 | JP34NC8G | naive | 2,440,127 | 255,482 | 217,972 | 717 | 0 |
 | US3EC08M | canonical | 11,126,279 | 550,934 | 4,884 (0.9%) | 0 | 78,245 |
 | US3EC08M | naive | 10,479,642 | 504,397 | 5,055 (1.0%) | 0 | 77,276 |
+| JP44MONC | canonical | (19-run tail) | 144,724 | 128,101 | | |
+| JP44MONC | naive | (19-run tail) | 140,758 | 127,196 | | |
+| NO3B1208 | canonical | (19-run tail) | 1,243,452 | 1,116,584 | | |
+| NO3B1208 | naive | (19-run tail) | 1,555,686 | 1,419,984 | | |
+| US5BALAD / E / F | canonical | small charts | 6,441 / 2,411 / 1,509 | 14 / 177 / 0 | 0 | |
+| trench_80 | canonical | 70,638 | 0 | 0 | 0 | |
+| enc_us5ny1cm (NYC) | canonical | small chart | 1,616 | 0 | 0 | |
+
+Completed runs: 19/19, 0 timeouts.
 
 Readings:
 
@@ -119,8 +128,11 @@ Readings:
 - "Conflicts" column: samples the census classified overdeep-vs-DEPARE but reclassified after
   finding deeper charted evidence in the same area bracket; grouping is by bracket, not area id
   (DepareIndex does not expose ids) — approximate, noted for follow-up.
-- Remaining runs (NO3B1208, JP44MONC, US5BALAD/E/F, trench_80, enc_us5ny1cm) append to
-  `runs/census_real/` as they finish; the table above covers the corpus core.
+- ALL 19 runs completed (0 timeouts). JP44MONC is the second count-reversal (+2.8% canonical vs
+  naive); NO3B1208 is the biggest reduction (−20.1%). The channel charts: trench_80 census-clean at
+  the census rung list (its depths live at 160–280 m); NYC harbour carries 1,616 flat-at-rung
+  samples with ZERO DEPARE declarations — the dredged harbour's flats are unexplained by coding,
+  the clearest real-chart target for a follow-up evidence-quality ticket.
 
 ## 6. Typed-input corpus re-baseline + noise floor (D5 guard)
 
