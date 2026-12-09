@@ -14,12 +14,26 @@ section where the project recorded one; verify the exact clause before quoting i
   quantization multipliers that put chart coordinates on leadline's fixed integer grid — the single
   most load-bearing standard in the project (GLOSSARY "S-57/ENC", "COMF/SOMF"; DECISIONS 2026-06-19
   "Coordinates on an integer grid"). **[from project docs only]**
+- **IHO S-57, Appendix A chapter 2** (Attributes), Ed. 3.1, clauses 2.84 (`CATSLC`) and 2.187
+  (`WATLEV`), https://iho.int/uploads/user/pubs/standards/s-57/31ApAch2.pdf. `CATSLC=4` is
+  “pier (jetty): a long, narrow structure extending into the water”; the attribute remark says CATSLC
+  encodes usage. `CATSLC=15/16` distinguish solid-face vs open-face wharves, so a CATSLC 4 value by
+  itself does not establish whether water circulates underneath. `WATLEV=1` is partly submerged at
+  high water; `WATLEV=2` is always dry. Used in #194 to classify typed AU439145 wall crossings and
+  to separate chart facts from the product decision about hard wall constraints. **[verified from
+  document 2026-12-09]**
 - **IHO S-57, Appendix B.1 Annex A** (Use of the Object Catalogue for ENC, UOC), Ed. 4.1.0,
   §5.4.1-5.4.3 / §5.5. Normative rule for reconstructing an isobath from two adjacent DEPARE ranges:
   an edge shared by exactly two DEPARE with ranges [a,b] and [b,c] is an isobath at level
   `b = min(DRVAL2) = max(DRVAL1)`; coastline (LNDARE) = DRVAL1 = -H. Directly implemented in
   `src/depare_contour.{h,cpp}` (task #3, DECISIONS 2026-06-26 "Isobath recovery from depth-area
   boundaries"). **[from project docs only]**
+- **IHO S-57, Appendix B.1 Annex A** (UOC), Ed. 4.3.0, clauses 4.5/4.5.2,
+  https://iho.int/uploads/user/pubs/standards/s-57/S-57%20Appendix%20B.1%20Annex%20A_UOC_Ed%204.3.0_Final.pdf.
+  Coastline must be encoded by COALNE or SLCONS; artificial sections use SLCONS. SLCONS may be point,
+  line, or area and should be broken into constituent parts by CATSLC/WATLEV. The clause does not by
+  itself define a zero-width CATSLC 4 LineString pier as a vertical seabed wall. **[verified from
+  document 2026-12-09]**
 - **IHO S-58** (ENC Validation Checks), Ed. 6.1.0. Check 1771 (VALDCO of a contour between two
   DEPARE = min(DRVAL2)); Check 44 (each DRVAL must equal some VALDCO); Check 74 (a "floating" contour
   inside a single area lies between its DRVAL1/DRVAL2). Used as the cross-check specification for the

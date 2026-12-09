@@ -1,0 +1,8 @@
+data-local/crossband_typed/JP34NC8G.chart      0
+data-local/crossband_typed/GR3CFQQK.chart      0
+data-local/crossband_typed/GR4APP12.chart      0
+data-local/crossband_typed/AU439145.chart     27
+data-local/crossband_typed/US3EC08M.chart      0
+data-local/crossband_typed/NO3B1208.chart      0
+data-local/crossband_typed/JP44MONC.chart      0
+charts with crossings: 1 / 7
