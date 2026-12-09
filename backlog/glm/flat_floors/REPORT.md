@@ -103,11 +103,14 @@ overdeep-vs-DEPARE.
 | JP34NC8G | canonical | 2,438,966 | 228,689 | 191,188 | 941 | 0 |
 | JP34NC8G | naive | 2,440,127 | 255,482 | 217,972 | 717 | 0 |
 | US3EC08M | canonical | 11,126,279 | 550,934 | 4,884 (0.9%) | 0 | 78,245 |
+| US3EC08M | naive | 10,479,642 | 504,397 | 5,055 (1.0%) | 0 | 77,276 |
 
 Readings:
 
-- canonical reduces shelves-at-rung vs naive on every completed comparison (GR3 −15.5%, GR4 −15.1%,
-  JP34 −10.5%, AU −5.5%).
+- canonical reduces shelves-at-rung vs naive on GR3 (−15.5%), GR4 (−15.1%), JP34 (−10.5%), AU
+  (−5.5%). The US3EC08M count goes the other way (canonical 550.9k vs naive 504.4k) — the tension
+  height solve sits ON rung levels more often there; without dense truth the flat-at-rung count is
+  not a verdict, and the US3-specific finding is its DEPARE-vs-evidence friction below.
 - AU's fjord shelves are essentially ALL DEPARE-declared (basin area coding); the US harbour chart
   is the opposite — 99.1% of its flat-at-rung samples sit where the DEPARE coding does NOT declare
   them, and 78,245 samples reproduce charted evidence (soundings/contours) deeper than their area's
