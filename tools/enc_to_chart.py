@@ -1,12 +1,14 @@
-#!/ usr / bin / env python3
+#!/usr/bin/env python3
 """Real NOAA ENC (S-57 .000) → leadline sparse.chart. Read DEPCNT (isobaths, VALDCO) and SOUNDG
 (soundings, depth in Z) via GDAL/pyogrio, carry the source's OWN lon/lat integers (COMF=1e-7 deg)
 shifted to zero and exact-integer-rescaled to near-isotropy — a one-to-one transfer (task 133), no
 re-quantization. READ only — no densify geometry. Fails loudly if the transfer is not injective.
 
-Usage: OGR_S57_OPTIONS="SPLIT_MULTIPOINT=ON,ADD_SOUNDG_DEPTH=ON" python3 tools/enc_to_chart.py <.000> <out.chart>
+Usage: OGR_S57_OPTIONS="SPLIT_MULTIPOINT=ON,ADD_SOUNDG_DEPTH=ON" \
+  python3 tools/enc_to_chart.py [--metric-audit] <.000> <out.chart>
 """
 import math
+import os
 import sys
 
 import numpy as np
@@ -93,7 +95,13 @@ def union_bounds(*dfs):
 
 
 def main():
-    src, out = sys.argv[1], sys.argv[2]
+    args = sys.argv[1:]
+    metric_audit = "--metric-audit" in args
+    if metric_audit:
+        args.remove("--metric-audit")
+    if len(args) != 2:
+        sys.exit(__doc__)
+    src, out = args[0], args[1]
     dc = read_opt(src, "DEPCNT", ["VALDCO"])  # isobaths if present; also convert DEPARE-only cells
     sg = read_opt(src, "SOUNDG")
     da = read_opt(src, "DEPARE", ["DRVAL1", "DRVAL2"])
@@ -272,6 +280,9 @@ def main():
         sys.exit(f"INJECTIVITY VIOLATED: {collapsed} source vertices merged — task 133 acceptance is collapsed=0, STOP")
     if gx_max > KGRIDMAX or gy_max > KGRIDMAX:
         sys.exit(f"grid extent {gx_max} x {gy_max} exceeds kGridMax {KGRIDMAX} — inCircle not exact, STOP")
+    if metric_audit:
+        from enc_metric_audit import Cell, audit_cell, audit_line  # optional diagnostic, task 134
+        print(audit_line(audit_cell(Cell(os.path.basename(src), minx, miny, maxx, maxy, mx, my))))
 
 
 if __name__ == "__main__":
