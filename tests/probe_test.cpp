@@ -218,8 +218,8 @@ LL_TEST(probe_upscale_scene_adds_geomorph)
   bool geo = false, thal = false;
   for (const Surface &s : sc.surfaces)
   {
-    geo = geo || s.name == "surface/geomorph";
-    thal = thal || s.name == "surface/thalweg";
+    geo = geo || s.name == "surface/geomorph (lab)";
+    thal = thal || s.name == "surface/thalweg (lab)";
   }
   CHECK(geo);
   CHECK(thal);

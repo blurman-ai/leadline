@@ -491,8 +491,8 @@ void emitUpscaleScene(const Stage4Mesh &mesh, const TruthField &truth, Probe &pr
   // surfaces (on dense grid) + soundings/walls/edges + landmarks.
   const std::vector<BankLift> lifts = detectBankLifts(mesh.tin, mesh.dcel, mesh.chart);
   const ViewerData d = computeViewerData(mesh, truth, 4, 1, lifts);
-  emitOneSurface(probe, d, "surface/geomorph", 1);
-  emitOneSurface(probe, d, "surface/thalweg", 2);
+  emitOneSurface(probe, d, "surface/geomorph (lab)", 1);
+  emitOneSurface(probe, d, "surface/thalweg (lab)", 2);
   emitChartEdges(probe, d);
   emitClassifierScene(probe, mesh);
   addVerticalWallFaces(probe, d);
@@ -710,12 +710,12 @@ void emitThalweg(Probe &probe, const Stage4Mesh &mesh)
   }
   emitSegLayer(probe, segs, "thalweg/scaffold", "#ff5533");
 }
-// "surface/strip-tin": true vertices (N_orig + N_ins) and relaxed P1 depths of the registry strip
+// "surface/strip-tin (lab)": true vertices (N_orig + N_ins) and relaxed P1 depths of the registry strip
 // SurfaceBuild supplied here. The exporter copies that object's TIN; it does not rebuild or re-solve it.
 void emitStripTin(Probe &probe, const SurfaceBuild &surface, const SparseChart &chart, const Quantizer &quant)
 {
   Surface tin;
-  tin.name = "surface/strip-tin";
+  tin.name = "surface/strip-tin (lab)";
   const TinField &field = surface.tin;
   const std::vector<Point> &verts = field.ct.mesh.vertices;
   tin.verts.reserve(verts.size());

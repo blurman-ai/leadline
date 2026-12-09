@@ -21,6 +21,43 @@ namespace leadline::cli
 namespace
 {
 
+// Flat-floors study (backlog/glm/flat_floors) + SURFACE_IDENTITY_AUDIT slice 2: the static scene
+// carries the REGISTRY product surfaces, emitted first so the viewer's default-visible surface
+// (the first in the list) is the product `canonical`, not the raw P1 reference. Isobaths come from
+// the same SurfaceBuild (one surface, one name). Confidence is left empty (1.0 placeholder) until
+// #171's per-segment confidence is threaded into the scene.
+void emitProductSurface(leadline::SceneProbe &probe, const leadline::SparseChart &chart,
+                        const leadline::Quantizer &quant, leadline::surface::SurfaceMethod method,
+                        const char *name, const char *contourLayer, const char *color)
+{
+  const leadline::SurfaceBuild b = leadline::buildSurface(chart, method, leadline::SurfaceParams{});
+  leadline::Surface s;
+  s.name = name;
+  s.verts.reserve(b.tin.ct.mesh.vertices.size());
+  s.z.reserve(b.tin.depth.size());
+  for (const leadline::Point &v : b.tin.ct.mesh.vertices)
+    s.verts.push_back({static_cast<double>(quant.toWorldX(v.x)), static_cast<double>(quant.toWorldY(v.y))});
+  for (const double d : b.tin.depth)
+    s.z.push_back(d);
+  s.confidence.assign(s.z.size(), 1.0);
+  s.tris.reserve(b.tin.ct.mesh.triangles.size());
+  for (const leadline::Triangle &t : b.tin.ct.mesh.triangles)
+    s.tris.push_back({t.a, t.b, t.c});
+  probe.addSurface(std::move(s));
+
+  std::vector<leadline::Vec3> iso;
+  for (const leadline::IsoLevel &lvl : b.isobaths)
+    for (const leadline::IsoSeg &seg : lvl.segs)
+    {
+      iso.push_back({quant.toWorldX(seg.ax), quant.toWorldY(seg.ay), lvl.level});
+      iso.push_back({quant.toWorldX(seg.bx), quant.toWorldY(seg.by), lvl.level});
+    }
+  probe.addSegments(iso, leadline::Attr{contourLayer, color, 0, ""});
+  std::printf("viewer-export: product surface %s nodes=%zu isobath_levels=%zu\n", name,
+              b.tin.ct.mesh.vertices.size(), b.isobaths.size());
+}
+
+
 // 040/085: run real Steiner-point insert operators through ProbeInsertSink hook—each draws ITS inserted
 // points as its own layer. Operator doesn't know about probe (all instrumentation in sink choice, zero copy-paste).
 // Currently one phase (refine, 040); carve/sliver added the same way—one sink-creation line + operator call, no edits.
@@ -63,6 +100,13 @@ int cmdViewerExport(int argc, char **argv)
     // denom=3125 -> ε≈0.3mm×3125≈0.94 m (half the softening of 6250: DP was eating shape on bends).
     const Stage4Mesh mesh = buildDisplayMesh(truth, 3125.0);
     leadline::SceneProbe probe;
+    // Registry product surfaces FIRST: the viewer shows the first surface by default, so the
+    // default-visible surface is the product `canonical` (flat-floors run 2026-12-09; audit
+    // slice 2). naive stays available as the raw-P1 reference; lab estimator fields are labelled.
+    emitProductSurface(probe, mesh.chart, mesh.quant, leadline::surface::SurfaceMethod::Canonical, "surface/canonical",
+                       "map/contours-canonical", "#ff9f40");
+    emitProductSurface(probe, mesh.chart, mesh.quant, leadline::surface::SurfaceMethod::Tension, "surface/tension",
+                       "map/contours-tension", "#b197fc");
     leadline::ViewerOptions opts;
     opts.truthStride = 3;
     // #148: strip layers alongside naive; extrema soundings re-emitted provenance-guarded from the

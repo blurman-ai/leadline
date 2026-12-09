@@ -240,7 +240,7 @@ LL_TEST(viewer_strip_scene_emits_product_tin_contours_and_guarded_extrema)
   bool sawTin = false, sawContours = false, sawExtrema = false;
   for (const leadline::Surface &surface : probe.scene().surfaces)
   {
-    if (surface.name == "surface/strip-tin")
+    if (surface.name == "surface/strip-tin (lab)")
     {
       sawTin = true;
       CHECK(surface.verts.size() == strip.tin.ct.mesh.vertices.size());
@@ -278,7 +278,7 @@ LL_TEST(viewer_chart_strip_scene_matches_registry_surface_and_isobaths)
   const leadline::Surface *stripSurface = nullptr;
   for (const leadline::Surface &surface : probe.scene().surfaces)
   {
-    stripSurface = surface.name == "surface/strip-tin" ? &surface : stripSurface;
+    stripSurface = surface.name == "surface/strip-tin (lab)" ? &surface : stripSurface;
   }
   REQUIRE(stripSurface != nullptr);
   checkSceneSurfaceMatches(*stripSurface, expected.tin, quant);

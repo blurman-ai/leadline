@@ -117,7 +117,7 @@ void emitSlopeLines(Probe &probe, const Stage4Mesh &mesh);
 // #148 strip-aware scene layers alongside surface/naive (call after buildViewerData). `surface` must be
 // the registry-built strip SurfaceBuild whose isobaths were sliced by the shared product tail; this
 // exporter copies that object and never rebuilds the mesh or re-slices the contours.
-// - "surface/strip-tin": true vertex count N_orig + N_ins, z = the relaxed P1 depth; NOT a dense
+// - "surface/strip-tin (lab)": true vertex count N_orig + N_ins, z = the relaxed P1 depth; NOT a dense
 //   k-lattice, so `Section L` slices the triangles the registry surface carries.
 // - "contours/strip-densified": the matching `SurfaceBuild.isobaths` (product adaptive/masked slicing).
 // - "map/soundings-pits"/"-banks": extrema soundings re-emitted from the strip TIN's nodes with the
