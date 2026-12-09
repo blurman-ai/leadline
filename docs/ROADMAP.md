@@ -80,8 +80,9 @@ Each stage closes **only** with its gate image in `gates/` (CLAUDE.md).
 ## Out of scope v1 (designed-around, don't start)
 
 Multi-chart overlay/clipping; ECDIS/S-102 authoritative navigation; production
-"hydrographer's look" (BRIEF §8.3). Snap≤1 cell already allowed only as explicit
-v2-relax for separate refinement tasks, not as general silent-resample policy.
+"hydrographer's look" (BRIEF §8.3). Snap-rounding is deferred with the overlay/arrangement
+work; the unamended-BRIEF reconciliation of 2026-12-09 means v2-relax is not a general
+silent-resample or original-moving policy.
 
 ---
 

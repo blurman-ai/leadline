@@ -3,7 +3,7 @@
 - Stage: 4 (geomorph / surface quality instrumentation)
 - Module: VALIDATE (library) + tools (CLI + plot)
 - Complexity: medium — but STRICTLY sequenced; 12 small commits, each with its own named промер
-- Status: wip (opened 2026-07-11; author steer of the same date, BINDING)
+- Status: completed (instrument delivered and validated; backlog hygiene close 2026-12-09)
 - Progress: commits 0–4 DONE 2026-07-11 (5ebf6b4 task, 53cd092 strictlyInsideFace, lab_scene,
   iso_eye pt.1, bb971dc iso_eye pt.2 — every extraction промер byte-identical, full ctest green).
   Commits 5–9 implemented 2026-07-11 (not yet committed to git — awaiting explicit commit command
@@ -421,3 +421,7 @@ original note overstated: `--at WX WY` and `--z case1` WERE subsequently built u
 over an evolving mesh) were never built.
 The task's own two-row ladder (L1/L2) stands as the instrument's validation, not as a completed
 rollback-vs-fix verdict — that verdict now lives in #123's later results.
+
+## Backlog hygiene disposition (2026-12-09)
+
+Closed in `completed/` under the agent-applied #168 triage delegated in DECISIONS 2026-12-09. Verdict: the microscope was delivered and validated (L1 accepted, L2 rejected); the never-built convenience flags are residual tooling ideas, not active work.

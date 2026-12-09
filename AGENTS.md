@@ -44,9 +44,9 @@ These are the rules most likely to be broken without noticing. All are load-bear
    chart data as its skeleton: original soundings/contour vertices are nodes,
    original contours/coastlines/walls are constrained, immutable edges. New vertices
    are inserted *between* them; originals are never moved, resampled, or rounded.
-   **(v2-relax 2026-06-22 — DECISIONS.md: originals may shift, and new points may
-   snap-round to a grid, but any displacement is bounded by ≤1 quantization cell;
-   predicates remain exact integers. Apply only when cheap defold-by-Z is insufficient.)**
+   **(v2-relax status 2026-12-09 — DECISIONS.md: the 2026-06-22 relaxation never
+   amended BRIEF and is not operative permission to move originals; it is historical
+   design evidence unless/until BRIEF is explicitly amended.)**
    Slope/flow/curvature/thalwegs are computed **over the TIN** (per-face gradients,
    half-edge traversal), not via raster terrain libs. A regular grid as a primary
    structure is banned by construction — it would resample the chart. (A dense DTM
@@ -66,8 +66,9 @@ These are the rules most likely to be broken without noticing. All are load-bear
    domain). **Forbidden:** "fix robustness with long double / quad / epsilon
    tuning" — that approach is wrong and banned here. New vertices go strictly inside a
    face or on a constrained edge, so no intersection points are constructed and no
-   snapping is needed in v1. **(v2-relax 2026-06-22 — DECISIONS.md: snap-rounding to integer grid is now permitted within ≤1 cell; exact integer predicates and the ban on
-   long-double/epsilon-tuning remain in effect — snapped-point is integer, robustness is sound.)**
+   snapping is needed in v1. **(v2-relax status 2026-12-09 — snap-rounding is not a
+   general operative license while BRIEF remains unamended; exact integer predicates and the ban on
+   long-double/epsilon-tuning remain in effect regardless.)**
 
 4. **Permissive license target — no CGAL.** CGAL is GPLv3 (viral) and would defeat
    the portfolio purpose. Use permissive building blocks only: `Triangle`
@@ -209,9 +210,15 @@ Procedures in `.claude/commands/*.md` (`commit`, `checkpoint`, `issue`, `backlog
 - **`data/` is gitignored** (public downloads / analytic test seabed). If a download
   domain is blocked in the build env, generate an analytic test seabed (channel +
   bank + slope + a quay wall) so the pipeline stays testable offline.
-- Planned `src/` modules (see BRIEF.md §5 for the full layout): `ingest`,
-  `predicates`, `cdt`, `walls`, `dcel`, `interpolate`, `contour`, `geomorph`,
-  `routing`, `validate`.
+- Current `src/` layout after the #163/#192 product/lab split: root modules own chart/input
+  representation (`chart`, `quantizer`, `cdt_input`), the geometry core (`predicates`, `cdt`, `dcel`),
+  product surface assembly (`densify`, `stage4`), contouring (`contour_*`, `depare_contour`), and
+  land-mask/wall-aware input assembly. `interpolate/` owns insertion and surface-height mechanisms, `geomorph/`
+  morphology/confidence, `validate/` measurement helpers, `export/` product exporters, `cli/` command
+  implementations, and `service/` the production worker. `CMakeLists.txt` is authoritative for the
+  `leadline_product` vs `leadline_lab` boundary; lab-only modules are inventoried in #192 item 2.
+  There is no production `routing/` module yet (Stage 5), and Python ingesters remain transitional
+  tooling pending #177.
 
 ## Architecture conventions
 

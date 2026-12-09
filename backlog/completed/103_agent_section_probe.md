@@ -3,9 +3,7 @@
 - Stage: 4 / validate (probe)
 - Module: VALIDATE / PROBE
 - Complexity: medium
-- Status: ready to close — pending author's /view visual gate (2026-07-02: the 4 remaining checklist
-  items below are done and verified; the author's own eyeball on the gate PNGs stays open, not declared
-  passed here)
+- Status: completed (the file recorded closure on 2026-07-02; backlog hygiene move 2026-12-09)
 - Opened: 2026-06-25
 - Start date: 2026-06-25
 - Spun off from: 100 (inspection harness)
@@ -308,3 +306,7 @@ expected, matches the same cap `upscalePhasesToProbe` already uses in production
 and Steiner points across two runs on the same mesh. Full suite green (307 tests incl. the 2 new ones).
 `viewer-export` `probe_scene.js` confirmed byte-identical to a pre-change build (only touched
 `upscalePhasesToProbe`'s params expression, not its values).
+
+## Backlog hygiene disposition (2026-12-09)
+
+Closed in `completed/` under the agent-applied #168 triage delegated in DECISIONS 2026-12-09. The file already recorded “Closed 2026-07-02”; the probe and upscale-audit instrumentation were delivered, but the ticket never left `wip/`.

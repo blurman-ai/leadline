@@ -1,6 +1,6 @@
 # 132 — Parameter sweep over the scoreboard: tune knobs against per-category worst-case
 
-**Status:** wip · **Start Date:** 2026-07-18 · **Blocked by:** #131 (geo_scoreboard must exist, DONE) ·
+**Status:** completed (measured negative; backlog hygiene close 2026-12-09) · **Start Date:** 2026-07-18 ·
 **Owner:** Sonnet (spec by Fable; acceptance by the strong model per docs/RESEARCH_LOOP.md)
 
 ## 1. Context and goal
@@ -96,3 +96,7 @@ shows real deltas on tangent/ct (which consume `af.vgrad`) and correctly stays `
   candidate ([[worst-case-not-average]]); the verdict sentence must name the population (row).
 - Sonnet scope: implement exactly this; no new metrics, no extra knobs, no changes to existing
   промеры; output not accepted until strong-model adversarial acceptance (RESEARCH_LOOP §Accept).
+
+## Backlog hygiene disposition (2026-12-09)
+
+Closed in `completed/` under the agent-applied #168 triage delegated in DECISIONS 2026-12-09. Verdict: measured negative — the sweep tool and tests were delivered; the real `hScale` sweep showed no pure win, and the estimator-knob lane was superseded by the #154 two-axis corpus gate.

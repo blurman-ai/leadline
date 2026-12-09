@@ -31,6 +31,18 @@ promotion gate. MLS/TangentBlend/DDT/sliver-refine/skeleton/Hormann/placement op
 hypotheses with their own kill criteria and gate images. They can become product path only after
 hold-out testing, visual gate, and a DECISIONS entry.
 
+## Recent delta (2026-12-09) — backlog/rules hygiene (#192 item 6)
+
+- The #168 triage moves are applied: twelve stale July tickets closed in `completed/` with verdicts,
+  #092/#107 parked in `future/`, #126/#139 requeued in `new/`; `backlog/wip/` now contains only the
+  active corrective human-gated tickets #191/#194 (count 2).
+- #163 is closed with its measured 1.50× build-speed result accepted as the revised terminal engineering
+  target; the original 3× miss and CPU-saturation arithmetic remain recorded in the ticket and DECISIONS.
+- The 2026-06-22 v2-relax entry is reconciled with BRIEF: while BRIEF is unamended it is historical design
+  evidence, not operative permission to move original chart vertices/edges or generally snap-round pipeline
+  input. AGENTS.md and docs/ROADMAP.md now say so.
+- AGENTS.md's stale planned-module inventory is replaced by the post-#163/#192 product/lab layout.
+
 ## Recent delta (2026-12-09) — product/lab library boundary (#192 item 2)
 
 - `leadline_core` is split into `leadline_product` and `leadline_lab`. `leadline` and
@@ -39,7 +51,7 @@ hold-out testing, visual gate, and a DECISIONS entry.
   [backlog/new/192_architecture_audit_drift_and_dead_ends.md](backlog/new/192_architecture_audit_drift_and_dead_ends.md);
   none was deleted because the remaining negative comparators are still live gate/test evidence.
 - This is build/library ownership only: no geometry, surface behavior, or the separate #163 compile-time
-  target decision changed.
+  target decision changed; that target was settled separately by the hygiene entry above.
 
 ## Recent delta (2026-12-08) — public repo, wave execution, frozen surface governance (#161/#164/#165/#169)
 
@@ -367,7 +379,7 @@ Stage 4 — IN PROGRESS (advisory surface + morphology; methods in docs/GEOMORPH
 [x] slope/aspect · confidence · C1 display surface · wall z-double · probe/export infrastructure
 [x] sparse/sounding-only input: DEPARE→isobaths, sounding-density support, honest census (#103)
 [x] gallery viewer + 2-click cross-section gate; feature-support library (#106)
-[x] coastline/quay → zero datum (#107, wip — visual gate pending)
+[x] coastline/quay → zero datum (#107 step 1; typed-wall semantics continue through #192/#194)
 [x] channels from coherent connected components, not per-face curvature (dd41b3b)
 [x] 094 wall-aware contour extraction — isobaths snap to break-line at wall (3621a78)
 [x] one-to-one S-57 ingest: native integers, collapsed=0/602, per-axis Quantizer (#129/#133/#135)
@@ -406,8 +418,9 @@ Stage 4 — IN PROGRESS (advisory surface + morphology; methods in docs/GEOMORPH
   (Debug matrix, Release gcc-13, static analysis, archcheck, coverage).
 - **License:** `LICENSE` — MIT. Repo is English-only (#109) and public at `github.com/blurman-ai/leadline`.
 - Real data fixtures: `tests/fixtures/real/{trench_80.grid, enc_us5ny1cm_sub.chart, SOURCE.md}`.
-- Backlog: current execution is the #161–#187 wave plan. Sixteen stale July tickets still sit in
-  `backlog/wip/`; #168 owns their triage under the WIP ≤ 3 rule.
+- Backlog: current execution is the #161–#187 wave plan. The #168 triage is applied;
+  `backlog/wip/` contains only corrective #191/#194, and requeued/parked tickets carry their
+  2026-12-09 disposition notes.
 
 ## Blockers / expectations
 
@@ -420,8 +433,9 @@ Stage 4 — IN PROGRESS (advisory surface + morphology; methods in docs/GEOMORPH
   next mechanism must gate fallback branches by independent support and handle component emergence.
 - **#134 projection**: the equirectangular metric is ~0.65% wrong (anisotropic → distorts shape). Open
   design choice — needs a measured decision (per-axis geodetic scales vs a real projection) before code.
-- **Backlog hygiene:** sixteen stale July tickets remain in `backlog/wip/`; #168 owns close/park/requeue
-  triage and the WIP ≤ 3 state.
+- **Backlog hygiene residue:** `wip/` is capped at corrective #191/#194 and #163 is closed at its
+  measured 1.50× target. Downstream human-gated #170/#172 remain requeued in `new/`; their pending
+  author/product gates are unchanged.
 - `scripts/check.sh` is the canonical check; manual `ctest --test-dir build` on CMake 3.18 may show 0
   tests — run from the build directory or via the hook.
 
@@ -433,4 +447,5 @@ Stage 4 — IN PROGRESS (advisory surface + morphology; methods in docs/GEOMORPH
    promotion decision → #171 confidence outputs → #172 Stage-4 headline closure.
 3. Research track, capped and lab-only: support-gated/component-aware lines-first morphology,
    channel/thalweg evidence, DEPARE-gap discrimination. No production default change outside #170's rule.
-4. #168 must restore backlog truth (WIP ≤ 3) before old tickets are handed out again.
+4. Do not hand out old July tickets unless their post-#168 disposition in `new/` or `future/` says so;
+   `wip/` holds only corrective #191/#194 at this snapshot.

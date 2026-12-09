@@ -103,7 +103,7 @@ build depth profile from them.
 **Superseded — closed without implementation.** No progress section was ever opened on this task. The
 thalweg/medial-axis piece (B/C/D above) is now owned by `083` (contour-skeleton + sounding-anchored
 thalweg); the curvature-based corridor-detection piece (A) is replaced wholesale by `108` (channels from
-Morse-Smale separatrices, connected by construction — see `backlog/new/108_morse_smale_channels.md`),
+Morse-Smale separatrices, connected by construction — see `backlog/completed/108_morse_smale_channels.md`),
 which also supersedes the stopgap connected-component/PCA filter added in fix `dd41b3b`. Per
 `backlog/backlog_review.md` ("Stale / superseded"): supersede, close with a pointer to 083/108. Moved to
 `completed/` as the record; no further work planned under this file.

@@ -39,7 +39,7 @@ starts only after Fable/author accept the lab numbers.
 ## 2. Glossary (self-contained; links are for code, not prerequisites)
 
 - **v2 scene / product TIN / analytic centerline / face set of a polyline / промер** — identical
-  to #140 §2 ([backlog/wip/140_channel_axis_face_set_gate.md](../wip/140_channel_axis_face_set_gate.md)); reread that section first.
+  to #140 §2 ([backlog/completed/140_channel_axis_face_set_gate.md](../completed/140_channel_axis_face_set_gate.md)); reread that section first.
 - **transect** — a straight segment in world meters: center (wx, wy), unit direction (nx, ny),
   half-length H; sampled every 1 m by `sampleDepth(tin, dcel, quant.toGrid(...))`
   ([src/interpolate/sample.h](../../src/interpolate/sample.h)); nullopt (outside hull) prints as nan.

@@ -19,4 +19,4 @@ These sources are kept for archaeological reference only. They are not part of t
   removed after the corpus verdict; no greedy lab source remains to archive. `tools/patch_lab.cpp` is
   retained because the elastic-kinks report names it as the reusable crop/energy instrument.
 - `tools/case1_profile.cpp`, `tools/case1_cv.cpp`, and `tools/case1_field.cpp` are not archived:
-  #123 is still in `backlog/wip/`, and #132/#139 actively cite these eyes.
+  #123/#132 are now closed in `backlog/completed/`; #139 is requeued in `backlog/new/` and still cites these eyes.

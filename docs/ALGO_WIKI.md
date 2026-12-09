@@ -184,7 +184,7 @@ Source: Montgomery-Dietrich 1992 (027, `channel_init`). Verdict: **CROSS-CHECK-O
 ## Anisotropic MLS C0 estimator (case-1 slopes)
 Source: steered quadratic MLS over k-ring stencils (GEOMORPHOLOGY_METHODS §7/§9; DECISIONS
 030 stop-flag). Verdict: **PRODUCTION — case-1 only** (`src/interpolate/aniso_estimator.cpp`).
-- #117 measured its true mechanics (full tables in `backlog/wip/117_*.md`; consolidated in
+- #117 measured its true mechanics (full tables in `backlog/completed/117_*.md`; consolidated in
   `docs/HANDOFF_GEOMORPH.md`): k-ring clamp starvation; bandwidth ≈ feature width → window
   smearing (hScale 0.35 → 49.5% flank closure, plateau ~50% = model ceiling); Steiner-z
   stencil poisoning (→ #115 provenance); case-1/case-2 contract — NO insertion on flats.
@@ -210,7 +210,7 @@ Source: steered quadratic MLS over k-ring stencils (GEOMORPHOLOGY_METHODS §7/§
   case1 0.307 vs naive 0.361 (−15%), battery win intact. Residual 277 nodes worst +0.85 = HSS
   undershooting Dean convexity (known, mild). Caveat (next gate): measured on the v2 recoverable
   fixture only; real-chart dense soundings may collapse case1→naive (conservative, never worse).
-  Numbers: `backlog/wip/123_*.md`; gates `gates/123_point_lab_GALLERY.md`.
+  Numbers: `backlog/completed/123_*.md`; gates `gates/123_point_lab_GALLERY.md`.
 - Replacement path for slopes: 092 correspondence + 091 profiles; bandwidth v2 = hLocal from
   correspondence spacing (plumbed, empty).
 - Check sounding: `upscale_lab --spots / --tune / --real` (baselines 49.5/22.0/27.3 @ k2 h0.35);

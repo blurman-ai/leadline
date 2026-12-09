@@ -35,6 +35,21 @@ The headers of `new/034`–`new/039` have been re-estimated in place against the
 - #036 remains an optional AIS overlay after #173.
 - #038 and #039 are input specifications for **#174**.
 
-## After approval
+## Original approval procedure
 
-Approval means performing the directory moves in the table, appending the corresponding verdict/re-entry note to each moved ticket, and then checking `ls backlog/wip | wc -l` (target 0 under this proposal; requirement is ≤3). Until that author decision is made, the move portion of #168 remains pending.
+This section records what approval meant when the table was written: perform the directory moves, append the
+corresponding verdict/re-entry note to each moved ticket, and then check `ls backlog/wip | wc -l` (target 0
+under this proposal; requirement is ≤3). The actual application is recorded below.
+
+## Application record — 2026-12-09
+
+The author delegated the move decision to the executing agent in DECISIONS 2026-12-09. The table above was
+applied as written: twelve tickets moved to `completed/` with their verdicts, #092/#107 parked in `future/`,
+and #126/#139 requeued in `new/`. None of those sixteen tickets remains in `backlog/wip/`; the only WIP
+entries are the later corrective human-gated tickets named below, so the final count of 2 satisfies WIP ≤ 3.
+
+#163 moved to `completed/` after its 1.50× build-speed result was accepted as the revised terminal engineering
+target; the original 3× miss remains recorded in the ticket. The corrective tickets with merged evidence and an
+immediately actionable author gate, #191 and #194, moved to `wip/` without closing them or changing their gates.
+#170/#172 remain requeued in `new/`: their prior evidence is downstream of #191/#194 and the post-wall corpus
+refresh, so they are not the current execution front. Final WIP count is 2.

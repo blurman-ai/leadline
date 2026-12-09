@@ -401,5 +401,5 @@ eyes, not a substitute for them (JOURNEY 2026-07-17/18; cf. [[point-microscope-c
 - `docs/refs/EXEMPLAR_FRACTAL_TRANSFER_DIGEST.md`, `SCALE_BANDS_CROSS_SCALE_TRANSFER_DIGEST.md` (new),
   `CHART_STANDARDS_GENERALIZATION_DIGEST.md`, `TIN_INTERPOLATION_SMOOTHNESS_DIGEST.md`, `README.md`
   (updated); `data/refs/*.pdf` (8, gitignored).
-- `docs/ALGO_WIKI.md`, `docs/JOURNEY.md`; `backlog/wip/123_*` (direction corrected).
+- `docs/ALGO_WIKI.md`, `docs/JOURNEY.md`; `backlog/completed/123_*` (direction corrected).
 - No production/pipeline code touched.

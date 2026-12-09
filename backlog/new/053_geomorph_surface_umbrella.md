@@ -5,11 +5,11 @@
 - Complexity: — (umbrella; see sub-tasks)
 - Depends on: 020–022 (TIN, contours, naive), 024 (`faceSlope` done), 025 (`planCurvatureAt` done), 050/052 (viewer as comparison surface)
 - Blocks: —
-- Sub-tasks: [024](024_perface_slope_aspect_gradient.md) (gradients — finish), [054](054_pin_isobaths_to_walls.md) (walls — new), [025](025_tin_curvature_ridges_banks.md) (banks — finish)
+- Sub-tasks: [024](024_perface_slope_aspect_gradient.md) (gradients — finish), [054](../future/054_pin_isobaths_to_walls.md) (walls — new), [025](025_tin_curvature_ridges_banks.md) (banks — finish)
 
 ## Priority shift (read first)
 
-Full channel reconstruction (medial axis, profile along thalweg) — heavy, **deferred to [051](../wip/051_signed_channel_reconstruction.md)**. Now it's better to take what's closer to data, builds on already-built (per-face gradient, signed curvature detector, wall-flags in DCEL) and gives quick visible result. Three directions, each — independent improvement with separate picture in viewer.
+Full channel reconstruction (medial axis, profile along thalweg) — heavy, **deferred to [051](../completed/051_signed_channel_reconstruction.md)**. Now it's better to take what's closer to data, builds on already-built (per-face gradient, signed curvature detector, wall-flags in DCEL) and gives quick visible result. Three directions, each — independent improvement with separate picture in viewer.
 
 **Channels (thalweg axis, profile along soundings) — NOT here, that's 051.** We don't touch them here.
 

@@ -2,7 +2,7 @@
 
 - Complexity: hard — re-estimated 2026-12-08 (#168): chart-only dredged-channel footprint/width recognition plus re-run of the L1 oracle rows; #140/#142/#143 gates are now answered, but production fusion/L2 rewiring is not built.
 
-**Status:** wip pending author-approved requeue (#168 triage; L0/L1 done, #140 blocker answered, L2 = recognize the axis) ·
+**Status:** new (requeued 2026-12-09; L0/L1 done, #140 blocker answered, L2 = recognize the axis) ·
 **Start Date:** 2026-07-18 · **Author decision:** 2026-07-17 ("беру bridge-треугольники (данные указывают
 туда)" — chosen over the ct curvature-gate after #131's ceiling analysis) · **Owner:** Opus
 (research; spec + acceptance Fable per docs/RESEARCH_LOOP.md) · **Blocked by:** nothing ·
@@ -279,3 +279,7 @@ The oracle ceiling is established, so L2's question is no longer "which placemen
 - **#130** — coastline stencil defect sharing the same ground; separate estimator lane.
 - **#128** — fixture bumps will re-baseline all numbers; land AFTER L1's before/after pair or
   re-run L1 after it.
+
+## Backlog hygiene disposition (2026-12-09)
+
+Requeued in `new/` under the agent-applied #168 triage delegated in DECISIONS 2026-12-09. L0/L1 were measured and the #140 blocker is answered; remaining work is chart-only dredged-channel footprint/width recognition plus re-measurement against the oracle rows. Re-estimate: hard; needs a fresh owner/session.
