@@ -32,6 +32,16 @@ CLAUDE.md §1). Expands as new concepts emerge.
 - **Constrained edge / break-edge** — edge that triangulation must preserve (contour, coastline, wall).
 - **DCEL / half-edge** — topology with half-edges for traversing face/vertex adjacency. *de Berg et al.*
 - **Exact geometric predicates** — exact sign of orient2d/incircle (integer/adaptive arithmetic), no double. *Shewchuk 1997; Kettner et al., Classroom Examples of Robustness Problems.*
+- **WGS84 inverse geodesic** — shortest path distance/azimuth between two geodetic positions on the WGS84
+  ellipsoid. Used as the metric-truth oracle for the ingest audit; this is a diagnostic measurement, not pipeline
+  geometry. *Karney 2013, “Algorithms for geodesics”, Journal of Geodesy 87(1):43–55, DOI
+  10.1007/s00190-012-0578-z; PROJ `geod` documentation.*
+- **Meridian / prime-vertical radii of curvature** — the two principal ellipsoidal curvature radii `M` and `N`;
+  local metres-per-degree are `(pi/180)M` along a meridian and `(pi/180)N cos(lat)` along a parallel.
+  *Snyder 1987, Map Projections: A Working Manual, USGS Professional Paper 1395.*
+- **Transverse Mercator** — conformal cylindrical projection onto a meridian-centred plane; scale error grows
+  with easting distance from the central meridian, so it is local rather than exact over arbitrarily wide cells.
+  *Snyder 1987; PROJ `tmerc` documentation.*
 - **Coons patch** — smooth surface interpolation along boundary curves. *Farin, CAGD (classic 1960s).*
 - **TIN contouring** — extracting isolines directly from triangular network (not raster).
 - **Morton (Z-order) insertion order** — points sorted by bit-interleaved coordinates before incremental Delaunay insertion so Bowyer–Watson cavities stay local (`src/cdt.cpp`, #150). Pure function of the coordinates; determinism unchanged. *Morton 1966, IBM Canada technical report "A computer oriented geodetic data base and a new technique in file sequencing"; Bowyer 1981 / Watson 1981, Comput. J. 24(2).*

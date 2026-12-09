@@ -79,3 +79,87 @@ This is *not* "simplification of the source" in the #133 sense — the geometry 
 its interpretation in metres is wrong. But it is a **distortion of the source's shape**, which is why the
 author's "нельзя ничего искажать" applies to it too, and why it was worth writing down the day it was
 found rather than filing it as a rounding detail.
+
+## 7. Measurement landed — diagnostic only (2026-12-09)
+
+**Instrument.** `tools/enc_metric_audit.py` is now the durable ingest diagnostic. It is also wired into
+`tools/enc_to_chart.py` behind the explicit optional flag `--metric-audit`; without that flag ingest output and
+behaviour are unchanged. The audit reads the chart `GEOREF`/per-axis `META`, reconstructs the contour-derived
+cell bbox (the same bbox source as ingest when DEPCNT exists), cross-checks `mx` against
+`111320*cos(lat_mid)`, and compares planar endpoint distances induced by each conversion with WGS84 inverse
+geodesics from PROJ `geod` (Karney/GeographicLib). The dense probe is a 17×17 lattice, all 41 616 point pairs
+per cell; the four full bbox edges and two full diagonals are also reported separately. A local transverse
+Mercator is PROJ `+proj=tmerc` centred on the cell, `k0=1`. Both candidate conversions are diagnostics only;
+neither is wired into product.
+
+**Population and command.** All 24 real ENC cells available in this worktree with both `.000` and `.chart`
+under `data/enc/crossband` (the synthetic `trench_80.chart` is excluded):
+
+```
+files=$(for f in data/enc/crossband/*.chart; do base=${f%.chart}; [ -f "$base.000" ] && printf '%s\n' "$f"; done)
+python3 tools/enc_metric_audit.py $files
+```
+
+Dense lattice: 16 divisions/axis (41616 point pairs per cell); full bbox edges/diagonals are reported separately.
+
+| cell | lat mid | span lon×lat (deg) | geodesic W×H (km) | current worst sampled | WGS84-axis worst sampled | local-TM worst sampled |
+|---|---:|---:|---:|---:|---:|---:|
+| AU439145.chart | -38.4894 | 1.0000×0.9789 | 87.2×108.7 | -699.333 m (-0.7962%) | +593.790 m (+0.6853%) | +2.545 m (+0.0023%) |
+| AU5CPT01.chart | -38.3527 | 0.0196×0.0185 | 1.7×2.1 | +5.853 m (+0.2854%) | +0.218 m (+0.0127%) | +0.02 mm (+0.0000%) |
+| AU5HAS01.chart | -38.3127 | 0.0483×0.0500 | 4.2×5.6 | +15.880 m (+0.2861%) | +1.452 m (+0.0344%) | +0.31 mm (+0.0000%) |
+| AU5HIN01.chart | -38.3789 | 0.0371×0.0308 | 3.2×3.4 | +9.754 m (+0.2850%) | +0.689 m (+0.0212%) | +0.11 mm (+0.0000%) |
+| GR3CFQQK.chart | 38.0000 | 1.0000×1.0000 | 87.8×111.0 | -703.671 m (-0.7958%) | +600.124 m (+0.6880%) | +2.635 m (+0.0024%) |
+| GR4APP12.chart | 39.2767 | 0.4344×0.4862 | 37.5×54.0 | -179.319 m (-0.4767%) | +129.921 m (+0.3478%) | +0.233 m (+0.0004%) |
+| GR5QQK01.chart | 37.9698 | 0.1389×0.0850 | 12.2×9.4 | +27.549 m (+0.2920%) | +7.040 m (+0.0577%) | +4.33 mm (+0.0000%) |
+| GR5QQK08.chart | 37.9642 | 0.1206×0.0917 | 10.6×10.2 | +29.719 m (+0.2921%) | +6.591 m (+0.0622%) | +3.52 mm (+0.0000%) |
+| GR5V6K02.chart | 39.1356 | 0.0324×0.0157 | 2.8×1.7 | +4.742 m (+0.2720%) | +0.311 m (+0.0111%) | +0.04 mm (+0.0000%) |
+| GR5V6K03.chart | 39.1826 | 0.1018×0.1217 | 8.8×13.5 | +36.626 m (+0.2712%) | +7.585 m (+0.0863%) | +3.21 mm (+0.0000%) |
+| JP34NC8G.chart | 34.5000 | 1.0000×1.0000 | 91.8×110.9 | -642.692 m (-0.6957%) | +552.193 m (+0.6049%) | +2.882 m (+0.0026%) |
+| JP44MONC.chart | 33.8767 | 0.5000×0.2467 | 46.3×27.4 | -114.314 m (-0.2468%) | +66.697 m (+0.1444%) | +0.180 m (+0.0007%) |
+| JP54MONC.chart | 33.6257 | 0.1381×0.0355 | 12.8×3.9 | -15.720 m (-0.1227%) | +2.626 m (+0.0205%) | +2.26 mm (+0.0000%) |
+| JP54MOND.chart | 33.6200 | 0.0254×0.0400 | 2.4×4.4 | +16.182 m (+0.3647%) | +0.544 m (+0.0231%) | +0.08 mm (+0.0000%) |
+| JP54NC8H.chart | 34.1667 | 0.2500×0.1665 | 23.1×18.5 | +65.712 m (+0.3557%) | +22.663 m (+0.0984%) | +0.030 m (+0.0002%) |
+| JP54NC8J.chart | 34.1408 | 0.1742×0.2185 | 16.1×24.2 | +86.311 m (+0.3562%) | +20.708 m (+0.1290%) | +0.019 m (+0.0001%) |
+| NO3B1208.chart | 62.0000 | 2.0000×2.0000 | 104.8×222.9 | -3687.605 m (-3.4078%) | +3454.927 m (+3.4092%) | +7.494 m (+0.0034%) |
+| NO5D1211.chart | 61.2600 | 0.0516×0.4205 | 2.8×46.9 | -48.026 m (-0.1023%) | +18.506 m (+0.6733%) | +1.10 mm (+0.0000%) |
+| NO5D1311.chart | 61.7078 | 0.4595×0.4156 | 24.3×46.3 | -226.382 m (-0.9251%) | +163.753 m (+0.6783%) | +0.084 m (+0.0002%) |
+| NO5E1209.chart | 61.0217 | 0.1764×0.0433 | 9.5×4.8 | -30.928 m (-0.3239%) | +6.508 m (+0.0683%) | +1.35 mm (+0.0000%) |
+| US3EC08M.chart | 38.1333 | 0.8796×2.6667 | 77.1×296.0 | -1479.719 m (-1.8851%) | +1424.070 m (+1.8814%) | +5.416 m (+0.0018%) |
+| US5BALAD.chart | 39.1125 | 0.0750×0.0750 | 6.5×8.3 | +22.678 m (+0.2724%) | +3.439 m (+0.0531%) | +1.08 mm (+0.0000%) |
+| US5BALAE.chart | 39.1125 | 0.0750×0.0750 | 6.5×8.3 | +22.678 m (+0.2724%) | +3.439 m (+0.0531%) | +1.08 mm (+0.0000%) |
+| US5BALAF.chart | 39.1125 | 0.0750×0.0750 | 6.5×8.3 | +22.678 m (+0.2724%) | +3.439 m (+0.0531%) | +1.08 mm (+0.0000%) |
+
+Worst cell per candidate (dense-lattice absolute signed deviation):
+- **current_equirectangular**: `NO3B1208.chart` -3687.605 m (-3.4078%) at `(4.0000000,61.0000000)->(6.0000000,61.0000000)`
+- **wgs84_axis_derivatives**: `NO3B1208.chart` +3454.927 m (+3.4092%) at `(4.0000000,63.0000000)->(6.0000000,63.0000000)`
+- **local_tmerc**: `NO3B1208.chart` +7.494 m (+0.0034%) at `(4.0000000,61.0000000)->(4.0000000,63.0000000)`
+
+Required bbox span detail for worst current cell `NO3B1208.chart`:
+| probe | current | WGS84-axis derivatives | local transverse Mercator |
+|---|---:|---:|---:|
+| south_edge | -3687.605 m (-3.4078%) | -3414.263 m (-3.1552%) | +1.293 m (+0.0012%) |
+| east_edge | -251.022 m (-0.1126%) | +0.126 m (+0.0001%) | +7.494 m (+0.0034%) |
+| north_edge | +3181.586 m (+3.1395%) | +3454.927 m (+3.4092%) | +1.062 m (+0.0010%) |
+| west_edge | -251.022 m (-0.1126%) | +0.126 m (+0.0001%) | +7.494 m (+0.0034%) |
+| diagonal_sw_ne | -315.343 m (-0.1280%) | +28.200 m (+0.0115%) | +2.768 m (+0.0011%) |
+| diagonal_nw_se | -315.343 m (-0.1280%) | +28.200 m (+0.0115%) | +2.768 m (+0.0011%) |
+
+### What the measurement settles
+
+- The current conversion is nowhere near charted precision on any available cell: even the smallest cell
+  (AU5CPT01, geodesic size 1.7×2.1 km) has a worst sampled deviation of **5.853 m**. Corpus worst is
+  **NO3B1208: −3687.605 m (−3.4078%)** on the south edge, with the north edge opposite in sign at
+  **+3181.586 m (+3.1395%)** — the distortion is strongly anisotropic and latitude-dependent, not a benign scale.
+- WGS84 per-axis derivatives remove the fixed meridian bias (NO3B1208 vertical edges drop to **+0.126 m**
+  over 222.9 km), but they do not solve the parallel-scale variation: the same cell's north edge is
+  **+3454.927 m (+3.4092%)**. No cell in this corpus reaches ≤5 cm worst deviation with that cheap conversion.
+- A cell-centred local transverse Mercator is millimetre-level on narrow/small cells: **14/24 cells ≤1 cm**,
+  **15/24 ≤3 cm**, **16/24 ≤5 cm**. It is not a corpus-wide few-cm answer: AU/GR/JP 1° overview cells are
+  **2.5–2.9 m**, US3EC08M is **5.416 m**, and NO3B1208 is **7.494 m**. The error grows primarily with
+  east-west width/distance from the projection centre; latitude span alone does not determine it (narrow but
+  46.9 km-tall NO5D1211 is 1.10 mm).
+- Therefore “≤ a few cm over every cell” is **not plausible** with either cheap per-axis scales or one
+  cell-level transverse-Mercator interpretation. It is plausible only for small/narrow cells with a local
+  projection. The open product decision is now sharper: accept/report larger error on large overview cells,
+  use a piecewise/local metric frame, or define a weaker cell-level error budget. That is a Quantizer/output
+  design decision and remains outside this measurement commit.
