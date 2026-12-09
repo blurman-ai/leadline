@@ -115,12 +115,11 @@ LL_TEST(viewer_strip_scene_emits_product_tin_contours_and_guarded_extrema)
 {
   const leadline::SparseChart chart =
       leadline::readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");
-  const Stage4Mesh mesh = leadline::buildMeshFromChart(chart);
-  const std::vector<double> levels = leadline::chartLevelsUnique(chart);
-  const int originalCount = static_cast<int>(mesh.tin.ct.mesh.vertices.size());
+  const leadline::Quantizer quant(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
+  const leadline::SurfaceBuild strip = leadline::buildSurface(chart, leadline::surface::SurfaceMethod::Strip, {});
 
   leadline::SceneProbe probe;
-  leadline::emitStripScene(probe, mesh, originalCount, levels);
+  leadline::emitStripScene(probe, strip, chart, quant);
 
   bool sawTin = false, sawContours = false, sawExtrema = false;
   for (const leadline::Surface &surface : probe.scene().surfaces)
@@ -128,8 +127,8 @@ LL_TEST(viewer_strip_scene_emits_product_tin_contours_and_guarded_extrema)
     if (surface.name == "surface/strip-tin")
     {
       sawTin = true;
-      CHECK(surface.verts.size() == mesh.tin.ct.mesh.vertices.size());
-      CHECK(surface.tris.size() == mesh.tin.ct.mesh.triangles.size());
+      CHECK(surface.verts.size() == strip.tin.ct.mesh.vertices.size());
+      CHECK(surface.tris.size() == strip.tin.ct.mesh.triangles.size());
       CHECK(surface.z.size() == surface.verts.size());
       CHECK(surface.confidence.size() == surface.verts.size());
     }

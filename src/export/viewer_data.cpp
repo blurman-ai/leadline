@@ -12,6 +12,7 @@
 
 #include "contour_tin.h"
 #include "dcel.h"
+#include "densify.h"
 #include "export/classifier_scene.h"
 #include "geomorph/bank_pit.h"
 #include "geomorph/confidence.h"
@@ -709,42 +710,41 @@ void emitThalweg(Probe &probe, const Stage4Mesh &mesh)
   }
   emitSegLayer(probe, segs, "thalweg/scaffold", "#ff5533");
 }
-// "surface/strip-tin": true vertices (N_orig + N_ins) and relaxed P1 depths of the strip TIN supplied
-// here. emitChartStripScene currently builds default-parameter lab strip, not the #161 registry strip
-// entry (see docs/SURFACE_IDENTITY_AUDIT.md).
-void emitStripTin(Probe &probe, const Stage4Mesh &strip, int originalNodeCount)
+// "surface/strip-tin": true vertices (N_orig + N_ins) and relaxed P1 depths of the registry strip
+// SurfaceBuild supplied here. The exporter copies that object's TIN; it does not rebuild or re-solve it.
+void emitStripTin(Probe &probe, const SurfaceBuild &surface, const SparseChart &chart, const Quantizer &quant)
 {
   Surface tin;
   tin.name = "surface/strip-tin";
-  const std::vector<Point> &verts = strip.tin.ct.mesh.vertices;
+  const TinField &field = surface.tin;
+  const std::vector<Point> &verts = field.ct.mesh.vertices;
   tin.verts.reserve(verts.size());
   tin.z.reserve(verts.size());
   for (std::size_t i = 0; i < verts.size(); ++i)
   {
-    tin.verts.push_back({strip.quant.toWorldX(verts[i].x), strip.quant.toWorldY(verts[i].y)});
-    tin.z.push_back(strip.tin.depth[i]);
+    tin.verts.push_back({quant.toWorldX(verts[i].x), quant.toWorldY(verts[i].y)});
+    tin.z.push_back(field.depth[i]);
   }
-  tin.tris.reserve(strip.tin.ct.mesh.triangles.size());
-  for (const Triangle &t : strip.tin.ct.mesh.triangles)
+  tin.tris.reserve(field.ct.mesh.triangles.size());
+  for (const Triangle &t : field.ct.mesh.triangles)
   {
     tin.tris.push_back({t.a, t.b, t.c});
   }
-  const CdtInput originalInput = cdtInputFromChart(strip.chart);
-  tin.confidence = ConfidenceField(strip.chart, originalInput, originalNodeCount).vertices(strip.tin);
+  tin.confidence = ConfidenceField(chart, surface.input, surface.originalNodeCount).vertices(field);
   probe.addSurface(std::move(tin));
 }
 
-// "contours/strip-densified": uniform, unmasked contours extracted from this emitted strip TIN — not
-// necessarily the adaptive, land-masked `.iso` output written by `densify --strip`.
-void emitStripContours(Probe &probe, const Stage4Mesh &strip, const std::vector<double> &levels)
+// "contours/strip-densified": the exact isobaths carried by the same registry SurfaceBuild — already
+// adaptive/uniform according to product params and already land-masked. Never re-slice them here.
+void emitStripContours(Probe &probe, const std::vector<IsoLevel> &isobaths, const Quantizer &quant)
 {
   std::vector<Vec3> segs;
-  for (const IsoLevel &lv : contourLevels(strip.tin, levels))
+  for (const IsoLevel &lv : isobaths)
   {
     for (const IsoSeg &sg : lv.segs)
     {
-      segs.push_back({strip.quant.toWorldX(sg.ax), strip.quant.toWorldY(sg.ay), lv.level});
-      segs.push_back({strip.quant.toWorldX(sg.bx), strip.quant.toWorldY(sg.by), lv.level});
+      segs.push_back(corrWorld(quant, {sg.ax, sg.ay}, lv.level));
+      segs.push_back(corrWorld(quant, {sg.bx, sg.by}, lv.level));
     }
   }
   probe.addSegments(segs, Attr{"contours/strip-densified", "#38d996", 1, ""});
@@ -752,18 +752,18 @@ void emitStripContours(Probe &probe, const Stage4Mesh &strip, const std::vector<
 
 // Extrema soundings from the strip TIN's nodes, provenance-guarded (#115): only Original chart nodes
 // may be drawn; the guard runs through a lightweight ViewerData carrier.
-void emitGuardedExtrema(Probe &probe, const Stage4Mesh &strip, int originalNodeCount)
+void emitGuardedExtrema(Probe &probe, const TinField &tin, const Quantizer &quant, int originalNodeCount)
 {
-  const std::vector<Point> &verts = strip.tin.ct.mesh.vertices;
+  const std::vector<Point> &verts = tin.ct.mesh.vertices;
   ViewerData d;
   d.tinNodes.reserve(verts.size());
-  d.tinNodeZ = strip.tin.depth;
+  d.tinNodeZ = tin.depth;
   d.originalNodeCount = originalNodeCount;
   for (const Point &p : verts)
   {
-    d.tinNodes.push_back({strip.quant.toWorldX(p.x), strip.quant.toWorldY(p.y)});
+    d.tinNodes.push_back({quant.toWorldX(p.x), quant.toWorldY(p.y)});
   }
-  for (const Triangle &t : strip.tin.ct.mesh.triangles)
+  for (const Triangle &t : tin.ct.mesh.triangles)
   {
     const std::array<std::array<int, 2>, 3> es = {{{t.a, t.b}, {t.b, t.c}, {t.c, t.a}}};
     for (const std::array<int, 2> &e : es)
@@ -774,11 +774,11 @@ void emitGuardedExtrema(Probe &probe, const Stage4Mesh &strip, int originalNodeC
   emitExtremaSoundings(probe, d);
 }
 
-void emitStripScene(Probe &probe, const Stage4Mesh &strip, int originalNodeCount, const std::vector<double> &levels)
+void emitStripScene(Probe &probe, const SurfaceBuild &surface, const SparseChart &chart, const Quantizer &quant)
 {
-  emitStripTin(probe, strip, originalNodeCount);
-  emitStripContours(probe, strip, levels);
-  emitGuardedExtrema(probe, strip, originalNodeCount);
+  emitStripTin(probe, surface, chart, quant);
+  emitStripContours(probe, surface.isobaths, quant);
+  emitGuardedExtrema(probe, surface.tin, quant, surface.originalNodeCount);
 }
 
 } // namespace leadline
