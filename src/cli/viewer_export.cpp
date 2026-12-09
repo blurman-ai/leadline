@@ -101,6 +101,14 @@ void emitViewerOverlays(const Stage4Mesh &mesh, const leadline::TruthField &trut
   leadline::emitThalweg(probe, mesh);
 }
 
+void writeViewerExportArtifacts(const Stage4Mesh &mesh, const leadline::ViewerData &data,
+                                const leadline::SceneProbe &probe, const char *outdir)
+{
+  leadline::writeSectionGolden(mesh, data, {11.0, 12.0, 13.0, 14.0}, std::string(outdir) + "/section_golden.txt");
+  leadline::writeProbeJs(probe.scene(), std::string(outdir) + "/probe_scene.js");
+  std::printf("viewer-export: wrote probe_scene.js (base+upscale: geomorph/thalweg+Steiner) to %s\n", outdir);
+}
+
 } // namespace
 
 int cmdViewerExport(int argc, char **argv)
@@ -130,9 +138,7 @@ int cmdViewerExport(int argc, char **argv)
     emitChartStripScene(mesh.chart, mesh.quant, probe);
     // 086 raw-contour underlay, upscale/geomorph phase + Steiner, and 092 correspondence layers.
     emitViewerOverlays(mesh, truth, probe);
-    leadline::writeSectionGolden(mesh, data, {11.0, 12.0, 13.0, 14.0}, std::string(argv[2]) + "/section_golden.txt");
-    leadline::writeProbeJs(probe.scene(), std::string(argv[2]) + "/probe_scene.js");
-    std::printf("viewer-export: wrote probe_scene.js (base+upscale: geomorph/thalweg+Steiner) to %s\n", argv[2]);
+    writeViewerExportArtifacts(mesh, data, probe, argv[2]);
   }
   catch (const std::exception &e)
   {
