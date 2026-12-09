@@ -103,7 +103,7 @@ No raster (SSSC — concept only). Do not duplicate skeleton 083. Do not fabrica
 **Why this task now (context to load first):** #117 parts 2-3 measured WHY the current estimator
 cannot exceed ~50% single-point closure on slopes: its correction is a window-average quadratic,
 and its own raw targets sit at 55-60% of the gap. The designed replacement for slopes is THIS
-layer + the 091 profile sampler on top. Read `backlog/wip/117_*.md` (Findings + Parts 2-3) before
+layer + the 091 profile sampler on top. Read `backlog/completed/117_*.md` (Findings + Parts 2-3) before
 any code. The case-1/case-2 contract is binding: this layer serves SLOPES; flat pockets belong to
 the thalweg stage — where a contour has no adjacent partner across a flat, that is AMBIGUITY
 (mark it), not a correspondence to invent.
@@ -277,3 +277,7 @@ marking here.
   from a measured need named by #138/#139, not on spec.
 - Steps 1–3 stand committed (201d47a); step 4 stays reverted (author frame 2026-07-07: a thalweg
   is BUILT from bounding contours — skeleton line #083/#120 — not FOUND by surface analysis).
+
+## Backlog hygiene disposition (2026-12-09)
+
+Parked in `future/` under the agent-applied #168 triage delegated in DECISIONS 2026-12-09. Already carried a 2026-07-18 parked/split verdict. Committed correspondence/slope-line pieces remain useful inputs to #156; bandwidth/gradient-source revival is conditional on a measured need, not current work.

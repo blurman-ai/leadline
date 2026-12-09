@@ -71,7 +71,7 @@ Master architectural context: [docs/STRIP_DENSIFY_PLAN.md](../docs/STRIP_DENSIFY
 > not scheduler wiring.
 >
 > **Completed earlier P0:**
-> - **`#151`** — [backlog/new/151_isobath_continuity_and_land_mask_invariant.md](new/151_isobath_continuity_and_land_mask_invariant.md):
+> - **`#151`** — [backlog/new/151_isobath_continuity_and_land_mask_invariant.md](completed/151_isobath_continuity_and_land_mask_invariant.md):
 >   hard invariant **`dangling_interior_ends == 0`** (isobaths cannot break in open water — fixes
 >   per-face `densifyAdaptive` gaps) + **`isobath_on_land == 0`** (mask `LNDARE` faces during contour extraction).
 
@@ -179,7 +179,7 @@ Do **not** mix these into Steps 1–4. Pick from here only after Step 4 lands:
    lizard refactor of `src/validate/profile_chain.cpp` (split functions >30 NLOC, stdout byte-identical).
    Ideal standalone mechanic task for DeepSeek.
 3. **Channel specialization (`#143` L2 → `#139` L2):** once general slopes work in production (`#148`),
-   return to dredged/navigation channels (`wip/139_bridge_triangles_channel_entrance_densify.md` using the
+   return to dredged/navigation channels (`new/139_bridge_triangles_channel_entrance_densify.md` using the
    accepted `#142`/`#143` cross-profile recognizer).
 4. **`#134`** ([new/134_ingest_metric_is_a_fake_projection.md](new/134_ingest_metric_is_a_fake_projection.md))
    — measure WGS84 vs equirectangular metric distortion (~0.65%) and decide projection policy.

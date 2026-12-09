@@ -1,6 +1,6 @@
 # 083 — Thalweg by contour skeleton (medial axis) + sounding-anchor: PRIMARY method
 
-- Status: wip (raised from new 2026-06-23 — became primary for channel: swap 084 does not fix channel, JOURNEY §61)
+- Status: completed (backlog hygiene close 2026-12-09; delivered scaffold, remainder superseded)
 - Stage: 4 (geomorphology — headline; core review)
 - Module: GEOMORPH / INTERPOLATE
 - Complexity: hard
@@ -114,3 +114,7 @@ regression. Tests updated to chart-realistic fixtures (pocket bounded by a const
 Diagnostic: LL_LOG=SKELETON prints the pocket summary. REMAINING STRUCTURAL LIMIT: soundings
 puncture CAT chords themselves → axis holes; the boundary-CAT redesign is specced as #120 with its
 промеры (verif_gate coverage bins; US5NY1CM continuous-axis bar).
+
+## Backlog hygiene disposition (2026-12-09)
+
+Closed in `completed/` under the agent-applied #168 triage delegated in DECISIONS 2026-12-09. Delivered the medial-axis/contour-skeleton thalweg scaffold. The sounding/depth part was explicitly re-scoped into #118, the sounding-puncture blocker was fixed by #120, and later channel/tension-surface work superseded the rest.

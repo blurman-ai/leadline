@@ -7,9 +7,9 @@
 - Blocks: —
 - Wave: 1 (start when every "Depends on" ticket is merged)
 - Touches: backlog/wip/*, backlog/future/*, backlog/README.md, backlog/new/034–039 (estimates only)
-- Executor: agent proposes, author approves moves
+- Executor: agent proposes; move approval delegated to agent by DECISIONS 2026-12-09
 - Filed: 2026-12-08 (audit of the week 2026-11-30 … 2026-12-07)
-- Completed: 2026-12-08, author approval of backlog moves still pending
+- Completed: 2026-12-08; backlog moves applied 2026-12-09 under the delegated engineering decision
 
 ## Goal
 `wip/` holds only what is actually in progress (≤3), every other ticket is either queued with a current estimate, parked, or closed with its verdict.
@@ -23,7 +23,7 @@
 - WIP ≤ 3 rule in backlog/README.md.
 
 ## Definition of Done
-- [ ] `ls backlog/wip | wc -l` ≤ 3 — **pending author approval of the proposed moves**.
+- [x] `ls backlog/wip | wc -l` ≤ 3 — applied 2026-12-09; final count 2 (#191/#194), with all sixteen stale July tickets removed from `wip/`.
 - [x] backlog_review.md refreshed.
 
 ## Rules
@@ -81,3 +81,11 @@ Checks for this documentation-only ticket:
 
 No gate image or test link is attached: the ticket changes backlog process/documentation only and creates
 no visual or executable behavior.
+
+## Move application update (2026-12-09)
+
+The author delegated the approval/application decision to the executing agent in DECISIONS 2026-12-09. The
+review table was applied as written: twelve tickets closed in `completed/`, #092/#107 parked in `future/`, and
+#126/#139 requeued in `new/`. The immediate post-move count for those sixteen files is zero in `wip/`; final
+`wip/` count is 2 because the corrective, actively author-gated #191/#194 tickets were subsequently placed
+there. Application evidence lives in `backlog/backlog_review.md` and #192 item 6.

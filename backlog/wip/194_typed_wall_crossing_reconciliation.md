@@ -9,6 +9,7 @@
 - Touches: tools/crossing_audit.cpp, possible CDT/input-assembly code, tests/fixtures, DECISIONS.md, GLOSSARY.md, STATUS.md
 - Executor: agent; author decision only if reconciliation is semantic/product rather than clearly implied minimal repair
 - Filed: 2026-12-09
+- Start date: 2026-12-09
 - Status: **needs-author — classification complete, no product code implemented**
 
 Audience for this report: the author, who owns typed-wall semantics, and the #170 executor, who needs to know why AU439145 is still blocked.
@@ -107,7 +108,7 @@ Quantities needed by the decision matrix:
 - all CATSLC 4 LineString quays in AU439145: 56 of 64 quay records, 5,945.678 m of 12,230.927 m (48.6%); all 56 lack HORWID;
 - all CATSLC 4 quays of any geometry: 61 of 64 records, 10,807.286 m (88.3%);
 - coastline total in chart: 539,442.219 m; the two involved coastline records total 11,489.383 m (2.13%), but the directly crossed coastline segments total only 124.224 m;
-- snap-rounding every exact rational crossing point to its nearest integer grid point would move it by at most 0.466 grid units on either axis and at most 0.609 grid units Euclidean, i.e. under 0.000295 m; this is inside the v2-relax one-cell bound;
+- snap-rounding every exact rational crossing point to its nearest integer grid point would move it by at most 0.466 grid units on either axis and at most 0.609 grid units Euclidean, i.e. under 0.000295 m; that is numerically inside the one-cell bound discussed by v2-relax, but using it would still pull deferred snap-rounding forward while BRIEF is unamended;
 - if a snapped crossing became one shared node under current `cdtInputFromChart`, wall ownership would pin that node at quay dry depth −3 m while the contour expects 0/2/5 m positive-down depth. The vertical conflicts are 3 m for the 14 crossings at level 0, 5 m for the 9 crossings at level 2, and 8 m for the 1 crossing at level 5.
 
 ## Reconciliation decision matrix
@@ -116,14 +117,14 @@ Quantities needed by the decision matrix:
 |---|---|---|---|---|---|
 | keep current hard failure | no input geometry altered, but all downstream surface evidence from AU439145 is unavailable | exact and deterministic now | none | none | correct safety behavior, not a reconciliation |
 | wall-precedence clipping/trimming of contours | up to 883.531 m contour if whole crossed segments are removed; less if trimmed, but the trim side/width is undefined; wall×wall roots also need a loser | exact only if new endpoints are integer/snapped; deterministic if a precedence rule is chosen | small/medium locally, but touches immutable originals and evidence retention | whether the pier really overrides the contour, and on which side/width; whether CATSLC 4 is a vertical obstruction | not clearly implied; numerically small loss but semantically arbitrary |
-| snap-round intersection insertion within v2-relax | horizontal displacement under 0.000295 m per crossing; no horizontal evidence dropped; under current single-node assembly it displaces vertical contour evidence by 3/5/8 m at shared nodes | integer output and exact predicates possible; deterministic ordering possible | deceptively small geometrically, but current input assembly deduplicates exact coordinates and lets the wall own depth | whether contour and wall genuinely share one z node; whether contour terminates, passes underneath, or is masked | not a valid minimal repair without a vertical-wall ownership decision |
+| snap-round intersection insertion under the deferred snap-rounding/v2-relax design | horizontal displacement under 0.000295 m per crossing; no horizontal evidence dropped; under current single-node assembly it displaces vertical contour evidence by 3/5/8 m at shared nodes | integer output and exact predicates possible; deterministic ordering possible | deceptively small geometrically, but current input assembly deduplicates exact coordinates and lets the wall own depth | whether contour and wall genuinely share one z node; whether contour terminates, passes underneath, or is masked | not a valid minimal repair without a vertical-wall ownership decision |
 | full arrangement support with duplicated/two-z wall topology | no horizontal evidence needs to be dropped; vertical evidence can be represented honestly if duplicated/side-dependent semantics are designed | compatible with exact integer predicates after snap-rounding; deterministic but complex | large: arrangement, split topology, duplicated vertices or side-dependent wall field, ingestion/consumers/tests; overlaps the deferred snap-rounding design space in BRIEF §8.1–8.2 | same semantic question, now explicit in the data model; also scope expansion beyond a local repair | technically honest long-term route, not a minimal #194 repair |
 | ingest filtering: drop CATSLC 4 LineString piers from hard constraints | all such piers in AU: 56/64 records and 5,945.678 m (48.6%) of quay line evidence removed as wall constraints; filtering only currently involved records removes 19 records / 2,447.384 m but is crossing-dependent and unstable | simplest exact deterministic behavior if done by static feature type | small in ingest, large in meaning | whether CATSLC 4 LineString piers are hard vertical seabed walls at all | a product/chart-semantics decision; must not be done silently |
 | downgrade CATSLC 4 LineString piers to non-wall evidence | no source evidence need be deleted if retained in a separate layer, but it no longer constrains the seabed | exact and deterministic if type-based | medium: chart format/consumer semantics must distinguish evidence classes | same as above, plus what “non-wall evidence” means in surface construction | possible author-defined hybrid; not implied by current DECISIONS |
 
 ## Why no implementation is justified yet
 
-The geometric part is easy: all intersections can be snap-rounded well inside the existing v2-relax bound. The blocking part is semantic, not computational.
+The geometric part is easy: all intersections can be snap-rounded well inside the numeric one-cell bound discussed by v2-relax. That does not make the operation currently licensed: BRIEF still defers snap-rounding, and the blocking part is semantic/product scope, not computational.
 
 1. Every contour crossing is a CATSLC 4 LineString pier. S-57 defines such a pier as a long narrow structure extending into the water. The S-57 remark says CATSLC encodes usage. Values 15/16 do distinguish solid-face and open-face wharves, but neither value occurs in these crossings; CATSLC 4 by itself does not establish whether water circulates underneath.
 2. The AU CATSLC 4 LineStrings carry no HORWID. The chart therefore does not give a zero-width line enough footprint information to decide where a depth contour is obstructed, terminated, or passes beneath/around the structure.
@@ -166,3 +167,7 @@ Only after those answers exist is there a smallest implementable semantics whose
 ## Rules
 
 Work in branch `t/194-wall-crossings` in this worktree. Commit and push with `git push -u origin HEAD`; no force-push, no master, no PR, no subagents. Build Debug with at most `-j4`. Do not rerun the full #170 corpus; #170 owns that after AU is unblocked. Do not invent author decisions.
+
+## Backlog hygiene placement (2026-12-09)
+
+Moved from `new/` to `wip/` in the 2026-12-09 hygiene pass because the classification phase is merged and the ticket is actively waiting on the author semantics decision recorded in this file. This placement is not closure and does not implement any reconciliation.

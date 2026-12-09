@@ -5,6 +5,40 @@ public source is not accepted (clean-room, AGENTS.md §1) — a stop is placed i
 
 ---
 
+## 2026-12-09 — #163 compile-time target settled at 1.50× (agent engineering decision)
+
+**Decision.** The original ≥3× build-speed target for #163 is retired as infeasible for the requested
+lab-removal mechanism. The measured 70.72 s → 47.00 s (**1.50×**) at `-j4` is accepted as the terminal result
+of that ticket. Further compile-time reduction is separate work on the test binary/header weight, not missing
+#163 scope.
+
+**Reason.** After lab removal the remaining Ninja edge time is 184.1 s, a 46.0 s theoretical minimum on four
+fully occupied jobs; the observed 47.0 s is already CPU-saturated. The 3× target (≤23.6 s) therefore cannot be
+reached by removing lab targets alone while the default build also compiles the 87-file test binary.
+
+**Public source.** None needed — engineering resource arithmetic and build-scope decision.
+
+---
+
+## 2026-12-09 — v2-relax is not an operative pipeline license while BRIEF is unchanged
+
+**Decision/status correction.** The 2026-06-22 v2-relax entry did lift the v1 immutability constraint in
+DECISIONS, but that relaxation was never carried into `BRIEF.md`; BRIEF §1 and §7 still require immutable
+originals/zero deviation, and BRIEF §8.1–8.2 still defers snap-rounding to future arrangement/overlay work.
+Because AGENTS.md makes BRIEF authoritative, v2-relax is **not** a current general license to move original
+chart vertices or edges in the pipeline. It remains the historical record of a possible bounded relaxation and
+may become operative only through an explicit BRIEF amendment. Constructed points may still be snapped only
+where BRIEF itself licenses them (synthetic chart fabrication, or the future deferred arrangement design).
+Exact integer predicates are unaffected.
+
+**Reason.** Keeping the unamended DECISIONS entry operative would create two contradictory constitutions.
+Historical tickets that cite v2-relax remain evidence of what was believed then; they do not override BRIEF now.
+
+**Public source.** Hobby 1999 and Halperin & Packer 2002 remain the public sources for snap-rounding as a
+method; this entry is a scope/status correction, not a new method.
+
+---
+
 ## 2026-12-09 — Product/lab library boundary (#192 item 2)
 
 **Decision.** `leadline_product` owns the current product symbol closure of the `leadline` CLI and the
@@ -729,6 +763,11 @@ spike 073 (doubles — min-angle 0.012°→6.9°).
 **Scope/caveat.** The headline claim "every original reproduced exactly" is softened to "±1 cell"
 — a deliberate change to the article narrative. The relaxation is NOT required for the defold-by-Z
 path (it does not touch the constitution); apply only if defold-by-Z proves insufficient — see 072.
+
+**2026-12-09 reconciliation.** This entry did record a DECISIONS-level relaxation, but it never amended
+`BRIEF.md`; BRIEF §1/§7/§8.1–8.2 therefore still govern the pipeline. Until the author explicitly amends
+BRIEF, this entry is historical design evidence, not operative permission to move original chart vertices or
+edges. See the 2026-12-09 v2-relax status correction at the top of this file.
 
 ---
 

@@ -3,7 +3,7 @@
 - Стадия: 0 / infra
 - Модуль: DOCS / TOOLING / CI
 - Сложность: medium — переоценено 2026-12-08 (#168): инвентаризация + METHODS.yaml + реестр/линт-хук по docs и src; артефакт инвентаризации отсутствует, нужен новый владелец/сессия
-- Статус: wip
+- Статус: new (requeued 2026-12-09)
 - Открыто: 2026-07-12
 - Повод: HSS 2003 остался дефолтным прайором между изобатами, будучи ранее отклонённым
   в наших же заметках (`REJECTED as sounding-blind`). Вердикт был прозой и ничего не ломал.
@@ -54,3 +54,7 @@
 - [ ] 8. Правило в `AGENTS.md`
 
 Полный текст ТЗ по каждому пункту — см. диалог 2026-07-12 (сообщение автора, задача #104 → перенумерована в #126).
+
+## Backlog hygiene disposition (2026-12-09)
+
+Requeued in `new/` under the agent-applied #168 triage delegated in DECISIONS 2026-12-09. The inventory artifact is absent and the registry/lint hook remains unbuilt. Re-estimate: medium — inventory + METHODS.yaml + registry/lint hook across docs and src; needs a fresh owner/session.

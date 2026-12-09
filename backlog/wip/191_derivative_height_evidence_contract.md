@@ -9,6 +9,7 @@
 - Touches: src/interpolate/, src/densify.{h,cpp}, src/validate/, tests/, tools/crossband_bench.cpp, tools/headline_stage4.cpp, backlog/glm/derivative_height_contract/ (new evidence), DECISIONS.md
 - Executor: agent implementation + evidence; author reviews the new Stage-4 gate before closure/default claims
 - Filed: 2026-12-08 (author stopped forensic analysis and ordered the derivative-aware rewrite)
+- Start date: 2026-12-08
 
 ## Goal
 Rebuild the Stage-4 product surface so inserted/free vertices receive heights from explicit derivative-aware geomorphological evidence — slope direction, normals/gradients/tangents/curvature, and/or a cited spline built from them — rather than silently inheriting coplanar P1 planes. The existing spline/gradient/census work must become part of the product height decision, not remain quarantined as display or validation machinery.
@@ -150,3 +151,7 @@ Do not treat this as promotion. The corpus verdict is necessary-but-not-independ
 development chart, the mean shape gain over naive is ~4%, and two tuned-region-overlap charts still regress
 slightly (+1.4%/+1.1%). The remaining requirement is author review of the Stage-4 gate and the corpus evidence;
 the promotion/default question itself belongs to #170/#161 and is not advanced here.
+
+## Backlog hygiene placement (2026-12-09)
+
+Moved from `new/` to `wip/` in the 2026-12-09 hygiene pass because implementation/evidence is merged and the remaining action is the active author gate review recorded in this file. This placement is not closure and does not advance promotion/default claims.

@@ -3,7 +3,7 @@
 - Stage: tests / validation
 - Module: TESTS / VALIDATE / GEOMORPH
 - Complexity: medium
-- Status: wip (categorization + baseline done 2026-06-24; blocked by 095 for re-arming hard budgets)
+- Status: completed (superseded by the #154/#167 quality gate; backlog hygiene close 2026-12-09)
 - Opened: 2026-06-24
 - Related: 095, 086, 063, 038
 
@@ -89,3 +89,7 @@ note / #117) and the candidate levers measured (bandwidth 0.35, chart bracket on
 profiles). Do NOT re-arm budgets before 092/091 land — the numbers will move.
 CHECK SOUNDING: headline_gate 401 table + upscale_lab --real CV on US5CA13M/US5NY1CM/US4AK3DA (worst-case
 per region, per chart).
+
+## Backlog hygiene disposition (2026-12-09)
+
+Closed in `completed/` under the agent-applied #168 triage delegated in DECISIONS 2026-12-09. Verdict: superseded — its sparse-input budget premise belongs to the July estimator line; the binding quality gate is now the #154 two-axis corpus gate, with split/CIs owned by #167.

@@ -213,3 +213,7 @@ this classifier. Depth along arcs is DEFERRED (#118 Phase Z; ANUDEM monotone des
 pits" caveat (commit 2 above) is exactly #118 Phase Z + carve territory. Lit basis for
 line quality: `docs/refs/THALWEG_CHANNEL_ALGO_DIGEST.md` (LTD / geodesic / tree-cleanliness
 — reference only, verify anchors).
+
+## Backlog hygiene disposition (2026-12-09)
+
+Closed in `completed/` under the agent-applied #168 triage delegated in DECISIONS 2026-12-09. Verdict: delivered/superseded — the separatrix network was built and wired; direct-veto integration was superseded by the #143 sum-rule fusion architecture, where the same network remains a weighted witness.

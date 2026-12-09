@@ -2,7 +2,7 @@
 
 Entry point for follow-up sessions (Opus/Sonnet class). Written at the end of the #117
 investigation session, while full context was still loaded. Everything here is either a
-MEASURED fact (tool-printed, see `backlog/wip/117_steiner_by_geomorph_wrinkle_gate.md`),
+MEASURED fact (tool-printed, see `backlog/completed/117_steiner_by_geomorph_wrinkle_gate.md`),
 a BINDING contract from the author, or an explicitly-labeled design proposal awaiting
 the author's pick. Read #117 (Findings + Parts 2-3) and `backlog/new/092_*.md`
 (Execution protocol section) before touching code.
@@ -136,7 +136,7 @@ the author's pick; detection + marking + /view render are safe to build first.
   real CV charts US5CA13M, US5NY1CM, US4AK3DA.
 - Trace introspection: `anisoEstimateTrace` in `src/interpolate/aniso_estimator.h`
   (same code path as the estimate — the numbers ARE the estimate).
-- Session log with all tables: `backlog/wip/117_steiner_by_geomorph_wrinkle_gate.md`.
+- Session log with all tables: `backlog/completed/117_steiner_by_geomorph_wrinkle_gate.md`.
 - Nothing from this session is committed (no-commit rule); the working tree carries
   #117's diffs. Commit split is the author's call.
 
@@ -153,5 +153,5 @@ the author's pick; detection + marking + /view render are safe to build first.
   Its промеры are the acceptance bar for the thalweg stage (#118/#120) and a clean 091 target
   (nearshore convexity: naive bias −0.047, geomorph currently worsens rmse there).
 - **floodFlatClass reworked** (component verdict from bounding isobaths; interior soundings no
-  vote); structural CAT-puncture limit documented → `backlog/new/120_thalweg_from_pocket_boundary.md`.
+  vote); structural CAT-puncture limit documented → `backlog/completed/120_thalweg_from_pocket_boundary.md`.
 - **LL_LOG env-tag diagnostics** (`src/log.h`): LL_LOG=SKELETON etc; add tags freely.

@@ -3,7 +3,7 @@
 - Stage: 4 (geomorph / thalweg stage)
 - Module: GEOMORPH (skeleton)
 - Complexity: hard (the geometry step that unlocks case-2 on real charts)
-- Status: new (2026-07-10, from the v2 verification-fixture session)
+- Status: completed (backlog hygiene close 2026-12-09)
 - Depends on: 083 (CAT skeleton), skeleton.cpp pocket classifier (component-level, 2026-07-10)
 - Related: 118 (bed-lines umbrella), 029 (carve), 042 (deep anchors), 119 (non-DRGARE channels)
 
@@ -77,3 +77,7 @@ LESSON (промер semantics): prune minLen/tol are GRID units — ENC scale d
 default 20000 demanded a 2 km axis on ENC and zeroed everything. Scale-aware defaults = follow-up.
 REMAINING: open fairways without a bounding deep isobath still yield no axis (that is #118/#119
 territory — channel from banks/DRGARE, not from a closed pocket); author eyeball of the gate images.
+
+## Backlog hygiene disposition (2026-12-09)
+
+Closed in `completed/` under the agent-applied #168 triage delegated in DECISIONS 2026-12-09. Verdict: it was implemented and measured the same day it was filed; open channel cases live in #118/#119, and the scaffold CDT walk defect is separately queued as #141.

@@ -5,7 +5,7 @@
   designed here. Risk is concentrated in two known geometric weak spots (entrance connectivity,
   offshore tail), both fenced by kill criteria, not by code.
 
-**Status:** wip · **Start Date:** 2026-07-18 · **Author decision:** 2026-07-18 ("у нее чёткий критерий: пересечь синтетической
+**Status:** completed (backlog hygiene close 2026-12-09) · **Start Date:** 2026-07-18 · **Author decision:** 2026-07-18 ("у нее чёткий критерий: пересечь синтетической
 линией грани канала и убедиться, что два множества совпадают; когда будет сделана — вернёмся к #139")
 · **Owner:** Sonnet (mechanic; spec + acceptance Fable per docs/RESEARCH_LOOP.md — Sonnet fills the
 tables, does NOT write verdicts) · **Blocked by:** nothing · **Blocks:** #139 (its L2).
@@ -208,3 +208,7 @@ minlen ∈ {50, 100, 150, 200, 300} × tol ∈ {5, 10, 15, 20, 30} and print one
 - **#131** — the scoreboard that localized the error this whole lane serves.
 - **#141** (new, filed by this task's acceptance) — `delaunayConstrained` strip-walk divergence on
   the soundings-free scaffold; BLOCKS this task's A==B промер re-run (Block S/G).
+
+## Backlog hygiene disposition (2026-12-09)
+
+Closed in `completed/` under the agent-applied #168 triage delegated in DECISIONS 2026-12-09. Verdict: the gate was built and the author accepted the tool; the Fable промер was a measured negative, and successor recognizer work #142 is already completed.

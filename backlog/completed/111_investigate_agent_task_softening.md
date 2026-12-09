@@ -3,7 +3,7 @@
 - Stage: meta / research (not a pipeline feature)
 - Module: process / agent-behavior (no leadline source touched)
 - Complexity: medium (investigation)
-- Status: WIP (active 2026-06-28)
+- Status: completed (backlog hygiene close 2026-12-09)
 - Related: #110 (the dedup task whose authoring exposed this); RCA + research map (see Artifacts)
 
 ## ✅ CONCLUSION (final, 2026-06-28) — read this first; the rest is the chronological log
@@ -527,3 +527,7 @@ the rule fresh in context. Declarative ≠ procedural, replicated in vivo on the
 Working countermeasure (recorded as memory `close-own-tails-before-ending`): before ending a turn, sweep
 self-flagged "trivial/closable" items and close them; the final message may list only items that are
 genuinely the author's decisions, each labeled with WHY it needs the author.
+
+## Backlog hygiene disposition (2026-12-09)
+
+Closed in `completed/` under the agent-applied #168 triage delegated in DECISIONS 2026-12-09. Verdict: the investigation reached its structural conclusion on 2026-06-28 and produced the machine-checkable backlog conventions; the optional essay/writeup is not active work.
