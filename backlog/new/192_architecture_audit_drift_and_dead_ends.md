@@ -154,9 +154,9 @@ matrix and recommended implementation slices are in `docs/SURFACE_IDENTITY_AUDIT
   recompute intersections/samples in TypeScript: same continuous P1 mesh in ordinary cases, but not the C++
   grid-coordinate implementation/edge-case treatment and not byte-identical in degenerate cases.
 - The largest concrete label mismatch is the static chart viewer strip scene: the code comments called
-  `surface/strip-tin` the product TIN, but it is built through default-parameter strip code and a mesh rebuild, while registry strip sets shallow-only and DEPARE
-  clamps; `contours/strip-densified` is a uniform unmasked re-slice, not the adaptive/masked `.iso` output.
-  Frozen-default `canonical` is absent from the static viewer/gallery scenes altogether.
+  `surface/strip-tin` the product TIN, but it is built through default-parameter strip code and a mesh
+  rebuild, while registry strip sets shallow-only and DEPARE clamps; `contours/strip-densified` is a uniform
+  unmasked re-slice, not the adaptive/masked `.iso` output. Frozen-default `canonical` is absent from the static viewer/gallery scenes altogether.
 - Clough-Tocher is confined to analytic/diagnostic display-field paths (`stage4`, VTK, static geomorph
   field). Those paths mostly carry `geomorph` names, but stale comments called the dense field a product
   display/export surface. This branch makes only factual comment/header corrections in
