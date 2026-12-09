@@ -21,6 +21,7 @@
 #include "geomorph/wall_zdouble.h"
 #include "interpolate/hormann_profile.h"
 #include "interpolate/sample.h"
+#include "interpolate/strip_common.h"
 #include "quantizer.h"
 #include "stage4.h"
 #include "tin_field.h"
@@ -36,13 +37,14 @@ namespace
 
 void usage(const char *prog)
 {
-  std::fprintf(stderr,
-               "usage: %s <v1|v2> [--pick next | --at WX WY] [--z p1|geo|hss|case1|<value>] [--window METERS] [--k N]\n"
-               "          [--method mls|tangent|ct]  (geo surface variant: MlsC0 | tangent-plane blend | Clough-Tocher C1)\n"
-               "          [--decluster]   (#123: cell-declustered MLS stencil weights on the BEFORE mesh)\n"
-               "          [--score]       (opt-in: heavy window RMSE/wrinkle/iso; default = fast point check)\n"
-               "  (--spot/--group land in backlog #122 commit 10)\n",
-               prog);
+  std::fprintf(
+      stderr,
+      "usage: %s <v1|v2> [--pick next | --at WX WY] [--z p1|geo|hss|case1|<value>] [--window METERS] [--k N]\n"
+      "          [--method mls|tangent|ct]  (geo surface variant: MlsC0 | tangent-plane blend | Clough-Tocher C1)\n"
+      "          [--decluster]   (#123: cell-declustered MLS stencil weights on the BEFORE mesh)\n"
+      "          [--score]       (opt-in: heavy window RMSE/wrinkle/iso; default = fast point check)\n"
+      "  (--spot/--group land in backlog #122 commit 10)\n",
+      prog);
 }
 
 struct Args
@@ -54,10 +56,10 @@ struct Args
   double atY = 0.0;
   double windowM = -1.0; // <0 = §8 default: 4 x faceMeanEdge of the containing face
   int k = 4;
-  bool decluster = false; // #123 knob; the rebuilt AFTER-mesh keeps defaults (rmseGEO_after unaffected)
-  bool score = false;     // opt-in heavy window RMSE/wrinkle/iso; default = fast point check only
-  double hscale = -1.0;   // >0 overrides af.params.hScale (MLS bandwidth multiplier) — sweep knob
-  int kring = -1;         // >=0 overrides af.params.kRing (stencil radius) — sweep knob
+  bool decluster = false;     // #123 knob; the rebuilt AFTER-mesh keeps defaults (rmseGEO_after unaffected)
+  bool score = false;         // opt-in heavy window RMSE/wrinkle/iso; default = fast point check only
+  double hscale = -1.0;       // >0 overrides af.params.hScale (MLS bandwidth multiplier) — sweep knob
+  int kring = -1;             // >=0 overrides af.params.kRing (stencil radius) — sweep knob
   std::string method = "mls"; // geo surface variant: mls (default) | tangent | ct — measure the gradient-primary paths
 };
 
@@ -195,8 +197,7 @@ void printCornerTrace(const CornerTrace &c, double naive, double scale)
 // doesn't change before/after, so this is not part of LocalScore's before/after pair) — a one-off
 // CLI computation over already-public functions (extractLevel, isoStats), keeping point_probe
 // itself untouched in this commit (backlog #122 §10 action surface).
-IsoStats truthIsoStats(const TruthField &truth, const Quantizer &quant, Point centerQ, double sideGrid, double midLevel,
-                       double scale)
+IsoStats truthIsoStats(const TruthField &truth, const Quantizer &quant, Point centerQ, double sideGrid, double midLevel)
 {
   std::vector<Segment> segs;
   for (const Segment &s : extractLevel(truth, midLevel, quant, {}))
@@ -208,7 +209,7 @@ IsoStats truthIsoStats(const TruthField &truth, const Quantizer &quant, Point ce
       segs.push_back(s);
     }
   }
-  return isoStats(segs, scale);
+  return isoStatsPerAxis(segs, quant.scaleX(), quant.scaleY());
 }
 
 // stdout plot data for tools/plot_point_lab.py (window only — cropping is C++'s job, §4.3): a
@@ -234,7 +235,8 @@ void emitPlot(const Stage4Mesh &before, const InsertOutcome &out, const WallFiel
 {
   const Quantizer &q = before.quant;
   constexpr int kN = 60;
-  const double half = sideGrid / q.scaleX();
+  // Outer square covering the whole grid-space window on either axis (diagnostic plot only).
+  const double half = sideGrid / std::min(q.scaleX(), q.scaleY());
   const double cx = q.toWorldX(centerQ.x);
   const double cy = q.toWorldY(centerQ.y);
   const double step = 2.0 * half / (kN - 1);
@@ -274,6 +276,21 @@ void emitPlot(const Stage4Mesh &before, const InsertOutcome &out, const WallFiel
     }
   }
   std::printf("PT %.2f %.2f %.3f\n", cx, cy, z);
+}
+
+// Independently recomputed metre distances to the two HSS rungs. production Hormann keeps grid-space
+// distances (its own numeric contract); this readout interprets the same nearest-point geometry per axis.
+std::pair<double, double> hssDistancesM(const LevelLines &ll, Point q, double zRef, const Quantizer &quant)
+{
+  const int i = rungPairAt(ll, zRef);
+  const std::array<double, 2> p{static_cast<double>(q.x), static_cast<double>(q.y)};
+  std::array<double, 2> q1{}, q2{};
+  if (i < 0 || !ll.nearestOnRung(i, p, q1) || !ll.nearestOnRung(i + 1, p, q2))
+  {
+    return {0.0, 0.0};
+  }
+  return {strip_detail::worldLen(quant, q1[0] - p[0], q1[1] - p[1]),
+          strip_detail::worldLen(quant, q2[0] - p[0], q2[1] - p[1])};
 }
 
 // MANDATORY line (agent-operable canon, §4.3): a green промер proves only what was actually
@@ -370,12 +387,12 @@ int main(int argc, char **argv)
     return 1;
   }
 
-  // 135: point_lab's probe window is a square in grid units and its metre readouts (window size,
-  // hLocal, strip distances) are human-facing diagnostics at %.0f/%.1f precision. It treats the local
-  // window as isotropic (scaleX) — exact on synthetic charts, and below display precision on a real one
-  // within one harbour-scale window. Rigorous per-axis density/area on real charts is deferred (#137).
-  const double windowM = a.windowM > 0.0 ? a.windowM : 4.0 * faceMeanEdge(mesh.tin, pick.face) / mesh.quant.scaleX();
-  const double sideGrid = 0.5 * windowM * mesh.quant.scaleX();
+  // 137: face/window lengths are world metres per axis. A world-sized square maps to a grid ellipse;
+  // the finer axis gives the conservative grid side that never under-covers the requested window.
+  const double gridPerM = std::max(mesh.quant.scaleX(), mesh.quant.scaleY());
+  const double windowM =
+      a.windowM > 0.0 ? a.windowM : 4.0 * strip_detail::faceMeanEdgeM(mesh.tin, pick.face, mesh.quant);
+  const double sideGrid = 0.5 * windowM * gridPerM;
 
   const ProbeEnv env{mesh, wf, ll, sc.truth};
   const ProbeContext ctx = probeContext(env, pick.face, pick.q);
@@ -387,14 +404,14 @@ int main(int argc, char **argv)
                "ctx: flat=%s wall=%s | naive=%.2f geo=%.2f hss=%.2f(%s) TRUTH=%.2f | grad=(%.3f,%.3f) hLocal=%.0fm\n",
                ctx.flat ? "yes" : "no", ctx.wallPath ? "yes" : "no", ctx.trace.naive,
                geomorphDepthAt(mesh, wf, pick.face, pick.q), ctx.hss.c1, ctx.hss.ok ? "ok" : "n/a", ctx.zTruth,
-               ctx.grad[0], ctx.grad[1], ctx.hLocalMean / mesh.quant.scaleX());
+               ctx.grad[0], ctx.grad[1], ctx.hLocalMean / gridPerM);
   if (ctx.hss.ok)
   {
-    const double sc = mesh.quant.scaleX();
-    std::fprintf(stderr,
-                 "hss inputs: strip[%.1f,%.1f] d1=%.0fm(->l1 shallow) d2=%.0fm(->l2 deep) frac=%.2f | lin=%.2f c1=%.2f\n",
-                 ctx.hss.l1, ctx.hss.l2, ctx.hss.d1 / sc, ctx.hss.d2 / sc,
-                 ctx.hss.d1 / (ctx.hss.d1 + ctx.hss.d2), ctx.hss.lin, ctx.hss.c1);
+    const std::pair<double, double> dm = hssDistancesM(ll, pick.q, ctx.trace.naive, mesh.quant);
+    std::fprintf(
+        stderr,
+        "hss inputs: strip[%.1f,%.1f] d1=%.0fm(->l1 shallow) d2=%.0fm(->l2 deep) frac=%.2f | lin=%.2f c1=%.2f\n",
+        ctx.hss.l1, ctx.hss.l2, dm.first, dm.second, ctx.hss.d1 / (ctx.hss.d1 + ctx.hss.d2), ctx.hss.lin, ctx.hss.c1);
   }
   if (a.decluster)
   {
@@ -414,7 +431,7 @@ int main(int argc, char **argv)
   }
   for (const CornerTrace &c : ctx.trace.corner)
   {
-    printCornerTrace(c, ctx.trace.naive, mesh.quant.scaleX());
+    printCornerTrace(c, ctx.trace.naive, gridPerM);
   }
 
   const InsertOutcome out = insertProbe(env, pick, rule, explicitZ, sideGrid);
@@ -469,7 +486,7 @@ int main(int argc, char **argv)
                before.isoN.meanTurnDeg, after.isoN.meanTurnDeg, before.isoG.components, after.isoG.components,
                before.isoG.lengthM, after.isoG.lengthM, before.isoG.meanTurnDeg, after.isoG.meanTurnDeg);
 
-  const IsoStats truthIso = truthIsoStats(sc.truth, mesh.quant, pick.q, sideGrid, midLevel, mesh.chart.scaleX);
+  const IsoStats truthIso = truthIsoStats(sc.truth, mesh.quant, pick.q, sideGrid, midLevel);
   std::fprintf(stderr, "truth iso: T comp %zu len %.0fm turn %.1fdeg\n", truthIso.components, truthIso.lengthM,
                truthIso.meanTurnDeg);
 

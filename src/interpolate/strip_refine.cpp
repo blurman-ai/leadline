@@ -29,6 +29,7 @@ namespace
 
 using Key = strip_detail::GridKey;
 using strip_detail::Bracket;
+using strip_detail::faceMeanEdgeM;
 using strip_detail::findLevelIndex;
 using strip_detail::flatBracket;
 using strip_detail::kBracketEps;
@@ -37,7 +38,6 @@ using strip_detail::nodeKeySet;
 using strip_detail::PocketEvidence;
 using strip_detail::SpacingGrid;
 using strip_detail::stripWidthM;
-using strip_detail::triMeanEdgeM;
 using strip_detail::worldCellKey;
 using strip_detail::worldLen;
 
@@ -134,15 +134,6 @@ Bracket flatBracket(const TinField &tin, const Dcel &dcel, int f, const LevelLin
 {
   return strip_detail::flatBracket(rung, pocketEvidence(tin, dcel, f, ll.levels[static_cast<std::size_t>(rung)]),
                                    ll.levels);
-}
-
-// Mean edge length of a face in world metres (grid mean edge is not a length on an anisotropic grid).
-double faceMeanEdgeM(const TinField &tin, int f, const Quantizer &quant)
-{
-  const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(f)];
-  const std::vector<Point> &v = tin.ct.mesh.vertices;
-  return triMeanEdgeM(v[static_cast<std::size_t>(t.a)], v[static_cast<std::size_t>(t.b)],
-                      v[static_cast<std::size_t>(t.c)], quant);
 }
 
 // Everything the per-face walk reads/writes, bundled so helpers stay within the argument budget.
