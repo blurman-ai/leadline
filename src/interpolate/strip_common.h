@@ -15,6 +15,7 @@
 #include "interpolate/hormann_profile.h"
 #include "point.h"
 #include "quantizer.h"
+#include "tin_field.h"
 
 namespace leadline::strip_detail
 {
@@ -194,6 +195,15 @@ inline double triMeanEdgeM(const Point &a, const Point &b, const Point &c, const
   return (worldLen(quant, a.x - b.x, a.y - b.y) + worldLen(quant, b.x - c.x, b.y - c.y) +
           worldLen(quant, c.x - a.x, c.y - a.y)) /
          3.0;
+}
+
+// Mean edge length (world metres) of one TIN face — the diagnostic/refinement face-scale readout.
+inline double faceMeanEdgeM(const TinField &tin, int face, const Quantizer &quant)
+{
+  const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
+  const std::vector<Point> &v = tin.ct.mesh.vertices;
+  return triMeanEdgeM(v[static_cast<std::size_t>(t.a)], v[static_cast<std::size_t>(t.b)],
+                      v[static_cast<std::size_t>(t.c)], quant);
 }
 
 // Local strip width at p (world metres): distance between the nearest points of rungs i1 and i2.
