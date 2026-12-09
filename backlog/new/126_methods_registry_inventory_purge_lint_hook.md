@@ -44,7 +44,7 @@
 
 ## Прогресс
 
-- [ ] 1. Инвентаризация → `docs/methods_inventory.md`, HARD STOP на подтверждение (переоткрыто 2026-12-08 #168: артефакта нет в дереве)
+- [x] 1. Инвентаризация → `docs/methods_inventory.md`, HARD STOP на подтверждение (done 2026-12-09: 107 registry-candidate rows; evidence/conflicts include scoped HSS-2003 adopt/reject, stale canonical status, two missing cited digests; awaiting author confirmation before step 2)
 - [ ] 2. Реестр `docs/METHODS.yaml`
 - [ ] 3. Автофлаг допущений (заполняется правилом заполнения #2, отдельного кода не требует)
 - [ ] 4. Purge отклонённых
