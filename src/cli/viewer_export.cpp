@@ -74,8 +74,6 @@ void emitProductSurfaces(leadline::SceneProbe &probe, const Stage4Mesh &mesh)
                      {leadline::surface::SurfaceMethod::Tension, "surface/tension", "map/contours-tension", "#b197fc"});
 }
 
-
-
 // 040/085: run real Steiner-point insert operators through ProbeInsertSink hook—each draws ITS inserted
 // points as its own layer. Operator doesn't know about probe (all instrumentation in sink choice, zero copy-paste).
 // Currently one phase (refine, 040); carve/sliver added the same way—one sink-creation line + operator call, no edits.
