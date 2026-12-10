@@ -155,3 +155,42 @@ the promotion/default question itself belongs to #170/#161 and is not advanced h
 ## Backlog hygiene placement (2026-12-09)
 
 Moved from `new/` to `wip/` in the 2026-12-09 hygiene pass because implementation/evidence is merged and the remaining action is the active author gate review recorded in this file. This placement is not closure and does not advance promotion/default claims.
+
+## 2026-12-10 late — open decision: sounding guidance default (evidence complete, verdict deferred to author)
+
+Session measurements after the enclosure-gate commit (`c8a7035`), all on typed corpus pairs with
+`crossband_bench`, canonical variant. The sounding guidance term (`tension.soundingWeight`, default 4.0)
+is shape-hostile in dose-response EVEN WITH the enclosure gate, and its depth-guard benefit is marginal:
+
+JP44MONC hidden-rung reconstruction deviation (`recon_br_mean`, lower better, naive 123.5, baseline
+canonical without the term 115.1):
+
+| soundingWeight | recon | ref |
+|---:|---:|---:|
+| 0.0 | 118.2 | 94.3 |
+| 0.5 | 122.0 | 95.0 |
+| 1.0 | 123.2 | 95.1 |
+| 2.0 | 127.1 | 94.7 |
+
+Zero-weight cross-checks: US3EC08M recon 181→170 (better than naive 177) at guard rmse 0.984→1.010
+(naive 1.011); GR4APP12 recon 118.1→118.7, guard 8.090→8.149 (naive 8.231). v2 fixture channel axis
+with weight 0: 11.0–12.07 m vs 12.0 truth (with weight: 11.7–12.09) — the allocation spacing cap, not
+the guidance, is the load-bearing channel mechanism, but guidance adds ~0.5–0.7 m mid-channel depth.
+
+**Open questions for the author (do not resolve unilaterally):**
+
+1. Default `soundingWeight` → 0? Project doctrine (CLAUDE.md §5: depth RMSE is a guard, shape is the
+   objective) says yes; the cost is partial mid-channel depth loss and slightly worse guard rmse.
+   Alternative: redesign guidance symmetric / enclosed-target-only instead of deleting.
+2. Does zeroing guidance raise shelf-at-rung counts (flat floors)? Guidance pulls surfaces off rung
+   levels deep-ward, so part of the measured floor improvement may be an artifact of the broadcast
+   itself. Needs the gated flat-floor census comparison (in progress 2026-12-10 night) plus a
+   weight-0 census before deciding.
+3. Clamp-gate (enclosure gate extended to the strip-bracket widening permission) is implemented and
+   test-green (506/506) with no measured shape or guard effect either way — committed as hygiene or
+   dropped, both defensible; it closes the symmetric leak in principle.
+4. Residual JP44 gap (118.2 at weight 0 vs 115.1 baseline) is unexplained — attributable to the
+   allocation cap or the v1 height-evidence change; not yet isolated.
+5. US3EC08M regression is only partly explained by guidance: canonicalres (resolution-only + solve)
+   at 1.128 remains the worst decomposition cell; insertion budget saturates at exactly 4096 nodes on
+   dense charts, so the spacing cap redistributes rather than densifies there.

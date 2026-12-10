@@ -1406,8 +1406,24 @@ void clampAndAuditFreeDepths(TensionSurfaceResult &out, const std::vector<double
                              const SparseChart &chart, const Quantizer &q)
 {
   const double soundingRange = soundingSupportRangeM(chart, q);
-  const strip_detail::SoundingGrid soundings(chart.soundings, q, std::max(1.0, soundingRange));
-  const ClampCtx ctx{&levels, &depare, &out.stats, soundingRange > 0.0 ? &soundings : nullptr, soundingRange};
+  // The bracket-widening permission obeys the same enclosure gate as the guidance broadcast (DECISIONS
+  // 2026-12-10): a mid-slope sounding neither pulls free nodes nor permits the solve to leave the strip
+  // bracket near it; only soundings enclosed by shallower evidence (pit interiors, channel beds) widen
+  // the clamp, because they are the ones a depression can legitimately exceed the bracket through.
+  std::vector<Sounding> enclosed;
+  if (soundingRange > 0.0)
+  {
+    const std::vector<bool> mask = enclosedSoundingMask(chart, q, soundingRange);
+    for (std::size_t si = 0; si < chart.soundings.size(); ++si)
+    {
+      if (mask[si])
+      {
+        enclosed.push_back(chart.soundings[si]);
+      }
+    }
+  }
+  const strip_detail::SoundingGrid soundings(enclosed, q, std::max(1.0, soundingRange));
+  const ClampCtx ctx{&levels, &depare, &out.stats, !enclosed.empty() ? &soundings : nullptr, soundingRange};
   for (std::size_t i = static_cast<std::size_t>(out.stats.originalNodes); i < out.input.depth.size(); ++i)
   {
     clampOneFreeVertex(out.input.nodes[i], zP1[i], ctx, out.input.depth[i]);
