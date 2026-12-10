@@ -43,6 +43,7 @@ CLAUDE.md §1). Expands as new concepts emerge.
   with easting distance from the central meridian, so it is local rather than exact over arbitrarily wide cells.
   *Snyder 1987; PROJ `tmerc` documentation.*
 - **Coons patch** — smooth surface interpolation along boundary curves. *Farin, CAGD (classic 1960s).*
+- **Shepard inverse-distance weighting (IDW)** — scattered-data interpolation/weighting with influence proportional to inverse distance power; here used only as a local evidence weight, never as a standalone surface method. *Shepard 1968, “A two-dimensional interpolation function for irregularly-spaced data”, Proc. 23rd ACM National Conference, DOI 10.1145/800186.810616.*
 - **TIN contouring** — extracting isolines directly from triangular network (not raster).
 - **Morton (Z-order) insertion order** — points sorted by bit-interleaved coordinates before incremental Delaunay insertion so Bowyer–Watson cavities stay local (`src/cdt.cpp`, #150). Pure function of the coordinates; determinism unchanged. *Morton 1966, IBM Canada technical report "A computer oriented geodetic data base and a new technique in file sequencing"; Bowyer 1981 / Watson 1981, Comput. J. 24(2).*
 - **STR-packed R-tree** — static R-tree bulk-loaded by Sort-Tile-Recursive packing; used for nearest-segment and proper-crossing queries over isobath segments (`src/geomorph/segment_index`, #150), bit-equal to the linear scan. *Guttman 1984, SIGMOD, DOI 10.1145/602259.602266; Leutenegger, Lopez & Edgington 1997, ICDE, DOI 10.1109/ICDE.1997.582015.*

@@ -71,6 +71,17 @@ struct VerifSeabedParams
   double pitSigma = 40.0;
   double pitX = 780.0;
   double pitY = 400.0;
+
+  // Slope-truth soundings (regression case for open-slope depth broadcast, the GR4APP12 setup): a
+  // column of ACCURATE mid-slope soundings at exact truth depth along a feature-free stretch of the
+  // Dean shelf. The Dean profile is concave, so a mid-strip sounding is DEEPER than the chord
+  // interpolation between the bracketing contours — the same configuration in which Shepard-style
+  // guidance manufactures a spurious pit on a monotone slope. Kept clear of the channel, the bank,
+  // and the pit. slopeSoundingX <= 0 disables the column.
+  double slopeSoundingX = 350.0;
+  double slopeSoundingStep = 80.0;
+  double slopeSoundingY0 = 250.0;
+  double slopeSoundingY1 = 600.0;
 };
 
 // Channel centerline x(y) — also the held-out truth axis for the thalweg промер.

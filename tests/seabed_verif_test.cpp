@@ -9,6 +9,7 @@
 #include "geomorph/skeleton.h"
 #include "interpolate/sample.h"
 #include "interpolate/tension_surface.h"
+#include "validate/lab_scene.h"
 #include "quantizer.h"
 #include "seabed_verif.h"
 #include "test_harness.h"
@@ -387,6 +388,77 @@ LL_TEST(verif_blind_pit_canonical_heights_use_tension_evidence)
   REQUIRE(center.has_value() && west.has_value() && east.has_value());
   CHECK(*center > *west + 0.05);
   CHECK(*center > *east + 0.05);
+}
+
+// v2 dredged-channel allocation regression: fairway soundings sit inside an OPEN [10,20] rung
+// bracket, so contour width alone is a regional scale and must not starve insertion inside the flat bed.
+// The product surface has to put free nodes close enough to the axis for the tension solve to recover
+// the maintained 12 m depth along the whole curved channel.
+LL_TEST(verif_v2_dredged_channel_axis_recovers_maintained_depth)
+{
+  const LabScene scene = buildLabScene("v2");
+  const SurfaceBuild naive = buildSurface(scene.mesh.chart, surface::SurfaceMethod::Naive, SurfaceParams{});
+  const SurfaceBuild canonical = buildSurface(scene.mesh.chart, surface::SurfaceMethod::Canonical, SurfaceParams{});
+  const Dcel naiveDcel = buildDcel(naive.tin.ct);
+  const Dcel canonicalDcel = buildDcel(canonical.tin.ct);
+  const VerifSeabedParams vp;
+  for (const double y : {150.0, 250.0, 350.0, 450.0, 550.0, 650.0})
+  {
+    const double x = verifChannelAxisX(vp, y);
+    const Point p = scene.mesh.quant.toGrid(x, y);
+    const std::optional<double> zn = sampleDepth(naive.tin, naiveDcel, p);
+    const std::optional<double> zc = sampleDepth(canonical.tin, canonicalDcel, p);
+    REQUIRE(zn.has_value() && zc.has_value());
+    CHECK(*zc > 11.5);
+    CHECK(*zc < 12.5);
+    // Where naive undershoots the maintained bed the product must recover it through sounding
+    // evidence; where naive already reads the bed (the lower reach, where the slope itself is
+    // nearly as deep as the cut) the product only must not degrade — forcing a fixed margin
+    // there would require overshooting the 12.0 truth.
+    if (y < 600.0)
+    {
+      CHECK(*zc > *zn + 0.15);
+    }
+    else
+    {
+      CHECK(*zc > *zn - 0.1);
+    }
+  }
+}
+
+// Open-slope broadcast regression (the GR4APP12 defect, 2026-12-10): the fixture carries a column of
+// ACCURATE mid-slope soundings at exact truth depth on the feature-free Dean shelf (concave profile,
+// so they sit deeper than the chord between bracketing contours). On a monotone slope there are no
+// pits or banks — sounding evidence must not broadcast sideways/off its pinned vertices, or the surface
+// manufactures a spurious depression. The wide-bracket version of this defect is carried by the real
+// GR4APP12 corpus case (mean worst-cluster depth 163 -> 136 m with the enclosure gate); at the v2
+// fixture scale this test guards slope fidelity directly. The channel-axis test above is the positive
+// control proving legitimate depression guidance still fires.
+LL_TEST(verif_v2_open_slope_has_no_depth_broadcast)
+{
+  const LabScene scene = buildLabScene("v2");
+  const SurfaceBuild naive = buildSurface(scene.mesh.chart, surface::SurfaceMethod::Naive, SurfaceParams{});
+  const SurfaceBuild canonical = buildSurface(scene.mesh.chart, surface::SurfaceMethod::Canonical, SurfaceParams{});
+  const Dcel naiveDcel = buildDcel(naive.tin.ct);
+  const Dcel canonicalDcel = buildDcel(canonical.tin.ct);
+  const VerifSeabedParams vp;
+  REQUIRE(vp.slopeSoundingX > 0.0); // fixture must carry the accurate slope column
+  // Probe BETWEEN the accurate soundings and slightly off-column: the canonical surface must read the
+  // monotone slope, not a sounding-broadcast depression. Measured with the enclosure gate: |err| <= 0.12 m.
+  for (const double x : {vp.slopeSoundingX, vp.slopeSoundingX + 40.0})
+  {
+    for (const double y : {290.0, 370.0, 450.0, 530.0})
+    {
+      const Point p = scene.mesh.quant.toGrid(x, y);
+      const std::optional<double> zn = sampleDepth(naive.tin, naiveDcel, p);
+      const std::optional<double> zc = sampleDepth(canonical.tin, canonicalDcel, p);
+      REQUIRE(zn.has_value() && zc.has_value());
+      const double truth = verifSeabedDepth(vp, x, y);
+      CHECK(*zc < truth + 0.5);  // no spurious deepening beyond half a metre
+      CHECK(*zc < *zn + 0.5);    // canonical must not dive below the naive slope read
+      CHECK(*zc > truth - 0.6);  // and the slope itself stays reconstructed
+    }
+  }
 }
 
 LL_TEST(verif_chart_deterministic)

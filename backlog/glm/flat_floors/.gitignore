@@ -8,3 +8,13 @@ corpus_typed/*.txt.out
 corpus_typed/*.txt.status
 corpus_typed.run.log
 build_*.log
+corpus_gated/*.plot.gz
+corpus_gated/*.records.tsv.gz
+corpus_gated/*.txt
+corpus_gated/*.txt.out
+corpus_gated/*.txt.status
+corpus_candidate/*.plot.gz
+corpus_candidate/*.records.tsv.gz
+corpus_candidate/*.txt
+corpus_candidate/*.txt.out
+corpus_candidate/*.txt.status

@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <sstream>
 #include <string>
@@ -11,7 +12,10 @@
 #include "chart.h"
 #include "contour_extract.h"
 #include "densify.h"
+#include "interpolate/sample.h"
 #include "interpolate/tension_surface.h"
+#include "seabed.h"
+#include "stage4.h"
 #include "point.h"
 #include "test_harness.h"
 #include "tin_field.h"
@@ -33,6 +37,19 @@ using leadline::SparseChart;
 using leadline::TensionOdtCache;
 using leadline::TensionSurfaceResult;
 using leadline::TinField;
+using leadline::buildDcel;
+using leadline::buildStage4Mesh;
+using leadline::buildSurface;
+using leadline::Dcel;
+using leadline::GridSpec;
+using leadline::Quantizer;
+using leadline::sampleSeabed;
+using leadline::seabedDepth;
+using leadline::SeabedParams;
+using leadline::Stage4Mesh;
+using leadline::SurfaceBuild;
+using leadline::SurfaceParams;
+using leadline::TruthField;
 
 namespace
 {
@@ -99,6 +116,52 @@ bool sameIso(const std::vector<IsoLevel> &a, const std::vector<IsoLevel> &b)
 }
 
 } // namespace
+
+// v1 regression промер for the natural curved channel: the downstream bed is deeper than the last
+// charted contour, but cartographic soundings carry the evidence. Canonical must insert free nodes into
+// the oversized flat floor and let the tension solve pull them toward that evidence instead of freezing
+// the bed at the 20 m rung.
+LL_TEST(canonical_v1_deep_channel_receives_sounding_evidence)
+{
+  const GridSpec spec{201, 201, 0.0, 0.0, 5.0, 5.0};
+  const TruthField truth = sampleSeabed(SeabedParams{}, spec);
+  const Stage4Mesh mesh = buildStage4Mesh(truth, 3125.0);
+  const SurfaceBuild naive = buildSurface(mesh.chart, leadline::surface::SurfaceMethod::Naive, SurfaceParams{});
+  const SurfaceBuild canonical = buildSurface(mesh.chart, leadline::surface::SurfaceMethod::Canonical, SurfaceParams{});
+  const Quantizer &q = mesh.quant;
+  const Dcel naiveDcel = buildDcel(naive.tin.ct);
+  const Dcel canonicalDcel = buildDcel(canonical.tin.ct);
+  const auto depthAt = [](const SurfaceBuild &surface, const Dcel &dcel, const Quantizer &quant, double x, double y)
+  {
+    const std::optional<double> z = sampleDepth(surface.tin, dcel, quant.toGrid(x, y));
+    return z.has_value() ? *z : -1.0;
+  };
+
+  const auto axisX = [](double y) { return 520.0 + 120.0 * std::sin(0.0055 * y); };
+  const auto axisDepths = [&](double y)
+  {
+    const double x = axisX(y);
+    return std::array<double, 3>{depthAt(naive, naiveDcel, q, x, y), depthAt(canonical, canonicalDcel, q, x, y),
+                                 seabedDepth(SeabedParams{}, x, y)};
+  };
+  const auto requireDeeperAndClose = [&](double y, double minGain, double maxTruthError)
+  {
+    const auto [zn, zc, zt] = axisDepths(y);
+    CHECK(zc > zn + minGain);
+    CHECK(std::fabs(zc - zt) < maxTruthError);
+  };
+  requireDeeperAndClose(325.0, 1.0, 1.0); // mid-channel: scheduler evidence must beat the P1 bridge
+  requireDeeperAndClose(425.0, 0.3, 1.0);
+  requireDeeperAndClose(925.0, 2.0, 1.0);
+  requireDeeperAndClose(950.0, 2.0, 1.8); // downstream bed below the last charted rung, near the scene edge
+
+  const double x950 = axisX(950.0);
+  const double zCanonical = depthAt(canonical, canonicalDcel, q, x950, 950.0);
+  const double zWest = depthAt(canonical, canonicalDcel, q, x950 - 80.0, 950.0);
+  const double zEast = depthAt(canonical, canonicalDcel, q, x950 + 80.0, 950.0);
+  CHECK(zCanonical > zWest + 2.0); // still a channel section, not a widened flat shelf
+  CHECK(zCanonical > zEast + 2.0);
+}
 
 // (a) depth-cap: no synthetic level deeper than maxDepth; source-levels are not re-emitted.
 LL_TEST(densify_depth_cap_drops_deep_levels)

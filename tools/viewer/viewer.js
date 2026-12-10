@@ -126,7 +126,7 @@ function makeSurfaceEntry(s) {
   const [group, sub] = split(s.name);
   const defOn = surfEntries.length === 0;
   const on = s.name in visOverrides ? visOverrides[s.name] : defOn;
-  const e = { fullName: s.name, group, sub, obj: mesh, on, stage: null, rebuild, surf: s };
+  const e = { fullName: s.name, group, sub, obj: mesh, on, stage: null, rebuild, surf: s, color: s.color };
   surfEntries.push(e);
   return e;
 }
@@ -162,7 +162,7 @@ function buildLayerObj(ly) {
 
 function defaultOn(ly) {
   return ly.name.startsWith('upscale/') || ly.name.startsWith('truth/') || ly.name.startsWith('naive/') ||
-    ly.name.startsWith('synthetic/') || ly.name === 'map/contours' || ly.name === 'map/walls' ||
+    ly.name.startsWith('synthetic/') || ly.name.startsWith('analysis/') || ly.name === 'map/contours' || ly.name === 'map/walls' ||
     ly.name === 'map/quay' || ly.name === 'map/soundings-pits' || ly.name === 'map/soundings-banks' ||
     ly.name.startsWith('classification/');
 }

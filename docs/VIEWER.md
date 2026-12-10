@@ -100,7 +100,7 @@ different kinds of surface. Do not reach for the k=4 field to show an insertion.
 | map | `map/soundings` / `-support` | cartographic soundings / neatline edge support |
 | map | `map/soundings-pits` / `-banks` | synthetic soundings at triangulation extrema |
 | map | `map/walls` / `map/quay` | quay wall break-line (mid-depth) / quay top |
-| surface | `surface/canonical` / `tension` / `naive`, then `… (lab)` fields | `viewer-export` emits the registry product surfaces first (`canonical` is the default-visible one: the viewer shows the first surface), each with its own isobath layer; estimator fields carry a `(lab)` label |
+| surface | `surface/canonical` / `naive` | `viewer-export` emits the product `canonical` first (the viewer shows the first surface) and keeps `naive` as the raw-P1 reference. Experimental tension and estimator lab fields are not part of the static product scene |
 | TIN | `TIN/edges` / `constrained` / `wall-edges` | base CDT edges by type |
 | classification | `classification/Wall` | vertical wall faces (from chart walls, not the classifier) |
 | classifier | `classifier/Channel` / `Channel (uncert.)` / `Ridge` / `Ridge (uncert.)` / `Bank` / `Pit` / `Slope (background)` / `Flat (background)` | production per-face feature labels (`feature_support::classifyAll` + coherence filter + support split), same code path as the gallery (#111) |

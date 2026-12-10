@@ -2303,3 +2303,43 @@ design decision named in #134.
 *Map Projections: A Working Manual*, USGS Professional Paper 1395 (ellipsoidal curvature radii and transverse
 Mercator); PROJ 9 documentation for the public executable behaviour. PROJ is Expat/MIT-style permissive and
 is recorded in `THIRD_PARTY.md` as diagnostic-only.
+
+## 2026-12-10 — canonical: evidence-allocation spacing cap + morphological enclosure gate on sounding guidance
+
+**Decision.** Two coupled corrective changes to the frozen `canonical` product surface, measured together
+on the typed crossband corpus (`backlog/glm/flat_floors/corpus_gated/summary_holdout.md`, 102/102 cells,
+0 failures, vs the `corpus_typed` baseline and the `corpus_candidate` pre-gate intermediate):
+
+1. **Allocation spacing cap** (`src/interpolate/insert_generators.cpp`): the minimum spacing of strip
+   candidates inside wide open brackets is capped by the scale of the real cartographic sounding scatter
+   (`min(0.15 * stripWidth, 0.4 * medianSoundingSpacing)`). Without the cap, candidates inside dredged or
+   naturally flat beds were generated but rejected as `spacing` almost everywhere, so evidence-bearing
+   beds received no free nodes at all (v2 fixture: axis pinned at 10.0–11.6 vs 12.0 truth).
+2. **Enclosure gate** (`src/interpolate/tension_surface.cpp`, `enclosedSoundingMask`): a cartographic
+   sounding carries depression evidence into the Shepard guidance term only when shallower contour
+   vertices or shallower soundings surround it in at least 6 of 8 compass octants within its support
+   range. Gated-out soundings still pin the surface exactly as original vertices; only their broadcast
+   onto free nodes stops. On an open slope there are no pits or banks, so mid-slope soundings must not
+   manufacture a depression.
+
+**Evidence.** Depth guard is clean corpus-wide: worst canonical/naive ratio 1.0000 (limit 1.02); the
+former blocker pair GR4APP12__GR5V6K03 moved 1.0400 → 0.9829, GR3CFQQK 0.8266, US3EC08M__US5BALAE 0.9733.
+On the GR4 worst cluster the mean depth at holdout soundings went 163.3 → 135.8 m (naive 134, truth ~127).
+The shape axis is a deliberate trade: geomean 0.9594 baseline → 0.9853 gated, with regressions
+concentrated in NO3B1208/JP44MONC/US3EC08M and improvements in GR3CFQQK/AU439145. Recorded measurement
+tension: the pre-gate broadcast *improved* hidden-rung shape scores on GR4 (0.771) while lying +44 m at
+individual soundings — the shape axis rewards average deepening because sparse charts are shoal-biased,
+so it must never be read without the guard axis. Regression coverage: v1 curved-channel and v2
+dredged-channel axis recovery tests plus an open-slope no-broadcast test (the enclosure gate is the only
+change; a negative-control build with the gate disabled shows the slope defect is gate-intercepted).
+
+**Rollback condition.** If the flat-floor census on the gated candidate shows the shelf improvements
+of the pre-gate allocation fix were lost, or if the allocation shape regressions on NO3B1208/JP44MONC/US3EC08M
+are not understood by the end of the #191 corrective wave, revert the spacing cap first (it is the shape-axis
+driver), keep the enclosure gate (it is depth-guard-positive and shape-neutral).
+
+**Public sources.** Shepard 1968 IDW (already in GLOSSARY.md); Hutchinson 1989, "A new procedure for gridding
+elevation and stream line data with automatic removal of spurious pits", *Journal of Hydrology* 106:211–232
+(drainage/morphologic enforcement: depressions only where evidence declares them); Inaba et al. 1988 /
+Gousie 1998 slope-line contour interpolation doctrine (open-slope depth read from bracketing contours, not
+from point soundings), cited in the 2026-12-10 session analysis.

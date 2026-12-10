@@ -32,6 +32,7 @@ struct ProductSurfaceSpec
   const char *name = "surface/canonical";
   const char *contourLayer = "map/contours-canonical";
   const char *color = "#ff9f40";
+  const char *surfaceColor = "#ff9f40";
 };
 
 void emitProductSurface(leadline::SceneProbe &probe, const leadline::SparseChart &chart,
@@ -40,6 +41,7 @@ void emitProductSurface(leadline::SceneProbe &probe, const leadline::SparseChart
   const leadline::SurfaceBuild b = leadline::buildSurface(chart, spec.method, leadline::SurfaceParams{});
   leadline::Surface s;
   s.name = spec.name;
+  s.color = spec.surfaceColor;
   s.verts.reserve(b.tin.ct.mesh.vertices.size());
   s.z.reserve(b.tin.depth.size());
   for (const leadline::Point &v : b.tin.ct.mesh.vertices)
@@ -67,11 +69,9 @@ void emitProductSurface(leadline::SceneProbe &probe, const leadline::SparseChart
 void emitProductSurfaces(leadline::SceneProbe &probe, const Stage4Mesh &mesh)
 {
   // Emitted FIRST so the viewer's default-visible surface (first in the list) is the product
-  // `canonical` (flat-floors run 2026-12-09; SURFACE_IDENTITY_AUDIT slice 2). naive stays available
-  // as the raw-P1 reference; lab estimator fields are labelled.
+  // `canonical`. naive stays available as the raw-P1 reference; experimental tension is not part of
+  // the static product scene.
   emitProductSurface(probe, mesh.chart, mesh.quant, {});
-  emitProductSurface(probe, mesh.chart, mesh.quant,
-                     {leadline::surface::SurfaceMethod::Tension, "surface/tension", "map/contours-tension", "#b197fc"});
 }
 
 // 040/085: run real Steiner-point insert operators through ProbeInsertSink hook—each draws ITS inserted
@@ -92,7 +92,7 @@ void upscalePhasesToProbe(const Stage4Mesh &mesh, leadline::SceneProbe &probe)
 void emitViewerOverlays(const Stage4Mesh &mesh, const leadline::TruthField &truth, leadline::SceneProbe &probe)
 {
   leadline::emitRawContours(probe, buildStage4Mesh(truth, 0.0));
-  leadline::emitUpscaleScene(mesh, truth, probe);
+  leadline::emitUpscaleScene(mesh, truth, probe, false);
   upscalePhasesToProbe(mesh, probe);
   leadline::emitCorrespondence(probe, mesh);
   leadline::emitSlopeLines(probe, mesh);
@@ -104,7 +104,7 @@ void writeViewerExportArtifacts(const Stage4Mesh &mesh, const leadline::ViewerDa
 {
   leadline::writeSectionGolden(mesh, data, {11.0, 12.0, 13.0, 14.0}, std::string(outdir) + "/section_golden.txt");
   leadline::writeProbeJs(probe.scene(), std::string(outdir) + "/probe_scene.js");
-  std::printf("viewer-export: wrote probe_scene.js (base+upscale: geomorph/thalweg+Steiner) to %s\n", outdir);
+  std::printf("viewer-export: wrote probe_scene.js (canonical product + naive reference) to %s\n", outdir);
 }
 
 } // namespace
@@ -130,10 +130,9 @@ int cmdViewerExport(int argc, char **argv)
     // #148: strip layers alongside naive; extrema soundings re-emitted provenance-guarded from the
     // strip TIN, so the base must not double-emit them.
     opts.extremaSoundings = false;
-    // Base (DEM+contours+naive) + UPSCALING PHASE: geomorph/thalweg surface (naive↔geomorph toggle) and
-    // inserted points (Steiner) as separate layer "upscale/refine (Steiner)"—otherwise only naive in viewer.
+    // Base (DEM+contours+naive) plus non-surface diagnostics. Lab estimator fields and experimental
+    // surfaces stay out of the static product scene.
     const leadline::ViewerData data = leadline::buildViewerData(mesh, truth, opts, probe);
-    emitChartStripScene(mesh.chart, mesh.quant, probe);
     // 086 raw-contour underlay, upscale/geomorph phase + Steiner, and 092 correspondence layers.
     emitViewerOverlays(mesh, truth, probe);
     writeViewerExportArtifacts(mesh, data, probe, argv[2]);

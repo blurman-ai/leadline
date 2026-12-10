@@ -18,7 +18,6 @@ namespace leadline
 enum class CoarseDiagnostic : std::uint8_t
 {
   CandidatePath = 0,
-  FlatFace,
   WithinLinkTarget,
   NoRungPair,
   NeedMeasureFailed,

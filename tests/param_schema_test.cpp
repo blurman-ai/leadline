@@ -47,7 +47,7 @@ LL_TEST(param_schema_round_trip_hash_is_stable)
   CHECK(canonicalHash == "9cb42bb902083a61");
   CHECK(leadline::SchedulerParams{}.budget == 4096);  // #191 allocation budget, not a surface-default flip
   CHECK(leadline::SchedulerParams{}.profileSpanning); // dean-strip evidence is part of canonical topology
-  CHECK(tensionHash == "720bbfdb89cb18cd");
+  CHECK(tensionHash == "49bf8bc052194400");
   CHECK(canonicalHash ==
         leadline::params::canonicalSurfaceParamsHash(leadline::surface::SurfaceMethod::Canonical, params));
 

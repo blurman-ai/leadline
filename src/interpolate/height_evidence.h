@@ -13,6 +13,7 @@ inline constexpr std::uint8_t kP1ResolutionOnly = 1u << 3;
 inline constexpr std::uint8_t kCoarseP1 = 1u << 4;
 inline constexpr std::uint8_t kHormannStrip = 1u << 5;
 inline constexpr std::uint8_t kDeanStripProfile = 1u << 6;
+inline constexpr std::uint8_t kSoundingGuidance = 1u << 7;
 
 // Coplanarity audit tolerance in metres: one centimetre, so solver noise does not count as shape evidence.
 inline constexpr double kCoplanarEpsM = 1e-2;

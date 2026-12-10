@@ -255,6 +255,20 @@ SparseChart buildVerifChart(const TruthField &truth, const VerifSeabedParams &p,
   addPitSounding(p, quant, chart.soundings);
   addBankSounding(p, quant, chart.soundings);
   addFairwaySoundings(p, quant, y1, chart.soundings);
+  // Accurate mid-slope soundings on the feature-free Dean shelf — the open-slope broadcast
+  // regression case (see the header). Exact truth depths, denser than the fishnet along one column.
+  if (p.slopeSoundingX > 0.0)
+  {
+    for (double y = p.slopeSoundingY0; y <= p.slopeSoundingY1; y += p.slopeSoundingStep)
+    {
+      const double depth = verifSeabedDepth(p, p.slopeSoundingX, y);
+      if (depth >= p.nearshoreNoSoundingDepth)
+      {
+        pushUnique(chart.soundings,
+                   Sounding{quant.toGrid(p.slopeSoundingX, y), depth, SoundingRole::Cartographic});
+      }
+    }
+  }
   return chart;
 }
 

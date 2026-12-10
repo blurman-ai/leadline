@@ -193,6 +193,12 @@ InsertCandidate startCandidate(const ChartEvidence::State &s, const LiveCdt &tin
   cand.meanEdgeM = need.meanEdgeM;
   cand.targetM = localTargetM(need.widthM, s.linkM, s.params);
   cand.spacingM = localSpacingM(need.widthM, s.linkM, s.params);
+  if (s.sndSpacingM > 0.0)
+  {
+    // In an open rung bracket the contour-to-contour width is regional, not the width of the local
+    // sounding-bearing feature. The charted sounding scatter is the finer available resolution scale there.
+    cand.spacingM = std::min(cand.spacingM, s.params.spacingLinkFactor * s.sndSpacingM);
+  }
   return cand;
 }
 
@@ -282,7 +288,8 @@ void applyProfileSpanHeight(ChartEvidence::State &s, int i1, const P1Triangle &t
   cand.benefitM = isobathDefectM2(cand.point.z - zP1, need.widthM, need.gapM, need.meanEdgeM);
 }
 
-// CoarseFace: a non-flat face coarser than its local target. Base height is barycentric P1 of the live
+// CoarseFace: a face coarser than its local target, including an oversized flat shelf face whose flatness
+// may be an artifact of missing degrees of freedom. Base height is barycentric P1 of the live
 // face. In the product allocation path `profileSpanning` replaces it with the sounding-calibrated Dean
 // strip-profile height inside the charted rung bracket and the candidate carries nonzero isobath-defect
 // benefit; with the control disabled it remains coplanar and benefit 0. Only faces whose P1 read falls
@@ -292,8 +299,7 @@ Proposal proposeCoarse(ChartEvidence::State &s, const LiveCdt &tin, int face)
 {
   const P1Triangle tri = tin.faceP1(face);
   const Point p = centroid(tri);
-  if ((tri.za == tri.zb && tri.zb == tri.zc) ||
-      triMeanEdgeM(tri.a, tri.b, tri.c, s.quant) <= s.params.targetLinkFactor * s.linkM)
+  if (triMeanEdgeM(tri.a, tri.b, tri.c, s.quant) <= s.params.targetLinkFactor * s.linkM)
   {
     return Proposal{};
   }
@@ -776,10 +782,6 @@ CoarseDiagnostic diagnoseCoarse(const ChartEvidence::State &s, const LiveCdt &ti
                                 FaceEvidenceDiagnostic &out)
 {
   const P1Triangle tri = tin.faceP1(face);
-  if (tri.za == tri.zb && tri.zb == tri.zc)
-  {
-    return CoarseDiagnostic::FlatFace;
-  }
   if (out.meanEdgeM <= s.params.targetLinkFactor * s.linkM)
   {
     return CoarseDiagnostic::WithinLinkTarget;
@@ -834,8 +836,6 @@ const char *coarseDiagnosticName(CoarseDiagnostic outcome)
   {
   case CoarseDiagnostic::CandidatePath:
     return "candidate_path";
-  case CoarseDiagnostic::FlatFace:
-    return "flat_face";
   case CoarseDiagnostic::WithinLinkTarget:
     return "within_link_target";
   case CoarseDiagnostic::NoRungPair:
@@ -879,8 +879,10 @@ std::vector<EvidenceSource> ChartEvidence::sources() const
   const auto coarse = [state](const LiveCdt &tin, int face) { return proposeCoarse(*state, tin, face); };
   const auto ear = [state](const LiveCdt &tin, int face) { return proposeEar(*state, tin, face); };
   const auto pocket = [state](const LiveCdt &tin, int face) { return proposePocket(*state, tin, face); };
-  return {EvidenceSource{InsertKind::CoarseFace, coarse}, EvidenceSource{InsertKind::FlatEar, ear},
-          EvidenceSource{InsertKind::ClosedPocket, pocket}};
+  // Specific shape evidence owns a flat face before the generic resolution fallback: coarse insertion
+  // may subdivide flat shelves, but it must not preempt an ear or a closed-pocket seed on the same face.
+  return {EvidenceSource{InsertKind::FlatEar, ear}, EvidenceSource{InsertKind::ClosedPocket, pocket},
+          EvidenceSource{InsertKind::CoarseFace, coarse}};
 }
 
 const EvidenceStats &ChartEvidence::stats() const { return state_->stats; }

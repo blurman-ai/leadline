@@ -227,6 +227,10 @@ void emitOneSurface(Probe &probe, const ViewerData &d, const std::string &name, 
     s.confidence.push_back(v.conf);
   }
   s.tris = d.tris;
+  if (name == "surface/naive")
+  {
+    s.color = "#4cc3ff";
+  }
   probe.addSurface(std::move(s));
 }
 
@@ -485,14 +489,17 @@ ViewerData buildViewerData(const Stage4Mesh &mesh, const TruthField &truth, cons
   return data;
 }
 
-void emitUpscaleScene(const Stage4Mesh &mesh, const TruthField &truth, Probe &probe)
+void emitUpscaleScene(const Stage4Mesh &mesh, const TruthField &truth, Probe &probe, bool includeLabSurfaces)
 {
   // UPSCALE PHASE (optional): didn't call it — it simply doesn't exist, base works alone. Geomorph/thalweg
   // surfaces (on dense grid) + soundings/walls/edges + landmarks.
   const std::vector<BankLift> lifts = detectBankLifts(mesh.tin, mesh.dcel, mesh.chart);
   const ViewerData d = computeViewerData(mesh, truth, 4, 1, lifts);
-  emitOneSurface(probe, d, "surface/geomorph (lab)", 1);
-  emitOneSurface(probe, d, "surface/thalweg (lab)", 2);
+  if (includeLabSurfaces)
+  {
+    emitOneSurface(probe, d, "surface/geomorph (lab)", 1);
+    emitOneSurface(probe, d, "surface/thalweg (lab)", 2);
+  }
   emitChartEdges(probe, d);
   emitClassifierScene(probe, mesh);
   addVerticalWallFaces(probe, d);

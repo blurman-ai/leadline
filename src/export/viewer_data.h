@@ -96,7 +96,7 @@ struct ViewerOptions
 
 // UPSCALE PHASE (optional): geomorph/thalweg surfaces (on dense grid) + soundings/walls/edges +
 // landmarks. Didn't call it — doesn't exist, base works alone. Emits to probe (SceneProbe); NullProbe -> no-op.
-void emitUpscaleScene(const Stage4Mesh &mesh, const TruthField &truth, Probe &probe);
+void emitUpscaleScene(const Stage4Mesh &mesh, const TruthField &truth, Probe &probe, bool includeLabSurfaces = true);
 
 // Raw (un-generalized) source isobaths as a dim overlay layer "map/contours-raw" — the 086 gate:
 // toggle against the bright kept subset "map/contours" to SEE what Douglas-Peucker removed. Pass a mesh
