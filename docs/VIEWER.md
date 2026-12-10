@@ -78,7 +78,7 @@ Getting these confused produces a picture that answers the wrong question. The v
 |---|---|---|
 | what | the TIN — "determine the height, insert one point": before N nodes → after **N+1** | the continuous geomorph read, sampled for display |
 | built by | `meshNaiveSurface(mesh, …)` — the TIN itself | `computeViewerData(mesh, truth, **k=4**, …)` → each face split into 16 sub-triangles (~5.5k pts on v2) |
-| layers | `surface/before` / `after`, `surface/naive` | `surface/geomorph`, `surface/thalweg` |
+| layers | `surface/before` / `after`, `surface/naive` | `surface/geomorph (lab)`, `surface/thalweg (lab)` |
 | use for | anything about an **insertion** or the shipped result | showing how the estimator's read **varies inside a face** |
 
 **Why the field needs the dense lattice** (measured 2026-07-17): `geomorphDepthAt` at a TIN vertex equals
@@ -100,7 +100,7 @@ different kinds of surface. Do not reach for the k=4 field to show an insertion.
 | map | `map/soundings` / `-support` | cartographic soundings / neatline edge support |
 | map | `map/soundings-pits` / `-banks` | synthetic soundings at triangulation extrema |
 | map | `map/walls` / `map/quay` | quay wall break-line (mid-depth) / quay top |
-| surface | `surface/naive` / `geomorph` / `thalweg` | the toggleable surfaces (the naive↔geomorph gate) |
+| surface | `surface/canonical` / `tension` / `naive`, then `… (lab)` fields | `viewer-export` emits the registry product surfaces first (`canonical` is the default-visible one: the viewer shows the first surface), each with its own isobath layer; estimator fields carry a `(lab)` label |
 | TIN | `TIN/edges` / `constrained` / `wall-edges` | base CDT edges by type |
 | classification | `classification/Wall` | vertical wall faces (from chart walls, not the classifier) |
 | classifier | `classifier/Channel` / `Channel (uncert.)` / `Ridge` / `Ridge (uncert.)` / `Bank` / `Pit` / `Slope (background)` / `Flat (background)` | production per-face feature labels (`feature_support::classifyAll` + coherence filter + support split), same code path as the gallery (#111) |

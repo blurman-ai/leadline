@@ -1,0 +1,10 @@
+# Raw run logs and bulky census row dumps stay on disk only (pattern: channel_study/runs gitignored).
+runs/
+census/
+corpus_typed/*.plot.gz
+corpus_typed/*.records.tsv.gz
+corpus_typed/*.txt
+corpus_typed/*.txt.out
+corpus_typed/*.txt.status
+corpus_typed.run.log
+build_*.log

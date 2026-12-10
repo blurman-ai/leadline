@@ -1,0 +1,1 @@
+usage: naive_worst_probe CHART --out FILE [--level H] [--step M]
