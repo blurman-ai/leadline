@@ -104,13 +104,15 @@ overdeep-vs-DEPARE.
 | JP34NC8G | naive | 2,440,127 | 255,482 | 217,972 | 717 | 0 |
 | US3EC08M | canonical | 11,126,279 | 550,934 | 4,884 (0.9%) | 0 | 78,245 |
 | US3EC08M | naive | 10,479,642 | 504,397 | 5,055 (1.0%) | 0 | 77,276 |
-| JP44MONC | canonical | (19-run tail) | 144,724 | 128,101 | | |
-| JP44MONC | naive | (19-run tail) | 140,758 | 127,196 | | |
-| NO3B1208 | canonical | (19-run tail) | 1,243,452 | 1,116,584 | | |
-| NO3B1208 | naive | (19-run tail) | 1,555,686 | 1,419,984 | | |
-| US5BALAD / E / F | canonical | small charts | 6,441 / 2,411 / 1,509 | 14 / 177 / 0 | 0 | |
-| trench_80 | canonical | 70,638 | 0 | 0 | 0 | |
-| enc_us5ny1cm (NYC) | canonical | small chart | 1,616 | 0 | 0 | |
+| JP44MONC | canonical | 1,764,482 | 144,724 | 128,101 | 2,934 | 0 |
+| JP44MONC | naive | 1,746,486 | 140,758 | 127,196 | 2,951 | 0 |
+| NO3B1208 | canonical | 25,830,645 | 1,243,452 | 1,116,584 | 2,289 | 44,412 |
+| NO3B1208 | naive | 25,810,886 | 1,555,686 | 1,419,984 | 2,386 | 39,998 |
+| US5BALAD | canonical | 84,588 | 6,441 | 14 | 0 | 206 |
+| US5BALAE | canonical | 82,942 | 2,411 | 177 | 443 | 2,074 |
+| US5BALAF | canonical | 37,151 | 1,509 | 0 | 20 | 211 |
+| trench_80 | canonical | 70,638 | 0 | 0 | 0 | 0 |
+| enc_us5ny1cm (NYC) | canonical | 40,525 | 1,616 | 0 | 0 | 0 |
 
 Completed runs: 19/19, 0 timeouts.
 
