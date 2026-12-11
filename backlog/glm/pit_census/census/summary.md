@@ -1,4 +1,57 @@
-# Pit/overdeep census summary (clean baseline 57fd88b)
+# Pit/overdeep census summary (clean baseline 2c4411d)
+
+## AU439145 / canonical
+- BUILD surface=canonical detail=inserted 4096: coarse-topo 3941, hormann-topo 148, pocket-topo 7, tension-heights nonP1 4057/4096, coplanar-p1 39, closedct 2/7, clamps 26/0, wall-nodes 37297, height-src dean 3941/coarse-p1 0/hormann 148/closed-pocket 7
+- MINIMA surface=canonical inserted=4096 unmatched=0 minima=7 ring=0 snd=7 neither=0 sndRangeM=937.5 ringsClosed=235
+- MINEVID bits=3 n=1
+- MINEVID bits=65 n=5
+- MINEVID bits=73 n=1
+- STRIPLATTICE lattice=6678694 maskedLand=3441886 noStrip=4041783 noP1=0 step=25
+- STRIPCAL naive n=2636911 p50=0.05 p90=2.90 p99=6.33 max=8.99 -> threshold=6.33
+- STRIP surface=canonical n=2636911 p50=0.16 p90=3.08 p99=5.89 max=10.47 overThreshold=17551
+- RUNGSIT sits=231113 stripJustified=190619 nearSounding=831 unexplained=39663
+- SCLUSTERS n=13
+- SCLUSTER rank=0 n=4 worst=10.47 mean=9.95 bbox=29850,46027..29875,46077 worstAt=29850,46027 z=17.40 lin=6.94 truth=0.0 ring=0 snd=4 neither=0
+- HOLDOUT truth=AU5CPT01.chart surface=canonical n=90 inHull=90 meanAbs=1.19 p99=2.09 max=2.09 min=-14.57 over10=0 over20=0 under10=2
+- XCLUSTERS n=0
+- HOLDOUT truth=AU5HAS01.chart surface=canonical n=417 inHull=417 meanAbs=0.96 p99=2.44 max=2.63 min=-11.96 over10=0 over20=0 under10=1
+- XCLUSTERS n=0
+- HOLDOUT truth=AU5HIN01.chart surface=canonical n=349 inHull=349 meanAbs=1.29 p99=1.66 max=2.63 min=-9.10 over10=0 over20=0 under10=0
+- XCLUSTERS n=0
+
+## AU439145 / naive
+- BUILD surface=naive detail=
+- MINIMA surface=naive inserted=0 unmatched=0 minima=0 ring=0 snd=0 neither=0 sndRangeM=937.5 ringsClosed=235
+- STRIPLATTICE lattice=6678387 maskedLand=3442193 noStrip=4041783 noP1=0 step=25
+- STRIPCAL naive n=2636604 p50=0.05 p90=2.90 p99=6.33 max=8.99 -> threshold=6.33
+- STRIP surface=naive n=2636604 p50=0.05 p90=2.90 p99=6.33 max=8.99 overThreshold=26366
+- RUNGSIT sits=250685 stripJustified=198247 nearSounding=868 unexplained=51570
+- SCLUSTERS n=11
+- SCLUSTER rank=0 n=12624 worst=8.99 mean=7.25 bbox=44250,27627..49725,31002 worstAt=47550,29327 z=47.00 lin=38.01 truth=0.0 ring=0 snd=3492 neither=9132
+- HOLDOUT truth=AU5CPT01.chart surface=naive n=90 inHull=90 meanAbs=1.20 p99=2.09 max=2.09 min=-14.57 over10=0 over20=0 under10=2
+- XCLUSTERS n=0
+- HOLDOUT truth=AU5HAS01.chart surface=naive n=417 inHull=417 meanAbs=1.00 p99=2.50 max=2.68 min=-12.12 over10=0 over20=0 under10=1
+- XCLUSTERS n=0
+- HOLDOUT truth=AU5HIN01.chart surface=naive n=349 inHull=349 meanAbs=1.29 p99=1.66 max=2.63 min=-9.10 over10=0 over20=0 under10=0
+- XCLUSTERS n=0
+
+## AU439145 / tension
+- BUILD surface=tension detail=free 31257, pcg 191, evidence nonP1 27744/31257, coplanar-p1 3513, closedct 1/21, clamps 459/0, wall-nodes 37297
+- MINIMA surface=tension inserted=31257 unmatched=0 minima=28 ring=0 snd=28 neither=0 sndRangeM=937.5 ringsClosed=235
+- MINEVID bits=1 n=27
+- MINEVID bits=9 n=1
+- STRIPLATTICE lattice=6747628 maskedLand=3366309 noStrip=4069199 noP1=0 step=25
+- STRIPCAL naive n=2678429 p50=0.04 p90=2.88 p99=6.31 max=8.99 -> threshold=6.31
+- STRIP surface=tension n=2678429 p50=0.20 p90=2.88 p99=5.33 max=11.60 overThreshold=8582
+- RUNGSIT sits=239616 stripJustified=214270 nearSounding=836 unexplained=24510
+- SCLUSTERS n=24
+- SCLUSTER rank=0 n=34 worst=11.60 mean=7.80 bbox=19925,74852..20300,75002 worstAt=20100,74902 z=15.10 lin=3.51 truth=0.0 ring=0 snd=34 neither=0
+- HOLDOUT truth=AU5CPT01.chart surface=tension n=90 inHull=90 meanAbs=1.15 p99=2.04 max=2.04 min=-14.57 over10=0 over20=0 under10=2
+- XCLUSTERS n=0
+- HOLDOUT truth=AU5HAS01.chart surface=tension n=417 inHull=417 meanAbs=1.00 p99=2.51 max=2.89 min=-10.75 over10=0 over20=0 under10=1
+- XCLUSTERS n=0
+- HOLDOUT truth=AU5HIN01.chart surface=tension n=349 inHull=349 meanAbs=1.31 p99=1.66 max=1.94 min=-9.10 over10=0 over20=0 under10=0
+- XCLUSTERS n=0
 
 ## enc_us5ny1cm_sub / canonical
 - BUILD surface=canonical detail=inserted 102: coarse-topo 83, hormann-topo 0, pocket-topo 19, tension-heights nonP1 97/102, coplanar-p1 5, closedct 3/19, clamps 70/0, wall-nodes 0, height-src dean 56/coarse-p1 27/hormann 0/closed-pocket 19
@@ -117,6 +170,22 @@
 - XCLUSTER rank=0 n=2 worst=38.14 mean=24.65 bbox=19013,21664..19322,21712 worstAt=19322,21712 z=89.14 lin=89.74 truth=51.0 ring=0 snd=2 neither=0
 
 ## GR4APP12 / tension
+- BUILD surface=tension detail=free 34769, pcg 250, evidence nonP1 34610/34769, coplanar-p1 159, closedct 0/0, clamps 239/0, wall-nodes 14711
+- MINIMA surface=tension inserted=34769 unmatched=0 minima=17 ring=0 snd=17 neither=0 sndRangeM=757.0 ringsClosed=68
+- MINEVID bits=1 n=16
+- MINEVID bits=9 n=1
+- STRIPLATTICE lattice=2914073 maskedLand=229492 noStrip=653185 noP1=4 step=25
+- STRIPCAL naive n=2260884 p50=3.71 p90=71.25 p99=173.12 max=222.21 -> threshold=173.12
+- STRIP surface=tension n=2260884 p50=6.01 p90=63.72 p99=171.68 max=237.08 overThreshold=21815
+- RUNGSIT sits=8236 stripJustified=112 nearSounding=124 unexplained=8000
+- SCLUSTERS n=3
+- SCLUSTER rank=0 n=21117 worst=237.08 mean=201.45 bbox=32425,225..36250,6100 worstAt=34300,1225 z=481.29 lin=244.21 truth=0.0 ring=0 snd=2459 neither=18658
+- HOLDOUT truth=GR5V6K02.chart surface=tension n=294 inHull=294 meanAbs=2.53 p99=10.58 max=16.95 min=-16.77 over10=3 over20=0 under10=4
+- XCLUSTERS n=1
+- XCLUSTER rank=0 n=3 worst=16.95 mean=13.59 bbox=3998,11656..4151,11774 worstAt=4008,11656 z=41.95 lin=42.02 truth=25.0 ring=0 snd=3 neither=0
+- HOLDOUT truth=GR5V6K03.chart surface=tension n=1794 inHull=1794 meanAbs=5.03 p99=17.13 max=38.14 min=-42.07 over10=67 over20=11 under10=196
+- XCLUSTERS n=30
+- XCLUSTER rank=0 n=6 worst=38.14 mean=21.44 bbox=19013,21472..19877,21776 worstAt=19322,21712 z=89.14 lin=89.74 truth=51.0 ring=0 snd=6 neither=0
 
 ## JP34NC8G / canonical
 - BUILD surface=canonical detail=inserted 4096: coarse-topo 4043, hormann-topo 52, pocket-topo 1, tension-heights nonP1 4079/4096, coplanar-p1 17, closedct 1/1, clamps 140/0, wall-nodes 26986, height-src dean 4043/coarse-p1 0/hormann 52/closed-pocket 1
@@ -170,6 +239,43 @@
 - XCLUSTERS n=3
 - XCLUSTER rank=0 n=7 worst=18.30 mean=16.07 bbox=91300,8903..91521,9253 worstAt=91423,9020 z=18.80 lin=18.04 truth=0.5 ring=0 snd=0 neither=7
 
+## JP44MONC / canonical
+- BUILD surface=canonical detail=inserted 4096: coarse-topo 3976, hormann-topo 30, pocket-topo 90, tension-heights nonP1 3940/4096, coplanar-p1 156, closedct 16/90, clamps 538/0, wall-nodes 3268, height-src dean 3767/coarse-p1 209/hormann 30/closed-pocket 90
+- MINIMA surface=canonical inserted=4096 unmatched=0 minima=14 ring=0 snd=14 neither=0 sndRangeM=832.0 ringsClosed=75
+- MINEVID bits=3 n=3
+- MINEVID bits=11 n=1
+- MINEVID bits=25 n=2
+- MINEVID bits=65 n=7
+- MINEVID bits=73 n=1
+- STRIPLATTICE lattice=1764482 maskedLand=244165 noStrip=108260 noP1=0 step=25
+- STRIPCAL naive n=1656222 p50=-0.00 p90=1.01 p99=2.56 max=9.36 -> threshold=2.56
+- STRIP surface=canonical n=1656222 p50=-0.00 p90=1.02 p99=2.59 max=9.36 overThreshold=17108
+- RUNGSIT sits=86459 stripJustified=79290 nearSounding=306 unexplained=6863
+- SCLUSTERS n=48
+- SCLUSTER rank=0 n=185 worst=9.36 mean=4.86 bbox=25,25250..300,25775 worstAt=100,25500 z=29.46 lin=20.10 truth=0.0 ring=0 snd=185 neither=0
+- HOLDOUT truth=JP54MONC.chart surface=canonical n=0 inHull=0 meanAbs=0.00 p99=0.00 max=0.00 min=0.00 over10=0 over20=0 under10=0
+- XCLUSTERS n=0
+- HOLDOUT truth=JP54MOND.chart surface=canonical n=0 inHull=0 meanAbs=0.00 p99=0.00 max=0.00 min=0.00 over10=0 over20=0 under10=0
+- XCLUSTERS n=0
+
+## JP44MONC / naive
+- BUILD surface=naive detail=
+- MINIMA surface=naive inserted=0 unmatched=0 minima=0 ring=0 snd=0 neither=0 sndRangeM=832.0 ringsClosed=75
+- STRIPLATTICE lattice=1746486 maskedLand=262161 noStrip=108260 noP1=0 step=25
+- STRIPCAL naive n=1638226 p50=-0.00 p90=1.02 p99=2.57 max=9.36 -> threshold=2.57
+- STRIP surface=naive n=1638226 p50=-0.00 p90=1.02 p99=2.57 max=9.36 overThreshold=16382
+- RUNGSIT sits=81615 stripJustified=77921 nearSounding=283 unexplained=3411
+- SCLUSTERS n=27
+- SCLUSTER rank=0 n=185 worst=9.36 mean=4.86 bbox=25,25250..300,25775 worstAt=100,25500 z=29.46 lin=20.10 truth=0.0 ring=0 snd=185 neither=0
+- HOLDOUT truth=JP54MONC.chart surface=naive n=0 inHull=0 meanAbs=0.00 p99=0.00 max=0.00 min=0.00 over10=0 over20=0 under10=0
+- XCLUSTERS n=0
+- HOLDOUT truth=JP54MOND.chart surface=naive n=0 inHull=0 meanAbs=0.00 p99=0.00 max=0.00 min=0.00 over10=0 over20=0 under10=0
+- XCLUSTERS n=0
+
+## NO3B1208 / canonical
+
+## NO3B1208 / naive
+
 ## trench_80 / canonical
 - BUILD surface=canonical detail=inserted 389: coarse-topo 389, hormann-topo 0, pocket-topo 0, tension-heights nonP1 386/389, coplanar-p1 3, closedct 0/0, clamps 0/0, wall-nodes 0, height-src dean 377/coarse-p1 12/hormann 0/closed-pocket 0
 - MINIMA surface=canonical inserted=389 unmatched=0 minima=0 ring=0 snd=0 neither=0 sndRangeM=2348.1 ringsClosed=0
@@ -200,6 +306,59 @@
 - RUNGSIT sits=210 stripJustified=39 nearSounding=0 unexplained=171
 - SCLUSTERS n=8
 - SCLUSTER rank=0 n=476 worst=7.74 mean=4.66 bbox=50,1150..575,1775 worstAt=250,1525 z=179.73 lin=171.99 truth=0.0 ring=0 snd=476 neither=0
+
+## US3EC08M / canonical
+- BUILD surface=canonical detail=inserted 4096: coarse-topo 3888, hormann-topo 202, pocket-topo 6, tension-heights nonP1 3962/4096, coplanar-p1 134, closedct 4/6, clamps 208/0, wall-nodes 143400, height-src dean 3888/coarse-p1 0/hormann 202/closed-pocket 6
+- MINIMA surface=canonical inserted=4096 unmatched=0 minima=15 ring=0 snd=12 neither=3 sndRangeM=2674.0 ringsClosed=153
+- MINEVID bits=3 n=1
+- MINEVID bits=65 n=14
+- STRIPLATTICE lattice=11126279 maskedLand=43177938 noStrip=575708 noP1=0 step=25
+- STRIPCAL naive n=10550571 p50=0.02 p90=1.77 p99=5.98 max=7.30 -> threshold=5.98
+- STRIP surface=canonical n=10550571 p50=0.04 p90=1.77 p99=5.98 max=8.10 overThreshold=105536
+- RUNGSIT sits=1378866 stripJustified=1291747 nearSounding=346 unexplained=86773
+- SCLUSTERS n=64
+- SCLUSTER rank=0 n=14059 worst=8.10 mean=6.57 bbox=28653,109700..35353,125500 worstAt=32503,111975 z=19.04 lin=10.95 truth=0.0 ring=0 snd=13738 neither=321
+- HOLDOUT truth=US5BALAD.chart surface=canonical n=624 inHull=624 meanAbs=0.77 p99=1.43 max=2.04 min=-4.01 over10=0 over20=0 under10=0
+- XCLUSTERS n=0
+- HOLDOUT truth=US5BALAE.chart surface=canonical n=287 inHull=287 meanAbs=0.62 p99=2.03 max=2.75 min=-6.40 over10=0 over20=0 under10=0
+- XCLUSTERS n=0
+- HOLDOUT truth=US5BALAF.chart surface=canonical n=548 inHull=548 meanAbs=1.10 p99=1.49 max=2.33 min=-5.10 over10=0 over20=0 under10=0
+- XCLUSTERS n=0
+
+## US3EC08M / naive
+- BUILD surface=naive detail=
+- MINIMA surface=naive inserted=0 unmatched=0 minima=0 ring=0 snd=0 neither=0 sndRangeM=2674.0 ringsClosed=153
+- STRIPLATTICE lattice=10479642 maskedLand=43824575 noStrip=575708 noP1=0 step=25
+- STRIPCAL naive n=9903934 p50=0.04 p90=1.90 p99=6.04 max=7.30 -> threshold=6.04
+- STRIP surface=naive n=9903934 p50=0.04 p90=1.90 p99=6.04 max=7.30 overThreshold=99039
+- RUNGSIT sits=1454200 stripJustified=1389599 nearSounding=349 unexplained=64252
+- SCLUSTERS n=72
+- SCLUSTER rank=0 n=4 worst=7.30 mean=6.86 bbox=12728,236000..12728,236075 worstAt=12728,236075 z=18.20 lin=10.90 truth=0.0 ring=0 snd=4 neither=0
+- HOLDOUT truth=US5BALAD.chart surface=naive n=624 inHull=624 meanAbs=0.77 p99=1.43 max=2.04 min=-3.70 over10=0 over20=0 under10=0
+- XCLUSTERS n=0
+- HOLDOUT truth=US5BALAE.chart surface=naive n=287 inHull=287 meanAbs=0.64 p99=2.03 max=2.75 min=-6.40 over10=0 over20=0 under10=0
+- XCLUSTERS n=0
+- HOLDOUT truth=US5BALAF.chart surface=naive n=548 inHull=548 meanAbs=1.11 p99=1.49 max=2.33 min=-5.10 over10=0 over20=0 under10=0
+- XCLUSTERS n=0
+
+## US3EC08M / tension
+- BUILD surface=tension detail=free 31093, pcg 220, evidence nonP1 29141/31093, coplanar-p1 1952, closedct 9/90, clamps 605/65, wall-nodes 143400
+- MINIMA surface=tension inserted=31093 unmatched=0 minima=94 ring=0 snd=94 neither=0 sndRangeM=2674.0 ringsClosed=153
+- MINEVID bits=1 n=88
+- MINEVID bits=3 n=2
+- MINEVID bits=9 n=4
+- STRIPLATTICE lattice=10946922 maskedLand=43357295 noStrip=575708 noP1=0 step=25
+- STRIPCAL naive n=10371214 p50=0.02 p90=1.81 p99=6.00 max=7.30 -> threshold=6.00
+- STRIP surface=tension n=10371214 p50=0.04 p90=2.09 p99=6.78 max=16.74 overThreshold=188305
+- RUNGSIT sits=1192190 stripJustified=1103956 nearSounding=393 unexplained=87841
+- SCLUSTERS n=141
+- SCLUSTER rank=0 n=2229 worst=16.74 mean=7.76 bbox=18103,171375..20078,173125 worstAt=18503,172950 z=27.68 lin=10.94 truth=0.0 ring=0 snd=2229 neither=0
+- HOLDOUT truth=US5BALAD.chart surface=tension n=624 inHull=624 meanAbs=0.89 p99=2.80 max=3.43 min=-4.07 over10=0 over20=0 under10=0
+- XCLUSTERS n=0
+- HOLDOUT truth=US5BALAE.chart surface=tension n=287 inHull=287 meanAbs=0.62 p99=1.76 max=2.63 min=-6.40 over10=0 over20=0 under10=0
+- XCLUSTERS n=0
+- HOLDOUT truth=US5BALAF.chart surface=tension n=548 inHull=548 meanAbs=1.12 p99=1.38 max=1.98 min=-5.10 over10=0 over20=0 under10=0
+- XCLUSTERS n=0
 
 ## US5BALAD / canonical
 - BUILD surface=canonical detail=inserted 4096: coarse-topo 4016, hormann-topo 73, pocket-topo 7, tension-heights nonP1 3505/4096, coplanar-p1 591, closedct 1/7, clamps 578/12, wall-nodes 97, height-src dean 957/coarse-p1 3059/hormann 73/closed-pocket 7
