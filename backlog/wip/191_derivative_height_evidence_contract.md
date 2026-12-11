@@ -238,3 +238,17 @@ what the axis measures). Steps:
 ### D. 4096 insertion-budget saturation on dense charts (US3) — unexamined design input
 The cap redistributes instead of densifying when the budget saturates; whether the budget itself
 is right for sounding-dense charts is unmeasured.
+
+## 2026-12-11 resolution: decision A executed in strengthened form — broadcast deleted
+
+The author ruled the mechanism wrong in principle ("каналы восстанавливаются вдоль по линии, впадины —
+кратером от изобаты, которая может огибать лишь частично") and ordered it burned. Done in master
+`4b9982d`: `addSoundingGuidance`/`soundingWeight`, the enclosure-octant machinery, and the clamp
+bracket widening all deleted; solve back to the `8ea0e20` formulation; allocation cap stays. v1/v2
+tests recalibrated to honest capability (v2 axis 11.10–11.99 of 12.0; v1 downstream bed does not
+recover — the open gap this ticket's experiment B must close). Doctrine + dead-end recorded in
+DECISIONS 2026-12-11 and JOURNEY 2026-12-11. GLM's pit census finalized in branch
+`glm/night-pit-census` (`b70b7bb`): confirms baseline defects ranked — GR4 +10.5 m open-slope strip
+departure, NYC rung-seeking flats, US3 neither-minima; tension worse than canonical on every census
+axis, evidence against #170 promotion. A doctrine audit of partial-enclosure crater deepening +
+hydrographic bank/depression sounding practice is commissioned as a docs/refs digest.
