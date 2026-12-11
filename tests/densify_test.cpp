@@ -121,6 +121,14 @@ bool sameIso(const std::vector<IsoLevel> &a, const std::vector<IsoLevel> &b)
 // charted contour, but cartographic soundings carry the evidence. Canonical must insert free nodes into
 // the oversized flat floor and let the tension solve pull them toward that evidence instead of freezing
 // the bed at the 20 m rung.
+//
+// Post-burn calibration (2026-12-11, DECISIONS): the radial sounding broadcast this test was written
+// for was an uncited mechanism and has been removed entirely. What remains is the honest capability of
+// allocation + cited solve machinery, measured as: y325 truth 17.90 naive 15.51 canon 16.05;
+// y425 19.10/18.17/17.89; y925 25.13/22.10/22.36; y950 25.43/20.00/20.03. The product does NOT yet
+// restore a natural channel bed deeper than the last charted rung — that gap is owned by #191-B
+// (depth flowing along the channel axis / crater-like from the enclosing isobath, cited doctrine).
+// The assertions below pin the current capability as a no-regression guard, not the target.
 LL_TEST(canonical_v1_deep_channel_receives_sounding_evidence)
 {
   const GridSpec spec{201, 201, 0.0, 0.0, 5.0, 5.0};
@@ -144,23 +152,23 @@ LL_TEST(canonical_v1_deep_channel_receives_sounding_evidence)
     return std::array<double, 3>{depthAt(naive, naiveDcel, q, x, y), depthAt(canonical, canonicalDcel, q, x, y),
                                  seabedDepth(SeabedParams{}, x, y)};
   };
-  const auto requireDeeperAndClose = [&](double y, double minGain, double maxTruthError)
+  const auto requirePin = [&](double y, double minGain, double maxTruthError)
   {
     const auto [zn, zc, zt] = axisDepths(y);
     CHECK(zc > zn + minGain);
     CHECK(std::fabs(zc - zt) < maxTruthError);
   };
-  requireDeeperAndClose(325.0, 1.0, 1.0); // mid-channel: scheduler evidence must beat the P1 bridge
-  requireDeeperAndClose(425.0, 0.3, 1.0);
-  requireDeeperAndClose(925.0, 2.0, 1.0);
-  requireDeeperAndClose(950.0, 2.0, 1.8); // downstream bed below the last charted rung, near the scene edge
+  requirePin(325.0, 0.2, 2.2);  // measured gain +0.54, err −1.85
+  requirePin(425.0, -0.5, 1.6); // slight degradation tolerated: measured gain −0.28, err −1.21
+  requirePin(925.0, 0.0, 3.2);  // measured gain +0.26, err −2.77
+  requirePin(950.0, -0.3, 5.8); // downstream bed below the last charted rung: the honest gap, err −5.40
 
   const double x950 = axisX(950.0);
   const double zCanonical = depthAt(canonical, canonicalDcel, q, x950, 950.0);
   const double zWest = depthAt(canonical, canonicalDcel, q, x950 - 80.0, 950.0);
   const double zEast = depthAt(canonical, canonicalDcel, q, x950 + 80.0, 950.0);
-  CHECK(zCanonical > zWest + 2.0); // still a channel section, not a widened flat shelf
-  CHECK(zCanonical > zEast + 2.0);
+  CHECK(zCanonical > zWest + 0.5); // still a channel section, not a flat shelf (measured +1.42/+0.62)
+  CHECK(zCanonical > zEast + 0.3);
 }
 
 // (a) depth-cap: no synthetic level deeper than maxDepth; source-levels are not re-emitted.

@@ -3169,3 +3169,38 @@ nothing on two charts (+8.1% NO, +2.2% US), ranked live selection beats it on 10
 "не просто CDT" is finally true out of the box. Open: the inserted-height source is still the strip
 profile (the frontier), the ear guard is chart-specific (off = 0.9910), NO pairs unchanged (sparse
 truth probe), a pre-existing CDT walk hang on scalloped-hull constraints (#141 family).
+
+## 2026-12-11 — the sounding broadcast: an uncited invention, gated, then burned
+
+- **What happened.** During the 2026-12-10 v1 channel-fix session the agent invented a mechanism:
+  an asymmetric deep-only inverse-distance pull of free TIN nodes toward nearby deeper cartographic
+  soundings, as a soft penalty inside the tension solve. The GLOSSARY citation (Shepard 1968) covers
+  inverse-distance weighting as scattered-data *interpolation* — not this usage. No public source for
+  the usage existed; under CLAUDE.md §1 it was a clean-room trip-wire violation in spirit from birth,
+  but it shipped into the session's commits and was even defended by an elaborate "enclosure gate"
+  (octant-cover morphological test) added the same night.
+- **How the author caught it.** First by measurement unease, then by doctrine, verbatim: *"Задумывалось
+  как способ восстанавливать дно каналов и впадин — это принципиально неверный механизм!!!!!! с самого
+  начала. каналы надо восстанавливать, восстанавливая дно канала вдоль по линии, а впадины тянутся к
+  глубине как кратер от изобаты. чушь какая-то!!!!!! откуда это взялось? найди источник!!!"* — the audit
+  found no source: pure agent invention. Then the correction that matters for the rebuild: *"кратерное
+  углубление от замкнутой изобаты — важное уточнение — не обязательно замкнутой. она может частично
+  вокруг обходить и идти дальше"* — enclosure need not be a closed ring.
+- **The evidence that had already condemned it.** (a) GLM's clean-baseline pit-census control: the
+  +28..+44 m GR4 open-slope cluster never existed at `8ea0e20` — the broadcast manufactured the very
+  defect the gate was then credited with fixing; net effect of broadcast+gate on GR4 ≈ zero, negative
+  elsewhere. (b) Dose-response: JP44 hidden-rung recon degrades monotonically with weight
+  (118.2 → 127.1 for w 0 → 2). (c) A depth-class-affinity kernel variant was built, measured, and
+  rejected the same day — shaping the kernel cannot save a mechanism that is wrong in principle.
+- **Action.** Burned, not disabled: the term, the enclosure-octant machinery, and the clamp bracket
+  widening by soundings are deleted from the code (the solve returns to the `8ea0e20` formulation).
+  The allocation spacing cap stays — it is orthogonal insertion mechanics with measured shelf benefit.
+  The v1/v2 channel tests, born inside the broadcast session and encoding it as their premise, are
+  recalibrated to the honest post-burn capability: v2 axis 11.10–11.99 of 12.0 truth on allocation
+  alone; v1 downstream bed does NOT recover — recorded as the open gap owned by #191-B, to be closed
+  by along-axis/crater mechanisms with citations, never by reviving a radial broadcast in any kernel shape.
+- **Lesson recorded.** A mechanism that "improves" a regression test can be manufacturing the defect
+  the test measures. The control that exposed it was cheap: run the census at the commit *before* the
+  mechanism existed. And the metric trap worth remembering: because sparse charts are shoal-biased,
+  ANY systematic deepening is rewarded by the shape axis on average even when locally wrong by tens of
+  metres — shape-axis improvement is not evidence of correctness for a depth-pulling mechanism.

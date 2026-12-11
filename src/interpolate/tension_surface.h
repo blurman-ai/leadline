@@ -30,7 +30,6 @@ struct TensionSurfaceParams
   bool adaptiveDepthPower = true;   // P10: estimate chart depthPower in [1.0, 1.7] from contour slope ratios
   double fcNormalWeight = 4.0;      // P1: Fritsch-Carlson (1980) monotone contour-normal penalty weight
   double closedContourWeight = 4.0; // derivative continuation inside closed single-rung contour pockets
-  double soundingWeight = 4.0;      // Shepard-scattered-sounding guidance weight on free vertices
   double planCurvGain = -0.5;       // P3 (-0.5 open coast) / P9 (+0.5 river bend): signed plan-curvature modulation
   double anisoGain = 1.0;           // P8: Merwade et al. (2006) along-contour-strike cotangent conductance boost
   double bankWeight = 0.0;          // P5 (opt-in): Wood (1996) / IHO S-4 shoal-biased bank dome guidance weight

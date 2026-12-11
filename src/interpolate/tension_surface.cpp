@@ -605,36 +605,16 @@ std::pair<double, double> stripBracketOf(double zRef, const std::vector<double> 
   return {-1e18, 1e18};
 }
 
-// Local support radius of scattered chart soundings. 2.4 median spacings covers the second ring of a
-// cartographic sounding scatter without turning the whole chart into one support neighbourhood.
-double soundingSupportRangeM(const SparseChart &chart, const Quantizer &q)
-{
-  const double spacing = strip_detail::medianSoundingSpacingM(chart.soundings, q);
-  return spacing > 0.0 ? 2.4 * spacing : 0.0;
-}
-
 struct ClampCtx
 {
   const std::vector<double> *levels = nullptr;
   const std::optional<DepareIndex> *depare = nullptr;
   TensionSurfaceStats *stats = nullptr;
-  const strip_detail::SoundingGrid *soundings = nullptr;
-  double soundingRangeM = 0.0;
 };
 
 void clampOneFreeVertex(const Point &pt, double zRef, const ClampCtx &ctx, double &z)
 {
   auto [lo, hi] = stripBracketOf(zRef, *ctx.levels);
-  if (ctx.soundings != nullptr && ctx.soundingRangeM > 0.0)
-  {
-    std::vector<strip_detail::SoundingEntry> near;
-    ctx.soundings->collectWithin(pt, ctx.soundingRangeM, near);
-    for (const strip_detail::SoundingEntry &snd : near)
-    {
-      lo = std::min(lo, snd.depth);
-      hi = std::max(hi, snd.depth);
-    }
-  }
   if (lo < hi && (z < lo || z > hi))
   {
     z = std::clamp(z, lo, hi);
@@ -1191,150 +1171,6 @@ void addClosedContourGuidance(const GeomorphCtx &gctx, const CotanGraph &g, Tens
   applyClosedContourTargets(gctx, g, guide, out, pen);
 }
 
-// Morphological enclosure gate (Hutchinson 1989 drainage enforcement; Inaba/Gousie contour-slope
-// interpolation doctrine, GEBCO One Minute Grid guide A.5.2): a cartographic sounding carries
-// DEPRESSION evidence only when shallower contour vertices surround it in most compass octants —
-// the signature of a pit interior, a channel bed bounded by same-level flank contours, or a
-// closed-depression floor. On an open slope the shallower contours all lie in the upslope
-// semicircle (measured: <= 5 of 8 octants on GR4 slope soundings, 8 inside the v2 channel bed);
-// broadcasting such a sounding's depth across the strip manufactures spurious pits on terrain the
-// chart describes as a monotone slope. Gated-out soundings still pin the surface exactly as
-// original vertices — the gate only stops their Shepard broadcast onto free nodes.
-constexpr int kEnclosureOctantsRequired = 6;
-
-std::vector<bool> enclosedSoundingMask(const SparseChart &chart, const Quantizer &q, double rangeM)
-{
-  std::vector<bool> mask(chart.soundings.size(), false);
-  constexpr double kPi = 3.14159265358979323846;
-  const strip_detail::SoundingGrid grid(chart.soundings, q, rangeM);
-  std::vector<strip_detail::SoundingEntry> near;
-  for (std::size_t si = 0; si < chart.soundings.size(); ++si)
-  {
-    const Sounding &snd = chart.soundings[si];
-    if (snd.role != SoundingRole::Cartographic)
-    {
-      continue;
-    }
-    const double sx = q.toWorldX(snd.pos.x);
-    const double sy = q.toWorldY(snd.pos.y);
-    bool octant[8] = {};
-    // Shallower cartographic soundings witness enclosure the same way contour vertices do: on a flat
-    // shelf flanking a channel the next contour may lie far outside the support range, but the
-    // shoal-biased scatter still proves the terrain rises around the candidate. On an open slope the
-    // downslope octants hold only DEEPER soundings, so they stay empty (GR4 measurement).
-    near.clear();
-    grid.collectWithin(snd.pos, rangeM, near);
-    for (const strip_detail::SoundingEntry &other : near)
-    {
-      if (other.index == static_cast<int>(si) || other.depth >= snd.depth - 0.25)
-      {
-        continue;
-      }
-      const double dx = q.toWorldX(other.pos.x) - sx;
-      const double dy = q.toWorldY(other.pos.y) - sy;
-      const int o = static_cast<int>(std::floor((std::atan2(dy, dx) + kPi) / (kPi / 4.0))) % 8;
-      octant[o] = true;
-    }
-    for (const Contour &c : chart.contours)
-    {
-      if (c.level >= snd.depth - 1e-9)
-      {
-        continue; // only SHALLOWER contour vertices witness enclosure around a deep sounding
-      }
-      for (const Segment &seg : c.segments)
-      {
-        for (const Point *pt = &seg.a;; pt = &seg.b)
-        {
-          const double dx = q.toWorldX(pt->x) - sx;
-          const double dy = q.toWorldY(pt->y) - sy;
-          if (dx * dx + dy * dy <= rangeM * rangeM)
-          {
-            const int o = static_cast<int>(std::floor((std::atan2(dy, dx) + kPi) / (kPi / 4.0))) % 8;
-            octant[o] = true;
-          }
-          if (pt == &seg.b)
-          {
-            break;
-          }
-        }
-      }
-    }
-    int cover = 0;
-    for (const bool o : octant)
-    {
-      cover += o ? 1 : 0;
-    }
-    mask[si] = cover >= kEnclosureOctantsRequired;
-  }
-  return mask;
-}
-
-// Shepard (1968) scattered-data guidance: nearby deeper cartographic soundings form a soft local target
-// for inserted free vertices. The pinned sounding nodes already constrain the solve exactly; this term keeps
-// their evidence competitive with dense contour vertices inside wide shelves and channels instead of
-// letting isotropic smoothing average the feature away. Neatline-support scaffolding is excluded.
-void addSoundingGuidance(const GeomorphCtx &gctx, const CotanGraph &g, const std::vector<double> &zP1,
-                         TensionSurfaceResult &out, FcPenalty &pen)
-{
-  const TensionSurfaceParams &p = *gctx.params;
-  const double range = soundingSupportRangeM(*gctx.chart, *gctx.q);
-  if (p.soundingWeight <= 1e-9 || range <= 0.0)
-  {
-    return;
-  }
-  const strip_detail::SoundingGrid soundings(gctx.chart->soundings, *gctx.q, range);
-  const std::vector<bool> enclosed = enclosedSoundingMask(*gctx.chart, *gctx.q, range);
-  const SegmentIndex barriers = buildConstraintIndex(out.input);
-  const double invL2 = 1.0 / std::max(1.0, g.medianEdgeM * g.medianEdgeM);
-  std::vector<strip_detail::SoundingEntry> near;
-  for (std::size_t i = static_cast<std::size_t>(out.stats.originalNodes); i < out.input.nodes.size(); ++i)
-  {
-    near.clear();
-    soundings.collectWithin(out.input.nodes[i], range, near);
-    if (near.empty())
-    {
-      continue;
-    }
-    double wSum = 0.0;
-    double zSum = 0.0;
-    const std::array<double, 2> from{static_cast<double>(out.input.nodes[i].x), static_cast<double>(out.input.nodes[i].y)};
-    for (const strip_detail::SoundingEntry &snd : near)
-    {
-      const std::array<double, 2> to{static_cast<double>(snd.pos.x), static_cast<double>(snd.pos.y)};
-      if (barriers.crossesAny(from, to))
-      {
-        continue; // charted contours/walls are hydraulic barriers: no cross-feature sounding bleed
-      }
-      if (snd.depth <= zP1[i] + 1e-6)
-      {
-        continue; // depression evidence: pinned shoal soundings already act exactly; do not spread them sideways
-      }
-      if (snd.index >= 0 && static_cast<std::size_t>(snd.index) < enclosed.size() &&
-          !enclosed[static_cast<std::size_t>(snd.index)])
-      {
-        continue; // open-slope sounding: exact pin stays, but its depth must not broadcast across the strip
-      }
-      const double d = std::max(
-          1e-3, strip_detail::worldLen(*gctx.q, out.input.nodes[i].x - snd.pos.x, out.input.nodes[i].y - snd.pos.y));
-      const double w = 1.0 / (d * d);
-      wSum += w;
-      zSum += w * snd.depth;
-    }
-    if (wSum <= 0.0)
-    {
-      continue;
-    }
-    const double targetWork = std::pow(std::max(0.0, zSum / wSum), gctx.effPower);
-    const double wt = p.soundingWeight * g.rowSum[i] * invL2;
-    pen.diag[i] += wt;
-    pen.rhs[i] += wt * targetWork;
-    if (!out.heightEvidence.empty())
-    {
-      out.heightEvidence[i] |= height_evidence::kSoundingGuidance;
-    }
-  }
-}
-
 void solveFieldInSpace(const GeomorphCtx &gctx, const CotanGraph &g, const std::vector<double> &zP1, double effPower,
                        TensionSurfaceResult &out)
 {
@@ -1360,7 +1196,6 @@ void solveFieldInSpace(const GeomorphCtx &gctx, const CotanGraph &g, const std::
   {
     addBankPitGuidance(g2, g, out, fc);
   }
-  addSoundingGuidance(g2, g, zP1, out, fc);
   const double lt = std::max(1.0, p.tensionScale * g.medianEdgeM);
   const TensionSolveCfg cfg{&zeroCurv, &fc.diag, &fc.rhs, origN, 1.0 / (lt * lt), p.pcgIters};
   out.stats.pcgItersRun = solveTensionPcg(g, cfg, out.input.depth);
@@ -1402,28 +1237,9 @@ std::optional<DepareIndex> buildDepareClampIndex(const SparseChart &chart, const
 }
 
 void clampAndAuditFreeDepths(TensionSurfaceResult &out, const std::vector<double> &zP1,
-                             const std::vector<double> &levels, const std::optional<DepareIndex> &depare,
-                             const SparseChart &chart, const Quantizer &q)
+                             const std::vector<double> &levels, const std::optional<DepareIndex> &depare)
 {
-  const double soundingRange = soundingSupportRangeM(chart, q);
-  // The bracket-widening permission obeys the same enclosure gate as the guidance broadcast (DECISIONS
-  // 2026-12-10): a mid-slope sounding neither pulls free nodes nor permits the solve to leave the strip
-  // bracket near it; only soundings enclosed by shallower evidence (pit interiors, channel beds) widen
-  // the clamp, because they are the ones a depression can legitimately exceed the bracket through.
-  std::vector<Sounding> enclosed;
-  if (soundingRange > 0.0)
-  {
-    const std::vector<bool> mask = enclosedSoundingMask(chart, q, soundingRange);
-    for (std::size_t si = 0; si < chart.soundings.size(); ++si)
-    {
-      if (mask[si])
-      {
-        enclosed.push_back(chart.soundings[si]);
-      }
-    }
-  }
-  const strip_detail::SoundingGrid soundings(enclosed, q, std::max(1.0, soundingRange));
-  const ClampCtx ctx{&levels, &depare, &out.stats, !enclosed.empty() ? &soundings : nullptr, soundingRange};
+  const ClampCtx ctx{&levels, &depare, &out.stats};
   for (std::size_t i = static_cast<std::size_t>(out.stats.originalNodes); i < out.input.depth.size(); ++i)
   {
     clampOneFreeVertex(out.input.nodes[i], zP1[i], ctx, out.input.depth[i]);
@@ -1456,7 +1272,7 @@ void solveAndClampDepths(const GeomorphCtx &gctx, const ConstrainedTriangulation
   initializeHeightEvidence(out, origN);
   solveFieldInSpace(gctx, g, zP1, effPower, out);
   const std::optional<DepareIndex> depare = buildDepareClampIndex(*gctx.chart, *gctx.q, p.depareClamp, g.medianEdgeM);
-  clampAndAuditFreeDepths(out, zP1, levels, depare, *gctx.chart, *gctx.q);
+  clampAndAuditFreeDepths(out, zP1, levels, depare);
   out.tin = buildTinField(ct, out.input.depth);
 }
 

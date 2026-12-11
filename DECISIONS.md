@@ -2343,3 +2343,47 @@ elevation and stream line data with automatic removal of spurious pits", *Journa
 (drainage/morphologic enforcement: depressions only where evidence declares them); Inaba et al. 1988 /
 Gousie 1998 slope-line contour interpolation doctrine (open-slope depth read from bracketing contours, not
 from point soundings), cited in the 2026-12-10 session analysis.
+
+## 2026-12-11 — sounding guidance burned entirely: the term was an uncited invention
+
+**Decision.** The scattered-sounding broadcast is REMOVED from the codebase, not merely defaulted off
+(author's explicit order: "выжечь, сжечь, записать в тупики"): `tension.soundingWeight` and its
+`addSoundingGuidance` penalty term, the enclosure-octant mask machinery that only existed to tame it,
+and the clamp bracket widening by soundings are deleted; the solve returns to the `8ea0e20` formulation.
+What stays: the allocation spacing cap (orthogonal insertion mechanism, measured shelf benefit) and the
+open-slope no-broadcast regression test as a permanent guard against reintroduction. The v1/v2 channel
+tests are recalibrated to the honest post-burn capability with the gap explicitly owned by #191-B —
+they were born inside the broadcast session and encoded it as their premise.
+
+**Provenance finding (author-ordered audit).** The term was introduced 2026-12-10 inside the v1
+channel-fix session as an agent invention: inserted channel-bed nodes kept flat P1 heights, and
+instead of repairing the cited geomorphological machinery the session added an asymmetric
+deep-only inverse-distance pull of free nodes toward nearby deeper soundings. The GLOSSARY citation
+(Shepard 1968) covers inverse-distance weighting as a scattered-data interpolation method, NOT this
+usage as a one-sided soft constraint inside a tensioned-spline solve; no public source for the usage
+exists or was cited. Under CLAUDE.md §1 that made it a trip-wire violation in spirit from the start.
+
+**Evidence.** (a) GLM clean-baseline control (pit_census night run): the +28..+44 m GR4 open-slope
+cluster never existed at `8ea0e20` — the broadcast itself manufactured it, and the enclosure gate's
+GR4 effect was removing the broadcast's own defect. (b) Dose-response on JP44MONC hidden-rung
+reconstruction: weight 0/0.5/1/2 → recon 118.2/122.0/123.2/127.1 (naive 123.5, baseline 115.1).
+(c) Corpus `corpus_sw0` vs `corpus_gated`: shape geomean 0.9669 vs 0.9853 (baseline 0.9594), guard
+clean, worst ratio 1.0007. (d) v2 dredged-channel axis survives on the allocation spacing cap alone
+(11.0–12.07 m vs 12.0 truth); cost of removal is ~0.5–0.7 m mid-channel.
+
+**Doctrine recorded (author, 2026-12-11, with the author's correction on enclosure).** Channel depth is
+restored by reconstructing the bed ALONG the channel line (the thalweg/skeleton-axis machinery,
+`thalwegWeight`); a depression deepens crater-like inward from its enclosing isobath — and enclosure
+does NOT require a closed ring: the contour may wrap the feature only partially and continue on along
+the slope (author's explicit correction 2026-12-11; the published-doctrine audit of what hydrographers
+and the terrain literature say about partial enclosure is commissioned as a `docs/refs/` digest);
+a sounding outside those two is a point on the slope PROFILE and may at most warp that profile
+monotonically (the Inaba/Gousie slope-line doctrine). Any future sounding-influence mechanism must be
+one of these cited forms; a radial broadcast of depth values is not an acceptable form regardless of
+kernel shape (the 2026-12-11 depth-class-affinity kernel variant was measured and rejected as ineffective).
+
+**Rollback condition.** None: the mechanism is deleted and must not be reintroduced in any radial
+form. The measured cost accepted by the author: mid-channel depth of the v1/v2 fixtures is carried
+by allocation alone (v2 axis 11.10–11.99 vs 12.0 truth; v1 downstream bed does NOT recover — the
+honest gap), to be closed by the along-axis/crater mechanisms of #191-B, never by reviving the broadcast.
+
