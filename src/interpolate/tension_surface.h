@@ -31,10 +31,15 @@ struct TensionSurfaceParams
   double fcNormalWeight = 4.0;      // P1: Fritsch-Carlson (1980) monotone contour-normal penalty weight
   double closedContourWeight = 4.0; // derivative continuation inside closed single-rung contour pockets
   double profileWarpWeight = 0.0;   // experimental #195 soft target for monotone positional strip-warp heights
-  double planCurvGain = -0.5;       // P3 (-0.5 open coast) / P9 (+0.5 river bend): signed plan-curvature modulation
-  double anisoGain = 1.0;           // P8: Merwade et al. (2006) along-contour-strike cotangent conductance boost
-  double bankWeight = 0.0;          // P5 (opt-in): Wood (1996) / IHO S-4 shoal-biased bank dome guidance weight
-  double thalwegWeight = 0.0;       // P6+P7 (opt-in): Thibault & Gold (2000) / Prasad (1997) skeleton axis guidance
+  // #195 height contract (opt-in, product default unchanged): the depth-power estimate, the Fritsch-Carlson
+  // contour-slope penalty and the strip clamp bracket read the original-chart TIN (barycentric P1 at free nodes)
+  // instead of scheduler proposal heights. Proposal heights then remain only the PCG initial guess and the
+  // explicit opt-in profile-warp soft target. Off: the pre-#195 behaviour, byte for byte.
+  bool referenceFromOriginals = false;
+  double planCurvGain = -0.5; // P3 (-0.5 open coast) / P9 (+0.5 river bend): signed plan-curvature modulation
+  double anisoGain = 1.0;     // P8: Merwade et al. (2006) along-contour-strike cotangent conductance boost
+  double bankWeight = 0.0;    // P5 (opt-in): Wood (1996) / IHO S-4 shoal-biased bank dome guidance weight
+  double thalwegWeight = 0.0; // P6+P7 (opt-in): Thibault & Gold (2000) / Prasad (1997) skeleton axis guidance
   // P6 corridor gate (opt-in, 0 = off): largest flat-corridor half-width (world m) that still earns the
   // thalweg axis boost / channel-pit lift. Wider corridors are treated as bay flats, not channels.
   double thalwegMaxCorridorM = 0.0;
@@ -50,7 +55,7 @@ struct TensionSurfaceStats
   int bracketClamped = 0;
   int depareClamped = 0;
   int wallNodes = 0;            // original nodes lying on wall constraints
-  int coplanarFreeNodes = 0;    // final |z - zP1| <= 1 cm: resolution-only despite the solve
+  int coplanarFreeNodes = 0;    // final |z - original-TIN P1| <= 1 cm: resolution-only despite the solve
   int nonP1FreeNodes = 0;       // final heights measurably departing from coplanar P1
   int closedContourPockets = 0; // closed single-rung pockets with consistent exterior-slope evidence
   int closedContourNodes = 0;   // free nodes receiving closed-contour derivative guidance
