@@ -194,3 +194,47 @@ the guidance, is the load-bearing channel mechanism, but guidance adds ~0.5–0.
 5. US3EC08M regression is only partly explained by guidance: canonicalres (resolution-only + solve)
    at 1.128 remains the worst decomposition cell; insertion budget saturates at exactly 4096 nodes on
    dense charts, so the spacing cap redistributes rather than densifies there.
+
+## 2026-12-11 — what next (ordered plan, pick up here)
+
+State: master `cf09195` pushed. Allocation cap + enclosure gate (guidance and clamp) shipped.
+Evidence base: `backlog/glm/flat_floors/corpus_gated/` (w=4), `corpus_sw0/` (w=0), GLM pit-census
+report in `leadline_glm_night_pits/backlog/glm/pit_census/REPORT.md` (unfinished, TODO-FINAL).
+Failed experiment recorded: depth-class affinity kernel 2026-12-11 — no effect (zP1 self-masking
+inside enclosed areas), reverted uncommitted. Do not retry that variant.
+
+### A. Author decision pending (evidence complete)
+`soundingWeight` default 4.0 → 0. For: dose-response shape damage (JP44 table above), sw0 corpus
+shape geomean 0.9669 vs gated 0.9853 with clean guard (worst 1.0007), GLM clean-baseline control
+showing the broadcast manufactured defects that never existed at baseline. Against: ~0.5–0.7 m
+mid-channel depth in v2 fixture (axis 11.0–12.07 vs 11.7–12.09 at truth 12.0). If yes: flip the
+default in `tension_surface.h`, update param-schema hash tests, run full ctest + the two corpus
+harnesses, DECISIONS entry, commit.
+
+### B. Next mechanism experiment — profile warp, not node pull (the literature-native direction)
+Replace sounding-pull-on-z entirely: deep soundings inside a bracket are evidence for the POSITION
+of the deeper isobath, not for cross-slope depressions. Design: warp the strip-profile height
+assignment monotonically along the local slope line so the profile passes through the sounding
+(Inaba/Gousie slope-line interpolation, Casey & Monahan contour adjustment; monotone by
+construction so no pits can form; shape-axis-native because it moves isobath positions, which is
+what the axis measures). Steps:
+1. Probe first: extract slope-line profiles through the GR4 worst cluster and the JP44 damage
+   sites; verify a monotone 1D warp through the soundings would move isobaths the right way.
+2. Implement as a strip-height-source modulation (NOT a tension penalty term); keep the enclosure
+   gate as the open-slope guard.
+3. Measure: JP44/US3 recon (target: at/under baseline 0.932/0.940), GR4 guard + worst cluster
+   (≤ +15 m), v2 channel axis (≥ 11.7), flat-floor census unchanged or better.
+4. Kill criterion: if recon does not beat plain weight-0 on JP44/US3, the mechanism is dead —
+   record and stop, do not stack it.
+
+### C. Open measurements owed
+1. US3EC08M: GLM TODO-US3 section (550k rung-flats, 78k DEPARE-evidence conflicts) — is the
+   regression chart-coding friction or solve mechanics; canonicalres 1.128 decomposition cell.
+2. Residual JP44 gap at weight 0 (118.2 vs baseline 115.1): isolate allocation cap vs the v1
+   height-evidence change (build-level A/B, not param sweep).
+3. Flat-floor census with weight 0 vs committed (does the broadcast artifact inflate floor gains?).
+4. GLM pit-census corpus table completion + commit of its uncommitted instrument fixes.
+
+### D. 4096 insertion-budget saturation on dense charts (US3) — unexamined design input
+The cap redistributes instead of densifying when the budget saturates; whether the budget itself
+is right for sounding-dense charts is unmeasured.
