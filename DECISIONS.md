@@ -2375,8 +2375,18 @@ clean, worst ratio 1.0007. (d) v2 dredged-channel axis survives on the allocatio
 restored by reconstructing the bed ALONG the channel line (the thalweg/skeleton-axis machinery,
 `thalwegWeight`); a depression deepens crater-like inward from its enclosing isobath — and enclosure
 does NOT require a closed ring: the contour may wrap the feature only partially and continue on along
-the slope (author's explicit correction 2026-12-11; the published-doctrine audit of what hydrographers
-and the terrain literature say about partial enclosure is commissioned as a `docs/refs/` digest);
+the slope (author's explicit correction 2026-12-11). **The commissioned literature audit
+(`docs/refs/HYDROGRAPHIC_BANKS_DEPRESSIONS_DIGEST.md`, same day) was itself critically reviewed on the
+author's order (review appended as digest §H): its citations survive but its verdict answered a
+strawman. Post-review synthesis: (a) no source licenses radial-symmetric crater deepening with a
+computable amplitude — and none was claimed; (b) continuation-vs-flattening IS settled by published
+doctrine in the author's favour — anti-terrace correction (Ware 1998), contours-always-close map
+reading, and the Inaba/Gousie monotone slope line all make flattening the choice that needs evidence,
+not continuation; (c) partial wrap licenses inward continuation and axis orientation, not depth
+magnitude — amplitude comes from soundings/strip profile, uncertainty goes to the confidence field;
+(d) hydrographic asymmetry (shoal bias normative, deep bias contextual) governs charting practice, not
+reconstruction fidelity. The crater mechanism stays restricted to closed rings as a project heuristic;
+any partial-enclosure mechanism is built in axial/monotone form (see #191-B);
 a sounding outside those two is a point on the slope PROFILE and may at most warp that profile
 monotonically (the Inaba/Gousie slope-line doctrine). Any future sounding-influence mechanism must be
 one of these cited forms; a radial broadcast of depth values is not an acceptable form regardless of
