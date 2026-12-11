@@ -1218,8 +1218,7 @@ void solveFieldInSpace(const GeomorphCtx &gctx, const CotanGraph &g, const std::
   harmonicWarmStart(g, origN, p.harmonicWarmIters, out.input.depth);
   if (p.amleIters > 0)
     solveAmle(buildDistAdj(g, out.input.nodes, *gctx.q), origN, p.amleIters, out.input.depth);
-  const std::vector<bool> zeroCurv =
-      (p.navierContours || p.fcNormalWeight > 0.0) ? constrainedVertexMask(out.input, origN) : std::vector<bool>{};
+  const std::vector<bool> zeroCurv = p.navierContours ? constrainedVertexMask(out.input, origN) : std::vector<bool>{};
   FcPenalty fc{std::vector<double>(out.input.nodes.size(), 0.0), std::vector<double>(out.input.nodes.size(), 0.0)};
   if (p.fcNormalWeight > 0.0)
   {
