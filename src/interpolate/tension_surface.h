@@ -30,6 +30,7 @@ struct TensionSurfaceParams
   bool adaptiveDepthPower = true;   // P10: estimate chart depthPower in [1.0, 1.7] from contour slope ratios
   double fcNormalWeight = 4.0;      // P1: Fritsch-Carlson (1980) monotone contour-normal penalty weight
   double closedContourWeight = 4.0; // derivative continuation inside closed single-rung contour pockets
+  double profileWarpWeight = 0.0;   // experimental #195 soft target for monotone positional strip-warp heights
   double planCurvGain = -0.5;       // P3 (-0.5 open coast) / P9 (+0.5 river bend): signed plan-curvature modulation
   double anisoGain = 1.0;           // P8: Merwade et al. (2006) along-contour-strike cotangent conductance boost
   double bankWeight = 0.0;          // P5 (opt-in): Wood (1996) / IHO S-4 shoal-biased bank dome guidance weight
@@ -71,6 +72,7 @@ struct TensionOdtCache
   int originalNodes = 0;
   int freeNodes = 0;
   int wallNodes = 0;
+  std::vector<std::uint8_t> heightEvidence; // optional source bits carried by a canonical topology cache
 };
 
 // Phase 1 of buildTensionSurface: seed water free vertices, run ODT relaxation, and build the

@@ -60,6 +60,9 @@ struct SchedulerParams
   double spacingLinkFactor = 0.4;   //
   double soundingGuardTheta = 0.25; // ear veto: a charted sounding within 0.5 x strip width disagreeing with the
                                     // prior by more than theta x bracket (>= 1 disables the guard)
+  // Experimental #195 positional warp support radius factor. Radius is factor x max(local strip width,
+  // 2 x median sounding spacing), so support scales with the chart rather than with a fixed metric constant.
+  double profileWarpRadiusFactor = 1.0;
   // Evidence filter (corpus controls, both false = the product's both-source default): run only the
   // flat-ear source or only the P1 coarse-face source, so an ablation attributes what each carries.
   bool earsOnly = false;
@@ -67,6 +70,9 @@ struct SchedulerParams
   // Product 2D strip-profile spanning height (Dean 1991 power-law profile calibrated by strip SOUNDG
   // via Shepard IDW, blended to P1 near soundings so charted soundings stay undisturbed).
   bool profileSpanning = true;
+  // Experimental #195: piecewise-monotone positional warp of the Dean strip profile through local
+  // sounding evidence. Off by default: enabling it is an experiment, never an implicit product promotion.
+  bool profileWarp = false;
 };
 
 // Resolution score of a face: how far it exceeds the chart's own local scale.
@@ -108,6 +114,7 @@ struct InsertCandidate
   double bracketHi = 0.0;
   double benefitM = 0.0;           // the common metric: isobath-error area (m^2) the insertion removes
   bool stripProfileHeight = false; // coarse candidate height came from the sounding-calibrated strip profile
+  bool stripWarpedHeight = false;  // strip height passed through the local monotone positional warp (#195)
   double priority = 0.0;           // resolution score (oversize ratio): ranks the zero-benefit class
   double meanEdgeM = 0.0;          // priority payload, measured on the live owner face
   double targetM = 0.0;
@@ -157,6 +164,7 @@ struct AuditRow
   double bracketHi = 0.0;
   double benefitM = 0.0;
   bool stripProfileHeight = false;
+  bool stripWarpedHeight = false;
   double priority = 0.0;
   double meanEdgeM = 0.0; // priority payload as proposed
   double targetM = 0.0;

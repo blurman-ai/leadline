@@ -397,6 +397,10 @@ target_link_libraries(lines_first_lab PRIVATE leadline_lab)
 add_executable(naive_worst_probe tools/naive_worst_probe.cpp)
 target_link_libraries(naive_worst_probe PRIVATE leadline_lab)
 
+# --- #195: slope-line profile-warp evidence probe (measurement only, no surface modification) ---
+add_executable(slope_profile_probe tools/slope_profile_probe.cpp)
+target_link_libraries(slope_profile_probe PRIVATE leadline_lab)
+
 # --- lab: real DTM fixture -> sparse chart (trench_80 etc.) -------------------------
 add_executable(grid_to_chart tools/grid_to_chart.cpp)
 target_link_libraries(grid_to_chart PRIVATE leadline_lab)

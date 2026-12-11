@@ -1,0 +1,42 @@
+PROBE chart=data-local/crossband_typed/GR4APP12.chart scene= queries=2 corridor=300.0 length=1500.0 canonical_detail=inserted 4096: coarse-topo 4074, hormann-topo 22, pocket-topo 0, tension-heights nonP1 4095/4096, coplanar-p1 1, closedct 0/0, clamps 302/0, wall-nodes 14711, height-src dean 4074/coarse-p1 0/hormann 22/closed-pocket 0
+QUERY q=0 x=19877.00 y=21472.00 dir=0.9556,-0.2946 hits=4 snd=1/2 evdepth=[100.00,200.000000] baseMono=1 warpMono=1
+Z naive=171.045097 canonical=175.401460 base=170.694078 warp=178.489652 truth=154.000000 truthDist=0.4
+DELTA canonical-base=+4.707 canonical-warp=-3.088 warp-base=+7.796
+TRUTHERR naive=+17.045 canonical=+21.401 base=+16.694 warp=+24.490
+HSS strip=171.870 l1=100.00 l2=200.00 d1=945933.8 d2=370237.5 canonical-hss=+3.531
+POWER p=1.129 u=0.719 ctrl=6/364 mono=1 base=168.875 warp=158.372329 canonical-base=+6.526 canonical-warp=17.029131
+  PCTRL u=0.278 r=0.240 dist=1984.1 x=18171.4 y=20458.3
+  PCTRL u=0.357 r=0.262 dist=1326.1 x=19050.4 y=22509.0
+  PCTRL u=0.521 r=0.512 dist=359.8 x=19591.3 y=21253.2
+  PCTRL u=0.600 r=0.570 dist=566.6 x=19614.6 y=21974.1
+  PCTRL u=0.754 r=0.636 dist=1623.5 x=18668.0 y=20388.5
+  PCTRL u=0.877 r=0.884 dist=963.5 x=19196.2 y=20790.2
+ANCHORS depth kind s lateral wx wy
+     50.00 C    -548.7      0.0    19352.6    21633.7
+    100.00 C    -343.6      0.0    19548.6    21573.2
+    147.00 S    -208.5   -293.2    19591.3    21253.2
+    200.00 C     142.5      0.0    20013.1    21430.0
+QUERY q=1 x=18889.10 y=20955.90 dir=0.4655,-0.8850 hits=4 snd=1/2 evdepth=[100.00,200.000000] baseMono=1 warpMono=1
+Z naive=131.775138 canonical=132.906173 base=131.809025 warp=130.818269 truth=122.000000 truthDist=0.0
+DELTA canonical-base=+1.097 canonical-warp=+2.088 warp-base=-0.991
+TRUTHERR naive=+9.775 canonical=+10.906 base=+9.809 warp=+8.818
+HSS strip=131.802 l1=100.00 l2=200.00 d1=442153.8 d2=948182.9 canonical-hss=+1.104
+POWER p=1.228 u=0.318 ctrl=12/364 mono=0 base=124.498 warp=na canonical-base=+8.408 canonical-warp=na
+  PCTRL u=0.160 r=0.101 dist=1436.2 x=17636.8 y=21659.1
+  PCTRL u=0.203 r=0.101 dist=931.6 x=17962.2 y=20862.1
+  PCTRL u=0.205 r=0.355 dist=1576.8 x=17989.7 y=22251.1
+  PCTRL u=0.278 r=0.270 dist=873.3 x=18171.4 y=20458.3
+  PCTRL u=0.298 r=0.313 dist=1298.4 x=18321.4 y=19788.1
+  PCTRL u=0.317 r=0.415 dist=1978.2 x=17554.4 y=22416.0
+  PCTRL u=0.357 r=0.291 dist=1561.5 x=19050.4 y=22509.0
+  PCTRL u=0.521 r=0.541 dist=762.6 x=19591.3 y=21253.2
+  PCTRL u=0.583 r=0.730 dist=1929.0 x=18323.5 y=19111.6
+  PCTRL u=0.600 r=0.596 dist=1250.2 x=19614.6 y=21974.1
+  PCTRL u=0.754 r=0.660 dist=608.9 x=18668.0 y=20388.5
+  PCTRL u=0.877 r=0.893 dist=348.9 x=19196.2 y=20790.2
+ANCHORS depth kind s lateral wx wy
+     30.00 C    -278.0      0.0    18759.7    21201.9
+     50.00 C    -252.4      0.0    18771.6    21179.3
+    100.00 C    -158.9      0.0    18815.1    21096.5
+    187.00 S     289.6    194.7    19196.2    20790.2
+    200.00 C     340.5      0.0    19047.6    20654.5

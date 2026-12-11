@@ -28,20 +28,6 @@ using strip_detail::medianSoundingSpacingM;
 using strip_detail::stripWidthM;
 using strip_detail::triMeanEdgeM;
 
-// One strip's sounding-calibrated power-law profile (Dean 1991, u^p, with Shepard IDW local p).
-struct PowerSample
-{
-  double wx = 0.0;
-  double wy = 0.0;
-  double logP = 0.0;
-};
-
-struct StripPowerCal
-{
-  double medianLogP = 0.0;
-  std::vector<PowerSample> samples;
-};
-
 // World-metre normalized cross-strip coordinate u = d(i1) / (d(i1) + d(i2)), or -1 if unavailable.
 double worldStripU(const LevelLines &ll, int i1, int i2, const Point &p, const Quantizer &q)
 {
@@ -92,7 +78,7 @@ std::vector<StripPowerCal> buildPowerCal(const SparseChart &chart, const LevelLi
     {
       const double p = std::clamp(std::log(t) / std::log(u), 0.25, 3.0);
       out[static_cast<std::size_t>(i1)].samples.push_back(
-          PowerSample{q.toWorldX(s.pos.x), q.toWorldY(s.pos.y), std::log(p)});
+          PowerSample{q.toWorldX(s.pos.x), q.toWorldY(s.pos.y), std::log(p), u, t});
     }
   }
   for (StripPowerCal &cal : out)
@@ -203,7 +189,7 @@ InsertCandidate startCandidate(const ChartEvidence::State &s, const LiveCdt &tin
 }
 
 // Local power exponent p(x,y) by Shepard IDW over strip calibration soundings, regularized to the strip median.
-double localPowerAt(const StripPowerCal &cal, double wx, double wy, double widthM)
+double localPowerAtImpl(const StripPowerCal &cal, double wx, double wy, double widthM)
 {
   const double rad = std::max(2.0 * widthM, 2000.0);
   double wSum = 1.0;
@@ -220,6 +206,93 @@ double localPowerAt(const StripPowerCal &cal, double wx, double wy, double width
     }
   }
   return std::clamp(std::exp(lpSum / wSum), 0.35, 2.5);
+}
+
+struct WarpControl
+{
+  double u = 0.0;
+  double r = 0.0;
+  double distM = 0.0;
+  std::size_t index = 0;
+};
+
+struct WarpSelection
+{
+  std::vector<WarpControl> controls;
+  int conflicts = 0;
+};
+
+bool controlsConflict(const WarpControl &a, const WarpControl &b)
+{
+  constexpr double eps = 1e-9;
+  if (std::abs(a.u - b.u) <= eps)
+  {
+    return std::abs(a.r - b.r) > eps;
+  }
+  return (a.u < b.u && a.r > b.r + eps) || (a.u > b.u && a.r < b.r - eps);
+}
+
+bool conflictsWithAccepted(const std::vector<WarpControl> &accepted, const WarpControl &c)
+{
+  for (const WarpControl &a : accepted)
+  {
+    if (controlsConflict(a, c))
+    {
+      return true;
+    }
+  }
+  return false;
+}
+
+// Nearest-first consistent subset: local evidence defines the slope-line profile; a farther control that
+// cannot be monotone with already accepted nearer controls belongs to another local line/morphology.
+WarpSelection selectWarpControls(const StripPowerCal &cal, const StripPowerQuery &query, double power, double radiusM)
+{
+  std::vector<WarpControl> ordered;
+  for (std::size_t i = 0; i < cal.samples.size(); ++i)
+  {
+    const PowerSample &sp = cal.samples[i];
+    const double d = std::hypot(query.wx - sp.wx, query.wy - sp.wy);
+    if (d <= radiusM)
+    {
+      ordered.push_back(WarpControl{sp.u, std::pow(sp.t, 1.0 / power), d, i});
+    }
+  }
+  std::sort(ordered.begin(), ordered.end(), [](const WarpControl &a, const WarpControl &b)
+            { return a.distM != b.distM ? a.distM < b.distM : a.index < b.index; });
+  WarpSelection out;
+  for (const WarpControl &c : ordered)
+  {
+    if (conflictsWithAccepted(out.controls, c))
+    {
+      ++out.conflicts;
+    }
+    else
+    {
+      out.controls.push_back(c);
+    }
+  }
+  std::sort(out.controls.begin(), out.controls.end(),
+            [](const WarpControl &a, const WarpControl &b) { return a.u != b.u ? a.u < b.u : a.index < b.index; });
+  return out;
+}
+
+double warpCoordinateAt(const std::vector<WarpControl> &controls, double u)
+{
+  double pu = 0.0;
+  double pr = 0.0;
+  for (const WarpControl &c : controls)
+  {
+    if (u <= c.u)
+    {
+      const double a = c.u - pu > 1e-12 ? (u - pu) / (c.u - pu) : 0.0;
+      return pr + a * (c.r - pr);
+    }
+    pu = c.u;
+    pr = c.r;
+  }
+  const double a = 1.0 - pu > 1e-12 ? (u - pu) / (1.0 - pu) : 1.0;
+  return pr + a * (1.0 - pr);
 }
 
 // Weight of the strip profile relative to P1: 0 near charted soundings (so soundings stay undisturbed),
@@ -276,15 +349,17 @@ void applyProfileSpanHeight(ChartEvidence::State &s, int i1, const P1Triangle &t
   {
     return;
   }
-  const double pLoc = localPowerAt(s.powerCal[static_cast<std::size_t>(i1)], s.quant.toWorldX(cand.point.p.x),
-                                   s.quant.toWorldY(cand.point.p.y), need.widthM);
-  const double zProf = l1 + (l2 - l1) * std::pow(u, pLoc);
+  const double wx = s.quant.toWorldX(cand.point.p.x);
+  const double wy = s.quant.toWorldY(cand.point.p.y);
+  const StripPowerQuery profileQuery{wx, wy, u, need.widthM, s.sndSpacingM, l1, l2};
+  const StripWarpResult profile = stripPowerWarpAt(s.powerCal[static_cast<std::size_t>(i1)], profileQuery, s.params);
   const double alpha = soundingBlendAlpha(s, cand.point.p, need.widthM);
   const double zP1 = cand.point.z;
   cand.bracketLo = l1;
   cand.bracketHi = l2;
-  cand.point.z = std::clamp((1.0 - alpha) * zP1 + alpha * zProf, lo, hi);
+  cand.point.z = std::clamp((1.0 - alpha) * zP1 + alpha * profile.z, lo, hi);
   cand.stripProfileHeight = cand.point.z != zP1;
+  cand.stripWarpedHeight = profile.warped && cand.stripProfileHeight;
   cand.benefitM = isobathDefectM2(cand.point.z - zP1, need.widthM, need.gapM, need.meanEdgeM);
 }
 
@@ -900,6 +975,41 @@ FaceEvidenceDiagnostic ChartEvidence::diagnoseFace(const LiveCdt &tin, int face)
   out.coarse = diagnoseCoarse(*state_, tin, face, out);
   out.ear = diagnoseEar(*state_, tin, face, out);
   return out;
+}
+
+StripWarpResult stripPowerWarpAt(const StripPowerCal &cal, const StripPowerQuery &query, const SchedulerParams &params)
+{
+  StripWarpResult out;
+  out.power = localPowerAtImpl(cal, query.wx, query.wy, query.widthM);
+  out.r = std::clamp(query.u, 0.0, 1.0);
+  out.z = query.l1 + (query.l2 - query.l1) * std::pow(out.r, out.power);
+  if (!params.profileWarp || query.widthM <= 0.0 || query.u <= 0.0 || query.u >= 1.0)
+  {
+    return out;
+  }
+  const double scaleM = std::max(query.widthM, 2.0 * query.sndSpacingM);
+  const double radiusM = params.profileWarpRadiusFactor * scaleM;
+  if (radiusM <= 0.0)
+  {
+    return out;
+  }
+  const WarpSelection selection = selectWarpControls(cal, query, out.power, radiusM);
+  out.controls = static_cast<int>(selection.controls.size());
+  out.conflicts = selection.conflicts;
+  if (selection.controls.empty())
+  {
+    return out;
+  }
+  out.r = std::clamp(warpCoordinateAt(selection.controls, query.u), 0.0, 1.0);
+  out.z = query.l1 + (query.l2 - query.l1) * std::pow(out.r, out.power);
+  out.warped = std::abs(out.r - query.u) > 1e-12;
+  return out;
+}
+
+// Public measurement/shared entry point; the implementation stays beside the scheduler's calibration code.
+double localPowerAt(const StripPowerCal &cal, double wx, double wy, double widthM)
+{
+  return localPowerAtImpl(cal, wx, wy, widthM);
 }
 
 } // namespace leadline

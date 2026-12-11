@@ -933,6 +933,7 @@ struct GeomorphCtx
   const TensionSurfaceParams *params = nullptr;
   double effPower = 1.0;
   const AxisCorridor *corridor = nullptr; // eligible skeleton axes + half-widths (thalwegWeight > 0 only)
+  const std::vector<std::uint8_t> *sourceHeightEvidence = nullptr;
 };
 
 // Spatial index over the chart constraints of `in` (nearest-constraint queries for corridor widths).
@@ -1151,6 +1152,30 @@ void applyClosedContourTargets(const GeomorphCtx &gctx, const CotanGraph &g, con
   }
 }
 
+// Experimental #195: the strip-warp height of an inserted node is evidence about the position of its
+// isobath, not a radial depth pull. Keep it as a soft quadratic target so the elastic can reconcile it
+// with smoothness and contour-normal constraints; original chart vertices remain the only hard depths.
+void addProfileWarpGuidance(const GeomorphCtx &gctx, const CotanGraph &g, const std::vector<double> &zWorkInit,
+                            TensionSurfaceResult &out, FcPenalty &pen)
+{
+  if (gctx.params->profileWarpWeight <= 1e-9 || gctx.sourceHeightEvidence == nullptr)
+  {
+    return;
+  }
+  const std::vector<std::uint8_t> &evidence = *gctx.sourceHeightEvidence;
+  const double invL2 = 1.0 / std::max(1.0, g.medianEdgeM * g.medianEdgeM);
+  for (std::size_t i = static_cast<std::size_t>(out.stats.originalNodes); i < out.input.nodes.size(); ++i)
+  {
+    if (i >= evidence.size() || (evidence[i] & height_evidence::kProfileWarpedStrip) == 0)
+    {
+      continue;
+    }
+    const double wt = gctx.params->profileWarpWeight * g.rowSum[i] * invL2;
+    pen.diag[i] += wt;
+    pen.rhs[i] += wt * zWorkInit[i];
+  }
+}
+
 // Continue the measured exterior derivative into a closed single-rung pocket as a soft target.
 // The solve remains free to reconcile it with smoothness, contour-normal, bank, bracket, and DEPARE terms.
 void addClosedContourGuidance(const GeomorphCtx &gctx, const CotanGraph &g, TensionSurfaceResult &out, FcPenalty &pen)
@@ -1169,6 +1194,17 @@ void addClosedContourGuidance(const GeomorphCtx &gctx, const CotanGraph &g, Tens
     return;
   }
   applyClosedContourTargets(gctx, g, guide, out, pen);
+}
+
+void addHeightEvidenceGuidance(const GeomorphCtx &gctx, const CotanGraph &g, const std::vector<double> &zWorkInit,
+                               TensionSurfaceResult &out, FcPenalty &fc)
+{
+  addProfileWarpGuidance(gctx, g, zWorkInit, out, fc);
+  addClosedContourGuidance(gctx, g, out, fc);
+  if (gctx.params->bankWeight > 1e-9 || gctx.params->thalwegWeight > 1e-9)
+  {
+    addBankPitGuidance(gctx, g, out, fc);
+  }
 }
 
 void solveFieldInSpace(const GeomorphCtx &gctx, const CotanGraph &g, const std::vector<double> &zP1, double effPower,
@@ -1191,11 +1227,7 @@ void solveFieldInSpace(const GeomorphCtx &gctx, const CotanGraph &g, const std::
   }
   GeomorphCtx g2 = gctx;
   g2.effPower = effPower;
-  addClosedContourGuidance(g2, g, out, fc);
-  if (p.bankWeight > 1e-9 || p.thalwegWeight > 1e-9)
-  {
-    addBankPitGuidance(g2, g, out, fc);
-  }
+  addHeightEvidenceGuidance(g2, g, zWorkInit, out, fc);
   const double lt = std::max(1.0, p.tensionScale * g.medianEdgeM);
   const TensionSolveCfg cfg{&zeroCurv, &fc.diag, &fc.rhs, origN, 1.0 / (lt * lt), p.pcgIters};
   out.stats.pcgItersRun = solveTensionPcg(g, cfg, out.input.depth);
@@ -1317,6 +1349,7 @@ TensionSurfaceResult solveTensionSurface(const TensionOdtCache &cache, const Tin
   {
     const Quantizer q(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
     GeomorphCtx gctx{&baseTin, &chart, &q, &params};
+    gctx.sourceHeightEvidence = &cache.heightEvidence;
     AxisCorridor corridor;
     if (params.thalwegWeight > 1e-6)
     {

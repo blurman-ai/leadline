@@ -1,6 +1,10 @@
 # #195 — slope-line profile warp: heights from evidence position, not depth pulls
 
-**Status:** WIP. **Spawned from:** #191 plan-B (2026-12-11), doctrine DECISIONS 2026-12-11,
+**Status:** WIP. **Implementation checkpoint 2026-12-12:** the first default-off in-bracket warp is measured and FAILS the shape gate in its current allocation/integration form: GR4 hidden-rung 118.745→125.436 even at diagnostic soft weight 1, JP44 117.653→118.324, although several GR4 census truth errors improve. Do not continue to open-rung continuation or corpus promotion until allocation and the canonical height contract are fixed; see `backlog/glm/profile_warp/REPORT.md` implementation checkpoint. **Probe checkpoint 2026-12-11:** step 1 is positive but conditional; see
+`backlog/glm/profile_warp/REPORT.md`. Do not close as a negative: local normalized power-warp improved
+5/6 GR4 census reads (mean abs truth error 12.39→5.50 m where monotone) and the v1 y950 evidence-warp
+hit truth (25.437 vs 25.430). Implementation must solve local evidence support/conflict selection and
+open-rung allocation before the kill-criteria ladder. **Spawned from:** #191 plan-B (2026-12-11), doctrine DECISIONS 2026-12-11,
 dead-end JOURNEY 2026-12-11, literature digest `docs/refs/HYDROGRAPHIC_BANKS_DEPRESSIONS_DIGEST.md`
 (+ critical review §H). **Depends on:** nothing — master `05dbb36` is green and pushed.
 

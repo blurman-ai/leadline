@@ -1,0 +1,6 @@
+# Raw per-sounding records/plots and section tables are bulky regenerable measurement dumps;
+# REPORT.md plus the cited *.out summaries carry the verdict numbers.
+runs/
+*.log
+*.profile.tsv
+*.profile.tsv.anchors.tsv

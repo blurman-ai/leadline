@@ -1,0 +1,68 @@
+PROBE chart=data-local/crossband_typed/GR4APP12.chart scene= queries=6 corridor=300.0 length=1500.0 canonical_detail=inserted 4096: coarse-topo 4074, hormann-topo 22, pocket-topo 0, tension-heights nonP1 4095/4096, coplanar-p1 1, closedct 0/0, clamps 302/0, wall-nodes 14711, height-src dean 4074/coarse-p1 0/hormann 22/closed-pocket 0
+QUERY q=0 x=19877.00 y=21472.00 dir=0.9556,-0.2946 hits=4 snd=1/2 evdepth=[100.00,200.000000] baseMono=1 warpMono=1
+Z naive=171.045097 canonical=175.401460 base=170.694078 warp=178.489652 truth=154.000000 truthDist=0.4
+DELTA canonical-base=+4.707 canonical-warp=-3.088 warp-base=+7.796
+TRUTHERR naive=+17.045 canonical=+21.401 base=+16.694 warp=+24.490
+HSS strip=171.870 l1=100.00 l2=200.00 d1=945933.8 d2=370237.5 canonical-hss=+3.531
+ANCHORS depth kind s lateral wx wy
+     50.00 C    -548.7      0.0    19352.6    21633.7
+    100.00 C    -343.6      0.0    19548.6    21573.2
+    147.00 S    -208.5   -293.2    19591.3    21253.2
+    200.00 C     142.5      0.0    20013.1    21430.0
+QUERY q=1 x=19321.80 y=21711.70 dir=0.2892,0.9573 hits=7 snd=2/4 evdepth=[50.00,100.000000] baseMono=1 warpMono=0
+Z naive=89.154619 canonical=89.154619 base=89.701634 warp=na truth=51.000000 truthDist=0.0
+DELTA canonical-base=-0.547 canonical-warp=+nan warp-base=+nan
+TRUTHERR naive=+38.155 canonical=+38.155 base=+38.702 warp=+nan
+HSS strip=89.748 l1=50.00 l2=100.00 d1=158305.0 d2=40831.0 canonical-hss=-0.593
+ANCHORS depth kind s lateral wx wy
+     61.00 S    -552.7    295.3    18879.3    21268.0
+     30.00 C     -74.9      0.0    19300.1    21640.0
+     54.00 S     -70.9   -188.2    19481.4    21589.4
+     50.00 C     -56.9      0.0    19305.4    21657.3
+    100.00 C      14.8      0.0    19326.1    21725.8
+    200.00 C     723.8      0.0    19531.1    22404.6
+QUERY q=2 x=18745.60 y=20811.70 dir=0.5845,-0.8114 hits=5 snd=0/1 evdepth=[100.00,200.000000] baseMono=1 warpMono=1
+Z naive=139.694401 canonical=138.066907 base=139.139313 warp=139.139313 truth=130.000000 truthDist=0.0
+DELTA canonical-base=-1.072 canonical-warp=-1.072 warp-base=+0.000
+TRUTHERR naive=+9.694 canonical=+8.067 base=+9.139 warp=+9.139
+HSS strip=139.152 l1=100.00 l2=200.00 d1=532655.3 d2=827828.1 canonical-hss=-1.085
+ANCHORS depth kind s lateral wx wy
+     20.00 C    -691.7      0.0    18341.3    21372.9
+     30.00 C    -333.7      0.0    18550.5    21082.5
+     50.00 C    -283.9      0.0    18579.6    21042.1
+    100.00 C    -193.2      0.0    18632.7    20968.5
+    200.00 C     300.4      0.0    18921.2    20567.9
+QUERY q=3 x=19317.60 y=21033.80 dir=0.4638,-0.8859 hits=6 snd=1/3 evdepth=[100.00,200.000000] baseMono=1 warpMono=1
+Z naive=157.867568 canonical=161.610170 base=158.242898 warp=156.944235 truth=154.000000 truthDist=0.0
+DELTA canonical-base=+3.367 canonical-warp=+4.666 warp-base=-1.299
+TRUTHERR naive=+3.868 canonical=+7.610 base=+4.243 warp=+2.944
+HSS strip=158.286 l1=100.00 l2=200.00 d1=839142.7 d2=600546.0 canonical-hss=+3.324
+ANCHORS depth kind s lateral wx wy
+     20.00 C    -700.8      0.0    18992.5    21654.6
+     30.00 C    -412.3      0.0    19126.3    21399.1
+     50.00 C    -404.8      0.0    19129.9    21392.4
+    100.00 C    -302.1      0.0    19177.5    21301.5
+    187.00 S     159.5   -220.5    19196.2    20790.2
+    200.00 C     216.6      0.0    19418.1    20841.9
+QUERY q=4 x=18889.10 y=20955.90 dir=0.4655,-0.8850 hits=4 snd=1/2 evdepth=[100.00,200.000000] baseMono=1 warpMono=1
+Z naive=131.775138 canonical=132.906173 base=131.809025 warp=130.818269 truth=122.000000 truthDist=0.0
+DELTA canonical-base=+1.097 canonical-warp=+2.088 warp-base=-0.991
+TRUTHERR naive=+9.775 canonical=+10.906 base=+9.809 warp=+8.818
+HSS strip=131.802 l1=100.00 l2=200.00 d1=442153.8 d2=948182.9 canonical-hss=+1.104
+ANCHORS depth kind s lateral wx wy
+     30.00 C    -278.0      0.0    18759.7    21201.9
+     50.00 C    -252.4      0.0    18771.6    21179.3
+    100.00 C    -158.9      0.0    18815.1    21096.5
+    187.00 S     289.6    194.7    19196.2    20790.2
+    200.00 C     340.5      0.0    19047.6    20654.5
+QUERY q=5 x=19056.40 y=21012.60 dir=0.4142,-0.9102 hits=4 snd=1/3 evdepth=[100.00,200.000000] baseMono=1 warpMono=1
+Z naive=139.250424 canonical=139.958532 base=139.637676 warp=139.434065 truth=126.000000 truthDist=0.0
+DELTA canonical-base=+0.321 canonical-warp=+0.524 warp-base=-0.204
+TRUTHERR naive=+13.250 canonical=+13.959 base=+13.638 warp=+13.434
+HSS strip=139.610 l1=100.00 l2=200.00 d1=599761.4 d2=914389.3 canonical-hss=+0.348
+ANCHORS depth kind s lateral wx wy
+     30.00 C    -383.2      0.0    18897.7    21361.4
+     50.00 C    -326.6      0.0    18921.1    21309.9
+    100.00 C    -215.8      0.0    18967.0    21209.0
+    187.00 S     260.3     35.2    19196.2    20790.2
+    200.00 C     328.6      0.0    19192.5    20713.5

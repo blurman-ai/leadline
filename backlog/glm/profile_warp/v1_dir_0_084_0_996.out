@@ -1,0 +1,11 @@
+PROBE chart= scene=v1 queries=1 corridor=80.0 length=800.0 canonical_detail=inserted 1698: coarse-topo 1690, hormann-topo 8, pocket-topo 0, tension-heights nonP1 1595/1698, coplanar-p1 103, closedct 0/0, clamps 110/0, wall-nodes 16, height-src dean 411/coarse-p1 1279/hormann 8/closed-pocket 0
+QUERY q=0 x=415.42 y=950.00 dir=0.0840,0.9965 hits=2 snd=4/4 evdepth=[20.00,inf] baseMono=1 warpMono=0
+Z naive=20.000000 canonical=20.032575 base=na warp=na truth=25.429778 truthDist=-1.0
+HSS strip=18.828 l1=15.00 l2=20.00 d1=162580.4 d2=49777.5 canonical-hss=+1.205
+ANCHORS depth kind s lateral wx wy
+     15.00 C    -254.2      0.0      394.1      696.7
+     21.64 S    -246.2    -55.5      450.0      700.0
+     20.00 C    -207.4      0.0      398.0      743.3
+     23.19 S    -150.8      2.8      400.0      800.0
+     24.17 S    -100.9      7.0      400.0      850.0
+     24.79 S     -51.1     11.2      400.0      900.0

@@ -634,9 +634,9 @@ bool sameAudit(const std::vector<AuditRow> &a, const std::vector<AuditRow> &b)
     const AuditRow &y = b[i];
     if (x.step != y.step || x.serial != y.serial || x.kind != y.kind || x.owner != y.owner ||
         x.ownerVersion != y.ownerVersion || x.x != y.x || x.y != y.y || x.z != y.z || x.bracketLo != y.bracketLo ||
-        x.bracketHi != y.bracketHi || x.benefitM != y.benefitM || x.priority != y.priority ||
-        x.meanEdgeM != y.meanEdgeM || x.targetM != y.targetM || x.event != y.event || x.reason != y.reason ||
-        x.link != y.link)
+        x.bracketHi != y.bracketHi || x.benefitM != y.benefitM || x.stripWarpedHeight != y.stripWarpedHeight ||
+        x.priority != y.priority || x.meanEdgeM != y.meanEdgeM || x.targetM != y.targetM || x.event != y.event ||
+        x.reason != y.reason || x.link != y.link)
     {
       return false;
     }
@@ -867,6 +867,44 @@ LL_TEST(live_cdt_matches_rebuild_in_the_interior)
   band.merge(hullBand(rebuild));
   CHECK(interiorFaces(live, band) == interiorFaces(rebuild, band));
   CHECK(constraintEdges(live) == constraintEdges(rebuild));
+}
+
+LL_TEST(strip_power_warp_interpolates_evidence_positions_monotonically)
+{
+  StripPowerCal cal;
+  cal.medianLogP = 0.0;
+  cal.samples.push_back(PowerSample{0.0, 0.0, 0.0, 0.25, 0.45});
+  cal.samples.push_back(PowerSample{100.0, 0.0, 0.0, 0.75, 0.55});
+  SchedulerParams params;
+  params.profileWarp = true;
+  const StripPowerQuery query{50.0, 0.0, 0.6, 200.0, 10.0, 10.0, 20.0};
+  const StripWarpResult out = stripPowerWarpAt(cal, query, params);
+  CHECK(out.controls == 2);
+  CHECK(out.conflicts == 0);
+  CHECK(out.warped);
+  CHECK(std::abs(out.r - 0.52) < 1e-12);
+  CHECK(std::abs(out.z - 15.2) < 1e-9);
+  SchedulerParams off;
+  const StripWarpResult unwarped = stripPowerWarpAt(cal, query, off);
+  CHECK(!unwarped.warped);
+  CHECK(std::abs(unwarped.z - 16.0) < 1e-9);
+}
+
+LL_TEST(strip_power_warp_rejects_farther_ordering_conflicts)
+{
+  StripPowerCal cal;
+  cal.medianLogP = 0.0;
+  cal.samples.push_back(PowerSample{0.0, 0.0, 0.0, 0.20, 0.60});  // near control: deep relatively landward
+  cal.samples.push_back(PowerSample{30.0, 0.0, 0.0, 0.80, 0.40}); // farther control reverses the ordering
+  SchedulerParams params;
+  params.profileWarp = true;
+  const StripPowerQuery query{0.0, 0.0, 0.5, 100.0, 10.0, 10.0, 20.0};
+  const StripWarpResult out = stripPowerWarpAt(cal, query, params);
+  CHECK(out.controls == 1);
+  CHECK(out.conflicts == 1);
+  CHECK(out.warped);
+  CHECK(std::abs(out.r - 0.75) < 1e-12);
+  CHECK(std::abs(out.z - 17.5) < 1e-9);
 }
 
 LL_TEST(insert_scheduler_profile_spanning_invariants_and_determinism)

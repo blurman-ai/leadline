@@ -6,10 +6,62 @@
 
 #include "cdt_input.h"
 #include "chart.h"
+#include "interpolate/hormann_profile.h"
 #include "interpolate/insert_scheduler.h"
+#include "quantizer.h"
 
 namespace leadline
 {
+
+// Sounding-calibrated Dean power profile of one strip (shared by the scheduler and measurement probes).
+struct PowerSample
+{
+  double wx = 0.0;
+  double wy = 0.0;
+  double logP = 0.0;
+  double u = 0.0; // observed normalized cross-strip position
+  double t = 0.0; // observed normalized depth in the same strip
+};
+
+struct StripPowerCal
+{
+  double medianLogP = 0.0;
+  std::vector<PowerSample> samples;
+};
+
+[[nodiscard]] double worldStripU(const LevelLines &ll, int i1, int i2, const Point &p, const Quantizer &q);
+[[nodiscard]] std::vector<StripPowerCal> buildPowerCal(const SparseChart &chart, const LevelLines &ll,
+                                                       const Quantizer &q);
+[[nodiscard]] double localPowerAt(const StripPowerCal &cal, double wx, double wy, double widthM);
+
+// Query context of one point in one strip. Width and sounding spacing are chart-scale inputs of the
+// local support radius; levels normalize the power-profile height back to metres.
+struct StripPowerQuery
+{
+  double wx = 0.0;
+  double wy = 0.0;
+  double u = 0.0;
+  double widthM = 0.0;
+  double sndSpacingM = 0.0;
+  double l1 = 0.0;
+  double l2 = 0.0;
+};
+
+struct StripWarpResult
+{
+  double power = 1.0; // locally calibrated Dean exponent of the unwarped base profile
+  double r = 0.0;     // warped base-profile coordinate at the query point
+  double z = 0.0;     // resulting height in metres
+  int controls = 0;   // local evidence controls admitted into the monotone warp
+  int conflicts = 0;  // controls rejected because they violated monotone ordering
+  bool warped = false;
+};
+
+// Experimental #195 positional warp: piecewise-linear monotone remap r(u) through nearby sounding
+// evidence positions, evaluated through the same Dean power profile. A sounding supplies the position
+// at which its own isobath crosses the strip coordinate; it never pulls neighbouring depths radially.
+[[nodiscard]] StripWarpResult stripPowerWarpAt(const StripPowerCal &cal, const StripPowerQuery &query,
+                                               const SchedulerParams &params);
 
 // Height-evidence counters of the ported sources (candidate lifetime is in SchedulerStats).
 

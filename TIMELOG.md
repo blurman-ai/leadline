@@ -474,3 +474,7 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 | 2026-12-09 | #191 post-#192 typed-wall validation: typed reconversion of GR3CFQQK/GR5QQK01 (366 COASTLINE 0, zero SLCONS; truth 140 COASTLINE + 5 QUAY 3), exact GR3 controls byte-identical on typed inputs, blind-pit byte-identical, Debug ctest 2/2 | ~1h |
 | 2026-12-09 | #134 metric measurement: PROJ/Karney audit tool, contour-bbox recovery bug caught and fixed, 24/24 available real ENC cells measured; current worst 3.688 km, axis derivatives still 3.455 km, local TM mm on small cells but 7.494 m worst; Debug ctest 2/2 | ~3h |
 | 2026-12-09 | #194 CATSLC 4 linear-pier filter: shared ingest decision in both S-57 converters, explicit ignored-row/line accounting, ctest unit guard; AU439145 typed conversion keeps 8 non-linear/CATSLC 6 quay walls, crossing_audit 27→0; Debug ctest 3/3, lint green | ~0.5h |
+
+## 2026-12-12 session continuation
+
+- #195 implementation probe: added default-off monotone strip-warp machinery and evidence bit; measured GR4/JP44/US3 same-binary controls. Found canonical warm start erases scheduler free-node heights, added diagnostic soft-target hook to test height survival. Result: census improvements but JP44 and GR4 hidden-rung regress; current allocation/integration fails shape gate. Lint clean; Debug ctest 3/3 green.

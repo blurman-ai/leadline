@@ -280,9 +280,14 @@ std::uint8_t insertionEvidenceBits(const AuditRow &row)
   {
     return height_evidence::kClosedContourDerivative;
   }
-  return row.stripProfileHeight
-             ? height_evidence::kDeanStripProfile
-             : static_cast<std::uint8_t>(height_evidence::kCoarseP1 | height_evidence::kP1ResolutionOnly);
+  std::uint8_t out = row.stripProfileHeight
+                         ? height_evidence::kDeanStripProfile
+                         : static_cast<std::uint8_t>(height_evidence::kCoarseP1 | height_evidence::kP1ResolutionOnly);
+  if (row.stripWarpedHeight)
+  {
+    out |= height_evidence::kProfileWarpedStrip;
+  }
+  return out;
 }
 
 void assignCanonicalHeightEvidence(const InsertScheduler &sched, CanonicalSurface &surface)
@@ -381,6 +386,7 @@ TensionOdtCache canonicalHeightCache(const CanonicalSurface &surface)
   cache.initTin = surface.tin;
   cache.originalNodes = surface.originalNodeCount;
   cache.freeNodes = static_cast<int>(surface.input.nodes.size()) - surface.originalNodeCount;
+  cache.heightEvidence = surface.heightEvidence;
   for (int i = 0; i < surface.originalNodeCount; ++i)
   {
     const std::size_t idx = static_cast<std::size_t>(i);

@@ -3204,3 +3204,12 @@ truth probe), a pre-existing CDT walk hang on scalloped-hull constraints (#141 f
   mechanism existed. And the metric trap worth remembering: because sparse charts are shoal-biased,
   ANY systematic deepening is rewarded by the shape axis on average even when locally wrong by tens of
   metres — shape-axis improvement is not evidence of correctness for a depth-pulling mechanism.
+
+## 2026-12-12 — #195: candidate heights are not a canonical height source
+
+The first in-bracket implementation of the slope-line profile warp exposed a load-bearing pipeline fact:
+canonical insertion heights are overwritten by `harmonicWarmStart` before the tensioned PCG solve. Thus a
+height-source experiment cannot be evaluated by changing scheduler candidate heights alone. A default-off
+soft-target diagnostic made the warp visible in final heights and improved several GR4 census reads, but
+simultaneously degraded hidden-rung shape (JP44 117.65→118.32 even at weight 1; GR4 118.75→125.44). The
+negative belongs to the current allocation/integration path, not yet to the monotone slope-line doctrine.
