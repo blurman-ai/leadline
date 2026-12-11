@@ -717,22 +717,26 @@ int main(int argc, char **argv)
   {
     const double cx = args.profileCenterGiven ? args.profileCenterX : (x0 + x1) / 2;
     const double cy = args.profileCenterGiven ? args.profileCenterY : (y0 + y1) / 2;
-    // Direction: toward the nearest point of the deepest rung (downslope), so the section crosses
-    // the local isobath strike.
+    // Direction: toward the deeper rung of the centre's naive bracket (local downslope), so the
+    // section crosses the local isobath strike; fall back to the deepest rung outside the ladder.
     std::array<double, 2> dir{1.0, 0.0};
     const std::array<double, 2> pg{static_cast<double>(quant.toGrid(cx, cy).x),
                                    static_cast<double>(quant.toGrid(cx, cy).y)};
     std::array<double, 2> q{};
-    for (int i = static_cast<int>(ll.levels.size()) - 1; i >= 0; --i)
+    int downRung = static_cast<int>(ll.levels.size()) - 1;
+    const std::optional<double> zn = sampleDepth(nb.tin, nd, quant.toGrid(cx, cy), 0);
+    if (zn.has_value())
     {
-      if (!ll.nearestOnRung(i, pg, q))
-        continue;
-      const double dx = q[0] - pg[0], dy = q[1] - pg[1];
-      const double d = std::hypot(dx, dy);
-      if (d <= 0)
-        continue;
-      dir = {dx / d * quant.scaleX(), dy / d * quant.scaleY()}; // world-metre unit vector
-      break;
+      const int pair = rungPairAt(ll, *zn);
+      if (pair >= 0)
+        downRung = pair + 1;
+    }
+    if (ll.nearestOnRung(downRung, pg, q))
+    {
+      const double wxd = (q[0] - pg[0]) / quant.scaleX(), wyd = (q[1] - pg[1]) / quant.scaleY();
+      const double d = std::hypot(wxd, wyd);
+      if (d > 0)
+        dir = {wxd / d, wyd / d}; // world-metre unit vector
     }
     FILE *pf = std::fopen(args.profilePath.c_str(), "w");
     if (pf)
