@@ -107,13 +107,17 @@ Full per-chart blocks: `census/summary.md`; machine table: `census/summary.tsv`.
 | US3EC08M | tension | 94/0 | 16.74 | 188 305 | 87 841 | 0/0/0 |
 | JP44MONC | canonical | 14/0 | 9.36 | 17 108 | 6 863 | 0/0 |
 | JP44MONC | naive | 0 | 9.36 | 16 382 | 3 411 | 0/0 |
-| NO3B1208 | — | — | — | — | — | — |
+| NO3B1208 | canonical | 55/0 | 98.24 | 287 675 | 2 903 222 | 1/3/4 |
 
-NO3B1208 is absent: the chart's 25.8M-sample lattice did not finish a single cell in two independent
-attempts (naive overnight died silently before first output ~90 min in; canonical re-run pending at
-finalization time) — the instrument is too slow for this chart size, recorded as an instrumentation
-limitation, not a measurement. JP44/NO3 `tension` cells were deliberately descoped at finalization:
-tension is not the product surface and its rows do not change any verdict below.
+NO3B1208 is canonical-only: the 25.8M-sample lattice takes ~50 minutes per cell; the overnight naive
+died silently before first output, and the naive re-run was still in progress at finalization (the
+instrument self-computes the naive strip null for calibration internally, so the strip axis is
+controlled; the minima control is naive=0 by construction). The NO3 canonical row carries two
+first-in-corpus signals: 55 inserted strict minima (all snd-classified, but the classification radius
+is 5 761 m — nearly meaningless at that scale) and 2.9 M unexplained rung-sits, an order of magnitude
+beyond US3 — the deep Norwegian offshore is by far the worst rung-seeking chart in the corpus. Both
+need the per-site inspection nobody has done. JP44/NO3 `tension` cells were deliberately descoped at
+finalization: tension is not the product surface and its rows do not change any verdict below.
 
 Readings across the corpus:
 
