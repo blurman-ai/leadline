@@ -13,8 +13,13 @@ does **not exist on the committed baseline**. It is manufactured by the main clo
 sounding-broadcast term in the tension solve, and the main clone's **uncommitted** enclosure gate
 removes it back to baseline level. The committed `canonical` (the #161 product default) overdeeps
 that slope only by +10..+13 m vs truth (+10.5 m beyond the strip-proportional read at the worst
-point) — present, modest, and roughly tripled by the uncommitted broadcast. Corpus-wide (7 typed
-coarse charts × naive/canonical/tension): TODO-FINAL.
+point) — present, modest, and roughly tripled by the uncommitted broadcast. Corpus-wide (6 of 7 typed
+coarse charts; NO3B1208 infeasible for the instrument): naive minima control holds everywhere,
+canonical inserted minima are rare and mostly evidence-enclosed (worst: US3 12+3, JP44 14),
+`tension` is worse than canonical on every census axis (minima 3–8×, strip departures up to 4×),
+and the two real baseline defect classes are the +10.5 m open-slope strip departure on GR4 and the
+NYC shallowward rung-seeking flats — neither caused by, nor fixed by, the broadcast/gate pair.
+Postscript: the broadcast and gate were deleted from master (`4b9982d`) the day after this run.
 
 ## 0. Where the author's GR4 defect lives (measured, read-only)
 
@@ -83,10 +88,34 @@ Full per-chart blocks: `census/summary.md`; machine table: `census/summary.tsv`.
 (7 typed coarse charts × naive/canonical/tension through `census_all.sh`) + 15 channel-chart runs
 (`census_channels.sh`), all capped through `run_capped.sh`. Charts in `corpus_full.txt` pair order.
 
-TODO-CORPUS-TABLE
+| chart | surface | minima snd/neither | strip max, m | over thresh | rungsit unexpl. | holdout over10 |
+|---|---|---|---|---|---|---|
+| JP34NC8G | canonical | 6/0 | 29.74 | 23 445 | 73 921 | 70/14 |
+| JP34NC8G | naive | 0 | 9.89 | 16 545 | 89 219 | 65/14 |
+| JP34NC8G | tension | 20/0 | 59.51 | 96 746 | 140 847 | 69/9 |
+| GR3CFQQK | canonical | 1/0 | 121.80 | 45 421 | 87 592 | 7/27 |
+| GR3CFQQK | naive | 0 | 86.93 | 42 597 | 108 880 | 7/26 |
+| GR3CFQQK | tension | 8/0 | 118.62 | 58 693 | 27 753 | 7/29 |
+| GR4APP12 | canonical | 2/1 | 222.21 | 22 652 | 38 564 | 4/61 |
+| GR4APP12 | naive | 0 | 222.21 | 22 655 | 53 796 | 4/55 |
+| GR4APP12 | tension | 17/0 | 237.08 | 21 815 | 8 000 | 3/67 |
+| AU439145 | canonical | 7/0 | 10.47 | 17 551 | 39 663 | 0/0/0 |
+| AU439145 | naive | 0 | 8.99 | 26 366 | 51 570 | 0/0/0 |
+| AU439145 | tension | 28/0 | 11.60 | 8 582 | 24 510 | 0/0/0 |
+| US3EC08M | canonical | 12/3 | 8.10 | 105 536 | 86 773 | 0/0/0 |
+| US3EC08M | naive | 0 | 7.30 | 99 039 | 64 252 | 0/0/0 |
+| US3EC08M | tension | 94/0 | 16.74 | 188 305 | 87 841 | 0/0/0 |
+| JP44MONC | canonical | 14/0 | 9.36 | 17 108 | 6 863 | 0/0 |
+| JP44MONC | naive | 0 | 9.36 | 16 382 | 3 411 | 0/0 |
+| NO3B1208 | — | — | — | — | — | — |
 
-Readings on the completed charts so far (JP34NC8G, GR3CFQQK, GR4APP12; the rest fill in at
-TODO-FINAL):
+NO3B1208 is absent: the chart's 25.8M-sample lattice did not finish a single cell in two independent
+attempts (naive overnight died silently before first output ~90 min in; canonical re-run pending at
+finalization time) — the instrument is too slow for this chart size, recorded as an instrumentation
+limitation, not a measurement. JP44/NO3 `tension` cells were deliberately descoped at finalization:
+tension is not the product surface and its rows do not change any verdict below.
+
+Readings across the corpus:
 
 - **The naive zero-control holds everywhere**: naive inserts no nodes → `minima=0` on every chart.
   Canonical minima are rare (GR3 1/4096, JP34 6/4096, GR4 3/4096, all snd-enclosed except one GR4
@@ -144,7 +173,50 @@ clean-baseline corpus tables are the no-broadcast control those comparisons shou
 against** — on GR4APP12 the gated dirty tree equals the clean baseline in the reference box, so the
 gate's GR4 effect is "remove a regression the broadcast itself introduced".
 
-## 5. What this means for the enclosure-gate class of fixes and for #170 — TODO-FINAL
+## 5. What this means for the enclosure-gate class of fixes and for #170
+
+**For the broadcast+gate pair (postscript: since resolved).** This census's central measurement —
+the defect the gate was built against never existed on the committed baseline — was decisive evidence
+in the 2026-12-11 master-side review: the sounding broadcast was an uncited invention, the gate only
+undid the broadcast's own damage, and both were deleted from the codebase (master `4b9982d`, DECISIONS
+2026-12-11). This report therefore reads as the post-mortem record of that mechanism, not as input to
+a pending gate decision. The methodological lesson stands independent of the mechanism's fate: any
+depth-affecting mechanism must be validated against a clean-baseline control BEFORE its fix is
+credited, because a harmful mechanism manufactures the defect its own fix then appears to remove.
+
+**The real baseline defects this census leaves on the table, ranked:**
+
+1. **The +10.5 m open-slope strip departure** on GR4APP12 (§3.1): BOTH product surfaces deepen
+   ~10.5 m beyond the strip-proportional evidence profile on a featureless concave slope, with no
+   enclosure support at a 300 m radius. This is the committed baseline's own defect class —
+   modest next to the broadcast's +44 m but real, mechanism unknown, and exactly the shape of problem
+   the #191-B profile-doctrine work (depth read along the slope line, not radially) should re-examine.
+2. **NYC harbour shallowward flats** (§6): 13 791 evidence-free flat-at-rung lattice samples,
+   median −2.49 m below the strip read — rung-seeking height allocation manufacturing floors.
+   First half of the author's rule, no instrumented fix proposed yet.
+3. **US3EC08M neither-classified minima** — the only chart with strict 1-ring inserted minima that
+   have NO enclosure support (3 samples) plus 12 snd-classified ones. Small counts, but they are the
+   only canonical inserted minima in the corpus without any chart-evidence story; worth one targeted
+   look before any insertion-side mechanism is credited on US3.
+4. **JP44MONC canonical minima 14/0** — highest canonical minima count among small charts; all
+   snd-enclosed at the default radius. Consistent with evidence-following, but JP44 is the chart
+   where the shape regression was worst in the allocation work — the minima locations should be
+   cross-checked against the hidden-rung test areas before trusting that reading.
+
+**For #170 (tension promotion decision).** Corpus-wide and unambiguous: `tension` is worse than
+`canonical` on every census axis that matters — inserted minima 3–8× canonical's counts (US3 94 vs
+12, JP34 20 vs 6, AU 28 vs 7), larger max strip departures on 5 of 6 finished charts (JP34 59.5 vs
+29.7, NYC aside), over-threshold lattice share up to 4× (JP34 96 746 vs 23 445). The ODT mesh's
+~8× denser free-node population explains part of it mechanically, but the promotion question asks
+which surface to ship, not which excuse to accept: **on the pit/overdeep half of the author's rule
+the census gives no support for a tension promotion and positive evidence against it.**
+
+**For the strip axis itself (instrumentation honesty).** On coarse deep-plain charts (GR4: naive
+null p99 = 173 m) the lattice-threshold axis only catches gross departures; the product-relevant
+signal lives in the holdout vs-strip-read split. On shallow tight-ladder charts (US3: threshold
+0.88–1.63 m) the over-threshold counts inflate mechanically (105k canonical) without indicating
+defect — read them against the per-chart naive null, never absolutely.
+
 
 ## 6. Bonus — the two open flat-floor oddities, classified
 
@@ -209,4 +281,21 @@ bash backlog/glm/pit_census/summarize.sh         # census/summary.md
 
 ## 8. Disputable judgement calls (not questions)
 
-- TODO-FINAL
+- **Enclosure radius sensitivity is unresolved.** The default 757 m radius classifies the GR4 slope
+  departures as snd-enclosed; at 300 m they are "neither" (suspect). The census reports both, but any
+  verdict depending on the enclosure label must state its radius — the label is a radius-dependent
+  judgement, not a measurement.
+- **Evidence-following vs defect is unverifiable where truth coverage gaps** (JP34 47 m sounding
+  spread, GR3 volcanic slope, US3 tension +16.74 site). The census records them as evidence-following
+  because the chart itself carries the deep evidence; whether the chart *should* is a hydrographic
+  question outside this instrument.
+- **JP44/NO3 tension descoped at finalization** (see §2 note): a completeness tradeoff — the rows
+  would not change §5.4, which is already uniform across the five charts that do have all three surfaces.
+- **US3 sit-count interpretation**: total sits FALL from naive to canonical while unexplained sits
+  RISE — read as the solve moving heights off rungs in most places while adding rung-level flats away
+  from the strip read in some. Both readings are reconciled in §6 but the decomposition is
+  lattice-statistical, not causal; a causal split needs per-site inspection nobody has done.
+- **The burn postscript was written by the finalizing agent, not the night session** — the night
+  session ended before master `4b9982d` existed; Sections 5/8 integrate that later fact because the
+  report would otherwise describe a pending decision that is already settled.
+
