@@ -1,4 +1,4 @@
-# Pit/overdeep census summary (clean baseline 2c4411d)
+# Pit/overdeep census summary (clean baseline b70b7bb)
 
 ## AU439145 / canonical
 - BUILD surface=canonical detail=inserted 4096: coarse-topo 3941, hormann-topo 148, pocket-topo 7, tension-heights nonP1 4057/4096, coplanar-p1 39, closedct 2/7, clamps 26/0, wall-nodes 37297, height-src dean 3941/coarse-p1 0/hormann 148/closed-pocket 7
@@ -273,6 +273,26 @@
 - XCLUSTERS n=0
 
 ## NO3B1208 / canonical
+- BUILD surface=canonical detail=inserted 4096: coarse-topo 3714, hormann-topo 103, pocket-topo 279, tension-heights nonP1 4049/4096, coplanar-p1 47, closedct 64/279, clamps 20/0, wall-nodes 45795, height-src dean 3714/coarse-p1 0/hormann 103/closed-pocket 279
+- MINIMA surface=canonical inserted=4096 unmatched=0 minima=55 ring=0 snd=55 neither=0 sndRangeM=5761.0 ringsClosed=769
+- MINEVID bits=3 n=37
+- MINEVID bits=11 n=15
+- MINEVID bits=65 n=3
+- STRIPLATTICE lattice=25830645 maskedLand=10473988 noStrip=25751 noP1=0 step=25
+- STRIPCAL naive n=25804894 p50=0.03 p90=10.01 p99=30.09 max=98.24 -> threshold=30.09
+- STRIP surface=canonical n=25804894 p50=0.04 p90=9.60 p99=31.31 max=98.24 overThreshold=287675
+- RUNGSIT sits=3499288 stripJustified=595268 nearSounding=798 unexplained=2903222
+- SCLUSTERS n=4996
+- SCLUSTER rank=0 n=1490 worst=98.24 mean=62.18 bbox=92525,15525..94700,17050 worstAt=93850,15750 z=1099.85 lin=1001.61 truth=0.0 ring=0 snd=1490 neither=0
+- HOLDOUT truth=NO5D1211.chart surface=canonical n=402 inHull=402 meanAbs=15.43 p99=4.86 max=12.01 min=-79.00 over10=1 over20=0 under10=207
+- XCLUSTERS n=1
+- XCLUSTER rank=0 n=1 worst=12.01 mean=12.01 bbox=95240,22790..95240,22790 worstAt=95240,22790 z=77.01 lin=99.71 truth=65.0 ring=0 snd=1 neither=0
+- HOLDOUT truth=NO5D1311.chart surface=canonical n=253 inHull=253 meanAbs=12.90 p99=10.28 max=23.83 min=-74.27 over10=3 over20=1 under10=107
+- XCLUSTERS n=2
+- XCLUSTER rank=0 n=2 worst=23.83 mean=17.43 bbox=81406,100281..81761,100565 worstAt=81406,100281 z=57.83 lin=95.72 truth=34.0 ring=0 snd=2 neither=0
+- HOLDOUT truth=NO5E1209.chart surface=canonical n=431 inHull=431 meanAbs=13.68 p99=7.70 max=12.15 min=-57.00 over10=4 over20=0 under10=235
+- XCLUSTERS n=2
+- XCLUSTER rank=0 n=3 worst=12.15 mean=11.44 bbox=26337,2061..26583,2217 worstAt=26556,2061 z=13.75 lin=0.00 truth=1.6 ring=0 snd=3 neither=0
 
 ## NO3B1208 / naive
 
