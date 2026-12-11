@@ -252,3 +252,15 @@ DECISIONS 2026-12-11 and JOURNEY 2026-12-11. GLM's pit census finalized in branc
 departure, NYC rung-seeking flats, US3 neither-minima; tension worse than canonical on every census
 axis, evidence against #170 promotion. A doctrine audit of partial-enclosure crater deepening +
 hydrographic bank/depression sounding practice is commissioned as a docs/refs digest.
+
+## 2026-12-11 author refinement: extremum-cap shaping + fractal calibration (steps after B)
+
+Author, verbatim idea: apex of a reconstructed bank/pit must be neither sharp (cusp on the deepest
+sounding) nor a plateau — spline-rounded, with cap size proportional to the feature radius, exposed as
+a tunable; later, fractal calibration of roughness from the chart's own data. Literature anchors found
+the same day: cap-size ∝ feature radius ≈ Wood scale-dependent morphometry + geostatistical variogram
+range (form of rounding is parametric, amplitude still read from the evidence profile — the distinction
+that separates this from the dead radial crater); fractal calibration ≈ Burrough 1981 (Nature) /
+Mark & Aronson 1984 fractal dimension from variogram, power-variogram Kriging — measurable directly
+on the project's existing strip-profile forest. Ordered as: B1 profile warp → B2 extremum cap
+(spline rounding, radius-proportional, tunable) → B3 fractal roughness calibration.
