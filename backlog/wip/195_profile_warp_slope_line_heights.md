@@ -1,0 +1,61 @@
+# #195 — slope-line profile warp: heights from evidence position, not depth pulls
+
+**Status:** WIP. **Spawned from:** #191 plan-B (2026-12-11), doctrine DECISIONS 2026-12-11,
+dead-end JOURNEY 2026-12-11, literature digest `docs/refs/HYDROGRAPHIC_BANKS_DEPRESSIONS_DIGEST.md`
+(+ critical review §H). **Depends on:** nothing — master `05dbb36` is green and pushed.
+
+## Why
+
+Measured gaps nobody owns, all the same shape-class — depth must flow along slope lines and does not:
+
+1. GR4APP12 open slope: BOTH product surfaces carry a +10.5 m departure from the strip-proportional
+   read on a featureless concave slope (pit census, `glm/night-pit-census` b70b7bb).
+2. v1 natural channel: bed deeper than the last charted rung does NOT recover (honest pin in
+   densify_test — err down to −5.4 m at y950).
+3. v2 dredged channel: mid-reach residual −0.9 m (y450), inversion at y550.
+4. JP44 hidden-rung recon residual: 118.2 vs baseline-era 115.1 (allocation/height-evidence split
+   unresolved — measurement debt C of #191).
+
+## Doctrine (citation-locked, do not widen)
+
+- A sounding is evidence for the POSITION of isobaths on the slope line through it, never a depth
+  pull on neighbours (Inaba/Gousie monotone slope-line interpolation; Hörmann strip machinery).
+- Monotone continuation is the default; flattening needs evidence, not the other way round
+  (Ware 1998 anti-terrace; contours-always-close map reading — digest §H).
+- Partial wrap of an isobath licenses inward continuation and axis orientation — never amplitude.
+- Amplitude comes only from the evidence profile itself; uncertainty goes to the confidence field.
+- Extremum caps: spline-rounded, size ∝ feature radius (B2, after B1); fractal roughness calibration
+  from the chart's own strip-profile variograms (B3, after B2). Anchors: Wood scale morphometry,
+  geostatistical variogram range, Burrough 1981 / Mark & Aronson 1984.
+- FORBIDDEN shapes (recorded dead ends, do not re-propose): radial broadcast of depth values in any
+  kernel shape (burned 4b9982d); depth-class affinity weighting (measured, rejected); enclosure
+  octant gates feeding solve permissions (burned with the broadcast).
+
+## B1 experiment spec
+
+1. **Probe first** (no mechanism yet): extract slope-line profiles through the worst GR4 departure
+   sites and the v1 bowl — verify the monotone-warp hypothesis on data before writing solve code:
+   does the strip profile through the deep soundings, warped to pass through them, remove the
+   departure while keeping isobaths on evidence positions?
+2. **Implement as height-source modulation, not a solve penalty**: inserted free nodes on a slope
+   line get strip-profile heights warped to pass through sounding evidence positions (piecewise
+   monotone warp of the existing Hörmann/strip profile — the project already owns the strip
+   machinery; the warp must stay monotone by construction so pits are impossible).
+3. **Measure with kill criteria** (the experiment dies honestly if any fails):
+   - JP44 hidden-rung recon must beat 118.2 (weight-0 pin); target ≤ 115.1.
+   - US3 recon must not regress vs 170.x pin; GR4 open-slope strip departure must shrink below +5 m
+     at the census reference points.
+   - Depth guard corpus-wide: worst ratio ≤ 1.02 (the standing tripwire).
+   - v2 channel axis: no degradation of the 11.10–11.99 pin; v1: measurable improvement toward truth.
+4. **Corpus verification** through the established harness (backlog/glm/flat_floors/corpus pattern),
+   then the #161 promotion artifacts if it survives: holdout report + DECISIONS entry.
+
+## Rules for the implementing session
+
+- Debug builds, `ctest` green before every commit; small commits; `run_capped.sh` for heavy runs.
+- Do not weaken pins: v1/v2 tests are honest capability statements — improving them is welcome,
+  loosening is forbidden.
+- Clean-room tripwire is hot on this ticket: every non-trivial form needs a citation in GLOSSARY or
+  the digest; if you cannot cite it, STOP and record the gap instead of implementing.
+- If the probe (step 1) refutes the hypothesis, close the ticket with the negative result — that is
+  a legitimate outcome and saves the implementation cost.
