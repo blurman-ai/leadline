@@ -24,7 +24,8 @@
 //
 // usage: crossband_bench --coarse B4.chart --truth B5.chart [--variant
 // naive|canonical|canonicaltopo|strip|tension|oracle]
-//                        [--holdout L] [--iso-step M] [--sample-step M] [--records PATH] [--holdout-plot PATH]
+//                        [--holdout L] [--iso-step M] [--sample-step M] [--records PATH] [--iso-records PATH]
+//                        [--holdout-plot PATH]
 // --variant names are the #161 product registry entries; scheduler ablations are schema flags on
 // `canonical` (for example `--variant canonical --sched-coarse-only` is the P1 flip control). `canonicaltopo`
 // is a bench-only raw-topology diagnostic control outside the registry. `oracle` is not a surface method:
@@ -44,6 +45,7 @@
 #include <map>
 #include <numeric>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -122,12 +124,19 @@ struct Args
   std::string coarsePath;
   std::string truthPath;
   std::string variant = "naive";
-  double holdout = 0.0;        // --holdout L: hidden-isobath bench level (0 = middle charted rung)
-  bool holdoutBench = false;   // --holdout given: run the shape axis (the objective)
-  std::string recordsPath;     // --records PATH: per-truth-sounding table for the two-axis summarizer
-  std::string holdoutPlotPath; // --holdout-plot PATH: deterministic rows for plan crops + sections
-  double plotCenterX = -1.0;   // --plot-center X Y: fixed crop centre for cross-variant comparable renders
-  double plotCenterY = -1.0;   //   (negative = per-variant worst site, the bench default)
+  double holdout = 0.0;           // --holdout L: hidden-isobath bench level (0 = middle charted rung)
+  bool holdoutBench = false;      // --holdout given: run the shape axis (the objective)
+  std::string recordsPath;        // --records PATH: per-truth-sounding table for the two-axis summarizer
+  std::string isoRecordsPath;     // --iso-records PATH: per-sample truth-isobath table (A/B joins)
+  std::string sectionPath;        // --section X1 Y1 X2 Y2 PATH: surface + containing-face corners along a line
+  std::string holdoutSectionPath; // --holdout-section PATH: same line through the holdout (thinned) mesh
+  std::array<double, 4> section{};
+  double ladderMin = 0.0; // coarse ladder bounds, filled after the charts load
+  double ladderMax = 0.0;
+  std::string holdoutPlotPath;    // --holdout-plot PATH: deterministic rows for plan crops + sections
+  std::string holdoutRecordsPath; // --holdout-records PATH: per-sample hidden-rung deviation rows
+  double plotCenterX = -1.0;      // --plot-center X Y: fixed crop centre for cross-variant comparable renders
+  double plotCenterY = -1.0;      //   (negative = per-variant worst site, the bench default)
   double isoStep = 25.0;
   double sampleStep = 25.0;              // --sample-step M: hidden-rung deviation sampling step
   int oracleBudget = 1024;               // --oracle-budget N: hidden-rung oracle samples in the holdout bench
@@ -194,6 +203,26 @@ bool parseArgs(int argc, char **argv, Args &a)
     else if (arg == "--records" && i + 1 < argc)
     {
       a.recordsPath = argv[++i];
+    }
+    else if (arg == "--holdout-records" && i + 1 < argc)
+    {
+      a.holdoutRecordsPath = argv[++i];
+    }
+    else if (arg == "--iso-records" && i + 1 < argc)
+    {
+      a.isoRecordsPath = argv[++i];
+    }
+    else if (arg == "--section" && i + 5 < argc)
+    {
+      for (double &v : a.section)
+      {
+        v = std::atof(argv[++i]);
+      }
+      a.sectionPath = argv[++i];
+    }
+    else if (arg == "--holdout-section" && i + 1 < argc)
+    {
+      a.holdoutSectionPath = argv[++i];
     }
     else if (arg == "--iso-step" && i + 1 < argc)
     {
@@ -444,6 +473,279 @@ void isoDeviation(const std::vector<Segment> &recon, const std::vector<Segment> 
                devRecon.empty() ? 0.0 : sumReconToTruth / static_cast<double>(devRecon.size()), p95(devRecon));
   std::fprintf(stderr, "XB iso_dev truth_to_recon n=%d mean=%.3f p95=%.3f\n", nTruth,
                nTruth ? sumTruthToRecon / nTruth : 0.0, p95(devTruth));
+}
+
+// ---- Truth-isobath axis (#195 follow-up): the Band-5 chart's own isobaths, sampled where the truth chart
+// draws them (so the population is clipped to truth coverage by construction), evaluated on the variant
+// surface. err = z(variant) - level; horiz = |err| / local face slope, a local estimate of how far the
+// variant's level-L isobath sits from the truth isobath. Identical sample order for every variant of a
+// pair, so --iso-records tables join point by point (A/B between variants, no naive normalization).
+struct TruthIsoSample
+{
+  std::size_t idx = 0;
+  double level = 0.0;
+  double wx = 0.0;
+  double wy = 0.0;
+  double z = 0.0;
+  double err = 0.0;
+  double horiz = 0.0;
+  double pos = 0.0; // distance to the variant's own level isobath (extracted at level + kIsoPosEps), capped
+  bool bracketed = false;
+  bool affected = false;
+};
+
+struct TruthIsoCtx
+{
+  const Stage4Mesh *mesh = nullptr;
+  const strip_detail::SoundingGrid *steiner = nullptr;
+  double ladderMin = 0.0;
+  double ladderMax = 0.0;
+  int hint = 0;
+};
+
+// Magnitude of the P1 gradient of face f in metres of depth per world metre.
+double faceSlopeMag(const Stage4Mesh &mesh, int f)
+{
+  const Triangle &t = mesh.tin.ct.mesh.triangles[static_cast<std::size_t>(f)];
+  const std::vector<Point> &v = mesh.tin.ct.mesh.vertices;
+  const auto wx = [&](int i) { return mesh.quant.toWorldX(v[static_cast<std::size_t>(i)].x); };
+  const auto wy = [&](int i) { return mesh.quant.toWorldY(v[static_cast<std::size_t>(i)].y); };
+  const auto z = [&](int i) { return mesh.tin.depth[static_cast<std::size_t>(i)]; };
+  const double x21 = wx(t.b) - wx(t.a), x31 = wx(t.c) - wx(t.a);
+  const double y21 = wy(t.b) - wy(t.a), y31 = wy(t.c) - wy(t.a);
+  const double z21 = z(t.b) - z(t.a), z31 = z(t.c) - z(t.a);
+  const double det = x21 * y31 - x31 * y21;
+  if (std::abs(det) < 1e-12)
+  {
+    return 0.0;
+  }
+  return std::hypot((z21 * y31 - z31 * y21) / det, (x21 * z31 - x31 * z21) / det);
+}
+
+void sampleTruthPoint(TruthIsoCtx &ctx, double level, double wx, double wy, std::vector<TruthIsoSample> &out)
+{
+  const Stage4Mesh &mesh = *ctx.mesh;
+  const Point q = mesh.quant.toGrid(wx, wy);
+  const int f = locateFace(mesh.dcel, q, ctx.hint);
+  if (f < 0)
+  {
+    return;
+  }
+  ctx.hint = f;
+  TruthIsoSample s;
+  s.idx = out.size();
+  s.level = level;
+  s.wx = wx;
+  s.wy = wy;
+  s.z = baryDepth(mesh.tin, f, q);
+  s.err = s.z - level;
+  s.horiz = std::min(5000.0, std::abs(s.err) / std::max(1e-6, faceSlopeMag(mesh, f)));
+  s.bracketed = level >= ctx.ladderMin && level <= ctx.ladderMax;
+  s.affected = ctx.steiner->nearestWithinM(q, 150.0) <= 150.0;
+  out.push_back(s);
+}
+
+std::vector<TruthIsoSample> sampleTruthIsobaths(TruthIsoCtx &ctx, const SparseChart &truth, const Affine &aff,
+                                                double stepM)
+{
+  std::vector<TruthIsoSample> out;
+  for (const Contour &c : truth.contours)
+  {
+    if (c.level <= 0.0)
+    {
+      continue; // coastline datum: a wall in the coarse chart, not an interpolated isobath
+    }
+    for (const Segment &sg : c.segments)
+    {
+      const double ax = aff.sx * static_cast<double>(sg.a.x) / truth.scaleX + aff.tx;
+      const double ay = aff.sy * static_cast<double>(sg.a.y) / truth.scaleY + aff.ty;
+      const double bx = aff.sx * static_cast<double>(sg.b.x) / truth.scaleX + aff.tx;
+      const double by = aff.sy * static_cast<double>(sg.b.y) / truth.scaleY + aff.ty;
+      const int n = std::max(1, static_cast<int>(std::ceil(std::hypot(bx - ax, by - ay) / stepM)));
+      for (int k = 0; k < n; ++k)
+      {
+        const double t = static_cast<double>(k) / n;
+        sampleTruthPoint(ctx, c.level, ax + t * (bx - ax), ay + t * (by - ay), out);
+      }
+    }
+  }
+  return out;
+}
+
+struct TruthIsoStats
+{
+  int n = 0;
+  double meanAbs = 0.0;
+  double bias = 0.0;
+  double horizMean = 0.0;
+  double horizP50 = 0.0;
+  double horizP95 = 0.0;
+};
+
+TruthIsoStats truthIsoStats(const std::vector<TruthIsoSample> &v, bool affectedOnly)
+{
+  TruthIsoStats st;
+  std::vector<double> h;
+  for (const TruthIsoSample &s : v)
+  {
+    if (!s.bracketed || (affectedOnly && !s.affected))
+    {
+      continue;
+    }
+    ++st.n;
+    st.meanAbs += std::abs(s.err);
+    st.bias += s.err;
+    h.push_back(s.horiz);
+  }
+  if (st.n == 0)
+  {
+    return st;
+  }
+  st.meanAbs /= st.n;
+  st.bias /= st.n;
+  st.horizMean = std::accumulate(h.begin(), h.end(), 0.0) / static_cast<double>(h.size());
+  std::sort(h.begin(), h.end());
+  st.horizP50 = h[h.size() / 2];
+  st.horizP95 = h[static_cast<std::size_t>(std::ceil(0.95 * static_cast<double>(h.size()))) - 1];
+  return st;
+}
+
+void writeTruthIsoRecords(const std::string &path, const std::vector<TruthIsoSample> &v)
+{
+  std::ofstream os(path);
+  os << "idx\tlevel\twx\twy\tz\terr\thoriz\tbracketed\taffected\tpos\n";
+  for (const TruthIsoSample &s : v)
+  {
+    os << s.idx << '\t' << s.level << '\t' << s.wx << '\t' << s.wy << '\t' << s.z << '\t' << s.err << '\t' << s.horiz
+       << '\t' << (s.bracketed ? 1 : 0) << '\t' << (s.affected ? 1 : 0) << '\t' << s.pos << '\n';
+  }
+}
+
+// Positional truth-isobath metric: distance from each truth isobath sample to the variant surface's own isobath
+// of the same level. Extracted at level + kIsoPosEps so a flat face lying exactly at the level (a false terrace)
+// yields its deep edge as the isobath and is charged its width, instead of scoring a perfect depth match.
+constexpr double kIsoPosEps = 1e-3;
+constexpr double kIsoPosCapM = 5000.0;
+
+void assignIsobathDistances(const Stage4Mesh &mesh, std::vector<TruthIsoSample> &samples)
+{
+  std::map<double, std::vector<std::size_t>> byLevel;
+  for (std::size_t i = 0; i < samples.size(); ++i)
+  {
+    byLevel[samples[i].level].push_back(i);
+  }
+  for (const auto &[level, idx] : byLevel)
+  {
+    std::vector<std::pair<std::array<double, 2>, std::array<double, 2>>> segs;
+    for (const Segment &sg : toSegments(contourLevel(mesh.tin, level + kIsoPosEps)))
+    {
+      segs.push_back({{mesh.quant.toWorldX(sg.a.x), mesh.quant.toWorldY(sg.a.y)},
+                      {mesh.quant.toWorldX(sg.b.x), mesh.quant.toWorldY(sg.b.y)}});
+    }
+    SegmentIndex index;
+    index.build(segs);
+    for (const std::size_t i : idx)
+    {
+      std::array<double, 2> q{};
+      const std::array<double, 2> p{samples[i].wx, samples[i].wy};
+      samples[i].pos = index.nearest(p, q) ? std::min(kIsoPosCapM, std::hypot(q[0] - p[0], q[1] - p[1])) : kIsoPosCapM;
+    }
+  }
+}
+
+void reportIsobathDistances(const std::vector<TruthIsoSample> &samples)
+{
+  for (const bool affectedOnly : {false, true})
+  {
+    std::vector<double> d;
+    for (const TruthIsoSample &s : samples)
+    {
+      if (s.bracketed && (!affectedOnly || s.affected))
+      {
+        d.push_back(s.pos);
+      }
+    }
+    std::sort(d.begin(), d.end());
+    const double mean = d.empty() ? 0.0 : std::accumulate(d.begin(), d.end(), 0.0) / static_cast<double>(d.size());
+    std::fprintf(stderr, "XB truth_iso_pos scope=%s n=%zu mean_m=%.1f p50_m=%.1f p95_m=%.1f\n",
+                 affectedOnly ? "affected150" : "all", d.size(), mean, d.empty() ? 0.0 : d[d.size() / 2],
+                 d.empty() ? 0.0 : d[static_cast<std::size_t>(std::ceil(0.95 * static_cast<double>(d.size()))) - 1]);
+  }
+}
+
+void evalTruthIsobaths(const Stage4Mesh &mesh, const SparseChart &truth, const Affine &aff,
+                       const std::vector<Point> &inserted, const Args &args)
+{
+  std::vector<Sounding> steinerSnd;
+  for (const Point &p : inserted)
+  {
+    steinerSnd.push_back(Sounding{p, 0.0, SoundingRole::Cartographic});
+  }
+  const strip_detail::SoundingGrid steinerGrid(steinerSnd, mesh.quant, 50.0);
+  TruthIsoCtx ctx{&mesh, &steinerGrid, args.ladderMin, args.ladderMax, 0};
+  std::vector<TruthIsoSample> samples = sampleTruthIsobaths(ctx, truth, aff, args.isoStep);
+  assignIsobathDistances(mesh, samples);
+  reportIsobathDistances(samples);
+  for (const bool affectedOnly : {false, true})
+  {
+    const TruthIsoStats st = truthIsoStats(samples, affectedOnly);
+    std::fprintf(
+        stderr, "XB truth_iso scope=%s n=%d mean_abs=%.3f bias=%.3f horiz_mean=%.1f horiz_p50=%.1f horiz_p95=%.1f\n",
+        affectedOnly ? "affected150" : "all", st.n, st.meanAbs, st.bias, st.horizMean, st.horizP50, st.horizP95);
+  }
+  if (!args.isoRecordsPath.empty())
+  {
+    writeTruthIsoRecords(args.isoRecordsPath, samples);
+  }
+}
+
+using GridKeySet = std::set<std::pair<std::int64_t, std::int64_t>>;
+
+// One section row's face corners: inserted flag, depth and distance of each corner of face f.
+void writeFaceCorners(std::ofstream &os, const Stage4Mesh &mesh, const GridKeySet &ins, int f,
+                      const std::array<double, 2> &w)
+{
+  const Triangle &tri = mesh.tin.ct.mesh.triangles[static_cast<std::size_t>(f)];
+  for (const int vi : {tri.a, tri.b, tri.c})
+  {
+    const Point &v = mesh.tin.ct.mesh.vertices[static_cast<std::size_t>(vi)];
+    const double d = std::hypot(mesh.quant.toWorldX(v.x) - w[0], mesh.quant.toWorldY(v.y) - w[1]);
+    os << '\t' << (ins.count({v.x, v.y}) != 0 ? 1 : 0) << '\t' << mesh.tin.depth[static_cast<std::size_t>(vi)] << '\t'
+       << d;
+  }
+}
+
+// Diagnostic section (#195 GR4 dig): every 5 m along (x1,y1)->(x2,y2) the variant surface depth and the three
+// corners of the containing face (inserted or original, depth, distance), so a reader sees which vertex
+// carries the shape at that point.
+void writeSection(const Stage4Mesh &mesh, const std::vector<Point> &inserted, const Args &args)
+{
+  GridKeySet ins;
+  for (const Point &p : inserted)
+  {
+    ins.insert({p.x, p.y});
+  }
+  const auto &[x1, y1, x2, y2] = args.section;
+  const int n = std::max(1, static_cast<int>(std::ceil(std::hypot(x2 - x1, y2 - y1) / 5.0)));
+  std::ofstream os(args.sectionPath);
+  os << "s\twx\twy\tz\tc0_ins\tc0_z\tc0_d\tc1_ins\tc1_z\tc1_d\tc2_ins\tc2_z\tc2_d\n";
+  int hint = 0;
+  for (int k = 0; k <= n; ++k)
+  {
+    const double t = static_cast<double>(k) / n;
+    const double wx = x1 + t * (x2 - x1);
+    const double wy = y1 + t * (y2 - y1);
+    const Point q = mesh.quant.toGrid(wx, wy);
+    const int f = locateFace(mesh.dcel, q, hint);
+    if (f < 0)
+    {
+      continue;
+    }
+    hint = f;
+    os << t * std::hypot(x2 - x1, y2 - y1) << '\t' << wx << '\t' << wy << '\t' << baryDepth(mesh.tin, f, q);
+    writeFaceCorners(os, mesh, ins, f, {wx, wy});
+    os << '\n';
+  }
 }
 
 // ---- Stratified error diagnostics (enc_breakthrough): WHERE does the Band-5 error live? ----
@@ -731,6 +1033,19 @@ void emitHoldoutProfiles(std::FILE *out, const Stage4Mesh &fullMesh, const Stage
     {
       std::fprintf(out, "PROFILE %.4f %.5f %.5f %.4f %.4f\n", t * len, *zf, *zh, wx, wy);
     }
+  }
+}
+
+// Per-sample hidden-rung deviation (#195 local tuning): direction 0 = reconstruction -> hidden rung,
+// 1 = hidden rung -> reconstruction (positions fixed on the hidden rung, identical for every variant).
+void writeHoldoutRecords(const std::string &path, const StripBenchResult &bench, double stepM)
+{
+  std::ofstream os(path);
+  os << "dir\tbracketed\tx\ty\tdev\tcross\tu\twidth\n";
+  for (const StripProbeSample &s : probeStripSamples(bench, stepM))
+  {
+    os << s.direction << '\t' << (s.bracketed ? 1 : 0) << '\t' << s.x << '\t' << s.y << '\t' << s.devM << '\t'
+       << s.crossM << '\t' << s.u << '\t' << s.widthM << '\n';
   }
 }
 
@@ -1107,6 +1422,16 @@ int main(int argc, char **argv)
   evalSoundings(mesh, truth, aff, ladderMin, ladderMax);
   depareClampProbe(mesh, truth, coarse, aff);
   stratifySoundings(mesh, truth, coarse, aff, built.inserted, args);
+  {
+    Args isoArgs = args;
+    isoArgs.ladderMin = ladderMin;
+    isoArgs.ladderMax = ladderMax;
+    evalTruthIsobaths(mesh, truth, aff, built.inserted, isoArgs);
+  }
+  if (!args.sectionPath.empty())
+  {
+    writeSection(mesh, built.inserted, args);
+  }
 
   for (const double level : absent)
   {
@@ -1166,6 +1491,16 @@ int main(int argc, char **argv)
       if (!args.holdoutPlotPath.empty())
       {
         writeHoldoutPlot(args.holdoutPlotPath, coarse, mesh, bench, args.variant, args.plotCenterX, args.plotCenterY);
+      }
+      if (!args.holdoutSectionPath.empty())
+      {
+        Args secArgs = args;
+        secArgs.sectionPath = args.holdoutSectionPath;
+        writeSection(*bench.mesh, bench.steinerNodes, secArgs);
+      }
+      if (!args.holdoutRecordsPath.empty())
+      {
+        writeHoldoutRecords(args.holdoutRecordsPath, bench, args.sampleStep);
       }
     }
     else

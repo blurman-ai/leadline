@@ -1207,23 +1207,34 @@ void addHeightEvidenceGuidance(const GeomorphCtx &gctx, const CotanGraph &g, con
   }
 }
 
-void solveFieldInSpace(const GeomorphCtx &gctx, const CotanGraph &g, const std::vector<double> &zP1, double effPower,
-                       TensionSurfaceResult &out)
+// Height vectors of one solve: zP1 holds the solve input (originals exact, free nodes = proposal heights);
+// zRef is the reference the contour-slope penalty reads (#195: original-TIN P1 by default).
+struct SolveHeights
 {
+  const std::vector<double> *zP1 = nullptr;
+  const std::vector<double> *zRef = nullptr;
+  double effPower = 1.0;
+};
+
+void solveFieldInSpace(const GeomorphCtx &gctx, const CotanGraph &g, const SolveHeights &h, TensionSurfaceResult &out)
+{
+  const std::vector<double> &zP1 = *h.zP1;
+  const double effPower = h.effPower;
   const int origN = out.stats.originalNodes;
   const TensionSurfaceParams &p = *gctx.params;
   out.stats.usedDepthPower = effPower;
   transformPowerSpace(out.input.depth, zP1, origN, effPower, false);
   const std::vector<double> zWorkInit = out.input.depth;
+  std::vector<double> zRefWork = *h.zRef;
+  transformPowerSpace(zRefWork, zP1, origN, effPower, false);
   harmonicWarmStart(g, origN, p.harmonicWarmIters, out.input.depth);
   if (p.amleIters > 0)
     solveAmle(buildDistAdj(g, out.input.nodes, *gctx.q), origN, p.amleIters, out.input.depth);
-  const std::vector<bool> zeroCurv =
-      (p.navierContours || p.fcNormalWeight > 0.0) ? constrainedVertexMask(out.input, origN) : std::vector<bool>{};
+  const std::vector<bool> zeroCurv = p.navierContours ? constrainedVertexMask(out.input, origN) : std::vector<bool>{};
   FcPenalty fc{std::vector<double>(out.input.nodes.size(), 0.0), std::vector<double>(out.input.nodes.size(), 0.0)};
   if (p.fcNormalWeight > 0.0)
   {
-    fc = buildFcPenalty(g, out.input, *gctx.q, zWorkInit, p);
+    fc = buildFcPenalty(g, out.input, *gctx.q, zRefWork, p);
   }
   GeomorphCtx g2 = gctx;
   g2.effPower = effPower;
@@ -1268,14 +1279,36 @@ std::optional<DepareIndex> buildDepareClampIndex(const SparseChart &chart, const
   return DepareIndex(filtered, q, std::max(250.0, 2.5 * medianEdgeM));
 }
 
-void clampAndAuditFreeDepths(TensionSurfaceResult &out, const std::vector<double> &zP1,
-                             const std::vector<double> &levels, const std::optional<DepareIndex> &depare)
+// Barycentric P1 of every free node on the original chart TIN (originals keep their own depth). A node
+// outside the original hull keeps its proposal height.
+std::vector<double> originalTinP1(const GeomorphCtx &gctx, const TensionSurfaceResult &out)
+{
+  std::vector<double> z = out.input.depth;
+  const Dcel dcel = buildDcel(gctx.baseTin->ct);
+  int hint = 0;
+  for (std::size_t i = static_cast<std::size_t>(out.stats.originalNodes); i < z.size(); ++i)
+  {
+    const int f = locateFace(dcel, out.input.nodes[i], hint);
+    if (f >= 0)
+    {
+      hint = f;
+      z[i] = baryDepth(*gctx.baseTin, f, out.input.nodes[i]);
+    }
+  }
+  return z;
+}
+
+// Clamp against the bracket of zRef; the coplanarity audit always measures departure from the original-TIN P1
+// (#195: a proposal height is not P1, so comparing against it misreports shape coverage).
+void clampAndAuditFreeDepths(TensionSurfaceResult &out, const std::vector<double> &zRef,
+                             const std::vector<double> &trueP1, const std::vector<double> &levels,
+                             const std::optional<DepareIndex> &depare)
 {
   const ClampCtx ctx{&levels, &depare, &out.stats};
   for (std::size_t i = static_cast<std::size_t>(out.stats.originalNodes); i < out.input.depth.size(); ++i)
   {
-    clampOneFreeVertex(out.input.nodes[i], zP1[i], ctx, out.input.depth[i]);
-    if (std::abs(out.input.depth[i] - zP1[i]) <= height_evidence::kCoplanarEpsM)
+    clampOneFreeVertex(out.input.nodes[i], zRef[i], ctx, out.input.depth[i]);
+    if (std::abs(out.input.depth[i] - trueP1[i]) <= height_evidence::kCoplanarEpsM)
     {
       ++out.stats.coplanarFreeNodes;
       out.heightEvidence[i] |= height_evidence::kP1ResolutionOnly;
@@ -1290,8 +1323,10 @@ void clampAndAuditFreeDepths(TensionSurfaceResult &out, const std::vector<double
 void solveAndClampDepths(const GeomorphCtx &gctx, const ConstrainedTriangulation &ct, TensionSurfaceResult &out)
 {
   const int origN = out.stats.originalNodes;
+  const std::vector<double> trueP1 = originalTinP1(gctx, out);
   const std::vector<double> zP1 = out.input.depth;
   const TensionSurfaceParams &p = *gctx.params;
+  const std::vector<double> &zRef = p.referenceFromOriginals ? trueP1 : zP1;
   CotanGraph g = buildCotanGraph(out.tin, landFaceMask(out.tin, *gctx.chart), *gctx.q);
   if (p.anisoGain > 1e-6)
     applyStrikeAnisotropy(out.input, *gctx.q, p.anisoGain, g);
@@ -1300,11 +1335,11 @@ void solveAndClampDepths(const GeomorphCtx &gctx, const ConstrainedTriangulation
   out.stats.medianEdgeM = g.medianEdgeM;
   const std::vector<double> levels = strip_detail::ladderLevels(*gctx.chart);
   const bool useAdaptive = p.adaptiveDepthPower && std::abs(p.depthPower - 1.0) <= 1e-6;
-  const double effPower = useAdaptive ? estimateAdaptiveDepthPower(g, out.input, *gctx.q, zP1, levels) : p.depthPower;
+  const double effPower = useAdaptive ? estimateAdaptiveDepthPower(g, out.input, *gctx.q, zRef, levels) : p.depthPower;
   initializeHeightEvidence(out, origN);
-  solveFieldInSpace(gctx, g, zP1, effPower, out);
+  solveFieldInSpace(gctx, g, SolveHeights{&zP1, &zRef, effPower}, out);
   const std::optional<DepareIndex> depare = buildDepareClampIndex(*gctx.chart, *gctx.q, p.depareClamp, g.medianEdgeM);
-  clampAndAuditFreeDepths(out, zP1, levels, depare);
+  clampAndAuditFreeDepths(out, zRef, trueP1, levels, depare);
   out.tin = buildTinField(ct, out.input.depth);
 }
 
