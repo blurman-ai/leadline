@@ -264,8 +264,7 @@ SparseChart buildVerifChart(const TruthField &truth, const VerifSeabedParams &p,
       const double depth = verifSeabedDepth(p, p.slopeSoundingX, y);
       if (depth >= p.nearshoreNoSoundingDepth)
       {
-        pushUnique(chart.soundings,
-                   Sounding{quant.toGrid(p.slopeSoundingX, y), depth, SoundingRole::Cartographic});
+        pushUnique(chart.soundings, Sounding{quant.toGrid(p.slopeSoundingX, y), depth, SoundingRole::Cartographic});
       }
     }
   }

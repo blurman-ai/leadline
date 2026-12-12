@@ -9,11 +9,11 @@
 #include "geomorph/skeleton.h"
 #include "interpolate/sample.h"
 #include "interpolate/tension_surface.h"
-#include "validate/lab_scene.h"
 #include "quantizer.h"
 #include "seabed_verif.h"
 #include "test_harness.h"
 #include "truth_field.h"
+#include "validate/lab_scene.h"
 
 using namespace leadline;
 
@@ -461,9 +461,9 @@ LL_TEST(verif_v2_open_slope_has_no_depth_broadcast)
       const std::optional<double> zc = sampleDepth(canonical.tin, canonicalDcel, p);
       REQUIRE(zn.has_value() && zc.has_value());
       const double truth = verifSeabedDepth(vp, x, y);
-      CHECK(*zc < truth + 0.5);  // no spurious deepening beyond half a metre
-      CHECK(*zc < *zn + 0.5);    // canonical must not dive below the naive slope read
-      CHECK(*zc > truth - 0.6);  // and the slope itself stays reconstructed
+      CHECK(*zc < truth + 0.5); // no spurious deepening beyond half a metre
+      CHECK(*zc < *zn + 0.5);   // canonical must not dive below the naive slope read
+      CHECK(*zc > truth - 0.6); // and the slope itself stays reconstructed
     }
   }
 }
