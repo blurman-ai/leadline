@@ -31,10 +31,14 @@ struct TensionSurfaceParams
   double fcNormalWeight = 4.0;      // P1: Fritsch-Carlson (1980) monotone contour-normal penalty weight
   double closedContourWeight = 4.0; // derivative continuation inside closed single-rung contour pockets
   double profileWarpWeight = 0.0;   // experimental #195 soft target for monotone positional strip-warp heights
-  double planCurvGain = -0.5;       // P3 (-0.5 open coast) / P9 (+0.5 river bend): signed plan-curvature modulation
-  double anisoGain = 1.0;           // P8: Merwade et al. (2006) along-contour-strike cotangent conductance boost
-  double bankWeight = 0.0;          // P5 (opt-in): Wood (1996) / IHO S-4 shoal-biased bank dome guidance weight
-  double thalwegWeight = 0.0;       // P6+P7 (opt-in): Thibault & Gold (2000) / Prasad (1997) skeleton axis guidance
+  // #195 height contract: the depth-power estimate, the Fritsch-Carlson contour-slope penalty and the strip
+  // clamp bracket read the original-chart TIN (barycentric P1 at free nodes), never scheduler proposal heights.
+  // Proposal heights remain only the PCG initial guess and the explicit opt-in profile-warp soft target.
+  bool referenceFromOriginals = true;
+  double planCurvGain = -0.5; // P3 (-0.5 open coast) / P9 (+0.5 river bend): signed plan-curvature modulation
+  double anisoGain = 1.0;     // P8: Merwade et al. (2006) along-contour-strike cotangent conductance boost
+  double bankWeight = 0.0;    // P5 (opt-in): Wood (1996) / IHO S-4 shoal-biased bank dome guidance weight
+  double thalwegWeight = 0.0; // P6+P7 (opt-in): Thibault & Gold (2000) / Prasad (1997) skeleton axis guidance
   // P6 corridor gate (opt-in, 0 = off): largest flat-corridor half-width (world m) that still earns the
   // thalweg axis boost / channel-pit lift. Wider corridors are treated as bay flats, not channels.
   double thalwegMaxCorridorM = 0.0;

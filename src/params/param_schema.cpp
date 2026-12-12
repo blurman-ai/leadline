@@ -97,6 +97,10 @@ const std::vector<ParamSpec> kSchema = {
      "experimental soft target weight for positional strip-warp insertion heights", "project:195", "",
      ParamType::Double, ParamGroup::Tension, offsetof(TensionSurfaceParams, profileWarpWeight), 0.0, 1000.0, false, 0.0,
      0.0, 0.0, 0},
+    {"referenceFromOriginals", "--tension-ref-originals", "", "bool",
+     "depth power, contour-slope penalty and clamp bracket read original-TIN P1, not scheduler proposal heights",
+     "project:195", "", ParamType::Bool, ParamGroup::Tension, offsetof(TensionSurfaceParams, referenceFromOriginals),
+     0.0, 1.0, false, 0.0, 0.0, 0.0, 0},
     {"navierContours", "--tension-navier-contours", "", "bool", "zero normal curvature at constrained contour vertices",
      "P1", "Primary geomorphology", ParamType::Bool, ParamGroup::Tension,
      offsetof(TensionSurfaceParams, navierContours), 0.0, 1.0, true, 0.0, 1.0, 1.0, 0},
@@ -821,7 +825,9 @@ std::string canonicalSurfaceParamsJson(surface::SurfaceMethod method, const Surf
   out << "{\"densify\":" << canonicalParamsJson(params.densify);
   if (method == surface::SurfaceMethod::Canonical)
     out << ",\"scheduler\":" << canonicalParamsJson(params.scheduler);
-  if (method == surface::SurfaceMethod::Tension)
+  // Canonical heights are solved by the tension surface on the scheduler topology (#191), so its
+  // provenance must cover the tension group too; otherwise different height solves share one hash.
+  if (method == surface::SurfaceMethod::Canonical || method == surface::SurfaceMethod::Tension)
     out << ",\"tension\":" << canonicalParamsJson(params.tension);
   out << '}';
   return out.str();
