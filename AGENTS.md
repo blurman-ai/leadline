@@ -419,5 +419,13 @@ stage model:
   never declare a stage passed on a render you haven't applied the §"Self-checking conclusions"
   skeptic pass to first.
 
+- **`master` takes changes only through a PR (branch protection since 2026-12-12).** Direct pushes
+  are rejected, admins included. A PR merges once the required checks are green: clang-format-18,
+  Build & test (gcc-13), Build & test (clang-18), Release build & test (gcc-13, labs on); no review
+  is required. Docs-only changes go through a PR too. Never weaken the protection to land a change.
+- **Worktrees live inside the clone: `.worktrees/<name>`** (ignored via `.git/info/exclude`), e.g.
+  `git worktree add .worktrees/195-pr -b t/195-pr origin/master`. Never create sibling directories
+  in `~/projects/`; remove the worktree once its branch is merged.
+
 > The full archcheck style/quality canon lives in its `docs/code_style.md` and
 > `docs/code_quality.md` — consult them if this file isn't specific enough on a point.
