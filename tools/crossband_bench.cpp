@@ -25,6 +25,7 @@
 // usage: crossband_bench --coarse B4.chart --truth B5.chart [--variant
 // naive|canonical|canonicaltopo|strip|tension|oracle]
 //                        [--holdout L] [--iso-step M] [--sample-step M] [--records PATH] [--iso-records PATH]
+//                        [--iso-lines PATH]
 //                        [--holdout-plot PATH]
 // --variant names are the #161 product registry entries; scheduler ablations are schema flags on
 // `canonical` (for example `--variant canonical --sched-coarse-only` is the P1 flip control). `canonicaltopo`
@@ -128,6 +129,7 @@ struct Args
   bool holdoutBench = false;      // --holdout given: run the shape axis (the objective)
   std::string recordsPath;        // --records PATH: per-truth-sounding table for the two-axis summarizer
   std::string isoRecordsPath;     // --iso-records PATH: per-sample truth-isobath table (A/B joins)
+  std::string isoLinesPath;       // --iso-lines PATH: the variant's own isobath segments read by the positional metric
   std::string sectionPath;        // --section X1 Y1 X2 Y2 PATH: surface + containing-face corners along a line
   std::string holdoutSectionPath; // --holdout-section PATH: same line through the holdout (thinned) mesh
   std::array<double, 4> section{};
@@ -211,6 +213,10 @@ bool parseArgs(int argc, char **argv, Args &a)
     else if (arg == "--iso-records" && i + 1 < argc)
     {
       a.isoRecordsPath = argv[++i];
+    }
+    else if (arg == "--iso-lines" && i + 1 < argc)
+    {
+      a.isoLinesPath = argv[++i];
     }
     else if (arg == "--section" && i + 5 < argc)
     {
@@ -627,8 +633,16 @@ void writeTruthIsoRecords(const std::string &path, const std::vector<TruthIsoSam
 constexpr double kIsoPosEps = 1e-3;
 constexpr double kIsoPosCapM = 5000.0;
 
-void assignIsobathDistances(const Stage4Mesh &mesh, std::vector<TruthIsoSample> &samples)
+// With `linesPath` set, the isobath segments of every level are written there (level, x1, y1, x2, y2, world
+// metres): the geometry the positional metric reads, so it can be looked at next to the truth isobaths.
+void assignIsobathDistances(const Stage4Mesh &mesh, std::vector<TruthIsoSample> &samples, const std::string &linesPath)
 {
+  std::ofstream lines;
+  if (!linesPath.empty())
+  {
+    lines.open(linesPath);
+    lines << "level\tx1\ty1\tx2\ty2\n";
+  }
   std::map<double, std::vector<std::size_t>> byLevel;
   for (std::size_t i = 0; i < samples.size(); ++i)
   {
@@ -641,6 +655,11 @@ void assignIsobathDistances(const Stage4Mesh &mesh, std::vector<TruthIsoSample> 
     {
       segs.push_back({{mesh.quant.toWorldX(sg.a.x), mesh.quant.toWorldY(sg.a.y)},
                       {mesh.quant.toWorldX(sg.b.x), mesh.quant.toWorldY(sg.b.y)}});
+    }
+    for (const auto &sg : segs)
+    {
+      lines << level << '\t' << sg.first[0] << '\t' << sg.first[1] << '\t' << sg.second[0] << '\t' << sg.second[1]
+            << '\n';
     }
     SegmentIndex index;
     index.build(segs);
@@ -684,7 +703,7 @@ void evalTruthIsobaths(const Stage4Mesh &mesh, const SparseChart &truth, const A
   const strip_detail::SoundingGrid steinerGrid(steinerSnd, mesh.quant, 50.0);
   TruthIsoCtx ctx{&mesh, &steinerGrid, args.ladderMin, args.ladderMax, 0};
   std::vector<TruthIsoSample> samples = sampleTruthIsobaths(ctx, truth, aff, args.isoStep);
-  assignIsobathDistances(mesh, samples);
+  assignIsobathDistances(mesh, samples, args.isoLinesPath);
   reportIsobathDistances(samples);
   for (const bool affectedOnly : {false, true})
   {
