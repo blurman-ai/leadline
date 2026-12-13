@@ -15,22 +15,27 @@ namespace leadline
 // 1990, Geophysics 55(3):293-305; Bobenko & Springborn 2007 cotangent Laplacian; Chen & Xu 2004 ODT).
 struct TensionSurfaceParams
 {
-  double densityFactor = 2.0;       // target linear density multiplier over local source chart spacing
-  double minSpacingM = 50.0;        // lower floor on free-vertex spacing (world m)
-  double maxSpacingM = 350.0;       // upper cap on free-vertex spacing inside wide strips (world m)
-  int maxFreeNodes = 40000;         // global cap on inserted free vertices (scales spacing up if exceeded)
-  int odtIters = 3;                 // ODT/Lloyd vertex-relocation passes on free vertices only
-  int harmonicWarmIters = 150;      // harmonic warm-start sweeps before biharmonic PCG
-  int pcgIters = 250;               // preconditioned conjugate gradient iterations for tensioned spline
-  double tensionScale = 2.5;        // dimensionless tension length L_t = tensionScale * medianEdgeM
-  bool depareClamp = true;          // tighten free-vertex brackets by containing DEPARE [DRVAL1, DRVAL2]
-  bool navierContours = true;       // P1: zero curvature (Delta z = 0) at constrained contour vertices
-  int amleIters = 0;                // P12 (opt-in): Oberman (2005) / Almansa et al. (2002) AMLE relaxation passes
-  double depthPower = 1.0;          // P2: Dean (1991) explicit power w = z^p (overrides adaptiveDepthPower when != 1)
-  bool adaptiveDepthPower = true;   // P10: estimate chart depthPower in [1.0, 1.7] from contour slope ratios
-  double fcNormalWeight = 4.0;      // P1: Fritsch-Carlson (1980) monotone contour-normal penalty weight
-  double closedContourWeight = 4.0; // derivative continuation inside closed single-rung contour pockets
-  double profileWarpWeight = 0.0;   // experimental #195 soft target for monotone positional strip-warp heights
+  double densityFactor = 2.0;  // target linear density multiplier over local source chart spacing
+  double minSpacingM = 50.0;   // lower floor on free-vertex spacing (world m)
+  double maxSpacingM = 350.0;  // upper cap on free-vertex spacing inside wide strips (world m)
+  int maxFreeNodes = 40000;    // global cap on inserted free vertices (scales spacing up if exceeded)
+  int odtIters = 3;            // ODT/Lloyd vertex-relocation passes on free vertices only
+  int harmonicWarmIters = 150; // harmonic warm-start sweeps before biharmonic PCG
+  int pcgIters = 250;          // preconditioned conjugate gradient iterations for tensioned spline
+  double tensionScale = 2.5;   // dimensionless tension length L_t = tensionScale * medianEdgeM
+  bool depareClamp = true;     // tighten free-vertex brackets by containing DEPARE [DRVAL1, DRVAL2]
+  bool navierContours = true;  // P1: zero curvature (Delta z = 0) at constrained contour vertices
+  // #195: release contour vertices where the chart's own P1 slope continues across the contour. Off =
+  // every constrained vertex is a hinge (Stage-4 behaviour). On = a contour vertex loses the hinge when
+  // some incident chart-contour edge has a near-C1 P1 gradient across it (world-unit gradients).
+  bool contourKinkHinges = false;
+  double contourHingeKinkRatio = 0.5; // release when |g1 - g2| <= ratio * max(|g1|, |g2|) across an edge
+  int amleIters = 0;                  // P12 (opt-in): Oberman (2005) / Almansa et al. (2002) AMLE relaxation passes
+  double depthPower = 1.0;            // P2: Dean (1991) explicit power w = z^p (overrides adaptiveDepthPower when != 1)
+  bool adaptiveDepthPower = true;     // P10: estimate chart depthPower in [1.0, 1.7] from contour slope ratios
+  double fcNormalWeight = 4.0;        // P1: Fritsch-Carlson (1980) monotone contour-normal penalty weight
+  double closedContourWeight = 4.0;   // derivative continuation inside closed single-rung contour pockets
+  double profileWarpWeight = 0.0;     // experimental #195 soft target for monotone positional strip-warp heights
   // #195 height contract: the depth-power estimate, the Fritsch-Carlson contour-slope penalty and the strip
   // clamp bracket read the original-chart TIN (barycentric P1 at free nodes), never scheduler proposal heights.
   // Proposal heights remain only the PCG initial guess and the explicit opt-in profile-warp soft target.
@@ -53,11 +58,12 @@ struct TensionSurfaceStats
   int pcgItersRun = 0;
   int bracketClamped = 0;
   int depareClamped = 0;
-  int wallNodes = 0;            // original nodes lying on wall constraints
-  int coplanarFreeNodes = 0;    // final |z - zP1| <= 1 cm: resolution-only despite the solve
-  int nonP1FreeNodes = 0;       // final heights measurably departing from coplanar P1
-  int closedContourPockets = 0; // closed single-rung pockets with consistent exterior-slope evidence
-  int closedContourNodes = 0;   // free nodes receiving closed-contour derivative guidance
+  int wallNodes = 0;             // original nodes lying on wall constraints
+  int coplanarFreeNodes = 0;     // final |z - zP1| <= 1 cm: resolution-only despite the solve
+  int nonP1FreeNodes = 0;        // final heights measurably departing from coplanar P1
+  int closedContourPockets = 0;  // closed single-rung pockets with consistent exterior-slope evidence
+  int closedContourNodes = 0;    // free nodes receiving closed-contour derivative guidance
+  int hingeReleasedVertices = 0; // #195 contour vertices released from the hinge by the kink criterion
 };
 
 struct TensionSurfaceResult

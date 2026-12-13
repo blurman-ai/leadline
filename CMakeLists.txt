@@ -465,6 +465,7 @@ add_executable(leadline_tests
   tests/wall_depth_test.cpp
   tests/tin_field_test.cpp
   tests/contour_tin_test.cpp
+  tests/contour_hinge_test.cpp
   tests/contour_morph_test.cpp
   tests/sounding_constraint_test.cpp
   tests/densify_test.cpp

@@ -1221,6 +1221,20 @@ void addHeightEvidenceGuidance(const GeomorphCtx &gctx, const CotanGraph &g, con
   }
 }
 
+// The zero-curvature mask of the solve; counts the constrained vertices it leaves without the Stage-4 hinge.
+std::vector<bool> hingeMaskOf(const GeomorphCtx &gctx, TensionSurfaceResult &out)
+{
+  const TensionSurfaceParams &p = *gctx.params;
+  if (!p.navierContours)
+  {
+    return {};
+  }
+  const ContourHingeParams hinge{p.contourKinkHinges, p.contourHingeKinkRatio};
+  const std::vector<bool> mask = contourHingeMask(out.input, *gctx.baseTin, *gctx.q, hinge);
+  out.stats.hingeReleasedVertices = countReleasedHinges(mask, out.input, out.stats.originalNodes);
+  return mask;
+}
+
 // Height vectors of one solve: zP1 holds the solve input (originals exact, free nodes = proposal heights);
 // zRef is the reference the contour-slope penalty reads (#195: original-TIN P1 by default).
 struct SolveHeights
@@ -1244,8 +1258,7 @@ void solveFieldInSpace(const GeomorphCtx &gctx, const CotanGraph &g, const Solve
   harmonicWarmStart(g, origN, p.harmonicWarmIters, out.input.depth);
   if (p.amleIters > 0)
     solveAmle(buildDistAdj(g, out.input.nodes, *gctx.q), origN, p.amleIters, out.input.depth);
-  const std::vector<bool> zeroCurv =
-      p.navierContours ? constrainedVertexMask(out.input, origN) : std::vector<bool>{};
+  const std::vector<bool> zeroCurv = hingeMaskOf(gctx, out);
   FcPenalty fc{std::vector<double>(out.input.nodes.size(), 0.0), std::vector<double>(out.input.nodes.size(), 0.0)};
   if (p.fcNormalWeight > 0.0)
   {

@@ -477,7 +477,8 @@ SurfaceBuild buildCanonicalEntry(const SparseChart &chart, const SurfaceParams &
                "/" + std::to_string(ts.freeNodes) + ", coplanar-p1 " + std::to_string(ts.coplanarFreeNodes) +
                ", closedct " + std::to_string(ts.closedContourPockets) + "/" + std::to_string(ts.closedContourNodes) +
                ", clamps " + std::to_string(ts.bracketClamped) + "/" + std::to_string(ts.depareClamped) +
-               ", wall-nodes " + std::to_string(ts.wallNodes);
+               ", wall-nodes " + std::to_string(ts.wallNodes) + ", hinge-rel " +
+               std::to_string(ts.hingeReleasedVertices);
   out.input = heights.input;
   out.tin = heights.tin;
   out.tensionStats = ts;
@@ -517,7 +518,7 @@ SurfaceBuild buildTensionEntry(const SparseChart &chart, const SurfaceParams &pa
                ", coplanar-p1 " + std::to_string(ts.coplanarFreeNodes) + ", closedct " +
                std::to_string(ts.closedContourPockets) + "/" + std::to_string(ts.closedContourNodes) + ", clamps " +
                std::to_string(ts.bracketClamped) + "/" + std::to_string(ts.depareClamped) + ", wall-nodes " +
-               std::to_string(ts.wallNodes);
+               std::to_string(ts.wallNodes) + ", hinge-rel " + std::to_string(ts.hingeReleasedVertices);
   out.input = std::move(tension.input);
   out.tin = std::move(tension.tin);
   out.tensionStats = ts;
