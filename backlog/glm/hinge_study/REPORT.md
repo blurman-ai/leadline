@@ -1,8 +1,9 @@
 # #195 contour-hinge study — report (2026-12-13)
 
 **Where.** Branch `glm/night-hinge` (worktree `.worktrees/night-hinge`) on top of `57b15d3`. Local commits only:
-nothing is pushed, no PR, no merge. `DECISIONS.md`, `STATUS.md`, `JOURNEY.md`, `TIMELOG.md` and the tickets are
-untouched; wording for them is proposed in §8.
+nothing is pushed, no PR, no merge. At the author's request (2026-12-13) the verdicts are also recorded in
+`DECISIONS.md` and `docs/JOURNEY.md` (entries of 2026-12-13), in tickets #195 and #194, and as ticket #196;
+`STATUS.md` is unchanged (it makes none of the withdrawn claims).
 
 **Commits.** `de4e999` (Stage-4 zero-curvature mask moved into `interpolate/contour_hinge`), `c341a1e` (P1-kink
 release behind `--tension-contour-kink-hinges`), `605484f` (hinge evidence file and oracle release set),
@@ -40,8 +41,8 @@ have no working intermediate state, and the two diagnostics are one change. Know
 6. **The product default is converged** (default nodes): identical records at 250 and 2500 iterations on GR4;
    on US3EC08M 1.1 % of the samples move by more than 5 m. §4.
 7. **Side finding.** The corpus chart AU439145 (3 of 17 pairs) cannot be triangulated on the current tree —
-   `crossing constraints` abort for naive and canonical alike. The CDT code is `master`'s. §6. All corpus tables
-   therefore cover 14 pairs.
+   `crossing constraints` abort for naive and canonical alike. The CDT code is `master`'s; the chart file on the
+   machine predates the #194 ingest filter. §6. All corpus tables therefore cover 14 pairs.
 
 ## 1. Frame common to the tables
 
@@ -447,10 +448,15 @@ chord between two pinned data.
   nodes: every run exits 134.
 - `git diff --stat master..HEAD -- src/cdt_input.cpp src/cdt.cpp src/chart.cpp src/quantizer.cpp` is empty:
   the chart-to-CDT code is `master`'s; the hinge work did not touch it.
-- The salvaged corpus of 2026-12-11/12 ran the same file (`originals=279678`,
-  `data-local/ref_195_diag/corpus/AU439145__AU5CPT01.canonnew.txt`) on an older binary.
-- Not bisected. Candidates are the wall-depth commits of 2026-12-09 (`fd47178`, `d167be2`). One pair of the tune
-  split and two of the hold-out split are unmeasured until it is fixed.
+- **Cause: the chart file is stale, not the code.** No committed change to the chart-to-CDT code (`cdt.cpp`,
+  `cdt_input`, `chart`, `quantizer`, `densify`, `crossband_bench`, `crossing_audit`) lies between `dc40ba2` (the
+  tree of 2026-12-11/12) and `origin/master`. The shared copy was written on 2026-12-08 22:12 UTC, nine hours
+  before the #194 filter (`a201127`, 2026-12-09 07:36 UTC), and has 375 `WALL` records (311 `COASTLINE`, 64
+  `QUAY`) where the filtered chart has 319. The runs of 2026-12-11/12 did not use this set: their logs give
+  `wall-nodes` 143 400 for US3EC08M against 144 242 in this study (GR4APP12 and JP34NC8G agree: 14 711 and
+  26 986), and 37 297 for AU439145, where this file has 37 724 wall vertices. That set is gone. An earlier
+  version of this section said the salvaged corpus had run "the same file on an older binary"; that was wrong.
+- One pair of the tune split and two of the hold-out split are unmeasured until #196 regenerates the charts.
 
 ## 7. What is not checked
 
@@ -459,7 +465,8 @@ chord between two pinned data.
 - The convergence plateau for hinge-off configurations other than FC 4; local motion behind the flat mean; why
   the true residual is non-monotone in the cap and why it stays at 1e-2 on US3EC08M with 4096 free nodes.
 - Which mechanism puts the US5BALAF node at exactly 5.400 (§3.1).
-- Root cause of the AU439145 abort (§6).
+- How the typed set of 2026-12-11/12 differed from the shared one on AU439145 and US3EC08M (§6): that set is
+  gone.
 - A site on GR3CFQQK where canonical loses to naive (§3.2): the corpus says 1–2 % behind, everywhere and
   nowhere in particular.
 - Zone B has no independent truth (§1).
@@ -469,7 +476,8 @@ chord between two pinned data.
 
 ## 8. Proposed wording
 
-### 8.1 `DECISIONS.md` entry (proposal — not written into the file)
+### 8.1 `DECISIONS.md` entry (proposal; written on 2026-12-13 — the entry in the file adds the default-nodes
+kink-rule result, the bracketed-means mix, the public source and the cost note)
 
 > ## 2026-12-13 — a fixed PCG cap is not a convergence criterion (#195 contour-hinge study)
 >
@@ -491,7 +499,8 @@ chord between two pinned data.
 > **Next.** Give the solve a convergence criterion (true-residual tolerance with restarts), print the
 > residual in the product path, re-take the dense baseline, and only then re-ask the hinge question.
 
-### 8.2 `#195` ticket (proposal — not written into the ticket)
+### 8.2 `#195` ticket (proposal; its findings are in the ticket since 2026-12-13 — the re-scope still needs the
+author)
 
 > **Re-scope after the 2026-12-13 contour-hinge study.**
 > - The three "layers" of zone B (scheduler starvation, contour hinge, harmonic share) were measured on a

@@ -216,3 +216,14 @@ Work in branch `t/194-wall-crossings` in this worktree. Commit and push with `gi
 ## Backlog hygiene placement (2026-12-09)
 
 Moved from `new/` to `wip/` in the 2026-12-09 hygiene pass because the classification phase is merged and the ticket was actively waiting on the author semantics decision recorded in this file. That wait ended with the author decision implemented above; the wip placement is still not closure because surface smoke and closure review remain open.
+
+## Finding from the #195 contour-hinge study (2026-12-13)
+
+The filter is merged, but the typed corpus was never regenerated with it. The copy that worktrees link
+(`data-local/crossband_typed/AU439145.chart`, real directory `.worktrees/170/data-local/crossband_typed/`,
+SHA-256 `664ecc8229c29e4e…`, 375 `WALL` records: 311 `COASTLINE` and 64 `QUAY`) predates it: `crossing_audit`
+reports the same 27 pairs as the pre-filter audit above, and `crossband_bench` aborts on every AU439145 pair
+for `naive` and `canonical` alike (`delaunayConstrained: crossing constraints unsupported`, exit 134). The
+worktree-local `data-local/crossband_typed_194/` validated above no longer exists. Regeneration, the check of
+the other typed charts and the three unmeasured corpus pairs are #196; its second checkbox is this ticket's
+open item "typed AU439145 smoke reaches surface construction".
