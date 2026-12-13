@@ -63,5 +63,7 @@ tools/viewer/feedback.json
 backlog/glm/tension_study/runs/
 # Channel study raw probe/crossband dumps and sweep outputs (~1.4 GB); numbers are in summary_runs.tsv
 backlog/glm/channel_study/runs/
+# Contour-hinge study run logs (~2 MB); numbers and images are in REPORT.md
+backlog/glm/hinge_study/runs/
 tools/viewer/probe_scene.js
 data-local/
