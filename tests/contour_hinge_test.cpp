@@ -2,6 +2,10 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <string>
 #include <vector>
 
 #include "cdt.h"
@@ -114,4 +118,120 @@ LL_TEST(tension_surface_kink_hinges_release_through_the_solve_and_keep_originals
   CHECK(std::equal(f.input.depth.begin(), f.input.depth.end(), a.input.depth.begin()));
   const CdtLegality legal = cdtLegality(a.tin.ct);
   CHECK(legal.inverted == 0 && legal.badIncidence == 0 && legal.missingConstraints == 0);
+}
+
+namespace
+{
+
+// Sets an environment variable for its scope and restores what was there.
+class EnvScope
+{
+public:
+  EnvScope(const char *name, const std::string &value) : name_(name)
+  {
+    const char *old = std::getenv(name);
+    had_ = old != nullptr;
+    if (had_)
+    {
+      old_ = old;
+    }
+    ::setenv(name, value.c_str(), 1);
+  }
+  ~EnvScope()
+  {
+    if (had_)
+    {
+      ::setenv(name_, old_.c_str(), 1);
+    }
+    else
+    {
+      ::unsetenv(name_);
+    }
+  }
+  EnvScope(const EnvScope &) = delete;
+  EnvScope &operator=(const EnvScope &) = delete;
+
+private:
+  const char *name_;
+  bool had_ = false;
+  std::string old_;
+};
+
+std::vector<std::string> readLines(const std::filesystem::path &path)
+{
+  std::ifstream is(path);
+  std::vector<std::string> lines;
+  std::string line;
+  while (std::getline(is, line))
+  {
+    lines.push_back(line);
+  }
+  return lines;
+}
+
+} // namespace
+
+LL_TEST(contour_hinge_evidence_file_lists_constrained_vertices_and_release_file_overrides)
+{
+  const HingeFixture f = hingeFixture(false);
+  const Quantizer q(1.0, 0.0, 0.0);
+  const int origN = static_cast<int>(f.input.nodes.size());
+  const std::filesystem::path dir = std::filesystem::temp_directory_path() / "leadline_contour_hinge_test";
+  std::filesystem::remove_all(dir);
+  std::filesystem::create_directories(dir);
+
+  // LL_HINGE_DIAG: one row per constrained vertex, all hinged, the coastline marked as a wall.
+  {
+    const EnvScope diag("LL_HINGE_DIAG", (dir / "hinge").string());
+    const std::vector<bool> stage4 = contourHingeMask(f.input, f.baseTin, q, {});
+    CHECK(countReleasedHinges(stage4, f.input, origN) == 0);
+  }
+  const std::vector<std::string> rows = readLines(dir / "hinge.hinge.tsv");
+  int constrained = 0;
+  for (const bool c : constrainedVertexMask(f.input, origN))
+  {
+    constrained += c ? 1 : 0;
+  }
+  CHECK(rows.size() == static_cast<std::size_t>(constrained) + 1);
+  CHECK(rows.front() == "node\twx\twy\tcls\tlevel\tknown\tcont\tkinkmin\tgsh\tgdp\trelease");
+  bool sawWall = false;
+  for (std::size_t r = 1; r < rows.size(); ++r)
+  {
+    CHECK(rows[r].substr(rows[r].size() - 2) == "\t0");
+    sawWall = sawWall || rows[r].find("\twall\t") != std::string::npos;
+  }
+  CHECK(sawWall);
+
+  // LL_HINGE_RELEASE: `node` and `release` columns decide, whatever the rule would do.
+  {
+    std::ofstream os(dir / "rung.tsv");
+    os << "node\trelease\n";
+    for (std::size_t i = 0; i < f.input.depth.size(); ++i)
+    {
+      if (f.input.depth[i] == 20.0)
+      {
+        os << i << "\t1\n";
+      }
+    }
+  }
+  {
+    std::ofstream os(dir / "all.tsv");
+    os << "node\trelease\n";
+    for (std::size_t i = 0; i < f.input.depth.size(); ++i)
+    {
+      os << i << "\t0\n";
+    }
+  }
+  {
+    const EnvScope release("LL_HINGE_RELEASE", (dir / "rung.tsv").string());
+    const std::vector<bool> oracle = contourHingeMask(f.input, f.baseTin, q, {});
+    CHECK(countReleasedHinges(oracle, f.input, origN) == 2);
+    CHECK(releasedOnLevel(f, oracle, 20.0) == 2);
+  }
+  {
+    const EnvScope release("LL_HINGE_RELEASE", (dir / "all.tsv").string());
+    const std::vector<bool> forced = contourHingeMask(f.input, f.baseTin, q, {true, 0.5});
+    CHECK(countReleasedHinges(forced, f.input, origN) == 0);
+  }
+  std::filesystem::remove_all(dir);
 }

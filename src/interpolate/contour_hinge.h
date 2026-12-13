@@ -24,6 +24,9 @@ struct ContourHingeParams
 // Zero-curvature mask over all nodes of `in`. Coastlines and walls are always hinged; under
 // `params.kinkRelease` a contour vertex is released when some incident contour edge has a face on each
 // side across which the P1 gradient is near-C1. Contour edges without a shallow and a deep face stay.
+// Diagnostics, by environment variable: LL_HINGE_DIAG=PREFIX writes PREFIX.hinge.tsv, one row per
+// constrained vertex with its evidence; LL_HINGE_RELEASE=PATH reads a TSV with `node` and `release`
+// columns (an edited copy of that file) and overrides the verdicts — an oracle hinge set for experiments.
 [[nodiscard]] std::vector<bool> contourHingeMask(const CdtInput &in, const TinField &baseTin, const Quantizer &q,
                                                  const ContourHingeParams &params);
 
