@@ -20,6 +20,7 @@
 #include "geomorph/segment_index.h"
 #include "geomorph/skeleton.h"
 #include "interpolate/closed_contour_guide.h"
+#include "interpolate/contour_hinge.h"
 #include "interpolate/depare_index.h"
 #include "interpolate/sample.h"
 #include "interpolate/strip_common.h"
@@ -593,19 +594,6 @@ void solveAmle(const DistAdj &adj, int origN, int iters, std::vector<double> &z)
         z[i] = amleVertexUpdate(adj[i], z, z[i]);
     }
   }
-}
-
-std::vector<bool> constrainedVertexMask(const CdtInput &in, int origN)
-{
-  std::vector<bool> mask(in.nodes.size(), false);
-  for (const ConstraintSegment &seg : in.constraints)
-  {
-    if (seg.u >= 0 && seg.u < origN)
-      mask[static_cast<std::size_t>(seg.u)] = true;
-    if (seg.v >= 0 && seg.v < origN)
-      mask[static_cast<std::size_t>(seg.v)] = true;
-  }
-  return mask;
 }
 
 std::pair<double, double> stripBracketOf(double zRef, const std::vector<double> &levels)
