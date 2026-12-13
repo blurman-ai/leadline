@@ -4,8 +4,12 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdio>
 #include <cstdlib>
+#include <fstream>
 #include <map>
+#include <sstream>
+#include <string>
 #include <utility>
 
 #include "cdt.h"
@@ -141,6 +145,107 @@ bool releasedVertex(const CdtInput &in, const HingeEvidence &e, std::size_t node
   return e.knownEdges > 0 && e.continuingEdges > 0 && !in.wallNode[node];
 }
 
+struct HingeDiag
+{
+  const CdtInput *in = nullptr;
+  const TinField *tin = nullptr;
+  const Quantizer *q = nullptr;
+};
+
+double minOf(const std::vector<double> &v) { return v.empty() ? 0.0 : *std::min_element(v.begin(), v.end()); }
+
+double medianOf(std::vector<double> v)
+{
+  if (v.empty())
+  {
+    return 0.0;
+  }
+  std::sort(v.begin(), v.end());
+  return v[v.size() / 2];
+}
+
+// One row of the evidence file: where the vertex is, what the chart says around it, and the verdict.
+void writeHingeRow(std::ostream &os, std::size_t i, bool hinged, const HingeEvidence &e, const HingeDiag &d)
+{
+  const Point &p = d.in->nodes[i];
+  const char *cls = d.in->wallNode[i] ? "wall" : "contour";
+  os << i << '\t' << d.q->toWorldX(p.x) << '\t' << d.q->toWorldY(p.y) << '\t' << cls << '\t' << d.tin->depth[i] << '\t'
+     << e.knownEdges << '\t' << e.continuingEdges << '\t' << minOf(e.kink) << '\t' << medianOf(e.shallow) << '\t'
+     << medianOf(e.deep) << '\t' << (hinged ? 0 : 1) << '\n';
+}
+
+// LL_HINGE_DIAG: every constrained vertex of the base TIN, walls included, depths unpowered.
+void writeHingeDiag(const std::vector<bool> &mask, const std::vector<HingeEvidence> &ev, const HingeDiag &d,
+                    const std::string &path)
+{
+  std::ofstream os(path);
+  if (!os)
+  {
+    std::fprintf(stderr, "hinge diag: cannot open %s\n", path.c_str());
+    return;
+  }
+  const auto baseNodes = static_cast<int>(d.tin->ct.mesh.vertices.size());
+  const std::vector<bool> constrained = constrainedVertexMask(*d.in, baseNodes);
+  os << "node\twx\twy\tcls\tlevel\tknown\tcont\tkinkmin\tgsh\tgdp\trelease\n";
+  for (std::size_t i = 0; i < constrained.size(); ++i)
+  {
+    if (constrained[i])
+    {
+      writeHingeRow(os, i, mask[i], ev[i], d);
+    }
+  }
+}
+
+std::vector<std::string> splitTabs(const std::string &line)
+{
+  std::vector<std::string> cells;
+  std::istringstream is(line);
+  std::string cell;
+  while (std::getline(is, cell, '\t'))
+  {
+    cells.push_back(cell);
+  }
+  return cells;
+}
+
+std::size_t columnIndex(const std::string &header, const char *name)
+{
+  const std::vector<std::string> cells = splitTabs(header);
+  const auto it = std::find(cells.begin(), cells.end(), name);
+  return it == cells.end() ? std::string::npos : static_cast<std::size_t>(it - cells.begin());
+}
+
+// LL_HINGE_RELEASE: rows of `node` and `release` (1 = no hinge); nodes not listed keep their verdict.
+void applyReleaseOverride(std::vector<bool> &mask, const char *path)
+{
+  std::ifstream is(path);
+  if (!is)
+  {
+    std::fprintf(stderr, "hinge release: cannot open %s\n", path);
+    return;
+  }
+  std::string line;
+  std::getline(is, line);
+  const std::size_t nodeCol = columnIndex(line, "node");
+  const std::size_t releaseCol = columnIndex(line, "release");
+  int overridden = 0;
+  while (nodeCol != std::string::npos && releaseCol != std::string::npos && std::getline(is, line))
+  {
+    const std::vector<std::string> cells = splitTabs(line);
+    if (cells.size() <= std::max(nodeCol, releaseCol))
+    {
+      continue;
+    }
+    const unsigned long node = std::strtoul(cells[nodeCol].c_str(), nullptr, 10);
+    if (node < mask.size())
+    {
+      mask[node] = cells[releaseCol] != "1";
+      ++overridden;
+    }
+  }
+  std::fprintf(stderr, "DIAG hinge release file=%s rows=%d\n", path, overridden);
+}
+
 } // namespace
 
 std::vector<bool> constrainedVertexMask(const CdtInput &in, int origN)
@@ -171,14 +276,23 @@ std::vector<bool> contourHingeMask(const CdtInput &in, const TinField &baseTin, 
                                    const ContourHingeParams &params)
 {
   std::vector<bool> mask = constrainedVertexMask(in, static_cast<int>(in.nodes.size()));
-  if (!params.kinkRelease)
+  const char *diagPrefix = std::getenv("LL_HINGE_DIAG");
+  std::vector<HingeEvidence> ev;
+  if (params.kinkRelease || diagPrefix != nullptr)
   {
-    return mask;
+    ev = contourKinkEvidence(in, baseTin, q, params.kinkRatio);
   }
-  const std::vector<HingeEvidence> ev = contourKinkEvidence(in, baseTin, q, params.kinkRatio);
-  for (std::size_t i = 0; i < mask.size(); ++i)
+  for (std::size_t i = 0; params.kinkRelease && i < mask.size(); ++i)
   {
     mask[i] = mask[i] && !releasedVertex(in, ev[i], i);
+  }
+  if (diagPrefix != nullptr)
+  {
+    writeHingeDiag(mask, ev, HingeDiag{&in, &baseTin, &q}, std::string(diagPrefix) + ".hinge.tsv");
+  }
+  if (const char *overridePath = std::getenv("LL_HINGE_RELEASE"); overridePath != nullptr)
+  {
+    applyReleaseOverride(mask, overridePath);
   }
   return mask;
 }
