@@ -2397,3 +2397,40 @@ form. The measured cost accepted by the author: mid-channel depth of the v1/v2 f
 by allocation alone (v2 axis 11.10–11.99 vs 12.0 truth; v1 downstream bed does NOT recover — the
 honest gap), to be closed by the along-axis/crater mechanisms of #191-B, never by reviving the broadcast.
 
+## 2026-12-13 — a fixed PCG cap is not a convergence criterion (#195 contour-hinge study)
+
+**Decision.** (1) Nothing is promoted: no hinge release, no `tensionScale` change, no dense-node configuration;
+the product default is unchanged. (2) A result of a tensioned solve with a dense node set may be quoted only
+together with the true relative residual of the holdout solve (`LL_DIAG=1`, the second `DIAG pcg` line; the
+first belongs to the guard solve) and only after the measured quantity has stopped moving under a longer cap.
+(3) The 2026-12-11/12 results "zone B 106 → 66 m (dense, hinge off, FC 16, tensionScale 10)" and "the contour
+hinge is the layer that keeps the slope of the neighbouring strip from the free nodes" are withdrawn as solver
+transients.
+
+**Evidence** (`backlog/glm/hinge_study/REPORT.md` §2–§5, images in `backlog/glm/hinge_study/img/`). At the
+product cap of 250 PCG iterations the holdout residual of every dense configuration is above 1 (tensionScale
+2.5: 1.02, 10: 1.29, 20: 1.23), and between the 250- and the 5000-iteration control solves 49 % of the
+hidden-rung samples of GR4APP12 move by more than 5 m. At 5000 iterations, releasing hinges gives zone B
+194–208 m against 114 for the control, adds 9–11 reconstructed components and puts a flat 50.0 m terrace on
+the section. With default nodes the product default is converged (GR4APP12: identical holdout records at 250
+and 2500 iterations), and the committed kink rule does not help there either: zone B unchanged (105.7 m), both
+directions 2.5–3.3 m worse. What stands at convergence: tensionScale 10 is worth 1.2–1.7 % on default nodes
+(better or equal on six charts on the all-rows measure, mixed on bracketed means: GR4 −4.4 %, JP44 +4.5 %);
+dense nodes are worth about 10 % on the whole hidden rung, at 2–8× the time and 3–7× the memory, and are
+unconverged on two of six charts at 2500 iterations. None of this touches the product default, which runs
+with default nodes.
+
+**Public source.** The stopping rule is the textbook one for Krylov methods: Barrett, Berry, Chan, Demmel,
+Donato, Dongarra, Eijkhout, Romain, van der Vorst, *Templates for the Solution of Linear Systems: Building
+Blocks for Iterative Methods*, 2nd ed., SIAM, 1994 (preconditioned conjugate gradient, stopping tests on the
+residual). This entry introduces no method.
+
+**Rollback condition.** None: the product is not changed.
+
+**Next.** The solve has no convergence criterion today (`solveTensionPcg` stops on the cap; the true residual
+is printed afterwards by the diagnostic and is not used to stop): give it one (true-residual tolerance with
+restarts), print the residual in the product log, re-take the dense baseline, and only then re-ask the hinge
+question. A tolerance changes the run time of stiff charts (US3EC08M reaches 1.3e-7 only far beyond the cap),
+so it lands behind a flag with its measured cost. Instrument: the positional truth-isobath metric must report
+truth samples inside a pocket that lies exactly at the level separately from ladder terraces (`REPORT.md` §3.1).
+

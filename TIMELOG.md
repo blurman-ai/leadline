@@ -474,6 +474,7 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 | 2026-12-09 | #191 post-#192 typed-wall validation: typed reconversion of GR3CFQQK/GR5QQK01 (366 COASTLINE 0, zero SLCONS; truth 140 COASTLINE + 5 QUAY 3), exact GR3 controls byte-identical on typed inputs, blind-pit byte-identical, Debug ctest 2/2 | ~1h |
 | 2026-12-09 | #134 metric measurement: PROJ/Karney audit tool, contour-bbox recovery bug caught and fixed, 24/24 available real ENC cells measured; current worst 3.688 km, axis derivatives still 3.455 km, local TM mm on small cells but 7.494 m worst; Debug ctest 2/2 | ~3h |
 | 2026-12-09 | #194 CATSLC 4 linear-pier filter: shared ingest decision in both S-57 converters, explicit ignored-row/line accounting, ctest unit guard; AU439145 typed conversion keeps 8 non-linear/CATSLC 6 quay walls, crossing_audit 27→0; Debug ctest 3/3, lint green | ~0.5h |
+| 2026-12-13 | #195 contour-hinge study (idle run, interrupted; finished in session): P1-kink hinge rule behind a flag with 4 tests, hinge / iso-line / scheduler diagnostics in the bench, 208 capped runs; dense solve unconverged at the 250-iteration cap, "zone B 106 → 66 m" withdrawn; tensionScale 10 worth 1–2 %, dense nodes about 10 % at 2–8× the cost, neither promoted; typed AU439145 chart is stale → #196; Debug ctest 3/3 | 24 h of runs; agent time not self-timed |
 
 ## 2026-12-12 session continuation
 
