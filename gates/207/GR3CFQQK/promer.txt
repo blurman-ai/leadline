@@ -1,0 +1,66 @@
+iso_quality #207 product x-ray: iso=build/207/GR3CFQQK.iso chart=/home/localadm/projects/leadline/data-local/crossband_typed_194/GR3CFQQK.chart
+  levels=42 segments=590673 breaks=7415 excused=1055 unexcused=6360 max_unexcused_turn=175.6 deg
+  closed_loops=989 unsupported=42 level_mark=5 open=6310 pinched=0 degenerate_segs=1909
+  loops <100m=40 <300m=146 <1000m=515 | unsupported <100m=2 <300m=9 <1000m=18
+level    segs  breaks unexc  uturn  loops unsup mark  <100  <300 <1000  u<100  u<300  strip
+6        7780      76    58  140.0     19     1    1     1     5    16      1      1  ok
+7        7852      88    61  143.8     21     0    0     1     4    16      0      0  ok
+8        8101      94    66  119.3     23     0    0     1     3    19      0      0  ok
+9        8441     106    80  114.6     26     0    0     1     4    22      0      0  ok
+11      19511     177   145  153.4     20     1    0     0     2     5      0      1  ok
+12      19154     209   183  147.6     22     1    1     1     3     8      0      1  ok
+13      18956     237   213  137.5     23     0    0     2     6    10      0      0  ok
+14      18756     243   214  146.4     26     1    1     2     3    14      1      1  ok
+15      18721     243   215  166.9     28     0    0     5     6    15      0      0  ok
+16      18747     252   220  160.0     29     0    0     3     8    16      0      0  ok
+17      18801     248   208  128.8     29     0    0     2     7    16      0      0  ok
+18      18938     274   239  137.2     29     1    0     1     5    16      0      0  ok
+19      19209     263   225  147.9     32     1    0     1     6    19      0      0  ok
+21      16744     187   145  147.6     21     2    0     0     0     3      0      0  ok
+22      16168     166   135  155.4     21     2    0     0     1     3      0      1  ok
+23      15770     164   138  152.9     20     2    0     0     0     2      0      0  ok
+24      15372     185   154  155.0     21     1    0     1     1     5      0      0  ok
+25      14932     195   166  148.9     23     3    0     2     3     8      0      1  ok
+26      14528     178   158  152.5     24     3    0     1     4     9      0      1  ok
+27      14204     181   165  154.9     24     2    0     0     3     6      0      0  ok
+28      13909     183   159  154.4     22     3    0     1     4     8      0      0  ok
+29      13525     176   153  153.9     22     3    0     3     5    10      0      0  ok
+30      13283     181   154  129.1     20     1    0     2     4     9      0      0  ok
+31      13088     173   152  144.2     21     1    0     1     3    10      0      0  ok
+32      12904     165   148  135.0     20     1    0     2     3    10      0      0  ok
+33      12766     172   149  147.7     22     1    0     3     5    12      0      0  ok
+34      12574     175   151  126.1     22     2    1     1     6    12      0      0  ok
+35      12384     174   149  162.8     23     1    0     0     6    13      0      1  ok
+36      12313     171   146  161.2     22     2    1     0     5    11      0      0  ok
+37      12231     159   140  175.2     22     1    0     1     2    12      0      0  ok
+38      12226     171   149  137.3     23     1    0     1     3    14      0      0  ok
+39      12273     163   140  137.3     24     1    0     0     6    17      0      0  ok
+40      12263     172   148  142.1     23     0    0     0     6    16      0      0  ok
+41      12328     178   157  156.8     24     0    0     0     2    17      0      0  ok
+42      12399     172   151  157.9     24     0    0     0     2    17      0      0  ok
+43      12511     165   146  130.8     23     0    0     0     2    16      0      0  ok
+44      12644     140   122  175.6     27     1    0     0     2    20      0      0  ok
+45      12726     160   138  128.2     24     1    0     0     1    13      0      0  ok
+46      12757     146   118  133.1     24     1    0     0     2    14      0      1  ok
+47      12875     152   132  122.9     25     0    0     0     3    14      0      0  ok
+48      12945     151   134  150.9     25     0    0     0     0    12      0      0  ok
+49      13064     150   136  170.7     26     0    0     0     0    10      0      0  ok
+worst unexcused breaks (|turn| desc):
+  level=44     turn= 175.6 deg  d=  2057.2 m  near=    36.6 m  at=(86820.3, 98277.9)
+  level=37     turn= 175.2 deg  d= 12311.2 m  near=  2083.9 m  at=(69739.5, 33059.4)
+  level=49     turn= 170.7 deg  d= 13003.5 m  near=    36.6 m  at=(85737.8, 85523.7)
+  level=15     turn= 166.9 deg  d=  1002.8 m  near=   749.5 m  at=(35229.7, 44415.5)
+  level=35     turn= 162.8 deg  d= 30431.2 m  near=  4748.1 m  at=(42757.4, 110953.9)
+worst unsupported rings (perimeter asc):
+  level=14     per=     6.3 m area=         3 m2 at=(40327, 55454) support=none sndg=1 cont=0 dz=0.1
+  level=6      per=    19.5 m area=        27 m2 at=(35091, 43423) support=none sndg=1 cont=0 dz=0.1
+  level=22     per=   101.6 m area=       656 m2 at=(36691, 51471) support=none sndg=0 cont=0 dz=-
+  level=25     per=   147.7 m area=       920 m2 at=(49509, 50614) support=none sndg=0 cont=0 dz=-
+  level=12     per=   153.7 m area=      1449 m2 at=(46524, 60059) support=none sndg=1 cont=0 dz=0.1
+smallest closed loops, any support (perimeter asc):
+  level=12     per=     4.2 m area=         1 m2 at=(77, 63944) support=sounding sndg=1 cont=0 dz=0.2
+  level=14     per=     6.3 m area=         3 m2 at=(40327, 55454) support=none sndg=1 cont=0 dz=0.1
+  level=7      per=    13.8 m area=        13 m2 at=(35552, 49583) support=sounding sndg=1 cont=0 dz=0.2
+  level=28     per=    14.4 m area=        15 m2 at=(26068, 12949) support=sounding sndg=1 cont=0 dz=1
+  level=9      per=    15.8 m area=        15 m2 at=(26517, 13036) support=sounding sndg=1 cont=0 dz=0.3
+gallery data written to build/207/gallery/GR3CFQQK (GR3CFQQK_{levels,breaks,rings}.tsv)

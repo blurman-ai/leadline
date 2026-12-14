@@ -2729,3 +2729,37 @@ in `src/densify.cpp` lands in `#172` (Stage-4 headline gate and closure), per `#
 
 **Public sources.** No new geometric method is introduced here; cites `#159`, `#161`, `#167`, `#194`, `#196`.
 
+
+## 2026-12-14 — whole-`.iso` x-ray: what makes a closed ring "charted" (`#207`)
+
+**Decision.** A closed ring of a product isobath at level L counts as charted terrain only if the chart
+says something inside it, and the chart's own answer is read at the chart's own resolution:
+
+- a sounding inside with `|z - L| > 0.1 m` — `support=sounding`;
+- an original contour segment inside, of any level — `support=contour`;
+- otherwise `support=none`: no chart data inside (the surface's invention), or marks inside that all sit ON
+  L within 0.1 m (`level_mark`, the interpolation overshooting a pinned mark).
+
+**Why 0.1 m and not a level fraction.** S-57 writes DEPCNT/DEPARE/sounding depths to 0.1 m, so a mark
+closer than that to the level is the level; it cannot be evidence of terrain past it. The population that
+decides this: with a 0.5 x level-step margin the overshoot rings disappear from the count on `GR4APP12`
+(9 unsupported, 2 level-mark loops out of 699 closed loops) while `JP44MONC` keeps 29 level-mark loops out
+of 208 — the same mechanism, resolved differently on two cells. A margin of a fraction of the level step
+would have excused the 0.1-0.3 m overshoot rings, which are the common case on a 1 m level ladder.
+
+**Why any contour level counts.** A contour inside the ring means the chart records relief there; whether
+that relief is on the correct side of L is the bracket invariant's job (`#151`, `#199`), and duplicating it
+inside a ring classifier would report the same defect twice in two currencies.
+
+**Counters, not silence.** Ring assembly reports `openComponents` (isobath stopping at a chart/TIN/land
+boundary), `pinchedComponents` (two loops touching at one vertex) and `degenerateSegments` (endpoints
+inside one snap cell) per level. A component the assembler cannot turn into a ring is counted, never
+dropped: a `0` that hides its own exclusions is not a measurement (the `#198` rule, same reason).
+
+**What this is not.** Not a gate and not a product-default argument (`#161`): it is a measuring eye. Its
+numbers on the promoted default (`d2f8651`, interval 1.0 m, cap 50 m) are in
+`backlog/completed/207_product_iso_xray_verifier.md` and `gates/207/GALLERY.md`.
+
+**Public sources.** No new geometric method: even-odd point-in-polygon (standard), uniform-bucket spatial
+hashing, the ring/support verdict is a measurement rule over the chart, and the break verdict reuses the
+`#199` derived-near field (DECISIONS 2026-12-14).

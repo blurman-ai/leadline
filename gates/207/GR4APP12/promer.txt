@@ -1,0 +1,67 @@
+iso_quality #207 product x-ray: iso=build/207/GR4APP12.iso chart=/home/localadm/projects/leadline/data-local/crossband_typed_194/GR4APP12.chart
+  levels=43 segments=361791 breaks=8057 excused=1033 unexcused=7024 max_unexcused_turn=175.9 deg
+  closed_loops=699 unsupported=9 level_mark=2 open=5976 pinched=1 degenerate_segs=693
+  loops <100m=113 <300m=298 <1000m=527 | unsupported <100m=4 <300m=8 <1000m=9
+level    segs  breaks unexc  uturn  loops unsup mark  <100  <300 <1000  u<100  u<300  strip
+3        1191      35    28  112.4      7     0    0     3     3     6      0      0  ok
+4        1264      55    47  119.4     11     0    0     2     7    10      0      0  ok
+6        3099      80    63  141.9     12     0    0     5     6    11      0      0  ok
+7        3191     116    98  117.2     14     0    0     4     7    13      0      0  ok
+8        3322     105    89  154.6     18     2    1     3    11    17      1      2  ok
+9        3454     116    97  118.3     19     1    0     0     9    18      0      0  ok
+11       6639     143   132  121.5     12     0    0     1     4    10      0      0  ok
+12       6633     165   157  136.4     12     0    0     2     4    11      0      0  ok
+13       6664     189   182  141.0     13     0    0     1     5    12      0      0  ok
+14       6690     204   194  133.5     13     0    0     4     7    12      0      0  ok
+15       6688     189   180  151.3     13     0    0     4     6    12      0      0  ok
+16       6753     187   175  153.1     15     0    0     3     8    14      0      0  ok
+17       6821     203   188  161.8     16     1    1     3     9    15      1      1  ok
+18       6864     153   144  153.6     16     0    0     1     7    15      0      0  ok
+19       6934     169   159  174.0     19     0    0     2     9    18      0      0  ok
+21      10026     148   134  126.5     10     1    0     1     1     6      1      1  ok
+22      10018     184   165  132.6     12     1    0     3     4     8      0      1  ok
+23      10019     196   173  133.6     13     0    0     3     4     9      0      0  ok
+24      10039     203   183  140.2     14     0    0     3     5    10      0      0  ok
+25      10054     231   203  145.1     15     0    0     4     7    10      0      0  ok
+26      10056     235   202  144.2     16     0    0     3     9    11      0      0  ok
+27      10059     233   201  139.8     16     0    0     2     7    11      0      0  ok
+28      10066     236   208  156.3     16     0    0     1     7    11      0      0  ok
+29      10099     213   188  168.2     16     0    0     0     7    11      0      0  ok
+31      10302     200   174  175.9     12     0    0     0     1     5      0      0  ok
+32      10307     223   195  143.3     13     0    0     1     2     6      0      0  ok
+33      10246     217   186  134.0     14     0    0     2     3     7      0      0  ok
+34      10238     224   194  130.6     14     0    0     2     3     7      0      0  ok
+35      10218     262   229  127.8     16     0    0     3     5     9      0      0  ok
+36      10216     240   207  144.8     19     0    0     6     8    12      0      0  ok
+37      10197     246   212  133.8     19     0    0     4     8    12      0      0  ok
+38      10165     231   190  130.3     19     0    0     4     8    12      0      0  ok
+39      10159     237   195  124.1     20     0    0     5     9    13      0      0  ok
+40      10147     223   188  124.1     20     0    0     6     9    14      0      0  ok
+41      10158     221   180  127.3     22     0    0     6     9    16      0      0  ok
+42      10182     229   197  134.4     21     0    0     3     9    15      0      0  ok
+43      10202     231   189  150.1     21     0    0     2     9    16      0      0  ok
+44      10249     205   165  136.9     20     0    0     2     9    15      0      0  ok
+45      10332     190   156  137.6     21     0    0     2    10    16      0      0  ok
+46      10377     198   161  154.7     22     0    0     2    11    17      0      0  ok
+47      10429     167   141  155.2     22     1    0     3    10    18      1      1  ok
+48      10478     163   137  166.0     22     1    0     1    10    17      0      1  ok
+49      10546     162   138  173.4     24     1    0     1    12    19      0      1  ok
+worst unexcused breaks (|turn| desc):
+  level=31     turn= 175.9 deg  d=  1814.1 m  near=   272.4 m  at=(6618.5, 10621.1)
+  level=19     turn= 174.0 deg  d=    76.4 m  near=    66.6 m  at=(16506.2, 8216.8)
+  level=49     turn= 173.4 deg  d=  2803.7 m  near=    62.4 m  at=(14630.1, 28916.6)
+  level=29     turn= 168.2 deg  d=   219.4 m  near=     1.0 m  at=(29582.2, 35174.6)
+  level=49     turn= 167.6 deg  d=  2612.5 m  near=   110.0 m  at=(23156.3, 35667.8)
+worst unsupported rings (perimeter asc):
+  level=17     per=     5.9 m area=         2 m2 at=(27678, 7848) support=none sndg=1 cont=0 dz=0.1
+  level=8      per=    14.8 m area=        12 m2 at=(27628, 2212) support=none sndg=1 cont=0 dz=0.1
+  level=47     per=    64.1 m area=       272 m2 at=(34716, 53661) support=none sndg=0 cont=0 dz=-
+  level=21     per=    87.4 m area=       294 m2 at=(36304, 45212) support=none sndg=0 cont=0 dz=-
+  level=8      per=   152.8 m area=      1484 m2 at=(33850, 50560) support=none sndg=0 cont=0 dz=-
+smallest closed loops, any support (perimeter asc):
+  level=17     per=     5.9 m area=         2 m2 at=(27678, 7848) support=none sndg=1 cont=0 dz=0.1
+  level=36     per=     6.4 m area=         3 m2 at=(15528, 4723) support=sounding sndg=1 cont=0 dz=1
+  level=14     per=     9.6 m area=         6 m2 at=(22366, 32909) support=sounding sndg=1 cont=0 dz=0.3
+  level=33     per=    11.8 m area=         8 m2 at=(33878, 38117) support=sounding sndg=1 cont=0 dz=1
+  level=37     per=    12.9 m area=        13 m2 at=(15528, 4723) support=sounding sndg=1 cont=0 dz=2
+gallery data written to build/207/gallery/GR4APP12 (GR4APP12_{levels,breaks,rings}.tsv)

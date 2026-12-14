@@ -188,5 +188,6 @@ yourself.**
 | verif_gate | v2 thalweg geometry/depth + flat classes | `verif_gate [...]` |
 | upscale_lab | MLS estimator lab: per-region reduction, dihedral, CV | `upscale_lab [--spots\|--real <chart>]` |
 | wrinkle_diag | CT overshoot faces / oscillating edges on a real chart | `wrinkle_diag <sparse.chart>` |
+| iso_quality `--iso` (#207) | whole product `.iso`: unsupported breaks per level + closed rings classified against the chart inside them (false islands, small-loop census) | `iso_quality --iso out.iso --chart <cell>.chart --worst 5 --gallery <dir>` then `python3 tools/plot_product_audit.py <dir>` |
 
 Details and trust caveats: memory `case1-eyes-how-to-use`; per-tool headers are authoritative.

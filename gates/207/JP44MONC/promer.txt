@@ -1,0 +1,49 @@
+iso_quality #207 product x-ray: iso=build/207/JP44MONC.iso chart=/home/localadm/projects/leadline/data-local/crossband_typed_194/JP44MONC.chart
+  levels=25 segments=38456 breaks=970 excused=247 unexcused=723 max_unexcused_turn=180.0 deg
+  closed_loops=208 unsupported=68 level_mark=29 open=217 pinched=1 degenerate_segs=582
+  loops <100m=19 <300m=59 <1000m=126 | unsupported <100m=8 <300m=24 <1000m=46
+level    segs  breaks unexc  uturn  loops unsup mark  <100  <300 <1000  u<100  u<300  strip
+1        2666      78    63  146.1     14     4    3     3     8    11      2      3  ok
+3        3266     117   115  163.9     12     2    1     2     3     6      0      1  ok
+4        3621     115   115  145.3     28     6    4     2    14    18      0      3  ok
+6        4032      81    76  147.9     12     5    1     1     1     5      1      1  ok
+7        3298      81    71  142.6     16     9    4     2     4    11      1      3  ok
+8        3133      89    75  180.0     14     7    1     2     4     8      0      1  ok
+9        3269      57    51  149.1     19     7    2     1     3     6      1      1  ok
+11       2357      63    22  116.4     21     4    2     1     6    17      0      3  ok
+12       2004      51     8  121.7     15     3    2     3     7    11      1      1  ok
+13       1940      68    22  132.8     12     8    3     1     3     9      1      3  ok
+14       1321      53     4   63.9     15     6    3     1     4    10      1      2  ok
+15        891      14     6   98.3      7     3    1     0     1     4      0      1  ok
+16        761      12     9  129.9      3     0    0     0     0     2      0      0  ok
+17        738      14    12  127.1      4     1    0     0     0     2      0      0  ok
+18        714      16    13  106.0      3     3    2     0     1     1      0      1  ok
+19        619       4     4  101.6      1     0    0     0     0     0      0      0  ok
+21        635      16    16  138.0      2     0    0     0     0     1      0      0  ok
+22        468       4     4   80.5      1     0    0     0     0     0      0      0  ok
+23        440      11    11  137.3      1     0    0     0     0     0      0      0  ok
+24        397       7     7  140.4      1     0    0     0     0     0      0      0  ok
+25        376       9     9  100.9      2     0    0     0     0     1      0      0  ok
+26        354       2     2   77.0      2     0    0     0     0     0      0      0  ok
+27        369       1     1   75.5      1     0    0     0     0     1      0      0  ok
+28        379       3     3   57.8      1     0    0     0     0     1      0      0  ok
+29        408       4     4  114.9      1     0    0     0     0     1      0      0  ok
+worst unexcused breaks (|turn| desc):
+  level=8      turn= 180.0 deg  d=  5778.8 m  near=  1550.2 m  at=(3204.3, 15234.8)
+  level=3      turn= 163.9 deg  d=  4338.1 m  near=    77.9 m  at=(17963.7, 19544.3)
+  level=8      turn= 158.8 deg  d=  3157.2 m  near=  3037.8 m  at=(6447.1, 4049.0)
+  level=8      turn= 156.2 deg  d=  7056.4 m  near=  3037.8 m  at=(5463.8, 267.0)
+  level=9      turn= 149.1 deg  d=  5132.0 m  near=  1550.2 m  at=(4320.6, 16464.8)
+worst unsupported rings (perimeter asc):
+  level=1      per=    40.5 m area=       110 m2 at=(24005, 18277) support=none sndg=1 cont=0 dz=0.1
+  level=13     per=    46.9 m area=       132 m2 at=(41076, 24822) support=none sndg=0 cont=0 dz=-
+  level=1      per=    61.2 m area=       151 m2 at=(17021, 19047) support=none sndg=1 cont=0 dz=0.1
+  level=7      per=    67.9 m area=       278 m2 at=(2268, 26434) support=none sndg=1 cont=0 dz=0.1
+  level=14     per=    75.5 m area=       304 m2 at=(5987, 20482) support=none sndg=0 cont=0 dz=-
+smallest closed loops, any support (perimeter asc):
+  level=12     per=    37.6 m area=        73 m2 at=(2289, 26747) support=sounding sndg=1 cont=0 dz=0.2
+  level=3      per=    38.6 m area=        87 m2 at=(2387, 27175) support=sounding sndg=1 cont=0 dz=0.3
+  level=1      per=    40.5 m area=       110 m2 at=(24005, 18277) support=none sndg=1 cont=0 dz=0.1
+  level=13     per=    46.9 m area=       132 m2 at=(41076, 24822) support=none sndg=0 cont=0 dz=-
+  level=11     per=    52.0 m area=       177 m2 at=(1787, 23054) support=sounding sndg=1 cont=0 dz=0.3
+gallery data written to build/207/gallery/JP44MONC (JP44MONC_{levels,breaks,rings}.tsv)
