@@ -53,6 +53,8 @@ struct CliArgs
   std::string galleryPath;
   double holdout = 0.0;
   bool allRungs = false;
+  // #207 whole-file x-ray mode.
+  std::string isoPath;
 };
 
 std::string baseName(const std::string &path)
@@ -298,6 +300,10 @@ bool parseArgs(int argc, char **argv, CliArgs &args)
     {
       args.holdout = std::strtod(argv[++i], nullptr);
     }
+    else if (a == "--iso" && i + 1 < argc)
+    {
+      args.isoPath = argv[++i];
+    }
     else if (a == "--gallery" && i + 1 < argc)
     {
       args.galleryPath = argv[++i];
@@ -315,7 +321,7 @@ bool parseArgs(int argc, char **argv, CliArgs &args)
       args.files.push_back(a);
     }
   }
-  return !args.files.empty() || !args.chartPath.empty();
+  return !args.files.empty() || !args.chartPath.empty() || !args.isoPath.empty();
 }
 
 // ---- #199 chart mode: per-rung breaks of the hidden reference isobath, excused vs unexcused -----
@@ -420,6 +426,11 @@ void appendGalleryRows(const std::vector<RankedHit> &hits, const char *verdict, 
 
 int runChartMode(const CliArgs &args, std::vector<std::string> &lines)
 {
+  if (args.chartPath.empty())
+  {
+    std::cerr << "--iso needs --chart: the audit classifies rings against the chart inside them\n";
+    return 1;
+  }
   const SparseChart chart = readChart(args.chartPath);
   const Quantizer quant(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
   const std::vector<double> levels = chartLevelsUnique(chart);
@@ -538,6 +549,195 @@ int runChartMode(const CliArgs &args, std::vector<std::string> &lines)
   return static_cast<int>(totalBreaks > 0 ? 0 : 1);
 }
 
+// ---- #207 whole-file x-ray: every level of a product `.iso` against its chart ----------------
+
+using leadline::IsoAuditReport;
+using leadline::IsoRingDefect;
+using leadline::IsoRingEvidence;
+using leadline::readChart;
+using leadline::readIsoFile;
+using leadline::RingSupport;
+
+constexpr double kAuditWindowM = 1000.0;
+
+std::string supportTag(RingSupport support)
+{
+  if (support == RingSupport::Sounding)
+  {
+    return "sounding";
+  }
+  return support == RingSupport::Contour ? "contour" : "none";
+}
+
+double boxCentre(const leadline::WorldBox2 &box, bool yAxis)
+{
+  return yAxis ? 0.5 * (box.y0 + box.y1) : 0.5 * (box.x0 + box.x1);
+}
+
+void appendAuditSummary(const IsoAuditReport &rep, const std::string &isoPath, const std::string &chartPath,
+                        std::vector<std::string> &lines)
+{
+  char buf[512];
+  std::snprintf(buf, sizeof buf, "iso_quality #207 product x-ray: iso=%s chart=%s", isoPath.c_str(), chartPath.c_str());
+  lines.push_back(buf);
+  std::snprintf(buf, sizeof buf,
+                "  levels=%zu segments=%zu breaks=%zu excused=%zu unexcused=%zu max_unexcused_turn=%.1f deg",
+                rep.levels, rep.segments, rep.breaks, rep.excused, rep.unexcused, rep.maxUnexcusedTurnDeg);
+  lines.push_back(buf);
+  std::snprintf(buf, sizeof buf,
+                "  closed_loops=%zu unsupported=%zu level_mark=%zu open=%zu pinched=%zu degenerate_segs=%zu",
+                rep.closedLoops, rep.unsupportedLoops, rep.levelMarkLoops, rep.openComponents, rep.pinchedComponents,
+                rep.degenerateSegments);
+  lines.push_back(buf);
+  std::snprintf(buf, sizeof buf, "  loops <100m=%zu <300m=%zu <1000m=%zu | unsupported <100m=%zu <300m=%zu <1000m=%zu",
+                rep.loopsUnder100M, rep.loopsUnder300M, rep.loopsUnder1000M, rep.unsupportedUnder100M,
+                rep.unsupportedUnder300M, rep.unsupportedUnder1000M);
+  lines.push_back(buf);
+  lines.push_back("level    segs  breaks unexc  uturn  loops unsup mark  <100  <300 <1000  u<100  u<300  strip");
+  for (const leadline::IsoLevelAudit &a : rep.perLevel)
+  {
+    std::snprintf(buf, sizeof buf, "%-6s %6zu %7zu %5zu %6.1f %6zu %5zu %4zu %5zu %5zu %5zu %6zu %6zu  %s",
+                  levelTag(a.level).c_str(), a.segments, a.breaks, a.unexcused, a.maxUnexcusedTurnDeg, a.closedLoops,
+                  a.unsupportedLoops, a.levelMarkLoops, a.loopsUnder100M, a.loopsUnder300M, a.loopsUnder1000M,
+                  a.unsupportedUnder100M, a.unsupportedUnder300M,
+                  a.bracketed ? "ok" : (a.emptySource ? "no-source" : "-"));
+    lines.push_back(buf);
+  }
+}
+
+void appendWorstBreaks(const IsoAuditReport &rep, std::vector<std::string> &lines)
+{
+  char buf[256];
+  lines.push_back("worst unexcused breaks (|turn| desc):");
+  for (const leadline::IsoLevelBreakHit &b : rep.worstUnexcused)
+  {
+    std::snprintf(buf, sizeof buf, "  level=%-6s turn=%6.1f deg  d=%8.1f m  near=%8.1f m  at=(%.1f, %.1f)",
+                  levelTag(b.level).c_str(), b.hit.turnDeg, b.hit.distanceM, b.hit.nearM, b.hit.at.x, b.hit.at.y);
+    lines.push_back(buf);
+  }
+}
+
+void appendRingLines(const std::vector<IsoRingDefect> &rings, const char *title, std::vector<std::string> &lines)
+{
+  char buf[320];
+  lines.push_back(std::string(title) + ":");
+  for (const IsoRingDefect &d : rings)
+  {
+    const IsoRingEvidence &e = d.evidence;
+    std::snprintf(buf, sizeof buf,
+                  "  level=%-6s per=%8.1f m area=%10.0f m2 at=(%.0f, %.0f) support=%s sndg=%zu cont=%zu dz=%s",
+                  levelTag(d.ring.level).c_str(), d.ring.perimeterM, d.ring.areaM2, boxCentre(d.ring.box, false),
+                  boxCentre(d.ring.box, true), supportTag(e.support).c_str(), e.soundingsInside,
+                  e.contourSegmentsInside, e.soundingsInside > 0 ? levelTag(e.minLevelDeltaM).c_str() : "-");
+    lines.push_back(buf);
+  }
+}
+
+bool writeLevelTable(const std::string &path, const IsoAuditReport &rep)
+{
+  std::ofstream out(path);
+  out << "level\tsegments\tbreaks\texcused\tunexcused\tmax_unexcused_turn\tclosed_loops\tunsupported\tlevel_mark"
+         "\tunder100\tunder300\tunder1000\tunsup_under100\tunsup_under300\n";
+  for (const leadline::IsoLevelAudit &a : rep.perLevel)
+  {
+    out << a.level << '\t' << a.segments << '\t' << a.breaks << '\t' << a.excused << '\t' << a.unexcused << '\t'
+        << a.maxUnexcusedTurnDeg << '\t' << a.closedLoops << '\t' << a.unsupportedLoops << '\t' << a.levelMarkLoops
+        << '\t' << a.loopsUnder100M << '\t' << a.loopsUnder300M << '\t' << a.loopsUnder1000M << '\t'
+        << a.unsupportedUnder100M << '\t' << a.unsupportedUnder300M << '\n';
+  }
+  return !out.fail();
+}
+
+bool writeBreakCases(const std::string &path, const std::string &isoPath, const std::string &chartPath,
+                     const IsoAuditReport &rep)
+{
+  std::ofstream out(path);
+  out << "chart\tiso\tlevel\tx\ty\twindow_m\tturn_deg\tdistance_m\tnear_m\n";
+  for (const leadline::IsoLevelBreakHit &b : rep.worstUnexcused)
+  {
+    out << chartPath << '\t' << isoPath << '\t' << b.level << '\t' << b.hit.at.x << '\t' << b.hit.at.y << '\t'
+        << kAuditWindowM << '\t' << b.hit.turnDeg << '\t' << b.hit.distanceM << '\t' << b.hit.nearM << '\n';
+  }
+  return !out.fail();
+}
+
+void writeOneRingCase(std::ostream &out, const std::string &listTag, const std::string &isoPath,
+                      const std::string &chartPath, const IsoRingDefect &d)
+{
+  const IsoRingEvidence &e = d.evidence;
+  out << chartPath << '\t' << isoPath << '\t' << listTag << '\t' << d.ring.level << '\t' << boxCentre(d.ring.box, false)
+      << '\t' << boxCentre(d.ring.box, true) << '\t' << kAuditWindowM << '\t' << supportTag(e.support) << '\t'
+      << d.ring.perimeterM << '\t' << d.ring.areaM2 << '\t' << e.soundingsInside << '\t' << e.contourSegmentsInside
+      << '\t' << e.minLevelDeltaM << '\t' << (e.levelMarkOnly ? 1 : 0) << '\t' << d.ring.vertices.size();
+  for (const leadline::WorldPoint2 &p : d.ring.vertices)
+  {
+    out << ' ' << p.x << ' ' << p.y;
+  }
+  out << '\n';
+}
+
+bool writeRingCases(const std::string &path, const std::string &isoPath, const std::string &chartPath,
+                    const IsoAuditReport &rep)
+{
+  std::ofstream out(path);
+  out << "chart\tiso\tlist\tlevel\tx\ty\twindow_m\tsupport\tperimeter_m\tarea_m2\tsoundings\tcontours"
+         "\tmin_level_delta_m\tlevel_mark\tvertices\n";
+  for (const IsoRingDefect &d : rep.worstUnsupported)
+  {
+    writeOneRingCase(out, "unsupported", isoPath, chartPath, d);
+  }
+  for (const IsoRingDefect &d : rep.smallestLoops)
+  {
+    writeOneRingCase(out, "smallest", isoPath, chartPath, d);
+  }
+  return !out.fail();
+}
+
+int runIsoAuditMode(const CliArgs &args, std::vector<std::string> &lines)
+{
+  leadline::IsoFileData file;
+  if (!readIsoFile(args.isoPath, file))
+  {
+    std::cerr << "cannot read .iso: " << args.isoPath << "\n";
+    return 1;
+  }
+  if (args.chartPath.empty())
+  {
+    std::cerr << "--iso needs --chart: the audit classifies rings against the chart inside them\n";
+    return 1;
+  }
+  if (args.chartPath.empty())
+  {
+    std::cerr << "--iso needs --chart: the audit classifies rings against the chart inside them\n";
+    return 1;
+  }
+  const SparseChart chart = readChart(args.chartPath);
+  const Quantizer quant(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
+  leadline::IsoAuditOptions opts;
+  opts.worstN = args.worstN > 0 ? args.worstN : 5;
+  const IsoAuditReport rep = leadline::auditProductIso(file, chart, quant, opts);
+  appendAuditSummary(rep, args.isoPath, args.chartPath, lines);
+  appendWorstBreaks(rep, lines);
+  appendRingLines(rep.worstUnsupported, "worst unsupported rings (perimeter asc)", lines);
+  appendRingLines(rep.smallestLoops, "smallest closed loops, any support (perimeter asc)", lines);
+  if (!args.galleryPath.empty())
+  {
+    const std::string base = baseName(args.chartPath);
+    const std::string tag = base.substr(0, base.find_last_of('.'));
+    const std::string dir = args.galleryPath;
+    const bool wrote = writeLevelTable(dir + "/" + tag + "_levels.tsv", rep) &&
+                       writeBreakCases(dir + "/" + tag + "_breaks.tsv", args.isoPath, args.chartPath, rep) &&
+                       writeRingCases(dir + "/" + tag + "_rings.tsv", args.isoPath, args.chartPath, rep);
+    if (!wrote)
+    {
+      std::cerr << "cannot write gallery data into: " << dir << " (does the directory exist?)\n";
+      return 1;
+    }
+    lines.push_back("gallery data written to " + dir + " (" + tag + "_{levels,breaks,rings}.tsv)");
+  }
+  return rep.levels > 0 ? 0 : 1;
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -547,8 +747,33 @@ int main(int argc, char **argv)
   {
     std::cerr << "usage: iso_quality [--out report.txt] [--worst N] [--ref-bbox | --bbox x0,y0,x1,y1] "
                  "[--all-groups] file.plot ...\n"
-                 "       iso_quality --chart chart.txt [--holdout L | --all-rungs] [--worst N] [--out report.txt]\n";
+                 "       iso_quality --chart chart.txt [--holdout L | --all-rungs] [--worst N] [--out report.txt]\n"
+                 "       iso_quality --iso out.iso --chart chart.txt [--worst N] [--gallery dir] [--out report.txt]\n";
     return 1;
+  }
+  if (!args.isoPath.empty())
+  {
+    std::vector<std::string> auditLines;
+    const int rc = runIsoAuditMode(args, auditLines);
+    for (const std::string &line : auditLines)
+    {
+      std::cout << line << "\n";
+    }
+    if (rc != 0 || args.outPath.empty())
+    {
+      return rc;
+    }
+    std::ofstream out(args.outPath);
+    if (!out)
+    {
+      std::cerr << "cannot write: " << args.outPath << "\n";
+      return 1;
+    }
+    for (const std::string &line : auditLines)
+    {
+      out << line << "\n";
+    }
+    return rc;
   }
   if (!args.chartPath.empty() && args.files.empty())
   {
