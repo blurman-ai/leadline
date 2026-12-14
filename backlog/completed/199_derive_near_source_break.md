@@ -8,6 +8,13 @@
 - Touches: the #198 measurer, `kink_audit` (`phi_allow`), GLOSSARY, DECISIONS, tests/
 - Filed: 2026-12-14, split from #195
 - Method: `docs/RESEARCH_LOOP.md` "The iteration"; ledger in `backlog/glm/199/LEDGER.md`
+- Closed: 2026-12-14. Rule = the local strip width through the source break (its reach into the strip
+  holding the measured line), implemented in `IsoBreakField` and used by the #198 measurer and `phi_allow`
+  (DECISIONS 2026-12-14). Промер: `iso_quality --chart <cell> --all-rungs` → excused share GR4APP12 27 %
+  (30/109), JP44MONC 8 % (1/12), NO5D1211 74 % (52/70), held-back AU439145 81 % (231/284). Gallery
+  `gates/199/gallery`, numbers `backlog/glm/199/LEDGER.md`. Open: the level-only breaks the rule refuses
+  (soundings/DEPARE inside the strip) and the along-line generosity in wide strips — filed as questions in
+  the ledger, not tuned.
 
 ## Goal
 BRIEF §0.1: a synthetic isobath is smooth everywhere except near a break of a source isobath, and *near*
