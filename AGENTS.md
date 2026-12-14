@@ -229,12 +229,15 @@ Procedures in `.claude/commands/*.md` (`commit`, `checkpoint`, `issue`, `backlog
   that subset (no concepts/ranges/`<span>`). CI builds on gcc-13 / clang-18 (the portability gate).
 - **Git hooks (canon: "lint on commit, heavy on push", DECISIONS 2026-06-23/24):** `scripts/hooks/pre-commit`
   = quick gate (format-check + cppcheck + lizard, **STAGED-files only** via `scripts/lint.sh`, to avoid
-  failing on others' WIP); `scripts/hooks/pre-push` = build + ctest.
+  failing on others' WIP) plus the physical-design scan `scripts/archcheck_gate.sh --staged` (whole tree,
+  because fan-in and chain length are tree properties; it reads the git index, not the working tree, and
+  the baseline is empty — #206); `scripts/hooks/pre-push` = build + ctest.
   Enable once in clone: `git config core.hooksPath scripts/hooks` (bypass per-case: `git commit/push
-  --no-verify`). `scripts/check.sh` = "run everything at once" (both hooks + clang-tidy warning-only) and
-  it is **the** gate (#202). CI is manual: `.github/workflows/ci.yml` runs the same set only through
+  --no-verify`). `scripts/check.sh` = "run everything at once" (both hooks + `scripts/archcheck_gate.sh`
+  + clang-tidy warning-only) and it is **the** gate (#202). CI is manual: `.github/workflows/ci.yml` runs
+  the same set, archcheck included through the same script, only through
   `workflow_dispatch`, never on a push or a PR, so it is a monitor you ask for, not a gate. Keep local tool
-  versions in sync with CI (clang-format-18, cppcheck), otherwise
+  versions in sync with CI (clang-format-18, cppcheck, archcheck v0.1.8), otherwise
   version skew produces false local failures. Config: `.clang-format`
   (LLVM+Allman, 120 col), `.clang-tidy`. Thresholds: fn NLOC ≤30, CCN ≤15, args ≤5 (lizard).
 - **`data/` is gitignored** (public downloads / analytic test seabed). If a download

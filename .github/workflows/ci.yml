@@ -187,32 +187,24 @@ jobs:
     name: Archcheck
     runs-on: ubuntu-24.04
     # Architecture gate. Runs inside the manual CI run (#202): pull requests and pushes run nothing.
-    # Both commands are hard:
-    #   * full scan against ci/archcheck-baseline.txt — SF.9 cycles gate; the ten findings the
-    #     tree carried on 2026-12-14 (Lakos.GodHeader 8, Lakos.ChainLength 2) are suppressed by
-    #     name and listed in the run summary, so a new cycle still fails the run;
-    #   * --diff pre-image..HEAD — gates new/grown cycles and new god-headers, which the baseline
-    #     cannot see because a fresh violation of an advisory rule is still "advisory" to the scan.
+    # Same interpretation as the local pre-commit hook (#206): scripts/archcheck_gate.sh fails on any
+    # SF.* / Lakos.* / CASE_MISMATCH_INCLUDE finding outside ci/archcheck-baseline.txt. The baseline is
+    # empty, so every physical-design finding is red. The raw `archcheck --baseline` exit code is NOT
+    # enough — archcheck exits 0 for advisory rules (god-header, chain-length, SF.7/8).
     permissions:
       contents: read
     steps:
-      - name: Checkout (shallow)
+      - name: Checkout
         uses: actions/checkout@v5
-        # No fetch-depth: 0. archcheck --diff compares two trees (git diff = tree-vs-tree);
-        # it never walks history or needs a merge-base. The pre-image is fetched below by SHA.
-
-      # upstream commit of this push, for the diff gate. Skip the all-zero SHA (branch creation /
-      # first push) where there is no pre-image to compare against.
-      - name: Fetch push pre-image snapshot (depth 1)
-        if: github.event.before != '0000000000000000000000000000000000000000'
-        run: git fetch --no-tags --depth=1 origin "${{ github.event.before }}"
 
       # Pinned release binary instead of building from source: seconds instead of ~3-4 min.
       # Static asset works on any distro; pin by tag + checksum (not latest)
       # — reproducibility and protection from tampering. See cpparch/docs/ci_usage.md.
+      # The pin matches the cpparch checkout used locally (archcheck 0.1.8): rule thresholds and
+      # report wording must agree, or the local gate and this one disagree about the same tree.
       - name: Install archcheck
         env:
-          ARCHCHECK_VERSION: v0.1.1
+          ARCHCHECK_VERSION: v0.1.8
           GH_TOKEN: ${{ github.token }}
         run: |
           asset="archcheck-${ARCHCHECK_VERSION#v}-linux-x86_64-static.tar.gz"
@@ -232,24 +224,8 @@ jobs:
           cat full.txt
           { echo '```'; cat full.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Gate against the baseline (new cycles fail)
-        run: |
-          set +e
-          archcheck --baseline ci/archcheck-baseline.txt . > baseline.txt 2>&1
-          rc=$?
-          cat baseline.txt
-          { echo '```'; cat baseline.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          exit "$rc"
-
-      - name: Diff gate (new cycles and new god-headers fail)
-        if: github.event.before != '0000000000000000000000000000000000000000'
-        run: |
-          set +e
-          archcheck --diff "${{ github.event.before }}..${{ github.sha }}" . > diff.txt 2>&1
-          rc=$?
-          cat diff.txt
-          { echo '```'; cat diff.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          exit "$rc"
+      - name: Physical-design gate (same script as the local hook)
+        run: scripts/archcheck_gate.sh --verbose
 
   coverage:
     name: Coverage gate (lcov, src/ only)

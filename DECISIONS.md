@@ -5,6 +5,48 @@ public source is not accepted (clean-room, AGENTS.md §1) — a stop is placed i
 
 ---
 
+## 2026-12-14 — Physical-design debt is zero, and the archcheck gate reads the report, not the exit code (#206)
+
+**Renumbered from #203.** Master claimed #203 for the local-relaxation follow-up of #201 while this branch was
+open; this ticket keeps its content under #206.
+
+**Decision.**
+1. The ten physical-design findings frozen in `ci/archcheck-baseline.txt` by #202 were **removed by
+   refactoring** (header splits, unused include edges), not by suppressing them; the baseline is now an
+   empty violations array. A finding left behind would have to be listed with its reason here — none is.
+2. `scripts/archcheck_gate.sh` is **the** interpretation of archcheck for this project: it fails on any
+   `SF.*`, `Lakos.*` or `CASE_MISMATCH_INCLUDE` line in the report, not on the process exit code.
+   `scripts/hooks/pre-commit` (`--staged`), `scripts/check.sh` (working tree) and the CI `Archcheck` job
+   all call it, so one reading of one report decides everywhere.
+3. The scan population is the authored tree as archcheck classifies it — `src/`, `tools/`,
+   `backlog/glm/`; unit tests are excluded by the tool itself, and the scan is **not** narrowed to `src/`.
+4. CI pins archcheck **v0.1.8**, the same release as the local cpparch checkout: thresholds and report
+   wording must agree or the same tree gets two verdicts.
+
+**Why the exit code is not the gate.** archcheck is advisory-first by design: god-header, chain-length
+and SF.7/8 are printed but exit 0 (`docs/ci_usage.md` "Contract: exit codes"). So the #202
+`archcheck --baseline` step exited 0 on any new or grown god-header, and the `--diff` step that was
+supposed to catch those was **dead**: it was conditioned on `github.event.before`, which only a `push`
+event carries, while the workflow runs on `workflow_dispatch` alone (`github.event.before` is null).
+Both steps are replaced by the one script; the empty baseline means the whole-tree scan already sees
+everything a diff gate would report on this repo.
+
+**Why the hook scans the whole tree while the linters scan staged files.** Fan-in counts *every*
+includer and an include chain is a path through the whole graph, so a staged-file scan cannot compute
+either number. The full scan of the current tree measured **0.09 s** (cpparch 0.1.8, 15 advisory
+cognitive-complexity lines, no physical findings); `--staged` mode adds `git write-tree` + `git archive`
+and measured **0.45 s**, still far below the lint step. It scans the git index as a tree — the commit's
+content, not the working tree.
+
+**Control case.** Raw `archcheck --baseline ci/archcheck-baseline.txt .` on a tree with one header
+included by 55 files prints `[Lakos.GodHeader] fan-in 55 exceeds threshold 50` and exits **0**;
+`scripts/archcheck_gate.sh` on the same tree exits **1** in both worktree and `--staged` mode. That is
+the pass/fail pair the gate is accepted on.
+
+**Public source.** No new method; repository tooling only.
+
+---
+
 ## 2026-12-14 — Inverse reachability on two frozen sites (#201, "with answer")
 
 **Decision.**
@@ -101,7 +143,9 @@ Lakos.GodHeader 8)** and exited 0, because the default gate is SF.9 cycles only.
 `ci/archcheck-baseline.txt` (the ten findings above, by name; a new cycle fails the run) and
 `archcheck --diff <pre-image>..<sha>`, which gates new and grown cycles and new god-headers — the
 baseline cannot see those, because a fresh violation of an advisory rule is still advisory to a plain
-scan. Both outputs go into the run summary, so the baseline never hides debt.
+scan. Both outputs go into the run summary, so the baseline never hides debt. **(Superseded same day by
+#206: the findings were refactored away, the baseline is empty, and the report is read by
+`scripts/archcheck_gate.sh` because the exit code never gated advisory rules.)**
 
 **Consequence for `master`.** With no workflow on a push or a pull request, the four required status
 checks (clang-format-18, Build & test (gcc-13), Build & test (clang-18), Release build & test) are

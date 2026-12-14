@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# "Run everything at once" (mirrors CI): FULL tree linting + heavy build/test + clang-tidy.
+# "Run everything at once" (mirrors CI): FULL tree linting + physical design + heavy build/test + clang-tidy.
 # Linters' source of truth — scripts/lint.sh; this script runs it over the entire tree (no args)
 # and adds build/test (pre-push hook) + clang-tidy. Separation of commit/push/CI and scope-to-staged —
 # DECISIONS 2026-06-23/24. CI remains the authoritative invariant.
@@ -13,6 +13,7 @@ FAIL=0
 note() { printf '\n=== %s ===\n' "$1"; }
 
 scripts/lint.sh || FAIL=1        # format + cppcheck + lizard over entire tree
+scripts/archcheck_gate.sh || FAIL=1  # physical design: SF.*, Lakos.*, include case (#206)
 scripts/hooks/pre-push || FAIL=1 # build Debug + ctest
 
 note "clang-tidy (warning-only, not a gate)"
