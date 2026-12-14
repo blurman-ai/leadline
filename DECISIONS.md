@@ -2636,3 +2636,32 @@ corpus must be rerun after that repair before the author decides the default.
 **Public sources.** No new geometric method is introduced here. S-57 COALNE/SLCONS and HEIGHT/VERLEN
 semantics are the public sources already cited in the typed-wall decision; the corpus rule remains the
 bootstrap citation recorded for `#167`.
+
+## 2026-12-14 — promote `tension` (#159 defaults) as the product default (`#170`)
+
+**Decision.** Author verdict on `#170` (2026-12-14): **promote** `tension` (tensioned biharmonic surface
+with `#159` defaults) to become the new product default, replacing `canonical`. The actual default flip
+in `src/densify.cpp` lands in `#172` (Stage-4 headline gate and closure), per `#170` DoD.
+
+- **Old default:** `canonical` (frozen by `#161`)
+- **New default:** `tension` (`#159` defaults, wired via `#161` surface registry; flipped in `#172`)
+- **Evidence:** `backlog/glm/tension_gate/REPORT.md`, `backlog/glm/tension_gate/corpus170_post196/`, and
+  `backlog/glm/tension_gate/crops_post196/` (commit `e49c545`, measured on the post-`#194`/`#196` typed
+  corpus with 0 crossings across all 7 coarse charts, 68/68 cells complete). On the frozen hold-out gate
+  (`#167`, 12 pairs / 7 coarse charts), `tension` achieves `rule=MET`: shape geomean `0.9207` 95% CI
+  `[0.8347, 0.9876]` (vs `canonical` `0.9582` CI `[0.9197, 0.9932]`), turning angle `×0.6684`, `0` charts
+  worse than `+5%`, guard geomean `0.9643` CI `[0.9301, 0.9832]`, guard worst `1.0022` (`US5BALAF`). On
+  `AU439145` (all 3 pairs), forward shape is `1.0082` (`+0.82%`, down from `+6.16%` pre-`#192`), backward
+  `ref` improves `-10.1%`, RMSE improves on all 3 pairs, flat faces drop `56.3% → 44.0%`, and `tension` is
+  faster and uses less RAM than `canonical` (`45.71 s` surface / `83.65 s` total / `536.0 MiB` RSS vs
+  `65.04 s` / `113.47 s` / `613.5 MiB`). The sole guard tripwire is on tune pair `US3EC08M__US5BALAD`
+  (`+14.59%` RMSE in a wide DEPARE band away from soundings), while both hold-out pairs of `US3EC08M` are
+  clean (`0.9832`, `1.0022`).
+- **Rollback condition:** revert the default in `src/densify.cpp` back to `canonical` (or promote a
+  successor) if (a) Stage-4 eyeball review in `#172` rejects the `tension` headline panels/sections on
+  real charts, (b) a subsequent hold-out gate after `#200`/`#201` (per-insertion local relaxation per
+  BRIEF §1.1) beats `tension` on `#167` two-axis evidence, or (c) a production chart triggers a
+  regression in surface invariants (`dangling_interior_ends > 0`, `isobath_on_land > 0`, or non-convergence).
+
+**Public sources.** No new geometric method is introduced here; cites `#159`, `#161`, `#167`, `#194`, `#196`.
+

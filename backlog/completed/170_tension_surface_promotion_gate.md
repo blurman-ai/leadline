@@ -10,6 +10,7 @@
 - Executor: agent + author decision
 - Filed: 2026-12-08 (audit of the week 2026-11-30 … 2026-12-07)
 - Reopened: 2026-12-08 (audit)
+- Closed: 2026-12-14 (author verdict: **promote** `tension` with #159 defaults; recorded in `DECISIONS.md`; default flip lands in `#172`)
 
 ## Reopened 2026-12-08 (audit)
 
@@ -29,8 +30,8 @@ A recorded decision whether the tensioned biharmonic surface (with #159 defaults
 - Visual: plan-view crops + sections on the 3 worst and 3 best charts.
 
 ## Definition of Done
-- [ ] REPORT.md with CIs (#167); DECISIONS entry: promote / keep opt-in / reject, with the reason.
-- [ ] Decision only — the default flip itself lands in #172 (keeps src/densify.cpp out of this ticket so it can run beside #171).
+- [x] REPORT.md with CIs (#167); DECISIONS entry: promote / keep opt-in / reject, with the reason.
+- [x] Decision only — the default flip itself lands in #172 (keeps src/densify.cpp out of this ticket so it can run beside #171).
 
 ## Rules
 Work in branch `t/170-*` (own worktree). Stay inside **Touches**; if you must edit another file, say so in the PR. Rebase on `master` before the PR; ctest + lint green. Close per backlog/README.md (move to completed/ with How it works / Diagnostics).
