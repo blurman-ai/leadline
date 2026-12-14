@@ -15,7 +15,7 @@
 #include "cdt.h"
 #include "cdt_input.h"
 #include "chart_io.h"
-#include "dcel.h"
+#include "dcel_ops.h"
 #include "interpolate/aniso_estimator.h"
 #include "interpolate/clough_tocher.h"
 #include "tin_build.h"

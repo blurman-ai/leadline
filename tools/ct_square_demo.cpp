@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "cdt.h"
+#include "dcel_ops.h"
 #include "geomorph/slope.h"
 #include "interpolate/clough_tocher.h"
 #include "interpolate/nielson.h"

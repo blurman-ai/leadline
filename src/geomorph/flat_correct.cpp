@@ -2,8 +2,8 @@
 
 #include <cstddef>
 
+#include "dcel_ops.h"
 #include "predicates.h"
-#include "dcel.h"
 
 namespace leadline
 {

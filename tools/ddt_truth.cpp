@@ -14,7 +14,7 @@
 #include <vector>
 
 #include "cdt.h"
-#include "dcel.h"
+#include "dcel_ops.h"
 #include "interpolate/aniso_estimator.h"
 #include "interpolate/ddt.h"
 #include "seabed.h"

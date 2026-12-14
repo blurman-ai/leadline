@@ -14,7 +14,7 @@
 #include <utility>
 #include <vector>
 
-#include "dcel.h"
+#include "dcel_ops.h"
 #include "geomorph/wall_zdouble.h"
 #include "interpolate/ddt.h"
 #include "interpolate/sample.h"

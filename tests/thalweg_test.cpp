@@ -5,7 +5,7 @@
 #include <vector>
 
 #include "cdt.h"
-#include "dcel.h"
+#include "dcel_ops.h"
 #include "geomorph/thalweg.h"
 #include "predicates.h"
 #include "seabed.h"

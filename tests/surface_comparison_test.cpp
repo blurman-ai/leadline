@@ -5,6 +5,7 @@
 #include <functional>
 #include <vector>
 
+#include "dcel_ops.h"
 #include "geomorph/slope.h"
 #include "interpolate/aniso_estimator.h"
 #include "interpolate/clough_tocher.h"

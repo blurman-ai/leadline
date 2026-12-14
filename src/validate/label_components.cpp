@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <queue>
 
+#include "dcel_ops.h"
+
 namespace leadline
 {
 

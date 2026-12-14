@@ -8,6 +8,7 @@
 #include <set>
 #include <utility>
 
+#include "dcel_ops.h"
 #include "interpolate/clough_tocher.h"
 #include "interpolate/local_quad.h"
 #include "interpolate/sample.h"

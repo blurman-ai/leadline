@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstddef>
 
+#include "dcel_ops.h"
 #include "geomorph/slope.h"
 #include "predicates.h"
 

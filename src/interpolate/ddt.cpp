@@ -5,7 +5,7 @@
 #include <cstddef>
 #include <vector>
 
-#include "dcel.h"
+#include "dcel_ops.h"
 #include "geomorph/anisotropy.h"
 #include "geomorph/slope.h"
 #include "predicates.h"

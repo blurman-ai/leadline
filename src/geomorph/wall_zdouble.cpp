@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "dcel_ops.h"
 #include "predicates.h"
 
 namespace leadline

@@ -8,6 +8,7 @@
 #include <optional>
 #include <utility>
 
+#include "dcel_ops.h"
 #include "geomorph/slope.h"
 #include "interpolate/sample.h"
 #include "stage4_sampler.h"

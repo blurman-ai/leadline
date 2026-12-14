@@ -1,7 +1,7 @@
 #include <vector>
 
 #include "cdt.h"
-#include "dcel.h"
+#include "dcel_ops.h"
 #include "point.h"
 #include "test_harness.h"
 

@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <vector>
 
+#include "dcel_ops.h"
 #include "geomorph/curvature.h"
 #include "geomorph/thalweg.h"
 #include "interpolate/aniso_estimator.h"

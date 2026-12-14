@@ -6,7 +6,7 @@
 #include <utility>
 
 #include "contour_tin.h"
-#include "dcel.h"
+#include "dcel_ops.h"
 #include "geomorph/feature_label.h"
 #include "geomorph/feature_support.h"
 #include "interpolate/aniso_estimator.h"

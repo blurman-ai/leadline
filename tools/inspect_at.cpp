@@ -28,6 +28,7 @@
 #include "chart_io.h"
 #include "contour_extract.h"
 #include "contour_tin.h"
+#include "dcel_ops.h"
 #include "geomorph/channel_init.h"
 #include "geomorph/corridor.h"
 #include "geomorph/feature_coherence.h"

@@ -5,7 +5,7 @@
 
 #include "cdt.h"
 #include "cdt_input.h"
-#include "dcel.h"
+#include "dcel_ops.h"
 #include "geomorph/flow_direction.h"
 #include "test_harness.h"
 #include "tin_build.h"

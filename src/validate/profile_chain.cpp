@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <optional>
 
+#include "dcel_ops.h"
 #include "interpolate/sample.h"
 #include "tin_face.h"
 

@@ -4,6 +4,7 @@
 #include <optional>
 #include <vector>
 
+#include "dcel_ops.h"
 #include "geomorph/flow_direction.h"
 
 namespace leadline

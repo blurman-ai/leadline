@@ -5,6 +5,8 @@
 #include <cstddef>
 #include <queue>
 
+#include "dcel_ops.h"
+
 namespace leadline
 {
 

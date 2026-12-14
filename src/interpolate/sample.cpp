@@ -2,6 +2,7 @@
 
 #include <cstddef>
 
+#include "dcel_ops.h"
 #include "predicates.h"
 #include "tin_face.h"
 

@@ -11,7 +11,7 @@
 #include <vector>
 
 #include "contour_tin.h"
-#include "dcel.h"
+#include "dcel_ops.h"
 #include "densify.h"
 #include "export/classifier_scene.h"
 #include "geomorph/bank_pit.h"

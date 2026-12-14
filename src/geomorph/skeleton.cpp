@@ -12,6 +12,7 @@
 
 #include "cdt.h"
 #include "cdt_input.h"
+#include "dcel_ops.h"
 #include "geomorph/flat_correct.h"
 #include "log.h"
 #include "tin_build.h"

@@ -11,6 +11,7 @@
 
 #include "cdt_input.h"
 #include "contour_tin.h"
+#include "dcel_ops.h"
 #include "geomorph/contour_correspondence.h"
 #include "geomorph/flat_correct.h"
 #include "interpolate/refine.h"

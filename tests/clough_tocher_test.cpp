@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <vector>
 
+#include "dcel_ops.h"
 #include "geomorph/slope.h"
 #include "interpolate/clough_tocher.h"
 #include "interpolate/sample.h"

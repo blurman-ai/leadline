@@ -32,7 +32,7 @@
 #include "cdt_input.h"
 #include "chart_io.h"
 #include "chart_ops.h"
-#include "dcel.h"
+#include "dcel_ops.h"
 #include "geomorph/contour_correspondence.h"
 #include "geomorph/feature_support.h"
 #include "geomorph/flat_correct.h"

@@ -4,6 +4,7 @@
 #include <utility>
 
 #include "cdt.h"
+#include "dcel_ops.h"
 #include "tin_build.h"
 
 namespace leadline

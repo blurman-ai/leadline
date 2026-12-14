@@ -8,6 +8,7 @@
 #include <map>
 #include <vector>
 
+#include "dcel_ops.h"
 #include "geomorph/curvature.h"
 #include "geomorph/flow_direction.h"
 #include "geomorph/merge_tree.h"

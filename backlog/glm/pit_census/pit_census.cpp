@@ -34,7 +34,7 @@
 #include <vector>
 
 #include "chart_io.h"
-#include "dcel.h"
+#include "dcel_ops.h"
 #include "densify.h"
 #include "geomorph/contour_graph.h"
 #include "interpolate/hormann_profile.h"

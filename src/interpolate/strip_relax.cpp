@@ -10,7 +10,7 @@
 #include <utility>
 
 #include "chart_ops.h"
-#include "dcel.h"
+#include "dcel_ops.h"
 #include "geomorph/contour_correspondence.h"
 #include "interpolate/depare_index.h"
 #include "interpolate/hormann_profile.h"

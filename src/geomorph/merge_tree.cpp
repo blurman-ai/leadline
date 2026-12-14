@@ -5,6 +5,8 @@
 #include <numeric>
 #include <utility>
 
+#include "dcel_ops.h"
+
 namespace leadline
 {
 

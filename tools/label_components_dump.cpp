@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "chart_io.h"
-#include "dcel.h"
+#include "dcel_ops.h"
 #include "geomorph/feature_coherence.h"
 #include "geomorph/feature_label.h"
 #include "seabed.h"

@@ -9,6 +9,7 @@
 #include <set>
 #include <utility>
 
+#include "dcel_ops.h"
 #include "geomorph/flat_correct.h"
 #include "predicates.h"
 
