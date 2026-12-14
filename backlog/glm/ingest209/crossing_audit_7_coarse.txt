@@ -1,0 +1,56 @@
+== /home/localadm/projects/leadline/data-local/crossband_typed_194/NO3B1208.chart  (176324 constraint segments)
+  crossing pairs: 0
+  charted contour segments: 130549 (constraints committed 130549, degenerate dropped 0, uncommitted 0)
+  mixed-depth contour segments: 47 — ALLOWED: shared vertex carries a shallower feature depth
+    the constraint is present; intermediate isobaths meet this charted edge at the junction
+    allowed shared contour-level junction     6 vertices (e.g. contour 200 at node 100, (120721184,76405650))
+    allowed shared sounding                  0 vertices
+    allowed shared wall/coastline           41 vertices (e.g. contour 20 at node 0, (134785192,81199429))
+== /home/localadm/projects/leadline/data-local/crossband_typed_194/JP44MONC.chart  (15196 constraint segments)
+  crossing pairs: 0
+  charted contour segments: 11951 (constraints committed 11951, degenerate dropped 0, uncommitted 0)
+  mixed-depth contour segments: 115 — ALLOWED: shared vertex carries a shallower feature depth
+    the constraint is present; intermediate isobaths meet this charted edge at the junction
+    allowed shared contour-level junction   100 vertices (e.g. contour 2 at node 0, (5607360,21438235))
+    allowed shared sounding                  0 vertices
+    allowed shared wall/coastline           15 vertices (e.g. contour 0 at node -3, (155525392,115249931))
+== /home/localadm/projects/leadline/data-local/crossband_typed_194/JP34NC8G.chart  (47281 constraint segments)
+  crossing pairs: 0
+  charted contour segments: 20367 (constraints committed 20367, degenerate dropped 0, uncommitted 0)
+  mixed-depth contour segments: 546 — ALLOWED: shared vertex carries a shallower feature depth
+    the constraint is present; intermediate isobaths meet this charted edge at the junction
+    allowed shared contour-level junction   357 vertices (e.g. contour 5 at node 2, (131695774,53939538))
+    allowed shared sounding                  0 vertices
+    allowed shared wall/coastline          185 vertices (e.g. contour 2 at node 0, (132005762,53805391))
+== /home/localadm/projects/leadline/data-local/crossband_typed_194/GR3CFQQK.chart  (67348 constraint segments)
+  crossing pairs: 0
+  charted contour segments: 51383 (constraints committed 51383, degenerate dropped 0, uncommitted 0)
+  mixed-depth contour segments: 760 — ALLOWED: shared vertex carries a shallower feature depth
+    the constraint is present; intermediate isobaths meet this charted edge at the junction
+    allowed shared contour-level junction   294 vertices (e.g. contour 10 at node 5, (259360426,51504651))
+    allowed shared sounding                  0 vertices
+    allowed shared wall/coastline          465 vertices (e.g. contour 5 at node 0, (7062120,234080715))
+== /home/localadm/projects/leadline/data-local/crossband_typed_194/GR4APP12.chart  (45428 constraint segments)
+  crossing pairs: 0
+  charted contour segments: 30720 (constraints committed 30720, degenerate dropped 0, uncommitted 0)
+  mixed-depth contour segments: 1408 — ALLOWED: shared vertex carries a shallower feature depth
+    the constraint is present; intermediate isobaths meet this charted edge at the junction
+    allowed shared contour-level junction   491 vertices (e.g. contour 5 at node 2, (63956112,84824463))
+    allowed shared sounding                  0 vertices
+    allowed shared wall/coastline          915 vertices (e.g. contour 2 at node 0, (62249544,89958218))
+== /home/localadm/projects/leadline/data-local/crossband_typed_194/AU439145.chart  (277385 constraint segments)
+  crossing pairs: 0
+  charted contour segments: 240119 (constraints committed 240119, degenerate dropped 0, uncommitted 0)
+  mixed-depth contour segments: 970 — ALLOWED: shared vertex carries a shallower feature depth
+    the constraint is present; intermediate isobaths meet this charted edge at the junction
+    allowed shared contour-level junction   938 vertices (e.g. contour 2 at node 0, (80579880,168603455))
+    allowed shared sounding                  0 vertices
+    allowed shared wall/coastline           32 vertices (e.g. contour 0 at node -3, (39652560,144831575))
+== /home/localadm/projects/leadline/data-local/crossband_typed_194/US3EC08M.chart  (176739 constraint segments)
+  crossing pairs: 0
+  charted contour segments: 33440 (constraints committed 33440, degenerate dropped 0, uncommitted 0)
+  mixed-depth contour segments: 12 — ALLOWED: shared vertex carries a shallower feature depth
+    the constraint is present; intermediate isobaths meet this charted edge at the junction
+    allowed shared contour-level junction    10 vertices (e.g. contour 9.1 at node 5.4, (68214333,130242952))
+    allowed shared sounding                  0 vertices
+    allowed shared wall/coastline            2 vertices (e.g. contour 5.4 at node 0, (24926715,28462252))

@@ -1,0 +1,75 @@
+STATS invariants_naive_dangling 0
+STATS invariants_naive_on_land 0
+STATS invariants_product_dangling 0
+STATS invariants_product_on_land 0
+STATS smooth_naive_segments 1233
+STATS smooth_naive_chains 23
+STATS smooth_naive_maxTurn10 50.117199
+STATS smooth_naive_spikes50 1
+STATS smooth_naive_unexcused50 1
+STATS smooth_naive_maxUnexcusedTurn10 50.117199
+STATS smooth_naive_wiggleKm 124.87152
+STATS smooth_product_segments 3585
+STATS smooth_product_chains 54
+STATS smooth_product_maxTurn10 62.322714
+STATS smooth_product_spikes50 4
+STATS smooth_product_unexcused50 4
+STATS smooth_product_maxUnexcusedTurn10 62.322714
+STATS smooth_product_wiggleKm 117.87627
+STATS product_source_crossings 0
+STATS product_source_crossings_diff_level 0
+STATS product_source_crossings_same_level 0
+STATS naive_source_crossings_diff_level 0
+STATS naive_source_crossings_same_level 0
+STATS product_wall_crossings 0
+STATS audit_grid 61 82.926759
+STATS slope_product_over_naive_cells 3357
+STATS slope_product_over_naive_over2 44
+STATS slope_product_over_naive_over3 18
+STATS slope_product_over_naive_p50 1.0362939
+STATS slope_product_over_naive_p95 1.3891196
+STATS slope_product_over_naive_max 4.4718155
+STATS slope_product_over_naive_worst 4073.8777 1833.6875 0.011754831 0.0026286485 4.4718155
+STATS slope_product_over_naive_worst 2664.1228 4717.6875 0.011188492 0.0027066709 4.1336729
+STATS slope_product_over_naive_worst 3576.3171 4168.3542 0.010130615 0.0025117874 4.0332293
+STATS slope_product_over_naive_worst 3990.9509 3893.6875 0.0083470437 0.0021064804 3.9625546
+STATS slope_product_over_naive_worst 3825.0974 1971.0208 0.011492889 0.0029022447 3.9600002
+STATS slope_product_over_truth_cells 3363
+STATS slope_product_over_truth_over2 2
+STATS slope_product_over_truth_over3 0
+STATS slope_product_over_truth_p50 1.0328605
+STATS slope_product_over_truth_p95 1.4963994
+STATS slope_product_over_truth_max 2.0939192
+STATS slope_product_over_truth_worst 4156.8044 4992.3542 0.020064859 0.0095824417 2.0939192
+STATS slope_product_over_truth_worst 259.24676 597.68749 0.058899051 0.029352994 2.0065773
+STATS slope_product_over_truth_worst 3244.6101 597.68749 0.050830702 0.026896406 1.8898697
+STATS slope_product_over_truth_worst 756.80731 7327.0208 0.018099098 0.0096480628 1.8759308
+STATS slope_product_over_truth_worst 4488.5115 4855.0208 0.017191753 0.0092610035 1.8563596
+STATS slope_invented_over3 0
+STATS diff_naive_truth_cells 3599
+STATS diff_naive_truth_rmse 0.97298242
+STATS diff_naive_truth_max 4.0064493 1503.1481 4305.6875
+STATS diff_product_truth_cells 3599
+STATS diff_product_truth_rmse 1.2943362
+STATS diff_product_truth_max 7.679319 259.24676 1421.6875
+STATS conf_cells_measured 8
+STATS conf_mean_measured 0.9979055
+STATS conf_cells_empty 3591
+STATS conf_mean_empty 0.76750496
+STATS err_low_conf_cells 618
+STATS err_low_conf_rmse 1.5682234
+STATS err_high_conf_cells 2981
+STATS err_high_conf_rmse 1.2299467
+STATS err_low_conf_share 0.25207414
+STATS source_segments 472
+STATS source_soundings 8
+STATS naive_segments 1233
+STATS product_segments 3585
+STATS truth_segments 4557
+STATS profile_rows 241
+STATS naive_nodes 563
+STATS product_nodes 2083
+STATS product_detail free 1520, pcg 250, evidence nonP1 1508/1520, coplanar-p1 12, closedct 0/0, clamps 15/0, wall-nodes 0, hinge-rel 0
+STATS confidence_mean 0.8011718
+STATS confidence_min 0.2617367
+STATS confidence_low_fraction 0.11910739

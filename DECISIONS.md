@@ -2888,3 +2888,25 @@ the bracket scale reference; digest `docs/refs/HORMANN_2003_PROFILE_DIGEST.md`);
 Amante & Eakins (2016) and Heuvelink & Pebesma (2002) for uncertainty growing away from what the chart
 states. The exact squared-exponential composition remains a project engineering composition under
 stop-flag 031, not a copied or externally validated uncertainty law.
+
+## 2026-12-14 — shared chart vertex depth resolution in CDT input (`#209`)
+
+**Decision.** `cdtInputFromChart` keeps exact-coordinate dedup, but a coordinate shared by several chart
+features resolves to the **shallower** depth (min of sounding / contour levels / wall dry-side depth):
+deterministic, independent of chart block order, and consistent with the S-4 shoal-safe bias. A charted
+contour segment whose endpoint carries another feature's shallower depth stays committed as a constraint
+(`mixed-depth`), never dropped. `auditChartIngest` (`src/chart_audit.h`) names the conflict cause (`ContourLevel`, `Sounding`,
+`Wall`); `crossing_audit` prints these as `allowed` with the reason and per-class counts; the #172 census
+in `tools/headline_stage4.cpp` reports crossings on mixed-depth constraints as
+`*_source_crossings_allowed_mixed_depth_constraint` and keeps `*_source_crossings_diff_level` for
+disallowed crossings.
+
+**Why.** On the typed corpus all charted contour segments are committed (0 degenerate, 0 uncommitted on
+all 7 coarse charts). The 147 GR3 / 67 GR4 #172 crossings were all on mixed-depth constraints at charted
+contour-level junctions (lower contour passes through, higher contour branch ends on it) where the TIN has
+one height per vertex; first-seen depth was block-order dependent. Shallower-wins makes the rule explicit,
+keeps the through-contour at its own level, and leaves the three #172 surface row sets byte-identical
+outside the census fields.
+
+**Public sources.** S-57 DEPCNT/SOUNDG/COALNE semantics and IHO S-4 shoal bias already cited; no new
+geometric method.
