@@ -340,12 +340,8 @@ void dumpAudit(const std::vector<AuditRow> &audit, const Quantizer &q, const std
   }
 }
 
-} // namespace
-
-CanonicalSurface buildCanonicalSurface(const SparseChart &chart, const SchedulerParams &params)
+std::vector<EvidenceSource> selectSources(const ChartEvidence &evidence, const SchedulerParams &params)
 {
-  const CdtInput in = cdtInputFromChart(chart);
-  const ChartEvidence evidence(chart, in, params);
   std::vector<EvidenceSource> sources = evidence.sources();
   if (params.earsOnly || params.coarseOnly)
   {
@@ -354,21 +350,36 @@ CanonicalSurface buildCanonicalSurface(const SparseChart &chart, const Scheduler
         std::remove_if(sources.begin(), sources.end(), [wanted](const EvidenceSource &s) { return s.kind != wanted; }),
         sources.end());
   }
-  InsertScheduler sched(in, sources, chart, params);
+  return sources;
+}
+
+// LL_SCHED_DIAG=<prefix>: face census before and after the run plus the insertion journal, one numbered set
+// per call. Without the variable the scheduler just runs.
+void runScheduler(InsertScheduler &sched, const ChartEvidence &evidence, const SparseChart &chart)
+{
   static int diagCall = 0;
   const char *diagPrefix = std::getenv("LL_SCHED_DIAG");
-  const std::string diagBase = diagPrefix != nullptr ? std::string(diagPrefix) + "." + std::to_string(diagCall++) : "";
+  if (diagPrefix == nullptr)
+  {
+    sched.run();
+    return;
+  }
+  const std::string diagBase = std::string(diagPrefix) + "." + std::to_string(diagCall++);
   const Quantizer diagQ(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
-  if (!diagBase.empty())
-  {
-    dumpFaceDiag(evidence, sched.mesh(), diagQ, diagBase + ".faces0.tsv");
-  }
+  dumpFaceDiag(evidence, sched.mesh(), diagQ, diagBase + ".faces0.tsv");
   sched.run();
-  if (!diagBase.empty())
-  {
-    dumpFaceDiag(evidence, sched.mesh(), diagQ, diagBase + ".faces1.tsv");
-    dumpAudit(sched.audit(), diagQ, diagBase + ".audit.tsv");
-  }
+  dumpFaceDiag(evidence, sched.mesh(), diagQ, diagBase + ".faces1.tsv");
+  dumpAudit(sched.audit(), diagQ, diagBase + ".audit.tsv");
+}
+
+} // namespace
+
+CanonicalSurface buildCanonicalSurface(const SparseChart &chart, const SchedulerParams &params)
+{
+  const CdtInput in = cdtInputFromChart(chart);
+  const ChartEvidence evidence(chart, in, params);
+  InsertScheduler sched(in, selectSources(evidence, params), chart, params);
+  runScheduler(sched, evidence, chart);
   CanonicalSurface out;
   out.tin = sched.tin();
   out.input = sched.input();
