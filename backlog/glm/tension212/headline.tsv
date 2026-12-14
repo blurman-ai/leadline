@@ -1,0 +1,16 @@
+scene	metric	naive	base	on
+trench_80	rmse_truth	0.97298242	1.2943362	1.2943362
+trench_80	cells_gt2pct	5.4	10.3	10.3
+trench_80	unexcused50	1	4	4
+trench_80	maxTurn10	50.117199	62.322714	62.322714
+trench_80	slope_invented_over3	0	0	0
+GR3CFQQK	rmse_truth	6.9246796	5.7266903	5.7358196
+GR3CFQQK	cells_gt2pct	65.5	57.8	57.9
+GR3CFQQK	unexcused50	832	461	464
+GR3CFQQK	maxTurn10	180	179.13085	179.13085
+GR3CFQQK	slope_invented_over3	3	3	3
+GR4APP12	rmse_truth	4.2137099	3.0223413	3.0223413
+GR4APP12	cells_gt2pct	51.3	38.2	38.2
+GR4APP12	unexcused50	156	123	123
+GR4APP12	maxTurn10	176.03715	176.633	176.633
+GR4APP12	slope_invented_over3	0	0	0

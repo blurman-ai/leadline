@@ -49,11 +49,12 @@ LL_TEST(param_schema_round_trip_hash_is_stable)
   // those hashes name is unchanged, only the declared parameter set grew. #210 removed the dead
   // `profileWarpWeight` tension row, and #213 added two off-by-default tension fields
   // (tensionScaleField=false, tensionFieldC=0.07), so both hashes below changed with the declared
-  // parameter set only.
-  CHECK(canonicalHash == "00e86fc49583a135");
+  // parameter set only. #212 added one off-by-default tension field (bracketDeviation=false), so both
+  // hashes moved again with the declared parameter set alone.
+  CHECK(canonicalHash == "742a86aca9477703");
   CHECK(leadline::SchedulerParams{}.budget == 4096);  // #191 allocation budget, not a surface-default flip
   CHECK(leadline::SchedulerParams{}.profileSpanning); // dean-strip evidence is part of canonical topology
-  CHECK(tensionHash == "fb2022a1aa1bab09");
+  CHECK(tensionHash == "1fefe6b1655f6ecf");
   CHECK(canonicalHash ==
         leadline::params::canonicalSurfaceParamsHash(leadline::surface::SurfaceMethod::Canonical, params));
 
@@ -144,6 +145,17 @@ LL_TEST(param_schema_cli_parser_consumes_values_and_negative_booleans)
       leadline::params::applySurfaceCliParam(params, "--tension-field-c", &cText);
   CHECK(fieldC.matched && fieldC.ok && fieldC.consumedValue);
   CHECK(params.tension.tensionFieldC == 0.09);
+
+  // #212: the bracket-deviation bound is an opt-in boolean flag.
+  const std::string bdOnText = "on";
+  const leadline::params::CliParamResult bdOn =
+      leadline::params::applySurfaceCliParam(params, "--tension-bracket-deviation", &bdOnText);
+  CHECK(bdOn.matched && bdOn.ok && bdOn.consumedValue);
+  CHECK(params.tension.bracketDeviation);
+  const leadline::params::CliParamResult bdOff =
+      leadline::params::applySurfaceCliParam(params, "--no-tension-bracket-deviation", nullptr);
+  CHECK(bdOff.matched && bdOff.ok);
+  CHECK(!params.tension.bracketDeviation);
 }
 
 LL_TEST(param_schema_iso_header_carries_method_hash_and_version)

@@ -50,3 +50,48 @@ bracket clamp rather than adding a new surface method, and it is the surface-lev
 Clean-room, TIN-only, exact predicates, advisory framing (AGENTS.md §1–§6). Do not touch the chart reader
 (that is #209) and do not change the confidence model (that is #208). Report, do not silently absorb, any
 scene where the bound makes a real-chart panel visibly worse.
+
+---
+
+## Outcome (2026-12-14) — opt-in clamp implemented; headline DoD not met because trench ladder is 20 m
+
+`--tension-bracket-deviation` (default off) clamps each free node whose original-chart TIN P1 lies in the
+chart ladder to `P1 +/- 0.5 * (l2 - l1)` (`l1,l2` the two bracketing contour rungs), intersected with the
+existing strip bracket and DEPARE clamp. Unit test
+`tension_surface_bracket_deviation_is_opt_in_and_bounds_departure` plus schema/CLI hash updates in
+`tests/param_schema_test.cpp`; parameter hashes `742a86aca9477703` / `1fefe6b1655f6ecf`; default off is
+byte-identical.
+
+The ticket's premise "`trench_80`, 1 m contours" is wrong for the committed scene: `trench_80.chart` has
+contours 160,180,...,280 (20 m step). The solved departure from P1 peaks at 7.19 m inside the ladder, below
+the 10 m half-interval, so the clamp binds 0 nodes there. `headline.tsv`: trench RMSE 1.294 m and >2 m cells
+10.3 % are unchanged (naive 0.973 / 5.4); GR3 5.7267 -> 5.7358 m, GR4 3.0223 -> 3.0223 m, invented 0/3/0.
+`iso_xray.tsv`: unsupported rings 9->9 / 42->46 / 68->67, closed loops 699->701 / 989->995 / 208->205,
+unexcused breaks 7024->7049 / 6360->6354 / 723->718. `holdout.tsv` / `holdout_summary.*`: #167 gate
+returns `rule=MET` (shape geomean 0.9208, CI [0.8349,0.9867], guard worst 1.0022) but per-chart deltas are
+mixed and no #161 promotion is made. A diagnostic fraction sweep (LEDGER) shows no single interval fraction
+fixes trench without destroying the GR3/GR4 gains; the flag stays opt-in.
+
+## How it works
+
+- `src/interpolate/tension_surface.cpp`: `bracketDeviationHalfGap(levels, z)` finds the bracketing rung pair
+  and returns `0.5 * (l2 - l1)` (0 outside the ladder; exact-rung nodes use the adjacent interval).
+  `clampOneFreeVertex` intersects that bound with `stripBracketOf(zRef, levels)` and the DEPARE clamp,
+  counting `TensionSurfaceStats::bracketDeviationClamped`; `ClampPass` carries the opt-in flag and
+  `trueP1` so the bound is centred on the original-chart TIN P1, never proposal heights. `LL_DIAG` adds
+  `bracket_deviation=<n>` to the final audit line.
+- `src/interpolate/tension_surface.h`: `TensionSurfaceParams::bracketDeviation` (default false) and the
+  stat counter.
+- `src/params/param_schema.cpp`: bool row `--tension-bracket-deviation` (citation `fritsch-carlson-1980`),
+  default read from the struct; `DECISIONS.md` 2026-12-14 records the chart ladder conflict and rollback.
+- `tests/tension_surface_test.cpp`, `tests/param_schema_test.cpp`: opt-in/determinism/bound invariant,
+  boolean `on`/`--no-...` parsing, updated parameter hashes.
+
+## Diagnostics
+
+- `headline.tsv` (from `backlog/glm/tension212/`), `iso_xray.tsv`, `holdout.tsv`,
+  `holdout_summary.md/.tsv`; raw runs in `data-local/212/` and `data-local/212/corpus170_candidate/`.
+- `backlog/glm/tension212/corpus_170_212.sh` reproduces the candidate hold-out gate on
+  `data-local/crossband_typed_194`.
+- `LL_DIAG=1` prints `DIAG final audit: ... bracket_deviation=<n>`.
+- Unit check: `./build/release/leadline_tests` -> 556 tests, 0 failed; `scripts/check.sh` green.

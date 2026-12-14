@@ -186,6 +186,10 @@ const std::vector<ParamSpec> kSchema = {
      "field coefficient c in L_t(x)=clamp(c*w(x), k_min*medianEdgeM, k_max*medianEdgeM)", "project:213", "",
      ParamType::Double, ParamGroup::Tension, offsetof(TensionSurfaceParams, tensionFieldC), 0.0, 100.0, false, 0.0, 0.0,
      0.0, 0},
+    {"bracketDeviation", "--tension-bracket-deviation", "", "bool",
+     "bound each free node within half its chart bracket interval of the original-TIN P1 height",
+     "fritsch-carlson-1980", "", ParamType::Bool, ParamGroup::Tension, offsetof(TensionSurfaceParams, bracketDeviation),
+     0.0, 1.0, false, 0.0, 0.0, 0.0, 0},
 };
 
 void *groupBase(SurfaceParams &params, ParamGroup group)

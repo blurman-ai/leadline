@@ -639,22 +639,73 @@ std::pair<double, double> stripBracketOf(double zRef, const std::vector<double> 
   return {-1e18, 1e18};
 }
 
+// #212: half the chart bracket interval (the two rungs bracketing z); zero outside the ladder.
+double bracketDeviationHalfGap(const std::vector<double> &levels, double z)
+{
+  if (levels.size() < 2)
+  {
+    return 0.0;
+  }
+  const auto it = std::lower_bound(levels.begin(), levels.end(), z);
+  if (it != levels.end() && *it == z)
+  {
+    if (it + 1 != levels.end())
+    {
+      return 0.5 * (*(it + 1) - *it);
+    }
+    return 0.5 * (*it - *(it - 1));
+  }
+  if (it == levels.begin() || it == levels.end())
+  {
+    return 0.0;
+  }
+  return 0.5 * (*it - *(it - 1));
+}
+
 struct ClampCtx
 {
   const std::vector<double> *levels = nullptr;
   const std::optional<DepareIndex> *depare = nullptr;
   TensionSurfaceStats *stats = nullptr;
+  bool boundDeviation = false;
 };
 
-void clampOneFreeVertex(const Point &pt, double zRef, const ClampCtx &ctx, double &z)
+struct FreeClampTarget
 {
-  auto [lo, hi] = stripBracketOf(zRef, *ctx.levels);
+  Point pt;
+  double zRef = 0.0;
+  double zP1 = 0.0;
+};
+
+void applyBracketDeviation(const FreeClampTarget &t, const ClampCtx &ctx, double &z, double &lo, double &hi)
+{
+  const double half = ctx.boundDeviation ? bracketDeviationHalfGap(*ctx.levels, t.zP1) : 0.0;
+  if (!(half > 0.0))
+  {
+    return;
+  }
+  const double devLo = t.zP1 - half;
+  const double devHi = t.zP1 + half;
+  if (z < devLo || z > devHi)
+  {
+    z = std::clamp(z, devLo, devHi);
+    ++ctx.stats->bracketDeviationClamped;
+  }
+  const bool intersects = std::max(lo, devLo) < std::min(hi, devHi);
+  lo = intersects ? std::max(lo, devLo) : devLo;
+  hi = intersects ? std::min(hi, devHi) : devHi;
+}
+
+void clampOneFreeVertex(const FreeClampTarget &t, const ClampCtx &ctx, double &z)
+{
+  auto [lo, hi] = stripBracketOf(t.zRef, *ctx.levels);
+  applyBracketDeviation(t, ctx, z, lo, hi);
   if (lo < hi && (z < lo || z > hi))
   {
     z = std::clamp(z, lo, hi);
     ++ctx.stats->bracketClamped;
   }
-  const std::optional<DepareRange> area = ctx.depare->has_value() ? (*ctx.depare)->containing(pt) : std::nullopt;
+  const std::optional<DepareRange> area = ctx.depare->has_value() ? (*ctx.depare)->containing(t.pt) : std::nullopt;
   if (area.has_value() && area->zmin <= hi && area->zmax >= lo)
   {
     const double dLo = std::max(lo, area->zmin);
@@ -1714,17 +1765,25 @@ std::vector<double> originalTinP1(const GeomorphCtx &gctx, const TensionSurfaceR
   return z;
 }
 
+struct ClampPass
+{
+  const std::vector<double> *zRef = nullptr;
+  const std::vector<double> *trueP1 = nullptr;
+  const std::vector<double> *levels = nullptr;
+  const std::optional<DepareIndex> *depare = nullptr;
+  bool boundDeviation = false;
+};
+
 // Clamp against the bracket of zRef; the coplanarity audit always measures departure from the original-TIN P1
 // (#195: a proposal height is not P1, so comparing against it misreports shape coverage).
-void clampAndAuditFreeDepths(TensionSurfaceResult &out, const std::vector<double> &zRef,
-                             const std::vector<double> &trueP1, const std::vector<double> &levels,
-                             const std::optional<DepareIndex> &depare)
+void clampAndAuditFreeDepths(TensionSurfaceResult &out, const ClampPass &pass)
 {
-  const ClampCtx ctx{&levels, &depare, &out.stats};
+  const ClampCtx ctx{pass.levels, pass.depare, &out.stats, pass.boundDeviation};
   for (std::size_t i = static_cast<std::size_t>(out.stats.originalNodes); i < out.input.depth.size(); ++i)
   {
-    clampOneFreeVertex(out.input.nodes[i], zRef[i], ctx, out.input.depth[i]);
-    if (std::abs(out.input.depth[i] - trueP1[i]) <= height_evidence::kCoplanarEpsM)
+    const FreeClampTarget t{out.input.nodes[i], (*pass.zRef)[i], (*pass.trueP1)[i]};
+    clampOneFreeVertex(t, ctx, out.input.depth[i]);
+    if (std::abs(out.input.depth[i] - (*pass.trueP1)[i]) <= height_evidence::kCoplanarEpsM)
     {
       ++out.stats.coplanarFreeNodes;
       out.heightEvidence[i] |= height_evidence::kP1ResolutionOnly;
@@ -1743,8 +1802,10 @@ void reportSolveAudit(const TensionSurfaceResult &out, double effPower, bool ref
   {
     std::fprintf(
         stderr,
-        "DIAG effPower=%.6f\nDIAG final audit: nonP1_vs_trueP1=%d coplanar_vs_trueP1=%d of %d ref_originals=%d\n",
-        effPower, out.stats.nonP1FreeNodes, out.stats.coplanarFreeNodes, out.stats.freeNodes, refOriginals ? 1 : 0);
+        "DIAG effPower=%.6f\nDIAG final audit: nonP1_vs_trueP1=%d coplanar_vs_trueP1=%d of %d ref_originals=%d "
+        "bracket_deviation=%d\n",
+        effPower, out.stats.nonP1FreeNodes, out.stats.coplanarFreeNodes, out.stats.freeNodes, refOriginals ? 1 : 0,
+        out.stats.bracketDeviationClamped);
   }
 }
 
@@ -1767,7 +1828,7 @@ void solveAndClampDepths(const GeomorphCtx &gctx, const ConstrainedTriangulation
   initializeHeightEvidence(out, origN);
   solveFieldInSpace(gctx, g, SolveHeights{&zP1, &zRef, &trueP1, effPower}, out);
   const std::optional<DepareIndex> depare = buildDepareClampIndex(*gctx.chart, *gctx.q, p.depareClamp, g.medianEdgeM);
-  clampAndAuditFreeDepths(out, zRef, trueP1, levels, depare);
+  clampAndAuditFreeDepths(out, ClampPass{&zRef, &trueP1, &levels, &depare, p.bracketDeviation});
   reportSolveAudit(out, effPower, p.referenceFromOriginals);
   out.tin = buildTinField(ct, out.input.depth);
 }

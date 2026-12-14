@@ -59,6 +59,11 @@ struct TensionSurfaceParams
   // tensionScale keeps its meaning when this is off (the product default, #161).
   bool tensionScaleField = false;
   double tensionFieldC = 0.07; // c in L_t(x) = clamp(c * w(x), ...) when tensionScaleField is on
+  // #212 (opt-in): bound each free node's departure from its original-chart TIN P1 height by half its own
+  // chart bracket interval (the two contour rungs bracketing that P1 depth). Shape-preserving interpolation
+  // (Fritsch & Carlson 1980) keeps a value inside its data bracket; this tightens the existing strip clamp
+  // to the half-interval around P1 so a narrow chart-determined strip cannot be overshot by the spline.
+  bool bracketDeviation = false;
 };
 
 struct TensionSurfaceStats
@@ -69,6 +74,7 @@ struct TensionSurfaceStats
   double usedDepthPower = 1.0;
   int pcgItersRun = 0;
   int bracketClamped = 0;
+  int bracketDeviationClamped = 0; // #212 free nodes clamped by the half-bracket deviation bound
   int depareClamped = 0;
   int wallNodes = 0;                 // original nodes lying on wall constraints
   int coplanarFreeNodes = 0;         // final |z - zP1| <= 1 cm: resolution-only despite the solve

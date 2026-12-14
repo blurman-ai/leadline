@@ -12,8 +12,11 @@
 #include "cdt_input.h"
 #include "chart_ops.h"
 #include "chart_reader.h"
+#include "dcel.h"
 #include "densify.h"
 #include "export/tension_recompute.h"
+#include "interpolate/sample.h"
+#include "interpolate/strip_common.h"
 #include "interpolate/tension_surface.h"
 #include "land_mask.h"
 #include "predicates.h"
@@ -721,4 +724,62 @@ LL_TEST(tension_surface_scale_field_is_opt_in_deterministic_and_answer_free)
   CHECK(shifted.stats.tensionFieldMinM == on.stats.tensionFieldMinM);
   CHECK(shifted.stats.tensionFieldMedianM == on.stats.tensionFieldMedianM);
   CHECK(shifted.stats.tensionFieldMaxM == on.stats.tensionFieldMaxM);
+}
+
+// #212: the bracket-deviation bound is opt-in, leaves originals exact, and keeps every free node with a
+// chart bracket inside half its bracketing rung interval of the original-chart TIN P1 height.
+LL_TEST(tension_surface_bracket_deviation_is_opt_in_and_bounds_departure)
+{
+  const SparseChart chart = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");
+  CdtInput in = cdtInputFromChart(chart);
+  const ConstrainedTriangulation baseCt = delaunayConstrained(in.nodes, in.constraints);
+  const TinField baseTin = buildTinField(baseCt, in.depth);
+
+  TensionSurfaceParams p;
+  CHECK(!p.bracketDeviation);
+  p.maxFreeNodes = 1200;
+  p.odtIters = 1;
+  p.harmonicWarmIters = 40;
+  p.pcgIters = 80;
+  const TensionOdtCache cache = prepareTensionMesh(baseTin, in, chart, p);
+  const TensionSurfaceResult off = solveTensionSurface(cache, baseTin, chart, p);
+  CHECK(off.stats.bracketDeviationClamped == 0);
+
+  p.bracketDeviation = true;
+  const TensionSurfaceResult on = solveTensionSurface(cache, baseTin, chart, p);
+  REQUIRE(on.stats.freeNodes > 0);
+  CHECK(on.stats.bracketDeviationClamped > 0);
+  CHECK(off.input.depth != on.input.depth);
+  CHECK(std::equal(in.nodes.begin(), in.nodes.end(), on.input.nodes.begin()));
+  CHECK(std::equal(in.depth.begin(), in.depth.end(), on.input.depth.begin()));
+
+  const std::vector<double> levels = strip_detail::ladderLevels(chart);
+  const Dcel dcel = buildDcel(baseTin.ct);
+  int hint = 0;
+  int checked = 0;
+  for (std::size_t i = static_cast<std::size_t>(on.stats.originalNodes); i < on.input.depth.size(); ++i)
+  {
+    const int f = locateFace(dcel, on.input.nodes[i], hint);
+    if (f < 0)
+      continue;
+    hint = f;
+    const double zP1 = baryDepth(baseTin, f, on.input.nodes[i]);
+    const auto it = std::lower_bound(levels.begin(), levels.end(), zP1);
+    double half = 0.0;
+    if (it != levels.end() && *it == zP1)
+      half = 0.5 * ((it + 1 != levels.end()) ? (*(it + 1) - *it) : (*it - *(it - 1)));
+    else if (it != levels.begin() && it != levels.end())
+      half = 0.5 * (*it - *(it - 1));
+    if (half > 0.0)
+    {
+      ++checked;
+      CHECK(std::abs(on.input.depth[i] - zP1) <= half + 1e-9);
+    }
+  }
+  CHECK(checked > 0);
+  const CdtLegality legal = cdtLegality(on.tin.ct);
+  CHECK(legal.inverted == 0 && legal.badIncidence == 0 && legal.nonDelaunay == 0 && legal.missingConstraints == 0);
+  const TensionSurfaceResult again = solveTensionSurface(cache, baseTin, chart, p);
+  CHECK(on.input.depth == again.input.depth);
+  CHECK(on.stats.bracketDeviationClamped == again.stats.bracketDeviationClamped);
 }

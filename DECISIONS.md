@@ -3,6 +3,40 @@
 Decision log. Each entry: date, decision, **public source**, reason. A method without a
 public source is not accepted (clean-room, AGENTS.md §1) — a stop is placed instead of an entry.
 
+## 2026-12-14 — Bracket-deviation clamp for tension free nodes is opt-in (#212)
+
+**Decision.**
+1. **New opt-in boolean `--tension-bracket-deviation` (default off).** After the tension solve, every free
+   node whose original-chart TIN P1 height lies inside the chart's contour ladder is clamped to
+   `zP1 - 0.5 * (l2 - l1) <= z <= zP1 + 0.5 * (l2 - l1)`, where `l1, l2` are the two charted rung levels
+   bracketing that P1 height. The bound intersects the existing strip bracket and DEPARE clamp so a node
+   outside either is cut to the tightest valid interval; nodes outside the ladder keep the existing clamp.
+   The half-interval is derived per node from the chart's own ladder, not a tuned constant.
+2. **Why it is not promoted.** The ticket premise says `trench_80` has 1 m charted contours; the actual
+   committed chart `data/enc/crossband/trench_80.chart` has rungs 160, 180, ..., 280 (20 m step), so the
+   half-interval bound is +/-10 m. The solved surface's departure from P1 on that scene has max 7.19 m
+   (1520 free nodes), so the bound clamps 0 nodes and all #212 headline numbers stay at the baseline:
+   depth RMSE 1.294 m (naive 0.973), >2 m cells 10.3 % (naive 5.4). On GR3CFQQK/GR4APP12 it clamps the few nodes
+   outside half-interval and moves RMSE 5.7267 -> 5.7358 m (target <= 5.73) and 3.0223 -> 3.0223 m.
+   The #167 hold-out gate still returns `rule=MET` vs naive (shape geomean 0.9208, CI [0.8349,0.9867],
+   guard worst 1.0022) but the #161 headline DoD is unmet and the per-chart changes are mixed (JP34 +0.74 %,
+   US3E -0.61 %). The flag stays opt-in; the product default is unchanged.
+3. **No fraction rescues it.** A diagnostic sweep of tolerance `f * (l2 - l1)/2` shows the trade-off:
+   `f = 0.05` (+/-0.5 m on trench's 20 m rungs) gives trench 1.006 m but GR3 6.507 / GR4 3.667 m;
+   `f = 0.025` gives trench 0.968 m but GR3 6.688 / GR4 3.912 m. Tightening enough to fix trench destroys
+   the real-chart gains; the ticket premise of a 1 m chart ladder is what made the expected bound 20x tighter on this scene.
+4. **Parameter hash changes with the declared schema row only:** canonical `00e86fc49583a135` ->
+   `742a86aca9477703`, tension `fb2022a1aa1bab09` -> `1fefe6b1655f6ecf`. With the flag off the clamped
+   surface is byte-identical to the previous default.
+
+**Public source.** Fritsch & Carlson (1980), *SIAM J. Numer. Anal.* 17(2):238-246 — monotone/shape-preserving
+piecewise cubic interpolation; a shape-preserving interpolant between two bracketing data values stays
+inside their bracket, and the deviation budget is the bracket half-width. The bracket itself is the chart's
+charted rung pair (IHO S-57 DEPCNT ladder), no external constant.
+
+**Rollback condition.** None needed while off by default; if the flag is not promoted, remove the row and
+the clamp together. The product surface remains the #161 frozen `tension` default.
+
 ---
 
 ## 2026-12-14 — Dead tension knobs: AMLE runs after the solve, profile-warp weight row removed (#210)
