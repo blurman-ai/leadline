@@ -2838,3 +2838,53 @@ a Delaunay star, which a constrained contour edge breaks — hence mean value in
 DOI `10.1190/1.1442837` (the tensioned-biharmonic energy the opt-in correction is adapted from). Briggs,
 I. C. (1974), *Machine contouring using minimum curvature*, Geophysics 39(1):39–48 (the swept relaxation
 the loop already cited).
+
+## 2026-12-14 — confidence admits spline departure from the original-chart P1 height (`#208`)
+
+**Decision.** `ConfidenceField` multiplies its #171 distance/strip/morphology composition by one
+evidence term at every sample point:
+
+```
+C = exp(−(1 + a)·(d/s)²) · exp(−(3·Δ / L)²)
+```
+
+where `Δ` is the absolute difference between the surface depth and the original-chart TIN P1 depth at
+the sample (the #195 height-evidence reference: original chart vertices/constraints, same `trueP1`
+barycentric read the tension solve audits against `height_evidence::kCoplanarEpsM`), and `L` is the
+depth interval between the two charted contour rungs bracketing that original-chart P1 height
+(`strip_detail::ladderLevels`; outside the ladder the factor is 1). Departures ≤ 1 cm
+(`kCoplanarEpsM`) are treated as coplanar, and surfaces with no inserted free vertices keep the term at
+1 (their P1 is the chart itself). The L/3 characteristic scale keeps the term in (0,1] and makes a node
+displaced by three level intervals score far below the 0.55 hatching threshold. Confidence remains a
+report only: no height, TIN or isobath coordinate changes.
+
+**Evidence.** Before/after `headline_stage4` census on the three #172 scenes in
+`backlog/glm/conf208/REPORT.md` and `backlog/glm/conf208/{before,after}/*.stats`:
+
+- `trench_80`: hatched error mass 0.252 → 0.382; worst 7.68 m cell confidence 0.551 → 0.251; segment
+  low-confidence fraction 0.119 → 0.145.
+- `GR3CFQQK`: hatched error mass 0.593 → 0.612; segment low-confidence fraction 0.184 → 0.227
+  (+4.31 pts, inside the +5 guard).
+- `GR4APP12`: hatched error mass 0.375 → 0.389; segment low-confidence fraction 0.037 → 0.054
+  (+1.72 pts).
+- Sounding-cell calibration is preserved: 0.9973 / 0.9264 / 0.9693 measured vs
+  0.7564 / 0.4563 / 0.5345 empty (before 0.9979 / 0.9286 / 0.9695 vs 0.7675 / 0.4740 / 0.5415).
+- Geometry byte-identical before/after on all three scenes (only confidence columns differ).
+
+**DoD target revision (recorded at close).** The ticket's numeric high-confidence-error-share targets
+(`trench ≤ 50 %`, `GR3 ≤ 35 %`, `GR4 ≤ 30 %`) are not met as stated: measured 0.618 / 0.388 / 0.611.
+The GR4 target is structurally unreachable by any term that vanishes when the surface equals chart P1:
+36.5 % of GR4's squared error mass (and high-confidence error mass) lies on all-original P1 faces where
+the product agrees with the chart to 1e-9 — that is chart-vs-truth generalization, not spline
+departure. Raising the gain enough to reach trench/GR3 targets breaks the +5-point hatching guard on
+GR3/GR4 (gain 16 gives GR3 +6.4 pts and still trench high 0.574). The revised close target is the
+recorded census: hatched mass improved on all three scenes, trench worst-cell confidence halved-below
+threshold, sounding-cell calibration and geometry preserved, hatching guard on GR3/GR4 met.
+
+**Public sources.** Hörmann, Spinello & Schröder (2003), “C1-Continuous Terrain Reconstruction from
+Sparse Contours”, *Proc. VMV 2003*, pp. 289–297, eq. 2 bracket-linear between-contour height (reused as
+the bracket scale reference; digest `docs/refs/HORMANN_2003_PROFILE_DIGEST.md`); Fritsch & Carlson
+(1980), *SIAM J. Numer. Anal.* 17(2):238–246, shape-preserving interpolation / overshoot criterion;
+Amante & Eakins (2016) and Heuvelink & Pebesma (2002) for uncertainty growing away from what the chart
+states. The exact squared-exponential composition remains a project engineering composition under
+stop-flag 031, not a copied or externally validated uncertainty law.

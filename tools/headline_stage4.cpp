@@ -884,6 +884,29 @@ void printAdmittedError(std::ostream &out, const std::vector<GridSample> &sample
   out << "STATS err_high_conf_rmse " << (highN > 0 ? std::sqrt(high2 / highN) : 0.0) << '\n';
   const double total = low2 + high2;
   out << "STATS err_low_conf_share " << (total > 0.0 ? low2 / total : 0.0) << '\n';
+  out << "STATS err_high_conf_share " << (total > 0.0 ? high2 / total : 0.0) << '\n';
+  // Confidence at the single worst product-vs-truth cell: the shortest read on whether the field
+  // admits the largest error, not just the aggregate split.
+  double worstErr = -1.0;
+  double worstConf = 1.0;
+  double worstX = 0.0;
+  double worstY = 0.0;
+  for (const GridSample &s : samples)
+  {
+    if (!std::isfinite(s.zp) || !std::isfinite(s.zt) || !std::isfinite(s.conf))
+    {
+      continue;
+    }
+    const double absErr = std::abs(s.zp - s.zt);
+    if (absErr > worstErr)
+    {
+      worstErr = absErr;
+      worstConf = s.conf;
+      worstX = s.x;
+      worstY = s.y;
+    }
+  }
+  out << "STATS err_worst_conf " << worstConf << ' ' << worstErr << ' ' << worstX << ' ' << worstY << '\n';
 }
 
 // Cells where the product is more than 3x steeper than BOTH independent references (the chart's own P1

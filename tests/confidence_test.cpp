@@ -10,6 +10,7 @@
 #include "test_harness.h"
 #include "tin_build.h"
 
+using leadline::baryDepth;
 using leadline::buildTinField;
 using leadline::CdtInput;
 using leadline::cdtInputFromChart;
@@ -116,4 +117,33 @@ LL_TEST(product_confidence_originals_one_and_strip_monotone)
     CHECK(c <= previous);
     previous = c;
   }
+}
+
+// #208 DoD: a synthetic node pushed three local level intervals away from the chart's bracket-implied
+// linear height must fall below the 0.55 hatching threshold, while the same node at the bracket-implied
+// height keeps the density-driven confidence.
+LL_TEST(product_confidence_hatches_spline_overshoot_three_intervals)
+{
+  SparseChart chart;
+  CdtInput input;
+  const TinField base = stripTin(chart, input);
+  const int origN = static_cast<int>(input.nodes.size());
+  const Point q{1000, 20};
+  const leadline::Dcel baseDcel = leadline::buildDcel(base.ct);
+  const int baseFace = locateFace(baseDcel, q, 0);
+  REQUIRE(baseFace >= 0);
+  const double zP1 = baryDepth(base, baseFace, q);
+
+  input.nodes.push_back(q);
+  input.depth.push_back(zP1 + 3.0 * 10.0); // charted rungs 10 and 20: three intervals above the bracket height
+  input.wallNode.push_back(false);
+  const ConstrainedTriangulation pushedCt = delaunayConstrained(input.nodes, input.constraints);
+  const TinField pushedTin = buildTinField(pushedCt, input.depth);
+  const ConfidenceField confidence(chart, input, origN);
+  CHECK(confidence.vertex(pushedTin, origN) < 0.55);
+
+  input.depth[static_cast<std::size_t>(origN)] = zP1;
+  const ConstrainedTriangulation okCt = delaunayConstrained(input.nodes, input.constraints);
+  const TinField okTin = buildTinField(okCt, input.depth);
+  CHECK(confidence.vertex(okTin, origN) > 0.55);
 }

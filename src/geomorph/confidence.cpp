@@ -7,6 +7,12 @@
 #include <stdexcept>
 #include <utility>
 
+#include "cdt.h"
+#include "dcel.h"
+#include "interpolate/height_evidence.h"
+#include "interpolate/sample.h"
+#include "interpolate/strip_common.h"
+#include "tin_build.h"
 #include "tin_face.h"
 
 namespace leadline
@@ -192,6 +198,26 @@ std::vector<int> firstIncidentFaces(const TinField &tin)
   return incident;
 }
 
+// Depth interval between the two charted rungs bracketing z; false outside the chart ladder.
+bool levelIntervalContaining(const std::vector<double> &levels, double z, double &interval)
+{
+  if (levels.size() < 2 || z < levels.front() || z > levels.back())
+  {
+    return false;
+  }
+  std::size_t upper = 1;
+  while (upper < levels.size() && z > levels[upper])
+  {
+    ++upper;
+  }
+  if (upper >= levels.size())
+  {
+    upper = levels.size() - 1;
+  }
+  interval = levels[upper] - levels[upper - 1];
+  return interval > 0.0;
+}
+
 } // namespace
 
 ConfidenceField::ConfidenceField(const SparseChart &chart, const CdtInput &input, int originalNodeCount)
@@ -202,17 +228,28 @@ ConfidenceField::ConfidenceField(const SparseChart &chart, const CdtInput &input
   dataIndex_.build(dataSegments);
 
   const std::map<double, std::vector<std::pair<Point, Point>>> byLevel = contourSegmentsByLevel(chart);
-  levels_.reserve(byLevel.size());
-  levelIndex_.reserve(byLevel.size());
-  for (const auto &[level, segments] : byLevel)
+  levels_ = strip_detail::ladderLevels(chart);
+  levelIndex_.resize(levels_.size());
+  for (std::size_t i = 0; i < levels_.size(); ++i)
   {
-    levels_.push_back(level);
-    levelIndex_.push_back(SegmentIndex{});
-    levelIndex_.back().build(worldSegmentPairs(segments, quant_));
+    const auto it = byLevel.find(levels_[i]);
+    if (it != byLevel.end())
+    {
+      levelIndex_[i].build(worldSegmentPairs(it->second, quant_));
+    }
   }
 
   const double stripMedian = medianStripWidthM(byLevel, levels_, levelIndex_, quant_);
   referenceWidthM_ = stripMedian > 0.0 ? stripMedian : densityFallbackWidthM(input, originalNodeCount_, quant_);
+
+  hasFreeNodes_ = static_cast<int>(input.nodes.size()) > originalNodeCount_;
+  if (hasFreeNodes_)
+  {
+    const CdtInput base = cdtInputFromChart(chart);
+    ConstrainedTriangulation ct = delaunayConstrained(base.nodes, base.constraints);
+    originalTin_ = buildTinField(std::move(ct), base.depth);
+    originalDcel_ = buildDcel(originalTin_.ct);
+  }
 }
 
 bool ConfidenceField::stripWidthAt(Vec2 qWorld, double depth, double &widthM, double &dirAmbiguity) const
@@ -293,7 +330,43 @@ double ConfidenceField::atGrid(const TinField &tin, int face, std::array<double,
   const double scale = std::max(1e-9, width * referenceWidthM_ / (width + referenceWidthM_));
   const double ambiguity = morphologyAmbiguity(tin, face, depth, direction);
   const double r = d / scale;
-  return std::exp(-(1.0 + ambiguity) * r * r);
+  return std::exp(-(1.0 + ambiguity) * r * r) * departureWeight(tin, qGrid, depth);
+}
+
+// #208 evidence term: the surface's departure from the chart's own linear P1 height, normalised by
+// the level interval L of the two charted rungs bracketing that original-chart P1 height. The
+// reference P1 is the original chart TIN (#195 true P1) and the tolerance is the height-evidence
+// coplanarity epsilon; the dimensionless departure Δ/L enters the same squared-exponential frame as
+// the distance term, with 0.3·L as the characteristic scale. Source: Hörmann et al. 2003 bracket
+// profile / linear between-contour height, Fritsch & Carlson 1980 shape-preserving interpolation
+// (overshoot criterion), Amante & Eakins 2016 for uncertainty growing away from what the chart says.
+double ConfidenceField::departureWeight(const TinField &tin, std::array<double, 2> qGrid, double depth) const
+{
+  constexpr double kLevelFraction = 1.0 / 3.0;
+  if (!hasFreeNodes_ || static_cast<int>(tin.ct.mesh.vertices.size()) <= originalNodeCount_ || levels_.size() < 2)
+  {
+    return 1.0;
+  }
+  const Point pnt{static_cast<std::int64_t>(std::llround(qGrid[0])), static_cast<std::int64_t>(std::llround(qGrid[1]))};
+  const int bf = locateFace(originalDcel_, pnt, originalHint_);
+  if (bf < 0)
+  {
+    return 1.0;
+  }
+  originalHint_ = bf;
+  const double zP1 = baryDepth(originalTin_, bf, pnt);
+  double interval = 0.0;
+  if (!levelIntervalContaining(levels_, zP1, interval))
+  {
+    return 1.0;
+  }
+  const double departure = std::abs(depth - zP1);
+  if (departure <= height_evidence::kCoplanarEpsM)
+  {
+    return 1.0;
+  }
+  const double ratio = departure / (kLevelFraction * interval);
+  return std::exp(-ratio * ratio);
 }
 
 double ConfidenceField::vertex(const TinField &tin, int vertex) const

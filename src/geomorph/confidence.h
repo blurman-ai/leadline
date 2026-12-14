@@ -6,6 +6,7 @@
 #include "cdt_input.h"
 #include "chart.h"
 #include "contour_tin.h"
+#include "dcel.h"
 #include "geomorph/segment_index.h"
 #include "point.h"
 #include "quantizer.h"
@@ -40,19 +41,23 @@ struct IsoConfidence
 };
 
 // Product confidence model (#171), evaluated at points of the product TIN rather than on a raster.
-// Inputs are the chart's own constraint geometry, the local inter-contour strip width, and a
-// morphology-bracket ambiguity term. The form is the documented engineering composition cited in
-// DECISIONS (Amante-Eakins distance driver; not a copied proprietary heuristic):
+// Inputs are the chart's own constraint geometry, the local inter-contour strip width, a
+// morphology-bracket ambiguity term, and the interpolated surface's departure from the chart's own
+// linear (P1) height (#208). The form is the documented engineering composition cited in DECISIONS
+// (Amante-Eakins distance driver; not a copied proprietary heuristic):
 //
-//   C = exp(−(1 + a) · (d / s)²),  s = w·wRef/(w + wRef)
+//   C = exp(−(1 + a) · (d / s)²) · exp(−(3·Δ / L)²),  s = w·wRef/(w + wRef)
 //
 // where d is distance to the nearest original constraint edge or original chart vertex in world
 // metres, w is the local width of the bracketing contour strip, wRef is the chart-wide median strip
 // width (a density fallback is used without contours), and a ∈ [0,1] is morphology/bracket ambiguity
 // (directional disagreement of the two nearest bracketing-rung points, plus mixed/outside-bracket
-// penalties). The harmonic scale keeps narrow strips normalized by their own width but stops very wide strips from
-// looking reliable merely because their midpoint is proportionally halfway. At original vertices
-// and on original constraint geometry d = 0, hence C = 1 exactly.
+// penalties). Δ is the absolute difference between the surface depth and the original-chart TIN P1
+// height at the sample (the #195 height-evidence reference; deviations ≤ kCoplanarEpsM ignored), and
+// L is the depth interval of the two charted contour rungs bracketing that P1 height. The harmonic
+// scale keeps narrow strips normalized by their own width but stops very wide strips from looking
+// reliable merely because their midpoint is proportionally halfway. At original vertices and on
+// original constraint geometry d = 0, hence C = 1 exactly; with no inserted free nodes Δ = 0.
 class ConfidenceField
 {
 public:
@@ -80,12 +85,18 @@ private:
   [[nodiscard]] double morphologyAmbiguity(const TinField &tin, int face, double depth,
                                            double directionAmbiguity) const;
 
+  [[nodiscard]] double departureWeight(const TinField &tin, std::array<double, 2> qGrid, double depth) const;
+
   Quantizer quant_;
   int originalNodeCount_ = 0;
+  bool hasFreeNodes_ = false;
   SegmentIndex dataIndex_; // original constraint segments plus degenerate original-node segments, world metres
   std::vector<double> levels_;
   std::vector<SegmentIndex> levelIndex_; // parallel to levels_, world-metre source contour segments
   double referenceWidthM_ = 1.0;
+  TinField originalTin_; // original-chart P1 reference (#195 true P1; built only when the surface has free nodes)
+  Dcel originalDcel_;
+  mutable int originalHint_ = 0;
 };
 
 } // namespace leadline
