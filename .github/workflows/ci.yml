@@ -186,7 +186,7 @@ jobs:
   archcheck:
     name: Archcheck
     runs-on: ubuntu-24.04
-    # Architecture gate, master pushes only (#202: pull requests run no CI).
+    # Architecture gate. Runs inside the manual CI run (#202): pull requests and pushes run nothing.
     # Both commands are hard:
     #   * full scan against ci/archcheck-baseline.txt — SF.9 cycles gate; the ten findings the
     #     tree carried on 2026-12-14 (Lakos.GodHeader 8, Lakos.ChainLength 2) are suppressed by

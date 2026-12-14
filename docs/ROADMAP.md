@@ -22,7 +22,12 @@ lab hypotheses.
 error-driven placement and feature-labeling — separate hypotheses. They pass through testing + visual
 gate + kill-criterion before becoming part of product path.
 
-**Now (updated 2026-12-08 — frozen default, tension candidate, parallel wave execution):**
+**Now (2026-12-14 — post-#195 queue):** the runnable tickets and their dependencies are in
+[backlog/LAUNCH_2026-12-14.md](../backlog/LAUNCH_2026-12-14.md): #196, #199 and #200 run in parallel;
+#201 follows them; #170 and #172 are author decisions. The 2026-12-08 text below describes the stage,
+not the current queue.
+
+**Stage picture (updated 2026-12-08 — frozen default, tension candidate, parallel wave execution):**
 1. **Surface governance (#161):** `leadline densify` reaches `naive`, `canonical`, `strip`, and
    `tension` through one registry. The product default is `canonical` and is frozen until `#170`; it
    may change only with a hold-out gate report plus a dated DECISIONS entry. The earlier `#154`

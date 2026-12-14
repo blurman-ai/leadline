@@ -231,8 +231,9 @@ Procedures in `.claude/commands/*.md` (`commit`, `checkpoint`, `issue`, `backlog
   failing on others' WIP); `scripts/hooks/pre-push` = build + ctest.
   Enable once in clone: `git config core.hooksPath scripts/hooks` (bypass per-case: `git commit/push
   --no-verify`). `scripts/check.sh` = "run everything at once" (both hooks + clang-tidy warning-only) and
-  it is **the** gate (#202): `.github/workflows/ci.yml` runs the same set on `master` pushes only, as a
-  monitor, never on a PR. Keep local tool versions in sync with CI (clang-format-18, cppcheck), otherwise
+  it is **the** gate (#202). CI is manual: `.github/workflows/ci.yml` runs the same set only through
+  `workflow_dispatch`, never on a push or a PR, so it is a monitor you ask for, not a gate. Keep local tool
+  versions in sync with CI (clang-format-18, cppcheck), otherwise
   version skew produces false local failures. Config: `.clang-format`
   (LLVM+Allman, 120 col), `.clang-tidy`. Thresholds: fn NLOC ≤30, CCN ≤15, args ≤5 (lizard).
 - **`data/` is gitignored** (public downloads / analytic test seabed). If a download
@@ -454,10 +455,11 @@ stage model:
 
 - **`master` takes changes only through a PR** (convention since 2026-12-14, #202). No review is
   required and **pull requests run no CI**: the gate is `scripts/check.sh` plus the git hooks, green
-  before the push. CI runs on `master` pushes only and is a monitor — a red run reports a broken
-  `master` after the merge and is fixed by a follow-up PR. Markdown-only changes run no checks at all.
-  The required status checks were removed with that decision, so the PR rule and the local gate are
-  what the agent keeps; never land a change you did not check locally.
+  before the push. CI runs only on manual `workflow_dispatch`, as a monitor for a release or an article;
+  markdown-only changes run no checks at all. The required status checks were removed with that decision,
+  so nothing on GitHub stops a direct push — the PR rule and the local gate are conventions an agent
+  keeps. Never land a change you did not check locally, and never push to `master` because the push is
+  allowed.
 - **Worktrees live inside the clone: `.worktrees/<name>`** (ignored via `.git/info/exclude`), e.g.
   `git worktree add .worktrees/195-pr -b t/195-pr origin/master`. Never create sibling directories
   in `~/projects/`; remove the worktree once its branch is merged.
