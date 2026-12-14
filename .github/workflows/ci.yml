@@ -1,16 +1,11 @@
 name: CI
 
-# Scope fixed by #202 (2026-12-14, author's decision):
-#   * master pushes only — pull requests run no CI; the local `scripts/check.sh` is the gate.
-#   * markdown-only pushes run nothing at all.
-#   * no schedule: nothing runs at night.
-# What this run is: a monitor. A red run reports a broken master after the merge; it never blocks
-# one. Anything that must block belongs in `scripts/check.sh` and the git hooks.
+# Manual-only CI (2026-12-14, author's decision):
+#   * Local `scripts/check.sh` and git hooks are the gate for a solo developer.
+#   * CI runs only on manual `workflow_dispatch` (e.g. before a release or article)
+#     to check gcc-13 / clang-18 portability without burning minutes on every push.
 on:
-  push:
-    branches: [master]
-    paths-ignore:
-      - '**.md'
+  workflow_dispatch:
 
 # Cancel in-progress runs for the same ref, save minutes on frequent pushes.
 concurrency:
