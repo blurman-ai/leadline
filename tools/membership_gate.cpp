@@ -8,8 +8,8 @@
 #include "geomorph/curvature.h"
 #include "interpolate/sample.h"
 #include "seabed.h"
+#include "seabed_sampling.h"
 #include "stage4.h"
-#include "truth_field.h"
 
 using namespace leadline;
 

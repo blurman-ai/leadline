@@ -6,6 +6,7 @@
 
 #include "chart_io.h"
 #include "seabed.h"
+#include "seabed_sampling.h"
 #include "stage4.h"
 
 namespace leadline::cli

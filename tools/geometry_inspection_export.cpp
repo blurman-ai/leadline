@@ -10,8 +10,8 @@
 
 #include "geomorph/feature_support.h"
 #include "seabed.h"
+#include "seabed_sampling.h"
 #include "stage4.h"
-#include "truth_field.h"
 #include "validate/geometry_check.h"
 #include "validate/geometry_inspection_case.h"
 #include "validate/geometry_profile.h"

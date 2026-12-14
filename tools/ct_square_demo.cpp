@@ -21,9 +21,9 @@
 #include "interpolate/sample.h"
 #include "predicates.h"
 #include "seabed.h"
+#include "seabed_sampling.h"
 #include "stage4.h"
 #include "tin_build.h"
-#include "truth_field.h"
 
 using namespace leadline;
 

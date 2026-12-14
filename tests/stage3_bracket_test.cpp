@@ -9,10 +9,10 @@
 #include "point.h"
 #include "quantizer.h"
 #include "seabed.h"
+#include "seabed_sampling.h"
 #include "test_harness.h"
 #include "tin_build.h"
 #include "tin_face.h"
-#include "truth_field.h"
 
 using leadline::buildDcel;
 using leadline::buildSparseChart;

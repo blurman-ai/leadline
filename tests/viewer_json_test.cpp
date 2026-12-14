@@ -15,10 +15,10 @@
 #include "geomorph/feature_support.h"
 #include "seabed.h"
 #include "seabed_fixture.h"
+#include "seabed_sampling.h"
 #include "stage4.h"
 #include "test_harness.h"
 #include "test_scratch.h"
-#include "truth_field.h"
 
 using leadline::buildStage4Mesh;
 using leadline::buildViewerData;

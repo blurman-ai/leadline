@@ -14,8 +14,8 @@
 #include "interpolate/coons.h"
 #include "interpolate/sample.h"
 #include "seabed.h"
+#include "seabed_sampling.h"
 #include "stage4.h"
-#include "truth_field.h"
 #include "validate/error_metrics.h"
 
 using namespace leadline;

@@ -12,8 +12,8 @@
 #include "export/viewer_json.h"
 #include "interpolate/refine.h"
 #include "seabed.h"
+#include "seabed_sampling.h"
 #include "stage4.h"
-#include "truth_field.h"
 #include "validate/upscale_audit.h"
 
 namespace leadline::cli

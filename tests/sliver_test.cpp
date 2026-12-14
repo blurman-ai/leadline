@@ -12,9 +12,9 @@
 #include "geomorph/sliver.h"
 #include "quantizer.h"
 #include "seabed.h"
+#include "seabed_sampling.h"
 #include "stage4.h"
 #include "test_harness.h"
-#include "truth_field.h"
 
 using namespace leadline;
 

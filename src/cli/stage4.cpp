@@ -10,8 +10,8 @@
 #include "interpolate/sample.h"
 #include "point.h"
 #include "seabed.h"
+#include "seabed_sampling.h"
 #include "stage4_sampler.h"
-#include "truth_field.h"
 #include "validate/error_metrics.h"
 
 namespace leadline::cli

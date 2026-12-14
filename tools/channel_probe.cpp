@@ -20,9 +20,9 @@
 #include "interpolate/sample.h"
 #include "predicates.h"
 #include "seabed.h"
+#include "seabed_sampling.h"
 #include "stage4.h"
 #include "stage4_sampler.h"
-#include "truth_field.h"
 
 using namespace leadline;
 

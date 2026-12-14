@@ -26,8 +26,8 @@
 #include "interpolate/sample.h"
 #include "quantizer.h"
 #include "seabed.h"
+#include "seabed_sampling.h"
 #include "stage4.h"
-#include "truth_field.h"
 #include "validate/lab_scene.h"
 
 using namespace leadline;

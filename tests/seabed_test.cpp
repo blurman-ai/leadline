@@ -1,8 +1,8 @@
 #include <cmath>
 
 #include "seabed.h"
+#include "seabed_sampling.h"
 #include "test_harness.h"
-#include "truth_field.h"
 
 using leadline::sampleSeabed;
 using leadline::seabedDepth;

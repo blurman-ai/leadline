@@ -22,9 +22,9 @@
 #include "point.h"
 #include "quantizer.h"
 #include "seabed.h"
+#include "seabed_sampling.h"
 #include "stage4.h"
 #include "tin_field.h"
-#include "truth_field.h"
 
 using namespace leadline;
 

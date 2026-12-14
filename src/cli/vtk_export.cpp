@@ -6,8 +6,8 @@
 #include "cli/display_mesh.h"
 #include "export/viewer_data.h"
 #include "seabed.h"
+#include "seabed_sampling.h"
 #include "stage4_mesh.h"
-#include "truth_field.h"
 
 namespace leadline::cli
 {

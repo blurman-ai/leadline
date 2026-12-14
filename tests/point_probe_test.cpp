@@ -10,11 +10,11 @@
 #include "interpolate/refine.h"
 #include "interpolate/sample.h"
 #include "seabed.h"
+#include "seabed_sampling.h"
 #include "stage4.h"
 #include "stage4_sampler.h"
 #include "test_harness.h"
 #include "tin_face.h"
-#include "truth_field.h"
 #include "validate/lab_scene.h"
 #include "validate/point_probe.h"
 

@@ -9,9 +9,9 @@
 #include "geomorph/channel_init.h"
 #include "geomorph/flow_accum.h"
 #include "seabed.h"
+#include "seabed_sampling.h"
 #include "stage4.h"
 #include "tin_face.h"
-#include "truth_field.h"
 
 using namespace leadline;
 

@@ -13,8 +13,8 @@
 #include <tuple>
 
 #include "seabed.h"
+#include "seabed_sampling.h"
 #include "stage4.h"
-#include "truth_field.h"
 
 namespace lltest
 {

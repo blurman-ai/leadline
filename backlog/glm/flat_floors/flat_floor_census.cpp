@@ -35,9 +35,9 @@
 #include "interpolate/sample.h"
 #include "land_mask.h"
 #include "quantizer.h"
+#include "seabed_sampling.h"
 #include "seabed_verif.h"
 #include "stage4.h"
-#include "truth_field.h"
 
 using namespace leadline;
 

@@ -16,6 +16,7 @@
 #include "interpolate/tension_surface.h"
 #include "point.h"
 #include "seabed.h"
+#include "seabed_sampling.h"
 #include "stage4.h"
 #include "test_harness.h"
 #include "tin_build.h"

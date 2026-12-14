@@ -2,9 +2,9 @@
 
 #include "quantizer.h"
 #include "seabed.h"
+#include "seabed_sampling.h"
 #include "sounding_sample.h"
 #include "test_harness.h"
-#include "truth_field.h"
 
 using leadline::GridSpec;
 using leadline::Quantizer;

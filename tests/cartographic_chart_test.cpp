@@ -7,9 +7,9 @@
 #include <cstdio>
 
 #include "seabed.h"
+#include "seabed_sampling.h"
 #include "stage4.h"
 #include "test_harness.h"
-#include "truth_field.h"
 #include "validate/error_metrics.h"
 
 using namespace leadline;

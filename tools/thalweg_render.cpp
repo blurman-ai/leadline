@@ -19,11 +19,11 @@
 #include "interpolate/sample.h"
 #include "quantizer.h"
 #include "seabed.h"
+#include "seabed_sampling.h"
 #include "stage4.h"
 #include "stage4_sampler.h"
 #include "tin_build.h"
 #include "tin_face.h"
-#include "truth_field.h"
 
 using namespace leadline;
 

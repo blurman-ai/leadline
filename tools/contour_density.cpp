@@ -17,7 +17,7 @@
 #include "contour_types.h"
 #include "quantizer.h"
 #include "seabed.h"
-#include "truth_field.h"
+#include "seabed_sampling.h"
 
 using namespace leadline;
 

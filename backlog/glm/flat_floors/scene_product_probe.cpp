@@ -8,8 +8,8 @@
 //     build/release/libleadline_lab.a build/release/libleadline_product.a -o build/release/scene_product_probe
 #include <algorithm>
 #include <cmath>
-#include <cstdlib>
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -18,8 +18,8 @@
 #include "densify.h"
 #include "interpolate/sample.h"
 #include "quantizer.h"
+#include "seabed_sampling.h"
 #include "stage4.h"
-#include "truth_field.h"
 
 using namespace leadline;
 
@@ -94,21 +94,20 @@ int main(int argc, char **argv)
   std::size_t contourSegs = 0;
   for (const Contour &c : chart.contours)
     contourSegs += c.segments.size();
-  std::printf("SCENE chart contours=%zu contourSegs=%zu soundings=%zu depare=%zu walls=%zu land=%zu scale=(%.3f,%.3f)\n",
-              chart.contours.size(), contourSegs, chart.soundings.size(), chart.depare.size(), chart.walls.size(),
-              chart.land.size(), chart.scaleX, chart.scaleY);
+  std::printf(
+      "SCENE chart contours=%zu contourSegs=%zu soundings=%zu depare=%zu walls=%zu land=%zu scale=(%.3f,%.3f)\n",
+      chart.contours.size(), contourSegs, chart.soundings.size(), chart.depare.size(), chart.walls.size(),
+      chart.land.size(), chart.scaleX, chart.scaleY);
 
-  const std::vector<surface::SurfaceMethod> methods = {surface::SurfaceMethod::Naive,
-                                                       surface::SurfaceMethod::Canonical,
-                                                       surface::SurfaceMethod::Strip,
-                                                       surface::SurfaceMethod::Tension};
+  const std::vector<surface::SurfaceMethod> methods = {surface::SurfaceMethod::Naive, surface::SurfaceMethod::Canonical,
+                                                       surface::SurfaceMethod::Strip, surface::SurfaceMethod::Tension};
   std::vector<SurfaceBuild> builds;
   for (const surface::SurfaceMethod m : methods)
   {
     SurfaceParams params;
     SurfaceBuild b = buildSurface(chart, m, params);
-    std::printf("BUILD method=%s nodes=%zu isobath_levels=%zu detail=%s\n", methodName(m), b.tin.ct.mesh.vertices.size(),
-                b.isobaths.size(), b.detail.c_str());
+    std::printf("BUILD method=%s nodes=%zu isobath_levels=%zu detail=%s\n", methodName(m),
+                b.tin.ct.mesh.vertices.size(), b.isobaths.size(), b.detail.c_str());
     builds.push_back(std::move(b));
   }
 
@@ -131,7 +130,7 @@ int main(int argc, char **argv)
   }
 
   // Landmarks from the deployed scene + shelf census.
-  const double landmarks[][3] = {{400.0, 900.0, 24.7888}, {299.618, 347.608, 11.1055}, {451.667, 147.019, 14.5792},
+  const double landmarks[][3] = {{400.0, 900.0, 24.7888},     {299.618, 347.608, 11.1055}, {451.667, 147.019, 14.5792},
                                  {558.333, 758.147, 19.8296}, {360.167, 328.480, 11.1055}, {238.333, 361.020, 11.1055}};
   for (const auto &lm : landmarks)
   {
@@ -193,13 +192,13 @@ int main(int argc, char **argv)
     }
     std::printf("CENSUS method=%s lattice=%d shelf_at_rung=%d pit_over_1m=%d worstShelf=x%.0f,y%.0f z=%.3f truth=%.3f "
                 "dev=%.3f worstPit=x%.0f,y%.0f z=%.3f truth=%.3f dev=%.3f\n",
-                methodName(methods[k]), lattice, shelves, pits, worstShelf.x, worstShelf.y, worstShelf.z, worstShelf.truth,
-                worstShelf.score, worstPit.x, worstPit.y, worstPit.z, worstPit.truth, worstPit.score);
+                methodName(methods[k]), lattice, shelves, pits, worstShelf.x, worstShelf.y, worstShelf.z,
+                worstShelf.truth, worstShelf.score, worstPit.x, worstPit.y, worstPit.z, worstPit.truth, worstPit.score);
   }
 
   // D4 diagnosis: dump the chart evidence and the canonical insertions inside a bbox.
   {
-        const auto inBox = [&](double wx, double wy) { return wx >= bx0 && wx <= bx1 && wy >= by0 && wy <= by1; };
+    const auto inBox = [&](double wx, double wy) { return wx >= bx0 && wx <= bx1 && wy >= by0 && wy <= by1; };
     std::printf("EVIDENCE bbox=%.0f,%.0f..%.0f,%.0f\n", bx0, by0, bx1, by1);
     std::printf("EVIDENCE soundings:");
     for (const Sounding &s : chart.soundings)

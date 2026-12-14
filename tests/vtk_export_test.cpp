@@ -8,10 +8,10 @@
 #include "export/viewer_data.h"
 #include "export/vtk_export.h"
 #include "seabed.h"
+#include "seabed_sampling.h"
 #include "stage4.h"
 #include "test_harness.h"
 #include "test_scratch.h"
-#include "truth_field.h"
 
 using leadline::buildStage4Mesh;
 using leadline::buildViewerData;

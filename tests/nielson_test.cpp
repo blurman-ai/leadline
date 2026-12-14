@@ -7,9 +7,9 @@
 #include "interpolate/nielson.h"
 #include "seabed.h"
 #include "seabed_fixture.h"
+#include "seabed_sampling.h"
 #include "stage4.h"
 #include "test_harness.h"
-#include "truth_field.h"
 
 using namespace leadline;
 

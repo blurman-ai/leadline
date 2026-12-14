@@ -4,8 +4,6 @@
 #include <string>
 #include <vector>
 
-#include "seabed.h"
-
 namespace leadline
 {
 
@@ -51,8 +49,5 @@ private:
   GridSpec spec_;
   std::vector<double> values_;
 };
-
-// Sample analytical seabed to grid spec (truth).
-TruthField sampleSeabed(const SeabedParams &p, const GridSpec &spec);
 
 } // namespace leadline

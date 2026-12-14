@@ -3,9 +3,9 @@
 #include "geomorph/wall_zdouble.h"
 #include "interpolate/aniso_estimator.h"
 #include "seabed.h"
+#include "seabed_sampling.h"
 #include "stage4.h"
 #include "test_harness.h"
-#include "truth_field.h"
 #include "validate/surface_diag.h"
 
 using namespace leadline;

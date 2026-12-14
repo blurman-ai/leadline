@@ -13,6 +13,7 @@
 #include "geomorph/feature_coherence.h"
 #include "geomorph/feature_label.h"
 #include "seabed.h"
+#include "seabed_sampling.h"
 #include "stage4.h"
 #include "tin_face.h"
 #include "validate/geometry_check.h"

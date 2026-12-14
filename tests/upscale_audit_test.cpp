@@ -5,10 +5,10 @@
 #include <string>
 
 #include "seabed.h"
+#include "seabed_sampling.h"
 #include "stage4.h"
 #include "test_harness.h"
 #include "test_scratch.h"
-#include "truth_field.h"
 #include "validate/upscale_audit.h"
 
 using namespace leadline;
