@@ -18,3 +18,12 @@ corpus_candidate/*.records.tsv.gz
 corpus_candidate/*.txt
 corpus_candidate/*.txt.out
 corpus_candidate/*.txt.status
+corpus_sw0/*.plot.gz
+corpus_sw0/*.records.tsv.gz
+corpus_sw0/*.txt
+corpus_sw0/*.txt.out
+corpus_sw0/*.txt.status
+corpus_sw0.run.log
+census_gated/
+corpus_sw0/*.plot
+corpus_sw0/*.records.tsv
