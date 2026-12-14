@@ -495,3 +495,47 @@ LL_TEST(tension_recompute_holdout_populates_comparison_metrics)
   CHECK(sawNaiveIso);
   CHECK(sawSynthetic);
 }
+
+LL_TEST(tension_surface_shoal_contour_lift_resolves_b411_ring)
+{
+  // IHO S-4 B-411: isolated 10.0 m sounding inside a closed 10.0 m contour / DEPARE [5.0, 10.0].
+  SparseChart chart;
+  chart.scaleX = 100.0;
+  chart.scaleY = 100.0;
+  chart.soundings.push_back(Sounding{Point{0, 0}, 10.0});
+  Contour ring;
+  ring.level = 10.0;
+  const std::vector<Point> poly = {{10000, 0}, {0, 10000}, {-10000, 0}, {0, -10000}};
+  for (std::size_t i = 0; i < poly.size(); ++i)
+  {
+    ring.segments.push_back(Segment{poly[i], poly[(i + 1) % poly.size()]});
+  }
+  chart.contours.push_back(ring);
+  DeparePolygon dp;
+  dp.zmin = 5.0;
+  dp.zmax = 10.0;
+  dp.boundary = ring.segments;
+  chart.depare.push_back(dp);
+
+  const CdtInput baseIn = cdtInputFromChart(chart);
+  const TinField baseTin = buildTinField(delaunayConstrained(baseIn.nodes, baseIn.constraints), baseIn.depth);
+
+  TensionSurfaceParams pOff;
+  pOff.minSpacingM = 35.0;
+  pOff.maxSpacingM = 50.0;
+  pOff.pcgIters = 80;
+  const TensionSurfaceResult rOff = buildTensionSurface(baseTin, baseIn, chart, pOff);
+  CHECK(rOff.stats.shoalLiftedSoundings == 0);
+  CHECK(std::abs(rOff.input.depth[0] - 10.0) < 1e-9);
+
+  TensionSurfaceParams pOn = pOff;
+  pOn.shoalContourLiftM = 0.1;
+  const TensionSurfaceResult rOn = buildTensionSurface(baseTin, baseIn, chart, pOn);
+  CHECK(rOn.stats.shoalLiftedSoundings == 1);
+  CHECK(std::abs(rOn.input.depth[0] - 9.9) < 1e-9);
+  CHECK(rOn.stats.freeNodes > 0);
+  for (int i = rOn.stats.originalNodes; i < static_cast<int>(rOn.input.depth.size()); ++i)
+  {
+    CHECK(rOn.input.depth[static_cast<std::size_t>(i)] < 10.0);
+  }
+}

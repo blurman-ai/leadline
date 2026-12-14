@@ -31,6 +31,14 @@ struct TensionSurfaceParams
   bool contourKinkHinges = false;
   double contourHingeKinkRatio = 0.5; // release when |g1 - g2| <= ratio * max(|g1|, |g2|) across an edge
   int amleIters = 0;                  // P12 (opt-in): Oberman (2005) / Almansa et al. (2002) AMLE relaxation passes
+  bool slopeAdaptiveFc = false;       // #195 H6 (opt-in): scale fcNormalWeight locally by original-TIN contour slope
+  double crestTangent = 0.0;          // #195 H11 (opt-in): Hermite horizontal-tangent weight (dz/dr=0) on downslope side of shoal soundings
+  double shoalContourLiftM = 0.0;     // DECISIONS 2026-12-13 (opt-in): lift isolated SOUNDG == enclosing DEPARE zmax shoalward (e.g. 0.1 m)
+  double stressFairWeight = 0.0;      // #195 H12 (opt-in): IRLS L4 bending-stress reweighting of L^T M^-1 L on free vertices
+  double ddtMinGain = 0.0;            // #195 W2.2 (opt-in): Dyn-Levin-Rippa (1990) ABN edge-flip min gain (0 = off)
+  double curvOdtAlpha = 0.0;          // #195 W2.2 (opt-in): curvature-weighted ODT monitor density alpha (0 = off)
+  double kinkSplitFrac = 0.0;         // #195 W2.2 (opt-in): two-pass kink-adaptive h-split budget fraction (0 = off)
+  double strikeFairWeight = 0.0;      // #195 W2.3 (opt-in): Weickert (1998) implicit along-strike diffusion tau (0 = off)
   double depthPower = 1.0;            // P2: Dean (1991) explicit power w = z^p (overrides adaptiveDepthPower when != 1)
   bool adaptiveDepthPower = true;     // P10: estimate chart depthPower in [1.0, 1.7] from contour slope ratios
   double fcNormalWeight = 4.0;        // P1: Fritsch-Carlson (1980) monotone contour-normal penalty weight
@@ -64,6 +72,7 @@ struct TensionSurfaceStats
   int closedContourPockets = 0;  // closed single-rung pockets with consistent exterior-slope evidence
   int closedContourNodes = 0;    // free nodes receiving closed-contour derivative guidance
   int hingeReleasedVertices = 0; // #195 contour vertices released from the hinge by the kink criterion
+  int shoalLiftedSoundings = 0;  // DECISIONS 2026-12-13: isolated SOUNDG == enclosing DEPARE zmax lifted shoalward
 };
 
 struct TensionSurfaceResult

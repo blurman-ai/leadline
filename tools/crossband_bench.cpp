@@ -139,6 +139,7 @@ struct Args
   std::string holdoutRecordsPath; // --holdout-records PATH: per-sample hidden-rung deviation rows
   double plotCenterX = -1.0;      // --plot-center X Y: fixed crop centre for cross-variant comparable renders
   double plotCenterY = -1.0;      //   (negative = per-variant worst site, the bench default)
+  bool plotFull = false;          // --plot-full: emit full-chart holdout segments (eliminates moving-window bias)
   double isoStep = 25.0;
   double sampleStep = 25.0;              // --sample-step M: hidden-rung deviation sampling step
   int oracleBudget = 1024;               // --oracle-budget N: hidden-rung oracle samples in the holdout bench
@@ -258,6 +259,10 @@ bool parseArgs(int argc, char **argv, Args &a)
     {
       a.plotCenterX = std::atof(argv[++i]);
       a.plotCenterY = std::atof(argv[++i]);
+    }
+    else if (arg == "--plot-full")
+    {
+      a.plotFull = true;
     }
     else
     {
@@ -1070,7 +1075,7 @@ void writeHoldoutRecords(const std::string &path, const StripBenchResult &bench,
 
 void writeHoldoutPlot(const std::string &path, const SparseChart &chart, const Stage4Mesh &fullMesh,
                       const StripBenchResult &bench, const std::string &variant, double centerX = -1.0,
-                      double centerY = -1.0)
+                      double centerY = -1.0, bool fullChart = false)
 {
   std::FILE *out = std::fopen(path.c_str(), "w");
   if (out == nullptr)
@@ -1078,7 +1083,14 @@ void writeHoldoutPlot(const std::string &path, const SparseChart &chart, const S
     std::fprintf(stderr, "XB holdout_plot FAILED path=%s\n", path.c_str());
     return;
   }
-  const PlotWindow w = holdoutPlotWindow(bench, fullMesh.quant, centerX, centerY);
+  PlotWindow w = holdoutPlotWindow(bench, fullMesh.quant, centerX, centerY);
+  if (fullChart)
+  {
+    w.x0 = -1e18;
+    w.y0 = -1e18;
+    w.x1 = 1e18;
+    w.y1 = 1e18;
+  }
   std::fprintf(out,
                "META variant=%s holdout=%.6f l1=%.6f l2=%.6f recon_mean=%.6f recon_p95=%.6f worst_x=%.4f "
                "worst_y=%.4f x0=%.4f y0=%.4f x1=%.4f y1=%.4f sx1=%.4f sy1=%.4f sx2=%.4f sy2=%.4f\n",
@@ -1509,7 +1521,8 @@ int main(int argc, char **argv)
           reconIso.components, reconIso.tiny, reconIso.meanTurnDeg, refIso.components, refIso.tiny, refIso.meanTurnDeg);
       if (!args.holdoutPlotPath.empty())
       {
-        writeHoldoutPlot(args.holdoutPlotPath, coarse, mesh, bench, args.variant, args.plotCenterX, args.plotCenterY);
+        writeHoldoutPlot(args.holdoutPlotPath, coarse, mesh, bench, args.variant, args.plotCenterX, args.plotCenterY,
+                         args.plotFull);
       }
       if (!args.holdoutSectionPath.empty())
       {

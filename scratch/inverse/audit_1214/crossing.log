@@ -1,0 +1,3 @@
+DIAG pcg iters=112 free=4094 rN=1.56412e-10 rN/b=5.09571e-11
+DIAG effPower=1.371190
+DIAG final audit: nonP1_vs_trueP1=3262 coplanar_vs_trueP1=832 of 4094 ref_originals=1

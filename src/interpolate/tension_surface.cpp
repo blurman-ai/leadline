@@ -21,6 +21,7 @@
 #include "geomorph/skeleton.h"
 #include "interpolate/closed_contour_guide.h"
 #include "interpolate/contour_hinge.h"
+#include "interpolate/ddt.h"
 #include "interpolate/depare_index.h"
 #include "interpolate/sample.h"
 #include "interpolate/strip_common.h"
@@ -629,12 +630,16 @@ struct ClampCtx
 void clampOneFreeVertex(const Point &pt, double zRef, const ClampCtx &ctx, double &z)
 {
   auto [lo, hi] = stripBracketOf(zRef, *ctx.levels);
+  const std::optional<DepareRange> area = ctx.depare->has_value() ? (*ctx.depare)->containing(pt) : std::nullopt;
+  if (area.has_value() && !ctx.levels->empty() && zRef <= ctx.levels->front() + 1e-6 && area->zmin < lo)
+  {
+    lo = area->zmin;
+  }
   if (lo < hi && (z < lo || z > hi))
   {
     z = std::clamp(z, lo, hi);
     ++ctx.stats->bracketClamped;
   }
-  const std::optional<DepareRange> area = ctx.depare->has_value() ? (*ctx.depare)->containing(pt) : std::nullopt;
   if (area.has_value() && area->zmin <= hi && area->zmax >= lo)
   {
     const double dLo = std::max(lo, area->zmin);
@@ -754,6 +759,21 @@ FcPenalty buildFcPenalty(const CotanGraph &g, const CdtInput &in, const Quantize
       std::abs(params.planCurvGain) > 1e-9 ? computeContourBendToDeep(g, in, q, zWork) : std::vector<double>{};
   const std::size_t n = in.nodes.size();
   FcPenalty out{std::vector<double>(n, 0.0), std::vector<double>(n, 0.0)};
+  double sMed = 0.0;
+  if (params.slopeAdaptiveFc)
+  {
+    std::vector<double> slopes;
+    for (std::size_t i = 0; i < n; ++i)
+    {
+      if (cs.isContour[i] && cs.sMinus[i] > 1e-9 && cs.sPlus[i] > 1e-9)
+        slopes.push_back(0.5 * (cs.sMinus[i] + cs.sPlus[i]));
+    }
+    if (!slopes.empty())
+    {
+      std::nth_element(slopes.begin(), slopes.begin() + slopes.size() / 2, slopes.end());
+      sMed = slopes[slopes.size() / 2];
+    }
+  }
   for (const CotanGraph::Edge &e : g.edges)
   {
     const int ci = cs.isContour[e.u] ? e.u : (cs.isContour[e.v] ? e.v : -1);
@@ -769,7 +789,10 @@ FcPenalty buildFcPenalty(const CotanGraph &g, const CdtInput &in, const Quantize
     if (!cDeep.empty())
       sFc *= std::clamp(1.0 + params.planCurvGain * cDeep[ci], 0.25, 2.5);
     const double cosTheta = sl > 0.0 ? (sl / cs.sPlus[ci]) : (sl / cs.sMinus[ci]);
-    const double wt = params.fcNormalWeight * e.w / (d * d);
+    double fcW = params.fcNormalWeight;
+    if (sMed > 1e-9)
+      fcW *= std::clamp(0.5 * (cs.sMinus[ci] + cs.sPlus[ci]) / sMed, 0.15, 3.0);
+    const double wt = fcW * e.w / (d * d);
     out.diag[fj] += wt;
     out.rhs[fj] += wt * (zWork[ci] + d * cosTheta * sFc);
   }
@@ -1244,6 +1267,97 @@ struct SolveHeights
   double effPower = 1.0;
 };
 
+// #195 H11 (Wood 1996 / IHO S-4 B-411): Hermite horizontal-tangent penalty (dz/dr = 0) on the
+// downslope side of interior soundings without moving original vertices.
+void addCrestTangentPenalty(const GeomorphCtx &gctx, const CotanGraph &g, const std::vector<double> &zRefWork,
+                            int origN, const CdtInput &in, FcPenalty &fc)
+{
+  if (gctx.params->crestTangent <= 0.0)
+    return;
+  std::vector<bool> onC(in.nodes.size(), false);
+  for (const ConstraintSegment &ce : in.constraints)
+  {
+    if (ce.u >= 0 && ce.u < origN)
+      onC[static_cast<std::size_t>(ce.u)] = true;
+    if (ce.v >= 0 && ce.v < origN)
+      onC[static_cast<std::size_t>(ce.v)] = true;
+  }
+  for (const CotanGraph::Edge &e : g.edges)
+  {
+    const auto snd = [&](int v) { return v < origN && !onC[static_cast<std::size_t>(v)] && !in.wallNode[static_cast<std::size_t>(v)]; };
+    const int si = snd(e.u) ? e.u : (snd(e.v) ? e.v : -1);
+    const int fj = (si == e.u) ? e.v : e.u;
+    if (si < 0 || fj < origN || zRefWork[static_cast<std::size_t>(fj)] <= zRefWork[static_cast<std::size_t>(si)] + 1e-9)
+      continue;
+    const double d = std::max(1e-3, strip_detail::worldLen(*gctx.q, in.nodes[si].x - in.nodes[fj].x,
+                                                           in.nodes[si].y - in.nodes[fj].y));
+    const double wt = gctx.params->crestTangent * e.w / (d * d);
+    fc.diag[static_cast<std::size_t>(fj)] += wt;
+    fc.rhs[static_cast<std::size_t>(fj)] += wt * zRefWork[static_cast<std::size_t>(si)];
+  }
+}
+
+void diffuseStressWeights(const std::vector<std::vector<int>> &adj, int origN, std::vector<double> &wField)
+{
+  std::vector<double> wNext(wField.size(), 0.0);
+  for (int pass = 0; pass < 8; ++pass)
+  {
+    std::fill(wNext.begin(), wNext.end(), 0.0);
+    for (std::size_t i = static_cast<std::size_t>(origN); i < wField.size(); ++i)
+    {
+      if (adj[i].empty())
+        continue;
+      double sum = 0.0;
+      for (int nb : adj[i])
+        sum += wField[static_cast<std::size_t>(nb)];
+      wNext[i] = 0.5 * wField[i] + 0.5 * (sum / static_cast<double>(adj[i].size()));
+    }
+    wField.swap(wNext);
+  }
+}
+
+// #195 H12 (Desbrun et al. 1999; Bobenko & Schroder 2005): implicit IRLS L4 bending-stress fairing
+// with a smoothly diffused stiffness field (pinned to 0 at originals to prevent ring creases).
+int runStressFairingIrls(const CotanGraph &g, const TensionSolveCfg &cfg, double stressW, std::vector<double> &z)
+{
+  if (stressW <= 0.0)
+    return 0;
+  const std::size_t nV = g.invMass.size();
+  std::vector<std::vector<int>> adj(nV);
+  for (const CotanGraph::Edge &e : g.edges)
+  {
+    adj[static_cast<std::size_t>(e.u)].push_back(e.v);
+    adj[static_cast<std::size_t>(e.v)].push_back(e.u);
+  }
+  std::vector<double> lz, absK, wField(nV, 0.0);
+  int iters = 0;
+  for (int irls = 0; irls < 2; ++irls)
+  {
+    applyLcot(g, z, lz);
+    absK.clear();
+    for (std::size_t i = static_cast<std::size_t>(cfg.origN); i < lz.size(); ++i)
+      absK.push_back(std::abs(g.invMass[i] * lz[i]));
+    double kMed = 1e-6;
+    if (!absK.empty())
+    {
+      std::nth_element(absK.begin(), absK.begin() + static_cast<std::ptrdiff_t>(absK.size() / 2), absK.end());
+      kMed = std::max(1e-6, absK[absK.size() / 2]);
+    }
+    std::fill(wField.begin(), wField.end(), 0.0);
+    for (std::size_t i = static_cast<std::size_t>(cfg.origN); i < nV; ++i)
+    {
+      const double ratio = std::min(2.0, std::abs(g.invMass[i] * lz[i]) / kMed);
+      wField[i] = stressW * ratio * ratio;
+    }
+    diffuseStressWeights(adj, cfg.origN, wField);
+    CotanGraph gW = g;
+    for (std::size_t i = static_cast<std::size_t>(cfg.origN); i < nV; ++i)
+      gW.invMass[i] *= (1.0 + wField[i]);
+    iters += solveTensionPcg(gW, cfg, z);
+  }
+  return iters;
+}
+
 void solveFieldInSpace(const GeomorphCtx &gctx, const CotanGraph &g, const SolveHeights &h, TensionSurfaceResult &out)
 {
   const std::vector<double> &zP1 = *h.zP1;
@@ -1261,15 +1375,15 @@ void solveFieldInSpace(const GeomorphCtx &gctx, const CotanGraph &g, const Solve
   const std::vector<bool> zeroCurv = hingeMaskOf(gctx, out);
   FcPenalty fc{std::vector<double>(out.input.nodes.size(), 0.0), std::vector<double>(out.input.nodes.size(), 0.0)};
   if (p.fcNormalWeight > 0.0)
-  {
     fc = buildFcPenalty(g, out.input, *gctx.q, zRefWork, p);
-  }
   GeomorphCtx g2 = gctx;
   g2.effPower = effPower;
   addHeightEvidenceGuidance(g2, g, zWorkInit, out, fc);
+  addCrestTangentPenalty(gctx, g, zRefWork, origN, out.input, fc);
   const double lt = std::max(1.0, p.tensionScale * g.medianEdgeM);
   const TensionSolveCfg cfg{&zeroCurv, &fc.diag, &fc.rhs, origN, 1.0 / (lt * lt), p.pcgIters};
-  out.stats.pcgItersRun = solveTensionPcg(g, cfg, out.input.depth);
+  out.stats.pcgItersRun = solveTensionPcg(g, cfg, out.input.depth) +
+                          runStressFairingIrls(g, cfg, p.stressFairWeight, out.input.depth);
   transformPowerSpace(out.input.depth, zP1, origN, effPower, true);
 }
 
@@ -1360,14 +1474,303 @@ void reportSolveAudit(const TensionSurfaceResult &out, double effPower, bool ref
   }
 }
 
+// DECISIONS 2026-12-13 (IHO S-4 B-411): narrow opt-in exception to lift an isolated interior SOUNDG
+// whose depth strictly equals the zmax of its enclosing shoal DEPARE polygon (e.g. 10.0 m inside
+// [5.0, 10.0]) by a small fixed offset so the bank interior stays shoal without a toroidal ring.
+void applyShoalContourLift(const GeomorphCtx &gctx, const std::optional<DepareIndex> &depare, TensionSurfaceResult &out)
+{
+  const double liftMax = gctx.params->shoalContourLiftM;
+  if (liftMax <= 0.0 || !depare.has_value())
+    return;
+  const int origN = out.stats.originalNodes;
+  std::vector<bool> onConstraint(static_cast<std::size_t>(origN), false);
+  for (const ConstraintSegment &ce : out.input.constraints)
+  {
+    if (ce.u >= 0 && ce.u < origN)
+      onConstraint[static_cast<std::size_t>(ce.u)] = true;
+    if (ce.v >= 0 && ce.v < origN)
+      onConstraint[static_cast<std::size_t>(ce.v)] = true;
+  }
+  for (int i = 0; i < origN; ++i)
+  {
+    const auto idx = static_cast<std::size_t>(i);
+    if (onConstraint[idx] || out.input.wallNode[idx])
+      continue;
+    const std::optional<DepareRange> area = depare->containing(out.input.nodes[idx]);
+    if (!area.has_value() || area->zmax - area->zmin <= 1e-6)
+      continue;
+    if (std::abs(out.input.depth[idx] - area->zmax) <= 1e-6)
+    {
+      out.input.depth[idx] -= std::min(liftMax, 0.25 * (area->zmax - area->zmin));
+      ++out.stats.shoalLiftedSoundings;
+    }
+  }
+}
+
+std::array<double, 3> unitFaceNormal(const TinField &tin, const Triangle &t, double zs)
+{
+  const auto &vs = tin.ct.mesh.vertices;
+  const Point &a = vs[static_cast<std::size_t>(t.a)];
+  const Point &b = vs[static_cast<std::size_t>(t.b)];
+  const Point &c = vs[static_cast<std::size_t>(t.c)];
+  const double e1x = static_cast<double>(b.x - a.x), e1y = static_cast<double>(b.y - a.y);
+  const double e1z = (tin.depth[static_cast<std::size_t>(t.b)] - tin.depth[static_cast<std::size_t>(t.a)]) * zs;
+  const double e2x = static_cast<double>(c.x - a.x), e2y = static_cast<double>(c.y - a.y);
+  const double e2z = (tin.depth[static_cast<std::size_t>(t.c)] - tin.depth[static_cast<std::size_t>(t.a)]) * zs;
+  const double nx = e1y * e2z - e1z * e2y;
+  const double ny = e1z * e2x - e1x * e2z;
+  const double nz = e1x * e2y - e1y * e2x;
+  const double len = std::sqrt(nx * nx + ny * ny + nz * nz);
+  return len > 1e-18 ? std::array<double, 3>{nx / len, ny / len, nz / len} : std::array<double, 3>{0.0, 0.0, 1.0};
+}
+
+// Per-face maximum dihedral kink angle (radians) across interior edges of the solved TIN.
+std::vector<double> faceMaxDihedral(const TinField &tin, double zs)
+{
+  const std::size_t nF = tin.ct.mesh.triangles.size();
+  std::vector<std::array<double, 3>> norms(nF);
+  for (std::size_t f = 0; f < nF; ++f)
+    norms[f] = unitFaceNormal(tin, tin.ct.mesh.triangles[f], zs);
+  const Dcel dcel = buildDcel(tin.ct);
+  std::vector<double> maxTheta(nF, 0.0);
+  for (const HalfEdge &he : dcel.halfEdges)
+  {
+    if (he.twin < 0 || he.face < 0)
+      continue;
+    const int f2 = dcel.halfEdges[static_cast<std::size_t>(he.twin)].face;
+    if (f2 < 0 || he.face >= f2)
+      continue;
+    const auto &n1 = norms[static_cast<std::size_t>(he.face)];
+    const auto &n2 = norms[static_cast<std::size_t>(f2)];
+    const double c = std::clamp(n1[0] * n2[0] + n1[1] * n2[1] + n1[2] * n2[2], -1.0, 1.0);
+    const double th = std::acos(c);
+    maxTheta[static_cast<std::size_t>(he.face)] = std::max(maxTheta[static_cast<std::size_t>(he.face)], th);
+    maxTheta[static_cast<std::size_t>(f2)] = std::max(maxTheta[static_cast<std::size_t>(f2)], th);
+  }
+  return maxTheta;
+}
+
+std::optional<Point> curvOdtTarget(const std::vector<Point> &nodes, const std::vector<Triangle> &tris,
+                                   const std::vector<int> &incFaces, const std::vector<double> &faceRho,
+                                   const Quantizer &q)
+{
+  double ax = 0.0, ay = 0.0, wSum = 0.0;
+  for (int f : incFaces)
+  {
+    const WorldTri w = worldTriOf(tris[static_cast<std::size_t>(f)], nodes, q);
+    const double wt = worldTriArea(w) * faceRho[static_cast<std::size_t>(f)];
+    ax += wt * (w.ax + w.bx + w.cx) / 3.0;
+    ay += wt * (w.ay + w.by + w.cy) / 3.0;
+    wSum += wt;
+  }
+  return wSum > 0.0 ? std::optional<Point>(q.toGrid(ax / wSum, ay / wSum)) : std::nullopt;
+}
+
+bool starTouchesSoundg(const std::vector<Triangle> &tris, const std::vector<int> &incFaces,
+                       const std::vector<bool> &isSoundg)
+{
+  for (int f : incFaces)
+  {
+    const Triangle &t = tris[static_cast<std::size_t>(f)];
+    for (int u : {t.a, t.b, t.c})
+    {
+      if (u >= 0 && static_cast<std::size_t>(u) < isSoundg.size() && isSoundg[static_cast<std::size_t>(u)])
+        return true;
+    }
+  }
+  return false;
+}
+
+bool sameDepareBracket(const std::optional<DepareIndex> &depare, Point a, Point b)
+{
+  if (!depare.has_value())
+    return true;
+  const std::optional<DepareRange> ra = depare->containing(a);
+  const std::optional<DepareRange> rb = depare->containing(b);
+  if (ra.has_value() != rb.has_value())
+    return false;
+  return !ra.has_value() || (std::abs(ra->zmin - rb->zmin) <= 1e-6 && std::abs(ra->zmax - rb->zmax) <= 1e-6);
+}
+
+// #195 W2.2 (Du-Faber-Gunzburger 1999; Chen-Sun-Xu 2007): curvature-weighted ODT r-relaxation with
+// monitor density rho = sqrt(1 + alpha * theta^2), damped step 0.5^k, and DEPARE bracket guard.
+void curvOdtRelaxStep(CdtInput &io, const TinField &tin, int origN, const Quantizer &q,
+                      const std::optional<DepareIndex> &depare, double alpha)
+{
+  const std::vector<double> theta = faceMaxDihedral(tin, q.scaleX());
+  std::vector<double> nz;
+  for (double th : theta)
+    if (th > 1e-6)
+      nz.push_back(th);
+  double tMed = 1e-3;
+  if (!nz.empty())
+  {
+    std::nth_element(nz.begin(), nz.begin() + static_cast<std::ptrdiff_t>(nz.size() / 2), nz.end());
+    tMed = std::max(1e-6, nz[nz.size() / 2]);
+  }
+  std::vector<double> rho(theta.size(), 1.0);
+  for (std::size_t f = 0; f < theta.size(); ++f)
+  {
+    const double r = std::min(5.0, theta[f] / tMed);
+    rho[f] = std::sqrt(1.0 + alpha * r * r);
+  }
+  std::vector<bool> isSoundg(static_cast<std::size_t>(origN), true);
+  for (const ConstraintSegment &ce : io.constraints)
+  {
+    if (ce.u >= 0 && ce.u < origN)
+      isSoundg[static_cast<std::size_t>(ce.u)] = false;
+    if (ce.v >= 0 && ce.v < origN)
+      isSoundg[static_cast<std::size_t>(ce.v)] = false;
+  }
+  const auto &tris = tin.ct.mesh.triangles;
+  const std::vector<std::vector<int>> inc = freeVertexIncidence(tris, io.nodes.size(), origN);
+  std::set<GridKey> taken = strip_detail::nodeKeySet(io.nodes);
+  for (std::size_t v = static_cast<std::size_t>(origN); v < io.nodes.size(); ++v)
+  {
+    if (inc[v].size() < 3)
+      continue;
+    const std::optional<Point> tgt = curvOdtTarget(io.nodes, tris, inc[v], rho, q);
+    if (!tgt.has_value() || *tgt == io.nodes[v])
+      continue;
+    const bool nearSnd = starTouchesSoundg(tris, inc[v], isSoundg);
+    for (int k = 0; k < 4; ++k)
+    {
+      const double s = std::ldexp(1.0, -k);
+      const Point cand{io.nodes[v].x + static_cast<std::int64_t>(std::llround(s * (tgt->x - io.nodes[v].x))),
+                       io.nodes[v].y + static_cast<std::int64_t>(std::llround(s * (tgt->y - io.nodes[v].y)))};
+      if (cand == io.nodes[v] || taken.count({cand.x, cand.y}) != 0)
+        continue;
+      if (!insideStarKernel(io.nodes, tris, inc[v], static_cast<int>(v), cand))
+        continue;
+      if (nearSnd && !sameDepareBracket(depare, io.nodes[v], cand))
+        continue;
+      taken.erase({io.nodes[v].x, io.nodes[v].y});
+      taken.insert({cand.x, cand.y});
+      io.nodes[v] = cand;
+      break;
+    }
+  }
+}
+
+// #195 W2.3 (Weickert 1998): implicit along-strike coherence-enhancing diffusion on the TIN graph.
+// Solves (M + tau * L_strike) z_new = M z_old with originals pinned and non-negative strike weights
+// w_s = max(0, w_cot) * coherence * cos^2(edge, strike). M-matrix => zero Gibbs overshoot, zero
+// cross-slope flattening, strict discrete maximum principle.
+void runStrikeFairing(const CotanGraph &g, const CdtInput &in, const Quantizer &q, int origN, double strikeW,
+                      std::vector<double> &z)
+{
+  if (strikeW <= 0.0 || z.size() <= static_cast<std::size_t>(origN))
+    return;
+  const std::size_t nV = z.size();
+  OrientationField f = initContourOrientation(in, q);
+  diffuseOrientation(g, 40, f);
+  const double tau = strikeW * g.medianEdgeM * g.medianEdgeM;
+  std::vector<CotanGraph::Edge> se;
+  se.reserve(g.edges.size());
+  std::vector<double> diag(nV, 0.0);
+  for (std::size_t i = static_cast<std::size_t>(origN); i < nV; ++i)
+    diag[i] = g.invMass[i] > 1e-18 ? (1.0 / g.invMass[i]) : 1.0;
+  for (const CotanGraph::Edge &e : g.edges)
+  {
+    if (e.w <= 0.0)
+      continue;
+    const double dx = q.toWorldX(in.nodes[e.v].x) - q.toWorldX(in.nodes[e.u].x);
+    const double dy = q.toWorldY(in.nodes[e.v].y) - q.toWorldY(in.nodes[e.u].y);
+    const double d2 = dx * dx + dy * dy;
+    const double mc = 0.5 * (f.c2[e.u] + f.c2[e.v]), ms = 0.5 * (f.s2[e.u] + f.s2[e.v]);
+    const double r = std::hypot(mc, ms);
+    if (d2 <= 1e-12 || r <= 1e-6)
+      continue;
+    const double dot2 = ((dx * dx - dy * dy) * mc + (2.0 * dx * dy) * ms) / d2;
+    const double align2 = std::max(0.0, 0.5 * (r + dot2)); // coherence * cos^2(angle to strike)
+    const double w = tau * e.w * align2;
+    if (w <= 0.0)
+      continue;
+    se.push_back({e.u, e.v, w});
+    if (e.u >= origN)
+      diag[static_cast<std::size_t>(e.u)] += w;
+    if (e.v >= origN)
+      diag[static_cast<std::size_t>(e.v)] += w;
+  }
+  auto applyA = [&](const std::vector<double> &x, std::vector<double> &ax) {
+    ax.assign(nV, 0.0);
+    for (std::size_t i = static_cast<std::size_t>(origN); i < nV; ++i)
+      ax[i] = diag[i] * x[i];
+    for (const CotanGraph::Edge &e : se)
+    {
+      if (e.u >= origN && e.v >= origN)
+      {
+        ax[static_cast<std::size_t>(e.u)] -= e.w * x[static_cast<std::size_t>(e.v)];
+        ax[static_cast<std::size_t>(e.v)] -= e.w * x[static_cast<std::size_t>(e.u)];
+      }
+    }
+  };
+  std::vector<double> b(nV, 0.0), r(nV, 0.0), p(nV, 0.0), zPre(nV, 0.0), ap(nV, 0.0);
+  for (std::size_t i = static_cast<std::size_t>(origN); i < nV; ++i)
+    b[i] = (g.invMass[i] > 1e-18 ? (1.0 / g.invMass[i]) : 1.0) * z[i];
+  for (const CotanGraph::Edge &e : se)
+  {
+    if (e.u >= origN && e.v < origN)
+      b[static_cast<std::size_t>(e.u)] += e.w * z[static_cast<std::size_t>(e.v)];
+    else if (e.v >= origN && e.u < origN)
+      b[static_cast<std::size_t>(e.v)] += e.w * z[static_cast<std::size_t>(e.u)];
+  }
+  applyA(z, ap);
+  double rz = 0.0, bNorm = 0.0;
+  for (std::size_t i = static_cast<std::size_t>(origN); i < nV; ++i)
+  {
+    r[i] = b[i] - ap[i];
+    zPre[i] = diag[i] > 1e-18 ? r[i] / diag[i] : 0.0;
+    p[i] = zPre[i];
+    rz += r[i] * zPre[i];
+    bNorm += b[i] * b[i];
+  }
+  const double tol = 1e-10 * std::sqrt(std::max(1e-30, bNorm));
+  int iters = 0;
+  double rNorm = 0.0;
+  for (; iters < 200; ++iters)
+  {
+    rNorm = 0.0;
+    for (std::size_t i = static_cast<std::size_t>(origN); i < nV; ++i)
+      rNorm += r[i] * r[i];
+    if (std::sqrt(rNorm) <= tol)
+      break;
+    applyA(p, ap);
+    double pAp = 0.0;
+    for (std::size_t i = static_cast<std::size_t>(origN); i < nV; ++i)
+      pAp += p[i] * ap[i];
+    if (pAp <= 1e-30)
+      break;
+    const double alpha = rz / pAp;
+    double rzNew = 0.0;
+    for (std::size_t i = static_cast<std::size_t>(origN); i < nV; ++i)
+    {
+      z[i] += alpha * p[i];
+      r[i] -= alpha * ap[i];
+      zPre[i] = diag[i] > 1e-18 ? r[i] / diag[i] : 0.0;
+      rzNew += r[i] * zPre[i];
+    }
+    const double beta = rz > 1e-30 ? rzNew / rz : 0.0;
+    for (std::size_t i = static_cast<std::size_t>(origN); i < nV; ++i)
+      p[i] = zPre[i] + beta * p[i];
+    rz = rzNew;
+  }
+  if (std::getenv("LL_DIAG") != nullptr)
+    std::fprintf(stderr, "DIAG strikeFair: iters=%d rN/b=%.3e\n", iters,
+                 std::sqrt(rNorm) / std::sqrt(std::max(1e-30, bNorm)));
+}
+
 void solveAndClampDepths(const GeomorphCtx &gctx, const ConstrainedTriangulation &ct, TensionSurfaceResult &out)
 {
   const int origN = out.stats.originalNodes;
+  const TensionSurfaceParams &p = *gctx.params;
+  CotanGraph g = buildCotanGraph(out.tin, landFaceMask(out.tin, *gctx.chart), *gctx.q);
+  const std::optional<DepareIndex> depare =
+      buildDepareClampIndex(*gctx.chart, *gctx.q, p.depareClamp || p.shoalContourLiftM > 0.0, g.medianEdgeM);
+  applyShoalContourLift(gctx, depare, out);
   const std::vector<double> trueP1 = originalTinP1(gctx, out);
   const std::vector<double> zP1 = out.input.depth;
-  const TensionSurfaceParams &p = *gctx.params;
   const std::vector<double> &zRef = p.referenceFromOriginals ? trueP1 : zP1;
-  CotanGraph g = buildCotanGraph(out.tin, landFaceMask(out.tin, *gctx.chart), *gctx.q);
   if (p.anisoGain > 1e-6)
     applyStrikeAnisotropy(out.input, *gctx.q, p.anisoGain, g);
   if (p.thalwegWeight > 1e-6)
@@ -1378,8 +1781,10 @@ void solveAndClampDepths(const GeomorphCtx &gctx, const ConstrainedTriangulation
   const double effPower = useAdaptive ? estimateAdaptiveDepthPower(g, out.input, *gctx.q, zRef, levels) : p.depthPower;
   initializeHeightEvidence(out, origN);
   solveFieldInSpace(gctx, g, SolveHeights{&zP1, &zRef, effPower}, out);
-  const std::optional<DepareIndex> depare = buildDepareClampIndex(*gctx.chart, *gctx.q, p.depareClamp, g.medianEdgeM);
-  clampAndAuditFreeDepths(out, zRef, trueP1, levels, depare);
+  if (p.strikeFairWeight > 0.0)
+    runStrikeFairing(g, out.input, *gctx.q, origN, p.strikeFairWeight, out.input.depth);
+  const std::optional<DepareIndex> clampDepare = p.depareClamp ? depare : std::nullopt;
+  clampAndAuditFreeDepths(out, zRef, trueP1, levels, clampDepare);
   reportSolveAudit(out, effPower, p.referenceFromOriginals);
   out.tin = buildTinField(ct, out.input.depth);
 }
@@ -1433,6 +1838,25 @@ TensionSurfaceResult solveTensionSurface(const TensionOdtCache &cache, const Tin
       gctx.corridor = &corridor;
     }
     solveAndClampDepths(gctx, cache.ct, out);
+    if (params.curvOdtAlpha > 0.0)
+    {
+      const std::optional<DepareIndex> depare =
+          buildDepareClampIndex(chart, q, params.depareClamp, out.stats.medianEdgeM);
+      for (int pass = 0; pass < 2; ++pass)
+      {
+        curvOdtRelaxStep(out.input, out.tin, cache.originalNodes, q, depare, params.curvOdtAlpha);
+        const ConstrainedTriangulation ctNew = delaunayConstrained(out.input.nodes, out.input.constraints);
+        out.tin = buildTinField(ctNew, out.input.depth);
+        solveAndClampDepths(gctx, ctNew, out);
+      }
+    }
+    if (params.ddtMinGain > 0.0)
+    {
+      const DdtResult dr = ddtSwap(out.tin, chart.scaleX, params.ddtMinGain, 0.0, DdtLimits{15.0, 20});
+      if (std::getenv("LL_DIAG") != nullptr)
+        std::fprintf(stderr, "DIAG ddt: flips=%d abn=%.6f->%.6f\n", dr.flips, dr.abnBefore, dr.abnAfter);
+      out.tin = dr.tin;
+    }
   }
   return out;
 }

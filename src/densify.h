@@ -190,6 +190,13 @@ struct CanonicalSurface
                                                                 const TinField &baseTin, const SparseChart &chart,
                                                                 const TensionSurfaceParams &params = {});
 
+// Combined canonical topology + product tension solve (supports two-pass kink-adaptive h-split when
+// tensionParams.kinkSplitFrac > 0; identical to buildCanonicalSurface + solveCanonicalProductHeights otherwise).
+[[nodiscard]] TensionSurfaceResult buildCanonicalSolvedSurface(const SparseChart &chart, const TinField &baseTin,
+                                                               const SchedulerParams &schedParams,
+                                                               const TensionSurfaceParams &tensionParams,
+                                                               CanonicalSurface &canonicalOut);
+
 // Full canonical-mode densify pipeline: build the canonical surface, then slice it exactly like the
 // naive path. surfaceOut carries the provenance/stats for callers; maskOut, when given, receives the
 // land mask the slicing used.

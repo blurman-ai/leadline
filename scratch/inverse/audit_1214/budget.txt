@@ -1,0 +1,12 @@
+DIAG pcg iters=112 free=4093 rN=1.55153e-10 rN/b=5.05467e-11
+XB holdout level=10.0 l1=5.0 l2=20.0 strip=1 reach_m=14307.3 recon_br_n=3798 recon_br_mean=133.730 recon_br_p95=501.981 recon_un_n=2838 recon_un_mean=144.674 ref_br_n=5930 ref_br_mean=132.666 ref_br_p95=403.126 steiner=4093 oracle_n=0 oracle_skipped=0 oracle_spacing_m=0.000 oracle_depth=0.000000
+scratch/inverse/audit_1214/4093.tsv 1	1	11239.9	11741.1	1181.26	-550.686	0.478407	10489
+DIAG pcg iters=112 free=4094 rN=1.56412e-10 rN/b=5.09571e-11
+XB holdout level=10.0 l1=5.0 l2=20.0 strip=1 reach_m=14556.8 recon_br_n=4737 recon_br_mean=122.675 recon_br_p95=467.614 recon_un_n=1948 recon_un_mean=175.285 ref_br_n=7618 ref_br_mean=120.446 ref_br_p95=370.668 steiner=4094 oracle_n=0 oracle_skipped=0 oracle_spacing_m=0.000 oracle_depth=0.000000
+scratch/inverse/audit_1214/4094.tsv 1	1	11239.9	11741.1	142.867	-131.535	0.478407	10489
+DIAG pcg iters=112 free=4095 rN=1.55546e-10 rN/b=5.0331e-11
+XB holdout level=10.0 l1=5.0 l2=20.0 strip=1 reach_m=14556.8 recon_br_n=4737 recon_br_mean=122.675 recon_br_p95=467.614 recon_un_n=1948 recon_un_mean=175.285 ref_br_n=7618 ref_br_mean=120.446 ref_br_p95=370.668 steiner=4095 oracle_n=0 oracle_skipped=0 oracle_spacing_m=0.000 oracle_depth=0.000000
+scratch/inverse/audit_1214/4095.tsv 1	1	11239.9	11741.1	142.867	-131.535	0.478407	10489
+DIAG pcg iters=112 free=4097 rN=1.55206e-10 rN/b=5.02977e-11
+XB holdout level=10.0 l1=5.0 l2=20.0 strip=1 reach_m=14557.6 recon_br_n=4739 recon_br_mean=122.706 recon_br_p95=467.614 recon_un_n=1948 recon_un_mean=175.285 ref_br_n=7618 ref_br_mean=120.445 ref_br_p95=370.668 steiner=4097 oracle_n=0 oracle_skipped=0 oracle_spacing_m=0.000 oracle_depth=0.000000
+scratch/inverse/audit_1214/4097.tsv 1	1	11239.9	11741.1	142.867	-131.535	0.478407	10489

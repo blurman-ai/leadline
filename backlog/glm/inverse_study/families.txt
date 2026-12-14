@@ -1,0 +1,15 @@
+1 m | reached | minimum settings for reached sites 0
+2 m | reached | minimum settings for reached sites 0
+5 m | reached tight | minimum settings for reached sites 1 base.plot
+10 m | reached tight | minimum settings for reached sites 1 b8192_t2.5.plot
+25 m | reached tight | minimum settings for reached sites 1 b16384_t2.5.plot
+30 m | reached west tight | minimum settings for reached sites 2 b16384_t2.5.plot space.plot
+50 m | reached long west tight | minimum settings for reached sites 2 b16384_t1.plot space.plot
+60 m | reached long west tight | minimum settings for reached sites 2 b16384_t1.plot fc0.25.plot
+65 m | reached long west tight bend | minimum settings for reached sites 2 b16384_t1.plot fc0.25.plot
+70 m | reached long west tight bend | minimum settings for reached sites 2 b16384_t1.plot fc0.25.plot
+75 m | reached long west tight bend | minimum settings for reached sites 2 b16384_t1.plot fc0.25.plot
+80 m | reached long west tight bend | minimum settings for reached sites 2 b16384_t1.plot fc0.25.plot
+90 m | reached long west tight bend | minimum settings for reached sites 1 fc0.25.plot
+100 m | reached long west tight bend | minimum settings for reached sites 1 fc0.25.plot
+125 m | reached long west tight bend | minimum settings for reached sites 1 fc0.25.plot

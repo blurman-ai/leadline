@@ -1,0 +1,51 @@
+REF flags 00 2968 mean change 4.24974
+REF flags 10 1688 mean change 14.7234
+REF flags 11 5930 mean change 10.6531
+all 10586 9.50685
+GR4APP12_h10
+level 10 pins 2 both 0 lost 0 gained 0
+GR4APP12_h20
+level 20 pins 0 both 0 lost 0 gained 0
+JP44MONC_h10
+lost 1472.7947 27164.4734 2 0
+lost 11136.1504 11839.2716 2 0
+level 10 pins 20 both 17 lost 2 gained 0
+NO5D1211_h20
+level 20 pins 2 both 2 lost 0 gained 0
+gained 11136.1504 11839.2716 0 2
+level 10 pins 20 both 18 lost 0 gained 1
+clean.tsv A 142.867
+clean.tsv B 7.30365
+clean.tsv B 7.30365
+split.tsv A 1181.26
+split.tsv B 89.8221
+split.tsv B 89.8221
+pass1.tsv A 1181.26
+pass1.tsv B 7.30365
+pass1.tsv B 7.30365
+exact.tsv A 142.867
+exact.tsv B 89.8221
+exact.tsv B 89.8221
+4093.tsv A 1181.26
+4093.tsv B 7.30365
+4093.tsv B 7.30365
+4094.tsv A 142.867
+4094.tsv B 7.30365
+4094.tsv B 7.30365
+4095.tsv A 142.867
+4095.tsv B 7.30365
+4095.tsv B 7.30365
+4097.tsv A 142.867
+4097.tsv B 7.30365
+4097.tsv B 7.30365
+NO5D1211_h20_w2_clean.plot FAIL 87
+NO5D1211_h20_2500.plot PASS 100
+NO5D1211_h20_w2_clean.plot PASS 13
+NO5D1211_h20_w2_ksplit4.plot PASS 100
+NO5D1211_h20_w2_ksplit4.plot RECON      67.53     48.23        4    129.46     98.10     16.799       4.0620     46.20     17.93        0.00       0.910       0.673  PASS
+63                         RECON      82.95     46.61        3    151.67    103.30     16.799       3.9340     46.20     17.93        0.00       0.910       0.652  PASS
+62                         RECON       0.00      0.00        0      0.00      0.00      0.000       0.0000      0.00      0.00        0.00       0.000       0.000  PASS
+JP44MONC_h10_ps_c1fix.plot RECON     129.93     27.43       35    136.86    123.03      3.095       1.2556    265.28     43.48      132.12       1.246       1.415  FAIL
+n on off H4 width oracle fraction
+55 142.873 125.908 119.442 120.52 113.538 0.798757
+51 131.108 129.635 122.662 123.825 116.295 0.570197

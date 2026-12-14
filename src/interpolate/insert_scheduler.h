@@ -73,6 +73,11 @@ struct SchedulerParams
   // Experimental #195: piecewise-monotone positional warp of the Dean strip profile through local
   // sounding evidence. Off by default: enabling it is an experiment, never an implicit product promotion.
   bool profileWarp = false;
+  // #197 depth cap: no vertex deeper than maxDepth is enqueued (metres; 0.0 = off, the product default).
+  double maxDepth = 0.0;
+  // #197 local source-density cap: minimum inserted spacing on a face is h_orig / sqrt(maxDensityRatio),
+  // where h_orig is the local original-chart vertex spacing (0.0 = off, the product default).
+  double maxDensityRatio = 0.0;
 };
 
 // Resolution score of a face: how far it exceeds the chart's own local scale.
@@ -248,6 +253,13 @@ private:
   };
 
   void generate(int face);
+  // #197 caps. nullopt = the candidate must not be enqueued (deeper than maxDepth, or the owner face is
+  // already at the local density floor); otherwise the candidate's spacing, raised to that floor.
+  [[nodiscard]] std::optional<double> cappedSpacing(const InsertCandidate &cand) const;
+  // Mean world length of every vertex's incident edges on the initial TIN (the chart's own spacing).
+  void measureOriginalSpacing(std::size_t nodeCount);
+  // Mean of the three corners' original spacing: the local chart scale h_orig of one face.
+  [[nodiscard]] double triangleOriginalSpacing(const Triangle &t) const;
   void admit(const InsertCandidate &cand);
   void refuse(const InsertCandidate &cand, RejectReason reason);
   void refuseAt(const Proposal &proposal, InsertKind kind, int face);
@@ -265,6 +277,9 @@ private:
   Quantizer quant_;
   LiveCdt mesh_;
   std::vector<EvidenceSource> sources_;
+  // Vertex -> mean world length of its incident initial-TIN edges. A vertex appended by an insertion
+  // takes the mean of its parent face's corners, so every face knows its local h_orig in O(1).
+  std::vector<double> origSpacing_;
   std::vector<LandArea> land_; // charted LNDARE, owned: the scheduler never dangles on its caller
   LandQuery landIndex_;        // indexed point-in-land queries over land_'s owned copy
   strip_detail::SpacingGrid grid_;

@@ -1,12 +1,14 @@
 #include "densify.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdlib>
 #include <fstream>
 #include <iomanip>
 #include <map>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -14,6 +16,7 @@
 #include "geomorph/confidence.h"
 #include "interpolate/insert_generators.h"
 #include "land_mask.h"
+#include "predicates.h"
 
 namespace leadline
 {
@@ -462,11 +465,123 @@ CanonicalHeightEvidenceCounts countCanonicalHeightEvidence(const SurfaceBuild &s
   return out;
 }
 
+std::array<double, 3> densifyFaceNormal(const TinField &tin, const Triangle &t, double zs)
+{
+  const auto &vs = tin.ct.mesh.vertices;
+  const Point &a = vs[static_cast<std::size_t>(t.a)];
+  const Point &b = vs[static_cast<std::size_t>(t.b)];
+  const Point &c = vs[static_cast<std::size_t>(t.c)];
+  const double e1x = static_cast<double>(b.x - a.x), e1y = static_cast<double>(b.y - a.y);
+  const double e1z = (tin.depth[static_cast<std::size_t>(t.b)] - tin.depth[static_cast<std::size_t>(t.a)]) * zs;
+  const double e2x = static_cast<double>(c.x - a.x), e2y = static_cast<double>(c.y - a.y);
+  const double e2z = (tin.depth[static_cast<std::size_t>(t.c)] - tin.depth[static_cast<std::size_t>(t.a)]) * zs;
+  const double nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
+  const double len = std::sqrt(nx * nx + ny * ny + nz * nz);
+  return len > 1e-18 ? std::array<double, 3>{nx / len, ny / len, nz / len} : std::array<double, 3>{0.0, 0.0, 1.0};
+}
+
+std::vector<double> faceKinkAngles(const TinField &tin, double zs)
+{
+  const std::size_t nF = tin.ct.mesh.triangles.size();
+  std::vector<std::array<double, 3>> norms(nF);
+  for (std::size_t f = 0; f < nF; ++f)
+    norms[f] = densifyFaceNormal(tin, tin.ct.mesh.triangles[f], zs);
+  const Dcel dcel = buildDcel(tin.ct);
+  std::vector<double> maxTheta(nF, 0.0);
+  for (const HalfEdge &he : dcel.halfEdges)
+  {
+    if (he.twin < 0 || he.face < 0)
+      continue;
+    const int f2 = dcel.halfEdges[static_cast<std::size_t>(he.twin)].face;
+    if (f2 < 0 || he.face >= f2)
+      continue;
+    const auto &n1 = norms[static_cast<std::size_t>(he.face)];
+    const auto &n2 = norms[static_cast<std::size_t>(f2)];
+    const double th = std::acos(std::clamp(n1[0] * n2[0] + n1[1] * n2[1] + n1[2] * n2[2], -1.0, 1.0));
+    maxTheta[static_cast<std::size_t>(he.face)] = std::max(maxTheta[static_cast<std::size_t>(he.face)], th);
+    maxTheta[static_cast<std::size_t>(f2)] = std::max(maxTheta[static_cast<std::size_t>(f2)], th);
+  }
+  return maxTheta;
+}
+
+// #195 W2.2: two-pass kink-adaptive h-split. Splits top dihedral-kink water faces after pass-1 solve.
+void applyKinkAdaptiveSplit(const SparseChart &chart, const SchedulerParams &schedParams, const TinField &solvedTin,
+                            int extraBudget, CanonicalSurface &canonical)
+{
+  if (extraBudget <= 0)
+    return;
+  const std::vector<bool> land = landFaceMask(solvedTin, chart);
+  const std::vector<double> theta = faceKinkAngles(solvedTin, chart.scaleX);
+  struct ScoredFace
+  {
+    double score;
+    int face;
+  };
+  std::vector<ScoredFace> ranked;
+  const auto &tris = solvedTin.ct.mesh.triangles;
+  for (std::size_t f = 0; f < tris.size(); ++f)
+  {
+    if (land[f] || theta[f] <= 1e-4)
+      continue;
+    const double edgeM = faceMeanEdge(solvedTin, static_cast<int>(f)) / chart.scaleX;
+    if (edgeM < 10.0)
+      continue;
+    const double zMean = (solvedTin.depth[static_cast<std::size_t>(tris[f].a)] +
+                          solvedTin.depth[static_cast<std::size_t>(tris[f].b)] +
+                          solvedTin.depth[static_cast<std::size_t>(tris[f].c)]) /
+                         3.0;
+    if (schedParams.maxDepth > 0.0 && zMean > schedParams.maxDepth)
+      continue;
+    ranked.push_back({theta[f] * edgeM, static_cast<int>(f)});
+  }
+  std::sort(ranked.begin(), ranked.end(), [](const ScoredFace &a, const ScoredFace &b) {
+    return a.score != b.score ? a.score > b.score : a.face < b.face;
+  });
+  std::set<std::pair<std::int64_t, std::int64_t>> taken;
+  for (const Point &pt : canonical.input.nodes)
+    taken.insert({pt.x, pt.y});
+  int added = 0;
+  for (const ScoredFace &sf : ranked)
+  {
+    if (added >= extraBudget)
+      break;
+    const Triangle &t = tris[static_cast<std::size_t>(sf.face)];
+    const Point &a = solvedTin.ct.mesh.vertices[static_cast<std::size_t>(t.a)];
+    const Point &b = solvedTin.ct.mesh.vertices[static_cast<std::size_t>(t.b)];
+    const Point &c = solvedTin.ct.mesh.vertices[static_cast<std::size_t>(t.c)];
+    const Point cen{(a.x + b.x + c.x) / 3, (a.y + b.y + c.y) / 3};
+    if (taken.count({cen.x, cen.y}) != 0)
+      continue;
+    if (orient2d(a, b, cen) <= 0 || orient2d(b, c, cen) <= 0 || orient2d(c, a, cen) <= 0)
+      continue;
+    taken.insert({cen.x, cen.y});
+    const double zC = (solvedTin.depth[static_cast<std::size_t>(t.a)] +
+                       solvedTin.depth[static_cast<std::size_t>(t.b)] +
+                       solvedTin.depth[static_cast<std::size_t>(t.c)]) /
+                      3.0;
+    canonical.input.nodes.push_back(cen);
+    canonical.input.depth.push_back(zC);
+    canonical.input.wallNode.push_back(false);
+    canonical.heightEvidence.push_back(height_evidence::kCoarseP1);
+    ++added;
+  }
+  if (added > 0)
+  {
+    canonical.stats.inserted += added;
+    canonical.stats.insertedCoarse += added;
+    canonical.tin = buildTinField(delaunayConstrained(canonical.input.nodes, canonical.input.constraints),
+                                  canonical.input.depth);
+    if (std::getenv("LL_DIAG") != nullptr)
+      std::fprintf(stderr, "DIAG kinkSplit: added=%d of budget=%d ranked=%zu\n", added, extraBudget, ranked.size());
+  }
+}
+
 SurfaceBuild buildCanonicalEntry(const SparseChart &chart, const SurfaceParams &params)
 {
-  const CanonicalSurface canonical = buildCanonicalSurface(chart, params.scheduler);
   const BaseTin base = buildBaseTin(chart);
-  const TensionSurfaceResult heights = solveCanonicalProductHeights(canonical, base.tin, chart, params.tension);
+  CanonicalSurface canonical;
+  const TensionSurfaceResult heights =
+      buildCanonicalSolvedSurface(chart, base.tin, params.scheduler, params.tension, canonical);
   SurfaceBuild out;
   out.originalNodeCount = canonical.originalNodeCount;
   const SchedulerStats &st = canonical.stats;
@@ -551,6 +666,29 @@ TensionSurfaceResult solveCanonicalProductHeights(const CanonicalSurface &surfac
     out.heightEvidence[i] |= surface.heightEvidence[i];
   }
   return out;
+}
+
+TensionSurfaceResult buildCanonicalSolvedSurface(const SparseChart &chart, const TinField &baseTin,
+                                                 const SchedulerParams &schedParams,
+                                                 const TensionSurfaceParams &tensionParams,
+                                                 CanonicalSurface &canonicalOut)
+{
+  const double kf = tensionParams.kinkSplitFrac;
+  if (kf > 0.0 && kf < 1.0 && schedParams.budget > 1)
+  {
+    SchedulerParams p1Sched = schedParams;
+    const int pass1Budget = std::max(1, static_cast<int>(std::lround((1.0 - kf) * schedParams.budget)));
+    p1Sched.budget = pass1Budget;
+    canonicalOut = buildCanonicalSurface(chart, p1Sched);
+    TensionSurfaceParams p1Ten = tensionParams;
+    p1Ten.curvOdtAlpha = 0.0;
+    p1Ten.ddtMinGain = 0.0;
+    const TensionSurfaceResult pass1 = solveCanonicalProductHeights(canonicalOut, baseTin, chart, p1Ten);
+    applyKinkAdaptiveSplit(chart, schedParams, pass1.tin, schedParams.budget - pass1Budget, canonicalOut);
+    return solveCanonicalProductHeights(canonicalOut, baseTin, chart, tensionParams);
+  }
+  canonicalOut = buildCanonicalSurface(chart, schedParams);
+  return solveCanonicalProductHeights(canonicalOut, baseTin, chart, tensionParams);
 }
 
 const std::array<SurfaceMethodInfo, 4> &surfaceMethodRegistry() { return kSurfaceMethods; }

@@ -1,0 +1,30 @@
+DIAG pcg iters=112 free=4096 rN=1.44912e-10 rN/b=4.69614e-11
+DIAG effPower=1.371190
+DIAG final audit: nonP1_vs_trueP1=3265 coplanar_vs_trueP1=831 of 4096 ref_originals=1
+DIAG pcg iters=105 free=2458 rN=9.45554e-11 rN/b=6.29361e-11
+DIAG effPower=1.385224
+DIAG final audit: nonP1_vs_trueP1=2053 coplanar_vs_trueP1=405 of 2458 ref_originals=1
+DIAG kinkSplit: added=1638 of budget=1638 ranked=23624
+DIAG pcg iters=642 free=4096 rN=1.45799e-09 rN/b=1.87577e-12
+DIAG effPower=1.398914
+DIAG final audit: nonP1_vs_trueP1=3626 coplanar_vs_trueP1=470 of 4096 ref_originals=1
+DIAG pcg iters=112 free=4096 rN=1.44912e-10 rN/b=4.69614e-11
+DIAG effPower=1.371190
+DIAG final audit: nonP1_vs_trueP1=3265 coplanar_vs_trueP1=831 of 4096 ref_originals=1
+DIAG pcg iters=105 free=2458 rN=9.45554e-11 rN/b=6.29361e-11
+DIAG effPower=1.385224
+DIAG final audit: nonP1_vs_trueP1=2053 coplanar_vs_trueP1=405 of 2458 ref_originals=1
+DIAG kinkSplit: added=1638 of budget=1638 ranked=23624
+DIAG pcg iters=642 free=4096 rN=1.45799e-09 rN/b=1.87577e-12
+DIAG effPower=1.398914
+DIAG final audit: nonP1_vs_trueP1=3626 coplanar_vs_trueP1=470 of 4096 ref_originals=1
+DIAG pcg iters=112 free=4096 rN=1.44912e-10 rN/b=4.69614e-11
+DIAG effPower=1.371190
+DIAG final audit: nonP1_vs_trueP1=3265 coplanar_vs_trueP1=831 of 4096 ref_originals=1
+DIAG pcg iters=105 free=2458 rN=9.45554e-11 rN/b=6.29361e-11
+DIAG effPower=1.385224
+DIAG final audit: nonP1_vs_trueP1=2053 coplanar_vs_trueP1=405 of 2458 ref_originals=1
+DIAG kinkSplit: added=1638 of budget=1638 ranked=23624
+DIAG pcg iters=642 free=4096 rN=1.45799e-09 rN/b=1.87577e-12
+DIAG effPower=1.398914
+DIAG final audit: nonP1_vs_trueP1=3626 coplanar_vs_trueP1=470 of 4096 ref_originals=1

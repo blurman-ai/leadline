@@ -1,0 +1,5 @@
+z=9.853469681933 segments_in_pin_star=2
+z=9.990000000000 segments_in_pin_star=2
+z=10.000000000000 segments_in_pin_star=0
+z=10.010000000000 segments_in_pin_star=0
+z=10.066666666667 segments_in_pin_star=0

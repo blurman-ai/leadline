@@ -1,0 +1,40 @@
+scratch/inverse/audit_1214/NO5D1211_h20_250 DIAG pcg iters=250 free=4096 rN=0.00232547 rN/b=6.13551e-07
+XB holdout level=20.0 l1=15.0 l2=30.0 strip=1 reach_m=57.5 recon_br_n=1438 recon_br_mean=1.512 recon_br_p95=4.144 recon_un_n=3646 recon_un_mean=32383.875 ref_br_n=787 ref_br_mean=1.687 ref_br_p95=4.660 steiner=4096 oracle_n=0 oracle_skipped=0 oracle_spacing_m=0.000 oracle_depth=0.000000
+NO5D1211_h20_250.plot      RECON      67.53     48.23        4    129.46     98.10     16.799       4.0620     46.20     17.93        0.00       0.910       0.673  PASS
+scratch/inverse/audit_1214/NO5D1211_h20_2500 DIAG pcg iters=677 free=4096 rN=1.36406e-09 rN/b=3.59894e-13
+XB holdout level=20.0 l1=15.0 l2=30.0 strip=1 reach_m=57.5 recon_br_n=1438 recon_br_mean=1.512 recon_br_p95=4.144 recon_un_n=3646 recon_un_mean=32383.875 ref_br_n=787 ref_br_mean=1.687 ref_br_p95=4.660 steiner=4096 oracle_n=0 oracle_skipped=0 oracle_spacing_m=0.000 oracle_depth=0.000000
+NO5D1211_h20_2500.plot     RECON      67.53     48.31        4    129.26     99.01     16.799       4.0630     46.15     17.94        0.00       0.910       0.673  PASS
+scratch/inverse/audit_1214/NO5D1211_h20_5000 DIAG pcg iters=677 free=4096 rN=1.36406e-09 rN/b=3.59894e-13
+XB holdout level=20.0 l1=15.0 l2=30.0 strip=1 reach_m=57.5 recon_br_n=1438 recon_br_mean=1.512 recon_br_p95=4.144 recon_un_n=3646 recon_un_mean=32383.875 ref_br_n=787 ref_br_mean=1.687 ref_br_p95=4.660 steiner=4096 oracle_n=0 oracle_skipped=0 oracle_spacing_m=0.000 oracle_depth=0.000000
+NO5D1211_h20_5000.plot     RECON      67.53     48.31        4    129.26     99.01     16.799       4.0630     46.15     17.94        0.00       0.910       0.673  PASS
+stable exports
+scratch/inverse/audit_1214/JP44MONC_h10_250 DIAG pcg iters=250 free=4096 rN=0.00121056 rN/b=1.55745e-06
+XB holdout level=10.0 l1=5.0 l2=20.0 strip=1 reach_m=14307.3 recon_br_n=3788 recon_br_mean=122.712 recon_br_p95=429.183 recon_un_n=2894 recon_un_mean=156.288 ref_br_n=5930 ref_br_mean=132.361 ref_br_p95=407.115 steiner=4096 oracle_n=0 oracle_skipped=0 oracle_spacing_m=0.000 oracle_depth=0.000000
+JP44MONC_h10_250.plot      RECON     180.00     45.17      100    180.00    180.00      2.826       2.5947   1609.71    409.87      180.00       1.137       2.924  FAIL
+scratch/inverse/audit_1214/JP44MONC_h10_2500 DIAG pcg iters=642 free=4096 rN=1.45799e-09 rN/b=1.87577e-12
+XB holdout level=10.0 l1=5.0 l2=20.0 strip=1 reach_m=14307.3 recon_br_n=3788 recon_br_mean=122.726 recon_br_p95=429.127 recon_un_n=2894 recon_un_mean=156.291 ref_br_n=5930 ref_br_mean=132.358 ref_br_p95=407.115 steiner=4096 oracle_n=0 oracle_skipped=0 oracle_spacing_m=0.000 oracle_depth=0.000000
+JP44MONC_h10_2500.plot     RECON     180.00     45.14      105    180.00    180.00      2.841       2.5912   1609.71    409.87      180.00       1.143       2.920  FAIL
+scratch/inverse/audit_1214/JP44MONC_h10_5000 DIAG pcg iters=642 free=4096 rN=1.45799e-09 rN/b=1.87577e-12
+XB holdout level=10.0 l1=5.0 l2=20.0 strip=1 reach_m=14307.3 recon_br_n=3788 recon_br_mean=122.726 recon_br_p95=429.127 recon_un_n=2894 recon_un_mean=156.291 ref_br_n=5930 ref_br_mean=132.358 ref_br_p95=407.115 steiner=4096 oracle_n=0 oracle_skipped=0 oracle_spacing_m=0.000 oracle_depth=0.000000
+JP44MONC_h10_5000.plot     RECON     180.00     45.14      105    180.00    180.00      2.841       2.5912   1609.71    409.87      180.00       1.143       2.920  FAIL
+stable exports
+scratch/inverse/audit_1214/GR4APP12_h20_250 DIAG pcg iters=250 free=4096 rN=2.10208e-05 rN/b=3.74802e-09
+XB holdout level=20.0 l1=10.0 l2=30.0 strip=1 reach_m=313.4 recon_br_n=16274 recon_br_mean=31.759 recon_br_p95=127.109 recon_un_n=13575 recon_un_mean=106.017 ref_br_n=9537 ref_br_mean=19.122 ref_br_p95=54.742 steiner=4096 oracle_n=0 oracle_skipped=0 oracle_spacing_m=0.000 oracle_depth=0.000000
+GR4APP12_h20_250.plot      RECON     152.00     53.50      294    151.33    153.17     20.263       6.4533    303.44     54.95       71.83       3.606       3.155  FAIL
+scratch/inverse/audit_1214/GR4APP12_h20_2500 DIAG pcg iters=326 free=4096 rN=4.21615e-09 rN/b=7.51742e-13
+XB holdout level=20.0 l1=10.0 l2=30.0 strip=1 reach_m=313.4 recon_br_n=16274 recon_br_mean=31.759 recon_br_p95=127.109 recon_un_n=13575 recon_un_mean=106.017 ref_br_n=9537 ref_br_mean=19.122 ref_br_p95=54.742 steiner=4096 oracle_n=0 oracle_skipped=0 oracle_spacing_m=0.000 oracle_depth=0.000000
+GR4APP12_h20_2500.plot     RECON     152.00     53.50      294    151.33    153.17     20.263       6.4533    303.44     54.95       71.83       3.606       3.155  FAIL
+scratch/inverse/audit_1214/GR4APP12_h20_5000 DIAG pcg iters=326 free=4096 rN=4.21615e-09 rN/b=7.51742e-13
+XB holdout level=20.0 l1=10.0 l2=30.0 strip=1 reach_m=313.4 recon_br_n=16274 recon_br_mean=31.759 recon_br_p95=127.109 recon_un_n=13575 recon_un_mean=106.017 ref_br_n=9537 ref_br_mean=19.122 ref_br_p95=54.742 steiner=4096 oracle_n=0 oracle_skipped=0 oracle_spacing_m=0.000 oracle_depth=0.000000
+GR4APP12_h20_5000.plot     RECON     152.00     53.50      294    151.33    153.17     20.263       6.4533    303.44     54.95       71.83       3.606       3.155  FAIL
+stable exports
+scratch/inverse/audit_1214/GR4APP12_h10_250 DIAG pcg iters=250 free=4096 rN=9.83193e-06 rN/b=1.81414e-09
+XB holdout level=10.0 l1=5.0 l2=20.0 strip=1 reach_m=1209.3 recon_br_n=13749 recon_br_mean=132.744 recon_br_p95=568.583 recon_un_n=18872 recon_un_mean=361.684 ref_br_n=6222 ref_br_mean=35.782 ref_br_p95=117.140 steiner=4096 oracle_n=0 oracle_skipped=0 oracle_spacing_m=0.000 oracle_depth=0.000000
+GR4APP12_h10_250.plot      RECON     165.80     62.03      508    163.00    165.79     24.030       8.9900    190.65     49.30      101.41       4.247       3.218  FAIL
+scratch/inverse/audit_1214/GR4APP12_h10_2500 DIAG pcg iters=311 free=4096 rN=6.96137e-09 rN/b=1.28448e-12
+XB holdout level=10.0 l1=5.0 l2=20.0 strip=1 reach_m=1209.3 recon_br_n=13749 recon_br_mean=132.744 recon_br_p95=568.583 recon_un_n=18872 recon_un_mean=361.684 ref_br_n=6222 ref_br_mean=35.782 ref_br_p95=117.140 steiner=4096 oracle_n=0 oracle_skipped=0 oracle_spacing_m=0.000 oracle_depth=0.000000
+GR4APP12_h10_2500.plot     RECON     165.80     62.03      508    163.00    165.79     24.030       8.9900    190.65     49.30      101.41       4.247       3.218  FAIL
+scratch/inverse/audit_1214/GR4APP12_h10_5000 DIAG pcg iters=311 free=4096 rN=6.96137e-09 rN/b=1.28448e-12
+XB holdout level=10.0 l1=5.0 l2=20.0 strip=1 reach_m=1209.3 recon_br_n=13749 recon_br_mean=132.744 recon_br_p95=568.583 recon_un_n=18872 recon_un_mean=361.684 ref_br_n=6222 ref_br_mean=35.782 ref_br_p95=117.140 steiner=4096 oracle_n=0 oracle_skipped=0 oracle_spacing_m=0.000 oracle_depth=0.000000
+GR4APP12_h10_5000.plot     RECON     165.80     62.03      508    163.00    165.79     24.030       8.9900    190.65     49.30      101.41       4.247       3.218  FAIL
+stable exports

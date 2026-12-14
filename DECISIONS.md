@@ -5,6 +5,28 @@ public source is not accepted (clean-room, AGENTS.md §1) — a stop is placed i
 
 ---
 
+## 2026-12-13 — Narrow exception to immutable originals: shoal-lift isolated soundings equal to an enclosing shoal contour (author)
+
+**Decision (author).** When a charted `SOUNDG` has depth strictly equal to an enclosing shoal `DEPCNT`
+(e.g., `10.000 m` inside a closed `10 m` shoal ring / `DEPARE [5.0, 10.0]`), its vertex depth may be
+lifted shoalward by a small fixed offset (e.g., **10 cm**, `z → z − 0.1 m`) as an explicit, narrow
+exception to the `immutable originals` rule (`AGENTS.md §2`). Coordinates `(x, y)` remain exact and
+untouched; all other original soundings, contours, coastlines, and walls remain strictly immutable.
+
+**Reason.** Under IHO S-4 B-411 shoal-bias cartography, hydrographers encircle an isolated sounding
+matching a contour level (`10.0 m`) with a closed contour of that same level (`10 m`) so the sounding
+never lies on the deep side (observed directly on `GR4APP12.chart` at `(34179.16, 50529.48)`,
+`z = 10.000 m` inside a 19-vertex `DEPARE [5.0, 10.0]` island). Geometrically, pinning the center at
+exact `10.000 m` while enclosing it with a `10.000 m` ring forces either a degenerate flat shelf or a
+toroidal inner depression if neighbors are lifted. Lifting the sounding itself by ~10 cm resolves the
+cartographic/geometric contradiction without altering the meaning of any isobath.
+
+**Public sources.** IHO S-4 *Regulations of the IHO for International (INT) Charts and Chart
+Specifications of the IHO*, section B-411 (shoal-bias encirclement of isolated soundings equal to a
+contour level); IHO S-58 (`SOUNDG` vs `DEPARE` `DRVAL1 <= z <= DRVAL2` consistency).
+
+---
+
 ## 2026-12-09 — CATSLC 4 linear piers are not hard wall constraints (#194)
 
 **Decision (author).** A zero-width `SLCONS` LineString/MultiLineString with CATSLC 4 (`pier (jetty)`)

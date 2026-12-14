@@ -1,0 +1,1 @@
+identical input xyz prefix=18528 added=(10824.8907,12627.0053) initial_z=10.066666666667

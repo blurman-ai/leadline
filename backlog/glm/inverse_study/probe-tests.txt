@@ -1,0 +1,13 @@
+selftest 1: exact overlap 20..60 on a 0..100 line
+  [PASS] longest match about 40 m (got 39.500)
+  [PASS] run endpoints about x=20 and x=60 (got 59.750)
+selftest 2: break trap - reconstruction has a 20 m gap (10..40, 60..90)
+  [PASS] tol 2: longest piece about 30 m (got 29.500)
+  [PASS] exactly two pieces above 29 m (got 2.000)
+  [PASS] tol 50: still one piece, not 80 m (got 29.500)
+  [PASS] exactly two pieces above 29 m (got 2.000)
+selftest 3: branch-splice trap - a far detour rejoins the line ahead in parameter
+  [PASS] longest match about 60 m, not 100 (got 59.750)
+selftest 4: loop tangency - straight line through a circle, tol 2 m
+  [PASS] no coincident stretch (match length < 1 m) (got 0.000)
+selftest: ALL PASS

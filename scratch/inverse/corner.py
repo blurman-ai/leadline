@@ -1,0 +1,22 @@
+"""Detail of the #195 GR4 corner. Only draw exported line segments."""
+from preview import plot, plt, Line2D
+fig,axs = plt.subplots(1,2,figsize=(10,5.4),sharey=True)
+for ax,tag,title in zip(axs,['tipnarrow','tipgeo'],['Profile on','Profile off']):
+    ax.set_facecolor('#f6f9fa')
+    plot(ax,'base','L1','#8da5b4',1.5)
+    plot(ax,'base','REF','#142e4c',3.2)
+    plot(ax,tag,'RECON','#d94621',2.1)
+    ax.set(xlim=(29.66,30.64),ylim=(37.02,37.82),aspect='equal',xlabel='East (km)')
+    ax.set_title(title,loc='left',weight='bold',color='#142e4c',fontsize=11)
+    ax.grid(color='#e4ebf0')
+    ax.set_axisbelow(True)
+    for s in ax.spines.values(): s.set_visible(False)
+    ax.plot([29.79,30.03],[37.209,37.209],color='#008673',lw=2,ls='--')
+    ax.plot([30.3124548,30.0969372],[37.2126730,37.6650997],'o',color='#596c80',ms=4)
+    ax.text(30.33,37.19,'127 m',color='#596c80')
+    ax.text(30.115,37.65,'135 m',color='#596c80')
+axs[0].set_ylabel('North (km)')
+fig.suptitle('GR4APP12   /   Same budget of 16,384 nodes and spacing factor 0.05',weight='bold',fontsize=13,x=.075,ha='left',color='#142e4c')
+fig.legend([Line2D([],[],color=c,lw=2.5) for c in ['#142e4c','#d94621','#8da5b4','#008673']],['Hidden 100 m','Reconstructed 100 m','Charted 50 m','Section'],loc='upper center',bbox_to_anchor=(.5,.94),ncol=4,frameon=False)
+fig.subplots_adjust(top=.8,bottom=.12,left=.09,right=.99,wspace=.07)
+fig.savefig('gates/195_inverse_corner.png',dpi=125)

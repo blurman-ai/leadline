@@ -1,0 +1,239 @@
+
+=== data-local/inverse/base.plot  variant=canonical  refSegs=796 recSegs=249
+chains: REF 2  [104 pts 4505.9 m]  [694 pts 23721.2 m]
+        RECON 2  [38 pts 6443.3 m]  [213 pts 24270.5 m]
+
+tol   1.0 m: runs>=5.0m 5  covered 66.1 m (0.23% of REF 28227.1 m)  longest match 30.9 m
+  match     30.90 m  (REF span     30.97, RECON span     30.90)  REF[1] (34216.8676, 38291.4298) -> (34225.9421, 38321.0391)  RECON[1] (34215.9362, 38291.7821) -> (34226.8695, 38320.6883)  dev max 0.996 mean 0.501
+  match     12.79 m  (REF span     12.94, RECON span     12.79)  REF[1] (34024.8993, 37910.5741) -> (34033.2326, 37920.4751)  RECON[1] (34024.2625, 37911.2991) -> (34033.8763, 37919.7421)  dev max 0.976 mean 0.494
+  match      7.76 m  (REF span      7.99, RECON span      7.76)  REF[1] (28963.4961, 36167.3259) -> (28955.6955, 36169.0614)  RECON[1] (28963.4754, 36168.2725) -> (28955.7166, 36168.1023)  dev max 0.959 mean 0.491
+  verify longest @0.1m: dev max 0.996, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+tol   2.0 m: runs>=5.0m 13  covered 209.8 m (0.74% of REF 28227.1 m)  longest match 61.8 m
+  match     61.81 m  (REF span     61.94, RECON span     61.81)  REF[1] (34212.3303, 38276.6251) -> (34230.4794, 38335.8437)  RECON[1] (34210.4695, 38277.3289) -> (34232.3361, 38335.1415)  dev max 1.989 mean 0.998
+  match     26.08 m  (REF span     26.38, RECON span     26.08)  REF[1] (34020.5723, 37905.4331) -> (34037.5595, 37925.6160)  RECON[1] (34019.2707, 37906.9153) -> (34038.8682, 37924.1259)  dev max 1.983 mean 0.998
+  match     19.84 m  (REF span     20.22, RECON span     19.84)  REF[1] (34200.4368, 38248.8977) -> (34208.8014, 38267.3045)  RECON[1] (34202.3955, 38249.1894) -> (34206.9437, 38268.0071)  dev max 1.986 mean 1.331
+  verify longest @0.1m: dev max 1.989, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+tol   5.0 m: runs>=5.0m 17  covered 541.9 m (1.92% of REF 28227.1 m)  longest match 143.1 m
+  match    143.08 m  (REF span    144.59, RECON span    143.08)  REF[1] (34198.1649, 38243.8983) -> (34244.2376, 38380.7353)  RECON[1] (34203.0748, 38244.6296) -> (34248.9124, 38378.9671)  dev max 4.998 mean 2.030
+  match     61.92 m  (REF span     62.74, RECON span     61.92)  REF[1] (34008.3180, 37890.6855) -> (34048.2704, 37939.0347)  RECON[1] (34005.0401, 37894.4180) -> (34051.5684, 37935.2793)  dev max 4.998 mean 2.384
+  match     39.36 m  (REF span     40.95, RECON span     39.36)  REF[1] (28980.0725, 36163.6381) -> (28939.9426, 36171.6258)  RECON[1] (28979.9628, 36168.6342) -> (28940.7054, 36166.7043)  dev max 4.997 mean 2.469
+  verify longest @0.1m: dev max 4.998, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+tol  10.0 m: runs>=5.0m 18  covered 1150.2 m (4.07% of REF 28227.1 m)  longest match 212.7 m
+  match    212.73 m  (REF span    215.97, RECON span    212.73)  REF[1] (34194.3441, 38235.4902) -> (34261.4597, 38440.4049)  RECON[1] (34204.2171, 38236.9609) -> (34270.8122, 38436.8675)  dev max 9.999 mean 3.719
+  match    148.54 m  (REF span    148.54, RECON span    148.79)  REF[1] (33967.2122, 37838.3699) -> (34058.9413, 37955.0468)  RECON[1] (33977.0976, 37837.4537) -> (34065.5319, 37947.5422)  dev max 9.988 mean 4.703
+  match     94.88 m  (REF span     97.07, RECON span     94.88)  REF[1] (31566.8398, 34554.6380) -> (31575.9210, 34650.8575)  RECON[1] (31575.2585, 34559.7078) -> (31585.3788, 34647.8037)  dev max 9.939 mean 4.614
+  verify longest @0.1m: dev max 9.999, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+tol  25.0 m: runs>=5.0m 23  covered 2902.1 m (10.28% of REF 28227.1 m)  longest match 301.9 m
+  match    301.89 m  (REF span    311.27, RECON span    301.89)  REF[1] (34182.9848, 38210.4933) -> (34270.8411, 38507.5372)  RECON[1] (34207.6131, 38214.1618) -> (34294.2000, 38498.7021)  dev max 24.974 mean 7.802
+  match    286.54 m  (REF span    303.53, RECON span    286.54)  REF[1] (30695.2173, 33486.2964) -> (30928.6739, 33318.1929)  RECON[1] (30692.9924, 33461.4685) -> (30943.7754, 33338.1077)  dev max 24.993 mean 12.020
+  match    219.85 m  (REF span    226.73, RECON span    219.85)  REF[1] (33950.2808, 37819.0058) -> (34086.7909, 37999.4370)  RECON[1] (33975.1739, 37816.6986) -> (34103.2643, 37980.6790)  dev max 25.000 mean 8.986
+  verify longest @0.1m: dev max 24.974, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+tol  50.0 m: runs>=5.0m 34  covered 6831.0 m (24.20% of REF 28227.1 m)  longest match 419.5 m
+  match    419.46 m  (REF span    432.42, RECON span    419.46)  REF[1] (33194.3733, 36582.2111) -> (33360.3996, 36979.2761)  RECON[1] (33151.2119, 36607.3839) -> (33396.4251, 36944.7073)  dev max 49.966 mean 28.340
+  match    400.94 m  (REF span    448.24, RECON span    400.94)  REF[1] (30651.8659, 33515.3400) -> (30984.5968, 33248.6012)  RECON[1] (30647.4046, 33465.5536) -> (30998.4659, 33296.6358)  dev max 49.997 mean 21.219
+  match    374.25 m  (REF span    415.85, RECON span    374.25)  REF[1] (34163.1714, 38173.2831) -> (34275.4680, 38569.6959)  RECON[1] (34212.6054, 38180.6467) -> (34309.7728, 38533.3810)  dev max 49.979 mean 14.893
+  verify longest @0.1m: dev max 49.966, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+=== data-local/inverse/ts1.plot  variant=canonical  refSegs=796 recSegs=248
+chains: REF 2  [104 pts 4505.9 m]  [694 pts 23721.2 m]
+        RECON 2  [38 pts 6505.9 m]  [212 pts 24560.4 m]
+
+tol   1.0 m: runs>=5.0m 2  covered 14.7 m (0.05% of REF 28227.1 m)  longest match 7.8 m
+  match      7.76 m  (REF span      7.99, RECON span      7.76)  REF[1] (28963.4961, 36167.3259) -> (28955.6955, 36169.0614)  RECON[1] (28963.4754, 36168.2725) -> (28955.7166, 36168.1023)  dev max 0.959 mean 0.491
+  match      6.42 m  (REF span      6.72, RECON span      6.42)  REF[1] (31575.8995, 34615.3023) -> (31576.0030, 34622.0166)  RECON[1] (31574.9805, 34615.5990) -> (31576.9535, 34621.7097)  dev max 0.999 mean 0.524
+  verify longest @0.1m: dev max 0.959, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+tol   2.0 m: runs>=5.0m 8  covered 81.2 m (0.29% of REF 28227.1 m)  longest match 16.0 m
+  match     16.01 m  (REF span     16.48, RECON span     16.01)  REF[1] (28967.6402, 36166.4040) -> (28951.5515, 36169.9833)  RECON[1] (28967.5972, 36168.3629) -> (28951.5947, 36168.0119)  dev max 1.972 mean 0.998
+  match     13.87 m  (REF span     14.44, RECON span     13.87)  REF[1] (31575.5269, 34610.8253) -> (31576.0030, 34625.2493)  RECON[1] (31573.6362, 34611.4357) -> (31577.8987, 34624.6372)  dev max 1.992 mean 1.046
+  match      9.71 m  (REF span     10.45, RECON span      9.71)  REF[1] (33325.2333, 36859.0987) -> (33328.9511, 36868.8609)  RECON[1] (33323.8163, 36860.3975) -> (33330.3762, 36867.5546)  dev max 1.933 mean 0.986
+  verify longest @0.1m: dev max 1.972, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+tol   5.0 m: runs>=5.0m 14  covered 322.7 m (1.14% of REF 28227.1 m)  longest match 40.8 m
+  match     40.76 m  (REF span     42.20, RECON span     40.76)  REF[1] (28980.0725, 36163.6381) -> (28938.7043, 36171.7808)  RECON[1] (28979.9628, 36168.6342) -> (28939.2678, 36166.8639)  dev max 4.997 mean 2.505
+  match     35.98 m  (REF span     37.37, RECON span     35.98)  REF[1] (31574.4299, 34597.6429) -> (31576.0030, 34634.9474)  RECON[1] (31569.6781, 34599.1772) -> (31580.7345, 34633.4197)  dev max 4.993 mean 2.553
+  match     33.36 m  (REF span     33.79, RECON span     33.36)  REF[1] (31791.3999, 35457.7513) -> (31797.8714, 35490.4742)  RECON[1] (31796.2901, 35456.7877) -> (31802.7388, 35489.5151)  dev max 4.984 mean 3.656
+  verify longest @0.1m: dev max 4.997, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+tol  10.0 m: runs>=5.0m 16  covered 798.7 m (2.83% of REF 28227.1 m)  longest match 94.9 m
+  match     94.88 m  (REF span     97.07, RECON span     94.88)  REF[1] (31566.8398, 34554.6380) -> (31575.9210, 34650.8575)  RECON[1] (31575.2585, 34559.7078) -> (31585.3788, 34647.8037)  dev max 9.939 mean 4.614
+  match     77.52 m  (REF span     80.31, RECON span     77.52)  REF[1] (28996.3206, 36159.0661) -> (28917.6532, 36174.4150)  RECON[1] (28996.1029, 36168.9883) -> (28918.7876, 36164.5169)  dev max 9.963 mean 4.824
+  match     74.36 m  (REF span     75.23, RECON span     74.36)  REF[1] (30325.3127, 37715.8987) -> (30261.5696, 37677.6074)  RECON[1] (30320.1910, 37724.4306) -> (30256.4363, 37686.1587)  dev max 9.974 mean 7.050
+  verify longest @0.1m: dev max 9.939, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+tol  25.0 m: runs>=5.0m 24  covered 2669.4 m (9.46% of REF 28227.1 m)  longest match 302.9 m
+  match    302.95 m  (REF span    308.30, RECON span    302.95)  REF[1] (33213.5487, 36639.7535) -> (33343.0077, 36918.3032)  RECON[1] (33191.9946, 36652.3841) -> (33361.4214, 36901.4259)  dev max 24.982 mean 16.453
+  match    286.54 m  (REF span    303.53, RECON span    286.54)  REF[1] (30695.2173, 33486.2964) -> (30928.6739, 33318.1929)  RECON[1] (30692.9924, 33461.4685) -> (30943.7754, 33338.1077)  dev max 24.993 mean 12.020
+  match    200.17 m  (REF span    232.32, RECON span    200.17)  REF[1] (29019.8603, 36144.5189) -> (28822.8329, 36128.5111)  RECON[1] (29019.3123, 36169.4975) -> (28820.0040, 36153.1961)  dev max 24.985 mean 10.922
+  verify longest @0.1m: dev max 24.982, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+tol  50.0 m: runs>=5.0m 31  covered 6745.2 m (23.90% of REF 28227.1 m)  longest match 639.8 m
+  match    639.84 m  (REF span    705.40, RECON span    639.84)  REF[1] (31617.9178, 34916.3978) -> (31795.4469, 35571.1405)  RECON[1] (31665.6835, 34901.8902) -> (31809.3870, 35523.2548)  dev max 49.920 mean 30.365
+  match    485.44 m  (REF span    499.32, RECON span    485.44)  REF[1] (33167.0433, 36510.9417) -> (33356.9110, 36970.4579)  RECON[1] (33123.9185, 36536.2126) -> (33393.7476, 36936.6949)  dev max 49.984 mean 24.818
+  match    400.94 m  (REF span    448.24, RECON span    400.94)  REF[1] (30651.8659, 33515.3400) -> (30984.5968, 33248.6012)  RECON[1] (30647.4046, 33465.5536) -> (30998.4659, 33296.6358)  dev max 49.997 mean 21.219
+  verify longest @0.1m: dev max 49.920, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+=== data-local/inverse/ts5.plot  variant=canonical  refSegs=796 recSegs=253
+chains: REF 2  [104 pts 4505.9 m]  [694 pts 23721.2 m]
+        RECON 2  [38 pts 6493.4 m]  [217 pts 24057.8 m]
+
+tol   1.0 m: runs>=5.0m 5  covered 38.4 m (0.14% of REF 28227.1 m)  longest match 8.5 m
+  match      8.53 m  (REF span      8.75, RECON span      8.53)  REF[1] (34067.3948, 37967.7317) -> (34072.2452, 37975.0100)  RECON[1] (34066.7195, 37968.4406) -> (34072.8971, 37974.3256)  dev max 0.979 mean 0.495
+  match      7.76 m  (REF span      7.99, RECON span      7.76)  REF[1] (28963.4961, 36167.3259) -> (28955.6955, 36169.0614)  RECON[1] (28963.4754, 36168.2725) -> (28955.7166, 36168.1023)  dev max 0.959 mean 0.491
+  match      7.48 m  (REF span      7.75, RECON span      7.48)  REF[0] (27236.8023, 32504.7236) -> (27235.5550, 32497.0773)  RECON[0] (27237.7141, 32504.3134) -> (27234.6438, 32497.4872)  dev max 1.000 mean 0.516
+  verify longest @0.1m: dev max 0.979, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+tol   2.0 m: runs>=5.0m 12  covered 134.9 m (0.48% of REF 28227.1 m)  longest match 17.6 m
+  match     17.55 m  (REF span     17.99, RECON span     17.55)  REF[1] (34064.9003, 37963.9886) -> (34074.8782, 37978.9610)  RECON[1] (34063.5424, 37965.4141) -> (34076.2507, 37977.5203)  dev max 1.990 mean 1.003
+  match     16.01 m  (REF span     16.48, RECON span     16.01)  REF[1] (28967.6402, 36166.4040) -> (28951.5515, 36169.9833)  RECON[1] (28967.5972, 36168.3629) -> (28951.5947, 36168.0119)  dev max 1.972 mean 0.998
+  match     14.73 m  (REF span     15.24, RECON span     14.73)  REF[0] (27237.4058, 32508.4234) -> (27234.9515, 32493.3775)  RECON[0] (27239.1997, 32507.6165) -> (27233.1582, 32494.1841)  dev max 1.967 mean 0.999
+  verify longest @0.1m: dev max 1.990, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+tol   5.0 m: runs>=5.0m 17  covered 426.5 m (1.51% of REF 28227.1 m)  longest match 42.8 m
+  match     42.81 m  (REF span     43.98, RECON span     42.81)  REF[1] (34057.2783, 37952.5514) -> (34081.3928, 37989.3094)  RECON[1] (34053.8347, 37956.1663) -> (34084.8341, 37985.6969)  dev max 4.993 mean 2.447
+  match     41.11 m  (REF span     42.34, RECON span     41.11)  REF[1] (34255.8003, 38418.4633) -> (34265.3138, 38459.6779)  RECON[1] (34251.3341, 38420.6997) -> (34269.7420, 38457.4605)  dev max 4.995 mean 2.660
+  match     37.42 m  (REF span     38.74, RECON span     37.42)  REF[0] (27239.2968, 32520.0161) -> (27233.0605, 32481.7848)  RECON[0] (27243.8547, 32517.9660) -> (27228.5032, 32483.8346)  dev max 4.998 mean 2.515
+  verify longest @0.1m: dev max 4.993, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+tol  10.0 m: runs>=5.0m 21  covered 1054.3 m (3.74% of REF 28227.1 m)  longest match 94.9 m
+  match     94.88 m  (REF span     97.07, RECON span     94.88)  REF[1] (31566.8398, 34554.6380) -> (31575.9210, 34650.8575)  RECON[1] (31575.2585, 34559.7078) -> (31585.3788, 34647.8037)  dev max 9.939 mean 4.614
+  match     88.56 m  (REF span     90.94, RECON span     88.56)  REF[0] (27248.1096, 32551.7313) -> (27229.9624, 32462.7925)  RECON[0] (27257.2021, 32547.6416) -> (27220.8769, 32466.8790)  dev max 9.970 mean 5.484
+  match     84.78 m  (REF span     87.29, RECON span     84.78)  REF[1] (34247.0185, 38389.8091) -> (34267.1786, 38474.5273)  RECON[1] (34238.1015, 38394.2742) -> (34276.0609, 38470.0795)  dev max 9.972 mean 5.126
+  verify longest @0.1m: dev max 9.939, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+tol  25.0 m: runs>=5.0m 26  covered 3084.2 m (10.93% of REF 28227.1 m)  longest match 292.0 m
+  match    291.95 m  (REF span    296.40, RECON span    291.95)  REF[1] (33931.7983, 37798.3127) -> (34103.3115, 38037.8055)  RECON[1] (33956.5447, 37800.9696) -> (34120.5445, 38019.7154)  dev max 24.985 mean 12.159
+  match    286.54 m  (REF span    303.53, RECON span    286.54)  REF[1] (30695.2173, 33486.2964) -> (30928.6739, 33318.1929)  RECON[1] (30692.9924, 33461.4685) -> (30943.7754, 33338.1077)  dev max 24.993 mean 12.020
+  match    216.73 m  (REF span    223.00, RECON span    216.73)  REF[0] (27266.4246, 32628.9797) -> (27223.0122, 32410.8654)  RECON[0] (27289.1823, 32618.7438) -> (27200.2817, 32421.0891)  dev max 24.954 mean 11.964
+  verify longest @0.1m: dev max 24.985, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+tol  50.0 m: runs>=5.0m 33  covered 7302.7 m (25.87% of REF 28227.1 m)  longest match 687.5 m
+  match    687.48 m  (REF span    688.01, RECON span    687.48)  REF[0] (27385.6143, 33013.1204) -> (27221.5378, 32357.7135)  RECON[0] (27433.5465, 32999.1450) -> (27180.1496, 32376.3291)  dev max 49.928 mean 26.945
+  match    429.16 m  (REF span    462.77, RECON span    429.16)  REF[1] (34140.3941, 38132.2620) -> (34275.4680, 38569.6959)  RECON[1] (34190.1930, 38136.5778) -> (34309.7728, 38533.3810)  dev max 49.986 mean 19.212
+  match    400.94 m  (REF span    448.24, RECON span    400.94)  REF[1] (30651.8659, 33515.3400) -> (30984.5968, 33248.6012)  RECON[1] (30647.4046, 33465.5536) -> (30998.4659, 33296.6358)  dev max 49.997 mean 21.219
+  verify longest @0.1m: dev max 49.928, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+=== data-local/inverse/ts10.plot  variant=canonical  refSegs=796 recSegs=253
+chains: REF 2  [104 pts 4505.9 m]  [694 pts 23721.2 m]
+        RECON 2  [38 pts 6527.7 m]  [217 pts 23962.5 m]
+
+tol   1.0 m: runs>=5.0m 10  covered 81.7 m (0.29% of REF 28227.1 m)  longest match 14.1 m
+  match     14.09 m  (REF span     14.23, RECON span     14.09)  REF[0] (27244.0573, 32538.3518) -> (27240.0613, 32524.7025)  RECON[0] (27244.9653, 32537.9434) -> (27239.1868, 32525.0958)  dev max 0.996 mean 0.473
+  match      9.94 m  (REF span     10.23, RECON span      9.94)  REF[0] (27285.6776, 35503.3309) -> (27290.7592, 35494.5697)  RECON[0] (27284.9525, 35502.6944) -> (27291.5078, 35495.2269)  dev max 0.996 mean 0.580
+  match      9.50 m  (REF span      9.70, RECON span      9.50)  REF[0] (27377.7489, 35398.4396) -> (27382.5570, 35390.0133)  RECON[0] (27377.0283, 35397.8070) -> (27383.2985, 35390.6643)  dev max 0.987 mean 0.499
+  verify longest @0.1m: dev max 0.996, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+tol   2.0 m: runs>=5.0m 17  covered 222.3 m (0.79% of REF 28227.1 m)  longest match 25.6 m
+  match     25.63 m  (REF span     25.97, RECON span     25.63)  REF[0] (27246.3005, 32545.7583) -> (27239.4175, 32520.7560)  RECON[0] (27248.1135, 32544.9428) -> (27237.6021, 32521.5726)  dev max 1.991 mean 0.936
+  match     22.16 m  (REF span     22.69, RECON span     22.16)  REF[0] (27284.8883, 35505.7019) -> (27296.5528, 35486.4571)  RECON[0] (27283.4335, 35504.4247) -> (27298.0515, 35487.7727)  dev max 1.994 mean 1.083
+  match     19.25 m  (REF span     19.65, RECON span     19.25)  REF[0] (27375.2833, 35402.7608) -> (27385.0226, 35385.6922)  RECON[0] (27373.8128, 35401.4699) -> (27386.5140, 35387.0014)  dev max 1.985 mean 0.998
+  verify longest @0.1m: dev max 1.991, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+tol   5.0 m: runs>=5.0m 21  covered 633.7 m (2.24% of REF 28227.1 m)  longest match 86.6 m
+  match     86.61 m  (REF span     89.05, RECON span     86.61)  REF[0] (27331.0778, 35442.6773) -> (27388.2249, 35377.5906)  RECON[0] (27334.7832, 35445.9301) -> (27391.9244, 35380.8382)  dev max 4.931 mean 2.531
+  match     60.00 m  (REF span     60.93, RECON span     60.00)  REF[0] (27253.1025, 32568.2167) -> (27237.5667, 32509.4100)  RECON[0] (27257.6597, 32566.1669) -> (27233.0461, 32511.4432)  dev max 4.997 mean 2.406
+  match     47.42 m  (REF span     48.81, RECON span     47.42)  REF[0] (27282.4417, 35513.0521) -> (27306.2508, 35470.8549)  RECON[0] (27278.7245, 35509.7889) -> (27310.0077, 35474.1529)  dev max 4.999 mean 2.361
+  verify longest @0.1m: dev max 4.931, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+tol  10.0 m: runs>=5.0m 23  covered 1368.7 m (4.85% of REF 28227.1 m)  longest match 195.8 m
+  match    195.83 m  (REF span    202.14, RECON span    195.83)  REF[0] (27278.3376, 35525.3813) -> (27392.5748, 35365.0804)  RECON[0] (27270.8256, 35518.7869) -> (27400.0200, 35371.6162)  dev max 9.996 mean 3.878
+  match    111.86 m  (REF span    113.87, RECON span    111.86)  REF[0] (27262.0977, 32600.3837) -> (27234.4284, 32490.1710)  RECON[0] (27271.2069, 32596.2866) -> (27225.3208, 32494.2674)  dev max 9.988 mean 4.685
+  match     94.88 m  (REF span     97.07, RECON span     94.88)  REF[1] (31566.8398, 34554.6380) -> (31575.9210, 34650.8575)  RECON[1] (31575.2585, 34559.7078) -> (31585.3788, 34647.8037)  dev max 9.939 mean 4.614
+  verify longest @0.1m: dev max 9.996, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+tol  25.0 m: runs>=5.0m 28  covered 3542.5 m (12.55% of REF 28227.1 m)  longest match 329.5 m
+  match    329.47 m  (REF span    345.73, RECON span    329.47)  REF[0] (27186.1279, 35577.4834) -> (27403.4624, 35329.8677)  RECON[0] (27204.8618, 35593.9290) -> (27422.2166, 35346.3311)  dev max 24.955 mean 7.085
+  match    286.54 m  (REF span    303.53, RECON span    286.54)  REF[1] (30695.2173, 33486.2964) -> (30928.6739, 33318.1929)  RECON[1] (30692.9924, 33461.4685) -> (30943.7754, 33338.1077)  dev max 24.993 mean 12.020
+  match    221.43 m  (REF span    227.45, RECON span    221.43)  REF[0] (27270.4158, 32655.3569) -> (27225.0940, 32432.9474)  RECON[0] (27293.1718, 32645.1218) -> (27202.3430, 32443.1804)  dev max 24.952 mean 11.079
+  verify longest @0.1m: dev max 24.955, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+tol  50.0 m: runs>=5.0m 30  covered 7462.1 m (26.44% of REF 28227.1 m)  longest match 894.8 m
+  match    894.80 m  (REF span    902.24, RECON span    894.80)  REF[1] (33904.3244, 37767.5527) -> (34275.4680, 38569.6959)  RECON[1] (33953.2752, 37777.3724) -> (34309.7728, 38533.3810)  dev max 49.956 mean 21.494
+  match    678.44 m  (REF span    681.27, RECON span    678.44)  REF[0] (27385.6143, 33013.1204) -> (27221.7247, 32364.4511)  RECON[0] (27433.5465, 32999.1450) -> (27176.1517, 32384.9489)  dev max 49.971 mean 23.717
+  match    400.94 m  (REF span    448.24, RECON span    400.94)  REF[1] (30651.8659, 33515.3400) -> (30984.5968, 33248.6012)  RECON[1] (30647.4046, 33465.5536) -> (30998.4659, 33296.6358)  dev max 49.997 mean 21.219
+  verify longest @0.1m: dev max 49.956, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+=== data-local/inverse/ts20.plot  variant=canonical  refSegs=796 recSegs=253
+chains: REF 2  [104 pts 4505.9 m]  [694 pts 23721.2 m]
+        RECON 2  [38 pts 6526.4 m]  [217 pts 23961.2 m]
+
+tol   1.0 m: runs>=5.0m 10  covered 83.2 m (0.29% of REF 28227.1 m)  longest match 15.3 m
+  match     15.35 m  (REF span     15.48, RECON span     15.35)  REF[0] (27248.6885, 32553.6426) -> (27244.2021, 32538.8296)  RECON[0] (27249.5931, 32553.2357) -> (27243.2967, 32539.2368)  dev max 0.993 mean 0.504
+  match      9.94 m  (REF span     10.23, RECON span      9.94)  REF[0] (27285.6776, 35503.3309) -> (27290.7592, 35494.5697)  RECON[0] (27284.9525, 35502.6944) -> (27291.5078, 35495.2269)  dev max 0.996 mean 0.580
+  match      9.50 m  (REF span      9.70, RECON span      9.50)  REF[0] (27377.7489, 35398.4396) -> (27382.5570, 35390.0133)  RECON[0] (27377.0283, 35397.8070) -> (27383.2985, 35390.6643)  dev max 0.987 mean 0.499
+  verify longest @0.1m: dev max 0.993, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+tol   2.0 m: runs>=5.0m 17  covered 227.3 m (0.81% of REF 28227.1 m)  longest match 30.7 m
+  match     30.70 m  (REF span     30.95, RECON span     30.70)  REF[0] (27250.9317, 32561.0491) -> (27241.9589, 32531.4232)  RECON[0] (27252.7413, 32560.2352) -> (27240.1485, 32532.2374)  dev max 1.985 mean 1.000
+  match     22.16 m  (REF span     22.69, RECON span     22.16)  REF[0] (27284.8883, 35505.7019) -> (27296.5528, 35486.4571)  RECON[0] (27283.4335, 35504.4247) -> (27298.0515, 35487.7727)  dev max 1.994 mean 1.083
+  match     19.25 m  (REF span     19.65, RECON span     19.25)  REF[0] (27375.2833, 35402.7608) -> (27385.0226, 35385.6922)  RECON[0] (27373.8128, 35401.4699) -> (27386.5140, 35387.0014)  dev max 1.985 mean 0.998
+  verify longest @0.1m: dev max 1.985, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+tol   5.0 m: runs>=5.0m 21  covered 643.7 m (2.28% of REF 28227.1 m)  longest match 86.6 m
+  match     86.61 m  (REF span     89.05, RECON span     86.61)  REF[0] (27331.0778, 35442.6773) -> (27388.2249, 35377.5906)  RECON[0] (27334.7832, 35445.9301) -> (27391.9244, 35380.8382)  dev max 4.931 mean 2.531
+  match     68.12 m  (REF span     68.91, RECON span     68.12)  REF[0] (27257.7336, 32583.5075) -> (27238.8542, 32517.3029)  RECON[0] (27262.2874, 32581.4593) -> (27234.3438, 32519.3316)  dev max 4.993 mean 2.324
+  match     47.42 m  (REF span     48.81, RECON span     47.42)  REF[0] (27282.4417, 35513.0521) -> (27306.2508, 35470.8549)  RECON[0] (27278.7245, 35509.7889) -> (27310.0077, 35474.1529)  dev max 4.999 mean 2.361
+  verify longest @0.1m: dev max 4.931, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+tol  10.0 m: runs>=5.0m 23  covered 1392.6 m (4.93% of REF 28227.1 m)  longest match 195.8 m
+  match    195.83 m  (REF span    202.14, RECON span    195.83)  REF[0] (27278.3376, 35525.3813) -> (27392.5748, 35365.0804)  RECON[0] (27270.8256, 35518.7869) -> (27400.0200, 35371.6162)  dev max 9.996 mean 3.878
+  match    111.34 m  (REF span    113.35, RECON span    111.34)  REF[0] (27263.2167, 32607.7792) -> (27235.7159, 32498.0639)  RECON[0] (27272.2900, 32603.6983) -> (27226.6185, 32502.1558)  dev max 9.975 mean 4.250
+  match    101.15 m  (REF span    103.71, RECON span    101.15)  REF[1] (34751.3285, 39231.7596) -> (34797.6796, 39324.4033)  RECON[1] (34761.0744, 39229.5941) -> (34788.0316, 39327.0304)  dev max 9.999 mean 5.216
+  verify longest @0.1m: dev max 9.996, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+tol  25.0 m: runs>=5.0m 28  covered 3626.4 m (12.85% of REF 28227.1 m)  longest match 329.5 m
+  match    329.47 m  (REF span    345.73, RECON span    329.47)  REF[0] (27186.1279, 35577.4834) -> (27403.4624, 35329.8677)  RECON[0] (27204.8618, 35593.9290) -> (27422.2166, 35346.3311)  dev max 24.955 mean 7.085
+  match    286.54 m  (REF span    303.53, RECON span    286.54)  REF[1] (30695.2173, 33486.2964) -> (30928.6739, 33318.1929)  RECON[1] (30692.9924, 33461.4685) -> (30943.7754, 33338.1077)  dev max 24.993 mean 12.020
+  match    221.39 m  (REF span    227.43, RECON span    221.39)  REF[0] (27271.5721, 32662.9990) -> (27226.3413, 32440.5937)  RECON[0] (27294.3535, 32652.7524) -> (27203.5416, 32450.8485)  dev max 25.000 mean 10.894
+  verify longest @0.1m: dev max 24.955, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+tol  50.0 m: runs>=5.0m 30  covered 7461.1 m (26.43% of REF 28227.1 m)  longest match 895.9 m
+  match    895.93 m  (REF span    904.49, RECON span    895.93)  REF[1] (33902.8258, 37765.8748) -> (34275.4680, 38569.6959)  RECON[1] (33951.5584, 37777.0525) -> (34309.7728, 38533.3810)  dev max 49.998 mean 22.002
+  match    672.55 m  (REF span    675.78, RECON span    672.55)  REF[0] (27385.6143, 33013.1204) -> (27221.8770, 32369.9410)  RECON[0] (27433.5465, 32999.1450) -> (27176.3594, 32390.4138)  dev max 49.928 mean 22.744
+  match    400.94 m  (REF span    448.24, RECON span    400.94)  REF[1] (30651.8659, 33515.3400) -> (30984.5968, 33248.6012)  RECON[1] (30647.4046, 33465.5536) -> (30998.4659, 33296.6358)  dev max 49.997 mean 21.219
+  verify longest @0.1m: dev max 49.998, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+=== data-local/inverse/verify32.plot  variant=canonical  refSegs=796 recSegs=501
+chains: REF 2  [104 pts 4505.9 m]  [694 pts 23721.2 m]
+        RECON 2  [74 pts 4783.7 m]  [429 pts 21828.3 m]
+
+tol   1.0 m: runs>=5.0m 15  covered 143.0 m (0.51% of REF 28227.1 m)  longest match 25.0 m
+  match     24.95 m  (REF span     25.65, RECON span     24.95)  REF[0] (27617.7377, 34929.6680) -> (27636.0494, 34911.8162)  RECON[0] (27618.4102, 34930.3348) -> (27635.9775, 34912.6169)  dev max 0.947 mean 0.574
+  match     13.29 m  (REF span     13.46, RECON span     13.29)  REF[1] (31264.8232, 33191.4804) -> (31277.4365, 33196.1042)  RECON[1] (31265.3015, 33190.6039) -> (31276.9645, 33196.9691)  dev max 0.999 mean 0.462
+  match     12.82 m  (REF span     12.97, RECON span     12.82)  REF[1] (32388.8571, 35748.1801) -> (32399.2294, 35755.9614)  RECON[1] (32388.3960, 35749.0390) -> (32399.6907, 35755.1023)  dev max 0.975 mean 0.497
+  verify longest @0.1m: dev max 0.947, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+tol   2.0 m: runs>=5.0m 17  covered 288.3 m (1.02% of REF 28227.1 m)  longest match 44.1 m
+  match     44.11 m  (REF span     44.74, RECON span     44.11)  REF[1] (32365.7498, 35739.1413) -> (32404.6151, 35760.0018)  RECON[1] (32366.6914, 35737.3873) -> (32405.5552, 35758.2506)  dev max 1.991 mean 0.905
+  match     26.94 m  (REF span     29.12, RECON span     26.94)  REF[0] (27615.6246, 34930.3730) -> (27636.9297, 34910.9353)  RECON[0] (27617.0102, 34931.7468) -> (27635.9775, 34912.6169)  dev max 1.951 mean 0.683
+  match     24.03 m  (REF span     24.44, RECON span     24.03)  REF[1] (31257.3995, 33188.5622) -> (31280.3922, 33196.5970)  RECON[1] (31258.3544, 33186.8125) -> (31279.4491, 33198.3250)  dev max 1.993 mean 0.929
+  verify longest @0.1m: dev max 1.991, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+tol   5.0 m: runs>=5.0m 18  covered 672.6 m (2.38% of REF 28227.1 m)  longest match 65.2 m
+  match     65.22 m  (REF span     67.18, RECON span     65.22)  REF[1] (32359.7663, 35739.1413) -> (32417.7800, 35769.8781)  RECON[1] (32362.2508, 35734.8855) -> (32419.8845, 35765.3769)  dev max 4.969 mean 1.740
+  match     56.27 m  (REF span     57.36, RECON span     56.27)  REF[1] (31235.1285, 33179.8074) -> (31289.2591, 33198.0755)  RECON[1] (31237.5130, 33175.4382) -> (31286.9028, 33202.3930)  dev max 4.978 mean 2.396
+  match     50.38 m  (REF span     51.21, RECON span     50.38)  REF[1] (33236.4299, 36686.6830) -> (33259.2230, 36732.5300)  RECON[1] (33232.5458, 36689.7519) -> (33263.2957, 36729.6394)  dev max 4.994 mean 2.673
+  verify longest @0.1m: dev max 4.969, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+tol  10.0 m: runs>=5.0m 20  covered 1470.8 m (5.21% of REF 28227.1 m)  longest match 179.7 m
+  match    179.71 m  (REF span    181.82, RECON span    179.71)  REF[1] (31207.1687, 33172.6030) -> (31377.0798, 33231.4811)  RECON[1] (31210.8047, 33163.3754) -> (31372.0998, 33240.0713)  dev max 9.929 mean 4.838
+  match    171.52 m  (REF span    173.08, RECON span    171.52)  REF[1] (31238.4264, 35524.1853) -> (31073.1745, 35479.0978)  RECON[1] (31241.1308, 35514.6153) -> (31076.8199, 35469.7918)  dev max 9.995 mean 5.219
+  match    121.65 m  (REF span    123.15, RECON span    121.65)  REF[1] (33225.3725, 36664.0042) -> (33282.0321, 36773.2881)  RECON[1] (33217.4398, 36670.0449) -> (33290.1738, 36767.5096)  dev max 9.984 mean 5.492
+  verify longest @0.1m: dev max 9.929, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+tol  25.0 m: runs>=5.0m 26  covered 4163.3 m (14.75% of REF 28227.1 m)  longest match 418.8 m
+  match    418.84 m  (REF span    425.67, RECON span    418.84)  REF[0] (27154.8490, 35587.9158) -> (27401.8629, 35283.1460)  RECON[0] (27172.0342, 35605.9598) -> (27426.5009, 35287.0421)  dev max 24.944 mean 15.249
+  match    342.35 m  (REF span    348.48, RECON span    342.35)  REF[1] (32910.5135, 36148.3963) -> (33107.5427, 36429.9860)  RECON[1] (32932.3763, 36136.3513) -> (33085.7515, 36442.1910)  dev max 24.976 mean 13.852
+  match    290.61 m  (REF span    296.59, RECON span    290.61)  REF[0] (27306.2341, 32737.9394) -> (27228.5140, 32453.9130)  RECON[0] (27327.2341, 32724.3980) -> (27204.8264, 32461.8127)  dev max 24.987 mean 13.421
+  verify longest @0.1m: dev max 24.944, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+tol  50.0 m: runs>=5.0m 30  covered 9011.4 m (31.92% of REF 28227.1 m)  longest match 1215.7 m
+  match   1215.65 m  (REF span   1223.12, RECON span   1215.65)  REF[1] (32686.3224, 35939.6277) -> (33344.3594, 36923.3738)  RECON[1] (32709.8604, 35895.5726) -> (33383.5268, 36892.3644)  dev max 49.957 mean 22.534
+  match    739.93 m  (REF span    802.47, RECON span    739.93)  REF[0] (26913.7910, 35768.4484) -> (27396.1671, 35227.2498)  RECON[0] (26958.9310, 35789.7231) -> (27439.7359, 35251.5289)  dev max 49.902 mean 22.557
+  match    695.72 m  (REF span    699.78, RECON span    695.72)  REF[0] (27374.2492, 33047.2629) -> (27222.2093, 32381.9189)  RECON[0] (27420.8281, 33029.5005) -> (27192.5423, 32384.2587)  dev max 49.851 mean 20.390
+  verify longest @0.1m: dev max 49.957, worst backstep 0.000 m, worst jump excess 0.000 m -> ok

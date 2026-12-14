@@ -1,0 +1,3 @@
+step	serial	kind	event	reason	wx	wy	z	lo	hi	benefit	priority	meanEdge	target
+5407	81010	coarse_face	inserted	none	29909	37157.5	139.938	127	152.815	0	9.1921	851.516	92.6357
+15747	174777	coarse_face	inserted	none	29869.5	37478.1	142.584	135	152.815	0	5.68045	528.697	93.0732

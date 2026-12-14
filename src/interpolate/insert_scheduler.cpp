@@ -1,5 +1,6 @@
 #include "interpolate/insert_scheduler.h"
 
+#include <cmath>
 #include <utility>
 
 #include "land_mask.h"
@@ -24,6 +25,11 @@ double gridCellM(const CdtInput &in, const Quantizer &quant)
 {
   return std::max(strip_detail::medianLinkM(in, quant), 1.0);
 }
+
+// An undirected TIN edge by vertex index; the key that makes the per-vertex spacing mean exact.
+using VertexEdge = std::pair<int, int>;
+
+VertexEdge vertexEdge(int u, int v) { return {std::min(u, v), std::max(u, v)}; }
 
 const char *const kRejectReasonNames[kRejectReasonCount] = {"none",           "stale_owner", "geometry", "duplicate",
                                                             "bracket",        "land",        "spacing",  "no_height",
@@ -90,6 +96,7 @@ InsertScheduler::InsertScheduler(const CdtInput &in, std::vector<EvidenceSource>
   {
     taken_.insert(keyOf(p));
   }
+  measureOriginalSpacing(in.nodes.size());
   ownerSerial_.assign(static_cast<std::size_t>(mesh_.faceCount()), 0);
   for (int face = 0; face < mesh_.faceCount(); ++face)
   {
@@ -165,6 +172,66 @@ void InsertScheduler::refuseAt(const Proposal &proposal, InsertKind kind, int fa
   refuse(refused, proposal.refusal);
 }
 
+void InsertScheduler::measureOriginalSpacing(std::size_t nodeCount)
+{
+  std::vector<double> sum(nodeCount, 0.0);
+  std::vector<int> degree(nodeCount, 0);
+  std::set<VertexEdge> edges;
+  for (int face = 0; face < mesh_.faceCount(); ++face)
+  {
+    const Triangle t = mesh_.face(face);
+    edges.insert(vertexEdge(t.a, t.b));
+    edges.insert(vertexEdge(t.b, t.c));
+    edges.insert(vertexEdge(t.c, t.a));
+  }
+  for (const VertexEdge &e : edges)
+  {
+    const Point &a = mesh_.vertex(e.first);
+    const Point &b = mesh_.vertex(e.second);
+    const double len = strip_detail::worldLen(quant_, a.x - b.x, a.y - b.y);
+    sum[static_cast<std::size_t>(e.first)] += len;
+    sum[static_cast<std::size_t>(e.second)] += len;
+    ++degree[static_cast<std::size_t>(e.first)];
+    ++degree[static_cast<std::size_t>(e.second)];
+  }
+  origSpacing_.assign(nodeCount, 0.0);
+  for (std::size_t i = 0; i < nodeCount; ++i)
+  {
+    // 0.0 only for a vertex with no incident edge: no local scale, so the density cap stays off there.
+    origSpacing_[i] = degree[i] > 0 ? sum[i] / static_cast<double>(degree[i]) : 0.0;
+  }
+}
+
+double InsertScheduler::triangleOriginalSpacing(const Triangle &t) const
+{
+  return (origSpacing_[static_cast<std::size_t>(t.a)] + origSpacing_[static_cast<std::size_t>(t.b)] +
+          origSpacing_[static_cast<std::size_t>(t.c)]) /
+         3.0;
+}
+
+std::optional<double> InsertScheduler::cappedSpacing(const InsertCandidate &cand) const
+{
+  if (params_.maxDepth > 0.0 && cand.point.z > params_.maxDepth)
+  {
+    return std::nullopt;
+  }
+  if (params_.maxDensityRatio <= 0.0 || cand.owner < 0 || cand.owner >= mesh_.faceCount())
+  {
+    return cand.spacingM; // live-owner check is validate()'s: a stale candidate must be refused there
+  }
+  const double h0 = triangleOriginalSpacing(mesh_.face(cand.owner));
+  if (h0 <= 0.0)
+  {
+    return cand.spacingM;
+  }
+  const double hMin = h0 / std::sqrt(params_.maxDensityRatio);
+  if (cand.meanEdgeM <= hMin)
+  {
+    return std::nullopt; // the face is already at the chart's own local density
+  }
+  return std::max(cand.spacingM, hMin);
+}
+
 void InsertScheduler::admit(const InsertCandidate &cand)
 {
   LL_PROFILE_SCOPE("insert_scheduler.admit");
@@ -172,13 +239,19 @@ void InsertScheduler::admit(const InsertCandidate &cand)
   {
     return; // permanently refused earlier: the source re-proposed it, the scheduler stays silent
   }
-  const RejectReason reason = validate(cand);
+  const std::optional<double> spacing = cappedSpacing(cand);
+  if (!spacing.has_value())
+  {
+    return; // #197: the caps hold this need back without refusing its identity
+  }
+  InsertCandidate admitted = cand;
+  admitted.spacingM = *spacing;
+  const RejectReason reason = validate(admitted);
   if (reason != RejectReason::None)
   {
     refuse(cand, reason);
     return;
   }
-  InsertCandidate admitted = cand;
   admitted.serial = ++serial_;
   const Key key = keyOf(admitted.point.p);
   std::uint64_t link = 0;
@@ -306,6 +379,7 @@ void InsertScheduler::insert(const InsertCandidate &cand)
     refuse(taken, reason);
     return;
   }
+  const Triangle parent = mesh_.face(taken.owner); // the face that is about to be split
   TopologyChange change;
   int insertedNode = -1;
   {
@@ -317,6 +391,7 @@ void InsertScheduler::insert(const InsertCandidate &cand)
     refuse(taken, RejectReason::Geometry);
     return;
   }
+  origSpacing_.push_back(triangleOriginalSpacing(parent)); // LiveCdt appends: index == origSpacing_.size()
   commit(taken);
   dropGroup(taken);
   repair(change);

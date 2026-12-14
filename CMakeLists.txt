@@ -98,6 +98,7 @@ add_library(leadline_product
   src/interpolate/insert_scheduler.cpp
   src/interpolate/insert_generators.cpp
   src/interpolate/tension_surface.cpp
+  src/interpolate/ddt.cpp
   src/interpolate/closed_contour_guide.cpp
   src/interpolate/contour_hinge.cpp
   src/validate/error_metrics.cpp
@@ -137,7 +138,6 @@ add_library(leadline_lab
   src/geomorph/channel_init.cpp
   src/interpolate/nielson.cpp
   src/interpolate/coons.cpp
-  src/interpolate/ddt.cpp
   src/validate/lab_scene.cpp
   src/validate/label_components.cpp
   src/validate/geometry_check.cpp

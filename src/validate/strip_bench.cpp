@@ -607,22 +607,28 @@ void applyOracle(SparseChart &heldChart, const StripBenchOptions &opts, StripBen
 // kept as provenance for the bench result.
 Stage4Mesh buildScheduledMesh(const SparseChart &heldChart, const StripBenchOptions &opts, StripBenchResult &res)
 {
-  CanonicalSurface surf = buildCanonicalSurface(heldChart, opts.schedulerParams);
-  res.schedulerStats = surf.stats;
-  const std::size_t orig = static_cast<std::size_t>(surf.originalNodeCount);
   const bool rawControl = opts.densify == StripDensify::SchedulerTopology || opts.schedulerParams.coarseOnly ||
                           opts.schedulerParams.earsOnly;
   if (rawControl)
   {
+    CanonicalSurface surf = buildCanonicalSurface(heldChart, opts.schedulerParams);
+    res.schedulerStats = surf.stats;
+    const std::size_t orig = static_cast<std::size_t>(surf.originalNodeCount);
     res.steinerNodes.assign(surf.input.nodes.begin() + static_cast<std::ptrdiff_t>(orig), surf.input.nodes.end());
     res.steinerDepth.assign(surf.input.depth.begin() + static_cast<std::ptrdiff_t>(orig), surf.input.depth.end());
     return canonicalMesh(heldChart, surf);
   }
   const Stage4Mesh base = buildMeshFromChart(heldChart);
-  const TensionSurfaceResult heights = solveCanonicalProductHeights(surf, base.tin, heldChart, opts.tensionParams);
+  CanonicalSurface surf;
+  const TensionSurfaceResult heights =
+      buildCanonicalSolvedSurface(heldChart, base.tin, opts.schedulerParams, opts.tensionParams, surf);
+  res.schedulerStats = surf.stats;
+  const std::size_t orig = static_cast<std::size_t>(surf.originalNodeCount);
   res.steinerNodes.assign(heights.input.nodes.begin() + static_cast<std::ptrdiff_t>(orig), heights.input.nodes.end());
   res.steinerDepth.assign(heights.input.depth.begin() + static_cast<std::ptrdiff_t>(orig), heights.input.depth.end());
-  return buildMeshFromCdtInput(heights.input, base.quant, heldChart);
+  Dcel dcel = buildDcel(heights.tin.ct);
+  AnisoField af = buildAnisoField(heights.tin, dcel, AnisoParams{});
+  return Stage4Mesh{heights.tin, std::move(dcel), std::move(af), base.quant, heldChart};
 }
 
 Stage4Mesh buildTensionMesh(const SparseChart &heldChart, const TensionSurfaceParams &params, StripBenchResult &res)

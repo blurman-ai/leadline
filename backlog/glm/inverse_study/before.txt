@@ -1,0 +1,102 @@
+
+=== backlog/glm/inverse_study/fixtures/antiparallel.plot  variant=  refSegs=1 recSegs=1
+chains: REF 1  [2 pts 100.0 m]
+        RECON 1  [2 pts 100.0 m]
+
+tol   1.0 m: runs>=5.0m 0  covered 0.0 m (0.00% of REF 100.0 m)  longest match 0.0 m
+
+tol   2.0 m: runs>=5.0m 0  covered 0.0 m (0.00% of REF 100.0 m)  longest match 0.0 m
+
+tol   5.0 m: runs>=5.0m 0  covered 0.0 m (0.00% of REF 100.0 m)  longest match 0.0 m
+
+tol  10.0 m: runs>=5.0m 0  covered 0.0 m (0.00% of REF 100.0 m)  longest match 0.0 m
+
+tol  25.0 m: runs>=5.0m 0  covered 0.0 m (0.00% of REF 100.0 m)  longest match 0.0 m
+
+tol  50.0 m: runs>=5.0m 0  covered 0.0 m (0.00% of REF 100.0 m)  longest match 0.0 m
+
+=== backlog/glm/inverse_study/fixtures/needle.plot  variant=  refSegs=1 recSegs=4
+chains: REF 1  [2 pts 100.0 m]
+        RECON 1  [5 pts 106.2 m]
+
+tol   1.0 m: runs>=5.0m 2  covered 99.2 m (99.25% of REF 100.0 m)  longest match 49.0 m
+  match     48.99 m  (REF span     49.75, RECON span     48.99)  REF[0] (0.2500, 0.0000) -> (50.0000, 0.0000)  RECON[0] (0.2500, 0.0000) -> (49.0588, 0.2353)  dev max 0.970 mean 0.012
+  match     48.93 m  (REF span     49.50, RECON span     48.93)  REF[0] (50.2500, 0.0000) -> (99.7500, 0.0000)  RECON[0] (50.9559, 0.1765) -> (99.7500, 0.0000)  dev max 0.728 mean 0.007
+  verify longest @0.1m: dev max 0.970, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+tol   2.0 m: runs>=5.0m 2  covered 99.2 m (99.25% of REF 100.0 m)  longest match 49.0 m
+  match     48.99 m  (REF span     49.75, RECON span     48.99)  REF[0] (0.2500, 0.0000) -> (50.0000, 0.0000)  RECON[0] (0.2500, 0.0000) -> (49.0588, 0.2353)  dev max 0.970 mean 0.012
+  match     48.93 m  (REF span     49.50, RECON span     48.93)  REF[0] (50.2500, 0.0000) -> (99.7500, 0.0000)  RECON[0] (50.9559, 0.1765) -> (99.7500, 0.0000)  dev max 0.728 mean 0.007
+  verify longest @0.1m: dev max 0.970, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+tol   5.0 m: runs>=5.0m 1  covered 99.5 m (99.50% of REF 100.0 m)  longest match 99.5 m
+  match     99.50 m  (REF span     99.50, RECON span    105.75)  REF[0] (0.2500, 0.0000) -> (99.7500, 0.0000)  RECON[0] (0.2500, 0.0000) -> (99.7500, 0.0000)  dev max 0.970 mean 0.010
+  verify longest @0.1m: dev max 0.922, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+tol  10.0 m: runs>=5.0m 1  covered 99.5 m (99.50% of REF 100.0 m)  longest match 99.5 m
+  match     99.50 m  (REF span     99.50, RECON span    105.75)  REF[0] (0.2500, 0.0000) -> (99.7500, 0.0000)  RECON[0] (0.2500, 0.0000) -> (99.7500, 0.0000)  dev max 0.970 mean 0.010
+  verify longest @0.1m: dev max 0.922, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+tol  25.0 m: runs>=5.0m 1  covered 99.5 m (99.50% of REF 100.0 m)  longest match 99.5 m
+  match     99.50 m  (REF span     99.50, RECON span    105.75)  REF[0] (0.2500, 0.0000) -> (99.7500, 0.0000)  RECON[0] (0.2500, 0.0000) -> (99.7500, 0.0000)  dev max 0.970 mean 0.010
+  verify longest @0.1m: dev max 0.922, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+tol  50.0 m: runs>=5.0m 1  covered 99.5 m (99.50% of REF 100.0 m)  longest match 99.5 m
+  match     99.50 m  (REF span     99.50, RECON span    105.75)  REF[0] (0.2500, 0.0000) -> (99.7500, 0.0000)  RECON[0] (0.2500, 0.0000) -> (99.7500, 0.0000)  dev max 0.970 mean 0.010
+  verify longest @0.1m: dev max 0.922, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+=== backlog/glm/inverse_study/fixtures/plain.plot  variant=  refSegs=1 recSegs=1
+chains: REF 1  [2 pts 100.0 m]
+        RECON 1  [2 pts 100.0 m]
+
+tol   1.0 m: runs>=5.0m 1  covered 99.5 m (99.50% of REF 100.0 m)  longest match 99.5 m
+  match     99.50 m  (REF span     99.50, RECON span     99.50)  REF[0] (0.2500, 0.0000) -> (99.7500, 0.0000)  RECON[0] (0.2500, 1.0000) -> (99.7500, 1.0000)  dev max 1.000 mean 1.000
+  verify longest @0.1m: dev max 1.000, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+tol   2.0 m: runs>=5.0m 1  covered 99.5 m (99.50% of REF 100.0 m)  longest match 99.5 m
+  match     99.50 m  (REF span     99.50, RECON span     99.50)  REF[0] (0.2500, 0.0000) -> (99.7500, 0.0000)  RECON[0] (0.2500, 1.0000) -> (99.7500, 1.0000)  dev max 1.000 mean 1.000
+  verify longest @0.1m: dev max 1.000, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+tol   5.0 m: runs>=5.0m 1  covered 99.5 m (99.50% of REF 100.0 m)  longest match 99.5 m
+  match     99.50 m  (REF span     99.50, RECON span     99.50)  REF[0] (0.2500, 0.0000) -> (99.7500, 0.0000)  RECON[0] (0.2500, 1.0000) -> (99.7500, 1.0000)  dev max 1.000 mean 1.000
+  verify longest @0.1m: dev max 1.000, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+tol  10.0 m: runs>=5.0m 1  covered 99.5 m (99.50% of REF 100.0 m)  longest match 99.5 m
+  match     99.50 m  (REF span     99.50, RECON span     99.50)  REF[0] (0.2500, 0.0000) -> (99.7500, 0.0000)  RECON[0] (0.2500, 1.0000) -> (99.7500, 1.0000)  dev max 1.000 mean 1.000
+  verify longest @0.1m: dev max 1.000, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+tol  25.0 m: runs>=5.0m 1  covered 99.5 m (99.50% of REF 100.0 m)  longest match 99.5 m
+  match     99.50 m  (REF span     99.50, RECON span     99.50)  REF[0] (0.2500, 0.0000) -> (99.7500, 0.0000)  RECON[0] (0.2500, 1.0000) -> (99.7500, 1.0000)  dev max 1.000 mean 1.000
+  verify longest @0.1m: dev max 1.000, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+tol  50.0 m: runs>=5.0m 1  covered 99.5 m (99.50% of REF 100.0 m)  longest match 99.5 m
+  match     99.50 m  (REF span     99.50, RECON span     99.50)  REF[0] (0.2500, 0.0000) -> (99.7500, 0.0000)  RECON[0] (0.2500, 1.0000) -> (99.7500, 1.0000)  dev max 1.000 mean 1.000
+  verify longest @0.1m: dev max 1.000, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+=== backlog/glm/inverse_study/fixtures/split.plot  variant=  refSegs=2 recSegs=1
+chains: REF 1  [3 pts 100.0 m]
+        RECON 1  [2 pts 100.0 m]
+
+tol   1.0 m: runs>=5.0m 1  covered 99.5 m (99.50% of REF 100.0 m)  longest match 99.5 m
+  match     99.50 m  (REF span     99.50, RECON span     99.50)  REF[0] (0.2500, 0.0000) -> (99.7500, 0.0000)  RECON[0] (0.2500, 1.0000) -> (99.7500, 1.0000)  dev max 1.000 mean 1.000
+  verify longest @0.1m: dev max 1.000, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+tol   2.0 m: runs>=5.0m 1  covered 99.5 m (99.50% of REF 100.0 m)  longest match 99.5 m
+  match     99.50 m  (REF span     99.50, RECON span     99.50)  REF[0] (0.2500, 0.0000) -> (99.7500, 0.0000)  RECON[0] (0.2500, 1.0000) -> (99.7500, 1.0000)  dev max 1.000 mean 1.000
+  verify longest @0.1m: dev max 1.000, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+tol   5.0 m: runs>=5.0m 1  covered 99.5 m (99.50% of REF 100.0 m)  longest match 99.5 m
+  match     99.50 m  (REF span     99.50, RECON span     99.50)  REF[0] (0.2500, 0.0000) -> (99.7500, 0.0000)  RECON[0] (0.2500, 1.0000) -> (99.7500, 1.0000)  dev max 1.000 mean 1.000
+  verify longest @0.1m: dev max 1.000, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+tol  10.0 m: runs>=5.0m 1  covered 99.5 m (99.50% of REF 100.0 m)  longest match 99.5 m
+  match     99.50 m  (REF span     99.50, RECON span     99.50)  REF[0] (0.2500, 0.0000) -> (99.7500, 0.0000)  RECON[0] (0.2500, 1.0000) -> (99.7500, 1.0000)  dev max 1.000 mean 1.000
+  verify longest @0.1m: dev max 1.000, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+tol  25.0 m: runs>=5.0m 1  covered 99.5 m (99.50% of REF 100.0 m)  longest match 99.5 m
+  match     99.50 m  (REF span     99.50, RECON span     99.50)  REF[0] (0.2500, 0.0000) -> (99.7500, 0.0000)  RECON[0] (0.2500, 1.0000) -> (99.7500, 1.0000)  dev max 1.000 mean 1.000
+  verify longest @0.1m: dev max 1.000, worst backstep 0.000 m, worst jump excess 0.000 m -> ok
+
+tol  50.0 m: runs>=5.0m 1  covered 99.5 m (99.50% of REF 100.0 m)  longest match 99.5 m
+  match     99.50 m  (REF span     99.50, RECON span     99.50)  REF[0] (0.2500, 0.0000) -> (99.7500, 0.0000)  RECON[0] (0.2500, 1.0000) -> (99.7500, 1.0000)  dev max 1.000 mean 1.000
+  verify longest @0.1m: dev max 1.000, worst backstep 0.000 m, worst jump excess 0.000 m -> ok

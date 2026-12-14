@@ -966,3 +966,32 @@ LL_TEST(insert_scheduler_uses_indexed_land_rejection)
   CHECK(sched.stats().generated == 0);
   CHECK(!sched.next().has_value());
 }
+
+LL_TEST(insert_scheduler_max_depth_cap_blocks_deep_insertions)
+{
+  const SparseChart chart = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");
+  SchedulerParams p;
+  p.budget = 150;
+  p.maxDepth = 10.0;
+  const CanonicalSurface surf = buildCanonicalSurface(chart, p);
+  REQUIRE(surf.stats.inserted > 0);
+  for (std::size_t i = static_cast<std::size_t>(surf.originalNodeCount); i < surf.input.depth.size(); ++i)
+  {
+    CHECK(surf.input.depth[i] <= 10.0 + 1e-9);
+  }
+}
+
+LL_TEST(insert_scheduler_max_density_ratio_caps_refinement_locally)
+{
+  const SparseChart chart = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");
+  SchedulerParams loose;
+  loose.budget = 200;
+  loose.targetWidthFactor = 0.02;
+  loose.spacingWidthFactor = 0.02;
+  const CanonicalSurface uncap = buildCanonicalSurface(chart, loose);
+  SchedulerParams capped = loose;
+  capped.maxDensityRatio = 2.0;
+  const CanonicalSurface cap = buildCanonicalSurface(chart, capped);
+  CHECK(cap.stats.inserted > 0);
+  CHECK(cap.stats.inserted < uncap.stats.inserted);
+}
