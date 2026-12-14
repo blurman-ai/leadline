@@ -167,11 +167,13 @@ def draw_strip(ax, row, panel, case_index):
 
 
 def caption_numbers():
-    # The pre-#191 frozen #170 corpus numbers measured the OLD canonical and are stale for this figure.
-    # #170 is being rerun on the post-#191 canonical in parallel; until that finishes the caption only
-    # marks the numbers as pending refresh instead of quoting stale values as current.
-    return ("#170 shape/guard gate numbers: PENDING REFRESH on post-wall canonical (rerun in progress); "
-            "pre-#191 frozen values measured the old canonical and are not quoted here")
+    # #170 post-#196 typed-corpus hold-out gate (backlog/glm/tension_gate/REPORT.md), the evidence
+    # that promoted `tension` as the product default on 2026-12-14. Quoted verbatim; the tune-split
+    # guard regression on US3EC08M__US5BALAD is in the report and is not part of the hold-out rule.
+    return ("#170 hold-out gate, post-#196 typed corpus (12 pairs / 7 coarse charts), tension #159 defaults:\n"
+            "shape geomean 0.9207 CI [0.8347, 0.9876] (6 better / 1 worse, 0 charts > +5%), "
+            "guard geomean 0.9643, guard worst 1.0022, rule=MET — promoted 2026-12-14\n"
+            "dashed + hatched = product segment mean confidence < 0.55")
 
 
 def main():
@@ -227,18 +229,21 @@ def main():
     gs = fig.add_gridspec(2 * n, 4, height_ratios=height_ratios, hspace=0.32, wspace=0.08)
 
     for i, row in enumerate(cases):
+        method = str(row["meta"].get("surface", "product"))
         for j, panel in enumerate(PANELS):
             ax = fig.add_subplot(gs[2 * i, j])
             draw_plan(ax, row, panel)
             if i == 0:
-                ax.set_title(panel[1], fontsize=11)
+                ax.set_title(f"product ({method}) isobaths + confidence" if panel[0] == "PRODUCT" else panel[1],
+                             fontsize=11)
             ax.set_ylabel(row["label"], fontsize=9) if j == 0 else None
             sx = fig.add_subplot(gs[2 * i + 1, j])
             draw_strip(sx, row, panel, i)
 
+    method = str(cases[0]["meta"].get("surface", "product"))
     legend = [
         plt.Line2D([], [], color="#1a9850", lw=1.4, label="truth"),
-        plt.Line2D([], [], color="#08589e", lw=1.4, label="product (canonical)"),
+        plt.Line2D([], [], color="#08589e", lw=1.4, label=f"product ({method})"),
         plt.Line2D([], [], color="#08589e", lw=1.4, ls=(0, (2, 1.4)), alpha=0.6, label="product, confidence < 0.55 (hatched)"),
         plt.Line2D([], [], color="#d95f0e", lw=1.4, label="naive P1"),
         plt.Line2D([], [], color="#444444", lw=1.2, label="charted contour"),
