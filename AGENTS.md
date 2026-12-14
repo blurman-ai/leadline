@@ -371,6 +371,9 @@ say "it still looks ugly" or to tell you what to invent next.
   "hands and eyes" is the side goal that serves the product (BRIEF §0.1). A throwaway prototype of a
   *mechanism* may live in `scratch/`; an *instrument* that explains pipeline behaviour belongs in
   `tools/` or base code, with a test that shows it failing on a real defect.
+- **Iterate by the ledger.** Inside a ticket follow `docs/RESEARCH_LOOP.md` "The iteration": rival
+  hypotheses, predictions written before each run, the state in `backlog/glm/<ticket>/LEDGER.md`, one blind critic
+  per conclusion.
 - **Think beyond what is already in the repo.** When existing mechanisms hit a wall or produce ugly
   geometry, do not merely recombine existing flags. Search the public literature (computational
   geometry, PDE surface reconstruction, mesh optimization, hydrography), formulate genuinely new
