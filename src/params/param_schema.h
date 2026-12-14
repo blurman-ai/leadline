@@ -67,8 +67,9 @@ struct CliParamResult
   std::string error;
 };
 
-// Applies one `--flag [value]` through the schema. Numeric flags consume `value`; boolean flags do
-// not. Negative boolean spellings are `--no-<flag>`, plus explicit legacy aliases in the table.
+// Applies one `--flag [value]` through the schema. Numeric flags consume `value`; boolean flags accept
+// an optional on/off (true/false/1/0) word after the flag and otherwise do not consume it. Negative
+// boolean spellings are `--no-<flag>`, plus explicit legacy aliases in the table.
 [[nodiscard]] CliParamResult applySurfaceCliParam(SurfaceParams &params, const std::string &flag,
                                                   const std::string *value);
 

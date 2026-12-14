@@ -47,11 +47,13 @@ LL_TEST(param_schema_round_trip_hash_is_stable)
   // #200 added three off-by-default scheduler fields (localRelax=false), #203 one more
   // (localRelaxTension=0.0) and #204 two more (needGain=0, flatSoundingTension=0): the canonical surface
   // those hashes name is unchanged, only the declared parameter set grew. #210 removed the dead
-  // `profileWarpWeight` tension row, so both hashes below changed with the declared parameter set only.
-  CHECK(canonicalHash == "330c5aec8e25ff1b");
+  // `profileWarpWeight` tension row, and #213 added two off-by-default tension fields
+  // (tensionScaleField=false, tensionFieldC=0.07), so both hashes below changed with the declared
+  // parameter set only.
+  CHECK(canonicalHash == "00e86fc49583a135");
   CHECK(leadline::SchedulerParams{}.budget == 4096);  // #191 allocation budget, not a surface-default flip
   CHECK(leadline::SchedulerParams{}.profileSpanning); // dean-strip evidence is part of canonical topology
-  CHECK(tensionHash == "8b6200bb337bbfd7");
+  CHECK(tensionHash == "fb2022a1aa1bab09");
   CHECK(canonicalHash ==
         leadline::params::canonicalSurfaceParamsHash(leadline::surface::SurfaceMethod::Canonical, params));
 
@@ -125,6 +127,23 @@ LL_TEST(param_schema_cli_parser_consumes_values_and_negative_booleans)
 
   const leadline::params::CliParamResult unknown = leadline::params::applySurfaceCliParam(params, "--unknown", nullptr);
   CHECK(!unknown.matched);
+
+  // #213: boolean flags accept an optional on/off word; the field coefficient is a schema double.
+  const std::string onText = "on";
+  const leadline::params::CliParamResult fieldOn =
+      leadline::params::applySurfaceCliParam(params, "--tension-scale-field", &onText);
+  CHECK(fieldOn.matched && fieldOn.ok && fieldOn.consumedValue);
+  CHECK(params.tension.tensionScaleField);
+  const std::string offText = "off";
+  const leadline::params::CliParamResult fieldOff =
+      leadline::params::applySurfaceCliParam(params, "--tension-scale-field", &offText);
+  CHECK(fieldOff.matched && fieldOff.ok && fieldOff.consumedValue);
+  CHECK(!params.tension.tensionScaleField);
+  const std::string cText = "0.09";
+  const leadline::params::CliParamResult fieldC =
+      leadline::params::applySurfaceCliParam(params, "--tension-field-c", &cText);
+  CHECK(fieldC.matched && fieldC.ok && fieldC.consumedValue);
+  CHECK(params.tension.tensionFieldC == 0.09);
 }
 
 LL_TEST(param_schema_iso_header_carries_method_hash_and_version)

@@ -667,3 +667,58 @@ LL_TEST(tension_surface_flat_sounding_tension_is_opt_in_and_harmonises_a_plateau
   const TensionSurfaceResult again = buildTensionSurface(baseTin, in, chart, p);
   CHECK(on.input.depth == again.input.depth);
 }
+
+// #213: per-vertex tension length is opt-in (default off), deterministic, and its bracket-strip width is
+// read from the original chart TIN P1 depth, never from the solved reconstruction or the proposal heights.
+LL_TEST(tension_surface_scale_field_is_opt_in_deterministic_and_answer_free)
+{
+  const SparseChart chart = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");
+  CdtInput in = cdtInputFromChart(chart);
+  const ConstrainedTriangulation baseCt = delaunayConstrained(in.nodes, in.constraints);
+  const TinField baseTin = buildTinField(baseCt, in.depth);
+
+  TensionSurfaceParams p;
+  CHECK(!p.tensionScaleField);
+  p.maxFreeNodes = 1200;
+  p.odtIters = 1;
+  p.harmonicWarmIters = 40;
+  p.pcgIters = 80;
+  const TensionOdtCache cache = prepareTensionMesh(baseTin, in, chart, p);
+  const TensionSurfaceResult off = solveTensionSurface(cache, baseTin, chart, p);
+  CHECK(off.stats.tensionFieldNodes == 0);
+
+  p.tensionScaleField = true;
+  p.tensionFieldC = 0.07;
+  const TensionSurfaceResult on = solveTensionSurface(cache, baseTin, chart, p);
+  REQUIRE(on.stats.freeNodes > 0);
+  CHECK(on.stats.tensionFieldNodes > 0);
+  CHECK(on.stats.tensionFieldMinM > 0.0);
+  CHECK(on.stats.tensionFieldMinM <= on.stats.tensionFieldMedianM);
+  CHECK(on.stats.tensionFieldMedianM <= on.stats.tensionFieldMaxM);
+  CHECK(std::equal(in.depth.begin(), in.depth.end(), on.input.depth.begin()));
+  const CdtLegality legal = cdtLegality(on.tin.ct);
+  CHECK(legal.inverted == 0 && legal.badIncidence == 0 && legal.nonDelaunay == 0 && legal.missingConstraints == 0);
+
+  const TensionSurfaceResult again = solveTensionSurface(cache, baseTin, chart, p);
+  CHECK(on.input.depth == again.input.depth);
+  CHECK(on.stats.tensionFieldMedianM == again.stats.tensionFieldMedianM);
+
+  p.tensionFieldC = 0.09;
+  const TensionSurfaceResult wider = solveTensionSurface(cache, baseTin, chart, p);
+  CHECK(wider.input.nodes == on.input.nodes);
+  CHECK(wider.input.depth != on.input.depth);
+
+  // Changing only the free-node proposal heights (a reconstruction-side quantity) must not move the chart
+  // field w(x). The field is computed from baseTin P1 at the node, so its min/median/max stay identical.
+  p.tensionFieldC = 0.07;
+  TensionOdtCache mutated = cache;
+  for (std::size_t i = static_cast<std::size_t>(cache.originalNodes); i < mutated.input.depth.size(); ++i)
+  {
+    mutated.input.depth[i] += 2.0;
+  }
+  const TensionSurfaceResult shifted = solveTensionSurface(mutated, baseTin, chart, p);
+  CHECK(shifted.stats.tensionFieldNodes == on.stats.tensionFieldNodes);
+  CHECK(shifted.stats.tensionFieldMinM == on.stats.tensionFieldMinM);
+  CHECK(shifted.stats.tensionFieldMedianM == on.stats.tensionFieldMedianM);
+  CHECK(shifted.stats.tensionFieldMaxM == on.stats.tensionFieldMaxM);
+}

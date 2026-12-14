@@ -178,6 +178,14 @@ const std::vector<ParamSpec> kSchema = {
      "local tension boost around a sounding whose own data patch is flat (harmonises the surface there)",
      "smith-wessel-1990", "", ParamType::Double, ParamGroup::Tension,
      offsetof(TensionSurfaceParams, flatSoundingTension), 0.0, 1000.0, false, 0.0, 0.0, 0.0, 0},
+    {"tensionScaleField", "--tension-scale-field", "", "bool",
+     "per-vertex tension length from the chart's local bracket-strip width instead of the global scalar", "project:213",
+     "", ParamType::Bool, ParamGroup::Tension, offsetof(TensionSurfaceParams, tensionScaleField), 0.0, 1.0, false, 0.0,
+     0.0, 0.0, 0},
+    {"tensionFieldC", "--tension-field-c", "", "x",
+     "field coefficient c in L_t(x)=clamp(c*w(x), k_min*medianEdgeM, k_max*medianEdgeM)", "project:213", "",
+     ParamType::Double, ParamGroup::Tension, offsetof(TensionSurfaceParams, tensionFieldC), 0.0, 100.0, false, 0.0, 0.0,
+     0.0, 0},
 };
 
 void *groupBase(SurfaceParams &params, ParamGroup group)
@@ -763,6 +771,26 @@ std::string_view typeName(ParamType type)
 
 std::string_view gitDescribe() { return LEADLINE_GIT_DESCRIBE; }
 
+void applyBoolCliParam(void *base, const ParamSpec &spec, bool negated, const std::string *value,
+                       CliParamResult &result)
+{
+  bool fieldValue = !negated;
+  if (!negated && value != nullptr)
+  {
+    const std::string &text = *value;
+    if (text == "on" || text == "true" || text == "1")
+    {
+      result.consumedValue = true;
+    }
+    else if (text == "off" || text == "false" || text == "0")
+    {
+      fieldValue = false;
+      result.consumedValue = true;
+    }
+  }
+  writeBool(base, spec, fieldValue);
+}
+
 CliParamResult applySurfaceCliParam(SurfaceParams &params, const std::string &flag, const std::string *value)
 {
   bool negated = false;
@@ -773,7 +801,7 @@ CliParamResult applySurfaceCliParam(SurfaceParams &params, const std::string &fl
   result.matched = true;
   if (spec->type == ParamType::Bool)
   {
-    writeBool(groupBase(params, spec->group), *spec, !negated);
+    applyBoolCliParam(groupBase(params, spec->group), *spec, negated, value, result);
     return result;
   }
   result.consumedValue = true;

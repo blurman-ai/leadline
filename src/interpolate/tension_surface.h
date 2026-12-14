@@ -54,6 +54,11 @@ struct TensionSurfaceParams
   // Wessel 1990 tension length taken as a field; Ciarlet & Raviart 1973 maximum principle). A sounding on
   // a slope keeps the unchanged operator.
   double flatSoundingTension = 0.0;
+  // #213 (opt-in): per-vertex biharmonic tension length L_t(x) = clamp(c * w(x), k_min * medianEdgeM,
+  // k_max * medianEdgeM), where w(x) is the chart's local bracket-strip width at the vertex. The scalar
+  // tensionScale keeps its meaning when this is off (the product default, #161).
+  bool tensionScaleField = false;
+  double tensionFieldC = 0.07; // c in L_t(x) = clamp(c * w(x), ...) when tensionScaleField is on
 };
 
 struct TensionSurfaceStats
@@ -65,15 +70,20 @@ struct TensionSurfaceStats
   int pcgItersRun = 0;
   int bracketClamped = 0;
   int depareClamped = 0;
-  int wallNodes = 0;             // original nodes lying on wall constraints
-  int coplanarFreeNodes = 0;     // final |z - zP1| <= 1 cm: resolution-only despite the solve
-  int nonP1FreeNodes = 0;        // final heights measurably departing from coplanar P1
-  int closedContourPockets = 0;  // closed single-rung pockets with consistent exterior-slope evidence
-  int closedContourNodes = 0;    // free nodes receiving closed-contour derivative guidance
-  int hingeReleasedVertices = 0; // #195 contour vertices released from the hinge by the kink criterion
-  int flatSoundingPins = 0;      // #204 soundings inside a flat patch of their own data (boosted)
-  int flatSoundingSlopePins = 0; // #204 soundings refused by the flat-patch gate (operator unchanged)
-  int flatSoundingNodes = 0;     // #204 free nodes receiving the local tension boost
+  int wallNodes = 0;                 // original nodes lying on wall constraints
+  int coplanarFreeNodes = 0;         // final |z - zP1| <= 1 cm: resolution-only despite the solve
+  int nonP1FreeNodes = 0;            // final heights measurably departing from coplanar P1
+  int closedContourPockets = 0;      // closed single-rung pockets with consistent exterior-slope evidence
+  int closedContourNodes = 0;        // free nodes receiving closed-contour derivative guidance
+  int hingeReleasedVertices = 0;     // #195 contour vertices released from the hinge by the kink criterion
+  int flatSoundingPins = 0;          // #204 soundings inside a flat patch of their own data (boosted)
+  int flatSoundingSlopePins = 0;     // #204 soundings refused by the flat-patch gate (operator unchanged)
+  int flatSoundingNodes = 0;         // #204 free nodes receiving the local tension boost
+  int tensionFieldNodes = 0;         // #213 free nodes with a chart-bracketed local tension length
+  int tensionFieldFallbackNodes = 0; // #213 free nodes outside the ladder keeping the scalar length
+  double tensionFieldMinM = 0.0;
+  double tensionFieldMedianM = 0.0;
+  double tensionFieldMaxM = 0.0;
 };
 
 struct TensionSurfaceResult

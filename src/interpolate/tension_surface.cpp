@@ -1234,6 +1234,7 @@ struct SolveHeights
 {
   const std::vector<double> *zP1 = nullptr;
   const std::vector<double> *zRef = nullptr;
+  const std::vector<double> *zChart = nullptr; // original-chart TIN P1: answer-free #213 bracket-strip level
   double effPower = 1.0;
 };
 
@@ -1390,12 +1391,12 @@ bool boostFlatSounding(const FlatTensionCtx &c, SoundingPatch &patch, std::vecto
   return true;
 }
 
-// Symmetric weighted Laplacian: each edge carries the mean of its endpoints' tension boost.
-void scaleGraphForTension(CotanGraph &g, const std::vector<double> &boost)
+// Symmetric weighted Laplacian: each edge carries the mean of its endpoints' tension factor.
+void scaleGraphForTension(CotanGraph &g, const std::vector<double> &factor)
 {
   for (CotanGraph::Edge &e : g.edges)
   {
-    e.w *= 0.5 * (boost[static_cast<std::size_t>(e.u)] + boost[static_cast<std::size_t>(e.v)]);
+    e.w *= 0.5 * (factor[static_cast<std::size_t>(e.u)] + factor[static_cast<std::size_t>(e.v)]);
   }
   std::fill(g.rowSum.begin(), g.rowSum.end(), 0.0);
   for (const CotanGraph::Edge &e : g.edges)
@@ -1445,41 +1446,149 @@ std::map<GridKey, int> baseVertexIndex(const ConstrainedTriangulation &base)
   return nodeAt;
 }
 
+struct FlatBoostRun
+{
+  const CdtInput *in = nullptr;
+  const std::vector<double> *depthM = nullptr;
+  const LevelLines *ll = nullptr;
+  std::vector<double> *boost = nullptr;
+  TensionSurfaceStats *stats = nullptr;
+};
+
+void buildFlatSoundingBoost(const GeomorphCtx &gctx, const FlatBoostRun &run)
+{
+  const ConstrainedTriangulation &base = gctx.baseTin->ct;
+  const std::vector<std::vector<int>> ring = baseTinRings(base);
+  const std::map<GridKey, int> nodeAt = baseVertexIndex(base);
+  FlatTensionCtx ctx;
+  ctx.patch = BaseTinPatchCtx{&ring, &base.mesh.vertices, run.depthM, gctx.q};
+  ctx.nodes = &run.in->nodes;
+  ctx.ll = run.ll;
+  ctx.nodeAt = &nodeAt;
+  ctx.firstFree = static_cast<std::size_t>(run.stats->originalNodes);
+  ctx.gain = gctx.params->flatSoundingTension;
+  boostFlatSoundings(gctx, ctx, base.mesh.vertices, *run.boost, *run.stats);
+  for (std::size_t j = static_cast<std::size_t>(run.stats->originalNodes); j < run.boost->size(); ++j)
+  {
+    run.stats->flatSoundingNodes += (*run.boost)[j] > 1.0 ? 1 : 0;
+  }
+}
+
 std::optional<CotanGraph> flatSoundingTensionGraph(const GeomorphCtx &gctx, const CdtInput &in,
                                                    const std::vector<double> &depthM, const CotanGraph &g,
                                                    TensionSurfaceStats &stats)
 {
-  const ConstrainedTriangulation &base = gctx.baseTin->ct;
-  LevelLines ll = buildLevelLines(*gctx.chart);
-  const std::vector<std::vector<int>> ring = baseTinRings(base);
-  const std::map<GridKey, int> nodeAt = baseVertexIndex(base);
-  FlatTensionCtx ctx;
-  ctx.patch = BaseTinPatchCtx{&ring, &base.mesh.vertices, &depthM, gctx.q};
-  ctx.nodes = &in.nodes;
-  ctx.ll = &ll;
-  ctx.nodeAt = &nodeAt;
-  ctx.firstFree = static_cast<std::size_t>(stats.originalNodes);
-  ctx.gain = gctx.params->flatSoundingTension;
+  const LevelLines ll = buildLevelLines(*gctx.chart);
   std::vector<double> boost(in.nodes.size(), 1.0);
-  boostFlatSoundings(gctx, ctx, base.mesh.vertices, boost, stats);
+  buildFlatSoundingBoost(gctx, FlatBoostRun{&in, &depthM, &ll, &boost, &stats});
   if (stats.flatSoundingPins == 0)
   {
     return std::nullopt;
   }
   CotanGraph out = g;
   scaleGraphForTension(out, boost);
-  for (std::size_t j = static_cast<std::size_t>(stats.originalNodes); j < boost.size(); ++j)
-  {
-    stats.flatSoundingNodes += boost[j] > 1.0 ? 1 : 0;
-  }
   return out;
 }
 
-// Diagnostic (LL_DIAG env): the global tension length of this solve and the mesh edge it is derived from.
+// #213: per-vertex tension length L_t(x) = clamp(c * w(x), k_min * medianEdgeM, k_max * medianEdgeM),
+// with w(x) the chart's local bracket-strip width at the vertex. The strip pair comes from the vertex's
+// original-chart P1 level, never from the reconstruction, so the field stays answer-free.
+constexpr double kTensionFieldMinMedianEdge = 0.5;
+constexpr double kTensionFieldMaxMedianEdge = 10.0;
+
+struct TensionFieldCtx
+{
+  const LevelLines *ll = nullptr;
+  const Quantizer *q = nullptr;
+  const std::vector<Point> *nodes = nullptr;
+  const std::vector<double> *zChart = nullptr;
+  const TensionSurfaceParams *params = nullptr;
+  double medianEdgeM = 0.0;
+};
+
+double localTensionLengthM(const TensionFieldCtx &ctx, const Point &pt, double zChart)
+{
+  const double minL = kTensionFieldMinMedianEdge * ctx.medianEdgeM;
+  const double maxL = kTensionFieldMaxMedianEdge * ctx.medianEdgeM;
+  const int pair = rungPairAt(*ctx.ll, zChart);
+  const double widthM = pair >= 0 ? strip_detail::stripWidthM(*ctx.ll, pair, pair + 1, pt, *ctx.q) : 0.0;
+  return widthM > 0.0 ? std::clamp(ctx.params->tensionFieldC * widthM, minL, maxL) : -1.0;
+}
+
+void summarizeFieldLengths(std::vector<double> &lens, TensionSurfaceStats &stats)
+{
+  stats.tensionFieldNodes = static_cast<int>(lens.size());
+  if (lens.empty())
+  {
+    return;
+  }
+  std::sort(lens.begin(), lens.end());
+  stats.tensionFieldMinM = lens.front();
+  stats.tensionFieldMedianM = lens[lens.size() / 2];
+  stats.tensionFieldMaxM = lens.back();
+}
+
+void measureTensionField(const TensionFieldCtx &ctx, std::vector<double> &lengths, TensionSurfaceStats &stats)
+{
+  const double fallback = std::max(1.0, ctx.params->tensionScale * ctx.medianEdgeM);
+  lengths.assign(ctx.nodes->size(), fallback);
+  std::vector<double> freeLens;
+  freeLens.reserve(ctx.nodes->size() - static_cast<std::size_t>(stats.originalNodes));
+  for (std::size_t i = 0; i < ctx.nodes->size(); ++i)
+  {
+    const double lt = localTensionLengthM(ctx, (*ctx.nodes)[i], (*ctx.zChart)[i]);
+    const bool freeNode = i >= static_cast<std::size_t>(stats.originalNodes);
+    if (lt > 0.0)
+    {
+      lengths[i] = lt;
+      if (freeNode)
+      {
+        freeLens.push_back(lt);
+      }
+    }
+    else if (freeNode)
+    {
+      ++stats.tensionFieldFallbackNodes;
+    }
+  }
+  summarizeFieldLengths(freeLens, stats);
+}
+
+std::optional<CotanGraph> tensionFieldGraph(const GeomorphCtx &gctx, const CdtInput &in,
+                                            const std::vector<double> &zChart, const CotanGraph &g,
+                                            TensionSurfaceStats &stats)
+{
+  const TensionSurfaceParams &p = *gctx.params;
+  const LevelLines ll = buildLevelLines(*gctx.chart);
+  std::vector<double> boost(in.nodes.size(), 1.0);
+  if (p.flatSoundingTension > 0.0)
+  {
+    buildFlatSoundingBoost(gctx, FlatBoostRun{&in, &zChart, &ll, &boost, &stats});
+  }
+  const TensionFieldCtx ctx{&ll, gctx.q, &in.nodes, &zChart, &p, g.medianEdgeM};
+  std::vector<double> lengths;
+  measureTensionField(ctx, lengths, stats);
+  std::vector<double> coeff(in.nodes.size(), 1.0);
+  for (std::size_t i = 0; i < coeff.size(); ++i)
+  {
+    coeff[i] = boost[i] / (lengths[i] * lengths[i]);
+  }
+  CotanGraph out = g;
+  scaleGraphForTension(out, coeff);
+  return out;
+}
+
+// Diagnostic (LL_DIAG env): the tension length of this solve and the mesh edge it is derived from.
 void reportTensionLength(const TensionSurfaceParams &p, const CotanGraph &g, double lt)
 {
   if (std::getenv("LL_DIAG") == nullptr)
   {
+    return;
+  }
+  if (p.tensionScaleField)
+  {
+    std::fprintf(stderr, "DIAG tension L_t=%.2f m medianEdgeM=%.2f m scale=%.2f field=1 c=%.4f\n", lt, g.medianEdgeM,
+                 p.tensionScale, p.tensionFieldC);
     return;
   }
   std::fprintf(stderr, "DIAG tension L_t=%.2f m medianEdgeM=%.2f m scale=%.2f\n", lt, g.medianEdgeM, p.tensionScale);
@@ -1492,17 +1601,34 @@ struct PenaltyTerms
   const std::vector<double> *rhs = nullptr;
 };
 
-// Schedules the tensioned-spline solve with the optional flat-sounding tension field of #204.
+// Schedules the tensioned-spline solve with the optional flat-sounding (#204) or per-vertex (#213) field.
 void solveWithTensionField(const GeomorphCtx &gctx, const CotanGraph &g, const PenaltyTerms &terms,
-                           const std::vector<double> &zP1, TensionSurfaceResult &out)
+                           const SolveHeights &h, TensionSurfaceResult &out)
 {
   const TensionSurfaceParams &p = *gctx.params;
-  const double lt = std::max(1.0, p.tensionScale * g.medianEdgeM);
-  reportTensionLength(p, g, lt);
-  const std::optional<CotanGraph> field =
-      p.flatSoundingTension > 0.0 ? flatSoundingTensionGraph(gctx, out.input, zP1, g, out.stats) : std::nullopt;
-  const TensionSolveCfg cfg{terms.zeroCurv,          terms.diag,      terms.rhs, field ? &*field : nullptr,
-                            out.stats.originalNodes, 1.0 / (lt * lt), p.pcgIters};
+  const double scalarLt = std::max(1.0, p.tensionScale * g.medianEdgeM);
+  double epsHarm = 1.0 / (scalarLt * scalarLt);
+  std::optional<CotanGraph> field;
+  if (p.tensionScaleField)
+  {
+    field = tensionFieldGraph(gctx, out.input, *h.zChart, g, out.stats);
+    epsHarm = 1.0;
+  }
+  else if (p.flatSoundingTension > 0.0)
+  {
+    field = flatSoundingTensionGraph(gctx, out.input, *h.zP1, g, out.stats);
+  }
+  const double reportLt =
+      p.tensionScaleField && out.stats.tensionFieldNodes > 0 ? out.stats.tensionFieldMedianM : scalarLt;
+  reportTensionLength(p, g, reportLt);
+  if (p.tensionScaleField && std::getenv("LL_DIAG") != nullptr)
+  {
+    std::fprintf(stderr, "DIAG tension_field nodes=%d fallback=%d min=%.2f median=%.2f max=%.2f c=%.4f\n",
+                 out.stats.tensionFieldNodes, out.stats.tensionFieldFallbackNodes, out.stats.tensionFieldMinM,
+                 out.stats.tensionFieldMedianM, out.stats.tensionFieldMaxM, p.tensionFieldC);
+  }
+  const TensionSolveCfg cfg{terms.zeroCurv,          terms.diag, terms.rhs, field ? &*field : nullptr,
+                            out.stats.originalNodes, epsHarm,    p.pcgIters};
   out.stats.pcgItersRun = solveTensionPcg(g, cfg, out.input.depth);
 }
 
@@ -1527,7 +1653,7 @@ void solveFieldInSpace(const GeomorphCtx &gctx, const CotanGraph &g, const Solve
   g2.effPower = effPower;
   addHeightEvidenceGuidance(g2, g, out, fc);
   const PenaltyTerms terms{&zeroCurv, &fc.diag, &fc.rhs};
-  solveWithTensionField(gctx, g, terms, zP1, out);
+  solveWithTensionField(gctx, g, terms, h, out);
   // P12 AMLE is a relaxation of the solved surface, not an initial guess: run after the PCG solve so
   // `--tension-amle` acts at any `--tension-pcg` cap (pcg = 0 still sees pure harmonic + AMLE, as before).
   if (p.amleIters > 0)
@@ -1639,7 +1765,7 @@ void solveAndClampDepths(const GeomorphCtx &gctx, const ConstrainedTriangulation
   const bool useAdaptive = p.adaptiveDepthPower && std::abs(p.depthPower - 1.0) <= 1e-6;
   const double effPower = useAdaptive ? estimateAdaptiveDepthPower(g, out.input, *gctx.q, zRef, levels) : p.depthPower;
   initializeHeightEvidence(out, origN);
-  solveFieldInSpace(gctx, g, SolveHeights{&zP1, &zRef, effPower}, out);
+  solveFieldInSpace(gctx, g, SolveHeights{&zP1, &zRef, &trueP1, effPower}, out);
   const std::optional<DepareIndex> depare = buildDepareClampIndex(*gctx.chart, *gctx.q, p.depareClamp, g.medianEdgeM);
   clampAndAuditFreeDepths(out, zRef, trueP1, levels, depare);
   reportSolveAudit(out, effPower, p.referenceFromOriginals);
