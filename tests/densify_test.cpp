@@ -270,12 +270,16 @@ LL_TEST(densify_deterministic)
   }
 }
 
-// #161: the registry owns exactly the four product surfaces, and the product default is frozen at
-// canonical until a hold-out gate report plus a DECISIONS entry promote another method.
-LL_TEST(surface_registry_is_complete_and_frozen_default)
+// #161: the registry owns exactly the four product surfaces, and the product default is whatever the
+// last hold-out gate report plus DECISIONS entry promoted. #170 promoted `tension` (#159 defaults) on
+// 2026-12-14, so it is the default (#172); `canonical` stays reachable by name.
+LL_TEST(surface_registry_is_complete_and_promoted_default)
 {
   using leadline::surface::SurfaceMethod;
-  CHECK(leadline::surface::kDefaultSurfaceMethod == SurfaceMethod::Canonical);
+  CHECK(leadline::surface::kDefaultSurfaceMethod == SurfaceMethod::Tension);
+  // The default must be a resolvable registry entry, not a name the CLI cannot parse back.
+  CHECK(leadline::findSurfaceMethod(leadline::surfaceMethodInfo(leadline::surface::kDefaultSurfaceMethod).name) !=
+        nullptr);
   const std::array<leadline::SurfaceMethodInfo, 4> &reg = leadline::surfaceMethodRegistry();
   CHECK(reg[0].method == SurfaceMethod::Naive && std::string(reg[0].name) == "naive");
   CHECK(reg[1].method == SurfaceMethod::Canonical && std::string(reg[1].name) == "canonical");
@@ -287,6 +291,8 @@ LL_TEST(surface_registry_is_complete_and_frozen_default)
   CHECK(leadline::findSurfaceMethod("tension") == &reg[3]);
   CHECK(leadline::findSurfaceMethod("bogus") == nullptr);
   CHECK(leadline::surfaceMethodInfo(SurfaceMethod::Tension).summaryPrefix == std::string("tension-"));
+  // Explicit opt-in to the previous default is unaffected by the promotion.
+  CHECK(leadline::surfaceMethodInfo(SurfaceMethod::Canonical).summaryPrefix == std::string("canonical-"));
 }
 
 // #161 DoD: the CLI tension surface is the viewer worker's surface for the same chart/params. The

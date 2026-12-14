@@ -33,9 +33,10 @@ struct DensifyParams
   bool adaptive = true; // density-adaptive level thinning; false = uniform slicing
 };
 
-// Product surface methods reachable through one registry. `Canonical` is the frozen default until a
-// hold-out gate report plus a DECISIONS entry promote another method (#161). The product enum lives
-// in `surface` because the Stage-4 estimator already owns leadline::SurfaceMethod.
+// Product surface methods reachable through one registry. The default is the method the last #161
+// promotion named: `Tension` with its #159 defaults, promoted on the #170 hold-out gate (DECISIONS
+// 2026-12-14, #172). It is a default, not a restriction: every method stays reachable by name. The
+// product enum lives in `surface` because the Stage-4 estimator already owns leadline::SurfaceMethod.
 namespace surface
 {
 
@@ -47,7 +48,7 @@ enum class SurfaceMethod : std::uint8_t
   Tension = 3
 };
 
-constexpr SurfaceMethod kDefaultSurfaceMethod = SurfaceMethod::Canonical;
+constexpr SurfaceMethod kDefaultSurfaceMethod = SurfaceMethod::Tension;
 
 } // namespace surface
 

@@ -26,7 +26,7 @@ void writeIso(const std::string &path, const std::vector<leadline::IsoLevel> &is
   leadline::writeIsoV2(out, isos, chart, &provenance);
 }
 
-// CLI state of one densify invocation. `method` starts at the frozen product default; --naive/--strip
+// CLI state of one densify invocation. `method` starts at the promoted product default; --naive/--strip
 // are deprecated aliases for `--surface naive|strip`, kept for one release.
 struct DensifyCli
 {
@@ -137,7 +137,7 @@ void printDensifyUsage()
 {
   std::fprintf(stderr, "densify: usage: densify <chart> <out.iso> [interval] [maxDepth] "
                        "[--surface naive|canonical|strip|tension] [--uniform] [schema flags]\n"
-                       "  default: canonical (frozen until a hold-out gate promotion); --naive/--strip are "
+                       "  default: tension (#159 defaults, promoted 2026-12-14 by #170); --naive/--strip are "
                        "deprecated aliases\n"
                        "  parameter flags and ranges: leadline params --json\n");
 }

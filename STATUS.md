@@ -24,21 +24,37 @@ degraded the surface. Not a failure but a product boundary: leadline builds a **
 advisory reconstruction** with explicit confidence/morphology, not promising authoritative depth or
 guaranteed RMSE improvement.
 
-**Current default and active work:** `leadline densify` builds the `canonical` insertion surface by
-default. That default is frozen by #161 until #170 decides on evidence; `tension` is reachable through
-`--surface tension` but is not promoted. There is no single active P0: tickets #161–#187 run in
+**Current default and active work:** `leadline densify` builds the `tension` surface with its #159
+defaults. #170's post-#196 hold-out gate promoted it on 2026-12-14 (DECISIONS: shape geomean 0.9207 CI
+[0.8347, 0.9876], guard geomean 0.9643, rule=MET), and #172 flipped the registry default; `canonical`
+stays reachable with `--surface canonical`. There is no single active P0: tickets #161–#187 run in
 dependency waves under [backlog/LAUNCH_2026-12-08.md](backlog/LAUNCH_2026-12-08.md), so a cold agent
 must follow its assigned ticket/worktree rather than the old one-by-one queue.
 
 **Product path (v1 canon):** constrained TIN → P1 baseline → one registry-selected surface
-(`canonical` default, `tension` opt-in candidate) → confidence → probe/viewer gate → honest per-region
-validation. Value: original chart constraints preserved, surface suitable for simulation/appraisal and
-shows where it cannot be trusted. #171 still has to carry confidence into every depth-bearing output.
+(`tension` default, `canonical`/`naive`/`strip` explicit) → confidence → probe/viewer gate → honest
+per-region validation. Value: original chart constraints preserved, surface suitable for
+simulation/appraisal and shows where it cannot be trusted. #171 still has to carry confidence into
+every depth-bearing output.
 
-**Experiment path:** `tension_surface` is the leading measured candidate awaiting the #167/#170
-promotion gate. MLS/TangentBlend/DDT/sliver-refine/skeleton/Hormann/placement operators remain lab
+**Experiment path:** `canonical` and `strip` remain measured alternatives behind the promoted `tension`
+default. MLS/TangentBlend/DDT/sliver-refine/skeleton/Hormann/placement operators remain lab
 hypotheses with their own kill criteria and gate images. They can become product path only after
 hold-out testing, visual gate, and a DECISIONS entry.
+
+## Recent delta (2026-12-14) — `tension` promoted to the product default; Stage-4 headline re-rendered (#170/#172)
+
+- **Default flipped, not the registry:** `surface::kDefaultSurfaceMethod` is now `Tension` with the #159
+defaults (`src/densify.h`), so `leadline densify` and the service worker build it without a flag.
+`--surface canonical|naive|strip` are unchanged and explicit. Evidence: #170 post-#196 typed corpus,
+hold-out shape geomean 0.9207 CI [0.8347, 0.9876], guard geomean 0.9643, guard worst 1.0022, 0 charts
+worse than +5%, `rule=MET`; the single tune-pair guard regression (+14.59% on `US3EC08M__US5BALAD`) is
+recorded in the report and is not part of the authoritative hold-out rule.
+- `gates/stage4_headline.png` was regenerated on the new default over the fresh typed corpus
+(`data-local/crossband_typed_194`) and re-registered in `gates/MANIFEST.md` with verdict PENDING.
+**Stage 4 stays IN PROGRESS and #172 stays open** until the author eyeballs the figure.
+- Side finding, not changed here: `src/cli/viewer_export.cpp` still pins `Canonical` as the
+viewer's product surface; that is a viewer default, outside #172's Touches, and needs its own ticket.
 
 ## Recent delta (2026-12-09) — CDT engine inventory and consolidation plan (#192 item 5)
 
@@ -77,8 +93,9 @@ hold-out testing, visual gate, and a DECISIONS entry.
   part of #166; the accepted-gate provenance trail is [gates/MANIFEST.md](gates/MANIFEST.md), with the
   regenerated PNG bundle published as release asset `leadline-gate-images-2026-12-08.tar.gz` (#164).
 - **#161 merged:** one surface registry serves `naive | canonical | strip | tension` through
-  `leadline densify --surface <name>`. The default remains `canonical` and is frozen: changing it
-  requires both a hold-out gate/promotion report and a dated DECISIONS entry. `--naive` / `--strip`
+  `leadline densify --surface <name>`. Changing the default requires both a hold-out gate/promotion
+  report and a dated DECISIONS entry — #170 met that bar on 2026-12-14, so `tension` is the default.
+  `--naive` / `--strip`
   are deprecated aliases kept for one release, with byte-identical output covered by tests; `tension`
   parity with the viewer worker is tested.
 - **Wave execution replaces the old queue:** #161, #164, #165, and #169 are already integrated in this
@@ -411,7 +428,7 @@ Stage 4 — IN PROGRESS (advisory surface + morphology; methods in docs/GEOMORPH
 [x] lines-first hidden-isobath probe closed as measured negative (#156)
 [~] curvature/flow/thalweg/carve/DDT/sliver/skeleton — partially implemented as experiments/gates
 [~] insertion height-source frontier: support-gated/component-aware morphology after the #156 negative
-[ ] product closure: #167 corpus split done · #170 surface decision PENDING author (reopened) · #171 confidence outputs done · #172 headline evidence produced, PENDING author eyeball
+[ ] product closure: #167 corpus split done · #170 surface decision PROMOTED `tension` (2026-12-14) · #171 confidence outputs done · #172 headline re-rendered on the new default, PENDING author eyeball
 [ ] validation/story: honest per-region RMSE + confidence/advisory framing, no false "geomorph beats P1"
 ```
 
@@ -424,7 +441,7 @@ Stage 4 — IN PROGRESS (advisory surface + morphology; methods in docs/GEOMORPH
   triptychs, and the #158–#160 tension/viewer images. The #106 gate is the interactive gallery viewer.
 - **Product pipeline:** `predicates`/`quantizer`/`grid` + sparse chart ingest (including DEPARE-only and
   sounding-only) → CDT/DCEL/wall barrier → `tin_field` P1 baseline → one registry-selected densify
-  surface (`canonical` default; `naive`, `strip`, `tension` explicit) → VTK/viewer/probe/gallery export.
+  surface (`tension` default; `canonical`, `naive`, `strip` explicit) → VTK/viewer/probe/gallery export.
   A confidence model exists, but #171 still has to carry it through every depth-bearing output.
 - **Experiment pipeline:** tension-surface geomorphology hooks, `MLS/TangentBlend`, DDT,
   sliver/off-center refinement, thalweg/skeleton/carve, local feature detectors, Hormann/placement
@@ -442,9 +459,9 @@ Stage 4 — IN PROGRESS (advisory surface + morphology; methods in docs/GEOMORPH
 
 ## Blockers / expectations
 
-- **Surface promotion is unresolved:** `tension` is promising but not yet gated on the split corpus;
-  #167 and #170 are the measurement path. Until then `canonical` remains the frozen default by governance,
-  not because it demonstrably buys shape.
+- **Stage-4 headline acceptance is the open human gate:** `tension` is now the product default, but the
+  closure figure `gates/stage4_headline.png` still needs the author's eyeball verdict before Stage 4
+  closes; #172 stays open until then.
 - **Confidence is not yet productized:** the model exists, but #171 must carry per-cell confidence into
   every depth-bearing output before the advisory framing is complete (BRIEF §0.5).
 - **Insertion morphology is still open:** #156 closed the first lines-first construction honestly; the

@@ -185,7 +185,7 @@ void usage(const char *argv0)
 {
   std::fprintf(stderr,
                "usage: %s --chart CHART (--truth-chart FINE.chart | --truth-grid TRUTH.grid) --out ROWS "
-               "[--label NAME] [--surface canonical] [--window-m M] [--interval M] [--max-depth M] [--sched-budget N] "
+               "[--label NAME] [--surface NAME] [--window-m M] [--interval M] [--max-depth M] [--sched-budget N] "
                "[--sched-profile|--no-sched-profile]\n",
                argv0);
 }

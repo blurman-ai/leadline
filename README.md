@@ -29,11 +29,12 @@ git clone https://github.com/blurman-ai/leadline.git
 cd leadline
 cmake -B build/debug -S . -G Ninja -DCMAKE_BUILD_TYPE=Debug
 cmake --build build/debug -- -j4
-./build/debug/leadline densify tests/fixtures/real/enc_us5ny1cm_sub.chart build/debug/example.iso 1.0 50 --surface canonical
+./build/debug/leadline densify tests/fixtures/real/enc_us5ny1cm_sub.chart build/debug/example.iso 1.0 50
 ```
 
-The last command writes dense isobaths to `build/debug/example.iso` using the frozen product default
-(`canonical`). Other registry surfaces are `naive`, `strip`, and the experimental `tension` candidate.
+The last command writes dense isobaths to `build/debug/example.iso` using the product default
+(`tension`, promoted on the #170 hold-out gate; DECISIONS 2026-12-14). Other registry surfaces are
+`naive`, `canonical`, and `strip`, reachable with `--surface <name>`.
 Run the test suites with `( cd build/debug && ctest --output-on-failure )`.
 
 ## Read next
