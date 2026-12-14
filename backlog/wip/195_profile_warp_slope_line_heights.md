@@ -1,5 +1,33 @@
 # #195 — slope-line profile warp: heights from evidence position, not depth pulls
 
+## Scope from 2026-12-14 (author) — read this first
+
+The surface model is fixed (BRIEF §1.1, DECISIONS 2026-12-14): insert one point → local re-triangulation →
+local relaxation, greedily. The B1 doctrine below — "implement as height-source modulation, not a solve
+penalty" — conflicts with it and is **superseded**: a profile-warp height may only rank or initialise a
+candidate, or feed a control (slope targets at contour vertices); it never becomes a node's height past the
+relaxation. Everything below this section is history and evidence.
+
+#195 now means the work that answers: **which settings of the model's controls give correct and beautiful
+isobaths, where, and why.** In order:
+
+1. **Measurers first.** Fix the defects found on 2026-12-14 with tests: max-turn depends on segment order
+   (NO5D1211: 67.53° vs 82.95° for the same segments reversed); an empty filtered sample reports `PASS`;
+   `kink-split` changed the scored sample (1 688 points of the same hidden JP44MONC 10 m isobath dropped).
+   Every candidate is scored on one frozen sample.
+2. **Bring the code to the model.** Relax locally inside the insertion loop and choose the next candidate on
+   the relaxed surface; relaxation length in metres, not in chart-wide median edges. Invariant tests and a
+   gate image as usual; the product default changes only through #161.
+3. **Inverse experiment on the model.** With the hidden isobath visible while scoring ("with answer"), find
+   what the model can reach: families of valid control settings, their sensitivities, the spatial scale on
+   which settings must vary, and the places it cannot reach. Shape and position together, worst place first.
+   Freeze each discovered site for later comparisons.
+4. **Blind step.** Only then: choose the controls from visible relief without the answer, judged on blind
+   hold-out.
+
+The kill criteria of the B1 spec below (mean recon distances such as JP44 118.2) are guard readings, not the
+gate.
+
 **Status:** WIP. **Implementation checkpoint 2026-12-12:** the first default-off in-bracket warp is measured and FAILS the shape gate in its current allocation/integration form: GR4 hidden-rung 118.745→125.436 even at diagnostic soft weight 1, JP44 117.653→118.324, although several GR4 census truth errors improve. Do not continue to open-rung continuation or corpus promotion until allocation and the canonical height contract are fixed; see `backlog/glm/profile_warp/REPORT.md` implementation checkpoint. **Probe checkpoint 2026-12-11:** step 1 is positive but conditional; see
 `backlog/glm/profile_warp/REPORT.md`. Do not close as a negative: local normalized power-warp improved
 5/6 GR4 census reads (mean abs truth error 12.39→5.50 m where monotone) and the v1 y950 evidence-warp

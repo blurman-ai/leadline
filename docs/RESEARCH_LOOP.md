@@ -14,6 +14,11 @@ None was wrong; the claims were population-scoped and quoted unscoped. The loop 
 scope explicit and the comparison uniform, so the next candidate is chosen by the scoreboard, not
 by whichever eye happened to be run last.
 
+**What the loop serves (BRIEF §0.1/§1.1).** The end goal is the product: correct and beautiful
+isobaths. The loop researches which settings of the fixed surface model (insert one point → local
+re-triangulation → local relaxation) give them on which relief. Instruments built along the way are
+a side goal, kept and sharpened only for what they teach about the product surface.
+
 ## The loop (one algorithm or parameter change per pass)
 
 ```
@@ -21,9 +26,11 @@ by whichever eye happened to be run last.
               (cited-is-not-fitting checklist: which of OUR data does the method use/ignore
               — soundings, gradients, contours; falsify on the worst case, not the easy one)
 1 SPEC        backlog task: mechanism, glossary, промер, DoD quantifier, kill criteria, ladder
-2 LAB         method = a ZRule / SurfaceMethod variant in the lab (src/validate/point_probe);
-              production stage4 is NOT touched; /view visibility via its own probe layer
-              surface/<name> (docs/VIEWER.md pattern) — never via z_geomorph
+2 LAB         a change of a §1.1 control, behind an opt-in flag on the product surface code;
+              the product default is NOT touched (#161); /view visibility via its own probe
+              layer surface/<name> (docs/VIEWER.md pattern) — never via z_geomorph.
+              Inverse runs (the hidden isobath visible while scoring) are legal here to learn
+              what the model can reach; label them "with answer"
 3 LADDER      a) point_lab --at on known-hard points (WHY traces: coh/ring/h/wants)
               b) case1_profile cuts across the features (curve shape, normals, INS bracket)
               c) geo_scoreboard v2: per-category mean+worst+smoothness       ← #131
@@ -52,18 +59,27 @@ mechanisms when the output looks bad:
   drops 30% but the contour is still jagged or spawns fake islands, call it ugly yourself, diagnose
   the geometric cause, and propose the next experiment proactively.
 
+**THE MEASURER RULE.** A measurer is under test like any mechanism: the same line in reverse order
+scores the same, an empty sample is a FAIL (never a PASS), and every compared candidate is scored on
+the same frozen sample. A measurer bug found along the way is fixed with a test before any number from
+it is quoted.
+
 **THE POPULATION RULE.** Every estimator claim names the node population it was measured on:
 whole grid / worst-per-cell / a scoreboard category / at-soundings CV. Verdicts from different
 populations do not contradict each other and must not be merged into one sentence without the
 scope. (mls and ct win on *disjoint* populations — measured 2026-07-17.)
 
-## Model roles
+## Roles
+
+Roles are model-agnostic: any set of agents, or one agent in sequence, can fill them. The model
+names below are examples of who filled them, not requirements. What matters is a stronger
+reviewer than the author of the work, and a critic whose context is independent of it.
 
 | Role | Does | Does NOT |
 |---|---|---|
-| **Fable** (strong) | objective function & scoreboard spec; anomaly/MIXED diagnoses; adversarial acceptance; specs for Sonnet (DoD quantifiers, kill criteria); ALGO_WIKI verdicts on new algorithms; direction & memory revisions | run batteries by hand |
-| **Opus** (researcher) | builds instruments from spec; drives the ladder with its own eyes; writes verdict rows into task tables; escalates MIXED/anomaly/instrument-suspicion to Fable | change direction silently |
-| **Sonnet** (mechanic) | parameter sweeps, batteries, table filling, thin CLIs from a full spec (#125-class) | verdicts; modifying existing промеры; interpretation; specs |
+| **Lead** (strongest available; e.g. Fable) | objective function & scoreboard spec; anomaly/MIXED diagnoses; adversarial acceptance; specs for the Mechanic (DoD quantifiers, kill criteria); ALGO_WIKI verdicts on new algorithms; direction & memory revisions | run batteries by hand |
+| **Researcher** (e.g. Opus) | builds instruments from spec; drives the ladder with its own eyes; writes verdict rows into task tables; escalates MIXED/anomaly/instrument-suspicion to the Lead | change direction silently |
+| **Mechanic** (e.g. Sonnet, DeepSeek) | parameter sweeps, batteries, table filling, thin CLIs from a full spec (#125-class) | verdicts; modifying existing промеры; interpretation; specs |
 
 A weaker model's output is not "accepted" until it passes the stronger model's adversarial
 acceptance (finding-level verify, not diff-reading).
@@ -76,7 +92,8 @@ repo jargon}. Anything less is under-specified — fix the spec, not the executo
 - **Clean input data before triangulation & benchmarking:** filter duplicated or leaking chart
   data up front (e.g. `DEPARE` polygons whose `[zmin, zmax]` merely duplicate existing `DEPCNT`
   isobaths via `filterRedundantDepare`, and `holdOutLevel` widening any remaining `DEPARE` bounds
-  so a holdout bench can never peek at the hidden isobath).
+  so a holdout bench can never peek at the hidden isobath). This binds blind benches and promotion
+  reports; an inverse experiment sees the hidden isobath on purpose and says so.
 - **Explicit bug-fixing autonomy in `IDLE_TASK.md`:** every idle-run task prompt MUST explicitly
   instruct the agent that **if it discovers bugs along the way that affect the goal (measurement
   bugs, data-preparation bugs, leakage, crashes, broken scripts), it is free and expected to fix
@@ -91,8 +108,8 @@ repo jargon}. Anything less is under-specified — fix the spec, not the executo
 **Eyes-first rule:** whenever a 2D isobath diverges from truth or a metric regresses, **inspect the
 surface with existing eyes first** (especially a 1D vertical cross-section via `section_profile`
 alongside the 2D crop) instead of guessing from plan-view or scalar tables. **If existing eyes do
-not expose the root cause, stop guessing and proactively propose to the author building a new
-diagnostic tool or extending an existing one.**
+not expose the root cause, stop guessing and build a new diagnostic tool or extend an existing one
+yourself.**
 
 | Eye | Population / question | Invocation |
 |---|---|---|

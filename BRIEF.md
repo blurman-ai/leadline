@@ -23,6 +23,28 @@ Two goals, in priority order:
    that log is the body of the article, and the honest gap between this clean-room
    result and a polished product is the *point*, not a flaw.
 
+### 0.1 The end goal and the instruments (author, 2026-12-14)
+
+**The end goal is a working product:** `leadline densify` takes a real chart and builds intermediate
+isobaths that are **correct** and **beautiful**.
+
+- *Correct* = the §7 invariants: every original vertex reproduced exactly, every synthetic isobath
+  inside its bracket, no break in open water, nothing on land.
+- *Beautiful* = a hydrographer would accept the line: its shape follows the relief (channels, banks,
+  slopes, walls) and it has **no visibly inadequate place** — no corner, spike, zigzag, false terrace
+  or fake island. Judged on the worst place, not on an average.
+
+**Instruments are a side goal.** To research the problem the agent builds its own instruments —
+probes, measurers, benches, inverse experiments — and sharpens them. An instrument is worth exactly
+what it lets us learn about the product surface; an instrument result that does not move the product
+is not a result. A measurer is itself under test: it must be order-invariant, refuse an empty sample,
+and score every candidate on the same sample.
+
+**How work reaches the goal.** The surface is built by one fixed model (§1.1). Research answers which
+settings of that model's controls give correct and beautiful isobaths on which relief, and why. An
+experiment may look at the hidden answer (§7, *inverse experiments*) to learn what the model can
+reach; only blind hold-out evidence may change the product default.
+
 ### Clean-room rules (NON-NEGOTIABLE — these protect the author legally)
 
 This is a clean-room build: it must rest only on public, citable methods and
@@ -110,6 +132,31 @@ Consequence for geomorphology: slope / flow / curvature / thalwegs are computed
 **over the TIN** (per-face gradients, per-vertex normals, traversal over half-edge
 adjacency), NOT via raster terrain libraries. Anything that assumes a regular grid
 (richdem/scipy.ndimage/GRASS rasters) is out of scope by construction.
+
+### 1.1 How the surface is built (author's model, 2026-12-14 — not a research question)
+
+One step, repeated greedily until the insertion budget or the candidate queue is exhausted:
+
+1. **Insert one point** — the best live candidate, strictly inside a face or on a constrained edge.
+2. **Re-triangulate locally** — restore the constrained Delaunay property around the new point by edge
+   flips (Lawson 1977), never flipping a constrained edge.
+3. **Relax locally** — the heights of free (inserted) nodes in the touched neighbourhood settle on the
+   elastic under their neighbours, inside their chart-interval bracket. Originals stay pinned.
+
+The next candidate is chosen on the relaxed surface. Relaxation is mandatory: **no height is assigned
+by bypassing it.** A proposal height may rank or initialise a candidate; the node's height is what the
+relaxation settles.
+
+**The controls** — the only levers research may turn:
+- where and how densely points are inserted (candidate rules, spacing, budget);
+- normals / slope targets at original contour vertices;
+- the elastic / spline parameters of the relaxation (tension, stiffness, physical length in metres,
+  neighbourhood size, iteration and convergence rules).
+
+Geomorphology (§6 Stage 4) acts **through these controls**; it never writes heights directly.
+**Known gap (2026-12-14):** the code inserts greedily with local Lawson repair but relaxes once,
+globally, after the whole budget (`solveTensionSurface`). Bringing the code to this model is product
+work, not an experiment to be justified.
 
 ---
 
@@ -273,6 +320,8 @@ One image per stage in `gates/`. Stage N may not start before Stage N-1's gate i
   description — NOT from any non-public code).
 - Anisotropic interpolation along slope where a direction dominates, replacing the
   isotropic blend there.
+- All of the above act through the controls of §1.1 (where to insert, slope targets at contour
+  vertices, relaxation parameters); none of them writes inserted heights directly.
 - **DEPARE-gap rule:** where ranges meet (10–20 abuts 1–5) decide per-context: real
   obstacle (quay/dam nearby, narrow gap) → wall break-edge; else coded discontinuity
   → interpolate a slope across the gap. *The real-vs-coded discriminator is a known
@@ -315,8 +364,16 @@ One image per stage in `gates/`. Stage N may not start before Stage N-1's gate i
 
 ## 7. How to verify (objective, reproducible)
 
-- **Fidelity:** synthetic surface vs held-out truth DTM → RMSE / mean-abs / max
-  error, overall and per region (channel / bank / slope / flat).
+- **Objective — isobath shape and position together:** reconstructed vs hidden isobath, judged on
+  the worst place (corners, spikes, breaks, lost or invented features), never only on a mean. This is
+  what the product is optimised for (DECISIONS 2026-12-04).
+- **Guard — depth fidelity:** synthetic surface vs held-out truth → RMSE / mean-abs / max error,
+  overall and per region (channel / bank / slope / flat). A regression guard, never the target: depth
+  RMSE at sparse soundings is structurally blind to insertion.
+- **Two kinds of experiment:** an *inverse experiment* may see the hidden isobath while scoring or
+  optimising, to learn what the §1.1 model can reach and with which controls; its numbers are labelled
+  "with answer" and never count as product evidence. A *product claim* or a default change uses only
+  blind hold-out data not used for tuning (AGENTS.md, #161).
 - **Consistency (hard):** every original sounding and contour vertex reproduced
   exactly (zero deviation) — assert.
 - **Bracket invariant:** any synthetic isobath between two source contours stays
@@ -324,8 +381,8 @@ One image per stage in `gates/`. Stage N may not start before Stage N-1's gate i
   violations (target 0).
 - **Predicate exactness:** unit tests on near-collinear / long-edge cases where
   `double` would flip sign — exact predicate must give the correct sign.
-- **Naive-vs-geomorph delta:** error reduction of Stage 4 over Stage 3 on truth, per
-  region — the number that proves geomorphology earns its keep.
+- **Naive-vs-geomorph delta:** shape improvement of Stage 4 over Stage 3 on blind hold-out, per
+  region, with the depth guard not regressing — the number that proves geomorphology earns its keep.
 - **Visual gates** are themselves acceptance criteria. All metric scripts
   re-runnable on the public dataset by a reader.
 
@@ -366,10 +423,10 @@ multi-chart phase, not before. This trade-off is good article material: "the mom
 you fuse charts, exact geometry stops being free."
 
 ### 8.3 Production "hydrographer's look"
-The final cartographic polish that separates "geomorphologically correct" from "a
-human would draw it this way" is out of scope for v1 and is NOT attempted. Expect
-v1 to sit between naive baseline and production quality. State
-this honestly in the article as the part that is still human-years of work.
+**In scope (the end goal, §0.1):** isobaths without visible defects whose shape follows the relief.
+**Out of scope for v1:** the cartographic finishing of a production chart on top of that — scale
+generalisation, a particular cartographer's stylistic choices, label placement. State honestly in the
+article that this finishing is still human-years of work.
 
 ---
 
@@ -378,9 +435,10 @@ this honestly in the article as the part that is still human-years of work.
    proposes the Stage-1 plan, waits for go.
 2. One stage at a time: implement → produce gate image → write tests → log
    time/iterations → author eyeballs render → explicit "next".
-3. Author reviews **by result, not by method** ("warmer/colder on the output"). If
-   steering shifts to a specific uncited method ("no, do it this exact way") — STOP:
-   outside clean-room.
+3. Author reviews the product **by result** ("warmer/colder on the output"). The author also owns
+   the surface model and its controls (§1.1) — that is design from cited public methods, not a
+   clean-room breach; inside it the agent chooses the methods. If steering shifts to a specific
+   **uncited** method ("no, do it this exact way" with no public source) — STOP: outside clean-room.
 4. Renders mandatory at every gate. If it can't be seen, it isn't done.
 
 ## First action for the agent
