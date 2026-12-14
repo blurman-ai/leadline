@@ -158,3 +158,62 @@ rows: GR4APP12 byte-identical; GR3CFQQK differs only in truth-cell planimetry at
 1.54 m). Properly scoped verdict: on these scenes typed-wall ingest does not measurably move the product
 surface — the visible GR4/GR3 structures are unchanged. The figure was re-rendered on typed rows
 (sha256 e35fa185…). Author eyeball verdict remains pending.
+
+
+## Default flip and re-render on `tension` (2026-12-14, after #170's promotion)
+
+The two human gates of the 2026-12-08 audit note are now partly resolved: gate 2 (#170 promote / keep /
+reject) **is decided** — the author promoted `tension` with its #159 defaults on 2026-12-14 (`da0eacb`),
+on the post-#196 hold-out gate (shape geomean 0.9207 CI [0.8347, 0.9876], guard geomean 0.9643, guard
+worst 1.0022, 0 charts worse than +5%, rule=MET). Every earlier "the canonical default is untouched"
+statement in this ticket is superseded by this section; gate 1 (author eyeball on the figure) is still
+PENDING, so the ticket stays in `new/` and `STATUS.md` stays at Stage 4.
+
+**What changed.**
+- `surface::kDefaultSurfaceMethod` is now `Tension` (`src/densify.h`), committed as `f46ad9e`. `canonical`,
+  `naive` and `strip` are unchanged and explicit; the CLI usage line, README example and the STATUS
+  default statements follow. The registry test now asserts the promoted default, that the default name
+  resolves back through the registry, and that `canonical`'s summary prefix is still registered.
+- `gates/stage4_headline.png` regenerated on the new default over the fresh typed corpus
+  (`/home/localadm/projects/leadline/data-local/crossband_typed_194`, #196) instead of the older
+  `crossband_typed`. sha256 `961e1c949579dd7220851253810ef7f6361a9c12d6a2c31cd3d718251154e18e`, rows
+  exported at `1760119`, same three scenes, same 8 km / 4 km / 3.5 km display crops, `--surface tension`
+  written explicitly on every command so a later promotion cannot silently move this gate.
+- Figure text: the caption quotes the promoting #170 numbers above; the legend and the product panel title
+  read the surface name from the exported rows (`surface=tension`) instead of hard-coding "canonical".
+
+**Промер (check sounding).** `scripts/check.sh` green (Debug build + ctest + lint). Default path measured
+directly, no `--surface` flag: `leadline densify <GR4APP12> /tmp/gr4_default.iso 1.0 50` printed mode
+`tension-adaptive`, nodes 46470→81239 (free 34769, nonP1 34606, wall 14711), and
+`dangling_interior_ends=0 isobath_on_land=0`; the ISO2 header carries `META method=tension`. Row-level
+`STATS` of the three figure scenes (same windows as the previous render):
+
+| scene | source / naive / product / truth segments | naive→product nodes | confidence mean / min / low(<0.55) | zn≠zp profile samples |
+|---|---|---|---|---|
+| trench_80 | 472 / 1233 / 3585 / 4557 | 563 → 2083 (free 1520, nonP1 1508) | 0.801 / 0.262 / 11.9 % | 241/241, max 4.60 m |
+| GR3CFQQK | 1428 / 16232 / 17623 / 74036 | 70165 → 102005 (free 31840, nonP1 31524, wall 16000) | 0.744 / 6.3e-5 / 18.4 % | 154/241, max 7.07 m |
+| GR4APP12 | 586 / 8225 / 8151 / 20110 | 46470 → 81239 (free 34769, nonP1 34606, wall 14711) | 0.840 / 0.293 / 3.7 % | 121/241, max 3.83 m |
+
+The product surface departs from naive P1 on half to all of the sampled cross-section, i.e. the panel is
+not a relabelled P1 (the pre-#191 defect), and the hatching is drawn from the same `IsoSeg` confidence the
+panels plot (18.4 % of GR3 product segments below the threshold is the darkest hatched band in the figure).
+
+Cross-section-only depth check against the two independent truths (not a gate, one diagonal line, so it
+must not be quoted as a product claim): product vs truth RMSE 1.31 / 4.39 / 2.13 m for trench / GR3 / GR4
+against naive 0.72 / 5.31 / 3.20 m on the same samples. `tension` wins on the two real ENC pairs and loses
+on `trench_80` on this single line; the authoritative numbers are the 12-pair hold-out gate in #170, not
+this profile.
+
+**Skeptic pass done before handing over.** The three panels were re-derived from the rows, not assumed:
+`zn≠zp` was recomputed from the `PROFILE` columns (not carried over from the old render), the
+`confidence_low_fraction` was compared with the visible hatching (GR3 darkest, GR4 barely dashed), and the
+image was regenerated twice from the committed exports — identical sha256, so the figure is deterministic.
+
+**Side finding, not fixed here (outside Touches).** `src/cli/viewer_export.cpp` still hard-codes
+`SurfaceMethod::Canonical` for the viewer's default-visible product layer, so after this flip the CLI
+products `tension` while the static viewer scene still shows `canonical`. It is a product-visible
+inconsistency and needs its own ticket; it is not part of the default flag #172 was allowed to move.
+
+**Still open (do not close this ticket).** Author eyeball verdict on `gates/stage4_headline.png`; only
+then `STATUS.md` moves to Stage 5 and this file moves to `backlog/completed/` with its How-it-works
+sections. `gates/MANIFEST.md` keeps the row at verdict PENDING.
