@@ -1,4 +1,4 @@
-# 206 — Per-vertex tension length: `L_t(x) = clamp(c · w(x), …)` instead of the global `tensionScale × medianEdge`
+# 213 — Per-vertex tension length: `L_t(x) = clamp(c · w(x), …)` instead of the global `tensionScale × medianEdge`
 
 - Stage: 4 (§1.1 control change)
 - Module: INTERPOLATE (`src/interpolate/tension_surface.*`)
