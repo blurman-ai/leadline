@@ -50,7 +50,7 @@ hold-out testing, visual gate, and a DECISIONS entry.
   the #198/#199 measurer — >50° breaks 1133 → 556 (GR3), 174 → 140 (GR4), unexcused 832 → 461 and
   156 → 123; depth against held-out truth 6.92 → 5.73 m (GR3), 4.21 → 3.02 m (GR4) and 0.97 → 1.29 m
   (`trench_80`); confidence 0.93–0.998 in cells with a charted sounding vs 0.47–0.77 without.
-- Open work filed from #172, none blocking Stage 5: #207 (`tension` overshoots where the chart determines
+- Open work filed from #172, none blocking Stage 5: #212 (`tension` overshoots where the chart determines
   the slope — the `trench_80` regression), #208 (confidence does not admit a spline overshoot), #209 (a
   charted contour present in the chart but not constrained in the TIN), #210 (two dead `tension` knobs),
   #211 (viewer default surface still hard-coded `canonical`).
@@ -476,7 +476,7 @@ Stage 4 — IN PROGRESS (advisory surface + morphology; methods in docs/GEOMORPH
 
 ## Blockers / expectations
 
-- **Stage 4 is closed; the open work is filed, not blocking:** #207/#208 (surface and confidence on the
+- **Stage 4 is closed; the open work is filed, not blocking:** #212/#208 (surface and confidence on the
   `trench_80` scene), #209 (chart ingest), #210 (dead knobs), #211 (viewer default). Stage 5 (#173) is
   unblocked.
 - **Confidence is not yet productized:** the model exists, but #171 must carry per-cell confidence into

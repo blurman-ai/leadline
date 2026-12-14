@@ -1,4 +1,4 @@
-# 207 — `tension` overshoots where the chart's own contours already determine the slope
+# 212 — `tension` overshoots where the chart's own contours already determine the slope
 
 - Stage: 4
 - Module: INTERPOLATE
@@ -6,7 +6,7 @@
 - Depends on: #170 (promoted default), #172 (gate that measured it)
 - Blocks: —
 - Wave: 1 of the post-#172 wave
-- Touches: `src/interpolate/tension_surface.{h,cpp}`, `src/densify.cpp`, `tests/tension_surface_*`, `tools/headline_stage4.cpp` (measurement only), `DECISIONS.md`, `backlog/glm/tension207/`
+- Touches: `src/interpolate/tension_surface.{h,cpp}`, `src/densify.cpp`, `tests/tension_surface_*`, `tools/headline_stage4.cpp` (measurement only), `DECISIONS.md`, `backlog/glm/tension212/`
 - Executor: agent, then author promotion gate per #161
 - Filed: 2026-12-14 from the #172 audit numbers
 
@@ -44,7 +44,7 @@ bracket clamp rather than adding a new surface method, and it is the surface-lev
       public source for the shape-preserving interpolation it relies on.
 - [ ] #161 promotion evidence: a hold-out gate on the #167 split on data not used to tune it, plus a dated
       `DECISIONS.md` entry naming old default, new default and rollback condition.
-- [ ] `scripts/check.sh` green; `headline_stage4` `STATS` before/after in `backlog/glm/tension207/`.
+- [ ] `scripts/check.sh` green; `headline_stage4` `STATS` before/after in `backlog/glm/tension212/`.
 
 ## Rules
 Clean-room, TIN-only, exact predicates, advisory framing (AGENTS.md §1–§6). Do not touch the chart reader
