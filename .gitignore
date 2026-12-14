@@ -65,3 +65,6 @@ backlog/glm/tension_study/runs/
 backlog/glm/channel_study/runs/
 tools/viewer/probe_scene.js
 data-local/
+
+# clangd index
+.cache/
