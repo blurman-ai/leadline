@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <vector>
 
-#include "contour_extract.h"
+#include "contour_types.h"
 
 namespace leadline
 {

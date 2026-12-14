@@ -10,6 +10,7 @@
 #include <limits>
 #include <sstream>
 
+#include "contour_extract.h"
 #include "contour_generalize.h"
 
 namespace leadline

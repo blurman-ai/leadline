@@ -4,7 +4,7 @@
 #include <vector>
 
 #include "chart.h"
-#include "contour_extract.h"
+#include "contour_types.h"
 #include "geomorph/contour_correspondence.h"
 #include "geomorph/contour_graph.h"
 #include "quantizer.h"

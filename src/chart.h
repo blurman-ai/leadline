@@ -3,11 +3,11 @@
 #include <string>
 #include <vector>
 
-#include "contour_extract.h"
+#include "contour_types.h"
 #include "point.h"
 #include "quantizer.h"
 #include "seabed.h"
-#include "sounding_sample.h"
+#include "sounding.h"
 #include "truth_field.h"
 
 namespace leadline

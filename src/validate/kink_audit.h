@@ -4,7 +4,7 @@
 #include <vector>
 
 #include "chart.h"
-#include "contour_extract.h"
+#include "contour_types.h"
 #include "quantizer.h"
 #include "tin_field.h"
 #include "validate/iso_quality.h"

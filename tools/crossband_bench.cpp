@@ -52,8 +52,8 @@
 #include <vector>
 
 #include "chart.h"
-#include "contour_extract.h"
 #include "contour_tin.h"
+#include "contour_types.h"
 #include "dcel.h"
 #include "densify.h"
 #include "geomorph/flat_correct.h"

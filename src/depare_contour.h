@@ -3,7 +3,7 @@
 #include <vector>
 
 #include "chart.h"
-#include "contour_extract.h"
+#include "contour_types.h"
 
 namespace leadline
 {

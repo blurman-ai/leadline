@@ -38,7 +38,7 @@
 #include "interpolate/strip_common.h"
 #include "predicates.h"
 #include "seabed.h"
-#include "sounding_sample.h"
+#include "sounding.h"
 #include "stage4.h"
 #include "truth_field.h"
 #include "validate/faces_csv.h"

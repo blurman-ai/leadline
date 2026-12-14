@@ -13,7 +13,7 @@
 #include <vector>
 
 #include "chart.h"
-#include "contour_extract.h"
+#include "contour_types.h"
 #include "quantizer.h"
 #include "seabed.h"
 #include "truth_field.h"

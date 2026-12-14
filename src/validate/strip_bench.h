@@ -7,7 +7,7 @@
 #include <vector>
 
 #include "chart.h"
-#include "contour_extract.h"
+#include "contour_types.h"
 #include "densify.h"
 #include "geomorph/contour_graph.h"
 #include "interpolate/insert_scheduler.h"

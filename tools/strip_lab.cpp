@@ -28,7 +28,7 @@
 #include <vector>
 
 #include "chart.h"
-#include "contour_extract.h"
+#include "contour_types.h"
 #include "geomorph/contour_correspondence.h"
 #include "geomorph/contour_graph.h"
 #include "geomorph/wall_zdouble.h"
@@ -68,12 +68,12 @@ struct Args
   int n = 201;
   bool stripRefine = false;
   bool stripRelax = false;
-  int oracleBudget = 0;               // --oracle-budget N: bench-only hidden-rung ceiling probe
+  int oracleBudget = 0;                  // --oracle-budget N: bench-only hidden-rung ceiling probe
   double oracleDepthOffsetFrac = 0.0001; // --oracle-depth-offset-frac F
-  StripRefineParams strip;            // overrides, all defaulted (see --strip-* flags)
-  StripRelaxParams relax;             // --relax-alpha (near-sounding tether) / --relax-iters overrides
-  int viewpoints = 0;                 // --viewpoints K: print K text cards instead of the plot rows
-  std::string truthChartPath;         // --truth-chart: independent Band-5 chart as the card's truth column
+  StripRefineParams strip;               // overrides, all defaulted (see --strip-* flags)
+  StripRelaxParams relax;                // --relax-alpha (near-sounding tether) / --relax-iters overrides
+  int viewpoints = 0;                    // --viewpoints K: print K text cards instead of the plot rows
+  std::string truthChartPath;            // --truth-chart: independent Band-5 chart as the card's truth column
 };
 
 void usage(const char *prog)

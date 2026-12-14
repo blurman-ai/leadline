@@ -4,8 +4,8 @@
 #include <cstdint>
 #include <vector>
 
-#include "contour_extract.h"
 #include "contour_tin.h"
+#include "contour_types.h"
 #include "geomorph/wall_zdouble.h"
 #include "interpolate/hormann_profile.h"
 #include "stage4.h"
