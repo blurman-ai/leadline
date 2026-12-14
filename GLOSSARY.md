@@ -82,7 +82,7 @@ CLAUDE.md §1). Expands as new concepts emerge.
 - **phi_allow (source-turning allowance)** — a chart whose own isobaths turn nearby may carry kinks
   there: allowanceDeg(e) = min(90, A * sum(turn(v)·exp(-d(v,e)/R))) over STITCHED source-contour
   vertices (raw chart segments are unchained; stitch first), R ~ 2 x median contour link (a chosen
-  placeholder — R must be derived from chart density, BRIEF §0.1 and #195), converted
+  placeholder — R must be derived from chart density, BRIEF §0.1 and #199), converted
   to phi units as (1-cos). Measured stratification: smoothed synthetic chart 100% of E exempt,
   GR strait 45% exempt, sparse-rung fjord wall ~0% exempt. One dimensionless parameter A.
   *Same Dyn-Levin-Rippa DDT family; the stitched-turn field is the project's own design.*

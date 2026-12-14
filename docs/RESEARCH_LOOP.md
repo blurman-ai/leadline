@@ -25,7 +25,8 @@ a side goal, kept and sharpened only for what they teach about the product surfa
 0 CANDIDATE   literature digest in docs/refs → ALGO_WIKI verdict BEFORE code
               (cited-is-not-fitting checklist: which of OUR data does the method use/ignore
               — soundings, gradients, contours; falsify on the worst case, not the easy one)
-1 SPEC        backlog task: mechanism, glossary, промер, DoD quantifier, kill criteria, ladder
+1 SPEC        backlog task (at most one agent-day): mechanism, glossary, промер, DoD quantifier,
+              kill criteria, ladder
 2 LAB         a change of a §1.1 control, behind an opt-in flag on the product surface code;
               the product default is NOT touched (#161); /view visibility via its own probe
               layer surface/<name> (docs/VIEWER.md pattern) — never via z_geomorph.

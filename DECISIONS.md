@@ -30,7 +30,9 @@ public source is not accepted (clean-room, AGENTS.md §1) — a stop is placed i
 - *2026-12-08, architectural drift:* "shape-bearing insertion heights must carry explicit evidence" is
   reread under the model: evidence enters through the controls (slope targets, placement, relaxation
   parameters), not as heights written past the relaxation. Recording per-node evidence class stays.
-- *#195 B1 "height-source modulation, not a solve penalty":* conflicts with the model; see the ticket.
+- *#195 B1 "height-source modulation, not a solve penalty":* conflicts with the model. #195 is closed and
+  split into #198 (measurers), #199 (derive *near*), #200 (local relaxation in the loop) and #201 (inverse
+  reachability on frozen sites).
 
 **Known gap.** `InsertScheduler` inserts greedily with local Lawson repair, but each node keeps its proposal
 height until one global solve after the whole budget (`buildCanonicalEntry` → `solveTensionSurface`). The

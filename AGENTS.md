@@ -132,6 +132,9 @@ These are the rules most likely to be broken without noticing. All are load-bear
   build **Debug**, not Release.
 - Log time and iterations per stage in `TIMELOG.md` — that log is the body of the
   planned article, so keep it honestly.
+- **A ticket is at most one agent-day.** Size it before starting; if it is bigger, split it into tickets
+  that each end in a commit and a measured result. A ticket still open after a day stops: record what was
+  found, then close it or file the remainder as new tickets.
 - **WIP ≤ 3.** `backlog/wip/` contains only work actually in progress; never start a
   fourth ticket. Park, requeue, or close stale WIP with its verdict instead of letting it
   fossilize (#168).
