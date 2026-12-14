@@ -5,7 +5,7 @@
 - Complexity: medium — `src/geomorph/confidence.*` (one new evidence term), `tools/headline_stage4.cpp` measurement, `tests/confidence_test.cpp`; the field reaches every depth-bearing output, so the term needs its own before/after census on the frozen corpus
 - Depends on: #171 (confidence on isobaths), #172 (measurement)
 - Blocks: —
-- Wave: 1 of the post-#172 wave, can run parallel to #207 (different module)
+- Wave: 1 of the post-#172 wave, can run parallel to #212 (different module)
 - Touches: `src/geomorph/confidence.{h,cpp}`, `tests/confidence_test.cpp`, `tools/headline_stage4.cpp` (measurement only), `backlog/glm/conf208/`
 - Executor: agent
 - Filed: 2026-12-14 from the #172 audit numbers
@@ -22,8 +22,8 @@ chart-bracketed height is hatched.
   carry 75 % of the squared error; mean confidence is 0.998 in cells that contain a sounding and 0.77 in
   cells that do not, i.e. the field currently answers "is there a sounding here", not "is the surface
   departing from what the chart says".
-- Cross-reference: #207 removes the overshoot; this ticket makes the remaining one visible. The two are
-  independent — the term is worth having even if #207 lands.
+- Cross-reference: #212 removes the overshoot; this ticket makes the remaining one visible. The two are
+  independent — the term is worth having even if #212 lands.
 
 ## Scope
 Add one evidence term: the node's departure from the original-chart (bracket-implied) height, normalised by

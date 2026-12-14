@@ -41,4 +41,4 @@ audited.
 
 ## Rules
 Ingest honesty first: never silently drop a charted line. If the fix changes the surface on real charts,
-say so with the numbers and let #207/#208 land independently.
+say so with the numbers and let #212/#208 land independently.

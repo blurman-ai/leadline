@@ -46,7 +46,7 @@ not the current queue.
 4. **Corpus baseline:** across 15 overlapping Band 3/4 → Band 5 ENC pairs in five regions, the
    −1..−3% Band-5 `SOUNDG` RMSE ceiling is a chart-vs-chart information floor; near coarse data all
    methods converge. Stage 4 closed on 2026-12-14 (#172 accepted on the validator record), so Stage 5 is
-   unblocked; the surface/confidence follow-ups are #207/#208, chart-ingest #209, dead knobs #210, viewer
+   unblocked; the surface/confidence follow-ups are #212/#208, chart-ingest #209, dead knobs #210, viewer
    default #211.
 5. **Execution:** tickets `#161`–`#187` run in dependency waves under
    [backlog/LAUNCH_2026-12-08.md](../backlog/LAUNCH_2026-12-08.md); milestone order and the external-user

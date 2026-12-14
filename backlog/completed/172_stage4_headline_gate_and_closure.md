@@ -354,7 +354,7 @@ it. Gate artifact: `gates/stage4_headline.png` (sha256
   156 → 123; depth against held-out truth 6.92 → 5.73 m (GR3), 4.21 → 3.02 m (GR4), 0.97 → 1.29 m
   (`trench_80`); invented steepness (steeper than both independent references) 3 cells of 1650 on GR3 and
   0 elsewhere; confidence 0.93–0.998 in cells with a charted sounding vs 0.47–0.77 without.
-- **Open work filed from this ticket, none of it blocking the stage:** #207 (`tension` overshoots where the
+- **Open work filed from this ticket, none of it blocking the stage:** #212 (`tension` overshoots where the
   chart determines the slope — the `trench_80` regression), #208 (confidence does not admit a spline
   overshoot), #209 (a charted contour present in the chart but not constrained in the TIN — 147/67
   crossings, identical for the reference surface), #210 (two `tension` knobs that do nothing), #211
