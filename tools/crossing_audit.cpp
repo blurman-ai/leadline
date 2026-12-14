@@ -14,7 +14,6 @@
 
 #include "chart_io.h"
 #include "depare_contour.h"
-#include "point.h"
 #include "predicates.h"
 #include "quantizer.h"
 

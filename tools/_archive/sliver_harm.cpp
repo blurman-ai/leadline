@@ -16,7 +16,6 @@
 #include "cdt_input.h"
 #include "chart_io.h"
 #include "contour_tin.h"
-#include "dcel.h"
 #include "geomorph/sliver.h"
 #include "preprocess/contour_collapse.h"
 #include "tin_build.h"

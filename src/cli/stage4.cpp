@@ -5,7 +5,6 @@
 #include <vector>
 
 #include "cli/display_mesh.h"
-#include "dcel.h"
 #include "geomorph/confidence.h"
 #include "geomorph/wall_zdouble.h"
 #include "interpolate/sample.h"

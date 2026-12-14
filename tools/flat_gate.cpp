@@ -10,7 +10,6 @@
 #include "cdt.h"
 #include "cdt_input.h"
 #include "chart_io.h"
-#include "dcel.h"
 #include "geomorph/flat_correct.h"
 #include "point.h"
 #include "tin_build.h"

@@ -34,7 +34,6 @@
 #include <utility>
 #include <vector>
 
-#include "dcel.h"
 #include "geomorph/skeleton.h"
 #include "point.h"
 #include "seabed_verif.h"

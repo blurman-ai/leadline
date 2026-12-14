@@ -3,7 +3,6 @@
 #include <string>
 
 #include "debug/probe.h"
-#include "point.h"
 #include "stage4_mesh.h"
 #include "truth_field.h"
 

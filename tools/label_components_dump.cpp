@@ -15,7 +15,6 @@
 #include "seabed.h"
 #include "stage4.h"
 #include "tin_face.h"
-#include "truth_field.h"
 #include "validate/geometry_check.h"
 #include "validate/geometry_inspection_case.h"
 #include "validate/geometry_snapshot.h"

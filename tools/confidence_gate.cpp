@@ -7,7 +7,6 @@
 
 #include "geomorph/confidence.h"
 #include "interpolate/sample.h"
-#include "quantizer.h"
 #include "seabed.h"
 #include "stage4.h"
 #include "stage4_sampler.h"

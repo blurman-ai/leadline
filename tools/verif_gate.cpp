@@ -20,7 +20,6 @@
 #include <vector>
 
 #include "chart_ops.h"
-#include "dcel.h"
 #include "geomorph/skeleton.h"
 #include "geomorph/wall_zdouble.h"
 #include "interpolate/hormann_profile.h"

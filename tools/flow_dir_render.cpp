@@ -6,7 +6,6 @@
 #include <vector>
 
 #include "geomorph/flow_direction.h"
-#include "quantizer.h"
 #include "seabed.h"
 #include "stage4.h"
 #include "tin_face.h"

@@ -28,7 +28,6 @@
 #include "geomorph/feature_support.h"
 #include "geomorph/wall_zdouble.h"
 #include "interpolate/hormann_profile.h"
-#include "point.h"
 #include "quantizer.h"
 #include "stage4_mesh.h"
 #include "tin_field.h"

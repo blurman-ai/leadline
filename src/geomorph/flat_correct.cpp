@@ -3,6 +3,7 @@
 #include <cstddef>
 
 #include "predicates.h"
+#include "dcel.h"
 
 namespace leadline
 {

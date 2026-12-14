@@ -3,7 +3,6 @@
 #include <vector>
 
 #include "cdt.h"
-#include "dcel.h"
 #include "tin_field.h"
 
 namespace leadline

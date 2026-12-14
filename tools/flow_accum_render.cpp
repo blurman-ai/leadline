@@ -8,7 +8,6 @@
 
 #include "geomorph/channel_init.h"
 #include "geomorph/flow_accum.h"
-#include "quantizer.h"
 #include "seabed.h"
 #include "stage4.h"
 #include "tin_face.h"

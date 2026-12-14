@@ -14,13 +14,10 @@
 #include <vector>
 
 #include "cdt.h"
-#include "cdt_input.h"
 #include "chart_io.h"
-#include "dcel.h"
 #include "geomorph/wall_zdouble.h"
 #include "interpolate/aniso_estimator.h"
 #include "interpolate/sample.h"
-#include "quantizer.h"
 #include "stage4.h"
 #include "stage4_sampler.h"
 #include "validate/error_metrics.h"

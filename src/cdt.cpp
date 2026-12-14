@@ -15,7 +15,6 @@
 #include <utility>
 
 #include "cdt_input.h"
-#include "dcel.h"
 #include "log.h"
 #include "predicates.h"
 #include "profile/profiler.h"
