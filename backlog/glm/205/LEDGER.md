@@ -338,7 +338,7 @@ exists; the tension length is the remaining global scalar.
    `tensionScale × medianEdge`. The only form consistent with H2; it is a §1.1 control change and needs its
    own ticket plus a hold-out promotion report (#161). `w(x)` is already computed per vertex (density field
    from local source spacing); `c ≈ 0.08` is the site-consistent starting value, to be calibrated on the
-   tune split and then verified blind. Filed as **#206**.
+   tune split and then verified blind. Filed as **#213** (renumbered from #206 when that number was taken).
 2. **The structural gate failures are the next product blocker, not tension:** AU439145 `maxStickTurn`,
    JP34NC8G (five reasons incl. `wiggleRatio`), US3EC08M `wiggleRatio` fail under every variant of every
    control here — no control value turns them into a PASS. They are mesh/face artifacts, the territory of

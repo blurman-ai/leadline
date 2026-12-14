@@ -3251,7 +3251,7 @@ negative belongs to the current allocation/integration path, not yet to the mono
   bend sits at 2135 m local width with a passing `L_t` of 207.5 m (ratio 0.097), JP44MONC's shelf at
   10 531 m with its best `L_t` 841 m (ratio 0.080) — one band, not two ends. The claim became "a constant
   `c ≈ 0.08` is consistent with the site data but unverified, because the JP44 shelf never passes at any
-  tested setting", and the follow-up ticket #206 got a concrete starting value.
+  tested setting", and the follow-up ticket (#206, now #213) got a concrete starting value.
 - **Second miss, same call.** The crop-gate table had AU439145's `hinge` row marked `P` (the *unexcused
   break* column) where `iso_quality` prints `FAIL(maxStickTurn)`; the table is now generated from the TSV
   instead of typed. Both misses are the same failure mode: a column read by position in a file whose header

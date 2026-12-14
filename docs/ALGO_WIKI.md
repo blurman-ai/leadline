@@ -435,5 +435,5 @@ scattered-data). Verdict: **PLANNED — research on the v2 synthetic surface onl
     consistent but unverified (the JP44 shelf site never passes at any tested setting).
 - **Do not tune the global scalar further.** One chart-derived global rule (R3 here) clears the two new
   hold-out charts and regresses two tuned ones; the shape of the control is the problem. Next step: per-vertex
-  `L_t(x) ∝ w(x)`, ticket #206.
-- **Status:** the product default keeps `tensionScale = 2.5` until #206 plus a #161 promotion report.
+  `L_t(x) ∝ w(x)`, ticket #213.
+- **Status:** the product default keeps `tensionScale = 2.5` until #213 plus a #161 promotion report.

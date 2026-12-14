@@ -51,7 +51,7 @@ rule is promotable; the default stays.
   never passes (115.9° / 133.1° / 102.4° at ts 2.5/5/10; best seen 54.9° with `--tension-max-spacing 100`,
   ratio 0.044). The ratios that work sit in one band while the *chart-average* widths differ by only 1.8×,
   so a chart-keyed rule cannot place `L_t`. A constant `L_t/w ≈ 0.08` is consistent with the site data but
-  **not established** (JP44's shelf never passes), so it is a hypothesis for #206, not a result.
+  **not established** (JP44's shelf never passes), so it is a hypothesis for #213, not a result.
 - **Blind pass (12 hold-out pairs = 7 surfaces; 2 charts never used for tuning).** Rule R3
   (`ts = clamp(0.4 · soundingNN / medianEdge, 2, 8)`, no cap change) was the only candidate that changed no
   PASS/FAIL verdict on the tune split. On the hold-out split it clears both new charts' unexcused breaks
@@ -61,7 +61,7 @@ rule is promotable; the default stays.
   unchanged (#161)**. Rules R1/R2 (chart-keyed `maxSpacingM = w/6`) broke GR3CFQQK's crop on the tune side
   (PASS → 73°), so they never reached the blind pass.
 
-Promoted follow-up: **#206** — per-vertex tension length `L_t(x) = clamp(c · w(x), …)`.
+Promoted follow-up: **#213** — per-vertex tension length `L_t(x) = clamp(c · w(x), …)`.
 
 ## How it works
 
@@ -94,7 +94,7 @@ Promoted follow-up: **#206** — per-vertex tension length `L_t(x) = clamp(c · 
 - Measurer: `src/validate/iso_quality.*`, `IsoBreakField`/`IsoStrip` (#198/#199), `tools/iso_quality.cpp`.
 - Benches: `tools/crossband_bench.cpp`; surface: `src/interpolate/tension_surface.cpp`
   (`L_t = tensionScale · medianEdgeM`, `maxSpacingM`, `maxFreeNodes`).
-- Feeds #206 (per-vertex tension length). Neighbour filed independently the same day: **#212** (tension
+- Feeds #213 (per-vertex tension length). Neighbour filed independently the same day: **#212** (tension
   overshoots where the chart determines the slope) — its evidence is the same worst-case column this ticket
   quotes (`d0` max 799 → 1208 m on GR4APP12 between ts 2.5 and 10); the two tickets should be read together. Side findings filed here point at #203/#204 (structural gate
   failures are mesh/face artifacts, not control settings) and at `tools/iso_quality.cpp` (header/row format
