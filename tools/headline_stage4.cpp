@@ -8,13 +8,16 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
 #include <iomanip>
 #include <limits>
+#include <map>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "cdt.h"
@@ -982,47 +985,95 @@ std::vector<std::array<std::array<double, 2>, 2>> productSegments(const std::vec
   return out;
 }
 
+using NodeDepthMap = std::map<std::pair<std::int64_t, std::int64_t>, double>;
+
+NodeDepthMap inputNodeDepths(const CdtInput &input)
+{
+  NodeDepthMap out;
+  for (std::size_t i = 0; i < input.nodes.size(); ++i)
+  {
+    out.emplace(std::make_pair(input.nodes[i].x, input.nodes[i].y), input.depth[i]);
+  }
+  return out;
+}
+
+bool contourSegmentMixedDepth(const Segment &s, double level, const NodeDepthMap &depths)
+{
+  const auto a = depths.find({s.a.x, s.a.y});
+  const auto b = depths.find({s.b.x, s.b.y});
+  if (a == depths.end() || b == depths.end())
+  {
+    return false;
+  }
+  return a->second != level || b->second != level;
+}
+
 // Crossings split by whether the two lines are at the same charted level: an isobath that touches its
 // own charted contour at a shared vertex is a marching-squares coincidence, not a contradiction.
+// Crossings on a mixed-depth constraint (a shared chart vertex carries a shallower feature's depth) are
+// counted separately as allowed: the constraint exists, but a continuous TIN cannot hold both levels at
+// one vertex, so intermediate isobaths meet that charted edge at the junction.
 struct CrossingCounts
 {
   long differentLevel = 0;
   long sameLevel = 0;
+  long allowedMixedDepthConstraint = 0;
   std::vector<std::string> examples;
 };
 
-CrossingCounts countCrossingsByLevel(const std::vector<IsoLevel> &isobaths, const Quantizer &q,
-                                     const SparseChart &chart, const Window &w)
+struct CrossingContext
+{
+  const Quantizer &quant;
+  const SparseChart &chart;
+  const Window &window;
+  const NodeDepthMap &nodeDepths;
+};
+
+void classifyCrossing(const CrossingContext &ctx, const Contour &c, const Segment &cs, const IsoLevel &lv,
+                      CrossingCounts &counts)
+{
+  const std::array<double, 2> ca = chartPointWorld(ctx.quant, cs.a.x, cs.a.y);
+  const std::array<double, 2> cb = chartPointWorld(ctx.quant, cs.b.x, cs.b.y);
+  const bool mixed = contourSegmentMixedDepth(cs, c.level, ctx.nodeDepths);
+  const bool same = std::abs(lv.level - c.level) < 1e-9;
+  for (const IsoSeg &ps : lv.segs)
+  {
+    const std::array<double, 2> pa = chartPointWorld(ctx.quant, ps.ax, ps.ay);
+    const std::array<double, 2> pb = chartPointWorld(ctx.quant, ps.bx, ps.by);
+    if (!inWindow(ctx.window, 0.5 * (pa[0] + pb[0]), 0.5 * (pa[1] + pb[1])) || !strictlyCross(pa, pb, ca, cb))
+    {
+      continue;
+    }
+    if (mixed)
+    {
+      ++counts.allowedMixedDepthConstraint;
+      continue;
+    }
+    if (counts.examples.size() < 5)
+    {
+      counts.examples.push_back(std::to_string(lv.level) + "/" + std::to_string(c.level) + "@" +
+                                std::to_string(0.5 * (pa[0] + pb[0])) + "," + std::to_string(0.5 * (pa[1] + pb[1])));
+    }
+    (same ? counts.sameLevel : counts.differentLevel) += 1;
+  }
+}
+
+CrossingCounts countCrossingsByLevel(const std::vector<IsoLevel> &isobaths, const CrossingContext &ctx)
 {
   CrossingCounts counts;
-  for (const Contour &c : chart.contours)
+  for (const Contour &c : ctx.chart.contours)
   {
     for (const Segment &cs : c.segments)
     {
-      const std::array<double, 2> ca = chartPointWorld(q, cs.a.x, cs.a.y);
-      const std::array<double, 2> cb = chartPointWorld(q, cs.b.x, cs.b.y);
-      if (!inWindow(w, 0.5 * (ca[0] + cb[0]), 0.5 * (ca[1] + cb[1])))
+      const std::array<double, 2> ca = chartPointWorld(ctx.quant, cs.a.x, cs.a.y);
+      const std::array<double, 2> cb = chartPointWorld(ctx.quant, cs.b.x, cs.b.y);
+      if (!inWindow(ctx.window, 0.5 * (ca[0] + cb[0]), 0.5 * (ca[1] + cb[1])))
       {
         continue;
       }
       for (const IsoLevel &lv : isobaths)
       {
-        const bool same = std::abs(lv.level - c.level) < 1e-9;
-        for (const IsoSeg &ps : lv.segs)
-        {
-          const std::array<double, 2> pa = chartPointWorld(q, ps.ax, ps.ay);
-          const std::array<double, 2> pb = chartPointWorld(q, ps.bx, ps.by);
-          if (inWindow(w, 0.5 * (pa[0] + pb[0]), 0.5 * (pa[1] + pb[1])) && strictlyCross(pa, pb, ca, cb))
-          {
-            if (counts.examples.size() < 5)
-            {
-              counts.examples.push_back(std::to_string(lv.level) + "/" + std::to_string(c.level) + "@" +
-                                        std::to_string(0.5 * (pa[0] + pb[0])) + "," +
-                                        std::to_string(0.5 * (pa[1] + pb[1])));
-            }
-            (same ? counts.sameLevel : counts.differentLevel) += 1;
-          }
-        }
+        classifyCrossing(ctx, c, cs, lv, counts);
       }
     }
   }
@@ -1179,17 +1230,22 @@ void emitAudit(std::ostream &out, const SparseChart &chart, const SurfaceBuild &
   breakField.build(isoLevelSegmentsFromChart(chart, q));
   printSmoothness(out, "naive", measureSmoothness(naive.isobaths, breakField, q, w));
   printSmoothness(out, "product", measureSmoothness(product.isobaths, breakField, q, w));
-  const CrossingCounts cross = countCrossingsByLevel(product.isobaths, q, chart, w);
+  const NodeDepthMap nodeDepths = inputNodeDepths(naive.input);
+  const CrossingContext crossingCtx{q, chart, w, nodeDepths};
+  const CrossingCounts cross = countCrossingsByLevel(product.isobaths, crossingCtx);
   out << "STATS product_source_crossings " << countCrossings(prod, src) << '\n';
   out << "STATS product_source_crossings_diff_level " << cross.differentLevel << '\n';
   out << "STATS product_source_crossings_same_level " << cross.sameLevel << '\n';
+  out << "STATS product_source_crossings_allowed_mixed_depth_constraint " << cross.allowedMixedDepthConstraint << '\n';
   for (const std::string &e : cross.examples)
   {
     out << "STATS product_source_crossings_example " << e << '\n';
   }
-  const CrossingCounts naiveCross = countCrossingsByLevel(naive.isobaths, q, chart, w);
+  const CrossingCounts naiveCross = countCrossingsByLevel(naive.isobaths, crossingCtx);
   out << "STATS naive_source_crossings_diff_level " << naiveCross.differentLevel << '\n';
   out << "STATS naive_source_crossings_same_level " << naiveCross.sameLevel << '\n';
+  out << "STATS naive_source_crossings_allowed_mixed_depth_constraint " << naiveCross.allowedMixedDepthConstraint
+      << '\n';
   out << "STATS product_wall_crossings " << countCrossings(prod, walls) << '\n';
 
   const std::vector<GridSample> samples = sampleGrid(chart, naive, product, truth, confidence, w);

@@ -2,17 +2,22 @@
 
 #include "cdt_input.h"
 #include "chart.h"
+#include "chart_audit.h"
 #include "point.h"
 #include "test_harness.h"
 
+using leadline::auditChartIngest;
 using leadline::CdtInput;
 using leadline::cdtInputFromChart;
+using leadline::ChartIngestAudit;
 using leadline::Contour;
 using leadline::Point;
 using leadline::Segment;
+using leadline::SharedFeature;
 using leadline::Sounding;
 using leadline::SparseChart;
 using leadline::Wall;
+using leadline::WallType;
 
 namespace
 {
@@ -69,4 +74,120 @@ LL_TEST(cdt_input_carries_node_depth)
   const CdtInput in = cdtInputFromChart(tinyChart());
   CHECK(in.depth[0] == 12.0); // first sounding
   CHECK(in.depth[2] == 10.0); // first contour vertex → level 10
+}
+
+namespace
+{
+
+SparseChart sharedLevelChart(bool higherFirst)
+{
+  SparseChart chart;
+  Contour low;
+  low.level = 10.0;
+  low.segments = {Segment{Point{0, 0}, Point{10, 0}}, Segment{Point{10, 0}, Point{20, 0}}};
+  Contour high;
+  high.level = 20.0;
+  high.segments = {Segment{Point{10, 0}, Point{10, 10}}};
+  chart.contours = higherFirst ? std::vector<Contour>{high, low} : std::vector<Contour>{low, high};
+  return chart;
+}
+
+double depthAt(const CdtInput &in, Point p)
+{
+  for (std::size_t i = 0; i < in.nodes.size(); ++i)
+  {
+    if (in.nodes[i] == p)
+    {
+      return in.depth[i];
+    }
+  }
+  return -1000.0;
+}
+
+} // namespace
+
+// A charted contour junction (lower contour passes through, higher contour branch starts there) has
+// one TIN node; the shallower depth wins regardless of chart block order, and the higher branch is
+// audited as a mixed-depth constraint (still committed, never silently dropped).
+LL_TEST(cdt_input_shared_level_junction_is_explicit_and_order_independent)
+{
+  for (const bool higherFirst : {false, true})
+  {
+    const SparseChart chart = sharedLevelChart(higherFirst);
+    const CdtInput in = cdtInputFromChart(chart);
+    CHECK(depthAt(in, Point{10, 0}) == 10.0);
+    CHECK(in.constraints.size() == 3);
+    const ChartIngestAudit audit = auditChartIngest(chart);
+    CHECK(audit.contourSegments == 3);
+    CHECK(audit.contourConstraints == 3);
+    CHECK(audit.uncommittedSegments == 0);
+    CHECK(audit.mixedDepthSegments == 1);
+    REQUIRE(audit.conflicts.size() == 1);
+    CHECK(audit.conflicts[0].pos == (Point{10, 0}));
+    CHECK(audit.conflicts[0].contourLevel == 20.0);
+    CHECK(audit.conflicts[0].nodeDepth == 10.0);
+    CHECK(audit.conflicts[0].shared == SharedFeature::ContourLevel);
+  }
+}
+
+// A contour vertex sharing an exact coordinate with a sounding keeps the shallower depth (shoal-safe)
+// and names the sounding as the cause when it wins.
+LL_TEST(cdt_input_shared_sounding_resolves_to_shallower_depth)
+{
+  SparseChart chart;
+  Contour c;
+  c.level = 10.0;
+  c.segments = {Segment{Point{0, 0}, Point{10, 0}}};
+  chart.contours = {c};
+  chart.soundings = {Sounding{Point{0, 0}, 15.0}};
+  CHECK(depthAt(cdtInputFromChart(chart), Point{0, 0}) == 10.0);
+  CHECK(auditChartIngest(chart).conflicts.empty());
+
+  chart.soundings[0].depth = 6.0;
+  CHECK(depthAt(cdtInputFromChart(chart), Point{0, 0}) == 6.0);
+  const ChartIngestAudit audit = auditChartIngest(chart);
+  CHECK(audit.mixedDepthSegments == 1);
+  REQUIRE(audit.conflicts.size() == 1);
+  CHECK(audit.conflicts[0].shared == SharedFeature::Sounding);
+  CHECK(audit.conflicts[0].nodeDepth == 6.0);
+}
+
+// A contour vertex on a wall/coastline node carries the wall dry-side depth (shallower than charted
+// water depth) and names the wall as the cause.
+LL_TEST(cdt_input_shared_wall_resolves_to_dry_side_depth)
+{
+  SparseChart chart;
+  Contour c;
+  c.level = 10.0;
+  c.segments = {Segment{Point{0, 0}, Point{10, 0}}};
+  chart.contours = {c};
+  Wall wall;
+  wall.type = WallType::Quay;
+  wall.drySideHeightM = 3.0;
+  wall.line = {Point{0, 0}, Point{0, 10}};
+  chart.walls = {wall};
+  CHECK(depthAt(cdtInputFromChart(chart), Point{0, 0}) == -3.0);
+  const ChartIngestAudit audit = auditChartIngest(chart);
+  CHECK(audit.mixedDepthSegments == 1);
+  REQUIRE(audit.conflicts.size() == 1);
+  CHECK(audit.conflicts[0].shared == SharedFeature::Wall);
+  CHECK(audit.conflicts[0].nodeDepth == -3.0);
+}
+
+// A zero-length charted segment is not a constraint; the audit counts it as degenerate instead of
+// letting it disappear.
+LL_TEST(cdt_input_audit_counts_degenerate_segment)
+{
+  SparseChart chart;
+  Contour c;
+  c.level = 10.0;
+  c.segments = {Segment{Point{5, 5}, Point{5, 5}}};
+  chart.contours = {c};
+  const CdtInput in = cdtInputFromChart(chart);
+  CHECK(in.constraints.empty());
+  const ChartIngestAudit audit = auditChartIngest(chart);
+  CHECK(audit.contourSegments == 1);
+  CHECK(audit.degenerateSegments == 1);
+  CHECK(audit.contourConstraints == 0);
+  CHECK(audit.uncommittedSegments == 0);
 }

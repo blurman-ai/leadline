@@ -6,12 +6,15 @@
 //   crossing_audit <chart>...          per-chart detail (first kDetail pairs) + provenance matrix
 //   crossing_audit --brief <chart>...  one line per chart: population number
 #include <algorithm>
+#include <cstdint>
 #include <cstdio>
 #include <map>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "chart_audit.h"
 #include "chart_quantizer.h"
 #include "chart_reader.h"
 #include "depare_contour.h"
@@ -133,6 +136,49 @@ ProvCount findCrossings(std::vector<TaggedSeg> &segs, const Quantizer &quant, bo
   return counts;
 }
 
+using PointKey = std::pair<std::int64_t, std::int64_t>;
+
+void printCause(const char *name, SharedFeature kind, const ChartIngestAudit &audit)
+{
+  std::set<PointKey> vertices;
+  const ContourDepthConflict *sample = nullptr;
+  for (const ContourDepthConflict &c : audit.conflicts)
+  {
+    if (c.shared != kind)
+    {
+      continue;
+    }
+    vertices.emplace(c.pos.x, c.pos.y);
+    sample = sample == nullptr ? &c : sample;
+  }
+  if (sample == nullptr)
+  {
+    std::printf("    allowed %-28s %5zu vertices\n", name, vertices.size());
+    return;
+  }
+  std::printf("    allowed %-28s %5zu vertices (e.g. contour %g at node %g, (%lld,%lld))\n", name, vertices.size(),
+              sample->contourLevel, sample->nodeDepth, static_cast<long long>(sample->pos.x),
+              static_cast<long long>(sample->pos.y));
+}
+
+void printIngestAudit(const SparseChart &chart)
+{
+  const ChartIngestAudit audit = auditChartIngest(chart);
+  std::printf("  charted contour segments: %d (constraints committed %d, degenerate dropped %d, uncommitted %d)\n",
+              audit.contourSegments, audit.contourConstraints, audit.degenerateSegments, audit.uncommittedSegments);
+  if (audit.mixedDepthSegments == 0)
+  {
+    std::printf("  mixed-depth contour segments: 0\n");
+    return;
+  }
+  std::printf("  mixed-depth contour segments: %d — ALLOWED: shared vertex carries a shallower feature depth\n",
+              audit.mixedDepthSegments);
+  std::printf("    the constraint is present; intermediate isobaths meet this charted edge at the junction\n");
+  printCause("shared contour-level junction", SharedFeature::ContourLevel, audit);
+  printCause("shared sounding", SharedFeature::Sounding, audit);
+  printCause("shared wall/coastline", SharedFeature::Wall, audit);
+}
+
 int auditChart(const std::string &path, bool brief)
 {
   const SparseChart chart = readChart(path);
@@ -159,6 +205,7 @@ int auditChart(const std::string &path, bool brief)
   {
     std::printf("    %-22s x %-22s %6d\n", kv.first.first.c_str(), kv.first.second.c_str(), kv.second);
   }
+  printIngestAudit(chart);
   return total;
 }
 

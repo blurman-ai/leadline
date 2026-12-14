@@ -2,10 +2,13 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <limits>
 #include <map>
+#include <set>
 #include <utility>
 #include <vector>
 
+#include "chart_audit.h"
 #include "depare_contour.h"
 
 namespace leadline
@@ -17,7 +20,8 @@ namespace
 using NodeIndex = std::map<std::pair<std::int64_t, std::int64_t>, int>;
 
 // Return index of node p, creating it on first occurrence (dedup by exact coordinate). A coordinate
-// shared with a sounding/contour is still a wall node: the wall owns the dry side of the vertical step.
+// shared with a sounding/contour/wall keeps one depth: the shallower value wins (shoal-safe and
+// independent of chart block order). It is still a wall node whenever any feature marks it so.
 int addNode(CdtInput &in, NodeIndex &idx, const Point &p, double d, bool isWall)
 {
   const auto key = std::make_pair(p.x, p.y);
@@ -25,6 +29,7 @@ int addNode(CdtInput &in, NodeIndex &idx, const Point &p, double d, bool isWall)
   if (it != idx.end())
   {
     in.wallNode[it->second] = in.wallNode[it->second] || isWall;
+    in.depth[it->second] = std::min(in.depth[it->second], d);
     return it->second;
   }
   const int id = static_cast<int>(in.nodes.size());
@@ -98,6 +103,166 @@ CdtInput cdtInputFromChart(const SparseChart &chart)
   }
   addWalls(in, idx, chart.walls);
   return in;
+}
+
+namespace
+{
+
+using PointKey = std::pair<std::int64_t, std::int64_t>;
+
+struct PointFeatures
+{
+  double minDepth = std::numeric_limits<double>::infinity();
+  double soundingDepth = std::numeric_limits<double>::infinity();
+  double wallDepth = std::numeric_limits<double>::infinity();
+  bool hasSounding = false;
+  bool hasWall = false;
+};
+
+PointKey pointKey(const Point &p) { return {p.x, p.y}; }
+
+void noteFeatureDepth(PointFeatures &f, double d) { f.minDepth = std::min(f.minDepth, d); }
+
+void collectFeatures(const SparseChart &chart, std::map<PointKey, PointFeatures> &features)
+{
+  for (const Sounding &s : chart.soundings)
+  {
+    PointFeatures &f = features[pointKey(s.pos)];
+    f.hasSounding = true;
+    f.soundingDepth = std::min(f.soundingDepth, s.depth);
+    noteFeatureDepth(f, s.depth);
+  }
+  for (const Contour &c : chart.contours)
+  {
+    for (const Segment &s : c.segments)
+    {
+      noteFeatureDepth(features[pointKey(s.a)], c.level);
+      noteFeatureDepth(features[pointKey(s.b)], c.level);
+    }
+  }
+  for (const Wall &w : chart.walls)
+  {
+    const double dryDepth = wallDryDepth(w);
+    for (const Point &p : w.line)
+    {
+      PointFeatures &f = features[pointKey(p)];
+      f.hasWall = true;
+      f.wallDepth = std::min(f.wallDepth, dryDepth);
+      noteFeatureDepth(f, dryDepth);
+    }
+  }
+}
+
+SharedFeature conflictCause(const PointFeatures &f, double level)
+{
+  if (f.hasWall && f.wallDepth == f.minDepth && f.wallDepth < level)
+  {
+    return SharedFeature::Wall;
+  }
+  if (f.hasSounding && f.soundingDepth == f.minDepth && f.soundingDepth < level)
+  {
+    return SharedFeature::Sounding;
+  }
+  return SharedFeature::ContourLevel;
+}
+
+using NodeMap = std::map<PointKey, int>;
+using EdgeSet = std::set<std::pair<int, int>>;
+
+NodeMap nodeIndexByPoint(const CdtInput &in)
+{
+  NodeMap out;
+  for (std::size_t i = 0; i < in.nodes.size(); ++i)
+  {
+    out.emplace(pointKey(in.nodes[i]), static_cast<int>(i));
+  }
+  return out;
+}
+
+EdgeSet constraintEdges(const CdtInput &in)
+{
+  EdgeSet out;
+  for (const ConstraintSegment &c : in.constraints)
+  {
+    const auto ends = std::minmax(c.u, c.v);
+    out.emplace(ends.first, ends.second);
+  }
+  return out;
+}
+
+bool segmentCommitted(const Segment &s, const NodeMap &nodes, const EdgeSet &edges)
+{
+  const auto a = nodes.find(pointKey(s.a));
+  const auto b = nodes.find(pointKey(s.b));
+  if (a == nodes.end() || b == nodes.end() || a->second == b->second)
+  {
+    return false;
+  }
+  const auto ends = std::minmax(a->second, b->second);
+  return edges.count({ends.first, ends.second}) != 0;
+}
+
+void addConflict(const Point &p, double level, const PointFeatures &f, std::set<std::pair<PointKey, double>> &seen,
+                 ChartIngestAudit &audit)
+{
+  if (f.minDepth == level || !seen.insert({pointKey(p), level}).second)
+  {
+    return;
+  }
+  audit.conflicts.push_back(ContourDepthConflict{p, level, f.minDepth, conflictCause(f, level)});
+}
+
+} // namespace
+
+struct SegmentAuditState
+{
+  const std::map<PointKey, PointFeatures> &features;
+  NodeMap nodes;
+  EdgeSet edges;
+  std::set<std::pair<PointKey, double>> seen;
+};
+
+void auditContourSegment(const Segment &s, double level, SegmentAuditState &st, ChartIngestAudit &audit)
+{
+  ++audit.contourSegments;
+  if (s.a == s.b)
+  {
+    ++audit.degenerateSegments;
+    return;
+  }
+  if (segmentCommitted(s, st.nodes, st.edges))
+  {
+    ++audit.contourConstraints;
+  }
+  else
+  {
+    ++audit.uncommittedSegments;
+  }
+  const PointFeatures &fa = st.features.at(pointKey(s.a));
+  const PointFeatures &fb = st.features.at(pointKey(s.b));
+  if (fa.minDepth != level || fb.minDepth != level)
+  {
+    ++audit.mixedDepthSegments;
+  }
+  addConflict(s.a, level, fa, st.seen, audit);
+  addConflict(s.b, level, fb, st.seen, audit);
+}
+
+ChartIngestAudit auditChartIngest(const SparseChart &chart)
+{
+  ChartIngestAudit audit;
+  std::map<PointKey, PointFeatures> features;
+  collectFeatures(chart, features);
+  const CdtInput in = cdtInputFromChart(chart);
+  SegmentAuditState st{features, nodeIndexByPoint(in), constraintEdges(in), {}};
+  for (const Contour &c : chart.contours)
+  {
+    for (const Segment &s : c.segments)
+    {
+      auditContourSegment(s, c.level, st, audit);
+    }
+  }
+  return audit;
 }
 
 } // namespace leadline
