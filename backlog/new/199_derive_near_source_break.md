@@ -7,6 +7,7 @@
 - Blocks: the smoothness axis of every shape verdict, #201
 - Touches: the #198 measurer, `kink_audit` (`phi_allow`), GLOSSARY, DECISIONS, tests/
 - Filed: 2026-12-14, split from #195
+- Method: `docs/RESEARCH_LOOP.md` "The iteration"; ledger in `backlog/glm/199/LEDGER.md`
 
 ## Goal
 BRIEF §0.1: a synthetic isobath is smooth everywhere except near a break of a source isobath, and *near*

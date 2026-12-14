@@ -6,6 +6,7 @@
 - Depends on: #198, #200 (#199 for the smoothness axis; without it, mark smoothness "unexcused breaks
   not separated")
 - Filed: 2026-12-14, split from #195
+- Method: `docs/RESEARCH_LOOP.md` "The iteration"; ledger in `backlog/glm/201/LEDGER.md`
 - Prior evidence: `backlog/glm/inverse_study/HANDOFF.md` in the archive branch `codex/195-inverse`, commit `c927e09` (history, not a plan;
   gate images there are gitignored and were not archived)
 

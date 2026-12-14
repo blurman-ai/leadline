@@ -21,6 +21,8 @@ a side goal, kept and sharpened only for what they teach about the product surfa
 
 ## The loop (one algorithm or parameter change per pass)
 
+The loop is the life of a mechanism across tickets; inside one ticket, work by **The iteration** below.
+
 ```
 0 CANDIDATE   literature digest in docs/refs → ALGO_WIKI verdict BEFORE code
               (cited-is-not-fitting checklist: which of OUR data does the method use/ignore
@@ -70,6 +72,63 @@ derived from the chart density (BRIEF §0.1) — never a hand-picked constant.
 whole grid / worst-per-cell / a scoreboard category / at-soundings CV. Verdicts from different
 populations do not contradict each other and must not be merged into one sentence without the
 scope. (mls and ct win on *disjoint* populations — measured 2026-07-17.)
+
+## The iteration (inside one ticket)
+
+How one ticket turns observations into hypotheses, tests and new hypotheses without burning tokens.
+The method is strong inference — rival hypotheses and a test that excludes some of them, repeated
+(Platt, J. R. (1964), *Strong inference*, Science 146(3642):347–353). The research state lives in a
+file, not in a chat: `backlog/glm/<ticket>/LEDGER.md` (template below).
+
+1. **Observe.** Read the ledger first. New questions come from three places: predictions that
+   failed, the measurer's worst-place list, and two ledger rows that cannot both be true. Before
+   forming a hypothesis, find one observation that is not already in a summary by querying the raw
+   output. Check words like "identical" against every field.
+2. **Hypothesize.** At least two rival hypotheses per question. Until the measurer has passed its own
+   checks (the measurer rule), one rival is always "the measurer or the sample is wrong".
+3. **Design.** Choose the cheapest contrast that separates the rivals. **Before running**, write into the
+   ledger what each rival predicts, the frozen sample, the промер command and the decision rule. If no
+   outcome would change what you do next, do not run it — redesign. Keep a fresh site or chart for
+   confirmation; never confirm on the case used to choose the explanation.
+4. **Run by script.** One control changed at a time, or a planned sweep: one command, one table. Keep the
+   raw output and the replay command. Read the summary and the worst places, not the raw dumps.
+5. **Judge.** Compare with the written predictions, inconvenient cases included. Each rival is refuted,
+   survives, or is inconclusive (say why). New hypotheses become new ledger rows.
+6. **Stop** when the ticket's question is answered at its scope, the day budget is spent, or a named
+   missing observation blocks progress. Record which, and rank what stays open.
+
+**One blind critic per conclusion.** A conclusion that goes into DECISIONS or ALGO_WIKI, or closes a
+ticket, gets one critic pass in a fresh context: the question, the raw data and the replay commands
+first, without the answer; its independent finding is recorded, then it sees the claim and tries to
+overturn it. A solo agent without a second context marks its review "self-review". One critic call,
+not a team.
+
+**Session economy.** Each iteration may be a short fresh session that reads the ledger. No long-running
+orchestrator carrying the whole history; no polling of a delegated agent — wait once with a long
+timeout. Sweeps cost compute, not tokens.
+
+Ledger template (`backlog/glm/<ticket>/LEDGER.md`):
+
+```markdown
+# LEDGER — #NNN <the ticket's question>
+
+Goal (from the ticket): …
+Frozen sample: <chart, level, site, sample hash>   Measurer: <tool @ commit>
+Budget: one agent-day, started <date time>
+
+## H1 — <hypothesis>
+- Rivals: H1a …; H1b — measurer or sample artifact
+- Predictions (written <time>, before the run): H1 → …; H1a → …; H1b → …
+- Test: <cheapest discriminating contrast>. Decision rule: …
+- Промер: `<command>` → raw: <path>
+- Result: <numbers as printed>
+- Verdict: refuted | survives | inconclusive — because …
+- Spawned: H4, H5
+- Critic: none | blind pass — reproduced | narrowed | failed
+
+## Open questions, ranked by the decision they affect
+1. …
+```
 
 ## Roles
 
