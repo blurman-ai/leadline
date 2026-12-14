@@ -89,6 +89,10 @@ const std::vector<ParamSpec> kSchema = {
     {"localRelaxSweeps", "--sched-local-relax-sweeps", "", "sweeps",
      "synchronous Jacobi sweeps of the in-loop relaxation per insertion", "project:200", "", ParamType::Int,
      ParamGroup::Scheduler, offsetof(SchedulerParams, localRelaxSweeps), 1.0, 100.0, false, 0.0, 0.0, 0.0, 0},
+    {"localRelaxTension", "--sched-local-relax-tension", "", "x",
+     "damped biharmonic correction added to each in-loop relaxation sweep (0 = harmonic elastic only)", "project:203",
+     "", ParamType::Double, ParamGroup::Scheduler, offsetof(SchedulerParams, localRelaxTension), 0.0, 10.0, false, 0.0,
+     0.0, 0.0, 0},
 
     {"depthPower", "--tension-power", "", "x",
      "explicit exponent of the depth-power solve when adaptive estimation is off", "P2", "Primary geomorphology",

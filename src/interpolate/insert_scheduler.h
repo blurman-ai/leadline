@@ -80,6 +80,9 @@ struct SchedulerParams
   bool localRelax = false;
   double localRelaxRadiusM = 250.0; // relaxation length: neighbourhood radius in world metres
   int localRelaxSweeps = 4;         // synchronous Jacobi sweeps per insertion
+  // #203 (opt-in): damped biharmonic correction added to each in-loop sweep, so the local elastic carries
+  // a contour's normal slope across a strip the way the global tension solve does. 0 = harmonic only.
+  double localRelaxTension = 0.0;
 };
 
 // Resolution score of a face: how far it exceeds the chart's own local scale.

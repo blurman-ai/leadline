@@ -87,8 +87,8 @@ struct CdtInput;
 struct P1Triangle;
 struct TinField;
 
-// One 1-ring neighbour of a live vertex with the inverse-distance weight of its edge (#200 local
-// relaxation). World metres, so the stencil is chart-scale rather than slot-order dependent.
+// One 1-ring neighbour of a live vertex with its relaxation weight (#200 local relaxation, mean-value
+// weights since #203). Dimensionless relative to the ring: only the ratios matter to the sweep.
 struct VertexNeighbour
 {
   int v = -1;
@@ -146,10 +146,15 @@ public:
   // Write the depth of an APPENDED vertex. Original chart vertices are pinned: the call returns false
   // and changes nothing. Used by the #200 local relaxation, never by a height-assignment shortcut.
   [[nodiscard]] bool setDepth(int v, double z);
-  // Barrier-guarded 1-ring of v with inverse-distance weights in world metres: wall break-lines and
-  // edges crossing the water/land sign are never blended through (#130 class). Deterministically
-  // ordered by neighbour coordinate, so a sweep over a stencil is relabelling-invariant.
-  [[nodiscard]] std::vector<VertexNeighbour> vertexNeighbours(int v) const;
+  // Barrier-guarded 1-ring of v: wall break-lines and edges crossing the water/land sign are never
+  // blended through (#130 class). Coordinate order, so a traversal is relabelling-invariant.
+  [[nodiscard]] std::vector<int> ringVertices(int v) const;
+  // Barrier-guarded 1-ring of v with its mean-value relaxation weights (Floater 2003), the angles taken
+  // in the metric the two axis scales define (grid units per world unit; equal scales are isotropic).
+  // Positive and linear-precise: sum_j w_j (p_j - p) = 0, so a sweep reproduces an affine surface exactly.
+  // Rings a barrier cut open (a sector reaches pi) fall back to inverse-distance weights.
+  // Deterministically ordered by neighbour coordinate, so a sweep over a stencil is relabelling-invariant.
+  [[nodiscard]] std::vector<VertexNeighbour> vertexNeighbours(int v, double scaleX, double scaleY) const;
 
   // Defined in .cpp: slot table + edge incidence. Named by the local helpers there.
   struct Impl;

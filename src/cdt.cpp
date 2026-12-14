@@ -1432,6 +1432,103 @@ double inverseDistanceM(const Point &a, const Point &b)
   return 1.0 / std::max(std::sqrt(dx * dx + dy * dy), 1e-6);
 }
 
+// Metric length in world metres: the chart's per-axis scales turn grid units into metres (task 133).
+double metricLenM(const Point &a, const Point &b, double scaleX, double scaleY)
+{
+  const double dx = static_cast<double>(a.x - b.x) / scaleX;
+  const double dy = static_cast<double>(a.y - b.y) / scaleY;
+  return std::max(std::hypot(dx, dy), 1e-6);
+}
+
+// One 1-ring member with its angle around the centre vertex, measured in world metric so the fan is the
+// real star rather than its grid-space image.
+struct RingVertex
+{
+  int v = -1;
+  double angle = 0.0;
+};
+
+// The barrier-guarded 1-ring in fan order: incident faces are walked, each contributes the two corners
+// blended through from v. A star whose neighbour was dropped (wall break-line / water<->land sign) is
+// still a fan order, just with a wide sector where the barrier sits.
+void fanOrderedRing(const LiveCdt::Impl &m, int v, double scaleX, double scaleY, std::vector<RingVertex> &out)
+{
+  const Point c = liveVertex(m, v);
+  out.clear();
+  for (const int slot : m.vFaces[static_cast<std::size_t>(v)])
+  {
+    const Triangle &t = m.tris[static_cast<std::size_t>(slot)];
+    for (const int w : {t.a, t.b, t.c})
+    {
+      if (w == v || !blendsThrough(m, v, w))
+      {
+        continue;
+      }
+      const Point p = liveVertex(m, w);
+      out.push_back(
+          RingVertex{w, std::atan2(static_cast<double>(p.y - c.y) / scaleY, static_cast<double>(p.x - c.x) / scaleX)});
+    }
+  }
+  // Angle order is the fan order of a simple star; the id breaks ties between coincident angles.
+  std::sort(out.begin(), out.end(), [](const RingVertex &a, const RingVertex &b)
+            { return a.angle != b.angle ? a.angle < b.angle : a.v < b.v; });
+  out.erase(std::unique(out.begin(), out.end(), [](const RingVertex &a, const RingVertex &b) { return a.v == b.v; }),
+            out.end());
+}
+
+// Mean-value weights (Floater 2003, *Mean value coordinates*, CAGD 20(1):19-27):
+// w_j = (tan(a_{j-1}/2) + tan(a_j/2)) / |v - p_j| with a_j the fan angle between consecutive ring vertices.
+// Positive by construction and linear-precise (sum_j w_j (p_j - v) = 0), so the relaxation reproduces an
+// affine surface exactly — the property the inverse-distance stencil lacks on an irregular ring (#203).
+// False means "not a proper star": a sector reaches pi (a barrier removed a neighbour) or the ring is too
+// small, and the caller keeps the inverse-distance stencil, which is what a wall-adjacent vertex had before.
+// Sector angles between consecutive ring neighbours, wrapped around the fan. False when a sector reaches pi
+// or is empty: the ring is then not a proper star (a barrier removed a neighbour) and has no mean-value form.
+bool ringSectors(const std::vector<RingVertex> &ring, std::vector<double> &sector)
+{
+  constexpr double kPi = 3.14159265358979323846;
+  const std::size_t n = ring.size();
+  sector.assign(n, 0.0);
+  for (std::size_t i = 0; i < n; ++i)
+  {
+    const double nextAngle = (i + 1 == n) ? ring[0].angle + 2.0 * kPi : ring[i + 1].angle;
+    const double gap = nextAngle - ring[i].angle;
+    if (gap <= 0.0 || gap >= kPi)
+    {
+      return false;
+    }
+    sector[i] = gap;
+  }
+  return true;
+}
+
+bool meanValueWeights(const LiveCdt::Impl &m, int v, double scaleX, double scaleY, std::vector<VertexNeighbour> &out)
+{
+  std::vector<RingVertex> ring;
+  fanOrderedRing(m, v, scaleX, scaleY, ring);
+  if (ring.size() < 3)
+  {
+    return false;
+  }
+  std::vector<double> sector;
+  if (!ringSectors(ring, sector))
+  {
+    return false;
+  }
+  const Point c = liveVertex(m, v);
+  const std::size_t n = ring.size();
+  out.clear();
+  out.reserve(n);
+  for (std::size_t i = 0; i < n; ++i)
+  {
+    const double tanPrev = std::tan(sector[(i + n - 1) % n] / 2.0);
+    const double tanNext = std::tan(sector[i] / 2.0);
+    out.push_back(
+        VertexNeighbour{ring[i].v, (tanPrev + tanNext) / metricLenM(c, liveVertex(m, ring[i].v), scaleX, scaleY)});
+  }
+  return true;
+}
+
 } // namespace
 
 int LiveCdt::originalVertexCount() const { return impl_->originalNodes; }
@@ -1446,15 +1543,30 @@ bool LiveCdt::setDepth(int v, double z)
   return true;
 }
 
-std::vector<VertexNeighbour> LiveCdt::vertexNeighbours(int v) const
+std::vector<int> LiveCdt::ringVertices(int v) const
 {
-  LL_PROFILE_SCOPE("live_cdt.vertex_neighbours");
+  LL_PROFILE_SCOPE("live_cdt.ring_vertices");
   std::vector<int> ids = incidentVertices(*impl_, v);
-  std::vector<VertexNeighbour> out;
+  std::vector<int> out;
   out.reserve(ids.size());
   for (const int w : ids)
   {
     if (blendsThrough(*impl_, v, w))
+    {
+      out.push_back(w);
+    }
+  }
+  return out;
+}
+
+std::vector<VertexNeighbour> LiveCdt::vertexNeighbours(int v, double scaleX, double scaleY) const
+{
+  LL_PROFILE_SCOPE("live_cdt.vertex_neighbours");
+  std::vector<VertexNeighbour> out;
+  if (!meanValueWeights(*impl_, v, scaleX, scaleY, out))
+  {
+    out.clear();
+    for (const int w : ringVertices(v))
     {
       out.push_back(VertexNeighbour{w, inverseDistanceM(liveVertex(*impl_, v), liveVertex(*impl_, w))});
     }

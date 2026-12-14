@@ -17,15 +17,18 @@ struct NodeBracket
   double hi = 0.0;
 };
 
-// BRIEF §1.1 step 3 as a local iteration instead of one global solve. The elastic is an
-// inverse-distance weighted Laplacian on the barrier-guarded 1-ring, swept synchronously (Briggs 1974,
-// *Machine contouring using minimum curvature*, Geophysics 39(1):39-48; Smith & Wessel 1990 as cited in
-// DECISIONS 2026-12-14). radiusM is the relaxation length in world metres, so the support follows the
-// chart's own scale rather than a hop count.
+// BRIEF §1.1 step 3 as a local iteration instead of one global solve. The elastic is a mean-value weighted
+// Laplacian on the barrier-guarded 1-ring (Floater 2003, *Mean value coordinates*, CAGD 20(1):19-27), swept
+// synchronously (Briggs 1974, *Machine contouring using minimum curvature*, Geophysics 39(1):39-48; Smith &
+// Wessel 1990 as cited in DECISIONS 2026-12-14). Mean-value weights are positive and linear-precise, so the
+// stencil reproduces a plane exactly; #203 replaced the inverse-distance weights that biased the GR4APP12
+// interior 15-41 m shallow (#201). radiusM is the relaxation length in world metres, so the support follows
+// the chart's own scale rather than a hop count.
 struct LocalRelaxParams
 {
-  double radiusM = 250.0; // neighbourhood radius of one relaxation (world m), the relaxation length
-  int sweeps = 4;         // synchronous Jacobi sweeps per insertion
+  double radiusM = 250.0;    // neighbourhood radius of one relaxation (world m), the relaxation length
+  int sweeps = 4;            // synchronous Jacobi sweeps per insertion
+  double tensionOmega = 0.0; // #203 opt-in: damped biharmonic correction per sweep (0 = harmonic elastic only)
 };
 
 // Summed over the insertion loop; ballMax is the largest single neighbourhood seen.

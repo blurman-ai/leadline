@@ -332,3 +332,204 @@ LL_TEST(local_relax_canonical_surface_has_no_global_solve_and_keeps_isobath_inva
   CHECK(iso.danglingInteriorEnds == 0);
   CHECK(iso.isobathOnLand == 0);
 }
+
+// ---------------------------------------------------------------------------------------------------
+// #203 — linear precision of the relaxation stencil.
+//
+// The elastic is a weighted average of the 1-ring, so it reproduces a plane only if its weights satisfy
+// sum_j w_j (p_j - p_i) = 0. On a uniform grid the inverse-distance weights do that by symmetry; on the
+// irregular rings a real CDT produces they do not, and #201 measured the resulting shallow bias
+// (15-41 m) pushing the GR4APP12 100 m contour ~1020 m off truth. Both cases below fail on 1/d weights.
+
+namespace
+{
+
+// Deterministic irregular lattice: a jittered square grid, so the 1-rings are non-uniform by
+// construction and no wall/land barrier interferes.
+std::vector<Point> jitteredLattice(int n, int step)
+{
+  static const int kJitter[49] = {0,  17,  -23, 9,   -31, 4,  -14, 26,  -8,  12, 21,  -19, 6,  30,  -27, 2,  -11,
+                                  15, -33, 8,   19,  -5,  29, -21, 13,  -27, 1,  24,  -16, 22, 7,   -9,  31, -2,
+                                  18, -30, 5,   -20, 27,  -6, 11,  -25, 3,   20, -13, 6,   28, -18, 10};
+  std::vector<Point> out;
+  for (int j = 0; j < n; ++j)
+  {
+    for (int i = 0; i < n; ++i)
+    {
+      const int k = (j * n + i) % 49;
+      out.push_back(Point{1000 + i * step + kJitter[k], 1000 + j * step + kJitter[(k + 23) % 49]});
+    }
+  }
+  return out;
+}
+
+// A plane the relaxation must reproduce exactly: z = ax + by + c, in metres over grid metres.
+double planeDepth(const Point &p) { return 0.031 * static_cast<double>(p.x) - 0.022 * static_cast<double>(p.y) + 47.0; }
+
+// Free nodes strictly inside live faces, on the plane, so a linear-precision stencil has nothing to change.
+std::vector<int> seedFreeNodesOnPlane(LiveCdt &mesh, int wanted)
+{
+  static const int kOffsets[9][2] = {{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, -1}, {1, -1}, {-1, 1}};
+  std::vector<int> created;
+  TopologyChange change;
+  for (int face = 0; face < mesh.faceCount() && static_cast<int>(created.size()) < wanted; ++face)
+  {
+    const Triangle t = mesh.face(face);
+    const Point a = mesh.vertex(t.a);
+    const Point b = mesh.vertex(t.b);
+    const Point c = mesh.vertex(t.c);
+    const Point centre{(a.x + b.x + c.x) / 3, (a.y + b.y + c.y) / 3};
+    for (const auto &off : kOffsets)
+    {
+      const Point q{centre.x + off[0], centre.y + off[1]};
+      if (!strictlyInsideTriangle(a, b, c, q))
+      {
+        continue;
+      }
+      const int node = mesh.insert(q, planeDepth(q), face, change);
+      if (node >= 0)
+      {
+        created.push_back(node);
+        break;
+      }
+    }
+  }
+  return created;
+}
+
+} // namespace
+
+// The stencil identity itself: on a barrier-free irregular ring the weights must annihilate every affine
+// function. This is the property the relaxation loop depends on, checked without running a sweep.
+LL_TEST(local_relax_stencil_is_linear_precise)
+{
+  CdtInput in;
+  for (const Point &p : jitteredLattice(7, 100))
+  {
+    in.nodes.push_back(p);
+    in.depth.push_back(planeDepth(p));
+    in.wallNode.push_back(false);
+  }
+  LiveCdt mesh(in);
+  const std::vector<int> free = seedFreeNodesOnPlane(mesh, 8);
+  REQUIRE(!free.empty());
+  const Quantizer q = metresQ();
+  double worst = 0.0;
+  int checked = 0;
+  for (const int v : free)
+  {
+    const std::vector<VertexNeighbour> ring = mesh.vertexNeighbours(v, q.scaleX(), q.scaleY());
+    if (ring.size() < 3)
+    {
+      continue;
+    }
+    const Point p = mesh.vertex(v);
+    double mx = 0.0;
+    double my = 0.0;
+    for (const VertexNeighbour &nb : ring)
+    {
+      const Point w = mesh.vertex(nb.v);
+      mx += nb.weight * static_cast<double>(w.x - p.x);
+      my += nb.weight * static_cast<double>(w.y - p.y);
+    }
+    worst = std::max(worst, std::max(std::abs(mx), std::abs(my)));
+    ++checked;
+  }
+  REQUIRE(checked > 0);
+  std::fprintf(stderr, "  local_relax stencil linear precision: checked=%d worst=%.3e\n", checked, worst);
+  CHECK(worst < 1e-9);
+}
+
+// The whole sweep on the plane: every free height stays where the plane put it, to machine precision.
+LL_TEST(local_relax_keeps_an_affine_surface_unchanged)
+{
+  CdtInput in;
+  for (const Point &p : jitteredLattice(9, 100))
+  {
+    in.nodes.push_back(p);
+    in.depth.push_back(planeDepth(p));
+    in.wallNode.push_back(false);
+  }
+  const int originals = static_cast<int>(in.nodes.size());
+  LiveCdt mesh(in);
+  const std::vector<int> free = seedFreeNodesOnPlane(mesh, 24);
+  REQUIRE(!free.empty());
+  const std::vector<NodeBracket> brackets =
+      uniformBrackets(static_cast<std::size_t>(mesh.vertexCount()), true, -10000.0, 10000.0);
+  const Quantizer q = metresQ();
+  LocalRelaxer relaxer(mesh, q, brackets, originals);
+  double worst = 0.0;
+  for (const int seed : free)
+  {
+    const std::vector<double> before = depthsOf(mesh);
+    CHECK(relaxer.relax(seed, LocalRelaxParams{400.0, 8}).calls == 1);
+    for (const int v : free)
+    {
+      worst = std::max(worst, std::abs(mesh.depth(v) - before[static_cast<std::size_t>(v)]));
+    }
+  }
+  std::fprintf(stderr, "  local_relax affine surface: free=%zu worst_shift=%.3e m\n", free.size(), worst);
+  CHECK(worst < 1e-9);
+}
+
+// #203 opt-in tension keeps the same guarantee: the biharmonic term vanishes on an affine surface too
+// (u = 0 and its own Laplacian = 0), so a plane is still a fixed point of the sweep with the term on.
+LL_TEST(local_relax_tension_keeps_an_affine_surface_unchanged)
+{
+  CdtInput in;
+  for (const Point &p : jitteredLattice(9, 100))
+  {
+    in.nodes.push_back(p);
+    in.depth.push_back(planeDepth(p));
+    in.wallNode.push_back(false);
+  }
+  const int originals = static_cast<int>(in.nodes.size());
+  LiveCdt mesh(in);
+  const std::vector<int> free = seedFreeNodesOnPlane(mesh, 24);
+  REQUIRE(!free.empty());
+  const std::vector<NodeBracket> brackets =
+      uniformBrackets(static_cast<std::size_t>(mesh.vertexCount()), true, -10000.0, 10000.0);
+  const Quantizer q = metresQ();
+  LocalRelaxer relaxer(mesh, q, brackets, originals);
+  double worst = 0.0;
+  for (const int seed : free)
+  {
+    const std::vector<double> before = depthsOf(mesh);
+    CHECK(relaxer.relax(seed, LocalRelaxParams{400.0, 8, 0.5}).calls == 1);
+    for (const int v : free)
+    {
+      worst = std::max(worst, std::abs(mesh.depth(v) - before[static_cast<std::size_t>(v)]));
+    }
+  }
+  std::fprintf(stderr, "  local_relax affine surface (tension 0.5): free=%zu worst_shift=%.3e m\n", free.size(), worst);
+  CHECK(worst < 1e-9);
+}
+
+// The tension term must not amplify: a 10 m offset inside the ball shrinks and stays bounded over many
+// sweeps (an unbounded 4th-order Jacobi would run away to the bracket edge within ~8 sweeps).
+LL_TEST(local_relax_tension_is_stable_under_a_perturbation)
+{
+  CdtInput in;
+  for (const Point &p : jitteredLattice(9, 100))
+  {
+    in.nodes.push_back(p);
+    in.depth.push_back(planeDepth(p));
+    in.wallNode.push_back(false);
+  }
+  const int originals = static_cast<int>(in.nodes.size());
+  LiveCdt mesh(in);
+  const std::vector<int> free = seedFreeNodesOnPlane(mesh, 24);
+  REQUIRE(!free.empty());
+  const int spike = free.front();
+  REQUIRE(mesh.setDepth(spike, planeDepth(mesh.vertex(spike)) + 10.0));
+  const std::vector<NodeBracket> brackets =
+      uniformBrackets(static_cast<std::size_t>(mesh.vertexCount()), true, -10000.0, 10000.0);
+  const Quantizer q = metresQ();
+  LocalRelaxer relaxer(mesh, q, brackets, originals);
+  const LocalRelaxStats stats = relaxer.relax(spike, LocalRelaxParams{400.0, 32, 0.5});
+  const double offset = mesh.depth(spike) - planeDepth(mesh.vertex(spike));
+  std::fprintf(stderr, "  local_relax tension perturbation: start=10.0 end=%.4f m written=%d clamps=%d\n", offset,
+               stats.written, stats.clamped);
+  CHECK(offset < 10.0);
+  CHECK(std::abs(offset) < 10.0);
+}

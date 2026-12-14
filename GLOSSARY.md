@@ -158,6 +158,33 @@ CLAUDE.md §1). Expands as new concepts emerge.
   are journalled `GroupDropped` and must be re-proposed on the new TIN. No atomic group insertion
   exists. *Project rule (#153).*
 
+## In-loop local relaxation (#200, #203)
+
+- **Elastic (relaxation stencil)** — the weighted average a free vertex is pulled to by its barrier-guarded
+  1-ring: `z_i <- sum_j w_ij z_j / sum_j w_ij`, clamped into the chart bracket. Swept synchronously
+  (Jacobi) over a metric ball around the insertion, so the settle is independent of vertex order.
+  *Briggs 1974, "Machine contouring using minimum curvature", Geophysics 39(1):39-48.*
+- **Relaxation length** — the radius in world metres of the ball one insertion relaxes (not a hop count),
+  so the support follows the chart's own scale. *Project term (#200).*
+- **Linear precision** — a stencil property: `sum_j w_j (p_j - p_i) = 0`, so the weighted average of any
+  affine surface `z = ax + by + c` equals the vertex's own height and the relaxation leaves a plane
+  untouched. *Floater 2003 (mean-value coordinates) and Bobenko & Springborn 2007 (cotangent weights) both
+  carry it; plain inverse-distance weights do not on a non-uniform ring.*
+- **Mean-value weights** — `w_j = (tan(a_{j-1}/2) + tan(a_j/2)) / |p_i - p_j|` with `a_j` the fan angle at
+  `p_i` between consecutive ring neighbours. Positive on any simple ring (so the average cannot leave the
+  convex hull of the ring — a maximum principle) and linear-precise. The default in-loop elastic since
+  `#203`. *Floater, M. S. (2003), "Mean value coordinates", Computer Aided Geometric Design 20(1):19-27.*
+- **Cotangent weights** — `w_ij = (cot a + cot b)/2` from the two angles opposite edge `ij`; the standard
+  discrete Laplace-Beltrami weight, linear-precise, non-negative only on a Delaunay star. Used by the
+  global tensioned solve; not by the in-loop sweep (a constrained contour edge can make it negative).
+  *Bobenko, A. I. & Springborn, B. A. (2007), "A Discrete Laplace-Beltrami Operator for Simplicial
+  Surfaces", DCG 38(4):740-756.*
+- **Opt-in tension term (`localRelaxTension`)** — a damped biharmonic correction added to each in-loop
+  sweep: `u_i = (L z)_i / W_i`, `c_i = (L u)_i / W_i`, `z_i <- z_i + omega c_i`. It carries a contour's
+  normal slope across a strip the way the global tensioned solve does; `omega = 0` (the default) is the
+  plain harmonic elastic. *Smith & Wessel 1990 tensioned-spline energy (Geophysics 55(3):293-305),
+  adapted to the 1-ring.*
+
 ## Project
 
 - **Sparse-source trick** — extract coarse contours + sparse soundings from dense DTM (this is INPUT), set dense DTM aside as

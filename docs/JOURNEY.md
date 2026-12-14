@@ -3258,3 +3258,23 @@ negative belongs to the current allocation/integration path, not yet to the mono
   had changed (an extra `n1` field shifted every value by one for part of the session).
 - **Lesson recorded.** A comparison that decides a verdict ("opposite ends") gets computed and printed, not
   inferred from a chart average; and a table pasted into a ledger is regenerated from its TSV by a script.
+
+## 2026-12-14 — #203: the in-loop elastic was `1/d`
+
+- **The in-loop elastic was `1/d`, and `1/d` does not reproduce a plane (`#203`, 2026-12-14).** #201 found
+  the #200 `--sched-local-relax` surface *worse* than `naive` on GR4APP12 (crop `refMax` 1021 vs 965 m) and
+  blamed the inverse-distance weights; the fix looked like a weight swap. **What the swap is worth:** mean
+  value weights (Floater 2003) cut the frozen-site numbers hard — `unexc50 17 → 6`, `maxUnexc10 145.3° →
+  87.7°`, crop mean/p95 `253.0/696.8 → 230.9/589.9 m`, bracket clamps `4.56M → 2.60M`, max in-loop shift
+  `180.9 → 63.4 m` — and halve the shallow bias at the 50→200 m trough (`55.9 → 60.8 m` against a `68.3 m`
+  global-solve reference). **What it is not worth:** `refMax` stays at 989 m (naive 965) because that maximum
+  is the NE embayment where no height evidence exists, and a false `< 100 m` dip at x ≈ 30100–30150 produces
+  two spurious 100 m crossings that the weights do not touch — the `1/d` run has the same dip.
+- **A biharmonic term added to a 1-ring Jacobi sweep is two orders of magnitude too weak.** Implemented as
+  opt-in `localRelaxTension`: `u = (Lz)/W`, `c = (Lu)/W`, `z += omega c`. It is linear-precise and stable
+  (tested on a plane and on a 10 m perturbation), it changes the site by 0.7 m of `refMax` and makes
+  smoothness worse at `omega = 0.5`. Reason: `c/u = O(h²k²)` — 65 m edges against a 3.7 km strip give
+  ~1e-3, and `omega` is capped near 0.5 by the 1D stability bound `cos k + omega sin^4(k/2) ∈ [-1,1]`.
+  Carrying a contour slope locally needs a small biharmonic *solve* over the ball, not a damped step.
+  Lesson recorded: "add the global solver's 4th-order term to the local sweep" is not a plug-in — check the
+  discretisation's scale against the term it is meant to modulate before running the site.

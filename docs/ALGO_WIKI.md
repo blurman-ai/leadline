@@ -35,6 +35,7 @@ reason recorded) · **CONCEPT-SHELF** (transferable idea, not yet used) · **CRO
 | HSS-2003 shortest-distance profile | Hormann-Spinello-Schröder 2003 | ADOPT-AS-PRIOR (between contours); REJECTED as sounding-blind composite | soundings stay first-class anchors |
 | Strip Hormann densification #146/#147 | Hormann-Spinello-Schröder 2003 + strip relaxation | EXPERIMENTAL OPT-IN ONLY | corpus-worse as default (1.050); best knobs corpus-neutral (1.003) |
 | Greedy edge-split + immediate local relaxation | local angular defect / DT edge split | REOPENED 2026-12-14 (insert → local repair → local relax is the fixed surface model, BRIEF §1.1) | old REJECTED rested on Band-5 RMSE only (geomean 1.0010), which is a guard; no shape verdict exists yet |
+| Mean-value elastic in the in-loop relaxation (#203) | Floater 2003 (mean value coordinates) | ADOPTED-ADAPTED; inverse distance kept as the barrier fallback | linear precision (`sum w_j (p_j-p_i)=0`) is what a weighted average needs to reproduce a plane; `1/d` only has it on a symmetric ring. GR4APP12 hidden 100 m: `unexc50 17→6`, `maxUnexc10 145.3°→87.7°`, clamps `4.56M→2.60M`, max shift `180.9→63.4 m`. Negative: the opt-in damped biharmonic correction is `O(h^2 k^2)` of the harmonic term and cannot carry a slope |
 | Canonical insertion scheduler (#153): living candidates on a live CDT | Lawson 1977; Sloan 1993; Lee–Lin 1986 | ADOPTED-ADAPTED as infrastructure, out of the default | benefit = isobath-error area removed; P1 coarse faces benefit 0; ears first by defect |
 | Powell-Sabin C1 quadratic | Powell-Sabin 1977 | REJECTED, implementation deleted | no callers; measured crease 7.4° vs P1 0.6° |
 | Contour correspondence + slope-line profiles | Hormann 2003 + | PLANNED (092/091) | — |
@@ -314,6 +315,27 @@ depth prior. A surface-preserving midpoint split is itself a P1 no-op. The extra
 was removed after the negative verdict to avoid another experimental insertion path; commit `c562fbb`
 preserves the invariant-tested scaffold if a future height-source experiment needs it. Промер:
 `backlog/glm/greedy_edge_split/corpus152/summary.tsv`.
+
+## Mean-value elastic in the in-loop relaxation (#203 — adopted)
+
+The #200 in-loop elastic averaged the barrier-guarded 1-ring with `1/d` weights. A weighted average
+reproduces a plane only with linear-precise weights (`sum_j w_j (p_j - p_i) = 0`), which `1/d` is only on
+a symmetric ring; on real CDT rings it pulls each height toward the densest part of the ring, i.e. the
+shallow contour. **Adopted:** mean-value weights (Floater 2003) — positive on any simple ring, linear
+precise, no Delaunay requirement (a constrained contour edge can make cotangent weights negative, which
+is why Bobenko & Springborn's cotangent weight is used by the global solve and not here). Inverse distance
+stays as the fallback for a ring a wall/land barrier cut open.
+
+**Measured (frozen GR4APP12 hidden 100 m, budget 32768, r 1000 m / 32 sweeps):** `unexc50 17 → 6`,
+`maxUnexc10 145.3° → 87.7°`, crop `ref→rec` mean/p95 `253.0/696.8 → 230.9/589.9 m`, bracket clamps
+`4 557 258 → 2 601 971`, max in-loop shift `180.87 → 63.40 m`; the section's 50→200 m trough goes
+`55.9 → 60.8 m` against a `68.3 m` global-solve reference (bias halved, not removed). **Negative inside
+the same ticket:** a damped biharmonic correction added to the sweep (opt-in `localRelaxTension`) is
+`O(h^2 k^2)` of the harmonic defect and cannot carry a contour slope — measured no positional change
+(`989.1 → 989.8 m`) and worse smoothness at `omega = 0.5`; a real local biharmonic *solve* over the ball
+remains untested. Промер: `data-local/inverse203/` (`run_site.sh`, `crossband_bench --holdout 100` +
+`iso_quality --chart GR4APP12.chart --holdout 100 --bbox 26807.44,32365.42,34807.44,40365.42`),
+recorded in DECISIONS 2026-12-14.
 
 ## Canonical adaptive insertion scheduler (#153): living candidates on the current TIN
 

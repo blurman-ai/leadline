@@ -332,7 +332,7 @@ void InsertScheduler::relaxTouched(int seed)
     return;
   }
   LocalRelaxer relaxer(mesh_, quant_, brackets_, originalNodeCount_);
-  const LocalRelaxParams relaxing{params_.localRelaxRadiusM, params_.localRelaxSweeps};
+  const LocalRelaxParams relaxing{params_.localRelaxRadiusM, params_.localRelaxSweeps, params_.localRelaxTension};
   accumulateRelaxStats(stats_.relax, relaxer.relax(seed, relaxing));
 }
 

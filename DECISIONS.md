@@ -2763,3 +2763,78 @@ numbers on the promoted default (`d2f8651`, interval 1.0 m, cap 50 m) are in
 **Public sources.** No new geometric method: even-odd point-in-polygon (standard), uniform-bucket spatial
 hashing, the ring/support verdict is a measurement rule over the chart, and the break verdict reuses the
 `#199` derived-near field (DECISIONS 2026-12-14).
+
+## 2026-12-14 — in-loop elastic gets mean-value (linear-precise) weights (`#203`)
+
+**Decision.** `LiveCdt::vertexNeighbours` now returns **mean-value weights** instead of `1/d` for the #200
+in-loop relaxation (`src/cdt.cpp`, `src/interpolate/local_relax.*`). A barrier-free vertex whose neutral
+ring reproduces as a proper star uses
+
+`w_j = (tan(a_{j-1}/2) + tan(a_j/2)) / |p_i - p_j|`, with `a_j` the fan angle at `p_i` between consecutive
+ring neighbours in world metric (the chart's per-axis scales, task 133);
+
+a ring a wall/land barrier cut open (a sector reaches `pi`), or a ring with fewer than three neighbours,
+keeps the previous inverse-distance stencil — that is the wall-adjacent case and behaves exactly as
+before. `LiveCdt::ringVertices` is the unweighted barrier-guarded ring, so the relaxation ball is walked
+without building weights. The opt-in `localRelaxTension` (`--sched-local-relax-tension`, default `0.0`)
+adds a damped biharmonic correction to each in-loop sweep; measured, it does not move the answer and stays
+off (see below). The product default is untouched (#161): `localRelax` is still opt-in.
+
+**Reason.** The sweep is a weighted average of the 1-ring, so it reproduces a plane only if its weights
+satisfy `sum_j w_j (p_j - p_i) = 0` (linear precision). `1/d` satisfies that only on a symmetric ring; on
+the irregular rings a real constrained CDT produces it pulls each interior height toward the densest part
+of its ring — the densely digitized shallow contour — which is the shallow bias #201 measured
+(15–41 m across the GR4APP12 50–200 m strip, `4 557 258` bracket clamps, max shift `180.87 m`).
+
+**Evidence (frozen GR4APP12 hidden 100 m site, `#201` Site 2; `ref_sample_hash=588d4595e7573a40`,
+`--holdout 100 --sample-step 25`, crop `[26807.44,32365.42,34807.44,40365.42]`, `budget=32768
+--sched-width 0.025 --sched-spacing-width 0.02 --no-sched-profile`; raw:
+`data-local/inverse203/`; "with answer", BRIEF §7).**
+
+| run | in-loop relax | `unexc50` | `maxUnexc10` | crop `ref→rec` mean/p95/max (m) | clamps / max shift |
+|---|---|---:|---:|---|---|
+| `naive` | — | 13 | 132.04° | 164.9 / 520.5 / **964.9** | — |
+| before, `1/d` | r 1000 m, 32 sweeps | 17 | 145.28° | 253.0 / 696.8 / 1021.3 | 4 557 258 / 180.87 m |
+| after, mean-value | r 1000 m, 32 sweeps | **6** | **87.72°** | 230.9 / 589.9 / 989.1 | **2 601 971 / 63.40 m** |
+| after, mean-value | r 250 m, 4 sweeps (product defaults) | 7 | 77.83° | **223.8 / 571.1** / 988.5 | 25 636 / 66.17 m |
+| after, mean-value | r 2000 m, 64 sweeps | 8 | 85.99° | 231.3 / 590.0 / 989.2 | 16 916 746 / 63.37 m |
+| after + tension 0.1 | r 1000 m, 32 sweeps | 6 | 93.21° | 230.8 / 589.9 / 989.1 | 3 682 303 / 66.26 m |
+| after + tension 0.5 | r 1000 m, 32 sweeps | 10 | 117.97° | 230.1 / 589.8 / 989.8 | 4 439 805 / 62.61 m |
+| global canonical | (no in-loop relax) | 1 | 51.60° | 102.5 / 288.3 / 393.5 | — |
+
+1D section `(29500, 37209) → (31800, 37209)` (`--holdout-section`), depth at the 50→200 m trough:
+`1/d` `55.9 m` at x=30650 vs `68.3 m` global and `60.8 m` mean-value — the shallow bias halves
+(12.4 → 7.5 m) but is not removed.
+
+**What the weight change did not fix (measured, not excused).** Three things survive: (a) the crop `refMax`
+is still worse than `naive` (989.1 vs 964.9) and that maximum sits at `(31508, 37124)` — the NE embayment
+`#201` already named unreachable without a slope-carrying term (global solve: 393.5 m there); (b) a false
+`< 100 m` dip at `x ≈ 30100–30150` (98.9 m) still produces two spurious 100 m crossings
+(`30115.6 / 30146.3` vs the single global crossing at `30469.6`), unchanged by the weights (the `1/d` run
+has the same dip at `99.1–99.8 m`); (c) every ball size from 250 m to 2000 m and 4 to 64 sweeps lands
+within 0.3 % of that same `refMax`. So the residual is not a weight artefact: it needs either a
+slope-carrying term that a harmonic 1-ring elastic cannot supply, or the proposal heights themselves.
+Follow-up filed for the dip and the embayment.
+
+**Why the biharmonic term cannot supply it here.** The damped correction `z_i += omega * (L M^-1 L z)_i`
+is `O(h^2 k^2)` of the harmonic defect for seabed features of wavenumber `k` on edges `h` — on this site
+`h ≈ 65 m`, `k ≈ 1/(3.7 km)`, so the term is ~3 orders of magnitude below the term it is meant to
+modulate, and raising `omega` to compensate breaks the 1D stability bound (`omega <= 0.5`, tested). A
+local biharmonic *solve* over the ball (a small dense system, not a Jacobi step) is the real form; that is
+not a one-day change and is filed as follow-up. The flag stays because it is tested (affine fixed point
+and bounded perturbation), and turning it on is documented as an experiment, never a promotion.
+
+**Rollback condition.** `meanValueWeights` returning `false` restores the inverse-distance stencil for
+every vertex in one line; take it if a hold-out gate or a real chart shows the mean-value stencil worse
+on shape. The canonical params hash moved `bcc1e7a8df3f9fe6 → 8ecb13160243d72b` only because a declared
+scheduler field was added (`localRelaxTension = 0.0`); the surface the hash names is unchanged.
+
+**Public sources.** Floater, M. S. (2003), *Mean value coordinates*, Computer Aided Geometric Design
+20(1):19–27, DOI `10.1016/S0167-8396(03)00002-5` (weights, positivity, linear precision). Bobenko, A. I.
+& Springborn, B. A. (2007), *A Discrete Laplace–Beltrami Operator for Simplicial Surfaces*, Discrete &
+Computational Geometry 38(4):740–756, DOI `10.1007/s00454-007-9006-1` (cotangent weights; positive only on
+a Delaunay star, which a constrained contour edge breaks — hence mean value in the loop). Smith, W. H. F.
+& Wessel, P. (1990), *Gridding with continuous curvature splines in tension*, Geophysics 55(3):293–305,
+DOI `10.1190/1.1442837` (the tensioned-biharmonic energy the opt-in correction is adapted from). Briggs,
+I. C. (1974), *Machine contouring using minimum curvature*, Geophysics 39(1):39–48 (the swept relaxation
+the loop already cited).
