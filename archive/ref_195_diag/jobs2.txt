@@ -1,0 +1,9 @@
+new_GR4APP12 GR4APP12__GR5V6K03 --
+old_GR4APP12 GR4APP12__GR5V6K03 -- --no-tension-ref-originals
+newwarp_GR4APP12 GR4APP12__GR5V6K03 -- --sched-profile-warp
+new_JP44MONC JP44MONC__JP54MONC --
+old_JP44MONC JP44MONC__JP54MONC -- --no-tension-ref-originals
+newwarp_JP44MONC JP44MONC__JP54MONC -- --sched-profile-warp
+new_US3EC08M US3EC08M__US5BALAD --
+old_US3EC08M US3EC08M__US5BALAD -- --no-tension-ref-originals
+newwarp_US3EC08M US3EC08M__US5BALAD -- --sched-profile-warp

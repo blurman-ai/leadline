@@ -1,0 +1,21 @@
+XB axes objective=shape(hidden_isobath,iso_eye,flat_census) guard=rmse(tripwire=+2%,stratified) rule=shape_first
+DIAG init-vs-trueP1 free=4096 miss=0 init_departs=3242 mean_abs=0.1979 max_abs=2.6445
+DIAG effPower=1.352479 adaptive=1
+DIAG pcg iters=250 free=4096 r0=179.367 rN=0.0182321 rN/r0=0.000101647 rN/b=0.00314376
+DIAG final audit: nonP1_vs_reference=3492 coplanar_vs_reference=604 nonP1_vs_trueP1=3361 of 4096
+XB surface method=canonical detail=inserted 4096: coarse-topo 3964, hormann-topo 32, pocket-topo 100, tension-heights nonP1 3492/4096, coplanar-p1 604, closedct 16/100, clamps 734/0, wall-nodes 3268, height-src dean 3962/coarse-p1 2/hormann 32/closed-pocket 100
+XB pair=data-local/crossband_typed/JP44MONC.chart->data-local/crossband_typed/JP54MONC.chart variant=canonical levels=6 absent_iso=0
+XB surf nodes=21847 originals=17751 growth=1.231 wall_s=2.03
+XB flat faces=13633 total=43618
+XB snd n=0 in_hull=0 mean_abs=nan rmse=nan p95_abs=nan p95_over=nan max_over=nan
+XB snd_bracketed n=0 mean_abs=nan rmse=nan p95_over=nan
+XB snd_unbracketed n=0 mean_abs=nan
+XB depare_clamp n=0 n_in=0 rmse_raw=0.000 rmse_clamped=0.000 lifts=0 ceilings=0 p95_over_raw=0.000 p95_over_clamped=0.000
+XB guard affected_m=150 affected_n=0 affected_rmse=nan unaffected_n=0 unaffected_rmse=nan
+DIAG init-vs-trueP1 free=4096 miss=0 init_departs=3244 mean_abs=0.2680 max_abs=5.6838
+DIAG effPower=1.319697 adaptive=1
+DIAG pcg iters=250 free=4096 r0=126.247 rN=0.0321151 rN/r0=0.000254382 rN/b=0.0130287
+DIAG final audit: nonP1_vs_reference=3490 coplanar_vs_reference=606 nonP1_vs_trueP1=3321 of 4096
+XB holdout level=5.0 l1=2.0 l2=10.0 strip=1 reach_m=4626.8 recon_br_n=5868 recon_br_mean=117.791 recon_br_p95=463.894 recon_un_n=4163 recon_un_mean=259.350 ref_br_n=7433 ref_br_mean=94.810 ref_br_p95=300.932 steiner=4096 oracle_n=0 oracle_skipped=0 oracle_spacing_m=0.000 oracle_depth=0.000000
+XB holdout_iso comps=16 tiny=0 turn_deg=28.18 ref_comps=74 ref_tiny=0 ref_turn_deg=11.52
+TIME wall=4.13 rss=73808

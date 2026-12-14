@@ -1,0 +1,12 @@
+ctl -- 
+warm0 -- --tension-warm 0
+pcg60 -- --tension-pcg 60
+pcg1000 -- --tension-pcg 1000
+warp -- --sched-profile-warp
+p1r LL_DIAG_P1RESET=1 -- 
+p1r_warp LL_DIAG_P1RESET=1 -- --sched-profile-warp
+soft1 -- --sched-profile-warp --tension-profile-warp-weight 1
+soft4 -- --sched-profile-warp --tension-profile-warp-weight 4
+nofc -- --tension-fc-normal 0
+nofc_warp -- --sched-profile-warp --tension-fc-normal 0
+p1r_nofc LL_DIAG_P1RESET=1 -- --tension-fc-normal 0

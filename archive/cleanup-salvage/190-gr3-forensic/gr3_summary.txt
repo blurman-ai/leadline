@@ -1,0 +1,16 @@
+window 32034.69683 47861.9538 40274.69683 56101.9538
+profile 32858.69683 48685.9538 39450.69683 55277.9538 len 9322.495803
+scheduler_inserted 1024 coarse 823 ears 201 pending 47485
+evidence bracket_violations 0 depare_clamped 3 depare_disjoint 0
+inserted_total 1024
+p1_exact_1e-9 566
+p1_diff_gt_0.01m 454
+p1_diff_gt_0.10m 442
+coarse_total 823
+coarse_diff_gt_0.01m 253
+flat_ear_total 201
+flat_ear_diff_gt_0.01m 201
+corridor_total 7
+corridor_diff_gt_0.01m 6
+max_abs_dz_m 100
+mean_abs_dz_m 2.206307443

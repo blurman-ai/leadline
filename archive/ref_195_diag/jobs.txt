@@ -1,0 +1,36 @@
+ctl GR4APP12 GR4APP12__GR5V6K03 --
+warm0 GR4APP12 GR4APP12__GR5V6K03 -- --tension-warm 0
+pcg60 GR4APP12 GR4APP12__GR5V6K03 -- --tension-pcg 60
+pcg1000 GR4APP12 GR4APP12__GR5V6K03 -- --tension-pcg 1000
+warp GR4APP12 GR4APP12__GR5V6K03 -- --sched-profile-warp
+p1r GR4APP12 GR4APP12__GR5V6K03 LL_DIAG_P1RESET=1 --
+p1r_warp GR4APP12 GR4APP12__GR5V6K03 LL_DIAG_P1RESET=1 -- --sched-profile-warp
+soft1 GR4APP12 GR4APP12__GR5V6K03 -- --sched-profile-warp --tension-profile-warp-weight 1
+soft4 GR4APP12 GR4APP12__GR5V6K03 -- --sched-profile-warp --tension-profile-warp-weight 4
+nofc GR4APP12 GR4APP12__GR5V6K03 -- --tension-fc-normal 0
+nofc_warp GR4APP12 GR4APP12__GR5V6K03 -- --sched-profile-warp --tension-fc-normal 0
+p1r_nofc GR4APP12 GR4APP12__GR5V6K03 LL_DIAG_P1RESET=1 -- --tension-fc-normal 0
+ctl JP44MONC JP44MONC__JP54MONC --
+warm0 JP44MONC JP44MONC__JP54MONC -- --tension-warm 0
+pcg60 JP44MONC JP44MONC__JP54MONC -- --tension-pcg 60
+pcg1000 JP44MONC JP44MONC__JP54MONC -- --tension-pcg 1000
+warp JP44MONC JP44MONC__JP54MONC -- --sched-profile-warp
+p1r JP44MONC JP44MONC__JP54MONC LL_DIAG_P1RESET=1 --
+p1r_warp JP44MONC JP44MONC__JP54MONC LL_DIAG_P1RESET=1 -- --sched-profile-warp
+soft1 JP44MONC JP44MONC__JP54MONC -- --sched-profile-warp --tension-profile-warp-weight 1
+soft4 JP44MONC JP44MONC__JP54MONC -- --sched-profile-warp --tension-profile-warp-weight 4
+nofc JP44MONC JP44MONC__JP54MONC -- --tension-fc-normal 0
+nofc_warp JP44MONC JP44MONC__JP54MONC -- --sched-profile-warp --tension-fc-normal 0
+p1r_nofc JP44MONC JP44MONC__JP54MONC LL_DIAG_P1RESET=1 -- --tension-fc-normal 0
+ctl US3EC08M US3EC08M__US5BALAD --
+warm0 US3EC08M US3EC08M__US5BALAD -- --tension-warm 0
+pcg60 US3EC08M US3EC08M__US5BALAD -- --tension-pcg 60
+pcg1000 US3EC08M US3EC08M__US5BALAD -- --tension-pcg 1000
+warp US3EC08M US3EC08M__US5BALAD -- --sched-profile-warp
+p1r US3EC08M US3EC08M__US5BALAD LL_DIAG_P1RESET=1 --
+p1r_warp US3EC08M US3EC08M__US5BALAD LL_DIAG_P1RESET=1 -- --sched-profile-warp
+soft1 US3EC08M US3EC08M__US5BALAD -- --sched-profile-warp --tension-profile-warp-weight 1
+soft4 US3EC08M US3EC08M__US5BALAD -- --sched-profile-warp --tension-profile-warp-weight 4
+nofc US3EC08M US3EC08M__US5BALAD -- --tension-fc-normal 0
+nofc_warp US3EC08M US3EC08M__US5BALAD -- --sched-profile-warp --tension-fc-normal 0
+p1r_nofc US3EC08M US3EC08M__US5BALAD LL_DIAG_P1RESET=1 -- --tension-fc-normal 0

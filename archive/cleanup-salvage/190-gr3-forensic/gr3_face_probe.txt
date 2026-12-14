@@ -1,0 +1,9 @@
+face 112560 centroid_world 35740.62224 51569.59856 depths 20 20 20
+edge 0 free 0 apex -1 apex_depth nan
+edge 1 free 1 apex 1921 apex_depth 34
+edge 2 free 1 apex 33787 apex_depth 20
+rung 2 bracket_ok 1 l1 20 l2 50 width_m 533.927441 raw_profile 30.8930387 median_sounding_spacing_m 730.2544001 guard_radius_m 730.2544001
+sounding index 2915 x 35966.10729 y 51105.69843 depth 20 dist_m 515.7972798 strip_prior 25.31385781 delta -5.313857813 veto 0
+sounding index 1921 x 36160.60309 y 51665.77162 depth 34 dist_m 430.8516741 strip_prior 25.22476789 delta 8.775232114 veto 1
+sounding index 1140 x 35340.37331 y 51695.47179 depth 26 dist_m 419.5751199 strip_prior 26.94233302 delta -0.9423330166 veto 0
+sounding index 835 x 35906.93047 y 52068.8502 depth 8.6 dist_m 526.2229864 strip_prior 24.21612062 delta -15.61612062 veto 1

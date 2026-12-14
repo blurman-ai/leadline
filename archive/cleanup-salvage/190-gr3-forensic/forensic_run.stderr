@@ -1,0 +1,3 @@
+headline_stage4 phase load+window        cpu=1.1s
+forensic190 inserted=1024 coarse=823 ears=201 p1_exact=566 diff_gt1cm=454 corridor=6/7
+WALL 57.65 CPU 88% RSS 109404

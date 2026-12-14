@@ -1,0 +1,23 @@
+XB axes objective=shape(hidden_isobath,iso_eye,flat_census) guard=rmse(tripwire=+2%,stratified) rule=shape_first
+DIAG init-vs-trueP1 free=4096 miss=0 init_departs=3195 mean_abs=0.1893 max_abs=2.4507
+DIAG P1RESET active: free-node initial heights replaced by original-TIN P1
+DIAG effPower=1.412052 adaptive=1
+DIAG pcg iters=250 free=4096 r0=221.407 rN=0.0546502 rN/r0=0.000246832 rN/b=0.00306504
+DIAG final audit: nonP1_vs_reference=3619 coplanar_vs_reference=477 nonP1_vs_trueP1=3619 of 4096
+XB surface method=canonical detail=inserted 4096: coarse-topo 3965, hormann-topo 31, pocket-topo 100, tension-heights nonP1 3619/4096, coplanar-p1 477, closedct 16/100, clamps 235/0, wall-nodes 3268, height-src dean 3963/coarse-p1 2/hormann 31/closed-pocket 100
+XB pair=data-local/crossband_typed/JP44MONC.chart->data-local/crossband_typed/JP54MONC.chart variant=canonical levels=6 absent_iso=0
+XB surf nodes=21847 originals=17751 growth=1.231 wall_s=1.95
+XB flat faces=13649 total=43618
+XB snd n=0 in_hull=0 mean_abs=nan rmse=nan p95_abs=nan p95_over=nan max_over=nan
+XB snd_bracketed n=0 mean_abs=nan rmse=nan p95_over=nan
+XB snd_unbracketed n=0 mean_abs=nan
+XB depare_clamp n=0 n_in=0 rmse_raw=0.000 rmse_clamped=0.000 lifts=0 ceilings=0 p95_over_raw=0.000 p95_over_clamped=0.000
+XB guard affected_m=150 affected_n=0 affected_rmse=nan unaffected_n=0 unaffected_rmse=nan
+DIAG init-vs-trueP1 free=4096 miss=0 init_departs=3181 mean_abs=0.2547 max_abs=5.6840
+DIAG P1RESET active: free-node initial heights replaced by original-TIN P1
+DIAG effPower=1.356053 adaptive=1
+DIAG pcg iters=250 free=4096 r0=157.295 rN=0.0373388 rN/r0=0.000237381 rN/b=0.00187561
+DIAG final audit: nonP1_vs_reference=3501 coplanar_vs_reference=595 nonP1_vs_trueP1=3501 of 4096
+XB holdout level=5.0 l1=2.0 l2=10.0 strip=1 reach_m=4636.1 recon_br_n=5854 recon_br_mean=117.306 recon_br_p95=458.224 recon_un_n=4190 recon_un_mean=265.182 ref_br_n=7433 ref_br_mean=94.611 ref_br_p95=300.622 steiner=4096 oracle_n=0 oracle_skipped=0 oracle_spacing_m=0.000 oracle_depth=0.000000
+XB holdout_iso comps=17 tiny=0 turn_deg=28.43 ref_comps=74 ref_tiny=0 ref_turn_deg=11.52
+TIME wall=3.90 rss=73092

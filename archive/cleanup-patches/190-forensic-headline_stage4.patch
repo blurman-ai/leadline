@@ -1,0 +1,436 @@
+diff --git a/tools/headline_stage4.cpp b/tools/headline_stage4.cpp
+index 1e8c3b6..85fbe4b 100644
+--- a/tools/headline_stage4.cpp
++++ b/tools/headline_stage4.cpp
+@@ -25,6 +25,9 @@
+ #include "dcel.h"
+ #include "densify.h"
+ #include "geomorph/confidence.h"
++#include "interpolate/depare_index.h"
++#include "interpolate/insert_generators.h"
++#include "interpolate/insert_scheduler.h"
+ #include "interpolate/sample.h"
+ #include "land_mask.h"
+ #include "params/param_schema.h"
+@@ -45,6 +48,8 @@ struct Args
+   std::string outPath;
+   std::string label = "case";
+   std::string surfaceName = surfaceMethodInfo(surface::kDefaultSurfaceMethod).name;
++  std::string forensicPrefix;
++  int forensicFace = -1;
+   double windowM = 8000.0;
+   double interval = 1.0;
+   double maxDepth = 50.0;
+@@ -145,6 +150,15 @@ bool parseArgs(int argc, char **argv, Args &a)
+       if (!take(a.surfaceName))
+         return false;
+     }
++    else if (arg == "--forensic-prefix")
++    {
++      if (!take(a.forensicPrefix))
++        return false;
++    }
++    else if (arg == "--forensic-face" && i + 1 < argc)
++    {
++      a.forensicFace = std::atoi(argv[++i]);
++    }
+     else if (arg == "--window-m" && i + 1 < argc)
+     {
+       a.windowM = std::atof(argv[++i]);
+@@ -170,7 +184,8 @@ void usage(const char *argv0)
+ {
+   std::fprintf(stderr,
+                "usage: %s --chart CHART (--truth-chart FINE.chart | --truth-grid TRUTH.grid) --out ROWS "
+-               "[--label NAME] [--surface canonical] [--window-m M] [--interval M] [--max-depth M]\n",
++               "[--label NAME] [--surface canonical] [--window-m M] [--interval M] [--max-depth M]\n"
++               "       [--forensic-prefix PREFIX] (forensic #190 rows only; no isobath slicing)\n",
+                argv0);
+ }
+ 
+@@ -647,6 +662,375 @@ void writeStats(std::ostream &out, const Counts &c, const SurfaceBuild &naive, c
+       << '\n';
+ }
+ 
++struct ProfileAxis
++{
++  double len = 0.0;
++  double ux = 0.0;
++  double uy = 0.0;
++};
++
++ProfileAxis axisOf(const Window &w)
++{
++  ProfileAxis a;
++  a.len = std::hypot(w.sx2 - w.sx1, w.sy2 - w.sy1);
++  a.ux = (w.sx2 - w.sx1) / a.len;
++  a.uy = (w.sy2 - w.sy1) / a.len;
++  return a;
++}
++
++std::pair<double, double> axisPosition(const Window &w, const ProfileAxis &a, double x, double y)
++{
++  const double dx = x - w.sx1;
++  const double dy = y - w.sy1;
++  return {dx * a.ux + dy * a.uy, dx * (-a.uy) + dy * a.ux};
++}
++
++struct CanonicalForensicRun
++{
++  TinField tin;
++  CdtInput input;
++  int originalNodeCount = 0;
++  SchedulerStats stats;
++  EvidenceStats evidence;
++  std::vector<AuditRow> inserted;
++};
++
++void writeFaceProbe(const std::string &path, const SparseChart &chart, const LiveCdt &mesh, int faceId);
++
++CanonicalForensicRun runCanonicalForensic(const SparseChart &chart, const std::string &facePath, int faceId)
++{
++  const CdtInput in = cdtInputFromChart(chart);
++  const SchedulerParams params;
++  ChartEvidence evidence(chart, in, params);
++  InsertScheduler sched(in, evidence.sources(), chart, params);
++  if (!facePath.empty() && faceId >= 0)
++  {
++    writeFaceProbe(facePath, chart, sched.mesh(), faceId);
++  }
++  sched.run();
++  CanonicalForensicRun out;
++  out.tin = sched.tin();
++  out.input = sched.input();
++  out.originalNodeCount = sched.originalNodeCount();
++  out.stats = sched.stats();
++  out.evidence = evidence.stats();
++  for (const AuditRow &row : sched.audit())
++  {
++    if (row.event == AuditEvent::Inserted)
++    {
++      out.inserted.push_back(row);
++    }
++  }
++  return out;
++}
++
++struct HeightCensus
++{
++  int total = 0;
++  int exact1e9 = 0;
++  int gt1cm = 0;
++  int gt10cm = 0;
++  int coarse = 0;
++  int coarseGt1cm = 0;
++  int ear = 0;
++  int earGt1cm = 0;
++  int corridor = 0;
++  int corridorGt1cm = 0;
++  double maxAbsDz = 0.0;
++  double sumAbsDz = 0.0;
++};
++
++void countHeight(const HeightCensus &c, std::ostream &out)
++{
++  out << "inserted_total " << c.total << '\n';
++  out << "p1_exact_1e-9 " << c.exact1e9 << '\n';
++  out << "p1_diff_gt_0.01m " << c.gt1cm << '\n';
++  out << "p1_diff_gt_0.10m " << c.gt10cm << '\n';
++  out << "coarse_total " << c.coarse << '\n';
++  out << "coarse_diff_gt_0.01m " << c.coarseGt1cm << '\n';
++  out << "flat_ear_total " << c.ear << '\n';
++  out << "flat_ear_diff_gt_0.01m " << c.earGt1cm << '\n';
++  out << "corridor_total " << c.corridor << '\n';
++  out << "corridor_diff_gt_0.01m " << c.corridorGt1cm << '\n';
++  out << "max_abs_dz_m " << c.maxAbsDz << '\n';
++  out << "mean_abs_dz_m " << (c.total > 0 ? c.sumAbsDz / c.total : 0.0) << '\n';
++}
++
++double probeProfileAt(const LevelLines &ll, const Point &p, double l1, double l2, bool c1)
++{
++  const HormannSample hs = hormannAt(ll, {static_cast<double>(p.x), static_cast<double>(p.y)}, l1, l2);
++  return hs.ok ? hormannPrior(hs, c1, false) : std::numeric_limits<double>::quiet_NaN();
++}
++
++void writeProbeSoundings(std::ostream &out, const SparseChart &chart, const Quantizer &q, const LevelLines &ll,
++                         const Point &p, double capM, double l1, double l2, bool c1)
++{
++  const strip_detail::SoundingGrid grid(chart.soundings, q, std::max(1.0, strip_detail::medianLinkM(cdtInputFromChart(chart), q)));
++  std::vector<strip_detail::SoundingEntry> near;
++  grid.collectWithin(p, capM, near);
++  const double gap = l2 - l1;
++  for (const strip_detail::SoundingEntry &e : near)
++  {
++    const double dist = strip_detail::worldLen(q, p.x - e.pos.x, p.y - e.pos.y);
++    const double prior = probeProfileAt(ll, e.pos, l1, l2, c1);
++    const double delta = e.depth - prior;
++    out << "sounding index " << e.index << " x " << q.toWorldX(e.pos.x) << " y " << q.toWorldY(e.pos.y) << " depth "
++        << e.depth << " dist_m " << dist << " strip_prior " << prior << " delta " << delta << " veto "
++        << (std::abs(delta) > 0.25 * gap ? 1 : 0) << '\n';
++  }
++}
++
++void writeFaceProbe(const std::string &path, const SparseChart &chart, const LiveCdt &mesh, int faceId)
++{
++  const Quantizer q(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
++  const LevelLines ll = buildLevelLines(chart);
++  const P1Triangle tri = mesh.faceP1(faceId);
++  const Point p = centroid(tri);
++  std::ofstream out(path);
++  out << std::setprecision(10);
++  out << "face " << faceId << " centroid_world " << q.toWorldX(p.x) << ' ' << q.toWorldY(p.y) << " depths " << tri.za
++      << ' ' << tri.zb << ' ' << tri.zc << '\n';
++  strip_detail::PocketEvidence ev;
++  for (int k = 0; k < 3; ++k)
++  {
++    const int apex = mesh.edgeFree(faceId, k) ? mesh.apexAcross(faceId, k) : -1;
++    const double z = apex >= 0 ? mesh.depth(apex) : std::numeric_limits<double>::quiet_NaN();
++    out << "edge " << k << " free " << mesh.edgeFree(faceId, k) << " apex " << apex << " apex_depth " << z << '\n';
++    ev.deeper = ev.deeper || (apex >= 0 && z > tri.za);
++    ev.shallower = ev.shallower || (apex >= 0 && z < tri.za);
++  }
++  const int rung = strip_detail::findLevelIndex(ll.levels, tri.za);
++  const strip_detail::Bracket b = strip_detail::flatBracket(rung, ev, ll.levels);
++  const double width = b.ok ? strip_detail::stripWidthM(ll, b.i1, b.i2, p, q) : 0.0;
++  const bool c1 = b.ok && b.i1 > 0 && b.i2 + 1 < static_cast<int>(ll.levels.size());
++  const double raw = b.ok ? probeProfileAt(ll, p, b.l1, b.l2, c1) : std::numeric_limits<double>::quiet_NaN();
++  const double spacing = strip_detail::medianSoundingSpacingM(chart.soundings, q);
++  const double cap = std::max(0.5 * width, spacing);
++  out << "rung " << rung << " bracket_ok " << b.ok << " l1 " << b.l1 << " l2 " << b.l2 << " width_m " << width
++      << " raw_profile " << raw << " median_sounding_spacing_m " << spacing << " guard_radius_m " << cap << '\n';
++  if (b.ok)
++  {
++    writeProbeSoundings(out, chart, q, ll, p, cap, b.l1, b.l2, c1);
++  }
++}
++
++HeightCensus writeForensicInsertions(const std::string &path, const SparseChart &chart, const TinField &naive,
++                                     const Dcel &naiveDcel, const CanonicalForensicRun &product, const Window &w,
++                                     const ProfileAxis &axis)
++{
++  const Quantizer q(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
++  std::ofstream out(path);
++  out << std::setprecision(10);
++  out << "seq\tkind\tx\ty\tz\tz_naive_p1\tdz\tbracket_lo\tbracket_hi\tbenefit\tpriority\talong_m\tperp_m\n";
++  HeightCensus c;
++  for (std::size_t i = 0; i < product.inserted.size(); ++i)
++  {
++    const AuditRow &r = product.inserted[i];
++    const Point gp{static_cast<std::int64_t>(std::llround(r.x)), static_cast<std::int64_t>(std::llround(r.y))};
++    const int face = locateFace(naiveDcel, gp, 0);
++    const double zn = face >= 0 ? baryDepth(naive, face, gp) : std::numeric_limits<double>::quiet_NaN();
++    const double dz = r.z - zn;
++    const double wx = q.originX() + r.x / q.scaleX();
++    const double wy = q.originY() + r.y / q.scaleY();
++    const auto [along, perp] = axisPosition(w, axis, wx, wy);
++    const bool ear = r.kind == InsertKind::FlatEar;
++    const bool gt1 = std::abs(dz) > 0.01;
++    ++c.total;
++    c.exact1e9 += std::abs(dz) <= 1e-9 ? 1 : 0;
++    c.gt1cm += gt1 ? 1 : 0;
++    c.gt10cm += std::abs(dz) > 0.10 ? 1 : 0;
++    c.coarse += ear ? 0 : 1;
++    c.coarseGt1cm += !ear && gt1 ? 1 : 0;
++    c.ear += ear ? 1 : 0;
++    c.earGt1cm += ear && gt1 ? 1 : 0;
++    c.corridor += along >= 3200.0 && along <= 5200.0 && std::abs(perp) <= 800.0 ? 1 : 0;
++    c.corridorGt1cm += along >= 3200.0 && along <= 5200.0 && std::abs(perp) <= 800.0 && gt1 ? 1 : 0;
++    c.maxAbsDz = std::max(c.maxAbsDz, std::abs(dz));
++    c.sumAbsDz += std::abs(dz);
++    out << i << '\t' << insertKindName(r.kind) << '\t' << wx << '\t' << wy << '\t' << r.z << '\t' << zn << '\t' << dz
++        << '\t' << r.bracketLo << '\t' << r.bracketHi << '\t' << r.benefitM << '\t' << r.priority << '\t' << along
++        << '\t' << perp << '\n';
++  }
++  return c;
++}
++
++void writeFaceColumns(std::ostream &out, const TinField &tin, int face, int originalCount)
++{
++  if (face < 0)
++  {
++    out << ",-1,-1,-1,nan,nan,nan,0";
++    return;
++  }
++  const Triangle t = tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
++  const auto z = [&](int v) { return tin.depth[static_cast<std::size_t>(v)]; };
++  const int inserted = (t.a >= originalCount) + (t.b >= originalCount) + (t.c >= originalCount);
++  out << ',' << t.a << ',' << t.b << ',' << t.c << ',' << z(t.a) << ',' << z(t.b) << ',' << z(t.c) << ',' << inserted;
++}
++
++void writeForensicProfile(const std::string &path, const SparseChart &chart, const TinField &naive,
++                          const TinField &product, int originalCount, const TruthBundle &truth, const Window &w,
++                          const ProfileAxis &axis)
++{
++  const Quantizer q(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
++  const Dcel naiveDcel = buildDcel(naive.ct);
++  const Dcel productDcel = buildDcel(product.ct);
++  const std::vector<bool> naiveLand = landFaceMask(naive, chart);
++  const std::vector<bool> productLand = landFaceMask(product, chart);
++  const std::vector<DeparePolygon> filtered = filterRedundantDepare(chart);
++  const DepareIndex depare(filtered, q, 100.0);
++  std::ofstream out(path);
++  out << std::setprecision(10);
++  out << "dist_m,wx,wy,z_naive,z_product,z_truth,depare_lo,depare_hi,face_n,face_p";
++  out << ",fn_a,fn_b,fn_c,fn_za,fn_zb,fn_zc,fn_inserted,fp_a,fp_b,fp_c,fp_za,fp_zb,fp_zc,fp_inserted\n";
++  for (double dist = 0.0; dist <= axis.len + 1e-9; dist += 10.0)
++  {
++    const double wx = w.sx1 + axis.ux * dist;
++    const double wy = w.sy1 + axis.uy * dist;
++    const Point gp = q.toGrid(wx, wy);
++    int faceN = -1;
++    int faceP = -1;
++    const auto zn = sampleSurface(naive, naiveDcel, naiveLand, q, wx, wy, faceN);
++    const auto zp = sampleSurface(product, productDcel, productLand, q, wx, wy, faceP);
++    const auto zt = sampleTruth(truth, wx, wy);
++    const std::optional<DepareRange> area = depare.containing(gp);
++    out << dist << ',' << wx << ',' << wy << ',';
++    writeNanOrValue(out, zn);
++    out << ',';
++    writeNanOrValue(out, zp);
++    out << ',';
++    writeNanOrValue(out, zt);
++    out << ',' << (area.has_value() ? area->zmin : std::numeric_limits<double>::quiet_NaN()) << ','
++        << (area.has_value() ? area->zmax : std::numeric_limits<double>::quiet_NaN()) << ',' << faceN << ',' << faceP;
++    writeFaceColumns(out, naive, faceN, originalCount);
++    writeFaceColumns(out, product, faceP, originalCount);
++    out << '\n';
++  }
++}
++
++bool nearDepression(const Window &w, const ProfileAxis &a, double x, double y)
++{
++  const auto [along, perp] = axisPosition(w, a, x, y);
++  return along >= 3000.0 && along <= 5400.0 && std::abs(perp) <= 1000.0;
++}
++
++void writeLocalSeg(std::ostream &out, const Window &w, const ProfileAxis &a, const char *source, const char *type,
++                   double level, double zmax, double ax, double ay, double bx, double by)
++{
++  const double mx = 0.5 * (ax + bx);
++  const double my = 0.5 * (ay + by);
++  if (!nearDepression(w, a, mx, my))
++  {
++    return;
++  }
++  const auto [along, perp] = axisPosition(w, a, mx, my);
++  out << source << '\t' << type << '\t' << level << '\t' << zmax << '\t' << ax << '\t' << ay << '\t' << bx << '\t' << by
++      << '\t' << along << '\t' << perp << '\n';
++}
++
++void writeLocalPoint(std::ostream &out, const Window &w, const ProfileAxis &a, const char *source, double x, double y,
++                     double z)
++{
++  if (!nearDepression(w, a, x, y))
++  {
++    return;
++  }
++  const auto [along, perp] = axisPosition(w, a, x, y);
++  out << source << "\tSOUNDING\t" << z << "\tnan\t" << x << '\t' << y << '\t' << x << '\t' << y << '\t' << along << '\t'
++      << perp << '\n';
++}
++
++void writeCoarseLocalEvidence(std::ostream &out, const SparseChart &chart, const Window &w, const ProfileAxis &a)
++{
++  const Quantizer q(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
++  for (const Contour &c : chart.contours)
++    for (const Segment &s : c.segments)
++    {
++      const auto pa = chartPointWorld(q, s.a.x, s.a.y);
++      const auto pb = chartPointWorld(q, s.b.x, s.b.y);
++      writeLocalSeg(out, w, a, "coarse", "CONTOUR", c.level, std::numeric_limits<double>::quiet_NaN(), pa[0], pa[1],
++                    pb[0], pb[1]);
++    }
++  for (const Sounding &s : chart.soundings)
++  {
++    const auto p = chartPointWorld(q, s.pos.x, s.pos.y);
++    writeLocalPoint(out, w, a, "coarse", p[0], p[1], s.depth);
++  }
++  for (const DeparePolygon &d : chart.depare)
++    for (const Segment &s : d.boundary)
++    {
++      const auto pa = chartPointWorld(q, s.a.x, s.a.y);
++      const auto pb = chartPointWorld(q, s.b.x, s.b.y);
++      writeLocalSeg(out, w, a, "coarse", "DEPARE", d.zmin, d.zmax, pa[0], pa[1], pb[0], pb[1]);
++    }
++  for (const Wall &wall : chart.walls)
++    for (std::size_t i = 1; i < wall.line.size(); ++i)
++    {
++      const auto pa = chartPointWorld(q, wall.line[i - 1].x, wall.line[i - 1].y);
++      const auto pb = chartPointWorld(q, wall.line[i].x, wall.line[i].y);
++      writeLocalSeg(out, w, a, "coarse", "WALL", 0.0, std::numeric_limits<double>::quiet_NaN(), pa[0], pa[1], pb[0],
++                    pb[1]);
++    }
++}
++
++void writeTruthLocalEvidence(std::ostream &out, const TruthBundle &truth, const Window &w, const ProfileAxis &a)
++{
++  if (truth.grid)
++  {
++    return;
++  }
++  for (const Contour &c : truth.chart.contours)
++    for (const Segment &s : c.segments)
++    {
++      const auto pa = truthPointCoarse(truth.chart, truth.affine, s.a.x, s.a.y);
++      const auto pb = truthPointCoarse(truth.chart, truth.affine, s.b.x, s.b.y);
++      writeLocalSeg(out, w, a, "truth", "CONTOUR", c.level, std::numeric_limits<double>::quiet_NaN(), pa[0], pa[1],
++                    pb[0], pb[1]);
++    }
++  for (const Sounding &s : truth.chart.soundings)
++  {
++    const auto p = truthPointCoarse(truth.chart, truth.affine, s.pos.x, s.pos.y);
++    writeLocalPoint(out, w, a, "truth", p[0], p[1], s.depth);
++  }
++}
++
++void writeForensicLocal(const std::string &path, const SparseChart &chart, const TruthBundle &truth, const Window &w,
++                        const ProfileAxis &a)
++{
++  std::ofstream out(path);
++  out << std::setprecision(10);
++  out << "source\ttype\tlevel_or_depth\tzmax\tax\tay\tbx\tby\talong_m\tperp_m\n";
++  writeCoarseLocalEvidence(out, chart, w, a);
++  writeTruthLocalEvidence(out, truth, w, a);
++}
++
++int runForensic(const Args &args, const SparseChart &chart, const TruthBundle &truth, const Window &window)
++{
++  const ProfileAxis axis = axisOf(window);
++  const TinField naive = buildChartTin(chart);
++  const Dcel naiveDcel = buildDcel(naive.ct);
++  const std::string prefix = args.forensicPrefix;
++  const CanonicalForensicRun product = runCanonicalForensic(chart, prefix + "_face_probe.txt", args.forensicFace);
++  const HeightCensus census =
++      writeForensicInsertions(prefix + "_insertions.tsv", chart, naive, naiveDcel, product, window, axis);
++  writeForensicProfile(prefix + "_profile.csv", chart, naive, product.tin, product.originalNodeCount, truth, window,
++                       axis);
++  writeForensicLocal(prefix + "_local_sources.tsv", chart, truth, window, axis);
++  std::ofstream summary(prefix + "_summary.txt");
++  summary << std::setprecision(10);
++  summary << "window " << window.x0 << ' ' << window.y0 << ' ' << window.x1 << ' ' << window.y1 << '\n';
++  summary << "profile " << window.sx1 << ' ' << window.sy1 << ' ' << window.sx2 << ' ' << window.sy2 << " len "
++          << axis.len << '\n';
++  summary << "scheduler_inserted " << product.stats.inserted << " coarse " << product.stats.insertedCoarse << " ears "
++          << product.stats.insertedEars << " pending " << product.stats.pending << '\n';
++  summary << "evidence bracket_violations " << product.evidence.bracketViolations << " depare_clamped "
++          << product.evidence.depareClamped << " depare_disjoint " << product.evidence.depareDisjoint << '\n';
++  countHeight(census, summary);
++  std::fprintf(stderr, "forensic190 inserted=%d coarse=%d ears=%d p1_exact=%d diff_gt1cm=%d corridor=%d/%d\n",
++               census.total, census.coarse, census.ear, census.exact1e9, census.gt1cm, census.corridorGt1cm,
++               census.corridor);
++  return 0;
++}
++
+ double nowSeconds()
+ {
+   return static_cast<double>(std::clock()) / CLOCKS_PER_SEC;
+@@ -664,6 +1048,10 @@ int run(const Args &args)
+   const TruthBundle truth = loadTruth(args, chart);
+   const Window window = chooseWindow(truth, args.windowM);
+   phase("load+window", clock0);
++  if (!args.forensicPrefix.empty())
++  {
++    return runForensic(args, chart, truth, window);
++  }
+   const SurfaceMethodInfo *info = findSurfaceMethod(args.surfaceName);
+   if (info == nullptr)
+   {

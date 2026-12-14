@@ -1,0 +1,46 @@
+XB axes objective=shape(hidden_isobath,iso_eye,flat_census) guard=rmse(tripwire=+2%,stratified) rule=shape_first
+DIAG init-vs-trueP1 free=4096 miss=0 init_departs=4094 mean_abs=20.3760 max_abs=252.6144
+DIAG effPower=1.200247 adaptive=1
+DIAG pcg iters=129 free=4096 r0=245.045 rN=4.39759e-10 rN/r0=1.7946e-12 rN/b=1.99238e-13
+DIAG final audit: nonP1_vs_reference=4082 coplanar_vs_reference=14 nonP1_vs_trueP1=4087 of 4096
+XB surface method=canonical detail=inserted 4096: coarse-topo 4079, hormann-topo 17, pocket-topo 0, tension-heights nonP1 4082/4096, coplanar-p1 14, closedct 0/0, clamps 8/0, wall-nodes 14711, height-src dean 4079/coarse-p1 0/hormann 17/closed-pocket 0
+XB pair=data-local/crossband_typed/GR4APP12.chart->data-local/crossband_typed/GR5V6K03.chart variant=canonical levels=10 absent_iso=0
+XB surf nodes=50566 originals=46470 growth=1.088 wall_s=4.87
+XB flat faces=28761 total=101082
+XB snd n=1794 in_hull=1794 mean_abs=5.502 rmse=8.132 p95_abs=17.967 p95_over=7.015 max_over=38.143
+XB snd_bracketed n=1790 mean_abs=5.514 rmse=8.141 p95_over=7.015
+XB snd_unbracketed n=4 mean_abs=0.493
+XB depare_clamp n=1794 n_in=1789 rmse_raw=8.132 rmse_clamped=7.996 lifts=82 ceilings=3 p95_over_raw=7.015 p95_over_clamped=7.173
+XB strata kind=dsnd bucket=0-100 n=380 rmse=5.271 mean_over=1.482 mean_under=-1.799 p95_over=11.524
+XB strata kind=dsnd bucket=100-250 n=759 rmse=8.554 mean_over=1.515 mean_under=-4.336 p95_over=17.644
+XB strata kind=dsnd bucket=250-500 n=567 rmse=8.765 mean_over=0.885 mean_under=-5.392 p95_over=11.942
+XB strata kind=dsnd bucket=500-1000 n=88 rmse=10.099 mean_over=0.256 mean_under=-6.834 p95_over=5.009
+XB strata kind=drung bucket=0-100 n=998 rmse=7.661 mean_over=1.656 mean_under=-3.537 p95_over=14.273
+XB strata kind=drung bucket=100-250 n=271 rmse=9.305 mean_over=1.285 mean_under=-5.450 p95_over=15.469
+XB strata kind=drung bucket=250-500 n=198 rmse=9.488 mean_over=0.717 mean_under=-5.811 p95_over=11.677
+XB strata kind=drung bucket=500-1000 n=174 rmse=9.247 mean_over=0.372 mean_under=-5.979 p95_over=7.925
+XB strata kind=drung bucket=>1000 n=153 rmse=5.044 mean_over=0.196 mean_under=-2.846 p95_over=3.455
+XB strata kind=slope bucket=0-1% n=1794 rmse=8.132 mean_over=1.247 mean_under=-4.255 p95_over=13.559
+XB strata kind=depth bucket=0-5 n=41 rmse=3.116 mean_over=0.856 mean_under=-1.390 p95_over=13.170
+XB strata kind=depth bucket=5-10 n=96 rmse=3.567 mean_over=1.291 mean_under=-1.360 p95_over=8.151
+XB strata kind=depth bucket=10-20 n=126 rmse=5.009 mean_over=1.385 mean_under=-2.467 p95_over=7.163
+XB strata kind=depth bucket=20-50 n=285 rmse=6.340 mean_over=1.559 mean_under=-2.960 p95_over=12.006
+XB strata kind=depth bucket=50-100 n=510 rmse=10.340 mean_over=1.696 mean_under=-5.657 p95_over=18.000
+XB strata kind=depth bucket=>100 n=736 rmse=8.064 mean_over=0.808 mean_under=-4.628 p95_over=11.677
+XB strata kind=dsteiner bucket=0-50 n=7 rmse=9.524 mean_over=5.220 mean_under=-3.837 p95_over=11.942
+XB strata kind=dsteiner bucket=50-150 n=69 rmse=8.484 mean_over=1.703 mean_under=-4.753 p95_over=12.464
+XB strata kind=dsteiner bucket=150-500 n=458 rmse=8.264 mean_over=1.612 mean_under=-3.905 p95_over=14.273
+XB strata kind=dsteiner bucket=>500 n=1260 rmse=8.055 mean_over=1.068 mean_under=-4.357 p95_over=12.006
+XB guard affected_m=150 affected_n=76 affected_rmse=8.585 unaffected_n=1718 unaffected_rmse=8.111
+XB worst_site k=1 err=-45.713 z=40.287 truth=86.000 wx=17491.9 wy=17631.0 drung=109 slope=0.0000 depare=50.0-100.0 near_snd=30.0@192m
+XB worst_site k=2 err=-44.867 z=227.133 truth=272.000 wx=20701.6 wy=22116.6 drung=650 slope=0.0000 depare=200.0-500.0 near_snd=208.0@447m
+XB worst_site k=3 err=-39.302 z=52.698 truth=92.000 wx=17717.2 wy=17431.2 drung=76 slope=0.0000 depare=50.0-100.0 near_snd=30.0@162m
+XB worst_site k=4 err=-38.758 z=220.242 truth=259.000 wx=20584.4 wy=21825.6 drung=447 slope=0.0000 depare=200.0-500.0 near_snd=208.0@304m
+XB worst_site k=5 err=+38.143 z=89.143 truth=51.000 wx=19321.8 wy=21711.7 drung=15 slope=0.0000 depare=50.0-100.0 near_snd=54.0@201m
+DIAG init-vs-trueP1 free=4096 miss=0 init_departs=4093 mean_abs=21.9846 max_abs=252.6144
+DIAG effPower=1.064029 adaptive=1
+DIAG pcg iters=138 free=4096 r0=99.1424 rN=5.04876e-10 rN/r0=5.09243e-12 rN/b=4.62638e-13
+DIAG final audit: nonP1_vs_reference=4079 coplanar_vs_reference=17 nonP1_vs_trueP1=4091 of 4096
+XB holdout level=100.0 l1=50.0 l2=200.0 strip=1 reach_m=3110.4 recon_br_n=7747 recon_br_mean=125.436 recon_br_p95=316.780 recon_un_n=5066 recon_un_mean=168.833 ref_br_n=10640 ref_br_mean=125.221 ref_br_p95=308.286 steiner=4096 oracle_n=0 oracle_skipped=0 oracle_spacing_m=0.000 oracle_depth=0.000000
+XB holdout_iso comps=12 tiny=0 turn_deg=27.15 ref_comps=19 ref_tiny=0 ref_turn_deg=14.46
+TIME wall=10.04 rss=132432

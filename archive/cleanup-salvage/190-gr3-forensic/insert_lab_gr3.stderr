@@ -1,0 +1,9 @@
+SCHED chart=data/enc/crossband/GR3CFQQK.chart budget=1024 inserted=1024 coarse=823 ears=201 generated=56040 regenerated=4063 invalidated=7531 group_dropped=0 pending=47485
+REJECT stale_owner=0 geometry=0 duplicate=0 bracket=1 land=3224 spacing=12001 no_height=0 sounding_guard=7866 no_scale=1
+EVIDENCE bracket_violations=0 depare_clamped=3 depare_disjoint=0
+INV originals_moved=0 inverted=0 bad_incidence=0 non_delaunay=0 missing_constraints=0
+INVISO levels=42 segments=584895 dangling_interior_ends=0 isobath_on_land=0
+SCALE median_link_m=26.9 chart_rungs=5.000000,10.000000,20.000000,50.000000,100.000000,200.000000
+OWNED step0 coarse_face=44982 flat_ear=124
+TIME build_s=19.999 run_s=2.534 check_s=7.073 faces=140204->142252
+WALL 29.76 CPU 99% RSS 138040

@@ -1,0 +1,35 @@
+XB axes objective=shape(hidden_isobath,iso_eye,flat_census) guard=rmse(tripwire=+2%,stratified) rule=shape_first
+XB surface method=canonical detail=inserted 4096: coarse-topo 4034, hormann-topo 62, pocket-topo 0, tension-heights nonP1 3959/4096, coplanar-p1 137, closedct 0/0, clamps 11/0, wall-nodes 37297, height-src dean 4034/coarse-p1 0/hormann 62/closed-pocket 0
+XB pair=data-local/crossband_typed/AU439145.chart->data-local/crossband_typed/AU5HAS01.chart variant=canonical levels=8 absent_iso=0
+XB surf nodes=283774 originals=279678 growth=1.015 wall_s=53.40
+XB flat faces=296969 total=567485
+XB snd n=417 in_hull=417 mean_abs=0.968 rmse=1.560 p95_abs=2.703 p95_over=1.444 max_over=2.843
+XB snd_bracketed n=289 mean_abs=1.138 rmse=1.815 p95_over=1.505
+XB snd_unbracketed n=128 mean_abs=0.585
+XB depare_clamp n=417 n_in=417 rmse_raw=1.560 rmse_clamped=1.311 lifts=15 ceilings=3 p95_over_raw=1.444 p95_over_clamped=1.447
+XB strata kind=dsnd bucket=0-100 n=83 rmse=0.800 mean_over=0.112 mean_under=-0.246 p95_over=0.976
+XB strata kind=dsnd bucket=100-250 n=226 rmse=1.777 mean_over=0.374 mean_under=-0.784 p95_over=1.867
+XB strata kind=dsnd bucket=250-500 n=108 rmse=1.513 mean_over=0.467 mean_under=-0.573 p95_over=2.150
+XB strata kind=drung bucket=0-100 n=267 rmse=1.712 mean_over=0.334 mean_under=-0.724 p95_over=1.600
+XB strata kind=drung bucket=100-250 n=107 rmse=1.164 mean_over=0.419 mean_under=-0.408 p95_over=2.641
+XB strata kind=drung bucket=250-500 n=41 rmse=1.450 mean_over=0.228 mean_under=-0.549 p95_over=1.541
+XB strata kind=drung bucket=500-1000 n=2 rmse=0.595 mean_over=0.421 mean_under=0.000 p95_over=0.842
+XB strata kind=slope bucket=0-1% n=417 rmse=1.560 mean_over=0.346 mean_under=-0.622 p95_over=1.867
+XB strata kind=depth bucket=0-5 n=184 rmse=0.903 mean_over=0.437 mean_under=-0.230 p95_over=1.300
+XB strata kind=depth bucket=5-10 n=75 rmse=2.378 mean_over=0.318 mean_under=-1.204 p95_over=2.641
+XB strata kind=depth bucket=10-20 n=158 rmse=1.668 mean_over=0.254 mean_under=-0.803 p95_over=2.497
+XB strata kind=dsteiner bucket=0-50 n=8 rmse=1.213 mean_over=0.432 mean_under=-0.403 p95_over=2.700
+XB strata kind=dsteiner bucket=50-150 n=30 rmse=1.371 mean_over=0.566 mean_under=-0.494 p95_over=2.843
+XB strata kind=dsteiner bucket=150-500 n=155 rmse=1.762 mean_over=0.294 mean_under=-0.774 p95_over=1.882
+XB strata kind=dsteiner bucket=>500 n=224 rmse=1.440 mean_over=0.350 mean_under=-0.542 p95_over=1.339
+XB guard affected_m=150 affected_n=38 affected_rmse=1.340 unaffected_n=379 unaffected_rmse=1.580
+XB records n=417 path=diag/corpus/AU439145__AU5HAS01.canonnewwarp.records.tsv
+XB worst_site k=1 err=-11.944 z=0.056 truth=12.000 wx=19947.6 wy=76424.4 drung=67 slope=0.0000 depare=12.0-12.0 near_snd=12.0@161m
+XB worst_site k=2 err=-9.600 z=0.000 truth=9.600 wx=18418.8 wy=73399.1 drung=34 slope=0.0000 depare=0.0-2.0 near_snd=-1.2@119m
+XB worst_site k=3 err=-7.400 z=5.000 truth=12.400 wx=18227.7 wy=74250.9 drung=38 slope=0.0000 depare=5.0-10.0 near_snd=-1.4@326m
+XB worst_site k=4 err=-6.523 z=1.177 truth=7.700 wx=20076.3 wy=76770.4 drung=31 slope=0.0000 depare=5.0-10.0 near_snd=12.0@210m
+XB worst_site k=5 err=-6.276 z=2.224 truth=8.500 wx=21370.3 wy=71866.0 drung=2 slope=0.0000 depare=5.0-10.0 near_snd=0.5@137m
+XB holdout level=5.0 l1=2.0 l2=10.0 strip=1 reach_m=706.9 recon_br_n=32888 recon_br_mean=147.177 recon_br_p95=634.552 recon_un_n=26711 recon_un_mean=238.963 ref_br_n=33304 ref_br_mean=59.823 ref_br_p95=191.431 steiner=4096 oracle_n=0 oracle_skipped=0 oracle_spacing_m=0.000 oracle_depth=0.000000
+XB holdout_iso comps=111 tiny=0 turn_deg=15.90 ref_comps=262 ref_tiny=0 ref_turn_deg=3.39
+XB holdout_plot path=diag/corpus/AU439145__AU5HAS01.canonnewwarp.plot
+TIME wall=92.37 rss=610792

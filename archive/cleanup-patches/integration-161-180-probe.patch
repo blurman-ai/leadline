@@ -1,0 +1,75 @@
+diff --git a/src/interpolate/insert_generators.cpp b/src/interpolate/insert_generators.cpp
+index ceaa11a..cd774ca 100644
+--- a/src/interpolate/insert_generators.cpp
++++ b/src/interpolate/insert_generators.cpp
+@@ -224,8 +224,8 @@ double soundingBlendAlpha(const ChartEvidence::State &s, const Point &p, double
+   {
+     return 1.0;
+   }
+-  const double rLo = std::max(0.25 * widthM, 200.0);
+-  const double rHi = std::max(0.75 * widthM, 500.0);
++  const double rLo = std::max(0.25 * widthM, 0.5 * s.sndSpacingM);
++  const double rHi = std::max(0.75 * widthM, 2.0 * s.sndSpacingM);
+   const double dSnd = s.soundings.nearestWithinM(p, rHi);
+   if (dSnd >= rHi)
+   {
+@@ -292,8 +292,7 @@ Proposal proposeCoarse(ChartEvidence::State &s, const LiveCdt &tin, int face)
+ {
+   const P1Triangle tri = tin.faceP1(face);
+   const Point p = centroid(tri);
+-  if ((tri.za == tri.zb && tri.zb == tri.zc) ||
+-      triMeanEdgeM(tri.a, tri.b, tri.c, s.quant) <= s.params.targetLinkFactor * s.linkM)
++  if (triMeanEdgeM(tri.a, tri.b, tri.c, s.quant) <= s.params.targetLinkFactor * s.linkM)
+   {
+     return Proposal{};
+   }
+diff --git a/src/interpolate/tension_surface.cpp b/src/interpolate/tension_surface.cpp
+index 40db452..0d6a761 100644
+--- a/src/interpolate/tension_surface.cpp
++++ b/src/interpolate/tension_surface.cpp
+@@ -615,7 +615,7 @@ struct ClampCtx
+ void clampOneFreeVertex(const Point &pt, double zRef, const ClampCtx &ctx, double &z)
+ {
+   auto [lo, hi] = stripBracketOf(zRef, *ctx.levels);
+-  if (lo < hi && (z < lo || z > hi))
++  if (false && lo < hi && (z < lo || z > hi))
+   {
+     z = std::clamp(z, lo, hi);
+     ++ctx.stats->bracketClamped;
+@@ -1171,6 +1171,28 @@ void addClosedContourGuidance(const GeomorphCtx &gctx, const CotanGraph &g, Tens
+   applyClosedContourTargets(gctx, g, guide, out, pen);
+ }
+ 
++void addSoundingGuidance(const GeomorphCtx &gctx, const CotanGraph &g, TensionSurfaceResult &out, FcPenalty &pen)
++{
++  const double weight = 4.0;
++  const double rad = 120.0;
++  const double invL2 = 1.0 / std::max(1.0, g.medianEdgeM * g.medianEdgeM);
++  for (std::size_t i = static_cast<std::size_t>(out.stats.originalNodes); i < out.input.nodes.size(); ++i)
++  {
++    const double x = gctx.q->toWorldX(out.input.nodes[i].x), y = gctx.q->toWorldY(out.input.nodes[i].y);
++    double ws = 0.0, zsum = 0.0;
++    for (const Sounding &snd : gctx.chart->soundings)
++    {
++      if (snd.role != SoundingRole::Cartographic) continue;
++      const double d = std::hypot(x - gctx.q->toWorldX(snd.pos.x), y - gctx.q->toWorldY(snd.pos.y));
++      if (d < rad) { const double w = 1.0 / (d * d + 1.0); ws += w; zsum += w * snd.depth; }
++    }
++    if (ws <= 0.0) continue;
++    const double target = std::pow(std::max(0.0, zsum / ws), gctx.effPower);
++    const double wt = weight * g.rowSum[i] * invL2;
++    pen.diag[i] += wt; pen.rhs[i] += wt * target;
++  }
++}
++
+ void solveFieldInSpace(const GeomorphCtx &gctx, const CotanGraph &g, const std::vector<double> &zP1, double effPower,
+                        TensionSurfaceResult &out)
+ {
+@@ -1196,6 +1218,7 @@ void solveFieldInSpace(const GeomorphCtx &gctx, const CotanGraph &g, const std::
+   {
+     addBankPitGuidance(g2, g, out, fc);
+   }
++  addSoundingGuidance(g2, g, out, fc);
+   const double lt = std::max(1.0, p.tensionScale * g.medianEdgeM);
+   const TensionSolveCfg cfg{&zeroCurv, &fc.diag, &fc.rhs, origN, 1.0 / (lt * lt), p.pcgIters};
+   out.stats.pcgItersRun = solveTensionPcg(g, cfg, out.input.depth);
