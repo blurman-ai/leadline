@@ -6,6 +6,7 @@
 #include <cstdio>
 
 #include "geomorph/confidence.h"
+#include "geomorph/wall_zdouble.h"
 #include "interpolate/sample.h"
 #include "seabed.h"
 #include "seabed_sampling.h"

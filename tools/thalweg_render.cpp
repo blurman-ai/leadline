@@ -13,6 +13,7 @@
 #include "cdt.h"
 #include "cdt_input.h"
 #include "chart_quantizer.h"
+#include "geomorph/wall_zdouble.h"
 #include "chart_reader.h"
 #include "geomorph/merge_tree.h"
 #include "geomorph/thalweg.h"

@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "chart.h"
+#include "chart_reader.h"
 #include "geomorph/feature_support.h"
 #include "quantizer.h"
 #include "validate/strip_bench.h"

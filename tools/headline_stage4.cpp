@@ -32,6 +32,7 @@
 #include "profile/profiler.h"
 #include "tin_build.h"
 #include "truth_field.h"
+#include "validate/iso_quality.h"
 #include "validate/isobath_invariants.h"
 
 using namespace leadline;
@@ -940,20 +941,69 @@ std::vector<std::array<std::array<double, 2>, 2>> sourceSegments(const SparseCha
 }
 
 std::vector<std::array<std::array<double, 2>, 2>> productSegments(const std::vector<IsoLevel> &isobaths,
-                                                                  const Window &w)
+                                                                  const Quantizer &q, const Window &w)
 {
   std::vector<std::array<std::array<double, 2>, 2>> out;
   for (const IsoLevel &lv : isobaths)
   {
     for (const IsoSeg &s : lv.segs)
     {
-      if (inWindow(w, 0.5 * (s.ax + s.bx), 0.5 * (s.ay + s.by)))
+      const std::array<double, 2> a = chartPointWorld(q, s.ax, s.ay);
+      const std::array<double, 2> b = chartPointWorld(q, s.bx, s.by);
+      if (inWindow(w, 0.5 * (a[0] + b[0]), 0.5 * (a[1] + b[1])))
       {
-        out.push_back({{{{s.ax, s.ay}}, {{s.bx, s.by}}}});
+        out.push_back({{a, b}});
       }
     }
   }
   return out;
+}
+
+// Crossings split by whether the two lines are at the same charted level: an isobath that touches its
+// own charted contour at a shared vertex is a marching-squares coincidence, not a contradiction.
+struct CrossingCounts
+{
+  long differentLevel = 0;
+  long sameLevel = 0;
+  std::vector<std::string> examples;
+};
+
+CrossingCounts countCrossingsByLevel(const std::vector<IsoLevel> &isobaths, const Quantizer &q,
+                                     const SparseChart &chart, const Window &w)
+{
+  CrossingCounts counts;
+  for (const Contour &c : chart.contours)
+  {
+    for (const Segment &cs : c.segments)
+    {
+      const std::array<double, 2> ca = chartPointWorld(q, cs.a.x, cs.a.y);
+      const std::array<double, 2> cb = chartPointWorld(q, cs.b.x, cs.b.y);
+      if (!inWindow(w, 0.5 * (ca[0] + cb[0]), 0.5 * (ca[1] + cb[1])))
+      {
+        continue;
+      }
+      for (const IsoLevel &lv : isobaths)
+      {
+        const bool same = std::abs(lv.level - c.level) < 1e-9;
+        for (const IsoSeg &ps : lv.segs)
+        {
+          const std::array<double, 2> pa = chartPointWorld(q, ps.ax, ps.ay);
+          const std::array<double, 2> pb = chartPointWorld(q, ps.bx, ps.by);
+          if (inWindow(w, 0.5 * (pa[0] + pb[0]), 0.5 * (pa[1] + pb[1])) && strictlyCross(pa, pb, ca, cb))
+          {
+            if (counts.examples.size() < 5)
+            {
+              counts.examples.push_back(std::to_string(lv.level) + "/" + std::to_string(c.level) + "@" +
+                                        std::to_string(0.5 * (pa[0] + pb[0])) + "," +
+                                        std::to_string(0.5 * (pa[1] + pb[1])));
+            }
+            (same ? counts.sameLevel : counts.differentLevel) += 1;
+          }
+        }
+      }
+    }
+  }
+  return counts;
 }
 
 long countCrossings(const std::vector<std::array<std::array<double, 2>, 2>> &subject,
@@ -1019,6 +1069,64 @@ void emitConfidenceDensity(std::ostream &out, const SparseChart &chart, const st
   out << "STATS conf_mean_empty " << (nEmpty > 0 ? sumEmpty / nEmpty : 0.0) << '\n';
 }
 
+// Smoothness by the project's own measurer (#198/#199): turning angle per 10 m sample, spikes above
+// 50 deg, and the unexcused share when the #199 source-break field is supplied — "smooth everywhere
+// except near a break of a source isobath" measured on the same window for both surfaces.
+struct SmoothStats
+{
+  std::size_t segments = 0;
+  std::size_t chains = 0;
+  int spikes50 = 0;
+  int unexcusedSpikes50 = 0;
+  double maxTurn10 = 0.0;
+  double maxUnexcusedTurn10 = 0.0;
+  double wiggleKm = 0.0;
+};
+
+SmoothStats measureSmoothness(const std::vector<IsoLevel> &isobaths, const IsoBreakField &field, const Quantizer &q,
+                              const Window &w)
+{
+  SmoothStats st;
+  for (const IsoLevel &lv : isobaths)
+  {
+    std::vector<WorldSegment2> segs;
+    for (const IsoSeg &s : lv.segs)
+    {
+      const std::array<double, 2> a = chartPointWorld(q, s.ax, s.ay);
+      const std::array<double, 2> b = chartPointWorld(q, s.bx, s.by);
+      if (inWindow(w, 0.5 * (a[0] + b[0]), 0.5 * (a[1] + b[1])))
+      {
+        segs.push_back(WorldSegment2{a[0], a[1], b[0], b[1]});
+      }
+    }
+    if (segs.size() < 2)
+    {
+      continue;
+    }
+    const IsoStrip strip = field.bracketStrip(lv.level);
+    const IsoQualityMetrics m = strip.valid() ? analyzeIsoQuality(segs, field, strip) : analyzeIsoQuality(segs);
+    st.segments += m.segmentCount;
+    st.chains += m.chainCount;
+    st.spikes50 += m.spikes50;
+    st.unexcusedSpikes50 += m.unexcusedSpikes50;
+    st.maxTurn10 = std::max(st.maxTurn10, m.maxTurn10);
+    st.maxUnexcusedTurn10 = std::max(st.maxUnexcusedTurn10, m.maxUnexcusedTurn10);
+    st.wiggleKm += m.wiggleKm;
+  }
+  return st;
+}
+
+void printSmoothness(std::ostream &out, const char *tag, const SmoothStats &st)
+{
+  out << "STATS smooth_" << tag << "_segments " << st.segments << '\n';
+  out << "STATS smooth_" << tag << "_chains " << st.chains << '\n';
+  out << "STATS smooth_" << tag << "_maxTurn10 " << st.maxTurn10 << '\n';
+  out << "STATS smooth_" << tag << "_spikes50 " << st.spikes50 << '\n';
+  out << "STATS smooth_" << tag << "_unexcused50 " << st.unexcusedSpikes50 << '\n';
+  out << "STATS smooth_" << tag << "_maxUnexcusedTurn10 " << st.maxUnexcusedTurn10 << '\n';
+  out << "STATS smooth_" << tag << "_wiggleKm " << st.wiggleKm << '\n';
+}
+
 void emitAudit(std::ostream &out, const SparseChart &chart, const SurfaceBuild &naive, const SurfaceBuild &product,
                const TruthBundle &truth, const ConfidenceField &confidence, const Window &w)
 {
@@ -1031,7 +1139,7 @@ void emitAudit(std::ostream &out, const SparseChart &chart, const SurfaceBuild &
 
   const Quantizer q(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
   const auto src = sourceSegments(chart, q, w);
-  const auto prod = productSegments(product.isobaths, w);
+  const auto prod = productSegments(product.isobaths, q, w);
   std::vector<std::array<std::array<double, 2>, 2>> walls;
   for (const Wall &wall : chart.walls)
   {
@@ -1044,7 +1152,21 @@ void emitAudit(std::ostream &out, const SparseChart &chart, const SurfaceBuild &
       walls.push_back({{a, b}});
     }
   }
+  IsoBreakField breakField;
+  breakField.build(isoLevelSegmentsFromChart(chart, q));
+  printSmoothness(out, "naive", measureSmoothness(naive.isobaths, breakField, q, w));
+  printSmoothness(out, "product", measureSmoothness(product.isobaths, breakField, q, w));
+  const CrossingCounts cross = countCrossingsByLevel(product.isobaths, q, chart, w);
   out << "STATS product_source_crossings " << countCrossings(prod, src) << '\n';
+  out << "STATS product_source_crossings_diff_level " << cross.differentLevel << '\n';
+  out << "STATS product_source_crossings_same_level " << cross.sameLevel << '\n';
+  for (const std::string &e : cross.examples)
+  {
+    out << "STATS product_source_crossings_example " << e << '\n';
+  }
+  const CrossingCounts naiveCross = countCrossingsByLevel(naive.isobaths, q, chart, w);
+  out << "STATS naive_source_crossings_diff_level " << naiveCross.differentLevel << '\n';
+  out << "STATS naive_source_crossings_same_level " << naiveCross.sameLevel << '\n';
   out << "STATS product_wall_crossings " << countCrossings(prod, walls) << '\n';
 
   const std::vector<GridSample> samples = sampleGrid(chart, naive, product, truth, confidence, w);

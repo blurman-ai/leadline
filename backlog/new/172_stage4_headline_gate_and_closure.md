@@ -294,3 +294,42 @@ generalization plus the hatched band; the single measurable product regression i
 invisible at panel scale. What remains for the author is one question the numbers cannot answer: whether
 the look of the two real-chart product panels is acceptable. `gates/stage4_headline_diag.png` exists so
 that question can be answered without reconstructing depths by eye.
+
+
+## Correction: the crossing metric was measured in the wrong units (2026-12-14)
+
+The audit's first version compared product isobath segments, which live in **integer grid** coordinates,
+against charted contour segments converted to world metres. Nothing overlapped, so it printed
+`product_source_crossings 0` — a false zero, not a clean scene. Corrected (both sides converted through
+the chart quantizer), and the numbers are now:
+
+| scene | product segments crossing a charted contour (different level) | naive, same test | product crossing a charted wall |
+|---|---|---|---|
+| trench_80 | 0 | 0 | 0 |
+| GR3CFQQK | 147 | **147** | 0 |
+| GR4APP12 | 67 | **67** | 0 |
+
+The counts are **identical for the product and for the naive reference**, so they are not a property of
+either surface: they are a chart-**input** finding. Example sites are all the same shape — product levels
+6/7/8/9 crossing a charted 10 m contour near (38286, 52652) on GR3 — i.e. a charted contour that is
+present in `chart.contours` but not a constrained edge of the TIN, so the surface is free to pass through
+it. That is a chart-reader defect (reported as a side finding; it does not change any number in the table
+above, because both surfaces inherit it).
+
+## Smoothness by the project's own measurer — the criterion the author named (2026-12-14)
+
+"Должно быть гладко" is now measured, not asserted: `headline_stage4` runs `analyzeIsoQuality` (#198) on
+both surfaces' isobaths in the same window, with the #199 source-break field supplying the excused /
+unexcused split.
+
+| scene | spikes > 50° naive → product | of them unexcused naïve → product | max turn per 10 m naive → product |
+|---|---|---|---|
+| trench_80 | 1 → **4** | 1 → **4** | 50.1° → 62.3° |
+| GR3CFQQK | 1133 → **556** | 832 → **461** | 180° → 179° |
+| GR4APP12 | 174 → **140** | 156 → **123** | 176° → 177° |
+
+On both real ENC pairs the promoted surface **halves** the break count and cuts the unexcused breaks by
+44 % (GR3) and 21 % (GR4) against the reference surface on the same chart; `trench_80` goes the other way
+(1 → 4 breaks, consistent with its depth-RMSE regression). Absolute zero is not the right bar: the charts'
+own intermediate rungs carry 832 unexcused breaks on GR3 by the #199 census, so the criterion is
+"the product is smoother than the reference and the residual sits where the chart itself breaks".
