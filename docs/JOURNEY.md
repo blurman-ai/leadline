@@ -3213,3 +3213,30 @@ height-source experiment cannot be evaluated by changing scheduler candidate hei
 soft-target diagnostic made the warp visible in final heights and improved several GR4 census reads, but
 simultaneously degraded hidden-rung shape (JP44 117.65→118.32 even at weight 1; GR4 118.75→125.44). The
 negative belongs to the current allocation/integration path, not yet to the monotone slope-line doctrine.
+
+## 2026-12-13 — #195: the zone-B "hinge-off gain" was an unconverged solver
+
+- **What was believed (2026-12-11/12, `backlog/glm/hinge_study/IDLE_TASK.md` §1).** In zone B of GR4APP12 the
+  hidden 100 m isobath deviates by 106 m. With dense nodes, every contour hinge released, FC 16 and
+  tensionScale 10 it scored 66 m, and the section crossed 100 m at s = 570 instead of 678 (truth 520). Three
+  causes were named: scheduler starvation on the shoulder, the contour hinge, the harmonic share.
+- **How it was caught.** Two oracle hinge sets that are each *worse* than the control in zone B (rings of level
+  ≥ 200 m: 159 m; rings of level ≤ 50 m: 109 m; control 102 m) added up to a "gain" (68 m). Geometry does not
+  do that; a solver does. One bench run makes two solves, and the holdout solve of every dense configuration
+  has a true relative residual above 1 at the product cap of 250 PCG iterations. At 5000 iterations: control
+  114 m, hinges released 194–208 m, spurious loops and a flat 50.0 m terrace on the section; the surface that
+  scored 66 m crosses 100 m at s = 1753. Between the 250- and the 5000-iteration control solves, 49 % of the
+  hidden-rung samples move by more than 5 m. With default nodes the solve is converged (records identical at
+  250 and 2500 iterations) and the committed hinge rule does not help there either.
+- **What survives.** Scheduler starvation is a true description (0 of 4096 nodes on the shoulder) and not a
+  cause: 13 nodes there make zone B 8 m worse, while the strip-profile heights are worth 8–11 m at the same
+  nodes. tensionScale 10 is real but small (1–2 % at converged default nodes). Dense nodes are worth about
+  10 % on the whole hidden rung of every chart, cost 2–8× the time and 3–7× the memory, and are unconverged
+  on two of six charts at 2500 iterations. The US3EC08M__US5BALAF tripwire hit is an instrument effect: a
+  pocket that lies exactly at the level, two surfaces 8.6 mm apart, reported as 106 m of isobath displacement.
+  Report: `backlog/glm/hinge_study/REPORT.md`.
+- **Lesson recorded.** A fixed iteration cap is not a convergence criterion, and a mean that has stopped moving
+  is not proof that the isobath has. Before a variant is credited with a local gain on a dense solve: print the
+  true residual of the *holdout* solve (the second `DIAG pcg` line; the first belongs to the guard solve on
+  the full chart); re-take baseline and variant at a longer cap; distrust a gain whose parts are each losses.
+  Rule written down in DECISIONS 2026-12-13.

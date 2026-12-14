@@ -79,3 +79,37 @@ Measured gaps nobody owns, all the same shape-class — depth must flow along sl
   the digest; if you cannot cite it, STOP and record the gap instead of implementing.
 - If the probe (step 1) refutes the hypothesis, close the ticket with the negative result — that is
   a legitimate outcome and saves the implementation cost.
+
+## Findings of the contour-hinge study (2026-12-13)
+
+Evidence: `backlog/glm/hinge_study/REPORT.md` (branch `glm/night-hinge`); the solver rule is DECISIONS
+2026-12-13. Nothing below changes the DoD of this ticket; the re-scope at the end is a proposal for the author.
+
+- The three "layers" behind zone B (scheduler starvation, contour hinge, harmonic share) were measured on
+  2026-12-11/12 with a dense solve that is not converged at the product cap of 250 PCG iterations. Layer 2 does
+  not hold: at 5000 iterations every hinge release is worse than the control in zone B (194–208 m against 114)
+  and adds 9–11 reconstructed components. Layer 1 is true as a description and not a cause. Layer 3 holds in
+  part: tensionScale 10 is worth 1–2 % at converged default nodes.
+- Zone B (hidden 100 m isobath of GR4APP12, 82 samples), at converged default nodes: 105.7 m at tensionScale
+  2.5, 101.2 m at tensionScale 10. Dense nodes make it worse (113.9 and 156.3). The zone has no independent
+  truth (it lies outside the truth cell), so it is a diagnosis site, not a score.
+- Giving the shoulder its nodes (13 instead of 0, geometry-only control) makes zone B 8 m worse. The
+  strip-profile heights are worth 8–11 m at the same nodes, which agrees with this ticket's premise that the
+  missing piece is height evidence.
+- The committed P1-kink rule (`--tension-contour-kink-hinges`, default off) moves zone B by −3.4 m on dense
+  nodes and adds three components; on default nodes it changes nothing in zone B and is 2.5–3.3 m worse in both
+  directions. It is a diagnostic, not a candidate.
+- The truth-isobath tripwire at US3EC08M__US5BALAF is an instrument effect (a pocket lying exactly at the
+  level; the two surfaces differ by at most 8.6 mm), not a height-source failure. The 2026-12-12 cell
+  "charts-agree zone, 178 points, 884 against 214 m" is not reproduced with this tooling: the site sits in the
+  disagreement zone.
+
+**Proposed re-scope (author's decision).**
+
+1. A convergence criterion for the solve and the true residual in the product log, before any dense-solve
+   claim is repeated (DECISIONS 2026-12-13, "Next").
+2. The instrument: truth samples inside a pocket that lies exactly at the level, reported separately from
+   ladder terraces.
+3. AU439145 measured again (#196): until then every corpus table covers 14 of 17 pairs.
+4. Then the height source for shoulders between a contour and nearby soundings, judged at convergence on the
+   four test charts.

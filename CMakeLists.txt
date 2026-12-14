@@ -99,6 +99,7 @@ add_library(leadline_product
   src/interpolate/insert_generators.cpp
   src/interpolate/tension_surface.cpp
   src/interpolate/closed_contour_guide.cpp
+  src/interpolate/contour_hinge.cpp
   src/validate/error_metrics.cpp
   src/validate/iso_eye.cpp
   src/validate/geometry_snapshot.cpp
@@ -464,6 +465,7 @@ add_executable(leadline_tests
   tests/wall_depth_test.cpp
   tests/tin_field_test.cpp
   tests/contour_tin_test.cpp
+  tests/contour_hinge_test.cpp
   tests/contour_morph_test.cpp
   tests/sounding_constraint_test.cpp
   tests/densify_test.cpp

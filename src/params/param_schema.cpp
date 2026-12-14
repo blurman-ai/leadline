@@ -97,9 +97,21 @@ const std::vector<ParamSpec> kSchema = {
      "experimental soft target weight for positional strip-warp insertion heights", "project:195", "",
      ParamType::Double, ParamGroup::Tension, offsetof(TensionSurfaceParams, profileWarpWeight), 0.0, 1000.0, false, 0.0,
      0.0, 0.0, 0},
+    {"referenceFromOriginals", "--tension-ref-originals", "", "bool",
+     "depth power, contour-slope penalty and clamp bracket read original-TIN P1, not scheduler proposal heights",
+     "project:195", "", ParamType::Bool, ParamGroup::Tension, offsetof(TensionSurfaceParams, referenceFromOriginals),
+     0.0, 1.0, false, 0.0, 0.0, 0.0, 0},
     {"navierContours", "--tension-navier-contours", "", "bool", "zero normal curvature at constrained contour vertices",
      "P1", "Primary geomorphology", ParamType::Bool, ParamGroup::Tension,
      offsetof(TensionSurfaceParams, navierContours), 0.0, 1.0, true, 0.0, 1.0, 1.0, 0},
+    {"contourKinkHinges", "--tension-contour-kink-hinges", "", "bool",
+     "keep contour hinges only where the original-TIN P1 kink across a contour edge is sharp (#195)", "project:195", "",
+     ParamType::Bool, ParamGroup::Tension, offsetof(TensionSurfaceParams, contourKinkHinges), 0.0, 1.0, false, 0.0, 0.0,
+     0.0, 0},
+    {"contourHingeKinkRatio", "--tension-contour-kink-ratio", "", "x",
+     "release a contour vertex when |g1-g2| <= ratio * max(|g1|,|g2|) holds across some incident contour edge (#195)",
+     "project:195", "", ParamType::Double, ParamGroup::Tension, offsetof(TensionSurfaceParams, contourHingeKinkRatio),
+     0.0, 10.0, false, 0.0, 1.0, 0.05, 2},
     {"anisoGain", "--tension-aniso", "", "x", "along-contour-strike cotangent conductance boost", "P8",
      "Primary geomorphology", ParamType::Double, ParamGroup::Tension, offsetof(TensionSurfaceParams, anisoGain), 0.0,
      100.0, true, 0.0, 3.0, 0.25, 2},
@@ -821,7 +833,9 @@ std::string canonicalSurfaceParamsJson(surface::SurfaceMethod method, const Surf
   out << "{\"densify\":" << canonicalParamsJson(params.densify);
   if (method == surface::SurfaceMethod::Canonical)
     out << ",\"scheduler\":" << canonicalParamsJson(params.scheduler);
-  if (method == surface::SurfaceMethod::Tension)
+  // Canonical heights are solved by the tension surface on the scheduler topology (#191), so its
+  // provenance must cover the tension group too; otherwise different height solves share one hash.
+  if (method == surface::SurfaceMethod::Canonical || method == surface::SurfaceMethod::Tension)
     out << ",\"tension\":" << canonicalParamsJson(params.tension);
   out << '}';
   return out.str();

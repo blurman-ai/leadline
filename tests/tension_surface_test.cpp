@@ -123,6 +123,53 @@ LL_TEST(tension_surface_navier_and_dean_power_preserve_invariants)
   CHECK(legal.inverted == 0 && legal.badIncidence == 0 && legal.nonDelaunay == 0 && legal.missingConstraints == 0);
 }
 
+// #195: the contour zero-curvature mask follows navierContours alone. It used to be forced on by any FC
+// weight, which left --no-tension-navier-contours silently dead at the default fcNormalWeight.
+LL_TEST(tension_surface_navier_flag_is_live_under_fc_penalty)
+{
+  const SparseChart chart = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");
+  CdtInput in = cdtInputFromChart(chart);
+  const ConstrainedTriangulation baseCt = delaunayConstrained(in.nodes, in.constraints);
+  const TinField baseTin = buildTinField(baseCt, in.depth);
+
+  TensionSurfaceParams p;
+  p.maxFreeNodes = 1200;
+  p.odtIters = 1;
+  p.harmonicWarmIters = 40;
+  p.pcgIters = 80;
+  REQUIRE(p.fcNormalWeight > 0.0);
+  const TensionSurfaceResult hinged = buildTensionSurface(baseTin, in, chart, p);
+  p.navierContours = false;
+  const TensionSurfaceResult free = buildTensionSurface(baseTin, in, chart, p);
+  REQUIRE(hinged.stats.freeNodes > 0);
+  CHECK(hinged.input.nodes == free.input.nodes);
+  CHECK(hinged.input.depth != free.input.depth);
+  CHECK(std::equal(in.depth.begin(), in.depth.end(), free.input.depth.begin()));
+}
+
+// #195: the original-TIN reference contract is opt-in; turning it on changes the solve, never the originals.
+LL_TEST(tension_surface_reference_from_originals_is_opt_in)
+{
+  const SparseChart chart = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");
+  CdtInput in = cdtInputFromChart(chart);
+  const ConstrainedTriangulation baseCt = delaunayConstrained(in.nodes, in.constraints);
+  const TinField baseTin = buildTinField(baseCt, in.depth);
+
+  TensionSurfaceParams p;
+  CHECK(!p.referenceFromOriginals);
+  p.maxFreeNodes = 1200;
+  p.odtIters = 1;
+  p.harmonicWarmIters = 40;
+  p.pcgIters = 80;
+  const TensionSurfaceResult proposal = buildTensionSurface(baseTin, in, chart, p);
+  p.referenceFromOriginals = true;
+  const TensionSurfaceResult originals = buildTensionSurface(baseTin, in, chart, p);
+  REQUIRE(originals.stats.freeNodes > 0);
+  CHECK(std::equal(in.depth.begin(), in.depth.end(), originals.input.depth.begin()));
+  CHECK(originals.stats.coplanarFreeNodes + originals.stats.nonP1FreeNodes <= originals.stats.freeNodes);
+  CHECK(proposal.input.nodes == originals.input.nodes);
+}
+
 LL_TEST(tension_surface_p1_p2_p3_p8_p10_promoted_defaults)
 {
   const SparseChart chart = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");
