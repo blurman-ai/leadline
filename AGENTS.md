@@ -453,13 +453,18 @@ stage model:
   never declare a stage passed on a render you haven't applied the §"Self-checking conclusions"
   skeptic pass to first.
 
-- **`master` takes changes only through a PR** (convention since 2026-12-14, #202). No review is
-  required and **pull requests run no CI**: the gate is `scripts/check.sh` plus the git hooks, green
-  before the push. CI runs only on manual `workflow_dispatch`, as a monitor for a release or an article;
-  markdown-only changes run no checks at all. The required status checks were removed with that decision,
-  so nothing on GitHub stops a direct push — the PR rule and the local gate are conventions an agent
-  keeps. Never land a change you did not check locally, and never push to `master` because the push is
-  allowed.
+- **`master` is written directly** (author's decision 2026-12-14, second revision). Agents push to
+  `master` themselves: `git fetch origin && git rebase origin/master`, `scripts/check.sh` green, then
+  `git push origin HEAD:master`. **Pull requests are not the workflow and run no CI**; open one only if
+  the author asks. A rejected push (not fast-forward) means someone else landed first: fetch, rebase,
+  resolve the conflicts yourself, push again.
+  - In your own `Touches` your change wins.
+  - In the shared append-only files (`DECISIONS.md`, `CMakeLists.txt`, `gates/MANIFEST.md`) keep both
+    sides and add yours; never drop another agent's entry.
+  - `--force` and `--force-with-lease` on `master` stay forbidden, as does deleting the branch.
+  The gate is `scripts/check.sh` plus the git hooks; CI is manual `workflow_dispatch` and is a monitor
+  you ask for. Markdown-only changes run no checks at all. Never land a change you did not check
+  locally.
 - **Worktrees live inside the clone: `.worktrees/<name>`** (ignored via `.git/info/exclude`), e.g.
   `git worktree add .worktrees/195-pr -b t/195-pr origin/master`. Never create sibling directories
   in `~/projects/`; remove the worktree once its branch is merged.

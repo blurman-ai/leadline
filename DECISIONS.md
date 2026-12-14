@@ -14,6 +14,11 @@ public source is not accepted (clean-room, AGENTS.md §1) — a stop is placed i
 3. *The set runs only on manual `workflow_dispatch`* and it **includes archcheck**, which must
    actually gate. Nothing runs on a push either: the author does not want minutes burned per commit.
 4. *No scheduled or nightly runs.*
+5. *Second revision, same day:* agents **push to `master` directly** instead of opening PRs — the author
+   does not want to be the merge queue, and parallel workers resolve their own rebase conflicts. `--force`
+   stays forbidden, and the shared append-only files (`DECISIONS.md`, `CMakeLists.txt`,
+   `gates/MANIFEST.md`) are rebased by keeping both sides. This replaces the PR-as-workflow convention
+   stated two paragraphs below; PRs now happen only when the author asks for one.
 
 **Why.** A full run is 8 jobs and 13–14 minutes, of which static analysis is 13; the cost does not
 depend on the size of the change — PR #12 (three markdown files) paid the whole matrix, and merging
