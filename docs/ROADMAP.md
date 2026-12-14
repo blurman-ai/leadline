@@ -7,8 +7,8 @@ Leadline roadmap. Describes **scope and current focus**, not checkboxes of what'
 
 ## Current focus
 
-**Phase: Stage 4 — advisory surface + morphology, not “geomorph beats P1”.**
-Stages 1–3 closed. Main pivot: P1 on constrained Delaunay TIN proved strong baseline; attempts to
+**Phase: Stage 5 — routing demo. Stage 4 (advisory surface + morphology) closed 2026-12-14.**
+Stages 1–4 closed. Main pivot: P1 on constrained Delaunay TIN proved strong baseline; attempts to
 smooth/approximate it don't give guaranteed RMSE win. So v1-positioning:
 **chart-preserving advisory layer** for simulation/appraisal, with C1/display surface, confidence and honest
 validation. RMSE table remains, but is not promise of victory over P1.
@@ -45,7 +45,9 @@ not the current queue.
    channel evidence), not more queue machinery.
 4. **Corpus baseline:** across 15 overlapping Band 3/4 → Band 5 ENC pairs in five regions, the
    −1..−3% Band-5 `SOUNDG` RMSE ceiling is a chart-vs-chart information floor; near coarse data all
-   methods converge. Stage 5 remains deferred until the Stage-4 surface core closes.
+   methods converge. Stage 4 closed on 2026-12-14 (#172 accepted on the validator record), so Stage 5 is
+   unblocked; the surface/confidence follow-ups are #207/#208, chart-ingest #209, dead knobs #210, viewer
+   default #211.
 5. **Execution:** tickets `#161`–`#187` run in dependency waves under
    [backlog/LAUNCH_2026-12-08.md](../backlog/LAUNCH_2026-12-08.md); milestone order and the external-user
    web-product decision are in [docs/PRODUCT_ROADMAP.md](PRODUCT_ROADMAP.md).

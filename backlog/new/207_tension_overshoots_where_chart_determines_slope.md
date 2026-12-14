@@ -1,0 +1,52 @@
+# 207 — `tension` overshoots where the chart's own contours already determine the slope
+
+- Stage: 4
+- Module: INTERPOLATE
+- Complexity: medium — `src/interpolate/tension_surface.cpp` (free-node height solve + the existing bracket clamp), `src/densify.cpp` (registry entry), one new `tests/` case; the change touches the promoted product surface, so it needs a hold-out gate, not a local patch
+- Depends on: #170 (promoted default), #172 (gate that measured it)
+- Blocks: —
+- Wave: 1 of the post-#172 wave
+- Touches: `src/interpolate/tension_surface.{h,cpp}`, `src/densify.cpp`, `tests/tension_surface_*`, `tools/headline_stage4.cpp` (measurement only), `DECISIONS.md`, `backlog/glm/tension207/`
+- Executor: agent, then author promotion gate per #161
+- Filed: 2026-12-14 from the #172 audit numbers
+
+## Goal
+On a chart whose contour set fully determines the field (`trench_80`, 1 m contours over 160–280 m), the
+promoted `tension` surface is **worse than the naive P1 reference**: depth RMSE against the held-out truth
+grid **1.29 m vs 0.97 m**, share of the window with > 2 m error **10.3 % vs 5.4 %**, and the overshoot
+sits at confidence 0.7–0.9 so nothing flags it. Make the surface smooth *only as far as the chart's own
+evidence allows*, so that this scene is no worse than P1 while the two real ENC pairs keep their gain
+(GR3 6.92 → 5.73 m, GR4 4.21 → 3.02 m).
+
+## Why (evidence, measured in #172)
+- `backlog/new/172_stage4_headline_gate_and_closure.md` §"The figure's claims are measured"; rows in
+  `data-local/stage4_closure_172/` (`STATS diff_*`, `slope_*`, `GRID`).
+- Error grows with distance from a charted contour: **0.29 m** within 100 m, **1.07 m** at 250–600 m, while
+  naive stays at 0.35 / 0.81 m. On GR3 the relation inverts (product better than naive at every distance),
+  which is why a global smoothing-strength knob cannot fix this:
+  - `--tension-scale 5`: trench 1.39 (worse), GR3 5.50 (better), invented-steepness cells 3 → 5;
+  - `--tension-density 1.2` (free nodes 1520 → 558): trench **1.19**, GR3 unchanged 5.72, GR4 3.02 → 3.09.
+  The mechanism is the number of free heights relative to the evidence, not the spline constant.
+- `canonical` (scheduler topology, 389 free nodes) scores 1.16 m on the same scene — same direction.
+
+## Scope
+Bound the freedom of each inserted height by the chart evidence that brackets it: a free node may not
+move from its bracket-implied (P1/original-chart) height by more than a fraction of its own level interval,
+which is derived per face from the two charted rungs bracketing it (1 m interval → ±0.5 m; a 20–50 m wide
+real strip → ±10–25 m, i.e. no effect where the smoothing earns its keep). This extends the existing
+bracket clamp rather than adding a new surface method, and it is the surface-level form of BRIEF §0.1
+("never contradict the source chart").
+
+## Definition of Done
+- [ ] `trench_80` depth RMSE ≤ the naive reference (0.97 m) and > 2 m cells ≤ 5.4 % on the #172 windows,
+      with GR3/GR4 RMSE no worse than 5.73 / 3.02 m and invented-steepness cells ≤ 3.
+- [ ] The bound is derived from the chart per face (no chosen constant), stated in `DECISIONS.md` with its
+      public source for the shape-preserving interpolation it relies on.
+- [ ] #161 promotion evidence: a hold-out gate on the #167 split on data not used to tune it, plus a dated
+      `DECISIONS.md` entry naming old default, new default and rollback condition.
+- [ ] `scripts/check.sh` green; `headline_stage4` `STATS` before/after in `backlog/glm/tension207/`.
+
+## Rules
+Clean-room, TIN-only, exact predicates, advisory framing (AGENTS.md §1–§6). Do not touch the chart reader
+(that is #209) and do not change the confidence model (that is #208). Report, do not silently absorb, any
+scene where the bound makes a real-chart panel visibly worse.

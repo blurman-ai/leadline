@@ -17,8 +17,8 @@ _Updated: 2026-12-09._
 
 ## Phase
 
-**Stage 4 (geomorphology/advisory surface) — IN PROGRESS; closure evidence produced, awaiting author verdicts.**
-Stages 1–3 closed (gates accepted). Old headline "geomorph must beat P1 on RMSE" deemed incorrect for
+Stages 1–3 closed (gates accepted), **Stage 4 (advisory surface) closed 2026-12-14 (#172 accepted on the
+validator record), Stage 5 (routing demo) is the current phase**. Old headline "geomorph must beat P1 on RMSE" deemed incorrect for
 current data: P1 on Delaunay TIN proved a strong baseline, and MLS/steered-mean/some C1 operators often
 degraded the surface. Not a failure but a product boundary: leadline builds a **chart-preserving
 advisory reconstruction** with explicit confidence/morphology, not promising authoritative depth or
@@ -41,6 +41,23 @@ every depth-bearing output.
 default. MLS/TangentBlend/DDT/sliver-refine/skeleton/Hormann/placement operators remain lab
 hypotheses with their own kill criteria and gate images. They can become product path only after
 hold-out testing, visual gate, and a DECISIONS entry.
+
+## Recent delta (2026-12-14) — Stage 4 CLOSED: #172 accepted, Stage 5 unlocked
+
+- The author accepted `gates/stage4_headline.png` on the validator record and closed #172; the ticket is in
+  `backlog/completed/172_stage4_headline_gate_and_closure.md` and `gates/MANIFEST.md` records the accepted
+  row. What the acceptance rests on, all measured: structure 0 dangling / 0 isobath-on-land; smoothness by
+  the #198/#199 measurer — >50° breaks 1133 → 556 (GR3), 174 → 140 (GR4), unexcused 832 → 461 and
+  156 → 123; depth against held-out truth 6.92 → 5.73 m (GR3), 4.21 → 3.02 m (GR4) and 0.97 → 1.29 m
+  (`trench_80`); confidence 0.93–0.998 in cells with a charted sounding vs 0.47–0.77 without.
+- Open work filed from #172, none blocking Stage 5: #207 (`tension` overshoots where the chart determines
+  the slope — the `trench_80` regression), #208 (confidence does not admit a spline overshoot), #209 (a
+  charted contour present in the chart but not constrained in the TIN), #210 (two dead `tension` knobs),
+  #211 (viewer default surface still hard-coded `canonical`).
+- Three lab tools (`iso_quality`, `confidence_gate`, `thalweg_render`) did not compile after the header
+  refactor of the same day; repaired, so the validators this acceptance cites can run.
+- Gate images: `gates/stage4_headline.png` (sha256 `e88eb3ff…`) and `gates/stage4_headline_diag.png`
+  (`4a1ea64e…`).
 
 ## Recent delta (2026-12-14) — `tension` promoted to the product default; Stage-4 headline re-rendered (#170/#172)
 
@@ -428,7 +445,7 @@ Stage 4 — IN PROGRESS (advisory surface + morphology; methods in docs/GEOMORPH
 [x] lines-first hidden-isobath probe closed as measured negative (#156)
 [~] curvature/flow/thalweg/carve/DDT/sliver/skeleton — partially implemented as experiments/gates
 [~] insertion height-source frontier: support-gated/component-aware morphology after the #156 negative
-[ ] product closure: #167 corpus split done · #170 surface decision PROMOTED `tension` (2026-12-14) · #171 confidence outputs done · #172 headline re-rendered on the new default, PENDING author eyeball
+[x] product closure: #167 corpus split done · #170 surface decision PROMOTED `tension` (2026-12-14) · #171 confidence outputs done · #172 headline accepted 2026-12-14 on the validator record
 [ ] validation/story: honest per-region RMSE + confidence/advisory framing, no false "geomorph beats P1"
 ```
 
@@ -459,9 +476,9 @@ Stage 4 — IN PROGRESS (advisory surface + morphology; methods in docs/GEOMORPH
 
 ## Blockers / expectations
 
-- **Stage-4 headline acceptance is the open human gate:** `tension` is now the product default, but the
-  closure figure `gates/stage4_headline.png` still needs the author's eyeball verdict before Stage 4
-  closes; #172 stays open until then.
+- **Stage 4 is closed; the open work is filed, not blocking:** #207/#208 (surface and confidence on the
+  `trench_80` scene), #209 (chart ingest), #210 (dead knobs), #211 (viewer default). Stage 5 (#173) is
+  unblocked.
 - **Confidence is not yet productized:** the model exists, but #171 must carry per-cell confidence into
   every depth-bearing output before the advisory framing is complete (BRIEF §0.5).
 - **Insertion morphology is still open:** #156 closed the first lines-first construction honestly; the

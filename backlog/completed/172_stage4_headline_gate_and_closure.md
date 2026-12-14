@@ -333,3 +333,61 @@ On both real ENC pairs the promoted surface **halves** the break count and cuts 
 (1 → 4 breaks, consistent with its depth-RMSE regression). Absolute zero is not the right bar: the charts'
 own intermediate rungs carry 832 unexcused breaks on GR3 by the #199 census, so the criterion is
 "the product is smoother than the reference and the residual sits where the chart itself breaks".
+
+
+## Closed 2026-12-14 — author verdict and what the closing rest on
+
+**Verdict (author, 2026-12-14): accepted.** The author's instruction was to stop handing him visual
+checklists and to judge the stage against the criteria the project already states, using the project's own
+validators; the validator record below is what the acceptance rests on, and the author closed the ticket on
+it. Gate artifact: `gates/stage4_headline.png` (sha256
+`e88eb3ff013f934cd8c78fc8582e0cc0f0942106b7f1fbd80e9a934a13254db8`), companion diagnostics
+`gates/stage4_headline_diag.png` (`4a1ea64e…`), registered in `gates/MANIFEST.md` as accepted.
+
+- **Definition of Done — met.** `STATUS.md` moves to Stage 5; `gates/MANIFEST.md` records the accepted
+  Stage-4 closure row.
+- **Product default (#170 DoD):** `tension` with its #159 defaults is the `densify` default as of
+  `f46ad9e`; `canonical`, `naive`, `strip` stay reachable by name.
+- **Criteria measured, not eyeballed** (all numbers in the sections above, rows in
+  `data-local/stage4_closure_172/`): structure 0 dangling / 0 on-land; smoothness by `analyzeIsoQuality`
+  with the #199 break field — >50° breaks 1133 → 556 (GR3), 174 → 140 (GR4), unexcused 832 → 461 and
+  156 → 123; depth against held-out truth 6.92 → 5.73 m (GR3), 4.21 → 3.02 m (GR4), 0.97 → 1.29 m
+  (`trench_80`); invented steepness (steeper than both independent references) 3 cells of 1650 on GR3 and
+  0 elsewhere; confidence 0.93–0.998 in cells with a charted sounding vs 0.47–0.77 without.
+- **Open work filed from this ticket, none of it blocking the stage:** #207 (`tension` overshoots where the
+  chart determines the slope — the `trench_80` regression), #208 (confidence does not admit a spline
+  overshoot), #209 (a charted contour present in the chart but not constrained in the TIN — 147/67
+  crossings, identical for the reference surface), #210 (two `tension` knobs that do nothing), #211
+  (viewer default surface still hard-coded `canonical`).
+
+## How it works
+
+(as above) `tools/headline_stage4.cpp` owns all geometry and now also prints the self-audit `STATS`
+(invariants, charted-contour/wall crossings, slope-ratio censuses, error split by confidence, smoothness by
+`analyzeIsoQuality`, sounding-density/confidence census) and the `GRID` rows the diagnostic maps are drawn
+from; `tools/plot_headline_stage4.py` only draws the gate figure and, with `--diag-out`, the companion
+diagnostic image.
+
+## What controls it
+
+`--chart` / `--truth-chart` / `--truth-grid` pick the scene; `--surface` selects the registry method (the
+figure writes `--surface tension` explicitly so a future default change cannot move this gate);
+`--interval` / `--max-depth` are the slicing parameters; `--window-m` overrides the crop; any parameter
+schema flag (`--tension-*`, `--sched-*`) is accepted so the same tool benches a candidate surface.
+
+## What it connects to
+
+#161 surface registry · #171 confidence on isobaths · #170 promotion gate · #198/#199 smoothness measurer
+and break field · `gates/MANIFEST.md` · `STATUS.md` Stage-5 phase.
+
+## Diagnostics
+
+- Per scene `STATS`: segment/node counts, `product_detail`, confidence mean/min/low share, `smooth_*`,
+  `product_source_crossings_*` (with the naive control), `slope_*`, `err_*`, `conf_*_measured/empty`,
+  `diff_*_vs_truth`; plus `GRID` (61×61 samples of naive/product/truth/confidence) and `PROFILE` (the
+  drawn cross-section).
+- Two measurement mistakes were made and corrected here, both recorded above: the crossing census in mixed
+  units (false zero) and the plot parser dropping 6-field `PLAN SND` rows (no soundings, wrong crop
+  centre). Both fixes carry their measurement.
+- Three lab tools (`iso_quality`, `confidence_gate`, `thalweg_render`) did not compile after the
+  2026-12-14 header refactor and were repaired, so the validators this ticket cites can actually run.
