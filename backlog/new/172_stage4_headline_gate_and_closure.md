@@ -217,3 +217,25 @@ inconsistency and needs its own ticket; it is not part of the default flag #172 
 **Still open (do not close this ticket).** Author eyeball verdict on `gates/stage4_headline.png`; only
 then `STATUS.md` moves to Stage 5 and this file moves to `backlog/completed/` with its How-it-works
 sections. `gates/MANIFEST.md` keeps the row at verdict PENDING.
+
+## Defect found while preparing review zooms (2026-12-14, after the first handover)
+
+Asked where to look on the figure, I re-read the exported rows instead of only looking at the PNG. Two
+things the plot script silently did wrong, both now fixed in `tools/plot_headline_stage4.py`:
+
+1. `PLAN SND` rows carry **6** fields (`PLAN SND x y depth role`), but `parse_rows` gated every `PLAN` row on
+   `len(parts) >= 7` — the sounding branch was unreachable. Consequence: the **source-chart panel never drew
+   a single sounding** on any of the three scenes (62 / 20 / 8 rows exported, 0 plotted).
+2. Because `row["soundings"]` was always empty, `--crop-m` fell through to its fallback and cropped around the
+   **window centre**, not around the median exported sounding that the MANIFEST text promises.
+
+Fix: the `SND` branch is matched before the segment shape (`len(parts) >= 6`, segments still require 7).
+Figure re-rendered from the same three exports at `1760119`; new sha256
+`e88eb3ff013f934cd8c78fc8582e0cc0f0942106b7f1fbd80e9a934a13254db8`. The GR3/GR4 panels now sit on the
+median sounding (they shifted by ~1–2 km) and show the charted soundings as black dots, which is what makes
+the confidence hatching readable: on GR3 the 18.4 % hatched share sits exactly where the chart has three
+soundings in 8 km². No measured number in the section above changes — the rows, the STATS and the
+cross-section differences are the same bytes; only the display crop and the sounding dots moved.
+
+The zooms used for the review (`/tmp/zoom_gr3_truth.png`, `/tmp/zoom_gr4_truth.png`, 3 and 2.5 km windows,
+SRC | NAIVE | PRODUCT | TRUTH) are throwaway plotting of the same rows, not registered artifacts.

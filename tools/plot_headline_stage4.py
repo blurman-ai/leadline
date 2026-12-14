@@ -50,11 +50,12 @@ def parse_rows(path):
                 stats[parts[1]] = float(parts[2])
             except (IndexError, ValueError):
                 pass
-        elif parts[0] == "PLAN" and len(parts) >= 7:
+        elif parts[0] == "PLAN" and len(parts) >= 6:
             tag = parts[1]
+            # Soundings carry 6 fields (no second endpoint), so they are matched before the segment shape.
             if tag == "SND":
                 soundings.append((float(parts[2]), float(parts[3]), float(parts[4]), int(float(parts[5]))))
-            elif tag in plan:
+            elif tag in plan and len(parts) >= 7:
                 seg = ((float(parts[3]), float(parts[4])), (float(parts[5]), float(parts[6])))
                 extra = [float(v) for v in parts[7:]]
                 plan[tag].append((seg, float(parts[2]), extra))
