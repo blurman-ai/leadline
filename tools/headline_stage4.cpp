@@ -52,6 +52,9 @@ struct Args
   double maxDepth = 50.0;
   int schedBudget = SchedulerParams{}.budget;
   bool schedProfile = SchedulerParams{}.profileSpanning;
+  // Method knobs from the parameter schema, so a candidate surface can be measured on the same scenes
+  // (the tool is the bench; nothing here changes the product default).
+  SurfaceParams params;
 };
 
 struct Affine
@@ -175,7 +178,22 @@ bool parseArgs(int argc, char **argv, Args &a)
     }
     else
     {
-      return false;
+      std::string nextValue;
+      const std::string *next = i + 1 < argc ? (nextValue = argv[i + 1], &nextValue) : nullptr;
+      const params::CliParamResult r = params::applySurfaceCliParam(a.params, arg, next);
+      if (!r.matched)
+      {
+        return false;
+      }
+      if (r.consumedValue && next != nullptr)
+      {
+        ++i;
+      }
+      if (!r.ok)
+      {
+        std::fprintf(stderr, "headline_stage4: %s\n", r.error.c_str());
+        return false;
+      }
     }
   }
   return !a.chartPath.empty() && !a.outPath.empty() && (a.truthChartPath.empty() != a.truthGridPath.empty()) &&
@@ -1107,7 +1125,7 @@ int run(const Args &args)
   {
     throw std::runtime_error("unknown --surface " + args.surfaceName);
   }
-  SurfaceParams params;
+  SurfaceParams params = args.params;
   params.densify.interval = args.interval;
   params.densify.maxDepth = args.maxDepth;
   params.scheduler.budget = args.schedBudget;
