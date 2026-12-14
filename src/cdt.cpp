@@ -19,7 +19,8 @@
 #include "log.h"
 #include "predicates.h"
 #include "profile/profiler.h"
-#include "tin_field.h"
+#include "tin_build.h"
+#include "tin_face.h"
 
 namespace leadline
 {

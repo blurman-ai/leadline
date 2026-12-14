@@ -46,7 +46,7 @@
 #include "predicates.h"
 #include "quantizer.h"
 #include "stage4.h"
-#include "tin_field.h"
+#include "tin_build.h"
 #include "truth_field.h"
 #include "validate/georef.h"
 #include "validate/isobath_invariants.h"

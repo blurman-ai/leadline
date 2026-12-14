@@ -26,7 +26,7 @@
 #include "cdt_input.h"
 #include "chart_io.h"
 #include "dcel.h"
-#include "tin_field.h"
+#include "tin_build.h"
 
 using namespace leadline;
 

@@ -1,10 +1,10 @@
-#include "tin_field.h"
-
 #include <cassert>
 #include <cstddef>
 #include <utility>
 
 #include "point.h"
+#include "tin_build.h"
+#include "tin_face.h"
 
 namespace leadline
 {

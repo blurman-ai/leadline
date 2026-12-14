@@ -12,6 +12,7 @@
 #include "quantizer.h"
 #include "seabed_verif.h"
 #include "test_harness.h"
+#include "tin_face.h"
 #include "truth_field.h"
 #include "validate/lab_scene.h"
 

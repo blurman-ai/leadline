@@ -21,6 +21,8 @@
 #include "interpolate/refine.h"
 #include "interpolate/strip_common.h"
 #include "quantizer.h"
+#include "tin_build.h"
+#include "tin_face.h"
 
 namespace leadline
 {

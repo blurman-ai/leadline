@@ -14,7 +14,7 @@
 #include "interpolate/aniso_estimator.h"
 #include "quantizer.h"
 #include "stage4_mesh.h"
-#include "tin_field.h"
+#include "tin_build.h"
 #include "truth_field.h"
 
 namespace leadline::cli

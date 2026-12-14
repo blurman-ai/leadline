@@ -11,7 +11,7 @@
 #include "seabed_verif.h"
 #include "stage4_sampler.h"
 #include "test_harness.h"
-#include "tin_field.h"
+#include "tin_face.h"
 #include "validate/lab_scene.h"
 #include "validate/point_probe.h"
 #include "validate/scoreboard.h"

@@ -29,6 +29,8 @@
 #include "log.h"
 #include "predicates.h"
 #include "quantizer.h"
+#include "tin_build.h"
+#include "tin_face.h"
 
 namespace leadline
 {

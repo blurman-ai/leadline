@@ -30,7 +30,7 @@
 #include "params/param_schema.h"
 #include "profile/profiler.h"
 #include "quantizer.h"
-#include "tin_field.h"
+#include "tin_build.h"
 #include "truth_field.h"
 
 using namespace leadline;

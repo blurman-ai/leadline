@@ -8,7 +8,7 @@
 #include "dcel.h"
 #include "geomorph/flow_direction.h"
 #include "test_harness.h"
-#include "tin_field.h"
+#include "tin_build.h"
 
 using namespace leadline;
 

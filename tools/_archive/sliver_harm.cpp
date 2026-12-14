@@ -19,7 +19,7 @@
 #include "dcel.h"
 #include "geomorph/sliver.h"
 #include "preprocess/contour_collapse.h"
-#include "tin_field.h"
+#include "tin_build.h"
 
 using namespace leadline;
 

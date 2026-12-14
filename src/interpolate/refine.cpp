@@ -10,6 +10,8 @@
 #include "interpolate/sample.h"
 #include "interpolate/strip_common.h"
 #include "predicates.h"
+#include "tin_build.h"
+#include "tin_face.h"
 
 namespace leadline
 {

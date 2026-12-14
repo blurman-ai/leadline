@@ -7,7 +7,7 @@
 #include "dcel.h"
 #include "geomorph/flow_accum.h"
 #include "test_harness.h"
-#include "tin_field.h"
+#include "tin_build.h"
 
 using namespace leadline;
 

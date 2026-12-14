@@ -7,6 +7,8 @@
 #include <stdexcept>
 #include <utility>
 
+#include "tin_face.h"
+
 namespace leadline
 {
 

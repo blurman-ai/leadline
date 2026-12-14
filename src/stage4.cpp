@@ -10,6 +10,7 @@
 #include "interpolate/aniso_estimator.h"
 #include "seabed.h"
 #include "stage4_sampler.h"
+#include "tin_build.h"
 
 namespace leadline
 {

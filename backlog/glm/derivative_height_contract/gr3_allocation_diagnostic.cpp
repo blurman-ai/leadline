@@ -17,7 +17,8 @@
 #include "interpolate/strip_common.h"
 #include "interpolate/tension_surface.h"
 #include "quantizer.h"
-#include "tin_field.h"
+#include "tin_build.h"
+#include "tin_face.h"
 
 using namespace leadline;
 

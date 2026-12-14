@@ -14,6 +14,7 @@
 #include "cdt_input.h"
 #include "geomorph/flat_correct.h"
 #include "log.h"
+#include "tin_build.h"
 
 namespace leadline
 {

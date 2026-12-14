@@ -8,6 +8,7 @@
 
 #include "geomorph/curvature.h"
 #include "interpolate/sample.h"
+#include "tin_face.h"
 
 namespace leadline
 {

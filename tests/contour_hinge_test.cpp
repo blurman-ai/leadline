@@ -15,7 +15,7 @@
 #include "interpolate/tension_surface.h"
 #include "quantizer.h"
 #include "test_harness.h"
-#include "tin_field.h"
+#include "tin_build.h"
 #include "validate/geometry_check.h"
 
 using namespace leadline;

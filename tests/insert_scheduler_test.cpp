@@ -26,7 +26,7 @@
 #include "land_mask.h"
 #include "predicates.h"
 #include "test_harness.h"
-#include "tin_field.h"
+#include "tin_face.h"
 #include "validate/geometry_check.h"
 #include "validate/isobath_invariants.h"
 

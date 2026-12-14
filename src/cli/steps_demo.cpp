@@ -12,7 +12,7 @@
 #include "geomorph/sliver.h"
 #include "preprocess/contour_collapse.h"
 #include "quantizer.h"
-#include "tin_field.h"
+#include "tin_build.h"
 
 namespace leadline::cli
 {

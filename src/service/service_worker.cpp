@@ -18,7 +18,7 @@
 #include "export/probe_json.h"
 #include "export/tension_recompute.h"
 #include "params/param_schema.h"
-#include "tin_field.h"
+#include "tin_build.h"
 
 namespace leadline::service
 {

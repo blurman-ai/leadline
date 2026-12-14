@@ -8,6 +8,7 @@
 #include "contour_generalize.h"
 #include "interpolate/sample.h"
 #include "stage4_sampler.h"
+#include "tin_build.h"
 
 namespace leadline
 {

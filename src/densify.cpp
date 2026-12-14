@@ -14,6 +14,8 @@
 #include "geomorph/confidence.h"
 #include "interpolate/insert_generators.h"
 #include "land_mask.h"
+#include "tin_build.h"
+#include "tin_face.h"
 
 namespace leadline
 {

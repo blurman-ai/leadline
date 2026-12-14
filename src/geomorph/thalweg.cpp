@@ -12,6 +12,7 @@
 #include "geomorph/flow_direction.h"
 #include "geomorph/merge_tree.h"
 #include "predicates.h"
+#include "tin_face.h"
 
 namespace leadline
 {

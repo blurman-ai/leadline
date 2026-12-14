@@ -10,7 +10,7 @@
 #include "seabed_fixture.h"
 #include "stage4.h"
 #include "test_harness.h"
-#include "tin_field.h"
+#include "tin_build.h"
 #include "truth_field.h"
 
 using namespace leadline;

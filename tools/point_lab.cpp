@@ -24,7 +24,7 @@
 #include "interpolate/strip_common.h"
 #include "quantizer.h"
 #include "stage4_sampler.h"
-#include "tin_field.h"
+#include "tin_face.h"
 #include "truth_field.h"
 #include "validate/iso_eye.h"
 #include "validate/lab_scene.h"

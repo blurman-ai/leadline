@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "predicates.h"
+#include "tin_face.h"
 
 namespace leadline
 {

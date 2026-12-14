@@ -25,7 +25,7 @@
 #include "interpolate/sample.h"
 #include "point.h"
 #include "seabed_verif.h"
-#include "tin_field.h"
+#include "tin_face.h"
 #include "validate/lab_scene.h"
 #include "validate/point_probe.h"
 #include "validate/scoreboard.h"

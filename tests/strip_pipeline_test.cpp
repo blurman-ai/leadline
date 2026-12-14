@@ -10,6 +10,7 @@
 #include "interpolate/sample.h"
 #include "stage4.h"
 #include "test_harness.h"
+#include "tin_face.h"
 #include "validate/iso_eye.h"
 #include "validate/strip_bench.h"
 

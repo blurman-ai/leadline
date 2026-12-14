@@ -18,7 +18,7 @@
 #include "seabed.h"
 #include "stage4.h"
 #include "test_harness.h"
-#include "tin_field.h"
+#include "tin_build.h"
 
 using leadline::buildDcel;
 using leadline::buildStage4Mesh;

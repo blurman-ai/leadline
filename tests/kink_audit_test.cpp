@@ -1,6 +1,7 @@
 #include <vector>
 
 #include "test_harness.h"
+#include "tin_build.h"
 #include "validate/kink_audit.h"
 
 using namespace leadline;

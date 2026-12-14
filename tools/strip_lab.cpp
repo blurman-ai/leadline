@@ -36,6 +36,7 @@
 #include "interpolate/sample.h"
 #include "quantizer.h"
 #include "stage4.h"
+#include "tin_face.h"
 #include "truth_field.h"
 #include "validate/georef.h"
 #include "validate/iso_eye.h"

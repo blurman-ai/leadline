@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "interpolate/local_quad.h"
+#include "tin_face.h"
 
 namespace leadline
 {

@@ -14,6 +14,7 @@
 #include "geomorph/feature_label.h"
 #include "seabed.h"
 #include "stage4.h"
+#include "tin_face.h"
 #include "truth_field.h"
 #include "validate/geometry_check.h"
 #include "validate/geometry_inspection_case.h"

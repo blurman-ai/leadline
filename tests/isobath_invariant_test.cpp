@@ -12,7 +12,7 @@
 #include "densify.h"
 #include "land_mask.h"
 #include "test_harness.h"
-#include "tin_field.h"
+#include "tin_build.h"
 #include "validate/isobath_invariants.h"
 #include "validate/strip_bench.h"
 

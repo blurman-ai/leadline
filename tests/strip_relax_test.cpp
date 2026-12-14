@@ -16,6 +16,7 @@
 #include "interpolate/strip_relax.h"
 #include "stage4.h"
 #include "test_harness.h"
+#include "tin_build.h"
 #include "validate/geometry_snapshot.h"
 #include "validate/strip_bench.h"
 #include "validate/surface_diag.h"

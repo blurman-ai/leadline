@@ -14,6 +14,8 @@
 namespace leadline
 {
 
+struct WallField;
+
 enum class Region
 {
   Channel,

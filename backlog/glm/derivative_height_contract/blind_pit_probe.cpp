@@ -14,6 +14,8 @@
 #include "interpolate/sample.h"
 #include "quantizer.h"
 #include "seabed_verif.h"
+#include "tin_build.h"
+#include "tin_face.h"
 using namespace leadline;
 
 std::vector<Segment> closedRingBoundary(const ContourLine &line)

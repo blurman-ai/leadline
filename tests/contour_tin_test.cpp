@@ -7,7 +7,7 @@
 #include "contour_tin.h"
 #include "point.h"
 #include "test_harness.h"
-#include "tin_field.h"
+#include "tin_build.h"
 
 using leadline::buildTinField;
 using leadline::CdtInput;

@@ -8,7 +8,7 @@
 #include "contour_tin.h"
 #include "export/json_util.h"
 #include "predicates.h"
-#include "tin_field.h"
+#include "tin_build.h"
 
 namespace leadline
 {

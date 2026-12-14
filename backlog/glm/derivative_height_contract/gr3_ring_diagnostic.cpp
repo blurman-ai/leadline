@@ -13,6 +13,7 @@
 #include "interpolate/strip_common.h"
 #include "interpolate/tension_surface.h"
 #include "quantizer.h"
+#include "tin_build.h"
 #include "validate/strip_bench.h"
 
 using namespace leadline;

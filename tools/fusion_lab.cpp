@@ -36,7 +36,7 @@
 #include "point.h"
 #include "seabed_verif.h"
 #include "stage4.h"
-#include "tin_field.h"
+#include "tin_face.h"
 #include "validate/face_set.h"
 #include "validate/lab_scene.h"
 #include "validate/profile_chain.h"

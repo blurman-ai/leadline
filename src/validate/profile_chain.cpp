@@ -6,6 +6,7 @@
 #include <optional>
 
 #include "interpolate/sample.h"
+#include "tin_face.h"
 
 namespace leadline
 {

@@ -17,7 +17,7 @@
 #include "interpolate/sample.h"
 #include "stage4.h"
 #include "stage4_sampler.h"
-#include "tin_field.h"
+#include "tin_face.h"
 #include "validate/surface_diag.h"
 #include "validate/upscale_audit.h"
 

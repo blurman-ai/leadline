@@ -4,7 +4,7 @@
 
 #include "dcel.h"
 #include "point.h"
-#include "tin_field.h"
+#include "tin_face.h"
 
 namespace leadline
 {
