@@ -42,7 +42,8 @@ have no working intermediate state, and the two diagnostics are one change. Know
    on US3EC08M 1.1 % of the samples move by more than 5 m. §4.
 7. **Side finding.** The corpus chart AU439145 (3 of 17 pairs) cannot be triangulated on the current tree —
    `crossing constraints` abort for naive and canonical alike. The CDT code is `master`'s; the chart file on the
-   machine predates the #194 ingest filter. §6. All corpus tables therefore cover 14 pairs.
+   machine predates the #194 ingest filter. §6. All corpus tables therefore cover 14 pairs. **Fixed on
+   2026-12-14: §10 regenerates the corpus and measures all 17 pairs; the §4 values that move are listed there.**
 
 ## 1. Frame common to the tables
 
@@ -435,7 +436,7 @@ chord between two pinned data.
 
 **Not checked.** The journals of the other three test charts; the dense journals.
 
-## 6. Side finding: AU439145 cannot be triangulated on the current tree
+## 6. Side finding: AU439145 cannot be triangulated on the stale chart (resolved 2026-12-14, §10)
 
 ```
 ./build/release/crossband_bench --coarse data-local/crossband_typed/AU439145.chart --truth data-local/crossband_typed/AU5CPT01.chart \
@@ -459,6 +460,11 @@ chord between two pinned data.
   26 986), and 37 297 for AU439145, where this file has 37 724 wall vertices. That set is gone. An earlier
   version of this section said the salvaged corpus had run "the same file on an older binary"; that was wrong.
 - One pair of the tune split and two of the hold-out split are unmeasured until #196 regenerates the charts.
+
+**Resolved 2026-12-14 (#196).** The charts are regenerated with the merged post-#194 converter (§10): AU439145
+has 319 walls and `crossing_audit` reports 0 crossing pairs, every lane reaches its summary lines, and the
+regenerated charts reproduce the `wall-nodes` counts of the 2026-12-11/12 set, so the corpus content behind §4 is
+identified rather than missing.
 
 ## 7. What is not checked
 
@@ -548,3 +554,130 @@ author)
 - Salvage of the 2026-12-11/12 session, read only: `data-local/ref_195_diag/`.
 - Deleted: `CONTINUATION.md` of the interrupted run (this report replaces it) and the draft patch
   `q1_draft_2026-12-12.patch` (every row measured with the draft was re-run on the committed binary).
+
+## 10. Addendum 2026-12-14 (#196): the corpus is regenerated, all 17 pairs measured
+
+Supersedes the "AU439145 aborts" row of §4 and the side finding of §6; §5's conclusions are untouched.
+
+**Chart set.** `data-local/crossband_typed_194/` (gitignored), 24 cells converted from `data/enc/crossband/*.000`
+by the merged post-#194 `tools/enc_to_chart.py`, plus AU439145 again through `tools/ingest_s57.py` as #194 did.
+AU439145: SHA-256 `1b639d8dbc5c238819a3d8fb341ad0e80857b4226eb6945639ec258b9748e913`, 319 `WALL` records
+(311 `COASTLINE`, 8 `QUAY`) against 375 (311 + 64) in the copy §4 used. `crossing_audit`: `crossing pairs: 0`
+over 277 385 constraint segments (shared copy: 27), and 0 on all seven coarse charts. All three AU pairs reach
+their summary lines in all four lanes — #194's open smoke item.
+
+**This content is what §4 measured.** `wall-nodes` from the regenerated charts: US3EC08M 143 400, GR4APP12
+14 711, JP34NC8G 26 986, AU439145 37 297 — the counts in the 2026-12-11/12 logs, not the shared copy's
+144 242 and 37 724.
+
+**Difference from the shared set, all 23 charts.** 10 byte-identical: GR3CFQQK, GR4APP12, JP34NC8G, NO3B1208,
+NO5E1209, GR5QQK01, GR5V6K02, GR5V6K03, JP54MOND, US5BALAE. The other 13 differ only by removed `QUAY` records —
+the open CATSLC 4 piers of #194 — with no added wall and byte-identical `CONTOUR`/`SOUNDING`/`DEPARE`/`LAND`
+blocks (block-level diff, not hash-only): AU439145 −56 (375 → 319), AU5CPT01 −11 (17 → 6), AU5HAS01 −125
+(151 → 26), AU5HIN01 −5 (27 → 22), GR5QQK08 −33 (231 → 198), JP44MONC −25 (205 → 180), JP54NC8H −10 (302 → 292),
+JP54NC8J −60 (262 → 202), JP54MONC −1 (6 → 5), NO5D1211 −1 (106 → 105), NO5D1311 −1 (96 → 95), US3EC08M −316
+(845 → 529), US5BALAD −5 (11 → 6), US5BALAF −216 (382 → 166). The two converters also agree on AU439145's wall
+count (319 each). One converter-internal note: the `distinct source vertices` line of `enc_to_chart.py` now
+counts SLCONS parts that are still dropped (CATSLC 1/12/13 and unset), because #194 moved the `grid()` call into
+`line_parts`; it is a diagnostic counter, no chart content depends on it.
+
+**Lanes.** Same commands as §4's `corpus.sh`, with `--tension-ref-originals` added: on `master` the original-TIN
+height reference is opt-in since #161, and §4 ran it as the branch default. 2500 PCG iterations,
+`--densify-max-depth 0 --holdout 0`, `LL_DIAG=1`, each run through `run_capped.sh -m 4096` (wall time and peak
+RSS in the log, `runs/q3/<tag>__<pair>.log`).
+
+Hidden isobath: direction-1 mean / direction-0 mean / reconstructed components / wall seconds. Direction-1
+samples and the deviation of a coarse chart do not depend on the truth cell, so pairs sharing a coarse chart
+share those columns:
+
+| pair | split | d1 samples | naive | default 2.5 | default 10 | dense 10 |
+|---|---|---:|---|---|---|---|
+| `JP34NC8G__JP54NC8H` | tune | 35166 | 417.0 / 591.9 / 61 / 2 | 411.8 / 588.9 / 64 / 7 | 405.6 / 589.7 / 65 / 11 | 380.0 / 471.3 / 68 / 55 |
+| `GR3CFQQK__GR5QQK01` | tune | 44837 | 79.1 / 249.3 / 65 / 4 | 80.6 / 250.4 / 63 / 12 | 80.5 / 250.4 / 63 / 18 | 80.1 / 248.9 / 64 / 83 |
+| `GR4APP12__GR5V6K02` | tune | 18410 | 139.3 / 153.4 / 13 / 2 | 135.6 / 137.3 / 12 / 10 | 129.0 / 129.5 / 12 / 10 | 116.8 / 114.4 / 14 / 72 |
+| `AU439145__AU5CPT01` | tune | 109747 | 164.5 / 182.0 / 111 / 15 | 164.7 / 186.5 / 110 / 105 | 165.4 / 186.9 / 110 / 98 | 159.5 / 195.9 / 109 / 241 |
+| `US3EC08M__US5BALAD` | tune | 68188 | 411.8 / 247.5 / 33 / 7 | 414.2 / 248.3 / 31 / 34 | 413.0 / 248.7 / 31 / 37 | 397.9 / 228.0 / 33 / 126 |
+| `NO3B1208__NO5D1211` | hold-out | 184546 | 405.0 / 211.5 / 133 / 24 | 403.9 / 212.3 / 134 / 131 | 401.7 / 209.8 / 131 / 126 | 399.3 / 198.4 / 133 / 257 |
+| `NO3B1208__NO5D1311` | hold-out | 184546 | 405.0 / 211.5 / 133 / 29 | 403.9 / 212.3 / 134 / 118 | 401.7 / 209.8 / 131 / 123 | 399.3 / 198.4 / 133 / 263 |
+| `NO3B1208__NO5E1209` | hold-out | 184546 | 405.0 / 211.5 / 133 / 22 | 403.9 / 212.3 / 134 / 129 | 401.7 / 209.8 / 131 / 119 | 399.3 / 198.4 / 133 / 259 |
+| `JP44MONC__JP54MONC` | hold-out | 11572 | 95.3 / 184.8 / 14 / 1 | 94.3 / 179.4 / 18 / 4 | 94.1 / 179.1 / 17 / 4 | 92.9 / 178.3 / 23 / 33 |
+| `JP44MONC__JP54MOND` | hold-out | 11572 | 95.3 / 184.8 / 14 / 1 | 94.3 / 179.4 / 18 / 4 | 94.1 / 179.1 / 17 / 4 | 92.9 / 178.3 / 23 / 33 |
+| `JP34NC8G__JP54NC8J` | hold-out | 35166 | 417.0 / 591.9 / 61 / 2 | 411.8 / 588.9 / 64 / 7 | 405.6 / 589.7 / 65 / 7 | 380.0 / 471.3 / 68 / 58 |
+| `GR3CFQQK__GR5QQK08` | hold-out | 44837 | 79.1 / 249.3 / 65 / 4 | 80.6 / 250.4 / 63 / 13 | 80.5 / 250.4 / 63 / 12 | 80.1 / 248.9 / 64 / 86 |
+| `GR4APP12__GR5V6K03` | hold-out | 18410 | 139.3 / 153.4 / 13 / 2 | 135.6 / 137.3 / 12 / 10 | 129.0 / 129.5 / 12 / 10 | 116.8 / 114.4 / 14 / 72 |
+| `AU439145__AU5HAS01` | hold-out | 109747 | 164.5 / 182.0 / 111 / 15 | 164.7 / 186.5 / 110 / 99 | 165.4 / 186.9 / 110 / 98 | 159.5 / 195.9 / 109 / 239 |
+| `AU439145__AU5HIN01` | hold-out | 109747 | 164.5 / 182.0 / 111 / 15 | 164.7 / 186.5 / 110 / 97 | 165.4 / 186.9 / 110 / 98 | 159.5 / 195.9 / 109 / 234 |
+| `US3EC08M__US5BALAE` | hold-out | 68188 | 411.8 / 247.5 / 33 / 7 | 414.2 / 248.3 / 31 / 34 | 413.0 / 248.7 / 31 / 34 | 397.9 / 228.0 / 33 / 122 |
+| `US3EC08M__US5BALAF` | hold-out | 68188 | 411.8 / 247.5 / 33 / 7 | 414.2 / 248.3 / 31 / 35 | 413.0 / 248.7 / 31 / 36 | 397.9 / 228.0 / 33 / 132 |
+
+Bracketed recon / ref (m), pairs of one coarse chart pooled by geometric mean — the form of the §4 table:
+
+| coarse chart | naive | default nodes, tensionScale 2.5 | default nodes, tensionScale 10 | dense, tensionScale 10 |
+|---|---:|---:|---:|---:|
+| GR3CFQQK | 138.1 / 70.4 | 139.4 / 74.3 | 139.4 / 74.4 | 136.2 / 73.9 |
+| GR4APP12 | 136.6 / 129.6 | 119.3 / 122.9 | 114.1 / 117.3 | 92.2 / 105.4 |
+| JP34NC8G | 353.4 / 381.5 | 348.0 / 375.6 | 349.8 / 365.4 | 302.5 / 332.2 |
+| JP44MONC | 123.5 / 95.4 | 117.8 / 94.6 | 122.5 / 94.4 | 118.3 / 81.6 |
+| NO3B1208 | 47.7 / 71.8 | 47.4 / 71.7 | 47.4 / 71.7 | 45.4 / 69.8 |
+| US3EC08M | 177.0 / 253.2 | 170.7 / 254.1 | 170.3 / 253.8 | 144.9 / 218.8 |
+| **AU439145** | **147.1 / 62.2** | **147.3 / 59.8** | **147.2 / 59.9** | **159.8 / 67.7** |
+
+Ratio of the mean over every direction-1 row, geometric mean over pairs of a coarse chart, then over charts.
+The §4 values (14 pairs) are in parentheses where they change:
+
+| comparison | tune | hold-out | per chart |
+|---|---:|---:|---|
+| tensionScale 10 against 2.5, default nodes | 0.987 (0.983) | 0.993 (0.988) | JP34 0.985, GR3 0.999, GR4 0.951, **AU 1.004**, US3 0.997, NO3 0.995, JP44 0.998 |
+| dense against default nodes, both tensionScale 10 | 0.940 (0.950) | 0.964 (0.965) | JP34 0.923, GR3 0.994, GR4 0.861, **AU 0.968**, US3 0.961, NO3 0.989, JP44 0.985 |
+| product default against naive (tripwire) | 0.997 (0.996) | 0.997 (0.993) | GR3 1.019, US3 1.006, **AU 1.001**, NO3 0.997, JP44 0.990, JP34 0.988, GR4 0.973 |
+| default nodes + tensionScale 10 against naive | 0.984 (0.979) | 0.990 (0.981) | GR3 1.018, **AU 1.005**, US3 1.003, NO3 0.992, JP44 0.987, JP34 0.973, GR4 0.926 |
+| dense + tensionScale 10 against naive | 0.938 (0.930) | 0.961 (0.946) | GR3 1.013, NO3 0.986, JP44 0.975, **AU 0.970**, US3 0.966, JP34 0.911, GR4 0.838 |
+
+**AU439145, the pair that had no number.** 109 747 direction-1 samples, 240 119 contour segments, 2687 soundings.
+
+| lane | wall | RSS | PCG iterations (guard / holdout) | holdout residual rN/b |
+|---|---:|---:|---|---|
+| naive | 14.5–14.9 s | 378 MB | — | — |
+| default 2.5 | 97–105 s | 598–617 MB | 143 / 149 | 4.7e-11 / 3.0e-11 |
+| default 10 | 98 s | 611–617 MB | 426 / 446 | 3.5e-11 / 2.5e-11 |
+| dense 10 | 234–241 s | 1.87 GB | 2500 / 2500 (cap) | 7.0e-4 / 1.1e-3 |
+
+It is the only chart where dense is worse than default nodes on the bracketed measure (recon 159.8 against
+147.3, +8.5 %) while better on direction 1 (0.968). Like JP34NC8G and GR4APP12, its dense solve is unconverged at
+the 2500-iteration cap.
+
+**What this changes in the §4 verdicts.**
+
+1. "tensionScale 10 is better or equal on every chart" becomes **six of seven**: AU439145 is 0.4 % worse on
+   direction 1 and −0.1 m on bracketed recon. The split geometric means and the "real but small, 1–2 %" reading
+   hold.
+2. Dense against default nodes is still better on every chart (AU 0.968). Dense against naive now carries
+   AU439145 (0.970) and the hold-out split moves 0.946 → 0.961; still not a promotion case at 2–8× the cost,
+   an unconverged 2500-iteration cap on three charts, and more components on every chart.
+3. The tripwire reading is unchanged: product default 0.997 on both splits, half the charts within ±1 %.
+4. Four cells moved because their charts lost pier walls, not because of a layer: JP44MONC bracketed d25
+   118.8 → 117.8, d10 124.1 → 122.5, dense 114.3 → 118.3; US3EC08M dense 146.5 → 144.9 and 219.4 → 218.8;
+   NO3B1208 and GR3CFQQK by ≤ 0.1. No comparison changes direction.
+5. §4's reproducibility check extends to the new chart: a second `d25` run of `AU439145__AU5CPT01` wrote a
+   byte-identical `.rec.tsv` and `.iso.tsv` (`cmp`).
+
+**Reproduce.**
+
+```
+/tmp/leadline-s57-venv/bin/python tools/enc_to_chart.py data/enc/crossband/CELL.000 \
+  data-local/crossband_typed_194/CELL.chart      # OGR_S57_OPTIONS="SPLIT_MULTIPOINT=ON,ADD_SOUNDG_DEPTH=ON"
+ln -s crossband_typed_194 data-local/crossband_typed
+bash backlog/glm/hinge_study/scripts/corpus.sh nv  2500 --tension-ref-originals
+bash backlog/glm/hinge_study/scripts/corpus.sh d25 2500 --tension-ref-originals
+bash backlog/glm/hinge_study/scripts/corpus.sh d10 2500 --tension-scale 10 --tension-ref-originals
+bash backlog/glm/hinge_study/scripts/corpus.sh z10 2500 --tension-scale 10 --tension-ref-originals \
+  --sched-budget 200000 --sched-spacing-width 0.05
+python3 backlog/glm/hinge_study/scripts/corpsumm.py d25 d25 d10 z10 nv   # and with nv as REF_TAG
+```
+
+The conversion environment is a throwaway venv (pyogrio 0.13.0, geopandas 1.2.1, shapely 2.2.0, numpy 2.5.5 on
+Python 3.14), outside the repository.
+
+**Not checked.** Shape quality of an AU439145 surface by eye (no gate image; only the corpus scalars); the
+`.iso.tsv` positional metric on the corpus, as before; nothing of the pinned product default changed, so no
+promotion evidence is claimed here.
