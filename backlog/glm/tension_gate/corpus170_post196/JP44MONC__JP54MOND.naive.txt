@@ -1,0 +1,18 @@
+XB axes objective=shape(hidden_isobath,iso_eye,flat_census) guard=rmse(tripwire=+2%,stratified) rule=shape_first
+XB pair=/home/localadm/projects/leadline/data-local/crossband_typed_194/JP44MONC.chart->/home/localadm/projects/leadline/data-local/crossband_typed_194/JP54MOND.chart variant=naive levels=6 absent_iso=0
+XB surf nodes=17751 originals=17751 growth=1.000 wall_s=0.21
+XB flat faces=14818 total=35426
+XB snd n=0 in_hull=0 mean_abs=nan rmse=nan p95_abs=nan p95_over=nan max_over=nan
+XB snd_bracketed n=0 mean_abs=nan rmse=nan p95_over=nan
+XB snd_unbracketed n=0 mean_abs=nan
+XB depare_clamp n=0 n_in=0 rmse_raw=0.000 rmse_clamped=0.000 lifts=0 ceilings=0 p95_over_raw=0.000 p95_over_clamped=0.000
+XB guard affected_m=150 affected_n=0 affected_rmse=nan unaffected_n=0 unaffected_rmse=nan
+XB records n=0 path=backlog/glm/tension_gate/corpus170_post196/JP44MONC__JP54MOND.naive.records.tsv
+XB truth_iso_pos scope=all n=0 mean_m=0.0 p50_m=0.0 p95_m=0.0
+XB truth_iso_pos scope=affected150 n=0 mean_m=0.0 p50_m=0.0 p95_m=0.0
+XB truth_iso scope=all n=0 mean_abs=0.000 bias=0.000 horiz_mean=0.0 horiz_p50=0.0 horiz_p95=0.0
+XB truth_iso scope=affected150 n=0 mean_abs=0.000 bias=0.000 horiz_mean=0.0 horiz_p50=0.0 horiz_p95=0.0
+XB holdout level=5.0 l1=2.0 l2=10.0 strip=1 reach_m=5358.5 ref_sample_n=7476 ref_sample_hash=2e67f5b9749644f4 recon_br_n=5940 recon_br_mean=132.931 recon_br_p95=506.494 recon_un_n=3917 recon_un_mean=270.872 ref_br_n=7476 ref_br_mean=95.743 ref_br_p95=296.531 steiner=0 oracle_n=0 oracle_skipped=0 oracle_spacing_m=0.000 oracle_depth=0.000000
+XB holdout_iso comps=14 tiny=0 turn_deg=31.20 ref_comps=74 ref_tiny=0 ref_turn_deg=11.52
+XB holdout_plot path=backlog/glm/tension_gate/corpus170_post196/JP44MONC__JP54MOND.naive.plot
+TIME wall=0.38 rss=27244

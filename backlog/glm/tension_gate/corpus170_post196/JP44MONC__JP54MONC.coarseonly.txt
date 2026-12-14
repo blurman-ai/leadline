@@ -1,0 +1,19 @@
+XB axes objective=shape(hidden_isobath,iso_eye,flat_census) guard=rmse(tripwire=+2%,stratified) rule=shape_first
+XB surface method=canonical detail=inserted 4096: coarse-topo 4096, hormann-topo 0, pocket-topo 0, tension-heights nonP1 3340/4096, coplanar-p1 756, closedct 1/2, clamps 848/0, wall-nodes 3268, hinge-rel 0, height-src dean 4095/coarse-p1 1/hormann 0/closed-pocket 2
+XB pair=/home/localadm/projects/leadline/data-local/crossband_typed_194/JP44MONC.chart->/home/localadm/projects/leadline/data-local/crossband_typed_194/JP54MONC.chart variant=canonical levels=6 absent_iso=0
+XB surf nodes=21847 originals=17751 growth=1.231 wall_s=1.70
+XB flat faces=13480 total=43618
+XB snd n=0 in_hull=0 mean_abs=nan rmse=nan p95_abs=nan p95_over=nan max_over=nan
+XB snd_bracketed n=0 mean_abs=nan rmse=nan p95_over=nan
+XB snd_unbracketed n=0 mean_abs=nan
+XB depare_clamp n=0 n_in=0 rmse_raw=0.000 rmse_clamped=0.000 lifts=0 ceilings=0 p95_over_raw=0.000 p95_over_clamped=0.000
+XB guard affected_m=150 affected_n=0 affected_rmse=nan unaffected_n=0 unaffected_rmse=nan
+XB records n=0 path=backlog/glm/tension_gate/corpus170_post196/JP44MONC__JP54MONC.coarseonly.records.tsv
+XB truth_iso_pos scope=all n=0 mean_m=0.0 p50_m=0.0 p95_m=0.0
+XB truth_iso_pos scope=affected150 n=0 mean_m=0.0 p50_m=0.0 p95_m=0.0
+XB truth_iso scope=all n=0 mean_abs=0.000 bias=0.000 horiz_mean=0.0 horiz_p50=0.0 horiz_p95=0.0
+XB truth_iso scope=affected150 n=0 mean_abs=0.000 bias=0.000 horiz_mean=0.0 horiz_p50=0.0 horiz_p95=0.0
+XB holdout level=5.0 l1=2.0 l2=10.0 strip=1 reach_m=5358.5 ref_sample_n=7476 ref_sample_hash=2e67f5b9749644f4 recon_br_n=5849 recon_br_mean=122.684 recon_br_p95=463.894 recon_un_n=4077 recon_un_mean=268.690 ref_br_n=7476 ref_br_mean=97.662 ref_br_p95=301.045 steiner=4096 oracle_n=0 oracle_skipped=0 oracle_spacing_m=0.000 oracle_depth=0.000000
+XB holdout_iso comps=18 tiny=1 turn_deg=29.28 ref_comps=74 ref_tiny=0 ref_turn_deg=11.52
+XB holdout_plot path=backlog/glm/tension_gate/corpus170_post196/JP44MONC__JP54MONC.coarseonly.plot
+TIME wall=3.12 rss=67160
