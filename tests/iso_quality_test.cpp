@@ -1,6 +1,9 @@
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
+#include <fstream>
 #include <random>
+#include <string>
 #include <vector>
 
 #include "test_harness.h"
@@ -303,4 +306,235 @@ LL_TEST(iso_quality_gate_judges_unexcused_breaks_only)
   const IsoQualityMetrics raw = analyzeIsoQuality(vee(500.0, 300.0));
   CHECK(!raw.hasBreakField);
   CHECK(raw.spikes50 >= 1);
+}
+
+// ---- #207: whole-file product `.iso` x-ray ---------------------------------------------------
+
+namespace
+{
+
+// A closed square ring of side `side` with `x0, y0` as its lower-left corner, walked counter-clockwise.
+std::vector<WorldSegment2> squareRing(double x0, double y0, double side)
+{
+  const double x1 = x0 + side;
+  const double y1 = y0 + side;
+  return {{x0, y0, x1, y0}, {x1, y0, x1, y1}, {x1, y1, x0, y1}, {x0, y1, x0, y0}};
+}
+
+// Chart in world == grid units (scale 1, origin 0), so a hand-written polygon is directly the chart.
+SparseChart unitChart()
+{
+  SparseChart chart;
+  chart.scaleX = 1.0;
+  chart.scaleY = 1.0;
+  return chart;
+}
+
+void addSounding(SparseChart &chart, int x, int y, double depth)
+{
+  Sounding s;
+  s.pos = Point{x, y};
+  s.depth = depth;
+  chart.soundings.push_back(s);
+}
+
+void addContour(SparseChart &chart, double level, int x0, int y0, int x1, int y1)
+{
+  Contour c;
+  c.level = level;
+  c.segments.push_back(Segment{Point{x0, y0}, Point{x1, y1}});
+  chart.contours.push_back(c);
+}
+
+std::filesystem::path tempDir()
+{
+  const std::filesystem::path dir = std::filesystem::temp_directory_path() / "leadline_iso_207_test";
+  std::filesystem::remove_all(dir);
+  std::filesystem::create_directories(dir);
+  return dir;
+}
+
+} // namespace
+
+// #207 parser: ISO and ISO2 carry one scale and per-level segment rows; ISO2 adds two confidence columns.
+LL_TEST(iso_quality_reads_iso_and_iso2_headers_and_rows)
+{
+  const std::filesystem::path dir = tempDir();
+  const std::filesystem::path v2 = dir / "a.iso";
+  {
+    std::ofstream out(v2);
+    out << "ISO2 1000 0 0\nMETA method=tension params_hash=abc git_describe=deadbeef\n";
+    out << "L 12.5 2\n1000 2000 3000 4000 0.9 0.8\n5000 6000 7000 8000 0.1 0.2\n";
+    out << "L 15 1\n0 0 1000 0 1 1\n";
+  }
+  IsoFileData file;
+  REQUIRE(readIsoFile(v2.string(), file));
+  CHECK(file.version == "ISO2");
+  CHECK(file.scale == 1000.0);
+  CHECK(file.meta.find("method=tension") != std::string::npos);
+  REQUIRE(file.levels.size() == 2);
+  CHECK(file.levels[0].level == 12.5);
+  CHECK(file.levels[0].segments.size() == 2);
+  CHECK(file.levels[0].segments[0].bx == 3000.0);
+  CHECK(file.levels[1].level == 15.0);
+
+  // World metres come from the caller's quantizer, so an anisotropic chart keeps both axes.
+  const std::vector<IsoLevelSegments> world = isoWorldLevels(file, Quantizer(1000.0, 2000.0, 10.0, 20.0));
+  REQUIRE(world.size() == 2);
+  CHECK(std::fabs(world[0].segments[0].x1 - 11.0) < 1e-12);
+  CHECK(std::fabs(world[0].segments[0].y1 - 21.0) < 1e-12);
+  CHECK(std::fabs(isoFileQuantizer(file).scaleY() - 1000.0) < 1e-12);
+
+  // v1 has four columns; a four-column row under an ISO2 header is a short row, not a silent zero.
+  const std::filesystem::path v1 = dir / "b.iso";
+  {
+    std::ofstream out(v1);
+    out << "ISO 1000 0 0\nL 10 1\n0 0 1000 1000\n";
+  }
+  IsoFileData legacy;
+  CHECK(readIsoFile(v1.string(), legacy));
+  CHECK(legacy.version == "ISO");
+  CHECK(legacy.levels.size() == 1);
+  const std::filesystem::path bad = dir / "c.iso";
+  {
+    std::ofstream out(bad);
+    out << "ISO2 1000 0 0\nL 10 1\n0 0 1000 1000\n";
+  }
+  IsoFileData broken;
+  CHECK(!readIsoFile(bad.string(), broken));
+  CHECK(!readIsoFile((dir / "missing.iso").string(), broken));
+  std::filesystem::remove_all(dir);
+}
+
+// #207 ring assembly: a square closes, a chain and a tailed ring do not, a figure-eight is pinched.
+LL_TEST(iso_quality_ring_assembly_separates_cycles_chains_and_pinches)
+{
+  const IsoRingSet square = isoClosedRings(squareRing(0.0, 0.0, 100.0), 12.5);
+  REQUIRE(square.rings.size() == 1);
+  CHECK(square.rings[0].vertices.size() == 4);
+  CHECK(std::fabs(square.rings[0].perimeterM - 400.0) < 1e-9);
+  CHECK(std::fabs(square.rings[0].areaM2 - 10000.0) < 1e-9);
+  CHECK(square.rings[0].box.x0 == 0.0 && square.rings[0].box.x1 == 100.0);
+  CHECK(square.rings[0].level == 12.5);
+  CHECK(square.openComponents == 0);
+
+  const std::vector<WorldSegment2> chain{{0.0, 0.0, 100.0, 0.0}, {100.0, 0.0, 200.0, 0.0}};
+  const IsoRingSet open = isoClosedRings(chain, 12.5);
+  CHECK(open.rings.empty());
+  CHECK(open.openComponents == 1);
+
+  std::vector<WorldSegment2> tailed = squareRing(0.0, 0.0, 100.0);
+  tailed.push_back({100.0, 100.0, 300.0, 300.0});
+  const IsoRingSet tail = isoClosedRings(tailed, 12.5);
+  CHECK(tail.rings.empty());
+  CHECK(tail.openComponents == 1);
+
+  // Two squares touching at one vertex: no degree-1 end, but not 2-regular either.
+  std::vector<WorldSegment2> eight = squareRing(0.0, 0.0, 100.0);
+  const std::vector<WorldSegment2> second = squareRing(100.0, 100.0, 100.0);
+  eight.insert(eight.end(), second.begin(), second.end());
+  const IsoRingSet pinched = isoClosedRings(eight, 12.5);
+  CHECK(pinched.rings.empty());
+  CHECK(pinched.pinchedComponents == 1);
+}
+
+// #207 classification: what the chart says inside a ring decides whether the ring is charted terrain.
+LL_TEST(iso_quality_classifies_rings_against_chart_evidence_inside)
+{
+  const IsoRingSet set = isoClosedRings(squareRing(0.0, 0.0, 200.0), 12.5);
+  REQUIRE(set.rings.size() == 1);
+  const IsoRing &ring = set.rings[0];
+
+  {
+    SparseChart chart = unitChart();
+    addSounding(chart, 100, 100, 10.0); // 2.5 m shallower than the level: a real bank inside
+    ChartWorldEvidence evidence;
+    evidence.build(chart, Quantizer(1.0, 0.0, 0.0));
+    const IsoRingEvidence ev = evidence.classify(ring);
+    CHECK(ev.support == RingSupport::Sounding);
+    CHECK(ev.soundingsInside == 1);
+    CHECK(std::fabs(ev.minLevelDeltaM - 2.5) < 1e-9);
+    CHECK(!ev.levelMarkOnly);
+  }
+  {
+    SparseChart chart = unitChart();
+    addSounding(chart, 100, 100, 12.5); // the mark IS the level: an overshoot loop, not a feature
+    ChartWorldEvidence evidence;
+    evidence.build(chart, Quantizer(1.0, 0.0, 0.0));
+    const IsoRingEvidence ev = evidence.classify(ring);
+    CHECK(ev.support == RingSupport::None);
+    CHECK(ev.levelMarkOnly);
+    CHECK(ev.soundingsInside == 1);
+  }
+  {
+    SparseChart chart = unitChart();
+    addSounding(chart, 400, 400, 5.0); // outside the ring: no evidence for it
+    addContour(chart, 10.0, 60, 60, 140, 60);
+    ChartWorldEvidence evidence;
+    evidence.build(chart, Quantizer(1.0, 0.0, 0.0));
+    const IsoRingEvidence ev = evidence.classify(ring);
+    CHECK(ev.support == RingSupport::Contour);
+    CHECK(ev.soundingsInside == 0);
+    CHECK(ev.contourSegmentsInside == 1);
+  }
+  {
+    SparseChart chart = unitChart();
+    addSounding(chart, 400, 400, 5.0);
+    ChartWorldEvidence evidence;
+    evidence.build(chart, Quantizer(1.0, 0.0, 0.0));
+    const IsoRingEvidence ev = evidence.classify(ring);
+    CHECK(ev.support == RingSupport::None);
+    CHECK(ev.soundingsInside == 0);
+    CHECK(!ev.levelMarkOnly);
+  }
+}
+
+// #207 end to end: the report counts an unsupported loop, its size census, and keeps it for the gallery.
+LL_TEST(iso_quality_audit_counts_unsupported_loops_and_ring_sizes)
+{
+  SparseChart chart = unitChart();
+  addSounding(chart, 100, 100, 15.0); // sits ON the audited level 15 -> unsupported loop
+  addSounding(chart, 600, 600, 12.0); // a real bank around 12 m
+  addContour(chart, 10.0, 500, 500, 700, 500);
+  addContour(chart, 20.0, 0, 0, 800, 0);
+
+  IsoFileData file;
+  file.version = "ISO2";
+  file.scale = 1.0;
+  IsoGridLevel bad;
+  bad.level = 15.0;
+  const std::vector<WorldSegment2> ring = squareRing(60.0, 60.0, 60.0); // 240 m perimeter, encloses the 15 m mark
+  for (const WorldSegment2 &s : ring)
+  {
+    bad.segments.push_back(IsoGridSegment{s.x1, s.y1, s.x2, s.y2});
+  }
+  IsoGridLevel chain;
+  chain.level = 15.0;
+  chain.segments.push_back(IsoGridSegment{0.0, 900.0, 200.0, 900.0});
+  file.levels.push_back(bad);
+  file.levels.push_back(chain);
+
+  IsoAuditOptions opts;
+  opts.worstN = 3;
+  const IsoAuditReport rep = auditProductIso(file, chart, Quantizer(1.0, 0.0, 0.0), opts);
+  CHECK(rep.levels == 2);
+  CHECK(rep.segments == 5);
+  CHECK(rep.closedLoops == 1);
+  CHECK(rep.unsupportedLoops == 1);
+  CHECK(rep.levelMarkLoops == 1);
+  CHECK(rep.loopsUnder300M == 1);
+  CHECK(rep.loopsUnder100M == 0);
+  CHECK(rep.loopsUnder1000M == 1);
+  CHECK(rep.unsupportedUnder300M == 1);
+  CHECK(rep.openComponents == 1);
+  REQUIRE(rep.worstUnsupported.size() == 1);
+  CHECK(rep.worstUnsupported[0].ring.level == 15.0);
+  CHECK(rep.worstUnsupported[0].evidence.levelMarkOnly);
+  // The four 90 deg corners are breaks; with no source break on the chart's straight rungs the field
+  // cannot excuse them, so they are all unexcused (that level's worst list stays empty by #199 design).
+  CHECK(rep.unexcused >= 4);
+  CHECK(rep.breaks >= 4);
+  CHECK(rep.perLevel.size() == 2);
+  CHECK(rep.perLevel[0].closedLoops == 1);
+  CHECK(rep.perLevel[1].closedLoops == 0);
 }

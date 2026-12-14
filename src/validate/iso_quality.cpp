@@ -3,11 +3,13 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <fstream>
 #include <limits>
 #include <map>
 #include <numeric>
 #include <sstream>
+#include <unordered_map>
 
 #include "geomorph/segment_index.h"
 #include "validate/iso_eye.h"
@@ -1214,6 +1216,795 @@ IsoBreakReport IsoBreakField::excuse(const std::vector<WorldSegment2> &measuredS
   }
   keepWorstBreaks(rep.worstExcused, worstMax);
   keepWorstBreaks(rep.worstUnexcused, worstMax);
+  return rep;
+}
+
+// ---- #207: whole-file x-ray of a product `.iso` ---------------------------------------------
+
+namespace
+{
+
+// Even-odd ray cast in world metres. Boundary hits are ambiguous and resolve to one side; a ring's own
+// segments are measure-zero against the chart's data, so this never decides a verdict on its own.
+bool polygonContains(const std::vector<WorldPoint2> &poly, double x, double y)
+{
+  if (poly.size() < 3)
+  {
+    return false;
+  }
+  bool inside = false;
+  for (std::size_t i = 0, j = poly.size() - 1; i < poly.size(); j = i++)
+  {
+    const WorldPoint2 &a = poly[i];
+    const WorldPoint2 &b = poly[j];
+    if ((a.y > y) == (b.y > y))
+    {
+      continue;
+    }
+    const double crossingX = a.x + (y - a.y) * (b.x - a.x) / (b.y - a.y);
+    if (crossingX > x)
+    {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
+// Endpoint snapping for ring assembly: quantized cell lookup with a 3x3 neighbourhood probe, so two
+// endpoints of the same TIN edge join whatever side of a cell boundary they fell on. Ids are handed out
+// in segment order, which is what makes the assembler deterministic.
+class RingNodeTable
+{
+public:
+  explicit RingNodeTable(double tolM) : tol_(tolM > 0.0 ? tolM : kRingJoinTolM) {}
+
+  [[nodiscard]] std::size_t node(const WorldPoint2 &p)
+  {
+    const long long qx = static_cast<long long>(std::llround(p.x / tol_));
+    const long long qy = static_cast<long long>(std::llround(p.y / tol_));
+    std::size_t found = 0;
+    if (nearestAround(qx, qy, p, found))
+    {
+      return found;
+    }
+    pos_.push_back(p);
+    cells_[cellKey(qx, qy)].push_back(pos_.size() - 1);
+    return pos_.size() - 1;
+  }
+
+  [[nodiscard]] const std::vector<WorldPoint2> &positions() const { return pos_; }
+
+private:
+  [[nodiscard]] static std::uint64_t cellKey(long long qx, long long qy)
+  {
+    return static_cast<std::uint64_t>(qx) * 0x9E3779B97F4A7C15ull ^ (static_cast<std::uint64_t>(qy) << 1);
+  }
+
+  // Nearest existing node within the snap tolerance over the 3x3 cell neighbourhood of (qx, qy).
+  [[nodiscard]] bool nearestAround(long long qx, long long qy, const WorldPoint2 &p, std::size_t &id) const
+  {
+    bool found = false;
+    double bestD = tol_;
+    for (int dy = -1; dy <= 1; ++dy)
+    {
+      for (int dx = -1; dx <= 1; ++dx)
+      {
+        const auto cell = cells_.find(cellKey(qx + dx, qy + dy));
+        if (cell == cells_.end())
+        {
+          continue;
+        }
+        for (const std::size_t candidate : cell->second)
+        {
+          const double d = std::hypot(pos_[candidate].x - p.x, pos_[candidate].y - p.y);
+          if (d <= tol_ && (!found || d < bestD))
+          {
+            bestD = d;
+            id = candidate;
+            found = true;
+          }
+        }
+      }
+    }
+    return found;
+  }
+
+  double tol_;
+  std::vector<WorldPoint2> pos_;
+  std::unordered_map<std::uint64_t, std::vector<std::size_t>> cells_;
+};
+
+using RingAdjacency = std::vector<std::vector<std::pair<std::size_t, std::size_t>>>; // node -> (node, segment)
+
+// The snapped segment graph of one level plus what the assembler needs to consume it exactly once.
+struct RingGraph
+{
+  std::vector<std::pair<std::size_t, std::size_t>> ends;
+  RingAdjacency adj;
+  std::vector<bool> segmentSeen;
+  std::vector<WorldPoint2> positions;
+};
+
+// One connected piece of that graph.
+struct RingComponent
+{
+  std::vector<std::size_t> segments;
+  std::vector<std::size_t> nodes;
+};
+
+// How a component closes. Only a Cycle is a ring; the other two are counted, never dropped silently.
+enum class ComponentShape : std::uint8_t
+{
+  Cycle,
+  Open,   // has a degree-1 end: a line that stops (chart/TIN boundary, or a masked-out break)
+  Pinched // no degree-1 end but not 2-regular: two loops touching at one vertex
+};
+
+void buildRingGraph(const std::vector<WorldSegment2> &segs, double joinTolM, RingGraph &graph)
+{
+  RingNodeTable nodes(joinTolM);
+  graph.ends.clear();
+  graph.ends.reserve(segs.size());
+  for (const WorldSegment2 &s : segs)
+  {
+    const std::size_t u = nodes.node({s.x1, s.y1});
+    const std::size_t v = nodes.node({s.x2, s.y2});
+    if (u != v)
+    {
+      graph.ends.push_back({u, v});
+    }
+  }
+  graph.positions = nodes.positions();
+  graph.adj.assign(graph.positions.size(), {});
+  for (std::size_t i = 0; i < graph.ends.size(); ++i)
+  {
+    graph.adj[graph.ends[i].first].push_back({graph.ends[i].second, i});
+    graph.adj[graph.ends[i].second].push_back({graph.ends[i].first, i});
+  }
+  graph.segmentSeen.assign(graph.ends.size(), false);
+}
+
+// Both endpoints of the seed segment seed the stack: the caller has already marked it seen, so seeding
+// one endpoint only would make the traversal unable to cross it and split the component in two.
+void collectComponent(std::size_t firstSegment, RingGraph &graph, RingComponent &out)
+{
+  std::vector<std::size_t> stack{graph.ends[firstSegment].first, graph.ends[firstSegment].second};
+  std::vector<bool> nodeSeen(graph.adj.size(), false);
+  while (!stack.empty())
+  {
+    const std::size_t n = stack.back();
+    stack.pop_back();
+    if (nodeSeen[n])
+    {
+      continue;
+    }
+    nodeSeen[n] = true;
+    out.nodes.push_back(n);
+    for (const auto &e : graph.adj[n])
+    {
+      if (graph.segmentSeen[e.second])
+      {
+        continue;
+      }
+      graph.segmentSeen[e.second] = true;
+      out.segments.push_back(e.second);
+      stack.push_back(e.first);
+    }
+  }
+}
+
+ComponentShape shapeOf(const RingComponent &component, const RingAdjacency &adj)
+{
+  bool allDegreeTwo = true;
+  bool anyDegreeOne = false;
+  for (const std::size_t n : component.nodes)
+  {
+    allDegreeTwo = allDegreeTwo && adj[n].size() == 2;
+    anyDegreeOne = anyDegreeOne || adj[n].size() == 1;
+  }
+  return allDegreeTwo ? ComponentShape::Cycle : (anyDegreeOne ? ComponentShape::Open : ComponentShape::Pinched);
+}
+
+// Walk one 2-regular component into an ordered vertex ring. Adjacency insertion order (segment order)
+// makes the walk deterministic, and the direction is irrelevant to every metric computed from it.
+bool walkRing(std::size_t start, const RingAdjacency &adj, const std::vector<WorldPoint2> &pos,
+              std::vector<WorldPoint2> &out)
+{
+  std::size_t cur = start;
+  std::size_t incoming = std::numeric_limits<std::size_t>::max();
+  do
+  {
+    out.push_back(pos[cur]);
+    std::size_t next = std::numeric_limits<std::size_t>::max();
+    for (const auto &e : adj[cur])
+    {
+      if (e.second != incoming)
+      {
+        next = e.first;
+        incoming = e.second;
+        break;
+      }
+    }
+    if (next == std::numeric_limits<std::size_t>::max())
+    {
+      return false;
+    }
+    cur = next;
+  } while (cur != start);
+  return out.size() >= 3;
+}
+
+void finishRing(IsoRing &ring, const std::vector<WorldPoint2> &vertices)
+{
+  double area2 = 0.0;
+  for (std::size_t i = 0, j = vertices.size() - 1; i < vertices.size(); j = i++)
+  {
+    ring.perimeterM += std::hypot(vertices[i].x - vertices[j].x, vertices[i].y - vertices[j].y);
+    area2 += vertices[j].x * vertices[i].y - vertices[i].x * vertices[j].y;
+  }
+  ring.areaM2 = std::fabs(0.5 * area2);
+  for (const WorldPoint2 &p : vertices)
+  {
+    ring.box.x0 = ring.box.valid ? std::min(ring.box.x0, p.x) : p.x;
+    ring.box.y0 = ring.box.valid ? std::min(ring.box.y0, p.y) : p.y;
+    ring.box.x1 = ring.box.valid ? std::max(ring.box.x1, p.x) : p.x;
+    ring.box.y1 = ring.box.valid ? std::max(ring.box.y1, p.y) : p.y;
+    ring.box.valid = true;
+  }
+  ring.vertices = vertices;
+}
+
+void bookSounding(IsoRingEvidence &ev, double depth, double level)
+{
+  const double delta = std::fabs(depth - level);
+  if (ev.soundingsInside == 0)
+  {
+    ev.minDepthInside = depth;
+    ev.maxDepthInside = depth;
+    ev.minLevelDeltaM = delta;
+    ev.maxLevelDeltaM = delta;
+  }
+  else
+  {
+    ev.minDepthInside = std::min(ev.minDepthInside, depth);
+    ev.maxDepthInside = std::max(ev.maxDepthInside, depth);
+    ev.minLevelDeltaM = std::min(ev.minLevelDeltaM, delta);
+    ev.maxLevelDeltaM = std::max(ev.maxLevelDeltaM, delta);
+  }
+  ++ev.soundingsInside;
+}
+
+void growBox(WorldBox2 &box, double x, double y)
+{
+  box.x0 = box.valid ? std::min(box.x0, x) : x;
+  box.y0 = box.valid ? std::min(box.y0, y) : y;
+  box.x1 = box.valid ? std::max(box.x1, x) : x;
+  box.y1 = box.valid ? std::max(box.y1, y) : y;
+  box.valid = true;
+}
+
+} // namespace
+
+namespace
+{
+
+// One `L <level> <count>` row plus its segment rows; a short row (an ISO2 file missing its confidence
+// columns) is a parse failure, never a defaulted 0.
+bool readIsoLevel(std::istream &in, std::size_t columns, IsoGridLevel &level)
+{
+  std::size_t count = 0;
+  if (!(in >> level.level >> count))
+  {
+    return false;
+  }
+  level.segments.clear();
+  level.segments.reserve(count);
+  for (std::size_t i = 0; i < count; ++i)
+  {
+    IsoGridSegment seg;
+    if (!(in >> seg.ax >> seg.ay >> seg.bx >> seg.by))
+    {
+      return false;
+    }
+    for (std::size_t extra = 4; extra < columns; ++extra)
+    {
+      double ignored = 0.0;
+      if (!(in >> ignored))
+      {
+        return false;
+      }
+    }
+    level.segments.push_back(seg);
+  }
+  return true;
+}
+
+// `ISO <scale> <originX> <originY>` / `ISO2 ...`; returns the segment-row column count.
+bool readIsoHeader(std::istream &in, IsoFileData &file, std::size_t &columns)
+{
+  std::string keyword;
+  if (!(in >> keyword) || (keyword != "ISO" && keyword != "ISO2"))
+  {
+    return false;
+  }
+  file.version = keyword;
+  if (!(in >> file.scale >> file.originX >> file.originY) || !(file.scale > 0.0))
+  {
+    return false;
+  }
+  columns = file.version == "ISO2" ? 6 : 4;
+  return true;
+}
+
+// Every row after the header: META (kept verbatim) and `L` blocks. An unknown keyword is a failure —
+// a silently skipped block would understate the file it is supposed to x-ray.
+bool readIsoBody(std::istream &in, std::size_t columns, IsoFileData &file)
+{
+  std::string keyword;
+  while (in >> keyword)
+  {
+    if (keyword == "META")
+    {
+      std::getline(in, file.meta);
+      continue;
+    }
+    IsoGridLevel level;
+    if (keyword != "L" || !readIsoLevel(in, columns, level))
+    {
+      return false;
+    }
+    file.levels.push_back(std::move(level));
+  }
+  return true;
+}
+
+} // namespace
+
+bool readIsoFile(const std::string &path, IsoFileData &out)
+{
+  std::ifstream in(path);
+  if (!in)
+  {
+    return false;
+  }
+  IsoFileData file;
+  std::size_t columns = 4;
+  if (!readIsoHeader(in, file, columns) || !readIsoBody(in, columns, file))
+  {
+    return false;
+  }
+  out = std::move(file);
+  return true;
+}
+
+Quantizer isoFileQuantizer(const IsoFileData &file) { return Quantizer(file.scale, file.originX, file.originY); }
+
+std::vector<IsoLevelSegments> isoWorldLevels(const IsoFileData &file, const Quantizer &quant)
+{
+  const double sx = quant.scaleX();
+  const double sy = quant.scaleY();
+  const double ox = quant.originX();
+  const double oy = quant.originY();
+  std::vector<IsoLevelSegments> out;
+  out.reserve(file.levels.size());
+  for (const IsoGridLevel &level : file.levels)
+  {
+    IsoLevelSegments world;
+    world.level = level.level;
+    world.segments.reserve(level.segments.size());
+    for (const IsoGridSegment &s : level.segments)
+    {
+      world.segments.push_back({ox + s.ax / sx, oy + s.ay / sy, ox + s.bx / sx, oy + s.by / sy});
+    }
+    out.push_back(std::move(world));
+  }
+  return out;
+}
+
+namespace
+{
+
+// Book one connected piece: a cycle becomes a ring (or a pinch, if it cannot be walked), the rest are
+// counted by shape so a component is never silently lost.
+void appendComponentIsoRing(RingGraph &graph, RingComponent &component, double level, IsoRingSet &out)
+{
+  graph.segmentSeen[component.segments.front()] = true;
+  collectComponent(component.segments.front(), graph, component);
+  const ComponentShape shape = shapeOf(component, graph.adj);
+  if (shape != ComponentShape::Cycle)
+  {
+    ++(shape == ComponentShape::Open ? out.openComponents : out.pinchedComponents);
+    return;
+  }
+  IsoRing ring;
+  ring.level = level;
+  std::vector<WorldPoint2> vertices;
+  const std::size_t start = component.nodes.empty() ? 0 : component.nodes[0];
+  if (!walkRing(start, graph.adj, graph.positions, vertices))
+  {
+    ++out.pinchedComponents;
+    return;
+  }
+  finishRing(ring, vertices);
+  out.rings.push_back(std::move(ring));
+}
+
+} // namespace
+
+IsoRingSet isoClosedRings(const std::vector<WorldSegment2> &segs, double level, double joinTolM)
+{
+  IsoRingSet out;
+  RingGraph graph;
+  buildRingGraph(segs, joinTolM, graph);
+  out.degenerateSegments = segs.size() - graph.ends.size();
+  for (std::size_t e = 0; e < graph.ends.size(); ++e)
+  {
+    if (graph.segmentSeen[e])
+    {
+      continue;
+    }
+    RingComponent component;
+    component.segments.push_back(e);
+    appendComponentIsoRing(graph, component, level, out);
+  }
+  return out;
+}
+
+void ChartWorldEvidence::loadContours(const SparseChart &chart, const Quantizer &quant, std::vector<WorldBox2> &boxes,
+                                      WorldBox2 &box)
+{
+  for (const Contour &c : chart.contours)
+  {
+    for (const Segment &s : c.segments)
+    {
+      const WorldSegment2 w{quant.toWorldX(s.a.x), quant.toWorldY(s.a.y), quant.toWorldX(s.b.x), quant.toWorldY(s.b.y)};
+      contour_.push_back(ContourItem{c.level, w});
+      WorldBox2 segBox;
+      growBox(segBox, w.x1, w.y1);
+      growBox(segBox, w.x2, w.y2);
+      boxes.push_back(segBox);
+      growBox(box, segBox.x0, segBox.y0);
+      growBox(box, segBox.x1, segBox.y1);
+    }
+  }
+}
+
+void ChartWorldEvidence::loadSoundings(const SparseChart &chart, const Quantizer &quant, std::vector<WorldBox2> &boxes,
+                                       WorldBox2 &box)
+{
+  for (const Sounding &s : chart.soundings)
+  {
+    if (s.role != SoundingRole::Cartographic)
+    {
+      continue; // neatline scaffolding is triangulation support, not a depth observation
+    }
+    const SoundingItem item{quant.toWorldX(s.pos.x), quant.toWorldY(s.pos.y), s.depth};
+    soundings_.push_back(item);
+    WorldBox2 point;
+    growBox(point, item.x, item.y);
+    boxes.push_back(point);
+    growBox(box, item.x, item.y);
+  }
+}
+
+WorldBox2 ChartWorldEvidence::loadChart(const SparseChart &chart, const Quantizer &quant,
+                                        std::vector<WorldBox2> &contourBoxes, std::vector<WorldBox2> &soundingBoxes)
+{
+  WorldBox2 box;
+  loadContours(chart, quant, contourBoxes, box);
+  loadSoundings(chart, quant, soundingBoxes, box);
+  return box;
+}
+
+void ChartWorldEvidence::allocGrid(const WorldBox2 &box)
+{
+  x0_ = std::floor(box.x0 / cellM_) * cellM_;
+  y0_ = std::floor(box.y0 / cellM_) * cellM_;
+  nx_ = static_cast<int>(std::floor((box.x1 - x0_) / cellM_)) + 1;
+  ny_ = static_cast<int>(std::floor((box.y1 - y0_) / cellM_)) + 1;
+}
+
+void ChartWorldEvidence::build(const SparseChart &chart, const Quantizer &quant, double cellM)
+{
+  contour_.clear();
+  soundings_.clear();
+  contourCells_.clear();
+  soundingCells_.clear();
+  x0_ = 0.0;
+  y0_ = 0.0;
+  nx_ = 0;
+  ny_ = 0;
+  cellM_ = cellM > 0.0 ? cellM : kCellM;
+  std::vector<WorldBox2> contourBoxes;
+  std::vector<WorldBox2> soundingBoxes;
+  const WorldBox2 box = loadChart(chart, quant, contourBoxes, soundingBoxes);
+  if (!box.valid)
+  {
+    return;
+  }
+  allocGrid(box);
+  indexCells(contour_.size(), contourBoxes, contourCells_);
+  indexCells(soundings_.size(), soundingBoxes, soundingCells_);
+}
+
+void ChartWorldEvidence::indexCells(std::size_t count, const std::vector<WorldBox2> &boxes,
+                                    std::vector<std::vector<std::size_t>> &cells)
+{
+  cells.assign(static_cast<std::size_t>(nx_) * static_cast<std::size_t>(ny_), {});
+  for (std::size_t i = 0; i < count; ++i)
+  {
+    const int iy0 = cellY(boxes[i].y0);
+    const int iy1 = cellY(boxes[i].y1);
+    const int ix0 = cellX(boxes[i].x0);
+    const int ix1 = cellX(boxes[i].x1);
+    for (int iy = iy0; iy <= iy1; ++iy)
+    {
+      for (int ix = ix0; ix <= ix1; ++ix)
+      {
+        cells[static_cast<std::size_t>(iy) * static_cast<std::size_t>(nx_) + static_cast<std::size_t>(ix)].push_back(i);
+      }
+    }
+  }
+}
+
+int ChartWorldEvidence::cellX(double x) const
+{
+  const int ix = static_cast<int>(std::floor((x - x0_) / cellM_));
+  return std::min(std::max(ix, 0), nx_ - 1);
+}
+
+int ChartWorldEvidence::cellY(double y) const
+{
+  const int iy = static_cast<int>(std::floor((y - y0_) / cellM_));
+  return std::min(std::max(iy, 0), ny_ - 1);
+}
+
+void ChartWorldEvidence::gather(const std::vector<std::vector<std::size_t>> &cells, const WorldBox2 &query,
+                                std::vector<std::size_t> &out) const
+{
+  out.clear();
+  if (!query.valid || nx_ <= 0 || ny_ <= 0)
+  {
+    return;
+  }
+  const int iy0 = cellY(query.y0);
+  const int iy1 = cellY(query.y1);
+  const int ix0 = cellX(query.x0);
+  const int ix1 = cellX(query.x1);
+  for (int iy = iy0; iy <= iy1; ++iy)
+  {
+    for (int ix = ix0; ix <= ix1; ++ix)
+    {
+      const std::vector<std::size_t> &cell =
+          cells[static_cast<std::size_t>(iy) * static_cast<std::size_t>(nx_) + static_cast<std::size_t>(ix)];
+      out.insert(out.end(), cell.begin(), cell.end());
+    }
+  }
+  std::sort(out.begin(), out.end());
+  out.erase(std::unique(out.begin(), out.end()), out.end());
+}
+
+void ChartWorldEvidence::collectSoundings(const IsoRing &ring, IsoRingEvidence &ev) const
+{
+  std::vector<std::size_t> candidates;
+  gather(soundingCells_, ring.box, candidates);
+  for (const std::size_t i : candidates)
+  {
+    const SoundingItem &s = soundings_[i];
+    if (polygonContains(ring.vertices, s.x, s.y))
+    {
+      bookSounding(ev, s.depth, ring.level);
+    }
+  }
+}
+
+void ChartWorldEvidence::collectContours(const IsoRing &ring, IsoRingEvidence &ev) const
+{
+  std::vector<std::size_t> candidates;
+  gather(contourCells_, ring.box, candidates);
+  for (const std::size_t i : candidates)
+  {
+    const WorldSegment2 &s = contour_[i].seg;
+    if (polygonContains(ring.vertices, 0.5 * (s.x1 + s.x2), 0.5 * (s.y1 + s.y2)))
+    {
+      ++ev.contourSegmentsInside;
+    }
+  }
+}
+
+IsoRingEvidence ChartWorldEvidence::classify(const IsoRing &ring) const
+{
+  IsoRingEvidence ev;
+  if (ring.vertices.size() < 3 || !ring.box.valid)
+  {
+    return ev;
+  }
+  collectSoundings(ring, ev);
+  collectContours(ring, ev);
+  ev.levelMarkOnly = ev.soundingsInside > 0 && ev.maxLevelDeltaM <= kRingLevelMatchDepthM + 1e-9;
+  if (ev.contourSegmentsInside > 0)
+  {
+    ev.support = RingSupport::Contour;
+  }
+  else if (ev.soundingsInside > 0 && !ev.levelMarkOnly)
+  {
+    ev.support = RingSupport::Sounding;
+  }
+  return ev;
+}
+
+namespace
+{
+
+// Cross-level collectors a per-level auditor appends its worst cases to; `auditProductIso` ranks and
+// truncates them once, so a level's ranking cannot hide a worse case on another level.
+struct AuditSink
+{
+  std::size_t worstN = 5;
+  std::vector<IsoLevelBreakHit> breaks;
+  std::vector<IsoRingDefect> unsupported;
+  std::vector<IsoRingDefect> smallest;
+};
+
+bool ringPerimeterLess(const IsoRingDefect &a, const IsoRingDefect &b)
+{
+  if (a.ring.perimeterM != b.ring.perimeterM)
+  {
+    return a.ring.perimeterM < b.ring.perimeterM;
+  }
+  if (a.ring.areaM2 != b.ring.areaM2)
+  {
+    return a.ring.areaM2 < b.ring.areaM2;
+  }
+  if (a.ring.level != b.ring.level)
+  {
+    return a.ring.level < b.ring.level;
+  }
+  return a.ring.box.x0 < b.ring.box.x0 || (a.ring.box.x0 == b.ring.box.x0 && a.ring.box.y0 < b.ring.box.y0);
+}
+
+bool breakHitWorse(const IsoLevelBreakHit &a, const IsoLevelBreakHit &b)
+{
+  if (a.hit.turnDeg != b.hit.turnDeg)
+  {
+    return a.hit.turnDeg > b.hit.turnDeg;
+  }
+  if (a.level != b.level)
+  {
+    return a.level < b.level;
+  }
+  return a.hit.at.x < b.hit.at.x || (a.hit.at.x == b.hit.at.x && a.hit.at.y < b.hit.at.y);
+}
+
+void bookRingCensus(IsoLevelAudit &a, const IsoRingDefect &d)
+{
+  const double per = d.ring.perimeterM;
+  a.loopsUnder100M += per < 100.0 ? 1 : 0;
+  a.loopsUnder300M += per < 300.0 ? 1 : 0;
+  a.loopsUnder1000M += per < 1000.0 ? 1 : 0;
+  a.levelMarkLoops += d.evidence.levelMarkOnly ? 1 : 0;
+  if (d.evidence.support != RingSupport::None)
+  {
+    return;
+  }
+  ++a.unsupportedLoops;
+  a.unsupportedUnder100M += per < 100.0 ? 1 : 0;
+  a.unsupportedUnder300M += per < 300.0 ? 1 : 0;
+  a.unsupportedUnder1000M += per < 1000.0 ? 1 : 0;
+}
+
+void auditLevelBreaks(const IsoLevelSegments &level, const IsoBreakField &field, AuditSink &sink, IsoLevelAudit &a)
+{
+  const IsoStrip strip = field.bracketStrip(level.level);
+  a.bracketed = strip.valid();
+  const IsoBreakReport rep = field.excuse(level.segments, strip, sink.worstN);
+  a.breaks = rep.breaks;
+  a.excused = rep.excused;
+  a.unexcused = rep.unexcused;
+  a.maxUnexcusedTurnDeg = rep.maxUnexcusedTurnDeg;
+  a.emptySource = rep.emptySource;
+  for (const IsoBreakHit &hit : rep.worstUnexcused)
+  {
+    sink.breaks.push_back(IsoLevelBreakHit{level.level, hit});
+  }
+}
+
+void auditLevelRings(const IsoLevelSegments &level, const ChartWorldEvidence &evidence, AuditSink &sink,
+                     IsoLevelAudit &a)
+{
+  const IsoRingSet set = isoClosedRings(level.segments, level.level, kRingJoinTolM);
+  a.closedLoops = set.rings.size();
+  a.openComponents = set.openComponents;
+  a.pinchedComponents = set.pinchedComponents;
+  a.degenerateSegments = set.degenerateSegments;
+  std::vector<IsoRingDefect> defects;
+  defects.reserve(set.rings.size());
+  for (const IsoRing &ring : set.rings)
+  {
+    defects.push_back(IsoRingDefect{ring, evidence.classify(ring)});
+  }
+  std::sort(defects.begin(), defects.end(), ringPerimeterLess);
+  for (const IsoRingDefect &d : defects)
+  {
+    bookRingCensus(a, d);
+  }
+  const std::size_t shown = std::min(sink.worstN, defects.size());
+  sink.smallest.insert(sink.smallest.end(), defects.begin(), defects.begin() + static_cast<long>(shown));
+  for (const IsoRingDefect &d : defects)
+  {
+    if (d.evidence.support == RingSupport::None)
+    {
+      sink.unsupported.push_back(d);
+    }
+  }
+}
+
+void accumulateLevel(IsoAuditReport &rep, const IsoLevelAudit &a)
+{
+  rep.segments += a.segments;
+  rep.breaks += a.breaks;
+  rep.excused += a.excused;
+  rep.unexcused += a.unexcused;
+  rep.maxUnexcusedTurnDeg = std::max(rep.maxUnexcusedTurnDeg, a.maxUnexcusedTurnDeg);
+  rep.closedLoops += a.closedLoops;
+  rep.unsupportedLoops += a.unsupportedLoops;
+  rep.levelMarkLoops += a.levelMarkLoops;
+  rep.loopsUnder100M += a.loopsUnder100M;
+  rep.loopsUnder300M += a.loopsUnder300M;
+  rep.loopsUnder1000M += a.loopsUnder1000M;
+  rep.unsupportedUnder100M += a.unsupportedUnder100M;
+  rep.unsupportedUnder300M += a.unsupportedUnder300M;
+  rep.unsupportedUnder1000M += a.unsupportedUnder1000M;
+  rep.openComponents += a.openComponents;
+  rep.pinchedComponents += a.pinchedComponents;
+  rep.degenerateSegments += a.degenerateSegments;
+}
+
+} // namespace
+
+namespace
+{
+
+// Rank the cross-level collectors once and take the worst N of each: a per-level shortlist could hide
+// a worse case on another level.
+void rankSink(AuditSink &sink, IsoAuditReport &rep)
+{
+  std::sort(sink.breaks.begin(), sink.breaks.end(), breakHitWorse);
+  std::sort(sink.unsupported.begin(), sink.unsupported.end(), ringPerimeterLess);
+  std::sort(sink.smallest.begin(), sink.smallest.end(), ringPerimeterLess);
+  sink.breaks.resize(std::min(sink.worstN, sink.breaks.size()));
+  sink.unsupported.resize(std::min(sink.worstN, sink.unsupported.size()));
+  sink.smallest.resize(std::min(sink.worstN, sink.smallest.size()));
+  rep.worstUnexcused = std::move(sink.breaks);
+  rep.worstUnsupported = std::move(sink.unsupported);
+  rep.smallestLoops = std::move(sink.smallest);
+}
+
+} // namespace
+
+IsoAuditReport auditProductIso(const IsoFileData &file, const SparseChart &chart, const Quantizer &quant,
+                               const IsoAuditOptions &opts)
+{
+  IsoAuditReport rep;
+  IsoBreakField field;
+  field.build(isoLevelSegmentsFromChart(chart, quant));
+  ChartWorldEvidence evidence;
+  evidence.build(chart, quant);
+  AuditSink sink;
+  sink.worstN = opts.worstN > 0 ? opts.worstN : 1;
+  const std::vector<IsoLevelSegments> levels = isoWorldLevels(file, quant);
+  rep.levels = levels.size();
+  for (const IsoLevelSegments &level : levels)
+  {
+    IsoLevelAudit a;
+    a.level = level.level;
+    a.segments = level.segments.size();
+    auditLevelBreaks(level, field, sink, a);
+    auditLevelRings(level, evidence, sink, a);
+    accumulateLevel(rep, a);
+    rep.perLevel.push_back(a);
+  }
+  rankSink(sink, rep);
   return rep;
 }
 

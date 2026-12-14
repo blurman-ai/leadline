@@ -261,4 +261,232 @@ measureSegmentMidpointDistances(const std::vector<WorldSegment2> &fromSegs, cons
 
 [[nodiscard]] bool readIsoQualityPlot(const std::string &path, PlotFileData &out);
 
+// ---- #207: whole-file x-ray of a product `.iso` ---------------------------------------------
+//
+// The #198/#199 measurer judges ONE level of one `.plot`. A product `.iso` carries every intermediate
+// level at once, and the headline gate renders 8 x 8 km, so small inadequate places hide. This audit
+// reads the whole file and reports, per level, both defect populations the level can show:
+// - unsupported breaks (the #199 excuse field), and
+// - closed rings, classified against the chart inside them.
+//
+// A closed ring at level L is charted terrain only if the chart says something inside it:
+// a measured sounding that differs from L, or an original contour (the chart records relief there).
+// A ring enclosing no chart data is fabricated by the surface; a ring enclosing only marks that sit ON
+// L is the interpolation overshooting a pinned mark. Both are counted as unsupported (false) rings.
+//
+// Units: metres and chart levels. Determinism: ring/node/segment order, no hash iteration on output.
+
+// S-57 depths are written to 0.1 m, so a chart mark closer than that to the audited level IS that
+// level — it cannot be evidence of terrain past it, and a loop drawn round it is interpolation overshoot.
+inline constexpr double kRingLevelMatchDepthM = 0.1;
+// Endpoint snap of the ring assembler. Product contour vertices interpolated on the same TIN edge are
+// bitwise equal; the tolerance only absorbs the writer's decimal round-trip.
+inline constexpr double kRingJoinTolM = 0.05;
+
+// A product `.iso` as written by `leadline densify`: ISO (four-column) or ISO2 (#171, six columns).
+// Coordinates stay in the chart's integer grid (doubles: contour vertices interpolate along edges), so
+// the caller converts them with the chart's own per-axis Quantizer rather than the header's one scale.
+struct IsoGridSegment
+{
+  double ax = 0.0;
+  double ay = 0.0;
+  double bx = 0.0;
+  double by = 0.0;
+};
+
+struct IsoGridLevel
+{
+  double level = 0.0;
+  std::vector<IsoGridSegment> segments;
+};
+
+struct IsoFileData
+{
+  std::string version; // "ISO" | "ISO2"
+  std::string meta;    // the payload after the META keyword (method=..., params_hash=...)
+  double scale = 1.0;  // the header's single scale: grid units per metre on x (y has no column)
+  double originX = 0.0;
+  double originY = 0.0;
+  std::vector<IsoGridLevel> levels; // file order (the writer emits ascending levels)
+};
+
+// Parse ISO/ISO2. False on an unreadable file or a row that does not match its header version.
+[[nodiscard]] bool readIsoFile(const std::string &path, IsoFileData &out);
+
+// The isotropic quantizer the header alone implies: an `.iso` META carries one scale, so a caller with
+// no chart in hand reads y with it too (0.02% off on the measured crossband cells, task 133).
+[[nodiscard]] Quantizer isoFileQuantizer(const IsoFileData &file);
+
+// Grid -> world metres for every level, with the quantizer the caller chose.
+[[nodiscard]] std::vector<IsoLevelSegments> isoWorldLevels(const IsoFileData &file, const Quantizer &quant);
+
+// One closed component of a level, walked into an ordered ring (closing vertex not repeated).
+struct IsoRing
+{
+  double level = 0.0;
+  double perimeterM = 0.0;
+  double areaM2 = 0.0;
+  WorldBox2 box{};
+  std::vector<WorldPoint2> vertices;
+};
+
+// Ring assembly of one level. Components that are not simple cycles are counted, never dropped
+// silently: `openComponents` have degree-1 ends (a break), `pinchedComponents` have no degree-1 end
+// but are not 2-regular (figure-eights from a self-touching contour).
+struct IsoRingSet
+{
+  std::vector<IsoRing> rings;
+  std::size_t openComponents = 0;
+  std::size_t pinchedComponents = 0;
+  std::size_t degenerateSegments = 0; // both endpoints inside one snap cell
+};
+
+[[nodiscard]] IsoRingSet isoClosedRings(const std::vector<WorldSegment2> &segs, double level,
+                                        double joinTolM = kRingJoinTolM);
+
+// What the chart says inside a ring, and the verdict it implies.
+enum class RingSupport : std::uint8_t
+{
+  None,     // no chart data inside: the ring is the surface's own invention
+  Sounding, // a chart mark inside differs from the level by more than the chart's depth step
+  Contour   // an original contour inside: the chart records relief inside this ring
+};
+
+struct IsoRingEvidence
+{
+  RingSupport support = RingSupport::None;
+  std::size_t soundingsInside = 0;
+  std::size_t contourSegmentsInside = 0;
+  double minDepthInside = 0.0; // depth range of the chart marks inside (valid when soundingsInside > 0)
+  double maxDepthInside = 0.0;
+  double minLevelDeltaM = 0.0; // smallest |z - level| inside: the overshoot gauge
+  double maxLevelDeltaM = 0.0; // largest; below kRingLevelMatchDepthM every mark IS the level
+  bool levelMarkOnly = false;  // marks inside, and every one of them sits on the level
+};
+
+// The chart in world metres with a uniform-bucket index, so ring classification does not scan the
+// whole cell per ring (43 levels x 700 rings x 400k segments would).
+class ChartWorldEvidence
+{
+public:
+  void build(const SparseChart &chart, const Quantizer &quant, double cellM = 500.0);
+
+  [[nodiscard]] bool empty() const { return contour_.empty() && soundings_.empty(); }
+  [[nodiscard]] IsoRingEvidence classify(const IsoRing &ring) const;
+
+private:
+  struct ContourItem
+  {
+    double level = 0.0;
+    WorldSegment2 seg{};
+  };
+
+  struct SoundingItem
+  {
+    double x = 0.0;
+    double y = 0.0;
+    double depth = 0.0;
+  };
+
+  void loadContours(const SparseChart &chart, const Quantizer &quant, std::vector<WorldBox2> &boxes, WorldBox2 &box);
+  void loadSoundings(const SparseChart &chart, const Quantizer &quant, std::vector<WorldBox2> &boxes, WorldBox2 &box);
+  [[nodiscard]] WorldBox2 loadChart(const SparseChart &chart, const Quantizer &quant,
+                                    std::vector<WorldBox2> &contourBoxes, std::vector<WorldBox2> &soundingBoxes);
+  void allocGrid(const WorldBox2 &box);
+  [[nodiscard]] int cellX(double x) const;
+  [[nodiscard]] int cellY(double y) const;
+  void indexCells(std::size_t count, const std::vector<WorldBox2> &boxes, std::vector<std::vector<std::size_t>> &cells);
+  void gather(const std::vector<std::vector<std::size_t>> &cells, const WorldBox2 &query,
+              std::vector<std::size_t> &out) const;
+  void collectSoundings(const IsoRing &ring, IsoRingEvidence &ev) const;
+  void collectContours(const IsoRing &ring, IsoRingEvidence &ev) const;
+
+  static constexpr double kCellM = 500.0;
+  double cellM_ = kCellM;
+  double x0_ = 0.0;
+  double y0_ = 0.0;
+  int nx_ = 0;
+  int ny_ = 0;
+  std::vector<ContourItem> contour_;
+  std::vector<SoundingItem> soundings_;
+  std::vector<std::vector<std::size_t>> contourCells_;
+  std::vector<std::vector<std::size_t>> soundingCells_;
+};
+
+// One level's row of the x-ray: the #199 break verdict plus the closed-ring census.
+struct IsoLevelAudit
+{
+  double level = 0.0;
+  std::size_t segments = 0;
+  bool bracketed = false; // the chart ladder brackets this level, so the excuse field can speak
+  bool emptySource = false;
+  std::size_t breaks = 0;
+  std::size_t excused = 0;
+  std::size_t unexcused = 0;
+  double maxUnexcusedTurnDeg = 0.0;
+  std::size_t closedLoops = 0;
+  std::size_t unsupportedLoops = 0;
+  std::size_t levelMarkLoops = 0;
+  std::size_t loopsUnder100M = 0;
+  std::size_t loopsUnder300M = 0;
+  std::size_t loopsUnder1000M = 0;
+  std::size_t unsupportedUnder100M = 0;
+  std::size_t unsupportedUnder300M = 0;
+  std::size_t unsupportedUnder1000M = 0;
+  std::size_t openComponents = 0;
+  std::size_t pinchedComponents = 0;
+  std::size_t degenerateSegments = 0;
+};
+
+// A ring kept for the report/gallery: the ring itself plus what the chart said inside it.
+struct IsoRingDefect
+{
+  IsoRing ring;
+  IsoRingEvidence evidence;
+};
+
+// An unsupported break with the level it was measured on.
+struct IsoLevelBreakHit
+{
+  double level = 0.0;
+  IsoBreakHit hit{};
+};
+
+struct IsoAuditOptions
+{
+  std::size_t worstN = 5;
+  double joinTolM = kRingJoinTolM;
+};
+
+struct IsoAuditReport
+{
+  std::size_t levels = 0;
+  std::size_t segments = 0;
+  std::size_t breaks = 0;
+  std::size_t excused = 0;
+  std::size_t unexcused = 0;
+  double maxUnexcusedTurnDeg = 0.0;
+  std::size_t closedLoops = 0;
+  std::size_t unsupportedLoops = 0;
+  std::size_t levelMarkLoops = 0;
+  std::size_t loopsUnder100M = 0;
+  std::size_t loopsUnder300M = 0;
+  std::size_t loopsUnder1000M = 0;
+  std::size_t unsupportedUnder100M = 0;
+  std::size_t unsupportedUnder300M = 0;
+  std::size_t unsupportedUnder1000M = 0;
+  std::size_t openComponents = 0;
+  std::size_t pinchedComponents = 0;
+  std::size_t degenerateSegments = 0; // both endpoints inside one snap cell: contracted, never dropped
+  std::vector<IsoLevelAudit> perLevel;
+  // Ranked for the report: worst unexcused breaks by |turn| desc, worst unsupported rings by perimeter
+  // asc (a 5.9 m loop is the ugliest), and the smallest closed loops whatever their support.
+  std::vector<IsoLevelBreakHit> worstUnexcused;
+  std::vector<IsoRingDefect> worstUnsupported;
+  std::vector<IsoRingDefect> smallestLoops;
+};
+
+[[nodiscard]] IsoAuditReport auditProductIso(const IsoFileData &file, const SparseChart &chart, const Quantizer &quant,
+                                             const IsoAuditOptions &opts = {});
+
 } // namespace leadline
