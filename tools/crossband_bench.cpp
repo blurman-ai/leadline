@@ -1079,12 +1079,17 @@ void writeHoldoutPlot(const std::string &path, const SparseChart &chart, const S
     return;
   }
   const PlotWindow w = holdoutPlotWindow(bench, fullMesh.quant, centerX, centerY);
+  const double reconMean =
+      bench.reconBracketed.n > 0 ? bench.reconBracketed.mean : std::numeric_limits<double>::quiet_NaN();
+  const double reconP95 =
+      bench.reconBracketed.n > 0 ? bench.reconBracketed.p95 : std::numeric_limits<double>::quiet_NaN();
   std::fprintf(out,
-               "META variant=%s holdout=%.6f l1=%.6f l2=%.6f recon_mean=%.6f recon_p95=%.6f worst_x=%.4f "
+               "META variant=%s holdout=%.6f l1=%.6f l2=%.6f recon_n=%d recon_mean=%.6f recon_p95=%.6f "
+               "ref_sample_n=%d ref_sample_hash=%016llx worst_x=%.4f "
                "worst_y=%.4f x0=%.4f y0=%.4f x1=%.4f y1=%.4f sx1=%.4f sy1=%.4f sx2=%.4f sy2=%.4f\n",
-               variant.c_str(), bench.holdoutLevel, bench.l1, bench.l2, bench.reconBracketed.mean,
-               bench.reconBracketed.p95, bench.worstAt[0], bench.worstAt[1], w.x0, w.y0, w.x1, w.y1, w.sx1, w.sy1,
-               w.sx2, w.sy2);
+               variant.c_str(), bench.holdoutLevel, bench.l1, bench.l2, bench.reconBracketed.n, reconMean, reconP95,
+               bench.refSampleCount, static_cast<unsigned long long>(bench.refSampleHash), bench.worstAt[0],
+               bench.worstAt[1], w.x0, w.y0, w.x1, w.y1, w.sx1, w.sy1, w.sx2, w.sy2);
   emitPlotSegments(out, "REF", bench.referenceSegments, fullMesh.quant, w);
   emitChartLevel(out, bench.fullChart, bench.l1, "L1", fullMesh.quant, w);
   emitChartLevel(out, bench.fullChart, bench.l2, "L2", fullMesh.quant, w);
@@ -1496,11 +1501,13 @@ int main(int argc, char **argv)
       const IsoStats reconIso = isoStats(bench.reconstruction, mesh.quant.scaleX());
       const IsoStats refIso = isoStats(bench.referenceSegments, mesh.quant.scaleX());
       std::fprintf(stderr,
-                   "XB holdout level=%.1f l1=%.1f l2=%.1f strip=%d reach_m=%.1f recon_br_n=%d recon_br_mean=%.3f "
+                   "XB holdout level=%.1f l1=%.1f l2=%.1f strip=%d reach_m=%.1f ref_sample_n=%d "
+                   "ref_sample_hash=%016llx recon_br_n=%d recon_br_mean=%.3f "
                    "recon_br_p95=%.3f recon_un_n=%d recon_un_mean=%.3f ref_br_n=%d ref_br_mean=%.3f ref_br_p95=%.3f "
                    "steiner=%zu oracle_n=%d oracle_skipped=%d oracle_spacing_m=%.3f oracle_depth=%.6f\n",
                    bench.holdoutLevel, bench.l1, bench.l2, bench.haveStrip ? 1 : 0, bench.bracketReachM,
-                   bench.reconBracketed.n, bench.reconBracketed.mean, bench.reconBracketed.p95, bench.reconUnbounded.n,
+                   bench.refSampleCount, static_cast<unsigned long long>(bench.refSampleHash), bench.reconBracketed.n,
+                   bench.reconBracketed.mean, bench.reconBracketed.p95, bench.reconUnbounded.n,
                    bench.reconUnbounded.mean, bench.refBracketed.n, bench.refBracketed.mean, bench.refBracketed.p95,
                    bench.steinerNodes.size(), bench.oracleCount, bench.oracleSkipped, bench.oracleSpacingM,
                    bench.oracleDepth);

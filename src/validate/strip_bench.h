@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
@@ -115,7 +116,7 @@ struct StripBenchOptions
 {
   double holdoutLevel = 0.0;             // 0 -> autoHoldoutLevel()
   double sampleStepM = 10.0;             // arc-length spacing of plan-view deviation samples
-  double bracketReachM = 0.0;            // 0 -> auto = 2 x median bracketed strip width
+  double bracketReachM = 0.0;            // 0 -> auto = 2 x median reference-bracketed strip width
   int oracleBudget = 0;                  // 0 -> off; N hidden-rung soundings (bench-only ceiling probe)
   double oracleDepthOffsetFrac = 0.0001; // bracket-depth fraction added to holdoutLevel (tie avoidance)
   bool exactLevelEdges = false;          // #156 probe: emit exact-exact mesh edges in the reconstruction
@@ -132,7 +133,9 @@ struct StripBenchResult
   double l1 = 0.0;
   double l2 = 0.0;
   bool haveStrip = false;
-  double bracketReachM = 0.0; // < 0 -> unbounded (no width filter)
+  double bracketReachM = 0.0;      // < 0 -> unbounded (no width filter)
+  int refSampleCount = 0;          // scored reference sample rows (bracketed when haveStrip, else unbounded)
+  std::uint64_t refSampleHash = 0; // FNV-1a 64-bit hash of the frozen scored reference sample + reach
   StripDevStats reconBracketed;
   StripDevStats reconUnbounded;
   StripDevStats refBracketed;

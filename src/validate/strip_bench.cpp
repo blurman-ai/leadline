@@ -728,10 +728,25 @@ void pickWorst(StripBenchResult &res)
   }
 }
 
+std::uint64_t hashRefSample(const std::vector<std::array<double, 2>> &pts, double level, double stepM, double reachM)
+{
+  std::uint64_t h = kFnv1aOffset;
+  fnv1aHashRounded(h, level);
+  fnv1aHashRounded(h, stepM);
+  fnv1aHashRounded(h, reachM);
+  fnv1aHashInt64(h, static_cast<std::int64_t>(pts.size()));
+  for (const std::array<double, 2> &p : pts)
+  {
+    fnv1aHashRounded(h, p[0]);
+    fnv1aHashRounded(h, p[1]);
+  }
+  return h;
+}
+
 // No usable ladder: every sample is unbounded. Means and maxima are still honest, but they mix
 // extrapolation with the strip and must never be quoted as a bracketed number.
 void fillNoStrip(StripBenchResult &res, const std::vector<std::array<double, 2>> &reconPts,
-                 const std::vector<std::array<double, 2>> &refPts)
+                 const std::vector<std::array<double, 2>> &refPts, double stepM)
 {
   res.l1 = 0.0; // report no bracket, not a half ladder
   res.l2 = 0.0;
@@ -749,6 +764,8 @@ void fillNoStrip(StripBenchResult &res, const std::vector<std::array<double, 2>>
   }
   res.reconUnbounded = a.finish();
   res.refUnbounded = b.finish();
+  res.refSampleCount = res.refUnbounded.n;
+  res.refSampleHash = hashRefSample(refPts, res.holdoutLevel, stepM, res.bracketReachM);
   pickWorst(res);
 }
 
@@ -804,30 +821,49 @@ double pickReach(const StripBenchOptions &opts, const std::vector<double> &width
   return reach > 0.0 ? reach : -1.0; // -1: no width filter, but still project inside q1->q2
 }
 
-void fillStrip(StripBenchResult &res, const BracketLines &lines, const std::vector<std::array<double, 2>> &reconPts,
-               const std::vector<std::array<double, 2>> &refPts, const BracketPopulation &pop)
+struct RefStripAccum
+{
+  DistAccum fb;
+  DistAccum fu;
+  std::vector<std::array<double, 2>> scored;
+};
+
+RefStripAccum accumulateRefStrip(const std::vector<std::array<double, 2>> &refPts, const BracketPopulation &refPop,
+                                 const SegmentIndex &reconIdx, double reachM)
+{
+  RefStripAccum out;
+  out.scored.reserve(refPts.size());
+  for (std::size_t k = 0; k < refPts.size(); ++k)
+  {
+    const std::array<double, 2> &p = refPts[k];
+    const bool in = insideBracket(refPop.geom[k], p, reachM);
+    (in ? out.fb : out.fu).add(nearestDistance(reconIdx, p), p);
+    if (in)
+    {
+      out.scored.push_back(p);
+    }
+  }
+  return out;
+}
+
+void fillStrip(StripBenchResult &res, const BracketLines &lines, const SideSamples &pts,
+               const BracketPopulation &refPop, double stepM)
 {
   const SegmentIndex refIdx = indexSegs(toWorld(res.referenceSegments, res.mesh->quant));
   const SegmentIndex reconIdx = indexSegs(toWorld(res.reconstruction, res.mesh->quant));
-  DistAccum rb;
-  DistAccum ru;
-  DistAccum fb;
-  DistAccum fu;
-  for (std::size_t k = 0; k < reconPts.size(); ++k)
+  DistAccum rb, ru;
+  for (const std::array<double, 2> &p : pts.recon)
   {
-    const std::array<double, 2> &p = reconPts[k];
-    DistAccum &acc = insideBracket(pop.geom[k], p, res.bracketReachM) ? rb : ru;
-    acc.add(nearestDistance(refIdx, p), p);
+    (insideBracket(bracketAt(lines.l1, lines.l2, p), p, res.bracketReachM) ? rb : ru)
+        .add(nearestDistance(refIdx, p), p);
   }
-  for (const std::array<double, 2> &p : refPts)
-  {
-    DistAccum &acc = insideBracket(bracketAt(lines.l1, lines.l2, p), p, res.bracketReachM) ? fb : fu;
-    acc.add(nearestDistance(reconIdx, p), p);
-  }
+  const RefStripAccum refAcc = accumulateRefStrip(pts.ref, refPop, reconIdx, res.bracketReachM);
   res.reconBracketed = rb.finish();
   res.reconUnbounded = ru.finish();
-  res.refBracketed = fb.finish();
-  res.refUnbounded = fu.finish();
+  res.refBracketed = refAcc.fb.finish();
+  res.refUnbounded = refAcc.fu.finish();
+  res.refSampleCount = res.refBracketed.n;
+  res.refSampleHash = hashRefSample(refAcc.scored, res.holdoutLevel, stepM, res.bracketReachM);
   pickWorst(res);
 }
 
@@ -843,7 +879,7 @@ StripBenchResult runStripBenchmark(const SparseChart &chart, const StripBenchOpt
   const SideSamples pts = sampleSides(res, opts.sampleStepM);
   if (!res.haveStrip)
   {
-    fillNoStrip(res, pts.recon, pts.ref);
+    fillNoStrip(res, pts.recon, pts.ref, opts.sampleStepM);
     return res;
   }
   const std::map<double, std::vector<WorldSeg>> ladder = worldLadder(res.fullChart, res.mesh->quant);
@@ -852,15 +888,15 @@ StripBenchResult runStripBenchmark(const SparseChart &chart, const StripBenchOpt
   if (i1 == ladder.end() || i2 == ladder.end() || i1->second.empty() || i2->second.empty())
   {
     res.haveStrip = false;
-    fillNoStrip(res, pts.recon, pts.ref);
+    fillNoStrip(res, pts.recon, pts.ref, opts.sampleStepM);
     return res;
   }
   const SegmentIndex l1Idx = indexSegs(i1->second);
   const SegmentIndex l2Idx = indexSegs(i2->second);
   const BracketLines lines{l1Idx, l2Idx};
-  const BracketPopulation pop = bracketPopulation(lines, pts.recon);
-  res.bracketReachM = pickReach(opts, pop.widths);
-  fillStrip(res, lines, pts.recon, pts.ref, pop);
+  const BracketPopulation refPop = bracketPopulation(lines, pts.ref);
+  res.bracketReachM = pickReach(opts, refPop.widths);
+  fillStrip(res, lines, pts, refPop, opts.sampleStepM);
   return res;
 }
 

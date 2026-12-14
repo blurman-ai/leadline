@@ -196,6 +196,9 @@ These were Claude-only memory until 2026-12-09; they bind every agent. Each came
   instead of writing them up, keep the author's quantifier in a DoD ("all" stays "all"), and iterate
   hypotheses yourself instead of handing the author a fork. A documented negative is a step, not an exit.
 - **No Stage 5 demo before insertion works** (author, 2026-07-18; reaffirmed by the 2026-12-09 web freeze).
+- **Report side findings and propose fixes** (author, 2026-12-14). Whenever you spot a defect or an
+  improvement opportunity along the way — even outside the immediate ticket scope — report it to the
+  author proactively and propose a concrete fix rather than silently working around it or waiting to be asked.
 
 Knowledge base before searching or re-deriving: `docs/refs/README.md`, `docs/ALGO_WIKI.md` (algorithm verdicts
 and our adaptations), `docs/RESEARCH_LOOP.md` (investigation canon), `docs/VIEWER.md` (the 3D gate). Keep
