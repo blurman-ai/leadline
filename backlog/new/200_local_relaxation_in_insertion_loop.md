@@ -18,7 +18,7 @@ not change (#161).
 Today `buildCanonicalEntry` runs `InsertScheduler::run()` with proposal heights and then one global
 `solveTensionSurface`. Consequences measured on 2026-12-14: on JP44MONC 10 m one extra insertion
 (4093 → 4094) moves the reference sample (11239.92, 11741.07) from 1181.26 m to 142.87 m; the tension
-length scales with the chart-wide median edge.
+length scales with the chart-wide median edge. Evidence: `scratch/inverse/audit_1214/` in the archive branch `codex/195-inverse`, commit `c927e09`.
 
 ## Промер
 - Invariants: originals unchanged, bracket violations 0, isobath invariants 0/0, byte-identical repeat.

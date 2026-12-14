@@ -14,7 +14,7 @@ line scores the same whatever its segment order, an empty sample is FAIL, and ev
 scored on one frozen sample. It lives in tested project code, not in `scratch/`.
 
 ## Evidence
-From `scratch/inverse/audit_1214/AUDIT.md` (Codex worktree `codex/195-inverse`, uncommitted):
+From `scratch/inverse/audit_1214/AUDIT.md` (archive branch `codex/195-inverse`, commit `c927e09`; `git show c927e09:scratch/inverse/audit_1214/AUDIT.md`):
 1. **Order.** NO5D1211, hidden 20 m, identical undirected segments, 100 permutations: the control passed 13
    times and failed 87; the reported max turn moves between 67.53° and 82.95°. Stitching seeds the chain and
    resampling starts at one end (`scratch/inverse/iso_quality.cpp`).

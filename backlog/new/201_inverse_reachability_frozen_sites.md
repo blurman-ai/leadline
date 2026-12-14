@@ -6,6 +6,8 @@
 - Depends on: #198, #200 (#199 for the smoothness axis; without it, mark smoothness "unexcused breaks
   not separated")
 - Filed: 2026-12-14, split from #195
+- Prior evidence: `backlog/glm/inverse_study/HANDOFF.md` in the archive branch `codex/195-inverse`, commit `c927e09` (history, not a plan;
+  gate images there are gitignored and were not archived)
 
 ## Goal
 With the hidden isobath visible while scoring ("with answer", BRIEF §7), find which settings of the §1.1

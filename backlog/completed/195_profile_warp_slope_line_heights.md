@@ -11,6 +11,9 @@ conflicts with it. The ticket had also grown past one agent-day. The work contin
 - #200 — local relaxation inside the insertion loop;
 - #201 — inverse experiment: what the model can reach on two frozen sites.
 
+The uncommitted inverse-study work (experimental flags, study log, measurement audit, scratch measurers)
+is preserved in the archive branch `codex/195-inverse`, commit `c927e09`; it is not for merge.
+
 Everything below is history and evidence.
 
 **Status:** WIP. **Implementation checkpoint 2026-12-12:** the first default-off in-bracket warp is measured and FAILS the shape gate in its current allocation/integration form: GR4 hidden-rung 118.745→125.436 even at diagnostic soft weight 1, JP44 117.653→118.324, although several GR4 census truth errors improve. Do not continue to open-rung continuation or corpus promotion until allocation and the canonical height contract are fixed; see `backlog/glm/profile_warp/REPORT.md` implementation checkpoint. **Probe checkpoint 2026-12-11:** step 1 is positive but conditional; see
