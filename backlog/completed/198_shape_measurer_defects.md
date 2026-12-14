@@ -43,3 +43,15 @@ From `scratch/inverse/audit_1214/AUDIT.md` (archive branch `codex/195-inverse`, 
 ## Done when
 Each of the four defects has a test shown red on the old code and green after; Debug ctest green.
 Stop at one agent-day: record what is done and file the rest.
+
+## Result (2026-12-14)
+- **Fixed:**
+  1. Order-invariant canonical stitching + symmetric resampling in `src/validate/iso_quality.{h,cpp}` + `tools/iso_quality.cpp`.
+     100 permutations + random endpoint flips of `NO5D1211_h20_2500.plot` produce 1 identical RECON row (`maxTurn10=152.64`, `maxTurn3=159.44`, `spikes50=20`, `sampleHash=c898942cc1c8552a`).
+  2. Empty sample (raw, missing `RECON`, or emptied by bbox filter) returns `FAIL` with explicit reason (`empty_recon`, `empty_ref`, `empty_after_filter`) and reports excluded segment count and length (`exclM`).
+  3. `src/validate/strip_bench.cpp` now derives automatic `bracketReachM` from `pts.ref` alone and computes `refSampleCount` + `refSampleHash` (FNV-1a); `crossband_bench` prints `ref_sample_n` and `ref_sample_hash`. On `JP44MONC.chart` holdout 10 m (step 25 m), `naive` and `canonical` print identical `reach_m=13991.2 ref_sample_n=5930 ref_sample_hash=728a922beb8e30dd`.
+  4. Void zero `META` distances on non-coincident lines fail as `FAIL(zero_meta_distance)`; `writeHoldoutPlot` writes `nan` and `recon_n=0` instead of zeros when empty.
+- **AUDIT §2 re-quoted under fixed reference-derived reach (`clean.plot` vs `split.plot` on `JP44MONC.chart`, 10 m):**
+  - step 25 m (`refReach=13991.17 m`, `refSampleN=5930`, `hash=728a922beb8e30dd`): `recon p95` `499.506 → 429.127`, `ref p95` `381.499 → 407.115`, `ref max` `807.780 → 1181.261`.
+  - step 10 m (`refReach=14279.77 m`, `refSampleN=10793`, `hash=6440825956a9ea64`): `recon p95` `504.878 → 451.738`, `ref p95` `382.681 → 408.493`, `ref max` `807.780 → 1180.904`.
+- **Tests:** Debug `ctest` 3/3 PASSED (`leadline_tests`, `s57_slcons_filter`, `gallery_profile_parity`); `scripts/lint.sh` green.

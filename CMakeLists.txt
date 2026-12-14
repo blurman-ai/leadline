@@ -156,6 +156,7 @@ add_library(leadline_lab
   src/validate/surface_diag.cpp
   src/validate/section_probe.cpp
   src/validate/kink_audit.cpp
+  src/validate/iso_quality.cpp
 )
 target_include_directories(leadline_lab PUBLIC src)
 target_link_libraries(leadline_lab PUBLIC leadline_product)
@@ -410,6 +411,10 @@ target_link_libraries(grid_to_chart PRIVATE leadline_lab)
 add_executable(crossband_bench tools/crossband_bench.cpp)
 target_link_libraries(crossband_bench PRIVATE leadline_lab)
 
+# --- #198: order-invariant isobath shape-quality measurer ---------------------------
+add_executable(iso_quality tools/iso_quality.cpp)
+target_link_libraries(iso_quality PRIVATE leadline_lab)
+
 # --- #153: insertion scheduler lab (candidate audit + insertion-map rows for plot_insertion_map.py) ---
 add_executable(insert_lab tools/insert_lab.cpp)
 target_link_libraries(insert_lab PRIVATE leadline_lab)
@@ -526,6 +531,7 @@ add_executable(leadline_tests
   tests/strip_bench_test.cpp
   tests/depare_index_test.cpp
   tests/kink_audit_test.cpp
+  tests/iso_quality_test.cpp
   tests/strip_refine_test.cpp
   tests/strip_relax_test.cpp
   tests/strip_pipeline_test.cpp

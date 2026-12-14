@@ -450,3 +450,33 @@ LL_TEST(strip_bench_exact_level_edges_reconstruction_is_deterministic)
   CHECK(a.reconstruction.size() == b.reconstruction.size());
   CHECK(sameStats(a.reconBracketed, b.reconBracketed));
 }
+
+// #198 defect 3: automatic bracket reach and the scored reference sample must come from the
+// reference alone, never from the candidate reconstruction.
+LL_TEST(strip_bench_auto_reach_and_ref_sample_are_independent_of_candidate)
+{
+  StripBenchOptions naiveOpts;
+  naiveOpts.sampleStepM = 20.0;
+  naiveOpts.densify = StripDensify::Naive;
+  const StripBenchResult naive = runCurvyBenchmark(naiveOpts);
+
+  StripBenchOptions schedOpts = naiveOpts;
+  schedOpts.densify = StripDensify::Scheduler;
+  schedOpts.schedulerParams.budget = 64;
+  const StripBenchResult sched = runCurvyBenchmark(schedOpts);
+
+  StripBenchOptions oracleOpts = naiveOpts;
+  oracleOpts.oracleBudget = 64;
+  const StripBenchResult oracle = runCurvyBenchmark(oracleOpts);
+
+  REQUIRE(naive.haveStrip && sched.haveStrip && oracle.haveStrip);
+  CHECK(naive.bracketReachM > 0.0);
+  CHECK(naive.bracketReachM == sched.bracketReachM);
+  CHECK(naive.bracketReachM == oracle.bracketReachM);
+  CHECK(naive.refSampleCount == naive.refBracketed.n);
+  CHECK(naive.refSampleCount == sched.refSampleCount);
+  CHECK(naive.refSampleCount == oracle.refSampleCount);
+  CHECK(naive.refSampleHash != 0);
+  CHECK(naive.refSampleHash == sched.refSampleHash);
+  CHECK(naive.refSampleHash == oracle.refSampleHash);
+}

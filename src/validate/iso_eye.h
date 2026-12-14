@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cmath>
+#include <cstdint>
 #include <vector>
 
 #include "contour_extract.h"
@@ -50,5 +52,23 @@ struct IsoStats
 // IsoSeg (double grid) -> integer Segment (grid step is ~1 mm at scale 1000: sub-visual rounding),
 // so stitching/length/turning reuse the one shared integer stitcher.
 [[nodiscard]] std::vector<Segment> toSegments(const IsoLevel &iso);
+
+// Shared deterministic FNV-1a 64-bit sample hashing primitive (#198).
+constexpr std::uint64_t kFnv1aOffset = 14695981039346656037ULL;
+
+inline void fnv1aHashInt64(std::uint64_t &h, std::int64_t v)
+{
+  const std::uint64_t u = static_cast<std::uint64_t>(v);
+  for (int i = 0; i < 8; ++i)
+  {
+    h ^= (u >> (i * 8)) & 0xffULL;
+    h *= 1099511628211ULL;
+  }
+}
+
+inline void fnv1aHashRounded(std::uint64_t &h, double v)
+{
+  fnv1aHashInt64(h, static_cast<std::int64_t>(std::llround(v * 1.0e4)));
+}
 
 } // namespace leadline
