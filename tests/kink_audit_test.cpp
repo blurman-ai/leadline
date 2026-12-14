@@ -121,3 +121,34 @@ LL_TEST(kink_audit_deterministic)
     CHECK(a.cards[i].meanTurnDeg == b.cards[i].meanTurnDeg);
   }
 }
+
+LL_TEST(kink_audit_allowance_uses_derived_strip_width)
+{
+  // #199: phi_allow's radius is the chart's own strip width through the source turn, not 2 x median
+  // link. Rung 10 turns 90 deg at (500,0); rung 30 runs straight at y = 600 -> the derived reach of
+  // that corner into the 10/30 strip is 600 m, so a turn 200 m away keeps most of its allowance,
+  // while the old placeholder radius (76 m here) would have decayed it to a few degrees.
+  SparseChart chart;
+  chart.scaleX = 1.0;
+  chart.scaleY = 1.0;
+  Contour shallow;
+  shallow.level = 10.0;
+  shallow.segments = {Segment{Point{0, 0}, Point{500, 0}}, Segment{Point{500, 0}, Point{500, 300}}};
+  Contour deep;
+  deep.level = 30.0;
+  deep.segments = {Segment{Point{0, 600}, Point{1000, 600}}};
+  chart.contours = {shallow, deep};
+
+  TurnField turns;
+  turns.build(chart, Quantizer(1.0, 0.0, 0.0), 50.0);
+  REQUIRE(!turns.empty());
+  const IsoStrip strip = turns.stripForDepth(20.0);
+  REQUIRE(strip.valid());
+  const double capM = 3.0 * turns.maxRadiusM();
+
+  const double derived = turns.sumWithinStrip(500.0, 200.0, strip, capM);
+  const double placeholder = turns.sumWithinStrip(500.0, 200.0, strip, capM, 76.0);
+  CHECK(derived > 45.0);                                                    // 90 deg * exp(-200/600) ~ 64 deg
+  CHECK(placeholder < 0.25 * derived);                                      // 90 deg * exp(-200/76) ~ 6.5 deg
+  CHECK(turns.sumWithinStrip(3000.0, 200.0, strip, capM) < 0.05 * derived); // 2.5 km away: decayed
+}

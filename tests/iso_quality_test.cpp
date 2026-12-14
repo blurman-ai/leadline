@@ -177,3 +177,130 @@ LL_TEST(iso_quality_geometric_sanity)
   CHECK(zstep.maxTurn3 > 75.0);
   CHECK(zstep.maxTurn3 > zstep.maxTurn10);
 }
+
+namespace
+{
+
+// #199 fixture: the chart ladder [10, 30] in world metres. The 10 m rung turns 90 deg at (500, 0);
+// the 30 m rung is a straight line at y = 600, so the derived near of that break (its reach across
+// the 10/30 strip) is 600 m — a number read off this chart, not chosen.
+std::vector<IsoLevelSegments> breakFixture()
+{
+  std::vector<IsoLevelSegments> contours(2);
+  contours[0].level = 10.0;
+  contours[0].segments = {{0.0, 0.0, 500.0, 0.0}, {500.0, 0.0, 500.0, 300.0}};
+  contours[1].level = 30.0;
+  contours[1].segments = {{0.0, 600.0, 1000.0, 600.0}};
+  return contours;
+}
+
+// A 90 deg measured break: cornerId -> arm lengths 200 m each.
+std::vector<WorldSegment2> vee(double cx, double cy) { return {{cx - 200.0, cy, cx, cy}, {cx, cy, cx, cy + 200.0}}; }
+
+} // namespace
+
+// #199: the near radius is the local strip width through the break, derived from the chart's rungs.
+LL_TEST(iso_break_field_derives_near_from_local_strip_width)
+{
+  IsoBreakField field;
+  field.build(breakFixture());
+  REQUIRE(field.sites().size() == 1);
+  const IsoBreakSite &site = field.sites()[0];
+  CHECK(std::abs(site.at.x - 500.0) < 1.0);
+  CHECK(std::abs(site.at.y) < 1.0);
+  CHECK(site.turnDeg > 80.0);
+  CHECK(std::abs(site.nearDeepM - 600.0) < 1.0); // gap to the 30 m rung: the corner's reach into the strip
+  // No shallower rung: the fallback is the rung's own median link (300/500 m links -> 500 m).
+  CHECK(std::abs(site.nearShallowM - 500.0) < 1.0);
+  CHECK(std::abs(field.nearRadiusAt(0, {500.0, 0.0}) - 600.0) < 1.0);
+
+  const IsoStrip strip = field.bracketStrip(20.0);
+  REQUIRE(strip.valid());
+  CHECK(strip.shallow == 0);
+  CHECK(strip.deep == 1);
+  CHECK(!field.bracketStrip(40.0).valid()); // outside the charted ladder
+}
+
+// #199: a break inside the derived near of a source break is excused; one outside is not. The
+// classifier is order-invariant like every other measurer output (#198 invariant 1).
+LL_TEST(iso_break_excuse_uses_the_derived_near)
+{
+  IsoBreakField field;
+  field.build(breakFixture());
+  const IsoStrip strip = field.bracketStrip(20.0);
+
+  const std::vector<WorldSegment2> inside = vee(500.0, 300.0); // 300 m from the source break
+  const IsoBreakReport nearReport = field.excuse(inside, strip);
+  CHECK(nearReport.breaks == 1);
+  CHECK(!nearReport.emptySample);
+  CHECK(!nearReport.emptySource);
+  CHECK(nearReport.excused == 1);
+  CHECK(nearReport.unexcused == 0);
+  REQUIRE(nearReport.worstExcused.size() == 1);
+  CHECK(std::abs(nearReport.worstExcused[0].distanceM - 300.0) < 1.0);
+  CHECK(std::abs(nearReport.worstExcused[0].nearM - 600.0) < 1.0);
+
+  // Same geometry, reversed segment order and orientation: identical verdict.
+  std::vector<WorldSegment2> shuffled{inside[1], inside[0]};
+  const IsoBreakReport shuffledReport = field.excuse(shuffled, strip);
+  CHECK(shuffledReport.excused == nearReport.excused);
+  CHECK(shuffledReport.unexcused == nearReport.unexcused);
+
+  const std::vector<WorldSegment2> outside = vee(1100.0, 200.0); // sqrt(600^2 + 200^2) = 632 m > 600 m
+  const IsoBreakReport farReport = field.excuse(outside, strip);
+  CHECK(farReport.breaks == 1);
+  CHECK(farReport.excused == 0);
+  CHECK(farReport.unexcused == 1);
+  REQUIRE(farReport.worstUnexcused.size() == 1);
+  CHECK(std::abs(farReport.worstUnexcused[0].distanceM - std::hypot(600.0, 200.0)) < 1.0);
+  CHECK(std::abs(farReport.maxUnexcusedTurnDeg - 90.0) < 1.0);
+}
+
+// #199: the measurer rule — an empty sample is FAIL, never a silent pass; a chart with no source
+// break on the bracketing rungs leaves every measured break unexcused (and says so).
+LL_TEST(iso_break_empty_sample_and_empty_source_are_reported)
+{
+  IsoBreakField field;
+  field.build(breakFixture());
+  const IsoStrip strip = field.bracketStrip(20.0);
+
+  const IsoBreakReport empty = field.excuse({}, strip);
+  CHECK(empty.breaks == 0);
+  CHECK(empty.emptySample);
+  CHECK(empty.excused == 0);
+  CHECK(empty.unexcused == 0);
+
+  std::vector<IsoLevelSegments> oneRung(1);
+  oneRung[0].level = 10.0;
+  oneRung[0].segments = {{0.0, 0.0, 500.0, 0.0}, {500.0, 0.0, 500.0, 300.0}};
+  IsoBreakField single;
+  single.build(oneRung);
+  const IsoBreakReport noField = single.excuse(vee(500.0, 300.0), single.bracketStrip(20.0));
+  CHECK(noField.breaks == 1);
+  CHECK(noField.emptySource);
+  CHECK(noField.excused == 0);
+  CHECK(noField.unexcused == 1);
+}
+
+// #199 in the gate: a break excused by the derived rule is not a spike; the raw count still shows it.
+LL_TEST(iso_quality_gate_judges_unexcused_breaks_only)
+{
+  IsoBreakField field;
+  field.build(breakFixture());
+  const IsoStrip strip = field.bracketStrip(20.0);
+
+  const IsoQualityMetrics inside = analyzeIsoQuality(vee(500.0, 300.0), field, strip);
+  CHECK(inside.hasBreakField);
+  CHECK(inside.spikes50 >= 1); // the turn is still on record
+  CHECK(inside.unexcusedSpikes50 == 0);
+  CHECK(inside.maxUnexcusedTurn10 == 0.0);
+
+  const IsoQualityMetrics outside = analyzeIsoQuality(vee(1100.0, 200.0), field, strip);
+  CHECK(outside.unexcusedSpikes50 >= 1);
+  CHECK(outside.maxUnexcusedTurn10 > 50.0);
+
+  // Without a field the measurer is unchanged: the same line trips the spike gate.
+  const IsoQualityMetrics raw = analyzeIsoQuality(vee(500.0, 300.0));
+  CHECK(!raw.hasBreakField);
+  CHECK(raw.spikes50 >= 1);
+}

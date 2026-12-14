@@ -38,6 +38,7 @@ struct EdgeGeom
   double dM = 0.0;
   double mx = 0.0;
   double my = 0.0;
+  double zMid = 0.0; // mid-edge depth: the charted strip the edge lives in
   double phiDeg = 0.0;
   double phi = 0.0;
 };
@@ -188,7 +189,10 @@ EdgeGeom edgeGeom(const TinField &tin, const Quantizer &quant, const std::pair<i
   EdgeGeom g;
   const Point &pu = tin.ct.mesh.vertices[static_cast<std::size_t>(u)];
   const Point &pv = tin.ct.mesh.vertices[static_cast<std::size_t>(v)];
-  g.dzM = std::fabs(tin.depth[static_cast<std::size_t>(u)] - tin.depth[static_cast<std::size_t>(v)]);
+  const double zU = tin.depth[static_cast<std::size_t>(u)];
+  const double zV = tin.depth[static_cast<std::size_t>(v)];
+  g.dzM = std::fabs(zU - zV);
+  g.zMid = 0.5 * (zU + zV);
   g.dM = std::hypot(quant.toWorldX(pu.x) - quant.toWorldX(pv.x), quant.toWorldY(pu.y) - quant.toWorldY(pv.y));
   g.mx = 0.5 * (quant.toWorldX(pu.x) + quant.toWorldX(pv.x));
   g.my = 0.5 * (quant.toWorldY(pu.y) + quant.toWorldY(pv.y));
@@ -211,7 +215,10 @@ double allowedPhi(const TurnField &turns, const EdgeGeom &g, double allowA, doub
   {
     return g.phi;
   }
-  const double allowDeg = std::min(kAllowCapDeg, allowA * turns.sumWithinM(g.mx, g.my, allowR));
+  // Deriving the radius per turn vertex (#199) means the search cap follows the chart, not a constant.
+  const double capM = allowR > 0.0 ? allowR : std::max(1.0, 3.0 * turns.maxRadiusM());
+  const double allowDeg =
+      std::min(kAllowCapDeg, allowA * turns.sumWithinStrip(g.mx, g.my, turns.stripForDepth(g.zMid), capM, allowR));
   const double rad = allowDeg * kPi / 180.0;
   return std::max(0.0, g.phi - 0.5 * rad * rad);
 }
@@ -296,16 +303,68 @@ void keepWorst(std::vector<KinkEdgeStat> &worst, std::size_t worstMax, const Kin
 
 } // namespace
 
+int TurnField::rungOfLevel(double level) const
+{
+  const std::vector<IsoLevelSegments> &ladder = breaks_.contours();
+  for (std::size_t i = 0; i < ladder.size(); ++i)
+  {
+    if (std::fabs(ladder[i].level - level) <= 1e-9)
+    {
+      return static_cast<int>(i);
+    }
+  }
+  return -1;
+}
+
 void TurnField::build(const SparseChart &chart, const Quantizer &quant, double cellM)
 {
   cell_ = cellM > 0.0 ? cellM : 1.0;
-  for (const std::vector<Point> &poly : stitchSegments(contourSegments(chart)))
+  breaks_.build(isoLevelSegmentsFromChart(chart, quant));
+  fallbackR_ = std::max(1.0, 2.0 * medianContourLinkM(chart, quant));
+  maxRadius_ = 0.0;
+  for (const Contour &c : chart.contours)
   {
-    appendPolylineTurns(poly, quant);
+    const int rung = rungOfLevel(c.level);
+    for (const std::vector<Point> &poly : stitchSegments(c.segments))
+    {
+      appendPolylineTurns(poly, quant, rung);
+    }
   }
 }
 
-void TurnField::appendPolylineTurns(const std::vector<Point> &poly, const Quantizer &quant)
+// Is bucket key `k` inside the +-r cell box around `base`?
+bool inBucketBox(const std::pair<std::int64_t, std::int64_t> &k, const std::pair<std::int64_t, std::int64_t> &base,
+                 std::int64_t r)
+{
+  return k.first >= base.first - r && k.first <= base.first + r && k.second >= base.second - r &&
+         k.second <= base.second + r;
+}
+
+void TurnField::pushTurn(const WorldPoint2 &at, double turnDeg, int rung)
+{
+  wx_.push_back(at.x);
+  wy_.push_back(at.y);
+  deg_.push_back(turnDeg);
+  rung_.push_back(rung);
+  double shallow = 0.0;
+  double deep = 0.0;
+  if (rung >= 0)
+  {
+    const auto r = static_cast<std::size_t>(rung);
+    shallow = breaks_.reachM(r, r > 0 ? r - 1 : r, at); // reachM returns 0 for a rung reaching itself
+    deep = breaks_.reachM(r, r + 1, at);
+  }
+  reachShallow_.push_back(shallow > 0.0 ? shallow : fallbackR_);
+  reachDeep_.push_back(deep > 0.0 ? deep : fallbackR_);
+  const double maxReach = std::max({reachShallow_.back(), reachDeep_.back(), fallbackR_});
+  reachMax_.push_back(maxReach);
+  maxRadius_ = std::max(maxRadius_, maxReach);
+  buckets_.emplace_back(1, deg_.size() - 1);
+  keys_.emplace_back(static_cast<std::int64_t>(std::floor(at.x / cell_)),
+                     static_cast<std::int64_t>(std::floor(at.y / cell_)));
+}
+
+void TurnField::appendPolylineTurns(const std::vector<Point> &poly, const Quantizer &quant, int rung)
 {
   for (std::size_t i = 1; i + 1 < poly.size(); ++i)
   {
@@ -314,39 +373,73 @@ void TurnField::appendPolylineTurns(const std::vector<Point> &poly, const Quanti
     {
       continue;
     }
-    wx_.push_back(quant.toWorldX(poly[i].x));
-    wy_.push_back(quant.toWorldY(poly[i].y));
-    deg_.push_back(t);
-    buckets_.emplace_back(1, deg_.size() - 1);
-    keys_.emplace_back(static_cast<std::int64_t>(std::floor(wx_.back() / cell_)),
-                       static_cast<std::int64_t>(std::floor(wy_.back() / cell_)));
+    pushTurn(WorldPoint2{quant.toWorldX(poly[i].x), quant.toWorldY(poly[i].y)}, t, rung);
   }
 }
 
-double TurnField::sumWithinM(double wx, double wy, double radiusM) const
+bool TurnField::vertexRadius(std::size_t idx, const IsoStrip &strip, double overrideR, double &radiusM) const
+{
+  if (overrideR > 0.0)
+  {
+    radiusM = overrideR;
+    return true;
+  }
+  const int rung = rung_[idx];
+  if (!strip.valid() || rung < 0)
+  {
+    radiusM = std::max(reachMax_[idx], 1e-9); // no strip at hand: the vertex's own larger reach
+    return true;
+  }
+  const auto r = static_cast<std::size_t>(rung);
+  if (r == strip.shallow)
+  {
+    radiusM = std::max(reachDeep_[idx], 1e-9);
+    return true;
+  }
+  if (r == strip.deep)
+  {
+    radiusM = std::max(reachShallow_[idx], 1e-9);
+    return true;
+  }
+  return false; // a source turn of another depth band is not evidence for this strip
+}
+
+double TurnField::sumWithinStrip(double wx, double wy, const IsoStrip &strip, double capM, double overrideR) const
 {
   double sum = 0.0;
-  if (deg_.empty() || radiusM <= 0.0)
+  if (deg_.empty() || capM <= 0.0)
   {
     return sum;
   }
   const auto base = std::make_pair(static_cast<std::int64_t>(std::floor(wx / cell_)),
                                    static_cast<std::int64_t>(std::floor(wy / cell_)));
-  const std::int64_t r = static_cast<std::int64_t>(std::ceil(radiusM / cell_));
+  const std::int64_t r = static_cast<std::int64_t>(std::ceil(capM / cell_));
   for (std::size_t b = 0; b < keys_.size(); ++b) // bucket count is small; deterministic scan
   {
-    if (keys_[b].first < base.first - r || keys_[b].first > base.first + r || keys_[b].second < base.second - r ||
-        keys_[b].second > base.second + r)
+    if (!inBucketBox(keys_[b], base, r))
     {
       continue;
     }
-    for (const std::size_t idx : buckets_[b])
+    sum += bucketSum(b, WorldPoint2{wx, wy}, strip, capM, overrideR);
+  }
+  return sum;
+}
+
+double TurnField::bucketSum(std::size_t bucket, const WorldPoint2 &q, const IsoStrip &strip, double capM,
+                            double overrideR) const
+{
+  double sum = 0.0;
+  for (const std::size_t idx : buckets_[bucket])
+  {
+    double radius = 0.0;
+    if (!vertexRadius(idx, strip, overrideR, radius))
     {
-      const double d = std::hypot(wx_[idx] - wx, wy_[idx] - wy);
-      if (d <= radiusM)
-      {
-        sum += deg_[idx] * std::exp(-d / radiusM);
-      }
+      continue;
+    }
+    const double d = std::hypot(wx_[idx] - q.x, wy_[idx] - q.y);
+    if (d <= capM)
+    {
+      sum += deg_[idx] * std::exp(-d / radius);
     }
   }
   return sum;
@@ -365,10 +458,6 @@ AuditCtx initCtx(const SparseChart &chart, const Quantizer &quant, const KinkAud
 {
   AuditCtx cx;
   cx.params = params;
-  if (cx.params.allowR <= 0.0)
-  {
-    cx.params.allowR = std::max(1.0, 2.0 * medianContourLinkM(chart, quant));
-  }
   if (cx.params.allowA > 0.0)
   {
     cx.turns.build(chart, quant, std::max(10.0, 0.5 * medianContourLinkM(chart, quant)));

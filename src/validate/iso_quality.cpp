@@ -462,6 +462,77 @@ std::vector<double> turnsOfResampled(const ResampledChain &rc)
   return th;
 }
 
+void rawSegmentsAround(const Chain &c, double s, double &prevM, double &nextM)
+{
+  const std::size_t n = c.cum.size();
+  std::size_t j = static_cast<std::size_t>(std::lower_bound(c.cum.begin(), c.cum.end(), s) - c.cum.begin());
+  j = std::min(std::max<std::size_t>(j, 1), n - 2);
+  if (j > 1 && std::fabs(c.cum[j - 1] - s) < std::fabs(c.cum[j] - s))
+  {
+    --j;
+  }
+  prevM = c.cum[j] - c.cum[j - 1];
+  nextM = c.cum[j + 1] - c.cum[j];
+}
+
+// One direction change above `minTurnDeg` on a stitched, uniformly resampled polyline — the #198 turn
+// population (spikes50 / maxTurn10 are read off the same sampling). Shared by the worst-turn listing,
+// the #199 source-break field and the #199 excuse test, so all three see one definition of a break.
+struct RawBreak
+{
+  WorldPoint2 at{};
+  double turnDeg = 0.0;
+  int chain = 0;
+  double arcM = 0.0;
+  double segPrevM = 0.0; // raw source arms either side of the break (not the 10 m sample step)
+  double segNextM = 0.0;
+};
+
+std::vector<RawBreak> breaksOfSegments(const std::vector<WorldSegment2> &segs, double minTurnDeg, double ds)
+{
+  const std::vector<Chain> chains = stitchCanonical(canonicalizeSegments(segs));
+  std::vector<RawBreak> out;
+  for (std::size_t ci = 0; ci < chains.size(); ++ci)
+  {
+    const Chain &c = chains[ci];
+    if (c.pts.size() < 3)
+    {
+      continue;
+    }
+    const ResampledChain rc = resampleCanonical(c, ds);
+    const std::vector<double> th = turnsOfResampled(rc);
+    for (std::size_t i = 0; i < th.size(); ++i)
+    {
+      if (std::fabs(th[i]) <= minTurnDeg)
+      {
+        continue;
+      }
+      const std::size_t idx = rc.closed ? i : i + 1;
+      RawBreak b{rc.pts[idx], th[i], static_cast<int>(ci), rc.arc[idx], 0.0, 0.0};
+      rawSegmentsAround(c, b.arcM, b.segPrevM, b.segNextM);
+      out.push_back(b);
+    }
+  }
+  return out;
+}
+
+// Median world-metre link of one rung (the fallback near radius of a rung with no neighbour).
+double medianWorldLinkM(const std::vector<WorldSegment2> &segs)
+{
+  std::vector<double> lens;
+  lens.reserve(segs.size());
+  for (const WorldSegment2 &s : segs)
+  {
+    lens.push_back(std::hypot(s.x2 - s.x1, s.y2 - s.y1));
+  }
+  if (lens.empty())
+  {
+    return 0.0;
+  }
+  std::sort(lens.begin(), lens.end());
+  return lens[lens.size() / 2];
+}
+
 long countInflections(const std::vector<double> &th, bool closed)
 {
   std::vector<int> signs;
@@ -556,19 +627,6 @@ std::uint64_t hashChains(const std::vector<Chain> &chains)
   return h;
 }
 
-void rawSegmentsAround(const Chain &c, double s, double &prevM, double &nextM)
-{
-  const std::size_t n = c.cum.size();
-  std::size_t j = static_cast<std::size_t>(std::lower_bound(c.cum.begin(), c.cum.end(), s) - c.cum.begin());
-  j = std::min(std::max<std::size_t>(j, 1), n - 2);
-  if (j > 1 && std::fabs(c.cum[j - 1] - s) < std::fabs(c.cum[j] - s))
-  {
-    --j;
-  }
-  prevM = c.cum[j] - c.cum[j - 1];
-  nextM = c.cum[j + 1] - c.cum[j];
-}
-
 void accumulateChain(const Chain &c, IsoQualityMetrics &m, AnalysisAccum &acc)
 {
   m.totalLengthM += c.length;
@@ -628,13 +686,18 @@ void appendReason(std::string &reason, const char *tag)
   reason += tag;
 }
 
+// What the gate judges: the raw turn population, or the #199 breaks the derived rule does not excuse.
+int spikesOf(const IsoQualityMetrics &m) { return m.hasBreakField ? m.unexcusedSpikes50 : m.spikes50; }
+
+double worstTurnOf(const IsoQualityMetrics &m) { return m.hasBreakField ? m.maxUnexcusedTurn10 : m.maxTurn10; }
+
 void checkShapeThresholds(const IsoQualityMetrics &ref, const IsoQualityMetrics &rec, IsoQualityGate &g)
 {
-  if (rec.spikes50 > ref.spikes50 + 2)
+  if (spikesOf(rec) > spikesOf(ref) + 2)
   {
     appendReason(g.reason, "spikes50");
   }
-  if (rec.maxTurn10 > std::max(60.0, ref.maxTurn10 + 15.0))
+  if (worstTurnOf(rec) > std::max(60.0, worstTurnOf(ref) + 15.0))
   {
     appendReason(g.reason, "maxTurn10");
   }
@@ -775,6 +838,17 @@ IsoQualityMetrics analyzeIsoQuality(const std::vector<WorldSegment2> &segs)
   return m;
 }
 
+IsoQualityMetrics analyzeIsoQuality(const std::vector<WorldSegment2> &segs, const IsoBreakField &field,
+                                    const IsoStrip &strip)
+{
+  IsoQualityMetrics m = analyzeIsoQuality(segs);
+  const IsoBreakReport rep = field.excuse(segs, strip);
+  m.hasBreakField = true;
+  m.unexcusedSpikes50 = static_cast<int>(rep.unexcused);
+  m.maxUnexcusedTurn10 = rep.maxUnexcusedTurnDeg;
+  return m;
+}
+
 IsoQualityGate evaluateIsoQualityGate(const IsoQualityMetrics &ref, const IsoQualityMetrics &rec,
                                       const IsoQualityFilterReport *filterReport, bool voidZeroMeta)
 {
@@ -807,30 +881,11 @@ IsoQualityGate evaluateIsoQualityGate(const IsoQualityMetrics &ref, const IsoQua
 void collectIsoQualityWorstTurns(const std::vector<WorldSegment2> &segs, const std::string &file,
                                  std::vector<IsoQualityTurnHit> &hits)
 {
-  const std::vector<Chain> chains = stitchCanonical(canonicalizeSegments(segs));
-  for (std::size_t ci = 0; ci < chains.size(); ++ci)
+  for (const RawBreak &b : breaksOfSegments(segs, kWorstTurnDeg, kDs))
   {
-    const Chain &c = chains[ci];
-    if (c.pts.size() < 3)
-    {
-      continue;
-    }
-    const ResampledChain rc = resampleCanonical(c, kDs);
-    const std::vector<double> th = turnsOfResampled(rc);
-    for (std::size_t i = 0; i < th.size(); ++i)
-    {
-      if (std::fabs(th[i]) <= kWorstTurnDeg)
-      {
-        continue;
-      }
-      const std::size_t idx = rc.closed ? i : i + 1;
-      IsoQualityTurnHit h{file, static_cast<int>(ci), rc.pts[idx], th[i], 0.0, 0.0};
-      rawSegmentsAround(c, rc.arc[idx], h.segPrevM, h.segNextM);
-      hits.push_back(h);
-    }
+    hits.push_back(IsoQualityTurnHit{file, b.chain, b.at, b.turnDeg, b.segPrevM, b.segNextM});
   }
 }
-
 std::optional<PlotDistanceStats> measureSegmentMidpointDistances(const std::vector<WorldSegment2> &fromSegs,
                                                                  const std::vector<WorldSegment2> &toSegs)
 {
@@ -912,6 +967,254 @@ bool readIsoQualityPlot(const std::string &path, PlotFileData &out)
     }
   }
   return true;
+}
+
+// ---- #199: "near a source-isobath break", derived from the chart's own density ---------------
+
+std::vector<IsoLevelSegments> isoLevelSegmentsFromChart(const SparseChart &chart, const Quantizer &quant)
+{
+  std::map<double, std::vector<WorldSegment2>> byLevel;
+  for (const Contour &c : chart.contours)
+  {
+    std::vector<WorldSegment2> &segs = byLevel[c.level];
+    for (const Segment &s : c.segments)
+    {
+      segs.push_back({quant.toWorldX(s.a.x), quant.toWorldY(s.a.y), quant.toWorldX(s.b.x), quant.toWorldY(s.b.y)});
+    }
+  }
+  std::vector<IsoLevelSegments> out;
+  out.reserve(byLevel.size());
+  for (auto &[level, segs] : byLevel)
+  {
+    out.push_back(IsoLevelSegments{level, std::move(segs)});
+  }
+  return out;
+}
+
+void IsoBreakField::build(const std::vector<IsoLevelSegments> &contours)
+{
+  contours_ = contours;
+  std::sort(contours_.begin(), contours_.end(),
+            [](const IsoLevelSegments &a, const IsoLevelSegments &b) { return a.level < b.level; });
+  index_.clear();
+  medianLinkM_.clear();
+  sites_.clear();
+  index_.reserve(contours_.size());
+  medianLinkM_.reserve(contours_.size());
+  for (const IsoLevelSegments &rung : contours_)
+  {
+    index_.push_back(buildWorldSegIndex(canonicalizeSegments(rung.segments)));
+    medianLinkM_.push_back(medianWorldLinkM(rung.segments));
+  }
+  for (std::size_t i = 0; i < contours_.size(); ++i)
+  {
+    appendRungSites(i);
+  }
+}
+
+void IsoBreakField::appendRungSites(std::size_t rung)
+{
+  for (const RawBreak &b : breaksOfSegments(contours_[rung].segments, kIsoBreakDeg, kIsoBreakStepM))
+  {
+    const double shallower = rung > 0 ? reachM(rung, rung - 1, b.at) : 0.0;
+    const double deeper = rung + 1 < contours_.size() ? reachM(rung, rung + 1, b.at) : 0.0;
+    const double fallback = medianLinkM_[rung];
+    sites_.push_back(IsoBreakSite{b.at, contours_[rung].level, std::fabs(b.turnDeg),
+                                  shallower > 0.0 ? shallower : fallback, deeper > 0.0 ? deeper : fallback,
+                                  std::max({shallower, deeper, fallback})});
+  }
+}
+
+IsoStrip IsoBreakField::bracketStrip(double level) const
+{
+  IsoStrip out;
+  bool haveLower = false;
+  std::size_t lower = 0;
+  for (std::size_t i = 0; i < contours_.size(); ++i)
+  {
+    if (contours_[i].level < level - 1e-9)
+    {
+      lower = i;
+      haveLower = true;
+    }
+    else if (contours_[i].level > level + 1e-9)
+    {
+      if (!haveLower)
+      {
+        return out;
+      }
+      out.shallow = lower;
+      out.deep = i;
+      return out;
+    }
+  }
+  return out;
+}
+
+double IsoBreakField::reachM(std::size_t rung, std::size_t other, const WorldPoint2 &p) const
+{
+  if (rung >= index_.size() || other >= index_.size() || rung == other)
+  {
+    return 0.0;
+  }
+  std::array<double, 2> q{};
+  if (!index_[other].nearest({p.x, p.y}, q))
+  {
+    return 0.0;
+  }
+  return std::hypot(q[0] - p.x, q[1] - p.y);
+}
+
+double IsoBreakField::nearRadiusAt(std::size_t rung, const WorldPoint2 &p) const
+{
+  if (rung >= index_.size())
+  {
+    return 0.0;
+  }
+  double best = 0.0;
+  if (rung > 0)
+  {
+    best = std::max(best, reachM(rung, rung - 1, p));
+  }
+  if (rung + 1 < index_.size())
+  {
+    best = std::max(best, reachM(rung, rung + 1, p));
+  }
+  return best > 0.0 ? best : medianLinkM_[rung];
+}
+
+namespace
+{
+
+// The reach of one source break into the strip (shallow, deep). A break on the shallow rung reaches
+// with its deep-side radius, a break on the deep rung with its shallow-side radius; a break on any
+// other rung is not evidence for this strip.
+bool siteReach(const IsoBreakField &field, const IsoBreakSite &site, const IsoStrip &strip, double &reachM)
+{
+  if (!strip.valid() || strip.shallow >= field.contours().size() || strip.deep >= field.contours().size())
+  {
+    return false;
+  }
+  if (site.level == field.contours()[strip.shallow].level)
+  {
+    reachM = site.nearDeepM;
+    return true;
+  }
+  if (site.level == field.contours()[strip.deep].level)
+  {
+    reachM = site.nearShallowM;
+    return true;
+  }
+  return false;
+}
+
+} // namespace
+
+namespace
+{
+
+// The reach of every field site into `strip` (-1 = not evidence for this strip); `emptySource` stays
+// true when no site can speak for the strip at all.
+std::vector<double> reachTable(const IsoBreakField &field, const IsoStrip &strip, bool &emptySource)
+{
+  std::vector<double> reach(field.sites().size(), -1.0);
+  emptySource = true;
+  for (std::size_t si = 0; si < field.sites().size(); ++si)
+  {
+    double r = 0.0;
+    if (siteReach(field, field.sites()[si], strip, r))
+    {
+      reach[si] = r;
+      emptySource = false;
+    }
+  }
+  return reach;
+}
+
+// One measured break and the best source break over it: the one with the smallest (distance - reach).
+struct BreakCover
+{
+  bool excused = false;
+  IsoBreakHit hit{};
+};
+
+BreakCover coverOf(const std::vector<IsoBreakSite> &sites, const std::vector<double> &reach, const RawBreak &b)
+{
+  BreakCover out;
+  bool found = false;
+  double bestScore = 0.0;
+  for (std::size_t si = 0; si < sites.size(); ++si)
+  {
+    if (reach[si] < 0.0)
+    {
+      continue;
+    }
+    const double d = std::hypot(sites[si].at.x - b.at.x, sites[si].at.y - b.at.y);
+    const double score = d - reach[si];
+    if (!found || score < bestScore)
+    {
+      found = true;
+      bestScore = score;
+      out.hit = IsoBreakHit{b.at, std::fabs(b.turnDeg), d, reach[si]};
+    }
+  }
+  out.excused = found && bestScore <= 0.0;
+  return out;
+}
+
+// Book one measured break into the report: excused breaks go to the worst-excused list, everything
+// else (including a field that cannot speak for the strip) counts as unexcused.
+void recordBreak(IsoBreakReport &rep, const BreakCover &cover, const RawBreak &b)
+{
+  if (cover.excused)
+  {
+    ++rep.excused;
+    rep.worstExcused.push_back(cover.hit);
+    return;
+  }
+  ++rep.unexcused;
+  rep.maxUnexcusedTurnDeg = std::max(rep.maxUnexcusedTurnDeg, std::fabs(b.turnDeg));
+  if (cover.hit.nearM > 0.0)
+  {
+    rep.worstUnexcused.push_back(cover.hit);
+  }
+}
+
+void keepWorstBreaks(std::vector<IsoBreakHit> &worst, std::size_t worstMax)
+{
+  std::sort(worst.begin(), worst.end(),
+            [](const IsoBreakHit &a, const IsoBreakHit &b)
+            {
+              if (a.turnDeg != b.turnDeg)
+              {
+                return a.turnDeg > b.turnDeg;
+              }
+              return a.at.x < b.at.x || (a.at.x == b.at.x && a.at.y < b.at.y);
+            });
+  if (worst.size() > worstMax)
+  {
+    worst.resize(worstMax);
+  }
+}
+
+} // namespace
+
+IsoBreakReport IsoBreakField::excuse(const std::vector<WorldSegment2> &measuredSegs, const IsoStrip &strip,
+                                     std::size_t worstMax) const
+{
+  IsoBreakReport rep;
+  const std::vector<RawBreak> measured = breaksOfSegments(measuredSegs, kIsoBreakDeg, kIsoBreakStepM);
+  rep.breaks = measured.size();
+  rep.emptySample = measured.empty();
+  const std::vector<double> reach = reachTable(*this, strip, rep.emptySource);
+  std::vector<IsoBreakHit> hits;
+  for (const RawBreak &b : measured)
+  {
+    recordBreak(rep, coverOf(sites_, reach, b), b);
+  }
+  keepWorstBreaks(rep.worstExcused, worstMax);
+  keepWorstBreaks(rep.worstUnexcused, worstMax);
+  return rep;
 }
 
 } // namespace leadline

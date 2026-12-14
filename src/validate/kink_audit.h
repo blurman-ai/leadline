@@ -7,6 +7,7 @@
 #include "contour_extract.h"
 #include "quantizer.h"
 #include "tin_field.h"
+#include "validate/iso_quality.h"
 
 namespace leadline
 {
@@ -28,7 +29,7 @@ struct KinkAuditParams
 {
   double eps = 1e-6;         // flat guard in gradient units (m per m)
   double allowA = 0.0;       // allowance scale: allowed degrees per unit of local source turn
-  double allowR = 0.0;       // allowance decay radius, world m; 0 -> 2 x median contour link
+  double allowR = 0.0;       // allowance decay radius override, world m; 0 -> the #199 derived near
   double cornerM = 100.0;    // kinks farther than this from a >= 45 deg source corner are unjustified
   std::size_t worstMax = 16; // worst edges kept in the result, sorted by tau desc
 };
@@ -72,7 +73,9 @@ struct KinkAuditResult
   std::vector<KinkEdgeStat> worst; // tau-desc, worstMax entries
 };
 
-// Source contour direction-change points (world metres + degrees), built once per chart.
+// Source contour direction-change points (world metres + degrees), built once per chart. Each turn
+// carries the derived reach into the strip an edge lives in (#199): the allowance decays with the
+// chart's own density, read off by IsoBreakField, not with a chosen constant.
 class TurnField
 {
 public:
@@ -80,18 +83,49 @@ public:
 
   [[nodiscard]] bool empty() const { return deg_.empty(); }
 
-private:
-  // One stitched polyline's direction changes (>= 2 deg) into the field.
-  void appendPolylineTurns(const std::vector<Point> &poly, const Quantizer &quant);
+  // Largest derived radius in the field; callers cap their search at 3x this (beyond that the
+  // exponential contributes less than 5 %).
+  [[nodiscard]] double maxRadiusM() const { return maxRadius_; }
 
-public:
-  // Sum of source turning (degrees) within radiusM of (wx, wy), each weighted by exp(-d/radius).
-  [[nodiscard]] double sumWithinM(double wx, double wy, double radiusM) const;
+  // The charted strip that holds depth `z` (invalid outside the ladder or on a single-rung chart).
+  [[nodiscard]] IsoStrip stripForDepth(double z) const { return breaks_.bracketStrip(z); }
+
+  // Sum of source turning (degrees) within capM of (wx, wy), each weighted exp(-d/R) with R the reach
+  // of that source vertex into `strip`; an invalid strip falls back to each vertex's larger reach.
+  // `overrideR` > 0 replaces the derived R (an explicit experiment).
+  [[nodiscard]] double sumWithinStrip(double wx, double wy, const IsoStrip &strip, double capM,
+                                      double overrideR = 0.0) const;
 
 private:
+  // One stitched polyline's direction changes (>= 2 deg) into the field; `rung` indexes the chart
+  // ladder inside the break field (-1 when the level is unknown).
+  void appendPolylineTurns(const std::vector<Point> &poly, const Quantizer &quant, int rung);
+
+  // Ladder index of a chart level inside the break field (-1 when the field does not hold it).
+  [[nodiscard]] int rungOfLevel(double level) const;
+
+  // Append one source turn with its per-side derived reaches and its bucket key.
+  void pushTurn(const WorldPoint2 &at, double turnDeg, int rung);
+
+  // Weighted contribution of one bucket (the inner loop of sumWithinStrip).
+  [[nodiscard]] double bucketSum(std::size_t bucket, const WorldPoint2 &q, const IsoStrip &strip, double capM,
+                                 double overrideR) const;
+
+  // exp(-d/R) for one field vertex: the R that belongs to `strip`, or the larger reach when there is
+  // no strip; returns false when this vertex is not evidence for the strip.
+  [[nodiscard]] bool vertexRadius(std::size_t idx, const IsoStrip &strip, double overrideR, double &radiusM) const;
+
+private:
+  IsoBreakField breaks_;   // rung ladder + near radii of the chart
+  double fallbackR_ = 0.0; // 2 x median contour link: only for a level the ladder does not hold
+  double maxRadius_ = 0.0;
   std::vector<double> wx_;
   std::vector<double> wy_;
   std::vector<double> deg_;
+  std::vector<int> rung_;            // ladder index per turn vertex (-1 = level not in the ladder)
+  std::vector<double> reachShallow_; // distance to the next shallower rung (world m)
+  std::vector<double> reachDeep_;    // distance to the next deeper rung
+  std::vector<double> reachMax_;     // max of the two, else the chart's median-link fallback
   double cell_ = 1.0;
   std::vector<std::vector<std::size_t>> buckets_;
   std::vector<std::pair<std::int64_t, std::int64_t>> keys_;
