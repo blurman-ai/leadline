@@ -239,3 +239,58 @@ cross-section differences are the same bytes; only the display crop and the soun
 
 The zooms used for the review (`/tmp/zoom_gr3_truth.png`, `/tmp/zoom_gr4_truth.png`, 3 and 2.5 km windows,
 SRC | NAIVE | PRODUCT | TRUTH) are throwaway plotting of the same rows, not registered artifacts.
+
+
+## The figure's claims are measured, not eyeballed (2026-12-14, second handover)
+
+The first handover asked the author to judge bracketing, "invented walls" and whether the hatching sits
+where the chart is thin. That was my job, not the author's — nobody can judge invented steepness without a
+picture of the seabed in their head. `tools/headline_stage4.cpp` now measures those three claims on the
+same window and prints them as `STATS`, and `tools/plot_headline_stage4.py --diag-out` draws the companion
+diagnostic image `gates/stage4_headline_diag.png` (sha256
+`4a1ea64ea463ad58813777affbb6fac61926962448753cd80a05b45e14654a97`, rows at `1fc4cce`): naive−truth,
+product−truth and the confidence field over the identical window, so "wrong here" is visible as a colour,
+not inferred from isobath shape.
+
+Measured on the committed scenes (`--surface tension`, audit grid 61×61 over each window):
+
+| scene | dangling / on-land (naive, product) | crossings: charted contour / wall | slope p50 P/naive, P/truth | cells > 3× steeper than BOTH references | depth RMSE vs truth naive → product | cells with > 2 m error naive → product | of those, conf ≥ 0.55 |
+|---|---|---|---|---|---|---|---|
+| trench_80 | 0/0, 0/0 | 0 / 0 | 1.04, 1.03 | 0 | 0.97 → **1.29 m** | 5.4 % → **10.3 %** | 6.9 % |
+| GR3CFQQK | 0/0, 0/0 | 0 / 0 | 1.00, 1.01 | **3** of 1650 | 6.92 → **5.73 m** | 58.6 % → **51.7 %** | 21.1 % |
+| GR4APP12 | 0/0, 0/0 | 0 / 0 | 1.00, 0.96 | 0 | 4.21 → **3.02 m** | 47.7 % → **35.5 %** | 16.9 % |
+
+What the numbers settle, and what I therefore no longer ask the author to judge:
+
+1. **Bracketing holds.** Zero dangling interior ends, zero isobaths on land, and zero product segments
+   crossing a charted contour or a charted wall, on all three scenes. The dense bundles that looked
+   suspect in the 1:12000 zoom are not false walls: the product/naive slope ratio is 1.00 at the median
+   and 1.4–1.9 at p95, i.e. the product is as steep as the chart's own P1 almost everywhere, and steeper
+   than *both* independent references in 3 cells out of 1650 on GR3 and in none elsewhere.
+2. **The product beats naive on both real ENC pairs**: RMSE vs truth 5.73 vs 6.92 m (GR3), 3.02 vs 4.21 m
+   (GR4), and the share of the window with >2 m error drops by 7–12 points.
+3. **The product loses on `trench_80`**: RMSE 1.29 vs 0.97 m, >2 m cells 10.3 % vs 5.4 %. This is a real
+   regression (the synthetic chart and the truth grid are consistent, so it is interpolation, not chart
+   generalization), it is 1 % of the 160–280 m range, and it is the one open technical question.
+4. **The hatching does track data density**: mean confidence 0.93–0.998 in grid cells that contain a
+   charted sounding, 0.47–0.77 in cells that do not. Of the product's squared error vs truth, 59 % (GR3),
+   38 % (GR4) and 25 % (trench) sits below the 0.55 threshold, i.e. inside the hatched band.
+5. **The worst error against truth is not the surface's fault.** On GR3 the maximum |naive−truth| and
+   |product−truth| are the *same* 28.67 m at (36155, 49373): inside a 1 km box there the fine cell reads
+   48.5 / 52.4 / 53.7 m while the coarse chart's own contours give 19.8 / 32.6 / 27.0 m for BOTH synthetic
+   surfaces (zn = zp to 0.1 m at several nodes). That is the coarse chart disagreeing with the finer cell,
+   it is the same for every variant, and it must not be read as a reconstruction defect — but it does mean
+   "error vs truth" on the real pairs carries chart generalization with it, which is why the promotion
+   evidence is the #170 shape gate, not this RMSE.
+
+**Open technical question for the product, not for the figure.** On `trench_80` the +2–3 m overshoot sits
+at confidence 0.7–0.9, so #171's field does not admit it; the confidence model prices data density, not
+spline overshoot across a uniform slope. That is a #171-model limitation worth its own ticket and it does
+not change the figure's honesty: the panels show what the product draws and hatches what the model doubts.
+
+**Verdict I stand behind as the agent (not the acceptance).** Structurally the three scenes are clean; on
+both real charts the promoted default is better than naive and its residual error is mostly chart
+generalization plus the hatched band; the single measurable product regression is `trench_80` and it is
+invisible at panel scale. What remains for the author is one question the numbers cannot answer: whether
+the look of the two real-chart product panels is acceptable. `gates/stage4_headline_diag.png` exists so
+that question can be answered without reconstructing depths by eye.
