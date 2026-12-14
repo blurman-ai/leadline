@@ -5,6 +5,43 @@ public source is not accepted (clean-room, AGENTS.md §1) — a stop is placed i
 
 ---
 
+## 2026-12-14 — CI scope: master-only set, archcheck gates, PRs and markdown run nothing (author)
+
+**Decision (author).**
+1. *Markdown-only changes run no checks anywhere.*
+2. *Pull requests run no CI.* The gate is the local `scripts/check.sh` with the git hooks; CI is not
+   the review surface and not what the author trusts.
+3. *The set runs on push to `master`* and it **includes archcheck**, which must actually gate.
+4. *No scheduled or nightly runs.*
+
+**Why.** A full run is 8 jobs and 13–14 minutes, of which static analysis is 13; the cost does not
+depend on the size of the change — PR #12 (three markdown files) paid the whole matrix, and merging
+PRs back to back starts one master run per merge while `cancel-in-progress` kills the previous one.
+
+**Archcheck, as found (2026-12-14).** The `Archcheck` job skipped `archcheck .` for pull requests
+(`if: github.event_name != pull_request`); on a PR it only ran `archcheck --diff origin/master..HEAD`,
+which printed nothing, sat on `continue-on-error: true`, so `Fail if archcheck found a PR regression`
+never fired. On push the scan did run and reported **10 violations (Lakos.ChainLength 2,
+Lakos.GodHeader 8)** and exited 0, because the default gate is SF.9 cycles only.
+
+**Archcheck, now.** Two hard commands on `master` pushes: the full scan against a committed
+`ci/archcheck-baseline.txt` (the ten findings above, by name; a new cycle fails the run) and
+`archcheck --diff <pre-image>..<sha>`, which gates new and grown cycles and new god-headers — the
+baseline cannot see those, because a fresh violation of an advisory rule is still advisory to a plain
+scan. Both outputs go into the run summary, so the baseline never hides debt.
+
+**Consequence for `master`.** The four required status checks (clang-format-18, Build & test (gcc-13),
+Build & test (clang-18), Release build & test) are removed from branch protection: with no workflow on
+pull requests they would never report and no PR could merge. `enforce_admins`, the ban on force-pushes
+and the ban on branch deletion stay. The PR rule and the green local check are therefore conventions
+the agent keeps, not something GitHub enforces — recorded here so that a later reader does not mistake
+the empty check list for an oversight. Nothing about this weakens a gate for a particular change: the
+policy is the change.
+
+**Public source.** No new method; CI configuration only.
+
+---
+
 ## 2026-12-14 — End goal, fixed surface model, and the greedy-relaxation verdict reopened (author)
 
 **Decision (author).**

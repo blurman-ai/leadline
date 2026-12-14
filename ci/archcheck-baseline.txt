@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "violations": [
+    {"rule": "Lakos.GodHeader", "file": "src/cdt_input.h", "line": 0, "message": "fan-in 51 exceeds threshold 50"},
+    {"rule": "Lakos.GodHeader", "file": "src/chart.h", "line": 0, "message": "fan-in 84 exceeds threshold 50"},
+    {"rule": "Lakos.GodHeader", "file": "src/dcel.h", "line": 0, "message": "fan-in 67 exceeds threshold 50"},
+    {"rule": "Lakos.GodHeader", "file": "src/point.h", "line": 0, "message": "fan-in 56 exceeds threshold 50"},
+    {"rule": "Lakos.GodHeader", "file": "src/quantizer.h", "line": 0, "message": "fan-in 63 exceeds threshold 50"},
+    {"rule": "Lakos.GodHeader", "file": "src/stage4.h", "line": 0, "message": "fan-in 60 exceeds threshold 50"},
+    {"rule": "Lakos.GodHeader", "file": "src/tin_field.h", "line": 0, "message": "fan-in 84 exceeds threshold 50"},
+    {"rule": "Lakos.GodHeader", "file": "src/truth_field.h", "line": 0, "message": "fan-in 55 exceeds threshold 50"},
+    {"rule": "Lakos.ChainLength", "file": "src/service/service_worker.cpp", "line": 0, "message": "include chain depth 11 exceeds threshold 10"},
+    {"rule": "Lakos.ChainLength", "file": "src/service/worker_main.cpp", "line": 0, "message": "include chain depth 11 exceeds threshold 10"}
+  ]
+}

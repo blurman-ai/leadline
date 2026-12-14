@@ -227,9 +227,10 @@ Procedures in `.claude/commands/*.md` (`commit`, `checkpoint`, `issue`, `backlog
   = quick gate (format-check + cppcheck + lizard, **STAGED-files only** via `scripts/lint.sh`, to avoid
   failing on others' WIP); `scripts/hooks/pre-push` = build + ctest.
   Enable once in clone: `git config core.hooksPath scripts/hooks` (bypass per-case: `git commit/push
-  --no-verify`). `scripts/check.sh` = "run everything at once" (both hooks + clang-tidy warning-only). All mirrors
-  `.github/workflows/ci.yml` — CI remains the authoritative invariant. Keep local tool versions in sync with
-  CI (clang-format-18, cppcheck), otherwise version skew produces false local failures. Config: `.clang-format`
+  --no-verify`). `scripts/check.sh` = "run everything at once" (both hooks + clang-tidy warning-only) and
+  it is **the** gate (#202): `.github/workflows/ci.yml` runs the same set on `master` pushes only, as a
+  monitor, never on a PR. Keep local tool versions in sync with CI (clang-format-18, cppcheck), otherwise
+  version skew produces false local failures. Config: `.clang-format`
   (LLVM+Allman, 120 col), `.clang-tidy`. Thresholds: fn NLOC ≤30, CCN ≤15, args ≤5 (lizard).
 - **`data/` is gitignored** (public downloads / analytic test seabed). If a download
   domain is blocked in the build env, generate an analytic test seabed (channel +
@@ -448,10 +449,12 @@ stage model:
   never declare a stage passed on a render you haven't applied the §"Self-checking conclusions"
   skeptic pass to first.
 
-- **`master` takes changes only through a PR (branch protection since 2026-12-12).** Direct pushes
-  are rejected, admins included. A PR merges once the required checks are green: clang-format-18,
-  Build & test (gcc-13), Build & test (clang-18), Release build & test (gcc-13, labs on); no review
-  is required. Docs-only changes go through a PR too. Never weaken the protection to land a change.
+- **`master` takes changes only through a PR** (convention since 2026-12-14, #202). No review is
+  required and **pull requests run no CI**: the gate is `scripts/check.sh` plus the git hooks, green
+  before the push. CI runs on `master` pushes only and is a monitor — a red run reports a broken
+  `master` after the merge and is fixed by a follow-up PR. Markdown-only changes run no checks at all.
+  The required status checks were removed with that decision, so the PR rule and the local gate are
+  what the agent keeps; never land a change you did not check locally.
 - **Worktrees live inside the clone: `.worktrees/<name>`** (ignored via `.git/info/exclude`), e.g.
   `git worktree add .worktrees/195-pr -b t/195-pr origin/master`. Never create sibling directories
   in `~/projects/`; remove the worktree once its branch is merged.

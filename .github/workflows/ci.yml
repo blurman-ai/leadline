@@ -1,10 +1,16 @@
 name: CI
 
+# Scope fixed by #202 (2026-12-14, author's decision):
+#   * master pushes only — pull requests run no CI; the local `scripts/check.sh` is the gate.
+#   * markdown-only pushes run nothing at all.
+#   * no schedule: nothing runs at night.
+# What this run is: a monitor. A red run reports a broken master after the merge; it never blocks
+# one. Anything that must block belongs in `scripts/check.sh` and the git hooks.
 on:
   push:
     branches: [master]
-  pull_request:
-    branches: [master]
+    paths-ignore:
+      - '**.md'
 
 # Cancel in-progress runs for the same ref, save minutes on frequent pushes.
 concurrency:
@@ -185,29 +191,25 @@ jobs:
   archcheck:
     name: Archcheck
     runs-on: ubuntu-24.04
+    # Architecture gate, master pushes only (#202: pull requests run no CI).
+    # Both commands are hard:
+    #   * full scan against ci/archcheck-baseline.txt — SF.9 cycles gate; the ten findings the
+    #     tree carried on 2026-12-14 (Lakos.GodHeader 8, Lakos.ChainLength 2) are suppressed by
+    #     name and listed in the run summary, so a new cycle still fails the run;
+    #   * --diff pre-image..HEAD — gates new/grown cycles and new god-headers, which the baseline
+    #     cannot see because a fresh violation of an advisory rule is still "advisory" to the scan.
     permissions:
       contents: read
-      pull-requests: write
     steps:
       - name: Checkout (shallow)
         uses: actions/checkout@v5
-        # No fetch-depth: 0. archcheck --diff rebuilds the baseline graph from the
-        # base SNAPSHOT (git diff = tree-vs-tree, git worktree = one tree checkout);
-        # it never walks history or needs a merge-base. Fetch just that one snapshot
-        # below for PRs. Full scan (push) needs no history at all.
+        # No fetch-depth: 0. archcheck --diff compares two trees (git diff = tree-vs-tree);
+        # it never walks history or needs a merge-base. The pre-image is fetched below by SHA.
 
-      - name: Fetch baseline snapshot (PR only, depth 1)
-        if: github.event_name == 'pull_request'
-        run: |
-          base="${{ github.base_ref }}"
-          git fetch --no-tags --depth=1 origin "+refs/heads/$base:refs/remotes/origin/$base"
-
-      # Push to a branch (e.g. master without a PR) still wants regression/clone detection.
-      # archcheck --diff needs the pre-push tree as a baseline; a shallow clone lacks it,
-      # so fetch just that one commit (GitHub allows fetch-by-SHA). Skip the all-zero SHA
-      # (branch creation / first push) where there is no pre-image to diff against.
-      - name: Fetch push pre-image snapshot (push, depth 1)
-        if: github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000'
+      # upstream commit of this push, for the diff gate. Skip the all-zero SHA (branch creation /
+      # first push) where there is no pre-image to compare against.
+      - name: Fetch push pre-image snapshot (depth 1)
+        if: github.event.before != '0000000000000000000000000000000000000000'
         run: git fetch --no-tags --depth=1 origin "${{ github.event.before }}"
 
       # Pinned release binary instead of building from source: seconds instead of ~3-4 min.
@@ -227,44 +229,34 @@ jobs:
           sudo install -m 0755 archcheck /usr/local/bin/archcheck
           archcheck --version
 
-      - name: Run archcheck full scan
-        if: github.event_name != 'pull_request'
-        run: archcheck .
-
-      # Surfaces copy-paste / drift a push introduces (new-clone & complexity drift live
-      # only in --diff; the full scan above is the hard invariant gate). Advisory: the
-      # diff exits non-zero only on a structural regression already covered by the gate.
-      - name: Run archcheck push diff (new-clone / drift, advisory)
-        if: github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000'
-        continue-on-error: true
+      # Every finding, gating or not, goes into the run summary: the baseline must never hide
+      # debt silently.
+      - name: Full scan (all findings, for the record)
         run: |
-          archcheck --diff "${{ github.event.before }}..${{ github.sha }}" . \
-            | tee -a "$GITHUB_STEP_SUMMARY"
+          archcheck . > full.txt 2>&1 || true
+          cat full.txt
+          { echo '```'; cat full.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Run archcheck PR diff
-        if: github.event_name == 'pull_request'
-        id: archcheck
+      - name: Gate against the baseline (new cycles fail)
         run: |
-          archcheck --diff "origin/${{ github.base_ref }}..HEAD" . \
-            | tee archcheck-diff.txt
-        continue-on-error: true
+          set +e
+          archcheck --baseline ci/archcheck-baseline.txt . > baseline.txt 2>&1
+          rc=$?
+          cat baseline.txt
+          { echo '```'; cat baseline.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$rc"
 
-      - name: Publish archcheck PR report
-        if: always() && github.event_name == 'pull_request'
-        run: cat archcheck-diff.txt >> "$GITHUB_STEP_SUMMARY"
+      - name: Diff gate (new cycles and new god-headers fail)
+        if: github.event.before != '0000000000000000000000000000000000000000'
+        run: |
+          set +e
+          archcheck --diff "${{ github.event.before }}..${{ github.sha }}" . > diff.txt 2>&1
+          rc=$?
+          cat diff.txt
+          { echo '```'; cat diff.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$rc"
 
-      - name: Post sticky archcheck PR comment
-        if: always() && github.event_name == 'pull_request'
-        uses: marocchino/sticky-pull-request-comment@v2
-        with:
-          header: archcheck-diff
-          recreate: false
-          path: archcheck-diff.txt
-
-      - name: Fail if archcheck found a PR regression
-        if: github.event_name == 'pull_request' && steps.archcheck.outcome == 'failure'
-        run: exit 1
-
+  coverage:
   coverage:
     name: Coverage gate (lcov, src/ only)
     runs-on: ubuntu-24.04
