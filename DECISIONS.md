@@ -5,6 +5,26 @@ public source is not accepted (clean-room, AGENTS.md §1) — a stop is placed i
 
 ---
 
+## 2026-12-14 — Inverse reachability on two frozen sites (#201, "with answer")
+
+**Decision.**
+1. **No product default changes (#161):** all findings in `#201` are labelled *"with answer"* (hidden charted isobath visible while scoring) and are not promotion evidence.
+2. **Plot-mode `#199` wiring:** `tools/iso_quality.cpp` accepts `--chart <cell> --holdout <L>` alongside `.plot` files to supply `IsoBreakField` / `IsoStrip` to `analyzeIsoQuality`, so candidate plots are gated on unexcused breaks rather than raw spikes.
+3. **Direction of follow-up work (filed as `#203`, `#204`, `#205`):**
+   - `#200`'s `1/d` harmonic `LocalRelaxer` cannot reach either frozen site and regresses below `naive` on GR4APP12 (`refMax 1021–1025 m`, `unexc50 = 12–18`, 15–41 m shallow shift on the identical mesh where global tension reaches `401 m`); replacing `1/d` with linear-precision / tensioned local relaxation is the prerequisite for BRIEF §1.1 parity (`#203`).
+   - Scheduler budget starvation under `--sched-profile` (0 insertions in JP44MONC's site at `budget=32768`) and biharmonic fake islands around isolated pinned `z ≈ L` soundings on wide shelves (`JP44MONC` at `ts >= 10`) are filed as `#204`.
+   - Because GR4APP12 requires `tensionScale ≈ 2.5` (fails at `5–10`) while JP44MONC requires `tensionScale ≈ 10` (fails at `2.5`), a single global dimensionless `tensionScale` does not transfer across strip widths; corpus sensitivity and blind spatial-scale selection are filed as `#205`.
+
+**Evidence (with answer, blind critic pass: `narrowed`, `backlog/glm/201/LEDGER.md`, `gates/201/`).**
+- **Site 2 — GR4APP12 hidden 100 m (REACHED):** converged `tension` (`--tension-pcg 5000`, `rN/b = 7.4e-12`) passes `#198+#199` at default settings (`unexc50=0, maxTurn10=48.32°, PASS`, crop `ref→rec` mean/p95/max `118.3 / 329.8 / 513.9 m` vs naive `164.9 / 519.4 / 965.0 m`); adding `--tension-contour-kink-hinges --tension-aniso 3.0` reaches `unexc50=0, 43.23°, PASS, refMax=355.7 m, recMax=324.5 m`.
+- **Site 1 — JP44MONC hidden 10 m (PARTIALLY REACHED):** `tension` at `maxSpacingM=100 m, tensionScale=10, depthPower=1.5` removes the `(11136, 11839)` spike (`<40°`) and passes the scalar gate (`unexc50=1, 57.52°`), but visual inspection reveals two biharmonic fake islands around neighbouring pinned `z=10.00 m` soundings and a structurally unreachable `~600 m` floor on the 15 km contourless shelf.
+
+**Public source.** No new geometric method is introduced; all controls are existing cited methods (`Smith & Wessel 1990`, `Fritsch & Carlson 1980`, `Merwade et al. 2006`, `Dean 1991`, `Platt 1964` strong inference).
+
+**Rollback condition.** None: no product surface or default changed.
+
+---
+
 ## 2026-12-14 — "near a source-isobath break" is the local strip width through the source break (#199)
 
 **Decision.**

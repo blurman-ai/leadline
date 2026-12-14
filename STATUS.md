@@ -10,7 +10,10 @@ _Updated: 2026-12-09._
 > correct and beautiful isobaths on a real chart; insert one point → local re-triangulation → local
 > relaxation, greedily. The 2026-12-03 greedy-relaxation rejection is void as a shape verdict. The code
 > relaxes in the loop only behind `--sched-local-relax` (#200, closed): the frozen default still solves
-> globally after the whole budget. #195 is closed and split into #198–#201. Text below predates this.
+> globally after the whole budget. #195 is closed and split into #198–#201 (all four now closed; #201
+> inverse reachability "with answer" reached GR4APP12 100 m with converged `tension`, partially reached
+> JP44MONC 10 m, and exposed `#200`'s `1/d` shallow shift, scheduler starvation, and sounding fake islands →
+> filed as `#203`–`#205`). Text below predates this.
 
 ## Phase
 
