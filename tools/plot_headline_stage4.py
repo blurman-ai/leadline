@@ -34,6 +34,7 @@ def parse_rows(path):
     plan = {"SRC": [], "NAIVE": [], "PRODUCT": [], "TRUTH": [], "TRUTHCHART": [], "DEPARE": [], "LAND": [], "WALL": []}
     soundings = []
     profiles = []
+    grid = []
     for line in open(path, encoding="utf-8"):
         parts = line.split()
         if not parts:
@@ -59,9 +60,12 @@ def parse_rows(path):
                 seg = ((float(parts[3]), float(parts[4])), (float(parts[5]), float(parts[6])))
                 extra = [float(v) for v in parts[7:]]
                 plan[tag].append((seg, float(parts[2]), extra))
+        elif parts[0] == "GRID" and len(parts) >= 7:
+            grid.append(tuple(float(v) for v in parts[1:7]))
         elif parts[0] == "PROFILE" and len(parts) >= 8:
             profiles.append(tuple(float(v) for v in parts[1:8]))
-    return {"meta": meta, "stats": stats, "plan": plan, "soundings": soundings, "profiles": profiles}
+    return {"meta": meta, "stats": stats, "plan": plan, "soundings": soundings, "profiles": profiles,
+            "grid": grid}
 
 
 def add_segments(ax, entries, color, width, style="-", zorder=2, alpha=1.0, split_confidence=False):
@@ -177,10 +181,76 @@ def caption_numbers():
             "dashed + hatched = product segment mean confidence < 0.55")
 
 
+def grid_fields(row):
+    """(xs, ys, diff_naive, diff_product, conf) as square masked arrays over the audit grid."""
+    g = row["grid"]
+    if not g:
+        return None
+    n = int(round(math.sqrt(len(g))))
+    if n * n != len(g):
+        return None
+    xs = np.array([v[0] for v in g]).reshape(n, n)
+    ys = np.array([v[1] for v in g]).reshape(n, n)
+    zn = np.array([v[2] for v in g]).reshape(n, n)
+    zp = np.array([v[3] for v in g]).reshape(n, n)
+    zt = np.array([v[4] for v in g]).reshape(n, n)
+    conf = np.array([v[5] for v in g]).reshape(n, n)
+    return xs, ys, np.ma.masked_invalid(zn - zt), np.ma.masked_invalid(zp - zt), np.ma.masked_invalid(conf)
+
+
+def draw_diag_case(fig, row, row_index, rows):
+    """Three maps that answer 'where is the surface wrong' without the reader knowing the seabed."""
+    fields = grid_fields(row)
+    if fields is None:
+        return
+    xs, ys, dn, dp, conf = fields
+    lim = float(np.nanpercentile(np.abs(np.concatenate([np.ma.compressed(dn), np.ma.compressed(dp)])), 95)) or 1.0
+    maps = [
+        (dn, f"naive P1 - truth (m)", "coolwarm", -lim, lim),
+        (dp, f"product ({row['meta'].get('surface', 'product')}) - truth (m)", "coolwarm", -lim, lim),
+        (conf, "product confidence", "Blues_r", 0.0, 1.0),
+    ]
+    for k, (field, title, cmap, vmin, vmax) in enumerate(maps):
+        ax = fig.add_subplot(rows, 3, row_index * 3 + k + 1)
+        mesh = ax.pcolormesh(xs, ys, field, cmap=cmap, vmin=vmin, vmax=vmax, shading="auto", rasterized=True)
+        if k == 2:
+            cs = ax.contour(xs, ys, field, levels=[LOW_CONFIDENCE], colors="#08306b", linewidths=0.7)
+            ax.clabel(cs, fmt={LOW_CONFIDENCE: "0.55"}, fontsize=6)
+        add_segments(ax, row["plan"]["SRC"], "#222222", 0.5, zorder=3, alpha=0.6)
+        add_segments(ax, row["plan"]["WALL"], "#000000", 0.9, zorder=4)
+        add_segments(ax, row["plan"]["LAND"], "#666666", 0.8, zorder=4)
+        ax.set_xlim(row["meta"]["x0"], row["meta"]["x1"])
+        ax.set_ylim(row["meta"]["y0"], row["meta"]["y1"])
+        ax.set_aspect("equal", adjustable="box")
+        ax.set_xticks([])
+        ax.set_yticks([])
+        ax.set_title(title, fontsize=9.5)
+        if k == 0:
+            ax.set_ylabel(row["label"], fontsize=9)
+        fig.colorbar(mesh, ax=ax, fraction=0.04, pad=0.02).ax.tick_params(labelsize=6)
+
+
+def write_diag(cases, out):
+    """Companion diagnostic image: difference-vs-truth maps and the confidence field, same windows."""
+    n = len(cases)
+    fig = plt.figure(figsize=(13.5, 4.6 * n + 1.0), dpi=120)
+    for i, row in enumerate(cases):
+        draw_diag_case(fig, row, i, n)
+    fig.suptitle("Stage-4 headline diagnostics - where the reconstruction differs from truth, and whether "
+                 "the confidence field admits it\n"
+                 "coolwarm = signed depth error (blue shallower, red deeper), clipped at the 95th percentile; "
+                 "confidence: dark line = 0.55 hatching threshold", fontsize=10)
+    fig.tight_layout(rect=(0, 0, 1, 0.94))
+    fig.savefig(out)
+    print(f"wrote {out}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--case", action="append", required=True, help="LABEL=rows-path, one per scene (max 3)")
-    parser.add_argument("--out", required=True)
+    parser.add_argument("--out")
+    parser.add_argument("--diag-out", default="",
+                        help="optional companion diagnostic image: naive-truth, product-truth and confidence maps")
     parser.add_argument("--subtitle", default="")
     parser.add_argument("--crop-m", default="0",
                         help="display-only crop per case, comma list aligned with --case order "
@@ -222,6 +292,10 @@ def main():
             row["meta"]["x0"], row["meta"]["x1"], row["meta"]["y0"], row["meta"]["y1"] = x0, x1, y0, y1
         cases.append(row)
 
+    if args.diag_out:
+        write_diag(cases, args.diag_out)
+    if not args.out:
+        return 0
     n = len(cases)
     fig = plt.figure(figsize=(17.5, 5.1 * n + 1.6), dpi=120)
     height_ratios = []

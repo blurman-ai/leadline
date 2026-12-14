@@ -32,6 +32,7 @@
 #include "profile/profiler.h"
 #include "tin_build.h"
 #include "truth_field.h"
+#include "validate/isobath_invariants.h"
 
 using namespace leadline;
 
@@ -636,6 +637,426 @@ void emitProfiles(std::ostream &out, const SparseChart &chart, const SurfaceBuil
   }
 }
 
+// --- self-audit: the numbers the four panels cannot show on their own --------------------------
+// The figure asks a reader to judge isobath shape and confidence by eye. These measurements answer the
+// same questions with numbers, so the verdict on the figure does not rest on the reader knowing the
+// seabed: are intermediates bracketed by the chart, does the product invent steepness the chart's own P1
+// and the independent truth do not have, and does the confidence field actually track data density.
+struct GridSample
+{
+  double x = 0.0;
+  double y = 0.0;
+  double zn = std::numeric_limits<double>::quiet_NaN();
+  double zp = std::numeric_limits<double>::quiet_NaN();
+  double zt = std::numeric_limits<double>::quiet_NaN();
+  double conf = std::numeric_limits<double>::quiet_NaN();
+};
+
+constexpr int kAuditGrid = 61;
+
+std::vector<GridSample> sampleGrid(const SparseChart &chart, const SurfaceBuild &naive, const SurfaceBuild &product,
+                                   const TruthBundle &truth, const ConfidenceField &confidence, const Window &w)
+{
+  const Quantizer q(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
+  const Dcel naiveDcel = buildDcel(naive.tin.ct);
+  const Dcel productDcel = buildDcel(product.tin.ct);
+  std::vector<GridSample> samples;
+  samples.reserve(kAuditGrid * kAuditGrid);
+  for (int j = 0; j < kAuditGrid; ++j)
+  {
+    const double wy = w.y0 + (w.y1 - w.y0) * j / (kAuditGrid - 1);
+    for (int i = 0; i < kAuditGrid; ++i)
+    {
+      GridSample s;
+      s.x = w.x0 + (w.x1 - w.x0) * i / (kAuditGrid - 1);
+      s.y = wy;
+      int face = -1;
+      const std::optional<double> zn = sampleSurface(naive.tin, naiveDcel, naive.landMask, q, s.x, s.y, face);
+      const std::optional<double> zp = sampleSurface(product.tin, productDcel, product.landMask, q, s.x, s.y, face);
+      const std::optional<double> zt = sampleTruth(truth, s.x, s.y);
+      if (zn.has_value())
+      {
+        s.zn = *zn;
+      }
+      if (zp.has_value())
+      {
+        s.zp = *zp;
+      }
+      if (zt.has_value())
+      {
+        s.zt = *zt;
+      }
+      if (zp.has_value() && face >= 0)
+      {
+        const Point p = q.toGrid(s.x, s.y);
+        s.conf = confidence.atGrid(product.tin, face, {static_cast<double>(p.x), static_cast<double>(p.y)}, *zp);
+      }
+      samples.push_back(s);
+    }
+  }
+  return samples;
+}
+
+// Central-difference slope magnitude on the audit grid; NaN where a neighbour is missing.
+std::vector<double> gridSlope(const std::vector<GridSample> &samples, double GridSample::*field, double step)
+{
+  std::vector<double> g(samples.size(), std::numeric_limits<double>::quiet_NaN());
+  for (int j = 1; j < kAuditGrid - 1; ++j)
+  {
+    for (int i = 1; i < kAuditGrid - 1; ++i)
+    {
+      const std::size_t c = static_cast<std::size_t>(j * kAuditGrid + i);
+      const double zl = samples[c - 1].*field;
+      const double zr = samples[c + 1].*field;
+      const double zd = samples[c - static_cast<std::size_t>(kAuditGrid)].*field;
+      const double zu = samples[c + static_cast<std::size_t>(kAuditGrid)].*field;
+      if (!std::isfinite(zl) || !std::isfinite(zr) || !std::isfinite(zd) || !std::isfinite(zu))
+      {
+        continue;
+      }
+      const double gx = (zr - zl) / (2.0 * step);
+      const double gy = (zu - zd) / (2.0 * step);
+      g[c] = std::hypot(gx, gy);
+    }
+  }
+  return g;
+}
+
+struct RatioOffender
+{
+  double x = 0.0;
+  double y = 0.0;
+  double ratio = 0.0;
+  double num = 0.0;
+  double den = 0.0;
+};
+
+struct RatioStats
+{
+  long n = 0;
+  long overTwo = 0;
+  long overThree = 0;
+  double p50 = 0.0;
+  double p95 = 0.0;
+  double max = 0.0;
+  std::vector<RatioOffender> worst; // up to kTopOffenders, largest ratio first
+};
+
+constexpr std::size_t kTopOffenders = 5;
+
+// Ratio numerator/denominator over grid cells where both slopes exist and the denominator is real: a
+// denominator below kMinSlope is flat seabed where a ratio is meaningless, not a win.
+RatioStats ratioStats(const std::vector<double> &num, const std::vector<double> &den,
+                      const std::vector<GridSample> &samples)
+{
+  constexpr double kMinSlope = 0.002; // 2 mm of depth per metre
+  RatioStats st;
+  std::vector<double> ratios;
+  for (std::size_t c = 0; c < num.size(); ++c)
+  {
+    if (!std::isfinite(num[c]) || !std::isfinite(den[c]) || den[c] < kMinSlope)
+    {
+      continue;
+    }
+    const double r = num[c] / den[c];
+    ratios.push_back(r);
+    st.overTwo += r > 2.0 ? 1 : 0;
+    st.overThree += r > 3.0 ? 1 : 0;
+    st.max = std::max(st.max, r);
+    st.worst.push_back({samples[c].x, samples[c].y, r, num[c], den[c]});
+    std::sort(st.worst.begin(), st.worst.end(),
+              [](const RatioOffender &a, const RatioOffender &b) { return a.ratio > b.ratio; });
+    if (st.worst.size() > kTopOffenders)
+    {
+      st.worst.resize(kTopOffenders);
+    }
+  }
+  st.n = static_cast<long>(ratios.size());
+  if (ratios.empty())
+  {
+    return st;
+  }
+  auto at = [&ratios](double q) { return ratios[static_cast<std::size_t>(q * (ratios.size() - 1))]; };
+  const std::size_t mid = ratios.size() / 2;
+  std::nth_element(ratios.begin(), ratios.begin() + static_cast<long>(mid), ratios.end());
+  st.p50 = ratios[mid];
+  std::nth_element(ratios.begin(), ratios.begin() + static_cast<long>(ratios.size() * 95 / 100), ratios.end());
+  st.p95 = at(0.95);
+  return st;
+}
+
+void printRatioStats(std::ostream &out, const char *tag, const RatioStats &st)
+{
+  out << "STATS slope_" << tag << "_cells " << st.n << '\n';
+  out << "STATS slope_" << tag << "_over2 " << st.overTwo << '\n';
+  out << "STATS slope_" << tag << "_over3 " << st.overThree << '\n';
+  out << "STATS slope_" << tag << "_p50 " << st.p50 << '\n';
+  out << "STATS slope_" << tag << "_p95 " << st.p95 << '\n';
+  out << "STATS slope_" << tag << "_max " << st.max << '\n';
+  for (const RatioOffender &o : st.worst)
+  {
+    out << "STATS slope_" << tag << "_worst " << o.x << ' ' << o.y << ' ' << o.num << ' ' << o.den << ' ' << o.ratio
+        << '\n';
+  }
+}
+
+// Error of one synthetic surface against the independent truth over the shared grid.
+void printDiffStats(std::ostream &out, const char *tag, const std::vector<GridSample> &samples,
+                    double GridSample::*field)
+{
+  double sum2 = 0.0;
+  double maxAbs = 0.0;
+  long n = 0;
+  double worstX = 0.0;
+  double worstY = 0.0;
+  for (const GridSample &s : samples)
+  {
+    const double z = s.*field;
+    if (!std::isfinite(z) || !std::isfinite(s.zt))
+    {
+      continue;
+    }
+    const double d = z - s.zt;
+    sum2 += d * d;
+    if (std::abs(d) > maxAbs)
+    {
+      maxAbs = std::abs(d);
+      worstX = s.x;
+      worstY = s.y;
+    }
+    ++n;
+  }
+  out << "STATS diff_" << tag << "_cells " << n << '\n';
+  out << "STATS diff_" << tag << "_rmse " << (n > 0 ? std::sqrt(sum2 / n) : 0.0) << '\n';
+  out << "STATS diff_" << tag << "_max " << maxAbs << ' ' << worstX << ' ' << worstY << '\n';
+}
+
+// Is the error admitted? Split the product-vs-truth error by whether the segment-level confidence at
+// that node is below the figure's hatching threshold: admitted error is what BRIEF 0.5 promises, silent
+// error is what it forbids.
+void printAdmittedError(std::ostream &out, const std::vector<GridSample> &samples)
+{
+  constexpr double kLow = 0.55;
+  double low2 = 0.0;
+  double high2 = 0.0;
+  long lowN = 0;
+  long highN = 0;
+  for (const GridSample &s : samples)
+  {
+    if (!std::isfinite(s.zp) || !std::isfinite(s.zt) || !std::isfinite(s.conf))
+    {
+      continue;
+    }
+    const double d2 = (s.zp - s.zt) * (s.zp - s.zt);
+    if (s.conf < kLow)
+    {
+      low2 += d2;
+      ++lowN;
+    }
+    else
+    {
+      high2 += d2;
+      ++highN;
+    }
+  }
+  out << "STATS err_low_conf_cells " << lowN << '\n';
+  out << "STATS err_low_conf_rmse " << (lowN > 0 ? std::sqrt(low2 / lowN) : 0.0) << '\n';
+  out << "STATS err_high_conf_cells " << highN << '\n';
+  out << "STATS err_high_conf_rmse " << (highN > 0 ? std::sqrt(high2 / highN) : 0.0) << '\n';
+  const double total = low2 + high2;
+  out << "STATS err_low_conf_share " << (total > 0.0 ? low2 / total : 0.0) << '\n';
+}
+
+// Cells where the product is more than 3x steeper than BOTH independent references (the chart's own P1
+// and the hold-out truth): steepness the chart does not have and the seabed does not have.
+long inventedSteepness(const std::vector<double> &gP, const std::vector<double> &gN, const std::vector<double> &gT)
+{
+  constexpr double kMinSlope = 0.002;
+  long n = 0;
+  for (std::size_t c = 0; c < gP.size(); ++c)
+  {
+    if (!std::isfinite(gP[c]) || !std::isfinite(gN[c]) || !std::isfinite(gT[c]))
+    {
+      continue;
+    }
+    if (gN[c] < kMinSlope || gT[c] < kMinSlope)
+    {
+      continue;
+    }
+    n += (gP[c] > 3.0 * gN[c] && gP[c] > 3.0 * gT[c]) ? 1 : 0;
+  }
+  return n;
+}
+
+// Strict interior crossing of two world-space segments; shared endpoints and collinear contact do not
+// count. Measurement of already-emitted geometry, not a build predicate.
+bool strictlyCross(const std::array<double, 2> &a, const std::array<double, 2> &b, const std::array<double, 2> &c,
+                   const std::array<double, 2> &d)
+{
+  auto side = [](const std::array<double, 2> &p, const std::array<double, 2> &q, const std::array<double, 2> &r)
+  { return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); };
+  const double s1 = side(a, b, c);
+  const double s2 = side(a, b, d);
+  const double s3 = side(c, d, a);
+  const double s4 = side(c, d, b);
+  return ((s1 > 0.0) != (s2 > 0.0)) && ((s3 > 0.0) != (s4 > 0.0));
+}
+
+std::vector<std::array<std::array<double, 2>, 2>> sourceSegments(const SparseChart &chart, const Quantizer &q,
+                                                                 const Window &w)
+{
+  std::vector<std::array<std::array<double, 2>, 2>> out;
+  for (const Contour &c : chart.contours)
+  {
+    for (const Segment &s : c.segments)
+    {
+      const std::array<double, 2> a = chartPointWorld(q, s.a.x, s.a.y);
+      const std::array<double, 2> b = chartPointWorld(q, s.b.x, s.b.y);
+      if (inWindow(w, 0.5 * (a[0] + b[0]), 0.5 * (a[1] + b[1])))
+      {
+        out.push_back({{a, b}});
+      }
+    }
+  }
+  return out;
+}
+
+std::vector<std::array<std::array<double, 2>, 2>> productSegments(const std::vector<IsoLevel> &isobaths,
+                                                                  const Window &w)
+{
+  std::vector<std::array<std::array<double, 2>, 2>> out;
+  for (const IsoLevel &lv : isobaths)
+  {
+    for (const IsoSeg &s : lv.segs)
+    {
+      if (inWindow(w, 0.5 * (s.ax + s.bx), 0.5 * (s.ay + s.by)))
+      {
+        out.push_back({{{{s.ax, s.ay}}, {{s.bx, s.by}}}});
+      }
+    }
+  }
+  return out;
+}
+
+long countCrossings(const std::vector<std::array<std::array<double, 2>, 2>> &subject,
+                    const std::vector<std::array<std::array<double, 2>, 2>> &barrier)
+{
+  long n = 0;
+  for (const auto &s : subject)
+  {
+    for (const auto &b : barrier)
+    {
+      if (strictlyCross(s[0], s[1], b[0], b[1]))
+      {
+        ++n;
+        break;
+      }
+    }
+  }
+  return n;
+}
+
+// Does the hatching land where the chart is thin? Group the audit grid cells by whether any charted
+// sounding falls in the cell and compare the mean confidence of the two groups.
+void emitConfidenceDensity(std::ostream &out, const SparseChart &chart, const std::vector<GridSample> &samples,
+                           const Window &w)
+{
+  const Quantizer q(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
+  std::vector<int> soundingsPerCell(samples.size(), 0);
+  for (const Sounding &s : chart.soundings)
+  {
+    const std::array<double, 2> p = chartPointWorld(q, static_cast<double>(s.pos.x), static_cast<double>(s.pos.y));
+    if (!inWindow(w, p[0], p[1]))
+    {
+      continue;
+    }
+    const int i = std::min(kAuditGrid - 1, static_cast<int>((p[0] - w.x0) / (w.x1 - w.x0) * (kAuditGrid - 1) + 0.5));
+    const int j = std::min(kAuditGrid - 1, static_cast<int>((p[1] - w.y0) / (w.y1 - w.y0) * (kAuditGrid - 1) + 0.5));
+    ++soundingsPerCell[static_cast<std::size_t>(j * kAuditGrid + i)];
+  }
+  double sumEmpty = 0.0;
+  double sumMeasured = 0.0;
+  long nEmpty = 0;
+  long nMeasured = 0;
+  for (std::size_t c = 0; c < samples.size(); ++c)
+  {
+    if (!std::isfinite(samples[c].conf))
+    {
+      continue;
+    }
+    if (soundingsPerCell[c] > 0)
+    {
+      sumMeasured += samples[c].conf;
+      ++nMeasured;
+    }
+    else
+    {
+      sumEmpty += samples[c].conf;
+      ++nEmpty;
+    }
+  }
+  out << "STATS conf_cells_measured " << nMeasured << '\n';
+  out << "STATS conf_mean_measured " << (nMeasured > 0 ? sumMeasured / nMeasured : 0.0) << '\n';
+  out << "STATS conf_cells_empty " << nEmpty << '\n';
+  out << "STATS conf_mean_empty " << (nEmpty > 0 ? sumEmpty / nEmpty : 0.0) << '\n';
+}
+
+void emitAudit(std::ostream &out, const SparseChart &chart, const SurfaceBuild &naive, const SurfaceBuild &product,
+               const TruthBundle &truth, const ConfidenceField &confidence, const Window &w)
+{
+  const IsobathInvariantStats invN = checkIsobathInvariants(naive.tin, chart, naive.isobaths, naive.landMask);
+  const IsobathInvariantStats invP = checkIsobathInvariants(product.tin, chart, product.isobaths, product.landMask);
+  out << "STATS invariants_naive_dangling " << invN.danglingInteriorEnds << '\n';
+  out << "STATS invariants_naive_on_land " << invN.isobathOnLand << '\n';
+  out << "STATS invariants_product_dangling " << invP.danglingInteriorEnds << '\n';
+  out << "STATS invariants_product_on_land " << invP.isobathOnLand << '\n';
+
+  const Quantizer q(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
+  const auto src = sourceSegments(chart, q, w);
+  const auto prod = productSegments(product.isobaths, w);
+  std::vector<std::array<std::array<double, 2>, 2>> walls;
+  for (const Wall &wall : chart.walls)
+  {
+    for (std::size_t i = 1; i < wall.line.size(); ++i)
+    {
+      const std::array<double, 2> a =
+          chartPointWorld(q, static_cast<double>(wall.line[i - 1].x), static_cast<double>(wall.line[i - 1].y));
+      const std::array<double, 2> b =
+          chartPointWorld(q, static_cast<double>(wall.line[i].x), static_cast<double>(wall.line[i].y));
+      walls.push_back({{a, b}});
+    }
+  }
+  out << "STATS product_source_crossings " << countCrossings(prod, src) << '\n';
+  out << "STATS product_wall_crossings " << countCrossings(prod, walls) << '\n';
+
+  const std::vector<GridSample> samples = sampleGrid(chart, naive, product, truth, confidence, w);
+  const double step = (w.x1 - w.x0) / (kAuditGrid - 1);
+  const std::vector<double> gN = gridSlope(samples, &GridSample::zn, step);
+  const std::vector<double> gP = gridSlope(samples, &GridSample::zp, step);
+  const std::vector<double> gT = gridSlope(samples, &GridSample::zt, step);
+  out << "STATS audit_grid " << kAuditGrid << ' ' << step << '\n';
+  printRatioStats(out, "product_over_naive", ratioStats(gP, gN, samples));
+  printRatioStats(out, "product_over_truth", ratioStats(gP, gT, samples));
+  out << "STATS slope_invented_over3 " << inventedSteepness(gP, gN, gT) << '\n';
+  printDiffStats(out, "naive_truth", samples, &GridSample::zn);
+  printDiffStats(out, "product_truth", samples, &GridSample::zp);
+  emitConfidenceDensity(out, chart, samples, w);
+  printAdmittedError(out, samples);
+
+  for (const GridSample &s : samples)
+  {
+    out << "GRID " << s.x << ' ' << s.y << ' ';
+    writeNanOrValue(out, s.zn);
+    out << ' ';
+    writeNanOrValue(out, s.zp);
+    out << ' ';
+    writeNanOrValue(out, s.zt);
+    out << ' ';
+    writeNanOrValue(out, s.conf);
+    out << '\n';
+  }
+}
+
 void writeHeader(std::ostream &out, const Args &args, const Window &w, const OutputProvenance &provenance)
 {
   out << "META case=" << args.label << " surface=" << args.surfaceName << " interval=" << args.interval
@@ -749,6 +1170,12 @@ int run(const Args &args)
     emitProfiles(out, chart, naive, product, truth, confidence, window, profileRows);
   }
   phase("emit-profile-rows", mark);
+  mark = nowSeconds();
+  {
+    LL_PROFILE_SCOPE("headline.emit_audit");
+    emitAudit(out, chart, naive, product, truth, confidence, window);
+  }
+  phase("emit-audit", mark);
   writeStats(out, counts, naive, product, profileRows);
   std::fprintf(stderr, "headline_stage4 case=%s source=%d naive=%d product=%d truth=%d profile_rows=%d\n",
                args.label.c_str(), counts.source, counts.naive, counts.product, counts.truth, profileRows);
