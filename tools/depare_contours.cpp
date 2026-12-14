@@ -6,7 +6,7 @@
 #include <cstdio>
 #include <cstdlib>
 
-#include "chart.h"
+#include "chart_io.h"
 #include "depare_contour.h"
 
 int main(int argc, char **argv)

@@ -4,7 +4,7 @@
 #include <vector>
 
 #include "cdt_input.h"
-#include "chart.h"
+#include "chart_io.h"
 #include "densify.h"
 #include "point.h"
 #include "service/service_worker.h"

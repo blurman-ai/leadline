@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-#include "chart.h"
+#include "chart_io.h"
 #include "geomorph/contour_graph.h"
 #include "geomorph/contour_morph.h"
 #include "geomorph/sounding_constraint.h"

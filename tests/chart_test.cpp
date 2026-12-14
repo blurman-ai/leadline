@@ -1,6 +1,7 @@
 #include <cstddef>
 
-#include "chart.h"
+#include "chart_io.h"
+#include "chart_ops.h"
 #include "grid.h"
 #include "point.h"
 #include "quantizer.h"

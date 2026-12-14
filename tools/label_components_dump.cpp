@@ -8,7 +8,7 @@
 #include <utility>
 #include <vector>
 
-#include "chart.h"
+#include "chart_io.h"
 #include "dcel.h"
 #include "geomorph/feature_coherence.h"
 #include "geomorph/feature_label.h"

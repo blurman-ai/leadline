@@ -1,7 +1,8 @@
 #include <cstdio>
 #include <string>
 
-#include "chart.h"
+#include "chart_io.h"
+#include "chart_ops.h"
 #include "quantizer.h"
 #include "seabed.h"
 #include "truth_field.h"

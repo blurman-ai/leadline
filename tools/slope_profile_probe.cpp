@@ -18,7 +18,7 @@
 #include <utility>
 #include <vector>
 
-#include "chart.h"
+#include "chart_io.h"
 #include "densify.h"
 #include "geomorph/contour_graph.h"
 #include "interpolate/hormann_profile.h"
@@ -26,6 +26,7 @@
 #include "interpolate/sample.h"
 #include "quantizer.h"
 #include "seabed.h"
+#include "truth_field.h"
 #include "validate/lab_scene.h"
 
 using namespace leadline;

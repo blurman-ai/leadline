@@ -4,7 +4,7 @@
 
 #include "cdt.h"
 #include "cdt_input.h"
-#include "chart.h"
+#include "chart_io.h"
 #include "cli/strip_scene.h"
 #include "dcel.h"
 #include "debug/probe.h"

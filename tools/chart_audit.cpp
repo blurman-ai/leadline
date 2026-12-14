@@ -11,7 +11,8 @@
 
 #include "cdt.h"
 #include "cdt_input.h"
-#include "chart.h"
+#include "chart_io.h"
+#include "chart_ops.h"
 #include "dcel.h"
 #include "geomorph/bank_pit.h"
 #include "geomorph/thalweg.h"

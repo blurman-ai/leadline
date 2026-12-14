@@ -9,6 +9,7 @@
 #include <optional>
 #include <utility>
 
+#include "chart_ops.h"
 #include "dcel.h"
 #include "geomorph/contour_correspondence.h"
 #include "interpolate/depare_index.h"

@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "chart_ops.h"
 #include "dcel.h"
 #include "geomorph/contour_graph.h"
 #include "geomorph/segment_index.h"

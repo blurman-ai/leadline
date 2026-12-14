@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-#include "chart.h"
+#include "chart_io.h"
 #include "params/param_schema.h"
 #include "validate/isobath_invariants.h"
 

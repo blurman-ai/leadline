@@ -12,7 +12,8 @@
 #include <utility>
 #include <vector>
 
-#include "chart.h"
+#include "chart_io.h"
+#include "chart_ops.h"
 #include "contour_types.h"
 #include "quantizer.h"
 #include "seabed.h"

@@ -1,5 +1,3 @@
-#include "chart.h"
-
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -10,8 +8,13 @@
 #include <limits>
 #include <sstream>
 
+#include "chart_io.h"
+#include "chart_ops.h"
 #include "contour_extract.h"
 #include "contour_generalize.h"
+#include "quantizer.h"
+#include "seabed.h"
+#include "truth_field.h"
 
 namespace leadline
 {

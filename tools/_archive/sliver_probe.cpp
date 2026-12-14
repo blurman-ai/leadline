@@ -10,7 +10,7 @@
 
 #include "cdt.h"
 #include "cdt_input.h"
-#include "chart.h"
+#include "chart_ops.h"
 #include "geomorph/sliver.h"
 #include "quantizer.h"
 #include "seabed.h"

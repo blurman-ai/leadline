@@ -2,7 +2,8 @@
 #include <cmath>
 #include <cstdio>
 
-#include "chart.h"
+#include "chart_io.h"
+#include "chart_ops.h"
 #include "quantizer.h"
 #include "truth_field.h"
 

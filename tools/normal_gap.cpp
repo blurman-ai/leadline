@@ -72,12 +72,14 @@
 #include <utility>
 #include <vector>
 
-#include "chart.h"
+#include "chart_io.h"
 #include "geomorph/contour_correspondence.h"
 #include "geomorph/slope.h"
 #include "interpolate/hormann_profile.h"
 #include "interpolate/sample.h"
+#include "quantizer.h"
 #include "stage4.h"
+#include "truth_field.h"
 
 using namespace leadline;
 

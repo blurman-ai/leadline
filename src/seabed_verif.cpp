@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "chart_ops.h"
+
 namespace leadline
 {
 

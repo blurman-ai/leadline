@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "cdt_input.h"
+#include "chart_ops.h"
 #include "contour_tin.h"
 #include "geomorph/contour_correspondence.h"
 #include "geomorph/contour_graph.h"

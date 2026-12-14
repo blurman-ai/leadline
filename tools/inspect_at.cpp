@@ -25,6 +25,7 @@
 #include <utility>
 #include <vector>
 
+#include "chart_io.h"
 #include "contour_extract.h"
 #include "contour_tin.h"
 #include "geomorph/channel_init.h"

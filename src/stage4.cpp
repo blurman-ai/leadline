@@ -5,6 +5,7 @@
 
 #include "cdt.h"
 #include "cdt_input.h"
+#include "chart_ops.h"
 #include "seabed.h"
 
 namespace leadline

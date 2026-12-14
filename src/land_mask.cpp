@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "chart_ops.h"
 #include "predicates.h"
 #include "profile/profiler.h"
 

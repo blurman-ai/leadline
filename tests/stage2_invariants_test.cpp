@@ -5,7 +5,7 @@
 
 #include "cdt.h"
 #include "cdt_input.h"
-#include "chart.h"
+#include "chart_io.h"
 #include "dcel.h"
 #include "point.h"
 #include "predicates.h"

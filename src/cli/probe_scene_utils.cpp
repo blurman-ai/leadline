@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "chart.h"
+#include "truth_field.h"
 
 namespace leadline::cli
 {

@@ -5,7 +5,7 @@
 
 #include "cdt.h"
 #include "cdt_input.h"
-#include "chart.h"
+#include "chart_ops.h"
 #include "dcel.h"
 #include "geomorph/corridor.h"
 #include "interpolate/aniso_estimator.h"

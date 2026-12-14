@@ -4,6 +4,7 @@
 #include <optional>
 #include <vector>
 
+#include "chart_ops.h"
 #include "dcel.h"
 #include "densify.h"
 #include "geomorph/contour_graph.h"

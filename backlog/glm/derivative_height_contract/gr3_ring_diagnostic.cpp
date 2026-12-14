@@ -5,12 +5,14 @@
 
 #include "cdt.h"
 #include "cdt_input.h"
-#include "chart.h"
+#include "chart_io.h"
+#include "chart_ops.h"
 #include "densify.h"
 #include "geomorph/contour_graph.h"
 #include "interpolate/closed_contour_guide.h"
 #include "interpolate/strip_common.h"
 #include "interpolate/tension_surface.h"
+#include "quantizer.h"
 #include "validate/strip_bench.h"
 
 using namespace leadline;

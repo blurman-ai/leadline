@@ -4,7 +4,7 @@
 #include <set>
 #include <vector>
 
-#include "chart.h"
+#include "chart_ops.h"
 #include "contour_generalize.h"
 #include "quantizer.h"
 #include "seabed.h"

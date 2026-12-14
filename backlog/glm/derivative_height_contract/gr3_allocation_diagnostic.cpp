@@ -1,17 +1,17 @@
 #include <algorithm>
-#include <numeric>
 #include <array>
 #include <cmath>
 #include <cstdio>
 #include <map>
+#include <numeric>
 #include <string>
 #include <vector>
 
 #include "cdt.h"
 #include "cdt_input.h"
-#include "chart.h"
-#include "densify.h"
+#include "chart_io.h"
 #include "dcel.h"
+#include "densify.h"
 #include "interpolate/insert_generators.h"
 #include "interpolate/insert_scheduler.h"
 #include "interpolate/strip_common.h"
@@ -124,7 +124,8 @@ void printFaceStats(const char *tag, FaceStats st)
 {
   st.meanInside = st.inside > 0 ? st.meanInside / st.inside : 0.0;
   st.meanOutside = st.outside > 0 ? st.meanOutside / st.outside : 0.0;
-  std::printf("%s faces_inside=%d mean_edge_in=%.1f median_edge_in=%.1f faces_outside=%d mean_edge_out=%.1f median_edge_out=%.1f\n",
+  std::printf("%s faces_inside=%d mean_edge_in=%.1f median_edge_in=%.1f faces_outside=%d mean_edge_out=%.1f "
+              "median_edge_out=%.1f\n",
               tag, st.inside, st.meanInside, medianOf(st.insideValues), st.outside, st.meanOutside,
               medianOf(st.outsideValues));
 }
@@ -150,7 +151,8 @@ struct AuditValues
   std::map<std::string, ValueStats> outside;
 };
 
-void addAuditValues(const std::vector<AuditRow> &audit, const Quantizer &q, const CapsuleRegion &region, AuditValues &out)
+void addAuditValues(const std::vector<AuditRow> &audit, const Quantizer &q, const CapsuleRegion &region,
+                    AuditValues &out)
 {
   for (const AuditRow &row : audit)
   {
@@ -158,7 +160,8 @@ void addAuditValues(const std::vector<AuditRow> &audit, const Quantizer &q, cons
     {
       continue;
     }
-    const bool inside = region.contains(q.toWorldX(static_cast<std::int64_t>(row.x)), q.toWorldY(static_cast<std::int64_t>(row.y)));
+    const bool inside =
+        region.contains(q.toWorldX(static_cast<std::int64_t>(row.x)), q.toWorldY(static_cast<std::int64_t>(row.y)));
     const std::string key = std::string(auditEventName(row.event)) + "/" + insertKindName(row.kind);
     ValueStats &dst = (inside ? out.inside : out.outside)[key];
     dst.priority.push_back(row.priority);
@@ -173,7 +176,10 @@ void printValueStats(const char *label, const std::map<std::string, ValueStats> 
   {
     std::printf("%s %s n=%zu priority_mean=%.2f priority_med=%.2f benefit_med=%.1f edge_med=%.1f\n", label,
                 kv.first.c_str(), kv.second.priority.size(),
-                kv.second.priority.empty() ? 0.0 : std::accumulate(kv.second.priority.begin(), kv.second.priority.end(), 0.0) / kv.second.priority.size(),
+                kv.second.priority.empty()
+                    ? 0.0
+                    : std::accumulate(kv.second.priority.begin(), kv.second.priority.end(), 0.0) /
+                          kv.second.priority.size(),
                 medianOf(kv.second.priority), medianOf(kv.second.benefit), medianOf(kv.second.meanEdge));
   }
 }
@@ -182,7 +188,8 @@ void countAudit(const std::vector<AuditRow> &audit, const Quantizer &q, const Ca
 {
   for (const AuditRow &row : audit)
   {
-    const bool inside = region.contains(q.toWorldX(static_cast<std::int64_t>(row.x)), q.toWorldY(static_cast<std::int64_t>(row.y)));
+    const bool inside =
+        region.contains(q.toWorldX(static_cast<std::int64_t>(row.x)), q.toWorldY(static_cast<std::int64_t>(row.y)));
     std::map<std::string, int> &dst = inside ? out.inside : out.outside;
     const std::string key = std::string(auditEventName(row.event)) + "/" + insertKindName(row.kind);
     ++dst[key];
@@ -233,8 +240,8 @@ void countCanonicalNodes(const InsertScheduler &sched, const Quantizer &q, const
 
 void printNodeCounts(const char *tag, const NodeCounts &n)
 {
-  std::printf("%s nodes_in_orig=%d nodes_in_inserted=%d nodes_out_orig=%d nodes_out_inserted=%d",
-              tag, n.originalInside, n.insertedInside, n.originalOutside, n.insertedOutside);
+  std::printf("%s nodes_in_orig=%d nodes_in_inserted=%d nodes_out_orig=%d nodes_out_inserted=%d", tag, n.originalInside,
+              n.insertedInside, n.originalOutside, n.insertedOutside);
   for (const auto &kv : n.insertedInsideByKind)
   {
     std::printf(" in_kind%d=%d", kv.first, kv.second);
@@ -259,7 +266,8 @@ void countDiagnostics(const ChartEvidence &evidence, const LiveCdt &mesh, const 
   {
     const FaceEvidenceDiagnostic d = evidence.diagnoseFace(mesh, face);
     const bool inside = region.contains(q.toWorldX(d.centroid.x), q.toWorldY(d.centroid.y));
-    const std::string key = std::string("coarse_") + coarseDiagnosticName(d.coarse) + "|ear_" + earDiagnosticName(d.ear);
+    const std::string key =
+        std::string("coarse_") + coarseDiagnosticName(d.coarse) + "|ear_" + earDiagnosticName(d.ear);
     ++(inside ? out.inside : out.outside)[key];
   }
 }
@@ -276,7 +284,8 @@ FaceStats canonicalFaceStats(const LiveCdt &mesh, const Quantizer &q, const Caps
   return out;
 }
 
-void runCanonical(const SparseChart &chart, const Quantizer &q, const CapsuleRegion &region, int budget, bool profileSpanning)
+void runCanonical(const SparseChart &chart, const Quantizer &q, const CapsuleRegion &region, int budget,
+                  bool profileSpanning)
 {
   SchedulerParams params;
   params.budget = budget;
@@ -293,8 +302,8 @@ void runCanonical(const SparseChart &chart, const Quantizer &q, const CapsuleReg
   addAuditValues(sched.audit(), q, region, values);
   DiagCounts diag;
   countDiagnostics(evidence, sched.mesh(), q, region, diag);
-  std::printf("CANONICAL budget=%d profile=%d inserted=%d pending=%d coarse=%d ears=%d pockets=%d\n", budget, profileSpanning ? 1 : 0,
-              sched.stats().inserted, sched.stats().pending, sched.stats().insertedCoarse,
+  std::printf("CANONICAL budget=%d profile=%d inserted=%d pending=%d coarse=%d ears=%d pockets=%d\n", budget,
+              profileSpanning ? 1 : 0, sched.stats().inserted, sched.stats().pending, sched.stats().insertedCoarse,
               sched.stats().insertedEars, sched.stats().insertedPockets);
   printNodeCounts("CANONICAL", nodes);
   for (const double radius : {500.0, 250.0})
@@ -303,7 +312,8 @@ void runCanonical(const SparseChart &chart, const Quantizer &q, const CapsuleReg
     sub.radiusM = radius;
     NodeCounts subNodes;
     countCanonicalNodes(sched, q, sub, subNodes);
-    std::printf("CANONICAL radius%.0f nodes_in_orig=%d nodes_in_inserted=%d\n", radius, subNodes.originalInside, subNodes.insertedInside);
+    std::printf("CANONICAL radius%.0f nodes_in_orig=%d nodes_in_inserted=%d\n", radius, subNodes.originalInside,
+                subNodes.insertedInside);
   }
   printFaceStats("CANONICAL", canonicalFaceStats(sched.mesh(), q, region));
   printMap("AUDIT_IN", audit.inside);
@@ -321,7 +331,8 @@ void runTension(const SparseChart &chart, const Quantizer &q, const CapsuleRegio
   CdtInput baseInput = cdtInputFromChart(chart);
   ConstrainedTriangulation ct = delaunayConstrained(baseInput.nodes, baseInput.constraints);
   const TinField baseTin = buildTinField(std::move(ct), baseInput.depth);
-  const TensionSurfaceResult tension = buildTensionSurface(baseTin, cdtInputFromChart(chart), chart, TensionSurfaceParams{});
+  const TensionSurfaceResult tension =
+      buildTensionSurface(baseTin, cdtInputFromChart(chart), chart, TensionSurfaceParams{});
   int origIn = 0;
   int freeIn = 0;
   int origOut = 0;
@@ -337,10 +348,11 @@ void runTension(const SparseChart &chart, const Quantizer &q, const CapsuleRegio
   {
     const P1Triangle tri = faceTriangle(tension.tin, static_cast<int>(face));
     const Point c = centroid(tri);
-    addFace(faces, region.contains(q.toWorldX(c.x), q.toWorldY(c.y)), strip_detail::triMeanEdgeM(tri.a, tri.b, tri.c, q));
+    addFace(faces, region.contains(q.toWorldX(c.x), q.toWorldY(c.y)),
+            strip_detail::triMeanEdgeM(tri.a, tri.b, tri.c, q));
   }
-  std::printf("TENSION nodes_in_orig=%d nodes_in_free=%d nodes_out_orig=%d nodes_out_free=%d free_total=%d\n",
-              origIn, freeIn, origOut, freeOut, tension.stats.freeNodes);
+  std::printf("TENSION nodes_in_orig=%d nodes_in_free=%d nodes_out_orig=%d nodes_out_free=%d free_total=%d\n", origIn,
+              freeIn, origOut, freeOut, tension.stats.freeNodes);
   printFaceStats("TENSION", faces);
   for (const double radius : {500.0, 250.0})
   {
@@ -370,7 +382,8 @@ int main(int argc, char **argv)
   const CapsuleRegion region;
   const SoundingCheck a = checkSounding(chart, q, region.ax, region.ay, 26.0);
   const SoundingCheck b = checkSounding(chart, q, region.bx, region.by, 34.0);
-  std::printf("REGION source_visible_deep_sounding_capsule a=(%.1f,%.1f,z%.1f,d%.1fm) b=(%.1f,%.1f,z%.1f,d%.1fm) radius=%.0fm\n",
+  std::printf("REGION source_visible_deep_sounding_capsule a=(%.1f,%.1f,z%.1f,d%.1fm) b=(%.1f,%.1f,z%.1f,d%.1fm) "
+              "radius=%.0fm\n",
               a.x, a.y, a.depth, a.distanceM, b.x, b.y, b.depth, b.distanceM, region.radiusM);
   const bool profileSpanning = argc > 2 && std::string(argv[2]) == "profile";
   for (const int budget : {1024, 4096, 8192})

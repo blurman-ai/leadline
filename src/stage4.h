@@ -1,7 +1,7 @@
 #pragma once
 
 #include "cdt_input.h"
-#include "chart.h"
+#include "chart_ops.h"
 #include "dcel.h"
 #include "geomorph/wall_zdouble.h"
 #include "interpolate/aniso_estimator.h"

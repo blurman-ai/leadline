@@ -4,7 +4,7 @@
 #include <exception>
 
 #include "cdt_input.h"
-#include "chart.h"
+#include "chart_io.h"
 #include "cli/tin_export.h"
 
 namespace leadline::cli

@@ -6,6 +6,7 @@
 #include "chart.h"
 #include "geomorph/contour_morph.h"
 #include "geomorph/segment_index.h"
+#include "quantizer.h"
 #include "tin_field.h"
 
 namespace leadline

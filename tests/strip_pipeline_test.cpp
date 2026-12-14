@@ -2,6 +2,7 @@
 #include <string>
 #include <vector>
 
+#include "chart_io.h"
 #include "contour_tin.h"
 #include "densify.h"
 #include "export/probe_json.h"

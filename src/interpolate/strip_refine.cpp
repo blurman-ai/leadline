@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "chart_ops.h"
 #include "dcel.h"
 #include "geomorph/contour_correspondence.h"
 #include "geomorph/flat_correct.h"

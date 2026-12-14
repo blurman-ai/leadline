@@ -9,7 +9,7 @@
 
 #include "cdt.h"
 #include "cdt_input.h"
-#include "chart.h"
+#include "chart_io.h"
 #include "contour_extract.h"
 #include "densify.h"
 #include "interpolate/sample.h"

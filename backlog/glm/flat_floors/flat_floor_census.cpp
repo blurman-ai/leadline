@@ -27,6 +27,8 @@
 #include <string>
 #include <vector>
 
+#include "chart_io.h"
+#include "chart_ops.h"
 #include "dcel.h"
 #include "densify.h"
 #include "interpolate/depare_index.h"
@@ -170,7 +172,7 @@ bool depareDeclaresShelf(const DepareIndex &idx, const Point &p, double r)
   if (a->zmax <= r + tol)
     return true; // ceiling at/below the rung: the area says "no deeper than r"
   if (a->zmin >= r - tol && a->zmax - a->zmin < tol)
-    return true; // dredged flat at r
+    return true;             // dredged flat at r
   return a->zmin >= r - tol; // floor at/above r
 }
 
@@ -337,8 +339,8 @@ int main(int argc, char **argv)
       if (args.blindPit && verifPitFootprintContains(VerifSeabedParams{}, x, y))
         pitFootprint.push_back(r);
       if (rows)
-        std::fprintf(rows, "%.1f,%.1f,%.4f,%.4f,%.1f,%d,%d\n", r.x, r.y, r.z, r.truth, r.shelfLevel,
-                     r.declared ? 1 : 0, r.overdeep ? 1 : 0);
+        std::fprintf(rows, "%.1f,%.1f,%.4f,%.4f,%.1f,%d,%d\n", r.x, r.y, r.z, r.truth, r.shelfLevel, r.declared ? 1 : 0,
+                     r.overdeep ? 1 : 0);
     }
   if (rows)
     std::fclose(rows);
@@ -421,7 +423,8 @@ int main(int argc, char **argv)
     }
     clusters.push_back(comp);
   }
-  const auto artificialCount = [&](const std::vector<std::size_t> &c) {
+  const auto artificialCount = [&](const std::vector<std::size_t> &c)
+  {
     int n = 0;
     for (const std::size_t i : c)
     {
@@ -431,22 +434,24 @@ int main(int argc, char **argv)
     }
     return n;
   };
-  std::sort(clusters.begin(), clusters.end(), [&](const auto &a, const auto &b) {
-    return artificialCount(a) > artificialCount(b) || (artificialCount(a) == artificialCount(b) && a.size() > b.size());
-  });
+  std::sort(clusters.begin(), clusters.end(),
+            [&](const auto &a, const auto &b)
+            {
+              return artificialCount(a) > artificialCount(b) ||
+                     (artificialCount(a) == artificialCount(b) && a.size() > b.size());
+            });
 
   std::printf("CENSUS chart=%s surface=%s lattice=%d maskedLand=%d outside=%d step=%.0f\n",
-              args.scene ? "<scene>" : (args.blindPit ? "<blind-pit>" : args.chartPath.c_str()),
-              args.surface.c_str(), lattice, masked, outside, args.step);
+              args.scene ? "<scene>" : (args.blindPit ? "<blind-pit>" : args.chartPath.c_str()), args.surface.c_str(),
+              lattice, masked, outside, args.step);
   std::printf("CENSUS shelfAtRung=%d declaredByDepare=%d artificialVsTruth=%d clusters=%zu\n", shelf, declared,
               artificial, clusters.size());
   if (worstShelfDev > 0)
-    std::printf("CENSUS worstShelfVsTruth x=%.0f y=%.0f z=%.2f truth=%.2f level=%.0f dev=%.2f\n",
-                worstShelfRow.x, worstShelfRow.y, worstShelfRow.z, worstShelfRow.truth, worstShelfRow.shelfLevel,
-                worstShelfDev);
+    std::printf("CENSUS worstShelfVsTruth x=%.0f y=%.0f z=%.2f truth=%.2f level=%.0f dev=%.2f\n", worstShelfRow.x,
+                worstShelfRow.y, worstShelfRow.z, worstShelfRow.truth, worstShelfRow.shelfLevel, worstShelfDev);
   if (pitTruth > 0)
-    std::printf("CENSUS pitOver1mVsTruth=%d worst x=%.0f y=%.0f z=%.2f truth=%.2f dev=%.2f\n", pitTruth,
-                worstPitRow.x, worstPitRow.y, worstPitRow.z, worstPitRow.truth, worstPit);
+    std::printf("CENSUS pitOver1mVsTruth=%d worst x=%.0f y=%.0f z=%.2f truth=%.2f dev=%.2f\n", pitTruth, worstPitRow.x,
+                worstPitRow.y, worstPitRow.z, worstPitRow.truth, worstPit);
   std::printf("CENSUS overdeepVsDepare=%d worst x=%.0f y=%.0f z=%.2f depareSoundingConflict=%d\n", overdeep,
               worstOverRow.x, worstOverRow.y, worstOverRow.z, depareSoundingConflict);
   if (args.blindPit)

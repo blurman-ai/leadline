@@ -21,12 +21,13 @@
 #include <vector>
 
 #include "cdt_input.h"
-#include "chart.h"
+#include "chart_io.h"
 #include "densify.h"
 #include "interpolate/insert_generators.h"
 #include "interpolate/insert_scheduler.h"
 #include "interpolate/strip_common.h"
 #include "land_mask.h"
+#include "quantizer.h"
 #include "tin_field.h"
 #include "validate/geometry_check.h"
 #include "validate/isobath_invariants.h"

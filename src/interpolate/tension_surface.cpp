@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "cdt.h"
+#include "chart_ops.h"
 #include "dcel.h"
 #include "geomorph/bank_pit.h"
 #include "geomorph/segment_index.h"

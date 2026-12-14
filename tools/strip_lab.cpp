@@ -27,7 +27,7 @@
 #include <utility>
 #include <vector>
 
-#include "chart.h"
+#include "chart_io.h"
 #include "contour_types.h"
 #include "geomorph/contour_correspondence.h"
 #include "geomorph/contour_graph.h"

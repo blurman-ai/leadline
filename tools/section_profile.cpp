@@ -12,7 +12,7 @@
 #include <string>
 
 #include "cdt_input.h"
-#include "chart.h"
+#include "chart_io.h"
 #include "dcel.h"
 #include "interpolate/sample.h"
 #include "interpolate/tension_surface.h"
