@@ -73,9 +73,51 @@ bool parseFixedBox(const std::string &spec, WorldBox2 &box)
   return box.valid;
 }
 
-std::string headerLine()
+struct BreakContext
+{
+  IsoBreakField field;
+  IsoStrip strip;
+  double level = 0.0;
+  bool valid = false;
+};
+
+BreakContext buildBreakContext(const CliArgs &args)
+{
+  BreakContext ctx;
+  if (args.chartPath.empty())
+  {
+    return ctx;
+  }
+  const SparseChart chart = readChart(args.chartPath);
+  const Quantizer quant(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
+  const double level = args.holdout > 0.0 ? args.holdout : widestHoldoutLevel(chart);
+  if (level <= 0.0)
+  {
+    return ctx;
+  }
+  const HoldoutChart held = holdOutLevel(chart, level);
+  ctx.field.build(isoLevelSegmentsFromChart(held.chart, quant));
+  ctx.strip = ctx.field.bracketStrip(level);
+  ctx.level = level;
+  ctx.valid = ctx.strip.valid();
+  return ctx;
+}
+
+IsoQualityMetrics analyzeWithContext(const std::vector<WorldSegment2> &segs, const BreakContext &ctx)
+{
+  return ctx.valid ? leadline::analyzeIsoQuality(segs, ctx.field, ctx.strip) : leadline::analyzeIsoQuality(segs);
+}
+
+std::string headerLine(bool withField)
 {
   char buf[512];
+  if (withField)
+  {
+    std::snprintf(buf, sizeof buf, "%-26s %-6s %7s %16s %9s %8s %7s %10s %9s %10s %12s %11s %11s %9s  %s", "file",
+                  "label", "segs", "sampleHash", "maxTurn10", "spikes50", "unexc50", "maxUnexc10", "maxTurn25",
+                  "wiggleKm", "bendEnergy", "wiggleRatio", "energyRatio", "exclM", "gate");
+    return std::string(buf);
+  }
   std::snprintf(buf, sizeof buf, "%-26s %-6s %7s %16s %9s %9s %8s %9s %9s %10s %12s %9s %9s %11s %11s %11s %9s  %s",
                 "file", "label", "segs", "sampleHash", "maxTurn10", "p99Turn10", "spikes50", "maxTurn25", "maxTurn3",
                 "wiggleKm", "bendEnergy", "maxSegM", "p95SegM", "maxStickTurn", "wiggleRatio", "energyRatio", "exclM",
@@ -87,6 +129,15 @@ std::string formatRow(const std::string &file, const std::string &label, const I
                       const IsoQualityGate &g, double excludedM, const std::string &gateText)
 {
   char buf[512];
+  if (m.hasBreakField)
+  {
+    std::snprintf(buf, sizeof buf,
+                  "%-26s %-6s %7zu %016llx %9.2f %8d %7d %10.2f %9.2f %10.3f %12.4f %11.3f %11.3f %9.2f  %s",
+                  file.c_str(), label.c_str(), m.segmentCount, static_cast<unsigned long long>(m.sampleHash),
+                  m.maxTurn10, m.spikes50, m.unexcusedSpikes50, m.maxUnexcusedTurn10, m.maxTurn25, m.wiggleKm,
+                  m.bendEnergy, g.wiggleRatio, g.energyRatio, excludedM, gateText.c_str());
+    return std::string(buf);
+  }
   std::snprintf(buf, sizeof buf,
                 "%-26s %-6s %7zu %016llx %9.2f %9.2f %8d %9.2f %9.2f %10.3f %12.4f %9.2f %9.2f %11.2f %11.3f "
                 "%11.3f %9.2f  %s",
@@ -133,8 +184,8 @@ const std::vector<WorldSegment2> *findGroup(const PlotFileData &data, const std:
   return nullptr;
 }
 
-bool analyzeFile(const std::string &path, const CliArgs &args, std::vector<std::string> &lines, int &failures,
-                 std::vector<IsoQualityTurnHit> *worstHits)
+bool analyzeFile(const std::string &path, const CliArgs &args, const BreakContext &ctx, std::vector<std::string> &lines,
+                 int &failures, std::vector<IsoQualityTurnHit> *worstHits)
 {
   PlotFileData data;
   if (!leadline::readIsoQualityPlot(path, data))
@@ -147,7 +198,7 @@ bool analyzeFile(const std::string &path, const CliArgs &args, std::vector<std::
   IsoQualityMetrics refMetrics;
   if (refSegs != nullptr)
   {
-    refMetrics = leadline::analyzeIsoQuality(*refSegs);
+    refMetrics = analyzeWithContext(*refSegs, ctx);
     lines.push_back(formatRow(file, "REF", refMetrics, IsoQualityGate{}, 0.0,
                               refMetrics.segmentCount == 0 ? "FAIL(empty_ref)" : "REF"));
   }
@@ -173,7 +224,7 @@ bool analyzeFile(const std::string &path, const CliArgs &args, std::vector<std::
     IsoQualityFilterReport report;
     const std::vector<WorldSegment2> filtered =
         (g.first == "RECON" && box.valid) ? leadline::filterSegmentsByBox(g.second, box, report) : g.second;
-    const IsoQualityMetrics m = leadline::analyzeIsoQuality(filtered);
+    const IsoQualityMetrics m = analyzeWithContext(filtered, ctx);
     if (worstHits != nullptr && g.first == "RECON")
     {
       leadline::collectIsoQualityWorstTurns(filtered, file, *worstHits);
@@ -498,7 +549,7 @@ int main(int argc, char **argv)
                  "       iso_quality --chart chart.txt [--holdout L | --all-rungs] [--worst N] [--out report.txt]\n";
     return 1;
   }
-  if (!args.chartPath.empty())
+  if (!args.chartPath.empty() && args.files.empty())
   {
     std::vector<std::string> chartLines;
     chartLines.push_back("iso_quality chart breaks (#199): break = turn > 50 deg at 10 m resample; near = local strip "
@@ -523,15 +574,18 @@ int main(int argc, char **argv)
     }
     return rc;
   }
+  const BreakContext breakCtx = buildBreakContext(args);
   std::vector<std::string> lines;
   std::vector<IsoQualityTurnHit> worstHits;
-  lines.push_back("iso_quality: ds=10 m, arm=25 m, stitch tol=1e-3 m, stick=100 m (canonical order-invariant)");
-  lines.push_back(headerLine());
+  lines.push_back(
+      breakCtx.valid ? "iso_quality: ds=10 m, arm=25 m, stitch tol=1e-3 m, stick=100 m (#199 source-break field active)"
+                     : "iso_quality: ds=10 m, arm=25 m, stitch tol=1e-3 m, stick=100 m (canonical order-invariant)");
+  lines.push_back(headerLine(breakCtx.valid));
   int failures = 0;
   int analyzed = 0;
   for (const std::string &f : args.files)
   {
-    if (analyzeFile(f, args, lines, failures, args.worstN > 0 ? &worstHits : nullptr))
+    if (analyzeFile(f, args, breakCtx, lines, failures, args.worstN > 0 ? &worstHits : nullptr))
     {
       ++analyzed;
     }
