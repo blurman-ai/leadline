@@ -5,6 +5,48 @@ public source is not accepted (clean-room, AGENTS.md §1) — a stop is placed i
 
 ---
 
+## 2026-12-14 — End goal, fixed surface model, and the greedy-relaxation verdict reopened (author)
+
+**Decision (author).**
+1. *End goal:* a working product that builds correct and beautiful isobaths on a real chart (BRIEF §0.1).
+   Instruments — probes, measurers, benches, inverse experiments — are a side goal the agent builds and
+   sharpens itself; they count only through what they teach about the product surface.
+2. *Surface model (BRIEF §1.1):* insert one point → local constrained-Delaunay repair → local relaxation of
+   free heights on the elastic → choose the next point on the relaxed surface; repeat greedily. Relaxation is
+   mandatory; no height is assigned by bypassing it. The controls are insertion placement/density, slope
+   targets at original contour vertices, and relaxation parameters. Geomorphology acts through them.
+3. *Smoothness:* a synthetic isobath is smooth everywhere except near a break of a source isobath. *Near*
+   depends on the chart density and must be derived; the `phi_allow` radius `R ~ 2 x median contour link`
+   is a placeholder until then.
+4. *Inverse experiments* may see the hidden isobath while scoring or optimising, to learn what the model can
+   reach. They are labelled "with answer" and are never promotion evidence; #161 and the #167 hold-out split
+   still bind every default change.
+
+**What this supersedes.**
+- *2026-12-03, greedy edge-split rejected:* the verdict rested only on Band-5 SOUNDG depth RMSE (geomean
+  1.0010), which 2026-12-04 made a guard, not the objective. It stands as "no depth-RMSE gain"; it is **void
+  as a shape verdict**, and its *Consequence* ("elastic smoothing alone is closed … heights must come from
+  chart morphology or another depth prior") is withdrawn. The scaffold is recoverable from `c562fbb`.
+- *2026-12-08, architectural drift:* "shape-bearing insertion heights must carry explicit evidence" is
+  reread under the model: evidence enters through the controls (slope targets, placement, relaxation
+  parameters), not as heights written past the relaxation. Recording per-node evidence class stays.
+- *#195 B1 "height-source modulation, not a solve penalty":* conflicts with the model. #195 is closed and
+  split into #198 (measurers), #199 (derive *near*), #200 (local relaxation in the loop) and #201 (inverse
+  reachability on frozen sites).
+
+**Known gap.** `InsertScheduler` inserts greedily with local Lawson repair, but each node keeps its proposal
+height until one global solve after the whole budget (`buildCanonicalEntry` → `solveTensionSurface`). The
+next candidate is therefore chosen on an unrelaxed surface, one extra node can flip a whole-chart solve
+(JP44MONC 10 m: 4093 → 4094 insertions, 1181 → 143 m at one control point), and the tension length scales
+with the chart-wide median edge. Moving relaxation into the insertion loop is product work.
+
+**Public sources.** Local Delaunay repair by flips — Lawson (1977), as cited 2026-12-03. Relaxation of a
+minimum-curvature / tensioned surface by local iterative updates — Briggs, I. C. (1974), *Machine contouring
+using minimum curvature*, Geophysics 39(1):39–48; Smith & Wessel (1990), as cited 2026-12-06. No new method
+beyond these.
+
+---
+
 ## 2026-12-09 — CATSLC 4 linear piers are not hard wall constraints (#194)
 
 **Decision (author).** A zero-width `SLCONS` LineString/MultiLineString with CATSLC 4 (`pier (jetty)`)
@@ -325,6 +367,8 @@ and product architecture are being corrected first.
 
 ## 2026-12-08 — Architectural drift: coplanar insertion is not geomorphology (#190/#191)
 
+> **Reread 2026-12-14:** height evidence enters through the controls of BRIEF §1.1, not as heights written past the relaxation. See the 2026-12-14 entry.
+
 **Finding.** The project did build derivative-aware surface machinery — least-squares vertex gradients,
 edge-Hermite/Nielson, Clough–Tocher C1, and anti-ringing gradient tension on 2026-06-21 (`13ca5d2`,
 `d8140a6`, `cb33b06`, `79df7b8`, `e1f0139`). It then drifted out of the product insertion path. On
@@ -512,6 +556,8 @@ falsification tests above. All DOIs checked against Crossref on 2026-12-03.
 ---
 
 ## 2026-12-03 — greedy edge-split rejected as production insertion after the 15-pair corpus
+
+> **Reopened 2026-12-14:** void as a shape verdict; the *Consequence* below is withdrawn. See the 2026-12-14 entry.
 
 **Decision.** Greedy edge-split + immediate local relaxation is not promoted and `leadline densify`
 remains naive Stage-3 P1 by default. Because the corpus verdict is negative, the extracted live

@@ -1,5 +1,21 @@
 # #195 — slope-line profile warp: heights from evidence position, not depth pulls
 
+## Closed 2026-12-14 (author): superseded and split
+
+The surface model is fixed (BRIEF §1.1, DECISIONS 2026-12-14): insert one point → local re-triangulation →
+local relaxation, greedily. The B1 doctrine below ("height-source modulation, not a solve penalty")
+conflicts with it. The ticket had also grown past one agent-day. The work continues as:
+
+- #198 — shape measurer defects (segment order, empty PASS, a sample that moves with the candidate);
+- #199 — derive "near a source-isobath break" from chart density;
+- #200 — local relaxation inside the insertion loop;
+- #201 — inverse experiment: what the model can reach on two frozen sites.
+
+The uncommitted inverse-study work (experimental flags, study log, measurement audit, scratch measurers)
+is preserved in the archive branch `codex/195-inverse`, commit `c927e09`; it is not for merge.
+
+Everything below is history and evidence.
+
 **Status:** WIP. **Implementation checkpoint 2026-12-12:** the first default-off in-bracket warp is measured and FAILS the shape gate in its current allocation/integration form: GR4 hidden-rung 118.745→125.436 even at diagnostic soft weight 1, JP44 117.653→118.324, although several GR4 census truth errors improve. Do not continue to open-rung continuation or corpus promotion until allocation and the canonical height contract are fixed; see `backlog/glm/profile_warp/REPORT.md` implementation checkpoint. **Probe checkpoint 2026-12-11:** step 1 is positive but conditional; see
 `backlog/glm/profile_warp/REPORT.md`. Do not close as a negative: local normalized power-warp improved
 5/6 GR4 census reads (mean abs truth error 12.39→5.50 m where monotone) and the v1 y950 evidence-warp

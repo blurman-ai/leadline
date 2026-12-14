@@ -20,12 +20,21 @@ built one stage at a time with a visual gate at each stage.
 file only summarizes the constraints that are easy to violate by accident. Where
 this file and BRIEF.md disagree, BRIEF.md wins.
 
-**Current state (2026-12-08):** Stage 4 is in progress; Stages 1–3 are closed. The
-`leadline densify` product default is the frozen `canonical` surface (#161), with
-`tension` reachable as an experimental alternative pending the #170 promotion decision.
-Work is organized in the parallel waves of `backlog/LAUNCH_2026-12-08.md`; there is no
-single active P0 — follow the ticket assigned to your branch/worktree, then read
-`STATUS.md` for the current measured state.
+**End goal (BRIEF §0.1).** A working product: `leadline densify` builds correct and beautiful
+intermediate isobaths on a real chart; smooth everywhere except near a break of a source isobath,
+where *near* is derived from the chart density. Instruments (probes, measurers, benches, inverse experiments)
+are a side goal — build and sharpen them yourself, and judge them by what they teach about the
+product surface.
+
+**Surface model (BRIEF §1.1, fixed by the author).** Insert one point → re-triangulate locally →
+relax locally; repeat greedily. Relaxation is mandatory and no height bypasses it. The controls are
+insertion placement/density, slope targets at original contour vertices, and relaxation parameters.
+The code still relaxes once globally after the whole budget — closing that gap is product work.
+
+**Current state.** Stage 4 is in progress; Stages 1–3 are closed. The product default is frozen by
+#161. Follow the ticket assigned to your branch/worktree, then read `STATUS.md` for the measured
+state. Where a ticket, handoff or older DECISIONS entry contradicts BRIEF §0.1/§1.1, BRIEF wins —
+record the conflict, do not ask the author to choose.
 
 ## Non-negotiable constraints
 
@@ -79,8 +88,9 @@ These are the rules most likely to be broken without noticing. All are load-bear
 
 5. **Insertion is the product — "don't insert" is never a verdict.** The goal is never to choose
    between inserting points and not inserting them. Plain CDT + slicing is the *skeleton*, not the
-   product (BRIEF §1). The only legitimate questions are **where** to insert, **at what height**, and
-   how heights settle on the elastic. A corpus-negative insertion mechanism is a negative result about
+   product (BRIEF §1). The only legitimate questions are **where** to insert and how heights settle
+   on the elastic under the controls of BRIEF §1.1 — a height is never assigned by bypassing the
+   local relaxation. A corpus-negative insertion mechanism is a negative result about
    THAT mechanism's placement or height source — it must end in "what we learned about where/z", never
    in "naive wins, stop inserting". Any agent concluding "no insertion is better" as a product-level
    answer has misunderstood the task; the correct conclusion is "this insertion mechanism is wrong,
@@ -92,6 +102,9 @@ These are the rules most likely to be broken without noticing. All are load-bear
    gate/promotion report on data not used to tune the candidate, and a dated DECISIONS entry naming
    the evidence, the old default, the new default, and the rollback condition. A convenient
    implementation win, a bench-only scalar, or a viewer default is never enough.
+   **Inverse experiments are allowed and are not promotion evidence.** To learn what the model can
+   reach, an experiment may see the hidden isobath while scoring or optimising; its numbers are
+   labelled "with answer". The "not used to tune" rule binds only the promotion report.
 
 6. **Framing — advisory only.** This is *not* a navigation product and produces *no*
    authoritative depths. Synthetic depth is an advisory reconstruction for
@@ -109,7 +122,8 @@ These are the rules most likely to be broken without noticing. All are load-bear
 - **One stage at a time with a mandatory visual gate.** Stage N may not begin before
   Stage N−1's gate image exists in `gates/` and the author has eyeballed it. "If it
   can't be seen, it isn't done." The six stages are defined in BRIEF.md §6.
-- The author reviews **by result, not by method** ("warmer/colder on the output").
+- The author reviews the product **by result** ("warmer/colder on the output") and owns the surface
+  model and its controls (BRIEF §1.1); inside that model you choose the methods.
 - Small commits per stage; each commit references its gate image. `DECISIONS.md`
   cites a public source for every non-trivial method.
 - **Never commit without an explicit command** ("make a commit" / `/commit`). Finished
@@ -118,6 +132,9 @@ These are the rules most likely to be broken without noticing. All are load-bear
   build **Debug**, not Release.
 - Log time and iterations per stage in `TIMELOG.md` — that log is the body of the
   planned article, so keep it honestly.
+- **A ticket is at most one agent-day.** Size it before starting; if it is bigger, split it into tickets
+  that each end in a commit and a measured result. A ticket still open after a day stops: record what was
+  found, then close it or file the remainder as new tickets.
 - **WIP ≤ 3.** `backlog/wip/` contains only work actually in progress; never start a
   fourth ticket. Park, requeue, or close stale WIP with its verdict instead of letting it
   fossilize (#168).
@@ -155,8 +172,10 @@ These were Claude-only memory until 2026-12-09; they bind every agent. Each came
 - **Name the guard before removing it.** A check removed in a refactor may have protected a second invariant.
 - **Every task names its check sounding (промер):** the exact command, which numbers, which direction — the
   agent reads it itself. A claim without one is the agent grading itself.
-- **Populations and independent truth.** Every verdict names the node population it measured. Ground truth
-  must be causally independent of the estimator (a denser TIN of the same chart is a mirror, not truth).
+- **Populations and independent truth.** Every verdict names the node population it measured, and every
+  compared candidate is scored on the same population. Ground truth must be causally independent of the
+  estimator (a denser TIN of the same chart is a mirror, not truth). Seeing the hidden answer is legal in an
+  inverse experiment (constraint 5) as long as the result is labelled and never quoted as a product claim.
 - **Zero is not absence; quote only what was printed.** A `0/N` needs the same skeptic pass as a pass. Table
   specifics (face ids, listings) must come from printed output for that exact configuration.
 - **Explaining a defect is not justifying it.** A mechanism "why" is a diagnosis; test "works as designed"
@@ -166,7 +185,12 @@ These were Claude-only memory until 2026-12-09; they bind every agent. Each came
 - **Constrained edges are chart features only** — contours, coastlines, quay walls. Never constrain an internal
   edge to "protect" it.
 - **Inserted points sit on an elastic.** Original vertices are pinned exactly; inserted heights are free degrees
-  of freedom that settle under their neighbourhood, always inside their chart-interval bracket.
+  of freedom that settle under their neighbourhood, always inside their chart-interval bracket. The order is
+  fixed (BRIEF §1.1): insert one point → local re-triangulation → local relaxation → choose the next point on
+  the relaxed surface. An experiment that sets a height after the solve tests the contour extractor, not the
+  surface.
+- **Hold the end goal, not the last remark.** An author's remark corrects the course toward BRIEF §0.1; it is
+  not a new task. Before each new branch of work, say in one line how it moves the product.
 - **Slow usually means "don't do it".** First check whether the slow work is needed at all.
 - **Close your own tails; no forks.** Finish what is closable in the same session, implement small things
   instead of writing them up, keep the author's quantifier in a DoD ("all" stays "all"), and iterate
@@ -337,14 +361,16 @@ shows the conclusion was unfounded.
 Pattern to break: tweak an existing knob → report a better scalar metric → wait for the author to
 say "it still looks ugly" or to tell you what to invent next.
 
-- **Use existing diagnostic eyes first — and propose new ones when blind.** Before guessing from
+- **Use existing diagnostic eyes first — and build new ones when blind.** Before guessing from
   2D plan-view crops or aggregate tables why an isobath missed or a metric regressed, inspect the
   surface directly with the existing diagnostic eyes in `tools/` (see `docs/RESEARCH_LOOP.md`
   "Map of existing eyes" — especially `section_profile --compare-holdout` for perpendicular vertical
   cross-sections $z(s)$, `inspect_at` + `render_probe.py`, `kink_audit`, `wrinkle_diag`). **If the
   existing diagnostics are not enough to see the root cause, do not keep pushing or guessing —
-  proactively propose to the author creating a new diagnostic tool or extending an existing one.**
-  Creating and using our own "hands and eyes" is a core goal of the project.
+  build a new diagnostic tool or extend an existing one yourself.** Creating and sharpening our own
+  "hands and eyes" is the side goal that serves the product (BRIEF §0.1). A throwaway prototype of a
+  *mechanism* may live in `scratch/`; an *instrument* that explains pipeline behaviour belongs in
+  `tools/` or base code, with a test that shows it failing on a real defect.
 - **Think beyond what is already in the repo.** When existing mechanisms hit a wall or produce ugly
   geometry, do not merely recombine existing flags. Search the public literature (computational
   geometry, PDE surface reconstruction, mesh optimization, hydrography), formulate genuinely new

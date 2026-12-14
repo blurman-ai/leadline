@@ -34,7 +34,7 @@ reason recorded) · **CONCEPT-SHELF** (transferable idea, not yet used) · **CRO
 | Perona-Malik pre-smoothing | via GeoNet | REJECTED (pipeline op) | — |
 | HSS-2003 shortest-distance profile | Hormann-Spinello-Schröder 2003 | ADOPT-AS-PRIOR (between contours); REJECTED as sounding-blind composite | soundings stay first-class anchors |
 | Strip Hormann densification #146/#147 | Hormann-Spinello-Schröder 2003 + strip relaxation | EXPERIMENTAL OPT-IN ONLY | corpus-worse as default (1.050); best knobs corpus-neutral (1.003) |
-| Greedy edge-split + immediate local relaxation | local angular defect / DT edge split | REJECTED as production insertion | EU falls, but 15-pair Band-5 RMSE geomean 1.0010; smoothing is not depth fidelity |
+| Greedy edge-split + immediate local relaxation | local angular defect / DT edge split | REOPENED 2026-12-14 (insert → local repair → local relax is the fixed surface model, BRIEF §1.1) | old REJECTED rested on Band-5 RMSE only (geomean 1.0010), which is a guard; no shape verdict exists yet |
 | Canonical insertion scheduler (#153): living candidates on a live CDT | Lawson 1977; Sloan 1993; Lee–Lin 1986 | ADOPTED-ADAPTED as infrastructure, out of the default | benefit = isobath-error area removed; P1 coarse faces benefit 0; ears first by defect |
 | Powell-Sabin C1 quadratic | Powell-Sabin 1977 | REJECTED, implementation deleted | no callers; measured crease 7.4° vs P1 0.6° |
 | Contour correspondence + slope-line profiles | Hormann 2003 + | PLANNED (092/091) | — |
@@ -296,6 +296,12 @@ constraints. It remains an experimental opt-in because the corpus verdict is neg
 measured strip baseline, not as evidence for enabling insertion by default.
 
 ## Greedy edge-split + immediate local relaxation
+
+**Reopened 2026-12-14 (DECISIONS).** Insert one point → local repair → local relaxation is now the fixed
+surface model (BRIEF §1.1). The verdict below is only "no Band-5 depth-RMSE gain"; it was never measured on
+isobath shape, the objective since 2026-12-04, so it does not close the model. The sentence "the elastic
+z-rule is not an adequate depth prior" is a depth-guard statement, not a shape verdict.
+
 
 The selected lab operator splits the highest-tension free interior water edge at its snapped midpoint,
 starts at edge-linear P1 height, immediately relaxes height with a dimensionless tethered prior, and
