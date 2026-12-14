@@ -14,7 +14,11 @@ isobaths, where, and why.** In order:
 1. **Measurers first.** Fix the defects found on 2026-12-14 with tests: max-turn depends on segment order
    (NO5D1211: 67.53° vs 82.95° for the same segments reversed); an empty filtered sample reports `PASS`;
    `kink-split` changed the scored sample (1 688 points of the same hidden JP44MONC 10 m isobath dropped).
-   Every candidate is scored on one frozen sample.
+   Every candidate is scored on one frozen sample. **Derive *near*:** the distance from a break of a
+   source isobath within which a synthetic isobath may break (BRIEF §0.1), as a function of the chart
+   density — contour vertex spacing, distance to neighbouring isobaths, soundings. Today
+   `phi_allow` uses `R ~ 2 x median contour link`, a chosen constant; replace it with the derived rule
+   and show on real charts that it excuses the breaks a hydrographer would keep and no others.
 2. **Bring the code to the model.** Relax locally inside the insertion loop and choose the next candidate on
    the relaxed surface; relaxation length in metres, not in chart-wide median edges. Invariant tests and a
    gate image as usual; the product default changes only through #161.

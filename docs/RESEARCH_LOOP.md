@@ -62,7 +62,8 @@ mechanisms when the output looks bad:
 **THE MEASURER RULE.** A measurer is under test like any mechanism: the same line in reverse order
 scores the same, an empty sample is a FAIL (never a PASS), and every compared candidate is scored on
 the same frozen sample. A measurer bug found along the way is fixed with a test before any number from
-it is quoted.
+it is quoted. A smoothness measurer excuses a break only near a break of a source isobath, with *near*
+derived from the chart density (BRIEF §0.1) — never a hand-picked constant.
 
 **THE POPULATION RULE.** Every estimator claim names the node population it was measured on:
 whole grid / worst-per-cell / a scoreboard category / at-soundings CV. Verdicts from different

@@ -15,7 +15,10 @@ public source is not accepted (clean-room, AGENTS.md §1) — a stop is placed i
    free heights on the elastic → choose the next point on the relaxed surface; repeat greedily. Relaxation is
    mandatory; no height is assigned by bypassing it. The controls are insertion placement/density, slope
    targets at original contour vertices, and relaxation parameters. Geomorphology acts through them.
-3. *Inverse experiments* may see the hidden isobath while scoring or optimising, to learn what the model can
+3. *Smoothness:* a synthetic isobath is smooth everywhere except near a break of a source isobath. *Near*
+   depends on the chart density and must be derived; the `phi_allow` radius `R ~ 2 x median contour link`
+   is a placeholder until then.
+4. *Inverse experiments* may see the hidden isobath while scoring or optimising, to learn what the model can
    reach. They are labelled "with answer" and are never promotion evidence; #161 and the #167 hold-out split
    still bind every default change.
 

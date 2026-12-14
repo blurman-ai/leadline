@@ -33,6 +33,10 @@ isobaths that are **correct** and **beautiful**.
 - *Beautiful* = a hydrographer would accept the line: its shape follows the relief (channels, banks,
   slopes, walls) and it has **no visibly inadequate place** — no corner, spike, zigzag, false terrace
   or fake island. Judged on the worst place, not on an average.
+- **Smooth everywhere, except near a break of a source isobath.** A synthetic isobath may carry a
+  break (a sharp turn) only where it passes near a break of an original chart isobath; everywhere
+  else it is smooth. *Near* depends on the chart density — the spacing of contour vertices and of
+  neighbouring isobaths, the soundings — and **must be derived**, not chosen as a constant.
 
 **Instruments are a side goal.** To research the problem the agent builds its own instruments —
 probes, measurers, benches, inverse experiments — and sharpens them. An instrument is worth exactly
@@ -365,7 +369,9 @@ One image per stage in `gates/`. Stage N may not start before Stage N-1's gate i
 ## 7. How to verify (objective, reproducible)
 
 - **Objective — isobath shape and position together:** reconstructed vs hidden isobath, judged on
-  the worst place (corners, spikes, breaks, lost or invented features), never only on a mean. This is
+  the worst place (corners, spikes, breaks, lost or invented features), never only on a mean.
+  Smoothness is scored everywhere; a break is excused only within the derived *near* distance of a
+  break of a source isobath (§0.1). This is
   what the product is optimised for (DECISIONS 2026-12-04).
 - **Guard — depth fidelity:** synthetic surface vs held-out truth → RMSE / mean-abs / max error,
   overall and per region (channel / bank / slope / flat). A regression guard, never the target: depth

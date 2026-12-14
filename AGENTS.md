@@ -21,7 +21,8 @@ file only summarizes the constraints that are easy to violate by accident. Where
 this file and BRIEF.md disagree, BRIEF.md wins.
 
 **End goal (BRIEF §0.1).** A working product: `leadline densify` builds correct and beautiful
-intermediate isobaths on a real chart. Instruments (probes, measurers, benches, inverse experiments)
+intermediate isobaths on a real chart; smooth everywhere except near a break of a source isobath,
+where *near* is derived from the chart density. Instruments (probes, measurers, benches, inverse experiments)
 are a side goal — build and sharpen them yourself, and judge them by what they teach about the
 product surface.
 
