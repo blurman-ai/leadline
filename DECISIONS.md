@@ -47,6 +47,48 @@ the pass/fail pair the gate is accepted on.
 
 ---
 
+## 2026-12-14 — Scheduler need weighting, flat-sounding tension guard, PCG residual guard (#204)
+
+**Decision.**
+1. **Scheduler need term (`--sched-need-gain`, default 0 = the frozen #161 order).** The queue ranks a
+   candidate by `max(benefitM, needGain x max(0, meanEdgeM - targetM))`: the measured isobath defect and the
+   isobath length the face cannot resolve (`unresolvedIsobathM`, metres) share one scale, so a face whose
+   height evidence is neutral (a sounded plateau where the strip profile collapses onto P1) is ordered by its
+   own oversize instead of ranking behind every positive-benefit candidate on the chart. `needGain = 0`
+   returns exactly `benefitM` and is byte-identical to the default. Measured: JP44MONC site insertions
+   `0 -> 5` at 4096 and `0 -> 8` at 16384 (`needGain = 10`), GR4APP12 bend crop `ref->rec` max
+   `964.9 -> 526.5 m` at 4096.
+2. **Flat-sounding tension guard (`--tension-flat-sounding-tension`, default 0 = off).** Near a charted
+   sounding whose base-TIN patch is flat — every neighbour departs from its depth by less than the chart's
+   own strip slope `gap x d / width` predicts — the harmonic term's edge weights are boosted by
+   `1 + G exp(-(d/R)^2)` for `d < R`, `R` = the sounding's distance to its nearest base-TIN neighbour (the
+   chart's own sounding spacing there). The boost sits on the symmetric harmonic Laplacian's edges, so the
+   operator stays SPD and the bending term and PCG are unchanged. Gate and radius are read off the chart, not
+   chosen. Measured on JP44MONC `tension ms=100 ts=10 p=1.5 pcg=5000`: `G = 100` removes both closed fake
+   10 m rings around `(10095, 12286)` and `(9820, 14060)`, `unexc50 1 (57.5 deg) -> 0` (`maxTurn10 32.2 deg`),
+   local `ref->rec` max `879 -> 624 m`; its cost is `wiggleRatio 1.46 -> 2.06` (fails the #198 gate on wiggle
+   alone), so it stays opt-in and is not promotion evidence. Two other guards were tested and rejected
+   (hard local-bounds clamp: 18 spikes, rings stayed; one-ring no-new-extrema projection: rings stayed because
+   the region is a ridge, not an extremum); neither is in the tree.
+3. **`pcgRelativeResidual(rN, ||b||)`**: the `DIAG pcg` ratio returns `nullopt` for a degenerate
+   right-hand side, printed as `rN/b=n/a (no rhs)` instead of dividing by a clamped `1e-300` (printed
+   `1e+290` for a converged `rN = 3.9e-9` when `fcNormalWeight = 0`).
+4. **Instrument:** `closedLoops()` in `src/validate/iso_quality.*` and `iso_quality --loops` report the
+   stitched closed components of a measured isobath (centroid, perimeter, area, bbox) — the #204 promер for
+   "0 fake islands".
+
+**Public source.** Smith & Wessel (1990), Geophysics 55(3):293-305 — tensioned continuous-curvature spline,
+tension length `Lt`; taken as a spatial field here (harmonic term weight). Ciarlet & Raviart (1973), Comput.
+Methods Appl. Mech. Eng. 2:17-31 — discrete maximum principle of the finite-element interpolation, the
+direction `Lt -> 0` (harmonic) obeys and the biharmonic term does not. The scheduler need term is a project
+metric decision (same currency as `isobathDefectM2`, DECISIONS 2026-12-03), no external method claimed.
+
+**Rollback condition.** None: both mechanisms are off by default; with the flags off, the scheduler order and
+the tension solve are byte-identical to the previous defaults. The flat-sounding guard stays opt-in until a
+gain/field that removes the rings without raising `wiggleRatio` over the #198 gate is measured.
+
+---
+
 ## 2026-12-14 — Inverse reachability on two frozen sites (#201, "with answer")
 
 **Decision.**
