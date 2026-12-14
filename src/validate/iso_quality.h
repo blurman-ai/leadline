@@ -25,7 +25,7 @@ namespace leadline
 // 1. Segment order and individual segment orientation (a <-> b) do not change any output metric.
 // 2. Filtering reports excluded segment count and excluded length in metres; an empty sample is FAIL.
 // 3. Plot META distance claims of 0.0 on non-coincident lines (void initialized zeros) are flagged FAIL.
-//
+
 struct WorldPoint2
 {
   double x = 0.0;
