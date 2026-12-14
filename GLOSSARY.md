@@ -80,15 +80,29 @@ CLAUDE.md §1). Expands as new concepts emerge.
   carry zero tension by construction — watch flat_faces for plateau escapes. DDT family with a NEW
   cost function. *Dyn, Levin & Rippa 1990; Rippa 1992 (thin-along-feature sliver exception).*
 - **phi_allow (source-turning allowance)** — a chart whose own isobaths turn nearby may carry kinks
-  there: allowanceDeg(e) = min(90, A * sum(turn(v)·exp(-d(v,e)/R))) over STITCHED source-contour
-  vertices (raw chart segments are unchained; stitch first), R ~ 2 x median contour link (a chosen
-  placeholder — R must be derived from chart density, BRIEF §0.1 and #199), converted
-  to phi units as (1-cos). Measured stratification: smoothed synthetic chart 100% of E exempt,
-  GR strait 45% exempt, sparse-rung fjord wall ~0% exempt. One dimensionless parameter A.
+  there: allowanceDeg(e) = min(90, A * sum(turn(v)·exp(-d(v,e)/R_v))) over STITCHED source-contour
+  vertices (raw chart segments are unchained; stitch first). **R_v is the derived near of vertex v**
+  (#199): its reach across the strip the edge lives in, i.e. the distance from v to the other rung of
+  that strip — chart data, not a constant. Only the two rungs bracketing the edge's mid-depth
+  contribute; a turn of another depth band is not evidence for it (DECISIONS 2026-12-14). `allowR > 0`
+  is an explicit experiment override. Converted to phi units as (1-cos). Measured stratification
+  before the change: smoothed synthetic chart 100% of E exempt, GR strait 45% exempt, sparse-rung fjord
+  wall ~0% exempt. One dimensionless parameter A.
   *Same Dyn-Levin-Rippa DDT family; the stitched-turn field is the project's own design.*
 - **Kink audit (kink_audit)** — allowance-aware census: energy totals, per-level crossed/k30/k45/
   u30/u45/u45m cards (u45m = MID-EDGE crossings only — near-endpoint crossings blend through the
   vertex and understate the turn), worst edges. Diagnostic/QC eye, not a densify step.
+- **Break (source-isobath break)** — a direction change above 50 deg on a stitched chart polyline
+  resampled at 10 m: the turn population the #198 gate counts as `spikes50`. Because ENC contours carry
+  vertices 1 mm apart (the ingest upscales the 1e-7 deg grid), a raw-vertex 45 deg turn can be numeric
+  jiggle — breaks are always read at the 10 m sample step.
+- **Near a source-isobath break** (#199, BRIEF §0.1) — the source break's *reach into the strip that
+  holds the measured line*: the distance from the break to the other charted rung of that strip. A
+  measured break is excused when it lies within the reach of a source break on one of the two rungs
+  bracketing its level; a rung with no neighbour falls back to its own median link. The value is chart
+  data, never a chosen radius (DECISIONS 2026-12-14). Charted evidence: 8–81 % of charted intermediate
+  breaks are excused by this rule across four crossband cells, so the field is necessary but not
+  sufficient — level-only features drawn from soundings are not near any source break.
 - **Foldback** — an edge with theta(e) near 180 deg: gradients ANTI-parallel across it, the
   extracted isobath reverses direction (direction fold, seen as 180 deg stitched turns / LREC
   direction reversals). Distinct from a mere sharp kink.

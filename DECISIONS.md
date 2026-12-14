@@ -5,6 +5,53 @@ public source is not accepted (clean-room, AGENTS.md §1) — a stop is placed i
 
 ---
 
+## 2026-12-14 — "near a source-isobath break" is the local strip width through the source break (#199)
+
+**Decision.**
+1. A **break** is a direction change above **50 deg** on a stitched chart polyline resampled at **10 m** —
+   the turn population #198's gate already counts (`spikes50`, `maxTurn10`). The same definition applies to
+   a source isobath and to a measured line.
+2. A source break's **near** is its *reach into the strip that holds the measured line*: the distance from
+   the break to the other charted rung of that strip. It is read off the chart per break, not chosen. A rung
+   with no neighbour (single-rung chart) falls back to that rung's own median link.
+3. The **excuse field** of a measured line at level `L` is the two charted rungs bracketing `L`; only those
+   are interpolated across the strip `L` inhabits. A source turn on any other rung is not evidence for it.
+4. `phi_allow` uses the same per-vertex reach (`KinkAuditParams::allowR` is now an explicit override only;
+   0 means derived) and sums only the turns of the two rungs bracketing the edge's mid-depth.
+5. The #198 measurer gates on **unexcused** breaks when a source-break field is supplied: excused spikes stop
+   counting, and the raw `spikes50` / `maxTurn10` stay on record. Without a field the measurer is unchanged.
+6. `iso_quality --chart <cell> [--holdout L | --all-rungs]` prints the per-rung excused/unexcused census and
+   the worst cases; `tools/plot_break_gallery.py` renders them.
+
+**Source.** The mechanism is the strip interpolation the project already builds on: a corner of a level set is
+a feature of the surface between two rungs, so a corner of a bracketing isobath can place the intermediate
+corner anywhere inside the strip it spans (Dyn, Levin & Rippa 1990; Hormann & Floater 2006 — the same public
+family `kink_audit` cites). Measuring the reach *across the strip* is the project's own derivation; there is
+no published threshold to cite and none is invented — the radius is chart data.
+
+**Evidence (own, measured in this ticket).** Every interior rung of four crossband cells, reference = the held
+out charted rung, breaks at 50 deg / 10 m resample: excused share **GR4APP12 27 % (30/109)**, **JP44MONC 8 %
+(1/12)**, **NO5D1211 74 % (52/70)**, **AU439145 81 % (231/284 — held back, not used while deriving)**. Derived
+reach per chart: p50 39–783 m, p90 2.0–3.3 km. Промер: `backlog/glm/199/LEDGER.md`,
+`iso_quality --chart <cell> --all-rungs`, gallery `gates/199/gallery`.
+
+**What this does not decide.**
+- Not that the rule is sufficient: a large share of *charted* intermediate breaks are near no break of either
+  bracketing rung — they are features drawn from soundings (5 m shoal ring at (14125, 4106) on GR4APP12,
+  6.4 km from any 2/10 m break). Excusing those needs another input (soundings / DEPARE inside the strip);
+  that is a new ticket, not a wider radius.
+- The reach is a cross-strip quantity, so in a wide strip it is generous along the line: the worst excused case
+  in the gallery is a 5 m foldback 782 m from a 10 m corner inside a 1665 m strip. Whether a strip-topology
+  criterion (same pocket between the rungs) should tighten it is open.
+- No product default changes (#161): no surface setting is touched and `phi_allow` stays off by default
+  (`allowA = 0`).
+
+**Rollback condition.** If a bench shows this field excusing a product kink at a place where the local strip is
+narrower than the kink's distance to any source break — the reach right, the field wrong — drop the field from
+the gate and fix the field before re-enabling it.
+
+---
+
 ## 2026-12-14 — CI scope: manual-only runs with a gating archcheck; PRs and markdown run nothing (author)
 
 **Decision (author).**
