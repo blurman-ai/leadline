@@ -126,8 +126,8 @@ These are the rules most likely to be broken without noticing. All are load-bear
   model and its controls (BRIEF §1.1); inside that model you choose the methods.
 - Small commits per stage; each commit references its gate image. `DECISIONS.md`
   cites a public source for every non-trivial method.
-- **Never commit without an explicit command** ("make a commit" / `/commit`). Finished
-  a stage — wait. **Run builds and gate renders freely** — this is a project where
+- **Commit and push to `master` when done** (see direct-push workflow below); do not stall waiting
+  for a `/commit` command. **Run builds and gate renders freely** — this is a project where
   verification via real compilation and via image is the norm. By default,
   build **Debug**, not Release.
 - Log time and iterations per stage in `TIMELOG.md` — that log is the body of the
@@ -145,16 +145,17 @@ These are the rules most likely to be broken without noticing. All are load-bear
 
 ## What to ask the author — and what to decide yourself
 
-Ask the author only about: the project goal and scope, changing the product default (#161 rule above),
-irreversible or outward-facing actions (push, publish, deleting data), and evidence that genuinely
-contradicts itself. Everything that follows from the domain, from `BRIEF.md`, from this file, or from
-data already in hand you decide yourself, implement, and record with its reason in `DECISIONS.md`.
+Ask the author **only** about: changing the project goal/scope, the clean-room tripwire (no public source
+for a non-trivial method), or truly destructive/external actions (deleting data, external publication).
+Everything else — engineering trade-offs, changing the product default once the `#161` artifacts
+(blind hold-out report + `DECISIONS.md` entry with rollback condition) are in place, committing, pushing
+to `master`, resolving contradictions in measurements — you decide yourself, implement, verify, and
+record with its reason in `DECISIONS.md`.
 
-Before asking, check: would a hydrographer or a competent engineer hesitate here? If not, it is not a
-question. Never package a domain-obvious answer as an "A/B/C/D, author chooses" menu — that only stalls
-the ticket (#107 step 2 waited from 2026-06-26 to 2026-12-08 on such a menu; see DECISIONS 2026-12-09).
-A ticket marked "waiting for the author" must name which of the four reasons above applies; otherwise
-it is not blocked.
+Never package an engineering choice as an "A/B/C, author chooses" menu or a "waiting for the author"
+pause — that only stalls the project (#107 step 2 waited from 2026-06-26 to 2026-12-08 on such a menu;
+see DECISIONS 2026-12-09). The author reviews the product by result ("warmer/colder" on the output),
+not by picking between internal metrics.
 
 ## Standing lessons from the author (all agents)
 
@@ -322,9 +323,9 @@ the agent from generating garbage:
   `--duplication` keeps catching — run it standalone from `cpparch`
   (`build/release/src/archcheck --duplication src`) to verify before declaring done. See backlog #110.
 - **Fix immediately, no asking:** unused includes/variables/methods,
-  commented-out code, typos in comments, formatting in lines you're changing anyway.
-- **Report & ask first:** function > 30 lines, class > 300 lines, magic number,
-  repetition > 5 lines, SOLID violation, missing error handling.
+  commented-out code, typos in comments, formatting in lines you're changing anyway,
+  functions > 30 lines, classes > 300 lines, magic numbers, repetition > 5 lines,
+  SOLID violations, and missing error handling (when in scope of your change).
 - **Thresholds:** function ≤ 30 lines, class ≤ 300, parameters ≤ 4 (else → struct),
   nesting ≤ 3.
 - **Limits per commit:** ≤ 50 new lines (tests/fixtures excluded), ≤ 2 new files,
