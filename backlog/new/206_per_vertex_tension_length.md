@@ -6,6 +6,9 @@
 - Size: at most one agent-day
 - Depends on: #205 (closed: the local bracket-strip width is the governing scale)
 - Blocks: any promotion of `tensionScale` on the #167 hold-out split (needs a rule that transfers)
+- Related: **#212** (the same worst-case growth of `d0` max on GR4APP12 between ts 2.5 and 10, filed
+  independently) — whoever takes one should read both; a per-vertex `L_t` is one of the candidate cures for
+  the overshoot #212 measures.
 - Filed: 2026-12-14 (from #205, `backlog/glm/205/LEDGER.md` §H2 and open question 1)
 - Executor: agent (research + opt-in flag; the product default flips only through #161)
 

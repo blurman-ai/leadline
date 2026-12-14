@@ -94,7 +94,9 @@ Promoted follow-up: **#206** — per-vertex tension length `L_t(x) = clamp(c · 
 - Measurer: `src/validate/iso_quality.*`, `IsoBreakField`/`IsoStrip` (#198/#199), `tools/iso_quality.cpp`.
 - Benches: `tools/crossband_bench.cpp`; surface: `src/interpolate/tension_surface.cpp`
   (`L_t = tensionScale · medianEdgeM`, `maxSpacingM`, `maxFreeNodes`).
-- Feeds #206 (per-vertex tension length). Side findings filed here point at #203/#204 (structural gate
+- Feeds #206 (per-vertex tension length). Neighbour filed independently the same day: **#212** (tension
+  overshoots where the chart determines the slope) — its evidence is the same worst-case column this ticket
+  quotes (`d0` max 799 → 1208 m on GR4APP12 between ts 2.5 and 10); the two tickets should be read together. Side findings filed here point at #203/#204 (structural gate
   failures are mesh/face artifacts, not control settings) and at `tools/iso_quality.cpp` (header/row format
   mismatch on empty samples).
 
