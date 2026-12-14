@@ -136,10 +136,26 @@ bool InsertScheduler::isLive(const InsertCandidate &cand) const
 
 void InsertScheduler::log(const InsertCandidate &cand, AuditEvent event, RejectReason reason, std::uint64_t link)
 {
-  audit_.push_back(AuditRow{stats_.inserted, cand.serial, cand.kind, cand.owner, cand.ownerVersion,
-                            static_cast<double>(cand.point.p.x), static_cast<double>(cand.point.p.y), cand.point.z,
-                            cand.bracketLo, cand.bracketHi, cand.benefitM, cand.stripProfileHeight,
-                            cand.stripWarpedHeight, cand.priority, cand.meanEdgeM, cand.targetM, event, reason, link});
+  audit_.push_back(AuditRow{stats_.inserted,
+                            cand.serial,
+                            cand.kind,
+                            cand.owner,
+                            cand.ownerVersion,
+                            static_cast<double>(cand.point.p.x),
+                            static_cast<double>(cand.point.p.y),
+                            cand.point.z,
+                            cand.bracketLo,
+                            cand.bracketHi,
+                            cand.benefitM,
+                            cand.stripProfileHeight,
+                            cand.stripWarpedHeight,
+                            cand.priority,
+                            cand.meanEdgeM,
+                            cand.targetM,
+                            event,
+                            reason,
+                            link,
+                            cand.rank});
 }
 
 void InsertScheduler::refuse(const InsertCandidate &cand, RejectReason reason)
@@ -165,6 +181,18 @@ void InsertScheduler::refuseAt(const Proposal &proposal, InsertKind kind, int fa
   refuse(refused, proposal.refusal);
 }
 
+// The queue metric of one candidate. #204: with `needGain > 0` the isobath length the face cannot resolve
+// competes with the defect its height evidence measures, so a zero-benefit face is not starved by every
+// positive-benefit one on the chart. With `needGain == 0` this is exactly the measured defect (#161).
+double InsertScheduler::rankOf(const InsertCandidate &cand) const
+{
+  if (!(params_.needGain > 0.0))
+  {
+    return cand.benefitM;
+  }
+  return std::max(cand.benefitM, params_.needGain * unresolvedIsobathM(cand.meanEdgeM, cand.targetM));
+}
+
 void InsertScheduler::admit(const InsertCandidate &cand)
 {
   LL_PROFILE_SCOPE("insert_scheduler.admit");
@@ -180,9 +208,9 @@ void InsertScheduler::admit(const InsertCandidate &cand)
   }
   InsertCandidate admitted = cand;
   admitted.serial = ++serial_;
-  const Key key = keyOf(admitted.point.p);
+  admitted.rank = rankOf(admitted);
   std::uint64_t link = 0;
-  const auto it = invalidated_.find(key);
+  const auto it = invalidated_.find(keyOf(admitted.point.p));
   if (it != invalidated_.end())
   {
     link = it->second;
@@ -191,7 +219,7 @@ void InsertScheduler::admit(const InsertCandidate &cand)
   }
   candidates_.push_back(admitted);
   ownerSerial_[static_cast<std::size_t>(admitted.owner)] = admitted.serial;
-  heap_.push(Entry{admitted.benefitM, admitted.priority, admitted.serial});
+  heap_.push(Entry{admitted.rank, admitted.priority, admitted.serial});
   ++stats_.generated;
   log(admitted, link != 0 ? AuditEvent::Regenerated : AuditEvent::Generated, RejectReason::None, link);
 }
@@ -350,6 +378,10 @@ void InsertScheduler::commit(const InsertCandidate &taken, int node)
   invalidated_.erase(key);
   log(taken, AuditEvent::Inserted, RejectReason::None, 0);
   ++stats_.inserted;
+  if (taken.rank > taken.benefitM)
+  {
+    ++stats_.insertedNeed;
+  }
   if (taken.kind == InsertKind::CoarseFace)
   {
     ++stats_.insertedCoarse;

@@ -213,6 +213,16 @@ struct IsoQualityTurnHit
   double segNextM = 0.0;
 };
 
+// One closed stitched component of a measured isobath — an island of the measured line, located so a
+// caller can ask whether a closed ring exists around a given chart point (#204).
+struct IsoClosedLoop
+{
+  WorldPoint2 centroid{};  // mean of the ring's vertices
+  double perimeterM = 0.0; // stitched chain length
+  double areaM2 = 0.0;     // absolute shoelace area
+  WorldBox2 bbox{};        // tight box of the ring
+};
+
 struct PlotMetaDistance
 {
   bool hasReconMean = false;
@@ -252,6 +262,9 @@ struct PlotFileData
 
 void collectIsoQualityWorstTurns(const std::vector<WorldSegment2> &segs, const std::string &file,
                                  std::vector<IsoQualityTurnHit> &hits);
+
+// Closed components (islands) of a stitched segment set, in the measurer's deterministic chain order.
+[[nodiscard]] std::vector<IsoClosedLoop> closedLoops(const std::vector<WorldSegment2> &segs);
 
 [[nodiscard]] std::optional<PlotDistanceStats>
 measureSegmentMidpointDistances(const std::vector<WorldSegment2> &fromSegs, const std::vector<WorldSegment2> &toSegs);

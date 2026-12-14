@@ -167,11 +167,11 @@ void emitAudit(const std::vector<AuditRow> &audit, int steps, const Quantizer &q
     }
     const char *reason = r.event == AuditEvent::Rejected ? rejectReasonName(r.reason) : "-";
     std::printf("AUDIT %d %llu %s %s f%d@%llu %.1f %.1f %.3f bracket=[%.3f,%.3f] benefit=%.3f ratio=%.3f edge=%.1f "
-                "target=%.1f %s %llu\n",
+                "target=%.1f rank=%.3f %s %llu\n",
                 r.step, static_cast<unsigned long long>(r.serial), auditEventName(r.event), insertKindName(r.kind),
                 r.owner, static_cast<unsigned long long>(r.ownerVersion),
                 quant.toWorldX(static_cast<std::int64_t>(r.x)), quant.toWorldY(static_cast<std::int64_t>(r.y)), r.z,
-                r.bracketLo, r.bracketHi, r.benefitM, r.priority, r.meanEdgeM, r.targetM, reason,
+                r.bracketLo, r.bracketHi, r.benefitM, r.priority, r.meanEdgeM, r.targetM, r.rank, reason,
                 static_cast<unsigned long long>(r.link));
   }
 }

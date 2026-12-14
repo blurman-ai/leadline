@@ -93,6 +93,11 @@ const std::vector<ParamSpec> kSchema = {
      "damped biharmonic correction added to each in-loop relaxation sweep (0 = harmonic elastic only)", "project:203",
      "", ParamType::Double, ParamGroup::Scheduler, offsetof(SchedulerParams, localRelaxTension), 0.0, 10.0, false, 0.0,
      0.0, 0.0, 0},
+    {"needGain", "--sched-need-gain", "", "x",
+     "rank a candidate by max(measured isobath defect, gain x the isobath length its face cannot resolve); "
+     "0 keeps the defect-only order",
+     "project:204", "", ParamType::Double, ParamGroup::Scheduler, offsetof(SchedulerParams, needGain), 0.0, 1000.0,
+     false, 0.0, 0.0, 0.0, 0},
 
     {"depthPower", "--tension-power", "", "x",
      "explicit exponent of the depth-power solve when adaptive estimation is off", "P2", "Primary geomorphology",
@@ -173,6 +178,10 @@ const std::vector<ParamSpec> kSchema = {
     {"thalwegMaxCorridorM", "--tension-thalweg-max-width", "", "m",
      "largest flat-corridor width receiving thalweg guidance", "thibault-gold-2000", "", ParamType::Double,
      ParamGroup::Tension, offsetof(TensionSurfaceParams, thalwegMaxCorridorM), 0.0, 1000000.0, false, 0.0, 0.0, 0.0, 0},
+    {"flatSoundingTension", "--tension-flat-sounding-tension", "", "x",
+     "local tension boost around a sounding whose own data patch is flat (harmonises the surface there)",
+     "smith-wessel-1990", "", ParamType::Double, ParamGroup::Tension,
+     offsetof(TensionSurfaceParams, flatSoundingTension), 0.0, 1000.0, false, 0.0, 0.0, 0.0, 0},
 };
 
 void *groupBase(SurfaceParams &params, ParamGroup group)

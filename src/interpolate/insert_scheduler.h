@@ -83,6 +83,12 @@ struct SchedulerParams
   // #203 (opt-in): damped biharmonic correction added to each in-loop sweep, so the local elastic carries
   // a contour's normal slope across a strip the way the global tension solve does. 0 = harmonic only.
   double localRelaxTension = 0.0;
+  // #204 (opt-in, 0 = off keeps the #161 frozen ordering): rank a candidate by
+  // max(measured isobath defect, needGain x the isobath length its own face cannot resolve). With the
+  // defect-only metric a face whose height evidence is neutral (a sounded plateau where the strip profile
+  // collapses onto P1) had benefit 0 and therefore ranked behind every positive-benefit ear on the whole
+  // chart, so the budget was spent before a coarse shelf face was ever popped.
+  double needGain = 0.0;
 };
 
 // Resolution score of a face: how far it exceeds the chart's own local scale.
@@ -129,6 +135,7 @@ struct InsertCandidate
   double meanEdgeM = 0.0;          // priority payload, measured on the live owner face
   double targetM = 0.0;
   double spacingM = 0.0;
+  double rank = 0.0;        // the value the queue orders by; equals benefitM unless the need term is on
   std::uint64_t serial = 0; // creation order: the journal identity and the tie-break
 };
 
@@ -181,6 +188,7 @@ struct AuditRow
   AuditEvent event = AuditEvent::Generated;
   RejectReason reason = RejectReason::None;
   std::uint64_t link = 0; // Regenerated: serial of the invalidated candidate at the same identity
+  double rank = 0.0;      // #204: the value the queue ordered by (equals benefitM when the need term is off)
 };
 
 struct SchedulerStats
@@ -189,10 +197,11 @@ struct SchedulerStats
   int insertedCoarse = 0;
   int insertedEars = 0;
   int insertedPockets = 0;
-  int generated = 0;                              // every proposal admitted to the queue, initial and regenerated
-  int regenerated = 0;                            // of which at the identity of an invalidated candidate
-  int invalidated = 0;                            // live candidates dropped because their owner face changed
-  int groupDropped = 0;                           // group members beyond the first, never executed
+  int insertedNeed = 0; // #204: insertions the need term ordered (rank above the measured defect)
+  int generated = 0;    // every proposal admitted to the queue, initial and regenerated
+  int regenerated = 0;  // of which at the identity of an invalidated candidate
+  int invalidated = 0;  // live candidates dropped because their owner face changed
+  int groupDropped = 0; // group members beyond the first, never executed
   std::array<int, kRejectReasonCount> rejected{}; // by RejectReason
   int pending = 0;                                // live candidates left in the queue when the run stopped
   LocalRelaxStats relax;                          // #200 in-loop relaxation (zero when the flag is off)
@@ -203,6 +212,14 @@ struct SchedulerStats
 [[nodiscard]] inline double isobathDefectM2(double heightErrorM, double widthM, double gapM, double meanEdgeM)
 {
   return gapM > 0.0 ? std::abs(heightErrorM) * (widthM / gapM) * meanEdgeM : 0.0;
+}
+
+// #204 need term, in the same currency as the defect: metres of isobath the face cannot resolve because
+// it is coarser than its own local target. A face whose height evidence is neutral still bounds the shape
+// the surface can express — sparse faces cannot draw a smooth isobath whatever their heights.
+[[nodiscard]] inline double unresolvedIsobathM(double meanEdgeM, double targetM)
+{
+  return std::max(0.0, meanEdgeM - targetM);
 }
 
 // The canonical adaptive insertion scheduler (#153): living candidates on the current TIN.
@@ -244,7 +261,7 @@ private:
 
   struct Entry
   {
-    double benefitM = 0.0;
+    double rank = 0.0; // the queue's metric: the measured defect, or the need-weighted rank (#204)
     double priority = 0.0;
     std::uint64_t serial = 0;
   };
@@ -253,9 +270,9 @@ private:
   {
     bool operator()(const Entry &a, const Entry &b) const
     {
-      if (a.benefitM != b.benefitM)
+      if (a.rank != b.rank)
       {
-        return a.benefitM < b.benefitM;
+        return a.rank < b.rank;
       }
       return a.priority != b.priority ? a.priority < b.priority : a.serial > b.serial;
     }
@@ -263,6 +280,7 @@ private:
 
   void generate(int face);
   void admit(const InsertCandidate &cand);
+  [[nodiscard]] double rankOf(const InsertCandidate &cand) const;
   void refuse(const InsertCandidate &cand, RejectReason reason);
   void refuseAt(const Proposal &proposal, InsertKind kind, int face);
   void commit(const InsertCandidate &taken, int node);

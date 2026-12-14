@@ -888,6 +888,62 @@ void collectIsoQualityWorstTurns(const std::vector<WorldSegment2> &segs, const s
     hits.push_back(IsoQualityTurnHit{file, b.chain, b.at, b.turnDeg, b.segPrevM, b.segNextM});
   }
 }
+
+namespace
+{
+
+// Shoelace area of a closed ring given without its repeated tail point.
+double ringAreaM2(const std::vector<WorldPoint2> &ring)
+{
+  double twice = 0.0;
+  for (std::size_t i = 0; i < ring.size(); ++i)
+  {
+    const WorldPoint2 &p = ring[i];
+    const WorldPoint2 &q = ring[(i + 1) % ring.size()];
+    twice += p.x * q.y - q.x * p.y;
+  }
+  return 0.5 * twice;
+}
+
+IsoClosedLoop loopOf(const Chain &c)
+{
+  const std::vector<WorldPoint2> ring(c.pts.begin(), c.pts.end() - 1);
+  IsoClosedLoop loop;
+  loop.perimeterM = c.length;
+  loop.areaM2 = std::fabs(ringAreaM2(ring));
+  loop.bbox.valid = true;
+  loop.bbox.x0 = loop.bbox.x1 = ring.front().x;
+  loop.bbox.y0 = loop.bbox.y1 = ring.front().y;
+  double ax = 0.0;
+  double ay = 0.0;
+  for (const WorldPoint2 &p : ring)
+  {
+    loop.bbox.x0 = std::min(loop.bbox.x0, p.x);
+    loop.bbox.x1 = std::max(loop.bbox.x1, p.x);
+    loop.bbox.y0 = std::min(loop.bbox.y0, p.y);
+    loop.bbox.y1 = std::max(loop.bbox.y1, p.y);
+    ax += p.x;
+    ay += p.y;
+  }
+  loop.centroid = WorldPoint2{ax / static_cast<double>(ring.size()), ay / static_cast<double>(ring.size())};
+  return loop;
+}
+
+} // namespace
+
+std::vector<IsoClosedLoop> closedLoops(const std::vector<WorldSegment2> &segs)
+{
+  std::vector<IsoClosedLoop> loops;
+  for (const Chain &c : stitchCanonical(canonicalizeSegments(segs)))
+  {
+    if (!c.closed || c.pts.size() < 4 || !(c.length > 1e-9))
+    {
+      continue;
+    }
+    loops.push_back(loopOf(c));
+  }
+  return loops;
+}
 std::optional<PlotDistanceStats> measureSegmentMidpointDistances(const std::vector<WorldSegment2> &fromSegs,
                                                                  const std::vector<WorldSegment2> &toSegs)
 {

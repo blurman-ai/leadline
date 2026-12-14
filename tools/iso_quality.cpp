@@ -55,6 +55,8 @@ struct CliArgs
   bool allRungs = false;
   // #207 whole-file x-ray mode.
   std::string isoPath;
+  // #204 island census: print the closed components of every group in the box instead of the metrics row.
+  bool loopsCensus = false;
 };
 
 std::string baseName(const std::string &path)
@@ -267,6 +269,55 @@ bool analyzeFile(const std::string &path, const CliArgs &args, const BreakContex
   return true;
 }
 
+std::string formatLoop(const std::string &file, const std::string &group, const leadline::IsoClosedLoop &loop)
+{
+  char buf[512];
+  std::snprintf(buf, sizeof buf, "%-26s %-6s %11.3f %11.3f %10.1f %12.1f %11.3f %11.3f %11.3f %11.3f", file.c_str(),
+                group.c_str(), loop.centroid.x, loop.centroid.y, loop.perimeterM, loop.areaM2, loop.bbox.x0,
+                loop.bbox.y0, loop.bbox.x1, loop.bbox.y1);
+  return std::string(buf);
+}
+
+// Closed-component census of one plot file (#204: are there closed isobath rings, and where?).
+int runLoopsCensus(const CliArgs &args, std::vector<std::string> &lines)
+{
+  lines.push_back(
+      "file                       label        cx          cy      perim      area         x0          y0          "
+      "x1          y1");
+  int counted = 0;
+  for (const std::string &f : args.files)
+  {
+    leadline::PlotFileData data;
+    if (!leadline::readIsoQualityPlot(f, data))
+    {
+      std::cerr << "cannot open: " << f << "\n";
+      return 1;
+    }
+    const std::string file = baseName(f);
+    for (const auto &g : data.groups)
+    {
+      if (!args.allGroups && g.first != "RECON")
+      {
+        continue;
+      }
+      leadline::IsoQualityFilterReport report;
+      const std::vector<leadline::WorldSegment2> segs =
+          args.fixedBox.valid ? leadline::filterSegmentsByBox(g.second, args.fixedBox, report) : g.second;
+      const std::vector<leadline::IsoClosedLoop> found = leadline::closedLoops(segs);
+      for (const leadline::IsoClosedLoop &loop : found)
+      {
+        lines.push_back(formatLoop(file, g.first, loop));
+      }
+      char buf[128];
+      std::snprintf(buf, sizeof buf, "%-26s %-6s loops=%zu", file.c_str(), g.first.c_str(), found.size());
+      lines.push_back(buf);
+      counted += static_cast<int>(found.size());
+    }
+  }
+  std::fprintf(stderr, "LOOPS total=%d\n", counted);
+  return 0;
+}
+
 bool parseArgs(int argc, char **argv, CliArgs &args)
 {
   for (int i = 1; i < argc; ++i)
@@ -315,6 +366,10 @@ bool parseArgs(int argc, char **argv, CliArgs &args)
     else if (a == "--worst" && i + 1 < argc)
     {
       args.worstN = static_cast<std::size_t>(std::max(0L, std::strtol(argv[++i], nullptr, 10)));
+    }
+    else if (a == "--loops")
+    {
+      args.loopsCensus = true;
     }
     else
     {
@@ -745,10 +800,12 @@ int main(int argc, char **argv)
   CliArgs args;
   if (!parseArgs(argc, argv, args))
   {
-    std::cerr << "usage: iso_quality [--out report.txt] [--worst N] [--ref-bbox | --bbox x0,y0,x1,y1] "
-                 "[--all-groups] file.plot ...\n"
-                 "       iso_quality --chart chart.txt [--holdout L | --all-rungs] [--worst N] [--out report.txt]\n"
-                 "       iso_quality --iso out.iso --chart chart.txt [--worst N] [--gallery dir] [--out report.txt]\n";
+    std::cerr
+        << "usage: iso_quality [--out report.txt] [--worst N] [--ref-bbox | --bbox x0,y0,x1,y1] "
+           "[--all-groups] [--loops] file.plot ...\n"
+           "       iso_quality --chart chart.txt [--holdout L | --all-rungs] [--worst N] [--out report.txt]\n"
+           "       iso_quality --iso out.iso --chart chart.txt [--worst N] [--gallery dir] [--out report.txt]\n"
+           "       --loops: print the closed components (islands) of the measured groups instead of the metrics\n";
     return 1;
   }
   if (!args.isoPath.empty())
@@ -803,6 +860,15 @@ int main(int argc, char **argv)
   const BreakContext breakCtx = buildBreakContext(args);
   std::vector<std::string> lines;
   std::vector<IsoQualityTurnHit> worstHits;
+  if (args.loopsCensus)
+  {
+    const int rc = runLoopsCensus(args, lines);
+    for (const std::string &line : lines)
+    {
+      std::cout << line << "\n";
+    }
+    return rc;
+  }
   lines.push_back(
       breakCtx.valid ? "iso_quality: ds=10 m, arm=25 m, stitch tol=1e-3 m, stick=100 m (#199 source-break field active)"
                      : "iso_quality: ds=10 m, arm=25 m, stitch tol=1e-3 m, stick=100 m (canonical order-invariant)");

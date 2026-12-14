@@ -1,6 +1,9 @@
 // Unit tests for dense ODT TIN + tensioned biharmonic spline (Smith & Wessel 1990 on TIN).
 
 #include <algorithm>
+#include <cmath>
+#include <limits>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -13,6 +16,7 @@
 #include "export/tension_recompute.h"
 #include "interpolate/tension_surface.h"
 #include "land_mask.h"
+#include "predicates.h"
 #include "test_harness.h"
 #include "tin_build.h"
 #include "validate/geometry_check.h"
@@ -542,4 +546,97 @@ LL_TEST(tension_recompute_holdout_populates_comparison_metrics)
   CHECK(sawTruth);
   CHECK(sawNaiveIso);
   CHECK(sawSynthetic);
+}
+
+// #204 side finding: the DIAG pcg ratio divided by a clamped ||b||, so a converged rN on a solve with no
+// right-hand side (fcNormalWeight = 0) printed 1e+290. The ratio must be declared absent instead.
+LL_TEST(tension_pcg_relative_residual_is_undefined_without_a_rhs)
+{
+  CHECK(!pcgRelativeResidual(3.90958e-09, 0.0).has_value());
+  CHECK(!pcgRelativeResidual(3.90958e-09, -1.0).has_value());
+  CHECK(!pcgRelativeResidual(1.0, std::numeric_limits<double>::quiet_NaN()).has_value());
+
+  const std::optional<double> converged = pcgRelativeResidual(1e-10, 1.0);
+  REQUIRE(converged.has_value());
+  CHECK(std::abs(*converged - 1e-10) < 1e-18);
+
+  const std::optional<double> divergent = pcgRelativeResidual(1.0, 1e-4);
+  REQUIRE(divergent.has_value());
+  CHECK(std::abs(*divergent - 1e4) < 1e-6);
+}
+
+namespace
+{
+// Max |z - level| over the free nodes within radiusM of any of the given world points.
+double maxDeviationNear(const TensionSurfaceResult &r, const std::vector<Point> &pins, double level, double radiusM)
+{
+  double worst = 0.0;
+  for (std::size_t i = static_cast<std::size_t>(r.stats.originalNodes); i < r.input.nodes.size(); ++i)
+  {
+    for (const Point &pin : pins)
+    {
+      if (std::hypot(static_cast<double>(r.input.nodes[i].x - pin.x),
+                     static_cast<double>(r.input.nodes[i].y - pin.y)) <= radiusM)
+      {
+        worst = std::max(worst, std::abs(r.input.depth[i] - level));
+      }
+    }
+  }
+  return worst;
+}
+} // namespace
+
+// #204: the flat-sounding tension field is opt-in. Off, the solve is untouched; on, a charted sounding whose
+// own data patch is flat gets a stronger harmonic term inside its own data spacing, so the surface there
+// cannot swing across the sounding's depth the way the plain biharmonic solve does. A sounding next to a
+// rung (its patch is a slope) keeps the unchanged operator.
+LL_TEST(tension_surface_flat_sounding_tension_is_opt_in_and_harmonises_a_plateau)
+{
+  // A sounded plateau: two 12.50 m soundings 800 m apart in the middle of a 6 km wide 5-20 m strip, with
+  // the only relief on the strip rungs and one sounding right beside the 20 m rung (a slope patch).
+  SparseChart chart;
+  chart.scaleX = chart.scaleY = 1.0;
+  chart.contours.push_back(Contour{5.0, {{{-3000, -3000}, {0, -3000}}, {{0, -3000}, {3000, -3000}}}});
+  chart.contours.push_back(Contour{20.0, {{{-3000, 3000}, {0, 3000}}, {{0, 3000}, {3000, 3000}}}});
+  const Point pinA{400, 0};
+  const Point pinB{1200, 0};
+  chart.soundings.push_back(Sounding{pinA, 12.5});
+  chart.soundings.push_back(Sounding{pinB, 12.5});
+  chart.soundings.push_back(Sounding{{0, 2900}, 19.0}); // beside the 20 m rung: a slope patch
+  chart.soundings.push_back(Sounding{{2400, -1200}, 12.6});
+
+  const CdtInput in = cdtInputFromChart(chart);
+  const ConstrainedTriangulation baseCt = delaunayConstrained(in.nodes, in.constraints);
+  const TinField baseTin = buildTinField(baseCt, in.depth);
+
+  TensionSurfaceParams p;
+  p.minSpacingM = 60.0;
+  p.maxSpacingM = 120.0;
+  p.odtIters = 1;
+  p.harmonicWarmIters = 40;
+  p.pcgIters = 200;
+  p.adaptiveDepthPower = false;
+  const TensionSurfaceResult off = buildTensionSurface(baseTin, in, chart, p);
+  REQUIRE(off.stats.freeNodes > 0);
+  CHECK(off.stats.flatSoundingPins == 0);
+  CHECK(off.stats.flatSoundingNodes == 0);
+
+  p.flatSoundingTension = 100.0;
+  const TensionSurfaceResult on = buildTensionSurface(baseTin, in, chart, p);
+  CHECK(on.stats.flatSoundingPins >= 2);      // the plateau soundings
+  CHECK(on.stats.flatSoundingSlopePins >= 1); // the 19 m sounding beside the rung keeps the plain operator
+  CHECK(on.stats.flatSoundingNodes > 0);
+  CHECK(std::equal(in.depth.begin(), in.depth.end(), on.input.depth.begin()));
+  CHECK(off.input.nodes == on.input.nodes); // topology unchanged, only the solved heights move
+  const CdtLegality legal = cdtLegality(on.tin.ct);
+  CHECK(legal.inverted == 0 && legal.badIncidence == 0 && legal.nonDelaunay == 0 && legal.missingConstraints == 0);
+
+  const std::vector<Point> pins{pinA, pinB};
+  const double offDev = maxDeviationNear(off, pins, 12.5, 800.0);
+  const double onDev = maxDeviationNear(on, pins, 12.5, 800.0);
+  CHECK(onDev < offDev);
+
+  // Determinism: the same settings give a byte-identical height vector.
+  const TensionSurfaceResult again = buildTensionSurface(baseTin, in, chart, p);
+  CHECK(on.input.depth == again.input.depth);
 }

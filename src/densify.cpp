@@ -333,13 +333,14 @@ void dumpFaceDiag(const ChartEvidence &evidence, const LiveCdt &mesh, const Quan
 void dumpAudit(const std::vector<AuditRow> &audit, const Quantizer &q, const std::string &path)
 {
   std::ofstream os(path);
-  os << "step\tserial\tkind\tevent\treason\twx\twy\tz\tlo\thi\tbenefit\tpriority\tmeanEdge\ttarget\n";
+  os << "step\tserial\tkind\tevent\treason\twx\twy\tz\tlo\thi\tbenefit\tpriority\tmeanEdge\ttarget\trank\n";
   for (const AuditRow &r : audit)
   {
     os << r.step << '\t' << r.serial << '\t' << insertKindName(r.kind) << '\t' << auditEventName(r.event) << '\t'
        << rejectReasonName(r.reason) << '\t' << q.toWorldX(static_cast<std::int64_t>(r.x)) << '\t'
        << q.toWorldY(static_cast<std::int64_t>(r.y)) << '\t' << r.z << '\t' << r.bracketLo << '\t' << r.bracketHi
-       << '\t' << r.benefitM << '\t' << r.priority << '\t' << r.meanEdgeM << '\t' << r.targetM << '\n';
+       << '\t' << r.benefitM << '\t' << r.priority << '\t' << r.meanEdgeM << '\t' << r.targetM << '\t' << r.rank
+       << '\n';
   }
 }
 

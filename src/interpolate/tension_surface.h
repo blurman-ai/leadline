@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "cdt_input.h"
@@ -48,6 +49,12 @@ struct TensionSurfaceParams
   // P6 corridor gate (opt-in, 0 = off): largest flat-corridor half-width (world m) that still earns the
   // thalweg axis boost / channel-pit lift. Wider corridors are treated as bay flats, not channels.
   double thalwegMaxCorridorM = 0.0;
+  // #204 (opt-in, 0 = off): local tension length around a charted sounding whose own data patch is flat.
+  // Within the sounding's own data spacing the harmonic term is boosted by up to this gain, so the surface
+  // tends to the harmonic field there and cannot ring a closed fake isobath around the sounding (Smith &
+  // Wessel 1990 tension length taken as a field; Ciarlet & Raviart 1973 maximum principle). A sounding on
+  // a slope keeps the unchanged operator.
+  double flatSoundingTension = 0.0;
 };
 
 struct TensionSurfaceStats
@@ -65,6 +72,9 @@ struct TensionSurfaceStats
   int closedContourPockets = 0;  // closed single-rung pockets with consistent exterior-slope evidence
   int closedContourNodes = 0;    // free nodes receiving closed-contour derivative guidance
   int hingeReleasedVertices = 0; // #195 contour vertices released from the hinge by the kink criterion
+  int flatSoundingPins = 0;      // #204 soundings inside a flat patch of their own data (boosted)
+  int flatSoundingSlopePins = 0; // #204 soundings refused by the flat-patch gate (operator unchanged)
+  int flatSoundingNodes = 0;     // #204 free nodes receiving the local tension boost
 };
 
 struct TensionSurfaceResult
@@ -74,6 +84,12 @@ struct TensionSurfaceResult
   TensionSurfaceStats stats;
   std::vector<std::uint8_t> heightEvidence;
 };
+
+// Relative true residual of the tensioned-spline PCG (#204 diagnostic support). The ratio is defined only
+// against a non-degenerate right-hand side: with `fcNormalWeight = 0` the solve has no harmonic/penalty RHS
+// at all, so the printer used to report 1e+290 for a converged residual of 1e-10 because the denominator
+// was clamped instead of being declared absent.
+[[nodiscard]] std::optional<double> pcgRelativeResidual(double residualNorm, double rhsNorm);
 
 struct TensionOdtCache
 {

@@ -409,11 +409,13 @@ void harmonicWarmStart(const CotanGraph &g, int origN, int iters, std::vector<do
 struct PcgWork
 {
   const CotanGraph *g = nullptr;
+  const CotanGraph *gTension = nullptr; // #204: Laplacian whose weights carry the local tension boost
   const std::vector<bool> *zeroCurv = nullptr;
   const std::vector<double> *diagPen = nullptr;
   int origN = 0;
   double epsHarm = 0.0;
   std::vector<double> lv;
+  std::vector<double> lvTension;
   std::vector<double> scaled;
 };
 
@@ -431,20 +433,28 @@ void applyTensionH(PcgWork &wk, const std::vector<double> &v, std::vector<double
   {
     out[i] = 0.0;
   }
+  if (wk.gTension != nullptr)
+  {
+    applyLcot(*wk.gTension, v, wk.lvTension);
+  }
+  const std::vector<double> &harmonic = wk.gTension != nullptr ? wk.lvTension : wk.lv;
   const bool hasPen = wk.diagPen != nullptr && !wk.diagPen->empty();
   for (std::size_t i = static_cast<std::size_t>(wk.origN); i < v.size(); ++i)
   {
-    out[i] += wk.epsHarm * wk.lv[i] + (hasPen ? (*wk.diagPen)[i] * v[i] : 0.0);
+    out[i] += wk.epsHarm * harmonic[i] + (hasPen ? (*wk.diagPen)[i] * v[i] : 0.0);
   }
 }
 
-std::vector<double> buildDiagPrecond(const CotanGraph &g, const std::vector<double> *diagPen, int origN, double epsHarm)
+std::vector<double> buildDiagPrecond(const CotanGraph &g, const CotanGraph *gTension,
+                                     const std::vector<double> *diagPen, int origN, double epsHarm)
 {
   std::vector<double> invP(g.rowSum.size(), 0.0);
   const bool hasPen = diagPen != nullptr && !diagPen->empty();
+  const std::vector<double> &harmonicRow = gTension != nullptr ? gTension->rowSum : g.rowSum;
   for (std::size_t i = static_cast<std::size_t>(origN); i < invP.size(); ++i)
   {
-    const double d = g.rowSum[i] * g.rowSum[i] * g.invMass[i] + epsHarm * g.rowSum[i] + (hasPen ? (*diagPen)[i] : 0.0);
+    const double d =
+        g.rowSum[i] * g.rowSum[i] * g.invMass[i] + epsHarm * harmonicRow[i] + (hasPen ? (*diagPen)[i] : 0.0);
     invP[i] = d > 1e-12 ? 1.0 / d : 0.0;
   }
   return invP;
@@ -491,6 +501,7 @@ struct TensionSolveCfg
   const std::vector<bool> *zeroCurv = nullptr;
   const std::vector<double> *diagPen = nullptr;
   const std::vector<double> *rhsPen = nullptr;
+  const CotanGraph *gTension = nullptr; // #204: null keeps the frozen scalar-tension operator
   int origN = 0;
   double epsHarm = 0.0;
   int maxIters = 0;
@@ -514,9 +525,15 @@ void reportPcgResidual(PcgWork &wk, const TensionSolveCfg &cfg, const std::vecto
     bn += b * b;
     rn += (b - hz[i]) * (b - hz[i]);
   }
-  std::fprintf(stderr, "DIAG pcg iters=%d free=%zu rN=%.6g rN/b=%.6g\n", iters,
-               z.size() - static_cast<std::size_t>(cfg.origN), std::sqrt(rn),
-               std::sqrt(rn) / std::max(1e-300, std::sqrt(bn)));
+  const std::optional<double> ratio = pcgRelativeResidual(std::sqrt(rn), std::sqrt(bn));
+  if (ratio.has_value())
+  {
+    std::fprintf(stderr, "DIAG pcg iters=%d free=%zu rN=%.6g rN/b=%.6g\n", iters,
+                 z.size() - static_cast<std::size_t>(cfg.origN), std::sqrt(rn), *ratio);
+    return;
+  }
+  std::fprintf(stderr, "DIAG pcg iters=%d free=%zu rN=%.6g rN/b=n/a (no rhs)\n", iters,
+               z.size() - static_cast<std::size_t>(cfg.origN), std::sqrt(rn));
 }
 
 int solveTensionPcg(const CotanGraph &g, const TensionSolveCfg &cfg, std::vector<double> &z)
@@ -525,8 +542,8 @@ int solveTensionPcg(const CotanGraph &g, const TensionSolveCfg &cfg, std::vector
   {
     return 0;
   }
-  const std::vector<double> invP = buildDiagPrecond(g, cfg.diagPen, cfg.origN, cfg.epsHarm);
-  PcgWork wk{&g, cfg.zeroCurv, cfg.diagPen, cfg.origN, cfg.epsHarm, {}, {}};
+  const std::vector<double> invP = buildDiagPrecond(g, cfg.gTension, cfg.diagPen, cfg.origN, cfg.epsHarm);
+  PcgWork wk{&g, cfg.gTension, cfg.zeroCurv, cfg.diagPen, cfg.origN, cfg.epsHarm, {}, {}, {}};
   PcgState st{&invP, cfg.origN, {}, std::vector<double>(z.size(), 0.0), {}};
   applyTensionH(wk, z, st.r);
   const bool hasRhs = cfg.rhsPen != nullptr && !cfg.rhsPen->empty();
@@ -1247,6 +1264,244 @@ struct SolveHeights
   double effPower = 1.0;
 };
 
+// #204 flat-sounding tension.
+//
+// A charted sounding inside a patch of its own data that is FLAT — every base-TIN neighbour departs from
+// it by less than the chart's own strip slope predicts over that distance (gap x d / strip width) — carries
+// no relief for the surface to follow. The biharmonic term is then free to swing across that depth between
+// the soundings, which on a sounded shelf whose soundings all sit on one level rings a closed fake isobath
+// around an isolated sounding.
+//
+// The cure is the parameter Smith & Wessel (1990) already give the model — the tension length Lt — taken
+// as a FIELD instead of a scalar: within the sounding's own data spacing the harmonic term is boosted, and
+// as Lt -> 0 the operator tends to the Laplacian, whose discrete solution obeys the maximum principle
+// (Ciarlet & Raviart 1973) and therefore cannot cross the level where its data do not. The boost is carried
+// by the harmonic Laplacian's EDGE weights, so the operator stays symmetric and the PCG is unchanged.
+//
+// Both gates are read off the chart, not chosen: the flat test compares the neighbour's actual departure
+// with the strip's mean slope (threshold 1.0), and the support radius is the sounding's distance to its
+// nearest base-TIN neighbour (the chart's own sounding spacing there). A sounding on a slope keeps the
+// unchanged operator, which is what leaves the sharp turn at a pinned sounding smooth rather than conical.
+struct SoundingPatch
+{
+  int pin = -1;         // base-TIN vertex index of the charted sounding
+  double depth = 0.0;   // charted depth
+  double widthM = 0.0;  // local strip width at the sounding
+  double gapM = 0.0;    // depth gap of the bracketing rung pair
+  double radiusM = 0.0; // nearest base-TIN neighbour distance: the sounding's own data spacing
+  double relief = 0.0;  // worst neighbour departure over the strip slope predicts over its distance
+};
+
+struct BaseTinPatchCtx
+{
+  const std::vector<std::vector<int>> *ring = nullptr;
+  const std::vector<Point> *verts = nullptr;
+  const std::vector<double> *depthM = nullptr;
+  const Quantizer *q = nullptr;
+};
+
+std::vector<std::vector<int>> baseTinRings(const ConstrainedTriangulation &ct)
+{
+  std::vector<std::vector<int>> ring(ct.mesh.vertices.size());
+  for (const Triangle &t : ct.mesh.triangles)
+  {
+    ring[static_cast<std::size_t>(t.a)].push_back(t.b);
+    ring[static_cast<std::size_t>(t.a)].push_back(t.c);
+    ring[static_cast<std::size_t>(t.b)].push_back(t.a);
+    ring[static_cast<std::size_t>(t.b)].push_back(t.c);
+    ring[static_cast<std::size_t>(t.c)].push_back(t.a);
+    ring[static_cast<std::size_t>(t.c)].push_back(t.b);
+  }
+  return ring;
+}
+
+// The rung pair that measures the strip through `depth`: the rungs immediately below and above it,
+// widened to the next rung out on both sides when the depth IS a rung (the strip the level lives in,
+// not the two half-strips either side of it).
+struct Rungs
+{
+  int shallow = -1;
+  int deep = -1;
+};
+
+Rungs rungsAt(const std::vector<double> &levels, double depth)
+{
+  const int above = static_cast<int>(std::upper_bound(levels.begin(), levels.end(), depth) - levels.begin());
+  if (above <= 0 || above >= static_cast<int>(levels.size()))
+  {
+    return {};
+  }
+  if (levels[static_cast<std::size_t>(above - 1)] == depth && above - 2 >= 0)
+  {
+    return Rungs{above - 2, above};
+  }
+  return Rungs{above - 1, above};
+}
+
+// Reads the sounding's own chart patch: its support radius and the worst neighbour departure measured in
+// units of the strip slope. Returns false when no radius exists (a sounding without neighbours).
+bool measureSoundingPatch(const BaseTinPatchCtx &ctx, SoundingPatch &patch)
+{
+  patch.radiusM = std::numeric_limits<double>::infinity();
+  for (const int nb : (*ctx.ring)[static_cast<std::size_t>(patch.pin)])
+  {
+    const Point &a = (*ctx.verts)[static_cast<std::size_t>(patch.pin)];
+    const Point &b = (*ctx.verts)[static_cast<std::size_t>(nb)];
+    const double d = strip_detail::worldLen(*ctx.q, b.x - a.x, b.y - a.y);
+    if (!(d > 0.0))
+    {
+      continue;
+    }
+    patch.radiusM = std::min(patch.radiusM, d);
+    if (patch.widthM > 0.0 && patch.gapM > 0.0)
+    {
+      patch.relief = std::max(patch.relief, std::abs((*ctx.depthM)[static_cast<std::size_t>(nb)] - patch.depth) *
+                                                patch.widthM / (patch.gapM * d));
+    }
+  }
+  return std::isfinite(patch.radiusM);
+}
+
+struct FlatTensionCtx
+{
+  BaseTinPatchCtx patch;
+  const std::vector<Point> *nodes = nullptr; // every node of the solved mesh
+  const LevelLines *ll = nullptr;
+  const std::map<GridKey, int> *nodeAt = nullptr;
+  std::size_t firstFree = 0; // first free-node index
+  double gain = 0.0;
+};
+
+// One charted sounding's strip patch; false when the sounding is not a cartographic node of a ladder strip.
+bool soundingPatch(const FlatTensionCtx &c, const Sounding &snd, SoundingPatch &patch)
+{
+  if (snd.role != SoundingRole::Cartographic)
+  {
+    return false;
+  }
+  const auto found = c.nodeAt->find({snd.pos.x, snd.pos.y});
+  if (found == c.nodeAt->end())
+  {
+    return false;
+  }
+  const Rungs rungs = rungsAt(c.ll->levels, snd.depth);
+  if (rungs.shallow < 0)
+  {
+    return false;
+  }
+  patch = SoundingPatch{found->second, snd.depth, 0.0,
+                        c.ll->levels[static_cast<std::size_t>(rungs.deep)] -
+                            c.ll->levels[static_cast<std::size_t>(rungs.shallow)]};
+  patch.widthM = strip_detail::stripWidthM(*c.ll, rungs.shallow, rungs.deep,
+                                           (*c.patch.verts)[static_cast<std::size_t>(patch.pin)], *c.patch.q);
+  return true;
+}
+
+// Boosts the free nodes inside one charted sounding's own data spacing. Returns false when the sounding's
+// patch is a slope — it then keeps the unchanged operator.
+bool boostFlatSounding(const FlatTensionCtx &c, SoundingPatch &patch, std::vector<double> &boost)
+{
+  if (!measureSoundingPatch(c.patch, patch) || !(patch.widthM > 0.0) || !(patch.gapM > 0.0) || patch.relief >= 1.0)
+  {
+    return false;
+  }
+  const Point &pin = (*c.patch.verts)[static_cast<std::size_t>(patch.pin)];
+  for (std::size_t j = c.firstFree; j < c.nodes->size(); ++j)
+  {
+    const double d = strip_detail::worldLen(*c.patch.q, (*c.nodes)[j].x - pin.x, (*c.nodes)[j].y - pin.y);
+    if (d < patch.radiusM)
+    {
+      boost[j] = std::max(boost[j], 1.0 + c.gain * std::exp(-(d * d) / (patch.radiusM * patch.radiusM)));
+    }
+  }
+  return true;
+}
+
+// Symmetric weighted Laplacian: each edge carries the mean of its endpoints' tension boost.
+void scaleGraphForTension(CotanGraph &g, const std::vector<double> &boost)
+{
+  for (CotanGraph::Edge &e : g.edges)
+  {
+    e.w *= 0.5 * (boost[static_cast<std::size_t>(e.u)] + boost[static_cast<std::size_t>(e.v)]);
+  }
+  std::fill(g.rowSum.begin(), g.rowSum.end(), 0.0);
+  for (const CotanGraph::Edge &e : g.edges)
+  {
+    g.rowSum[static_cast<std::size_t>(e.u)] += e.w;
+    g.rowSum[static_cast<std::size_t>(e.v)] += e.w;
+  }
+}
+
+void reportFlatPatch(const SoundingPatch &patch, const Quantizer &q, const std::vector<Point> &verts, bool boosted)
+{
+  if (std::getenv("LL_DIAG") == nullptr)
+  {
+    return;
+  }
+  const Point &p = verts[static_cast<std::size_t>(patch.pin)];
+  std::fprintf(stderr, "DIAG flat_sounding gate=%s at=(%.1f,%.1f) z=%.3f width=%.1f gap=%.3f radius=%.1f relief=%.4f\n",
+               boosted ? "flat" : "slope", q.toWorldX(p.x), q.toWorldY(p.y), patch.depth, patch.widthM, patch.gapM,
+               patch.radiusM, patch.relief);
+}
+
+// One pass over the chart's soundings: boosts the flat ones, counts both verdicts.
+void boostFlatSoundings(const GeomorphCtx &gctx, const FlatTensionCtx &ctx, const std::vector<Point> &verts,
+                        std::vector<double> &boost, TensionSurfaceStats &stats)
+{
+  for (const Sounding &snd : gctx.chart->soundings)
+  {
+    SoundingPatch patch;
+    if (!soundingPatch(ctx, snd, patch))
+    {
+      continue;
+    }
+    const bool boosted = boostFlatSounding(ctx, patch, boost);
+    stats.flatSoundingPins += boosted ? 1 : 0;
+    stats.flatSoundingSlopePins += boosted ? 0 : 1;
+    reportFlatPatch(patch, *gctx.q, verts, boosted);
+  }
+}
+
+std::map<GridKey, int> baseVertexIndex(const ConstrainedTriangulation &base)
+{
+  std::map<GridKey, int> nodeAt;
+  for (std::size_t i = 0; i < base.mesh.vertices.size(); ++i)
+  {
+    nodeAt[{base.mesh.vertices[i].x, base.mesh.vertices[i].y}] = static_cast<int>(i);
+  }
+  return nodeAt;
+}
+
+std::optional<CotanGraph> flatSoundingTensionGraph(const GeomorphCtx &gctx, const CdtInput &in,
+                                                   const std::vector<double> &depthM, const CotanGraph &g,
+                                                   TensionSurfaceStats &stats)
+{
+  const ConstrainedTriangulation &base = gctx.baseTin->ct;
+  LevelLines ll = buildLevelLines(*gctx.chart);
+  const std::vector<std::vector<int>> ring = baseTinRings(base);
+  const std::map<GridKey, int> nodeAt = baseVertexIndex(base);
+  FlatTensionCtx ctx;
+  ctx.patch = BaseTinPatchCtx{&ring, &base.mesh.vertices, &depthM, gctx.q};
+  ctx.nodes = &in.nodes;
+  ctx.ll = &ll;
+  ctx.nodeAt = &nodeAt;
+  ctx.firstFree = static_cast<std::size_t>(stats.originalNodes);
+  ctx.gain = gctx.params->flatSoundingTension;
+  std::vector<double> boost(in.nodes.size(), 1.0);
+  boostFlatSoundings(gctx, ctx, base.mesh.vertices, boost, stats);
+  if (stats.flatSoundingPins == 0)
+  {
+    return std::nullopt;
+  }
+  CotanGraph out = g;
+  scaleGraphForTension(out, boost);
+  for (std::size_t j = static_cast<std::size_t>(stats.originalNodes); j < boost.size(); ++j)
+  {
+    stats.flatSoundingNodes += boost[j] > 1.0 ? 1 : 0;
+  }
+  return out;
+}
+
 // Diagnostic (LL_DIAG env): the global tension length of this solve and the mesh edge it is derived from.
 void reportTensionLength(const TensionSurfaceParams &p, const CotanGraph &g, double lt)
 {
@@ -1255,6 +1510,27 @@ void reportTensionLength(const TensionSurfaceParams &p, const CotanGraph &g, dou
     return;
   }
   std::fprintf(stderr, "DIAG tension L_t=%.2f m medianEdgeM=%.2f m scale=%.2f\n", lt, g.medianEdgeM, p.tensionScale);
+}
+
+struct PenaltyTerms
+{
+  const std::vector<bool> *zeroCurv = nullptr;
+  const std::vector<double> *diag = nullptr;
+  const std::vector<double> *rhs = nullptr;
+};
+
+// Schedules the tensioned-spline solve with the optional flat-sounding tension field of #204.
+void solveWithTensionField(const GeomorphCtx &gctx, const CotanGraph &g, const PenaltyTerms &terms,
+                           const std::vector<double> &zP1, TensionSurfaceResult &out)
+{
+  const TensionSurfaceParams &p = *gctx.params;
+  const double lt = std::max(1.0, p.tensionScale * g.medianEdgeM);
+  reportTensionLength(p, g, lt);
+  const std::optional<CotanGraph> field =
+      p.flatSoundingTension > 0.0 ? flatSoundingTensionGraph(gctx, out.input, zP1, g, out.stats) : std::nullopt;
+  const TensionSolveCfg cfg{terms.zeroCurv,          terms.diag,      terms.rhs, field ? &*field : nullptr,
+                            out.stats.originalNodes, 1.0 / (lt * lt), p.pcgIters};
+  out.stats.pcgItersRun = solveTensionPcg(g, cfg, out.input.depth);
 }
 
 void solveFieldInSpace(const GeomorphCtx &gctx, const CotanGraph &g, const SolveHeights &h, TensionSurfaceResult &out)
@@ -1280,10 +1556,8 @@ void solveFieldInSpace(const GeomorphCtx &gctx, const CotanGraph &g, const Solve
   GeomorphCtx g2 = gctx;
   g2.effPower = effPower;
   addHeightEvidenceGuidance(g2, g, zWorkInit, out, fc);
-  const double lt = std::max(1.0, p.tensionScale * g.medianEdgeM);
-  reportTensionLength(p, g, lt);
-  const TensionSolveCfg cfg{&zeroCurv, &fc.diag, &fc.rhs, origN, 1.0 / (lt * lt), p.pcgIters};
-  out.stats.pcgItersRun = solveTensionPcg(g, cfg, out.input.depth);
+  const PenaltyTerms terms{&zeroCurv, &fc.diag, &fc.rhs};
+  solveWithTensionField(gctx, g, terms, zP1, out);
   transformPowerSpace(out.input.depth, zP1, origN, effPower, true);
 }
 
@@ -1399,6 +1673,16 @@ void solveAndClampDepths(const GeomorphCtx &gctx, const ConstrainedTriangulation
 }
 
 } // namespace
+
+std::optional<double> pcgRelativeResidual(double residualNorm, double rhsNorm)
+{
+  if (!(rhsNorm > 0.0))
+  {
+    return std::nullopt;
+  }
+  const double ratio = residualNorm / rhsNorm;
+  return std::isfinite(ratio) ? std::optional<double>(ratio) : std::nullopt;
+}
 
 TensionOdtCache prepareTensionMesh(const TinField &baseTin, const CdtInput &baseIn, const SparseChart &chart,
                                    const TensionSurfaceParams &params)

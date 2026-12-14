@@ -55,6 +55,8 @@ struct Scripted
   double z = 0.0;
   double benefitM = 0.0;
   std::vector<InsertPoint> group;
+  double meanEdgeM = 0.0; // #204 need payload: the owner face's own size and local target
+  double targetM = 0.0;
 };
 
 InsertCandidate candidateAt(const Scripted &s, int face, std::uint64_t version)
@@ -67,6 +69,8 @@ InsertCandidate candidateAt(const Scripted &s, int face, std::uint64_t version)
   cand.bracketLo = s.z;
   cand.bracketHi = s.z;
   cand.benefitM = s.benefitM;
+  cand.meanEdgeM = s.meanEdgeM;
+  cand.targetM = s.targetM;
   cand.spacingM = 1.0;
   return cand;
 }
@@ -965,4 +969,54 @@ LL_TEST(insert_scheduler_uses_indexed_land_rejection)
   CHECK(sched.stats().rejected[landReject] == 2);
   CHECK(sched.stats().generated == 0);
   CHECK(!sched.next().has_value());
+}
+
+// #204 budget fairness: a face whose height evidence is neutral carries benefit 0 and used to rank behind
+// every positive-benefit candidate on the chart. The need term ranks it by the isobath length its own face
+// cannot resolve, so it can fire; with the term off (the frozen default) the ordering is unchanged.
+LL_TEST(insert_scheduler_need_gain_unstarves_a_zero_benefit_face)
+{
+  std::vector<Scripted> script;
+  Scripted earLike;
+  earLike.p = kP;
+  earLike.z = 13.0;
+  earLike.benefitM = 10.0; // positive height evidence, tiny face: no unresolved length
+  earLike.meanEdgeM = 100.0;
+  earLike.targetM = 100.0;
+  Scripted shelfFace;
+  shelfFace.p = kQ;
+  shelfFace.z = 20.0;
+  shelfFace.benefitM = 0.0; // sounded plateau: the strip profile collapses onto P1
+  shelfFace.meanEdgeM = 1300.0;
+  shelfFace.targetM = 1000.0;
+  script = {earLike, shelfFace};
+
+  SchedulerParams frozen;
+  frozen.budget = 1;
+  InsertScheduler defaultRun(quadInput(), {scriptedSource(script)}, blankChart(), frozen);
+  defaultRun.run();
+  const std::vector<AuditRow> firstDefault = rowsOf(defaultRun.audit(), AuditEvent::Inserted);
+  REQUIRE(firstDefault.size() == 1);
+  CHECK(identityOf(firstDefault[0]) == kP); // defect-only: the ear wins, the shelf face never fires
+  CHECK(defaultRun.stats().insertedNeed == 0);
+
+  SchedulerParams need = frozen;
+  need.needGain = 1.0;
+  InsertScheduler needRun(quadInput(), {scriptedSource(script)}, blankChart(), need);
+  needRun.run();
+  const std::vector<AuditRow> firstNeed = rowsOf(needRun.audit(), AuditEvent::Inserted);
+  REQUIRE(firstNeed.size() == 1);
+  CHECK(identityOf(firstNeed[0]) == kQ); // 300 m unresolved isobath beats a 10 m measured defect
+  CHECK(firstNeed[0].benefitM == 0.0);
+  CHECK(std::abs(firstNeed[0].rank - 300.0) < 1e-9);
+  CHECK(needRun.stats().insertedNeed == 1);
+
+  // The gain is the exchange rate, not a switch: below 10/300 the measured defect still wins.
+  SchedulerParams weak = frozen;
+  weak.needGain = 0.01;
+  InsertScheduler weakRun(quadInput(), {scriptedSource(script)}, blankChart(), weak);
+  weakRun.run();
+  const std::vector<AuditRow> firstWeak = rowsOf(weakRun.audit(), AuditEvent::Inserted);
+  REQUIRE(firstWeak.size() == 1);
+  CHECK(identityOf(firstWeak[0]) == kP);
 }

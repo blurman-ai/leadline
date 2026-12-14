@@ -538,3 +538,40 @@ LL_TEST(iso_quality_audit_counts_unsupported_loops_and_ring_sizes)
   CHECK(rep.perLevel[0].closedLoops == 1);
   CHECK(rep.perLevel[1].closedLoops == 0);
 }
+
+// #204 island census: only stitched CLOSED components count, and each carries its own location.
+LL_TEST(iso_quality_closed_loops_census)
+{
+  std::vector<WorldSegment2> segs;
+  // A 200 x 100 m rectangle centred at (1000, 500), written as four independent segments.
+  segs.push_back({900.0, 450.0, 1100.0, 450.0});
+  segs.push_back({1100.0, 450.0, 1100.0, 550.0});
+  segs.push_back({1100.0, 550.0, 900.0, 550.0});
+  segs.push_back({900.0, 550.0, 900.0, 450.0});
+  // An open line far away: it must not count.
+  segs.push_back({0.0, 0.0, 500.0, 0.0});
+  segs.push_back({500.0, 0.0, 900.0, 200.0});
+
+  const std::vector<IsoClosedLoop> loops = closedLoops(segs);
+  CHECK(loops.size() == 1);
+  CHECK(std::abs(loops[0].centroid.x - 1000.0) < 1e-6);
+  CHECK(std::abs(loops[0].centroid.y - 500.0) < 1e-6);
+  CHECK(std::abs(loops[0].perimeterM - 600.0) < 1e-6);
+  CHECK(std::abs(loops[0].areaM2 - 20000.0) < 1e-6);
+  CHECK(loops[0].bbox.valid);
+  CHECK(std::abs(loops[0].bbox.x0 - 900.0) < 1e-6);
+  CHECK(std::abs(loops[0].bbox.x1 - 1100.0) < 1e-6);
+
+  // The census is orientation- and order-independent, like the rest of the #198 measurer.
+  std::vector<WorldSegment2> reversed = segs;
+  for (WorldSegment2 &s : reversed)
+  {
+    std::swap(s.x1, s.x2);
+    std::swap(s.y1, s.y2);
+  }
+  std::reverse(reversed.begin(), reversed.end());
+  const std::vector<IsoClosedLoop> again = closedLoops(reversed);
+  CHECK(again.size() == 1);
+  CHECK(std::abs(again[0].areaM2 - loops[0].areaM2) < 1e-6);
+  CHECK(std::abs(again[0].centroid.x - loops[0].centroid.x) < 1e-6);
+}
