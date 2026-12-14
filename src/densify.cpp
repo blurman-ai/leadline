@@ -473,26 +473,53 @@ CanonicalHeightEvidenceCounts countCanonicalHeightEvidence(const SurfaceBuild &s
   return out;
 }
 
+// #200: BRIEF §1.1 in the loop. The scheduler already relaxed every touched neighbourhood after its
+// insertion, so its own heights ARE the surface; a global solve afterwards would undo the loop.
+SurfaceBuild loopRelaxedEntry(const CanonicalSurface &canonical, const SparseChart &chart, const SurfaceParams &params)
+{
+  SurfaceBuild out;
+  out.originalNodeCount = canonical.originalNodeCount;
+  const SchedulerStats &st = canonical.stats;
+  out.detail = "inserted " + std::to_string(st.inserted) + ": coarse-topo " + std::to_string(st.insertedCoarse) +
+               ", hormann-topo " + std::to_string(st.insertedEars) + ", pocket-topo " +
+               std::to_string(st.insertedPockets) + ", local-relax nodes " + std::to_string(st.relax.relaxedNodes) +
+               ", written " + std::to_string(st.relax.written) + ", ball-max " + std::to_string(st.relax.ballMax) +
+               ", clamps " + std::to_string(st.relax.clamped) + "/" + std::to_string(st.relax.noBracket) +
+               ", max-shift " + std::to_string(st.relax.maxShiftM);
+  out.input = canonical.input;
+  out.tin = canonical.tin;
+  out.heightEvidence = canonical.heightEvidence;
+  sliceBuiltSurface(out, chart, params);
+  return out;
+}
+
+// CLI summary tail of the product canonical surface: topology counts plus what the heights did.
+std::string canonicalTensionDetail(const SchedulerStats &st, const TensionSurfaceStats &ts)
+{
+  return "inserted " + std::to_string(st.inserted) + ": coarse-topo " + std::to_string(st.insertedCoarse) +
+         ", hormann-topo " + std::to_string(st.insertedEars) + ", pocket-topo " + std::to_string(st.insertedPockets) +
+         ", tension-heights nonP1 " + std::to_string(ts.nonP1FreeNodes) + "/" + std::to_string(ts.freeNodes) +
+         ", coplanar-p1 " + std::to_string(ts.coplanarFreeNodes) + ", closedct " +
+         std::to_string(ts.closedContourPockets) + "/" + std::to_string(ts.closedContourNodes) + ", clamps " +
+         std::to_string(ts.bracketClamped) + "/" + std::to_string(ts.depareClamped) + ", wall-nodes " +
+         std::to_string(ts.wallNodes) + ", hinge-rel " + std::to_string(ts.hingeReleasedVertices);
+}
+
 SurfaceBuild buildCanonicalEntry(const SparseChart &chart, const SurfaceParams &params)
 {
   const CanonicalSurface canonical = buildCanonicalSurface(chart, params.scheduler);
+  if (params.scheduler.localRelax)
+  {
+    return loopRelaxedEntry(canonical, chart, params);
+  }
   const BaseTin base = buildBaseTin(chart);
   const TensionSurfaceResult heights = solveCanonicalProductHeights(canonical, base.tin, chart, params.tension);
   SurfaceBuild out;
   out.originalNodeCount = canonical.originalNodeCount;
-  const SchedulerStats &st = canonical.stats;
-  const TensionSurfaceStats &ts = heights.stats;
-  out.detail = "inserted " + std::to_string(st.inserted) + ": coarse-topo " + std::to_string(st.insertedCoarse) +
-               ", hormann-topo " + std::to_string(st.insertedEars) + ", pocket-topo " +
-               std::to_string(st.insertedPockets) + ", tension-heights nonP1 " + std::to_string(ts.nonP1FreeNodes) +
-               "/" + std::to_string(ts.freeNodes) + ", coplanar-p1 " + std::to_string(ts.coplanarFreeNodes) +
-               ", closedct " + std::to_string(ts.closedContourPockets) + "/" + std::to_string(ts.closedContourNodes) +
-               ", clamps " + std::to_string(ts.bracketClamped) + "/" + std::to_string(ts.depareClamped) +
-               ", wall-nodes " + std::to_string(ts.wallNodes) + ", hinge-rel " +
-               std::to_string(ts.hingeReleasedVertices);
+  out.detail = canonicalTensionDetail(canonical.stats, heights.stats);
   out.input = heights.input;
   out.tin = heights.tin;
-  out.tensionStats = ts;
+  out.tensionStats = heights.stats;
   out.heightEvidence = heights.heightEvidence;
   const CanonicalHeightEvidenceCounts hc = countCanonicalHeightEvidence(out);
   out.detail += ", height-src dean " + std::to_string(hc.dean) + "/coarse-p1 " + std::to_string(hc.coarseP1) +

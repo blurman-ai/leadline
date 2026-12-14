@@ -87,6 +87,14 @@ struct CdtInput;
 struct P1Triangle;
 struct TinField;
 
+// One 1-ring neighbour of a live vertex with the inverse-distance weight of its edge (#200 local
+// relaxation). World metres, so the stencil is chart-scale rather than slot-order dependent.
+struct VertexNeighbour
+{
+  int v = -1;
+  double weight = 0.0;
+};
+
 // --- Live constrained TIN (task 153) -----------------------------------------------------------
 // What one local insertion did to the face set. Slots are stable: a slot whose triangle was rewritten
 // died and a new face was born in it (version + 1).
@@ -133,6 +141,15 @@ public:
   [[nodiscard]] TinField snapshot() const;
   // The input with wall depths resolved and inserted vertices appended as free nodes.
   [[nodiscard]] const CdtInput &input() const;
+  // Appended (free) vertices are [originalVertexCount(), vertexCount()); the prefix is the chart.
+  [[nodiscard]] int originalVertexCount() const;
+  // Write the depth of an APPENDED vertex. Original chart vertices are pinned: the call returns false
+  // and changes nothing. Used by the #200 local relaxation, never by a height-assignment shortcut.
+  [[nodiscard]] bool setDepth(int v, double z);
+  // Barrier-guarded 1-ring of v with inverse-distance weights in world metres: wall break-lines and
+  // edges crossing the water/land sign are never blended through (#130 class). Deterministically
+  // ordered by neighbour coordinate, so a sweep over a stencil is relabelling-invariant.
+  [[nodiscard]] std::vector<VertexNeighbour> vertexNeighbours(int v) const;
 
   // Defined in .cpp: slot table + edge incidence. Named by the local helpers there.
   struct Impl;

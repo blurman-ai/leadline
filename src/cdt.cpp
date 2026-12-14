@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <map>
 #include <numeric>
@@ -1099,13 +1100,38 @@ struct LiveCdt::Impl
   std::vector<std::uint64_t> ver;             // face slot -> version, +1 on every rewrite
   EdgeMap map;                                // undirected edge -> incident face slots
   std::unordered_set<std::int64_t> locked;    // constrained / wall edges (packed): never flipped
+  std::unordered_set<std::int64_t> wallEdge;  // of those, the wall break-lines (#130 barrier class)
   std::vector<ConstraintSegment> constrained; // as built: the constraint list of every snapshot
+  std::vector<std::vector<int>> vFaces;       // vertex -> incident face slots (1-ring walk for #200)
+  int originalNodes = 0;                      // prefix of src.nodes that is the pinned chart
   std::vector<unsigned> stamp;                // changed-slot membership stamp for the ring
   unsigned stampGen = 0;
 };
 
 namespace
 {
+
+// Vertex incidence: every face slot lives in the ring of its three corners, so a 1-ring can be walked
+// without rebuilding the DCEL after each insertion.
+void addVertexIncidence(LiveCdt::Impl &m, int slot, const Triangle &t)
+{
+  m.vFaces[static_cast<std::size_t>(t.a)].push_back(slot);
+  m.vFaces[static_cast<std::size_t>(t.b)].push_back(slot);
+  m.vFaces[static_cast<std::size_t>(t.c)].push_back(slot);
+}
+
+void removeVertexIncidence(LiveCdt::Impl &m, int slot, const Triangle &t)
+{
+  for (const int v : {t.a, t.b, t.c})
+  {
+    std::vector<int> &ring = m.vFaces[static_cast<std::size_t>(v)];
+    const auto it = std::find(ring.begin(), ring.end(), slot);
+    if (it != ring.end())
+    {
+      ring.erase(it);
+    }
+  }
+}
 
 int triVertex(const Triangle &t, int k) { return k == 0 ? t.a : (k == 1 ? t.b : t.c); }
 
@@ -1118,8 +1144,10 @@ const Point &liveVertex(const LiveCdt::Impl &m, int v) { return m.src.nodes[stat
 // the caller's: detach every old triangle BEFORE any attach, or a shared edge briefly has three faces.
 void rebirthFace(LiveCdt::Impl &m, int slot, const Triangle &t, TopologyChange &chg)
 {
+  removeVertexIncidence(m, slot, m.tris[static_cast<std::size_t>(slot)]);
   m.tris[static_cast<std::size_t>(slot)] = t;
   ++m.ver[static_cast<std::size_t>(slot)];
+  addVertexIncidence(m, slot, t);
   chg.vanished.push_back(slot);
   chg.created.push_back(slot);
 }
@@ -1132,6 +1160,7 @@ int appendFace(LiveCdt::Impl &m, const Triangle &t, TopologyChange &chg)
   m.ver.push_back(1);
   m.stamp.resize(m.tris.size(), 0);
   attachTri(m.map, slot, t);
+  addVertexIncidence(m, slot, t);
   chg.created.push_back(slot);
   return slot;
 }
@@ -1256,6 +1285,7 @@ int insertLive(LiveCdt::Impl &m, const Point &p, double z, int f, TopologyChange
   m.src.nodes.push_back(p);
   m.src.depth.push_back(z);
   m.src.wallNode.push_back(false);
+  m.vFaces.emplace_back();
   const Triangle f0{t.a, t.b, ip};
   const Triangle f1{t.b, t.c, ip};
   const Triangle f2{t.c, t.a, ip};
@@ -1283,10 +1313,20 @@ void initLive(LiveCdt::Impl &m, const CdtInput &in)
   m.ver.assign(m.tris.size(), 0);
   m.stamp.assign(m.tris.size(), 0);
   m.map = buildEdgeMap(m.tris);
+  m.vFaces.assign(m.src.nodes.size(), {});
+  for (int slot = 0; slot < static_cast<int>(m.tris.size()); ++slot)
+  {
+    addVertexIncidence(m, slot, m.tris[static_cast<std::size_t>(slot)]);
+  }
+  m.originalNodes = static_cast<int>(in.nodes.size());
   m.constrained = ct.constrained;
   for (const ConstraintSegment &c : m.constrained)
   {
     m.locked.insert(packEdge(c.u, c.v));
+    if (c.wall)
+    {
+      m.wallEdge.insert(packEdge(c.u, c.v));
+    }
   }
 }
 
@@ -1348,5 +1388,86 @@ TinField LiveCdt::snapshot() const
 }
 
 const CdtInput &LiveCdt::input() const { return impl_->src; }
+
+namespace
+{
+
+// Incident-vertex ids of v, sorted and unique: walking the vertex incidence needs no rebuilt DCEL.
+std::vector<int> incidentVertices(const LiveCdt::Impl &m, int v)
+{
+  std::vector<int> ids;
+  for (const int slot : m.vFaces[static_cast<std::size_t>(v)])
+  {
+    const Triangle &t = m.tris[static_cast<std::size_t>(slot)];
+    for (const int w : {t.a, t.b, t.c})
+    {
+      if (w != v)
+      {
+        ids.push_back(w);
+      }
+    }
+  }
+  std::sort(ids.begin(), ids.end());
+  ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
+  return ids;
+}
+
+// Whether a height blend may read across v-w: wall break-lines and water<->land coastlines stay barriers
+// (#130 class), every other edge — including a chart contour — is an elastic bar.
+bool blendsThrough(const LiveCdt::Impl &m, int v, int w)
+{
+  if (m.wallEdge.count(packEdge(v, w)) != 0)
+  {
+    return false;
+  }
+  const double zv = m.src.depth[static_cast<std::size_t>(v)];
+  const double zw = m.src.depth[static_cast<std::size_t>(w)];
+  return (zv < 0.0) == (zw < 0.0);
+}
+
+double inverseDistanceM(const Point &a, const Point &b)
+{
+  const double dx = static_cast<double>(a.x - b.x);
+  const double dy = static_cast<double>(a.y - b.y);
+  return 1.0 / std::max(std::sqrt(dx * dx + dy * dy), 1e-6);
+}
+
+} // namespace
+
+int LiveCdt::originalVertexCount() const { return impl_->originalNodes; }
+
+bool LiveCdt::setDepth(int v, double z)
+{
+  if (v < impl_->originalNodes || v >= static_cast<int>(impl_->src.depth.size()))
+  {
+    return false;
+  }
+  impl_->src.depth[static_cast<std::size_t>(v)] = z;
+  return true;
+}
+
+std::vector<VertexNeighbour> LiveCdt::vertexNeighbours(int v) const
+{
+  LL_PROFILE_SCOPE("live_cdt.vertex_neighbours");
+  std::vector<int> ids = incidentVertices(*impl_, v);
+  std::vector<VertexNeighbour> out;
+  out.reserve(ids.size());
+  for (const int w : ids)
+  {
+    if (blendsThrough(*impl_, v, w))
+    {
+      out.push_back(VertexNeighbour{w, inverseDistanceM(liveVertex(*impl_, v), liveVertex(*impl_, w))});
+    }
+  }
+  // Coordinate order, not slot order: a sweep reads its stencil in a relabelling-invariant sequence.
+  std::sort(out.begin(), out.end(),
+            [this](const VertexNeighbour &a, const VertexNeighbour &b)
+            {
+              const Point &pa = liveVertex(*impl_, a.v);
+              const Point &pb = liveVertex(*impl_, b.v);
+              return pa.x != pb.x ? pa.x < pb.x : pa.y < pb.y;
+            });
+  return out;
+}
 
 } // namespace leadline

@@ -96,6 +96,7 @@ add_library(leadline_product
   src/interpolate/strip_refine.cpp
   src/interpolate/strip_relax.cpp
   src/interpolate/insert_scheduler.cpp
+  src/interpolate/local_relax.cpp
   src/interpolate/insert_generators.cpp
   src/interpolate/tension_surface.cpp
   src/interpolate/closed_contour_guide.cpp
@@ -537,6 +538,7 @@ add_executable(leadline_tests
   tests/strip_pipeline_test.cpp
   tests/isobath_invariant_test.cpp
   tests/insert_scheduler_test.cpp
+  tests/local_relax_test.cpp
   tests/param_schema_test.cpp
   tests/tension_surface_test.cpp
   tests/service_worker_test.cpp

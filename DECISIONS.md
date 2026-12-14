@@ -77,11 +77,15 @@ particular change: the policy is the change.
   split into #198 (measurers), #199 (derive *near*), #200 (local relaxation in the loop) and #201 (inverse
   reachability on frozen sites).
 
-**Known gap.** `InsertScheduler` inserts greedily with local Lawson repair, but each node keeps its proposal
-height until one global solve after the whole budget (`buildCanonicalEntry` → `solveTensionSurface`). The
-next candidate is therefore chosen on an unrelaxed surface, one extra node can flip a whole-chart solve
-(JP44MONC 10 m: 4093 → 4094 insertions, 1181 → 143 m at one control point), and the tension length scales
-with the chart-wide median edge. Moving relaxation into the insertion loop is product work.
+**Known gap (implemented behind a flag 2026-12-14, #200; the default still runs the global solve).**
+`InsertScheduler` inserts greedily with local Lawson repair, but each node keeps its proposal height until
+one global solve after the whole budget (`buildCanonicalEntry` → `solveTensionSurface`). The next candidate
+is therefore chosen on an unrelaxed surface, one extra node can flip a whole-chart solve (JP44MONC 10 m:
+4093 → 4094 insertions, 1181 → 143 m at one control point), and the tension length scales with the
+chart-wide median edge. `--sched-local-relax` now relaxes the touched neighbourhood after each insertion
+(inverse-distance Laplacian on the barrier-guarded 1-ring, synchronous sweeps, bracket clamp, originals
+pinned, relaxation length in metres) and skips the global solve. It is a control to be judged by #201;
+the frozen product default is unchanged until #161's two-artifact rule is met.
 
 **Public sources.** Local Delaunay repair by flips — Lawson (1977), as cited 2026-12-03. Relaxation of a
 minimum-curvature / tensioned surface by local iterative updates — Briggs, I. C. (1974), *Machine contouring

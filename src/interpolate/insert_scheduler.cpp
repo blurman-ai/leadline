@@ -317,17 +317,33 @@ void InsertScheduler::insert(const InsertCandidate &cand)
     refuse(taken, RejectReason::Geometry);
     return;
   }
-  commit(taken);
+  commit(taken, insertedNode);
   dropGroup(taken);
+  relaxTouched(insertedNode);
   repair(change);
 }
 
-// The winner is a node now: its slot's candidate is consumed, its identity is taken, the journal
-// records the insertion.
-void InsertScheduler::commit(const InsertCandidate &taken)
+// BRIEF §1.1 step 3: the insertion and its local Lawson repair are done, so the free heights of the
+// touched neighbourhood settle before the next candidate is proposed on this surface.
+void InsertScheduler::relaxTouched(int seed)
+{
+  if (!params_.localRelax || seed < 0)
+  {
+    return;
+  }
+  LocalRelaxer relaxer(mesh_, quant_, brackets_, originalNodeCount_);
+  const LocalRelaxParams relaxing{params_.localRelaxRadiusM, params_.localRelaxSweeps};
+  accumulateRelaxStats(stats_.relax, relaxer.relax(seed, relaxing));
+}
+
+// The winner is a node now: its slot's candidate is consumed, its identity is taken, its chart bracket
+// and the journal record the insertion.
+void InsertScheduler::commit(const InsertCandidate &taken, int node)
 {
   ownerSerial_[static_cast<std::size_t>(taken.owner)] = 0;
   ownerSerial_.resize(static_cast<std::size_t>(mesh_.faceCount()), 0);
+  brackets_.resize(static_cast<std::size_t>(node) + 1);
+  brackets_[static_cast<std::size_t>(node)] = NodeBracket{true, taken.bracketLo, taken.bracketHi};
   const Key key = keyOf(taken.point.p);
   taken_.insert(key);
   grid_.add(taken.point.p);

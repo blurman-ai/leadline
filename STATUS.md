@@ -9,7 +9,8 @@ _Updated: 2026-12-09._
 > **2026-12-14 (author):** end goal and surface model fixed in BRIEF §0.1/§1.1 (DECISIONS 2026-12-14):
 > correct and beautiful isobaths on a real chart; insert one point → local re-triangulation → local
 > relaxation, greedily. The 2026-12-03 greedy-relaxation rejection is void as a shape verdict. The code
-> still relaxes globally after the whole budget; #195 is closed and split into #198–#201. Text below predates this.
+> relaxes in the loop only behind `--sched-local-relax` (#200, closed): the frozen default still solves
+> globally after the whole budget. #195 is closed and split into #198–#201. Text below predates this.
 
 ## Phase
 

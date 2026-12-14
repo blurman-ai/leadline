@@ -15,6 +15,7 @@
 #include "cdt.h"
 #include "cdt_input.h"
 #include "chart.h"
+#include "interpolate/local_relax.h"
 #include "interpolate/strip_common.h"
 #include "land_mask.h"
 #include "quantizer.h"
@@ -73,6 +74,12 @@ struct SchedulerParams
   // Experimental #195: piecewise-monotone positional warp of the Dean strip profile through local
   // sounding evidence. Off by default: enabling it is an experiment, never an implicit product promotion.
   bool profileWarp = false;
+  // #200 (opt-in, BRIEF §1.1 step 3): after each insertion and its local Lawson repair, relax the free
+  // heights of the touched neighbourhood and choose the next candidate on the relaxed surface. Off keeps
+  // the frozen default — proposal heights plus one global solve after the whole budget (#161).
+  bool localRelax = false;
+  double localRelaxRadiusM = 250.0; // relaxation length: neighbourhood radius in world metres
+  int localRelaxSweeps = 4;         // synchronous Jacobi sweeps per insertion
 };
 
 // Resolution score of a face: how far it exceeds the chart's own local scale.
@@ -185,6 +192,7 @@ struct SchedulerStats
   int groupDropped = 0;                           // group members beyond the first, never executed
   std::array<int, kRejectReasonCount> rejected{}; // by RejectReason
   int pending = 0;                                // live candidates left in the queue when the run stopped
+  LocalRelaxStats relax;                          // #200 in-loop relaxation (zero when the flag is off)
 };
 
 // Chart-visible defect one insertion removes at `p` on the live face: the isobath displacement of the
@@ -224,6 +232,9 @@ public:
   [[nodiscard]] int originalNodeCount() const { return originalNodeCount_; }
   [[nodiscard]] const SchedulerStats &stats() const { return stats_; }
   [[nodiscard]] const std::vector<AuditRow> &audit() const { return audit_; }
+  // Chart bracket per node index (#200): the free nodes' bracket after the in-loop relaxation. The
+  // pinned chart prefix holds ok=false entries.
+  [[nodiscard]] const std::vector<NodeBracket> &nodeBrackets() const { return brackets_; }
 
 private:
   using Key = std::pair<std::int64_t, std::int64_t>;
@@ -251,7 +262,8 @@ private:
   void admit(const InsertCandidate &cand);
   void refuse(const InsertCandidate &cand, RejectReason reason);
   void refuseAt(const Proposal &proposal, InsertKind kind, int face);
-  void commit(const InsertCandidate &taken);
+  void commit(const InsertCandidate &taken, int node);
+  void relaxTouched(int seed);
   void invalidate(int face);
   void dropGroup(const InsertCandidate &cand);
   void repair(const TopologyChange &change);
@@ -273,6 +285,7 @@ private:
   std::map<Key, std::uint64_t> invalidated_; // identity -> serial of the invalidated candidate
   std::vector<InsertCandidate> candidates_;  // by serial - 1
   std::vector<std::uint64_t> ownerSerial_;   // face -> serial of its live candidate, 0 none
+  std::vector<NodeBracket> brackets_;        // node -> chart bracket of an inserted vertex (#200)
   std::priority_queue<Entry, std::vector<Entry>, EntryLess> heap_;
   std::vector<AuditRow> audit_;
   SchedulerStats stats_;
