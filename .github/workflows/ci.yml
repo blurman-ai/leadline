@@ -257,7 +257,6 @@ jobs:
           exit "$rc"
 
   coverage:
-  coverage:
     name: Coverage gate (lcov, src/ only)
     runs-on: ubuntu-24.04
     # Parallel with build / static-analysis. Mirrors local scripts/check_coverage.sh.
