@@ -4,7 +4,7 @@
 #include <utility>
 
 #include "geomorph/wall_zdouble.h"
-#include "stage4.h"
+#include "stage4_mesh.h"
 
 namespace leadline
 {

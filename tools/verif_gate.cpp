@@ -29,6 +29,7 @@
 #include "quantizer.h"
 #include "seabed_verif.h"
 #include "stage4.h"
+#include "stage4_sampler.h"
 #include "tin_field.h"
 #include "truth_field.h"
 

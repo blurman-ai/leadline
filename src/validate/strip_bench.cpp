@@ -18,6 +18,7 @@
 #include "geomorph/contour_graph.h"
 #include "geomorph/feature_support.h"
 #include "geomorph/segment_index.h"
+#include "stage4.h"
 
 namespace leadline
 {

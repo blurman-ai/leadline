@@ -2,28 +2,12 @@
 
 #include "cdt_input.h"
 #include "chart_ops.h"
-#include "dcel.h"
-#include "geomorph/wall_zdouble.h"
-#include "interpolate/aniso_estimator.h"
-#include "point.h"
-#include "quantizer.h"
-#include "tin_field.h"
-#include "truth_field.h"
+#include "stage4_mesh.h"
 
 namespace leadline
 {
 
-// Assembled Stage-4 surface: CDT-TIN + DCEL + anisotropic field + quantizer + source
-// sparse chart. Single source for CLI stage4 and viewer — so measured and displayed
-// surfaces are the same (passive data carrier).
-struct Stage4Mesh
-{
-  TinField tin;
-  Dcel dcel;
-  AnisoField af;
-  Quantizer quant;
-  SparseChart chart;
-};
+class TruthField;
 
 // Build Stage4Mesh from held-out truth (deterministically). Truth — only for extracting
 // sparse chart (contours/soundings), not as surface input. targetScaleDenom>0 decimates
@@ -45,11 +29,5 @@ struct Stage4Mesh
 // quant/chart are passed through unchanged (same chart, denser mesh) -- so a "before" and "after"
 // mesh built this way are directly comparable (103 upscale-audit observability contract).
 [[nodiscard]] Stage4Mesh buildMeshFromCdtInput(CdtInput in, const Quantizer &quant, const SparseChart &chart);
-
-// Stage-4 geomorph depth at face in point q: for faces incident to wall, maintains depth to wall
-// (vertical fault, 054 — sharp discontinuity is physical, seam = wall itself), else anisotropic estimate.
-// Single sampler for grid export (CLI stage4) and viewer — displayed and measured surfaces match.
-// wf = buildWallField(mesh.dcel, mesh.tin) (build once).
-[[nodiscard]] double geomorphDepthAt(const Stage4Mesh &mesh, const WallField &wf, int face, Point q);
 
 } // namespace leadline

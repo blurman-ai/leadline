@@ -44,6 +44,7 @@
 
 #include "geomorph/wall_zdouble.h"
 #include "interpolate/sample.h"
+#include "stage4_sampler.h"
 #include "validate/lab_scene.h"
 #include "validate/point_probe.h"
 

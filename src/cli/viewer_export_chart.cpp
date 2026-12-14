@@ -13,7 +13,7 @@
 #include "export/viewer_json.h"
 #include "interpolate/aniso_estimator.h"
 #include "quantizer.h"
-#include "stage4.h"
+#include "stage4_mesh.h"
 #include "tin_field.h"
 #include "truth_field.h"
 

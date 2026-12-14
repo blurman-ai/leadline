@@ -1,5 +1,3 @@
-#include "stage4.h"
-
 #include <cstdio>
 #include <exception>
 #include <fstream>
@@ -13,6 +11,7 @@
 #include "interpolate/sample.h"
 #include "point.h"
 #include "seabed.h"
+#include "stage4_sampler.h"
 #include "truth_field.h"
 #include "validate/error_metrics.h"
 

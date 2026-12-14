@@ -66,7 +66,7 @@
 #include "params/param_schema.h"
 #include "params/provenance.h"
 #include "quantizer.h"
-#include "stage4.h"
+#include "stage4_mesh.h"
 #include "validate/iso_eye.h"
 #include "validate/strip_bench.h"
 

@@ -1,6 +1,7 @@
 #include "cli/display_mesh.h"
 
 #include "interpolate/aniso_estimator.h"
+#include "stage4.h"
 
 namespace leadline::cli
 {

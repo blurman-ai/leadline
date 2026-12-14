@@ -18,7 +18,6 @@
 #include "interpolate/aniso_estimator.h"
 #include "quantizer.h"
 #include "seabed.h"
-#include "stage4.h"
 #include "truth_field.h"
 
 using namespace leadline;

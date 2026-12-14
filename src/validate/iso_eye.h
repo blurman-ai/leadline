@@ -8,7 +8,7 @@
 #include "contour_types.h"
 #include "geomorph/wall_zdouble.h"
 #include "interpolate/hormann_profile.h"
-#include "stage4.h"
+#include "stage4_mesh.h"
 
 namespace leadline
 {

@@ -11,6 +11,7 @@
 #include "geomorph/feature_support.h"
 #include "io_util.h"
 #include "quantizer.h"
+#include "stage4.h"
 #include "validate/faces_csv.h"
 
 namespace leadline

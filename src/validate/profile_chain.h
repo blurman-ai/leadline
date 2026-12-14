@@ -6,7 +6,7 @@
 #include "dcel.h"
 #include "point.h"
 #include "quantizer.h"
-#include "stage4.h"
+#include "stage4_mesh.h"
 #include "tin_field.h"
 
 namespace leadline

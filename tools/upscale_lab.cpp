@@ -43,6 +43,7 @@
 #include "interpolate/sample.h"
 #include "seabed.h"
 #include "stage4.h"
+#include "stage4_sampler.h"
 #include "tin_field.h"
 #include "truth_field.h"
 #include "validate/error_metrics.h"

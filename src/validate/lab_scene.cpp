@@ -6,6 +6,7 @@
 #include "quantizer.h"
 #include "seabed.h"
 #include "seabed_verif.h"
+#include "stage4.h"
 #include "truth_field.h"
 
 namespace leadline

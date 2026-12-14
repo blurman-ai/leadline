@@ -4,7 +4,7 @@
 
 #include "chart.h"
 #include "geomorph/feature_label.h"
-#include "stage4.h"
+#include "stage4_mesh.h"
 
 namespace leadline
 {

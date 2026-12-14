@@ -22,7 +22,7 @@
 #include "land_mask.h"
 #include "predicates.h"
 #include "quantizer.h"
-#include "stage4.h"
+#include "stage4_sampler.h"
 #include "tin_field.h"
 #include "validate/surface_diag.h"
 

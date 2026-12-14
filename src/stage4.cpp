@@ -6,7 +6,10 @@
 #include "cdt.h"
 #include "cdt_input.h"
 #include "chart_ops.h"
+#include "geomorph/wall_zdouble.h"
+#include "interpolate/aniso_estimator.h"
 #include "seabed.h"
+#include "stage4_sampler.h"
 
 namespace leadline
 {

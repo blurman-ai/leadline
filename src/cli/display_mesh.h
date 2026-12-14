@@ -1,6 +1,6 @@
 #pragma once
 
-#include "stage4.h"
+#include "stage4_mesh.h"
 #include "truth_field.h"
 
 namespace leadline::cli

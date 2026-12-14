@@ -15,7 +15,7 @@
 #include "interpolate/strip_relax.h"
 #include "interpolate/tension_surface.h"
 #include "quantizer.h"
-#include "stage4.h"
+#include "stage4_mesh.h"
 #include "truth_field.h"
 #include "validate/iso_eye.h"
 

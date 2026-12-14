@@ -11,7 +11,7 @@
 #include "geomorph/feature_support.h"
 #include "interpolate/aniso_estimator.h"
 #include "interpolate/sample.h"
-#include "stage4.h"
+#include "stage4_sampler.h"
 #include "tin_field.h"
 #include "validate/point_probe.h"
 #include "validate/surface_diag.h"

@@ -15,6 +15,8 @@
 #include "geomorph/flat_correct.h"
 #include "interpolate/refine.h"
 #include "interpolate/sample.h"
+#include "stage4.h"
+#include "stage4_sampler.h"
 #include "tin_field.h"
 #include "validate/surface_diag.h"
 #include "validate/upscale_audit.h"

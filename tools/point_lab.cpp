@@ -23,7 +23,7 @@
 #include "interpolate/sample.h"
 #include "interpolate/strip_common.h"
 #include "quantizer.h"
-#include "stage4.h"
+#include "stage4_sampler.h"
 #include "tin_field.h"
 #include "truth_field.h"
 #include "validate/iso_eye.h"

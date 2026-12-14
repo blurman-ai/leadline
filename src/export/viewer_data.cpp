@@ -24,6 +24,7 @@
 #include "geomorph/slope.h"
 #include "geomorph/wall_zdouble.h"
 #include "interpolate/sample.h"
+#include "stage4_sampler.h"
 
 namespace leadline
 {

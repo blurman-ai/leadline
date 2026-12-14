@@ -10,6 +10,7 @@
 
 #include "geomorph/slope.h"
 #include "interpolate/sample.h"
+#include "stage4_sampler.h"
 
 namespace leadline
 {

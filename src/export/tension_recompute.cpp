@@ -17,6 +17,7 @@
 #include "land_mask.h"
 #include "params/param_schema.h"
 #include "predicates.h"
+#include "stage4.h"
 #include "validate/strip_bench.h"
 
 namespace leadline

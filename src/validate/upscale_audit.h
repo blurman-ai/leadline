@@ -6,7 +6,7 @@
 
 #include "cdt_input.h"
 #include "interpolate/refine.h"
-#include "stage4.h"
+#include "stage4_mesh.h"
 #include "tin_field.h"
 #include "validate/geometry_snapshot.h"
 

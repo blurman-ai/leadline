@@ -13,7 +13,7 @@
 #include "interpolate/strip_relax.h"
 #include "interpolate/tension_surface.h"
 #include "params/provenance.h"
-#include "stage4.h"
+#include "stage4_mesh.h"
 #include "tin_field.h"
 
 namespace leadline

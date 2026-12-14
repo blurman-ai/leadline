@@ -26,6 +26,7 @@
 #include "interpolate/sample.h"
 #include "quantizer.h"
 #include "seabed.h"
+#include "stage4.h"
 #include "truth_field.h"
 #include "validate/lab_scene.h"
 

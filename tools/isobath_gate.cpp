@@ -30,7 +30,7 @@
 #include "interpolate/hormann_profile.h"
 #include "point.h"
 #include "quantizer.h"
-#include "stage4.h"
+#include "stage4_mesh.h"
 #include "tin_field.h"
 #include "truth_field.h"
 #include "validate/iso_eye.h"

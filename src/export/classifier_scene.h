@@ -1,7 +1,7 @@
 #pragma once
 
 #include "debug/probe.h"
-#include "stage4.h"
+#include "stage4_mesh.h"
 
 namespace leadline
 {

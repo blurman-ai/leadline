@@ -15,6 +15,7 @@
 #include "quantizer.h"
 #include "seabed.h"
 #include "stage4.h"
+#include "stage4_sampler.h"
 #include "test_harness.h"
 #include "tin_field.h"
 #include "truth_field.h"

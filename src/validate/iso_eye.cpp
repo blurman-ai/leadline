@@ -7,6 +7,7 @@
 #include "cdt.h"
 #include "contour_generalize.h"
 #include "interpolate/sample.h"
+#include "stage4_sampler.h"
 
 namespace leadline
 {

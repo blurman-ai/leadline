@@ -41,6 +41,7 @@
 #include "seabed.h"
 #include "sounding.h"
 #include "stage4.h"
+#include "stage4_sampler.h"
 #include "truth_field.h"
 #include "validate/faces_csv.h"
 #include "validate/label_components.h"

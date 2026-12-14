@@ -10,7 +10,7 @@
 #include "interpolate/aniso_estimator.h"
 #include "interpolate/hormann_profile.h"
 #include "point.h"
-#include "stage4.h"
+#include "stage4_mesh.h"
 #include "truth_field.h"
 #include "validate/geometry_snapshot.h"
 #include "validate/iso_eye.h"
