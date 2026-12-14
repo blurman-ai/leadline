@@ -1,0 +1,15 @@
+# #205 blind-pass population: the twelve held-out pairs of the frozen #167 split (corpus/holdout.txt).
+# Two coarse charts are new (NO3B1208, JP44MONC); five are the tune charts with a different truth cell,
+# whose surface (hence shape metrics) is identical to the tune row — recorded, not claimed as independent.
+NO3B1208__NO5D1211
+NO3B1208__NO5D1311
+NO3B1208__NO5E1209
+JP44MONC__JP54MONC
+JP44MONC__JP54MOND
+JP34NC8G__JP54NC8J
+GR3CFQQK__GR5QQK08
+GR4APP12__GR5V6K03
+AU439145__AU5HAS01
+AU439145__AU5HIN01
+US3EC08M__US5BALAE
+US3EC08M__US5BALAF

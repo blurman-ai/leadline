@@ -1247,6 +1247,16 @@ struct SolveHeights
   double effPower = 1.0;
 };
 
+// Diagnostic (LL_DIAG env): the global tension length of this solve and the mesh edge it is derived from.
+void reportTensionLength(const TensionSurfaceParams &p, const CotanGraph &g, double lt)
+{
+  if (std::getenv("LL_DIAG") == nullptr)
+  {
+    return;
+  }
+  std::fprintf(stderr, "DIAG tension L_t=%.2f m medianEdgeM=%.2f m scale=%.2f\n", lt, g.medianEdgeM, p.tensionScale);
+}
+
 void solveFieldInSpace(const GeomorphCtx &gctx, const CotanGraph &g, const SolveHeights &h, TensionSurfaceResult &out)
 {
   const std::vector<double> &zP1 = *h.zP1;
@@ -1271,6 +1281,7 @@ void solveFieldInSpace(const GeomorphCtx &gctx, const CotanGraph &g, const Solve
   g2.effPower = effPower;
   addHeightEvidenceGuidance(g2, g, zWorkInit, out, fc);
   const double lt = std::max(1.0, p.tensionScale * g.medianEdgeM);
+  reportTensionLength(p, g, lt);
   const TensionSolveCfg cfg{&zeroCurv, &fc.diag, &fc.rhs, origN, 1.0 / (lt * lt), p.pcgIters};
   out.stats.pcgItersRun = solveTensionPcg(g, cfg, out.input.depth);
   transformPowerSpace(out.input.depth, zP1, origN, effPower, true);

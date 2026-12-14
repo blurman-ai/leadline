@@ -417,3 +417,23 @@ scattered-data). Verdict: **PLANNED — research on the v2 synthetic surface onl
   1-ring baseline on the beyond-ring feature, or regresses any smooth stratum → REJECTED, recorded.
 - Check sounding: the #138 battery (to be built as a lab-only integration-scale knob on the gradient/
   direction builder, exercised via `point_probe`/`point_lab`, never production — the #136/#122 pattern).
+
+## Tension length as a chart constant (#205 — the product default's `tensionScale`)
+
+- **Verdict: WRONG SHAPE, not wrong value.** `L_t = tensionScale × medianEdgeM` is one global scalar per
+  solve; the quantity that governs how much a tension change does is the **local** bracket-strip width
+  `w(x)`. Промер (#205, `backlog/glm/205/LEDGER.md`, 11 variants × 5 #167 tune charts + 12 hold-out pairs,
+  `iso_quality` #198+#199 + frozen whole-chart direction-1 sample):
+  - base vs `ts = 10`, mean |Δdev| by local width bin 0–250 m … > 5 km: GR4APP12 `1/3/6/18/32` m,
+    JP34NC8G `0/2/7/24/70/107` m; 75–92 % of the total change above the chart's bracketed p50; the
+    *relative* effect rises too (GR4APP12 0.02 → 0.27 of the sample's own deviation, JP34NC8G 0.01 → 0.26).
+  - chart constants do not order it: largest mean gain (JP34NC8G −20 % at ts10) and largest worst-case
+    damage (GR4APP12 `d0` max 799 → 1208 m) on adjacent `medianEdge` (121.5 vs 83.0 m); largest
+    `medianEdge` (US3EC08M 317 m) is the least sensitive.
+  - the two #201 sites want `L_t/w` 0.097 (GR4APP12 bend, passing ts 2.5) and 0.080 (JP44MONC shelf, best
+    available) — one band, while the chart averages differ by 1.8×. A constant `c ≈ 0.08` is therefore
+    consistent but unverified (the JP44 shelf site never passes at any tested setting).
+- **Do not tune the global scalar further.** One chart-derived global rule (R3 here) clears the two new
+  hold-out charts and regresses two tuned ones; the shape of the control is the problem. Next step: per-vertex
+  `L_t(x) ∝ w(x)`, ticket #206.
+- **Status:** the product default keeps `tensionScale = 2.5` until #206 plus a #161 promotion report.

@@ -1,0 +1,8 @@
+# #205 sensitivity sweep population: the five coarse charts of the frozen #167 TUNE split
+# (corpus/tune.txt). One representative pair per chart; --iso-records are not used, so the truth cell
+# only supplies the bench's unused truth-isobath rows.
+GR4APP12__GR5V6K02
+GR3CFQQK__GR5QQK01
+US3EC08M__US5BALAD
+JP34NC8G__JP54NC8H
+AU439145__AU5CPT01

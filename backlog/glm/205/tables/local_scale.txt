@@ -1,0 +1,50 @@
+### GR4APP12__GR5V6K02: n=18410  local strip width p50=1841 m
+  worst d1: base dev=690.1 m at (710,5761) width=5224 m | ts10 dev=682.9 m at (710,5761) width=5224 m
+  width bin (m) | n | mean dev base | mean dev ts10 | mean |dDev|
+      0-  250 |    27 |         38.2 |         38.3 |          0.7
+    250-  500 |   217 |         39.7 |         40.5 |          3.3
+    500- 1000 |  2784 |         89.6 |         89.3 |          6.0
+   1000- 2000 |  6921 |        123.9 |        119.7 |         17.5
+   2000- 5000 |  6667 |        130.4 |        115.4 |         31.8
+   5000-99999 |  1794 |        130.6 |        130.0 |         25.0
+  share of the total |dDev| sitting above the chart's p50 width: 65.0%
+### JP34NC8G__JP54NC8H: n=35166  local strip width p50=3946 m
+  worst d1: base dev=3746.5 m at (33850,12758) width=15413 m | ts10 dev=3013.5 m at (31080,36992) width=2992 m
+  width bin (m) | n | mean dev base | mean dev ts10 | mean |dDev|
+      0-  250 |   601 |         61.1 |         62.2 |          2.0
+    250-  500 |  1584 |        141.1 |        168.4 |         32.8
+    500- 1000 |  4227 |        194.5 |        191.6 |         13.1
+   1000- 2000 |  4106 |        321.6 |        292.4 |         42.8
+   2000- 5000 | 10549 |        432.7 |        390.7 |         60.3
+   5000-99999 | 14099 |        529.9 |        360.4 |        218.0
+  share of the total |dDev| sitting above the chart's p50 width: 77.0%
+### US3EC08M__US5BALAD: n=68188  local strip width p50=2312 m
+  worst d1: base dev=19225.1 m at (39120,288043) width=19576 m | ts10 dev=19224.0 m at (39120,288043) width=19576 m
+  width bin (m) | n | mean dev base | mean dev ts10 | mean |dDev|
+      0-  250 |  3966 |         22.4 |         22.4 |          0.0
+    250-  500 |  4612 |         84.1 |         84.0 |          0.3
+    500- 1000 |  7281 |        179.8 |        177.6 |          3.4
+   1000- 2000 | 14422 |        317.8 |        316.5 |         11.8
+   2000- 5000 | 25964 |        524.8 |        516.5 |         29.9
+   5000-99999 | 11943 |       1775.9 |       1761.9 |         37.8
+  share of the total |dDev| sitting above the chart's p50 width: 31.6%
+### AU439145__AU5CPT01: n=109747  local strip width p50=1141 m
+  worst d1: base dev=2867.9 m at (27681,53645) width=5004 m | ts10 dev=2867.9 m at (27681,53645) width=5004 m
+  width bin (m) | n | mean dev base | mean dev ts10 | mean |dDev|
+      0-  250 | 11639 |         38.4 |         38.1 |          0.5
+    250-  500 | 19159 |         69.7 |         69.6 |          2.9
+    500- 1000 | 21027 |        140.7 |        142.3 |         11.2
+   1000- 2000 | 29167 |        189.4 |        187.6 |         18.2
+   2000- 5000 | 23779 |        202.1 |        194.5 |         17.7
+   5000-99999 |  4976 |        354.7 |        351.4 |          3.6
+  share of the total |dDev| sitting above the chart's p50 width: 34.6%
+### GR3CFQQK__GR5QQK01: n=44837  local strip width p50=1774 m
+  worst d1: base dev=10977.8 m at (29390,111320) width=5549 m | ts10 dev=10977.8 m at (29390,111320) width=5549 m
+  width bin (m) | n | mean dev base | mean dev ts10 | mean |dDev|
+      0-  250 |  5841 |         13.2 |         13.1 |          0.1
+    250-  500 |  3211 |         54.3 |         54.3 |          0.9
+    500- 1000 |  5612 |         93.5 |         94.3 |          2.8
+   1000- 2000 |  9236 |         89.2 |         89.8 |          5.0
+   2000- 5000 |  8595 |         81.2 |         81.1 |          2.0
+   5000-99999 | 12342 |        128.8 |        128.1 |          2.8
+  share of the total |dDev| sitting above the chart's p50 width: 44.2%

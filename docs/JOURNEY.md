@@ -3240,3 +3240,21 @@ negative belongs to the current allocation/integration path, not yet to the mono
   true residual of the *holdout* solve (the second `DIAG pcg` line; the first belongs to the guard solve on
   the full chart); re-take baseline and variant at a longer cap; distrust a gain whose parts are each losses.
   Rule written down in DECISIONS 2026-12-13.
+
+## 2026-12-14 — #205: "no constant exists" was one comparison away from "one constant might"
+
+- **What was claimed first.** After the corpus sweep the write-up said the two #201 sites (GR4APP12's bend,
+  JP44MONC's shelf) sit at "opposite ends" of the local strip width and therefore *no* constant
+  `L_t/w` can serve both — the local-field conclusion, but stated one step too strong.
+- **What caught it.** The blind critic's second call, asked to attack the claim, listed "the site local
+  widths are computable now from `rec.tsv`" as a follow-up that was decidable from disk. Done: GR4APP12's
+  bend sits at 2135 m local width with a passing `L_t` of 207.5 m (ratio 0.097), JP44MONC's shelf at
+  10 531 m with its best `L_t` 841 m (ratio 0.080) — one band, not two ends. The claim became "a constant
+  `c ≈ 0.08` is consistent with the site data but unverified, because the JP44 shelf never passes at any
+  tested setting", and the follow-up ticket #206 got a concrete starting value.
+- **Second miss, same call.** The crop-gate table had AU439145's `hinge` row marked `P` (the *unexcused
+  break* column) where `iso_quality` prints `FAIL(maxStickTurn)`; the table is now generated from the TSV
+  instead of typed. Both misses are the same failure mode: a column read by position in a file whose header
+  had changed (an extra `n1` field shifted every value by one for part of the session).
+- **Lesson recorded.** A comparison that decides a verdict ("opposite ends") gets computed and printed, not
+  inferred from a chart average; and a table pasted into a ledger is regenerated from its TSV by a script.
