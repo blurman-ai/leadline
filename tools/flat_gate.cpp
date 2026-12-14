@@ -11,7 +11,6 @@
 #include "cdt_input.h"
 #include "chart_reader.h"
 #include "geomorph/flat_correct.h"
-#include "point.h"
 #include "tin_build.h"
 
 using namespace leadline;
@@ -22,10 +21,10 @@ namespace
 // Print one triangulation: 'TAG nv nf flat', nv lines "x y depth", nf lines "a b c isFlat".
 void emit(const char *tag, const TinField &tin, const SparseChart &chart)
 {
-  const std::vector<Point> &v = tin.ct.mesh.vertices;
+  const auto &v = tin.ct.mesh.vertices;
   const std::vector<Triangle> &t = tin.ct.mesh.triangles;
   std::printf("%s %zu %zu %d\n", tag, v.size(), t.size(), flatFaceCount(tin));
-  for (const Point &p : v)
+  for (const auto &p : v)
   {
     const double wx = chart.originX + static_cast<double>(p.x) / chart.scaleX;
     const double wy = chart.originY + static_cast<double>(p.y) / chart.scaleY;

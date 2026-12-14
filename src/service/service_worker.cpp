@@ -13,6 +13,7 @@
 
 #include "cdt.h"
 #include "cdt_input.h"
+#include "chart_quantizer.h"
 #include "chart_reader.h"
 #include "export/probe_json.h"
 #include "export/tension_recompute.h"
@@ -329,7 +330,7 @@ void addIsobaths(SceneProbe &probe, const std::vector<IsoLevel> &isobaths, const
 std::string sceneJson(const ServiceWorker::SolveRecord &record)
 {
   const SparseChart &chart = record.chart;
-  const Quantizer q(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
+  const Quantizer q = quantizerFromChart(chart);
   SceneProbe probe;
   {
     const auto st = probe.stage("chart");

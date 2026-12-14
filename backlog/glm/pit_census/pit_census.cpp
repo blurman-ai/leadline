@@ -33,6 +33,7 @@
 #include <string>
 #include <vector>
 
+#include "chart_quantizer.h"
 #include "chart_reader.h"
 #include "dcel_ops.h"
 #include "densify.h"
@@ -41,7 +42,6 @@
 #include "interpolate/sample.h"
 #include "interpolate/strip_common.h"
 #include "land_mask.h"
-#include "quantizer.h"
 
 using namespace leadline;
 
@@ -391,7 +391,7 @@ int main(int argc, char **argv)
   const surface::SurfaceMethod method = parseSurface(args.surface);
 
   SparseChart chart = readChart(args.chartPath);
-  const Quantizer quant(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
+  const Quantizer quant = quantizerFromChart(chart);
 
   SurfaceParams params;
   SurfaceBuild b = buildSurface(chart, method, params);

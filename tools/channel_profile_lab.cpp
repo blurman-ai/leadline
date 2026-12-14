@@ -35,7 +35,6 @@
 #include <vector>
 
 #include "geomorph/skeleton.h"
-#include "point.h"
 #include "seabed_verif.h"
 #include "tin_face.h"
 #include "validate/face_set.h"
@@ -262,7 +261,7 @@ void runBlockP(const std::vector<StationRow> &rows, const Args &args)
 
 Vec2 worldFaceCentroid(const Stage4Mesh &mesh, int face)
 {
-  const Point c = faceCentroid(mesh.tin, face);
+  const auto c = faceCentroid(mesh.tin, face);
   return {mesh.quant.toWorldX(c.x), mesh.quant.toWorldY(c.y)};
 }
 

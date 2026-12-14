@@ -13,7 +13,6 @@
 #include "chart_reader.h"
 #include "geomorph/flat_correct.h"
 #include "interpolate/refine.h"
-#include "point.h"
 #include "tin_build.h"
 
 using namespace leadline;
@@ -25,7 +24,7 @@ namespace
 // origV — count of original vertices (index >= origV → Steiner, plotter colors separately).
 void emit(const char *tag, const TinField &tin, const SparseChart &chart, int origV)
 {
-  const std::vector<Point> &v = tin.ct.mesh.vertices;
+  const auto &v = tin.ct.mesh.vertices;
   const std::vector<Triangle> &t = tin.ct.mesh.triangles;
   std::printf("%s %zu %zu %d %d\n", tag, v.size(), t.size(), flatFaceCount(tin), origV);
   for (std::size_t i = 0; i < v.size(); ++i)

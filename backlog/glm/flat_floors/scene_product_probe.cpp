@@ -13,11 +13,11 @@
 #include <string>
 #include <vector>
 
+#include "chart_quantizer.h"
 #include "cli/display_mesh.h"
 #include "dcel.h"
 #include "densify.h"
 #include "interpolate/sample.h"
-#include "quantizer.h"
 #include "seabed_sampling.h"
 #include "stage4.h"
 
@@ -89,7 +89,7 @@ int main(int argc, char **argv)
   // Exactly the viewer-export chart: levels {5,10,15,20}, soundingStep 10, thinning 3125, quay wall.
   const Stage4Mesh mesh = buildStage4Mesh(truth, 3125.0);
   const SparseChart &chart = mesh.chart;
-  const Quantizer quant(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
+  const Quantizer quant = quantizerFromChart(chart);
 
   std::size_t contourSegs = 0;
   for (const Contour &c : chart.contours)

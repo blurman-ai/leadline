@@ -18,13 +18,13 @@
 #include <utility>
 #include <vector>
 
+#include "chart_quantizer.h"
 #include "chart_reader.h"
 #include "densify.h"
 #include "geomorph/contour_graph.h"
 #include "interpolate/hormann_profile.h"
 #include "interpolate/insert_generators.h"
 #include "interpolate/sample.h"
-#include "quantizer.h"
 #include "seabed.h"
 #include "seabed_sampling.h"
 #include "stage4.h"
@@ -199,7 +199,7 @@ SceneData loadScene(const Args &a)
   else
   {
     out.chart = readChart(a.chartPath);
-    out.quant = Quantizer(out.chart.scaleX, out.chart.scaleY, out.chart.originX, out.chart.originY);
+    out.quant = quantizerFromChart(out.chart);
   }
   out.naive = buildSurface(out.chart, surface::SurfaceMethod::Naive, SurfaceParams{});
   out.canonical = buildSurface(out.chart, surface::SurfaceMethod::Canonical, SurfaceParams{});

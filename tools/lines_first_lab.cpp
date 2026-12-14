@@ -6,11 +6,11 @@
 #include <string>
 #include <vector>
 
+#include "chart_quantizer.h"
 #include "chart_reader.h"
 #include "geomorph/contour_graph.h"
 #include "geomorph/contour_morph.h"
 #include "geomorph/sounding_constraint.h"
-#include "quantizer.h"
 #include "validate/strip_bench.h"
 
 using namespace leadline;
@@ -156,7 +156,7 @@ void writeCoverage(std::ofstream &f, const char *name, const std::vector<Segment
 
 void writeSoundingPoints(std::ofstream &f, const SparseChart &chart, const StripFrame &frame, double zStar)
 {
-  const Quantizer q(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
+  const Quantizer q = quantizerFromChart(chart);
   for (const Sounding &s : chart.soundings)
   {
     if (s.role != SoundingRole::Cartographic)
@@ -232,7 +232,7 @@ int main(int argc, char **argv)
     return 1;
   }
   const double fraction = (holdout - l1) / (l2 - l1);
-  const Quantizer quant(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
+  const Quantizer quant = quantizerFromChart(chart);
   const HoldoutChart held = holdOutLevel(chart, holdout);
   const std::vector<Segment> l1segs = levelSegments(chart, l1);
   const std::vector<Segment> l2segs = levelSegments(chart, l2);

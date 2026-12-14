@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "chart_ops.h"
+#include "chart_quantizer.h"
 #include "dcel.h"
 #include "geomorph/contour_correspondence.h"
 #include "geomorph/flat_correct.h"
@@ -20,7 +21,6 @@
 #include "interpolate/hormann_profile.h"
 #include "interpolate/refine.h"
 #include "interpolate/strip_common.h"
-#include "quantizer.h"
 #include "tin_build.h"
 #include "tin_face.h"
 
@@ -474,7 +474,7 @@ StripRefineResult stripRefine(const TinField &tin, const CdtInput &in, const Spa
 {
   StripRefineResult res;
   startRefine(res, in, tin);
-  const Quantizer quant(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
+  const Quantizer quant = quantizerFromChart(chart);
   const LevelLines ll = buildLevelLines(chart);
   const double linkM = medianLinkM(in, quant);
   SpacingGrid grid(in.nodes, quant, std::max(linkM, 1.0));

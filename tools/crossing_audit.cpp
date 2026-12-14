@@ -12,10 +12,10 @@
 #include <utility>
 #include <vector>
 
+#include "chart_quantizer.h"
 #include "chart_reader.h"
 #include "depare_contour.h"
 #include "predicates.h"
-#include "quantizer.h"
 
 using namespace leadline;
 
@@ -136,7 +136,7 @@ ProvCount findCrossings(std::vector<TaggedSeg> &segs, const Quantizer &quant, bo
 int auditChart(const std::string &path, bool brief)
 {
   const SparseChart chart = readChart(path);
-  const Quantizer quant(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
+  const Quantizer quant = quantizerFromChart(chart);
   std::vector<TaggedSeg> segs = constraintSegs(chart);
   int printed = 0;
   if (!brief)

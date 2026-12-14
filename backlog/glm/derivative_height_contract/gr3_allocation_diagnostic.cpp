@@ -9,13 +9,13 @@
 
 #include "cdt.h"
 #include "cdt_input.h"
+#include "chart_quantizer.h"
 #include "chart_reader.h"
 #include "densify.h"
 #include "interpolate/insert_generators.h"
 #include "interpolate/insert_scheduler.h"
 #include "interpolate/strip_common.h"
 #include "interpolate/tension_surface.h"
-#include "quantizer.h"
 #include "tin_build.h"
 #include "tin_face.h"
 
@@ -378,7 +378,7 @@ int main(int argc, char **argv)
 {
   const std::string path = argc > 1 ? argv[1] : "data/enc/crossband/GR3CFQQK.chart";
   const SparseChart chart = readChart(path);
-  const Quantizer q(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
+  const Quantizer q = quantizerFromChart(chart);
   const CapsuleRegion region;
   const SoundingCheck a = checkSounding(chart, q, region.ax, region.ay, 26.0);
   const SoundingCheck b = checkSounding(chart, q, region.bx, region.by, 34.0);

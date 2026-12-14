@@ -11,6 +11,7 @@
 #include <string>
 #include <utility>
 
+#include "chart_quantizer.h"
 #include "geomorph/confidence.h"
 #include "interpolate/insert_generators.h"
 #include "land_mask.h"
@@ -367,7 +368,7 @@ void runScheduler(InsertScheduler &sched, const ChartEvidence &evidence, const S
     return;
   }
   const std::string diagBase = std::string(diagPrefix) + "." + std::to_string(diagCall++);
-  const Quantizer diagQ(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
+  const Quantizer diagQ = quantizerFromChart(chart);
   dumpFaceDiag(evidence, sched.mesh(), diagQ, diagBase + ".faces0.tsv");
   sched.run();
   dumpFaceDiag(evidence, sched.mesh(), diagQ, diagBase + ".faces1.tsv");
@@ -630,8 +631,7 @@ Stage4Mesh canonicalMesh(const SparseChart &chart, const CanonicalSurface &surfa
 {
   Dcel dcel = buildDcel(surface.tin.ct);
   AnisoField af = buildAnisoField(surface.tin, dcel, AnisoParams{});
-  return Stage4Mesh{surface.tin, std::move(dcel), std::move(af),
-                    Quantizer(chart.scaleX, chart.scaleY, chart.originX, chart.originY), chart};
+  return Stage4Mesh{surface.tin, std::move(dcel), std::move(af), quantizerFromChart(chart), chart};
 }
 
 } // namespace leadline

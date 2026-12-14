@@ -12,12 +12,12 @@
 
 #include "cdt.h"
 #include "cdt_input.h"
+#include "chart_quantizer.h"
 #include "chart_reader.h"
 #include "geomorph/merge_tree.h"
 #include "geomorph/thalweg.h"
 #include "interpolate/aniso_estimator.h"
 #include "interpolate/sample.h"
-#include "quantizer.h"
 #include "seabed.h"
 #include "seabed_sampling.h"
 #include "stage4.h"
@@ -122,8 +122,7 @@ Stage4Mesh meshFromChart(const SparseChart &chart)
   AnisoParams ap;
   ap.method = SurfaceMethod::CloughTocher;
   AnisoField af = buildAnisoField(tin, dcel, ap);
-  return Stage4Mesh{std::move(tin), std::move(dcel), std::move(af),
-                    Quantizer(chart.scaleX, chart.scaleY, chart.originX, chart.originY), chart};
+  return Stage4Mesh{std::move(tin), std::move(dcel), std::move(af), quantizerFromChart(chart), chart};
 }
 
 // World bbox from TIN vertices.

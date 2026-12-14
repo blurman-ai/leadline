@@ -21,13 +21,13 @@
 #include <vector>
 
 #include "cdt_input.h"
+#include "chart_quantizer.h"
 #include "chart_reader.h"
 #include "densify.h"
 #include "interpolate/insert_generators.h"
 #include "interpolate/insert_scheduler.h"
 #include "interpolate/strip_common.h"
 #include "land_mask.h"
-#include "quantizer.h"
 #include "tin_field.h"
 #include "validate/geometry_check.h"
 #include "validate/isobath_invariants.h"
@@ -244,7 +244,7 @@ int main(int argc, char **argv)
   {
     chart = readChart(args.chartPath);
   }
-  const Quantizer quant(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
+  const Quantizer quant = quantizerFromChart(chart);
   const auto t0 = std::chrono::steady_clock::now();
   const CdtInput in = cdtInputFromChart(chart);
   ChartEvidence evidence(chart, in, args.params);

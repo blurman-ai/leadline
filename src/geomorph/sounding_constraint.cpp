@@ -7,6 +7,7 @@
 #include <map>
 #include <utility>
 
+#include "chart_quantizer.h"
 #include "contour_tin.h"
 
 namespace leadline
@@ -23,7 +24,7 @@ double dist(const Vec2 &a, const Vec2 &b) { return std::hypot(a[0] - b[0], a[1] 
 
 SegPairs levelPairs(const SparseChart &chart, double level)
 {
-  const Quantizer q(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
+  const Quantizer q = quantizerFromChart(chart);
   SegPairs out;
   for (const Contour &c : chart.contours)
   {
@@ -410,7 +411,7 @@ bool soundingInsideStrip(const Sounding &s, const Quantizer &quant, const StripF
 void collectConstraints(const std::vector<MorphLine> &lines, const SparseChart &chart, const StripFrame &frame,
                         const SoundingConstraintParams &params, ConstraintWork &work)
 {
-  const Quantizer quant(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
+  const Quantizer quant = quantizerFromChart(chart);
   for (const Sounding &s : chart.soundings)
   {
     Vec2 p{};

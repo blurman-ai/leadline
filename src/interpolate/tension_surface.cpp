@@ -16,6 +16,7 @@
 
 #include "cdt.h"
 #include "chart_ops.h"
+#include "chart_quantizer.h"
 #include "dcel.h"
 #include "geomorph/bank_pit.h"
 #include "geomorph/segment_index.h"
@@ -28,7 +29,6 @@
 #include "land_mask.h"
 #include "log.h"
 #include "predicates.h"
-#include "quantizer.h"
 #include "tin_build.h"
 #include "tin_face.h"
 
@@ -1397,7 +1397,7 @@ TensionOdtCache prepareTensionMesh(const TinField &baseTin, const CdtInput &base
   cache.wallNodes = countWallNodes(cache.input);
   const int origN = static_cast<int>(baseIn.nodes.size());
   cache.originalNodes = origN;
-  const Quantizer q(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
+  const Quantizer q = quantizerFromChart(chart);
   const DensityField df = buildDensityField(baseIn.nodes, q, strip_detail::medianLinkM(baseIn, q));
   const std::vector<FreeSeed> seeds = seedWaterFreeNodes(baseTin, landFaceMask(baseTin, chart), df, q, params);
   cache.input.nodes.reserve(baseIn.nodes.size() + seeds.size());
@@ -1426,7 +1426,7 @@ TensionSurfaceResult solveTensionSurface(const TensionOdtCache &cache, const Tin
   out.stats.wallNodes = cache.wallNodes;
   if (cache.freeNodes > 0)
   {
-    const Quantizer q(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
+    const Quantizer q = quantizerFromChart(chart);
     GeomorphCtx gctx{&baseTin, &chart, &q, &params};
     gctx.sourceHeightEvidence = &cache.heightEvidence;
     AxisCorridor corridor;

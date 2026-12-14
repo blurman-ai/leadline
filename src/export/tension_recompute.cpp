@@ -8,6 +8,7 @@
 #include <sstream>
 #include <stdexcept>
 
+#include "chart_quantizer.h"
 #include "chart_reader.h"
 #include "contour_tin.h"
 #include "densify.h"
@@ -460,7 +461,7 @@ SparseChart cropChart(const SparseChart &chart, double x0, double y0, double x1,
   dst.scaleY = chart.scaleY;
   dst.originX = chart.originX;
   dst.originY = chart.originY;
-  const Quantizer q(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
+  const Quantizer q = quantizerFromChart(chart);
   const std::array<double, 4> box{std::min(x0, x1), std::min(y0, y1), std::max(x0, x1), std::max(y0, y1)};
   const GridBox gridBox = makeGridBox(q, box);
   cropContours(chart, gridBox, dst);

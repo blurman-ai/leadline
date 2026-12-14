@@ -4,6 +4,7 @@
 
 #include "cdt.h"
 #include "cdt_input.h"
+#include "chart_quantizer.h"
 #include "chart_reader.h"
 #include "cli/strip_scene.h"
 #include "dcel.h"
@@ -12,7 +13,6 @@
 #include "export/viewer_data.h"
 #include "export/viewer_json.h"
 #include "interpolate/aniso_estimator.h"
-#include "quantizer.h"
 #include "stage4_mesh.h"
 #include "tin_build.h"
 #include "truth_field.h"
@@ -35,8 +35,7 @@ leadline::Stage4Mesh buildChartMesh(const leadline::SparseChart &chart)
   AnisoParams ap;
   ap.method = SurfaceMethod::CloughTocher;
   AnisoField af = buildAnisoField(tin, dcel, ap);
-  return Stage4Mesh{std::move(tin), std::move(dcel), std::move(af),
-                    Quantizer(chart.scaleX, chart.scaleY, chart.originX, chart.originY), chart};
+  return Stage4Mesh{std::move(tin), std::move(dcel), std::move(af), quantizerFromChart(chart), chart};
 }
 // Scene body of viewer-export-chart (#148): naive base + strip layers alongside it.
 int runViewerExportChart(const leadline::SparseChart &chart, const char *outDir)

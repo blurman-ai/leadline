@@ -6,13 +6,13 @@
 #include "cdt.h"
 #include "cdt_input.h"
 #include "chart_ops.h"
+#include "chart_quantizer.h"
 #include "chart_reader.h"
 #include "densify.h"
 #include "geomorph/contour_graph.h"
 #include "interpolate/closed_contour_guide.h"
 #include "interpolate/strip_common.h"
 #include "interpolate/tension_surface.h"
-#include "quantizer.h"
 #include "tin_build.h"
 #include "validate/strip_bench.h"
 
@@ -104,7 +104,7 @@ int main(int argc, char **argv)
   const double holdoutLevel = widestHoldoutLevel(full);
   const HoldoutChart held = holdOutLevel(full, holdoutLevel);
   const SparseChart &chart = held.chart;
-  const Quantizer q(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
+  const Quantizer q = quantizerFromChart(chart);
   const ReferenceAnchor anchor = referenceAnchor(held.referenceLines, q);
 
   CdtInput input = cdtInputFromChart(chart);

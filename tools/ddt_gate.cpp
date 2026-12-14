@@ -14,7 +14,6 @@
 #include "chart_ops.h"
 #include "chart_reader.h"
 #include "interpolate/ddt.h"
-#include "point.h"
 #include "quantizer.h"
 #include "seabed.h"
 #include "seabed_sampling.h"
@@ -28,7 +27,7 @@ namespace
 // Print triangulation: 'TAG nv nf flips', nv lines "x y depth", nf lines "a b c".
 void emit(const char *tag, const TinField &tin, int flips, double sx, double ox, double oy)
 {
-  const std::vector<Point> &v = tin.ct.mesh.vertices;
+  const auto &v = tin.ct.mesh.vertices;
   const std::vector<Triangle> &t = tin.ct.mesh.triangles;
   std::printf("%s %zu %zu %d\n", tag, v.size(), t.size(), flips);
   for (std::size_t i = 0; i < v.size(); ++i)

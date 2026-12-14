@@ -8,7 +8,6 @@
 #include "geomorph/confidence.h"
 #include "geomorph/wall_zdouble.h"
 #include "interpolate/sample.h"
-#include "point.h"
 #include "seabed.h"
 #include "seabed_sampling.h"
 #include "stage4_sampler.h"
@@ -30,7 +29,7 @@ void sampleStage4Fields(const Stage4Mesh &m, const leadline::TruthField &truth, 
   {
     for (int i = 0; i < truth.nx(); ++i)
     {
-      const leadline::Point q = m.quant.toGrid(truth.worldX(i), truth.worldY(j));
+      const auto q = m.quant.toGrid(truth.worldX(i), truth.worldY(j));
       const int f = leadline::locateFace(m.dcel, q, hint);
       if (f < 0)
       {

@@ -13,6 +13,7 @@
 
 #include "cdt_input.h"
 #include "chart_ops.h"
+#include "chart_quantizer.h"
 #include "contour_tin.h"
 #include "geomorph/contour_correspondence.h"
 #include "geomorph/contour_graph.h"
@@ -332,7 +333,7 @@ namespace
 // Drawn length of every charted level, world metres (per-axis grid scale applied).
 [[nodiscard]] std::map<double, double> drawnLengthM(const SparseChart &chart)
 {
-  const Quantizer quant(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
+  const Quantizer quant = quantizerFromChart(chart);
   std::map<double, double> out;
   for (const Contour &c : chart.contours)
   {
@@ -584,7 +585,7 @@ void applyOracle(SparseChart &heldChart, const StripBenchOptions &opts, StripBen
   {
     return;
   }
-  const Quantizer quant(heldChart.scaleX, heldChart.scaleY, heldChart.originX, heldChart.originY);
+  const Quantizer quant = quantizerFromChart(heldChart);
   const OracleSample sample = sampleOraclePoints(res.referenceLines, quant, opts.oracleBudget);
   res.oracleRequested = opts.oracleBudget;
   res.oracleSpacingM = sample.spacingM;

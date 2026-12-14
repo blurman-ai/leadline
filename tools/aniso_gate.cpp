@@ -23,7 +23,6 @@
 #include "dcel.h"
 #include "interpolate/aniso_estimator.h"
 #include "interpolate/sample.h"
-#include "point.h"
 #include "quantizer.h"
 #include "seabed.h"
 #include "seabed_sampling.h"
@@ -97,7 +96,7 @@ std::vector<Row> sampleRows(const Mesh &m)
     {
       const double wx = 10.0 * i + 5.0;
       const double wy = 10.0 * j + 5.0;
-      const Point q = m.quant.toGrid(wx, wy);
+      const auto q = m.quant.toGrid(wx, wy);
       const int f = locateFace(m.dcel, q, 0);
       if (f < 0)
       {

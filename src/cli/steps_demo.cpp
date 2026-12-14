@@ -6,11 +6,11 @@
 
 #include "cdt.h"
 #include "cdt_input.h"
+#include "chart_quantizer.h"
 #include "chart_reader.h"
 #include "cli/demo_tin_json.h"
 #include "geomorph/sliver.h"
 #include "preprocess/contour_collapse.h"
-#include "quantizer.h"
 #include "tin_build.h"
 
 namespace leadline::cli
@@ -82,7 +82,7 @@ int cmdStepsDemo(int argc, char **argv)
   try
   {
     const leadline::SparseChart chart = leadline::readChart(argv[2]);
-    const leadline::Quantizer q(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
+    const leadline::Quantizer q = quantizerFromChart(chart);
     writeStepsJs(argv[3], chart, q);
     std::printf("steps-demo: 6 passes -> %s\n", argv[3]);
   }

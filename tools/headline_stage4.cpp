@@ -19,6 +19,7 @@
 
 #include "cdt.h"
 #include "cdt_input.h"
+#include "chart_quantizer.h"
 #include "chart_reader.h"
 #include "contour_extract.h"
 #include "contour_tin.h"
@@ -29,7 +30,6 @@
 #include "land_mask.h"
 #include "params/param_schema.h"
 #include "profile/profiler.h"
-#include "quantizer.h"
 #include "tin_build.h"
 #include "truth_field.h"
 
@@ -377,7 +377,7 @@ void emitChartSeg(std::ostream &out, const Quantizer &q, const Window &w, const 
 
 void emitSource(std::ostream &out, const SparseChart &chart, const Window &w, Counts &counts)
 {
-  const Quantizer q(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
+  const Quantizer q = quantizerFromChart(chart);
   for (const Contour &c : chart.contours)
   {
     for (const Segment &s : c.segments)
@@ -423,7 +423,7 @@ void emitSource(std::ostream &out, const SparseChart &chart, const Window &w, Co
 void emitIsobaths(std::ostream &out, const SparseChart &chart, const SurfaceBuild &surface, const Window &w,
                   const char *tag, Counts &counts)
 {
-  const Quantizer q(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
+  const Quantizer q = quantizerFromChart(chart);
   for (const IsoLevel &level : surface.isobaths)
   {
     for (const IsoSeg &s : level.segs)
@@ -501,7 +501,7 @@ std::array<double, 2> truthIsoWorld(const TruthBundle &truth, double gx, double 
 void emitTruthIsobaths(std::ostream &out, const SparseChart &coarse, const TruthBundle &truth,
                        const std::vector<double> &levels, const Window &w, Counts &counts)
 {
-  const Quantizer coarseQ(coarse.scaleX, coarse.scaleY, coarse.originX, coarse.originY);
+  const Quantizer coarseQ = quantizerFromChart(coarse);
   for (const double level : levels)
   {
     if (truth.grid)
@@ -603,7 +603,7 @@ void writeNanOrValue(std::ostream &out, const std::optional<double> &v)
 void emitProfiles(std::ostream &out, const SparseChart &chart, const SurfaceBuild &naive, const SurfaceBuild &product,
                   const TruthBundle &truth, const ConfidenceField &confidence, const Window &w, int &validRows)
 {
-  const Quantizer q(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
+  const Quantizer q = quantizerFromChart(chart);
   const Dcel naiveDcel = buildDcel(naive.tin.ct);
   const Dcel productDcel = buildDcel(product.tin.ct);
   constexpr int kSamples = 240;

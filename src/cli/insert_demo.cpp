@@ -9,11 +9,11 @@
 
 #include "cdt.h"
 #include "cdt_input.h"
+#include "chart_quantizer.h"
 #include "chart_reader.h"
 #include "cli/demo_tin_json.h"
 #include "geomorph/sliver.h"
 #include "preprocess/contour_collapse.h"
-#include "quantizer.h"
 #include "tin_build.h"
 
 namespace leadline::cli
@@ -133,7 +133,7 @@ int cmdInsertDemo(int argc, char **argv)
   {
     const int passes = (argc > 4) ? std::atoi(argv[4]) : 12;
     const leadline::SparseChart chart = leadline::readChart(argv[2]);
-    const leadline::Quantizer q(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
+    const leadline::Quantizer q = quantizerFromChart(chart);
     const InsertDemo d = buildInsertDemo(chart, passes);
     writeInsertJs(argv[3], d, q);
     std::printf("insert-demo: passes=%d nodes %zu→%zu spanning %zu→%zu (remaining %zu) -> %s\n", passes, d.n0,

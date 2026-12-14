@@ -8,6 +8,8 @@
 #include <map>
 #include <utility>
 
+#include "chart_quantizer.h"
+
 namespace leadline
 {
 
@@ -409,7 +411,7 @@ void buildOneLine(const ContourLine &line, const MorphBuild &build, int lineIdx,
 MorphResult buildMorphLines(const SparseChart &chart, double l1, double l2, double fraction, CorrMethod method)
 {
   MorphResult out = emptyResult(method, fraction);
-  const Quantizer quant(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
+  const Quantizer quant = quantizerFromChart(chart);
   const ContourGraph g = buildContourGraph(chart);
   const std::vector<ContourLine> source = levelLinesMm(g, l1, quant);
   const std::vector<ContourLine> target = levelLinesMm(g, l2, quant);

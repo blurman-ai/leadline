@@ -10,12 +10,12 @@
 #include <utility>
 
 #include "chart_ops.h"
+#include "chart_quantizer.h"
 #include "dcel_ops.h"
 #include "geomorph/contour_correspondence.h"
 #include "interpolate/depare_index.h"
 #include "interpolate/hormann_profile.h"
 #include "interpolate/strip_common.h"
-#include "quantizer.h"
 
 namespace leadline
 {
@@ -260,7 +260,7 @@ RelaxPlan preparePlan(const TinField &tin, const CdtInput &in, const SparseChart
 {
   const std::size_t n = tin.depth.size();
   const int originalCount = std::clamp(params.originalNodeCount, 0, static_cast<int>(n));
-  const Quantizer quant(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
+  const Quantizer quant = quantizerFromChart(chart);
   const double linkM = medianLinkM(in, quant);
   const double sndSpacingM = strip_detail::medianSoundingSpacingM(chart.soundings, quant);
   const double rangeM = resolveRangeM(params, linkM, sndSpacingM);
@@ -325,7 +325,7 @@ StripRelaxResult stripRelax(const TinField &tin, const CdtInput &in, const Spars
   StripRelaxResult res;
   const int originalCount = std::clamp(params.originalNodeCount, 0, static_cast<int>(tin.depth.size()));
   const Dcel dcel = buildDcel(tin.ct);
-  const Quantizer quant(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
+  const Quantizer quant = quantizerFromChart(chart);
   RelaxPlan plan = preparePlan(tin, in, chart, params, res.stats);
   std::vector<std::vector<RingNeighbor>> ring = buildRing(dcel, tin.depth, quant, params.barrierLand);
   SweepCtx sweep{&ring, &tin.depth, &plan.alpha, &plan.brackets, &plan.pinned, &plan.depare};

@@ -28,13 +28,13 @@
 #include <vector>
 
 #include "chart_ops.h"
+#include "chart_quantizer.h"
 #include "chart_reader.h"
 #include "dcel.h"
 #include "densify.h"
 #include "interpolate/depare_index.h"
 #include "interpolate/sample.h"
 #include "land_mask.h"
-#include "quantizer.h"
 #include "seabed_sampling.h"
 #include "seabed_verif.h"
 #include "stage4.h"
@@ -198,7 +198,7 @@ int main(int argc, char **argv)
   else
   {
     chart = readChart(args.chartPath);
-    quant = Quantizer(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
+    quant = quantizerFromChart(chart);
   }
   if (args.step < 0)
     args.step = (args.scene || args.blindPit) ? 5.0 : 25.0;

@@ -51,6 +51,7 @@
 #include <utility>
 #include <vector>
 
+#include "chart_quantizer.h"
 #include "chart_reader.h"
 #include "contour_tin.h"
 #include "contour_types.h"
@@ -65,7 +66,6 @@
 #include "interpolate/strip_common.h"
 #include "params/param_schema.h"
 #include "params/provenance.h"
-#include "quantizer.h"
 #include "stage4_mesh.h"
 #include "validate/iso_eye.h"
 #include "validate/strip_bench.h"
@@ -285,7 +285,7 @@ Stage4Mesh meshFromRegistrySurface(SurfaceBuild &surface, const SparseChart &cha
 {
   Dcel dcel = buildDcel(surface.tin.ct);
   AnisoField af = buildAnisoField(surface.tin, dcel, AnisoParams{});
-  const Quantizer quant(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
+  const Quantizer quant = quantizerFromChart(chart);
   return Stage4Mesh{std::move(surface.tin), std::move(dcel), std::move(af), quant, chart};
 }
 

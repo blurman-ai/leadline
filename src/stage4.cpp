@@ -6,6 +6,7 @@
 #include "cdt.h"
 #include "cdt_input.h"
 #include "chart_ops.h"
+#include "chart_quantizer.h"
 #include "geomorph/wall_zdouble.h"
 #include "interpolate/aniso_estimator.h"
 #include "seabed.h"
@@ -35,7 +36,7 @@ Stage4Mesh buildMeshFromCdtInput(CdtInput in, const Quantizer &quant, const Spar
 
 Stage4Mesh buildMeshFromChart(const SparseChart &chart)
 {
-  const Quantizer quant(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
+  const Quantizer quant = quantizerFromChart(chart);
   return buildMeshFromCdtInput(cdtInputFromChart(chart), quant, chart);
 }
 

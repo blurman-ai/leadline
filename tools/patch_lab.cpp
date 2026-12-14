@@ -32,6 +32,7 @@
 #include <utility>
 #include <vector>
 
+#include "chart_quantizer.h"
 #include "chart_reader.h"
 #include "contour_generalize.h"
 #include "contour_tin.h"
@@ -44,7 +45,6 @@
 #include "interpolate/strip_relax.h"
 #include "land_mask.h"
 #include "predicates.h"
-#include "quantizer.h"
 #include "stage4.h"
 #include "tin_build.h"
 #include "truth_field.h"
@@ -424,7 +424,7 @@ LabInput loadInput(const LabArgs &a)
     in.chart = hc.chart;
     in.refSegs = hc.referenceSegments;
   }
-  in.quant = Quantizer(in.chart.scaleX, in.chart.scaleY, in.chart.originX, in.chart.originY);
+  in.quant = quantizerFromChart(in.chart);
   in.corners = sourceCorners(in.fullChart, in.quant);
   return in;
 }
@@ -973,7 +973,7 @@ TruthStats truthSoundCard(const Patch &p, const PatchView &v, const SparseChart 
                           const Win &win)
 {
   TruthStats st;
-  const Quantizer tq(tc.scaleX, tc.scaleY, tc.originX, tc.originY);
+  const Quantizer tq = quantizerFromChart(tc);
   for (const Sounding &s : tc.soundings)
   {
     if (s.role != SoundingRole::Cartographic)

@@ -11,12 +11,12 @@
 #include <string>
 #include <vector>
 
+#include "chart_quantizer.h"
 #include "chart_reader.h"
 #include "contour_generalize.h"
 #include "geomorph/contour_morph.h"
 #include "geomorph/sounding_constraint.h"
 #include "interpolate/hormann_profile.h"
-#include "quantizer.h"
 #include "validate/iso_eye.h"
 #include "validate/strip_bench.h"
 
@@ -198,7 +198,7 @@ void writeIsoEye(std::ofstream &f, const char *name, const std::vector<Segment> 
 
 void writeSoundingProfile(std::ofstream &f, const SparseChart &chart, const StripFrame &frame, double l1, double l2)
 {
-  const Quantizer q(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
+  const Quantizer q = quantizerFromChart(chart);
   const LevelLines ll = buildLevelLines(chart);
   const double gap = l2 - l1;
   if (gap <= 0.0)

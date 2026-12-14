@@ -12,6 +12,7 @@
 #include "cdt.h"
 #include "cdt_input.h"
 #include "chart_ops.h"
+#include "chart_quantizer.h"
 #include "chart_reader.h"
 #include "dcel.h"
 #include "geomorph/bank_pit.h"
@@ -21,7 +22,6 @@
 #include "interpolate/sample.h"
 #include "land_mask.h"
 #include "predicates.h"
-#include "quantizer.h"
 #include "stage4_sampler.h"
 #include "tin_build.h"
 #include "validate/surface_diag.h"
@@ -253,8 +253,7 @@ int main(int argc, char **argv)
   AnisoParams ap;
   ap.method = SurfaceMethod::CloughTocher;
   AnisoField af = buildAnisoField(tin, dcel, ap);
-  const Stage4Mesh mesh{std::move(tin), std::move(dcel), std::move(af),
-                        Quantizer(chart.scaleX, chart.scaleY, chart.originX, chart.originY), chart};
+  const Stage4Mesh mesh{std::move(tin), std::move(dcel), std::move(af), quantizerFromChart(chart), chart};
   const WallField wf = buildWallField(mesh.dcel, mesh.tin);
 
   // Wall nodes: how many got two-sided depth (resolved) and max water-back contrast.
