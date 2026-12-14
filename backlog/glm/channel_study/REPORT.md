@@ -219,8 +219,9 @@ binary and the scratch binaries were deleted. Details: `DEFECT_RUNAWAY_MEMORY.md
 | `tools/section_profile.cpp` | +21: `--tension-thalweg-max-width M`, `--tension-thalweg W`, `--tension-bank W` (separate `parseGeomorphFlag`) |
 | this directory | `IDLE_TASK.md`, `REPORT.md`, `DEFECT_ASLR.md`, `DEFECT_RUNAWAY_MEMORY.md`, helper scripts, `summary_runs.tsv`, `crops/`, `prototypes/` |
 
-`runs/` (raw dumps, 1.4 GB) is gitignored; every number quoted above is in `summary_runs.tsv`
-(124 cells, `prototypes/summarize_runs.py`). `tests/` is untouched.
+`runs/` (raw dumps, 1.4 GB) is gitignored; the dumps themselves were retired on 2026-12-14
+(`RUNS.md`, `RUNS_MANIFEST.tsv` — logs and exit statuses kept, `*.txt` deleted). Every number quoted
+above is in `summary_runs.tsv` (124 cells, `prototypes/summarize_runs.py`). `tests/` is untouched.
 
 ### Verification on the final tree
 

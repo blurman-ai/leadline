@@ -1,6 +1,6 @@
 # Task #158 — Reach Study of `tension_surface`: Close vs. Far, Parameter Sensitivity, and Moving Bad Reaches
 
-> **Status:** Complete (100% leak-free post-`DEPARE` fix; 52 probe cells + 52 cross-band cells, 0 failed cells; runs preserved under `backlog/glm/tension_study/runs/`).
+> **Status:** Complete (100% leak-free post-`DEPARE` fix; 52 probe cells + 52 cross-band cells, 0 failed cells; raw dumps retired 2026-12-14, see `RUNS.md` and `RUNS_MANIFEST.tsv`).
 > Auto-generated tables below are refreshed by `summarize_tension_study.py`; prose sections Q1–Q3 below match the current TSVs verbatim.
 
 ## Auto-Generated Summary Tables
