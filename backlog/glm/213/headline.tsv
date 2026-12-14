@@ -1,0 +1,13 @@
+scene	metric	naive	base	c09
+trench_80	rmse_truth	0.973	1.294	1.052
+trench_80	cells_gt2pct	5.4	10.3	6.6
+trench_80	unexcused50	1	4	4
+trench_80	maxTurn10	50.12	62.32	56.28
+GR3CFQQK	rmse_truth	6.925	5.727	6.656
+GR3CFQQK	cells_gt2pct	65.5	57.8	63.8
+GR3CFQQK	unexcused50	832	461	486
+GR3CFQQK	maxTurn10	180.0	179.13	158.13
+GR4APP12	rmse_truth	4.214	3.022	3.810
+GR4APP12	cells_gt2pct	51.3	38.2	45.5
+GR4APP12	unexcused50	156	123	134
+GR4APP12	maxTurn10	176.04	176.63	166.59

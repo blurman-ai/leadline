@@ -2974,3 +2974,42 @@ outside the census fields.
 
 **Public sources.** S-57 DEPCNT/SOUNDG/COALNE semantics and IHO S-4 shoal bias already cited; no new
 geometric method.
+
+## 2026-12-14 — per-vertex tension length field (`#213`, opt-in only)
+
+**Decision.** Add opt-in `--tension-scale-field` (default off) with `--tension-field-c` (default 0.07)
+replacing the scalar `L_t = tensionScale · medianEdgeM` by
+
+```
+L_t(x) = clamp(c · w(x), 0.5 · medianEdgeM, 10.0 · medianEdgeM)
+```
+
+where `w(x)` is the chart's local bracket-strip width (`LevelLines` on the solve chart, nearest points of
+the two rungs bracketing the vertex's original-chart TIN P1 depth; never the reconstruction or proposal
+height). The harmonic term carries per-vertex coefficient `a_i = boost_i / L_t(x_i)^2` on symmetric
+edge-averaged cotan weights (`scaleGraphForTension`), so it reduces exactly to the scalar operator when
+`L_t` is constant; the biharmonic term is unchanged. Vertices outside the ladder keep the scalar length.
+The clamp bounds are the extreme `tensionScale` band already swept in #205/#201 (0.5 and 10). The two new
+schema rows move the canonical/tension params hashes to `00e86fc49583a135` / `fb2022a1aa1bab09`; the
+declared default surface is unchanged (`base213` reproduces #205 base on all five tune charts).
+
+**Evidence (`backlog/glm/213/LEDGER.md`).** Tune sweep c ∈ {0.05, 0.07, 0.09} on the five #167 tune
+charts: no `c` met the DoD — best c=0.09 moves whole-chart direction-1 mean by +4.8 / +0.5 / +12.0 /
++2.2 / +2.3 % (AU/GR3/GR4/JP34/US3E) against the 2 % rule, a bite consistent with #205's finding that
+local width — not one global scalar — governs the response. #201 sites: JP44MONC 10 m worst unexcused
+115.9 → 102.4° (5 → 3) at c=0.09, GR4APP12 keeps `unexc50 = 0` but its crop gate turns PASS →
+FAIL(maxStickTurn). Blind #167 hold-out: NO3B1208 unexcused 4 → 0 and JP44MONC 19 → 3, while means rise
+2–12 % on four of five shared charts and AU worst unexcused 53.1 → 61.3°. On `headline_stage4` c=0.09
+partly cures #212's `trench_80` overshoot (RMSE 1.294 → 1.052 m vs naive 0.973; >2 m cells 10.3 → 6.6 %
+vs 5.4) but worsens GR3/GR4 RMSE (5.73 → 6.66 / 3.02 → 3.81 vs naive 6.92 / 4.21); `iso_quality --iso`
+GR4 unsupported loops 9 → 3, unexcused breaks 7024 → 7101. The field is a partial lever, not a promotion:
+**the product default stays `tensionScale = 2.5`, field off (#161).**
+
+**Rollback condition.** `tensionScaleField = false` is the default and restores the scalar operator;
+the field path is one optional branch in `solveWithTensionField` with no effect on product outputs.
+
+**Public sources.** Smith, W. H. F. & Wessel, P. (1990), *Gridding with continuous curvature splines
+in tension*, Geophysics 55(3):293–305, DOI `10.1190/1.1442837` (tension length as a spatial field);
+Bobenko, A. I. & Springborn, B. A. (2007), *A Discrete Laplace–Beltrami Operator for Simplicial
+Surfaces*, Discrete & Computational Geometry 38(4):740–756, DOI `10.1007/s00454-007-9006-1` (cotan
+edge weights; symmetric edge-average of a per-vertex coefficient).

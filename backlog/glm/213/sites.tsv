@@ -1,0 +1,9 @@
+site	tag	segs	maxTurn10	spikes50	unexc50	maxUnexc10	gate
+GR4APP12	base	608	39.88	0	0	0.00	PASS
+GR4APP12	c05	592	69.92	1	0	0.00	FAIL(maxStickTurn)
+GR4APP12	c07	597	56.76	1	0	0.00	FAIL(maxStickTurn)
+GR4APP12	c09	602	59.97	1	0	0.00	FAIL(maxStickTurn)
+JP44MONC	base	58	115.92	5	5	115.92	FAIL(spikes50,maxTurn10,maxTurn3,maxStickTurn)
+JP44MONC	c05	70	143.95	5	5	143.95	FAIL(spikes50,maxTurn10,maxTurn3,maxStickTurn)
+JP44MONC	c07	70	71.09	5	5	71.09	FAIL(spikes50,maxTurn10,maxTurn3,maxStickTurn)
+JP44MONC	c09	70	102.39	3	3	102.39	FAIL(spikes50,maxTurn10,maxTurn3,maxStickTurn)
