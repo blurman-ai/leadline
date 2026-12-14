@@ -1,0 +1,171 @@
+== start 01:15:10 pairs=17 cells=68 jobs=3 cap_mb=6000
+RUN  JP34NC8G__JP54NC8H canonical 01:15:10
+RUN  JP34NC8G__JP54NC8H naive 01:15:10
+RUN  JP34NC8G__JP54NC8H coarseonly 01:15:10
+OK   JP34NC8G__JP54NC8H naive TIME wall=2.70 rss=71316
+RUN  JP34NC8G__JP54NC8H tension 01:15:13
+OK   JP34NC8G__JP54NC8H coarseonly TIME wall=8.67 rss=111860
+RUN  GR3CFQQK__GR5QQK01 canonical 01:15:19
+OK   JP34NC8G__JP54NC8H canonical TIME wall=12.69 rss=122456
+RUN  GR3CFQQK__GR5QQK01 naive 01:15:23
+OK   GR3CFQQK__GR5QQK01 naive TIME wall=5.34 rss=96580
+RUN  GR3CFQQK__GR5QQK01 tension 01:15:29
+OK   JP34NC8G__JP54NC8H tension TIME wall=16.87 rss=135024
+RUN  GR3CFQQK__GR5QQK01 coarseonly 01:15:30
+OK   GR3CFQQK__GR5QQK01 canonical TIME wall=17.22 rss=176720
+RUN  GR4APP12__GR5V6K02 naive 01:15:37
+OK   GR4APP12__GR5V6K02 naive TIME wall=1.44 rss=65916
+RUN  GR4APP12__GR5V6K02 tension 01:15:38
+OK   GR3CFQQK__GR5QQK01 coarseonly TIME wall=11.03 rss=148468
+RUN  GR4APP12__GR5V6K02 canonical 01:15:41
+OK   GR3CFQQK__GR5QQK01 tension TIME wall=19.21 rss=164240
+RUN  GR4APP12__GR5V6K02 coarseonly 01:15:48
+OK   GR4APP12__GR5V6K02 tension TIME wall=10.82 rss=129032
+RUN  AU439145__AU5CPT01 coarseonly 01:15:49
+OK   GR4APP12__GR5V6K02 canonical TIME wall=14.55 rss=118732
+RUN  AU439145__AU5CPT01 naive 01:15:56
+OK   GR4APP12__GR5V6K02 coarseonly TIME wall=10.77 rss=117608
+RUN  AU439145__AU5CPT01 canonical 01:15:59
+FAIL AU439145__AU5CPT01 coarseonly status=134 01:15:59
+RUN  US3EC08M__US5BALAD canonical 01:15:59
+FAIL AU439145__AU5CPT01 naive status=134 01:16:03
+RUN  AU439145__AU5CPT01 tension 01:16:03
+FAIL AU439145__AU5CPT01 canonical status=134 01:16:06
+RUN  US3EC08M__US5BALAD naive 01:16:06
+FAIL AU439145__AU5CPT01 tension status=134 01:16:11
+RUN  US3EC08M__US5BALAD coarseonly 01:16:11
+OK   US3EC08M__US5BALAD naive TIME wall=10.28 rss=241884
+RUN  US3EC08M__US5BALAD tension 01:16:16
+OK   US3EC08M__US5BALAD coarseonly TIME wall=19.84 rss=299168
+RUN  NO3B1208__NO5D1211 canonical 01:16:31
+OK   US3EC08M__US5BALAD canonical TIME wall=39.33 rss=373184
+RUN  NO3B1208__NO5D1211 naive 01:16:38
+OK   US3EC08M__US5BALAD tension TIME wall=45.11 rss=390588
+RUN  NO3B1208__NO5D1211 coarseonly 01:17:02
+OK   NO3B1208__NO5D1211 naive TIME wall=24.52 rss=241704
+RUN  NO3B1208__NO5D1211 tension 01:17:03
+OK   NO3B1208__NO5D1211 coarseonly TIME wall=56.09 rss=320872
+RUN  NO3B1208__NO5D1311 canonical 01:17:58
+OK   NO3B1208__NO5D1211 canonical TIME wall=177.00 rss=374432
+RUN  NO3B1208__NO5D1311 naive 01:19:28
+OK   NO3B1208__NO5D1211 tension TIME wall=170.34 rss=360592
+RUN  NO3B1208__NO5D1311 coarseonly 01:19:53
+OK   NO3B1208__NO5D1311 naive TIME wall=29.37 rss=241968
+RUN  NO3B1208__NO5D1311 tension 01:19:57
+OK   NO3B1208__NO5D1311 coarseonly TIME wall=74.67 rss=324156
+RUN  NO3B1208__NO5E1209 canonical 01:21:08
+OK   NO3B1208__NO5D1311 canonical TIME wall=210.67 rss=373944
+RUN  NO3B1208__NO5E1209 naive 01:21:28
+OK   NO3B1208__NO5E1209 naive TIME wall=20.24 rss=248716
+RUN  NO3B1208__NO5E1209 tension 01:21:49
+OK   NO3B1208__NO5D1311 tension TIME wall=156.51 rss=359492
+RUN  NO3B1208__NO5E1209 coarseonly 01:22:34
+OK   NO3B1208__NO5E1209 coarseonly TIME wall=36.12 rss=329156
+RUN  JP44MONC__JP54MONC canonical 01:23:10
+OK   JP44MONC__JP54MONC canonical TIME wall=3.14 rss=55288
+RUN  JP44MONC__JP54MOND naive 01:23:13
+OK   JP44MONC__JP54MOND naive TIME wall=0.32 rss=27672
+RUN  JP44MONC__JP54MOND tension 01:23:13
+OK   NO3B1208__NO5E1209 canonical TIME wall=126.60 rss=380824
+RUN  JP44MONC__JP54MONC naive 01:23:15
+OK   JP44MONC__JP54MONC naive TIME wall=0.31 rss=28056
+RUN  JP44MONC__JP54MONC tension 01:23:15
+OK   JP44MONC__JP54MOND tension TIME wall=3.58 rss=77552
+RUN  JP34NC8G__JP54NC8J coarseonly 01:23:17
+OK   JP44MONC__JP54MONC tension TIME wall=3.57 rss=77848
+RUN  JP44MONC__JP54MOND coarseonly 01:23:19
+OK   JP34NC8G__JP54NC8J coarseonly TIME wall=3.25 rss=111452
+RUN  GR3CFQQK__GR5QQK08 canonical 01:23:20
+OK   JP44MONC__JP54MOND coarseonly TIME wall=2.34 rss=55816
+RUN  JP34NC8G__JP54NC8J canonical 01:23:21
+OK   JP34NC8G__JP54NC8J canonical TIME wall=5.92 rss=121608
+RUN  GR3CFQQK__GR5QQK08 naive 01:23:27
+OK   NO3B1208__NO5E1209 tension TIME wall=98.73 rss=367400
+RUN  JP44MONC__JP54MONC coarseonly 01:23:27
+OK   GR3CFQQK__GR5QQK08 naive TIME wall=2.08 rss=99496
+RUN  GR3CFQQK__GR5QQK08 tension 01:23:29
+OK   JP44MONC__JP54MONC coarseonly TIME wall=2.36 rss=55668
+RUN  JP44MONC__JP54MOND canonical 01:23:30
+OK   GR3CFQQK__GR5QQK08 canonical TIME wall=9.62 rss=169484
+RUN  GR4APP12__GR5V6K03 naive 01:23:30
+OK   GR4APP12__GR5V6K03 naive TIME wall=1.21 rss=68048
+RUN  GR4APP12__GR5V6K03 tension 01:23:31
+OK   JP44MONC__JP54MOND canonical TIME wall=3.06 rss=55160
+RUN  JP34NC8G__JP54NC8J naive 01:23:33
+OK   JP34NC8G__JP54NC8J naive TIME wall=1.30 rss=72308
+RUN  JP34NC8G__JP54NC8J tension 01:23:34
+OK   GR4APP12__GR5V6K03 tension TIME wall=7.95 rss=131444
+RUN  AU439145__AU5HAS01 coarseonly 01:23:39
+OK   GR3CFQQK__GR5QQK08 tension TIME wall=11.86 rss=168500
+RUN  GR4APP12__GR5V6K03 coarseonly 01:23:41
+OK   JP34NC8G__JP54NC8J tension TIME wall=7.86 rss=136224
+RUN  GR3CFQQK__GR5QQK08 coarseonly 01:23:42
+FAIL AU439145__AU5HAS01 coarseonly status=134 01:23:45
+RUN  AU439145__AU5HIN01 canonical 01:23:45
+OK   GR4APP12__GR5V6K03 coarseonly TIME wall=5.58 rss=120040
+RUN  AU439145__AU5HAS01 canonical 01:23:47
+OK   GR3CFQQK__GR5QQK08 coarseonly TIME wall=6.76 rss=151892
+RUN  GR4APP12__GR5V6K03 canonical 01:23:49
+FAIL AU439145__AU5HIN01 canonical status=134 01:23:50
+RUN  US3EC08M__US5BALAE naive 01:23:50
+FAIL AU439145__AU5HAS01 canonical status=134 01:23:52
+RUN  AU439145__AU5HIN01 naive 01:23:53
+OK   US3EC08M__US5BALAE naive TIME wall=5.37 rss=242128
+RUN  US3EC08M__US5BALAE tension 01:23:56
+OK   GR4APP12__GR5V6K03 canonical TIME wall=8.13 rss=117864
+RUN  AU439145__AU5HAS01 naive 01:23:57
+FAIL AU439145__AU5HIN01 naive status=134 01:23:58
+RUN  AU439145__AU5HIN01 tension 01:23:58
+FAIL AU439145__AU5HAS01 naive status=134 01:24:04
+RUN  AU439145__AU5HAS01 tension 01:24:04
+FAIL AU439145__AU5HIN01 tension status=134 01:24:05
+RUN  US3EC08M__US5BALAE coarseonly 01:24:05
+FAIL AU439145__AU5HAS01 tension status=134 01:24:09
+RUN  AU439145__AU5HIN01 coarseonly 01:24:09
+FAIL AU439145__AU5HIN01 coarseonly status=134 01:24:15
+RUN  US3EC08M__US5BALAE canonical 01:24:15
+OK   US3EC08M__US5BALAE coarseonly TIME wall=11.43 rss=299324
+RUN  US3EC08M__US5BALAF canonical 01:24:16
+OK   US3EC08M__US5BALAE tension TIME wall=29.37 rss=380572
+RUN  US3EC08M__US5BALAF coarseonly 01:24:25
+OK   US3EC08M__US5BALAF coarseonly TIME wall=11.44 rss=299680
+OK   US3EC08M__US5BALAE canonical TIME wall=23.66 rss=373548
+RUN  US3EC08M__US5BALAF naive 01:24:38
+OK   US3EC08M__US5BALAF canonical TIME wall=23.46 rss=373964
+OK   US3EC08M__US5BALAF naive TIME wall=5.28 rss=242572
+RUN  US3EC08M__US5BALAF tension 01:24:44
+OK   US3EC08M__US5BALAF tension TIME wall=28.60 rss=391272
+Traceback (most recent call last):
+  File "/home/localadm/projects/leadline-170/backlog/glm/shape_gate/summarize_corpus_154.py", line 693, in <module>
+    sys.exit(main(sys.argv))
+             ~~~~^^^^^^^^^^
+  File "/home/localadm/projects/leadline-170/backlog/glm/shape_gate/summarize_corpus_154.py", line 688, in main
+    print(summarize(args.outdir, pairs, variants))
+          ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/localadm/projects/leadline-170/backlog/glm/shape_gate/summarize_corpus_154.py", line 510, in summarize
+    row.append(str(int(cells[(pair, "naive")]["shape_ref_comps"])) if (pair, "naive") in cells else "-")
+                   ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: cannot convert float NaN to integer
+Traceback (most recent call last):
+  File "/home/localadm/projects/leadline-170/backlog/glm/shape_gate/summarize_corpus_154.py", line 693, in <module>
+    sys.exit(main(sys.argv))
+             ~~~~^^^^^^^^^^
+  File "/home/localadm/projects/leadline-170/backlog/glm/shape_gate/summarize_corpus_154.py", line 688, in main
+    print(summarize(args.outdir, pairs, variants))
+          ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/localadm/projects/leadline-170/backlog/glm/shape_gate/summarize_corpus_154.py", line 510, in summarize
+    row.append(str(int(cells[(pair, "naive")]["shape_ref_comps"])) if (pair, "naive") in cells else "-")
+                   ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: cannot convert float NaN to integer
+Traceback (most recent call last):
+  File "/home/localadm/projects/leadline-170/backlog/glm/shape_gate/summarize_corpus_154.py", line 693, in <module>
+    sys.exit(main(sys.argv))
+             ~~~~^^^^^^^^^^
+  File "/home/localadm/projects/leadline-170/backlog/glm/shape_gate/summarize_corpus_154.py", line 688, in main
+    print(summarize(args.outdir, pairs, variants))
+          ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/localadm/projects/leadline-170/backlog/glm/shape_gate/summarize_corpus_154.py", line 510, in summarize
+    row.append(str(int(cells[(pair, "naive")]["shape_ref_comps"])) if (pair, "naive") in cells else "-")
+                   ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: cannot convert float NaN to integer
+== done 01:25:13: 12 failed

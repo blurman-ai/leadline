@@ -37,50 +37,64 @@ Work in branch `t/170-*` (own worktree). Stay inside **Touches**; if you must ed
 Clean-room, TIN-only, exact predicates, advisory framing — AGENTS.md §1–§6 apply unchanged.
 
 
-## Agent evidence (implementation merged)
+## Agent evidence (implementation merged, post-#192 authoritative input attempt)
 
-- Status: agent evidence gathered on 2026-12-08, but the ticket is reopened because the author promotion decision is still pending.
+- Status: post-#192 typed-wall corpus attempted on 2026-12-09. The evidence package is complete enough to
+  identify a blocker, but it is not a complete promotion verdict: all AU439145 cells fail before surface
+  construction because typed `SLCONS`/`COALNE` constraints cross. The author promotion decision remains
+  pending and cannot be made from this incomplete frozen corpus.
 - Branch: `t/170-tension-gate`.
-- Report and evidence: `backlog/glm/tension_gate/REPORT.md`.
+- Current report and evidence: `backlog/glm/tension_gate/REPORT.md`.
+- Authoritative input basis: regenerated typed charts in worktree-local `data-local/crossband_typed/`
+  (not committed; raw/chart hashes and sizes are in `typed_input_conversion_post192.tsv`).
+- Prior corpora: `corpus170/` is pre-#191 superseded context; `corpus170_post191/` is the
+  post-#191/pre-#192 intermediate control. Neither is authoritative post-wall evidence.
 
 ### How it works
 `tools/crossband_bench.cpp` resolves `--variant naive|canonical|strip|tension` through the #161 surface
-registry (`findSurfaceMethod` + `buildSurface`) instead of private bench construction branches. Scheduler
-ablations are schema flags on `canonical`; the flip control is `--variant canonical --sched-coarse-only`.
-The bench-only `oracle` spelling remains a hidden-rung ceiling probe over the naive surface, not a product
-registry entry. `--holdout-plot PATH` emits deterministic crop, rung, sounding, and vertical-section rows.
-
-`backlog/glm/tension_gate/corpus_170.sh` freezes the 17-pair union of `corpus/tune.txt` and
-`corpus/holdout.txt` and runs naive, canonical, coarse-only, and the exact #159 tension defaults. The
-harness is resumable and invokes the frozen #167 summarizer for tune, holdout, and full-corpus tables.
-`render_gate_crops.py` is plotting-only and renders four-panel plan crops and sections.
+registry. `backlog/glm/tension_gate/corpus_170.sh` freezes the 17-pair union of `corpus/tune.txt` and
+`corpus/holdout.txt` and runs naive, canonical, coarse-only, and the exact #159 tension defaults. `DATA`
+selects the input chart directory; the authoritative post-wall run used the regenerated typed corpus.
+`OUT` selects the evidence directory. Plot exports use fixed centres from `plot_centers.tsv`, so successful
+variants share the same crop and section line.
 
 ### What controls it
-- Corpus harness: `backlog/glm/tension_gate/corpus_170.sh` (`JOBS`, `CAP_MB`, `FORCE`, `ONLY`).
+- Corpus harness: `backlog/glm/tension_gate/corpus_170.sh` (`DATA`, `OUT`, `CENTERS`, `JOBS`, `CAP_MB`, `FORCE`, `ONLY`).
 - Frozen corpus order: `backlog/glm/tension_gate/corpus_full.txt`.
 - Tension flags: the exact command line recorded in `REPORT.md`; no product default was changed.
-- Plot export: `crossband_bench --holdout-plot PATH`; rendering: `render_gate_crops.py`.
+- Typed input provenance: `typed_input_conversion_post192.tsv`, `slcons_post192_audit.tsv`,
+  `quay_heights_post192.tsv`, `wall_overlap_post192.tsv`.
 
 ### What it connects to
-Uses the #161 registry/#162 parameter schema and the #154/#167 two-axis corpus statistic. Its evidence
-feeds the author decision for #172. It does not flip `src/densify.cpp`.
+Uses the #161 registry/#162 parameter schema, the #191 canonical height/allocation contract, the #192 typed
+wall input contract, and the #154/#167 two-axis corpus statistic. Its evidence feeds the author decision
+for #172 only after the typed-input crossing blocker is repaired and the frozen corpus is rerun. It does
+not flip `src/densify.cpp`.
 
-### Diagnostics
-- Corpus: `CELLS present=68 of 68 failed=0` in `corpus170/summary_full.md`; hold-out `48 of 48 failed=0`.
-- Hold-out tension verdict: shape geomean 0.9474, CI [0.8515,1.0264], 4 better / 3 worse, two charts
-  worse than +5%; guard worst 1.0660; rule `NOT MET`.
-- Flip control: positional shape over coarse-only 0.9567 CI [0.8695,1.0338]; turning angle over
-  coarse-only 0.6865 CI [0.5193,0.8748].
-- Cost on AU439145: max total wall 132.29 s and peak RSS 533.7 MiB for tension; see REPORT for controls.
-- Visuals inspected: three best and three worst chart plan crops/sections under `backlog/glm/tension_gate/crops/`.
-- Validation run: Debug `ctest --output-on-failure` passed 2/2; release `crossband_bench` built;
-  clang-format-18 clean; cppcheck clean. `scripts/lint.sh tools/crossband_bench.cpp` is inapplicable by
-  design because the script scopes cppcheck/lizard to `src/` and format to `src/`+`tests/`; the equivalent
-  narrow checks were run directly.
+### Post-#192 diagnostics
+- Input regeneration: all 24 raw `.000` files present; 24/24 conversions exit 0 with `collapsed=0`.
+  Non-wall content is byte-identical to the frozen legacy charts after stripping only `WALL` blocks.
+- Typed-wall semantics: quays are ingested as hard constraints at default 3 m dry-side height where source
+  `HEIGHT`/`VERLEN` is absent; coastlines are datum 0. Counts are in `wall_overlap_post192.tsv`.
+- Corpus: 68 cells attempted; 56 succeeded; 12 failed. The 12 failures are exactly all four variants for
+  the three AU439145 pairs.
+- Blocker: typed AU439145 has 27 crossing constraint pairs (24 contour/wall, 3 wall/wall). The first CDT
+  exception is a 3 m `QUAY` segment crossing a `COASTLINE` segment. See
+  `AU439145_typed_crossing_audit.log` and `typed_crossing_summary.tsv`.
+- Frozen full-corpus Markdown summaries are empty because the frozen summarizer crashes on the missing AU
+  rows (`ValueError: cannot convert float NaN to integer`). TSV rows exist. No fallback or replacement
+  verdict is invented.
+- Non-authoritative no-AU diagnostic only: canonical shape geomean 0.9526 CI [0.9137,0.9864], rule `MET`;
+  tension shape geomean 0.9219 CI [0.8255,0.9945], rule `MET`. These rows omit the chart where tension
+  failed pre-wall and must not be extrapolated.
+- Typed-wall impact examples: GR3CFQQK improves all variants by about 2.6–2.8% through coastline ownership
+  alone; US3EC08M dense tension worsens by about 3.0% after quays are added; JP44MONC canonical worsens
+  about 1.3% while dense tension improves about 2.6%.
+- Fixed-window visual crops for the available best/worst charts are under
+  `backlog/glm/tension_gate/crops_post192/`; AU439145 cannot be rendered authoritatively.
 
 ### Remaining risks / human gate
-The author still must decide promote / keep opt-in / reject. The agent recommendation is keep opt-in.
-Before any future default proposal, resolve the tension wall-depth inconsistency and the fact that the
-strip hidden-rung bench does not measure bitwise the same tension TIN object as the registry full surface.
-Tension duplicate hidden-rung output is also not bitwise identical across duplicate fine cells; spreads are
-quantified in REPORT.md.
+The author still must decide promote / keep opt-in / reject, but that decision is blocked on repairing or
+explicitly disposing of the typed-input crossing problem and rerunning the complete frozen corpus. The
+repair is outside #170: exact intersection/splitting or ingest semantics for independently generalized
+`SLCONS`/`COALNE` constraints. No agent default flip or promotion conclusion is recorded here.

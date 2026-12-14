@@ -1,0 +1,31 @@
+XB axes objective=shape(hidden_isobath,iso_eye,flat_census) guard=rmse(tripwire=+2%,stratified) rule=shape_first
+XB pair=data/enc/crossband/AU439145.chart->data/enc/crossband/AU5HIN01.chart variant=naive levels=8 absent_iso=0
+XB surf nodes=279593 originals=279593 growth=1.000 wall_s=9.51
+XB flat faces=314814 total=559123
+XB snd n=349 in_hull=349 mean_abs=1.300 rmse=1.843 p95_abs=3.900 p95_over=1.264 max_over=2.634
+XB snd_bracketed n=251 mean_abs=1.491 rmse=2.098 p95_over=0.600
+XB snd_unbracketed n=98 mean_abs=0.813
+XB depare_clamp n=349 n_in=349 rmse_raw=1.843 rmse_clamped=1.591 lifts=36 ceilings=0 p95_over_raw=1.264 p95_over_clamped=1.300
+XB strata kind=dsnd bucket=0-100 n=55 rmse=1.035 mean_over=0.137 mean_under=-0.506 p95_over=1.264
+XB strata kind=dsnd bucket=100-250 n=172 rmse=1.829 mean_over=0.234 mean_under=-1.066 p95_over=1.663
+XB strata kind=dsnd bucket=250-500 n=95 rmse=2.258 mean_over=0.358 mean_under=-1.324 p95_over=1.500
+XB strata kind=dsnd bucket=500-1000 n=27 rmse=1.565 mean_over=0.822 mean_under=-0.478 p95_over=1.500
+XB strata kind=drung bucket=0-100 n=270 rmse=1.883 mean_over=0.314 mean_under=-0.996 p95_over=1.424
+XB strata kind=drung bucket=100-250 n=64 rmse=1.639 mean_over=0.276 mean_under=-0.966 p95_over=1.543
+XB strata kind=drung bucket=250-500 n=12 rmse=1.882 mean_over=0.117 mean_under=-1.241 p95_over=0.656
+XB strata kind=drung bucket=500-1000 n=3 rmse=2.065 mean_over=0.020 mean_under=-1.443 p95_over=0.061
+XB strata kind=slope bucket=0-1% n=349 rmse=1.843 mean_over=0.298 mean_under=-1.002 p95_over=1.500
+XB strata kind=depth bucket=0-5 n=190 rmse=1.461 mean_over=0.453 mean_under=-0.613 p95_over=1.424
+XB strata kind=depth bucket=5-10 n=78 rmse=2.561 mean_over=0.167 mean_under=-1.747 p95_over=2.634
+XB strata kind=depth bucket=10-20 n=81 rmse=1.818 mean_over=0.060 mean_under=-1.198 p95_over=1.320
+XB guard affected_m=150 affected_n=0 affected_rmse=nan unaffected_n=349 unaffected_rmse=1.843
+XB records n=349 path=backlog/glm/tension_gate/corpus170_post191/AU439145__AU5HIN01.naive.records.tsv
+XB worst_site k=1 err=-9.100 z=2.000 truth=11.100 wx=19511.8 wy=67745.2 drung=38 slope=0.0000 depare=2.0-5.0 near_snd=1.4@209m
+XB worst_site k=2 err=-6.600 z=0.000 truth=6.600 wx=20131.8 wy=65846.6 drung=19 slope=0.0000 depare=2.0-5.0 near_snd=-1.6@428m
+XB worst_site k=3 err=-6.500 z=2.000 truth=8.500 wx=19465.7 wy=67790.6 drung=11 slope=0.0000 depare=2.0-5.0 near_snd=2.5@264m
+XB worst_site k=4 err=-6.000 z=0.000 truth=6.000 wx=19430.2 wy=66704.3 drung=31 slope=0.0000 depare=2.0-5.0 near_snd=-1.8@141m
+XB worst_site k=5 err=-5.965 z=0.235 truth=6.200 wx=20253.0 wy=65775.4 drung=35 slope=0.0000 depare=2.0-5.0 near_snd=6.0@361m
+XB holdout level=5.0 l1=2.0 l2=10.0 strip=1 reach_m=736.4 recon_br_n=34360 recon_br_mean=146.578 recon_br_p95=633.386 recon_un_n=26683 recon_un_mean=231.026 ref_br_n=33969 ref_br_mean=61.910 ref_br_p95=190.104 steiner=0 oracle_n=0 oracle_skipped=0 oracle_spacing_m=0.000 oracle_depth=0.000000
+XB holdout_iso comps=111 tiny=0 turn_deg=15.83 ref_comps=262 ref_tiny=0 ref_turn_deg=3.39
+XB holdout_plot path=backlog/glm/tension_gate/corpus170_post191/AU439145__AU5HIN01.naive.plot
+TIME wall=16.74 rss=361712

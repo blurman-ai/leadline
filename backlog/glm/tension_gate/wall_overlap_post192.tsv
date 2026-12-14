@@ -1,0 +1,8 @@
+coarse_chart	wall_features_coastline	wall_features_quay	wall_nodes	wall_depth_nonzero	wall_depth_negative	wall_depth_positive	overlap_nonwall_vertices	overlap_nonzero	overlap_negative	overlap_positive	overlap_depth_range_m
+JP34NC8G	445	1	26986	16	16	0	222	185	0	185	0..20
+GR3CFQQK	366	0	16000	0	0	0	465	465	0	465	0..100
+GR4APP12	303	0	14711	0	0	0	915	915	0	915	0..50
+AU439145	311	64	37392	239	239	0	82	24	0	24	0..10
+US3EC08M	525	320	144242	1099	1099	0	83	3	0	3	0..10.9
+NO3B1208	532	0	45795	0	0	0	41	41	0	41	0..20
+JP44MONC	179	26	3366	140	140	0	68	15	0	15	0..5

@@ -2480,3 +2480,65 @@ question. A tolerance changes the run time of stiff charts (US3EC08M reaches 1.3
 so it lands behind a flag with its measured cost. Instrument: the positional truth-isobath metric must report
 truth samples inside a pocket that lies exactly at the level separately from ladder terraces (`REPORT.md` §3.1).
 
+## 2026-12-09 — post-#191/pre-#192 tension control evidence; no default decision recorded (`#170`)
+
+**Decision.** No product-default flip is taken in this ticket, and the author promote / keep-opt-in /
+reject decision remains pending. The post-#191/pre-#192 intermediate-control reading is narrower than the pre-#191 keep-opt-in
+recommendation, but it is not final post-wall evidence: dense `tension` is a diagnostic reference rather
+than a distinct default candidate in that state,
+because canonical now uses the derivative-aware tension height solve on a much smaller scheduler topology
+and dense tension still fails the frozen promotion rule.
+
+**Evidence.** After #191 but before the #192 typed-wall head, the frozen #170 corpus was rerun unchanged: 17 pairs over 7 coarse charts,
+naive/canonical/coarse-only/dense tension, 68/68 cells complete and 48/48 hold-out cells complete. On the
+frozen hold-out, canonical has shape geomean 0.9594 with CI [0.9217,0.9927], no chart worse than +5%, and
+guard worst 1.0002, so its row is `MET`. Dense tension has shape geomean 0.9405 with CI [0.8488,1.0147],
+but the interval crosses 1.0 and AU439145 is 1.0616, so its row remains `NOT MET`; its hold-out guard
+worst is clean at 1.0022. Tension versus the post-#191 coarse-only topology control has positional shape
+0.9521 CI [0.8778,1.0178] and turning angle 0.6851 CI [0.5156,0.8702]. Because coarse-only now also uses
+the tensioned height solve, this is a topology-density control, not the pre-#191 raw-height flip control.
+AU439145 max total wall / peak RSS are canonical 93.82 s / 562.6 MiB and tension 70.42 s / 532.0 MiB.
+Dense-tension duplicate-cell spread is zero in this corpus. Fixed-window visual crops and full evidence
+are in `backlog/glm/tension_gate/REPORT.md` and `corpus170_post191/`; pre-#191 evidence remains only as
+superseded context in `corpus170/`.
+
+**Reason.** Shape is the objective and guard is a tripwire. Dense tension keeps the best positional point
+estimate and smoothness, but it fails the frozen upper-interval/per-chart shape rule and exposes a tune
+guard regression (US3EC08M 1.1459). Those intermediate facts support using it as a diagnostic reference while leaving
+the product consequence to the author; they do not authorize an agent default flip. Because #192 changes
+wall semantics and real-chart constraints, the authoritative corpus must be rerun post-wall before any
+promotion conclusion is trusted.
+
+**Public sources.** No new geometric method is introduced here. The measured methods and bootstrap rule
+remain the public sources already cited for `#159`, `#167`, and `#191`.
+
+## 2026-12-09 — post-#192 typed-wall #170 corpus is blocked before a verdict (`#170`)
+
+**Decision.** No product-default flip is taken, and the author promote / keep-opt-in / reject decision
+remains pending. No promotion conclusion is recorded from the post-#192 corpus: the authoritative typed
+input corpus cannot produce a complete frozen verdict while AU439145 fails constrained-CDT construction.
+
+**Evidence.** The frozen inputs were regenerated separately from all 24 required raw S-57 `.000` files with
+current `tools/enc_to_chart.py` into worktree-local `data-local/crossband_typed/`; the shared legacy inputs
+were not modified. All conversions completed with `collapsed=0`, and non-wall chart content is byte-identical
+to the frozen legacy inputs after stripping `WALL` blocks. Typed ingest adds real CATSLC 4/5/6 `SLCONS`
+quays (all at the default 3 m top height in this corpus where `HEIGHT`/`VERLEN` is absent) and makes
+coastline ownership/zeroing explicit at shared vertices. On the typed AU439145 chart, `crossing_audit`
+finds 27 crossing constraint pairs (24 contour/wall, 3 wall/wall). The first hard failure is a 3 m `QUAY`
+segment crossing a `COASTLINE` segment; all four variants fail in all three AU439145 pairs. The full
+68-cell corpus therefore ends 56 succeeded / 12 failed, with the 12 failures exactly the AU cells. The
+frozen summarizer's Markdown path also crashes on the missing rows, so no replacement full verdict is
+invented. A no-AU diagnostic using the same frozen summarizer gives canonical 0.9526 CI [0.9137,0.9864]
+and tension 0.9219 CI [0.8255,0.9945], both nominally `MET` on six charts, but this omits the chart where
+dense tension failed pre-wall and is not promotion evidence. Full evidence: `backlog/glm/tension_gate/REPORT.md`.
+
+**Reason.** Shape evidence is authoritative only on the frozen seven-chart hold-out. Silently dropping AU,
+falling back to legacy untyped inputs, or averaging older control rows would fabricate a verdict. The
+exposed defect is upstream of tension: typed ingestion can produce mutually crossing hard constraints from
+independently generalized published chart features, while the constrained CDT correctly rejects crossing
+constraints. Repairing exact intersection/splitting or ingest semantics is outside #170; the complete
+corpus must be rerun after that repair before the author decides the default.
+
+**Public sources.** No new geometric method is introduced here. S-57 COALNE/SLCONS and HEIGHT/VERLEN
+semantics are the public sources already cited in the typed-wall decision; the corpus rule remains the
+bootstrap citation recorded for `#167`.
