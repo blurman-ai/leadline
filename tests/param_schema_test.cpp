@@ -44,10 +44,10 @@ LL_TEST(param_schema_round_trip_hash_is_stable)
       leadline::params::canonicalSurfaceParamsHash(leadline::surface::SurfaceMethod::Canonical, params);
   const std::string tensionHash =
       leadline::params::canonicalSurfaceParamsHash(leadline::surface::SurfaceMethod::Tension, params);
-  CHECK(canonicalHash == "345fb78864677246");
+  CHECK(canonicalHash == "f929af1c6127a083");
   CHECK(leadline::SchedulerParams{}.budget == 4096);  // #191 allocation budget, not a surface-default flip
   CHECK(leadline::SchedulerParams{}.profileSpanning); // dean-strip evidence is part of canonical topology
-  CHECK(tensionHash == "bed200742310a58d");
+  CHECK(tensionHash == "3cb5596f797ceb46");
   CHECK(canonicalHash ==
         leadline::params::canonicalSurfaceParamsHash(leadline::surface::SurfaceMethod::Canonical, params));
 

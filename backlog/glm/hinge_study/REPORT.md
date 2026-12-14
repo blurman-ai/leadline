@@ -46,6 +46,8 @@ have no working intermediate state, and the two diagnostics are one change. Know
 
 ## 1. Frame common to the tables
 
+- **Height reference (note of 2026-12-14).** Every run here used the original-TIN height reference, which was
+  the branch default at the time. On master it is opt-in (#161); add `--tension-ref-originals` to reproduce.
 - Hidden isobath, same chart: `crossband_bench --holdout 0 --holdout-records PATH`. Direction 1 = sample on the
   hidden rung → nearest reconstructed point, every row, deviation capped at 2 km. Direction 0 the same way (it
   catches spurious loops), reported with the number of reconstructed components (`comps`). "Bracketed recon /

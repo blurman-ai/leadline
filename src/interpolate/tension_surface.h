@@ -39,7 +39,8 @@ struct TensionSurfaceParams
   // #195 height contract: the depth-power estimate, the Fritsch-Carlson contour-slope penalty and the strip
   // clamp bracket read the original-chart TIN (barycentric P1 at free nodes), never scheduler proposal heights.
   // Proposal heights remain only the PCG initial guess and the explicit opt-in profile-warp soft target.
-  bool referenceFromOriginals = true;
+  // Opt-in: it changes the canonical product solve, so the default flips only through #161.
+  bool referenceFromOriginals = false;
   double planCurvGain = -0.5; // P3 (-0.5 open coast) / P9 (+0.5 river bend): signed plan-curvature modulation
   double anisoGain = 1.0;     // P8: Merwade et al. (2006) along-contour-strike cotangent conductance boost
   double bankWeight = 0.0;    // P5 (opt-in): Wood (1996) / IHO S-4 shoal-biased bank dome guidance weight
