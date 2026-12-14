@@ -2,6 +2,8 @@
 
 _Updated: 2026-12-08._
 
+> **2026-12-14:** the current queue is [LAUNCH_2026-12-14.md](LAUNCH_2026-12-14.md) — Wave 1 runs #196, #199 and #200 in parallel, then #201 alone, then the author decides #170 and #172. Read that file, not the order below.
+
 > **2026-12-08:** tickets #161–#187 run in parallel waves — see [LAUNCH_2026-12-08.md](LAUNCH_2026-12-08.md). The one-by-one order below is kept for the older tickets.
 
 > **Historical insertion-core status (2026-12-03), superseded by `#153`/`#161`.** `#152` closed as a
