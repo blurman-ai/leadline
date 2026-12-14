@@ -24,7 +24,7 @@ picking the wrong one silently shows a layer that cannot contain the thing being
 
 | command | scene it builds | has a coast? | use for |
 |---|---|---|---|
-| `viewer-export <outdir>` | analytic seabed — `sampleSeabed(SeabedParams{})` (`src/seabed.cpp`): channel + bank + slope + quay | no | the default gate, geomorph/thalweg/classifier layers |
+| `viewer-export <outdir> [--surface naive\|canonical\|strip\|tension]` | analytic seabed — `sampleSeabed(SeabedParams{})` (`src/seabed.cpp`): channel + bank + slope + quay | no | the default gate, geomorph/thalweg/classifier layers |
 | `viewer-export-insert <outdir> [v1\|v2] [WX WY] [--z p1\|geo\|hss\|case1]` | **verification LabScene** — `buildLabScene()` (`src/seabed_verif.cpp`): coast + Dean nearshore + escarpment + pit + scattered soundings | **yes** (`coastY=70`) | one probe insertion: before/after surfaces, and the `why/*` estimator layers |
 | `viewer-export-chart <chart> <outdir>` | a real ENC chart | per chart | real-data checks |
 
@@ -33,6 +33,14 @@ view another scene, hand it the command rather than re-exporting afterwards:
 
 ```
 VIEW_EXPORT="viewer-export-insert tools/viewer v2 198 200" scripts/view.sh
+```
+
+The default-visible product surface follows `surface::kDefaultSurfaceMethod` — `tension` since #172,
+the same default as `leadline densify` — and `canonical` is emitted alongside it as the explicit
+comparison alternative. Override the first surface with `--surface <name>`:
+
+```
+VIEW_EXPORT="viewer-export tools/viewer --surface canonical" scripts/view.sh
 ```
 
 Pure visualization — the viewer only **reads** already-computed data; it never reconstructs geometry
@@ -100,7 +108,7 @@ different kinds of surface. Do not reach for the k=4 field to show an insertion.
 | map | `map/soundings` / `-support` | cartographic soundings / neatline edge support |
 | map | `map/soundings-pits` / `-banks` | synthetic soundings at triangulation extrema |
 | map | `map/walls` / `map/quay` | quay wall break-line (mid-depth) / quay top |
-| surface | `surface/canonical` / `naive` | `viewer-export` emits the product `canonical` first (the viewer shows the first surface) and keeps `naive` as the raw-P1 reference. Experimental tension and estimator lab fields are not part of the static product scene |
+| surface | `surface/tension` (default) / `surface/canonical` / `naive` | `viewer-export` emits the registry default (`surface::kDefaultSurfaceMethod`, `tension` since #172) first — the viewer shows the first surface — and keeps `canonical` second as the explicit alternative (`--surface canonical` makes it first). `naive` stays the raw-P1 reference; lab estimator fields are labelled `(lab)` |
 | TIN | `TIN/edges` / `constrained` / `wall-edges` | base CDT edges by type |
 | classification | `classification/Wall` | vertical wall faces (from chart walls, not the classifier) |
 | classifier | `classifier/Channel` / `Channel (uncert.)` / `Ridge` / `Ridge (uncert.)` / `Bank` / `Pit` / `Slope (background)` / `Flat (background)` | production per-face feature labels (`feature_support::classifyAll` + coherence filter + support split), same code path as the gallery (#111) |

@@ -544,6 +544,8 @@ add_executable(leadline_tests
   tests/service_worker_test.cpp
   src/service/service_worker.cpp
   src/cli/strip_scene.cpp
+  src/cli/display_mesh.cpp
+  src/cli/viewer_export.cpp
 )
 target_include_directories(leadline_tests PRIVATE tests)
 target_compile_definitions(leadline_tests PRIVATE

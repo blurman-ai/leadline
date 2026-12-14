@@ -1,10 +1,12 @@
+#include "cli/viewer_export.h"
+
 #include <cstdio>
 #include <exception>
 #include <string>
+#include <vector>
 
 #include "cdt_input.h"
 #include "cli/display_mesh.h"
-#include "cli/strip_scene.h"
 #include "debug/insert_probe_sink.h"
 #include "debug/probe.h"
 #include "export/probe_json.h"
@@ -23,17 +25,43 @@ namespace
 
 // Flat-floors study (backlog/glm/flat_floors) + SURFACE_IDENTITY_AUDIT slice 2: the static scene
 // carries the REGISTRY product surfaces, emitted first so the viewer's default-visible surface
-// (the first in the list) is the product `canonical`, not the raw P1 reference. Isobaths come from
-// the same SurfaceBuild (one surface, one name). Confidence is a 1.0 placeholder until #171's
-// per-segment confidence is threaded into the scene.
+// (the first in the list) follows `surface::kDefaultSurfaceMethod`, not the raw P1 reference.
+// Isobaths come from the same SurfaceBuild (one surface, one name). Confidence is a 1.0 placeholder
+// until #171's per-segment confidence is threaded into the scene.
 struct ProductSurfaceSpec
 {
-  leadline::surface::SurfaceMethod method = leadline::surface::SurfaceMethod::Canonical;
-  const char *name = "surface/canonical";
-  const char *contourLayer = "map/contours-canonical";
+  leadline::surface::SurfaceMethod method = leadline::surface::kDefaultSurfaceMethod;
+  std::string name;
+  std::string contourLayer;
   const char *color = "#ff9f40";
   const char *surfaceColor = "#ff9f40";
 };
+
+// Viewer layer token for a product method: the registry summaryPrefix without its trailing '-'
+// (`tension-` -> `tension`), falling back to the registry name when the prefix is empty (`naive`).
+std::string productLayerToken(leadline::surface::SurfaceMethod method)
+{
+  const leadline::SurfaceMethodInfo &info = leadline::surfaceMethodInfo(method);
+  std::string token = info.summaryPrefix;
+  if (!token.empty() && token.back() == '-')
+    token.pop_back();
+  return token.empty() ? std::string(info.name) : token;
+}
+
+ProductSurfaceSpec productSurfaceSpec(leadline::surface::SurfaceMethod method)
+{
+  const std::string token = productLayerToken(method);
+  const char *color = method == leadline::surface::SurfaceMethod::Tension ? "#b197fc" : "#ff9f40";
+  return ProductSurfaceSpec{method, "surface/" + token, "map/contours-" + token, color, color};
+}
+
+std::vector<ProductSurfaceSpec> productSurfaceSpecs(leadline::surface::SurfaceMethod primary)
+{
+  std::vector<ProductSurfaceSpec> specs{productSurfaceSpec(primary)};
+  if (primary != leadline::surface::SurfaceMethod::Canonical)
+    specs.push_back(productSurfaceSpec(leadline::surface::SurfaceMethod::Canonical));
+  return specs;
+}
 
 void emitProductSurface(leadline::SceneProbe &probe, const leadline::SparseChart &chart,
                         const leadline::Quantizer &quant, const ProductSurfaceSpec &spec)
@@ -62,16 +90,36 @@ void emitProductSurface(leadline::SceneProbe &probe, const leadline::SparseChart
       iso.push_back({quant.toWorldX(seg.bx), quant.toWorldY(seg.by), lvl.level});
     }
   probe.addSegments(iso, leadline::Attr{spec.contourLayer, spec.color, 0, ""});
-  std::printf("viewer-export: product surface %s nodes=%zu isobath_levels=%zu\n", spec.name,
+  std::printf("viewer-export: product surface %s nodes=%zu isobath_levels=%zu\n", spec.name.c_str(),
               b.tin.ct.mesh.vertices.size(), b.isobaths.size());
 }
 
-void emitProductSurfaces(leadline::SceneProbe &probe, const Stage4Mesh &mesh)
+// Optional `--surface <name>`: override the default-visible surface; registry lookup is the CLI
+// name parser, so every registered method stays reachable and unknown names fail loudly.
+bool parseViewerSurfaceOption(int argc, char **argv, leadline::surface::SurfaceMethod &method, std::string &error)
 {
-  // Emitted FIRST so the viewer's default-visible surface (first in the list) is the product
-  // `canonical`. naive stays available as the raw-P1 reference; experimental tension is not part of
-  // the static product scene.
-  emitProductSurface(probe, mesh.chart, mesh.quant, {});
+  for (int i = 3; i < argc; ++i)
+  {
+    const std::string arg = argv[i];
+    if (arg != "--surface")
+    {
+      error = "unknown argument: " + arg;
+      return false;
+    }
+    if (i + 1 >= argc)
+    {
+      error = "--surface requires a method name";
+      return false;
+    }
+    const leadline::SurfaceMethodInfo *info = leadline::findSurfaceMethod(argv[++i]);
+    if (info == nullptr)
+    {
+      error = "unknown surface method: " + std::string(argv[i]);
+      return false;
+    }
+    method = info->method;
+  }
+  return true;
 }
 
 // 040/085: run real Steiner-point insert operators through ProbeInsertSink hook—each draws ITS inserted
@@ -104,16 +152,51 @@ void writeViewerExportArtifacts(const Stage4Mesh &mesh, const leadline::ViewerDa
 {
   leadline::writeSectionGolden(mesh, data, {11.0, 12.0, 13.0, 14.0}, std::string(outdir) + "/section_golden.txt");
   leadline::writeProbeJs(probe.scene(), std::string(outdir) + "/probe_scene.js");
-  std::printf("viewer-export: wrote probe_scene.js (canonical product + naive reference) to %s\n", outdir);
+  std::printf("viewer-export: wrote probe_scene.js (product surface + canonical alternative + naive reference) to %s\n",
+              outdir);
+}
+
+void buildViewerExportScene(const Stage4Mesh &mesh, const leadline::TruthField &truth,
+                            leadline::surface::SurfaceMethod primary, const char *outdir)
+{
+  leadline::SceneProbe probe;
+  // Primary product surface first: the viewer's default-visible surface follows the registry
+  // default (`surface::kDefaultSurfaceMethod`); canonical stays as the comparison alternative.
+  emitViewerProductSurfaces(probe, mesh.chart, mesh.quant, primary);
+  leadline::ViewerOptions opts;
+  opts.truthStride = 3;
+  // #148: strip layers alongside naive; extrema soundings re-emitted provenance-guarded from the
+  // strip TIN, so the base must not double-emit them.
+  opts.extremaSoundings = false;
+  // Base (DEM+contours+naive) plus non-surface diagnostics. Lab estimator fields and experimental
+  // surfaces stay out of the static product scene.
+  const leadline::ViewerData data = leadline::buildViewerData(mesh, truth, opts, probe);
+  // 086 raw-contour underlay, upscale/geomorph phase + Steiner, and 092 correspondence layers.
+  emitViewerOverlays(mesh, truth, probe);
+  writeViewerExportArtifacts(mesh, data, probe, outdir);
 }
 
 } // namespace
+
+void emitViewerProductSurfaces(leadline::SceneProbe &probe, const leadline::SparseChart &chart,
+                               const leadline::Quantizer &quant, leadline::surface::SurfaceMethod primary)
+{
+  for (const ProductSurfaceSpec &spec : productSurfaceSpecs(primary))
+    emitProductSurface(probe, chart, quant, spec);
+}
 
 int cmdViewerExport(int argc, char **argv)
 {
   if (argc < 3)
   {
-    std::fprintf(stderr, "viewer-export: usage: viewer-export <outdir>\n");
+    std::fprintf(stderr, "viewer-export: usage: viewer-export <outdir> [--surface naive|canonical|strip|tension]\n");
+    return 2;
+  }
+  leadline::surface::SurfaceMethod primary = leadline::surface::kDefaultSurfaceMethod;
+  std::string parseError;
+  if (!parseViewerSurfaceOption(argc, argv, primary, parseError))
+  {
+    std::fprintf(stderr, "viewer-export: %s\n", parseError.c_str());
     return 2;
   }
   const leadline::GridSpec spec{201, 201, 0.0, 0.0, 5.0, 5.0};
@@ -123,19 +206,7 @@ int cmdViewerExport(int argc, char **argv)
     // Thinning contours AT SOURCE (simplification 086) -> goes into CDT/naive, not just display.
     // denom=3125 -> ε≈0.3mm×3125≈0.94 m (half the softening of 6250: DP was eating shape on bends).
     const Stage4Mesh mesh = buildDisplayMesh(truth, 3125.0);
-    leadline::SceneProbe probe;
-    emitProductSurfaces(probe, mesh); // product first: the default-visible surface is `canonical`
-    leadline::ViewerOptions opts;
-    opts.truthStride = 3;
-    // #148: strip layers alongside naive; extrema soundings re-emitted provenance-guarded from the
-    // strip TIN, so the base must not double-emit them.
-    opts.extremaSoundings = false;
-    // Base (DEM+contours+naive) plus non-surface diagnostics. Lab estimator fields and experimental
-    // surfaces stay out of the static product scene.
-    const leadline::ViewerData data = leadline::buildViewerData(mesh, truth, opts, probe);
-    // 086 raw-contour underlay, upscale/geomorph phase + Steiner, and 092 correspondence layers.
-    emitViewerOverlays(mesh, truth, probe);
-    writeViewerExportArtifacts(mesh, data, probe, argv[2]);
+    buildViewerExportScene(mesh, truth, primary, argv[2]);
   }
   catch (const std::exception &e)
   {

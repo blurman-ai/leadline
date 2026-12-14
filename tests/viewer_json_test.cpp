@@ -6,8 +6,11 @@
 #include <string>
 #include <vector>
 
+#include "chart.h"
+#include "chart_quantizer.h"
 #include "chart_reader.h"
 #include "cli/strip_scene.h"
+#include "cli/viewer_export.h"
 #include "debug/probe.h"
 #include "densify.h"
 #include "export/viewer_data.h"
@@ -298,4 +301,59 @@ LL_TEST(viewer_chart_strip_scene_matches_registry_surface_and_isobaths)
   }
   std::printf("viewer_chart_strip_scene_matches_registry: nodes=%zu triangles=%zu isobath_segments=%zu\n",
               expected.tin.ct.mesh.vertices.size(), expected.tin.ct.mesh.triangles.size(), segments);
+}
+
+// #211: viewer-export's first (default-visible) product surface follows the registry default, the
+// canonical layer stays as the explicit comparison alternative, and an explicit primary overrides it.
+LL_TEST(viewer_product_surface_default_follows_registry)
+{
+  using leadline::surface::SurfaceMethod;
+  leadline::SparseChart chart;
+  for (int j = 0; j < 5; ++j)
+  {
+    for (int i = 0; i < 5; ++i)
+    {
+      chart.soundings.push_back(leadline::Sounding{leadline::Point{i * 100, j * 100}, 10.0 + i});
+    }
+  }
+  const leadline::Quantizer quant = leadline::quantizerFromChart(chart);
+  const SurfaceMethod defaultMethod = leadline::surface::kDefaultSurfaceMethod;
+  const leadline::SurfaceMethodInfo &info = leadline::surfaceMethodInfo(defaultMethod);
+  std::string expectedToken = info.summaryPrefix;
+  if (!expectedToken.empty() && expectedToken.back() == '-')
+  {
+    expectedToken.pop_back();
+  }
+  if (expectedToken.empty())
+  {
+    expectedToken = info.name;
+  }
+
+  leadline::SceneProbe probe;
+  leadline::cli::emitViewerProductSurfaces(probe, chart, quant, defaultMethod);
+  REQUIRE(!probe.scene().surfaces.empty());
+  CHECK(probe.scene().surfaces.front().name == "surface/" + expectedToken);
+
+  bool sawDefaultContours = false;
+  bool sawCanonicalSurface = defaultMethod == SurfaceMethod::Canonical;
+  bool sawCanonicalContours = defaultMethod == SurfaceMethod::Canonical;
+  for (const leadline::Surface &surface : probe.scene().surfaces)
+  {
+    sawCanonicalSurface = sawCanonicalSurface || surface.name == "surface/canonical";
+  }
+  for (const leadline::Primitive &prim : probe.scene().prims)
+  {
+    sawDefaultContours = sawDefaultContours || prim.layer == "map/contours-" + expectedToken;
+    sawCanonicalContours = sawCanonicalContours || prim.layer == "map/contours-canonical";
+  }
+  CHECK(sawDefaultContours);
+  CHECK(sawCanonicalSurface);
+  CHECK(sawCanonicalContours);
+
+  // Explicit --surface override: the requested method is emitted first, with no duplicate canonical.
+  leadline::SceneProbe overrideProbe;
+  leadline::cli::emitViewerProductSurfaces(overrideProbe, chart, quant, SurfaceMethod::Canonical);
+  REQUIRE(!overrideProbe.scene().surfaces.empty());
+  CHECK(overrideProbe.scene().surfaces.front().name == "surface/canonical");
+  CHECK(overrideProbe.scene().surfaces.size() == 1);
 }

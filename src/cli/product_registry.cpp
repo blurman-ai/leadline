@@ -16,7 +16,7 @@ constexpr Command kProductCommands[] = {
     {"params", "params --json", cmdParams},
     {"stage4", "stage4 <outdir>", cmdStage4},
     {"vtk-export", "vtk-export <outdir>", cmdVtkExport},
-    {"viewer-export", "viewer-export <outdir>", cmdViewerExport},
+    {"viewer-export", "viewer-export <outdir> [--surface naive|canonical|strip|tension]", cmdViewerExport},
     {"viewer-export-chart", "viewer-export-chart <chart> <outdir>", cmdViewerExportChart},
     {"gallery-export", "gallery-export <outdir> <chart> [chart...]", cmdGalleryExport},
 };
