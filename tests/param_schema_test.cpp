@@ -46,11 +46,12 @@ LL_TEST(param_schema_round_trip_hash_is_stable)
       leadline::params::canonicalSurfaceParamsHash(leadline::surface::SurfaceMethod::Tension, params);
   // #200 added three off-by-default scheduler fields (localRelax=false), #203 one more
   // (localRelaxTension=0.0) and #204 two more (needGain=0, flatSoundingTension=0): the canonical surface
-  // those hashes name is unchanged, only the declared parameter set grew.
-  CHECK(canonicalHash == "f5d8710b138ede08");
+  // those hashes name is unchanged, only the declared parameter set grew. #210 removed the dead
+  // `profileWarpWeight` tension row, so both hashes below changed with the declared parameter set only.
+  CHECK(canonicalHash == "330c5aec8e25ff1b");
   CHECK(leadline::SchedulerParams{}.budget == 4096);  // #191 allocation budget, not a surface-default flip
   CHECK(leadline::SchedulerParams{}.profileSpanning); // dean-strip evidence is part of canonical topology
-  CHECK(tensionHash == "542872ad4a03e044");
+  CHECK(tensionHash == "8b6200bb337bbfd7");
   CHECK(canonicalHash ==
         leadline::params::canonicalSurfaceParamsHash(leadline::surface::SurfaceMethod::Canonical, params));
 
@@ -72,6 +73,24 @@ LL_TEST(canonical_params_hash_covers_tension_height_solve)
   params = leadline::SurfaceParams{};
   params.tension.referenceFromOriginals = !params.tension.referenceFromOriginals;
   CHECK(base != leadline::params::canonicalSurfaceParamsHash(leadline::surface::SurfaceMethod::Canonical, params));
+}
+
+LL_TEST(param_schema_tension_amle_survives_and_dead_profile_warp_row_is_gone)
+{
+  leadline::SurfaceParams params;
+  const std::string amleText = "20";
+  const leadline::params::CliParamResult amle =
+      leadline::params::applySurfaceCliParam(params, "--tension-amle", &amleText);
+  CHECK(amle.matched);
+  CHECK(amle.ok);
+  CHECK(amle.consumedValue);
+  CHECK(params.tension.amleIters == 20);
+
+  const leadline::params::CliParamResult removed =
+      leadline::params::applySurfaceCliParam(params, "--tension-profile-warp-weight", &amleText);
+  CHECK(!removed.matched);
+  CHECK(leadline::params::findParam(leadline::params::ParamGroup::Tension, "profileWarpWeight") == nullptr);
+  CHECK(leadline::params::findParam(leadline::params::ParamGroup::Tension, "amleIters") != nullptr);
 }
 
 LL_TEST(param_schema_rejects_unknown_malformed_and_out_of_range_values)

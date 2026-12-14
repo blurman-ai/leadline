@@ -202,6 +202,33 @@ LL_TEST(tension_surface_p1_p2_p3_p8_p10_promoted_defaults)
   CHECK(std::equal(in.depth.begin(), in.depth.end(), a.input.depth.begin()));
 }
 
+// #210: AMLE runs after the tension solve, so `--tension-amle` is live at the default PCG cap instead of
+// being overwritten by the PCG convergence to the same tensioned-spline solution.
+LL_TEST(tension_surface_amle_iters_changes_solution_on_fixture)
+{
+  const SparseChart chart = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");
+  CdtInput in = cdtInputFromChart(chart);
+  const ConstrainedTriangulation baseCt = delaunayConstrained(in.nodes, in.constraints);
+  const TinField baseTin = buildTinField(baseCt, in.depth);
+
+  TensionSurfaceParams p;
+  p.maxFreeNodes = 1200;
+  p.odtIters = 1;
+  p.harmonicWarmIters = 40;
+  p.pcgIters = 80;
+  const TensionSurfaceResult plain = buildTensionSurface(baseTin, in, chart, p);
+  p.amleIters = 20;
+  const TensionSurfaceResult amle = buildTensionSurface(baseTin, in, chart, p);
+
+  REQUIRE(plain.stats.freeNodes > 0);
+  CHECK(plain.input.nodes == amle.input.nodes); // AMLE moves free heights only
+  CHECK(plain.input.depth != amle.input.depth);
+  CHECK(std::equal(in.nodes.begin(), in.nodes.end(), amle.input.nodes.begin()));
+  CHECK(std::equal(in.depth.begin(), in.depth.end(), amle.input.depth.begin()));
+  const CdtLegality legal = cdtLegality(amle.tin.ct);
+  CHECK(legal.inverted == 0 && legal.badIncidence == 0 && legal.nonDelaunay == 0 && legal.missingConstraints == 0);
+}
+
 LL_TEST(tension_surface_p4_harbour_quay_wall_berth)
 {
   // Synthetic harbour berth: quay wall at y=0 separates shallow back (0 m) from dredged berth (12 m) & outer (15 m).

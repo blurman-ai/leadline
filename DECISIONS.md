@@ -5,6 +5,28 @@ public source is not accepted (clean-room, AGENTS.md §1) — a stop is placed i
 
 ---
 
+## 2026-12-14 — Dead tension knobs: AMLE runs after the solve, profile-warp weight row removed (#210)
+
+**Decision.**
+1. **`--tension-amle` is wired live after the tension solve.** `solveAmle` used to run before the PCG
+   solve, whose convergence returns the same tensioned-spline solution regardless of the initial guess,
+   so the flag was byte-inert at the default `--tension-pcg 250`. It now runs after `solveWithTensionField`
+   and before the bracket/DEPARE clamp. At `--tension-pcg 0` the order of operations is unchanged
+   (harmonic warm start, then AMLE), preserving the historical standalone-AMLE diagnostic. Verified by
+   `tension_surface_amle_iters_changes_solution_on_fixture` (free depths differ, originals exact).
+2. **`--tension-profile-warp-weight` row and its soft-target code are removed.** The plain tension surface
+   never produces `kProfileWarpedStrip` evidence, so the knob could not act on `--surface tension`; the
+   #195 negative-result diagnostic is closed. `--sched-profile-warp` stays live in the scheduler and keeps
+   its `kProfileWarpedStrip` audit bit. `GeomorphCtx::sourceHeightEvidence`,
+   `TensionOdtCache::heightEvidence`, `addProfileWarpGuidance` and `TensionSurfaceParams::profileWarpWeight`
+   are deleted.
+3. **Parameter hash changes with the removed schema row only:** canonical `f5d8710b138ede08` ->
+   `330c5aec8e25ff1b`, tension `542872ad4a03e044` -> `8b6200bb337bbfd7`. No stored hash elsewhere depends
+   on them and the product default is unchanged (#161).
+
+**Public source.** Oberman (2005), *SIAM J. Numer. Anal.* 42(5) and Almansa et al. (2002), *IEEE TGRS*
+40(2) — AMLE / infinity-Laplacian relaxation, already cited in `docs/GEOMORPH_PRINCIPLES.md` P12.
+
 ## 2026-12-14 — Physical-design debt is zero, and the archcheck gate reads the report, not the exit code (#206)
 
 **Renumbered from #203.** Master claimed #203 for the local-relaxation follow-up of #201 while this branch was

@@ -31,15 +31,14 @@ struct TensionSurfaceParams
   // some incident chart-contour edge has a near-C1 P1 gradient across it (world-unit gradients).
   bool contourKinkHinges = false;
   double contourHingeKinkRatio = 0.5; // release when |g1 - g2| <= ratio * max(|g1|, |g2|) across an edge
-  int amleIters = 0;                  // P12 (opt-in): Oberman (2005) / Almansa et al. (2002) AMLE relaxation passes
-  double depthPower = 1.0;            // P2: Dean (1991) explicit power w = z^p (overrides adaptiveDepthPower when != 1)
-  bool adaptiveDepthPower = true;     // P10: estimate chart depthPower in [1.0, 1.7] from contour slope ratios
-  double fcNormalWeight = 4.0;        // P1: Fritsch-Carlson (1980) monotone contour-normal penalty weight
-  double closedContourWeight = 4.0;   // derivative continuation inside closed single-rung contour pockets
-  double profileWarpWeight = 0.0;     // experimental #195 soft target for monotone positional strip-warp heights
+  int amleIters = 0; // P12 (opt-in): Oberman (2005) / Almansa et al. (2002) AMLE relaxation passes after the solve
+  double depthPower = 1.0;          // P2: Dean (1991) explicit power w = z^p (overrides adaptiveDepthPower when != 1)
+  bool adaptiveDepthPower = true;   // P10: estimate chart depthPower in [1.0, 1.7] from contour slope ratios
+  double fcNormalWeight = 4.0;      // P1: Fritsch-Carlson (1980) monotone contour-normal penalty weight
+  double closedContourWeight = 4.0; // derivative continuation inside closed single-rung contour pockets
   // #195 height contract: the depth-power estimate, the Fritsch-Carlson contour-slope penalty and the strip
   // clamp bracket read the original-chart TIN (barycentric P1 at free nodes), never scheduler proposal heights.
-  // Proposal heights remain only the PCG initial guess and the explicit opt-in profile-warp soft target.
+  // Proposal heights remain only the PCG initial guess.
   // Opt-in: it changes the canonical product solve, so the default flips only through #161.
   bool referenceFromOriginals = false;
   double planCurvGain = -0.5; // P3 (-0.5 open coast) / P9 (+0.5 river bend): signed plan-curvature modulation
@@ -99,7 +98,6 @@ struct TensionOdtCache
   int originalNodes = 0;
   int freeNodes = 0;
   int wallNodes = 0;
-  std::vector<std::uint8_t> heightEvidence; // optional source bits carried by a canonical topology cache
 };
 
 // Phase 1 of buildTensionSurface: seed water free vertices, run ODT relaxation, and build the

@@ -446,7 +446,6 @@ TensionOdtCache canonicalHeightCache(const CanonicalSurface &surface)
   cache.initTin = surface.tin;
   cache.originalNodes = surface.originalNodeCount;
   cache.freeNodes = static_cast<int>(surface.input.nodes.size()) - surface.originalNodeCount;
-  cache.heightEvidence = surface.heightEvidence;
   for (int i = 0; i < surface.originalNodeCount; ++i)
   {
     const std::size_t idx = static_cast<std::size_t>(i);
