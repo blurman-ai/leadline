@@ -1,0 +1,24 @@
+iso_quality chart breaks (#199): break = turn > 50 deg at 10 m resample; near = local strip width at the source break; field = the two rungs bracketing the reference level
+chart /home/localadm/projects/leadline/data/enc/crossband/GR4APP12.chart  rungs=10
+  hidden=5      brackets=2/10      refBreaks=  12  excused=   5  unexcused=   7
+  hidden=10     brackets=5/20      refBreaks=  24  excused=   5  unexcused=  19
+  hidden=20     brackets=10/30     refBreaks=  25  excused=   5  unexcused=  20
+  hidden=30     brackets=20/50     refBreaks=  19  excused=   4  unexcused=  15
+  hidden=50     brackets=30/100    refBreaks=  15  excused=   3  unexcused=  12
+  hidden=100    brackets=50/200    refBreaks=  12  excused=   7  unexcused=   5
+  hidden=200    brackets=100/500   refBreaks=   1  excused=   1  unexcused=   0
+  hidden=500    brackets=200/1000  refBreaks=   1  excused=   0  unexcused=   1
+chart total: refBreaks=109 excused=30 (27%) unexcused=79
+  derived near of the bracket-rung source breaks: p50=358.8 m p90=2621.7 m max=21109.4 m
+  worst excused (|turn| desc):
+    hidden=5      turn= 110.9 deg  d=   781.8 m  near=  1665.3 m  at=(7100.5, 12302.4)
+    hidden=20     turn=  92.8 deg  d=   174.1 m  near=   246.0 m  at=(29594.5, 35393.6)
+    hidden=10     turn=  83.9 deg  d=  1355.1 m  near=  2197.8 m  at=(31439.3, 37311.8)
+    hidden=5      turn=  81.6 deg  d=   375.7 m  near=  2369.9 m  at=(24128.6, 412.3)
+    hidden=50     turn=  77.8 deg  d=  1564.1 m  near=  1781.8 m  at=(3125.4, 12998.8)
+  worst unexcused (|turn| desc):
+    hidden=20     turn= 154.5 deg  d=  1566.2 m  near=   484.5 m  at=(14132.0, 16872.2)
+    hidden=10     turn= 142.8 deg  d=  5785.7 m  near=    88.3 m  at=(28939.9, 7467.9)
+    hidden=30     turn= 134.1 deg  d=   339.3 m  near=   132.6 m  at=(16319.4, 8548.4)
+    hidden=20     turn= 125.8 deg  d=   377.6 m  near=   253.8 m  at=(24257.1, 381.4)
+    hidden=50     turn= 125.0 deg  d=  3157.4 m  near=  2476.7 m  at=(10294.6, 13701.9)

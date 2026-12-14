@@ -1,0 +1,16 @@
+iso_quality chart breaks (#199): break = turn > 50 deg at 10 m resample; near = local strip width at the source break; field = the two rungs bracketing the reference level
+chart /home/localadm/projects/leadline/data/enc/crossband/JP44MONC.chart  rungs=6
+  hidden=2      brackets=0/5       refBreaks=   6  excused=   0  unexcused=   6
+  hidden=5      brackets=2/10      refBreaks=   2  excused=   0  unexcused=   2
+  hidden=10     brackets=5/20      refBreaks=   4  excused=   1  unexcused=   3
+  hidden=20     brackets=10/30     refBreaks=   0  excused=   0  unexcused=   0
+chart total: refBreaks=12 excused=1 (8%) unexcused=11
+  derived near of the bracket-rung source breaks: p50=564.7 m p90=2012.4 m max=28063.0 m
+  worst excused (|turn| desc):
+    hidden=10     turn=  50.7 deg  d=  2308.7 m  near=  4558.1 m  at=(1714.2, 23060.3)
+  worst unexcused (|turn| desc):
+    hidden=2      turn=  80.1 deg  d=   701.9 m  near=   607.3 m  at=(14566.3, 22241.9)
+    hidden=10     turn=  77.4 deg  d= 14634.6 m  near=  4558.1 m  at=(6936.4, 7168.0)
+    hidden=2      turn=  71.9 deg  d=  1387.9 m  near=   118.4 m  at=(35032.7, 26266.6)
+    hidden=10     turn=  63.3 deg  d= 15830.9 m  near=  4558.1 m  at=(1219.9, 4932.3)
+    hidden=5      turn=  54.3 deg  d=  3852.9 m  near=   318.8 m  at=(1055.7, 26856.5)
