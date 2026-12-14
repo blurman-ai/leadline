@@ -9,7 +9,7 @@
 
 #include "cdt.h"
 #include "cdt_input.h"
-#include "chart_io.h"
+#include "chart_reader.h"
 #include "densify.h"
 #include "interpolate/insert_generators.h"
 #include "interpolate/insert_scheduler.h"

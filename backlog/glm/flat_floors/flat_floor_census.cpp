@@ -27,8 +27,8 @@
 #include <string>
 #include <vector>
 
-#include "chart_io.h"
 #include "chart_ops.h"
+#include "chart_reader.h"
 #include "dcel.h"
 #include "densify.h"
 #include "interpolate/depare_index.h"

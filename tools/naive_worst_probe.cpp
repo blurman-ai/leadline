@@ -11,7 +11,7 @@
 #include <string>
 #include <vector>
 
-#include "chart_io.h"
+#include "chart_reader.h"
 #include "contour_generalize.h"
 #include "geomorph/contour_morph.h"
 #include "geomorph/sounding_constraint.h"

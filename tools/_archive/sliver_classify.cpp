@@ -20,7 +20,7 @@
 
 #include "cdt.h"
 #include "cdt_input.h"
-#include "chart_io.h"
+#include "chart_reader.h"
 #include "contour_tin.h"
 #include "tin_build.h"
 

@@ -5,8 +5,8 @@
 
 #include "cdt.h"
 #include "cdt_input.h"
-#include "chart_io.h"
 #include "chart_ops.h"
+#include "chart_reader.h"
 #include "densify.h"
 #include "geomorph/contour_graph.h"
 #include "interpolate/closed_contour_guide.h"

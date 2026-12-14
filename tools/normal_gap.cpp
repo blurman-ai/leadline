@@ -72,7 +72,7 @@
 #include <utility>
 #include <vector>
 
-#include "chart_io.h"
+#include "chart_reader.h"
 #include "geomorph/contour_correspondence.h"
 #include "geomorph/slope.h"
 #include "interpolate/hormann_profile.h"

@@ -33,7 +33,7 @@
 #include <string>
 #include <vector>
 
-#include "chart_io.h"
+#include "chart_reader.h"
 #include "dcel_ops.h"
 #include "densify.h"
 #include "geomorph/contour_graph.h"

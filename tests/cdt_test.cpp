@@ -11,7 +11,7 @@
 
 #include "cdt.h"
 #include "cdt_input.h"
-#include "chart_io.h"
+#include "chart_reader.h"
 #include "point.h"
 #include "predicates.h"
 #include "test_harness.h"

@@ -24,7 +24,7 @@
 #include <string>
 #include <vector>
 
-#include "chart_io.h"
+#include "chart_reader.h"
 #include "dcel.h"
 #include "geomorph/corridor.h"
 #include "geomorph/feature_label.h"

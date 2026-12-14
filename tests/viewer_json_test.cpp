@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-#include "chart_io.h"
+#include "chart_reader.h"
 #include "cli/strip_scene.h"
 #include "debug/probe.h"
 #include "densify.h"

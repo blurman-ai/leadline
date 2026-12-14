@@ -8,8 +8,9 @@
 #include <limits>
 #include <sstream>
 
-#include "chart_io.h"
 #include "chart_ops.h"
+#include "chart_reader.h"
+#include "chart_writer.h"
 #include "contour_extract.h"
 #include "contour_generalize.h"
 #include "quantizer.h"

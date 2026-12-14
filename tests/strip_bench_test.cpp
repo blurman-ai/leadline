@@ -6,7 +6,7 @@
 #include <utility>
 #include <vector>
 
-#include "chart_io.h"
+#include "chart_reader.h"
 #include "contour_extract.h"
 #include "quantizer.h"
 #include "test_harness.h"

@@ -13,8 +13,8 @@
 #include <vector>
 
 #include "cdt.h"
-#include "chart_io.h"
 #include "chart_ops.h"
+#include "chart_reader.h"
 #include "dcel.h"
 #include "geomorph/bank_pit.h"
 #include "geomorph/flat_correct.h"

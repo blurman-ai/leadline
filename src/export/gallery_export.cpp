@@ -10,7 +10,7 @@
 #include <utility>
 #include <vector>
 
-#include "chart_io.h"
+#include "chart_reader.h"
 #include "debug/probe.h"
 #include "export/classifier_scene.h"
 #include "export/probe_json.h"

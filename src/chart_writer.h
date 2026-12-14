@@ -7,8 +7,7 @@
 namespace leadline
 {
 
-// Text serialization of chart. Coordinates integer (exact); double with precision 17 (round-trip).
+// Write integer-coordinate chart in the exact round-trip text format.
 void writeChart(const SparseChart &chart, const std::string &path);
-SparseChart readChart(const std::string &path);
 
 } // namespace leadline

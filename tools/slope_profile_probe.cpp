@@ -18,7 +18,7 @@
 #include <utility>
 #include <vector>
 
-#include "chart_io.h"
+#include "chart_reader.h"
 #include "densify.h"
 #include "geomorph/contour_graph.h"
 #include "interpolate/hormann_profile.h"

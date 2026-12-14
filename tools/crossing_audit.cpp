@@ -12,7 +12,7 @@
 #include <utility>
 #include <vector>
 
-#include "chart_io.h"
+#include "chart_reader.h"
 #include "depare_contour.h"
 #include "predicates.h"
 #include "quantizer.h"

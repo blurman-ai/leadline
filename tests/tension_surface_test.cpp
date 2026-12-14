@@ -7,8 +7,8 @@
 
 #include "cdt.h"
 #include "cdt_input.h"
-#include "chart_io.h"
 #include "chart_ops.h"
+#include "chart_reader.h"
 #include "densify.h"
 #include "export/tension_recompute.h"
 #include "interpolate/tension_surface.h"

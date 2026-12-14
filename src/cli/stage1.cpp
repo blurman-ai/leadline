@@ -1,8 +1,8 @@
 #include <cstdio>
 #include <string>
 
-#include "chart_io.h"
 #include "chart_ops.h"
+#include "chart_writer.h"
 #include "quantizer.h"
 #include "seabed.h"
 #include "seabed_sampling.h"

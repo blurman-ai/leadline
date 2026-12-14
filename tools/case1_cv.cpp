@@ -11,7 +11,7 @@
 #include <string>
 #include <vector>
 
-#include "chart_io.h"
+#include "chart_reader.h"
 #include "geomorph/wall_zdouble.h"
 #include "interpolate/sample.h"
 #include "stage4.h"

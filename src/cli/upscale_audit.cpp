@@ -4,7 +4,7 @@
 #include <exception>
 #include <string>
 
-#include "chart_io.h"
+#include "chart_reader.h"
 #include "seabed.h"
 #include "seabed_sampling.h"
 #include "stage4.h"

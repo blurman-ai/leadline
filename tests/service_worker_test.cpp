@@ -2,7 +2,7 @@
 #include <string>
 #include <vector>
 
-#include "chart_io.h"
+#include "chart_writer.h"
 #include "params/param_schema.h"
 #include "service/service_worker.h"
 #include "test_harness.h"

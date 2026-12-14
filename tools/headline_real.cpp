@@ -14,7 +14,7 @@
 #include <vector>
 
 #include "cdt.h"
-#include "chart_io.h"
+#include "chart_reader.h"
 #include "geomorph/wall_zdouble.h"
 #include "interpolate/aniso_estimator.h"
 #include "interpolate/sample.h"

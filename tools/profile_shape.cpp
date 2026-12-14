@@ -23,7 +23,7 @@
 #include <string>
 #include <vector>
 
-#include "chart_io.h"
+#include "chart_reader.h"
 #include "geomorph/contour_correspondence.h"
 #include "interpolate/hormann_profile.h"
 #include "validate/lab_scene.h"
