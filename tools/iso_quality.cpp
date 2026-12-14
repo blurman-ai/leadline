@@ -10,14 +10,32 @@
 #include <string>
 #include <vector>
 
+#include "chart.h"
+#include "geomorph/feature_support.h"
+#include "quantizer.h"
+#include "validate/strip_bench.h"
+
 namespace
 {
 
+using leadline::chartLevelsUnique;
+using leadline::HoldoutChart;
+using leadline::holdOutLevel;
+using leadline::IsoBreakField;
+using leadline::IsoBreakHit;
+using leadline::IsoBreakReport;
+using leadline::IsoBreakSite;
 using leadline::IsoQualityFilterReport;
 using leadline::IsoQualityGate;
 using leadline::IsoQualityMetrics;
 using leadline::IsoQualityTurnHit;
+using leadline::IsoStrip;
 using leadline::PlotFileData;
+using leadline::Quantizer;
+using leadline::readChart;
+using leadline::Segment;
+using leadline::SparseChart;
+using leadline::widestHoldoutLevel;
 using leadline::WorldBox2;
 using leadline::WorldSegment2;
 
@@ -29,6 +47,11 @@ struct CliArgs
   bool allGroups = false;
   WorldBox2 fixedBox;
   std::size_t worstN = 0;
+  // #199 chart mode: the derived "near a source break" promер.
+  std::string chartPath;
+  std::string galleryPath;
+  double holdout = 0.0;
+  bool allRungs = false;
 };
 
 std::string baseName(const std::string &path)
@@ -215,6 +238,22 @@ bool parseArgs(int argc, char **argv, CliArgs &args)
     {
       args.outPath = argv[++i];
     }
+    else if (a == "--chart" && i + 1 < argc)
+    {
+      args.chartPath = argv[++i];
+    }
+    else if (a == "--holdout" && i + 1 < argc)
+    {
+      args.holdout = std::strtod(argv[++i], nullptr);
+    }
+    else if (a == "--gallery" && i + 1 < argc)
+    {
+      args.galleryPath = argv[++i];
+    }
+    else if (a == "--all-rungs")
+    {
+      args.allRungs = true;
+    }
     else if (a == "--worst" && i + 1 < argc)
     {
       args.worstN = static_cast<std::size_t>(std::max(0L, std::strtol(argv[++i], nullptr, 10)));
@@ -224,7 +263,227 @@ bool parseArgs(int argc, char **argv, CliArgs &args)
       args.files.push_back(a);
     }
   }
-  return !args.files.empty();
+  return !args.files.empty() || !args.chartPath.empty();
+}
+
+// ---- #199 chart mode: per-rung breaks of the hidden reference isobath, excused vs unexcused -----
+
+std::string levelTag(double level)
+{
+  char buf[32];
+  std::snprintf(buf, sizeof buf, "%g", level);
+  return std::string(buf);
+}
+
+std::vector<WorldSegment2> toWorldSegments(const std::vector<Segment> &segs, const Quantizer &quant)
+{
+  std::vector<WorldSegment2> out;
+  out.reserve(segs.size());
+  for (const Segment &s : segs)
+  {
+    out.push_back({quant.toWorldX(s.a.x), quant.toWorldY(s.a.y), quant.toWorldX(s.b.x), quant.toWorldY(s.b.y)});
+  }
+  return out;
+}
+
+// Hits kept across the rungs of one chart: the worst-N by |turn|, with the rung that produced them.
+struct RankedHit
+{
+  double hidden = 0.0;
+  IsoBreakHit hit;
+};
+
+void keepWorstRanked(std::vector<RankedHit> &worst, std::size_t cap, const RankedHit &cand)
+{
+  if (worst.size() < cap)
+  {
+    worst.push_back(cand);
+    return;
+  }
+  std::size_t bi = 0;
+  for (std::size_t i = 1; i < worst.size(); ++i)
+  {
+    if (worst[i].hit.turnDeg < worst[bi].hit.turnDeg)
+    {
+      bi = i;
+    }
+  }
+  if (worst[bi].hit.turnDeg < cand.hit.turnDeg)
+  {
+    worst[bi] = cand;
+  }
+}
+
+std::vector<RankedHit> sortedRanked(const std::vector<RankedHit> &hits)
+{
+  std::vector<RankedHit> sorted = hits;
+  std::sort(sorted.begin(), sorted.end(),
+            [](const RankedHit &a, const RankedHit &b)
+            {
+              if (a.hit.turnDeg != b.hit.turnDeg)
+              {
+                return a.hit.turnDeg > b.hit.turnDeg;
+              }
+              return a.hidden < b.hidden;
+            });
+  return sorted;
+}
+
+void printRanked(const std::vector<RankedHit> &hits, std::vector<std::string> &lines)
+{
+  for (const RankedHit &r : sortedRanked(hits))
+  {
+    char buf[256];
+    std::snprintf(buf, sizeof buf, "    hidden=%-6s turn=%6.1f deg  d=%8.1f m  near=%8.1f m  at=(%.1f, %.1f)",
+                  levelTag(r.hidden).c_str(), r.hit.turnDeg, r.hit.distanceM, r.hit.nearM, r.hit.at.x, r.hit.at.y);
+    lines.push_back(buf);
+  }
+}
+
+// One gallery row per worst case: chart, hidden rung, bracket rungs, verdict, and the case numbers.
+void appendGalleryRows(const std::vector<RankedHit> &hits, const char *verdict, const std::string &chartPath,
+                       const std::vector<double> &levels, std::vector<std::string> &rows)
+{
+  for (const RankedHit &r : sortedRanked(hits))
+  {
+    double lo = 0.0;
+    double hi = 0.0;
+    for (const double level : levels)
+    {
+      if (level < r.hidden - 1e-9)
+      {
+        lo = level;
+      }
+      else if (level > r.hidden + 1e-9 && hi == 0.0)
+      {
+        hi = level;
+      }
+    }
+    char buf[512];
+    std::snprintf(buf, sizeof buf, "%s\t%g\t%g\t%g\t%s\t%.1f\t%.1f\t%.1f\t%.1f\t%.1f", chartPath.c_str(), r.hidden, lo,
+                  hi, verdict, r.hit.turnDeg, r.hit.distanceM, r.hit.nearM, r.hit.at.x, r.hit.at.y);
+    rows.push_back(buf);
+  }
+}
+
+int runChartMode(const CliArgs &args, std::vector<std::string> &lines)
+{
+  const SparseChart chart = readChart(args.chartPath);
+  const Quantizer quant(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
+  const std::vector<double> levels = chartLevelsUnique(chart);
+  if (levels.size() < 3)
+  {
+    std::cerr << "chart has fewer than 3 isobath rungs: " << args.chartPath << "\n";
+    return 0;
+  }
+  std::vector<double> rungs;
+  if (args.allRungs)
+  {
+    for (std::size_t i = 1; i + 1 < levels.size(); ++i)
+    {
+      rungs.push_back(levels[i]); // only a rung with both neighbours can be a reference
+    }
+  }
+  else if (args.holdout > 0.0)
+  {
+    rungs.push_back(args.holdout);
+  }
+  else
+  {
+    rungs.push_back(widestHoldoutLevel(chart)); // the promotion bench's hidden rung
+  }
+
+  std::size_t totalBreaks = 0;
+  std::size_t totalExcused = 0;
+  std::size_t totalUnexcused = 0;
+  std::vector<double> nearRadii;
+  std::vector<RankedHit> worstExcused;
+  std::vector<RankedHit> worstUnexcused;
+  const std::size_t worstMax = args.worstN > 0 ? args.worstN : 5;
+  lines.push_back("chart " + args.chartPath + "  rungs=" + std::to_string(levels.size()));
+  for (const double level : rungs)
+  {
+    if (level <= 0.0)
+    {
+      continue;
+    }
+    const HoldoutChart held = holdOutLevel(chart, level);
+    IsoBreakField field;
+    field.build(isoLevelSegmentsFromChart(held.chart, quant));
+    const IsoStrip strip = field.bracketStrip(level);
+    for (const IsoBreakSite &site : field.sites())
+    {
+      if (strip.valid() && strip.shallow < field.contours().size() && strip.deep < field.contours().size())
+      {
+        if (field.contours()[strip.shallow].level == site.level)
+        {
+          nearRadii.push_back(site.nearDeepM);
+        }
+        else if (field.contours()[strip.deep].level == site.level)
+        {
+          nearRadii.push_back(site.nearShallowM);
+        }
+      }
+    }
+    const IsoBreakReport rep = field.excuse(toWorldSegments(held.referenceSegments, quant), strip, worstMax);
+    totalBreaks += rep.breaks;
+    totalExcused += rep.excused;
+    totalUnexcused += rep.unexcused;
+    std::string bracketTag;
+    if (strip.valid() && strip.deep < field.contours().size())
+    {
+      bracketTag = levelTag(field.contours()[strip.shallow].level) + "/" + levelTag(field.contours()[strip.deep].level);
+    }
+    char buf[256];
+    std::snprintf(buf, sizeof buf, "  hidden=%-6s brackets=%-9s refBreaks=%4zu  excused=%4zu  unexcused=%4zu%s",
+                  levelTag(level).c_str(), bracketTag.empty() ? "-" : bracketTag.c_str(), rep.breaks, rep.excused,
+                  rep.unexcused, rep.emptySource ? "  (no source break in the field)" : "");
+    lines.push_back(buf);
+    for (const IsoBreakHit &hit : rep.worstExcused)
+    {
+      keepWorstRanked(worstExcused, worstMax, RankedHit{level, hit});
+    }
+    for (const IsoBreakHit &hit : rep.worstUnexcused)
+    {
+      keepWorstRanked(worstUnexcused, worstMax, RankedHit{level, hit});
+    }
+  }
+  char total[256];
+  std::snprintf(
+      total, sizeof total, "chart total: refBreaks=%zu excused=%zu (%d%%) unexcused=%zu", totalBreaks, totalExcused,
+      totalBreaks > 0 ? static_cast<int>(100.0 * static_cast<double>(totalExcused) / static_cast<double>(totalBreaks))
+                      : 0,
+      totalUnexcused);
+  lines.push_back(total);
+  if (!nearRadii.empty())
+  {
+    std::sort(nearRadii.begin(), nearRadii.end());
+    char buf[256];
+    std::snprintf(buf, sizeof buf, "  derived near of the bracket-rung source breaks: p50=%.1f m p90=%.1f m max=%.1f m",
+                  nearRadii[nearRadii.size() / 2], nearRadii[nearRadii.size() * 9 / 10], nearRadii.back());
+    lines.push_back(buf);
+  }
+  lines.push_back("  worst excused (|turn| desc):");
+  printRanked(worstExcused, lines);
+  lines.push_back("  worst unexcused (|turn| desc):");
+  printRanked(worstUnexcused, lines);
+  if (!args.galleryPath.empty())
+  {
+    std::vector<std::string> rows;
+    appendGalleryRows(worstExcused, "excused", args.chartPath, levels, rows);
+    appendGalleryRows(worstUnexcused, "unexcused", args.chartPath, levels, rows);
+    std::ofstream out(args.galleryPath);
+    if (!out)
+    {
+      std::cerr << "cannot write: " << args.galleryPath << "\n";
+      return 0;
+    }
+    for (const std::string &row : rows)
+    {
+      out << row << "\n";
+    }
+  }
+  return static_cast<int>(totalBreaks > 0 ? 0 : 1);
 }
 
 } // namespace
@@ -235,8 +494,34 @@ int main(int argc, char **argv)
   if (!parseArgs(argc, argv, args))
   {
     std::cerr << "usage: iso_quality [--out report.txt] [--worst N] [--ref-bbox | --bbox x0,y0,x1,y1] "
-                 "[--all-groups] file.plot ...\n";
+                 "[--all-groups] file.plot ...\n"
+                 "       iso_quality --chart chart.txt [--holdout L | --all-rungs] [--worst N] [--out report.txt]\n";
     return 1;
+  }
+  if (!args.chartPath.empty())
+  {
+    std::vector<std::string> chartLines;
+    chartLines.push_back("iso_quality chart breaks (#199): break = turn > 50 deg at 10 m resample; near = local strip "
+                         "width at the source break; field = the two rungs bracketing the reference level");
+    const int rc = runChartMode(args, chartLines);
+    for (const std::string &line : chartLines)
+    {
+      std::cout << line << "\n";
+    }
+    if (!args.outPath.empty())
+    {
+      std::ofstream out(args.outPath);
+      if (!out)
+      {
+        std::cerr << "cannot write: " << args.outPath << "\n";
+        return 1;
+      }
+      for (const std::string &line : chartLines)
+      {
+        out << line << "\n";
+      }
+    }
+    return rc;
   }
   std::vector<std::string> lines;
   std::vector<IsoQualityTurnHit> worstHits;
