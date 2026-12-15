@@ -207,10 +207,10 @@ are in `backlog/glm/216/LEDGER.md` and `data-local/inverse216_run/`.
 
 ## Open follow-ups
 
-- `backlog/new/221_exact_level_sounding_plateau_contour_spikes.md` — exact-level sounding plateau tie
+- `backlog/new/223_exact_level_sounding_plateau_contour_spikes.md` — exact-level sounding plateau tie
   spikes leaving the JP44 hidden-10 `93°/104°/180°` turns (`#216` shows `0` loops and improved local
   mean, but the spike target `<50°` is not met).
-- `backlog/new/222_216_qp_remaining_quality_targets.md` — remaining `#216` targets: JP44 x-ray
+- `backlog/new/224_216_qp_remaining_quality_targets.md` — remaining `#216` targets: JP44 x-ray
   `level_mark 29 → ≤7` (currently `18`) and GR4 hidden-100 `unexc50 ≤1` (currently `2`).
 
 ## Diagnostics

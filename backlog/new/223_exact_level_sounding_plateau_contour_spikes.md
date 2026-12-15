@@ -1,4 +1,4 @@
-# 221 — Exact-level sounding plateau spikes on JP44 hidden-10 contour
+# 223 — Exact-level sounding plateau spikes on JP44 hidden-10 contour
 
 - Stage: 4 product surface / contouring + opt-in scheduler
 - Source: follow-up of `#216` (`backlog/glm/216/LEDGER.md`, committed `9a7ce68`)
@@ -36,8 +36,10 @@ On the frozen JP44MONC hidden 10 m run of `#216` (`--sched-budget 16384 --sched-
 - JP44MONC hidden 10 m (`ref_sample_hash=728a922beb8e30dd`): spike at `(11136.15,11839.27) < 50°`,
   `unexc50 <= 1` (currently 4), `0` closed 10 m loops at `(10095,12286)` and `(9820,14060)`, local
   `ref→rec` max `<= 813.6 m` (currently unchanged).
-- GR4APP12 hidden 100 m must stay `crop max <= 300 m`, one 100 m crossing, `unexc50 <= 2`;
-  all Debug tests green; product default x-ray unchanged (`#161`).
+- GR4APP12 hidden 30 m (in-band, bracket 20/50): no regression vs the recorded baseline (`#216` QP
+  `recon_br_mean 130.6 / p95 628.7` vs canonical without QP `130.5 / 625.3`); all Debug tests green;
+  product default x-ray unchanged (`#161`). No hidden-isobath gate above 50 m depth (`AGENTS.md`
+  depth band; the 100 m tables in `#203`/`#215`/`#216` are history).
 
-Record the chosen fix + before/after in `backlog/glm/221/LEDGER.md` and `DECISIONS.md`; close this ticket
+Record the chosen fix + before/after in `backlog/glm/223/LEDGER.md` and `DECISIONS.md`; close this ticket
 rather than leaving the measurement only in `#216`.
