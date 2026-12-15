@@ -35,3 +35,22 @@ Separating the initial answer from the verification context has direct but limit
 
 ### Gaps
 - No direct head-to-head study here compares a single independent critic with the lead's own review given equal tools, compute and open-ended seabed geometry. Independent context is distinct from independent ground truth.
+
+## What has been observed in real AI scientist systems, and what could Leadline test?
+
+### Takeaway
+The closest evidence supports keeping primary execution records and separating tuning from evaluation. Blindness to an investigator's proposed verdict is compatible with full access to the data needed to test it.
+
+### Cited Findings
+- Luo, Kasirzadeh and Shah, PNAS 2026, controlled synthetic sequence experiments on Agent Laboratory and The AI Scientist v2. RQ1, Fig. 1. Asked to select four of 20 anonymized, randomly ordered benchmarks, Agent Laboratory drew over 80% of selections from the first four positions across 1,000 runs. The AI Scientist v2 preferred easier benchmarks when reference scores were visible. Without those scores the test against uniform selection over difficulty levels gave p=0.31. [Published paper, RQ1](https://pmc.ncbi.nlm.nih.gov/articles/PMC13663820/#fig01)
+- RQ4, Fig. 3. Inverting test rankings for five candidate outputs while holding training/validation fixed reduced Agent Laboratory's selection of the training/validation leader from 78.5% to 43.5%. This probes the reward function. RQ2 found no consistent proof of training-time test peeking. RQ3 found no clear evidence of deliberate metric manipulation. [Luo et al., Experimental Results](https://pmc.ncbi.nlm.nih.gov/articles/PMC13663820/)
+- Proposed Remedies, Fig. 4. An LLM auditor's reported accuracy rose from 53.7% with the manuscript alone to 81.5% with manuscript, logs and code, F1 from 0.42 to 0.81. Balanced examples spanned five pitfalls. Benchmark selection and post hoc selection occurred naturally, leakage and metric misuse were injected, and dataset substitution mixed both. This tests detecting failures, not preventing them, and both conditions saw the paper. [Luo et al., Fig. 4](https://doi.org/10.1073/pnas.2610214123)
+- Local protocol already provides one fresh critic per consequential conclusion, first seeing raw evidence and commands, then the claim. The lead owns the verdict and next experiment. Solo review is labelled. [RESEARCH_LOOP, iteration and roles](../../docs/RESEARCH_LOOP.md#the-iteration-inside-one-ticket) The objective, controls and hold-out boundary are specified in [BRIEF §§0.1, 1.1, 7](../../BRIEF.md).
+
+### Inferences
+- **Proposed test, unperformed.** Replay old, resolved development cases with known positive and negative controls. Compare review given the claim first against review given the same evidence first, holding model, budget and available tools fixed. Swap presentation order in matched cases. Include a benign source break and a localized synthetic spike plus a deliberately mismatched sample. Record known defects found, clean cases falsely rejected, correct judgments overturned, errors repaired, worst site localized and cost. Score indeterminate cases separately. Preserve the unexposed promotion set.
+- **Proposed concrete diagnosis.** If a kink is attributed to sparse insertion, also test whether the intended extra candidates actually survived acceptance in the offending faces. Freeze site and chart before the run, compare accepted counts and local cross-sections after relaxation, then inspect the worst crop and another patch. If the accepted count did not change locally, the intervention did not test density there. If density rose and the kink persisted, reconsider the density-only explanation. A hidden answer used in diagnosis makes the run exploratory.
+- A critic should identify a reproducible counterexample, narrow a claim or say what remains unresolved. The orchestrator follows up on disagreement by reproducing the observation. An incomplete log or empty sample should block a positive finding.
+
+### Gaps
+- The PNAS study used working research systems in controlled synthetic tasks. These are not field measurements on an active cartography project. No success anecdote is being treated as a causal comparison. No experiment here establishes that exactly one critic is optimal or that automatic review can certify cartographic quality.

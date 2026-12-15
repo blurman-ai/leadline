@@ -37,3 +37,20 @@ The AI Scientist generated specific hypotheses within a supplied theme. Its rese
 
 ### Gaps
 - There is no direct test here of replacing those human selection and interpretation steps with an autonomous lead agent. Review scores cannot settle whether a particular scientific conclusion is true.
+
+## How might this inform Leadline?
+
+### Takeaway
+Keep research alternatives open while preserving the prescribed greedy surface construction. Use the existing ledger and visual checks for selection, with a separate untouched confirmation sample.
+
+### Cited Findings
+- The product fixes insertion, local retriangulation and local relaxation. It judges worst visible shape and position under hard chart constraints, with sounding depth error as a regression guard. [BRIEF §§0.1, 1.1, 7](../../BRIEF.md)
+- The lead researcher owns the verdict, assistants handle bounded experiments and a blind critic gets raw data before the claim. The project already specifies a ledger, cross-section tools and a separate author stage review. [Research loop, The iteration, Roles and Map of existing eyes](../../docs/RESEARCH_LOOP.md)
+
+### Inferences
+- Example proposed experiment, with no result claimed. At a persistent kink away from source breaks, compare insufficient insertion density with excessive relaxation stiffness. Inspect insertion counts and a perpendicular profile first. Freeze two contrasting real patches and evaluation sites. Change density alone, then stiffness alone from the same baseline. Predict in advance which change should improve the bend, what the cross-section should do and where a new terrace would refute the explanation. Verify that each intervention actually changed the surface as intended.
+- For each attempted mechanism retain its per-site shape, position, worst artifact, guard failures and gallery link. Compare all candidates at the union of their worst locations on the common population. A losing branch that removes the kink but creates a terrace can motivate a narrower hypothesis. It cannot pass the gate. The lead examines aligned crops and profiles personally.
+- Check for leakage, missing sites, duplicate constraints and order sensitivity first. Keep exploratory runs that see truth clearly labeled. Once a holdout changes the next hypothesis it becomes development evidence. Reserve a different blind sample for promotion.
+
+### Gaps
+- This transfer is a proposed research procedure. No cited experiment validates a scalar measure of hydrographic quality or demonstrates that an autonomous visual critic catches all unacceptable isobaths.
