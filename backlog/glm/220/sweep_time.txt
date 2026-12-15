@@ -1,0 +1,6 @@
+fields_s	2
+scoring_s	4
+gates_s	38
+profiles_s	2
+report_s	1
+total_s	47

@@ -1,0 +1,324 @@
+#!/usr/bin/env python3
+"""#220 deterministic RESULTS.md generator from summary.tsv + profile TSVs."""
+from __future__ import annotations
+
+import argparse
+import csv
+import math
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from common import CLASSES, FIXTURES, ROOT, SCENES, parse_chart_soundings  # noqa: E402
+
+SCENE_DESC = {
+    "flat_shelf": "flat shelf, sparse soundings, no fake rings",
+    "linear_slope_stripes": "linear slope with trench_80-like wavy survey-stripe contours",
+    "curved_basin": "curved closed depression/basin",
+    "trapezoid_channel": "trapezoid channel, horizontal bed across a shelf",
+    "bank_in_channel": "bank/shoal nested inside a channel (opposite regimes coexist)",
+    "pit_in_shelf": "depression/pit in a shelf",
+    "bank_on_slope": "bank/shoal on a slope",
+    "bay_wall_channel": "bay bounded by coast/headland + quay wall cutting a channel",
+}
+
+GROUPS = {
+    "feature_label": "module:feature_label",
+    "feature_label_coherent": "module:feature_label",
+    "corridor": "module:corridor",
+    "curvature": "module:curvature",
+    "bank_pit_flat": "module:bank_pit",
+    "bank_pit_lift": "module:bank_pit",
+    "flow_accum": "module:flow_accum",
+    "merge_tree": "module:merge_tree",
+    "profile_chain": "module:thalweg/#142",
+    "thalweg_network": "module:thalweg",
+    "skeleton_raw": "module:skeleton",
+    "skeleton_thalweg": "module:skeleton",
+    "cand_218_ramp": "#218:hand_ramp",
+    "neg_218_threshold": "negative:218_threshold",
+    "neg_random": "negative:random",
+    "neg_coarse_smoothing": "negative:coarse_smoothing",
+    "screened_poisson": "candidate:screened_poisson",
+    "coupled_diffusion": "candidate:coupled_diffusion",
+    "calib_truth": "calibration:oracle_truth",
+    "calib_truth_blur": "calibration:oracle_blur",
+}
+ORDER = list(GROUPS.keys())
+LOCALIZED = ["channel", "pit", "bank", "bay", "wall"]
+MODULE_CANDS = [
+    "feature_label",
+    "feature_label_coherent",
+    "corridor",
+    "curvature",
+    "bank_pit_flat",
+    "bank_pit_lift",
+    "flow_accum",
+    "merge_tree",
+    "profile_chain",
+    "thalweg_network",
+    "skeleton_raw",
+    "skeleton_thalweg",
+    "cand_218_ramp",
+]
+CAND_CANDS = [
+    "screened_poisson",
+    "coupled_diffusion",
+    "neg_218_threshold",
+    "neg_random",
+    "neg_coarse_smoothing",
+    "calib_truth_blur",
+    "calib_truth",
+]
+
+
+def fnum(v):
+    if v == "nan" or v is None:
+        return float("nan")
+    return float(v)
+
+
+def mean(vals):
+    xs = [v for v in vals if math.isfinite(v)]
+    return sum(xs) / len(xs) if xs else float("nan")
+
+
+def fmt(v, nd=2):
+    return "nan" if not math.isfinite(v) else f"{v:.{nd}f}"
+
+
+def md_table(headers, rows):
+    out = ["| " + " | ".join(headers) + " |", "|" + "|".join("---" for _ in headers) + "|"]
+    for r in rows:
+        out.append("| " + " | ".join(str(x) for x in r) + " |")
+    return "\n".join(out)
+
+
+def aggregate(rows):
+    by = defaultdict(lambda: defaultdict(list))
+    for r in rows:
+        c = r["candidate"]
+        if c not in GROUPS:
+            continue
+        by[c]["iou"].append(fnum(r["iou"]))
+        by[c]["comp05"].append(fnum(r["comp05"]))
+        by[c]["width"].append(fnum(r["width_m"]))
+        by[c]["gap"].append(fnum(r["gap_recall"]))
+        by[c]["islands"].append(fnum(r["islands05"]))
+        if r["class"] in LOCALIZED:
+            by[c]["loc_iou"].append(fnum(r["iou"]))
+        by[c]["cls:" + r["class"]].append(fnum(r["iou"]))
+    out = {}
+    for c in ORDER:
+        if c not in by:
+            continue
+        d = by[c]
+        cls_means = {cls: mean(d["cls:" + cls]) for cls in CLASSES if d.get("cls:" + cls)}
+        loc = mean([v for cls in LOCALIZED for v in d.get("cls:" + cls, [])])
+        out[c] = {
+            "iou": mean(d["iou"]),
+            "loc_iou": loc,
+            "comp": mean(d["comp05"]),
+            "maxcomp": max(d["comp05"]) if d["comp05"] else 0.0,
+            "width": mean(d["width"]),
+            "gap": mean(d["gap"]),
+            "islands": int(sum(d["islands"])),
+            "cls": cls_means,
+        }
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--summary", default="backlog/glm/220/summary.tsv")
+    ap.add_argument("--out", default="backlog/glm/220/RESULTS.md")
+    ap.add_argument("--profiles-dir", default="gates/regions220/bank_in_channel/profiles")
+    ap.add_argument("--fixtures", default=str(FIXTURES))
+    args = ap.parse_args()
+    rows = list(csv.DictReader(open(args.summary), delimiter="\t"))
+    fixtures = Path(args.fixtures)
+    agg = aggregate(rows)
+    by_sc = defaultdict(lambda: defaultdict(dict))
+    for r in rows:
+        by_sc[r["scene"]][r["candidate"]][r["class"]] = r
+    lines = []
+    lines.append("# #220 — synthetic morphology testbed results")
+    lines.append("")
+    lines.append("Generated by `backlog/glm/220/run_sweep.sh` from `summary.tsv` (deterministic). "
+                 "All numbers are raw; candidate-vs-truth truth memberships are expanded `*.members.npy` "
+                 "fixtures, chart-only inputs are `*.chart` fabricated by `tools/grid_to_chart.cpp`.")
+    lines.append("")
+    lines.append("## Scenes")
+    lines.append("")
+    scene_rows = []
+    for s in SCENES:
+        active = sorted(by_sc[s][ORDER[0]].keys(), key=CLASSES.index)
+        nsnd = len(parse_chart_soundings(fixtures / f"{s}.chart"))
+        tsums = ", ".join(f"{c}={int(float(by_sc[s][ORDER[0]][c]['truth_sum']))}" for c in active)
+        scene_rows.append([s, SCENE_DESC[s], nsnd, ", ".join(active), tsums])
+    lines.append(md_table(["scene", "what", "chart soundings", "active truth classes", "truth cell-sums"], scene_rows))
+    lines.append("")
+    lines.append("Truth memberships are continuous [0,1] per class (`.members.npy`, uint8 0..100); "
+                 "classes can overlap (notably `bank_in_channel`: truth channel=1 and truth bank=1 at the bank core).")
+    lines.append("")
+    lines.append("## Metrics (definitions)")
+    lines.append("")
+    lines.append("- soft intersection `Σmin(p,t)`, union `Σmax(p,t)`, `IoU=inter/union`; "
+                 "`precision=inter/Σp`, `recall=inter/Σt`.")
+    lines.append("- `comp02/05/08`: number of 4-connected components of `p >= level`; "
+                 "`largest_frac05`: largest component / all mask cells; "
+                 "`islands05`: components at 0.5 whose overlap with truth>=0.5 is <10% of their size.")
+    lines.append("- `width_m`: mean boundary transition width = transition-band area / perimeter of `p>=0.5` "
+                 "(cells->metres; 0 for a hard step, nan when the 0.5 mask has no internal boundary and band is non-empty).")
+    lines.append("- `gap_recall`: recall restricted to grid cells farther than 150 m from any chart sounding.")
+    lines.append("- `localized macro IoU` = mean over classes {channel,pit,bank,bay,wall} (all scenes where truth>0), "
+                 "equal weight per class; full-domain truth (shelf/slope) cannot dominate it.")
+    lines.append("")
+    lines.append("## Candidate / baseline aggregate table (same populations)")
+    lines.append("")
+    agg_rows = []
+    for c in sorted(agg.keys(), key=lambda k: -agg[k]["loc_iou"]):
+        a = agg[c]
+        agg_rows.append([
+            c,
+            GROUPS[c],
+            fmt(a["iou"]),
+            fmt(a["loc_iou"]),
+            fmt(a["comp"], 1),
+            fmt(a["maxcomp"], 0),
+            fmt(a["width"], 1),
+            fmt(a["gap"]),
+            a["islands"],
+        ])
+    lines.append(md_table(["candidate", "group", "mean IoU (all rows)", "localized macro IoU",
+                           "mean comp@0.5", "max comp@0.5", "mean width m", "mean gap recall", "total islands@0.5"], agg_rows))
+    lines.append("")
+    lines.append("Per-class mean IoU of the same candidates:")
+    lines.append("")
+    cls_rows = []
+    for c in sorted(agg.keys(), key=lambda k: -agg[k]["loc_iou"]):
+        cls_rows.append([c] + [fmt(agg[c]["cls"].get(cls, float("nan"))) for cls in CLASSES])
+    lines.append(md_table(["candidate"] + CLASSES, cls_rows))
+    lines.append("")
+    lines.append("## Negative-control calibration (metric must separate good from bad)")
+    lines.append("")
+    cal_rows = []
+    for c in ["calib_truth", "calib_truth_blur", "screened_poisson", "coupled_diffusion",
+              "neg_coarse_smoothing", "neg_random", "neg_218_threshold"]:
+        if c not in agg:
+            continue
+        a = agg[c]
+        cal_rows.append([c, GROUPS[c], fmt(a["loc_iou"]), fmt(a["iou"]), fmt(a["comp"], 1),
+                         fmt(a["width"], 1), fmt(a["gap"]), a["islands"]])
+    lines.append(md_table(["field", "group", "localized macro IoU", "mean IoU all", "mean comp@0.5",
+                           "mean width m", "mean gap recall", "total islands@0.5"], cal_rows))
+    lines.append("")
+    lines.append("`calib_truth` / `calib_truth_blur` are truth-derived metric calibration fields (not chart candidates). "
+                 "`neg_218_threshold` is the per-face hard threshold (>=0.5) of the #218 partition; "
+                 "`neg_random` is deterministic hash noise in [0,1]; `neg_coarse_smoothing` is the #218 base score "
+                 "blurred by a 60 m Gaussian over the whole map.")
+    lines.append("")
+    lines.append("## Per-scene, per-class IoU: existing modules + #218")
+    lines.append("")
+    for s in SCENES:
+        active = sorted(by_sc[s][ORDER[0]].keys(), key=CLASSES.index)
+        rows_s = []
+        for cls in active:
+            r = [s, cls, int(float(by_sc[s][ORDER[0]][cls]["truth_sum"]))]
+            for c in MODULE_CANDS:
+                row = by_sc[s][c].get(cls)
+                r.append(fmt(fnum(row["iou"])) if row else "-")
+            rows_s.append(r)
+        lines.append(md_table(["scene", "class", "truth cells"] + MODULE_CANDS, rows_s))
+        lines.append("")
+    lines.append("## Per-scene, per-class IoU: smooth/candidate, negative controls, calibration")
+    lines.append("")
+    for s in SCENES:
+        active = sorted(by_sc[s][ORDER[0]].keys(), key=CLASSES.index)
+        rows_s = []
+        for cls in active:
+            r = [s, cls, int(float(by_sc[s][ORDER[0]][cls]["truth_sum"]))]
+            for c in CAND_CANDS:
+                row = by_sc[s][c].get(cls)
+                r.append(fmt(fnum(row["iou"])) if row else "-")
+            rows_s.append(r)
+        lines.append(md_table(["scene", "class", "truth cells"] + CAND_CANDS, rows_s))
+        lines.append("")
+    lines.append("## Per-scene failure census (raw counts)")
+    lines.append("")
+    lines.append("`missed` = active classes with IoU<0.20; `fragmented` = active classes with comp@0.5>1; "
+                 "`islands` = total false-island components at 0.5; `mean width m` over active classes.")
+    shown = [
+        "feature_label", "corridor", "curvature", "bank_pit_lift", "flow_accum", "merge_tree",
+        "profile_chain", "thalweg_network", "skeleton_thalweg", "cand_218_ramp",
+        "screened_poisson", "coupled_diffusion", "neg_218_threshold", "neg_random", "neg_coarse_smoothing",
+        "calib_truth_blur",
+    ]
+    for s in SCENES:
+        active = sorted(by_sc[s][ORDER[0]].keys(), key=CLASSES.index)
+        fr = []
+        for c in shown:
+            rs = [by_sc[s][c][cls] for cls in active if cls in by_sc[s][c]]
+            if not rs:
+                continue
+            missed = sum(1 for r in rs if fnum(r["iou"]) < 0.20)
+            frag = sum(1 for r in rs if fnum(r["comp05"]) > 1.0)
+            islands = sum(int(float(r["islands05"])) for r in rs)
+            widths = [fnum(r["width_m"]) for r in rs]
+            fr.append([c, f"{missed}/{len(rs)}", f"{frag}/{len(rs)}", islands, fmt(mean(widths), 1)])
+        lines.append("")
+        lines.append(f"### {s}")
+        lines.append("")
+        lines.append(md_table(["candidate", "missed classes", "fragmented classes", "islands@0.5", "mean width m"], fr))
+        lines.append("")
+    lines.append("## Bank-inside-channel cross-section numbers")
+    lines.append("")
+    lines.append("Transverse cut `x=600`, `s=y-500`; longitudinal cut `y=500`, `s=x-600`. "
+                 "At `s=0` truth channel=1.00 and truth bank=1.00 (coexistence, not a partition). "
+                 "Table reports candidate memberships at bank core (`s=0`) and channel edge (`s=-110`).")
+    lines.append("")
+    pdir = Path(args.profiles_dir)
+    prof_rows = []
+    if pdir.exists():
+        for c in ORDER:
+            p = pdir / f"{c}.tsv"
+            if not p.exists():
+                continue
+            prows = list(csv.DictReader(open(p), delimiter="\t"))
+            tr = [r for r in prows if r["section"] == "transverse_x600"]
+            if not tr:
+                continue
+            core = min(tr, key=lambda r: abs(float(r["s_m"])))
+            edge = min(tr, key=lambda r: abs(float(r["s_m"]) + 110.0))
+            prof_rows.append([
+                c,
+                f"{float(core['truth_channel']):.2f}/{float(core['truth_bank']):.2f}",
+                f"{float(core['cand_channel']):.2f}/{float(core['cand_bank']):.2f}",
+                f"{float(edge['cand_channel']):.2f}/{float(edge['cand_bank']):.2f}",
+            ])
+    lines.append(md_table(["candidate", "truth ch/bank @s=0", "cand ch/bank @s=0", "cand ch/bank @s=-110"], prof_rows))
+    lines.append("")
+    lines.append("## Gate images and profiles")
+    lines.append("")
+    lines.append("- Gate PNGs: `gates/regions220/<scene>/truth.png` and `<candidate>.png` for every scene x "
+                 f"{len(ORDER) - 2} candidate/module fields (+ `calib_truth_blur.png`); regenerate with "
+                 "`python3 backlog/glm/220/plot_gates.py`.")
+    lines.append("- Cross-sections: `gates/regions220/bank_in_channel/profiles/<candidate>.tsv` and `.png`; "
+                 "regenerate with `python3 backlog/glm/220/profiles.py`.")
+    lines.append("- `gates/` is gitignored; `backlog/glm/220/verify_sweep.sh` regenerates everything and "
+                 "checks byte-identical `summary.tsv` and profile TSVs.")
+    lines.append("")
+    lines.append("## Runtime")
+    lines.append("")
+    lines.append("Machine-dependent timing is written per run to `backlog/glm/220/timing.tsv` (Python scoring stage) "
+                 "and `backlog/glm/220/sweep_time.txt` (stage wall times). On the reference run: C++ field extraction "
+                 "for 8 scenes ~2 s, scoring ~4 s, cross-section TSV+PNG ~3 s, gate PNGs ~35-40 s "
+                 "(total tens of seconds; `SKIP_PLOTS=1 bash backlog/glm/220/run_sweep.sh` runs fields+scoring in ~6 s).")
+    lines.append("")
+    Path(args.out).write_text("\n".join(lines) + "\n")
+    print(f"wrote {args.out}")
+
+
+if __name__ == "__main__":
+    main()

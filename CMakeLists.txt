@@ -409,6 +409,10 @@ target_link_libraries(slope_profile_probe PRIVATE leadline_lab)
 add_executable(grid_to_chart tools/grid_to_chart.cpp)
 target_link_libraries(grid_to_chart PRIVATE leadline_lab)
 
+# --- #220: synthetic morphology testbed baseline census -----------------------------
+add_executable(regions_bench tools/regions_bench.cpp)
+target_link_libraries(regions_bench PRIVATE leadline_lab)
+
 # --- #149: Band 3/4 coarse chart vs Band 5 ENC truth --------------------------------
 add_executable(crossband_bench tools/crossband_bench.cpp)
 target_link_libraries(crossband_bench PRIVATE leadline_lab)

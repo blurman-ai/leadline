@@ -53,6 +53,7 @@ gallery_test_*/
 /gates/*.dat
 /gates/*_GALLERY.md
 /gates/**/*.png
+/gates/**/*.tsv
 /gates/**/*.dat
 /gates/**/*_GALLERY.md
 

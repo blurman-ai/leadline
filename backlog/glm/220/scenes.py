@@ -56,7 +56,7 @@ def scene_flat_shelf(x, y):
     z = 8.0 + 0.0008 * x + 0.0003 * y
     m = {k: np.zeros_like(z) for k in CLASSES}
     m["shelf"] = np.ones_like(z)
-    levels = [8.2, 9.4]
+    levels = [8.2, 9.1]
     extra = []
     return z, m, levels, extra
 
@@ -276,9 +276,9 @@ def generate_scene(name, out_dir: Path, grid_to_chart: Path):
             "100",
             "--sounding-step",
             "4",
-            "--target-scale-denom",
-            "20000",
-            "--smooth",
+            # No contour generalization: generalizeContour() currently collapses closed rings
+            # (its DP chord is degenerate for a ring: a==b -> crossSq 0 -> keep only endpoints);
+            # keep raw marching-squares contours so nested bank/pit/basin rings exist in charts.
             "--extra",
             str(extra_path),
         ]
