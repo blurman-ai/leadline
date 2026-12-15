@@ -20,7 +20,10 @@ so a deeper point has larger `z`. No held-out truth raster, no dense survey, no 
 Let `u_r : V -> [0,1]` be a per-vertex soft membership for regime `r`, extended over the mesh by P1
 barycentric interpolation `u_r(x) = sum_{i in T} lambda_i(x) u_{r,i}`. On synthetic scenes the truth
 `T_r subset Omega` is a measurable region on the same mesh (area-weighted). On real charts `T_r` is
-absent; only source-visible control zones (#217) are used, never as truth. All candidates are scored
+absent; only source-visible control zones (#217) are used, never as truth. **Depth band (author rule
+2026-12-15, AGENTS.md):** all synthetic scenes, control zones and gates in #220/#221 stay inside the
+product cap `maxDepth = 50 m` (#082) — no 100 m hidden-isobath scenes/gates; legacy 100 m tables in
+#203/#215/#216/#217 are history only. All candidates are scored
 with **the same area measure and the same mesh**; comparisons across families use the same truth
 `T_r` and the same level set.
 

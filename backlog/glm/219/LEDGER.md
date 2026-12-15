@@ -41,19 +41,23 @@ digest was rewritten.
 
 Deliverables written:
 
-- `docs/refs/LANDFORM_REGION_SEGMENTATION_DIGEST.md` (tracked via `git add -f`; 582 lines):
+- `docs/refs/LANDFORM_REGION_SEGMENTATION_DIGEST.md` (tracked via `git add -f`):
   operational definition + metric battery for "continuous stable region" (with four negative
   controls), chart-only feature layer on P1 TIN, five method families A–E with exact TIN operators,
   soft membership construction, nested/asymmetric coupling operator, #216 dispatcher, failure
   modes, hydrographic vocabulary (IHO S-44/S-101/S-4 + Harris 2014), "bad looks good" artifact
   table, and trade-off shortlist with no elected winner.
-- `backlog/new/221_landform_region_experiment_plan.md`: one-sweep design for all five families on
-  #220's eight scenes, pre-declared parameter grids, per-scene gate numbers, nested directional
+- `backlog/new/221_landform_region_experiment_plan.md` (number #221 retained by dispatcher; #216
+  follow-ups are #223/#224): one-sweep design for all five families on #220's eight scenes, pre-declared parameter grids, per-scene gate numbers, nested directional
   asymmetry test, artifact census, negative-control assertions, determinism and open questions.
 - `backlog/glm/219/verify_citations.py`, `CITATION_LOG.md`, `citation_check_output.txt`:
   55 DOI metadata records verified OK (0 ERR), non-DOI/proceedings/standards verified separately;
   two DOI corrections to older project digests recorded (Cohen-Steiner 2007 and Najman-Schmitt
   1996) without editing old digests.
+
+All scenes/zones/gates are constrained to the product depth band ≤ 50 m
+(author rule 2026-12-15; `maxDepth = 50 m`, #082) — no 100 m hidden-isobath scenes or legacy
+100 m tables enter #219/#221.
 
 How #219's pre-registered expectations fared (literature-only; #221 must measure them):
 

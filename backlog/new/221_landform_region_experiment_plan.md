@@ -37,7 +37,11 @@ keep the mapping in `backlog/glm/221/SCENE_MAP.md` and do not edit #220 files):
 | `bay_wall_channel` | bay bounded by coast/headland + wall-cut channel | wall/coast barrier, bay basin, no leak across wall |
 
 For each scene the driver constructs the chart-only P1 mesh + chart-only feature inputs (contours,
-soundings, walls/coast, product P1 surface) in the #220 format. Candidate functions must not receive
+soundings, walls/coast, product P1 surface) in the #220 format. **Depth band (author rule
+2026-12-15, AGENTS.md):** all scene truth levels, charted contours, control zones and gate levels
+must be within the product cap `maxDepth = 50 m` (#082; e.g. levels from {0,2,5,10,20,30,50} m as
+appropriate). Do not use 100 m hidden-isobath checks or legacy GR4 100 m zones in scenes, gates or
+tables — they are history only. Candidate functions must not receive
 the truth object or truth path; enforce this in the runner signature/assertion. Every metric is
 computed by the same #220 scorer on the same mesh area measure and truth sites.
 
@@ -157,7 +161,7 @@ counts beside the pass/fail gates, not only IoU.
 
 1. Can chart-only unary evidence (no truth) separate all six regimes on coarse charts, or does the
    synthetic testbed overstate what sparse contours/soundings reveal (especially pit vs bank and
-   channel witness sparsity <1 % in #217)?
+   channel witness sparsity <1 % in #217), evaluated only within the ≤50 m product depth band?
 2. What sets the directed permeability matrix `K_{r->s}` so it transfers across scales/scenes
    instead of being fitted to one synthetic nested scene? Test constant `K` vs geometric-feature-
    modulated `K(x)` in the sweep; never fit on held-out real charts.
