@@ -889,8 +889,7 @@ double flatSoundingAtten(const Quantizer &q, const Point &pv, const LocalRelaxCh
     {
       continue;
     }
-    const double d =
-        strip_detail::worldLen(q, static_cast<double>(pv.x - pin.px), static_cast<double>(pv.y - pin.py));
+    const double d = strip_detail::worldLen(q, static_cast<double>(pv.x - pin.px), static_cast<double>(pv.y - pin.py));
     if (d < pin.radiusM)
     {
       const double sigma = 0.5 * pin.radiusM;
