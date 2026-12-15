@@ -11,8 +11,8 @@ Three same-week investigations produced "contradicting" verdicts about the same 
 *geo loses to naive* (#123 field mean), *only ct is worth keeping* (profile eye, pit flank),
 *mls wins 23/25* (#125 worst-per-cell) — because each measured a DIFFERENT node population.
 None was wrong; the claims were population-scoped and quoted unscoped. The loop below makes the
-scope explicit and the comparison uniform, so the next candidate is chosen by the scoreboard, not
-by whichever eye happened to be run last.
+scope explicit and the comparison uniform. The orchestrator weighs the scores alongside the
+worst rendered sites when deciding which candidate to pursue.
 
 **What the loop serves (BRIEF §0.1/§1.1).** The end goal is the product: correct and beautiful
 isobaths. The loop researches which settings of the fixed surface model (insert one point → local
@@ -91,11 +91,13 @@ file, not in a chat: `backlog/glm/<ticket>/LEDGER.md` (template below).
    outcome would change what you do next, do not run it — redesign. Keep a fresh site or chart for
    confirmation; never confirm on the case used to choose the explanation.
 4. **Run by script.** One control changed at a time, or a planned sweep: one command, one table. Keep the
-   raw output and the replay command. Read the summary and the worst places, not the raw dumps.
+   raw output and the replay command. Check the summary against raw observations at the worst sites.
 5. **Judge.** Compare with the written predictions, inconvenient cases included. Each rival is refuted,
    survives, or is inconclusive (say why). New hypotheses become new ledger rows.
-6. **Stop** when the ticket's question is answered at its scope, the day budget is spent, or a named
-   missing observation blocks progress. Record which, and rank what stays open.
+6. **Stop the ticket's experiments** when its question is answered, its day budget is spent, or a
+   named missing observation blocks progress. Record which and rank what stays open. The orchestrator
+   relates the finding to the product goal and pursues the next experiment within the active
+   assignment, budget and WIP limit.
 
 **One blind critic per conclusion.** A conclusion that goes into DECISIONS or ALGO_WIKI, or closes a
 ticket, gets one critic pass in a fresh context: the question, the raw data and the replay commands
@@ -132,22 +134,27 @@ Budget: one agent-day, started <date time>
 
 ## Roles
 
-Roles are model-agnostic: any set of agents, or one agent in sequence, can fill them. The model
-names below are examples of who filled them, not requirements. What matters is a stronger
-reviewer than the author of the work, and a critic whose context is independent of it.
+The assignment determines the role regardless of model. The human author stays outside the
+research loop. The product review at a stage boundary remains governed by BRIEF §6/§9.
 
-| Role | Does | Does NOT |
-|---|---|---|
-| **Lead** (strongest available; e.g. Fable) | objective function & scoreboard spec; anomaly/MIXED diagnoses; adversarial acceptance; specs for the Mechanic (DoD quantifiers, kill criteria); ALGO_WIKI verdicts on new algorithms; direction & memory revisions | run batteries by hand |
-| **Researcher** (e.g. Opus) | builds instruments from spec; drives the ladder with its own eyes; writes verdict rows into task tables; escalates MIXED/anomaly/instrument-suspicion to the Lead | change direction silently |
-| **Mechanic** (e.g. Sonnet, DeepSeek) | parameter sweeps, batteries, table filling, thin CLIs from a full spec (#125-class) | verdicts; modifying existing промеры; interpretation; specs |
+**Orchestrator (dispatcher, lead researcher).** Own the investigation from the product question
+through the verdict. Form rival hypotheses, seek methods in public sources, design experiments
+and build or commission the instruments you need. Inspect the raw evidence and worst isobaths
+yourself. Resolve contradictory results, challenge the current approach and decide what to try
+next. Record the evidence, the decision and how it changes the search. A solo agent also does
+the lab work.
 
-A weaker model's output is not "accepted" until it passes the stronger model's adversarial
-acceptance (finding-level verify, not diff-reading).
+**Subagents (lab assistants).** Investigate bounded questions, implement prototypes, run experiments
+and return reproducible evidence, surprises and counterexamples. They can challenge a premise or
+suggest a new direction. The orchestrator verifies the findings and makes the research decision.
+Before accepting a weaker model's work, the stronger reviewer independently challenges its
+findings against the underlying evidence. Keep the blind critic's context independent.
 
-**Handoff rule (down the ladder):** a task may be handed to a weaker model only when it carries
-all four: {named промер + DoD with the intent's quantifier + kill criteria + glossary free of
-repo jargon}. Anything less is under-specified — fix the spec, not the executor.
+**Handoff.** For a bounded lab task give the check sounding, the full acceptance criterion,
+the rejection criteria and a plain-language glossary. For an open investigation give the product
+goal, constraints, evidence required and budget. Leave the choice of methods and follow-up
+experiments to the agent leading it. Keep observations, proposed explanations and explicit
+author requirements distinct in briefs and memory.
 
 **Idle-run / overnight task preparation rules (added 2026-12-07):**
 - **Clean input data before triangulation & benchmarking:** filter duplicated or leaking chart
