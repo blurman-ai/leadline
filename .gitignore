@@ -74,3 +74,7 @@ data-local/
 
 # Per-project scratch
 /tmp/
+
+# #220 machine-dependent timing output (summary.tsv is deterministic and tracked)
+backlog/glm/220/timing.tsv
+backlog/glm/220/sweep_time.txt
