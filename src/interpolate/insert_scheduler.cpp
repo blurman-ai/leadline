@@ -87,6 +87,10 @@ InsertScheduler::InsertScheduler(const CdtInput &in, std::vector<EvidenceSource>
       levels_(strip_detail::ladderLevels(chart))
 {
   LL_PROFILE_SCOPE("insert_scheduler.initial_census");
+  if (params_.localRelax && params_.localRelaxQp)
+  {
+    qpChartCtx_ = buildLocalRelaxChartContext(in, mesh_.snapshot(), chart, quant_, levels_);
+  }
   for (const Point &p : in.nodes)
   {
     taken_.insert(keyOf(p));
@@ -415,9 +419,14 @@ void InsertScheduler::relaxTouched(int seed)
   {
     return;
   }
-  LocalRelaxer relaxer(mesh_, quant_, brackets_, originalNodeCount_);
-  const LocalRelaxParams relaxing{params_.localRelaxRadiusM, params_.localRelaxSweeps, params_.localRelaxTension,
-                                  params_.localRelaxBiharmonic};
+  LocalRelaxChartContext *ctx = qpChartCtx_.has_value() ? &(*qpChartCtx_) : nullptr;
+  LocalRelaxer relaxer(mesh_, quant_, brackets_, originalNodeCount_, ctx);
+  LocalRelaxParams relaxing;
+  relaxing.radiusM = params_.localRelaxRadiusM;
+  relaxing.sweeps = params_.localRelaxSweeps;
+  relaxing.tensionOmega = params_.localRelaxTension;
+  relaxing.biharmonic = params_.localRelaxBiharmonic;
+  relaxing.biharmonicQp = params_.localRelaxQp;
   accumulateRelaxStats(stats_.relax, relaxer.relax(seed, relaxing));
 }
 

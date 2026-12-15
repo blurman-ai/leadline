@@ -16,6 +16,7 @@
 #include "cdt_input.h"
 #include "chart.h"
 #include "interpolate/local_relax.h"
+#include "interpolate/local_relax_qp.h"
 #include "interpolate/strip_common.h"
 #include "land_mask.h"
 #include "quantizer.h"
@@ -89,6 +90,9 @@ struct SchedulerParams
   // #215 (opt-in): widen a coarse-face candidate's local triangle-depth bracket to the chart rung
   // interval bracketing its proposal height, so the in-loop relaxation can reach the chart bracket.
   bool localRelaxChartBracket = false;
+  // #216 (opt-in): local tensioned-biharmonic QP relaxer (cascadic k-ring Schwarz ball, cotangent
+  // M-matrix, strip-adaptive L_t(x) with flat-sounding attenuation, Fritsch-Carlson slope targets, PDAS).
+  bool localRelaxQp = false;
   // #204 (opt-in, 0 = off keeps the #161 frozen ordering): rank a candidate by
   // max(measured isobath defect, needGain x the isobath length its own face cannot resolve). With the
   // defect-only metric a face whose height evidence is neutral (a sounded plateau where the strip profile
@@ -315,6 +319,7 @@ private:
   std::vector<std::uint64_t> ownerSerial_;   // face -> serial of its live candidate, 0 none
   std::vector<NodeBracket> brackets_;        // node -> chart bracket of an inserted vertex (#200)
   std::vector<double> levels_;               // chart isobath ladder, for the #215 chart-rung bracket
+  std::optional<LocalRelaxChartContext> qpChartCtx_; // #216: static chart context + L_t cache
   std::priority_queue<Entry, std::vector<Entry>, EntryLess> heap_;
   std::vector<AuditRow> audit_;
   SchedulerStats stats_;

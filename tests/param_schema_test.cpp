@@ -51,8 +51,9 @@ LL_TEST(param_schema_round_trip_hash_is_stable)
   // (tensionScaleField=false, tensionFieldC=0.07), so both hashes below changed with the declared
   // parameter set only. #212 added one off-by-default tension field (bracketDeviation=false), so both
   // hashes moved again with the declared parameter set alone. #215 added two off-by-default scheduler
-  // fields (localRelaxBiharmonic=false, localRelaxChartBracket=false), moving the canonical hash only.
-  CHECK(canonicalHash == "21439f8ee7032581");
+  // fields (localRelaxBiharmonic=false, localRelaxChartBracket=false), and #216 added one more
+  // (localRelaxQp=false), moving the canonical hash only.
+  CHECK(canonicalHash == "35f859d337259870");
   CHECK(leadline::SchedulerParams{}.budget == 4096);  // #191 allocation budget, not a surface-default flip
   CHECK(leadline::SchedulerParams{}.profileSpanning); // dean-strip evidence is part of canonical topology
   CHECK(tensionHash == "1fefe6b1655f6ecf");
@@ -157,6 +158,12 @@ LL_TEST(param_schema_cli_parser_consumes_values_and_negative_booleans)
       leadline::params::applySurfaceCliParam(params, "--no-tension-bracket-deviation", nullptr);
   CHECK(bdOff.matched && bdOff.ok);
   CHECK(!params.tension.bracketDeviation);
+
+  // #216: local QP relaxer is an opt-in boolean scheduler flag.
+  const leadline::params::CliParamResult qpOn =
+      leadline::params::applySurfaceCliParam(params, "--sched-local-relax-qp", &onText);
+  CHECK(qpOn.matched && qpOn.ok && qpOn.consumedValue);
+  CHECK(params.scheduler.localRelaxQp);
 }
 
 LL_TEST(param_schema_iso_header_carries_method_hash_and_version)

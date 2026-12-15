@@ -1559,6 +1559,19 @@ std::vector<int> LiveCdt::ringVertices(int v) const
   return out;
 }
 
+std::vector<int> LiveCdt::incidentFaces(int v) const
+{
+  if (v < 0 || v >= static_cast<int>(impl_->vFaces.size()))
+  {
+    return {};
+  }
+  std::vector<int> out = impl_->vFaces[static_cast<std::size_t>(v)];
+  std::sort(out.begin(), out.end());
+  return out;
+}
+
+bool LiveCdt::edgeBlendsThrough(int u, int v) const { return blendsThrough(*impl_, u, v); }
+
 std::vector<VertexNeighbour> LiveCdt::vertexNeighbours(int v, double scaleX, double scaleY) const
 {
   LL_PROFILE_SCOPE("live_cdt.vertex_neighbours");

@@ -8,6 +8,8 @@
 namespace leadline
 {
 
+struct LocalRelaxChartContext;
+
 // Chart bracket [lo, hi] of one inserted vertex: the ladder rung pair its insertion evidence sits in.
 // ok=false means no honest bracket — the vertex then keeps its proposal height through every sweep.
 struct NodeBracket
@@ -26,25 +28,33 @@ struct NodeBracket
 // the chart's own scale rather than a hop count.
 struct LocalRelaxParams
 {
-  double radiusM = 250.0;    // neighbourhood radius of one relaxation (world m), the relaxation length
-  int sweeps = 4;            // Jacobi sweeps per insertion; #215 biharmonic mode: max CG iterations
-  double tensionOmega = 0.0; // #203 opt-in: damped biharmonic correction per sweep (0 = harmonic elastic only)
-  bool biharmonic = false;   // #215 opt-in: local biharmonic ball solve instead of explicit Jacobi sweeps
+  double radiusM = 250.0;      // neighbourhood radius of one relaxation (world m), the relaxation length
+  int sweeps = 4;              // Jacobi sweeps per insertion; #215 biharmonic mode: max CG iterations
+  double tensionOmega = 0.0;   // #203 opt-in: damped biharmonic correction per sweep (0 = harmonic elastic only)
+  bool biharmonic = false;     // #215 opt-in: local biharmonic ball solve instead of explicit Jacobi sweeps
+  bool biharmonicQp = false;   // #216 opt-in: cascadic Schwarz + cotangent M-matrix + L_t(x) + PDAS + slope target
+  int kHops = 3;               // #216: topological hop depth for cascadic Schwarz ball
+  int maxFreeNodes = 128;      // #216: hard cap on interior free unknowns |I|
+  double tensionFieldC = 0.35; // #216/#213: c in L_t^base(v) = clamp(c * w_strip(v), k_min*h, k_max*h)
+  double slopeWeight = 2.0;    // #216: w_slope for Fritsch-Carlson contour-normal penalty
+  int maxPdasIters = 6;        // #216: outer PDAS active-set iterations
 };
 
 // Summed over the insertion loop; ballMax is the largest single neighbourhood seen.
 struct LocalRelaxStats
 {
-  int calls = 0;             // insertions that relaxed a neighbourhood
-  int ballMax = 0;           // largest neighbourhood (vertices, boundary included)
-  int relaxedNodes = 0;      // free vertices entered into the sweeps
-  int written = 0;           // heights the relaxation actually changed
-  int noBracket = 0;         // swept free vertices without a chart bracket: they hold their proposal height
-  int clamped = 0;           // updates pushed back onto a bracket edge (summed over sweeps)
-  int clampedLo = 0;         // #215 diagnostic: bracket clamps at the shallow edge
-  int clampedHi = 0;         // #215 diagnostic: bracket clamps at the deep edge
-  long long solverIters = 0; // #215 diagnostic: CG iterations summed over biharmonic holes
-  double maxShiftM = 0.0;    // largest |settled - proposal| over written vertices
+  int calls = 0;                // insertions that relaxed a neighbourhood
+  int ballMax = 0;              // largest neighbourhood (vertices, boundary included)
+  int relaxedNodes = 0;         // free vertices entered into the sweeps
+  int written = 0;              // heights the relaxation actually changed
+  int noBracket = 0;            // swept free vertices without a chart bracket: they hold their proposal height
+  int clamped = 0;              // updates pushed back onto a bracket edge (summed over sweeps)
+  int clampedLo = 0;            // #215 diagnostic: bracket clamps at the shallow edge
+  int clampedHi = 0;            // #215 diagnostic: bracket clamps at the deep edge
+  long long solverIters = 0;    // #215 diagnostic: CG iterations summed over biharmonic holes
+  long long pdasIters = 0;      // #216 diagnostic: PDAS outer iterations summed over QP solves
+  double maxKktViolation = 0.0; // #216 diagnostic: worst KKT residual on active/free sets
+  double maxShiftM = 0.0;       // largest |settled - proposal| over written vertices
 };
 
 inline void accumulateRelaxStats(LocalRelaxStats &into, const LocalRelaxStats &one)
@@ -58,6 +68,8 @@ inline void accumulateRelaxStats(LocalRelaxStats &into, const LocalRelaxStats &o
   into.clampedLo += one.clampedLo;
   into.clampedHi += one.clampedHi;
   into.solverIters += one.solverIters;
+  into.pdasIters += one.pdasIters;
+  into.maxKktViolation = one.maxKktViolation > into.maxKktViolation ? one.maxKktViolation : into.maxKktViolation;
   into.maxShiftM = one.maxShiftM > into.maxShiftM ? one.maxShiftM : into.maxShiftM;
 }
 
@@ -72,7 +84,8 @@ inline void accumulateRelaxStats(LocalRelaxStats &into, const LocalRelaxStats &o
 class LocalRelaxer
 {
 public:
-  LocalRelaxer(LiveCdt &mesh, const Quantizer &quant, const std::vector<NodeBracket> &brackets, int originalNodeCount);
+  LocalRelaxer(LiveCdt &mesh, const Quantizer &quant, const std::vector<NodeBracket> &brackets, int originalNodeCount,
+               LocalRelaxChartContext *chartCtx = nullptr);
 
   [[nodiscard]] LocalRelaxStats relax(int seed, const LocalRelaxParams &params);
 
@@ -84,6 +97,7 @@ private:
   const Quantizer *quant_;
   const std::vector<NodeBracket> *brackets_;
   int originalNodeCount_ = 0;
+  LocalRelaxChartContext *chartCtx_ = nullptr;
 };
 
 } // namespace leadline

@@ -149,6 +149,10 @@ public:
   // Barrier-guarded 1-ring of v: wall break-lines and edges crossing the water/land sign are never
   // blended through (#130 class). Coordinate order, so a traversal is relabelling-invariant.
   [[nodiscard]] std::vector<int> ringVertices(int v) const;
+  // Live face slots incident to v (sorted by slot id for deterministic local submesh assembly, #216).
+  [[nodiscard]] std::vector<int> incidentFaces(int v) const;
+  // True when edge (u, v) is neither a wall break-line nor a water<->land crossing (#130/#216).
+  [[nodiscard]] bool edgeBlendsThrough(int u, int v) const;
   // Barrier-guarded 1-ring of v with its mean-value relaxation weights (Floater 2003), the angles taken
   // in the metric the two axis scales define (grid units per world unit; equal scales are isotropic).
   // Positive and linear-precise: sum_j w_j (p_j - p) = 0, so a sweep reproduces an affine surface exactly.

@@ -3093,3 +3093,37 @@ biharmonic `0.6829 m`.
 **Rollback condition.** Both flags default false; turning them off restores the exact #203 harmonic
 path and #161 default surface. The only default-visible change is the canonical schema hash from the
 two new declared off-by-default fields.
+
+## 2026-12-15 — local tensioned-biharmonic QP relaxer behind an opt-in flag (`#216`, opt-in only)
+
+**Decision.** Add `--sched-local-relax-qp` (`SchedulerParams::localRelaxQp = false`,
+`LocalRelaxParams::biharmonicQp`), a local variational relaxer for the BRIEF §1.1 in-loop step, without
+touching the product default (#161). One call solves a box-constrained QP on a cascadic Schwarz ball
+around the newly inserted seed: barrier-guarded BFS of `k=3` rings or strip-scaled radius
+`clamp(0.3·w_strip, 2.5·h_med, 30·h_med)` capped at 128 free interior vertices, plus a 2-ring frozen halo
+from the local submesh; symmetric cotangent M-matrix `L` (`0.5(cot α + cot β)`, one-sided negative
+cotangents clamped) with lumped barycentric mass `M`; spatially varying tension length
+`L_t(v) = clamp(c·w_strip, k_min h_local, k_max h_local)` attenuated to 0 inside a flat sounding's
+nearest-neighbour spacing `R_s`; SPD Fritsch-Carlson contour-normal slope penalty on smooth original
+contours (kink/wall/flat-pin rows released per #195/#204); box bounds from the #215 chart rung bracket;
+solved matrix-free by PDAS (Hintermüller–Ito–Kunisch 2002) + Jacobi-PCG. A local quadratic energy
+`E(z) = 1/2 Σ L_t²/M ((Lz))² + 1/2 zᵀLz + 1/2 Σ γ (z_j - (z_c+g_c·(p_j-p_c)))²` makes the affine-plane
+invariant exact to `2.1e-14 m` and KKT residual `8.3e-12`. Public basis: Smith & Wessel (1990), Bobenko &
+Springborn (2007), Fritsch & Carlson (1980), Hintermüller, Ito & Kunisch (2002), Stein et al. (2018)
+boundary rule, Toselli & Widlund (2005) Schwarz motivation; moments Floater (2003) kept as #215 fallback.
+The default canonical params hash moves to `35f859d337259870` (one off-by-default schema field); tension
+hash stays `1fefe6b1655f6ecf`.
+
+**Measured deviations recorded (`backlog/glm/216/LEDGER.md`).** The flat-sounding gate uses a stricter
+`relief < 0.6` than #204's 1.0, and the Fritsch-Carlson target takes the steeper bracketing side rather
+than the harmonic mean; both were needed to keep the coastal side of GR4APP12's hidden 100 m bend
+(`unexc50 3→2`, `maxUnexc10 63.95→62.35°`, crop max `296.2→285.5 m`, NE max `285.5 m`, one 100 m crossing
+instead of three). The frozen JP44MONC hidden 10 m site has 0 closed loops and local mean `299.3→289.5 m`,
+but exact-level tie segments at pinned `z=10` soundings remain because the frozen scheduler leaves no free
+node in their triangles; recorded as a shortfall with the proposed fix (denser sounding-plateau insertion
+or contour plateau tie rule). Product opt-in x-ray b4096: GR4APP12 matches #215 (`unexcused 9498`,
+unsupported 2, `<100 m` 121, dangling 0, land 0); JP44MONC `level_mark 29→18` (target ≤7 not met).
+Runtime: GR4APP12 product `10.18→10.69 s`, AU439145 `56.02→58.82 s`.
+
+**Rollback condition.** `localRelaxQp = false` is the default and restores the exact #203/#215 path and
+all #161 product outputs; removing the flag/field and `local_relax_qp.{h,cpp}` restores the prior tree.

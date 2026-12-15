@@ -136,3 +136,81 @@ All runs deterministic (`sha256` identical across repeat runs); opt-in flag `--s
   soundings above with before/after gallery in `gates/216/`.
 - `bash scripts/check.sh` green (Debug build + ctest + lint + archcheck).
 - Stop at one agent-day; record any measured shortfall in `backlog/glm/216/LEDGER.md`.
+
+---
+
+## Result
+
+Implemented behind `--sched-local-relax-qp` (plus the existing `--sched-local-relax` and
+`--sched-local-relax-chart-bracket`); the product default stays frozen per `#161`. Raw runs and measurements
+are in `backlog/glm/216/LEDGER.md` and `data-local/inverse216_run/`.
+
+- **GR4APP12 hidden 100 m** (`ref_sample_hash=588d4595e7573a40`): `unexc50 = 2` (`maxUnexc10 = 62.35°`,
+  near-PASS; `#215` was `3 / 63.95°`), crop `ref→rec` mean/p95/max `75.7 / 204.1 / 285.5 m` (NE embayment max
+  `285.5 m`, `0` samples `>300 m`; `#215` was `71.1 / 204.4 / 296.2 m`, NE `92.9 m`), section
+  `(29500,37209)→(31800,37209)` crosses 100 m once at `30512.5 m` (target 1 monotone crossing).
+- **JP44MONC hidden 10 m** (`--sched-need-gain 10`, `ref_sample_hash=728a922beb8e30dd`): `0` closed 10 m
+  loops in the crop (`iso_quality --loops`); local window `ref→rec` mean/p95/max `289.5 / 655.0 / 813.6 m`
+  (mean improves `299.3 → 289.5 m` against `#215`, max unchanged). **Shortfall:** the `180°` tie spike at
+  `(9817.1,14056.7)` and the `104°/93°` turns at `(10095.3,12285.8)` / `(11136.2,11839.3)` remain:
+  those points are pinned `z = 10.0` soundings connected by base-TIN edges with both endpoints exactly at
+  the holdout level; the frozen 16 384-insertion/`needGain 10` scheduler puts no free node within 600 m of
+  them, so a local height relaxer cannot change those segments. Removing them needs either a dense
+  insertion near the sounding plateau or a contour tie-rule refinement for exact-level plateaus; recorded,
+  not hidden.
+- **Product `#207` x-ray (`iso_quality --iso`, opt-in canonical + QP, budget 4096):**
+
+  | chart | variants/notes | `unexcused` | `unsupported` | `level_mark` | loops `<100 m` | dangling / on-land |
+  |---|---|---:|---:|---:|---:|---|
+  | GR4APP12 | default `tension` (unchanged) | 7024 | 9 | 2 | 113 | 0 / 0 |
+  | GR4APP12 | opt-in QP | 9498 | 2 | 2 | 121 | 0 / 0 |
+  | JP44MONC | default `tension` (unchanged) | 723 | 68 | 29 | 19 | 0 / 0 |
+  | JP44MONC | opt-in QP | 1479 | 27 | 18 | 18 | 0 / 0 |
+  | GR3CFQQK | default `tension` (unchanged) | 6360 | 42 | 5 | 40 | 0 / 0 |
+  | GR3CFQQK | opt-in QP | 10822 | 47 | 3 | 42 | 0 / 0 |
+
+  GR4APP12 opt-in matches `#215` (`unexcused 9496`, loops 774, unsupported 2, `<100 m` 121). JP44MONC
+  `level_mark` drops `29 → 18` (target `≤ 7` not met; recorded).
+- **Runtime:** `leadline densify` GR4APP12 default `10.18 s`, opt-in canonical+QP `10.69 s`; AU439145
+  default `56.02 s`, opt-in `58.82 s`. Crossband frozen GR4APPP12 `wall_s = 13.03 s` (vs `#215` `21.31 s`
+  in the same worktree, load-dependent).
+
+## How it works
+
+- `src/interpolate/local_relax_qp.{h,cpp}`: opt-in `LocalRelaxer` path `biharmonicQp`.
+  1. **Cascadic Schwarz ball** from the seed: barrier-guarded BFS traversing originals too,
+     `kHops = 3` rings OR world radius `clamp(0.3·w_strip, 2.5·h_med, 30·h_med)`, hard cap
+     `maxFreeNodes = 128` free interior vertices; halo `Γ1 ∪ Γ2` comes from the local submesh
+     (`assembleLocalSubmesh` takes faces incident to `I ∪ Γ1`).
+  2. **Cotangent M-matrix** (Bobenko & Springborn 2007): `w_ij = 0.5(cot α + cot β)` in world metres;
+     one-sided barrier edges clamp negative cotangents to 0; lumped barycentric mass `M_i`; linear-precise
+     rows only on `Γ1` (`cotanRowLinearPrecise` skip).
+  3. **Tension length field** `L_t(v) = clamp(c·w_strip(v), k_min h_local, k_max h_local)` (`c=0.35`,
+     `w_strip` from chart `LevelLines` / neighbour average) with flat-sounding attenuation
+     `L_t ← L_t·(1 − exp(−d²/(2(0.5R_s)²)))` inside `d < R_s` for flat-patch handled by the stricter
+     `relief < 0.6` gate of `#204`'s flat-sounding test.
+  4. **SPD contour-slope penalty** at smooth original contour vertices (`markSmoothContourVertices`
+     excludes walls/land, ≥50° kinks/junctions and flat sounding pins): direction from the two bracketing
+     face gradients; magnitude is the steeper side (Fritsch & Carlson 1980 monotone slope estimator).
+  5. **Box-constrained QP** solved by PDAS (Hintermüller–Ito–Kunisch 2002) + matrix-free Jacobi-PCG
+     (`tol 1e-10`, `maxCg = max(sweeps,40)`, up to 6 PDAS rounds), bracket `[lo, hi]` from chart
+     `#215` rung interval. Hinge release at source breaks and free wall boundaries follow the `#195`
+     rule set.
+- `src/interpolate/insert_scheduler.{h,cpp}`: builds `LocalRelaxChartContext` once from the initial chart
+  TIN/chart ladder when `localRelax && localRelaxQp`; passes it to `LocalRelaxer`.
+- `src/cdt.{h,cpp}`: adds `incidentFaces(v)` and `edgeBlendsThrough(u,v)` for deterministic local submesh
+  assembly and barrier checks.
+- `src/params/param_schema.cpp`: `--sched-local-relax-qp` (default off); canonical params hash moves to
+  `35f859d337259870`, tension hash unchanged. `src/densify.cpp` prints `pdas-iters`.
+- `tests/local_relax_test.cpp`: affine plane `2.13e-14 m`, 3.7 km strip RMS `0.2013` vs harmonic `1.1266 m`
+  (ratio `0.179`), flat-sounding overshoot `0`, PDAS KKT `8.27e-12`.
+
+## Diagnostics
+
+- `LocalRelaxStats` gains `pdasIters`, `maxKktViolation`; `densify`/`crossband_bench` detail reports
+  `local-relax nodes`, `ball-max`, `clamps`, `cg-iters`, `pdas-iters`, `max-shift`.
+- `data-local/inverse216_run/` holds frozen-site logs, sections, plots and x-rays; raw tables in
+  `backlog/glm/216/LEDGER.md`.
+- Side finding: exact-level tie rule (`contour_tin.cpp` `kTieOffset`, tests
+  `contour_vertex_on_level_emits_non_degenerate_tie_segment`) emits star segments on pinned soundings at
+  the holdout level; documented as the JP44 shortfall, not changed here.

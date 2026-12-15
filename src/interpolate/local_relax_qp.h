@@ -1,0 +1,76 @@
+#pragma once
+
+#include <vector>
+
+#include "interpolate/hormann_profile.h"
+#include "point.h"
+
+namespace leadline
+{
+
+struct CdtInput;
+class LiveCdt;
+struct LocalRelaxParams;
+struct LocalRelaxStats;
+struct NodeBracket;
+struct Quantizer;
+struct SparseChart;
+struct TinField;
+
+// Isolated flat-patch charted sounding pin for L_t(v) -> 0 anti-ringing attenuation (#204/#216).
+struct FlatSoundingPin
+{
+  Point pos{};
+  double radiusM = 0.0;
+  int node = -1; // base-TIN original vertex index of the sounding when known
+};
+
+// Monotone Fritsch-Carlson (1980) target gradient (dz/dx, dz/dy in world metres) at a smooth original
+// contour vertex c in C_smooth.
+struct ContourSlopeTarget
+{
+  bool valid = false;
+  double gx = 0.0;
+  double gy = 0.0;
+};
+
+// Static chart-level context built once before the insertion loop (or explicitly in unit tests) for the
+// #216 local tensioned-biharmonic QP relaxer. Caches per-vertex L_t(v) across insertions so each vertex's
+// strip width and flat-sounding attenuation are computed once.
+struct LocalRelaxChartContext
+{
+  double medianEdgeM = 100.0;
+  LevelLines levelLines;                // chart rungs for local strip-width queries (seed ball)
+  std::vector<char> smoothHaloOriginal; // 1 = smooth original contour vertex in Gamma_1^smooth
+  std::vector<ContourSlopeTarget> slopeTarget;
+  std::vector<FlatSoundingPin> flatSoundings;
+  std::vector<double> origStripWidthM; // per original vertex: O(1) cross-strip width from baseTin
+  std::vector<double> cachedBaseLt;    // lazy cache of unattenuated L_t^base(v) per vertex (< 0 = uncomputed)
+  std::vector<double> cachedLt;        // lazy cache of attenuated L_t(v) per vertex (< 0 = uncomputed)
+};
+
+// Build the #216 chart context once from the initial chart TIN (before any Steiner insertions).
+[[nodiscard]] LocalRelaxChartContext buildLocalRelaxChartContext(const CdtInput &in, const TinField &baseTin,
+                                                                 const SparseChart &chart, const Quantizer &quant,
+                                                                 const std::vector<double> &levels);
+
+// Bundled inputs for one #216 local QP relaxation call (keeps function arity <= 5).
+struct QpRelaxInputs
+{
+  LiveCdt *mesh = nullptr;
+  const Quantizer *quant = nullptr;
+  const std::vector<NodeBracket> *brackets = nullptr;
+  int originalNodeCount = 0;
+  LocalRelaxChartContext *chartCtx = nullptr;
+};
+
+// Run one #216 local tensioned-biharmonic QP relaxation centred at `seed`:
+//   1. Adaptive cascadic Schwarz ball B(seed) (k_hops rings, capped at maxFreeNodes) + 2-ring halo.
+//   2. Symmetric non-negative cotangent stiffness L (Bobenko & Springborn 2007) + lumped mass M.
+//   3. Spatially varying tension length L_t(v) with flat-sounding attenuation L_t -> 0 (#204/#213).
+//   4. Fritsch-Carlson (1980) contour-normal slope penalty on C_smooth with kink hinges (#195) and
+//      free wall/coastline boundaries (Stein et al. 2018).
+//   5. Matrix-free Primal-Dual Active Set (Hintermüller, Ito & Kunisch 2002) + Jacobi-PCG.
+[[nodiscard]] LocalRelaxStats relaxBiharmonicQp(const QpRelaxInputs &in, int seed, const LocalRelaxParams &params);
+
+} // namespace leadline

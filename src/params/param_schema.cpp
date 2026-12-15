@@ -102,6 +102,10 @@ const std::vector<ParamSpec> kSchema = {
      "widen the in-loop relaxation bracket to the chart rung interval bracketing the proposal height", "project:215",
      "", ParamType::Bool, ParamGroup::Scheduler, offsetof(SchedulerParams, localRelaxChartBracket), 0.0, 1.0, false,
      0.0, 0.0, 0.0, 0},
+    {"localRelaxQp", "--sched-local-relax-qp", "", "bool",
+     "cascadic k-ring Schwarz + cotangent M-matrix + L_t(x) + Fritsch-Carlson slope targets + PDAS local relaxer",
+     "project:216", "", ParamType::Bool, ParamGroup::Scheduler, offsetof(SchedulerParams, localRelaxQp), 0.0, 1.0,
+     false, 0.0, 0.0, 0.0, 0},
     {"needGain", "--sched-need-gain", "", "x",
      "rank a candidate by max(measured isobath defect, gain x the isobath length its face cannot resolve); "
      "0 keeps the defect-only order",

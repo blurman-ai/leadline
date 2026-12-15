@@ -6,6 +6,7 @@
 #include <utility>
 #include <vector>
 
+#include "interpolate/local_relax_qp.h"
 #include "profile/profiler.h"
 
 namespace leadline
@@ -798,8 +799,8 @@ void dispatchRelax(const StencilInputs &in, const std::vector<Stencil> &stencils
 } // namespace
 
 LocalRelaxer::LocalRelaxer(LiveCdt &mesh, const Quantizer &quant, const std::vector<NodeBracket> &brackets,
-                           int originalNodeCount)
-    : mesh_(&mesh), quant_(&quant), brackets_(&brackets), originalNodeCount_(originalNodeCount)
+                           int originalNodeCount, LocalRelaxChartContext *chartCtx)
+    : mesh_(&mesh), quant_(&quant), brackets_(&brackets), originalNodeCount_(originalNodeCount), chartCtx_(chartCtx)
 {
 }
 
@@ -843,6 +844,10 @@ std::vector<int> LocalRelaxer::collectBall(int seed, double radiusM) const
 LocalRelaxStats LocalRelaxer::relax(int seed, const LocalRelaxParams &params)
 {
   LL_PROFILE_SCOPE("local_relax.relax");
+  if (params.biharmonicQp)
+  {
+    return relaxBiharmonicQp(QpRelaxInputs{mesh_, quant_, brackets_, originalNodeCount_, chartCtx_}, seed, params);
+  }
   LocalRelaxStats stats;
   if (params.sweeps <= 0)
   {

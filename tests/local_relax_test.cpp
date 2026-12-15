@@ -20,6 +20,7 @@
 #include "interpolate/insert_generators.h"
 #include "interpolate/insert_scheduler.h"
 #include "interpolate/local_relax.h"
+#include "interpolate/local_relax_qp.h"
 #include "predicates.h"
 #include "test_harness.h"
 #include "validate/isobath_invariants.h"
@@ -639,8 +640,8 @@ LL_TEST(local_relax_biharmonic_matches_a_smooth_strip_better_than_harmonic)
   const Quantizer q = metresQ();
   LocalRelaxer relaxH(harmonic, q, brackets, originals);
   LocalRelaxer relaxB(biharmonic, q, brackets, originals);
-  relaxH.relax(freeH.front(), LocalRelaxParams{1000.0, 200});
-  relaxB.relax(freeB.front(), LocalRelaxParams{1000.0, 96, 0.0, true});
+  CHECK(relaxH.relax(freeH.front(), LocalRelaxParams{1000.0, 200}).calls == 1);
+  CHECK(relaxB.relax(freeB.front(), LocalRelaxParams{1000.0, 96, 0.0, true}).calls == 1);
   double errH = 0.0;
   double errB = 0.0;
   for (std::size_t i = 0; i < freeH.size(); ++i)
@@ -656,4 +657,221 @@ LL_TEST(local_relax_biharmonic_matches_a_smooth_strip_better_than_harmonic)
   std::fprintf(stderr, "  local_relax curved strip: harmonic_rms=%.4f m biharmonic_rms=%.4f m (%zu free)\n", errH, errB,
                freeH.size());
   CHECK(errB < 0.6 * errH);
+}
+
+// ---------------------------------------------------------------------------------------------------
+// #216 — In-loop local tensioned-biharmonic QP relaxer (cascadic Schwarz + cotangent M-matrix +
+// spatially varying L_t(x) + Fritsch-Carlson contour slope targets + PDAS).
+
+namespace
+{
+
+LocalRelaxParams qpParams(int kHops = 3, int maxFree = 128, double slopeWeight = 1.0)
+{
+  LocalRelaxParams p;
+  p.sweeps = 40;
+  p.biharmonicQp = true;
+  p.kHops = kHops;
+  p.maxFreeNodes = maxFree;
+  p.slopeWeight = slopeWeight;
+  return p;
+}
+
+// Smooth cubic profile across a 3.7 km strip (x in [0, 3700] m): slope at x=0 and x=3700 is non-zero
+// and curved inside so harmonic averaging sags while biharmonic + slope target carries the slope.
+double strip3700Profile(const Point &p)
+{
+  const double u = static_cast<double>(p.x - 1000) / 3700.0;
+  const double v = static_cast<double>(p.y - 1000) / 3700.0;
+  return 50.0 + 150.0 * u + 35.0 * std::sin(3.14159265358979323846 * u) + 6.0 * std::cos(2.0 * v);
+}
+
+} // namespace
+
+// #216 test 1: Affine plane reproduction (<= 1e-13 m drift) with biharmonic QP + slope target + PDAS.
+LL_TEST(local_relax_qp_reproduces_affine_plane_to_machine_precision)
+{
+  CdtInput in;
+  for (const Point &p : jitteredLattice(9, 100))
+  {
+    in.nodes.push_back(p);
+    in.depth.push_back(planeDepth(p));
+    in.wallNode.push_back(false);
+  }
+  const int originals = static_cast<int>(in.nodes.size());
+  LiveCdt mesh(in);
+  const std::vector<int> free = seedFreeNodesOnPlane(mesh, 24);
+  REQUIRE(!free.empty());
+  const std::vector<NodeBracket> brackets =
+      uniformBrackets(static_cast<std::size_t>(mesh.vertexCount()), true, -10000.0, 10000.0);
+  LocalRelaxChartContext ctx;
+  ctx.medianEdgeM = 100.0;
+  ctx.smoothHaloOriginal.assign(static_cast<std::size_t>(originals), 1);
+  ctx.slopeTarget.assign(static_cast<std::size_t>(originals), ContourSlopeTarget{true, 0.031, -0.022});
+  const Quantizer q = metresQ();
+  LocalRelaxer relaxer(mesh, q, brackets, originals, &ctx);
+  double worst = 0.0;
+  for (const int seed : free)
+  {
+    const std::vector<double> before = depthsOf(mesh);
+    const LocalRelaxStats st = relaxer.relax(seed, qpParams(3, 128, 2.0));
+    CHECK(st.calls == 1);
+    for (const int v : free)
+    {
+      worst = std::max(worst, std::abs(mesh.depth(v) - before[static_cast<std::size_t>(v)]));
+    }
+  }
+  std::fprintf(stderr, "  local_relax_qp affine plane: free=%zu worst_shift=%.3e m\n", free.size(), worst);
+  CHECK(worst <= 1e-13);
+}
+
+// #216 test 2: 2D clamped-slope 3.7 km strip with k_hops = 3 coarse-to-fine insertion beats pure
+// harmonic (#203) by > 50%.
+LL_TEST(local_relax_qp_beats_harmonic_by_over_50pct_on_3700m_strip)
+{
+  CdtInput in = gridInput(7, 617, 0.0); // 6 * 617 = 3702 m span
+  for (std::size_t i = 0; i < in.nodes.size(); ++i)
+  {
+    in.depth[i] = strip3700Profile(in.nodes[i]);
+  }
+  const int originals = static_cast<int>(in.nodes.size());
+  LiveCdt harmonic(in);
+  LiveCdt qpMesh(in);
+  const std::vector<int> freeH = seedFreeNodes(harmonic, 18, 125.0);
+  const std::vector<int> freeQ = seedFreeNodes(qpMesh, 18, 125.0);
+  REQUIRE(freeH.size() == freeQ.size());
+  REQUIRE(freeH.size() >= 12);
+  const std::vector<NodeBracket> brackets =
+      uniformBrackets(static_cast<std::size_t>(harmonic.vertexCount()), true, 0.0, 500.0);
+  LocalRelaxChartContext ctx;
+  ctx.medianEdgeM = 617.0;
+  ctx.smoothHaloOriginal.assign(static_cast<std::size_t>(originals), 1);
+  ctx.slopeTarget.resize(static_cast<std::size_t>(originals));
+  for (int v = 0; v < originals; ++v)
+  {
+    const double u = static_cast<double>(in.nodes[static_cast<std::size_t>(v)].x - 1000) / 3700.0;
+    const double vy = static_cast<double>(in.nodes[static_cast<std::size_t>(v)].y - 1000) / 3700.0;
+    const double gx = (150.0 + 35.0 * 3.14159265358979323846 * std::cos(3.14159265358979323846 * u)) / 3700.0;
+    const double gy = (-12.0 * std::sin(2.0 * vy)) / 3700.0;
+    ctx.slopeTarget[static_cast<std::size_t>(v)] = ContourSlopeTarget{true, gx, gy};
+  }
+  const Quantizer q = metresQ();
+  LocalRelaxer relaxH(harmonic, q, brackets, originals);
+  LocalRelaxer relaxQ(qpMesh, q, brackets, originals, &ctx);
+  for (const int seed : freeH)
+  {
+    CHECK(relaxH.relax(seed, LocalRelaxParams{4000.0, 64}).calls == 1);
+  }
+  for (const int seed : freeQ)
+  {
+    CHECK(relaxQ.relax(seed, qpParams(3, 128, 1.0)).calls == 1);
+  }
+  double errH = 0.0;
+  double errQ = 0.0;
+  for (std::size_t i = 0; i < freeH.size(); ++i)
+  {
+    const double target = strip3700Profile(harmonic.vertex(freeH[i]));
+    const double dh = harmonic.depth(freeH[i]) - target;
+    const double dq = qpMesh.depth(freeQ[i]) - target;
+    errH += dh * dh;
+    errQ += dq * dq;
+  }
+  errH = std::sqrt(errH / static_cast<double>(freeH.size()));
+  errQ = std::sqrt(errQ / static_cast<double>(freeQ.size()));
+  std::fprintf(stderr, "  local_relax_qp 3.7km strip: harmonic_rms=%.4f m qp_rms=%.4f m (ratio=%.3f)\n", errH, errQ,
+               errQ / errH);
+  CHECK(errQ < 0.5 * errH);
+}
+
+// #216 test 3: Isolated z = L sounding in a flat patch produces 0 overshoot below L (0 closed L-rings)
+// when local L_t -> 0 attenuation is active around the flat sounding pin.
+LL_TEST(local_relax_qp_flat_sounding_attenuation_prevents_level_mark_ring)
+{
+  // Outer ring rises sharply (20 m -> 10 m) while the interior plateau sits at z = 10.0 m with a
+  // central isolated sounding pin at z = 10.0 m. Without L_t -> 0 attenuation, biharmonic bending
+  // overshoots below 10.0 m around the pin, creating a closed z = 10.0 m ring.
+  CdtInput in = gridInput(7, 100, 10.0);
+  for (std::size_t i = 0; i < in.nodes.size(); ++i)
+  {
+    const int ix = (in.nodes[i].x - 1000) / 100;
+    const int iy = (in.nodes[i].y - 1000) / 100;
+    if (ix == 0 || ix == 6 || iy == 0 || iy == 6)
+    {
+      in.depth[i] = 22.0;
+    }
+  }
+  const int originals = static_cast<int>(in.nodes.size());
+  const Point centerPin{1300, 1300};
+  LiveCdt mesh(in);
+  const std::vector<int> free = seedFreeNodes(mesh, 20, 10.5);
+  REQUIRE(free.size() >= 10);
+  const std::vector<NodeBracket> brackets =
+      uniformBrackets(static_cast<std::size_t>(mesh.vertexCount()), true, 5.0, 25.0);
+  LocalRelaxChartContext ctx;
+  ctx.medianEdgeM = 100.0;
+  ctx.flatSoundings.push_back(FlatSoundingPin{centerPin, 400.0});
+  const Quantizer q = metresQ();
+  LocalRelaxer relaxer(mesh, q, brackets, originals, &ctx);
+  for (const int seed : free)
+  {
+    CHECK(relaxer.relax(seed, qpParams(3, 128, 0.0)).calls == 1);
+  }
+  double minNearPin = 1e9;
+  int overshootNodes = 0;
+  for (const int v : free)
+  {
+    const Point &pv = mesh.vertex(v);
+    const double d = std::hypot(static_cast<double>(pv.x - centerPin.x), static_cast<double>(pv.y - centerPin.y));
+    if (d <= 200.0)
+    {
+      minNearPin = std::min(minNearPin, mesh.depth(v));
+      if (mesh.depth(v) < 10.0 - 1e-6)
+      {
+        ++overshootNodes;
+      }
+    }
+  }
+  std::fprintf(stderr, "  local_relax_qp flat sounding pin: min_near_pin=%.6f m overshoot_nodes=%d\n", minNearPin,
+               overshootNodes);
+  CHECK(overshootNodes == 0);
+  CHECK(minNearPin >= 10.0 - 1e-6);
+}
+
+// #216 test 4: PDAS KKT optimality check on active box constraints (lambda >= -1e-6 on A_-,
+// lambda <= 1e-6 on A_+, |lambda| <= 1e-6 on F).
+LL_TEST(local_relax_qp_pdas_satisfies_kkt_conditions_on_active_bounds)
+{
+  CdtInput in = gridInput(7, 100, 20.0);
+  for (std::size_t i = 0; i < in.nodes.size(); ++i)
+  {
+    const int ix = (in.nodes[i].x - 1000) / 100;
+    in.depth[i] = ix <= 2 ? 10.0 : 30.0; // forces both shallow and deep clamping against [16, 24]
+  }
+  const int originals = static_cast<int>(in.nodes.size());
+  LiveCdt mesh(in);
+  const std::vector<int> free = seedFreeNodes(mesh, 40, 20.0);
+  REQUIRE(free.size() >= 24);
+  const std::vector<NodeBracket> brackets =
+      uniformBrackets(static_cast<std::size_t>(mesh.vertexCount()), true, 16.0, 24.0);
+  LocalRelaxChartContext ctx;
+  ctx.medianEdgeM = 100.0;
+  const Quantizer q = metresQ();
+  LocalRelaxer relaxer(mesh, q, brackets, originals, &ctx);
+  LocalRelaxStats st;
+  for (const int seed : free)
+  {
+    accumulateRelaxStats(st, relaxer.relax(seed, qpParams(3, 128, 0.0)));
+  }
+  std::fprintf(stderr, "  local_relax_qp PDAS KKT: pdas_iters=%lld cg_iters=%lld clamped=(lo:%d hi:%d) max_kkt=%.3e\n",
+               st.pdasIters, st.solverIters, st.clampedLo, st.clampedHi, st.maxKktViolation);
+  CHECK(st.calls == static_cast<int>(free.size()));
+  CHECK(st.pdasIters >= 1);
+  CHECK(st.clampedLo > 0);
+  CHECK(st.clampedHi > 0);
+  CHECK(st.maxKktViolation <= 1e-6);
+  for (const int v : free)
+  {
+    CHECK(mesh.depth(v) >= 16.0);
+    CHECK(mesh.depth(v) <= 24.0);
+  }
 }
