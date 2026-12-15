@@ -19,3 +19,5 @@ Regenerate byte-identically after building `grid_to_chart` (labs):
 
 Charts disable contour generalization because `generalizeContour` currently collapses closed rings
 (see `backlog/glm/220/LEDGER.md` side findings); contours keep raw marching-squares vertices.
+
+All scene depths lie below the product depth band limit (<= 25 m, product maxDepth = 50 m; #082).
