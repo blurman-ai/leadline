@@ -3127,3 +3127,8 @@ Runtime: GR4APP12 product `10.18→10.69 s`, AU439145 `56.02→58.82 s`.
 
 **Rollback condition.** `localRelaxQp = false` is the default and restores the exact #203/#215 path and
 all #161 product outputs; removing the flag/field and `local_relax_qp.{h,cpp}` restores the prior tree.
+
+**Open follow-ups filed, not just ledgered:** `#221` (`backlog/new/221_exact_level_sounding_plateau_contour_spikes.md`)
+for the JP44 exact-level sounding plateau tie spikes, and `#222`
+(`backlog/new/222_216_qp_remaining_quality_targets.md`) for JP44 x-ray `level_mark 29 → ≤7` and GR4
+`unexc50 ≤1`.

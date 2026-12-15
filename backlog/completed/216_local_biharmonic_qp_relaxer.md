@@ -205,6 +205,14 @@ are in `backlog/glm/216/LEDGER.md` and `data-local/inverse216_run/`.
 - `tests/local_relax_test.cpp`: affine plane `2.13e-14 m`, 3.7 km strip RMS `0.2013` vs harmonic `1.1266 m`
   (ratio `0.179`), flat-sounding overshoot `0`, PDAS KKT `8.27e-12`.
 
+## Open follow-ups
+
+- `backlog/new/221_exact_level_sounding_plateau_contour_spikes.md` — exact-level sounding plateau tie
+  spikes leaving the JP44 hidden-10 `93°/104°/180°` turns (`#216` shows `0` loops and improved local
+  mean, but the spike target `<50°` is not met).
+- `backlog/new/222_216_qp_remaining_quality_targets.md` — remaining `#216` targets: JP44 x-ray
+  `level_mark 29 → ≤7` (currently `18`) and GR4 hidden-100 `unexc50 ≤1` (currently `2`).
+
 ## Diagnostics
 
 - `LocalRelaxStats` gains `pdasIters`, `maxKktViolation`; `densify`/`crossband_bench` detail reports
