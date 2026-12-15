@@ -70,3 +70,6 @@ data-local/
 
 # clangd index
 .cache/
+
+# Per-project scratch
+/tmp/
