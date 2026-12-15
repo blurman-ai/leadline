@@ -197,6 +197,11 @@ These were Claude-only memory until 2026-12-09; they bind every agent. Each came
   instead of writing them up, keep the author's quantifier in a DoD ("all" stays "all"), and iterate
   hypotheses yourself instead of handing the author a fork. A documented negative is a step, not an exit.
 - **No Stage 5 demo before insertion works** (author, 2026-07-18; reaffirmed by the 2026-12-09 web freeze).
+- **Work inside the product depth band (author, 2026-12-15).** `densify` emits synthetic
+  levels only up to its `maxDepth = 50 m` cap (#082), so hidden-isobath gates, control zones
+  and synthetic scenes are evaluated at depth levels ≤ 50 m (e.g. GR4APP12 hidden 30 m
+  between 20/50, JP44MONC hidden 10 m). A 100 m hidden-isobath check is outside product scope
+  and is not a gate; `#203`/`#215`/`#216` 100 m tables stay as history only.
 - **Report side findings and propose fixes** (author, 2026-12-14). Whenever you spot a defect or an
   improvement opportunity along the way — even outside the immediate ticket scope — report it to the
   author proactively and propose a concrete fix rather than silently working around it or waiting to be asked.

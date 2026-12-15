@@ -3278,3 +3278,12 @@ negative belongs to the current allocation/integration path, not yet to the mono
   Carrying a contour slope locally needs a small biharmonic *solve* over the ball, not a damped step.
   Lesson recorded: "add the global solver's 4th-order term to the local sweep" is not a plug-in — check the
   discretisation's scale against the term it is meant to modulate before running the site.
+
+## 2026-12-15 — evaluation band: no 100 m hidden-isobath gates
+
+- **Author correction (2026-12-15).** The product densifies only levels up to its
+  `maxDepth = 50 m` cap (#082), so a hidden-isobath gate at 100 m measures a depth the
+  product never emits. Work and gate at depth levels ≤ 50 m (e.g. GR4APP12 hidden 30 m
+  between 20/50, JP44MONC hidden 10 m); the GR4APP12 hidden 100 m tables in #203/#215/#216
+  remain as history, not as acceptance. Rule recorded in `AGENTS.md` ("Work inside the
+  product depth band").
