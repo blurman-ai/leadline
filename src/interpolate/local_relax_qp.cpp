@@ -423,7 +423,7 @@ void appendFlatSounding(const FlatSoundingsCtx &ctx, const Sounding &snd, std::v
   const double radiusM = measureFlatPatch(query);
   if (radiusM > 0.0)
   {
-    out.push_back(FlatSoundingPin{snd.pos, radiusM, prep.node});
+    out.push_back(FlatSoundingPin{snd.pos.x, snd.pos.y, radiusM, prep.node});
   }
 }
 
@@ -890,7 +890,7 @@ double flatSoundingAtten(const Quantizer &q, const Point &pv, const LocalRelaxCh
       continue;
     }
     const double d =
-        strip_detail::worldLen(q, static_cast<double>(pv.x - pin.pos.x), static_cast<double>(pv.y - pin.pos.y));
+        strip_detail::worldLen(q, static_cast<double>(pv.x - pin.px), static_cast<double>(pv.y - pin.py));
     if (d < pin.radiusM)
     {
       const double sigma = 0.5 * pin.radiusM;

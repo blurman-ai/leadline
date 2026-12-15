@@ -809,7 +809,7 @@ LL_TEST(local_relax_qp_flat_sounding_attenuation_prevents_level_mark_ring)
       uniformBrackets(static_cast<std::size_t>(mesh.vertexCount()), true, 5.0, 25.0);
   LocalRelaxChartContext ctx;
   ctx.medianEdgeM = 100.0;
-  ctx.flatSoundings.push_back(FlatSoundingPin{centerPin, 400.0});
+  ctx.flatSoundings.push_back(FlatSoundingPin{centerPin.x, centerPin.y, 400.0});
   const Quantizer q = metresQ();
   LocalRelaxer relaxer(mesh, q, brackets, originals, &ctx);
   for (const int seed : free)

@@ -1,9 +1,9 @@
 #pragma once
 
+#include <cstdint>
 #include <vector>
 
 #include "interpolate/hormann_profile.h"
-#include "point.h"
 
 namespace leadline
 {
@@ -20,7 +20,8 @@ struct TinField;
 // Isolated flat-patch charted sounding pin for L_t(v) -> 0 anti-ringing attenuation (#204/#216).
 struct FlatSoundingPin
 {
-  Point pos{};
+  std::int64_t px = 0;
+  std::int64_t py = 0;
   double radiusM = 0.0;
   int node = -1; // base-TIN original vertex index of the sounding when known
 };
