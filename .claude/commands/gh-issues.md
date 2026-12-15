@@ -45,10 +45,8 @@ Follow convention (see examples in `backlog/new/`):
 - Module — by content: INGEST / PREDICATES / CDT / WALLS / DCEL / INTERPOLATE / CONTOUR / GEOMORPH / ROUTING / VALIDATE / BUILD / TOOLS / TESTS / GATES / DOCS.
 - Stage — from BRIEF.md (which stage the task belongs to).
 - In header add `**Related:** #<issue_number> (gh)` for back link.
-- In `## Context` — brief excerpt from finding body (1–3 paragraphs), do not copy whole.
-- In `## Execution Plan` — concrete steps if present in issue. If no steps — `- [ ] TODO: break into steps`.
-
-Template from existing files in `backlog/`.
+- Follow [the backlog guide](../../backlog/README.md#writing-a-task). Keep the question and its
+  purpose visible. Preserve explicit requirements and identify suggestions as such.
 
 **B. Update existing task.** Conditions: user confirmed that task in backlog covers finding.
 

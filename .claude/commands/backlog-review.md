@@ -30,17 +30,14 @@ Adapted from archcheck project for leadline's document model (stages + gates).
      with the code open — it is a measurement; the title is not). **Carry it through unchanged by
      default.** You may adjust the tier ONLY after re-opening the code, and you must say so in the report
      (`re-scoped medium→quick_win: read src/…, it is a one-line change`). **Never downgrade from the title**
-     — that is exactly the error JOURNEY 2026-07-18 records (six tasks tagged `quick_win` from their titles;
-     116/115 already carried `small-medium`/`medium`; none survived contact with the code). Be *most*
-     sceptical of anything that looks like a quick_win — it is the tier most likely to be wishful. A task
-     with **no** `Complexity:` field → mark `unknown`, do not invent a rosy one; flag it for the author to
-     set (a missing estimate is a smell, per `backlog/README.md`).
+     — see JOURNEY 2026-07-18. For a missing estimate, inspect the code or report `unknown`.
    - **Module:** INGEST / PREDICATES / CDT / WALLS / DCEL / INTERPOLATE / CONTOUR /
      GEOMORPH / ROUTING / VALIDATE / BUILD / TOOLS / TESTS / GATES / DOCS.
    - **Stage** (BRIEF.md §6): 1–6, which one it belongs to.
    - **Blockers / dependencies** — from `Blocked:` / `Blocks:` sections. Remember the gate rule:
      a stage N task is blocked until stage N−1's gate image exists.
-   - **Is there real analysis or is it a template with no content.**
+   - For research, check whether the question and the decision it informs are clear.
+     An open method is intentional. See [the backlog guide](../../backlog/README.md#writing-a-task).
    - **Clean-room flag:** a task requiring a method without a public source is marked
      `needs-citation` — this is not quick_win, it is a stop point (see AGENTS.md §1).
 

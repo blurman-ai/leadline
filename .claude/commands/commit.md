@@ -14,13 +14,7 @@ infrastructure already exists (it may not exist on greenfield stage).
    { git diff --name-only HEAD; git ls-files --others --exclude-standard; } \
      | grep -E '\.(h|cpp)$' | xargs -r clang-format -i
    ```
-4. **Build + test gate (if `CMakeLists.txt` exists)** — real Debug build and tests:
-   ```bash
-   cmake -B build/debug -S . -G Ninja -DCMAKE_BUILD_TYPE=Debug
-   cmake --build build/debug
-   ( cd build/debug && ctest --output-on-failure )
-   ```
-   Any step fails — **stop**, output result, do not proceed until fixed.
+4. Follow the [project checks](../../AGENTS.md#tasks--development-workflow) for this change.
 5. **Gate image.** If commit closes/advances a stage — verify its image exists in `gates/`
    and reference it in body. No image — stage is not closed (AGENTS.md).
 6. **Clean-room self-check.** If commit introduces a nontrivial method — is there an entry in
@@ -34,12 +28,11 @@ infrastructure already exists (it may not exist on greenfield stage).
 
    [optional trailers]
    ```
-8. **Show message to user and WAIT for confirmation.** For edits — rewrite and show again.
+8. Check the message against the actual changes and the assignment.
 9. Stage only relevant files (no keys/secrets; related `.h`+`.cpp` together;
    binaries/gate images — only if they belong to commit).
 10. Create commit via heredoc.
-11. **Push — only if remote exists and user is not on default-branch-without-upstream.** No
-    remote — skip, tell user. Do not use force-push.
+11. Follow the assignment's delivery instructions or the default workflow in AGENTS.md.
 12. `git status` after — verify success.
 
 ## Type
@@ -124,4 +117,3 @@ Co-Authored-By: Claude <noreply@anthropic.com>
 - Match existing code style.
 - Only actually changed files.
 - Unclear what to include — ask.
-- **Never commit without explicit command** (`/commit` or "make a commit").

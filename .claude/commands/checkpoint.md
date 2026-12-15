@@ -31,8 +31,8 @@ files between `new/`/`wip/`/`completed/` (that is done by `/issue`). Idempotent.
    - **Gate** — if the stage produced an image, point to it (`gates/*`, see
      `gates/*_GALLERY.md`; PNG files themselves are not committed to repo).
 
-4. **Skeptic pass before concluding** (AGENTS.md → "Self-check"): do not record
+4. **Skeptic pass before concluding** ([Self-check](../../docs/RESEARCH_LOOP.md#self-check)): do not record
    "done" just because code ran — verify that the item is truly closed (test/gate),
    not just "code executed". If uncertainty remains — reflect it in "In progress".
 
-5. Briefly report what moved. Commit — only on explicit command.
+5. Briefly report what moved. The checkpoint itself leaves delivery to the active assignment.

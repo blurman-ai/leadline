@@ -28,36 +28,12 @@ Steps:
    - Exception: if the user explicitly says "reopen" / "return to wip", move the file to `backlog/wip/`, set `**Status:** wip` and `**Start Date:** <today>`.
 
 6. **If file is in `backlog/new/`**:
-   - Ask the user: "Move to wip and start?" — if yes, `git mv` to `backlog/wip/` and add `**Start Date:** <today>`, set status to `wip`.
-   - If no, treat as read-only briefing.
+   - For a briefing, keep the file in place. For assigned work, follow the WIP limit,
+     move the file to `backlog/wip/` and record the start date.
 
-7. Extract and display key context from the local file:
-   - Title (first line `# ...`) + path to file.
-   - **Goal** (purpose of task).
-   - **Stage** and **Module**.
-   - **Done** (current status).
-   - **In progress** / **Next steps**.
-   - **Key decisions**.
-   - **Changed files** (with commit SHAs if available).
-   - **Depends on / Blocks / Related** — if present, resolve IDs to neighboring task names.
+7. Summarize the question and the evidence that matters for the next decision.
 
-8. Resume work based on **In progress** / **Next steps**.
+8. Resume from the verified state. For research, choose the next experiment using the
+   [research guide](../../docs/RESEARCH_LOOP.md). Keep earlier proposals open to revision.
 
 9. Update progress via `/checkpoint` as you go.
-
-Example:
-```
-/issue 3
-→ Found: backlog/wip/003_blk_cdt_foundation.md
-→ Status: wip (started 2026-06-15)
-→ Goal: implement CDT core on constrained half-edge
-→ Stage: 2 (CDT)
-→ Module: CDT
-→ Done:
-  - DCEL skeleton (commit a1b2c3d)
-  - Edge insertion algorithm (commit e4f5g6h)
-→ Next steps:
-  1. Wire in constrain-edges (walls, contours)
-  2. Cover with fixture fixtures/cdt/constrained_edges/
-→ Continuing from step 1…
-```
