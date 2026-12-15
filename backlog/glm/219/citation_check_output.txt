@@ -1,0 +1,74 @@
+=== Crossref DOI metadata ===
+OK  10.1016/j.geomorph.2012.11.005 | 2013 | Jasiewicz Jarosław, Stepinski Tomasz F. | Geomorphons — a pattern recognition approach to classification and mapping of landforms | Geomorphology | vol=182 pg=147-156
+OK  10.1023/A:1009841519580 | 1999 | Guisan Antoine, Weiss Stuart B., Weiss Andrew D. | GLM versus CCA spatial modeling of plant species distribution | Plant Ecology | vol=143 pg=107-122
+OK  10.1080/01490410600738021 | 2006 | Lundblad Emily R., Wright Dawn J., Miller Joyce, Larkin Emily M., Rinehart Ronald | A Benthic Terrain Classification Scheme for American Samoa | Marine Geodesy | vol=29 pg=89-111
+OK  10.3390/geosciences8030094 | 2018 | Walbridge Shaun, Slocum Noah, Pobuda Marjean, Wright Dawn | Unified Geomorphological Analysis Workflows with Benthic Terrain Modeler | Geosciences | vol=8 pg=94
+OK  10.1080/01490410701295962 | 2007 | Wilson Margaret F. J., O’Connell Brian, Brown Colin, Guinan Janine C., Grehan Anthony J. | Multiscale Terrain Analysis of Multibeam Bathymetry Data for Habitat Mapping on the Continental Slope | Marine Geodesy | vol=30 pg=3-35
+OK  10.1111/j.0020-2754.2004.00117.x | 2004 | Fisher Peter, Wood Jo, Cheng Tao | Where is Helvellyn? Fuzziness of multi‐scale landscape morphometry | Transactions of the Institute of British Geographers | vol=29 pg=106-128
+OK  10.1016/S0165-0114(99)00011-1 | 2000 | Burrough P.A., van Gaans P.F.M., MacMillan R.A. | High-resolution landform classification using fuzzy -means | Fuzzy Sets and Systems | vol=113 pg=37-52
+OK  10.1016/S0165-0114(99)00014-7 | 2000 | MacMillan R.A., Pettapiece W.W., Nolan S.C., Goddard T.W. | A generic procedure for automatically segmenting landforms into landform elements using DEMs, heuristic rules and fuzzy logic | Fuzzy Sets and Systems | vol=113 pg=81-109
+OK  10.1002/esp.3290120107 | 1987 | Zevenbergen Lyle W., Thorne Colin R. | Quantitative analysis of land surface topography | Earth Surface Processes and Landforms | vol=12 pg=47-56
+OK  10.5194/hess-20-3207-2016 | 2016 | Lecours Vincent, Dolan Margaret F. J., Micallef Aaron, Lucieer Vanessa L. | A review of marine geomorphometry, the quantitative study of the seafloor | Hydrology and Earth System Sciences | vol=20 pg=3207-3244
+OK  10.1007/s00454-002-2885-2 | 2002 | Edelsbrunner, Letscher, Zomorodian | Topological Persistence and Simplification | Discrete &amp; Computational Geometry | vol=28 pg=511-533
+OK  10.1007/s00454-003-2926-5 | 2003 | Edelsbrunner Herbert, Harer John, Zomorodian Afra | Hierarchical Morse--Smale Complexes for Piecewise Linear 2-Manifolds | Discrete and Computational Geometry | vol=30 pg=87-107
+OK  10.1016/S0925-7721(02)00093-7 | 2003 | Carr Hamish, Snoeyink Jack, Axen Ulrike | Computing contour trees in all dimensions | Computational Geometry | vol=24 pg=75-94
+OK  10.1109/TVCG.2004.3 | 2004 | Bremer P.-T., Hamann B., Edelsbrunner H., Pascucci V. | A topological hierarchy for functions on triangulated surfaces | IEEE Transactions on Visualization and Computer Graphics | vol=10 pg=385-396
+OK  10.1007/s00454-006-1276-5 | 2006 | Cohen-Steiner David, Edelsbrunner Herbert, Harer John | Stability of Persistence Diagrams | Discrete &amp; Computational Geometry | vol=37 pg=103-120
+OK  10.1007/s00454-011-9350-z | 2011 | Bauer Ulrich, Lange Carsten, Wardetzky Max | Optimal Topological Simplification of Discrete Functions on Surfaces | Discrete &amp; Computational Geometry | vol=47 pg=347-377
+OK  10.1109/34.87344 | 1991 | Vincent L., Soille P. | Watersheds in digital spaces: an efficient algorithm based on immersion simulations | IEEE Transactions on Pattern Analysis and Machine Intelligence | vol=13 pg=583-598
+OK  10.1109/34.546254 | 1996 | Najman L., Schmitt M. | Geodesic saliency of watershed contours and hierarchical segmentation | IEEE Transactions on Pattern Analysis and Machine Intelligence | vol=18 pg=1163-1173
+OK  10.1109/TPAMI.2008.173 | 2009 | Cousty J., Bertrand G., Najman L., Couprie M. | Watershed Cuts: Minimum Spanning Forests and the Drop of Water Principle | IEEE Transactions on Pattern Analysis and Machine Intelligence | vol=31 pg=1362-1374
+OK  10.1109/34.295913 | 1994 | Adams R., Bischof L. | Seeded region growing | IEEE Transactions on Pattern Analysis and Machine Intelligence | vol=16 pg=641-647
+OK  10.1016/j.cad.2004.09.001 | 2005 | Lavoué Guillaume, Dupont Florent, Baskurt Atilla | A new CAD mesh segmentation method, based on curvature tensor analysis | Computer-Aided Design | vol=37 pg=975-987
+OK  10.1111/j.1467-8659.2007.01103.x | 2008 | Shamir Ariel | A survey on Mesh Segmentation Techniques | Computer Graphics Forum | vol=27 pg=1539-1556
+OK  10.1109/TPAMI.2006.233 | 2006 | Grady L. | Random Walks for Image Segmentation | IEEE Transactions on Pattern Analysis and Machine Intelligence | vol=28 pg=1768-1783
+OK  10.1007/978-3-540-28649-3_29 | 2004 | Zhou Dengyong, Schölkopf Bernhard | Learning from Labeled and Unlabeled Data Using Random Walks | Lecture Notes in Computer Science | vol=None pg=237-244
+OK  10.7551/mitpress/9780262033589.003.0011 | 2006 | Yoshua Bengio, Olivier Delalleau, Nicolas Le Roux | Label Propagation and Quadratic Criterion | Semi-Supervised Learning | vol=None pg=192-216
+OK  10.1016/j.acha.2006.04.006 | 2006 | Coifman Ronald R., Lafon Stéphane | Diffusion maps | Applied and Computational Harmonic Analysis | vol=21 pg=5-30
+OK  10.1162/089976603321780317 | 2003 | Belkin Mikhail, Niyogi Partha | Laplacian Eigenmaps for Dimensionality Reduction and Data Representation | Neural Computation | vol=15 pg=1373-1396
+OK  10.1109/34.969114 | 2001 | Boykov Y., Veksler O., Zabih R. | Fast approximate energy minimization via graph cuts | IEEE Transactions on Pattern Analysis and Machine Intelligence | vol=23 pg=1222-1239
+OK  10.1109/TPAMI.2003.1233908 | 2003 | Ishikawa H. | Exact optimization for markov random fields with convex priors | IEEE Transactions on Pattern Analysis and Machine Intelligence | vol=25 pg=1333-1336
+OK  10.1109/TPAMI.2004.60 | 2004 | Boykov Y., Kolmogorov V. | An experimental comparison of min-cut/max- flow algorithms for energy minimization in vision | IEEE Transactions on Pattern Analysis and Machine Intelligence | vol=26 pg=1124-1137
+OK  10.1109/TPAMI.2004.1262177 | 2004 | Kolmogorov V., Zabih R. | What energy functions can be minimized via graph cuts? | IEEE Transactions on Pattern Analysis and Machine Intelligence | vol=26 pg=147-159
+OK  10.1007/BF00251230 | 1987 | Modica Luciano | The gradient theory of phase transitions and the minimal interface criterion | Archive for Rational Mechanics and Analysis | vol=98 pg=123-142
+OK  10.1002/cpa.3160420503 | 1989 | Mumford David, Shah Jayant | Optimal approximations by piecewise smooth functions and associated variational problems | Communications on Pure and Applied Mathematics | vol=42 pg=577-685
+OK  10.1002/cpa.3160430805 | 1990 | Ambrosio Luigi, Tortorelli Vincenzo Maria | Approximation of functional depending on jumps by elliptic functional via t‐convergence | Communications on Pure and Applied Mathematics | vol=43 pg=999-1036
+OK  10.1023/B:JMIV.0000011325.36760.1e | 2004 | Chambolle Antonin | An Algorithm for Total Variation Minimization and Applications | Journal of Mathematical Imaging and Vision | vol=20 pg=89-97
+OK  10.1007/s10851-010-0251-1 | 2010 | Chambolle Antonin, Pock Thomas | A First-Order Primal-Dual Algorithm for Convex Problems with Applications to Imaging | Journal of Mathematical Imaging and Vision | vol=40 pg=120-145
+OK  10.1137/110856733 | 2012 | Chambolle Antonin, Cremers Daniel, Pock Thomas | A Convex Approach to Minimal Partitions | SIAM Journal on Imaging Sciences | vol=5 pg=1113-1158
+OK  10.1137/100805844 | 2011 | Lellmann J., Schnörr C. | Continuous Multiclass Labeling Approaches and Algorithms | SIAM Journal on Imaging Sciences | vol=4 pg=1049-1096
+OK  10.1023/A:1020874308076 | 2002 | Vese Luminita A., Chan Tony F. | A Multiphase Level Set Framework for Image Segmentation Using the Mumford and Shah Model | International Journal of Computer Vision | vol=50 pg=271-293
+OK  10.1145/2487228.2487237 | 2013 | Kazhdan Michael, Hoppe Hugues | Screened poisson surface reconstruction | ACM Transactions on Graphics | vol=32 pg=1-13
+OK  10.1109/TPAMI.2007.1177 | 2008 | Levin A., Lischinski D., Weiss Y. | A Closed-Form Solution to Natural Image Matting | IEEE Transactions on Pattern Analysis and Machine Intelligence | vol=30 pg=228-242
+OK  10.1109/34.56205 | 1990 | Perona P., Malik J. | Scale-space and edge detection using anisotropic diffusion | IEEE Transactions on Pattern Analysis and Machine Intelligence | vol=12 pg=629-639
+OK  10.1109/34.85668 | 1991 | Bigun J., Granlund G.H., Wiklund J. | Multidimensional orientation estimation with applications to texture analysis and optical flow | IEEE Transactions on Pattern Analysis and Machine Intelligence | vol=13 pg=775-790
+OK  10.1023/A:1008009714131 | 1999 | Weickert Joachim | Coherence-Enhancing Diffusion Filtering | International Journal of Computer Vision | vol=31 pg=111-127
+OK  10.1016/0022-1694(86)90169-1 | 1986 | Palacios-Vélez O.L., Cuevas-Renaud B. | Automated river-course, ridge and basin delineation from digital elevation data | Journal of Hydrology | vol=86 pg=299-314
+OK  10.1002/hyp.3360050107 | 1991 | Tarboton David G., Bras Rafael L., Rodriguez‐Iturbe Ignacio | On the extraction of channel networks from digital elevation data | Hydrological Processes | vol=5 pg=81-100
+OK  10.1111/tgis.12294 | 2017 | Zhang Fangli, Zhou Qiming, Li Qingquan, Wu Guofeng, Liu Jun | An enhanced approach for surface flow routing over drainage‐constrained triangulated irregular networks | Transactions in GIS | vol=22 pg=43-57
+OK  10.1029/1999WR900236 | 1999 | Fagherazzi Sergio, Bortoluzzi Annalisa, Dietrich William E., Adami Attilio, Lanzoni Stefano | Tidal networks: 1. Automatic network extraction and preliminary scaling features from digital terrain maps | Water Resources Research | vol=35 pg=3891-3904
+OK  10.1029/2009JF001254 | 2010 | Passalacqua Paola, Do Trung Tien, Foufoula‐Georgiou Efi, Sapiro Guillermo, Dietrich William E. | A geometric framework for channel network extraction from lidar: Nonlinear diffusion and geodesic paths | Journal of Geophysical Research: Earth Surface | vol=115 pg=None
+OK  10.1029/2002WR001639 | 2003 | Orlandini Stefano, Moretti Giovanni, Franchini Marco, Aldighieri Barbara, Testa Bruno | Path‐based methods for the determination of nondispersive drainage directions in grid‐based digital elevation models | Water Resources Research | vol=39 pg=None
+OK  10.1029/2022JF006943 | 2023 | Moretti Giovanni, Orlandini Stefano | Thalweg and Ridge Network Extraction From Unaltered Topographic Data as a Basis for Terrain Partitioning | Journal of Geophysical Research: Earth Surface | vol=128 pg=None
+OK  10.1016/j.margeo.2014.01.011 | 2014 | Harris P.T., Macmillan-Lawler M., Rupp J., Baker E.K. | Geomorphology of the oceans | Marine Geology | vol=352 pg=4-24
+OK  10.1007/s00026-005-0237-z | 2005 | Chung Fan | Laplacians and the Cheeger Inequality for Directed Graphs | Annals of Combinatorics | vol=9 pg=1-19
+OK  10.1016/S0167-2789(97)00227-3 | 1998 | Garcke Harald, Nestler Britta, Stoth Barbara | On anisotropic order parameter models for multi-phase systems and their sharp interface limits | Physica D: Nonlinear Phenomena | vol=115 pg=87-108
+OK  10.1137/S0036139998334895 | 1999 | Garcke Harald, Nestler Britta, Stoth Barbara | A MultiPhase Field Concept: Numerical Simulations of Moving Phase Boundaries and Multiple Junctions | SIAM Journal on Applied Mathematics | vol=60 pg=295-315
+
+=== Non-DOI metadata (OpenAlex title search) ===
+OA  Weiss 2001 TPI poster | 2001 | Andrew D. Weiss | Topographic position and landforms analysis | https://openalex.org/W2272894421 | doi=None
+OA  Weiss 2001 TPI poster | 2018 | Oh ChaeYeon, Kye-Won Jun | Disaster risk predicted by the Topographic Position and Landforms Analysis of Mountainous Watersheds | https://openalex.org/W3208937544 | doi=https://doi.org/10.21729/ksds.2018.11.2.1
+OA  Wood 1996 PhD thesis | 1996 | Joseph. Wood | The geomorphological characterisation of Digital Elevation Models | https://openalex.org/W143850130 | doi=None
+OA  Zhou et al 2004 NIPS | 2003 | Dengyong Zhou, Olivier Bousquet, Thomas Navin Lal, Jason Weston, Bernhard Schölkopf | Learning with Local and Global Consistency | https://openalex.org/W2154455818 | doi=None
+OA  Zhou et al 2004 NIPS | 2008 | Jie Gui, De-Shuang Huang, Zhu‐Hong You | An improvement on learning with local and global consistency | https://openalex.org/W2148574345 | doi=https://doi.org/10.1109/icpr.2008.4761295
+OA  Zhu & Ghahramani 2002 report | 2002 | Xiongjie Zhu, Zoubin Ghahramani | Learning from labeled and unlabeled data with label propagation | https://openalex.org/W1630959083 | doi=None
+OA  Zhu & Ghahramani 2002 report | 2024 | Wen Chen, Yiyao Yang, Liang Liu | DE-PSA: Learning from unlabeled data by dual-stage label propagation for positive selection algorithm | https://openalex.org/W4404634825 | doi=https://doi.org/10.1016/j.knosys.2024.112757
+OA  Weickert 1998 book | 1998 | Joachim Weickert | Anisotropic diffusion in image processing | https://openalex.org/W1480546554 | doi=None
+OA  Weickert 1998 book | 1996 | Yuli You, Wenyuan Xu, Allen Robert Tannenbaum, M. Kaveh | Behavioral analysis of anisotropic diffusion in image processing | https://openalex.org/W2151958211 | doi=https://doi.org/10.1109/83.541424
+MISS Stepinski & Jasiewicz 2011 | no OpenAlex title match
+
+=== Verified public documents (fetched during #219) ===
+NeurIPS 2003 paper PDF: https://proceedings.neurips.cc/paper_files/paper/2003/file/87682805257e619d49b8e0dfdc14affa-Paper.pdf
+Geomorphometry 2011 PDF: https://geomorphometry.org/uploads/pdf/pdf2011/StepinskiJasiewicz2011geomorphometry.pdf
+IHO S-44 Ed 6.1.0 PDF: https://iho.int/uploads/user/pubs/standards/s-44/S-44_Edition_6.1.0.pdf
+IHO S-101 FC v1.1.0 XML: https://raw.githubusercontent.com/iho-ohi/S-101-Documentation-and-FC/main/S-101FC/version%201.1.0/S-101_FC_1.1.0_20230202.xml
