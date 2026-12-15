@@ -83,7 +83,8 @@ InsertScheduler::InsertScheduler(const CdtInput &in, std::vector<EvidenceSource>
                                  const SchedulerParams &params)
     : params_(params), originalNodeCount_(static_cast<int>(in.nodes.size())),
       quant_(chart.scaleX, chart.scaleY, chart.originX, chart.originY), mesh_(in), sources_(std::move(sources)),
-      land_(chart.land), landIndex_(land_), grid_(in.nodes, quant_, gridCellM(in, quant_))
+      land_(chart.land), landIndex_(land_), grid_(in.nodes, quant_, gridCellM(in, quant_)),
+      levels_(strip_detail::ladderLevels(chart))
 {
   LL_PROFILE_SCOPE("insert_scheduler.initial_census");
   for (const Point &p : in.nodes)
@@ -193,6 +194,52 @@ double InsertScheduler::rankOf(const InsertCandidate &cand) const
   return std::max(cand.benefitM, params_.needGain * unresolvedIsobathM(cand.meanEdgeM, cand.targetM));
 }
 
+namespace
+{
+
+// #215: the chart rung interval bracketing z, mirroring the global solve's strip bracket clamp. Empty when
+// z lies outside the charted ladder (then the candidate keeps its evidence bracket).
+bool chartRungBracket(const std::vector<double> &levels, double z, NodeBracket &out)
+{
+  if (levels.size() < 2)
+  {
+    return false;
+  }
+  for (std::size_t k = 0; k < levels.size(); ++k)
+  {
+    if (std::abs(z - levels[k]) <= 1e-6)
+    {
+      const double prev = k > 0 ? levels[k - 1] : levels[k];
+      const double next = k + 1 < levels.size() ? levels[k + 1] : levels[k];
+      out = NodeBracket{true, prev + strip_detail::kBracketEps * (levels[k] - prev),
+                        next - strip_detail::kBracketEps * (next - levels[k])};
+      return true;
+    }
+  }
+  for (std::size_t k = 0; k + 1 < levels.size(); ++k)
+  {
+    if (z > levels[k] && z < levels[k + 1])
+    {
+      const double eps = strip_detail::kBracketEps * (levels[k + 1] - levels[k]);
+      out = NodeBracket{true, levels[k] + eps, levels[k + 1] - eps};
+      return true;
+    }
+  }
+  return false;
+}
+
+void maybeWidenBracket(const std::vector<double> &levels, InsertCandidate &cand)
+{
+  NodeBracket wide;
+  if (chartRungBracket(levels, cand.point.z, wide))
+  {
+    cand.bracketLo = wide.lo;
+    cand.bracketHi = wide.hi;
+  }
+}
+
+} // namespace
+
 void InsertScheduler::admit(const InsertCandidate &cand)
 {
   LL_PROFILE_SCOPE("insert_scheduler.admit");
@@ -207,8 +254,17 @@ void InsertScheduler::admit(const InsertCandidate &cand)
     return;
   }
   InsertCandidate admitted = cand;
+  if (params_.localRelaxChartBracket)
+  {
+    maybeWidenBracket(levels_, admitted);
+  }
   admitted.serial = ++serial_;
   admitted.rank = rankOf(admitted);
+  enqueueAdmitted(admitted);
+}
+
+void InsertScheduler::enqueueAdmitted(InsertCandidate &admitted)
+{
   std::uint64_t link = 0;
   const auto it = invalidated_.find(keyOf(admitted.point.p));
   if (it != invalidated_.end())
@@ -360,7 +416,8 @@ void InsertScheduler::relaxTouched(int seed)
     return;
   }
   LocalRelaxer relaxer(mesh_, quant_, brackets_, originalNodeCount_);
-  const LocalRelaxParams relaxing{params_.localRelaxRadiusM, params_.localRelaxSweeps, params_.localRelaxTension};
+  const LocalRelaxParams relaxing{params_.localRelaxRadiusM, params_.localRelaxSweeps, params_.localRelaxTension,
+                                  params_.localRelaxBiharmonic};
   accumulateRelaxStats(stats_.relax, relaxer.relax(seed, relaxing));
 }
 

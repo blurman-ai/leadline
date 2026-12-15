@@ -487,8 +487,9 @@ SurfaceBuild loopRelaxedEntry(const CanonicalSurface &canonical, const SparseCha
                ", hormann-topo " + std::to_string(st.insertedEars) + ", pocket-topo " +
                std::to_string(st.insertedPockets) + ", local-relax nodes " + std::to_string(st.relax.relaxedNodes) +
                ", written " + std::to_string(st.relax.written) + ", ball-max " + std::to_string(st.relax.ballMax) +
-               ", clamps " + std::to_string(st.relax.clamped) + "/" + std::to_string(st.relax.noBracket) +
-               ", max-shift " + std::to_string(st.relax.maxShiftM);
+               ", clamps " + std::to_string(st.relax.clamped) + " (lo " + std::to_string(st.relax.clampedLo) + " hi " +
+               std::to_string(st.relax.clampedHi) + ")/" + std::to_string(st.relax.noBracket) + ", cg-iters " +
+               std::to_string(st.relax.solverIters) + ", max-shift " + std::to_string(st.relax.maxShiftM);
   out.input = canonical.input;
   out.tin = canonical.tin;
   out.heightEvidence = canonical.heightEvidence;

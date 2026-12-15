@@ -83,6 +83,12 @@ struct SchedulerParams
   // #203 (opt-in): damped biharmonic correction added to each in-loop sweep, so the local elastic carries
   // a contour's normal slope across a strip the way the global tension solve does. 0 = harmonic only.
   double localRelaxTension = 0.0;
+  // #215 (opt-in): local biharmonic ball solve (small active-set CG on the ball plus its 1-ring halo)
+  // instead of explicit Jacobi sweeps; localRelaxSweeps becomes the CG iteration cap.
+  bool localRelaxBiharmonic = false;
+  // #215 (opt-in): widen a coarse-face candidate's local triangle-depth bracket to the chart rung
+  // interval bracketing its proposal height, so the in-loop relaxation can reach the chart bracket.
+  bool localRelaxChartBracket = false;
   // #204 (opt-in, 0 = off keeps the #161 frozen ordering): rank a candidate by
   // max(measured isobath defect, needGain x the isobath length its own face cannot resolve). With the
   // defect-only metric a face whose height evidence is neutral (a sounded plateau where the strip profile
@@ -280,6 +286,7 @@ private:
 
   void generate(int face);
   void admit(const InsertCandidate &cand);
+  void enqueueAdmitted(InsertCandidate &admitted);
   [[nodiscard]] double rankOf(const InsertCandidate &cand) const;
   void refuse(const InsertCandidate &cand, RejectReason reason);
   void refuseAt(const Proposal &proposal, InsertKind kind, int face);
@@ -307,6 +314,7 @@ private:
   std::vector<InsertCandidate> candidates_;  // by serial - 1
   std::vector<std::uint64_t> ownerSerial_;   // face -> serial of its live candidate, 0 none
   std::vector<NodeBracket> brackets_;        // node -> chart bracket of an inserted vertex (#200)
+  std::vector<double> levels_;               // chart isobath ladder, for the #215 chart-rung bracket
   std::priority_queue<Entry, std::vector<Entry>, EntryLess> heap_;
   std::vector<AuditRow> audit_;
   SchedulerStats stats_;

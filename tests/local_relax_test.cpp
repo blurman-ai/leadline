@@ -533,3 +533,127 @@ LL_TEST(local_relax_tension_is_stable_under_a_perturbation)
   CHECK(offset < 10.0);
   CHECK(std::abs(offset) < 10.0);
 }
+
+// ---------------------------------------------------------------------------------------------------
+// #215 — opt-in local biharmonic ball solve.
+
+namespace
+{
+
+// Smooth concave/convex curved strip profile over the synthetic grid; original nodes are given
+// charted contours/depths fixed at this profile.
+double curvedProfile(const Point &p)
+{
+  const double x = static_cast<double>(p.x - 1000) / 100.0;
+  const double y = static_cast<double>(p.y - 1000) / 100.0;
+  return 100.0 + 18.0 * std::sin(0.85 * x) + 12.0 * std::cos(0.65 * y) + 2.5 * x * x - 1.7 * y * y;
+}
+
+CdtInput curvedGridInput(int n, int step)
+{
+  CdtInput in = gridInput(n, step, 100.0);
+  for (std::size_t i = 0; i < in.nodes.size(); ++i)
+  {
+    in.depth[i] = curvedProfile(in.nodes[i]);
+  }
+  return in;
+}
+
+} // namespace
+
+// The biharmonic energy uses linear-precise mean-value rows, so an affine plane is still a fixed point
+// to machine precision.
+LL_TEST(local_relax_biharmonic_keeps_an_affine_surface_unchanged)
+{
+  CdtInput in;
+  for (const Point &p : jitteredLattice(9, 100))
+  {
+    in.nodes.push_back(p);
+    in.depth.push_back(planeDepth(p));
+    in.wallNode.push_back(false);
+  }
+  const int originals = static_cast<int>(in.nodes.size());
+  LiveCdt mesh(in);
+  const std::vector<int> free = seedFreeNodesOnPlane(mesh, 24);
+  REQUIRE(!free.empty());
+  const std::vector<NodeBracket> brackets =
+      uniformBrackets(static_cast<std::size_t>(mesh.vertexCount()), true, -10000.0, 10000.0);
+  const Quantizer q = metresQ();
+  LocalRelaxer relaxer(mesh, q, brackets, originals);
+  double worst = 0.0;
+  for (const int seed : free)
+  {
+    const std::vector<double> before = depthsOf(mesh);
+    CHECK(relaxer.relax(seed, LocalRelaxParams{400.0, 64, 0.0, true}).calls == 1);
+    for (const int v : free)
+    {
+      worst = std::max(worst, std::abs(mesh.depth(v) - before[static_cast<std::size_t>(v)]));
+    }
+  }
+  std::fprintf(stderr, "  local_relax affine surface (biharmonic): free=%zu worst_shift=%.3e m\n", free.size(), worst);
+  CHECK(worst < 1e-9);
+}
+
+// A local perturbation must shrink and stay bounded under the biharmonic solve, not amplify.
+LL_TEST(local_relax_biharmonic_is_stable_under_a_perturbation)
+{
+  CdtInput in;
+  for (const Point &p : jitteredLattice(9, 100))
+  {
+    in.nodes.push_back(p);
+    in.depth.push_back(planeDepth(p));
+    in.wallNode.push_back(false);
+  }
+  const int originals = static_cast<int>(in.nodes.size());
+  LiveCdt mesh(in);
+  const std::vector<int> free = seedFreeNodesOnPlane(mesh, 24);
+  REQUIRE(!free.empty());
+  const int spike = free.front();
+  REQUIRE(mesh.setDepth(spike, planeDepth(mesh.vertex(spike)) + 10.0));
+  const std::vector<NodeBracket> brackets =
+      uniformBrackets(static_cast<std::size_t>(mesh.vertexCount()), true, -10000.0, 10000.0);
+  const Quantizer q = metresQ();
+  LocalRelaxer relaxer(mesh, q, brackets, originals);
+  const LocalRelaxStats stats = relaxer.relax(spike, LocalRelaxParams{400.0, 64, 0.0, true});
+  const double offset = mesh.depth(spike) - planeDepth(mesh.vertex(spike));
+  std::fprintf(stderr, "  local_relax biharmonic perturbation: start=10.0 end=%.4f m written=%d iters=%lld\n", offset,
+               stats.written, stats.solverIters);
+  CHECK(offset < 10.0);
+  CHECK(std::abs(offset) < 10.0);
+}
+
+// Slope carry-over: on a curved strip with pinned charted depths, the harmonic sweep recovers only the
+// local P1 average while the biharmonic ball solve uses the neighbour rows to match the smooth profile.
+LL_TEST(local_relax_biharmonic_matches_a_smooth_strip_better_than_harmonic)
+{
+  const CdtInput in = curvedGridInput(7, 100);
+  const int originals = static_cast<int>(in.nodes.size());
+  LiveCdt harmonic(in);
+  LiveCdt biharmonic(in);
+  const std::vector<int> freeH = seedFreeNodes(harmonic, 12, 0.0);
+  const std::vector<int> freeB = seedFreeNodes(biharmonic, 12, 0.0);
+  REQUIRE(!freeH.empty());
+  REQUIRE(freeH.size() == freeB.size());
+  const std::vector<NodeBracket> brackets =
+      uniformBrackets(static_cast<std::size_t>(harmonic.vertexCount()), true, -10000.0, 10000.0);
+  const Quantizer q = metresQ();
+  LocalRelaxer relaxH(harmonic, q, brackets, originals);
+  LocalRelaxer relaxB(biharmonic, q, brackets, originals);
+  relaxH.relax(freeH.front(), LocalRelaxParams{1000.0, 200});
+  relaxB.relax(freeB.front(), LocalRelaxParams{1000.0, 96, 0.0, true});
+  double errH = 0.0;
+  double errB = 0.0;
+  for (std::size_t i = 0; i < freeH.size(); ++i)
+  {
+    const double target = curvedProfile(harmonic.vertex(freeH[i]));
+    const double dh = harmonic.depth(freeH[i]) - target;
+    const double db = biharmonic.depth(freeB[i]) - target;
+    errH += dh * dh;
+    errB += db * db;
+  }
+  errH = std::sqrt(errH / static_cast<double>(freeH.size()));
+  errB = std::sqrt(errB / static_cast<double>(freeB.size()));
+  std::fprintf(stderr, "  local_relax curved strip: harmonic_rms=%.4f m biharmonic_rms=%.4f m (%zu free)\n", errH, errB,
+               freeH.size());
+  CHECK(errB < 0.6 * errH);
+}

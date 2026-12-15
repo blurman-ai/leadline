@@ -27,20 +27,24 @@ struct NodeBracket
 struct LocalRelaxParams
 {
   double radiusM = 250.0;    // neighbourhood radius of one relaxation (world m), the relaxation length
-  int sweeps = 4;            // synchronous Jacobi sweeps per insertion
+  int sweeps = 4;            // Jacobi sweeps per insertion; #215 biharmonic mode: max CG iterations
   double tensionOmega = 0.0; // #203 opt-in: damped biharmonic correction per sweep (0 = harmonic elastic only)
+  bool biharmonic = false;   // #215 opt-in: local biharmonic ball solve instead of explicit Jacobi sweeps
 };
 
 // Summed over the insertion loop; ballMax is the largest single neighbourhood seen.
 struct LocalRelaxStats
 {
-  int calls = 0;          // insertions that relaxed a neighbourhood
-  int ballMax = 0;        // largest neighbourhood (vertices, boundary included)
-  int relaxedNodes = 0;   // free vertices entered into the sweeps
-  int written = 0;        // heights the relaxation actually changed
-  int noBracket = 0;      // swept free vertices without a chart bracket: they hold their proposal height
-  int clamped = 0;        // updates pushed back onto a bracket edge (summed over sweeps)
-  double maxShiftM = 0.0; // largest |settled - proposal| over written vertices
+  int calls = 0;             // insertions that relaxed a neighbourhood
+  int ballMax = 0;           // largest neighbourhood (vertices, boundary included)
+  int relaxedNodes = 0;      // free vertices entered into the sweeps
+  int written = 0;           // heights the relaxation actually changed
+  int noBracket = 0;         // swept free vertices without a chart bracket: they hold their proposal height
+  int clamped = 0;           // updates pushed back onto a bracket edge (summed over sweeps)
+  int clampedLo = 0;         // #215 diagnostic: bracket clamps at the shallow edge
+  int clampedHi = 0;         // #215 diagnostic: bracket clamps at the deep edge
+  long long solverIters = 0; // #215 diagnostic: CG iterations summed over biharmonic holes
+  double maxShiftM = 0.0;    // largest |settled - proposal| over written vertices
 };
 
 inline void accumulateRelaxStats(LocalRelaxStats &into, const LocalRelaxStats &one)
@@ -51,6 +55,9 @@ inline void accumulateRelaxStats(LocalRelaxStats &into, const LocalRelaxStats &o
   into.written += one.written;
   into.noBracket += one.noBracket;
   into.clamped += one.clamped;
+  into.clampedLo += one.clampedLo;
+  into.clampedHi += one.clampedHi;
+  into.solverIters += one.solverIters;
   into.maxShiftM = one.maxShiftM > into.maxShiftM ? one.maxShiftM : into.maxShiftM;
 }
 

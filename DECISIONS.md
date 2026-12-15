@@ -3047,3 +3047,49 @@ in tension*, Geophysics 55(3):293–305, DOI `10.1190/1.1442837` (tension length
 Bobenko, A. I. & Springborn, B. A. (2007), *A Discrete Laplace–Beltrami Operator for Simplicial
 Surfaces*, Discrete & Computational Geometry 38(4):740–756, DOI `10.1007/s00454-007-9006-1` (cotan
 edge weights; symmetric edge-average of a per-vertex coefficient).
+
+## 2026-12-15 — local biharmonic ball solve and chart-bracket option for in-loop relaxation (`#215`, opt-in only)
+
+**Decision.** Add two off-by-default scheduler controls to the BRIEF §1.1 in-loop relaxation:
+
+1. `--sched-local-relax-biharmonic` (`SchedulerParams::localRelaxBiharmonic = false`,
+   `LocalRelaxParams::biharmonic`): solve the local discrete biharmonic energy on the free ball
+   unknowns instead of explicit Jacobi sweeps. For each support row `k` of the ball plus its 1-ring
+   halo (mean-value stencils, Floater 2003), `r_k = W_k z_k - sum_j w_kj z_j`; minimize
+   `sum_k r_k^2` over free ball unknowns, all vertices outside the ball fixed (Dirichlet), original
+   vertices pinned. Halo rows whose star fell back to inverse-distance weights (wall/boundary sector
+   ≥ pi) are dropped from the energy so the affine-plane invariant holds to machine precision. The
+   normal system `B^T B` is solved matrix-free by Jacobi-preconditioned CG (`sweeps` is the CG
+   iteration cap) with a deterministic active set for bracket bounds (`lo`/`hi` clamp, KKT release).
+   Public basis: Smith & Wessel (1990) continuous-curvature minimum-curvature spline energy (the
+   `T = 0` limit; Geophysics 55(3):293–305, DOI 10.1190/1.1442837), Botsch & Kobbelt (2004) local
+   biharmonic modelling (ACM TOG 23(3):630–634, DOI 10.1145/1015706.1015751), Floater (2003)
+   mean-value coordinates (CAGD 20(1):19–27), Hestenes & Stiefel (1952) conjugate gradients
+   (J. Res. NBS 49:409–436). No tension blend is added; pure biharmonic was measured sufficient.
+2. `--sched-local-relax-chart-bracket` (`SchedulerParams::localRelaxChartBracket = false`): widen an
+   admitted candidate's bracket from the owner-face corner depth range to the chart rung interval
+   bracketing its proposal height (the same strip bracket the global clamp uses). This removes the
+   measured false `<100 m` dip cause at `x≈30100–30150` on GR4APP12 (node at `(30067,37084)` clamped
+   at local `lo=125` while chart rungs are `[50,200]`).
+
+Both defaults keep the product surface unchanged (#161); canonical params hash moves
+`742a86aca9477703 -> 21439f8ee7032581`, tension hash stays `1fefe6b1655f6ecf`, and the default
+product #207 x-ray matches the #207 baseline exactly. No ball-radius/node cap was needed: GR4APP12
+frozen mesh `wall_s 27.52 s` at r1000/s32 vs `23.72 s` harmonic (+16 %), `13.72 s` at r250/s4;
+AU439145 4096 insertions `56.50–56.99 s` vs `57.95 s` harmonic / `70.56 s` global.
+
+**Evidence (`backlog/glm/215/LEDGER.md`).** GR4APP12 hidden 100 m (`ref_sample_hash=588d4595e7573a40`):
+naive `unexc50 13`, `maxUnexc10 132.04°`, crop `ref→rec` mean/p95/max `164.9/520.5/964.9 m`, NE
+embayment `964.9 m`, three 100 m crossings. #203 mean-value stayed at `989.1 m` and crossings
+`30115.6/30146.3/30448.4`. Biharmonic r1000/s32: `unexc50 5`, `maxUnexc10 84.18°`,
+`77.8/196.8/289.2 m`, NE `155.9 m`, one crossing `30520.0`. With chart bracket: `unexc50 3`,
+`maxUnexc10 63.95°`, `71.1/204.4/296.2 m`, NE `92.9 m`, crossing `30538.8`. Harmonic + chart bracket
+alone removes the triple crossing (`30446.9`, clamps `2.60M -> 0.130M`) but crop max stays `999.2 m`.
+JP44MONC hidden 10 m with `--sched-need-gain 10`: biharmonic `unexc50 6 -> 4` but local max unchanged
+`813.6 m` and local mean `293.5 -> 299.3 m` (neutral, recorded). Unit tests: affine plane fixed to
+`0.000e+00 m`, perturbed spike stable (`10.0 -> 0.0000 m`), curved-strip RMS harmonic `1.7754 m` vs
+biharmonic `0.6829 m`.
+
+**Rollback condition.** Both flags default false; turning them off restores the exact #203 harmonic
+path and #161 default surface. The only default-visible change is the canonical schema hash from the
+two new declared off-by-default fields.

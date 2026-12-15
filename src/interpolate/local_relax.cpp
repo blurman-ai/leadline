@@ -32,6 +32,26 @@ struct StencilInputs
   LocalRelaxStats *stats = nullptr;
 };
 
+// Clamp one candidate height into its bracket and count the side (#215 diagnostic). Shared by the
+// Jacobi sweep, the damped tension correction and the biharmonic final safety clamp.
+void clampCounted(double cand, const NodeBracket &b, double &out, LocalRelaxStats &stats)
+{
+  out = std::clamp(cand, b.lo, b.hi);
+  if (out == cand)
+  {
+    return;
+  }
+  ++stats.clamped;
+  if (cand < b.lo)
+  {
+    ++stats.clampedLo;
+  }
+  else
+  {
+    ++stats.clampedHi;
+  }
+}
+
 // Everything one sweep reads, bundled to keep the sweep signature small. `mask` (optional) restricts the
 // updated vertices to a subset of `stencils` — the tension path carries halo stencils it must not write.
 struct SweepCtx
@@ -60,14 +80,7 @@ void sweepOnce(const SweepCtx &ctx, const std::vector<double> &z, std::vector<do
       wsum += nb.weight;
     }
     const NodeBracket &b = (*ctx.brackets)[static_cast<std::size_t>(s.v)];
-    const double averaged = acc / wsum;
-    if (averaged < b.lo || averaged > b.hi)
-    {
-      next[static_cast<std::size_t>(s.v)] = std::clamp(averaged, b.lo, b.hi);
-      ++ctx.stats->clamped;
-      continue;
-    }
-    next[static_cast<std::size_t>(s.v)] = averaged;
+    clampCounted(acc / wsum, b, next[static_cast<std::size_t>(s.v)], *ctx.stats);
   }
 }
 
@@ -234,12 +247,7 @@ void tensionVertex(const Stencil &s, const std::vector<double> &u, std::vector<d
   {
     return;
   }
-  const double cand = next[i] + corr;
-  next[i] = std::clamp(cand, b.lo, b.hi);
-  if (next[i] != cand)
-  {
-    ++ctx.stats->clamped;
-  }
+  clampCounted(next[i] + corr, b, next[i], *ctx.stats);
 }
 
 void tensionCorrect(const TensionCtx &ctx, const std::vector<double> &z, std::vector<double> &next,
@@ -308,6 +316,485 @@ void relaxWithTension(const std::vector<Stencil> &stencils, const StencilInputs 
                               params.tensionOmega, in.stats});
 }
 
+// --- #215 opt-in local biharmonic ball solve ------------------------------------------------
+// Smith & Wessel (1990) continuous-curvature (minimum-curvature) spline energy, Botsch & Kobbelt (2004)
+// local biharmonic modelling, Floater (2003) mean-value linear-precise weights. Instead of the explicit
+// damped Jacobi correction of #203 (whose fixed point is not solved), this minimizes the discrete
+// biharmonic energy over the free ball unknowns:
+//   E(z) = sum_{k in U + 1-ring halo} r_k^2,   r_k = W_k z_k - sum_j w_kj z_j
+// with every vertex outside the ball held fixed (Dirichlet), originals pinned. E is a small symmetric
+// positive-definite normal system B^T B on the unknowns; a Jacobi-preconditioned CG solves it matrix-free.
+// Bracket limits are enforced by a deterministic active set, so affine data stays a fixed point and
+// slopes carried across a strip come from the minimized curvature instead of a local averaging step.
+
+struct RowTerm
+{
+  int u = -1;         // unknown slot
+  double coeff = 0.0; // B[k][u]
+};
+
+struct SupportRow
+{
+  int v = -1;
+  double wsum = 0.0;
+  std::vector<VertexNeighbour> ring;
+  std::vector<RowTerm> terms; // B row restricted to the unknown columns
+};
+
+// One ball solve: unknowns (free ball stencils), their 1-ring halo energy rows, full-mesh depth buffer
+// and the bracket active-set state.
+struct BiharmonicProblem
+{
+  LiveCdt *mesh = nullptr;
+  const Quantizer *quant = nullptr;
+  const std::vector<Stencil> *stencils = nullptr;
+  const std::vector<NodeBracket> *brackets = nullptr;
+  const LocalRelaxParams *params = nullptr;
+  LocalRelaxStats *stats = nullptr;
+  std::vector<int> unknownVerts; // U slot -> mesh vertex
+  std::vector<int> unknownIndex; // mesh vertex -> U slot (-1 outside)
+  std::vector<double> z;         // full mesh depth buffer (fixed outside, updated in U)
+  std::vector<SupportRow> rows;  // energy rows
+  std::vector<double> diag;      // normal diagonal preconditioner
+  std::vector<char> fixed;       // 0 free, 1 clamped at lo, 2 clamped at hi
+  int unknowns = 0;
+};
+
+std::vector<int> withRingHalo(const std::vector<Stencil> &stencils)
+{
+  std::vector<int> ids;
+  ids.reserve(stencils.size() * 4);
+  for (const Stencil &s : stencils)
+  {
+    ids.push_back(s.v);
+    for (const VertexNeighbour &nb : s.ring)
+    {
+      ids.push_back(nb.v);
+    }
+  }
+  std::sort(ids.begin(), ids.end());
+  ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
+  return ids;
+}
+
+void attachRowTerms(SupportRow &row, const std::vector<int> &unknownIndex)
+{
+  const int self = unknownIndex[static_cast<std::size_t>(row.v)];
+  if (self >= 0)
+  {
+    row.terms.push_back(RowTerm{self, row.wsum});
+  }
+  for (const VertexNeighbour &nb : row.ring)
+  {
+    const int u = unknownIndex[static_cast<std::size_t>(nb.v)];
+    if (u >= 0)
+    {
+      row.terms.push_back(RowTerm{u, -nb.weight});
+    }
+  }
+}
+
+void initBiharmonicUnknowns(BiharmonicProblem &p, const StencilInputs &in, const std::vector<Stencil> &stencils)
+{
+  const std::size_t vertexCount = static_cast<std::size_t>(in.mesh->vertexCount());
+  p.unknownIndex.assign(vertexCount, -1);
+  p.z.assign(vertexCount, 0.0);
+  for (std::size_t v = 0; v < vertexCount; ++v)
+  {
+    p.z[v] = in.mesh->depth(static_cast<int>(v));
+  }
+  for (const Stencil &s : stencils)
+  {
+    p.unknownIndex[static_cast<std::size_t>(s.v)] = static_cast<int>(p.unknownVerts.size());
+    p.unknownVerts.push_back(s.v);
+  }
+  p.unknowns = static_cast<int>(p.unknownVerts.size());
+}
+
+void initBiharmonicDiag(BiharmonicProblem &p)
+{
+  p.diag.assign(static_cast<std::size_t>(p.unknowns), 0.0);
+  for (const SupportRow &row : p.rows)
+  {
+    for (const RowTerm &t : row.terms)
+    {
+      p.diag[static_cast<std::size_t>(t.u)] += t.coeff * t.coeff;
+    }
+  }
+  for (double &d : p.diag)
+  {
+    d = d > 0.0 ? d : 1.0;
+  }
+  p.fixed.assign(static_cast<std::size_t>(p.unknowns), 0);
+}
+
+// A halo row whose stencil fell back to inverse-distance weights (wall/boundary star with a sector
+// reaching pi) is not linear precising; it would pull an affine surface. Keep only mean-value rows.
+bool rowLinearPrecise(const LiveCdt &mesh, const Quantizer &quant, const SupportRow &row)
+{
+  const Point &c = mesh.vertex(row.v);
+  double mx = 0.0;
+  double my = 0.0;
+  double maxLen = 0.0;
+  for (const VertexNeighbour &nb : row.ring)
+  {
+    const Point &p = mesh.vertex(nb.v);
+    const double dx = static_cast<double>(p.x - c.x) / quant.scaleX();
+    const double dy = static_cast<double>(p.y - c.y) / quant.scaleY();
+    mx += nb.weight * dx;
+    my += nb.weight * dy;
+    maxLen = std::max(maxLen, std::hypot(dx, dy));
+  }
+  return std::max(std::abs(mx), std::abs(my)) <= 1e-9 * row.wsum * maxLen;
+}
+
+void buildSupportRows(BiharmonicProblem &p, const std::vector<Stencil> &stencils)
+{
+  const std::vector<int> ids = withRingHalo(stencils);
+  std::vector<Stencil> support = ringStencils(*p.mesh, ids, *p.quant);
+  p.rows.reserve(support.size());
+  for (Stencil &s : support)
+  {
+    SupportRow row;
+    row.v = s.v;
+    row.ring = std::move(s.ring);
+    for (const VertexNeighbour &nb : row.ring)
+    {
+      row.wsum += nb.weight;
+    }
+    const bool unknown = p.unknownIndex[static_cast<std::size_t>(row.v)] >= 0;
+    if (!unknown && !rowLinearPrecise(*p.mesh, *p.quant, row))
+    {
+      continue;
+    }
+    attachRowTerms(row, p.unknownIndex);
+    p.rows.push_back(std::move(row));
+  }
+}
+
+bool buildBiharmonicProblem(BiharmonicProblem &p, const StencilInputs &in, const std::vector<Stencil> &stencils,
+                            const LocalRelaxParams &params)
+{
+  p.mesh = in.mesh;
+  p.quant = in.quant;
+  p.stencils = &stencils;
+  p.brackets = in.brackets;
+  p.params = &params;
+  p.stats = in.stats;
+  initBiharmonicUnknowns(p, in, stencils);
+  buildSupportRows(p, stencils);
+  initBiharmonicDiag(p);
+  return !p.rows.empty() && p.unknowns > 0;
+}
+
+void biharmonicResiduals(const BiharmonicProblem &p, std::vector<double> &r)
+{
+  r.resize(p.rows.size());
+  for (std::size_t k = 0; k < p.rows.size(); ++k)
+  {
+    const SupportRow &row = p.rows[k];
+    double acc = row.wsum * p.z[static_cast<std::size_t>(row.v)];
+    for (const VertexNeighbour &nb : row.ring)
+    {
+      acc -= nb.weight * p.z[static_cast<std::size_t>(nb.v)];
+    }
+    r[k] = acc;
+  }
+}
+
+void biharmonicGradient(const BiharmonicProblem &p, const std::vector<double> &r, std::vector<double> &g)
+{
+  g.assign(static_cast<std::size_t>(p.unknowns), 0.0);
+  for (std::size_t k = 0; k < p.rows.size(); ++k)
+  {
+    for (const RowTerm &t : p.rows[k].terms)
+    {
+      g[static_cast<std::size_t>(t.u)] += t.coeff * r[k];
+    }
+  }
+}
+
+// Matrix-free B^T B applied to an unknown-slot vector (fixed slots carry zero).
+void biharmonicNormal(const BiharmonicProblem &p, const std::vector<double> &v, std::vector<double> &out,
+                      std::vector<double> &rowScratch)
+{
+  rowScratch.assign(p.rows.size(), 0.0);
+  for (std::size_t k = 0; k < p.rows.size(); ++k)
+  {
+    double acc = 0.0;
+    for (const RowTerm &t : p.rows[k].terms)
+    {
+      acc += t.coeff * v[static_cast<std::size_t>(t.u)];
+    }
+    rowScratch[k] = acc;
+  }
+  out.assign(static_cast<std::size_t>(p.unknowns), 0.0);
+  for (std::size_t k = 0; k < p.rows.size(); ++k)
+  {
+    for (const RowTerm &t : p.rows[k].terms)
+    {
+      out[static_cast<std::size_t>(t.u)] += t.coeff * rowScratch[k];
+    }
+  }
+}
+
+double dotAll(const std::vector<double> &a, const std::vector<double> &b)
+{
+  double sum = 0.0;
+  for (std::size_t i = 0; i < a.size(); ++i)
+  {
+    sum += a[i] * b[i];
+  }
+  return sum;
+}
+
+struct CgState
+{
+  std::vector<double> r;
+  std::vector<double> pre;
+  std::vector<double> dir;
+  std::vector<double> ap;
+  std::vector<double> rowScratch;
+};
+
+void cgPrecondition(const BiharmonicProblem &p, CgState &st)
+{
+  for (int u = 0; u < p.unknowns; ++u)
+  {
+    const std::size_t idx = static_cast<std::size_t>(u);
+    st.pre[idx] = p.fixed[idx] == 0 ? st.r[idx] / p.diag[idx] : 0.0;
+  }
+}
+
+void cgUpdate(const BiharmonicProblem &p, const CgState &st, double alpha, std::vector<double> &delta)
+{
+  for (int u = 0; u < p.unknowns; ++u)
+  {
+    const std::size_t idx = static_cast<std::size_t>(u);
+    if (p.fixed[idx] == 0)
+    {
+      delta[idx] += alpha * st.dir[idx];
+    }
+  }
+}
+
+void cgResidual(const BiharmonicProblem &p, CgState &st, double alpha)
+{
+  for (int u = 0; u < p.unknowns; ++u)
+  {
+    const std::size_t idx = static_cast<std::size_t>(u);
+    if (p.fixed[idx] == 0)
+    {
+      st.r[idx] -= alpha * st.ap[idx];
+    }
+  }
+}
+
+void cgNextDirection(const BiharmonicProblem &p, CgState &st, double &rz)
+{
+  cgPrecondition(p, st);
+  const double rzNew = dotAll(st.r, st.pre);
+  const double beta = rz > 0.0 ? rzNew / rz : 0.0;
+  rz = rzNew;
+  for (std::size_t u = 0; u < st.dir.size(); ++u)
+  {
+    st.dir[u] = st.pre[u] + beta * st.dir[u];
+  }
+}
+
+double cgInit(const BiharmonicProblem &p, const std::vector<double> &rhs, CgState &st)
+{
+  st.r = rhs;
+  st.pre.assign(static_cast<std::size_t>(p.unknowns), 0.0);
+  cgPrecondition(p, st);
+  st.dir = st.pre;
+  return dotAll(st.r, st.pre);
+}
+
+// Preconditioned CG on the free unknown slots. Returns the number of iterations actually run.
+int biharmonicCg(const BiharmonicProblem &p, const std::vector<double> &rhs, std::vector<double> &delta)
+{
+  delta.assign(static_cast<std::size_t>(p.unknowns), 0.0);
+  const double rhsNorm = std::sqrt(dotAll(rhs, rhs));
+  if (p.params->sweeps <= 0 || !(rhsNorm > 0.0))
+  {
+    return 0;
+  }
+  CgState st;
+  double rz = cgInit(p, rhs, st);
+  for (int it = 0; it < p.params->sweeps; ++it)
+  {
+    biharmonicNormal(p, st.dir, st.ap, st.rowScratch);
+    const double denom = dotAll(st.dir, st.ap);
+    if (!(denom > 0.0))
+    {
+      return it;
+    }
+    const double alpha = rz / denom;
+    cgUpdate(p, st, alpha, delta);
+    cgResidual(p, st, alpha);
+    if (std::sqrt(dotAll(st.r, st.r)) <= 1e-9 * rhsNorm)
+    {
+      return it + 1;
+    }
+    cgNextDirection(p, st, rz);
+  }
+  return p.params->sweeps;
+}
+
+void projectBounds(BiharmonicProblem &p, bool &changed)
+{
+  changed = false;
+  for (int u = 0; u < p.unknowns; ++u)
+  {
+    const std::size_t idx = static_cast<std::size_t>(u);
+    if (p.fixed[idx] != 0)
+    {
+      continue;
+    }
+    const int v = p.unknownVerts[idx];
+    const NodeBracket &b = (*p.brackets)[static_cast<std::size_t>(v)];
+    double &z = p.z[static_cast<std::size_t>(v)];
+    if (z >= b.lo && z <= b.hi)
+    {
+      continue;
+    }
+    const bool low = z < b.lo;
+    z = low ? b.lo : b.hi;
+    p.fixed[idx] = low ? 1 : 2;
+    ++p.stats->clamped;
+    ++(low ? p.stats->clampedLo : p.stats->clampedHi);
+    changed = true;
+  }
+}
+
+void releaseBounds(BiharmonicProblem &p, const std::vector<double> &g, double tol, bool &changed)
+{
+  changed = false;
+  for (int u = 0; u < p.unknowns; ++u)
+  {
+    const std::size_t idx = static_cast<std::size_t>(u);
+    const char state = p.fixed[idx];
+    if ((state == 1 && g[idx] < -tol) || (state == 2 && g[idx] > tol))
+    {
+      p.fixed[idx] = 0;
+      changed = true;
+    }
+  }
+}
+
+struct RoundScratch
+{
+  std::vector<double> r;
+  std::vector<double> g;
+  std::vector<double> rhs;
+  std::vector<double> delta;
+};
+
+double biharmonicSolveAndApply(BiharmonicProblem &p, RoundScratch &s, double skipTol)
+{
+  s.rhs.assign(static_cast<std::size_t>(p.unknowns), 0.0);
+  for (int u = 0; u < p.unknowns; ++u)
+  {
+    const std::size_t idx = static_cast<std::size_t>(u);
+    s.rhs[idx] = p.fixed[idx] == 0 ? -s.g[idx] : 0.0;
+  }
+  const double rhsNorm = std::sqrt(dotAll(s.rhs, s.rhs));
+  s.delta.assign(static_cast<std::size_t>(p.unknowns), 0.0);
+  if (rhsNorm > skipTol)
+  {
+    p.stats->solverIters += biharmonicCg(p, s.rhs, s.delta);
+  }
+  for (int u = 0; u < p.unknowns; ++u)
+  {
+    const std::size_t idx = static_cast<std::size_t>(u);
+    p.z[static_cast<std::size_t>(p.unknownVerts[idx])] += s.delta[idx];
+  }
+  return rhsNorm;
+}
+
+// One active-set round: solve the free correction, apply it, clamp violations; when none was clamped,
+// check KKT and release bounds whose gradient points back inside. Returns true when another round is due.
+bool biharmonicRound(BiharmonicProblem &p, double skipTol, RoundScratch &s)
+{
+  biharmonicResiduals(p, s.r);
+  biharmonicGradient(p, s.r, s.g);
+  const double rhsNorm = biharmonicSolveAndApply(p, s, skipTol);
+  bool clamped = false;
+  projectBounds(p, clamped);
+  if (clamped)
+  {
+    return true;
+  }
+  biharmonicResiduals(p, s.r);
+  biharmonicGradient(p, s.r, s.g);
+  bool released = false;
+  releaseBounds(p, s.g, 1e-9 * std::max(1.0, rhsNorm), released);
+  return released;
+}
+
+double biharmonicSkipTol(const BiharmonicProblem &p)
+{
+  double zScale = 0.0;
+  double maxW = 0.0;
+  for (const int v : p.unknownVerts)
+  {
+    zScale = std::max(zScale, std::abs(p.z[static_cast<std::size_t>(v)]));
+  }
+  for (const SupportRow &row : p.rows)
+  {
+    maxW = std::max(maxW, row.wsum);
+  }
+  return 1e-11 * std::max(1.0, zScale) * maxW * std::sqrt(static_cast<double>(p.unknowns));
+}
+
+void finalBracketClamp(BiharmonicProblem &p)
+{
+  for (int u = 0; u < p.unknowns; ++u)
+  {
+    const int v = p.unknownVerts[static_cast<std::size_t>(u)];
+    const NodeBracket &b = (*p.brackets)[static_cast<std::size_t>(v)];
+    double &z = p.z[static_cast<std::size_t>(v)];
+    clampCounted(z, b, z, *p.stats);
+  }
+}
+
+void runBiharmonicSolve(const StencilInputs &in, const std::vector<Stencil> &stencils, const LocalRelaxParams &params)
+{
+  BiharmonicProblem p;
+  if (!buildBiharmonicProblem(p, in, stencils, params))
+  {
+    return;
+  }
+  const double skipTol = biharmonicSkipTol(p);
+  RoundScratch scratch;
+  for (int round = 0; round < 8; ++round)
+  {
+    if (!biharmonicRound(p, skipTol, scratch))
+    {
+      break;
+    }
+  }
+  finalBracketClamp(p);
+  writeBack(*p.mesh, stencils, p.z, *p.stats);
+}
+
+void dispatchRelax(const StencilInputs &in, const std::vector<Stencil> &stencils, const LocalRelaxParams &params)
+{
+  if (params.biharmonic)
+  {
+    runBiharmonicSolve(in, stencils, params);
+  }
+  else if (params.tensionOmega <= 0.0)
+  {
+    runSweeps(*in.mesh, stencils, *in.brackets, params.sweeps, *in.stats);
+  }
+  else
+  {
+    relaxWithTension(stencils, in, params);
+  }
+}
+
 } // namespace
 
 LocalRelaxer::LocalRelaxer(LiveCdt &mesh, const Quantizer &quant, const std::vector<NodeBracket> &brackets,
@@ -374,12 +861,7 @@ LocalRelaxStats LocalRelaxer::relax(int seed, const LocalRelaxParams &params)
   {
     return stats;
   }
-  if (params.tensionOmega <= 0.0)
-  {
-    runSweeps(*mesh_, stencils, *brackets_, params.sweeps, stats);
-    return stats;
-  }
-  relaxWithTension(stencils, in, params);
+  dispatchRelax(in, stencils, params);
   return stats;
 }
 
