@@ -211,7 +211,8 @@ are in `backlog/glm/216/LEDGER.md` and `data-local/inverse216_run/`.
   spikes leaving the JP44 hidden-10 `93°/104°/180°` turns (`#216` shows `0` loops and improved local
   mean, but the spike target `<50°` is not met).
 - `backlog/new/224_216_qp_remaining_quality_targets.md` — remaining `#216` targets: JP44 x-ray
-  `level_mark 29 → ≤7` (currently `18`) and GR4 hidden-100 `unexc50 ≤1` (currently `2`).
+  `level_mark 29 → ≤7` (currently `18`) and the GR3 opt-in regression. The GR4 hidden-100 `unexc50 ≤1`
+  target is retired: levels > 50 m are outside the product depth band (`AGENTS.md`, 2026-12-15).
 
 ## Diagnostics
 
