@@ -21,3 +21,18 @@ Charts disable contour generalization because `generalizeContour` currently coll
 (see `backlog/glm/220/LEDGER.md` side findings); contours keep raw marching-squares vertices.
 
 All scene depths lie below the product depth band limit (<= 25 m, product maxDepth = 50 m; #082).
+
+## Bank shapes checked on the source TIN
+
+- `bank_in_channel` has one reference crest at (600 m, 500 m), depth 9.5 m.
+  The source TIN retains it inside the 10, 12 and 14 m contours. Two small
+  TIN minima at 13.7955 m lie inside the outer ring, outside the reference bank.
+- `bank_on_slope` has one reference crest near (600 m, 490 m). On the source TIN
+  the crest is at (600 m, 480 m), depth 6.0354 m, inside the 8 and 10 m contours
+  and above the surrounding slope.
+- `pit_in_shelf` and `linear_slope_stripes` are controls. Their source TINs have
+  no interior shallow extrema when connected equal-depth vertices are grouped.
+
+The bank labels describe a shallow form relative to its surroundings. They can
+coexist with the surrounding channel or slope. The [open-contour experiment](../../../../backlog/glm/221/LEDGER.md#2026-12-16--bank-fixture-shape-and-open-contours)
+uses the same soundings and reference terrain with gaps in the surrounding contours.

@@ -385,3 +385,33 @@ original and offset-level pit (1155 and 3319 to zero) and reduced them from
 deep closed rings, so the intervention had no effect there. False banks on
 the open slope control remain a separate mechanism. This is a synthetic
 feature experiment, with no change to the classifier or the chart pipeline.
+
+## 2026-12-16 — Bank fixture shape and open contours
+
+The dense reference grid has one shallow crest on each bank scene. Grouping
+equal-depth adjacent TIN vertices and comparing each group with its one-ring
+neighbours found the same channel crest at (600, 500), 9.5 m. Two weaker
+minima at (350, 500) and (850, 500) are inside the 14 m ring and outside the
+reference bank. The slope TIN has one crest at (600, 480), 6.0354 m. The pit
+and the wavy slope TINs have no interior shallow extrema.
+
+We cut arcs of about 40 degrees in the enclosing contours of the two banks
+and rebuilt the TIN from the resulting chart, with soundings and reference
+labels fixed. Both open-contour charts retain one shallow extremum in the
+reference bank. At the channel and slope crests, their closest deeper
+contour intersects 319 and 320 of 360 rays within 150 m, respectively.
+The observed false bank location on the pit shelf (480, 100) has zero such
+rays within 150 m and 130 within 250 m. The two weaker channel minima can
+each have over 300 rays on the same outer contour, so angular coverage on
+one contour does not identify the principal crest by itself.
+
+With identical short-length settings in `A_box`, the open charts changed
+bank IoU from 0.266 to 0.195 in the channel and 0.522 to 0.434 on the slope.
+A gate that requires a closed contour rejects both open banks in full.
+These are challenge copies of the verified fixtures.
+
+On the open slope negative control, rebuilding charts from the analytic
+plane with sinusoidal relief amplitudes 0, 0.1375, 0.275 and 0.55 m yielded
+0, 638, 2123 and 599 false bank samples, respectively. This reproduces the
+false bank mechanism without a pit. The small ripples create a response in
+the continuous bank score despite the absence of an interior shallow crest.
