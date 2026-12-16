@@ -299,3 +299,12 @@ depth, a softened trough term and a compact-pit penalty gave no common
 improvement. The variant with the highest trapezoid score gave 0.309 there
 (from 0.314) and 0.305 on `bank_in_channel` (from 0.279), with zero thresholded
 channel samples on the flat-shelf and pit controls. No variant was adopted.
+
+The full eight-scene rerun after the exporter fix completed with 33 plots.
+For the nominal phase-field cell, the curved-basin bay IoU fell from 0.202
+to 0.000. Its median score inside the truth bay remained about 0.392, while
+the peak fell from 0.612 to 0.471 and the number of samples above 0.5 fell
+from 871 to zero. The corrected bank-in-channel plot still shows a break in
+the estimated channel at the nested bank and no thresholded bank component.
+The sampling fix changes the measurement, so the archived #221 scores are
+historical baselines for the centroid sampler.
