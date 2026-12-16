@@ -429,3 +429,29 @@ TIN extrema also survived at 13.7955 m. Relative to the only surrounding
 contour, the channel crest had 4.5 m of local relief and those two extrema
 had 0.2045 m each. Contour support and the depth difference are measurable
 clues. This fixture-only diagnostic establishes no general cutoff.
+
+### Experimental bank areas from crest and contour wrap
+
+For every shallow TIN extremum, test each connected deeper isobath separately.
+At a search radius of 250 m, accept a line that crosses at least 270 of 360
+radial directions and encloses the crest when the endpoints are joined.
+Take the union of these polygons. This is an exploratory mask. The chart
+edges are unchanged, and reference labels are read only to score the result.
+
+| Chart | Bank in channel IoU | Bank on slope IoU |
+|---|---:|---:|
+| Original | 0.833 | 0.622 |
+| Open contours | 0.766 | 0.600 |
+| One contour level | 0.833 | 0.622 |
+| Thirty percent fewer soundings | 0.833 | 0.622 |
+| Offset contour levels | 0.526 | 0.509 |
+
+At 250 m the prototype emitted zero bank samples on all six original negative
+scenes, their decimated copies and the offset-level pit. At 150 m the original
+slope bank dropped to 0.289 and disappeared with just its 10 m contour.
+At 350 m the two original scores stayed the same. Setting radius to twice
+the chart mean contour spacing reproduced the original and open scores; using
+one spacing repeated the truncated slope outlines. The revised extent is
+still sensitive to which contour depths are present, especially at the
+outer edge. These data come from synthetic scenes and variants of the same
+terrain. No classifier default changed.
