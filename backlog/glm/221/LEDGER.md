@@ -268,3 +268,34 @@ enough for a simplex field — land vertices need explicit inactive/exclusion ha
 7. Prototype fidelity: the sweep runs on the `#220` 10 m sampling grid with Python prototypes
    (no scipy; DCT/CG/BiCGSTAB/Chambolle-Pock matrix-free), not on the C++ TIN directly and with
    no direct comparison to the product `src/geomorph` implementations.
+
+## 2026-12-16 — Point sampling on the source TIN
+
+`regions_bench` copied the containing face's centroid depth into every sample.
+`features.py` interpreted those depths as point samples when estimating local
+shape. At (510 m, 500 m) in `pit_in_shelf`, face 798 supplied 12.66664 m.
+The P1 depth evaluated at the sample is 13.53069 m. The centroid-depth input
+reversed the curvature sign there.
+
+Commit `3a45f92` evaluates P1 at the query point and preserves the original
+face descriptors. After building `regions_bench` in Debug, run
+`bash backlog/glm/220/verify_sample_depth.sh`. The check fails on the old
+exporter. With candidate `C_sym_eps1_ld2` on the original #220 masks,
+replacing only the depth column changed IoU at cutoff 0.5:
+
+| Scene / class | Centroid | Point sample | Dense truth depth (with answer) |
+|---|---:|---:|---:|
+| pit_in_shelf / pit | 0.465 | 0.588 | 0.649 |
+| bank_on_slope / bank | 0.341 | 0.429 | 0.399 |
+| trapezoid_channel / channel | 0.318 | 0.314 | 0.318 |
+
+On the original trapezoid TSV, setting only `q_channel` to the truth mask
+increased IoU from 0.318 to 0.922 (with answer). The chart-only score missed
+1390 of 2783 channel samples at cutoff 0.5 before the classifier regularized
+the field. The weak half had a lower trough prior and a stronger pit score.
+
+On fresh point-sampled TSVs, five chart-only probes using broad relative
+depth, a softened trough term and a compact-pit penalty gave no common
+improvement. The variant with the highest trapezoid score gave 0.309 there
+(from 0.314) and 0.305 on `bank_in_channel` (from 0.279), with zero thresholded
+channel samples on the flat-shelf and pit controls. No variant was adopted.

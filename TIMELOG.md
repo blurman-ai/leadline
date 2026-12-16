@@ -482,3 +482,9 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 ## 2026-12-12 session continuation
 
 - #195 implementation probe: added default-off monotone strip-warp machinery and evidence bit; measured GR4/JP44/US3 same-binary controls. Found canonical warm start erases scheduler free-node heights, added diagnostic soft-target hook to test height survival. Result: census improvements but JP44 and GR4 hidden-rung regress; current allocation/integration fails shape gate. Lint clean; Debug ctest 3/3 green.
+
+## 2026-12-16 — #221 synthetic classifier diagnosis
+
+- Time: 152 s for the first DeepSeek test, 79 s for the channel diagnosis and a 98 s cap for follow-up experiments. Build and replay time measured separately.
+- Iterations: replayed the centroid artifact, tested P1 point depths, injected the known channel mask as a diagnostic, and replayed five chart-only alternatives.
+- Result: fixed the lab exporter and checked the failure at an exact sample. The alternative channel scores traded off the two channel scenes.
