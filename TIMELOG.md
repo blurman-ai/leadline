@@ -490,3 +490,5 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - Result: fixed the lab exporter and checked the failure at an exact sample. The alternative channel scores traded off the two channel scenes.
 
 - Basin follow-up: 96 s DeepSeek replay, independent stage and iteration checks, eight-scene feature probe, decimated coverage controls and two lab fixes. The feature probe failed negative controls. The unknown-depth regression failed on the old bench and passed on the rebuilt bench.
+
+- Nested-bank follow-up: 85 s DeepSeek probe, closed-ring checks on the full and decimated fixtures, three offset-level charts and two isolated interventions. Found a broad-depth context artefact around pits and a normalization dependency. The open slope control remains unresolved.

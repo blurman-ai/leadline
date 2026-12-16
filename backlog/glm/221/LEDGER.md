@@ -350,3 +350,38 @@ confirmed the reference-mask peak of 0.340 at one chart strip width and
 0.866 at one quarter. On chart-only input the shorter length raised bank IoU
 from zero to 0.266 on the nested scene and to 0.522 on the slope, but produced
 1155 false bank samples on the pit control. No setting was adopted.
+
+### Bank follow-up: relief polarity and the background around a pit
+
+At x = 600 m, the chart TIN depths at y = 380, 500 and 620 m were
+12.376 / 9.500 / 12.376 m in `bank_in_channel` and
+11.186 / 16.120 / 11.300 m in `pit_in_shelf`. The chart contains the
+opposite signs of the two forms. Closed contours with shallower interior
+soundings enclosed all 509 reference bank samples in the channel, plus
+102 exterior samples. On the slope they enclosed 645 of 899 references,
+plus 138 exterior samples. Keeping only short-length predictions inside
+these contours removed false calls on the original negative controls.
+The closed regions alone overfill the nested bank and miss part of the bank
+on the slope. With contours generated at offset levels and original
+soundings preserved, the shallow rings covered 509 of 509 nested and
+458 of 899 slope bank samples.
+
+All 1155 short-length false bank predictions on `pit_in_shelf` were
+outside its closed 10 m contour. DeepSeek found that their median normalized
+local shallowing score was 0.046 versus 1.775 on the correctly predicted
+nested bank. Holding the exterior TIN samples, bank convexity and solver
+fixed, flattening only the interior samples to the 10 m contour removed
+all 1155 exterior predictions. This diagnostic changed the sampled feature
+input and left the chart unchanged.
+
+For a chart-only prototype, repeated this intervention in positively
+identified deep closed rings (interior soundings at or deeper than the
+ring, at least one strictly deeper). It affected the bank score only outside
+such rings. Recomputing scene percentile scales reintroduced 1786 false
+predictions in the offset-level pit. Holding the original scales fixed and
+changing only the broad depth deviation term removed the false banks on the
+original and offset-level pit (1155 and 3319 to zero) and reduced them from
+3807 to 3 with 30% sounding removal. The two true-bank scenes had no supported
+deep closed rings, so the intervention had no effect there. False banks on
+the open slope control remain a separate mechanism. This is a synthetic
+feature experiment, with no change to the classifier or the chart pipeline.
