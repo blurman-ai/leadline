@@ -37,6 +37,29 @@ Python prototypes may live in `scratch/`. Check a promising method visually and 
 on at least two distinct patches before porting it to C++ as an opt-in experiment.
 Keep useful diagnostics in the project with a test that exposes the defect.
 
+## Investigating anomalies
+
+A run that finishes, a familiar input and an established test harness can all hide defects.
+A surprising success, regression or disagreement is a reason to look closer. Reproduce a concrete
+case and trace the relevant values through the input, TIN, feature, method and measurement.
+Compare the implementation with the intended algorithm. Revisit the interpretation when another
+explanation fits the evidence.
+
+Choose the smallest experiment that can separate the plausible causes. A hand-checkable triangle,
+a synthetic scene with a known answer, an independent calculation or a look at the same site
+in plan and profile can expose different failures. Keep the raw observation. If you exclude or
+correct an anomaly, record the reason and compare with and without the change when it could affect
+the outcome. Genuine terrain and informative failures belong in the evidence.
+
+When you find a defect in scope, demonstrate it, fix it and rerun the affected comparison. Use the
+new result to continue the investigation while a feasible test can resolve an important uncertainty
+within the budget. Scope any verdict to what you actually tested.
+
+In [#221](../backlog/glm/221/LEDGER.md#2026-12-16--point-sampling-on-the-source-tin), the same TIN
+gave 12.66664 m at a triangle centroid and 13.53069 m at the intended query point. Feeding the
+centroid value into a point-based curvature calculation changed the local classification. Replaying
+with point samples improved pit and bank recovery and exposed a separate channel failure.
+
 ## Self-check
 
 - Verify the intervention reached the intended site. Check concrete cases against raw output.

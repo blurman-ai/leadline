@@ -14,6 +14,12 @@ The agent leading the investigation owns the question, the search for methods, t
 the scientific verdict and the next move. A solo agent carries all these responsibilities.
 The human author stays outside this loop. The author's stage review in BRIEF §6/§9 is separate.
 
+**Investigate anomalies yourself.** A surprising result can come from the input, its preparation,
+the implementation, the method, the measurement or the interpretation. Find a concrete case that
+can distinguish the plausible causes. Fix and replay defects in scope. If useful work remains
+within the budget, run the next experiment yourself.
+See [investigating anomalies](docs/RESEARCH_LOOP.md#investigating-anomalies).
+
 **Write the question you need answered and why it matters.** Keep the scope the author gave you.
 A research task can address one link in the process. Leave unspecified methods and next steps
 to the researcher. Include only constraints from the author, the project or a real dependency.
