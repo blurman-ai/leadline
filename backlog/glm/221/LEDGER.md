@@ -338,3 +338,15 @@ The revised sweep completed all eight scenes with 33 plots. The nominal phase-fi
 IoU on the full-resolution charts reproduced for every active class. On the
 decimated curved basin, the worst class IoU change relative to the full chart fell
 from 0.469 to 0.025 after masking unsupported depth. Debug ctest passed 3/3.
+
+### Fresh-session check of the research instructions
+
+A fresh 61 s DeepSeek session received the nested-bank question without a
+diagnostic procedure. It tested the input memberships, substituted the
+reference mask (with answer), and changed the screening length. Its first
+experiment used the archived centroid TSV and uniform screening. A replay
+using fresh covered samples and the actual barrier-aware `A_box` solver
+confirmed the reference-mask peak of 0.340 at one chart strip width and
+0.866 at one quarter. On chart-only input the shorter length raised bank IoU
+from zero to 0.266 on the nested scene and to 0.522 on the slope, but produced
+1155 false bank samples on the pit control. No setting was adopted.
