@@ -308,3 +308,28 @@ from 871 to zero. The corrected bank-in-channel plot still shows a break in
 the estimated channel at the nested bank and no thresholded bank component.
 The sampling fix changes the measurement, so the archived #221 scores are
 historical baselines for the centroid sampler.
+
+### Basin follow-up and TIN coverage
+
+At (600 m, 500 m) on `curved_basin`, correcting point depth raised the initial pit score
+from 0.016 to 0.711 and reduced the bay score from 0.799 to 0.273. The code suppresses
+bay evidence where pit evidence is high. Before regularization, simplex projection with
+the corrected input still had IoU 0.420 for bay. The nominal solver reduced it to zero.
+With regularization disabled, sharing the same data term and projection, IoU was 0.427.
+Increasing the iteration budget from 60 to 240 and 600 left the nominal IoU at zero.
+
+An exploratory pit test based on the ratio of short- to broad-scale depth deviations,
+combined with the existing structure-tensor coherence for channel support, gave bay IoU
+0.911 on `curved_basin`. It also marked 841 samples as bay on `linear_slope_stripes`
+and 1021 on `pit_in_shelf`, both of which have no reference bay. Reject this combination.
+We observed 8854 false bay samples on the decimated flat shelf while developing it.
+
+An independent face-location probe found 212 queries outside the decimated flat-shelf TIN.
+The exporter gave them depth zero and feature construction treated them as water.
+Keeping the same scoring population, excluding unsupported depths during feature
+construction removed all 8854 false bay samples inside the TIN. Other controls still failed.
+The exporter now emits a missing depth outside the TIN. The #221 feature builder masks
+those samples and its sweep keeps predictions empty there. Run the point-depth regression
+check in `backlog/glm/220/verify_sample_depth.sh` with a rebuilt `regions_bench`.
+Both sweep launchers now run the incremental build, since an old lab executable had
+silently reproduced the previous centroid-depth defect after the source fix.

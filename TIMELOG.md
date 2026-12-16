@@ -488,3 +488,5 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - Time: 152 s for the first DeepSeek test, 79 s for the channel diagnosis and a 98 s cap for follow-up experiments. Build and replay time measured separately.
 - Iterations: replayed the centroid artifact, tested P1 point depths, injected the known channel mask as a diagnostic, and replayed five chart-only alternatives.
 - Result: fixed the lab exporter and checked the failure at an exact sample. The alternative channel scores traded off the two channel scenes.
+
+- Basin follow-up: 96 s DeepSeek replay, independent stage and iteration checks, eight-scene feature probe, decimated coverage controls and two lab fixes. The feature probe failed negative controls. The unknown-depth regression failed on the old bench and passed on the rebuilt bench.
