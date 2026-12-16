@@ -333,3 +333,8 @@ those samples and its sweep keeps predictions empty there. Run the point-depth r
 check in `backlog/glm/220/verify_sample_depth.sh` with a rebuilt `regions_bench`.
 Both sweep launchers now run the incremental build, since an old lab executable had
 silently reproduced the previous centroid-depth defect after the source fix.
+
+The revised sweep completed all eight scenes with 33 plots. The nominal phase-field
+IoU on the full-resolution charts reproduced for every active class. On the
+decimated curved basin, the worst class IoU change relative to the full chart fell
+from 0.469 to 0.025 after masking unsupported depth. Debug ctest passed 3/3.
