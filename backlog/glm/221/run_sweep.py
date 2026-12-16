@@ -163,13 +163,11 @@ def perturb_params(cell, feat, scale):
 def ensure_bench():
     build = Path(os.environ.get("LEADLINE_BUILD_DIR", str(ROOT / "build/labs")))
     bench = build / "regions_bench"
-    if not bench.exists():
+    if not (build / "CMakeCache.txt").is_file():
         subprocess.run(["cmake", "-B", str(build), "-S", str(ROOT), "-G", "Ninja",
-                        "-DCMAKE_BUILD_TYPE=Release", "-DLEADLINE_BUILD_LABS=ON"],
+                        "-DCMAKE_BUILD_TYPE=Debug", "-DLEADLINE_BUILD_LABS=ON"],
                        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
-        subprocess.run(["cmake", "--build", str(build), "--target", "regions_bench",
-                        "-j", str(os.cpu_count() or 1)], check=True,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
+    subprocess.run(["cmake", "--build", str(build), "--target", "regions_bench"], check=True)
     return bench
 
 

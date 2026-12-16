@@ -7,10 +7,10 @@ set -euo pipefail
 cd "$(dirname "$0")/../../.."
 ROOT="$(pwd)"
 BUILD="${LEADLINE_BUILD_DIR:-build/labs}"
-if [ ! -x "$BUILD/regions_bench" ] || [ ! -x "$BUILD/grid_to_chart" ]; then
-  cmake -B "$BUILD" -S . -G Ninja -DCMAKE_BUILD_TYPE=Release -DLEADLINE_BUILD_LABS=ON >/dev/null
-  cmake --build "$BUILD" --target grid_to_chart regions_bench -j"$(nproc)" >/dev/null
+if [ ! -f "$BUILD/CMakeCache.txt" ]; then
+  cmake -B "$BUILD" -S . -G Ninja -DCMAKE_BUILD_TYPE=Debug -DLEADLINE_BUILD_LABS=ON >/dev/null
 fi
+cmake --build "$BUILD" --target grid_to_chart regions_bench
 mkdir -p data-local/regions220
 FIXTURES="tests/fixtures/synthetic/regions"
 SCENES=(flat_shelf linear_slope_stripes curved_basin trapezoid_channel bank_in_channel pit_in_shelf bank_on_slope bay_wall_channel)
