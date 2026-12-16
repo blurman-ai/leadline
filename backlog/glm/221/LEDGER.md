@@ -415,3 +415,17 @@ plane with sinusoidal relief amplitudes 0, 0.1375, 0.275 and 0.55 m yielded
 0, 638, 2123 and 599 false bank samples, respectively. This reproduces the
 false bank mechanism without a pit. The small ripples create a response in
 the continuous bank score despite the absence of an interior shallow crest.
+
+Across all eight original fixtures the TIN has nine interior shallow extrema
+after merging equal-depth connected vertices. At 250 m, the two reference
+crests each had at least two deeper connected contours intersecting 270 or
+more of 360 rays. None of the other seven extrema met that measurement.
+The same check recovered both reference crests after opening the contours.
+
+As a counterexample to making two observed levels mandatory, we kept only
+14 m on the nested chart and 10 m on the slope, with all soundings fixed.
+The primary TIN crests survived at 9.5 m and 6.0354 m. The two weak nested
+TIN extrema also survived at 13.7955 m. Relative to the only surrounding
+contour, the channel crest had 4.5 m of local relief and those two extrema
+had 0.2045 m each. Contour support and the depth difference are measurable
+clues. This fixture-only diagnostic establishes no general cutoff.
