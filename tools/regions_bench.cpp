@@ -763,7 +763,6 @@ std::vector<FaceFields> computeFaceFields(const Stage4Mesh &mesh)
     const std::array<double, 2> wc = worldCentroid(mesh, f);
     const bool classifiable = isClassifiable(mesh, f);
 
-    ff.zP1 = baryDepth(mesh.tin, f, cq);
     ff.gradMag = std::tan(faceSlope(mesh.tin, f).slope) * mesh.quant.scaleX();
     ff.featLabel = static_cast<int>(labels[static_cast<std::size_t>(f)]);
     ff.featLabelCoh = static_cast<int>(coh[static_cast<std::size_t>(f)]);
@@ -823,7 +822,7 @@ std::vector<FaceFields> computeFaceFields(const Stage4Mesh &mesh)
     ff.mNetwork = thalwegChCov[static_cast<std::size_t>(f)] > 0.0 ? 1.0 : 0.0;
     ff.mChain = ff.chainCh;
 
-    bracketFeature(cg, wc[0], wc[1], ff.zP1, ff);
+    bracketFeature(cg, wc[0], wc[1], baryDepth(mesh.tin, f, cq), ff);
     soundingStats(sndGrid, wc[0], wc[1], ff.sndDensity, ff.sndPlaneRms);
     ff.dWall = nearestIndexDist(cg.wallIndex, cg.hasWall, wc[0], wc[1]);
     ff.dLand = nearestIndexDist(cg.landIndex, cg.hasLand, wc[0], wc[1]);
@@ -913,12 +912,14 @@ int main(int argc, char **argv)
       const double y = args.y0 + j * args.dy;
       const Point q = mesh.quant.toGrid(x, y);
       const int f = locateFace(mesh.dcel, q, hint);
+      FaceFields sample;
       if (f >= 0)
       {
         hint = f;
+        sample = fields[static_cast<std::size_t>(f)];
+        sample.zP1 = baryDepth(mesh.tin, f, q);
       }
-      FaceFields empty;
-      writeRow(out, i, j, x, y, f >= 0 ? fields[static_cast<std::size_t>(f)] : empty);
+      writeRow(out, i, j, x, y, sample);
     }
   }
   return 0;
