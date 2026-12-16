@@ -185,7 +185,7 @@ bool isClassifiable(const Stage4Mesh &mesh, int face)
 
 struct FaceFields
 {
-  double zP1 = 0.0;
+  double zP1 = std::numeric_limits<double>::quiet_NaN();
   double gradMag = 0.0;
   int featLabel = 0;
   int featLabelCoh = 0;

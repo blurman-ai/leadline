@@ -276,10 +276,10 @@ def build_features(chart_path: Path, tsv_path: Path, nx: int = 121, ny: int = 10
     geom = parse_chart(Path(chart_path))
     w_chart, h_med = chart_scale(geom, nx, ny, dx, dy)
     land = rasterize_land(geom, nx, ny, x0, y0, dx, dy)
-    water = (~land).astype(np.float64)
+    in_tin = np.isfinite(feat["z_p1"])
+    water = (~land & in_tin).astype(np.float64)
     blocked_h, blocked_v = barrier_masks(geom, water, nx, ny, x0, y0, dx, dy)
-    z = np.nan_to_num(feat["z_p1"], nan=0.0, posinf=0.0, neginf=0.0)
-    z = np.where(water > 0.5, z, z)  # land z kept for geometric fields only
+    z = np.where(in_tin, feat["z_p1"], 0.0)  # Masked cells carry zero weight in the feature calculations.
     wf = water > 0.5
     zvals = z[wf]
     relief = float(np.percentile(zvals, 95) - np.percentile(zvals, 5)) if zvals.size else 1.0
@@ -342,10 +342,15 @@ def build_features(chart_path: Path, tsv_path: Path, nx: int = 121, ny: int = 10
     num = np.zeros((ny, nx))
     den = np.zeros((ny, nx))
     kernel_s = max(1.0, 0.5 * snd_spacing)
+    coverage = in_tin.astype(np.float64)
     for sx, sy, sd in snd:
         if not np.isfinite(sd):
             continue
-        zi = float(bilinear_sample(z, np.array([sx]), np.array([sy]), x0, y0, dx, dy)[0])
+        x, y = np.array([sx]), np.array([sy])
+        weight = float(bilinear_sample(coverage, x, y, x0, y0, dx, dy)[0])
+        if weight <= 0.0:
+            continue
+        zi = float(bilinear_sample(z, x, y, x0, y0, dx, dy)[0]) / weight
         res = sd - zi
         wgt = np.exp(-0.5 * (((xx - sx) ** 2 + (yy - sy) ** 2) / (kernel_s * kernel_s)))
         num += wgt * res
@@ -370,7 +375,7 @@ def build_features(chart_path: Path, tsv_path: Path, nx: int = 121, ny: int = 10
     acc, log_acc = compute_flow_accum(z, water, blocked_h, blocked_v, dx, w_chart)
 
     feat.update({
-        "z": z, "water": water, "land": land.astype(np.float64),
+        "z": z, "water": water, "land": land.astype(np.float64), "in_tin": in_tin,
         "blocked_h": blocked_h, "blocked_v": blocked_v,
         "w_chart": np.float64(w_chart), "h_med": np.float64(h_med),
         "dx": np.float64(dx), "dy": np.float64(dy), "nx": nx, "ny": ny,

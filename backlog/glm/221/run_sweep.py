@@ -287,7 +287,7 @@ class Runner:
         fields = self.cand_mod[fam].run(feat, params)
         dt = time.perf_counter() - t0
         self.timing.append((label, dt))
-        return fields, dt
+        return {c: np.where(feat["in_tin"], v, 0.0) for c, v in fields.items()}, dt
 
     def build_scene(self, scene, tag="fine"):
         chart = self.fixtures / f"{scene}.chart"
