@@ -19,6 +19,7 @@ default is `tension` (#170/#172) until a replacement passes #161.
 | Ticket | What | Notes |
 |---|---|---|
 | #228 | Laws for placing free points between the source data | Absorbs #059, #090, #139; check site from #223 (JP44 `(11136,11839)`); first experiment: isotropic vs elongated triangles at equal point count |
+| #232 | Relaxation that may change the mesh: forced insertion vs synthesis, accumulated error | Author hypothesis to research; boundary with #228 (where) vs #232 (who and when); first tests separate missing vertex / element shape / target / order |
 | #229 | C1 path on the existing Clough–Tocher surface, crease at source isobaths | Absorbs #065; normals from #227 |
 | #230 | Audit of clamped cotangent weights in the tension solve | Engineering; plane-reproduction test first |
 | #231 | Source isobaths as interpolating curves, man-made shapes kept | Experimental flag `--curved-source-isobaths` in master (off by default); open: US3EC08M breaks, hidden-isobath sites, man-made shapes |
