@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <limits>
 #include <map>
 #include <set>
@@ -12,6 +13,7 @@
 #include <vector>
 
 #include "cdt_input.h"
+#include "chart_curve.h"
 #include "chart_ops.h"
 #include "chart_quantizer.h"
 #include "contour_tin.h"
@@ -19,6 +21,7 @@
 #include "geomorph/contour_graph.h"
 #include "geomorph/feature_support.h"
 #include "geomorph/segment_index.h"
+#include "interpolate/source_spacing.h"
 #include "stage4.h"
 
 namespace leadline
@@ -713,6 +716,19 @@ bool prepareHoldout(StripBenchResult &res, const SparseChart &chart, const Strip
   res.referenceLines = std::move(held.referenceLines);
   res.referenceSegments = std::move(held.referenceSegments);
   pickLadder(res, held.chart, res.holdoutLevel);
+  if (opts.curvedSourceIsobaths || opts.curveChordControl)
+  {
+    // #231: the product flag acts on what the product would see, the chart without the hidden rung.
+    CurveSourceStats st;
+    CurveOptions co;
+    co.chordControl = opts.curveChordControl;
+    const std::shared_ptr<const SourceSpacing> source = buildSourceSpacing(held.chart);
+    held.chart = curveSourceIsobaths(held.chart, &st, co);
+    held.chart.sourceSpacing = source; // scale of the thinned chart as charted, not of the curves
+    std::fprintf(stderr,
+                 "curved_source_isobaths (EXPERIMENTAL #231, holdout chart): source isobath vertices=%d, added=%d\n",
+                 st.sourceVertices, st.pointsAdded);
+  }
   applyOracle(held.chart, opts, res);
   res.mesh.emplace(buildDensifiedMesh(held.chart, opts, res));
   res.reconstruction = toSegments(opts.exactLevelEdges ? contourLevelExactEdges(res.mesh->tin, res.holdoutLevel)

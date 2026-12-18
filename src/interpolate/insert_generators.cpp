@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -14,6 +15,7 @@
 #include "interpolate/depare_index.h"
 #include "interpolate/hormann_profile.h"
 #include "interpolate/sample.h"
+#include "interpolate/source_spacing.h"
 #include "interpolate/strip_common.h"
 #include "predicates.h"
 #include "tin_face.h"
@@ -97,8 +99,9 @@ struct ChartEvidence::State
   LevelLines ll; // chart ladder: stitched lines + per-rung R-trees
   Quantizer quant;
   SchedulerParams params;
-  double linkM;       // median contour link (world m)
-  double sndSpacingM; // median cartographic sounding spacing (world m)
+  double linkM;                                 // median contour link (world m)
+  double sndSpacingM;                           // median cartographic sounding spacing (world m)
+  std::shared_ptr<const SourceSpacing> spacing; // #231 --sched-local-scale: local source spacing, else null
   strip_detail::SoundingGrid soundings;
   std::optional<DepareIndex> depare;
   std::vector<StripPowerCal> powerCal;
@@ -108,7 +111,8 @@ struct ChartEvidence::State
 
   State(const SparseChart &chart_, const CdtInput &in, const SchedulerParams &p)
       : chart(chart_), ll(buildLevelLines(chart_)), quant(chart_.scaleX, chart_.scaleY, chart_.originX, chart_.originY),
-        params(p), linkM(medianLinkM(in, quant)), sndSpacingM(medianSoundingSpacingM(chart.soundings, quant)),
+        params(p), linkM(medianLinkM(scaleInput(chart_, in), quant)),
+        sndSpacingM(medianSoundingSpacingM(chart.soundings, quant)),
         soundings(chart.soundings, quant, std::max(1.0, std::max(linkM, 0.25 * sndSpacingM))),
         depare(
             [&]() -> std::optional<DepareIndex>
@@ -118,7 +122,14 @@ struct ChartEvidence::State
             }()),
         powerCal(p.profileSpanning ? buildPowerCal(chart, ll, quant) : std::vector<StripPowerCal>{})
   {
+    if (p.localSourceScale)
+    {
+      spacing = buildSourceSpacing(chart_);
+    }
   }
+
+  // The link scale at p: the source chart's local spacing under --sched-local-scale, else the global link.
+  [[nodiscard]] double linkAt(const Point &p) const { return spacing ? spacing->atM(p) : linkM; }
 };
 
 namespace
@@ -165,7 +176,7 @@ std::optional<Need> measureNeed(const ChartEvidence::State &s, const P1Triangle 
     need.gapM = s.ll.levels[static_cast<std::size_t>(i2)] - s.ll.levels[static_cast<std::size_t>(i1)];
   }
   need.meanEdgeM = triMeanEdgeM(tri.a, tri.b, tri.c, s.quant);
-  need.ratio = oversizeRatio(need.meanEdgeM, need.widthM, s.linkM, s.params);
+  need.ratio = oversizeRatio(need.meanEdgeM, need.widthM, s.linkAt(p), s.params);
   return need;
 }
 
@@ -179,8 +190,8 @@ InsertCandidate startCandidate(const ChartEvidence::State &s, const LiveCdt &tin
   cand.point.p = need.p;
   cand.priority = need.ratio;
   cand.meanEdgeM = need.meanEdgeM;
-  cand.targetM = localTargetM(need.widthM, s.linkM, s.params);
-  cand.spacingM = localSpacingM(need.widthM, s.linkM, s.params);
+  cand.targetM = localTargetM(need.widthM, s.linkAt(need.p), s.params);
+  cand.spacingM = localSpacingM(need.widthM, s.linkAt(need.p), s.params);
   if (s.sndSpacingM > 0.0)
   {
     // In an open rung bracket the contour-to-contour width is regional, not the width of the local
@@ -376,7 +387,7 @@ Proposal proposeCoarse(ChartEvidence::State &s, const LiveCdt &tin, int face)
 {
   const P1Triangle tri = tin.faceP1(face);
   const Point p = centroid(tri);
-  if (triMeanEdgeM(tri.a, tri.b, tri.c, s.quant) <= s.params.targetLinkFactor * s.linkM)
+  if (triMeanEdgeM(tri.a, tri.b, tri.c, s.quant) <= s.params.targetLinkFactor * s.linkAt(p))
   {
     return Proposal{};
   }
@@ -846,9 +857,10 @@ Proposal proposePocket(ChartEvidence::State &s, const LiveCdt &tin, int face)
     cand.bracketLo = seed.bracketLo;
     cand.bracketHi = seed.bracketHi;
     cand.meanEdgeM = triMeanEdgeM(tri.a, tri.b, tri.c, s.quant);
-    cand.targetM = localTargetM(seed.widthM, s.linkM, s.params);
-    cand.priority = oversizeRatio(cand.meanEdgeM, seed.widthM, s.linkM, s.params);
-    cand.spacingM = localSpacingM(seed.widthM, s.linkM, s.params);
+    const double seedLinkM = s.linkAt(seed.point);
+    cand.targetM = localTargetM(seed.widthM, seedLinkM, s.params);
+    cand.priority = oversizeRatio(cand.meanEdgeM, seed.widthM, seedLinkM, s.params);
+    cand.spacingM = localSpacingM(seed.widthM, seedLinkM, s.params);
     cand.benefitM = isobathDefectM2(seed.z - seed.level, seed.widthM, seed.gapM, cand.meanEdgeM);
     return proposalOf(cand);
   }
@@ -859,7 +871,7 @@ CoarseDiagnostic diagnoseCoarse(const ChartEvidence::State &s, const LiveCdt &ti
                                 FaceEvidenceDiagnostic &out)
 {
   const P1Triangle tri = tin.faceP1(face);
-  if (out.meanEdgeM <= s.params.targetLinkFactor * s.linkM)
+  if (out.meanEdgeM <= s.params.targetLinkFactor * s.linkAt(out.centroid))
   {
     return CoarseDiagnostic::WithinLinkTarget;
   }

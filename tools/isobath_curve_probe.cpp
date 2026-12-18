@@ -20,6 +20,8 @@
 #include "chart.h"
 #include "chart_quantizer.h"
 #include "chart_reader.h"
+#include "params/param_schema.h"
+#include "surface_smoothness.h"
 
 using namespace leadline;
 
@@ -628,8 +630,79 @@ std::string baseName(const std::string &path)
 
 } // namespace
 
+// --smoothness <chart> --name N [--cells out.csv] [--cell M] [--variants off,chord,curve] [schema flags...]
+int smoothnessMain(int argc, char **argv)
+{
+  leadline::lab::SmoothnessArgs a;
+  const std::string chartPath = argv[2];
+  a.name = baseName(chartPath);
+  for (int i = 3; i < argc; ++i)
+  {
+    const std::string f = argv[i];
+    if (f == "--surface" && i + 1 < argc)
+    {
+      const std::string m = argv[++i];
+      bool found = false;
+      for (const leadline::SurfaceMethodInfo &info : leadline::surfaceMethodRegistry())
+      {
+        if (m == info.name)
+        {
+          a.method = info.method;
+          found = true;
+        }
+      }
+      if (!found)
+      {
+        std::fprintf(stderr, "smoothness: unknown --surface %s\n", m.c_str());
+        return 2;
+      }
+      continue;
+    }
+    if ((f == "--name" || f == "--cells" || f == "--cell" || f == "--variants") && i + 1 < argc)
+    {
+      const std::string v = argv[++i];
+      if (f == "--name")
+        a.name = v;
+      else if (f == "--cells")
+        a.cellsCsv = v;
+      else if (f == "--cell")
+        a.cellM = std::stod(v);
+      else
+      {
+        a.variants.clear();
+        std::size_t p = 0;
+        while (p <= v.size())
+        {
+          const std::size_t c = v.find(',', p);
+          a.variants.push_back(v.substr(p, c == std::string::npos ? std::string::npos : c - p));
+          p = c == std::string::npos ? v.size() + 1 : c + 1;
+        }
+      }
+      continue;
+    }
+    const std::string next = i + 1 < argc ? argv[i + 1] : "";
+    const leadline::params::CliParamResult r =
+        leadline::params::applySurfaceCliParam(a.params, argv[i], i + 1 < argc ? &next : nullptr);
+    if (!r.ok)
+    {
+      std::fprintf(stderr, "smoothness: %s: %s\n", argv[i], r.error.c_str());
+      return 2;
+    }
+    i += r.consumedValue ? 1 : 0;
+  }
+  return leadline::lab::runSurfaceSmoothness(readChart(chartPath), a);
+}
+
 int main(int argc, char **argv)
 {
+  if (argc >= 3 && std::string(argv[1]) == "--smoothness")
+  {
+    return smoothnessMain(argc, argv);
+  }
+  if (argc >= 3 && std::string(argv[1]) == "--pool")
+  {
+    return leadline::lab::poolSurfaceSmoothness(std::vector<std::string>(argv + 2, argv + argc));
+  }
   if (argc < 2)
   {
     std::fprintf(stderr, "usage: isobath_curve_probe chart.chart ...\n");

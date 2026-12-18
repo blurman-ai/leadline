@@ -132,3 +132,13 @@ was traced the same day to vertex count, not curve shape (chord control, DECISIO
 shapes recognized from geometry (piers stay piers even without a chart attribute) with their own rules at the
 coastline.
 
+
+## Measurement status (2026-12-19)
+
+See DECISIONS 2026-12-19 (#231):
+- Fixed:
+  - the hidden-isobath bench now honours the flag;
+  - the insertion and relaxation scale is frozen from the source chart before curving;
+  - an opt-in local source spacing replaces the single median link (`--sched-local-scale`).
+- Measured: the curve beats the chord at equal vertex count on p95 (12 of 13 sites).
+- Not measured yet: a comparison against `off`. It waits on #228 and the relaxer.

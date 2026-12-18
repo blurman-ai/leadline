@@ -3425,8 +3425,10 @@ matching exception. The flag is **experimental**: if an artefact appears near a 
 it on, rerun without it first. The flag is recorded in the output provenance (`params_hash`), and the run logs
 `curved_source_isobaths (EXPERIMENTAL #231): source isobath vertices=N, added=M (+X%)` to stderr.
 
-**Method** (`src/chart_curve.{h,cpp}`, applied in `buildSurface` before any method runs, so the hidden-isobath
-benches curve the thinned chart after the holdout is removed). Each positive-level source isobath becomes a
+**Method** (`src/chart_curve.{h,cpp}`, applied in `buildSurface` before any method runs; *correction, same day:*
+the hidden-isobath bench builds its thinned mesh outside `buildSurface`, so it ignored the flag until
+`StripBenchOptions::curvedSourceIsobaths` was added; see the #231 smoothness entry below). Each positive-level
+source isobath becomes a
 centripetal Catmull–Rom curve through its original vertices (Barry & Goldman 1988; Yuksel, Schaefer & Keyser,
 *Parameterization and applications of Catmull–Rom curves*, CAD 43(7), 2011). Vertices are placed by adaptive
 flattening, as vector graphics flattens a curve to a flatness tolerance: a span is split at its parameter
@@ -3478,3 +3480,42 @@ Not measured yet: hidden-isobath sites with the flag, and the confidence field n
 **Old / new.** Old: source isobaths are always the charted polylines. New: the same by default; curves with the
 flag. **Rollback:** drop the flag if any #151 invariant fails with it, or if an artefact is traced to it.
 
+
+## 2026-12-19 — #231 measurements: two instrument defects found and fixed; no verdict on the curves while insertion and relaxation are wrong (author)
+
+**What was measured.**
+- Instruments:
+  - The smoothness lab, `isobath_curve_probe --smoothness` (`tools/surface_smoothness.{h,cpp}`). It measures crease angle across free TIN edges and isobath turning at 10, 25 and 50 m. Cells are paired 2 km cells; statistics are a bootstrap CI of the median and Wilcoxon.
+  - The hidden-isobath bench.
+- Variants: `off`; `chord` (the same new vertices placed on the straight chord, `CurveOptions::chordControl`); `curve`.
+- Pipeline: canonical surface with the local relaxer, insertion budget 1 048 576 (saturated on every chart).
+- Data: `data-local/r231/{smooth2,acc2,scalefix}`.
+
+**Defect 1, the bench.** The hidden-isobath bench builds its thinned mesh outside `buildSurface`, so it ignored the flag. Fixed: `StripBenchOptions::curvedSourceIsobaths` / `curveChordControl`.
+
+**Defect 2, the scale.**
+- Every scale in insertion and relaxation was measured on the chart *after* curving: `strip_detail::medianLinkM`. Its consumers:
+  - scheduler resolution target and minimum spacing;
+  - spacing grid;
+  - strip-relax sounding reach;
+  - the QP median edge;
+  - the tension density field.
+- Shorter links therefore meant about 20 % more inserted points: GR4APP12 94 090 → 114 k, US3EC08M 100 905 → 120 k, NO5E1209 538 k → 597 k.
+- When the flag was introduced the author required the reference length to come from the *source* isobaths. That requirement had not reached the code.
+- Fix (`src/interpolate/source_spacing.{h,cpp}`):
+  - `SparseChart::sourceSpacing` is frozen from the chart as charted before curving: in `buildSurface`, in the bench holdout, and in the lab.
+  - All the consumers above read `scaleInput(chart, in)`.
+- GR4APP12 after the fix: 89 852 points inserted with curves, against 94 090 with the flag off.
+
+**Defect 3, the principle (author).**
+- One median link per chart is wrong in itself. Vertices are dense near the shore and in the shallows and sparse in deep water.
+- `SourceSpacing` keeps, per source node, the median length of its incident edges in the charted TIN. At any point it is read along the nearest source TIN edge (the k-ring spacing of GEOMORPHOLOGY_METHODS §8.3–8.4, which had no code until now).
+- Opt-in `--sched-local-scale` makes the scheduler's link terms read this local spacing. Not measured yet.
+- The relaxer reach, the QP and tension still read one median, now taken from the source chart.
+
+**What the numbers say.**
+- The only clean comparison is curve against chord at the same vertex count. Curve is better on `recon_br_p95` at 12 of 13 sites (p = 0.002).
+- Every comparison against `off` measured the defects above, plus the insertion and relaxation stage. The author states that stage is still wrong: points go to the wrong places and the relaxation is not right (#228).
+- So "curve ≈ off" and "chord worse than off" are findings about the instrument, not a verdict on the idea. A well-founded variant that does not beat off or naive means a broken stage between the idea and the metric (GEOMORPHOLOGY_METHODS §9.9). List those stages before writing a conclusion.
+
+**Next.** #231 is re-measured only after the placement laws (#228) and the relaxer are fixed.

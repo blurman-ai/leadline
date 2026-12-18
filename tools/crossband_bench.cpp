@@ -144,6 +144,7 @@ struct Args
   int oracleBudget = 1024;               // --oracle-budget N: hidden-rung oracle samples in the holdout bench
   double oracleDepthOffsetFrac = 0.0001; // --oracle-depth-offset-frac F: extraction-degeneracy offset
   bool exactLevelEdges = false;          // --exact-level-edges: #156 phase-0 extraction probe
+  bool curveChordControl = false;        // --curve-chord-control: #231 lab control on the holdout chart
   SurfaceParams surface;                 // schema-owned scheduler/tension generation knobs (#162)
 };
 
@@ -196,6 +197,10 @@ bool parseArgs(int argc, char **argv, Args &a)
     else if (arg == "--variant" && i + 1 < argc)
     {
       a.variant = argv[++i];
+    }
+    else if (arg == "--curve-chord-control")
+    {
+      a.curveChordControl = true;
     }
     else if (arg == "--holdout" && i + 1 < argc)
     {
@@ -1350,6 +1355,8 @@ void configureHoldoutOptions(const Args &args, const SparseChart &chart, StripBe
   opts.oracleDepthOffsetFrac = args.oracleDepthOffsetFrac;
   opts.exactLevelEdges = args.exactLevelEdges;
   opts.schedulerParams = schedulerParamsFromArgs(args);
+  opts.curvedSourceIsobaths = args.surface.densify.curvedSourceIsobaths;
+  opts.curveChordControl = args.curveChordControl;
   const surface::SurfaceMethod method = benchSurfaceMethod(args.variant);
   if (canonicalTopologyControl(args.variant))
   {

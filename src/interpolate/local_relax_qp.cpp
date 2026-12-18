@@ -11,6 +11,7 @@
 
 #include "geomorph/slope.h"
 #include "interpolate/local_relax.h"
+#include "interpolate/source_spacing.h"
 #include "interpolate/strip_common.h"
 #include "profile/profiler.h"
 
@@ -1557,7 +1558,7 @@ LocalRelaxChartContext buildLocalRelaxChartContext(const CdtInput &in, const Tin
 {
   LL_PROFILE_SCOPE("local_relax_qp.build_chart_ctx");
   LocalRelaxChartContext ctx;
-  const double medLink = strip_detail::medianLinkM(in, quant);
+  const double medLink = strip_detail::medianLinkM(scaleInput(chart, in), quant);
   ctx.medianEdgeM = medLink > 0.0 ? medLink : 100.0;
   ctx.levelLines = buildLevelLines(chart);
   ctx.smoothHaloOriginal = markSmoothContourVertices(in, quant);

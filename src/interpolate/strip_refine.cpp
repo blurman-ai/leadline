@@ -20,6 +20,7 @@
 #include "interpolate/depare_index.h"
 #include "interpolate/hormann_profile.h"
 #include "interpolate/refine.h"
+#include "interpolate/source_spacing.h"
 #include "interpolate/strip_common.h"
 #include "tin_build.h"
 #include "tin_face.h"
@@ -476,7 +477,7 @@ StripRefineResult stripRefine(const TinField &tin, const CdtInput &in, const Spa
   startRefine(res, in, tin);
   const Quantizer quant = quantizerFromChart(chart);
   const LevelLines ll = buildLevelLines(chart);
-  const double linkM = medianLinkM(in, quant);
+  const double linkM = medianLinkM(scaleInput(chart, in), quant);
   SpacingGrid grid(in.nodes, quant, std::max(linkM, 1.0));
   std::set<Key> taken = nodeKeySet(in.nodes);
   const double sndSpacingM = strip_detail::medianSoundingSpacingM(chart.soundings, quant);

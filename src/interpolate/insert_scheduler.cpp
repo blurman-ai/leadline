@@ -2,6 +2,7 @@
 
 #include <utility>
 
+#include "interpolate/source_spacing.h"
 #include "land_mask.h"
 #include "predicates.h"
 #include "profile/profiler.h"
@@ -83,7 +84,7 @@ InsertScheduler::InsertScheduler(const CdtInput &in, std::vector<EvidenceSource>
                                  const SchedulerParams &params)
     : params_(params), originalNodeCount_(static_cast<int>(in.nodes.size())),
       quant_(chart.scaleX, chart.scaleY, chart.originX, chart.originY), mesh_(in), sources_(std::move(sources)),
-      land_(chart.land), landIndex_(land_), grid_(in.nodes, quant_, gridCellM(in, quant_)),
+      land_(chart.land), landIndex_(land_), grid_(in.nodes, quant_, gridCellM(scaleInput(chart, in), quant_)),
       levels_(strip_detail::ladderLevels(chart))
 {
   LL_PROFILE_SCOPE("insert_scheduler.initial_census");

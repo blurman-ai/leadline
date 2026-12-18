@@ -1,5 +1,6 @@
 #pragma once
 
+#include <memory>
 #include <vector>
 
 #include "contour_types.h"
@@ -8,6 +9,8 @@
 
 namespace leadline
 {
+
+class SourceSpacing;
 
 // DEPARE: depth range (min/max) + boundary segments (union of zmin and zmax isobaths).
 // Flood-fill/ring assembly deferred (polygonization is future work, BRIEF §8); for Stage 1 gate,
@@ -63,6 +66,9 @@ struct SparseChart
   std::vector<DeparePolygon> depare;
   std::vector<Wall> walls;
   std::vector<LandArea> land;
+  // #231: the chart's local data spacing frozen BEFORE a pass that adds vertices (curved source
+  // isobaths); null = measure on the chart as it stands. See interpolate/source_spacing.h.
+  std::shared_ptr<const SourceSpacing> sourceSpacing;
 };
 
 } // namespace leadline

@@ -16,6 +16,7 @@
 #include "chart_quantizer.h"
 #include "geomorph/confidence.h"
 #include "interpolate/insert_generators.h"
+#include "interpolate/source_spacing.h"
 #include "land_mask.h"
 #include "tin_build.h"
 #include "tin_face.h"
@@ -630,7 +631,8 @@ SurfaceBuild buildSurface(const SparseChart &chart, surface::SurfaceMethod metho
   if (params.densify.curvedSourceIsobaths)
   {
     CurveSourceStats st;
-    const SparseChart curved = curveSourceIsobaths(chart, &st);
+    SparseChart curved = curveSourceIsobaths(chart, &st);
+    curved.sourceSpacing = buildSourceSpacing(chart); // scale of the chart as charted, not of the curves
     std::fprintf(stderr,
                  "curved_source_isobaths (EXPERIMENTAL #231): source isobath vertices=%d, added=%d (+%.1f%%); "
                  "spans=%d curved=%d density_capped=%d; left straight: end=%d flat=%d quay=%d conflict=%d "

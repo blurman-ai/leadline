@@ -371,6 +371,7 @@ struct Ctx
   std::vector<std::array<W2, 2>> quays;
   CurveSourceStats st;
   std::map<std::pair<Key, Key>, std::vector<Point>> replaced; // chord -> a, new points..., b
+  bool chordControl = false;                                  // CurveOptions::chordControl
 };
 
 W2 world(const Ctx &cx, const Point &p) { return {cx.q.toWorldX(p.x), cx.q.toWorldY(p.y)}; }
@@ -481,7 +482,8 @@ std::vector<Point> curvePoints(Ctx &cx, const Line &l, int i, const std::array<W
   std::vector<Point> out{at(l, i)};
   for (const double sp : f.params)
   {
-    const W2 c = catmullRom(w, sp);
+    const W2 c = cx.chordControl ? W2{w[1][0] + sp * (w[2][0] - w[1][0]), w[1][1] + sp * (w[2][1] - w[1][1])}
+                                 : catmullRom(w, sp);
     const Point g = cx.q.toGrid(c[0], c[1]);
     if (g != out.back() && g != b)
     {
@@ -606,14 +608,14 @@ std::vector<Line> positiveLevelLines(const SparseChart &chart)
 
 } // namespace
 
-SparseChart curveSourceIsobaths(const SparseChart &chart, CurveSourceStats *stats)
+SparseChart curveSourceIsobaths(const SparseChart &chart, CurveSourceStats *stats, const CurveOptions &options)
 {
   const std::vector<Line> lines = positiveLevelLines(chart);
   const Quantizer q = quantizerFromChart(chart);
   Hash h;
   h.cell = cellSize(lines);
   hashChart(h, chart);
-  Ctx cx{q, h, quaySegments(chart, q), {}, {}};
+  Ctx cx{q, h, quaySegments(chart, q), {}, {}, options.chordControl};
   for (const Line &l : lines)
   {
     curveLine(cx, l);

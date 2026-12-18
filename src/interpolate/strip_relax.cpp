@@ -15,6 +15,7 @@
 #include "geomorph/contour_correspondence.h"
 #include "interpolate/depare_index.h"
 #include "interpolate/hormann_profile.h"
+#include "interpolate/source_spacing.h"
 #include "interpolate/strip_common.h"
 
 namespace leadline
@@ -261,7 +262,7 @@ RelaxPlan preparePlan(const TinField &tin, const CdtInput &in, const SparseChart
   const std::size_t n = tin.depth.size();
   const int originalCount = std::clamp(params.originalNodeCount, 0, static_cast<int>(n));
   const Quantizer quant = quantizerFromChart(chart);
-  const double linkM = medianLinkM(in, quant);
+  const double linkM = medianLinkM(scaleInput(chart, in), quant);
   const double sndSpacingM = strip_detail::medianSoundingSpacingM(chart.soundings, quant);
   const double rangeM = resolveRangeM(params, linkM, sndSpacingM);
   const strip_detail::SoundingGrid soundings(chart.soundings, quant, std::max(rangeM, 1.0));

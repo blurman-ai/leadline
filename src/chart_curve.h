@@ -33,6 +33,16 @@ struct CurveSourceStats
 // lens between the span and its curve. DEPARE boundary segments that coincide with a curved span follow it. Off by
 // default; the product surface is unchanged unless asked. EXPERIMENTAL: if an artefact appears near a source isobath in
 // a run with the flag on, rerun without it first.
-[[nodiscard]] SparseChart curveSourceIsobaths(const SparseChart &chart, CurveSourceStats *stats = nullptr);
+// Lab-only options; the product (DensifyParams::curvedSourceIsobaths) always uses the defaults.
+struct CurveOptions
+{
+  // #231 chord control: the same spans get the same number of new vertices, but every new vertex lies on the
+  // straight chord (the geometry of the isobath is unchanged, only its vertex count). Isolates the effect of
+  // the curve shape from the effect of the extra vertices.
+  bool chordControl = false;
+};
+
+[[nodiscard]] SparseChart curveSourceIsobaths(const SparseChart &chart, CurveSourceStats *stats = nullptr,
+                                              const CurveOptions &options = {});
 
 } // namespace leadline

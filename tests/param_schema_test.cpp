@@ -53,8 +53,9 @@ LL_TEST(param_schema_round_trip_hash_is_stable)
   // hashes moved again with the declared parameter set alone. #215 added two off-by-default scheduler
   // fields (localRelaxBiharmonic=false, localRelaxChartBracket=false), and #216 added one more
   // (localRelaxQp=false), moving the canonical hash only. #231 added one off-by-default densify field
-  // (curvedSourceIsobaths=false), moving both hashes with the declared parameter set alone.
-  CHECK(canonicalHash == "8095b8df4ffe0e70");
+  // (curvedSourceIsobaths=false), moving both hashes with the declared parameter set alone, and one
+  // off-by-default scheduler field (localSourceScale=false), moving the canonical hash only.
+  CHECK(canonicalHash == "f8b333b93f92c587");
   CHECK(leadline::SchedulerParams{}.budget == 4096);  // #191 allocation budget, not a surface-default flip
   CHECK(leadline::SchedulerParams{}.profileSpanning); // dean-strip evidence is part of canonical topology
   CHECK(tensionHash == "1ca5e29abb91d0cf");

@@ -125,6 +125,8 @@ struct StripBenchOptions
   StripRelaxParams relaxParams;       // iterations/alpha for densify == StripDensify::StripRelax
   SchedulerParams schedulerParams;    // budget/guard/link for densify == StripDensify::Scheduler
   TensionSurfaceParams tensionParams; // density/ODT/PCG params for densify == StripDensify::Tension
+  bool curvedSourceIsobaths = false;  // #231 EXPERIMENTAL: curve the THINNED chart (DensifyParams flag)
+  bool curveChordControl = false;     // #231 lab control: same new vertices, placed on the straight chord
 };
 
 struct StripBenchResult

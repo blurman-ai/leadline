@@ -524,3 +524,16 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - Iterations: excuse-loss guess (wrong: field comes from the original chart); site renders; new-CDT-edge test (8 % vs 9 %, no); chord control on four charts (yes: vertex count, not curve shape).
 - Result: DECISIONS #231 entry corrected; #228 gets the noise floor of collinear constraint vertices.
 
+
+## 2026-12-19 — #231 measurement instruments
+
+- Time: about 5 h, batteries included.
+- Iterations:
+  - smoothness lab and paired-cell statistics;
+  - chord control;
+  - bench ignored the flag (fixed);
+  - saturated budget;
+  - the scheduler scale followed the curved links, against the author's instruction from the flag's introduction (fixed: frozen source spacing);
+  - author: one median per chart is wrong, so a local source-TIN spacing was added (`--sched-local-scale`, opt-in).
+- Mistake recorded: "curve ≈ off" was first read as a verdict on the idea.
+- Result: no verdict until #228 and the relaxer are right.

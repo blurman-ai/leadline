@@ -69,6 +69,7 @@ add_library(leadline_product
   src/contour_generalize.cpp
   src/chart.cpp
   src/chart_curve.cpp
+  src/interpolate/source_spacing.cpp
   src/depare_contour.cpp
   src/cdt.cpp
   src/cdt_input.cpp
@@ -419,7 +420,7 @@ add_executable(crossband_bench tools/crossband_bench.cpp)
 target_link_libraries(crossband_bench PRIVATE leadline_lab)
 
 # --- #231: source isobath as a curve vs straight segments (decimation, turns, crossings) ---
-add_executable(isobath_curve_probe tools/isobath_curve_probe.cpp)
+add_executable(isobath_curve_probe tools/isobath_curve_probe.cpp tools/surface_smoothness.cpp)
 target_link_libraries(isobath_curve_probe PRIVATE leadline_lab)
 
 # --- #198: order-invariant isobath shape-quality measurer ---------------------------
@@ -482,6 +483,7 @@ add_executable(leadline_tests
   tests/tin_field_test.cpp
   tests/contour_tin_test.cpp
   tests/chart_curve_test.cpp
+  tests/source_spacing_test.cpp
   tests/contour_hinge_test.cpp
   tests/contour_morph_test.cpp
   tests/sounding_constraint_test.cpp

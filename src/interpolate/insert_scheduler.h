@@ -68,6 +68,10 @@ struct SchedulerParams
   // Evidence filter (corpus controls, both false = the product's both-source default): run only the
   // flat-ear source or only the P1 coarse-face source, so an ablation attributes what each carries.
   bool earsOnly = false;
+  // #231 EXPERIMENTAL (opt-in): resolution target and spacing read the SOURCE chart's LOCAL spacing
+  // (median incident edge of the charted TIN, interpolate/source_spacing.h) instead of one median
+  // contour link for the whole chart. Factors (targetLinkFactor, spacingLinkFactor) apply to it.
+  bool localSourceScale = false;
   bool coarseOnly = false;
   // Product 2D strip-profile spanning height (Dean 1991 power-law profile calibrated by strip SOUNDG
   // via Shepard IDW, blended to P1 near soundings so charted soundings stay undisturbed).

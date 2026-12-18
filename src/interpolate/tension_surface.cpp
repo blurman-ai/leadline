@@ -25,6 +25,7 @@
 #include "interpolate/contour_hinge.h"
 #include "interpolate/depare_index.h"
 #include "interpolate/sample.h"
+#include "interpolate/source_spacing.h"
 #include "interpolate/strip_common.h"
 #include "land_mask.h"
 #include "log.h"
@@ -1854,7 +1855,8 @@ TensionOdtCache prepareTensionMesh(const TinField &baseTin, const CdtInput &base
   const int origN = static_cast<int>(baseIn.nodes.size());
   cache.originalNodes = origN;
   const Quantizer q = quantizerFromChart(chart);
-  const DensityField df = buildDensityField(baseIn.nodes, q, strip_detail::medianLinkM(baseIn, q));
+  const DensityField df =
+      buildDensityField(scaleInput(chart, baseIn).nodes, q, strip_detail::medianLinkM(scaleInput(chart, baseIn), q));
   const std::vector<FreeSeed> seeds = seedWaterFreeNodes(baseTin, landFaceMask(baseTin, chart), df, q, params);
   cache.input.nodes.reserve(baseIn.nodes.size() + seeds.size());
   cache.input.depth.reserve(baseIn.depth.size() + seeds.size());

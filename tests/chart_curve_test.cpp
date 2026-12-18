@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 #include <set>
 #include <utility>
@@ -9,6 +10,7 @@
 #include "test_harness.h"
 
 using leadline::Contour;
+using leadline::CurveOptions;
 using leadline::curveSourceIsobaths;
 using leadline::CurveSourceStats;
 using leadline::Point;
@@ -120,4 +122,37 @@ LL_TEST(chart_curve_leaves_level_zero_alone)
   const SparseChart out = curveSourceIsobaths(chart, &st);
   CHECK(st.spans == 0);
   CHECK(out.contours[0].segments.size() == 8);
+}
+
+// #231 chord control: the same spans get new vertices, but each lies on its span's straight chord (to grid rounding).
+LL_TEST(chart_curve_chord_control_keeps_new_vertices_on_the_chord)
+{
+  SparseChart chart;
+  chart.contours = {ring(10.0, 1000.0, 8)};
+  CurveSourceStats st;
+  CurveOptions opt;
+  opt.chordControl = true;
+  const SparseChart out = curveSourceIsobaths(chart, &st, opt);
+  CHECK(st.curved == 8);
+  CHECK(st.pointsAdded > 0);
+  const auto original = vertices(chart.contours[0]);
+  for (const Segment &s : out.contours[0].segments)
+  {
+    for (const Point &p : {s.a, s.b})
+    {
+      if (original.count({p.x, p.y}) != 0)
+      {
+        continue;
+      }
+      double best = 1e18;
+      for (const Segment &c : chart.contours[0].segments)
+      {
+        const double dx = static_cast<double>(c.b.x - c.a.x);
+        const double dy = static_cast<double>(c.b.y - c.a.y);
+        const double cross = dx * static_cast<double>(p.y - c.a.y) - dy * static_cast<double>(p.x - c.a.x);
+        best = std::min(best, std::fabs(cross) / std::hypot(dx, dy));
+      }
+      CHECK(best <= 1.0);
+    }
+  }
 }
