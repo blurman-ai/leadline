@@ -703,6 +703,50 @@ bool lawPointUsable(const P1Triangle &tri, const Point &p, const LawEval &law, c
   return dmin >= law.spacingM;
 }
 
+// #228 law 6: nearest medial-axis candidate strictly inside the face, land-free and at least spacingM
+// from every face corner (same admissibility rule as the shape-law candidate search). Deterministic:
+// candidates are sorted lexicographically and distance ties keep the first.
+bool skeletonPointUsable(const ChartEvidence::State &s, const P1Triangle &tri, const Point &p, const LawEval &spacing)
+{
+  const bool land = s.lawLand.has_value() && s.lawLand->contains(p);
+  return lawPointUsable(tri, p, spacing, s.quant) && !land;
+}
+
+double skeletonDistance2(const ChartEvidence::State &s, const Point &p, const Point &pC)
+{
+  const double dx = s.quant.toWorldX(p.x) - s.quant.toWorldX(pC.x), dy = s.quant.toWorldY(p.y) - s.quant.toWorldY(pC.y);
+  return dx * dx + dy * dy;
+}
+
+std::optional<Point> chooseSkeletonPoint(const ChartEvidence::State &s, const P1Triangle &tri, const Point &pC,
+                                         double spacingM)
+{
+  const std::int64_t minX = std::min({tri.a.x, tri.b.x, tri.c.x});
+  const std::int64_t maxX = std::max({tri.a.x, tri.b.x, tri.c.x});
+  const std::int64_t minY = std::min({tri.a.y, tri.b.y, tri.c.y});
+  const std::int64_t maxY = std::max({tri.a.y, tri.b.y, tri.c.y});
+  auto it = std::lower_bound(s.skeletonPoints.begin(), s.skeletonPoints.end(), minX,
+                             [](const Point &p, std::int64_t x) { return p.x < x; });
+  LawEval spacing;
+  spacing.spacingM = spacingM;
+  std::optional<Point> best;
+  double bestD2 = 0.0;
+  for (; it != s.skeletonPoints.end() && it->x <= maxX; ++it)
+  {
+    if (it->y < minY || it->y > maxY || !skeletonPointUsable(s, tri, *it, spacing))
+    {
+      continue;
+    }
+    const double d2 = skeletonDistance2(s, *it, pC);
+    if (!best.has_value() || d2 < bestD2)
+    {
+      best = *it;
+      bestD2 = d2;
+    }
+  }
+  return best;
+}
+
 struct LawChildScore
 {
   double worstMax = 1e300;
@@ -1305,6 +1349,11 @@ Proposal proposeCoarseHybrid(const CoarseFaceCtx &ctx, const Need &baseNeed)
   {
     return proposalOf(base);
   }
+  if (ctx.s.params.placementLaw == 6)
+  {
+    const std::optional<Point> skeletonPoint = chooseSkeletonPoint(ctx.s, ctx.tri, centroid(ctx.tri), base.spacingM);
+    return proposalOf(skeletonPoint.has_value() ? movedCoarseCandidate(ctx, baseNeed, base, *skeletonPoint) : base);
+  }
   const LawEval law = evaluateLawFace(ctx.s, ctx.tri, centroid(ctx.tri), baseNeed.widthM);
   const std::optional<Point> lawPoint = choosePlacementPoint(ctx.s, ctx.tin, ctx.face, ctx.tri, law);
   if (!lawPoint.has_value())
@@ -1341,7 +1390,7 @@ Proposal proposeCoarse(ChartEvidence::State &s, const LiveCdt &tin, int face)
     return Proposal{};
   }
   const CoarseFaceCtx ctx{s, tin, face, tri, i1};
-  if (s.params.placementLaw == 4 || s.params.placementLaw == 5)
+  if (s.params.placementLaw == 4 || s.params.placementLaw == 5 || s.params.placementLaw == 6)
   {
     return proposeCoarseHybrid(ctx, *need);
   }
