@@ -1,5 +1,7 @@
 # 059 — invalid flat triangles: CATALOG of solutions (known + author's)
 
+> **Closed 2026-12-18 as merged into #228 (placement laws between source data): flat triangles and fans at a contour are a placement question; this catalog is its reference.**
+
 - Stage: 3→4 (bridge; triangulation cleanup/reconstruction)
 - Module: CDT / DCEL / GEOMORPH / CONTOUR
 - Complexity: — (this is task-REFERENCE, not implementation)

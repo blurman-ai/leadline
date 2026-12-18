@@ -1,5 +1,7 @@
 # 090 — Placement engine: argmax departure along gradient line (1D spline / 2D Coons-band) + visual ablation
 
+> **Closed 2026-12-18 as merged into #228: error-driven placement (argmax departure from P1) is one candidate placement law there.**
+
 - Stage: 4
 - Module: GEOMORPH / INTERPOLATE / VALIDATE
 - Complexity: hard

@@ -1,5 +1,7 @@
 # 024 — Per-face gradient / slope / aspect over TIN
 
+> **Parked 2026-12-18: only the viewer-exposure remainder is open and it is not on the current surface path.**
+
 > ✂️ **Trimmed 2026-07-02 — core shipped, only the thin remainder is open.** Per-face gradient/slope/aspect
 > (`faceSlope`/`computeFaceSlopes` in `src/geomorph/slope.*`) is DONE and in production (inside `AnisoField`).
 > **Do not re-implement the math.** Remaining scope = the "Re-focus 053" section at the bottom: expose

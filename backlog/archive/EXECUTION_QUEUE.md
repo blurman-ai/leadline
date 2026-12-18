@@ -1,5 +1,7 @@
 # Execution Queue — Which Tickets to Hand Out One by One
 
+> **Archived 2026-12-18.** Historical queue; the current one is [../QUEUE.md](../QUEUE.md).
+
 _Updated: 2026-12-08._
 
 > **2026-12-14:** the current queue is [LAUNCH_2026-12-14.md](LAUNCH_2026-12-14.md) — Wave 1 runs #196, #199 and #200 in parallel, then #201 alone, then the author decides #170 and #172. Read that file, not the order below.

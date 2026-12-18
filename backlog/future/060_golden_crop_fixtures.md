@@ -1,5 +1,7 @@
 # 060 — Golden-crop fixtures from real data
 
+> **Parked 2026-12-18: test-infrastructure idea; the #220 fixtures and frozen sites cover the current checks.**
+
 **Status:** new (catalog of techniques + plan; don't cut data at this step — separate step)
 
 ## Why

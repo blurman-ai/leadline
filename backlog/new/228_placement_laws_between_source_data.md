@@ -18,6 +18,11 @@ Sources the author put in scope (2026-12-18), none established:
 - points on lines of steepest descent between isobaths (Gousie 1998);
 - the residual sharp turn of an isobath after relaxation as the next candidate.
 
+Merged into this ticket on 2026-12-18 (read them as evidence, not orders): #059 (catalog of fixes for
+invalid flat triangles), #090 (error-driven placement: argmax departure from P1), #139 (bed nodes between
+the chart data; its L0 instrument falsified the "bridge faces" premise), #223 (exact-level soundings with no
+free node near — a placement defect). Parked and related: #118 (bed lines in channels).
+
 ## Why it matters
 
 The scheduler ranks candidates by height gain only; triangle shape is not a criterion (#223 shows a defect

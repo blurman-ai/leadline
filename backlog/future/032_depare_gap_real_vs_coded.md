@@ -1,5 +1,7 @@
 # 032 — DEPARE-gap: discriminator "real obstacle vs coded break" at depth-range boundaries
 
+> **Parked 2026-12-18: ingest/semantics question, not on the current surface path; revisit when a chart shows the case.**
+
 - Stage: 4
 - Module: GEOMORPH
 - Complexity: hard

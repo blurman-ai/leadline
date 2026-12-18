@@ -1,5 +1,7 @@
 # 177 — Ingest as a service: S-57 upload → chart, in C++ via GDAL
 
+> **Parked 2026-12-18: web track; its dependencies #175/#182 are in future/.**
+
 - Stage: web
 - Module: INGEST
 - Complexity: medium — tools/enc_to_chart.py (247 lines, pyogrio), chart.cpp readChart/META, injectivity check

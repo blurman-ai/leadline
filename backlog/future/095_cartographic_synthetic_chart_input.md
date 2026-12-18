@@ -1,5 +1,7 @@
 # 095 — Lock synthetic chart as honest cartographic sparse input
 
+> **Parked 2026-12-18: the #220 testbed builds chart-only synthetic scenes; revisit if a surface experiment needs a cartographic synthetic chart beyond it.**
+
 - Stage: 1 (ingest / synthetic chart), affects stage 4 (geomorph/upscale validation)
 - Module: INGEST / CHART / TESTS / VIEWER
 - Complexity: medium

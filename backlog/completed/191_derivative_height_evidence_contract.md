@@ -1,5 +1,7 @@
 # 191 — Rebuild the Stage-4 product surface on derivative-aware spline heights
 
+> **Closed 2026-12-18 as superseded: DECISIONS 2026-12-14 rereads the 2026-12-08 height-evidence contract under the fixed surface model (evidence enters through the controls, not heights written past the relaxation); #172, which it blocked, closed on 2026-12-14. Measurements below stay as evidence.**
+
 - Stage: 4
 - Module: INTERPOLATE / VALIDATE
 - Complexity: hard — product architecture, spline/slope height solve, wall-depth contract, regression + corpus evidence

@@ -42,7 +42,7 @@ figures · #186 versioned runs · #180 interop exports.
 _Exit:_ a stranger reaches a first result in < 5 min; saved runs survive upgrades; disclaimer in every output.
 Bonus for the article: gallery permalinks and live embeds (#185).
 
-Execution is parallel: see [backlog/LAUNCH_2026-12-08.md](../backlog/LAUNCH_2026-12-08.md) for waves,
+Execution is parallel: see [backlog/QUEUE.md](../backlog/QUEUE.md) (current queue) for waves,
 dependencies and file ownership. Web tickets start right after #161/#162, in parallel with Stage 5.
 
 **Research track (parallel, capped at ~20% of time):** inserted-height source (channels/thalweg 083,

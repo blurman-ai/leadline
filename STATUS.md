@@ -4,43 +4,43 @@ A maintained snapshot of where we are. Source of truth for what is done — `git
 for scope — [docs/ROADMAP.md](docs/ROADMAP.md). Refreshed via `/status-review` and drift-checked by
 `scripts/doc_staleness.sh`.
 
-_Updated: 2026-12-09._
+_Updated: 2026-12-18._
 
-> **2026-12-14 (author):** end goal and surface model fixed in BRIEF §0.1/§1.1 (DECISIONS 2026-12-14):
-> correct and beautiful isobaths on a real chart; insert one point → local re-triangulation → local
-> relaxation, greedily. The 2026-12-03 greedy-relaxation rejection is void as a shape verdict. The code
-> relaxes in the loop only behind `--sched-local-relax` (#200, closed): the frozen default still solves
-> globally after the whole budget. #195 is closed and split into #198–#201 (all four now closed; #201
-> inverse reachability "with answer" reached GR4APP12 100 m with converged `tension`, partially reached
-> JP44MONC 10 m, and exposed `#200`'s `1/d` shallow shift, scheduler starvation, and sounding fake islands →
-> filed as `#203`–`#205`). Text below predates this.
+## Now
 
-## Phase
+**Phase.** Stages 1–4 closed (Stage 4 on 2026-12-14, #172). Stage 5 (routing, #173) is unblocked and not
+started; the surface work continues under the fixed model of BRIEF §1.1 (2026-12-14): insert one point →
+local re-triangulation → local relaxation, greedily, toward correct and beautiful isobaths on real charts.
 
-Stages 1–3 closed (gates accepted), **Stage 4 (advisory surface) closed 2026-12-14 (#172 accepted on the
-validator record), Stage 5 (routing demo) is the current phase**. Old headline "geomorph must beat P1 on RMSE" deemed incorrect for
-current data: P1 on Delaunay TIN proved a strong baseline, and MLS/steered-mean/some C1 operators often
-degraded the surface. Not a failure but a product boundary: leadline builds a **chart-preserving
-advisory reconstruction** with explicit confidence/morphology, not promising authoritative depth or
-guaranteed RMSE improvement.
+**Product default.** `leadline densify` builds `tension` (#170 hold-out gate, #172 flip, 2026-12-14):
+regular seeding with ODT relocation and one global tensioned-biharmonic solve, then a clamp to the strip.
+`canonical` (the greedy scheduler) and the in-loop relaxers stay reachable behind flags: `--sched-local-relax`
+(#200/#203), `--sched-local-relax-qp` (#215/#216). The default changes only through #161.
 
-**Current default and active work:** `leadline densify` builds the `tension` surface with its #159
-defaults. #170's post-#196 hold-out gate promoted it on 2026-12-14 (DECISIONS: shape geomean 0.9207 CI
-[0.8347, 0.9876], guard geomean 0.9643, rule=MET), and #172 flipped the registry default; `canonical`
-stays reachable with `--surface canonical`. There is no single active P0: tickets #161–#187 run in
-dependency waves under [backlog/LAUNCH_2026-12-08.md](backlog/LAUNCH_2026-12-08.md), so a cold agent
-must follow its assigned ticket/worktree rather than the old one-by-one queue.
+**Direction (author, DECISIONS 2026-12-18).**
+- Free points go between the chart's own data by chart-derived spacing laws (#228); a regular grid — the
+  `tension` seeding — is not the placement model and is not tuned further.
+- A smooth C1 path is allowed as an opt-in prototype on the existing Clough–Tocher surface, with a crease
+  at source isobaths (#229).
+- Overshoot is governed by the normals at the source data, chosen by geomorphological rules (#227);
+  solver bounds and the clamp are a safety net.
+- Code and literature map: [ALGO_WIKI](docs/ALGO_WIKI.md#relaxation-normals-and-placement--state-and-literature-map-2026-12-18).
 
-**Product path (v1 canon):** constrained TIN → P1 baseline → one registry-selected surface
-(`tension` default, `canonical`/`naive`/`strip` explicit) → confidence → probe/viewer gate → honest
-per-region validation. Value: original chart constraints preserved, surface suitable for
-simulation/appraisal and shows where it cannot be trusted. #171 still has to carry confidence into
-every depth-bearing output.
+**Running.** #227 — GLM idle run (`.worktrees/glm-227`). #226 — landform classifier, Devin session
+(`/home/localadm/flash-prompt-test`); its latest delta is below.
 
-**Experiment path:** `canonical` and `strip` remain measured alternatives behind the promoted `tension`
-default. MLS/TangentBlend/DDT/sliver-refine/skeleton/Hormann/placement operators remain lab
-hypotheses with their own kill criteria and gate images. They can become product path only after
-hold-out testing, visual gate, and a DECISIONS entry.
+**Queue.** [backlog/QUEUE.md](backlog/QUEUE.md) is the one current queue (triaged 2026-12-18: 41 → 21 tickets
+in `new/`, `wip/` empty).
+
+**Known measured gap.** The opt-in local QP (#216) wins at frozen hidden-isobath sites but loses the
+whole-chart #207 x-ray to `tension` (unexcused turns GR4APP12 9498 vs 7024, JP44MONC 1479 vs 723,
+GR3CFQQK 10822 vs 6360; `backlog/glm/216/LEDGER.md`). Not yet explained; #228 and #230 test two of the
+candidate causes (placement, operator).
+
+**Positioning (unchanged).** A chart-preserving advisory reconstruction with per-cell confidence, not
+authoritative depth (BRIEF §0.5).
+
+The deltas below are dated history; where they disagree with this section, this section wins.
 
 ## Recent delta (2026-12-18) — Landform region classification probe imported (F0–F14)
 
@@ -521,11 +521,5 @@ Stage 4 — IN PROGRESS (advisory surface + morphology; methods in docs/GEOMORPH
 
 ## Next step
 
-1. Execute the assigned ticket in [backlog/LAUNCH_2026-12-08.md](backlog/LAUNCH_2026-12-08.md); do not
-   resurrect the superseded one-by-one P0 order. Integrated in this base: #161, #164, #165, #169.
-2. Product core path: #162 parameter schema → #167 corpus split/confidence intervals → #170 tension
-   promotion decision → #171 confidence outputs → #172 Stage-4 headline closure.
-3. Research track, capped and lab-only: support-gated/component-aware lines-first morphology,
-   channel/thalweg evidence, DEPARE-gap discrimination. No production default change outside #170's rule.
-4. Do not hand out old July tickets unless their post-#168 disposition in `new/` or `future/` says so;
-   `wip/` holds only corrective #191/#194 at this snapshot.
+Take the next ticket from [backlog/QUEUE.md](backlog/QUEUE.md) (surface: #228, #229, #230, #223, #224); do not
+touch the running #227 and #226 threads. No production default change outside #161.

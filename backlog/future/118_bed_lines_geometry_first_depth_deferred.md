@@ -1,5 +1,7 @@
 # 118 — Case-2 bed-lines: channel centerline + thalweg on flats; geometry first, depth deferred; per-point check sounding
 
+> **Parked 2026-12-18: bed-line placement is a candidate placement law of #228 for channels; revisit from there.**
+
 - Stage: 4 (case-2 — the thalweg/channel stage of the regime contract)
 - Module: GEOMORPH
 - Complexity: hard (split into small commits; each has its own check sounding)

@@ -1,5 +1,7 @@
 # 139 — Bridge triangles at the channel entrance: densify the TIN where faces span the dredged cut
 
+> **Closed 2026-12-18 as merged into #228: its surviving thesis (insert bed nodes between the chart data) is a placement law; L0/L1 measurements below stay as evidence.**
+
 - Complexity: hard — re-estimated 2026-12-08 (#168): chart-only dredged-channel footprint/width recognition plus re-run of the L1 oracle rows; #140/#142/#143 gates are now answered, but production fusion/L2 rewiring is not built.
 
 **Status:** new (requeued 2026-12-09; L0/L1 done, #140 blocker answered, L2 = recognize the axis) ·

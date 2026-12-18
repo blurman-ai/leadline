@@ -1,5 +1,7 @@
 # 119 — Navigation channels (non-DRGARE): detect ship-passage corridors that the chart does NOT mark as dredged
 
+> **Parked 2026-12-18: corridor detection belongs to the landform track (#217–#226); revisit for Stage 5 routing.**
+
 - Stage: 4 (geomorph / feature) → feeds Stage 5 (routing)
 - Module: GEOMORPH (detection) / INGEST (S-57 objects)
 - Complexity: hard (research + scoping first; author steers the method)

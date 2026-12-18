@@ -1,5 +1,7 @@
 # Backlog
 
+The current queue is [QUEUE.md](QUEUE.md).
+
 ## Writing a task
 
 Lead with the question or the change needed and why it matters. Keep the original scope,

@@ -1,5 +1,7 @@
 # 053 — Surface geomorphology: gradients, isobath pinning to walls, banks (umbrella)
 
+> **Closed 2026-12-18 as superseded: the umbrella predates the 2026-12-14 surface model; its sub-tasks are closed or parked (#024 future, #025 closed, #054 future) and geomorphology now acts through the BRIEF §1.1 controls (#227, #228).**
+
 - Stage: 4 (geomorphology — main)
 - Module: GEOMORPH / INTERPOLATE / GATES
 - Complexity: — (umbrella; see sub-tasks)

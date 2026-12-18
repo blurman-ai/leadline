@@ -7,90 +7,31 @@ Leadline roadmap. Describes **scope and current focus**, not checkboxes of what'
 
 ## Current focus
 
-**Phase: Stage 5 — routing demo. Stage 4 (advisory surface + morphology) closed 2026-12-14.**
-Stages 1–4 closed. Main pivot: P1 on constrained Delaunay TIN proved strong baseline; attempts to
-smooth/approximate it don't give guaranteed RMSE win. So v1-positioning:
-**chart-preserving advisory layer** for simulation/appraisal, with C1/display surface, confidence and honest
-validation. RMSE table remains, but is not promise of victory over P1.
+**Phase: Stages 1–4 closed (Stage 4 on 2026-12-14). Stage 5 (routing demo, #173) is unblocked, not started.**
+The surface work continues under BRIEF §1.1 (2026-12-14): insert one point → local re-triangulation →
+local relaxation, greedily, toward correct and beautiful isobaths on real charts. The product default is
+`tension` (#170/#172) until a replacement passes #161. Current state and running threads: [STATUS.md](../STATUS.md);
+the one current queue: [backlog/QUEUE.md](../backlog/QUEUE.md).
 
-**Product path v1:** sparse chart → CDT/DCEL/walls → P1 baseline → one registry-selected product
-surface (`canonical` is the frozen default; `tension` is an opt-in candidate) → confidence →
-probe/viewer gate → held-out validation. This path should be simple, understandable and unmixed with
-lab hypotheses.
+**Direction (author, [DECISIONS](../DECISIONS.md) 2026-12-18).**
+1. **Placement** — free points go between the chart's own data by chart-derived spacing laws (#228); a regular
+   grid is not the placement model.
+2. **Smoothness** — an opt-in C1 path on the existing Clough–Tocher surface, C1 inside each strip and a crease
+   across source isobaths (#229).
+3. **No overshoot** — governed by the normals at the source data, chosen by geomorphological rules (#227,
+   registry [GEOMORPH_PRINCIPLES](GEOMORPH_PRINCIPLES.md)); solver bounds and the clamp are a safety net.
+4. **Operator hygiene** — the clamped cotangent weights (#230).
 
-**Experiment path:** DDT, sliver/off-center refinement, MLS/TangentBlend, skeleton/thalweg, Hormann,
-error-driven placement and feature-labeling — separate hypotheses. They pass through testing + visual
-gate + kill-criterion before becoming part of product path.
+[ALGO_WIKI](ALGO_WIKI.md#relaxation-normals-and-placement--state-and-literature-map-2026-12-18) maps what
+relaxation is in the code today and the literature with its status here.
 
-**Now (2026-12-18 — direction after the author decisions of 2026-12-18; supersedes the 2026-12-14 queue
-below).** The product default is `tension` (#170/#172); the text further down still calls it `canonical`
-and is out of date. Direction ([DECISIONS 2026-12-18](../DECISIONS.md)): free points go between the chart's
-own data by chart-derived spacing laws (#228), not on a regular grid; a smooth C1 path with a crease at
-source isobaths is an opt-in prototype (#229); overshoot is governed by the normals at the source data,
-chosen by geomorphological rules (#227); solver bounds and the clamp are a safety net.
-[ALGO_WIKI](ALGO_WIKI.md#relaxation-normals-and-placement--state-and-literature-map-2026-12-18) maps the code
-and the literature.
+**Parallel tracks.** Landform classification (#219–#221, #226) supplies regime evidence for #218 and the
+normal rules. Stage 5/6 (#173, #174) and the web product ([PRODUCT_ROADMAP](PRODUCT_ROADMAP.md)) wait for
+the author's call.
 
-Running threads — do not touch their files:
-- **#227** geomorphological normal rules — GLM idle run, worktree `.worktrees/glm-227`, branch `glm/227-normals`.
-- **#226** landform classifier — Devin session (`/home/localadm/flash-prompt-test`, region battery tools).
-
-**Next task — bring the backlog and the status documents in line with the current model.** Docs only, no
-`src/`; one worktree, markdown commits to `master`. Scope:
-1. Read every ticket in `backlog/new/` and `backlog/wip/` against BRIEF §1.1 (2026-12-14) and DECISIONS
-   2026-12-18 and give each one verdict with a one-line reason: keep as is, rewrite, merge into #227–#230,
-   park in `future/`, or close as superseded (move to `completed/` with the reason). Leave #217–#227 alone
-   (running threads). Stale `wip/` (#191 and #194, untouched since 2026-12-09) gets a verdict too.
-2. Collapse the dated queue documents in `backlog/` (`LAUNCH_2026-12-08.md`, `LAUNCH_2026-12-14.md`,
-   `HANDOFF_DISPATCHER_2026-12-15.md`, `EXECUTION_QUEUE.md`, `backlog_review.md`) into one current queue;
-   archive the rest with a pointer, delete nothing silently.
-3. Rewrite `STATUS.md` (last full refresh 2026-12-09) and the stage picture of this ROADMAP to the current
-   state: default, direction, open tickets grouped by direction, running threads.
-4. List, without removing, the stale worktrees and bb threads (`bb/216`, `bb/219`, `bb/220`, `bb/221`,
-   `.worktrees/225-chart-signal`) with their last commit and whether the work reached `master`, for the
-   author to decide.
-5. Run `scripts/doc_staleness.sh` before and after; the result is the check.
-
-**Now (2026-12-14 — post-#195 queue):** the runnable tickets and their dependencies are in
-[backlog/LAUNCH_2026-12-14.md](../backlog/LAUNCH_2026-12-14.md): #196, #199 and #200 run in parallel;
-#201 follows them; #170 and #172 are author decisions. The 2026-12-08 text below describes the stage,
-not the current queue.
-
-**Stage picture (updated 2026-12-08 — frozen default, tension candidate, parallel wave execution):**
-1. **Surface governance (#161):** `leadline densify` reaches `naive`, `canonical`, `strip`, and
-   `tension` through one registry. The product default is `canonical` and is frozen until `#170`; it
-   may change only with a hold-out gate report plus a dated DECISIONS entry. The earlier `#154`
-   re-score showed the canonical scheduler adds no measurable shape over the insertion/flip control
-   (`sched/coarseonly = 1.0006`), so "default" is a governance state, not a claim that the core is solved.
-2. **Leading candidate (#158–#160):** `tension_surface` is a dense-TIN tensioned biharmonic surface.
-   `#159` promotes the geomorphological quartet P1/P2/P10/P3/P8 inside that surface, keeps bank/thalweg
-   and fluvial hooks opt-in, and rejects P11/P12. It smooths isobaths everywhere and improves important
-   chart/corpus cells, but accuracy is chart-dependent; it is **not** the product default before the
-   `#167` corpus split and the `#170` two-axis gate. `#160` makes it interactive in the viewer.
-3. **Insertion morphology frontier:** `#156` lines-first construction closed as an honest negative.
-   Sounding fusion improves the pure morph backbone but loses decisively to the naive surface control
-   and fragments the line work; the next research unit is support-gated fallback plus component-aware
-   construction. The broader open frontier remains the inserted-height source (chart morphology /
-   channel evidence), not more queue machinery.
-4. **Corpus baseline:** across 15 overlapping Band 3/4 → Band 5 ENC pairs in five regions, the
-   −1..−3% Band-5 `SOUNDG` RMSE ceiling is a chart-vs-chart information floor; near coarse data all
-   methods converge. Stage 4 closed on 2026-12-14 (#172 accepted on the validator record), so Stage 5 is
-   unblocked; the surface/confidence follow-ups are #212/#208, chart-ingest #209, dead knobs #210, viewer
-   default #211.
-5. **Execution:** tickets `#161`–`#187` run in dependency waves under
-   [backlog/LAUNCH_2026-12-08.md](../backlog/LAUNCH_2026-12-08.md); milestone order and the external-user
-   web-product decision are in [docs/PRODUCT_ROADMAP.md](PRODUCT_ROADMAP.md).
-
-Recently landed (06-26/27): the **gallery viewer + 2-click cross-section** gate (#106) and the
-**sparse/sounding-only input** path (#103 — reconstruct isobaths from DEPARE depth-areas, sounding-density
-feature support, honest census, coastline→zero-datum #107). Channels are now built from coherent
-connected components, not scattered per-face curvature (dd41b3b). The repo is now English-only (#109).
-
-*Why this path:* BRIEF §4 — analytic seabed is offline failsafe for deterministic testing
-(same parameters → byte-identical result, known answer for invariants) when download domain unavailable in build-env.
-Pipeline modules are **source-agnostic** — real data passes through same modules, only source changes.
-This is not “learning”: leadline is deterministic, real data is input + held-out truth for validation,
-not training sample.
+*Why the synthetic seabed stays:* BRIEF §4 — an analytic seabed is the offline failsafe for deterministic
+testing (same parameters → byte-identical result, known answer for invariants). Pipeline modules are
+source-agnostic; real data is input plus held-out truth for validation, not a training sample.
 
 ---
 

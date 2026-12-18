@@ -1,5 +1,7 @@
 # 194 — Typed-wall crossing reconciliation
 
+> **Closed 2026-12-18 as done: the CATSLC 4 linear-pier filter shipped; the fresh typed corpus `data-local/crossband_typed_194` has 0 crossings on all 7 coarse charts including AU439145 (handoff 2026-12-15), and `leadline densify AU439145` runs (#216 runtime table).**
+
 - Stage: 4 (input geometry / CDT boundary)
 - Module: INGEST / CDT / WALLS / VALIDATE
 - Complexity: hard — all 27 AU439145 crossing pairs, exact integer geometry, chart-semantics decision, crossing_audit diagnostics, synthetic fixtures, real typed AU439145 smoke

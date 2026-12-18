@@ -1,5 +1,7 @@
 # 114 — Viewer: per-component "why" overlay for classifier labels
 
+> **Parked 2026-12-18: viewer diagnostic for the old #113 classifier; the landform track (#217–#226) owns classification now.**
+
 - Stage: 4 (geomorphology) — feature classifier diagnostics
 - Module: GEOMORPH / export / viewer
 - Complexity: medium

@@ -1,5 +1,7 @@
 # 137 — Per-axis length/area diagnostics in inspect_at/point_lab on real anisotropic charts
 
+> **Parked 2026-12-18: diagnostic-only, ≤5 % value, depends on #133.**
+
 - Complexity: medium — shared `isoStats` (3 callers) + ~10 `inspect_at` length/area sites; a length on an anisotropic grid is direction-dependent (`√((dx/sX)²+(dy/sY)²)`), area /both axes — not a scalar swap. ≤5% value, so low priority. (Re-scoped from the /backlog-review "quick_win" after reading the sites — JOURNEY 2026-07-18.)
 
 **Status:** new · **Spun off from #135** (2026-07-18) · **Depends on:** #133 (one-to-one ingest — until an

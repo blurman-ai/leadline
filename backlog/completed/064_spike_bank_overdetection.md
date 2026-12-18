@@ -1,5 +1,7 @@
 # 064 — SPIKE: mass over-detection of banks/pits on real seabed
 
+> **Closed 2026-12-18 as superseded: the `detectBankLifts` path it audits is no longer a height source (BRIEF §1.1); bank detection is the landform track (#217–#226).**
+
 - Type: **SPIKE** (investigate threshold/criterion — this is fork, not blind fix)
 - Stage: 4 (geomorphology, banks)
 - Opened: night audit 100 EMODnet tiles (2026-06-22, JOURNEY 31)

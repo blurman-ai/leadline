@@ -37,7 +37,7 @@ artificially unsatisfiable.
 ## 2. Ticket sequence (execute in order)
 
 Step-by-step operator runbook with ready-to-paste prompts and acceptance checks:
-**[backlog/EXECUTION_QUEUE.md](../backlog/EXECUTION_QUEUE.md)**.
+**[backlog/QUEUE.md](../backlog/QUEUE.md)**.
 
 | Ticket | Title | Deliverable |
 |---|---|---|

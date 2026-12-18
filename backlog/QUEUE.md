@@ -1,0 +1,54 @@
+# Queue — current
+
+_Updated: 2026-12-18. The one current queue. Older dated queue documents are in [archive/](archive/)._
+
+Model and direction: [BRIEF §1.1](../BRIEF.md) (2026-12-14) and [DECISIONS](../DECISIONS.md) 2026-12-18 —
+free points between the chart's own data by chart-derived laws; a C1 path with a crease at source isobaths;
+overshoot governed by geomorphological normals; solver bounds and the clamp are a safety net. The product
+default is `tension` (#170/#172) until a replacement passes #161.
+
+## Running — do not touch their files
+
+| Ticket | Who | Where |
+|---|---|---|
+| #227 geomorphological normal rules against overshoot | GLM idle run | `.worktrees/glm-227`, branch `glm/227-normals` |
+| #226 landform classifier (multi-session brief) | Devin session | `/home/localadm/flash-prompt-test`, region battery tools |
+
+## Surface — next, by direction
+
+| Ticket | What | Notes |
+|---|---|---|
+| #228 | Laws for placing free points between the source data | Absorbs #059, #090, #139; #223 is one of its defects |
+| #229 | C1 path on the existing Clough–Tocher surface, crease at source isobaths | Absorbs #065; normals from #227 |
+| #230 | Audit of clamped cotangent weights in the tension solve | Engineering; plane-reproduction test first |
+| #223 | Exact-level sounding plateau spikes (JP44 hidden 10 m) | Placement defect; may be solved by #228 |
+| #224 | Remaining #216 QP targets (JP44 `level_mark`, GR3 opt-in regression) | |
+| #218 | Soft regime modulation for the local relaxer | Waits on the landform track |
+
+## Landform track (#226 owns it)
+
+#219, #220, #221 (method digest, testbed, sweep), #226 (brief). The branch `t/225-chart-signal` holds three
+commits not on `master` (paths E/F/G, 2026-12-15) with no ticket file.
+
+## Stage 5 / 6 (unblocked since 2026-12-14, not started)
+
+#173 routing restart (specs: #034 passability, #035 three-mode figure, #037 gate), #174 metrics and article
+assets (specs: #038, #039).
+
+## Hygiene
+
+#126 methods registry and verdict lint (absorbs #093), #134 ingest projection error, #192 architecture audit
+(items predate 2026-12-14: re-check each against the current model before acting).
+
+## Stale branches and worktrees — for the author to decide
+
+All four bb threads are fully on `master` (0 commits ahead, 2026-12-15): `bb/216-…-thr_k7kf7mkqr7`,
+`bb/219-…-thr_yv8b5y5uzk`, `bb/220-…-thr_5upxuqdawg`, `bb/221-…-thr_4hpekij9ey` and their worktrees under
+`~/.bb-machines/…/worktrees/` can be removed. `.worktrees/225-chart-signal` (`t/225-chart-signal`) has 3
+unmerged commits — keep until the landform track decides.
+
+## Triage of 2026-12-18
+
+Closed as superseded by the 2026-12-14 model: #025, #053, #064, #116, #138, #191. Merged: #059, #090, #139 →
+#228; #065 → #229; #093 → #126. Done: #194. Parked in `future/`: #024, #032, #036, #060, #095, #114, #118,
+#119, #137, #177. Each moved file carries a one-line reason under its title.

@@ -1,5 +1,7 @@
 # 093 — Revision of surface/refine methods zoo: extract measured negatives and dead code
 
+> **Closed 2026-12-18 as merged into #126: the 2026-12-03 insertion-zoo cleanup (a0cf37c) did the code part; the remaining registry of methods and verdicts is #126.**
+
 - Stage: 4
 - Module: INTERPOLATE / GEOMORPH / VALIDATE
 - Complexity: medium

@@ -1,5 +1,7 @@
 # 025 — Curvature over TIN: profile/plan/tangential + ridge/bank detection
 
+> **Closed 2026-12-18 as superseded: bank lifts write heights past the relaxation, which BRIEF §1.1 (2026-12-14) forbids; banks now enter through normals (#227) and the landform track (#217–#226).**
+
 > ✂️ **Trimmed 2026-07-02 — detector shipped, scope narrowed to bank reconstruction.** Signed plan-curvature
 > (`planCurvatureAt` in `src/geomorph/curvature.*`) is DONE (kc>0 = bank, confirmed +0.81). The original
 > `ridge_valley.*` line-extraction was superseded by the coherent-components / #113 classifier — **drop it.**

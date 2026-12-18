@@ -1,5 +1,7 @@
 # 138 — Reach the insertion spline's gradient past the edge zone: catch резаки/наклоны the 1-ring can't see
 
+> **Closed 2026-12-18 as superseded: under BRIEF §1.1 an inserted point's height is what the relaxation settles, not an insertion spline; how far slope evidence reaches is now a question about normals at the source data (#227).**
+
 - Complexity: medium — lab-only ρ integration-scale knob on the 1-ring gradient/steering builder (`vgrad`/`vertexDirections`) + existing eyes; literature-gated (isotropic widening predicted to lose, only anisotropic breakline-guarded reach has a basis, §7). No production touch.
 
 **Status:** new · **Author idea:** 2026-07-18 · **Owner:** — (Opus-researcher class: build the instrument, drive the ladder, write the verdict)

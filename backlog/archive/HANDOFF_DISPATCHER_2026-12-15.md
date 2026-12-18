@@ -1,5 +1,7 @@
 # Dispatcher Handoff — `leadline` (2026-12-15, 13:38 MSK)
 
+> **Archived 2026-12-18.** Historical queue; the current one is [../QUEUE.md](../QUEUE.md).
+
 ## Current `master` state
 - **HEAD / `origin/master`:** `c1f9ba3` (clean working tree in `/home/localadm/projects/leadline`, 559 unit tests green via `scripts/check.sh`).
 - **Fresh post-#194/#196 typed corpus:** `/home/localadm/projects/leadline/data-local/crossband_typed_194` (0 crossings across all 7 coarse charts including AU439145; old `data-local/crossband_typed` is stale from Dec 9 — never use it).

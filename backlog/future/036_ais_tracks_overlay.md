@@ -1,5 +1,7 @@
 # 036 — Overlay of public AIS tracks (green/amber/red) over raw chart
 
+> **Parked 2026-12-18: optional Stage-5 overlay; revisit after #173.**
+
 - Stage: 5
 - Module: ROUTING
 - Complexity: medium — public AIS ingest/overlay + projection/dedup tests; re-estimated 2026-12-08 as an optional overlay after #173, independent of the surface method

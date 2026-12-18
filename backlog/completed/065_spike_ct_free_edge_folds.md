@@ -1,5 +1,7 @@
 # 065 — SPIKE: CT-surface gives free-edge folds on some real tiles
 
+> **Closed 2026-12-18 as merged into #229 (C1 Clough–Tocher path): the free-edge folds of the existing CT surface are that ticket's first check.**
+
 - Type: **SPIKE** (understand mechanism — CT claimed C1, folds on free edges should NOT exist)
 - Stage: 4 (surface)
 - Opened: night audit 100 EMODnet tiles (2026-06-22, JOURNEY 31)

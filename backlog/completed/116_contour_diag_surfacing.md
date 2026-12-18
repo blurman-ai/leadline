@@ -1,5 +1,7 @@
 # 116 — Surface contour angle/junction/levelfit diagnostics into probe/gate
 
+> **Closed 2026-12-18 as superseded: the contour shape diagnostics it wanted surfaced are now the `iso_quality` measurers (#198, #199, #207).**
+
 - Stage: 3-4 boundary (contour generation diagnostics) — export/viewer
 - Module: contour / export / viewer
 - Complexity: small-medium
