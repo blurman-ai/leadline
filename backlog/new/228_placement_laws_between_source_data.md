@@ -79,7 +79,7 @@ between P1 and C1.
 
 Adding vertices on the straight chords of the source isobaths (geometry unchanged; the #231 chord control) moves
 unexcused product breaks by −55 … +75 per chart (US3EC08M 609 → 664, NO5E1209 1 427 → 1 372, GR4APP12
-7 024 → 7 099, JP44MONC 722 → 726), and half of the breaks move more than 200 m. The same chart geometry gives a
-different surface when it is triangulated differently. Experiment 1 should hold the constraint vertices fixed
+7 024 → 7 099, JP44MONC 722 → 726), and half of the breaks move more than 200 m. As expected, a new vertex re-triangulates
+the band up to the neighbouring isobaths. Experiment 1 should hold the constraint vertices fixed
 across variants, or report this spread as its noise floor.
 

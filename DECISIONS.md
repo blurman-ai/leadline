@@ -3470,8 +3470,8 @@ Adding vertices that leave the geometry unchanged moves the count by −55 … +
 most of the US3EC08M rise (+55 of +79) is not the curve shape. Against the chord control, the curve shape is
 neutral to better on three charts and +24 on US3EC08M, inside that spread. New chart-CDT edges do not explain
 it either: only 8 % of the new breaks lie within 2 m of an edge that exists only with the flag, against 9 % of the kept
-breaks. **Side finding:** the product isobaths depend on the triangulation, not only on the chart geometry.
-Collinear vertices on a constraint change the surface far from the line; this belongs to #228 (placement laws).
+breaks. As expected, a new vertex changes the triangles that span to the neighbouring isobaths, so the
+surface moves across the whole band between them. This sets the noise floor of the break count; #228 records it.
 **Rule from this:** judge the flag against the chord control, not against the run without it.
 Not measured yet: hidden-isobath sites with the flag, and the confidence field near the new vertices.
 
