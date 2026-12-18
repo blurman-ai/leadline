@@ -458,6 +458,7 @@ struct CrossCtx
   long straightCrossing = 0;
   std::vector<double> bulge;
   std::vector<double> crossTurn;
+  std::vector<V2> crossAt;
 };
 
 // Kind of chart line the segment (a,b) of line li, span si properly crosses; -1 if none.
@@ -518,6 +519,7 @@ void crossSpan(CrossCtx &ctx, int li, int si)
     if (kind >= 0)
     {
       ++ctx.curveOnly[static_cast<std::size_t>(kind)];
+      ctx.crossAt.push_back(at(l, si));
       ctx.crossTurn.push_back(
           std::max(turnDeg(at(l, si - 1), at(l, si), at(l, si + 1)), turnDeg(at(l, si), at(l, si + 1), at(l, si + 2))));
       return;
@@ -609,7 +611,7 @@ void probeCrossings(const char *name, const std::vector<Line> &lines, const Spar
 {
   SegHash hash;
   hashChartLines(hash, lines, chart, q);
-  CrossCtx cc{lines, hash, {}, 0, 0, {}, {}};
+  CrossCtx cc{lines, hash, {}, 0, 0, {}, {}, {}};
   crossLines(cc);
   const long total = cc.curveOnly[0] + cc.curveOnly[1] + cc.curveOnly[2] + cc.curveOnly[3];
   std::printf("CROSS %s spans=%ld straight_already=%ld curve_only=%ld (other_level=%ld same_level=%ld self=%ld "
@@ -617,6 +619,10 @@ void probeCrossings(const char *name, const std::vector<Line> &lines, const Spar
               name, cc.spans, cc.straightCrossing, total, cc.curveOnly[0], cc.curveOnly[1], cc.curveOnly[2],
               cc.curveOnly[3], cc.spans > 0 ? static_cast<double>(total) / static_cast<double>(cc.spans) : 0.0,
               pct(cc.bulge, 0.5), pct(cc.bulge, 0.9), pct(cc.bulge, 0.99), pct(cc.bulge, 1.0), pct(cc.crossTurn, 0.5));
+  for (const V2 &c : cc.crossAt)
+  {
+    std::printf("SITE %s cross %.1f %.1f\n", name, c[0], c[1]);
+  }
 }
 
 std::string baseName(const std::string &path)
@@ -626,13 +632,229 @@ std::string baseName(const std::string &path)
   return f.substr(0, f.find('.'));
 }
 
+// --- review sites and window export (visual comparison for the author, #231) ---------------------
+// Densest cell of source-vertex turns above 30 degrees: where the polyline corners are most visible.
+void siteTurnDense(const char *name, const std::vector<Line> &lines, double cellM)
+{
+  std::map<Key, int> count;
+  for (const Line &l : lines)
+  {
+    const int n = static_cast<int>(l.pts.size());
+    for (int i = l.closed ? 0 : 1; i < (l.closed ? n : n - 1); ++i)
+    {
+      if (turnDeg(at(l, i - 1), at(l, i), at(l, i + 1)) > 30.0)
+      {
+        ++count[{static_cast<std::int64_t>(std::floor(at(l, i)[0] / cellM)),
+                 static_cast<std::int64_t>(std::floor(at(l, i)[1] / cellM))}];
+      }
+    }
+  }
+  const auto best =
+      std::max_element(count.begin(), count.end(), [](const auto &a, const auto &b) { return a.second < b.second; });
+  if (best != count.end())
+  {
+    std::printf("SITE %s turns %.1f %.1f n=%d\n", name, (static_cast<double>(best->first.first) + 0.5) * cellM,
+                (static_cast<double>(best->first.second) + 0.5) * cellM, best->second);
+  }
+}
+
+void siteBulge(const char *name, const std::vector<Line> &lines)
+{
+  double best = -1.0;
+  V2 where{0.0, 0.0};
+  for (const Line &l : lines)
+  {
+    const int n = static_cast<int>(l.pts.size());
+    for (int si = l.closed ? 0 : 1; n >= 4 && si < (l.closed ? n : n - 2); ++si)
+    {
+      const std::vector<V2> c = fullSpan(l, si);
+      for (const V2 &p : c)
+      {
+        const double b = distSeg(p, c.front(), c.back());
+        if (b > best)
+        {
+          best = b;
+          where = p;
+        }
+      }
+    }
+  }
+  std::printf("SITE %s bulge %.1f %.1f m=%.1f\n", name, where[0], where[1], best);
+}
+
+void siteQuays(const char *name, const SparseChart &chart, const Quantizer &q)
+{
+  int quays = 0;
+  for (const Wall &w : chart.walls)
+  {
+    if (w.type == WallType::Quay && !w.line.empty())
+    {
+      if (quays == 0)
+      {
+        const V2 c = world(q, w.line[w.line.size() / 2]);
+        std::printf("SITE %s quay %.1f %.1f\n", name, c[0], c[1]);
+      }
+      ++quays;
+    }
+  }
+  std::printf("SITE %s quay_count %d walls=%zu land_rings=%zu\n", name, quays, chart.walls.size(), chart.land.size());
+}
+
+struct Window
+{
+  double x0;
+  double y0;
+  double x1;
+  double y1;
+};
+
+bool inWindow(const Window &w, const V2 &a, const V2 &b)
+{
+  return std::max(a[0], b[0]) >= w.x0 && std::min(a[0], b[0]) <= w.x1 && std::max(a[1], b[1]) >= w.y0 &&
+         std::min(a[1], b[1]) <= w.y1;
+}
+
+void emitSeg(std::FILE *out, const char *tag, double level, const V2 &a, const V2 &b)
+{
+  std::fprintf(out, "%s %g %.2f %.2f %.2f %.2f\n", tag, level, a[0], a[1], b[0], b[1]);
+}
+
+// One span of a source line in the window: the polyline segment, and the curve (or FALLBACK = the
+// straight span where the curve would cross another chart line; end spans of open lines stay straight).
+void emitSpan(std::FILE *out, const CrossCtx &ctx, int li, int si, const Window &w)
+{
+  const Line &l = ctx.lines[static_cast<std::size_t>(li)];
+  const int n = static_cast<int>(l.pts.size());
+  const V2 &a = at(l, si);
+  const V2 &b = at(l, si + 1);
+  if (!inWindow(w, a, b))
+  {
+    return;
+  }
+  emitSeg(out, "POLY", l.level, a, b);
+  const bool curved = n >= 4 && (l.closed || (si >= 1 && si <= n - 3));
+  const std::vector<V2> c = curved ? fullSpan(l, si) : std::vector<V2>{a, b};
+  bool crosses = false;
+  for (std::size_t i = 0; curved && !crosses && i + 1 < c.size(); ++i)
+  {
+    crosses = crossingKind(ctx, c[i], c[i + 1], li, si) >= 0;
+  }
+  if (crosses)
+  {
+    emitSeg(out, "FALLBACK", l.level, a, b);
+    return;
+  }
+  for (std::size_t i = 0; i + 1 < c.size(); ++i)
+  {
+    emitSeg(out, "CURVE", l.level, c[i], c[i + 1]);
+  }
+}
+
+void emitFixed(std::FILE *out, const SparseChart &chart, const Quantizer &q, const Window &w)
+{
+  for (const LandArea &land : chart.land)
+  {
+    for (const Segment &sg : land.boundary)
+    {
+      if (inWindow(w, world(q, sg.a), world(q, sg.b)))
+      {
+        emitSeg(out, "LAND", 0.0, world(q, sg.a), world(q, sg.b));
+      }
+    }
+  }
+  for (const Wall &wall : chart.walls)
+  {
+    for (std::size_t i = 0; i + 1 < wall.line.size(); ++i)
+    {
+      const V2 a = world(q, wall.line[i]);
+      const V2 b = world(q, wall.line[i + 1]);
+      if (inWindow(w, a, b))
+      {
+        emitSeg(out, wall.type == WallType::Quay ? "QUAY" : "COAST", 0.0, a, b);
+      }
+    }
+  }
+  for (const Sounding &sd : chart.soundings)
+  {
+    const V2 p = world(q, sd.pos);
+    if (inWindow(w, p, p))
+    {
+      std::fprintf(out, "SND %g %.2f %.2f\n", sd.depth, p[0], p[1]);
+    }
+  }
+}
+
+// Zoom centre for the review: the source vertex in the window with the largest polyline turn, ignoring
+// sub-2 m steps (digitizing micro-zigzags no curve through the vertices can remove).
+void emitZoom(std::FILE *out, const std::vector<Line> &lines, const Window &w)
+{
+  double best = -1.0;
+  V2 where{0.5 * (w.x0 + w.x1), 0.5 * (w.y0 + w.y1)};
+  for (const Line &l : lines)
+  {
+    const int n = static_cast<int>(l.pts.size());
+    for (int i = l.closed ? 0 : 1; n >= 3 && i < (l.closed ? n : n - 1); ++i)
+    {
+      const V2 &v = at(l, i);
+      const bool steps = std::min(dist(at(l, i - 1), v), dist(v, at(l, i + 1))) >= 2.0;
+      const double t = turnDeg(at(l, i - 1), v, at(l, i + 1));
+      if (steps && inWindow(w, v, v) && t > best)
+      {
+        best = t;
+        where = v;
+      }
+    }
+  }
+  std::fprintf(out, "ZOOM %.2f %.2f %.1f\n", where[0], where[1], best);
+}
+
+int emitWindow(const std::string &chartPath, const Window &w, const std::string &outPath)
+{
+  const SparseChart chart = readChart(chartPath);
+  const Quantizer q = quantizerFromChart(chart);
+  const std::vector<Line> lines = chartLines(chart, q);
+  SegHash hash;
+  hashChartLines(hash, lines, chart, q);
+  const CrossCtx ctx{lines, hash, {}, 0, 0, {}, {}, {}};
+  std::FILE *out = std::fopen(outPath.c_str(), "w");
+  if (out == nullptr)
+  {
+    return 1;
+  }
+  std::fprintf(out, "WINDOW %s %.2f %.2f %.2f %.2f\n", baseName(chartPath).c_str(), w.x0, w.y0, w.x1, w.y1);
+  for (int li = 0; li < static_cast<int>(lines.size()); ++li)
+  {
+    const Line &l = lines[static_cast<std::size_t>(li)];
+    const int n = static_cast<int>(l.pts.size());
+    for (int si = 0; si + (l.closed ? 0 : 1) < n; ++si)
+    {
+      emitSpan(out, ctx, li, si, w);
+    }
+  }
+  emitFixed(out, chart, q, w);
+  emitZoom(out, lines, w);
+  std::fclose(out);
+  return 0;
+}
+
 } // namespace
 
 int main(int argc, char **argv)
 {
+  if (argc == 5 && std::string(argv[1]) == "--emit")
+  {
+    // --emit chart.chart x0,y0,x1,y1 out.tsv: one review window, polyline vs curve (+ land, walls, soundings)
+    Window w{};
+    if (std::sscanf(argv[3], "%lf,%lf,%lf,%lf", &w.x0, &w.y0, &w.x1, &w.y1) != 4)
+    {
+      return 2;
+    }
+    return emitWindow(argv[2], w, argv[4]);
+  }
   if (argc < 2)
   {
-    std::fprintf(stderr, "usage: isobath_curve_probe chart.chart ...\n");
+    std::fprintf(stderr, "usage: isobath_curve_probe chart.chart ...\n"
+                         "       isobath_curve_probe --emit chart.chart x0,y0,x1,y1 out.tsv\n");
     return 2;
   }
   for (int i = 1; i < argc; ++i)
@@ -647,6 +869,9 @@ int main(int argc, char **argv)
     probeDecimation(name.c_str(), lines);
     probeTurns(name.c_str(), lines);
     probeCrossings(name.c_str(), lines, chart, q);
+    siteTurnDense(name.c_str(), lines, std::clamp(40.0 * pct(step, 0.5), 400.0, 4000.0));
+    siteBulge(name.c_str(), lines);
+    siteQuays(name.c_str(), chart, q);
   }
   return 0;
 }

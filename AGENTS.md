@@ -40,6 +40,11 @@ action or external publication. Decide engineering questions yourself.
 2. **TIN only.** Keep chart vertices and depths exact. Constrain only chart features. Compute terrain
    on the TIN. Dense grids belong to fixture fabrication and held-out validation. Never resample or
    smooth real charts. No multi-chart overlays or snap rounding in v1.
+   **Experiment exception — branch `exp/231-curved-isobaths` only (#231, author 2026-12-18).** On this branch
+   source isobaths may be drawn as interpolating curves through their original vertices, for the visual
+   comparison in `gates/231/` and for the step-2 trials. Original vertices and depths stay
+   exact; man-made shapes stay as charted. This is not a project decision: the author decides after looking at
+   the renders. Do not merge this paragraph to `master`.
 3. **Exact predicates.** Use wide integers or Shewchuk's exact predicates. No floating-point approximations,
    precision tweaks or epsilon tuning. Insert strictly inside a face or on a constrained edge.
 4. **Permissive licenses only.** No CGAL. Record dependencies and licenses in `DECISIONS.md` and
