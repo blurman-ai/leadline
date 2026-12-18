@@ -31,7 +31,8 @@ this ticket must use it, not compete with it.
 ## Rival explanations to separate before building anything
 
 - **A. Missing vertex.** The wrinkle is stress the relaxer cannot release without a vertex. Then inserting
-  one at the stress maximum removes it, while moving heights alone cannot.
+  one removes it, while moving heights alone cannot. Where to insert is decided by the author's
+  criterion (below), not by the stress maximum.
 - **B. Bad element shape.** The wrinkle is the P1 gradient error of a long thin triangle with large angles.
   Shewchuk 2002 says gradient error grows with the largest angle. Then an edge flip, or vertex relocation,
   removes it at the SAME vertex count.
@@ -41,12 +42,37 @@ this ticket must use it, not compete with it.
 - **D. Order dependence.** The accumulated error is real. Then the same final vertex set reached in a
   different order, or rebuilt from scratch, gives a different, better surface.
 
+## Where a forced vertex goes (author, 2026-12-19)
+
+The author's criterion is not the stress maximum.
+
+- **Insert where one vertex destroys the most thin triangles.** These are typically triangles that touch
+  an isobath, with their far corners on the same or the neighbouring isobath.
+- **Typical places:** in a local cove of an isobath, on the thalweg principle, near the isobath.
+- **Aim:** remove obtuse angles in triangles that have isobath vertices at their ends, and repeat along
+  the isobaths until the triangles are roughly even. Perfect equilateral triangles are not the aim.
+
+In Delaunay terms, a new point destroys exactly the triangles whose circumcircles contain it (the
+Bowyer-Watson cavity). So the criterion reads as: put the point where the most circumcircles of bad
+triangles overlap.
+
+Probably a ready method exists. Candidates to check, all unverified:
+- Delaunay refinement (Chew 1989; Ruppert 1995; Shewchuk);
+- off-centres (Ungor 2004);
+- sink insertion (Edelsbrunner & Guoy 2002);
+- medial-axis / skeleton points between isobaths (Thibault & Gold 2000; Dakowicz & Gold), which sit
+  exactly in coves and along thalwegs.
+
+Several of these are already in #228's source list. So the placement itself belongs to #228 (DeepSeek).
+This ticket adds two things only: the trigger, which is the relaxer finding thin, wrinkled fans; and the
+test of whether such insertion, plus correction moves, removes the wrinkles and the accumulated error.
+
 ## Cheapest separating tests (first, before any loop change)
 
 1. On a fixed set of wrinkled sites of the #207 x-ray, apply four changes:
    - edge flips only, by the data-dependent triangulation criterion (Dyn, Levin & Rippa 1990);
    - relocation only (ODT step);
-   - one forced vertex at the stress maximum;
+   - one forced vertex by the author's criterion (destroys the most thin triangles at the isobath);
    - fixing the slope target.
    Count which change removes which wrinkle. Measure on the same instrument, at equal vertex count where
    the comparison allows it.
