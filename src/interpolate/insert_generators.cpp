@@ -12,8 +12,10 @@
 #include <vector>
 
 #include "chart_ops.h"
+#include "dcel.h"
 #include "geomorph/contour_graph.h"
 #include "geomorph/segment_index.h"
+#include "geomorph/skeleton.h"
 #include "grid.h"
 #include "interpolate/closed_contour_guide.h"
 #include "interpolate/depare_index.h"
@@ -21,7 +23,9 @@
 #include "interpolate/sample.h"
 #include "interpolate/source_spacing.h"
 #include "interpolate/strip_common.h"
+#include "land_mask.h"
 #include "predicates.h"
+#include "tin_build.h"
 #include "tin_face.h"
 
 namespace leadline
@@ -111,6 +115,8 @@ struct ChartEvidence::State
   SegmentIndex contourIndex;
   strip_detail::SoundingGrid lawSoundings;                          // coarser sounding grid for the #228 distance query
   std::set<std::pair<std::int64_t, std::int64_t>> plateauSoundings; // exact-level / flat plateau sounding nodes
+  std::vector<Point> skeletonPoints; // #228 law 6: medial-axis segment midpoints of the chart TIN
+  std::optional<LandQuery> lawLand;  // #228 law 6: land veto for moved interior points
   std::optional<DepareIndex> depare;
   std::vector<StripPowerCal> powerCal;
   EvidenceStats stats;
@@ -136,10 +142,50 @@ struct ChartEvidence::State
       spacing = buildSourceSpacing(chart_);
     }
     loadContourIndex(chart_, in);
-    if (p.placementLaw == 4 || p.placementLaw == 5)
+    setupPlacementLaw(chart_, in, p);
+  }
+
+  void setupPlacementLaw(const SparseChart &chart_, const CdtInput &in, const SchedulerParams &p)
+  {
+    if (p.placementLaw == 6)
     {
-      buildPlateauSoundings(chart_, in);
+      if (!chart_.land.empty())
+      {
+        lawLand.emplace(chart_.land);
+      }
+      buildSkeletonPoints(in);
     }
+    if (p.placementLaw >= 4 && p.placementLaw <= 6)
+      buildPlateauSoundings(chart_, in);
+  }
+
+  // #228 law 6: contour-skeleton (medial-axis) points of the charted TIN, one midpoint per chordal-axis
+  // segment, kept only when strictly inside its container face. Sorted lexicographically for deterministic
+  // spatial range queries. Chart geometry only (no inserted nodes, no per-chart constants).
+  void buildSkeletonPoints(const CdtInput &in)
+  {
+    ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
+    const TinField tin = buildTinField(std::move(ct), in.depth);
+    const Dcel dcel = buildDcel(tin.ct);
+    for (const AxisSegment &s : contourSkeleton(tin, dcel))
+    {
+      const Point m{(s.a.x + s.b.x) / 2, (s.a.y + s.b.y) / 2};
+      if (s.face < 0 || s.face >= static_cast<int>(tin.ct.mesh.triangles.size()))
+      {
+        continue;
+      }
+      const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(s.face)];
+      const Point &a = tin.ct.mesh.vertices[static_cast<std::size_t>(t.a)];
+      const Point &b = tin.ct.mesh.vertices[static_cast<std::size_t>(t.b)];
+      const Point &c = tin.ct.mesh.vertices[static_cast<std::size_t>(t.c)];
+      if (strictlyInsideTriangle(a, b, c, m))
+      {
+        skeletonPoints.push_back(m);
+      }
+    }
+    std::sort(skeletonPoints.begin(), skeletonPoints.end(),
+              [](const Point &u, const Point &v) { return u.x != v.x ? u.x < v.x : u.y < v.y; });
+    skeletonPoints.erase(std::unique(skeletonPoints.begin(), skeletonPoints.end()), skeletonPoints.end());
   }
 
   static std::vector<std::vector<int>> nodeRings(std::size_t count, const ConstrainedTriangulation &ct)
