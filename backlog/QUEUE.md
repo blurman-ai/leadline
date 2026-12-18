@@ -21,7 +21,7 @@ default is `tension` (#170/#172) until a replacement passes #161.
 | #228 | Laws for placing free points between the source data | Absorbs #059, #090, #139; check site from #223 (JP44 `(11136,11839)`); first experiment: isotropic vs elongated triangles at equal point count |
 | #229 | C1 path on the existing Clough–Tocher surface, crease at source isobaths | Absorbs #065; normals from #227 |
 | #230 | Audit of clamped cotangent weights in the tension solve | Engineering; plane-reproduction test first |
-| #231 | Source isobaths as interpolating curves, except real corners | Step 1 positive on 24/24 charts; renders on branch `exp/231-curved-isobaths` wait for the author.s visual review; rule on master unchanged |
+| #231 | Source isobaths as interpolating curves, man-made shapes kept | Step 1 positive on 24/24 charts; renders on branch `exp/231-curved-isobaths` wait for the author's visual review; rule on master unchanged |
 | #224 | Remaining #216 QP targets (JP44 `level_mark`, GR3 opt-in regression) | |
 | #218 | Soft regime modulation for the local relaxer | Waits on the landform track |
 
