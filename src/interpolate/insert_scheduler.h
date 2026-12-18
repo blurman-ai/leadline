@@ -110,7 +110,8 @@ struct SchedulerParams
   // keeping the #161/#204 height-evidence face ordering; 6 = same height ordering with the interior
   // point chosen from chart contour-skeleton (medial-axis) midpoints, fallback centroid; 7 = mode-5
   // point guarded against the centroid's child shape (no new slivers, no worse worst angles, law angle
-  // bounds). Modes 1-3 rank faces by shape/size violation; all law points use exact interior checks.
+  // bounds); 8 = mode-7 point only when the mode-0 centroid itself passes the scheduler admission gate.
+  // Modes 1-3 rank faces by shape/size violation; all law points use exact interior checks.
   int placementLaw = 0;
   double placementAngleDeg = 140.0; // max triangle angle bound in the law metric, degrees
   double placementAspect = 4.0;     // law-2 target elongation along isobath / across strip
@@ -173,11 +174,14 @@ struct Proposal
   RejectReason refusal = RejectReason::None; // set when the face IS a need but the evidence refuses it
 };
 
+// Exact scheduler admission gate for one candidate at its proposal time (same checks as validate()).
+using CandidateGate = std::function<RejectReason(const InsertCandidate &)>;
+
 // One registered evidence source: proposes at most one candidate owned by `face` of the current mesh.
 struct EvidenceSource
 {
   InsertKind kind = InsertKind::CoarseFace;
-  std::function<Proposal(const LiveCdt &tin, int face)> propose;
+  std::function<Proposal(const LiveCdt &tin, int face, const CandidateGate &gate)> propose;
 };
 
 enum class AuditEvent : std::uint8_t
@@ -325,6 +329,7 @@ private:
   Quantizer quant_;
   LiveCdt mesh_;
   std::vector<EvidenceSource> sources_;
+  CandidateGate gate_;         // validate() bound to this scheduler's live topology, nodes and grid
   std::vector<LandArea> land_; // charted LNDARE, owned: the scheduler never dangles on its caller
   LandQuery landIndex_;        // indexed point-in-land queries over land_'s owned copy
   strip_detail::SpacingGrid grid_;

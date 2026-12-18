@@ -155,7 +155,7 @@ struct ChartEvidence::State
       }
       buildSkeletonPoints(in);
     }
-    if (p.placementLaw >= 4 && p.placementLaw <= 7)
+    if (p.placementLaw >= 4 && p.placementLaw <= 8)
       buildPlateauSoundings(chart_, in);
   }
 
@@ -1054,7 +1054,7 @@ std::optional<Point> choosePlacementPoint(const ChartEvidence::State &s, const L
   {
     return chooseCavityPoint(s, tri, law, cavityNeighbourhood(s, tin, tin.face(face)));
   }
-  if (s.params.placementLaw == 7)
+  if (s.params.placementLaw == 7 || s.params.placementLaw == 8)
   {
     return chooseCavityPointGuarded(s, tri, law, cavityNeighbourhood(s, tin, tin.face(face)));
   }
@@ -1410,15 +1410,27 @@ InsertCandidate movedCoarseCandidate(const CoarseFaceCtx &ctx, const Need &baseN
   return moved;
 }
 
-Proposal proposeCoarseHybrid(const CoarseFaceCtx &ctx, const Need &baseNeed)
+// #228 mode 8: admissibility parity — the moved point is allowed only when the mode-0 centroid
+// candidate itself passes the scheduler admission gate at proposal time.
+bool centroidPassesGate(const InsertCandidate &base, const CandidateGate &gate)
+{
+  return gate(base) == RejectReason::None;
+}
+
+Proposal proposeCoarseHybrid(const CoarseFaceCtx &ctx, const Need &baseNeed, const CandidateGate &gate)
 {
   // #228 hybrid: the height-evidence gate and ordering stay the #161/#204 ones; only the interior
   // point of a selected face is chosen by the placement law (4 = Ruppert-type best angles, 5 = most
-  // destroyed thin circumcircles, 7 = mode-5 point guarded against the centroid's child shape).
-  // Exact-level sounding plateau faces and faces whose law point search fails keep the mode-0 centroid.
-  // The payload is always measured once at the centroid.
+  // destroyed thin circumcircles, 7 = mode-5 point guarded against the centroid's child shape,
+  // 8 = mode-7 point with centroid admission parity). Exact-level sounding plateau faces, mode-8
+  // faces whose centroid would fail the scheduler gate, and faces whose law search fails keep the
+  // mode-0 centroid. The payload is always measured once at the centroid.
   const InsertCandidate base = finishCoarse(ctx, baseNeed, nullptr);
   if (exactLevelPlateauFace(ctx.s, ctx.tin, ctx.face))
+  {
+    return proposalOf(base);
+  }
+  if (ctx.s.params.placementLaw == 8 && !centroidPassesGate(base, gate))
   {
     return proposalOf(base);
   }
@@ -1433,7 +1445,7 @@ Proposal proposeCoarseHybrid(const CoarseFaceCtx &ctx, const Need &baseNeed)
   {
     return proposalOf(base);
   }
-  if (ctx.s.params.placementLaw == 7 && *lawPoint == centroid(ctx.tri))
+  if ((ctx.s.params.placementLaw == 7 || ctx.s.params.placementLaw == 8) && *lawPoint == centroid(ctx.tri))
   {
     return proposalOf(base);
   }
@@ -1447,7 +1459,7 @@ Proposal proposeCoarseHybrid(const CoarseFaceCtx &ctx, const Need &baseNeed)
 // benefit; with the control disabled it remains coplanar and benefit 0. Only faces whose P1 read falls
 // between two charted rungs, with a width there, qualify: deeper than the last contour or shallower than
 // the first there is no charted local scale, hence no measurable need.
-Proposal proposeCoarse(ChartEvidence::State &s, const LiveCdt &tin, int face)
+Proposal proposeCoarse(ChartEvidence::State &s, const LiveCdt &tin, int face, const CandidateGate &gate)
 {
   const P1Triangle tri = tin.faceP1(face);
   const Point p = centroid(tri);
@@ -1467,9 +1479,9 @@ Proposal proposeCoarse(ChartEvidence::State &s, const LiveCdt &tin, int face)
     return Proposal{};
   }
   const CoarseFaceCtx ctx{s, tin, face, tri, i1};
-  if (s.params.placementLaw >= 4 && s.params.placementLaw <= 7)
+  if (s.params.placementLaw >= 4 && s.params.placementLaw <= 8)
   {
-    return proposeCoarseHybrid(ctx, *need);
+    return proposeCoarseHybrid(ctx, *need, gate);
   }
   return proposalOf(finishCoarse(ctx, *need, nullptr));
 }
@@ -2085,9 +2097,12 @@ ChartEvidence::ChartEvidence(const SparseChart &chart, const CdtInput &in, const
 std::vector<EvidenceSource> ChartEvidence::sources() const
 {
   const std::shared_ptr<State> &state = state_;
-  const auto coarse = [state](const LiveCdt &tin, int face) { return proposeCoarse(*state, tin, face); };
-  const auto ear = [state](const LiveCdt &tin, int face) { return proposeEar(*state, tin, face); };
-  const auto pocket = [state](const LiveCdt &tin, int face) { return proposePocket(*state, tin, face); };
+  const auto coarse = [state](const LiveCdt &tin, int face, const CandidateGate &gate)
+  { return proposeCoarse(*state, tin, face, gate); };
+  const auto ear = [state](const LiveCdt &tin, int face, const CandidateGate &)
+  { return proposeEar(*state, tin, face); };
+  const auto pocket = [state](const LiveCdt &tin, int face, const CandidateGate &)
+  { return proposePocket(*state, tin, face); };
   // Specific shape evidence owns a flat face before the generic resolution fallback: coarse insertion
   // may subdivide flat shelves, but it must not preempt an ear or a closed-pocket seed on the same face.
   return {EvidenceSource{InsertKind::FlatEar, ear}, EvidenceSource{InsertKind::ClosedPocket, pocket},

@@ -79,9 +79,11 @@ InsertCandidate candidateAt(const Scripted &s, int face, std::uint64_t version)
   return cand;
 }
 
+RejectReason acceptAll(const InsertCandidate &) { return RejectReason::None; }
+
 EvidenceSource scriptedSource(std::vector<Scripted> script)
 {
-  const auto propose = [script = std::move(script)](const LiveCdt &tin, int face)
+  const auto propose = [script = std::move(script)](const LiveCdt &tin, int face, const CandidateGate &)
   {
     Proposal out;
     const Triangle t = tin.face(face);
@@ -281,7 +283,7 @@ EarFixture locateEar(const LiveCdt &tin)
 // ear's. A P1 face carries no height evidence, so its benefit is 0; any surface-changing source outranks it.
 EvidenceSource winningChordSource(int face)
 {
-  const auto propose = [face](const LiveCdt &tin, int f)
+  const auto propose = [face](const LiveCdt &tin, int f, const CandidateGate &)
   {
     Proposal out;
     if (f == face && tin.version(f) == 0)
@@ -1032,7 +1034,7 @@ LL_TEST(insert_scheduler_placement_laws_deterministic_and_invariant)
   const SparseChart chart = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");
   const CdtInput in = cdtInputFromChart(chart);
   const std::vector<double> levels = densifiedLevels(chart, DensifyParams{});
-  for (const int law : {1, 2, 3, 4, 5, 6, 7})
+  for (const int law : {1, 2, 3, 4, 5, 6, 7, 8})
   {
     const auto run = [&]()
     {
@@ -1150,8 +1152,8 @@ LL_TEST(insert_scheduler_mode7_guard_rejects_sliver_law_point_keeps_centroid)
   bool lawHadSliverChild = false;
   for (int f = 0; f < live.faceCount(); ++f)
   {
-    const Proposal a = s5.back().propose(live, f);
-    const Proposal b = s7.back().propose(live, f);
+    const Proposal a = s5.back().propose(live, f, acceptAll);
+    const Proposal b = s7.back().propose(live, f, acceptAll);
     if (!a.candidate.has_value() || !b.candidate.has_value())
     {
       continue;
@@ -1175,6 +1177,165 @@ LL_TEST(insert_scheduler_mode7_guard_rejects_sliver_law_point_keeps_centroid)
   CHECK(centroidKept);
   CHECK(guardRejectedWorseShape);
   CHECK(lawHadSliverChild);
+}
+
+// #228 mode 8 parity synthetic face: one coarse triangle (0,0)-(100,0)-(20,100) with a second,
+// non-coarse face across a constrained edge. The mode-7 law point differs from the centroid (37,30)
+// versus (40,33), so a land polygon covering only the centroid or a spacing threshold between the two
+// points isolates the scheduler admission gate.
+SparseChart parityGateChart(bool withLand)
+{
+  SparseChart chart;
+  chart.scaleX = 1.0;
+  chart.scaleY = 1.0;
+  Contour shallow;
+  shallow.level = 10.0;
+  shallow.segments.push_back(Segment{Point{-100, -100}, Point{100, -100}});
+  Contour deep;
+  deep.level = 20.0;
+  deep.segments.push_back(Segment{Point{-100, 100}, Point{100, 100}});
+  chart.contours = {shallow, deep};
+  if (withLand)
+  {
+    chart.land.push_back(LandArea{{Segment{Point{39, 32}, Point{41, 32}}, Segment{Point{41, 32}, Point{41, 34}},
+                                   Segment{Point{41, 34}, Point{39, 34}}, Segment{Point{39, 34}, Point{39, 32}}}});
+  }
+  return chart;
+}
+
+CdtInput parityGateInput()
+{
+  CdtInput in;
+  in.nodes = {Point{0, 0}, Point{100, 0}, Point{20, 100}, Point{68, 56}};
+  in.depth = {10.0, 10.0, 20.0, 40.0};
+  in.wallNode = {false, false, false, false};
+  in.constraints.push_back(ConstraintSegment{1, 2, false});
+  return in;
+}
+
+SchedulerParams parityGateParams(int law, double spacingWidthFactor)
+{
+  SchedulerParams params;
+  params.budget = 1;
+  params.coarseOnly = true;
+  params.profileSpanning = false;
+  params.localRelax = false;
+  params.placementLaw = law;
+  params.targetLinkFactor = 0.0;
+  params.targetWidthFactor = 0.0;
+  params.spacingWidthFactor = spacingWidthFactor;
+  params.spacingLinkFactor = 0.0;
+  return params;
+}
+
+LL_TEST(insert_scheduler_mode8_admissibility_parity_land)
+{
+  const SparseChart chart = parityGateChart(true);
+  const CdtInput in = parityGateInput();
+  const std::size_t land = static_cast<std::size_t>(RejectReason::Land);
+  std::array<SchedulerStats, 3> stats{};
+  std::array<std::vector<AuditRow>, 3> audits;
+  for (int k = 0; k < 3; ++k)
+  {
+    SchedulerParams params = parityGateParams(k == 0 ? 0 : (k == 1 ? 7 : 8), 0.0);
+    ChartEvidence evidence(chart, in, params);
+    InsertScheduler sched(in, evidence.sources(), chart, params);
+    sched.run();
+    stats[static_cast<std::size_t>(k)] = sched.stats();
+    audits[static_cast<std::size_t>(k)] = sched.audit();
+  }
+  const std::vector<AuditRow> refInserted = rowsOf(audits[0], AuditEvent::Inserted);
+  const std::vector<AuditRow> lawInserted = rowsOf(audits[1], AuditEvent::Inserted);
+  const std::vector<AuditRow> parityInserted = rowsOf(audits[2], AuditEvent::Inserted);
+  REQUIRE(refInserted.empty());
+  REQUIRE(lawInserted.size() == 1);
+  CHECK(parityInserted.empty());
+  CHECK(stats[0].rejected[land] == 1);
+  CHECK(stats[2].rejected[land] == stats[0].rejected[land]);
+  CHECK(stats[1].rejected[land] == 0);
+  CHECK(lawInserted[0].x == 37 && lawInserted[0].y == 30);
+  CHECK(sameAudit(audits[2], audits[0]));
+}
+
+LL_TEST(insert_scheduler_mode8_admissibility_parity_spacing)
+{
+  const SparseChart chart = parityGateChart(false);
+  const CdtInput in = parityGateInput();
+  const std::size_t spacing = static_cast<std::size_t>(RejectReason::Spacing);
+  std::array<SchedulerStats, 3> stats{};
+  std::array<std::vector<AuditRow>, 3> audits;
+  for (int k = 0; k < 3; ++k)
+  {
+    SchedulerParams params = parityGateParams(k == 0 ? 0 : (k == 1 ? 7 : 8), 0.20);
+    ChartEvidence evidence(chart, in, params);
+    InsertScheduler sched(in, evidence.sources(), chart, params);
+    sched.run();
+    stats[static_cast<std::size_t>(k)] = sched.stats();
+    audits[static_cast<std::size_t>(k)] = sched.audit();
+  }
+  const std::vector<AuditRow> refInserted = rowsOf(audits[0], AuditEvent::Inserted);
+  const std::vector<AuditRow> lawInserted = rowsOf(audits[1], AuditEvent::Inserted);
+  const std::vector<AuditRow> parityInserted = rowsOf(audits[2], AuditEvent::Inserted);
+  REQUIRE(refInserted.empty());
+  REQUIRE(lawInserted.size() == 1);
+  CHECK(parityInserted.empty());
+  CHECK(stats[0].rejected[spacing] >= 1);
+  CHECK(stats[2].rejected[spacing] == stats[0].rejected[spacing]);
+  CHECK(stats[1].inserted == 1);
+  CHECK(lawInserted[0].x == 37 && lawInserted[0].y == 30);
+  CHECK(sameAudit(audits[2], audits[0]));
+}
+
+// Geometry and bracket refusals also reach the mode-8 parity branch even though the product
+// coarse-face path makes a proposed centroid strictly interior and clamps its height into its bracket
+// before the scheduler sees it. The custom gate returns those reasons for the centroid candidate only;
+// mode 8 must keep the exact mode-0 centroid candidate while mode 7 still moves.
+LL_TEST(insert_scheduler_mode8_gate_reasons_geometry_and_bracket_keep_centroid)
+{
+  const SparseChart chart = parityGateChart(false);
+  const CdtInput in = parityGateInput();
+  const LiveCdt live(in);
+  SchedulerParams p0 = parityGateParams(0, 0.0);
+  SchedulerParams p7 = parityGateParams(7, 0.0);
+  SchedulerParams p8 = parityGateParams(8, 0.0);
+  ChartEvidence e0(chart, in, p0);
+  ChartEvidence e7(chart, in, p7);
+  ChartEvidence e8(chart, in, p8);
+  const EvidenceSource s0 = e0.sources().back();
+  const EvidenceSource s7 = e7.sources().back();
+  const EvidenceSource s8 = e8.sources().back();
+  int movedFaces = 0;
+  for (int f = 0; f < live.faceCount(); ++f)
+  {
+    const Proposal ref = s0.propose(live, f, acceptAll);
+    const Proposal law = s7.propose(live, f, acceptAll);
+    if (!ref.candidate.has_value() || !law.candidate.has_value() || law.candidate->point.p == ref.candidate->point.p)
+    {
+      continue;
+    }
+    ++movedFaces;
+    const Point cen = ref.candidate->point.p;
+    for (const RejectReason reason : {RejectReason::Geometry, RejectReason::Bracket})
+    {
+      const CandidateGate gate = [&cen, reason](const InsertCandidate &cand)
+      { return cand.point.p == cen ? reason : RejectReason::None; };
+      const Proposal kept = s8.propose(live, f, gate);
+      const Proposal moved = s7.propose(live, f, gate);
+      REQUIRE(kept.candidate.has_value());
+      REQUIRE(moved.candidate.has_value());
+      CHECK(kept.candidate->point.p == cen);
+      CHECK(moved.candidate->point.p != cen);
+      CHECK(kept.candidate->point.p == ref.candidate->point.p);
+      CHECK(kept.candidate->point.z == ref.candidate->point.z);
+      CHECK(kept.candidate->priority == ref.candidate->priority);
+      CHECK(kept.candidate->targetM == ref.candidate->targetM);
+      CHECK(kept.candidate->spacingM == ref.candidate->spacingM);
+      CHECK(kept.candidate->benefitM == ref.candidate->benefitM);
+      CHECK(kept.candidate->bracketLo == ref.candidate->bracketLo);
+      CHECK(kept.candidate->bracketHi == ref.candidate->bracketHi);
+    }
+  }
+  CHECK(movedFaces == 1);
 }
 
 SparseChart placementLawControlChart(bool curved)
@@ -1405,9 +1566,10 @@ LL_TEST(insert_scheduler_plateau_guard_keeps_centroid_and_invariants)
       for (EvidenceSource &src : sources)
       {
         auto orig = src.propose;
-        src.propose = [orig, &plateauProposals, &centroidKept, injected](const LiveCdt &tin, int face)
+        src.propose =
+            [orig, &plateauProposals, &centroidKept, injected](const LiveCdt &tin, int face, const CandidateGate &gate)
         {
-          Proposal out = orig(tin, face);
+          Proposal out = orig(tin, face, gate);
           const Triangle t = tin.face(face);
           const int corners[3] = {t.a, t.b, t.c};
           bool touches = false;
@@ -1474,8 +1636,8 @@ LL_TEST(insert_scheduler_hybrid_law_point_failure_falls_back_to_centroid)
     bool matched = true;
     for (int f = 0; f < live.faceCount(); ++f)
     {
-      const Proposal a = refCoarse.propose(live, f);
-      const Proposal b = lawCoarse.propose(live, f);
+      const Proposal a = refCoarse.propose(live, f, acceptAll);
+      const Proposal b = lawCoarse.propose(live, f, acceptAll);
       matched = matched && (a.candidate.has_value() == b.candidate.has_value());
       if (!a.candidate.has_value() || !b.candidate.has_value())
       {
@@ -1533,8 +1695,8 @@ LL_TEST(insert_scheduler_hybrid_payload_is_centroid_held_and_point_moves)
     bool payloadHeld = true;
     for (int f = 0; f < live.faceCount(); ++f)
     {
-      const Proposal a = refSources.back().propose(live, f);
-      const Proposal b = lawSources.back().propose(live, f);
+      const Proposal a = refSources.back().propose(live, f, acceptAll);
+      const Proposal b = lawSources.back().propose(live, f, acceptAll);
       payloadHeld = payloadHeld && (a.candidate.has_value() == b.candidate.has_value());
       if (!a.candidate.has_value() || !b.candidate.has_value())
       {
@@ -1569,8 +1731,8 @@ LL_TEST(insert_scheduler_hybrid_payload_is_centroid_held_and_point_moves)
     bool baryHeight = true;
     for (int f = 0; f < live.faceCount(); ++f)
     {
-      const Proposal a = baryRefSources.back().propose(live, f);
-      const Proposal b = baryLawSources.back().propose(live, f);
+      const Proposal a = baryRefSources.back().propose(live, f, acceptAll);
+      const Proposal b = baryLawSources.back().propose(live, f, acceptAll);
       if (!a.candidate.has_value() || !b.candidate.has_value())
       {
         continue;

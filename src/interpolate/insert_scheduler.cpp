@@ -88,6 +88,7 @@ InsertScheduler::InsertScheduler(const CdtInput &in, std::vector<EvidenceSource>
       levels_(strip_detail::ladderLevels(chart))
 {
   LL_PROFILE_SCOPE("insert_scheduler.initial_census");
+  gate_ = [this](const InsertCandidate &cand) { return validate(cand); };
   if (params_.localRelax && params_.localRelaxQp)
   {
     qpChartCtx_ = buildLocalRelaxChartContext(in, mesh_.snapshot(), chart, quant_, levels_);
@@ -305,7 +306,7 @@ void InsertScheduler::generate(int face)
     Proposal proposal;
     {
       LL_PROFILE_SCOPE("insert_scheduler.evidence_propose");
-      proposal = source.propose(mesh_, face);
+      proposal = source.propose(mesh_, face, gate_);
     }
     if (proposal.candidate.has_value())
     {
