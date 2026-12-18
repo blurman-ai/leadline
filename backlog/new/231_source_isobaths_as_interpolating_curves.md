@@ -127,8 +127,8 @@ and then decides whether bending the rule is worth it.
 
 The author liked the curved renders and asked for an opt-in flag in `master`: `--curved-source-isobaths`, off
 by default, experimental. AGENTS.md §2 has the matching exception. Method, density guard, adaptive flattening
-and the first five product runs are in DECISIONS 2026-12-18 (#231). Still open: the US3EC08M rise in
-unexcused breaks, the hidden-isobath sites with the flag, the confidence field near new vertices, and man-made
+and the first five product runs are in DECISIONS 2026-12-18 (#231). The US3EC08M rise in unexcused breaks
+was traced the same day to vertex count, not curve shape (chord control, DECISIONS 2026-12-18). Still open: the hidden-isobath sites with the flag, the confidence field near new vertices, and man-made
 shapes recognized from geometry (piers stay piers even without a chart attribute) with their own rules at the
 coastline.
 

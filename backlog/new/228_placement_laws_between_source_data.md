@@ -74,3 +74,12 @@ and hidden-isobath position (`ref→rec`), plus isobath shape (`unexc50`, `maxUn
 the #151 invariants. Record per arm the point count, worst angle and the mechanism at the worst sites.
 Expected outcome: which triangle shape to target in the placement law, and whether the answer differs
 between P1 and C1.
+
+## Evidence from #231: the surface depends on collinear constraint vertices (2026-12-18)
+
+Adding vertices on the straight chords of the source isobaths (geometry unchanged; the #231 chord control) moves
+unexcused product breaks by −55 … +75 per chart (US3EC08M 609 → 664, NO5E1209 1 427 → 1 372, GR4APP12
+7 024 → 7 099, JP44MONC 722 → 726), and half of the breaks move more than 200 m. The same chart geometry gives a
+different surface when it is triangulated differently. Experiment 1 should hold the constraint vertices fixed
+across variants, or report this spread as its noise floor.
+

@@ -518,3 +518,9 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - Iterations: renders on `exp/231-curved-isobaths`; flag first with one point per 10 degrees of turn, then the author's density guard, then adaptive flattening to a chordal tolerance (author's question about an economical scheme); `chart_reader.h` fan-in reached 51 with the probe tool and was baselined.
 - Result: `--curved-source-isobaths` in master, off by default; +1.5 to +26 % vertices on the source isobaths; #151 0/0 on five charts; US3EC08M unexcused breaks up, recorded as open.
 
+## 2026-12-18 — #231 US3EC08M break rise traced
+
+- Time: about 1 h.
+- Iterations: excuse-loss guess (wrong: field comes from the original chart); site renders; new-CDT-edge test (8 % vs 9 %, no); chord control on four charts (yes: vertex count, not curve shape).
+- Result: DECISIONS #231 entry corrected; #228 gets the noise floor of collinear constraint vertices.
+

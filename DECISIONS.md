@@ -3451,8 +3451,28 @@ fall 6 444 → 61. Product run `leadline densify <chart> <out> 1.0 50 [--curved-
 | NO5E1209 | 58 803 | 11 126 (+18.9 %) | 0/0 / 0/0 | 1 427 → 1 331 | 12.3 → 14.7 |
 | US3EC08M | 32 810 | 7 019 (+21.4 %) | 0/0 / 0/0 | 609 → 688 | 17.9 → 18.9 |
 
-**Open.** US3EC08M gains 79 unexcused breaks. A suspected cause: breaks that the x-ray excused by a sharp source
-corner lose that excuse once the corner is rounded (excused 871 → 838). This is not yet checked at the sites.
+**US3EC08M breaks, resolved (same day).** The first guess, that the x-ray loses its excuse at rounded corners,
+is wrong: the x-ray builds its source-break field from the original chart in both runs. The rise is not on the
+source levels (they have no unexcused breaks in either run). It is spread over the intermediate levels, mostly
+mild turns of 50–70°, and 382 of the 497 breaks found only with the flag lie more than 100 m from any source
+isobath. Half of all breaks move more than 200 m between the two runs. A **chord control** settles the cause: the same new
+vertices placed on the straight chord instead of the curve (the flattening decides where, then the point is
+put on the chord; a throw-away local patch, not committed). Unexcused breaks off / chord / curve:
+
+| chart | off | chord control | curve | curve − chord |
+|---|---:|---:|---:|---:|
+| US3EC08M | 609 | 664 | 688 | +24 |
+| NO5E1209 | 1 427 | 1 372 | 1 331 | −41 |
+| JP44MONC | 722 | 726 | 726 | 0 |
+| GR4APP12 | 7 024 | 7 099 | 6 974 | −125 |
+
+Adding vertices that leave the geometry unchanged moves the count by −55 … +75, as much as the flag does, so
+most of the US3EC08M rise (+55 of +79) is not the curve shape. Against the chord control, the curve shape is
+neutral to better on three charts and +24 on US3EC08M, inside that spread. New chart-CDT edges do not explain
+it either: only 8 % of the new breaks lie within 2 m of an edge that exists only with the flag, against 9 % of the kept
+breaks. **Side finding:** the product isobaths depend on the triangulation, not only on the chart geometry.
+Collinear vertices on a constraint change the surface far from the line; this belongs to #228 (placement laws).
+**Rule from this:** judge the flag against the chord control, not against the run without it.
 Not measured yet: hidden-isobath sites with the flag, and the confidence field near the new vertices.
 
 **Old / new.** Old: source isobaths are always the charted polylines. New: the same by default; curves with the
