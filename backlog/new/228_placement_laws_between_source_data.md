@@ -83,3 +83,30 @@ unexcused product breaks by −55 … +75 per chart (US3EC08M 609 → 664, NO5E1
 the band up to the neighbouring isobaths. Experiment 1 should hold the constraint vertices fixed
 across variants, or report this spread as its noise floor.
 
+## First experiment and finding (2026-12-19)
+
+Opt-in `--sched-placement-law` modes 1–5 implement the pre-registered arms and the #232 cavity-overlap
+criterion (details, commands, full tables and worst-site coordinates in `backlog/glm/228/LEDGER.md`).
+Measured on GR4APP12 product x-ray (4096 points), GR4APP12 hidden 100 m (32768) and JP44 hidden 10 m
+(16384), equal point count per arm, constraint vertices and surface flags identical.
+
+- Pure shape ranking (modes 1 isotropic, 2 anisotropic along isobaths with aspect 4, 3 cavity overlap)
+  loses badly on hidden-isobath positions: GR4 hidden `unexc50` 2 → 11–19 and `ref→rec` mean 75.7 →
+  91–128.7 m; JP44 hidden `unexc50` 1 → 4–10 and max turn 76.5 → 97.9–173.6°, worst at the pinned
+  exact-level sounding `(9817,14057)` for anisotropic and at the #223 check corner for isotropic/cavity.
+  On the product x-ray cavity overlap is the least bad (9 227 vs 9 498 unexcused, −15 loops), but it
+  doubles near-degenerate level segments (857 → 2 484) and worsens triangle slivers; the win is small
+  and inside/near the #231 vertex-count noise floor.
+- **Broken stage found:** the loss is mainly the replaced ranking (height gain → shape violation), not
+  the shape point itself. Hybrid modes 4/5 keep the #161/#204 height gate/order and only choose the
+  interior point of the selected face by the law: x-ray 9 494/9 491 (unchanged), GR4 hidden `unexc50=2`
+  for mode 5 (`recon_br` 96.6 vs 93.3 m), JP44 `recon_br` 143.6/537.6 (base 144.4/520.8). The remaining
+  failure is moving points on exact-level sounding plateau faces (new 135° corners at
+  `(10136,14784)` / `(10137,14783)`), which belongs to #232's forced-insertion trigger.
+- **Candidate law:** height/strip-spanning priority chooses the face; a chart-derived graded shape law
+  (small at isobath/sounding source spacing, growing by `placementGrade` to half strip width; isotropic
+  or cavity-overlap point) chooses only the position inside that face; keep the centroid on exact-level
+  plateau faces until #232. Nothing is promoted; default remains #161. C1 arm waits on #229.
+- #151 invariants 0/0 on every law in the new unit test and on every product x-ray run; closed JP44
+  10 m loops stayed 0.
+

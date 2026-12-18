@@ -1020,3 +1020,47 @@ LL_TEST(insert_scheduler_need_gain_unstarves_a_zero_benefit_face)
   REQUIRE(firstWeak.size() == 1);
   CHECK(identityOf(firstWeak[0]) == kP);
 }
+
+// #228 experimental placement laws: deterministic, originals exact, brackets and constraints kept,
+// and the product isobath invariants (#151) hold on the refined surface for all three opt-in modes.
+LL_TEST(insert_scheduler_placement_laws_deterministic_and_invariant)
+{
+  const SparseChart chart = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");
+  const CdtInput in = cdtInputFromChart(chart);
+  const std::vector<double> levels = densifiedLevels(chart, DensifyParams{});
+  for (const int law : {1, 2, 3, 4, 5})
+  {
+    const auto run = [&]()
+    {
+      SchedulerParams params;
+      params.budget = 80;
+      params.placementLaw = law;
+      ChartEvidence evidence(chart, in, params);
+      return std::make_unique<InsertScheduler>(in, evidence.sources(), chart, params);
+    };
+    std::unique_ptr<InsertScheduler> a = run();
+    std::unique_ptr<InsertScheduler> b = run();
+    a->run();
+    b->run();
+    CHECK(a->stats().inserted >= 1);
+    CHECK(sameAudit(a->audit(), b->audit()));
+    CHECK(a->input().nodes == b->input().nodes && a->input().depth == b->input().depth);
+    CHECK(sameMesh(a->mesh(), b->mesh()));
+    checkOriginalsExact(*a, in);
+    checkBrackets(a->audit());
+    checkTopology(*a, in);
+    const TinField tin = a->tin();
+    const std::vector<IsoLevel> isos =
+        densifyAdaptive(tin, chart.scaleX, DensifyParams{}, levels, landFaceMask(tin, chart));
+    const IsobathInvariantStats iso = checkIsobathInvariants(tin, chart, isos);
+    CHECK(iso.danglingInteriorEnds == 0);
+    CHECK(iso.isobathOnLand == 0);
+    // The default mode must be untouched by the new fields.
+    SchedulerParams off;
+    off.budget = 80;
+    ChartEvidence offEvidence(chart, in, off);
+    InsertScheduler frozen(in, offEvidence.sources(), chart, off);
+    frozen.run();
+    CHECK(frozen.stats().inserted >= 1);
+  }
+}

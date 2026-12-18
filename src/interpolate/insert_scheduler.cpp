@@ -192,6 +192,12 @@ void InsertScheduler::refuseAt(const Proposal &proposal, InsertKind kind, int fa
 // positive-benefit one on the chart. With `needGain == 0` this is exactly the measured defect (#161).
 double InsertScheduler::rankOf(const InsertCandidate &cand) const
 {
+  if (params_.placementLaw >= 1 && params_.placementLaw <= 3)
+  {
+    // #228: pure shape-law candidates carry their shape/size violation in priority; closed-pocket seeds
+    // keep their height benefit metric. Modes 4/5 keep the height-evidence ordering (#161/#204).
+    return cand.kind == InsertKind::ClosedPocket ? cand.benefitM : cand.priority;
+  }
   if (!(params_.needGain > 0.0))
   {
     return cand.benefitM;

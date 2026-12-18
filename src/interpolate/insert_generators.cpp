@@ -1,16 +1,20 @@
 #include "interpolate/insert_generators.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstdint>
 #include <limits>
 #include <memory>
 #include <optional>
+#include <set>
 #include <utility>
 #include <vector>
 
 #include "chart_ops.h"
 #include "geomorph/contour_graph.h"
 #include "geomorph/segment_index.h"
+#include "grid.h"
 #include "interpolate/closed_contour_guide.h"
 #include "interpolate/depare_index.h"
 #include "interpolate/hormann_profile.h"
@@ -103,6 +107,9 @@ struct ChartEvidence::State
   double sndSpacingM;                           // median cartographic sounding spacing (world m)
   std::shared_ptr<const SourceSpacing> spacing; // #231 --sched-local-scale: local source spacing, else null
   strip_detail::SoundingGrid soundings;
+  std::vector<std::pair<Point, Point>> contourSegs; // all chart isobath segments, for the #228 source-distance field
+  SegmentIndex contourIndex;
+  strip_detail::SoundingGrid lawSoundings; // coarser sounding grid for the #228 distance query
   std::optional<DepareIndex> depare;
   std::vector<StripPowerCal> powerCal;
   EvidenceStats stats;
@@ -114,6 +121,7 @@ struct ChartEvidence::State
         params(p), linkM(medianLinkM(scaleInput(chart_, in), quant)),
         sndSpacingM(medianSoundingSpacingM(chart.soundings, quant)),
         soundings(chart.soundings, quant, std::max(1.0, std::max(linkM, 0.25 * sndSpacingM))),
+        lawSoundings(chart_.soundings, quant, std::max(1.0, std::max(linkM, sndSpacingM))),
         depare(
             [&]() -> std::optional<DepareIndex>
             {
@@ -126,6 +134,29 @@ struct ChartEvidence::State
     {
       spacing = buildSourceSpacing(chart_);
     }
+    loadContourIndex(chart_, in);
+  }
+
+  void loadContourIndex(const SparseChart &chart_, const CdtInput &in)
+  {
+    for (const Contour &c : chart_.contours)
+    {
+      for (const Segment &seg : c.segments)
+      {
+        contourSegs.push_back({seg.a, seg.b});
+      }
+    }
+    if (contourSegs.empty())
+    {
+      for (const ConstraintSegment &cs : in.constraints)
+      {
+        if (!cs.wall)
+        {
+          contourSegs.push_back({in.nodes[static_cast<std::size_t>(cs.u)], in.nodes[static_cast<std::size_t>(cs.v)]});
+        }
+      }
+    }
+    contourIndex.build(contourSegs);
   }
 
   // The link scale at p: the source chart's local spacing under --sched-local-scale, else the global link.
@@ -160,10 +191,584 @@ Proposal proposalOf(const InsertCandidate &cand)
   return out;
 }
 
-// Need of one face: its integer centroid, strictly inside. i1 < 0 = no bracketing pair.
-std::optional<Need> measureNeed(const ChartEvidence::State &s, const P1Triangle &tri, int i1, int i2)
+// --- #228 experimental placement laws ---------------------------------------------------------------
+//
+// A law read from the chart's own quantities: target edge length grows from the local source spacing
+// (contour link / local TIN spacing, capped by sounding spacing) outward from the nearest contour or
+// sounding, up to half the local strip width. Law 1 measures triangles in an isotropic metric; law 2
+// stretches the target along the nearest isobath tangent (small physical angles allowed, max angle
+// bounded). Both rank faces by the worst size/shape violation in that metric and choose the interior
+// grid point whose three children have the best metric angles. Law 3 chooses the point whose
+// Bowyer-Watson cavity destroys the most thin circumcircles (#232); modes 4/5 keep the height ordering
+// and use the same point laws inside faces selected by #161/#204.
+
+constexpr double kLawPi = 3.14159265358979323846;
+constexpr double kLawMinMetricAngleDeg = 20.0;
+
+struct LawScale
 {
-  const Point p = centroid(tri);
+  double h = 1.0;  // cross-strip target edge length (world m)
+  double tx = 1.0; // nearest-isobath tangent unit vector in world coordinates
+  double ty = 0.0;
+  double dSource = 0.0;
+  bool hasTangent = false;
+};
+
+void setNearestTangent(const ChartEvidence::State &s, std::size_t segId, LawScale &out)
+{
+  if (segId >= s.contourSegs.size())
+  {
+    return;
+  }
+  const auto &seg = s.contourSegs[segId];
+  const double ax = s.quant.toWorldX(seg.first.x);
+  const double ay = s.quant.toWorldY(seg.first.y);
+  const double bx = s.quant.toWorldX(seg.second.x);
+  const double by = s.quant.toWorldY(seg.second.y);
+  const double len = std::hypot(bx - ax, by - ay);
+  if (len > 0.0)
+  {
+    out.tx = (bx - ax) / len;
+    out.ty = (by - ay) / len;
+    out.hasTangent = true;
+  }
+}
+
+double contourDistanceAt(const ChartEvidence::State &s, const Point &p, LawScale &out)
+{
+  std::array<double, 2> near{};
+  std::size_t segId = 0;
+  if (s.contourIndex.empty() ||
+      !s.contourIndex.nearestWithId({static_cast<double>(p.x), static_cast<double>(p.y)}, near, segId))
+  {
+    return std::numeric_limits<double>::infinity();
+  }
+  setNearestTangent(s, segId, out);
+  return strip_detail::worldLen(s.quant, static_cast<double>(p.x) - near[0], static_cast<double>(p.y) - near[1]);
+}
+
+double lawBaseSize(const ChartEvidence::State &s, const Point &p)
+{
+  double hBase = s.linkAt(p);
+  if (!(hBase > 0.0))
+  {
+    hBase = 1.0;
+  }
+  if (s.sndSpacingM > 0.0)
+  {
+    hBase = std::min(hBase, s.sndSpacingM);
+  }
+  return hBase;
+}
+
+LawScale lawScaleAt(const ChartEvidence::State &s, const Point &p, double widthM)
+{
+  LawScale out;
+  const double dContour = contourDistanceAt(s, p, out);
+  const double hBase = lawBaseSize(s, p);
+  const double cap = widthM > 0.0 ? std::max(hBase, 0.5 * widthM) : 2.0 * hBase;
+  const double grade = std::max(0.0, s.params.placementGrade);
+  const double dMax = grade > 0.0 ? std::max(0.0, (cap - hBase) / grade) : 0.0;
+  double dSnd = std::numeric_limits<double>::infinity();
+  if (dMax > 0.0 && !s.lawSoundings.empty())
+  {
+    dSnd = s.lawSoundings.nearestWithinM(p, dMax);
+  }
+  double d = std::min(dContour, dSnd);
+  if (!std::isfinite(d) || d > dMax)
+  {
+    d = dMax;
+  }
+  out.dSource = d;
+  out.h = std::min(cap, hBase + grade * d);
+  return out;
+}
+
+struct LawFrame
+{
+  double x0 = 0.0;
+  double y0 = 0.0;
+  double tx = 1.0;
+  double ty = 0.0;
+  double hN = 1.0;
+  double hT = 1.0;
+};
+
+std::array<double, 2> lawMetricPoint(const Point &p, const LawFrame &f, const Quantizer &q)
+{
+  const double dx = q.toWorldX(p.x) - f.x0;
+  const double dy = q.toWorldY(p.y) - f.y0;
+  return {(dx * f.tx + dy * f.ty) / f.hT, (-dx * f.ty + dy * f.tx) / f.hN};
+}
+
+struct LawShape
+{
+  double minAngle = 0.0;
+  double maxAngle = 180.0;
+  double maxEdge = 0.0;
+};
+
+double lawAngleDeg(double u, double v, double opp)
+{
+  const double den = 2.0 * u * v;
+  if (!(den > 0.0))
+  {
+    return 0.0;
+  }
+  const double c = std::clamp((u * u + v * v - opp * opp) / den, -1.0, 1.0);
+  return std::acos(c) * (180.0 / kLawPi);
+}
+
+LawShape lawShape(const Point &a, const Point &b, const Point &c, const LawFrame &f, const Quantizer &q)
+{
+  const std::array<double, 2> A = lawMetricPoint(a, f, q);
+  const std::array<double, 2> B = lawMetricPoint(b, f, q);
+  const std::array<double, 2> C = lawMetricPoint(c, f, q);
+  const double ab = std::hypot(A[0] - B[0], A[1] - B[1]);
+  const double bc = std::hypot(B[0] - C[0], B[1] - C[1]);
+  const double ca = std::hypot(C[0] - A[0], C[1] - A[1]);
+  LawShape out;
+  out.maxEdge = std::max({ab, bc, ca});
+  if (ab <= 0.0 || bc <= 0.0 || ca <= 0.0)
+  {
+    out.minAngle = 0.0;
+    out.maxAngle = 180.0;
+    return out;
+  }
+  const double a0 = lawAngleDeg(ab, ca, bc);
+  const double a1 = lawAngleDeg(ab, bc, ca);
+  const double a2 = lawAngleDeg(bc, ca, ab);
+  out.minAngle = std::min({a0, a1, a2});
+  out.maxAngle = std::max({a0, a1, a2});
+  return out;
+}
+
+struct LawEval
+{
+  bool eligible = false;
+  double rank = 0.0;
+  double h = 0.0;
+  double spacingM = 0.0;
+  LawFrame frame;
+};
+
+LawEval evaluateLawFace(const ChartEvidence::State &s, const P1Triangle &tri, const Point &pRef, double widthM)
+{
+  LawEval out;
+  const LawScale scale = lawScaleAt(s, pRef, widthM);
+  const double aspect = s.params.placementLaw == 2 ? std::max(1.0, s.params.placementAspect) : 1.0;
+  out.h = scale.h;
+  out.frame =
+      LawFrame{s.quant.toWorldX(pRef.x), s.quant.toWorldY(pRef.y), scale.tx, scale.ty, scale.h, aspect * scale.h};
+  const LawShape shape = lawShape(tri.a, tri.b, tri.c, out.frame, s.quant);
+  const double angleBound = std::max(60.0, s.params.placementAngleDeg);
+  double angleBad = 1.0;
+  if (shape.maxAngle > angleBound)
+  {
+    angleBad = std::max(angleBad, shape.maxAngle / angleBound);
+  }
+  if (shape.minAngle < kLawMinMetricAngleDeg)
+  {
+    angleBad = std::max(angleBad, kLawMinMetricAngleDeg / std::max(shape.minAngle, 1e-6));
+  }
+  const double sizeBad = shape.maxEdge;
+  out.rank = std::max(sizeBad, angleBad);
+  out.eligible = sizeBad > 1.0 + 1e-6 || angleBad > 1.0 + 1e-6;
+  out.spacingM = localSpacingM(widthM, s.linkAt(pRef), s.params);
+  if (s.sndSpacingM > 0.0)
+  {
+    out.spacingM = std::min(out.spacingM, s.params.spacingLinkFactor * s.sndSpacingM);
+  }
+  return out;
+}
+
+struct LawGeom
+{
+  double ax = 0.0, ay = 0.0, bx = 0.0, by = 0.0, cx = 0.0, cy = 0.0;
+  double ix = 0.0, iy = 0.0, ccx = 0.0, ccy = 0.0;
+  bool ok = false;
+  bool haveCircum = false;
+};
+
+void fillLawCircumcenter(LawGeom &g)
+{
+  const double ux = g.bx - g.ax;
+  const double uy = g.by - g.ay;
+  const double wx = g.cx - g.ax;
+  const double wy = g.cy - g.ay;
+  const double d = 2.0 * (ux * wy - uy * wx);
+  g.ccx = g.ax;
+  g.ccy = g.ay;
+  if (std::fabs(d) <= 1e-12)
+  {
+    return;
+  }
+  const double u2 = ux * ux + uy * uy;
+  const double w2 = wx * wx + wy * wy;
+  g.ccx = g.ax + (u2 * wy - w2 * uy) / d;
+  g.ccy = g.ay + (ux * w2 - wx * u2) / d;
+  g.haveCircum = true;
+}
+
+LawGeom lawGeom(const P1Triangle &tri, const Quantizer &q)
+{
+  LawGeom g;
+  g.ax = q.toWorldX(tri.a.x);
+  g.ay = q.toWorldY(tri.a.y);
+  g.bx = q.toWorldX(tri.b.x);
+  g.by = q.toWorldY(tri.b.y);
+  g.cx = q.toWorldX(tri.c.x);
+  g.cy = q.toWorldY(tri.c.y);
+  const double lab = std::hypot(g.bx - g.ax, g.by - g.ay);
+  const double lbc = std::hypot(g.cx - g.bx, g.cy - g.by);
+  const double lca = std::hypot(g.ax - g.cx, g.ay - g.cy);
+  const double sumLen = lab + lbc + lca;
+  if (!(sumLen > 0.0))
+  {
+    return g;
+  }
+  g.ok = true;
+  g.ix = (lbc * g.ax + lca * g.bx + lab * g.cx) / sumLen;
+  g.iy = (lbc * g.ay + lca * g.by + lab * g.cy) / sumLen;
+  fillLawCircumcenter(g);
+  return g;
+}
+
+void appendLawCoreCandidates(std::vector<std::pair<double, double>> &cand, const LawGeom &g)
+{
+  const double mx = (g.ax + g.bx + g.cx) / 3.0;
+  const double my = (g.ay + g.by + g.cy) / 3.0;
+  cand.push_back({mx, my});
+  cand.push_back({g.ix, g.iy});
+  if (!g.haveCircum)
+  {
+    return;
+  }
+  cand.push_back({g.ccx, g.ccy});
+  cand.push_back({g.ax + g.bx + g.cx - 2.0 * g.ccx, g.ay + g.by + g.cy - 2.0 * g.ccy});
+  cand.push_back({(g.ix + g.ccx) / 2.0, (g.iy + g.ccy) / 2.0});
+  cand.push_back({(g.ix + g.ccx * 2.0) / 3.0, (g.iy + g.ccy * 2.0) / 3.0});
+  cand.push_back({(mx + g.ccx) / 2.0, (my + g.ccy) / 2.0});
+}
+
+void appendCavityEdgeForI(std::vector<std::pair<double, double>> &cand, const LawGeom &g, int i)
+{
+  const double px[3] = {g.ax, g.bx, g.cx};
+  const double py[3] = {g.ay, g.by, g.cy};
+  const int j = (i + 1) % 3;
+  const int k = (i + 2) % 3;
+  for (const double f : {0.1, 0.25, 0.5, 0.75, 0.9})
+  {
+    cand.push_back({px[i] + f * (px[k] - px[i]), py[i] + f * (py[k] - py[i])});
+    cand.push_back({px[i] + f * (px[j] - px[i]), py[i] + f * (py[j] - py[i])});
+    cand.push_back({px[i] + 0.5 * f * (px[j] + px[k] - 2.0 * px[i]), py[i] + 0.5 * f * (py[j] + py[k] - 2.0 * py[i])});
+  }
+}
+
+void appendLawEdgeCandidates(std::vector<std::pair<double, double>> &cand, const LawGeom &g, bool cavityExtras)
+{
+  const double px[3] = {g.ax, g.bx, g.cx};
+  const double py[3] = {g.ay, g.by, g.cy};
+  const double mx = (g.ax + g.bx + g.cx) / 3.0;
+  const double my = (g.ay + g.by + g.cy) / 3.0;
+  for (int i = 0; i < 3; ++i)
+  {
+    const int j = (i + 1) % 3;
+    const int k = (i + 2) % 3;
+    if (cavityExtras)
+    {
+      appendCavityEdgeForI(cand, g, i);
+    }
+    const double ex = (px[i] + px[j]) / 2.0;
+    const double ey = (py[i] + py[j]) / 2.0;
+    for (const double alpha : {0.25, 0.5, 0.75})
+    {
+      cand.push_back({ex + alpha * (g.ix - ex), ey + alpha * (g.iy - ey)});
+      cand.push_back({ex + alpha * (mx - ex), ey + alpha * (my - ey)});
+      cand.push_back({ex + alpha * (px[k] - ex), ey + alpha * (py[k] - ey)});
+    }
+    cand.push_back({px[i] + 0.5 * (g.ix - px[i]), py[i] + 0.5 * (g.iy - py[i])});
+    cand.push_back({px[i] + 0.5 * (mx - px[i]), py[i] + 0.5 * (my - py[i])});
+  }
+}
+
+std::vector<std::pair<double, double>> lawCandidates(const LawGeom &g, bool cavityExtras)
+{
+  std::vector<std::pair<double, double>> cand;
+  appendLawCoreCandidates(cand, g);
+  appendLawEdgeCandidates(cand, g, cavityExtras);
+  return cand;
+}
+
+bool gridPointSafe(const Quantizer &q, double wx, double wy)
+{
+  const double gx = (wx - q.originX()) * q.scaleX();
+  const double gy = (wy - q.originY()) * q.scaleY();
+  return std::isfinite(wx) && std::isfinite(wy) && std::fabs(gx) <= static_cast<double>(kGridMax) - 2.0 &&
+         std::fabs(gy) <= static_cast<double>(kGridMax) - 2.0;
+}
+
+bool lawPointUsable(const P1Triangle &tri, const Point &p, const LawEval &law, const Quantizer &q)
+{
+  if (!strictlyInsideTriangle(tri.a, tri.b, tri.c, p))
+  {
+    return false;
+  }
+  if (!(law.spacingM > 0.0))
+  {
+    return true;
+  }
+  const double dmin = std::min({strip_detail::worldLen(q, p.x - tri.a.x, p.y - tri.a.y),
+                                strip_detail::worldLen(q, p.x - tri.b.x, p.y - tri.b.y),
+                                strip_detail::worldLen(q, p.x - tri.c.x, p.y - tri.c.y)});
+  return dmin >= law.spacingM;
+}
+
+struct LawChildScore
+{
+  double worstMax = 1e300;
+  double worstMin = -1e300;
+  double sumMax = 1e300;
+};
+
+LawChildScore lawChildScore(const Point &p, const P1Triangle &tri, const LawEval &law, const Quantizer &q)
+{
+  const LawShape s1 = lawShape(p, tri.a, tri.b, law.frame, q);
+  const LawShape s2 = lawShape(p, tri.b, tri.c, law.frame, q);
+  const LawShape s3 = lawShape(p, tri.c, tri.a, law.frame, q);
+  LawChildScore out;
+  out.worstMax = std::max({s1.maxAngle, s2.maxAngle, s3.maxAngle});
+  out.worstMin = std::min({s1.minAngle, s2.minAngle, s3.minAngle});
+  out.sumMax = s1.maxAngle + s2.maxAngle + s3.maxAngle;
+  return out;
+}
+
+bool betterLawScore(const LawChildScore &a, const Point &pa, const LawChildScore &b, const Point &pb)
+{
+  constexpr double eps = 1e-9;
+  if (a.worstMax < b.worstMax - eps)
+  {
+    return true;
+  }
+  if (std::fabs(a.worstMax - b.worstMax) > eps)
+  {
+    return false;
+  }
+  if (a.worstMin > b.worstMin + eps)
+  {
+    return true;
+  }
+  if (std::fabs(a.worstMin - b.worstMin) > eps)
+  {
+    return false;
+  }
+  if (a.sumMax < b.sumMax - eps)
+  {
+    return true;
+  }
+  if (std::fabs(a.sumMax - b.sumMax) > eps)
+  {
+    return false;
+  }
+  return pa.x < pb.x || (pa.x == pb.x && pa.y < pb.y);
+}
+
+struct LawSearch
+{
+  const ChartEvidence::State &s;
+  const P1Triangle &tri;
+  const LawEval &law;
+  std::set<std::pair<std::int64_t, std::int64_t>> seen;
+
+  bool gridPoint(const std::pair<double, double> &candP, Point &p)
+  {
+    if (!gridPointSafe(s.quant, candP.first, candP.second))
+    {
+      return false;
+    }
+    p = s.quant.toGrid(candP.first, candP.second);
+    return seen.insert({p.x, p.y}).second && lawPointUsable(tri, p, law, s.quant);
+  }
+};
+
+std::optional<Point> chooseLawPoint(const ChartEvidence::State &s, const P1Triangle &tri, const LawEval &law)
+{
+  const LawGeom g = lawGeom(tri, s.quant);
+  if (!g.ok)
+  {
+    return std::nullopt;
+  }
+  LawSearch search{s, tri, law, {}};
+  std::optional<Point> best;
+  LawChildScore bestScore;
+  for (const auto &candP : lawCandidates(g, false))
+  {
+    Point p;
+    if (!search.gridPoint(candP, p))
+    {
+      continue;
+    }
+    const LawChildScore score = lawChildScore(p, tri, law, s.quant);
+    if (!best.has_value() || betterLawScore(score, p, bestScore, *best))
+    {
+      best = p;
+      bestScore = score;
+    }
+  }
+  return best;
+}
+
+// Law 3 (#232 author criterion): put the point where one insertion destroys the most thin triangles.
+// A new point destroys exactly the faces whose circumcircles contain it (the Bowyer-Watson cavity);
+// among the interior candidate points of a bad face, prefer the one whose overlapping bad-face
+// circumcircles carry the largest narrowness weight, breaking ties by the best child metric angles.
+struct CavityFace
+{
+  Point a;
+  Point b;
+  Point c;
+  double weight = 0.0;
+};
+
+double narrowWeight(const Point &a, const Point &b, const Point &c, const Quantizer &q)
+{
+  const LawFrame iso{0.0, 0.0, 1.0, 0.0, 1.0, 1.0};
+  const LawShape shape = lawShape(a, b, c, iso, q);
+  const double obtuse = std::max(0.0, (shape.maxAngle - 90.0) / 90.0);
+  const double sharp = std::max(0.0, 1.0 - shape.minAngle / 60.0);
+  return obtuse + sharp;
+}
+
+std::set<int> neighbourhoodFaces(const LiveCdt &tin, const Triangle &face)
+{
+  std::set<int> verts;
+  const int corners[3] = {face.a, face.b, face.c};
+  for (int v : corners)
+  {
+    verts.insert(v);
+    for (int w : tin.ringVertices(v))
+    {
+      verts.insert(w);
+    }
+  }
+  std::set<int> faces;
+  for (int v : verts)
+  {
+    for (int f : tin.incidentFaces(v))
+    {
+      faces.insert(f);
+    }
+  }
+  return faces;
+}
+
+std::vector<CavityFace> cavityNeighbourhood(const ChartEvidence::State &s, const LiveCdt &tin, const Triangle &face)
+{
+  const std::set<int> faces = neighbourhoodFaces(tin, face);
+  std::vector<CavityFace> out;
+  out.reserve(faces.size());
+  for (int f : faces)
+  {
+    const Triangle t = tin.face(f);
+    const Point a = tin.vertex(t.a);
+    const Point b = tin.vertex(t.b);
+    const Point c = tin.vertex(t.c);
+    const double w = narrowWeight(a, b, c, s.quant);
+    if (w > 0.0)
+    {
+      out.push_back(CavityFace{a, b, c, w});
+    }
+  }
+  return out;
+}
+
+bool insideCircumcircle(const Point &a, const Point &b, const Point &c, const Point &p)
+{
+  const int o = orient2d(a, b, c);
+  if (o > 0)
+  {
+    return inCircle(a, b, c, p) > 0;
+  }
+  if (o < 0)
+  {
+    return inCircle(b, a, c, p) > 0;
+  }
+  return false;
+}
+
+double cavityDestroyed(const std::vector<CavityFace> &cav, const Point &p)
+{
+  double destroyed = 0.0;
+  for (const CavityFace &cf : cav)
+  {
+    if (insideCircumcircle(cf.a, cf.b, cf.c, p))
+    {
+      destroyed += cf.weight;
+    }
+  }
+  return destroyed;
+}
+
+struct CavityScore
+{
+  double destroyed = -1.0;
+  LawChildScore shape;
+  Point p;
+};
+
+bool betterCavityScore(const CavityScore &a, const CavityScore &b)
+{
+  constexpr double eps = 1e-9;
+  if (a.destroyed > b.destroyed + eps)
+  {
+    return true;
+  }
+  if (std::fabs(a.destroyed - b.destroyed) > eps)
+  {
+    return false;
+  }
+  return betterLawScore(a.shape, a.p, b.shape, b.p);
+}
+
+std::optional<Point> chooseCavityPoint(const ChartEvidence::State &s, const P1Triangle &tri, const LawEval &law,
+                                       const std::vector<CavityFace> &cav)
+{
+  const LawGeom g = lawGeom(tri, s.quant);
+  if (!g.ok)
+  {
+    return std::nullopt;
+  }
+  LawSearch search{s, tri, law, {}};
+  std::optional<CavityScore> best;
+  for (const auto &candP : lawCandidates(g, true))
+  {
+    Point p;
+    if (!search.gridPoint(candP, p))
+    {
+      continue;
+    }
+    CavityScore score{cavityDestroyed(cav, p), lawChildScore(p, tri, law, s.quant), p};
+    if (!best.has_value() || betterCavityScore(score, *best))
+    {
+      best = score;
+    }
+  }
+  return best.has_value() ? std::optional<Point>(best->p) : std::nullopt;
+}
+
+std::optional<Point> choosePlacementPoint(const ChartEvidence::State &s, const LiveCdt &tin, int face,
+                                          const P1Triangle &tri, const LawEval &law)
+{
+  if (s.params.placementLaw == 3 || s.params.placementLaw == 5)
+  {
+    return chooseCavityPoint(s, tri, law, cavityNeighbourhood(s, tin, tin.face(face)));
+  }
+  return chooseLawPoint(s, tri, law);
+}
+
+// Need of one face at an explicit interior point. i1 < 0 = no bracketing pair.
+std::optional<Need> measureNeedAt(const ChartEvidence::State &s, const P1Triangle &tri, int i1, int i2, const Point &p)
+{
   if (!strictlyInsideTriangle(tri.a, tri.b, tri.c, p))
   {
     return std::nullopt;
@@ -178,6 +783,12 @@ std::optional<Need> measureNeed(const ChartEvidence::State &s, const P1Triangle 
   need.meanEdgeM = triMeanEdgeM(tri.a, tri.b, tri.c, s.quant);
   need.ratio = oversizeRatio(need.meanEdgeM, need.widthM, s.linkAt(p), s.params);
   return need;
+}
+
+// Need of one face: its integer centroid, strictly inside. i1 < 0 = no bracketing pair.
+std::optional<Need> measureNeed(const ChartEvidence::State &s, const P1Triangle &tri, int i1, int i2)
+{
+  return measureNeedAt(s, tri, i1, i2, centroid(tri));
 }
 
 // Candidate shell both sources fill: owner identity, metric payload and spacing. Height is the source's.
@@ -376,6 +987,100 @@ void applyProfileSpanHeight(ChartEvidence::State &s, int i1, const P1Triangle &t
   cand.benefitM = isobathDefectM2(cand.point.z - zP1, need.widthM, need.gapM, need.meanEdgeM);
 }
 
+struct CoarseFaceCtx
+{
+  ChartEvidence::State &s;
+  const LiveCdt &tin;
+  int face = -1;
+  const P1Triangle &tri;
+  int rung = -1;
+};
+
+InsertCandidate finishCoarse(const CoarseFaceCtx &c, const Need &need, const LawEval *law)
+{
+  InsertCandidate cand = startCandidate(c.s, c.tin, c.face, need);
+  if (law != nullptr)
+  {
+    cand.priority = law->rank;
+    cand.targetM = law->h;
+    cand.spacingM = law->spacingM;
+  }
+  cand.bracketLo = std::min({c.tri.za, c.tri.zb, c.tri.zc});
+  cand.bracketHi = std::max({c.tri.za, c.tri.zb, c.tri.zc});
+  cand.point.z = std::clamp(baryDepth(c.tri, cand.point.p), cand.bracketLo, cand.bracketHi);
+  if (c.s.params.profileSpanning && static_cast<std::size_t>(c.rung) < c.s.powerCal.size())
+  {
+    applyProfileSpanHeight(c.s, c.rung, c.tri, need, cand);
+  }
+  return cand;
+}
+
+std::optional<std::pair<LawEval, int>> evaluateCoarseLaw(const ChartEvidence::State &s, const P1Triangle &tri)
+{
+  // #228: a law face is chosen by its triangle metric, not the legacy link gate; height evidence
+  // stays the same (P1 plus the calibrated strip profile when the face spans a charted rung pair).
+  const Point p = centroid(tri);
+  const int i1 = rungPairAt(s.ll, baryDepth(tri, p));
+  if (i1 < 0)
+  {
+    return std::nullopt;
+  }
+  const double widthC = stripWidthM(s.ll, i1, i1 + 1, p, s.quant);
+  if (!(widthC > 0.0))
+  {
+    return std::nullopt;
+  }
+  const LawEval law = evaluateLawFace(s, tri, p, widthC);
+  if (!law.eligible)
+  {
+    return std::nullopt;
+  }
+  return std::make_pair(law, i1);
+}
+
+std::optional<InsertCandidate> proposeCoarseLaw(ChartEvidence::State &s, const LiveCdt &tin, int face,
+                                                const P1Triangle &tri)
+{
+  const std::optional<std::pair<LawEval, int>> lawRung = evaluateCoarseLaw(s, tri);
+  if (!lawRung.has_value())
+  {
+    return std::nullopt;
+  }
+  const LawEval &law = lawRung->first;
+  const int i1 = lawRung->second;
+  const std::optional<Point> lawPoint = choosePlacementPoint(s, tin, face, tri, law);
+  if (!lawPoint.has_value())
+  {
+    return std::nullopt;
+  }
+  const std::optional<Need> need = measureNeedAt(s, tri, i1, i1 + 1, *lawPoint);
+  if (!need.has_value() || !(need->widthM > 0.0))
+  {
+    return std::nullopt;
+  }
+  const CoarseFaceCtx ctx{s, tin, face, tri, i1};
+  return finishCoarse(ctx, *need, &law);
+}
+
+Proposal proposeCoarseHybrid(const CoarseFaceCtx &ctx, const Need &baseNeed)
+{
+  // #228 hybrid: the height-evidence gate and ordering stay the #161/#204 ones; only the interior
+  // point of a selected face is chosen by the placement law (4 = Ruppert-type best angles, 5 = most
+  // destroyed thin circumcircles).
+  const LawEval law = evaluateLawFace(ctx.s, ctx.tri, centroid(ctx.tri), baseNeed.widthM);
+  const std::optional<Point> lawPoint = choosePlacementPoint(ctx.s, ctx.tin, ctx.face, ctx.tri, law);
+  if (!lawPoint.has_value())
+  {
+    return Proposal{};
+  }
+  const std::optional<Need> lawNeed = measureNeedAt(ctx.s, ctx.tri, ctx.rung, ctx.rung + 1, *lawPoint);
+  if (!lawNeed.has_value() || !(lawNeed->widthM > 0.0))
+  {
+    return Proposal{};
+  }
+  return proposalOf(finishCoarse(ctx, *lawNeed, nullptr));
+}
+
 // CoarseFace: a face coarser than its local target, including an oversized flat shelf face whose flatness
 // may be an artifact of missing degrees of freedom. Base height is barycentric P1 of the live
 // face. In the product allocation path `profileSpanning` replaces it with the sounding-calibrated Dean
@@ -387,6 +1092,11 @@ Proposal proposeCoarse(ChartEvidence::State &s, const LiveCdt &tin, int face)
 {
   const P1Triangle tri = tin.faceP1(face);
   const Point p = centroid(tri);
+  if (s.params.placementLaw >= 1 && s.params.placementLaw <= 3)
+  {
+    const std::optional<InsertCandidate> cand = proposeCoarseLaw(s, tin, face, tri);
+    return cand.has_value() ? proposalOf(*cand) : Proposal{};
+  }
   if (triMeanEdgeM(tri.a, tri.b, tri.c, s.quant) <= s.params.targetLinkFactor * s.linkAt(p))
   {
     return Proposal{};
@@ -397,15 +1107,12 @@ Proposal proposeCoarse(ChartEvidence::State &s, const LiveCdt &tin, int face)
   {
     return Proposal{};
   }
-  InsertCandidate cand = startCandidate(s, tin, face, *need);
-  cand.bracketLo = std::min({tri.za, tri.zb, tri.zc});
-  cand.bracketHi = std::max({tri.za, tri.zb, tri.zc});
-  cand.point.z = std::clamp(baryDepth(tri, cand.point.p), cand.bracketLo, cand.bracketHi);
-  if (s.params.profileSpanning && static_cast<std::size_t>(i1) < s.powerCal.size())
+  const CoarseFaceCtx ctx{s, tin, face, tri, i1};
+  if (s.params.placementLaw == 4 || s.params.placementLaw == 5)
   {
-    applyProfileSpanHeight(s, i1, tri, *need, cand);
+    return proposeCoarseHybrid(ctx, *need);
   }
-  return proposalOf(cand);
+  return proposalOf(finishCoarse(ctx, *need, nullptr));
 }
 
 // One strip bracket as a profile query: raw Hormann height between its rungs — rational-Hermite C1
@@ -567,6 +1274,65 @@ Proposal earCandidate(ChartEvidence::State &s, const LiveCdt &tin, int face, con
   return proposalOf(cand);
 }
 
+std::optional<LawEval> evaluateEarLaw(const ChartEvidence::State &s, const P1Triangle &tri, const Point &pC,
+                                      double widthC)
+{
+  const LawEval law = evaluateLawFace(s, tri, pC, widthC);
+  return law.eligible ? std::optional<LawEval>(law) : std::nullopt;
+}
+
+void applyEarLaw(Proposal &out, const LawEval &law)
+{
+  if (out.candidate.has_value())
+  {
+    out.candidate->priority = law.rank;
+    out.candidate->targetM = law.h;
+    out.candidate->spacingM = law.spacingM;
+  }
+}
+
+Proposal proposeEarLaw(ChartEvidence::State &s, const LiveCdt &tin, int face, const P1Triangle &tri, const Bracket &b)
+{
+  const Point pC = centroid(tri);
+  const double widthC = stripWidthM(s.ll, b.i1, b.i2, pC, s.quant);
+  if (!(widthC > 0.0))
+  {
+    return refusedAt(pC, RejectReason::NoScale);
+  }
+  const std::optional<LawEval> law = evaluateEarLaw(s, tri, pC, widthC);
+  if (!law.has_value())
+  {
+    return Proposal{};
+  }
+  const std::optional<Point> lawPoint = choosePlacementPoint(s, tin, face, tri, *law);
+  if (!lawPoint.has_value())
+  {
+    return Proposal{};
+  }
+  const std::optional<Need> need = measureNeedAt(s, tri, b.i1, b.i2, *lawPoint);
+  if (!need.has_value() || need->widthM <= 0.0)
+  {
+    return need.has_value() ? refusedAt(need->p, RejectReason::NoScale) : Proposal{};
+  }
+  Proposal out = earCandidate(s, tin, face, *need, b);
+  applyEarLaw(out, *law);
+  return out;
+}
+
+Proposal proposeEarDefault(ChartEvidence::State &s, const LiveCdt &tin, int face, const Bracket &b)
+{
+  const std::optional<Need> need = measureNeed(s, tin.faceP1(face), b.i1, b.i2);
+  if (!need.has_value())
+  {
+    return Proposal{};
+  }
+  if (need->widthM <= 0.0)
+  {
+    return refusedAt(need->p, RejectReason::NoScale); // a need the chart gives no local scale to score
+  }
+  return earCandidate(s, tin, face, *need, b);
+}
+
 // FlatEar: a flat face on a ladder rung whose pocket opens toward a neighbouring rung. Height = strip
 // profile of that rung pair, so the surface bends into the bend instead of bridging flat across it.
 // The benefit is the isobath-error area the bending removes; no size gate, as in the strip path.
@@ -582,16 +1348,11 @@ Proposal proposeEar(ChartEvidence::State &s, const LiveCdt &tin, int face)
   {
     return Proposal{};
   }
-  const std::optional<Need> need = measureNeed(s, tin.faceP1(face), b.i1, b.i2);
-  if (!need.has_value())
+  if (s.params.placementLaw >= 1 && s.params.placementLaw <= 3)
   {
-    return Proposal{};
+    return proposeEarLaw(s, tin, face, tin.faceP1(face), b);
   }
-  if (need->widthM <= 0.0)
-  {
-    return refusedAt(need->p, RejectReason::NoScale); // a need the chart gives no local scale to score
-  }
-  return earCandidate(s, tin, face, *need, b);
+  return proposeEarDefault(s, tin, face, b);
 }
 
 bool onSegmentExact(Point a, Point b, Point p)

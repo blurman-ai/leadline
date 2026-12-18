@@ -3519,3 +3519,30 @@ flag. **Rollback:** drop the flag if any #151 invariant fails with it, or if an 
 - So "curve ≈ off" and "chord worse than off" are findings about the instrument, not a verdict on the idea. A well-founded variant that does not beat off or naive means a broken stage between the idea and the metric (GEOMORPHOLOGY_METHODS §9.9). List those stages before writing a conclusion.
 
 **Next.** #231 is re-measured only after the placement laws (#228) and the relaxer are fixed.
+
+## 2026-12-19 — #228 Experiment 1: shape laws alone lose hidden-isobath quality; height-informed face choice is the stage to keep (opt-in research)
+
+**What was measured.** Opt-in `--sched-placement-law` modes 1 (graded isotropic), 2 (anisotropic along isobaths,
+aspect 4), 3 (Bowyer–Watson cavity overlap per #232), and diagnostic hybrids 4/5 (same point laws inside faces
+selected by the #161/#204 height ordering). Equal point count (4096 GR4APP12 x-ray; 32768 GR4APP12 hidden 100 m;
+16384 JP44 hidden 10 m), fixed constraint vertices, same flags/surface, P1/local-relax path. Details and tables in
+`backlog/glm/228/LEDGER.md`.
+
+**Result.** Pure shape ranking loses on hidden-isobath shape: GR4 hidden `unexc50` 2 → 11–19 and local `ref→rec`
+mean 75.7 → 91–128.7 m; JP44 hidden `unexc50` 1 → 4–10, max turn 76.5 → 97.9–173.6° (anisotropic folds at the
+pinned exact-level sounding `(9817,14057)`; isotropic/cavity at the #223 check corner). On the product x-ray
+cavity overlap is least bad (9 227 vs 9 498 unexcused, −15 loops) but doubles near-degenerate segments (857 → 2 484)
+and adds slivers<30; the win is small and near the #231 vertex-count noise floor (−55…+75). Hybrids 4/5 preserve
+x-ray (9 494/9 491) and GR4 hidden `unexc50=2` (mode 5, `recon_br` 96.6 vs 93.3 m), showing the lost stage is the
+ranking, not only the point position. Remaining JP44 failures are moved points on exact-level sounding plateau
+faces (new 135° corners), which belongs to #232.
+
+**Decision.** Do not promote shape-only laws or anisotropy. Candidate placement law: keep the #161/#204
+height/strip-spanning priority to choose the face; choose the point inside it by the chart-derived graded shape law
+(size from `min(local link/source spacing, sounding spacing)` growing by `placementGrade` to half strip width;
+isotropic or cavity overlap), keeping centroids on exact-level plateau faces until #232. Default unchanged (#161).
+C1 arm pending #229. New parameter fields are off-by-default; canonical surface hash moves only with the declared
+parameter set (`d28a17f12a4048f5`; tension unchanged `1ca5e29abb91d0cf`).
+
+**Old / new.** Old: centroid points, height-gain ranking. New: same by default; experimental modes opt-in only.
+**Rollback:** drop the experimental modes if any #151 invariant fails or if the default hash changes.

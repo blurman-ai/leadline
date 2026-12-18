@@ -103,6 +103,16 @@ struct SchedulerParams
   // collapses onto P1) had benefit 0 and therefore ranked behind every positive-benefit ear on the whole
   // chart, so the budget was spent before a coarse shelf face was ever popped.
   double needGain = 0.0;
+  // #228 EXPERIMENTAL (opt-in) placement law between source data, 0 = the frozen centroid scheduler.
+  // 1 = graded angle-bounded near-isotropic refinement (Ruppert-type: metric aspect 1);
+  // 2 = anisotropic refinement elongated along the nearest isobath (metric aspect > 1);
+  // 3 = Bowyer-Watson cavity overlap (#232) with shape ranking; 4/5 = same point choice as 1/3 but
+  // keeping the #161/#204 height-evidence face ordering. All grade target size from the local source
+  // spacing outward to half the local strip width; modes 1-3 rank faces by shape/size violation.
+  int placementLaw = 0;
+  double placementAngleDeg = 140.0; // max triangle angle bound in the law metric, degrees
+  double placementAspect = 4.0;     // law-2 target elongation along isobath / across strip
+  double placementGrade = 0.5;      // size growth per metre away from nearest contour or sounding
 };
 
 // Resolution score of a face: how far it exceeds the chart's own local scale.

@@ -537,3 +537,13 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
   - author: one median per chart is wrong, so a local source-TIN spacing was added (`--sched-local-scale`, opt-in).
 - Mistake recorded: "curve ≈ off" was first read as a verdict on the idea.
 - Result: no verdict until #228 and the relaxer are right.
+
+## 2026-12-19 — #228 placement laws Experiment 1
+
+- Time: about 3 h including opt-in laws 1–5, temporary angle census, and equal-budget runs on GR4APP12 x-ray,
+  GR4APP12 hidden 100 m and JP44 hidden 10 m.
+- Iterations: pure shape laws (isotropic, anisotropic, cavity overlap) lost hidden-isobath sites; diagnosed the
+  broken stage as replaced height ranking; added diagnostic hybrids keeping #161/#204 ranking (law 5 recovers
+  GR4 hidden `unexc50=2`, x-ray unchanged); JP44 plateau corners remain and go to #232.
+- Result: opt-in `--sched-placement-law` modes 1–5 in worktree/master candidate, default frozen, full tables in
+  `backlog/glm/228/LEDGER.md`; no promotion.
