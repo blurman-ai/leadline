@@ -547,3 +547,13 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
   GR4 hidden `unexc50=2`, x-ray unchanged); JP44 plateau corners remain and go to #232.
 - Result: opt-in `--sched-placement-law` modes 1–5 in worktree/master candidate, default frozen, full tables in
   `backlog/glm/228/LEDGER.md`; no promotion.
+
+## 2026-12-19 — #228 order-QP controls and post-loop height stabilization
+
+- Time: about 2.5 h including order controls, global QP implementation, tests and full re-measurement.
+- Iterations: final-mesh rebuild with forward/reverse/repeated local QP sweeps and global tension controls;
+  global tension QP arm; exposed free-depth sign dependence through `edgeBlendsThrough` and replaced it
+  with base-TIN P1 barrier signs; verified zero initial-state dependence; ran hidden and x-ray arms.
+- Result: opt-in `--sched-post-loop-height` in worktree, default off, modes 0–9 unchanged; placement law 9
+  remains mixed after height history is removed (GR4 h100 loss intrinsic, JP44/GR4 h30 parity), full tables
+  in `backlog/glm/228/ORDER_QP.md`; no promotion.
