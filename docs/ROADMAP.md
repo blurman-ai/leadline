@@ -22,6 +22,35 @@ lab hypotheses.
 error-driven placement and feature-labeling — separate hypotheses. They pass through testing + visual
 gate + kill-criterion before becoming part of product path.
 
+**Now (2026-12-18 — direction after the author decisions of 2026-12-18; supersedes the 2026-12-14 queue
+below).** The product default is `tension` (#170/#172); the text further down still calls it `canonical`
+and is out of date. Direction ([DECISIONS 2026-12-18](../DECISIONS.md)): free points go between the chart's
+own data by chart-derived spacing laws (#228), not on a regular grid; a smooth C1 path with a crease at
+source isobaths is an opt-in prototype (#229); overshoot is governed by the normals at the source data,
+chosen by geomorphological rules (#227); solver bounds and the clamp are a safety net.
+[ALGO_WIKI](ALGO_WIKI.md#relaxation-normals-and-placement--state-and-literature-map-2026-12-18) maps the code
+and the literature.
+
+Running threads — do not touch their files:
+- **#227** geomorphological normal rules — GLM idle run, worktree `.worktrees/glm-227`, branch `glm/227-normals`.
+- **#226** landform classifier — Devin session (`/home/localadm/flash-prompt-test`, region battery tools).
+
+**Next task — bring the backlog and the status documents in line with the current model.** Docs only, no
+`src/`; one worktree, markdown commits to `master`. Scope:
+1. Read every ticket in `backlog/new/` and `backlog/wip/` against BRIEF §1.1 (2026-12-14) and DECISIONS
+   2026-12-18 and give each one verdict with a one-line reason: keep as is, rewrite, merge into #227–#230,
+   park in `future/`, or close as superseded (move to `completed/` with the reason). Leave #217–#227 alone
+   (running threads). Stale `wip/` (#191 and #194, untouched since 2026-12-09) gets a verdict too.
+2. Collapse the dated queue documents in `backlog/` (`LAUNCH_2026-12-08.md`, `LAUNCH_2026-12-14.md`,
+   `HANDOFF_DISPATCHER_2026-12-15.md`, `EXECUTION_QUEUE.md`, `backlog_review.md`) into one current queue;
+   archive the rest with a pointer, delete nothing silently.
+3. Rewrite `STATUS.md` (last full refresh 2026-12-09) and the stage picture of this ROADMAP to the current
+   state: default, direction, open tickets grouped by direction, running threads.
+4. List, without removing, the stale worktrees and bb threads (`bb/216`, `bb/219`, `bb/220`, `bb/221`,
+   `.worktrees/225-chart-signal`) with their last commit and whether the work reached `master`, for the
+   author to decide.
+5. Run `scripts/doc_staleness.sh` before and after; the result is the check.
+
 **Now (2026-12-14 — post-#195 queue):** the runnable tickets and their dependencies are in
 [backlog/LAUNCH_2026-12-14.md](../backlog/LAUNCH_2026-12-14.md): #196, #199 and #200 run in parallel;
 #201 follows them; #170 and #172 are author decisions. The 2026-12-08 text below describes the stage,
