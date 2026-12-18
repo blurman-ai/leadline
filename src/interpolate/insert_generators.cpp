@@ -109,7 +109,8 @@ struct ChartEvidence::State
   strip_detail::SoundingGrid soundings;
   std::vector<std::pair<Point, Point>> contourSegs; // all chart isobath segments, for the #228 source-distance field
   SegmentIndex contourIndex;
-  strip_detail::SoundingGrid lawSoundings; // coarser sounding grid for the #228 distance query
+  strip_detail::SoundingGrid lawSoundings;                          // coarser sounding grid for the #228 distance query
+  std::set<std::pair<std::int64_t, std::int64_t>> plateauSoundings; // exact-level / flat plateau sounding nodes
   std::optional<DepareIndex> depare;
   std::vector<StripPowerCal> powerCal;
   EvidenceStats stats;
@@ -135,6 +136,138 @@ struct ChartEvidence::State
       spacing = buildSourceSpacing(chart_);
     }
     loadContourIndex(chart_, in);
+    if (p.placementLaw == 4 || p.placementLaw == 5)
+    {
+      buildPlateauSoundings(chart_, in);
+    }
+  }
+
+  static std::vector<std::vector<int>> nodeRings(std::size_t count, const ConstrainedTriangulation &ct)
+  {
+    std::vector<std::vector<int>> ring(count);
+    for (const Triangle &t : ct.mesh.triangles)
+    {
+      const int vs[3] = {t.a, t.b, t.c};
+      for (int k = 0; k < 3; ++k)
+      {
+        const int u = vs[k];
+        const int v = vs[(k + 1) % 3];
+        ring[static_cast<std::size_t>(u)].push_back(v);
+        ring[static_cast<std::size_t>(v)].push_back(u);
+      }
+    }
+    return ring;
+  }
+
+  static std::vector<int> plateauComponent(const std::vector<std::vector<int>> &ring, const std::vector<char> &isSnd,
+                                           const std::vector<double> &depth, int start, std::vector<bool> &seen)
+  {
+    std::vector<int> comp{start};
+    seen[static_cast<std::size_t>(start)] = true;
+    for (std::size_t i = 0; i < comp.size(); ++i)
+    {
+      const double z = depth[static_cast<std::size_t>(start)];
+      for (const int w : ring[static_cast<std::size_t>(comp[i])])
+      {
+        const std::size_t wi = static_cast<std::size_t>(w);
+        if (!isSnd[wi] || seen[wi] || depth[wi] != z)
+        {
+          continue;
+        }
+        seen[wi] = true;
+        comp.push_back(w);
+      }
+    }
+    return comp;
+  }
+
+  static bool plateauOneSided(const std::vector<int> &comp, const std::vector<std::vector<int>> &ring,
+                              const std::vector<double> &depth)
+  {
+    const double z = depth[static_cast<std::size_t>(comp.front())];
+    for (const int u : comp)
+    {
+      bool magnet = true;
+      bool shallow = true;
+      bool deep = true;
+      for (const int w : ring[static_cast<std::size_t>(u)])
+      {
+        const double wz = depth[static_cast<std::size_t>(w)];
+        if (wz == z)
+        {
+          continue;
+        }
+        magnet = false;
+        shallow = shallow && wz < z;
+        deep = deep && wz > z;
+      }
+      if (!magnet && (shallow || deep))
+      {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  static std::map<std::pair<std::int64_t, std::int64_t>, double> chartSoundingDepths(const SparseChart &chart)
+  {
+    std::map<std::pair<std::int64_t, std::int64_t>, double> out;
+    for (const Sounding &s : chart.soundings)
+    {
+      if (s.role == SoundingRole::Cartographic)
+      {
+        out[{s.pos.x, s.pos.y}] = s.depth;
+      }
+    }
+    return out;
+  }
+
+  void markPlateauComponents(const CdtInput &in,
+                             const std::map<std::pair<std::int64_t, std::int64_t>, double> &sndDepth)
+  {
+    const ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
+    const std::vector<std::vector<int>> ring = nodeRings(in.nodes.size(), ct);
+    std::vector<char> isSnd(in.nodes.size(), 0);
+    for (std::size_t i = 0; i < in.nodes.size(); ++i)
+    {
+      const Point &p = in.nodes[i];
+      isSnd[i] = sndDepth.count({p.x, p.y}) != 0 ? 1 : 0;
+    }
+    std::vector<bool> seen(in.nodes.size(), false);
+    for (std::size_t i = 0; i < in.nodes.size(); ++i)
+    {
+      if (!isSnd[i] || seen[i])
+      {
+        continue;
+      }
+      const std::vector<int> comp = plateauComponent(ring, isSnd, in.depth, static_cast<int>(i), seen);
+      if (comp.size() < 3 || !plateauOneSided(comp, ring, in.depth))
+      {
+        continue;
+      }
+      for (const int u : comp)
+      {
+        const Point &p = in.nodes[static_cast<std::size_t>(u)];
+        plateauSoundings.insert({p.x, p.y});
+      }
+    }
+  }
+
+  void buildPlateauSoundings(const SparseChart &chart_, const CdtInput &in)
+  {
+    const auto sndDepth = chartSoundingDepths(chart_);
+    const std::vector<double> levels = strip_detail::ladderLevels(chart_);
+    for (const auto &entry : sndDepth)
+    {
+      if (findLevelIndex(levels, entry.second) >= 0)
+      {
+        plateauSoundings.insert(entry.first);
+      }
+    }
+    if (!sndDepth.empty())
+    {
+      markPlateauComponents(in, sndDepth);
+    }
   }
 
   void loadContourIndex(const SparseChart &chart_, const CdtInput &in)
@@ -1062,11 +1195,36 @@ std::optional<InsertCandidate> proposeCoarseLaw(ChartEvidence::State &s, const L
   return finishCoarse(ctx, *need, &law);
 }
 
+// #228 plateau guard: a coarse face touching a pinned sounding that is on a chart rung or in a flat
+// exact-level sounding plateau (#223) keeps the centroid until #232 has a forced-insertion trigger.
+bool exactLevelPlateauFace(const ChartEvidence::State &s, const LiveCdt &tin, int face)
+{
+  const Triangle t = tin.face(face);
+  const int corners[3] = {t.a, t.b, t.c};
+  for (const int v : corners)
+  {
+    if (v >= tin.originalVertexCount())
+    {
+      continue;
+    }
+    const Point &p = tin.vertex(v);
+    if (s.plateauSoundings.count({p.x, p.y}) != 0)
+    {
+      return true;
+    }
+  }
+  return false;
+}
+
 Proposal proposeCoarseHybrid(const CoarseFaceCtx &ctx, const Need &baseNeed)
 {
   // #228 hybrid: the height-evidence gate and ordering stay the #161/#204 ones; only the interior
   // point of a selected face is chosen by the placement law (4 = Ruppert-type best angles, 5 = most
-  // destroyed thin circumcircles).
+  // destroyed thin circumcircles). Exact-level sounding plateau faces keep the centroid.
+  if (exactLevelPlateauFace(ctx.s, ctx.tin, ctx.face))
+  {
+    return proposalOf(finishCoarse(ctx, baseNeed, nullptr));
+  }
   const LawEval law = evaluateLawFace(ctx.s, ctx.tri, centroid(ctx.tri), baseNeed.widthM);
   const std::optional<Point> lawPoint = choosePlacementPoint(ctx.s, ctx.tin, ctx.face, ctx.tri, law);
   if (!lawPoint.has_value())

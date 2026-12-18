@@ -1210,3 +1210,84 @@ LL_TEST(insert_scheduler_placement_law5_curved_profile_moves_isobath)
   CHECK(maxSurfaceDifference(refMesh, law5Mesh) > 1e-3);
   CHECK(maxIsoDistance(contourLevel(refMesh.tin, 15.0), contourLevel(law5Mesh.tin, 15.0)) > 1e-2);
 }
+
+// #228 plateau guard: a face touching a pinned exact-level sounding keeps the centroid in hybrid 4/5.
+LL_TEST(insert_scheduler_plateau_guard_keeps_centroid_and_invariants)
+{
+  SparseChart chart = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");
+  const CdtInput baseIn = cdtInputFromChart(chart);
+  const LiveCdt base(baseIn);
+  const Quantizer q(chart.scaleX, chart.scaleY, chart.originX, chart.originY);
+  int pick = -1;
+  double widest = -1.0;
+  for (int f = 0; f < base.faceCount(); ++f)
+  {
+    const P1Triangle tri = base.faceP1(f);
+    const double edge = strip_detail::triMeanEdgeM(tri.a, tri.b, tri.c, q);
+    if (edge > widest)
+    {
+      widest = edge;
+      pick = f;
+    }
+  }
+  REQUIRE(pick >= 0);
+  const Point injected = centroid(base.faceP1(pick));
+  REQUIRE(std::find(baseIn.nodes.begin(), baseIn.nodes.end(), injected) == baseIn.nodes.end());
+  chart.soundings.push_back(Sounding{injected, chart.contours.front().level, SoundingRole::Cartographic});
+  const CdtInput in = cdtInputFromChart(chart);
+  const std::vector<double> levels = densifiedLevels(chart, DensifyParams{});
+  for (const int law : {4, 5})
+  {
+    int plateauProposals = 0;
+    bool centroidKept = true;
+    const auto make = [&]()
+    {
+      SchedulerParams params;
+      params.budget = 120;
+      params.placementLaw = law;
+      ChartEvidence evidence(chart, in, params);
+      std::vector<EvidenceSource> sources = evidence.sources();
+      for (EvidenceSource &src : sources)
+      {
+        auto orig = src.propose;
+        src.propose = [orig, &plateauProposals, &centroidKept, injected](const LiveCdt &tin, int face)
+        {
+          Proposal out = orig(tin, face);
+          const Triangle t = tin.face(face);
+          const int corners[3] = {t.a, t.b, t.c};
+          bool touches = false;
+          for (const int v : corners)
+          {
+            touches = touches || tin.vertex(v) == injected;
+          }
+          if (touches && out.candidate.has_value())
+          {
+            ++plateauProposals;
+            centroidKept = centroidKept && out.candidate->point.p == centroid(tin.faceP1(face));
+          }
+          return out;
+        };
+      }
+      return std::make_unique<InsertScheduler>(in, std::move(sources), chart, params);
+    };
+    std::unique_ptr<InsertScheduler> a = make();
+    std::unique_ptr<InsertScheduler> b = make();
+    a->run();
+    b->run();
+    CHECK(a->stats().inserted >= 1);
+    CHECK(plateauProposals >= 1);
+    CHECK(centroidKept);
+    CHECK(sameAudit(a->audit(), b->audit()));
+    CHECK(a->input().nodes == b->input().nodes && a->input().depth == b->input().depth);
+    CHECK(sameMesh(a->mesh(), b->mesh()));
+    checkOriginalsExact(*a, in);
+    checkBrackets(a->audit());
+    checkTopology(*a, in);
+    const TinField tin = a->tin();
+    const std::vector<IsoLevel> isos =
+        densifyAdaptive(tin, chart.scaleX, DensifyParams{}, levels, landFaceMask(tin, chart));
+    const IsobathInvariantStats iso = checkIsobathInvariants(tin, chart, isos);
+    CHECK(iso.danglingInteriorEnds == 0);
+    CHECK(iso.isobathOnLand == 0);
+  }
+}
