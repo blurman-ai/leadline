@@ -18,7 +18,7 @@ default is `tension` (#170/#172) until a replacement passes #161.
 
 | Ticket | What | Notes |
 |---|---|---|
-| #228 | Laws for placing free points between the source data | Absorbs #059, #090, #139; check site from #223: the 76.5° corner at JP44 `(11136,11839)` |
+| #228 | Laws for placing free points between the source data | Absorbs #059, #090, #139; check site from #223 (JP44 `(11136,11839)`); first experiment: isotropic vs elongated triangles at equal point count |
 | #229 | C1 path on the existing Clough–Tocher surface, crease at source isobaths | Absorbs #065; normals from #227 |
 | #230 | Audit of clamped cotangent weights in the tension solve | Engineering; plane-reproduction test first |
 | #224 | Remaining #216 QP targets (JP44 `level_mark`, GR3 opt-in regression) | |
