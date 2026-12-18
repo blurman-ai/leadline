@@ -13,7 +13,8 @@ Keeping these polylines as exact constraints works against every smooth method w
 solve has a corner singularity at each bend of its Dirichlet data. A C1 patch that must hold a bent polyline
 exactly is forced to zero gradient at the vertex (a terrace), which is why DECISIONS 2026-12-18 allowed a crease
 across the source isobath. Should source isobaths become interpolating curves through their original vertices,
-except at real corners (piers, dredged areas, basins, sheet cuts)?
+except at man-made structures (piers, quays, dredged areas, basins), recognized even without a chart
+attribute, and at sheet cuts?
 
 ## Step 1 — cheap test inside one chart (no surface change)
 
@@ -41,9 +42,12 @@ Curve family: interpolating, without cusps or self-intersections (e.g. centripet
 source in DECISIONS when used). Approximating schemes are out: they move original vertices (DECISIONS: the
 Loop / Catmull–Clark rejection). Fall back to the polyline locally when the curve crosses anything.
 
-Corners that stay: man-made objects visible in S-57 (piers, DRGARE, harbour basins, canals), chart edge and
-clip cuts, and sharp turns at dense vertices, with the threshold derived from the local vertex spacing rather
-than chosen per chart. Record how many corners each rule keeps.
+Shapes that stay as they are (author, 2026-12-18): **man-made structures stay man-made** — piers, quays,
+breakwaters, dredged berths, basins, canals — **even where the chart carries no attribute for them**. They must be
+recognized from the geometry, and the coastline and the lines next to it probably need their own rules (e.g.
+straight runs, right-angle turns, parallel offsets, rectangular protrusions, closeness to a quay or wall).
+Chart edge and clip cuts also stay. A corner rule by turn angle alone was not the author's requirement (it was
+added in the first draft of this ticket) and the measurement below refutes it.
 
 **Useful answer:** is the curve closer to the dropped original vertices than the straight segment, by how
 much, where it hurts (bulges, crossings), how much it reduces the turn angles at source vertices, and with which
@@ -85,9 +89,9 @@ sample is worse (GR4APP12, JP34NC8G, US3EC08M, GR3CFQQK), the straight error at 
 **Corner rule by turn angle: not supported.** Binned by the turn at the span ends, the curve stays better at
 sharp turns too: at k = 4 and turn ≥ 90° it has the lower mean on all 24 charts (e.g. NO3B1208 39.0 vs 57.5 m,
 GR3CFQQK 14.1 vs 21.8 m, JP44MONC 8.3 vs 14.8 m), with the curve worse at only 0–23 % of the dropped vertices.
-Natural sharp turns are better served by the curve. Corners to keep are therefore only the categorical ones:
-man-made objects (quays and walls in the chart model; dredged areas once ingested), line ends at the coast or at
-the sheet edge.
+Natural sharp turns are better served by the curve, so the turn angle is not the criterion. What stays is
+man-made shape, recognized from geometry where the chart has no attribute (see above), and the chart edge.
+This run curved contour levels > 0 only; the coastline and the lines next to piers were not treated separately.
 
 **2. Turns at the source vertices.**
 
