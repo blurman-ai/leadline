@@ -3289,3 +3289,31 @@ algorithm for quality 2-dimensional mesh generation*, J. Algorithms 18(3):548–
 *Terrain reconstruction from contours by skeleton construction*, GeoInformatica 4, doi:10.1023/A:1026509828354.
 
 **Rollback.** None: a direction decision. The product default is unchanged until #161.
+
+## 2026-12-18 — Smooth surface: C1 patches as an opt-in path; overshoot is governed by the normals at the source data, chosen by geomorphological rules (author)
+
+**Decision (author).**
+1. **C1 inside the triangle is allowed** as a separate opt-in surface path (piecewise-cubic macro-elements on
+   the TIN, e.g. Clough–Tocher), first prototyped on a few sites; P1 stays the product path until a C1 path
+   passes #161. Contouring, the `.iso` format and the validators move only after the prototype.
+2. **A crease is allowed across a source isobath.** On a C1 cubic patch the curve along an edge is fixed by
+   its end values and along-edge derivatives, so an edge of a polyline source isobath stays exactly on its
+   level only if the gradient at each contour vertex is normal to both incident contour edges — at a bent
+   vertex that forces a zero gradient and a terrace. The surface is therefore C1 inside each strip between
+   source isobaths and may break slope across a source isobath; chart vertices and contours stay exact
+   (AGENTS.md §2).
+3. **Overshoot is governed by the normals at the source data.** On a smooth interpolant whose node gradients
+   are given, an overshoot comes from those gradients (shape-preserving interpolation: Fritsch & Carlson
+   1980, SIAM J. Numer. Anal. 17(2):238–246; range-restricted scattered-data interpolation adjusts the
+   gradients at the data points, Schumaker & Speleers, *Nonnegativity preserving macro-element
+   interpolation of scattered data*, CAGD 27(3):245–261, 2010). The normals are to be chosen by
+   **geomorphological rules** — e.g. a steep descent that the chart ends on a flat floor must not continue
+   past the contour into a deepening the chart does not show. Finding those rules is research (#227);
+   `docs/GEOMORPH_PRINCIPLES.md` is their registry. Bracket bounds in the solver and the post-solve clamp
+   are a safety net, not the method.
+
+**Why.** The author's goal is a smooth surface without overshoot (BRIEF §0.1). The present controls treat
+overshoot with soft penalties and a post-solve clamp, and the clamp itself creates kinks; the existing
+P1–P12 rules act as penalty weights inside the solve, not as the gradients of the interpolant.
+
+**Rollback.** None: a direction decision. The product default is unchanged until #161.
