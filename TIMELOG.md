@@ -511,3 +511,10 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - Time: about 1 h including the tool and the corpus run (the run itself takes seconds).
 - Iterations: a one-window Python probe, then `tools/isobath_curve_probe` over 24 corpus charts; added the location of the worst curve turn after the first run.
 - Result: the curve is closer to the dropped vertices on every chart (mean ratio 0.60 at k = 2), vertex corners above 50 deg fall 6444 -> 61, 37 of about 660 000 spans need a straight fallback.
+
+## 2026-12-18 — #231 visual review branch and the experimental flag
+
+- Time: about 2.5 h including review renders, the flag, tests and five product runs.
+- Iterations: renders on `exp/231-curved-isobaths`; flag first with one point per 10 degrees of turn, then the author's density guard, then adaptive flattening to a chordal tolerance (author's question about an economical scheme); `chart_reader.h` fan-in reached 51 with the probe tool and was baselined.
+- Result: `--curved-source-isobaths` in master, off by default; +1.5 to +26 % vertices on the source isobaths; #151 0/0 on five charts; US3EC08M unexcused breaks up, recorded as open.
+

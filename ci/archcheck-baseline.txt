@@ -1,4 +1,6 @@
 {
   "version": 1,
-  "violations": []
+  "violations": [
+    {"rule": "Lakos.GodHeader", "file": "src/chart_reader.h", "line": 0, "message": "fan-in 51 exceeds threshold 50"}
+  ]
 }

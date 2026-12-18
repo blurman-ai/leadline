@@ -52,11 +52,12 @@ LL_TEST(param_schema_round_trip_hash_is_stable)
   // parameter set only. #212 added one off-by-default tension field (bracketDeviation=false), so both
   // hashes moved again with the declared parameter set alone. #215 added two off-by-default scheduler
   // fields (localRelaxBiharmonic=false, localRelaxChartBracket=false), and #216 added one more
-  // (localRelaxQp=false), moving the canonical hash only.
-  CHECK(canonicalHash == "35f859d337259870");
+  // (localRelaxQp=false), moving the canonical hash only. #231 added one off-by-default densify field
+  // (curvedSourceIsobaths=false), moving both hashes with the declared parameter set alone.
+  CHECK(canonicalHash == "8095b8df4ffe0e70");
   CHECK(leadline::SchedulerParams{}.budget == 4096);  // #191 allocation budget, not a surface-default flip
   CHECK(leadline::SchedulerParams{}.profileSpanning); // dean-strip evidence is part of canonical topology
-  CHECK(tensionHash == "1fefe6b1655f6ecf");
+  CHECK(tensionHash == "1ca5e29abb91d0cf");
   CHECK(canonicalHash ==
         leadline::params::canonicalSurfaceParamsHash(leadline::surface::SurfaceMethod::Canonical, params));
 

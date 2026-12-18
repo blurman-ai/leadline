@@ -44,6 +44,11 @@ const std::vector<ParamSpec> kSchema = {
     {"adaptive", "--densify-adaptive", "", "bool",
      "thin whole isobath levels in proportion to local source-data density", "project:082", "", ParamType::Bool,
      ParamGroup::Densify, offsetof(DensifyParams, adaptive), 0.0, 1.0, false, 0.0, 0.0, 0.0, 0},
+    {"curvedSourceIsobaths", "--curved-source-isobaths", "", "bool",
+     "EXPERIMENTAL: draw source isobaths as curves through their original vertices before the surface "
+     "is built; suspect it first if an artefact appears near a source isobath",
+     "project:231", "", ParamType::Bool, ParamGroup::Densify, offsetof(DensifyParams, curvedSourceIsobaths), 0.0, 1.0,
+     false, 0.0, 0.0, 0.0, 0},
 
     {"budget", "--sched-budget", "", "vertices", "hard cap on insertion-scheduler vertices", "project:153", "",
      ParamType::Int, ParamGroup::Scheduler, offsetof(SchedulerParams, budget), 0.0, 10000000.0, false, 0.0, 0.0, 0.0,

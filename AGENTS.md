@@ -40,6 +40,10 @@ action or external publication. Decide engineering questions yourself.
 2. **TIN only.** Keep chart vertices and depths exact. Constrain only chart features. Compute terrain
    on the TIN. Dense grids belong to fixture fabrication and held-out validation. Never resample or
    smooth real charts. No multi-chart overlays or snap rounding in v1.
+   Exception (author, 2026-12-18, #231): the **experimental** opt-in `--curved-source-isobaths` may draw
+   positive-level source isobaths as curves through their original vertices. It is off by default;
+   original vertices and depths stay exact. If an artefact appears near a source isobath in a run with
+   the flag on, rerun without it first.
 3. **Exact predicates.** Use wide integers or Shewchuk's exact predicates. No floating-point approximations,
    precision tweaks or epsilon tuning. Insert strictly inside a face or on a constrained edge.
 4. **Permissive licenses only.** No CGAL. Record dependencies and licenses in `DECISIONS.md` and

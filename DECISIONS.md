@@ -3416,3 +3416,45 @@ reproducing exactly or #151 fails on any corpus chart.
 **Open.** The 76.5° corner at `(11136,11839)` lies in the piecewise-linear level set through an exact-level
 sounding on long edges; only placement can round it (#228 check site).
 
+## 2026-12-18 — Experimental opt-in: source isobaths as curves through their original vertices (#231, author)
+
+**Decision (author).** After looking at charted vs curved isobaths on ten windows of six charts (branch
+`exp/231-curved-isobaths`, `gates/231/`), the author asked for an opt-in flag in `master`:
+`--curved-source-isobaths` (`DensifyParams::curvedSourceIsobaths`, default `false`). AGENTS.md §2 gains a
+matching exception. The flag is **experimental**: if an artefact appears near a source isobath in a run with
+it on, rerun without it first. The flag is recorded in the output provenance (`params_hash`), and the run logs
+`curved_source_isobaths (EXPERIMENTAL #231): source isobath vertices=N, added=M (+X%)` to stderr.
+
+**Method** (`src/chart_curve.{h,cpp}`, applied in `buildSurface` before any method runs, so the hidden-isobath
+benches curve the thinned chart after the holdout is removed). Each positive-level source isobath becomes a
+centripetal Catmull–Rom curve through its original vertices (Barry & Goldman 1988; Yuksel, Schaefer & Keyser,
+*Parameterization and applications of Catmull–Rom curves*, CAD 43(7), 2011). Vertices are placed by adaptive
+flattening, as vector graphics flattens a curve to a flatness tolerance: a span is split at its parameter
+midpoint only while the curve departs from the sub-chord by more than 2 % of the local source step (median of
+the five source spans around it), at most three levels deep. **Density guard (author):** no new sub-segment is
+shorter than half the local source step, so curving at most about doubles the local vertex density, and only
+where the line bends. New vertices are rounded to the chart grid and carry the exact level. A span stays
+straight when it is an end span of an open line, when the curve is within tolerance, within one span length of
+a quay, when any new sub-segment would cross or touch another chart line (exact `orient2d`), or when a sounding
+lies in the lens between the span and its curve. DEPARE boundary segments that coincide with a curved span
+follow it. Level 0 (coastline) is not curved. Man-made shapes without a chart attribute are not recognized yet.
+
+**Evidence.** Step 1 (`tools/isobath_curve_probe`, 24 charts, vertex decimation inside one chart): the curve is
+closer to the dropped original vertices on 24 / 24 charts (mean ratio 0.60 at k = 2); vertex corners above 50°
+fall 6 444 → 61. Product run `leadline densify <chart> <out> 1.0 50 [--curved-source-isobaths]`:
+
+| chart | source vertices | added | invariants #151 off / on | unexcused breaks off → on | time off → on (s) |
+|---|---:|---:|---|---:|---:|
+| JP44MONC | 10 078 | 1 499 (+14.9 %) | 0/0 / 0/0 | 722 → 726 | 2.3 → 2.4 |
+| GR4APP12 | 31 487 | 8 130 (+25.8 %) | 0/0 / 0/0 | 7 024 → 6 974 | 9.9 → 12.7 |
+| AU439145 | 182 837 | 2 826 (+1.5 %) | 0/0 / 0/0 | 5 711 → 5 605 | 55.7 → 57.2 |
+| NO5E1209 | 58 803 | 11 126 (+18.9 %) | 0/0 / 0/0 | 1 427 → 1 331 | 12.3 → 14.7 |
+| US3EC08M | 32 810 | 7 019 (+21.4 %) | 0/0 / 0/0 | 609 → 688 | 17.9 → 18.9 |
+
+**Open.** US3EC08M gains 79 unexcused breaks. A suspected cause: breaks that the x-ray excused by a sharp source
+corner lose that excuse once the corner is rounded (excused 871 → 838). This is not yet checked at the sites.
+Not measured yet: hidden-isobath sites with the flag, and the confidence field near the new vertices.
+
+**Old / new.** Old: source isobaths are always the charted polylines. New: the same by default; curves with the
+flag. **Rollback:** drop the flag if any #151 invariant fails with it, or if an artefact is traced to it.
+

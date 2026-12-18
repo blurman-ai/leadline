@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdio>
 #include <cstdlib>
 #include <fstream>
 #include <iomanip>
@@ -11,6 +12,7 @@
 #include <string>
 #include <utility>
 
+#include "chart_curve.h"
 #include "chart_quantizer.h"
 #include "geomorph/confidence.h"
 #include "interpolate/insert_generators.h"
@@ -625,6 +627,21 @@ const SurfaceMethodInfo *findSurfaceMethod(const std::string &name)
 
 SurfaceBuild buildSurface(const SparseChart &chart, surface::SurfaceMethod method, const SurfaceParams &params)
 {
+  if (params.densify.curvedSourceIsobaths)
+  {
+    CurveSourceStats st;
+    const SparseChart curved = curveSourceIsobaths(chart, &st);
+    std::fprintf(stderr,
+                 "curved_source_isobaths (EXPERIMENTAL #231): source isobath vertices=%d, added=%d (+%.1f%%); "
+                 "spans=%d curved=%d density_capped=%d; left straight: end=%d flat=%d quay=%d conflict=%d "
+                 "sounding=%d\n",
+                 st.sourceVertices, st.pointsAdded,
+                 st.sourceVertices > 0 ? 100.0 * st.pointsAdded / st.sourceVertices : 0.0, st.spans, st.curved,
+                 st.densityCapped, st.endSpan, st.flat, st.nearQuay, st.conflict, st.sounding);
+    SurfaceBuild out = surfaceMethodInfo(method).build(curved, params);
+    attachIsoConfidence(out, curved);
+    return out;
+  }
   SurfaceBuild out = surfaceMethodInfo(method).build(chart, params);
   attachIsoConfidence(out, chart);
   return out;

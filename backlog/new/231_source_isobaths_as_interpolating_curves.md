@@ -122,3 +122,13 @@ The rule in AGENTS.md §2 is **not** changed on `master`. The experiment lives o
 merged). There: `scripts/research_231_review.sh` renders ten windows (charted vs curve, plus a zoom at the
 sharpest corner) into `gates/231/`, described in `gates/231/GALLERY.md`. The author looks at several charts
 and then decides whether bending the rule is worth it.
+
+## Experimental flag in master (2026-12-18, author)
+
+The author liked the curved renders and asked for an opt-in flag in `master`: `--curved-source-isobaths`, off
+by default, experimental. AGENTS.md §2 has the matching exception. Method, density guard, adaptive flattening
+and the first five product runs are in DECISIONS 2026-12-18 (#231). Still open: the US3EC08M rise in
+unexcused breaks, the hidden-isobath sites with the flag, the confidence field near new vertices, and man-made
+shapes recognized from geometry (piers stay piers even without a chart attribute) with their own rules at the
+coastline.
+

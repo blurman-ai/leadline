@@ -31,6 +31,10 @@ struct DensifyParams
   double sparseEdgeM = 500.0;
   int maxStride = 8;
   bool adaptive = true; // density-adaptive level thinning; false = uniform slicing
+  // EXPERIMENTAL opt-in (#231): draw positive-level source isobaths as curves through their original
+  // vertices before building the surface (chart_curve.h). Suspect it first if an artefact appears near a
+  // source isobath in a run with it on.
+  bool curvedSourceIsobaths = false;
 };
 
 // Product surface methods reachable through one registry. The default is the method the last #161
