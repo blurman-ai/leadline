@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -1063,4 +1064,149 @@ LL_TEST(insert_scheduler_placement_laws_deterministic_and_invariant)
     frozen.run();
     CHECK(frozen.stats().inserted >= 1);
   }
+}
+
+// --- #228 audited controls: P1-barycentric invariance and a positive non-barycentric move ---------
+//
+// The control chart has two straight parallel contour edges and is geometrically planar (z depends
+// only on y). Every vertex a P1 interpolation can insert lies in that plane, so moving the point inside
+// its selected face changes triangulation but not the level set. The curved upper contour makes the
+// original faces non-coplanar; with the sounding-calibrated strip profile enabled, the moved point
+// carries a different height and the reconstructed isobath must move.
+SparseChart placementLawControlChart(bool curved)
+{
+  SparseChart chart;
+  chart.scaleX = 1.0;
+  chart.scaleY = 1.0;
+  Contour shallow;
+  shallow.level = 10.0;
+  for (int x = 0; x < 1000; x += 100)
+  {
+    shallow.segments.push_back(Segment{Point{x, 0}, Point{x + 100, 0}});
+  }
+  Contour deep;
+  deep.level = 20.0;
+  if (!curved)
+  {
+    for (int x = 0; x < 1000; x += 100)
+    {
+      deep.segments.push_back(Segment{Point{x, 1000}, Point{x + 100, 1000}});
+    }
+  }
+  else
+  {
+    const Point bend[] = {Point{0, 1000}, Point{300, 900}, Point{600, 1100}, Point{1000, 1000}};
+    for (std::size_t i = 0; i + 1 < 4; ++i)
+    {
+      deep.segments.push_back(Segment{bend[i], bend[i + 1]});
+    }
+  }
+  chart.contours = {shallow, deep};
+  return chart;
+}
+
+std::set<std::pair<std::int64_t, std::int64_t>> insertedPointSet(const CanonicalSurface &surface)
+{
+  std::set<std::pair<std::int64_t, std::int64_t>> out;
+  for (std::size_t i = static_cast<std::size_t>(surface.originalNodeCount); i < surface.input.nodes.size(); ++i)
+  {
+    out.insert({surface.input.nodes[i].x, surface.input.nodes[i].y});
+  }
+  return out;
+}
+
+double maxSurfaceDifference(const Stage4Mesh &a, const Stage4Mesh &b)
+{
+  double out = 0.0;
+  for (int ix = 0; ix <= 20; ++ix)
+  {
+    for (int iy = 0; iy <= 20; ++iy)
+    {
+      const Point q{50 + 45 * ix, 100 + 40 * iy};
+      const std::optional<double> za = sampleDepth(a.tin, a.dcel, q, 0);
+      const std::optional<double> zb = sampleDepth(b.tin, b.dcel, q, 0);
+      if (za.has_value() && zb.has_value())
+      {
+        out = std::max(out, std::abs(*za - *zb));
+      }
+    }
+  }
+  return out;
+}
+
+double maxIsoDistance(const IsoLevel &a, const IsoLevel &b)
+{
+  double out = 0.0;
+  for (const IsoSeg &s : a.segs)
+  {
+    for (int k = 0; k <= 4; ++k)
+    {
+      const double t = static_cast<double>(k) / 4.0;
+      const double x = s.ax + t * (s.bx - s.ax);
+      const double y = s.ay + t * (s.by - s.ay);
+      double best = 1e300;
+      for (const IsoSeg &q : b.segs)
+      {
+        const double vx = q.bx - q.ax;
+        const double vy = q.by - q.ay;
+        const double wx = x - q.ax;
+        const double wy = y - q.ay;
+        const double l2 = vx * vx + vy * vy;
+        const double u = l2 > 0.0 ? std::clamp((wx * vx + wy * vy) / l2, 0.0, 1.0) : 0.0;
+        best = std::min(best, std::hypot(x - (q.ax + u * vx), y - (q.ay + u * vy)));
+      }
+      out = std::max(out, best);
+    }
+  }
+  return out;
+}
+
+LL_TEST(insert_scheduler_placement_law5_p1_planar_control_cannot_move_isobath)
+{
+  const SparseChart chart = placementLawControlChart(false);
+  const auto run = [&chart](int law)
+  {
+    SchedulerParams params;
+    params.budget = 100;
+    params.profileSpanning = false; // no non-barycentric strip profile
+    params.coarseOnly = true;       // isolate the barycentric coarse-face source (no ears/pockets)
+    params.localRelax = false;      // no in-loop height relaxation
+    params.placementLaw = law;
+    return buildCanonicalSurface(chart, params);
+  };
+  const CanonicalSurface ref = run(0);
+  const CanonicalSurface law5 = run(5);
+  CHECK(ref.stats.inserted >= 1);
+  CHECK(law5.stats.inserted >= 1);
+  // The law actually moves the insertion points; the equality below is not a vacuous no-op.
+  CHECK(insertedPointSet(ref) != insertedPointSet(law5));
+  const Stage4Mesh refMesh = canonicalMesh(chart, ref);
+  const Stage4Mesh law5Mesh = canonicalMesh(chart, law5);
+  CHECK(maxSurfaceDifference(refMesh, law5Mesh) < 1e-9);
+  CHECK(maxIsoDistance(contourLevel(refMesh.tin, 15.0), contourLevel(law5Mesh.tin, 15.0)) < 1e-9);
+  CHECK(maxIsoDistance(contourLevel(law5Mesh.tin, 15.0), contourLevel(refMesh.tin, 15.0)) < 1e-9);
+}
+
+LL_TEST(insert_scheduler_placement_law5_curved_profile_moves_isobath)
+{
+  const SparseChart chart = placementLawControlChart(true);
+  const auto run = [&chart](int law)
+  {
+    SchedulerParams params;
+    params.budget = 100;
+    params.profileSpanning = true; // sounding-calibrated Dean profile / Hormann fallback is non-barycentric
+    params.coarseOnly = true;
+    params.localRelax = false;
+    params.placementLaw = law;
+    return buildCanonicalSurface(chart, params);
+  };
+  const CanonicalSurface ref = run(0);
+  const CanonicalSurface law5 = run(5);
+  CHECK(ref.stats.inserted >= 1);
+  CHECK(law5.stats.inserted >= 1);
+  CHECK(insertedPointSet(ref) != insertedPointSet(law5));
+  const Stage4Mesh refMesh = canonicalMesh(chart, ref);
+  const Stage4Mesh law5Mesh = canonicalMesh(chart, law5);
+  CHECK(maxSurfaceDifference(refMesh, law5Mesh) > 1e-3);
+  CHECK(maxIsoDistance(contourLevel(refMesh.tin, 15.0), contourLevel(law5Mesh.tin, 15.0)) > 1e-2);
 }
