@@ -1291,3 +1291,165 @@ LL_TEST(insert_scheduler_plateau_guard_keeps_centroid_and_invariants)
     CHECK(iso.isobathOnLand == 0);
   }
 }
+
+// #228 hybrid fallback: when the law point search finds no usable interior point, hybrid 4/5 must
+// offer the mode-0 centroid candidate (same payload, same scheduler decision) instead of silently
+// dropping the face. A huge spacing makes every law candidate fail lawPointUsable.
+LL_TEST(insert_scheduler_hybrid_law_point_failure_falls_back_to_centroid)
+{
+  const SparseChart chart = placementLawControlChart(false);
+  const CdtInput in = cdtInputFromChart(chart);
+  const LiveCdt live(in);
+  for (const int law : {4, 5})
+  {
+    SchedulerParams refParams;
+    refParams.budget = 50;
+    refParams.coarseOnly = true;
+    refParams.profileSpanning = false;
+    refParams.spacingWidthFactor = 1.0; // spacing = strip width: every law candidate is closer to a corner
+    SchedulerParams lawParams = refParams;
+    lawParams.placementLaw = law;
+    ChartEvidence refEvidence(chart, in, refParams);
+    ChartEvidence lawEvidence(chart, in, lawParams);
+    const std::vector<EvidenceSource> refSources = refEvidence.sources();
+    const std::vector<EvidenceSource> lawSources = lawEvidence.sources();
+    const EvidenceSource &refCoarse = refSources.back();
+    const EvidenceSource &lawCoarse = lawSources.back();
+    int compared = 0;
+    bool matched = true;
+    for (int f = 0; f < live.faceCount(); ++f)
+    {
+      const Proposal a = refCoarse.propose(live, f);
+      const Proposal b = lawCoarse.propose(live, f);
+      matched = matched && (a.candidate.has_value() == b.candidate.has_value());
+      if (!a.candidate.has_value() || !b.candidate.has_value())
+      {
+        continue;
+      }
+      ++compared;
+      matched = matched && a.candidate->point.p == centroid(live.faceP1(f));
+      matched = matched && b.candidate->point.p == a.candidate->point.p;
+      matched = matched && b.candidate->owner == a.candidate->owner &&
+                b.candidate->ownerVersion == a.candidate->ownerVersion && b.candidate->kind == a.candidate->kind &&
+                b.candidate->priority == a.candidate->priority && b.candidate->meanEdgeM == a.candidate->meanEdgeM &&
+                b.candidate->targetM == a.candidate->targetM && b.candidate->spacingM == a.candidate->spacingM &&
+                b.candidate->benefitM == a.candidate->benefitM && b.candidate->bracketLo == a.candidate->bracketLo &&
+                b.candidate->bracketHi == a.candidate->bracketHi;
+    }
+    CHECK(compared > 0);
+    CHECK(matched);
+
+    InsertScheduler refRun(in, {refCoarse}, chart, refParams);
+    InsertScheduler lawRun(in, {lawCoarse}, chart, lawParams);
+    refRun.run();
+    lawRun.run();
+    const std::size_t spacing = static_cast<std::size_t>(RejectReason::Spacing);
+    CHECK(refRun.stats().rejected[spacing] > 0);
+    CHECK(refRun.stats().inserted == 0);
+    CHECK(lawRun.stats().inserted == 0);
+    CHECK(lawRun.stats().generated == refRun.stats().generated);
+    CHECK(lawRun.stats().rejected[spacing] == refRun.stats().rejected[spacing]);
+    CHECK(sameAudit(lawRun.audit(), refRun.audit()));
+  }
+}
+
+// #228 hybrid payload/order: hybrid 4/5 measures the candidate once on the selected-face centroid
+// (same priority, target, spacing, benefit, bracket and profile flags as mode 0) and substitutes only
+// the interior position and its height. Per-face payload equality at the same topology fixes the queue
+// order; the first insertion is on the same owner face.
+LL_TEST(insert_scheduler_hybrid_payload_is_centroid_held_and_point_moves)
+{
+  const SparseChart chart = placementLawControlChart(true);
+  const CdtInput in = cdtInputFromChart(chart);
+  const LiveCdt live(in);
+  for (const int law : {4, 5})
+  {
+    SchedulerParams refParams;
+    refParams.coarseOnly = true;
+    refParams.profileSpanning = true;
+    SchedulerParams lawParams = refParams;
+    lawParams.placementLaw = law;
+    ChartEvidence refEvidence(chart, in, refParams);
+    ChartEvidence lawEvidence(chart, in, lawParams);
+    const std::vector<EvidenceSource> refSources = refEvidence.sources();
+    const std::vector<EvidenceSource> lawSources = lawEvidence.sources();
+    int compared = 0;
+    int moved = 0;
+    bool payloadHeld = true;
+    for (int f = 0; f < live.faceCount(); ++f)
+    {
+      const Proposal a = refSources.back().propose(live, f);
+      const Proposal b = lawSources.back().propose(live, f);
+      payloadHeld = payloadHeld && (a.candidate.has_value() == b.candidate.has_value());
+      if (!a.candidate.has_value() || !b.candidate.has_value())
+      {
+        continue;
+      }
+      ++compared;
+      payloadHeld = payloadHeld && b.candidate->owner == a.candidate->owner &&
+                    b.candidate->ownerVersion == a.candidate->ownerVersion && b.candidate->kind == a.candidate->kind &&
+                    b.candidate->priority == a.candidate->priority &&
+                    b.candidate->meanEdgeM == a.candidate->meanEdgeM && b.candidate->targetM == a.candidate->targetM &&
+                    b.candidate->spacingM == a.candidate->spacingM && b.candidate->benefitM == a.candidate->benefitM &&
+                    b.candidate->stripProfileHeight == a.candidate->stripProfileHeight &&
+                    b.candidate->stripWarpedHeight == a.candidate->stripWarpedHeight &&
+                    b.candidate->bracketLo == a.candidate->bracketLo &&
+                    b.candidate->bracketHi == a.candidate->bracketHi;
+      moved += b.candidate->point.p != a.candidate->point.p ? 1 : 0;
+    }
+    CHECK(compared > 0);
+    CHECK(payloadHeld);
+    CHECK(moved > 0);
+
+    // Without the strip profile the moved height must be the barycentric height at the new position.
+    SchedulerParams baryRef = refParams;
+    baryRef.profileSpanning = false;
+    SchedulerParams baryLaw = baryRef;
+    baryLaw.placementLaw = law;
+    ChartEvidence baryRefEvidence(chart, in, baryRef);
+    ChartEvidence baryLawEvidence(chart, in, baryLaw);
+    const std::vector<EvidenceSource> baryRefSources = baryRefEvidence.sources();
+    const std::vector<EvidenceSource> baryLawSources = baryLawEvidence.sources();
+    int baryCompared = 0;
+    bool baryHeight = true;
+    for (int f = 0; f < live.faceCount(); ++f)
+    {
+      const Proposal a = baryRefSources.back().propose(live, f);
+      const Proposal b = baryLawSources.back().propose(live, f);
+      if (!a.candidate.has_value() || !b.candidate.has_value())
+      {
+        continue;
+      }
+      ++baryCompared;
+      const P1Triangle tri = live.faceP1(f);
+      const double expected =
+          std::clamp(baryDepth(tri, b.candidate->point.p), b.candidate->bracketLo, b.candidate->bracketHi);
+      baryHeight = baryHeight && b.candidate->point.z == expected && b.candidate->priority == a.candidate->priority;
+    }
+    CHECK(baryCompared > 0);
+    CHECK(baryHeight);
+
+    // Same topology and payloads give the same top candidate face/order in the first step.
+    SchedulerParams one = refParams;
+    one.budget = 1;
+    SchedulerParams oneLaw = one;
+    oneLaw.placementLaw = law;
+    ChartEvidence oneEv(chart, in, one);
+    ChartEvidence oneLawEv(chart, in, oneLaw);
+    const std::vector<EvidenceSource> oneSources = oneEv.sources();
+    const std::vector<EvidenceSource> oneLawSources = oneLawEv.sources();
+    InsertScheduler refRun(in, {oneSources.back()}, chart, one);
+    InsertScheduler lawRun(in, {oneLawSources.back()}, chart, oneLaw);
+    refRun.run();
+    lawRun.run();
+    const std::vector<AuditRow> refRows = rowsOf(refRun.audit(), AuditEvent::Inserted);
+    const std::vector<AuditRow> lawRows = rowsOf(lawRun.audit(), AuditEvent::Inserted);
+    REQUIRE(refRows.size() == 1);
+    REQUIRE(lawRows.size() == 1);
+    CHECK(lawRows[0].owner == refRows[0].owner);
+    CHECK(lawRows[0].kind == refRows[0].kind);
+    CHECK(lawRows[0].priority == refRows[0].priority);
+    CHECK(lawRows[0].targetM == refRows[0].targetM);
+    CHECK(lawRows[0].benefitM == refRows[0].benefitM);
+  }
+}

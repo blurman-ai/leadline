@@ -1088,38 +1088,6 @@ bool clampStripDepare(const ChartEvidence::State &s, const Point &p, double &lo,
   return lo < hi;
 }
 
-// Apply calibrated 2D strip-profile height to a spanning coarse face inside [l1, l2].
-void applyProfileSpanHeight(ChartEvidence::State &s, int i1, const P1Triangle &tri, const Need &need,
-                            InsertCandidate &cand)
-{
-  const double l1 = s.ll.levels[static_cast<std::size_t>(i1)];
-  const double l2 = s.ll.levels[static_cast<std::size_t>(i1 + 1)];
-  if (std::min({tri.za, tri.zb, tri.zc}) < l1 || std::max({tri.za, tri.zb, tri.zc}) > l2)
-  {
-    return;
-  }
-  const double u = worldStripU(s.ll, i1, i1 + 1, cand.point.p, s.quant);
-  const double eps = kBracketEps * (l2 - l1);
-  double lo = l1 + eps;
-  double hi = l2 - eps;
-  if (u <= 0.0 || u >= 1.0 || !clampStripDepare(s, cand.point.p, lo, hi))
-  {
-    return;
-  }
-  const double wx = s.quant.toWorldX(cand.point.p.x);
-  const double wy = s.quant.toWorldY(cand.point.p.y);
-  const StripPowerQuery profileQuery{wx, wy, u, need.widthM, s.sndSpacingM, l1, l2};
-  const StripWarpResult profile = stripPowerWarpAt(s.powerCal[static_cast<std::size_t>(i1)], profileQuery, s.params);
-  const double alpha = soundingBlendAlpha(s, cand.point.p, need.widthM);
-  const double zP1 = cand.point.z;
-  cand.bracketLo = l1;
-  cand.bracketHi = l2;
-  cand.point.z = std::clamp((1.0 - alpha) * zP1 + alpha * profile.z, lo, hi);
-  cand.stripProfileHeight = cand.point.z != zP1;
-  cand.stripWarpedHeight = profile.warped && cand.stripProfileHeight;
-  cand.benefitM = isobathDefectM2(cand.point.z - zP1, need.widthM, need.gapM, need.meanEdgeM);
-}
-
 struct CoarseFaceCtx
 {
   ChartEvidence::State &s;
@@ -1128,6 +1096,57 @@ struct CoarseFaceCtx
   const P1Triangle &tri;
   int rung = -1;
 };
+
+struct SpanHeight
+{
+  double z = 0.0;
+  bool warped = false;
+};
+
+// Calibrated 2D strip-profile height of one spanning coarse face at p, clamped inside [l1, l2]. The
+// face must span its rung pair; nullopt leaves the caller on the barycentric P1 height.
+std::optional<SpanHeight> spanProfileHeight(const CoarseFaceCtx &c, const Need &need, const Point &p, double zP1)
+{
+  const ChartEvidence::State &s = c.s;
+  if (!s.params.profileSpanning || static_cast<std::size_t>(c.rung) >= s.powerCal.size())
+  {
+    return std::nullopt;
+  }
+  const double l1 = s.ll.levels[static_cast<std::size_t>(c.rung)];
+  const double l2 = s.ll.levels[static_cast<std::size_t>(c.rung + 1)];
+  if (std::min({c.tri.za, c.tri.zb, c.tri.zc}) < l1 || std::max({c.tri.za, c.tri.zb, c.tri.zc}) > l2)
+  {
+    return std::nullopt;
+  }
+  const double u = worldStripU(s.ll, c.rung, c.rung + 1, p, s.quant);
+  const double eps = kBracketEps * (l2 - l1);
+  double lo = l1 + eps;
+  double hi = l2 - eps;
+  if (u <= 0.0 || u >= 1.0 || !clampStripDepare(s, p, lo, hi))
+  {
+    return std::nullopt;
+  }
+  const StripPowerQuery q{s.quant.toWorldX(p.x), s.quant.toWorldY(p.y), u, need.widthM, s.sndSpacingM, l1, l2};
+  const StripWarpResult profile = stripPowerWarpAt(s.powerCal[static_cast<std::size_t>(c.rung)], q, s.params);
+  const double alpha = soundingBlendAlpha(s, p, need.widthM);
+  return SpanHeight{std::clamp((1.0 - alpha) * zP1 + alpha * profile.z, lo, hi), profile.warped};
+}
+
+void applyProfileSpanHeight(const CoarseFaceCtx &c, const Need &need, InsertCandidate &cand)
+{
+  const double zP1 = cand.point.z;
+  const std::optional<SpanHeight> span = spanProfileHeight(c, need, cand.point.p, zP1);
+  if (!span.has_value())
+  {
+    return;
+  }
+  cand.bracketLo = c.s.ll.levels[static_cast<std::size_t>(c.rung)];
+  cand.bracketHi = c.s.ll.levels[static_cast<std::size_t>(c.rung + 1)];
+  cand.point.z = span->z;
+  cand.stripProfileHeight = cand.point.z != zP1;
+  cand.stripWarpedHeight = span->warped && cand.stripProfileHeight;
+  cand.benefitM = isobathDefectM2(cand.point.z - zP1, need.widthM, need.gapM, need.meanEdgeM);
+}
 
 InsertCandidate finishCoarse(const CoarseFaceCtx &c, const Need &need, const LawEval *law)
 {
@@ -1141,10 +1160,7 @@ InsertCandidate finishCoarse(const CoarseFaceCtx &c, const Need &need, const Law
   cand.bracketLo = std::min({c.tri.za, c.tri.zb, c.tri.zc});
   cand.bracketHi = std::max({c.tri.za, c.tri.zb, c.tri.zc});
   cand.point.z = std::clamp(baryDepth(c.tri, cand.point.p), cand.bracketLo, cand.bracketHi);
-  if (c.s.params.profileSpanning && static_cast<std::size_t>(c.rung) < c.s.powerCal.size())
-  {
-    applyProfileSpanHeight(c.s, c.rung, c.tri, need, cand);
-  }
+  applyProfileSpanHeight(c, need, cand);
   return cand;
 }
 
@@ -1216,27 +1232,40 @@ bool exactLevelPlateauFace(const ChartEvidence::State &s, const LiveCdt &tin, in
   return false;
 }
 
+// Replace only the candidate's interior position (and the height evidence at that position); payload
+// and queue order stay those measured on the selected-face centroid.
+InsertCandidate movedCoarseCandidate(const CoarseFaceCtx &ctx, const Need &baseNeed, const InsertCandidate &base,
+                                     const Point &lawPoint)
+{
+  InsertCandidate moved = base;
+  moved.point.p = lawPoint;
+  moved.point.z = std::clamp(baryDepth(ctx.tri, lawPoint), moved.bracketLo, moved.bracketHi);
+  const std::optional<SpanHeight> span = spanProfileHeight(ctx, baseNeed, lawPoint, moved.point.z);
+  if (span.has_value())
+  {
+    moved.point.z = std::clamp(span->z, moved.bracketLo, moved.bracketHi);
+  }
+  return moved;
+}
+
 Proposal proposeCoarseHybrid(const CoarseFaceCtx &ctx, const Need &baseNeed)
 {
   // #228 hybrid: the height-evidence gate and ordering stay the #161/#204 ones; only the interior
   // point of a selected face is chosen by the placement law (4 = Ruppert-type best angles, 5 = most
-  // destroyed thin circumcircles). Exact-level sounding plateau faces keep the centroid.
+  // destroyed thin circumcircles). Exact-level sounding plateau faces and faces whose law point search
+  // fails keep the mode-0 centroid. The payload is always measured once at the centroid.
+  const InsertCandidate base = finishCoarse(ctx, baseNeed, nullptr);
   if (exactLevelPlateauFace(ctx.s, ctx.tin, ctx.face))
   {
-    return proposalOf(finishCoarse(ctx, baseNeed, nullptr));
+    return proposalOf(base);
   }
   const LawEval law = evaluateLawFace(ctx.s, ctx.tri, centroid(ctx.tri), baseNeed.widthM);
   const std::optional<Point> lawPoint = choosePlacementPoint(ctx.s, ctx.tin, ctx.face, ctx.tri, law);
   if (!lawPoint.has_value())
   {
-    return Proposal{};
+    return proposalOf(base);
   }
-  const std::optional<Need> lawNeed = measureNeedAt(ctx.s, ctx.tri, ctx.rung, ctx.rung + 1, *lawPoint);
-  if (!lawNeed.has_value() || !(lawNeed->widthM > 0.0))
-  {
-    return Proposal{};
-  }
-  return proposalOf(finishCoarse(ctx, *lawNeed, nullptr));
+  return proposalOf(movedCoarseCandidate(ctx, baseNeed, base, *lawPoint));
 }
 
 // CoarseFace: a face coarser than its local target, including an oversized flat shelf face whose flatness
