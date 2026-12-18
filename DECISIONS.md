@@ -3264,3 +3264,28 @@ property of the stored production prototype under the corrected battery.
 **Why.** The mutation set exists to find exactly these false passes; fixing the instrument before
 using its verdicts is the rule in [docs/RESEARCH_LOOP.md](docs/RESEARCH_LOOP.md). **Rollback.**
 None needed: the battery is a tool, not product code; `BATTERY_VERSION` records the change.
+
+## 2026-12-18 — Free points go between the chart's own data by spacing laws; a regular grid is not the placement model (author)
+
+**Decision (author).**
+1. A regular, spacing-driven fill is not an acceptable placement model for the product surface. This
+   covers the `tension` path's seeding (`prepareTensionMesh`: free vertices at `densityFactor` × local
+   chart spacing within `[minSpacingM, maxSpacingM]`, then ODT/Lloyd relocation). It stays the product
+   default only until a replacement passes #161; no further work goes into tuning it as a placement method.
+2. Free points are placed **between the source data** — contour vertices, constrained contour edges and
+   soundings — by explicit laws for how far from that data a point goes. The laws are derived from the
+   chart (local strip width, contour link length, sounding spacing), not chosen per chart. Finding them is
+   research under BRIEF §1.1, control "where and how densely points are inserted".
+3. **Not adopted:** drawing an intermediate isobath directly as a curve between the two bracketing source
+   isobaths and deriving the surface from it. The product is a TIN: the vertices of such a curve would
+   still need heights and a triangulation, so the construction moves the problem instead of solving it.
+
+**Why.** BRIEF §1.1 makes insertion a control of the surface; a fill that ignores where the data are
+cannot carry a placement law. Evidence that placement relative to the data drives shape defects:
+2026-06-22 (targeted insertion into depth-spanning slivers: overshoot 0.75 → 0.077 m, ringing 15 % → 0.4 %)
+and #223 (exact-level soundings with no free node within 600 m; local height relaxation cannot reach
+them). Public sources for placing points relative to the data: Ruppert 1995, *A Delaunay refinement
+algorithm for quality 2-dimensional mesh generation*, J. Algorithms 18(3):548–585; Thibault & Gold 2000,
+*Terrain reconstruction from contours by skeleton construction*, GeoInformatica 4, doi:10.1023/A:1026509828354.
+
+**Rollback.** None: a direction decision. The product default is unchanged until #161.
