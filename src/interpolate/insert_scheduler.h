@@ -107,8 +107,9 @@ struct SchedulerParams
   // 1 = graded angle-bounded near-isotropic refinement (Ruppert-type: metric aspect 1);
   // 2 = anisotropic refinement elongated along the nearest isobath (metric aspect > 1);
   // 3 = Bowyer-Watson cavity overlap (#232) with shape ranking; 4/5 = same point choice as 1/3 but
-  // keeping the #161/#204 height-evidence face ordering. All grade target size from the local source
-  // spacing outward to half the local strip width; modes 1-3 rank faces by shape/size violation.
+  // keeping the #161/#204 height-evidence face ordering; 6 = same height ordering with the interior
+  // point chosen from chart contour-skeleton (medial-axis) midpoints, fallback centroid. Modes 1-3
+  // rank faces by shape/size violation; all law points use exact interior checks.
   int placementLaw = 0;
   double placementAngleDeg = 140.0; // max triangle angle bound in the law metric, degrees
   double placementAspect = 4.0;     // law-2 target elongation along isobath / across strip
