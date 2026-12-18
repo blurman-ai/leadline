@@ -97,6 +97,10 @@ struct SchedulerParams
   // #216 (opt-in): local tensioned-biharmonic QP relaxer (cascadic k-ring Schwarz ball, cotangent
   // M-matrix, strip-adaptive L_t(x) with flat-sounding attenuation, Fritsch-Carlson slope targets, PDAS).
   bool localRelaxQp = false;
+  // #228 (opt-in): after the insertion loop solve one order-independent global tensioned-biharmonic QP
+  // height field over the final scheduler mesh (same chart context, brackets, pins and slope targets as
+  // the local QP relaxer). Separate from the placement law so modes 0 and 7/9 compare on equal height.
+  bool postLoopHeightSolve = false;
   // #204 (opt-in, 0 = off keeps the #161 frozen ordering): rank a candidate by
   // max(measured isobath defect, needGain x the isobath length its own face cannot resolve). With the
   // defect-only metric a face whose height evidence is neutral (a sounded plateau where the strip profile
@@ -239,6 +243,7 @@ struct SchedulerStats
   std::array<int, kRejectReasonCount> rejected{}; // by RejectReason
   int pending = 0;                                // live candidates left in the queue when the run stopped
   LocalRelaxStats relax;                          // #200 in-loop relaxation (zero when the flag is off)
+  LocalRelaxStats postLoop;                       // #228 opt-in global post-loop height solve
 };
 
 // Chart-visible defect one insertion removes at `p` on the live face: the isobath displacement of the

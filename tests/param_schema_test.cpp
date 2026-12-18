@@ -56,8 +56,9 @@ LL_TEST(param_schema_round_trip_hash_is_stable)
   // (curvedSourceIsobaths=false), moving both hashes with the declared parameter set alone, and one
   // off-by-default scheduler field (localSourceScale=false), moving the canonical hash only.
   // #228 added four off-by-default scheduler fields (placementLaw=0, placementAngleDeg=140,
-  // placementAspect=4, placementGrade=0.5), moving the canonical hash only.
-  CHECK(canonicalHash == "d28a17f12a4048f5");
+  // placementAspect=4, placementGrade=0.5), and one off-by-default post-loop height field
+  // (postLoopHeightSolve=false), moving the canonical hash only.
+  CHECK(canonicalHash == "fd3d759cf45d9854");
   CHECK(leadline::SchedulerParams{}.budget == 4096);  // #191 allocation budget, not a surface-default flip
   CHECK(leadline::SchedulerParams{}.profileSpanning); // dean-strip evidence is part of canonical topology
   CHECK(tensionHash == "1ca5e29abb91d0cf");
@@ -168,6 +169,10 @@ LL_TEST(param_schema_cli_parser_consumes_values_and_negative_booleans)
       leadline::params::applySurfaceCliParam(params, "--sched-local-relax-qp", &onText);
   CHECK(qpOn.matched && qpOn.ok && qpOn.consumedValue);
   CHECK(params.scheduler.localRelaxQp);
+  const leadline::params::CliParamResult postOn =
+      leadline::params::applySurfaceCliParam(params, "--sched-post-loop-height", &onText);
+  CHECK(postOn.matched && postOn.ok && postOn.consumedValue);
+  CHECK(params.scheduler.postLoopHeightSolve);
 }
 
 LL_TEST(param_schema_iso_header_carries_method_hash_and_version)

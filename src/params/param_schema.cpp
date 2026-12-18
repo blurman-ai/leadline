@@ -115,6 +115,10 @@ const std::vector<ParamSpec> kSchema = {
      "cascadic k-ring Schwarz + cotangent M-matrix + L_t(x) + Fritsch-Carlson slope targets + PDAS local relaxer",
      "project:216", "", ParamType::Bool, ParamGroup::Scheduler, offsetof(SchedulerParams, localRelaxQp), 0.0, 1.0,
      false, 0.0, 0.0, 0.0, 0},
+    {"postLoopHeightSolve", "--sched-post-loop-height", "", "bool",
+     "EXPERIMENTAL #228: order-independent global tensioned-biharmonic QP height solve on the final mesh",
+     "project:228", "", ParamType::Bool, ParamGroup::Scheduler, offsetof(SchedulerParams, postLoopHeightSolve), 0.0,
+     1.0, false, 0.0, 0.0, 0.0, 0},
     {"needGain", "--sched-need-gain", "", "x",
      "rank a candidate by max(measured isobath defect, gain x the isobath length its face cannot resolve); "
      "0 keeps the defect-only order",

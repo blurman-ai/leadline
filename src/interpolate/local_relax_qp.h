@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "interpolate/hormann_profile.h"
+#include "tin_field.h"
 
 namespace leadline
 {
@@ -41,6 +42,7 @@ struct ContourSlopeTarget
 struct LocalRelaxChartContext
 {
   double medianEdgeM = 100.0;
+  TinField baseTin;                     // original chart TIN (order-independent barrier sign reference)
   LevelLines levelLines;                // chart rungs for local strip-width queries (seed ball)
   std::vector<char> smoothHaloOriginal; // 1 = smooth original contour vertex in Gamma_1^smooth
   std::vector<ContourSlopeTarget> slopeTarget;
@@ -73,5 +75,11 @@ struct QpRelaxInputs
 //      free wall/coastline boundaries (Stein et al. 2018).
 //   5. Matrix-free Primal-Dual Active Set (Hintermüller, Ito & Kunisch 2002) + Jacobi-PCG.
 [[nodiscard]] LocalRelaxStats relaxBiharmonicQp(const QpRelaxInputs &in, int seed, const LocalRelaxParams &params);
+
+// #228 opt-in post-loop height stabilization: one order-independent global tensioned-biharmonic QP
+// solve on the current live mesh, consuming the same chart context, brackets, original pins and
+// smooth-contour slope targets as the in-loop local relaxer (deterministic cotangent scalar diffusion
+// for L_t, PDAS + Jacobi-PCG, bracket clamps, no topology change). Returns one-call stats.
+[[nodiscard]] LocalRelaxStats relaxBiharmonicQpGlobal(const QpRelaxInputs &in, const LocalRelaxParams &params);
 
 } // namespace leadline

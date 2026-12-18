@@ -1558,6 +1558,7 @@ LocalRelaxChartContext buildLocalRelaxChartContext(const CdtInput &in, const Tin
 {
   LL_PROFILE_SCOPE("local_relax_qp.build_chart_ctx");
   LocalRelaxChartContext ctx;
+  ctx.baseTin = baseTin;
   const double medLink = strip_detail::medianLinkM(scaleInput(chart, in), quant);
   ctx.medianEdgeM = medLink > 0.0 ? medLink : 100.0;
   ctx.levelLines = buildLevelLines(chart);

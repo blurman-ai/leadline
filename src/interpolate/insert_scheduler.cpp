@@ -42,6 +42,17 @@ bool spacingHit(const strip_detail::SpacingGrid &grid, const Point &p, double sp
   return grid.tooClose(p, spacingM);
 }
 
+LocalRelaxParams relaxParamsOf(const SchedulerParams &p)
+{
+  LocalRelaxParams out;
+  out.radiusM = p.localRelaxRadiusM;
+  out.sweeps = p.localRelaxSweeps;
+  out.tensionOmega = p.localRelaxTension;
+  out.biharmonic = p.localRelaxBiharmonic;
+  out.biharmonicQp = p.localRelaxQp;
+  return out;
+}
+
 } // namespace
 
 const char *insertKindName(InsertKind kind)
@@ -89,7 +100,7 @@ InsertScheduler::InsertScheduler(const CdtInput &in, std::vector<EvidenceSource>
 {
   LL_PROFILE_SCOPE("insert_scheduler.initial_census");
   gate_ = [this](const InsertCandidate &cand) { return validate(cand); };
-  if (params_.localRelax && params_.localRelaxQp)
+  if ((params_.localRelax && params_.localRelaxQp) || params_.postLoopHeightSolve)
   {
     qpChartCtx_ = buildLocalRelaxChartContext(in, mesh_.snapshot(), chart, quant_, levels_);
   }
@@ -429,13 +440,7 @@ void InsertScheduler::relaxTouched(int seed)
   }
   LocalRelaxChartContext *ctx = qpChartCtx_.has_value() ? &(*qpChartCtx_) : nullptr;
   LocalRelaxer relaxer(mesh_, quant_, brackets_, originalNodeCount_, ctx);
-  LocalRelaxParams relaxing;
-  relaxing.radiusM = params_.localRelaxRadiusM;
-  relaxing.sweeps = params_.localRelaxSweeps;
-  relaxing.tensionOmega = params_.localRelaxTension;
-  relaxing.biharmonic = params_.localRelaxBiharmonic;
-  relaxing.biharmonicQp = params_.localRelaxQp;
-  accumulateRelaxStats(stats_.relax, relaxer.relax(seed, relaxing));
+  accumulateRelaxStats(stats_.relax, relaxer.relax(seed, relaxParamsOf(params_)));
 }
 
 // The winner is a node now: its slot's candidate is consumed, its identity is taken, its chart bracket
@@ -488,6 +493,12 @@ void InsertScheduler::run()
       break;
     }
     insert(*cand);
+  }
+  if (params_.postLoopHeightSolve && qpChartCtx_.has_value())
+  {
+    LocalRelaxChartContext *ctx = &(*qpChartCtx_);
+    const QpRelaxInputs qp{&mesh_, &quant_, &brackets_, originalNodeCount_, ctx};
+    stats_.postLoop = relaxBiharmonicQpGlobal(qp, relaxParamsOf(params_));
   }
   countPending();
 }

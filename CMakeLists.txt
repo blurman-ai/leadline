@@ -100,6 +100,7 @@ add_library(leadline_product
   src/interpolate/insert_scheduler.cpp
   src/interpolate/local_relax.cpp
   src/interpolate/local_relax_qp.cpp
+  src/interpolate/local_relax_qp_global.cpp
   src/interpolate/insert_generators.cpp
   src/interpolate/tension_surface.cpp
   src/interpolate/closed_contour_guide.cpp

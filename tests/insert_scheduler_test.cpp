@@ -2028,3 +2028,84 @@ LL_TEST(insert_scheduler_hybrid_payload_is_centroid_held_and_point_moves)
     CHECK(lawRows[0].benefitM == refRows[0].benefitM);
   }
 }
+
+// #228 post-loop height stabilization: an opt-in global QP solve on the final scheduler mesh must be
+// deterministic, respect the chart prefix and every inserted vertex's bracket, keep #151 invariants,
+// and actually replace the accumulated in-loop heights (not a no-op). Checked for the mode-0 and
+// mode-9 vertex sets so the height arm applies independently of the placement law.
+LL_TEST(insert_scheduler_post_loop_height_solve_deterministic_brackets_and_invariants)
+{
+  const SparseChart chart = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");
+  const CdtInput baseIn = cdtInputFromChart(chart);
+  const auto run = [&chart](int law, bool post)
+  {
+    SchedulerParams params;
+    params.budget = 80;
+    params.profileSpanning = true;
+    params.localRelax = true;
+    params.localRelaxChartBracket = true;
+    params.localRelaxQp = true;
+    params.placementLaw = law;
+    params.postLoopHeightSolve = post;
+    return buildCanonicalSurface(chart, params);
+  };
+  for (const int law : {0, 9})
+  {
+    const CanonicalSurface plain = run(law, false);
+    const CanonicalSurface first = run(law, true);
+    const CanonicalSurface second = run(law, true);
+    CHECK(plain.stats.inserted >= 1);
+    CHECK(first.stats.inserted == plain.stats.inserted);
+    CHECK(first.stats.postLoop.calls == 1);
+    CHECK(first.stats.postLoop.written >= 1);
+    CHECK(first.audit.size() == plain.audit.size());
+    CHECK(first.input.nodes == second.input.nodes);
+    CHECK(first.input.depth == second.input.depth);
+    CHECK(first.tin.ct.mesh.triangles.size() == second.tin.ct.mesh.triangles.size());
+    CHECK(first.tin.ct.mesh.vertices == second.tin.ct.mesh.vertices);
+    CHECK(first.tin.depth == second.tin.depth);
+    CHECK(first.input.nodes == plain.input.nodes);
+    double maxDelta = 0.0;
+    for (std::size_t i = 0; i < first.input.depth.size(); ++i)
+    {
+      maxDelta = std::max(maxDelta, std::abs(first.input.depth[i] - plain.input.depth[i]));
+    }
+    CHECK(maxDelta > 1e-6);
+    for (std::size_t i = 0; i < static_cast<std::size_t>(first.originalNodeCount); ++i)
+    {
+      CHECK(first.input.nodes[i] == baseIn.nodes[i]);
+      CHECK(first.input.depth[i] == baseIn.depth[i]);
+    }
+    std::map<std::pair<std::int64_t, std::int64_t>, AuditRow> inserted;
+    for (const AuditRow &r : first.audit)
+    {
+      if (r.event == AuditEvent::Inserted)
+      {
+        const Point identity = identityOf(r);
+        inserted[{identity.x, identity.y}] = r;
+      }
+    }
+    CHECK(inserted.size() == static_cast<std::size_t>(first.stats.inserted));
+    bool bracketsHeld = true;
+    for (std::size_t i = static_cast<std::size_t>(first.originalNodeCount); i < first.input.nodes.size(); ++i)
+    {
+      const Point &p = first.input.nodes[i];
+      const auto it = inserted.find({p.x, p.y});
+      if (it == inserted.end())
+      {
+        bracketsHeld = false;
+        continue;
+      }
+      const double z = first.input.depth[i];
+      bracketsHeld = bracketsHeld && z >= it->second.bracketLo && z <= it->second.bracketHi;
+    }
+    CHECK(bracketsHeld);
+    const TinField tin = first.tin;
+    const std::vector<double> levels = densifiedLevels(chart, DensifyParams{});
+    const std::vector<IsoLevel> isos =
+        densifyAdaptive(tin, chart.scaleX, DensifyParams{}, levels, landFaceMask(tin, chart));
+    const IsobathInvariantStats iso = checkIsobathInvariants(tin, chart, isos);
+    CHECK(iso.danglingInteriorEnds == 0);
+    CHECK(iso.isobathOnLand == 0);
+  }
+}
