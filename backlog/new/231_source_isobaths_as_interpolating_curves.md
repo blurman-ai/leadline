@@ -15,14 +15,27 @@ exactly is forced to zero gradient at the vertex (a terrace), which is why DECIS
 across the source isobath. Should source isobaths become interpolating curves through their original vertices,
 except at real corners (piers, dredged areas, basins, sheet cuts)?
 
-## Step 1 — cheap test on independent truth (no surface change)
+## Step 1 — cheap test inside one chart (no surface change)
 
-Use chart pairs of one area at two scales (JP44MONC coarse vs JP54MONC fine, and at least one more pair from the
-corpus). For each level the two charts share, replace the coarse isobath by an interpolating curve through its
-vertices and compare both forms against the fine-chart isobath of the same level:
-- distance to the fine isobath, polyline vs curve (mean / p95 / max, per level and per worst site);
-- where the curve bulges past the polyline and whether the fine chart supports or refutes the bulge;
-- crossings with another isobath, the coastline or a sounding on the wrong side of the level.
+Two charts of one area at different scales cannot judge this: each is generalized on its own, so their
+isobaths differ by tens to hundreds of metres for reasons unrelated to the curve between vertices (author,
+2026-12-18). Truth has to come from the same chart. **Vertex decimation:** keep every k-th vertex of a source
+isobath, rebuild the span between kept vertices as a straight segment and as a curve, and measure the distance
+to the dropped original vertices. Same chart, same cartographer, same generalization. Run it over all levels of
+several corpus charts, k = 2..4, and report per chart, per level and at the worst sites.
+
+Note: the hidden-isobath bench (`crossband_bench --holdout`) already compares against the coarse chart's own
+hidden isobath: REF is byte-identical whether `--truth` is JP54MONC or JP44MONC itself. The truth chart there
+feeds the other axes, not the hidden-isobath reference.
+
+**Probe (2026-12-18, one window, JP44MONC 10 m, 2 lines, 251 vertices, median step 19.3 m, centripetal
+Catmull–Rom):** distance to the dropped vertices, straight vs curve, mean / p90 / max in metres —
+keep 1/2: 2.1 / 5.4 / 21.2 vs **0.9 / 2.6 / 11.6**; keep 1/3: 4.2 / 8.0 / 81.4 vs **2.5 / 4.1 / 65.8**;
+keep 1/4: 6.2 / 15.2 / 71.1 vs **4.2 / 11.1 / 50.8**. The curve is about 1.5–2 times closer, but in absolute
+terms the gain is metres, against 100–200 m hidden-isobath errors. So the case for curves is not the position of
+the source isobath. It is the removal of corners at its vertices, which hurt the smooth surface (#229) and the
+look of the isobath. Step 1 should therefore also measure the turn angles at source vertices, before and after.
+The probe is too small to decide: one window, one level.
 
 Curve family: interpolating, without cusps or self-intersections (e.g. centripetal Catmull–Rom; cite the
 source in DECISIONS when used). Approximating schemes are out: they move original vertices (DECISIONS: the
@@ -32,8 +45,9 @@ Corners that stay: man-made objects visible in S-57 (piers, DRGARE, harbour basi
 clip cuts, and sharp turns at dense vertices, with the threshold derived from the local vertex spacing rather
 than chosen per chart. Record how many corners each rule keeps.
 
-**Useful answer:** is the curve closer to the fine-chart isobath than the polyline, by how much, where it hurts,
-and with which corner rule. If it is not closer, close the ticket.
+**Useful answer:** is the curve closer to the dropped original vertices than the straight segment, by how
+much, where it hurts (bulges, crossings), how much it reduces the turn angles at source vertices, and with which
+corner rule. If it is not closer, close the ticket.
 
 ## Step 2 — only after step 1 is positive and the author decides on AGENTS.md §2
 
