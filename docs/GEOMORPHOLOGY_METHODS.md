@@ -1886,6 +1886,9 @@ unit checks of slope/aspect/thalwegs/confidence).
 | Closed contour → bank/pit (geomorphometric extremum) | Wood 1996; USGS topo symbols | 4 |
 | Coons patch (transfinite interpolant) | Coons 1967; Farin 2002; PLOS One 2020 (triangular) | 4 (hypothesis) |
 | Contour smoothing (post-v1) | axial splines IJGIS 2023 | §8.3 / post-v1 |
+| TPI/BPI slope-position classes | Weiss 2001; Lundblad 2006; Walbridge 2018; Kattilakoski 2024 | validation |
+| Geomorphons | Jasiewicz & Stepinski 2013; PLOS ONE 2020 | rejected as class detector (§15.2) |
+| Shoal bias (sounding selection) | IHO S-4; Kastrisios 2023; Peters et al. 2013 | validation |
 
 ---
 
@@ -2061,3 +2064,96 @@ Source recorded here so the method is already available when v1 is exceeded; tas
 **Clean-room / pitfalls.** Smooth **only the output** synthetic isobaths;
 source vertices immutable; bracket holds (a smoothed 12-m line does not leave [10,15]).
 Excessive smoothing destroys narrow channels/ridges — balance required, hence cosmetic and post-v1.
+
+---
+
+## 15. Morphometric region classification: TPI/BPI, geomorphons, shoal bias
+
+Literature checked 2026-12-18 for the chart-region classification question
+([RESEARCH_LOOP.md](RESEARCH_LOOP.md), [GEOMORPH_PRINCIPLES.md](GEOMORPH_PRINCIPLES.md)). Methods
+below operate on gridded or TIN-derived depth, with z positive down here (published tables are
+elevation-positive; flip signs). Status tags are as recorded in the source survey.
+
+### 15.1 TPI / BPI and slope-position classes
+
+- TPI = focal z minus mean z over an annulus (inner r, outer R); positive = deeper than surroundings
+  in depth-positive convention (Weiss 2001; Lundblad et al. 2006).
+- Weiss 6-class slope-position: thresholds in units of local SD of TPI (deep/valley < -1 SD, lower
+  slope -1..-0.5, flat +-0.5 split by slope 5 deg, upper slope +0.5..+1, ridge/crest > +1).
+- Weiss 10-class two-scale table: depression vs channel is separated by comparing small-neighbourhood
+  and large-neighbourhood TPI (incised canyon = low SN and low LN; shallow valley on slope = low SN,
+  mid LN; upland drainage = low SN, high LN).
+- DEV normalisation (local neighbourhood SD, De Reu 2013) suits spatially varying relief better than
+  global SD. Kattilakoski 2024: outer radius dominates; radius x cell = target morphology scale;
+  annulus vs circle matters little (broad ir=10/or=100 cells, fine ir=10/or=25).
+- Minimum attribute set from Lecours 2016/2017: relative deviation from mean (BPI-like), SD/rugosity,
+  local mean, slope; rugosity = surface/planar area ratio is free on a TIN.
+- Sources: Weiss TPI poster <https://www.jennessent.com/downloads/TPI-poster-TNC_18x22.pdf>; Weiss
+  class tables <https://www.jennessent.com/topographic-analysis/landform-classification.html>;
+  Kattilakoski 2024 <https://doi.org/10.1016/j.acags.2024.100168>; Benthic Terrain Modeler
+  (Walbridge 2018) <https://www.mdpi.com/2076-3263/8/3/94>; Lundblad 2006
+  <http://www.botany.hawaii.edu/basch/uhnpscesu/pdfs/sam/Lundblad2006AS.pdf>; NOAA BTM tutorial
+  <https://coast.noaa.gov/data/digitalcoast/pdf/btm-tutorial.pdf>; NZ BPI application
+  <https://www.doc.govt.nz/globalassets/documents/science-and-technical/drds367entire.pdf>;
+  Lecours 2016 <https://hess.copernicus.org/articles/20/3207/2016/>; Lecours 2017
+  <https://doi.org/10.1371/journal.pone.0167128>; R landform package
+  <https://gianmarcoalberti.github.io/landform/>.
+
+### 15.2 Geomorphons
+
+Jasiewicz & Stepinski 2013: per cell, 8 compass rays to radius L, record zenith and nadir angle,
+ternary digit from (Z - N) against a flatness threshold; 10 forms (flat, peak, ridge, shoulder,
+spur, slope, hollow, footslope, valley, pit). Parameters: search radius L, skip distance, flatness
+angle (0.1-1 deg in bathymetry examples). Implementable on a TIN by walking edges along the 8
+directions. A PLOS ONE application on 75 m EBK-interpolated sparse soundings reports Spearman
+rho = 0.99 against independent depths.
+
+- Sources: Jasiewicz & Stepinski 2013 <https://doi.org/10.1016/j.geomorph.2012.11.005>; GRASS
+  `r.geomorphon` <https://grass.osgeo.org/grass-stable/manuals/r.geomorphon.html>; GEUS Bulletin
+  marine application <https://geusbulletin.org/index.php/geusb/article/view/8337>; PLOS ONE sparse
+  soundings <https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0216792>; R
+  `rgeomorphon` <https://github.com/brownag/rgeomorphon>.
+
+**Measured negative result (2026-12-18, chart-region probe).** Geomorphon forms were implemented
+and calibrated (sanity: peak form 2, inverted form 10, mirror symmetry across all forms). As direct
+class masks they fail against the existing detectors at every L tested: on chart GR5QQK the
+geomorphon valley-form mask and the channel mask share **0 cells**. Mechanism: geomorphon "valley"
+means locally incised relative to its horizon, disjoint from a chart corridor that is an absolute-depth
+depression bounded by contours. Bank forms (peak/ridge/spur/shoulder) cover non-shoal shelf.
+One positive signal: DEPARE attribution intersected with convex geomorphon forms passed the bank
+closure battery on 4/5 high-relief real charts; it fails on a flat shoal (flat chirp on US5BALAD).
+Geomorphons are a terrain descriptor, not a class detector.
+
+### 15.3 Shoal bias and chart-noise ceiling
+
+Charted soundings are an upper envelope of true depth: charted depths may never appear deeper than
+measured, so deeps, channel thalwegs and depressions can be missing while shoals are over-represented
+(Kastrisios 2023; Peters, Ledoux & Billen 2014; IHO S-4). Absence of a depression on a chart does not
+falsify it; validation must treat negative relief as a lower bound.
+
+TIN noise floor measured in the probe: in-channel shoals and slope pits that differ by ~1-2 m from
+surroundings sit at the reconstruction noise of the chart TIN at usable scales; no tested detector
+(TPI/BPI, top-hat, hysteresis, geomorphons) separates them reliably. This is a ceiling of the input,
+recorded with its measurements rather than patched by thresholds.
+
+- Sources: Kastrisios 2023 <https://www.tandfonline.com/doi/full/10.1080/10095020.2023.2266222>;
+  Peters, Ledoux & Billen <https://www.gdmc.nl/publications/2013/Safe_depth-contours_hydrographic_charts.pdf>;
+  IHR compilation <https://ihr.iho.int/articles/the-bathymetric-compilation-a-true-challenge-in-the-nautical-chart-generation-process/>;
+  Geo-Seas BPI-to-IHO correspondence
+  <https://www.geo-seas.eu/documents/geoseas/html_page/d10-5B_gs_wp10_seabed-habitat-mapping_part-terrain_final.pdf>.
+
+### 15.4 Shape criteria and ground-truth catalogs (not adopted yet)
+
+- Elongation of connected negative-BPI components separates channel/trough from basin/pit (Cookbook
+  sea channel L:W > 3:1); cross-profile vs along-profile gradient ratio; side slope >= 4 % -> trough,
+  gentler -> valley (Geo-Seas).
+- Public catalogs: GEBCO Gazetteer of Undersea Feature Names (~4000 named features; FeatureServer
+  REST verified live 2026-12-18: 2646 point features, fields NAME/TYPE/FEATURE_ID,
+  <https://services2.arcgis.com/C8EMgrsFcRFL6LrL/arcgis/rest/services/Undersea_Features/FeatureServer>);
+  GSFM (Harris 2014, 131k polygons, 29 categories, <https://catalogue.odis.org/view/915>);
+  EMODnet <https://emodnet.ec.europa.eu>; Harris 2014
+  <https://doi.org/10.1016/j.margeo.2014.01.011>; Dove 2020
+  <https://doi.org/10.5281/zenodo.4071939>; MAREANO
+  <https://static.ngu.no/Mareano/Landforms.html>; AusSeabed
+  <https://doi.org/10.3389/fmars.2023.1302108>; GMRT <https://gmrt.org>. Use only when a chart has
+  georeferencing; the probe charts lack lat/lon, so this direction is deferred.

@@ -12,6 +12,25 @@ and local relaxation is open to investigation.
 The study can establish where classification and parameter estimates are reliable or ambiguous.
 Claims about the resulting isobaths require observing the effect on the surface.
 
+## Research modes
+
+Both modes use the same iteration, tools and evidence files below. Choose the mode when the ticket
+starts, write the choice in the ticket note, and record a switch when one happens.
+
+| | Single-model investigation | Multi-role research |
+|---|---|---|
+| Who | one agent owns the question, the work and the check | orchestrator owns question, verification and verdict; executor writes the candidate; optional critic audits semantics. Roles are separate contexts and may use different models (e.g. strong orchestrator, cheap fast executor restarted per iteration from artifacts) |
+| When to choose | exploration, diagnosis, hypothesis building, small changes, questions where a wrong answer is cheap to detect and nothing depends on it | any claim that depends on a verifier that did not see the reasoning: tuning against a fixed benchmark or evaluation, "works on unseen scenes or charts", promotion or default changes, a measured ceiling or dead end another team will rely on |
+| Check | the agent's own tests and battery; label the check "self-review" ([AGENTS.md](../AGENTS.md)) | orchestrator reruns the scorer and keeps an own battery; the executor runs only open tests; closed battery and staged blind data stay outside the executor sandbox |
+| Blind data | none; all charts visible | blind maps in a closed zone, orchestrator-only, every access journaled |
+| Evidence that counts | committed tests, tools and measurements; verdict taken on self-review unless a critic can be run | harness-written `results.tsv` (not the executor's report), open and closed battery verdicts, mutation-set verdict, critic audit |
+
+The default is single-model. Switch to multi-role when the answer must survive a verifier that did
+not see the reasoning, or after a single-model run tuned rules that then failed on a fresh scene or
+chart. Do not run multi-role machinery for exploration: the orchestrator returns a narrowed question
+to single-model mode. The orchestrator does not write the classifier in multi-role mode; the executor
+does not read the closed battery or blind data in either direction.
+
 ## Roles
 
 The orchestrator owns the research question and the verdict under [AGENTS.md](../AGENTS.md).
@@ -19,6 +38,54 @@ Give a researcher the question in plain language and the decision it affects. A 
 can take a precise measurement assignment. Keep setup and delivery instructions separate.
 For idle runs, explicitly authorize fixing relevant bugs with tests, including crashes,
 data preparation errors, leakage and broken measurements.
+
+### Orchestrator (lead researcher)
+
+- Sets the iteration: measurable target, time and run budget, prompt to the executor.
+- Owns the independent verification tools and writes them itself; a check written by the author of
+  the solution is not verification.
+- Holds the blind data (`heldout/`), isolates the executor from it, and journals every access:
+  when, which map, what was decided from it. A blind map is spent once used.
+- Reads a single run as one sample: the same prompt scored 32/32 and 25/32 on two runs. Conclusions
+  come from a series (3-5 runs per prompt variant) or from blind data. Differences of a variant are
+  judged on medians and spread, not one run.
+- Decides ceiling and direction with written rules: when a direction is dropped, when a ceiling is
+  accepted, how many blind accesses a claim may spend.
+- Writes the next prompt from artifacts, without blinding hints about a mechanism learned from a
+  blind result.
+
+### Executor (lab assistant)
+
+- Writes and rewrites one evolving file; no script zoo. Starts from artifacts (prompt, `RESULTS.md`,
+  definitions), not a resumed session.
+- Derives class definitions and characteristics from primary sources with citations.
+- After each change: run the open battery and attempt to break the change itself (break-attempt)
+  before accepting it.
+- Honest refusal: a clean version that regresses is not adopted; it is recorded with its reasons
+  while production stays unchanged (the v10 case).
+- Keeps `RESULTS.md`: version table with measurements, rejected hypotheses with causes, ceilings
+  with evidence, ordered next checks. This file is the only context channel between sessions.
+- Runs only open tests. A battery used to score a claim is never given to the executor to run.
+
+### Critic (independent reviewer)
+
+Separate read-only context that does not see the executor's reasoning. Looks for semantic defects
+(what a rule really selects against what the class means), counterexamples, missing checks and
+circular evidence, and audits the battery and the orchestrator's prompts too. Run on stable states,
+not every iteration. Every critique item is checked by measurement; refuting an item is a normal
+outcome.
+
+### Verification battery (artifact, not a role)
+
+Written by the orchestrator, evolves apart from the classifier:
+
+- Validate every check on truth first; a truth mask that fails is a broken test or a marginal
+  fabrication, and is resolved before use.
+- Report INSUFFICIENT instead of a false pass when data is thin (<8 measurements).
+- Negative controls: random or inverted masks must fail. An empty mask passes only when the object
+  is absent.
+- Put the instrument itself in question: a detrend sigma near the object radius removes the
+  object's own relief and shows meddiff ≈ 0.
 
 ## The iteration (inside one ticket)
 
@@ -36,6 +103,57 @@ Choose the cheapest informative test. For rapid exploration use small representa
 Python prototypes may live in `scratch/`. Check a promising method visually and quantitatively
 on at least two distinct patches before porting it to C++ as an opt-in experiment.
 Keep useful diagnostics in the project with a test that exposes the defect.
+
+### Prompt to an executor
+
+- Measurable target (numbers, checks), fixed regression bar, time budget and external timeout,
+  hard reading order (last `RESULTS.md` sections, definitions, critique).
+- First measurable prototype by about a quarter of the budget; note the elapsed time when the
+  target is met.
+- One evolving file; parameters in data units (sounding spacing, depth range), not export-window
+  units.
+- "While the criterion is unmet and budget remains, continue; do not stop with open defects."
+- Record rejected variants with their causes so a later session does not retry them.
+- Break-attempt after every change; blind maps for validation only.
+
+### Two batteries and isolation
+
+- **Open battery**: tests in the executor scratch, run freely and revised with the candidate. It is
+  training signal, not verification.
+- **Closed battery**: orchestrator-owned and fixed. The executor receives only a PASS/FAIL summary
+  per class, no mechanism. Never put the scoring battery into the executor prompt to run.
+- **Isolation**: the executor sandbox mounts a tmpfs over the experiment root and binds only the
+  scratch directory and read-only training data; network is off or literature-only. Check from
+  inside the sandbox before each run that a control file in the closed zone cannot be read.
+- **Blind data**: staged maps live only in the closed zone. A small final set stays unseen even by
+  the orchestrator until the end and is run once.
+- **Journal**: blind-data accesses are written down (when, which map, what decision).
+- **Results table**: the harness writes `results.tsv` per run; the agent's reasoning stays in
+  `RESULTS.md` and is not the measurement record.
+
+### Circular evidence
+
+Patterns seen in the chart-region work; a new check is suspect if it falls into one:
+
+1. The same source proposes and scores (DEPARE polygons gate a bank mask and score it).
+2. The criterion cannot fail by construction (classifier draws a 2.5 h buffer, scorer requires 50 %
+   within 3 h).
+3. The same metric gates the classifier and scores it (edt width on both sides).
+4. Partial circularity: a feature computed from the same surface (skeleton from z, channel as
+   proximity to that skeleton).
+5. Orchestrator leak: blind results put mechanism hints into the next prompt, or the same model
+   owns both the class definition and the synthetic truth generated from it.
+
+Remedy: attribution proposes, independent morphology disposes (two independent measurements agree);
+synthetic truth is generated by a separate agent from the written class specification; closed
+battery; blind-access budget and journal.
+
+### Validation of the battery itself
+
+Before a battery verdict counts for a change, run its **mutation set**: inject known defects into
+the classifier and confirm every one is caught. Keep the mutation taxonomy next to the battery; extend
+it when a missed defect appears. Negative controls and calibration checks are part of the same
+self-test.
 
 ## Investigating anomalies
 

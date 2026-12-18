@@ -42,6 +42,30 @@ default. MLS/TangentBlend/DDT/sliver-refine/skeleton/Hormann/placement operators
 hypotheses with their own kill criteria and gate images. They can become product path only after
 hold-out testing, visual gate, and a DECISIONS entry.
 
+## Recent delta (2026-12-18) — Landform region classification probe imported (F0–F14)
+
+A 15-iteration research experiment (chart+TIN only: channel, pit, bank, wall on synthetic scenes and
+real ENC charts) was moved into the project. It is a study, not a product default: no `src/` change.
+
+- **Method in [docs/RESEARCH_LOOP.md](docs/RESEARCH_LOOP.md):** research modes (single-model
+  investigation vs multi-role research with separate roles and models, with when-to-use table),
+  roles, prompt formula, two batteries, isolation, circular-evidence catalogue, mutation set,
+  harness-written results.
+- **Class definitions in [docs/GEOMORPH_PRINCIPLES.md](docs/GEOMORPH_PRINCIPLES.md);** literature
+  and the geomorphons negative result (0 shared cells with channel on GR5QQK) in
+  [docs/GEOMORPHOLOGY_METHODS.md](docs/GEOMORPHOLOGY_METHODS.md) §15.
+- **Decisions:** [DECISIONS.md](DECISIONS.md) 2026-12-18 entries (flank channel verification,
+  closure on detrended TIN, `s_snd` scale basis, v10 not adopted, geomorphons rejected, TIN noise
+  ceiling).
+- **State of the classifier:** confirmed independently — wall transfers on all tested charts;
+  channel flank test passes on 5 charts including 2 blind, EMPTY on jp54nc8h; synthetic 35/40.
+  Open defects: bank on jp54nc8j/jp54nc8h fails closure; recall of large pit/bank regions on
+  compound_reach and forked_inlet; bay_wall channel 0.52–0.64 needs a wall-bounded corridor
+  detector; closure is not universal on slopes.
+- **Artifacts:** protocol sources, F0–F15 logs, scratch prototypes and v10 in the gitignored archive
+  `tmp/landform-experiment/` (mirror of `~/flash-prompt-test/`); battery in `tools/verify_morph.py`
+  and `tools/run_battery.py`; scene generators in `tests/fixtures/synthetic/regions/`.
+
 ## Recent delta (2026-12-14) — Stage 4 CLOSED: #172 accepted, Stage 5 unlocked
 
 - The author accepted `gates/stage4_headline.png` on the validator record and closed #172; the ticket is in

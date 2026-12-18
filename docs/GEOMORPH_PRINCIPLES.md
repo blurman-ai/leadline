@@ -51,3 +51,44 @@ Default `TensionSurfaceParams` now enables:
 Visual gates:
 - Vertical cross-section (Phase 2 / P11 ablation): [159_p11_rc10_profile.png](../gates/159_p11_rc10_profile.png)
 - Plan-view zoom crops (before `s2.5` vs. after `#159` promoted): [159_geomorph_zoom_compare.png](../gates/159_geomorph_zoom_compare.png)
+
+---
+
+## Landform Class Definitions for Region Classification
+
+Working definitions for the four chart-region classes (channel, pit, bank, wall) used by the
+region-classification probe (2026-12-18, [RESEARCH_LOOP.md](RESEARCH_LOOP.md)). Sources: IHO S-32
+Hydrographic Dictionary (5th ed. 1994), IHO/IOC B-6 *Standardization of Undersea Feature Names*
+(3rd ed. 2007), SCUFN *Cookbook for Generic Terms of Undersea Feature Names* (v1.2, 2022), IHO
+S-57 Object Catalogue / ENC Product Specification (App. B.1 Annex A, ed. 4.4.0) and the NOAA
+nautical chart glossary. Full URLs: [LANDFORM_REGION_SEGMENTATION_DIGEST.md](refs/LANDFORM_REGION_SEGMENTATION_DIGEST.md#5-hydrographic-vocabulary-and-class-naming).
+
+**Naming caveat.** "pit" is not an S-32 term; it is the project's name for a closed seabed
+depression, closest to S-32 *deep* / B-6 *basin*. "bank" follows S-32 *bank* / B-6 *shoal*.
+
+| Class | Measurable properties | Not a member |
+|---|---|---|
+| **channel** | P-ch1 elongated corridor, planform L:W > ~3. P-ch2 deepest on its axis relative to BOTH flanks (a one-sided deepening is a slope or break). P-ch3 continuous connected path, not unrelated patches. P-ch4 depth margin meaningful at the chart depth scale, relative to surroundings (not an absolute metre value) | broad deep plateau or shelf break (P-ch2/P-ch1 fail); closed deep hole (P-ch1/P-ch3 fail) |
+| **pit** | P-pi1 closed depression: local depth maximum surrounded by shallower water on all azimuths (closed contours of increasing depth around the deepest point). P-pi2 bounded local extent, not the regional slope or channel itself. P-pi3 submerged; depth relative to surroundings, no absolute floor | depression open to deeper water on one side (channel head, slope hollow) fails P-pi1; an elongated trench is still a depression for this vocabulary |
+| **bank** | P-ba1 closed elevation: local depth minimum surrounded by deeper water on all azimuths. P-ba2 submerged but distinctly shallower than adjacent seabed; "sufficient for navigation" is chart-relative (some water retained, shore threshold = chart vertical resolution/datum, NOT a fraction of median chart depth). P-ba3 bounded, roughly equidimensional to mildly elongate planform (L:W up to ~3:1), may sit inside a channel corridor. P-ba4 closed local feature, not a slope shoulder or plateau edge | flat shallow plateau inside a shallow DEPARE without a local elevation (P-ba1 fails); drying-line cell |
+| **wall** | P-wa1 coincides with a charted break line (`WALL` record; S-57 distinguishes natural `COALNE` coastline from artificial `SLCONS` quay/canal/dock walls; this chart format stores both as typed `WALL` with dry height). P-wa2 borders land: water-side strip of the land/water boundary, a wall with no adjacent land is not a wall. P-wa3 shallow margin at/near the shallowest depths in the vicinity. P-wa4 finite strip with chart-scale width, not an area class | bare `WALL` polyline without land adjacency or shoreline depth; deep water along a wall line |
+
+**Evidence rules.**
+
+- DEPARE is not evidence of a bank: S-57 defines a Depth Area as a water area whose depth is
+  within a defined range bounded by isobaths, a charting construct, not a landform. Using DEPARE
+  to build a mask and DEPARE-consistency to score it is circular. DEPARE may propose; the TIN
+  morphology and sounding direction dispose.
+- Wall checks must be failable: a test that requires 50 % of cells within 3 h of `WALL` segments
+  cannot fail when the classifier emits a 2.5 h buffer. Test P-wa2/P-wa3 instead.
+- Partition: only the physically contradictory pair is resolved, `bank > pit` (`bank &= ~pit`).
+  The channel envelope legitimately contains banks and pits (truth masks overlap by design), so
+  full precedence `wall > pit > bank > channel` is not applied.
+- Independence ledger (what verifies what):
+
+| Class | Built from | Independent check | Circular? |
+|---|---|---|---|
+| channel | depth anomaly + corridor form + flank contrast on the TIN | sounding depths inside vs ring; flank cross-sections | no (mask is not point-fitted) |
+| pit | local depth maximum + closure on the TIN | ring-shallower closure on detrended TIN; soundings | no |
+| bank | DEPARE-shallow attribution intersected with morphological shallowness, or plain TIN morphology | sounding direction on the TIN; morphological closure | attribution only (proposes, does not dispose) |
+| wall | `WALL`/`COALNE`/`SLCONS` polylines (chart feature = definition) | land adjacency; shallow-toward-shore depth | definitional, not circular |

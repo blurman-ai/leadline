@@ -543,6 +543,20 @@ verified terms where they exist and state the mapping:
   `wall_quay` (hard boundary/barrier). Map to S-101 terms above in comments/docs; keep `wall`
   geometric (barrier), not depth region.
 
+Class-definition sources used by the 2026-12-18 definitions (also cited from
+[GEOMORPH_PRINCIPLES.md](../GEOMORPH_PRINCIPLES.md)):
+
+- IHO S-32 Hydrographic Dictionary online: <https://portal.iho.int/iho-ohi/S32/engView.php?page=36>
+  (channel id 713, sea channel id 715, deep, basin id 409, bank id 357)
+- IHO/IOC B-6 *Standardization of Undersea Feature Names*: <https://www.gebco.net/data-products/undersea-feature-names>
+- SCUFN Cookbook v1.2 (2022): <https://iho.int> (publications / SCUFN)
+- IHO S-57 Object Catalogue and ENC Product Specification App. B.1 Annex A, ed. 4.4.0:
+  <https://iho.int> (S-57/S-101 publications); Depth Area, `COALNE`, `SLCONS`, `LNDARE`
+- NOAA nautical chart glossary: <https://www.nauticalcharts.noaa.gov>
+- IALA dictionary, *Channel*: <https://www.iala.int/wiki/dictionary/index.php/Channel>
+- IHO S-101 Feature Catalogue draft (CATSEA: gat/bank/basin/trench/shoal):
+  <https://iho.int/uploads/user/Services%20and%20Standards/DQWG/Referrence%20Documents/S-101AppC_EN_FeatureCatalogue_Ed.1.0.0_draftedByDQWG.pdf>
+
 ---
 
 ## 6. "Bad result looks good" — artifacts the metric must catch

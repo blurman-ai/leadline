@@ -3133,3 +3133,106 @@ for the JP44 exact-level sounding plateau tie spikes, and `#224`
 (`backlog/new/224_216_qp_remaining_quality_targets.md`) for JP44 x-ray `level_mark 29 → ≤7` and the
 GR3CFQQK opt-in regression; renumbered from `#221`/`#222` (numbers reserved for `#219`'s design ticket
 and the depth band, `AGENTS.md` 2026-12-15: no hidden-isobath gates above 50 m).
+
+## 2026-12-18 — Research modes: single-model default, multi-role for claims that need independent verification
+
+**Decision.** [docs/RESEARCH_LOOP.md](docs/RESEARCH_LOOP.md) names two modes that share the same
+iteration, tools and evidence files. Single-model investigation is the default: one agent owns the
+question, work and check; the check is labelled "self-review" unless an independent critic can be
+run. Multi-role research (orchestrator, executor, optional critic as separate contexts, possibly
+different models) is used when a claim must survive a verifier that did not see the reasoning:
+tuning against a fixed benchmark, "works on unseen scenes/charts", promotion/default changes,
+measured ceilings or dead ends others rely on. The ticket records the mode and any switch.
+
+**Why.** The 15-run experiment (F0-F14) showed that a fixed prompt scores 32/32 on one run and 25/32
+on another, and rules tuned on synthetic scenes transferred to unseen charts only for chart-relative
+geometry. Independent verification (own scorer, blind maps, closed battery) caught weak-proxy false
+passes that the executor's own report had accepted. The cost of multi-role (two contexts, prompt
+harness, slower iteration) is not justified for exploration.
+
+**Rules that move with multi-role.** Executor sandbox isolated from blind data (tmpfs over the
+experiment root, bind scratch + read-only training data, in-sandbox control-file check); two
+batteries (open tests for the executor, closed fixed battery for the orchestrator with PASS/FAIL
+summary only); blind-access journal; harness-written `results.tsv`; mutation set for the battery;
+five-kind circular-evidence catalogue. Rollback: single-model mode remains valid for everything
+without an independent-verification trigger; no product code or default is changed by this entry.
+
+## 2026-12-18 — Channel verification: flank contrast is the defining test; wall-bounded corridor detector still unproven
+
+**Decision.** A channel candidate is accepted only when the axis is deeper than BOTH flanks
+(P-ch2), measured by an external flank test, not by a threshold tuned to window size. On the
+2026-12-18 series: gr5qqk08 +11.0 m (PASS 1.00), au5has01 +7.8 m (0.88), gr5v6k02 +12.7 m (1.00),
+blind jp54nc8h +7.4 m (0.92), blind no5e1209 +6.7 m (0.92); jp54nc8h correctly EMPTY (no corridor,
+PCA eigenratio 1.92). A one-sided deepening is a slope. The bay_wall_channel case (channel IoU
+0.52-0.64) is a shelf gully sharing the depth-anomaly field with the real channel; separating it
+needs a wall-bounded corridor detector (water between opposing WALL/LAND lines), designed but not
+verified.
+
+**Why.** Background-scale tuning (sigma from window size) fixed one plateau-edge defect but was not
+the class definition. The flank test comes from the hydrographic definition
+([GEOMORPH_PRINCIPLES.md](docs/GEOMORPH_PRINCIPLES.md): channel is restricted on either side).
+**Limits.** Flank test needs a corridor with bounding contours; open-coast channels and very sparse
+soundings give INSUFFICIENT rather than PASS.
+
+## 2026-12-18 — Pit and bank verified by azimuthal closure on the detrended TIN; in-channel shoals exempt
+
+**Decision.** Pit candidates pass a closure gate (ring shallower on all azimuths, perimeter
+fraction threshold) and bank open-water candidates pass the dual ring-deeper gate, both measured on
+the detrended surface `z - blur(z, 0.15 * scale)`. Truth masks are validated first: a truth
+component whose ring is as deep as the object is a fabrication wider than its signal and gets
+repaired, not scored. In-channel shoals (inside a corridor whose shoulders are shallower) are
+exempt from all-azimuth closure by construction; they are accepted on the morphological shallowness
+and sounding-direction checks instead.
+
+**Why.** Closure is what the classes mean (closed local depth maximum/minimum), and a ring test
+independent of the detector exposes weak-proxy false passes: 3 of 20 real-chart verdicts from the
+sounding-direction proxy failed closure (two open troughs on gr5/gr5v6 and a shelf cell next to a
+channel that is deeper inside than its ring).
+**Limits.** A real pit or bank on a slope can fail closure because the downhill ring is deeper; the
+detrend scale can remove large objects. The detrend sigma is diagnostic (near object radius gives
+meddiff ≈ 0), so closure is not a universal verifier.
+
+## 2026-12-18 — Sounding-spacing scale basis `s_snd` replaces export-window scales; only object-resolution gates are kept
+
+**Decision.** `s_snd` = median nearest-neighbour sounding distance is the chart-relative scale
+(80 m synthetics, 64-216 m real charts). Wholesale replacement of the object radius `R_obj` by
+`s_snd` is rejected: the ratio `R_obj / s_snd` varies 1.9-37x across scenes, so no export-invariant
+constant exists. Ported only as minimum-equivalent-diameter gates under `s_snd`: pit >= 0.5 *
+`s_snd`, bank >= `s_snd` (removes sub-resolution specks). Detection thresholds that changed by
+export-window size were removed.
+
+**Why.** A reset of export extent changed every threshold field and could change labels for the
+same bank. **Limits.** Sub-resolution objects are declared unresolvable, not detected.
+
+## 2026-12-18 — v10 semantic redesign not adopted; its verified parts ported one at a time
+
+**Decision.** The semantically clean redesign (v10: full partition wall>pit>bank>channel, s_snd
+scales, closure+perimeter verification, DEPARE attribution-only, wall land-adjacency) scored
+13/20 on real charts against 20/20 for v9 and is not adopted. Production stays v9-family; v10.py
+stays as a research artifact explaining the regression. Of its parts, these are ported and each
+re-verified: minimal partition `bank &= ~pit` (the channel envelope legitimately contains banks and
+pits; full precedence was measured to cost forked_inlet channel 0.788 -> 0.679), `s_snd` gates,
+closure+perimeter verification, DEPARE as attribution only, wall land-adjacency + shore cap.
+Each change was regression-checked separately against synthetic scenes, five real charts and the
+battery.
+
+**Why.** Wholesale replacement broke at sounding scale: shelf vs shoal is indistinguishable by
+closing/dilation at 64-216 m, and hysteresis floods or empties. Surgical porting let each loss be
+attributed (the three real-chart verdicts lost were weak-proxy false passes that fail closure).
+**Limits.** Remaining fails: bay_wall channel, compound_reach and forked_inlet pit+bank recall of
+large morphological regions (compact detectors miss them by construction).
+
+## 2026-12-18 — Geomorphons rejected as class detector; TIN reconstruction noise is the measured ceiling for in-channel and slope objects
+
+**Decision.** Geomorphon forms are not used as class masks. On GR5QQK the geomorphon valley mask
+and the channel mask share 0 cells at every search radius tested; geomorphon "valley" is local
+incision relative to the horizon, not a contour-bounded corridor. Bank forms cover non-shoal shelf.
+No detector tested (TPI/BPI, top-hat, hysteresis, geomorphons) separates ~1-2 m in-channel shoals
+and slope pits from TIN reconstruction noise at usable chart scales; this ceiling is recorded with
+measurements, not patched. Recall failure on large morphological regions (compound_reach,
+forked_inlet pit+bank) is a detector-shape limit, not precision.
+
+**Sources.** Literature in [GEOMORPHOLOGY_METHODS.md](docs/GEOMORPHOLOGY_METHODS.md) §15
+(Jasiewicz & Stepinski 2013; Weiss 2001; Lundblad et al. 2006; Walbridge 2018; Kattilakoski 2024;
+Kastrisios 2023; Peters et al. 2013; IHO S-4). **Rollback.** None needed: no detector change was
+adopted; tests and battery are in `tools/`.
