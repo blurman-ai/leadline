@@ -417,6 +417,10 @@ target_link_libraries(regions_bench PRIVATE leadline_lab)
 add_executable(crossband_bench tools/crossband_bench.cpp)
 target_link_libraries(crossband_bench PRIVATE leadline_lab)
 
+# --- #231: source isobath as a curve vs straight segments (decimation, turns, crossings) ---
+add_executable(isobath_curve_probe tools/isobath_curve_probe.cpp)
+target_link_libraries(isobath_curve_probe PRIVATE leadline_lab)
+
 # --- #198: order-invariant isobath shape-quality measurer ---------------------------
 add_executable(iso_quality tools/iso_quality.cpp)
 target_link_libraries(iso_quality PRIVATE leadline_lab)

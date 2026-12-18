@@ -505,3 +505,9 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - Iterations: reproduced the frozen #216 run; a per-component tie rule changed nothing (each component touched deeper water); a per-vertex rule removed the tongues; checked product x-ray on three charts, GR4APP12 hidden 30 m and Debug tests.
 - Result: `unexc50` 4 → 1 on JP44 hidden 10 m; #151 0/0 everywhere; the remaining 76.5° corner moved to #228.
 
+
+## 2026-12-18 — #231 step 1, source isobaths as curves
+
+- Time: about 1 h including the tool and the corpus run (the run itself takes seconds).
+- Iterations: a one-window Python probe, then `tools/isobath_curve_probe` over 24 corpus charts; added the location of the worst curve turn after the first run.
+- Result: the curve is closer to the dropped vertices on every chart (mean ratio 0.60 at k = 2), vertex corners above 50 deg fall 6444 -> 61, 37 of about 660 000 spans need a straight fallback.
