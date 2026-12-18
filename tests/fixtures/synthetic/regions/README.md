@@ -36,3 +36,35 @@ All scene depths lie below the product depth band limit (<= 25 m, product maxDep
 The bank labels describe a shallow form relative to its surroundings. They can
 coexist with the surrounding channel or slope. The [open-contour experiment](../../../../backlog/glm/221/LEDGER.md#2026-12-16--bank-fixture-shape-and-open-contours)
 uses the same soundings and reference terrain with gaps in the surrounding contours.
+
+## Region-classification transfer scenes (241×201 @ 10 m)
+
+Three larger scenes from the 2026-12-18 region-classification probe (same membership
+format, class order and fabrication pipeline as the #220 scenes):
+
+- `compound_reach` (`scenes_big.py`) — curved main channel with a north branch, pits and banks
+  on bed, slope and shelf, bay and coast/quay.
+- `forked_inlet` (`scenes_big2.py`) — Y-shaped channel with a bed pit, pits and banks on slope and
+  shelf, bay and coast/quay.
+- `twin_estuary` (`scenes_big3.py`) — two meandering channels merging mid-map to a wavy coast.
+
+Committed here: the three generators and the truth memberships (`*.members.npy`, `uint8` 0..100,
+shape `(7, 201, 241)`). The dense truth grids and fabricated charts regenerate deterministically after
+building `grid_to_chart`:
+
+```
+python3 tests/fixtures/synthetic/regions/scenes_big.py  --out <dir> --grid-to-chart build/labs/grid_to_chart
+python3 tests/fixtures/synthetic/regions/scenes_big2.py --out <dir> --grid-to-chart build/labs/grid_to_chart
+python3 tests/fixtures/synthetic/regions/scenes_big3.py --out <dir> --grid-to-chart build/labs/grid_to_chart
+```
+
+Blind real-chart maps and their TSV exports are not committed: they live only in the
+gitignored `tmp/landform-experiment/heldout/real/` closed zone
+([RESEARCH_LOOP.md](../../../../docs/RESEARCH_LOOP.md), "Two batteries and isolation").
+
+## Verification battery and mutation set
+
+`tools/verify_morph.py` (battery version in `BATTERY_VERSION`) checks channel flank contrast,
+pit/bank ring closure and boundary contrast. `tools/test_battery_mutations.py` injects known
+defects into truth-derived predictions on these scenes and fails if the battery misses one.
+`tools/run_battery.py` runs the battery over the real charts with a classifier module path.

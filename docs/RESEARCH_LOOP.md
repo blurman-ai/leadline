@@ -214,5 +214,9 @@ Inspect the local TIN, profile and plan together. Extend the tools if they canno
 | upscale_lab | MLS estimator lab: per-region reduction, dihedral, CV | `upscale_lab [--spots\|--real <chart>]` |
 | wrinkle_diag | CT overshoot faces / oscillating edges on a real chart | `wrinkle_diag <sparse.chart>` |
 | iso_quality `--iso` (#207) | whole product `.iso`: unsupported breaks per level + closed rings classified against the chart inside them (false islands, small-loop census) | `iso_quality --iso out.iso --chart <cell>.chart --worst 5 --gallery <dir>` then `python3 tools/plot_product_audit.py <dir>` |
+| region battery (`tools/verify_morph.py`, v1.1) | region classifier predictions on a TIN depth grid: channel flank contrast (axis deeper than BOTH flanks, section-centred), pit/bank ring closure on the detrended surface + boundary contrast | `morph_report(z, pred, dx, label)`; `tools/run_battery.py --classifier <py> --tsv-dir <dir>` |
+| battery mutation set (`tools/test_battery_mutations.py`) | every injected defect (negative control, class swap, boundary flood, speckle, displacement, one-sided deepening) must be caught; truth masks must PASS first | `python3 tools/test_battery_mutations.py` |
+| closed-battery summary (`scripts/research/closed_battery_summary.py`) | strips chart names and mechanisms from a battery run; the only form an executor may receive | `python3 tools/run_battery.py ... \| python3 scripts/research/closed_battery_summary.py` |
+| executor sandbox (`scripts/research/run_executor.sh`) | bwrap tmpfs over the experiment root, bind scratch + training data only, in-sandbox control check, harness-written `runs/results.tsv` | `scripts/research/run_executor.sh --prompt FILE --check-only`; without `--check-only` runs the model |
 
 See the tool headers for details and [VIEWER.md](VIEWER.md) for visual inspection.

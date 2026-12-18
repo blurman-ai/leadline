@@ -57,11 +57,15 @@ real ENC charts) was moved into the project. It is a study, not a product defaul
 - **Decisions:** [DECISIONS.md](DECISIONS.md) 2026-12-18 entries (flank channel verification,
   closure on detrended TIN, `s_snd` scale basis, v10 not adopted, geomorphons rejected, TIN noise
   ceiling).
-- **State of the classifier:** confirmed independently — wall transfers on all tested charts;
-  channel flank test passes on 5 charts including 2 blind, EMPTY on jp54nc8h; synthetic 35/40.
-  Open defects: bank on jp54nc8j/jp54nc8h fails closure; recall of large pit/bank regions on
-  compound_reach and forked_inlet; bay_wall channel 0.52–0.64 needs a wall-bounded corridor
-  detector; closure is not universal on slopes.
+- **State of the classifier:** earlier session record — wall transfers on all tested charts;
+  synthetic 35/40. The battery was hardened to v1.1 by its mutation set (11/11 mutations caught,
+  truth masks PASS; [DECISIONS.md](DECISIONS.md) 2026-12-18). Under v1.1 the stored production
+  prototype gives: channel PASS balad/au5has01, EMPTY jp54nc8j/jp54nc8h, FAIL gr5qqk08,
+  INSUFFICIENT gr5v6k02/no5e1209; pit PASS balad/jp54nc8j/no5e1209; bank PASS
+  balad/jp54nc8j/gr5qqk08/au5has01, FAIL jp54nc8h. Open defects: bank on jp54nc8h fails closure;
+  recall of large pit/bank regions on compound_reach and forked_inlet; bay_wall channel needs a
+  wall-bounded corridor detector; closure is not universal on slopes. Blind charts are named only
+  in the closed zone journal (`tmp/landform-experiment/heldout/BLIND_ACCESS.md`).
 - **Artifacts:** protocol sources, F0–F15 logs, scratch prototypes and v10 in the gitignored archive
   `tmp/landform-experiment/` (mirror of `~/flash-prompt-test/`); battery in `tools/verify_morph.py`
   and `tools/run_battery.py`; scene generators in `tests/fixtures/synthetic/regions/`.

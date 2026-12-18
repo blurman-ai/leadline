@@ -3236,3 +3236,31 @@ forked_inlet pit+bank) is a detector-shape limit, not precision.
 (Jasiewicz & Stepinski 2013; Weiss 2001; Lundblad et al. 2006; Walbridge 2018; Kattilakoski 2024;
 Kastrisios 2023; Peters et al. 2013; IHO S-4). **Rollback.** None needed: no detector change was
 adopted; tests and battery are in `tools/`.
+
+## 2026-12-18 — Region battery v1.1 from the mutation set: both-flank contrast, section centres, boundary contrast
+
+**Decision.** The region verification battery in `tools/verify_morph.py` is version 1.1. Running the
+mutation set (`tools/test_battery_mutations.py`) as the first post-import experiment exposed three
+battery defects, fixed in this version:
+
+1. The channel flank test compared the axis against the SHALLOWER flank (`min`), so a one-sided
+   deepening passed. It now requires the axis to exceed the deeper flank (`max`).
+2. Cross-sections were anchored at an arbitrary boundary cell; they are now centred per slice on
+   the mask centroid, with local half-width.
+3. The scale-relative closure ring passed a flooded mask (mask dilated 12 cells kept closure 0.87).
+   A boundary contrast shell (4 cells inside vs outside, fraction >= 0.6 in the class direction) is
+   added: truth bank 1.00, 12-cell flood 0.52.
+
+After the fixes truth masks PASS on all 8 #220 fixture scenes; all 11 mutations (negative controls,
+class swap, boundary flood, speckle, displacement, one-sided deepening) are caught. The real-chart
+run with the stored production prototype under v1.1 differs from the earlier v1.0 record and is
+taken as the current measurement: channel PASS balad/au5has01, EMPTY jp54nc8j/jp54nc8h, FAIL
+gr5qqk08 (mask sits on the plateau edge, flank meddiff -6.2 m), INSUFFICIENT gr5v6k02/no5e1209;
+pit PASS balad/jp54nc8j/no5e1209, INSUFFICIENT gr5v6k02; bank PASS balad/jp54nc8j/gr5qqk08/au5has01,
+FAIL jp54nc8h, INSUFFICIENT gr5v6k02/no5e1209. The earlier "channel solved on 5 charts" statement
+held for the classifier masks generated in that session and the v1.0 flank criterion; it is not a
+property of the stored production prototype under the corrected battery.
+
+**Why.** The mutation set exists to find exactly these false passes; fixing the instrument before
+using its verdicts is the rule in [docs/RESEARCH_LOOP.md](docs/RESEARCH_LOOP.md). **Rollback.**
+None needed: the battery is a tool, not product code; `BATTERY_VERSION` records the change.
