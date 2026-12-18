@@ -1,5 +1,7 @@
 # 223 — Exact-level sounding plateau spikes on JP44 hidden-10 contour
 
+> Completed 2026-12-18: contour tie fix in `src/contour_tin.cpp`; `unexc50` 4 → 1. The remaining 76.5° corner moved to #228. See `backlog/glm/223/LEDGER.md`.
+
 - Stage: 4 product surface / contouring + opt-in scheduler
 - Source: follow-up of `#216` (`backlog/glm/216/LEDGER.md`, committed `9a7ce68`)
 - Size: one agent-day

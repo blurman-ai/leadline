@@ -3388,3 +3388,31 @@ closure check is non-selective (rA measured: disabling it changes no output); fi
 select. Fresh instances share the generator family. Bank false positives (20) remain far above
 target. Review was self-review. **Rollback.** Point `tools/run_battery.py` back at
 `F5/scratch/prototype.py` (v9) if session 2 finds a v11 regression on a closed set.
+
+## 2026-12-18 — Contour tie: an exact-level vertex that only touches the level takes its neighbours' side (#223)
+
+**Decision.** In `contourLevel`, a vertex whose depth equals the level keeps the old tie (`z >= level` is
+above) unless it is free (not on a chart constraint) and every off-level neighbour lies below. Such a vertex
+is classified below. On an edge whose ends are both exactly on the level but got different sides, the crossing
+sits next to the end classified above. The side is decided once per vertex for every face.
+
+**Why.** A chain of exact-level soundings that only touches the level (shallower all round, deeper water at
+one end of the chain) has a zero-area level set. The old tie put it on the deep side, and the walk drew a
+zero-width there-and-back tongue along the chain: the 93–180° turns on JP44 hidden 10 m (#216, #223). One sign
+per vertex keeps the walk a closed 1-manifold, so #151 holds; constrained vertices keep the old tie, so source
+contours are reproduced exactly. Consistent per-vertex symbolic perturbation: Edelsbrunner & Mücke,
+*Simulation of Simplicity*, ACM TOG 9(1):66–104, 1990.
+
+**Evidence** (`backlog/glm/223/LEDGER.md`, with answer for the hidden isobath). JP44 hidden 10 m, frozen #216
+command: `unexc50` 4 → 1, `maxUnexc10` 180° → 76.5°, `recon_br` mean 149.3 → 144.4 m, 0 closed loops.
+Product x-ray GR4APP12 / AU439145 / JP44MONC: `dangling_interior_ends` and `isobath_on_land` 0 / 0 before and
+after; unexcused 7024 → 7024, 5712 → 5711, 723 → 722; degenerate segments 693 → 674, 2462 → 1774,
+582 → 459. GR4APP12 hidden 30 m opt-in QP unchanged (130.6 / 628.7). The surface is untouched: this is a
+contour-extraction fix, not a default surface change (#161 does not apply).
+
+**Old / new.** Old: every exact-level vertex is above. New: as above. **Rollback** if a source contour stops
+reproducing exactly or #151 fails on any corpus chart.
+
+**Open.** The 76.5° corner at `(11136,11839)` lies in the piecewise-linear level set through an exact-level
+sounding on long edges; only placement can round it (#228 check site).
+

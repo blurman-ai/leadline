@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 #include <vector>
 
@@ -62,19 +63,28 @@ LL_TEST(contour_no_crossing_outside_range)
   CHECK(contourLevel(tin, 5.0).segs.empty());  // shallower than all corners
 }
 
-// Level exactly at a local maximum vertex: the tie is symbolically perturbed (#151), so the two
-// crossings move just inside their edges and form a tiny — but non-degenerate — loop instead of
-// collapsing to one point (a zero-length segment would leave a degree-1 end elsewhere).
-LL_TEST(contour_vertex_on_level_emits_non_degenerate_tie_segment)
+// Level exactly at an isolated extreme vertex (every neighbour on one side): its level set is a
+// single point, so the walk classifies the vertex with its neighbours and draws nothing. The old
+// rule drew a 1e-9 loop here; with a ridge of such vertices that loop became the zero-width
+// there-and-back spike of #223. No segment means no degree-1 end either (#151).
+LL_TEST(contour_isolated_level_peak_draws_no_sliver)
 {
   const TinField tin = triTin(15.0, 10.0, 10.0); // vertex 0 == L, rest below
+  CHECK(contourLevel(tin, 15.0).segs.empty());
+}
+
+// Level at a vertex whose other corners straddle the level: the tie is symbolically perturbed (#151),
+// so the crossing near the level vertex moves just inside its edge and the segment is non-degenerate.
+LL_TEST(contour_vertex_on_level_emits_non_degenerate_tie_segment)
+{
+  const TinField tin = triTin(15.0, 10.0, 20.0); // vertex 0 == L, one neighbour below, one above
   const IsoLevel lv = contourLevel(tin, 15.0);
   REQUIRE(lv.segs.size() == 1);
   const leadline::IsoSeg &s = lv.segs[0];
   CHECK(finiteSeg(s));
-  CHECK(s.ax != s.bx || s.ay != s.by);              // not the old zero-length drop
-  CHECK(std::hypot(s.ax - 0.0, s.ay - 0.0) < 1e-6); // still pinned to the level vertex
-  CHECK(std::hypot(s.bx - 0.0, s.by - 0.0) < 1e-6);
+  CHECK(s.ax != s.bx || s.ay != s.by);
+  const double nearV0 = std::min(std::hypot(s.ax, s.ay), std::hypot(s.bx, s.by));
+  CHECK(nearV0 < 1e-6); // one end pinned to the level vertex
 }
 
 // Level at vertex, but isolevel is real (vertex at segment endpoint) -> one valid segment.
@@ -103,4 +113,58 @@ LL_TEST(contour_exact_edges_skip_wholly_level_faces)
 {
   const TinField tin = triTin(10.0, 10.0, 10.0);
   CHECK(contourLevelExactEdges(tin, 10.0).segs.empty());
+}
+
+// #223: a chain of exact-level vertices whose off-level neighbours all lie below (a sounding ridge
+// touching the level) is a zero-area level set. It must not produce the there-and-back sliver along
+// the chain; a chain with a neighbour above still contours as before.
+namespace
+{
+
+TinField ridgeTin(double side1, double side2)
+{
+  SparseChart c;
+  c.soundings = {Sounding{Point{0, 0}, 10.0}, Sounding{Point{100, 0}, 10.0}, Sounding{Point{200, 0}, 10.0},
+                 Sounding{Point{100, 80}, side1}, Sounding{Point{100, -80}, side2}};
+  CdtInput in = cdtInputFromChart(c);
+  const ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
+  return buildTinField(ct, in.depth);
+}
+
+} // namespace
+
+LL_TEST(contour_level_ridge_with_neighbours_below_draws_nothing)
+{
+  CHECK(contourLevel(ridgeTin(5.0, 6.0), 10.0).segs.empty());
+}
+
+// The JP44 shape: the chain A(0,0)-B(100,0)-C(200,0) touches deeper water only at its end C (E at
+// (300,0) is deeper). The old tie drew a tongue along A-B-C and back; now only C keeps the tie, so
+// the contour closes around C-E and nothing is drawn along A-B.
+LL_TEST(contour_level_tongue_is_cut_back_to_the_deeper_end)
+{
+  SparseChart c;
+  c.soundings = {Sounding{Point{0, 0}, 10.0},   Sounding{Point{100, 0}, 10.0}, Sounding{Point{200, 0}, 10.0},
+                 Sounding{Point{300, 0}, 15.0}, Sounding{Point{100, 80}, 5.0}, Sounding{Point{100, -80}, 6.0}};
+  CdtInput in = cdtInputFromChart(c);
+  const ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
+  const TinField tin = buildTinField(ct, in.depth);
+  const IsoLevel lv = contourLevel(tin, 10.0);
+  REQUIRE(!lv.segs.empty());
+  for (const leadline::IsoSeg &s : lv.segs)
+  {
+    CHECK(finiteSeg(s));
+    CHECK(s.ax > 150.0 && s.bx > 150.0); // nothing along A-B
+  }
+}
+
+LL_TEST(contour_level_ridge_with_neighbour_above_still_contours)
+{
+  const IsoLevel lv = contourLevel(ridgeTin(5.0, 15.0), 10.0);
+  CHECK(!lv.segs.empty());
+  for (const leadline::IsoSeg &s : lv.segs)
+  {
+    CHECK(finiteSeg(s));
+    CHECK(s.ax != s.bx || s.ay != s.by);
+  }
 }

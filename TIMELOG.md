@@ -498,3 +498,10 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - Time: ≈1 h 50 min orchestrator wall clock; executor series 3 × swe-2-flash-high (rA 2158 s, rB 1743 s, rC 1204 s; budget 4500 s each), plus a 13 s sandbox smoke run.
 - Iterations: battery self-test on truth (2 sigma variants × grid/TIN), one reverted battery variant (in-channel context ring), sandbox leak demonstration and fix, closed fresh-instance generation, 4 harness scorings, 1 blind run on 3 unseen charts.
 - Result: battery v1.2 (detrend unit error), closed recall scorer, whitelist sandbox, classifier v11 (rA) adopted under a pre-written rule; open defects in STATUS.md.
+
+## 2026-12-18 — #223 exact-level sounding spikes on JP44
+
+- Time: about 1.5 h including Release/Debug builds and runs.
+- Iterations: reproduced the frozen #216 run; a per-component tie rule changed nothing (each component touched deeper water); a per-vertex rule removed the tongues; checked product x-ray on three charts, GR4APP12 hidden 30 m and Debug tests.
+- Result: `unexc50` 4 → 1 on JP44 hidden 10 m; #151 0/0 everywhere; the remaining 76.5° corner moved to #228.
+

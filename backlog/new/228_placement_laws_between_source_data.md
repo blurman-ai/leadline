@@ -33,3 +33,11 @@ no height relaxation can reach). The regular `tension` seeding is not the placem
 
 For each source: where it helps or hurts the worst sites of the #207 x-ray and the hidden-isobath sites,
 at equal budget, with the mechanism. A proposed placement law with its derivation from chart quantities.
+
+## Check site from #223 (2026-12-18)
+
+JP44MONC hidden 10 m, frozen #216 command: after the #223 contour tie fix the line still turns 76.5° at the
+`z = 10.0` sounding `(11136.15,11839.27)` (target `< 50°`). The corner is in the piecewise-linear level set:
+the sounding sits between two long edges and no free vertex is near it. A placement law that puts free points
+near exact-level soundings should round it. Numbers: `backlog/glm/223/LEDGER.md`.
+
