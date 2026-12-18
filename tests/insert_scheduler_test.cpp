@@ -1391,7 +1391,7 @@ LL_TEST(insert_scheduler_plateau_guard_keeps_centroid_and_invariants)
   chart.soundings.push_back(Sounding{injected, chart.contours.front().level, SoundingRole::Cartographic});
   const CdtInput in = cdtInputFromChart(chart);
   const std::vector<double> levels = densifiedLevels(chart, DensifyParams{});
-  for (const int law : {4, 5})
+  for (const int law : {4, 5, 7})
   {
     int plateauProposals = 0;
     bool centroidKept = true;
@@ -1455,7 +1455,7 @@ LL_TEST(insert_scheduler_hybrid_law_point_failure_falls_back_to_centroid)
   const SparseChart chart = placementLawControlChart(false);
   const CdtInput in = cdtInputFromChart(chart);
   const LiveCdt live(in);
-  for (const int law : {4, 5})
+  for (const int law : {4, 5, 7})
   {
     SchedulerParams refParams;
     refParams.budget = 50;
@@ -1517,7 +1517,7 @@ LL_TEST(insert_scheduler_hybrid_payload_is_centroid_held_and_point_moves)
   const SparseChart chart = placementLawControlChart(true);
   const CdtInput in = cdtInputFromChart(chart);
   const LiveCdt live(in);
-  for (const int law : {4, 5})
+  for (const int law : {4, 5, 7})
   {
     SchedulerParams refParams;
     refParams.coarseOnly = true;
