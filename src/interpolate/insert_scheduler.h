@@ -110,7 +110,9 @@ struct SchedulerParams
   // keeping the #161/#204 height-evidence face ordering; 6 = same height ordering with the interior
   // point chosen from chart contour-skeleton (medial-axis) midpoints, fallback centroid; 7 = mode-5
   // point guarded against the centroid's child shape (no new slivers, no worse worst angles, law angle
-  // bounds); 8 = mode-7 point only when the mode-0 centroid itself passes the scheduler admission gate.
+  // bounds); 8 = mode-7 point only when the mode-0 centroid itself passes the scheduler admission gate;
+  // 9 = mode-8 point also guarded by the local strip-profile height-sampling error of the split;
+  // 10 = mode-0 centroid plus #232 forced vertex at exact-level sounding plateau corners.
   // Modes 1-3 rank faces by shape/size violation; all law points use exact interior checks.
   int placementLaw = 0;
   double placementAngleDeg = 140.0; // max triangle angle bound in the law metric, degrees
@@ -158,6 +160,7 @@ struct InsertCandidate
   double benefitM = 0.0;           // the common metric: isobath-error area (m^2) the insertion removes
   bool stripProfileHeight = false; // coarse candidate height came from the sounding-calibrated strip profile
   bool stripWarpedHeight = false;  // strip height passed through the local monotone positional warp (#195)
+  bool forced = false;             // #232 forced plateau vertex: counted separately in SchedulerStats
   double priority = 0.0;           // resolution score (oversize ratio): ranks the zero-benefit class
   double meanEdgeM = 0.0;          // priority payload, measured on the live owner face
   double targetM = 0.0;
@@ -227,11 +230,12 @@ struct SchedulerStats
   int insertedCoarse = 0;
   int insertedEars = 0;
   int insertedPockets = 0;
-  int insertedNeed = 0; // #204: insertions the need term ordered (rank above the measured defect)
-  int generated = 0;    // every proposal admitted to the queue, initial and regenerated
-  int regenerated = 0;  // of which at the identity of an invalidated candidate
-  int invalidated = 0;  // live candidates dropped because their owner face changed
-  int groupDropped = 0; // group members beyond the first, never executed
+  int insertedNeed = 0;   // #204: insertions the need term ordered (rank above the measured defect)
+  int insertedForced = 0; // #232: forced exact-level plateau insertions (subset of insertedCoarse)
+  int generated = 0;      // every proposal admitted to the queue, initial and regenerated
+  int regenerated = 0;    // of which at the identity of an invalidated candidate
+  int invalidated = 0;    // live candidates dropped because their owner face changed
+  int groupDropped = 0;   // group members beyond the first, never executed
   std::array<int, kRejectReasonCount> rejected{}; // by RejectReason
   int pending = 0;                                // live candidates left in the queue when the run stopped
   LocalRelaxStats relax;                          // #200 in-loop relaxation (zero when the flag is off)

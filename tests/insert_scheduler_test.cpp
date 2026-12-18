@@ -1034,7 +1034,7 @@ LL_TEST(insert_scheduler_placement_laws_deterministic_and_invariant)
   const SparseChart chart = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");
   const CdtInput in = cdtInputFromChart(chart);
   const std::vector<double> levels = densifiedLevels(chart, DensifyParams{});
-  for (const int law : {1, 2, 3, 4, 5, 6, 7, 8, 9})
+  for (const int law : {1, 2, 3, 4, 5, 6, 7, 8, 9, 10})
   {
     const auto run = [&]()
     {
@@ -1619,6 +1619,170 @@ LL_TEST(insert_scheduler_placement_law6_skeleton_moves_isobath)
   const Stage4Mesh law6Mesh = canonicalMesh(chart, law6);
   CHECK(maxSurfaceDifference(refMesh, law6Mesh) > 1e-3);
   CHECK(maxIsoDistance(contourLevel(refMesh.tin, 15.0), contourLevel(law6Mesh.tin, 15.0)) > 1e-2);
+}
+
+// #232 forced plateau vertex: a flat exact-level sounding component (three connected soundings at a
+// non-ladder depth) whose face straddles that level. With no above-level neighbour the same plateau
+// is a negative control: no forced site is detected.
+SparseChart forcedPlateauChart(bool withAbove)
+{
+  SparseChart chart;
+  chart.scaleX = 1.0;
+  chart.scaleY = 1.0;
+  constexpr std::int64_t kScale = 1000;
+  Contour shallow;
+  shallow.level = 5.0;
+  shallow.segments.push_back(Segment{Point{-1000 * kScale, -1000 * kScale}, Point{3000 * kScale, -1000 * kScale}});
+  Contour deep;
+  deep.level = 20.0;
+  deep.segments.push_back(Segment{Point{-1000 * kScale, 3000 * kScale}, Point{3000 * kScale, 3000 * kScale}});
+  chart.contours = {shallow, deep};
+  for (int x = 0; x <= 300; x += 100)
+  {
+    chart.soundings.push_back(Sounding{Point{x * kScale, 0}, 9.5, SoundingRole::Cartographic});
+    chart.soundings.push_back(
+        Sounding{Point{x * kScale, 100 * kScale}, x == 0 ? 9.5 : 10.0, SoundingRole::Cartographic});
+    const double z = withAbove && x == 100 ? 10.5 : 9.5;
+    chart.soundings.push_back(Sounding{Point{x * kScale, 200 * kScale}, z, SoundingRole::Cartographic});
+  }
+  return chart;
+}
+
+CdtInput forcedPlateauInput(const SparseChart &chart)
+{
+  CdtInput in;
+  for (const Sounding &s : chart.soundings)
+  {
+    in.nodes.push_back(s.pos);
+    in.depth.push_back(s.depth);
+    in.wallNode.push_back(false);
+  }
+  return in;
+}
+
+SchedulerParams forcedPlateauParams(int law)
+{
+  SchedulerParams params;
+  params.budget = 8;
+  params.profileSpanning = false;
+  params.localRelax = false;
+  params.placementLaw = law;
+  return params;
+}
+
+LL_TEST(insert_scheduler_mode10_forced_plateau_trigger_placement_and_invariants)
+{
+  const SparseChart chart = forcedPlateauChart(true);
+  const CdtInput in = forcedPlateauInput(chart);
+  const SchedulerParams p10 = forcedPlateauParams(10);
+  const std::vector<double> levels = densifiedLevels(chart, DensifyParams{});
+  {
+    ChartEvidence ev(chart, in, p10);
+    const std::vector<EvidenceSource> sources = ev.sources();
+    REQUIRE(sources.size() == 4);
+    const LiveCdt live(in);
+    std::optional<InsertCandidate> found;
+    for (int f = 0; f < live.faceCount() && !found.has_value(); ++f)
+    {
+      const Proposal out = sources[2].propose(live, f, acceptAll);
+      if (out.candidate.has_value())
+      {
+        found = out.candidate;
+      }
+    }
+    REQUIRE(found.has_value());
+    CHECK(found->forced);
+    CHECK(found->kind == InsertKind::CoarseFace);
+    const TinField baseTin = buildTinField(delaunayConstrained(in.nodes, in.constraints), in.depth);
+    const P1Triangle tri = faceTriangle(baseTin, found->owner);
+    CHECK(strictlyInsideTriangle(tri.a, tri.b, tri.c, found->point.p));
+    CHECK(found->point.z == std::clamp(baryDepth(tri, found->point.p), found->bracketLo, found->bracketHi));
+    CHECK(found->point.z >= found->bracketLo && found->point.z <= found->bracketHi);
+    CHECK(found->targetM > 0.0 && found->spacingM > 0.0);
+    CHECK(found->point.p != centroid(tri));
+    const Triangle owner = baseTin.ct.mesh.triangles[static_cast<std::size_t>(found->owner)];
+    const int corners[3] = {owner.a, owner.b, owner.c};
+    int slot = -1;
+    for (int k = 0; k < 3; ++k)
+    {
+      slot = std::abs(baseTin.depth[static_cast<std::size_t>(corners[k])] - 10.0) < 1e-9 ? k : slot;
+    }
+    REQUIRE(slot >= 0);
+    const int i0 = corners[(slot + 1) % 3];
+    const int i1 = corners[(slot + 2) % 3];
+    const int above = baseTin.depth[static_cast<std::size_t>(i0)] > 10.0 ? i0 : i1;
+    const int below = above == i0 ? i1 : i0;
+    const Point b = baseTin.ct.mesh.vertices[static_cast<std::size_t>(corners[slot])];
+    const Point bu = baseTin.ct.mesh.vertices[static_cast<std::size_t>(above)];
+    const Point bd = baseTin.ct.mesh.vertices[static_cast<std::size_t>(below)];
+    const double f = 1.0 / 9.0;
+    const double w = 0.01;
+    const Point expected{static_cast<std::int64_t>(std::llround(static_cast<double>(b.x) +
+                                                                f * ((1.0 - w) * (bd.x - b.x) + w * (bu.x - b.x)))),
+                         static_cast<std::int64_t>(std::llround(static_cast<double>(b.y) +
+                                                                f * ((1.0 - w) * (bd.y - b.y) + w * (bu.y - b.y))))};
+    CHECK(found->point.p == expected);
+    // One proposal per plateau sounding: the state is consumed only after an admissible point.
+    bool again = false;
+    for (int f = 0; f < live.faceCount(); ++f)
+    {
+      again = again || sources[2].propose(live, f, acceptAll).candidate.has_value();
+    }
+    CHECK(!again);
+  }
+  const auto run = [&]()
+  {
+    ChartEvidence ev(chart, in, p10);
+    const std::vector<EvidenceSource> sources = ev.sources();
+    return std::make_unique<InsertScheduler>(in, std::vector<EvidenceSource>{sources[2]}, chart, p10);
+  };
+  std::unique_ptr<InsertScheduler> a = run();
+  std::unique_ptr<InsertScheduler> b = run();
+  a->run();
+  b->run();
+  CHECK(a->stats().insertedForced >= 1);
+  CHECK(a->stats().insertedForced == a->stats().inserted);
+  CHECK(sameAudit(a->audit(), b->audit()));
+  CHECK(a->input().nodes == b->input().nodes && a->input().depth == b->input().depth);
+  CHECK(sameMesh(a->mesh(), b->mesh()));
+  checkOriginalsExact(*a, in);
+  checkBrackets(a->audit());
+  checkTopology(*a, in);
+  const TinField tin = a->tin();
+  const std::vector<IsoLevel> isos =
+      densifyAdaptive(tin, chart.scaleX, DensifyParams{}, levels, landFaceMask(tin, chart));
+  const IsobathInvariantStats iso = checkIsobathInvariants(tin, chart, isos);
+  CHECK(iso.danglingInteriorEnds == 0);
+  CHECK(iso.isobathOnLand == 0);
+}
+
+LL_TEST(insert_scheduler_mode10_forced_plateau_negative_control)
+{
+  const SparseChart chart = forcedPlateauChart(false);
+  const CdtInput in = forcedPlateauInput(chart);
+  const SchedulerParams p0 = forcedPlateauParams(0);
+  const SchedulerParams p10 = forcedPlateauParams(10);
+  {
+    ChartEvidence ev(chart, in, p10);
+    const std::vector<EvidenceSource> sources = ev.sources();
+    REQUIRE(sources.size() == 4);
+    const LiveCdt live(in);
+    bool anyForced = false;
+    for (int f = 0; f < live.faceCount(); ++f)
+    {
+      anyForced = anyForced || sources[2].propose(live, f, acceptAll).candidate.has_value();
+    }
+    CHECK(!anyForced);
+  }
+  ChartEvidence ev0(chart, in, p0);
+  ChartEvidence ev10(chart, in, p10);
+  InsertScheduler s0(in, ev0.sources(), chart, p0);
+  InsertScheduler s10(in, ev10.sources(), chart, p10);
+  s0.run();
+  s10.run();
+  CHECK(s10.stats().insertedForced == 0);
+  CHECK(s10.stats().inserted == s0.stats().inserted);
+  CHECK(sameAudit(s10.audit(), s0.audit()));
 }
 
 // #228 plateau guard: a face touching a pinned exact-level sounding keeps the centroid in hybrid 4/5.

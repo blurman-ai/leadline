@@ -115,6 +115,9 @@ struct ChartEvidence::State
   SegmentIndex contourIndex;
   strip_detail::SoundingGrid lawSoundings;                          // coarser sounding grid for the #228 distance query
   std::set<std::pair<std::int64_t, std::int64_t>> plateauSoundings; // exact-level / flat plateau sounding nodes
+  std::map<std::pair<std::int64_t, std::int64_t>, double> plateauLevels;       // depth of each plateau sounding
+  std::map<std::pair<std::int64_t, std::int64_t>, double> forcedPlateauLevels; // #232: plateau component soundings
+  std::set<std::pair<std::int64_t, std::int64_t>> forcedPlateauDone;           // one forced vertex per sounding
   std::vector<Point> skeletonPoints; // #228 law 6: medial-axis segment midpoints of the chart TIN
   std::optional<LandQuery> lawLand;  // #228 law 6: land veto for moved interior points
   std::optional<DepareIndex> depare;
@@ -155,7 +158,7 @@ struct ChartEvidence::State
       }
       buildSkeletonPoints(in);
     }
-    if (p.placementLaw >= 4 && p.placementLaw <= 9)
+    if (p.placementLaw >= 4 && p.placementLaw <= 10)
       buildPlateauSoundings(chart_, in);
   }
 
@@ -268,8 +271,65 @@ struct ChartEvidence::State
     return out;
   }
 
+  static double plateauGap(double z, const std::vector<double> &levels)
+  {
+    for (std::size_t k = 0; k + 1 < levels.size(); ++k)
+    {
+      if (levels[k] < z && z < levels[k + 1])
+      {
+        return levels[k + 1] - levels[k];
+      }
+    }
+    return 0.0;
+  }
+
+  static bool plateauFlat(const std::vector<int> &comp, const std::vector<std::vector<int>> &ring,
+                          const std::vector<double> &depth, const std::vector<double> &levels)
+  {
+    const double z = depth[static_cast<std::size_t>(comp.front())];
+    const double gap = plateauGap(z, levels);
+    if (!(gap > 0.0))
+    {
+      return false;
+    }
+    for (const int u : comp)
+    {
+      double lo = std::numeric_limits<double>::infinity();
+      double hi = -std::numeric_limits<double>::infinity();
+      for (const int w : ring[static_cast<std::size_t>(u)])
+      {
+        const double wz = depth[static_cast<std::size_t>(w)];
+        if (wz != z)
+        {
+          lo = std::min(lo, wz);
+          hi = std::max(hi, wz);
+        }
+      }
+      if (!(hi - lo <= 0.25 * gap))
+      {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  void recordPlateauComponent(const CdtInput &in, const std::vector<int> &comp, bool forced, double z)
+  {
+    for (const int u : comp)
+    {
+      const Point &p = in.nodes[static_cast<std::size_t>(u)];
+      plateauSoundings.insert({p.x, p.y});
+      plateauLevels[{p.x, p.y}] = z;
+      if (forced)
+      {
+        forcedPlateauLevels[{p.x, p.y}] = z;
+      }
+    }
+  }
+
   void markPlateauComponents(const CdtInput &in,
-                             const std::map<std::pair<std::int64_t, std::int64_t>, double> &sndDepth)
+                             const std::map<std::pair<std::int64_t, std::int64_t>, double> &sndDepth,
+                             const std::vector<double> &levels)
   {
     const ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
     const std::vector<std::vector<int>> ring = nodeRings(in.nodes.size(), ct);
@@ -291,11 +351,9 @@ struct ChartEvidence::State
       {
         continue;
       }
-      for (const int u : comp)
-      {
-        const Point &p = in.nodes[static_cast<std::size_t>(u)];
-        plateauSoundings.insert({p.x, p.y});
-      }
+      const double z = in.depth[static_cast<std::size_t>(comp.front())];
+      const bool forced = plateauFlat(comp, ring, in.depth, levels) && findLevelIndex(levels, z) < 0;
+      recordPlateauComponent(in, comp, forced, z);
     }
   }
 
@@ -308,11 +366,12 @@ struct ChartEvidence::State
       if (findLevelIndex(levels, entry.second) >= 0)
       {
         plateauSoundings.insert(entry.first);
+        plateauLevels[entry.first] = entry.second;
       }
     }
     if (!sndDepth.empty())
     {
-      markPlateauComponents(in, sndDepth);
+      markPlateauComponents(in, sndDepth, levels);
     }
   }
 
@@ -1524,6 +1583,138 @@ bool exactLevelPlateauFace(const ChartEvidence::State &s, const LiveCdt &tin, in
   return false;
 }
 
+// #232 forced vertex: a face touching a pinned exact-level plateau sounding whose other two corners
+// straddle that level is where the level set must pass through the sounding and turns sharply. Insert
+// one free vertex off-centre near the sounding, on a chart-derived edge fraction toward the below-level
+// corner and slightly inward, with a chart-scale (local link / sounding spacing) spacing guard and
+// bracket. The synthesised ratio gate is bypassed only for this shape-evidence trigger; the scheduler
+// validates the candidate (strict interior, spacing, land, bracket) through `gate` before admission.
+struct ForcedSite
+{
+  int slot = -1;
+  int above = -1;
+  int below = -1;
+  double level = 0.0;
+  std::pair<std::int64_t, std::int64_t> key{};
+};
+
+std::optional<ForcedSite> forcedSounding(const ChartEvidence::State &s, const LiveCdt &tin, const int vs[3])
+{
+  for (int k = 0; k < 3; ++k)
+  {
+    const int v = vs[k];
+    if (v >= tin.originalVertexCount())
+    {
+      continue;
+    }
+    const Point &p = tin.vertex(v);
+    const std::pair<std::int64_t, std::int64_t> key{p.x, p.y};
+    const auto it = s.forcedPlateauLevels.find(key);
+    if (it == s.forcedPlateauLevels.end() || it->second != tin.depth(v))
+    {
+      continue;
+    }
+    if (s.forcedPlateauDone.count(key) != 0)
+    {
+      return std::nullopt;
+    }
+    ForcedSite out;
+    out.slot = k;
+    out.level = it->second;
+    out.key = key;
+    return out;
+  }
+  return std::nullopt;
+}
+
+bool setForcedStraddle(const LiveCdt &tin, const int vs[3], ForcedSite &out)
+{
+  const int a = vs[(out.slot + 1) % 3];
+  const int b = vs[(out.slot + 2) % 3];
+  const double za = tin.depth(a);
+  const double zb = tin.depth(b);
+  if (za > out.level + 1e-9 && zb < out.level - 1e-9)
+  {
+    out.above = a;
+    out.below = b;
+  }
+  else if (zb > out.level + 1e-9 && za < out.level - 1e-9)
+  {
+    out.above = b;
+    out.below = a;
+  }
+  return out.above >= 0;
+}
+
+std::optional<ForcedSite> forcedSiteAt(const ChartEvidence::State &s, const LiveCdt &tin, const int vs[3])
+{
+  std::optional<ForcedSite> site = forcedSounding(s, tin, vs);
+  if (!site.has_value() || !setForcedStraddle(tin, vs, *site))
+  {
+    return std::nullopt;
+  }
+  return site;
+}
+
+Point forcedPlateauPoint(const LiveCdt &tin, const ForcedSite &site, const int vs[3])
+{
+  constexpr double kFraction = 1.0 / 9.0;
+  constexpr double kInward = 0.01;
+  const Point &b = tin.vertex(vs[site.slot]);
+  const Point &up = tin.vertex(site.above);
+  const Point &dn = tin.vertex(site.below);
+  const double dx = static_cast<double>(dn.x - b.x), dy = static_cast<double>(dn.y - b.y);
+  const double ux = static_cast<double>(up.x - b.x), uy = static_cast<double>(up.y - b.y);
+  const double gx = static_cast<double>(b.x) + kFraction * ((1.0 - kInward) * dx + kInward * ux);
+  const double gy = static_cast<double>(b.y) + kFraction * ((1.0 - kInward) * dy + kInward * uy);
+  return Point{static_cast<std::int64_t>(std::llround(gx)), static_cast<std::int64_t>(std::llround(gy))};
+}
+
+InsertCandidate forcedCandidate(const ChartEvidence::State &s, const LiveCdt &tin, int face, const P1Triangle &tri,
+                                const Point &p)
+{
+  InsertCandidate cand;
+  cand.kind = InsertKind::CoarseFace;
+  cand.forced = true;
+  cand.owner = face;
+  cand.ownerVersion = tin.version(face);
+  cand.point.p = p;
+  cand.bracketLo = std::min({tri.za, tri.zb, tri.zc});
+  cand.bracketHi = std::max({tri.za, tri.zb, tri.zc});
+  cand.point.z = std::clamp(baryDepth(tri, p), cand.bracketLo, cand.bracketHi);
+  cand.meanEdgeM = triMeanEdgeM(tri.a, tri.b, tri.c, s.quant);
+  cand.targetM = lawBaseSize(s, p);
+  cand.priority = cand.meanEdgeM / cand.targetM;
+  cand.spacingM = cand.targetM;
+  cand.benefitM = unresolvedIsobathM(cand.meanEdgeM, cand.targetM) * cand.meanEdgeM;
+  cand.rank = cand.benefitM;
+  return cand;
+}
+
+Proposal proposeForcedPlateau(ChartEvidence::State &s, const LiveCdt &tin, int face, const CandidateGate &gate)
+{
+  const Triangle t = tin.face(face);
+  const int vs[3] = {t.a, t.b, t.c};
+  const std::optional<ForcedSite> site = forcedSiteAt(s, tin, vs);
+  if (!site.has_value())
+  {
+    return Proposal{};
+  }
+  const P1Triangle tri = tin.faceP1(face);
+  const Point p = forcedPlateauPoint(tin, *site, vs);
+  if (!strictlyInsideTriangle(tri.a, tri.b, tri.c, p))
+  {
+    return Proposal{};
+  }
+  const InsertCandidate cand = forcedCandidate(s, tin, face, tri, p);
+  if (gate(cand) != RejectReason::None)
+  {
+    return Proposal{};
+  }
+  s.forcedPlateauDone.insert(site->key);
+  return proposalOf(cand);
+}
+
 // Replace only the candidate's interior position (and the height evidence at that position); payload
 // and queue order stay those measured on the selected-face centroid.
 InsertCandidate movedCoarseCandidate(const CoarseFaceCtx &ctx, const Need &baseNeed, const InsertCandidate &base,
@@ -2235,10 +2426,18 @@ std::vector<EvidenceSource> ChartEvidence::sources() const
   { return proposeEar(*state, tin, face); };
   const auto pocket = [state](const LiveCdt &tin, int face, const CandidateGate &)
   { return proposePocket(*state, tin, face); };
+  const auto forced = [state](const LiveCdt &tin, int face, const CandidateGate &gate)
+  { return proposeForcedPlateau(*state, tin, face, gate); };
   // Specific shape evidence owns a flat face before the generic resolution fallback: coarse insertion
   // may subdivide flat shelves, but it must not preempt an ear or a closed-pocket seed on the same face.
-  return {EvidenceSource{InsertKind::FlatEar, ear}, EvidenceSource{InsertKind::ClosedPocket, pocket},
-          EvidenceSource{InsertKind::CoarseFace, coarse}};
+  std::vector<EvidenceSource> out{EvidenceSource{InsertKind::FlatEar, ear},
+                                  EvidenceSource{InsertKind::ClosedPocket, pocket}};
+  if (state->params.placementLaw == 10)
+  {
+    out.push_back(EvidenceSource{InsertKind::CoarseFace, forced});
+  }
+  out.push_back(EvidenceSource{InsertKind::CoarseFace, coarse});
+  return out;
 }
 
 const EvidenceStats &ChartEvidence::stats() const { return state_->stats; }

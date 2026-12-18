@@ -452,10 +452,8 @@ void InsertScheduler::commit(const InsertCandidate &taken, int node)
   invalidated_.erase(key);
   log(taken, AuditEvent::Inserted, RejectReason::None, 0);
   ++stats_.inserted;
-  if (taken.rank > taken.benefitM)
-  {
-    ++stats_.insertedNeed;
-  }
+  stats_.insertedNeed += taken.rank > taken.benefitM ? 1 : 0;
+  stats_.insertedForced += taken.forced ? 1 : 0;
   if (taken.kind == InsertKind::CoarseFace)
   {
     ++stats_.insertedCoarse;
