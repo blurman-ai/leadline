@@ -155,7 +155,7 @@ struct ChartEvidence::State
       }
       buildSkeletonPoints(in);
     }
-    if (p.placementLaw >= 4 && p.placementLaw <= 8)
+    if (p.placementLaw >= 4 && p.placementLaw <= 9)
       buildPlateauSoundings(chart_, in);
   }
 
@@ -998,6 +998,124 @@ bool lawChildAdmissible(const LawChildScore &cand, const LawChildScore &cen, dou
   return cand.worstMin >= kLawMinMetricAngleDeg && cand.worstMax <= maxAngleBoundDeg;
 }
 
+// Mode 9 height-sampling guard: the chart's own strip profile (Hormann, auto-C1 inside the ladder)
+// is the local height target between the rungs bracketing the face. A split is scored by (a) the
+// area-weighted mean and maximum |P1(child vertices) - profile| at the child centroids and (b) the
+// point's own |profile - P1| prediction residual. A moved point is admissible only when all three are
+// no worse than the centroid split. No per-chart constant: both sides are measured on the same face
+// and rung pair, so the guard is a comparison of two samplings of the same chart-derived field.
+struct ProfileHeightScore
+{
+  bool valid = false;
+  double meanAbs = 0.0;
+  double maxAbs = 0.0;
+};
+
+struct HeightGuard
+{
+  bool active = false;
+  int i1 = -1;
+  double hA = 0.0;
+  double hB = 0.0;
+  double hC = 0.0;
+  double resC = 0.0;
+  ProfileHeightScore cen;
+};
+
+bool profilePriorAtGrid(const ChartEvidence::State &s, int i1, double gx, double gy, double &z)
+{
+  if (i1 < 0 || static_cast<std::size_t>(i1 + 1) >= s.ll.levels.size())
+  {
+    return false;
+  }
+  const double l1 = s.ll.levels[static_cast<std::size_t>(i1)];
+  const double l2 = s.ll.levels[static_cast<std::size_t>(i1 + 1)];
+  const HormannSample hs = hormannAt(s.ll, {gx, gy}, l1, l2);
+  if (!hs.ok)
+  {
+    return false;
+  }
+  const bool c1 = i1 > 0 && static_cast<std::size_t>(i1 + 2) < s.ll.levels.size();
+  z = hormannPrior(hs, c1, false);
+  return true;
+}
+
+bool profilePriorAtPoint(const ChartEvidence::State &s, int i1, const Point &p, double &z)
+{
+  return profilePriorAtGrid(s, i1, static_cast<double>(p.x), static_cast<double>(p.y), z);
+}
+
+ProfileHeightScore splitProfileError(const ChartEvidence::State &s, const P1Triangle &tri, const Point &p,
+                                     const HeightGuard &hg, double hP)
+{
+  ProfileHeightScore out;
+  const Point vs[3][3] = {{p, tri.a, tri.b}, {p, tri.b, tri.c}, {p, tri.c, tri.a}};
+  const double hv[3][3] = {{hP, hg.hA, hg.hB}, {hP, hg.hB, hg.hC}, {hP, hg.hC, hg.hA}};
+  double areaSum = 0.0, wErr = 0.0;
+  for (int k = 0; k < 3; ++k)
+  {
+    const double area2 =
+        std::abs(static_cast<double>(vs[k][1].x - vs[k][0].x) * static_cast<double>(vs[k][2].y - vs[k][0].y) -
+                 static_cast<double>(vs[k][2].x - vs[k][0].x) * static_cast<double>(vs[k][1].y - vs[k][0].y));
+    const double gx =
+        (static_cast<double>(vs[k][0].x) + static_cast<double>(vs[k][1].x) + static_cast<double>(vs[k][2].x)) / 3.0;
+    const double gy =
+        (static_cast<double>(vs[k][0].y) + static_cast<double>(vs[k][1].y) + static_cast<double>(vs[k][2].y)) / 3.0;
+    double hS = 0.0;
+    if (!(area2 > 0.0) || !profilePriorAtGrid(s, hg.i1, gx, gy, hS))
+    {
+      return out;
+    }
+    const double err = std::abs((hv[k][0] + hv[k][1] + hv[k][2]) / 3.0 - hS);
+    out.maxAbs = std::max(out.maxAbs, err);
+    wErr += area2 * err;
+    areaSum += area2;
+  }
+  out.meanAbs = wErr / areaSum;
+  out.valid = areaSum > 0.0;
+  return out;
+}
+
+HeightGuard buildHeightGuard(const ChartEvidence::State &s, const P1Triangle &tri)
+{
+  HeightGuard hg;
+  const Point cen = centroid(tri);
+  const int i1 = s.params.placementLaw == 9 ? rungPairAt(s.ll, baryDepth(tri, cen)) : -1;
+  double hCen = 0.0;
+  if (i1 < 0 || !profilePriorAtPoint(s, i1, cen, hCen) || !profilePriorAtPoint(s, i1, tri.a, hg.hA) ||
+      !profilePriorAtPoint(s, i1, tri.b, hg.hB) || !profilePriorAtPoint(s, i1, tri.c, hg.hC))
+  {
+    return hg;
+  }
+  hg.i1 = i1;
+  hg.active = true;
+  hg.resC = std::abs(hCen - baryDepth(tri, cen));
+  hg.cen = splitProfileError(s, tri, cen, hg, hCen);
+  hg.active = hg.cen.valid;
+  return hg;
+}
+
+bool heightSplitAdmissible(const ChartEvidence::State &s, const P1Triangle &tri, const Point &p, const HeightGuard &hg)
+{
+  if (!hg.active)
+  {
+    return true;
+  }
+  double hP = 0.0;
+  if (!profilePriorAtGrid(s, hg.i1, static_cast<double>(p.x), static_cast<double>(p.y), hP))
+  {
+    return false;
+  }
+  const ProfileHeightScore cand = splitProfileError(s, tri, p, hg, hP);
+  if (!cand.valid)
+  {
+    return false;
+  }
+  constexpr double eps = 1e-9;
+  const double resP = std::abs(hP - baryDepth(tri, p));
+  return resP <= hg.resC + eps && cand.meanAbs <= hg.cen.meanAbs + eps && cand.maxAbs <= hg.cen.maxAbs + eps;
+}
+
 struct GuardedCavity
 {
   const ChartEvidence::State &s;
@@ -1005,17 +1123,30 @@ struct GuardedCavity
   const LawEval &law;
   const std::vector<CavityFace> &cav;
   LawChildScore cenScore;
+  HeightGuard height;
   double maxAngleDeg = 140.0;
 };
 
 std::optional<CavityScore> guardedCavityScore(const GuardedCavity &g, const Point &p)
 {
   const LawChildScore score = lawChildScore(p, g.tri, g.law, g.s.quant);
-  if (!lawChildAdmissible(score, g.cenScore, g.maxAngleDeg))
+  if (!lawChildAdmissible(score, g.cenScore, g.maxAngleDeg) || !heightSplitAdmissible(g.s, g.tri, p, g.height))
   {
     return std::nullopt;
   }
   return CavityScore{cavityDestroyed(g.cav, p), score, p};
+}
+
+GuardedCavity makeGuardedCavity(const ChartEvidence::State &s, const P1Triangle &tri, const LawEval &law,
+                                const std::vector<CavityFace> &cav, const Point &cen)
+{
+  return GuardedCavity{s,
+                       tri,
+                       law,
+                       cav,
+                       lawChildScore(cen, tri, law, s.quant),
+                       buildHeightGuard(s, tri),
+                       std::max(60.0, s.params.placementAngleDeg)};
 }
 
 std::optional<Point> chooseCavityPointGuarded(const ChartEvidence::State &s, const P1Triangle &tri, const LawEval &law,
@@ -1027,8 +1158,7 @@ std::optional<Point> chooseCavityPointGuarded(const ChartEvidence::State &s, con
     return std::nullopt;
   }
   const Point cen = centroid(tri);
-  const GuardedCavity guard{
-      s, tri, law, cav, lawChildScore(cen, tri, law, s.quant), std::max(60.0, s.params.placementAngleDeg)};
+  const GuardedCavity guard = makeGuardedCavity(s, tri, law, cav, cen);
   CavityScore best{cavityDestroyed(cav, cen), guard.cenScore, cen};
   LawSearch search{s, tri, law, {}};
   for (const auto &candP : lawCandidates(g, true))
@@ -1054,7 +1184,7 @@ std::optional<Point> choosePlacementPoint(const ChartEvidence::State &s, const L
   {
     return chooseCavityPoint(s, tri, law, cavityNeighbourhood(s, tin, tin.face(face)));
   }
-  if (s.params.placementLaw == 7 || s.params.placementLaw == 8)
+  if (s.params.placementLaw == 7 || s.params.placementLaw == 8 || s.params.placementLaw == 9)
   {
     return chooseCavityPointGuarded(s, tri, law, cavityNeighbourhood(s, tin, tin.face(face)));
   }
@@ -1422,7 +1552,8 @@ Proposal proposeCoarseHybrid(const CoarseFaceCtx &ctx, const Need &baseNeed, con
   // #228 hybrid: the height-evidence gate and ordering stay the #161/#204 ones; only the interior
   // point of a selected face is chosen by the placement law (4 = Ruppert-type best angles, 5 = most
   // destroyed thin circumcircles, 7 = mode-5 point guarded against the centroid's child shape,
-  // 8 = mode-7 point with centroid admission parity). Exact-level sounding plateau faces, mode-8
+  // 8 = mode-7 point with centroid admission parity, 9 = mode-8 point also guarded by the local
+  // strip-profile height-sampling error of the split). Exact-level sounding plateau faces, mode-8/9
   // faces whose centroid would fail the scheduler gate, and faces whose law search fails keep the
   // mode-0 centroid. The payload is always measured once at the centroid.
   const InsertCandidate base = finishCoarse(ctx, baseNeed, nullptr);
@@ -1430,7 +1561,7 @@ Proposal proposeCoarseHybrid(const CoarseFaceCtx &ctx, const Need &baseNeed, con
   {
     return proposalOf(base);
   }
-  if (ctx.s.params.placementLaw == 8 && !centroidPassesGate(base, gate))
+  if ((ctx.s.params.placementLaw == 8 || ctx.s.params.placementLaw == 9) && !centroidPassesGate(base, gate))
   {
     return proposalOf(base);
   }
@@ -1445,7 +1576,8 @@ Proposal proposeCoarseHybrid(const CoarseFaceCtx &ctx, const Need &baseNeed, con
   {
     return proposalOf(base);
   }
-  if ((ctx.s.params.placementLaw == 7 || ctx.s.params.placementLaw == 8) && *lawPoint == centroid(ctx.tri))
+  if ((ctx.s.params.placementLaw == 7 || ctx.s.params.placementLaw == 8 || ctx.s.params.placementLaw == 9) &&
+      *lawPoint == centroid(ctx.tri))
   {
     return proposalOf(base);
   }
@@ -1479,7 +1611,7 @@ Proposal proposeCoarse(ChartEvidence::State &s, const LiveCdt &tin, int face, co
     return Proposal{};
   }
   const CoarseFaceCtx ctx{s, tin, face, tri, i1};
-  if (s.params.placementLaw >= 4 && s.params.placementLaw <= 8)
+  if (s.params.placementLaw >= 4 && s.params.placementLaw <= 9)
   {
     return proposeCoarseHybrid(ctx, *need, gate);
   }

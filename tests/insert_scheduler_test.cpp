@@ -1034,7 +1034,7 @@ LL_TEST(insert_scheduler_placement_laws_deterministic_and_invariant)
   const SparseChart chart = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");
   const CdtInput in = cdtInputFromChart(chart);
   const std::vector<double> levels = densifiedLevels(chart, DensifyParams{});
-  for (const int law : {1, 2, 3, 4, 5, 6, 7, 8})
+  for (const int law : {1, 2, 3, 4, 5, 6, 7, 8, 9})
   {
     const auto run = [&]()
     {
@@ -1338,6 +1338,36 @@ LL_TEST(insert_scheduler_mode8_gate_reasons_geometry_and_bracket_keep_centroid)
   CHECK(movedFaces == 1);
 }
 
+// Curved strip profile for the mode-9 height-sampling guard: two rungs at y = 0 and a bent deep
+// rung, so the Hormann profile is nonlinear across the faces and two interior points of one face
+// have different split interpolation errors. Amp/shift select a deterministic chart family.
+SparseChart placementLawCurvedProfileChart(double amp, double shift)
+{
+  SparseChart chart;
+  chart.scaleX = 1.0;
+  chart.scaleY = 1.0;
+  Contour shallow;
+  shallow.level = 10.0;
+  for (int x = -400; x < 1400; x += 100)
+  {
+    shallow.segments.push_back(Segment{Point{x, 0}, Point{x + 100, 0}});
+  }
+  Contour deep;
+  deep.level = 20.0;
+  const Point bend[] = {Point{-400, 1000 + static_cast<int>(shift)},
+                        Point{0, 1000 - static_cast<int>(amp)},
+                        Point{300, 900},
+                        Point{600, 1000 + static_cast<int>(amp)},
+                        Point{1000, 1000},
+                        Point{1400, 1000 + static_cast<int>(shift)}};
+  for (std::size_t i = 0; i + 1 < 6; ++i)
+  {
+    deep.segments.push_back(Segment{bend[i], bend[i + 1]});
+  }
+  chart.contours = {shallow, deep};
+  return chart;
+}
+
 SparseChart placementLawControlChart(bool curved)
 {
   SparseChart chart;
@@ -1424,6 +1454,70 @@ double maxIsoDistance(const IsoLevel &a, const IsoLevel &b)
     }
   }
   return out;
+}
+
+// #228 mode 9: the height-sampling guard rejects a law point whose split profile error or
+// prediction residual is worse than the centroid's. On this chart mode 8 moves coarse points that
+// pass the shape guard, while mode 9 keeps the centroid proposal on every face, so its audit is
+// byte-for-byte the mode-0 audit.
+LL_TEST(insert_scheduler_mode9_height_guard_rejects_worse_profile_point_keeps_centroid)
+{
+  const SparseChart chart = placementLawCurvedProfileChart(150.0, 50.0);
+  const auto run = [&chart](int law)
+  {
+    SchedulerParams params;
+    params.budget = 100;
+    params.profileSpanning = false;
+    params.coarseOnly = true;
+    params.localRelax = false;
+    params.placementLaw = law;
+    return buildCanonicalSurface(chart, params);
+  };
+  const CanonicalSurface ref = run(0);
+  const CanonicalSurface shape = run(8);
+  const CanonicalSurface height = run(9);
+  CHECK(ref.stats.inserted >= 1);
+  CHECK(shape.stats.inserted >= 1);
+  CHECK(insertedPointSet(shape) != insertedPointSet(ref));
+  CHECK(height.stats.inserted == ref.stats.inserted);
+  CHECK(insertedPointSet(height) == insertedPointSet(ref));
+  CHECK(sameAudit(height.audit, ref.audit));
+}
+
+// #228 mode 9 positive control: a moved point whose profile split error and prediction residual
+// are no worse than the centroid split is kept. On this chart mode 9 inserts a different point set
+// from mode 0 and retains several points that mode 7 moved but the centroid did not insert.
+LL_TEST(insert_scheduler_mode9_height_guard_keeps_height_safe_moved_point)
+{
+  const SparseChart chart = placementLawCurvedProfileChart(100.0, 0.0);
+  const auto run = [&chart](int law)
+  {
+    SchedulerParams params;
+    params.budget = 100;
+    params.profileSpanning = false;
+    params.coarseOnly = true;
+    params.localRelax = false;
+    params.placementLaw = law;
+    return buildCanonicalSurface(chart, params);
+  };
+  const CanonicalSurface ref = run(0);
+  const CanonicalSurface law7 = run(7);
+  const CanonicalSurface height = run(9);
+  const auto refPts = insertedPointSet(ref);
+  const auto law7Pts = insertedPointSet(law7);
+  const auto heightPts = insertedPointSet(height);
+  CHECK(refPts.size() >= 1);
+  CHECK(law7Pts != refPts);
+  CHECK(heightPts != refPts);
+  int keptFromLaw7 = 0;
+  for (const auto &p : heightPts)
+  {
+    if (refPts.count(p) == 0 && law7Pts.count(p) != 0)
+    {
+      ++keptFromLaw7;
+    }
+  }
+  CHECK(keptFromLaw7 >= 1);
 }
 
 LL_TEST(insert_scheduler_placement_law5_p1_planar_control_cannot_move_isobath)
