@@ -113,4 +113,12 @@ the curve off its chord: p50 0.01–2.5 m, p99 0.25–17.6 m, max 130 m (NO3B120
 
 **Verdict for step 1: positive.** The curve is closer to the chart's own dropped vertices on every chart, removes
 ~99 % of the vertex corners above 50°, and crosses something in 0.006 % of spans. Not measured yet: soundings on
-the wrong side of the level next to a bulge. Next: the author's decision on AGENTS.md §2, then step 2.
+the wrong side of the level next to a bulge. Next: the author looks at the renders (below), then decides whether the rule is worth changing.
+
+## Visual review (2026-12-18)
+
+The rule in AGENTS.md §2 is **not** changed on `master`. The experiment lives on branch
+`exp/231-curved-isobaths`, whose AGENTS.md carries a scoped exception for this experiment only (never to be
+merged). There: `scripts/research_231_review.sh` renders ten windows (charted vs curve, plus a zoom at the
+sharpest corner) into `gates/231/`, described in `gates/231/GALLERY.md`. The author looks at several charts
+and then decides whether bending the rule is worth it.
