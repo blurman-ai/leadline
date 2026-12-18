@@ -20,13 +20,16 @@
 #include "cdt.h"
 #include "cdt_input.h"
 #include "chart_reader.h"
+#include "dcel.h"
 #include "densify.h"
+#include "geomorph/skeleton.h"
 #include "interpolate/insert_generators.h"
 #include "interpolate/insert_scheduler.h"
 #include "interpolate/sample.h"
 #include "land_mask.h"
 #include "predicates.h"
 #include "test_harness.h"
+#include "tin_build.h"
 #include "tin_face.h"
 #include "validate/geometry_check.h"
 #include "validate/isobath_invariants.h"
@@ -1029,7 +1032,7 @@ LL_TEST(insert_scheduler_placement_laws_deterministic_and_invariant)
   const SparseChart chart = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");
   const CdtInput in = cdtInputFromChart(chart);
   const std::vector<double> levels = densifiedLevels(chart, DensifyParams{});
-  for (const int law : {1, 2, 3, 4, 5})
+  for (const int law : {1, 2, 3, 4, 5, 6})
   {
     const auto run = [&]()
     {
@@ -1209,6 +1212,57 @@ LL_TEST(insert_scheduler_placement_law5_curved_profile_moves_isobath)
   const Stage4Mesh law5Mesh = canonicalMesh(chart, law5);
   CHECK(maxSurfaceDifference(refMesh, law5Mesh) > 1e-3);
   CHECK(maxIsoDistance(contourLevel(refMesh.tin, 15.0), contourLevel(law5Mesh.tin, 15.0)) > 1e-2);
+}
+
+// #228 law 6: the medial-axis placement source contributes a skeleton point inside the selected face
+// (not just the centroid), is deterministic and moves the non-barycentric curved surface/isobath.
+LL_TEST(insert_scheduler_placement_law6_skeleton_moves_isobath)
+{
+  const SparseChart chart = placementLawControlChart(true);
+  const auto run = [&chart](int law)
+  {
+    SchedulerParams params;
+    params.budget = 100;
+    params.profileSpanning = true;
+    params.coarseOnly = true;
+    params.localRelax = false;
+    params.placementLaw = law;
+    return buildCanonicalSurface(chart, params);
+  };
+  const CanonicalSurface ref = run(0);
+  const CanonicalSurface law6 = run(6);
+  CHECK(ref.stats.inserted >= 1);
+  CHECK(law6.stats.inserted >= 1);
+  CHECK(insertedPointSet(ref) != insertedPointSet(law6));
+
+  const CdtInput in = cdtInputFromChart(chart);
+  const TinField base = buildTinField(delaunayConstrained(in.nodes, in.constraints), in.depth);
+  const std::vector<AxisSegment> axis = contourSkeleton(base, buildDcel(base.ct));
+  std::set<std::pair<std::int64_t, std::int64_t>> skeleton;
+  for (const AxisSegment &seg : axis)
+  {
+    const Point m{(seg.a.x + seg.b.x) / 2, (seg.a.y + seg.b.y) / 2};
+    const Triangle &t = base.ct.mesh.triangles[static_cast<std::size_t>(seg.face)];
+    const Point &a = base.ct.mesh.vertices[static_cast<std::size_t>(t.a)];
+    const Point &b = base.ct.mesh.vertices[static_cast<std::size_t>(t.b)];
+    const Point &c = base.ct.mesh.vertices[static_cast<std::size_t>(t.c)];
+    if (strictlyInsideTriangle(a, b, c, m))
+    {
+      skeleton.insert({m.x, m.y});
+    }
+  }
+  REQUIRE(!skeleton.empty());
+  int onSkeleton = 0;
+  for (const auto &p : insertedPointSet(law6))
+  {
+    onSkeleton += skeleton.count(p) != 0 ? 1 : 0;
+  }
+  CHECK(onSkeleton >= 1);
+
+  const Stage4Mesh refMesh = canonicalMesh(chart, ref);
+  const Stage4Mesh law6Mesh = canonicalMesh(chart, law6);
+  CHECK(maxSurfaceDifference(refMesh, law6Mesh) > 1e-3);
+  CHECK(maxIsoDistance(contourLevel(refMesh.tin, 15.0), contourLevel(law6Mesh.tin, 15.0)) > 1e-2);
 }
 
 // #228 plateau guard: a face touching a pinned exact-level sounding keeps the centroid in hybrid 4/5.
