@@ -3317,3 +3317,74 @@ overshoot with soft penalties and a post-solve clamp, and the clamp itself creat
 P1–P12 rules act as penalty weights inside the solve, not as the gradients of the interpolant.
 
 **Rollback.** None: a direction decision. The product default is unchanged until #161.
+
+## 2026-12-18 — #226: region battery v1.2 fixes the closure detrend scale; recall gets its own closed scorer
+
+**Decision.** `tools/verify_morph.py` is version 1.2: the closure and cross-axis tests detrend with
+sigma = 2 × the object's equivalent radius in cells, as their docstrings always stated. v1.1
+computed `max(2, r_cells / dx_metres)`, which is 2 cells on every chart: a high-pass that removes
+the relief of any object wider than a few cells. Recall on synthetic scenes is scored by a new
+closed tool, `tools/score_region_truth.py`, per truth object, with each object typed from the dense
+truth grid alone: `closed` (passes the closure test on the truth grid) or `unclosed`.
+
+**Evidence.** Truth masks of the 8 small scenes PASS under v1.2; mutation set 11/11; a new truth
+case (flat-topped bank, radius 32 cells on a slope) fails under v1.1 (closure 0.73) and passes under
+v1.2 (1.00), now part of `tools/test_battery_mutations.py`. On the stored v9 prototype the verdict
+set is identical at sigma = 1 × r and 2 × r; jp54nc8h bank changes FAIL 0.54 → PASS 0.85. Truth of
+the three big scenes fails closure under every sigma for in-channel shoals and slope/coast objects;
+a channel-restricted context ring made those worse (0.00–0.05) and was not adopted. Every `closed`
+truth object has TIN relief/noise ≥ 4.6 (`z_p1` minus truth grid), so missing it is a detector
+defect, not a noise ceiling. Fresh closed instances (pit/bank centres jittered ±80 m, axes ×0.8–1.25,
+amplitude ×0.85–1.15, new sounding seeds; bay_wall channel line/width/depth jittered) are generated
+by `tmp/landform-experiment/heldout/fresh/gen_fresh.py` and stay in the closed zone.
+
+**Why.** The morphology battery judges only emitted masks; an EMPTY class passes it, so deleting a
+hard class would read as a fix. **Limits.** Unclosed objects have no verification test; real
+charts have no recall reference. **Rollback.** Tools only; `BATTERY_VERSION` records the change.
+
+## 2026-12-18 — #226: executor sandbox becomes a whitelist after a measured leak of the unseen charts
+
+**Decision.** `scripts/research/run_executor.sh` mounts tmpfs over `$HOME`, `/tmp` and, inside the
+repository, `data/`, `data-local/`, `tmp/`, `.git`, `.worktrees`, `gates/`, `backlog/glm/`; it binds
+back only the devin CLI state and the scratch directory. Training charts, grids and TSVs are copied
+into the scratch. The in-sandbox check also fails when any of those directories is non-empty.
+
+**Evidence.** Under the previous sandbox a shell inside it listed
+`~/flash-prompt-test/heldout/real/{gr5qqk01,…}.tsv`, read the battery copy there, and read
+`git show HEAD:tools/verify_morph.py`; `data/enc/crossband` and `~/.codex/...` copies of
+JP44MONC/NO5D1211 were readable. After the change the check passes and turns red (exit 3) when
+`--data data/enc` is bound. The blind journal records that the three unseen charts were readable by
+the F13–F15 executors. **Rollback.** None; the sandbox only removes reads.
+
+## 2026-12-18 — #226: classifier v11 (F16 run rA) adopted as the research prototype; rB and rC rejected
+
+**Decision.** `tmp/landform-experiment/F16/rA/prototype.py` (sha256 `8f4c8bd2…`) replaces v9 as the
+research prototype and the `tools/run_battery.py` default. No `src/` or product default changes.
+
+**Rule (written before scoring, `S226/LEDGER.md`).** Real-chart PASS count must not drop and no
+new FAIL; closed fresh recall (pit + bank `closed` objects) must exceed v9's 10/24 with bank
+false-positive components ≤ 21; fresh channel median IoU ≥ 0.70.
+
+**Evidence (harness `scripts/research/score_run.py` → `battery.tsv`).**
+
+| run | real PASS / FAIL | fresh closed pit | fresh closed bank | bank fp | fresh channel med | fresh bay med |
+|---|---|---|---|---|---|---|
+| v9 | 10 / 1 | 7/16 | 3/8 | 21 | 0.73 | 0.55 |
+| rA | 10 / 1 (jp54nc8h bank PASS → EMPTY, jp54nc8h pit EMPTY → PASS) | 12/16 | 6/8 | 20 | 0.73 | 0.55 |
+| rB | 9 / 2 (jp54nc8j bank PASS* → FAIL) | 11/16 | 5/8 | 21 | 0.79 | 0.66 |
+| rC | 10 / 1 | 7/16 | 3/8 | 21 (+3 pit fp) | 0.73 | 0.55 |
+
+rA meets the count rule only net: it deletes the jp54nc8h bank (455 cells) that battery v1.2 passes
+(pooled ring closure 0.85, boundary 0.93). rA's own check counts ring sectors: 5 of 8 sectors deeper
+(0.625 < 0.65) at its 2 × r detrend. The two operationalizations of P-ba1 "deeper on all azimuths"
+disagree on this bank; the sector count is the stricter reading. Which one the battery uses is an
+open decision for session 2, to be validated on truth before any verdict depends on it.
+Unseen charts gr5qqk01, jp44monc, no5d1211, run once after adoption: v11 has no FAIL and adds a pit
+on no5d1211 (closure 0.87); v9 the same minus that pit. Controls without objects stay empty.
+
+**Limits.** One of three runs met the rule, so the prompt is not shown to move recall reliably.
+rB's detector runs only when DEPARE coverage < 25 % (synthetic path). In v11 the in-channel pit
+closure check is non-selective (rA measured: disabling it changes no output); fixed-constant gates
+select. Fresh instances share the generator family. Bank false positives (20) remain far above
+target. Review was self-review. **Rollback.** Point `tools/run_battery.py` back at
+`F5/scratch/prototype.py` (v9) if session 2 finds a v11 regression on a closed set.

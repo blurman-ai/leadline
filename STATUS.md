@@ -42,6 +42,61 @@ authoritative depth (BRIEF §0.5).
 
 The deltas below are dated history; where they disagree with this section, this section wins.
 
+## Recent delta (2026-12-18, #226 session 1) — battery v1.2, closed recall scorer, classifier v11
+
+Multi-role mode (orchestrator + 3 sandboxed executors, one prompt). Record in
+[DECISIONS.md](DECISIONS.md) 2026-12-18 (#226 entries); raw numbers in
+`tmp/landform-experiment/battery.tsv` (harness-written) and `S226/LEDGER.md`.
+
+- **Battery v1.2.** v1.1 closure and cross-axis tests detrended with a 2-cell high-pass (unit
+  error: radius in cells divided by dx in metres). Fixed to sigma = 2 × object radius; mutation set
+  11/11 plus a new flat-top-bank truth case (v1.1 fails it). The jp54nc8h bank FAIL was this
+  error (0.54 → 0.85); jp54nc8j bank stays weak (see open defects).
+- **Recall is now measured.** The morphology battery cannot see a deleted class (EMPTY passes).
+  `tools/score_region_truth.py` scores per truth object on synthetic scenes, typing each object
+  `closed`/`unclosed` from the truth grid; closed objects all have TIN relief/noise ≥ 4.6, so a
+  miss there is a detector defect. Closed fresh instances (6 big-scene + 3 bay_wall jitters) live
+  in `tmp/landform-experiment/heldout/fresh/` (orchestrator only).
+- **Sandbox was leaking** the unseen charts (`~/flash-prompt-test/heldout/real`, `data/enc`, git
+  history of masked files). `scripts/research/run_executor.sh` now whitelists (tmpfs over `$HOME`,
+  `/tmp`, `data/`, `tmp/`, `.git`, `gates/`, `backlog/glm/`); the check goes red if data is bound.
+- **Classifier v11 = `tmp/landform-experiment/F16/rA/prototype.py`** (sha256 `8f4c8bd2…`; copy in
+  `S226/production_v11_f16_rA.prototype.py`; `tools/run_battery.py` default). Against v9, scored by
+  the closed harness: real charts PASS 10 → 10 (jp54nc8h pit EMPTY → PASS, but jp54nc8h bank
+  PASS → EMPTY), no new FAIL; fresh
+  closed recall pit 7/16 → 12/16, bank 3/8 → 6/8; bank false-positive components 21 → 20; channel
+  unchanged. Unseen charts gr5qqk01/jp44monc/no5d1211 (run once, now spent): no FAIL, +1 pit PASS
+  on no5d1211. Review of the adoption is self-review (no independent critic run).
+- **Series result:** rB raised recall too (16/24) but turned jp54nc8j bank into FAIL and runs its
+  detector only when DEPARE coverage < 25 % (synthetic path); rC changed nothing. 1 of 3 runs met
+  the rule, so "the prompt reliably moves recall" is not established.
+
+**Open defects (priority order for session 2):**
+
+0. Closure definition: battery v1.2 pools the ring (jp54nc8h bank 0.85 PASS), v11 counts 8 ring
+   sectors (5/8 → deleted). Decide which reading of P-ba1 "deeper on all azimuths" the battery
+   uses, validate it on truth masks and the mutation set, then rescore v9/v11.
+1. Bank false positives: 20 components on 6 fresh scenes (target ≤ 1 per scene). Untouched by all
+   three runs.
+2. jp54nc8j bank: the remaining 157-cell component closes (0.80) but fails boundary contrast
+   (0.54); in v9/v11 the class passes only via the cross-axis rescue (PASS*), which the battery
+   computes on the largest component and applies to the whole class — a battery defect to fix
+   (per-component rescue) before the next verdict.
+3. bay_wall channel IoU 0.55 on fresh instances, unchanged in v11. rA measured the mask fails the
+   both-flank test (0.55 vs ≥ 0.86 elsewhere): per-section trimming is the next test. rB's
+   shoreface guard (fresh 0.66) is synthetic-path only and its 0.15 band sits at a measured edge.
+4. Regime switch `real_enc = DEPARE coverage ≥ 0.25`: v9/v11 run different code on synthetic and
+   real charts, so synthetic recall gains do not imply real-chart gains. Any new detector must run
+   on both paths or the claim is scoped to synthetic.
+5. In v11 the in-channel pit path's azimuthal closure is non-selective (disabling it changes no
+   output); the family/prominence/aspect gates with fixed constants do the selection. Fresh
+   instances share the generator family, so this transfer test is weak.
+6. Unclosed truth objects (in-channel shoals deeper than channel shoulders, slope/coast objects):
+   no verification test exists; an in-channel context ring was tried and failed (0.00–0.05 on
+   truth). Their recall is reported, not scored.
+7. Real-chart recall has no reference (no truth); a census of closed elevations/depressions in the
+   TIN per chart is the missing measure.
+
 ## Recent delta (2026-12-18) — Landform region classification probe imported (F0–F14)
 
 A 15-iteration research experiment (chart+TIN only: channel, pit, bank, wall on synthetic scenes and
@@ -57,7 +112,7 @@ real ENC charts) was moved into the project. It is a study, not a product defaul
 - **Decisions:** [DECISIONS.md](DECISIONS.md) 2026-12-18 entries (flank channel verification,
   closure on detrended TIN, `s_snd` scale basis, v10 not adopted, geomorphons rejected, TIN noise
   ceiling).
-- **State of the classifier:** earlier session record — wall transfers on all tested charts;
+- **State of the classifier (superseded by the #226 section above; v1.1 numbers below):** earlier session record — wall transfers on all tested charts;
   synthetic 35/40. The battery was hardened to v1.1 by its mutation set (11/11 mutations caught,
   truth masks PASS; [DECISIONS.md](DECISIONS.md) 2026-12-18). Under v1.1 the stored production
   prototype gives: channel PASS balad/au5has01, EMPTY jp54nc8j/jp54nc8h, FAIL gr5qqk08,

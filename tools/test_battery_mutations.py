@@ -176,9 +176,17 @@ def main():
     base2 = morph_report(zp, np.stack([np.zeros_like(memp[3] >= 50),
                                        memp[3] >= 50,
                                        np.zeros_like(memp[3] >= 50)]), dxp, 'baseline2')
+    # wide flat-topped bank on a gentle slope (radius 32 cells at 40 m): v1.1 detrended with a
+    # 2-cell high-pass (unit error) and failed it at closure 0.73; sigma must scale with radius
+    yy, xx = np.mgrid[0:160, 0:160].astype(float)
+    rr = np.hypot(xx - 80, yy - 80)
+    zf = 8 + 0.02 * yy - 6.0 * np.clip((40 - rr) / 15, 0, 1)
+    flat = np.zeros_like(rr, bool)
+    base3 = morph_report(zf, np.stack([flat, flat, rr <= 32]), 40.0, 'flat_top_bank')
     baseline_ok = is_pass(verdict_for(base_text, 'channel')) and \
         is_pass(verdict_for(base_text, 'bank')) and \
-        is_pass(verdict_for(base2, 'pit'))
+        is_pass(verdict_for(base2, 'pit')) and \
+        is_pass(verdict_for(base3, 'bank'))
     print(f'baseline truth masks PASS: {baseline_ok}')
     if args.verbose:
         print(base_text)

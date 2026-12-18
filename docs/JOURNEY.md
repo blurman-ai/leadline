@@ -3287,3 +3287,15 @@ negative belongs to the current allocation/integration path, not yet to the mono
   between 20/50, JP44MONC hidden 10 m); the GR4APP12 hidden 100 m tables in #203/#215/#216
   remain as history, not as acceptance. Rule recorded in `AGENTS.md` ("Work inside the
   product depth band").
+
+## 2026-12-18 — #226: the jp54 bank "defect" was the battery's own unit error
+
+The session's first priority was "bank closure FAILs on jp54 charts". Before handing it to an
+executor, the battery was tested on the truth masks of all eleven synthetic scenes instead of the
+eight small ones it had been validated on. The big scenes failed, and reading why exposed that the
+closure detrend divided a radius in cells by a cell size in metres: sigma was 2 cells on every
+chart. With the documented scale, the jp54nc8h bank passed (0.54 → 0.85). The second lesson came
+from scoring: the morphology battery cannot see a deleted class, so recall needed its own closed
+scorer, and the summary that looked like a clean win for run rA hid one deletion (jp54nc8h bank)
+because the grep dropped EMPTY rows. The sandbox audit found the "unseen" charts had been readable
+by earlier executors. Commit: see `git log` for #226 on this date.

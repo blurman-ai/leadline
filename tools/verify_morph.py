@@ -12,7 +12,8 @@ import os, sys, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from chartio import parse_chart
 
-BATTERY_VERSION = '1.1 (2026-12-18; mutation set fixed flank-both and boundary-flood checks)'
+BATTERY_VERSION = ('1.2 (2026-12-18; closure/cross-axis detrend sigma = 2 x object radius in cells; '
+                   'v1.1 divided cells by metres and always used 2 cells)')
 
 
 def gblur(z, sigma, nanval=0.0):
@@ -103,6 +104,15 @@ def channel_crossprofile(z, comp, dx):
     frac = float(np.mean([v > 0.5 for v in scores]))
     return frac, len(scores), float(np.median(scores))
 
+DETREND_SIGMA_PER_RADIUS = 2.0
+
+
+def _detrend_sigma(r_cells):
+    # v1.1 computed max(2, r_cells / dx_metres): a unit error that pinned sigma at 2 cells
+    # (a high-pass that erases the relief of any object wider than a few cells)
+    return max(2.0, DETREND_SIGMA_PER_RADIUS * r_cells)
+
+
 def closure_test(z, comp, dx, deeper=True):
     """ring at dilation ~0.8x object radius; fraction of ring cells shallower/deeper than comp core.
     Comparison is on the DETRENDED surface (z minus broad gaussian background at scale ~2x object
@@ -116,7 +126,7 @@ def closure_test(z, comp, dx, deeper=True):
         m = g.copy()
         g[:-1] |= m[1:]; g[1:] |= m[:-1]; g[:, :-1] |= m[:, 1:]; g[:, 1:] |= m[:, :-1]
     ring = g & ~comp
-    sig = max(2.0, r / dx)
+    sig = _detrend_sigma(r)
     zr_surf = z - gblur(z, sig)
     zc = zr_surf[core]; zr2 = zr_surf[ring & np.isfinite(z)]
     if zc.size < 4 or zr2.size < 10: return None
@@ -160,7 +170,7 @@ def crossaxis_closure(z, comp, dx, deeper=True):
     axis, perp = vt[0], vt[1]
     t = pts @ axis
     dtr = dist_in(comp) * dx
-    sig = max(2.0, np.sqrt(comp.sum() / np.pi) * 0.8 / dx)
+    sig = _detrend_sigma(max(2, int(round(np.sqrt(comp.sum() / np.pi) * 0.8))))
     zt = z - gblur(z, sig)
     order = np.argsort(t)
     scores = []

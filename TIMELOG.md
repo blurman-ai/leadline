@@ -492,3 +492,9 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - Basin follow-up: 96 s DeepSeek replay, independent stage and iteration checks, eight-scene feature probe, decimated coverage controls and two lab fixes. The feature probe failed negative controls. The unknown-depth regression failed on the old bench and passed on the rebuilt bench.
 
 - Nested-bank follow-up: 85 s DeepSeek probe, closed-ring checks on the full and decimated fixtures, three offset-level charts and two isolated interventions. Found a broad-depth context artefact around pits and a normalization dependency. The open slope control remains unresolved.
+
+## 2026-12-18 — #226 session 1 (multi-role landform classifier)
+
+- Time: ≈1 h 50 min orchestrator wall clock; executor series 3 × swe-2-flash-high (rA 2158 s, rB 1743 s, rC 1204 s; budget 4500 s each), plus a 13 s sandbox smoke run.
+- Iterations: battery self-test on truth (2 sigma variants × grid/TIN), one reverted battery variant (in-channel context ring), sandbox leak demonstration and fix, closed fresh-instance generation, 4 harness scorings, 1 blind run on 3 unseen charts.
+- Result: battery v1.2 (detrend unit error), closed recall scorer, whitelist sandbox, classifier v11 (rA) adopted under a pre-written rule; open defects in STATUS.md.
