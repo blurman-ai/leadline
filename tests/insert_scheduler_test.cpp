@@ -1032,7 +1032,7 @@ LL_TEST(insert_scheduler_placement_laws_deterministic_and_invariant)
   const SparseChart chart = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");
   const CdtInput in = cdtInputFromChart(chart);
   const std::vector<double> levels = densifiedLevels(chart, DensifyParams{});
-  for (const int law : {1, 2, 3, 4, 5, 6})
+  for (const int law : {1, 2, 3, 4, 5, 6, 7})
   {
     const auto run = [&]()
     {
@@ -1076,6 +1076,107 @@ LL_TEST(insert_scheduler_placement_laws_deterministic_and_invariant)
 // its selected face changes triangulation but not the level set. The curved upper contour makes the
 // original faces non-coplanar; with the sounding-calibrated strip profile enabled, the moved point
 // carries a different height and the reconstructed isobath must move.
+// Rectangular 100 x 200 m coarse faces: mode-5 cavity points sit near an edge or corner and create a
+// near-degenerate child (min angle well below the law bound); the mode-6 guard must keep the centroid.
+SparseChart placementLawGuardChart()
+{
+  SparseChart chart;
+  chart.scaleX = 1.0;
+  chart.scaleY = 1.0;
+  Contour shallow;
+  shallow.level = 10.0;
+  for (int x = 0; x < 1000; x += 100)
+  {
+    shallow.segments.push_back(Segment{Point{x, 0}, Point{x + 100, 0}});
+  }
+  Contour deep;
+  deep.level = 20.0;
+  for (int x = 0; x < 1000; x += 100)
+  {
+    deep.segments.push_back(Segment{Point{x, 200}, Point{x + 100, 200}});
+  }
+  chart.contours = {shallow, deep};
+  return chart;
+}
+
+void lawChildAngles(const Point &p, const P1Triangle &tri, double &minAngle, double &maxAngle)
+{
+  const auto angle = [](double u, double v, double opp)
+  {
+    const double c = std::clamp((u * u + v * v - opp * opp) / (2.0 * u * v), -1.0, 1.0);
+    return std::acos(c) * (180.0 / 3.14159265358979323846);
+  };
+  double mn = 180.0;
+  double mx = 0.0;
+  const Point vs[3] = {tri.a, tri.b, tri.c};
+  for (int k = 0; k < 3; ++k)
+  {
+    const Point &a = vs[k];
+    const Point &b = vs[(k + 1) % 3];
+    const double pa = std::hypot(static_cast<double>(p.x - a.x), static_cast<double>(p.y - a.y));
+    const double pb = std::hypot(static_cast<double>(p.x - b.x), static_cast<double>(p.y - b.y));
+    const double ab = std::hypot(static_cast<double>(b.x - a.x), static_cast<double>(b.y - a.y));
+    const double a0 = angle(pa, pb, ab);
+    const double a1 = angle(pa, ab, pb);
+    const double a2 = angle(pb, ab, pa);
+    mn = std::min({mn, a0, a1, a2});
+    mx = std::max({mx, a0, a1, a2});
+  }
+  minAngle = mn;
+  maxAngle = mx;
+}
+
+LL_TEST(insert_scheduler_mode7_guard_rejects_sliver_law_point_keeps_centroid)
+{
+  const SparseChart chart = placementLawGuardChart();
+  const CdtInput in = cdtInputFromChart(chart);
+  const LiveCdt live(in);
+  SchedulerParams base;
+  base.budget = 100;
+  base.coarseOnly = true;
+  base.localRelax = false;
+  base.profileSpanning = false;
+  SchedulerParams p5 = base;
+  p5.placementLaw = 5;
+  SchedulerParams p7 = base;
+  p7.placementLaw = 7;
+  ChartEvidence e5(chart, in, p5);
+  ChartEvidence e7(chart, in, p7);
+  const std::vector<EvidenceSource> s5 = e5.sources();
+  const std::vector<EvidenceSource> s7 = e7.sources();
+  int moved = 0;
+  bool centroidKept = true;
+  bool guardRejectedWorseShape = true;
+  bool lawHadSliverChild = false;
+  for (int f = 0; f < live.faceCount(); ++f)
+  {
+    const Proposal a = s5.back().propose(live, f);
+    const Proposal b = s7.back().propose(live, f);
+    if (!a.candidate.has_value() || !b.candidate.has_value())
+    {
+      continue;
+    }
+    const P1Triangle tri = live.faceP1(f);
+    const Point cen = centroid(tri);
+    if (a.candidate->point.p == cen)
+    {
+      continue;
+    }
+    ++moved;
+    centroidKept = centroidKept && b.candidate->point.p == cen;
+    double lmin = 0.0, lmax = 0.0, cmin = 0.0, cmax = 0.0;
+    lawChildAngles(a.candidate->point.p, tri, lmin, lmax);
+    lawChildAngles(cen, tri, cmin, cmax);
+    const bool worse = lmin < cmin - 1e-9 || lmax > cmax + 1e-9 || lmin < 20.0 || lmax > 140.0;
+    guardRejectedWorseShape = guardRejectedWorseShape && worse;
+    lawHadSliverChild = lawHadSliverChild || lmin < 20.0;
+  }
+  CHECK(moved >= 1);
+  CHECK(centroidKept);
+  CHECK(guardRejectedWorseShape);
+  CHECK(lawHadSliverChild);
+}
+
 SparseChart placementLawControlChart(bool curved)
 {
   SparseChart chart;

@@ -108,8 +108,9 @@ struct SchedulerParams
   // 2 = anisotropic refinement elongated along the nearest isobath (metric aspect > 1);
   // 3 = Bowyer-Watson cavity overlap (#232) with shape ranking; 4/5 = same point choice as 1/3 but
   // keeping the #161/#204 height-evidence face ordering; 6 = same height ordering with the interior
-  // point chosen from chart contour-skeleton (medial-axis) midpoints, fallback centroid. Modes 1-3
-  // rank faces by shape/size violation; all law points use exact interior checks.
+  // point chosen from chart contour-skeleton (medial-axis) midpoints, fallback centroid; 7 = mode-5
+  // point guarded against the centroid's child shape (no new slivers, no worse worst angles, law angle
+  // bounds). Modes 1-3 rank faces by shape/size violation; all law points use exact interior checks.
   int placementLaw = 0;
   double placementAngleDeg = 140.0; // max triangle angle bound in the law metric, degrees
   double placementAspect = 4.0;     // law-2 target elongation along isobath / across strip

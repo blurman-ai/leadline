@@ -123,7 +123,7 @@ const std::vector<ParamSpec> kSchema = {
     {"placementLaw", "--sched-placement-law", "", "mode",
      "EXPERIMENTAL #228: 0 centroid scheduler; 1 graded isotropic quality, 2 anisotropic along isobaths, 3 cavity "
      "overlap (shape-ranked); 4/5 same point choice with #161 height ranking; 6 height ranking with "
-     "chart contour-skeleton medial-axis point",
+     "chart contour-skeleton medial-axis point; 7 hybrid cavity point guarded by centroid child-shape bounds",
      "project:228", "", ParamType::Int, ParamGroup::Scheduler, offsetof(SchedulerParams, placementLaw), 0.0, 10.0,
      false, 0.0, 0.0, 0.0, 0},
     {"placementAngleDeg", "--sched-placement-angle", "", "deg",

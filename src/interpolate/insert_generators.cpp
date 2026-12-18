@@ -155,7 +155,7 @@ struct ChartEvidence::State
       }
       buildSkeletonPoints(in);
     }
-    if (p.placementLaw >= 4 && p.placementLaw <= 6)
+    if (p.placementLaw >= 4 && p.placementLaw <= 7)
       buildPlateauSoundings(chart_, in);
   }
 
@@ -383,6 +383,7 @@ Proposal proposalOf(const InsertCandidate &cand)
 
 constexpr double kLawPi = 3.14159265358979323846;
 constexpr double kLawMinMetricAngleDeg = 20.0;
+constexpr double kLawSliverAngleDeg = 30.0;
 
 struct LawScale
 {
@@ -752,6 +753,7 @@ struct LawChildScore
   double worstMax = 1e300;
   double worstMin = -1e300;
   double sumMax = 1e300;
+  int slivers = 0;
 };
 
 LawChildScore lawChildScore(const Point &p, const P1Triangle &tri, const LawEval &law, const Quantizer &q)
@@ -763,6 +765,8 @@ LawChildScore lawChildScore(const Point &p, const P1Triangle &tri, const LawEval
   out.worstMax = std::max({s1.maxAngle, s2.maxAngle, s3.maxAngle});
   out.worstMin = std::min({s1.minAngle, s2.minAngle, s3.minAngle});
   out.sumMax = s1.maxAngle + s2.maxAngle + s3.maxAngle;
+  out.slivers = (s1.minAngle < kLawSliverAngleDeg ? 1 : 0) + (s2.minAngle < kLawSliverAngleDeg ? 1 : 0) +
+                (s3.minAngle < kLawSliverAngleDeg ? 1 : 0);
   return out;
 }
 
@@ -979,12 +983,80 @@ std::optional<Point> chooseCavityPoint(const ChartEvidence::State &s, const P1Tr
   return best.has_value() ? std::optional<Point>(best->p) : std::nullopt;
 }
 
+// Mode 7 guard: a cavity point is accepted only when its three children are no worse than the
+// centroid's under all three local shape measures (sliver-child count, worst max angle, worst min
+// angle) and satisfy the law's own angle bounds (min metric angle, max angle parameter). The centroid
+// always stays an admissible candidate, so a near-edge or sliver-breeding law point is rejected and the
+// mode-0 centroid is kept.
+bool lawChildAdmissible(const LawChildScore &cand, const LawChildScore &cen, double maxAngleBoundDeg)
+{
+  constexpr double eps = 1e-9;
+  if (cand.slivers > cen.slivers || cand.worstMax > cen.worstMax + eps || cand.worstMin < cen.worstMin - eps)
+  {
+    return false;
+  }
+  return cand.worstMin >= kLawMinMetricAngleDeg && cand.worstMax <= maxAngleBoundDeg;
+}
+
+struct GuardedCavity
+{
+  const ChartEvidence::State &s;
+  const P1Triangle &tri;
+  const LawEval &law;
+  const std::vector<CavityFace> &cav;
+  LawChildScore cenScore;
+  double maxAngleDeg = 140.0;
+};
+
+std::optional<CavityScore> guardedCavityScore(const GuardedCavity &g, const Point &p)
+{
+  const LawChildScore score = lawChildScore(p, g.tri, g.law, g.s.quant);
+  if (!lawChildAdmissible(score, g.cenScore, g.maxAngleDeg))
+  {
+    return std::nullopt;
+  }
+  return CavityScore{cavityDestroyed(g.cav, p), score, p};
+}
+
+std::optional<Point> chooseCavityPointGuarded(const ChartEvidence::State &s, const P1Triangle &tri, const LawEval &law,
+                                              const std::vector<CavityFace> &cav)
+{
+  const LawGeom g = lawGeom(tri, s.quant);
+  if (!g.ok)
+  {
+    return std::nullopt;
+  }
+  const Point cen = centroid(tri);
+  const GuardedCavity guard{
+      s, tri, law, cav, lawChildScore(cen, tri, law, s.quant), std::max(60.0, s.params.placementAngleDeg)};
+  CavityScore best{cavityDestroyed(cav, cen), guard.cenScore, cen};
+  LawSearch search{s, tri, law, {}};
+  for (const auto &candP : lawCandidates(g, true))
+  {
+    Point p;
+    if (!search.gridPoint(candP, p) || p == cen)
+    {
+      continue;
+    }
+    const std::optional<CavityScore> score = guardedCavityScore(guard, p);
+    if (score.has_value() && betterCavityScore(*score, best))
+    {
+      best = *score;
+    }
+  }
+  return best.p;
+}
+
 std::optional<Point> choosePlacementPoint(const ChartEvidence::State &s, const LiveCdt &tin, int face,
                                           const P1Triangle &tri, const LawEval &law)
 {
   if (s.params.placementLaw == 3 || s.params.placementLaw == 5)
   {
     return chooseCavityPoint(s, tri, law, cavityNeighbourhood(s, tin, tin.face(face)));
+  }
+  if (s.params.placementLaw == 7)
+  {
+    return chooseCavityPointGuarded(s, tri, law, cavityNeighbourhood(s, tin, tin.face(face)));
   }
   return chooseLawPoint(s, tri, law);
 }
@@ -1342,8 +1414,9 @@ Proposal proposeCoarseHybrid(const CoarseFaceCtx &ctx, const Need &baseNeed)
 {
   // #228 hybrid: the height-evidence gate and ordering stay the #161/#204 ones; only the interior
   // point of a selected face is chosen by the placement law (4 = Ruppert-type best angles, 5 = most
-  // destroyed thin circumcircles). Exact-level sounding plateau faces and faces whose law point search
-  // fails keep the mode-0 centroid. The payload is always measured once at the centroid.
+  // destroyed thin circumcircles, 7 = mode-5 point guarded against the centroid's child shape).
+  // Exact-level sounding plateau faces and faces whose law point search fails keep the mode-0 centroid.
+  // The payload is always measured once at the centroid.
   const InsertCandidate base = finishCoarse(ctx, baseNeed, nullptr);
   if (exactLevelPlateauFace(ctx.s, ctx.tin, ctx.face))
   {
@@ -1357,6 +1430,10 @@ Proposal proposeCoarseHybrid(const CoarseFaceCtx &ctx, const Need &baseNeed)
   const LawEval law = evaluateLawFace(ctx.s, ctx.tri, centroid(ctx.tri), baseNeed.widthM);
   const std::optional<Point> lawPoint = choosePlacementPoint(ctx.s, ctx.tin, ctx.face, ctx.tri, law);
   if (!lawPoint.has_value())
+  {
+    return proposalOf(base);
+  }
+  if (ctx.s.params.placementLaw == 7 && *lawPoint == centroid(ctx.tri))
   {
     return proposalOf(base);
   }
@@ -1390,7 +1467,7 @@ Proposal proposeCoarse(ChartEvidence::State &s, const LiveCdt &tin, int face)
     return Proposal{};
   }
   const CoarseFaceCtx ctx{s, tin, face, tri, i1};
-  if (s.params.placementLaw == 4 || s.params.placementLaw == 5 || s.params.placementLaw == 6)
+  if (s.params.placementLaw >= 4 && s.params.placementLaw <= 7)
   {
     return proposeCoarseHybrid(ctx, *need);
   }
