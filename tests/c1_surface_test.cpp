@@ -275,8 +275,8 @@ LL_TEST(c1_surface_contours_are_deterministic_and_keep_151_invariants)
   CHECK(inv.danglingInteriorEnds == 0);
   CHECK(inv.isobathOnLand == 0);
 
-  const C1Surface haloA = buildC1Surface(tin, 1);
-  const C1Surface haloB = buildC1Surface(tin, 1);
+  const C1Surface haloA = buildC1Surface(tin, 0, false, false, false, 1);
+  const C1Surface haloB = buildC1Surface(tin, 0, false, false, false, 1);
   CHECK(haloA.cornerGrad == haloB.cornerGrad);
   CHECK(haloA.cornerGrad == a.cornerGrad);
   const IsoLevel hla = contourLevelC1(tin, haloA, 7.5);
@@ -312,7 +312,7 @@ LL_TEST(c1_exact_halo_matches_p1_on_near_level_forced_pocket)
 {
   const TinField tin = nearLevelPocketTin(true);
   const C1Surface base = buildC1Surface(tin, 0);
-  const C1Surface halo = buildC1Surface(tin, 1);
+  const C1Surface halo = buildC1Surface(tin, 0, false, false, false, 1);
   CHECK(base.cornerGrad == halo.cornerGrad); // contour policy only: gradients untouched
   const IsoLevel p1 = contourLevel(tin, 10.0);
   const IsoLevel cubic = contourLevelC1(tin, base, 10.0);
@@ -346,7 +346,127 @@ LL_TEST(c1_exact_halo_negative_control_without_exact_faces_is_inert)
 {
   const TinField tin = nearLevelPocketTin(false);
   const IsoLevel base = contourLevelC1(tin, buildC1Surface(tin, 0), 10.0);
-  const IsoLevel halo = contourLevelC1(tin, buildC1Surface(tin, 1), 10.0);
+  const IsoLevel halo = contourLevelC1(tin, buildC1Surface(tin, 0, false, false, false, 1), 10.0);
   REQUIRE(!base.segs.empty());
   CHECK(sameLevel(base, halo)); // no exact-level face: the one-ring halo marks nothing
+}
+
+LL_TEST(c1_surface_opt_in_variants_preserve_proofs_and_change_contours_selectively)
+{
+  const SparseChart chart = c1TestChart();
+  ConstrainedTriangulation ct;
+  const TinField tin = tinFrom(chart, ct);
+  struct Variant
+  {
+    const char *name;
+    int mode;
+    bool exactOppositeCubic;
+    bool microPairFix;
+    bool bridgeConstrained;
+    bool expectChange;
+  };
+  const std::vector<Variant> variants = {
+      {"default", 0, false, false, false, false},      {"mode1", 1, false, false, false, true},
+      {"exact-opposite", 0, true, false, false, true}, {"micro-pair", 0, false, true, false, true},
+      {"bridge", 0, false, false, true, false},        {"combined", 0, true, true, true, true},
+  };
+  const C1Surface baseline = buildC1Surface(tin);
+  const std::vector<double> levels = densifiedLevels(chart, DensifyParams{});
+  for (const Variant &v : variants)
+  {
+    const C1Surface c1 = buildC1Surface(tin, v.mode, v.exactOppositeCubic, v.microPairFix, v.bridgeConstrained);
+    const C1Surface repeat = buildC1Surface(tin, v.mode, v.exactOppositeCubic, v.microPairFix, v.bridgeConstrained);
+    CHECK(c1.cornerGrad == repeat.cornerGrad);
+    CHECK(c1.finalWorstOvershootM == repeat.finalWorstOvershootM);
+    CHECK(c1.finalWorstOvershootM <= 1e-9);
+    double vertexErr = 0.0;
+    for (int f = 0; f < static_cast<int>(tin.ct.mesh.triangles.size()); ++f)
+    {
+      const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(f)];
+      const std::array<double, 3> z = faceDepths(tin, f);
+      const double lo = std::min({z[0], z[1], z[2]});
+      const double hi = std::max({z[0], z[1], z[2]});
+      const std::array<double, 2> span = cloughTocherPatchControlSpan(tin, c1.cornerGrad, f);
+      CHECK(span[0] >= lo - 1e-9);
+      CHECK(span[1] <= hi + 1e-9);
+      for (const int vertex : {t.a, t.b, t.c})
+      {
+        const Point &p = tin.ct.mesh.vertices[static_cast<std::size_t>(vertex)];
+        vertexErr = std::max(
+            vertexErr, std::fabs(cloughTocherSurfaceAt(tin, c1, f, p) - tin.depth[static_cast<std::size_t>(vertex)]));
+      }
+    }
+    CHECK(vertexErr < 1e-9);
+    CHECK(maxSourceContourError(tin, chart, c1) < 1e-9);
+    int freeEdges = 0;
+    CHECK(maxFreeEdgeValueJump(tin, c1, freeEdges) < 1e-8);
+    CHECK(freeEdges > 0);
+    const Dcel dcel = buildDcel(tin.ct);
+    double creaseMax = 0.0;
+    double freeGradMax = 0.0;
+    for (int h = 0; h < static_cast<int>(dcel.halfEdges.size()); ++h)
+    {
+      const HalfEdge &e = dcel.halfEdges[static_cast<std::size_t>(h)];
+      if (e.twin < 0 || h > e.twin)
+      {
+        continue;
+      }
+      const Point &a = dcel.vertices[static_cast<std::size_t>(e.origin)];
+      const Point &b = dcel.vertices[static_cast<std::size_t>(halfEdgeDest(dcel, h))];
+      if ((a.x + b.x) % 2 != 0 || (a.y + b.y) % 2 != 0)
+      {
+        continue;
+      }
+      const Point m{(a.x + b.x) / 2, (a.y + b.y) / 2};
+      const int f2 = dcel.halfEdges[static_cast<std::size_t>(e.twin)].face;
+      const auto g1 = cloughTocherSurfaceGradAt(tin, c1, e.face, m);
+      const auto g2 = cloughTocherSurfaceGradAt(tin, c1, f2, m);
+      const double diff = std::hypot(g1[0] - g2[0], g1[1] - g2[1]);
+      const bool contourEdge =
+          e.constrained && !e.wall &&
+          tin.depth[static_cast<std::size_t>(e.origin)] == tin.depth[static_cast<std::size_t>(halfEdgeDest(dcel, h))];
+      if (contourEdge)
+      {
+        const double dx = static_cast<double>(b.x - a.x);
+        const double dy = static_cast<double>(b.y - a.y);
+        const double len = std::hypot(dx, dy);
+        if (len > 0.0)
+        {
+          CHECK(std::fabs((g1[0] * dx + g1[1] * dy) / len) < 1e-7);
+          CHECK(std::fabs((g2[0] * dx + g2[1] * dy) / len) < 1e-7);
+        }
+        creaseMax = std::max(creaseMax, diff);
+      }
+      else if (!e.constrained && !e.wall)
+      {
+        freeGradMax = std::max(freeGradMax, diff);
+      }
+    }
+    CHECK(creaseMax > 1e-6);
+    CHECK(freeGradMax < 1e-8);
+    int changedLevels = 0;
+    for (const double level : levels)
+    {
+      const IsoLevel a = contourLevelC1(tin, baseline, level);
+      const IsoLevel b = contourLevelC1(tin, c1, level);
+      changedLevels += sameLevel(a, b) ? 0 : 1;
+    }
+    if (v.expectChange)
+    {
+      CHECK(changedLevels > 0);
+    }
+    else
+    {
+      CHECK(changedLevels == 0);
+    }
+    std::vector<IsoLevel> isos;
+    for (const double level : levels)
+    {
+      isos.push_back(contourLevelC1(tin, c1, level));
+    }
+    const IsobathInvariantStats inv = checkIsobathInvariants(tin, chart, isos);
+    CHECK(inv.danglingInteriorEnds == 0);
+    CHECK(inv.isobathOnLand == 0);
+  }
+  CHECK(buildC1Surface(tin, 1).rangeIterations < baseline.rangeIterations);
 }

@@ -82,12 +82,14 @@ struct Sector
   std::vector<Direction> contourDirs;
 };
 
-void unionFreeEdges(const TinField &tin, const Dcel &dcel, Dsu &dsu)
+void unionFreeEdges(const TinField &tin, const Dcel &dcel, Dsu &dsu, bool bridgeConstrained)
 {
   for (int h = 0; h < static_cast<int>(dcel.halfEdges.size()); ++h)
   {
     const HalfEdge &e = dcel.halfEdges[static_cast<std::size_t>(h)];
-    if (e.twin < 0 || h > e.twin || e.constrained || e.wall)
+    const bool equalDepthContour = e.constrained && tin.depth[static_cast<std::size_t>(e.origin)] ==
+                                                        tin.depth[static_cast<std::size_t>(halfEdgeDest(dcel, h))];
+    if (e.twin < 0 || h > e.twin || e.wall || (e.constrained && (!bridgeConstrained || equalDepthContour)))
     {
       continue;
     }
@@ -550,6 +552,279 @@ void fillInitialActive(const TinField &tin, const std::vector<std::array<double,
   }
 }
 
+struct EdgeBound
+{
+  double nx = 0.0;
+  double ny = 0.0;
+  double b = 0.0; // n . g <= b, always b >= 0 since zero gradient is feasible
+};
+
+void addEdgeBounds(const TinField &tin, const Sector &s, std::vector<EdgeBound> &bounds)
+{
+  const std::size_t v = static_cast<std::size_t>(s.vertex);
+  const Point &pv = tin.ct.mesh.vertices[v];
+  const double fv = tin.depth[v];
+  for (const int c : s.corners)
+  {
+    const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(c / 3)];
+    for (int k = 0; k < 3; ++k)
+    {
+      const int w = cornerVertex(t, k);
+      if (w == s.vertex)
+      {
+        continue;
+      }
+      const Point &pw = tin.ct.mesh.vertices[static_cast<std::size_t>(w)];
+      const double dx = static_cast<double>(pw.x - pv.x);
+      const double dy = static_cast<double>(pw.y - pv.y);
+      if (dx == 0.0 && dy == 0.0)
+      {
+        continue;
+      }
+      const double fw = tin.depth[static_cast<std::size_t>(w)];
+      const double lower = 3.0 * (std::min(fv, fw) - fv);
+      const double upper = 3.0 * (std::max(fv, fw) - fv);
+      bounds.push_back(EdgeBound{dx, dy, upper});
+      bounds.push_back(EdgeBound{-dx, -dy, -lower});
+    }
+  }
+}
+
+bool edgeBoundsFeasible(const std::vector<EdgeBound> &bounds, double x, double y)
+{
+  for (const EdgeBound &e : bounds)
+  {
+    const double violation = e.nx * x + e.ny * y - e.b;
+    if (violation > 1e-13 * (1.0 + std::fabs(e.b)))
+    {
+      return false;
+    }
+  }
+  return true;
+}
+
+struct GradientCandidate
+{
+  bool have = false;
+  std::array<double, 2> point{0.0, 0.0};
+  double dist = 0.0;
+};
+
+void considerGradient(const std::vector<EdgeBound> &bounds, const std::array<double, 2> &g, double x, double y,
+                      GradientCandidate &best)
+{
+  if (!edgeBoundsFeasible(bounds, x, y))
+  {
+    return;
+  }
+  const double dx = x - g[0];
+  const double dy = y - g[1];
+  const double d = dx * dx + dy * dy;
+  if (!best.have || d < best.dist)
+  {
+    best = GradientCandidate{true, {x, y}, d};
+  }
+}
+
+void considerProjectedBounds(const std::vector<EdgeBound> &bounds, const std::array<double, 2> &g,
+                             GradientCandidate &best)
+{
+  for (const EdgeBound &e : bounds)
+  {
+    const double n2 = e.nx * e.nx + e.ny * e.ny;
+    if (n2 > 0.0)
+    {
+      const double s = (e.nx * g[0] + e.ny * g[1] - e.b) / n2;
+      considerGradient(bounds, g, g[0] - s * e.nx, g[1] - s * e.ny, best);
+    }
+  }
+}
+
+void considerBoundIntersections(const std::vector<EdgeBound> &bounds, const std::array<double, 2> &g,
+                                GradientCandidate &best)
+{
+  for (std::size_t i = 0; i < bounds.size(); ++i)
+  {
+    for (std::size_t j = i + 1; j < bounds.size(); ++j)
+    {
+      const EdgeBound &a = bounds[i];
+      const EdgeBound &b = bounds[j];
+      const double det = a.nx * b.ny - a.ny * b.nx;
+      if (det != 0.0)
+      {
+        considerGradient(bounds, g, (a.b * b.ny - a.ny * b.b) / det, (a.nx * b.b - a.b * b.nx) / det, best);
+      }
+    }
+  }
+}
+
+std::array<double, 2> projectGradientToEdgeBounds(const std::vector<EdgeBound> &bounds, std::array<double, 2> g)
+{
+  if (edgeBoundsFeasible(bounds, g[0], g[1]))
+  {
+    return g;
+  }
+  GradientCandidate best;
+  considerGradient(bounds, g, 0.0, 0.0, best);
+  considerProjectedBounds(bounds, g, best);
+  considerBoundIntersections(bounds, g, best);
+  return best.have ? best.point : g;
+}
+
+void exactClampSectorTangents(const TinField &tin, std::vector<Sector> &sectors)
+{
+  for (Sector &s : sectors)
+  {
+    std::vector<EdgeBound> bounds;
+    addEdgeBounds(tin, s, bounds);
+    s.grad = projectGradientToEdgeBounds(bounds, s.grad);
+  }
+}
+
+void scaleCornerSector(int face, int k, double alpha, RangeCtx &ctx, std::set<int> &active)
+{
+  Sector &s = ctx.sectors[static_cast<std::size_t>(ctx.cornerSector[static_cast<std::size_t>(3 * face + k)])];
+  s.grad[0] *= alpha;
+  s.grad[1] *= alpha;
+  active.insert(face);
+  for (const int c : s.corners)
+  {
+    ctx.cornerGrad[static_cast<std::size_t>(c)] = s.grad;
+    active.insert(c / 3);
+  }
+}
+
+using CornerGradients = std::array<std::array<double, 2>, 3>;
+
+struct FaceExcess
+{
+  int control = -1;
+  bool upper = true;
+  double excess = 0.0;
+};
+
+FaceExcess worstFaceExcess(const FaceRangeModel &model, const CornerGradients &g, const RangeBand &band)
+{
+  FaceExcess worst;
+  for (int j = 0; j < 30; ++j)
+  {
+    const double val = faceRangeValue(model, j, g);
+    const double excess = val > band.hi + band.tol ? val - band.hi : (val < band.lo - band.tol ? band.lo - val : 0.0);
+    if (excess > worst.excess)
+    {
+      worst = FaceExcess{j, val > band.hi + band.tol, excess};
+    }
+  }
+  return worst;
+}
+
+struct ControlDelta
+{
+  std::array<double, 3> value{};
+  double positive = 0.0;
+  double negative = 0.0;
+};
+
+ControlDelta controlDelta(const FaceRangeModel &model, int control, const CornerGradients &g)
+{
+  ControlDelta out;
+  for (int k = 0; k < 3; ++k)
+  {
+    const double d = model.coef[static_cast<std::size_t>(control)][static_cast<std::size_t>(2 * k)] *
+                         g[static_cast<std::size_t>(k)][0] +
+                     model.coef[static_cast<std::size_t>(control)][static_cast<std::size_t>(2 * k + 1)] *
+                         g[static_cast<std::size_t>(k)][1];
+    out.value[static_cast<std::size_t>(k)] = d;
+    (d > 0.0 ? out.positive : out.negative) += d;
+  }
+  return out;
+}
+
+double targetedFactor(bool upper, double base, const RangeBand &band, const ControlDelta &d)
+{
+  if (upper && d.positive > 0.0)
+  {
+    return std::clamp((band.hi - base - d.negative) / d.positive, 0.0, 1.0);
+  }
+  if (!upper && d.negative < 0.0)
+  {
+    return std::clamp((band.lo - base - d.positive) / d.negative, 0.0, 1.0);
+  }
+  return 1.0;
+}
+
+bool projectFaceTargeted(int face, RangeCtx &ctx, C1Surface &out, std::set<int> &active)
+{
+  const FaceRangeModel &model = faceModel(ctx, face);
+  const CornerGradients g = faceGradients(ctx.cornerGrad, face);
+  const RangeBand band = bandOf(ctx.tin, face);
+  const FaceExcess worst = worstFaceExcess(model, g, band);
+  if (worst.control < 0)
+  {
+    return false;
+  }
+  const ControlDelta d = controlDelta(model, worst.control, g);
+  const double t = targetedFactor(worst.upper, model.base[static_cast<std::size_t>(worst.control)], band, d);
+  bool changed = false;
+  for (int k = 0; k < 3; ++k)
+  {
+    const double delta = d.value[static_cast<std::size_t>(k)];
+    if (t < 1.0 && (worst.upper ? delta > 0.0 : delta < 0.0))
+    {
+      scaleCornerSector(face, k, t, ctx, active);
+      changed = true;
+    }
+  }
+  if (!changed)
+  {
+    return projectFaceOnce(face, ctx, out, active);
+  }
+  ++out.rangeIterations;
+  return true;
+}
+
+void runRangeProjects(RangeCtx &ctx, C1Surface &out, std::set<int> &active, bool targeted)
+{
+  const int maxProjects = std::max(200000, static_cast<int>(ctx.tin.ct.mesh.triangles.size()) * 200);
+  while (!active.empty() && out.rangeIterations < maxProjects)
+  {
+    const int f = *active.begin();
+    active.erase(active.begin());
+    if (targeted)
+    {
+      projectFaceTargeted(f, ctx, out, active);
+    }
+    else
+    {
+      projectFaceOnce(f, ctx, out, active);
+    }
+  }
+}
+
+void rangeRestrictVariant(const TinField &tin, std::vector<Sector> &sectors, const std::vector<int> &cornerSector,
+                          C1Surface &out, int variant)
+{
+  if (variant == 3)
+  {
+    clampTangentBounds(tin, sectors, out.cornerGrad);
+    projectContourTangents(sectors, out);
+  }
+  else
+  {
+    projectContourTangents(sectors, out);
+    exactClampSectorTangents(tin, sectors);
+  }
+  fillCornerGrad(sectors, cornerSector, out.cornerGrad);
+  out.initialWorstOvershootM = rangeCensus(tin, out.cornerGrad, out.initialRingingFaces);
+  std::set<int> active;
+  fillInitialActive(tin, out.cornerGrad, active);
+  std::vector<std::unique_ptr<FaceRangeModel>> models(tin.ct.mesh.triangles.size());
+  RangeCtx ctx{tin, sectors, cornerSector, out.cornerGrad, models};
+  runRangeProjects(ctx, out, active, variant == 1 || variant == 3);
+  int dummy = 0;
+  out.finalWorstOvershootM = rangeCensus(tin, out.cornerGrad, dummy);
+}
+
 void rangeRestrict(const TinField &tin, std::vector<Sector> &sectors, const std::vector<int> &cornerSector,
                    std::vector<std::array<double, 2>> &cornerGrad, C1Surface &out)
 {
@@ -574,11 +849,11 @@ void rangeRestrict(const TinField &tin, std::vector<Sector> &sectors, const std:
 }
 
 void assignCornerSectors(const TinField &tin, const Dcel &dcel, std::vector<int> &cornerVert,
-                         std::vector<int> &cornerSector)
+                         std::vector<int> &cornerSector, bool bridgeConstrained)
 {
   const std::size_t faces = tin.ct.mesh.triangles.size();
   Dsu dsu(faces * 3);
-  unionFreeEdges(tin, dcel, dsu);
+  unionFreeEdges(tin, dcel, dsu, bridgeConstrained);
   for (std::size_t f = 0; f < faces; ++f)
   {
     const Triangle &t = tin.ct.mesh.triangles[f];
@@ -631,10 +906,28 @@ int countContourEdges(const TinField &tin)
 
 } // namespace
 
-C1Surface buildC1Surface(const TinField &tin, int exactHaloDepth)
+std::vector<Sector> buildSectors(const TinField &tin, const Dcel &dcel, std::vector<int> &cornerSector,
+                                 bool bridgeConstrained)
+{
+  const std::size_t faces = tin.ct.mesh.triangles.size();
+  std::vector<int> cornerVert(faces * 3);
+  assignCornerSectors(tin, dcel, cornerVert, cornerSector, bridgeConstrained);
+  const int maxSector = *std::max_element(cornerSector.begin(), cornerSector.end()) + 1;
+  std::vector<Sector> sectors = makeSectors(cornerVert, cornerSector, maxSector);
+  const std::set<std::pair<int, int>> walls = wallEdges(dcel);
+  gatherSectorNormals(tin, walls, cornerSector, sectors);
+  solveSectorGradients(tin, sectors);
+  addContourDirections(tin, dcel, cornerSector, sectors);
+  return sectors;
+}
+
+C1Surface buildC1Surface(const TinField &tin, int variant, bool exactOppositeCubic, bool microPairFix,
+                         bool bridgeConstrained, int exactHaloDepth)
 {
   C1Surface out;
   out.exactHaloDepth = exactHaloDepth;
+  out.exactOppositeCubic = exactOppositeCubic;
+  out.microPairFix = microPairFix;
   const std::size_t faces = tin.ct.mesh.triangles.size();
   if (faces == 0 || tin.ct.mesh.vertices.empty())
   {
@@ -642,18 +935,17 @@ C1Surface buildC1Surface(const TinField &tin, int exactHaloDepth)
     return out;
   }
   const Dcel dcel = buildDcel(tin.ct);
-  std::vector<int> cornerVert(faces * 3);
   std::vector<int> cornerSector(faces * 3);
-  assignCornerSectors(tin, dcel, cornerVert, cornerSector);
-  const int maxSector = *std::max_element(cornerSector.begin(), cornerSector.end()) + 1;
-  std::vector<Sector> sectors = makeSectors(cornerVert, cornerSector, maxSector);
-  const std::set<std::pair<int, int>> walls = wallEdges(dcel);
-  gatherSectorNormals(tin, walls, cornerSector, sectors);
-  solveSectorGradients(tin, sectors);
-  addContourDirections(tin, dcel, cornerSector, sectors);
+  std::vector<Sector> sectors = buildSectors(tin, dcel, cornerSector, bridgeConstrained);
   out.cornerGrad.assign(faces * 3, {0.0, 0.0});
-  fillCornerGrad(sectors, cornerSector, out.cornerGrad);
-  rangeRestrict(tin, sectors, cornerSector, out.cornerGrad, out);
+  if (variant == 0)
+  {
+    rangeRestrict(tin, sectors, cornerSector, out.cornerGrad, out);
+  }
+  else
+  {
+    rangeRestrictVariant(tin, sectors, cornerSector, out, variant);
+  }
   out.contourEdges = countContourEdges(tin);
   return out;
 }

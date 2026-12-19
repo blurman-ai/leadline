@@ -964,6 +964,14 @@ std::string canonicalSurfaceParamsJson(surface::SurfaceMethod method, const Surf
   if (method == surface::SurfaceMethod::Canonical || method == surface::SurfaceMethod::Tension ||
       method == surface::SurfaceMethod::CloughTocher)
     out << ",\"tension\":" << canonicalParamsJson(params.tension);
+  if (method == surface::SurfaceMethod::CloughTocher && params.c1.variant != 0)
+    out << ",\"c1Variant\":" << params.c1.variant;
+  if (method == surface::SurfaceMethod::CloughTocher && params.c1.exactOppositeCubic)
+    out << ",\"c1ExactOppositeCubic\":true";
+  if (method == surface::SurfaceMethod::CloughTocher && params.c1.microPairFix)
+    out << ",\"c1MicroPairFix\":true";
+  if (method == surface::SurfaceMethod::CloughTocher && params.c1.bridgeConstrained)
+    out << ",\"c1BridgeConstrained\":true";
   out << '}';
   return out.str();
 }

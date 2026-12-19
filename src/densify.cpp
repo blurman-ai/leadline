@@ -657,6 +657,13 @@ SurfaceBuild buildTensionEntry(const SparseChart &chart, const SurfaceParams &pa
   return out;
 }
 
+std::string c1DetailTail(const C1Surface &c1)
+{
+  return ", contour-edges " + std::to_string(c1.contourEdges) + ", range-ring " +
+         std::to_string(c1.initialRingingFaces) + ", range-iter " + std::to_string(c1.rangeIterations) +
+         ", range-over " + std::to_string(c1.finalWorstOvershootM);
+}
+
 SurfaceBuild buildC1Entry(const SparseChart &chart, const SurfaceParams &params)
 {
   const CanonicalSurface canonical = buildCanonicalSurface(chart, params.scheduler);
@@ -679,11 +686,10 @@ SurfaceBuild buildC1Entry(const SparseChart &chart, const SurfaceParams &params)
     out.heightEvidence = heights.heightEvidence;
     out.detail = "c1 tension inserted " + std::to_string(canonical.stats.inserted);
   }
-  out.c1 = std::make_shared<C1Surface>(buildC1Surface(out.tin, params.densify.c1ExactHaloDepth));
-  out.detail += ", contour-edges " + std::to_string(out.c1->contourEdges) + ", range-ring " +
-                std::to_string(out.c1->initialRingingFaces) + ", range-iter " +
-                std::to_string(out.c1->rangeIterations) + ", range-over " +
-                std::to_string(out.c1->finalWorstOvershootM);
+  out.c1 = std::make_shared<C1Surface>(buildC1Surface(out.tin, params.c1.variant, params.c1.exactOppositeCubic,
+                                                      params.c1.microPairFix, params.c1.bridgeConstrained,
+                                                      params.densify.c1ExactHaloDepth));
+  out.detail += c1DetailTail(*out.c1);
   sliceBuiltSurface(out, chart, params);
   return out;
 }

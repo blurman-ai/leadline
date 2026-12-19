@@ -281,6 +281,8 @@ struct ContourCtx
   const C1Surface &surface;
   const std::vector<char> &below;
   double level = 0.0;
+  bool exactOppositeCubic = false;
+  bool microPairFix = false;
   std::map<std::pair<int, int>, std::vector<double>> macroRoots;
   std::vector<bool> skip;
   std::vector<char> faceExact;
@@ -397,9 +399,21 @@ void collectP1Edges(ContourCtx &ctx)
       continue;
     }
     const Triangle &t = ctx.tin.ct.mesh.triangles[f];
-    ctx.p1Edges.insert(edgeKey(t.a, t.b));
-    ctx.p1Edges.insert(edgeKey(t.b, t.c));
-    ctx.p1Edges.insert(edgeKey(t.c, t.a));
+    const std::array<int, 3> edgesU = {t.a, t.b, t.c};
+    const std::array<int, 3> edgesV = {t.b, t.c, t.a};
+    const bool exactVertex = ctx.tin.depth[static_cast<std::size_t>(t.a)] == ctx.level ||
+                             ctx.tin.depth[static_cast<std::size_t>(t.b)] == ctx.level ||
+                             ctx.tin.depth[static_cast<std::size_t>(t.c)] == ctx.level;
+    for (int k = 0; k < 3; ++k)
+    {
+      const int u = edgesU[static_cast<std::size_t>(k)];
+      const int v = edgesV[static_cast<std::size_t>(k)];
+      if (!ctx.exactOppositeCubic || !exactVertex || ctx.tin.depth[static_cast<std::size_t>(u)] == ctx.level ||
+          ctx.tin.depth[static_cast<std::size_t>(v)] == ctx.level)
+      {
+        ctx.p1Edges.insert(edgeKey(u, v));
+      }
+    }
   }
 }
 
@@ -499,30 +513,80 @@ double boundaryValueAt(const CloughTocherMicro &m, double perimeterS, double lev
   return cubicValue(microEdgeControls(m)[static_cast<std::size_t>(edge)], t) - level;
 }
 
-void emitMicroSegments(const CloughTocherMicro &m, const std::vector<CrossingPoint> &cross, std::vector<IsoSeg> &out,
-                       int face, double level)
+std::vector<CrossingPoint> transverseCrossings(const CloughTocherMicro &m, const std::vector<CrossingPoint> &cross,
+                                               double level)
 {
-  if (cross.size() < 2 || cross.size() % 2 != 0)
+  std::vector<CrossingPoint> ordered = cross;
+  std::sort(ordered.begin(), ordered.end(), [](const CrossingPoint &a, const CrossingPoint &b) { return a.s < b.s; });
+  std::vector<CrossingPoint> out;
+  const std::size_t count = ordered.size();
+  for (std::size_t i = 0; i < count; ++i)
   {
-    return;
+    const double s = ordered[i].s;
+    const double prevS = i == 0 ? ordered[count - 1].s - 3.0 : ordered[i - 1].s;
+    const double nextS = i + 1 == count ? ordered[0].s + 3.0 : ordered[i + 1].s;
+    const double before = boundaryValueAt(m, 0.5 * (prevS + s), level);
+    const double after = boundaryValueAt(m, 0.5 * (s + nextS), level);
+    if ((before < 0.0) != (after < 0.0))
+    {
+      out.push_back(ordered[i]);
+    }
   }
-  const bool centerAbove = evalMicroCubic(m.ord, 1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0) - level >= 0.0;
-  const std::size_t n = cross.size();
+  return out;
+}
+
+struct MicroEmitCtx
+{
+  const CloughTocherMicro &micro;
+  double level = 0.0;
+  bool microPairFix = false;
+};
+
+void emitMicroPairs(const MicroEmitCtx &ctx, bool centerAbove, const std::vector<CrossingPoint> &pts,
+                    std::vector<IsoSeg> &out, int face)
+{
+  const std::size_t n = pts.size();
   for (std::size_t i = 0; i < n; ++i)
   {
-    const CrossingPoint &a = cross[i];
-    const CrossingPoint &b = cross[(i + 1) % n];
+    const CrossingPoint &a = pts[i];
+    const CrossingPoint &b = pts[(i + 1) % n];
     double delta = b.s - a.s;
     if (delta <= 0.0)
     {
       delta += 3.0;
     }
-    if ((boundaryValueAt(m, a.s + 0.5 * delta, level) >= 0.0) == centerAbove)
+    if ((boundaryValueAt(ctx.micro, a.s + 0.5 * delta, ctx.level) >= 0.0) == centerAbove)
     {
       continue;
     }
     out.push_back(IsoSeg{a.x, a.y, b.x, b.y, face});
   }
+}
+
+void emitMicroSegments(const MicroEmitCtx &ctx, const std::vector<CrossingPoint> &cross, std::vector<IsoSeg> &out,
+                       int face)
+{
+  if (!ctx.microPairFix && (cross.size() < 2 || cross.size() % 2 != 0))
+  {
+    return;
+  }
+  const bool centerAbove = evalMicroCubic(ctx.micro.ord, 1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0) - ctx.level >= 0.0;
+  const std::vector<CrossingPoint> ordered =
+      ctx.microPairFix ? transverseCrossings(ctx.micro, cross, ctx.level) : cross;
+  if (ctx.microPairFix && ordered.size() % 2 != 0)
+  {
+    return;
+  }
+  if (ordered.size() < 2)
+  {
+    return;
+  }
+  if (ctx.microPairFix && ordered.size() == 2)
+  {
+    out.push_back(IsoSeg{ordered[0].x, ordered[0].y, ordered[1].x, ordered[1].y, face});
+    return;
+  }
+  emitMicroPairs(ctx, centerAbove, ordered, out, face);
 }
 
 std::vector<double> spokeRootValues(const CloughTocherMicro &micro, double level, EndSide startSide)
@@ -612,7 +676,10 @@ void contourExactFace(ContourCtx &ctx, int face, std::vector<IsoSeg> &out)
     const int v = idx[static_cast<std::size_t>((k + 1) % 3)];
     const int cu = std::min(u, v);
     const int cv = std::max(u, v);
-    const std::vector<double> roots = p1Roots(ctx, cu, cv);
+    const std::pair<int, int> key = edgeKey(cu, cv);
+    const std::vector<double> roots = (ctx.p1Edges.count(key) != 0 || !ctx.exactOppositeCubic)
+                                          ? p1Roots(ctx, cu, cv)
+                                          : macroEdgeRoots(ctx, face, u, v);
     for (const double r : roots)
     {
       pts.push_back(canonicalPoint(ctx.tin, cu, cv, r));
@@ -644,7 +711,8 @@ void contourFace(ContourCtx &ctx, int face, std::vector<IsoSeg> &out)
   for (int k = 0; k < 3; ++k)
   {
     const std::vector<CrossingPoint> cross = collectMicroCrossings(ctx, face, work, k);
-    emitMicroSegments(work.micros[static_cast<std::size_t>(k)], cross, out, face, ctx.level);
+    emitMicroSegments(MicroEmitCtx{work.micros[static_cast<std::size_t>(k)], ctx.level, ctx.microPairFix}, cross, out,
+                      face);
   }
 }
 
@@ -664,7 +732,7 @@ IsoLevel contourLevelC1(const TinField &tin, const C1Surface &surface, double le
     return out;
   }
   const std::vector<char> below = symbolicSides(tin, level);
-  ContourCtx ctx{tin, surface, below, level, {}, skipFace, {}, {}};
+  ContourCtx ctx{tin, surface, below, level, surface.exactOppositeCubic, surface.microPairFix, {}, skipFace, {}, {}};
   buildExactFaces(ctx, tin.depth);
   out.segs.reserve(tin.ct.mesh.triangles.size() / 8 + 1);
   for (int f = 0; f < static_cast<int>(tin.ct.mesh.triangles.size()); ++f)

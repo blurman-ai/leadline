@@ -1,6 +1,7 @@
 #include "densify.h"
 
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <stdexcept>
 #include <string>
@@ -105,6 +106,32 @@ bool parseDensifyPositional(const std::string &arg, DensifyParseState &st)
   return true;
 }
 
+bool parseC1VariantFlag(int &i, int argc, char **argv, DensifyParseState &st)
+{
+  const std::string arg = argv[i];
+  if (arg == "--c1-variant" && i + 1 < argc)
+  {
+    st.cli.params.c1.variant = std::atoi(argv[++i]);
+    return true;
+  }
+  if (arg == "--c1-exact-opposite-cubic")
+  {
+    st.cli.params.c1.exactOppositeCubic = true;
+    return true;
+  }
+  if (arg == "--c1-micro-pair-fix")
+  {
+    st.cli.params.c1.microPairFix = true;
+    return true;
+  }
+  if (arg == "--c1-bridge-constrained")
+  {
+    st.cli.params.c1.bridgeConstrained = true;
+    return true;
+  }
+  return false;
+}
+
 bool parseDensifyArg(int &i, int argc, char **argv, DensifyParseState &st)
 {
   const std::string arg = argv[i];
@@ -112,6 +139,8 @@ bool parseDensifyArg(int &i, int argc, char **argv, DensifyParseState &st)
     return st.cli.error.empty();
   if (arg == "--surface")
     return parseSurfaceOption(i, argc, argv, st);
+  if (parseC1VariantFlag(i, argc, argv, st))
+    return true;
   if (arg.rfind("--", 0) == 0)
   {
     st.cli.error = "unknown densify flag: " + arg;

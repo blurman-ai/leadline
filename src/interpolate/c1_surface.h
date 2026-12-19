@@ -9,6 +9,14 @@
 namespace leadline
 {
 
+struct C1Params
+{
+  int variant = 0;
+  bool exactOppositeCubic = false;
+  bool microPairFix = false;
+  bool bridgeConstrained = false;
+};
+
 // #229 opt-in C1 Clough-Tocher product surface on a fixed TIN: per face-corner gradients (3 * F,
 // grid units), C1 inside each strip, a crease at constrained source isobaths, exact constant
 // reproduction along constrained source contour edges, and range-restricted gradients so every
@@ -23,9 +31,21 @@ struct C1Surface
   double initialWorstOvershootM = 0.0;
   double finalWorstOvershootM = 0.0;
   int exactHaloDepth = 0; // experimental: extend P1 symbolic contour from exact-level faces by N face rings
+  bool exactOppositeCubic = false;
+  bool microPairFix = false;
 };
 
-[[nodiscard]] C1Surface buildC1Surface(const TinField &tin, int exactHaloDepth = 0);
+// Opt-in experimental C1 variants (0/false/false/false = baseline, bit-identical):
+// variant 1 = exact edge-bound projection + targeted per-corner range contraction (bounds preserving);
+// variant 2 = exact edge-bound projection + legacy uniform face contraction (bounds preserving);
+// variant 3 = legacy cyclic clamp + targeted per-corner range contraction (bounds preserving).
+// exactOppositeCubic = canonical cubic edge roots on edges opposite an exact-level vertex;
+// microPairFix = sorted micro-patch crossings + single chord when a patch has two crossings;
+// bridgeConstrained = share one C1 sector across constrained edges with unequal endpoint depths;
+// exactHaloDepth = extend P1 symbolic contour from exact-level faces by N face-edge rings (#229 hallo).
+[[nodiscard]] C1Surface buildC1Surface(const TinField &tin, int variant = 0, bool exactOppositeCubic = false,
+                                       bool microPairFix = false, bool bridgeConstrained = false,
+                                       int exactHaloDepth = 0);
 
 [[nodiscard]] double cloughTocherSurfaceAt(const TinField &tin, const C1Surface &surface, int face, Point q);
 [[nodiscard]] std::array<double, 2> cloughTocherSurfaceGradAt(const TinField &tin, const C1Surface &surface, int face,

@@ -70,6 +70,7 @@ struct SurfaceParams
   DensifyParams densify;
   SchedulerParams scheduler;
   TensionSurfaceParams tension;
+  C1Params c1;
 };
 
 // One built product surface and the isobaths sliced from it. `detail` is the CLI summary tail; an
