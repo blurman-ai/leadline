@@ -58,8 +58,9 @@ LL_TEST(param_schema_round_trip_hash_is_stable)
   // #228 added four off-by-default scheduler fields (placementLaw=0, placementAngleDeg=140,
   // placementAspect=4, placementGrade=0.5), and one off-by-default post-loop height field
   // (postLoopHeightSolve=false), moving the canonical hash only. #232 added three off-by-default
-  // scheduler lab fields (slopeWeight=2, slopeTargetMode=0, postLoopOdtIters=0), moving the canonical hash.
-  CHECK(canonicalHash == "836ce9eeb95e5442");
+  // scheduler lab fields (slopeWeight=2, slopeTargetMode=0, postLoopOdtIters=0), then one more
+  // (correctionLoopMode=0), moving the canonical hash only each time.
+  CHECK(canonicalHash == "203bb39bc809049b");
   CHECK(leadline::SchedulerParams{}.budget == 4096);  // #191 allocation budget, not a surface-default flip
   CHECK(leadline::SchedulerParams{}.profileSpanning); // dean-strip evidence is part of canonical topology
   CHECK(tensionHash == "1ca5e29abb91d0cf");
@@ -188,6 +189,10 @@ LL_TEST(param_schema_cli_parser_consumes_values_and_negative_booleans)
   const leadline::params::CliParamResult od =
       leadline::params::applySurfaceCliParam(params, "--sched-post-loop-odt-iters", &odText);
   CHECK(od.matched && od.ok && od.consumedValue && params.scheduler.postLoopOdtIters == 1);
+  const std::string clText = "2";
+  const leadline::params::CliParamResult cl =
+      leadline::params::applySurfaceCliParam(params, "--sched-correction-loop", &clText);
+  CHECK(cl.matched && cl.ok && cl.consumedValue && params.scheduler.correctionLoopMode == 2);
 }
 
 LL_TEST(param_schema_iso_header_carries_method_hash_and_version)

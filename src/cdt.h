@@ -116,6 +116,9 @@ class LiveCdt
 {
 public:
   explicit LiveCdt(const CdtInput &in);
+  // Restore a live mesh from a prebuilt constrained triangulation of `in` (same vertex order/depths).
+  // `originalNodeCount` preserves the pinned chart prefix when `in` already contains free vertices.
+  LiveCdt(const CdtInput &in, const ConstrainedTriangulation &ct, int originalNodeCount);
   ~LiveCdt();
   LiveCdt(const LiveCdt &) = delete;
   LiveCdt &operator=(const LiveCdt &) = delete;
@@ -134,6 +137,8 @@ public:
   [[nodiscard]] int apexAcross(int face, int k) const;
   // Edge k is free: neither constrained nor a wall (walls are constrained too).
   [[nodiscard]] bool edgeFree(int face, int k) const;
+  // Edge k is a wall break-line constraint.
+  [[nodiscard]] bool edgeWall(int face, int k) const;
   // Insert p strictly inside `face` (exact orient2d; anything else returns -1 and changes nothing).
   // Returns the new vertex index and reports what the insertion changed.
   int insert(const Point &p, double z, int face, TopologyChange &change);

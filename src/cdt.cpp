@@ -1302,13 +1302,9 @@ int insertLive(LiveCdt::Impl &m, const Point &p, double z, int f, TopologyChange
   return ip;
 }
 
-void initLive(LiveCdt::Impl &m, const CdtInput &in)
+void initLiveFromCt(LiveCdt::Impl &m, const CdtInput &in, const ConstrainedTriangulation &ct, int originalNodes)
 {
   m.src = in;
-  const ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
-  if (std::any_of(in.wallNode.begin(), in.wallNode.end(), [](bool w) { return w; }))
-  {
-  }
   m.tris = ct.mesh.triangles;
   m.ver.assign(m.tris.size(), 0);
   m.stamp.assign(m.tris.size(), 0);
@@ -1318,7 +1314,7 @@ void initLive(LiveCdt::Impl &m, const CdtInput &in)
   {
     addVertexIncidence(m, slot, m.tris[static_cast<std::size_t>(slot)]);
   }
-  m.originalNodes = static_cast<int>(in.nodes.size());
+  m.originalNodes = originalNodes;
   m.constrained = ct.constrained;
   for (const ConstraintSegment &c : m.constrained)
   {
@@ -1330,9 +1326,20 @@ void initLive(LiveCdt::Impl &m, const CdtInput &in)
   }
 }
 
+void initLive(LiveCdt::Impl &m, const CdtInput &in)
+{
+  const ConstrainedTriangulation ct = delaunayConstrained(in.nodes, in.constraints);
+  initLiveFromCt(m, in, ct, static_cast<int>(in.nodes.size()));
+}
+
 } // namespace
 
 LiveCdt::LiveCdt(const CdtInput &in) : impl_(std::make_unique<Impl>()) { initLive(*impl_, in); }
+LiveCdt::LiveCdt(const CdtInput &in, const ConstrainedTriangulation &ct, int originalNodeCount)
+    : impl_(std::make_unique<Impl>())
+{
+  initLiveFromCt(*impl_, in, ct, originalNodeCount);
+}
 
 LiveCdt::~LiveCdt() = default;
 LiveCdt::LiveCdt(LiveCdt &&) noexcept = default;
@@ -1374,6 +1381,12 @@ bool LiveCdt::edgeFree(int face, int k) const
 {
   const Triangle t = impl_->tris[static_cast<std::size_t>(face)];
   return impl_->locked.count(packEdge(triVertex(t, (k + 1) % 3), triVertex(t, (k + 2) % 3))) == 0;
+}
+
+bool LiveCdt::edgeWall(int face, int k) const
+{
+  const Triangle t = impl_->tris[static_cast<std::size_t>(face)];
+  return impl_->wallEdge.count(packEdge(triVertex(t, (k + 1) % 3), triVertex(t, (k + 2) % 3))) != 0;
 }
 
 int LiveCdt::insert(const Point &p, double z, int face, TopologyChange &change)

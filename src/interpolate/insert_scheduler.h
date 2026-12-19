@@ -25,6 +25,8 @@
 namespace leadline
 {
 
+struct CorrectionSite;
+
 // Why a point is proposed: the registered evidence source that owns the candidate.
 enum class InsertKind : std::uint8_t
 {
@@ -131,6 +133,9 @@ struct SchedulerParams
   int slopeTargetMode = 0;  // 0 steeper side, 1 harmonic, 2 shallow, 3 arithmetic, 4 geometric
   // #232 lab mesh move after the insertion loop (off by default; vertex count unchanged):
   int postLoopOdtIters = 0; // > 0: deterministic ODT relocation passes on free vertices
+  // #232 opt-in correction loop: 0 off (default); 1 = base+final local DDT free-edge swaps only;
+  // 2 = swaps plus one forced vertex per remaining constrained thin-fan site (counted in the budget).
+  int correctionLoopMode = 0;
 };
 
 // Resolution score of a face: how far it exceeds the chart's own local scale.
@@ -240,6 +245,18 @@ struct AuditRow
   double rank = 0.0;      // #204: the value the queue ordered by (equals benefitM when the need term is off)
 };
 
+struct CorrectionStats
+{
+  int flips = 0;      // local DDT free-edge swaps (base + final passes)
+  int baseFlips = 0;  // swaps before the synthesis loop
+  int finalFlips = 0; // swaps after the synthesis loop
+  int forced = 0;     // forced correction vertices inserted
+  int added = 0;      // vertices added by the correction phase (equals forced)
+  int removed = 0;    // vertices removed by the correction phase (none in this design)
+  int sites = 0;      // constrained thin-fan sites selected after the base swap
+  int rejected = 0;   // sites refused by validation or the stop rule
+};
+
 struct SchedulerStats
 {
   int inserted = 0;
@@ -256,6 +273,7 @@ struct SchedulerStats
   int pending = 0;                                // live candidates left in the queue when the run stopped
   LocalRelaxStats relax;                          // #200 in-loop relaxation (zero when the flag is off)
   LocalRelaxStats postLoop;                       // #228 opt-in global post-loop height solve
+  CorrectionStats correction;                     // #232 opt-in correction loop (zero when off)
 };
 
 // Chart-visible defect one insertion removes at `p` on the live face: the isobath displacement of the
@@ -344,6 +362,10 @@ private:
   [[nodiscard]] bool isLive(const InsertCandidate &cand) const;
   void countPending();
   void pollSources();
+  void applyInitialCorrectionSwap(const CdtInput &in);
+  void applyFinalCorrectionSwap();
+  void runCorrectionForcedPhase();
+  [[nodiscard]] bool tryCorrectionSite(const CorrectionSite &site);
 
   SchedulerParams params_;
   int originalNodeCount_ = 0;

@@ -98,6 +98,8 @@ add_library(leadline_product
   src/interpolate/strip_refine.cpp
   src/interpolate/strip_relax.cpp
   src/interpolate/insert_scheduler.cpp
+  src/interpolate/correction_loop.cpp
+  src/interpolate/ddt.cpp
   src/interpolate/local_relax.cpp
   src/interpolate/local_relax_qp.cpp
   src/interpolate/local_relax_qp_global.cpp
@@ -142,7 +144,6 @@ add_library(leadline_lab
   src/geomorph/channel_init.cpp
   src/interpolate/nielson.cpp
   src/interpolate/coons.cpp
-  src/interpolate/ddt.cpp
   src/validate/lab_scene.cpp
   src/validate/label_components.cpp
   src/validate/geometry_check.cpp

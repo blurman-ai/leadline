@@ -1,11 +1,16 @@
 #include "interpolate/insert_scheduler.h"
 
+#include <cmath>
 #include <utility>
 
+#include "interpolate/correction_loop.h"
+#include "interpolate/ddt.h"
+#include "interpolate/sample.h"
 #include "interpolate/source_spacing.h"
 #include "land_mask.h"
 #include "predicates.h"
 #include "profile/profiler.h"
+#include "tin_build.h"
 
 namespace leadline
 {
@@ -40,6 +45,48 @@ bool spacingHit(const strip_detail::SpacingGrid &grid, const Point &p, double sp
 {
   LL_PROFILE_SCOPE("insert_scheduler.validate_spacing");
   return grid.tooClose(p, spacingM);
+}
+
+double worldEdgeM(const Quantizer &q, const Point &a, const Point &b)
+{
+  return std::hypot(q.toWorldX(a.x) - q.toWorldX(b.x), q.toWorldY(a.y) - q.toWorldY(b.y));
+}
+
+double meanEdgeWorldM(const Quantizer &q, const P1Triangle &t)
+{
+  return (worldEdgeM(q, t.a, t.b) + worldEdgeM(q, t.b, t.c) + worldEdgeM(q, t.c, t.a)) / 3.0;
+}
+
+bool faceMatchesSite(const LiveCdt &mesh, const CorrectionSite &site)
+{
+  if (site.face < 0 || site.face >= mesh.faceCount())
+  {
+    return false;
+  }
+  const Triangle cur = mesh.face(site.face);
+  std::array<int, 3> sv{cur.a, cur.b, cur.c};
+  std::sort(sv.begin(), sv.end());
+  return sv == site.verts;
+}
+
+InsertCandidate makeCorrectionCandidate(const LiveCdt &mesh, const Quantizer &q, int face,
+                                        const CorrectionForcedChoice &choice)
+{
+  const P1Triangle tri = mesh.faceP1(face);
+  InsertCandidate cand;
+  cand.kind = InsertKind::CoarseFace;
+  cand.owner = face;
+  cand.ownerVersion = mesh.version(face);
+  cand.point.p = choice.point;
+  cand.bracketLo = std::min({tri.za, tri.zb, tri.zc});
+  cand.bracketHi = std::max({tri.za, tri.zb, tri.zc});
+  cand.point.z = std::clamp(baryDepth(tri, choice.point), cand.bracketLo, cand.bracketHi);
+  cand.forced = true;
+  cand.spacingM = choice.spacingM;
+  cand.targetM = choice.spacingM;
+  cand.meanEdgeM = meanEdgeWorldM(q, tri);
+  cand.priority = cand.meanEdgeM / cand.targetM;
+  return cand;
 }
 
 LocalRelaxParams relaxParamsOf(const SchedulerParams &p)
@@ -102,6 +149,10 @@ InsertScheduler::InsertScheduler(const CdtInput &in, std::vector<EvidenceSource>
 {
   LL_PROFILE_SCOPE("insert_scheduler.initial_census");
   gate_ = [this](const InsertCandidate &cand) { return validate(cand); };
+  if (params_.correctionLoopMode > 0)
+  {
+    applyInitialCorrectionSwap(in);
+  }
   if ((params_.localRelax && params_.localRelaxQp) || params_.postLoopHeightSolve)
   {
     qpChartCtx_ = buildLocalRelaxChartContext(in, mesh_.snapshot(), chart, quant_,
@@ -511,9 +562,81 @@ void InsertScheduler::pollSources()
   }
 }
 
+void InsertScheduler::applyInitialCorrectionSwap(const CdtInput &in)
+{
+  const TinField base = buildTinField(delaunayConstrained(in.nodes, in.constraints), in.depth);
+  const DdtResult r = ddtSwap(base, quant_.scaleX(), 0.01, 0.0);
+  stats_.correction.flips += r.flips;
+  stats_.correction.baseFlips = r.flips;
+  if (r.flips > 0)
+  {
+    LiveCdt swapped(in, r.tin.ct, static_cast<int>(in.nodes.size()));
+    mesh_ = std::move(swapped);
+  }
+}
+
+void InsertScheduler::applyFinalCorrectionSwap()
+{
+  const TinField tin = mesh_.snapshot();
+  const DdtResult r = ddtSwap(tin, quant_.scaleX(), 0.01, 0.0);
+  stats_.correction.flips += r.flips;
+  stats_.correction.finalFlips = r.flips;
+  if (r.flips > 0)
+  {
+    const CdtInput cur = mesh_.input();
+    LiveCdt swapped(cur, r.tin.ct, originalNodeCount_);
+    mesh_ = std::move(swapped);
+  }
+}
+
+bool InsertScheduler::tryCorrectionSite(const CorrectionSite &site)
+{
+  const std::optional<CorrectionForcedChoice> choice =
+      faceMatchesSite(mesh_, site) ? chooseCorrectionForcedPoint(mesh_, quant_, site.face) : std::nullopt;
+  if (!choice.has_value())
+  {
+    return false;
+  }
+  const InsertCandidate cand = makeCorrectionCandidate(mesh_, quant_, site.face, *choice);
+  if (validate(cand) != RejectReason::None)
+  {
+    return false;
+  }
+  const int before = stats_.inserted;
+  insert(cand);
+  return stats_.inserted > before;
+}
+
+void InsertScheduler::runCorrectionForcedPhase()
+{
+  const int cap = std::min(32, std::max(1, params_.budget / 256));
+  const std::vector<CorrectionSite> sites = selectCorrectionSites(mesh_, quant_, static_cast<std::size_t>(cap));
+  stats_.correction.sites = static_cast<int>(sites.size());
+  for (const CorrectionSite &site : sites)
+  {
+    if (stats_.inserted >= params_.budget || stats_.correction.forced >= cap)
+    {
+      break;
+    }
+    if (tryCorrectionSite(site))
+    {
+      ++stats_.correction.forced;
+      ++stats_.correction.added;
+    }
+    else
+    {
+      ++stats_.correction.rejected;
+    }
+  }
+}
+
 void InsertScheduler::run()
 {
   LL_PROFILE_SCOPE("insert_scheduler.run");
+  if (params_.correctionLoopMode == 2)
+  {
+    runCorrectionForcedPhase();
+  }
   while (stats_.inserted < params_.budget)
   {
     pollSources();
@@ -523,6 +646,10 @@ void InsertScheduler::run()
       break;
     }
     insert(*cand);
+  }
+  if (params_.correctionLoopMode > 0)
+  {
+    applyFinalCorrectionSwap();
   }
   if (params_.postLoopHeightSolve && qpChartCtx_.has_value())
   {

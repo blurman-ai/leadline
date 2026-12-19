@@ -23,11 +23,13 @@
 #include "dcel.h"
 #include "densify.h"
 #include "geomorph/skeleton.h"
+#include "interpolate/correction_loop.h"
 #include "interpolate/insert_generators.h"
 #include "interpolate/insert_scheduler.h"
 #include "interpolate/sample.h"
 #include "land_mask.h"
 #include "predicates.h"
+#include "quantizer.h"
 #include "test_harness.h"
 #include "tin_build.h"
 #include "tin_face.h"
@@ -2542,4 +2544,262 @@ LL_TEST(insert_scheduler_slope_target_flags_change_settled_heights)
     CHECK(iso.danglingInteriorEnds == 0);
     CHECK(iso.isobathOnLand == 0);
   }
+}
+
+// #232 correction loop negative control: a regular planar square with a constrained diagonal has no
+// DDT wrinkle (zero ABN reduction) and no constrained thin fan, so modes 1 and 2 change nothing.
+LL_TEST(correction_loop_regular_mesh_negative_control)
+{
+  CdtInput in;
+  in.nodes = {Point{0, 0}, Point{1000, 0}, Point{1000, 1000}, Point{0, 1000}};
+  in.depth = {10.0, 10.0, 10.0, 10.0};
+  in.wallNode = {false, false, false, false};
+  in.constraints = {ConstraintSegment{0, 2, false}};
+  SparseChart chart;
+  chart.scaleX = 1.0;
+  chart.scaleY = 1.0;
+  const auto run = [&](int mode)
+  {
+    SchedulerParams params;
+    params.budget = 4;
+    params.correctionLoopMode = mode;
+    InsertScheduler sched(in, {}, chart, params);
+    sched.run();
+    return sched.stats();
+  };
+  const SchedulerStats base = run(0);
+  for (const int mode : {1, 2})
+  {
+    const SchedulerStats st = run(mode);
+    CHECK(st.inserted == base.inserted);
+    CHECK(st.correction.flips == 0);
+    CHECK(st.correction.forced == 0);
+    CHECK(st.correction.added == 0);
+    CHECK(st.correction.removed == 0);
+    CHECK(st.correction.sites == 0);
+  }
+}
+
+// #232 correction loop: synthetic constrained thin fan (A(0,0)-B(1000,0) locked diagonal, C above,
+// a thinner neighbour below). Mode 2 triggers exactly one forced point, deterministic, strictly
+// interior, bracket-valid, originals/constraints exact; the extreme neighbour alone fails the stop rule.
+CdtInput thinFanInput()
+{
+  CdtInput in;
+  in.nodes = {Point{0, 0}, Point{1000, 0}, Point{500, -1}, Point{300, 200}};
+  in.depth = {10.0, 10.0, 12.0, 8.0};
+  in.wallNode = {false, false, false, false};
+  in.constraints = {ConstraintSegment{0, 1, false}};
+  return in;
+}
+
+LL_TEST(correction_loop_forced_trigger_determinism_and_stop_rule)
+{
+  const CdtInput in = thinFanInput();
+  const Quantizer quant(1.0, 1.0, 0.0, 0.0);
+  SparseChart chart;
+  chart.scaleX = 1.0;
+  chart.scaleY = 1.0;
+  const LiveCdt live(in);
+  const std::vector<CorrectionSite> sitesA = selectCorrectionSites(live, quant, 4);
+  const std::vector<CorrectionSite> sitesB = selectCorrectionSites(live, quant, 4);
+  REQUIRE(sitesA.size() == 1);
+  CHECK(sitesA[0].face == sitesB[0].face);
+  const std::optional<CorrectionForcedChoice> choice = chooseCorrectionForcedPoint(live, quant, sitesA[0].face);
+  REQUIRE(choice.has_value());
+  const P1Triangle tri = live.faceP1(sitesA[0].face);
+  CHECK(strictlyInsideTriangle(tri.a, tri.b, tri.c, choice->point));
+  CHECK(choice->destroyed > 0.0);
+  CHECK(choice->spacingM >=
+        0.05 *
+            std::min({std::hypot(static_cast<double>(tri.a.x - tri.b.x), static_cast<double>(tri.a.y - tri.b.y)),
+                      std::hypot(static_cast<double>(tri.b.x - tri.c.x), static_cast<double>(tri.b.y - tri.c.y)),
+                      std::hypot(static_cast<double>(tri.c.x - tri.a.x), static_cast<double>(tri.c.y - tri.a.y))}) *
+            (1.0 - 1e-9));
+  // The thinner neighbour (vertex y = -1) cannot be split without all-sliver children or worse angles.
+  int extremeFace = -1;
+  for (int f = 0; f < live.faceCount(); ++f)
+  {
+    const P1Triangle t = live.faceP1(f);
+    if (t.a.y < 0 || t.b.y < 0 || t.c.y < 0)
+    {
+      extremeFace = f;
+    }
+  }
+  REQUIRE(extremeFace >= 0);
+  CHECK(!chooseCorrectionForcedPoint(live, quant, extremeFace).has_value());
+
+  const auto run = [&]()
+  {
+    SchedulerParams params;
+    params.budget = 10;
+    params.profileSpanning = false;
+    params.localRelax = false;
+    params.correctionLoopMode = 2;
+    auto sched = std::make_unique<InsertScheduler>(in, std::vector<EvidenceSource>{}, chart, params);
+    sched->run();
+    return sched;
+  };
+  std::unique_ptr<InsertScheduler> a = run();
+  std::unique_ptr<InsertScheduler> b = run();
+  const SchedulerStats &st = a->stats();
+  CHECK(st.correction.sites == 1);
+  CHECK(st.correction.forced == 1);
+  CHECK(st.correction.added == 1);
+  CHECK(st.correction.removed == 0);
+  CHECK(st.correction.flips == 0);
+  CHECK(st.inserted == 1);
+  CHECK(st.insertedForced == 1);
+  CHECK(st.correction.flips == b->stats().correction.flips);
+  CHECK(st.correction.forced == b->stats().correction.forced);
+  CHECK(st.correction.added == b->stats().correction.added);
+  CHECK(st.correction.removed == b->stats().correction.removed);
+  CHECK(sameAudit(a->audit(), b->audit()));
+  CHECK(a->input().nodes == b->input().nodes && a->input().depth == b->input().depth);
+  CHECK(a->input().nodes.size() == in.nodes.size() + 1);
+  CHECK(a->input().nodes[in.nodes.size()] == choice->point);
+  for (std::size_t i = 0; i < in.nodes.size(); ++i)
+  {
+    CHECK(a->input().nodes[i] == in.nodes[i]);
+    CHECK(a->input().depth[i] == in.depth[i]);
+  }
+  CHECK(a->input().depth.back() >= 8.0 && a->input().depth.back() <= 10.0);
+  CHECK(constraintEdges(a->tin().ct) == constraintEdges(delaunayConstrained(in.nodes, in.constraints)));
+}
+
+// #232 correction loop flips-only positive control: a small non-coplanar grid has free DDT swaps at
+// chart scale 100. Mode 1 changes the mesh at equal vertex count, preserves originals/constraints,
+// all faces CCW and is deterministic; default mode 0 stays untouched.
+CdtInput correctionFlipGridInput()
+{
+  CdtInput in;
+  for (int y = 0; y < 5; ++y)
+  {
+    for (int x = 0; x < 5; ++x)
+    {
+      in.nodes.push_back(Point{x * 100, y * 100});
+      in.depth.push_back(10.0 * static_cast<double>(x % 2) + 5.0 * static_cast<double>(y % 2) +
+                         ((x == 2 && y == 2) ? 40.0 : 0.0));
+      in.wallNode.push_back(false);
+    }
+  }
+  for (int x = 0; x < 4; ++x)
+  {
+    in.constraints.push_back(ConstraintSegment{x + 10, x + 11, false});
+  }
+  return in;
+}
+
+LL_TEST(correction_loop_flips_deterministic_constraints_and_vertex_count)
+{
+  const CdtInput in = correctionFlipGridInput();
+  SparseChart chart;
+  chart.scaleX = 100.0;
+  chart.scaleY = 100.0;
+  const auto run = [&](int mode)
+  {
+    SchedulerParams params;
+    params.budget = 0;
+    params.correctionLoopMode = mode;
+    auto sched = std::make_unique<InsertScheduler>(in, std::vector<EvidenceSource>{}, chart, params);
+    sched->run();
+    return sched;
+  };
+  std::unique_ptr<InsertScheduler> plain = run(0);
+  std::unique_ptr<InsertScheduler> a = run(1);
+  std::unique_ptr<InsertScheduler> b = run(1);
+  CHECK(a->stats().correction.flips > 0);
+  CHECK(a->stats().correction.forced == 0);
+  CHECK(a->stats().correction.added == 0);
+  CHECK(a->stats().correction.removed == 0);
+  CHECK(a->stats().inserted == plain->stats().inserted);
+  CHECK(a->input().nodes.size() == plain->input().nodes.size());
+  CHECK(a->input().nodes == b->input().nodes && a->input().depth == b->input().depth);
+  CHECK(sameAudit(a->audit(), b->audit()));
+  CHECK(constraintEdges(a->tin().ct) == constraintEdges(delaunayConstrained(in.nodes, in.constraints)));
+  const TinField tin = a->tin();
+  for (const Triangle &t : tin.ct.mesh.triangles)
+  {
+    CHECK(orient2d(tin.ct.mesh.vertices[static_cast<std::size_t>(t.a)],
+                   tin.ct.mesh.vertices[static_cast<std::size_t>(t.b)],
+                   tin.ct.mesh.vertices[static_cast<std::size_t>(t.c)]) > 0);
+  }
+  for (std::size_t i = 0; i < in.nodes.size(); ++i)
+  {
+    CHECK(tin.ct.mesh.vertices[i] == in.nodes[i]);
+    CHECK(tin.depth[i] == in.depth[i]);
+  }
+}
+
+// #232 correction loop on the real ENC fixture: modes 1 and 2 keep the budget vertex count, equal
+// flips/forced/added/removed accounting, exact originals, constraints, brackets, determinism and the
+// #151 invariants; mode 2 fires one forced vertex (counted in the 80-vertex budget).
+LL_TEST(correction_loop_real_fixture_budget_brackets_and_invariants)
+{
+  const SparseChart chart = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");
+  const CdtInput baseIn = cdtInputFromChart(chart);
+  const auto run = [&chart](int mode)
+  {
+    SchedulerParams params;
+    params.budget = 80;
+    params.profileSpanning = true;
+    params.localRelax = true;
+    params.localRelaxChartBracket = true;
+    params.localRelaxQp = true;
+    params.correctionLoopMode = mode;
+    return buildCanonicalSurface(chart, params);
+  };
+  const CanonicalSurface plain = run(0);
+  const CanonicalSurface first = run(2);
+  const CanonicalSurface second = run(2);
+  CHECK(plain.stats.inserted == 80);
+  CHECK(first.stats.inserted == plain.stats.inserted);
+  CHECK(first.stats.correction.forced >= 1);
+  CHECK(first.stats.correction.added == first.stats.correction.forced);
+  CHECK(first.stats.correction.removed == 0);
+  CHECK(first.stats.insertedForced == first.stats.correction.forced);
+  CHECK(first.stats.correction.flips == second.stats.correction.flips);
+  CHECK(first.stats.correction.forced == second.stats.correction.forced);
+  CHECK(first.stats.correction.added == second.stats.correction.added);
+  CHECK(first.stats.correction.removed == second.stats.correction.removed);
+  CHECK(first.input.nodes == second.input.nodes && first.input.depth == second.input.depth);
+  CHECK(first.tin.ct.mesh.triangles.size() == second.tin.ct.mesh.triangles.size());
+  CHECK(first.tin.ct.mesh.vertices == second.tin.ct.mesh.vertices);
+  CHECK(first.tin.depth == second.tin.depth);
+  for (std::size_t i = 0; i < static_cast<std::size_t>(first.originalNodeCount); ++i)
+  {
+    CHECK(first.input.nodes[i] == baseIn.nodes[i]);
+    CHECK(first.input.depth[i] == baseIn.depth[i]);
+  }
+  std::map<std::pair<std::int64_t, std::int64_t>, AuditRow> inserted;
+  for (const AuditRow &r : first.audit)
+  {
+    if (r.event == AuditEvent::Inserted)
+    {
+      const Point identity = identityOf(r);
+      inserted[{identity.x, identity.y}] = r;
+    }
+  }
+  CHECK(inserted.size() == static_cast<std::size_t>(first.stats.inserted));
+  bool bracketsHeld = true;
+  for (std::size_t i = static_cast<std::size_t>(first.originalNodeCount); i < first.input.nodes.size(); ++i)
+  {
+    const Point &p = first.input.nodes[i];
+    const auto it = inserted.find({p.x, p.y});
+    if (it == inserted.end())
+    {
+      bracketsHeld = false;
+      continue;
+    }
+    const double z = first.input.depth[i];
+    bracketsHeld = bracketsHeld && z >= it->second.bracketLo && z <= it->second.bracketHi;
+  }
+  CHECK(bracketsHeld);
+  const std::vector<double> levels = densifiedLevels(chart, DensifyParams{});
+  const std::vector<IsoLevel> isos =
+      densifyAdaptive(first.tin, chart.scaleX, DensifyParams{}, levels, landFaceMask(first.tin, chart));
+  const IsobathInvariantStats iso = checkIsobathInvariants(first.tin, chart, isos);
+  CHECK(iso.danglingInteriorEnds == 0);
+  CHECK(iso.isobathOnLand == 0);
+  CHECK(constraintEdges(first.tin.ct) == constraintEdges(delaunayConstrained(baseIn.nodes, baseIn.constraints)));
 }

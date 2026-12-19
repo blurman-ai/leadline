@@ -161,6 +161,11 @@ const std::vector<ParamSpec> kSchema = {
      "EXPERIMENTAL #232: deterministic ODT relocation passes on free vertices after the loop; 0 keeps the default off",
      "project:232", "", ParamType::Int, ParamGroup::Scheduler, offsetof(SchedulerParams, postLoopOdtIters), 0.0, 10.0,
      false, 0.0, 0.0, 0.0, 0},
+    {"correctionLoopMode", "--sched-correction-loop", "", "mode",
+     "EXPERIMENTAL #232: 0 off; 1 base+final local DDT free-edge swaps; 2 swaps plus forced vertex at remaining "
+     "constrained thin-fan sites (counted in the budget)",
+     "project:232", "", ParamType::Int, ParamGroup::Scheduler, offsetof(SchedulerParams, correctionLoopMode), 0.0, 2.0,
+     false, 0.0, 0.0, 0.0, 0},
 
     {"depthPower", "--tension-power", "", "x",
      "explicit exponent of the depth-power solve when adaptive estimation is off", "P2", "Primary geomorphology",
