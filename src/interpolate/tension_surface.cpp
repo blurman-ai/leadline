@@ -1836,6 +1836,14 @@ void solveAndClampDepths(const GeomorphCtx &gctx, const ConstrainedTriangulation
 
 } // namespace
 
+void odtRelocateFreeVertices(CdtInput &io, int origN, const Quantizer &q, int iters)
+{
+  for (int it = 0; it < iters; ++it)
+  {
+    odtRelaxStep(io, origN, q);
+  }
+}
+
 std::optional<double> pcgRelativeResidual(double residualNorm, double rhsNorm)
 {
   if (!(rhsNorm > 0.0))
@@ -1866,8 +1874,10 @@ TensionOdtCache prepareTensionMesh(const TinField &baseTin, const CdtInput &base
     cache.input.depth.push_back(s.zP1);
   }
   cache.freeNodes = static_cast<int>(seeds.size());
-  for (int it = 0; it < params.odtIters && !seeds.empty(); ++it)
-    odtRelaxStep(cache.input, origN, q);
+  if (!seeds.empty())
+  {
+    odtRelocateFreeVertices(cache.input, origN, q, params.odtIters);
+  }
   cache.ct = delaunayConstrained(cache.input.nodes, cache.input.constraints);
   cache.initTin = buildTinField(cache.ct, cache.input.depth);
   return cache;

@@ -37,6 +37,7 @@ struct LocalRelaxParams
   int maxFreeNodes = 128;      // #216: hard cap on interior free unknowns |I|
   double tensionFieldC = 0.35; // #216/#213: c in L_t^base(v) = clamp(c * w_strip(v), k_min*h, k_max*h)
   double slopeWeight = 2.0;    // #216: w_slope for Fritsch-Carlson contour-normal penalty
+  int slopeTargetMode = 0;     // #232 lab: 0 steeper side (default), 1 harmonic, 2 shallow, 3 arithmetic, 4 geometric
   int maxPdasIters = 6;        // #216: outer PDAS active-set iterations
 };
 

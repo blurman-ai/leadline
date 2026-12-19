@@ -427,6 +427,10 @@ target_link_libraries(isobath_curve_probe PRIVATE leadline_lab)
 # --- #198: order-invariant isobath shape-quality measurer ---------------------------
 add_executable(iso_quality tools/iso_quality.cpp)
 target_link_libraries(iso_quality PRIVATE leadline_lab)
+# --- #232: wrinkle separating tests (DDT flips and forced cavity vertex on frozen sites) ---
+add_executable(wrinkle_lab tools/wrinkle_lab.cpp)
+target_link_libraries(wrinkle_lab PRIVATE leadline_lab)
+
 
 # --- #153: insertion scheduler lab (candidate audit + insertion-map rows for plot_insertion_map.py) ---
 add_executable(insert_lab tools/insert_lab.cpp)

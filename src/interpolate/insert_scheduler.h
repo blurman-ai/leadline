@@ -126,6 +126,11 @@ struct SchedulerParams
   double placementAngleDeg = 140.0; // max triangle angle bound in the law metric, degrees
   double placementAspect = 4.0;     // law-2 target elongation along isobath / across strip
   double placementGrade = 0.5;      // size growth per metre away from nearest contour or sounding
+  // #232 lab sensitivity controls (defaults keep the frozen #216 relaxer target):
+  double slopeWeight = 2.0; // w_slope of the Fritsch-Carlson contour-normal penalty
+  int slopeTargetMode = 0;  // 0 steeper side, 1 harmonic, 2 shallow, 3 arithmetic, 4 geometric
+  // #232 lab mesh move after the insertion loop (off by default; vertex count unchanged):
+  int postLoopOdtIters = 0; // > 0: deterministic ODT relocation passes on free vertices
 };
 
 // Resolution score of a face: how far it exceeds the chart's own local scale.

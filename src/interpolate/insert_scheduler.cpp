@@ -50,6 +50,8 @@ LocalRelaxParams relaxParamsOf(const SchedulerParams &p)
   out.tensionOmega = p.localRelaxTension;
   out.biharmonic = p.localRelaxBiharmonic;
   out.biharmonicQp = p.localRelaxQp;
+  out.slopeWeight = p.slopeWeight;
+  out.slopeTargetMode = p.slopeTargetMode;
   return out;
 }
 
@@ -102,7 +104,8 @@ InsertScheduler::InsertScheduler(const CdtInput &in, std::vector<EvidenceSource>
   gate_ = [this](const InsertCandidate &cand) { return validate(cand); };
   if ((params_.localRelax && params_.localRelaxQp) || params_.postLoopHeightSolve)
   {
-    qpChartCtx_ = buildLocalRelaxChartContext(in, mesh_.snapshot(), chart, quant_, levels_);
+    qpChartCtx_ = buildLocalRelaxChartContext(in, mesh_.snapshot(), chart, quant_,
+                                              LocalRelaxContextSpec(levels_, params_.slopeTargetMode));
   }
   for (const Point &p : in.nodes)
   {

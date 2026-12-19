@@ -168,10 +168,29 @@ void accumFaceSlope(const SlopeAccumCtx &ctx, const Triangle &t, const Vec2 &gra
   }
 }
 
+// Magnitude rule of the Fritsch-Carlson target: mode 0 (default) takes the steeper side; 1-4 are #232
+// lab sensitivity alternatives (harmonic, shallow, arithmetic, geometric mean of the two side speeds).
+double slopeMagnitude(double sm, double sp, int mode)
+{
+  switch (mode)
+  {
+  case 1:
+    return 2.0 * sm * sp / (sm + sp);
+  case 2:
+    return std::min(sm, sp);
+  case 3:
+    return 0.5 * (sm + sp);
+  case 4:
+    return std::sqrt(sm * sp);
+  default:
+    return std::max(sm, sp);
+  }
+}
+
 // Fritsch & Carlson (1980) monotone contour-normal slope target: combine the two bracketing-side
-// gradients by direction, taking the steeper side's magnitude (the harmonic mean under-predicts a
-// steep coastal side when the deep rung is far away or held out).
-ContourSlopeTarget fritschCarlsonTarget(const SideGradAccum &s)
+// gradients by direction, taking the mode-selected side magnitude (default: steeper side; the harmonic
+// mean under-predicts a steep coastal side when the deep rung is far away or held out).
+ContourSlopeTarget fritschCarlsonTarget(const SideGradAccum &s, int mode)
 {
   if (s.shallowW <= 1e-12 || s.deepW <= 1e-12)
   {
@@ -185,14 +204,14 @@ ContourSlopeTarget fritschCarlsonTarget(const SideGradAccum &s)
   {
     return {};
   }
-  const double sFc = std::max(sm, sp);
+  const double sFc = slopeMagnitude(sm, sp, mode);
   const Vec2 dir{gs.x / sm + gd.x / sp, gs.y / sm + gd.y / sp};
   const double dirLen = std::hypot(dir.x, dir.y);
   return dirLen > 1e-9 ? ContourSlopeTarget{true, sFc * dir.x / dirLen, sFc * dir.y / dirLen} : ContourSlopeTarget{};
 }
 
 std::vector<ContourSlopeTarget> buildSlopeTargets(const TinField &baseTin, const Quantizer &q,
-                                                  const std::vector<char> &smoothHalo)
+                                                  const std::vector<char> &smoothHalo, int mode)
 {
   const std::size_t n = smoothHalo.size();
   std::vector<SideGradAccum> acc(n);
@@ -214,7 +233,7 @@ std::vector<ContourSlopeTarget> buildSlopeTargets(const TinField &baseTin, const
   {
     if (smoothHalo[i] != 0)
     {
-      out[i] = fritschCarlsonTarget(acc[i]);
+      out[i] = fritschCarlsonTarget(acc[i], mode);
     }
   }
   return out;
@@ -1554,8 +1573,9 @@ bool setupQpProblem(QpProblem &p, const QpRelaxInputs &in, int seed, const Local
 
 LocalRelaxChartContext buildLocalRelaxChartContext(const CdtInput &in, const TinField &baseTin,
                                                    const SparseChart &chart, const Quantizer &quant,
-                                                   const std::vector<double> &levels)
+                                                   const LocalRelaxContextSpec &spec)
 {
+  const std::vector<double> &levels = *spec.levels;
   LL_PROFILE_SCOPE("local_relax_qp.build_chart_ctx");
   LocalRelaxChartContext ctx;
   ctx.baseTin = baseTin;
@@ -1563,7 +1583,7 @@ LocalRelaxChartContext buildLocalRelaxChartContext(const CdtInput &in, const Tin
   ctx.medianEdgeM = medLink > 0.0 ? medLink : 100.0;
   ctx.levelLines = buildLevelLines(chart);
   ctx.smoothHaloOriginal = markSmoothContourVertices(in, quant);
-  ctx.slopeTarget = buildSlopeTargets(baseTin, quant, ctx.smoothHaloOriginal);
+  ctx.slopeTarget = buildSlopeTargets(baseTin, quant, ctx.smoothHaloOriginal, spec.slopeTargetMode);
   ctx.origStripWidthM = buildOrigStripWidths(baseTin, quant, levels);
   // #204 flat-sounding test uses the chart's own local bracket width at each sounding position.
   const std::vector<double> &ctxLevels = ctx.levelLines.levels.empty() ? levels : ctx.levelLines.levels;

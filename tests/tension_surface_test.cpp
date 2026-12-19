@@ -11,6 +11,7 @@
 #include "cdt.h"
 #include "cdt_input.h"
 #include "chart_ops.h"
+#include "chart_quantizer.h"
 #include "chart_reader.h"
 #include "dcel.h"
 #include "densify.h"
@@ -782,4 +783,40 @@ LL_TEST(tension_surface_bracket_deviation_is_opt_in_and_bounds_departure)
   const TensionSurfaceResult again = solveTensionSurface(cache, baseTin, chart, p);
   CHECK(on.input.depth == again.input.depth);
   CHECK(on.stats.bracketDeviationClamped == again.stats.bracketDeviationClamped);
+}
+
+LL_TEST(tension_odt_relocate_free_vertices_deterministic_originals_fixed)
+{
+  const SparseChart chart = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");
+  CdtInput in = cdtInputFromChart(chart);
+  const int origN = static_cast<int>(in.nodes.size());
+  const ConstrainedTriangulation baseCt = delaunayConstrained(in.nodes, in.constraints);
+  const TinField baseTin = buildTinField(baseCt, in.depth);
+  const TensionOdtCache seeds = prepareTensionMesh(baseTin, in, chart, TensionSurfaceParams{});
+  CHECK(seeds.freeNodes > 0);
+  CdtInput zero = seeds.input;
+  odtRelocateFreeVertices(zero, origN, quantizerFromChart(chart), 0);
+  CHECK(zero.nodes == seeds.input.nodes);
+  CdtInput first = seeds.input;
+  CdtInput second = seeds.input;
+  const Quantizer q = quantizerFromChart(chart);
+  odtRelocateFreeVertices(first, origN, q, 1);
+  odtRelocateFreeVertices(second, origN, q, 1);
+  CHECK(first.nodes == second.nodes);
+  CHECK(first.depth == second.depth);
+  bool originalFixed = true;
+  for (int i = 0; i < origN; ++i)
+  {
+    originalFixed = originalFixed && first.nodes[static_cast<std::size_t>(i)] == in.nodes[static_cast<std::size_t>(i)];
+  }
+  CHECK(originalFixed);
+  bool moved = false;
+  for (std::size_t i = static_cast<std::size_t>(origN); i < first.nodes.size(); ++i)
+  {
+    moved = moved || first.nodes[i] != seeds.input.nodes[i];
+  }
+  CHECK(moved);
+  const ConstrainedTriangulation ct = delaunayConstrained(first.nodes, first.constraints);
+  const CdtLegality legal = cdtLegality(ct);
+  CHECK(legal.inverted == 0 && legal.badIncidence == 0 && legal.nonDelaunay == 0 && legal.missingConstraints == 0);
 }

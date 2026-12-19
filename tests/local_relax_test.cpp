@@ -15,14 +15,17 @@
 #include "cdt.h"
 #include "cdt_input.h"
 #include "chart.h"
+#include "chart_quantizer.h"
 #include "chart_reader.h"
 #include "densify.h"
 #include "interpolate/insert_generators.h"
 #include "interpolate/insert_scheduler.h"
 #include "interpolate/local_relax.h"
 #include "interpolate/local_relax_qp.h"
+#include "interpolate/strip_common.h"
 #include "predicates.h"
 #include "test_harness.h"
+#include "tin_build.h"
 #include "validate/isobath_invariants.h"
 
 #ifndef LEADLINE_FIXTURES_DIR
@@ -874,4 +877,55 @@ LL_TEST(local_relax_qp_pdas_satisfies_kkt_conditions_on_active_bounds)
     CHECK(mesh.depth(v) >= 16.0);
     CHECK(mesh.depth(v) <= 24.0);
   }
+}
+
+// #232 lab slope-target modes: the chart context builds different side-speed magnitudes with the
+// same direction; the default stays the steeper side (mode 0).
+LL_TEST(local_relax_qp_slope_target_modes_keep_direction_and_scale_magnitude)
+{
+  const SparseChart chart = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");
+  const CdtInput in = cdtInputFromChart(chart);
+  const TinField baseTin = buildTinField(delaunayConstrained(in.nodes, in.constraints), in.depth);
+  const Quantizer q = quantizerFromChart(chart);
+  const std::vector<double> levels = strip_detail::ladderLevels(chart);
+  const auto ctxOf = [&](int mode)
+  { return buildLocalRelaxChartContext(in, baseTin, chart, q, LocalRelaxContextSpec(levels, mode)); };
+  const LocalRelaxChartContext def = buildLocalRelaxChartContext(in, baseTin, chart, q, LocalRelaxContextSpec(levels));
+  const LocalRelaxChartContext m0 = ctxOf(0);
+  const LocalRelaxChartContext m1 = ctxOf(1);
+  const LocalRelaxChartContext m2 = ctxOf(2);
+  const LocalRelaxChartContext m3 = ctxOf(3);
+  const LocalRelaxChartContext m4 = ctxOf(4);
+  int valid = 0;
+  bool ordered = true;
+  bool sameDirection = true;
+  for (std::size_t i = 0; i < m0.slopeTarget.size(); ++i)
+  {
+    CHECK(def.slopeTarget[i].valid == m0.slopeTarget[i].valid);
+    const ContourSlopeTarget &a = m0.slopeTarget[i];
+    if (!a.valid)
+    {
+      continue;
+    }
+    ++valid;
+    const ContourSlopeTarget &b = m1.slopeTarget[i];
+    const ContourSlopeTarget &c = m2.slopeTarget[i];
+    const ContourSlopeTarget &d = m3.slopeTarget[i];
+    const ContourSlopeTarget &e = m4.slopeTarget[i];
+    CHECK(b.valid && c.valid && d.valid && e.valid);
+    const double am = std::hypot(a.gx, a.gy), bm = std::hypot(b.gx, b.gy), cm = std::hypot(c.gx, c.gy);
+    const double dm = std::hypot(d.gx, d.gy), em = std::hypot(e.gx, e.gy);
+    const double tol = 1e-10 * std::max(am, 1.0);
+    ordered = ordered && (cm <= bm + tol) && (bm <= em + tol) && (em <= dm + tol) && (dm <= am + tol);
+    const auto aligned = [](const ContourSlopeTarget &u, const ContourSlopeTarget &v)
+    {
+      const double um = std::hypot(u.gx, u.gy), vm = std::hypot(v.gx, v.gy);
+      const double cross = std::fabs(u.gx * v.gy - u.gy * v.gx);
+      return um > 0.0 && vm > 0.0 && cross <= 1e-10 * um * vm && u.gx * v.gx + u.gy * v.gy > 0.0;
+    };
+    sameDirection = sameDirection && aligned(a, b) && aligned(a, c) && aligned(a, d) && aligned(a, e);
+  }
+  CHECK(valid > 10);
+  CHECK(ordered);
+  CHECK(sameDirection);
 }

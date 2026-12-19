@@ -2447,3 +2447,99 @@ LL_TEST(insert_scheduler_post_loop_height_solve_deterministic_brackets_and_invar
     CHECK(iso.isobathOnLand == 0);
   }
 }
+
+// #232 lab relocation: opt-in post-loop ODT moves free vertices only, keeps the vertex count, exact
+// originals, constraints, determinism and #151 invariants; default (0 passes) leaves the surface alone.
+LL_TEST(insert_scheduler_post_loop_odt_relocation_same_count_and_invariants)
+{
+  const SparseChart chart = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");
+  const CdtInput baseIn = cdtInputFromChart(chart);
+  const auto run = [&chart](int iters)
+  {
+    SchedulerParams params;
+    params.budget = 80;
+    params.postLoopOdtIters = iters;
+    return buildCanonicalSurface(chart, params);
+  };
+  const CanonicalSurface plain = run(0);
+  const CanonicalSurface first = run(1);
+  const CanonicalSurface second = run(1);
+  CHECK(plain.stats.inserted >= 1);
+  CHECK(first.stats.inserted == plain.stats.inserted);
+  CHECK(first.input.nodes.size() == plain.input.nodes.size());
+  CHECK(first.input.nodes == second.input.nodes && first.input.depth == second.input.depth);
+  CHECK(first.tin.ct.mesh.triangles.size() == second.tin.ct.mesh.triangles.size());
+  for (std::size_t i = 0; i < static_cast<std::size_t>(first.originalNodeCount); ++i)
+  {
+    CHECK(first.input.nodes[i] == baseIn.nodes[i]);
+    CHECK(first.input.depth[i] == baseIn.depth[i]);
+  }
+  bool moved = false;
+  for (std::size_t i = static_cast<std::size_t>(first.originalNodeCount); i < first.input.nodes.size(); ++i)
+  {
+    moved = moved || first.input.nodes[i] != plain.input.nodes[i];
+  }
+  CHECK(moved);
+  CHECK(constraintEdges(first.tin.ct) == constraintEdges(delaunayConstrained(baseIn.nodes, baseIn.constraints)));
+  const CdtLegality legal = cdtLegality(first.tin.ct);
+  CHECK(legal.inverted == 0 && legal.badIncidence == 0 && legal.nonDelaunay == 0 && legal.missingConstraints == 0);
+  const std::vector<double> levels = densifiedLevels(chart, DensifyParams{});
+  const std::vector<IsoLevel> isos =
+      densifyAdaptive(first.tin, chart.scaleX, DensifyParams{}, levels, landFaceMask(first.tin, chart));
+  const IsobathInvariantStats iso = checkIsobathInvariants(first.tin, chart, isos);
+  CHECK(iso.danglingInteriorEnds == 0);
+  CHECK(iso.isobathOnLand == 0);
+}
+
+// #232 lab slope-target controls: mode and weight flags reach the local QP, change settled free
+// heights from the default without moving originals or breaking brackets/#151 invariants.
+LL_TEST(insert_scheduler_slope_target_flags_change_settled_heights)
+{
+  const SparseChart chart = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");
+  const CdtInput baseIn = cdtInputFromChart(chart);
+  const auto run = [&chart](int mode, double weight)
+  {
+    SchedulerParams params;
+    params.budget = 40;
+    params.localRelax = true;
+    params.localRelaxChartBracket = true;
+    params.localRelaxQp = true;
+    params.slopeTargetMode = mode;
+    params.slopeWeight = weight;
+    return buildCanonicalSurface(chart, params);
+  };
+  const CanonicalSurface base = run(0, 2.0);
+  const CanonicalSurface harmonic = run(1, 2.0);
+  const CanonicalSurface noSlope = run(0, 0.0);
+  CHECK(base.stats.inserted >= 1);
+  const auto maxDepthDelta = [](const CanonicalSurface &a, const CanonicalSurface &b)
+  {
+    if (a.input.nodes.size() != b.input.nodes.size())
+    {
+      return 1e300;
+    }
+    double worst = 0.0;
+    for (std::size_t i = 0; i < a.input.depth.size(); ++i)
+    {
+      worst = std::max(worst, std::abs(a.input.depth[i] - b.input.depth[i]));
+    }
+    return worst;
+  };
+  CHECK(maxDepthDelta(base, harmonic) > 1e-8);
+  CHECK(maxDepthDelta(base, noSlope) > 1e-8);
+  for (const CanonicalSurface *s : {&base, &harmonic, &noSlope})
+  {
+    CHECK(s->stats.inserted >= 1);
+    for (std::size_t i = 0; i < static_cast<std::size_t>(s->originalNodeCount); ++i)
+    {
+      CHECK(s->input.nodes[i] == baseIn.nodes[i]);
+      CHECK(s->input.depth[i] == baseIn.depth[i]);
+    }
+    const std::vector<double> levels = densifiedLevels(chart, DensifyParams{});
+    const std::vector<IsoLevel> isos =
+        densifyAdaptive(s->tin, chart.scaleX, DensifyParams{}, levels, landFaceMask(s->tin, chart));
+    const IsobathInvariantStats iso = checkIsobathInvariants(s->tin, chart, isos);
+    CHECK(iso.danglingInteriorEnds == 0);
+    CHECK(iso.isobathOnLand == 0);
+  }
+}

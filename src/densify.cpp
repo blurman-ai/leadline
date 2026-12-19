@@ -381,6 +381,27 @@ void runScheduler(InsertScheduler &sched, const ChartEvidence &evidence, const S
 
 } // namespace
 
+namespace
+{
+
+// #232 lab relocation after the insertion loop: free vertices move, vertex count and constraints stay
+// unchanged, and the default (0 passes) does nothing.
+void applyPostLoopMeshMoves(const SparseChart &chart, const SchedulerParams &params, CanonicalSurface &out)
+{
+  if (params.postLoopOdtIters <= 0)
+  {
+    return;
+  }
+  const Quantizer quant = quantizerFromChart(chart);
+  CdtInput moved = out.input;
+  odtRelocateFreeVertices(moved, out.originalNodeCount, quant, params.postLoopOdtIters);
+  ConstrainedTriangulation ct = delaunayConstrained(moved.nodes, moved.constraints);
+  out.input = std::move(moved);
+  out.tin = buildTinField(std::move(ct), out.input.depth);
+}
+
+} // namespace
+
 CanonicalSurface buildCanonicalSurface(const SparseChart &chart, const SchedulerParams &params)
 {
   const CdtInput in = cdtInputFromChart(chart);
@@ -394,6 +415,7 @@ CanonicalSurface buildCanonicalSurface(const SparseChart &chart, const Scheduler
   out.stats = sched.stats();
   out.audit = sched.audit();
   assignCanonicalHeightEvidence(sched, out);
+  applyPostLoopMeshMoves(chart, params, out);
   return out;
 }
 

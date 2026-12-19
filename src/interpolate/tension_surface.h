@@ -12,6 +12,8 @@
 namespace leadline
 {
 
+class Quantizer;
+
 // Parameters for the dense ODT TIN + tensioned continuous-curvature spline surface (Smith & Wessel
 // 1990, Geophysics 55(3):293-305; Bobenko & Springborn 2007 cotangent Laplacian; Chen & Xu 2004 ODT).
 struct TensionSurfaceParams
@@ -115,6 +117,11 @@ struct TensionOdtCache
   int freeNodes = 0;
   int wallNodes = 0;
 };
+
+// Deterministic ODT/Lloyd relocation of free vertices only (indices >= origN); originals and constraints
+// stay fixed. Each pass reads one shared triangulation and accepts a move only inside the vertex star kernel
+// at an unoccupied grid point. Used by tension seeding and the #232 lab relocation test.
+void odtRelocateFreeVertices(CdtInput &io, int origN, const Quantizer &q, int iters);
 
 // Phase 1 of buildTensionSurface: seed water free vertices, run ODT relaxation, and build the
 // constrained Delaunay triangulation. Independent of PDE/geomorphology knobs so interactive callers

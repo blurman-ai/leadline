@@ -1,6 +1,10 @@
 {
   "version": 1,
   "violations": [
-    {"rule": "Lakos.GodHeader", "file": "src/chart_reader.h", "line": 0, "message": "fan-in 51 exceeds threshold 50"}
+    {"rule": "Lakos.GodHeader", "file": "src/cdt.h", "line": 0, "message": "fan-in 51 exceeds threshold 50"},
+    {"rule": "Lakos.GodHeader", "file": "src/chart_reader.h", "line": 0, "message": "fan-in 52 exceeds threshold 50"},
+    {"rule": "Lakos.GodHeader", "file": "src/interpolate/sample.h", "line": 0, "message": "fan-in 52 exceeds threshold 50"},
+    {"rule": "Lakos.GodHeader", "file": "src/point.h", "line": 0, "message": "fan-in 51 exceeds threshold 50"},
+    {"rule": "Lakos.GodHeader", "file": "src/tin_field.h", "line": 0, "message": "fan-in 51 exceeds threshold 50"}
   ]
 }

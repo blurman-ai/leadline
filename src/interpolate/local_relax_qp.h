@@ -52,10 +52,18 @@ struct LocalRelaxChartContext
   std::vector<double> cachedLt;        // lazy cache of attenuated L_t(v) per vertex (< 0 = uncomputed)
 };
 
+// Build inputs of the #216 chart context: chart rungs plus the #232 slope-target magnitude mode.
+struct LocalRelaxContextSpec
+{
+  const std::vector<double> *levels = nullptr;
+  int slopeTargetMode = 0;
+  LocalRelaxContextSpec(const std::vector<double> &rungs, int mode = 0) : levels(&rungs), slopeTargetMode(mode) {}
+};
+
 // Build the #216 chart context once from the initial chart TIN (before any Steiner insertions).
 [[nodiscard]] LocalRelaxChartContext buildLocalRelaxChartContext(const CdtInput &in, const TinField &baseTin,
                                                                  const SparseChart &chart, const Quantizer &quant,
-                                                                 const std::vector<double> &levels);
+                                                                 const LocalRelaxContextSpec &spec);
 
 // Bundled inputs for one #216 local QP relaxation call (keeps function arity <= 5).
 struct QpRelaxInputs

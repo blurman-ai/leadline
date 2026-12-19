@@ -57,8 +57,9 @@ LL_TEST(param_schema_round_trip_hash_is_stable)
   // off-by-default scheduler field (localSourceScale=false), moving the canonical hash only.
   // #228 added four off-by-default scheduler fields (placementLaw=0, placementAngleDeg=140,
   // placementAspect=4, placementGrade=0.5), and one off-by-default post-loop height field
-  // (postLoopHeightSolve=false), moving the canonical hash only.
-  CHECK(canonicalHash == "fd3d759cf45d9854");
+  // (postLoopHeightSolve=false), moving the canonical hash only. #232 added three off-by-default
+  // scheduler lab fields (slopeWeight=2, slopeTargetMode=0, postLoopOdtIters=0), moving the canonical hash.
+  CHECK(canonicalHash == "836ce9eeb95e5442");
   CHECK(leadline::SchedulerParams{}.budget == 4096);  // #191 allocation budget, not a surface-default flip
   CHECK(leadline::SchedulerParams{}.profileSpanning); // dean-strip evidence is part of canonical topology
   CHECK(tensionHash == "1ca5e29abb91d0cf");
@@ -173,6 +174,20 @@ LL_TEST(param_schema_cli_parser_consumes_values_and_negative_booleans)
       leadline::params::applySurfaceCliParam(params, "--sched-post-loop-height", &onText);
   CHECK(postOn.matched && postOn.ok && postOn.consumedValue);
   CHECK(params.scheduler.postLoopHeightSolve);
+
+  // #232 lab sensitivity flags.
+  const std::string swText = "0";
+  const leadline::params::CliParamResult sw =
+      leadline::params::applySurfaceCliParam(params, "--sched-slope-weight", &swText);
+  CHECK(sw.matched && sw.ok && sw.consumedValue && params.scheduler.slopeWeight == 0.0);
+  const std::string stText = "2";
+  const leadline::params::CliParamResult st =
+      leadline::params::applySurfaceCliParam(params, "--sched-slope-target-mode", &stText);
+  CHECK(st.matched && st.ok && st.consumedValue && params.scheduler.slopeTargetMode == 2);
+  const std::string odText = "1";
+  const leadline::params::CliParamResult od =
+      leadline::params::applySurfaceCliParam(params, "--sched-post-loop-odt-iters", &odText);
+  CHECK(od.matched && od.ok && od.consumedValue && params.scheduler.postLoopOdtIters == 1);
 }
 
 LL_TEST(param_schema_iso_header_carries_method_hash_and_version)
