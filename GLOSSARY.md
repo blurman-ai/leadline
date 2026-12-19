@@ -185,6 +185,28 @@ CLAUDE.md §1). Expands as new concepts emerge.
   plain harmonic elastic. *Smith & Wessel 1990 tensioned-spline energy (Geophysics 55(3):293-305),
   adapted to the 1-ring.*
 
+## C1 Clough–Tocher path (#229)
+
+- **C1 sector** — the connected fan of face corners around a TIN vertex joined through free
+  (non-constrained, non-wall) edges. One gradient is stored per sector, so the cubic macro-element
+  is C1 across free edges and may carry a normal-derivative jump (crease) across a constrained
+  source isobath. *Project construction; Clough & Tocher 1965; Kosinka & Cashman 2015.*
+- **Incenter split reduced CT** — the 3-split macro-element with split point at the triangle
+  incenter and generalized barycentric first/second-ring formulas (`buildMicrosGeneral`). Incenter
+  orthogonal projections onto all three edges lie inside the edges, so the zero-gradient baseline
+  is a convex combination of corner values and range-restricted gradients can remain inside the
+  face. *Clough & Tocher 1965; Farin 2002; Kosinka & Cashman 2015; Speleers 2010.*
+- **Range-restricted gradient contraction** — when a face's 30 Bézier control ordinates leave its
+  corner range, the sector gradients are contracted deterministically toward the zero-gradient
+  baseline until all ordinates lie in the face corner range; bounded control ordinates imply the
+  cubic patch lies in the corner range by the Bézier convex-hull property. *Schumaker & Speleers
+  2010, "Nonnegativity preserving macro-element interpolation of scattered data", CAGD
+  27(3):245–261.*
+- **C1 contouring** — analytic cubic roots on micro-patch edges; shared macro-edge roots use a
+  canonical Hermite cubic cache so neighboring faces emit identical crossings; faces touching an
+  exact-level TIN vertex use the P1 symbolic tie rule (#223). *Clough & Tocher 1965 edge-cubic
+  restriction; Edelsbrunner & Mücke 1990 symbolic perturbation for ties; #151 continuity rule.*
+
 ## Project
 
 - **Sparse-source trick** — extract coarse contours + sparse soundings from dense DTM (this is INPUT), set dense DTM aside as

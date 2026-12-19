@@ -3580,3 +3580,28 @@ promotion requires a new blind hold-out report and dated DECISIONS entry.
 **Old / new.** Old: product default `tension`, canonical scheduler centroid mode 0. New: unchanged.
 **Rollback:** drop experimental modes/flags if any #151 invariant fails, default/registered surface changes, or
 a blind hold-out shows regression vs mode 0.
+
+## 2026-12-19 — #229 C1 Clough–Tocher prototype: crease at source isobaths, exact contours, range-restricted gradients
+
+**Decision.** Add the opt-in `clough-tocher` surface path (`c1_surface` + `c1_contour`; per
+face-corner gradients with C1 free-edge sectors, tangent-zero on constrained source contours,
+independent normal derivatives across them; incenter-split reduced CT; range-restricted gradient
+contraction so all Bézier ordinates lie in the face corner range; analytic cubic contouring with
+canonical shared-edge roots and P1 exact-level tie handling). Cited public methods: Clough–Tocher
+(1965), Kosinka & Cashman (2015), Speleers (2010), and range-restricted gradients Schumaker &
+Speleers (2010), CAGD 27(3):245–261. `C1Surface` constants are geometric only (barycentric
+incenter weights, `1e-12` numerical tolerance, no per-chart constants). Product default remains
+`--surface tension`, scheduler default remains `mode 0`; `.iso` format and P1 contouring are
+untouched. Legacy centroid `cloughTocherAt` keeps its original formulas.
+
+**Evidence.** `backlog/glm/228/C1_ARM.md`: exact source-contour tangent ≤2.8e-14 and value error
+≤1.4e-7 m (floating on GR4), range overshoot ≤2.2e-10 m with zero strip-interval violations on
+59 k/111 k faces, deterministic unit tests, #151 `0/0` on masked products and unit fixture. #065
+free-edge folds are traced to the `geomorphDepthAt` wall/flat wrapper, not CT; C1 free-edge value
+jump ≤1.2e-7 m and gradient jump ≤6e-12. The #228 arms on C1 show a different JP44 forced-corner
+response: P1 mode 12/13 PASS crop (`0/42.05°`) while C1 mode 12/13 give `unexc50=5`, max
+`166.87°`; GR4 hidden 30 m (forced 0) preserves the P1 ordering. C1 x-ray GR4 is +188 unexcused;
+JP44 x-ray is −219 vs P1 baseline.
+
+**Rollback.** Remove the `clough-tocher` registry entry/flag and the `c1_surface`/`c1_contour`
+implementation; no default surface, scheduler law or `.iso` output changes on rollback.
