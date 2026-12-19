@@ -624,9 +624,9 @@ Stage4Mesh buildScheduledMesh(const SparseChart &heldChart, const StripBenchOpti
   {
     if (opts.c1CloughTocher)
     {
-      mesh.c1 = std::make_shared<C1Surface>(buildC1Surface(mesh.tin, opts.c1Variant, opts.c1ExactOppositeCubic,
-                                                           opts.c1MicroPairFix, opts.c1BridgeConstrained,
-                                                           opts.c1ExactHaloDepth));
+      mesh.c1 = std::make_shared<C1Surface>(
+          buildC1Surface(mesh.tin, C1SurfaceOptions{opts.c1Variant, opts.c1ExactOppositeCubic, opts.c1MicroPairFix,
+                                                    opts.c1BridgeConstrained, opts.c1ExactHaloDepth}));
     }
     return mesh;
   };

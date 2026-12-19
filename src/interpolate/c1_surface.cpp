@@ -921,13 +921,14 @@ std::vector<Sector> buildSectors(const TinField &tin, const Dcel &dcel, std::vec
   return sectors;
 }
 
-C1Surface buildC1Surface(const TinField &tin, int variant, bool exactOppositeCubic, bool microPairFix,
-                         bool bridgeConstrained, int exactHaloDepth)
+C1Surface buildC1Surface(const TinField &tin, const C1SurfaceOptions &options)
 {
+  const int variant = options.variant;
+  const bool bridgeConstrained = options.bridgeConstrained;
   C1Surface out;
-  out.exactHaloDepth = exactHaloDepth;
-  out.exactOppositeCubic = exactOppositeCubic;
-  out.microPairFix = microPairFix;
+  out.exactHaloDepth = options.exactHaloDepth;
+  out.exactOppositeCubic = options.exactOppositeCubic;
+  out.microPairFix = options.microPairFix;
   const std::size_t faces = tin.ct.mesh.triangles.size();
   if (faces == 0 || tin.ct.mesh.vertices.empty())
   {
@@ -948,6 +949,12 @@ C1Surface buildC1Surface(const TinField &tin, int variant, bool exactOppositeCub
   }
   out.contourEdges = countContourEdges(tin);
   return out;
+}
+
+C1Surface buildC1Surface(const TinField &tin, int variant, bool exactOppositeCubic, bool microPairFix,
+                         bool bridgeConstrained)
+{
+  return buildC1Surface(tin, C1SurfaceOptions{variant, exactOppositeCubic, microPairFix, bridgeConstrained, 0});
 }
 
 double cloughTocherSurfaceAt(const TinField &tin, const C1Surface &surface, int face, Point q)

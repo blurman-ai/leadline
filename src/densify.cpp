@@ -686,9 +686,9 @@ SurfaceBuild buildC1Entry(const SparseChart &chart, const SurfaceParams &params)
     out.heightEvidence = heights.heightEvidence;
     out.detail = "c1 tension inserted " + std::to_string(canonical.stats.inserted);
   }
-  out.c1 = std::make_shared<C1Surface>(buildC1Surface(out.tin, params.c1.variant, params.c1.exactOppositeCubic,
-                                                      params.c1.microPairFix, params.c1.bridgeConstrained,
-                                                      params.densify.c1ExactHaloDepth));
+  out.c1 = std::make_shared<C1Surface>(
+      buildC1Surface(out.tin, C1SurfaceOptions{params.c1.variant, params.c1.exactOppositeCubic, params.c1.microPairFix,
+                                               params.c1.bridgeConstrained, params.densify.c1ExactHaloDepth}));
   out.detail += c1DetailTail(*out.c1);
   sliceBuiltSurface(out, chart, params);
   return out;

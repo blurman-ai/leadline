@@ -43,9 +43,18 @@ struct C1Surface
 // microPairFix = sorted micro-patch crossings + single chord when a patch has two crossings;
 // bridgeConstrained = share one C1 sector across constrained edges with unequal endpoint depths;
 // exactHaloDepth = extend P1 symbolic contour from exact-level faces by N face-edge rings (#229 hallo).
+struct C1SurfaceOptions
+{
+  int variant = 0;
+  bool exactOppositeCubic = false;
+  bool microPairFix = false;
+  bool bridgeConstrained = false;
+  int exactHaloDepth = 0;
+};
+
+[[nodiscard]] C1Surface buildC1Surface(const TinField &tin, const C1SurfaceOptions &options);
 [[nodiscard]] C1Surface buildC1Surface(const TinField &tin, int variant = 0, bool exactOppositeCubic = false,
-                                       bool microPairFix = false, bool bridgeConstrained = false,
-                                       int exactHaloDepth = 0);
+                                       bool microPairFix = false, bool bridgeConstrained = false);
 
 [[nodiscard]] double cloughTocherSurfaceAt(const TinField &tin, const C1Surface &surface, int face, Point q);
 [[nodiscard]] std::array<double, 2> cloughTocherSurfaceGradAt(const TinField &tin, const C1Surface &surface, int face,

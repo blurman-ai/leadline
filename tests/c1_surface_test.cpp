@@ -275,8 +275,8 @@ LL_TEST(c1_surface_contours_are_deterministic_and_keep_151_invariants)
   CHECK(inv.danglingInteriorEnds == 0);
   CHECK(inv.isobathOnLand == 0);
 
-  const C1Surface haloA = buildC1Surface(tin, 0, false, false, false, 1);
-  const C1Surface haloB = buildC1Surface(tin, 0, false, false, false, 1);
+  const C1Surface haloA = buildC1Surface(tin, C1SurfaceOptions{0, false, false, false, 1});
+  const C1Surface haloB = buildC1Surface(tin, C1SurfaceOptions{0, false, false, false, 1});
   CHECK(haloA.cornerGrad == haloB.cornerGrad);
   CHECK(haloA.cornerGrad == a.cornerGrad);
   const IsoLevel hla = contourLevelC1(tin, haloA, 7.5);
@@ -312,7 +312,7 @@ LL_TEST(c1_exact_halo_matches_p1_on_near_level_forced_pocket)
 {
   const TinField tin = nearLevelPocketTin(true);
   const C1Surface base = buildC1Surface(tin, 0);
-  const C1Surface halo = buildC1Surface(tin, 0, false, false, false, 1);
+  const C1Surface halo = buildC1Surface(tin, C1SurfaceOptions{0, false, false, false, 1});
   CHECK(base.cornerGrad == halo.cornerGrad); // contour policy only: gradients untouched
   const IsoLevel p1 = contourLevel(tin, 10.0);
   const IsoLevel cubic = contourLevelC1(tin, base, 10.0);
@@ -346,7 +346,7 @@ LL_TEST(c1_exact_halo_negative_control_without_exact_faces_is_inert)
 {
   const TinField tin = nearLevelPocketTin(false);
   const IsoLevel base = contourLevelC1(tin, buildC1Surface(tin, 0), 10.0);
-  const IsoLevel halo = contourLevelC1(tin, buildC1Surface(tin, 0, false, false, false, 1), 10.0);
+  const IsoLevel halo = contourLevelC1(tin, buildC1Surface(tin, C1SurfaceOptions{0, false, false, false, 1}), 10.0);
   REQUIRE(!base.segs.empty());
   CHECK(sameLevel(base, halo)); // no exact-level face: the one-ring halo marks nothing
 }
