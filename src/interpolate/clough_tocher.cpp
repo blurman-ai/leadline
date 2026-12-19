@@ -76,8 +76,8 @@ std::array<double, 3> splitBary(const std::array<V2, 3> &u, const V2 &z)
 // weights w_i of Z generalise the centroid's 1/3 in the first/second ring (Kosinka & Cashman 2015;
 // Speleers 2010); the edge central ordinate uses the CTo orthoprojection condition (linear
 // cross-boundary normal derivative), which is C1 across every free macro edge.
-std::array<Micro, 3> buildMicrosAt(const std::array<V2, 3> &u, const std::array<double, 3> &f,
-                                   const std::array<std::array<double, 2>, 3> &g, const V2 &z)
+std::array<Micro, 3> buildMicrosGeneral(const std::array<V2, 3> &u, const std::array<double, 3> &f,
+                                        const std::array<std::array<double, 2>, 3> &g, const V2 &z)
 {
   const std::array<double, 3> w = splitBary(u, z);
   const double t01 = tang(f[0], g[0], u[0], u[1]);
@@ -105,7 +105,25 @@ std::array<Micro, 3> buildMicros(const std::array<V2, 3> &u, const std::array<do
                                  const std::array<std::array<double, 2>, 3> &g)
 {
   const V2 z = {(u[0].x + u[1].x + u[2].x) / 3.0, (u[0].y + u[1].y + u[2].y) / 3.0};
-  return buildMicrosAt(u, f, g, z);
+  const double t01 = tang(f[0], g[0], u[0], u[1]);
+  const double t10 = tang(f[1], g[1], u[1], u[0]);
+  const double t12 = tang(f[1], g[1], u[1], u[2]);
+  const double t21 = tang(f[2], g[2], u[2], u[1]);
+  const double t20 = tang(f[2], g[2], u[2], u[0]);
+  const double t02 = tang(f[0], g[0], u[0], u[2]);
+  const double i0 = (f[0] + t01 + t02) / 3.0;
+  const double i1 = (f[1] + t12 + t10) / 3.0;
+  const double i2 = (f[2] + t20 + t21) / 3.0;
+  const double c2 = centerC(projLambda(u[0], u[1], z), EdgeOrd{f[0], f[1], t01, t10, i0, i1});
+  const double c0 = centerC(projLambda(u[1], u[2], z), EdgeOrd{f[1], f[2], t12, t21, i1, i2});
+  const double c1 = centerC(projLambda(u[2], u[0], z), EdgeOrd{f[2], f[0], t20, t02, i2, i0});
+  const double j0 = (i0 + c2 + c1) / 3.0;
+  const double j1 = (i1 + c0 + c2) / 3.0;
+  const double j2 = (i2 + c1 + c0) / 3.0;
+  const double s = (j0 + j1 + j2) / 3.0;
+  return {{{u[0], u[1], z, {f[0], f[1], s, t01, i0, t10, i1, j0, j1, c2}},
+           {u[1], u[2], z, {f[1], f[2], s, t12, i1, t21, i2, j1, j2, c0}},
+           {u[2], u[0], z, {f[2], f[0], s, t20, i2, t02, i0, j2, j0, c1}}}};
 }
 
 // Incenter split point: orthogonal projections of the incenter onto all three edges lie inside the
@@ -127,7 +145,7 @@ V2 incenter(const std::array<V2, 3> &u)
 std::array<Micro, 3> buildMicrosIncenter(const std::array<V2, 3> &u, const std::array<double, 3> &f,
                                          const std::array<std::array<double, 2>, 3> &g)
 {
-  return buildMicrosAt(u, f, g, incenter(u));
+  return buildMicrosGeneral(u, f, g, incenter(u));
 }
 
 // Analytical gradient of cubic: ∂S/∂u·∇u + ∂S/∂v·∇v + ∂S/∂w·∇w (grid-units). ∇λ — constant.

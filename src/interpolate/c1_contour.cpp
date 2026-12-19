@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <map>
+#include <set>
 #include <utility>
 #include <vector>
 
@@ -22,7 +23,7 @@ constexpr double kTieRel = 1e-12;
 
 int localCorner(const Triangle &t, int v) { return t.a == v ? 0 : (t.b == v ? 1 : 2); }
 
-void accumulateLevelSides(const TinField &tin, double level, std::vector<char> &sides)
+void collectOffLevelSides(const TinField &tin, double level, std::vector<char> &sides)
 {
   for (const Triangle &t : tin.ct.mesh.triangles)
   {
@@ -45,39 +46,24 @@ void accumulateLevelSides(const TinField &tin, double level, std::vector<char> &
   }
 }
 
-std::vector<char> pinnedVertices(const TinField &tin)
+std::vector<char> symbolicSides(const TinField &tin, double level)
 {
-  std::vector<char> pinned(tin.depth.size(), 0);
+  const std::size_t n = tin.depth.size();
+  std::vector<char> sides(n, 0);
+  collectOffLevelSides(tin, level, sides);
+  std::vector<char> pinned(n, 0);
   for (const ConstraintSegment &c : tin.ct.constrained)
   {
     pinned[static_cast<std::size_t>(c.u)] = 1;
     pinned[static_cast<std::size_t>(c.v)] = 1;
   }
-  return pinned;
-}
-
-std::vector<double> effectiveDepths(const TinField &tin, double level)
-{
-  const std::size_t n = tin.depth.size();
-  std::vector<char> sides(n, 0);
-  accumulateLevelSides(tin, level, sides);
-  const std::vector<char> pinned = pinnedVertices(tin);
-  double maxAbs = 1.0;
-  for (const double z : tin.depth)
-  {
-    maxAbs = std::max(maxAbs, std::fabs(z));
-  }
-  const double delta = kTieRel * maxAbs;
-  std::vector<double> out = tin.depth;
+  std::vector<char> below(n, 0);
   for (std::size_t i = 0; i < n; ++i)
   {
-    if (tin.depth[i] == level)
-    {
-      const bool below = pinned[i] == 0 && sides[i] == 1;
-      out[i] = level + (below ? -delta : delta);
-    }
+    const bool touchesOnly = tin.depth[i] == level && pinned[i] == 0 && sides[i] == 1;
+    below[i] = static_cast<char>(tin.depth[i] < level || touchesOnly);
   }
-  return out;
+  return below;
 }
 
 double evalMicroCubic(const std::array<double, 10> &b, double u, double v, double w)
@@ -217,6 +203,56 @@ std::vector<double> cubicRoots(const std::array<double, 4> &c, double level)
   return dedupRoots(std::move(raw));
 }
 
+struct EndSide
+{
+  bool exact = false;
+  bool below = false;
+};
+
+std::vector<double> interiorRoots(const std::array<double, 4> &c, double level)
+{
+  std::vector<double> interior;
+  for (const double r : cubicRoots(c, level))
+  {
+    if (r > 1e-12 && r < 1.0 - 1e-12)
+    {
+      interior.push_back(r);
+    }
+  }
+  return interior;
+}
+
+void addEndpointTie(std::vector<double> &roots, EndSide s0, EndSide s1)
+{
+  constexpr double kTie = 1e-9;
+  if (s0.exact && s0.below != s1.below)
+  {
+    roots.push_back(kTie);
+  }
+  if (s1.exact && s1.below != s0.below)
+  {
+    roots.push_back(1.0 - kTie);
+  }
+}
+
+std::vector<double> edgeRoots(const std::array<double, 4> &c, double level, EndSide s0, EndSide s1)
+{
+  if (c[0] == level && c[1] == level && c[2] == level && c[3] == level)
+  {
+    return {};
+  }
+  if (s0.exact && s1.exact && s0.below != s1.below)
+  {
+    return {s0.below ? 1.0 - 1e-9 : 1e-9};
+  }
+  std::vector<double> roots = interiorRoots(c, level);
+  if (!(s0.exact && s1.exact))
+  {
+    addEndpointTie(roots, s0, s1);
+  }
+  return dedupRoots(std::move(roots));
+}
+
 struct EdgeEnd
 {
   double x = 0.0;
@@ -243,15 +279,62 @@ struct ContourCtx
 {
   const TinField &tin;
   const C1Surface &surface;
-  const std::vector<double> &eff;
+  const std::vector<char> &below;
   double level = 0.0;
   std::map<std::pair<int, int>, std::vector<double>> macroRoots;
   std::vector<bool> skip;
+  std::vector<char> faceExact;
+  std::set<std::pair<int, int>> p1Edges;
 };
+
+std::pair<int, int> edgeKey(int u, int v) { return {std::min(u, v), std::max(u, v)}; }
+
+std::vector<double> p1Roots(const ContourCtx &ctx, int cu, int cv)
+{
+  if (ctx.below[static_cast<std::size_t>(cu)] == ctx.below[static_cast<std::size_t>(cv)])
+  {
+    return {};
+  }
+  constexpr double kTieOffset = 1e-9;
+  const double zu = ctx.tin.depth[static_cast<std::size_t>(cu)];
+  const double zv = ctx.tin.depth[static_cast<std::size_t>(cv)];
+  double t = 0.0;
+  if (zu == zv)
+  {
+    t = ctx.below[static_cast<std::size_t>(cu)] != 0 ? 1.0 - kTieOffset : kTieOffset;
+  }
+  else
+  {
+    t = std::clamp((ctx.level - zu) / (zv - zu), kTieOffset, 1.0 - kTieOffset);
+  }
+  return {t};
+}
+
+void buildExactFaces(ContourCtx &ctx, const std::vector<double> &depths)
+{
+  ctx.faceExact.assign(ctx.tin.ct.mesh.triangles.size(), 0);
+  for (std::size_t f = 0; f < ctx.tin.ct.mesh.triangles.size(); ++f)
+  {
+    const Triangle &t = ctx.tin.ct.mesh.triangles[f];
+    const std::array<int, 3> idx = {t.a, t.b, t.c};
+    bool exact = false;
+    for (const int v : idx)
+    {
+      exact = exact || depths[static_cast<std::size_t>(v)] == ctx.level;
+    }
+    ctx.faceExact[f] = exact ? 1 : 0;
+    if (exact)
+    {
+      ctx.p1Edges.insert(edgeKey(t.a, t.b));
+      ctx.p1Edges.insert(edgeKey(t.b, t.c));
+      ctx.p1Edges.insert(edgeKey(t.c, t.a));
+    }
+  }
+}
 
 const std::vector<double> &macroEdgeRoots(ContourCtx &ctx, int face, int u, int v)
 {
-  const std::pair<int, int> key{std::min(u, v), std::max(u, v)};
+  const std::pair<int, int> key = edgeKey(u, v);
   const auto it = ctx.macroRoots.find(key);
   if (it != ctx.macroRoots.end())
   {
@@ -259,14 +342,22 @@ const std::vector<double> &macroEdgeRoots(ContourCtx &ctx, int face, int u, int 
   }
   const int cu = key.first;
   const int cv = key.second;
+  if (ctx.p1Edges.count(key) != 0)
+  {
+    return ctx.macroRoots.emplace(key, p1Roots(ctx, cu, cv)).first->second;
+  }
   const Triangle &t = ctx.tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
   const Point &pu = ctx.tin.ct.mesh.vertices[static_cast<std::size_t>(cu)];
   const Point &pv = ctx.tin.ct.mesh.vertices[static_cast<std::size_t>(cv)];
-  const EdgeEnd a{static_cast<double>(pu.x), static_cast<double>(pu.y), ctx.eff[static_cast<std::size_t>(cu)],
+  const double zu = ctx.tin.depth[static_cast<std::size_t>(cu)];
+  const double zv = ctx.tin.depth[static_cast<std::size_t>(cv)];
+  const EdgeEnd a{static_cast<double>(pu.x), static_cast<double>(pu.y), zu,
                   ctx.surface.cornerGrad[static_cast<std::size_t>(face) * 3 + localCorner(t, cu)]};
-  const EdgeEnd b{static_cast<double>(pv.x), static_cast<double>(pv.y), ctx.eff[static_cast<std::size_t>(cv)],
+  const EdgeEnd b{static_cast<double>(pv.x), static_cast<double>(pv.y), zv,
                   ctx.surface.cornerGrad[static_cast<std::size_t>(face) * 3 + localCorner(t, cv)]};
-  return ctx.macroRoots.emplace(key, cubicRoots(edgeControls(a, b), ctx.level)).first->second;
+  const EndSide s0{zu == ctx.level, ctx.below[static_cast<std::size_t>(cu)] != 0};
+  const EndSide s1{zv == ctx.level, ctx.below[static_cast<std::size_t>(cv)] != 0};
+  return ctx.macroRoots.emplace(key, edgeRoots(edgeControls(a, b), ctx.level, s0, s1)).first->second;
 }
 
 struct CrossingSink
@@ -353,10 +444,12 @@ void emitMicroSegments(const CloughTocherMicro &m, const std::vector<CrossingPoi
   }
 }
 
-std::vector<double> spokeRootValues(const CloughTocherMicro &micro, double level)
+std::vector<double> spokeRootValues(const CloughTocherMicro &micro, double level, EndSide startSide)
 {
   const std::array<double, 4> controls = {micro.ord[0], micro.ord[4], micro.ord[7], micro.ord[2]};
-  return cubicRoots(controls, level);
+  const double endValue = micro.ord[2];
+  EndSide endSide{endValue == level, endValue == level ? startSide.below : endValue < level};
+  return edgeRoots(controls, level, startSide, endSide);
 }
 
 struct FaceWork
@@ -378,13 +471,16 @@ FaceWork prepareFace(const ContourCtx &ctx, int face)
   {
     const Point &p = ctx.tin.ct.mesh.vertices[static_cast<std::size_t>(work.idx[i])];
     u[i] = {static_cast<double>(p.x), static_cast<double>(p.y)};
-    f[i] = ctx.eff[static_cast<std::size_t>(work.idx[i])];
+    f[i] = ctx.tin.depth[static_cast<std::size_t>(work.idx[i])];
     g[i] = ctx.surface.cornerGrad[static_cast<std::size_t>(face) * 3 + static_cast<int>(i)];
   }
   work.micros = cloughTocherMicros(u, f, g);
   for (int j = 0; j < 3; ++j)
   {
-    work.spokeRoots[static_cast<std::size_t>(j)] = spokeRootValues(work.micros[static_cast<std::size_t>(j)], ctx.level);
+    const std::size_t v = static_cast<std::size_t>(work.idx[static_cast<std::size_t>(j)]);
+    const EndSide start{ctx.tin.depth[v] == ctx.level, ctx.below[v] != 0};
+    work.spokeRoots[static_cast<std::size_t>(j)] =
+        spokeRootValues(work.micros[static_cast<std::size_t>(j)], ctx.level, start);
   }
   return work;
 }
@@ -416,10 +512,46 @@ std::vector<CrossingPoint> collectMicroCrossings(ContourCtx &ctx, int face, cons
   return cross;
 }
 
+std::array<double, 2> canonicalPoint(const TinField &tin, int u, int v, double t)
+{
+  const Point &pu = tin.ct.mesh.vertices[static_cast<std::size_t>(u)];
+  const Point &pv = tin.ct.mesh.vertices[static_cast<std::size_t>(v)];
+  return {static_cast<double>(pu.x) + t * static_cast<double>(pv.x - pu.x),
+          static_cast<double>(pu.y) + t * static_cast<double>(pv.y - pu.y)};
+}
+
+void contourExactFace(ContourCtx &ctx, int face, std::vector<IsoSeg> &out)
+{
+  const Triangle &t = ctx.tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
+  const std::array<int, 3> idx = {t.a, t.b, t.c};
+  std::vector<std::array<double, 2>> pts;
+  for (int k = 0; k < 3; ++k)
+  {
+    const int u = idx[static_cast<std::size_t>(k)];
+    const int v = idx[static_cast<std::size_t>((k + 1) % 3)];
+    const int cu = std::min(u, v);
+    const int cv = std::max(u, v);
+    const std::vector<double> roots = p1Roots(ctx, cu, cv);
+    for (const double r : roots)
+    {
+      pts.push_back(canonicalPoint(ctx.tin, cu, cv, r));
+    }
+  }
+  if (pts.size() == 2 && (pts[0][0] != pts[1][0] || pts[0][1] != pts[1][1]))
+  {
+    out.push_back(IsoSeg{pts[0][0], pts[0][1], pts[1][0], pts[1][1], face});
+  }
+}
+
 void contourFace(ContourCtx &ctx, int face, std::vector<IsoSeg> &out)
 {
   if (static_cast<std::size_t>(face) < ctx.skip.size() && ctx.skip[static_cast<std::size_t>(face)])
   {
+    return;
+  }
+  if (ctx.faceExact[static_cast<std::size_t>(face)] != 0)
+  {
+    contourExactFace(ctx, face, out);
     return;
   }
   const Triangle &t = ctx.tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
@@ -450,8 +582,9 @@ IsoLevel contourLevelC1(const TinField &tin, const C1Surface &surface, double le
   {
     return out;
   }
-  const std::vector<double> eff = effectiveDepths(tin, level);
-  ContourCtx ctx{tin, surface, eff, level, {}, skipFace};
+  const std::vector<char> below = symbolicSides(tin, level);
+  ContourCtx ctx{tin, surface, below, level, {}, skipFace, {}, {}};
+  buildExactFaces(ctx, tin.depth);
   out.segs.reserve(tin.ct.mesh.triangles.size() / 8 + 1);
   for (int f = 0; f < static_cast<int>(tin.ct.mesh.triangles.size()); ++f)
   {
