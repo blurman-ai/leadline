@@ -591,3 +591,17 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - Result: mode 12 narrow opt-in plateau fix (JP44 true check corner 74.68°→47.73°, CLI PASS) with no holdout
   aggregate win over mode 0; #232 separating verdict B primary (DDT flips reduce x-ray wrinkles at equal
   vertex count), A localized forced vertex, C/D not causal; next DDT-first + localized forced correction loop.
+
+## 2026-12-19 — #229 base C1 Clough–Tocher crop/full/x-ray quality diagnosis and opt-in fixes
+
+- Time: ~4 h including real-site probes, variant measurements, tests and documentation.
+- Iterations: exact-level opposite-edge root diagnosis on JP44 face 33256; micro-patch crossing pairing and
+  transverse-root sorting on GR3/GR4 product x-rays; constrained unequal-depth sector bridging; exact
+  edge-bound projection plus targeted per-corner range contraction (mode 1); controlled split/subdivision
+  probes; Release/Debug tests and lint.
+- Result: opt-in `--c1-exact-opposite-cubic --c1-micro-pair-fix --c1-bridge-constrained` and
+  `--c1-variant 1`; defaults/P1/C1 mode 0 unchanged. fix0 raises product x-ray unexcused vs P1 on JP44
+  (1477→1216) and GR3 (10817→9829), brings GR4 to 9513 (+15 vs P1, inside #231 floor), removes GR3 x-ray
+  `dangling_interior_ends=14` to 0/0, improves JP44 hidden crop mean/max and recon_br; GR4 h30 crop max and
+  recon_br residual traced to forced zero gradients at bent exact source-contour vertices. Report:
+  `backlog/glm/228/C1_BASE_QUALITY.md`.
