@@ -310,26 +310,107 @@ std::vector<double> p1Roots(const ContourCtx &ctx, int cu, int cv)
   return {t};
 }
 
-void buildExactFaces(ContourCtx &ctx, const std::vector<double> &depths)
+void markExactFaces(ContourCtx &ctx, const std::vector<double> &depths)
 {
-  ctx.faceExact.assign(ctx.tin.ct.mesh.triangles.size(), 0);
-  for (std::size_t f = 0; f < ctx.tin.ct.mesh.triangles.size(); ++f)
+  const std::size_t nf = ctx.tin.ct.mesh.triangles.size();
+  ctx.faceExact.assign(nf, 0);
+  for (std::size_t f = 0; f < nf; ++f)
   {
     const Triangle &t = ctx.tin.ct.mesh.triangles[f];
-    const std::array<int, 3> idx = {t.a, t.b, t.c};
     bool exact = false;
-    for (const int v : idx)
+    for (const int v : {t.a, t.b, t.c})
     {
       exact = exact || depths[static_cast<std::size_t>(v)] == ctx.level;
     }
     ctx.faceExact[f] = exact ? 1 : 0;
-    if (exact)
+  }
+}
+
+void collectEdgeFaces(const TinField &tin, std::map<std::pair<int, int>, std::vector<int>> &edgeFaces)
+{
+  for (std::size_t f = 0; f < tin.ct.mesh.triangles.size(); ++f)
+  {
+    const Triangle &t = tin.ct.mesh.triangles[f];
+    edgeFaces[edgeKey(t.a, t.b)].push_back(static_cast<int>(f));
+    edgeFaces[edgeKey(t.b, t.c)].push_back(static_cast<int>(f));
+    edgeFaces[edgeKey(t.c, t.a)].push_back(static_cast<int>(f));
+  }
+}
+
+std::vector<int> exactFrontier(const ContourCtx &ctx)
+{
+  std::vector<int> frontier;
+  for (std::size_t f = 0; f < ctx.faceExact.size(); ++f)
+  {
+    if (ctx.faceExact[f] != 0)
     {
-      ctx.p1Edges.insert(edgeKey(t.a, t.b));
-      ctx.p1Edges.insert(edgeKey(t.b, t.c));
-      ctx.p1Edges.insert(edgeKey(t.c, t.a));
+      frontier.push_back(static_cast<int>(f));
     }
   }
+  return frontier;
+}
+
+std::vector<int> growHaloOnce(ContourCtx &ctx, const std::map<std::pair<int, int>, std::vector<int>> &edgeFaces,
+                              const std::vector<int> &frontier)
+{
+  std::vector<int> next;
+  for (const int f : frontier)
+  {
+    const Triangle &t = ctx.tin.ct.mesh.triangles[static_cast<std::size_t>(f)];
+    const std::pair<int, int> keys[3] = {edgeKey(t.a, t.b), edgeKey(t.b, t.c), edgeKey(t.c, t.a)};
+    for (const auto &key : keys)
+    {
+      for (const int g : edgeFaces.at(key))
+      {
+        if (ctx.faceExact[static_cast<std::size_t>(g)] == 0)
+        {
+          ctx.faceExact[static_cast<std::size_t>(g)] = 1;
+          next.push_back(g);
+        }
+      }
+    }
+  }
+  return next;
+}
+
+void expandExactHalo(ContourCtx &ctx, int rings)
+{
+  if (rings <= 0 || ctx.tin.ct.mesh.triangles.empty())
+  {
+    return;
+  }
+  std::map<std::pair<int, int>, std::vector<int>> edgeFaces;
+  collectEdgeFaces(ctx.tin, edgeFaces);
+  std::vector<int> frontier = exactFrontier(ctx);
+  for (int ring = 0; ring < rings && !frontier.empty(); ++ring)
+  {
+    frontier = growHaloOnce(ctx, edgeFaces, frontier);
+  }
+}
+
+void collectP1Edges(ContourCtx &ctx)
+{
+  for (std::size_t f = 0; f < ctx.tin.ct.mesh.triangles.size(); ++f)
+  {
+    if (ctx.faceExact[f] == 0)
+    {
+      continue;
+    }
+    const Triangle &t = ctx.tin.ct.mesh.triangles[f];
+    ctx.p1Edges.insert(edgeKey(t.a, t.b));
+    ctx.p1Edges.insert(edgeKey(t.b, t.c));
+    ctx.p1Edges.insert(edgeKey(t.c, t.a));
+  }
+}
+
+void buildExactFaces(ContourCtx &ctx, const std::vector<double> &depths)
+{
+  markExactFaces(ctx, depths);
+  if (ctx.surface.exactHaloDepth > 0)
+  {
+    expandExactHalo(ctx, ctx.surface.exactHaloDepth);
+  }
+  collectP1Edges(ctx);
 }
 
 const std::vector<double> &macroEdgeRoots(ContourCtx &ctx, int face, int u, int v)

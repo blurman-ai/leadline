@@ -1356,6 +1356,7 @@ void configureHoldoutOptions(const Args &args, const SparseChart &chart, StripBe
   opts.exactLevelEdges = args.exactLevelEdges;
   opts.schedulerParams = schedulerParamsFromArgs(args);
   opts.curvedSourceIsobaths = args.surface.densify.curvedSourceIsobaths;
+  opts.c1ExactHaloDepth = args.surface.densify.c1ExactHaloDepth;
   opts.curveChordControl = args.curveChordControl;
   const surface::SurfaceMethod method = benchSurfaceMethod(args.variant);
   if (canonicalTopologyControl(args.variant))

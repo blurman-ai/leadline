@@ -274,4 +274,79 @@ LL_TEST(c1_surface_contours_are_deterministic_and_keep_151_invariants)
   const IsobathInvariantStats inv = checkIsobathInvariants(tin, chart, isos);
   CHECK(inv.danglingInteriorEnds == 0);
   CHECK(inv.isobathOnLand == 0);
+
+  const C1Surface haloA = buildC1Surface(tin, 1);
+  const C1Surface haloB = buildC1Surface(tin, 1);
+  CHECK(haloA.cornerGrad == haloB.cornerGrad);
+  CHECK(haloA.cornerGrad == a.cornerGrad);
+  const IsoLevel hla = contourLevelC1(tin, haloA, 7.5);
+  const IsoLevel hlb = contourLevelC1(tin, haloB, 7.5);
+  CHECK(sameLevel(hla, hlb));
+  std::vector<IsoLevel> haloIsos;
+  for (const double level : levels)
+  {
+    haloIsos.push_back(contourLevelC1(tin, haloA, level, {}));
+  }
+  const IsobathInvariantStats haloInv = checkIsobathInvariants(tin, chart, haloIsos);
+  CHECK(haloInv.danglingInteriorEnds == 0);
+  CHECK(haloInv.isobathOnLand == 0);
+}
+
+namespace
+{
+
+// #229 plateau fix fixture: exact-level vertex E=(0,1000,10); near-level free P=(333,333,9.99);
+// above Q=(0,0,12) and R=(1000,0,11). Delaunay gives exact faces P-E-Q and P-R-E around the
+// non-exact face P-Q-R, whose P-Q and P-R edges are P1-tied by the two exact neighbours.
+TinField nearLevelPocketTin(bool withExact)
+{
+  const std::vector<Point> points = {Point{0, 1000}, Point{0, 0}, Point{1000, 0}, Point{333, 333}};
+  const std::vector<double> depth = {withExact ? 10.0 : 10.5, 12.0, 11.0, 9.99};
+  const ConstrainedTriangulation ct = delaunayConstrained(points, {});
+  return buildTinField(ct, depth);
+}
+
+} // namespace
+
+LL_TEST(c1_exact_halo_matches_p1_on_near_level_forced_pocket)
+{
+  const TinField tin = nearLevelPocketTin(true);
+  const C1Surface base = buildC1Surface(tin, 0);
+  const C1Surface halo = buildC1Surface(tin, 1);
+  CHECK(base.cornerGrad == halo.cornerGrad); // contour policy only: gradients untouched
+  const IsoLevel p1 = contourLevel(tin, 10.0);
+  const IsoLevel cubic = contourLevelC1(tin, base, 10.0);
+  const IsoLevel fixed = contourLevelC1(tin, halo, 10.0);
+  REQUIRE(p1.segs.size() == 3);
+  // Default C1: the non-exact neighbour mixes P1 macro-edge roots near P with a distant cubic spoke
+  // root, splitting the P-Q-R segment into two segments with an interior apex.
+  REQUIRE(cubic.segs.size() == 4);
+  int nonExactCorners = 0;
+  for (const IsoSeg &s : cubic.segs)
+  {
+    const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(s.face)];
+    const bool exact = tin.depth[static_cast<std::size_t>(t.a)] == 10.0 ||
+                       tin.depth[static_cast<std::size_t>(t.b)] == 10.0 ||
+                       tin.depth[static_cast<std::size_t>(t.c)] == 10.0;
+    nonExactCorners += exact ? 0 : 1;
+  }
+  CHECK(nonExactCorners == 2);
+  // Opt-in one-ring halo: the same face uses the P1 symbolic contour and matches contourLevel exactly.
+  CHECK(fixed.segs.size() == p1.segs.size());
+  for (std::size_t i = 0; i < p1.segs.size(); ++i)
+  {
+    const IsoSeg &a = p1.segs[i];
+    const IsoSeg &b = fixed.segs[i];
+    CHECK(a.ax == b.ax && a.ay == b.ay && a.bx == b.bx && a.by == b.by && a.face == b.face);
+  }
+  CHECK(sameLevel(contourLevelC1(tin, halo, 10.0), fixed));
+}
+
+LL_TEST(c1_exact_halo_negative_control_without_exact_faces_is_inert)
+{
+  const TinField tin = nearLevelPocketTin(false);
+  const IsoLevel base = contourLevelC1(tin, buildC1Surface(tin, 0), 10.0);
+  const IsoLevel halo = contourLevelC1(tin, buildC1Surface(tin, 1), 10.0);
+  REQUIRE(!base.segs.empty());
+  CHECK(sameLevel(base, halo)); // no exact-level face: the one-ring halo marks nothing
 }

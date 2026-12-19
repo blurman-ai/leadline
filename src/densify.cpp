@@ -679,7 +679,7 @@ SurfaceBuild buildC1Entry(const SparseChart &chart, const SurfaceParams &params)
     out.heightEvidence = heights.heightEvidence;
     out.detail = "c1 tension inserted " + std::to_string(canonical.stats.inserted);
   }
-  out.c1 = std::make_shared<C1Surface>(buildC1Surface(out.tin));
+  out.c1 = std::make_shared<C1Surface>(buildC1Surface(out.tin, params.densify.c1ExactHaloDepth));
   out.detail += ", contour-edges " + std::to_string(out.c1->contourEdges) + ", range-ring " +
                 std::to_string(out.c1->initialRingingFaces) + ", range-iter " +
                 std::to_string(out.c1->rangeIterations) + ", range-over " +

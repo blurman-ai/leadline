@@ -631,9 +631,10 @@ int countContourEdges(const TinField &tin)
 
 } // namespace
 
-C1Surface buildC1Surface(const TinField &tin)
+C1Surface buildC1Surface(const TinField &tin, int exactHaloDepth)
 {
   C1Surface out;
+  out.exactHaloDepth = exactHaloDepth;
   const std::size_t faces = tin.ct.mesh.triangles.size();
   if (faces == 0 || tin.ct.mesh.vertices.empty())
   {

@@ -59,11 +59,12 @@ LL_TEST(param_schema_round_trip_hash_is_stable)
   // placementAspect=4, placementGrade=0.5), and one off-by-default post-loop height field
   // (postLoopHeightSolve=false), moving the canonical hash only. #232 added three off-by-default
   // scheduler lab fields (slopeWeight=2, slopeTargetMode=0, postLoopOdtIters=0), then one more
-  // (correctionLoopMode=0), moving the canonical hash only each time.
-  CHECK(canonicalHash == "203bb39bc809049b");
+  // (correctionLoopMode=0), moving the canonical hash only each time. #229 added one off-by-default
+  // densify field (c1ExactHaloDepth=0), moving both hashes with the declared parameter set alone.
+  CHECK(canonicalHash == "cbc346a2f314f411");
   CHECK(leadline::SchedulerParams{}.budget == 4096);  // #191 allocation budget, not a surface-default flip
   CHECK(leadline::SchedulerParams{}.profileSpanning); // dean-strip evidence is part of canonical topology
-  CHECK(tensionHash == "1ca5e29abb91d0cf");
+  CHECK(tensionHash == "ffeb76baf926b115");
   CHECK(canonicalHash ==
         leadline::params::canonicalSurfaceParamsHash(leadline::surface::SurfaceMethod::Canonical, params));
 
@@ -193,6 +194,20 @@ LL_TEST(param_schema_cli_parser_consumes_values_and_negative_booleans)
   const leadline::params::CliParamResult cl =
       leadline::params::applySurfaceCliParam(params, "--sched-correction-loop", &clText);
   CHECK(cl.matched && cl.ok && cl.consumedValue && params.scheduler.correctionLoopMode == 2);
+
+  // #229 plateau fix: opt-in one-ring C1 exact-level contour halo (0 default, 1 max).
+  const std::string haloOnText = "1";
+  const leadline::params::CliParamResult haloOn =
+      leadline::params::applySurfaceCliParam(params, "--c1-exact-halo", &haloOnText);
+  CHECK(haloOn.matched && haloOn.ok && haloOn.consumedValue && params.densify.c1ExactHaloDepth == 1);
+  const std::string haloOffText = "0";
+  const leadline::params::CliParamResult haloOff =
+      leadline::params::applySurfaceCliParam(params, "--c1-exact-halo", &haloOffText);
+  CHECK(haloOff.matched && haloOff.ok && haloOff.consumedValue && params.densify.c1ExactHaloDepth == 0);
+  const std::string haloBadText = "2";
+  const leadline::params::CliParamResult haloBad =
+      leadline::params::applySurfaceCliParam(params, "--c1-exact-halo", &haloBadText);
+  CHECK(haloBad.matched && !haloBad.ok && params.densify.c1ExactHaloDepth == 0);
 }
 
 LL_TEST(param_schema_iso_header_carries_method_hash_and_version)

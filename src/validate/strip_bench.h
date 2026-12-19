@@ -128,6 +128,7 @@ struct StripBenchOptions
   bool curvedSourceIsobaths = false;  // #231 EXPERIMENTAL: curve the THINNED chart (DensifyParams flag)
   bool curveChordControl = false;     // #231 lab control: same new vertices, placed on the straight chord
   bool c1CloughTocher = false;        // #229 opt-in: crease-aware C1 surface contours on the scheduler mesh
+  int c1ExactHaloDepth = 0;           // #229 plateau fix: exact-level P1 contour face-ring halo
 };
 
 struct StripBenchResult

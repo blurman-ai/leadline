@@ -22,9 +22,10 @@ struct C1Surface
   int rangeIterations = 0;
   double initialWorstOvershootM = 0.0;
   double finalWorstOvershootM = 0.0;
+  int exactHaloDepth = 0; // experimental: extend P1 symbolic contour from exact-level faces by N face rings
 };
 
-[[nodiscard]] C1Surface buildC1Surface(const TinField &tin);
+[[nodiscard]] C1Surface buildC1Surface(const TinField &tin, int exactHaloDepth = 0);
 
 [[nodiscard]] double cloughTocherSurfaceAt(const TinField &tin, const C1Surface &surface, int face, Point q);
 [[nodiscard]] std::array<double, 2> cloughTocherSurfaceGradAt(const TinField &tin, const C1Surface &surface, int face,

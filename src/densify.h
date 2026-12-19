@@ -37,6 +37,10 @@ struct DensifyParams
   // vertices before building the surface (chart_curve.h). Suspect it first if an artefact appears near a
   // source isobath in a run with it on.
   bool curvedSourceIsobaths = false;
+  // EXPERIMENTAL opt-in (#229 plateau fix): extend the P1 symbolic contour from exact-level TIN faces
+  // to N face-edge rings around them in contourLevelC1, so a non-exact face sharing P1-tied edges does
+  // not mix P1 edge roots with interior cubic roots. 0 keeps the frozen C1 behaviour.
+  int c1ExactHaloDepth = 0;
 };
 
 // Product surface methods reachable through one registry. The default is the method the last #161
