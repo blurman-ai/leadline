@@ -569,3 +569,15 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - Result: opt-in `--sched-placement-law 11` in worktree, default mode 0 and post-loop flag unchanged; removes most
   of the intrinsic GR4 h100 mode-9 loss (BR 95.311→93.538 vs 93.368) with parity/slight plus on GR4 h30/JP44 and
   x-ray deltas inside the #231 floor; no promotion. Details in `backlog/glm/228/STRIP_PLACEMENT.md`.
+
+## 2026-12-19 — #232 forced insertion iteration at exact-level plateau corners (mode 12)
+
+- Time: about 3 h including geometry diagnosis, position sweeps, scheduler poll arm, tests and re-measurement.
+- Iterations: exact mode-10 corner geometry at check/W9 and the residual 47.95 crop crossing; fixed-fraction
+  trigger replaced by live local exact-level turn >50° with chart-TIN neighbour guard; placement changed to
+  chart-scale `h_base` on the above-side plateau-face angle bisector through a mesh-global poll source;
+  positive/negative tests, GR4 hidden/x-ray and JP44 hidden re-measurements; merged as mode 12 next to the
+  existing mode-11 near-source placement arm.
+- Result: opt-in `--sched-placement-law 12` in worktree, modes 0–11 byte-identical, JP44 hidden check true
+  turn 47.73°, W9 39.78°, crop maxTurn10 42.05°, unexc50 0, loops 0, `recon_br` 144.221/519.584; full report
+  in `backlog/glm/228/FORCED_232_ITER.md`; no default promotion.
