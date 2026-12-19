@@ -1521,6 +1521,11 @@ int main(int argc, char **argv)
       std::fprintf(
           stderr, "XB holdout_iso comps=%zu tiny=%d turn_deg=%.2f ref_comps=%zu ref_tiny=%d ref_turn_deg=%.2f\n",
           reconIso.components, reconIso.tiny, reconIso.meanTurnDeg, refIso.components, refIso.tiny, refIso.meanTurnDeg);
+      if (bench.schedulerStats.has_value())
+      {
+        std::fprintf(stderr, "XB holdout_sched inserted=%d forced=%d\n", bench.schedulerStats->inserted,
+                     bench.schedulerStats->insertedForced);
+      }
       if (!args.holdoutPlotPath.empty())
       {
         writeHoldoutPlot(args.holdoutPlotPath, coarse, mesh, bench, args.variant, args.plotCenterX, args.plotCenterY);

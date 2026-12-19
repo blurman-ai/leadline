@@ -1,0 +1,20 @@
+XB axes objective=shape(hidden_isobath,iso_eye,flat_census) guard=rmse(tripwire=+2%,stratified) rule=shape_first
+XB surface method=canonical detail=inserted 4096: coarse-topo 3965, hormann-topo 31, pocket-topo 100, tension-heights nonP1 3358/4096, coplanar-p1 738, closedct 16/100, clamps 781/0, wall-nodes 3268, hinge-rel 0, height-src dean 3963/coarse-p1 2/hormann 31/closed-pocket 100
+XB pair=/home/localadm/projects/leadline/data-local/crossband_typed_194/JP44MONC.chart->/home/localadm/projects/leadline/data-local/crossband_typed_194/JP54MOND.chart variant=canonical levels=6 absent_iso=0
+XB surf nodes=21847 originals=17751 growth=1.231 wall_s=1.82
+XB flat faces=13725 total=43618
+XB snd n=0 in_hull=0 mean_abs=nan rmse=nan p95_abs=nan p95_over=nan max_over=nan
+XB snd_bracketed n=0 mean_abs=nan rmse=nan p95_over=nan
+XB snd_unbracketed n=0 mean_abs=nan
+XB depare_clamp n=0 n_in=0 rmse_raw=0.000 rmse_clamped=0.000 lifts=0 ceilings=0 p95_over_raw=0.000 p95_over_clamped=0.000
+XB guard affected_m=150 affected_n=0 affected_rmse=nan unaffected_n=0 unaffected_rmse=nan
+XB records n=0 path=backlog/glm/228/holdout_mode12/JP44MONC__JP54MOND.mode0.records.tsv
+XB truth_iso_pos scope=all n=0 mean_m=0.0 p50_m=0.0 p95_m=0.0
+XB truth_iso_pos scope=affected150 n=0 mean_m=0.0 p50_m=0.0 p95_m=0.0
+XB truth_iso scope=all n=0 mean_abs=0.000 bias=0.000 horiz_mean=0.0 horiz_p50=0.0 horiz_p95=0.0
+XB truth_iso scope=affected150 n=0 mean_abs=0.000 bias=0.000 horiz_mean=0.0 horiz_p50=0.0 horiz_p95=0.0
+XB holdout level=5.0 l1=2.0 l2=10.0 strip=1 reach_m=5358.5 ref_sample_n=7476 ref_sample_hash=2e67f5b9749644f4 recon_br_n=5878 recon_br_mean=118.262 recon_br_p95=463.894 recon_un_n=4134 recon_un_mean=260.235 ref_br_n=7476 ref_br_mean=95.197 ref_br_p95=300.591 steiner=4096 oracle_n=0 oracle_skipped=0 oracle_spacing_m=0.000 oracle_depth=0.000000
+XB holdout_iso comps=17 tiny=0 turn_deg=28.24 ref_comps=74 ref_tiny=0 ref_turn_deg=11.52
+XB holdout_sched inserted=4096 forced=0
+XB holdout_plot path=backlog/glm/228/holdout_mode12/JP44MONC__JP54MOND.mode0.plot
+TIME wall=3.51 rss=77516
