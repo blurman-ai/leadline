@@ -62,6 +62,10 @@ Observation versus explanation for session 2: the empty answers and the absence 
 observations. That it failed because it ran in a foreign project is a plausible cause, not established
 (its tool calls are not visible from here).
 
+The research branch `glm/227-normals` was deleted on 2026-12-19 at the author's request: its history
+held about 350 MB of `.iso` outputs. Everything it carried is in `master` (squash commit `36d1583`);
+its commit hashes below are historical.
+
 ## 4. Evidence
 
 ### 4.1 Instrument: the cross-strip Hermite meter (chart-only)
