@@ -213,6 +213,10 @@ LL_TEST(param_schema_cli_parser_consumes_values_and_negative_booleans)
   const leadline::params::CliParamResult haloBad =
       leadline::params::applySurfaceCliParam(params, "--c1-exact-halo", &haloBadText);
   CHECK(haloBad.matched && !haloBad.ok && params.densify.c1ExactHaloDepth == 0);
+  const std::string clText3 = "4";
+  const leadline::params::CliParamResult cl3 =
+      leadline::params::applySurfaceCliParam(params, "--sched-correction-loop", &clText3);
+  CHECK(cl3.matched && cl3.ok && cl3.consumedValue && params.scheduler.correctionLoopMode == 4);
 }
 
 LL_TEST(param_schema_iso_header_carries_method_hash_and_version)

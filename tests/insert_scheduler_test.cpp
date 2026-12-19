@@ -2885,3 +2885,145 @@ LL_TEST(correction_loop_restricted_real_fixture_budget_brackets_and_invariants)
   CHECK(iso.isobathOnLand == 0);
   CHECK(constraintEdges(first.tin.ct) == constraintEdges(delaunayConstrained(baseIn.nodes, baseIn.constraints)));
 }
+
+// #232 mode 4: chart-TIN slice break trigger, thin-owner gate, finer cavity-overlap lattice, old
+// neighbour stop rule and local chart-rung bracket. The synthetic 4-face mesh has a sharp free-edge
+// contour kink (turn > 50 deg) and a very thin owner fan; the first three break sites are rejected
+// by the stop rule except the third, which places one strictly interior forced vertex. The arm is
+// deterministic and keeps originals exact, CCW faces, equal vertex count and the bound bracket.
+LL_TEST(correction_loop_mode4_slice_forced_trigger_placement_and_stop_rule)
+{
+  CdtInput in;
+  in.nodes = {Point{0, 0}, Point{1000, 0}, Point{1000, 200}, Point{0, 200}, Point{10, 5}};
+  in.depth = {0.0, 10.0, 10.0, 5.0, 10.0};
+  in.wallNode = {false, false, false, false, false};
+  SparseChart chart;
+  chart.scaleX = 1.0;
+  chart.scaleY = 1.0;
+  chart.contours.push_back(Contour{0.0, {}});
+  chart.contours.push_back(Contour{10.0, {}});
+  const Quantizer quant(1.0, 1.0, 0.0, 0.0);
+  const LiveCdt live(in);
+  std::vector<bool> skipFace;
+  const std::vector<double> levels{0.0, 10.0};
+  const SliceSiteQuery query{live, quant, levels, skipFace};
+  const std::vector<CorrectionSite> first = selectSliceCorrectionSites(query, 4);
+  const std::vector<CorrectionSite> second = selectSliceCorrectionSites(query, 4);
+  REQUIRE(first.size() == 4);
+  for (std::size_t i = 0; i < first.size(); ++i)
+  {
+    CHECK(first[i].x == second[i].x && first[i].y == second[i].y);
+    CHECK(first[i].level == second[i].level && first[i].turn == second[i].turn);
+  }
+  CHECK(first[0].turn > 50.0 && first[0].turn >= first[1].turn);
+  const int owner = findCorrectionSliceOwner(live, quant, first[2]);
+  REQUIRE(owner >= 0);
+  const std::optional<CorrectionForcedChoice> choice = chooseSliceForcedPoint(live, quant, owner);
+  REQUIRE(choice.has_value());
+  const P1Triangle tri = live.faceP1(owner);
+  CHECK(strictlyInsideTriangle(tri.a, tri.b, tri.c, choice->point));
+  CHECK(choice->destroyed > 0.0);
+  CHECK(choice->ownerMinDeg < 30.0 || choice->ownerMaxDeg > 120.0);
+  CHECK(!chooseSliceForcedPoint(live, quant, findCorrectionSliceOwner(live, quant, first[0])).has_value());
+  CHECK(!chooseSliceForcedPoint(live, quant, findCorrectionSliceOwner(live, quant, first[1])).has_value());
+
+  const auto run = [&]()
+  {
+    SchedulerParams params;
+    params.budget = 384;
+    params.profileSpanning = false;
+    params.localRelax = false;
+    params.correctionLoopMode = 4;
+    auto sched = std::make_unique<InsertScheduler>(in, std::vector<EvidenceSource>{}, chart, params);
+    sched->run();
+    return sched;
+  };
+  std::unique_ptr<InsertScheduler> a = run();
+  std::unique_ptr<InsertScheduler> b = run();
+  const SchedulerStats &st = a->stats();
+  CHECK(st.correction.flips == 0);
+  CHECK(st.correction.sites == 3);
+  CHECK(st.correction.forced == 1);
+  CHECK(st.correction.rejected == 2);
+  CHECK(st.correction.added == 1);
+  CHECK(st.correction.removed == 0);
+  CHECK(st.inserted == 1);
+  CHECK(st.insertedForced == 1);
+  CHECK(sameAudit(a->audit(), b->audit()));
+  CHECK(a->input().nodes == b->input().nodes && a->input().depth == b->input().depth);
+  CHECK(a->input().nodes.size() == in.nodes.size() + 1);
+  CHECK(a->input().nodes.back() == choice->point);
+  for (std::size_t i = 0; i < in.nodes.size(); ++i)
+  {
+    CHECK(a->input().nodes[i] == in.nodes[i]);
+    CHECK(a->input().depth[i] == in.depth[i]);
+  }
+  const TinField tin = a->tin();
+  for (const Triangle &t : tin.ct.mesh.triangles)
+  {
+    CHECK(orient2d(tin.ct.mesh.vertices[static_cast<std::size_t>(t.a)],
+                   tin.ct.mesh.vertices[static_cast<std::size_t>(t.b)],
+                   tin.ct.mesh.vertices[static_cast<std::size_t>(t.c)]) > 0);
+  }
+  const double z = a->input().depth.back();
+  const double eps = strip_detail::kBracketEps * 10.0;
+  CHECK(std::abs(z - first[2].level) < 1e-12);
+  CHECK(z > 0.0 && z < 10.0);
+  const AuditRow *forcedRow = nullptr;
+  for (const AuditRow &r : a->audit())
+  {
+    if (r.event == AuditEvent::Inserted)
+    {
+      forcedRow = &r;
+    }
+  }
+  REQUIRE(forcedRow != nullptr);
+  CHECK(std::abs(forcedRow->bracketLo - eps) < 1e-9);
+  CHECK(std::abs(forcedRow->bracketHi - (10.0 - eps)) < 1e-9);
+  CHECK(z >= forcedRow->bracketLo && z <= forcedRow->bracketHi);
+}
+
+// #232 mode 4 on the real ENC fixture: deterministic selection/audit/TIN, equal budget vertex count,
+// exact originals and constraints, height brackets, CCW legality and #151 invariants.
+LL_TEST(correction_loop_mode4_real_fixture_invariants)
+{
+  const SparseChart chart = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");
+  const CdtInput baseIn = cdtInputFromChart(chart);
+  const auto run = [&chart]()
+  {
+    SchedulerParams params;
+    params.budget = 80;
+    params.profileSpanning = true;
+    params.localRelax = true;
+    params.localRelaxChartBracket = true;
+    params.localRelaxQp = true;
+    params.correctionLoopMode = 4;
+    return buildCanonicalSurface(chart, params);
+  };
+  const CanonicalSurface first = run();
+  const CanonicalSurface second = run();
+  CHECK(first.stats.inserted == 80);
+  CHECK(first.stats.correction.sites >= 1);
+  CHECK(first.stats.correction.forced + first.stats.correction.rejected == first.stats.correction.sites);
+  CHECK(first.stats.correction.added == first.stats.correction.forced);
+  CHECK(first.stats.correction.removed == 0);
+  CHECK(first.stats.insertedForced == first.stats.correction.forced);
+  CHECK(first.stats.correction.flips == second.stats.correction.flips);
+  CHECK(first.stats.correction.forced == second.stats.correction.forced);
+  CHECK(first.stats.correction.rejected == second.stats.correction.rejected);
+  CHECK(first.input.nodes == second.input.nodes && first.input.depth == second.input.depth);
+  CHECK(first.tin.ct.mesh.vertices == second.tin.ct.mesh.vertices);
+  CHECK(first.tin.depth == second.tin.depth);
+  for (std::size_t i = 0; i < static_cast<std::size_t>(first.originalNodeCount); ++i)
+  {
+    CHECK(first.input.nodes[i] == baseIn.nodes[i]);
+    CHECK(first.input.depth[i] == baseIn.depth[i]);
+  }
+  const std::vector<double> levels = densifiedLevels(chart, DensifyParams{});
+  const std::vector<IsoLevel> isos =
+      densifyAdaptive(first.tin, chart.scaleX, DensifyParams{}, levels, landFaceMask(first.tin, chart));
+  const IsobathInvariantStats iso = checkIsobathInvariants(first.tin, chart, isos);
+  CHECK(iso.danglingInteriorEnds == 0);
+  CHECK(iso.isobathOnLand == 0);
+  CHECK(constraintEdges(first.tin.ct) == constraintEdges(delaunayConstrained(baseIn.nodes, baseIn.constraints)));
+}

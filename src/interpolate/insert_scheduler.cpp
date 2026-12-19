@@ -1,5 +1,6 @@
 #include "interpolate/insert_scheduler.h"
 
+#include <algorithm>
 #include <cmath>
 #include <utility>
 
@@ -332,6 +333,28 @@ void maybeWidenBracket(const std::vector<double> &levels, InsertCandidate &cand)
   }
 }
 
+void bindCandidateToSlice(const std::vector<double> &levels, InsertCandidate &cand)
+{
+  NodeBracket wide;
+  if (chartRungBracket(levels, cand.point.z, wide))
+  {
+    cand.bracketLo = wide.lo;
+    cand.bracketHi = wide.hi;
+    cand.point.z = std::clamp(cand.point.z, cand.bracketLo, cand.bracketHi);
+  }
+}
+
+std::vector<bool> sliceSkipFaces(const LiveCdt &mesh, const std::vector<LandArea> &land)
+{
+  if (land.empty())
+  {
+    return {};
+  }
+  SparseChart chart;
+  chart.land = land;
+  return landFaceMask(mesh.snapshot(), chart);
+}
+
 } // namespace
 
 void InsertScheduler::admit(const InsertCandidate &cand)
@@ -647,13 +670,57 @@ void InsertScheduler::runCorrectionForcedPhase()
   }
 }
 
-void InsertScheduler::run()
+bool InsertScheduler::trySliceCorrectionSite(const CorrectionSite &site)
 {
-  LL_PROFILE_SCOPE("insert_scheduler.run");
-  if (params_.correctionLoopMode == 2)
+  const int face = findCorrectionSliceOwner(mesh_, quant_, site);
+  if (face < 0)
   {
-    runCorrectionForcedPhase();
+    return false;
   }
+  const std::optional<CorrectionForcedChoice> choice = chooseSliceForcedPoint(mesh_, quant_, face);
+  if (!choice.has_value())
+  {
+    return false;
+  }
+  InsertCandidate cand = makeCorrectionCandidate(mesh_, quant_, face, *choice);
+  cand.point.z = std::clamp(site.level, cand.bracketLo, cand.bracketHi);
+  bindCandidateToSlice(levels_, cand);
+  if (validate(cand) != RejectReason::None)
+  {
+    return false;
+  }
+  const int before = stats_.inserted;
+  insert(cand);
+  return stats_.inserted > before;
+}
+
+void InsertScheduler::runSliceCorrectionForcedPhase()
+{
+  const int cap = std::min(32, std::max(1, params_.budget / 128));
+  const std::vector<bool> skipFace = sliceSkipFaces(mesh_, land_);
+  const SliceSiteQuery query{mesh_, quant_, levels_, skipFace};
+  const std::vector<CorrectionSite> sites = selectSliceCorrectionSites(query, static_cast<std::size_t>(cap));
+  stats_.correction.sites = static_cast<int>(sites.size());
+  for (const CorrectionSite &site : sites)
+  {
+    if (stats_.inserted >= params_.budget || stats_.correction.forced >= cap)
+    {
+      break;
+    }
+    if (trySliceCorrectionSite(site))
+    {
+      ++stats_.correction.forced;
+      ++stats_.correction.added;
+    }
+    else
+    {
+      ++stats_.correction.rejected;
+    }
+  }
+}
+
+void InsertScheduler::runSynthesis()
+{
   while (stats_.inserted < params_.budget)
   {
     pollSources();
@@ -664,6 +731,20 @@ void InsertScheduler::run()
     }
     insert(*cand);
   }
+}
+
+void InsertScheduler::run()
+{
+  LL_PROFILE_SCOPE("insert_scheduler.run");
+  if (params_.correctionLoopMode == 2)
+  {
+    runCorrectionForcedPhase();
+  }
+  else if (params_.correctionLoopMode == 4)
+  {
+    runSliceCorrectionForcedPhase();
+  }
+  runSynthesis();
   if (params_.correctionLoopMode > 0)
   {
     applyFinalCorrectionSwap();

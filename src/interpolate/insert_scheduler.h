@@ -135,7 +135,8 @@ struct SchedulerParams
   int postLoopOdtIters = 0; // > 0: deterministic ODT relocation passes on free vertices
   // #232 opt-in correction loop: 0 off (default); 1 = base+final local DDT free-edge swaps only;
   // 2 = swaps plus one forced vertex per remaining constrained thin-fan site (counted in the budget);
-  // 3 = restricted swaps only: new face pair world min-angle floor with high-stress ABN gain exception.
+  // 3 = restricted swaps only: new face pair world min-angle floor with high-stress ABN gain exception;
+  // 4 = swaps plus forced vertex at chart-TIN slice break sites, bracket bound to the local level slice.
   int correctionLoopMode = 0;
 };
 
@@ -363,10 +364,13 @@ private:
   [[nodiscard]] bool isLive(const InsertCandidate &cand) const;
   void countPending();
   void pollSources();
+  void runSynthesis();
   void applyInitialCorrectionSwap(const CdtInput &in);
   void applyFinalCorrectionSwap();
   void runCorrectionForcedPhase();
+  void runSliceCorrectionForcedPhase();
   [[nodiscard]] bool tryCorrectionSite(const CorrectionSite &site);
+  [[nodiscard]] bool trySliceCorrectionSite(const CorrectionSite &site);
 
   SchedulerParams params_;
   int originalNodeCount_ = 0;
