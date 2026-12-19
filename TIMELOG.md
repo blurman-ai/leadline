@@ -648,3 +648,14 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - Main takeaway in plain words: the strip a normal feeds bounds it (3× its secant), and an empty closed
   ring is a plateau; both hold in the lab, but on the product's tension path the clamp already keeps the
   strip, so the effect is under 2 % and nothing changes the default.
+
+## 2026-12-20 — #235 item 1: QP corridor cap on the frozen #216 sites (GLM idle run)
+
+- Time: one short GLM session (the 20 runs took about 5 min of compute); review and integration ~0.5 h.
+- Iterations: 1 (a fixed matrix: 2 sites × 4 variants + 4 x-ray runs, no code changes).
+- What was done: `--sched-slope-corridor-cap` × `--sched-slope-target-mode 1` on GR4APP12 hidden 100 m and
+  JP44MONC hidden 10 m, plus the product x-ray on GR4APP12 and AU439145; verdicts by a rule fixed in the prompt.
+- Where we got stuck / what was unexpected: JP44MONC `def` no longer reproduces the #216 row; the user tmpfs
+  quota ran out mid-run (another session) and the agent cleared its own caches in `/tmp`.
+- Main takeaway in plain words: after the #227 run ate its budget, a closed task with a fixed run list, logs to
+  files and a stop condition finished in one pass. The answer is negative: the cap does not improve QP shape.

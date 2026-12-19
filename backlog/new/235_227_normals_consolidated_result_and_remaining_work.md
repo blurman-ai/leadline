@@ -89,6 +89,13 @@ the hold-out runs once, last.
    Expected: `unexc50` and `maxUnexc10` no worse than the #216 table,
    fewer bracket-clamp events, closed loops not more, `dangling_interior_ends` and `isobath_on_land` 0.
    Cross-check with #232's `--sched-slope-target-mode 1` (harmonic aggregation).
+   **Result 2026-12-20** ([`backlog/glm/235/REPORT.md`](../glm/235/REPORT.md), one run per cell, with
+   answer): the cap alone is **not better** on either site. GR4APP12: clamp events −26 %, but unexc50
+   2 → 3, maxUnexc10 62.35° → 81.26°. JP44MONC: unexc50 1 → 2. Harmonic aggregation (#232 mode 1)
+   costs +4.3 % recon_br on GR4APP12 and passes on JP44MONC by one segment of a 13-segment crop.
+   Product x-ray: GR4APP12 unchanged, AU439145 slightly fewer breaks/loops, max unexcused turn
+   174.7° → 176.3°. No default change. Open: JP44MONC `def` no longer reproduces the #216 row
+   (unexc50 4 → 1, maxUnexc10 180° → 76.54°); its hidden turn is about 30° against 9.66° in every variant.
 2. **A meter on the product's own targets.** Case: the same charts. Add a counter of FC and QP targets
    outside the fed strip's corridor on the real TIN, printed next to `corridor-capped`, and a census of
    the vertices the FC guard skips for one-sided evidence. Expected: the share lies between the lab's
