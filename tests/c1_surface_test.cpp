@@ -1,0 +1,277 @@
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <vector>
+
+#include "cdt.h"
+#include "cdt_input.h"
+#include "chart.h"
+#include "contour_tin.h"
+#include "dcel.h"
+#include "dcel_ops.h"
+#include "densify.h"
+#include "interpolate/c1_surface.h"
+#include "interpolate/clough_tocher.h"
+#include "land_mask.h"
+#include "point.h"
+#include "sounding.h"
+#include "test_harness.h"
+#include "tin_build.h"
+#include "tin_face.h"
+#include "validate/isobath_invariants.h"
+
+using namespace leadline;
+
+namespace
+{
+
+SparseChart c1TestChart()
+{
+  SparseChart chart;
+  chart.scaleX = 1.0;
+  chart.scaleY = 1.0;
+  Contour c5;
+  c5.level = 5.0;
+  c5.segments = {Segment{Point{0, 0}, Point{120, 0}}, Segment{Point{120, 0}, Point{240, 0}},
+                 Segment{Point{240, 0}, Point{360, 0}}};
+  Contour c10;
+  c10.level = 10.0;
+  c10.segments = {Segment{Point{0, 100}, Point{120, 100}}, Segment{Point{120, 100}, Point{240, 150}},
+                  Segment{Point{240, 150}, Point{360, 100}}};
+  Contour c20;
+  c20.level = 20.0;
+  c20.segments = {Segment{Point{0, 230}, Point{120, 230}}, Segment{Point{120, 230}, Point{240, 230}},
+                  Segment{Point{240, 230}, Point{360, 230}}};
+  chart.contours = {c5, c10, c20};
+  for (int x = 40; x <= 320; x += 80)
+  {
+    for (const double y : {50.0, 125.0, 190.0, 260.0})
+    {
+      chart.soundings.push_back(
+          Sounding{Point{x, static_cast<std::int64_t>(y)}, y < 150.0 ? 7.0 + 0.03 * x : 15.0 + 0.02 * x});
+    }
+  }
+  return chart;
+}
+
+TinField tinFrom(const SparseChart &chart, ConstrainedTriangulation &ctOut)
+{
+  const CdtInput in = cdtInputFromChart(chart);
+  ctOut = delaunayConstrained(in.nodes, in.constraints);
+  return buildTinField(ctOut, in.depth);
+}
+
+double maxFreeEdgeValueJump(const TinField &tin, const C1Surface &c1, int &count)
+{
+  const Dcel dcel = buildDcel(tin.ct);
+  double worst = 0.0;
+  count = 0;
+  for (int h = 0; h < static_cast<int>(dcel.halfEdges.size()); ++h)
+  {
+    const HalfEdge &e = dcel.halfEdges[static_cast<std::size_t>(h)];
+    if (e.twin < 0 || h > e.twin || e.constrained || e.wall)
+    {
+      continue;
+    }
+    const int f2 = dcel.halfEdges[static_cast<std::size_t>(e.twin)].face;
+    const Point &a = dcel.vertices[static_cast<std::size_t>(e.origin)];
+    const Point &b = dcel.vertices[static_cast<std::size_t>(halfEdgeDest(dcel, h))];
+    Point mid{(a.x + b.x) / 2, (a.y + b.y) / 2};
+    if ((a.x + b.x) % 2 != 0 || (a.y + b.y) % 2 != 0)
+    {
+      continue;
+    }
+    const double z1 = cloughTocherSurfaceAt(tin, c1, e.face, mid);
+    const double z2 = cloughTocherSurfaceAt(tin, c1, f2, mid);
+    worst = std::max(worst, std::fabs(z1 - z2));
+    ++count;
+  }
+  return worst;
+}
+
+std::size_t gcdSize(std::int64_t a, std::int64_t b)
+{
+  a = std::abs(a);
+  b = std::abs(b);
+  while (b != 0)
+  {
+    const std::int64_t t = a % b;
+    a = b;
+    b = t;
+  }
+  return static_cast<std::size_t>(std::max<std::int64_t>(a, 1));
+}
+
+double maxSourceContourError(const TinField &tin, const SparseChart &chart, const C1Surface &c1)
+{
+  const Dcel dcel = buildDcel(tin.ct);
+  double worst = 0.0;
+  for (const Contour &c : chart.contours)
+  {
+    for (const Segment &s : c.segments)
+    {
+      const Point delta{s.b.x - s.a.x, s.b.y - s.a.y};
+      const std::size_t n = gcdSize(delta.x, delta.y);
+      for (std::size_t k = 0; k <= n; ++k)
+      {
+        const Point p{s.a.x + (delta.x * static_cast<std::int64_t>(k)) / static_cast<std::int64_t>(n),
+                      s.a.y + (delta.y * static_cast<std::int64_t>(k)) / static_cast<std::int64_t>(n)};
+        for (int h = 0; h < static_cast<int>(dcel.halfEdges.size()); ++h)
+        {
+          const HalfEdge &e = dcel.halfEdges[static_cast<std::size_t>(h)];
+          if (!e.constrained || e.wall)
+          {
+            continue;
+          }
+          const Point &a = dcel.vertices[static_cast<std::size_t>(e.origin)];
+          const Point &b = dcel.vertices[static_cast<std::size_t>(halfEdgeDest(dcel, h))];
+          if (a != s.a || b != s.b)
+          {
+            continue;
+          }
+          if (p != a && p != b && !((p.x - a.x) * (b.y - a.y) == (p.y - a.y) * (b.x - a.x)))
+          {
+            continue;
+          }
+          const double z = cloughTocherSurfaceAt(tin, c1, e.face, p);
+          worst = std::max(worst, std::fabs(z - c.level));
+        }
+      }
+    }
+  }
+  return worst;
+}
+
+bool sameLevel(const IsoLevel &a, const IsoLevel &b)
+{
+  if (a.segs.size() != b.segs.size())
+  {
+    return false;
+  }
+  for (std::size_t i = 0; i < a.segs.size(); ++i)
+  {
+    const IsoSeg &x = a.segs[i];
+    const IsoSeg &y = b.segs[i];
+    if (x.ax != y.ax || x.ay != y.ay || x.bx != y.bx || x.by != y.by)
+    {
+      return false;
+    }
+  }
+  return true;
+}
+
+} // namespace
+
+LL_TEST(c1_surface_exact_contours_crease_range_and_vertices)
+{
+  const SparseChart chart = c1TestChart();
+  ConstrainedTriangulation ct;
+  const TinField tin = tinFrom(chart, ct);
+  const C1Surface c1 = buildC1Surface(tin);
+  REQUIRE(!tin.ct.mesh.triangles.empty());
+  CHECK(c1.contourEdges >= 8);
+  CHECK(c1.finalWorstOvershootM <= 1e-9);
+
+  double vertexErr = 0.0;
+  for (int f = 0; f < static_cast<int>(tin.ct.mesh.triangles.size()); ++f)
+  {
+    const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(f)];
+    for (const int v : {t.a, t.b, t.c})
+    {
+      const Point &p = tin.ct.mesh.vertices[static_cast<std::size_t>(v)];
+      vertexErr =
+          std::max(vertexErr, std::fabs(cloughTocherSurfaceAt(tin, c1, f, p) - tin.depth[static_cast<std::size_t>(v)]));
+    }
+    const std::array<double, 3> z = faceDepths(tin, f);
+    const double lo = std::min({z[0], z[1], z[2]});
+    const double hi = std::max({z[0], z[1], z[2]});
+    const std::array<double, 2> span = cloughTocherPatchControlSpan(tin, c1.cornerGrad, f);
+    CHECK(span[0] >= lo - 1e-9);
+    CHECK(span[1] <= hi + 1e-9);
+  }
+  CHECK(vertexErr < 1e-9);
+  CHECK(maxSourceContourError(tin, chart, c1) < 1e-9);
+
+  int freeEdges = 0;
+  const double freeJump = maxFreeEdgeValueJump(tin, c1, freeEdges);
+  CHECK(freeEdges > 0);
+  CHECK(freeJump < 1e-8);
+}
+
+LL_TEST(c1_surface_crease_across_source_isobath_c1_inside_strip)
+{
+  const SparseChart chart = c1TestChart();
+  ConstrainedTriangulation ct;
+  const TinField tin = tinFrom(chart, ct);
+  const C1Surface c1 = buildC1Surface(tin);
+  const Dcel dcel = buildDcel(tin.ct);
+  double creaseMax = 0.0;
+  double freeGradMax = 0.0;
+  int freeCount = 0;
+  for (int h = 0; h < static_cast<int>(dcel.halfEdges.size()); ++h)
+  {
+    const HalfEdge &e = dcel.halfEdges[static_cast<std::size_t>(h)];
+    if (e.twin < 0 || h > e.twin)
+    {
+      continue;
+    }
+    const int f2 = dcel.halfEdges[static_cast<std::size_t>(e.twin)].face;
+    const Point &a = dcel.vertices[static_cast<std::size_t>(e.origin)];
+    const Point &b = dcel.vertices[static_cast<std::size_t>(halfEdgeDest(dcel, h))];
+    if ((a.x + b.x) % 2 != 0 || (a.y + b.y) % 2 != 0)
+    {
+      continue;
+    }
+    const Point m{(a.x + b.x) / 2, (a.y + b.y) / 2};
+    const std::array<double, 2> g1 = cloughTocherSurfaceGradAt(tin, c1, e.face, m);
+    const std::array<double, 2> g2 = cloughTocherSurfaceGradAt(tin, c1, f2, m);
+    const double diff = std::hypot(g1[0] - g2[0], g1[1] - g2[1]);
+    if (e.constrained && !e.wall &&
+        tin.depth[static_cast<std::size_t>(e.origin)] == tin.depth[static_cast<std::size_t>(halfEdgeDest(dcel, h))])
+    {
+      const double dx = static_cast<double>(b.x - a.x);
+      const double dy = static_cast<double>(b.y - a.y);
+      const double len = std::hypot(dx, dy);
+      if (len > 0.0)
+      {
+        CHECK(std::fabs((g1[0] * dx + g1[1] * dy) / len) < 1e-7);
+        CHECK(std::fabs((g2[0] * dx + g2[1] * dy) / len) < 1e-7);
+      }
+      creaseMax = std::max(creaseMax, diff);
+    }
+    else if (!e.constrained && !e.wall)
+    {
+      freeGradMax = std::max(freeGradMax, diff);
+      ++freeCount;
+    }
+  }
+  CHECK(creaseMax > 1e-6);
+  CHECK(freeCount > 0);
+  CHECK(freeGradMax < 1e-8);
+}
+
+LL_TEST(c1_surface_contours_are_deterministic_and_keep_151_invariants)
+{
+  const SparseChart chart = c1TestChart();
+  ConstrainedTriangulation ct;
+  const TinField tin = tinFrom(chart, ct);
+  const C1Surface a = buildC1Surface(tin);
+  const C1Surface b = buildC1Surface(tin);
+  CHECK(a.cornerGrad == b.cornerGrad);
+  CHECK(a.finalWorstOvershootM == b.finalWorstOvershootM);
+  const IsoLevel la = contourLevelC1(tin, a, 7.5);
+  const IsoLevel lb = contourLevelC1(tin, b, 7.5);
+  CHECK(sameLevel(la, lb));
+  CHECK(!la.segs.empty());
+  DensifyParams p;
+  const std::vector<double> levels = densifiedLevels(chart, p);
+  std::vector<IsoLevel> isos;
+  for (const double level : levels)
+  {
+    isos.push_back(contourLevelC1(tin, a, level, {}));
+  }
+  const IsobathInvariantStats inv = checkIsobathInvariants(tin, chart, isos);
+  CHECK(inv.danglingInteriorEnds == 0);
+  CHECK(inv.isobathOnLand == 0);
+}

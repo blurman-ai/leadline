@@ -3,6 +3,7 @@
 #include <array>
 #include <vector>
 
+#include "face_data.h"
 #include "point.h"
 #include "tin_field.h"
 
@@ -26,5 +27,27 @@ cloughTocherGradAt(const TinField &tin, const std::vector<std::array<double, 2>>
 // [min,max] of corner depths — surface GUARANTEED not to ring. For anti-overshoot tension.
 [[nodiscard]] std::array<double, 2> cloughTocherControlSpan(const TinField &tin,
                                                             const std::vector<std::array<double, 2>> &vgrad, int face);
+
+// Crease-aware patch API (#229): gradients are per face-corner (3 * faceCount, grid units) so a
+// constrained source isobath can carry a slope jump while the interior of each strip is C1.
+struct CloughTocherMicro
+{
+  double ax = 0.0, ay = 0.0;
+  double bx = 0.0, by = 0.0;
+  double cx = 0.0, cy = 0.0;
+  std::array<double, 10> ord{};
+};
+
+[[nodiscard]] std::array<CloughTocherMicro, 3>
+cloughTocherFaceMicros(const TinField &tin, const std::vector<std::array<double, 2>> &cornerGrad, int face);
+[[nodiscard]] std::array<CloughTocherMicro, 3> cloughTocherMicros(const std::array<V2, 3> &u,
+                                                                  const std::array<double, 3> &f,
+                                                                  const std::array<std::array<double, 2>, 3> &g);
+[[nodiscard]] double cloughTocherPatchAt(const TinField &tin, const std::vector<std::array<double, 2>> &cornerGrad,
+                                         int face, Point q);
+[[nodiscard]] std::array<double, 2>
+cloughTocherPatchGradAt(const TinField &tin, const std::vector<std::array<double, 2>> &cornerGrad, int face, Point q);
+[[nodiscard]] std::array<double, 2>
+cloughTocherPatchControlSpan(const TinField &tin, const std::vector<std::array<double, 2>> &cornerGrad, int face);
 
 } // namespace leadline
