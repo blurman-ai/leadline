@@ -557,3 +557,15 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - Result: opt-in `--sched-post-loop-height` in worktree, default off, modes 0–9 unchanged; placement law 9
   remains mixed after height history is removed (GR4 h100 loss intrinsic, JP44/GR4 h30 parity), full tables
   in `backlog/glm/228/ORDER_QP.md`; no promotion.
+
+## 2026-12-19 — #228 strip-interior subset diagnosis and near-source placement (mode 11)
+
+- Time: about 3 h including final-vertex subset lab on three hidden sites, mode-11 implementation and tests,
+  probe/raw-iso comparisons, and full hidden/x-ray re-measurement.
+- Iterations: chart-derived moved-point scan; 12 centroid-restoration subsets of the mode-9 final vertex set on
+  GR4 h100 and compact subsets on GR4 h30/JP44 h10 with geometry-only and post-loop QP controls; tested link/sounding
+  and quarter-strip near-source rules; kept link+sounding mode 11; added synthetic near/mid-strip test, determinism/
+  bracket/#151 loop coverage and x-ray/hidden probes.
+- Result: opt-in `--sched-placement-law 11` in worktree, default mode 0 and post-loop flag unchanged; removes most
+  of the intrinsic GR4 h100 mode-9 loss (BR 95.311→93.538 vs 93.368) with parity/slight plus on GR4 h30/JP44 and
+  x-ray deltas inside the #231 floor; no promotion. Details in `backlog/glm/228/STRIP_PLACEMENT.md`.
