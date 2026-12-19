@@ -20,6 +20,23 @@ namespace
 
 std::pair<std::int64_t, std::int64_t> keyOf(const Point &p) { return {p.x, p.y}; }
 
+// #232 mode 3 restricted DDT swap criterion: a new face pair whose world min-angle falls below the
+// floor is allowed only when its combined local ABN gain is at least the high-stress threshold.
+constexpr double kRestrictedCorrectionMinAngleDeg = 24.0;
+constexpr double kRestrictedCorrectionStressGain = 0.2;
+
+DdtLimits correctionDdtLimits(const SchedulerParams &params, const Quantizer &quant)
+{
+  DdtLimits limits;
+  if (params.correctionLoopMode == 3)
+  {
+    limits.restrictedMinAngleDeg = kRestrictedCorrectionMinAngleDeg;
+    limits.restrictedStressGain = kRestrictedCorrectionStressGain;
+    limits.unitsPerMeterY = quant.scaleY();
+  }
+  return limits;
+}
+
 std::size_t reasonIndex(RejectReason reason) { return static_cast<std::size_t>(reason); }
 
 // A refusal no later topology change can repair: the identity is banned for the rest of the run.
@@ -565,7 +582,7 @@ void InsertScheduler::pollSources()
 void InsertScheduler::applyInitialCorrectionSwap(const CdtInput &in)
 {
   const TinField base = buildTinField(delaunayConstrained(in.nodes, in.constraints), in.depth);
-  const DdtResult r = ddtSwap(base, quant_.scaleX(), 0.01, 0.0);
+  const DdtResult r = ddtSwap(base, quant_.scaleX(), 0.01, 0.0, correctionDdtLimits(params_, quant_));
   stats_.correction.flips += r.flips;
   stats_.correction.baseFlips = r.flips;
   if (r.flips > 0)
@@ -578,7 +595,7 @@ void InsertScheduler::applyInitialCorrectionSwap(const CdtInput &in)
 void InsertScheduler::applyFinalCorrectionSwap()
 {
   const TinField tin = mesh_.snapshot();
-  const DdtResult r = ddtSwap(tin, quant_.scaleX(), 0.01, 0.0);
+  const DdtResult r = ddtSwap(tin, quant_.scaleX(), 0.01, 0.0, correctionDdtLimits(params_, quant_));
   stats_.correction.flips += r.flips;
   stats_.correction.finalFlips = r.flips;
   if (r.flips > 0)

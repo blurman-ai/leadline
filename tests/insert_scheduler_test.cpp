@@ -2568,7 +2568,7 @@ LL_TEST(correction_loop_regular_mesh_negative_control)
     return sched.stats();
   };
   const SchedulerStats base = run(0);
-  for (const int mode : {1, 2})
+  for (const int mode : {1, 2, 3})
   {
     const SchedulerStats st = run(mode);
     CHECK(st.inserted == base.inserted);
@@ -2669,7 +2669,8 @@ LL_TEST(correction_loop_forced_trigger_determinism_and_stop_rule)
 
 // #232 correction loop flips-only positive control: a small non-coplanar grid has free DDT swaps at
 // chart scale 100. Mode 1 changes the mesh at equal vertex count, preserves originals/constraints,
-// all faces CCW and is deterministic; default mode 0 stays untouched.
+// all faces CCW and is deterministic; default mode 0 stays untouched. Mode 3 is the restricted
+// criterion variant and keeps the same invariants (positive control: flips > 0, deterministic).
 CdtInput correctionFlipGridInput()
 {
   CdtInput in;
@@ -2690,6 +2691,32 @@ CdtInput correctionFlipGridInput()
   return in;
 }
 
+void checkGridSwapResult(const CdtInput &in, const InsertScheduler &plain, const InsertScheduler &a,
+                         const InsertScheduler &b)
+{
+  CHECK(a.stats().correction.flips > 0);
+  CHECK(a.stats().correction.forced == 0);
+  CHECK(a.stats().correction.added == 0);
+  CHECK(a.stats().correction.removed == 0);
+  CHECK(a.stats().inserted == plain.stats().inserted);
+  CHECK(a.input().nodes.size() == plain.input().nodes.size());
+  CHECK(a.input().nodes == b.input().nodes && a.input().depth == b.input().depth);
+  CHECK(sameAudit(a.audit(), b.audit()));
+  CHECK(constraintEdges(a.tin().ct) == constraintEdges(delaunayConstrained(in.nodes, in.constraints)));
+  const TinField tin = a.tin();
+  for (const Triangle &t : tin.ct.mesh.triangles)
+  {
+    CHECK(orient2d(tin.ct.mesh.vertices[static_cast<std::size_t>(t.a)],
+                   tin.ct.mesh.vertices[static_cast<std::size_t>(t.b)],
+                   tin.ct.mesh.vertices[static_cast<std::size_t>(t.c)]) > 0);
+  }
+  for (std::size_t i = 0; i < in.nodes.size(); ++i)
+  {
+    CHECK(tin.ct.mesh.vertices[i] == in.nodes[i]);
+    CHECK(tin.depth[i] == in.depth[i]);
+  }
+}
+
 LL_TEST(correction_loop_flips_deterministic_constraints_and_vertex_count)
 {
   const CdtInput in = correctionFlipGridInput();
@@ -2708,27 +2735,13 @@ LL_TEST(correction_loop_flips_deterministic_constraints_and_vertex_count)
   std::unique_ptr<InsertScheduler> plain = run(0);
   std::unique_ptr<InsertScheduler> a = run(1);
   std::unique_ptr<InsertScheduler> b = run(1);
-  CHECK(a->stats().correction.flips > 0);
-  CHECK(a->stats().correction.forced == 0);
-  CHECK(a->stats().correction.added == 0);
-  CHECK(a->stats().correction.removed == 0);
-  CHECK(a->stats().inserted == plain->stats().inserted);
-  CHECK(a->input().nodes.size() == plain->input().nodes.size());
-  CHECK(a->input().nodes == b->input().nodes && a->input().depth == b->input().depth);
-  CHECK(sameAudit(a->audit(), b->audit()));
-  CHECK(constraintEdges(a->tin().ct) == constraintEdges(delaunayConstrained(in.nodes, in.constraints)));
-  const TinField tin = a->tin();
-  for (const Triangle &t : tin.ct.mesh.triangles)
-  {
-    CHECK(orient2d(tin.ct.mesh.vertices[static_cast<std::size_t>(t.a)],
-                   tin.ct.mesh.vertices[static_cast<std::size_t>(t.b)],
-                   tin.ct.mesh.vertices[static_cast<std::size_t>(t.c)]) > 0);
-  }
-  for (std::size_t i = 0; i < in.nodes.size(); ++i)
-  {
-    CHECK(tin.ct.mesh.vertices[i] == in.nodes[i]);
-    CHECK(tin.depth[i] == in.depth[i]);
-  }
+  checkGridSwapResult(in, *plain, *a, *b);
+
+  std::unique_ptr<InsertScheduler> ra = run(3);
+  std::unique_ptr<InsertScheduler> rb = run(3);
+  checkGridSwapResult(in, *plain, *ra, *rb);
+  CHECK(ra->stats().insertedForced == 0);
+  CHECK(ra->stats().correction.sites == 0);
 }
 
 // #232 correction loop on the real ENC fixture: modes 1 and 2 keep the budget vertex count, equal
@@ -2762,6 +2775,75 @@ LL_TEST(correction_loop_real_fixture_budget_brackets_and_invariants)
   CHECK(first.stats.correction.forced == second.stats.correction.forced);
   CHECK(first.stats.correction.added == second.stats.correction.added);
   CHECK(first.stats.correction.removed == second.stats.correction.removed);
+  CHECK(first.input.nodes == second.input.nodes && first.input.depth == second.input.depth);
+  CHECK(first.tin.ct.mesh.triangles.size() == second.tin.ct.mesh.triangles.size());
+  CHECK(first.tin.ct.mesh.vertices == second.tin.ct.mesh.vertices);
+  CHECK(first.tin.depth == second.tin.depth);
+  for (std::size_t i = 0; i < static_cast<std::size_t>(first.originalNodeCount); ++i)
+  {
+    CHECK(first.input.nodes[i] == baseIn.nodes[i]);
+    CHECK(first.input.depth[i] == baseIn.depth[i]);
+  }
+  std::map<std::pair<std::int64_t, std::int64_t>, AuditRow> inserted;
+  for (const AuditRow &r : first.audit)
+  {
+    if (r.event == AuditEvent::Inserted)
+    {
+      const Point identity = identityOf(r);
+      inserted[{identity.x, identity.y}] = r;
+    }
+  }
+  CHECK(inserted.size() == static_cast<std::size_t>(first.stats.inserted));
+  bool bracketsHeld = true;
+  for (std::size_t i = static_cast<std::size_t>(first.originalNodeCount); i < first.input.nodes.size(); ++i)
+  {
+    const Point &p = first.input.nodes[i];
+    const auto it = inserted.find({p.x, p.y});
+    if (it == inserted.end())
+    {
+      bracketsHeld = false;
+      continue;
+    }
+    const double z = first.input.depth[i];
+    bracketsHeld = bracketsHeld && z >= it->second.bracketLo && z <= it->second.bracketHi;
+  }
+  CHECK(bracketsHeld);
+  const std::vector<double> levels = densifiedLevels(chart, DensifyParams{});
+  const std::vector<IsoLevel> isos =
+      densifyAdaptive(first.tin, chart.scaleX, DensifyParams{}, levels, landFaceMask(first.tin, chart));
+  const IsobathInvariantStats iso = checkIsobathInvariants(first.tin, chart, isos);
+  CHECK(iso.danglingInteriorEnds == 0);
+  CHECK(iso.isobathOnLand == 0);
+  CHECK(constraintEdges(first.tin.ct) == constraintEdges(delaunayConstrained(baseIn.nodes, baseIn.constraints)));
+}
+
+// #232 restricted correction loop (mode 3) on the real ENC fixture: swaps only (no forced vertex),
+// equal budget count, deterministic rerun, exact originals/constraints, brackets held and #151 zero.
+LL_TEST(correction_loop_restricted_real_fixture_budget_brackets_and_invariants)
+{
+  const SparseChart chart = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");
+  const CdtInput baseIn = cdtInputFromChart(chart);
+  const auto run = [&chart]()
+  {
+    SchedulerParams params;
+    params.budget = 80;
+    params.profileSpanning = true;
+    params.localRelax = true;
+    params.localRelaxChartBracket = true;
+    params.localRelaxQp = true;
+    params.correctionLoopMode = 3;
+    return buildCanonicalSurface(chart, params);
+  };
+  const CanonicalSurface first = run();
+  const CanonicalSurface second = run();
+  CHECK(first.stats.inserted == 80);
+  CHECK(first.stats.inserted == second.stats.inserted);
+  CHECK(first.stats.correction.forced == 0);
+  CHECK(first.stats.correction.added == 0);
+  CHECK(first.stats.correction.removed == 0);
+  CHECK(first.stats.correction.sites == 0);
+  CHECK(first.stats.insertedForced == 0);
+  CHECK(first.stats.correction.flips == second.stats.correction.flips);
   CHECK(first.input.nodes == second.input.nodes && first.input.depth == second.input.depth);
   CHECK(first.tin.ct.mesh.triangles.size() == second.tin.ct.mesh.triangles.size());
   CHECK(first.tin.ct.mesh.vertices == second.tin.ct.mesh.vertices);

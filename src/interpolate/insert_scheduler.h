@@ -134,7 +134,8 @@ struct SchedulerParams
   // #232 lab mesh move after the insertion loop (off by default; vertex count unchanged):
   int postLoopOdtIters = 0; // > 0: deterministic ODT relocation passes on free vertices
   // #232 opt-in correction loop: 0 off (default); 1 = base+final local DDT free-edge swaps only;
-  // 2 = swaps plus one forced vertex per remaining constrained thin-fan site (counted in the budget).
+  // 2 = swaps plus one forced vertex per remaining constrained thin-fan site (counted in the budget);
+  // 3 = restricted swaps only: new face pair world min-angle floor with high-stress ABN gain exception.
   int correctionLoopMode = 0;
 };
 
