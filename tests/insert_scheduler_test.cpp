@@ -1034,7 +1034,7 @@ LL_TEST(insert_scheduler_placement_laws_deterministic_and_invariant)
   const SparseChart chart = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");
   const CdtInput in = cdtInputFromChart(chart);
   const std::vector<double> levels = densifiedLevels(chart, DensifyParams{});
-  for (const int law : {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12})
+  for (const int law : {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13})
   {
     const auto run = [&]()
     {
@@ -2009,6 +2009,118 @@ LL_TEST(insert_scheduler_mode12_forced_poll_negative_control)
   CHECK(s12.stats().insertedForced == 0);
   CHECK(s12.stats().inserted == s0.stats().inserted);
   CHECK(sameAudit(s12.audit(), s0.audit()));
+}
+
+// #232 mode 13: the near-source point criterion/guards of mode 11 combined with the mode-12 forced
+// plateau poll. The coarse source keeps the mode-11 near-source/mid-strip behaviour and the poll
+// source fires the same forced candidate as mode 12; the combined scheduler is deterministic and
+// keeps brackets and #151 invariants.
+LL_TEST(insert_scheduler_mode13_combined_near_source_and_forced_poll)
+{
+  const SparseChart sourceChart = placementLawSourceChart(false);
+  const SchedulerParams base = []()
+  {
+    SchedulerParams params;
+    params.coarseOnly = true;
+    params.profileSpanning = false;
+    params.localRelax = false;
+    params.targetLinkFactor = 0.0;
+    params.targetWidthFactor = 0.0;
+    params.spacingWidthFactor = 0.0;
+    params.spacingLinkFactor = 0.0;
+    return params;
+  }();
+  for (const int y0 : {0, 450})
+  {
+    const CdtInput in = placementLawSourceInput(y0);
+    const LiveCdt live(in);
+    const auto coarseProposal = [&](int law)
+    {
+      SchedulerParams params = base;
+      params.placementLaw = law;
+      ChartEvidence evidence(sourceChart, in, params);
+      const std::vector<EvidenceSource> sources = evidence.sources();
+      const std::size_t expected = law == 13 ? 4 : 3;
+      return sources.size() == expected ? sources[2].propose(live, 0, acceptAll) : Proposal{};
+    };
+    const Proposal law9 = coarseProposal(9);
+    const Proposal law11 = coarseProposal(11);
+    const Proposal law13 = coarseProposal(13);
+    REQUIRE(law9.candidate.has_value() && law11.candidate.has_value() && law13.candidate.has_value());
+    const Point cen = centroid(live.faceP1(0));
+    CHECK(law13.candidate->point.p == law11.candidate->point.p);
+    CHECK(law13.candidate->point.z == law11.candidate->point.z);
+    CHECK(law13.candidate->priority == law11.candidate->priority);
+    CHECK(law13.candidate->targetM == law11.candidate->targetM);
+    CHECK(law13.candidate->spacingM == law11.candidate->spacingM);
+    CHECK(law13.candidate->benefitM == law11.candidate->benefitM);
+    CHECK(law13.candidate->bracketLo == law11.candidate->bracketLo);
+    CHECK(law13.candidate->bracketHi == law11.candidate->bracketHi);
+    if (y0 == 0)
+    {
+      CHECK(law13.candidate->point.p != cen);
+      CHECK(law13.candidate->point.p == law9.candidate->point.p);
+    }
+    else
+    {
+      CHECK(law13.candidate->point.p == cen);
+      CHECK(law9.candidate->point.p != cen);
+    }
+  }
+
+  const SparseChart chart = forcedPlateauChart(true);
+  const CdtInput in = forcedPlateauInput(chart);
+  const SchedulerParams p12 = forcedPlateauParams(12);
+  const SchedulerParams p13 = forcedPlateauParams(13);
+  const std::vector<double> levels = densifiedLevels(chart, DensifyParams{});
+  {
+    ChartEvidence ev12(chart, in, p12);
+    ChartEvidence ev13(chart, in, p13);
+    const std::vector<EvidenceSource> s12 = ev12.sources();
+    const std::vector<EvidenceSource> s13 = ev13.sources();
+    REQUIRE(s12.size() == 4 && s13.size() == 4);
+    REQUIRE(static_cast<bool>(s12.back().poll));
+    REQUIRE(static_cast<bool>(s13.back().poll));
+    const LiveCdt live(in);
+    const std::optional<InsertCandidate> f12 = s12.back().poll(live, acceptAll);
+    const std::optional<InsertCandidate> f13 = s13.back().poll(live, acceptAll);
+    REQUIRE(f12.has_value() && f13.has_value());
+    CHECK(f13->forced);
+    CHECK(f13->point.p == f12->point.p);
+    CHECK(f13->owner == f12->owner);
+    CHECK(f13->spacingM == f13->targetM);
+  }
+  const auto run = [&]()
+  {
+    ChartEvidence ev(chart, in, p13);
+    return std::make_unique<InsertScheduler>(in, ev.sources(), chart, p13);
+  };
+  std::unique_ptr<InsertScheduler> a = run();
+  std::unique_ptr<InsertScheduler> b = run();
+  a->run();
+  b->run();
+  CHECK(a->stats().insertedForced >= 1);
+  CHECK(a->stats().insertedForced == b->stats().insertedForced);
+  CHECK(sameAudit(a->audit(), b->audit()));
+  CHECK(a->input().nodes == b->input().nodes && a->input().depth == b->input().depth);
+  CHECK(sameMesh(a->mesh(), b->mesh()));
+  checkOriginalsExact(*a, in);
+  checkBrackets(a->audit());
+  checkTopology(*a, in);
+  const TinField tin = a->tin();
+  const std::vector<IsoLevel> isos =
+      densifyAdaptive(tin, chart.scaleX, DensifyParams{}, levels, landFaceMask(tin, chart));
+  const IsobathInvariantStats iso = checkIsobathInvariants(tin, chart, isos);
+  CHECK(iso.danglingInteriorEnds == 0);
+  CHECK(iso.isobathOnLand == 0);
+
+  const SparseChart belowChart = forcedPlateauChart(false);
+  const CdtInput belowIn = forcedPlateauInput(belowChart);
+  ChartEvidence evBelow(belowChart, belowIn, p13);
+  const std::vector<EvidenceSource> belowSources = evBelow.sources();
+  REQUIRE(belowSources.size() == 4);
+  const LiveCdt belowLive(belowIn);
+  CHECK(!belowSources.back().poll(belowLive, acceptAll).has_value());
 }
 
 // #228 plateau guard: a face touching a pinned exact-level sounding keeps the centroid in hybrid 4/5.

@@ -119,7 +119,8 @@ struct SchedulerParams
   // 10 = mode-0 centroid plus #232 forced vertex at exact-level sounding plateau corners;
   // 11 = mode-9 point only within chart-derived distance of a contour or sounding, centroid mid-strip;
   // 12 = mode-0 centroid plus #232 poll placement on the chart-derived band angle bisector of the
-  // above-side face at sharp exact-level plateau corners.
+  // above-side face at sharp exact-level plateau corners;
+  // 13 = mode-11 near-source shape placement combined with the mode-12 forced plateau poll.
   // Modes 1-3 rank faces by shape/size violation; all law points use exact interior checks.
   int placementLaw = 0;
   double placementAngleDeg = 140.0; // max triangle angle bound in the law metric, degrees

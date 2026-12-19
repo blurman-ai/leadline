@@ -144,7 +144,7 @@ struct ChartEvidence::State
             }()),
         powerCal(p.profileSpanning ? buildPowerCal(chart, ll, quant) : std::vector<StripPowerCal>{})
   {
-    if (p.placementLaw == 12)
+    if (p.placementLaw == 12 || p.placementLaw == 13)
     {
       initForcedMode11(in);
     }
@@ -177,7 +177,7 @@ struct ChartEvidence::State
       }
       buildSkeletonPoints(in);
     }
-    if (p.placementLaw >= 4 && p.placementLaw <= 12)
+    if (p.placementLaw >= 4 && p.placementLaw <= 13)
       buildPlateauSoundings(chart_, in);
   }
 
@@ -1176,8 +1176,8 @@ HeightGuard buildHeightGuard(const ChartEvidence::State &s, const P1Triangle &tr
 {
   HeightGuard hg;
   const Point cen = centroid(tri);
-  const int i1 =
-      (s.params.placementLaw == 9 || s.params.placementLaw == 11) ? rungPairAt(s.ll, baryDepth(tri, cen)) : -1;
+  const bool nearSourceLaw = s.params.placementLaw == 11 || s.params.placementLaw == 13;
+  const int i1 = (s.params.placementLaw == 9 || nearSourceLaw) ? rungPairAt(s.ll, baryDepth(tri, cen)) : -1;
   double hCen = 0.0;
   if (i1 < 0 || !profilePriorAtPoint(s, i1, cen, hCen) || !profilePriorAtPoint(s, i1, tri.a, hg.hA) ||
       !profilePriorAtPoint(s, i1, tri.b, hg.hB) || !profilePriorAtPoint(s, i1, tri.c, hg.hC))
@@ -1282,7 +1282,7 @@ std::optional<Point> choosePlacementPoint(const ChartEvidence::State &s, const L
     return chooseCavityPoint(s, tri, law, cavityNeighbourhood(s, tin, tin.face(face)));
   }
   if (s.params.placementLaw == 7 || s.params.placementLaw == 8 || s.params.placementLaw == 9 ||
-      s.params.placementLaw == 11)
+      s.params.placementLaw == 11 || s.params.placementLaw == 13)
   {
     return chooseCavityPointGuarded(s, tri, law, cavityNeighbourhood(s, tin, tin.face(face)));
   }
@@ -2151,16 +2151,16 @@ bool centroidPassesGate(const InsertCandidate &base, const CandidateGate &gate)
   return gate(base) == RejectReason::None;
 }
 
-bool hybridNeedsGateParity(int law) { return law == 8 || law == 9 || law == 11; }
+bool hybridNeedsGateParity(int law) { return law == 8 || law == 9 || law == 11 || law == 13; }
 
 bool hybridKeepsCentroid(const CoarseFaceCtx &ctx, const Point &lawPoint, const Point &cen)
 {
   const int law = ctx.s.params.placementLaw;
-  if ((law == 7 || law == 8 || law == 9 || law == 11) && lawPoint == cen)
+  if ((law == 7 || law == 8 || law == 9 || law == 11 || law == 13) && lawPoint == cen)
   {
     return true;
   }
-  return law == 11 && !nearSourceData(ctx.s, lawPoint);
+  return (law == 11 || law == 13) && !nearSourceData(ctx.s, lawPoint);
 }
 
 Proposal proposeCoarseHybrid(const CoarseFaceCtx &ctx, const Need &baseNeed, const CandidateGate &gate)
@@ -2168,8 +2168,9 @@ Proposal proposeCoarseHybrid(const CoarseFaceCtx &ctx, const Need &baseNeed, con
   // #228 hybrid: the height-evidence gate and ordering stay the #161/#204 ones; only the interior
   // point of a selected face is chosen by the placement law (4/5 = Ruppert/cavity point, 6 =
   // skeleton, 7 = mode-5 shape guard, 8 = centroid admission parity, 9 = strip-profile height guard,
-  // 11 = mode-9 near-source only). Plateau faces, parity refusals, failed searches and mode-11
-  // mid-strip faces keep the centroid. The payload is measured once at the centroid.
+  // 11 = mode-9 near-source only, 13 = mode-11 plus the mode-12 forced plateau poll). Plateau faces,
+  // parity refusals, failed searches and mode-11/13 mid-strip faces keep the centroid. The payload is
+  // measured once at the centroid.
   const InsertCandidate base = finishCoarse(ctx, baseNeed, nullptr);
   if (exactLevelPlateauFace(ctx.s, ctx.tin, ctx.face) ||
       (hybridNeedsGateParity(ctx.s.params.placementLaw) && !centroidPassesGate(base, gate)))
@@ -2217,7 +2218,8 @@ Proposal proposeCoarse(ChartEvidence::State &s, const LiveCdt &tin, int face, co
     return Proposal{};
   }
   const CoarseFaceCtx ctx{s, tin, face, tri, i1};
-  if ((s.params.placementLaw >= 4 && s.params.placementLaw <= 9) || s.params.placementLaw == 11)
+  if ((s.params.placementLaw >= 4 && s.params.placementLaw <= 9) || s.params.placementLaw == 11 ||
+      s.params.placementLaw == 13)
   {
     return proposeCoarseHybrid(ctx, *need, gate);
   }
@@ -2852,7 +2854,7 @@ std::vector<EvidenceSource> ChartEvidence::sources() const
     out.push_back(EvidenceSource{InsertKind::CoarseFace, forced});
   }
   out.push_back(EvidenceSource{InsertKind::CoarseFace, coarse});
-  if (state->params.placementLaw == 12)
+  if (state->params.placementLaw == 12 || state->params.placementLaw == 13)
   {
     EvidenceSource polled;
     polled.kind = InsertKind::CoarseFace;
