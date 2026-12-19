@@ -3546,3 +3546,37 @@ parameter set (`d28a17f12a4048f5`; tension unchanged `1ca5e29abb91d0cf`).
 
 **Old / new.** Old: centroid points, height-gain ranking. New: same by default; experimental modes opt-in only.
 **Rollback:** drop the experimental modes if any #151 invariant fails or if the default hash changes.
+
+## 2026-12-19 — #228 placement laws and #232 forced plateau: opt-in research verdict, no default change
+
+**Measured.** All #228/#232 work stayed opt-in behind `--sched-placement-law` (modes 0–13, plus lab flags
+`--sched-post-loop-height`, `--sched-slope-weight`, `--sched-slope-target-mode`, `--sched-post-loop-odt-iters`).
+Reports are in `backlog/glm/228/`; the registered product default surface remains `tension` (#170/#172) and the
+scheduler default remains mode 0. Equal-budget measurements on GR4APP12/JP44MONC/GR3CFQQK product x-rays and
+hidden-isobath sites, plus the frozen #167 blind hold-out (12 pairs, 7 coarse charts), show:
+- pure shape ranking (modes 1–3) loses hidden-isobath shape and creates near-edge slivers; centroid guard
+  (mode 7) removes 87–93% of sliver growth, admissibility parity (mode 8) changes almost nothing; height guard
+  (mode 9) restores GR4 hidden-100 full `unexc50` 34 but remains mixed; near-source point choice (mode 11)
+  recovers most GR4 hidden-100 `recon_br` (93.54 vs mode9 95.31 vs baseline 93.37) with no aggregate win;
+  skeleton (mode 6) is neutral/mildly negative; steepest-descent sampling was too sparse.
+- forced exact-level plateau mode 12 (live chart-derived >50° turn trigger + angle-bisector placement at
+  chart-scale `h_base`) makes JP44 hidden 10 m check true corner 74.68°→47.73°, W9 80.43°→39.78°, crop
+  `maxTurn10` 42.05°, `unexc50 0`, loops 0, CLI PASS; GR4 hidden equals mode 0; on the #167 blind hold-out
+  mode 0 and mode 12 both pass vs naive (`shape_geomean 0.9582/0.9583`), paired mode12/mode0 `1.0002` CI
+  `[0.99998, 1.00048]` includes 1.0 (1 better / 2 worse / 4 unchanged; forced on 7/12 pairs), so no aggregate
+  win. Mode 13 = modes 11+12 preserves both effects and adds nothing over their sum.
+- #232 separating tests (`WRINKLE_SEPARATING.md`): **B** (bad element shape) explains most #207 x-ray wrinkles
+  and DDT free-edge flips remove them at equal vertex count (unexcused GR4 9498→8950, JP44 1477→1475, GR3
+  10817→10108; loops fall); **A** is local forced-vertex (one cavity vertex improves several worst sites but
+  not all and can add a new worst angle); **C** slope target has no systematic effect; **D** order is not the
+  cause of frozen worst angles (final-vertex rebuild gives identical triangle sets; post-loop QP changes counts
+  modestly). C1 comparison waits on #229.
+
+**Decision.** No default change and no placement-law promotion; keep mode 12 as a narrow opt-in exact-level
+plateau fix and keep all other experimental modes/flags for research. Next: opt-in correction loop (DDT swaps
+first, then localized forced vertex for remaining constrained thin fan) and C1 arm after #229; any future
+promotion requires a new blind hold-out report and dated DECISIONS entry.
+
+**Old / new.** Old: product default `tension`, canonical scheduler centroid mode 0. New: unchanged.
+**Rollback:** drop experimental modes/flags if any #151 invariant fails, default/registered surface changes, or
+a blind hold-out shows regression vs mode 0.

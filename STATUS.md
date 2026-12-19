@@ -4,7 +4,7 @@ A maintained snapshot of where we are. Source of truth for what is done — `git
 for scope — [docs/ROADMAP.md](docs/ROADMAP.md). Refreshed via `/status-review` and drift-checked by
 `scripts/doc_staleness.sh`.
 
-_Updated: 2026-12-18._
+_Updated: 2026-12-19._
 
 ## Now
 
@@ -31,6 +31,15 @@ regular seeding with ODT relocation and one global tensioned-biharmonic solve, t
 
 **Queue.** [backlog/QUEUE.md](backlog/QUEUE.md) is the one current queue (triaged 2026-12-18: 41 → 21 tickets
 in `new/`, `wip/` empty).
+
+**Latest #228/#232 research (2026-12-19).** Placement-law and forced-plateau work is opt-in only; the product
+default surface remains `tension` and the scheduler law default remains `--sched-placement-law 0` (#161).
+Reports in `backlog/glm/228/`: pure shape ranking loses hidden-isobath quality; guard + near-source/forced
+components are mixed/narrow. Blind #167 hold-out on 12 pairs: mode 0 and forced mode 12 both pass vs naive
+(`shape_geomean 0.9582/0.9583`), paired mode12/mode0 `1.0002` CI `[0.99998, 1.00048]` shows no aggregate win;
+mode 12 is a narrow exact-level plateau fix (JP44 hidden check corner 74.68°→47.73°, CLI PASS). #232 separating
+tests: B (bad element shape) is primary and DDT flips remove most #207 x-ray wrinkles at equal vertex count; A
+is local forced-vertex; C/D do not explain frozen worst angles. C1 arm waits on #229.
 
 **Known measured gap.** The opt-in local QP (#216) wins at frozen hidden-isobath sites but loses the
 whole-chart #207 x-ray to `tension` (unexcused turns GR4APP12 9498 vs 7024, JP44MONC 1479 vs 723,

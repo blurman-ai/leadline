@@ -581,3 +581,13 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - Result: opt-in `--sched-placement-law 12` in worktree, modes 0–11 byte-identical, JP44 hidden check true
   turn 47.73°, W9 39.78°, crop maxTurn10 42.05°, unexc50 0, loops 0, `recon_br` 144.221/519.584; full report
   in `backlog/glm/228/FORCED_232_ITER.md`; no default promotion.
+
+## 2026-12-19 — #228/#232 research consolidation, blind hold-out and #232 separating tests
+
+- Time: consolidation of the #228 placement-law/forced-plateau experiments and #232 separating tests.
+- Iterations: mode 11 near-source, mode 12 forced plateau, mode 13 combined, order-independent post-loop QP,
+  blind #167 hold-out gate, wrinkle lab separating tests (DDT flips/ODT/forced/slope/order/stress), docs/status
+  consolidation. No product default or registered surface changed.
+- Result: mode 12 narrow opt-in plateau fix (JP44 true check corner 74.68°→47.73°, CLI PASS) with no holdout
+  aggregate win over mode 0; #232 separating verdict B primary (DDT flips reduce x-ray wrinkles at equal
+  vertex count), A localized forced vertex, C/D not causal; next DDT-first + localized forced correction loop.

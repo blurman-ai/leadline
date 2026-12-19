@@ -112,3 +112,21 @@ test of whether such insertion, plus correction moves, removes the wrinkles and 
    between a synthesis insertion and a forced one.
 3. If B: which correction move to use, and when.
 4. If C: hand it to #227.
+
+## Current status (2026-12-19)
+
+Opt-in #232 branches implemented in master:
+- Exact-level plateau forced insertion: mode 10 (fixed-fraction first arm) and mode 12 (chart-derived live
+  turn >50° trigger + angle-bisector placement at chart scale `h_base`, mesh-global poll source). Mode 12
+  gives JP44 hidden 10 m true check corner 74.68°→47.73°, W9 80.43°→39.78°, crop `maxTurn10 42.05°`,
+  `unexc50=0`, `spikes50=0`, loops 0, CLI PASS, forced 14; GR4 hidden 30/100 equal mode 0; blind holdout
+  12 pairs has no aggregate win over mode 0 (paired shape `1.0002`, CI includes 1.0), so opt-in only.
+- Separating tests (`WRINKLE_SEPARATING.md`, `tools/wrinkle_lab`, opt-in slope/ODT flags): **B** (bad
+  element shape) explains most #207 x-ray wrinkles and is removed by DDT free-edge flips at equal vertex
+  count (unexcused GR4 9498→8950, JP44 1477→1475, GR3 10817→10108; loops fall). **A** (missing vertex) is
+  local: one forced vertex by cavity-overlap falls sharply on several worst sites but not all and can add
+  a new worst angle; a flips-first + localized-forced-vertex loop is the next opt-in experiment.
+  **C** (slope target) shows no systematic effect and **D** (order) is not the cause of frozen worst
+  angles (rebuild gives identical triangle sets; post-loop QP changes counts modestly). Stress-field
+  multipliers are active in 31–42% of local QP calls but do not correlate with frozen worst sites.
+- C1 comparison waits on #229 (`C1_ARM.md` session active). Default/product remains unchanged (#161).

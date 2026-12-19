@@ -110,3 +110,32 @@ Measured on GR4APP12 product x-ray (4096 points), GR4APP12 hidden 100 m (32768) 
 - #151 invariants 0/0 on every law in the new unit test and on every product x-ray run; closed JP44
   10 m loops stayed 0.
 
+## Final research status (2026-12-19)
+
+All work remains opt-in (`--sched-placement-law`, default 0); the registered product default surface stays
+`tension` (#170/#172) and was not changed. Full reports are in `backlog/glm/228/` (`LEDGER.md`, `MEASURE2.md`,
+`MECHANISM_AUDIT.md`, `HYBRID_FIX.md`, `CRITERION_FIX.md`, `ADMISSIBILITY_PARITY.md`, `HEIGHT_OBJECTIVE.md`,
+`STRIP_PLACEMENT.md`, `FORCED_232.md`, `FORCED_232_ITER.md`, `ORDER_QP.md`, `COMBINED_LAW.md`,
+`BLIND_HOLDOUT_MODE12.md`, `SOURCE2_SKELETON.md`, `WRINKLE_SEPARATING.md`).
+
+- Implementation/mechanism: P1 insertion with barycentric heights is locally surface-invariant; on the live
+  curved TIN the effect comes through Lawson flips, future insertion history, non-barycentric profile heights,
+  and local QP relaxation. Local QP relaxation is order-dependent; `--sched-post-loop-height` gives an
+  order-independent global tensioned-biharmonic QP (max |Δz| = 0 across starts), after which mode-9's GR4
+  hidden-100 loss remains intrinsic to its final vertex set/triangulation.
+- Point laws: pure shape ranking (modes 1–3) loses hidden-isobath quality and breeds near-edge slivers.
+  Cavity-overlap point choice is the best shape source but must stay behind height-ranked face ordering.
+  Guarding the point against centroid child shape (mode 7) removes 87–93% of sliver growth; centroid
+  admissibility parity (mode 8) changes almost nothing (0 insertions except 1 on JP44). A height-sampling
+  guard (mode 9) restores GR4 hidden-100 full `unexc50` to 34 and nearly baseline slivers but remains mixed.
+  Restricting moves to near source data / centroid mid-strip (mode 11) recovers most GR4 hidden-100
+  `recon_br` (93.54 vs mode9 95.31 vs baseline 93.37) with parity on 30 m/JP44; skeleton source (mode 6) is
+  neutral-to-mildly-negative; steepest-descent sampling was too sparse to implement.
+- Combined and blind gate: mode 13 = near-source mode 11 + forced plateau mode 12 preserves both effects but
+  gains nothing over their sum. Blind #167 hold-out gate on 12 frozen pairs: mode 0 and mode 12 both MET
+  (`shape_geomean 0.9582/0.9583`, guard `0.9912`), paired mode12/mode0 `1.0002` CI `[0.99998, 1.00048]`
+  includes 1.0, forced fires on 7/12 pairs; no aggregate win over mode 0. `mode 12` remains a narrow opt-in
+  fix for exact-level plateau corners (JP44 hidden check true corner 74.68°→47.73°, CLI crop gate PASS).
+- Answer: height/strip-spanning priority (#161/#204) chooses the face; a shape point (or none) may only be
+  chosen inside it with chart-derived grading and guards. No placement-law promotion; keep experimental modes
+  opt-in. C1 arm waits on #229; blind promotion of any candidate needs a new hold-out report + DECISIONS entry.
