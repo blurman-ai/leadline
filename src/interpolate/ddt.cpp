@@ -109,15 +109,22 @@ double outerDelta(const TinField &tin, const Dcel &dcel, const Quad &c, int k, d
   return abnPair(faceNormal(tin, u, w, newApex, zs), out) - abnPair(faceNormal(tin, u, w, oldApex, zs), out);
 }
 
+struct WorldMetric
+{
+  double invX = 1.0;
+  double invY = 1.0;
+};
+
 // Cosine of SMALLEST angle of face (a,b,c) = MAXIMUM of cosines of three angles. The thinner the face (smaller
-// min-angle), the LARGER this value → comparisons of min-angles go as cosine comparisons in reverse.
-double triMaxCos(const std::vector<Point> &v, int a, int b, int c)
+// min-angle), the LARGER this value → comparisons of min-angles go as cosine comparisons in reverse. The default
+// metric keeps grid-unit angles (legacy guard); the restricted guard passes world per-axis scales.
+double triMaxCos(const std::vector<Point> &v, int a, int b, int c, const WorldMetric &m = {})
 {
   const Point &A = v[static_cast<std::size_t>(a)], &B = v[static_cast<std::size_t>(b)],
               &C = v[static_cast<std::size_t>(c)];
-  const double abx = static_cast<double>(B.x - A.x), aby = static_cast<double>(B.y - A.y);
-  const double bcx = static_cast<double>(C.x - B.x), bcy = static_cast<double>(C.y - B.y);
-  const double cax = static_cast<double>(A.x - C.x), cay = static_cast<double>(A.y - C.y);
+  const double abx = static_cast<double>(B.x - A.x) * m.invX, aby = static_cast<double>(B.y - A.y) * m.invY;
+  const double bcx = static_cast<double>(C.x - B.x) * m.invX, bcy = static_cast<double>(C.y - B.y) * m.invY;
+  const double cax = static_cast<double>(A.x - C.x) * m.invX, cay = static_cast<double>(A.y - C.y) * m.invY;
   const double la = std::sqrt(abx * abx + aby * aby), lb = std::sqrt(bcx * bcx + bcy * bcy);
   const double lc = std::sqrt(cax * cax + cay * cay);
   if (la == 0.0 || lb == 0.0 || lc == 0.0)
@@ -142,6 +149,26 @@ bool guardOk(const TinField &tin, const Quad &c, double cosFloor)
   }
   const double oldMaxCos = std::max(triMaxCos(v, c.p, c.q, c.r), triMaxCos(v, c.p, c.q, c.s));
   return newMaxCos <= oldMaxCos; // doesn't worsen min-angle (along-feature thinness allowed)
+}
+
+struct RestrictedGuard
+{
+  double cosFloor = 2.0; // > 1 disables the restricted criterion (legacy guard only)
+  double stressGain = 0.0;
+  WorldMetric metric{};
+};
+
+// #232 restricted shape guard: new pair world min-angle >= floor, or a high-stress ABN gain exception.
+bool restrictedGuardOk(const TinField &tin, const Quad &c, const RestrictedGuard &guard, double gain)
+{
+  if (guard.cosFloor > 1.0)
+  {
+    return true;
+  }
+  const std::vector<Point> &v = tin.ct.mesh.vertices;
+  const double newMaxCos =
+      std::max(triMaxCos(v, c.r, c.s, c.q, guard.metric), triMaxCos(v, c.r, c.s, c.p, guard.metric));
+  return newMaxCos <= guard.cosFloor || (guard.stressGain > 0.0 && gain >= guard.stressGain);
 }
 
 // Total local change in functional on flip (diagonal p,q → r,s) + 4 outer edges.
@@ -254,6 +281,7 @@ struct PassCfg
   double minGain;
   double alignWeight;
   double cosFloor;
+  RestrictedGuard restricted;
 };
 
 // Apply flip of quad c: rewrite both faces with new diagonal (r,s) and mark touched faces.
@@ -287,9 +315,9 @@ int ddtOnePass(TinField &tin, const std::vector<DirectionField> &dirs, double zs
       continue;
     }
     const double score = flipDelta(tin, dcel, c, zs) + alignDelta(tin, dirs, c, cfg.alignWeight);
-    if (score > -cfg.minGain)
+    if (score > -cfg.minGain || !restrictedGuardOk(tin, c, cfg.restricted, -score))
     {
-      continue; // convex quad without new skewed sliver, but score gain insufficient
+      continue; // insufficient gain, or #232 restricted shape guard / stress exception
     }
     applyFlip(tris, v, dcel, c, touched);
     ++flips;
@@ -322,7 +350,13 @@ DdtResult ddtSwap(const TinField &tin, double unitsPerMeter, double minGain, dou
   DdtResult res;
   res.tin = tin;
   res.abnBefore = abnCost(tin, unitsPerMeter);
-  const PassCfg cfg{minGain, alignWeight, std::cos(limits.minAngleDeg * 3.14159265358979323846 / 180.0)};
+  PassCfg cfg{minGain, alignWeight, std::cos(limits.minAngleDeg * 3.14159265358979323846 / 180.0), {}};
+  if (limits.restrictedMinAngleDeg > 0.0)
+  {
+    const double sy = limits.unitsPerMeterY > 0.0 ? limits.unitsPerMeterY : unitsPerMeter;
+    cfg.restricted = RestrictedGuard{std::cos(limits.restrictedMinAngleDeg * 3.14159265358979323846 / 180.0),
+                                     limits.restrictedStressGain, WorldMetric{1.0 / unitsPerMeter, 1.0 / sy}};
+  }
   // Feature-direction (perp gradient) computed ONCE from input TIN: vertices immutable → indices
   // valid for entire pass; field is data property, avoid drift from flips. Empty if alignWeight=0.
   std::vector<DirectionField> dirs;

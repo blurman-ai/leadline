@@ -31,6 +31,13 @@ struct DdtLimits
   // ITERATION CEILING: pass repeats while there are flips in pass, but at most maxPasses. Converges to fixed point
   // within a few passes (idempotent-test: 2nd pass = 0 flips). 20 — buffer. Doesn't affect criterion/determinism.
   int maxPasses = 20;
+  // #232 opt-in restricted correction criterion. Zero keeps the legacy guard above bit-identical.
+  // When restrictedMinAngleDeg > 0 a flip whose new face pair world min-angle falls below this floor is
+  // allowed only if its combined local ABN gain is at least restrictedStressGain (high-stress wrinkle
+  // exception; restrictedStressGain <= 0 disables the exception). unitsPerMeterY = 0 uses unitsPerMeter.
+  double restrictedMinAngleDeg = 0.0;
+  double restrictedStressGain = 0.0;
+  double unitsPerMeterY = 0.0;
 };
 
 // Data-dependent triangulation: edge-swap pass over DATA (Dyn-Levin-Rippa 1990, ABN criterion).

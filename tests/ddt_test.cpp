@@ -185,3 +185,55 @@ LL_TEST(ddt_idempotent_second_pass)
   CHECK(twice.flips == 0);
   CHECK(sameMesh(twice.tin.ct.mesh, once.tin.ct.mesh));
 }
+
+// #232 restricted criterion: the stricter new-face angle floor blocks sub-floor swaps, an impossible
+// floor blocks every swap (negative control), the high-stress gain exception restores the legacy pass
+// when its threshold is below the pass significance floor (positive control), and the restricted pass
+// stays deterministic, CCW, originals/constraints exact and monotone in ABN.
+LL_TEST(ddt_restricted_guard_negative_and_stress_positive_controls)
+{
+  const TinField tin = makeAnalytic();
+  const DdtResult legacy = ddtSwap(tin, kScale, 0.01, 0.0);
+  DdtLimits floor24;
+  floor24.restrictedMinAngleDeg = 24.0;
+  const DdtResult restrictedA = ddtSwap(tin, kScale, 0.01, 0.0, floor24);
+  const DdtResult restrictedB = ddtSwap(tin, kScale, 0.01, 0.0, floor24);
+  CHECK(legacy.flips > 0);
+  CHECK(restrictedA.flips == legacy.flips);
+  CHECK(restrictedA.flips == restrictedB.flips);
+  CHECK(sameMesh(restrictedA.tin.ct.mesh, restrictedB.tin.ct.mesh));
+  CHECK(restrictedA.abnAfter <= restrictedA.abnBefore);
+
+  DdtLimits floor35;
+  floor35.restrictedMinAngleDeg = 35.0;
+  const DdtResult blocked = ddtSwap(tin, kScale, 0.01, 0.0, floor35);
+  CHECK(blocked.flips == 0);
+  CHECK(sameMesh(blocked.tin.ct.mesh, tin.ct.mesh));
+
+  DdtLimits stress = floor35;
+  stress.restrictedStressGain = 0.009; // below the 0.01 pass significance floor: exception admits all
+  const DdtResult allowed = ddtSwap(tin, kScale, 0.01, 0.0, stress);
+  CHECK(allowed.flips == legacy.flips);
+  CHECK(sameMesh(allowed.tin.ct.mesh, legacy.tin.ct.mesh));
+
+  const std::vector<Point> &v = restrictedA.tin.ct.mesh.vertices;
+  for (const Triangle &t : restrictedA.tin.ct.mesh.triangles)
+  {
+    CHECK(orient2d(v[static_cast<std::size_t>(t.a)], v[static_cast<std::size_t>(t.b)],
+                   v[static_cast<std::size_t>(t.c)]) > 0);
+  }
+  REQUIRE(restrictedA.tin.ct.mesh.vertices.size() == tin.ct.mesh.vertices.size());
+  REQUIRE(restrictedA.tin.depth.size() == tin.depth.size());
+  for (std::size_t i = 0; i < tin.ct.mesh.vertices.size(); ++i)
+  {
+    CHECK(restrictedA.tin.ct.mesh.vertices[i] == tin.ct.mesh.vertices[i]);
+    CHECK(restrictedA.tin.depth[i] == tin.depth[i]);
+  }
+  CHECK(restrictedA.tin.ct.constrained.size() == tin.ct.constrained.size());
+  for (std::size_t i = 0; i < tin.ct.constrained.size(); ++i)
+  {
+    CHECK(restrictedA.tin.ct.constrained[i].u == tin.ct.constrained[i].u);
+    CHECK(restrictedA.tin.ct.constrained[i].v == tin.ct.constrained[i].v);
+    CHECK(restrictedA.tin.ct.constrained[i].wall == tin.ct.constrained[i].wall);
+  }
+}
