@@ -281,11 +281,12 @@ LL_TEST(surface_registry_is_complete_and_promoted_default)
   // The default must be a resolvable registry entry, not a name the CLI cannot parse back.
   CHECK(leadline::findSurfaceMethod(leadline::surfaceMethodInfo(leadline::surface::kDefaultSurfaceMethod).name) !=
         nullptr);
-  const std::array<leadline::SurfaceMethodInfo, 4> &reg = leadline::surfaceMethodRegistry();
+  const std::array<leadline::SurfaceMethodInfo, 5> &reg = leadline::surfaceMethodRegistry();
   CHECK(reg[0].method == SurfaceMethod::Naive && std::string(reg[0].name) == "naive");
   CHECK(reg[1].method == SurfaceMethod::Canonical && std::string(reg[1].name) == "canonical");
   CHECK(reg[2].method == SurfaceMethod::Strip && std::string(reg[2].name) == "strip");
   CHECK(reg[3].method == SurfaceMethod::Tension && std::string(reg[3].name) == "tension");
+  CHECK(reg[4].method == SurfaceMethod::CloughTocher && std::string(reg[4].name) == "clough-tocher");
   CHECK(leadline::findSurfaceMethod("naive") == &reg[0]);
   CHECK(leadline::findSurfaceMethod("canonical") == &reg[1]);
   CHECK(leadline::findSurfaceMethod("strip") == &reg[2]);

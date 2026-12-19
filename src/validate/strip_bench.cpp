@@ -620,17 +620,25 @@ Stage4Mesh buildScheduledMesh(const SparseChart &heldChart, const StripBenchOpti
   // global solve is skipped exactly as in the product entry point.
   const bool rawControl = opts.densify == StripDensify::SchedulerTopology || opts.schedulerParams.coarseOnly ||
                           opts.schedulerParams.earsOnly || opts.schedulerParams.localRelax;
+  const auto withC1 = [&opts](Stage4Mesh mesh)
+  {
+    if (opts.c1CloughTocher)
+    {
+      mesh.c1 = std::make_shared<C1Surface>(buildC1Surface(mesh.tin));
+    }
+    return mesh;
+  };
   if (rawControl)
   {
     res.steinerNodes.assign(surf.input.nodes.begin() + static_cast<std::ptrdiff_t>(orig), surf.input.nodes.end());
     res.steinerDepth.assign(surf.input.depth.begin() + static_cast<std::ptrdiff_t>(orig), surf.input.depth.end());
-    return canonicalMesh(heldChart, surf);
+    return withC1(canonicalMesh(heldChart, surf));
   }
   const Stage4Mesh base = buildMeshFromChart(heldChart);
   const TensionSurfaceResult heights = solveCanonicalProductHeights(surf, base.tin, heldChart, opts.tensionParams);
   res.steinerNodes.assign(heights.input.nodes.begin() + static_cast<std::ptrdiff_t>(orig), heights.input.nodes.end());
   res.steinerDepth.assign(heights.input.depth.begin() + static_cast<std::ptrdiff_t>(orig), heights.input.depth.end());
-  return buildMeshFromCdtInput(heights.input, base.quant, heldChart);
+  return withC1(buildMeshFromCdtInput(heights.input, base.quant, heldChart));
 }
 
 Stage4Mesh buildTensionMesh(const SparseChart &heldChart, const TensionSurfaceParams &params, StripBenchResult &res)
@@ -703,6 +711,15 @@ void pickLadder(StripBenchResult &res, const SparseChart &thinned, double holdou
   res.haveStrip = res.l1 > 0.0 && res.l2 > 0.0;
 }
 
+std::vector<Segment> reconstructSegments(const Stage4Mesh &mesh, double level, bool exactLevelEdges)
+{
+  if (mesh.c1 != nullptr)
+  {
+    return toSegments(contourLevelC1(mesh.tin, *mesh.c1, level));
+  }
+  return toSegments(exactLevelEdges ? contourLevelExactEdges(mesh.tin, level) : contourLevel(mesh.tin, level));
+}
+
 // Build the thinned mesh once; the reference rung is moved into `res` so callers can plot it.
 bool prepareHoldout(StripBenchResult &res, const SparseChart &chart, const StripBenchOptions &opts)
 {
@@ -731,8 +748,7 @@ bool prepareHoldout(StripBenchResult &res, const SparseChart &chart, const Strip
   }
   applyOracle(held.chart, opts, res);
   res.mesh.emplace(buildDensifiedMesh(held.chart, opts, res));
-  res.reconstruction = toSegments(opts.exactLevelEdges ? contourLevelExactEdges(res.mesh->tin, res.holdoutLevel)
-                                                       : contourLevel(res.mesh->tin, res.holdoutLevel));
+  res.reconstruction = reconstructSegments(*res.mesh, res.holdoutLevel, opts.exactLevelEdges);
   return true;
 }
 

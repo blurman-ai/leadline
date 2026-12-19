@@ -951,11 +951,12 @@ std::string canonicalSurfaceParamsJson(surface::SurfaceMethod method, const Surf
 {
   std::ostringstream out;
   out << "{\"densify\":" << canonicalParamsJson(params.densify);
-  if (method == surface::SurfaceMethod::Canonical)
+  if (method == surface::SurfaceMethod::Canonical || method == surface::SurfaceMethod::CloughTocher)
     out << ",\"scheduler\":" << canonicalParamsJson(params.scheduler);
   // Canonical heights are solved by the tension surface on the scheduler topology (#191), so its
   // provenance must cover the tension group too; otherwise different height solves share one hash.
-  if (method == surface::SurfaceMethod::Canonical || method == surface::SurfaceMethod::Tension)
+  if (method == surface::SurfaceMethod::Canonical || method == surface::SurfaceMethod::Tension ||
+      method == surface::SurfaceMethod::CloughTocher)
     out << ",\"tension\":" << canonicalParamsJson(params.tension);
   out << '}';
   return out.str();

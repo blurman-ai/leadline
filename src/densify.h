@@ -2,12 +2,14 @@
 
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <ostream>
 #include <string>
 #include <vector>
 
 #include "chart.h"
 #include "contour_tin.h"
+#include "interpolate/c1_surface.h"
 #include "interpolate/insert_scheduler.h"
 #include "interpolate/strip_refine.h"
 #include "interpolate/strip_relax.h"
@@ -49,7 +51,8 @@ enum class SurfaceMethod : std::uint8_t
   Naive = 0,
   Canonical = 1,
   Strip = 2,
-  Tension = 3
+  Tension = 3,
+  CloughTocher = 4
 };
 
 constexpr SurfaceMethod kDefaultSurfaceMethod = SurfaceMethod::Tension;
@@ -79,6 +82,7 @@ struct SurfaceBuild
   std::string detail;
   TensionSurfaceStats tensionStats;         // zero for non-tension methods
   std::vector<std::uint8_t> heightEvidence; // height_evidence bits where the method audits them
+  std::shared_ptr<const C1Surface> c1;      // #229 crease-aware C1 surface when applicable
 };
 
 using SurfaceBuildFn = SurfaceBuild (*)(const SparseChart &, const SurfaceParams &);
@@ -93,7 +97,7 @@ struct SurfaceMethodInfo
 
 // The surface-method registry: naive, canonical, strip, tension. Lookup by enum or CLI name is
 // deterministic and contains no method branches at call sites.
-[[nodiscard]] const std::array<SurfaceMethodInfo, 4> &surfaceMethodRegistry();
+[[nodiscard]] const std::array<SurfaceMethodInfo, 5> &surfaceMethodRegistry();
 [[nodiscard]] const SurfaceMethodInfo &surfaceMethodInfo(surface::SurfaceMethod method);
 [[nodiscard]] const SurfaceMethodInfo *findSurfaceMethod(const std::string &name);
 

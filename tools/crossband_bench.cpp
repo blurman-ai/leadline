@@ -1362,10 +1362,11 @@ void configureHoldoutOptions(const Args &args, const SparseChart &chart, StripBe
   {
     opts.densify = StripDensify::SchedulerTopology;
   }
-  else if (method == surface::SurfaceMethod::Canonical)
+  else if (method == surface::SurfaceMethod::Canonical || method == surface::SurfaceMethod::CloughTocher)
   {
     opts.densify = StripDensify::Scheduler;
     opts.tensionParams = args.surface.tension;
+    opts.c1CloughTocher = method == surface::SurfaceMethod::CloughTocher;
   }
   else if (method == surface::SurfaceMethod::Tension)
   {
