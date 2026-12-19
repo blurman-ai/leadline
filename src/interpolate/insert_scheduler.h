@@ -116,7 +116,8 @@ struct SchedulerParams
   // point guarded against the centroid's child shape (no new slivers, no worse worst angles, law angle
   // bounds); 8 = mode-7 point only when the mode-0 centroid itself passes the scheduler admission gate;
   // 9 = mode-8 point also guarded by the local strip-profile height-sampling error of the split;
-  // 10 = mode-0 centroid plus #232 forced vertex at exact-level sounding plateau corners.
+  // 10 = mode-0 centroid plus #232 forced vertex at exact-level sounding plateau corners;
+  // 11 = mode-9 point only within chart-derived distance of a contour or sounding, centroid mid-strip.
   // Modes 1-3 rank faces by shape/size violation; all law points use exact interior checks.
   int placementLaw = 0;
   double placementAngleDeg = 140.0; // max triangle angle bound in the law metric, degrees

@@ -1034,7 +1034,7 @@ LL_TEST(insert_scheduler_placement_laws_deterministic_and_invariant)
   const SparseChart chart = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");
   const CdtInput in = cdtInputFromChart(chart);
   const std::vector<double> levels = densifiedLevels(chart, DensifyParams{});
-  for (const int law : {1, 2, 3, 4, 5, 6, 7, 8, 9, 10})
+  for (const int law : {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11})
   {
     const auto run = [&]()
     {
@@ -1482,6 +1482,106 @@ LL_TEST(insert_scheduler_mode9_height_guard_rejects_worse_profile_point_keeps_ce
   CHECK(height.stats.inserted == ref.stats.inserted);
   CHECK(insertedPointSet(height) == insertedPointSet(ref));
   CHECK(sameAudit(height.audit, ref.audit));
+}
+
+// #228 mode 11: a face near chart source data (within one contour link or one sounding spacing)
+// keeps the mode-9 shape point, while a mid-strip face away from both keeps the mode-0 centroid. The
+// two strips are the same triangle translated to y=0 and y=450 on a chart whose rungs are y=0 and
+// y=1000; P1 depths match the linear profile so the mode-9 height guard is active and passes the
+// near-source move. Adding two charted soundings near the far face makes it near-source too.
+SparseChart placementLawSourceChart(bool withFarSoundings)
+{
+  SparseChart chart;
+  chart.scaleX = 1.0;
+  chart.scaleY = 1.0;
+  Contour shallow;
+  shallow.level = 10.0;
+  Contour deep;
+  deep.level = 20.0;
+  for (int x = 0; x < 1000; x += 100)
+  {
+    shallow.segments.push_back(Segment{Point{x, 0}, Point{x + 100, 0}});
+    deep.segments.push_back(Segment{Point{x, 1000}, Point{x + 100, 1000}});
+  }
+  chart.contours = {shallow, deep};
+  if (withFarSoundings)
+  {
+    chart.soundings.push_back(Sounding{Point{20, 483}, 14.83, SoundingRole::Cartographic});
+    chart.soundings.push_back(Sounding{Point{60, 483}, 14.83, SoundingRole::Cartographic});
+  }
+  return chart;
+}
+
+CdtInput placementLawSourceInput(int y0)
+{
+  CdtInput in;
+  in.nodes = {Point{0, y0}, Point{100, y0}, Point{20, y0 + 100}};
+  in.depth = {10.0 + 10.0 * y0 / 1000.0, 10.0 + 10.0 * y0 / 1000.0, 10.0 + 10.0 * (y0 + 100) / 1000.0};
+  in.wallNode = {false, false, false};
+  in.constraints.push_back(ConstraintSegment{0, 1, false});
+  return in;
+}
+
+LL_TEST(insert_scheduler_mode11_near_source_moves_mid_strip_keeps_centroid)
+{
+  const SparseChart chart = placementLawSourceChart(false);
+  const SchedulerParams base = []()
+  {
+    SchedulerParams params;
+    params.coarseOnly = true;
+    params.profileSpanning = false;
+    params.localRelax = false;
+    params.targetLinkFactor = 0.0;
+    params.targetWidthFactor = 0.0;
+    params.spacingWidthFactor = 0.0;
+    params.spacingLinkFactor = 0.0;
+    return params;
+  }();
+  for (const int y0 : {0, 450})
+  {
+    const CdtInput in = placementLawSourceInput(y0);
+    const LiveCdt live(in);
+    const auto proposeFor = [&](int law)
+    {
+      SchedulerParams params = base;
+      params.placementLaw = law;
+      ChartEvidence evidence(chart, in, params);
+      return evidence.sources().back().propose(live, 0, acceptAll);
+    };
+    const Proposal ref = proposeFor(0);
+    const Proposal law9 = proposeFor(9);
+    const Proposal law11 = proposeFor(11);
+    REQUIRE(ref.candidate.has_value());
+    REQUIRE(law9.candidate.has_value());
+    REQUIRE(law11.candidate.has_value());
+    const Point cen = centroid(live.faceP1(0));
+    CHECK(ref.candidate->point.p == cen);
+    CHECK(law9.candidate->point.p != cen);
+    if (y0 == 0)
+    {
+      CHECK(law11.candidate->point.p == law9.candidate->point.p);
+    }
+    else
+    {
+      CHECK(law11.candidate->point.p == cen);
+      CHECK(law11.candidate->point.z == ref.candidate->point.z);
+      CHECK(law11.candidate->priority == ref.candidate->priority);
+      CHECK(law11.candidate->targetM == ref.candidate->targetM);
+      CHECK(law11.candidate->spacingM == ref.candidate->spacingM);
+      CHECK(law11.candidate->benefitM == ref.candidate->benefitM);
+      CHECK(law11.candidate->bracketLo == ref.candidate->bracketLo);
+      CHECK(law11.candidate->bracketHi == ref.candidate->bracketHi);
+    }
+  }
+  const SparseChart soundingChart = placementLawSourceChart(true);
+  const CdtInput farIn = placementLawSourceInput(450);
+  const LiveCdt farLive(farIn);
+  SchedulerParams law11 = base;
+  law11.placementLaw = 11;
+  ChartEvidence evidence(soundingChart, farIn, law11);
+  const Proposal moved = evidence.sources().back().propose(farLive, 0, acceptAll);
+  REQUIRE(moved.candidate.has_value());
+  CHECK(moved.candidate->point.p != centroid(farLive.faceP1(0)));
 }
 
 // #228 mode 9 positive control: a moved point whose profile split error and prediction residual
