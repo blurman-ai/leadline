@@ -168,8 +168,9 @@ const std::vector<ParamSpec> kSchema = {
      false, 0.0, 0.0, 0.0, 0},
     {"correctionLoopMode", "--sched-correction-loop", "", "mode",
      "EXPERIMENTAL #232: 0 off; 1 base+final local DDT free-edge swaps; 2 swaps plus forced vertex at remaining "
-     "constrained thin-fan sites (counted in the budget)",
-     "project:232", "", ParamType::Int, ParamGroup::Scheduler, offsetof(SchedulerParams, correctionLoopMode), 0.0, 2.0,
+     "constrained thin-fan sites (counted in the budget); 3 restricted base+final swaps (new-face angle floor with "
+     "high-stress ABN exception)",
+     "project:232", "", ParamType::Int, ParamGroup::Scheduler, offsetof(SchedulerParams, correctionLoopMode), 0.0, 3.0,
      false, 0.0, 0.0, 0.0, 0},
 
     {"depthPower", "--tension-power", "", "x",

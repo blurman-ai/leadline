@@ -194,6 +194,11 @@ LL_TEST(param_schema_cli_parser_consumes_values_and_negative_booleans)
   const leadline::params::CliParamResult cl =
       leadline::params::applySurfaceCliParam(params, "--sched-correction-loop", &clText);
   CHECK(cl.matched && cl.ok && cl.consumedValue && params.scheduler.correctionLoopMode == 2);
+  const std::string clRestrictedText = "3";
+  const leadline::params::CliParamResult clRestricted =
+      leadline::params::applySurfaceCliParam(params, "--sched-correction-loop", &clRestrictedText);
+  CHECK(clRestricted.matched && clRestricted.ok && clRestricted.consumedValue &&
+        params.scheduler.correctionLoopMode == 3);
 
   // #229 plateau fix: opt-in one-ring C1 exact-level contour halo (0 default, 1 max).
   const std::string haloOnText = "1";
