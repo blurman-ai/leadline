@@ -2697,8 +2697,8 @@ void ensurePocketSeeds(ChartEvidence::State &s, const LiveCdt &tin)
   s.pocketScanned = true;
   const TinField snapshot = tin.snapshot();
   const CdtInput &input = tin.input();
-  const ClosedContourDiagnostics diag =
-      diagnoseClosedContourGuidance(snapshot, s.chart, s.quant, input, static_cast<int>(input.nodes.size()));
+  const ClosedContourDiagnostics diag = diagnoseClosedContourGuidance(
+      ClosedContourScan{&snapshot, &s.chart, &s.quant, &input, static_cast<int>(input.nodes.size())});
   const ContourGraph graph = buildContourGraph(s.chart);
   for (const ClosedContourRingDiagnostic &ring : diag.rings)
   {

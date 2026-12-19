@@ -6,6 +6,7 @@
 #include "chart.h"
 #include "geomorph/contour_graph.h"
 #include "geomorph/segment_index.h"
+#include "quantizer.h"
 
 namespace leadline
 {
@@ -31,6 +32,12 @@ struct LevelLines
   // Nearest point on rung `i` (grid units); false when the rung has no geometry.
   [[nodiscard]] bool nearestOnRung(int i, const std::array<double, 2> &p, std::array<double, 2> &q) const;
 };
+
+// World distance (metres, at least 1e-3) from grid point `p` to the nearest point of ladder rung `i`,
+// both snapped to the integer grid; false when the rung has no geometry. Feeds the strip-secant
+// corridors of #227 (3x rung gap / this distance bounds a contour normal).
+[[nodiscard]] bool rungDistanceM(const LevelLines &ll, int i, const std::array<double, 2> &p, const Quantizer &q,
+                                 double &distanceM);
 
 [[nodiscard]] LevelLines buildLevelLines(const SparseChart &chart);
 

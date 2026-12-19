@@ -18,6 +18,9 @@ struct ClosedContourGuidance
 {
   std::vector<bool> guided;
   std::vector<double> targetDepth;
+  // #227: the guiding ring's level per guided node (0 where unguided). Lets the caller replace the
+  // derivative-continuation dome with a flat-at-level interior (emptyPocketFlat).
+  std::vector<double> pocketLevel;
   int pockets = 0;
   int nodes = 0;
 };
@@ -71,14 +74,22 @@ struct ClosedContourDiagnostics
 // Detect closed contour rings whose immediate exterior P1 slope has one consistent sign and whose
 // interior carries no chart sounding or deeper/shallower contour evidence. For such pockets continue
 // that exterior derivative inward as a soft target; mixed-sign or evidence-bearing rings are rejected.
-[[nodiscard]] ClosedContourGuidance detectClosedContourGuidance(const TinField &baseTin, const SparseChart &chart,
-                                                                const Quantizer &q, const CdtInput &input,
-                                                                int originalNodeCount);
+// Inputs of the closed-ring pocket scan.
+struct ClosedContourScan
+{
+  const TinField *baseTin = nullptr;
+  const SparseChart *chart = nullptr;
+  const Quantizer *q = nullptr;
+  const CdtInput *input = nullptr;
+  int originalNodeCount = 0;
+  // #227: additionally accept slope-inconsistent empty rings, with flat-at-level targets.
+  bool flatInterior = false;
+};
+
+[[nodiscard]] ClosedContourGuidance detectClosedContourGuidance(const ClosedContourScan &scan);
 
 // Same scan as detection, with one auditable row per closed contour ring: evidence counts, slope-vote
 // counts, free-node membership, acceptance/rejection, and the ring centroid in grid and chart metres.
-[[nodiscard]] ClosedContourDiagnostics diagnoseClosedContourGuidance(const TinField &baseTin, const SparseChart &chart,
-                                                                     const Quantizer &q, const CdtInput &input,
-                                                                     int originalNodeCount);
+[[nodiscard]] ClosedContourDiagnostics diagnoseClosedContourGuidance(const ClosedContourScan &scan);
 
 } // namespace leadline

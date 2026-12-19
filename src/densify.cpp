@@ -592,8 +592,9 @@ std::string canonicalTensionDetail(const SchedulerStats &st, const TensionSurfac
          ", hormann-topo " + std::to_string(st.insertedEars) + ", pocket-topo " + std::to_string(st.insertedPockets) +
          ", tension-heights nonP1 " + std::to_string(ts.nonP1FreeNodes) + "/" + std::to_string(ts.freeNodes) +
          ", coplanar-p1 " + std::to_string(ts.coplanarFreeNodes) + ", closedct " +
-         std::to_string(ts.closedContourPockets) + "/" + std::to_string(ts.closedContourNodes) + ", clamps " +
-         std::to_string(ts.bracketClamped) + "/" + std::to_string(ts.depareClamped) + ", wall-nodes " +
+         std::to_string(ts.closedContourPockets) + "/" + std::to_string(ts.closedContourNodes) + ", corridor-capped " +
+         std::to_string(ts.normalCorridorCapped) + ", pocket-flat " + std::to_string(ts.emptyPocketFlatNodes) +
+         ", clamps " + std::to_string(ts.bracketClamped) + "/" + std::to_string(ts.depareClamped) + ", wall-nodes " +
          std::to_string(ts.wallNodes) + ", hinge-rel " + std::to_string(ts.hingeReleasedVertices);
 }
 
@@ -646,9 +647,11 @@ SurfaceBuild buildTensionEntry(const SparseChart &chart, const SurfaceParams &pa
   out.detail = "free " + std::to_string(ts.freeNodes) + ", pcg " + std::to_string(ts.pcgItersRun) +
                ", evidence nonP1 " + std::to_string(ts.nonP1FreeNodes) + "/" + std::to_string(ts.freeNodes) +
                ", coplanar-p1 " + std::to_string(ts.coplanarFreeNodes) + ", closedct " +
-               std::to_string(ts.closedContourPockets) + "/" + std::to_string(ts.closedContourNodes) + ", clamps " +
-               std::to_string(ts.bracketClamped) + "/" + std::to_string(ts.depareClamped) + ", wall-nodes " +
-               std::to_string(ts.wallNodes) + ", hinge-rel " + std::to_string(ts.hingeReleasedVertices);
+               std::to_string(ts.closedContourPockets) + "/" + std::to_string(ts.closedContourNodes) +
+               ", corridor-capped " + std::to_string(ts.normalCorridorCapped) + ", pocket-flat " +
+               std::to_string(ts.emptyPocketFlatNodes) + ", clamps " + std::to_string(ts.bracketClamped) + "/" +
+               std::to_string(ts.depareClamped) + ", wall-nodes " + std::to_string(ts.wallNodes) + ", hinge-rel " +
+               std::to_string(ts.hingeReleasedVertices);
   out.input = std::move(tension.input);
   out.tin = std::move(tension.tin);
   out.tensionStats = ts;

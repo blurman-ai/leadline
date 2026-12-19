@@ -1,5 +1,6 @@
 #include "interpolate/hormann_profile.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 
@@ -63,6 +64,19 @@ bool LevelLines::nearestOnRung(int i, const std::array<double, 2> &p, std::array
     return false;
   }
   return index[static_cast<std::size_t>(i)].nearest(p, q);
+}
+
+bool rungDistanceM(const LevelLines &ll, int i, const std::array<double, 2> &p, const Quantizer &q, double &distanceM)
+{
+  std::array<double, 2> onRung{0.0, 0.0};
+  if (!ll.nearestOnRung(i, p, onRung))
+  {
+    return false;
+  }
+  distanceM =
+      std::max(1e-3, strip_detail::worldLen(q, static_cast<double>(std::llround(onRung[0]) - std::llround(p[0])),
+                                            static_cast<double>(std::llround(onRung[1]) - std::llround(p[1]))));
+  return true;
 }
 
 namespace

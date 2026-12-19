@@ -1060,34 +1060,81 @@ void buildCotanRows(QpProblem &p, const LocalSubmesh &sub, const std::vector<int
   }
 }
 
-bool addSlopeEdgePenalty(QpProblem &p, const LocalSubmesh &sub, const ContourSlopeTarget &tg, const LocalEdge &e,
-                         double hLoc)
+// One contour-to-free edge of the QP slope penalty, for the #227 corridor cap on its target.
+struct SlopeEdge
 {
-  const int ga = sub.localVerts[static_cast<std::size_t>(e.a)];
-  const int gb = sub.localVerts[static_cast<std::size_t>(e.b)];
+  const QpProblem *p = nullptr;
+  int cGlobal = -1;  // contour endpoint, global index
+  int cLocal = -1;   // contour endpoint, local index
+  int jLocal = -1;   // free neighbour, local index (zLoc is indexed by local index)
+  double d2 = 0.0;   // squared world length of the offset to the neighbour
+  double proj = 0.0; // target depth change toward the neighbour, uncapped
+};
+
+// #227: the target plane's depth change toward the neighbour is capped by the fed strip's corridor
+// (3x its secant x the offset length, which is at least the cross-strip component). sl > 0 = the
+// neighbour is on the deep side by the CURRENT local depths; the wrong-way direction clamps to zero.
+// A missing secant on the fed side (a ladder end) falls back to the other side.
+double cappedProjection(const SlopeEdge &s)
+{
+  const LocalRelaxChartContext &ctx = *s.p->in->chartCtx;
+  const double kNone = std::numeric_limits<double>::infinity();
+  if (!s.p->params->slopeCorridorCap || static_cast<std::size_t>(s.cGlobal) >= ctx.slopeCap.size() || s.d2 <= 1e-12)
+  {
+    return s.proj;
+  }
+  const std::array<double, 2> &cap = ctx.slopeCap[static_cast<std::size_t>(s.cGlobal)];
+  const double sl = s.p->zLoc[static_cast<std::size_t>(s.jLocal)] - s.p->zLoc[static_cast<std::size_t>(s.cLocal)];
+  const std::size_t side = sl > 0.0 ? 1 : 0;
+  const double secant = cap[side] == kNone ? cap[side == 0 ? 1 : 0] : cap[side];
+  const double bound = secant * std::sqrt(s.d2);
+  return sl > 0.0 ? std::clamp(s.proj, 0.0, bound) : std::clamp(s.proj, -bound, 0.0);
+}
+
+// Endpoints of a QP edge from a contour vertex c to a free interior neighbour j (local and global
+// indices; jSlot is the interior slot of j). ok is false for any other edge.
+struct SlopeEdgeEnds
+{
+  int cGlobal = -1;
+  int cLocal = -1;
+  int jGlobal = -1;
+  int jSlot = -1;
+  bool ok = false;
+};
+
+SlopeEdgeEnds slopeEdgeEnds(const QpProblem &p, const LocalSubmesh &sub, const LocalEdge &e)
+{
   const int sa = p.localToInt[static_cast<std::size_t>(e.a)];
   const int sb = p.localToInt[static_cast<std::size_t>(e.b)];
   const int cLocal = (sa < 0 && sb >= 0) ? e.a : ((sb < 0 && sa >= 0) ? e.b : -1);
-  const int cGlobal = cLocal == e.a ? ga : gb;
-  const int jSlot = cLocal == e.a ? sb : sa;
-  const int jGlobal = cLocal == e.a ? gb : ga;
-  if (cLocal < 0 || cGlobal < 0 || cGlobal >= p.in->originalNodeCount)
+  const int ga = sub.localVerts[static_cast<std::size_t>(e.a)];
+  const int gb = sub.localVerts[static_cast<std::size_t>(e.b)];
+  SlopeEdgeEnds out;
+  out.cLocal = cLocal;
+  out.cGlobal = cLocal == e.a ? ga : gb;
+  out.jGlobal = cLocal == e.a ? gb : ga;
+  out.jSlot = cLocal == e.a ? sb : sa;
+  out.ok = cLocal >= 0 && out.cGlobal >= 0 && out.cGlobal < p.in->originalNodeCount;
+  return out;
+}
+
+bool addSlopeEdgePenalty(QpProblem &p, const LocalSubmesh &sub, const ContourSlopeTarget &tg, const LocalEdge &e,
+                         double hLoc)
+{
+  const SlopeEdgeEnds ends = slopeEdgeEnds(p, sub, e);
+  if (!ends.ok || !(e.w > 0.0))
   {
     return false;
   }
-  const Vec2 d = worldDelta(p.in->mesh->vertex(cGlobal), p.in->mesh->vertex(jGlobal), *p.in->quant);
-  const double wPos = std::max(e.w, 0.0);
-  if (!(wPos > 0.0))
-  {
-    return false;
-  }
+  const Vec2 d = worldDelta(p.in->mesh->vertex(ends.cGlobal), p.in->mesh->vertex(ends.jGlobal), *p.in->quant);
   LtLookup lookup{p.in->mesh, p.in->quant, p.params, p.in->chartCtx};
-  const double ltC = vertexLtCached(lookup, cGlobal, hLoc);
+  const double ltC = vertexLtCached(lookup, ends.cGlobal, hLoc);
   const double d2 = std::max(d.x * d.x + d.y * d.y, 1e-12);
-  const double gamma = p.params->slopeWeight * wPos * (ltC * ltC) / d2;
-  p.slopeDiag[static_cast<std::size_t>(jSlot)] += gamma;
-  p.slopeRhs[static_cast<std::size_t>(jSlot)] +=
-      gamma * (p.zLoc[static_cast<std::size_t>(cLocal)] + tg.gx * d.x + tg.gy * d.y);
+  const double gamma = p.params->slopeWeight * e.w * (ltC * ltC) / d2;
+  const SlopeEdge edge{&p, ends.cGlobal, ends.cLocal, ends.cLocal == e.a ? e.b : e.a, d2, tg.gx * d.x + tg.gy * d.y};
+  p.slopeDiag[static_cast<std::size_t>(ends.jSlot)] += gamma;
+  p.slopeRhs[static_cast<std::size_t>(ends.jSlot)] +=
+      gamma * (p.zLoc[static_cast<std::size_t>(ends.cLocal)] + cappedProjection(edge));
   return true;
 }
 
@@ -1571,6 +1618,37 @@ bool setupQpProblem(QpProblem &p, const QpRelaxInputs &in, int seed, const Local
 
 } // namespace
 
+// #227 corridor caps: per vertex on a ladder rung, 3x the strip secant (rung gap / strip width) to each
+// adjacent rung, [shallow side, deep side], in metres per metre. Infinity at a ladder end, without rung
+// geometry or off the ladder. The QP works in real depths, so no power-space conversion is needed.
+std::vector<std::array<double, 2>> buildSlopeCorridorCaps(const CdtInput &in, const Quantizer &quant,
+                                                          const LevelLines &ll)
+{
+  const double kNone = std::numeric_limits<double>::infinity();
+  std::vector<std::array<double, 2>> cap(in.nodes.size(), {kNone, kNone});
+  const int rungs = static_cast<int>(ll.levels.size());
+  for (std::size_t i = 0; i < cap.size(); ++i)
+  {
+    const int k = strip_detail::findLevelIndex(ll.levels, in.depth[i]);
+    if (k < 0)
+    {
+      continue;
+    }
+    const std::array<double, 2> p{static_cast<double>(in.nodes[i].x), static_cast<double>(in.nodes[i].y)};
+    for (int side = 0; side < 2; ++side)
+    {
+      const int kk = k + (side == 0 ? -1 : 1);
+      double w = 0.0;
+      if (kk >= 0 && kk < rungs && rungDistanceM(ll, kk, p, quant, w))
+      {
+        cap[i][static_cast<std::size_t>(side)] =
+            3.0 * std::abs(ll.levels[static_cast<std::size_t>(kk)] - in.depth[i]) / w;
+      }
+    }
+  }
+  return cap;
+}
+
 LocalRelaxChartContext buildLocalRelaxChartContext(const CdtInput &in, const TinField &baseTin,
                                                    const SparseChart &chart, const Quantizer &quant,
                                                    const LocalRelaxContextSpec &spec)
@@ -1584,6 +1662,7 @@ LocalRelaxChartContext buildLocalRelaxChartContext(const CdtInput &in, const Tin
   ctx.levelLines = buildLevelLines(chart);
   ctx.smoothHaloOriginal = markSmoothContourVertices(in, quant);
   ctx.slopeTarget = buildSlopeTargets(baseTin, quant, ctx.smoothHaloOriginal, spec.slopeTargetMode);
+  ctx.slopeCap = buildSlopeCorridorCaps(in, quant, ctx.levelLines);
   ctx.origStripWidthM = buildOrigStripWidths(baseTin, quant, levels);
   // #204 flat-sounding test uses the chart's own local bracket width at each sounding position.
   const std::vector<double> &ctxLevels = ctx.levelLines.levels.empty() ? levels : ctx.levelLines.levels;

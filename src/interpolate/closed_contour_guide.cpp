@@ -201,6 +201,23 @@ RingMembers freeRingMembers(const std::vector<Segment> &boundary, const Quantize
   return out;
 }
 
+// #227: flat plateau targets -- every free node inside an empty ring pulled to the ring level.
+void applyFlatRingTargets(const ContourLine &line, const RingMembers &members, ClosedContourGuidance &out)
+{
+  ++out.pockets;
+  for (const auto &[nodeIndex, distM] : members.items)
+  {
+    if (out.guided[nodeIndex])
+    {
+      continue;
+    }
+    out.targetDepth[nodeIndex] = line.level;
+    out.pocketLevel[nodeIndex] = line.level;
+    out.guided[nodeIndex] = true;
+    ++out.nodes;
+  }
+}
+
 void applyRingTargets(const ContourLine &line, double slopeOut, const RingMembers &members, ClosedContourGuidance &out)
 {
   ++out.pockets;
@@ -211,6 +228,7 @@ void applyRingTargets(const ContourLine &line, double slopeOut, const RingMember
       continue;
     }
     out.targetDepth[nodeIndex] = closedContourContinuationDepth(line.level, slopeOut, distM, members.radiusM);
+    out.pocketLevel[nodeIndex] = line.level;
     out.guided[nodeIndex] = true;
     ++out.nodes;
   }
@@ -224,6 +242,7 @@ struct RingEvalInput
   const SparseChart *chart = nullptr;
   const CdtInput *input = nullptr;
   int originalNodeCount = 0;
+  bool flatInterior = false; // #227: accept slope-inconsistent empty rings too, flat-at-level targets
 };
 
 ClosedContourRingDiagnostic ringLocation(const ContourLine &line, std::size_t lineIndex, const Quantizer &q)
@@ -274,6 +293,41 @@ ClosedContourReject classifyRing(const RingScan &scan, ClosedContourRingDiagnost
   return std::abs(diag.medianExteriorSlope) <= 1e-8 ? ClosedContourReject::ZeroSlope : ClosedContourReject::None;
 }
 
+// #227 flatInterior: a flat plateau target needs no exterior-slope consistency, so the slope-vote
+// rejections stop gating; interior chart evidence and degenerate rings still reject.
+bool ringAccepted(const RingEvalInput &ctx, ClosedContourReject reject)
+{
+  const bool slopeVoteOnly = reject == ClosedContourReject::MixedSlopeSign ||
+                             reject == ClosedContourReject::ZeroSlope ||
+                             reject == ClosedContourReject::InsufficientSlopeSamples;
+  return reject == ClosedContourReject::None || (ctx.flatInterior && slopeVoteOnly);
+}
+
+// A ring without free nodes inside or with a degenerate radius cannot be guided.
+ClosedContourReject finishReject(ClosedContourReject reject, const RingMembers &members)
+{
+  if (reject != ClosedContourReject::None)
+  {
+    return reject;
+  }
+  if (members.items.empty())
+  {
+    return ClosedContourReject::NoFreeNodes;
+  }
+  return members.radiusM <= 1e-6 ? ClosedContourReject::DegenerateRadius : ClosedContourReject::None;
+}
+
+void applyRingGuide(const RingEvalInput &ctx, const ClosedContourRingDiagnostic &diag, const RingMembers &members,
+                    ClosedContourGuidance &guidance)
+{
+  if (ctx.flatInterior && diag.reject != ClosedContourReject::None)
+  {
+    applyFlatRingTargets(*ctx.scan->line, members, guidance); // accepted by ringAccepted: slope-vote only
+    return;
+  }
+  applyRingTargets(*ctx.scan->line, diag.medianExteriorSlope, members, guidance);
+}
+
 bool guideOneRing(const RingEvalInput &ctx, ClosedContourDiagnostics &out)
 {
   const RingScan &scan = *ctx.scan;
@@ -284,21 +338,14 @@ bool guideOneRing(const RingEvalInput &ctx, ClosedContourDiagnostics &out)
   diag.reject = classifyRing(scan, diag);
   const RingMembers members = freeRingMembers(*scan.boundary, *scan.q, *ctx.input, ctx.originalNodeCount);
   diag.freeNodesInside = static_cast<int>(members.items.size());
-  if (diag.reject == ClosedContourReject::None && members.items.empty())
-  {
-    diag.reject = ClosedContourReject::NoFreeNodes;
-  }
-  else if (diag.reject == ClosedContourReject::None && members.radiusM <= 1e-6)
-  {
-    diag.reject = ClosedContourReject::DegenerateRadius;
-  }
-  if (diag.reject != ClosedContourReject::None)
+  diag.reject = finishReject(diag.reject, members);
+  if (!ringAccepted(ctx, diag.reject))
   {
     out.rings.push_back(diag);
     return false;
   }
   const int guidedBefore = out.guidance.nodes;
-  applyRingTargets(*scan.line, diag.medianExteriorSlope, members, out.guidance);
+  applyRingGuide(ctx, diag, members, out.guidance);
   diag.guidedNodes = out.guidance.nodes - guidedBefore;
   out.rings.push_back(diag);
   return true;
@@ -336,14 +383,14 @@ const char *closedContourRejectName(ClosedContourReject reason)
   return "unknown";
 }
 
-ClosedContourDiagnostics diagnoseClosedContourGuidance(const TinField &baseTin, const SparseChart &chart,
-                                                       const Quantizer &q, const CdtInput &input, int originalNodeCount)
+ClosedContourDiagnostics diagnoseClosedContourGuidance(const ClosedContourScan &in)
 {
   ClosedContourDiagnostics out;
-  out.guidance = ClosedContourGuidance{std::vector<bool>(input.nodes.size(), false),
-                                       std::vector<double>(input.nodes.size(), 0.0), 0, 0};
-  const ContourGraph graph = buildContourGraph(chart);
-  const Dcel dcel = buildDcel(baseTin.ct);
+  out.guidance = ClosedContourGuidance{std::vector<bool>(in.input->nodes.size(), false),
+                                       std::vector<double>(in.input->nodes.size(), 0.0),
+                                       std::vector<double>(in.input->nodes.size(), 0.0), 0, 0};
+  const ContourGraph graph = buildContourGraph(*in.chart);
+  const Dcel dcel = buildDcel(in.baseTin->ct);
   for (std::size_t lineIndex = 0; lineIndex < graph.lines.size(); ++lineIndex)
   {
     const ContourLine &line = graph.lines[lineIndex];
@@ -352,16 +399,16 @@ ClosedContourDiagnostics diagnoseClosedContourGuidance(const TinField &baseTin, 
       continue;
     }
     const std::vector<Segment> boundary = ringBoundary(line);
-    const RingScan scan{&baseTin, &dcel, &line, &boundary, &q};
-    guideOneRing(RingEvalInput{&scan, &graph, lineIndex, &chart, &input, originalNodeCount}, out);
+    const RingScan scan{in.baseTin, &dcel, &line, &boundary, in.q};
+    guideOneRing(RingEvalInput{&scan, &graph, lineIndex, in.chart, in.input, in.originalNodeCount, in.flatInterior},
+                 out);
   }
   return out;
 }
 
-ClosedContourGuidance detectClosedContourGuidance(const TinField &baseTin, const SparseChart &chart, const Quantizer &q,
-                                                  const CdtInput &input, int originalNodeCount)
+ClosedContourGuidance detectClosedContourGuidance(const ClosedContourScan &scan)
 {
-  return diagnoseClosedContourGuidance(baseTin, chart, q, input, originalNodeCount).guidance;
+  return diagnoseClosedContourGuidance(scan).guidance;
 }
 
 } // namespace leadline

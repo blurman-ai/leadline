@@ -61,10 +61,11 @@ LL_TEST(param_schema_round_trip_hash_is_stable)
   // scheduler lab fields (slopeWeight=2, slopeTargetMode=0, postLoopOdtIters=0), then one more
   // (correctionLoopMode=0), moving the canonical hash only each time. #229 added one off-by-default
   // densify field (c1ExactHaloDepth=0), moving both hashes with the declared parameter set alone.
-  CHECK(canonicalHash == "cbc346a2f314f411");
+  CHECK(canonicalHash == "65cb8cd6ec45701e");
   CHECK(leadline::SchedulerParams{}.budget == 4096);  // #191 allocation budget, not a surface-default flip
   CHECK(leadline::SchedulerParams{}.profileSpanning); // dean-strip evidence is part of canonical topology
-  CHECK(tensionHash == "ffeb76baf926b115");
+  CHECK(tensionHash == "6775124b38238a40");
+  // #227 added emptyPocketFlat (tension) and slopeCorridorCap (scheduler), both off by default.
   CHECK(canonicalHash ==
         leadline::params::canonicalSurfaceParamsHash(leadline::surface::SurfaceMethod::Canonical, params));
 

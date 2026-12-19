@@ -34,10 +34,22 @@ struct TensionSurfaceParams
   bool contourKinkHinges = false;
   double contourHingeKinkRatio = 0.5; // release when |g1 - g2| <= ratio * max(|g1|, |g2|) across an edge
   int amleIters = 0; // P12 (opt-in): Oberman (2005) / Almansa et al. (2002) AMLE relaxation passes after the solve
-  double depthPower = 1.0;          // P2: Dean (1991) explicit power w = z^p (overrides adaptiveDepthPower when != 1)
-  bool adaptiveDepthPower = true;   // P10: estimate chart depthPower in [1.0, 1.7] from contour slope ratios
-  double fcNormalWeight = 4.0;      // P1: Fritsch-Carlson (1980) monotone contour-normal penalty weight
+  double depthPower = 1.0;        // P2: Dean (1991) explicit power w = z^p (overrides adaptiveDepthPower when != 1)
+  bool adaptiveDepthPower = true; // P10: estimate chart depthPower in [1.0, 1.7] from contour slope ratios
+  double fcNormalWeight = 4.0;    // P1: Fritsch-Carlson (1980) monotone contour-normal penalty weight
+  // #227 (opt-in): cap the Fritsch-Carlson contour-normal slope at 3x the strip secant of the strip the
+  // neighbour feeds (rung spacing / strip width, Fritsch & Carlson 1980 sufficient monotone region).
+  // Measured need: max-over-edge evidence exceeds a plain strip's secant by an order of magnitude at
+  // steep-against-flat sites, and the Hermite profile then leaves the source strip (6.5-7 % of
+  // vertex-strips on the tune charts; see backlog/glm/227/LEDGER.md).
+  bool normalCorridorCap = false;
   double closedContourWeight = 4.0; // derivative continuation inside closed single-rung contour pockets
+  // #227 (opt-in): for closed single-rung pockets with no interior chart evidence, replace the
+  // derivative-continuation dome with a FLAT interior at the ring level. Chart reading: an empty
+  // closed isobath supports a plateau at its level only -- a dome invents a crest/floor height the
+  // chart does not show (and extra closed isobaths around it). Measured: 4-13 % of the tune charts'
+  // rings <= 50 m are empty (backlog/glm/227/LEDGER.md).
+  bool emptyPocketFlat = false;
   // #195 height contract: the depth-power estimate, the Fritsch-Carlson contour-slope penalty and the strip
   // clamp bracket read the original-chart TIN (barycentric P1 at free nodes), never scheduler proposal heights.
   // Proposal heights remain only the PCG initial guess.
@@ -76,6 +88,7 @@ struct TensionSurfaceStats
   double usedDepthPower = 1.0;
   int pcgItersRun = 0;
   int bracketClamped = 0;
+  int normalCorridorCapped = 0;    // #227 FC normal targets capped by the fed strip's secant corridor
   int bracketDeviationClamped = 0; // #212 free nodes clamped by the half-bracket deviation bound
   int depareClamped = 0;
   int wallNodes = 0;                 // original nodes lying on wall constraints
@@ -83,6 +96,7 @@ struct TensionSurfaceStats
   int nonP1FreeNodes = 0;            // final heights measurably departing from coplanar P1
   int closedContourPockets = 0;      // closed single-rung pockets with consistent exterior-slope evidence
   int closedContourNodes = 0;        // free nodes receiving closed-contour derivative guidance
+  int emptyPocketFlatNodes = 0;      // #227 guided nodes retargeted to the flat ring level
   int hingeReleasedVertices = 0;     // #195 contour vertices released from the hinge by the kink criterion
   int flatSoundingPins = 0;          // #204 soundings inside a flat patch of their own data (boosted)
   int flatSoundingSlopePins = 0;     // #204 soundings refused by the flat-patch gate (operator unchanged)

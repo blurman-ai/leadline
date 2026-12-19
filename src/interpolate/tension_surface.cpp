@@ -24,6 +24,7 @@
 #include "interpolate/closed_contour_guide.h"
 #include "interpolate/contour_hinge.h"
 #include "interpolate/depare_index.h"
+#include "interpolate/hormann_profile.h"
 #include "interpolate/sample.h"
 #include "interpolate/source_spacing.h"
 #include "interpolate/strip_common.h"
@@ -816,34 +817,184 @@ std::vector<double> computeContourBendToDeep(const CotanGraph &g, const CdtInput
   return c;
 }
 
+constexpr double kNoCorridor = std::numeric_limits<double>::infinity();
+
+// Inputs of the Fritsch-Carlson contour-normal penalty.
+struct FcPenaltyInput
+{
+  const CotanGraph *g = nullptr;
+  const CdtInput *in = nullptr;
+  const Quantizer *q = nullptr;
+  const std::vector<double> *zWork = nullptr; // solve-space depths the edge slopes are read from
+  const TensionSurfaceParams *params = nullptr;
+  const std::vector<double> *zReal = nullptr; // pre-transform depths; chart-exact at contour vertices
+  const LevelLines *ll = nullptr;             // chart ladder; null disables the corridor caps
+  double effPower = 1.0;
+  TensionSurfaceStats *stats = nullptr;
+};
+
+// Per-vertex evidence the penalty reads: side slopes, plan bend toward deeper water (P3) and the #227
+// corridor caps [shallow side, deep side].
+struct FcSlopes
+{
+  ContourSlopes cs;
+  std::vector<double> cDeep;
+  std::vector<std::array<double, 2>> cap; // empty = no capping; kNoCorridor where a side has no strip
+  int capped = 0;
+};
+
+// Depth in solve space: the power transform is monotone, so the monotone region maps 1:1 into it.
+double solveDepth(double z, double effPower) { return std::abs(effPower - 1.0) > 1e-9 ? std::pow(z, effPower) : z; }
+
+// #227: 3x the strip secant from vertex i to ladder rung kk (rung gap / strip width), the sufficient
+// monotone region of Fritsch & Carlson 1980. kNoCorridor at a ladder end or without rung geometry.
+double stripCorridorCap(const FcPenaltyInput &x, std::size_t i, int kk)
+{
+  if (kk < 0 || kk >= static_cast<int>(x.ll->levels.size()))
+  {
+    return kNoCorridor;
+  }
+  const Point &p = x.in->nodes[i];
+  double w = 0.0;
+  if (!rungDistanceM(*x.ll, kk, {static_cast<double>(p.x), static_cast<double>(p.y)}, *x.q, w))
+  {
+    return kNoCorridor;
+  }
+  const double zRung = solveDepth(x.ll->levels[static_cast<std::size_t>(kk)], x.effPower);
+  return 3.0 * std::abs(zRung - (*x.zWork)[i]) / w;
+}
+
+std::vector<std::array<double, 2>> contourCorridorCaps(const FcPenaltyInput &x, const std::vector<bool> &isContour)
+{
+  std::vector<std::array<double, 2>> cap(x.in->nodes.size(), {kNoCorridor, kNoCorridor});
+  for (std::size_t i = 0; i < cap.size(); ++i)
+  {
+    if (!isContour[i])
+    {
+      continue;
+    }
+    const int k = strip_detail::findLevelIndex(x.ll->levels, (*x.zReal)[i]);
+    if (k >= 0)
+    {
+      cap[i] = {stripCorridorCap(x, i, k - 1), stripCorridorCap(x, i, k + 1)};
+    }
+  }
+  return cap;
+}
+
+FcSlopes fcSlopesOf(const FcPenaltyInput &x)
+{
+  FcSlopes s;
+  s.cs = computeContourSlopes(*x.g, *x.in, *x.q, *x.zWork);
+  if (std::abs(x.params->planCurvGain) > 1e-9)
+  {
+    s.cDeep = computeContourBendToDeep(*x.g, *x.in, *x.q, *x.zWork);
+  }
+  if (x.ll != nullptr && x.params->normalCorridorCap)
+  {
+    s.cap = contourCorridorCaps(x, s.cs.isContour);
+  }
+  return s;
+}
+
+// Harmonic mean of the two side slopes, modulated by the signed plan curvature toward deeper water (P3).
+double fcNormalSlope(const FcPenaltyInput &x, const FcSlopes &s, int ci)
+{
+  const double harm = 2.0 * s.cs.sMinus[static_cast<std::size_t>(ci)] * s.cs.sPlus[static_cast<std::size_t>(ci)] /
+                      (s.cs.sMinus[static_cast<std::size_t>(ci)] + s.cs.sPlus[static_cast<std::size_t>(ci)]);
+  if (s.cDeep.empty())
+  {
+    return harm;
+  }
+  return harm * std::clamp(1.0 + x.params->planCurvGain * s.cDeep[static_cast<std::size_t>(ci)], 0.25, 2.5);
+}
+
+// The cap of the strip the neighbour feeds; a missing secant on that side falls back to the other
+// side (the one-sided corridor of a ladder end).
+double fcCorridorOf(const FcSlopes &s, int ci, int side)
+{
+  if (s.cap.empty())
+  {
+    return kNoCorridor;
+  }
+  const double own = s.cap[static_cast<std::size_t>(ci)][static_cast<std::size_t>(side)];
+  return own == kNoCorridor ? s.cap[static_cast<std::size_t>(ci)][static_cast<std::size_t>(side == 0 ? 1 : 0)] : own;
+}
+
+// World length in metres of the graph edge between nodes u and v.
+double nodeDistanceM(const FcPenaltyInput &x, std::size_t u, std::size_t v)
+{
+  return std::max(1e-3, strip_detail::worldLen(*x.q, static_cast<double>(x.in->nodes[u].x - x.in->nodes[v].x),
+                                               static_cast<double>(x.in->nodes[u].y - x.in->nodes[v].y)));
+}
+
+// Edge e joins the contour vertex ci to the non-contour neighbour fj, and ci has slope evidence on
+// both sides (the harmonic mean needs it).
+bool fcEdgeEnds(const FcSlopes &s, const CotanGraph::Edge &e, int &ci, int &fj)
+{
+  const auto isContour = [&](int v) { return s.cs.isContour[static_cast<std::size_t>(v)]; };
+  ci = isContour(e.u) ? e.u : (isContour(e.v) ? e.v : -1);
+  fj = isContour(e.u) ? e.v : e.u;
+  if (ci < 0 || isContour(fj))
+  {
+    return false;
+  }
+  const auto u = static_cast<std::size_t>(ci);
+  return s.cs.sMinus[u] > 1e-9 && s.cs.sPlus[u] > 1e-9;
+}
+
+// One graph edge from a contour vertex ci to a non-contour neighbour fj: a soft spring to the plane
+// through ci with the normal slope sFc.
+void addFcEdgePenalty(FcPenalty &out, const FcPenaltyInput &x, FcSlopes &s, const CotanGraph::Edge &e)
+{
+  int ci = -1;
+  int fj = -1;
+  if (!fcEdgeEnds(s, e, ci, fj))
+  {
+    return;
+  }
+  const auto u = static_cast<std::size_t>(ci);
+  const auto v = static_cast<std::size_t>(fj);
+  const double sm = s.cs.sMinus[u];
+  const double sp = s.cs.sPlus[u];
+  const double d = nodeDistanceM(x, u, v);
+  const double sl = ((*x.zWork)[v] - (*x.zWork)[u]) / d;
+  if (std::abs(sl) <= 1e-12)
+  {
+    return;
+  }
+  double sFc = fcNormalSlope(x, s, ci);
+  const double sCap = fcCorridorOf(s, ci, sl > 0.0 ? 1 : 0); // a deep-side neighbour feeds the deep strip
+  if (sCap < sFc)
+  {
+    sFc = sCap;
+    ++s.capped;
+  }
+  const double cosTheta = sl > 0.0 ? (sl / sp) : (sl / sm);
+  const double wt = x.params->fcNormalWeight * e.w / (d * d);
+  out.diag[v] += wt;
+  out.rhs[v] += wt * ((*x.zWork)[u] + d * cosTheta * sFc);
+}
+
 // Fritsch & Carlson (1980, SIAM J. Numer. Anal. 17(2):238-246) monotone harmonic-mean normal slope
 // on non-wall contour vertices, optionally modulated by signed plan curvature toward deeper water.
-FcPenalty buildFcPenalty(const CotanGraph &g, const CdtInput &in, const Quantizer &q, const std::vector<double> &zWork,
-                         const TensionSurfaceParams &params)
+//
+// #227 corridor cap (opt-in `normalCorridorCap`, `ll` set): the max-over-edges evidence the harmonic
+// mean reads can exceed a strip's own average slope by an order of magnitude wherever a steep isobath
+// package faces a wide plain (measured: 6.5-7 % of vertex-strips violate the monotone corridor). The
+// chart-readable guard is the strip the vertex feeds: the slope toward a neighbour is capped at 3x
+// that side's strip secant, in solve space.
+FcPenalty buildFcPenalty(const FcPenaltyInput &x)
 {
-  const ContourSlopes cs = computeContourSlopes(g, in, q, zWork);
-  const std::vector<double> cDeep =
-      std::abs(params.planCurvGain) > 1e-9 ? computeContourBendToDeep(g, in, q, zWork) : std::vector<double>{};
-  const std::size_t n = in.nodes.size();
-  FcPenalty out{std::vector<double>(n, 0.0), std::vector<double>(n, 0.0)};
-  for (const CotanGraph::Edge &e : g.edges)
+  FcSlopes s = fcSlopesOf(x);
+  FcPenalty out{std::vector<double>(x.in->nodes.size(), 0.0), std::vector<double>(x.in->nodes.size(), 0.0)};
+  for (const CotanGraph::Edge &e : x.g->edges)
   {
-    const int ci = cs.isContour[e.u] ? e.u : (cs.isContour[e.v] ? e.v : -1);
-    const int fj = cs.isContour[e.u] ? e.v : e.u;
-    if (ci < 0 || cs.isContour[fj] || cs.sMinus[ci] <= 1e-9 || cs.sPlus[ci] <= 1e-9)
-      continue;
-    const double d =
-        std::max(1e-3, strip_detail::worldLen(q, in.nodes[ci].x - in.nodes[fj].x, in.nodes[ci].y - in.nodes[fj].y));
-    const double sl = (zWork[fj] - zWork[ci]) / d;
-    if (std::abs(sl) <= 1e-12)
-      continue;
-    double sFc = 2.0 * cs.sMinus[ci] * cs.sPlus[ci] / (cs.sMinus[ci] + cs.sPlus[ci]);
-    if (!cDeep.empty())
-      sFc *= std::clamp(1.0 + params.planCurvGain * cDeep[ci], 0.25, 2.5);
-    const double cosTheta = sl > 0.0 ? (sl / cs.sPlus[ci]) : (sl / cs.sMinus[ci]);
-    const double wt = params.fcNormalWeight * e.w / (d * d);
-    out.diag[fj] += wt;
-    out.rhs[fj] += wt * (zWork[ci] + d * cosTheta * sFc);
+    addFcEdgePenalty(out, x, s, e);
+  }
+  if (x.stats != nullptr)
+  {
+    x.stats->normalCorridorCapped = s.capped;
   }
   return out;
 }
@@ -1220,16 +1371,25 @@ void applyClosedContourTargets(const GeomorphCtx &gctx, const CotanGraph &g, con
                                TensionSurfaceResult &out, FcPenalty &pen)
 {
   const double invL2 = 1.0 / std::max(1.0, g.medianEdgeM * g.medianEdgeM);
+  // #227 emptyPocketFlat: the same accepted empty pockets, retargeted to the ring level (flat
+  // interior) instead of the derivative-continuation dome. An empty closed isobath supports a
+  // plateau at its level only; a dome invents a crest/floor height the chart does not show.
+  const bool flat = gctx.params->emptyPocketFlat && guide.pocketLevel.size() == guide.guided.size();
   for (std::size_t i = 0; i < guide.guided.size(); ++i)
   {
     if (!guide.guided[i])
     {
       continue;
     }
-    const double targetWork = std::pow(std::max(0.0, guide.targetDepth[i]), gctx.effPower);
+    const double targetReal = flat ? guide.pocketLevel[i] : guide.targetDepth[i];
+    const double targetWork = std::pow(std::max(0.0, targetReal), gctx.effPower);
     const double wt = gctx.params->closedContourWeight * g.rowSum[i] * invL2;
     pen.diag[i] += wt;
     pen.rhs[i] += wt * targetWork;
+    if (flat)
+    {
+      ++out.stats.emptyPocketFlatNodes;
+    }
     if (!out.heightEvidence.empty())
     {
       out.heightEvidence[i] |= height_evidence::kClosedContourDerivative;
@@ -1246,8 +1406,10 @@ void addClosedContourGuidance(const GeomorphCtx &gctx, const CotanGraph &g, Tens
   {
     return;
   }
-  const ClosedContourGuidance guide =
-      detectClosedContourGuidance(*gctx.baseTin, *gctx.chart, *gctx.q, out.input, out.stats.originalNodes);
+  // #227 emptyPocketFlat replaces the derivative-continuation dome wholesale: every closed ring with
+  // no interior chart evidence is read as a plateau at its level, regardless of exterior slope votes.
+  const ClosedContourGuidance guide = detectClosedContourGuidance(
+      ClosedContourScan{gctx.baseTin, gctx.chart, gctx.q, &out.input, out.stats.originalNodes, p.emptyPocketFlat});
   out.stats.closedContourPockets = guide.pockets;
   out.stats.closedContourNodes = guide.nodes;
   if (guide.nodes == 0)
@@ -1684,8 +1846,21 @@ void solveWithTensionField(const GeomorphCtx &gctx, const CotanGraph &g, const P
   out.stats.pcgItersRun = solveTensionPcg(g, cfg, out.input.depth);
 }
 
+// #227 corridor caps need the chart ladder + per-rung R-trees; built once per solve, only when opted in.
+std::optional<LevelLines> corridorLadder(const GeomorphCtx &gctx)
+{
+  if (!gctx.params->normalCorridorCap || gctx.chart == nullptr)
+  {
+    return std::nullopt;
+  }
+  return buildLevelLines(*gctx.chart);
+}
+
 void solveFieldInSpace(const GeomorphCtx &gctx, const CotanGraph &g, const SolveHeights &h, TensionSurfaceResult &out)
 {
+  // zP1 aliases out.input.depth and the forward power transform rewrites it in place; keep the
+  // pre-transform depths for real-space ladder lookups (contour vertices are chart-exact there).
+  const std::vector<double> zReal = *h.zP1;
   const std::vector<double> &zP1 = *h.zP1;
   const double effPower = h.effPower;
   const int origN = out.stats.originalNodes;
@@ -1696,10 +1871,12 @@ void solveFieldInSpace(const GeomorphCtx &gctx, const CotanGraph &g, const Solve
   transformPowerSpace(zRefWork, zP1, origN, effPower, false);
   harmonicWarmStart(g, origN, p.harmonicWarmIters, out.input.depth);
   const std::vector<bool> zeroCurv = hingeMaskOf(gctx, out);
+  const std::optional<LevelLines> llCap = corridorLadder(gctx); // #227, opt-in
   FcPenalty fc{std::vector<double>(out.input.nodes.size(), 0.0), std::vector<double>(out.input.nodes.size(), 0.0)};
   if (p.fcNormalWeight > 0.0)
   {
-    fc = buildFcPenalty(g, out.input, *gctx.q, zRefWork, p);
+    fc = buildFcPenalty(
+        FcPenaltyInput{&g, &out.input, gctx.q, &zRefWork, &p, &zReal, llCap ? &*llCap : nullptr, effPower, &out.stats});
   }
   GeomorphCtx g2 = gctx;
   g2.effPower = effPower;

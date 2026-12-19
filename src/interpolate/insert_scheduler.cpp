@@ -117,6 +117,7 @@ LocalRelaxParams relaxParamsOf(const SchedulerParams &p)
   out.biharmonicQp = p.localRelaxQp;
   out.slopeWeight = p.slopeWeight;
   out.slopeTargetMode = p.slopeTargetMode;
+  out.slopeCorridorCap = p.slopeCorridorCap;
   return out;
 }
 

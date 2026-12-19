@@ -66,6 +66,8 @@ backlog/glm/tension_study/runs/
 backlog/glm/channel_study/runs/
 # Contour-hinge study run logs (~2 MB); numbers and images are in REPORT.md
 backlog/glm/hinge_study/runs/
+# #227 normals study run logs and product .iso outputs (~350 MB); numbers are in LEDGER.md and REPORT.md
+backlog/glm/227/runs/
 tools/viewer/probe_scene.js
 data-local/
 

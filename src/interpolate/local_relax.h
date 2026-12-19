@@ -28,17 +28,18 @@ struct NodeBracket
 // the chart's own scale rather than a hop count.
 struct LocalRelaxParams
 {
-  double radiusM = 250.0;      // neighbourhood radius of one relaxation (world m), the relaxation length
-  int sweeps = 4;              // Jacobi sweeps per insertion; #215 biharmonic mode: max CG iterations
-  double tensionOmega = 0.0;   // #203 opt-in: damped biharmonic correction per sweep (0 = harmonic elastic only)
-  bool biharmonic = false;     // #215 opt-in: local biharmonic ball solve instead of explicit Jacobi sweeps
-  bool biharmonicQp = false;   // #216 opt-in: cascadic Schwarz + cotangent M-matrix + L_t(x) + PDAS + slope target
-  int kHops = 3;               // #216: topological hop depth for cascadic Schwarz ball
-  int maxFreeNodes = 128;      // #216: hard cap on interior free unknowns |I|
-  double tensionFieldC = 0.35; // #216/#213: c in L_t^base(v) = clamp(c * w_strip(v), k_min*h, k_max*h)
-  double slopeWeight = 2.0;    // #216: w_slope for Fritsch-Carlson contour-normal penalty
-  int slopeTargetMode = 0;     // #232 lab: 0 steeper side (default), 1 harmonic, 2 shallow, 3 arithmetic, 4 geometric
-  int maxPdasIters = 6;        // #216: outer PDAS active-set iterations
+  double radiusM = 250.0;        // neighbourhood radius of one relaxation (world m), the relaxation length
+  int sweeps = 4;                // Jacobi sweeps per insertion; #215 biharmonic mode: max CG iterations
+  double tensionOmega = 0.0;     // #203 opt-in: damped biharmonic correction per sweep (0 = harmonic elastic only)
+  bool biharmonic = false;       // #215 opt-in: local biharmonic ball solve instead of explicit Jacobi sweeps
+  bool biharmonicQp = false;     // #216 opt-in: cascadic Schwarz + cotangent M-matrix + L_t(x) + PDAS + slope target
+  int kHops = 3;                 // #216: topological hop depth for cascadic Schwarz ball
+  int maxFreeNodes = 128;        // #216: hard cap on interior free unknowns |I|
+  double tensionFieldC = 0.35;   // #216/#213: c in L_t^base(v) = clamp(c * w_strip(v), k_min*h, k_max*h)
+  double slopeWeight = 2.0;      // #216: w_slope for Fritsch-Carlson contour-normal penalty
+  bool slopeCorridorCap = false; // #227 opt-in: cap the slope-target projection at 3x the fed strip's secant
+  int slopeTargetMode = 0;       // #232 lab: 0 steeper side (default), 1 harmonic, 2 shallow, 3 arithmetic, 4 geometric
+  int maxPdasIters = 6;          // #216: outer PDAS active-set iterations
 };
 
 // Summed over the insertion loop; ballMax is the largest single neighbourhood seen.

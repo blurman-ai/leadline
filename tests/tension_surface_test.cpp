@@ -820,3 +820,229 @@ LL_TEST(tension_odt_relocate_free_vertices_deterministic_originals_fixed)
   const CdtLegality legal = cdtLegality(ct);
   CHECK(legal.inverted == 0 && legal.badIncidence == 0 && legal.nonDelaunay == 0 && legal.missingConstraints == 0);
 }
+
+LL_TEST(tension_surface_corridor_cap_is_live_and_opt_in)
+{
+  // #227: a steep isobath package (10 m at y=200, 20 m at y=210, with 30 m soundings 2 m below its
+  // base) under a plain strip (5 m at y=150 -> 10 m at y=200, secant 0.1 m/m). The max-over-edge
+  // evidence at a 10 m vertex is wall-scale (harmonic ~1.8 m/m), far beyond the plain strip's corridor
+  // of 3 x 0.1 m/m; the cap bounds the shallow-side target by that corridor.
+  SparseChart chart;
+  chart.scaleX = chart.scaleY = 1.0;
+  const auto rung = [](double level, int y)
+  {
+    Contour c;
+    c.level = level;
+    for (int x = 0; x <= 400; x += 100)
+      c.segments.push_back(Segment{{x, y}, {x + 100, y}});
+    return c;
+  };
+  chart.contours.push_back(rung(5.0, 150));
+  chart.contours.push_back(rung(10.0, 200));
+  chart.contours.push_back(rung(20.0, 210));
+  chart.contours.push_back(rung(30.0, 2100));
+  // wall-base soundings just below the 20 m rung: steep deep-side max-edge evidence (10 -> 30 in 2 m)
+  chart.soundings.push_back(Sounding{{100, 212}, 30.0});
+  chart.soundings.push_back(Sounding{{200, 212}, 30.0});
+  chart.soundings.push_back(Sounding{{300, 212}, 30.0});
+  // wall-strip soundings keep the wall's own slope readable from the shallow side too
+  chart.soundings.push_back(Sounding{{100, 205}, 15.0});
+  chart.soundings.push_back(Sounding{{250, 205}, 15.0});
+  // the wide plain above (5 m at y=150, 10 m at y=200 -> the strip the wall vertex also feeds)
+  chart.soundings.push_back(Sounding{{100, 175}, 7.5});
+  chart.soundings.push_back(Sounding{{300, 175}, 7.5});
+  // a far plain below keeps the 20..30 strip on its own gentle slope
+  chart.soundings.push_back(Sounding{{150, 1200}, 25.0});
+  chart.soundings.push_back(Sounding{{250, 1200}, 25.0});
+
+  CdtInput in = cdtInputFromChart(chart);
+  const ConstrainedTriangulation baseCt = delaunayConstrained(in.nodes, in.constraints);
+  const TinField baseTin = buildTinField(baseCt, in.depth);
+
+  TensionSurfaceParams base;
+  base.minSpacingM = 20.0;
+  base.maxSpacingM = 60.0;
+  // Strong FC weight so the (soft) normal prior dominates the band's shape and the cap's effect on
+  // the targets is visible end-to-end; the cap value itself is weight-independent.
+  base.fcNormalWeight = 200.0;
+  base.odtIters = 1;
+  base.harmonicWarmIters = 40;
+  base.pcgIters = 80;
+
+  TensionSurfaceParams off = base;
+  off.normalCorridorCap = false;
+  const TensionSurfaceResult roff = buildTensionSurface(baseTin, in, chart, off);
+
+  TensionSurfaceParams on = base;
+  on.normalCorridorCap = true;
+  const TensionSurfaceResult ron = buildTensionSurface(baseTin, in, chart, on);
+
+  // The flag is live and opt-in: with it the cap fires on the wall-against-plain evidence and the
+  // solve changes; without it nothing is capped. (The soft FC prior is weak against the pinned rungs
+  // in this small fixture, so the cap's effect on the TARGETS is what the test asserts, not the
+  // solved band; the product-level effect was measured on real charts, see backlog/glm/227/REPORT.md.)
+  CHECK(roff.stats.normalCorridorCapped == 0);
+  CHECK(ron.stats.normalCorridorCapped > 0);
+  CHECK(ron.input.depth != roff.input.depth);
+
+  // Invariants hold under the opt-in change: originals exact, CDT legal.
+  CHECK(std::equal(in.depth.begin(), in.depth.end(), ron.input.depth.begin()));
+  const CdtLegality legal = cdtLegality(ron.tin.ct);
+  CHECK(legal.inverted == 0 && legal.badIncidence == 0 && legal.nonDelaunay == 0 && legal.missingConstraints == 0);
+}
+
+LL_TEST(tension_surface_empty_pocket_flat_is_opt_in_no_invented_crest)
+{
+  // #227: a closed 15 m ring inside 10 m water, no sounding and no contour inside it (a charted
+  // depression the survey did not floor). The default derivative continuation (project:191) builds a
+  // pit floor inside (measured 16.31 m in the fixture, a depth the chart does not show) and the bracket
+  // clamp does not stop it because the interior bracket is [15, next rung]; the emptyPocketFlat rule
+  // reads the same empty pocket as a plateau at the ring level.
+  SparseChart chart;
+  chart.scaleX = chart.scaleY = 1.0;
+  const auto rung = [](double level, int y)
+  {
+    Contour c;
+    c.level = level;
+    for (int x = 0; x <= 600; x += 100)
+      c.segments.push_back(Segment{{x, y}, {x + 100, y}});
+    return c;
+  };
+  // a deep ring in consistently shallower water (a charted depression the soundings do not floor):
+  // two 10 m rungs above and below, ambient ~10.5-11
+  chart.contours.push_back(rung(10.0, 200));
+  chart.contours.push_back(rung(10.0, 600));
+  // closed 15 m ring (octagon) centred (300,400), radius ~60; interior empty
+  {
+    Contour c;
+    c.level = 15.0;
+    const int dx[8] = {37, 71, 100, 71, -37, -71, -100, -71};
+    const int dy[8] = {-71, -100, 0, 100, 71, 100, 0, -71};
+    for (int k = 0; k < 8; ++k)
+      c.segments.push_back(Segment{{300 + dx[k], 400 + dy[k]}, {300 + dx[(k + 1) % 8], 400 + dy[(k + 1) % 8]}});
+    chart.contours.push_back(c);
+  }
+  // shallower water around the ring, outside it only
+  chart.soundings.push_back(Sounding{{100, 300}, 10.5});
+  chart.soundings.push_back(Sounding{{500, 300}, 10.5});
+  chart.soundings.push_back(Sounding{{100, 500}, 10.5});
+  chart.soundings.push_back(Sounding{{500, 500}, 10.5});
+  chart.soundings.push_back(Sounding{{200, 480}, 11.0});
+  chart.soundings.push_back(Sounding{{420, 320}, 11.0});
+
+  CdtInput in = cdtInputFromChart(chart);
+  const ConstrainedTriangulation baseCt = delaunayConstrained(in.nodes, in.constraints);
+  const TinField baseTin = buildTinField(baseCt, in.depth);
+
+  TensionSurfaceParams base;
+  base.minSpacingM = 30.0;
+  base.maxSpacingM = 80.0;
+  base.odtIters = 1;
+  base.harmonicWarmIters = 40;
+  base.pcgIters = 600;
+  base.closedContourWeight = 1e6; // strong continuation so the dome vs plateau contrast is visible
+
+  TensionSurfaceParams dome = base;
+  dome.emptyPocketFlat = false;
+  const TensionSurfaceResult rdome = buildTensionSurface(baseTin, in, chart, dome);
+
+  TensionSurfaceParams flat = base;
+  flat.emptyPocketFlat = true;
+  const TensionSurfaceResult rflat = buildTensionSurface(baseTin, in, chart, flat);
+
+  // The pocket was detected and guided in both; the flat rule retargeted exactly the guided nodes.
+  REQUIRE(rdome.stats.closedContourPockets >= 1);
+  REQUIRE(rdome.stats.closedContourNodes > 0);
+  CHECK(rflat.stats.emptyPocketFlatNodes == rdome.stats.closedContourNodes);
+
+  // Interior free nodes: on the pit side the default dome invents a floor below the ring level
+  // (the bracket clamp does not stop it there); the flat rule holds the plateau at the ring level.
+  const auto interior = [&](const TensionSurfaceResult &r)
+  {
+    double sum = 0.0;
+    int cnt = 0;
+    for (std::size_t i = static_cast<std::size_t>(r.stats.originalNodes); i < r.input.nodes.size(); ++i)
+    {
+      const double dx = static_cast<double>(r.input.nodes[i].x) - 300.0;
+      const double dy = static_cast<double>(r.input.nodes[i].y) - 400.0;
+      if (dx * dx + dy * dy < 60.0 * 60.0)
+      {
+        sum += r.input.depth[i];
+        ++cnt;
+      }
+    }
+    return std::pair<double, int>{sum, cnt};
+  };
+  const auto [domeSum, domeCnt] = interior(rdome);
+  const auto [flatSum, flatCnt] = interior(rflat);
+  REQUIRE(domeCnt > 0);
+  REQUIRE(flatCnt > 0);
+  const double domeMean = domeSum / domeCnt;
+  const double flatMean = flatSum / flatCnt;
+  CHECK(flatMean < domeMean);                                   // plateau (15) vs dome (invented deeper floor)
+  CHECK(std::abs(flatMean - 15.0) < std::abs(domeMean - 15.0)); // and on the ring level
+  CHECK(domeMean > 15.0);                                       // the default dome invents a pit floor below the ring
+  CHECK(std::equal(in.depth.begin(), in.depth.end(), rflat.input.depth.begin()));
+}
+
+LL_TEST(tension_surface_empty_pocket_flat_accepts_gradient_rings_dome_rejects)
+{
+  // #227 loose acceptance: a closed 15 m ring ON a 10->20 gradient has mixed exterior slope signs,
+  // so the project:191 dome detector rejects it (nothing to continue) -- but the flat rule needs no
+  // slope vote: an empty ring reads as a plateau at its level wherever it sits.
+  SparseChart chart;
+  chart.scaleX = chart.scaleY = 1.0;
+  const auto rung = [](double level, int y)
+  {
+    Contour c;
+    c.level = level;
+    for (int x = 0; x <= 600; x += 100)
+      c.segments.push_back(Segment{{x, y}, {x + 100, y}});
+    return c;
+  };
+  chart.contours.push_back(rung(5.0, 100));
+  chart.contours.push_back(rung(10.0, 200));
+  chart.contours.push_back(rung(20.0, 400));
+  {
+    Contour c;
+    c.level = 15.0;
+    const int dx[8] = {37, 71, 100, 71, -37, -71, -100, -71};
+    const int dy[8] = {-71, -100, 0, 100, 71, 100, 0, -71};
+    for (int k = 0; k < 8; ++k)
+      c.segments.push_back(Segment{{300 + dx[k], 300 + dy[k]}, {300 + dx[(k + 1) % 8], 300 + dy[(k + 1) % 8]}});
+    chart.contours.push_back(c);
+  }
+  chart.soundings.push_back(Sounding{{100, 150}, 7.5});
+  chart.soundings.push_back(Sounding{{500, 150}, 7.5});
+  chart.soundings.push_back(Sounding{{100, 250}, 12.0});
+  chart.soundings.push_back(Sounding{{500, 250}, 12.0});
+  chart.soundings.push_back(Sounding{{100, 350}, 17.0});
+  chart.soundings.push_back(Sounding{{500, 350}, 17.0});
+
+  CdtInput in = cdtInputFromChart(chart);
+  const ConstrainedTriangulation baseCt = delaunayConstrained(in.nodes, in.constraints);
+  const TinField baseTin = buildTinField(baseCt, in.depth);
+
+  TensionSurfaceParams base;
+  base.minSpacingM = 30.0;
+  base.maxSpacingM = 80.0;
+  base.odtIters = 1;
+  base.harmonicWarmIters = 40;
+  base.pcgIters = 250;
+
+  TensionSurfaceParams dome = base;
+  dome.emptyPocketFlat = false;
+  const TensionSurfaceResult rdome = buildTensionSurface(baseTin, in, chart, dome);
+
+  TensionSurfaceParams flat = base;
+  flat.emptyPocketFlat = true;
+  const TensionSurfaceResult rflat = buildTensionSurface(baseTin, in, chart, flat);
+
+  // The dome detector rejects the mixed-sign ring; the flat rule accepts and flattens it.
+  CHECK(rdome.stats.closedContourPockets == 0);
+  CHECK(rflat.stats.closedContourPockets >= 1);
+  CHECK(rflat.stats.emptyPocketFlatNodes > 0);
+  CHECK(std::equal(in.depth.begin(), in.depth.end(), rflat.input.depth.begin()));
+  const CdtLegality legal = cdtLegality(rflat.tin.ct);
+  CHECK(legal.inverted == 0 && legal.badIncidence == 0 && legal.nonDelaunay == 0 && legal.missingConstraints == 0);
+}

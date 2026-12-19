@@ -1,6 +1,6 @@
 # Queue — current
 
-_Updated: 2026-12-18. The one current queue. Older dated queue documents are in [archive/](archive/)._
+_Updated: 2026-12-19. The one current queue. Older dated queue documents are in [archive/](archive/)._
 
 Model and direction: [BRIEF §1.1](../BRIEF.md) (2026-12-14) and [DECISIONS](../DECISIONS.md) 2026-12-18 —
 free points between the chart's own data by chart-derived laws; a C1 path with a crease at source isobaths;
@@ -11,13 +11,13 @@ default is `tension` (#170/#172) until a replacement passes #161.
 
 | Ticket | Who | Where |
 |---|---|---|
-| #227 geomorphological normal rules against overshoot | GLM idle run | `.worktrees/glm-227`, branch `glm/227-normals` |
 | #226 landform classifier (multi-session brief) | Devin session | `/home/localadm/flash-prompt-test`, region battery tools |
 
 ## Surface — next, by direction
 
 | Ticket | What | Notes |
 |---|---|---|
+| #233 | #227 normals against overshoot: what two idle sessions left, and the measurement that remains | Two GLM idle runs of 2026-12-18/19 ended without a verdict; consolidated 2026-12-19. Opt-in `--tension-corridor-cap`, `--tension-empty-pocket-flat`, `--sched-slope-corridor-cap`; tension path near-neutral, QP cap not measured on charts, no default change; reports in `backlog/glm/227/`, research branch `glm/227-normals` |
 | #228 | Laws for placing free points between the source data | Absorbs #059, #090, #139; research status 2026-12-19: opt-in modes 0–13, no default change; mode 12 narrow exact-level plateau fix (JP44 CLI PASS), blind holdout mode12/mode0 no aggregate win; mode 11/13 not promoted; C1 prototype arm measured (`C1_ARM.md`) and differs from P1; reports in `backlog/glm/228/` |
 | #232 | Relaxation that may change the mesh: forced insertion vs synthesis, accumulated error | Research status 2026-12-19: forced exact-level plateau mode 12 opt-in; separating tests verdict B primary (DDT flips at equal vertex count), A local forced vertex; correction loop improves x-ray but regresses hidden sites (not recommended); reports in `backlog/glm/228/` and `backlog/glm/232/` |
 | #229 | C1 path on the existing Clough–Tocher surface, crease at source isobaths | Absorbs #065; normals from #227 |

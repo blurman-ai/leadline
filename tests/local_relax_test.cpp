@@ -929,3 +929,66 @@ LL_TEST(local_relax_qp_slope_target_modes_keep_direction_and_scale_magnitude)
   CHECK(ordered);
   CHECK(sameDirection);
 }
+
+// #227: the QP slope-target projection toward a free neighbour is capped by the fed strip's secant
+// corridor. Every lattice vertex carries a steep 0.5 m/m slope target while the chart's own profile is
+// a 0.001 m/m plane. Uncapped, the opposing steep pulls ring the free nodes around that plane (7.1 to
+// 15.1 m where the chart says 10.0 to 10.2 m); with the shallow-side corridor at 0.005 m/m they stay on
+// the chart profile. Measured 2026-12-19: worst |z - zP1| 5.032 m uncapped, 0.107 m capped.
+LL_TEST(local_relax_qp_slope_corridor_cap_bounds_target_projection)
+{
+  CdtInput in = gridInput(7, 100, 10.0); // 7x7 lattice, 100 m step, depth 10
+  // make the lattice a slope: depth grows with y (deeper downward)
+  for (std::size_t i = 0; i < in.nodes.size(); ++i)
+  {
+    in.depth[i] = 10.0 + 0.001 * static_cast<double>(in.nodes[i].y - 1000);
+  }
+  const int originals = static_cast<int>(in.nodes.size());
+  LiveCdt off(in);
+  LiveCdt on(in);
+  const std::vector<int> freeOff = seedFreeNodes(off, 10, 10.0);
+  const std::vector<int> freeOn = seedFreeNodes(on, 10, 10.0);
+  REQUIRE(freeOff.size() >= 6);
+  LocalRelaxChartContext ctx;
+  ctx.medianEdgeM = 100.0;
+  ctx.smoothHaloOriginal.assign(static_cast<std::size_t>(originals), 1);
+  ctx.slopeTarget.assign(static_cast<std::size_t>(originals), ContourSlopeTarget{true, 0.0, 0.5});
+  // corridor caps: shallow side (index 0) = 0.005 m/m (a wide plain above); deep side = 1.0 m/m, above
+  // the target's 0.5 m/m, so the deep-side pull is unchanged (infinity would mean "secant missing",
+  // i.e. a ladder end, and fall back to the other side's cap)
+  ctx.slopeCap.assign(static_cast<std::size_t>(originals), std::array<double, 2>{0.005, 1.0});
+  const Quantizer q = metresQ();
+  const std::vector<NodeBracket> brackets =
+      uniformBrackets(static_cast<std::size_t>(off.vertexCount()), true, 0.0, 500.0);
+
+  LocalRelaxParams pOff = qpParams(3, 64, 5.0);
+  pOff.slopeCorridorCap = false;
+  LocalRelaxer relaxOff(off, q, brackets, originals, &ctx);
+  for (const int seed : freeOff)
+  {
+    relaxOff.relax(seed, pOff);
+  }
+
+  LocalRelaxParams pOn = pOff;
+  pOn.slopeCorridorCap = true;
+  LocalRelaxer relaxOn(on, q, brackets, originals, &ctx);
+  for (const int seed : freeOn)
+  {
+    relaxOn.relax(seed, pOn);
+  }
+
+  REQUIRE(freeOff.size() == freeOn.size());
+  // The chart's own profile is the plane the lattice samples: depth = 10 + 0.001 (y - 1000).
+  double worstOff = 0.0;
+  double worstOn = 0.0;
+  for (std::size_t k = 0; k < freeOff.size(); ++k)
+  {
+    const double zP1 = 10.0 + 0.001 * static_cast<double>(off.vertex(freeOff[k]).y - 1000);
+    worstOff = std::max(worstOff, std::abs(off.depth(freeOff[k]) - zP1));
+    worstOn = std::max(worstOn, std::abs(on.depth(freeOn[k]) - zP1));
+  }
+  std::fprintf(stderr, "  local_relax_qp slope corridor cap: free=%zu worst_off=%.3f m worst_on=%.3f m\n",
+               freeOff.size(), worstOff, worstOn);
+  CHECK(worstOff > 2.0); // the steep target rings several metres around the chart profile
+  CHECK(worstOn < 0.25); // the fed-strip corridor keeps the nodes on it
+}

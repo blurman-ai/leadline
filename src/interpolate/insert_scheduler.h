@@ -103,6 +103,11 @@ struct SchedulerParams
   // height field over the final scheduler mesh (same chart context, brackets, pins and slope targets as
   // the local QP relaxer). Separate from the placement law so modes 0 and 7/9 compare on equal height.
   bool postLoopHeightSolve = false;
+  // #227 (opt-in, active only with localRelaxQp): cap the QP slope-target projection toward each free
+  // neighbour at 3x the fed strip's secant (Fritsch & Carlson 1980 sufficient monotone region). The
+  // steeper-side target leaves the fed strip on 29-52 % of vertex-strips in the lab census
+  // (backlog/glm/227/LEDGER.md).
+  bool slopeCorridorCap = false;
   // #204 (opt-in, 0 = off keeps the #161 frozen ordering): rank a candidate by
   // max(measured isobath defect, needGain x the isobath length its own face cannot resolve). With the
   // defect-only metric a face whose height evidence is neutral (a sounded plateau where the strip profile

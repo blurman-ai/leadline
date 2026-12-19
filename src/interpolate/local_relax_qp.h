@@ -46,6 +46,12 @@ struct LocalRelaxChartContext
   LevelLines levelLines;                // chart rungs for local strip-width queries (seed ball)
   std::vector<char> smoothHaloOriginal; // 1 = smooth original contour vertex in Gamma_1^smooth
   std::vector<ContourSlopeTarget> slopeTarget;
+  // #227 (opt-in slopeCorridorCap): per original vertex, 3x the strip secant to each adjacent ladder
+  // rung in map units -- [shallow side, deep side]; +inf where the ladder ends or the vertex is not a
+  // rung. Caps the slope-target projection toward the strip the free neighbour feeds (Fritsch &
+  // Carlson 1980 sufficient monotone region). Measured need: the steeper-side target leaves the fed
+  // strip on 29-52 % of vertex-strips in the lab census (backlog/glm/227/LEDGER.md).
+  std::vector<std::array<double, 2>> slopeCap;
   std::vector<FlatSoundingPin> flatSoundings;
   std::vector<double> origStripWidthM; // per original vertex: O(1) cross-strip width from baseTin
   std::vector<double> cachedBaseLt;    // lazy cache of unattenuated L_t^base(v) per vertex (< 0 = uncomputed)
