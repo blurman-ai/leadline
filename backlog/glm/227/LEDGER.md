@@ -261,7 +261,7 @@ profile and capped nodes on it.
 **Verdict: found in the fixture, open on real charts.** The cap removes the within-bracket ringing of
 the steeper-side target (5.03 → 0.11 m from the chart profile). The product measurement planned for
 this iteration (the frozen #216 sites, with answer) was not run: session 1 was cut here and session 2
-did nothing. It is the first item of #233.
+did nothing. It is the first item of #235.
 
 ## Session record — 2026-12-19 (wrap-up)
 
@@ -270,7 +270,7 @@ did nothing. It is the first item of #233.
 | Where | ZCode session `sess_9db4801d…`, project `leadline`; idle task "leadline research 227" | ZCode session `sess_d1f60f97…`, started in project `ers` with `RESTART_PROMPT.md` | session 1, resumed by the author |
 | When | 2026-12-18 15:51 to about 18:50 MSK | after 19:13 MSK 2026-12-18; last update 13:35 MSK 2026-12-19 | 2026-12-19, from 13:44 MSK |
 | How it ended | cut by the off-peak time limit of the plan (about 3 h) in iteration 6 | two user turns (restart prompt, "Continue the previous task…"), both answered with empty text | by the author's request: consolidate, merge, push |
-| What it left | commits `b25c23a`, `c2be56f`, `b2bb044`, `3536ef0`, `3585970` on `origin/glm/227-normals`; iteration-6 code uncommitted, never run to a green test; no `REPORT.md`; `QUEUE.md` stale since iteration 3; about 350 MB of `.iso` outputs committed by `git add -A` | nothing: no file in the worktree, the repository or the `ers` project changed after 19:13; no commit; not registered as an idle task | `REPORT.md`, this entry, `QUEUE.md`, ticket #233, merge to `master` without the binaries |
+| What it left | commits `b25c23a`, `c2be56f`, `b2bb044`, `3536ef0`, `3585970` on `origin/glm/227-normals`; iteration-6 code uncommitted, never run to a green test; no `REPORT.md`; `QUEUE.md` stale since iteration 3; about 350 MB of `.iso` outputs committed by `git add -A` | nothing: no file in the worktree, the repository or the `ers` project changed after 19:13; no commit; not registered as an idle task | `REPORT.md`, this entry, `QUEUE.md`, ticket #235, merge to `master` without the binaries |
 
 The empty answers of session 2 are an observation. That it failed because it ran in a foreign project
 is a plausible cause, not established (its tool calls are not visible from here).
@@ -282,7 +282,7 @@ unit test; Debug ctest and the lint gate green on the branch after the wrap-up.
 
 ## Independent critic — 2026-12-19 (documents only, read-only)
 
-One pass by a separate read-only agent over `REPORT.md`, this ledger, `QUEUE.md` and ticket #233,
+One pass by a separate read-only agent over `REPORT.md`, this ledger, `QUEUE.md` and ticket #235,
 against the raw logs in `runs/`. It checked the documents; the measurements stay self-reviewed.
 Findings, each with the correction now applied:
 
@@ -309,7 +309,7 @@ fallback, the zLoc fix and all four unit tests match.
 
 ## Итерация 7 — smoke run of the merged tree (2026-12-19, with answer, one run each)
 
-**Question.** After the squash onto `master` (58d658f) and the lint restructuring, does the code still
+**Question.** After the squash onto `master` (built on base `58d658f`; landed as `36d1583` on `b3da062`) and the lint restructuring, does the code still
 reproduce the recorded numbers, and does the QP cap run on a real chart at all?
 
 **Method.** Release build of the merged tree. Tension path: the iteration-5 command on GR4APP12 hidden
@@ -329,6 +329,21 @@ without and with `--sched-slope-corridor-cap`. Same reference population (`ref_s
 
 **Verdict.** The merged tree reproduces the recorded tension numbers to the last digit. The QP cap runs
 on a real chart (no crash, invariants printed clean) and is the first real-chart data point for it:
-bracket-clamp events −26 %, hidden-isobath mean +0.9 %, p95 −0.3 %, turn closer to truth, unbracketed
+bracket-clamp events −26 %, hidden-isobath mean +0.9 %, p95 −0.3 %, hidden turn further from truth (13.98° → 13.15°, truth 14.46°: error 0.48° → 1.31°), unbracketed
 mean +4.8 %. One run on one tune pair: a smoke measurement, not a verdict; it is the starting point of
-#233 item 1, which adds JP44MONC and the product x-ray.
+#235 item 1, which adds JP44MONC and the product x-ray.
+
+## Review — 2026-12-20 (read-only review of the wrap-up, then corrections)
+
+| # | Finding | Correction |
+|---|---|---|
+| 1 | Ticket number collision: `#233` was already the channel classifier / FAIRWY–DRGARE ticket (`b3da062`, 18:26) when the wrap-up filed its consolidation as #233 (22:11) | Renumbered to **#235** (`backlog/new/235_227_normals_consolidated_result_and_remaining_work.md`); every reference in `backlog/glm/227/` and `backlog/QUEUE.md` follows. Commit messages `36d1583`/`cc09bbb` keep the old number |
+| 2 | Iteration 7 said "turn closer to truth" for the QP cap; 13.98° → 13.15° against truth 14.46° moves away from it | Corrected above |
+| 3 | Iteration 7 named the squash `58d658f`; that is the base it was built on, the commit on `master` is `36d1583` | Corrected above |
+| 4 | P14's product reach mixes current-code runs (JP44MONC bench, AU439145 x-ray) with a GR4APP12 x-ray made before the rule dropped the slope-vote gate | Stated in the P14 row of `docs/GEOMORPH_PRINCIPLES.md` |
+
+Code notes for #235 (not defects of the default path, which is unchanged): with `--sched-slope-corridor-cap`
+the QP target is also clamped to zero when its sign disagrees with the current local depth difference
+(side picked from `zLoc`, so it can change between PDAS iterations), which is more than a magnitude cap;
+`buildSlopeCorridorCaps` runs on every QP context build even with the flag off; the `densify` summary line
+gained `corridor-capped` / `pocket-flat` between `closedct` and `clamps`.

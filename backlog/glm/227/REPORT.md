@@ -2,7 +2,7 @@
 
 Status 2026-12-19: **partial answer, consolidated after two interrupted idle sessions**. The product
 default is unchanged (#161). Every behaviour change here is opt-in. The continuation is
-[#233](../../new/233_227_normals_consolidated_result_and_remaining_work.md).
+[#235](../../new/235_227_normals_consolidated_result_and_remaining_work.md).
 
 Labels, as the assignment requires: **with answer** = the scorer saw a hidden isobath; **chart-only** =
 no truth involved. The measurements are **self-reviewed**. The four documents had one pass by an
@@ -56,7 +56,7 @@ never invents a feature, while keeping the slopes the chart implies?
 | Where | ZCode session `sess_9db4801d…` in project `leadline`; idle task "leadline research 227" | ZCode session `sess_d1f60f97…` started in project **`ers`** (`/home/localadm/projects/ers`) with `RESTART_PROMPT.md` | session 1, resumed by the author |
 | When | 2026-12-18 15:51 to about 18:50 MSK | started after 19:13 MSK 2026-12-18; last update 13:35 MSK 2026-12-19 | 2026-12-19, from 13:44 MSK |
 | How it ended | cut by the off-peak time limit of the plan (about 3 h) in iteration 6 | two user turns (restart prompt, then "Continue the previous task…"), both answered with empty text | by the author's request: consolidate, merge, push |
-| What it left | 5 commits on `origin/glm/227-normals` (`b25c23a`…`3585970`); iteration-6 code uncommitted and never run to a green test; no `REPORT.md`; `QUEUE.md` stale since iteration 3; about 350 MB of `.iso` outputs committed by `git add -A` | **nothing**: no file in the leadline worktree, the repository or the `ers` project changed after 19:13; no commit; not registered as an idle task | this report, `LEDGER.md`, `QUEUE.md`, ticket #233; iteration 6 verified; merged to `master` as one commit without the binaries |
+| What it left | 5 commits on `origin/glm/227-normals` (`b25c23a`…`3585970`); iteration-6 code uncommitted and never run to a green test; no `REPORT.md`; `QUEUE.md` stale since iteration 3; about 350 MB of `.iso` outputs committed by `git add -A` | **nothing**: no file in the leadline worktree, the repository or the `ers` project changed after 19:13; no commit; not registered as an idle task | this report, `LEDGER.md`, `QUEUE.md`, ticket #235; iteration 6 verified; merged to `master` as one commit without the binaries |
 
 Observation versus explanation for session 2: the empty answers and the absence of any file change are
 observations. That it failed because it ran in a foreign project is a plausible cause, not established
@@ -149,7 +149,7 @@ bracketed; "recon_un" = the unbracketed remainder; "pockets" = `closedct` pocket
 **QP path, one smoke run on the merged tree** (the frozen #216 command on GR4APP12 hidden 100 m,
 with answer, one run): bracket-clamp events 4895 → 3625 (−26 %) with `--sched-slope-corridor-cap`;
 recon_br mean 93.264 → 94.079 m (+0.9 %), p95 242.251 → 241.576 m; recon_un mean 126.740 → 132.857 m
-(+4.8 %); hidden turn 13.98° → 13.15° (truth 14.46°). A starting point for #233, not a verdict.
+(+4.8 %); hidden turn 13.98° → 13.15° (truth 14.46°). A starting point for #235, not a verdict.
 
 Which pairs these are: GR4APP12 → GR5V6K02 is a tune pair. JP44MONC → JP54MONC is a row of
 `corpus/holdout.txt` (a shape-axis-only cell, by the freeze's own caveat). It was run as the frozen #216
@@ -207,14 +207,14 @@ by the unit tests of the flags; these runs do not print it.
    reached the bar where that run is worth its cost. One hold-out-corpus pair was spent as a frozen
    site (§4.5).
 
-## 8. Proposed text (not applied; for the author)
+## 8. Proposed text (applied 2026-12-20 with the corrections in `LEDGER.md` § Review)
 
 ### 8.1 `docs/GEOMORPH_PRINCIPLES.md`, three registry rows
 
 | ID | Principle | Normal / curvature effect | Verdict | Where | Source | Measured effect |
 |---|---|---|---|---|---|---|
 | **P13** | **Fed-strip corridor**: a normal is bounded by the strip it acts in | slope toward a neighbour ≤ 3 × secant of that strip; one-sided at a ladder end | OPT-IN (`--tension-corridor-cap`, `--sched-slope-corridor-cap`); lab-confirmed; tension path near-neutral; QP not measured on charts | `src/interpolate/tension_surface.cpp` (`contourCorridorCaps`, `addFcEdgePenalty`), `src/interpolate/local_relax_qp.cpp` (`buildSlopeCorridorCaps`, `cappedProjection`), `rungDistanceM` in `hormann_profile.cpp` | Fritsch & Carlson 1980 | lab, two charts with TIN-proxy evidence: 6.5 % (harmonic of max edges) and 29–52 % (steeper side) of vertex-strips leave the strip → 0 %; GR4APP12 hidden 100 m +1.7 %, JP44MONC hidden 10 m −1.9 % (with answer) |
-| **P14** | **An empty closed ring is a plateau** | inward normal 0 where no sounding and no contour lie inside | OPT-IN (`--tension-empty-pocket-flat`) | `closed_contour_guide.cpp` (`applyFlatRingTargets`, `ringAccepted`) | IHO S-4 (shoal bias); chart reading | fixture: invented 1.31 m floor removed; product: engaged on 1–8 pockets per chart, numbers unmoved |
+| **P14** | **An empty closed ring is a plateau** | inward normal 0 where no sounding and no contour lie inside | OPT-IN (`--tension-empty-pocket-flat`) | `closed_contour_guide.cpp` (`applyFlatRingTargets`, `ringAccepted`) | IHO S-4 (shoal bias); chart reading | fixture: invented 1.31 m floor removed; product: engaged on 1–8 pockets per chart, numbers unmoved (JP44MONC bench and AU439145 x-ray on the final rule; the GR4APP12 x-ray predates dropping the slope-vote gate) |
 | **P15** | **One normal per side at a strip break** | each side keeps its own strip's secant | LAB ONLY → #229 | — | DECISIONS 2026-12-18 (crease) | 0 % excursion, slope retained |
 
 Note for P3: its ×2.5 ceiling should be bounded by the same corridor; untested.
@@ -239,7 +239,7 @@ Note for P3: its ×2.5 ceiling should be bounded by the same corridor; untested.
 ### 8.3 `docs/ALGO_WIKI.md`, literature map row
 
 > | Fritsch–Carlson as a gradient limiter, not a penalty | Opt-in on both paths (`--tension-corridor-cap`,
-> `--sched-slope-corridor-cap`); tension path near-neutral, QP unit-tested only → #233 |
+> `--sched-slope-corridor-cap`); tension path near-neutral, QP unit-tested only → #235 |
 
 Related on `master`: #232's `--sched-slope-target-mode` already selects how the side slopes are
 aggregated (steeper side by default, harmonic as mode 1). The census of §4.2 predicts the harmonic
@@ -250,7 +250,7 @@ modes are the safer ones; that is a lab prediction, not a product measurement.
 > 2026-12-18/19 — #227 normals against overshoot (GLM; two idle sessions and a wrap-up). Session 1
 > 2026-12-18 15:51–18:50 MSK: iterations 1–5 and half of 6, 5 commits; cut by the plan's time limit.
 > Session 2 (restart, 2026-12-18 evening): no output. Wrap-up 2026-12-19 13:44–16:00 MSK: iteration 6
-> verified and fixed, lint gate, one critic pass on the documents, consolidation into #233, squash to
+> verified and fixed, lint gate, one critic pass on the documents, consolidation into #235, squash to
 > `master`.
 
 ## 9. Reproduction

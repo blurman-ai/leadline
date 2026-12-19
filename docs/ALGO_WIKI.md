@@ -482,7 +482,7 @@ clamp are a safety net.
 | Clough–Tocher C1 surface (#055, `clough_tocher.cpp`) | Exists, quarantined as display/validation; free-edge folds (#065) → #229 |
 | Range-restricted C1 interpolation on triangulations (Schumaker & Speleers 2010; Kong, Ong & Saw) | New: gradient conditions for #229, normal rules → #227 |
 | Powell–Sabin C1 quadratic | Rejected and deleted 2026-12-03 |
-| Fritsch–Carlson as a gradient limiter, not a penalty | Exists as penalty (P1); limiter form → #227 |
+| Fritsch–Carlson as a gradient limiter, not a penalty | Opt-in on both paths, P13 (`--tension-corridor-cap`, `--sched-slope-corridor-cap`); tension path near-neutral, QP one smoke run → #235 |
 | Skeleton points between contours (Thibault & Gold 2000; Dakowicz & Gold 2001) | Known; as placement law → #228 |
 | Lines of steepest descent between contours (Gousie 1998) | Doctrine known; as placement law → #228 |
 | Delaunay refinement / off-centre sliver insertion (Ruppert 1995; Shewchuk) | Measured 2026-06-22; not in the present scheduler → #228 |

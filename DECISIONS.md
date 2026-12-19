@@ -3663,3 +3663,23 @@ are filed in `STATUS.md` and ticket #234; the fairway/DRGARE real-chart check is
 **Rollback.** Point the `tools/run_battery.py --classifier` default back to
 `tmp/landform-experiment/F16/rA/prototype.py` (v11, sha256 `9a8aaf65...`) if a closed regression or
 a measured false-channel claim appears; product default remains `tension` (#161).
+
+## 2026-12-19 — #227: a normal is bounded by the secant of the strip it acts in; an empty closed ring is a plateau (both opt-in)
+
+**Decision.** Two opt-in controls implement the first normal rules of the 2026-12-18 direction
+(`docs/GEOMORPH_PRINCIPLES.md` P13, P14; P15 stays lab-only for #229).
+`--tension-corridor-cap` and `--sched-slope-corridor-cap` cap the slope a contour vertex sends into a
+strip at 3× that strip's secant. `--tension-empty-pocket-flat` reads a closed isobath with nothing inside
+as a plateau at its level instead of continuing the exterior derivative. The product default is unchanged
+(#161): the tension path measured near-neutral (+1.7 % / −1.9 % on two frozen hidden-isobath sites, with
+answer) and the QP cap has one smoke run on one chart.
+
+**Public source.** Fritsch & Carlson 1980, *Monotone piecewise cubic interpolation*, SIAM J. Numer.
+Anal. 17(2):238–246 (sufficient monotone region [0, 3Δ]²); IHO S-4 for the chart reading of an empty ring.
+
+**Why.** Cross-strip Hermite census on tune charts: with max-edge evidence 6.5 % (harmonic mean) and
+29–52 % (steeper side) of vertex-strips leave the strip on GR4APP12 and JP34NC8G; the cap restores 0 %.
+Evidence in `backlog/glm/227/REPORT.md`; remaining measurement in #235. The pair JP44MONC → JP54MONC
+(a `corpus/holdout.txt` row) has been measured with these flags and cannot serve as their blind judge.
+
+**Rollback.** Flags off; no default changes.

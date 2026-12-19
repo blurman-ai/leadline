@@ -630,3 +630,21 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
   0 cells) and rA14 passes the written rule, but transfer is bounded by coarse-grid/low-relief limits and real
   charts still lack channel truth. The research loop itself worked when critics and closed failures were turned
   into controls; parallel/stale role work and unbounded child budgets cost avoidable iterations.
+
+## 2026-12-18/19 — #227 normals against overshoot (GLM; two idle sessions and a wrap-up)
+
+- Time: session 1 2026-12-18 15:51–18:50 MSK; session 2 (restart) 2026-12-18 evening, no output; wrap-up
+  2026-12-19 from 13:44 MSK; review 2026-12-20.
+- Iterations: 1–5 and half of 6 in session 1 (5 commits); iteration 6 verified and fixed and iteration 7
+  (smoke run of the merged tree) in the wrap-up.
+- What was done: cross-strip Hermite meter and rule census; opt-in `--tension-corridor-cap`,
+  `--sched-slope-corridor-cap`, `--tension-empty-pocket-flat` with unit fixtures; product bench and x-ray on
+  two sites; lint gate, one critic pass on the documents; squash to `master` (`36d1583`) without run binaries;
+  continuation filed as #235.
+- Where we got stuck / what was unexpected: session 1 was cut by the plan's off-peak time limit and
+  committed ~350 MB of `.iso` outputs with `git add -A` (branch deleted); session 2 started in the wrong
+  project (`ers`) and answered with empty text; a hold-out-corpus pair was spent as a frozen site; the
+  wrap-up filed its ticket as #233, a number already taken that afternoon (renumbered to #235 on review).
+- Main takeaway in plain words: the strip a normal feeds bounds it (3× its secant), and an empty closed
+  ring is a plateau; both hold in the lab, but on the product's tension path the clamp already keeps the
+  strip, so the effect is under 2 % and nothing changes the default.
