@@ -129,4 +129,11 @@ Opt-in #232 branches implemented in master:
   **C** (slope target) shows no systematic effect and **D** (order) is not the cause of frozen worst
   angles (rebuild gives identical triangle sets; post-loop QP changes counts modestly). Stress-field
   multipliers are active in 31–42% of local QP calls but do not correlate with frozen worst sites.
-- C1 comparison waits on #229 (`C1_ARM.md` session active). Default/product remains unchanged (#161).
+- Correction loop (`LOOP_DESIGN.md`, opt-in `--sched-correction-loop 0|1|2`): mode 1 = DDT swaps before/after
+  synthesis, mode 2 = swaps + one forced vertex for a remaining constrained thin fan. X-ray improves (GR4
+  unexc 9498→8950, JP44 1477→1459, GR3 10817→10064) but GR4 hidden 30 m crop `1/62.90°→6/107.75°`, GR4
+  hidden 100 m crop `2/62.35°→3/64.25°`, slivers rise and loops change; forced phase does not find the
+  frozen A-sites. Not recommended for product; next is a turn/stress trigger with #199 excuse, C1 check,
+  height/bracket binding for forced vertices and a blind hold-out.
+- C1 comparison is in `C1_ARM.md`: the #232 plateau fix does not transfer to C1 (JP44 P1 PASS vs C1 `5/166.87°`).
+  Default/product remains unchanged (#161).

@@ -39,7 +39,10 @@ components are mixed/narrow. Blind #167 hold-out on 12 pairs: mode 0 and forced 
 (`shape_geomean 0.9582/0.9583`), paired mode12/mode0 `1.0002` CI `[0.99998, 1.00048]` shows no aggregate win;
 mode 12 is a narrow exact-level plateau fix (JP44 hidden check corner 74.68°→47.73°, CLI PASS). #232 separating
 tests: B (bad element shape) is primary and DDT flips remove most #207 x-ray wrinkles at equal vertex count; A
-is local forced-vertex; C/D do not explain frozen worst angles. C1 arm waits on #229.
+is local forced-vertex; C/D do not explain frozen worst angles. The opt-in correction loop (`--sched-correction-loop`)
+improves x-ray but regresses GR4 hidden crop/loops/slivers, so is not recommended. C1 prototype (`--surface
+clough-tocher`) works and differs from P1 (JP44 mode 12/13 PASS on P1 -> `5/166.87°` on C1; GR4 hidden 30 m
+order preserved); all remain opt-in, default `tension`/mode 0 unchanged.
 
 **Known measured gap.** The opt-in local QP (#216) wins at frozen hidden-isobath sites but loses the
 whole-chart #207 x-ray to `tension` (unexcused turns GR4APP12 9498 vs 7024, JP44MONC 1479 vs 723,

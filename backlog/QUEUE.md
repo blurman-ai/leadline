@@ -18,8 +18,8 @@ default is `tension` (#170/#172) until a replacement passes #161.
 
 | Ticket | What | Notes |
 |---|---|---|
-| #228 | Laws for placing free points between the source data | Absorbs #059, #090, #139; research status 2026-12-19: opt-in modes 0–13, no default change; mode 12 narrow exact-level plateau fix (JP44 CLI PASS), blind holdout mode12/mode0 no aggregate win; mode 11/13 not promoted; C1 arm waits #229; reports in `backlog/glm/228/` |
-| #232 | Relaxation that may change the mesh: forced insertion vs synthesis, accumulated error | Research status 2026-12-19: forced exact-level plateau mode 12 opt-in; separating tests verdict B primary (DDT flips at equal vertex count), A local forced vertex; correction loop (DDT flips then local forced) active; reports in `backlog/glm/228/` |
+| #228 | Laws for placing free points between the source data | Absorbs #059, #090, #139; research status 2026-12-19: opt-in modes 0–13, no default change; mode 12 narrow exact-level plateau fix (JP44 CLI PASS), blind holdout mode12/mode0 no aggregate win; mode 11/13 not promoted; C1 prototype arm measured (`C1_ARM.md`) and differs from P1; reports in `backlog/glm/228/` |
+| #232 | Relaxation that may change the mesh: forced insertion vs synthesis, accumulated error | Research status 2026-12-19: forced exact-level plateau mode 12 opt-in; separating tests verdict B primary (DDT flips at equal vertex count), A local forced vertex; correction loop improves x-ray but regresses hidden sites (not recommended); reports in `backlog/glm/228/` and `backlog/glm/232/` |
 | #229 | C1 path on the existing Clough–Tocher surface, crease at source isobaths | Absorbs #065; normals from #227 |
 | #230 | Audit of clamped cotangent weights in the tension solve | Engineering; plane-reproduction test first |
 | #231 | Source isobaths as interpolating curves, man-made shapes kept | Experimental flag `--curved-source-isobaths` in master (off by default); open: US3EC08M breaks, hidden-isobath sites, man-made shapes |

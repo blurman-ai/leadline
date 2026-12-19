@@ -138,4 +138,11 @@ All work remains opt-in (`--sched-placement-law`, default 0); the registered pro
   fix for exact-level plateau corners (JP44 hidden check true corner 74.68°→47.73°, CLI crop gate PASS).
 - Answer: height/strip-spanning priority (#161/#204) chooses the face; a shape point (or none) may only be
   chosen inside it with chart-derived grading and guards. No placement-law promotion; keep experimental modes
-  opt-in. C1 arm waits on #229; blind promotion of any candidate needs a new hold-out report + DECISIONS entry.
+  opt-in.
+- C1 arm (`C1_ARM.md`, `backlog/glm/229/LEDGER.md`, opt-in `--surface clough-tocher`): the C1 prototype works
+  (exact source contours, crease at source isobaths, range-restricted gradients, cubic contouring; #065 folds
+  traced to the legacy wrapper and absent in the C1 path). The P1 answer does not simply carry over: JP44
+  hidden P1 mode 12/13 gives crop PASS `0/42.05°`, while C1 mode 12/13 gives `unexc50=5`, max `166.87°` near
+  the check sounding; GR4 hidden 30 m (forced 0) keeps the P1 order; C1 x-ray GR4 is +188 unexcused vs P1,
+  JP44 is −219. Default remains `tension` (`--sched-placement-law 0`); C1 stays an opt-in prototype.
+  Blind promotion of any candidate needs a new hold-out report + DECISIONS entry.
