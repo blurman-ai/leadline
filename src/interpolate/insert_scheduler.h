@@ -117,7 +117,9 @@ struct SchedulerParams
   // bounds); 8 = mode-7 point only when the mode-0 centroid itself passes the scheduler admission gate;
   // 9 = mode-8 point also guarded by the local strip-profile height-sampling error of the split;
   // 10 = mode-0 centroid plus #232 forced vertex at exact-level sounding plateau corners;
-  // 11 = mode-9 point only within chart-derived distance of a contour or sounding, centroid mid-strip.
+  // 11 = mode-9 point only within chart-derived distance of a contour or sounding, centroid mid-strip;
+  // 12 = mode-0 centroid plus #232 poll placement on the chart-derived band angle bisector of the
+  // above-side face at sharp exact-level plateau corners.
   // Modes 1-3 rank faces by shape/size violation; all law points use exact interior checks.
   int placementLaw = 0;
   double placementAngleDeg = 140.0; // max triangle angle bound in the law metric, degrees
@@ -190,6 +192,9 @@ struct EvidenceSource
 {
   InsertKind kind = InsertKind::CoarseFace;
   std::function<Proposal(const LiveCdt &tin, int face, const CandidateGate &gate)> propose;
+  // #232 mode 12: optional mesh-global poll. The scheduler calls it before each pop; the returned
+  // candidate owns any current face (a plateau-side face, not necessarily the face being generated).
+  std::function<std::optional<InsertCandidate>(const LiveCdt &tin, const CandidateGate &gate)> poll;
 };
 
 enum class AuditEvent : std::uint8_t
@@ -332,6 +337,7 @@ private:
   void log(const InsertCandidate &cand, AuditEvent event, RejectReason reason, std::uint64_t link);
   [[nodiscard]] bool isLive(const InsertCandidate &cand) const;
   void countPending();
+  void pollSources();
 
   SchedulerParams params_;
   int originalNodeCount_ = 0;

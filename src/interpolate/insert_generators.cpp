@@ -117,7 +117,11 @@ struct ChartEvidence::State
   std::set<std::pair<std::int64_t, std::int64_t>> plateauSoundings; // exact-level / flat plateau sounding nodes
   std::map<std::pair<std::int64_t, std::int64_t>, double> plateauLevels;       // depth of each plateau sounding
   std::map<std::pair<std::int64_t, std::int64_t>, double> forcedPlateauLevels; // #232: plateau component soundings
+  std::map<std::pair<std::int64_t, std::int64_t>, int> forcedPlateauNodeId;    // #232 mode 12: original node ids
   std::set<std::pair<std::int64_t, std::int64_t>> forcedPlateauDone;           // one forced vertex per sounding
+  std::vector<char> pinnedOriginal;                                            // #232 mode 12: constraint endpoints
+  std::map<std::pair<std::int64_t, std::int64_t>, double> forcedBaseTurn;      // #232 mode 12: chart TIN corner
+  std::shared_ptr<LiveCdt> forcedBaseMesh;                                     // #232 mode 12: chart TIN snapshot
   std::vector<Point> skeletonPoints; // #228 law 6: medial-axis segment midpoints of the chart TIN
   std::optional<LandQuery> lawLand;  // #228 law 6: land veto for moved interior points
   std::optional<DepareIndex> depare;
@@ -140,12 +144,27 @@ struct ChartEvidence::State
             }()),
         powerCal(p.profileSpanning ? buildPowerCal(chart, ll, quant) : std::vector<StripPowerCal>{})
   {
+    if (p.placementLaw == 12)
+    {
+      initForcedMode11(in);
+    }
     if (p.localSourceScale)
     {
       spacing = buildSourceSpacing(chart_);
     }
     loadContourIndex(chart_, in);
     setupPlacementLaw(chart_, in, p);
+  }
+
+  void initForcedMode11(const CdtInput &in)
+  {
+    pinnedOriginal.assign(in.nodes.size(), 0);
+    for (const ConstraintSegment &cs : in.constraints)
+    {
+      pinnedOriginal[static_cast<std::size_t>(cs.u)] = 1;
+      pinnedOriginal[static_cast<std::size_t>(cs.v)] = 1;
+    }
+    forcedBaseMesh = std::make_shared<LiveCdt>(in);
   }
 
   void setupPlacementLaw(const SparseChart &chart_, const CdtInput &in, const SchedulerParams &p)
@@ -158,7 +177,7 @@ struct ChartEvidence::State
       }
       buildSkeletonPoints(in);
     }
-    if ((p.placementLaw >= 4 && p.placementLaw <= 10) || p.placementLaw == 11)
+    if (p.placementLaw >= 4 && p.placementLaw <= 12)
       buildPlateauSoundings(chart_, in);
   }
 
@@ -323,6 +342,7 @@ struct ChartEvidence::State
       if (forced)
       {
         forcedPlateauLevels[{p.x, p.y}] = z;
+        forcedPlateauNodeId[{p.x, p.y}] = u;
       }
     }
   }
@@ -1734,6 +1754,380 @@ Proposal proposeForcedPlateau(ChartEvidence::State &s, const LiveCdt &tin, int f
   return proposalOf(cand);
 }
 
+// #232 mode 12: live symbolic-side classification of one vertex for the contour walk, matching
+// contourLevel's per-vertex tie rule (constraint endpoints stay above, unconstrained exact-level
+// vertices touching only below neighbours follow them below).
+struct LevelCrossingCtx
+{
+  const ChartEvidence::State &s;
+  const LiveCdt &tin;
+  double level = 0.0;
+};
+
+bool touchesBelowOnly(const LevelCrossingCtx &c, int v)
+{
+  int sides = 0;
+  bool off = false;
+  for (const int f : c.tin.incidentFaces(v))
+  {
+    const Triangle t = c.tin.face(f);
+    for (const int w : {t.a, t.b, t.c})
+    {
+      if (w == v || c.tin.depth(w) == c.level)
+      {
+        continue;
+      }
+      off = true;
+      sides |= c.tin.depth(w) < c.level ? 1 : 2;
+    }
+  }
+  return off && sides == 1;
+}
+
+bool symbolicBelow(const LevelCrossingCtx &c, int v)
+{
+  const double z = c.tin.depth(v);
+  if (z < c.level)
+  {
+    return true;
+  }
+  if (z > c.level)
+  {
+    return false;
+  }
+  if (static_cast<std::size_t>(v) < c.s.pinnedOriginal.size() && c.s.pinnedOriginal[static_cast<std::size_t>(v)] != 0)
+  {
+    return false;
+  }
+  return touchesBelowOnly(c, v);
+}
+
+std::array<double, 2> levelCrossingWorld(const LevelCrossingCtx &c, std::array<int, 2> edge)
+{
+  if (edge[0] > edge[1])
+  {
+    std::swap(edge[0], edge[1]);
+  }
+  const int u = edge[0], w = edge[1];
+  const double zu = c.tin.depth(u), zw = c.tin.depth(w);
+  double tt = 0.0;
+  if (zu == zw)
+  {
+    tt = symbolicBelow(c, u) ? 1.0 - 1e-9 : 1e-9;
+  }
+  else
+  {
+    tt = std::clamp((c.level - zu) / (zw - zu), 1e-9, 1.0 - 1e-9);
+  }
+  const Point &pu = c.tin.vertex(u);
+  const Point &pw = c.tin.vertex(w);
+  return {c.s.quant.toWorldX(pu.x) + tt * (c.s.quant.toWorldX(pw.x) - c.s.quant.toWorldX(pu.x)),
+          c.s.quant.toWorldY(pu.y) + tt * (c.s.quant.toWorldY(pw.y) - c.s.quant.toWorldY(pu.y))};
+}
+
+struct FaceSeg
+{
+  std::array<int, 2> e0{};
+  std::array<int, 2> e1{};
+  int count = 0;
+};
+
+FaceSeg faceLevelSegment(const LevelCrossingCtx &c, const std::array<int, 3> &vs)
+{
+  const bool sb[3] = {symbolicBelow(c, vs[0]), symbolicBelow(c, vs[1]), symbolicBelow(c, vs[2])};
+  FaceSeg out;
+  for (int k = 0; k < 3; ++k)
+  {
+    const int ia = k, ib = (k + 1) % 3;
+    if (sb[ia] == sb[ib])
+    {
+      continue;
+    }
+    if (out.count < 2)
+    {
+      std::array<int, 2> &edge = out.count == 0 ? out.e0 : out.e1;
+      edge = {vs[ia], vs[ib]};
+    }
+    ++out.count;
+  }
+  return out;
+}
+
+void addSegmentRay(std::vector<std::pair<double, double>> &rays, double bx, double by, const std::array<double, 2> &p0,
+                   const std::array<double, 2> &p1)
+{
+  if (std::hypot(p0[0] - bx, p0[1] - by) < 0.5)
+  {
+    const double ox = p1[0] - bx, oy = p1[1] - by;
+    if (std::hypot(ox, oy) > 0.01)
+    {
+      rays.push_back({ox, oy});
+    }
+  }
+  else if (std::hypot(p1[0] - bx, p1[1] - by) < 0.5)
+  {
+    const double ox = p0[0] - bx, oy = p0[1] - by;
+    if (std::hypot(ox, oy) > 0.01)
+    {
+      rays.push_back({ox, oy});
+    }
+  }
+}
+
+double maxRayTurnDeg(const std::vector<std::pair<double, double>> &rays)
+{
+  double best = 0.0;
+  for (std::size_t i = 0; i < rays.size(); ++i)
+  {
+    for (std::size_t j = i + 1; j < rays.size(); ++j)
+    {
+      const double a = std::hypot(rays[i].first, rays[i].second);
+      const double b = std::hypot(rays[j].first, rays[j].second);
+      if (a < 1e-9 || b < 1e-9)
+      {
+        continue;
+      }
+      const double c =
+          std::clamp((rays[i].first * rays[j].first + rays[i].second * rays[j].second) / (a * b), -1.0, 1.0);
+      best = std::max(best, 180.0 - std::acos(c) * (180.0 / 3.14159265358979323846));
+    }
+  }
+  return best;
+}
+
+// #232 mode 12: exact geometric turn (degrees) of the level set at an exact-level sounding, from
+// the local incident faces only. Returns 0 when the level set does not pass through the vertex.
+double localExactTurnDeg(const ChartEvidence::State &s, const LiveCdt &tin, int v, double level)
+{
+  const LevelCrossingCtx c{s, tin, level};
+  const Point &pv = tin.vertex(v);
+  const double bx = s.quant.toWorldX(pv.x), by = s.quant.toWorldY(pv.y);
+  std::vector<std::pair<double, double>> rays;
+  for (const int f : tin.incidentFaces(v))
+  {
+    const Triangle t = tin.face(f);
+    const std::array<int, 3> vs = {t.a, t.b, t.c};
+    if (vs[0] != v && vs[1] != v && vs[2] != v)
+    {
+      continue;
+    }
+    const FaceSeg seg = faceLevelSegment(c, vs);
+    if (seg.count != 2)
+    {
+      continue;
+    }
+    addSegmentRay(rays, bx, by, levelCrossingWorld(c, seg.e0), levelCrossingWorld(c, seg.e1));
+  }
+  return maxRayTurnDeg(rays);
+}
+
+void ensureForcedBaseTurns(ChartEvidence::State &s)
+{
+  if (!s.forcedBaseTurn.empty() || !s.forcedBaseMesh)
+  {
+    return;
+  }
+  for (const auto &entry : s.forcedPlateauNodeId)
+  {
+    s.forcedBaseTurn[entry.first] =
+        localExactTurnDeg(s, *s.forcedBaseMesh, entry.second, s.forcedPlateauLevels[entry.first]);
+  }
+}
+
+bool hasSharpBaseNeighbour(const ChartEvidence::State &s, const LiveCdt &tin, int v, double level)
+{
+  for (const int w : tin.ringVertices(v))
+  {
+    if (tin.depth(w) != level)
+    {
+      continue;
+    }
+    const Point &wp = tin.vertex(w);
+    const auto wit = s.forcedBaseTurn.find({wp.x, wp.y});
+    if (wit != s.forcedBaseTurn.end() && wit->second > 50.0)
+    {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool forcedTriggerAllowed(const ChartEvidence::State &s, const LiveCdt &tin, int v, double level,
+                          const std::pair<std::int64_t, std::int64_t> &key)
+{
+  if (localExactTurnDeg(s, tin, v, level) <= 50.0)
+  {
+    return false;
+  }
+  const auto bt = s.forcedBaseTurn.find(key);
+  if (bt != s.forcedBaseTurn.end() && bt->second > 50.0)
+  {
+    return true;
+  }
+  return bt != s.forcedBaseTurn.end() && !hasSharpBaseNeighbour(s, tin, v, level);
+}
+
+struct PlateauFace
+{
+  int face = -1;
+  int neighbor = -1;
+  int third = -1;
+};
+
+PlateauFace chooseAbovePlateauFace(const ChartEvidence::State &s, const LiveCdt &tin, int v, double level)
+{
+  for (const int f : tin.incidentFaces(v))
+  {
+    const Triangle t = tin.face(f);
+    int nb = -1, third = -1;
+    for (const int w : {t.a, t.b, t.c})
+    {
+      if (w == v)
+      {
+        continue;
+      }
+      const Point &wp = tin.vertex(w);
+      if (tin.depth(w) == level && s.plateauLevels.count({wp.x, wp.y}) != 0)
+      {
+        nb = w;
+      }
+      else
+      {
+        third = w;
+      }
+    }
+    if (nb >= 0 && third >= 0 && tin.depth(third) > level + 1e-9)
+    {
+      return PlateauFace{f, nb, third};
+    }
+  }
+  return PlateauFace{};
+}
+
+std::optional<std::array<double, 2>> bisectorDirection(const ChartEvidence::State &s, const LiveCdt &tin, int v,
+                                                       int nbId, int thirdId)
+{
+  const Point &b = tin.vertex(v);
+  const Point &nb = tin.vertex(nbId);
+  const Point &third = tin.vertex(thirdId);
+  const double bx = s.quant.toWorldX(b.x), by = s.quant.toWorldY(b.y);
+  const double ux = s.quant.toWorldX(nb.x) - bx, uy = s.quant.toWorldY(nb.y) - by;
+  const double tx = s.quant.toWorldX(third.x) - bx, ty = s.quant.toWorldY(third.y) - by;
+  const double ul = std::hypot(ux, uy), tl = std::hypot(tx, ty);
+  if (!(ul > 0.0) || !(tl > 0.0))
+  {
+    return std::nullopt;
+  }
+  const double dx = ux / ul + tx / tl;
+  const double dy = uy / ul + ty / tl;
+  const double dl = std::hypot(dx, dy);
+  if (!(dl > 0.0))
+  {
+    return std::nullopt;
+  }
+  return std::array<double, 2>{dx / dl, dy / dl};
+}
+
+std::optional<Point> bisectorPoint(const ChartEvidence::State &s, const LiveCdt &tin, const PlateauFace &pf, int v,
+                                   double hBase)
+{
+  const std::optional<std::array<double, 2>> dir = bisectorDirection(s, tin, v, pf.neighbor, pf.third);
+  if (!dir.has_value())
+  {
+    return std::nullopt;
+  }
+  const Point &b = tin.vertex(v);
+  const double bx = s.quant.toWorldX(b.x), by = s.quant.toWorldY(b.y);
+  const P1Triangle tri = tin.faceP1(pf.face);
+  const double gridStepM = std::max(1.0 / s.quant.scaleX(), 1.0 / s.quant.scaleY());
+  for (int it = 0; it < 64; ++it)
+  {
+    const double d = hBase + static_cast<double>(it) * gridStepM;
+    const Point p = s.quant.toGrid(bx + d * (*dir)[0], by + d * (*dir)[1]);
+    if (strip_detail::worldLen(s.quant, static_cast<double>(p.x) - b.x, static_cast<double>(p.y) - b.y) >= hBase &&
+        strictlyInsideTriangle(tri.a, tri.b, tri.c, p))
+    {
+      return p;
+    }
+  }
+  return std::nullopt;
+}
+
+std::optional<int> readyForcedVertex(const ChartEvidence::State &s, const LiveCdt &tin,
+                                     const std::pair<std::pair<std::int64_t, std::int64_t>, double> &entry)
+{
+  const auto &key = entry.first;
+  if (s.forcedPlateauDone.count(key) != 0)
+  {
+    return std::nullopt;
+  }
+  const auto nit = s.forcedPlateauNodeId.find(key);
+  if (nit == s.forcedPlateauNodeId.end())
+  {
+    return std::nullopt;
+  }
+  const int v = nit->second;
+  if (!forcedTriggerAllowed(s, tin, v, entry.second, key))
+  {
+    return std::nullopt;
+  }
+  return v;
+}
+
+std::optional<InsertCandidate> pollCandidateAt(ChartEvidence::State &s, const LiveCdt &tin, const PlateauFace &pf,
+                                               const Point &p, const CandidateGate &gate)
+{
+  const InsertCandidate cand = forcedCandidate(s, tin, pf.face, tin.faceP1(pf.face), p);
+  if (gate(cand) != RejectReason::None)
+  {
+    return std::nullopt;
+  }
+  return cand;
+}
+
+std::optional<InsertCandidate>
+pollOneForcedSounding(ChartEvidence::State &s, const LiveCdt &tin,
+                      const std::pair<std::pair<std::int64_t, std::int64_t>, double> &entry, const CandidateGate &gate)
+{
+  const std::optional<int> ready = readyForcedVertex(s, tin, entry);
+  if (!ready.has_value())
+  {
+    return std::nullopt;
+  }
+  const int v = *ready;
+  const PlateauFace pf = chooseAbovePlateauFace(s, tin, v, entry.second);
+  const double hBase = lawBaseSize(s, tin.vertex(v));
+  if (pf.face < 0 || !(hBase > 0.0))
+  {
+    return std::nullopt;
+  }
+  const std::optional<Point> p = bisectorPoint(s, tin, pf, v, hBase);
+  if (!p.has_value())
+  {
+    return std::nullopt;
+  }
+  const std::optional<InsertCandidate> cand = pollCandidateAt(s, tin, pf, *p, gate);
+  if (cand.has_value())
+  {
+    s.forcedPlateauDone.insert(entry.first);
+  }
+  return cand;
+}
+
+std::optional<InsertCandidate> pollForcedPlateau(ChartEvidence::State &s, const LiveCdt &tin, const CandidateGate &gate)
+{
+  ensureForcedBaseTurns(s);
+  for (const auto &entry : s.forcedPlateauLevels)
+  {
+    const std::optional<InsertCandidate> cand = pollOneForcedSounding(s, tin, entry, gate);
+    if (cand.has_value())
+    {
+      return cand;
+    }
+  }
+  return std::nullopt;
+}
+
 // Replace only the candidate's interior position (and the height evidence at that position); payload
 // and queue order stay those measured on the selected-face centroid.
 InsertCandidate movedCoarseCandidate(const CoarseFaceCtx &ctx, const Need &baseNeed, const InsertCandidate &base,
@@ -2458,6 +2852,14 @@ std::vector<EvidenceSource> ChartEvidence::sources() const
     out.push_back(EvidenceSource{InsertKind::CoarseFace, forced});
   }
   out.push_back(EvidenceSource{InsertKind::CoarseFace, coarse});
+  if (state->params.placementLaw == 12)
+  {
+    EvidenceSource polled;
+    polled.kind = InsertKind::CoarseFace;
+    polled.poll = [state](const LiveCdt &tin, const CandidateGate &gate)
+    { return pollForcedPlateau(*state, tin, gate); };
+    out.push_back(polled);
+  }
   return out;
 }
 

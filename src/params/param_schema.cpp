@@ -131,8 +131,9 @@ const std::vector<ParamSpec> kSchema = {
      "8 mode-7 point with centroid scheduler-admission parity; 9 mode-8 point also guarded by the local "
      "strip-profile height-sampling error of the split; 10 mode-0 centroid plus #232 forced vertex at "
      "exact-level sounding plateau corners; 11 mode-9 point only near a chart contour or sounding, "
-     "centroid mid-strip",
-     "project:228", "", ParamType::Int, ParamGroup::Scheduler, offsetof(SchedulerParams, placementLaw), 0.0, 11.0,
+     "centroid mid-strip; 12 mode-0 centroid plus #232 poll forced vertex on the chart-scale angle bisector "
+     "of the above-side face at sharp exact-level plateau corners",
+     "project:228", "", ParamType::Int, ParamGroup::Scheduler, offsetof(SchedulerParams, placementLaw), 0.0, 12.0,
      false, 0.0, 0.0, 0.0, 0},
     {"placementAngleDeg", "--sched-placement-angle", "", "deg",
      "EXPERIMENTAL #228: maximum triangle angle bound of the placement law metric", "project:228", "",

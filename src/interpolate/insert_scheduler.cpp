@@ -314,6 +314,10 @@ void InsertScheduler::generate(int face)
   }
   for (const EvidenceSource &source : sources_)
   {
+    if (!source.propose)
+    {
+      continue;
+    }
     Proposal proposal;
     {
       LL_PROFILE_SCOPE("insert_scheduler.evidence_propose");
@@ -482,11 +486,34 @@ void InsertScheduler::countPending()
   }
 }
 
+void InsertScheduler::pollSources()
+{
+  for (const EvidenceSource &source : sources_)
+  {
+    if (!source.poll)
+    {
+      continue;
+    }
+    const std::optional<InsertCandidate> polled = source.poll(mesh_, gate_);
+    if (!polled.has_value())
+    {
+      continue;
+    }
+    if (polled->owner >= 0 && polled->owner < static_cast<int>(ownerSerial_.size()) &&
+        ownerSerial_[static_cast<std::size_t>(polled->owner)] != 0)
+    {
+      invalidate(polled->owner);
+    }
+    admit(*polled);
+  }
+}
+
 void InsertScheduler::run()
 {
   LL_PROFILE_SCOPE("insert_scheduler.run");
   while (stats_.inserted < params_.budget)
   {
+    pollSources();
     const std::optional<InsertCandidate> cand = next();
     if (!cand.has_value())
     {

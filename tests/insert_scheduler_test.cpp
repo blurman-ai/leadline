@@ -1034,7 +1034,7 @@ LL_TEST(insert_scheduler_placement_laws_deterministic_and_invariant)
   const SparseChart chart = readChart(std::string(LEADLINE_FIXTURES_DIR) + "/real/enc_us5ny1cm_sub.chart");
   const CdtInput in = cdtInputFromChart(chart);
   const std::vector<double> levels = densifiedLevels(chart, DensifyParams{});
-  for (const int law : {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11})
+  for (const int law : {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12})
   {
     const auto run = [&]()
     {
@@ -1883,6 +1883,132 @@ LL_TEST(insert_scheduler_mode10_forced_plateau_negative_control)
   CHECK(s10.stats().insertedForced == 0);
   CHECK(s10.stats().inserted == s0.stats().inserted);
   CHECK(sameAudit(s10.audit(), s0.audit()));
+}
+
+// #232 mode 12: a sharp exact-level plateau corner gets one forced vertex at the chart scale on the
+// angle bisector of its above-side plateau face; the placement is deterministic and keeps invariants.
+LL_TEST(insert_scheduler_mode12_forced_poll_placement_and_invariants)
+{
+  const SparseChart chart = forcedPlateauChart(true);
+  const CdtInput in = forcedPlateauInput(chart);
+  const SchedulerParams p12 = forcedPlateauParams(12);
+  const std::vector<double> levels = densifiedLevels(chart, DensifyParams{});
+  {
+    ChartEvidence ev(chart, in, p12);
+    const std::vector<EvidenceSource> sources = ev.sources();
+    REQUIRE(sources.size() == 4);
+    REQUIRE(static_cast<bool>(sources.back().poll));
+    const LiveCdt live(in);
+    const std::optional<InsertCandidate> found = sources.back().poll(live, acceptAll);
+    REQUIRE(found.has_value());
+    CHECK(found->forced);
+    CHECK(found->kind == InsertKind::CoarseFace);
+    const TinField baseTin = buildTinField(delaunayConstrained(in.nodes, in.constraints), in.depth);
+    const P1Triangle tri = faceTriangle(baseTin, found->owner);
+    CHECK(strictlyInsideTriangle(tri.a, tri.b, tri.c, found->point.p));
+    CHECK(found->point.z >= found->bracketLo && found->point.z <= found->bracketHi);
+    CHECK(found->targetM > 0.0 && found->spacingM == found->targetM);
+    const Point &p = found->point.p;
+    const Point corners[3] = {tri.a, tri.b, tri.c};
+    double zs[3] = {tri.za, tri.zb, tri.zc};
+    double level = 0.0;
+    int exactCount = 0;
+    for (int k = 0; k < 3; ++k)
+    {
+      if (std::fabs(zs[k] - 10.0) < 1e-9)
+      {
+        level = zs[k];
+        ++exactCount;
+      }
+    }
+    REQUIRE(exactCount == 2);
+    int i0 = -1, i1 = -1, i2 = -1;
+    for (int k = 0; k < 3; ++k)
+    {
+      if (std::fabs(zs[k] - level) < 1e-9)
+      {
+        if (i0 < 0)
+          i0 = k;
+        else
+          i1 = k;
+      }
+      else
+      {
+        i2 = k;
+      }
+    }
+    REQUIRE(i2 >= 0 && zs[i2] > level);
+    const double d0 = std::hypot(static_cast<double>(p.x - corners[i0].x), static_cast<double>(p.y - corners[i0].y));
+    const double d1 = std::hypot(static_cast<double>(p.x - corners[i1].x), static_cast<double>(p.y - corners[i1].y));
+    const int ib = d0 <= d1 ? i0 : i1;
+    const int inb = ib == i0 ? i1 : i0;
+    const Point &b = corners[ib];
+    const Point &nb = corners[inb];
+    const Point &third = corners[i2];
+    const double bx = static_cast<double>(nb.x - b.x), by = static_cast<double>(nb.y - b.y);
+    const double lx = static_cast<double>(third.x - b.x), ly = static_cast<double>(third.y - b.y);
+    const double bl = std::hypot(bx, by), ll = std::hypot(lx, ly);
+    REQUIRE(bl > 0.0 && ll > 0.0);
+    double ex = bx / bl + lx / ll;
+    double ey = by / bl + ly / ll;
+    const double el = std::hypot(ex, ey);
+    REQUIRE(el > 0.0);
+    ex /= el;
+    ey /= el;
+    const double vx = static_cast<double>(p.x - b.x), vy = static_cast<double>(p.y - b.y);
+    const double vl = std::hypot(vx, vy);
+    CHECK(vl >= found->spacingM - 1e-9);
+    const double gridStep = std::max(1.0 / chart.scaleX, 1.0 / chart.scaleY);
+    CHECK(std::fabs(vx * ey - vy * ex) <= 2.0 * gridStep);
+    CHECK((vx * ex + vy * ey) > 0.0);
+  }
+  const auto run = [&]()
+  {
+    ChartEvidence ev(chart, in, p12);
+    return std::make_unique<InsertScheduler>(in, ev.sources(), chart, p12);
+  };
+  std::unique_ptr<InsertScheduler> a = run();
+  std::unique_ptr<InsertScheduler> b = run();
+  a->run();
+  b->run();
+  CHECK(a->stats().insertedForced >= 1);
+  CHECK(a->stats().insertedForced == b->stats().insertedForced);
+  CHECK(sameAudit(a->audit(), b->audit()));
+  CHECK(a->input().nodes == b->input().nodes && a->input().depth == b->input().depth);
+  CHECK(sameMesh(a->mesh(), b->mesh()));
+  checkOriginalsExact(*a, in);
+  checkBrackets(a->audit());
+  checkTopology(*a, in);
+  const TinField tin = a->tin();
+  const std::vector<IsoLevel> isos =
+      densifyAdaptive(tin, chart.scaleX, DensifyParams{}, levels, landFaceMask(tin, chart));
+  const IsobathInvariantStats iso = checkIsobathInvariants(tin, chart, isos);
+  CHECK(iso.danglingInteriorEnds == 0);
+  CHECK(iso.isobathOnLand == 0);
+}
+
+LL_TEST(insert_scheduler_mode12_forced_poll_negative_control)
+{
+  const SparseChart chart = forcedPlateauChart(false);
+  const CdtInput in = forcedPlateauInput(chart);
+  const SchedulerParams p0 = forcedPlateauParams(0);
+  const SchedulerParams p12 = forcedPlateauParams(12);
+  {
+    ChartEvidence ev(chart, in, p12);
+    const std::vector<EvidenceSource> sources = ev.sources();
+    REQUIRE(sources.size() == 4);
+    const LiveCdt live(in);
+    CHECK(!sources.back().poll(live, acceptAll).has_value());
+  }
+  ChartEvidence ev0(chart, in, p0);
+  ChartEvidence ev12(chart, in, p12);
+  InsertScheduler s0(in, ev0.sources(), chart, p0);
+  InsertScheduler s12(in, ev12.sources(), chart, p12);
+  s0.run();
+  s12.run();
+  CHECK(s12.stats().insertedForced == 0);
+  CHECK(s12.stats().inserted == s0.stats().inserted);
+  CHECK(sameAudit(s12.audit(), s0.audit()));
 }
 
 // #228 plateau guard: a face touching a pinned exact-level sounding keeps the centroid in hybrid 4/5.
