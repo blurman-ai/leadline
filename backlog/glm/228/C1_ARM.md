@@ -106,8 +106,9 @@ pipeline.
   `<1e-9` along sampled contour edges; tangent component zero `<1e-7`; crease gradient jump
   `>1e-6`; free-edge value jump `<1e-8` and gradient jump `<1e-8`; control span inside corner range
   `±1e-9`; deterministic `cornerGrad`/contour bytes; #151 invariants (dangling/land 0) on the
-  fixture levels. All 598 Release tests pass; `scripts/lint.sh` on changed files passes
-  (clang-format, cppcheck, lizard).
+  fixture levels. Release `leadline_tests`: 598 passed, 0 failed; Debug `ctest`: 3/3 passed
+  (`leadline_tests`, `s57_slcons_filter`, `gallery_profile_parity`); `scripts/lint.sh` on all changed
+  files passes (clang-format, cppcheck, lizard).
 - `tests/param_schema_test.cpp` keeps canonical hash `fd3d759cf45d9854` and tension hash
   `1ca5e29abb91d0cf` unchanged; `tests/densify_test.cpp` checks the 5-method registry and the
   default `tension`. P1/default `contourLevel` and `.iso` writing are untouched.

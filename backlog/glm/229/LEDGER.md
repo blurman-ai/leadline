@@ -21,7 +21,7 @@
 - Unit tests `tests/c1_surface_test.cpp`: exact vertex/contour reproduction, zero tangential
   derivative, crease jump, C1 free-edge gradient match, range hull inside face corner range,
   deterministic gradients/contours, #151 invariants. Release `leadline_tests`: 598 passed,
-  0 failed. Debug `ctest` and lint results are recorded in the final report / C1_ARM.
+  0 failed. Debug `ctest` 3/3 passed; `scripts/lint.sh` on all changed files passes.
 - Real probe: vertex error 0; source-contour value error 1.5e-12 m (JP44) / 1.4e-7 m (GR4 h30,
   floating evaluation), tangent ≤2.8e-14; control-range overshoot ≤2.2e-10 m; strip violations 0;
   free-edge value jump ≤1.2e-7 m and gradient jump ≤6e-12; crease gradient jump nonzero.
