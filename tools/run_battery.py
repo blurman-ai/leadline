@@ -8,6 +8,7 @@ The classifier module (offline prototype or the tool under test) is loaded from
 
 Usage:
   python3 tools/run_battery.py --classifier <prototype.py> [--tsv-dir DIR]
+  python3 tools/run_battery.py --classifier <prototype.py> --jobs reserve
 """
 import argparse
 import os
@@ -29,6 +30,12 @@ JOBS = [
     ('gr5v6k02', 'GR5V6K02.chart', 'gr5v6k02.tsv'),
     ('jp54nc8h', 'JP54NC8H.chart', 'jp54nc8h.tsv'),
     ('no5e1209', 'NO5E1209.chart', 'no5e1209.tsv'),
+]
+
+RESERVE_JOBS = [
+    ('au5hin01', 'AU5HIN01.chart', 'au5hin01.tsv'),
+    ('jp34nc8g', 'JP34NC8G.chart', 'jp34nc8g.tsv'),
+    ('no5d1311', 'NO5D1311.chart', 'no5d1311.tsv'),
 ]
 
 
@@ -63,9 +70,12 @@ def classify_one(P, chart_path, tsv):
         m = [(p[0] / c['scaleX'], p[1] / c['scaleY']) for p in pts]
         for a, b in zip(m, m[1:]):
             segs.append((a[0], a[1], b[0], b[1]))
-    P.SCENES['_tmp'] = dict(ny=ny, nx=nx, dx=dx, chart=chart_path, mem=None)
+    x0 = float(arr[:, ii['x']].min())
+    y0 = float(arr[:, ii['y']].min())
+    P.SCENES['_tmp'] = dict(ny=ny, nx=nx, dx=dx, x0=x0, y0=y0,
+                            chart=chart_path, mem=None)
     if segs:
-        feat['d_wall'] = P.dist_to_segments(segs, ny, nx, dx)
+        feat['d_wall'] = P.dist_to_segments(segs, ny, nx, dx, x0, y0)
     else:
         feat['d_wall'] = np.full((ny, nx), 1e9)
     out = P.classify(feat, '_tmp')
@@ -79,16 +89,20 @@ def classify_one(P, chart_path, tsv):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--classifier', default=os.path.join(
-        ROOT, 'tmp', 'landform-experiment', 'F16', 'rA', 'prototype.py'))
+        ROOT, 'tmp', 'landform-experiment', 'F17', 'rA14', 'prototype.py'))
     ap.add_argument('--charts', default=os.path.join(ROOT, 'data', 'enc', 'crossband'))
-    ap.add_argument('--tsv-dir', default=os.path.join(
-        ROOT, 'tmp', 'landform-experiment', 'heldout', 'real'))
+    ap.add_argument('--tsv-dir')
+    ap.add_argument('--jobs', choices=('dev', 'reserve', 'all'), default='dev')
     args = ap.parse_args()
+    if args.tsv_dir is None:
+        subdir = 'real_reserve' if args.jobs == 'reserve' else 'real'
+        args.tsv_dir = os.path.join(ROOT, 'tmp', 'landform-experiment', 'heldout', subdir)
+    jobs = {'dev': JOBS, 'reserve': RESERVE_JOBS, 'all': JOBS + RESERVE_JOBS}[args.jobs]
     if not os.path.exists(args.classifier):
         sys.exit(f'classifier not found: {args.classifier}')
     P = load_classifier(args.classifier)
-    print(f'battery version {BATTERY_VERSION}; classifier {args.classifier}')
-    for name, chart, tsv in JOBS:
+    print(f'battery version {BATTERY_VERSION}; jobs {args.jobs}; classifier {args.classifier}')
+    for name, chart, tsv in jobs:
         try:
             zv, pred, dx = classify_one(P, os.path.join(args.charts, chart),
                                         os.path.join(args.tsv_dir, tsv))

@@ -26,8 +26,9 @@ regular seeding with ODT relocation and one global tensioned-biharmonic solve, t
   solver bounds and the clamp are a safety net.
 - Code and literature map: [ALGO_WIKI](docs/ALGO_WIKI.md#relaxation-normals-and-placement--state-and-literature-map-2026-12-18).
 
-**Running.** #227 — GLM idle run (`.worktrees/glm-227`). #226 — landform classifier, Devin session
-(`/home/localadm/flash-prompt-test`); its latest delta is below.
+**Running.** #227 — GLM idle run (`.worktrees/glm-227`). #226 — landform classifier, multi-role bb
+child sessions; latest delta (2026-12-19) is below. Open channel follow-ups: #233 (FAIRWY/DRGARE
+real-chart check), #234 (v12 limits/context/edge cases).
 
 **Queue.** [backlog/QUEUE.md](backlog/QUEUE.md) is the one current queue (triaged 2026-12-18: 41 → 21 tickets
 in `new/`, `wip/` empty).
@@ -53,6 +54,64 @@ candidate causes (placement, operator).
 authoritative depth (BRIEF §0.5).
 
 The deltas below are dated history; where they disagree with this section, this section wins.
+
+## Recent delta (2026-12-19, #226 session 2) — classifier v12 (rA14) adopted; channel work
+
+Multi-role research (orchestrator + bb child executor/critic roles; record `DECISIONS.md` 2026-12-19,
+`S226/LEDGER.md`, harness rows `F17_*` in `battery.tsv`). No `src/` or product-default change.
+
+- **Classifier v12 = `tmp/landform-experiment/F17/rA14/prototype.py`** (sha256 `ac56c08a...`; copy
+  `S226/production_v12_rA14.prototype.py`; `tools/run_battery.py` default), promoted after the written
+  F17 rule PASSED, manual source inspection, and a one-time blind reserve with no new FAIL. v11
+  `F16/rA/prototype.py` remains rollback; v1.0/v1.1 records are not baselines.
+- **Closed rule evidence (v11 -> rA14, harness `battery.tsv`):** train bay/twin channel IoU 0.56/0.60 ->
+  0.83/0.74, compound/forked 0.86/0.79 preserved; fresh_bay median/min 0.55/0.50 -> 0.83/0.75; fresh twin
+  f1/f2 0.59/0.53 -> 0.71/0.74; channel reserve median/min 0.57/0.48 -> 0.74/0.59; no-channel negatives
+  1677 -> 0 cells; fresh closed pit 12/16, bank 6/8, bank fp 20; train pit 7/8, bank 4/4; real battery:
+  balad/au5 channel PASS, jp54nc8j EMPTY, gr5 FAIL -> INSUFFICIENT (known one-sided plateau case; residual
+  43 cells unproven), pit PASS 5, bank PASS 4, no new pit/bank FAIL. Battery mutation set 11/11; rA14
+  changes are the weak-section corroboration gate (`diam >= 2*s_snd`, aspect, corridor form),
+  `ich_pit` closure parity (`outer_ring_closure`, `axis_end` restricted to PCA aspect >= 8), while
+  `pit_ver` keeps `axis_end=False` (rA10 outcomes).
+- **Final blind reserve** (`AU5HIN01`, `JP34NC8G`, `NO5D1311`; journal row before access, now spent):
+  v11 and rA14 outputs identical (AU5HIN01 channel/pit EMPTY, bank PASS; JP34NC8G channel EMPTY,
+  pit PASS, bank PASS*; NO5D1311 all EMPTY); no new FAIL/ERROR. It is a no-regression check, not channel
+  recall (reserve channels EMPTY). `tmp/landform-experiment/heldout/real_reserve/` spent.
+- **Independent critic rA14** (`F17/critic_rA14/CRITIC_REPORT.md`, verdict REJECT, no leakage): profile
+  witness dies at coarse dx for narrow/low-relief channels; context and pit closure entangled (gate off:
+  374 pit FP on bay_wall, twin pit IoU drops; au5 pit 748 from bridge context); `pit_ver` accepts
+  edge-cut trench/apron terrace in unit controls; aspect-8 end probe orientation/dx dependent;
+  `score_real.py` bank/wall/channel-form tests circular. Findings adjudicated in `S226/LEDGER.md`:
+  gr5 mask judged one-sided plateau previously; au5 pit PASS is independent battery-validated; the rest
+  are open limits (#234).
+- **Fairway/DRGARE study (#233)** (`tmp/fairway-study/REPORT.md`, child role): 21 allowed local charts,
+  30 FAIRWY / 58 DRGARE areas, 45 NAVLNE + 41 RECTRC lines; soundings suppressed inside DRGARE/FAIRWY;
+  DRGARE `DRVAL1` vs flank soundings median +1.32..+2.25 m (46-50/58 positive), vs flank DEPARE
+  +2.60..+4.22 m; FAIRWY with nested DRGARE 7/8 positive; bare FAIRWY/lines no contrast; no St
+  Petersburg/RU chart available. No classifier decision from fairway study.
+- **Methodology / infrastructure:** `docs/RESEARCH_LOOP.md` and brief #226 now require open-control
+  diagnosis before the next prompt, critic report before the next executor, one evolving executor per
+  direction, external wall-clock stop, and a bb child runbook (`acp-opencode-2`). `scripts/research/run_executor_opencode.sh`
+  plus battery v1.2.1, channel reserve/negative tests, truth scorer and `score_run.py` are in the tree.
+
+**Open defects (priority; details #234):**
+
+1. Coarse-dx/narrow/low-relief profile witness: at dx 30-40 m a 60-100 m corridor with 10 m relief gives
+   margin ~0; 1.5 m relief cannot clear 1.0 m floors; `T_strong = 0.11 z_rng` is 7-8 m on deep charts.
+   Transfer claim is bounded to measured dx/width/relief until fixed; needs a closed control not counting
+   INSUFFICIENT as recall.
+2. Context/gate entanglement: `ch_ctx = post-repair` creates pit FPs (bay_wall 374 with gate off; twin
+   pit IoU 0.5371 -> 0.4371) that `outer_ring_closure` removes; au5 748 pit cells arise from bridge context.
+   Decoupling ablation and stage-attributed real-chart channel recall are missing.
+3. Pit edge cases: `pit_ver` `axis_end=False` accepts edge-cut trench and apron-terrace at unit level
+   (bbox aspect filter is defense); `CH_PIT_AXIS_END_ASPECT=8.0` orientation/dx dependence; `None` ring
+   asymmetry.
+4. Real-chart screen: bank DEPARE-membership 1.00 by construction, wall 2.5h-vs-3h by construction,
+   channel-form reuses 1.45/0.50 constants; need independent checks before screen PASS is evidence.
+5. Threshold leave-one-chart-out sensitivity of `CH_MARGIN_FRAC`, profile fractions, gap/near constants.
+6. Existing #226 limits remain: bank FPs 20 on fresh, unclosed truth objects unscored, hidden real-chart
+   channel recall has no truth/reference; #233 tests FAIRWY/DRGARE as a possible reference, with soundings
+   suppressed inside polygons.
 
 ## Recent delta (2026-12-18, #226 session 1) — battery v1.2, closed recall scorer, classifier v11
 

@@ -99,10 +99,12 @@ of shoal-hazard search.
 - **NOAA Office of Coast Survey.** *Nautical Chart Manual*, Volume 1, 7th ed. 1992, maintained through
   cartographic orders; indexed mirrors identify web version 2022.3 (16 December 2022). Repository record:
   https://repository.library.noaa.gov/view/noaa/49956; indexed host PDF:
-  https://ocsdata.ncd.noaa.gov/mcs/ncm_vol1.pdf. The primary NOAA host did not yield the PDF in this
-  pass, although NOAA repository and mirror records confirm the bibliographic facts. Skopeliti et al. 2020 and Dyer et al. 2024 independently summarize its five
-  sounding categories and its selection order. Treat detailed spacing percentages and exact wording as
-  unverified until the primary PDF is obtained. **[search-snippet only]**
+  https://ocsdata.ncd.noaa.gov/mcs/ncm_vol1.pdf. The primary PDF at
+  https://ocsdata.ncd.noaa.gov/mcs/04_ncm_vol1.pdf was read on 2026-12-16.
+  Channel, slope, supportive, and fill wording from that PDF is in
+  `SOUNDING_ROLES_CHANNEL_DIGEST.md`, tagged verified from document. The five-category summary in
+  Skopeliti et al. 2020 and Dyer et al. 2024 matches that PDF. **[verified from document for the
+  passages quoted in the sounding-roles digest; this entry does not re-quote them]**
 - **Skopeliti, A., Tsoulos, L. & Pe’eri, S. (2021).** “Depth Contours and Coastline Generalization for
   Harbour and Approach Nautical Charts.” *ISPRS International Journal of Geo-Information* 10(4):197.
   DOI:10.3390/ijgi10040197. Open access: https://www.mdpi.com/2220-9964/10/4/197. They emphasize that

@@ -52,11 +52,19 @@ def score_masks(pred, mem, zgrid=None):
     rows = {}
     p = pred['channel']
     inter = (p & ch_t).sum()
+    ch_lab, ch_ncomp = components(p)
+    ch_td = dilate(ch_t, 3)
+    ch_fp_comps = 0
+    for i in range(1, ch_ncomp + 1):
+        c = ch_lab == i
+        if c.sum() >= 30 and ch_td[c].mean() < 0.10:
+            ch_fp_comps += 1
     if ch_t.any():
         rows['channel'] = dict(iou=inter / max((p | ch_t).sum(), 1), recall=inter / max(ch_t.sum(), 1),
-                               precision=inter / max(p.sum(), 1), fp_cells=int((p & ~ch_t).sum()))
-    else:  # no channel in truth: only false-positive cells are meaningful
-        rows['channel'] = dict(fp_cells=int(p.sum()))
+                               precision=inter / max(p.sum(), 1), fp_cells=int((p & ~ch_t).sum()),
+                               fp_comps=ch_fp_comps)
+    else:  # no channel in truth: only false-positive cells/components are meaningful
+        rows['channel'] = dict(fp_cells=int(p.sum()), fp_comps=ch_fp_comps)
     for k, cls in ((3, 'pit'), (4, 'bank')):
         t = mem[k] >= THR
         p = pred[cls]
@@ -94,7 +102,7 @@ def fmt(scene, rows):
     if 'iou' in c:
         out = [f"{scene}: channel IoU={c['iou']:.2f} rec={c['recall']:.2f} prec={c['precision']:.2f}"]
     else:
-        out = [f"{scene}: channel absent in truth, predicted cells={c['fp_cells']}"]
+        out = [f"{scene}: channel absent in truth, predicted cells={c['fp_cells']} fp_comps={c['fp_comps']}"]
     for cls in ('pit', 'bank'):
         r = rows[cls]
         out.append(f"  {cls}: det {r['detected']}/{r['objects']} (closed {r['closed_det']}/{r['closed_n']}, "
@@ -106,7 +114,7 @@ def load_scene(scene_dir, scene, tsv_dir):
     mem = np.load(os.path.join(scene_dir, f'{scene}.members.npy'))
     zgrid = np.loadtxt(os.path.join(scene_dir, f'{scene}.grid'), skiprows=1)
     chart = os.path.join(scene_dir, f'{scene}.chart')
-    tsv = os.path.join(tsv_dir or scene_dir, f'{scene}.tsv')
+    tsv = os.path.join(scene_dir if tsv_dir is None else tsv_dir, f'{scene}.tsv')
     return mem, chart, tsv, zgrid
 
 
@@ -119,14 +127,27 @@ def selftest(scene_dir, scenes, tsv_dir):
         shifted = {k: np.roll(v, (40, 40), axis=(0, 1)) for k, v in truth.items()}
         rt, re, rs = score_masks(truth, mem, zg), score_masks(empty, mem, zg), score_masks(shifted, mem, zg)
         for cls in ('pit', 'bank'):
-            good = (rt[cls]['detected'] == rt[cls]['objects'] and rt[cls]['fp_comps'] == 0
-                    and re[cls]['detected'] == 0 and rs[cls]['detected'] < rs[cls]['objects']
-                    and rs[cls]['fp_comps'] > 0)
+            if rt[cls]['objects'] == 0:
+                good = (rt[cls]['detected'] == 0 and rt[cls]['fp_comps'] == 0
+                        and re[cls]['detected'] == 0 and rs[cls]['detected'] == 0
+                        and rs[cls]['fp_comps'] == 0)
+            else:
+                good = (rt[cls]['detected'] == rt[cls]['objects'] and rt[cls]['fp_comps'] == 0
+                        and re[cls]['detected'] == 0 and rs[cls]['detected'] < rs[cls]['objects']
+                        and rs[cls]['fp_comps'] > 0)
             ok &= good
             print(f"selftest {sc} {cls}: truth {rt[cls]['detected']}/{rt[cls]['objects']} fp={rt[cls]['fp_comps']}"
                   f" | empty {re[cls]['detected']} | shifted {rs[cls]['detected']} fp={rs[cls]['fp_comps']}"
                   f" -> {'OK' if good else 'BROKEN'}")
         if 'iou' not in rt['channel']:
+            injected = {k: np.zeros_like(v) for k, v in truth.items()}
+            injected['channel'][10:15, 10:30] = True
+            ri = score_masks(injected, mem, zg)
+            good = (rt['channel']['fp_cells'] == 0 and re['channel']['fp_cells'] == 0
+                    and ri['channel']['fp_cells'] > 0 and ri['channel']['fp_comps'] > 0)
+            ok &= good
+            print(f"selftest {sc} channel-negative: truth fp {rt['channel']['fp_cells']} | injected fp "
+                  f"{ri['channel']['fp_cells']} cells/{ri['channel']['fp_comps']} comps -> {'OK' if good else 'BROKEN'}")
             continue
         good = rt['channel']['iou'] == 1.0 and re['channel']['recall'] == 0.0 and rs['channel']['iou'] < 0.5
         ok &= good
@@ -151,6 +172,13 @@ def main():
     from run_battery import classify_one, load_classifier
     P = load_classifier(args.classifier)
     tot = {}
+    for cls in ('pit', 'bank'):
+        for key in ('objects', 'detected', 'closed_n', 'closed_det', 'unclosed_n', 'unclosed_det',
+                    'fp_comps'):
+            tot[(cls, key)] = 0
+    for key in ('fp_cells', 'fp_comps', 'positive_scenes', 'negative_scenes'):
+        tot[('channel', key)] = 0
+    tot[('channel', 'iou')] = []
     for sc in scenes:
         mem, chart, tsv, zg = load_scene(args.scene_dir, sc, args.tsv_dir)
         _, pred, _ = classify_one(P, chart, tsv)
@@ -159,9 +187,14 @@ def main():
         for cls in ('pit', 'bank'):
             for key in ('objects', 'detected', 'closed_n', 'closed_det', 'unclosed_n', 'unclosed_det',
                         'fp_comps'):
-                tot[(cls, key)] = tot.get((cls, key), 0) + rows[cls][key]
+                tot[(cls, key)] += rows[cls][key]
+        tot[('channel', 'fp_cells')] += rows['channel']['fp_cells']
+        tot[('channel', 'fp_comps')] += rows['channel']['fp_comps']
         if 'iou' in rows['channel']:
-            tot[('channel', 'iou')] = tot.get(('channel', 'iou'), []) + [rows['channel']['iou']]
+            tot[('channel', 'iou')].append(rows['channel']['iou'])
+            tot[('channel', 'positive_scenes')] += 1
+        else:
+            tot[('channel', 'negative_scenes')] += 1
         if args.out:
             new = not os.path.exists(args.out)
             with open(args.out, 'a') as f:
@@ -175,7 +208,11 @@ def main():
         print(f"TOTAL {cls}: det {tot[(cls, 'detected')]}/{tot[(cls, 'objects')]} "
               f"(closed {tot[(cls, 'closed_det')]}/{tot[(cls, 'closed_n')]}, unclosed "
               f"{tot[(cls, 'unclosed_det')]}/{tot[(cls, 'unclosed_n')]}) fp_comps={tot[(cls, 'fp_comps')]}")
-    if ('channel', 'iou') in tot:
+    print(f"TOTAL channel fp: cells={tot[('channel', 'fp_cells')]} "
+          f"comps={tot[('channel', 'fp_comps')]} "
+          f"positive_scenes={tot[('channel', 'positive_scenes')]} "
+          f"negative_scenes={tot[('channel', 'negative_scenes')]}")
+    if tot[('channel', 'iou')]:
         print(f"TOTAL channel: median IoU {np.median(tot[('channel', 'iou')]):.2f} "
               f"min {min(tot[('channel', 'iou')]):.2f}")
 

@@ -492,3 +492,33 @@ clamp are a safety net.
 | AMLE / ∞-Laplacian (Almansa et al. 2002) | Rejected as standalone (P12) |
 | Intermediate isobath drawn as a curve (Gousie & Franklin 2003) | Rejected by the author (DECISIONS 2026-12-18) |
 | Regular / ODT fill as the placement model | Rejected by the author (DECISIONS 2026-12-18) |
+
+## Related practice — multi-role research protocol (2026-12-19)
+
+A web check for comparable multi-agent and research-methodology practice (not exhaustive).
+The individual mechanisms are established elsewhere; I found no published package with the
+complete local combination: a written adoption rule in the ledger before candidates, open
+and closed batteries, a mutation-tested battery, a per-access blind-map journal, a critic on
+a different model without the executor's report, and harness-written `results.tsv`/`battery.tsv`.
+
+| Component of the local protocol | Comparable practice |
+|---|---|
+| Orchestrator → workers → evaluator loop | Anthropic, [Building effective agents](https://www.anthropic.com/engineering/building-effective-agents) (Dec 2024): orchestrator-workers and evaluator-optimizer workflows |
+| Multi-agent hypothesis generation with critique/refinement and tournament evolution | Google Co-Scientist, [arXiv:2502.18864](https://arxiv.org/abs/2502.18864) (Nature 2026): generation, critique, refinement, meta-review, test-time compute scaling |
+| Literature search + experiment + data-analysis agents in one iterative loop | FutureHouse Robin, [arXiv:2505.13400](https://arxiv.org/abs/2505.13400) (human lab runs experiments) |
+| Multi-stage research assistants with human feedback | Agent Laboratory, [arXiv:2501.04227](https://arxiv.org/abs/2501.04227): literature review → experimentation → report |
+| End-to-end AI research with an automated reviewer | The AI Scientist (Sakana AI), [Nature](https://www.nature.com/articles/s41586-026-10265-5), [code](https://github.com/SakanaAI/AI-Scientist); its reviewer is an LLM evaluation, not an independent closed-holdout check |
+| Separate critic and self-preference bias | Panickssery et al., [arXiv:2404.13076](https://arxiv.org/abs/2404.13076); tool-interactive critiquing, [CRITIC, arXiv:2305.11738](https://arxiv.org/abs/2305.11738) |
+| Rule fixed before results | Center for Open Science, [Registered Reports](https://www.cos.io/initiatives/registered-reports): design/analysis reviewed before data collection and in-principle acceptance independent of outcomes |
+| Competing hypotheses and pre-registered analysis | Kahneman, [Adversarial collaboration](https://www.edge.org/adversarial-collaboration-daniel-kahneman) |
+| Blind holdout / avoid peeking at the answer | Roodman, [Blind Analysis in Particle Physics](https://www.phys.hawaii.edu/~teb/phys485/Blind_Roodman.pdf) |
+| Hidden test set and contamination analysis | OpenAI MLE-bench, [arXiv:2410.07095](https://arxiv.org/abs/2410.07095): 75 Kaggle competitions with private leaderboards and pre-training contamination checks |
+
+Local adaptations in #226: the written adoption rule lives in `tmp/landform-experiment/S226/LEDGER.md`
+before any candidate is scored; the open battery lives in the executor scratch while the closed
+battery and `heldout/` stay with the orchestrator; `tools/test_battery_mutations.py` validates the
+battery itself against known injected defects; every blind-map access is journaled in
+`heldout/BLIND_ACCESS.md` before viewing and a spent map is not reused; the critic runs in a
+separate context on a different model family without `RESULTS.md` or the executor's reasoning;
+and `scripts/research/score_run.py` writes the measurement rows to `battery.tsv` (runs to
+`results.tsv`) so the verdict does not depend on the agent's own summary.

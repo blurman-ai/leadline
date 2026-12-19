@@ -52,7 +52,10 @@ data preparation errors, leakage and broken measurements.
 - Decides ceiling and direction with written rules: when a direction is dropped, when a ceiling is
   accepted, how many blind accesses a claim may spend.
 - Writes the next prompt from artifacts, without blinding hints about a mechanism learned from a
-  blind result.
+  blind result. After a closed-battery failure, reproduce the failure on open data or a constructed
+  control first and make that control the task; pass only a per-class PASS/FAIL summary, not numbers
+  or mechanisms from the closed zone. When a critic is assigned to a state, wait for its report and
+  turn its findings into controls before launching the next executor on that line.
 
 ### Executor (lab assistant)
 
@@ -66,6 +69,10 @@ data preparation errors, leakage and broken measurements.
 - Keeps `RESULTS.md`: version table with measurements, rejected hypotheses with causes, ceilings
   with evidence, ordered next checks. This file is the only context channel between sessions.
 - Runs only open tests. A battery used to score a claim is never given to the executor to run.
+- Use one evolving executor per chosen direction; a parallel executor series is for comparing
+  prompts/models or independent hypotheses. Every executor gets an external wall-clock limit that
+  the orchestrator enforces (stop the thread/process at the deadline; a prompt budget alone does not
+  stop a bb child thread).
 
 ### Critic (independent reviewer)
 
@@ -214,11 +221,12 @@ Inspect the local TIN, profile and plan together. Extend the tools if they canno
 | upscale_lab | MLS estimator lab: per-region reduction, dihedral, CV | `upscale_lab [--spots\|--real <chart>]` |
 | wrinkle_diag | CT overshoot faces / oscillating edges on a real chart | `wrinkle_diag <sparse.chart>` |
 | iso_quality `--iso` (#207) | whole product `.iso`: unsupported breaks per level + closed rings classified against the chart inside them (false islands, small-loop census) | `iso_quality --iso out.iso --chart <cell>.chart --worst 5 --gallery <dir>` then `python3 tools/plot_product_audit.py <dir>` |
-| region battery (`tools/verify_morph.py`, v1.2) | region classifier predictions on a TIN depth grid: channel flank contrast (axis deeper than BOTH flanks, section-centred), pit/bank ring closure on the detrended surface + boundary contrast | `morph_report(z, pred, dx, label)`; `tools/run_battery.py --classifier <py> --tsv-dir <dir>` |
-| region truth recall (`tools/score_region_truth.py`, closed) | synthetic scenes: per truth object detected or not, typed `closed`/`unclosed` from the truth grid; false-positive components; channel IoU. Catches deletion, which the morphology battery passes as EMPTY | `--classifier <py> --scene-dir DIR [--tsv-dir DIR] --scenes a,b`; `--selftest` first |
-| run scorer (`scripts/research/score_run.py`, closed) | one executor run: morphology battery on real charts + truth recall on training, fresh closed and bay_wall instances; refuses a candidate naming closed paths; appends `battery.tsv` | `--scratch <run dir> --run-id ID` |
+| region battery (`tools/verify_morph.py`, v1.2.1) | region classifier predictions on a TIN depth grid: channel flank contrast (axis deeper than BOTH flanks, section-centred), pit/bank ring closure on the detrended surface + boundary contrast; v1.2.1 registers nonzero TSV x0/y0 origins before wall-distance construction | `morph_report(z, pred, dx, label)`; `tools/run_battery.py --classifier <py> --tsv-dir <dir> [--jobs dev\|reserve\|all]` |
+| region truth recall (`tools/score_region_truth.py`, closed) | synthetic scenes: per truth object detected or not, typed `closed`/`unclosed` from the truth grid; false-positive components; channel IoU/recall/precision and explicit no-channel false-positive cells/components. Catches deletion, which the morphology battery passes as EMPTY | `--classifier <py> --scene-dir DIR [--tsv-dir DIR] --scenes a,b`; `--selftest` first |
+| run scorer (`scripts/research/score_run.py`, closed) | one executor run: morphology battery on real charts + truth recall on training big scenes, fresh big/bay instances, the channel reserve and no-channel negative controls; refuses a candidate naming closed paths; appends `battery.tsv` | `--scratch <run dir> --run-id ID` |
 | battery mutation set (`tools/test_battery_mutations.py`) | every injected defect (negative control, class swap, boundary flood, speckle, displacement, one-sided deepening) must be caught; truth masks must PASS first | `python3 tools/test_battery_mutations.py` |
 | closed-battery summary (`scripts/research/closed_battery_summary.py`) | strips chart names and mechanisms from a battery run; the only form an executor may receive | `python3 tools/run_battery.py ... \| python3 scripts/research/closed_battery_summary.py` |
 | executor sandbox (`scripts/research/run_executor.sh`) | bwrap tmpfs over the experiment root, bind scratch + training data only, in-sandbox control check, harness-written `runs/results.tsv` | `scripts/research/run_executor.sh --prompt FILE --check-only`; without `--check-only` runs the model |
+| OpenCode executor sandbox (`scripts/research/run_executor_opencode.sh`) | same whitelist isolation for OpenCode executors, with credentials confined to a per-run copy of a credential-only XDG profile and a process-group hard timeout; runs are a separate model family, not swe-* replicates | `scripts/research/run_executor_opencode.sh --prompt FILE --check-only`; without `--check-only` runs the model |
 
 See the tool headers for details and [VIEWER.md](VIEWER.md) for visual inspection.

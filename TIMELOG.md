@@ -605,3 +605,28 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
   `dangling_interior_ends=14` to 0/0, improves JP44 hidden crop mean/max and recon_br; GR4 h30 crop max and
   recon_br residual traced to forced zero gradients at bent exact source-contour vertices. Report:
   `backlog/glm/228/C1_BASE_QUALITY.md`.
+
+## 2026-12-19 — #226 session 2: channel classifier v12 (rA14), fairway/DRGARE study and research-loop update
+
+- Time: ~7 h orchestrator + child roles (bb child threads).
+- Iterations: F17 channel series rA5–rA14 (rA7 first rule pass rejected by critic; rA8–rA13 repairs and rejections;
+  rA14 adopted after rule PASS + manual inspection + adjudicated critic + reserve); 5 critic reports (rA7b, rA8,
+  rA9, rB6, rA14); separate fairway/DRGARE chart study; one final blind reserve run.
+- What was done: section repair + continuity + terrain-profile witness on channel; closed rule v1.2.1 with
+  channel reserve/negative controls; rA14 adds weak-section corroboration gate (`diam >= 2*s_snd`, aspect,
+  corridor form) and `ich_pit` closure parity with a shape-aware axis-end probe; v12 adopted as research
+  prototype with v11 rollback; final reserve AU5HIN01/JP34NC8G/NO5D1311 identical to v11 (no new FAIL; channels
+  EMPTY). Separately: FAIRWY/DRGARE real-chart study (21 allowed charts; DRGARE DRVAL1 vs flank soundings
+  +1.32..+2.25 m median, 46-50/58 positive; no RU/St Petersburg cell), tickets #233/#234 filed; methodology
+  updated (critic before next executor, open-control diagnosis, one evolving executor, external deadlines, bb
+  child runbook); Related practice section added to ALGO_WIKI.
+- Where we got stuck / what was unexpected: provider quota/account errors and prompt-vs-process budgets (rA10
+  ran 102 min without external stop); each closed check fixed one class while creating another (rA9 negative/pit,
+  rA12 fresh recall/bank FP, rA14 finally fixed by shape-aware end probe); critic rA14 found real limits — profile
+  witness dead at dx 30–40 for narrow/low-relief channels, context/closure entanglement, pit edge cases and
+  circular score_real tests; reserve proves no regression, not channel recall because reserve channels are EMPTY.
+- Main takeaway in plain words: channels improved strongly on closed synthetic transfer (train bay/twin IoU
+  0.56/0.60 -> 0.83/0.74; fresh_bay 0.55/0.50 -> 0.83/0.75; reserve 0.57/0.48 -> 0.74/0.59; negatives 1677 ->
+  0 cells) and rA14 passes the written rule, but transfer is bounded by coarse-grid/low-relief limits and real
+  charts still lack channel truth. The research loop itself worked when critics and closed failures were turned
+  into controls; parallel/stale role work and unbounded child budgets cost avoidable iterations.

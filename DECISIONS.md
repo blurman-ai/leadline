@@ -3605,3 +3605,61 @@ JP44 x-ray is −219 vs P1 baseline.
 
 **Rollback.** Remove the `clough-tocher` registry entry/flag and the `c1_surface`/`c1_contour`
 implementation; no default surface, scheduler law or `.iso` output changes on rollback.
+
+## 2026-12-19 — #226: classifier v12 (F17 rA14) adopted as the research prototype after the closed rule and blind reserve
+
+**Decision.** `tmp/landform-experiment/F17/rA14/prototype.py` (sha256 `ac56c08a...`, md5
+`f188687c...`; copy `S226/production_v12_rA14.prototype.py`) replaces v11 as the research
+prototype and the `tools/run_battery.py` default. No `src/` or product-default change. Research
+prototype v11 (`F16/rA/prototype.py`, sha256 `9a8aaf65...`) remains the rollback.
+
+**Rule (written before candidates, `S226/LEDGER.md` 2026-12-18 16:45; unchanged).** Training channel
+IoU bay >=0.70, twin >=0.70, compound >=0.83, forked >=0.76; closed transfer fresh_bay median >=0.70
+and min >=0.60, fresh twin f1/f2 >=0.65, channel reserve median >=0.65/min >=0.55, no-channel
+negative controls exactly 0 cells and 0 components; fresh closed pit >=12/16, bank >=6/8, pit fp =0,
+bank fp <=20, train pit >=7/8, bank >=4/4; real battery: balad and au5 channel PASS, jp54nc8j channel
+EMPTY, no additional channel FAIL beyond the known gr5qqk08 plateau case, pit PASS >=4, bank PASS >=4,
+no new pit/bank FAIL; source inspection passes. If adopted, the prepared real reserve
+AU5HIN01/JP34NC8G/NO5D1311 is run once (regression check, not recall; any new FAIL/ERROR blocks).
+
+**Evidence (harness `scripts/research/score_run.py` -> `battery.tsv`, row `F17_rA14`; mutation set
+11/11, truth-scorer selftests OK).**
+
+| measure | v11 baseline | rA14 |
+|---|---:|---:|
+| train channel IoU bay_wall / twin_estuary | 0.56 / 0.60 | **0.83 / 0.74** |
+| fresh_bay median / min channel IoU | 0.55 / 0.50 | **0.83 / 0.75** |
+| fresh twin f1 / f2 channel IoU | 0.59 / 0.53 | **0.71 / 0.74** |
+| closed channel reserve median / min | 0.57 / 0.48 | **0.74 / 0.59** |
+| no-channel negatives total channel FP cells | 1677 | **0** |
+| fresh closed pit / bank / bank fp | 12/16, 6/8, 20 | 12/16, 6/8, 20 |
+| real battery channel verdicts | balad/au5 PASS, jp54 EMPTY, gr5 FAIL | balad/au5 PASS, jp54 EMPTY, **gr5 INSUFFICIENT**, no channel FAIL |
+| real pit PASS / bank PASS | 3-4 / 4 | **5 / 4**, no pit/bank FAIL |
+
+rA14 is rA10 plus two narrow changes (`outer_ring_closure` on `ich_pit` with ring+prominence and an
+axis-end probe only for PCA aspect >= 8 while `pit_ver` keeps `axis_end=False`, and weak-section
+acceptance requiring `ctx_ok` plus positive component profile median or resolution-scale
+corridor-shaped component corroboration with `diam >= 2*s_snd`). Rejected F17 attempts rA5-rA13 are
+recorded in `S226/LEDGER.md`: rA12/rA9 regressions are not adopted; rA11/rA12/rA13 resolved the two
+closed blockers piecewise and rA14 closed the final fresh-pit recall regression without moving any
+other closed row. rA10 was the base for the final lineage.
+
+**Final blind reserve.** AU5HIN01, JP34NC8G, NO5D1311 (journal row in `BLIND_ACCESS.md` before
+access; now spent): v11 and rA14 battery v1.2.1 outputs are identical except the header classifier
+path. AU5HIN01 channel/pit EMPTY, bank PASS (6412 c); JP34NC8G channel EMPTY, pit PASS (755 c),
+bank PASS* (1547 c); NO5D1311 all EMPTY. No new rA14 FAIL and no ERROR. All three channel classes are
+EMPTY, so the reserve proves no regression, not real-chart channel recall.
+
+**Independent critic rA14.** `F17/critic_rA14/CRITIC_REPORT.md`, verdict REJECT, no leakage found.
+Adjudication (`S226/LEDGER.md`): the open gr5 1643 -> 43 mask is the previously adjudicated
+one-sided plateau screen false pass (independent battery moves v11 FAIL -> rA14 INSUFFICIENT); au5
+pit 0 -> 748 is PASS on the independent battery where v11 was EMPTY. Remaining critic findings are
+real limits/open defects: coarse-dx/narrow/low-relief profile witness ceiling, context/pit-closure
+entanglement (bay_wall 374 pit FP with gate off; twin pit IoU drop; au5 pit from bridge context),
+pit_ver edge-cut trench/apron-terrace unit cases and aspect-8 orientation/dx dependence, and
+`score_real.py` circular/unfailable bank/wall/channel-form parts. These bound the transfer claim and
+are filed in `STATUS.md` and ticket #234; the fairway/DRGARE real-chart check is #233.
+
+**Rollback.** Point the `tools/run_battery.py --classifier` default back to
+`tmp/landform-experiment/F16/rA/prototype.py` (v11, sha256 `9a8aaf65...`) if a closed regression or
+a measured false-channel claim appears; product default remains `tension` (#161).

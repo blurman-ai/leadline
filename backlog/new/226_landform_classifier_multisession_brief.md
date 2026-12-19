@@ -18,8 +18,15 @@ memory. Each session starts by reading and ends by updating them.
 
 Since session 1 (2026-12-18): battery **v1.2** (detrend unit fix) + closed recall scorer
 `tools/score_region_truth.py`; run scorer `scripts/research/score_run.py` appends
-`tmp/landform-experiment/battery.tsv` (rows `production_v9`, `f16_rA/rB/rC`). Research prototype
-**v11** = `tmp/landform-experiment/F16/rA/prototype.py`. v1.0/v1.1 records are not a baseline.
+`tmp/landform-experiment/battery.tsv` (rows `production_v9`, `f16_rA/rB/rC`, `F17_*`). Research
+prototype **v12** (adopted 2026-12-19, session 2) = `tmp/landform-experiment/F17/rA14/prototype.py`
+(sha256 `ac56c08a...`; copy `S226/production_v12_rA14.prototype.py`; `tools/run_battery.py` default);
+**v11** = `tmp/landform-experiment/F16/rA/prototype.py` remains the previous baseline/rollback. v1.0/v1.1
+records are not a baseline. v12 passed the F17 closed rule and final blind reserve (no new FAIL; reserve
+channels EMPTY, so no recall claim); open channel limits and context/pit defects are in `STATUS.md`
+(2026-12-19 delta) and ticket #234; fairway/DRGARE real-chart review is #233. Battery v1.2.1, channel
+reserve/negative controls, truth scorer and `scripts/research/score_run.py` are the session-2 harness.
+Final reserve AU5HIN01/JP34NC8G/NO5D1311 is spent.
 
 Blind data: all real charts in `tools/run_battery.py` plus gr5qqk01/jp44monc/no5d1211 are spent.
 New transfer claims need new held-out data: more closed synthetic instances
@@ -41,9 +48,35 @@ training scenes, charts and TSVs, RESULTS.md). Copy it per run, write the prompt
 `run_executor.sh --scratch <copy> --runs-dir tmp/landform-experiment`, score with
 `score_run.py`. Write the adoption rule into `S226/LEDGER.md` (or a new ledger) before scoring.
 
+## Executor setup used in session 2
+
+Devin free `swe-*` executor backends hit account rate limits in F17. The accepted replacement is
+`scripts/research/run_executor_opencode.sh`: the same whitelist sandbox and metadata protocol, but
+the worker is a non-interactive OpenCode backend in an isolated `OPENCODE_CONFIG_DIR` copy. Long
+launches and harness scoring are visible as BB terminals. Do not mix backend families inside one
+series when comparing prompt variants; backend identity is part of the run record.
+
+Late in session 2, at author direction, roles run as visible BB child threads:
+`bb thread spawn --project proj_p8v33kaz5b --parent-self --environment <scratch copy> --provider
+acp-opencode-2 --model <model> --permission-mode full --prompt-file <prompt>`. The working OpenCode
+account is provider `acp-opencode-2` (naguala), not `acp-opencode` (primary account exhausted its
+weekly Go limit); check quota before spawning. Changing the model on a failed thread does not change
+the queued failed turn's retry — start a new turn or spawn a fresh child. Executor model
+`opencode-go/deepseek-v4.1-flash`, critic `opencode-go/qwen3.8-flash`. Each role has its own scratch
+copy (candidate, open data, definitions, prompt) and no closed battery material; `bb` child threads
+have no OS sandbox and no external timeout, so reset the scratch before launch, verify candidate
+hashes, keep closed paths out of the scratch/prompt, and schedule an orchestrator stop at the
+wall-clock deadline. Findings from session 2: one evolving executor per chosen direction is more
+effective than three parallel ones; wait for the critic's report before launching the next executor
+and turn its findings into open controls; diagnose a closed-battery failure on open data before
+writing the next prompt; pass only per-class PASS/FAIL summary from the closed zone.
+
 ## Rules of the loop
 
-- Executors run only via `scripts/research/run_executor.sh`.
+- Executors run only via an approved role surface: `scripts/research/run_executor.sh` for Devin,
+  `scripts/research/run_executor_opencode.sh` for OpenCode background runs, or a bb child thread in a
+  dedicated scratch copy containing only open data (session-2 author direction; record the
+  no-OS-sandbox limitation in the ledger).
 - results.tsv (runs) and battery.tsv (scores) are written by the harness, never by the agent.
 - Every blind-data access: a row in BLIND_ACCESS.md before viewing; a map is spent after
   first use in a decision.

@@ -12,8 +12,8 @@ import os, sys, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from chartio import parse_chart
 
-BATTERY_VERSION = ('1.2 (2026-12-18; closure/cross-axis detrend sigma = 2 x object radius in cells; '
-                   'v1.1 divided cells by metres and always used 2 cells)')
+BATTERY_VERSION = ('1.2.1 (2026-12-18; closure/cross-axis detrend sigma = 2 x object radius in cells; '
+                   'run_battery registers nonzero TSV x0/y0 origins for wall/DEPARE lookups)')
 
 
 def gblur(z, sigma, nanval=0.0):
