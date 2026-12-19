@@ -80,3 +80,6 @@ data-local/
 # #220 machine-dependent timing output (summary.tsv is deterministic and tracked)
 backlog/glm/220/timing.tsv
 backlog/glm/220/sweep_time.txt
+
+# #235 QP corridor-cap measurement run logs and .iso outputs
+backlog/glm/235/runs/
