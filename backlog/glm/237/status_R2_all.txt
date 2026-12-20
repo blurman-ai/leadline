@@ -1,0 +1,116 @@
+== au439145 axes 16 cells 20832
+  ax0 n=391 in=0.18 cz=18.6 mg=-1.51 IN  absent:22 IN  insufficient/unc:3 IN  insufficient/unc-weak:1 IN  supported/bracket:18 IN  supported/bridged:24 IN  weak/bracket:1 out absent:262 out insufficient:17 out insufficient/unc:26 out supported/sounding:8 out weak/sounding:9
+  ax1 n=64 in=0.00 cz=2.2 mg=2.00 out insufficient/unc-weak:2 out supported/bracket:10 out supported/sounding:44 out weak/bracket:3 out weak/sounding:5
+  ax2 n=67 in=0.81 cz=16.6 mg=3.52 IN  insufficient/unc:3 IN  insufficient/unc-weak:2 IN  supported/bracket:3 IN  supported/bridged:4 IN  supported/sounding:42 out supported/bridged:9 out supported/sounding:4
+  ax3 n=92 in=0.04 cz=14.9 mg=1.95 IN  supported/sounding:4 out insufficient/unc:5 out insufficient/unc-weak:2 out supported/bridged:12 out supported/sounding:65 out weak/sounding:4
+  ax4 n=101 in=0.13 cz=14.9 mg=1.83 IN  insufficient/unc:12 IN  supported/sounding:1 out absent:4 out insufficient/unc:6 out insufficient/unc-weak:5 out supported/bridged:2 out supported/sounding:56 out weak/sounding:15
+  ax5 n=82 in=0.00 cz=10.0 mg=-1.83 out absent:51 out insufficient/unc-weak:1 out supported/bracket:4 out supported/bridged:2 out supported/sounding:16 out weak/bracket:1 out weak/sounding:7
+  ax6 n=253 in=0.00 cz=5.9 mg=4.54 out absent:8 out insufficient:44 out supported/bracket:6 out supported/sounding:194 out weak/bracket:1
+  ax7 n=121 in=0.64 cz=14.5 mg=1.78 IN  absent:6 IN  insufficient/unc:13 IN  insufficient/unc-weak:6 IN  supported/bracket:1 IN  supported/bridged:20 IN  supported/sounding:30 IN  weak/sounding:2 out insufficient/unc:11 out insufficient/unc-weak:5 out supported/bracket:4 out supported/bridged:3 out supported/sounding:20
+  ax8 n=30 in=0.00 cz=10.0 mg=3.91 out insufficient/unc:4 out supported/bracket:6 out supported/sounding:20
+  ax9 n=61 in=0.00 cz=3.9 mg=3.47 out insufficient/unc:9 out supported/bracket:32 out supported/sounding:20
+  ax10 n=111 in=0.48 cz=15.0 mg=2.71 IN  insufficient/unc:4 IN  supported/bracket:32 IN  supported/bridged:11 IN  supported/sounding:6 out insufficient/unc:4 out insufficient/unc-weak:3 out supported/sounding:49 out weak/sounding:2
+  ax11 n=67 in=0.00 cz=4.4 mg=1.66 out absent:19 out insufficient/unc:17 out insufficient/unc-weak:3 out supported/bracket:28
+  ax12 n=60 in=0.00 cz=4.9 mg=1.59 out absent:17 out insufficient/unc:8 out supported/bridged:11 out supported/sounding:22 out weak/sounding:2
+  ax13 n=163 in=0.00 cz=4.9 mg=4.74 out insufficient/unc:6 out supported/bracket:140 out supported/sounding:17
+  ax14 n=56 in=0.00 cz=5.0 mg=1.18 out absent:17 out supported/sounding:37 out weak/sounding:2
+  ax15 n=216 in=0.00 cz=13.8 mg=2.60 out insufficient:4 out insufficient/unc:11 out supported/bracket:18 out supported/bridged:30 out supported/sounding:147 out weak/sounding:6
+  TOTAL IN  absent:28 IN  insufficient/unc:35 IN  insufficient/unc-weak:9 IN  supported/bracket:54 IN  supported/bridged:59 IN  supported/sounding:83 IN  weak/bracket:1 IN  weak/sounding:2 out absent:378 out insufficient:65 out insufficient/unc:107 out insufficient/unc-weak:21 out supported/bracket:248 out supported/bridged:69 out supported/sounding:719 out weak/bracket:5 out weak/sounding:52
+== au5cpt01 axes 1 cells 742
+  ax0 n=69 in=0.32 cz=12.2 mg=0.94 IN  absent:8 IN  insufficient/unc:6 IN  insufficient/unc-weak:2 IN  supported/sounding:6 out insufficient:15 out supported/bridged:5 out supported/sounding:27
+  TOTAL IN  absent:8 IN  insufficient/unc:6 IN  insufficient/unc-weak:2 IN  supported/sounding:6 out insufficient:15 out supported/bridged:5 out supported/sounding:27
+== au5has01 axes 7 cells 3404
+  ax0 n=73 in=0.00 cz=15.7 mg=3.98 out insufficient:7 out supported/sounding:66
+  ax1 n=58 in=0.00 cz=15.5 mg=4.58 out insufficient:20 out supported/sounding:38
+  ax2 n=115 in=0.00 cz=4.9 mg=4.77 out insufficient/unc:1 out supported/bracket:14 out supported/sounding:100
+  ax3 n=81 in=0.00 cz=14.9 mg=2.62 out absent:7 out supported/sounding:71 out weak/sounding:3
+  ax4 n=18 in=0.00 cz=1.2 mg=2.04 out supported/bracket:7 out supported/sounding:11
+  ax5 n=43 in=0.00 cz=15.0 mg=2.39 out insufficient:6 out insufficient/unc:4 out supported/sounding:33
+  ax6 n=70 in=0.00 cz=9.0 mg=0.61 out absent:20 out insufficient:19 out insufficient/unc:5 out supported/sounding:21 out weak/sounding:5
+  TOTAL out absent:27 out insufficient:52 out insufficient/unc:10 out supported/bracket:21 out supported/sounding:340 out weak/sounding:8
+== gr5qqk01 axes 8 cells 5959
+  ax0 n=117 in=0.00 cz=61.2 mg=-0.24 out absent:59 out insufficient:4 out supported/sounding:45 out weak/sounding:9
+  ax1 n=172 in=0.00 cz=53.3 mg=3.09 out absent:39 out insufficient:30 out supported/sounding:90 out weak/sounding:13
+  ax2 n=26 in=0.00 cz=34.6 mg=-0.59 out absent:13 out supported/bracket:1 out supported/sounding:11 out weak/sounding:1
+  ax3 n=78 in=0.00 cz=30.3 mg=15.99 out absent:1 out supported/sounding:73 out weak/sounding:4
+  ax4 n=37 in=0.00 cz=10.8 mg=7.67 out absent:9 out supported/bracket:1 out supported/sounding:26 out weak/sounding:1
+  ax5 n=25 in=0.00 cz=22.7 mg=11.25 out supported/sounding:25
+  ax6 n=87 in=0.24 cz=17.1 mg=12.48 IN  supported/sounding:21 out supported/sounding:66
+  ax7 n=59 in=0.03 cz=14.7 mg=13.50 IN  supported/sounding:2 out supported/sounding:57
+  TOTAL IN  supported/sounding:23 out absent:121 out insufficient:34 out supported/bracket:2 out supported/sounding:393 out weak/sounding:28
+== jp44monc axes 12 cells 13299
+  ax0 n=50 in=0.00 cz=9.0 mg=2.94 out absent:3 out supported/bracket:1 out supported/sounding:41 out weak/sounding:5
+  ax1 n=37 in=0.00 cz=10.0 mg=3.46 out supported/bridged:5 out supported/sounding:32
+  ax2 n=67 in=0.00 cz=25.8 mg=2.51 out supported/bridged:6 out supported/sounding:60 out weak/sounding:1
+  ax3 n=188 in=0.00 cz=33.9 mg=3.45 out supported/sounding:183 out weak/sounding:5
+  ax4 n=122 in=0.00 cz=32.4 mg=1.75 out absent:35 out insufficient/unc:2 out insufficient/unc-weak:1 out supported/sounding:75 out weak/sounding:9
+  ax5 n=166 in=0.00 cz=13.6 mg=4.07 out supported/sounding:166
+  ax6 n=80 in=0.00 cz=6.4 mg=0.77 out absent:28 out supported/sounding:43 out weak/sounding:9
+  ax7 n=80 in=0.00 cz=14.5 mg=2.46 out absent:31 out supported/sounding:47 out weak/sounding:2
+  ax8 n=81 in=0.00 cz=8.9 mg=4.09 out absent:2 out insufficient:12 out supported/sounding:59 out weak/sounding:8
+  ax9 n=117 in=0.00 cz=10.2 mg=-0.28 out absent:64 out insufficient:10 out supported/sounding:30 out weak/sounding:13
+  ax10 n=59 in=0.00 cz=6.2 mg=1.03 out insufficient:15 out supported/sounding:41 out weak/sounding:3
+  ax11 n=46 in=0.00 cz=11.2 mg=0.87 out absent:11 out insufficient:8 out supported/sounding:22 out weak/sounding:5
+  TOTAL out absent:174 out insufficient:45 out insufficient/unc:2 out insufficient/unc-weak:1 out supported/bracket:1 out supported/bridged:11 out supported/sounding:799 out weak/sounding:60
+== jp54monc axes 5 cells 1225
+  ax0 n=26 in=0.00 cz=2.8 mg=1.88 out absent:1 out insufficient:7 out supported/sounding:17 out weak/sounding:1
+  ax1 n=57 in=0.00 cz=7.7 mg=1.63 out absent:1 out supported/sounding:53 out weak/sounding:3
+  ax2 n=70 in=0.00 cz=3.7 mg=0.50 out absent:14 out supported/bridged:4 out supported/sounding:30 out weak/sounding:22
+  ax3 n=25 in=0.00 cz=7.7 mg=2.45 out supported/sounding:25
+  ax4 n=36 in=0.00 cz=7.6 mg=1.81 out supported/sounding:36
+  TOTAL out absent:16 out insufficient:7 out supported/bridged:4 out supported/sounding:161 out weak/sounding:26
+== no3b1208 axes 8 cells 12036
+  ax0 n=50 in=0.00 cz=102.5 mg=49.75 out supported/bracket:8 out supported/bridged:7 out supported/sounding:35
+  ax1 n=105 in=0.20 cz=394.1 mg=235.11 IN  supported/bracket:5 IN  supported/sounding:16 out insufficient:26 out insufficient/unc:1 out supported/bracket:40 out supported/sounding:17
+  ax2 n=78 in=0.00 cz=55.8 mg=19.44 out absent:23 out insufficient:14 out supported/bracket:20 out supported/bridged:6 out supported/sounding:13 out weak/bracket:2
+  ax3 n=60 in=0.95 cz=233.6 mg=37.37 IN  absent:10 IN  insufficient/unc:3 IN  supported/bracket:11 IN  supported/bridged:1 IN  supported/sounding:28 IN  weak/bracket:4 out supported/bracket:3
+  ax4 n=135 in=0.00 cz=66.6 mg=23.38 out absent:28 out insufficient/unc:7 out insufficient/unc-weak:10 out supported/bracket:34 out supported/bridged:13 out supported/sounding:42 out weak/sounding:1
+  ax5 n=302 in=0.58 cz=200.0 mg=118.40 IN  absent:37 IN  insufficient/unc:1 IN  insufficient/unc-weak:8 IN  supported/bracket:68 IN  supported/sounding:61 out absent:6 out insufficient:21 out supported/bracket:53 out supported/sounding:45 out weak/sounding:2
+  ax6 n=32 in=0.00 cz=50.0 mg=15.00 out supported/bracket:30 out supported/sounding:2
+  ax7 n=54 in=0.00 cz=50.0 mg=30.00 out insufficient:5 out insufficient/unc:9 out supported/bracket:24 out supported/sounding:16
+  TOTAL IN  absent:47 IN  insufficient/unc:4 IN  insufficient/unc-weak:8 IN  supported/bracket:84 IN  supported/bridged:1 IN  supported/sounding:105 IN  weak/bracket:4 out absent:57 out insufficient:66 out insufficient/unc:17 out insufficient/unc-weak:10 out supported/bracket:212 out supported/bridged:26 out supported/sounding:170 out weak/bracket:2 out weak/sounding:3
+== ru5ntl01 axes 21 cells 7716
+  ax0 n=130 in=0.00 cz=11.7 mg=11.19 out absent:1 out insufficient:8 out supported/sounding:121
+  ax1 n=17 in=0.00 cz=3.4 mg=3.95 out supported/sounding:17
+  ax2 n=30 in=0.00 cz=8.7 mg=5.84 out absent:7 out supported/sounding:22 out weak/sounding:1
+  ax3 n=42 in=0.00 cz=8.1 mg=10.24 out insufficient:12 out supported/sounding:30
+  ax4 n=137 in=0.09 cz=12.0 mg=7.53 IN  supported/sounding:13 out absent:6 out supported/sounding:112 out weak/sounding:6
+  ax5 n=22 in=0.00 cz=13.3 mg=1.06 out absent:3 out supported/sounding:18 out weak/sounding:1
+  ax6 n=14 in=0.00 cz=7.3 mg=5.55 out supported/sounding:14
+  ax7 n=22 in=0.00 cz=11.8 mg=6.07 out absent:2 out supported/bridged:1 out supported/sounding:19
+  ax8 n=51 in=0.00 cz=1.6 mg=4.06 out absent:3 out supported/sounding:48
+  ax9 n=76 in=0.00 cz=7.9 mg=6.96 out absent:12 out insufficient/unc:9 out supported/sounding:53 out weak/sounding:2
+  ax10 n=163 in=0.00 cz=10.6 mg=9.17 out absent:7 out supported/bridged:1 out supported/sounding:152 out weak/sounding:3
+  ax11 n=19 in=0.00 cz=3.7 mg=1.90 out supported/bridged:1 out supported/sounding:18
+  ax12 n=53 in=0.00 cz=-0.0 mg=1.71 out supported/sounding:53
+  ax13 n=19 in=0.00 cz=2.2 mg=1.45 out supported/bridged:1 out supported/sounding:18
+  ax14 n=19 in=0.00 cz=4.1 mg=3.91 out insufficient/unc-weak:1 out supported/bridged:2 out supported/sounding:14 out weak/sounding:2
+  ax15 n=42 in=0.00 cz=10.0 mg=6.68 out absent:3 out supported/sounding:39
+  ax16 n=21 in=0.00 cz=7.8 mg=8.77 out absent:2 out supported/sounding:18 out weak/sounding:1
+  ax17 n=190 in=0.00 cz=10.6 mg=13.03 out insufficient:7 out supported/sounding:182 out weak/sounding:1
+  ax18 n=169 in=0.91 cz=5.0 mg=2.23 IN  absent:4 IN  insufficient:2 IN  supported/sounding:147 out insufficient:3 out supported/sounding:12 out weak/sounding:1
+  ax19 n=85 in=0.00 cz=9.6 mg=5.63 out absent:18 out insufficient/unc-weak:1 out supported/sounding:65 out weak/sounding:1
+  ax20 n=32 in=0.00 cz=3.9 mg=2.37 out supported/sounding:32
+  TOTAL IN  absent:4 IN  insufficient:2 IN  supported/sounding:160 out absent:64 out insufficient:30 out insufficient/unc:9 out insufficient/unc-weak:2 out supported/bridged:6 out supported/sounding:1057 out weak/sounding:19
+== us5balad axes 3 cells 5784
+  ax0 n=383 in=0.97 cz=10.9 mg=5.25 IN  insufficient:21 IN  supported/bracket:268 IN  supported/sounding:84 out insufficient:10
+  ax1 n=34 in=0.00 cz=5.6 mg=0.82 out absent:9 out supported/sounding:19 out weak/sounding:6
+  ax2 n=43 in=0.00 cz=5.6 mg=0.60 out absent:1 out insufficient/unc:1 out supported/sounding:26 out weak/sounding:15
+  TOTAL IN  insufficient:21 IN  supported/bracket:268 IN  supported/sounding:84 out absent:10 out insufficient:10 out insufficient/unc:1 out supported/sounding:45 out weak/sounding:21
+== us5balae axes 1 cells 6778
+  ax0 n=390 in=0.06 cz=10.0 mg=1.27 IN  supported/sounding:16 IN  weak/sounding:6 out absent:1 out insufficient:3 out insufficient/unc-weak:3 out supported/sounding:293 out weak/sounding:68
+  TOTAL IN  supported/sounding:16 IN  weak/sounding:6 out absent:1 out insufficient:3 out insufficient/unc-weak:3 out supported/sounding:293 out weak/sounding:68
+== us5balaf axes 12 cells 7416
+  ax0 n=104 in=0.00 cz=2.3 mg=2.10 out insufficient:6 out supported/bridged:3 out supported/sounding:90 out weak/sounding:5
+  ax1 n=176 in=0.00 cz=4.8 mg=2.27 out absent:15 out supported/sounding:161
+  ax2 n=107 in=0.00 cz=1.8 mg=1.77 out absent:3 out insufficient/unc:40 out supported/bracket:4 out supported/bridged:7 out supported/sounding:48 out weak/sounding:5
+  ax3 n=39 in=0.00 cz=3.4 mg=1.23 out supported/sounding:35 out weak/sounding:4
+  ax4 n=60 in=0.08 cz=2.5 mg=0.65 IN  absent:4 IN  weak/sounding:1 out absent:4 out supported/sounding:33 out weak/sounding:18
+  ax5 n=84 in=0.00 cz=2.6 mg=1.39 out absent:5 out supported/sounding:73 out weak/sounding:6
+  ax6 n=22 in=0.00 cz=1.5 mg=1.32 out insufficient/unc:2 out supported/sounding:19 out weak/sounding:1
+  ax7 n=19 in=0.37 cz=1.7 mg=1.18 IN  insufficient/unc:2 IN  supported/sounding:5 out supported/sounding:12
+  ax8 n=46 in=0.00 cz=1.6 mg=0.65 out insufficient/unc-weak:1 out supported/sounding:30 out weak/sounding:15
+  ax9 n=24 in=0.00 cz=1.3 mg=0.60 out insufficient/unc:1 out supported/sounding:13 out weak/sounding:10
+  ax10 n=22 in=0.00 cz=1.1 mg=1.15 out insufficient:5 out supported/sounding:17
+  ax11 n=24 in=0.00 cz=1.9 mg=1.52 out supported/sounding:24
+  TOTAL IN  absent:4 IN  insufficient/unc:2 IN  supported/sounding:5 IN  weak/sounding:1 out absent:27 out insufficient:11 out insufficient/unc:43 out insufficient/unc-weak:1 out supported/bracket:4 out supported/bridged:10 out supported/sounding:555 out weak/sounding:64

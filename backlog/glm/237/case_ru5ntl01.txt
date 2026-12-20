@@ -1,0 +1,24 @@
+== ru5ntl01: reference deep0 axes 22
+ ax   len    w    cz   mrg |    final cov  near-status |       R1 cov  near-status |       R2 cov  near-status
+  0  3620  216 11.66 11.19 |     0.92  sup/:60,ins:4,abs:1 |     0.92  sup/sou:60,ins:4,abs:1 |     0.92  sup/sou:60,ins:4,abs:1
+  1   713  248  1.59  4.59 |     0.00  -:15 |     0.00  -:15 |     0.00  -:15
+  2   333  111  3.36  3.95 |     0.00  -:8,abs:1 |     1.00  sup/sou:9 |     1.00  sup/sou:9
+  3   782  313  8.75  5.84 |     0.70  sup/:12,abs:3 |     0.70  sup/sou:12,abs:3 |     0.70  sup/sou:12,abs:3
+  4  1013  230  8.09 10.24 |     0.69  sup/:15,ins:6 |     0.69  sup/sou:15,ins:6 |     0.69  sup/sou:15,ins:6
+  5  3713  206 11.96  7.53 |     0.92  sup/:65,abs:3,wea:1 |     0.83  sup/sou:59,wea:7,abs:3 |     0.86  sup/sou:63,abs:3,wea:3
+  6   484  130 13.28  1.06 |     0.86  sup/:9,abs:2 |     0.59  -:11 |     0.86  sup/sou:9,abs:2
+  7   272  214  7.34  5.55 |     0.93  sup/:7 |     0.93  sup/sou:7 |     0.93  sup/sou:7
+  8   414  141 11.76  6.07 |     0.86  sup/:10,abs:1 |     0.82  sup/sou:9,abs:1,wea:1 |     0.86  sup/sou:10,abs:1
+  9  1284   77  1.64  4.06 |     0.00  -:26 |     0.88  sup/sou:24,abs:2 |     0.92  sup/sou:24,abs:2
+ 10  1987  216  7.86  6.96 |     0.88  sup/:31,abs:7 |     0.75  sup/sou:27,abs:7,unc:4 |     0.75  sup/sou:27,abs:7,unc:4
+ 11  4453  121 10.64  9.17 |     0.92  sup/:78,abs:4 |     0.91  sup/sou:75,abs:4,wea:2,sup/bri:1 |     0.92  sup/sou:75,abs:4,wea:2,sup/bri:1
+ 12   369   86  3.71  1.90 |     0.00  -:10 |     0.89  sup/sou:9,unc:1 |     1.00  sup/sou:9,sup/bri:1
+ 13   381  144  2.18  1.45 |     0.00  -:10 |     0.84  sup/sou:9,wea:1 |     0.95  sup/sou:10
+ 14   383  101  4.13  3.91 |     0.00  -:10 |     0.58  sup/sou:6,wea:3,sup/bri:1 |     0.68  sup/sou:8,sup/bri:1,wea:1
+ 15  1023  206  9.98  6.68 |     0.88  sup/:19,abs:2 |     0.88  sup/sou:19,abs:2 |     0.88  sup/sou:19,abs:2
+ 16   420  166  7.75  8.77 |     0.71  sup/:10,abs:1 |     0.71  sup/sou:10,abs:1 |     0.71  sup/sou:10,abs:1
+ 17  5299  273 10.57 13.03 |     0.96  sup/:91,ins:4 |     0.95  sup/sou:91,ins:4 |     0.95  sup/sou:91,ins:4
+ 18  4598  162  4.98  2.23 |     0.00  -:85 |     0.85  sup/sou:75,wea:5,ins:3,abs:2 |     0.91  sup/sou:79,ins:3,abs:2,wea:1
+ 19  2338  190  9.56  5.63 |     0.76  sup/:34,abs:9 |     0.73  sup/sou:32,abs:9,unc:1,wea:1 |     0.73  sup/sou:32,abs:9,unc:1,wea:1
+ 20   788  184  3.91  2.37 |     0.09  -:16 |     1.00  sup/sou:16 |     1.00  sup/sou:16
+ 21  1685  559  2.19  0.81 |     0.00  -:30 |     0.00  -:30 |     0.00  -:30

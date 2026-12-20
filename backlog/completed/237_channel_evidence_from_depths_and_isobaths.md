@@ -6,6 +6,8 @@
   (DRGARE/FAIRWY control-only rule), #226 (classifier research)
 - Filed: 2026-12-20 (author follow-up to #236 depth-gate checks on FAIRWY 1698 and shallow axes)
 - Complexity: hard
+- Start date: 2026-12-21 (single-model investigation, self-review)
+- Completed: 2026-12-21 (self-review; not promoted)
 
 ## Context and reason
 
@@ -136,3 +138,78 @@ constraints.
   from this ticket alone.
 - Allowed tune/dev charts stay spent as a blind reserve; `heldout/` and the spent reserve remain
   blocked unless a journal row precedes access.
+
+## Result (2026-12-21, single-model investigation, self-review)
+
+Mode: one agent, no independent critic context (label: **self-review**). Rule before each candidate,
+measurements and replay commands: [backlog/glm/237/LEDGER.md](../glm/237/LEDGER.md). Scratch:
+`tmp/landform-experiment/S237/` (ignored); scripts copied to `backlog/glm/237/`. Scorer:
+`S236/axis_score.py` (unchanged). Candidate `S237/axis_prototype_237.py` (sha256 `7b2cfc59...`) =
+#236 final with `DEEP_FRAC` removed and rule **R2**. It reads only `META`/`CONTOUR`/`SOUNDING`
+from the sanitized chart.
+
+**Rule R2.** For every axis section (point, normal, emitted width `w`):
+1. *Source-constrained centre*: a chart sounding in the centre box `|s| <= w/2, |u| <= max(w/2, 2dx)`,
+   or a *bracket* — one source isobath level `L < center_z` crossing the transverse segment on both
+   sides within `|s| <= 1.5w`. Dry/negative TIN flanks (walls) never make a section constrained.
+2. *Significant contrast*: TIN `margin_m > max(0.02 z_rng, 0.5 m + 0.01 depth)` (S-57 `CATZOC` A1
+   depth accuracy).
+3. Statuses: `supported` = 1 and 2; `weak` = 1 without 2 (no cells); unconstrained = `insufficient`
+   with `source='none'` (unknown, no cells); runs of unconstrained significant sections between
+   supported ones are bridged if no longer than 2 × the chart's median sounding spacing.
+4. #236 hump/length/aspect gates and the cell contract apply to the R2 `supported` mask.
+
+R1 (same rule with the CATZOC A2/B bar 1.0 m + 2%) was run first; it rejected the constructed
+`shallow_real_dx10` channel because the TIN margin at the emitted width underestimates relief on
+narrow channels (0.53–0.88 m measured for 1.6 m true), so the bar was lowered to A1 (R2).
+
+**Measured (11 tune charts, pooled).**
+
+| run | cells | P | R | IoU | corrected P/R/IoU | no-label DRGARE | AU 2281 R | FAIRWY 1698 R |
+|---|---|---|---|---|---|---|---|---|
+| #236 final (`DEEP_FRAC` 0.55) | 62,620 | 0.24 | 0.32 | 0.16 | 0.24/0.42/0.18 | 2,005 | 0.33 | 0.01 |
+| deep0 (`DEEP_FRAC` 0) | 94,877 | 0.17 | 0.34 | 0.13 | 0.16/0.43/0.13 | 2,457 | 0.33 | 0.92 |
+| R1 (A2/B bar) | 73,669 | 0.16 | 0.25 | 0.11 | 0.16/0.32/0.12 | 1,401 | 0.19 | 0.85 |
+| **R2 (A1 bar)** | 85,191 | 0.15 | 0.28 | 0.11 | 0.15/0.36/0.12 | 1,681 | 0.23 | **0.90** |
+
+Per-chart table, controls and section census: LEDGER. Validation errors, stray cells and axisless
+components are 0 on every chart and control. Runtime 146 s for 11 charts (final 57 s).
+
+**Case decisions.**
+- [x] FAIRWY 1698 (`Korabel'nyy Channel`, 80 m, 4.3–5.7 m) recovered without a global depth skip:
+  recall 0.90 (399/441); its sections are sounding-observed.
+- [x] RU5NTL01 axis 9 (1.6 m) retained (coverage 0.92; 24/26 nearest sections sounding-supported);
+  shallow sounding-observed neighbours (2.2–4.1 m) retained as well.
+- [x] RU5NTL01 axis 1 rejected: no candidate axis in its wedge (every section unconstrained).
+- [x] US5BALAD shallow axes decided by the stated rule, margins reported: axes 1 (0.82 m) and 8
+  (0.60 m) partly retained; axes 2–7, 9–11 rejected as `weak`/`absent` (margins −0.03–0.71 m, axis
+  3 0.30 m, axis 5 0.32 m, bar 0.55–0.57 m). They are source-observed, so they fail on relief, not
+  on data.
+- [x] `basin_dx10` false axis eliminated without `DEEP_FRAC`. Open and closed synthetic channel
+  controls pass (coverage 0.94–1.00, IoU 0.78–0.94).
+- [x] #236 critic limits re-measured through the real chart pipeline (`make_limit_controls.py`):
+  pit chain 1 → 0 axes; NaN strip 0 cells in the strip; flat-bottom pit **still 2 false axes**
+  (1,773 → 1,699 cells, not worsened); fixed-offset support unchanged (not addressed).
+- [ ] Control precision is **not** restored: pooled P 0.15 vs 0.24 (final) and 0.17 (deep0).
+
+**Answer.** Source evidence replaces the global quantile for the question asked: it keeps
+observation-supported shallow channels and rejects triangulation-only shapes. On the emitted R2 axes
+only 4% of TIN-positive sections are unconstrained, and 5 of 106 deep0 tune axes have no
+constrained section at all. The global gate therefore mostly removed **observed natural shallow
+channels** (Neva branches, a submarine valley, tidal creeks; `S237/plots/237_R2_*.png`), not
+interpolation artifacts. Precision against DRGARE/FAIRWY measures maintained-vs-natural, which
+depths and isobaths cannot separate, so it cannot score this rule.
+
+**Where the chart does not constrain a channel.** A section has no sounding in the centre box and no
+bracketing isobath. Typical cases are dredged areas whose depth is carried by the DRGARE record
+(AU439145 2281 middle; US5BALAE axis 1) and channels shallower than the shallowest contour between
+walls with no soundings (RU5NTL01 axis 1). R2 marks these sections `insufficient`/`source='none'` and
+emits no cells. Cost: AU439145 recall 0.33 → 0.23 and US5BALAE 0.50 → 0.29.
+
+**Recommendation.** R2 is a better research candidate than #236 final for keeping real channels and
+rejecting artifacts. It is not promoted; v12, `tools/run_battery.py`, `src/` and the product default
+`tension` are unchanged. Promotion would require an independent critic, truth for natural channels
+that does not depend on DRGARE, and a triangulation-invariance check. This ticket ran none of them.
+Open limits are flat-bottom pits, the fixed A1 bar without chart CATZOC, the transverse-line-only
+bracket test, and ×2.5 runtime. The R1 → R2 bar change came after the tune charts had been seen
+under R1.

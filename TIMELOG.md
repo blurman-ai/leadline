@@ -729,3 +729,21 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - Done: `tmp/landform-experiment/F20/axis_prototype.py` sha `a44dbe90...` emits ordered axes/width/raw-depth evidence/statuses/cells around supported runs; AU439145 P 0.29/R 0.33/IoU 0.18 (target 0.35/0.35/0.20 missed), 83.2% inside-control axis support at emitted width, 0 errors/stray/axisless; pooled 11 tune P 0.24/R 0.32/IoU 0.16, corrected R 0.42, no-label 2,005 (target <=827 missed); open+closed synthetic channel/bend/branch/rotation/dx controls pass, basin/flat 0/0 after closed basin false-axis failure was reproduced on constructed open controls and fixed by hump gate; v12/tools/src unchanged, not promoted.
 - Where stuck/unexpected: first closed synthetic basin emitted a supported false axis (fixed by longitudinal hump gate); critic found flat-bottom pits/pit chains still produce false axes, a NaN strip is crossed silently, width-relative support is scorer-consistent not independent channel proof (fixed-flank support 0.07 at saturated 556.6 m width), axis offset 125 m; raw DRGARE 2281 centreline profile support is only 0.40 (0.13 middle), so depth-only axes cannot separate maintained channels from natural channels.
 - Main takeaway: axis-first terrain-only detection works on synthetic depth channels and on a minority of AU439145, but at this scale raw depths do not support a stable full channel axis or maintained-vs-natural distinction; v12 stays research prototype and the candidate's limits travel with it.
+
+## 2026-12-21 — #237 source depth/isobath evidence instead of `DEEP_FRAC`
+
+- Time: ~2.5 h, one agent (single-model investigation, self-review; no critic context).
+- Iterations: deep0 per-axis source diagnostic → rule R1 (source constraint + CATZOC A2/B bar) and
+  ablation R1-nosig → limit controls through the chart pipeline (flat pit, pit chain, NaN strip,
+  shallow real channel, two wall-gap analogues) → defect: TIN margin underestimates narrow-channel
+  relief, A2/B bar kills a real 1.6 m channel → rule R2 (CATZOC A1 bar) → tune/open/closed/limit
+  reruns, per-case tables, plots.
+- Done: R2 keeps FAIRWY 1698 (0.90), RU5NTL01 axis 9 and shallow observed neighbours, rejects
+  RU5NTL01 axis 1, `basin_dx10` and the pit chain; controls pass; no-label DRGARE 1,681; pooled
+  P 0.15 / R 0.28 (final 0.24 / 0.32). Not promoted.
+- Where stuck/unexpected: the written prediction "precision between deep0 and final" failed; the
+  global gate had mostly removed observed natural channels, not artifacts. The wall-gap analogues
+  of RU5NTL01 axis 1 did not reproduce a TIN trough (contour/quay construction), so the real case
+  stays the only artifact control. The flat-bottom pit false axis remains.
+- Main takeaway: replace the global depth quantile with per-section observation evidence and a
+  survey-accuracy relief bar, then judge it on observed-vs-interpolated, not on DRGARE precision.

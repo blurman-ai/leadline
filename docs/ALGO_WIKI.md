@@ -548,3 +548,26 @@ research prototype (`F17/rA14/prototype.py`) and product defaults are unchanged.
 - **Check sounding.** `tmp/landform-experiment/S236/orch_rA_final_tune_valid.log`,
   `tmp/landform-experiment/S236/orch_rA_final_closed.log`,
   `tmp/landform-experiment/S236/critic_reports/CRITIC_REPORT_rA.md`; no product change.
+
+## Source-evidence gate for depth-ridge channel axes (#237, 2026-12-21) — CONCEPT-SHELF, not adopted
+
+Source: IHO S-57 Ed. 3.1 Appendix A `M_QUAL.CATZOC` (zone-of-confidence depth accuracy, A1
+±(0.5 m + 1% d), A2/B ±(1.0 m + 2% d)); IHO S-67. Applied to the #236 axis prototype; research
+artifact only, v12 and product defaults unchanged.
+
+- **Rule (R2).** An axis section counts only if the chart observes it: a sounding in the centre box
+  (`|s| <= w/2`, `|u| <= max(w/2, 2dx)`) or one source isobath level shallower than the centre crossing
+  both flanks within `1.5w` (bracket). The TIN centre-over-bank margin must also exceed the CATZOC A1
+  accuracy. Unconstrained sections are unknown (no cells). Gaps up to two median sounding spacings
+  are bridged. This replaces the #236 global depth-quantile gate `DEEP_FRAC`.
+- **Measured.** It keeps FAIRWY 1698 (recall 0.90) and real shallow RU5NTL01 waterways, rejects the
+  RU5NTL01 interpolation wedge (no observation inside), the open basin control and a pit chain, and
+  lowers no-label DRGARE 2,005 → 1,681. Pooled DRGARE/FAIRWY precision is 0.15 (global gate 0.24):
+  the global gate mostly removed *observed natural* shallow channels. Only 4% of TIN-positive sections
+  on emitted axes are unconstrained.
+- **Lessons.** (1) Control precision against DRGARE/FAIRWY cannot score an observed-vs-interpolated
+  rule, because it measures maintained-vs-natural. (2) The TIN margin at the emitted width is a
+  lower bound on relief for narrow channels (1.6 m true → 0.53–0.88 m measured), so an absolute bar
+  above the best survey accuracy (CATZOC A2/B) deletes real channels. (3) Dredged areas often carry
+  no soundings; with depths/isobaths only they are honestly unconstrained.
+- **Check sounding.** `backlog/glm/237/LEDGER.md`; `tmp/landform-experiment/S237/orch_R2_*.log`.

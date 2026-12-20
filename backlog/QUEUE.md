@@ -32,9 +32,10 @@ default is `tension` (#170/#172) until a replacement passes #161.
 are control only; channels from depths/isobaths only), #234 (v12 channel limits, context decoupling, pit
 edge cases, non-circular real screen), #236 completed 2026-12-20 (axis-first terrain-only prototype; AU P 0.29/R 0.33/IoU 0.18, pooled
 P 0.24/R 0.32/IoU 0.16, no-label 2,005; controls pass, closed basin failure fixed by hump gate;
-critic ACCEPT_PARTIAL; not promoted, v12 stays; limits/next checks in ticket/DECISIONS). #237 queued
-2026-12-20: replace `DEEP_FRAC` global depth gate with source depth/isobath evidence for channel
-axes (keep FAIRWY 1698 and real shallow channels, reject TIN interpolation gaps). The branch `t/225-chart-signal` holds three
+critic ACCEPT_PARTIAL; not promoted, v12 stays; limits/next checks in ticket/DECISIONS). #237 completed
+2026-12-21 (self-review): `DEEP_FRAC` replaced in research by per-section source evidence + CATZOC A1 relief bar
+(R2: FAIRWY 1698 0.90, RU5NTL01 axis 9 kept / axis 1 rejected, basin and pit chain 0, no-label 1,681; pooled P 0.15/R 0.28;
+flat-pit false axis remains; not promoted, v12 stays). The branch `t/225-chart-signal` holds three
 commits not on `master` (paths E/F/G, 2026-12-15) with no ticket file.
 
 ## Stage 5 / 6 (unblocked since 2026-12-14, not started)
