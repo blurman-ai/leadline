@@ -27,9 +27,9 @@ regular seeding with ODT relocation and one global tensioned-biharmonic solve, t
 - Code and literature map: [ALGO_WIKI](docs/ALGO_WIKI.md#relaxation-normals-and-placement--state-and-literature-map-2026-12-18).
 
 **Running.** #227 — GLM idle run (`.worktrees/glm-227`). #226 — landform classifier, multi-role bb
-child sessions; latest delta (2026-12-20, #233 rA5) is below. Open channel follow-ups: #234 (v13/rA5
+child sessions; latest delta (2026-12-20, #233 rA6) is below. Open channel follow-ups: #234 (v14/rA6
 limits/context/edge cases; #233 tune split, corridor-valid correction and promoted research
-prototype v13 recorded there and in #233).
+prototype v14 recorded there and in #233).
 
 **Queue.** [backlog/QUEUE.md](backlog/QUEUE.md) is the one current queue (triaged 2026-12-18: 41 → 21 tickets
 in `new/`, `wip/` empty).
@@ -114,29 +114,33 @@ Multi-role research (orchestrator + bb child executor/critic roles; record `DECI
    channel-form reuses 1.45/0.50 constants; need independent checks before screen PASS is evidence.
 5. Threshold leave-one-chart-out sensitivity of `CH_MARGIN_FRAC`, profile fractions, gap/near constants.
 6. Existing #226 limits remain: bank FPs 20 on fresh, unclosed truth objects unscored, hidden real-chart
-   channel recall has no truth/reference. #233 (2026-12-20) split 90 area features on 24 allowed cells
-   into 39 tune (36 DRGARE + 3 FAIRWY) and 51 do-not-label; wide basin AU5CPT01 139 was reclassified
-   do-not-label (corrected tune 38 globally; 33 features / 8,441 cells on 9 charts). rA5
-   (`F18/rA/prototype.py`, sha256 `6986f20c...`) is promoted as working research prototype **v13**
-   (v12 remains rollback): open regression and closed F17 rule pass; 10-chart CORRECTED tune
-   recall 0.95 / precision 0.43 / IoU 0.42 (original 10-chart 0.62/0.43/0.34; original 9-chart
-   0.43/0.55/0.32, corrected 0.97/0.55/0.54), no-label DRGARE 200. New results: NO3B1208 generic
-   local-corridor discovery 10,699/11,443 truth cells (recall 0.935, precision 0.370, 28,923-cell
-   untrimmed envelope); sounding flank route uses chart vector polygon half-width (JP54MONC 220
-   accepted at dx 20/40/60, 3.75*vec window 2.5-4.0, n=1 positive). Limits: exact-DEPARE adoption
-   is flank-corroborated record adoption with no interior anomaly check; generic local route is
-   chart-family-shaped (us5balae 28,795-cell blob flank 0.88 blocked only by `dep_ch==0`; au5has01
-   9,669-cell blob 0.928 blocked only by `s_snd>=10dx`; flank 0.85 margin +0.06/-0.03; absolute
-   `df_ch>=1.0 m`; generic dx untested beyond 60); P-ch3 union-after-repair not fixed; ring=2dx;
-   `real_enc` threshold window-dependent; no new blind reserve for the 10-chart manifest. Next
-   checks in #233.
+   channel recall has no truth/reference. #233 (2026-12-20) split 90 area features across 24 allowed
+   cells into 39 tune (36 DRGARE + 3 FAIRWY) and 51 do-not-label; basin AU5CPT01 139 reclassified
+   do-not-label (corrected tune 38 globally; all 11 exported charts measured). rA6
+   (`F18/rA/prototype.py`, sha256 `ec6764e7...`) is promoted as working research prototype **v14**
+   (v13/v12 rollback): open regression and closed F17 rule pass; 11-chart CORRECTED tune recall
+   0.97 / precision 0.50 / IoU 0.49 (original 11-chart 0.75/0.50/0.43; 10-chart 0.43/0.95/0.42;
+   9-chart rows unchanged), no-label DRGARE 827 baseline. New rA6 results: exact clipped wall
+   distance + cropped EDT cut AU439145 classify 640 s -> 17 s (full-grid equivalence, maxDiff 0;
+   raw TSV d_wall mismatches 3.2e2-5.4e3 m and is rejected on 16 charts); `not dep_ch.any()` coupling
+   removed via trace/generic regimes + size caps; AU439145 2281 recovered via sounding route with
+   vector aspect>=15 alternate shape gate and removal of gap>0.2*spread clause (nSt46 frac .65
+   gap/z .083 spread/z .701; recall 1.00); NO3B1208 0.93/.37; ru5ntl 1698 .56/.23; jp54monc 220
+   490/490. Limits: 0.30 size cap window-bound (us5balae false blob admitted at +6% window, no3b
+   positive lost at -13% area); gap clause removal load-bearing for 2281 and admits synthetic
+   bimodal noisy corridor; aspect>=15 not a wide-shape guard (us5balae no-label 84/88/91/92
+   aspects 29-50 pass shape, reject few_stations/frac); `_precomputed_dw_ok` samples 24+24 wet
+   cells only (dry garbage latent, masks wet-gated); record adoption no interior check; P-ch3
+   union-after-repair; ring=2dx; flank .85 single-chart margin; absolute df_ch>=1 m; sounding offset
+   n=1/3.75 window; no new blind reserve; 11-chart manifest-scoped. Next checks in #233.
 
-## Recent delta (2026-12-20, #226 session 3) — #233 tune split, NO3B1208 transfer; rA5 promoted research prototype v13
+## Recent delta (2026-12-20, #226 session 3) — #233 full 11-chart tune, fast wall path; rA6 promoted research prototype v14
 
 Multi-role research (orchestrator + bb executor `thr_7h8k9u4v62` + critics
-`thr_bm7sdh4eys`/`thr_nvqds5a69v`/`thr_4fv4qz645i`; record `DECISIONS.md` 2026-12-20,
-`S226/session3/LEDGER.md`, harness row `S233_rA5`). No `src/` or product-default change;
-rA5 replaces v12 as research prototype **v13** and `tools/run_battery.py` default; v12 remains rollback.
+`thr_bm7sdh4eys`/`thr_nvqds5a69v`/`thr_4fv4qz645i`/`thr_cmvitw5aeh`/`thr_hm7znc9g5b`;
+record `DECISIONS.md` 2026-12-20,
+`S226/session3/LEDGER.md`, harness row `S233_rA6`). No `src/` or product-default change;
+rA6 replaces v13 as research prototype **v14** and `tools/run_battery.py` default; v13/v12 remain rollback.
 
 - **Tune split written before candidates** (`S226/session3/tune_split.json`): re-measured 90
   FAIRWY/DRGARE areas across the 24 allowed cells (recheck matches the 2026-12-19 study to 0.000 m):
@@ -207,7 +211,32 @@ rA5 replaces v12 as research prototype **v13** and `tools/run_battery.py` defaul
   `src/` unchanged. No transfer claim beyond the 10-chart tune manifest and closed F17 rule.
   Next checks: trim/repair the generic envelope (P-ch3), remove chart-family couplings, test
   generic route dx/held-out sparse charts, interior/depth-attribute validation for fabricated
-  records, and full 11-chart split if AU439145 export is ever completed.
+  records, and full 11-chart split (completed in rA6).
+- **rA6 (promoted v14):** `F18/rA/prototype.py` = `prototype_233_rA6_final.py`, sha256
+  `ec6764e7...`. Adds exact clipped fast wall distance (`_fast_dist_to_segments(R=6*h)`,
+  validates precomputed d_wall on 24+24 wet-cell samples, cropped exact EDT): AU439145 classify
+  640 s -> 17 s, full-grid equivalence on 6 charts (maxDiff 0), raw TSV d_wall rejected on 16
+  charts; removes `not dep_ch.any()` coupling with trace (`s_snd<10dx`) / generic (`s_snd>=10dx`)
+  regimes + size bounds and flank .5/.85 gates (kept only ru5ntl01 485, no3b1208 28,923; open
+  kept 0); recovers AU439145 2281 (15,497/15,497) via sounding route with vector aspect>=15
+  alternate shape gate and removal of global gap>0.2*spread clause; no-label DRGARE 827 baseline
+  (627 AU439145 + 200 au5has01; 139 zero; 2088/2285/2610 exact route acc0). 11-chart CORRECTED
+  tune recall 0.97 / precision 0.50 / IoU 0.49 (original 11 0.75/0.50/0.43; 10-chart and 9-chart
+  rows unchanged); open synth/controls/score_real exact vs rA14 except au5 1,291; mutation 11/11;
+  closed F17 `S233_rA6` PASS rows equal `F17_rA14`. Critic rA6 ACCEPT_PARTIAL reproduces all
+  numbers from a copy, verifies wall equivalence full-grid, recommends replacing v13. Preconditions
+  recorded in `F18/rA/RESULTS.md`: 0.30 size cap window-bound (us5balae false blob admitted at +6%
+  window, no3b positive lost at -13% area); gap>0.2*spread removal load-bearing for 2281 and admits
+  synthetic bimodal noisy corridor; aspect>=15 not a wide-shape guard (us5balae no-label
+  84/88/91/92 aspects 29-50 pass shape, reject few_stations/frac); `_precomputed_dw_ok` wet-only
+  sample wording corrected (24+24, dry garbage latent); au5has01 blob rejected by regime not cap;
+  fresh mutation/closed/orch artifacts stored. **Decision:** rA6 promoted to working research
+  prototype **v14** (copy `S226/production_v14_rA6.prototype.py`; `tools/run_battery.py` default
+  path resolves `F18/rA/prototype.py`); v13/v12 remain rollback; product default `tension` and
+  `src/` unchanged. No adoption/default claim beyond the 11-chart manifest and closed F17 rule.
+  Next checks: terrain separator replacing window-bound 0.30 cap; trim/repair envelopes (P-ch3);
+  restore spread-ratio guard keeping 2281 without synthetic noisy-flank admits; interior/depth-
+  attribute validation; dx transfer on sparse charts; new blind reserve before any default claim.
 
 ## Recent delta (2026-12-18, #226 session 1) — battery v1.2, closed recall scorer, classifier v11
 

@@ -203,3 +203,40 @@ to working research prototype **v13** (`tools/run_battery.py` default; copy
 - **Next checks:** trim/repair generic envelope and remove chart-family couplings; test generic
   route dx and held-out sparse charts; interior/depth-attribute validation for fabricated records;
   full 11-chart split if AU439145 export ever completes.
+
+## rA6 result and promotion (2026-12-20, full 11-chart tune set)
+
+All 11 exported tune charts measured (including AU439145 and NO3B1208).
+
+- **Fast wall distance:** `_fast_dist_to_segments(R=6*h)` + cropped exact EDT + 24+24 wet-sample
+  validation of precomputed `d_wall`; raw TSV d_wall mismatches chart walls by 3.2e2-5.4e3 m on
+  16 real charts and is rejected; full-grid equivalence maxDiff 0 on 6 charts; AU439145 classify
+  640 s -> 17 s, 11-chart tune_eval 44 s.
+- **Decoupling:** local routes no longer gated by `not dep_ch.any()`; trace (`s_snd<10dx`, size
+  >=max(30,0.001*ncell), corridor, flank>=.5) and generic (`s_snd>=10dx`, size 0.01..0.30*ncell,
+  corridor, flank>=.85). Kept only ru5ntl01 485 and no3b1208 28,923; us5balae 28,795 blob
+  rejected size_out; au5has01 9,669 rejected trace regime; open charts kept 0.
+- **AU439145 DRGARE 2281:** sounding route with vector aspect >=15 alternate shape gate and
+  removal of global gap>0.2*spread clause recovers 15,497/15,497 (recall 1.00; nSt46 frac .65
+  gap/z .083 spread/z .701); no-label 2088/2285/2610 reject; no-label DRGARE total 827 baseline
+  (627 AU439145 + 200 au5has01; 139 zero).
+- **Tune 11-chart:** CORRECTED recall 0.97, precision 0.50, IoU 0.49 (original 11 .75/.50/.43);
+  10-chart and 9-chart tables unchanged; NO3B1208 .93/.37; ru5ntl 1698 .56/.23; jp54monc 220
+  490/490; us5balad 1.00.
+- **Validation:** synth 38/44 byte-identical, controls 40 PASS, `score_real` diff vs rA14 only
+  au5 1,240 -> 1,291; mutation 11/11; closed F17 `S233_rA6` PASS rows equal `F17_rA14`; critic
+  rA6 ACCEPT_PARTIAL reproduces all numbers, no leakage, recommends replacing v13.
+- **R6 limits (recorded in `F18/rA/RESULTS.md`):** 0.30 size cap window-bound (us5balae false
+  blob admitted at +6% window, no3b positive lost at -13% area); gap>0.2*spread removal
+  load-bearing for 2281 and admits synthetic bimodal noisy corridor; aspect>=15 not a wide-shape
+  guard (us5balae no-label 84/88/91/92 aspects 29-50 pass shape, reject few_stations/frac);
+  `_precomputed_dw_ok` samples 24+24 wet cells only (dry garbage latent, masks wet-gated);
+  au5has01 blob rejected by regime not cap; carried limits (record adoption, P-ch3, ring=2dx,
+  flank .85 single-chart margin, df_ch>=1 m, sounding n=1/3.75 window, manifest scope).
+
+rA6 (`F18/rA/prototype.py` = `prototype_233_rA6_final.py`, sha256 `ec6764e7...`) is promoted to
+working research prototype **v14** (`S226/production_v14_rA6.prototype.py`; `tools/run_battery.py`
+default path already resolves `F18/rA/prototype.py`); v13 (rA5) and v12 remain rollback; product
+default `tension` and `src/` unchanged. Next checks: terrain separator replacing window-bound 0.30
+cap; trim/repair envelopes (P-ch3); spread-ratio guard keeping 2281 without synthetic noisy
+admits; interior/depth-attribute validation; dx transfer on sparse charts; new blind reserve.

@@ -3853,3 +3853,69 @@ project `DECISIONS.md` 2026-12-19 (#226 v12) and 2026-12-20 earlier #233 entries
 **Rollback.** Restore `tools/run_battery.py --classifier` default to
 `tmp/landform-experiment/F17/rA14/prototype.py` (v12, sha `ac56c08a...`) and treat
 `F18/rA/prototype.py` as non-default candidate; product default remains `tension` (#161).
+
+## 2026-12-20 — #233 rA6: fast exact wall path, decoupled local corridors, full 11-chart tune; promoted research prototype v14
+
+**Decision.** rA6 (`tmp/landform-experiment/F18/rA/prototype.py` =
+`prototype_233_rA6_final.py`, sha256
+`ec6764e77a862b3fe8af22eee292948292bcff4170424c151f01124eccca271b`; copy
+`S226/production_v14_rA6.prototype.py`) becomes the working research prototype **v14**;
+`tools/run_battery.py` default already points to `F18/rA/prototype.py`. v13 (`6986f20c...`) and
+v12 (`ac56c08a...`) remain rollback chain. Product default `tension` and `src/` unchanged; no
+transfer claim beyond the 11-chart tune manifest and closed F17 rule.
+
+**Changes.**
+1. Exact fast wall distance: `_precomputed_dw_ok` validates a precomputed `d_wall` on 24 spread
+   + 24 nearest wet cells against chart-wall segment distance; raw TSV `d_wall` differs on all
+   16 real charts (max diff 3.2e2-5.4e3 m) so it is rejected; fallback
+   `_fast_dist_to_segments(R=6h)` clips to local segment windows and is exact for all values
+   used by wall thresholds (2.5/4/6h); cropped EDT in `edt`/`width_profile` is exact. Audit:
+   `fastDiff=0`, `maskEq=1` on full-grid 6 charts + 26 sampled chart/synth checks; AU439145
+   classify 17 s vs ~640 s, 11-chart `tune_eval` 43 s.
+2. Local corridor routes run for all `real_enc` charts (removed `not dep_ch.any()`): trace
+   route `s_snd<10*dx`, size >= max(30, 0.001*ncell), `corridor_ok`, `flank_score>=0.5`; generic
+   route `s_snd>=10*dx`, size 0.01-0.30*ncell, `corridor_ok`, `flank_score>=0.85`. Kept only
+   ru5ntl01 trace 485 cells (truth 247) and NO3B1208 generic 28,923 cells (truth 10,699); open
+   charts kept 0; us5balae 28,795 blob (frac .332 >.30), au5has01 9,669 blob (fine-regime gate),
+   AU439145 133,021 blob (.411) rejected.
+3. AU439145 DRGARE 2281 recovered via sounding route: `_vector_aspect` vector length/width >=15
+   alternate shape gate for very elongated curved corridors (2281 aspect 33; 2088 passes shape
+   but fails frac .08/gap -0.112; 2285/2610 reject), and removed global `gap>0.2*spread` while
+   keeping nondegenerate spread >1% `z_rng`, frac both flanks >=0.5, median gap >1% `z_rng`,
+   >=5 pairs. Placement: nSt 46, frac 0.65, gap/z 0.083, spread/z 0.701; recall 15,497/15,497.
+
+**Evidence (harness `S233_rA6`; `F18/rA/RESULTS.md`, `rA6_diag.txt`).**
+- Full 11-chart CORRECTED corridor split: n_ch 68,968, tune 35,590, inter 34,614, precision
+  0.50, recall 0.97, IoU 0.49; original 11-chart precision 0.50 / recall 0.75 / IoU 0.43;
+  10-chart and 9-chart tables unchanged; no-label DRGARE 827 baseline (627 AU439145 + 200
+  au5has01; 139 zero, 2088/2285/2610 exact route acc0); every tune chart nonzero; NO3B1208
+  0.93/0.37; us5balad 1.00; ru5ntl 1698 0.56/precision 0.23; jp54monc 220 490/490.
+- Open regression: synthetic 38/44 byte-identical to rA14; `diag_f17` controls 40 PASS;
+  `score_real` diff vs rA14 only au5 channel 1,240 -> 1,291 tune cells; jp54 EMPTY 0, gr5 43
+  INSUFFICIENT, gr5v6 78 PASS, balad 8,496 PASS; bank/pit/wall identical; mutation 11/11.
+  Closed F17 `S233_rA6` PASS, battery rows equal `F17_rA14`.
+- Critic rA6 (`F18/critic_r6/CRITIC_REPORT_rA6.md`): ACCEPT_PARTIAL, reproduces all claims,
+  full-grid wall equivalence exact, no leakage, recommends replacing v13 as working research
+  prototype. Preconditions recorded in RESULTS/session3: 0.30*ncell size cap is window-bound
+  (us5balae false blob re-segments keepable at +6% window pad; no3b positive lost at -13% area);
+  gap>0.2*spread removal is load-bearing for 2281 and admits a synthetic zigzag; aspect>=15 is
+  not a wide-shape guard (us5balae no-labels aspects 28.8-49.7 pass shape and reject on
+  few_stations/frac; au5has01 9,669 blob rejected by fine regime s_snd/dx 4.5<10 not cap);
+  `_precomputed_dw_ok` samples 24 spread + 24 nearest wet cells only (dry garbage accepted but
+  all current `dw` consumers are wet-gated; latent interface risk); fresh mutation/orch/closed
+  artifacts saved (`mutation_rA6.txt`, `tune/runs/orch_rA6_tune.txt`, `closed_F17_S233_rA6.txt`).
+- Carried limits: exact-DEPARE adoption is flank-corroborated record adoption with no interior
+  TIN anomaly check; P-ch3 union-after-repair; TIN ring 2*dx; flank .85 and regime 10*dx
+  single-chart calibrated; absolute `df_ch>=1.0 m`; sounding offset n=1 positive with 3.75*vec
+  near upper edge of 2.5-4.0 window; generic-route dx untested beyond 60; corrected split
+  manifest-scoped (11 charts); no new blind reserve.
+
+**Public source.** IHO S-57 FAIRWY/DRGARE; S-101 Fairway/DredgedArea; `tmp/fairway-study/REPORT.md`;
+project `DECISIONS.md` 2026-12-19 (#226 v12) and earlier 2026-12-20 #233 entries;
+`docs/GEOMORPH_PRINCIPLES.md` P-ch1..P-ch4; Euclidean distance transform Felzenszwalb &
+Huttenlocher 2012 (existing project EDT).
+
+**Rollback.** Restore `tools/run_battery.py --classifier` default to
+`tmp/landform-experiment/F18/rA/prototype_233_rA5_final.py` (v13, sha `6986f20c...`) or
+`F17/rA14/prototype.py` (v12, sha `ac56c08a...`) and treat rA6 as non-default candidate;
+product default remains `tension` (#161).

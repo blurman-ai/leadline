@@ -706,3 +706,10 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
   artifacts); rA5 promoted research prototype v13, v12 rollback, product default unchanged.
 - Main takeaway: the loop closed one more round with a second terrain-evidenced sparse-chart
   corridor and grid-invariant sounding scale; remaining limits are explicit and filed in #233/#234.
+
+## 2026-12-20 (rA6) — #233 fast exact wall path, decoupled local corridors, 11-chart tune; v14 promoted
+
+- Time: executor rA6 17m before host-daemon restart + resumed continuation ~17m; critic rA6 ~12m; orchestrator verification ~13:40-13:52.
+- Iterations: rA6 fast exact wall path (raw TSV d_wall audit found mismatch; clipped exact R=6h + cropped EDT; AU439145 17s), decoupled local routes with regime/size/flank guards, AU439145 2281 recovered (vector aspect >=15 + dropped gap/spread clause), 11-chart tune 0.97 recall / 0.50 precision / 0.49 IoU; critic ACCEPT_PARTIAL; orchestrator closed F17 PASS rows equal, mutation 11/11, open diffs exact.
+- Where stuck/unexpected: host daemon restart interrupted rA6 mid-audit (reviewed partial state, resumed, no repeat); raw TSV d_wall is wrong vs chart segment distance on all 16 charts; critic measured 0.30*ncell size cap window-bound (+6% us5balae flood/-13% no3b loss) and aspect>=15 not a wide-shape guard; gap clause removal admits synthetic zigzag.
+- Main takeaway: working research prototype v14 promoted (v13/v12 rollback); fast exact wall path cuts AU439145 640s -> 17s and opens full 11-chart tuning; remaining limits documented in #233/#234.

@@ -19,11 +19,12 @@ memory. Each session starts by reading and ends by updating them.
 Since session 1 (2026-12-18): battery **v1.2** (detrend unit fix) + closed recall scorer
 `tools/score_region_truth.py`; run scorer `scripts/research/score_run.py` appends
 `tmp/landform-experiment/battery.tsv` (rows `production_v9`, `f16_rA/rB/rC`, `F17_*`). Research
-prototype **v13** (rA5, promoted 2026-12-20, session 226-3) =
-`tmp/landform-experiment/F18/rA/prototype.py` (sha256 `6986f20c...`; copy
-`S226/production_v13_rA5.prototype.py`; `tools/run_battery.py` default); **v12** (rA14,
-2026-12-19) = `tmp/landform-experiment/F17/rA14/prototype.py` remains rollback/previous
-baseline, and **v11** = `tmp/landform-experiment/F16/rA/prototype.py` the earlier rollback. v1.0/v1.1
+prototype **v14** (rA6, promoted 2026-12-20, session 226-3) =
+`tmp/landform-experiment/F18/rA/prototype.py` (sha256 `ec6764e7...`; copy
+`S226/production_v14_rA6.prototype.py`; `tools/run_battery.py` default); **v13** (rA5,
+2026-12-20, sha `6986f20c...`) and **v12** (rA14, 2026-12-19) =
+`tmp/landform-experiment/F17/rA14/prototype.py` remain rollback chain, and **v11** =
+`tmp/landform-experiment/F16/rA/prototype.py` the earlier rollback. v1.0/v1.1
 records are not a baseline. v12 passed the F17 closed rule and final blind reserve (no new FAIL; reserve
 channels EMPTY, so no recall claim); open channel limits and context/pit defects are in `STATUS.md`
 (2026-12-19 delta) and ticket #234; fairway/DRGARE real-chart review is #233. Battery v1.2.1, channel
