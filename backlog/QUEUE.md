@@ -30,8 +30,9 @@ default is `tension` (#170/#172) until a replacement passes #161.
 
 #219, #220, #221 (method digest, testbed, sweep), #226 (brief), #233 (retracted 2026-12-20: DRGARE/FAIRWY
 are control only; channels from depths/isobaths only), #234 (v12 channel limits, context decoupling, pit
-edge cases, non-circular real screen), #236 (channel axis and axis-first terrain-only channel detection;
-starts from the F19 chart-1 experiment). The branch `t/225-chart-signal` holds three
+edge cases, non-circular real screen), #236 completed 2026-12-20 (axis-first terrain-only prototype; AU P 0.29/R 0.33/IoU 0.18, pooled
+P 0.24/R 0.32/IoU 0.16, no-label 2,005; controls pass, closed basin failure fixed by hump gate;
+critic ACCEPT_PARTIAL; not promoted, v12 stays; limits/next checks in ticket/DECISIONS). The branch `t/225-chart-signal` holds three
 commits not on `master` (paths E/F/G, 2026-12-15) with no ticket file.
 
 ## Stage 5 / 6 (unblocked since 2026-12-14, not started)

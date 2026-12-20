@@ -27,9 +27,9 @@ regular seeding with ODT relocation and one global tensioned-biharmonic solve, t
 - Code and literature map: [ALGO_WIKI](docs/ALGO_WIKI.md#relaxation-normals-and-placement--state-and-literature-map-2026-12-18).
 
 **Running.** #227 — GLM idle run (`.worktrees/glm-227`). #226 — landform classifier, multi-role bb
-child sessions; latest delta (2026-12-20, #233 correction: v13/v14 retracted; DRGARE/FAIRWY
-control truth only, channels from depths/isobaths). Open channel follow-ups: #234 (v12 baseline
-limits/context/edge cases; #233 rebuild of terrain-only channel detection).
+child sessions; #236 axis-first terrain-only research closed 2026-12-20 (not promoted; v12 remains
+research prototype). Open channel follow-ups: #234 (v12 limits/context/edge cases; #236 closedness/
+pit-chain/data-gap limits).
 
 **Correction (2026-12-20):** DRGARE/FAIRWY are control/truth only. The rA2–rA6
 `exact_depare_channel` route copied chart DRGARE polygons as channel candidates; v13/v14
@@ -37,6 +37,20 @@ promotion is withdrawn and `tools/run_battery.py` default is back on v12
 (`F17/rA14/prototype.py`). Terrain-only rerun after disabling that route: CORRECTED
 precision 0.32 / recall 0.46 / IoU 0.23, 8 of 11 charts near zero. Rebuild strictly from
 depths and isobaths; details in `DECISIONS.md` 2026-12-20 retraction.
+
+**Latest #236 research (2026-12-20):** Axis-first terrain-only prototype
+`tmp/landform-experiment/F20/axis_prototype.py` (sha `a44dbe90...`; method/results
+`F20/RESULTS.md`; ledger `backlog/glm/236/LEDGER.md`; critic
+`tmp/landform-experiment/S236/critic_reports/CRITIC_REPORT_rA.md`) emits ordered axes with
+width, raw-depth section evidence/statuses and cells only around supported runs. AU439145
+P 0.29 / R 0.33 / IoU 0.18; pooled 11 tune P 0.24 / R 0.32 / IoU 0.16 (corrected R 0.42),
+no-label DRGARE 2,005 (target <=827 missed). Open and closed synthetic channel/bend/branch/
+rotation/dx controls pass; a first-pass closed basin false axis was fixed by a hump gate and
+the frozen closed set passes all 5. Critic ACCEPT_PARTIAL: the 83% inside-support metric is
+width-relative/scorer-consistent (fixed-flank support 0.07), flat-bottom pits and pit chains
+still emit false axes, a NaN strip is crossed silently, axis offset 125 m, width capped at max
+scale. **Not promoted**: v12 remains the research prototype, `tools/run_battery.py` and `src/`
+unchanged. Limits/next checks in #236 and `DECISIONS.md`.
 
 **Queue.** [backlog/QUEUE.md](backlog/QUEUE.md) is the one current queue (triaged 2026-12-18: 41 → 21 tickets
 in `new/`, `wip/` empty).

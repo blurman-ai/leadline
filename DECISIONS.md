@@ -3949,3 +3949,80 @@ US5BALAD 1.00 (precision 0.46), NO3B1208 0.93 (0.37) and RU5NTL01 0.59 (0.23) ca
 recall. Rebuilding channel detection strictly from depths and isobaths is the next task;
 product default `tension` and `src/` remain unchanged. No promotion or default claim for
 v13/v14.
+
+## 2026-12-20 — #236: axis-first terrain-only channel prototype; measured limits; not promoted
+
+**Decision.** The axis-first research prototype `tmp/landform-experiment/F20/axis_prototype.py`
+(sha256 `a44dbe90c45d93cd27d87d71b1a54ae9bc2027ab11e39bbcb721faf2cec82128`; method/version
+record `F20/RESULTS.md`, session ledger `backlog/glm/236/LEDGER.md`) is kept as a lab candidate
+and is **not promoted**. v12 (`tmp/landform-experiment/F17/rA14/prototype.py`, sha256
+`ac56c08a...`) remains the research prototype and `tools/run_battery.py` default; product default
+`tension`, `src/` and the F17 closed rule are unchanged. No product-default change from #236.
+
+**Method and written rule.** Rule/targets were fixed in `backlog/glm/236/LEDGER.md` before the
+executor (bb child `thr_qfns5m3a2g`, open scratch `F20`, charts sanitized to META/CONTOUR/SOUNDING,
+`d_wall`/`d_land` removed from the `feat` interface) produced the candidate. It uses only
+`z_p1` and grid geometry: Gaussian scale-space Hessian depth-ridge response (scales
+`sigma = k*dx`, line factor for elongated ridges) + non-max suppression -> graph-diameter path
+decomposition into ordered axes -> half-depth flank-crossing width (growth capped `1.15 * w0`) ->
+bank-crossing recentre -> raw-`z_p1` section evidence `margin_m = center_z - max(left_z, right_z)`
+with statuses `supported/weak/absent/insufficient` -> depth-range gate `p50 + 0.55*(p95-p50)` and
+longitudinal hump gate `hump <= 0.50*median(relief)` -> cells only in rectangular strips around
+supported runs, clipped to the supported-axis corridor with zero axisless components. All
+thresholds are in data units; no chart/rcid/scene literals, no control-mask, DEPARE, WALL, LAND,
+`d_wall` or `d_land` input (source audit: stdlib + numpy only, no file I/O).
+
+**Evidence (orchestrator `S236/axis_score.py`, independent of executor self-report; control masks
+masked to finite cells).** AU439145 (tune union 15,706 cells): 10 axes, 17,646 cells, intersection
+5,157, precision **0.29**, recall **0.33**, IoU **0.18** (written 0.35/0.35/0.20 target missed;
+precision hard floor 0.25 met); 2281 5,142/15,497, 1606 15/71, 692/693 0; no-label DRGARE 599/4,481;
+15 s. Independent raw-depth profile along emitted axes: 83.2% of axis length inside the control is
+supported at the emitted width (5,534/6,648 m; median margin +2.54 m), supported outside 11,244 m
+vs unsupported outside 6,518 m; control chord centre offset median 125 m, width ratio median 1.05
+(p10 0.61, p90 2.50); validation errors/stray cells/axisless components/over-unsupported-axis cells
+all 0. Control-centerline diagnostic (raw `z_p1`): only 0.40 of DRGARE 2281 centreline is
+depth-supported at its own width (y 60-65 km 0.82; middle y 65.5-69.1 km 0.13, 8/181 rows any
+support; y 70-75 km 0.28); small 692/693/1606 0.00/0.00/0.05. Full 11-chart tune: 62,620 cells,
+intersection 14,936, P 0.24 / R 0.32 / IoU 0.16; corrected corridor split (35,590 cells) P 0.24 /
+R 0.42 / IoU 0.18; no-label DRGARE predicted 2,005/9,953 (target <=827 missed; au5has01 1,101,
+AU439145 599, us5balae 305); stray/axisless/over-unsupported 0 on every chart; only AU439145,
+NO3B1208 (0.55/0.42), US5BALAD (0.68/0.94) and US5BALAE (0.14/0.51) carry overlap.
+Open synthetic controls (straight/rot30/bend/branch/dx20-wide) pass: axis coverage 0.97-1.00,
+mean centre distance 0.9-7.9 m, width ratio 0.93-1.01, mask IoU 0.77-0.94; basin/flat 0 axes and
+0 cells. Independent closed synthetic controls (orchestrator-only, unseen by executor): first pass
+found a closed smooth basin false axis (1 axis, 2,747 cells) while bend/branch/rot45 and flat
+passed; the executor reproduced broad-basin false axes on open constructed controls and added the
+hump gate; frozen closed set then passes all 5 (basin/flat 0/0; channels bend IoU 0.80, branch
+0.78, rot45 0.80). Scorer mutation set on closed controls catches shifted axis, quarter-width,
+stray/axisless blob and basin false axis (0 failures; `S236/test_axis_score.log`).
+
+**Independent critic and limits.** Critic report
+`tmp/landform-experiment/S236/critic_reports/CRITIC_REPORT_rA.md` (separate bb child
+`thr_c89uh87526`, `qwen3.8-flash`; no leakage; all open numbers reproduced): **ACCEPT_PARTIAL**.
+Findings kept attached to the candidate: the 83% support metric is width-relative and uses the
+same profile offsets as the candidate evidence (candidate/scorer margin correlation 0.998; fixed
+±60-100 m flanks reduce AU support to 0.07; 6/10 AU axes saturate at the 556.6 m width cap), so it
+is scorer-formula consistency at the emitted width, not independent proof of a dredged channel;
+closed flat-bottomed pits (`rx 800/ry 250 m`, gentle rim -> 1 axis, 1,010 cells) and chains of
+four round pits (-> 1 axis, 1,481 cells) still emit false axes because the hump gate assumes a
+longitudinal maximum; a 60 m all-NaN strip across a channel is crossed silently (no `insufficient`
+status; profile group medians need a minimum finite-sample/continuity rule); wide asymmetric
+sections centre at a depth ridge (median offset 125 m vs control chord); width is censored at the
+max scale and small/shallow cuts below the scale/gate floor are missed; au5has01 short nuisance
+ridges drive the no-label miss. Main answer: terrain-only axes are stable on synthetic channels
+and on part of AU439145, but at this scale they do not separate maintained DRGARE/FAIRWY channels
+from natural channels/extensions; the middle AU439145 stretch y 65.5-69.1 km remains unsupported.
+
+**Public source.** IHO S-32 channel/thalweg vocabulary and S-4/S-57 depth-area context;
+scale-space Hessian ridge detection, Lindeberg 1998 (*Feature detection with automatic scale
+selection*, IJCV 30(2):79-116) and Steger 1998 (*An unbiased detector of curvilinear structures*,
+IEEE TPAMI 20(2):113-125); project `docs/GEOMORPH_PRINCIPLES.md` P-ch1-P-ch4; `backlog/glm/236/LEDGER.md`.
+
+**Rollback / next.** No default to roll back (v12 and product defaults untouched). Remove or ignore
+`F20/axis_prototype.py` to abandon the candidate. Next checks before any promotion attempt: add
+closedness/rim gate for flat-bottom pits and pit-chain split on unsupported inter-pit valleys;
+minimum finite samples and contiguous window per profile group (no silent gap crossing, plus NaN
+band control); report fixed-offset support alongside width-relative support and censored-width
+status; add the critic's flat-pit, pit-chain and NaN-band synthetics to the control battery;
+separate maintained-dredged evidence from natural-channel geometry is outside this terrain-only
+prototype.

@@ -3299,3 +3299,17 @@ from scoring: the morphology battery cannot see a deleted class, so recall neede
 scorer, and the summary that looked like a clean win for run rA hid one deletion (jp54nc8h bank)
 because the grep dropped EMPTY rows. The sandbox audit found the "unseen" charts had been readable
 by earlier executors. Commit: see `git log` for #226 on this date.
+
+## 2026-12-20 — #236: terrain-only depth axes find synthetic channels, miss real controls
+
+The first axis-first terrain-only channel prototype (raw P1 depth only; Hessian ridge + flank
+crossing width + raw profile evidence + hump gate) passed open and closed synthetic channel,
+bend, branch, rotation and dx controls (0 false axes on basin/flat) after the closed smooth
+basin failure forced the hump gate. On AU439145 it reached P 0.29 / R 0.33 / IoU 0.18 (written
+0.35/0.35/0.20 missed) with 83% width-relative section support; pooled 11 tune P 0.24 / R 0.32 /
+IoU 0.16, no-label DRGARE 2,005 vs target <=827. The independent critic (ACCEPT_PARTIAL) showed
+the support metric is width-relative and self-consistent (fixed ±60–100 m flank support 0.07),
+and that flat-bottom pits and pit chains still emit false axes; a NaN strip is crossed silently.
+Raw-depth profile support along the DRGARE 2281 control centreline is only 0.40 (0.13 in the
+middle y 65.5–69.1 km), measuring an absent trough rather than a method failure. Not promoted;
+v12 and product defaults unchanged. Details: `backlog/glm/236/LEDGER.md`.

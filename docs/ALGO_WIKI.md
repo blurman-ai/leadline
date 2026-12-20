@@ -522,3 +522,29 @@ battery itself against known injected defects; every blind-map access is journal
 separate context on a different model family without `RESULTS.md` or the executor's reasoning;
 and `scripts/research/score_run.py` writes the measurement rows to `battery.tsv` (runs to
 `results.tsv`) so the verdict does not depend on the agent's own summary.
+
+## Terrain-only depth-ridge channel axis (#236, 2026-12-20) — CONCEPT-SHELF, not adopted
+
+Source: IHO S-32 channel/thalweg vocabulary; scale-space Hessian ridge detection (Lindeberg 1998,
+IJCV 30(2):79–116; Steger 1998, IEEE TPAMI 20(2):113–125). Research artifact only; v12 stays the
+research prototype (`F17/rA14/prototype.py`) and product defaults are unchanged.
+
+- **Adaptation.** Use only raw `z_p1`: Gaussian scale-space Hessian ridge response with a line
+  factor suppressing round basins, NMS, graph-diameter ordered axes, half-depth flank-crossing
+  width (growth capped at 1.15x scale width), bank-crossing recentre, raw-depth per-section
+  `center - max(left,right)` evidence/statuses, depth-range and longitudinal-hump gates, and
+  corridor cells only around supported runs. Rule and code pointers: `backlog/glm/236/LEDGER.md`,
+  `tmp/landform-experiment/F20/axis_prototype.py` (sha256 `a44dbe90...`).
+- **Measured.** Open synthetic channels (straight/rotated/bend/branch/dx-wide) pass centre,
+  width and IoU targets; basin/flat controls 0 axes/0 cells. AU439145 P 0.29 / R 0.33 / IoU 0.18
+  (target 0.35/0.35/0.20 missed); pooled 11 tune P 0.24 / R 0.32 / IoU 0.16, corrected R 0.42;
+  no-label DRGARE 2,005 (target <=827 missed). Closed smooth basin false axis was found and fixed
+  by the hump gate. Critic ACCEPT_PARTIAL: support is width-relative/scorer-consistent (fixed
+  ±60–100 m flank support along AU axes 0.07), flat-bottom closed pits and pit chains still emit
+  false axes, a 60 m NaN strip is crossed silently, width saturates at max scale, and the emitted
+  axis can be a depth ridge rather than corridor centreline. Real-chart control-centerline raw
+  profile support is only 0.40 on AU439145 (0.13 in the middle y 65.5–69.1 km); depth alone cannot
+  separate maintained DRGARE/FAIRWY channels from natural channels/extensions.
+- **Check sounding.** `tmp/landform-experiment/S236/orch_rA_final_tune_valid.log`,
+  `tmp/landform-experiment/S236/orch_rA_final_closed.log`,
+  `tmp/landform-experiment/S236/critic_reports/CRITIC_REPORT_rA.md`; no product change.

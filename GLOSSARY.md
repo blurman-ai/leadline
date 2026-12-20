@@ -207,6 +207,12 @@ CLAUDE.md §1). Expands as new concepts emerge.
   exact-level TIN vertex use the P1 symbolic tie rule (#223). *Clough & Tocher 1965 edge-cubic
   restriction; Edelsbrunner & Mücke 1990 symbolic perturbation for ties; #151 continuity rule.*
 
+- **Scale-space Hessian depth ridge (research prototype #236)** — depth ridge where one world-frame
+  Hessian eigenvalue is negative and the other is not strongly negative, maximized over Gaussian
+  scales and normalized by `sigma^2`; used only by the #236 lab axis prototype, not product code.
+  *Lindeberg 1998, "Feature detection with automatic scale selection", IJCV 30(2):79–116;
+  Steger 1998, "An unbiased detector of curvilinear structures", IEEE TPAMI 20(2):113–125.*
+
 ## Project
 
 - **Sparse-source trick** — extract coarse contours + sparse soundings from dense DTM (this is INPUT), set dense DTM aside as
