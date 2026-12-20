@@ -166,3 +166,40 @@ rA4 remains not promoted (v12 = `F17/rA14/prototype.py`; product default `tensio
 change). Next: interior/depth-attribute validation or polygon-derived half-width robust to dx=60
 plus a fresh closed reserve; second positive sparse chart for the local corridor rule; full
 11-chart split if AU439145 is ever exported.
+
+## rA5 result and promotion (2026-12-20)
+
+rA5 (`F18/rA/prototype.py` = `prototype_233_rA5_final.py`, sha256 `6986f20c...`) is promoted
+to working research prototype **v13** (`tools/run_battery.py` default; copy
+`S226/production_v13_rA5.prototype.py`); v12 remains rollback; product default `tension` and
+`src/` unchanged.
+
+- **Local corridor transfer to NO3B1208:** generic route on coarse sparse charts
+  (`s_snd>=10*dx`, `real_enc`, `not dep_ch.any()`): components of `wet & df_ch>=1`, size >=1%
+  grid, `corridor_ok`, `flank_score>=0.85`. Keeps 28,923-cell component (truth 10,699/11,443,
+  recall 0.935, precision 0.370), rejects 4,740-cell sibling (flank 0.82); existing ru5ntl01
+  trace route unchanged; all 5 open non-tune charts keep 0 new cells.
+- **Grid-invariant sounding scale:** `_vector_half_width(segs)` from chart DEPARE vector geometry
+  replaces raster half-width in sounding flank route; JP54MONC 220 (vec_hw 96.3 m) accepted at
+  dx 20/40/60 (nSt 50/50/28, frac .96/.96/1.00, gap/z .022), no-label JP44 features reject at
+  all three dx, fake controls incl NaN PASS.
+- **Tune 10-chart:** CORRECTED corridor split recall 0.95, precision 0.43, IoU 0.42, median
+  feature recall 1.00; original 10-chart 0.62/0.43/0.34; original 9-chart tables unchanged
+  (0.43/0.55/0.32; corrected 0.97/0.55/0.54); no-label DRGARE 200 (139 zero). Discovery census
+  (18,908 corrected intersection): gated-copy 3,984 / baseline-path 3,918 / TIN-ring 307 /
+  generic-envelope 10,699 at precision 0.37.
+- **Validation:** synth 38/44 byte-identical to rA14; controls 40 PASS; `score_real` diff only
+  au5 1,240 -> 1,291 tune cells; mutation 11/11; closed F17 `S233_rA5` PASS rows equal `F17_rA14`;
+  critic rA5 ACCEPT_PARTIAL reproduces all numbers, no leakage, recommends replacing v12 as
+  working prototype.
+- **Limits recorded in RESULTS/ledger:** generic route is chart-family-shaped — us5balae
+  28,795-cell blob (corridor_ok, flank 0.880, s_snd/dx 13.8) blocked only by `not dep_ch.any()`
+  (counterfactual extra ~26.4k cells drops 10-chart corrected precision to ~0.27-0.29); au5has01
+  9,669-cell blob (flank 0.928) blocked only by `s_snd>=10dx`; flank 0.85 margin +0.06/-0.03;
+  generic envelope untrimmed (P-ch3), `df_ch>=1.0 m` absolute floor, generic dx untested beyond
+  60; sounding route n=1 positive with 3.75*vec near upper edge of 2.5-4.0 window; exact-DEPARE
+  adoption remains record-vs-flank corroboration with no interior TIN anomaly check; manifest/
+  tune_eval path resolution fixed to scratch-relative; no new blind reserve.
+- **Next checks:** trim/repair generic envelope and remove chart-family couplings; test generic
+  route dx and held-out sparse charts; interior/depth-attribute validation for fabricated records;
+  full 11-chart split if AU439145 export ever completes.

@@ -692,3 +692,17 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - Main takeaway: rA4 is a clean non-promoted partial candidate (corrected split 0.97 recall, open and
   closed bars pass); v12 remains research prototype; next needs interior/depth-attribute validation or
   polygon-derived half-width at dx=60 and a second positive sparse chart.
+
+## 2026-12-20 (rA5) — #233 NO3B1208 transfer and grid-invariant sounding scale; v13 promoted
+
+- Time: executor rA5 ~21 min (11:50-12:11), critic rA5 ~12 min, orchestrator verification ~12:11-12:20.
+- Iterations: 1 candidate rA5 + critic ACCEPT_PARTIAL + orchestrator closed/tune verification and precondition fixes.
+- Done: generic local-corridor route on coarse sparse charts recovers NO3B1208 FAIRWY 345
+  (10,699/11,443 recall .935, precision .37) with zero new open non-tune cells; vector DEPARE
+  polygon half-width replaces raster scale in sounding route (JP54MONC 220 dx20/40/60 pass,
+  no-label rejects, fake controls pass); 10-chart corrected recall .95/precision .43/IoU .42;
+  open synth/controls/score_real exact; mutation 11/11; closed F17 S233_rA5 PASS; critic issues
+  fixed/recorded (coupling counterfactual, margin/envelope/scale limits, census, packaging,
+  artifacts); rA5 promoted research prototype v13, v12 rollback, product default unchanged.
+- Main takeaway: the loop closed one more round with a second terrain-evidenced sparse-chart
+  corridor and grid-invariant sounding scale; remaining limits are explicit and filed in #233/#234.

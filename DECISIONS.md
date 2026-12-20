@@ -3798,3 +3798,58 @@ interior/depth-attribute validation or polygon-derived half-width metric that su
 test on a fresh closed reserve; the local sparse-chart corridor rule needs a second positive sparse
 chart beyond `ru5ntl01`. The two raw 2026-12-20 entries remain above as session history; this entry
 records the final rA4 state.
+
+## 2026-12-20 — #233 rA5: NO3B1208 corridor transfer and grid-invariant sounding scale; promoted research prototype v13
+
+**Decision.** rA5 (`tmp/landform-experiment/F18/rA/prototype.py` = `prototype_233_rA5_final.py`,
+sha256 `6986f20cfc9d5d2c161713ecdf07d675449b09076fc397ff60932a6060f5e9ee`; copy
+`S226/production_v13_rA5.prototype.py`) becomes the working research prototype **v13** and the
+`tools/run_battery.py` default. v12 (`F17/rA14/prototype.py`, sha256 `ac56c08a...`) remains
+rollback and previous baseline. Product default `tension` and `src/` are unchanged; no transfer
+claim is made beyond the 10-chart tune manifest and the closed F17 rule.
+
+**Change (chart-data-relative).**
+1. Generic local sparse-chart corridor route (when `real_enc` and `not dep_ch.any()`, on coarse
+   charts `s_snd >= 10*dx`): connected components of `wet & df_ch>=1`, size >=1% grid,
+   `corridor_ok` and `flank_score >= 0.85`; keeps ru5ntl01's existing trace route. On NO3B1208
+   keeps the 28,923-cell component (flank 0.91, truth 10,699/11,443, recall 0.935, precision
+   0.370) and rejects its 4,740-cell sibling (0.82). All 5 open non-tune charts keep 0 new cells.
+2. Sounding-station flank route now uses `_vector_half_width(segs)` from chart DEPARE vector
+   geometry (shoelace area / (2*major-axis length)) instead of raster EDT half-width: JP54MONC
+   220 vec_hw 96.3 m, offset 3.75*vec_hw = R max(2*vec_hw,dx), accepted at dx 20/40/60
+   (nSt 50/50/28, frac 0.96/0.96/1.00, gap/z 0.022); all no-label JP44 features reject at all
+   three dx; fake controls (flat TIN, flat sounding, one-flank-deeper, NaN) accepted=0.
+
+**Evidence (harness `S233_rA5`; `F18/rA/RESULTS.md`, `rA5_diag.txt`).**
+- Tune 10-chart CORRECTED corridor split: n_ch 43,981, tune 19,884, inter 18,908, precision
+  0.43, recall 0.95, IoU 0.42, median feature recall 1.00; original 10-chart precision 0.43 /
+  recall 0.62 / IoU 0.34; original 9-chart tables unchanged (POOLED 15,058/19,079/8,209
+  0.55/0.43/0.32; CORRECTED 15,058/8,441/8,209 0.55/0.97/0.54); no-label DRGARE 200 total,
+  zero inside 139; every tune chart nonzero.
+- Discovery census (corrected 10-chart intersection 18,908): gated-copy 3,984 + baseline-path
+  3,918 (us5balad) + TIN-ring discovered 307 (ru5ntl01) + generic-envelope discovered 10,699
+  (NO3B1208 at precision 0.37); non-gated discovery 58%, with coarse-envelope precision 0.37.
+- Open regression: synthetic 38/44 byte-identical to rA14; `diag_f17` controls 40 PASS / 0 FAIL;
+  `score_real.py` diff vs rA14 only au5 channel 1,240 -> 1,291 tune DRGARE cells (PASS), jp54
+  EMPTY-OK 0, gr5 43 INSUFFICIENT, gr5v6 78 PASS, balad 8,496 PASS; bank/pit/wall identical;
+  mutation set 11/11. Closed F17 rule `S233_rA5` PASS, battery rows equal `F17_rA14`.
+- Independent critic rA5 (`F18/critic_r5/CRITIC_REPORT_rA5.md`): ACCEPT_PARTIAL, reproduces all
+  claimed numbers from a copy, no leakage, open bar byte-exact, dx60 sounding failure closed
+  honestly with vector scale; recommends replacing v12 as working research prototype. Preconditions
+  fixed/recorded in `F18/rA/RESULTS.md` and `S226/session3/LEDGER.md`: generic route coupling
+  dependency stated with counterfactual (us5balae 28,795-cell blob corridor_ok/flank 0.880 passes
+  but blocked only by `not dep_ch.any()`; adding its ~26.4k extra cells drops 10-chart corrected
+  precision to ~0.27-0.29; au5has01 9,669-cell blob flank 0.928 blocked only by `s_snd/dx 4.5<10`);
+  flank threshold 0.85 sits between kept 0.912 and rejected 0.820 (margin +0.06/-0.03); generic
+  envelope untrimmed (P-ch3), `df_ch>=1.0 m` absolute floor, generic dx untested beyond 60;
+  sounding route n=1 positive with inherited 3.75*vec constant (accept window 2.5-4.0, near upper
+  edge); manifest/tune_eval path resolution fixed to scratch-relative local paths; mutation
+  artifact and orchestrator tune/closed outputs saved.
+
+**Public source.** IHO S-57 FAIRWY/DRGARE; S-101 Fairway/DredgedArea; `tmp/fairway-study/REPORT.md`;
+project `DECISIONS.md` 2026-12-19 (#226 v12) and 2026-12-20 earlier #233 entries;
+`docs/GEOMORPH_PRINCIPLES.md` P-ch1..P-ch4.
+
+**Rollback.** Restore `tools/run_battery.py --classifier` default to
+`tmp/landform-experiment/F17/rA14/prototype.py` (v12, sha `ac56c08a...`) and treat
+`F18/rA/prototype.py` as non-default candidate; product default remains `tension` (#161).
