@@ -28,9 +28,9 @@ default is `tension` (#170/#172) until a replacement passes #161.
 
 ## Landform track (#226 owns it)
 
-#219, #220, #221 (method digest, testbed, sweep), #226 (brief), #233 (channel classifier vs FAIRWY/DRGARE
-real-chart evidence; `tmp/fairway-study/REPORT.md`), #234 (v12 channel limits, context decoupling, pit edge
-cases, non-circular real screen). The branch `t/225-chart-signal` holds three
+#219, #220, #221 (method digest, testbed, sweep), #226 (brief), #233 (retune the channel classifier on
+FAIRWY/DRGARE features whose depth step coincides with the object; `tmp/fairway-study/REPORT.md`), #234
+(v12 channel limits, context decoupling, pit edge cases, non-circular real screen). The branch `t/225-chart-signal` holds three
 commits not on `master` (paths E/F/G, 2026-12-15) with no ticket file.
 
 ## Stage 5 / 6 (unblocked since 2026-12-14, not started)

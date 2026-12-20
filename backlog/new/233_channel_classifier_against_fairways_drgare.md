@@ -1,19 +1,20 @@
-# 233 — Evaluate the channel classifier against fairway and dredged-area geometry (FAIRWY/DRGARE)
+# 233 — Tune the channel classifier on fairway/DRGARE charts where the depth step is real
 
 - Stage: 4 product surface (research; landform track)
 - Module: GEOMORPH / lab region classifier and tools
 - Depends on: #226 (classifier research); `tmp/fairway-study/REPORT.md` (2026-12-19 fairway study);
   IHO S-57 / S-101 fairway and dredged-area encodings
 - Filed: 2026-12-19 (author request after the fairway chart study)
+- Revised: 2026-12-20 (author: if the depth change coincides with the fairway/DRGARE object, retune
+  the classifier on those data)
 - Complexity: medium
 
 ## Question
 
-Does the chart region classifier's `channel` mask agree with explicit ENC channel evidence — `FAIRWY`
-polygons, `DRGARE` dredged areas with maintained depth `DRVAL1`, and `NAVLNE`/`RECTRC` lines — on real
-charts where such objects exist? Does it find the dredged trough, does it avoid claiming bed outside a
-marked fairway where a fairway is present, and can these chart-authored objects serve as an independent
-real-chart channel reference (unlike the aggregate/circular `score_real.py`)?
+On real charts, where a `FAIRWY` or `DRGARE` object coincides with a measured depth step (the
+encoded channel/dredged bed is deeper than its flanks), use those objects and that depth evidence
+to retune the research channel classifier so that it finds the same corridors. Where the object
+has no depth step, do not treat it as a channel label.
 
 ## What the 2026-12-19 fairway study found (evidence, not orders)
 
@@ -25,11 +26,16 @@ and the scratch scripts.
   has Fairway surface, FairwaySystem aggregation, DredgedArea surface, RecommendedTrack/NavigationLine
   curves. A fairway is often encoded jointly as a `FAIRWY` polygon + nested `DRGARE` strips with
   maintained depth + `RECTRC`/`NAVLNE` centerlines; it is not necessarily a single polyline. No free
-  official St Petersburg / Russian ENC cell was found online, and no RU cell exists in allowed local
-  data, so St Petersburg is untestable with current data.
-- **Local inventory.** On 21 allowed `data/enc/crossband` cells (blind reserve `AU5HIN01`, `JP34NC8G`,
-  `NO5D1311` excluded; row added to `BLIND_ACCESS.md`): 30 `FAIRWY` polygons in 6 charts, 58 `DRGARE`
-  polygons in 10 charts, 45 `NAVLNE` + 41 `RECTRC` lines. All `FAIRWY` and `DRGARE` are areas; `DRGARE`
+  official St Petersburg / Russian ENC cell was found online at the time of the study. On
+  2026-12-19 three St Petersburg cells were added to `data/enc/crossband` from the local `winhome`
+  chart store (`H:\Serg\Trs\ENC_ROOT`): `8T62BD06`, `RU5NTL01`, `8T62B201` (journal:
+  `tmp/landform-experiment/heldout/BLIND_ACCESS.md`; addendum in `tmp/fairway-study/REPORT.md`).
+  `RU5NTL01` carries 2 `FAIRWY` polygons and shows FAIRWY-only centre-vs-flank contrast of
+  +1.8..+3.1 m on `Korabel'nyy Channel`; the three cells carry no `DRGARE`. St Petersburg is now
+  testable for FAIRWY geometry, not yet for DRGARE.
+- **Local inventory.** On 24 allowed `data/enc/crossband` cells (blind reserve `AU5HIN01`, `JP34NC8G`,
+  `NO5D1311` excluded; row added to `BLIND_ACCESS.md`): 32 `FAIRWY` polygons in 7 charts, 58 `DRGARE`
+  polygons in 10 charts, 68 `NAVLNE` + 94 `RECTRC` lines. All `FAIRWY` and `DRGARE` are areas; `DRGARE`
   median length 1.6 km, width 83 m, elongation 13.1; a few are short/wide basin-like. Most `FAIRWY`
   polygons have no `DRVAL1`; their depth sits in nested `DRGARE` and/or is omitted.
 - **Soundings are suppressed inside dredged/fairway areas.** For example 0 chart soundings inside all
@@ -45,40 +51,81 @@ and the scratch scripts.
   Controls: 203 random open-water lines give median 0.00 m and fraction 0.00.
 - **Study verdict.** Hypothesis supported for explicitly encoded dredged channels (`DRGARE` `DRVAL1`) and
   for `FAIRWY` backed by nested `DRGARE`; not testable for bare `FAIRWY` or `NAVLNE`/`RECTRC` lines alone.
+- **First RU/St Petersburg classifier check (2026-12-19).** On `RU5NTL01` (dx=30 m), the rA14 channel
+  mask against `FAIRWY` polygons gives precision 0.07, recall 0.12, IoU 0.05. Control `US5BALAD`
+  (dx=25 m) gives precision 0.46, recall 1.00, IoU 0.46. The classifier does not find the St Petersburg
+  fairway. Scratch script: `tmp/landform-experiment/heldout/real_spb/score_ru5ntl01.py`.
 
 ## Why it matters
 
-The closed synthetic battery has truth masks; `score_real.py` is aggregate, partly circular and has no
-spatial channel-reference term. `FAIRWY`/`DRGARE` are public chart-authored channel geometry and maintained
-depth on real charts, available on a subset of charts. Alignment or disagreement with them would give an
-independent real-chart check of channel recall/precision and a possible external audit instrument, or
-expose a real-chart failure mode that prevents claiming real-chart channel performance.
+The closed synthetic battery has truth masks; real-chart channel recall still has no chart-authored
+training target. The 2026-12-19 study already showed that the depth step is real on a subset of
+objects: `DRGARE` `DRVAL1` vs flanks, `FAIRWY` backed by nested `DRGARE`, and on `RU5NTL01` the
+bare `FAIRWY` of `Korabel'nyy Channel`. v12 currently misses that St Petersburg fairway
+(precision 0.07, recall 0.12, IoU 0.05). The author's instruction is to use the coinciding cases
+as tuning data for the classifier, not only as a pass/fail audit.
 
 ## Useful answer
 
-- Identify which allowed charts/features provide a reliable reference: `FAIRWY` polygons with nested
-  `DRGARE`, `DRGARE` `DRVAL1` polygons, and where lines are informative. Do not use soundings inside
-  `DRGARE`/`FAIRWY` as truth; use polygon geometry, maintained `DRVAL1`, and flank `DEPARE`/soundings.
-- Measure on the current research prototype and, if useful, the v11 baseline, per feature/chart:
-  overlap of the predicted channel mask with `FAIRWY`/`DRGARE` (area fractions, IoU/precision/recall),
-  whether predicted channel crosses outside a marked fairway, center-vs-flank depth using `DRVAL1` and
-  flank `DEPARE`, sensitivity to chart scale and feature type, and behaviour on bare `FAIRWY`/lines where
-  no depth attribute exists.
-- Decide what the evidence may claim: supporting evidence vs independent reference, whether fairway
-  geometry should enter the closed battery or stay an external audit, and which charts remain
-  uncontaminated blind candidates. Journal any new chart access in
-  `tmp/landform-experiment/heldout/BLIND_ACCESS.md` before viewing.
-- Any candidate change follows the research loop: written rule before candidate, open/closed separation,
-  independent critic, and no tuning to these charts. No product default change from this ticket alone.
+- Split the inventory into two sets, per feature: **tune** where the depth step coincides with the
+  object; **do not label** where it does not (`DRGARE` not deeper than flanks, bare `FAIRWY` or
+  `NAVLNE`/`RECTRC` with no depth contrast, berth/basin `DRGARE`). Record the split before any
+  classifier change.
+- On the tune set, measure v12 (and v11 as rollback) overlap with the polygons, then retune the
+  channel detector so those corridors are found. Soundings inside `DRGARE`/`FAIRWY` are suppressed;
+  the depth evidence is maintained `DRVAL1` / flank `DEPARE` and soundings, plus the measured
+  centre-vs-flank step where soundings exist (as on `RU5NTL01`).
+- After retuning, report overlap on the same tune set and whether the F17 closed synthetic rule
+  and pit/bank floors still hold. Charts used for tuning are spent as a later blind reserve.
+- Any candidate change follows the research loop: written rule before candidate, open/closed
+  separation, independent critic. No product default change from this ticket alone.
 
 ## Constraints and traps
 
 - Blind reserve `AU5HIN01`, `JP34NC8G`, `NO5D1311` and `heldout/` stay forbidden unless a journal row
-  precedes access. The 21 allowed local crossband cells were already inspected for the separate 2026-12-19
-  fairway study, so they are not a future blind reserve for the classifier.
-- A `DRGARE` can be a berth, turning basin or canal, not only a fairway; `FAIRWY` without `DRGARE`/
-  `DRVAL1` may carry no depth evidence.
+  precedes access. The allowed local crossband cells, including the three St Petersburg cells, are
+  tune/dev data for this ticket after the 2026-12-19/20 inspections; they are not a future blind
+  reserve for the classifier.
+- A `DRGARE` can be a berth, turning basin or canal, not only a fairway; `FAIRWY` without a measured
+  depth step is not a channel label.
 - Soundings are suppressed inside dredged/fairway areas; use maintained `DRVAL1` vs flanks and do not
-  build a circular depth metric.
+  build a circular depth metric. Tune only on features where that depth step is already measured.
 - Clean room: public charts and standards only; cite sources; no resampling or smoothing of real chart
   geometry (AGENTS.md).
+
+## Session 226-3 result (2026-12-20)
+
+Written split (`tmp/landform-experiment/S226/session3/tune_split.json`, re-measured from source,
+matches the 2026-12-19 study to 0.000 m): 90 area features on the 24 allowed cells -> **39 tune
+(36 DRGARE + 3 FAIRWY), 51 do-not-label**. Nine exported tune charts cover 34 features; AU439145
+(4 DRGARE) and NO3B1208 (1 FAIRWY) were not exported (`regions_bench` did not finish in 21 min on
+AU439145's 240k contour segments).
+
+Baseline v12 on the 9 charts: pooled recall 0.21, precision 0.38, IoU 0.15; `us5balad` 1.00/0.46,
+`ru5ntl01` 0.11/0.07 (`Korabel'nyy` 1698 0.00), six charts zero.
+
+Candidate rA2 (`tmp/landform-experiment/F18/rA/prototype.py`, sha256 `b1d2241c...`) is a clean
+partial candidate, **not promoted**:
+- exact-depth chart DEPARE (DRGARE `zmin == zmax`) accepted only with elongation >=2, non-degenerate
+  ring spread (>1% `z_rng`), scale-relative flank step (>2% `z_rng` and >25% spread), 8-sector
+  both-flank test, skeleton proximity <=2.8*max(s_snd,2dx);
+- local sparse-chart corridor (`wet & df_ch>0 & p1_chord_dev<1 & parallel_deg>45`, connected,
+  `corridor_ok` and `flank_score>=0.5`) when no exact DEPARE accepted on a `real_enc` chart.
+- Tune: pooled recall **0.40** (7,719/19,079; target 0.60 not met), precision 0.53, IoU 0.35;
+  median feature recall ~1.0; 31/34 features nonzero; no-label DRGARE 200 cells unchanged
+  (au5has01 394/395 baseline only). `ru5ntl01` 1698 recall 0.56 / precision 0.23 (v12 0.00/0.07),
+  1697 0.74. `au5cpt01 139` and `jp54monc 220` rejected (step ratios 0.07/0.15 vs no-label
+  reject zone 0.16-0.17); `jp54monc` zero overlap.
+- Open regression: `score_real.py` diff vs rA14 only `au5` channel 1,240 -> 1,291 tune cells (PASS);
+  `jp54` EMPTY-OK 0, `gr5` 43 INSUFFICIENT, `gr5v6` 78 PASS, `balad` 8,496 PASS; bank/pit/wall
+  identical; synthetic 38/44 byte-identical; controls 40 PASS; mutation set 11/11. Closed F17 rule
+  `S233_rA2` PASS, battery rows identical to `F17_rA14`.
+- Critic rA2 ACCEPT_PARTIAL (`F18/critic_r2/CRITIC_REPORT_rA2.md`): no leakage; limits: no interior
+  TIN anomaly check on exact-DEPARE adoption (fabricated exact DEPARE on silent terrain accepted),
+  gated-copy recalls on 4 charts are not discovery, corridor rule n=1 positive, P-ch3 union after
+  repair, `real_enc` threshold near jp54 export coverage.
+
+v12 remains the research prototype (`F17/rA14/prototype.py`); product default `tension` and `src/`
+unchanged. Next checks: sounding-station flank evidence for `au5cpt01 139` and `jp54monc 220`; an
+interior-anomaly term and a fresh closed reserve before any exact-DEPARE adoption; corridor-rule
+transfer on a second sparse chart.

@@ -41,10 +41,11 @@ without losing the v12 closed-rule gains, and what is the resulting honest trans
 5. **Threshold sensitivity.** Leave-one-chart-out sensitivity of `CH_MARGIN_FRAC` (0.11),
    `CH_PROFILE_STRONG_FRAC`/`RESCUE_FRAC`/`PAR_FRAC`, `CH_GAP_K`, `CH_NEAR_K`; the open evidence shows
    several were adjusted until the bundle netted to zero. Report spread not just default.
-6. **Fairway/DRGARE real-chart check (#233).** `DRGARE` `DRVAL1` vs flank soundings is +1.32..+2.25 m
-   median (46-50/58 features positive), `FAIRWY` with nested `DRGARE` 7/8 positive; soundings are
-   suppressed inside `DRGARE`/`FAIRWY`, so use polygon geometry/maintained depth and flank comparisons,
-   not sounding center-vs-flank. No RU/St Petersburg chart is available.
+6. **Fairway/DRGARE retune (#233).** `DRGARE` `DRVAL1` vs flank soundings is +1.32..+2.25 m
+   median (46-50/58 features positive), `FAIRWY` with nested `DRGARE` 7/8 positive; on `RU5NTL01`
+   bare `FAIRWY` also shows a centre-vs-flank step. Soundings are suppressed inside `DRGARE`/`FAIRWY`,
+   so use polygon geometry/maintained depth and flank comparisons, not sounding center-vs-flank as
+   the only test. Author 2026-12-20: retune the classifier on features where the depth step coincides.
 
 ## Useful answer
 

@@ -3683,3 +3683,59 @@ Evidence in `backlog/glm/227/REPORT.md`; remaining measurement in #235. The pair
 (a `corpus/holdout.txt` row) has been measured with these flags and cannot serve as their blind judge.
 
 **Rollback.** Flags off; no default changes.
+
+## 2026-12-20 — #233: fairway/DRGARE tune split; rA2 partial channel candidate not promoted
+
+**Decision.** The 24 allowed `data/enc/crossband` cells were re-measured for FAIRWY/DRGARE depth
+steps; the written split (`S226/session3/tune_split.json`) is 39 tune (36 DRGARE + 3 FAIRWY) and
+51 do-not-label of 90 area features. The research channel candidate rA2
+(`tmp/landform-experiment/F18/rA/prototype.py`, sha256 `b1d2241c...`) is **not promoted**: v12
+(`F17/rA14/prototype.py`, sha256 `ac56c08a...`) remains the research prototype and `tools/run_battery.py`
+default; the product default `tension` and `src/` are unchanged. No product default change from #233.
+
+**Rule (written before candidates).** DRGARE tune: elongation >=3, n>=5, median(DRVAL1 - mean flank
+sounding) > 0 and frac(centre deeper than both flanks) >= 0.5 at 200 m. Bare FAIRWY tune: same
+sounding step criterion; FAIRWY containers with >=50% stations in DRGARE are scored by their nested
+DRGARE labels. The 9 exported tune charts cover 34 features; AU439145 (4 DRGARE) and NO3B1208
+(1 FAIRWY) were not exported (`regions_bench` did not finish in 21 min on AU439145's 240k contour
+segments). Candidate acceptance: open regression bar + closed F17 rule and mutation set 11/11 intact;
+tune pooled recall >=0.60, median feature recall >=0.50, every tune chart nonzero, `ru5ntl01` 1698
+recall >=0.50 with precision >=0.10, `us5balad` recall 1.00, no-label DRGARE cells <= baseline 200.
+
+**Evidence (open tune set 9 charts; harness `S233_rA2`; `F18/rA/tune/runs/rA2_tune.txt`).**
+- v12 baseline: pooled recall 0.21, precision 0.38, IoU 0.15; `us5balad` 1.00/0.46; `ru5ntl01`
+  0.11/0.07 (`Korabel'nyy` 1698 recall 0.00); six charts zero overlap.
+- rA1 (rejected): chart exact-depth DEPARE (DRGARE `zmin == zmax`) acceptance with zero-spread
+  degeneracy and a dense-sounding envelope; open `score_real.py` `jp54` 95,981 cells, `gr5` 20,485
+  FAIL; closed F17 real floor FAIL; critic REJECT (copies same chart polygon as truth, no P-ch2,
+  envelope flood).
+- rA2: envelope removed; exact-depth DEPARE acceptance requires elongation >=2, non-degenerate ring
+  spread (>1% `z_rng`), scale-relative flank step (>2% `z_rng` and >25% spread), 8-sector both-flank
+  opposing test and skeleton proximity <=2.8*max(s_snd,2dx); when no exact DEPARE is accepted on a
+  `real_enc` chart, local sparse-chart corridor components `wet & df_ch>0 & p1_chord_dev<1 &
+  parallel_deg>45` kept only if `corridor_ok` and `flank_score>=0.5`. Result: pooled recall 0.40
+  (7,719/19,079), precision 0.53, IoU 0.35; median feature recall ~1.0; 31/34 features nonzero;
+  `ru5ntl01` 1698 0.56 recall / 0.23 precision, 1697 0.74; `au5cpt01 139` and `jp54monc 220`
+  rejected honestly (step ratios 0.07/0.15 inside the no-label reject zone 0.16-0.17); no-label
+  DRGARE predicted cells 200 unchanged (au5has01 394/395 baseline only). `jp54monc` zero; pooled
+  target 0.60 not met.
+- Open regression: `score_real.py` diff vs rA14 only `au5` channel 1,240 -> 1,291 (tune DRGARE
+  396/397 added, PASS); `jp54` EMPTY-OK 0, `gr5` 43 INSUFFICIENT, `gr5v6` 78 PASS, `balad` 8,496
+  PASS; bank/pit/wall identical; synthetic 38/44 byte-identical; controls 40 PASS; mutation 11/11.
+- Closed F17 rule (`S233_rA2`): all four classes PASS, battery rows identical to `F17_rA14`.
+- Independent critic rA2 (`F18/critic_r2/CRITIC_REPORT_rA2.md`): ACCEPT_PARTIAL, no leakage,
+  reproduces the claims. Limits: exact-DEPARE acceptance corroborates record-vs-flank + shape with
+  no interior TIN anomaly check (fabricated exact DEPARE on silent terrain accepted); gated-copy
+  recalls on 4 charts measure the accept decision (only `ru5ntl01` is terrain discovery); sector/step
+  tests are not independently binding on the open set; local corridor rule n=1 positive with ad-hoc
+  `not dep_ch.any()` coupling; P-ch3 dep_ch/corridor unioned after `channel_repair`; `real_enc`
+  threshold near jp54 export coverage.
+
+**Public source.** IHO S-57 (FAIRWY, DRGARE with DRVAL1/DRVAL2) and S-101 (Fairway/FairwaySystem,
+DredgedArea); `tmp/fairway-study/REPORT.md`; project `DECISIONS.md` 2026-12-19 (#226 v12) and
+`docs/GEOMORPH_PRINCIPLES.md` channel P-ch1..P-ch4. Chart exact-depth DEPARE is the sparse-chart
+encoding of S-57 DRGARE (`tools/enc_to_chart.py`).
+
+**Rollback / next.** No default to roll back. If exact-DEPARE acceptance is proposed for adoption,
+first add an interior-anomaly or sounding-station flank test and run it on a new closed reserve;
+sounding-station flank evidence is the next check for `au5cpt01 139` and `jp54monc 220`.

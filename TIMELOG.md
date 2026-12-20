@@ -659,3 +659,20 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
   quota ran out mid-run (another session) and the agent cleared its own caches in `/tmp`.
 - Main takeaway in plain words: after the #227 run ate its budget, a closed task with a fixed run list, logs to
   files and a stop condition finished in one pass. The answer is negative: the cap does not improve QP shape.
+
+## 2026-12-20 — #226 session 3 / #233: fairway/DRGARE tune split and rA2 partial channel candidate
+
+- Time: 2026-12-20 02:15–04:20 MSK (orchestrator); executor rA 31m56s (rA1) + 14m (rA2); critics rA1 ~17m, rA2 ~12m.
+- Iterations: 1 written split/re-measure over 24 allowed cells (90 features, 39 tune / 51 no-label); 2 executor
+  candidates (rA1 rejected, rA2 partial) and 2 independent critic reports (REJECT / ACCEPT_PARTIAL).
+- What was done: `S226/session3/` instruments (recheck, split, overlap scorer, stage diagnosis, tune manifest);
+  F18/rA executor scratch with open tune charts/TSVs/masks; rA2 exact-DEPARE flank-correlated gate + local
+  sparse-chart corridor; closed rule `S233_rA2` PASS and mutation set 11/11; docs updated (`STATUS.md`,
+  `DECISIONS.md`, #233).
+- Where we got stuck / unexpected: rA1's tune recall 1.00 was polygon copying (truth = chart DEPARE rasters)
+  plus a dense-sounding envelope that flooded open jp54/gr5 and failed closed real floors; two huge sheets
+  (AU439145, NO3B1208) could not be exported (`regions_bench` >21 min); the honest rA2 gate family tops out
+  at pooled recall 0.40 because the two missed weak DRGARE sit inside the no-label reject zone.
+- Main takeaway in plain words: maintained-depth DRGARE areas can be accepted only as flank-corroborated
+  chart records, not as discovered corridors; the one genuine terrain discovery is the bare St Petersburg
+  fairway (recall 0.56, precision 0.23) via local corridor extraction. rA2 is not promoted; v12 stays.
