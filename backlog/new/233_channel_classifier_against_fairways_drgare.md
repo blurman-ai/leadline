@@ -129,3 +129,40 @@ v12 remains the research prototype (`F17/rA14/prototype.py`); product default `t
 unchanged. Next checks: sounding-station flank evidence for `au5cpt01 139` and `jp54monc 220`; an
 interior-anomaly term and a fresh closed reserve before any exact-DEPARE adoption; corridor-rule
 transfer on a second sparse chart.
+
+## Follow-up rA3/rA4 (2026-12-20)
+
+- **Split correction before rA3:** AU5CPT01 DRGARE 139 is a wide irregular dredged area/basin
+  (1.06-1.08 km^2; raster PCA aspect 1.83; `corridor_ok` False, width profile 2.06/0.55), so it is
+  do-not-label under the berth/basin clause (`SPLIT_CORRECTION_139.md`). Corrected split: 38 tune
+  globally; 33 tune features / 8,441 cells on the 9 exported charts. Original split remains
+  reported unchanged.
+- **rA3/rA4 candidate** (`F18/rA/prototype.py` = `prototype_233_rA4_final.py`, sha256
+  `569c5357...`): adds `_sounding_flank_route` — for corridor-shaped exact-depth DEPARE polygons,
+  chart soundings at perpendicular flank stations of the medial-axis spine, offset 3.75*half-width,
+  R=max(2*half-width,dx), IDW k=4; >=5 pairs, non-degenerate spread >1% `z_rng`, frac center deeper
+  than BOTH flanks >=0.5, median gap >1% `z_rng` and >20% spread. rA4 filters non-finite sounding
+  depths (NaN fake control 0), fixes docstring/dead `s_snd`, adds offset/R/dx sensitivity and no
+  retuning.
+- **Tune result rA4:** original split recall 0.43 / precision 0.55 / IoU 0.32 (no-label DRGARE 200);
+  corrected corridor split recall 0.97 / precision 0.55 / IoU 0.54, median feature recall 1.00,
+  every chart nonzero; `jp54monc` 220 490/490 via sounding route; `us5balad` 1.00; `ru5ntl01`
+  1698 0.56/0.23, 1697 0.74. Route census: gated-copy 3,984 / baseline-path 3,918 / discovered 307.
+- **Validation:** synthetic 38/44 byte-identical; controls 40 PASS; `score_real.py` diff vs rA14
+  only au5 channel 1,240 -> 1,291 (PASS); mutation set 11/11; closed F17 rule `S233_rA4` PASS,
+  rows identical to `F17_rA14`. Critic rA3 ACCEPT_PARTIAL: no leakage, exact reproduction, **do not
+  replace v12**.
+- **Extended chart:** NO3B1208 exported (FAIRWY 345, 11,443 cells at dx 60): rA4 388 cells / 379
+  overlap (precision 0.977, recall 0.033, same as v12/rA2); including it would lower corrected
+  pooled recall to ~0.43. AU439145 export did not finish (>40 min).
+- **Limits:** exact-DEPARE adoption is record-vs-flank corroboration without interior TIN anomaly
+  check (fabricated record on silent terrain accepted); corrected PASS is 9-chart manifest-scoped;
+  `corridor_ok` gates both label eligibility and acceptance (partly definitional); sounding route
+  has n=1 positive with offset window 3.0-4.5 half-widths (3.75 mid-window), rejects R<1.0*hw and
+  dx=60 (half-width quantizes to 120 m, gap/spread fails); P-ch3 union after `channel_repair`;
+  ring=2dx; `real_enc` threshold window-dependent.
+
+rA4 remains not promoted (v12 = `F17/rA14/prototype.py`; product default `tension`; no `src/`
+change). Next: interior/depth-attribute validation or polygon-derived half-width robust to dx=60
+plus a fresh closed reserve; second positive sparse chart for the local corridor rule; full
+11-chart split if AU439145 is ever exported.

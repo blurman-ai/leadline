@@ -3739,3 +3739,62 @@ encoding of S-57 DRGARE (`tools/enc_to_chart.py`).
 **Rollback / next.** No default to roll back. If exact-DEPARE acceptance is proposed for adoption,
 first add an interior-anomaly or sounding-station flank test and run it on a new closed reserve;
 sounding-station flank evidence is the next check for `au5cpt01 139` and `jp54monc 220`.
+
+## 2026-12-20 — #233 follow-up: corridor-valid split correction, sounding-station rA4 candidate (not promoted)
+
+**Decision.** The #233 tune split was corrected before the rA3 candidate: AU5CPT01 DRGARE 139 is a
+wide irregular dredged area/basin (area 1.06-1.08 km^2, raster PCA axial ratio 1.83, `corridor_ok`
+False, width profile 2.06/0.55), not a P-ch1 corridor, so it is **do-not-label** under the ticket's
+berth/basin exclusion. Corrected split: 38 tune globally (35 DRGARE + 3 FAIRWY), 52 do-not-label;
+on the 9 exported tune charts 33 tune features / 8,441 cells (original 39/51 and 34/19,079 remain
+reported unchanged). The rA4 candidate (`F18/rA/prototype.py` = `prototype_233_rA4_final.py`,
+sha256 `569c53577b7763b43129cbb1319326e580fa694085884a2d373ab770134c1128`) is **not promoted**:
+v12 (`F17/rA14/prototype.py`, sha256 `ac56c08a...`) remains the research prototype and
+`tools/run_battery.py` default; product default `tension` and `src/` unchanged.
+
+**Change.** rA3 adds a chart-sounding flank-station route to exact-depth DEPARE acceptance
+(`_sounding_flank_route`): for corridor-shaped polygons only (`corridor_ok` on bbox), chart
+soundings are sampled by IDW k=4 at perpendicular flank stations of the medial-axis spine, offset
+3.75*measured half-width with R=max(2*half-width,dx); requires >=5 pairs, non-degenerate flank spread
+>1% `z_rng`, frac(center maintained depth deeper than BOTH flanks) >=0.5, median gap >1% `z_rng` and
+>20% spread. rA4 filters non-finite sounding coordinates/depths before IDW (unknown -> refuse;
+standing `ctrl_nan_flank_flat_field` PASS), aligns the docstring with the code and removes dead
+`s_snd`; no thresholds retuned, behavior identical on the 9 charts.
+
+**Evidence (open data; `S233_rA4`; `F18/rA/RESULTS.md`, `rA4_sensitivity.txt`).**
+- Original-split 9-chart tune: pooled recall 0.43 (8,209/19,079), precision 0.55, IoU 0.32,
+  no-label DRGARE 200 (baseline au5has01 394/395 only; 139 zero). Corrected corridor split
+  (33 features / 8,441 cells): recall 0.97, precision 0.55, IoU 0.54, per-feature median recall
+  1.00, every tune chart nonzero; `jp54monc` DRGARE 220 490/490 via sounding route (nSt 50, frac
+  0.92, gap/z 0.021, spread/z 0.07); `us5balad` 1.00; `ru5ntl01` FAIRWY 1698 0.56 recall / 0.23
+  precision (v12 0.00/0.07), 1697 0.74. Route census of the 8,209 overlap cells: gated-copy 3,984,
+  baseline-path 3,918, discovered 307 (ru5ntl01 only).
+- Controls: flat-TIN exact DEPARE, flat sounding field, one-flank-deeper and NaN-flank fakes all
+  accepted=0; all 17 no-label DRGARE acc=0 (139 rejected by shape/corridor). Open regression:
+  synthetic 38/44 byte-identical to rA14; `diag_f17` controls 40 PASS; `score_real.py` diff vs rA14
+  only au5 channel 1,240 -> 1,291 tune cells (PASS); `jp54` EMPTY-OK 0, `gr5` 43 INSUFFICIENT,
+  `gr5v6` 78 PASS, `balad` 8,496 PASS; bank/pit/wall identical; mutation set 11/11; closed F17 rule
+  `S233_rA4` PASS with battery rows identical to `F17_rA14`.
+- Extended check: NO3B1208 exported (FAIRWY 345, 11,443 cells at dx 60); rA4 gives 388 channel
+  cells / 379 overlap (precision 0.977, recall 0.033, same as v12/rA2). Adding it to the corrected
+  split lowers pooled corrected recall to ~0.43. AU439145 export did not finish (>40 min on 240k
+  contour segments).
+- Critic rA3/rA4 (`F18/critic_r3/CRITIC_REPORT_rA3.md`): ACCEPT_PARTIAL, no leakage, exact
+  reproduction; must not replace v12. Limits: exact-DEPARE route is flank-corroborated record
+  adoption with no interior TIN anomaly check (fabricated exact DEPARE on silent terrain accepted);
+  corrected PASS is 9-chart manifest-scoped; `corridor_ok` gates both label eligibility and route
+  acceptance (partly definitional); sounding route has one positive with offset window 3.0-4.5
+  half-widths calibrated on it, rejects at R<1.0*hw and at dx=60 (half-width quantizes to 120 m,
+  gap/spread fails); P-ch3 exact DEPARE/local corridor are unioned after `channel_repair`;
+  ring=2dx; `real_enc` coverage threshold is window-dependent.
+
+**Public source.** IHO S-57 FAIRWY/DRGARE (`DRVAL1`/`DRVAL2`) and S-101 Fairway/DredgedArea;
+`tmp/fairway-study/REPORT.md`; project `DECISIONS.md` 2026-12-19 (#226 v12), 2026-12-20 (#233 rA2);
+`docs/GEOMORPH_PRINCIPLES.md` P-ch1..P-ch4. Chart exact-depth DEPARE is the sparse-chart encoding
+of S-57 DRGARE (`tools/enc_to_chart.py`).
+
+**Rollback / next.** No default to roll back. Before any adoption of the exact-DEPARE route, add an
+interior/depth-attribute validation or polygon-derived half-width metric that survives dx=60, and
+test on a fresh closed reserve; the local sparse-chart corridor rule needs a second positive sparse
+chart beyond `ru5ntl01`. The two raw 2026-12-20 entries remain above as session history; this entry
+records the final rA4 state.

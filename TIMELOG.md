@@ -676,3 +676,19 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - Main takeaway in plain words: maintained-depth DRGARE areas can be accepted only as flank-corroborated
   chart records, not as discovered corridors; the one genuine terrain discovery is the bare St Petersburg
   fairway (recall 0.56, precision 0.23) via local corridor extraction. rA2 is not promoted; v12 stays.
+
+## 2026-12-20 (later) — #233 follow-up: split correction, sounding-station rA3/rA4, NO3B1208
+
+- Time: 2026-12-20 ~11:00–11:50 MSK; executor rA3 20m, rA4 10m; critic rA3 ~12m; exports NO3B1208 18m, AU439145 >40m (unfinished).
+- Iterations: 2 (rA3 sounding-station both-flank route; rA4 NaN hardening/docstring/sensitivity).
+- What was done: corrected split for wide basin AU5CPT01 139 (corridor_ok False -> do-not-label); added
+  `_sounding_flank_route` recovering JP54MONC 220 with all no-label DRGARE rejected; NaN filter + fake
+  controls; offset/R/dx sensitivity; exported NO3B1208 (rA4 recall 0.033, same as v12); orchestrator
+  reran tune_eval, closed F17 rule `S233_rA4` PASS and mutation 11/11.
+- Where stuck / unexpected: corrected PASS is 9-chart manifest-scoped — NO3B1208 lowers pooled corrected
+  recall to ~0.43; sounding route has one positive with offset window calibrated on it and rejects at
+  dx=60; exact-DEPARE acceptance remains record adoption (no interior anomaly check); AU439145 export
+  still did not finish.
+- Main takeaway: rA4 is a clean non-promoted partial candidate (corrected split 0.97 recall, open and
+  closed bars pass); v12 remains research prototype; next needs interior/depth-attribute validation or
+  polygon-derived half-width at dx=60 and a second positive sparse chart.

@@ -27,8 +27,9 @@ regular seeding with ODT relocation and one global tensioned-biharmonic solve, t
 - Code and literature map: [ALGO_WIKI](docs/ALGO_WIKI.md#relaxation-normals-and-placement--state-and-literature-map-2026-12-18).
 
 **Running.** #227 — GLM idle run (`.worktrees/glm-227`). #226 — landform classifier, multi-role bb
-child sessions; latest delta (2026-12-20, #233) is below. Open channel follow-ups: #234 (v12
-limits/context/edge cases; #233 tune split and partial rA2 candidate recorded there and in #233).
+child sessions; latest delta (2026-12-20, #233 rA4) is below. Open channel follow-ups: #234 (v12
+limits/context/edge cases; #233 tune split, corridor-valid correction and non-promoted rA4 partial
+candidate recorded there and in #233).
 
 **Queue.** [backlog/QUEUE.md](backlog/QUEUE.md) is the one current queue (triaged 2026-12-18: 41 → 21 tickets
 in `new/`, `wip/` empty).
@@ -114,49 +115,73 @@ Multi-role research (orchestrator + bb child executor/critic roles; record `DECI
 5. Threshold leave-one-chart-out sensitivity of `CH_MARGIN_FRAC`, profile fractions, gap/near constants.
 6. Existing #226 limits remain: bank FPs 20 on fresh, unclosed truth objects unscored, hidden real-chart
    channel recall has no truth/reference. #233 (2026-12-20) split 90 area features on 24 allowed cells
-   into 39 tune (36 DRGARE + 3 FAIRWY) and 51 do-not-label; rA2 is a not-promoted partial candidate
-   (open regression + closed F17 rule pass, pooled tune recall 0.40 < 0.60, `jp54monc` 0). Its
-   exact-DEPARE route is flank-corroborated record adoption without an interior anomaly check; only
-   `ru5ntl01` bare FAIRWY (0.56 recall, 0.23 precision) is terrain discovery. Next checks are in #233.
+   into 39 tune (36 DRGARE + 3 FAIRWY) and 51 do-not-label; follow-up reclassified wide basin
+   AU5CPT01 139 to do-not-label (corrected tune 38 globally; 33 features / 8,441 cells on the 9
+   exported charts). rA4 (`F18/rA/prototype.py`, sha256 `569c5357...`) is a not-promoted partial
+   candidate: open regression and closed F17 rule pass; original-split pooled recall 0.43, corrected
+   split 0.97/0.55/0.54; no-label DRGARE 200 unchanged. Exact-DEPARE route is flank-corroborated
+   record adoption without an interior anomaly check; sounding route has one positive (`jp54monc 220`)
+   with offset window calibrated on it and rejects at dx=60; NO3B1208 exported gives rA4 recall 0.033
+   (388 cells), so adding it collapses corrected pooled recall to ~0.43. Only `ru5ntl01` bare FAIRWY
+   (0.56 recall, 0.23 precision) is terrain discovery (307 of 8,209 corrected tune cells). Next checks
+   in #233.
 
-## Recent delta (2026-12-20, #226 session 3) — #233 fairway/DRGARE tune split and rA2 partial candidate
+## Recent delta (2026-12-20, #226 session 3) — #233 fairway/DRGARE tune split, sounding-station rA4 partial candidate
 
-Multi-role research (orchestrator + bb executor `thr_7h8k9u4v62` + critics `thr_bm7sdh4eys`/`thr_nvqds5a69v`;
-record `DECISIONS.md` 2026-12-20, `S226/session3/LEDGER.md`, harness row `S233_rA2`). No `src/` or
-product-default change; v12 remains the research prototype.
+Multi-role research (orchestrator + bb executor `thr_7h8k9u4v62` + critics
+`thr_bm7sdh4eys`/`thr_nvqds5a69v`/`thr_4fv4qz645i`; record `DECISIONS.md` 2026-12-20,
+`S226/session3/LEDGER.md`, harness row `S233_rA4`). No `src/` or product-default change; v12
+remains the research prototype and `tools/run_battery.py` default.
 
-- **Tune split written before candidates** (`S226/session3/tune_split.json`): re-measured 90 FAIRWY/DRGARE
-  areas across the 24 allowed cells (recheck matches the 2026-12-19 study to 0.000 m). 39 tune
-  (36 DRGARE + 3 FAIRWY), 51 do-not-label. 9 exported tune charts / 34 features measured; AU439145
-  (4 DRGARE) and NO3B1208 (1 FAIRWY) not exported (`regions_bench` > 21 min on AU439145's 240k contour
-  segments).
-- **Baseline v12 on the 9 tune charts:** pooled recall 0.21, precision 0.38, IoU 0.15; `us5balad`
-  recall 1.00 precision 0.46, `ru5ntl01` 0.11/0.07 (`Korabel'nyy` 1698 recall 0.00), 6 charts zero.
-- **rA1** (thread `thr_7h8k9u4v62`) met tune recall 1.00 by adding chart exact-depth DEPARE (DRGARE
-  `zmin == zmax`) acceptance plus a dense-sounding envelope; critic REJECT and closed F17 FAIL: envelope
-  flooded open `jp54` 95,981 cells and `gr5` 20,485 FAIL, and exact-DEPARE acceptance copied the same
-  chart polygons as truth (IoU 0.96-1.00) with a zero-spread ratio degeneracy; no P-ch2 both-flank test.
-- **rA2 = `tmp/landform-experiment/F18/rA/prototype.py`** (sha256 `b1d2241c...`; non-adopted partial
-  candidate): envelope removed; exact-depth DEPARE acceptance requires elongation >=2, non-degenerate
-  ring spread (>1% `z_rng`), scale-relative flank step (>2% `z_rng` and >25% spread), 8-sector
-  both-flank opposing test and skeleton proximity; plus a local sparse-chart corridor
-  (`corridor_ok` + `flank_score >= 0.5`) on `real_enc` when no exact DEPARE accepted. Tune: pooled
-  recall 0.40 (7,719/19,079), precision 0.53, IoU 0.35; median per-feature recall ~1.0; 31/34 features
-  nonzero; no-label DRGARE 200 cells unchanged (au5has01 394/395 baseline only); `ru5ntl01` 1698 recall
-  0.56 / precision 0.23, 1697 0.74; `au5cpt01 139` and `jp54monc 220` rejected honestly (ratios 0.07 /
-  0.15 inside no-label reject zone). `jp54monc` has zero overlap; pooled target 0.60 not met.
-- **Validation rA2:** open `score_real.py` diff vs rA14 only `au5` channel 1,240 -> 1,291 tune cells
-  (PASS); `jp54` EMPTY-OK 0, `gr5` 43 INSUFFICIENT, `gr5v6` 78 PASS, `balad` 8,496 PASS; bank/pit/wall
-  identical; synthetic 38/44 byte-identical; controls 40 PASS; mutation set 11/11; closed F17 rule
-  PASS (`S233_rA2`, battery rows identical to `F17_rA14`). Critic rA2 `ACCEPT_PARTIAL`
-  (`F18/critic_r2/CRITIC_REPORT_rA2.md`): no leakage, reproduces rA2 claims exactly; carries limits —
-  exact-DEPARE acceptance trusts the chart depth attribute (fabricated exact DEPARE on silent terrain
-  accepted, no interior check), gated-copy recalls on 4 charts are not discovery, corridor rule n=1
-  positive, P-ch3 union after repair, `real_enc` threshold near jp54 exports.
-- **Decision:** rA2 not promoted; research prototype remains v12 (`F17/rA14/prototype.py`, sha
-  `ac56c08a...`); `tools/run_battery.py` default and product `tension` default unchanged. Follow-up:
-  sounding-station flank verification for the two missed tune features and an interior-anomaly term if
-  exact-DEPARE adoption is ever proposed (#233/#234).
+- **Tune split written before candidates** (`S226/session3/tune_split.json`): re-measured 90
+  FAIRWY/DRGARE areas across the 24 allowed cells (recheck matches the 2026-12-19 study to 0.000 m):
+  39 tune (36 DRGARE + 3 FAIRWY), 51 do-not-label. **Split correction before rA3:** AU5CPT01 DRGARE
+  139 is a 1.06-1.08 km^2 wide irregular dredged area/basin (raster PCA axial ratio 1.83,
+  `corridor_ok` False, width profile 2.06/0.55), not a P-ch1 corridor; moved to do-not-label under
+  the ticket's berth/basin exclusion (corrected tune 38 globally; 33 features / 8,441 cells on the
+  9 exported charts; original split still reported). NO3B1208 was exported after the 9-chart
+  measurement (FAIRWY 345, 11,443 cells at dx 60); AU439145 export did not finish (>40 min on 240k
+  contour segments).
+- **Baseline v12 on the 9 exported tune charts:** original-split pooled recall 0.21, precision
+  0.38, IoU 0.15; `us5balad` 1.00/0.46, `ru5ntl01` 0.11/0.07 (`Korabel'nyy` 1698 recall 0.00),
+  six charts zero.
+- **rA1 (rejected, critic REJECT):** exact-depth DEPARE acceptance with zero-spread degeneracy and
+  a dense-sounding envelope; open `score_real.py` `jp54` 95,981 cells, `gr5` 20,485 FAIL; closed F17
+  real floor FAIL; truth masks equal chart DEPARE rasters (IoU 0.96-1.00) so recall 1.00 was copying.
+- **rA2 (partial, critic ACCEPT_PARTIAL):** envelope removed; exact-depth DEPARE acceptance requires
+  elongation >=2, non-degenerate ring spread (>1% `z_rng`), scale-relative flank step (>2% `z_rng` and
+  >25% spread), 8-sector both-flank opposing test and skeleton proximity <=2.8*max(s_snd,2dx);
+  local sparse-chart corridor (`wet & df_ch>0 & p1_chord_dev<1 & parallel_deg>45`, connected,
+  `corridor_ok` and `flank_score>=0.5`) on `real_enc` when no exact DEPARE accepted. Tune original
+  recall 0.40/precision 0.53/IoU 0.35; `ru5ntl01` 1698 0.56/0.23; `jp54monc` 0.
+- **rA3/rA4 final candidate** (`tmp/landform-experiment/F18/rA/prototype.py` =
+  `prototype_233_rA4_final.py`, sha256 `569c5357...`): rA3 adds a sounding-station both-flank route
+  for corridor-shaped exact-DEPARE polygons (chart soundings at perpendicular flank stations offset
+  3.75*half-width, IDW k=4 within max(2*half-width,dx); non-degenerate spread >1% `z_rng`, frac
+  deeper than BOTH flanks >=0.5, median gap >1% `z_rng` and >20% spread); rA4 filters non-finite
+  sounding coordinates/depths (NaN silent-accept closed, standing `ctrl_nan_flank_flat_field` PASS),
+  fixes docstring/dead `s_snd`, and adds offset/R/dx sensitivity (no retuning). Result: original
+  split pooled recall 0.43, precision 0.55, IoU 0.32, no-label DRGARE 200; **CORRECTED corridor
+  split recall 0.97, precision 0.55, IoU 0.54**, median feature recall 1.00, every tune chart nonzero,
+  `jp54monc` 220 490/490, `us5balad` 1.00, `ru5ntl01` 1698 0.56/0.23, no-label DRGARE 200 (139 zero).
+  Route census of corrected overlap 8,209 cells: gated-copy 3,984 / baseline-path 3,918 / discovered
+  307. Controls: flat TIN/flat sounding/one-flank-deeper/NaN fakes 0; synthetic 38/44 byte-identical;
+  `diag_f17` controls 40 PASS; `score_real.py` diff vs rA14 only `au5` channel 1,240 -> 1,291 tune
+  cells (PASS), `jp54` EMPTY-OK 0, `gr5` 43 INSUFFICIENT, `gr5v6` 78 PASS, `balad` 8,496 PASS;
+  mutation set 11/11; closed F17 rule `S233_rA4` PASS, battery rows identical to `F17_rA14`.
+- **Critic rA3** (`F18/critic_r3/CRITIC_REPORT_rA3.md`): ACCEPT_PARTIAL, reproduces all rA3 claims
+  exactly, no leakage, only accept change rA2->rA3 is JP54MONC 220 0->490; **do not replace v12**.
+  Limits: exact-DEPARE adoption is record-vs-flank corroboration with no interior TIN anomaly check
+  (fabricated record on silent terrain accepted); corrected PASS is 9-chart manifest-scoped — with
+  NO3B1208, rA4 is 388 cells / 379 overlap (precision 0.977, recall 0.033, same as v12/rA2) and
+  corrected pooled recall collapses to ~0.43; sounding route n=1 positive, offset accept window
+  3.0-4.5 half-widths with 3.75 mid-window, R<1.0*hw rejects, dx=60 rejects (half-width quantizes
+  to 120 m); split correction partly definitional (`corridor_ok` gates label eligibility and route);
+  P-ch3 union-after-repair still not fixed; ring=2dx; `real_enc` threshold near jp54 exports.
+- **Decision:** rA4 not promoted; v12 (`F17/rA14/prototype.py`, sha `ac56c08a...`) remains research
+  prototype; product default `tension` and `src/` unchanged. Next checks: interior/depth-attribute
+  validation or improved half-width scale for fabricated records/dx transfer, second positive sparse
+  chart for the corridor rule, and full 11-chart split if AU439145 is exported.
 
 ## Recent delta (2026-12-18, #226 session 1) — battery v1.2, closed recall scorer, classifier v11
 
