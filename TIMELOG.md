@@ -747,3 +747,23 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
   stays the only artifact control. The flat-bottom pit false axis remains.
 - Main takeaway: replace the global depth quantile with per-section observation evidence and a
   survey-accuracy relief bar, then judge it on observed-vs-interpolated, not on DRGARE precision.
+
+## 2026-12-21 — #237 session 2 (multi-role research)
+
+- Time: ~2.3 h wall-clock (02:20–04:40 +08). Orchestrator preparation took ~20 min, executor rB 55
+  min, verification and open repro 20 min, executor rC 33 min, closed3 10 min, critic ~40 min.
+- Iterations:
+  - closed battery `closed2` built and calibrated on #236 final and R2;
+  - rB: closed channel FAIL caused by its sounding-chain gate, ablated and reproduced on open
+    `limit_controls2`;
+  - rC: all closed classes PASS;
+  - fresh `closed3`: 4/5 PASS, elongated flat pit FAIL; one battery construction error (NaN band
+    along the channel) found and fixed;
+  - critic: ACCEPT_PARTIAL, which confirms the elongated-pit gap.
+- Done: rC is the #237 research candidate; tune numbers and case decisions equal R2; pit
+  chain, flat pit, contour-only channel and data gap fixed on unseen variants; not promoted.
+- Where stuck/unexpected: the executor's first fix for flat pits worked only by coincidence (no
+  sounding inside the pit) and deleted isobath-only channels; only the closed battery exposed it.
+- Main takeaway: per-class closed verdicts plus open reproduction of each failure drove a real
+  semantic fix within two executor iterations. The remaining gap needs a topological closedness
+  test.

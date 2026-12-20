@@ -3,7 +3,7 @@
 - Mode: **single-model investigation** (one agent owns question, candidate and check; verdict is
   **self-review**, no independent critic context was run). No `src/`, v12, `tools/run_battery.py`
   or product-default change.
-- Ticket: [backlog/completed/237_channel_evidence_from_depths_and_isobaths.md](../../completed/237_channel_evidence_from_depths_and_isobaths.md).
+- Ticket: [backlog/wip/237_channel_evidence_from_depths_and_isobaths.md](../../wip/237_channel_evidence_from_depths_and_isobaths.md).
 - Start: 2026-12-21. Scratch: `tmp/landform-experiment/S237/` (ignored by git; scripts copied into
   this directory at the end). Scorer: `S236/axis_score.py` (unchanged, #236 orchestrator scorer).
   Data: the 11 allowed tune charts `F20/F18/rA/tune`, open controls `F20/axis_controls_open`,
@@ -242,3 +242,115 @@ python3 S237/tune_table.py
 
 Note: the R1 runs used the file before the default bar changed (`ZOC_A`/`ZOC_B` were constants
 1.0/0.02 then); the env overrides reproduce them.
+
+## Session 237-2 (2026-12-21) — multi-role research, author request
+
+Author (2026-12-21): run the research properly, executor on DeepSeek Flash from the second
+OpenCode account. Mode switched to **multi-role**: orchestrator = this agent (rule, closed battery,
+verification, verdict); executor rB = bb child thread, provider `acp-opencode-2`, model
+`opencode-go/deepseek-v4.1-flash`, open scratch `tmp/landform-experiment/F21`
+(`S237/prepare_f21.py`); critic later in a separate context.
+
+- Open scratch: sanitized tune charts/TSVs/control masks (from `F20/F18`), open controls, the
+  session-1 limit controls (now open), scorer copy `axis_eval.py` (= `S236/axis_score.py`),
+  `case_eval.py` + `cases.json` (#236 deep0 reference axes for RU5NTL01 1/9/18/21 and US5BALAD
+  0–11), prior candidates (#236 final, deep0, R2) and `PRIOR_R2.md` (open results only).
+  Rule/targets: `F21/AXIS_RULE_237.md` (copy `S237/f21_src/`), written before any rB candidate.
+- Closed battery (orchestrator only): `S236/closed_controls` (5) + new `S237/closed2`
+  (`make_closed2.py`: flat pit rx 600/ry 200 rotated 30° dx 12; 3-pit chain dx 15; shallow bent
+  channel 100 m / 1.6 m relief dx 12; shallow sparse-sounding channel 70 m / 1.5 m dx 10; 75 m NaN
+  strip across a 200 m channel dx 15). Calibration before rB: #236 final and R2 both FAIL flat pit
+  (1 axis / 2,054 cells) and pit chain (final 2 / 685, R2 1 / 263); both PASS the shallow channels
+  (IoU 0.73–0.74), NaN strip (IoU 0.84) — the battery separates the known defect classes.
+- Written targets (hard): 1698 recall >= 0.80; RU axis 9 coverage >= 0.70; RU axis 1 coverage 0;
+  US5BALAD 1–11 decided and margins reported; open/closed channel controls pass and basin/flat 0;
+  flat pit and pit chain 0 axes; shallow channels retained; NaN strip 0 cells; no-label DRGARE
+  <= 1,681; pooled recall >= 0.28, corrected >= 0.36; contract clean; runtime <= 300 s. Stretch:
+  AU 2281 recall >= 0.30, pooled precision >= 0.17, no global depth gate.
+- Executor prompt: `S237/prompt_executor_rB.md`; budget 60 min, external stop at ~65 min.
+
+## 2026-12-21 — rB result and orchestrator verification (`S237/orch/rB1_*.log`)
+
+Executor `thr_5i8heetvf6` (DeepSeek V4.1 Flash, ~55 min) → `F21/axis_prototype.py` sha256
+`1adfc9c5...` (`S237/cand/axis_prototype_rB1.py`), record `F21/RESULTS.md`. Method: R2 + sounding
+window `min(max(0.5w, s_snd), 0.6w)` with a depth-consistency test, plateau-rim gate (flat-pit rim
+continuation), sounding-chain gate (axis needs >= 1 sounding-supported section).
+
+Orchestrator rerun reproduces every open number: pooled 85,966 cells, P 0.15 / R 0.28 / IoU 0.11,
+corrected R 0.36, no-label 1,681 (exactly at the bar), AU 2281 R 0.25, runtime 62 s; 1698 0.90; RU
+axis 9 0.92; axis 1 0.00; US5BALAD 1/8/9 partly kept (margins 0.82/0.60/0.61 m), others rejected;
+open controls and open limit controls all pass (flat pit 0). Source audit: only `np.percentile` for
+`z_rng` (the #236 margin tolerance, not an axis gate).
+
+Closed battery: **closed_bend_dx12 0 axes (FAIL; R2 passed)**; c2_flatpit 0 (PASS);
+c2_pitchain 1 axis / 263 cells (FAIL, as R2); c2_nanstrip 8 cells on NaN (FAIL, as R2); other
+channel, shallow, basin/flat PASS.
+
+Diagnosis by ablation (`REQUIRE_SOUNDING=False` / `PLATEAU_FRAC=99`): the sounding-chain gate alone
+kills closed_bend (a contour-tongue channel without a centre sounding); the same gate is what
+removes c2_flatpit (no sounding inside the pit) — the plateau-rim gate fixes the open flat pit but
+not c2_flatpit. On the tune charts the sounding gate changes only 217 cells. Verdict: the flat-pit
+fix on closed data is coincidental and the gate removes a valid class (isobath-only channels).
+
+Reproduced on new open controls `F21/limit_controls2` (`S237/make_open2.py`): contour-only bent
+channel (rB1 0 axes, R2 IoU 0.89), 4-pit chain (rB1 and R2 1 axis / 565 cells), oblique NaN strip
+(rB1 59, R2 163 cells on NaN), flat pit with floor soundings (rB1 0, R2 1 axis / 2,873 cells).
+Executor rC task: `F21/AXIS_RULE_237_rC.md` (closed per-class PASS/FAIL only, targets 5–6).
+
+## 2026-12-21 — rC result and orchestrator verification (`S237/orch/rC1_*.log`)
+
+Executor `thr_z4khnsgmzk` (DeepSeek V4.1 Flash, fresh context from artifacts, ~33 min) →
+`F21/axis_prototype.py` sha256 `9d6d99fe...` (`S237/cand/axis_prototype_rC1.py`). Changes vs rB:
+sounding-chain gate removed (support = consistent sounding OR two-sided isobath bracket);
+pit-chain centre-depth continuity gate; compact closed-isobath-loop gate; NaN-aligned bridging with
+cells masked by finite `z_p1`.
+
+Orchestrator rerun: tune pooled 85,967 cells, P 0.15 / R 0.28 / IoU 0.11, corrected R 0.36,
+no-label 1,681, AU 2281 R 0.25, contract clean; cases 1698 0.90 / axis 9 0.92 / axis 1 0.00;
+open, limit and limits2 controls all pass, 0 cells on NaN. Closed battery (S236 closed + closed2):
+**all classes PASS** (closed_bend IoU 0.80; c2_pitchain 0; c2_flatpit 0; c2_nanstrip 0 NaN cells).
+
+Fresh transfer check `S237/closed3` (`make_closed3.py`, built after rC finished, run once on
+R2/rB/rC): contour-only straight channel dx 15 — rC PASS (rB FAIL); 5-pit curved chain — rC PASS
+(R2, rB FAIL); shallow channel between drying banks — all PASS; **high-aspect flat pit rx 900 / ry
+150 m — rC FAIL** (1 axis, 3,938 cells; also R2, rB). Battery defect found and fixed: the first
+`c3_nan120_dx10` build ran the NaN band almost along the channel (0 axes for every candidate);
+rebuilt crossing at right angle → all PASS, 0 NaN cells. Critic `thr_vpzij7g3bb`
+(`opencode-go/qwen3.8-flash`, scratch `F21_critic`, prompt `S237/prompt_critic_rC.md`) launched.
+
+## 2026-12-21 — critic and session-2 verdict
+
+Critic `thr_vpzij7g3bb` (Qwen 3.8 Flash, separate scratch, did not see the reasoning):
+**ACCEPT_PARTIAL** (`session2/CRITIC_REPORT_rC.md`). It reproduced every headline number
+bit-for-bit and found no leakage: the parser stops at any record other than META/CONTOUR/SOUNDING;
+the only chart-wide statistic, `z_rng`, scales the relief bar and never gates by absolute depth.
+Findings, checked against orchestrator measurements:
+1. Elongated closed depressions pass as channels. Critic probes: 900 m long at aspect about 6 gave
+   1 axis / 601 cells, at aspect about 11 gave 395 cells. The compact-loop gate (`P²/A <= 28`)
+   rejects only loops wider than about length/7. **Confirmed independently** by the orchestrator's
+   fresh `c3_flatpit_long_dx10` FAIL (1 axis / 3,938 cells). Open defect.
+2. `COMPACT_RATIO` 28: at −25 % the `o2_flatpit_snd` control leaks; a channel probe shaped like a
+   dumbbell sits at 29.6, only 1.6 above the deletion line. Other knobs at ±25 % leave every control
+   unchanged.
+3. No-label DRGARE sits exactly on the 1,681 bar: rC was tune-neutral, so the coupling is real.
+4. The source census uses the gate's own labels (circular). The case references are #236-deep0
+   axes. Only the mask-based FAIRWY recall is independent.
+5. Hygiene: a dead `REQUIRE_SOUNDING = True` flag; unused arguments; bridging over the chart-wide
+   median sounding spacing is untested on sparse charts; the NaN bridge extrapolates axis geometry,
+   but cells stay masked.
+
+**Verdict (multi-role).** rC (`session2/axis_prototype_rC_final.py`, sha `9d6d99fe...`) is the #237
+research candidate. Compared with self-review R2 it keeps every tune number and named-case decision
+and now also passes:
+- contour-only channels;
+- pit chains (closed and fresh);
+- round, sounded and closed flat pits;
+- the closed data-gap class.
+
+Open: elongated closed depressions (aspect above about 5–6) are still emitted. The stretch targets
+(AU 2281 recall >= 0.30, P >= 0.17) are missed. The no-label count has zero slack. Not promoted:
+v12, `tools/run_battery.py`, `src/` and defaults are unchanged. Next check: a closedness
+criterion based on topology rather than shape (for example, whether the bracketing isobath level
+encloses the axis ends: an open tongue versus a closed ring at any aspect), tested on the elongated
+pit and on a real channel inside a closed deeper contour. It needs a fresh closed variant before
+any #161-style promotion.

@@ -570,4 +570,11 @@ artifact only, v12 and product defaults unchanged.
   lower bound on relief for narrow channels (1.6 m true → 0.53–0.88 m measured), so an absolute bar
   above the best survey accuracy (CATZOC A2/B) deletes real channels. (3) Dredged areas often carry
   no soundings; with depths/isobaths only they are honestly unconstrained.
+- **Session 237-2 (multi-role, DeepSeek Flash executors, Qwen critic).** The research candidate is
+  rC (`backlog/glm/237/session2/axis_prototype_rC_final.py`). A section counts if a sounding **or** a
+  two-sided isobath bracket supports it; a mandatory-sounding gate deletes contour-only channels and
+  was rejected. Pit chains are rejected by centre-depth continuity between closed depressions. Data
+  gaps are bridged along the axis, but cells are never placed on NaN. A shape-based closed-loop gate
+  (`P²/A`) misses elongated closed depressions, so closedness should be tested topologically
+  (tongue vs ring).
 - **Check sounding.** `backlog/glm/237/LEDGER.md`; `tmp/landform-experiment/S237/orch_R2_*.log`.

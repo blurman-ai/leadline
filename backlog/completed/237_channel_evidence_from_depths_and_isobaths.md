@@ -213,3 +213,63 @@ that does not depend on DRGARE, and a triangulation-invariance check. This ticke
 Open limits are flat-bottom pits, the fixed A1 bar without chart CATZOC, the transverse-line-only
 bracket test, and ×2.5 runtime. The R1 → R2 bar change came after the tune charts had been seen
 under R1.
+
+## Session 237-2 result (2026-12-21, multi-role research)
+
+The author asked for the research to be run properly, with executors on DeepSeek Flash from the
+second OpenCode account. Roles:
+- orchestrator: this agent;
+- executors: rB `thr_5i8heetvf6` and rC `thr_z4khnsgmzk`, both `acp-opencode-2` /
+  `opencode-go/deepseek-v4.1-flash`, open scratch `tmp/landform-experiment/F21`;
+- critic: `thr_vpzij7g3bb`, `opencode-go/qwen3.8-flash`, separate scratch.
+
+The rules were written before each candidate (`F21/AXIS_RULE_237.md`, `_rC.md`). The closed battery
+was `S236/closed_controls` + `S237/closed2`, with a fresh one-shot `S237/closed3`; executors saw only
+PASS/FAIL per class. Journal: [LEDGER](../glm/237/LEDGER.md) sessions 237-2. Artifacts:
+`backlog/glm/237/session2/`.
+
+**Candidate rC** (`session2/axis_prototype_rC_final.py`, sha256 `9d6d99fe...`) uses the R2 machinery
+without any global depth gate. A section is supported by a depth-consistent chart sounding **or** by
+a source isobath level that brackets it on both flanks, and its TIN margin must exceed the CATZOC A1
+accuracy. Additional rules:
+- unconstrained sections are `insufficient`;
+- bridges cover gaps up to two median sounding spacings and NaN gaps along the axis;
+- cells are masked to finite `z_p1`;
+- the plateau-rim gate rejects flat-pit rims;
+- the pit-chain gate requires centre-depth continuity between separate closed depressions;
+- the compact closed-isobath-loop gate rejects closed loops with `P²/A <= 28`.
+
+rB had added a "sounding-chain" gate. The closed battery caught it: it deleted a channel described
+only by isobaths, and it "fixed" the closed flat pit only by coincidence. The failure was reproduced
+on open controls (`limit_controls2`), and rC replaced the gate.
+
+| | R2 (self-review) | rB | **rC** |
+|---|---|---|---|
+| pooled P / R / IoU | 0.15/0.28/0.11 | 0.15/0.28/0.11 | 0.15/0.28/0.11 |
+| corrected R, no-label DRGARE | 0.36, 1,681 | 0.36, 1,681 | 0.36, 1,681 |
+| AU 2281 R, runtime | 0.23, 146 s | 0.25, 62 s | 0.25, 68 s |
+| FAIRWY 1698 / RU axis 9 / RU axis 1 | 0.90/0.92/0 | 0.90/0.92/0 | 0.90/0.92/0 |
+| closed: channels | PASS | **FAIL** (bend) | PASS |
+| closed: flat pit / pit chain / data gap | FAIL/FAIL/FAIL | PASS/FAIL/FAIL | PASS/PASS/PASS |
+| fresh closed3: contour-only channel / 5-pit chain / drying-bank channel / NaN 120 m | P/F/P/P | F/F/P/P | P/P/P/P |
+| fresh closed3: elongated flat pit 900×150 m | FAIL | FAIL | **FAIL** |
+
+The critic verdict was **ACCEPT_PARTIAL**. It reproduced every number and found no leakage. Its
+main finding is that elongated closed depressions with aspect above about 5–6 are emitted as
+channels, because the loop gate is shape-based (`P²/A ≈ 4L/W`). This matches the orchestrator's
+closed3 failure. Its other findings:
+- `COMPACT_RATIO` has little slack;
+- no-label DRGARE has zero slack against its bar;
+- the source census is circular, being the gate's own labels;
+- the code has dead flags.
+
+Answer after session 2: rC replaces R2 as the #237 research candidate. Every case decision and tune
+number is kept, and it additionally rejects pit chains and flat pits and handles contour-only
+channels and data gaps on unseen variants. Still open:
+- elongated closed depressions;
+- the stretch targets (AU 2281 recall 0.25 < 0.30, P 0.15 < 0.17).
+
+Not promoted: v12, `tools/run_battery.py`, `src/` and the product default are unchanged. Next check:
+a topological closedness test (bracketing level is an open tongue rather than a closed ring, at any
+aspect), validated on the elongated pit and on a real channel inside a closed deeper contour,
+followed by a fresh closed variant.

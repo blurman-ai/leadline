@@ -35,7 +35,9 @@ P 0.24/R 0.32/IoU 0.16, no-label 2,005; controls pass, closed basin failure fixe
 critic ACCEPT_PARTIAL; not promoted, v12 stays; limits/next checks in ticket/DECISIONS). #237 completed
 2026-12-21 (self-review): `DEEP_FRAC` replaced in research by per-section source evidence + CATZOC A1 relief bar
 (R2: FAIRWY 1698 0.90, RU5NTL01 axis 9 kept / axis 1 rejected, basin and pit chain 0, no-label 1,681; pooled P 0.15/R 0.28;
-flat-pit false axis remains; not promoted, v12 stays). The branch `t/225-chart-signal` holds three
+flat-pit false axis remains; not promoted, v12 stays). Session 237-2 (multi-role, DeepSeek Flash executors, Qwen critic
+ACCEPT_PARTIAL): candidate rC passes closed channel/pit/pit-chain/data-gap classes with equal tune numbers; elongated closed
+depressions still emitted (next: topological closedness). The branch `t/225-chart-signal` holds three
 commits not on `master` (paths E/F/G, 2026-12-15) with no ticket file.
 
 ## Stage 5 / 6 (unblocked since 2026-12-14, not started)
