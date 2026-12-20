@@ -3919,3 +3919,33 @@ Huttenlocher 2012 (existing project EDT).
 `tmp/landform-experiment/F18/rA/prototype_233_rA5_final.py` (v13, sha `6986f20c...`) or
 `F17/rA14/prototype.py` (v12, sha `ac56c08a...`) and treat rA6 as non-default candidate;
 product default remains `tension` (#161).
+
+
+## 2026-12-20 — #233 retraction: DRGARE/FAIRWY are control truth only; exact-DEPARE channel route invalid
+
+Author correction: DRGARE/FAIRWY objects are evaluation/control truth only at this stage.
+Channel detection must use depths and isobaths only; using DRGARE/FAIRWY geometry or
+maintained-depth records as channel candidates is excluded.
+
+The rA2–rA6 route (`exact_depare_channel`) and the v13/v14 promotion entries above
+violated this rule: it parsed chart DEPARE records with `zmin == zmax` (DRGARE polygons
+written by `tools/enc_to_chart.py`) as channel candidates and, after shape/depth/skeleton
+gates, copied the rasterized polygon into the channel output. The reported 11-chart
+CORRECTED tune result (precision 0.50, recall 0.97, IoU 0.49) came mostly from that copy:
+all 15,706 AU439145 tune cells, all tune cells on AU5CPT01/GR5QQK01/JP44MONC/JP54MONC/
+US5BALAE/US5BALAF, and part of US5BALAD ties; the old base TIN detector also contributed
+unsupported blobs outside targets (9,281 extra cells on AU439145, the visible red spots).
+This is not a valid channel-detection result under the control-only rule.
+
+Correction applied: the exact-DEPARE route is removed from `F18/rA/prototype.py`; the
+invalid v14 snapshot is kept only as `prototype_v14_with_exact_depare.py` /
+`prototype_233_rA6_final.py`; `tools/run_battery.py` default is restored to v12
+(`F17/rA14/prototype.py`), which has no exact-DEPARE channel route. Terrain-only re-run
+with the route disabled (`tune_eval.py --classifier prototype.py --tag
+terrain_only_no_depare`): 11-chart CORRECTED n_ch 50,611, tune 35,590, inter 16,257,
+precision 0.32, recall 0.46, IoU 0.23; 8 of 11 charts are zero or near zero (AU439145
+0.08, AU5HAS01 0, AU5CPT01/GR5QQK01/JP44MONC/JP54MONC/US5BALAE/US5BALAF 0); only
+US5BALAD 1.00 (precision 0.46), NO3B1208 0.93 (0.37) and RU5NTL01 0.59 (0.23) carry
+recall. Rebuilding channel detection strictly from depths and isobaths is the next task;
+product default `tension` and `src/` remain unchanged. No promotion or default claim for
+v13/v14.

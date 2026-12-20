@@ -240,3 +240,18 @@ default path already resolves `F18/rA/prototype.py`); v13 (rA5) and v12 remain r
 default `tension` and `src/` unchanged. Next checks: terrain separator replacing window-bound 0.30
 cap; trim/repair envelopes (P-ch3); spread-ratio guard keeping 2281 without synthetic noisy
 admits; interior/depth-attribute validation; dx transfer on sparse charts; new blind reserve.
+
+
+## Correction (2026-12-20): DRGARE/FAIRWY are control only; v14 retracted
+
+Author rule: DRGARE/FAIRWY are evaluation/control truth only; channel detection must use
+depths and isobaths only. `exact_depare_channel` in rA2–rA6 read chart DEPARE records
+with `zmin==zmax` (DRGARE polygons from `enc_to_chart.py`) as candidates and copied the
+accepted polygon into channel output, so the 0.97 recall / 0.49 IoU result is invalid.
+The route is removed; `tools/run_battery.py` default restored to v12
+(`F17/rA14/prototype.py`); v13/v14 promotion withdrawn. Terrain-only rerun after
+disabling the route: CORRECTED precision 0.32 / recall 0.46 / IoU 0.23; 8 of 11 charts
+zero/near zero; only US5BALAD (1.00/0.46), NO3B1208 (0.93/0.37), RU5NTL01 (0.59/0.23).
+The old base detector's unsupported blobs outside targets (9,281 cells on AU439145) are
+also visible and must not be counted. Rebuild channel detection strictly from depths and
+isobaths; product default `tension` and `src/` unchanged.

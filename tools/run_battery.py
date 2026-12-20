@@ -89,7 +89,7 @@ def classify_one(P, chart_path, tsv):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--classifier', default=os.path.join(
-        ROOT, 'tmp', 'landform-experiment', 'F18', 'rA', 'prototype.py'))
+        ROOT, 'tmp', 'landform-experiment', 'F17', 'rA14', 'prototype.py'))
     ap.add_argument('--charts', default=os.path.join(ROOT, 'data', 'enc', 'crossband'))
     ap.add_argument('--tsv-dir')
     ap.add_argument('--jobs', choices=('dev', 'reserve', 'all'), default='dev')

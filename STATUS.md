@@ -27,9 +27,16 @@ regular seeding with ODT relocation and one global tensioned-biharmonic solve, t
 - Code and literature map: [ALGO_WIKI](docs/ALGO_WIKI.md#relaxation-normals-and-placement--state-and-literature-map-2026-12-18).
 
 **Running.** #227 — GLM idle run (`.worktrees/glm-227`). #226 — landform classifier, multi-role bb
-child sessions; latest delta (2026-12-20, #233 rA6) is below. Open channel follow-ups: #234 (v14/rA6
-limits/context/edge cases; #233 tune split, corridor-valid correction and promoted research
-prototype v14 recorded there and in #233).
+child sessions; latest delta (2026-12-20, #233 correction: v13/v14 retracted; DRGARE/FAIRWY
+control truth only, channels from depths/isobaths). Open channel follow-ups: #234 (v12 baseline
+limits/context/edge cases; #233 rebuild of terrain-only channel detection).
+
+**Correction (2026-12-20):** DRGARE/FAIRWY are control/truth only. The rA2–rA6
+`exact_depare_channel` route copied chart DRGARE polygons as channel candidates; v13/v14
+promotion is withdrawn and `tools/run_battery.py` default is back on v12
+(`F17/rA14/prototype.py`). Terrain-only rerun after disabling that route: CORRECTED
+precision 0.32 / recall 0.46 / IoU 0.23, 8 of 11 charts near zero. Rebuild strictly from
+depths and isobaths; details in `DECISIONS.md` 2026-12-20 retraction.
 
 **Queue.** [backlog/QUEUE.md](backlog/QUEUE.md) is the one current queue (triaged 2026-12-18: 41 → 21 tickets
 in `new/`, `wip/` empty).

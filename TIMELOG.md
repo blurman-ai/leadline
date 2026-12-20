@@ -713,3 +713,11 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - Iterations: rA6 fast exact wall path (raw TSV d_wall audit found mismatch; clipped exact R=6h + cropped EDT; AU439145 17s), decoupled local routes with regime/size/flank guards, AU439145 2281 recovered (vector aspect >=15 + dropped gap/spread clause), 11-chart tune 0.97 recall / 0.50 precision / 0.49 IoU; critic ACCEPT_PARTIAL; orchestrator closed F17 PASS rows equal, mutation 11/11, open diffs exact.
 - Where stuck/unexpected: host daemon restart interrupted rA6 mid-audit (reviewed partial state, resumed, no repeat); raw TSV d_wall is wrong vs chart segment distance on all 16 charts; critic measured 0.30*ncell size cap window-bound (+6% us5balae flood/-13% no3b loss) and aspect>=15 not a wide-shape guard; gap clause removal admits synthetic zigzag.
 - Main takeaway: working research prototype v14 promoted (v13/v12 rollback); fast exact wall path cuts AU439145 640s -> 17s and opens full 11-chart tuning; remaining limits documented in #233/#234.
+
+
+## 2026-12-20 (correction) — #233 v14 retracted; DRGARE/FAIRWY control only
+
+- Author correction: DRGARE/FAIRWY may only control/evaluate the detector; channel detection must use depths and isobaths only.
+- Removed `exact_depare_channel` DRGARE-polygon candidate/acceptance route from `F18/rA/prototype.py`; restored `tools/run_battery.py` default to v12 (`F17/rA14/prototype.py`); v13/v14 promotion withdrawn.
+- Terrain-only rerun: 11-chart CORRECTED precision 0.32, recall 0.46, IoU 0.23; 8/11 charts zero/near-zero; only US5BALAD, NO3B1208, RU5NTL01 carry recall. Old base detector also produces unsupported blobs outside targets (9,281 cells on AU439145).
+- Next: rebuild channel detector strictly from depths and isobaths; product default `tension` and `src/` unchanged.
