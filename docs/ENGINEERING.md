@@ -42,16 +42,17 @@ Use LL_TEST in tests/*_test.cpp and commit small deterministic cases in tests/fi
 Keep bulk inputs in ignored data/ and document sources in [DATA_SOURCES.md](DATA_SOURCES.md).
 Use analytic fixtures for offline development. Run scripts/check.sh before delivery.
 Every commit message names its task (`#NNN`, or `task-NNN` for a task that has no tracker
-issue), and an agent commit carries `Co-Authored-By`: `prepare-commit-msg` writes the trailer from
-`agent.trailer`, `commit-msg` refuses a message without either. The trailer is `Name <email>`
-(GitHub ignores it without the address): the vendor's noreply address where there is one
-(`Claude … <noreply@anthropic.com>`, `Codex <noreply@openai.com>`, `Cursor <cursoragent@cursor.com>`,
-`Antigravity <noreply@google.com>`, `Qwen-Coder <qwen-coder@alibabacloud.com>`), otherwise
-`<tool and model> <agent@localhost>`, e.g. `git config agent.trailer 'OpenCode SubQ Savant 1.4 <agent@localhost>'`.
-Without `agent.trailer`, `prepare-commit-msg` picks the default from the tool's environment. A revert written by `git revert`
-needs no number: its "This reverts commit <sha>" line points at the task. A hand-made commit in a
-configured clone uses `AGENT_MANUAL_COMMIT=1` (it still names its task); `git commit --no-verify`
-is the documented bypass.
+issue) and is signed by the agent that wrote it, in its own words:
+`Co-Authored-By: <tool and model with version> <address>`, e.g. `Claude Opus 5.5 <noreply@anthropic.com>`,
+`OpenCode SubQ Savant 1.4 <agent@localhost>`, `DeepSeek V4 <noreply@deepseek.com>`. The model knows its
+name; a clone-wide setting does not, so there is none. The address is the vendor's noreply where one
+exists, otherwise `agent@localhost` (table in `scripts/hooks/agent-signature.sh`); GitHub shows a
+co-author only in the `Name <email>` form. A session may set its line once for its own worktree,
+`git config --worktree agent.trailer '…'`, and `prepare-commit-msg` appends it. A hand-made commit
+uses `AGENT_MANUAL_COMMIT=1 git commit …` and is marked `Agent-Env: route=manual`. `commit-msg`
+refuses an unsigned or malformed signature and a missing task; `pre-push` repeats the signature check
+over the pushed commits, so a `--no-verify` commit is still stopped. Merges, autosquash and reverts
+written by `git revert` are exempt. Control cases: `scripts/hooks/test-agent-signature.sh`.
 Set `git config core.hooksPath scripts/hooks` once per clone for these checks plus staged lint and
 architecture checks on commit, build and tests on push. Match CI tools (clang-format-18, cppcheck, archcheck
 v0.1.8). Check duplication with `archcheck --duplication src`. CI runs on manual dispatch.

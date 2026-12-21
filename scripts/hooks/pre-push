@@ -5,6 +5,14 @@
 set -uo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
+
+# Signatures first: cheap, and the build below must not hide an unsigned commit (#248).
+scripts/hooks/check-pushed-signatures.sh || { echo "pre-push: FAILURE (unsigned commits)"; exit 1; }
+# Markdown-only pushes skip the build (AGENTS.md), never the signature check above.
+if [ "${SKIP_BUILD:-}" = "1" ]; then
+  echo "pre-push: signatures OK; build skipped (SKIP_BUILD=1)"
+  exit 0
+fi
 BUILD="build/debug"
 note() { printf '\n=== %s ===\n' "$1"; }
 

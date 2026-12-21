@@ -83,6 +83,9 @@ Keep pipeline logic in C++ and use Python in `tools/` for plotting only.
 - Use `.worktrees/<name>` inside the clone. Remove your worktree after integration.
 - Unless the assignment specifies otherwise, commit and push to `master` directly. Reference the
   gate for stage changes. Run `git fetch origin && git rebase origin/master`, then `scripts/check.sh`
-  and hooks for code changes, then `git push origin HEAD:master`. Markdown-only edits skip code checks.
+  and hooks for code changes, then `git push origin HEAD:master`. Markdown-only edits skip code checks
+  with `SKIP_BUILD=1 git push …`, not `--no-verify`: the signature check in `pre-push` still runs.
+- Sign every commit yourself with your tool and model: `Co-Authored-By: <tool and model with version>
+  <address>` ([docs/ENGINEERING.md](docs/ENGINEERING.md#build-and-test)). An unsigned commit is refused.
   On rejection fetch and rebase again. Preserve concurrent contributions to shared files.
   Never force-push or delete `master`. Open PRs only on request.

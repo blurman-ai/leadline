@@ -1,18 +1,19 @@
 #!/usr/bin/env bash
-# Agent attribution gate: an agent commit must carry a Co-Authored-By trailer, and every commit
-# must name its task (#NNN or task-NNN).
-# Same rule as the idealab baseline (rules/09-commits.md §1 and §3). prepare-commit-msg writes the
-# trailer from `git config agent.trailer`; this hook refuses a message where it was removed or
-# assembled around the hook (git commit -F, a prebuilt message file).
-# An agent is recognised by the clone setting or by a harness environment variable.
-# A hand-made commit in a configured clone: AGENT_MANUAL_COMMIT=1 git commit ...
+# Commit message gate: every commit is signed by the agent that wrote it, and names its task
+# (#NNN or task-NNN). The signature rule and the address table are in agent-signature.sh.
+# Same rule as the idealab baseline (rules/09-commits.md §1 and §3). The agent writes its own
+# `Co-Authored-By: <tool and model> <address>`; prepare-commit-msg adds it from
+# `git config --worktree agent.trailer` when the session set one. A hand-made commit:
+# AGENT_MANUAL_COMMIT=1 git commit … (prepare-commit-msg marks it `Agent-Env: route=manual`).
+# pre-push repeats the signature check over the pushed commits, so --no-verify here does not
+# carry an unsigned commit to the remote.
 # Enable in clone: git config core.hooksPath scripts/hooks
 set -uo pipefail
 
 msg_file="$1"
 first_line="$(sed -n 1p "$msg_file")"
 
-# Merge, revert and autosquash messages are written by git; in-progress rebases too.
+# Merge and autosquash messages are written by git; in-progress rebases too.
 case "$first_line" in
   Merge\ * | Revert\ \"Merge\ * | fixup!\ * | squash!\ * | amend!\ *) exit 0 ;;
 esac
@@ -21,53 +22,27 @@ esac
 [ -d "$(git rev-parse --git-dir)/rebase-apply" ] && exit 0
 
 # --- agent signature -------------------------------------------------------
-is_agent=""
-[ -n "$(git config --get agent.trailer 2>/dev/null)" ] && is_agent=1
-if [ -z "$is_agent" ]; then
-  case "${CLAUDECODE:-}${AI_AGENT:-}${CODEX_SANDBOX:-}${CODEX_CI:-}${CODEX_THREAD_ID:-}${CURSOR_TRACE_ID:-}${CURSOR_VERSION:-}${CURSOR_PROJECT_DIR:-}${ANTIGRAVITY_AGENT:-}${AGY_ENABLE_HUB:-}${QWEN_CODE:-}${BB_THREAD_ID:-}${OPENCODE_SESSION_ID:-}" in
-    "") ;;
-    *) is_agent=1 ;;
-  esac
-fi
-[ "${AGENT_MANUAL_COMMIT:-}" = "1" ] && is_agent=""
+. "$(dirname "$0")/agent-signature.sh"
+if ! why="$(agent_signature_problem "$msg_file")"; then
+  cat >&2 <<MSG
 
-# Service autocommits written by a tool, not an agent: reverts and tracker snapshots.
-case "$first_line" in "Revert \""*) is_agent="" ;; esac
-if [ -n "$is_agent" ] && ! grep -qi '^Co-Authored-By:' "$msg_file"; then
-  cat >&2 <<'EOF'
+  ✗ Commit without a valid agent signature: $why
 
-  ✗ Agent commit without a Co-Authored-By trailer.
+  End the message with your own tool and model, e.g.
 
-  Set who signs once per clone:
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+    Co-Authored-By: OpenCode SubQ Savant 1.4 <agent@localhost>
+    Co-Authored-By: DeepSeek V4 <noreply@deepseek.com>
 
-    git config agent.trailer 'OpenCode SubQ Savant 1.4 <agent@localhost>'
+  or set it once for your worktree (prepare-commit-msg then appends it):
 
-  prepare-commit-msg then appends it. A hand-made commit in a configured clone:
+    git config --worktree agent.trailer 'OpenCode SubQ Savant 1.4 <agent@localhost>'
+
+  Addresses: scripts/hooks/agent-signature.sh. A hand-made commit:
 
     AGENT_MANUAL_COMMIT=1 git commit ...
 
-  Bypass: git commit --no-verify
-
-EOF
-  exit 1
-fi
-
-# --- trailer address -------------------------------------------------------
-# GitHub reads a Co-Authored-By line as a co-author only in the `Name <email>` form; without the
-# address the line is plain text and the agent is invisible in the commit view.
-if grep -qi '^Co-Authored-By:' "$msg_file" && grep -i '^Co-Authored-By:' "$msg_file" | grep -qvE '<[^<>@ ]+@[^<>@ ]+>[[:space:]]*$'; then
-  cat >&2 <<'EOF'
-
-  ✗ Co-Authored-By without an address: GitHub shows a co-author only as `Name <email>`.
-
-  The vendor's noreply address where it has one, otherwise <agent@localhost>
-  (docs/ENGINEERING.md), set once per clone:
-
-    git config agent.trailer 'OpenCode SubQ Savant 1.4 <agent@localhost>'
-
-  Bypass: git commit --no-verify
-
-EOF
+MSG
   exit 1
 fi
 
@@ -77,7 +52,7 @@ fi
 # the task; its subject quotes the original, which may predate this rule.
 case "$first_line" in "Revert \""*) grep -qE '^This reverts commit [0-9a-f]{7,}' "$msg_file" && exit 0 ;; esac
 grep -qE '(#[0-9]+|task-[0-9]+)' "$msg_file" && exit 0
-cat >&2 <<'EOF'
+cat >&2 <<'MSG'
 
   ✗ Commit message without a task reference.
 
@@ -87,5 +62,5 @@ cat >&2 <<'EOF'
 
   Bypass: git commit --no-verify
 
-EOF
+MSG
 exit 1

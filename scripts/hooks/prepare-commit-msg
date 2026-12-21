@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Agent attribution: append the configured Co-Authored-By trailer to the commit message.
-# Same rule as the idealab baseline (rules/09-commits.md §3): the agent commit is marked, and
-# commit-msg refuses one without the mark. Who signs is a per-clone setting:
-#   git config agent.trailer 'OpenCode SubQ Savant 1.4 <agent@localhost>'
-# A hand-made commit in a configured clone: AGENT_MANUAL_COMMIT=1 git commit ...
+# Agent signature: append the session's Co-Authored-By line when the message has none.
+# The agent normally writes it itself (scripts/hooks/agent-signature.sh). A session may instead
+# set it once for its own worktree, never for the whole clone (several models share a clone):
+#   git config --worktree agent.trailer 'OpenCode SubQ Savant 1.4 <agent@localhost>'
+# A hand-made commit: AGENT_MANUAL_COMMIT=1 git commit ... — marked `Agent-Env: route=manual`.
+# commit-msg and pre-push reject a commit without a valid signature.
 # Enable in clone: git config core.hooksPath scripts/hooks
 set -uo pipefail
 
@@ -16,32 +17,16 @@ case "$src" in merge | squash) exit 0 ;; esac
 case "$(sed -n 1p "$msg_file")" in
   fixup!\ * | squash!\ * | amend!\ *) exit 0 ;;
 esac
-[ "${AGENT_MANUAL_COMMIT:-}" = "1" ] && exit 0
+
+if [ "${AGENT_MANUAL_COMMIT:-}" = "1" ]; then
+  git interpret-trailers --in-place --if-exists replace --trailer "Agent-Env: route=manual" "$msg_file"
+  exit 0
+fi
+
+# Already signed (by the agent, --amend, a reworded message): leave it.
+grep -v '^#' "$msg_file" | grep -qi '^Co-Authored-By:' && exit 0
 
 agent="$(git config --get agent.trailer || true)"
-# No clone setting: the tool's own environment names it (idealab rules/09-commits.md table).
-if [ -z "$agent" ]; then
-  if [ -n "${CLAUDECODE:-}" ]; then
-    agent="Claude Code <noreply@anthropic.com>"
-  elif [ -n "${CODEX_SANDBOX:-}${CODEX_CI:-}${CODEX_THREAD_ID:-}" ]; then
-    agent="Codex <noreply@openai.com>"
-  elif [ -n "${CURSOR_TRACE_ID:-}${CURSOR_VERSION:-}${CURSOR_PROJECT_DIR:-}" ]; then
-    agent="Cursor <cursoragent@cursor.com>"
-  elif [ -n "${ANTIGRAVITY_AGENT:-}${AGY_ENABLE_HUB:-}" ]; then
-    agent="Antigravity <noreply@google.com>"
-  elif [ -n "${QWEN_CODE:-}" ]; then
-    agent="Qwen-Coder <qwen-coder@alibabacloud.com>"
-  elif [ -n "${OPENCODE_SESSION_ID:-}" ]; then
-    agent="OpenCode <agent@localhost>"
-  elif [ -n "${AI_AGENT:-}" ]; then
-    agent="${AI_AGENT%%_*} <agent@localhost>"
-  fi
-fi
 [ -n "$agent" ] || exit 0
-# Already there (--amend, reworded message)? Compare by address too: a changed model name in
-# the same trailer must not become a second line.
-grep -qiF "Co-Authored-By: $agent" "$msg_file" && exit 0
-mail="$(printf '%s' "$agent" | sed -n 's/.*<\([^>]*\)>.*/\1/p')"
-[ -n "$mail" ] && grep -qiE "^Co-Authored-By: .*<$mail>" "$msg_file" && exit 0
 # The trailer block is the last paragraph; interpret-trailers keeps it one block.
 git interpret-trailers --in-place --trailer "Co-Authored-By: $agent" "$msg_file"
