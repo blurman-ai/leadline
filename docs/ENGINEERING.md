@@ -43,7 +43,12 @@ Keep bulk inputs in ignored data/ and document sources in [DATA_SOURCES.md](DATA
 Use analytic fixtures for offline development. Run scripts/check.sh before delivery.
 Every commit message names its task (`#NNN`, or `task-NNN` for a task that has no tracker
 issue), and an agent commit carries `Co-Authored-By`: `prepare-commit-msg` writes the trailer from
-`agent.trailer`, `commit-msg` refuses a message without either. A revert written by `git revert`
+`agent.trailer`, `commit-msg` refuses a message without either. The trailer is `Name <email>`
+(GitHub ignores it without the address): the vendor's noreply address where there is one
+(`Claude … <noreply@anthropic.com>`, `Codex <noreply@openai.com>`, `Cursor <cursoragent@cursor.com>`,
+`Antigravity <noreply@google.com>`, `Qwen-Coder <qwen-coder@alibabacloud.com>`), otherwise
+`<tool and model> <agent@localhost>`, e.g. `git config agent.trailer 'OpenCode SubQ Savant 1.4 <agent@localhost>'`.
+Without `agent.trailer`, `prepare-commit-msg` picks the default from the tool's environment. A revert written by `git revert`
 needs no number: its "This reverts commit <sha>" line points at the task. A hand-made commit in a
 configured clone uses `AGENT_MANUAL_COMMIT=1` (it still names its task); `git commit --no-verify`
 is the documented bypass.

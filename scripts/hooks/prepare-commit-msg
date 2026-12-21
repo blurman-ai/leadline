@@ -2,7 +2,7 @@
 # Agent attribution: append the configured Co-Authored-By trailer to the commit message.
 # Same rule as the idealab baseline (rules/09-commits.md §3): the agent commit is marked, and
 # commit-msg refuses one without the mark. Who signs is a per-clone setting:
-#   git config agent.trailer 'SubQ Savant 1.4'
+#   git config agent.trailer 'OpenCode SubQ Savant 1.4 <agent@localhost>'
 # A hand-made commit in a configured clone: AGENT_MANUAL_COMMIT=1 git commit ...
 # Enable in clone: git config core.hooksPath scripts/hooks
 set -uo pipefail
@@ -19,6 +19,24 @@ esac
 [ "${AGENT_MANUAL_COMMIT:-}" = "1" ] && exit 0
 
 agent="$(git config --get agent.trailer || true)"
+# No clone setting: the tool's own environment names it (idealab rules/09-commits.md table).
+if [ -z "$agent" ]; then
+  if [ -n "${CLAUDECODE:-}" ]; then
+    agent="Claude Code <noreply@anthropic.com>"
+  elif [ -n "${CODEX_SANDBOX:-}${CODEX_CI:-}${CODEX_THREAD_ID:-}" ]; then
+    agent="Codex <noreply@openai.com>"
+  elif [ -n "${CURSOR_TRACE_ID:-}${CURSOR_VERSION:-}${CURSOR_PROJECT_DIR:-}" ]; then
+    agent="Cursor <cursoragent@cursor.com>"
+  elif [ -n "${ANTIGRAVITY_AGENT:-}${AGY_ENABLE_HUB:-}" ]; then
+    agent="Antigravity <noreply@google.com>"
+  elif [ -n "${QWEN_CODE:-}" ]; then
+    agent="Qwen-Coder <qwen-coder@alibabacloud.com>"
+  elif [ -n "${OPENCODE_SESSION_ID:-}" ]; then
+    agent="OpenCode <agent@localhost>"
+  elif [ -n "${AI_AGENT:-}" ]; then
+    agent="${AI_AGENT%%_*} <agent@localhost>"
+  fi
+fi
 [ -n "$agent" ] || exit 0
 # Already there (--amend, reworded message)? Compare by address too: a changed model name in
 # the same trailer must not become a second line.

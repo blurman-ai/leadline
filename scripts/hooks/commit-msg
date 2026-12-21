@@ -40,11 +40,30 @@ if [ -n "$is_agent" ] && ! grep -qi '^Co-Authored-By:' "$msg_file"; then
 
   Set who signs once per clone:
 
-    git config agent.trailer 'SubQ Savant 1.4'
+    git config agent.trailer 'OpenCode SubQ Savant 1.4 <agent@localhost>'
 
   prepare-commit-msg then appends it. A hand-made commit in a configured clone:
 
     AGENT_MANUAL_COMMIT=1 git commit ...
+
+  Bypass: git commit --no-verify
+
+EOF
+  exit 1
+fi
+
+# --- trailer address -------------------------------------------------------
+# GitHub reads a Co-Authored-By line as a co-author only in the `Name <email>` form; without the
+# address the line is plain text and the agent is invisible in the commit view.
+if grep -qi '^Co-Authored-By:' "$msg_file" && grep -i '^Co-Authored-By:' "$msg_file" | grep -qvE '<[^<>@ ]+@[^<>@ ]+>[[:space:]]*$'; then
+  cat >&2 <<'EOF'
+
+  ✗ Co-Authored-By without an address: GitHub shows a co-author only as `Name <email>`.
+
+  The vendor's noreply address where it has one, otherwise <agent@localhost>
+  (docs/ENGINEERING.md), set once per clone:
+
+    git config agent.trailer 'OpenCode SubQ Savant 1.4 <agent@localhost>'
 
   Bypass: git commit --no-verify
 
