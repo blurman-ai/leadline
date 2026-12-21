@@ -26,6 +26,12 @@ than one agent-day into independently verifiable results.
 - `completed/` records the outcome, evidence and how to reproduce it. For a feature, explain
   how it works, its controls, connections, diagnostics, tests and gate image.
 
+A research ticket ends with either a #161 default promotion or deletion of its experimental
+flag. A temporary opt-in flag may exist only while an active ticket owns it; when the ticket
+closes without a promotion, remove the flag from the product CLI and `leadline params --json`
+(the struct field may stay for `leadline_lab` callers). See
+[PARAM_FLAG_AUDIT.md](../docs/PARAM_FLAG_AUDIT.md).
+
 Mark a target met only when the evidence supports it. If a result falls short, leave the target
 unchecked and record the measurement. A research question can have a negative answer.
 Keep a delivery ticket open until its target is met or the author revises it in `DECISIONS.md`.

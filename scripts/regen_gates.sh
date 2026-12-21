@@ -138,7 +138,7 @@ gate_018_enc() {
 
 gate_022() {
   build_analytic_inputs
-  run "$BUILD_DIR/leadline" densify "$WORK/stage1/sparse.chart" "$WORK/stage1/analytic.iso" 1.0 --naive --uniform
+  run "$BUILD_DIR/leadline" densify "$WORK/stage1/sparse.chart" "$WORK/stage1/analytic.iso" 1.0 --surface naive --uniform
   run "$PYTHON" tools/render_stage3.py "$WORK/stage1/sparse.chart" "$WORK/stage1/analytic.iso" \
     "$WORK/stage1/truth.grid" "$WORK/stage1/analytic.tin" gates/stage3_naive_isobaths.png
   sha gates/stage3_naive_isobaths.png

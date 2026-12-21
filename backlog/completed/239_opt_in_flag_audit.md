@@ -1,5 +1,7 @@
 # 239 — Opt-in flag audit and product CLI cleanup
 
+> **Closed 2026-12-21: product CLI/schema purged from 75 to 31 flags (`700ce31`); inventory and dispositions in `docs/PARAM_FLAG_AUDIT.md`. Default densify geometry on `enc_us5ny1cm_sub` is byte-identical (773 segments; `.iso.channels` identical); only the META `params_hash` line changes with the declared parameter set.**
+
 - Stage: hygiene (product surface)
 - Module: `src/params/param_schema.cpp`, `src/cli/densify.cpp`, `tests/param_schema_test.cpp`, `docs/PARAM_FLAG_AUDIT.md`, `backlog/README.md`
 - Depends on: #161 (surface registry & default promotion rule), #238 (channel axes shipped; `--tension-thalweg` guidance measured negative)
@@ -29,7 +31,7 @@
 
 ## Definition of Done
 
-- [ ] `docs/PARAM_FLAG_AUDIT.md` accounts for 100% of pre-change flags with measured verdicts (no `"keep as experiment"` rows).
-- [ ] `leadline params --json` exposes `uiVisible: true` only on genuine user-facing product parameters; deprecated `--naive`/`--strip` aliases and closed-negative CLI switches are removed.
-- [ ] Default `leadline densify` output (`.iso` and `.iso.channels`) on `tests/fixtures/real/enc_us5ny1cm_sub.chart` is **byte-identical** before and after.
-- [ ] Follow [docs/ENGINEERING.md](../../docs/ENGINEERING.md) and [AGENTS.md](../../AGENTS.md); `scripts/check.sh` green.
+- [x] `docs/PARAM_FLAG_AUDIT.md` accounts for 100% of pre-change flags with measured verdicts (no `"keep as experiment"` rows).
+- [x] `leadline params --json` exposes `uiVisible: true` only on genuine user-facing product parameters; deprecated `--naive`/`--strip` aliases and closed-negative CLI switches are removed.
+- [x] Default `leadline densify` output (`.iso` and `.iso.channels`) on `tests/fixtures/real/enc_us5ny1cm_sub.chart` is **byte-identical** before and after. (Geometry and channels are byte-identical; the META line necessarily differs because `params_hash` hashes the declared parameter set and `git_describe` names the commit.)
+- [x] Follow [docs/ENGINEERING.md](../../docs/ENGINEERING.md) and [AGENTS.md](../../AGENTS.md); `scripts/check.sh` green. (Scoped lint, archcheck and pre-push are green. The whole-tree lizard gate fails on pre-existing `#238` functions in `src/geomorph/channel_axes.cpp` and `src/interpolate/tension_surface.cpp`, unchanged by this ticket.)

@@ -162,7 +162,7 @@ void attachIsoConfidence(SurfaceBuild &surface, const SparseChart &chart);
 // The strip-densified product surface (#148): Stage-3 build -> #146 strip-aware refinement ->
 // #147 sounding-aware relaxation of the Steiner depths. input keeps the append-only node order, so
 // provenance is [0, originalNodeCount) = Original chart vertices, the tail = Inserted Steiner nodes.
-// Slicing this tin with contourLevels/densifyAdaptive gives exactly what `densify --strip` writes.
+// Slicing this tin with contourLevels/densifyAdaptive gives exactly what `densify --surface strip` writes.
 struct StripSurface
 {
   TinField tin;

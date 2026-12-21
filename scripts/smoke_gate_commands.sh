@@ -31,7 +31,7 @@ run "$BUILD_DIR/leadline" stage1 "$WORK/stage1"
 run "$BUILD_DIR/leadline" stage1-grid "$WORK/stage1/truth.grid" "$WORK/stage1.grid.chart"
 run "$BUILD_DIR/leadline" triangulate "$WORK/stage1/sparse.chart" "$WORK/a.tin"
 run "$BUILD_DIR/leadline" cdt "$WORK/stage1/sparse.chart" "$WORK/a.cdt.tin"
-run "$BUILD_DIR/leadline" densify "$WORK/stage1/sparse.chart" "$WORK/a.iso" 1.0 --naive --uniform
+run "$BUILD_DIR/leadline" densify "$WORK/stage1/sparse.chart" "$WORK/a.iso" 1.0 --surface naive --uniform
 run "$BUILD_DIR/leadline" stage4 "$WORK/stage4"
 run "$BUILD_DIR/leadline" vtk-export "$WORK/vtk"
 run "$BUILD_DIR/leadline" viewer-export "$WORK/viewer"

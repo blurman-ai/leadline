@@ -1,7 +1,6 @@
 #include "densify.h"
 
 #include <cstdio>
-#include <cstdlib>
 #include <fstream>
 #include <stdexcept>
 #include <string>
@@ -28,8 +27,8 @@ void writeIso(const std::string &path, const std::vector<leadline::IsoLevel> &is
   leadline::writeIsoV2(out, isos, chart, &provenance);
 }
 
-// CLI state of one densify invocation. `method` starts at the promoted product default; --naive/--strip
-// are deprecated aliases for `--surface naive|strip`, kept for one release.
+// CLI state of one densify invocation. `method` starts at the promoted product default;
+// --surface selects another registered method by name.
 struct DensifyCli
 {
   leadline::SurfaceParams params;
@@ -45,14 +44,9 @@ struct DensifyParseState
 
 bool parseDensifySwitch(const std::string &arg, DensifyParseState &st)
 {
-  if (arg == "--uniform")
-    st.cli.params.densify.adaptive = false;
-  else if (arg == "--naive")
-    st.cli.method = leadline::surface::SurfaceMethod::Naive;
-  else if (arg == "--strip")
-    st.cli.method = leadline::surface::SurfaceMethod::Strip;
-  else
+  if (arg != "--uniform")
     return false;
+  st.cli.params.densify.adaptive = false;
   return true;
 }
 
@@ -140,8 +134,6 @@ bool parseDensifyArg(int &i, int argc, char **argv, DensifyParseState &st)
     return st.cli.error.empty();
   if (arg == "--surface")
     return parseSurfaceOption(i, argc, argv, st);
-  if (parseC1VariantFlag(i, argc, argv, st))
-    return true;
   if (arg.rfind("--", 0) == 0)
   {
     st.cli.error = "unknown densify flag: " + arg;
@@ -166,9 +158,8 @@ DensifyCli parseDensifyCli(int argc, char **argv)
 void printDensifyUsage()
 {
   std::fprintf(stderr, "densify: usage: densify <chart> <out.iso> [interval] [maxDepth] "
-                       "[--surface naive|canonical|strip|tension] [--uniform] [schema flags]\n"
-                       "  default: tension (#159 defaults, promoted 2026-12-14 by #170); --naive/--strip are "
-                       "deprecated aliases\n"
+                       "[--surface naive|canonical|strip|tension|clough-tocher] [--uniform] [schema flags]\n"
+                       "  default: tension (#159 defaults, promoted 2026-12-14 by #170)\n"
                        "  parameter flags and ranges: leadline params --json\n");
 }
 
