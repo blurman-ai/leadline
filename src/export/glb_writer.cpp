@@ -11,6 +11,8 @@
 #include <string>
 #include <vector>
 
+#include "export/json_util.h"
+
 namespace leadline
 {
 
@@ -58,20 +60,6 @@ void padBin4(std::vector<std::uint8_t> &out)
   {
     out.push_back(0);
   }
-}
-
-std::string jsonEscape(const std::string &s)
-{
-  std::string out;
-  for (const char c : s)
-  {
-    if (c == '"' || c == '\\')
-    {
-      out.push_back('\\');
-    }
-    out.push_back(c);
-  }
-  return out;
 }
 
 void validateMesh(const GlbMesh &mesh)

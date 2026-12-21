@@ -492,11 +492,20 @@ bool boundaryContainsPoint(const std::vector<Segment> &boundary, double x, doubl
   return inside;
 }
 
+void writeChartHeader(std::ostream &out, const SparseChart &chart)
+{
+  out << "# leadline sparse chart v1";
+  const std::string georef = chartGeorefPayload(chart.georef);
+  if (!georef.empty())
+    out << ' ' << georef;
+  out << '\n';
+}
+
 void writeChart(const SparseChart &chart, const std::string &path)
 {
   std::ofstream out(path);
   out << std::setprecision(17);
-  out << "# leadline sparse chart v1\n";
+  writeChartHeader(out, chart);
   out << "META " << chart.scaleX << ' ' << chart.scaleY << ' ' << chart.originX << ' ' << chart.originY << '\n';
   for (const Contour &c : chart.contours)
   {
@@ -527,6 +536,7 @@ SparseChart readChart(const std::string &path)
   std::string header;
   std::getline(in, header);
   SparseChart chart;
+  parseChartGeoref(header, chart.georef);
   std::string kw;
   while (in >> kw)
   {

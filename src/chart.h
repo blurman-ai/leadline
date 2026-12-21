@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "contour_types.h"
+#include "georef.h"
 #include "point.h"
 #include "sounding.h"
 
@@ -61,6 +62,8 @@ struct SparseChart
   double scaleY = 1.0;
   double originX = 0.0;
   double originY = 0.0;
+  // Absolute WGS84 anchor of the chart frame when its header carries GEOREF (#243); absent otherwise.
+  ChartGeoref georef;
   std::vector<Contour> contours;
   std::vector<Sounding> soundings;
   std::vector<DeparePolygon> depare;

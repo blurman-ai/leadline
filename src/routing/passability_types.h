@@ -9,11 +9,12 @@
 
 #include <cstdint>
 
+#include "advisory.h"
+
 namespace leadline::routing
 {
 
-inline constexpr const char *kAdvisoryCaveat =
-    "ADVISORY RECONSTRUCTION FOR SIMULATION AND APPRAISAL — NEVER AUTHORITATIVE NAVIGATION DEPTH";
+inline constexpr const char *kAdvisoryCaveat = kAdvisoryBanner;
 
 // Which surface the appraisal reads (BRIEF §6 Stage 5 three-mode comparison).
 enum class AppraisalMode : std::uint8_t

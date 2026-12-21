@@ -21,6 +21,8 @@ constexpr Command kProductCommands[] = {
     {"gallery-export", "gallery-export <outdir> <chart> [chart...]", cmdGalleryExport},
     {"route", "route <chart> <outdir> --from <x0> <y0> --to <x1> <y1> [--draft 12.5] [--ukc 1.0] [--low-conf 0.55]",
      cmdRoute},
+    {"export", "export <chart> <out_prefix> [interval] [maxDepth] [--format all|geojson|fgb|glb] [--surface <name>]",
+     cmdExport},
 };
 
 } // namespace

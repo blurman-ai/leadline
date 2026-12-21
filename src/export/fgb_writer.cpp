@@ -9,6 +9,8 @@
 #include <string>
 #include <vector>
 
+#include "export/json_util.h"
+
 namespace leadline
 {
 
@@ -78,20 +80,6 @@ void writeU64At(std::vector<std::uint8_t> &out, std::size_t at, std::uint64_t v)
   {
     out[at + static_cast<std::size_t>(k)] = static_cast<std::uint8_t>(v >> (8 * k));
   }
-}
-
-std::string jsonEscape(const std::string &s)
-{
-  std::string out;
-  for (const char c : s)
-  {
-    if (c == '"' || c == '\\')
-    {
-      out.push_back('\\');
-    }
-    out.push_back(c);
-  }
-  return out;
 }
 
 struct FbField

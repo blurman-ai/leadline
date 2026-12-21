@@ -86,6 +86,9 @@ add_library(leadline_product
   src/export/tension_recompute.cpp
   src/export/classifier_scene.cpp
   src/export/gallery_export.cpp
+  src/export/glb_writer.cpp
+  src/export/fgb_writer.cpp
+  src/export/geojson_writer.cpp
   src/interpolate/sample.cpp
   src/geomorph/slope.cpp
   src/geomorph/flow_direction.cpp
@@ -144,8 +147,6 @@ add_library(leadline_lab
   src/seabed_verif.cpp
   src/sounding_sample.cpp
   src/preprocess/contour_collapse.cpp
-  src/export/glb_writer.cpp
-  src/export/fgb_writer.cpp
   src/geomorph/flow_accum.cpp
   src/geomorph/channel_init.cpp
   src/interpolate/nielson.cpp
@@ -191,6 +192,7 @@ add_executable(leadline
   src/cli/viewer_export_chart.cpp
   src/cli/gallery_export.cpp
   src/cli/route.cpp
+  src/cli/export_cmd.cpp
   src/cli/tin_export.cpp
   src/cli/display_mesh.cpp
   src/cli/strip_scene.cpp
@@ -580,12 +582,14 @@ add_executable(leadline_tests
   tests/product_e2e_test.cpp
   tests/routing_test.cpp
   tests/route_cli_test.cpp
+  tests/product_export_test.cpp
   tests/service_worker_test.cpp
   src/service/service_worker.cpp
   src/cli/strip_scene.cpp
   src/cli/display_mesh.cpp
   src/cli/viewer_export.cpp
   src/cli/route.cpp
+  src/cli/export_cmd.cpp
 )
 target_include_directories(leadline_tests PRIVATE tests)
 target_compile_definitions(leadline_tests PRIVATE
