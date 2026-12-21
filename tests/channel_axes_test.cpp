@@ -1,5 +1,6 @@
 // #238: source-evidence channel-axis detector on analytic analysis grids.
 
+#include <algorithm>
 #include <cmath>
 #include <vector>
 
@@ -85,4 +86,32 @@ LL_TEST(channel_axes_tiled_matches_single_tile)
   REQUIRE(a.size() == b.size());
   for (std::size_t i = 0; i < a.size(); ++i)
     CHECK(a[i].points.size() == b[i].points.size());
+}
+
+LL_TEST(channel_axes_tiled_stitches_axis_across_seams)
+{
+  // The open channel runs along y = 800 m from x = 0 to 1500 m. 100-cell tiles put a column seam at
+  // x = 995 m and a row seam at y = 995 m, so the channel crosses one seam and stays clear of the
+  // other. The two tile pieces must come back as one axis spanning the seam.
+  ChartSources src;
+  const AnalysisGrid g = makeGrid(true, 1500.0, -1e9, src);
+  const std::vector<ChannelAxis> axes = detectChannelAxesTiled(g, src, 100, 40, 2);
+  REQUIRE(!axes.empty());
+  bool spans = false;
+  for (const ChannelAxis &a : axes)
+  {
+    REQUIRE(a.points.size() == a.widthM.size());
+    REQUIRE(a.points.size() == a.evidence.size());
+    double lo = 1e9, hi = -1e9;
+    for (const auto &p : a.points)
+      if (std::abs(p[1] - 800.0) <= 20.0)
+        lo = std::min(lo, p[0]), hi = std::max(hi, p[0]);
+    spans = spans || (lo < 900.0 && hi > 1100.0);
+  }
+  CHECK(spans);
+  // Worker count does not change the stitched output.
+  const std::vector<ChannelAxis> one = detectChannelAxesTiled(g, src, 100, 40, 1);
+  REQUIRE(one.size() == axes.size());
+  for (std::size_t i = 0; i < axes.size(); ++i)
+    CHECK(one[i].points == axes[i].points);
 }

@@ -2149,13 +2149,154 @@ std::vector<ChannelAxis> detectChannelAxes(const AnalysisGrid &grid, const Chart
   return axesOut;
 }
 
+namespace
+{
+
+// One axis piece kept by a tile: cut[0]/cut[1] mark a front/back end that stops only because the
+// axis left the tile core (a seam), not because the detector ended the axis there.
+struct TilePiece
+{
+  ChannelAxis axis;
+  std::array<bool, 2> cut{false, false};
+  int tile = 0;
+};
+
+// Outward unit direction of a piece end (side 0 = front, 1 = back); zero when degenerate.
+std::array<double, 2> pieceEndOut(const ChannelAxis &a, int side)
+{
+  const std::size_t n = a.points.size();
+  const std::array<double, 2> &e = side == 0 ? a.points[0] : a.points[n - 1];
+  const std::array<double, 2> &in = side == 0 ? a.points[1] : a.points[n - 2];
+  const double dx = e[0] - in[0], dy = e[1] - in[1];
+  const double len = std::hypot(dx, dy);
+  if (len <= 0.0)
+    return {0.0, 0.0};
+  return {dx / len, dy / len};
+}
+
+void reverseAxis(ChannelAxis &a)
+{
+  std::reverse(a.points.begin(), a.points.end());
+  std::reverse(a.widthM.begin(), a.widthM.end());
+  std::reverse(a.evidence.begin(), a.evidence.end());
+}
+
+void appendAxis(ChannelAxis &into, const ChannelAxis &tail)
+{
+  into.points.insert(into.points.end(), tail.points.begin(), tail.points.end());
+  into.widthM.insert(into.widthM.end(), tail.widthM.begin(), tail.widthM.end());
+  into.evidence.insert(into.evidence.end(), tail.evidence.begin(), tail.evidence.end());
+}
+
+// Seam link candidate: piece a's end sa meets piece b's end sb.
+struct SeamLink
+{
+  double gap = 0.0;
+  std::size_t a = 0;
+  int sa = 0;
+  std::size_t b = 0;
+  int sb = 0;
+};
+
+// Collect every admissible seam link: both ends cut, different tiles, ends within `tol` and the two
+// pieces leaving the seam in opposite directions. Sorted by (gap, a, sa, b, sb) for determinism.
+std::vector<SeamLink> seamLinks(const std::vector<TilePiece> &pieces, double tol)
+{
+  constexpr double kOppositeCos = 0.5;
+  std::vector<SeamLink> links;
+  for (std::size_t a = 0; a < pieces.size(); ++a)
+    for (std::size_t b = a + 1; b < pieces.size(); ++b)
+    {
+      if (pieces[a].tile == pieces[b].tile)
+        continue;
+      for (int sa = 0; sa < 2; ++sa)
+        for (int sb = 0; sb < 2; ++sb)
+        {
+          if (!pieces[a].cut[static_cast<std::size_t>(sa)] || !pieces[b].cut[static_cast<std::size_t>(sb)])
+            continue;
+          const ChannelAxis &A = pieces[a].axis, &B = pieces[b].axis;
+          const std::array<double, 2> &pa = sa == 0 ? A.points.front() : A.points.back();
+          const std::array<double, 2> &pb = sb == 0 ? B.points.front() : B.points.back();
+          const double gap = std::hypot(pb[0] - pa[0], pb[1] - pa[1]);
+          if (gap > tol)
+            continue;
+          const std::array<double, 2> oa = pieceEndOut(A, sa), ob = pieceEndOut(B, sb);
+          if (oa[0] * ob[0] + oa[1] * ob[1] > -kOppositeCos)
+            continue;
+          links.push_back({gap, a, sa, b, sb});
+        }
+    }
+  std::sort(links.begin(), links.end(), [](const SeamLink &x, const SeamLink &y)
+            { return std::tie(x.gap, x.a, x.sa, x.b, x.sb) < std::tie(y.gap, y.a, y.sa, y.b, y.sb); });
+  return links;
+}
+
+// Rejoin axis pieces cut at tile seams into whole axes (#238 review: a channel crossing a seam was
+// emitted as separate axes). Greedy shortest-gap matching, each cut end used once; a chain is
+// emitted at the position of its first piece, so the order stays row-major and deterministic.
+std::vector<ChannelAxis> stitchSeamPieces(std::vector<TilePiece> &pieces, double tol)
+{
+  const std::size_t n = pieces.size();
+  std::vector<std::array<long, 2>> partner(n, {-1, -1}); // linked (piece * 2 + side) per end
+  for (const SeamLink &l : seamLinks(pieces, tol))
+  {
+    std::array<long, 2> &pa = partner[l.a];
+    std::array<long, 2> &pb = partner[l.b];
+    if (pa[static_cast<std::size_t>(l.sa)] >= 0 || pb[static_cast<std::size_t>(l.sb)] >= 0)
+      continue;
+    pa[static_cast<std::size_t>(l.sa)] = static_cast<long>(l.b * 2) + l.sb;
+    pb[static_cast<std::size_t>(l.sb)] = static_cast<long>(l.a * 2) + l.sa;
+  }
+  std::vector<bool> used(n, false);
+  std::vector<ChannelAxis> out;
+  for (std::size_t first = 0; first < n; ++first)
+  {
+    if (used[first])
+      continue;
+    // Walk back to a chain end (or around a ring to `first` itself), then emit forward from it.
+    std::size_t head = first;
+    int headFree = 0; // the side of `head` that starts the chain
+    for (std::size_t steps = 0; steps < n; ++steps)
+    {
+      const long back = partner[head][static_cast<std::size_t>(headFree)];
+      if (back < 0)
+        break;
+      const std::size_t prev = static_cast<std::size_t>(back / 2);
+      if (prev == first)
+        break;
+      headFree = 1 - static_cast<int>(back % 2);
+      head = prev;
+    }
+    ChannelAxis chain;
+    std::size_t cur = head;
+    int inSide = headFree;
+    while (!used[cur])
+    {
+      used[cur] = true;
+      ChannelAxis piece = std::move(pieces[cur].axis);
+      if (inSide == 1)
+        reverseAxis(piece);
+      appendAxis(chain, piece);
+      const long next = partner[cur][static_cast<std::size_t>(1 - inSide)];
+      if (next < 0)
+        break;
+      cur = static_cast<std::size_t>(next / 2);
+      inSide = static_cast<int>(next % 2);
+    }
+    out.push_back(std::move(chain));
+  }
+  return out;
+}
+
+} // namespace
+
 std::vector<ChannelAxis> detectChannelAxesTiled(const AnalysisGrid &grid, const ChartSources &src, int tileCells,
                                                 int haloCells, int threads)
 {
   const int ntx = std::max(1, (grid.nx + tileCells - 1) / tileCells);
   const int nty = std::max(1, (grid.ny + tileCells - 1) / tileCells);
   const int ntiles = ntx * nty;
-  std::vector<std::vector<ChannelAxis>> perTile(static_cast<std::size_t>(ntiles));
+  std::vector<std::vector<TilePiece>> perTile(static_cast<std::size_t>(ntiles));
   std::atomic<int> next{0};
   const auto work = [&]()
   {
@@ -2195,32 +2336,38 @@ std::vector<ChannelAxis> detectChannelAxesTiled(const AnalysisGrid &grid, const 
         ss.contourSegs.push_back(sg);
         ss.contourLevel.push_back(src.contourLevel[e]);
       }
-      // core box (half-open at the far side except on the grid edge)
+      // Core box: half-open, with edges half a cell outside the core's first and last grid nodes, so
+      // every grid node (and every axis point, which stays inside the grid) has exactly one owning tile.
       const double cx0 = grid.x0 + (ci0 - 0.5) * grid.dx, cy0 = grid.y0 + (cj0 - 0.5) * grid.dx;
       const double cx1 = grid.x0 + (ci1 - 0.5) * grid.dx, cy1 = grid.y0 + (cj1 - 0.5) * grid.dx;
       const auto inCore = [&](const std::array<double, 2> &p)
       { return p[0] >= cx0 && p[0] < cx1 && p[1] >= cy0 && p[1] < cy1; };
       for (ChannelAxis &a : detectChannelAxes(sub, ss))
       {
-        ChannelAxis piece;
-        const auto flush = [&]()
+        TilePiece piece;
+        piece.tile = t;
+        const auto flush = [&](bool cutBack)
         {
-          if (piece.points.size() >= 2)
-            perTile[static_cast<std::size_t>(t)].push_back(piece);
-          piece = ChannelAxis{};
+          piece.cut[1] = cutBack;
+          if (piece.axis.points.size() >= 2)
+            perTile[static_cast<std::size_t>(t)].push_back(std::move(piece));
+          piece = TilePiece{};
+          piece.tile = t;
         };
         for (std::size_t k = 0; k < a.points.size(); ++k)
         {
           if (inCore(a.points[k]))
           {
-            piece.points.push_back(a.points[k]);
-            piece.widthM.push_back(a.widthM[k]);
-            piece.evidence.push_back(a.evidence[k]);
+            if (piece.axis.points.empty())
+              piece.cut[0] = k > 0; // the axis entered the core from a neighbouring tile
+            piece.axis.points.push_back(a.points[k]);
+            piece.axis.widthM.push_back(a.widthM[k]);
+            piece.axis.evidence.push_back(a.evidence[k]);
           }
-          else
-            flush();
+          else if (!piece.axis.points.empty())
+            flush(true);
         }
-        flush();
+        flush(false);
       }
     }
   };
@@ -2239,11 +2386,14 @@ std::vector<ChannelAxis> detectChannelAxesTiled(const AnalysisGrid &grid, const 
   work();
   for (std::thread &th : pool)
     th.join();
-  std::vector<ChannelAxis> out;
+  std::vector<TilePiece> pieces;
   for (auto &v : perTile)
-    for (ChannelAxis &a : v)
-      out.push_back(std::move(a));
-  return out;
+    for (TilePiece &p : v)
+      pieces.push_back(std::move(p));
+  // Neighbouring tiles see the same channel through different windows, so the two sides of a seam
+  // can be offset by a cell or two; kSeamGapDx bounds the gap that still counts as one axis.
+  constexpr double kSeamGapDx = 3.0;
+  return stitchSeamPieces(pieces, kSeamGapDx * grid.dx);
 }
 
 } // namespace leadline::channels
