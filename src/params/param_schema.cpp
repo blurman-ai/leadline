@@ -228,7 +228,7 @@ const std::vector<ParamSpec> kSchema = {
     {"bankWeight", "--tension-bank", "", "x", "shoal-biased bank dome guidance weight", "P5", "Optional geomorphology",
      ParamType::Double, ParamGroup::Tension, offsetof(TensionSurfaceParams, bankWeight), 0.0, 100.0, true, 0.0, 2.0,
      0.1, 1},
-    {"thalwegWeight", "--tension-thalweg", "", "x", "skeleton-axis channel guidance weight", "P6+P7",
+    {"thalwegWeight", "--tension-thalweg", "", "x", "channel-axis guidance weight (#238 source-evidence axes)", "P6+P7",
      "Optional geomorphology", ParamType::Double, ParamGroup::Tension, offsetof(TensionSurfaceParams, thalwegWeight),
      0.0, 100.0, true, 0.0, 2.0, 0.1, 1},
 

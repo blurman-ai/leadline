@@ -130,6 +130,8 @@ add_library(leadline_product
   src/geomorph/thalweg.cpp
   src/geomorph/flat_correct.cpp
   src/geomorph/skeleton.cpp
+  src/geomorph/channel_axes.cpp
+  src/geomorph/channel_axes_chart.cpp
   src/validate/isobath_invariants.cpp
   src/validate/strip_bench.cpp
   src/debug/probe.cpp
@@ -419,6 +421,10 @@ target_link_libraries(grid_to_chart PRIVATE leadline_lab)
 add_executable(regions_bench tools/regions_bench.cpp)
 target_link_libraries(regions_bench PRIVATE leadline_lab)
 
+# --- #238: channel-axis detector bench (whole chart, timing, reference grid dump) -----
+add_executable(channel_axes_bench tools/channel_axes_bench.cpp)
+target_link_libraries(channel_axes_bench PRIVATE leadline_lab)
+
 # --- #149: Band 3/4 coarse chart vs Band 5 ENC truth --------------------------------
 add_executable(crossband_bench tools/crossband_bench.cpp)
 target_link_libraries(crossband_bench PRIVATE leadline_lab)
@@ -511,6 +517,7 @@ add_executable(leadline_tests
   tests/surface_comparison_test.cpp
   tests/nielson_test.cpp
   tests/bank_pit_test.cpp
+  tests/channel_axes_test.cpp
   tests/feature_label_test.cpp
   tests/feature_coherence_test.cpp
   tests/merge_tree_test.cpp

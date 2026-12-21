@@ -58,7 +58,11 @@ struct TensionSurfaceParams
   double planCurvGain = -0.5; // P3 (-0.5 open coast) / P9 (+0.5 river bend): signed plan-curvature modulation
   double anisoGain = 1.0;     // P8: Merwade et al. (2006) along-contour-strike cotangent conductance boost
   double bankWeight = 0.0;    // P5 (opt-in): Wood (1996) / IHO S-4 shoal-biased bank dome guidance weight
-  double thalwegWeight = 0.0; // P6+P7 (opt-in): Thibault & Gold (2000) / Prasad (1997) skeleton axis guidance
+  // P6+P7 (#238, opt-in until the hold-out shape is not worse): conductance boost along the source-evidence
+  // channel axes (geomorph/channel_axes) and the gate that keeps deep-bias pit lifts inside those channels.
+  // Measured 2026-12-21: weight 0.5 improves sounding RMSE in channels by 1.5 % but creates spurious
+  // hidden-rung fragments on US3EC08M/JP44MONC (wide corridors); see backlog/wip/238.
+  double thalwegWeight = 0.0;
   // P6 corridor gate (opt-in, 0 = off): largest flat-corridor half-width (world m) that still earns the
   // thalweg axis boost / channel-pit lift. Wider corridors are treated as bay flats, not channels.
   double thalwegMaxCorridorM = 0.0;

@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "chart_reader.h"
+#include "geomorph/channel_axes_chart.h"
 #include "params/param_schema.h"
 #include "validate/isobath_invariants.h"
 
@@ -198,6 +199,11 @@ void writeDensifyOutput(const DensifyRun &run, const std::vector<leadline::IsoLe
 {
   const std::string mode = std::string(run.modePrefix) + (run.adaptive ? "adaptive" : "uniform");
   writeIso(run.outPath, levels, *run.chart, run.provenance);
+  if (!run.surface.channelAxes.empty())
+  {
+    std::ofstream ch(std::string(run.outPath) + ".channels");
+    leadline::writeChannelAxes(ch, run.surface.channelAxes);
+  }
   if (run.surface.detail.empty())
   {
     std::printf("densify: %zu levels (step %.3g, cap %.3g, %s) -> wrote %s\n", levels.size(), run.p->interval,

@@ -14,6 +14,7 @@
 
 #include "chart_curve.h"
 #include "chart_quantizer.h"
+#include "geomorph/channel_axes_chart.h"
 #include "geomorph/confidence.h"
 #include "interpolate/insert_generators.h"
 #include "interpolate/source_spacing.h"
@@ -656,6 +657,7 @@ SurfaceBuild buildTensionEntry(const SparseChart &chart, const SurfaceParams &pa
   out.tin = std::move(tension.tin);
   out.tensionStats = ts;
   out.heightEvidence = std::move(tension.heightEvidence);
+  out.channelAxes = detectChartChannelAxes(base.tin, chart);
   sliceBuiltSurface(out, chart, params);
   return out;
 }

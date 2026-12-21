@@ -9,6 +9,7 @@
 
 #include "chart.h"
 #include "contour_tin.h"
+#include "geomorph/channel_axes.h"
 #include "interpolate/c1_surface.h"
 #include "interpolate/insert_scheduler.h"
 #include "interpolate/strip_refine.h"
@@ -85,9 +86,10 @@ struct SurfaceBuild
   std::vector<IsoLevel> isobaths;
   std::vector<bool> landMask;
   std::string detail;
-  TensionSurfaceStats tensionStats;         // zero for non-tension methods
-  std::vector<std::uint8_t> heightEvidence; // height_evidence bits where the method audits them
-  std::shared_ptr<const C1Surface> c1;      // #229 crease-aware C1 surface when applicable
+  TensionSurfaceStats tensionStats;               // zero for non-tension methods
+  std::vector<std::uint8_t> heightEvidence;       // height_evidence bits where the method audits them
+  std::shared_ptr<const C1Surface> c1;            // #229 crease-aware C1 surface when applicable
+  std::vector<channels::ChannelAxis> channelAxes; // #238 source-evidence channel axes (tension surface)
 };
 
 using SurfaceBuildFn = SurfaceBuild (*)(const SparseChart &, const SurfaceParams &);
