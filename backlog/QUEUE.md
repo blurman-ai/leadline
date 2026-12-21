@@ -18,6 +18,8 @@ and deterministic `ctest` checks so independent executors can run in parallel (`
 
 | Ticket | What | Depends on | Primary touches |
 |---|---|---|---|
+| [#251](new/251_archcheck_godheader_red_on_master.md) | archcheck red on master (GodHeader fan-in 52 > 50) blocks every pre-commit | — | includers of `quantizer.h` / `cdt_input.h` |
+| [#250](new/250_lint_gate_lizard_missing_and_format_debt.md) | Lint gate passes without lizard; `sliver_test.cpp` breaks tree-wide format | — | `scripts/lint.sh` |
 | [#247](new/247_whole_chart_5s_performance_budget.md) | Whole-chart 5 s Release budget (`product_perf_gate`: 15/25 charts over; confidence sampler first) | #241 | `src/geomorph/confidence.cpp`, `src/interpolate/tension_surface.cpp`, `src/geomorph/channel_axes.cpp` |
 
 #239 (flag audit), #241 (product E2E + RSS gate) and #173 (Stage-5a routing core) completed on 2026-12-21.
