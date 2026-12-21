@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Agent attribution: append the configured Co-Authored-By trailer to the commit message.
+# Same rule as the idealab baseline (rules/09-commits.md §3): the agent commit is marked, and
+# commit-msg refuses one without the mark. Who signs is a per-clone setting:
+#   git config agent.trailer 'SubQ Savant 1.4'
+# A hand-made commit in a configured clone: AGENT_MANUAL_COMMIT=1 git commit ...
+# Enable in clone: git config core.hooksPath scripts/hooks
+set -uo pipefail
+
+msg_file="$1"
+src="${2:-}"
+
+# Merge and squash messages are written by git.
+case "$src" in merge | squash) exit 0 ;; esac
+# git commit --fixup/--squash/--amend! find their target by the exact first line.
+case "$(sed -n 1p "$msg_file")" in
+  fixup!\ * | squash!\ * | amend!\ *) exit 0 ;;
+esac
+[ "${AGENT_MANUAL_COMMIT:-}" = "1" ] && exit 0
+
+agent="$(git config --get agent.trailer || true)"
+[ -n "$agent" ] || exit 0
+# Already there (--amend, reworded message)? Compare by address too: a changed model name in
+# the same trailer must not become a second line.
+grep -qiF "Co-Authored-By: $agent" "$msg_file" && exit 0
+mail="$(printf '%s' "$agent" | sed -n 's/.*<\([^>]*\)>.*/\1/p')"
+[ -n "$mail" ] && grep -qiE "^Co-Authored-By: .*<$mail>" "$msg_file" && exit 0
+# The trailer block is the last paragraph; interpret-trailers keeps it one block.
+git interpret-trailers --in-place --trailer "Co-Authored-By: $agent" "$msg_file"

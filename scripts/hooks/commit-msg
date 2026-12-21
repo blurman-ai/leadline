@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Agent attribution gate: an agent commit must carry a Co-Authored-By trailer.
+# Same rule as the idealab baseline (rules/09-commits.md §3). prepare-commit-msg writes the
+# trailer from `git config agent.trailer`; this hook refuses a message where it was removed or
+# assembled around the hook (git commit -F, a prebuilt message file).
+# An agent is recognised by the clone setting or by a harness environment variable.
+# A hand-made commit in a configured clone: AGENT_MANUAL_COMMIT=1 git commit ...
+# Enable in clone: git config core.hooksPath scripts/hooks
+set -uo pipefail
+
+msg_file="$1"
+first_line="$(sed -n 1p "$msg_file")"
+
+# Merge, revert and autosquash messages are written by git; in-progress rebases too.
+case "$first_line" in
+  Merge\ * | Revert\ \"Merge\ * | fixup!\ * | squash!\ * | amend!\ *) exit 0 ;;
+esac
+[ -e "$(git rev-parse --git-dir)/MERGE_HEAD" ] && exit 0
+[ -d "$(git rev-parse --git-dir)/rebase-merge" ] && exit 0
+[ -d "$(git rev-parse --git-dir)/rebase-apply" ] && exit 0
+[ "${AGENT_MANUAL_COMMIT:-}" = "1" ] && exit 0
+
+is_agent=""
+[ -n "$(git config --get agent.trailer 2>/dev/null)" ] && is_agent=1
+if [ -z "$is_agent" ]; then
+  case "${CLAUDECODE:-}${AI_AGENT:-}${CODEX_SANDBOX:-}${CODEX_CI:-}${CODEX_THREAD_ID:-}${CURSOR_TRACE_ID:-}${CURSOR_VERSION:-}${CURSOR_PROJECT_DIR:-}${ANTIGRAVITY_AGENT:-}${AGY_ENABLE_HUB:-}${QWEN_CODE:-}${BB_THREAD_ID:-}${OPENCODE_SESSION_ID:-}" in
+    "") ;;
+    *) is_agent=1 ;;
+  esac
+fi
+[ -z "$is_agent" ] && exit 0
+
+# Service autocommits written by a tool, not an agent: reverts and tracker snapshots.
+case "$first_line" in "Revert \""*) exit 0 ;; esac
+grep -qi '^Co-Authored-By:' "$msg_file" && exit 0
+
+cat >&2 <<'EOF'
+
+  ✗ Agent commit without a Co-Authored-By trailer.
+
+  Set who signs once per clone:
+
+    git config agent.trailer 'SubQ Savant 1.4'
+
+  prepare-commit-msg then appends it. A hand-made commit in a configured clone:
+
+    AGENT_MANUAL_COMMIT=1 git commit ...
+
+  Bypass: git commit --no-verify
+
+EOF
+exit 1

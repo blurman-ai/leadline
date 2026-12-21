@@ -42,5 +42,7 @@ Use LL_TEST in tests/*_test.cpp and commit small deterministic cases in tests/fi
 Keep bulk inputs in ignored data/ and document sources in [DATA_SOURCES.md](DATA_SOURCES.md).
 Use analytic fixtures for offline development. Run scripts/check.sh before delivery.
 Set `git config core.hooksPath scripts/hooks` once per clone for staged lint and architecture
-checks on commit, build and tests on push. Match CI tools (clang-format-18, cppcheck, archcheck
+checks on commit, build and tests on push, and the agent attribution trailer
+(`prepare-commit-msg` writes `Co-Authored-By` from `agent.trailer`, `commit-msg` refuses an agent
+commit without it; a hand-made commit uses `AGENT_MANUAL_COMMIT=1`). Match CI tools (clang-format-18, cppcheck, archcheck
 v0.1.8). Check duplication with `archcheck --duplication src`. CI runs on manual dispatch.
