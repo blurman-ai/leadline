@@ -779,6 +779,21 @@ SurfaceBuild buildSurface(const SparseChart &chart, surface::SurfaceMethod metho
   return out;
 }
 
+OriginalsDrift originalNodeDrift(const SurfaceBuild &surface, const SparseChart &chart)
+{
+  const CdtInput originals = cdtInputFromChart(chart);
+  OriginalsDrift drift;
+  const int n = std::min(surface.originalNodeCount, static_cast<int>(originals.nodes.size()));
+  for (int i = 0; i < n; ++i)
+  {
+    const std::size_t k = static_cast<std::size_t>(i);
+    drift.maxX = std::max(drift.maxX, std::fabs(static_cast<double>(surface.input.nodes[k].x - originals.nodes[k].x)));
+    drift.maxY = std::max(drift.maxY, std::fabs(static_cast<double>(surface.input.nodes[k].y - originals.nodes[k].y)));
+    drift.maxZ = std::max(drift.maxZ, std::fabs(surface.input.depth[k] - originals.depth[k]));
+  }
+  return drift;
+}
+
 Stage4Mesh canonicalMesh(const SparseChart &chart, const CanonicalSurface &surface)
 {
   Dcel dcel = buildDcel(surface.tin.ct);

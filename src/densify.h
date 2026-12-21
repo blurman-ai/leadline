@@ -92,6 +92,17 @@ struct SurfaceBuild
   std::vector<channels::ChannelAxis> channelAxes; // #238 source-evidence channel axes (tension surface)
 };
 
+// Worst per-axis displacement of the chart's original nodes in a built surface. Every product method
+// must preserve them exactly, so all three values are zero on a valid build (AGENTS.md, BRIEF §1).
+struct OriginalsDrift
+{
+  double maxX = 0.0;
+  double maxY = 0.0;
+  double maxZ = 0.0;
+};
+
+[[nodiscard]] OriginalsDrift originalNodeDrift(const SurfaceBuild &surface, const SparseChart &chart);
+
 using SurfaceBuildFn = SurfaceBuild (*)(const SparseChart &, const SurfaceParams &);
 
 struct SurfaceMethodInfo

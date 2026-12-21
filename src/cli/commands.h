@@ -36,6 +36,7 @@ int cmdViewerExportChart(int argc, char **argv);
 int cmdGalleryExport(int argc, char **argv);
 int cmdRoute(int argc, char **argv);
 int cmdExport(int argc, char **argv);
+int cmdReport(int argc, char **argv);
 
 int cmdUpscaleAudit(int argc, char **argv);
 int cmdInsertDemo(int argc, char **argv);

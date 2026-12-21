@@ -30,7 +30,16 @@ double polylineLengthM(const std::vector<Point> &poly, double scaleX, double sca
   return lenM;
 }
 
-void accumulateTurns(const std::vector<Point> &poly, double scaleX, double scaleY, double &turnSum, int &turnN)
+// Turn census of one stitched polyline: total absolute turn, vertex count and the #198 spike
+// population (|turn| > 50 deg).
+struct TurnAccumulator
+{
+  double turnSum = 0.0;
+  int turnN = 0;
+  int sharp50 = 0;
+};
+
+void accumulateTurns(const std::vector<Point> &poly, double scaleX, double scaleY, TurnAccumulator &acc)
 {
   for (std::size_t i = 1; i + 1 < poly.size(); ++i)
   {
@@ -42,8 +51,9 @@ void accumulateTurns(const std::vector<Point> &poly, double scaleX, double scale
     const double a2 = scaleX == scaleY ? std::atan2(dy2, dx2) : std::atan2(dy2 / scaleY, dx2 / scaleX);
     double d = std::fabs(a2 - a1);
     d = d > kPi ? 2.0 * kPi - d : d;
-    turnSum += d;
-    ++turnN;
+    acc.turnSum += d;
+    ++acc.turnN;
+    acc.sharp50 += d * 180.0 / kPi > 50.0 ? 1 : 0;
   }
 }
 
@@ -132,16 +142,17 @@ IsoStats isoStatsPerAxis(const std::vector<Segment> &segs, double scaleX, double
   const std::vector<std::vector<Point>> polys = stitchSegments(segs);
   IsoStats st;
   st.components = polys.size();
-  double turnSum = 0.0;
-  int turnN = 0;
+  TurnAccumulator turns;
   for (const std::vector<Point> &poly : polys)
   {
     const double lenM = polylineLengthM(poly, scaleX, scaleY);
     st.lengthM += lenM;
     st.tiny += lenM < 20.0 ? 1 : 0;
-    accumulateTurns(poly, scaleX, scaleY, turnSum, turnN);
+    accumulateTurns(poly, scaleX, scaleY, turns);
   }
-  st.meanTurnDeg = turnN > 0 ? turnSum / turnN * 180.0 / kPi : 0.0;
+  st.meanTurnDeg = turns.turnN > 0 ? turns.turnSum / turns.turnN * 180.0 / kPi : 0.0;
+  st.sharpTurns50 = turns.sharp50;
+  st.turnDegPerKm = st.lengthM > 0.0 ? turns.turnSum * 180.0 / kPi / (st.lengthM / 1000.0) : 0.0;
   return st;
 }
 

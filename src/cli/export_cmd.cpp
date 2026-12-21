@@ -3,7 +3,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <string>
@@ -12,6 +11,7 @@
 
 #include "chart_quantizer.h"
 #include "chart_reader.h"
+#include "cli/cli_util.h"
 #include "cli/commands.h"
 #include "export/fgb_writer.h"
 #include "export/geojson_writer.h"
@@ -98,16 +98,6 @@ bool writeGlb(const SurfaceBuild &built, const SparseChart &chart, const Confide
     return false;
   writeGlbMesh(mesh, out);
   return static_cast<bool>(out);
-}
-
-bool parseDouble(const char *text, double &value)
-{
-  char *end = nullptr;
-  const double parsed = std::strtod(text, &end);
-  if (end == text || *end != '\0')
-    return false;
-  value = parsed;
-  return true;
 }
 
 bool parseFormat(const char *text, ExportFormat &format)

@@ -36,9 +36,11 @@ struct SubTinSpec
 struct IsoStats
 {
   std::size_t components = 0;
-  int tiny = 0;           // stitched polylines shorter than 20 m ("noise islands")
-  double lengthM = 0.0;   // total length, world meters
-  double meanTurnDeg = 0; // mean |turning angle| per interior vertex; straight chain = 0
+  int tiny = 0;              // stitched polylines shorter than 20 m ("noise islands")
+  double lengthM = 0.0;      // total length, world meters
+  double meanTurnDeg = 0;    // mean |turning angle| per interior vertex; straight chain = 0
+  int sharpTurns50 = 0;      // interior vertices with |turning angle| > 50 deg (#174)
+  double turnDegPerKm = 0.0; // total |turning angle| in degrees per kilometre of stitched length (#174)
 };
 
 // Stats over stitched polylines of the segments; scale = grid units per world meter.

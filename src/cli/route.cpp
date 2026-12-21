@@ -4,7 +4,6 @@
 #include <array>
 #include <cmath>
 #include <cstdio>
-#include <cstdlib>
 #include <fstream>
 #include <iomanip>
 #include <limits>
@@ -15,6 +14,7 @@
 
 #include "chart_quantizer.h"
 #include "chart_reader.h"
+#include "cli/cli_util.h"
 #include "cli/commands.h"
 #include "io_util.h"
 #include "routing/passability.h"
@@ -222,16 +222,6 @@ bool writeSummaryFile(const std::string &path, const SparseChart &chart, const R
   }
   out << "}\n}\n";
   return static_cast<bool>(out);
-}
-
-bool parseDouble(const char *text, double &value)
-{
-  char *end = nullptr;
-  const double parsed = std::strtod(text, &end);
-  if (end == text || *end != '\0')
-    return false;
-  value = parsed;
-  return true;
 }
 
 bool parsePair(char **argv, int &i, double &a, double &b)

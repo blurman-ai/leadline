@@ -23,6 +23,8 @@ constexpr Command kProductCommands[] = {
      cmdRoute},
     {"export", "export <chart> <out_prefix> [interval] [maxDepth] [--format all|geojson|fgb|glb] [--surface <name>]",
      cmdExport},
+    {"report", "report <outdir> <chart> [chart...] [--truth <chart.grid>] [interval] [maxDepth] [--timings]",
+     cmdReport},
 };
 
 } // namespace
