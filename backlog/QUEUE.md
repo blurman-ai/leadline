@@ -1,6 +1,6 @@
 # Queue — current
 
-_Updated: 2026-12-21. The one current queue (`backlog/wip/` empty, 7 execution-ready tickets in `backlog/new/`)._
+_Updated: 2026-12-21. The one current queue (`backlog/wip/` empty, 4 execution-ready tickets in `backlog/new/`)._
 
 **Focus (author, 2026-12-21): Product v1 completion.**
 Stages 1–4 are closed: product default `tension` (#170/#172), per-segment/per-vertex confidence (#171/#208),
@@ -23,15 +23,13 @@ and deterministic `ctest` checks so independent executors can run in parallel (`
 
 #239 (flag audit), #241 (product E2E + RSS gate) and #173 (Stage-5a routing core) completed on 2026-12-21.
 
-*(Note: [#243](new/243_georef_and_product_gis_exports.md) and [#174](new/174_stage6_metrics_and_article_assets.md) below also have zero code dependencies on Wave 1 and can be started as soon as a WIP slot opens.)*
+## Wave 2 — completed 2026-12-21
 
-## Wave 2 — Stage-5 Gate, GIS/3D Interop & Stage-6 Metrics CLI
-
-| Ticket | What | Depends on | Primary touches |
-|---|---|---|---|
-| [#242](new/242_stage5_route_cli_and_three_mode_gate.md) | **Stage 5b:** `leadline route` CLI & three-mode headline gate (`gates/stage5_three_modes*.png`) | #173 | `src/cli/route.*`, `tools/plot_routing.py`, `gates/MANIFEST.md` |
-| [#243](new/243_georef_and_product_gis_exports.md) | Chart `GEOREF` preservation + zero-dep `leadline export` (`GeoJSON`, `FlatGeobuf`, `GLB`) | — | `src/georef.h`, `src/chart.*`, `src/export/geojson_writer.*`, `src/cli/export_cmd.*` |
-| [#174](new/174_stage6_metrics_and_article_assets.md) | **Stage 6a:** `leadline report` reproducible C++ validation & benchmark CLI (`metrics.csv` / `.md`) | — | `src/cli/report.*`, `tests/report_cli_test.cpp` |
+| Ticket | What | Outcome |
+|---|---|---|
+| [#242](completed/242_stage5_route_cli_and_three_mode_gate.md) | **Stage 5b:** `leadline route` CLI & three-mode headline gate | `route` command with deterministic JSON/CSV exports; `gates/stage5_three_modes{,_synth}.png` registered PENDING author review |
+| [#243](completed/243_georef_and_product_gis_exports.md) | `GEOREF` preservation + zero-dep `leadline export` | `GEOREF` round-trips through `chart.{h,cpp}`; `export` writes GeoJSON/FGB/GLB; writers promoted to the product library |
+| [#174](completed/174_stage6_metrics_and_article_assets.md) | **Stage 6a:** `leadline report` reproducible CLI | `metrics.csv`/`metrics.md` byte-identical; truth guard; `iso_eye` gained sharp-turn and turn-per-km metrics |
 
 ## Wave 3 — Packaging: Article Assets (Track A) & Live Web Workspace (Track B)
 

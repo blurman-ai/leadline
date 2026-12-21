@@ -1,5 +1,7 @@
 # 242 — Stage 5b: `leadline route` CLI and three-mode headline gate figure
 
+> **Closed 2026-12-21: `leadline route` shipped in the product CLI with deterministic `route_summary.json` and `faces_<mode>.csv` exports for all three appraisal modes; `tools/plot_routing.py` renders the three-mode headline. Gate images `gates/stage5_three_modes_synth.png` (synthetic 10–20 m channel) and `gates/stage5_three_modes.png` (real ENC fixture) are generated and registered in `gates/MANIFEST.md` as PENDING author review. `tests/route_cli_test.cpp` covers the mode separation and byte-identical re-runs.**
+
 - Stage: 5
 - Module: `src/cli/`, `tools/plot_routing.py`, `gates/`
 - Depends on: #173 (Stage 5a `src/routing/` passability & planner), #238 (`channelAxes` on `SurfaceBuild`)

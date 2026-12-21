@@ -1,5 +1,7 @@
 # 243 — Chart `GEOREF` preservation and zero-dependency GIS/3D CLI export (`leadline export`)
 
+> **Closed 2026-12-21: `SparseChart::georef` now round-trips the header `GEOREF` payload through `readChart`/`writeChart` (canonical `src/georef.h`, also reused by `src/validate/georef.h`), and `leadline export` writes GeoJSON isobaths/channel axes, FlatGeobuf isobaths and a GLB surface from one surface build. `fgb_writer`/`glb_writer` moved from `leadline_lab` to `leadline_product`. `tests/product_export_test.cpp` checks WGS84 New York Harbor bounds, confidence in (0, 1], advisory framing in every format, and byte-identical repeats. Note: the committed ENC fixture carries no `GEOREF` header, so the test attaches the documented source-corner georeference in scratch.**
+
 - Stage: 4 / product IO
 - Module: `src/chart.{h,cpp}`, `src/export/`, `src/cli/`
 - Depends on: #171 (ISO2 confidence), #172 (`tension` default), #238 (`channelAxes`)

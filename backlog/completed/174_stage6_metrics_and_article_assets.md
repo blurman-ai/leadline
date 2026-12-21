@@ -1,5 +1,7 @@
 # 174 — Stage 6a: `leadline report` reproducible validation and benchmark CLI
 
+> **Closed 2026-12-21: `leadline report` shipped: naive vs promoted `tension` per chart, hard invariants, iso_eye quality delta (sharp turns > 50° and turns °/km added to `IsoStats`), product confidence mean/p10/low share, channel axes, node counts, and an optional held-out truth guard. `metrics.csv`/`metrics.md` are byte-identical across runs; `--timings` writes wall times to a separate `timings.csv`. `tests/report_cli_test.cpp` covers an analytic truth-backed chart and the real ENC fixture.**
+
 - Stage: 6
 - Module: `src/validate/`, `src/cli/`
 - Depends on: #171 (confidence), #172 (`tension` default)
