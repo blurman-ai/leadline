@@ -646,7 +646,8 @@ SurfaceBuild buildTensionEntry(const SparseChart &chart, const SurfaceParams &pa
   // before the tension solve; its scratch is released before the surface and confidence fields
   // reach their own peak. Same input and function, so the axes are unchanged.
   out.channelAxes = detectChartChannelAxes(base.tin, chart);
-  TensionSurfaceResult tension = buildTensionSurface(base.tin, cdtInputFromChart(chart), chart, params.tension);
+  TensionSurfaceResult tension =
+      buildTensionSurface(base.tin, cdtInputFromChart(chart), chart, params.tension, &out.channelAxes);
   out.originalNodeCount = tension.stats.originalNodes;
   const TensionSurfaceStats &ts = tension.stats;
   out.detail = "free " + std::to_string(ts.freeNodes) + ", pcg " + std::to_string(ts.pcgItersRun) +

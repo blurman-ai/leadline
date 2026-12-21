@@ -1174,10 +1174,15 @@ struct GeomorphCtx
 };
 
 // #238: channel-axis corridor from the source-evidence detector (supported axis runs only).
-[[nodiscard]] AxisCorridor measureChannelAxisCorridor(const GeomorphCtx &gctx)
+// `known` (#241 review): axes the caller already detected on the same base TIN and chart; null detects.
+[[nodiscard]] AxisCorridor measureChannelAxisCorridor(const GeomorphCtx &gctx,
+                                                      const std::vector<channels::ChannelAxis> *known)
 {
   AxisCorridor ac;
-  for (const channels::ChannelAxis &a : detectChartChannelAxes(*gctx.baseTin, *gctx.chart))
+  std::vector<channels::ChannelAxis> detected;
+  if (known == nullptr)
+    detected = detectChartChannelAxes(*gctx.baseTin, *gctx.chart);
+  for (const channels::ChannelAxis &a : known != nullptr ? *known : detected)
     for (std::size_t k = 1; k < a.points.size(); ++k)
     {
       if (a.evidence[k - 1].status != channels::SectionStatus::Supported ||
@@ -2043,7 +2048,8 @@ TensionOdtCache prepareTensionMesh(const TinField &baseTin, const CdtInput &base
 }
 
 TensionSurfaceResult solveTensionSurface(const TensionOdtCache &cache, const TinField &baseTin,
-                                         const SparseChart &chart, const TensionSurfaceParams &params)
+                                         const SparseChart &chart, const TensionSurfaceParams &params,
+                                         const std::vector<channels::ChannelAxis> *channelAxes)
 {
   TensionSurfaceResult out;
   out.input = cache.input;
@@ -2058,7 +2064,7 @@ TensionSurfaceResult solveTensionSurface(const TensionOdtCache &cache, const Tin
     AxisCorridor corridor;
     if (params.thalwegWeight > 1e-6)
     {
-      corridor = measureChannelAxisCorridor(gctx);
+      corridor = measureChannelAxisCorridor(gctx, channelAxes);
       gctx.corridor = &corridor;
     }
     solveAndClampDepths(gctx, cache.ct, out);
@@ -2067,9 +2073,10 @@ TensionSurfaceResult solveTensionSurface(const TensionOdtCache &cache, const Tin
 }
 
 TensionSurfaceResult buildTensionSurface(const TinField &baseTin, const CdtInput &baseIn, const SparseChart &chart,
-                                         const TensionSurfaceParams &params)
+                                         const TensionSurfaceParams &params,
+                                         const std::vector<channels::ChannelAxis> *channelAxes)
 {
-  return solveTensionSurface(prepareTensionMesh(baseTin, baseIn, chart, params), baseTin, chart, params);
+  return solveTensionSurface(prepareTensionMesh(baseTin, baseIn, chart, params), baseTin, chart, params, channelAxes);
 }
 
 } // namespace leadline

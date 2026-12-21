@@ -11,6 +11,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "cdt.h"
@@ -111,13 +112,14 @@ bool runChart(const std::string &path, PhaseMs &phase)
   const auto t3 = Clock::now();
 
   leadline::SurfaceParams params;
-  const leadline::TensionSurfaceResult tension = leadline::buildTensionSurface(baseTin, baseIn, chart, params.tension);
+  leadline::TensionSurfaceResult tension = leadline::buildTensionSurface(baseTin, baseIn, chart, params.tension);
   const auto t4 = Clock::now();
 
   leadline::SurfaceBuild surface;
-  surface.tin = tension.tin;
-  surface.input = tension.input;
+  // Moved, as in buildTensionEntry: a copy would add a second TIN to the measured VmHWM.
   surface.originalNodeCount = tension.stats.originalNodes;
+  surface.input = std::move(tension.input);
+  surface.tin = std::move(tension.tin);
   surface.isobaths =
       leadline::sliceChartSurface(surface.tin, chart, params.densify, params.densify.adaptive, &surface.landMask);
   leadline::attachIsoConfidence(surface, chart);
