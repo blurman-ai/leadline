@@ -1,5 +1,7 @@
 # 192 — Architecture audit 2026-12-08: drift, dead ends and principle violations beyond #191
 
+> **Closed 2026-12-21: items 1 (typed walls, #194/#196/#170/#172), 2 (`leadline_product`/`leadline_lab` split), 5 (`docs/CDT_ENGINES.md`), and 6 (backlog/rules hygiene) are shipped; item 3 audit is in `docs/SURFACE_IDENTITY_AUDIT.md` with service/web payload parity moved to #245; item 4 remains #177.**
+
 - Stage: 4 (cross-cutting)
 - Module: CDT_INPUT / INTERPOLATE / GEOMORPH / INGEST / EXPORT / BACKLOG
 - Complexity: medium-hard — several independent clean-ups; each item below may become its own ticket

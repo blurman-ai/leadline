@@ -1,5 +1,7 @@
 # 134 — The ingest "projection" is a sphere with one parallel: every metre we report is ~0.65% wrong
 
+> **Parked 2026-12-21 (product push): corpus geodesic audit (`tools/enc_metric_audit.py`) is landed; one-way WGS84 `(lon, lat)` recovery via `GEOREF` is handled in #243 without changing internal grid scales.**
+
 - Complexity: hard — open design choice (per-axis geodetic scales vs a real projection via pyogrio/proj); the §5 corpus measurement of geodesic error is delegable, but picking and wiring the metric conversion (one-way grid→world only, so no rounding re-enters geometry) is a Quantizer-interface decision, not a mechanical edit.
 
 **Status:** new · **Executor:** NOT Haiku-safe as written — §4 is an open design choice that a

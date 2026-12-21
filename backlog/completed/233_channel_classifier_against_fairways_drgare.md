@@ -1,5 +1,7 @@
 # 233 — Tune the channel classifier on fairway/DRGARE charts where the depth step is real
 
+> **Closed 2026-12-21: v13/v14 DRGARE-candidate route retracted 2026-12-20 (`88c06f3`; DRGARE/FAIRWY are control truth only); terrain-only channel detection continued in #236/#237 and shipped in #238.**
+
 - Stage: 4 product surface (research; landform track)
 - Module: GEOMORPH / lab region classifier and tools
 - Depends on: #226 (classifier research); `tmp/fairway-study/REPORT.md` (2026-12-19 fairway study);

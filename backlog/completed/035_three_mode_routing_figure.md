@@ -1,5 +1,7 @@
 # 035 — Headline figure: three routing modes over one region (raw / naive / geomorphology)
 
+> **Closed 2026-12-21 as merged into #173 (TIN planner) and #242 (`leadline route` CLI & three-mode Stage-5 gate figure).**
+
 - Stage: 5
 - Module: ROUTING
 - Complexity: hard — TIN face-dual route search + raw/naive/advisory mode assembly; re-estimated 2026-12-08 against the #161 surface registry, execution folded into #173

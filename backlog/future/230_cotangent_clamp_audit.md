@@ -1,5 +1,7 @@
 # 230 — Audit the clamped cotangent weights in the tension solve
 
+> **Parked 2026-12-21 (product push): tension-operator R&D paused while shipping v1 product.**
+
 - Stage: 4 product surface (engineering)
 - Module: INTERPOLATE
 - Complexity: medium

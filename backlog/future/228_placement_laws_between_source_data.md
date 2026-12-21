@@ -1,5 +1,7 @@
 # 228 — Laws for placing free points between the source data
 
+> **Parked 2026-12-21 (product push): modes 0–13 measured (`backlog/glm/228/`) with no aggregate hold-out win; further placement R&D paused while shipping v1 product (#239 audits unused flags).**
+
 - Stage: 4 product surface (research)
 - Module: INTERPOLATE (scheduler)
 - Depends on: DECISIONS 2026-12-18 (free points between chart data by spacing laws)

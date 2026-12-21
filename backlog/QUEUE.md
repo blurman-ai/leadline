@@ -1,67 +1,56 @@
 # Queue — current
 
-_Updated: 2026-12-20. The one current queue. Older dated queue documents are in [archive/](archive/)._
+_Updated: 2026-12-21. The one current queue (`backlog/wip/` empty, 9 execution-ready tickets in `backlog/new/`)._
 
-Model and direction: [BRIEF §1.1](../BRIEF.md) (2026-12-14) and [DECISIONS](../DECISIONS.md) 2026-12-18 —
-free points between the chart's own data by chart-derived laws; a C1 path with a crease at source isobaths;
-overshoot governed by geomorphological normals; solver bounds and the clamp are a safety net. The product
-default is `tension` (#170/#172) until a replacement passes #161.
+**Focus (author, 2026-12-21): Product v1 completion.**
+Stages 1–4 are closed: product default `tension` (#170/#172), per-segment/per-vertex confidence (#171/#208),
+and C++ source-evidence channel axes (`<out>.iso.channels`, #238) are shipped on `master`. Further Stage-4
+surface and classifier R&D is **paused** (parked in `backlog/future/`) while we ship the end-to-end product:
+clean CLI & 5 s performance gate → Stage-5 TIN passability & routing → GIS/3D exports (`GEOREF` + GeoJSON /
+FlatGeobuf / GLB) → Stage-6 reproducible report/article assets and live web workspace.
 
-## Running — do not touch their files
+Every ticket in `backlog/new/` is scoped to **≤ 1 agent-day** with explicit C++ APIs, file ownership (`Touches`),
+and deterministic `ctest` checks so independent executors can run in parallel (`WIP ≤ 3`).
 
-| Ticket | Who | Where |
-|---|---|---|
-| #226 landform classifier (multi-session brief) | Devin session | `/home/localadm/flash-prompt-test`, region battery tools |
+---
 
-## Surface — next, by direction
+## Wave 1 — Ready immediately (parallel-safe, disjoint module ownership)
 
-| Ticket | What | Notes |
-|---|---|---|
-| #238 | Channel axes guide the product surface by default | Author 2026-12-21: detector with known limits beats none; measure rI3 axes in the existing thalweg guidance on the #170 hold-out, then default-on or remove |
-| #239 | Opt-in flag audit: promote, delete or justify | Author 2026-12-21: 81 CLI flags, ~60 experimental opt-ins; every flag gets default-on, delete or product-parameter verdict |
-| #240 | Straight channel axis with a right-angle turn in deep water on GR4APP12 | Author 2026-12-21: low priority, may be a real channel; check with an independent source |
-| #235 | #227 normals against overshoot: what two idle sessions left, and the measurement that remains | Two GLM idle runs of 2026-12-18/19 ended without a verdict; consolidated 2026-12-19. Opt-in `--tension-corridor-cap`, `--tension-empty-pocket-flat`, `--sched-slope-corridor-cap`; tension path near-neutral; QP cap measured 2026-12-20 on the #216 sites: not better (GR4 shape worse, clamps −26 %), no default change; reports in `backlog/glm/227/`, `backlog/glm/235/` |
-| #228 | Laws for placing free points between the source data | Absorbs #059, #090, #139; research status 2026-12-19: opt-in modes 0–13, no default change; mode 12 narrow exact-level plateau fix (JP44 CLI PASS), blind holdout mode12/mode0 no aggregate win; mode 11/13 not promoted; C1 prototype arm measured (`C1_ARM.md`) and differs from P1; reports in `backlog/glm/228/` |
-| #232 | Relaxation that may change the mesh: forced insertion vs synthesis, accumulated error | Research status 2026-12-19: forced exact-level plateau mode 12 opt-in; separating tests verdict B primary (DDT flips at equal vertex count), A local forced vertex; correction loop improves x-ray but regresses hidden sites (not recommended); reports in `backlog/glm/228/` and `backlog/glm/232/` |
-| #229 | C1 path on the existing Clough–Tocher surface, crease at source isobaths | Absorbs #065; normals from #227 |
-| #230 | Audit of clamped cotangent weights in the tension solve | Engineering; plane-reproduction test first |
-| #231 | Source isobaths as interpolating curves, man-made shapes kept | Experimental flag `--curved-source-isobaths` in master (off by default); open: US3EC08M breaks, hidden-isobath sites, man-made shapes |
-| #224 | Remaining #216 QP targets (JP44 `level_mark`, GR3 opt-in regression) | |
-| #218 | Soft regime modulation for the local relaxer | Waits on the landform track |
+| Ticket | What | Depends on | Primary touches |
+|---|---|---|---|
+| [#239](new/239_opt_in_flag_audit.md) | Opt-in CLI/schema flag audit (`docs/PARAM_FLAG_AUDIT.md`) & purge of dead switches | — | `src/params/param_schema.cpp`, `src/cli/densify.cpp`, `docs/PARAM_FLAG_AUDIT.md` |
+| [#241](new/241_product_e2e_perf_and_memory_gate.md) | Product E2E `ctest` smoke, ≤ 5 s Release perf gate & channel-axis RSS reduction (`312 → ≤160 MB`) | — | `src/geomorph/channel_axes*.cpp`, `tests/product_e2e_test.cpp`, `tools/product_perf_gate.cpp` |
+| [#173](new/173_stage5_restart_routing_on_tin.md) | **Stage 5a:** TIN passability (`Go`/`Caution`/`NoGo` + `ConfidenceField`) & face-dual route planner | — | `src/routing/*`, `tests/routing_test.cpp` |
 
-## Landform track (#226 owns it)
+*(Note: [#243](new/243_georef_and_product_gis_exports.md) and [#174](new/174_stage6_metrics_and_article_assets.md) below also have zero code dependencies on Wave 1 and can be started as soon as a WIP slot opens.)*
 
-#219, #220, #221 (method digest, testbed, sweep), #226 (brief), #233 (retracted 2026-12-20: DRGARE/FAIRWY
-are control only; channels from depths/isobaths only), #234 (v12 channel limits, context decoupling, pit
-edge cases, non-circular real screen), #236 completed 2026-12-20 (axis-first terrain-only prototype; AU P 0.29/R 0.33/IoU 0.18, pooled
-P 0.24/R 0.32/IoU 0.16, no-label 2,005; controls pass, closed basin failure fixed by hump gate;
-critic ACCEPT_PARTIAL; not promoted, v12 stays; limits/next checks in ticket/DECISIONS). #237 completed
-2026-12-21 (self-review): `DEEP_FRAC` replaced in research by per-section source evidence + CATZOC A1 relief bar
-(R2: FAIRWY 1698 0.90, RU5NTL01 axis 9 kept / axis 1 rejected, basin and pit chain 0, no-label 1,681; pooled P 0.15/R 0.28;
-flat-pit false axis remains; not promoted, v12 stays). Session 237-2 (multi-role, DeepSeek Flash executors, Qwen critic
-ACCEPT_PARTIAL): candidate rC passes closed channel/pit/pit-chain/data-gap classes with equal tune numbers; elongated closed
-depressions still emitted (next: topological closedness). Session 237-3 (rD–rJ, class spec + generator batteries): research candidate rI3, final_blind4 0/12 false axes (rC 5/12), real-chart numbers unchanged; P1/P3/P4/P5 partly lost; not promoted. The branch `t/225-chart-signal` holds three
-commits not on `master` (paths E/F/G, 2026-12-15) with no ticket file.
+## Wave 2 — Stage-5 Gate, GIS/3D Interop & Stage-6 Metrics CLI
 
-## Stage 5 / 6 (unblocked since 2026-12-14, not started)
+| Ticket | What | Depends on | Primary touches |
+|---|---|---|---|
+| [#242](new/242_stage5_route_cli_and_three_mode_gate.md) | **Stage 5b:** `leadline route` CLI & three-mode headline gate (`gates/stage5_three_modes*.png`) | #173 | `src/cli/route.*`, `tools/plot_routing.py`, `gates/MANIFEST.md` |
+| [#243](new/243_georef_and_product_gis_exports.md) | Chart `GEOREF` preservation + zero-dep `leadline export` (`GeoJSON`, `FlatGeobuf`, `GLB`) | — | `src/georef.h`, `src/chart.*`, `src/export/geojson_writer.*`, `src/cli/export_cmd.*` |
+| [#174](new/174_stage6_metrics_and_article_assets.md) | **Stage 6a:** `leadline report` reproducible C++ validation & benchmark CLI (`metrics.csv` / `.md`) | — | `src/cli/report.*`, `tests/report_cli_test.cpp` |
 
-#173 routing restart (specs: #034 passability, #035 three-mode figure, #037 gate), #174 metrics and article
-assets (specs: #038, #039).
+## Wave 3 — Packaging: Article Assets (Track A) & Live Web Workspace (Track B)
 
-## Hygiene
+| Ticket | What | Depends on | Primary touches |
+|---|---|---|---|
+| [#244](new/244_stage6_article_package_and_gate_regen.md) | **Stage 6b (Track A):** `docs/article/` package, `regen_gates.sh` Stage 5/6, `TIMELOG` & `JOURNEY` top-10 | #174, #242 | `TIMELOG.md`, `docs/article/*`, `tools/export_article_assets.py`, `scripts/regen_gates.sh` |
+| [#245](new/245_web_service_parity_and_single_server.md) | **Web Part 1 (Track B):** `leadline_service_worker` parity (`_CONFIDENCE`, `GEOREF`, `channels/axes`) & single-server `web/gateway` | #243 | `src/service/service_worker.cpp`, `src/export/probe_json.*`, `web/gateway/` |
+| [#246](new/246_web_client_channels_georef_and_routing.md) | **Web Part 2 (Track B):** `web/client` WGS84 `GEOREF`, channel-axes layer & interactive Stage-5 routing | #173, #245 | `src/service/service_worker.cpp`, `web/gateway/`, `web/client/` |
 
-#126 methods registry and verdict lint (absorbs #093), #134 ingest projection error, #192 architecture audit
-(items predate 2026-12-14: re-check each against the current model before acting).
+---
 
-## Stale branches and worktrees — for the author to decide
+## Stale branches and worktrees — cleanup candidates (destructive; author confirmation)
 
-All four bb threads are fully on `master` (0 commits ahead, 2026-12-15): `bb/216-…-thr_k7kf7mkqr7`,
-`bb/219-…-thr_yv8b5y5uzk`, `bb/220-…-thr_5upxuqdawg`, `bb/221-…-thr_4hpekij9ey` and their worktrees under
-`~/.bb-machines/…/worktrees/` can be removed. `.worktrees/225-chart-signal` (`t/225-chart-signal`) has 3
-unmerged commits — keep until the landform track decides.
+- Merged bb threads (0 commits ahead of `master`): `bb/216-…`, `bb/219-…`, `bb/220-…`, `bb/221-…`.
+- Completed/parked local worktrees in `.worktrees/`: `238` (merged in `bf320a0`), `exp-231`, `glm-227`, `glm-235`; `.worktrees/225-chart-signal` (`t/225-chart-signal`) still holds 3 unmerged research commits.
 
-## Triage of 2026-12-18
+## Triage of 2026-12-21 (product pivot)
 
-Closed as superseded by the 2026-12-14 model: #025, #053, #064, #116, #138, #191. Merged: #059, #090, #139 →
-#228; #065 → #229; #093 → #126. Done: #194. Parked in `future/`: #024, #032, #036, #060, #095, #114, #118,
-#119, #137, #177. Each moved file carries a one-line reason under its title.
+- **Closed in `completed/`:**
+  - Shipped / resolved: #238 (C++ channel-axis detector shipped on `master`, surface guidance negative), #192 (items 1/2/5/6 shipped, item 3 audit recorded and web parity moved to #245), #219, #220, #221 (landed 2026-12-15), #227 (consolidated into #235), #233 (v14 DRGARE route retracted 2026-12-20; replaced by #236–#238).
+  - Merged legacy June duplicates: #034, #035, #037 → #173 & #242; #038, #039 → #174 & #244.
+- **Parked in `future/` (Stage-4 R&D moratorium during Product v1 push):** #126, #134, #218, #224, #226, #228, #229, #230, #231, #232, #234, #235, #240.
+- **Added / rewritten in `new/`:** #173, #174, #239 (rewritten against current APIs), #241, #242, #243, #244, #245, #246.

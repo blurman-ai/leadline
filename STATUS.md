@@ -4,78 +4,68 @@ A maintained snapshot of where we are. Source of truth for what is done — `git
 for scope — [docs/ROADMAP.md](docs/ROADMAP.md). Refreshed via `/status-review` and drift-checked by
 `scripts/doc_staleness.sh`.
 
-_Updated: 2026-12-20._
+_Updated: 2026-12-21._
 
 ## Now
 
-**Phase.** Stages 1–4 closed (Stage 4 on 2026-12-14, #172). Stage 5 (routing, #173) is unblocked and not
-started; the surface work continues under the fixed model of BRIEF §1.1 (2026-12-14): insert one point →
-local re-triangulation → local relaxation, greedily, toward correct and beautiful isobaths on real charts.
+**Phase: Product v1 push (Stages 1–4 closed; Stage 5 & product IO/packaging active).**
+Stages 1–4 closed on 2026-12-14 (#172), and C++ source-evidence channel axes (`<out>.iso.channels`) shipped
+into `leadline densify` on 2026-12-21 (#238). Per the author's 2026-12-21 direction, experimental Stage-4
+surface and area-classifier R&D is **paused** (parked in `backlog/future/`) so execution finishes the working
+product: CLI flag hygiene & ≤ 5 s performance gate (#239, #241) → Stage-5 TIN passability & routing (#173,
+#242) → `GEOREF` + zero-dependency GIS/3D exports (#243) → Stage-6 reproducible report & article assets
+(#174, #244) and live single-server web workspace (#245, #246).
 
-**Product default.** `leadline densify` builds `tension` (#170 hold-out gate, #172 flip, 2026-12-14):
-regular seeding with ODT relocation and one global tensioned-biharmonic solve, then a clamp to the strip.
-`canonical` (the greedy scheduler) and the in-loop relaxers stay reachable behind flags: `--sched-local-relax`
-(#200/#203), `--sched-local-relax-qp` (#215/#216). The default changes only through #161.
+**Product default (frozen per #161).** `leadline densify` builds `tension` (#170 hold-out gate, #172 flip,
+2026-12-14), emits `ISO2` per-segment confidence with spline-overshoot penalty (#171, #208), and writes
+source-evidence channel axes to `<out>.iso.channels` (#238, `bf320a0`). Surface guidance along channel axes
+(`--tension-thalweg`) measured negative on hold-out shape (`0.9207 → 0.9247`) and stays off; `.iso` output is
+byte-identical to pre-#238 `master`.
 
-**Direction (author, DECISIONS 2026-12-18).**
-- Free points go between the chart's own data by chart-derived spacing laws (#228); a regular grid — the
-  `tension` seeding — is not the placement model and is not tuned further.
-- A smooth C1 path is allowed as an opt-in prototype on the existing Clough–Tocher surface, with a crease
-  at source isobaths (#229).
-- Overshoot is governed by the normals at the source data, chosen by geomorphological rules (#227);
-  solver bounds and the clamp are a safety net.
-- Code and literature map: [ALGO_WIKI](docs/ALGO_WIKI.md#relaxation-normals-and-placement--state-and-literature-map-2026-12-18).
+**Running.** `backlog/wip/` is empty (0 active tickets). Ready for parallel dispatch (`WIP ≤ 3`) from
+[backlog/QUEUE.md](backlog/QUEUE.md).
 
-**Running.** #227 — GLM idle run (`.worktrees/glm-227`). #226 — landform classifier, multi-role bb
-child sessions; #236 axis-first terrain-only research closed 2026-12-20 (not promoted; v12 remains
-research prototype). Open channel follow-ups: #234 (v12 limits/context/edge cases; #236 closedness/
-pit-chain/data-gap limits).
+**Queue.** [backlog/QUEUE.md](backlog/QUEUE.md) holds **9 execution-ready product tickets** (each ≤ 1
+agent-day, triaged 2026-12-21):
+- **Wave 1 (immediate, disjoint touches):** `#239` (CLI/schema flag audit & purge), `#241` (product E2E
+  `ctest` smoke, ≤ 5 s Release perf gate, channel-axis RSS `312 → ≤160 MB`), `#173` (Stage 5a TIN passability
+  & face-dual route planner).
+- **Wave 2:** `#242` (Stage 5b `leadline route` CLI & three-mode gate figure), `#243` (`GEOREF` preservation
+  + `leadline export` GeoJSON/FlatGeobuf/GLB), `#174` (Stage 6a `leadline report` validation CLI).
+- **Wave 3:** `#244` (Stage 6b `docs/article/` bundle & `regen_gates.sh`), `#245` (web worker/gateway parity
+  & single-server static hosting), `#246` (web client WGS84 `GEOREF`, channel-axes layer & live Stage-5
+  routing).
 
-**Correction (2026-12-20):** DRGARE/FAIRWY are control/truth only. The rA2–rA6
-`exact_depare_channel` route copied chart DRGARE polygons as channel candidates; v13/v14
-promotion is withdrawn and `tools/run_battery.py` default is back on v12
-(`F17/rA14/prototype.py`). Terrain-only rerun after disabling that route: CORRECTED
-precision 0.32 / recall 0.46 / IoU 0.23, 8 of 11 charts near zero. Rebuild strictly from
-depths and isobaths; details in `DECISIONS.md` 2026-12-20 retraction.
+**Known product gaps addressed by the queue:**
+1. ~60 unpromoted experimental CLI flags clutter `leadline densify` and `params --json` (#239).
+2. `#238` raised peak RSS on `GR4APP12` from `80 → 312 MB`, and whole-chart Release runtime needs a durable
+   `≤ 5 s` gate (#241).
+3. `src/routing/` does not exist yet (#173, #242), `readChart` discards line-1 `GEOREF` (#243), and the
+   merged `web/` stack (#175/#178) lacks live `_CONFIDENCE`, `GEOREF`, `channels/axes`, and routing (#245, #246).
 
-**Latest #236 research (2026-12-20):** Axis-first terrain-only prototype
-`tmp/landform-experiment/F20/axis_prototype.py` (sha `a44dbe90...`; method/results
-`F20/RESULTS.md`; ledger `backlog/glm/236/LEDGER.md`; critic
-`tmp/landform-experiment/S236/critic_reports/CRITIC_REPORT_rA.md`) emits ordered axes with
-width, raw-depth section evidence/statuses and cells only around supported runs. AU439145
-P 0.29 / R 0.33 / IoU 0.18; pooled 11 tune P 0.24 / R 0.32 / IoU 0.16 (corrected R 0.42),
-no-label DRGARE 2,005 (target <=827 missed). Open and closed synthetic channel/bend/branch/
-rotation/dx controls pass; a first-pass closed basin false axis was fixed by a hump gate and
-the frozen closed set passes all 5. Critic ACCEPT_PARTIAL: the 83% inside-support metric is
-width-relative/scorer-consistent (fixed-flank support 0.07), flat-bottom pits and pit chains
-still emit false axes, a NaN strip is crossed silently, axis offset 125 m, width capped at max
-scale. **Not promoted**: v12 remains the research prototype, `tools/run_battery.py` and `src/`
-unchanged. Limits/next checks in #236 and `DECISIONS.md`.
-
-**Queue.** [backlog/QUEUE.md](backlog/QUEUE.md) is the one current queue (triaged 2026-12-18: 41 → 21 tickets
-in `new/`, `wip/` empty).
-
-**Latest #228/#232 research (2026-12-19).** Placement-law and forced-plateau work is opt-in only; the product
-default surface remains `tension` and the scheduler law default remains `--sched-placement-law 0` (#161).
-Reports in `backlog/glm/228/`: pure shape ranking loses hidden-isobath quality; guard + near-source/forced
-components are mixed/narrow. Blind #167 hold-out on 12 pairs: mode 0 and forced mode 12 both pass vs naive
-(`shape_geomean 0.9582/0.9583`), paired mode12/mode0 `1.0002` CI `[0.99998, 1.00048]` shows no aggregate win;
-mode 12 is a narrow exact-level plateau fix (JP44 hidden check corner 74.68°→47.73°, CLI PASS). #232 separating
-tests: B (bad element shape) is primary and DDT flips remove most #207 x-ray wrinkles at equal vertex count; A
-is local forced-vertex; C/D do not explain frozen worst angles. The opt-in correction loop (`--sched-correction-loop`)
-improves x-ray but regresses GR4 hidden crop/loops/slivers, so is not recommended. C1 prototype (`--surface
-clough-tocher`) works and differs from P1 (JP44 mode 12/13 PASS on P1 -> `5/166.87°` on C1; GR4 hidden 30 m
-order preserved); all remain opt-in, default `tension`/mode 0 unchanged.
-
-**Known measured gap.** The opt-in local QP (#216) wins at frozen hidden-isobath sites but loses the
-whole-chart #207 x-ray to `tension` (unexcused turns GR4APP12 9498 vs 7024, JP44MONC 1479 vs 723,
-GR3CFQQK 10822 vs 6360; `backlog/glm/216/LEDGER.md`). Not yet explained; #228 and #230 test two of the
-candidate causes (placement, operator).
-
-**Positioning (unchanged).** A chart-preserving advisory reconstruction with per-cell confidence, not
-authoritative depth (BRIEF §0.5).
+**Positioning (unchanged).** A chart-preserving advisory reconstruction with per-cell confidence, never
+authoritative navigational depth (BRIEF §0.5).
 
 The deltas below are dated history; where they disagree with this section, this section wins.
+
+## Recent delta (2026-12-21) — C++ channel axes shipped (#238); backlog & roadmap pivoted to Product v1
+
+- **#238 shipped and closed (`bf320a0`, `ab7295b`):** C++ port of the #237 `rI3` source-evidence channel-axis
+  detector (`src/geomorph/channel_axes.{h,cpp}`, `channel_axes_chart.{h,cpp}`; internal TIN P1 analysis grid
+  under the 2026-12-21 `AGENTS.md` rule-2 exception). Matches the Python reference on all 11 tune charts;
+  runs tiled (320-cell core, 96-cell halo) in `0.8–1.8 s` per coarse hold-out chart. `leadline densify`
+  (`tension`) now writes `<out>.iso.channels` alongside byte-identical `<out>.iso`. Unit tests in
+  `tests/channel_axes_test.cpp`; visual renders in `gates/238_channel_axes_{gr4app12,us3ec08m}.png`.
+  Feeding the axes into `--tension-thalweg` soft guidance regressed #167 hold-out shape geomean
+  (`0.9207 → 0.9247`, `US3EC08M +2.9 %`, `JP44MONC +1.5 %`), so surface guidance is not promoted.
+- **#237 closed (sessions 1–3, `5453b8d`..`170d379`):** replaced `DEEP_FRAC` with per-section source depth /
+  isobath-bracket evidence at the CATZOC A1 bar plus closed-depression rejection; candidate `rI3` achieved
+  `0/12` false axes on `final_blind4` and became the specification ported in #238.
+- **Product v1 triage (`backlog/QUEUE.md`, `docs/ROADMAP.md`, `docs/PRODUCT_ROADMAP.md`):** closed 12
+  finished/merged/duplicate tickets (`#238`, `#192`, `#219–#221`, `#227`, `#233`, `#034/#035/#037–#039`),
+  parked 13 open-ended Stage-4 R&D tickets in `backlog/future/` (`#126`, `#134`, `#218`, `#224`, `#226`,
+  `#228–#232`, `#234`, `#235`, `#240`), and prepared 9 ≤1-day product execution tickets (`#239`, `#241`,
+  `#173`, `#242`, `#243`, `#174`, `#244`, `#245`, `#246`).
 
 ## Recent delta (2026-12-19, #226 session 2) — classifier v12 (rA14) adopted; channel work
 
@@ -399,7 +389,7 @@ viewer's product surface; that is a viewer default, outside #172's Touches, and 
 - `leadline_core` is split into `leadline_product` and `leadline_lab`. `leadline` and
   `leadline_service_worker` link only `leadline_product`; tests and lab executables link `leadline_lab`,
   which depends one-way on the product library. The 28 product-unreachable modules are recorded in
-  [backlog/new/192_architecture_audit_drift_and_dead_ends.md](backlog/new/192_architecture_audit_drift_and_dead_ends.md);
+  [backlog/completed/192_architecture_audit_drift_and_dead_ends.md](backlog/completed/192_architecture_audit_drift_and_dead_ends.md);
   none was deleted because the remaining negative comparators are still live gate/test evidence.
 - This is build/library ownership only: no geometry, surface behavior, or the separate #163 compile-time
   target decision changed; that target was settled separately by the hygiene entry above.

@@ -1,5 +1,7 @@
 # 224 — Close remaining #216 QP target gaps (JP44 x-ray level_mark, GR3 opt-in regression)
 
+> **Parked 2026-12-21 (product push): opt-in QP relaxer R&D paused while shipping v1 product.**
+
 - Stage: 4 product surface
 - Source: follow-up of `#216` (`backlog/glm/216/LEDGER.md`, committed `9a7ce68`)
 - Size: one agent-day

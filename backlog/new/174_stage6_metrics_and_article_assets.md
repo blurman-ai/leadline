@@ -1,29 +1,42 @@
-# 174 — Stage 6: metrics table, time log completion, article assets
+# 174 — Stage 6a: `leadline report` reproducible validation and benchmark CLI
 
 - Stage: 6
-- Module: VALIDATE / DOCS
-- Complexity: medium — 038/039 tickets, TIMELOG.md (14 TODO markers), JOURNEY.md (3.2k lines), gates/MANIFEST
-- Depends on: #163, #172, #173
-- Blocks: —
-- Wave: 6 (start when every "Depends on" ticket is merged)
-- Touches: TIMELOG.md, docs/article/ (new), src/cli/report (new)
-- Executor: agent
-- Filed: 2026-12-08 (audit of the week 2026-11-30 … 2026-12-07)
+- Module: `src/validate/`, `src/cli/`
+- Depends on: #171 (confidence), #172 (`tension` default)
+- Blocks: #244 (Stage 6b article package)
+- Complexity: medium (≤ 1 agent-day)
+- Touches: `src/cli/report.{h,cpp}` (new), `src/cli/product_registry.cpp`, `CMakeLists.txt`, `tests/report_cli_test.cpp` (new)
 
 ## Goal
-Article-ready package: per-region fidelity table (channel/bank/slope/flat), invariants table (originals moved 0, bracket violations 0), naive-vs-product delta with CIs, the gate figures, and an honest time/iteration log.
 
-## Why (evidence)
-Goal 2 (*the story*) needs the log as its body. TIMELOG has 14 TODO markers for missing hours, the project ran on 26 distinct commit days between 2026-06-19 and 2026-12-07 (not *~a week*), and JOURNEY is 3.2k lines with no summary. 038/039 have not started.
+Provide one reproducible product CLI command (`leadline report`) that runs `naive` vs the promoted product default (`tension`) on one or more charts (or a manifest) and writes deterministic Markdown + CSV tables of hard invariants, isobath smoothness/break improvement, confidence coverage, runtime, and held-out depth error where a truth grid is supplied.
+
+*(Absorbs legacy June validation spec #038, updated to the current `buildSurface` registry and `src/validate/` metrics.)*
 
 ## Scope
-- Fill TIMELOG hours from commit timestamps where self-timing is missing (mark as estimated).
-- One-page summary of JOURNEY: top-10 steering moments.
-- `leadline report <corpus>` → Markdown + CSV tables reproducible by a reader on public data.
+
+1. **Product CLI command (`src/cli/report.{h,cpp}`, registered in `src/cli/product_registry.cpp`).**
+   Usage:
+   ```
+   leadline report <outdir> <chart> [<chart>...] [--truth <chart.grid>] [interval] [maxDepth]
+   ```
+   - For each input `.chart`:
+     - Builds `SurfaceMethod::Naive` and `surface::kDefaultSurfaceMethod` (`Tension`) via `buildSurface`.
+     - Computes in C++ using existing `leadline_product` validators (`checkIsobathInvariants`, `iso_eye`, `error_metrics`, `ConfidenceField`):
+       - **Hard invariants:** `originals_moved` (max |Δx|, |Δy|, |Δz| on `[0, originalNodeCount)` — must be 0), `dangling_interior_ends`, `isobath_on_land`;
+       - **Isobath quality delta (`naive` → `product`):** emitted segment count, total length (m), sharp turns `> 50°` count, turns deg/km (`iso_eye`);
+       - **Confidence & channels:** mean/p10 segment confidence, low-confidence (`< 0.55`) share, detected `#238` channel-axis count and total supported length (m);
+       - **Held-out truth guard (when `--truth <grid>` is given for a synthetic/DTM-backed chart):** overall depth RMSE, MAE, max abs error for `naive` vs `product`, and `% RMSE reduction`;
+       - **Performance:** deterministic node count (`orig -> final`); optional `--timings` flag writes a separate non-deterministic `timings.csv` so `metrics.csv` / `metrics.md` stay 100% byte-identical across runs.
+2. **Deterministic artifacts in `<outdir>`.**
+   - `metrics.csv` — fixed column order and fixed `%.4f` formatting;
+   - `metrics.md` — clean GitHub-Markdown report table beginning with the advisory framing disclaimer (`BRIEF.md §0.5`).
+3. **Tests (`tests/report_cli_test.cpp`).**
+   - Runs `leadline report` on analytic seabed (`--truth` grid) + `tests/fixtures/real/enc_us5ny1cm_sub.chart`;
+   - Asserts all hard invariant violation columns equal `0`, `metrics.csv` and `metrics.md` exist with disclaimer and non-NaN numbers, and two runs produce byte-identical `metrics.csv` and `metrics.md`.
 
 ## Definition of Done
-- [ ] Draft article outline + all figures regenerate from `scripts/regen_gates.sh`.
 
-## Rules
-Work in branch `t/174-*` (own worktree). Stay inside **Touches**; if you must edit another file, say so in the PR. Rebase on `master` before the PR; ctest + lint green. Close per backlog/README.md (move to completed/ with How it works / Diagnostics).
-Clean-room, TIN-only, exact predicates, advisory framing — AGENTS.md §1–§6 apply unchanged.
+- [ ] `leadline report` compiled in `leadline` (links `leadline_product` only) and registered in `product_registry.cpp`.
+- [ ] `tests/report_cli_test.cpp` passes in `ctest` (hard invariants 0, truth RMSE comparison, byte-identical determinism).
+- [ ] Follow [docs/ENGINEERING.md](../../docs/ENGINEERING.md) and [AGENTS.md](../../AGENTS.md); `scripts/check.sh` green.

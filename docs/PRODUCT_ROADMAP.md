@@ -1,55 +1,46 @@
-# PRODUCT_ROADMAP — from Stage 4 to a web product
+# PRODUCT_ROADMAP — from Stage 4 closure to Product v1
 
-_Filed 2026-12-08 after an audit of the week 2026-11-30 … 2026-12-07 (74 commits, +55k / −7.6k lines). Decision 2026-12-08: the web product is for external users._
-Scope and stage definitions stay in [ROADMAP.md](ROADMAP.md) and [BRIEF.md](../BRIEF.md); this file orders
-the work that remains to reach the two project goals and then a web product. Tickets #161–#187 are in `backlog/new/`.
+_Updated: 2026-12-21 (reconciled post-#172 Stage-4 closure and post-#238 C++ channel-axis merge)._
+Scope and stage definitions live in [ROADMAP.md](ROADMAP.md) and [BRIEF.md](../BRIEF.md); active execution
+waves and file ownership live in [backlog/QUEUE.md](../backlog/QUEUE.md).
 
-## Where the goals stand
+## Where the goals stand (2026-12-21)
 
-| Goal (BRIEF §0) | Done | Missing |
+| Capability / Goal (BRIEF §0) | Shipped on `master` | Remaining to Product v1 |
 |---|---|---|
-| 1a. Output passes through the chart unchanged | Exact predicates, one-to-one S-57 ingest, invariants (originals moved 0, bracket 0, dangling 0, on-land 0) | — |
-| 1b. Looks closer to a hydrographer than triangulate-and-slice | Tension surface (#158/#159) is a strong candidate on a 5-chart probe | Not gated on the corpus, not the default, not reachable from `densify` (#161, #170) |
-| Uncertainty is a built-in property (§0.5) | Confidence model exists (`geomorph/confidence`) | Not in the product's outputs (#171) |
-| Stage 4 closed | Many experimental gates | Headline gate (#172) |
-| Stage 5 routing figure (market claim) | Ticket specs 034–037 from 2026-06 | Nothing in `src/routing/` (#173) |
-| 2. The story | TIMELOG, JOURNEY (3.2k lines) | Metrics table, time log gaps, article assets (#174) |
+| **1a. Chart-exact TIN invariants** | Exact predicates, one-to-one S-57 ingest (#133), typed walls (#194), `originals_moved == 0`, `bracket == 0`, `dangling == 0`, `on_land == 0` | End-to-end `ctest` product smoke + ≤ 5 s Release perf & RSS gate ([#241](../backlog/new/241_product_e2e_perf_and_memory_gate.md)) |
+| **1b. Geomorphology-aware surface & channels** | `tension` promoted on blind hold-out (#170/#172); C++ source-evidence channel axes (`<out>.iso.channels`, #238) | Purge ~60 dead experimental CLI flags ([#239](../backlog/new/239_opt_in_flag_audit.md)); Stage-4 R&D frozen |
+| **Built-in uncertainty (§0.5)** | `ConfidenceField` on product TIN + `ISO2` columns (#171) + spline-overshoot penalty (#208) | Propagate `_CONFIDENCE` across all `service_worker` live paths ([#245](../backlog/new/245_web_service_parity_and_single_server.md)) |
+| **GIS / 3D interoperability** | `fgb_writer` & `glb_writer` exist in C++; `enc_to_chart.py` writes `GEOREF` header | Preserve `GEOREF` in `SparseChart` + `leadline export` (`GeoJSON` WGS84, `FGB`, `GLB`) ([#243](../backlog/new/243_georef_and_product_gis_exports.md)) |
+| **Stage 5: Routing & passability appraisal** | UKC & TIN routing citations settled (`DECISIONS.md` 2026-06-27) | `src/routing/` passability + planner ([#173](../backlog/new/173_stage5_restart_routing_on_tin.md)), `leadline route` CLI + 3-mode gate ([#242](../backlog/new/242_stage5_route_cli_and_three_mode_gate.md)) |
+| **2. Stage 6 & The Story** | `TIMELOG.md`, `JOURNEY.md`, `gates/MANIFEST.md` (#164) | `leadline report` CLI ([#174](../backlog/new/174_stage6_metrics_and_article_assets.md)), `docs/article/` bundle & `regen_gates.sh` ([#244](../backlog/new/244_stage6_article_package_and_gate_regen.md)) |
+| **Interactive Web Workspace** | `leadline_service_worker` + Node gateway (#175), tokens (#179), 2D/3D MapLibre+deck.gl client (#178) | Worker/gateway parity + single-server hosting ([#245](../backlog/new/245_web_service_parity_and_single_server.md)), WGS84 + channels + live routing UI ([#246](../backlog/new/246_web_client_channels_georef_and_routing.md)) |
 
-## Milestones (one executor + agent; weeks are working weeks)
+---
 
-**M0 — Stabilise (1 week).** #166 docs drift + README · #168 WIP triage · #163 labs out of the default
-build · #164 gate manifest · #169 Release warnings/CI · #165 viewer server fixes.
-_Exit:_ cold-start agent reads correct state; default build ≥3× faster; gate trail public.
+## Milestones
 
-**M1 — Product surface v1 (2 weeks).** #161 surface registry + frozen default · #162 parameter schema ·
-#167 corpus split + CIs · #170 tension gate and decision · #171 confidence in outputs · #172 Stage-4 headline.
-_Exit:_ Stage 4 closed with an accepted image; one product default chosen by a hold-out measurement.
+- **M0 — Stabilise & Split Build.** *(DONE — #163, #164, #165, #166, #168, #169, #192)*
+  `leadline_product` / `leadline_lab` split, Release CI warning-clean, `archcheck` zero-debt pre-commit,
+  `gates/MANIFEST.md`.
+- **M1 — Product Surface v1 (Stage 4).** *(DONE — #161, #162, #167, #170, #171, #172, #194, #208, #238)*
+  `tension` default promoted on blind hold-out, `ISO2` confidence with overshoot detection, accepted
+  `gates/stage4_headline.png`, C++ channel axes `<out>.iso.channels`.
+- **M2 — Clean Product CLI, Stage-5 Routing & GIS Export (current wave, ~3–4 agent-days parallel).**
+  - Wave 1: [#239](../backlog/new/239_opt_in_flag_audit.md) CLI flag purge · [#241](../backlog/new/241_product_e2e_perf_and_memory_gate.md) E2E smoke + ≤ 5 s perf/RSS gate · [#173](../backlog/new/173_stage5_restart_routing_on_tin.md) Stage-5a TIN passability & planner.
+  - Wave 2: [#242](../backlog/new/242_stage5_route_cli_and_three_mode_gate.md) Stage-5b `leadline route` + `gates/stage5_three_modes.png` · [#243](../backlog/new/243_georef_and_product_gis_exports.md) `GEOREF` + `leadline export` (`GeoJSON`, `FlatGeobuf`, `GLB`).
+  - _Exit:_ `leadline` takes a chart, runs in ≤ 5 s, exports WGS84 GeoJSON/FGB/GLB for QGIS, and produces the Stage-5 three-mode routing gate figure.
+- **M3A — Stage 6 & Reproducible Article Package (~2 agent-days).**
+  [#174](../backlog/new/174_stage6_metrics_and_article_assets.md) `leadline report` · [#244](../backlog/new/244_stage6_article_package_and_gate_regen.md) `docs/article/` + `regen_gates.sh` + `TIMELOG`/`JOURNEY` digest.
+  - _Exit:_ Every figure and metrics table regenerates from `scripts/regen_gates.sh` and `leadline report`.
+- **M3B — Live Single-Server Web Demo (~2 agent-days, parallel with M3A).**
+  [#245](../backlog/new/245_web_service_parity_and_single_server.md) worker/gateway parity + static hosting · [#246](../backlog/new/246_web_client_channels_georef_and_routing.md) georeferenced 2D/3D client with channel axes and interactive `draft / UKC` route appraisal.
+  - _Exit:_ One command starts the full web app (`web/gateway` + `leadline_service_worker` + `web/client/dist`) with live A/B compare, sections, confidence hatching, channel axes, and advisory routing.
+- **Future (post-v1, parked in `backlog/future/`):**
+  Native C++ S-57 upload service (#177), binary scene transport (#176), GDAL S-102/GeoPackage grid export (#180), multi-tenant accounts/quotas/ops (#181–#187), and Stage-4 surface v2 research (#218, #224, #226, #228–#235).
 
-**M2 — Stage 5 (2 weeks).** #173 (034 passability, route on TIN, 035/037 three-mode figure; 036 optional).
-_Exit:_ the three-mode panel with confidence visible in mode 3.
+## Guardrails
 
-**M3 — Stage 6 + article (1–2 weeks).** #174.
-_Exit:_ article draft whose figures regenerate from `scripts/regen_gates.sh`.
-
-**M4 — Closed web alpha for design partners (5–6 weeks).** #175 compute API · #176 binary transport ·
-#179 visual system · #178 web client · #181 accounts/projects · #182 isolation, quotas, sandbox ·
-#184 deploy/observability/backups · #183 data licences + terms · #187 design partners.
-_Exit:_ 3–5 external partners sign in, open a cleared sample or their own public-data area, change
-parameters, compare to naive, export a captioned figure; no cross-account access (tested).
-
-**M5 — Public beta (≈4 weeks).** #177 S-57 upload (sandboxed) · #185 onboarding, gallery, embeddable
-figures · #186 versioned runs · #180 interop exports.
-_Exit:_ a stranger reaches a first result in < 5 min; saved runs survive upgrades; disclaimer in every output.
-Bonus for the article: gallery permalinks and live embeds (#185).
-
-Execution is parallel: see [backlog/QUEUE.md](../backlog/QUEUE.md) (current queue) for waves,
-dependencies and file ownership. Web tickets start right after #161/#162, in parallel with Stage 5.
-
-**Research track (parallel, capped at ~20% of time):** inserted-height source (channels/thalweg 083,
-lines-first follow-ups), DEPARE gap real-vs-coded (032), P9 river-corridor detector. Promotions only
-through #167's rule.
-
-## Rules that keep this from churning
-1. The product default changes only with a hold-out gate report + DECISIONS entry (#161, #167).
-2. WIP ≤ 3 (#168).
-3. Every milestone ends with an image in `gates/MANIFEST.md` and an updated STATUS.
+1. **No Stage-4 rabbit holes during M2–M3:** product surface default stays `tension` (#161); experimental flags are deleted or promoted, never left behind (#239).
+2. **WIP ≤ 3** across active branches/worktrees; every ticket in `backlog/new/` is ≤ 1 agent-day with `ctest` verification.
+3. **Advisory framing everywhere:** every CLI export, gate image, report, and web screen carries both per-element confidence and the explicit advisory non-navigation disclaimer (BRIEF §0.5).

@@ -1,5 +1,7 @@
 # 232 — Relaxation that may change the mesh: forced insertion, correction, and accumulated error
 
+> **Parked 2026-12-21 (product push): separating tests recorded in `backlog/glm/232/`; further mesh-changing relaxation R&D paused while shipping v1 product.**
+
 - Stage: 4 product surface (research)
 - Module: INTERPOLATE (scheduler + local relaxer)
 - Depends on: #216 (local QP relaxer), #200 (relax inside the insertion loop); boundary with #228 below

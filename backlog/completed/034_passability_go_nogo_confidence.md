@@ -1,5 +1,7 @@
 # 034 — Passability at points: synthetic_depth − draft − UKC with confidence transfer
 
+> **Closed 2026-12-21 as merged into #173 (Stage 5a TIN passability & face-dual route planner against the current `SurfaceBuild` and `ConfidenceField` product APIs).**
+
 - Stage: 5
 - Module: ROUTING
 - Complexity: medium — passability classifier + deterministic export; re-estimated 2026-12-08 against the #161 Canonical surface API and #171 confidence carrier, execution folded into #173

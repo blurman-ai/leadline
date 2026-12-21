@@ -1,5 +1,7 @@
 # 229 — C1 surface path: the existing Clough–Tocher surface with a crease at source isobaths and range-restricted gradients
 
+> **Parked 2026-12-21 (product push): experimental C1 surface R&D paused while shipping v1 product.**
+
 - Stage: 4 product surface (prototype)
 - Module: INTERPOLATE / CONTOUR
 - Depends on: DECISIONS 2026-12-18; normals from #227 when available (until then the present slope targets)

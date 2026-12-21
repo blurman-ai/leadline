@@ -1,5 +1,7 @@
 # 180 — Interoperability exports (experimental): GeoJSON/GeoPackage isobaths, S-102-style grid as a derived product
 
+> **Note 2026-12-21: zero-dependency WGS84 GeoJSON, FlatGeobuf, and GLB CLI exports (`leadline export` + `GEOREF`) are split into active product ticket #243. This future ticket retains only the GDAL-dependent GeoPackage / S-102 gridded export.**
+
 - Stage: web
 - Module: EXPORT
 - Complexity: medium — export/, georef.h; must not feed back into the pipeline

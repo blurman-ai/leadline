@@ -1,44 +1,35 @@
-# 239 — Opt-in flag audit: promote, delete or justify every experimental flag
+# 239 — Opt-in flag audit and product CLI cleanup
 
 - Stage: hygiene (product surface)
-- Module: `src/params/param_schema.cpp`, `src/cli/densify.cpp`, `src/cli/commands.cpp`, surface and
-  scheduler code behind the flags
-- Depends on: `DECISIONS.md` default rule (#161), BRIEF §1.1 controls
-- Filed: 2026-12-21 by the author's request
-- Complexity: medium (inventory) + one ticket per removal batch
+- Module: `src/params/param_schema.cpp`, `src/cli/densify.cpp`, `tests/param_schema_test.cpp`, `docs/PARAM_FLAG_AUDIT.md`, `backlog/README.md`
+- Depends on: #161 (surface registry & default promotion rule), #238 (channel axes shipped; `--tension-thalweg` guidance measured negative)
+- Complexity: medium (≤ 1 agent-day)
+- Touches: `docs/PARAM_FLAG_AUDIT.md` (new), `backlog/README.md`, `src/cli/densify.cpp`, `src/params/param_schema.cpp`, `src/densify.h`, `src/interpolate/tension_surface.{h,cpp}`, `src/interpolate/insert_scheduler.{h,cpp}`, `tests/param_schema_test.cpp`, `tests/densify_test.cpp`
 
 ## Why
 
-The CLI has 81 distinct flags; `param_schema.cpp` alone holds 69 parameters.
-- About 30 are scheduler experiments: `--sched-local-relax-*`, `--sched-placement-*`,
-  `--sched-profile-*`, `--sched-slope-*` and others.
-- About 30 are tension variants: `--tension-thalweg`, `--tension-bank`, `--tension-amle`,
-  `--tension-corridor-cap`, `--tension-empty-pocket-flat` and others.
-- Some are `c1` variants and `--curved-source-isobaths`.
+`leadline densify` and `src/params/param_schema.cpp` expose ~81 CLI flags (69 schema entries plus ad-hoc switches in `src/cli/densify.cpp`: deprecated `--naive`/`--strip`, `--c1-*`, ~30 `--sched-*`, ~30 `--tension-*`). Almost all of them exist because a research ticket ended with "opt-in, no default change". None of them alters the promoted product default (`tension`), yet they clutter `--help`, `leadline params --json`, the web parameter inspector, and the parameter-hash surface.
 
-Most of these exist because a research ticket ended with "opt-in, no default change". None of
-these flags changes the product, yet together they keep code paths, tests and parameter space
-alive. A new idea is compared against a pile of switched-off alternatives, and nobody knows which
-of them still work.
+## Scope
 
-## Change needed
+1. **Verified inventory (`docs/PARAM_FLAG_AUDIT.md`).**
+   Table of every CLI switch in `src/cli/densify.cpp` and every `ParamSpec` row in `src/params/param_schema.cpp`:
+   - flag name and default value;
+   - introducing ticket / `DECISIONS.md` entry and last measured verdict;
+   - current test or lab-tool callers (`git grep`);
+   - disposition — strictly one of:
+     - **`product-parameter`**: genuine user-facing knob (`interval`, `maxDepth`, `denseEdgeM`, `sparseEdgeM`, `maxStride`, `adaptive`/`--uniform`, `--surface`); `uiVisible = true` only for knobs intended in the interactive UI;
+     - **`default-on`**: already part of the promoted #159/#170 `tension` default (keep struct default, set `uiVisible = false` unless user-facing, remove redundant toggle if never varied);
+     - **`delete`**: deprecated aliases (`--naive`, `--strip`, kept for one release in #161) and unpromoted/negative experimental flags (`--c1-*` ad-hoc switches in `src/cli/densify.cpp`, `--tension-thalweg`, `--tension-bracket-deviation`, `--tension-corridor-cap`, `--tension-empty-pocket-flat`, `--sched-slope-corridor-cap`, and any other default-off schema flag with a closed negative verdict and no `leadline_lab` benchmark caller).
+2. **Execute safe CLI & schema purge.**
+   - Remove `delete`-verdict flags from `src/cli/densify.cpp` and `src/params/param_schema.cpp` (and dead plumbing where unreferenced by `leadline_lab`); if a lab benchmark in `tools/` still calls a struct field directly in C++, keep the struct field for `leadline_lab` or migrate/remove the dead CLI flag so product CLI and `leadline params --json` expose only real product controls.
+   - Update `tests/param_schema_test.cpp` and `tests/densify_test.cpp` for the cleaned schema and removed deprecated aliases.
+3. **Rule going forward (`backlog/README.md`).**
+   Add one paragraph: a research ticket ends with either a #161 default promotion or deletion of its experimental flag; temporary opt-in flags may exist only while an active ticket owns them.
 
-1. **Inventory.** List every flag with:
-   - its default;
-   - the ticket and `DECISIONS.md` entry that introduced it;
-   - the last measurement and its verdict;
-   - whether any test or gate exercises it;
-   - whether the code path still builds and runs.
-2. **Verdict per flag**, one of:
-   - **default-on:** promote through the #161 rule (blind hold-out report, DECISIONS entry);
-   - **delete:** remove the flag and its code; record the measurement that killed it;
-   - **keep as a product parameter:** a real user-facing knob, such as interval or max depth,
-     with a one-line reason.
+## Definition of Done
 
-   "Keep as experiment" is not a verdict.
-3. **Rule going forward**, added to `AGENTS.md` / `backlog/README.md`: a research ticket ends with
-   a default change or deletion. An experimental opt-in may exist only while its ticket is in
-   `wip/`, and needs an owner ticket and an end date.
-
-Removal batches go to separate commits with `scripts/check.sh` green and an unchanged default
-output: the hold-out report is byte- or metric-identical for deletions of default-off paths.
+- [ ] `docs/PARAM_FLAG_AUDIT.md` accounts for 100% of pre-change flags with measured verdicts (no `"keep as experiment"` rows).
+- [ ] `leadline params --json` exposes `uiVisible: true` only on genuine user-facing product parameters; deprecated `--naive`/`--strip` aliases and closed-negative CLI switches are removed.
+- [ ] Default `leadline densify` output (`.iso` and `.iso.channels`) on `tests/fixtures/real/enc_us5ny1cm_sub.chart` is **byte-identical** before and after.
+- [ ] Follow [docs/ENGINEERING.md](../../docs/ENGINEERING.md) and [AGENTS.md](../../AGENTS.md); `scripts/check.sh` green.

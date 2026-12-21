@@ -1,5 +1,7 @@
 # 234 — Channel classifier v12: coarse-dx witness, context decoupling, pit edge cases and non-circular real screen
 
+> **Parked 2026-12-21 (product push): Python v12 area-classifier defects superseded on the product path by #238 C++ axis detector; paused while shipping v1 product.**
+
 - Stage: 4 product surface (research; landform track)
 - Module: GEOMORPH / lab region classifier and tools
 - Depends on: #226 (classifier v12 = F17 rA14 adopted 2026-12-19), #233 (FAIRWY/DRGARE real-chart check),

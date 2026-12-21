@@ -1,5 +1,7 @@
 # 235 — Normals against overshoot (#227): what two idle sessions left, and the measurement that remains
 
+> **Parked 2026-12-21 (product push): QP corridor-cap measured negative (`daca62e`, `backlog/glm/235/`); remaining normal/C1 R&D paused while shipping v1 product.**
+
 - Stage: 4 product surface (research)
 - Module: GEOMORPH / INTERPOLATE
 - Depends on: #227 (the question), #216 (frozen QP sites), #228 (points inside small rings), #229 (the C1 path that will consume the normals)

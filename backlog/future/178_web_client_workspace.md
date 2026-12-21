@@ -1,5 +1,7 @@
 # 178 — Web client: plan-first workspace with 3D, sections, schema-driven parameters, runs and A/B compare
 
+> **Superseded for completion 2026-12-21 by #245 (service worker parity & single-server gateway) and #246 (web client georef, channel axes & Stage-5 routing); base workspace code from #178 is already in `web/client/`.**
+
 - Stage: web
 - Module: VIEWER
 - Complexity: hard — replaces tools/viewer/{viewer,gallery,insert,steps}.{html,js} (≈1.2k lines vanilla JS + vendored three.js)

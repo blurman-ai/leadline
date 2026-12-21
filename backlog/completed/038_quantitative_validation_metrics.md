@@ -1,5 +1,7 @@
 # 038 — Quantitative validation vs held-out truth: per-region metrics and headline error-reduction
 
+> **Closed 2026-12-21 as merged into #174 (`leadline report` C++ validation & benchmark CLI on the #161 surface registry).**
+
 - Stage: 6
 - Module: VALIDATE
 - Complexity: medium — held-out-truth metrics/report generation against the #161 surface registry; re-estimated 2026-12-08, execution folded into #174

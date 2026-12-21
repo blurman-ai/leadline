@@ -1,5 +1,7 @@
 # 037 — Stage 5 gate: three-mode advisory-panel (raw / naive / geomorphology), visible uncertainty
 
+> **Closed 2026-12-21 as merged into #242 (Stage-5 three-mode gate figure & CLI determinism/monotonicity checks; UKC/routing citations resolved in DECISIONS 2026-06-27).**
+
 - Stage: 5
 - Module: GATES
 - Complexity: medium — three-mode panel assembly + passability/uncertainty checks; re-estimated 2026-12-08 as the #173 gate, not separate surface work

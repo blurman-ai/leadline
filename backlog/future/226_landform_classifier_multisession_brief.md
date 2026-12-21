@@ -1,5 +1,7 @@
 # 226 — Landform classifier: multi-session research brief
 
+> **Parked 2026-12-21 (product push): channel-axis detector shipped to C++ product in #238; further region-classifier R&D paused during v1 product completion.**
+
 Mode: **multi-role research** (docs/RESEARCH_LOOP.md «Research modes»). Claims about transfer
 to unseen charts require isolation, two batteries and run series — not self-review.
 

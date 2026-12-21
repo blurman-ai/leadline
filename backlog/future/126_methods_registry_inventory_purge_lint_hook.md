@@ -1,5 +1,7 @@
 # 126 — Реестр внешних методов: инвентаризация, purge отклонённых, линт, хук
 
+> **Parked 2026-12-21 (product push): concerns lab estimators (`HSS-2003`) outside `leadline_product` and awaits author confirmation; #239 audits product CLI/schema flags first.**
+
 - Стадия: 0 / infra
 - Модуль: DOCS / TOOLING / CI
 - Сложность: medium — переоценено 2026-12-08 (#168): инвентаризация + METHODS.yaml + реестр/линт-хук по docs и src; артефакт инвентаризации отсутствует, нужен новый владелец/сессия

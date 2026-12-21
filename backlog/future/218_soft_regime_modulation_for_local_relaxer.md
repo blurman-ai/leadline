@@ -1,5 +1,7 @@
 # 218 — Soft local regime modulation for `LocalRelaxer` (#216) + L2 wiring plan for #142/#143
 
+> **Parked 2026-12-21 (product push): Stage-4 local-relaxer R&D paused while shipping v1 product (`tension` default frozen).**
+
 - Stage: 4 product surface
 - Module: INTERPOLATE / GEOMORPH
 - Size: one agent-day for the `#216` field wiring + unit/zone checks; L2 fusion wiring is a

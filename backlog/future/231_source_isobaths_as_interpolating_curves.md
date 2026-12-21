@@ -1,5 +1,7 @@
 # 231 — Source isobaths as interpolating curves instead of polylines
 
+> **Parked 2026-12-21 (product push): experimental `--curved-source-isobaths` R&D paused while shipping v1 product.**
+
 - Stage: 4 product surface (research, then an author decision)
 - Module: INGEST / chart model; affects INTERPOLATE (#229) and contouring
 - Depends on: an author decision on AGENTS.md §2 ("never resample or smooth real charts") before step 2

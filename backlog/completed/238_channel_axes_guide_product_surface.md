@@ -1,5 +1,7 @@
 # 238 — Channel axes guide the product surface by default
 
+> **Closed 2026-12-21: C++ source-evidence channel-axis detector (`src/geomorph/channel_axes.*`) shipped as product `densify` output (`<out>.iso.channels`) with tests and gates (`bf320a0`). Surface guidance (`--tension-thalweg`) regressed hold-out shape (0.9207 → 0.9247) and stays off; flag disposal moves to #239, whole-chart 5 s / RSS budget to #241, deep-water GR4APP12 check to #240.**
+
 - Stage: 4 product surface (landform → surface link)
 - Module: `src/interpolate/tension_surface.*` (skeleton-axis thalweg guidance), landform axis detector
 - Depends on: #237 research candidate rI3

@@ -5,29 +5,40 @@ Leadline roadmap. Describes **scope and current focus**, not checkboxes of what'
 
 ---
 
-## Current focus
+## Current focus (2026-12-21): Product v1 completion
 
-**Phase: Stages 1–4 closed (Stage 4 on 2026-12-14). Stage 5 (routing demo, #173) is unblocked, not started.**
-The surface work continues under BRIEF §1.1 (2026-12-14): insert one point → local re-triangulation →
-local relaxation, greedily, toward correct and beautiful isobaths on real charts. The product default is
-`tension` (#170/#172) until a replacement passes #161. Current state and running threads: [STATUS.md](../STATUS.md);
-the one current queue: [backlog/QUEUE.md](../backlog/QUEUE.md).
+**Where we stand.**
+- **Stages 1–4 are closed** (Stage 4 closed 2026-12-14, #172).
+- `leadline densify` runs the promoted `tension` surface by default (#170 hold-out gate), emits per-segment
+  confidence in `ISO2` (#171/#208), and writes C++ source-evidence channel axes to `<out>.iso.channels`
+  (#238, 2026-12-21).
+- The compute service worker + Node gateway (#175) and plan-first 2D/3D web workspace (#178/#179) exist in
+  `src/service/` and `web/`, awaiting post-Stage-4 payload parity and Stage-5 routing integration.
 
-**Direction (author, [DECISIONS](../DECISIONS.md) 2026-12-18).**
-1. **Placement** — free points go between the chart's own data by chart-derived spacing laws (#228); a regular
-   grid is not the placement model.
-2. **Smoothness** — an opt-in C1 path on the existing Clough–Tocher surface, C1 inside each strip and a crease
-   across source isobaths (#229).
-3. **No overshoot** — governed by the normals at the source data, chosen by geomorphological rules (#227,
-   registry [GEOMORPH_PRINCIPLES](GEOMORPH_PRINCIPLES.md)); solver bounds and the clamp are a safety net.
-4. **Operator hygiene** — the clamped cotangent weights (#230).
+**Strategic shift (author, 2026-12-21): stop Stage-4 micro-tuning; finish the product.**
+Experimental Stage-4 surface and area-classifier R&D (#218, #224, #226, #228–#235, #240) is **parked in
+`backlog/future/`**. The product surface (`tension` + `#238` `.iso.channels`) is frozen while execution
+completes the missing product layers in [backlog/QUEUE.md](../backlog/QUEUE.md):
 
-[ALGO_WIKI](ALGO_WIKI.md#relaxation-normals-and-placement--state-and-literature-map-2026-12-18) maps what
-relaxation is in the code today and the literature with its status here.
+1. **Product hygiene & performance (#239, #241)** — purge ~60 unpromoted CLI flags so `leadline` exposes
+   only real user controls, add an end-to-end product `ctest` gate, bring channel-axis RSS down (`312 → ≤160 MB`),
+   and benchmark whole-chart processing against the **≤ 5 s** Release budget.
+2. **Stage 5: Advisory passability & TIN routing (#173, #242)** — UKC clearance (`Go`/`Caution`/`NoGo` with
+   `ConfidenceField`), wall-respecting face-dual route planner, `leadline route` CLI, and BRIEF's three-mode
+   headline gate (`raw` conservative block vs `naive` jagged passability vs `advisory` route + confidence +
+   channel axes).
+3. **GIS & 3D interoperability (#243)** — preserve chart `GEOREF` in `SparseChart` and ship zero-dependency
+   `leadline export` (`GeoJSON` WGS84 isobaths & channel axes, `FlatGeobuf`, and 3D `GLB` mesh with
+   `confidence` and advisory metadata).
+4. **Stage 6 & Live Web Demo (#174, #244, #245, #246)** —
+   - *CLI & Article finish:* `leadline report` reproducible validation/metrics CLI (#174) and `docs/article/`
+     asset bundle + `regen_gates.sh` + `TIMELOG`/`JOURNEY` digest (#244).
+   - *Interactive Web Product:* `leadline_service_worker` parity (`_CONFIDENCE`, `GEOREF`, `channels/axes`),
+     single-server `web/gateway` (#245), and interactive WGS84 + channel + Stage-5 route appraisal in
+     `web/client` (#246).
 
-**Parallel tracks.** Landform classification (#219–#221, #226) supplies regime evidence for #218 and the
-normal rules. Stage 5/6 (#173, #174) and the web product ([PRODUCT_ROADMAP](PRODUCT_ROADMAP.md)) wait for
-the author's call.
+Current measured state: [STATUS.md](../STATUS.md); product milestone view: [PRODUCT_ROADMAP.md](PRODUCT_ROADMAP.md);
+active execution waves: [backlog/QUEUE.md](../backlog/QUEUE.md).
 
 *Why the synthetic seabed stays:* BRIEF §4 — an analytic seabed is the offline failsafe for deterministic
 testing (same parameters → byte-identical result, known answer for invariants). Pipeline modules are
@@ -37,35 +48,35 @@ source-agnostic; real data is input plus held-out truth for validation, not a tr
 
 ## Stages (scope)
 
-Each stage closes **only** with its gate image in `gates/` (CLAUDE.md).
+Each stage closes **only** with its gate image in `gates/` (`AGENTS.md`).
 
-- **Stage 1 — Ingest + sparse-source (one chart, no intersections).** ← M1.
-  From dense truth build sparse input on integer grid. *Gate:* input over
-  hillshade of truth.
-- **Stage 2 — CDT + break-edges + walls.** Unlocked by exact predicate module (004).
-  *Gate:* raw TIN, walls highlighted, nothing "flows" through wall.
-- **Stage 3 — Basic interpolation + contouring ("naive" baseline).** *Gate:* before/after —
-  sparse input vs naive densified isobaths next to truth (terraces/artifacts visible).
-- **Stage 4 — Advisory surface + morphology over TIN.** C1/display surface, confidence,
-  feature/morphology layers, honest validation. *Gate:* viewer/probe + truth/naive/advisory/confidence;
-  don't promise automatic RMSE-win over P1.
-- **Stage 5 — Routing-demo (three modes).** raw / naive / advisory-confidence on one
-  10–20 area, draft 12.5, with visible uncertainty. *Gate:* three-mode panel.
-- **Stage 6 — Validation + article assets.** RMSE/mean-abs/max vs truth; metrics table;
-  per-stage log of time/iterations.
+- **Stage 1 — Ingest + sparse-source (one chart, no intersections).** *(Closed)*
+  From dense truth or S-57 ENC build sparse input on integer grid. *Gate:* input over hillshade of truth.
+- **Stage 2 — CDT + break-edges + walls.** *(Closed)*
+  Exact integer predicates, typed coastlines (0 m) and quays (`drySideHeightM`). *Gate:* raw TIN, walls
+  highlighted, nothing leaks across a wall.
+- **Stage 3 — Basic interpolation + contouring ("naive" baseline).** *(Closed)*
+  *Gate:* sparse input vs naive P1 densified isobaths next to truth (terraces/angular artifacts visible).
+- **Stage 4 — Geomorphology-aware advisory surface + confidence + channel axes.** *(Closed — #170/#171/#172/#208/#238)*
+  Promoted `tension` surface, per-cell/per-segment `ConfidenceField`, C++ source-evidence channel axes.
+  *Gate:* `gates/stage4_headline.png` + `gates/238_channel_axes_*.png`.
+- **Stage 5 — Routing & passability demo (three modes).** *(Next — #173, #242)*
+  `RawChart` / `Naive` / `Advisory` on a `DEPARE 10–20 m` corridor at `12.5 m` draft, with visible
+  uncertainty and advisory disclaimer. *Gate:* `gates/stage5_three_modes.png`.
+- **Stage 6 — Reproducible validation + article assets.** *(Queued — #174, #244)*
+  `leadline report` metrics CSV/Markdown, per-stage `TIMELOG` digest, regenerable `docs/article/` bundle.
 
 ## Out of scope v1 (designed-around, don't start)
 
-Multi-chart overlay/clipping; ECDIS/S-102 authoritative navigation; production
-"hydrographer's look" (BRIEF §8.3). Snap-rounding is deferred with the overlay/arrangement
-work; the unamended-BRIEF reconciliation of 2026-12-09 means v2-relax is not a general
-silent-resample or original-moving policy.
+Multi-chart overlay/clipping & snap-rounding (BRIEF §8.1–8.2); ECDIS/S-102 authoritative navigation;
+production cartographic finishing / label placement (BRIEF §8.3); multi-tenant external SaaS auth/billing
+(#181–#187, parked in `backlog/future/` until v1 ships).
 
 ---
 
 ## Document contract
 
 ROADMAP = scope + current focus. Concrete done items — `git`/`TIMELOG.md`.
-Snapshot "where we are now" — [STATUS.md](../STATUS.md). Task queue — [backlog/](../backlog/).
-Divergence between this file and reality is caught by `/status-review` and warned about in CI by
-`scripts/doc_staleness.sh` when the file lags the newest `src/` commit by more than seven days.
+Snapshot "where we are now" — [STATUS.md](../STATUS.md). Task queue — [backlog/QUEUE.md](../backlog/QUEUE.md).
+Divergence between this file and reality is warned about in CI by `scripts/doc_staleness.sh` when the file
+lags the newest `src/` commit by more than seven days.

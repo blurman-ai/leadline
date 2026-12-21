@@ -1,5 +1,7 @@
 # 221 — Synthetic testbed sweep of continuous landform-region families and asymmetric regime coupling
 
+> **Closed 2026-12-21 as done (landed 2026-12-15, `99bffb7`/`dcff801`: families A–E sweep, `backlog/glm/221/`, and `gates/221*`).**
+
 - Stage: 4 product surface (GEOMORPH research experiment; no product code)
 - Size: one agent-day for the sweep + report; split follow-up implementation only after review
 - Depends on: `#220` synthetic morphology testbed (scenes, truth, scorer, gate PNG pipeline),

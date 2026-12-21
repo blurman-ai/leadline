@@ -1,5 +1,7 @@
 # 039 — Export article-ready assets: gates, metrics, stage log
 
+> **Closed 2026-12-21 as merged into #244 (Stage-6 article asset package, gate regeneration, and TIMELOG digest).**
+
 - Stage: 6
 - Module: DOCS
 - Complexity: quick_win — packaging existing gates/metrics/time log once #038/#174 outputs exist; re-estimated 2026-12-08, execution folded into #174

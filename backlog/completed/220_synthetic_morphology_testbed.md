@@ -1,5 +1,7 @@
 # 220 — Synthetic morphology testbed for continuous landform regions and regime coupling
 
+> **Closed 2026-12-21 as done (landed 2026-12-15, `79c7c22`/`7daebb7`: `tests/fixtures/synthetic/regions/`, scorer, and `backlog/glm/220/`).**
+
 - Stage: 4 product surface (GEOMORPH lab testbed; no product code)
 - Size: one agent-day
 - Depends on: `#217` (real-chart control zones), `#218` (hand-threshold baseline to beat),

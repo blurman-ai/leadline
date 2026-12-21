@@ -1,5 +1,7 @@
 # 240 — Straight channel axis with a right-angle turn in deep water on GR4APP12
 
+> **Parked 2026-12-21 (product push): low-priority GR4APP12 deep-water channel-axis check; revisit after v1 product milestones ship.**
+
 - Stage: 4 product surface (landform track)
 - Module: `src/geomorph/channel_axes.*` (#238 detector)
 - Depends on: #238 (detector shipped as `densify` output `<out>.iso.channels`)

@@ -1,5 +1,7 @@
 # 227 — Geomorphological rules for normals at source data that prevent overshoot
 
+> **Closed 2026-12-21 as consolidated into #235 (`36d1583`, `1e7df87`; `backlog/glm/227/REPORT.md`).**
+
 - Stage: 4 product surface (research)
 - Module: GEOMORPH / INTERPOLATE
 - Depends on: DECISIONS 2026-12-18 (smooth surface; overshoot governed by normals)

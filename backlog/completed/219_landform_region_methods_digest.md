@@ -1,5 +1,7 @@
 # 219 — Continuous chart-only landform regions: literature digest and method shortlist
 
+> **Closed 2026-12-21 as done (landed 2026-12-15, `9aec2ac`/`4c88c2c`: `docs/refs/LANDFORM_REGION_SEGMENTATION_DIGEST.md` and `backlog/glm/219/`).**
+
 - Stage: 4 product surface (GEOMORPH research; no product code)
 - Size: one agent-day
 - Depends on: `#217` audit (`backlog/glm/217/LEDGER.md`), `#218` design (read as a rejected baseline),
