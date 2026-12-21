@@ -1,11 +1,22 @@
 // #238: source-evidence channel-axis detector on analytic analysis grids.
+// #250: full-output golden characterization, so a refactor cannot change the axes silently.
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
+#include <fstream>
+#include <iomanip>
+#include <sstream>
+#include <string>
 #include <vector>
 
+#include "cdt.h"
+#include "cdt_input.h"
+#include "chart_reader.h"
 #include "geomorph/channel_axes.h"
+#include "geomorph/channel_axes_chart.h"
 #include "test_harness.h"
+#include "tin_build.h"
 
 using namespace leadline::channels;
 
@@ -34,6 +45,79 @@ AnalysisGrid makeGrid(bool channel, double xEnd, double xStart, ChartSources &sr
     for (double y : {800.0, 600.0, 1000.0})
       src.soundings.push_back({x, y, depthAt(x, y)});
   return g;
+}
+
+// Adds the 4 m and 8 m isobaths along both banks of the open channel, so the source-bracket path
+// (sectionSource) runs on both sides.
+void addBankContours(ChartSources &src)
+{
+  for (double level : {4.0, 8.0})
+    for (double y : {740.0, 860.0})
+      for (double x = 0; x + 100.0 <= 1500.0; x += 100.0)
+      {
+        src.contourSegs.push_back({x, y, x + 100.0, y});
+        src.contourLevel.push_back(level);
+      }
+}
+
+// Every field of every axis: a refactor that changes a status, a width, a bracket or a point order
+// fails the golden. 12 significant digits pin the values without depending on the last-bit rounding
+// of a particular compiler or libm.
+std::string serializeAxes(const std::vector<ChannelAxis> &axes)
+{
+  std::ostringstream os;
+  os << std::setprecision(12);
+  os << "axes " << axes.size() << "\n";
+  for (const ChannelAxis &a : axes)
+  {
+    os << "AXIS " << a.points.size() << "\n";
+    for (std::size_t k = 0; k < a.points.size(); ++k)
+    {
+      const SectionEvidence &e = a.evidence[k];
+      os << a.points[k][0] << " " << a.points[k][1] << " " << a.widthM[k] << " " << static_cast<int>(e.status)
+         << " margin=" << e.marginM << " cz=" << e.centerZ << " lz=" << e.leftZ << " rz=" << e.rightZ
+         << " thr=" << e.thresholdM << " relief=" << e.reliefM << " bracket=" << e.bracketLevel
+         << " nCentre=" << e.nCentreSoundings << " bridged=" << e.bridged << " extended=" << e.extended
+         << " comp=" << e.bracketComp[0] << "," << e.bracketComp[1] << "\n";
+    }
+  }
+  return os.str();
+}
+
+void printFirstDiff(const std::string &expected, const std::string &actual)
+{
+  std::istringstream e(expected), a(actual);
+  std::string le, la;
+  int line = 0;
+  while (std::getline(e, le) && std::getline(a, la))
+  {
+    ++line;
+    if (le != la)
+    {
+      std::printf("    golden line %d differs\n    expected: %s\n    actual:   %s\n", line, le.c_str(), la.c_str());
+      return;
+    }
+  }
+  std::printf("    golden length differs: expected %zu bytes, actual %zu\n", expected.size(), actual.size());
+}
+
+void checkGolden(const char *name, const std::string &actual)
+{
+  const std::string path = std::string(LEADLINE_FIXTURES_DIR "/golden/") + name;
+  if (std::getenv("LL_UPDATE_GOLDEN") != nullptr)
+  {
+    std::ofstream out(path);
+    out << actual;
+    std::printf("    updated %s\n", path.c_str());
+    return;
+  }
+  std::ifstream in(path);
+  REQUIRE(in.good());
+  std::ostringstream buf;
+  buf << in.rdbuf();
+  if (buf.str() != actual)
+    printFirstDiff(buf.str(), actual);
+  CHECK(buf.str() == actual);
 }
 
 } // namespace
@@ -114,4 +198,33 @@ LL_TEST(channel_axes_tiled_stitches_axis_across_seams)
   REQUIRE(one.size() == axes.size());
   for (std::size_t i = 0; i < axes.size(); ++i)
     CHECK(one[i].points == axes[i].points);
+}
+
+LL_TEST(channel_axes_golden_synthetic)
+{
+  std::string out;
+  for (const bool channel : {true, false})
+    for (const auto [xEnd, xStart] : {std::pair{1500.0, -1e9}, std::pair{1200.0, 600.0}})
+    {
+      ChartSources src;
+      const AnalysisGrid g = makeGrid(channel, xEnd, xStart, src);
+      out += "== channel=" + std::to_string(channel) + " xEnd=" + std::to_string(xEnd) +
+             " xStart=" + std::to_string(xStart) + "\n";
+      out += serializeAxes(detectChannelAxes(g, src));
+      out += "== tiled\n" + serializeAxes(detectChannelAxesTiled(g, src, 100, 40, 2));
+    }
+  ChartSources src;
+  const AnalysisGrid g = makeGrid(true, 1500.0, -1e9, src);
+  addBankContours(src);
+  out += "== bank contours\n" + serializeAxes(detectChannelAxes(g, src));
+  checkGolden("channel_axes_synthetic.txt", out);
+}
+
+LL_TEST(channel_axes_golden_real_enc)
+{
+  const leadline::SparseChart chart = leadline::readChart(LEADLINE_FIXTURES_DIR "/real/enc_us5ny1cm_sub.chart");
+  const leadline::CdtInput in = leadline::cdtInputFromChart(chart);
+  const leadline::ConstrainedTriangulation ct = leadline::delaunayConstrained(in.nodes, in.constraints);
+  const leadline::TinField tin = leadline::buildTinField(ct, in.depth);
+  checkGolden("channel_axes_real_us5ny1cm.txt", serializeAxes(leadline::detectChartChannelAxes(tin, chart)));
 }
