@@ -17,6 +17,8 @@ default is `tension` (#170/#172) until a replacement passes #161.
 
 | Ticket | What | Notes |
 |---|---|---|
+| #238 | Channel axes guide the product surface by default | Author 2026-12-21: detector with known limits beats none; measure rI3 axes in the existing thalweg guidance on the #170 hold-out, then default-on or remove |
+| #239 | Opt-in flag audit: promote, delete or justify | Author 2026-12-21: 81 CLI flags, ~60 experimental opt-ins; every flag gets default-on, delete or product-parameter verdict |
 | #235 | #227 normals against overshoot: what two idle sessions left, and the measurement that remains | Two GLM idle runs of 2026-12-18/19 ended without a verdict; consolidated 2026-12-19. Opt-in `--tension-corridor-cap`, `--tension-empty-pocket-flat`, `--sched-slope-corridor-cap`; tension path near-neutral; QP cap measured 2026-12-20 on the #216 sites: not better (GR4 shape worse, clamps −26 %), no default change; reports in `backlog/glm/227/`, `backlog/glm/235/` |
 | #228 | Laws for placing free points between the source data | Absorbs #059, #090, #139; research status 2026-12-19: opt-in modes 0–13, no default change; mode 12 narrow exact-level plateau fix (JP44 CLI PASS), blind holdout mode12/mode0 no aggregate win; mode 11/13 not promoted; C1 prototype arm measured (`C1_ARM.md`) and differs from P1; reports in `backlog/glm/228/` |
 | #232 | Relaxation that may change the mesh: forced insertion vs synthesis, accumulated error | Research status 2026-12-19: forced exact-level plateau mode 12 opt-in; separating tests verdict B primary (DDT flips at equal vertex count), A local forced vertex; correction loop improves x-ray but regresses hidden sites (not recommended); reports in `backlog/glm/228/` and `backlog/glm/232/` |
