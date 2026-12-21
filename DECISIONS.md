@@ -3,6 +3,23 @@
 Decision log. Each entry: date, decision, **public source**, reason. A method without a
 public source is not accepted (clean-room, AGENTS.md §1) — a stop is placed instead of an entry.
 
+## 2026-12-21 — #238: internal analysis grid allowed for channel-axis detection (author)
+
+**Decision.** Author choice (2026-12-21) between porting the #237 rI3 axis detector as is (raster
+analysis on TIN P1 samples) and a new TIN-native detector: port as is. AGENTS.md rule 2 gets a narrow
+exception: the detector may sample the TIN P1 depth onto an internal grid to find axes. The grid is
+never output; depths, vertices and isobaths stay TIN-only. Only axes leave the detector: polylines
+with width and per-section source evidence (sounding or isobath bracket at the CATZOC A1 bar).
+Performance budget: a whole chart, isobaths and axes included, in at most 5 s (#238).
+
+**Why.** rI3 is the measured detector. A TIN-native rewrite would need a new quality campaign. The
+rule protects charted depths and isobaths from resampling, and the analysis grid does not touch them.
+
+**Rollback condition.** If a gate shows a depth, vertex or isobath taken from the analysis grid, the
+exception is void and the detector is removed from the default path.
+
+---
+
 ## 2026-12-14 — Bracket-deviation clamp for tension free nodes is opt-in (#212)
 
 **Decision.**

@@ -44,6 +44,10 @@ action or external publication. Decide engineering questions yourself.
    positive-level source isobaths as curves through their original vertices. It is off by default;
    original vertices and depths stay exact. If an artefact appears near a source isobath in a run with
    the flag on, rerun without it first.
+   Exception (author, 2026-12-21, #238): channel-axis detection may sample the TIN P1 depth onto an
+   **internal analysis grid** to find channel axes. The grid never becomes output: depths, vertices and
+   isobaths are still computed on the TIN only, and only the axes (polylines with width, tied to source
+   soundings/isobaths) leave the detector.
 3. **Exact predicates.** Use wide integers or Shewchuk's exact predicates. No floating-point approximations,
    precision tweaks or epsilon tuning. Insert strictly inside a face or on a constrained edge.
 4. **Permissive licenses only.** No CGAL. Record dependencies and licenses in `DECISIONS.md` and
