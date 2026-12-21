@@ -79,7 +79,7 @@ python3 tools/render_tin.py data/gate_trail/stage2/enc_us5ny1cm.tin \
 ./build/debug/leadline stage1 data/gate_trail/stage1
 ./build/debug/leadline cdt data/gate_trail/stage1/sparse.chart data/gate_trail/stage1/analytic.tin
 ./build/debug/leadline densify data/gate_trail/stage1/sparse.chart \
-  data/gate_trail/stage1/analytic.iso 1.0 --naive --uniform
+  data/gate_trail/stage1/analytic.iso 1.0 --surface naive --uniform
 python3 tools/render_stage3.py data/gate_trail/stage1/sparse.chart \
   data/gate_trail/stage1/analytic.iso data/gate_trail/stage1/truth.grid \
   data/gate_trail/stage1/analytic.tin gates/stage3_naive_isobaths.png
