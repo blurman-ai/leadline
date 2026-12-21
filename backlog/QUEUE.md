@@ -1,6 +1,6 @@
 # Queue — current
 
-_Updated: 2026-12-21. The one current queue (`backlog/wip/` empty, 9 execution-ready tickets in `backlog/new/`)._
+_Updated: 2026-12-21. The one current queue (`backlog/wip/` empty, 7 execution-ready tickets in `backlog/new/`)._
 
 **Focus (author, 2026-12-21): Product v1 completion.**
 Stages 1–4 are closed: product default `tension` (#170/#172), per-segment/per-vertex confidence (#171/#208),
@@ -18,9 +18,9 @@ and deterministic `ctest` checks so independent executors can run in parallel (`
 
 | Ticket | What | Depends on | Primary touches |
 |---|---|---|---|
-| [#239](new/239_opt_in_flag_audit.md) | Opt-in CLI/schema flag audit (`docs/PARAM_FLAG_AUDIT.md`) & purge of dead switches | — | `src/params/param_schema.cpp`, `src/cli/densify.cpp`, `docs/PARAM_FLAG_AUDIT.md` |
-| [#241](new/241_product_e2e_perf_and_memory_gate.md) | Product E2E `ctest` smoke, ≤ 5 s Release perf gate & channel-axis RSS reduction (`312 → ≤160 MB`) | — | `src/geomorph/channel_axes*.cpp`, `tests/product_e2e_test.cpp`, `tools/product_perf_gate.cpp` |
-| [#173](new/173_stage5_restart_routing_on_tin.md) | **Stage 5a:** TIN passability (`Go`/`Caution`/`NoGo` + `ConfidenceField`) & face-dual route planner | — | `src/routing/*`, `tests/routing_test.cpp` |
+| [#247](new/247_whole_chart_5s_performance_budget.md) | Whole-chart 5 s Release budget (`product_perf_gate`: 15/25 charts over; confidence sampler first) | #241 | `src/geomorph/confidence.cpp`, `src/interpolate/tension_surface.cpp`, `src/geomorph/channel_axes.cpp` |
+
+#239 (flag audit), #241 (product E2E + RSS gate) and #173 (Stage-5a routing core) completed on 2026-12-21.
 
 *(Note: [#243](new/243_georef_and_product_gis_exports.md) and [#174](new/174_stage6_metrics_and_article_assets.md) below also have zero code dependencies on Wave 1 and can be started as soon as a WIP slot opens.)*
 

@@ -1,6 +1,6 @@
 # 241 — Product E2E smoke test, 5 s whole-chart performance budget, and RSS cap
 
-> **Progress 2026-12-21: product E2E `ctest` added; `tools/product_perf_gate.cpp` measures the phase table and VmHWM; channel-axis peak RSS on GR4APP12 fell 312 → 157 MB (≤ 160 target) by capping tile workers at 3 and running the detector before the tension solve. The 5 s whole-chart budget is NOT met (see the table below).**
+> **Closed 2026-12-21: product E2E `ctest` and `tools/product_perf_gate.cpp` shipped; channel-axis peak RSS on GR4APP12 312 → 157 MB (≤ 160 target) by capping tile workers at 3 and running the detector before the tension solve. The 5 s whole-chart budget is NOT met and is split into #247 (whole-chart performance budget).**
 
 - Stage: 4 → 5 bridge (product quality & performance)
 - Module: `src/geomorph/channel_axes_chart.cpp`, `src/geomorph/channel_axes.cpp`, `tests/`, `tools/`
