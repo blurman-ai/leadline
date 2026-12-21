@@ -1,10 +1,11 @@
 #pragma once
 
-#include "cdt_input.h"
 #include "point.h"
 
 namespace leadline
 {
+
+struct CdtInput;
 
 // Vertex insertion hook (085/040): SEPARATES computation and insertion. Upscale operator decides WHERE
 // to insert point and at what depth (computation), and calls insert() — IMPLEMENTATION decides what to do:

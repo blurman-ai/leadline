@@ -2,6 +2,8 @@
 
 #include <cassert>
 
+#include "quantizer.h"
+
 namespace leadline
 {
 

@@ -3,7 +3,6 @@
 #include <array>
 #include <vector>
 
-#include "cdt_input.h"
 #include "chart.h"
 #include "contour_tin.h"
 #include "dcel.h"
@@ -14,6 +13,8 @@
 
 namespace leadline
 {
+
+struct CdtInput;
 
 // Confidence field (§0.5): high at data, low in wide gaps between sparse constraints.
 // C(q)=exp(−(d/dRef)²) ∈ (0,1], where d is distance to nearest face vertex (≈ nearest chart original),

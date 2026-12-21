@@ -240,38 +240,51 @@ void printUsage()
 
 } // namespace
 
-bool parseRouteArgs(int argc, char **argv, RouteOptions &options)
+struct RouteFlags
 {
   bool haveFrom = false;
   bool haveTo = false;
-  for (int i = 4; i < argc; ++i)
+};
+
+bool parseOption(int &i, int argc, char **argv, RouteOptions &options, RouteFlags &flags)
+{
+  const std::string arg = argv[i];
+  bool ok = false;
+  if (arg == "--from" && i + 2 < argc)
   {
-    const std::string arg = argv[i];
-    bool ok = false;
-    if (arg == "--from" && i + 2 < argc)
-    {
-      ok = parsePair(argv, i, options.fromX, options.fromY);
-      haveFrom = ok;
-    }
-    else if (arg == "--to" && i + 2 < argc)
-    {
-      ok = parsePair(argv, i, options.toX, options.toY);
-      haveTo = ok;
-    }
-    else if (arg == "--draft" && i + 1 < argc)
-      ok = parseDouble(argv[++i], options.passability.draftM);
-    else if (arg == "--ukc" && i + 1 < argc)
-      ok = parseDouble(argv[++i], options.passability.ukcMarginM);
-    else if (arg == "--low-conf" && i + 1 < argc)
-      ok = parseDouble(argv[++i], options.passability.lowConfCutoff);
-    if (!ok)
-      return false;
+    ok = parsePair(argv, i, options.fromX, options.fromY);
+    flags.haveFrom = ok;
   }
+  else if (arg == "--to" && i + 2 < argc)
+  {
+    ok = parsePair(argv, i, options.toX, options.toY);
+    flags.haveTo = ok;
+  }
+  else if (arg == "--draft" && i + 1 < argc)
+    ok = parseDouble(argv[++i], options.passability.draftM);
+  else if (arg == "--ukc" && i + 1 < argc)
+    ok = parseDouble(argv[++i], options.passability.ukcMarginM);
+  else if (arg == "--low-conf" && i + 1 < argc)
+    ok = parseDouble(argv[++i], options.passability.lowConfCutoff);
+  return ok;
+}
+
+bool routeOptionsValid(const RouteOptions &options, const RouteFlags &flags)
+{
   const routing::PassabilityParams &p = options.passability;
   const bool finite = std::isfinite(options.fromX) && std::isfinite(options.fromY) && std::isfinite(options.toX) &&
                       std::isfinite(options.toY) && std::isfinite(p.draftM) && std::isfinite(p.ukcMarginM);
-  return haveFrom && haveTo && finite && p.draftM >= 0.0 && p.ukcMarginM >= 0.0 && p.lowConfCutoff > 0.0 &&
+  return flags.haveFrom && flags.haveTo && finite && p.draftM >= 0.0 && p.ukcMarginM >= 0.0 && p.lowConfCutoff > 0.0 &&
          p.lowConfCutoff <= 1.0;
+}
+
+bool parseRouteArgs(int argc, char **argv, RouteOptions &options)
+{
+  RouteFlags flags;
+  for (int i = 4; i < argc; ++i)
+    if (!parseOption(i, argc, argv, options, flags))
+      return false;
+  return routeOptionsValid(options, flags);
 }
 
 int runRoute(const SparseChart &chart, const std::string &outDir, const RouteOptions &options)

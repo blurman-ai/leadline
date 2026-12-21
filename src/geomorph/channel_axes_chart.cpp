@@ -15,36 +15,59 @@
 namespace leadline
 {
 
-std::vector<channels::ChannelAxis> detectChartChannelAxes(const TinField &baseTin, const SparseChart &chart)
+namespace
 {
-  const Quantizer q = quantizerFromChart(chart);
+
+struct ChartExtent
+{
+  double x0, y0, x1, y1;
+};
+
+struct ChartInput
+{
   channels::ChartSources src;
-  double bx0 = 1e300, by0 = 1e300, bx1 = -1e300, by1 = -1e300;
+  ChartExtent ext;
+};
+
+[[nodiscard]] ChartInput collectChartSources(const SparseChart &chart, const Quantizer &q)
+{
+  ChartInput in;
+  in.ext = {1e300, 1e300, -1e300, -1e300};
   const auto grow = [&](double x, double y)
-  { bx0 = std::min(bx0, x), bx1 = std::max(bx1, x), by0 = std::min(by0, y), by1 = std::max(by1, y); };
+  {
+    in.ext.x0 = std::min(in.ext.x0, x), in.ext.x1 = std::max(in.ext.x1, x);
+    in.ext.y0 = std::min(in.ext.y0, y), in.ext.y1 = std::max(in.ext.y1, y);
+  };
   for (const Sounding &s : chart.soundings)
   {
     const double x = q.toWorldX(s.pos.x), y = q.toWorldY(s.pos.y);
-    src.soundings.push_back({x, y, s.depth});
+    in.src.soundings.push_back({x, y, s.depth});
     grow(x, y);
   }
   for (const Contour &c : chart.contours)
     for (const Segment &sg : c.segments)
     {
       const double ax = q.toWorldX(sg.a.x), ay = q.toWorldY(sg.a.y), bx = q.toWorldX(sg.b.x), by = q.toWorldY(sg.b.y);
-      src.contourSegs.push_back({ax, ay, bx, by});
-      src.contourLevel.push_back(c.level);
+      in.src.contourSegs.push_back({ax, ay, bx, by});
+      in.src.contourLevel.push_back(c.level);
       grow(ax, ay), grow(bx, by);
     }
-  if (!(bx1 > bx0 && by1 > by0))
-    return {};
-  const double dx = std::clamp(std::ceil(std::sqrt((bx1 - bx0) * (by1 - by0) / 8.0e6) / 5.0) * 5.0, 15.0, 60.0);
+  return in;
+}
+
+[[nodiscard]] channels::AnalysisGrid analysisGrid(const ChartExtent &e)
+{
+  const double dx = std::clamp(std::ceil(std::sqrt((e.x1 - e.x0) * (e.y1 - e.y0) / 8.0e6) / 5.0) * 5.0, 15.0, 60.0);
   channels::AnalysisGrid g;
-  g.dx = dx, g.x0 = bx0, g.y0 = by0;
-  g.nx = static_cast<int>((bx1 - bx0) / dx) + 1;
-  g.ny = static_cast<int>((by1 - by0) / dx) + 1;
+  g.dx = dx, g.x0 = e.x0, g.y0 = e.y0;
+  g.nx = static_cast<int>((e.x1 - e.x0) / dx) + 1;
+  g.ny = static_cast<int>((e.y1 - e.y0) / dx) + 1;
   g.z.assign(static_cast<std::size_t>(g.nx) * static_cast<std::size_t>(g.ny), std::numeric_limits<double>::quiet_NaN());
-  const Dcel dcel = buildDcel(baseTin.ct);
+  return g;
+}
+
+void fillGridDepth(channels::AnalysisGrid &g, const TinField &baseTin, const Quantizer &q, const Dcel &dcel)
+{
   const int nth = static_cast<int>(std::max(1u, std::min(16u, std::thread::hardware_concurrency())));
   std::vector<std::thread> pool;
   for (int t = 0; t < nth; ++t)
@@ -55,7 +78,7 @@ std::vector<channels::ChannelAxis> detectChartChannelAxes(const TinField &baseTi
           for (int j = t; j < g.ny; j += nth)
             for (int i = 0; i < g.nx; ++i)
             {
-              const Point p = q.toGrid(g.x0 + i * dx, g.y0 + j * dx);
+              const Point p = q.toGrid(g.x0 + i * g.dx, g.y0 + j * g.dx);
               const int f = locateFace(dcel, p, hint);
               if (f >= 0)
               {
@@ -67,7 +90,19 @@ std::vector<channels::ChannelAxis> detectChartChannelAxes(const TinField &baseTi
         });
   for (std::thread &th : pool)
     th.join();
-  return channels::detectChannelAxesTiled(g, src);
+}
+
+} // namespace
+
+std::vector<channels::ChannelAxis> detectChartChannelAxes(const TinField &baseTin, const SparseChart &chart)
+{
+  const Quantizer q = quantizerFromChart(chart);
+  const ChartInput in = collectChartSources(chart, q);
+  if (!(in.ext.x1 > in.ext.x0 && in.ext.y1 > in.ext.y0))
+    return {};
+  channels::AnalysisGrid g = analysisGrid(in.ext);
+  fillGridDepth(g, baseTin, q, buildDcel(baseTin.ct));
+  return channels::detectChannelAxesTiled(g, in.src);
 }
 
 void writeChannelAxes(std::ostream &out, const std::vector<channels::ChannelAxis> &axes)

@@ -8,12 +8,14 @@
 #include <utility>
 #include <vector>
 
+#include "cdt_input.h"
 #include "chart_ops.h"
 #include "dcel.h"
 #include "geomorph/contour_graph.h"
 #include "geomorph/segment_index.h"
 #include "interpolate/sample.h"
 #include "interpolate/strip_common.h"
+#include "quantizer.h"
 
 namespace leadline
 {

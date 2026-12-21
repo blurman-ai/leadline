@@ -6,11 +6,12 @@
 #include "chart.h"
 #include "geomorph/contour_morph.h"
 #include "geomorph/segment_index.h"
-#include "quantizer.h"
 #include "tin_field.h"
 
 namespace leadline
 {
+
+class Quantizer;
 
 // World-metre nearest-point frame of one strip. `u` is the Hormann linear normalized coordinate
 // d(shallow)/(d(shallow)+d(deep)): 0 on the shallow rung, 1 on the deep rung (Hormann 2003, eq. 2).

@@ -30,7 +30,10 @@ for f in "${FILES[@]}"; do
 done
 
 note "clang-format (--dry-run --Werror)"
-if [ "${#FMT[@]}" -gt 0 ]; then
+if [ "${#FMT[@]}" -gt 0 ] && ! command -v clang-format >/dev/null 2>&1; then
+  echo "format: FAIL (clang-format not found; install clang-format, e.g. apt install clang-format)"
+  FAIL=1
+elif [ "${#FMT[@]}" -gt 0 ]; then
   if clang-format --dry-run --Werror --style=file "${FMT[@]}"; then
     echo "format: OK"
   else
@@ -42,7 +45,10 @@ else
 fi
 
 note "cppcheck (warning, performance, portability)"
-if [ "${#SRC_CXX[@]}" -gt 0 ]; then
+if [ "${#SRC_CXX[@]}" -gt 0 ] && ! command -v cppcheck >/dev/null 2>&1; then
+  echo "cppcheck: FAIL (cppcheck not found; install cppcheck, e.g. apt install cppcheck)"
+  FAIL=1
+elif [ "${#SRC_CXX[@]}" -gt 0 ]; then
   # --language=c++: in per-file runs cppcheck otherwise detects .h as C ("invalid C code" on point.h).
   # CI runs over src/ directory and infers language itself; here force it explicitly (behavior same — C++ analysis).
   # negativeContainerIndex@thalweg.cpp — false positive in cppcheck 1.86 (Astra repo doesn't have 2.x): `if (t<0)
@@ -60,7 +66,10 @@ else
 fi
 
 note "lizard (CCN<=15, nloc<=30, args<=5)"
-if [ "${#SRC_CXX[@]}" -gt 0 ]; then
+if [ "${#SRC_CXX[@]}" -gt 0 ] && ! command -v lizard >/dev/null 2>&1; then
+  echo "lizard: FAIL (lizard not found; install it, e.g. pipx install lizard)"
+  FAIL=1
+elif [ "${#SRC_CXX[@]}" -gt 0 ]; then
   LIZ="$(lizard --CCN 15 -T nloc=30 --arguments 5 --warnings_only "${SRC_CXX[@]}" 2>&1)"
   echo "$LIZ"
   if echo "$LIZ" | grep -qE "warning:|!!!"; then

@@ -1285,45 +1285,53 @@ void addBankPitGuidance(const GeomorphCtx &gctx, const CotanGraph &g, TensionSur
 // P6+P7 (#238): boost edge conductance along the source-evidence channel axes, for every node within an
 // axis segment's half-width (orientation = local axis direction; Merwade et al. 2006 along-channel
 // anisotropy).
-void applyChannelAxisBoost(const GeomorphCtx &gctx, const CdtInput &in, double gain, CotanGraph &g)
+using AxisBuckets = std::map<std::pair<long, long>, std::vector<std::size_t>>;
+
+struct AxisGrid
 {
-  if (gctx.corridor == nullptr || gctx.corridor->worldSegs.empty())
-    return;
-  const AxisCorridor &ac = *gctx.corridor;
-  const std::size_t n = in.nodes.size();
-  OrientationField f{std::vector<double>(n, 0.0), std::vector<double>(n, 0.0), {}};
-  const double cell = 250.0; // uniform bucket grid over segment bounding boxes, world m
-  std::map<std::pair<long, long>, std::vector<std::size_t>> grid;
-  for (std::size_t i = 0; i < ac.worldSegs.size(); ++i)
+  const AxisCorridor &ac;
+  const Quantizer &q;
+  double cell;
+  AxisBuckets buckets;
+};
+
+void bucketSegments(AxisGrid &ag)
+{
+  for (std::size_t i = 0; i < ag.ac.worldSegs.size(); ++i)
   {
-    const auto &sg = ac.worldSegs[i];
-    const double h = ac.halfWidthM[i];
-    const long cx0 = static_cast<long>(std::floor((std::min(sg[0], sg[2]) - h) / cell));
-    const long cx1 = static_cast<long>(std::floor((std::max(sg[0], sg[2]) + h) / cell));
-    const long cy0 = static_cast<long>(std::floor((std::min(sg[1], sg[3]) - h) / cell));
-    const long cy1 = static_cast<long>(std::floor((std::max(sg[1], sg[3]) + h) / cell));
+    const auto &sg = ag.ac.worldSegs[i];
+    const double h = ag.ac.halfWidthM[i];
+    const long cx0 = static_cast<long>(std::floor((std::min(sg[0], sg[2]) - h) / ag.cell));
+    const long cx1 = static_cast<long>(std::floor((std::max(sg[0], sg[2]) + h) / ag.cell));
+    const long cy0 = static_cast<long>(std::floor((std::min(sg[1], sg[3]) - h) / ag.cell));
+    const long cy1 = static_cast<long>(std::floor((std::max(sg[1], sg[3]) + h) / ag.cell));
     for (long cx = cx0; cx <= cx1; ++cx)
       for (long cy = cy0; cy <= cy1; ++cy)
-        grid[{cx, cy}].push_back(i);
+        ag.buckets[{cx, cy}].push_back(i);
   }
+}
+
+int accumulateOrientation(const CdtInput &in, const AxisGrid &ag, OrientationField &f)
+{
   int touched = 0;
-  for (std::size_t v = 0; v < n; ++v)
+  for (std::size_t v = 0; v < in.nodes.size(); ++v)
   {
-    const double wx = gctx.q->toWorldX(in.nodes[v].x), wy = gctx.q->toWorldY(in.nodes[v].y);
-    const auto it = grid.find({static_cast<long>(std::floor(wx / cell)), static_cast<long>(std::floor(wy / cell))});
-    if (it == grid.end())
+    const double wx = ag.q.toWorldX(in.nodes[v].x), wy = ag.q.toWorldY(in.nodes[v].y);
+    const auto it =
+        ag.buckets.find({static_cast<long>(std::floor(wx / ag.cell)), static_cast<long>(std::floor(wy / ag.cell))});
+    if (it == ag.buckets.end())
       continue;
     bool hit = false;
     for (std::size_t i : it->second)
     {
-      const auto &sg = ac.worldSegs[i];
+      const auto &sg = ag.ac.worldSegs[i];
       const double dx = sg[2] - sg[0], dy = sg[3] - sg[1];
       const double d2 = dx * dx + dy * dy;
       if (d2 <= 1e-12)
         continue;
       const double t = std::clamp(((wx - sg[0]) * dx + (wy - sg[1]) * dy) / d2, 0.0, 1.0);
       const double ex = sg[0] + t * dx - wx, ey = sg[1] + t * dy - wy;
-      if (ex * ex + ey * ey > ac.halfWidthM[i] * ac.halfWidthM[i])
+      if (ex * ex + ey * ey > ag.ac.halfWidthM[i] * ag.ac.halfWidthM[i])
         continue;
       f.c2[v] += (dx * dx - dy * dy) / d2;
       f.s2[v] += (2.0 * dx * dy) / d2;
@@ -1331,7 +1339,19 @@ void applyChannelAxisBoost(const GeomorphCtx &gctx, const CdtInput &in, double g
     }
     touched += hit ? 1 : 0;
   }
-  LL_LOG("AXIS238", "channel axis boost segs=%zu nodes touched=%d of %zu", ac.worldSegs.size(), touched, n);
+  return touched;
+}
+
+void applyChannelAxisBoost(const GeomorphCtx &gctx, const CdtInput &in, double gain, CotanGraph &g)
+{
+  if (gctx.corridor == nullptr || gctx.corridor->worldSegs.empty())
+    return;
+  const std::size_t n = in.nodes.size();
+  OrientationField f{std::vector<double>(n, 0.0), std::vector<double>(n, 0.0), {}};
+  AxisGrid ag{*gctx.corridor, *gctx.q, 250.0, {}}; // uniform bucket grid over segment bounding boxes, world m
+  bucketSegments(ag);
+  const int touched = accumulateOrientation(in, ag, f);
+  LL_LOG("AXIS238", "channel axis boost segs=%zu nodes touched=%d of %zu", ag.ac.worldSegs.size(), touched, n);
   normalizeOrientation(f, false);
   scaleGraphByOrientation(in, *gctx.q, f, gain, g);
 }

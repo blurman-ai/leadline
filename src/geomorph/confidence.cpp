@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "cdt.h"
+#include "cdt_input.h"
 #include "dcel.h"
 #include "interpolate/height_evidence.h"
 #include "interpolate/sample.h"

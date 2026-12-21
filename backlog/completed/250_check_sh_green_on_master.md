@@ -51,7 +51,27 @@ they are out of scope.
 
 ## Definition of Done
 
-- [ ] `scripts/check.sh` prints `ALL GATES GREEN` on `master`.
-- [ ] `scripts/archcheck_gate.sh --staged` is GREEN, so a commit on a clean `master` passes pre-commit without `--no-verify`.
-- [ ] With `lizard` absent from `PATH`, `scripts/lint.sh src/point.h` fails and names the missing tool.
-- [ ] `ctest` green; no output change (`product_e2e_test` determinism holds).
+- [x] `scripts/check.sh` prints `ALL GATES GREEN` on `master`.
+- [x] `scripts/archcheck_gate.sh --staged` is GREEN, so a commit on a clean `master` passes pre-commit without `--no-verify`.
+- [x] With `lizard` absent from `PATH`, `scripts/lint.sh src/point.h` fails and names the missing tool.
+- [x] `ctest` green; no output change (`product_e2e_test` determinism holds).
+
+## Outcome
+
+- **archcheck.** Forward declarations instead of full includes in headers that only name a type:
+  `contour_morph.h` and `sounding_constraint.h` (`Quantizer`), `insert_sink.h` and
+  `insert_generators.h` (`CdtInput`). The `.cpp` files that use the full type include it directly.
+  Both fan-ins are now ≤ 50; `ci/archcheck-baseline.txt` is unchanged.
+- **Missing tools.** `scripts/lint.sh` now fails with an install hint when `clang-format`,
+  `cppcheck` or `lizard` is absent; `PATH=/usr/bin:/bin scripts/lint.sh src/point.h` exits 1 and
+  prints `lizard: FAIL (lizard not found; install it, e.g. pipx install lizard)`.
+- **lizard.** `lizard 1.26.1` installed in `~/.local/bin`. The whole `src/` tree is clean at
+  CCN ≤ 15, nloc ≤ 30, args ≤ 5: `channel_axes.cpp` (19 functions), `channel_axes_chart.cpp`,
+  `tension_surface.cpp` and `cli/route.cpp` were split into named helpers with parameter
+  structs; no behaviour changed.
+- **Format.** `tests/sliver_test.cpp` was already clean at `clang-format 18.1.8`; no edit needed.
+- **No output change.** Before the refactor I saved `densify ... --surface tension` output for
+  `GR4APP12` and `US3EC08M`; afterwards both `.iso` and `.iso.channels` are byte-identical
+  (`sha256 02a10163…` and `8e00735e…`). `ctest` 3/3 passed.
+- Reproduce: `scripts/check.sh`; `PATH=/usr/bin:/bin scripts/lint.sh src/point.h`;
+  `scripts/archcheck_gate.sh --staged`.

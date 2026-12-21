@@ -791,3 +791,19 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
     costs more rounds than a wrong gate;
   - set a spend ceiling before launching paid executors;
   - all the gains are on synthetic scenes; on real charts the numbers did not move.
+
+## 2026-12-21 — #250 green `scripts/check.sh` on master (archcheck fan-in, lint gate, lizard)
+- Time: ~1 agent-day
+- Iterations: 4 batches of splits; `ctest` after each batch; two real-chart goldens compared at the end.
+- What was done: forward-declared `Quantizer`/`CdtInput` in four headers so both GodHeader fan-ins
+  fall to ≤ 50; made `scripts/lint.sh` fail when `clang-format`, `cppcheck` or `lizard` is missing;
+  installed lizard and split every function it flagged (`channel_axes.cpp`, `channel_axes_chart.cpp`,
+  `tension_surface.cpp`, `cli/route.cpp`) into helpers under the project limits.
+- Where we got stuck / what was unexpected: moving an include from a header to its `.cpp` does not
+  lower archcheck fan-in (it counts files, not edges), so the first pass changed nothing; the drop
+  came only from headers whose `.cpp` users already included the type. Even at nloc 100 lizard
+  still flags the same detector core by CCN and parameter count, so raising the line limit would
+  not have avoided the refactor.
+- Main takeaway in plain words: the lizard warnings were a real signal about the ported detector,
+  not a threshold artifact; with the 11-chart parity uncommitted, byte-identical `.iso.channels`
+  on two real charts was the check that made the split safe.

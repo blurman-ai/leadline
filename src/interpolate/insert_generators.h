@@ -4,7 +4,6 @@
 #include <memory>
 #include <vector>
 
-#include "cdt_input.h"
 #include "chart.h"
 #include "interpolate/hormann_profile.h"
 #include "interpolate/insert_scheduler.h"
@@ -12,6 +11,8 @@
 
 namespace leadline
 {
+
+struct CdtInput;
 
 // Sounding-calibrated Dean power profile of one strip (shared by the scheduler and measurement probes).
 struct PowerSample

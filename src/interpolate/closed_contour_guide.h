@@ -3,13 +3,14 @@
 #include <cstdint>
 #include <vector>
 
-#include "cdt_input.h"
 #include "chart.h"
-#include "quantizer.h"
 #include "tin_field.h"
 
 namespace leadline
 {
+
+struct CdtInput;
+class Quantizer;
 
 // Derivative-continuation evidence for a closed single-rung contour pocket. `guided` and
 // `targetDepth` are aligned with the augmented input nodes; entries before originalNodeCount and

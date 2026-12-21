@@ -7,10 +7,11 @@
 #include "contour_types.h"
 #include "geomorph/contour_correspondence.h"
 #include "geomorph/contour_graph.h"
-#include "quantizer.h"
 
 namespace leadline
 {
+
+class Quantizer;
 
 // One constructed intermediate contour component, in WORLD METRES. The polyline is constructed
 // geometry, never an edit of the chart: bracketing rungs stay immutable. `anchors` are vertices

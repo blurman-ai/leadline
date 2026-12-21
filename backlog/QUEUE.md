@@ -1,6 +1,6 @@
 # Queue — current
 
-_Updated: 2026-12-21. The one current queue (`backlog/wip/` empty, 4 execution-ready tickets in `backlog/new/`)._
+_Updated: 2026-12-21. The one current queue (`backlog/wip/` empty, 3 execution-ready tickets in `backlog/new/`)._
 
 **Focus (author, 2026-12-21): Product v1 completion.**
 Stages 1–4 are closed: product default `tension` (#170/#172), per-segment/per-vertex confidence (#171/#208),
@@ -18,7 +18,6 @@ and deterministic `ctest` checks so independent executors can run in parallel (`
 
 | Ticket | What | Depends on | Primary touches |
 |---|---|---|---|
-| [#250](new/250_check_sh_green_on_master.md) | `scripts/check.sh` green on master: archcheck GodHeader (fan-in 52 > 50) blocks every pre-commit; lint passes without lizard; one format violation | — | includers of `quantizer.h` / `cdt_input.h`, `scripts/lint.sh` |
 | [#247](new/247_whole_chart_5s_performance_budget.md) | Whole-chart 5 s Release budget (`product_perf_gate`: 15/25 charts over; confidence sampler first) | #241 | `src/geomorph/confidence.cpp`, `src/interpolate/tension_surface.cpp`, `src/geomorph/channel_axes.cpp` |
 
 #239 (flag audit), #241 (product E2E + RSS gate) and #173 (Stage-5a routing core) completed on 2026-12-21.
