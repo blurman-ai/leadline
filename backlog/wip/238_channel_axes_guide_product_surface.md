@@ -7,6 +7,7 @@
   `tension` became the default), `--tension-thalweg` (P6+P7, opt-in since 2026-12-07)
 - Filed: 2026-12-21 by the author's request
 - Complexity: hard (split below)
+- Started: 2026-12-21 (worktree `.worktrees/238`, branch `t/238-channel-axes`, research build only)
 
 ## Why
 
@@ -39,6 +40,12 @@ channel sites, and keep it neutral elsewhere on the hold-out set? If yes, the de
      means") and the aggregate hold-out numbers.
 2. **If 1 shows a channel gain without regressions:** port the axis detector to C++ (pipeline
    logic belongs in C++), with invariant tests and a gate render.
+   **Performance budget (author, 2026-12-21): a whole chart, isobaths and channel axes included,
+   is processed in at most 5 s.** The research path is far from this. `regions_bench` samples a
+   dense grid with features the detector does not use, and takes 15+ min for one 440x790 window;
+   the Python detector takes ~70 s for 11 cropped charts. The port must work on the TIN and the
+   source soundings/isobaths directly, with no intermediate raster. Report per-chart timings
+   on the 7 coarse hold-out charts.
 3. **Make it the default** with a dated `DECISIONS.md` entry recording the evidence, the old and
    new defaults and the rollback condition. **No new opt-in flag is left behind:** the result is
    default-on or the code is removed (see #239).
