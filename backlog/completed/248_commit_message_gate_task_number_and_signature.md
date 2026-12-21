@@ -1,5 +1,7 @@
 # 248 — Commit message gate: task reference and agent signature
 
+> **Closed 2026-12-21: `commit-msg` enforces both the task reference and the agent trailer (`a3a3c8c`); the rule is stated in `docs/ENGINEERING.md`. Control cases: unsigned rejected, ticketless rejected, both accepted, `AGENT_MANUAL_COMMIT=1` manual route accepted.**
+
 - Stage: hygiene (workflow)
 - Module: `scripts/hooks/commit-msg`, `docs/ENGINEERING.md`
 - Depends on: #239, agent attribution hooks (`581ee94`)
@@ -22,6 +24,6 @@ attribution hooks enforce only the trailer; the task reference is a written rule
 
 ## Definition of Done
 
-- [ ] `commit-msg` refuses a message with no task reference and accepts one with `#248`.
-- [ ] A hand-made commit keeps the documented bypass (`git commit --no-verify`).
-- [ ] `docs/ENGINEERING.md` names both requirements.
+- [x] `commit-msg` refuses a message with no task reference and accepts one with `#248`.
+- [x] A hand-made commit keeps the documented bypass (`git commit --no-verify`).
+- [x] `docs/ENGINEERING.md` names both requirements.
