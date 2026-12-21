@@ -54,6 +54,9 @@ fi
 
 # --- task reference --------------------------------------------------------
 # The link travels with the code: a PR description does not survive a repository move.
+# A revert written by git names the reverted commit ("This reverts commit <sha>"), which carries
+# the task; its subject quotes the original, which may predate this rule.
+case "$first_line" in "Revert \""*) grep -qE '^This reverts commit [0-9a-f]{7,}' "$msg_file" && exit 0 ;; esac
 grep -qE '(#[0-9]+|task-[0-9]+)' "$msg_file" && exit 0
 cat >&2 <<'EOF'
 
