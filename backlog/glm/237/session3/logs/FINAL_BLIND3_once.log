@@ -1,0 +1,50 @@
+CLASS VERDICT {"N1": "PASS", "N2": "PASS", "N3": "PASS", "N4": "FAIL", "P1": "FAIL", "P2": "FAIL", "P3": "FAIL", "P4": "FAIL"}
+  n11_plain_fb3_dx17.5             N1  ok
+  n12_plain_fb3_dx17.5             N1  ok
+  n13_plain_fb3_dx10               N1  ok
+  n21_pit_fb3_dx12.5               N2  ok
+  n22_pit_fb3_dx10.5               N2  ok
+  n23_pit_fb3_dx13                 N2  ok
+  n31_depr_fb3_dx19                N3  ok
+  n32_depr_fb3_dx13.5              N3  ok
+  n33_depr_fb3_dx15.5              N3  ok
+  n41_chain_fb3_dx15.5             N4  ok
+  n42_chain_fb3_dx11               N4  FAIL false_axis
+  n43_chain_fb3_dx18               N4  ok
+  p11_ch_fb3_dx19                  P1  FAIL centre,coverage,iou,width
+  p12_ch_fb3_dx19                  P1  ok
+  p13_ch_fb3_dx18                  P1  ok
+  p21_isob_fb3_dx11                P2  ok
+  p22_isob_fb3_dx16.5              P2  FAIL iou
+  p23_isob_fb3_dx20                P2  ok
+  p31_shal_fb3_dx12                P3  FAIL iou,width
+  p32_shal_fb3_dx11                P3  ok
+  p33_shal_fb3_dx14.5              P3  FAIL centre,coverage,iou,width
+  p41_gap_fb3_dx17                 P4  ok
+  p42_gap_fb3_dx17                 P4  ok
+  p43_gap_fb3_dx14                 P4  FAIL centre,coverage,iou,width
+CLASS VERDICT {"N1": "PASS", "N2": "FAIL", "N3": "FAIL", "N4": "FAIL", "P1": "FAIL", "P2": "FAIL", "P3": "FAIL", "P4": "FAIL"}
+  n11_plain_fb3_dx17.5             N1  ok
+  n12_plain_fb3_dx17.5             N1  ok
+  n13_plain_fb3_dx10               N1  ok
+  n21_pit_fb3_dx12.5               N2  FAIL false_axis
+  n22_pit_fb3_dx10.5               N2  ok
+  n23_pit_fb3_dx13                 N2  FAIL false_axis
+  n31_depr_fb3_dx19                N3  ok
+  n32_depr_fb3_dx13.5              N3  FAIL false_axis
+  n33_depr_fb3_dx15.5              N3  FAIL false_axis
+  n41_chain_fb3_dx15.5             N4  FAIL false_axis
+  n42_chain_fb3_dx11               N4  FAIL false_axis
+  n43_chain_fb3_dx18               N4  ok
+  p11_ch_fb3_dx19                  P1  FAIL centre,coverage,iou,width
+  p12_ch_fb3_dx19                  P1  ok
+  p13_ch_fb3_dx18                  P1  ok
+  p21_isob_fb3_dx11                P2  ok
+  p22_isob_fb3_dx16.5              P2  FAIL iou
+  p23_isob_fb3_dx20                P2  ok
+  p31_shal_fb3_dx12                P3  FAIL iou,width
+  p32_shal_fb3_dx11                P3  ok
+  p33_shal_fb3_dx14.5              P3  FAIL centre,coverage,iou,width
+  p41_gap_fb3_dx17                 P4  ok
+  p42_gap_fb3_dx17                 P4  ok
+  p43_gap_fb3_dx14                 P4  FAIL centre,coverage,iou,width

@@ -767,3 +767,27 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - Main takeaway: per-class closed verdicts plus open reproduction of each failure drove a real
   semantic fix within two executor iterations. The remaining gap needs a topological closedness
   test.
+
+## 2026-12-21 — #237 session 3 (multi-role research, rounds rD–rJ)
+- Time: ~12 h wall clock overnight (orchestrator plus 3 executors per round)
+- Iterations:
+  - 7 executor rounds (rD–rJ), about 20 executor runs;
+  - 2 critics;
+  - 3 generator batteries (v2, v3, v4), 3 blind sets (2 spent);
+  - 10 open control sets.
+- What was done:
+  - wrote the class spec and rebuilt every synthetic set to match it;
+  - ran closed-set-gated rounds;
+  - froze rI3 and ran final_blind4 once: 0 false channels on 12 no-channel scenes (rC 5), and
+    lost channels are a subset of rC's.
+- Where we got stuck / what was unexpected:
+  - several of my own control sets contradicted the definition: channels closed at both ends, a
+    "pit" leaving the grid, curved channels with only 2–4 bed soundings. Executors and the
+    critic found some of these;
+  - the OpenCode Go limit hit at 05:25, and the monthly OpenCode budget was gone by morning. The
+    author stopped paid runs.
+- Main takeaway in plain words:
+  - write the class definitions first and check every test scene against them; a wrong label
+    costs more rounds than a wrong gate;
+  - set a spend ceiling before launching paid executors;
+  - all the gains are on synthetic scenes; on real charts the numbers did not move.

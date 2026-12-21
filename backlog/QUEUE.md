@@ -37,7 +37,7 @@ critic ACCEPT_PARTIAL; not promoted, v12 stays; limits/next checks in ticket/DEC
 (R2: FAIRWY 1698 0.90, RU5NTL01 axis 9 kept / axis 1 rejected, basin and pit chain 0, no-label 1,681; pooled P 0.15/R 0.28;
 flat-pit false axis remains; not promoted, v12 stays). Session 237-2 (multi-role, DeepSeek Flash executors, Qwen critic
 ACCEPT_PARTIAL): candidate rC passes closed channel/pit/pit-chain/data-gap classes with equal tune numbers; elongated closed
-depressions still emitted (next: topological closedness). The branch `t/225-chart-signal` holds three
+depressions still emitted (next: topological closedness). Session 237-3 (rD–rJ, class spec + generator batteries): research candidate rI3, final_blind4 0/12 false axes (rC 5/12), real-chart numbers unchanged; P1/P3/P4/P5 partly lost; not promoted. The branch `t/225-chart-signal` holds three
 commits not on `master` (paths E/F/G, 2026-12-15) with no ticket file.
 
 ## Stage 5 / 6 (unblocked since 2026-12-14, not started)

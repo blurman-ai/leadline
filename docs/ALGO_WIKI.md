@@ -578,3 +578,17 @@ artifact only, v12 and product defaults unchanged.
   (`P²/A`) misses elongated closed depressions, so closedness should be tested topologically
   (tongue vs ring).
 - **Check sounding.** `backlog/glm/237/LEDGER.md`; `tmp/landform-experiment/S237/orch_R2_*.log`.
+- **Session 237-3 (rounds rD–rJ, research candidate rI3).**
+  - **Class spec first.** Classes are written before the batteries: a channel is open at one end
+    and ≥ 6 widths long; closed pits, elongated depressions and pit chains are negatives.
+  - **Controls drift from the definition.** Most older synthetic "channels" were closed at both
+    ends, so gates had been tuned on mislabelled positives.
+  - **Validation.** Generator batteries need an openness validator and a judge selftest.
+  - **Method.** Closedness is tested by end-openness at the bar T, not by shape. Channels with no
+    nearby isobath need a detrended sounding path.
+  - **Result.**
+    - final_blind4: 0/12 false axes (rC 5/12).
+    - Real-chart numbers are unchanged, so the gains are synthetic only.
+    - Synthetic charts from `grid_to_chart` under-sample channel beds (shoal-biased soundings),
+      so curved sounding-only channels are untestable there.
+  - **Check.** `backlog/glm/237/session3/`, `LEDGER.md`.

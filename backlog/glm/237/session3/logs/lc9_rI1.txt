@@ -1,0 +1,10 @@
+CLASS VERDICT {"N2": "PASS", "P5": "PASS"}
+  n21_pit_o9_dx15.5                N2  ok
+  n22_pit_o9_dx16                  N2  ok
+  n23_pit_o9_dx17.5                N2  ok
+  p51_snd_o9_dx16.5                P5  ok
+  p52_snd_o9_dx16                  P5  ok
+  p53_snd_o9_dx12.5                P5  ok
+  p54_snd_o9_dx19                  P5  ok
+  p55_snd_o9_dx18.5                P5  ok
+  p56_snd_o9_dx15.5                P5  ok

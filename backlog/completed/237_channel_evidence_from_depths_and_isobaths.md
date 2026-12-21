@@ -273,3 +273,64 @@ Not promoted: v12, `tools/run_battery.py`, `src/` and the product default are un
 a topological closedness test (bracketing level is an open tongue rather than a closed ring, at any
 aspect), validated on the elongated pit and on a real channel inside a closed deeper contour,
 followed by a fresh closed variant.
+
+## Session 237-3 result (2026-12-21, multi-role research, rounds rD–rJ)
+
+Roles:
+- orchestrator: this agent;
+- executors: three per round, `acp-opencode-2` / `opencode-go/deepseek-v4.1-flash`, sandboxed
+  scratches `F23`…`F29`;
+- battery generator: a separate agent working from a written class specification;
+- critics: rE and rG, `qwen3.8-flash`.
+
+Journal: [LEDGER](../glm/237/LEDGER.md). Artifacts: `backlog/glm/237/session3/` (spec, addenda
+rD–rJ, prompts, generators and validators, candidates, critic reports, logs).
+
+**What changed in the method of the research itself:**
+- **Written class spec.** `CLASS_SPEC_237.md` defines the classes:
+  - positives P1–P5: channel, isobath-only channel, shallow narrow channel, channel crossed by a
+    missing-depth band, sounding-only channel;
+  - negatives N1–N4: basin/flat, closed flat pit, smooth closed elongated depression, pit chain.
+
+  A channel is open at least at one end and is at least 6 widths long.
+- **Mislabelled older controls corrected.** Most pre-spec synthetic channels were closed at both
+  ends, so by that definition they were closed depressions. They were regenerated as `*_os`.
+- **Closed sets from the generator.** `closed_v3`/`closed_v4` are built by the generator, with a
+  validator and a judge selftest (truth oracle plus mutations). Executors saw only per-class
+  PASS/FAIL. Each closed failure was first reproduced on open controls.
+- **Withdrawn claims.**
+  - The session-2 claim that rC passes the closed classes is withdrawn: on spec-consistent sets rC
+    fails N2–N4.
+  - The interim rE2 winner is withdrawn.
+
+**Winner rI3** (`session3/candidates/axis_prototype_rI3_final.py`, sha256 `0a03cbef...`). It extends rC
+with class-based gates, each at the CATZOC A1 bar T:
+- end-openness (closed-wall) test with a centre-rise condition;
+- closed-pit aspect gate;
+- pit-chain return rule;
+- contour-free closed-pit rejection;
+- a detrended sounding-only axis and width estimator for channels without nearby isobaths.
+
+| | rC | rI3 |
+|---|---|---|
+| open/consistent synthetic scenes | 59/79 | 77/79 |
+| closed_v4: failing classes | N2 N3 N4 P1 P3 P4 P5 | P1 P4 P5 |
+| closed_v4: false-axis / lost-channel scenes | 6 / 7 | 0 / 4 |
+| **final_blind4 (once)**: failing classes | N2 N3 N4 P1 P3 P4 P5 | P1 P3 P4 P5 |
+| final_blind4: false-axis / lost-channel scenes | 5/12 / 8/15 | **0/12 / 6/15** (subset of rC) |
+| 11 real charts: P / R / corrected R / no-label DRGARE / FAIRWY 1698 | .15/.28/.36/1,681/.90 | identical |
+
+Limits and open defects:
+- **Synthetic-only gain** (rG critic F6): on the 11 real tune charts every post-rC change is
+  bit-identical.
+- **Positive classes still partly lost:** P1, P3, P4 and P5 have centre or coverage failures. Those
+  scenes are also lost by rC.
+- **Curved sounding-only channels are not observable on our synthetic charts.** The
+  `grid_to_chart` sounding selection leaves 2–4 bed soundings, so those targets were withdrawn.
+  A fair test needs bed-sampling soundings.
+- **New defect.** With dense soundings (`limit_controls10b`), a bent closed smooth trough is
+  emitted.
+- **No independent critic on rI3.** The OpenCode monthly budget was spent, and rJ1/rJ3 were
+  stopped.
+
+Not promoted: v12, `tools/run_battery.py`, `src/` and product defaults unchanged.

@@ -1,0 +1,28 @@
+CLASS VERDICT {"N1": "PASS", "N2": "FAIL", "N3": "PASS", "N4": "PASS", "P1": "FAIL", "P2": "PASS", "P3": "FAIL", "P4": "FAIL", "P5": "FAIL"}
+  n11_plain_cv4_dx17.5             N1  ok
+  n12_plain_cv4_dx12               N1  ok
+  n13_plain_cv4_dx12               N1  ok
+  n21_pit_cv4_dx17.5               N2  FAIL false_axis
+  n22_pit_cv4_dx12.5               N2  ok
+  n23_pit_cv4_dx17.5               N2  ok
+  n31_depr_cv4_dx18                N3  ok
+  n32_depr_cv4_dx18                N3  ok
+  n33_depr_cv4_dx18.5              N3  ok
+  n41_chain_cv4_dx19.5             N4  ok
+  n42_chain_cv4_dx14.5             N4  ok
+  n43_chain_cv4_dx14               N4  ok
+  p11_ch_cv4_dx10.5                P1  FAIL centre,coverage
+  p12_ch_cv4_dx13.5                P1  ok
+  p13_ch_cv4_dx19                  P1  FAIL centre,coverage,iou,width
+  p21_isob_cv4_dx14.5              P2  ok
+  p22_isob_cv4_dx16.5              P2  ok
+  p23_isob_cv4_dx13                P2  ok
+  p31_shal_cv4_dx14.5              P3  ok
+  p32_shal_cv4_dx15                P3  FAIL centre,coverage,iou,width
+  p33_shal_cv4_dx13                P3  FAIL centre,coverage,iou,width
+  p41_gap_cv4_dx11                 P4  ok
+  p42_gap_cv4_dx13.5               P4  FAIL centre,coverage,iou
+  p43_gap_cv4_dx13                 P4  ok
+  p51_snd_cv4_dx19.5               P5  FAIL centre,coverage,iou,width
+  p52_snd_cv4_dx19.5               P5  FAIL centre,coverage,iou,width
+  p53_snd_cv4_dx11.5               P5  FAIL centre,coverage,iou
