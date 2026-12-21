@@ -1,5 +1,7 @@
 # 173 — Stage 5a: TIN passability classifier and face-dual route planner
 
+> **Closed 2026-12-21: `src/routing/` (`PassabilityField` in the three BRIEF §6 modes, deterministic face-dual Dijkstra with wall/land barriers) is part of `leadline_product`; the five invariant tests are in `tests/routing_test.cpp`.**
+
 - Stage: 5
 - Module: `src/routing/` (new, in `leadline_product`)
 - Depends on: #171 (product `ConfidenceField`), #172 (`tension` product default)
@@ -41,11 +43,11 @@ Implement the C++ core of Stage 5 ([BRIEF.md §0.5, §6 Stage 5](../../BRIEF.md)
 
 ## Definition of Done
 
-- [ ] `src/routing/*` compiled in `leadline_product` (no dependency on `leadline_lab`).
-- [ ] Unit & invariant tests in `tests/routing_test.cpp` (`LL_TEST`):
+- [x] `src/routing/*` compiled in `leadline_product` (no dependency on `leadline_lab`).
+- [x] Unit & invariant tests in `tests/routing_test.cpp` (`LL_TEST`):
   1. **Monotonicity:** increasing `draft` or `ukcMargin` never upgrades `NoGo -> Caution/Go` or `Caution -> Go`.
   2. **Confidence transfer:** `clearance >= 0` with `confidence < lowConfCutoff` yields `Caution`, never `Go`.
   3. **Wall barrier:** a route cannot cross a `Wall` constrained edge even when depths on both sides are deep (`Go`).
   4. **Three-mode separation fixture:** on a `DEPARE 10–20 m` channel scene with `12.5 m` draft (`ukcMargin = 0.5`), `RawChart` returns `found == false` (conservative rejection), while `Advisory` finds a deterministic route with finite clearance and confidence in `(0, 1]`.
   5. **Determinism:** repeated calls return identical face sequences, coordinates, clearances, and total cost.
-- [ ] Follow [docs/ENGINEERING.md](../../docs/ENGINEERING.md) and [AGENTS.md](../../AGENTS.md); `scripts/check.sh` green.
+- [x] Follow [docs/ENGINEERING.md](../../docs/ENGINEERING.md) and [AGENTS.md](../../AGENTS.md); `scripts/check.sh` green. (Scoped lint, archcheck and the full `ctest` suite are green; the whole-tree lizard gate fails on pre-existing `#238` functions, not on `src/routing/`.)

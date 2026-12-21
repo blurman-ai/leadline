@@ -134,6 +134,8 @@ add_library(leadline_product
   src/geomorph/channel_axes_chart.cpp
   src/validate/isobath_invariants.cpp
   src/validate/strip_bench.cpp
+  src/routing/passability.cpp
+  src/routing/route.cpp
   src/debug/probe.cpp
 )
 target_include_directories(leadline_product PUBLIC src)
@@ -575,6 +577,7 @@ add_executable(leadline_tests
   tests/param_schema_test.cpp
   tests/tension_surface_test.cpp
   tests/product_e2e_test.cpp
+  tests/routing_test.cpp
   tests/service_worker_test.cpp
   src/service/service_worker.cpp
   src/cli/strip_scene.cpp
