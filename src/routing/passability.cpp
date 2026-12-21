@@ -142,6 +142,7 @@ std::unique_ptr<ConfidenceField> buildSolvedField(PassabilityField &out, const S
   out.landMask = built.landMask.empty() ? landFaceMask(out.tin, chart) : std::move(built.landMask);
   if (mode != AppraisalMode::Advisory)
     return nullptr;
+  out.channelAxes = std::move(built.channelAxes);
   return std::make_unique<ConfidenceField>(chart, built.input, built.originalNodeCount);
 }
 

@@ -13,6 +13,7 @@
 #include "chart.h"
 #include "dcel.h"
 #include "densify.h"
+#include "geomorph/channel_axes.h"
 #include "quantizer.h"
 #include "routing/passability_types.h"
 #include "tin_field.h"
@@ -34,6 +35,8 @@ struct PassabilityField
   Quantizer quant{1.0, 0.0, 0.0};
   Dcel dcel;
   std::vector<FacePassability> faces;
+  // #242: source-evidence channel axes of the advisory surface build (#238); empty in other modes.
+  std::vector<channels::ChannelAxis> channelAxes;
   const char *caveat = kAdvisoryCaveat;
 };
 

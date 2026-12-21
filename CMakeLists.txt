@@ -190,6 +190,7 @@ add_executable(leadline
   src/cli/viewer_export.cpp
   src/cli/viewer_export_chart.cpp
   src/cli/gallery_export.cpp
+  src/cli/route.cpp
   src/cli/tin_export.cpp
   src/cli/display_mesh.cpp
   src/cli/strip_scene.cpp
@@ -578,11 +579,13 @@ add_executable(leadline_tests
   tests/tension_surface_test.cpp
   tests/product_e2e_test.cpp
   tests/routing_test.cpp
+  tests/route_cli_test.cpp
   tests/service_worker_test.cpp
   src/service/service_worker.cpp
   src/cli/strip_scene.cpp
   src/cli/display_mesh.cpp
   src/cli/viewer_export.cpp
+  src/cli/route.cpp
 )
 target_include_directories(leadline_tests PRIVATE tests)
 target_compile_definitions(leadline_tests PRIVATE

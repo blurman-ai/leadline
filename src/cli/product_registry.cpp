@@ -19,6 +19,8 @@ constexpr Command kProductCommands[] = {
     {"viewer-export", "viewer-export <outdir> [--surface naive|canonical|strip|tension]", cmdViewerExport},
     {"viewer-export-chart", "viewer-export-chart <chart> <outdir>", cmdViewerExportChart},
     {"gallery-export", "gallery-export <outdir> <chart> [chart...]", cmdGalleryExport},
+    {"route", "route <chart> <outdir> --from <x0> <y0> --to <x1> <y1> [--draft 12.5] [--ukc 1.0] [--low-conf 0.55]",
+     cmdRoute},
 };
 
 } // namespace

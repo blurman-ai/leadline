@@ -159,3 +159,31 @@ the params hash and git describe in their META line). After #193/#191 the real-s
 seconds-to-minutes rather than the pre-fix tens of CPU-minutes; exact wall time remains machine-dependent.
 The final crop/level-step display constants are recorded here once the author accepts a layout; they are
 drawing-only choices over the exported rows.
+
+## Stage-5 three-mode routing gate (#242) — PENDING author review
+
+The Stage-5b headline: one synthetic 10–20 m channel scene and one real ENC fixture, each routed in
+all three appraisal modes (`raw` DEPARE bound / `naive` P1 / `advisory` product surface with confidence).
+The exports are deterministic; the PNG bytes depend on the plotting library, so the requirement is
+visual identity. `scripts/regen_gates.sh` does not own these rows yet (#244).
+
+| Stage / ticket | File | sha256 of artifact | Source commit | Exact regeneration command | Date | Author verdict / current status |
+|---|---|---|---|---|---|---|
+| Stage 5b / #242 | `gates/stage5_three_modes_synth.png` | pending | pending | see "242 — three-mode routing" | 2026-12-21 | **PENDING author review.** RawChart blocks on the DEPARE band; naive and advisory route the 15 m channel. |
+| Stage 5b / #242 | `gates/stage5_three_modes.png` | pending | pending | see "242 — three-mode routing" | 2026-12-21 | **PENDING author review.** On the real ENC fixture only the advisory surface routes; channel axes and low-confidence hatching are drawn. |
+
+### 242 — three-mode routing (expanded commands)
+
+```sh
+# synthetic 10-20 m channel scene
+./build/debug/leadline route tests/fixtures/synthetic/route_channel.chart data/gate_trail/stage5_synth \
+  --from 100 500 --to 900 500
+python3 tools/plot_routing.py --route-dir data/gate_trail/stage5_synth \
+  --chart tests/fixtures/synthetic/route_channel.chart --out gates/stage5_three_modes_synth.png
+
+# real ENC fixture
+./build/debug/leadline route tests/fixtures/real/enc_us5ny1cm_sub.chart data/gate_trail/stage5_real \
+  --from 3900.7 7168.6 --to 4472.3 7736.0
+python3 tools/plot_routing.py --route-dir data/gate_trail/stage5_real \
+  --chart tests/fixtures/real/enc_us5ny1cm_sub.chart --out gates/stage5_three_modes.png
+```
