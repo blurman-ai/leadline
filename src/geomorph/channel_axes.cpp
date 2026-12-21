@@ -2224,8 +2224,14 @@ std::vector<ChannelAxis> detectChannelAxesTiled(const AnalysisGrid &grid, const 
       }
     }
   };
-  // at most 8 workers: each tile holds ~20 analysis fields (memory, not CPU, is the limit)
-  int nth = threads > 0 ? threads : static_cast<int>(std::max(1u, std::min(8u, std::thread::hardware_concurrency())));
+  // Peak RSS, not CPU, bounds the tiled detector: a 320-core + 96-halo tile is ~512 x 512 cells and
+  // the detector holds ~20 full-tile double fields, so each worker costs tens of MB. #241 measured
+  // 312 MB peak at 8 workers; kMaxTileWorkers keeps the whole-chart run inside the 160 MB target.
+  // The output does not depend on the worker count: tiles are appended in tile order.
+  constexpr int kMaxTileWorkers = 3;
+  int nth = threads > 0 ? threads
+                        : static_cast<int>(std::max(1u, std::min(static_cast<unsigned>(kMaxTileWorkers),
+                                                                 std::thread::hardware_concurrency())));
   nth = std::min(nth, ntiles);
   std::vector<std::thread> pool;
   for (int k = 1; k < nth; ++k)

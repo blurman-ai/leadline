@@ -641,8 +641,12 @@ SurfaceBuild buildCanonicalP1Entry(const SparseChart &chart, const SurfaceParams
 SurfaceBuild buildTensionEntry(const SparseChart &chart, const SurfaceParams &params)
 {
   const BaseTin base = buildBaseTin(chart);
-  TensionSurfaceResult tension = buildTensionSurface(base.tin, cdtInputFromChart(chart), chart, params.tension);
   SurfaceBuild out;
+  // #241: the channel detector is this entry's memory peak and needs only the base TIN, so it runs
+  // before the tension solve; its scratch is released before the surface and confidence fields
+  // reach their own peak. Same input and function, so the axes are unchanged.
+  out.channelAxes = detectChartChannelAxes(base.tin, chart);
+  TensionSurfaceResult tension = buildTensionSurface(base.tin, cdtInputFromChart(chart), chart, params.tension);
   out.originalNodeCount = tension.stats.originalNodes;
   const TensionSurfaceStats &ts = tension.stats;
   out.detail = "free " + std::to_string(ts.freeNodes) + ", pcg " + std::to_string(ts.pcgItersRun) +
@@ -657,7 +661,6 @@ SurfaceBuild buildTensionEntry(const SparseChart &chart, const SurfaceParams &pa
   out.tin = std::move(tension.tin);
   out.tensionStats = ts;
   out.heightEvidence = std::move(tension.heightEvidence);
-  out.channelAxes = detectChartChannelAxes(base.tin, chart);
   sliceBuiltSurface(out, chart, params);
   return out;
 }

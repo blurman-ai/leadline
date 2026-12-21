@@ -194,6 +194,10 @@ add_executable(leadline
 )
 target_link_libraries(leadline PRIVATE leadline_product)
 
+# --- #241: whole-chart product timing and peak-RSS gate (product build, no lab) ---
+add_executable(product_perf_gate tools/product_perf_gate.cpp)
+target_link_libraries(product_perf_gate PRIVATE leadline_product)
+
 if(LEADLINE_BUILD_LABS)
 
 add_executable(leadline-lab
@@ -570,6 +574,7 @@ add_executable(leadline_tests
   tests/local_relax_test.cpp
   tests/param_schema_test.cpp
   tests/tension_surface_test.cpp
+  tests/product_e2e_test.cpp
   tests/service_worker_test.cpp
   src/service/service_worker.cpp
   src/cli/strip_scene.cpp
