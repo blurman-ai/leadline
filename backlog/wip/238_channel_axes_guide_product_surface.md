@@ -52,3 +52,16 @@ channel sites, and keep it neutral elsewhere on the hold-out set? If yes, the de
 
 If 1 shows no gain, record the negative measurement. Then decide in #239 what happens to the
 landform track's flags and code.
+
+## Status 2026-12-21
+
+- **Shipped:** C++ port of rI3 (`src/geomorph/channel_axes.*`, `channel_axes_chart.*`); identical to the Python
+  reference on all 11 tune charts (`tools/channel_axes_bench` + `tmp/landform-experiment/S238/compare_ref.py`).
+  Whole charts run tiled (320-cell cores, 96-cell halo, 8 threads): detector 0.8-1.8 s per coarse hold-out
+  chart. `leadline densify` (tension) writes `<out>.iso.channels`; the .iso body is byte-identical to master.
+  Tests: `tests/channel_axes_test.cpp`. Gate: `gates/238_channel_axes_*`.
+- **Not default:** surface guidance (`--tension-thalweg`, now along these axes). Weight 0.5 on the #167 corpus:
+  sounding RMSE in channels -1.5 %, but hidden-rung shape geomean 0.9207 -> 0.9247 (US3EC08M +2.9 %,
+  JP44MONC +1.5 %; weight 1.0: JP44MONC +12 %) from spurious rung fragments next to wide axes.
+- **Open:** interpolation-wedge axes in deep sparse water (GR4APP12 gate); guidance regression; memory
+  80 -> 312 MB on GR4APP12; whole-chart 5 s budget is dominated by the existing TIN/surface build.
