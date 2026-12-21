@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Agent attribution gate: an agent commit must carry a Co-Authored-By trailer.
-# Same rule as the idealab baseline (rules/09-commits.md §3). prepare-commit-msg writes the
+# Agent attribution gate: an agent commit must carry a Co-Authored-By trailer, and every commit
+# must name its task (#NNN or task-NNN).
+# Same rule as the idealab baseline (rules/09-commits.md §1 and §3). prepare-commit-msg writes the
 # trailer from `git config agent.trailer`; this hook refuses a message where it was removed or
 # assembled around the hook (git commit -F, a prebuilt message file).
 # An agent is recognised by the clone setting or by a harness environment variable.
@@ -18,8 +19,8 @@ esac
 [ -e "$(git rev-parse --git-dir)/MERGE_HEAD" ] && exit 0
 [ -d "$(git rev-parse --git-dir)/rebase-merge" ] && exit 0
 [ -d "$(git rev-parse --git-dir)/rebase-apply" ] && exit 0
-[ "${AGENT_MANUAL_COMMIT:-}" = "1" ] && exit 0
 
+# --- agent signature -------------------------------------------------------
 is_agent=""
 [ -n "$(git config --get agent.trailer 2>/dev/null)" ] && is_agent=1
 if [ -z "$is_agent" ]; then
@@ -28,13 +29,12 @@ if [ -z "$is_agent" ]; then
     *) is_agent=1 ;;
   esac
 fi
-[ -z "$is_agent" ] && exit 0
+[ "${AGENT_MANUAL_COMMIT:-}" = "1" ] && is_agent=""
 
 # Service autocommits written by a tool, not an agent: reverts and tracker snapshots.
-case "$first_line" in "Revert \""*) exit 0 ;; esac
-grep -qi '^Co-Authored-By:' "$msg_file" && exit 0
-
-cat >&2 <<'EOF'
+case "$first_line" in "Revert \""*) is_agent="" ;; esac
+if [ -n "$is_agent" ] && ! grep -qi '^Co-Authored-By:' "$msg_file"; then
+  cat >&2 <<'EOF'
 
   ✗ Agent commit without a Co-Authored-By trailer.
 
@@ -45,6 +45,23 @@ cat >&2 <<'EOF'
   prepare-commit-msg then appends it. A hand-made commit in a configured clone:
 
     AGENT_MANUAL_COMMIT=1 git commit ...
+
+  Bypass: git commit --no-verify
+
+EOF
+  exit 1
+fi
+
+# --- task reference --------------------------------------------------------
+# The link travels with the code: a PR description does not survive a repository move.
+grep -qE '(#[0-9]+|task-[0-9]+)' "$msg_file" && exit 0
+cat >&2 <<'EOF'
+
+  ✗ Commit message without a task reference.
+
+  Use #NNN (or task-NNN for a task that has no tracker issue), e.g.:
+
+    git commit -m "Fix the strip height at break edges (#248)"
 
   Bypass: git commit --no-verify
 
