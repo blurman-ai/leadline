@@ -23,6 +23,8 @@ than one agent-day into independently verifiable results.
 - `new/` holds queued work. Move assigned work to `wip/` with its start date.
 - `wip/` holds at most three active tickets. Requeue paused work or park it in `future/`
   with a reason to revisit it.
+- The move is part of the work: commit `new/ → wip/` when you start, and the `wip/ → completed/`
+  move in the same commit that closes the ticket.
 - `completed/` records the outcome, evidence and how to reproduce it. For a feature, explain
   how it works, its controls, connections, diagnostics, tests and gate image.
 
