@@ -5,6 +5,7 @@
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <vector>
 
 #include "chart.h"
 #include "chart_reader.h"
@@ -87,4 +88,50 @@ LL_TEST(route_cli_three_modes_deterministic_exports)
     CHECK(csv == slurp(dirB + name)); // byte-identical re-run
   }
   CHECK(summary == slurp(dirB + "/route_summary.json"));
+}
+
+namespace
+{
+
+// argv as cmdRoute sees it: leadline route <chart> <outdir> <options...>
+bool parseArgs(const std::vector<std::string> &options, leadline::cli::RouteOptions &out)
+{
+  std::vector<std::string> words = {"leadline", "route", "chart", "out"};
+  words.insert(words.end(), options.begin(), options.end());
+  std::vector<char *> argv;
+  for (std::string &w : words)
+    argv.push_back(w.data());
+  return leadline::cli::parseRouteArgs(static_cast<int>(argv.size()), argv.data(), out);
+}
+
+} // namespace
+
+LL_TEST(route_cli_flags_parse_in_any_order)
+{
+  leadline::cli::RouteOptions a;
+  REQUIRE(parseArgs({"--draft", "3", "--from", "1", "2", "--ukc", "0.5", "--to", "3", "4", "--low-conf", "0.4"}, a));
+  CHECK(a.fromX == 1.0);
+  CHECK(a.fromY == 2.0);
+  CHECK(a.toX == 3.0);
+  CHECK(a.toY == 4.0);
+  CHECK(a.passability.draftM == 3.0);
+  CHECK(a.passability.ukcMarginM == 0.5);
+  CHECK(a.passability.lowConfCutoff == 0.4);
+
+  leadline::cli::RouteOptions b;
+  REQUIRE(parseArgs({"--from", "1", "2", "--to", "3", "4", "--draft", "3", "--ukc", "2"}, b));
+  CHECK(b.passability.ukcMarginM == 2.0); // a flag after --draft is not dropped
+}
+
+LL_TEST(route_cli_flags_reject_bad_input)
+{
+  leadline::cli::RouteOptions o;
+  CHECK(!parseArgs({"--draft", "3"}, o));                                       // no --from/--to
+  CHECK(!parseArgs({"--draft", "3", "--from", "1", "2"}, o));                   // no --to
+  CHECK(!parseArgs({"--from", "1", "2", "--to", "3", "4", "--draft", "x"}, o)); // malformed number
+  CHECK(!parseArgs({"--from", "1", "2", "--to", "3", "4", "--bogus"}, o));      // unknown flag
+  CHECK(!parseArgs({"--from", "1", "2", "--to", "3", "4", "--low-conf", "0"}, o));
+  CHECK(!parseArgs({"--from", "1", "2", "--to", "3", "4", "--low-conf", "1.5"}, o));
+  CHECK(!parseArgs({"--from", "1", "2", "--to", "3", "4", "--draft", "-1"}, o));
+  CHECK(!parseArgs({"--from", "nan", "2", "--to", "3", "4"}, o));
 }

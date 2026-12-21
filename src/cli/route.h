@@ -25,6 +25,11 @@ struct RouteOptions
   SurfaceParams surface;
 };
 
+// Parses the options after `route <chart> <outdir>` (argv[4..]). Flags may come in any order; returns
+// false on an unknown flag, a malformed or non-finite number, a missing --from/--to, a negative
+// draft/UKC, or --low-conf outside (0, 1].
+[[nodiscard]] bool parseRouteArgs(int argc, char **argv, RouteOptions &options);
+
 // Writes <outDir>/route_summary.json and <outDir>/faces_<mode>.csv for raw, naive and advisory.
 // Returns 0 on success, non-zero when an output cannot be written.
 int runRoute(const SparseChart &chart, const std::string &outDir, const RouteOptions &options);

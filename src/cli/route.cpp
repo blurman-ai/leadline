@@ -248,6 +248,8 @@ void printUsage()
                        "[--ukc 1.0] [--low-conf 0.55]\n");
 }
 
+} // namespace
+
 bool parseRouteArgs(int argc, char **argv, RouteOptions &options)
 {
   bool haveFrom = false;
@@ -255,23 +257,32 @@ bool parseRouteArgs(int argc, char **argv, RouteOptions &options)
   for (int i = 4; i < argc; ++i)
   {
     const std::string arg = argv[i];
+    bool ok = false;
     if (arg == "--from" && i + 2 < argc)
-      haveFrom = parsePair(argv, i, options.fromX, options.fromY);
+    {
+      ok = parsePair(argv, i, options.fromX, options.fromY);
+      haveFrom = ok;
+    }
     else if (arg == "--to" && i + 2 < argc)
-      haveTo = parsePair(argv, i, options.toX, options.toY);
+    {
+      ok = parsePair(argv, i, options.toX, options.toY);
+      haveTo = ok;
+    }
     else if (arg == "--draft" && i + 1 < argc)
-      return parseDouble(argv[++i], options.passability.draftM);
+      ok = parseDouble(argv[++i], options.passability.draftM);
     else if (arg == "--ukc" && i + 1 < argc)
-      return parseDouble(argv[++i], options.passability.ukcMarginM);
+      ok = parseDouble(argv[++i], options.passability.ukcMarginM);
     else if (arg == "--low-conf" && i + 1 < argc)
-      return parseDouble(argv[++i], options.passability.lowConfCutoff);
-    else
+      ok = parseDouble(argv[++i], options.passability.lowConfCutoff);
+    if (!ok)
       return false;
   }
-  return haveFrom && haveTo;
+  const routing::PassabilityParams &p = options.passability;
+  const bool finite = std::isfinite(options.fromX) && std::isfinite(options.fromY) && std::isfinite(options.toX) &&
+                      std::isfinite(options.toY) && std::isfinite(p.draftM) && std::isfinite(p.ukcMarginM);
+  return haveFrom && haveTo && finite && p.draftM >= 0.0 && p.ukcMarginM >= 0.0 && p.lowConfCutoff > 0.0 &&
+         p.lowConfCutoff <= 1.0;
 }
-
-} // namespace
 
 int runRoute(const SparseChart &chart, const std::string &outDir, const RouteOptions &options)
 {
