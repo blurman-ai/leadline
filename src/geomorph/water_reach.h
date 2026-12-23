@@ -66,7 +66,7 @@ struct WaterReachSet
   int unusableRings = 0;    // reaches dropped because a shore touches itself or a closure meets a shore
 };
 
-// What the search needs to know about the chart beyond its shores.
+// What the search needs to know about the chart beyond its shores. Called from several threads at once.
 struct ChartQueries
 {
   std::function<bool(Point, Point)> closureClear;     // a straight closure meets no shore, islands included

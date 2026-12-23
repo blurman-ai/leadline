@@ -2,14 +2,17 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <future>
 #include <iterator>
 #include <limits>
 #include <map>
 #include <numeric>
 #include <set>
+#include <thread>
 #include <tuple>
 #include <utility>
 
@@ -1179,16 +1182,70 @@ std::size_t countHeld(const WaterReach &reach, const std::vector<Island> &island
                                                 }));
 }
 
-ScaleResult searchScale(const Search &search, const ShoreAtScale &shore, const std::vector<Island> &islands,
-                        WaterReachSet &counts)
+// What one island scale finds, with its share of the counts.
+struct ScaleReading
+{
+  ScaleResult found;
+  WaterReachSet counts;
+};
+
+ScaleReading searchScale(const Search &search, const ShoreAtScale &shore, const std::vector<Island> &islands)
 {
   WaterMesh mesh = buildWaterMesh(shore.edges, *search.metric);
   std::for_each(mesh.shore.begin(), mesh.shore.end(),
                 [&](int &s) { s = s >= 0 ? shore.original[static_cast<std::size_t>(s)] : s; });
   const ChannelGraph graph = buildGraph(mesh, *search.metric, *search.rules);
-  ScaleResult out = ScaleSearch(search, graph, counts).run();
-  std::transform(out.reaches.begin(), out.reaches.end(), std::back_inserter(out.islandsHeld),
+  ScaleReading out;
+  out.found = ScaleSearch(search, graph, out.counts).run();
+  std::transform(out.found.reaches.begin(), out.found.reaches.end(), std::back_inserter(out.found.islandsHeld),
                  [&](const WaterReach &r) { return countHeld(r, islands, shore.scaleM); });
+  return out;
+}
+
+// The shore at scale 0 and then with the islands below 1, 2, 4... times the first scale left out, each different from
+// the one before. The first scale above the largest island keeps only shores that are not islands.
+std::vector<ShoreAtScale> shoreSeries(const std::vector<ShoreEdge> &shore, const std::vector<double> &size,
+                                      double smallestIslandM)
+{
+  const double largest = std::accumulate(size.begin(), size.end(), 0.0, [](double best, double s)
+                                         { return std::isfinite(s) ? std::max(best, s) : best; });
+  std::vector<ShoreAtScale> out;
+  double scale = 0.0;
+  for (bool more = true; more; scale = scale > 0.0 ? 2.0 * scale : smallestIslandM)
+  {
+    ShoreAtScale kept = shoreAtScale(shore, size, scale);
+    more = smallestIslandM > 0.0 && scale <= largest && kept.edges.size() >= 3;
+    if (kept.edges.size() >= 3 && (out.empty() || kept.edges.size() != out.back().edges.size()))
+    {
+      out.push_back(std::move(kept));
+    }
+  }
+  return out;
+}
+
+// Each scale has a triangulation of its own, which takes most of the time, and no scale needs another one. They are
+// searched side by side; the result does not depend on how many run at once.
+std::vector<ScaleReading> searchScales(const Search &search, const std::vector<ShoreAtScale> &series,
+                                       const std::vector<Island> &islands)
+{
+  constexpr std::size_t kMaxWorkers = 8;
+  std::vector<ScaleReading> out(series.size());
+  std::atomic<std::size_t> next{0};
+  const auto work = [&]
+  {
+    for (std::size_t i = next++; i < series.size(); i = next++)
+    {
+      out[i] = searchScale(search, series[i], islands);
+    }
+  };
+  const std::size_t cores = std::max(1U, std::thread::hardware_concurrency());
+  std::vector<std::future<void>> helpers;
+  for (std::size_t k = 1; k < std::min({kMaxWorkers, cores, series.size()}); ++k)
+  {
+    helpers.push_back(std::async(std::launch::async, work));
+  }
+  work();
+  std::for_each(helpers.begin(), helpers.end(), [](std::future<void> &f) { f.get(); });
   return out;
 }
 
@@ -1203,21 +1260,12 @@ WaterReachSet findWaterReaches(const std::vector<ShoreEdge> &shore, const GridMe
   const Search search{&shore, &metric, &rules, &chart};
   std::vector<Island> islands;
   const std::vector<double> size = islandSizes(shore, metric, islands);
-  const double largest = std::accumulate(size.begin(), size.end(), 0.0, [](double best, double s)
-                                         { return std::isfinite(s) ? std::max(best, s) : best; });
   std::vector<ScaleResult> scales;
-  std::size_t previous = 0;
-  double scale = 0.0;
-  // The first scale above the largest island keeps only shores that are not islands.
-  for (bool more = true; more; scale = scale > 0.0 ? 2.0 * scale : rules.smallestIslandM)
+  for (ScaleReading &r : searchScales(search, shoreSeries(shore, size, rules.smallestIslandM), islands))
   {
-    const ShoreAtScale kept = shoreAtScale(shore, size, scale);
-    more = rules.smallestIslandM > 0.0 && scale <= largest && kept.edges.size() >= 3;
-    if (kept.edges.size() >= 3 && kept.edges.size() != previous)
-    {
-      scales.push_back(searchScale(search, kept, islands, out));
-    }
-    previous = kept.edges.size();
+    out.unchartedReaches += r.counts.unchartedReaches;
+    out.unusableRings += r.counts.unusableRings;
+    scales.push_back(std::move(r.found));
   }
   ReachSelection(shore.size(), scales).select(out);
   return out;
