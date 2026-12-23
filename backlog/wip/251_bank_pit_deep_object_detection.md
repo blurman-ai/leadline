@@ -4,6 +4,7 @@
 - Module: GEOMORPH
 - Complexity: hard (split below)
 - Depends on: none for detection; #118/#119 are parallel channel-axis work
+- Started: 2026-12-23 (worktree `thr_ame5vn6hth-1`, branch `bb/251-bank-pit-objects-savant-thr_ame5vn6hth`)
 - Touches: planned new `src/geomorph/landform_objects.*`, audit/refactor of `src/geomorph/bank_pit.*`, `src/geomorph/skeleton.*`, `src/geomorph/contour_loop.*`, `src/geomorph/merge_tree.*`, `tools/landform_object_probe.cpp`, `tests/landform_objects_test.cpp`
 - Relates: #252 (surface use), #253 (classifier/model rendering), #226/#234 (parked Python region-classifier research), `docs/refs/HYDROGRAPHIC_BANKS_DEPRESSIONS_DIGEST.md`, `docs/refs/SOUNDING_ROLES_CHANNEL_DIGEST.md`
 - Existing code to audit before writing new code: `src/geomorph/bank_pit.*`, `src/geomorph/skeleton.*` (`floodFlatClass`, wall-tainted pits), `src/geomorph/contour_loop.*`, `src/geomorph/merge_tree.*`, `src/geomorph/feature_support.*`
