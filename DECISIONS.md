@@ -4106,3 +4106,75 @@ IHO S-57 object catalogue (DEPARE is a depth area, not a landform).
 **Rollback / boundary.** The module is not wired into the product, so rollback is removing its CMake
 entries. Promoting a record into surface guidance or calling a geometry-only candidate confirmed
 requires a new dated decision, blind hold-out evidence and the #161 procedure.
+
+## 2026-12-23 — Water compartments: headland pairs and polarity-checked isobath pairs (#119)
+
+**Decision.** Bays are found as pairs of headlands on one coast chain. A headland is an extremum of the turn angle
+smoothed over a fixed number of median chart links; the straight closure between two of them must touch no wall or land.
+Corridors are pairs of consecutive isobaths of one level whose interior the chart does not show as shallower. All
+contact, containment and side decisions use integer determinant signs; only shape measures (angles, widths, ratios)
+are floating point. The detector is a probe-level building block and changes no product output.
+
+**Why.** The method works on chart vertices, so no boundary point is constructed. Epsilon-convexity gives nested
+scales as well, but needs buffer polygons and a chosen scale series. Equal isobaths bound ridges and channels alike:
+three of the five pairs the first version reported on GR4APP12 were banks.
+
+**Public source.** Swirad & Rees (2015), *Geomorphometric analysis of a rocky coastline*, IJGIS 29(9):1694-1717,
+DOI 10.1080/13658816.2015.1061131, with CC-BY supplementary code (headlands as extrema of a smoothed coastline angle);
+Wellbrock et al. (2023), ICEDAP, Remote Sensing 15(16):4034, DOI 10.3390/rs15164034 (nested embayments; the
+alternative). Even-odd and winding containment: de Berg et al., *Computational Geometry*.
+
+**Rollback condition.** If #118 cannot use these compartments, or the false positives listed in the #119 ticket cannot be
+separated without per-chart constants, replace the headland-pair mechanism.
+
+## 2026-12-23 — Reaches between shores, a weak class for bends, one length scale (#119)
+
+**Decision.** (1) Rivers and straits are runs of triangles in a constrained Delaunay triangulation of the shore vertices
+alone. Runs end at branches, so a branching river is several reaches that meet. (2) A bay whose shore turns by less than
+90 degrees between its mouth ends is `Weak`. It stays in the output. (3) All lengths are multiples of 1/1000 of the charted
+extent and no longer of the median link. (4) Land and piers inside a compartment are reported and never remove it.
+
+**Why.** (1) A free edge of that triangulation is a line of sight between two shores, so banks, islands and width come from
+chart vertices without a constructed boundary. (2) 90 degrees is where the two shores stop facing each other; the opening
+of a reach is bounded by the same angle. (3) The median link made the same bay appear or vanish with the digitizing
+density. (4) Piers are common in harbours.
+
+**Rejected.** A depth to width limit for bays: a flat arc and a steep-sided bay can share the ratio. The semicircle test:
+it makes the author's target scene weak, and more than half of all bays. Deleting weak bays: the border is a choice, not
+a gap in the data. Medial axis pruning by separation angle at triangle circumcentres: it depends on the spacing of the
+bank vertices. Banks found as different coast chains: both banks of the AU5HIN01 river are one chain. Depth areas as the
+only proof of water: some cells chart rivers without them. Mean link or mean curvature radius as the length unit: a
+chart with one sparse bay loses that bay. All ratios and their sensitivity on 27 charts are in the ticket.
+
+**Public source.** Prasad (1997), *Morphological analysis of shapes*, CNLS Newsletter 139 (sleeve, junction and terminal
+triangles; known through Prasad 2005); Lewandowicz & Flisek (2020), BPSplit; McAllister & Snoeyink (2000), opposite banks
+and width; Swirad & Rees (2015), headlands; Witkin (1983), *Scale-space filtering*, IJCAI, 1019-1022 (coarse-to-fine
+tracking); UNCLOS (1982) Art. 10(2), semicircle test; Foskey, Lin & Manocha (2003), DOI 10.1145/781606.781623, separation
+angle (abstract and search summary only). The 90 degree limits, the ratio 3 and the ratio 0.5 are our own choices.
+
+**Rollback condition.** If #118 cannot draw axes from these reaches, or the author finds real bays in the weak class that
+must not be skipped, revisit (1) or (2). If charts cut to very different extents give unusable detail sizes, take the
+compilation scale from the cell instead of the extent.
+
+## 2026-12-23 — Junctions of reaches, square river mouths, shore turn over a window (#119)
+
+**Decision.** (1) The water where reaches meet is an object of its own, `WaterJunction`; every closure has a role. (2) A reach
+that leads to no other reach ends where its chord is within 45 degrees of square to both banks. (3) The turn of a bay's shore
+is measured between directions over a quarter of the mouth width, with narrower coves closed. (4) A fork is decided for all
+triangles on one circle together. (5) Of two charted shores that cross, the shorter is left out of the search and reported.
+(6) The detail stays tied to the charted extent and limits depth and length, not mouth width.
+
+**Why.** (1) Expected axes (#118) must be joined at forks, and an index is safer than comparing coordinates. (2) The limit of 90
+degrees on the opening of the banks does not see that a chord has left the channel along one coast. (3) The old measure used the
+one deepest vertex and marked nearly straight coasts. (4) Otherwise the result changes when the chart is turned. (5) Nothing in
+the chart tells which line is wrong; length does not depend on the order of the file. (6) See the ticket.
+
+**Rejected.** Ending a river where its width grows by some factor: funnel estuaries do that along their whole length. The direction
+of the shore exactly at the mouth ends: it makes the author's target bay weak. Dropping bays inside reaches or other bays: they
+are named instead. Splitting shores where they cross: it would add vertices that the chart does not have.
+
+**Public source.** Prasad (1997), junction triangles, as in the entry above. The 45 degrees, the quarter of the mouth width and
+the treatment of cocircular cells and of crossing shores are our own choices, with sensitivity in the ticket.
+
+**Rollback condition.** If #118 needs a junction where fewer than two reaches meet, or the author finds real bays that the
+window makes weak, revisit (1) or (3).

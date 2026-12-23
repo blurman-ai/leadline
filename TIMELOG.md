@@ -891,3 +891,43 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
   selecting the best supported one.
 - Main takeaway: a post-hoc validity check on a chosen extremum silently discards valid evidence;
   the restriction has to be part of the selection. "Level <= 0" is a shape fact, not a sign.
+
+## 2026-12-23 — #119 water-compartment detector, first increment
+
+- Time: about 40 min wall time for the second worker (Claude Opus 5.6, 15:09-15:50 MSK); the first worker
+  (Devin SWE-2.1 Max) left about 1500 uncommitted lines and no time record.
+- Iterations: inherited code built and committed → exact ring topology and rework → headland placement corrected after
+  the basic bay disappeared → contact and ring queries indexed after US3EC08M did not finish in 55 s → tests rewritten.
+- What was done: bays on open and island coasts, isobath corridors with a depth-side check, exact nesting and holes,
+  tests that compare against known geometry, a separate export checker, renders of three real charts.
+- Where stuck / unexpected: the inherited positive corridor fixture described a ridge, and three of five reported
+  GR4APP12 corridors were banks. The plot script stopped at the first DEPARE record, so earlier real-chart renders had
+  no coastline and hid this.
+- Main takeaway in plain words: finding places that look like bays is easy; the hard part is what to leave out, and the
+  river between two separate coasts is still missing.
+
+## 2026-12-23 — #119 reaches between two coasts, weak bays, review fixes
+
+- Time: about 1 h 10 min wall time (Claude Opus 5.6, 16:35-17:45 MSK), including the fixes for Savant's review of 90747b8.
+- Iterations: red tests from constructed scenes → reaches on a shore-only triangulation → false reach in a notch of the
+  chart limits on NO3B1208 → a fix that lost real rivers on two charts → a second rule for charted coast → weak class for
+  bays → review: median link replaced by the chart extent, piers and attached land reported instead of dropping the bay.
+- What was done: the two gaps named by the author, seven review findings, sensitivity runs on 27 charts, an independent
+  check of the exports, a test with every link of 15 charts split into three.
+- Where stuck / unexpected: the earlier detector found 2.6 times as many bays when the same charts were digitized three
+  times as densely. Its own tests could not show this, because all scenes had links of similar length. The first pier fix
+  worked only when the coast was listed before the pier.
+- Main takeaway in plain words: test the same shape drawn in several ways; a threshold tied to the drawing and not to the
+  shape looks fine on every single chart.
+
+## 2026-12-23 — #119 second cross-review: junctions, river mouths, false bays
+
+- Time: about 3 h 45 min from the first file to the last commit (Claude Opus 5.6, 18:17-22:00 MSK), idle time included.
+- Iterations: junctions exported → a fork stem taken from a scale without the wedge → new choice between scales → ends moved back
+  to the mouth, which first cut junctions loose → shore turn over a window → a notch still marked the bend around it, so
+  narrow coves are closed first → fork cells, crossing shores, threads.
+- What was done: the nine findings of Savant's review of 8006d13, each with a failing test first; exact junction checks on
+  28 charts; new sensitivity table.
+- Where stuck / unexpected: the unequal island passages came from four points on one circle and not from the code the review
+  pointed at. A test of my own expected the wrong angle, because the window was longer than the slope it measured.
+- Main takeaway in plain words: when two mirror images give different answers, look for a tie first.

@@ -13,13 +13,13 @@
 
 #include <vector>
 
-#include "dcel.h"
 #include "point.h"
 #include "tin_field.h"
 
 namespace leadline
 {
 
+struct Dcel;
 struct SparseChart;
 
 enum class LandformKind : unsigned char

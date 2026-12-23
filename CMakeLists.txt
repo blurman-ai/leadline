@@ -136,6 +136,14 @@ add_library(leadline_product
   src/geomorph/skeleton.cpp
   src/geomorph/channel_axes.cpp
   src/geomorph/channel_axes_chart.cpp
+  src/geomorph/coast_headlands.cpp
+  src/geomorph/embayment.cpp
+  src/geomorph/ring_topology.cpp
+  src/geomorph/shore_crossings.cpp
+  src/geomorph/shore_turn.cpp
+  src/geomorph/water_junction.cpp
+  src/geomorph/water_mesh.cpp
+  src/geomorph/water_reach.cpp
   src/validate/isobath_invariants.cpp
   src/validate/strip_bench.cpp
   src/routing/passability.cpp
@@ -440,6 +448,10 @@ target_link_libraries(regions_bench PRIVATE leadline_lab)
 add_executable(channel_axes_bench tools/channel_axes_bench.cpp)
 target_link_libraries(channel_axes_bench PRIVATE leadline_lab)
 
+# --- #119: water-compartment geometry probe (embayments/corridors, debug export) ---
+add_executable(embayment_probe tools/embayment_probe.cpp)
+target_link_libraries(embayment_probe PRIVATE leadline_lab)
+
 # --- #149: Band 3/4 coarse chart vs Band 5 ENC truth --------------------------------
 add_executable(crossband_bench tools/crossband_bench.cpp)
 target_link_libraries(crossband_bench PRIVATE leadline_lab)
@@ -557,6 +569,9 @@ add_executable(leadline_tests
   tests/confidence_test.cpp
   tests/curvature_test.cpp
   tests/corridor_test.cpp
+  tests/embayment_test.cpp
+  tests/water_reach_test.cpp
+  tests/ring_topology_test.cpp
   tests/skeleton_test.cpp
   tests/seabed_verif_test.cpp
   tests/log_test.cpp
