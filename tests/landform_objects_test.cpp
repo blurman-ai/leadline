@@ -1,5 +1,6 @@
 #include <cmath>
 #include <cstdio>
+#include <set>
 #include <utility>
 #include <vector>
 
@@ -8,7 +9,9 @@
 #include "chart.h"
 #include "chart_reader.h"
 #include "dcel.h"
+#include "geomorph/contour_loop.h"
 #include "geomorph/landform_objects.h"
+#include "predicates.h"
 #include "test_harness.h"
 #include "tin_build.h"
 
@@ -52,6 +55,31 @@ const LandformObject *firstOfKind(const LandformObjectSet &set, LandformKind kin
     }
   }
   return nullptr;
+}
+
+bool pointInFace(const TinField &tin, int f, Point p)
+{
+  const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(f)];
+  const std::vector<Point> &v = tin.ct.mesh.vertices;
+  const Point &a = v[static_cast<std::size_t>(t.a)];
+  const Point &b = v[static_cast<std::size_t>(t.b)];
+  const Point &c = v[static_cast<std::size_t>(t.c)];
+  const int d1 = orient2d(a, b, p);
+  const int d2 = orient2d(b, c, p);
+  const int d3 = orient2d(c, a, p);
+  return (d1 >= 0 && d2 >= 0 && d3 >= 0) || (d1 <= 0 && d2 <= 0 && d3 <= 0);
+}
+
+bool pointInFaces(const TinField &tin, const std::vector<int> &faces, Point p)
+{
+  for (const int f : faces)
+  {
+    if (pointInFace(tin, f, p))
+    {
+      return true;
+    }
+  }
+  return false;
 }
 
 void printSet(const char *name, const LandformObjectSet &set)
@@ -313,5 +341,270 @@ LL_TEST(landform_real_chart_deterministic)
     CHECK(a.objects[i].evidence == b.objects[i].evidence);
     CHECK(a.objects[i].state == b.objects[i].state);
     CHECK(a.objects[i].seed == b.objects[i].seed);
+  }
+}
+
+// --- adversarial review of #251 (worktree thr_yur5h9k99b-1) ------------------------------------
+
+// Finding 1: a concave U-shaped 10 m ring holds soundings 6, 5 and 2 m. The 2 m mark is hidden
+// from the ring seed by the far arm, but it lies inside the ring: containment already establishes
+// membership, so the bank's shoal-bias extremum is 2 m, not 5 m.
+LL_TEST(landform_u_ring_keeps_hidden_shallowest)
+{
+  const Scene s = sceneFromChart(readChart(LEADLINE_FIXTURES_DIR "/synthetic/landform/u_ring_hidden_shallowest.chart"));
+  const LandformObjectSet set = detectLandformObjects(s.tin, s.dcel, s.chart);
+  printSet("u ring shallowest", set);
+  checkInvariants(set);
+  const LandformObject *bank = firstOfKind(set, LandformKind::Bank);
+  REQUIRE(bank != nullptr);
+  CHECK(bank->hasExtremum);
+  CHECK(bank->extremumDepth == 2.0);
+  CHECK(bank->hasRing);
+}
+
+// Finding 2: the same U ring holds 5 m and 15 m, one on each side of its 10 m level. The record
+// must be ambiguous with no claimed extremum, not an anchored bank.
+LL_TEST(landform_u_ring_conflicting_soundings_is_ambiguous)
+{
+  const Scene s =
+      sceneFromChart(readChart(LEADLINE_FIXTURES_DIR "/synthetic/landform/u_ring_conflicting_soundings.chart"));
+  const LandformObjectSet set = detectLandformObjects(s.tin, s.dcel, s.chart);
+  printSet("u ring conflict", set);
+  checkInvariants(set);
+  CHECK(set.ambiguous >= 1);
+  for (const LandformObject &o : set.objects)
+  {
+    CHECK(!o.hasExtremum);
+    CHECK(o.kind != LandformKind::Bank);
+    CHECK(o.kind != LandformKind::Pit);
+  }
+}
+
+// Finding 2/5: a ring whose interior soundings straddle its level contradicts itself; the record
+// stays ambiguous even when only one side is geometrically visible from the seed.
+LL_TEST(landform_nesting_contradicting_sounding_is_ambiguous)
+{
+  const Scene s =
+      sceneFromChart(readChart(LEADLINE_FIXTURES_DIR "/synthetic/landform/nest_contradicts_sounding.chart"));
+  const LandformObjectSet set = detectLandformObjects(s.tin, s.dcel, s.chart);
+  printSet("nest vs sounding", set);
+  checkInvariants(set);
+  REQUIRE(!set.objects.empty());
+  bool sawRing = false;
+  for (const LandformObject &o : set.objects)
+  {
+    if (!o.hasRing)
+    {
+      continue;
+    }
+    sawRing = true;
+    CHECK(o.state == LandformState::Ambiguous);
+    CHECK(!o.hasExtremum);
+  }
+  CHECK(sawRing);
+}
+
+// Finding 3: a 10 m pit ring inside a 5 m ring with 20 m as the next charted level. The outer 5 m
+// ring says nothing about how deep the interior can be; the next level in the extremum direction
+// (20 m) does. ampMax must be 20 - 10 = 10, not 10 - 5.
+LL_TEST(landform_pit_amplitude_bound_uses_inner_level)
+{
+  const Scene s = sceneFromChart(readChart(LEADLINE_FIXTURES_DIR "/synthetic/landform/pit_amplitude_bracket.chart"));
+  const LandformObjectSet set = detectLandformObjects(s.tin, s.dcel, s.chart);
+  printSet("pit amplitude bracket", set);
+  checkInvariants(set);
+  REQUIRE(set.objects.size() == 1);
+  const LandformObject &o = set.objects[0];
+  CHECK(o.kind == LandformKind::Pit);
+  CHECK(!o.hasExtremum);
+  CHECK(!o.amplitudeKnown);
+  CHECK(std::fabs(o.ampMax - 10.0) < 1e-9);
+}
+
+// Finding 3: rings 50/20/10/5 leave no charted level shallower than the innermost 5 m ring. The
+// bank's crest could then be arbitrarily shallow, so ampMax is unknown (NaN), not 50 - 5.
+LL_TEST(landform_bank_amplitude_unknown_without_shallower_level)
+{
+  const Scene s = sceneFromChart(readChart(LEADLINE_FIXTURES_DIR "/synthetic/landform/bank_amplitude_bracket.chart"));
+  const LandformObjectSet set = detectLandformObjects(s.tin, s.dcel, s.chart);
+  printSet("bank amplitude bracket", set);
+  checkInvariants(set);
+  REQUIRE(set.objects.size() == 1);
+  const LandformObject &o = set.objects[0];
+  CHECK(o.kind == LandformKind::Bank);
+  CHECK(!o.hasExtremum);
+  CHECK(std::isnan(o.ampMax));
+}
+
+// Finding 6: the 10 m ring owns a 3 m sounding in its annulus and the 5 m ring owns a 4 m one.
+// The enclosing ring must keep its sounding and its ring instead of surviving only as a
+// ring-less merge-tree object at an interpolated level.
+LL_TEST(landform_parent_ring_keeps_its_sounding)
+{
+  const Scene s =
+      sceneFromChart(readChart(LEADLINE_FIXTURES_DIR "/synthetic/landform/parent_ring_with_sounding.chart"));
+  const LandformObjectSet set = detectLandformObjects(s.tin, s.dcel, s.chart);
+  printSet("parent ring", set);
+  checkInvariants(set);
+  const LandformObject *shoal = nullptr;
+  for (const LandformObject &o : set.objects)
+  {
+    if (o.hasExtremum && o.extremumDepth == 3.0)
+    {
+      shoal = &o;
+    }
+  }
+  REQUIRE(shoal != nullptr);
+  CHECK(shoal->hasRing);
+  CHECK(shoal->ringLevel == 10.0);
+}
+
+// Finding 4: one sounding may anchor at most one object, and an anchor must belong to the
+// object's own support (its ring, or one of its faces when it has no ring). Checked on both real
+// sub-charts the ticket measures.
+LL_TEST(landform_anchors_are_unique_and_inside_support)
+{
+  const char *charts[] = {LEADLINE_FIXTURES_DIR "/real/enc_us5ny1cm_sub.chart",
+                          LEADLINE_FIXTURES_DIR "/real/enc_us5ny1cm_wall_sub.chart"};
+  for (const char *path : charts)
+  {
+    const SparseChart chart = readChart(path);
+    const Scene s = sceneFromChart(chart);
+    const LandformObjectSet set = detectLandformObjects(s.tin, s.dcel, s.chart);
+    printSet(path, set);
+    checkInvariants(set);
+    std::set<int> seen;
+    for (const LandformObject &o : set.objects)
+    {
+      if (!o.hasExtremum)
+      {
+        continue;
+      }
+      CHECK(seen.insert(o.provenance.sounding).second);
+      if (o.hasRing)
+      {
+        CHECK(pointInLoop(o.ring, o.extremum));
+      }
+      else
+      {
+        CHECK(pointInFaces(s.tin, o.faces, o.extremum));
+      }
+    }
+  }
+}
+
+// Finding 7: a 0 m ring inside a 10 m ring reaches the drying line and is not a submerged bank.
+// Without charted land it is an intertidal shoal and stays in the output explicitly.
+LL_TEST(landform_drying_ring_is_not_a_bank)
+{
+  const Scene s = sceneFromChart(readChart(LEADLINE_FIXTURES_DIR "/synthetic/landform/drying_ring.chart"));
+  const LandformObjectSet set = detectLandformObjects(s.tin, s.dcel, s.chart);
+  printSet("drying ring", set);
+  checkInvariants(set);
+  REQUIRE(set.objects.size() == 1);
+  CHECK(set.objects[0].kind == LandformKind::DryingShoal);
+  CHECK(!set.objects[0].hasExtremum);
+  CHECK(set.objects[0].hasRing);
+}
+
+// The same ring with charted land inside is an island, decided from the chart's LAND data.
+LL_TEST(landform_drying_ring_with_land_is_an_island)
+{
+  const Scene s = sceneFromChart(readChart(LEADLINE_FIXTURES_DIR "/synthetic/landform/drying_ring_land.chart"));
+  const LandformObjectSet set = detectLandformObjects(s.tin, s.dcel, s.chart);
+  printSet("drying ring with land", set);
+  checkInvariants(set);
+  REQUIRE(set.objects.size() == 1);
+  CHECK(set.objects[0].kind == LandformKind::Island);
+}
+
+// --- ticket fixture set (#251 §3/§4): positives derived from their construction -----------------
+
+// A 10 m ring inside a 5 m shelf ring with a 14 m sounding: a pit in a shelf, anchored.
+LL_TEST(landform_pit_in_shelf)
+{
+  const Scene s = sceneFromChart(readChart(LEADLINE_FIXTURES_DIR "/synthetic/landform/pit_in_shelf.chart"));
+  const LandformObjectSet set = detectLandformObjects(s.tin, s.dcel, s.chart);
+  printSet("pit in shelf", set);
+  checkInvariants(set);
+  const LandformObject *pit = firstOfKind(set, LandformKind::Pit);
+  REQUIRE(pit != nullptr);
+  CHECK(pit->state == LandformState::Anchored);
+  CHECK(pit->extremumDepth == 14.0);
+  CHECK(pit->ringLevel == 10.0);
+  CHECK(firstOfKind(set, LandformKind::Bank) == nullptr);
+}
+
+// A closed 5 m ring on a uniform 10->20 m slope with a 3 m sounding is a bank, not a slope shoulder.
+LL_TEST(landform_bank_on_slope)
+{
+  const Scene s = sceneFromChart(readChart(LEADLINE_FIXTURES_DIR "/synthetic/landform/bank_on_slope.chart"));
+  const LandformObjectSet set = detectLandformObjects(s.tin, s.dcel, s.chart);
+  printSet("bank on slope", set);
+  checkInvariants(set);
+  const LandformObject *bank = firstOfKind(set, LandformKind::Bank);
+  REQUIRE(bank != nullptr);
+  CHECK(bank->state == LandformState::Anchored);
+  CHECK(bank->extremumDepth == 3.0);
+  CHECK(bank->ringLevel == 5.0);
+  CHECK(std::fabs(bank->ampMax - 2.0) < 1e-9);
+  CHECK(firstOfKind(set, LandformKind::Pit) == nullptr);
+}
+
+// A 10 m ring with a 7 m sounding between two 20 m channel walls is still a bank.
+LL_TEST(landform_bank_in_channel)
+{
+  const Scene s = sceneFromChart(readChart(LEADLINE_FIXTURES_DIR "/synthetic/landform/bank_in_channel.chart"));
+  const LandformObjectSet set = detectLandformObjects(s.tin, s.dcel, s.chart);
+  printSet("bank in channel", set);
+  checkInvariants(set);
+  const LandformObject *bank = firstOfKind(set, LandformKind::Bank);
+  REQUIRE(bank != nullptr);
+  CHECK(bank->state == LandformState::Anchored);
+  CHECK(bank->extremumDepth == 7.0);
+  CHECK(bank->ringLevel == 10.0);
+}
+
+// A curved (octagonal) 10 m ring with a 14 m sounding is a closed basin, anchored.
+LL_TEST(landform_curved_basin)
+{
+  const Scene s = sceneFromChart(readChart(LEADLINE_FIXTURES_DIR "/synthetic/landform/curved_basin.chart"));
+  const LandformObjectSet set = detectLandformObjects(s.tin, s.dcel, s.chart);
+  printSet("curved basin", set);
+  checkInvariants(set);
+  const LandformObject *pit = firstOfKind(set, LandformKind::Pit);
+  REQUIRE(pit != nullptr);
+  CHECK(pit->state == LandformState::Anchored);
+  CHECK(pit->extremumDepth == 14.0);
+  CHECK(pit->ringLevel == 10.0);
+}
+
+// Negative control: a channel crossing a trench has no closed contour and no sounding. Only
+// explicit weak merge-tree candidates are allowed, never an anchored extremum.
+LL_TEST(landform_channel_through_trench_is_weak)
+{
+  const Scene s = sceneFromChart(readChart(LEADLINE_FIXTURES_DIR "/synthetic/landform/channel_through_trench.chart"));
+  const LandformObjectSet set = detectLandformObjects(s.tin, s.dcel, s.chart);
+  printSet("channel through trench", set);
+  CHECK(set.anchored == 0);
+  for (const LandformObject &o : set.objects)
+  {
+    CHECK(o.evidence != LandformEvidence::SourceExtremum);
+    CHECK(!o.hasExtremum);
+  }
+}
+
+// Negative control: a partial bend with a sounding on its deep side is an open chain, not
+// containment, so no bank extremum may be claimed.
+LL_TEST(landform_partial_bend_with_sounding_is_not_a_bank)
+{
+  const Scene s =
+      sceneFromChart(readChart(LEADLINE_FIXTURES_DIR "/synthetic/landform/partial_bend_with_sounding.chart"));
+  const LandformObjectSet set = detectLandformObjects(s.tin, s.dcel, s.chart);
+  printSet("partial bend + sounding", set);
+  for (const LandformObject &o : set.objects)
+  {
+    CHECK(!o.hasExtremum);
+    CHECK(o.kind != LandformKind::Bank);
   }
 }
