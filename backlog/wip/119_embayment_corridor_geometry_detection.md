@@ -3,6 +3,7 @@
 - Stage: 4 product surface (geomorph research)
 - Module: GEOMORPH
 - Complexity: hard (split below; geometry only, no depth assignment)
+- Start date: 2026-12-23 (bb worktree worker `thr_auuxqecw5b`)
 - Depends on: none for the detector; #118 consumes its output
 - Touches: planned new `src/geomorph/embayment.*`, possible reuse of `src/geomorph/skeleton.*` / contour-topology helpers, `tools/embayment_probe.cpp`, `tests/embayment_test.cpp`, `tools/plot_embayment.py`
 - Relates: #238 (source-supported channel axes), #251 (bank/pit objects), #226/#234 (parked region-classifier research), `docs/refs/THALWEG_CHANNEL_ALGO_DIGEST.md` §B–C
