@@ -199,7 +199,7 @@ struct WaterCompartmentSet
                                                           const WaterCompartmentParams &params = {});
 
 // Deterministic debug export. Coordinates are integer chart-grid units; measures are world metres of
-// the chart META frame. Format v2 is line oriented and stable across runs.
+// the chart META frame. Format v3 is line oriented and stable across runs.
 void writeWaterCompartments(std::ostream &out, const WaterCompartmentSet &result);
 
 } // namespace leadline

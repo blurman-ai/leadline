@@ -1,8 +1,9 @@
 // #119 embayment_probe: run the deterministic water-compartment geometry detector on one chart and
-// write the stable v1 debug export. This is inspection tooling only; nothing is wired into product output.
+// write the stable v3 debug export. This is inspection tooling only; nothing is wired into product output.
 //
 // usage: embayment_probe --chart <file.chart> --out <compartments.txt>
-//        [--shore-turn DEG] [--bank-flare DEG] [--branch-arc RATIO] [--fork-width RATIO] [--elongation RATIO]
+//        [--details N] [--shore-turn DEG] [--bank-flare DEG] [--branch-arc RATIO] [--fork-width RATIO] [--elongation
+//        RATIO]
 // The optional values replace detector defaults for sensitivity runs; no chart has settings of its own.
 
 #include <chrono>
@@ -22,11 +23,10 @@ int main(int argc, char **argv)
   std::string chartPath;
   std::string outPath;
   WaterCompartmentParams params;
-  const std::map<std::string, double *> overrides{{"--shore-turn", &params.minShoreTurnDeg},
-                                                  {"--bank-flare", &params.maxBankFlareDeg},
-                                                  {"--branch-arc", &params.minBranchArcRatio},
-                                                  {"--fork-width", &params.minForkWidthRatio},
-                                                  {"--elongation", &params.minPocketElongation}};
+  const std::map<std::string, double *> overrides{
+      {"--details", &params.detailsPerExtent},     {"--shore-turn", &params.minShoreTurnDeg},
+      {"--bank-flare", &params.maxBankFlareDeg},   {"--branch-arc", &params.minBranchArcRatio},
+      {"--fork-width", &params.minForkWidthRatio}, {"--elongation", &params.minPocketElongation}};
   for (int i = 1; i < argc; ++i)
   {
     const std::string key = argv[i];
@@ -45,8 +45,8 @@ int main(int argc, char **argv)
     else
     {
       std::fprintf(stderr,
-                   "usage: %s --chart C --out A [--shore-turn D] [--bank-flare D] [--branch-arc R] [--fork-width R] "
-                   "[--elongation R]\n",
+                   "usage: %s --chart C --out A [--details N] [--shore-turn D] [--bank-flare D] [--branch-arc R] "
+                   "[--fork-width R] [--elongation R]\n",
                    argv[0]);
       return 2;
     }

@@ -45,6 +45,20 @@ public:
     return out;
   }
 
+  // Turn between the two links that meet at a vertex.
+  [[nodiscard]] std::vector<double> linkTurns() const
+  {
+    std::vector<double> out(size(), 0.0);
+    const std::size_t last = size() - 1;
+    for (std::size_t i = closed_ ? 0 : 1; i < (closed_ ? size() : last); ++i)
+    {
+      const auto [bx, by] = offset(i, {i > 0 ? i - 1 : last - 1, 0.0});
+      const auto [fx, fy] = offset(i, {i < last ? i : 0, 1.0});
+      out[i] = std::atan2(by * fx - bx * fy, -(bx * fx + by * fy)) * kDegPerRad;
+    }
+    return out;
+  }
+
 private:
   struct Place
   {
@@ -114,9 +128,11 @@ bool isApex(const Coast &coast, const std::vector<double> &turns, std::size_t i,
   return true;
 }
 
-// Headlands of the coarsest window computed so far, each followed down to the finest one.
+// Headlands of the coarsest window computed so far, each followed down to the finest one and there to the
+// sharpest corner: two corners closer than a window turn the coast most between them, where there may be a vertex
+// or not.
 std::vector<int> trackedHeadlands(const Coast &coast, const std::vector<std::vector<double>> &turns,
-                                  const HeadlandRules &rules)
+                                  const std::vector<double> &linkTurns, const HeadlandRules &rules)
 {
   const auto windowOf = [&](std::size_t level) { return std::ldexp(rules.finestWindowM, static_cast<int>(level)); };
   const std::size_t top = turns.size() - 1;
@@ -132,7 +148,7 @@ std::vector<int> trackedHeadlands(const Coast &coast, const std::vector<std::vec
     {
       place = sharpestNear(coast, turns[level], place, windowOf(level));
     }
-    found.push_back(static_cast<int>(place));
+    found.push_back(static_cast<int>(sharpestNear(coast, linkTurns, place, rules.finestWindowM)));
   }
   std::sort(found.begin(), found.end());
   found.erase(std::unique(found.begin(), found.end()), found.end());
@@ -150,11 +166,12 @@ std::vector<HeadlandLevel> findHeadlands(const std::vector<Point> &line, const G
   {
     return out;
   }
+  const std::vector<double> linkTurns = coast.linkTurns();
   std::vector<std::vector<double>> turns;
   for (double window = rules.finestWindowM; out.empty() || window <= 0.5 * coast.length(); window *= 2.0)
   {
     turns.push_back(coast.turns(window));
-    out.push_back({window, trackedHeadlands(coast, turns, rules)});
+    out.push_back({window, trackedHeadlands(coast, turns, linkTurns, rules)});
   }
   return out;
 }

@@ -2104,7 +2104,7 @@ WaterCompartmentSet detectWaterCompartments(const SparseChart &chart, const Wate
 
 void writeWaterCompartments(std::ostream &out, const WaterCompartmentSet &result)
 {
-  out << "# leadline water compartments v2 (#119); integer grid coordinates, metre measures\n";
+  out << "# leadline water compartments v3 (#119); integer grid coordinates, metre measures\n";
   out << "SET compartments=" << result.compartments.size() << " coastChains=" << result.coastChains
       << " noWaterSideEvidence=" << result.chainsWithoutWaterSideEvidence
       << " rejectedCoastPairs=" << result.rejectedCoastPairs << " shallowCorridors=" << result.shallowCorridors
