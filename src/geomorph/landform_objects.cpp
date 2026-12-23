@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 #include <limits>
+#include <map>
 #include <numeric>
 #include <tuple>
 #include <utility>
@@ -710,6 +711,17 @@ std::vector<int> indexObjectFaces(const std::vector<Obj> &objs, std::size_t nFac
   return out;
 }
 
+// A merge branch whose saddle is only a contour chord, kept instead of dropped: a bank can still
+// be measured by the soundings around its crest, and the sounding stays recoverable for channel
+// consumers (#118/#252) when it is not.
+struct RejectedBranch
+{
+  std::vector<int> faces; // branch core
+  double level = 0.0;     // saddle (death) value
+  int sign = 0;           // +1 bank, -1 pit
+  int branch = kNoId;     // index in the polarity's merge-tree output
+};
+
 struct MergeCtx
 {
   std::vector<Obj> &objs;
@@ -718,10 +730,144 @@ struct MergeCtx
   const std::vector<double> &faceValue;
   const std::vector<int> &objOfFace;
   const std::vector<char> &contourVertex; // vertex incident to a constrained non-wall edge
+  std::vector<RejectedBranch> &rejected;  // branches closed only by contour chords
   double threshold = 0.0;
   int sign = 0;
-  int weakBranches = 0;
 };
+
+// One outgoing half-edge per vertex: the start of a walk around the vertex by twins.
+std::vector<int> outgoingHalfEdge(const Dcel &dcel)
+{
+  std::vector<int> out(dcel.vertices.size(), -1);
+  for (int he = 0; he < static_cast<int>(dcel.halfEdges.size()); ++he)
+  {
+    const int v = dcel.halfEdges[static_cast<std::size_t>(he)].origin;
+    if (out[static_cast<std::size_t>(v)] < 0)
+    {
+      out[static_cast<std::size_t>(v)] = he;
+    }
+  }
+  return out;
+}
+
+// Chart sounding at every TIN vertex position (-1 for a contour, wall or support vertex).
+std::vector<int> soundingsOfVertices(const TinField &tin, const SparseChart &chart)
+{
+  std::map<std::pair<std::int64_t, std::int64_t>, int> at;
+  for (int si = 0; si < static_cast<int>(chart.soundings.size()); ++si)
+  {
+    at[{chart.soundings[static_cast<std::size_t>(si)].pos.x, chart.soundings[static_cast<std::size_t>(si)].pos.y}] = si;
+  }
+  std::vector<int> out(tin.ct.mesh.vertices.size(), -1);
+  for (int v = 0; v < static_cast<int>(tin.ct.mesh.vertices.size()); ++v)
+  {
+    const Point &p = tin.ct.mesh.vertices[static_cast<std::size_t>(v)];
+    const auto it = at.find({p.x, p.y});
+    if (it != at.end())
+    {
+      out[static_cast<std::size_t>(v)] = it->second;
+    }
+  }
+  return out;
+}
+
+// The TIN graph a star test walks, built once per detection.
+struct StarGraph
+{
+  const TinField &tin;
+  const Dcel &dcel;
+  const std::vector<int> &soundingOfVertex;
+  const std::vector<int> &outgoing;
+};
+
+void addNeighbour(std::vector<int> &nb, int u)
+{
+  if (std::find(nb.begin(), nb.end(), u) == nb.end())
+  {
+    nb.push_back(u);
+  }
+}
+
+// One direction around v: the next outgoing edge is next(twin(h)).
+void walkCcw(const Dcel &dcel, int start, std::vector<int> &nb)
+{
+  for (int h = start; h >= 0;)
+  {
+    addNeighbour(nb, halfEdgeDest(dcel, h));
+    const int tw = dcel.halfEdges[static_cast<std::size_t>(h)].twin;
+    if (tw < 0)
+    {
+      return;
+    }
+    const int nx = dcel.halfEdges[static_cast<std::size_t>(tw)].next;
+    if (nx == start)
+    {
+      return;
+    }
+    h = nx;
+  }
+}
+
+// The other direction: the next outgoing edge is twin(prev(h)).
+void walkCw(const Dcel &dcel, int start, std::vector<int> &nb)
+{
+  for (int h = start; h >= 0;)
+  {
+    const int nx = dcel.halfEdges[static_cast<std::size_t>(h)].next;
+    const int prev = dcel.halfEdges[static_cast<std::size_t>(nx)].next;
+    const int tw = dcel.halfEdges[static_cast<std::size_t>(prev)].twin;
+    if (tw < 0 || tw == start)
+    {
+      return;
+    }
+    h = tw;
+    addNeighbour(nb, halfEdgeDest(dcel, h));
+  }
+}
+
+// Vertices joined to v by a TIN edge, walked both ways around v (a hull edge ends the walk).
+std::vector<int> vertexNeighbours(const StarGraph &g, int v)
+{
+  std::vector<int> nb;
+  const int start = g.outgoing[static_cast<std::size_t>(v)];
+  if (start < 0)
+  {
+    return nb;
+  }
+  walkCcw(g.dcel, start, nb);
+  walkCw(g.dcel, start, nb);
+  return nb;
+}
+
+// Whether a vertex is surrounded on every side by water of the other kind: for a bank no neighbour
+// is shallower, for a pit no neighbour is deeper. The TIN star is the measure, so there is no radius
+// and no depth threshold. The sounding-only variant ignores contour and wall vertices.
+struct StarVerdict
+{
+  bool closedAll = true;       // no neighbour more extreme than v
+  bool closedSoundings = true; // same, chart sounding neighbours only
+};
+
+StarVerdict starVerdict(const StarGraph &g, int v, int sign)
+{
+  StarVerdict r;
+  const double z = g.tin.depth[static_cast<std::size_t>(v)];
+  for (const int u : vertexNeighbours(g, v))
+  {
+    const double zu = g.tin.depth[static_cast<std::size_t>(u)];
+    const bool moreExtreme = sign > 0 ? zu < z : zu > z;
+    if (!moreExtreme)
+    {
+      continue;
+    }
+    r.closedAll = false;
+    if (g.soundingOfVertex[static_cast<std::size_t>(u)] >= 0)
+    {
+      r.closedSoundings = false;
+    }
+  }
+  return r;
+}
 
 // A flat face whose three vertices all lie on charted isobaths is a chord of the triangulated
 // contour: the isobath is drawn on both sides of it, so it carries no bed depth. A flat face made
@@ -768,6 +914,34 @@ bool saddleSupported(const MergeCtx &ctx, const FloodFeature &b, std::vector<cha
   return found && !chord;
 }
 
+// Most extreme vertex of a support region (bank: shallowest, pit: deepest); ties by vertex index.
+// With soundingsOnly it considers chart sounding vertices only, so the caller can ask whether the
+// region's extremum is a measured one.
+int extremeVertex(const TinField &tin, const std::vector<int> &faces, int sign, bool soundingsOnly,
+                  const std::vector<int> &soundingOfVertex)
+{
+  int best = -1;
+  double bestZ = 0.0;
+  for (const int f : faces)
+  {
+    const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(f)];
+    for (const int v : {t.a, t.b, t.c})
+    {
+      if (soundingsOnly && soundingOfVertex[static_cast<std::size_t>(v)] < 0)
+      {
+        continue;
+      }
+      const double z = tin.depth[static_cast<std::size_t>(v)];
+      if (best < 0 || (sign > 0 ? z < bestZ : z > bestZ) || (z == bestZ && v < best))
+      {
+        best = v;
+        bestZ = z;
+      }
+    }
+  }
+  return best;
+}
+
 void considerBranch(MergeCtx &ctx, int bi, const FloodFeature &b)
 {
   // A root branch spans its whole connected domain; its persistence is not a local landform range.
@@ -801,12 +975,13 @@ void attachPolarity(MergeCtx &ctx, FloodPolarity pol)
   for (int bi = 0; bi < static_cast<int>(branches.size()); ++bi)
   {
     const FloodFeature &b = branches[static_cast<std::size_t>(bi)];
+    const bool supported = saddleSupported(ctx, b, inBranch);
     // A drying-ground branch (birth at or above the drying line) is kept: the drying rule labels
-    // it as drying ground, not as a submerged bank or pit. A submerged one needs a measured saddle.
-    if (!b.root && b.persistence > 0.0 && b.persistence >= ctx.threshold && b.birth > 0.0 &&
-        !saddleSupported(ctx, b, inBranch))
+    // it as drying ground, not as a submerged bank or pit. A submerged one needs a measured saddle;
+    // otherwise it is only rejected (the bank rescue reads the soundings around it later).
+    if (!b.root && b.persistence > 0.0 && b.persistence >= ctx.threshold && b.birth > 0.0 && !supported)
     {
-      ++ctx.weakBranches;
+      ctx.rejected.push_back(RejectedBranch{coreFaces(b, ctx.faceValue, ctx.sign), b.death, ctx.sign, bi});
       continue;
     }
     considerBranch(ctx, bi, b);
@@ -829,16 +1004,16 @@ std::vector<char> contourVertices(const Dcel &dcel)
   return isContour;
 }
 
-void attachMergeBranches(std::vector<Obj> &objs, const TinField &tin, const Dcel &dcel,
-                         const std::vector<double> &faceValue, int &weakBranches)
+void attachMergeBranches(std::vector<Obj> &objs, const StarGraph &g, const std::vector<double> &faceValue,
+                         std::vector<RejectedBranch> &rejected)
 {
   const std::vector<int> objOfFace = indexObjectFaces(objs, faceValue.size());
   const auto mm = std::minmax_element(faceValue.begin(), faceValue.end());
-  const std::vector<char> isContour = contourVertices(dcel);
-  MergeCtx ctx{objs, tin, dcel, faceValue, objOfFace, isContour, kPersistenceFrac * (*mm.second - *mm.first), 0, 0};
+  const std::vector<char> isContour = contourVertices(g.dcel);
+  MergeCtx ctx{
+      objs, g.tin, g.dcel, faceValue, objOfFace, isContour, rejected, kPersistenceFrac * (*mm.second - *mm.first), 0};
   attachPolarity(ctx, FloodPolarity::Deep);
   attachPolarity(ctx, FloodPolarity::Shallow);
-  weakBranches += ctx.weakBranches;
 }
 
 struct QueryRef
@@ -1113,6 +1288,170 @@ void attachExtrema(std::vector<Obj> &objs, const std::vector<LoopRec> &loops, co
   }
 }
 
+// Common base of a record made from a rejected branch: the core is the support and the branch is
+// the provenance. The caller decides whether it is a rescued bank or a weak record.
+Obj fromRejectedBranch(const RejectedBranch &rb, const TinField &tin)
+{
+  Obj o;
+  o.faces = rb.faces;
+  o.level = rb.level;
+  o.scale = regionScale(tin, o.faces);
+  o.mergeId = rb.branch;
+  o.kindMerge = rb.sign;
+  return o;
+}
+
+// A bank is safety-critical and preferentially preserved (ticket #251, GEOMORPH_PRINCIPLES P-ba1):
+// when the merge saddle is the isobath itself, the soundings around the crest can still measure the
+// closure. The crest is the most extreme chart sounding vertex of the branch core and its TIN star -
+// every edge-adjacent vertex - is the neighbourhood, so no radius and no depth threshold enter.
+// A star-closed crest is a bank. A crest that stands out among the soundings only (some contour
+// vertex is more extreme) becomes an explicit weak record carrying its sounding. Anything else
+// leaves the sounding in weakSoundings for #118/#252.
+//
+// Pits are not rescued this way. On AU5HIN01 every pool of the river chain is a star maximum, so
+// star closure cannot separate a pool from the next undulation of a channel; a pit still needs a
+// measured saddle. Its rejected soundings are listed in weakSoundings instead.
+struct RejectedVerdict
+{
+  int vertex = kNoId;
+  int sounding = kNoId;
+  StarVerdict star;
+  bool hull = false;
+};
+
+// Per rejected branch: which sounding is its crest, whether the star around it is closed, and
+// whether its core touches the domain boundary. Pits are judged for the sounding only.
+std::vector<RejectedVerdict> judgeRejected(const std::vector<RejectedBranch> &rejected, const StarGraph &g)
+{
+  std::vector<RejectedVerdict> out(rejected.size());
+  for (std::size_t i = 0; i < rejected.size(); ++i)
+  {
+    const RejectedBranch &rb = rejected[i];
+    const int v = extremeVertex(g.tin, rb.faces, rb.sign, true, g.soundingOfVertex);
+    if (v < 0)
+    {
+      continue;
+    }
+    out[i].vertex = v;
+    out[i].sounding = g.soundingOfVertex[static_cast<std::size_t>(v)];
+    if (rb.sign < 0)
+    {
+      continue; // pits are not rescued by the star; the sounding stays recoverable in weakSoundings
+    }
+    out[i].star = starVerdict(g, v, rb.sign);
+    out[i].hull = touchesBoundary(g.dcel, rb.faces);
+  }
+  return out;
+}
+
+std::vector<char> claimedSoundings(const std::vector<Obj> &objs, std::size_t nSoundings)
+{
+  std::vector<char> claimed(nSoundings, 0);
+  for (const Obj &o : objs)
+  {
+    if (o.hasExtremum && o.soundingId >= 0)
+    {
+      claimed[static_cast<std::size_t>(o.soundingId)] = 1;
+    }
+  }
+  return claimed;
+}
+
+// Shared state of the two record emitters below.
+struct BankEmit
+{
+  std::vector<Obj> &objs;
+  const std::vector<RejectedBranch> &rejected;
+  const std::vector<RejectedVerdict> &verdicts;
+  const StarGraph &graph;
+  const SparseChart &chart;
+  std::vector<char> &claimed;
+};
+
+// A crest surrounded by deeper water on every side is a bank even when its saddle is a chord.
+void emitRescuedBanks(BankEmit &e)
+{
+  for (std::size_t i = 0; i < e.rejected.size(); ++i)
+  {
+    const RejectedVerdict &vd = e.verdicts[i];
+    if (e.rejected[i].sign < 0 || vd.sounding < 0 || !vd.star.closedAll || vd.hull ||
+        e.claimed[static_cast<std::size_t>(vd.sounding)] != 0)
+    {
+      continue;
+    }
+    Obj o = fromRejectedBranch(e.rejected[i], e.graph.tin);
+    o.seed = e.chart.soundings[static_cast<std::size_t>(vd.sounding)].pos;
+    const double z = e.graph.tin.depth[static_cast<std::size_t>(vd.vertex)];
+    o.hasExtremum = true;
+    o.extremum = o.seed;
+    o.extremumDepth = z;
+    o.kindSound = e.rejected[i].sign;
+    o.soundingId = vd.sounding;
+    o.ampMax = std::fabs(z - e.rejected[i].level);
+    e.claimed[static_cast<std::size_t>(vd.sounding)] = 1;
+    e.objs.push_back(std::move(o));
+  }
+}
+
+// A crest that only stands out among the soundings is an explicit weak record carrying its
+// sounding: it claims no extremum. Pits never get one (a pool chain would return as records).
+void emitWeakBankRecords(BankEmit &e)
+{
+  for (std::size_t i = 0; i < e.rejected.size(); ++i)
+  {
+    const RejectedVerdict &vd = e.verdicts[i];
+    if (e.rejected[i].sign < 0 || vd.sounding < 0 || e.claimed[static_cast<std::size_t>(vd.sounding)] != 0 ||
+        !vd.star.closedSoundings)
+    {
+      continue;
+    }
+    Obj o = fromRejectedBranch(e.rejected[i], e.graph.tin);
+    o.seed = e.chart.soundings[static_cast<std::size_t>(vd.sounding)].pos;
+    o.soundingId = vd.sounding;
+    o.ampMax = ampBoundFromLevels(e.chart, o.level, e.rejected[i].sign);
+    e.claimed[static_cast<std::size_t>(vd.sounding)] = 1;
+    e.objs.push_back(std::move(o));
+  }
+}
+
+// Soundings behind rejected branches that no record carries: channel/thalweg evidence for
+// #118/#252. Sorted and unique, one entry per sounding.
+void collectWeakSoundings(const std::vector<RejectedVerdict> &verdicts, std::vector<char> &claimed,
+                          std::vector<int> &weakSoundings)
+{
+  for (const RejectedVerdict &vd : verdicts)
+  {
+    if (vd.sounding >= 0 && claimed[static_cast<std::size_t>(vd.sounding)] == 0)
+    {
+      weakSoundings.push_back(vd.sounding);
+      claimed[static_cast<std::size_t>(vd.sounding)] = 1;
+    }
+  }
+  std::sort(weakSoundings.begin(), weakSoundings.end());
+}
+
+// A bank is safety-critical and preferentially preserved (ticket #251, GEOMORPH_PRINCIPLES P-ba1):
+// when the merge saddle is the isobath itself, the soundings around the crest can still measure the
+// closure. The crest is the most extreme chart sounding vertex of the branch core and its TIN star -
+// every edge-adjacent vertex - is the neighbourhood, so no radius and no depth threshold enter.
+// Pits are not rescued this way. On AU5HIN01 every pool of the river chain is a star maximum, so
+// star closure cannot separate a pool from the next undulation of a channel; a pit still needs a
+// measured saddle. Its rejected soundings are listed in weakSoundings instead.
+void rescueBanks(std::vector<Obj> &objs, const std::vector<RejectedBranch> &rejected, const StarGraph &g,
+                 const SparseChart &chart, LandformObjectSet &set)
+{
+  const std::vector<RejectedVerdict> verdicts = judgeRejected(rejected, g);
+  std::vector<char> claimed = claimedSoundings(objs, chart.soundings.size());
+  BankEmit e{objs, rejected, verdicts, g, chart, claimed};
+  const std::size_t before = objs.size();
+  emitRescuedBanks(e);
+  const int rescued = static_cast<int>(objs.size() - before);
+  emitWeakBankRecords(e);
+  set.weakBranches = static_cast<int>(rejected.size()) - rescued;
+  collectWeakSoundings(verdicts, claimed, set.weakSoundings);
+}
+
 // A flat pocket alone is a bend triangle: an artefact of triangulating the isobath, not a bank or
 // a pit. It supports an object, it does not create one. Kept only when a ring, a merge branch, a
 // measured sounding or a wall already made the object more than a pocket.
@@ -1293,10 +1632,9 @@ void countInto(LandformObjectSet &set)
 }
 
 // Export the consolidated records: weak pocket-only evidence stays out of the list but is counted.
-LandformObjectSet exportObjects(const std::vector<Obj> &objs, int weakBranches)
+// Fill the exported records of a set that already carries the weak-evidence counters.
+void exportInto(LandformObjectSet &set, const std::vector<Obj> &objs)
 {
-  LandformObjectSet set;
-  set.weakBranches = weakBranches;
   for (const Obj &o : objs)
   {
     if (pocketOnly(o))
@@ -1314,7 +1652,6 @@ LandformObjectSet exportObjects(const std::vector<Obj> &objs, int weakBranches)
     set.objects[static_cast<std::size_t>(i)].id = i;
   }
   countInto(set);
-  return set;
 }
 
 } // namespace
@@ -1324,15 +1661,21 @@ LandformObjectSet detectLandformObjects(const TinField &tin, const Dcel &dcel, c
   std::vector<Obj> objs = objectsFromPockets(collectPockets(tin, dcel));
   const std::vector<LoopRec> loops = collectLoops(chart);
   attachLoops(objs, loops, chart);
-  int weakBranches = 0;
-  attachMergeBranches(objs, tin, dcel, faceValues(tin), weakBranches);
+  const std::vector<int> soundingOfVertex = soundingsOfVertices(tin, chart);
+  const std::vector<int> outgoing = outgoingHalfEdge(dcel);
+  const StarGraph graph{tin, dcel, soundingOfVertex, outgoing};
+  std::vector<RejectedBranch> rejected;
+  attachMergeBranches(objs, graph, faceValues(tin), rejected);
   attachExtrema(objs, loops, tin, chart);
+  LandformObjectSet set;
+  rescueBanks(objs, rejected, graph, chart, set);
   for (Obj &o : objs)
   {
     classifyDryingRingless(o, chart);
   }
   markDepare(objs, chart);
-  return exportObjects(objs, weakBranches);
+  exportInto(set, objs);
+  return set;
 }
 
 } // namespace leadline

@@ -317,7 +317,7 @@ ticket and `GEOMORPH_PRINCIPLES`, not from a size threshold; each has a construc
 The saddle rule also rejects the deeper side of a slope on a winding isobath (the merge at the 5 m
 contour) and keeps a flat seabed of soundings (a flat face of soundings is a real flat, not a chord).
 
-Before/after on all 27 charts of `data/enc/crossband` (probe summary lines; every chart finishes,
+Before/after on all 28 charts of `data/enc/crossband` (probe summary lines; every chart finishes,
 slowest 34.5 s `NO3B1208`, 19.6 s `AU439145`):
 
 | Chart | Objects before -> after | Bank before -> after | Pit before -> after |
@@ -328,7 +328,7 @@ slowest 34.5 s `NO3B1208`, 19.6 s `AU439145`):
 | GR3CFQQK | 5247 -> 122 | 1951 -> 107 | 3296 -> 15 |
 | AU439145 | 5515 -> 335 | 2663 -> 250 | 2829 -> 62 |
 | NO3B1208 | 7712 -> 645 | 3834 -> 411 | 3875 -> 231 |
-| all 27 | 45928 -> 3271 | 21058 -> 2140 | 24785 -> 1012 |
+| all 28 | 45928 -> 3271 | 21058 -> 2140 | 24785 -> 1012 |
 
 Drying shoals rise from 32 to 66 (drying ground that used to be banks) and islands stay 23 (ring
 objects only). The anchored counts also drop where the closure was a chord: `sub` from 7 objects
@@ -340,3 +340,48 @@ chart is available (`LANDFORM_CHART`, default `data/enc/crossband/AU5HIN01.chart
 `gates/251_landform_objects/real_<chart>.png`. `tools/plot_landform_objects.py` draws isobaths,
 soundings, rings, anchors and the evidence/state label on real charts.
 
+
+### 11. Fourth round: measured banks are not dropped (2026-12-23)
+
+Review of `fb421de` on whole charts: defects 1 and 3 fixed, drying ground labelled correctly, earlier
+review scenes still right. One required fix: `saddleSupported` treated banks and pits alike, so 32
+anchored banks were lost; banks are safety-critical and must be preferentially preserved.
+
+| # | Finding | Verdict and cause fix |
+|---|---|---|
+| 11 | Anchored banks dropped silently | Fixed. A rejected branch is no longer discarded before the anchor search. A bank is kept when its core's most extreme chart sounding is surrounded on every side by deeper water: the TIN star of that vertex (every edge-adjacent vertex) is the neighbourhood, so there is no radius and no depth threshold. The saddle chord rule still decides pits. |
+| 12 | A rejected bank with no measured closure vanished into a counter | Fixed. When the crest is not surrounded on every side but still stands out among the soundings, it is an explicit weak record: `GeometryOnly`, `Candidate`, no extremum, `provenance.sounding` set. Otherwise the sounding id goes to `LandformObjectSet::weakSoundings` (sorted, unique), which is the recoverable list for #118/#252. |
+
+The 32 anchored banks lost between `8fbcc12` and `fb421de`, by chart and sounding:
+
+| Chart | Soundings | What each is |
+|---|---|---|
+| AU5HAS01 | 36, 6, 140 | drying ground (DryingShoal, kept) |
+| AU5HIN01 | 142, 300, 42, 102, 240, 345 | drying ground (DryingShoal, kept) |
+| AU439145 | 460, 2679 | real shoals: every TIN neighbour deeper |
+| AU5HAS01 | 131 | real shoal |
+| GR5QQK08 | 48 | real shoal |
+| GR5V6K03 | 94 | real shoal |
+| JP44MONC | 2494 | real shoal |
+| JP54MONC | 710, 150, 104 | real shoals |
+| JP54NC8H | 1262, 995, 1576 | real shoals |
+| JP54NC8J | 332, 28 | real shoals |
+| RU5NTL01 | 1981, 1275, 1680, 146 | real shoals |
+| US3EC08M | 1607, 2373, 1577 | real shoals |
+| US5BALAD | 337, 430 | real shoals (the two named in the review) |
+
+None is an artefact: the 23 non-drying ones are all star-closed, and all 23 are banks again. US5BALAD
+sounding 337 is near the chart edge; its star is closed inside the TIN and a chart edge cannot
+contradict it, so it is kept (a bank errs to the safe side). The rescue also restores other
+star-closed bank branches that `fb421de` had rejected: 2260 bank objects in total over the 28 charts.
+
+Pits: the same star check was applied and gives no separation on the AU5HIN01 river. Every river pool
+is a star maximum (measured: 20 of 20, `allClosed=1`), because each sounding is deeper than the banks
+and the next sounding. Star closure therefore cannot tell a pool from the next undulation of a
+channel, and pits are not rescued by it: a pit still needs a measured saddle. A pool deeper than the
+bed on both sides has one and stays (AU5HIN01 keeps 6.6, 6.9 and 9.6 m pools); the string does not
+return. Rejected pit soundings are in `weakSoundings` (AU5HIN01: 18).
+
+Final counts over all 28 charts (`8fbcc12` -> now; `fb421de` in brackets): objects 45928 -> 3391
+(3271), banks 21058 -> 2260 (2140), pits 24785 -> 1012 (1012), drying shoals + islands 55 -> 89 (89).
+86 weak bank records carry a sounding; `weakSoundings` holds the rest.

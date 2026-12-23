@@ -952,3 +952,22 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - Main takeaway in plain words: a flat triangle between two arms of one isobath says nothing about the
   bed. It is not a bank or a pit, and it is not a sill either - closure must come from a ring or from a
   face with a real depth difference.
+
+## 2026-12-23 — #251 fourth round: measured banks kept (worktree thr_bz3gnh5egq-1)
+
+- Time: ~2 h, one agent.
+- Iterations: listed the 32 anchored banks lost between 8fbcc12 and fb421de → star test on every
+  persistent merge branch of all 28 charts → rule v1 (reject chord saddles) → rule v2 (rescue a bank
+  whose crest is surrounded by deeper water) → three rule bugs found by the new scenes (weak records
+  for pits, pits passing the bank rescue, pit soundings never reaching the weak list) → final sweep.
+- What was done: a chord-rejected branch is kept for the anchor search; a bank whose crest is a TIN
+  star maximum is kept, a bank that only stands out among soundings becomes a weak record with its
+  sounding, and rejected soundings go to `weakSoundings` for #118/#252. Pits are not rescued (the
+  river showed why) but their soundings are listed. Four new constructed scenes: open tongue bank,
+  open-to-one-side shoal, chord-closed pool (mirror), plus the existing true-hole pit.
+- Where stuck / unexpected: every AU5HIN01 river pool is a star maximum, so the "surrounded by
+  soundings" test that saves banks would bring the pit string back; the asymmetry is in the data,
+  not in the code. A hand-built mesh with mixed triangle orientation silently split into two merge
+  components, which looked like a merge-tree bug.
+- Main takeaway in plain words: a bank is kept on the soundings around it because losing a shoal is
+  dangerous; a pit is not, because every link of a channel chain looks like a local maximum.

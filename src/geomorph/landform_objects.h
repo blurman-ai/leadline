@@ -112,6 +112,9 @@ struct LandformObjectSet
   // contour chords is the isobath itself, not a measured sill. Counted so the rejection is visible.
   int weakPockets = 0;
   int weakBranches = 0;
+  // Soundings behind weakBranches that no record carries, sorted and unique: channel/thalweg
+  // evidence for #118/#252, never objects.
+  std::vector<int> weakSoundings;
 };
 
 // Detect and consolidate bank/pit objects from TIN morphology and chart evidence.
