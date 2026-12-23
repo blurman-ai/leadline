@@ -473,6 +473,20 @@ LL_TEST(water_reach_coast_passing_a_rock_is_not_a_channel)
   CHECK(reaches(detectChecked(chart)).empty());
 }
 
+LL_TEST(water_reach_cove_in_a_bank_names_its_reach)
+{
+  SparseChart chart;
+  addCoast(chart, polyline({{0, 300}, {1400, 300}, {1420, 420}, {1580, 420}, {1600, 300}, {3000, 300}}, 40), kFar);
+  addCoast(chart, polyline(kSouthStraight, 40), -kFar);
+  const WaterCompartmentSet set = detectChecked(chart);
+  const WaterCompartment *strait = longest(reaches(set));
+  const auto cove = std::find_if(set.compartments.begin(), set.compartments.end(),
+                                 [](const WaterCompartment &c) { return c.kind == WaterCompartmentKind::Embayment; });
+  REQUIRE(strait != nullptr && cove != set.compartments.end());
+  CHECK(cove->insideReach == strait->id);
+  CHECK(cove->baysAround == 0);
+}
+
 LL_TEST(water_reach_does_not_depend_on_how_the_coasts_are_listed)
 {
   const SparseChart chart = forkChart();

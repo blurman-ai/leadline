@@ -9,6 +9,7 @@
 #include <limits>
 #include <map>
 #include <numeric>
+#include <optional>
 #include <ostream>
 #include <set>
 #include <tuple>
@@ -19,6 +20,7 @@
 #include "contour_generalize.h"
 #include "geomorph/coast_headlands.h"
 #include "geomorph/ring_topology.h"
+#include "geomorph/shore_turn.h"
 #include "geomorph/water_reach.h"
 #include "land_mask.h"
 
@@ -29,8 +31,6 @@ namespace
 {
 
 using Key = std::array<std::int64_t, 4>;
-
-constexpr double kRadToDeg = 180.0 / 3.14159265358979323846;
 
 struct EdgeRef
 {
@@ -71,7 +71,6 @@ struct IndentStats
   double width = 0.0;
   double depth = 0.0;
   double opposite = 0.0;
-  double shoreTurnDeg = 0.0;
   std::vector<int> heads;
 };
 
@@ -563,6 +562,7 @@ struct CoastChainWork
   int chain = -1;
   SideInference side;
   std::vector<HeadlandLevel> headlands;
+  std::optional<ShoreTurn> turn; // refers to `line`
   bool simple = false;
 };
 
@@ -651,39 +651,6 @@ std::vector<int> farthestVertices(const FeatureLine &line, int start, int end, _
   return out;
 }
 
-// How far the coast turns between the two mouth ends, in degrees: 0 for a straight coast, 180 for a
-// semicircle or two parallel shores. The larger of two readings, because each misses one bay shape.
-// (1) The circle through both mouth ends and the head: by the inscribed angle theorem its arc turns by
-// 360 - 2 * angle(a, head, b). (2) The two sides themselves: the steepest line from each mouth end to a
-// vertex at least half as deep as the head, which also sees a wide bay with a flat back. A nick beside a
-// headland is shallower than that and does not count.
-double shoreTurnDeg(const FeatureLine &line, const Quantizer &q, int start, const IndentStats &st, int end)
-{
-  const Point a = line.pts[static_cast<std::size_t>(start)];
-  const Point b = line.pts[static_cast<std::size_t>(end)];
-  const auto [ux, uy] = worldDelta(q, a, b);
-  double inscribed = 180.0;
-  double sideA = 0.0;
-  double sideB = 0.0;
-  for (int k = start + 1; k < end; ++k)
-  {
-    const auto [px, py] = worldDelta(q, a, line.pts[static_cast<std::size_t>(k)]);
-    const double along = (px * ux + py * uy) / st.width;
-    const double depth = (py * ux - px * uy) / -st.width;
-    if (depth >= 0.5 * st.depth)
-    {
-      sideA = std::max(sideA, std::atan2(depth, along) * kRadToDeg);
-      sideB = std::max(sideB, std::atan2(depth, st.width - along) * kRadToDeg);
-    }
-    if (std::binary_search(st.heads.begin(), st.heads.end(), k))
-    {
-      inscribed =
-          std::min(inscribed, 180.0 - (std::atan2(depth, along) + std::atan2(depth, st.width - along)) * kRadToDeg);
-    }
-  }
-  return std::max(360.0 - 2.0 * inscribed, sideA + sideB);
-}
-
 IndentStats measureIndent(const FeatureLine &line, const Quantizer &q, int start, int end)
 {
   IndentStats st;
@@ -708,7 +675,6 @@ IndentStats measureIndent(const FeatureLine &line, const Quantizer &q, int start
   if (landward < 0)
   {
     st.heads = farthestVertices(line, start, end, landward);
-    st.shoreTurnDeg = shoreTurnDeg(line, q, start, st, end);
   }
   return st;
 }
@@ -796,7 +762,6 @@ void fillCoastGeometry(const FeatureLine &line, const IndentStats &st, CoastCand
   out.heads = st.heads;
   out.width = st.width;
   out.depth = st.depth;
-  out.shoreTurnDeg = st.shoreTurnDeg;
   out.ring.assign(line.pts.begin() + out.start, line.pts.begin() + out.end + 1);
   out.refs.assign(line.refs.begin() + out.start, line.refs.begin() + out.end);
 }
@@ -845,7 +810,8 @@ bool evaluateCoastPair(const DetectionContext &ctx, const CoastChainWork &work, 
     return false;
   }
   out.area = ringAreaM2(*ctx.q, out.ring);
-  out.marked = st.shoreTurnDeg >= ctx.params->minShoreTurnDeg;
+  out.shoreTurnDeg = work.turn->between(out.start, out.end, ctx.params->sideWindowFrac * out.width);
+  out.marked = out.shoreTurnDeg >= ctx.params->minShoreTurnDeg;
   out.confidence = coastConfidence(st, out.certain);
   return true;
 }
@@ -1672,6 +1638,39 @@ void assignHierarchy(const std::vector<CompartmentRegion> &regions, std::vector<
   }
 }
 
+// What tells a cove in the bank of a river, or a small bay in a large one, from a bay of the open coast. A parent
+// names only the smallest compartment around; a bay may lie in a reach and in other bays at the same time.
+void describeSurroundings(const std::vector<CompartmentRegion> &regions, std::vector<WaterCompartment> &comps)
+{
+  for (std::size_t c = 0; c < comps.size(); ++c)
+  {
+    if (comps[c].kind != WaterCompartmentKind::Embayment)
+    {
+      continue;
+    }
+    for (std::size_t p = 0; p < comps.size(); ++p)
+    {
+      const bool bay = comps[p].kind == WaterCompartmentKind::Embayment;
+      const bool wanted = bay || comps[p].mechanism == CompartmentMechanism::OppositeShores;
+      if (!wanted || regions[p].twiceArea <= regions[c].twiceArea || !boxesOverlap(regions[p].box, regions[c].box) ||
+          !regions[p].region.contains(comps[c].boundary))
+      {
+        continue;
+      }
+      if (bay)
+      {
+        ++comps[c].baysAround;
+        comps[c].widthShare = std::max(comps[c].widthShare, comps[c].widthM / comps[p].widthM);
+      }
+      else if (comps[c].insideReach < 0 ||
+               regions[p].twiceArea < regions[static_cast<std::size_t>(comps[c].insideReach)].twiceArea)
+      {
+        comps[c].insideReach = comps[p].id;
+      }
+    }
+  }
+}
+
 // Siblings that share boundary, such as two arms of a fork meeting at the dividing spur.
 void assignAdjacency(const std::vector<CompartmentRegion> &regions, std::vector<WaterCompartment> &comps)
 {
@@ -1731,6 +1730,7 @@ bool prepareCoastChain(const DetectionContext &ctx, std::vector<FeatureLine> &wa
   const GridMetric metric{1.0 / ctx.q->scaleX(), 1.0 / ctx.q->scaleY()};
   const double finest = 0.5 * ctx.params->minIndentDepthDetails * ctx.detail;
   work.headlands = findHeadlands(work.line.pts, metric, {ctx.params->minHeadlandTurnDeg, finest});
+  work.turn.emplace(work.line.pts, metric);
   return !work.headlands.empty();
 }
 
@@ -1810,9 +1810,52 @@ std::vector<CoastCand> detectCoastCandidates(const DetectionContext &ctx, std::v
   return candidates;
 }
 
-std::vector<WaterCompartment> coastCompartments(const DetectionContext &ctx, const std::vector<FeatureLine> &walls,
-                                                const std::vector<CoastCand> &candidates)
+// The shore of bay `at` with every chosen cove that is narrower than `windowM` closed at its mouth.
+std::vector<Point> shoreWithoutCoves(const FeatureLine &line, const std::vector<CoastCand> &chosen, std::size_t at,
+                                     double windowM)
 {
+  const CoastCand &bay = chosen[at];
+  std::map<int, int> skip; // from the first vertex of a closed cove to its last one
+  for (std::size_t i = 0; i < chosen.size(); ++i)
+  {
+    const CoastCand &cove = chosen[i];
+    if (i != at && cove.chain == bay.chain && cove.start >= bay.start && cove.end <= bay.end && cove.width < windowM)
+    {
+      int &end = skip[cove.start];
+      end = std::max(end, cove.end);
+    }
+  }
+  std::vector<Point> out;
+  for (int v = bay.start; v <= bay.end;)
+  {
+    out.push_back(line.pts[static_cast<std::size_t>(v)]);
+    const auto cove = skip.find(v);
+    v = cove != skip.end() ? cove->second : v + 1;
+  }
+  return out;
+}
+
+// A cove narrower than the shortest side of a bay is no side of that bay, however far it cuts into the land.
+// The chosen bays do not overlap in part, so what is closed does not depend on their order.
+void measureTurnsWithoutCoves(const DetectionContext &ctx, const std::vector<FeatureLine> &walls,
+                              std::vector<CoastCand> &chosen)
+{
+  const GridMetric metric{1.0 / ctx.q->scaleX(), 1.0 / ctx.q->scaleY()};
+  for (std::size_t i = 0; i < chosen.size(); ++i)
+  {
+    const double window = ctx.params->sideWindowFrac * chosen[i].width;
+    const FeatureLine &line = walls[static_cast<std::size_t>(chosen[i].chain)];
+    const std::vector<Point> shore = shoreWithoutCoves(line, chosen, i, window);
+    chosen[i].shoreTurnDeg = ShoreTurn(shore, metric).between(0, static_cast<int>(shore.size()) - 1, window);
+    chosen[i].marked = chosen[i].shoreTurnDeg >= ctx.params->minShoreTurnDeg;
+  }
+}
+
+std::vector<WaterCompartment> coastCompartments(const DetectionContext &ctx, std::vector<FeatureLine> &walls,
+                                                WaterCompartmentSet &result)
+{
+  std::vector<CoastCand> candidates = selectCoastCandidates(detectCoastCandidates(ctx, walls, result), *ctx.params);
+  measureTurnsWithoutCoves(ctx, walls, candidates);
   std::vector<WaterCompartment> out;
   for (std::size_t i = 0; i < candidates.size(); ++i)
   {
@@ -1997,6 +2040,7 @@ void assignRelations(std::vector<WaterCompartment> &comps)
   const std::vector<CompartmentRegion> regions = regionsOf(comps);
   assignHierarchy(regions, comps);
   assignAdjacency(regions, comps);
+  describeSurroundings(regions, comps);
 }
 
 // Ids follow the geometry, not the order of the blocks in the input file.
@@ -2081,7 +2125,7 @@ void writeOneCompartment(std::ostream &out, const WaterCompartment &c)
       << static_cast<int>(c.evidence) << " " << c.parent << " " << c.areaM2 << " " << c.lengthM << " " << c.widthM
       << " " << c.indentDepthM << " " << c.elongation << " " << c.confidence << " " << static_cast<int>(c.interior)
       << " " << static_cast<int>(c.strength) << " " << c.shoreTurnDeg << " " << c.minWidthM << " " << c.maxWidthM << " "
-      << (c.divided ? 1 : 0) << "\n";
+      << (c.divided ? 1 : 0) << " " << c.insideReach << " " << c.baysAround << " " << c.widthShare << "\n";
   out << "RING " << c.id << " " << c.boundary.size() << "\n";
   for (const Point &p : c.boundary)
   {
@@ -2199,6 +2243,7 @@ WaterCompartmentSet detectWaterCompartments(const SparseChart &chart, const Wate
   const double spacing = measureSpacingM(chart, q);
   const double detail = chartExtentM(chart, q) / params.detailsPerExtent;
   WaterCompartmentSet result;
+  result.detailM = detail;
   if (!(spacing > 0.0) || !(detail > 0.0))
   {
     return result;
@@ -2211,9 +2256,7 @@ WaterCompartmentSet detectWaterCompartments(const SparseChart &chart, const Wate
   const LandQuery land(chart.land);
   const DepareEdges depare = indexDepareEdges(chart);
   const DetectionContext ctx{&chart, &q, spacing, detail, &hard, &params, &land, &depare};
-  std::vector<CoastCand> coast = detectCoastCandidates(ctx, walls, result);
-  coast = selectCoastCandidates(std::move(coast), params);
-  result.compartments = coastCompartments(ctx, walls, coast);
+  result.compartments = coastCompartments(ctx, walls, result);
   const Frame frame = evidenceFrame(chart, q);
   appendCorridorCompartments(ctx, frame, contours, result);
   appendReachCompartments(ctx, result);
@@ -2227,8 +2270,9 @@ WaterCompartmentSet detectWaterCompartments(const SparseChart &chart, const Wate
 void writeWaterCompartments(std::ostream &out, const WaterCompartmentSet &result)
 {
   out << "# leadline water compartments v4 (#119); integer grid coordinates, metre measures\n";
-  out << "SET compartments=" << result.compartments.size() << " junctions=" << result.junctions.size()
-      << " coastChains=" << result.coastChains << " noWaterSideEvidence=" << result.chainsWithoutWaterSideEvidence
+  out << "SET detailM=" << result.detailM << " compartments=" << result.compartments.size()
+      << " junctions=" << result.junctions.size() << " coastChains=" << result.coastChains
+      << " noWaterSideEvidence=" << result.chainsWithoutWaterSideEvidence
       << " rejectedCoastPairs=" << result.rejectedCoastPairs << " shallowCorridors=" << result.shallowCorridors
       << " withBarriers=" << result.compartmentsWithBarriers << " unusableReachRings=" << result.unusableReachRings
       << " unlinkedReachEnds=" << result.unlinkedReachEnds << " unchartedReaches=" << result.unchartedReaches

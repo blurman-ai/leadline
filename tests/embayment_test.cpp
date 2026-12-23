@@ -233,9 +233,12 @@ LL_TEST(embayment_small_bay_in_a_long_coast_is_found_at_any_density)
 
 LL_TEST(embayment_round_bay_keeps_its_class_at_any_density)
 {
-  // Two arcs behind a mouth 1200 wide: 300 deep is a bay, 180 deep a bend. The links are 25 to 200 long.
-  for (const auto &[depth, strength] :
-       {std::pair{300.0, CompartmentStrength::Marked}, {180.0, CompartmentStrength::Weak}})
+  // Parabolas behind a mouth 1200 wide. Their sides start with the slope 4 * depth / width, so at a depth of 300
+  // the tangents turn by 2 * 45 degrees between the very ends and by less over any window: a bend. At 450 they
+  // turn by 2 * 56 degrees, 103 over windows of 300. The links are 25 to 200 long.
+  for (const auto &[depth, strength] : {std::pair{450.0, CompartmentStrength::Marked},
+                                        {300.0, CompartmentStrength::Weak},
+                                        {180.0, CompartmentStrength::Weak}})
   {
     for (const std::int64_t link : {25, 50, 100, 200})
     {
@@ -295,7 +298,7 @@ LL_TEST(embayment_rejects_straight_and_gently_bending_coast)
 
 LL_TEST(embayment_gentle_bend_is_weak_and_a_wide_bay_with_real_sides_is_not)
 {
-  // One mouth 1200 wide in a straight coast, three shapes behind it. A flat arc is a bend of the coast; the
+  // One mouth 1200 wide in a straight coast, several shapes behind it. A flat arc is a bend of the coast; the
   // same depth with steep sides, or a deeper arc, is a bay. All of them stay in the output.
   const auto bayBehindMouth = [](const std::vector<Point> &shore)
   {
@@ -334,8 +337,9 @@ LL_TEST(embayment_gentle_bend_is_weak_and_a_wide_bay_with_real_sides_is_not)
   const WaterCompartment bend = bayBehindMouth(arc(180.0));
   CHECK(bend.strength == CompartmentStrength::Weak);
   CHECK(bend.evidence == CompartmentEvidence::EvidenceEmpty);
-  CHECK(bend.shoreTurnDeg > 60.0 && bend.shoreTurnDeg < 80.0);
-  const WaterCompartment deeper = bayBehindMouth(arc(300.0));
+  // The tangents at the mouth ends have the slope 4 * 180 / 1200 = 0.6, that is 31 degrees on either side.
+  CHECK(bend.shoreTurnDeg > 45.0 && bend.shoreTurnDeg < 62.0);
+  const WaterCompartment deeper = bayBehindMouth(arc(450.0));
   CHECK(deeper.strength == CompartmentStrength::Marked);
   std::vector<Point> steep{{400, 500}, {410, 560}, {420, 620}, {440, 670}};
   for (std::int64_t x = 490; x <= 1510; x += 51)
@@ -347,6 +351,67 @@ LL_TEST(embayment_gentle_bend_is_weak_and_a_wide_bay_with_real_sides_is_not)
   CHECK(wide.strength == CompartmentStrength::Marked);
   CHECK(wide.indentDepthM == bend.indentDepthM); // the ratio of depth to width cannot tell these two apart
   CHECK(wide.widthM == bend.widthM);
+}
+
+LL_TEST(embayment_deepest_point_near_one_end_does_not_make_a_bay)
+{
+  // The coast steps back by 200 over 100 and returns over 700: it turns by 63.4 + 15.9 degrees at the one corner,
+  // wherever that corner lies. A circle through the three points would turn by twice as much.
+  SparseChart chart;
+  const std::vector<Point> coast{{0, 500}, {400, 500}, {500, 700}, {1200, 500}, {2000, 500}};
+  std::vector<Point> ring = coast;
+  ring.insert(ring.end(), {{2000, 3000}, {0, 3000}, {0, 500}});
+  chart.walls.push_back({coast, WallType::Coastline, 0.0});
+  chart.land.push_back(LandArea{lineSegments(ring)});
+  const WaterCompartmentSet result = detectChecked(chart);
+  const WaterCompartment *bend = byMouth(result, {400, 500}, {1200, 500});
+  REQUIRE(bend != nullptr);
+  CHECK(bend->strength == CompartmentStrength::Weak);
+  CHECK(bend->shoreTurnDeg > 79.3 && bend->shoreTurnDeg < 79.5);
+}
+
+LL_TEST(embayment_step_in_a_straight_coast_does_not_make_a_bay)
+{
+  // A bend 60 deep over 1200 with a square step of 60 in the middle of its back. The step has sides at right
+  // angles to the coast, but they are far shorter than a side of a bay with this mouth.
+  const std::vector<Point> coast{{0, 500},    {400, 500},  {600, 560},  {980, 560},  {980, 620},
+                                 {1040, 620}, {1040, 560}, {1400, 560}, {1600, 500}, {2000, 500}};
+  std::vector<Point> ring = coast;
+  ring.insert(ring.end(), {{2000, 3000}, {0, 3000}, {0, 500}});
+  SparseChart chart;
+  chart.walls.push_back({coast, WallType::Coastline, 0.0});
+  chart.land.push_back(LandArea{lineSegments(ring)});
+  const WaterCompartmentSet result = detectChecked(chart);
+  const WaterCompartment *bend = byMouth(result, {400, 500}, {1600, 500});
+  const WaterCompartment *step = byMouth(result, {980, 560}, {1040, 560});
+  REQUIRE(bend != nullptr && step != nullptr);
+  CHECK(bend->strength == CompartmentStrength::Weak);
+  CHECK(step->strength == CompartmentStrength::Marked);
+  // Around the step lie the bend and the part of it from (400, 500) to the far corner of the step.
+  CHECK(step->baysAround == 2 && step->widthShare == 60.0 / std::hypot(640.0, 60.0));
+}
+
+LL_TEST(embayment_narrow_inlet_in_a_gentle_bend_does_not_mark_the_bend)
+{
+  // The same bend, 60 deep over 1200, with an inlet 60 wide and 400 deep. Its walls are longer than the shortest
+  // side of the bend (a quarter of 1200), but 60 of water is no room for a side of the bend: the inlet is a bay
+  // of its own, and the bend around it is what it is without the inlet.
+  const std::vector<Point> coast{{0, 500},    {400, 500},  {600, 560},  {980, 560},  {980, 960},
+                                 {1040, 960}, {1040, 560}, {1400, 560}, {1600, 500}, {2000, 500}};
+  std::vector<Point> ring = coast;
+  ring.insert(ring.end(), {{2000, 3000}, {0, 3000}, {0, 500}});
+  SparseChart chart;
+  chart.walls.push_back({coast, WallType::Coastline, 0.0});
+  chart.land.push_back(LandArea{lineSegments(ring)});
+  const WaterCompartmentSet result = detectChecked(chart);
+  const WaterCompartment *bend = byMouth(result, {400, 500}, {1600, 500});
+  const WaterCompartment *inlet = byMouth(result, {980, 560}, {1040, 560});
+  REQUIRE(bend != nullptr && inlet != nullptr);
+  CHECK(bend->strength == CompartmentStrength::Weak);
+  // The window of 300 takes in the slope, hypot(200, 60) = 208.8 long, and 91.2 of the straight back:
+  // twice atan(60 / (200 + 91.2)).
+  CHECK(bend->shoreTurnDeg > 23.2 && bend->shoreTurnDeg < 23.4);
+  CHECK(inlet->strength == CompartmentStrength::Marked);
 }
 
 LL_TEST(embayment_target_bay_is_marked)
@@ -529,6 +594,9 @@ LL_TEST(embayment_nests_a_cove_inside_a_bay)
   CHECK(cove->parent == bay->id);
   CHECK(bay->children == std::vector<int>{cove->id});
   CHECK(cove->headPoints[0].pos == (Point{500, 950}));
+  CHECK(cove->baysAround == 1 && cove->insideReach == -1);
+  CHECK(cove->widthShare == 0.125); // 100 of 800
+  CHECK(bay->baysAround == 0 && bay->widthShare == 0.0);
 }
 
 LL_TEST(embayment_finds_a_bay_on_an_island_from_any_start_vertex)

@@ -138,6 +138,7 @@ add_library(leadline_product
   src/geomorph/coast_headlands.cpp
   src/geomorph/embayment.cpp
   src/geomorph/ring_topology.cpp
+  src/geomorph/shore_turn.cpp
   src/geomorph/water_junction.cpp
   src/geomorph/water_mesh.cpp
   src/geomorph/water_reach.cpp

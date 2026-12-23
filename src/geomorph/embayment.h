@@ -164,7 +164,11 @@ struct WaterCompartment
   double elongation = 0.0;
   double confidence = 0.0; // uncalibrated shape score in [0, 1], not a probability
   CompartmentStrength strength = CompartmentStrength::Marked;
-  double shoreTurnDeg = 0.0;          // bays: how far the coast turns from one mouth end to the other
+  double shoreTurnDeg = 0.0;          // bays: from the steepest way into the land to the steepest way out of it,
+                                      // coves narrower than the shortest side of the bay closed
+  int insideReach = -1;               // bays: smallest reach between shores that contains the whole bay, or -1
+  int baysAround = 0;                 // bays: number of larger bays that contain the whole bay
+  double widthShare = 0.0;            // bays: mouth width over that of the narrowest bay around it; 0 without one
   double minWidthM = 0.0;             // reaches between shores: narrowest and widest cross-section
   double maxWidthM = 0.0;             //
   std::vector<CompartmentBank> banks; // corridors: the two opposite banks; empty for bays
@@ -207,6 +211,7 @@ struct WaterCompartmentParams
   double minPocketElongation = 1.2;
   double minCorridorElongation = 2.5;
   double minShoreTurnDeg = 90.0;  // below it the two shores of a bay face the sea, not each other
+  double sideWindowFrac = 0.25;   // a side of a bay is at least this part of the mouth width long
   double maxBankFlareDeg = 90.0;  // opposite banks open by less than this along the channel
   double minBranchArcRatio = 3.0; // shore behind a chord / chord; 3 is a pocket as deep as it is wide
   double minForkWidthRatio = 0.5; // a narrower branch is a side mouth and does not end the main reach
@@ -216,6 +221,7 @@ struct WaterCompartmentSet
 {
   std::vector<WaterCompartment> compartments;
   std::vector<WaterJunction> junctions;
+  double detailM = 0.0; // the length scale: nothing shallower or shorter than this counts
   int coastChains = 0;
   int chainsWithoutWaterSideEvidence = 0;
   int rejectedCoastPairs = 0;       // headland pairs refused by shape, closure contact or ring validity
