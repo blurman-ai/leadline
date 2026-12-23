@@ -1,9 +1,15 @@
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <sstream>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "chart_reader.h"
 #include "geomorph/embayment.h"
+#include "geomorph/ring_topology.h"
 #include "test_harness.h"
 
 using namespace leadline;
@@ -11,262 +17,517 @@ using namespace leadline;
 namespace
 {
 
-SparseChart fixtureChart(const char *relative)
+SparseChart fixtureChart(const std::string &relative)
 {
-  return readChart(std::string(LEADLINE_FIXTURES_DIR) + "/synthetic/regions/" + relative);
+  return readChart(std::string(LEADLINE_FIXTURES_DIR) + "/" + relative);
 }
 
-std::vector<Segment> ringSegments(const std::vector<Point> &ring)
+SparseChart regionChart(const std::string &name) { return fixtureChart("synthetic/regions/" + name); }
+
+std::vector<Segment> lineSegments(const std::vector<Point> &line)
 {
   std::vector<Segment> out;
-  for (std::size_t i = 0; i + 1 < ring.size(); ++i)
+  for (std::size_t i = 0; i + 1 < line.size(); ++i)
   {
-    out.push_back({ring[i], ring[i + 1]});
+    out.push_back({line[i], line[i + 1]});
   }
   return out;
 }
 
-std::vector<Point> bayCoast()
-{
-  return {{0, 500},   {100, 500}, {200, 500}, {300, 580}, {400, 720}, {500, 760},
-          {600, 720}, {700, 580}, {800, 500}, {900, 500}, {1000, 500}};
-}
-
-LandArea mainlandNorthOf(const std::vector<Point> &coast)
-{
-  std::vector<Point> ring{{0, 1000}, {1000, 1000}};
-  for (auto it = coast.rbegin(); it != coast.rend(); ++it)
-  {
-    ring.push_back(*it);
-  }
-  ring.push_back(ring.front());
-  return LandArea{ringSegments(ring)};
-}
-
-SparseChart bayChart() { return fixtureChart("evidence_empty_bay.chart"); }
-
-SparseChart straightCoastChart()
+// Coast from x=0 to x=1000 with land to the north of it.
+SparseChart northLandChart(const std::vector<Point> &coast)
 {
   SparseChart chart;
-  const std::vector<Point> coast{{0, 500}, {200, 500}, {400, 500}, {600, 500}, {800, 500}, {1000, 500}};
   chart.walls.push_back({coast, WallType::Coastline, 0.0});
-  chart.land.push_back(mainlandNorthOf(coast));
+  std::vector<Point> ring{{0, 1400}, {1000, 1400}};
+  ring.insert(ring.end(), coast.rbegin(), coast.rend());
+  ring.push_back(ring.front());
+  chart.land.push_back(LandArea{lineSegments(ring)});
   return chart;
 }
 
-void addContourLine(SparseChart &chart, double level, const std::vector<Point> &line)
+void addContour(SparseChart &chart, double level, const std::vector<Point> &line)
 {
-  Contour contour;
-  contour.level = level;
-  for (std::size_t i = 0; i + 1 < line.size(); ++i)
-  {
-    contour.segments.push_back({line[i], line[i + 1]});
-  }
-  chart.contours.push_back(contour);
+  chart.contours.push_back({level, lineSegments(line)});
 }
 
-std::vector<Point> verticalLine(int x, int y0, int y1, int step)
+void addSounding(SparseChart &chart, Point p, double depth)
+{
+  chart.soundings.push_back({p, depth, SoundingRole::Cartographic});
+}
+
+std::vector<Point> northLine(std::int64_t x)
 {
   std::vector<Point> out;
-  for (int y = y0; y <= y1; y += step)
+  for (std::int64_t y = 100; y <= 1100; y += 100)
   {
     out.push_back({x, y});
   }
   return out;
 }
 
-SparseChart corridorChart(bool farFrame)
+// Two 10 m isobaths that run from one edge of the charted extent to the other.
+SparseChart parallelIsobaths()
 {
   SparseChart chart;
-  addContourLine(chart, 10.0, verticalLine(100, 100, 1100, 100));
-  addContourLine(chart, 10.0, verticalLine(160, 100, 1100, 100));
-  if (farFrame)
+  addContour(chart, 10.0, northLine(100));
+  addContour(chart, 10.0, northLine(160));
+  return chart;
+}
+
+void addStripDepare(SparseChart &chart, std::int64_t x0, std::int64_t x1, std::pair<double, double> range)
+{
+  std::vector<Point> ring = northLine(x0);
+  const std::vector<Point> right = northLine(x1);
+  ring.insert(ring.end(), right.rbegin(), right.rend());
+  ring.push_back(ring.front());
+  chart.depare.push_back({range.first, range.second, lineSegments(ring)});
+}
+
+bool hasPoint(const std::vector<Point> &points, Point p)
+{
+  return std::find(points.begin(), points.end(), p) != points.end();
+}
+
+const WaterCompartment *byMouth(const WaterCompartmentSet &set, Point p, Point q)
+{
+  for (const WaterCompartment &c : set.compartments)
   {
-    chart.soundings.push_back({{-500, -500}, 12.0, SoundingRole::Cartographic});
-    chart.soundings.push_back({{700, 1500}, 12.0, SoundingRole::Cartographic});
+    if (c.closures.size() == 1 && ((c.closures[0].a.pos == p && c.closures[0].b.pos == q) ||
+                                   (c.closures[0].a.pos == q && c.closures[0].b.pos == p)))
+    {
+      return &c;
+    }
   }
+  return nullptr;
+}
+
+const Segment sourceEdge(const SparseChart &chart, const CompartmentBoundarySegment &part, int edge)
+{
+  const std::size_t e = static_cast<std::size_t>(edge);
+  const std::size_t o = static_cast<std::size_t>(part.objectIndex);
+  Segment s = part.source == CompartmentBoundarySource::Contour
+                  ? chart.contours.at(o).segments.at(e)
+                  : Segment{chart.walls.at(o).line.at(e), chart.walls.at(o).line.at(e + 1)};
+  if (part.reversed)
+  {
+    std::swap(s.a, s.b);
+  }
+  return s;
+}
+
+// Rebuild the ring only from the provenance records and the original chart objects.
+std::vector<Segment> ringFromProvenance(const SparseChart &chart, const WaterCompartment &c)
+{
+  std::vector<Segment> out;
+  std::size_t closure = 0;
+  for (const CompartmentBoundarySegment &part : c.boundarySegments)
+  {
+    if (part.objectIndex < 0)
+    {
+      ++closure;
+      continue;
+    }
+    for (int k = 0; k <= part.edgeEnd - part.edgeBegin; ++k)
+    {
+      out.push_back(sourceEdge(chart, part, part.reversed ? part.edgeEnd - k : part.edgeBegin + k));
+    }
+  }
+  CHECK(closure == c.closures.size());
+  return out;
+}
+
+// Geometry every compartment must satisfy, whatever the detector decided.
+void checkInvariants(const SparseChart &chart, const WaterCompartmentSet &set)
+{
+  for (const WaterCompartment &c : set.compartments)
+  {
+    CHECK(ringIsSimple(c.boundary));
+    CHECK(ringTwiceArea(c.boundary) > 0);
+    // Every non-closure ring edge is an original chart edge, in ring order.
+    const std::vector<Segment> charted = ringFromProvenance(chart, c);
+    CHECK(charted.size() + c.closures.size() == c.boundary.size());
+    std::size_t matched = 0;
+    for (std::size_t i = 0; i < c.boundary.size() && matched < charted.size(); ++i)
+    {
+      matched += charted[matched].a == c.boundary[i] && charted[matched].b == c.boundary[(i + 1) % c.boundary.size()];
+    }
+    CHECK(matched == charted.size());
+    const RingRegion region(c.boundary);
+    for (const CompartmentHole &h : c.holes)
+    {
+      CHECK(region.contains(h.ring));
+    }
+    for (const LandArea &land : chart.land)
+    {
+      for (const Segment &s : land.boundary)
+      {
+        const bool inHole = std::any_of(c.holes.begin(), c.holes.end(),
+                                        [&](const CompartmentHole &h) { return !RingRegion(h.ring).left(s.a, s.b); });
+        CHECK(inHole || !region.entered(s.a, s.b));
+      }
+    }
+    CHECK(c.parent < 0 ||
+          RingRegion(set.compartments[static_cast<std::size_t>(c.parent)].boundary).contains(c.boundary));
+  }
+}
+
+WaterCompartmentSet detectChecked(const SparseChart &chart)
+{
+  const WaterCompartmentSet set = detectWaterCompartments(chart);
+  checkInvariants(chart, set);
+  return set;
+}
+
+std::string exported(const WaterCompartmentSet &set)
+{
+  std::ostringstream out;
+  writeWaterCompartments(out, set);
+  return out.str();
+}
+
+// Split every side into links of about 50 m; the corner coordinates divide evenly.
+std::vector<Point> densified(const std::vector<Point> &corners, std::int64_t links)
+{
+  std::vector<Point> out;
+  for (std::size_t i = 0; i < corners.size(); ++i)
+  {
+    const Point a = corners[i];
+    const Point b = corners[(i + 1) % corners.size()];
+    for (std::int64_t k = 0; k < links; ++k)
+    {
+      out.push_back({a.x + (b.x - a.x) * k / links, a.y + (b.y - a.y) * k / links});
+    }
+  }
+  return out;
+}
+
+const std::vector<Point> &islandCoast()
+{
+  // A square island with one deep notch in its eastern side; clockwise, so the water is on the left.
+  static const std::vector<Point> coast =
+      densified({{0, 0}, {0, 1000}, {1000, 1000}, {1000, 660}, {600, 500}, {1000, 340}, {1000, 0}}, 8);
+  return coast;
+}
+
+SparseChart islandChart(std::size_t firstVertex, bool reversed)
+{
+  std::vector<Point> line = islandCoast();
+  std::rotate(line.begin(), line.begin() + static_cast<std::ptrdiff_t>(firstVertex), line.end());
+  line.push_back(line.front());
+  if (reversed)
+  {
+    std::reverse(line.begin(), line.end());
+  }
+  SparseChart chart;
+  chart.walls.push_back({line, WallType::Coastline, 0.0});
+  chart.land.push_back(LandArea{lineSegments(line)});
   return chart;
 }
 
 } // namespace
 
-LL_TEST(embayment_detects_evidence_empty_bay)
+LL_TEST(embayment_finds_the_evidence_empty_bay_between_its_corners)
 {
-  const SparseChart chart = bayChart();
-  const WaterCompartmentSet result = detectWaterCompartments(chart);
-  std::fprintf(stderr, "  bay candidates=%zu coastChains=%d noEvidence=%d rejected=%d\n", result.compartments.size(),
-               result.coastChains, result.chainsWithoutWaterSideEvidence, result.rejectedClosureCrossings);
+  const WaterCompartmentSet result = detectChecked(regionChart("evidence_empty_bay.chart"));
   REQUIRE(result.compartments.size() == 1);
   const WaterCompartment &bay = result.compartments.front();
+  CHECK(byMouth(result, {200, 500}, {800, 500}) == &bay);
   CHECK(bay.kind == WaterCompartmentKind::Embayment);
-  CHECK(bay.mechanism == CompartmentMechanism::CoastlineBend);
   CHECK(bay.evidence == CompartmentEvidence::EvidenceEmpty);
-  CHECK(bay.closures.size() == 1);
-  CHECK(bay.basePoints.size() == 2);
   REQUIRE(bay.headPoints.size() == 1);
-  CHECK(bay.headPoints.front().pos.x == 500);
-  CHECK(bay.headPoints.front().pos.y == 760);
-  CHECK(bay.widthM > 590.0 && bay.widthM < 610.0);
-  CHECK(bay.indentDepthM > 250.0 && bay.indentDepthM < 270.0);
-  CHECK(bay.areaM2 > 80000.0);
-  CHECK(!bay.boundarySegments.empty());
-  CHECK(bay.boundarySegments.back().source == CompartmentBoundarySource::MouthClosure);
+  CHECK(bay.headPoints.front().pos == (Point{500, 760}));
+  CHECK(bay.closures.front().mouth);
+  CHECK(bay.widthM == 600.0);
+  CHECK(bay.indentDepthM == 260.0);
+  CHECK(bay.areaM2 == 86000.0); // trapezoids 100*(80/2 + 150 + 240) on each side of the axis
 }
 
-LL_TEST(embayment_rejects_straight_coast)
+LL_TEST(embayment_does_not_depend_on_how_the_coast_was_digitized)
 {
-  const WaterCompartmentSet result = detectWaterCompartments(straightCoastChart());
+  SparseChart chart = regionChart("evidence_empty_bay.chart");
+  const WaterCompartmentSet forward = detectChecked(chart);
+  std::reverse(chart.walls[0].line.begin(), chart.walls[0].line.end());
+  const WaterCompartmentSet backward = detectChecked(chart);
+  REQUIRE(forward.compartments.size() == 1 && backward.compartments.size() == 1);
+  CHECK(forward.compartments[0].boundary == backward.compartments[0].boundary);
+  CHECK(forward.compartments[0].headPoints[0].pos == backward.compartments[0].headPoints[0].pos);
+  CHECK(forward.compartments[0].boundarySegments[0].reversed != backward.compartments[0].boundarySegments[0].reversed);
+}
+
+LL_TEST(embayment_flat_bay_head_is_represented_by_its_middle)
+{
+  const WaterCompartmentSet result = detectChecked(northLandChart({{0, 500},
+                                                                   {100, 500},
+                                                                   {200, 500},
+                                                                   {300, 500},
+                                                                   {300, 600},
+                                                                   {300, 700},
+                                                                   {400, 700},
+                                                                   {500, 700},
+                                                                   {600, 700},
+                                                                   {700, 700},
+                                                                   {700, 600},
+                                                                   {700, 500},
+                                                                   {800, 500},
+                                                                   {900, 500},
+                                                                   {1000, 500}}));
+  const WaterCompartment *dock = byMouth(result, {300, 500}, {700, 500});
+  REQUIRE(dock != nullptr);
+  REQUIRE(dock->headPoints.size() == 1);
+  CHECK(dock->headPoints.front().pos == (Point{500, 700}));
+}
+
+LL_TEST(embayment_rejects_straight_and_gently_bending_coast)
+{
+  CHECK(detectChecked(northLandChart({{0, 500}, {200, 500}, {400, 500}, {600, 500}, {800, 500}, {1000, 500}}))
+            .compartments.empty());
+  // One bend of the whole coast, and a landward convex coast: neither has a second headland.
+  CHECK(detectChecked(northLandChart({{0, 500}, {200, 500}, {400, 520}, {600, 560}, {800, 620}, {1000, 700}}))
+            .compartments.empty());
+  CHECK(detectChecked(northLandChart({{0, 700}, {200, 560}, {400, 500}, {600, 500}, {800, 560}, {1000, 700}}))
+            .compartments.empty());
+}
+
+LL_TEST(embayment_evidence_class_follows_what_lies_inside)
+{
+  SparseChart chart = regionChart("evidence_empty_bay.chart");
+  addSounding(chart, {500, 300}, 9.0);
+  addContour(chart, 10.0, {{100, 200}, {900, 200}});
+  REQUIRE(detectChecked(chart).compartments.size() == 1);
+  CHECK(detectChecked(chart).compartments[0].evidence == CompartmentEvidence::EvidenceEmpty);
+  SparseChart sounded = chart;
+  addSounding(sounded, {500, 550}, 4.0);
+  CHECK(detectChecked(sounded).compartments[0].evidence == CompartmentEvidence::SoundingsOnly);
+  // One charted link from shore to shore: both endpoints are on the boundary, the line is not.
+  addContour(chart, 2.0, {{300, 580}, {700, 580}});
+  CHECK(detectChecked(chart).compartments[0].evidence == CompartmentEvidence::ContourEvidence);
+}
+
+LL_TEST(embayment_reports_each_island_once)
+{
+  SparseChart chart = regionChart("evidence_empty_bay.chart");
+  const std::vector<Point> island{{470, 530}, {530, 530}, {530, 600}, {470, 600}, {470, 530}};
+  LandArea withLake{lineSegments(island)};
+  const std::vector<Segment> lake = lineSegments({{490, 550}, {510, 550}, {500, 570}, {490, 550}});
+  withLake.boundary.insert(withLake.boundary.end(), lake.begin(), lake.end());
+  chart.land.push_back(withLake);
+  chart.walls.push_back({{island.rbegin(), island.rend()}, WallType::Coastline, 0.0}); // the same shore again
+  chart.land.push_back(LandArea{lineSegments({{480, 300}, {520, 300}, {500, 340}, {480, 300}})}); // outside
+  const WaterCompartmentSet result = detectChecked(chart);
+  const WaterCompartment *bay = byMouth(result, {200, 500}, {800, 500});
+  REQUIRE(bay != nullptr);
+  REQUIRE(bay->holes.size() == 1);
+  CHECK(bay->holes[0].source == CompartmentBoundarySource::LandArea);
+  CHECK(bay->holes[0].ring.size() == 4);
+  CHECK(hasPoint(bay->holes[0].ring, {530, 600}));
+}
+
+LL_TEST(embayment_mouth_never_touches_an_island)
+{
+  SparseChart across = regionChart("evidence_empty_bay.chart");
+  across.land.push_back(LandArea{lineSegments({{480, 480}, {520, 480}, {520, 520}, {480, 520}, {480, 480}})});
+  CHECK(byMouth(detectChecked(across), {200, 500}, {800, 500}) == nullptr);
+  SparseChart atVertex = regionChart("evidence_empty_bay.chart");
+  atVertex.land.push_back(LandArea{lineSegments({{480, 500}, {500, 480}, {520, 500}, {500, 520}, {480, 500}})});
+  CHECK(byMouth(detectChecked(atVertex), {200, 500}, {800, 500}) == nullptr);
+}
+
+LL_TEST(embayment_drops_a_bay_with_unexplained_land_inside)
+{
+  // Land attached to the bay shore is neither boundary nor island: the water region is undefined.
+  SparseChart chart = regionChart("evidence_empty_bay.chart");
+  chart.land.push_back(LandArea{lineSegments({{500, 760}, {480, 650}, {520, 650}, {500, 760}})});
+  const WaterCompartmentSet result = detectChecked(chart);
   CHECK(result.compartments.empty());
+  CHECK(result.unresolvedHardLines == 1);
 }
 
-LL_TEST(embayment_reports_sparse_soundings_as_evidence_class)
+LL_TEST(embayment_forked_inlet_has_two_arms_that_meet_at_the_spur)
 {
-  SparseChart chart = bayChart();
-  chart.soundings.push_back({{500, 550}, 4.0, SoundingRole::Cartographic});
-  const WaterCompartmentSet result = detectWaterCompartments(chart);
-  REQUIRE(result.compartments.size() == 1);
-  CHECK(result.compartments.front().evidence == CompartmentEvidence::SoundingsOnly);
+  const WaterCompartmentSet result = detectChecked(regionChart("forked_inlet_geometry.chart"));
+  const Point leftTip{280, 850};
+  const Point rightTip{520, 850};
+  const WaterCompartment *root = byMouth(result, {200, 500}, {800, 500});
+  const WaterCompartment *leftArm = byMouth(result, {300, 700}, {400, 700});
+  const WaterCompartment *rightArm = byMouth(result, {400, 700}, {500, 700});
+  REQUIRE(root != nullptr && leftArm != nullptr && rightArm != nullptr);
+  CHECK(root->parent == -1);
+  CHECK(root->headPoints.size() == 2); // both tips are equally far from the mouth
+  REQUIRE(leftArm->headPoints.size() == 1 && rightArm->headPoints.size() == 1);
+  CHECK(leftArm->headPoints[0].pos == leftTip);
+  CHECK(rightArm->headPoints[0].pos == rightTip);
+  CHECK(leftArm->parent == rightArm->parent);
+  CHECK(leftArm->adjacent == std::vector<int>{rightArm->id});
+  CHECK(rightArm->adjacent == std::vector<int>{leftArm->id});
+  for (const WaterCompartment &c : result.compartments)
+  {
+    CHECK(RingRegion(root->boundary).contains(c.boundary));
+    // No compartment mixes the spur with the outer mouth: such a chord cuts across the trunk.
+    CHECK(byMouth(result, {200, 500}, {400, 700}) == nullptr);
+    for (const CompartmentPoint &head : c.headPoints)
+    {
+      CHECK(head.pos == leftTip || head.pos == rightTip);
+    }
+  }
 }
 
-LL_TEST(embayment_preserves_island_hole)
+LL_TEST(embayment_nests_a_cove_inside_a_bay)
 {
-  SparseChart chart = bayChart();
-  const std::vector<Point> island{{470, 530}, {530, 530}, {530, 570}, {470, 570}, {470, 530}};
-  chart.land.push_back(LandArea{ringSegments(island)});
-  const WaterCompartmentSet result = detectWaterCompartments(chart);
-  REQUIRE(result.compartments.size() == 1);
-  REQUIRE(result.compartments.front().holes.size() == 1);
-  CHECK(result.compartments.front().holes.front().source == CompartmentBoundarySource::LandArea);
-  CHECK(result.compartments.front().holes.front().ring.size() == 4);
+  // Bay 100..900 with one cove 450..550 in its back wall.
+  const WaterCompartmentSet result = detectChecked(northLandChart(
+      {{0, 500},   {50, 500},  {100, 500}, {150, 600}, {200, 700}, {250, 800}, {300, 800}, {350, 800}, {400, 800},
+       {450, 800}, {450, 850}, {450, 900}, {500, 950}, {550, 900}, {550, 850}, {550, 800}, {600, 800}, {650, 800},
+       {700, 800}, {750, 800}, {800, 700}, {850, 600}, {900, 500}, {950, 500}, {1000, 500}}));
+  const WaterCompartment *bay = byMouth(result, {100, 500}, {900, 500});
+  const WaterCompartment *cove = byMouth(result, {450, 800}, {550, 800});
+  REQUIRE(bay != nullptr && cove != nullptr);
+  CHECK(cove->parent == bay->id);
+  CHECK(bay->children == std::vector<int>{cove->id});
+  CHECK(cove->headPoints[0].pos == (Point{500, 950}));
 }
 
-LL_TEST(embayment_detects_same_level_contour_corridor)
+LL_TEST(embayment_finds_a_bay_on_an_island_from_any_start_vertex)
 {
-  const SparseChart chart = corridorChart(true);
-  const WaterCompartmentSet result = detectWaterCompartments(chart);
-  std::fprintf(stderr, "  corridor candidates=%zu contourLines=%d\n", result.compartments.size(), result.contourLines);
+  for (std::size_t first = 0; first < islandCoast().size(); first += 5)
+  {
+    for (const bool reversed : {false, true})
+    {
+      const WaterCompartmentSet result = detectChecked(islandChart(first, reversed));
+      const WaterCompartment *notch = byMouth(result, {1000, 660}, {1000, 340});
+      CHECK(result.compartments.size() == 1);
+      REQUIRE(notch != nullptr);
+      CHECK(notch->headPoints[0].pos == (Point{600, 500}));
+      CHECK(notch->areaM2 == 64000.0);
+    }
+  }
+}
+
+LL_TEST(embayment_corridor_between_parallel_isobaths)
+{
+  const WaterCompartmentSet result = detectChecked(regionChart("contour_corridor_geometry.chart"));
   REQUIRE(result.compartments.size() == 1);
   const WaterCompartment &corridor = result.compartments.front();
   CHECK(corridor.kind == WaterCompartmentKind::OpenCorridor);
-  CHECK(corridor.mechanism == CompartmentMechanism::ContourCorridor);
+  CHECK(corridor.interior == CorridorInterior::Unknown);
+  CHECK(corridor.evidence == CompartmentEvidence::EvidenceEmpty);
   CHECK(corridor.closures.size() == 2);
-  CHECK(corridor.basePoints.size() == 4);
-  CHECK(corridor.widthM > 55.0 && corridor.widthM < 65.0);
-  CHECK(corridor.lengthM > 995.0 && corridor.lengthM < 1005.0);
-  CHECK(corridor.elongation > 5.0);
+  CHECK(!corridor.closures[0].mouth && !corridor.closures[1].mouth);
+  CHECK(corridor.headPoints.empty());
+  CHECK(corridor.widthM == 60.0);
+  CHECK(corridor.lengthM == 1000.0);
+  CHECK(corridor.areaM2 == 60000.0);
 }
 
-LL_TEST(embayment_rejects_frame_spanning_parallel_shelf)
+LL_TEST(embayment_corridor_reaching_the_chart_edge_needs_depth_evidence)
 {
-  const SparseChart chart = corridorChart(false);
-  const WaterCompartmentSet result = detectWaterCompartments(chart);
-  CHECK(result.compartments.empty());
+  CHECK(detectChecked(parallelIsobaths()).compartments.empty()); // shelf or channel: undecidable
+
+  SparseChart channel = parallelIsobaths();
+  addStripDepare(channel, 100, 160, {10.0, 15.0});
+  const WaterCompartmentSet byArea = detectChecked(channel);
+  REQUIRE(byArea.compartments.size() == 1);
+  CHECK(byArea.compartments[0].interior == CorridorInterior::Deeper);
+
+  SparseChart sounded = parallelIsobaths();
+  addSounding(sounded, {130, 600}, 12.0);
+  REQUIRE(detectChecked(sounded).compartments.size() == 1);
+  CHECK(detectChecked(sounded).compartments[0].interior == CorridorInterior::Deeper);
 }
 
-LL_TEST(embayment_marks_contour_evidence_inside_bay)
+LL_TEST(embayment_ridge_between_equal_isobaths_is_not_a_corridor)
 {
-  SparseChart chart = bayChart();
-  Contour contour;
-  contour.level = 5.0;
-  contour.segments.push_back({{490, 550}, {510, 550}});
-  chart.contours.push_back(contour);
-  const WaterCompartmentSet result = detectWaterCompartments(chart);
-  REQUIRE(result.compartments.size() == 1);
-  CHECK(result.compartments.front().evidence == CompartmentEvidence::ContourEvidence);
+  SparseChart ridge = regionChart("contour_corridor_geometry.chart");
+  addSounding(ridge, {130, 600}, 7.0);
+  const WaterCompartmentSet bySounding = detectChecked(ridge);
+  CHECK(bySounding.compartments.empty());
+  CHECK(bySounding.shallowCorridors == 1);
+
+  // The areas outside the banks are deep; only the side of the shared edge tells them from a channel.
+  SparseChart areas = parallelIsobaths();
+  addStripDepare(areas, 40, 100, {10.0, 20.0});
+  addStripDepare(areas, 100, 160, {5.0, 10.0});
+  addStripDepare(areas, 160, 220, {10.0, 20.0});
+  CHECK(detectChecked(areas).compartments.empty());
 }
 
-LL_TEST(embayment_rejects_closed_contour_rings)
+LL_TEST(embayment_corridor_banks_are_consecutive_lines)
 {
+  // Channel, ridge, channel: the outermost pair and the middle pair are not corridors.
   SparseChart chart;
-  const std::vector<Point> ringA{{100, 100}, {200, 100}, {200, 200}, {100, 200}, {100, 100}};
-  const std::vector<Point> ringB{{260, 100}, {360, 100}, {360, 200}, {260, 200}, {260, 100}};
-  addContourLine(chart, 10.0, ringA);
-  addContourLine(chart, 10.0, ringB);
-  const WaterCompartmentSet result = detectWaterCompartments(chart);
-  CHECK(result.compartments.empty());
-}
-
-LL_TEST(embayment_rejects_mouth_closure_crossing_island)
-{
-  SparseChart chart = bayChart();
-  const std::vector<Point> blocker{{480, 480}, {520, 480}, {520, 520}, {480, 520}, {480, 480}};
-  chart.land.push_back(LandArea{ringSegments(blocker)});
-  const WaterCompartmentSet result = detectWaterCompartments(chart);
-  CHECK(result.compartments.empty());
-}
-
-LL_TEST(embayment_rejects_vertex_crossing_of_closed_hole)
-{
-  SparseChart chart = bayChart();
-  const std::vector<Point> diamond{{480, 500}, {500, 480}, {520, 500}, {500, 520}, {480, 500}};
-  chart.land.push_back(LandArea{ringSegments(diamond)});
-  const WaterCompartmentSet result = detectWaterCompartments(chart);
-  CHECK(result.compartments.empty());
-}
-
-LL_TEST(embayment_recovers_forked_inlet_scale_hierarchy)
-{
-  const SparseChart chart = fixtureChart("forked_inlet_geometry.chart");
-  const WaterCompartmentSet result = detectWaterCompartments(chart);
-  REQUIRE(result.compartments.size() == 4);
-  int root = -1;
-  double largest = 0.0;
-  for (const WaterCompartment &comp : result.compartments)
+  for (const std::int64_t x : {100, 160, 220, 280})
   {
-    if (comp.parent < 0 && comp.areaM2 > largest)
-    {
-      root = comp.id;
-      largest = comp.areaM2;
-    }
+    addContour(chart, 10.0, northLine(x));
   }
-  REQUIRE(root >= 0);
-  CHECK(result.compartments[static_cast<std::size_t>(root)].children.size() == 2);
-  int leafBranches = 0;
-  int grandchildren = 0;
-  for (const WaterCompartment &comp : result.compartments)
+  addStripDepare(chart, 100, 160, {10.0, 20.0});
+  addStripDepare(chart, 160, 220, {5.0, 10.0});
+  addStripDepare(chart, 220, 280, {10.0, 20.0});
+  const WaterCompartmentSet result = detectChecked(chart);
+  REQUIRE(result.compartments.size() == 2);
+  for (const WaterCompartment &c : result.compartments)
   {
-    if (comp.children.empty() && comp.areaM2 < 10000.0)
-    {
-      ++leafBranches;
-    }
-    if (comp.parent >= 0 && comp.parent != root)
-    {
-      ++grandchildren;
-    }
+    CHECK(c.widthM == 60.0);
+    CHECK(!RingRegion(c.boundary).entered({190, 100}, {190, 1100}));
   }
-  CHECK(leafBranches == 2);
-  CHECK(grandchildren == 1);
 }
 
-LL_TEST(embayment_region_fixtures_reject_flat_slope_and_closed_pit)
+LL_TEST(embayment_trapezoid_channel_is_a_corridor_between_its_foot_isobaths)
 {
-  CHECK(detectWaterCompartments(fixtureChart("flat_shelf.chart")).compartments.empty());
-  CHECK(detectWaterCompartments(fixtureChart("linear_slope_stripes.chart")).compartments.empty());
-  CHECK(detectWaterCompartments(fixtureChart("pit_in_shelf.chart")).compartments.empty());
+  const WaterCompartmentSet result = detectChecked(regionChart("trapezoid_channel.chart"));
+  REQUIRE(!result.compartments.empty());
+  for (const WaterCompartment &c : result.compartments)
+  {
+    CHECK(c.kind == WaterCompartmentKind::OpenCorridor);
+    CHECK(c.interior == CorridorInterior::Deeper);
+    CHECK(RingRegion(c.boundary).side({60000, 50000}) == RingSide::Inside); // the channel axis
+  }
 }
 
-LL_TEST(embayment_export_is_deterministic_and_carries_provenance)
+LL_TEST(embayment_negative_scenes_stay_empty)
 {
-  const SparseChart chart = bayChart();
-  const WaterCompartmentSet result = detectWaterCompartments(chart);
-  std::ostringstream first;
-  std::ostringstream second;
-  writeWaterCompartments(first, result);
-  writeWaterCompartments(second, result);
-  CHECK(first.str() == second.str());
-  CHECK(first.str().find("COMPARTMENT 0 ") != std::string::npos);
-  CHECK(first.str().find("BOUNDARY 0 0 0 ") != std::string::npos);
-  CHECK(first.str().find("CLOSURE 0 1 ") != std::string::npos);
-  CHECK(first.str().find("POINT 0 2 ") != std::string::npos);
+  for (const char *name : {"flat_shelf.chart", "linear_slope_stripes.chart", "pit_in_shelf.chart", "curved_basin.chart",
+                           "bank_on_slope.chart"})
+  {
+    CHECK(detectChecked(regionChart(name)).compartments.empty());
+  }
+  // Two closed pits side by side are not the banks of a channel.
+  SparseChart pits;
+  addContour(pits, 10.0, {{100, 100}, {200, 100}, {200, 200}, {100, 200}, {100, 100}});
+  addContour(pits, 10.0, {{260, 100}, {360, 100}, {360, 200}, {260, 200}, {260, 100}});
+  addSounding(pits, {150, 150}, 14.0);
+  CHECK(detectChecked(pits).compartments.empty());
 }
 
-LL_TEST(embayment_rejects_small_wall_base_pocket)
+LL_TEST(embayment_flat_pocket_at_a_wall_base_is_not_a_compartment)
 {
-  SparseChart chart;
-  const std::vector<Point> coast{{0, 500},   {200, 500}, {250, 500}, {250, 450},
-                                 {300, 450}, {300, 500}, {500, 500}, {1000, 500}};
-  chart.walls.push_back({coast, WallType::Coastline, 0.0});
-  chart.land.push_back(mainlandNorthOf(coast));
-  const WaterCompartmentSet result = detectWaterCompartments(chart);
-  CHECK(result.compartments.empty());
+  // A straight quay with an isobath that leaves the wall foot and returns to it, and a second isobath
+  // that runs along the quay: flat water against a wall, but no indentation and no opposite bank.
+  std::vector<Point> quay;
+  for (std::int64_t x = 0; x <= 1000; x += 100)
+  {
+    quay.push_back({x, 500});
+  }
+  SparseChart chart = northLandChart(quay);
+  chart.walls[0].type = WallType::Quay;
+  addContour(chart, 5.0, {{300, 500}, {350, 440}, {450, 420}, {550, 420}, {650, 440}, {700, 500}});
+  addContour(chart, 10.0, {{0, 380}, {200, 380}, {400, 380}, {600, 380}, {800, 380}, {1000, 380}});
+  addSounding(chart, {500, 460}, 4.0);
+  CHECK(detectChecked(chart).compartments.empty());
+}
+
+LL_TEST(embayment_real_enc_fixtures_keep_the_invariants)
+{
+  // The cut-outs hold short shoreline pieces and one-sided contours: nothing there is a compartment.
+  CHECK(detectChecked(fixtureChart("real/enc_us5ny1cm_sub.chart")).compartments.empty());
+  CHECK(detectChecked(fixtureChart("real/enc_us5ny1cm_wall_sub.chart")).compartments.empty());
+}
+
+LL_TEST(embayment_export_repeats_and_lists_every_record)
+{
+  const SparseChart chart = regionChart("forked_inlet_geometry.chart");
+  const std::string first = exported(detectWaterCompartments(chart));
+  CHECK(first == exported(detectWaterCompartments(chart)));
+  CHECK(first.find("\nCLOSURE 0 1 800 500 200 500\n") != std::string::npos);
+  CHECK(first.find("\nBOUNDARY 0 0 0 ") != std::string::npos);
+  CHECK(first.find("\nRELATIONS 0 children ") != std::string::npos);
 }

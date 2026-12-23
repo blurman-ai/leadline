@@ -45,7 +45,7 @@ int main(int argc, char **argv)
   std::ofstream out(outPath);
   writeWaterCompartments(out, result);
   const double ms = std::chrono::duration<double, std::milli>(t1 - t0).count();
-  std::fprintf(stderr, "TIMING total_ms=%.0f compartments=%zu coastChains=%d contourLines=%d rejectedPairs=%d\n", ms,
-               result.compartments.size(), result.coastChains, result.contourLines, result.rejectedClosureCrossings);
+  std::fprintf(stderr, "TIMING total_ms=%.0f compartments=%zu coastChains=%d contourLines=%d rejectedCoastPairs=%d shallowCorridors=%d\n", ms,
+               result.compartments.size(), result.coastChains, result.contourLines, result.rejectedCoastPairs, result.shallowCorridors);
   return 0;
 }

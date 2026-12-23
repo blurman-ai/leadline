@@ -18,7 +18,6 @@ enum class WaterCompartmentKind : std::uint8_t
   Embayment = 0,
   OpenCorridor = 1,
   FlatPocket = 2,
-  JunctionNetwork = 3,
 };
 
 // Independent candidate mechanisms. They stay separable so a bad hybrid is not baked into production.
@@ -44,9 +43,17 @@ enum class CompartmentBoundarySource : std::uint8_t
   LandArea = 1,
   QuayWall = 2,
   Contour = 3,
-  Depare = 4,
-  MouthClosure = 5,
-  OpenClosure = 6,
+  MouthClosure = 4,
+  OpenClosure = 5,
+};
+
+// Side of the bank level on which the chart puts the water between two corridor banks. A pair of equal
+// isobaths bounds a ridge as readily as a channel, so a contradicted pair is dropped, not reported.
+enum class CorridorInterior : std::uint8_t
+{
+  Unknown = 0,
+  Deeper = 1,
+  Shallower = 2,
 };
 
 enum class CompartmentPointRole : std::uint8_t
@@ -62,7 +69,7 @@ struct CompartmentPoint
   Point pos;
   CompartmentBoundarySource source = CompartmentBoundarySource::Coastline;
   int objectIndex = -1;
-  int vertexIndex = -1;
+  int vertexIndex = -1; // walls: vertex of Wall::line; contours: an original segment ending at pos
   CompartmentPointRole role = CompartmentPointRole::Base;
 };
 
@@ -101,26 +108,27 @@ struct WaterCompartment
   std::vector<CompartmentBoundarySegment> boundarySegments; // ordered around boundary
   std::vector<CompartmentClosure> closures;                 // mouth for bays, both open ends for corridors
   std::vector<CompartmentPoint> basePoints;                 // boundary split/base points for #118
-  std::vector<CompartmentPoint> headPoints;                 // farthest-inland hypotheses (usually one)
+  std::vector<CompartmentPoint> headPoints;                 // farthest landward of the mouth; exact ties kept
   std::vector<CompartmentHole> holes;
-  int parent = -1;
+  CorridorInterior interior = CorridorInterior::Unknown; // corridors only; bays stay Unknown
+  int parent = -1;                                       // smallest compartment that contains this one
   std::vector<int> children;
-  std::vector<int> adjacent;
+  std::vector<int> adjacent; // siblings that share boundary; two arms of a fork meet at the spur
   double areaM2 = 0.0;
-  double lengthM = 0.0;      // coast arc length for bays, bank length for corridors
+  double lengthM = 0.0;      // mouth midpoint to head for bays, bank length for corridors
   double widthM = 0.0;       // mouth width for bays, mean end separation for corridors
   double indentDepthM = 0.0; // geometric inward extent normal to the mouth; never a water depth
   double elongation = 0.0;
-  double confidence = 0.0;
+  double confidence = 0.0; // uncalibrated shape score in [0, 1], not a probability
 };
 
+// Dimensionless ratios and angles only; every length is a multiple of the chart's median link spacing.
 struct WaterCompartmentParams
 {
   double turnWindowLinks = 4.0;
   double minHeadlandTurnDeg = 15.0;
   double minIndentDepthLinks = 2.0;
   double minIndentDepthFrac = 0.08;
-  double overlapSuppressFrac = 0.5;
   double nestedWidthRatio = 1.8;
   double maxOppositeBulgeFrac = 0.35;
   double minCorridorLengthLinks = 8.0;
@@ -133,7 +141,9 @@ struct WaterCompartmentSet
   std::vector<WaterCompartment> compartments;
   int coastChains = 0;
   int chainsWithoutWaterSideEvidence = 0;
-  int rejectedClosureCrossings = 0;
+  int rejectedCoastPairs = 0;  // headland pairs refused by shape, closure contact or ring validity
+  int shallowCorridors = 0;    // isobath pairs whose interior the chart shows shallower than the banks
+  int unresolvedHardLines = 0; // candidates dropped because a hard line inside is not a closed island
   int contourLines = 0;
 };
 
