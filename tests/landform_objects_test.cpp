@@ -108,9 +108,11 @@ bool pointInFaces(const TinField &tin, const std::vector<int> &faces, Point p)
 
 void printSet(const char *name, const LandformObjectSet &set)
 {
-  std::fprintf(stderr, "  %s: objects=%zu bank=%d pit=%d unknown=%d anchored=%d cand=%d amb=%d supp=%d\n", name,
-               set.objects.size(), set.banks, set.pits, set.unknown, set.anchored, set.candidates, set.ambiguous,
-               set.suppressed);
+  std::fprintf(
+      stderr,
+      "  %s: objects=%zu bank=%d pit=%d unknown=%d anchored=%d cand=%d amb=%d supp=%d weakP=%d weakB=%d weakS=%zu\n",
+      name, set.objects.size(), set.banks, set.pits, set.unknown, set.anchored, set.candidates, set.ambiguous,
+      set.suppressed, set.weakPockets, set.weakBranches, set.weakSoundings.size());
 }
 
 // Every record must be internally consistent: a measured class only with an anchor, a ring class
@@ -631,6 +633,204 @@ LL_TEST(landform_partial_bend_with_sounding_is_not_a_bank)
     CHECK(!o.hasExtremum);
     CHECK(o.kind != LandformKind::Bank);
   }
+}
+
+// --- third round (#251): whole-chart defects ---------------------------------------------------
+//
+// The first whole-chart runs reported thousands of objects along every isobath. The scenes below
+// pin the causes: a bend triangle is not a bank or a pit, a flat chord is not a sill, a drying
+// hummock is not a submerged bank, and a channel pool is not a closed pit.
+
+// A winding 5 m isobath across a 0->10 m slope is triangulated with flat triangles at its bends.
+// Each of them is a flat pocket; a pocket alone may not create an object (ticket: "must not create
+// a full extremum object by itself"), so only an explicit weak record may appear - never a
+// bank or a pit extremum.
+LL_TEST(landform_winding_isobath_on_slope_has_no_objects)
+{
+  SparseChart chart;
+  chart.contours = {Contour{5.0,
+                            {Segment{Point{0, 0}, Point{500, 500}}, Segment{Point{500, 500}, Point{1000, 0}},
+                             Segment{Point{1000, 0}, Point{1500, 500}}, Segment{Point{1500, 500}, Point{2000, 0}},
+                             Segment{Point{2000, 0}, Point{2500, 500}}, Segment{Point{2500, 500}, Point{3000, 0}}}}};
+  chart.soundings = {Sounding{Point{-500, 800}, 0.0}, Sounding{Point{3500, 800}, 0.0},
+                     Sounding{Point{1500, -800}, 10.0}, Sounding{Point{1500, 1300}, 10.0}};
+  const Scene s = sceneFromChart(chart);
+  const LandformObjectSet set = detectLandformObjects(s.tin, s.dcel, s.chart);
+  printSet("winding isobath", set);
+  CHECK(set.anchored == 0);
+  for (const LandformObject &o : set.objects)
+  {
+    CHECK(!o.hasExtremum);
+  }
+  CHECK(set.weakPockets > 0); // the bend triangles are counted, not silently lost
+}
+
+// A strip [0,300]x[0,100] between two charted isobaths at `bank`, framed by the same depth so the
+// basins never touch the domain boundary. Vertices 8 and 9 are interior soundings (also in the
+// chart); vertex 14 is a bed vertex in the middle when withMiddle. A notch other than `bank`
+// changes one bank vertex, which opens the strip to one side.
+struct Strip
+{
+  double bank = 0.0;
+  double left = 3.0;
+  double right = 3.6;
+  double notch = -1.0; // < 0: no notch
+  bool withMiddle = false;
+  double middle = 3.5;
+};
+
+Scene framedStrip(const Strip &cfg)
+{
+  Triangulation t;
+  t.vertices = {{0, 0},   {100, 0},  {200, 0},     {300, 0},    {0, 100},   {100, 100},  {200, 100}, {300, 100},
+                {50, 50}, {250, 50}, {-200, -200}, {500, -200}, {500, 300}, {-200, 300}, {150, 50}};
+  const double notch = cfg.notch >= 0.0 ? cfg.notch : cfg.bank;
+  const std::vector<double> depth = {cfg.bank, cfg.bank,  cfg.bank, cfg.bank, cfg.bank, cfg.bank, cfg.bank,  notch,
+                                     cfg.left, cfg.right, cfg.bank, cfg.bank, cfg.bank, cfg.bank, cfg.middle};
+  t.triangles = {{0, 1, 8},   {1, 5, 8},   {5, 4, 8},  {4, 0, 8},  {2, 9, 6},   {6, 9, 7},   {7, 9, 3},
+                 {3, 9, 2},   {10, 11, 3}, {10, 3, 2}, {10, 2, 1}, {10, 1, 0},  {11, 12, 7}, {11, 7, 3},
+                 {12, 13, 4}, {12, 4, 5},  {12, 5, 6}, {12, 6, 7}, {13, 10, 0}, {13, 0, 4}};
+  if (cfg.withMiddle)
+  {
+    t.triangles.insert(t.triangles.end(), {{5, 1, 14}, {1, 2, 14}, {2, 6, 14}, {6, 5, 14}});
+  }
+  else
+  {
+    t.triangles.insert(t.triangles.end(), {{5, 1, 6}, {1, 2, 6}});
+  }
+  // The banks are charted isobaths, so their vertices are contour vertices and the flat middle
+  // triangles are chords of the triangulated contour, exactly as on a real chart.
+  const std::vector<ConstraintSegment> constraints = {{0, 1, false}, {1, 2, false}, {2, 3, false},
+                                                      {4, 5, false}, {5, 6, false}, {6, 7, false}};
+  Scene s = sceneFromMesh(t, depth, constraints);
+  s.chart.soundings = {Sounding{Point{50, 50}, cfg.left}, Sounding{Point{250, 50}, cfg.right}};
+  return s;
+}
+
+// The channel pools 3.0 and 3.6 m are joined only by flat 0 m triangles: the "sill" is a chord of
+// the triangulated bank contour, not a measured bed ridge, so neither pool is a closed pit.
+// (Before the fix both were emitted as anchored or geometry-only pits.) The soundings behind the
+// rejection stay recoverable in weakSoundings for the channel consumers.
+LL_TEST(landform_channel_pinch_is_not_a_pit)
+{
+  Strip cfg;
+  cfg.left = 3.0;
+  cfg.right = 3.6;
+  const Scene s = framedStrip(cfg);
+  const LandformObjectSet set = detectLandformObjects(s.tin, s.dcel, s.chart);
+  printSet("channel pinch", set);
+  CHECK(set.pits == 0);
+  CHECK(set.weakBranches > 0);
+  CHECK(!set.weakSoundings.empty());
+}
+
+// Same channel, but the middle carries a bed vertex at 3.5 m and the right pool is 6.0 m: the
+// pool is closed by a measured sill and is clearly deeper than the bed around it, so it stays an
+// object with its own sounding as the extremum.
+LL_TEST(landform_channel_true_hole_is_a_pit)
+{
+  Strip cfg;
+  cfg.left = 10.0;
+  cfg.right = 6.0;
+  cfg.withMiddle = true;
+  const Scene s = framedStrip(cfg);
+  const LandformObjectSet set = detectLandformObjects(s.tin, s.dcel, s.chart);
+  printSet("channel true hole", set);
+  checkInvariants(set);
+  const LandformObject *pit = firstOfKind(set, LandformKind::Pit);
+  REQUIRE(pit != nullptr);
+  CHECK(pit->hasExtremum);
+  CHECK(pit->extremumDepth == 6.0);
+  CHECK(pit->state == LandformState::Anchored);
+}
+
+// A shoal crest at 8 m inside an open tongue of the 10 m isobath, with the deeper 10 m ground on
+// every side: the saddle is a chord of the isobath, but the soundings around the crest measure the
+// closure. A bank is safety-critical, so it is kept as a bank.
+LL_TEST(landform_shoal_in_open_tongue_is_a_bank)
+{
+  Strip cfg;
+  cfg.bank = 10.0;
+  cfg.left = 6.4; // root branch: the most extreme crest
+  cfg.right = 8.0;
+  const Scene s = framedStrip(cfg);
+  const LandformObjectSet set = detectLandformObjects(s.tin, s.dcel, s.chart);
+  printSet("shoal in tongue", set);
+  checkInvariants(set);
+  bool kept = false;
+  for (const LandformObject &o : set.objects)
+  {
+    if (o.kind == LandformKind::Bank && o.hasExtremum && o.extremumDepth == 8.0)
+    {
+      kept = true;
+      CHECK(o.state == LandformState::Anchored);
+      CHECK(o.evidence == LandformEvidence::SourceExtremum);
+    }
+  }
+  CHECK(kept);
+}
+
+// The same shoal with one bank vertex at 5 m: the crest at 8 m no longer has deeper water on
+// every side, so it is not a star-closed bank. Only the crest that really is the shoal is kept.
+LL_TEST(landform_shoal_open_to_one_side_is_not_a_bank)
+{
+  Strip cfg;
+  cfg.bank = 10.0;
+  cfg.left = 6.4;
+  cfg.right = 8.0;
+  cfg.notch = 5.0;
+  const Scene s = framedStrip(cfg);
+  const LandformObjectSet set = detectLandformObjects(s.tin, s.dcel, s.chart);
+  printSet("shoal open to one side", set);
+  checkInvariants(set);
+  for (const LandformObject &o : set.objects)
+  {
+    CHECK(!(o.kind == LandformKind::Bank && o.hasExtremum && o.extremumDepth == 8.0));
+  }
+}
+
+// The mirror of the shoal: a 12 m pool chord-closed inside a 10 m trench, next to a 13.6 m deeper
+// area. Pits are not rescued by the star (every AU5HIN01 river pool is a star maximum), so no pit
+// object is claimed; the sounding stays recoverable for the channel consumers.
+LL_TEST(landform_pool_chord_closed_is_not_a_pit)
+{
+  Strip cfg;
+  cfg.bank = 10.0;
+  cfg.left = 13.6;
+  cfg.right = 12.0;
+  const Scene s = framedStrip(cfg);
+  const LandformObjectSet set = detectLandformObjects(s.tin, s.dcel, s.chart);
+  printSet("pool chord-closed", set);
+  checkInvariants(set);
+  for (const LandformObject &o : set.objects)
+  {
+    CHECK(!(o.kind == LandformKind::Pit && o.hasExtremum && o.extremumDepth == 12.0));
+  }
+  bool recoverable = false;
+  for (const int si : set.weakSoundings)
+  {
+    recoverable = recoverable || si == 1; // the 12 m sounding
+  }
+  CHECK(recoverable);
+}
+
+// A ring-less hummock at -1.5 m in drying ground (banks at 0 m) is drying ground, not a submerged
+// bank: it is reported as a drying shoal. The -2.5 m hummock keeps the -1.5 m one non-root.
+LL_TEST(landform_ringless_hummock_in_drying_ground_is_not_a_bank)
+{
+  Strip cfg;
+  cfg.left = -2.5;
+  cfg.right = -1.5;
+  const Scene s = framedStrip(cfg);
+  const LandformObjectSet set = detectLandformObjects(s.tin, s.dcel, s.chart);
+  printSet("drying hummock", set);
+  checkInvariants(set);
+  CHECK(set.banks == 0);
+  for (const LandformObject &o : set.objects)
+  {
+    CHECK(o.kind != LandformKind::Bank);
+  }
+  CHECK(set.dryingShoals > 0);
 }
 
 // --- second review round (#251): support-first anchoring and drying-line sign ------------------

@@ -27,7 +27,7 @@ Targets:
   018-enc                real-ENC-fixture Stage-2 CDT gate
   022 | stage3           Stage-3 naive-isobaths gate
   033 | stage4-headline  historical Stage-4 headline artifact
-  251 | landform-objects  #251 landform object records (bank/pit rings + anchors)
+  251 | landform-objects  #251 landform objects: demo scene + one real whole chart (LANDFORM_CHART)
   all                    every row in gates/MANIFEST.md
 
 Environment: BUILD_DIR=build/debug BUILD_TYPE=Debug JOBS=4 PYTHON=python3.
@@ -158,8 +158,20 @@ gate_033() {
 gate_251() {
   need_build
   run cmake --build "$BUILD_DIR" --target landform_object_probe -- -j"$JOBS"
-  echo "+ $BUILD_DIR/landform_object_probe --gate | $PYTHON tools/plot_landform_objects.py gates/251_landform_objects.png"
-  "$BUILD_DIR/landform_object_probe" --gate | "$PYTHON" tools/plot_landform_objects.py gates/251_landform_objects.png
+  mkdir -p gates/251_landform_objects
+  echo "+ $BUILD_DIR/landform_object_probe --gate | $PYTHON tools/plot_landform_objects.py gates/251_landform_objects/demo.png"
+  "$BUILD_DIR/landform_object_probe" --gate | "$PYTHON" tools/plot_landform_objects.py gates/251_landform_objects/demo.png
+  # One real whole chart: isobaths, soundings and the consolidated objects on chart data.
+  local chart="${LANDFORM_CHART:-data/enc/crossband/AU5HIN01.chart}"
+  if [ -f "$chart" ]; then
+    local name
+    name="$(basename "$chart" .chart)"
+    echo "+ $BUILD_DIR/landform_object_probe --gate --chart $chart | $PYTHON tools/plot_landform_objects.py gates/251_landform_objects/real_$name.png"
+    "$BUILD_DIR/landform_object_probe" --gate --chart "$chart" |
+      "$PYTHON" tools/plot_landform_objects.py "gates/251_landform_objects/real_$name.png"
+  else
+    echo "skip real chart gate: $chart not present (set LANDFORM_CHART to a whole chart)" >&2
+  fi
 }
 
 target="${1:-all}"

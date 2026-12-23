@@ -931,3 +931,43 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - Where stuck / unexpected: the unequal island passages came from four points on one circle and not from the code the review
   pointed at. A test of my own expected the wrong angle, because the window was longer than the slope it measured.
 - Main takeaway in plain words: when two mirror images give different answers, look for a tie first.
+
+## 2026-12-23 — #251 third round: whole-chart runs (worktree thr_bz3gnh5egq-1)
+
+- Time: ~3 h, one agent.
+- Iterations: reproduced the three named charts → a diagnostic branch dump in the probe (saddle rim
+  faces, birth/death) → drying and loop logs → four hand-built scenes → two rule revisions (flat rim
+  was too broad - it rejected a bank on a uniform flat floor; rim vertex vs extremum was too strong -
+  it rejected neighbouring peaks) → the contour-chord rule → full crossband sweep before/after.
+- What was done: a flat pocket alone no longer creates an object (counted as `weakPockets`); a merge
+  branch needs a measured saddle - at least one rim face and no contour-chord rim face - unless it is
+  born in drying ground (counted as `weakBranches`); the drying-line rule now covers ring-less
+  objects, with pits checked by the same rule; the probe gate emits soundings and the plot draws them
+  on real charts; `scripts/regen_gates.sh 251` has a whole-chart target.
+- Where stuck / unexpected: the first hand-built channel scene silently fell apart into two merge
+  components because I had mixed triangle orientations and the DCEL could not pair the shared edges;
+  the merge tree gave two roots and no branch ever died at the chord. The bend artefacts were closed
+  by flat 0 m triangles spanning a 3 m creek: the saddle was a chord of the bank contour, exactly the
+  same disease as the bend pocket, one level up.
+- Main takeaway in plain words: a flat triangle between two arms of one isobath says nothing about the
+  bed. It is not a bank or a pit, and it is not a sill either - closure must come from a ring or from a
+  face with a real depth difference.
+
+## 2026-12-23 — #251 fourth round: measured banks kept (worktree thr_bz3gnh5egq-1)
+
+- Time: ~2 h, one agent.
+- Iterations: listed the 32 anchored banks lost between 8fbcc12 and fb421de → star test on every
+  persistent merge branch of all 28 charts → rule v1 (reject chord saddles) → rule v2 (rescue a bank
+  whose crest is surrounded by deeper water) → three rule bugs found by the new scenes (weak records
+  for pits, pits passing the bank rescue, pit soundings never reaching the weak list) → final sweep.
+- What was done: a chord-rejected branch is kept for the anchor search; a bank whose crest is a TIN
+  star maximum is kept, a bank that only stands out among soundings becomes a weak record with its
+  sounding, and rejected soundings go to `weakSoundings` for #118/#252. Pits are not rescued (the
+  river showed why) but their soundings are listed. Four new constructed scenes: open tongue bank,
+  open-to-one-side shoal, chord-closed pool (mirror), plus the existing true-hole pit.
+- Where stuck / unexpected: every AU5HIN01 river pool is a star maximum, so the "surrounded by
+  soundings" test that saves banks would bring the pit string back; the asymmetry is in the data,
+  not in the code. A hand-built mesh with mixed triangle orientation silently split into two merge
+  components, which looked like a merge-tree bug.
+- Main takeaway in plain words: a bank is kept on the soundings around it because losing a shoal is
+  dangerous; a pit is not, because every link of a channel chain looks like a local maximum.
