@@ -434,22 +434,101 @@ bool usableRing(const WaterReach &reach, const ChartQueries &chart)
   return reach.ring.size() >= 3 && noVertexTwice(reach.ring);
 }
 
-// An open end goes across the channel. A chord more than 45 degrees off runs along a bank to some distant
-// vertex, and an island left out of a coarser scale can lie across it: step back to a usable section.
+// One end of a run, looking back into it.
+struct RunEnd
+{
+  RunView &view;
+  bool far = true;
+
+  [[nodiscard]] std::size_t section() const { return far ? view.run.last : view.run.first; }
+  [[nodiscard]] int chord() const { return far ? view.farSide() : view.nearSide(); }
+  [[nodiscard]] int chordBehind() const { return far ? view.at(section()).in : view.at(section()).out; }
+  [[nodiscard]] bool canStep() const { return view.run.first < view.run.last; }
+  void step() { far ? --view.run.last : ++view.run.first; }
+};
+
+// The chord is at most sqrt(2) times as long as the shortest way from either of its ends to the opposite bank. Past
+// the cape where one bank ends, chords from the cape swing down the other coast: each is square to the link
+// it meets, so the bank is measured over one chord length back along the channel, not at one link.
+bool squareToBanks(const RunEnd &end)
+{
+  const ChannelGraph &g = *end.view.graph;
+  const int chord = end.chord();
+  const double reach = sideLength(g, chord);
+  const Point right = end.far ? g.mesh->origin(chord) : endOf(*g.mesh, chord);
+  const Point left = end.far ? endOf(*g.mesh, chord) : g.mesh->origin(chord);
+  const auto nearer = [&](Point p, int side)
+  {
+    return side >= 0 &&
+           std::sqrt(2.0) * pointSegmentDist(*g.metric, p, g.mesh->origin(side), endOf(*g.mesh, side)) < reach;
+  };
+  double along = 0.0;
+  for (std::size_t k = end.section(); along <= reach; end.far ? --k : ++k)
+  {
+    const auto [rightSide, leftSide] = bankSides(*g.mesh, end.view.at(k));
+    if (nearer(left, rightSide) || nearer(right, leftSide))
+    {
+      return false;
+    }
+    along += end.view.at(k).lengthM;
+    if (k == (end.far ? end.view.run.first : end.view.run.last))
+    {
+      break;
+    }
+  }
+  return true;
+}
+
+// The chord one section back starts at the same vertex `pivot` and is shorter.
+bool shortensAround(const RunEnd &end, Point pivot)
+{
+  const WaterMesh &mesh = *end.view.graph->mesh;
+  const int behind = end.chordBehind();
+  return behind >= 0 && (mesh.origin(behind) == pivot || endOf(mesh, behind) == pivot) &&
+         sideLength(*end.view.graph, behind) < sideLength(*end.view.graph, end.chord());
+}
+
+bool closureClear(const RunEnd &end, const ChartQueries &chart)
+{
+  const WaterMesh &mesh = *end.view.graph->mesh;
+  return chart.closureClear(mesh.origin(end.chord()), endOf(mesh, end.chord()));
+}
+
+// A chord that runs along the last bank link to some distant vertex, or over an island left out of a coarser scale,
+// closes nothing: step back to a usable section.
 void retreatToUsableEnds(RunView &view, const ChartQueries &chart)
 {
-  const auto usable = [&](const Section &s, int he)
+  for (RunEnd end : {RunEnd{view, false}, RunEnd{view, true}})
   {
-    return he < 0 || (sideLength(*view.graph, he) <= std::sqrt(2.0) * s.widthM &&
-                      chart.closureClear(view.graph->mesh->origin(he), endOf(*view.graph->mesh, he)));
-  };
-  while (view.run.first < view.run.last && !usable(view.at(view.run.first), view.nearSide()))
-  {
-    ++view.run.first;
+    while (end.canStep() && end.chord() >= 0 &&
+           !(sideLength(*view.graph, end.chord()) <= std::sqrt(2.0) * view.at(end.section()).widthM &&
+             closureClear(end, chart)))
+    {
+      end.step();
+    }
   }
-  while (view.run.first < view.run.last && !usable(view.at(view.run.last), view.farSide()))
+}
+
+// An end that opens into water without a reach goes across the channel, within 45 degrees of square to its banks.
+// A run that had left the channel past a cape ends at the shortest chord from that cape, which is the mouth.
+void retreatToMouth(RunEnd end, const ChartQueries &chart)
+{
+  const WaterMesh &mesh = *end.view.graph->mesh;
+  const std::size_t start = end.section();
+  while (end.canStep() && end.chord() >= 0 && !(squareToBanks(end) && closureClear(end, chart)))
   {
-    --view.run.last;
+    end.step();
+  }
+  const int behind = end.section() != start && end.chord() >= 0 ? end.chordBehind() : -1;
+  if (behind < 0)
+  {
+    return;
+  }
+  const Point a = mesh.origin(end.chord()), b = endOf(mesh, end.chord());
+  const Point pivot = a == mesh.origin(behind) || a == endOf(mesh, behind) ? a : b;
+  while (end.canStep() && shortensAround(end, pivot))
+  {
+    end.step();
   }
 }
 
@@ -503,9 +582,9 @@ bool banksAreCoast(const Search &search, const WaterReach &reach)
 }
 
 // Accept one run if it is long enough for its width, lies in charted water and has a usable ring.
-bool readReach(const Search &search, RunView &view, WaterReachSet &counts, WaterReach &reach)
+bool readReach(const Search &search, const RunView &view, WaterReachSet &counts, WaterReach &reach)
 {
-  retreatToUsableEnds(view, *search.chart);
+  reach = {};
   measureRun(view, reach);
   if (reach.facingLengthM < search.rules->minLengthM ||
       reach.facingLengthM * reach.lengthM < search.rules->minElongation * reach.areaM2)
@@ -541,33 +620,125 @@ ReachPlace placeOf(const RunView &view, int reach)
   return out;
 }
 
-void findAtScale(const Search &search, const ChannelGraph &graph, WaterReachSet &counts, ScaleResult &out)
+// The runs of one scale that qualify as reaches. Whether an end opens into other reaches or into water without any
+// decides where it lies, and that depends on which runs qualify. So all ends start out as far as the channel
+// goes, junctions are looked for, and ends without a junction move back to their mouth, until nothing changes.
+class ScaleSearch
 {
-  std::vector<ReachPlace> places;
-  for (const std::vector<Section> &sections : channels(graph))
+public:
+  ScaleSearch(const Search &search, const ChannelGraph &graph, WaterReachSet &counts)
+      : search_(search), graph_(graph), counts_(counts)
   {
-    for (const Run &run : RunGrower(sections, *search.rules).runs())
+  }
+
+  ScaleResult run()
+  {
+    const std::vector<std::vector<Section>> channelList = channels(graph_);
+    for (const std::vector<Section> &sections : channelList)
     {
-      RunView view{&graph, &sections, run};
-      WaterReach reach;
-      if (readReach(search, view, counts, reach))
+      for (const Run &run : RunGrower(sections, *search_.rules).runs())
       {
-        places.push_back(placeOf(view, static_cast<int>(out.reaches.size())));
-        out.reaches.push_back(std::move(reach));
+        Found found{{&graph_, &sections, run}, {}, {}};
+        retreatToUsableEnds(found.view, *search_.chart);
+        if (readReach(search_, found.view, counts_, found.reach))
+        {
+          found_.push_back(std::move(found));
+        }
       }
     }
-  }
-  // A side without a reach was never tested: an island left out at this scale may lie across it.
-  for (ReachJunction &j : findJunctions({graph.mesh, graph.metric, &graph.open, search.rules->minElongation}, places))
-  {
-    if (std::all_of(j.ends.begin(), j.ends.end(),
-                    [&](const ReachJunction::End &e) { return search.chart->closureClear(e.a, e.b); }) &&
-        (j.ring.empty() || noVertexTwice(j.ring)))
+    std::vector<ReachJunction> junctions = meetings();
+    while (settleEnds(junctions))
     {
-      out.junctions.push_back(std::move(j));
+      junctions = meetings();
     }
+    ScaleResult out;
+    out.junctions = std::move(junctions);
+    std::transform(found_.begin(), found_.end(), std::back_inserter(out.reaches),
+                   [](Found &f) { return std::move(f.reach); });
+    return out;
   }
-}
+
+private:
+  struct Found
+  {
+    RunView view;
+    WaterReach reach;
+    std::array<bool, 2> settled; // near and far end: moved back to the mouth
+  };
+
+  // A side without a reach was never tested: an island left out at this scale may lie across it.
+  [[nodiscard]] std::vector<ReachJunction> meetings() const
+  {
+    std::vector<ReachPlace> places;
+    for (const Found &f : found_)
+    {
+      places.push_back(placeOf(f.view, static_cast<int>(places.size())));
+    }
+    std::vector<ReachJunction> out =
+        findJunctions({graph_.mesh, graph_.metric, &graph_.open, search_.rules->minElongation}, places);
+    const auto unusable = [&](const ReachJunction &j)
+    {
+      return !noVertexTwice(j.ring) || std::any_of(j.ends.begin(), j.ends.end(), [&](const ReachJunction::End &e)
+                                                   { return !search_.chart->closureClear(e.a, e.b); });
+    };
+    out.erase(std::remove_if(out.begin(), out.end(), unusable), out.end());
+    return out;
+  }
+
+  using EndKey = std::array<std::int64_t, 5>;
+
+  // Move every end of `found` that takes part in no junction back to its mouth, once. True if the run got shorter.
+  bool settle(Found &found, int index, const std::set<EndKey> &meeting) const
+  {
+    const Run before = found.view.run;
+    for (const bool far : {false, true})
+    {
+      const RunEnd end{found.view, far};
+      const int he = end.chord();
+      if (he < 0 || found.settled[far])
+      {
+        continue;
+      }
+      const Point a = graph_.mesh->origin(he), b = endOf(*graph_.mesh, he);
+      if (meeting.count({index, a.x, a.y, b.x, b.y}) == 0)
+      {
+        retreatToMouth(end, *search_.chart);
+        found.settled[far] = true;
+      }
+    }
+    return before.first != found.view.run.first || before.last != found.view.run.last;
+  }
+
+  // True if an end has moved; a run that no longer qualifies is dropped.
+  bool settleEnds(const std::vector<ReachJunction> &junctions)
+  {
+    std::set<EndKey> meeting;
+    for (const ReachJunction &j : junctions)
+    {
+      std::for_each(j.ends.begin(), j.ends.end(),
+                    [&](const ReachJunction::End &e) { meeting.insert({e.reach, e.a.x, e.a.y, e.b.x, e.b.y}); });
+    }
+    bool moved = false;
+    std::vector<Found> kept;
+    for (std::size_t i = 0; i < found_.size(); ++i)
+    {
+      Found &f = found_[i];
+      const bool shorter = settle(f, static_cast<int>(i), meeting);
+      moved = moved || shorter;
+      if (!shorter || readReach(search_, f.view, counts_, f.reach))
+      {
+        kept.push_back(std::move(f));
+      }
+    }
+    found_ = std::move(kept);
+    return moved;
+  }
+
+  const Search &search_;
+  const ChannelGraph &graph_;
+  WaterReachSet &counts_;
+  std::vector<Found> found_;
+};
 
 using GridKey = std::pair<std::int64_t, std::int64_t>;
 using ShoreIncidence = std::map<GridKey, std::vector<std::size_t>>;
@@ -936,8 +1107,8 @@ ScaleResult searchScale(const Search &search, const ShoreAtScale &shore, const s
   WaterMesh mesh = buildWaterMesh(shore.edges, *search.metric);
   std::for_each(mesh.shore.begin(), mesh.shore.end(),
                 [&](int &s) { s = s >= 0 ? shore.original[static_cast<std::size_t>(s)] : s; });
-  ScaleResult out;
-  findAtScale(search, buildGraph(mesh, *search.metric, *search.rules), counts, out);
+  const ChannelGraph graph = buildGraph(mesh, *search.metric, *search.rules);
+  ScaleResult out = ScaleSearch(search, graph, counts).run();
   std::transform(out.reaches.begin(), out.reaches.end(), std::back_inserter(out.islandsHeld),
                  [&](const WaterReach &r) { return countHeld(r, islands, shore.scaleM); });
   return out;

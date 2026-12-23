@@ -553,6 +553,51 @@ LL_TEST(water_reach_open_end_crosses_the_channel)
   }
 }
 
+// Land on the left of `coast`, closed behind it over the given corners.
+void addCoastWith(SparseChart &chart, const std::vector<Point> &coast, const std::vector<Point> &behind)
+{
+  chart.walls.push_back({coast, WallType::Coastline, 0.0});
+  std::vector<Point> ring = coast;
+  ring.insert(ring.end(), behind.begin(), behind.end());
+  ring.push_back(ring.front());
+  chart.land.push_back(LandArea{lineSegments(ring)});
+}
+
+LL_TEST(water_reach_river_ends_at_the_cape_where_one_bank_turns_away)
+{
+  // A river 100 wide. The north coast turns away at a cape at x = 2000, the south coast runs straight on for 4000.
+  // Chords from the cape swing down that coast; only the shortest crosses the river, whatever the links are.
+  for (const double link : {25.0, 50.0, 200.0})
+  {
+    SparseChart chart;
+    addCoastWith(chart, polyline({{0, 50}, {2000, 50}, {1900, 3000}}, link), {{0, 3000}});
+    addCoast(chart, polyline({{0, -50}, {6000, -50}}, link), -kFar);
+    const WaterCompartmentSet set = detectChecked(chart);
+    const WaterCompartment *river = longest(reaches(set));
+    REQUIRE(river != nullptr);
+    CHECK(river->lengthM > 1900.0 && river->lengthM < 2150.0);
+    CHECK(covers(*river, {1900, 0}));
+    CHECK(!covers(*river, {2000 + 2 * static_cast<std::int64_t>(link) + 100, -40}));
+  }
+}
+
+LL_TEST(water_reach_funnel_ends_where_its_shorter_bank_ends)
+{
+  // The banks open by 60 degrees from x = 1000. The north bank ends at a cape after 800, the south bank goes on for
+  // 2500 as an open coast. The funnel belongs to the river as far as both banks accompany it.
+  SparseChart chart;
+  addCoastWith(chart, polyline({{0, 150}, {1000, 150}, {1693, 550}, {1600, 3000}}, 40), {{0, 3000}});
+  addCoastWith(chart, polyline({{0, -150}, {1000, -150}, {3165, -1400}}, 40), {{3165, -3000}, {0, -3000}});
+  const WaterCompartmentSet set = detectChecked(chart);
+  const WaterCompartment *river = longest(reaches(set));
+  REQUIRE(river != nullptr);
+  CHECK(covers(*river, {1500, 0}));
+  for (const Point p : river->boundary)
+  {
+    CHECK(p.x < 1900); // as far along the south bank as the cape is along the north bank, give or take a few links
+  }
+}
+
 LL_TEST(water_reach_keeps_a_channel_with_piers_and_attached_land)
 {
   // A pier from the north shore, a T-shaped one from the south, and a land area that touches the shore at a vertex.
