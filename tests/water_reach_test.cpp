@@ -621,6 +621,40 @@ LL_TEST(water_reach_creek_at_a_tie_is_a_side_mouth_however_the_chart_is_turned)
   }
 }
 
+LL_TEST(water_reach_crossing_shores_are_reported_not_fatal)
+{
+  // A square of land without a coastline sticks out of the south bank: its outline crosses the bank twice.
+  const std::vector<Point> square{{1420, -350}, {1530, -350}, {1530, -250}, {1420, -250}, {1420, -350}};
+  for (const bool first : {false, true})
+  {
+    SparseChart chart = straitChart();
+    chart.land.insert(first ? chart.land.begin() : chart.land.end(), LandArea{lineSegments(square)});
+    const int index = first ? 0 : 2;
+    const WaterCompartmentSet set = detectChecked(chart);
+    REQUIRE(set.rejectedShores.size() == 1);
+    CHECK(set.rejectedShores[0].source == CompartmentBoundarySource::LandArea);
+    CHECK(set.rejectedShores[0].objectIndex == index);
+    CHECK(set.rejectedShores[0].crossesObject >= 0 && set.rejectedShores[0].crossesObject != index);
+    // The strait is found from its two coasts, and the square is reported in it.
+    const WaterCompartment *strait = longest(reaches(set));
+    REQUIRE(strait != nullptr);
+    CHECK(strait->lengthM > 2900.0);
+    CHECK(std::any_of(strait->barriers.begin(), strait->barriers.end(), [&](const CompartmentBarrier &b)
+                      { return b.part.source == CompartmentBoundarySource::LandArea && b.part.objectIndex == index; }));
+  }
+}
+
+LL_TEST(water_reach_shore_that_crosses_itself_is_left_out)
+{
+  SparseChart chart = straitChart();
+  const std::vector<Point> bow{{1400, 0}, {1500, 100}, {1500, 0}, {1400, 100}, {1400, 0}};
+  chart.land.push_back(LandArea{lineSegments(bow)});
+  const WaterCompartmentSet set = detectChecked(chart);
+  REQUIRE(set.rejectedShores.size() == 1);
+  CHECK(set.rejectedShores[0].objectIndex == 2 && set.rejectedShores[0].crossesObject == 2);
+  CHECK(longest(reaches(set)) != nullptr);
+}
+
 LL_TEST(water_reach_default_rules_read_the_shore_with_all_islands)
 {
   // Without a first island scale there is one reading, of the shore as charted: two passages beside the island.

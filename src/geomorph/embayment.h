@@ -196,6 +196,16 @@ struct WaterJunction
   double areaM2 = 0.0; // without the holes
 };
 
+// A charted shore line that crosses another one or itself, which no real shore does. The search for reaches left it
+// out; it is still a hard line that no closure crosses, and a hole or a barrier of the compartments it lies in.
+struct RejectedShore
+{
+  CompartmentBoundarySource source = CompartmentBoundarySource::LandArea;
+  int objectIndex = -1;
+  CompartmentBoundarySource crossesSource = CompartmentBoundarySource::LandArea; // the same line: it crosses itself
+  int crossesObject = -1;
+};
+
 // Dimensionless ratios and angles only. The one length scale is the *detail*, a fixed fraction of the charted
 // extent: about one millimetre on a chart sheet one metre wide. It does not depend on how densely the lines are
 // digitized, and neither does the result.
@@ -221,6 +231,7 @@ struct WaterCompartmentSet
 {
   std::vector<WaterCompartment> compartments;
   std::vector<WaterJunction> junctions;
+  std::vector<RejectedShore> rejectedShores;
   double detailM = 0.0; // the length scale: nothing shallower or shorter than this counts
   int coastChains = 0;
   int chainsWithoutWaterSideEvidence = 0;

@@ -20,6 +20,7 @@
 #include "contour_generalize.h"
 #include "geomorph/coast_headlands.h"
 #include "geomorph/ring_topology.h"
+#include "geomorph/shore_crossings.h"
 #include "geomorph/shore_turn.h"
 #include "geomorph/water_reach.h"
 #include "land_mask.h"
@@ -1390,25 +1391,50 @@ struct ShoreSource
   }
 };
 
-ShoreSource collectShore(const SparseChart &chart)
+CompartmentBoundarySource shoreSource(const SparseChart &chart, std::size_t line)
 {
-  ShoreSource out;
+  return line < chart.walls.size() ? wallSource(chart.walls[line].type) : CompartmentBoundarySource::LandArea;
+}
+
+int shoreObject(const SparseChart &chart, std::size_t line)
+{
+  return static_cast<int>(line < chart.walls.size() ? line : line - chart.walls.size());
+}
+
+// The charted lines of the shore: the walls, then the boundaries of the land areas.
+std::vector<std::vector<Segment>> shoreLines(const SparseChart &chart)
+{
+  std::vector<std::vector<Segment>> out(chart.walls.size() + chart.land.size());
   for (std::size_t w = 0; w < chart.walls.size(); ++w)
   {
-    const Wall &wall = chart.walls[w];
-    for (std::size_t e = 0; e + 1 < wall.line.size(); ++e)
+    const std::vector<Point> &line = chart.walls[w].line;
+    for (std::size_t e = 0; e + 1 < line.size(); ++e)
     {
-      out.add({wallSource(wall.type), static_cast<int>(w), static_cast<int>(e), false, wall.line[e], wall.line[e + 1]},
-              -1);
+      out[w].push_back({line[e], line[e + 1]});
     }
   }
-  for (std::size_t l = 0; l < chart.land.size(); ++l)
+  std::transform(chart.land.begin(), chart.land.end(), out.begin() + static_cast<std::ptrdiff_t>(chart.walls.size()),
+                 [](const LandArea &land) { return land.boundary; });
+  return out;
+}
+
+ShoreSource collectShore(const SparseChart &chart, const std::vector<CrossingShore> &leftOut = {})
+{
+  const std::vector<std::vector<Segment>> lines = shoreLines(chart);
+  ShoreSource out;
+  for (std::size_t l = 0; l < lines.size(); ++l)
   {
-    const int area = static_cast<int>(l);
-    for (std::size_t e = 0; e < chart.land[l].boundary.size(); ++e)
+    if (std::any_of(leftOut.begin(), leftOut.end(),
+                    [&](const CrossingShore &c) { return c.line == static_cast<int>(l); }))
     {
-      const Segment &s = chart.land[l].boundary[e];
-      out.add({CompartmentBoundarySource::LandArea, area, static_cast<int>(e), false, s.a, s.b}, area);
+      continue;
+    }
+    const CompartmentBoundarySource source = shoreSource(chart, l);
+    const int object = shoreObject(chart, l);
+    for (std::size_t e = 0; e < lines[l].size(); ++e)
+    {
+      out.add({source, object, static_cast<int>(e), false, lines[l][e].a, lines[l][e].b},
+              source == CompartmentBoundarySource::LandArea ? object : -1);
     }
   }
   return out;
@@ -1998,9 +2024,19 @@ WaterJunction junctionFromReaches(const Quantizer &q, const ReachJunction &met, 
   return out;
 }
 
-void appendReachCompartments(const DetectionContext &ctx, WaterCompartmentSet &result)
+void reportCrossing(const SparseChart &chart, const std::vector<CrossingShore> &crossing, WaterCompartmentSet &result)
 {
-  const ShoreSource shore = collectShore(*ctx.chart);
+  std::transform(crossing.begin(), crossing.end(), std::back_inserter(result.rejectedShores),
+                 [&](const CrossingShore &c)
+                 {
+                   const std::size_t line = static_cast<std::size_t>(c.line), by = static_cast<std::size_t>(c.crosses);
+                   return RejectedShore{shoreSource(chart, line), shoreObject(chart, line), shoreSource(chart, by),
+                                        shoreObject(chart, by)};
+                 });
+}
+
+WaterReachRules reachRules(const DetectionContext &ctx)
+{
   WaterReachRules rules;
   rules.maxBankFlareDeg = ctx.params->maxBankFlareDeg;
   rules.minBranchArcRatio = ctx.params->minBranchArcRatio;
@@ -2008,11 +2044,20 @@ void appendReachCompartments(const DetectionContext &ctx, WaterCompartmentSet &r
   rules.minElongation = ctx.params->minPocketElongation;
   rules.minLengthM = ctx.params->minCorridorLengthDetails * ctx.detail;
   rules.smallestIslandM = ctx.detail;
+  return rules;
+}
+
+void appendReachCompartments(const DetectionContext &ctx, WaterCompartmentSet &result)
+{
+  const GridMetric metric{1.0 / ctx.q->scaleX(), 1.0 / ctx.q->scaleY()};
+  const std::vector<CrossingShore> crossing = findCrossingShores(shoreLines(*ctx.chart), metric);
+  const ShoreSource shore = collectShore(*ctx.chart, crossing);
+  reportCrossing(*ctx.chart, crossing, result);
+  const WaterReachRules rules = reachRules(ctx);
   const AreaIndex depthAreas = depthAreaIndex(*ctx.chart);
   const ChartQueries queries{[&](Point a, Point b) { return closureClear(a, b, *ctx.hard); },
                              [&](Point a, Point b, Point c)
                              { return depthAreas.empty() || depthAreas.holdsCentroid(a, b, c); }};
-  const GridMetric metric{1.0 / ctx.q->scaleX(), 1.0 / ctx.q->scaleY()};
   const WaterReachSet found = findWaterReaches(shore.edges, metric, rules, queries);
   const int firstReach = static_cast<int>(result.compartments.size());
   for (const WaterReach &reach : found.reaches)
@@ -2269,7 +2314,12 @@ void writeWaterCompartments(std::ostream &out, const WaterCompartmentSet &result
       << " rejectedCoastPairs=" << result.rejectedCoastPairs << " shallowCorridors=" << result.shallowCorridors
       << " withBarriers=" << result.compartmentsWithBarriers << " unusableReachRings=" << result.unusableReachRings
       << " unlinkedReachEnds=" << result.unlinkedReachEnds << " unchartedReaches=" << result.unchartedReaches
-      << " contourLines=" << result.contourLines << "\n";
+      << " rejectedShores=" << result.rejectedShores.size() << " contourLines=" << result.contourLines << "\n";
+  for (const RejectedShore &r : result.rejectedShores)
+  {
+    out << "REJECTEDSHORE " << static_cast<int>(r.source) << " " << r.objectIndex << " "
+        << static_cast<int>(r.crossesSource) << " " << r.crossesObject << "\n";
+  }
   const auto precision = out.precision(10);
   for (const WaterCompartment &c : result.compartments)
   {
