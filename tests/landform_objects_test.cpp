@@ -633,6 +633,104 @@ LL_TEST(landform_partial_bend_with_sounding_is_not_a_bank)
   }
 }
 
+// --- third round (#251): whole-chart defects ---------------------------------------------------
+//
+// The first whole-chart runs reported thousands of objects along every isobath. The scenes below
+// pin the causes: a bend triangle is not a bank or a pit, a flat chord is not a sill, a drying
+// hummock is not a submerged bank, and a channel pool is not a closed pit.
+
+// A winding 5 m isobath across a 0->10 m slope is triangulated with flat triangles at its bends.
+// Each of them is a flat pocket; a pocket alone may not create an object (ticket: "must not create
+// a full extremum object by itself"), so the object list stays empty and the pockets are counted.
+LL_TEST(landform_winding_isobath_on_slope_has_no_objects)
+{
+  SparseChart chart;
+  chart.contours = {Contour{5.0,
+                            {Segment{Point{0, 0}, Point{500, 500}}, Segment{Point{500, 500}, Point{1000, 0}},
+                             Segment{Point{1000, 0}, Point{1500, 500}}, Segment{Point{1500, 500}, Point{2000, 0}},
+                             Segment{Point{2000, 0}, Point{2500, 500}}, Segment{Point{2500, 500}, Point{3000, 0}}}}};
+  chart.soundings = {Sounding{Point{-500, 800}, 0.0}, Sounding{Point{3500, 800}, 0.0},
+                     Sounding{Point{1500, -800}, 10.0}, Sounding{Point{1500, 1300}, 10.0}};
+  const Scene s = sceneFromChart(chart);
+  const LandformObjectSet set = detectLandformObjects(s.tin, s.dcel, s.chart);
+  printSet("winding isobath", set);
+  CHECK(set.objects.empty());
+  CHECK(set.weakPockets > 0); // the bend triangles are counted, not silently lost
+}
+
+// A strip of two 0 m banks with a channel between them, framed by more 0 m drying ground so the
+// channel basins never touch the domain boundary. Vertices 8 and 9 are channel soundings; vertex
+// 14 is a bed vertex in the middle when withMiddle is true (otherwise the two banks are joined by
+// flat 0 m triangles only). Depths of 8 and 9 are the caller's.
+Scene framedChannel(double leftDepth, double rightDepth, bool withMiddle)
+{
+  Triangulation t;
+  t.vertices = {{0, 0},   {100, 0},  {200, 0},     {300, 0},    {0, 100},   {100, 100},  {200, 100}, {300, 100},
+                {50, 50}, {250, 50}, {-200, -200}, {500, -200}, {500, 300}, {-200, 300}, {150, 50}};
+  const std::vector<double> depth = {0, 0, 0, 0, 0, 0, 0, 0, leftDepth, rightDepth, 0, 0, 0, 0, 3.5};
+  t.triangles = {{0, 1, 8},   {1, 5, 8},   {5, 4, 8},  {4, 0, 8},  {2, 9, 6},   {6, 9, 7},   {7, 9, 3},
+                 {3, 9, 2},   {10, 11, 3}, {10, 3, 2}, {10, 2, 1}, {10, 1, 0},  {11, 12, 7}, {11, 7, 3},
+                 {12, 13, 4}, {12, 4, 5},  {12, 5, 6}, {12, 6, 7}, {13, 10, 0}, {13, 0, 4}};
+  if (withMiddle)
+  {
+    t.triangles.insert(t.triangles.end(), {{5, 1, 14}, {1, 2, 14}, {2, 6, 14}, {6, 5, 14}});
+  }
+  else
+  {
+    t.triangles.insert(t.triangles.end(), {{5, 1, 6}, {1, 2, 6}});
+  }
+  // The banks are charted isobaths, so their vertices are contour vertices and the flat middle
+  // triangles are chords of the triangulated contour, exactly as on a real chart.
+  const std::vector<ConstraintSegment> constraints = {{0, 1, false}, {1, 2, false}, {2, 3, false},
+                                                      {4, 5, false}, {5, 6, false}, {6, 7, false}};
+  return sceneFromMesh(t, depth, constraints);
+}
+
+// The channel pools 3.0 and 3.6 m are joined only by flat 0 m triangles: the "sill" is a chord of
+// the triangulated bank contour, not a measured bed ridge, so neither pool is a closed pit.
+// (Before the fix both were emitted as anchored or geometry-only pits.)
+LL_TEST(landform_channel_pinch_is_not_a_pit)
+{
+  const Scene s = framedChannel(3.0, 3.6, false);
+  const LandformObjectSet set = detectLandformObjects(s.tin, s.dcel, s.chart);
+  printSet("channel pinch", set);
+  CHECK(set.pits == 0);
+  CHECK(set.weakBranches > 0);
+}
+
+// Same channel, but the middle carries a bed vertex at 3.5 m and the right pool is 6.0 m: the
+// pool is closed by a measured sill and is clearly deeper than the bed around it, so it stays an
+// object with its own sounding as the extremum.
+LL_TEST(landform_channel_true_hole_is_a_pit)
+{
+  Scene s = framedChannel(10.0, 6.0, true);
+  s.chart.soundings = {Sounding{Point{50, 50}, 10.0}, Sounding{Point{250, 50}, 6.0}};
+  const LandformObjectSet set = detectLandformObjects(s.tin, s.dcel, s.chart);
+  printSet("channel true hole", set);
+  checkInvariants(set);
+  const LandformObject *pit = firstOfKind(set, LandformKind::Pit);
+  REQUIRE(pit != nullptr);
+  CHECK(pit->hasExtremum);
+  CHECK(pit->extremumDepth == 6.0);
+  CHECK(pit->state == LandformState::Anchored);
+}
+
+// A ring-less hummock at -1.5 m in drying ground (banks at 0 m) is drying ground, not a submerged
+// bank: it is reported as a drying shoal. The -2.5 m hummock keeps the -1.5 m one non-root.
+LL_TEST(landform_ringless_hummock_in_drying_ground_is_not_a_bank)
+{
+  const Scene s = framedChannel(-2.5, -1.5, false);
+  const LandformObjectSet set = detectLandformObjects(s.tin, s.dcel, s.chart);
+  printSet("drying hummock", set);
+  checkInvariants(set);
+  CHECK(set.banks == 0);
+  for (const LandformObject &o : set.objects)
+  {
+    CHECK(o.kind != LandformKind::Bank);
+  }
+  CHECK(set.dryingShoals > 0);
+}
+
 // --- second review round (#251): support-first anchoring and drying-line sign ------------------
 
 // A ring-less bank keeps its own measured peak when a more extreme sounding lies nearby but
