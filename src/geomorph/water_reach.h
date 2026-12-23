@@ -32,6 +32,21 @@ struct WaterReach
   double maxWidthM = 0.0;     //
 };
 
+// Place where the ends of reaches meet: a fork, or an end at the side mouth of another reach.
+struct ReachJunction
+{
+  struct End
+  {
+    int reach = -1; // index into WaterReachSet::reaches; -1 for water that is no accepted reach
+    Point a;        // the closure of that reach, or the side of the junction where it runs through
+    Point b;
+    bool through = false; // the reach does not end here: it is a wider reading that also covers the junction
+  };
+
+  std::vector<End> ends;
+  std::vector<WaterReach::Edge> ring; // water between the ends, counter-clockwise; empty if the ends coincide
+};
+
 struct WaterReachRules
 {
   double maxBankFlareDeg = 90.0;
@@ -45,7 +60,9 @@ struct WaterReachRules
 struct WaterReachSet
 {
   std::vector<WaterReach> reaches;
+  std::vector<ReachJunction> junctions;
   int unchartedReaches = 0; // reaches mostly outside the charted depth areas, such as a notch in the chart limits
+  int unlinkedEnds = 0;     // reach ends at a junction that another island scale describes with other closures
   int unusableRings = 0;    // reaches dropped because a shore touches itself or a closure meets a shore
 };
 

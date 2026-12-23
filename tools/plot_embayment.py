@@ -6,7 +6,7 @@ usage: plot_embayment.py <chart> <compartments.txt> <out.png> [--window x0 x1 y0
 Coastline/walls black, isobaths grey, bays blue, contour corridors green, reaches between two shores
 orange with one bank red and the other blue. Weak compartments are grey with a dashed closure.
 Mouth/open closures magenta; base points red, head points cyan. Islands and attached land are cut out of the
-fill, outlined and hatched; piers and other hard lines inside are thick purple. Every nested level adds one
+fill, outlined and hatched; yellow is the water of a junction (J); piers and other hard lines inside are thick purple. Every nested level adds one
 layer of fill, so nested compartments look darker. Plotting only (AGENTS.md).
 """
 import argparse
@@ -77,7 +77,7 @@ def read_chart(path):
 
 def read_comps(path, meta):
     sx, sy, ox, oy = meta
-    comps = {}; cur = None
+    comps = {}; cur = None; junctions = {}
     def xy(x, y):
         return (ox + x / sx, oy + y / sy)
     for line in open(path):
@@ -106,10 +106,14 @@ def read_comps(path, meta):
             cur['barriers'][-1].append(xy(int(t[2]), int(t[3])))
         elif t[0] == 'CLOSURE' and cur is not None:
             cur['closures'].append((xy(int(t[3]), int(t[4])), xy(int(t[5]), int(t[6]))))
+        elif t[0] == 'JUNCTION':
+            junctions[int(t[1])] = []
+        elif t[0] == 'JUNCTIONPT':
+            junctions[int(t[1])].append(xy(int(t[2]), int(t[3])))
         elif t[0] == 'POINT' and cur is not None:
             target = cur['head'] if int(t[2]) == 2 else cur['base']
             target.append(xy(int(t[6]), int(t[7])))
-    return list(comps.values())
+    return list(comps.values()), junctions
 
 
 def main():
@@ -122,7 +126,8 @@ def main():
     ap.add_argument('--only', choices=['bays', 'corridors', 'reaches'])
     a = ap.parse_args()
     meta, contours, walls, land, snd = read_chart(a.chart)
-    comps = [c for c in read_comps(a.compartments, meta) if c['conf'] >= a.min_confidence]
+    comps, junctions = read_comps(a.compartments, meta)
+    comps = [c for c in comps if c['conf'] >= a.min_confidence]
     if a.only:
         comps = [c for c in comps if c['mech'] == ['bays', 'corridors', 'reaches'].index(a.only)]
     if a.max > 0:
@@ -164,6 +169,11 @@ def main():
         x = sum(p[0] for p in c['ring']) / len(c['ring'])
         y = sum(p[1] for p in c['ring']) / len(c['ring'])
         ax.text(x, y, str(c['id']), fontsize=4, color='black' if reach else color, ha='center', va='center')
+    for number, ring in junctions.items():
+        if ring and a.only in (None, 'reaches'):
+            ax.add_patch(PathPatch(MplPath(ring + ring[:1]), facecolor='gold', edgecolor='none', alpha=0.6))
+            ax.text(sum(p[0] for p in ring) / len(ring), sum(p[1] for p in ring) / len(ring), f'J{number}',
+                    fontsize=4, ha='center', va='center')
     ax.add_collection(LineCollection(strong_closures, colors='magenta', linewidths=0.9))
     ax.add_collection(LineCollection(weak_closures, colors='0.45', linewidths=0.6, linestyles='dashed'))
     if a.window:
@@ -173,7 +183,7 @@ def main():
         ax.autoscale()
     ax.set_aspect('equal')
     ax.set_title(f"{a.title}  {len(comps)} compartments, {sum(c['weak'] for c in comps)} weak (grey, dashed); "
-                 'blue bay, green isobath corridor, orange reach with red/blue banks, magenta closures, brown hatched land inside, purple barriers', fontsize=6)
+                 'blue bay, green isobath corridor, orange reach with red/blue banks, magenta closures, yellow junctions, brown hatched land inside, purple barriers', fontsize=6)
     ax.set_xlabel('x, m'); ax.set_ylabel('y, m')
     fig.tight_layout(); fig.savefig(a.out); print('wrote', a.out)
 

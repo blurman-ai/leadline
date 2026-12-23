@@ -916,7 +916,7 @@ WaterCompartment compartmentFromCoast(const DetectionContext &ctx, const Feature
   out.boundarySegments.push_back({CompartmentBoundarySource::MouthClosure, -1, -1, -1, false});
   CompartmentPoint a = featurePoint(line, cand.start, CompartmentPointRole::MouthEnd);
   CompartmentPoint b = featurePoint(line, cand.end, CompartmentPointRole::MouthEnd);
-  out.closures.push_back({a, b, true});
+  out.closures.push_back({a, b, ClosureRole::Mouth});
   out.basePoints = {a, b};
   for (const int head : cand.heads)
   {
@@ -1109,8 +1109,8 @@ void appendCorridorPoints(WaterCompartment &out, const FeatureLine &first, const
   CompartmentPoint ss = featurePoint(second, 0, CompartmentPointRole::OpenEnd);
   CompartmentPoint se = featurePoint(second, static_cast<int>(second.pts.size() - 1), CompartmentPointRole::OpenEnd);
   out.basePoints = {fs, fe, ss, se};
-  out.closures.push_back({fs, ss, false});
-  out.closures.push_back({fe, se, false});
+  out.closures.push_back({fs, ss, ClosureRole::OpenEnd});
+  out.closures.push_back({fe, se, ClosureRole::OpenEnd});
 }
 
 void appendCorridorBoundary(WaterCompartment &out, const FeatureLine &first, const FeatureLine &secondRev)
@@ -1455,18 +1455,24 @@ ShoreSource collectShore(const SparseChart &chart)
   return out;
 }
 
-// Hard edges inside the compartment that belong to no hole. An isobath bank may repeat a shoreline: that edge
-// lies on the boundary without being a part of it, so it is reported as well.
-std::vector<EdgeRef> barrierEdges(const ShoreSource &shore, const RingRegion &region, const GridBox &box,
-                                  const WaterCompartment &comp, const std::vector<const IndexedRing *> &holes)
+struct Interior
 {
-  const bool isobathBanks = comp.mechanism == CompartmentMechanism::ContourCorridor;
+  const RingRegion &region;
+  GridBox box;
+  bool isobathBanks = false;
+};
+
+// Hard edges inside the ring that belong to no hole. An isobath bank may repeat a shoreline: that edge
+// lies on the boundary without being a part of it, so it is reported as well.
+std::vector<EdgeRef> barrierEdges(const ShoreSource &shore, const Interior &in,
+                                  const std::vector<const IndexedRing *> &holes)
+{
   std::vector<EdgeRef> out;
   std::copy_if(shore.refs.begin(), shore.refs.end(), std::back_inserter(out),
                [&](const EdgeRef &e)
                {
-                 return boxesOverlap(box, boxOf(e.a, e.b)) &&
-                        (region.entered(e.a, e.b) || (isobathBanks && !region.left(e.a, e.b))) &&
+                 return boxesOverlap(in.box, boxOf(e.a, e.b)) &&
+                        (in.region.entered(e.a, e.b) || (in.isobathBanks && !in.region.left(e.a, e.b))) &&
                         std::all_of(holes.begin(), holes.end(),
                                     [&](const IndexedRing *h) { return h->region.left(e.a, e.b); });
                });
@@ -1583,27 +1589,46 @@ bool waterIsDivided(const RingRegion &region, const WaterCompartment &comp)
 }
 
 // Everything solid inside the boundary becomes explicit: islands and attached land as holes, piers and other
-// loose hard lines as barriers. Nothing of this kind removes a compartment.
+// loose hard lines as barriers. Nothing of this kind removes a compartment or a junction.
+struct SolidLines
+{
+  std::vector<IndexedRing> rings;
+  ShoreSource shore;
+  const Quantizer *q = nullptr;
+
+  template <typename Water> void report(const Interior &in, Water &out) const
+  {
+    const std::vector<const IndexedRing *> holes = holesInside(rings, in.region, in.box);
+    for (const IndexedRing *h : holes)
+    {
+      out.holes.push_back({h->source, h->object, h->ring, in.region.boundaryTouches(h->ring)});
+      out.areaM2 -= ringAreaM2(*q, h->ring);
+    }
+    std::sort(out.holes.begin(), out.holes.end(),
+              [](const CompartmentHole &a, const CompartmentHole &b) { return pointsBefore(a.ring, b.ring); });
+    out.barriers = barriersOf(barrierEdges(shore, in, holes));
+  }
+};
+
 void describeInterior(const SparseChart &chart, const Quantizer &q, WaterCompartmentSet &result)
 {
-  const std::vector<IndexedRing> rings = holeRings(chart);
-  const ShoreSource shore = collectShore(chart);
+  const SolidLines solid{holeRings(chart), collectShore(chart), &q};
   for (WaterCompartment &comp : result.compartments)
   {
     const RingRegion region(comp.boundary);
     const GridBox box = boxOfRing(comp.boundary);
-    const std::vector<const IndexedRing *> holes = holesInside(rings, region, box);
-    for (const IndexedRing *h : holes)
-    {
-      comp.holes.push_back({h->source, h->object, h->ring, region.boundaryTouches(h->ring)});
-      comp.areaM2 -= ringAreaM2(q, h->ring);
-    }
-    std::sort(comp.holes.begin(), comp.holes.end(),
-              [](const CompartmentHole &a, const CompartmentHole &b) { return pointsBefore(a.ring, b.ring); });
-    comp.barriers = barriersOf(barrierEdges(shore, region, box, comp, holes));
+    solid.report({region, box, comp.mechanism == CompartmentMechanism::ContourCorridor}, comp);
     comp.divided = waterIsDivided(region, comp);
     comp.evidence = classifyEvidence(chart, region, box);
     result.compartmentsWithBarriers += comp.barriers.empty() ? 0 : 1;
+  }
+  for (WaterJunction &junction : result.junctions)
+  {
+    if (!junction.boundary.empty())
+    {
+      const RingRegion region(junction.boundary);
+      solid.report({region, boxOfRing(junction.boundary)}, junction);
+    }
   }
 }
 
@@ -1872,7 +1897,7 @@ void appendReachClosures(const WaterReach &reach, const ShoreSource &shore, Wate
         const CompartmentPointRole role = ends ? CompartmentPointRole::OpenEnd : CompartmentPointRole::Base;
         const CompartmentPoint a = shorePoint(reach, shore, i, role);
         const CompartmentPoint b = shorePoint(reach, shore, (i + 1) % n, role);
-        out.closures.push_back({a, b, false});
+        out.closures.push_back({a, b, ends ? ClosureRole::OpenEnd : ClosureRole::SideMouth});
         out.basePoints.push_back(a);
         out.basePoints.push_back(b);
       }
@@ -1923,6 +1948,20 @@ AreaIndex depthAreaIndex(const SparseChart &chart)
   return AreaIndex(edges);
 }
 
+// `firstReach` is the index of the compartment made from the first reach.
+WaterJunction junctionFromReaches(const Quantizer &q, const ReachJunction &met, int firstReach)
+{
+  WaterJunction out;
+  for (const ReachJunction::End &e : met.ends)
+  {
+    out.ends.push_back({e.reach >= 0 ? firstReach + e.reach : -1, -1, e.through, e.a, e.b});
+  }
+  std::transform(met.ring.begin(), met.ring.end(), std::back_inserter(out.boundary),
+                 [](const WaterReach::Edge &e) { return e.from; });
+  out.areaM2 = out.boundary.empty() ? 0.0 : ringAreaM2(q, out.boundary);
+  return out;
+}
+
 void appendReachCompartments(const DetectionContext &ctx, WaterCompartmentSet &result)
 {
   const ShoreSource shore = collectShore(*ctx.chart);
@@ -1939,11 +1978,17 @@ void appendReachCompartments(const DetectionContext &ctx, WaterCompartmentSet &r
                              { return depthAreas.empty() || depthAreas.holdsCentroid(a, b, c); }};
   const GridMetric metric{1.0 / ctx.q->scaleX(), 1.0 / ctx.q->scaleY()};
   const WaterReachSet found = findWaterReaches(shore.edges, metric, rules, queries);
+  const int firstReach = static_cast<int>(result.compartments.size());
   for (const WaterReach &reach : found.reaches)
   {
     result.compartments.push_back(compartmentFromReach(ctx, reach, shore));
   }
+  for (const ReachJunction &met : found.junctions)
+  {
+    result.junctions.push_back(junctionFromReaches(*ctx.q, met, firstReach));
+  }
   result.unusableReachRings = found.unusableRings;
+  result.unlinkedReachEnds = found.unlinkedEnds;
   result.unchartedReaches = found.unchartedReaches;
 }
 
@@ -1955,13 +2000,72 @@ void assignRelations(std::vector<WaterCompartment> &comps)
 }
 
 // Ids follow the geometry, not the order of the blocks in the input file.
-void orderByGeometry(std::vector<WaterCompartment> &comps)
+void orderByGeometry(WaterCompartmentSet &result)
 {
-  std::sort(comps.begin(), comps.end(), [](const WaterCompartment &a, const WaterCompartment &b)
-            { return a.mechanism != b.mechanism ? a.mechanism < b.mechanism : pointsBefore(a.boundary, b.boundary); });
+  std::vector<WaterCompartment> &comps = result.compartments;
   for (std::size_t i = 0; i < comps.size(); ++i)
   {
     comps[i].id = static_cast<int>(i);
+  }
+  std::sort(comps.begin(), comps.end(), [](const WaterCompartment &a, const WaterCompartment &b)
+            { return a.mechanism != b.mechanism ? a.mechanism < b.mechanism : pointsBefore(a.boundary, b.boundary); });
+  std::vector<int> place(comps.size());
+  for (std::size_t i = 0; i < comps.size(); ++i)
+  {
+    place[static_cast<std::size_t>(comps[i].id)] = static_cast<int>(i);
+    comps[i].id = static_cast<int>(i);
+  }
+  for (WaterJunction &j : result.junctions)
+  {
+    for (JunctionEnd &e : j.ends)
+    {
+      e.compartment = e.compartment >= 0 ? place[static_cast<std::size_t>(e.compartment)] : -1;
+    }
+  }
+}
+
+int closureAt(const WaterCompartment &comp, const JunctionEnd &end)
+{
+  const auto it = std::find_if(comp.closures.begin(), comp.closures.end(), [&](const CompartmentClosure &c)
+                               { return endpointKey(c.a.pos, c.b.pos) == endpointKey(end.a, end.b); });
+  return it == comp.closures.end() ? -1 : static_cast<int>(it - comp.closures.begin());
+}
+
+void linkClosures(WaterJunction &junction, std::vector<WaterCompartment> &comps)
+{
+  for (JunctionEnd &e : junction.ends)
+  {
+    if (e.compartment < 0 || e.through)
+    {
+      continue;
+    }
+    WaterCompartment &comp = comps[static_cast<std::size_t>(e.compartment)];
+    e.closure = closureAt(comp, e);
+    if (e.closure >= 0)
+    {
+      CompartmentClosure &closure = comp.closures[static_cast<std::size_t>(e.closure)];
+      closure.junction = junction.id;
+      closure.role = closure.role == ClosureRole::OpenEnd ? ClosureRole::Junction : closure.role;
+    }
+  }
+}
+
+// Number the junctions by geometry and let every closure name the junction it opens into.
+void linkJunctions(WaterCompartmentSet &result)
+{
+  const auto key = [](const WaterJunction &j)
+  {
+    std::vector<Key> ends;
+    std::transform(j.ends.begin(), j.ends.end(), std::back_inserter(ends),
+                   [](const JunctionEnd &e) { return endpointKey(e.a, e.b); });
+    return *std::min_element(ends.begin(), ends.end());
+  };
+  std::sort(result.junctions.begin(), result.junctions.end(),
+            [&](const WaterJunction &a, const WaterJunction &b) { return key(a) < key(b); });
+  for (std::size_t i = 0; i < result.junctions.size(); ++i)
+  {
+    result.junctions[i].id = static_cast<int>(i);
+    linkClosures(result.junctions[i], result.compartments);
   }
 }
 
@@ -1997,8 +2101,8 @@ void writeClosures(std::ostream &out, const WaterCompartment &c)
 {
   for (const CompartmentClosure &cl : c.closures)
   {
-    out << "CLOSURE " << c.id << " " << (cl.mouth ? 1 : 0) << " " << cl.a.pos.x << " " << cl.a.pos.y << " "
-        << cl.b.pos.x << " " << cl.b.pos.y << "\n";
+    out << "CLOSURE " << c.id << " " << static_cast<int>(cl.role) << " " << cl.a.pos.x << " " << cl.a.pos.y << " "
+        << cl.b.pos.x << " " << cl.b.pos.y << " " << cl.junction << "\n";
   }
 }
 
@@ -2019,28 +2123,28 @@ void writeBanks(std::ostream &out, const WaterCompartment &c)
   }
 }
 
-void writeHoles(std::ostream &out, const WaterCompartment &c)
+void writeHoles(std::ostream &out, const char *record, int id, const std::vector<CompartmentHole> &holes)
 {
-  for (const CompartmentHole &h : c.holes)
+  for (const CompartmentHole &h : holes)
   {
-    out << "HOLE " << c.id << " " << static_cast<int>(h.source) << " " << h.objectIndex << " " << h.ring.size() << " "
-        << (h.attached ? 1 : 0) << "\n";
+    out << record << " " << id << " " << static_cast<int>(h.source) << " " << h.objectIndex << " " << h.ring.size()
+        << " " << (h.attached ? 1 : 0) << "\n";
     for (const Point &p : h.ring)
     {
-      out << "HOLEPT " << c.id << " " << p.x << " " << p.y << "\n";
+      out << record << "PT " << id << " " << p.x << " " << p.y << "\n";
     }
   }
 }
 
-void writeBarriers(std::ostream &out, const WaterCompartment &c)
+void writeBarriers(std::ostream &out, const char *record, int id, const std::vector<CompartmentBarrier> &barriers)
 {
-  for (const CompartmentBarrier &b : c.barriers)
+  for (const CompartmentBarrier &b : barriers)
   {
-    out << "BARRIER " << c.id << " " << static_cast<int>(b.part.source) << " " << b.part.objectIndex << " "
+    out << record << " " << id << " " << static_cast<int>(b.part.source) << " " << b.part.objectIndex << " "
         << b.part.edgeBegin << " " << b.part.edgeEnd << " " << b.line.size() << "\n";
     for (const Point &p : b.line)
     {
-      out << "BARRIERPT " << c.id << " " << p.x << " " << p.y << "\n";
+      out << record << "PT " << id << " " << p.x << " " << p.y << "\n";
     }
   }
 }
@@ -2065,9 +2169,26 @@ void writeOneCompartmentDetail(std::ostream &out, const WaterCompartment &c)
   writeClosures(out, c);
   writeBoundary(out, c);
   writeBanks(out, c);
-  writeHoles(out, c);
-  writeBarriers(out, c);
+  writeHoles(out, "HOLE", c.id, c.holes);
+  writeBarriers(out, "BARRIER", c.id, c.barriers);
   writeRelations(out, c);
+}
+
+void writeJunction(std::ostream &out, const WaterJunction &j)
+{
+  out << "JUNCTION " << j.id << " " << j.ends.size() << " " << j.boundary.size() << " " << j.holes.size() << " "
+      << j.barriers.size() << " " << j.areaM2 << "\n";
+  for (const JunctionEnd &e : j.ends)
+  {
+    out << "JUNCTIONEND " << j.id << " " << e.compartment << " " << e.closure << " " << e.a.x << " " << e.a.y << " "
+        << e.b.x << " " << e.b.y << "\n";
+  }
+  for (const Point &p : j.boundary)
+  {
+    out << "JUNCTIONPT " << j.id << " " << p.x << " " << p.y << "\n";
+  }
+  writeHoles(out, "JUNCTIONHOLE", j.id, j.holes);
+  writeBarriers(out, "JUNCTIONBARRIER", j.id, j.barriers);
 }
 
 } // namespace
@@ -2097,25 +2218,29 @@ WaterCompartmentSet detectWaterCompartments(const SparseChart &chart, const Wate
   appendCorridorCompartments(ctx, frame, contours, result);
   appendReachCompartments(ctx, result);
   describeInterior(chart, q, result);
-  orderByGeometry(result.compartments);
+  orderByGeometry(result);
+  linkJunctions(result);
   assignRelations(result.compartments);
   return result;
 }
 
 void writeWaterCompartments(std::ostream &out, const WaterCompartmentSet &result)
 {
-  out << "# leadline water compartments v3 (#119); integer grid coordinates, metre measures\n";
-  out << "SET compartments=" << result.compartments.size() << " coastChains=" << result.coastChains
-      << " noWaterSideEvidence=" << result.chainsWithoutWaterSideEvidence
+  out << "# leadline water compartments v4 (#119); integer grid coordinates, metre measures\n";
+  out << "SET compartments=" << result.compartments.size() << " junctions=" << result.junctions.size()
+      << " coastChains=" << result.coastChains << " noWaterSideEvidence=" << result.chainsWithoutWaterSideEvidence
       << " rejectedCoastPairs=" << result.rejectedCoastPairs << " shallowCorridors=" << result.shallowCorridors
       << " withBarriers=" << result.compartmentsWithBarriers << " unusableReachRings=" << result.unusableReachRings
-      << " unchartedReaches=" << result.unchartedReaches << " contourLines=" << result.contourLines << "\n";
+      << " unlinkedReachEnds=" << result.unlinkedReachEnds << " unchartedReaches=" << result.unchartedReaches
+      << " contourLines=" << result.contourLines << "\n";
   const auto precision = out.precision(10);
   for (const WaterCompartment &c : result.compartments)
   {
     writeOneCompartment(out, c);
     writeOneCompartmentDetail(out, c);
   }
+  std::for_each(result.junctions.begin(), result.junctions.end(),
+                [&](const WaterJunction &j) { writeJunction(out, j); });
   out.precision(precision);
 }
 

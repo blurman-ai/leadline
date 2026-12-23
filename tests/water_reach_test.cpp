@@ -105,18 +105,87 @@ SparseChart straitChart()
   return chart;
 }
 
-// A stem 200 wide that divides at x = 1000 around a wedge of land into two arms 150 wide.
-SparseChart forkChart()
+// Land between two arms: a coast around the tip, closed behind it where the chart ends.
+void addWedge(SparseChart &chart, const std::vector<Point> &corners)
 {
-  SparseChart chart;
-  addCoast(chart, polyline({{0, 100}, {1000, 100}, {2500, 850}}, 40), kFar);
-  addCoast(chart, polyline({{0, -100}, {1000, -100}, {2500, -850}}, 40), -kFar);
-  const std::vector<Point> spur = polyline({{2500, 680}, {1140, 0}, {2500, -680}}, 40);
+  const std::vector<Point> spur = polyline(corners, 40);
   chart.walls.push_back({spur, WallType::Coastline, 0.0});
   std::vector<Point> ring = spur;
   ring.push_back(ring.front());
   chart.land.push_back(LandArea{lineSegments(ring)});
+}
+
+// A stem 200 wide that divides at x = 1000 around a wedge of land into two arms 150 wide.
+SparseChart forkChart(std::int64_t tip = 1140)
+{
+  SparseChart chart;
+  addCoast(chart, polyline({{0, 100}, {1000, 100}, {2500, 850}}, 40), kFar);
+  addCoast(chart, polyline({{0, -100}, {1000, -100}, {2500, -850}}, 40), -kFar);
+  addWedge(chart, {{2500, 680}, {tip, 0}, {2500, -680}});
   return chart;
+}
+
+const WaterCompartment *reachAt(const WaterCompartmentSet &set, Point p)
+{
+  const WaterCompartment *best = nullptr; // the smallest one, so that a passage goes before the strait around it
+  for (const WaterCompartment *r : reaches(set))
+  {
+    best = covers(*r, p) && (best == nullptr || r->areaM2 < best->areaM2) ? r : best;
+  }
+  return best;
+}
+
+// The junction at which exactly these compartments end.
+const WaterJunction *junctionOf(const WaterCompartmentSet &set, std::vector<int> ids)
+{
+  std::sort(ids.begin(), ids.end());
+  for (const WaterJunction &j : set.junctions)
+  {
+    std::vector<int> met;
+    for (const JunctionEnd &e : j.ends)
+    {
+      if (e.closure >= 0)
+      {
+        met.push_back(e.compartment);
+      }
+    }
+    std::sort(met.begin(), met.end());
+    if (met == ids)
+    {
+      return &j;
+    }
+  }
+  return nullptr;
+}
+
+// Stem, two arms and the water between them, for a fork whose parts lie around the given points.
+void checkFork(const SparseChart &chart, const std::vector<Point> &parts)
+{
+  const WaterCompartmentSet set = detectChecked(chart);
+  std::vector<int> ids;
+  for (const Point p : parts)
+  {
+    const WaterCompartment *r = reachAt(set, p);
+    REQUIRE(r != nullptr);
+    ids.push_back(r->id);
+  }
+  const WaterJunction *fork = junctionOf(set, ids);
+  REQUIRE(fork != nullptr);
+  CHECK(fork->ends.size() == ids.size());
+  CHECK(fork->areaM2 > 0.0);
+  // The reaches do not overlap each other or the junction.
+  for (const int id : ids)
+  {
+    const WaterCompartment &r = set.compartments[static_cast<std::size_t>(id)];
+    for (const int other : ids)
+    {
+      const RingRegion region(set.compartments[static_cast<std::size_t>(other)].boundary);
+      for (std::size_t i = 0; i < r.boundary.size() && other != id; ++i)
+      {
+        CHECK(!region.entered(r.boundary[i], r.boundary[(i + 1) % r.boundary.size()]));
+      }
+    }
+  }
 }
 
 } // namespace
@@ -134,7 +203,7 @@ LL_TEST(water_reach_river_between_two_coasts)
     CHECK(river.strength == CompartmentStrength::Marked);
     CHECK(river.evidence == CompartmentEvidence::EvidenceEmpty);
     CHECK(river.closures.size() == 2);
-    CHECK(!river.closures[0].mouth && !river.closures[1].mouth);
+    CHECK(river.closures[0].role == ClosureRole::OpenEnd && river.closures[1].role == ClosureRole::OpenEnd);
     CHECK(river.headPoints.empty());
     CHECK(river.widthM > 150.0 && river.widthM < 210.0); // 200 along y, less across the bends
     CHECK(river.minWidthM > 130.0 && river.maxWidthM < 260.0);
@@ -180,6 +249,15 @@ LL_TEST(water_reach_strait_keeps_the_island_as_a_hole)
     CHECK(r == strait || r->parent == strait->id);
     CHECK(r == strait || r->lengthM < 1000.0);
   }
+  // At both tips of the island the two passages meet the strait, which runs on through the junction.
+  int tips = 0;
+  for (const WaterJunction &j : set.junctions)
+  {
+    const auto through = std::count_if(j.ends.begin(), j.ends.end(), [&](const JunctionEnd &e)
+                                       { return e.compartment == strait->id && e.closure < 0; });
+    tips += through == 1 && j.ends.size() == 3 ? 1 : 0;
+  }
+  CHECK(tips == 2);
 }
 
 LL_TEST(water_reach_island_as_long_as_the_strait_gives_two_passages)
@@ -221,6 +299,91 @@ LL_TEST(water_reach_fork_is_three_reaches_that_meet)
   }
 }
 
+LL_TEST(water_reach_ends_at_a_fork_share_one_junction)
+{
+  // The apex between the coast corners, before them and behind them.
+  for (const std::int64_t tip : {1000, 1140, 1200})
+  {
+    checkFork(forkChart(tip), {{500, 0}, {2000, 510}, {2000, -510}});
+  }
+}
+
+LL_TEST(water_reach_asymmetric_fork_has_a_junction)
+{
+  // The stem runs on almost straight; an arm of 120 leaves it to the north.
+  SparseChart chart;
+  addCoast(chart, polyline({{0, 100}, {1000, 100}, {2200, 1300}}, 40), kFar);
+  addCoast(chart, polyline({{0, -100}, {1200, -100}, {3000, -300}}, 40), -kFar);
+  addWedge(chart, {{2370, 1300}, {1170, 100}, {3000, -120}});
+  checkFork(chart, {{500, 0}, {1700, 720}, {2200, -110}});
+}
+
+LL_TEST(water_reach_fork_beside_an_island_has_a_junction)
+{
+  // An island in the stem close to the fork: the stem is the river with the island in it.
+  SparseChart chart = forkChart();
+  addIsland(chart, {{760, -20}, {840, -20}, {840, 20}, {760, 20}}, 40);
+  checkFork(chart, {{300, 0}, {2000, 510}, {2000, -510}});
+  // The same island inside an arm.
+  chart = forkChart();
+  addIsland(chart, {{1500, 250}, {1560, 280}, {1550, 300}, {1490, 270}}, 40);
+  checkFork(chart, {{500, 0}, {2300, 660}, {2000, -510}});
+}
+
+LL_TEST(water_reach_junction_leaves_out_a_cove_behind_attached_land)
+{
+  // Land that touches the outer shore at one vertex right beside the junction.
+  SparseChart chart = forkChart();
+  chart.land.push_back(LandArea{lineSegments({{1000, 100}, {1010, 60}, {1040, 70}, {1000, 100}})});
+  checkFork(chart, {{500, 0}, {2000, 510}, {2000, -510}});
+}
+
+LL_TEST(water_reach_two_forks_close_together_meet_in_junctions)
+{
+  // A second wedge divides the northern arm 160 wide, right behind the first fork or 900 further. In the first case
+  // the piece between the forks is shorter than wide, and four ends meet in one junction.
+  for (const bool close : {true, false})
+  {
+    const std::int64_t at = close ? 1130 : 2050;
+    SparseChart chart;
+    addCoast(chart, polyline({{0, 100}, {at, 100}, {3600, 1400}}, 40), kFar);
+    addCoast(chart, polyline({{0, -100}, {1000, -100}, {3600, -1000}}, 40), -kFar);
+    addWedge(chart, {{3600, 1250}, {at + 150, 60}, {3600, 330}});
+    addWedge(chart, {{3600, 180}, {at + 100, -60}, {1130, -60}, {3600, -850}});
+    const WaterCompartmentSet set = detectChecked(chart);
+    const WaterCompartment *stem = reachAt(set, {500, 0});
+    const WaterCompartment *south = reachAt(set, {2500, -550});
+    const WaterCompartment *north = reachAt(set, {3590, 1316});
+    const WaterCompartment *middle = reachAt(set, {3590, 253});
+    REQUIRE(stem != nullptr && south != nullptr && north != nullptr && middle != nullptr);
+    if (close)
+    {
+      CHECK(junctionOf(set, {stem->id, south->id, north->id, middle->id}) != nullptr);
+      continue;
+    }
+    const WaterCompartment *between = reachAt(set, {1700, 20});
+    REQUIRE(between != nullptr);
+    CHECK(junctionOf(set, {stem->id, south->id, between->id}) != nullptr);
+    CHECK(junctionOf(set, {between->id, north->id, middle->id}) != nullptr);
+  }
+}
+
+LL_TEST(water_reach_every_closure_has_a_role)
+{
+  const WaterCompartmentSet set = detectChecked(forkChart());
+  const WaterCompartment *stem = reachAt(set, {500, 0});
+  REQUIRE(stem != nullptr && stem->closures.size() == 2);
+  int atFork = 0;
+  for (const CompartmentClosure &c : stem->closures)
+  {
+    const bool west = c.a.pos.x == 0 && c.b.pos.x == 0;
+    CHECK(c.role == (west ? ClosureRole::OpenEnd : ClosureRole::Junction));
+    CHECK((c.junction >= 0) == !west);
+    atFork += west ? 0 : 1;
+  }
+  CHECK(atFork == 1);
+}
+
 LL_TEST(water_reach_narrow_creek_is_a_side_mouth_of_the_river)
 {
   SparseChart chart;
@@ -234,6 +397,14 @@ LL_TEST(water_reach_narrow_creek_is_a_side_mouth_of_the_river)
   CHECK(!covers(*river, {1495, 400}));
   CHECK(std::any_of(set.compartments.begin(), set.compartments.end(),
                     [&](const WaterCompartment &c) { return &c != river && covers(c, {1495, 400}); }));
+  // The creek ends exactly at the side mouth, with no water between.
+  const WaterCompartment *creek = reachAt(set, {1495, 400});
+  REQUIRE(creek != nullptr);
+  const WaterJunction *mouth = junctionOf(set, {river->id, creek->id});
+  REQUIRE(mouth != nullptr);
+  CHECK(mouth->boundary.empty());
+  CHECK(river->closures[2].role == ClosureRole::SideMouth);
+  CHECK(river->closures[2].junction == mouth->id);
 }
 
 LL_TEST(water_reach_funnel_estuary_ends_where_the_coasts_turn_away)

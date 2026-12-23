@@ -152,7 +152,7 @@ LL_TEST(embayment_finds_the_evidence_empty_bay_between_its_corners)
   CHECK(bay.evidence == CompartmentEvidence::EvidenceEmpty);
   REQUIRE(bay.headPoints.size() == 1);
   CHECK(bay.headPoints.front().pos == (Point{500, 760}));
-  CHECK(bay.closures.front().mouth);
+  CHECK(bay.closures.front().role == ClosureRole::Mouth);
   CHECK(bay.widthM == 600.0);
   CHECK(bay.indentDepthM == 260.0);
   CHECK(bay.areaM2 == 86000.0); // trapezoids 100*(80/2 + 150 + 240) on each side of the axis
@@ -556,7 +556,7 @@ LL_TEST(embayment_corridor_between_parallel_isobaths)
   CHECK(corridor.interior == CorridorInterior::Unknown);
   CHECK(corridor.evidence == CompartmentEvidence::EvidenceEmpty);
   CHECK(corridor.closures.size() == 2);
-  CHECK(!corridor.closures[0].mouth && !corridor.closures[1].mouth);
+  CHECK(corridor.closures[0].role == ClosureRole::OpenEnd && corridor.closures[1].role == ClosureRole::OpenEnd);
   CHECK(corridor.headPoints.empty());
   CHECK(corridor.widthM == 60.0);
   CHECK(corridor.lengthM == 1000.0);
@@ -797,7 +797,7 @@ LL_TEST(embayment_export_repeats_and_lists_every_record)
   const WaterCompartment *root = byMouth(set, {200, 500}, {800, 500});
   REQUIRE(root != nullptr);
   const std::string id = std::to_string(root->id);
-  CHECK(first.find("\nCLOSURE " + id + " 1 800 500 200 500\n") != std::string::npos);
+  CHECK(first.find("\nCLOSURE " + id + " 1 800 500 200 500 -1\n") != std::string::npos);
   CHECK(first.find("\nBOUNDARY " + id + " 0 0 ") != std::string::npos);
   CHECK(first.find("\nRELATIONS " + id + " children ") != std::string::npos);
 }

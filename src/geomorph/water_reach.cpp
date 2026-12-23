@@ -10,7 +10,11 @@
 #include <map>
 #include <numeric>
 #include <set>
+#include <tuple>
 #include <utility>
+
+#include "geomorph/ring_topology.h"
+#include "geomorph/water_junction.h"
 
 namespace leadline
 {
@@ -284,25 +288,6 @@ private:
 
 Point endOf(const WaterMesh &mesh, int he) { return mesh.origin(mesh.at(he).next); }
 
-// The bank along a triangle side that the channel does not cross. A charted shore edge is the bank itself;
-// behind a short cove the bank follows the shore around it; a side mouth is closed by the side.
-void appendBank(const ChannelGraph &g, int he, std::vector<WaterReach::Edge> &out)
-{
-  const WaterMesh &mesh = *g.mesh;
-  if (mesh.isShore(he) || flagged(g.open, he))
-  {
-    out.push_back({mesh.origin(he), mesh.shore[static_cast<std::size_t>(he)]});
-    return;
-  }
-  const int end = mesh.stationOf[static_cast<std::size_t>(mesh.at(he).next)];
-  for (int at = mesh.stationOf[static_cast<std::size_t>(he)]; at != end;)
-  {
-    const WaterMesh::Station &station = mesh.stations[static_cast<std::size_t>(at)];
-    out.push_back({mesh.origin(station.side), mesh.shore[static_cast<std::size_t>(station.side)]});
-    at = station.next;
-  }
-}
-
 // Sides of the section's triangle that belong to the right and to the left bank, facing along the run.
 std::pair<int, int> bankSides(const WaterMesh &mesh, const Section &s)
 {
@@ -332,7 +317,7 @@ void traceBank(const RunView &view, std::size_t section, bool rightBank, WaterRe
   const int side = rightBank ? right : left;
   if (side >= 0)
   {
-    appendBank(*view.graph, side, out.ring);
+    appendBank({view.graph->mesh, view.graph->metric, &view.graph->open, 0.0}, side, out.ring);
   }
 }
 
@@ -424,14 +409,21 @@ void skipDetours(WaterReach &reach)
   reach.ring = std::move(out);
 }
 
+bool noVertexTwice(const std::vector<WaterReach::Edge> &ring)
+{
+  std::vector<std::pair<std::int64_t, std::int64_t>> seen;
+  std::transform(ring.begin(), ring.end(), std::back_inserter(seen),
+                 [](const WaterReach::Edge &e) { return std::make_pair(e.from.x, e.from.y); });
+  std::sort(seen.begin(), seen.end());
+  return std::adjacent_find(seen.begin(), seen.end()) == seen.end();
+}
+
 // The ring is made of edges of one triangulation, which never cross, so it is simple when no vertex repeats.
 bool usableRing(const WaterReach &reach, const ChartQueries &chart)
 {
-  std::vector<std::pair<std::int64_t, std::int64_t>> seen;
   for (std::size_t i = 0; i < reach.ring.size(); ++i)
   {
     const WaterReach::Edge &edge = reach.ring[i];
-    seen.emplace_back(edge.from.x, edge.from.y);
     if (edge.shore == WaterMesh::kSplitShore ||
         (edge.shore == WaterReach::kClosure &&
          !chart.closureClear(edge.from, reach.ring[(i + 1) % reach.ring.size()].from)))
@@ -439,8 +431,7 @@ bool usableRing(const WaterReach &reach, const ChartQueries &chart)
       return false;
     }
   }
-  std::sort(seen.begin(), seen.end());
-  return seen.size() >= 3 && std::adjacent_find(seen.begin(), seen.end()) == seen.end();
+  return reach.ring.size() >= 3 && noVertexTwice(reach.ring);
 }
 
 // An open end goes across the channel. A chord more than 45 degrees off runs along a bank to some distant
@@ -483,6 +474,14 @@ struct Search
   const ChartQueries *chart = nullptr;
 };
 
+// Everything found at one island scale. Reaches and junctions refer to each other within the scale.
+struct ScaleResult
+{
+  std::vector<WaterReach> reaches;
+  std::vector<std::size_t> islandsHeld; // per reach: islands left out at this scale that lie inside
+  std::vector<ReachJunction> junctions;
+};
+
 // Both banks run mostly along a charted coastline or quay.
 bool banksAreCoast(const Search &search, const WaterReach &reach)
 {
@@ -503,16 +502,15 @@ bool banksAreCoast(const Search &search, const WaterReach &reach)
   return 2.0 * coast[0] >= total[0] && 2.0 * coast[1] >= total[1];
 }
 
-// Keep one run if it is long enough for its width, lies in charted water and has a usable ring.
-void appendReach(const Search &search, RunView view, WaterReachSet &out)
+// Accept one run if it is long enough for its width, lies in charted water and has a usable ring.
+bool readReach(const Search &search, RunView &view, WaterReachSet &counts, WaterReach &reach)
 {
   retreatToUsableEnds(view, *search.chart);
-  WaterReach reach;
   measureRun(view, reach);
   if (reach.facingLengthM < search.rules->minLengthM ||
       reach.facingLengthM * reach.lengthM < search.rules->minElongation * reach.areaM2)
   {
-    return;
+    return false;
   }
   traceRing(view, reach);
   skipDetours(reach);
@@ -521,24 +519,52 @@ void appendReach(const Search &search, RunView view, WaterReachSet &out)
   // it or by a coast on both sides; some cells chart rivers without any depth area.
   if (!mostlyInDepthAreas(view, reach, *search.chart) && !banksAreCoast(search, reach))
   {
-    ++out.unchartedReaches;
-    return;
+    ++counts.unchartedReaches;
+    return false;
   }
   if (!usableRing(reach, *search.chart))
   {
-    ++out.unusableRings;
-    return;
+    ++counts.unusableRings;
+    return false;
   }
-  out.reaches.push_back(std::move(reach));
+  return true;
 }
 
-void appendReaches(const Search &search, const ChannelGraph &graph, WaterReachSet &out)
+ReachPlace placeOf(const RunView &view, int reach)
 {
+  ReachPlace out{reach, {}, view.nearSide(), view.farSide()};
+  for (std::size_t k = view.run.first; k <= view.run.last; ++k)
+  {
+    const Section &s = view.at(k);
+    out.faces.push_back((s.in >= 0 ? s.in : s.out) / 3);
+  }
+  return out;
+}
+
+void findAtScale(const Search &search, const ChannelGraph &graph, WaterReachSet &counts, ScaleResult &out)
+{
+  std::vector<ReachPlace> places;
   for (const std::vector<Section> &sections : channels(graph))
   {
     for (const Run &run : RunGrower(sections, *search.rules).runs())
     {
-      appendReach(search, {&graph, &sections, run}, out);
+      RunView view{&graph, &sections, run};
+      WaterReach reach;
+      if (readReach(search, view, counts, reach))
+      {
+        places.push_back(placeOf(view, static_cast<int>(out.reaches.size())));
+        out.reaches.push_back(std::move(reach));
+      }
+    }
+  }
+  // A side without a reach was never tested: an island left out at this scale may lie across it.
+  for (ReachJunction &j : findJunctions({graph.mesh, graph.metric, &graph.open, search.rules->minElongation}, places))
+  {
+    if (std::all_of(j.ends.begin(), j.ends.end(),
+                    [&](const ReachJunction::End &e) { return search.chart->closureClear(e.a, e.b); }) &&
+        (j.ring.empty() || noVertexTwice(j.ring)))
+    {
+      out.junctions.push_back(std::move(j));
     }
   }
 }
@@ -583,8 +609,15 @@ double islandExtent(const std::vector<ShoreEdge> &shore, const ShoreIncidence &a
   return closed ? metric.distance(low, high) : std::numeric_limits<double>::infinity();
 }
 
+struct Island
+{
+  double extentM = 0.0;
+  Point vertex; // any one of its vertices
+};
+
 // Extent of the island that each shore edge belongs to; infinite for a shore that is not a closed ring.
-std::vector<double> islandSizes(const std::vector<ShoreEdge> &shore, const GridMetric &metric)
+std::vector<double> islandSizes(const std::vector<ShoreEdge> &shore, const GridMetric &metric,
+                                std::vector<Island> &islands)
 {
   const ShoreIncidence at = shoreIncidence(shore);
   std::vector<double> size(shore.size(), -1.0);
@@ -595,42 +628,71 @@ std::vector<double> islandSizes(const std::vector<ShoreEdge> &shore, const GridM
     {
       const double extent = islandExtent(shore, at, metric, seed, members);
       std::for_each(members.begin(), members.end(), [&](std::size_t e) { size[e] = extent; });
+      islands.push_back({extent, shore[seed].a});
     }
   }
   return size;
 }
 
-// Two reaches with a common piece of shore on both banks describe the same water; the longer one stays.
-// Passages beside an island share only one bank with the strait that contains it, so both remain.
+// Readings of the shore at several island scales, with the accepted ones in WaterReachSet::reaches. Two readings
+// with a common piece of shore on both banks describe the same water, and one of them stays. A wider scale has
+// something to add only if islands that it leaves out lie inside: the reading with the most of them goes first.
+// Of readings with the same islands the finest scale is exact; a wider one may have lost the land at a fork.
+// Passages beside an island share only one bank with the strait that contains it, so all of them remain.
 class ReachSelection
 {
 public:
-  explicit ReachSelection(std::size_t shoreEdges) : owners_(shoreEdges) {}
-
-  bool accept(const WaterReach &reach)
+  ReachSelection(std::size_t shoreEdges, std::vector<ScaleResult> &scales) : scales_(scales), owners_(shoreEdges)
   {
-    std::map<int, unsigned> met; // accepted reach -> bit set of (own bank, its bank) pairs
-    forEachShore(reach,
-                 [&](int edge, int bank)
-                 {
-                   for (const auto &[owner, ownerBank] : owners_[static_cast<std::size_t>(edge)])
-                   {
-                     met[owner] |= 1U << (2 * bank + ownerBank);
-                   }
-                 });
-    const auto sameWater = [](const auto &m)
-    { return (m.second & 0b1001U) == 0b1001U || (m.second & 0b0110U) == 0b0110U; };
-    if (std::any_of(met.begin(), met.end(), sameWater))
+    for (std::size_t s = 0; s < scales.size(); ++s)
     {
-      return false;
+      for (std::size_t r = 0; r < scales[s].reaches.size(); ++r)
+      {
+        order_.push_back({s, r});
+      }
+      kept_.emplace_back(scales[s].reaches.size(), -1);
+      same_.emplace_back(scales[s].reaches.size());
     }
-    forEachShore(reach,
-                 [&](int edge, int bank) { owners_[static_cast<std::size_t>(edge)].emplace_back(count_, bank); });
-    ++count_;
-    return true;
+    const auto rank = [&](const Reading &a)
+    {
+      return std::make_tuple(-static_cast<std::ptrdiff_t>(scales[a.scale].islandsHeld[a.index]), a.scale,
+                             -reading(a).lengthM);
+    };
+    std::stable_sort(order_.begin(), order_.end(),
+                     [&](const Reading &a, const Reading &b) { return rank(a) < rank(b); });
+  }
+
+  void select(WaterReachSet &out)
+  {
+    for (const Reading &r : order_)
+    {
+      std::vector<int> &same = same_[r.scale][r.index];
+      same = sameWater(reading(r));
+      if (same.empty())
+      {
+        const int id = static_cast<int>(out.reaches.size());
+        forEachShore(reading(r),
+                     [&](int edge, int bank) { owners_[static_cast<std::size_t>(edge)].emplace_back(id, bank); });
+        kept_[r.scale][r.index] = id;
+        out.reaches.push_back(reading(r));
+        current_.push_back(r);
+      }
+    }
+    pinned_.assign(out.reaches.size(), 0);
+    selectJunctions(out);
   }
 
 private:
+  using EndKey = std::array<std::int64_t, 5>;
+
+  struct Reading
+  {
+    std::size_t scale = 0;
+    std::size_t index = 0;
+  };
+
+  [[nodiscard]] const WaterReach &reading(const Reading &r) const { return scales_[r.scale].reaches[r.index]; }
+
   template <typename Visit> static void forEachShore(const WaterReach &reach, const Visit &visit)
   {
     for (std::size_t i = 0; i < reach.ring.size(); ++i)
@@ -642,24 +704,189 @@ private:
     }
   }
 
-  std::vector<std::vector<std::pair<int, int>>> owners_;
-  int count_ = 0;
-};
+  // Accepted reaches that describe the same water.
+  [[nodiscard]] std::vector<int> sameWater(const WaterReach &reach) const
+  {
+    std::map<int, unsigned> met; // accepted reach -> bit set of (own bank, its bank) pairs
+    forEachShore(reach,
+                 [&](int edge, int bank)
+                 {
+                   for (const auto &[owner, ownerBank] : owners_[static_cast<std::size_t>(edge)])
+                   {
+                     met[owner] |= 1U << (2 * bank + ownerBank);
+                   }
+                 });
+    std::vector<int> out;
+    for (const auto &[owner, pairs] : met)
+    {
+      if ((pairs & 0b1001U) == 0b1001U || (pairs & 0b0110U) == 0b0110U)
+      {
+        out.push_back(owner);
+      }
+    }
+    return out;
+  }
 
-void keepLongest(std::size_t shoreEdges, WaterReachSet &set)
-{
-  std::stable_sort(set.reaches.begin(), set.reaches.end(),
-                   [](const WaterReach &a, const WaterReach &b) { return a.lengthM > b.lengthM; });
-  ReachSelection selection(shoreEdges);
-  std::vector<WaterReach> kept;
-  std::copy_if(std::make_move_iterator(set.reaches.begin()), std::make_move_iterator(set.reaches.end()),
-               std::back_inserter(kept), [&](const WaterReach &r) { return selection.accept(r); });
-  set.reaches = std::move(kept);
-}
+  // The accepted reach that ends at `end`: the reading itself or another one with the same closure; -1 for none.
+  [[nodiscard]] int owner(std::size_t scale, const std::vector<WaterReach> &accepted,
+                          const ReachJunction::End &end) const
+  {
+    if (end.reach < 0)
+    {
+      return -1;
+    }
+    const std::size_t index = static_cast<std::size_t>(end.reach);
+    const std::vector<int> &same = same_[scale][index];
+    const auto it = std::find_if(same.begin(), same.end(),
+                                 [&](int id) { return hasClosure(accepted[static_cast<std::size_t>(id)], end); });
+    return kept_[scale][index] >= 0 || it == same.end() ? kept_[scale][index] : *it;
+  }
+
+  // The accepted reach that has the water of `end`: the reading itself, another one that ends at the same closure
+  // from the same side, or one that runs on through the junction. An accepted reading with the same islands gives
+  // way to the one that this junction was read with, as long as no other junction relies on it.
+  void resolve(std::size_t scale, std::vector<WaterReach> &accepted, ReachJunction::End &end)
+  {
+    if (end.reach < 0)
+    {
+      return;
+    }
+    const Reading own{scale, static_cast<std::size_t>(end.reach)};
+    const std::vector<int> &same = same_[own.scale][own.index];
+    end.reach = owner(scale, accepted, end);
+    if (end.reach < 0 && same.size() == 1 && replace(static_cast<std::size_t>(same[0]), own, accepted))
+    {
+      end.reach = kept_[own.scale][own.index];
+    }
+    for (std::size_t k = 0; k < same.size() && end.reach < 0; ++k)
+    {
+      end.through = covers(accepted[static_cast<std::size_t>(same[k])], end);
+      end.reach = end.through ? same[k] : -1;
+    }
+  }
+
+  bool replace(std::size_t id, const Reading &by, std::vector<WaterReach> &accepted)
+  {
+    const Reading old = current_[id];
+    if (pinned_[id] || scales_[old.scale].islandsHeld[old.index] != scales_[by.scale].islandsHeld[by.index])
+    {
+      return false;
+    }
+    kept_[old.scale][old.index] = -1;
+    same_[old.scale][old.index] = {static_cast<int>(id)};
+    kept_[by.scale][by.index] = static_cast<int>(id);
+    current_[id] = by;
+    accepted[id] = reading(by);
+    return true;
+  }
+
+  static bool hasClosure(const WaterReach &reach, const ReachJunction::End &end)
+  {
+    for (std::size_t i = 0; i < reach.ring.size(); ++i)
+    {
+      if (reach.ring[i].shore < 0 && reach.ring[i].from == end.a &&
+          reach.ring[(i + 1) % reach.ring.size()].from == end.b)
+      {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  static bool covers(const WaterReach &reach, const ReachJunction::End &end)
+  {
+    std::vector<Point> ring;
+    std::transform(reach.ring.begin(), reach.ring.end(), std::back_inserter(ring),
+                   [](const WaterReach::Edge &e) { return e.from; });
+    return !RingRegion(ring).left(end.a, end.b);
+  }
+
+  // One fork is seen at every scale. The reading with the most ends at accepted reaches stays, the finest of equals.
+  void selectJunctions(WaterReachSet &out)
+  {
+    std::vector<std::tuple<std::ptrdiff_t, std::size_t, const ReachJunction *>> found;
+    for (std::size_t s = 0; s < scales_.size(); ++s)
+    {
+      for (const ReachJunction &j : scales_[s].junctions)
+      {
+        const auto kept = std::count_if(j.ends.begin(), j.ends.end(),
+                                        [&](const ReachJunction::End &e) { return owner(s, out.reaches, e) >= 0; });
+        found.emplace_back(-kept, s, &j);
+      }
+    }
+    std::stable_sort(found.begin(), found.end(), [](const auto &a, const auto &b)
+                     { return std::tie(std::get<0>(a), std::get<1>(a)) < std::tie(std::get<0>(b), std::get<1>(b)); });
+    std::set<EndKey> taken;
+    std::vector<ReachJunction> missed;
+    for (const auto &[kept, scale, junction] : found)
+    {
+      ReachJunction j = *junction;
+      std::for_each(j.ends.begin(), j.ends.end(),
+                    [&, s = scale](ReachJunction::End &e) { resolve(s, out.reaches, e); });
+      (accept(j, taken) ? out.junctions : missed).push_back(std::move(j));
+    }
+    countUnlinked(missed, taken, out);
+  }
+
+  // At least two ends must be known and one of them real, and no end may belong to two junctions.
+  bool accept(const ReachJunction &j, std::set<EndKey> &taken)
+  {
+    const auto isKnown = [](const ReachJunction::End &e) { return e.reach >= 0; };
+    const auto isTaken = [&](const ReachJunction::End &e) { return isExact(e) && taken.count(keyOf(e)) != 0; };
+    if (std::count_if(j.ends.begin(), j.ends.end(), isKnown) < 2 ||
+        std::none_of(j.ends.begin(), j.ends.end(), isExact) || std::any_of(j.ends.begin(), j.ends.end(), isTaken))
+    {
+      return false;
+    }
+    for (const ReachJunction::End &e : j.ends)
+    {
+      if (isExact(e))
+      {
+        taken.insert(keyOf(e));
+        pinned_[static_cast<std::size_t>(e.reach)] = 1;
+      }
+    }
+    return true;
+  }
+
+  static void countUnlinked(const std::vector<ReachJunction> &missed, const std::set<EndKey> &taken, WaterReachSet &out)
+  {
+    std::set<EndKey> ends;
+    for (const ReachJunction &j : missed)
+    {
+      for (const ReachJunction::End &e : j.ends)
+      {
+        if (isExact(e) && taken.count(keyOf(e)) == 0 && hasClosure(out.reaches[static_cast<std::size_t>(e.reach)], e))
+        {
+          ends.insert(keyOf(e));
+        }
+      }
+    }
+    out.unlinkedEnds = static_cast<int>(ends.size());
+  }
+
+  static bool isExact(const ReachJunction::End &e) { return e.reach >= 0 && !e.through; }
+
+  static EndKey keyOf(const ReachJunction::End &e)
+  {
+    const bool swap = e.b.x < e.a.x || (e.b.x == e.a.x && e.b.y < e.a.y);
+    const Point a = swap ? e.b : e.a, b = swap ? e.a : e.b;
+    return {e.reach, a.x, a.y, b.x, b.y};
+  }
+
+  const std::vector<ScaleResult> &scales_;
+  std::vector<Reading> order_;
+  std::vector<Reading> current_;                    // per accepted reach
+  std::vector<char> pinned_;                        // per accepted reach: a junction shares one of its closures
+  std::vector<std::vector<int>> kept_;              // per scale and reach: accepted id, or -1
+  std::vector<std::vector<std::vector<int>>> same_; // per scale and reach: accepted reaches with the same water
+  std::vector<std::vector<std::pair<int, int>>> owners_;
+};
 
 // Shore edges of islands of at least `scale`, with their indices in the full list.
 struct ShoreAtScale
 {
+  double scaleM = 0.0;
   std::vector<ShoreEdge> edges;
   std::vector<int> original;
 };
@@ -667,6 +894,7 @@ struct ShoreAtScale
 ShoreAtScale shoreAtScale(const std::vector<ShoreEdge> &shore, const std::vector<double> &size, double scale)
 {
   ShoreAtScale out;
+  out.scaleM = scale;
   for (std::size_t i = 0; i < shore.size(); ++i)
   {
     if (size[i] >= scale)
@@ -678,12 +906,41 @@ ShoreAtScale shoreAtScale(const std::vector<ShoreEdge> &shore, const std::vector
   return out;
 }
 
-void searchScale(const Search &search, const ShoreAtScale &shore, WaterReachSet &out)
+// Islands below `scale` inside the reach. A ring passes over no shore vertex, so one vertex of each decides.
+std::size_t countHeld(const WaterReach &reach, const std::vector<Island> &islands, double scale)
+{
+  std::vector<Point> ring;
+  std::transform(reach.ring.begin(), reach.ring.end(), std::back_inserter(ring),
+                 [](const WaterReach::Edge &e) { return e.from; });
+  Point low = ring.front();
+  Point high = low;
+  for (const Point p : ring)
+  {
+    low = {std::min(low.x, p.x), std::min(low.y, p.y)};
+    high = {std::max(high.x, p.x), std::max(high.y, p.y)};
+  }
+  const RingRegion region(ring);
+  return static_cast<std::size_t>(std::count_if(islands.begin(), islands.end(),
+                                                [&](const Island &i)
+                                                {
+                                                  return i.extentM < scale && low.x <= i.vertex.x &&
+                                                         i.vertex.x <= high.x && low.y <= i.vertex.y &&
+                                                         i.vertex.y <= high.y &&
+                                                         region.side(i.vertex) == RingSide::Inside;
+                                                }));
+}
+
+ScaleResult searchScale(const Search &search, const ShoreAtScale &shore, const std::vector<Island> &islands,
+                        WaterReachSet &counts)
 {
   WaterMesh mesh = buildWaterMesh(shore.edges, *search.metric);
   std::for_each(mesh.shore.begin(), mesh.shore.end(),
                 [&](int &s) { s = s >= 0 ? shore.original[static_cast<std::size_t>(s)] : s; });
-  appendReaches(search, buildGraph(mesh, *search.metric, *search.rules), out);
+  ScaleResult out;
+  findAtScale(search, buildGraph(mesh, *search.metric, *search.rules), counts, out);
+  std::transform(out.reaches.begin(), out.reaches.end(), std::back_inserter(out.islandsHeld),
+                 [&](const WaterReach &r) { return countHeld(r, islands, shore.scaleM); });
+  return out;
 }
 
 } // namespace
@@ -695,9 +952,11 @@ WaterReachSet findWaterReaches(const std::vector<ShoreEdge> &shore, const GridMe
 {
   WaterReachSet out;
   const Search search{&shore, &metric, &rules, &chart};
-  const std::vector<double> size = islandSizes(shore, metric);
+  std::vector<Island> islands;
+  const std::vector<double> size = islandSizes(shore, metric, islands);
   const double largest = std::accumulate(size.begin(), size.end(), 0.0, [](double best, double s)
                                          { return std::isfinite(s) ? std::max(best, s) : best; });
+  std::vector<ScaleResult> scales;
   std::size_t previous = 0;
   double scale = 0.0;
   // The first scale above the largest island keeps only shores that are not islands.
@@ -707,11 +966,11 @@ WaterReachSet findWaterReaches(const std::vector<ShoreEdge> &shore, const GridMe
     more = scale <= largest && kept.edges.size() >= 3;
     if (kept.edges.size() >= 3 && kept.edges.size() != previous)
     {
-      searchScale(search, kept, out);
+      scales.push_back(searchScale(search, kept, islands, out));
     }
     previous = kept.edges.size();
   }
-  keepLongest(shore.size(), out);
+  ReachSelection(shore.size(), scales).select(out);
   return out;
 }
 

@@ -85,6 +85,15 @@ struct CompartmentPoint
   CompartmentPointRole role = CompartmentPointRole::Base;
 };
 
+// What lies behind a closure.
+enum class ClosureRole : std::uint8_t
+{
+  OpenEnd = 0,   // the compartment opens into water that no reach describes: the sea, a lake, the chart limit
+  Mouth = 1,     // mouth of a bay
+  SideMouth = 2, // opening in one bank; the corridor runs on past it
+  Junction = 3,  // the corridor ends where others begin
+};
+
 // A straight piece of water boundary. The ends follow the counter-clockwise ring, never the direction in
 // which the chart object was digitized: the ring runs over the closure from one end to the other, `a` being the
 // end listed first in WaterCompartment::boundary.
@@ -92,7 +101,8 @@ struct CompartmentClosure
 {
   CompartmentPoint a;
   CompartmentPoint b;
-  bool mouth = false;
+  ClosureRole role = ClosureRole::OpenEnd;
+  int junction = -1; // index into WaterCompartmentSet::junctions; set for every Junction and for a joined SideMouth
 };
 
 // Inclusive range of segment indices in the original object order. When reversed is true, the ordered
@@ -160,6 +170,28 @@ struct WaterCompartment
   std::vector<CompartmentBank> banks; // corridors: the two opposite banks; empty for bays
 };
 
+struct JunctionEnd
+{
+  int compartment = -1; // -1: water that is no compartment, such as a short pocket or the open sea
+  int closure = -1;     // index into its closures; -1 if the compartment runs on through the junction
+  bool through = false; // the compartment runs on through the junction
+  Point a;
+  Point b;
+};
+
+// Place where corridors meet (#119): every end that takes part and the water between them. The ring shares its
+// closures with the compartments, vertex for vertex. It is empty where two closures coincide, as at the mouth of
+// a creek. An axis goes on from one end to any other of the same junction.
+struct WaterJunction
+{
+  int id = -1;
+  std::vector<JunctionEnd> ends; // in ring order
+  std::vector<Point> boundary;   // counter-clockwise, no duplicated closing point
+  std::vector<CompartmentHole> holes;
+  std::vector<CompartmentBarrier> barriers;
+  double areaM2 = 0.0; // without the holes
+};
+
 // Dimensionless ratios and angles only. The one length scale is the *detail*, a fixed fraction of the charted
 // extent: about one millimetre on a chart sheet one metre wide. It does not depend on how densely the lines are
 // digitized, and neither does the result.
@@ -183,12 +215,14 @@ struct WaterCompartmentParams
 struct WaterCompartmentSet
 {
   std::vector<WaterCompartment> compartments;
+  std::vector<WaterJunction> junctions;
   int coastChains = 0;
   int chainsWithoutWaterSideEvidence = 0;
   int rejectedCoastPairs = 0;       // headland pairs refused by shape, closure contact or ring validity
   int shallowCorridors = 0;         // isobath pairs whose interior the chart shows shallower than the banks
   int compartmentsWithBarriers = 0; // compartments with a pier or another loose hard line inside
   int unchartedReaches = 0;         // channels mostly outside the charted depth areas
+  int unlinkedReachEnds = 0;        // open ends that do lead to a junction, but one read at another island scale
   int unusableReachRings = 0;       // channels dropped because a pier folds the bank or a closure meets a shore
   int contourLines = 0;
 };
@@ -199,7 +233,7 @@ struct WaterCompartmentSet
                                                           const WaterCompartmentParams &params = {});
 
 // Deterministic debug export. Coordinates are integer chart-grid units; measures are world metres of
-// the chart META frame. Format v3 is line oriented and stable across runs.
+// the chart META frame. Format v4 is line oriented and stable across runs.
 void writeWaterCompartments(std::ostream &out, const WaterCompartmentSet &result);
 
 } // namespace leadline
