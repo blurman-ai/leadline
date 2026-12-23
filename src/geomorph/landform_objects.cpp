@@ -16,6 +16,8 @@
 #include "geomorph/merge_tree.h"
 #include "geomorph/skeleton.h"
 #include "interpolate/depare_index.h"
+#include "land_mask.h"
+#include "predicates.h"
 
 namespace leadline
 {
@@ -334,40 +336,41 @@ std::vector<LoopRec> collectLoops(const SparseChart &chart)
   return loops;
 }
 
-// Innermost ring of a nest of same-sign loops. outerLevel is the outermost enclosing level and
-// bounds the amplitude from chart geometry alone (never a measured extremum).
-struct LoopNest
-{
-  int leaf = kNoId;
-  int outer = kNoId;
-  double outerLevel = kNaN;
-  int sign = 0;
-  bool consumed = false;
-};
-
 int leafSign(const LoopRec &l) { return l.signSounding != 0 ? l.signSounding : (l.soundConflict ? 0 : l.signParent); }
 
-std::vector<LoopNest> collectNests(const std::vector<LoopRec> &loops)
+// The ring's own soundings straddle its level, or they contradict the enclosing ring: the sign of
+// the extremum is not decidable, and no extremum may be claimed from one side alone.
+bool loopSignConflict(const LoopRec &l)
 {
-  std::vector<LoopNest> out;
-  for (const LoopRec &l : loops)
+  if (l.soundConflict)
   {
-    if (!l.children.empty())
-    {
-      continue; // a parent is not itself an extremum hypothesis
-    }
-    LoopNest n{l.id, l.id, kNaN, leafSign(l), false};
-    int cur = l.id;
-    while (n.sign != 0 && loops[static_cast<std::size_t>(cur)].parent != kNoId &&
-           loops[static_cast<std::size_t>(cur)].signParent == n.sign)
-    {
-      cur = loops[static_cast<std::size_t>(cur)].parent;
-      n.outer = cur;
-      n.outerLevel = loops[static_cast<std::size_t>(cur)].level;
-    }
-    out.push_back(n);
+    return true;
   }
-  return out;
+  return l.signSounding != 0 && l.signParent != 0 && l.signSounding != l.signParent;
+}
+
+// Every leaf ring is an extremum hypothesis. An enclosing ring that owns soundings in its annulus
+// is one too: dropping it loses the shoal between it and its children (review of #251).
+bool loopWantsObject(const LoopRec &l) { return l.children.empty() || !l.soundings.empty(); }
+
+std::vector<int> loopObjectOrder(const std::vector<LoopRec> &loops)
+{
+  std::vector<int> order;
+  for (int i = 0; i < static_cast<int>(loops.size()); ++i)
+  {
+    if (loopWantsObject(loops[static_cast<std::size_t>(i)]))
+    {
+      order.push_back(i);
+    }
+  }
+  std::sort(order.begin(), order.end(),
+            [&](int a, int b)
+            {
+              const double aa = loops[static_cast<std::size_t>(a)].area2;
+              const double ab = loops[static_cast<std::size_t>(b)].area2;
+              return aa != ab ? aa < ab : a < b; // innermost ring claims its pocket first
+            });
+  return order;
 }
 
 Point edgeInteriorPoint(const std::vector<Point> &ring)
@@ -434,7 +437,6 @@ struct Obj
   double ringLevel = 0.0;
   std::vector<Point> ring;
   double ringArea2 = 0.0;
-  double outerLevel = kNaN;
 
   bool wallAdjacent = false;
   int kindPocket = 0;
@@ -448,6 +450,9 @@ struct Obj
   Point extremum{0, 0};
   double extremumDepth = 0.0;
   double ampMax = kNaN;
+
+  bool drying = false;
+  bool island = false;
 };
 
 std::vector<Obj> objectsFromPockets(const std::vector<Pocket> &pockets)
@@ -468,19 +473,36 @@ std::vector<Obj> objectsFromPockets(const std::vector<Pocket> &pockets)
   return out;
 }
 
-void setRing(Obj &o, const LoopNest &n, const LoopRec &l)
+// Nearest charted isobath on the extremum side of level bounds how far the interior can go before
+// a contour would have to appear inside the ring. Distant enclosing levels bound nothing: a bank
+// can always be shallower. No such level -> unknown (NaN), never a borrowed number.
+double ampBoundFromLevels(const SparseChart &chart, double level, int sign)
+{
+  if (sign == 0)
+  {
+    return kNaN;
+  }
+  double best = std::numeric_limits<double>::infinity();
+  for (const Contour &c : chart.contours)
+  {
+    if (sign > 0 ? c.level < level : c.level > level)
+    {
+      best = std::min(best, std::fabs(c.level - level));
+    }
+  }
+  return best == std::numeric_limits<double>::infinity() ? kNaN : best;
+}
+
+void setRing(Obj &o, const LoopRec &l, int sign, bool conflict, const SparseChart &chart)
 {
   o.hasRing = true;
   o.ring = l.ring;
   o.ringLevel = l.level;
   o.ringArea2 = l.area2;
   o.loopId = l.id;
-  o.outerLevel = n.outerLevel;
-  o.kindLoop = n.sign;
-  if (std::isnan(o.ampMax) && !std::isnan(n.outerLevel))
-  {
-    o.ampMax = std::fabs(n.outerLevel - l.level);
-  }
+  o.kindLoop = sign;
+  o.conflictSound = o.conflictSound || conflict;
+  o.ampMax = ampBoundFromLevels(chart, l.level, sign != 0 ? sign : o.kindPocket);
 }
 
 // A ring and a flat pocket at the same level describe one object: the pocket supplies the support
@@ -504,47 +526,59 @@ int pocketForNest(const std::vector<Obj> &objs, const LoopRec &l)
   return best;
 }
 
-std::vector<int> nestOrder(const std::vector<LoopRec> &loops, const std::vector<LoopNest> &nests)
-{
-  std::vector<int> order(nests.size());
-  std::iota(order.begin(), order.end(), 0);
-  std::sort(order.begin(), order.end(),
-            [&](int a, int b)
-            {
-              const double aa = loops[static_cast<std::size_t>(nests[static_cast<std::size_t>(a)].leaf)].area2;
-              const double ab = loops[static_cast<std::size_t>(nests[static_cast<std::size_t>(b)].leaf)].area2;
-              return aa != ab ? aa < ab : a < b; // innermost ring claims its pocket first
-            });
-  return order;
-}
-
-void addNestObject(std::vector<Obj> &objs, const LoopNest &n, const LoopRec &l)
+void addRingObject(std::vector<Obj> &objs, const LoopRec &l, int sign, bool conflict, const SparseChart &chart)
 {
   Obj o;
   o.seed = ringSeed(l.ring);
   o.level = l.level;
   o.scale = ringScale(l.ring, o.seed);
-  setRing(o, n, l);
+  setRing(o, l, sign, conflict, chart);
   objs.push_back(std::move(o));
 }
 
-void attachNests(std::vector<Obj> &objs, const std::vector<LoopRec> &loops, std::vector<LoopNest> &nests)
+// A ring at or above the drying line is not a submerged bank (GEOMORPH_PRINCIPLES P-ba2). Charted
+// land inside makes it an island; otherwise it is a drying shoal, kept explicitly, never dropped.
+void markDrying(Obj &o, const LoopRec &l, const SparseChart &chart)
 {
-  for (const int ni : nestOrder(loops, nests))
+  o.drying = true;
+  o.island = pointInLand(chart.land, o.seed);
+  for (const Wall &w : chart.walls)
   {
-    LoopNest &n = nests[static_cast<std::size_t>(ni)];
-    const int oi = pocketForNest(objs, loops[static_cast<std::size_t>(n.leaf)]);
-    if (oi >= 0)
+    if (w.type != WallType::Coastline)
     {
-      setRing(objs[static_cast<std::size_t>(oi)], n, loops[static_cast<std::size_t>(n.leaf)]);
-      n.consumed = true;
+      continue;
+    }
+    for (const Point &p : w.line)
+    {
+      if (pointInLoop(l.ring, p))
+      {
+        o.island = true;
+        return;
+      }
     }
   }
-  for (const LoopNest &n : nests)
+}
+
+void attachLoops(std::vector<Obj> &objs, const std::vector<LoopRec> &loops, const SparseChart &chart)
+{
+  for (const int li : loopObjectOrder(loops))
   {
-    if (!n.consumed)
+    const LoopRec &l = loops[static_cast<std::size_t>(li)];
+    const bool conflict = loopSignConflict(l);
+    const int sign = conflict ? 0 : leafSign(l);
+    int oi = pocketForNest(objs, l);
+    if (oi >= 0)
     {
-      addNestObject(objs, n, loops[static_cast<std::size_t>(n.leaf)]);
+      setRing(objs[static_cast<std::size_t>(oi)], l, sign, conflict, chart);
+    }
+    else
+    {
+      addRingObject(objs, l, sign, conflict, chart);
+      oi = static_cast<int>(objs.size()) - 1;
+    }
+    if (l.level <= 0.0)
+    {
+      markDrying(objs[static_cast<std::size_t>(oi)], l, chart);
     }
   }
 }
@@ -578,7 +612,9 @@ std::vector<int> coreFaces(const FloodFeature &b, const std::vector<double> &fac
   return out.empty() ? b.faces : out;
 }
 
-void attachMerge(Obj &o, int branch, int sign, double persistence)
+// Merge-tree persistence ranks branches but is not an amplitude bound: it says nothing about how
+// far the extremum can be from the isobath. Only the branch provenance and its kind vote attach.
+void attachMerge(Obj &o, int branch, int sign)
 {
   if (o.mergeId < 0)
   {
@@ -592,7 +628,6 @@ void attachMerge(Obj &o, int branch, int sign, double persistence)
   {
     o.conflictMerge = true;
   }
-  o.ampMax = std::isnan(o.ampMax) ? persistence : std::max(o.ampMax, persistence);
 }
 
 int ringObjectAt(const std::vector<Obj> &objs, Point p)
@@ -638,7 +673,6 @@ Obj standaloneMerge(const TinField &tin, const FloodFeature &b, const std::vecto
   o.scale = regionScale(tin, o.faces);
   o.mergeId = branch;
   o.kindMerge = sign;
-  o.ampMax = b.persistence;
   return o;
 }
 
@@ -676,6 +710,11 @@ void considerBranch(MergeCtx &ctx, int bi, const FloodFeature &b)
   {
     return;
   }
+  const std::vector<int> core = coreFaces(b, ctx.faceValue, ctx.sign);
+  if (touchesBoundary(ctx.dcel, core))
+  {
+    return; // hull or wall artifact, not a bounded landform: never attach it either
+  }
   int oi = ctx.objOfFace[static_cast<std::size_t>(b.seedFace)];
   if (oi < 0)
   {
@@ -683,14 +722,10 @@ void considerBranch(MergeCtx &ctx, int bi, const FloodFeature &b)
   }
   if (oi >= 0)
   {
-    attachMerge(ctx.objs[static_cast<std::size_t>(oi)], bi, ctx.sign, b.persistence);
+    attachMerge(ctx.objs[static_cast<std::size_t>(oi)], bi, ctx.sign);
     return;
   }
-  const std::vector<int> core = coreFaces(b, ctx.faceValue, ctx.sign);
-  if (!touchesBoundary(ctx.dcel, core))
-  {
-    ctx.objs.push_back(standaloneMerge(ctx.tin, b, core, bi, ctx.sign));
-  }
+  ctx.objs.push_back(standaloneMerge(ctx.tin, b, core, bi, ctx.sign));
 }
 
 void attachPolarity(MergeCtx &ctx, FloodPolarity pol)
@@ -719,14 +754,14 @@ struct QueryRef
   bool isBank = true;
 };
 
+// Ring-less objects only: a ring object takes its soundings from the loop assignment below.
 void addQuery(const Obj &o, bool isBank, std::vector<ExtremumQuery> &queries, std::vector<QueryRef> &refs, int oi)
 {
   ExtremumQuery q;
   q.seed = o.seed;
   q.level = o.level;
   q.isBank = isBank;
-  q.radius = o.hasRing ? ringScale(o.ring, o.seed) : kLocalRadius * o.scale;
-  q.ring = o.hasRing ? &o.ring : nullptr;
+  q.radius = kLocalRadius * o.scale;
   queries.push_back(q);
   refs.push_back(QueryRef{oi, isBank});
 }
@@ -782,11 +817,27 @@ void collectSides(const std::vector<int> &found, const std::vector<QueryRef> &re
   }
 }
 
+bool signDisagrees(const Obj &o, int sign)
+{
+  for (const int k : {o.kindLoop, o.kindPocket, o.kindMerge})
+  {
+    if (k != 0 && k != sign)
+    {
+      return true;
+    }
+  }
+  return false;
+}
+
 void applyOneObject(Obj &o, int bankIdx, int pitIdx, const SparseChart &chart)
 {
+  if (o.conflictSound || o.conflictMerge)
+  {
+    return; // contradictory evidence already recorded: no extremum is claimed
+  }
   if (bankIdx >= 0 && pitIdx >= 0)
   {
-    o.conflictSound = true; // both sides visible: the extremum is not claimed
+    o.conflictSound = true; // both sides: the extremum is not claimed
     return;
   }
   const int idx = bankIdx >= 0 ? bankIdx : pitIdx;
@@ -795,7 +846,7 @@ void applyOneObject(Obj &o, int bankIdx, int pitIdx, const SparseChart &chart)
     return;
   }
   const int sign = bankIdx >= 0 ? 1 : -1;
-  if (primaryKind(o) != 0 && primaryKind(o) != sign)
+  if (signDisagrees(o, sign))
   {
     o.conflictSound = true;
     return;
@@ -809,37 +860,172 @@ void applyOneObject(Obj &o, int bankIdx, int pitIdx, const SparseChart &chart)
   o.ampMax = std::fabs(s.depth - o.level);
 }
 
-void applyExtrema(std::vector<Obj> &objs, const SparseChart &chart, const std::vector<int> &found,
-                  const std::vector<QueryRef> &refs)
+// The sounding is the extremum of at most one object: the tightest support keeps it, ties go to
+// the lower object index (deterministic).
+struct Claim
+{
+  int sounding = kNoId;
+  int obj = kNoId;
+  bool bank = true;
+};
+
+void resolveDuplicateClaims(std::vector<Claim> &claims, const std::vector<Obj> &objs, std::vector<int> &bank,
+                            std::vector<int> &pit)
+{
+  std::sort(claims.begin(), claims.end(),
+            [&](const Claim &a, const Claim &b)
+            {
+              if (a.sounding != b.sounding)
+              {
+                return a.sounding < b.sounding;
+              }
+              const double sa = objs[static_cast<std::size_t>(a.obj)].scale;
+              const double sb = objs[static_cast<std::size_t>(b.obj)].scale;
+              return sa != sb ? sa < sb : a.obj < b.obj;
+            });
+  for (std::size_t i = 0; i < claims.size(); ++i)
+  {
+    const bool loser = i > 0 && claims[i - 1].sounding == claims[i].sounding;
+    if (loser)
+    {
+      (claims[i].bank ? bank : pit)[static_cast<std::size_t>(claims[i].obj)] = kNoId;
+    }
+  }
+}
+
+bool pointInFace(const TinField &tin, int f, Point p)
+{
+  const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(f)];
+  const std::vector<Point> &v = tin.ct.mesh.vertices;
+  const Point &a = v[static_cast<std::size_t>(t.a)];
+  const Point &b = v[static_cast<std::size_t>(t.b)];
+  const Point &c = v[static_cast<std::size_t>(t.c)];
+  const int d1 = orient2d(a, b, p);
+  const int d2 = orient2d(b, c, p);
+  const int d3 = orient2d(c, a, p);
+  return (d1 >= 0 && d2 >= 0 && d3 >= 0) || (d1 <= 0 && d2 <= 0 && d3 <= 0);
+}
+
+// An anchor must belong to the object's own support: inside its ring, or inside one of its faces.
+bool soundingInSupport(const Obj &o, const TinField &tin, Point p)
+{
+  if (o.hasRing)
+  {
+    return pointInLoop(o.ring, p);
+  }
+  for (const int f : o.faces)
+  {
+    if (pointInFace(tin, f, p))
+    {
+      return true;
+    }
+  }
+  return false;
+}
+
+// The loop already assigned each sounding to its innermost containing ring. Containment is
+// membership, so seed visibility must not discard an interior mark (review of #251).
+void loopClaims(const LoopRec &l, const SparseChart &chart, int &bank, int &pit)
+{
+  if (l.minSounding != kNoId && chart.soundings[static_cast<std::size_t>(l.minSounding)].depth < l.level)
+  {
+    bank = l.minSounding;
+  }
+  if (l.maxSounding != kNoId && chart.soundings[static_cast<std::size_t>(l.maxSounding)].depth > l.level)
+  {
+    pit = l.maxSounding;
+  }
+}
+
+void buildQueries(const std::vector<Obj> &objs, std::vector<ExtremumQuery> &queries, std::vector<QueryRef> &refs)
+{
+  for (int oi = 0; oi < static_cast<int>(objs.size()); ++oi)
+  {
+    const Obj &o = objs[static_cast<std::size_t>(oi)];
+    if (o.hasRing && o.loopId >= 0)
+    {
+      continue; // ring objects take their soundings from the loop assignment
+    }
+    const int k = primaryKind(o);
+    if (k >= 0)
+    {
+      addQuery(o, true, queries, refs, oi);
+    }
+    if (k <= 0)
+    {
+      addQuery(o, false, queries, refs, oi);
+    }
+  }
+}
+
+void ringClaims(const std::vector<Obj> &objs, const std::vector<LoopRec> &loops, const SparseChart &chart,
+                std::vector<int> &bank, std::vector<int> &pit)
+{
+  for (std::size_t oi = 0; oi < objs.size(); ++oi)
+  {
+    const Obj &o = objs[oi];
+    if (!o.hasRing || o.loopId < 0)
+    {
+      continue;
+    }
+    const LoopRec &l = loops[static_cast<std::size_t>(o.loopId)];
+    if (l.level > 0.0) // drying rings are classified as island / drying shoal, not as extrema
+    {
+      loopClaims(l, chart, bank[oi], pit[oi]);
+    }
+  }
+}
+
+void addClaims(int oi, int bankIdx, int pitIdx, std::vector<Claim> &claims)
+{
+  if (bankIdx >= 0)
+  {
+    claims.push_back(Claim{bankIdx, oi, true});
+  }
+  if (pitIdx >= 0)
+  {
+    claims.push_back(Claim{pitIdx, oi, false});
+  }
+}
+
+void keepSupportedClaims(const Obj &o, const TinField &tin, const SparseChart &chart, int &bank, int &pit)
+{
+  if (o.hasRing)
+  {
+    return;
+  }
+  if (bank >= 0 && !soundingInSupport(o, tin, chart.soundings[static_cast<std::size_t>(bank)].pos))
+  {
+    bank = kNoId;
+  }
+  if (pit >= 0 && !soundingInSupport(o, tin, chart.soundings[static_cast<std::size_t>(pit)].pos))
+  {
+    pit = kNoId;
+  }
+}
+
+void attachExtrema(std::vector<Obj> &objs, const std::vector<LoopRec> &loops, const TinField &tin,
+                   const SparseChart &chart)
 {
   std::vector<int> bank(objs.size(), kNoId);
   std::vector<int> pit(objs.size(), kNoId);
-  collectSides(found, refs, bank, pit);
+  std::vector<ExtremumQuery> queries;
+  std::vector<QueryRef> refs;
+  buildQueries(objs, queries, refs);
+  ringClaims(objs, loops, chart, bank, pit);
+  collectSides(visibleExtremumSoundings(chart, queries), refs, bank, pit);
+  std::vector<Claim> claims;
+  for (int oi = 0; oi < static_cast<int>(objs.size()); ++oi)
+  {
+    keepSupportedClaims(objs[static_cast<std::size_t>(oi)], tin, chart, bank[static_cast<std::size_t>(oi)],
+                        pit[static_cast<std::size_t>(oi)]);
+    addClaims(oi, bank[static_cast<std::size_t>(oi)], pit[static_cast<std::size_t>(oi)], claims);
+  }
+  resolveDuplicateClaims(claims, objs, bank, pit);
   for (std::size_t oi = 0; oi < objs.size(); ++oi)
   {
     applyOneObject(objs[oi], bank[oi], pit[oi], chart);
   }
-}
-
-void attachExtrema(std::vector<Obj> &objs, const SparseChart &chart)
-{
-  std::vector<ExtremumQuery> queries;
-  std::vector<QueryRef> refs;
-  for (int oi = 0; oi < static_cast<int>(objs.size()); ++oi)
-  {
-    const Obj &o = objs[static_cast<std::size_t>(oi)];
-    const int k = primaryKind(o);
-    if (k != 0)
-    {
-      addQuery(o, k > 0, queries, refs, oi);
-    }
-    else
-    {
-      addQuery(o, true, queries, refs, oi);
-      addQuery(o, false, queries, refs, oi);
-    }
-  }
-  applyExtrema(objs, chart, visibleExtremumSoundings(chart, queries), refs);
 }
 
 void markDepare(std::vector<Obj> &objs, const SparseChart &chart)
@@ -931,11 +1117,21 @@ double confidenceOf(const Obj &o, LandformEvidence ev, bool conflict)
   return std::clamp(c, 0.0, 1.0);
 }
 
+// Drying rings carry their own kind: a charted island or an intertidal shoal, never a bank.
+LandformKind exportedKind(const Obj &o)
+{
+  if (o.drying)
+  {
+    return o.island ? LandformKind::Island : LandformKind::DryingShoal;
+  }
+  return kindOfSign(primaryKind(o));
+}
+
 LandformObject exportObj(const Obj &o)
 {
   LandformObject r;
   const bool conflict = kindConflict(o);
-  r.kind = kindOfSign(primaryKind(o));
+  r.kind = exportedKind(o);
   r.evidence = evidenceOf(o);
   r.state = stateOf(o, conflict);
   r.faces = o.faces;
@@ -966,6 +1162,8 @@ void countInto(LandformObjectSet &set)
   {
     set.banks += o.kind == LandformKind::Bank ? 1 : 0;
     set.pits += o.kind == LandformKind::Pit ? 1 : 0;
+    set.dryingShoals += o.kind == LandformKind::DryingShoal ? 1 : 0;
+    set.islands += o.kind == LandformKind::Island ? 1 : 0;
     set.unknown += o.kind == LandformKind::Unknown ? 1 : 0;
     set.anchored += o.state == LandformState::Anchored ? 1 : 0;
     set.candidates += o.state == LandformState::Candidate ? 1 : 0;
@@ -980,10 +1178,9 @@ LandformObjectSet detectLandformObjects(const TinField &tin, const Dcel &dcel, c
 {
   std::vector<Obj> objs = objectsFromPockets(collectPockets(tin, dcel));
   const std::vector<LoopRec> loops = collectLoops(chart);
-  std::vector<LoopNest> nests = collectNests(loops);
-  attachNests(objs, loops, nests);
+  attachLoops(objs, loops, chart);
   attachMergeBranches(objs, tin, dcel, faceValues(tin));
-  attachExtrema(objs, chart);
+  attachExtrema(objs, loops, tin, chart);
   markDepare(objs, chart);
 
   LandformObjectSet set;

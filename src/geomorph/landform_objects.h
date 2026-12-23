@@ -26,7 +26,9 @@ enum class LandformKind : unsigned char
 {
   Bank,
   Pit,
-  Unknown // sign not decidable from the available evidence
+  DryingShoal, // reaches the drying line without charted land: not a submerged bank
+  Island,      // reaches the drying line and encloses charted land
+  Unknown      // sign not decidable from the available evidence
 };
 
 enum class LandformEvidence : unsigned char
@@ -86,7 +88,7 @@ struct LandformObject
   double level = 0.0;          // reference isobath / flat / saddle level
   bool amplitudeKnown = false; // only with a measured extremum
   double ampMin = 0.0;         // bound on |extremum - level|; NaN when unknown
-  double ampMax = 0.0;
+  double ampMax = 0.0;         // nearest charted isobath on the extremum side; NaN when none
   bool wallAdjacent = false;
   double confidence = 0.0; // [0,1] evidence-strength heuristic, not a probability
   LandformProvenance provenance;
@@ -98,6 +100,8 @@ struct LandformObjectSet
   std::vector<LandformObject> objects; // deterministic order
   int banks = 0;
   int pits = 0;
+  int dryingShoals = 0;
+  int islands = 0;
   int unknown = 0;
   int anchored = 0;
   int candidates = 0;

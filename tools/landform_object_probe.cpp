@@ -30,6 +30,10 @@ const char *kindName(LandformKind k)
     return "Bank";
   case LandformKind::Pit:
     return "Pit";
+  case LandformKind::DryingShoal:
+    return "DryingShoal";
+  case LandformKind::Island:
+    return "Island";
   case LandformKind::Unknown:
     break;
   }
@@ -126,9 +130,10 @@ void printBaseline(const Stage4Mesh &mesh)
 
 void printObjects(const LandformObjectSet &set, bool gate)
 {
-  std::printf("# objects=%zu bank=%d pit=%d unknown=%d anchored=%d candidate=%d ambiguous=%d suppressed=%d\n",
-              set.objects.size(), set.banks, set.pits, set.unknown, set.anchored, set.candidates, set.ambiguous,
-              set.suppressed);
+  std::printf("# objects=%zu bank=%d pit=%d drying=%d island=%d unknown=%d anchored=%d candidate=%d "
+              "ambiguous=%d suppressed=%d\n",
+              set.objects.size(), set.banks, set.pits, set.dryingShoals, set.islands, set.unknown, set.anchored,
+              set.candidates, set.ambiguous, set.suppressed);
   for (std::size_t i = 0; i < set.objects.size(); ++i)
   {
     const LandformObject &o = set.objects[i];

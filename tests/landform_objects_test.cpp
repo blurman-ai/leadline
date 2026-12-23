@@ -160,9 +160,10 @@ LL_TEST(landform_empty_ring_is_geometry_only)
   CHECK(std::isnan(o.ampMax)); // unknown, not zero
 }
 
-// Nested rings alone fix the sign (inward shallower = bank) and bound the amplitude by the
-// outer level, still without a measured extremum.
-LL_TEST(landform_nested_rings_give_sign_and_bound)
+// Nested rings alone fix the sign (inward shallower = bank), still without a measured extremum.
+// The enclosing 20 m level is sign evidence, not an amplitude bound: nothing bounds how shallow
+// the crest can be, and no charted level is shallower than the 10 m ring, so ampMax is unknown.
+LL_TEST(landform_nested_rings_give_sign)
 {
   const Scene s = sceneFromChart(readChart(LEADLINE_FIXTURES_DIR "/synthetic/landform/nested_rings.chart"));
   const LandformObjectSet set = detectLandformObjects(s.tin, s.dcel, s.chart);
@@ -173,7 +174,7 @@ LL_TEST(landform_nested_rings_give_sign_and_bound)
   CHECK(bank->evidence == LandformEvidence::ClosedContourContainment);
   CHECK(!bank->hasExtremum);
   CHECK(!bank->amplitudeKnown);
-  CHECK(std::fabs(bank->ampMax - 10.0) < 1e-9); // bounded by outer 20 - inner 10
+  CHECK(std::isnan(bank->ampMax));
 }
 
 // Opposite nesting is a pit by the same rule (inward deeper).
