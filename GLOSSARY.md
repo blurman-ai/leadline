@@ -143,9 +143,16 @@ CLAUDE.md §1). Expands as new concepts emerge.
   replaces scattered per-face labels; a geometry-only candidate and a measured extremum are different
   evidence classes in the same record. *Project term (#251); merge-tree persistence after
   Edelsbrunner-Letscher-Zomorodian 2002.*
-- **Extremum anchor** — a visible chart sounding on the correct side of the reference level that fixes a
-  bank/pit extremum (shallowest for a bank, deepest for a pit, shoal bias). Without it the object has no
-  amplitude and no target depth. *Calder & Mayer 2003; IHO S-44; IHO S-4 §B-410.*
+- **Extremum anchor** — a chart sounding on the correct side of the reference level, inside the object's
+  support (its ring, or one of its faces when it has no ring), that fixes a bank/pit extremum
+  (shallowest for a bank, deepest for a pit, shoal bias). Ring containment is membership; a ring-less
+  anchor must also be visible from the seed in one monotone strip. One sounding anchors at most one
+  object. Without it the object has no amplitude and no target depth. *Calder & Mayer 2003; IHO S-44;
+  IHO S-4 §B-410.*
+- **Drying shoal / island** — a closed ring at or above the drying line (level <= 0): an island when
+  charted `LAND` or coastline lies inside, otherwise an intertidal drying shoal. Neither is a submerged
+  bank; both stay in the object output as explicit candidates. *IHO S-4; S-57 DEPARE/LNDARE;
+  GEOMORPH_PRINCIPLES P-ba2.*
 - **Closed-contour containment** — a closed isobath ring encloses the region. Strong shape evidence for
   an extremum topology, but by itself it proves neither the sign nor the interior depth. *Kweon & Kanade
   1994; Hu, Liu & Wu 2024.*

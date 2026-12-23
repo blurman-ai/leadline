@@ -850,3 +850,24 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
   rules. Keeping the evidence class and provenance in one record is what stops a flat pocket or a merge
   branch from masquerading as a measured extremum; the measured anchor remains only the visible
   shoal-bias sounding.
+
+## 2026-12-23 — #251 adversarial review fixes (worktree thr_ame5vn6hth-1)
+- Time: ~2h
+- Iterations: 9 review scenes reproduced → 5 rounds of code change + rebuild/test → fixture set for the
+  missing ticket scenes → lint/limits split → docs
+- What was done: reworked the ring side of the object model. A ring object now takes the soundings
+  `assignLoopSoundings` already assigns to it instead of a seed-visibility query; every ring that owns
+  soundings becomes an object, not only leaves; sounding-vs-ring and ring-vs-enclosing-ring
+  disagreements become explicit `Ambiguous` records with no claimed extremum. `ampMax` now means the
+  nearest charted level on the extremum side (NaN when none), and merge persistence was removed from
+  it. Ring-less anchors must lie in the object's faces and a sounding anchors at most one object.
+  Zero-level rings are classified from LAND/coastline as `Island` or `DryingShoal` instead of bank.
+- Where stuck/unexpected: the probe binary in `build/debug` was stale because the build directory had
+  been reconfigured with `LEADLINE_BUILD_LABS=OFF`; a "fix" looked ineffective until the binary was
+  rebuilt with labs on. Attaching merge branches to the new parent-ring objects first reintroduced
+  ring-bracket artifacts (a ring became ambiguous from a deep and a shallow branch): the hull/wall
+  boundary test had been applied only to standalone branches. Real-chart anchors dropped from 9 to 3
+  once support containment was enforced; the dropped ones were far outside their 1-3 face objects.
+- Main takeaway: containment, not visibility, is what makes a ring sounding evidence, and the only
+  honest amplitude bound comes from the next contour in the direction the extremum can go. An
+  enclosing contour bounds nothing.

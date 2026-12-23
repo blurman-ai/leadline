@@ -118,27 +118,41 @@ candidate.
 
 ### 3. Evidence rules as implemented
 
-- An extremum exists only when `visibleExtremumSoundings` finds a chart sounding on the correct side of
-  the level, within a scale-relative radius, inside the object ring when present, and visible from the
-  seed through exact `orient2d` segment tests. Neatline-support soundings are not observations. No
+- A **ring** object takes its extrema from `assignLoopSoundings`: each chart sounding belongs to its
+  innermost containing ring, so containment is membership and seed visibility is not applied. The
+  ring's own shallowest/deepest mark sets the anchor; a mark in a child ring is that child's evidence.
+  Neatline-support soundings are not observations.
+- A **ring-less** object (flat pocket or standalone merge branch) uses `visibleExtremumSoundings`: a
+  chart sounding on the correct side of the level, within 3x the region scale, visible from the seed
+  through exact `orient2d` tests, **and inside the object's own support** (one of its faces). No
   sounding means no extremum, no amplitude, no target depth.
-- Closed rings give containment only. The sign comes from a nested parent level or from interior
-  soundings; amplitude is bounded by the outermost same-sign ring (`|outer - inner|`) or by merge-tree
-  persistence. A lone ring stays `Unknown` with `ampMax = NaN`.
+- **One sounding anchors at most one object.** When two objects claim the same sounding, the object
+  with the smaller support scale keeps it (ties: lower object index).
+- Closed rings give containment. The sign comes from a nested parent level or from interior soundings;
+  a ring whose soundings straddle its level, or contradict its enclosing ring, is `Ambiguous` and
+  claims no extremum. `ampMax` is the distance to the nearest charted isobath on the extremum side of
+  the ring level (`20-10 = 10` for a 10 m pit ring with a 20 m level); it is `NaN` when no such level
+  exists. An enclosing level in the other direction bounds nothing: a bank can always be shallower.
+  Merge-tree persistence ranks branches but is not an amplitude bound and is not stored in `ampMax`.
+- A ring at or above the drying line (level <= 0) is not a submerged bank (`GEOMORPH_PRINCIPLES`
+  P-ba2): it is `Island` when the chart's `LAND` or coastline data lies inside it, otherwise
+  `DryingShoal`. It stays in the output as an explicit candidate, never silently dropped.
 - Flat pockets reuse the component verdict of `floodFlatClass`; their perimeter mean never becomes a
   measured amplitude.
 - Merge-tree branches attach to an existing object by seed face or ring containment, contributing a
-  persistence bound and a kind vote. A standalone branch becomes an object only when its core does not
-  touch the hull or a wall, so ring-bracket artifacts are rejected; root branches are skipped.
+  kind vote. A branch whose core touches the hull or a wall is rejected in both paths (standalone and
+  attached), so ring-bracket artifacts cannot vote; root branches are skipped.
 - Wall-adjacent pockets keep the pocket verdict in the record but are `Suppressed` unless an independent
   visible sounding anchors them.
 
 ### 4. No double counting
 
 A flat pocket inside a same-level ring is one object (the pocket supplies the region, the ring the
-containment). Nesting at the same sign is one object with an outer amplitude bound. A merge branch
-attaches to at most one object. A sounding is an attribute, never a separate object. Same-level nested
-rings (holes) are not yet split into island/hole semantics.
+containment). Every ring that is a leaf, or that owns soundings in its annulus, is one object; an
+enclosing ring is sign evidence for its interior, not an amplitude bound and not a second record of
+the same extremum. A merge branch attaches to at most one object. A sounding anchors at most one
+object. A sounding is an attribute, never a separate object. Same-level nested rings (holes) are not
+yet split into island/hole semantics.
 
 ### 5. Fixtures, before/after
 
@@ -146,23 +160,46 @@ rings (holes) are not yet split into island/hole semantics.
 `bankLifts`, `closedLoops`, persistent `mergeBranches deep/shallow`). `after` = consolidated records.
 Reproduce with `landform_object_probe --chart <fixture>`.
 
-| Scene | Before | After |
+`flat` = flat-pocket faces pit/bank from `floodFlatClass`; `merge` = persistent merge branches
+deep/shallow; `loops` = stitched closed rings; `lifts` = `detectBankLifts`.
+
+| Scene | Before (separate mechanisms) | After (consolidated record) |
 |---|---|---|
-| `bank_ring` | flat 0/0, lifts 0, loops 1, merge 0/0 | 1 bank, `SourceExtremum`, anchored |
-| `pit_ring` | flat 0/0, lifts 0, loops 1, merge 0/0 | 1 pit, `SourceExtremum`, anchored |
+| `bank_ring` | flat 0/0, lifts 0, loops 1, merge 0/0 | 1 bank, `SourceExtremum`, anchored 4 m |
+| `pit_ring` | flat 0/0, lifts 0, loops 1, merge 0/0 | 1 pit, `SourceExtremum`, anchored 16 m |
 | `empty_ring` | flat 0/0, lifts 0, loops 1, merge 0/0 | 1 unknown candidate, no extremum, `ampMax = NaN` |
-| `nested_rings` | flat bank 2, loops 2, merge deep 2 | 1 bank candidate, `ClosedContourContainment`, `ampMax = 10` |
-| `nested_rings_pit` | flat pit 2, loops 2, merge shallow 2 | 1 pit candidate, `ClosedContourContainment` |
+| `nested_rings` | flat 0/2, loops 2, merge deep 2 | 1 bank candidate, `ClosedContourContainment`, `ampMax = NaN` |
+| `nested_rings_pit` | flat 2/0, loops 2, merge shallow 2 | 1 pit candidate, `ClosedContourContainment` |
 | `ambiguous_ring` | flat 0/0, loops 1, merge 0/0 | 1 unknown, `Ambiguous`, no extremum |
 | `flat_shelf` | all 0 | 0 objects (DEPARE alone proposes nothing) |
 | `partial_bend` | all 0 | 0 objects |
+| `partial_bend_with_sounding` | all 0 | 0 objects: a 12 m mark cannot anchor a bank across an open 10 m bend |
+| `slope_bend_shallow` / `slope_bend_deep` | all 0 | 0 objects (slope shoulder, not a bank/pit) |
+| `u_ring_hidden_shallowest` | flat pit 2, loops 1, merge shallow 1 | 1 bank anchored 2 m (ring 10) + 1 weak pocket pit candidate |
+| `u_ring_conflicting_soundings` | lifts 2, loops 1 | 1 unknown `Ambiguous`, no extremum |
+| `parent_ring_with_sounding` | loops 2, merge deep 2 / shallow 1 | 2 banks anchored 3 m (ring 10) and 4 m (ring 5) |
+| `pit_amplitude_bracket` | flat pit 2, loops 2, merge deep 1 / shallow 2 | 1 pit candidate, `ampMax = 10` |
+| `bank_amplitude_bracket` | flat 0/2, loops 4, merge deep 2 | 1 bank candidate, `ampMax = NaN` |
+| `drying_ring` | flat 0/2, loops 2, merge deep 2 | 1 `DryingShoal` candidate, no extremum |
+| `drying_ring_land` | same (LAND does not enter the TIN) | 1 `Island` candidate, no extremum |
+| `nest_contradicts_sounding` | loops 2, merge deep 2 | 1 unknown `Ambiguous`, no extremum |
+| `pit_in_shelf` | flat 0/0, loops 2, merge shallow 2 | 1 pit anchored 14 m (ring 10) |
+| `bank_on_slope` | flat 0/0, loops 1, merge deep 2 | 1 bank anchored 3 m (ring 5) |
+| `bank_in_channel` | flat 0/0, loops 1, merge deep 2 | 1 bank anchored 7 m (ring 10) |
+| `curved_basin` | flat 0/0, loops 1, merge 0/0 | 1 pit anchored 14 m (ring 10) |
+| `channel_through_trench` | flat 0/0, loops 0, merge deep 1 / shallow 2 | 0 anchored; 2 `GeometryOnly` candidates |
 | demo bank+pit | loops 2 | 2 anchored (1 bank, 1 pit) |
-| real `enc_us5ny1cm_sub` | flat pit 68 / bank 23, lifts 0, loops 3, merge 4/3 | 7 objects (2 bank, 5 pit): 4 anchored, 3 candidates |
-| real `enc_us5ny1cm_wall_sub` | flat pit 20 / bank 16, lifts 0, loops 0, merge 8/16 | 10 objects (3 bank, 7 pit): 5 anchored, 5 candidates |
+| real `enc_us5ny1cm_sub` | flat pit 68 / bank 23, lifts 0, loops 3, merge 4/3 | 7 objects (2 bank, 5 pit): 1 anchored, 6 candidates |
+| real `enc_us5ny1cm_wall_sub` | flat pit 20 / bank 16, lifts 0, loops 0, merge 8/16 | 10 objects (3 bank, 7 pit): 2 anchored, 8 candidates |
 
-Positive recall is 1/1 on the bank and pit ring fixtures and on the demo pair. Negative controls return
-zero objects. The ambiguous ring returns zero confident extrema. The real-chart rows record counts only;
-without independent object truth they are not a recall claim.
+Positive recall is 1/1 on the four closed-loop positives (`bank_ring`, `pit_ring`, `pit_in_shelf`,
+`curved_basin`) plus `bank_on_slope`, `bank_in_channel` and the demo pair. Negative controls
+(`flat_shelf`, `partial_bend`, `partial_bend_with_sounding`, `slope_bend_*`) return zero objects;
+`channel_through_trench` returns only unanchored geometry-only candidates. The ambiguous scenes
+return no confident extrema. The real-chart rows record counts only; without independent object
+truth they are not a recall claim. Of the 9 anchored real-chart objects of the first implementation,
+6 had anchors outside their object's own support (all 5 wall-sub anchors sat on ring-less 1-3 face
+objects) and sounding 20 anchored two objects at once; after the fix 3 anchors remain.
 
 ### 6. Limitations / remaining work
 
@@ -172,10 +209,22 @@ without independent object truth they are not a recall claim.
   positives, pit edge cases). The prototype lives in `tmp/` and is not part of the C++ contract; the
   reused mechanisms are containment/closure and shoal-bias, not its thresholds.
 - A lone ring stays `Unknown` by design; equal-level nested rings (holes) have no island/hole semantics.
+- `ampMax` is a chart-completeness bracket from the nearest contour level on the extremum side, not a
+  survey-uncertainty bound. A measured anchor can exceed it when the chart has a partial contour in
+  between; the measured value then replaces the bracket.
+- Ring records exist for leaves and for rings that own soundings. An enclosing ring with no soundings
+  of its own is sign evidence only and has no record of its own.
+- Drying/island classification reads `LAND` and coastline walls; a zero-level ring without either is
+  called a drying shoal. DEPARE is not used as land truth.
 - `pointInLoop` has unspecified boundary behavior, so a sounding exactly on a ring edge may be excluded
-  from a ring-restricted extremum search; fixtures keep anchors strictly inside.
+  by containment; fixtures keep anchors strictly inside.
+- Merge-tree persistence ranks and rejects branches but is not exported as an amplitude. A branch that
+  attaches to a ring object votes on kind only.
 - Partial contour wraps contribute only through merge-tree support faces; no axial ridge/thalweg object
   (that belongs to #118) and no compartment relation (#119).
+- `visibleExtremumSoundings` still offers an optional ring restriction for the per-face API; object
+  detection deliberately does not use it for rings because containment, not seed visibility, decides
+  membership.
 - No product surface use (#252) and no classifier/model-layer rendering (#253).
 - The gate PNG is gitignored by repository policy; regenerate it with `scripts/regen_gates.sh 251`.
 
@@ -184,7 +233,7 @@ without independent object truth they are not a recall claim.
 ```sh
 cmake -B build/debug -S . -G Ninja -DCMAKE_BUILD_TYPE=Debug -DLEADLINE_BUILD_LABS=ON
 cmake --build build/debug --target leadline_tests landform_object_probe
-./build/debug/leadline_tests                       # 650 tests, 0 failed
+./build/debug/leadline_tests                       # 666 tests, 0 failed
 ./build/debug/landform_object_probe                # demo records
 ./build/debug/landform_object_probe --gate | python3 tools/plot_landform_objects.py gates/251_landform_objects.png
 ./build/debug/landform_object_probe --chart tests/fixtures/real/enc_us5ny1cm_sub.chart
@@ -192,3 +241,24 @@ scripts/lint.sh src/geomorph/landform_objects.h src/geomorph/landform_objects.cp
   src/geomorph/bank_pit.h src/geomorph/bank_pit.cpp tests/landform_objects_test.cpp \
   tools/landform_object_probe.cpp
 ```
+
+### 8. Adversarial review fixes (2026-12-23)
+
+An independent review ran adversarial scenes through `landform_object_probe`. All numbered findings
+were reproduced here and fixed; the scenes are copied into `tests/fixtures/synthetic/landform/` and
+pinned by tests.
+
+| # | Finding | Verdict and cause fix |
+|---|---|---|
+| 1 | Concave U bank lost its 2 m mark; anchored at 5 m | Fixed. Ring objects take the loop's own soundings (`assignLoopSoundings`), so seed visibility can no longer discard a mark inside the ring. |
+| 2 | Same U ring with 5 m and 15 m reported as an anchored bank | Fixed. A ring whose soundings straddle its level is a sign conflict: `Ambiguous`, no extremum. |
+| 3 | `ampMax` was `|outer level - ring level|` or merge persistence | Fixed. `ampMax` is the nearest charted level on the extremum side of the ring level, `NaN` if none. Merge persistence is no longer stored there. |
+| 4 | One sounding anchored two objects; anchors outside the support | Fixed. Ring-less anchors must lie in the object's faces; one sounding anchors at most one object (tightest support wins). |
+| 5 | Nesting contradicting a sounding silently preferred the sounding | Fixed. Sounding sign vs enclosing-ring sign is a conflict: `Ambiguous`, no extremum. |
+| 6 | Enclosing ring with its own sounding dropped once it had a child | Fixed. Every ring that owns soundings is an object; the 10 m ring keeps its 3 m mark. |
+| 7 | A 0 m ring inside a 10 m ring reported as a submerged bank | Fixed. A ring at or above the drying line is `Island` (charted land/coastline inside) or `DryingShoal`, kept explicitly. |
+| 8 | Ticket fixtures missing from tests; partial bend had no sounding | Fixed. `pit_in_shelf`, `bank_on_slope`, `bank_in_channel`, `curved_basin`, `channel_through_trench` and `partial_bend_with_sounding` are fixtures with tests. |
+
+Also fixed on the way: a merge-tree branch whose core touches the hull or a wall could still attach
+to a ring object and vote on its kind; the boundary test now applies before both the attached and the
+standalone path.
