@@ -61,7 +61,7 @@ The detector may use coastline/land geometry, DEPARE extent/brackets, contour to
 - [x] No candidate polyline or boundary crosses land, walls or holes under exact predicates; original chart vertices and depths are untouched.
 - [x] A gate render shows polygon/boundary, mouth/head/base points and hierarchy on at least one synthetic bay and one real chart.
 - [x] Chosen mechanism and rejected alternatives are recorded in this ticket with citations; any adopted terminology goes to `GLOSSARY.md`, any nontrivial public method to `DECISIONS.md` when implemented.
-- [ ] `ctest` green; `scripts/lint.sh` clean for touched files.
+- [x] `ctest` green; `scripts/lint.sh` clean for touched files.
 
 ## State on 2026-12-23
 
