@@ -133,8 +133,12 @@ CLAUDE.md §1). Expands as new concepts emerge.
 - **Reach (between shores)** — piece of water between two shores that face each other, from one branch, mouth or head to
   the next. It has two ordered banks, open ends, side mouths and islands. In code: `CompartmentMechanism::OppositeShores`
   (#119). *Prasad 1997; McAllister & Snoeyink 2000; Lewandowicz & Flisek 2020.*
-- **Shore turn** — how far the coast turns between the two mouth ends of a bay, in degrees: 0 for a straight coast, 180
-  for a semicircle. Below 90 the bay is *weak*: a bend of the open coast (#119, own definition).
+- **Shore turn** — how far the shore of a bay turns from its steepest way into the land to its steepest way out, in degrees,
+  measured over a quarter of the mouth width with narrower coves closed: 0 for a straight coast, 180 for a semicircle. Below
+  90 the bay is *weak*: a bend of the open coast (#119, own definition).
+- **Junction (of reaches)** — water where the ends of reaches meet, bounded by their closures and the shore between them; it may
+  have no water of its own. In code: `WaterJunction` (#119). *Prasad 1997 (junction triangle).*
+- **Side mouth** — opening in one bank of a reach, narrower than half the channel, that the reach passes (#119, own definition).
 - **Detail** — length unit of the compartment detector: 1/1000 of the charted extent (#119, own definition).
 - **Barrier** — pier or other loose hard line inside a water compartment, reported but not part of its boundary (#119).
 - **Ridge / bank** — mirror of channel: bed shallows toward center (same #108 demotion of the per-face kc>0 sign).

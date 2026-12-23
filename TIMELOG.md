@@ -853,3 +853,15 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
   worked only when the coast was listed before the pier.
 - Main takeaway in plain words: test the same shape drawn in several ways; a threshold tied to the drawing and not to the
   shape looks fine on every single chart.
+
+## 2026-12-23 — #119 second cross-review: junctions, river mouths, false bays
+
+- Time: about 3 h 45 min from the first file to the last commit (Claude Opus 5.6, 18:17-22:00 MSK), idle time included.
+- Iterations: junctions exported → a fork stem taken from a scale without the wedge → new choice between scales → ends moved back
+  to the mouth, which first cut junctions loose → shore turn over a window → a notch still marked the bend around it, so
+  narrow coves are closed first → fork cells, crossing shores, threads.
+- What was done: the nine findings of Savant's review of 8006d13, each with a failing test first; exact junction checks on
+  28 charts; new sensitivity table.
+- Where stuck / unexpected: the unequal island passages came from four points on one circle and not from the code the review
+  pointed at. A test of my own expected the wrong angle, because the window was longer than the slope it measured.
+- Main takeaway in plain words: when two mirror images give different answers, look for a tie first.

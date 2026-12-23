@@ -4125,3 +4125,26 @@ angle (abstract and search summary only). The 90 degree limits, the ratio 3 and 
 **Rollback condition.** If #118 cannot draw axes from these reaches, or the author finds real bays in the weak class that
 must not be skipped, revisit (1) or (2). If charts cut to very different extents give unusable detail sizes, take the
 compilation scale from the cell instead of the extent.
+
+## 2026-12-23 — Junctions of reaches, square river mouths, shore turn over a window (#119)
+
+**Decision.** (1) The water where reaches meet is an object of its own, `WaterJunction`; every closure has a role. (2) A reach
+that leads to no other reach ends where its chord is within 45 degrees of square to both banks. (3) The turn of a bay's shore
+is measured between directions over a quarter of the mouth width, with narrower coves closed. (4) A fork is decided for all
+triangles on one circle together. (5) Of two charted shores that cross, the shorter is left out of the search and reported.
+(6) The detail stays tied to the charted extent and limits depth and length, not mouth width.
+
+**Why.** (1) Expected axes (#118) must be joined at forks, and an index is safer than comparing coordinates. (2) The limit of 90
+degrees on the opening of the banks does not see that a chord has left the channel along one coast. (3) The old measure used the
+one deepest vertex and marked nearly straight coasts. (4) Otherwise the result changes when the chart is turned. (5) Nothing in
+the chart tells which line is wrong; length does not depend on the order of the file. (6) See the ticket.
+
+**Rejected.** Ending a river where its width grows by some factor: funnel estuaries do that along their whole length. The direction
+of the shore exactly at the mouth ends: it makes the author's target bay weak. Dropping bays inside reaches or other bays: they
+are named instead. Splitting shores where they cross: it would add vertices that the chart does not have.
+
+**Public source.** Prasad (1997), junction triangles, as in the entry above. The 45 degrees, the quarter of the mouth width and
+the treatment of cocircular cells and of crossing shores are our own choices, with sensitivity in the ticket.
+
+**Rollback condition.** If #118 needs a junction where fewer than two reaches meet, or the author finds real bays that the
+window makes weak, revisit (1) or (3).
