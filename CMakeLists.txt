@@ -137,6 +137,8 @@ add_library(leadline_product
   src/geomorph/channel_axes_chart.cpp
   src/geomorph/embayment.cpp
   src/geomorph/ring_topology.cpp
+  src/geomorph/water_mesh.cpp
+  src/geomorph/water_reach.cpp
   src/validate/isobath_invariants.cpp
   src/validate/strip_bench.cpp
   src/routing/passability.cpp
@@ -558,6 +560,7 @@ add_executable(leadline_tests
   tests/curvature_test.cpp
   tests/corridor_test.cpp
   tests/embayment_test.cpp
+  tests/water_reach_test.cpp
   tests/ring_topology_test.cpp
   tests/skeleton_test.cpp
   tests/seabed_verif_test.cpp

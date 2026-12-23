@@ -18,6 +18,7 @@
 #include "chart_quantizer.h"
 #include "contour_generalize.h"
 #include "geomorph/ring_topology.h"
+#include "geomorph/water_reach.h"
 #include "land_mask.h"
 
 namespace leadline
@@ -27,6 +28,8 @@ namespace
 {
 
 using Key = std::array<std::int64_t, 4>;
+
+constexpr double kRadToDeg = 180.0 / 3.14159265358979323846;
 
 struct EdgeRef
 {
@@ -67,6 +70,7 @@ struct IndentStats
   double width = 0.0;
   double depth = 0.0;
   double opposite = 0.0;
+  double shoreTurnDeg = 0.0;
   std::vector<int> heads;
 };
 
@@ -81,6 +85,7 @@ struct CoastCand
   double area = 0.0;
   double score = 0.0;
   double confidence = 0.0;
+  double shoreTurnDeg = 0.0;
   bool certain = false;
   std::vector<Point> ring;
   std::vector<EdgeRef> refs;
@@ -484,7 +489,7 @@ std::vector<double> turnAngles(const DetectionContext &ctx, const FeatureLine &l
     const Point fwd = line.pts[vertexAtArc(line, *ctx.q, i, windowM, true)];
     const auto [ax, ay] = worldDelta(*ctx.q, back, line.pts[i]);
     const auto [bx, by] = worldDelta(*ctx.q, line.pts[i], fwd);
-    turns[i] = std::atan2(ax * by - ay * bx, ax * bx + ay * by) * 180.0 / 3.14159265358979323846;
+    turns[i] = std::atan2(ax * by - ay * bx, ax * bx + ay * by) * kRadToDeg;
   }
   return turns;
 }
@@ -567,6 +572,39 @@ std::vector<int> farthestVertices(const FeatureLine &line, int start, int end, _
   return out;
 }
 
+// How far the coast turns between the two mouth ends, in degrees: 0 for a straight coast, 180 for a
+// semicircle or two parallel shores. The larger of two readings, because each misses one bay shape.
+// (1) The circle through both mouth ends and the head: by the inscribed angle theorem its arc turns by
+// 360 - 2 * angle(a, head, b). (2) The two sides themselves: the steepest line from each mouth end to a
+// vertex at least half as deep as the head, which also sees a wide bay with a flat back. A nick beside a
+// headland is shallower than that and does not count.
+double shoreTurnDeg(const FeatureLine &line, const Quantizer &q, int start, const IndentStats &st, int end)
+{
+  const Point a = line.pts[static_cast<std::size_t>(start)];
+  const Point b = line.pts[static_cast<std::size_t>(end)];
+  const auto [ux, uy] = worldDelta(q, a, b);
+  double inscribed = 180.0;
+  double sideA = 0.0;
+  double sideB = 0.0;
+  for (int k = start + 1; k < end; ++k)
+  {
+    const auto [px, py] = worldDelta(q, a, line.pts[static_cast<std::size_t>(k)]);
+    const double along = (px * ux + py * uy) / st.width;
+    const double depth = (py * ux - px * uy) / -st.width;
+    if (depth >= 0.5 * st.depth)
+    {
+      sideA = std::max(sideA, std::atan2(depth, along) * kRadToDeg);
+      sideB = std::max(sideB, std::atan2(depth, st.width - along) * kRadToDeg);
+    }
+    if (std::binary_search(st.heads.begin(), st.heads.end(), k))
+    {
+      inscribed =
+          std::min(inscribed, 180.0 - (std::atan2(depth, along) + std::atan2(depth, st.width - along)) * kRadToDeg);
+    }
+  }
+  return std::max(360.0 - 2.0 * inscribed, sideA + sideB);
+}
+
 IndentStats measureIndent(const FeatureLine &line, const Quantizer &q, int start, int end)
 {
   IndentStats st;
@@ -591,6 +629,7 @@ IndentStats measureIndent(const FeatureLine &line, const Quantizer &q, int start
   if (landward < 0)
   {
     st.heads = farthestVertices(line, start, end, landward);
+    st.shoreTurnDeg = shoreTurnDeg(line, q, start, st, end);
   }
   return st;
 }
@@ -680,6 +719,7 @@ void fillCoastGeometry(const FeatureLine &line, const IndentStats &st, CoastCand
   out.heads = st.heads;
   out.width = st.width;
   out.depth = st.depth;
+  out.shoreTurnDeg = st.shoreTurnDeg;
   out.ring.assign(line.pts.begin() + out.start, line.pts.begin() + out.end + 1);
   out.refs.assign(line.refs.begin() + out.start, line.refs.begin() + out.end);
 }
@@ -785,7 +825,10 @@ CompartmentPoint featurePoint(const FeatureLine &line, int index, CompartmentPoi
   return out;
 }
 
-WaterCompartment compartmentFromCoast(const FeatureLine &line, const CoastCand &cand, int id, const Quantizer &q)
+CompartmentStrength strengthOf(bool marked) { return marked ? CompartmentStrength::Marked : CompartmentStrength::Weak; }
+
+WaterCompartment compartmentFromCoast(const DetectionContext &ctx, const FeatureLine &line, const CoastCand &cand,
+                                      int id)
 {
   WaterCompartment out;
   out.id = id;
@@ -807,9 +850,11 @@ WaterCompartment compartmentFromCoast(const FeatureLine &line, const CoastCand &
   out.indentDepthM = cand.depth;
   const Point head = out.headPoints.front().pos;
   const Point twiceMid{a.pos.x + b.pos.x, a.pos.y + b.pos.y};
-  out.lengthM = 0.5 * worldDist(q, twiceMid, {2 * head.x, 2 * head.y});
+  out.lengthM = 0.5 * worldDist(*ctx.q, twiceMid, {2 * head.x, 2 * head.y});
   out.elongation = out.widthM > 0.0 ? out.lengthM / out.widthM : 0.0;
   out.confidence = cand.confidence;
+  out.shoreTurnDeg = cand.shoreTurnDeg;
+  out.strength = strengthOf(cand.shoreTurnDeg >= ctx.params->minShoreTurnDeg);
   return out;
 }
 
@@ -1001,6 +1046,9 @@ void fillCorridorCompartment(const DetectionContext &ctx, const CorridorStats &s
   out.boundary = geom.ring;
   appendCorridorBoundary(out, geom.first, reversedLine(geom.second));
   appendCorridorPoints(out, geom.first, geom.second);
+  const int firstBank = static_cast<int>(geom.first.pts.size());
+  out.banks = {{0, firstBank - 1}, {firstBank, static_cast<int>(geom.ring.size()) - 1}};
+  out.strength = strengthOf(out.kind == WaterCompartmentKind::OpenCorridor);
   out.areaM2 = ringAreaM2(*ctx.q, out.boundary);
   out.widthM = st.width;
   out.lengthM = st.length;
@@ -1452,14 +1500,14 @@ std::vector<CoastCand> detectCoastCandidates(const DetectionContext &ctx, std::v
   return candidates;
 }
 
-std::vector<WaterCompartment> coastCompartments(const std::vector<FeatureLine> &walls,
-                                                const std::vector<CoastCand> &candidates, const Quantizer &q)
+std::vector<WaterCompartment> coastCompartments(const DetectionContext &ctx, const std::vector<FeatureLine> &walls,
+                                                const std::vector<CoastCand> &candidates)
 {
   std::vector<WaterCompartment> out;
   for (std::size_t i = 0; i < candidates.size(); ++i)
   {
-    out.push_back(compartmentFromCoast(walls[static_cast<std::size_t>(candidates[i].chain)], candidates[i],
-                                       static_cast<int>(i), q));
+    out.push_back(compartmentFromCoast(ctx, walls[static_cast<std::size_t>(candidates[i].chain)], candidates[i],
+                                       static_cast<int>(i)));
   }
   return out;
 }
@@ -1482,6 +1530,166 @@ void appendCorridorCompartments(const DetectionContext &ctx, const Frame &frame,
   }
 }
 
+// Every charted shore edge once: walls first, then land edges that no wall repeats. The two lists run in
+// parallel; a wall on a land boundary carries the land area as well.
+struct ShoreSource
+{
+  std::vector<ShoreEdge> edges;
+  std::vector<EdgeRef> refs;
+  std::map<Key, std::size_t> known;
+
+  void add(const EdgeRef &ref, int landArea)
+  {
+    const auto [it, fresh] = known.emplace(endpointKey(ref.a, ref.b), edges.size());
+    if (fresh)
+    {
+      edges.push_back({ref.a, ref.b, landArea});
+      refs.push_back(ref);
+    }
+    else if (edges[it->second].landArea < 0)
+    {
+      edges[it->second].landArea = landArea;
+    }
+  }
+};
+
+ShoreSource collectShore(const SparseChart &chart)
+{
+  ShoreSource out;
+  for (std::size_t w = 0; w < chart.walls.size(); ++w)
+  {
+    const Wall &wall = chart.walls[w];
+    for (std::size_t e = 0; e + 1 < wall.line.size(); ++e)
+    {
+      out.add({wallSource(wall.type), static_cast<int>(w), static_cast<int>(e), false, wall.line[e], wall.line[e + 1]},
+              -1);
+    }
+  }
+  for (std::size_t l = 0; l < chart.land.size(); ++l)
+  {
+    const int area = static_cast<int>(l);
+    for (std::size_t e = 0; e < chart.land[l].boundary.size(); ++e)
+    {
+      const Segment &s = chart.land[l].boundary[e];
+      out.add({CompartmentBoundarySource::LandArea, area, static_cast<int>(e), false, s.a, s.b}, area);
+    }
+  }
+  return out;
+}
+
+CompartmentPoint shorePoint(const WaterReach &reach, const ShoreSource &shore, std::size_t i, CompartmentPointRole role)
+{
+  const std::size_t n = reach.ring.size();
+  const bool ahead = reach.ring[i].shore >= 0;
+  const int edge = ahead ? reach.ring[i].shore : reach.ring[(i + n - 1) % n].shore;
+  CompartmentPoint out;
+  out.pos = reach.ring[i].from;
+  out.role = role;
+  if (edge >= 0)
+  {
+    const EdgeRef &ref = shore.refs[static_cast<std::size_t>(edge)];
+    out.source = ref.source;
+    out.objectIndex = ref.object;
+    out.vertexIndex = ref.edge + (ref.a == out.pos || ref.source == CompartmentBoundarySource::LandArea ? 0 : 1);
+  }
+  return out;
+}
+
+void appendReachBoundary(const WaterReach &reach, const ShoreSource &shore, WaterCompartment &out)
+{
+  std::vector<EdgeRef> refs;
+  const auto flush = [&]
+  {
+    const std::vector<CompartmentBoundarySegment> parts = compressRefs(refs);
+    out.boundarySegments.insert(out.boundarySegments.end(), parts.begin(), parts.end());
+    refs.clear();
+  };
+  for (const WaterReach::Edge &edge : reach.ring)
+  {
+    out.boundary.push_back(edge.from);
+    if (edge.shore < 0)
+    {
+      flush();
+      out.boundarySegments.push_back({CompartmentBoundarySource::OpenClosure, -1, -1, -1, false});
+      continue;
+    }
+    refs.push_back(shore.refs[static_cast<std::size_t>(edge.shore)]);
+    refs.back().reversed = !(refs.back().a == edge.from);
+  }
+  flush();
+}
+
+// The two ends come first, then the side mouths in ring order.
+void appendReachClosures(const WaterReach &reach, const ShoreSource &shore, WaterCompartment &out)
+{
+  const std::size_t n = reach.ring.size();
+  const auto isEnd = [&](std::size_t i)
+  { return (reach.farOpen && i + 1 == reach.farEnd) || (reach.nearOpen && i + 1 == n); };
+  for (const bool ends : {true, false})
+  {
+    for (std::size_t i = 0; i < n; ++i)
+    {
+      if (reach.ring[i].shore < 0 && isEnd(i) == ends)
+      {
+        const CompartmentPointRole role = ends ? CompartmentPointRole::OpenEnd : CompartmentPointRole::Base;
+        const CompartmentPoint a = shorePoint(reach, shore, i, role);
+        const CompartmentPoint b = shorePoint(reach, shore, (i + 1) % n, role);
+        out.closures.push_back({a, b, false});
+        out.basePoints.push_back(a);
+        out.basePoints.push_back(b);
+      }
+    }
+  }
+  if (!reach.farOpen)
+  {
+    out.headPoints.push_back(shorePoint(reach, shore, reach.farEnd % n, CompartmentPointRole::Head));
+  }
+  if (!reach.nearOpen)
+  {
+    out.headPoints.push_back(shorePoint(reach, shore, 0, CompartmentPointRole::Head));
+  }
+}
+
+WaterCompartment compartmentFromReach(const DetectionContext &ctx, const WaterReach &reach, const ShoreSource &shore)
+{
+  WaterCompartment out;
+  out.mechanism = CompartmentMechanism::OppositeShores;
+  appendReachBoundary(reach, shore, out);
+  appendReachClosures(reach, shore, out);
+  const int split = static_cast<int>(reach.farEnd);
+  out.banks = {{0, split - 1}, {split, static_cast<int>(reach.ring.size()) - 1}};
+  out.areaM2 = ringAreaM2(*ctx.q, out.boundary);
+  out.lengthM = reach.lengthM;
+  out.widthM = reach.areaM2 / reach.lengthM;
+  out.minWidthM = reach.minWidthM;
+  out.maxWidthM = reach.maxWidthM;
+  out.elongation = reach.facingLengthM / out.widthM;
+  const bool elongated = out.elongation >= ctx.params->minCorridorElongation;
+  out.kind = elongated ? WaterCompartmentKind::OpenCorridor : WaterCompartmentKind::FlatPocket;
+  out.strength = strengthOf(elongated);
+  out.confidence = std::min(1.0, 0.35 + 0.65 * out.elongation / (2.0 * ctx.params->minCorridorElongation));
+  return out;
+}
+
+void appendReachCompartments(const DetectionContext &ctx, WaterCompartmentSet &result)
+{
+  const ShoreSource shore = collectShore(*ctx.chart);
+  WaterReachRules rules;
+  rules.maxBankFlareDeg = ctx.params->maxBankFlareDeg;
+  rules.minBranchArcRatio = ctx.params->minBranchArcRatio;
+  rules.minForkWidthRatio = ctx.params->minForkWidthRatio;
+  rules.minElongation = ctx.params->minPocketElongation;
+  rules.minLengthM = ctx.params->minCorridorLengthLinks * ctx.spacing;
+  rules.spacingM = ctx.spacing;
+  const WaterReachSet found = findWaterReaches(shore.edges, {1.0 / ctx.q->scaleX(), 1.0 / ctx.q->scaleY()}, rules,
+                                               [&](Point a, Point b) { return closureClear(a, b, *ctx.hard); });
+  for (const WaterReach &reach : found.reaches)
+  {
+    result.compartments.push_back(compartmentFromReach(ctx, reach, shore));
+  }
+  result.unusableReachRings = found.unusableRings;
+}
+
 void renumberCompartments(std::vector<WaterCompartment> &comps)
 {
   for (std::size_t i = 0; i < comps.size(); ++i)
@@ -1501,6 +1709,7 @@ void writeOneCompartment(std::ostream &out, const WaterCompartment &c)
   out << "COMPARTMENT " << c.id << " " << static_cast<int>(c.kind) << " " << static_cast<int>(c.mechanism) << " "
       << static_cast<int>(c.evidence) << " " << c.parent << " " << c.areaM2 << " " << c.lengthM << " " << c.widthM
       << " " << c.indentDepthM << " " << c.elongation << " " << c.confidence << " " << static_cast<int>(c.interior)
+      << " " << static_cast<int>(c.strength) << " " << c.shoreTurnDeg << " " << c.minWidthM << " " << c.maxWidthM
       << "\n";
   out << "RING " << c.id << " " << c.boundary.size() << "\n";
   for (const Point &p : c.boundary)
@@ -1535,6 +1744,14 @@ void writeBoundary(std::ostream &out, const WaterCompartment &c)
   }
 }
 
+void writeBanks(std::ostream &out, const WaterCompartment &c)
+{
+  for (const CompartmentBank &bank : c.banks)
+  {
+    out << "BANK " << c.id << " " << bank.first << " " << bank.last << "\n";
+  }
+}
+
 void writeHoles(std::ostream &out, const WaterCompartment &c)
 {
   for (const CompartmentHole &h : c.holes)
@@ -1566,6 +1783,7 @@ void writeOneCompartmentDetail(std::ostream &out, const WaterCompartment &c)
 {
   writeClosures(out, c);
   writeBoundary(out, c);
+  writeBanks(out, c);
   writeHoles(out, c);
   writeRelations(out, c);
 }
@@ -1591,9 +1809,10 @@ WaterCompartmentSet detectWaterCompartments(const SparseChart &chart, const Wate
   const DetectionContext ctx{&chart, &q, spacing, &hard, &params, &land, &depare};
   std::vector<CoastCand> coast = detectCoastCandidates(ctx, walls, result);
   coast = selectCoastCandidates(std::move(coast), params);
-  result.compartments = coastCompartments(walls, coast, q);
+  result.compartments = coastCompartments(ctx, walls, coast);
   const Frame frame = evidenceFrame(chart, q);
   appendCorridorCompartments(ctx, frame, contours, result);
+  appendReachCompartments(ctx, result);
   resolveHoles(chart, hard, result);
   renumberCompartments(result.compartments);
   const std::vector<CompartmentRegion> regions = regionsOf(result.compartments);
@@ -1604,11 +1823,12 @@ WaterCompartmentSet detectWaterCompartments(const SparseChart &chart, const Wate
 
 void writeWaterCompartments(std::ostream &out, const WaterCompartmentSet &result)
 {
-  out << "# leadline water compartments v1 (#119); integer grid coordinates, metre measures\n";
+  out << "# leadline water compartments v2 (#119); integer grid coordinates, metre measures\n";
   out << "SET compartments=" << result.compartments.size() << " coastChains=" << result.coastChains
       << " noWaterSideEvidence=" << result.chainsWithoutWaterSideEvidence
       << " rejectedCoastPairs=" << result.rejectedCoastPairs << " shallowCorridors=" << result.shallowCorridors
-      << " unresolvedHardLines=" << result.unresolvedHardLines << " contourLines=" << result.contourLines << "\n";
+      << " unresolvedHardLines=" << result.unresolvedHardLines << " unusableReachRings=" << result.unusableReachRings
+      << " contourLines=" << result.contourLines << "\n";
   const auto precision = out.precision(10);
   for (const WaterCompartment &c : result.compartments)
   {

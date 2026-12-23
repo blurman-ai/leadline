@@ -2,7 +2,9 @@
 
 usage: plot_embayment.py <chart> <compartments.txt> <out.png> [--window x0 x1 y0 y1]
                          [--max N] [--min-confidence C] [--title T]
-Coastline/walls black, isobaths grey, embayments blue, contour corridors green, flat pockets purple.
+                         [--only bays|corridors|reaches]
+Coastline/walls black, isobaths grey, bays blue, contour corridors green, reaches between two shores
+orange with one bank red and the other blue. Weak compartments are grey with a dashed closure.
 Mouth/open closures magenta; base points red, head points cyan. Plotting only (AGENTS.md).
 """
 import argparse
@@ -10,7 +12,8 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from matplotlib.collections import LineCollection
-from matplotlib.patches import Polygon
+from matplotlib.patches import PathPatch
+from matplotlib.path import Path as MplPath
 
 
 def isnum(t):
@@ -84,10 +87,17 @@ def read_comps(path, meta):
         if t[0] == 'COMPARTMENT':
             cur = {'id': int(t[1]), 'kind': int(t[2]), 'mech': int(t[3]), 'evidence': int(t[4]),
                    'parent': int(t[5]), 'area': float(t[6]), 'conf': float(t[11]), 'ring': [],
-                   'closures': [], 'base': [], 'head': []}
+                   'closures': [], 'base': [], 'head': [], 'banks': [], 'holes': [],
+                   'weak': len(t) > 13 and t[13] == '0'}
             comps[cur['id']] = cur
         elif t[0] == 'RINGPT' and cur is not None:
             cur['ring'].append(xy(int(t[2]), int(t[3])))
+        elif t[0] == 'BANK' and cur is not None:
+            cur['banks'].append((int(t[2]), int(t[3])))
+        elif t[0] == 'HOLE' and cur is not None:
+            cur['holes'].append([])
+        elif t[0] == 'HOLEPT' and cur is not None:
+            cur['holes'][-1].append(xy(int(t[2]), int(t[3])))
         elif t[0] == 'CLOSURE' and cur is not None:
             cur['closures'].append((xy(int(t[3]), int(t[4])), xy(int(t[5]), int(t[6]))))
         elif t[0] == 'POINT' and cur is not None:
@@ -103,9 +113,12 @@ def main():
     ap.add_argument('--max', type=int, default=0)
     ap.add_argument('--min-confidence', type=float, default=0.0)
     ap.add_argument('--title', default='')
+    ap.add_argument('--only', choices=['bays', 'corridors', 'reaches'])
     a = ap.parse_args()
     meta, contours, walls, land, snd = read_chart(a.chart)
     comps = [c for c in read_comps(a.compartments, meta) if c['conf'] >= a.min_confidence]
+    if a.only:
+        comps = [c for c in comps if c['mech'] == ['bays', 'corridors', 'reaches'].index(a.only)]
     if a.max > 0:
         comps = sorted(comps, key=lambda c: c['area'], reverse=True)[:a.max]
     fig, ax = plt.subplots(figsize=(11, 10), dpi=150)
@@ -117,31 +130,39 @@ def main():
     ax.add_collection(LineCollection(wall_segs, colors='black', linewidths=0.7))
     if snd:
         ax.scatter([p[0] for p in snd], [p[1] for p in snd], s=1.0, c='0.35', lw=0)
-    colors = {0: 'tab:blue', 1: 'tab:green', 2: 'tab:purple', 3: 'tab:brown'}
-    closure_lines = []
+    strong_closures = []
+    weak_closures = []
     for c in comps:
-        color = colors.get(c['kind'], 'tab:red')
-        if len(c['ring']) >= 3:
-            ax.add_patch(Polygon(c['ring'], closed=True, facecolor=color, edgecolor=color,
-                                 alpha=0.16, linewidth=1.0))
-        closure_lines.extend(c['closures'])
-        for p in c['base']:
-            ax.plot(p[0], p[1], 'o', color='red', ms=2.2)
-        for p in c['head']:
-            ax.plot(p[0], p[1], 'o', color='cyan', ms=2.5, mec='black', mew=0.3)
-        if c['ring']:
-            x = sum(p[0] for p in c['ring']) / len(c['ring'])
-            y = sum(p[1] for p in c['ring']) / len(c['ring'])
-            ax.text(x, y, str(c['id']), fontsize=4, color=color, ha='center', va='center')
-    ax.add_collection(LineCollection(closure_lines, colors='magenta', linewidths=1.0))
+        reach = c['mech'] == 2
+        color = 'tab:orange' if reach else {0: 'tab:blue', 1: 'tab:green'}.get(c['kind'], 'tab:purple')
+        color = '0.55' if c['weak'] else color
+        verts = []
+        codes = []
+        for ring in [c['ring']] + c['holes']:
+            verts += ring + ring[:1]
+            codes += [MplPath.MOVETO] + [MplPath.LINETO] * (len(ring) - 1) + [MplPath.CLOSEPOLY]
+        ax.add_patch(PathPatch(MplPath(verts, codes), facecolor=color, edgecolor='none', alpha=0.25))
+        (weak_closures if c['weak'] else strong_closures).extend(c['closures'])
+        if reach and not c['weak']:
+            for (first, last), bank in zip(c['banks'], ['red', 'blue']):
+                ax.plot(*zip(*c['ring'][first:last + 1]), color=bank, lw=0.9)
+        elif not c['weak']:
+            ax.plot([p[0] for p in c['base']], [p[1] for p in c['base']], 'o', color='red', ms=1.8, lw=0)
+        ax.plot([p[0] for p in c['head']], [p[1] for p in c['head']], 'o', color='cyan', ms=2.2, mec='black',
+                mew=0.3, lw=0)
+        x = sum(p[0] for p in c['ring']) / len(c['ring'])
+        y = sum(p[1] for p in c['ring']) / len(c['ring'])
+        ax.text(x, y, str(c['id']), fontsize=4, color='black' if reach else color, ha='center', va='center')
+    ax.add_collection(LineCollection(strong_closures, colors='magenta', linewidths=0.9))
+    ax.add_collection(LineCollection(weak_closures, colors='0.45', linewidths=0.6, linestyles='dashed'))
     if a.window:
         x0, x1, y0, y1 = a.window
         ax.set_xlim(x0, x1); ax.set_ylim(y0, y1)
     else:
         ax.autoscale()
     ax.set_aspect('equal')
-    ax.set_title(f"{a.title}  compartments={len(comps)} blue bay green corridor purple pocket; "
-                 'magenta closures, red base, cyan head', fontsize=8)
+    ax.set_title(f"{a.title}  {len(comps)} compartments, {sum(c['weak'] for c in comps)} weak (grey, dashed); "
+                 'blue bay, green isobath corridor, orange reach with red/blue banks, magenta closures', fontsize=7)
     ax.set_xlabel('x, m'); ax.set_ylabel('y, m')
     fig.tight_layout(); fig.savefig(a.out); print('wrote', a.out)
 

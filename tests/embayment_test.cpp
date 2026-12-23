@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -8,6 +9,7 @@
 #include <vector>
 
 #include "chart_reader.h"
+#include "compartment_checks.h"
 #include "geomorph/embayment.h"
 #include "geomorph/ring_topology.h"
 #include "test_harness.h"
@@ -23,16 +25,6 @@ SparseChart fixtureChart(const std::string &relative)
 }
 
 SparseChart regionChart(const std::string &name) { return fixtureChart("synthetic/regions/" + name); }
-
-std::vector<Segment> lineSegments(const std::vector<Point> &line)
-{
-  std::vector<Segment> out;
-  for (std::size_t i = 0; i + 1 < line.size(); ++i)
-  {
-    out.push_back({line[i], line[i + 1]});
-  }
-  return out;
-}
 
 // Coast from x=0 to x=1000 with land to the north of it.
 SparseChart northLandChart(const std::vector<Point> &coast)
@@ -100,83 +92,6 @@ const WaterCompartment *byMouth(const WaterCompartmentSet &set, Point p, Point q
     }
   }
   return nullptr;
-}
-
-const Segment sourceEdge(const SparseChart &chart, const CompartmentBoundarySegment &part, int edge)
-{
-  const std::size_t e = static_cast<std::size_t>(edge);
-  const std::size_t o = static_cast<std::size_t>(part.objectIndex);
-  Segment s = part.source == CompartmentBoundarySource::Contour
-                  ? chart.contours.at(o).segments.at(e)
-                  : Segment{chart.walls.at(o).line.at(e), chart.walls.at(o).line.at(e + 1)};
-  if (part.reversed)
-  {
-    std::swap(s.a, s.b);
-  }
-  return s;
-}
-
-// Rebuild the ring only from the provenance records and the original chart objects.
-std::vector<Segment> ringFromProvenance(const SparseChart &chart, const WaterCompartment &c)
-{
-  std::vector<Segment> out;
-  std::size_t closure = 0;
-  for (const CompartmentBoundarySegment &part : c.boundarySegments)
-  {
-    if (part.objectIndex < 0)
-    {
-      ++closure;
-      continue;
-    }
-    for (int k = 0; k <= part.edgeEnd - part.edgeBegin; ++k)
-    {
-      out.push_back(sourceEdge(chart, part, part.reversed ? part.edgeEnd - k : part.edgeBegin + k));
-    }
-  }
-  CHECK(closure == c.closures.size());
-  return out;
-}
-
-// Geometry every compartment must satisfy, whatever the detector decided.
-void checkInvariants(const SparseChart &chart, const WaterCompartmentSet &set)
-{
-  for (const WaterCompartment &c : set.compartments)
-  {
-    CHECK(ringIsSimple(c.boundary));
-    CHECK(ringTwiceArea(c.boundary) > 0);
-    // Every non-closure ring edge is an original chart edge, in ring order.
-    const std::vector<Segment> charted = ringFromProvenance(chart, c);
-    CHECK(charted.size() + c.closures.size() == c.boundary.size());
-    std::size_t matched = 0;
-    for (std::size_t i = 0; i < c.boundary.size() && matched < charted.size(); ++i)
-    {
-      matched += charted[matched].a == c.boundary[i] && charted[matched].b == c.boundary[(i + 1) % c.boundary.size()];
-    }
-    CHECK(matched == charted.size());
-    const RingRegion region(c.boundary);
-    for (const CompartmentHole &h : c.holes)
-    {
-      CHECK(region.contains(h.ring));
-    }
-    for (const LandArea &land : chart.land)
-    {
-      for (const Segment &s : land.boundary)
-      {
-        const bool inHole = std::any_of(c.holes.begin(), c.holes.end(),
-                                        [&](const CompartmentHole &h) { return !RingRegion(h.ring).left(s.a, s.b); });
-        CHECK(inHole || !region.entered(s.a, s.b));
-      }
-    }
-    CHECK(c.parent < 0 ||
-          RingRegion(set.compartments[static_cast<std::size_t>(c.parent)].boundary).contains(c.boundary));
-  }
-}
-
-WaterCompartmentSet detectChecked(const SparseChart &chart)
-{
-  const WaterCompartmentSet set = detectWaterCompartments(chart);
-  checkInvariants(chart, set);
-  return set;
 }
 
 std::string exported(const WaterCompartmentSet &set)
@@ -287,6 +202,69 @@ LL_TEST(embayment_rejects_straight_and_gently_bending_coast)
             .compartments.empty());
   CHECK(detectChecked(northLandChart({{0, 700}, {200, 560}, {400, 500}, {600, 500}, {800, 560}, {1000, 700}}))
             .compartments.empty());
+}
+
+LL_TEST(embayment_gentle_bend_is_weak_and_a_wide_bay_with_real_sides_is_not)
+{
+  // One mouth 1200 wide in a straight coast, three shapes behind it. A flat arc is a bend of the coast; the
+  // same depth with steep sides, or a deeper arc, is a bay. All of them stay in the output.
+  const auto bayBehindMouth = [](const std::vector<Point> &shore)
+  {
+    std::vector<Point> coast;
+    for (std::int64_t x = 0; x < 400; x += 50)
+    {
+      coast.push_back({x, 500});
+    }
+    coast.insert(coast.end(), shore.begin(), shore.end());
+    for (std::int64_t x = 1650; x <= 2000; x += 50)
+    {
+      coast.push_back({x, 500});
+    }
+    SparseChart chart;
+    chart.walls.push_back({coast, WallType::Coastline, 0.0});
+    std::vector<Point> ring = coast;
+    ring.push_back({2000, 3000});
+    ring.push_back({0, 3000});
+    ring.push_back(ring.front());
+    chart.land.push_back(LandArea{lineSegments(ring)});
+    const WaterCompartmentSet set = detectChecked(chart);
+    const WaterCompartment *bay = byMouth(set, {400, 500}, {1600, 500});
+    CHECK(bay != nullptr);
+    return bay != nullptr ? *bay : WaterCompartment{};
+  };
+  const auto arc = [](double depth)
+  {
+    std::vector<Point> out;
+    for (std::int64_t x = 400; x <= 1600; x += 50)
+    {
+      const double u = static_cast<double>(x - 1000) / 600.0;
+      out.push_back({x, 500 + std::lround(depth * (1.0 - u * u))});
+    }
+    return out;
+  };
+  const WaterCompartment bend = bayBehindMouth(arc(180.0));
+  CHECK(bend.strength == CompartmentStrength::Weak);
+  CHECK(bend.evidence == CompartmentEvidence::EvidenceEmpty);
+  CHECK(bend.shoreTurnDeg > 60.0 && bend.shoreTurnDeg < 80.0);
+  const WaterCompartment deeper = bayBehindMouth(arc(300.0));
+  CHECK(deeper.strength == CompartmentStrength::Marked);
+  std::vector<Point> steep{{400, 500}, {410, 560}, {420, 620}, {440, 670}};
+  for (std::int64_t x = 490; x <= 1510; x += 51)
+  {
+    steep.push_back({x, 680});
+  }
+  steep.insert(steep.end(), {{1560, 670}, {1580, 620}, {1590, 560}, {1600, 500}});
+  const WaterCompartment wide = bayBehindMouth(steep);
+  CHECK(wide.strength == CompartmentStrength::Marked);
+  CHECK(wide.indentDepthM == bend.indentDepthM); // the ratio of depth to width cannot tell these two apart
+  CHECK(wide.widthM == bend.widthM);
+}
+
+LL_TEST(embayment_target_bay_is_marked)
+{
+  const WaterCompartmentSet result = detectChecked(regionChart("evidence_empty_bay.chart"));
+  REQUIRE(result.compartments.size() == 1);
+  CHECK(result.compartments[0].strength == CompartmentStrength::Marked);
 }
 
 LL_TEST(embayment_evidence_class_follows_what_lies_inside)

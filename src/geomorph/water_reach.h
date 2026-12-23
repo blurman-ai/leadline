@@ -1,0 +1,57 @@
+#pragma once
+
+#include <functional>
+#include <vector>
+
+#include "geomorph/water_mesh.h"
+#include "point.h"
+
+namespace leadline
+{
+
+// Water between two shores that face each other (#119): a river, a strait, an arm of a fork.
+struct WaterReach
+{
+  static constexpr int kClosure = -1; // constructed straight edge: an open end or a side mouth
+
+  // Edge from `from` to the start of the following edge. `shore` indexes the caller's shore edges.
+  struct Edge
+  {
+    Point from;
+    int shore = kClosure;
+  };
+
+  std::vector<Edge> ring;     // counter-clockwise: one bank, the far end, the other bank, the near end
+  std::size_t farEnd = 0;     // ring index of the first vertex of the second bank
+  bool nearOpen = false;      // the last edge closes the near end; otherwise the banks join in a head
+  bool farOpen = false;       // edge farEnd - 1 closes the far end
+  double lengthM = 0.0;       // along the reach: channel area divided by the local width, summed
+  double facingLengthM = 0.0; // the part of lengthM along which both banks run
+  double areaM2 = 0.0;        // channel triangles only, without coves behind the banks
+  double minWidthM = 0.0;     //
+  double maxWidthM = 0.0;     //
+};
+
+struct WaterReachRules
+{
+  double maxBankFlareDeg = 90.0;
+  double minBranchArcRatio = 3.0;
+  double minForkWidthRatio = 0.5;
+  double minElongation = 1.2;
+  double minLengthM = 0.0;
+  double spacingM = 0.0; // smallest island size of the scale series
+};
+
+struct WaterReachSet
+{
+  std::vector<WaterReach> reaches;
+  int unusableRings = 0; // reaches dropped because a shore touches itself or a closure meets a shore
+};
+
+// True when the straight closure between two shore vertices meets no shore, islands included.
+using ClosureTest = std::function<bool(Point, Point)>;
+
+[[nodiscard]] WaterReachSet findWaterReaches(const std::vector<ShoreEdge> &shore, const GridMetric &metric,
+                                             const WaterReachRules &rules, const ClosureTest &clear);
+
+} // namespace leadline

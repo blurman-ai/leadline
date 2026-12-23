@@ -25,6 +25,15 @@ enum class CompartmentMechanism : std::uint8_t
 {
   CoastlineBend = 0,
   ContourCorridor = 1,
+  OppositeShores = 2,
+};
+
+// Whether the shape has two shores that face each other. A weak bay is a mere bend of an open coast and
+// a weak corridor is hardly longer than wide; both stay in the output so that a consumer decides (#118).
+enum class CompartmentStrength : std::uint8_t
+{
+  Weak = 0,
+  Marked = 1,
 };
 
 // Depth evidence inside the compartment boundary. Geometry-only candidates remain explicit.
@@ -98,6 +107,13 @@ struct CompartmentHole
   std::vector<Point> ring; // exact chart vertices, without a duplicated closing point
 };
 
+// Inclusive range of WaterCompartment::boundary vertices that form one bank, in ring order.
+struct CompartmentBank
+{
+  int first = 0;
+  int last = 0;
+};
+
 struct WaterCompartment
 {
   int id = -1;
@@ -106,9 +122,9 @@ struct WaterCompartment
   CompartmentEvidence evidence = CompartmentEvidence::EvidenceEmpty;
   std::vector<Point> boundary; // CCW ring, no duplicated closing point; closure vertices included once
   std::vector<CompartmentBoundarySegment> boundarySegments; // ordered around boundary
-  std::vector<CompartmentClosure> closures;                 // mouth for bays, both open ends for corridors
-  std::vector<CompartmentPoint> basePoints;                 // boundary split/base points for #118
-  std::vector<CompartmentPoint> headPoints;                 // farthest landward of the mouth; exact ties kept
+  std::vector<CompartmentClosure> closures; // mouth of a bay; open ends, then side mouths, of a corridor
+  std::vector<CompartmentPoint> basePoints; // boundary split/base points for #118
+  std::vector<CompartmentPoint> headPoints; // farthest landward of the mouth; exact ties kept
   std::vector<CompartmentHole> holes;
   CorridorInterior interior = CorridorInterior::Unknown; // corridors only; bays stay Unknown
   int parent = -1;                                       // smallest compartment that contains this one
@@ -116,10 +132,15 @@ struct WaterCompartment
   std::vector<int> adjacent; // siblings that share boundary; two arms of a fork meet at the spur
   double areaM2 = 0.0;
   double lengthM = 0.0;      // mouth midpoint to head for bays, bank length for corridors
-  double widthM = 0.0;       // mouth width for bays, mean end separation for corridors
+  double widthM = 0.0;       // mouth width for bays, mean width for corridors
   double indentDepthM = 0.0; // geometric inward extent normal to the mouth; never a water depth
   double elongation = 0.0;
   double confidence = 0.0; // uncalibrated shape score in [0, 1], not a probability
+  CompartmentStrength strength = CompartmentStrength::Marked;
+  double shoreTurnDeg = 0.0;          // bays: how far the coast turns from one mouth end to the other
+  double minWidthM = 0.0;             // reaches between shores: narrowest and widest cross-section
+  double maxWidthM = 0.0;             //
+  std::vector<CompartmentBank> banks; // corridors: the two opposite banks; empty for bays
 };
 
 // Dimensionless ratios and angles only; every length is a multiple of the chart's median link spacing.
@@ -134,6 +155,10 @@ struct WaterCompartmentParams
   double minCorridorLengthLinks = 8.0;
   double minPocketElongation = 1.2;
   double minCorridorElongation = 2.5;
+  double minShoreTurnDeg = 90.0;  // below it the two shores of a bay face the sea, not each other
+  double maxBankFlareDeg = 90.0;  // opposite banks open by less than this along the channel
+  double minBranchArcRatio = 3.0; // shore behind a chord / chord; 3 is a pocket as deep as it is wide
+  double minForkWidthRatio = 0.5; // a narrower branch is a side mouth and does not end the main reach
 };
 
 struct WaterCompartmentSet
@@ -144,6 +169,7 @@ struct WaterCompartmentSet
   int rejectedCoastPairs = 0;  // headland pairs refused by shape, closure contact or ring validity
   int shallowCorridors = 0;    // isobath pairs whose interior the chart shows shallower than the banks
   int unresolvedHardLines = 0; // candidates dropped because a hard line inside is not a closed island
+  int unusableReachRings = 0;  // channels dropped because a pier folds the bank or a closure meets a shore
   int contourLines = 0;
 };
 
@@ -153,7 +179,7 @@ struct WaterCompartmentSet
                                                           const WaterCompartmentParams &params = {});
 
 // Deterministic debug export. Coordinates are integer chart-grid units; measures are world metres of
-// the chart META frame. Format v1 is line oriented and stable across runs.
+// the chart META frame. Format v2 is line oriented and stable across runs.
 void writeWaterCompartments(std::ostream &out, const WaterCompartmentSet &result);
 
 } // namespace leadline
