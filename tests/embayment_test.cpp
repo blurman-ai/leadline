@@ -414,6 +414,39 @@ LL_TEST(embayment_narrow_inlet_in_a_gentle_bend_does_not_mark_the_bend)
   CHECK(inlet->strength == CompartmentStrength::Marked);
 }
 
+LL_TEST(embayment_detail_limits_the_depth_of_a_bay_not_its_width)
+{
+  // One detail is 5 here. An inlet 2 wide and 100 deep is water that the chart shows; a dent 100 wide and 4 deep is
+  // below what the chart is drawn for.
+  const SparseChart inlet = northLandChart({{0, 500}, {499, 500}, {499, 600}, {501, 600}, {501, 500}, {1000, 500}});
+  WaterCompartmentParams params;
+  params.detailsPerExtent *= detectWaterCompartments(inlet).detailM / 5.0;
+  const WaterCompartmentSet found = detectWaterCompartments(inlet, params);
+  REQUIRE(found.compartments.size() == 1);
+  CHECK(std::abs(found.detailM - 5.0) < 1e-9);
+  CHECK(found.compartments[0].widthM == 2.0 && found.compartments[0].strength == CompartmentStrength::Marked);
+  const SparseChart dent = northLandChart({{0, 500}, {450, 500}, {450, 504}, {550, 504}, {550, 500}, {1000, 500}});
+  CHECK(detectWaterCompartments(dent, params).compartments.empty());
+}
+
+LL_TEST(embayment_detail_follows_the_extent_and_can_be_held)
+{
+  // A notch 6 deep counts on a chart of extent 1345 (detail 1.3). On a sheet ten times as large it does not (detail
+  // over 13), unless the caller keeps the detail of the smaller chart.
+  SparseChart chart = northLandChart({{0, 500}, {450, 500}, {450, 506}, {460, 506}, {460, 500}, {1000, 500}});
+  const WaterCompartmentSet small = detectWaterCompartments(chart);
+  REQUIRE(small.compartments.size() == 1);
+  addSounding(chart, {9000, -9000}, 20.0);
+  const WaterCompartmentSet padded = detectWaterCompartments(chart);
+  CHECK(padded.compartments.empty());
+  WaterCompartmentParams held;
+  held.detailsPerExtent *= padded.detailM / small.detailM;
+  const WaterCompartmentSet same = detectWaterCompartments(chart, held);
+  CHECK(std::abs(same.detailM - small.detailM) < 1e-9);
+  REQUIRE(same.compartments.size() == 1);
+  CHECK(same.compartments[0].boundary == small.compartments[0].boundary);
+}
+
 LL_TEST(embayment_target_bay_is_marked)
 {
   const WaterCompartmentSet result = detectChecked(regionChart("evidence_empty_bay.chart"));
