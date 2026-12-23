@@ -79,10 +79,15 @@ struct CompartmentPoint
   Point pos;
   CompartmentBoundarySource source = CompartmentBoundarySource::Coastline;
   int objectIndex = -1;
-  int vertexIndex = -1; // walls: vertex of Wall::line; contours: an original segment ending at pos
+  // Walls: index of the vertex in Wall::line. Contours and land areas are unordered segment sets, so there it
+  // is the index of an original segment that has pos as one of its ends.
+  int vertexIndex = -1;
   CompartmentPointRole role = CompartmentPointRole::Base;
 };
 
+// A straight piece of water boundary. The ends follow the counter-clockwise ring, never the direction in
+// which the chart object was digitized: the ring runs over the closure from one end to the other, `a` being the
+// end listed first in WaterCompartment::boundary.
 struct CompartmentClosure
 {
   CompartmentPoint a;

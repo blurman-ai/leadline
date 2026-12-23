@@ -632,6 +632,63 @@ LL_TEST(embayment_corridor_with_a_shallow_patch_is_flagged_not_dropped)
   CHECK(corridorWithPatch(100, 1000).compartments.empty());
 }
 
+LL_TEST(embayment_output_does_not_depend_on_the_block_order)
+{
+  // Two bays on separate coasts, two corridors with depth areas and two islands in one bay.
+  const auto build = [](bool swapped)
+  {
+    SparseChart chart = northLandChart({{0, 500}, {100, 500}, {200, 800}, {800, 800}, {900, 500}, {1000, 500}});
+    const SparseChart second = northLandChart({{0, 500}, {300, 500}, {350, 700}, {650, 700}, {700, 500}, {1000, 500}});
+    const auto shifted = [](Point p) { return Point{p.x + 3000, p.y}; };
+    chart.walls.push_back(second.walls[0]);
+    chart.land.push_back(second.land[0]);
+    std::transform(chart.walls[1].line.begin(), chart.walls[1].line.end(), chart.walls[1].line.begin(), shifted);
+    for (Segment &s : chart.land[1].boundary)
+    {
+      s = {shifted(s.a), shifted(s.b)};
+    }
+    for (const std::int64_t x : {300, 600})
+    {
+      const std::vector<Point> island{{x, 600}, {x + 50, 600}, {x + 50, 650}, {x, 650}, {x, 600}};
+      chart.land.push_back(LandArea{lineSegments(island)});
+    }
+    for (const std::int64_t x : {1500, 1560, 2000, 2060})
+    {
+      addContour(chart, 10.0, northLine(x));
+    }
+    addStripDepare(chart, 1500, 1560, {10.0, 20.0});
+    addStripDepare(chart, 2000, 2060, {10.0, 20.0});
+    if (swapped)
+    {
+      std::reverse(chart.walls.begin(), chart.walls.end());
+      std::reverse(chart.land.begin(), chart.land.end());
+      std::reverse(chart.contours.begin(), chart.contours.end());
+      std::reverse(chart.depare.begin(), chart.depare.end());
+    }
+    return detectChecked(chart);
+  };
+  const WaterCompartmentSet a = build(false);
+  const WaterCompartmentSet b = build(true);
+  CHECK(a.compartments.size() >= 4);
+  REQUIRE(a.compartments.size() == b.compartments.size());
+  for (std::size_t i = 0; i < a.compartments.size(); ++i)
+  {
+    CHECK(a.compartments[i].id == static_cast<int>(i) && b.compartments[i].id == static_cast<int>(i));
+    CHECK(a.compartments[i].boundary == b.compartments[i].boundary);
+    REQUIRE(a.compartments[i].holes.size() == b.compartments[i].holes.size());
+    for (std::size_t h = 0; h < a.compartments[i].holes.size(); ++h)
+    {
+      CHECK(a.compartments[i].holes[h].ring == b.compartments[i].holes[h].ring);
+    }
+    REQUIRE(a.compartments[i].closures.size() == b.compartments[i].closures.size());
+    for (std::size_t c = 0; c < a.compartments[i].closures.size(); ++c)
+    {
+      CHECK(a.compartments[i].closures[c].a.pos == b.compartments[i].closures[c].a.pos);
+      CHECK(a.compartments[i].closures[c].b.pos == b.compartments[i].closures[c].b.pos);
+    }
+  }
+}
+
 LL_TEST(embayment_trapezoid_channel_is_a_corridor_between_its_foot_isobaths)
 {
   const WaterCompartmentSet result = detectChecked(regionChart("trapezoid_channel.chart"));

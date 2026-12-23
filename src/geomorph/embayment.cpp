@@ -964,8 +964,17 @@ bool canonicalCorridorGeometry(const FeatureLine &lineA, const FeatureLine &line
   if (ringTwiceArea(geom.ring) < 0)
   {
     std::swap(geom.first, geom.second);
-    geom.ring = corridorRing(geom.first, geom.second);
   }
+  // Either bank could come first; the one whose start is lexicographically smaller does.
+  const Point a = geom.first.pts.front();
+  const Point b = geom.second.pts.back();
+  if (b.x < a.x || (b.x == a.x && b.y < a.y))
+  {
+    const FeatureLine first = reversedLine(geom.second);
+    geom.second = reversedLine(geom.first);
+    geom.first = first;
+  }
+  geom.ring = corridorRing(geom.first, geom.second);
   return ringTwiceArea(geom.ring) > 0 && ringIsSimple(geom.ring);
 }
 
@@ -1830,6 +1839,8 @@ void assignRelations(std::vector<WaterCompartment> &comps)
 // Ids follow the geometry, not the order of the blocks in the input file.
 void orderByGeometry(std::vector<WaterCompartment> &comps)
 {
+  std::sort(comps.begin(), comps.end(), [](const WaterCompartment &a, const WaterCompartment &b)
+            { return a.mechanism != b.mechanism ? a.mechanism < b.mechanism : pointsBefore(a.boundary, b.boundary); });
   for (std::size_t i = 0; i < comps.size(); ++i)
   {
     comps[i].id = static_cast<int>(i);
