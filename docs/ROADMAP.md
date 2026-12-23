@@ -5,7 +5,7 @@ Leadline roadmap. Describes **scope and current focus**, not checkboxes of what'
 
 ---
 
-## Current focus (2026-12-21): Product v1 completion
+## Current focus (updated 2026-12-23): Product v1 completion plus reopened landform-object track
 
 **Where we stand.**
 - **Stages 1–4 are closed** (Stage 4 closed 2026-12-14, #172).
@@ -17,28 +17,30 @@ Leadline roadmap. Describes **scope and current focus**, not checkboxes of what'
 
 **Strategic shift (author, 2026-12-21): stop Stage-4 micro-tuning; finish the product.**
 Experimental Stage-4 surface and area-classifier R&D (#218, #224, #226, #228–#235, #240) is **parked in
-`backlog/future/`**. The product surface (`tension` + `#238` `.iso.channels`) is frozen while execution
-completes the missing product layers in [backlog/QUEUE.md](../backlog/QUEUE.md):
+`backlog/future/`**. The product surface (`tension` + `#238` `.iso.channels`) is frozen except for the scoped 2026-12-23
+landform reopening; the remaining Product v1 layers are tracked in [backlog/QUEUE.md](../backlog/QUEUE.md):
 
-1. **Product hygiene & performance (#239, #241)** — purge ~60 unpromoted CLI flags so `leadline` exposes
-   only real user controls, add an end-to-end product `ctest` gate, bring channel-axis RSS down (`312 → ≤160 MB`),
-   and benchmark whole-chart processing against the **≤ 5 s** Release budget.
-2. **Stage 5: Advisory passability & TIN routing (#173, #242)** — UKC clearance (`Go`/`Caution`/`NoGo` with
-   `ConfidenceField`), wall-respecting face-dual route planner, `leadline route` CLI, and BRIEF's three-mode
-   headline gate (`raw` conservative block vs `naive` jagged passability vs `advisory` route + confidence +
-   channel axes).
-3. **GIS & 3D interoperability (#243)** — preserve chart `GEOREF` in `SparseChart` and ship zero-dependency
-   `leadline export` (`GeoJSON` WGS84 isobaths & channel axes, `FlatGeobuf`, and 3D `GLB` mesh with
-   `confidence` and advisory metadata).
-4. **Stage 6 & Live Web Demo (#174, #244, #245, #246)** —
-   - *CLI & Article finish:* `leadline report` reproducible validation/metrics CLI (#174) and `docs/article/`
-     asset bundle + `regen_gates.sh` + `TIMELOG`/`JOURNEY` digest (#244).
+The completed foundation includes the CLI flag audit (#239), product E2E/RSS gate (#241), Stage-5 routing
+core and CLI (#173/#242), and `GEOREF` + zero-dependency GIS/3D export (#243). What remains for Product v1 is:
+
+1. **Performance (#247)** — bring whole-chart processing, dense isobaths + confidence + channel axes included,
+   inside the **≤ 5 s** Release budget.
+2. **Author Stage-5 visual acceptance** — `leadline route` and both three-mode gate figures exist; the gates
+   still need the author's review.
+3. **Stage 6 & Live Web Demo (#244, #245, #246)** —
+   - *Article/package finish:* `docs/article/` asset bundle + `regen_gates.sh` + `TIMELOG`/`JOURNEY` digest (#244).
    - *Interactive Web Product:* `leadline_service_worker` parity (`_CONFIDENCE`, `GEOREF`, `channels/axes`),
      single-server `web/gateway` (#245), and interactive WGS84 + channel + Stage-5 route appraisal in
      `web/client` (#246).
 
 Current measured state: [STATUS.md](../STATUS.md); product milestone view: [PRODUCT_ROADMAP.md](PRODUCT_ROADMAP.md);
 active execution waves: [backlog/QUEUE.md](../backlog/QUEUE.md).
+
+**2026-12-23 exception (author): the landform-object line is reopened.** Alongside Product v1, tickets
+#119/#118/#251–#253 now define and use banks, pits/deeps and geometry-expected thalwegs, especially in
+evidence-empty bays, and show them in the classifier/model layer. This is not a general resumption of all
+Stage-4 micro-tuning: #226, #228–#235 and the other parked surface-R&D tickets remain in `backlog/future/`
+unless separately reactivated.
 
 *Why the synthetic seabed stays:* BRIEF §4 — an analytic seabed is the offline failsafe for deterministic
 testing (same parameters → byte-identical result, known answer for invariants). Pipeline modules are
@@ -60,10 +62,10 @@ Each stage closes **only** with its gate image in `gates/` (`AGENTS.md`).
 - **Stage 4 — Geomorphology-aware advisory surface + confidence + channel axes.** *(Closed — #170/#171/#172/#208/#238)*
   Promoted `tension` surface, per-cell/per-segment `ConfidenceField`, C++ source-evidence channel axes.
   *Gate:* `gates/stage4_headline.png` + `gates/238_channel_axes_*.png`.
-- **Stage 5 — Routing & passability demo (three modes).** *(Next — #173, #242)*
+- **Stage 5 — Routing & passability demo (three modes).** *(Implemented — #173/#242; awaiting author visual acceptance)*
   `RawChart` / `Naive` / `Advisory` on a `DEPARE 10–20 m` corridor at `12.5 m` draft, with visible
   uncertainty and advisory disclaimer. *Gate:* `gates/stage5_three_modes.png`.
-- **Stage 6 — Reproducible validation + article assets.** *(Queued — #174, #244)*
+- **Stage 6 — Reproducible validation + article assets.** *(Active — #174 done, #244 open)*
   `leadline report` metrics CSV/Markdown, per-stage `TIMELOG` digest, regenerable `docs/article/` bundle.
 
 ## Out of scope v1 (designed-around, don't start)

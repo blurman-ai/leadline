@@ -18,7 +18,7 @@ portable summaries (no formulas/algorithm detail) matching the original two dige
 
 | Digest | Topic |
 |---|---|
-| `THALWEG_CHANNEL_ALGO_DIGEST.md` | Thalweg/channel-line tracing on a DTM: D8-LTD (Orlandini 2003/2009), GeoNet geodesic (Passalacqua 2010), Thommeret 2010, LANDMARK (Moretti-Orlandini 2023) — the 5-paper synthesis on "no post-hoc smoothing, prevention at trace time" |
+| `THALWEG_CHANNEL_ALGO_DIGEST.md` | Thalweg/channel-line tracing and expected axes: contour skeletons (Thibault-Gold/Dakowicz/Moretti), CAT/BPSplit water-polygon centrelines, bay/embayment detection, plus D8-LTD/GeoNet/Thommeret/LANDMARK/LowPath dense-DEM family — compiled 2026-12-23 |
 | `SYNTHETIC_FIXTURE_DESIGN_DIGEST.md` | v2 verification-fixture design: dredged-channel flat bed (PIANC/USACE/S-57), Dean equilibrium beach profile, thalweg-slope-vs-cross-slope contrast |
 | `CDT_PREDICATES_DIGEST.md` | Exact geometric predicates (Shewchuk), Delaunay/CDT construction (Bowyer-Watson, Anglada, Sloan), walk-based point location, off-center Steiner refinement (Ungor), snap-rounding (Hobby, Halperin-Packer), isobath contouring/degeneracy (marching-squares lineage, Simulation of Simplicity) |
 | `CONTOUR_SKELETON_MEDIAL_AXIS_DIGEST.md` | Chordal Axis Transform (Prasad 1997) + Voronoi medial axis (Thibault-Gold 2000, Dakowicz-Gold) as the thalweg/ridge PRIOR from contour shape alone (tasks 083/120) |
@@ -40,7 +40,7 @@ portable summaries (no formulas/algorithm detail) matching the original two dige
 
 | Source cluster (as swept from GLOSSARY/DECISIONS/THIRD_PARTY/ALGO_WIKI/JOURNEY/backlog) | Digest file | Notes |
 |---|---|---|
-| Thalweg/channel-line raster papers (Orlandini x2, Passalacqua, Thommeret, Moretti-Orlandini) | `THALWEG_CHANNEL_ALGO_DIGEST.md` | pre-existing, not touched by #121 |
+| Thalweg/channel-line raster papers plus vector centreline/embayment sources | `THALWEG_CHANNEL_ALGO_DIGEST.md` | re-created and expanded 2026-12-23 for expected thalwegs |
 | Verification-fixture design (PIANC/USACE/Dean/Bruun/Cohen) | `SYNTHETIC_FIXTURE_DESIGN_DIGEST.md` | pre-existing, not touched by #121 |
 | Exact predicates, CDT/Delaunay construction, point location, Steiner/off-center refinement, snap-rounding, contouring degeneracy (SoS) | `CDT_PREDICATES_DIGEST.md` | new (#121) |
 | Chordal Axis Transform + Voronoi medial axis from contours | `CONTOUR_SKELETON_MEDIAL_AXIS_DIGEST.md` | new (#121); resolved a real gap — "Prasad 1997" had no full citation anywhere in the project's own docs before this pass |
@@ -68,11 +68,38 @@ portable summaries (no formulas/algorithm detail) matching the original two dige
 
 | File / where | Work | Topic | License | URL |
 |---|---|---|---|---|
-| `docs/refs/Thommeret-Bailly-Puech-2010_…_HESS.pdf` **(in git)** | Thommeret N., Bailly J.-S., Puech C. (2010). Extraction of thalweg networks from DTMs: application to badlands. *HESS* 14, 1527–1536. DOI:10.5194/hess-14-1527-2010 | Thalweg extraction from DTM: combination of morpho-indices (plan curvature / convergence index) with flow algorithm; thalweg only where DTM gives significant concavity | **CC-BY** (Copernicus) ✓ | https://hess.copernicus.org/articles/14/1527/2010/hess-14-1527-2010.pdf |
-| `data/refs/Moretti-Orlandini-2023_…_JGR-EarthSurface.pdf` *(gitignored)* | Moretti G., Orlandini S. (2023). Thalweg and Ridge Network Extraction From Unaltered Topographic Data as a Basis for Terrain Partitioning. *JGR: Earth Surface* 128, e2022JF006943. DOI:10.1029/2022JF006943 | **LANDMARK** algorithm: thalwegs/ridges directly from unaltered data, ridge/saddle points, "average rejunction length" | **closed** at publisher (HTTP 402); free PDF — author self-archive unimore | https://idrologia.unimore.it/orlandini/web-archive/papers/JGR-Earth-Surface-2023.pdf |
+| `docs/refs/Thommeret-Bailly-Puech-2010_Extraction-thalweg-networks-DTM.pdf` **(local CC-BY copy)** | Thommeret N., Bailly J.-S., Puech C. (2010). Extraction of thalweg networks from DTMs: application to badlands. *HESS* 14, 1527–1536. DOI:10.5194/hess-14-1527-2010 | Thalweg extraction from DTM: combination of morpho-indices (plan curvature / convergence index) with flow algorithm; thalweg only where DTM gives significant concavity | **CC-BY** (Copernicus) ✓ | https://hess.copernicus.org/articles/14/1527/2010/hess-14-1527-2010.pdf |
+| `docs/refs/Moretti-Orlandini-2023_LANDMARK-thalweg-ridge.pdf` **(local, explicit CC-BY)** | Moretti G., Orlandini S. (2023). Thalweg and Ridge Network Extraction From Unaltered Topographic Data as a Basis for Terrain Partitioning. *JGR: Earth Surface* 128, e2022JF006943. DOI:10.1029/2022JF006943 | **LANDMARK** algorithm: thalwegs/ridges directly from unaltered data, ridge/saddle points, "average rejunction length" | **CC-BY** — verified in the publisher PDF text on 2026-12-23; corrects the older note below | https://idrologia.unimore.it/orlandini/web-archive/papers/JGR-Earth-Surface-2023.pdf |
 | `data/refs/Passalacqua-etal-2010_GeoNet…_JGR.pdf` *(gitignored)* | Passalacqua P., Do Trung T., Foufoula-Georgiou E., Sapiro G., Dietrich W.E. (2010). A geometric framework for channel network extraction from lidar: Nonlinear diffusion and geodesic paths. *JGR: Earth Surface* 115, F01002. DOI:10.1029/2009JF001254 | Channels as "least effort" geodesics by accumulation+contour curvature (GeoNet foundation) | free-to-read (UMN repository); not CC-BY | https://conservancy.umn.edu/server/api/core/bitstreams/25a78eac-fa6a-4c6c-8518-f08615f72bea/content |
 | `data/refs/Orlandini-etal-2003_D8-LTD…_WRR.pdf` *(gitignored)* | Orlandini S., Moretti G., Franchini M., Aldighieri B., Testa B. (2003). Path-based methods for the determination of nondispersive drainage directions in grid-based DEMs. *WRR* 39(6), 1144. DOI:10.1029/2002WR001639 | D8-LTD: non-dispersive drainage directions along slope-lines (thalweg tracing without jagging) | free-to-read (unimore self-archive); not CC-BY | http://idrologia.unimore.it/orlandini/web-archive/papers/2002WR001639.pdf |
 | `data/refs/Orlandini-Moretti-2009_surface-flow-paths-D8LTD_WRR.pdf` *(gitignored)* | Orlandini S., Moretti G. (2009). Determination of surface flow paths from gridded elevation data. *WRR* 45, W03417. DOI:10.1029/2008WR007099 | Application of D8-LTD to surface flow paths | free-to-read (unimore self-archive); not CC-BY | https://idrologia.unimore.it/orlandini/web-archive/gidded%20data%20analysis/2008WR007099.pdf |
+
+
+### 2026-12-23 batch — expected thalweg / water-polygon centreline / embayment sources
+
+Digested in `THALWEG_CHANNEL_ALGO_DIGEST.md`. Explicit CC-BY PDFs may be kept in `docs/refs/`; the
+others are local reading copies in `data/refs/` and are not committed.
+
+| File / where | Work | License / access route | URL |
+|---|---|---|---|
+| `docs/refs/Lewandowicz-Flisek-2020_centerline-elongated-polygon.pdf` | Lewandowicz & Flisek (2020), centerline of an elongated polygon / watercourse, *ISPRS IJGI* 9(5):304 | CC-BY 4.0 | https://www.mdpi.com/2220-9964/9/5/304 |
+| `docs/refs/Lewandowicz-Flisek-2020_BPSplit-lake-skeletons.pdf` | Lewandowicz & Flisek (2020), Base Point Split skeletons of complex lake polygons, *ISPRS IJGI* 9(11):680 | CC-BY 4.0 | https://www.mdpi.com/2220-9964/9/11/680 |
+| `docs/refs/Wellbrock-etal-2023_ICEDAP-coastal-embayments.pdf` | Wellbrock et al. (2023), ICEDAP coastal-embayment delineation, *Remote Sensing* 15(16):4034 | CC-BY 4.0 | https://www.mdpi.com/2072-4292/15/16/4034 |
+| `docs/refs/Schwenk-etal-2020_RivGraph-JOSS.pdf` | Schwenk & Hariharan (2021), RivGraph, *JOSS* 6(59):2952 | CC-BY 4.0 | https://joss.theoj.org/papers/10.21105/joss.02952 |
+| `docs/refs/Thommeret-Bailly-Puech-2010_Extraction-thalweg-networks-DTM.pdf` | Thommeret et al. (2010), thalweg networks from DTMs, *HESS* 14 | CC-BY 3.0 | https://hess.copernicus.org/articles/14/1527/2010/hess-14-1527-2010.pdf |
+| `docs/refs/Moretti-Orlandini-2023_LANDMARK-thalweg-ridge.pdf` | Moretti & Orlandini (2023), LANDMARK thalweg/ridge extraction | CC-BY, verified in PDF | https://doi.org/10.1029/2022JF006943 |
+| `data/refs/Dakowicz-Gold-2002_Visualizing-Terrain-Models-Contours.pdf` *(gitignored)* | Dakowicz & Gold (2002), contour crust/skeleton, flat-triangle removal and ridge/valley lines | free-to-read; no explicit CC licence found | https://www.isprs.org/proceedings/XXXIV/5-W3/download/maciej.pdf |
+| `data/refs/McAllister-Snoeyink_medial-axis-hydrology-networks.pdf` *(gitignored)* | McAllister & Snoeyink (1997/2000), medial-axis river/lake centrelines and opposite banks | free-to-read conference copy; no explicit CC licence found | https://cartogis.org/docs/proceedings/archive/auto-carto-13/pdf/medial-axis-generalization-of-hydrology-networks.pdf |
+| `data/refs/Wu-Yin-Li-2019_skeleton-dense-junctions-strokes.pdf` *(gitignored)* | Wu, Yin & Li (2019), dense-junction skeleton strokes | SCITEPRESS copyright; free-to-read PDF | https://www.scitepress.org/PublishedPapers/2019/77126/77126.pdf |
+| `data/refs/Prasad-2005_rectification-chordal-axis-transform.pdf` *(gitignored)* | Prasad (2005), CAT rectification / weak-chord suppression | Los Alamos public report; no CC licence found | https://www.osti.gov/servlets/purl/977914 |
+| `data/refs/Moretti-Orlandini-2008_Drainage-Basins-Skeleton.pdf` *(gitignored)* | Moretti & Orlandini (2008), drainage basins from contour skeletons | AGU copyright / bronze OA; not CC-BY | https://doi.org/10.1029/2007WR006309 |
+| `data/refs/Orlandini-etal-2003_D8-LTD.pdf` *(gitignored)* | Orlandini et al. (2003), D8-LTD | AGU copyright / bronze OA; not CC-BY | https://doi.org/10.1029/2002WR001639 |
+| `data/refs/Orlandini-Moretti-2009_surface-flow-paths-D8LTD.pdf` *(gitignored)* | Orlandini & Moretti (2009), surface flow paths with D8-LTD | AGU copyright / bronze OA; not CC-BY | https://doi.org/10.1029/2008WR007099 |
+| `data/refs/Passalacqua-etal-2010_GeoNet-channel-network.pdf` *(gitignored)* | Passalacqua et al. (2010), nonlinear diffusion + geodesic channel extraction | free-to-read manuscript; not CC-BY | https://conservancy.umn.edu/server/api/core/bitstreams/25a78eac-fa6a-4c6c-8518-f08615f72bea/content |
+| `data/refs/Hiatt-etal-2020_estuary-channel-networks.pdf` *(gitignored)* | Hiatt et al. (2020), LowPath multichannel estuary/braided networks | EarthArXiv preprint; no explicit licence found in local text | https://doi.org/10.1029/2019JF005206 |
+| — (abstract only) | Zhang et al. (2022), areal hydrographic-element skeletons with spatial/hierarchical relationships | paywalled; full text not obtained | https://doi.org/10.1080/10106049.2022.2108910 |
+| — (abstract only) | Wang & Qian (2026), complex-boundary hydrological skeletons | publisher page says open access, but PDF endpoint returned HTTP 403 here | https://doi.org/10.1080/10106049.2026.2769678 |
+| — (abstract + CC-BY supplementary code) | Swirad & Rees (2015), rocky-coastline headland/embayment-edge extraction | supplementary GNU Octave code is CC-BY 4.0 on T&F Figshare; paper body paywalled | https://tandf.figshare.com/articles/dataset/Geomorphometric_analysis_of_a_rocky_coastline_an_example_from_Hornsund_Svalbard/1466898 |
 
 ### #142/#143 batch — cross-profile channel + classifier-fusion sources (fetched 2026-07-19)
 
@@ -81,7 +108,7 @@ key claims marked [verified from document] there were checked against these PDFs
 
 | File / where | Work | License / access route |
 |---|---|---|
-| `docs/refs/DeRosa-Fredduzzi-Cencetti-2019_bankfull-detection-DEM_IJGI.pdf` **(in git)** | De Rosa P., Fredduzzi A., Cencetti C. (2019). A GIS-Based Tool for Automatic Bankfull Detection from Airborne High Resolution DEM. *ISPRS IJGI* 8(11):480. DOI:10.3390/ijgi8110480 | **CC-BY 4.0** (stated in the PDF) ✓; fetched via `mdpi-res.com` mirror with browser UA |
+| `docs/refs/DeRosa-Fredduzzi-Cencetti-2019_bankfull-detection-DEM_IJGI.pdf` **(local CC-BY copy)** | De Rosa P., Fredduzzi A., Cencetti C. (2019). A GIS-Based Tool for Automatic Bankfull Detection from Airborne High Resolution DEM. *ISPRS IJGI* 8(11):480. DOI:10.3390/ijgi8110480 | **CC-BY 4.0** (stated in the PDF) ✓; fetched via `mdpi-res.com` mirror with browser UA |
 | `data/refs/Kittler-etal-1998_on-combining-classifiers_TPAMI.pdf` *(gitignored)* | Kittler J., Hatef M., Duin R.P.W., Matas J. (1998). On Combining Classifiers. *IEEE TPAMI* 20(3):226-239. DOI:10.1109/34.667881 | IEEE copyright; course-reading copy (sabanciuniv.edu) |
 | `data/refs/Steger-1998_unbiased-curvilinear-detector_TPAMI.pdf` *(gitignored)* | Steger C. (1998). An Unbiased Detector of Curvilinear Structures. *IEEE TPAMI* 20(2):113-125. DOI:10.1109/34.659930 | IEEE copyright; mirror copy (howardzzh.com) |
 | `data/refs/Tulyakov-etal_classifier-combination-review.pdf` *(gitignored)* | Tulyakov S., Jaeger S., Govindaraju V., Doermann D. Review of Classifier Combination Methods (in *Machine Learning in Document Analysis and Recognition*, Springer). | author self-archive (buffalo.edu) |
@@ -119,9 +146,9 @@ quotes confirmed verbatim against these PDFs.
 - **Paywall-blocker for task 028 and dossier §6/§13 — resolved:** free PDF
   Moretti–Orlandini 2023 obtained, LANDMARK terms ("average rejunction length" etc.) and exact
   thalweg definition now can be verified in text (`data/refs/…2023….pdf`).
-- **Correction to dossier (clean-room):** in dossier (§6, task 028) 2023 work marked "(CC-BY)" — this is
-  **incorrect**: at publisher (AGU/Wiley) it is closed (HTTP 402). Free only from author
-  self-archive. So we do NOT commit to git; cite by DOI + self-archive URL.
+- **Correction of 2026-12-23:** the older note here said the 2023 JGR paper was closed. That was wrong
+  for the obtained publisher PDF: its first page explicitly states Creative Commons Attribution.
+  The CC-BY local copy is therefore treated as redistributable under the storage policy.
 - **Fully free (CC-BY) alternative for thalwegs — Thommeret 2010 (HESS):** can be
   cited and redistributed without restriction; good "safe" primary source for
   curvature+accumulation method of thalweg extraction.

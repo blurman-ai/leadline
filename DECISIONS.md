@@ -4048,3 +4048,31 @@ morphometric feature extraction from DEMs (PhD thesis, Leicester); IHO S-57 Ed. 
 
 **Rollback condition.** If a gate shows a depth, vertex or isobath taken from the analysis grid, the
 exception is void and the detector is removed from the default path.
+
+## 2026-12-23 — Expected thalweg is a distinct geometry-only object; landform track reopened (author)
+
+**Decision.** The author's target term **expected thalweg / geometry-expected channel axis** means a
+centreline inferred from water-body or terrain shape — embayment/corridor boundary, contour bends or a
+flat-bottom skeleton — up to the boundary of confirmed depth evidence. It may exist where a bay has no
+soundings and no directly entering isobath. It is distinct from (1) the #238 source-supported channel axis,
+(2) a morphological deepest line measured on an already reconstructed surface, and (3) a fairway/route
+centreline. It must carry explicit provenance/confidence and must not be presented or consumed as a measured
+deepest-water line.
+
+The Stage-4 landform-object line is explicitly reopened alongside Product v1: #119 (embayment/corridor
+geometry), #118 (expected-axis reconstruction), #251 (bank/pit object detection), #252 (measured surface
+use without invented extrema) and #253 (classifier/model-layer rendering). #226/#234 remain research
+history/benchmarks; the Python classifier is not ported wholesale.
+
+**Evidence.** `docs/refs/THALWEG_CHANNEL_ALGO_DIGEST.md` separates four families with confidence flags:
+contour skeletons (Thibault-Gold/Dakowicz/Moretti/Prasad), water-polygon centrelines
+(McAllister-Snoeyink/Lewandowicz-Flisek BPSplit/Wu), embayment detection (Swirad-Rees supplementary code,
+ICEDAP epsilon convexity), and dense-DEM flow/thalweg extraction (D8-LTD, GeoNet, Thommeret, LANDMARK,
+LowPath, RivGraph). The literature supports geometry-only centrelines as shape-derived objects, not as depth
+evidence. Verified local copies were reorganized to follow the storage policy: explicit CC-BY copies in
+`docs/refs/`; free-to-read non-CC reading copies in `data/refs/`; the 2023 LANDMARK paper is CC-BY according
+to the publisher PDF text, correcting the older refs note.
+
+**Rollback / boundary.** This entry creates no product default and no surface-guidance promotion. If a future
+implementation labels geometry-only sections as observed evidence or assigns depth directly along such an
+axis, that violates this decision and must be rolled back.

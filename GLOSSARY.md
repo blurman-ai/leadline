@@ -118,6 +118,16 @@ CLAUDE.md §1). Expands as new concepts emerge.
   plan-curvature sign (kc<0) as the OPERATIVE definition was rejected in #108/#113 (scatter, not corridors — see
   docs/ALGO_WIKI.md); the corridor comes from the persistence network, curvature remains an areal background weight.
   *Peckham 2011; Wood 1996 (background only).*
+- **Source-supported channel axis** — axis/section whose channel form is supported by chart soundings or
+  bracketing isobaths; this is the #238 product evidence class. It is not the same as a route centreline.
+- **Expected thalweg / geometry-expected channel axis** — low-confidence centreline hypothesis inferred from
+  water-body or terrain shape (embayment/corridor boundary, contour bends, flat-bottom skeleton) where direct
+  depth evidence is weak or absent. It may reach toward confirmed-depth evidence but is NOT a measured deepest
+  line and must keep distinct provenance/confidence. *McAllister & Snoeyink 1997/2000; Lewandowicz & Flisek
+  2020 centerline/BPSplit; Prasad CAT; see docs/refs/THALWEG_CHANNEL_ALGO_DIGEST.md.*
+- **Water compartment / embayment** — bounded water area (coastline/land/contour/DEPARE-derived boundary,
+  mouth/open closure and head/base points, possibly holes/islands) whose shape can carry an expected axis.
+  Detection is a geometry problem separate from assigning depth. *Swirad & Rees 2015; ICEDAP 2023; BPSplit 2020.*
 - **Ridge / bank** — mirror of channel: bed shallows toward center (same #108 demotion of the per-face kc>0 sign).
   Bank is special case (shallow protrusion-hazard, anchored to shallowest sounding, shoal-bias; bank-lift — 042).
   *Wood 1996 (background only).*

@@ -4,17 +4,18 @@ A maintained snapshot of where we are. Source of truth for what is done — `git
 for scope — [docs/ROADMAP.md](docs/ROADMAP.md). Refreshed via `/status-review` and drift-checked by
 `scripts/doc_staleness.sh`.
 
-_Updated: 2026-12-21._
+_Updated: 2026-12-23._
 
 ## Now
 
-**Phase: Product v1 push (Stages 1–4 closed; Stage 5 & product IO/packaging active).**
+**Phase: Product v1 push plus the author-reopened landform-object track.**
 Stages 1–4 closed on 2026-12-14 (#172), and C++ source-evidence channel axes (`<out>.iso.channels`) shipped
-into `leadline densify` on 2026-12-21 (#238). Per the author's 2026-12-21 direction, experimental Stage-4
-surface and area-classifier R&D is **paused** (parked in `backlog/future/`) so execution finishes the working
-product: CLI flag hygiene & ≤ 5 s performance gate (#239, #241) → Stage-5 TIN passability & routing (#173,
-#242) → `GEOREF` + zero-dependency GIS/3D exports (#243) → Stage-6 reproducible report & article assets
-(#174, #244) and live single-server web workspace (#245, #246).
+into `leadline densify` on 2026-12-21 (#238). Product-v1 execution remains active: whole-chart performance
+(#247), Stage-6 article/package assets (#244), and the single-server web workspace (#245, #246). Separately,
+the author's 2026-12-23 steer reopens landform work: define and use banks, pits/deeps and geometry-expected
+thalwegs, especially in bays closed off from isobaths, and show them in the classifier/model layer
+(#119, #251, then #118, #252, #253). This is an explicit reopening of part of the parked Stage-4 line, not
+a contradiction of the product-v1 push.
 
 **Product default (frozen per #161).** `leadline densify` builds `tension` (#170 hold-out gate, #172 flip,
 2026-12-14), emits `ISO2` per-segment confidence with spline-overshoot penalty (#171, #208), and writes
@@ -22,31 +23,30 @@ source-evidence channel axes to `<out>.iso.channels` (#238, `bf320a0`). Surface 
 (`--tension-thalweg`) measured negative on hold-out shape (`0.9207 → 0.9247`) and stays off; `.iso` output is
 byte-identical to pre-#238 `master`.
 
-**Running.** `backlog/wip/` is empty (0 active tickets). Ready for parallel dispatch (`WIP ≤ 3`) from
-[backlog/QUEUE.md](backlog/QUEUE.md).
-
-**Queue.** [backlog/QUEUE.md](backlog/QUEUE.md) holds **9 execution-ready product tickets** (each ≤ 1
-agent-day, triaged 2026-12-21):
-- **Wave 1 (immediate, disjoint touches):** `#239` (CLI/schema flag audit & purge), `#241` (product E2E
-  `ctest` smoke, ≤ 5 s Release perf gate, channel-axis RSS `312 → ≤160 MB`), `#173` (Stage 5a TIN passability
-  & face-dual route planner).
-- **Wave 2:** `#242` (Stage 5b `leadline route` CLI & three-mode gate figure), `#243` (`GEOREF` preservation
-  + `leadline export` GeoJSON/FlatGeobuf/GLB), `#174` (Stage 6a `leadline report` validation CLI).
-- **Wave 3:** `#244` (Stage 6b `docs/article/` bundle & `regen_gates.sh`), `#245` (web worker/gateway parity
-  & single-server static hosting), `#246` (web client WGS84 `GEOREF`, channel-axes layer & live Stage-5
-  routing).
-
-**Known product gaps addressed by the queue:**
-1. ~60 unpromoted experimental CLI flags clutter `leadline densify` and `params --json` (#239).
-2. `#238` raised peak RSS on `GR4APP12` from `80 → 312 MB`, and whole-chart Release runtime needs a durable
-   `≤ 5 s` gate (#241).
-3. `src/routing/` does not exist yet (#173, #242), `readChart` discards line-1 `GEOREF` (#243), and the
-   merged `web/` stack (#175/#178) lacks live `_CONFIDENCE`, `GEOREF`, `channels/axes`, and routing (#245, #246).
+**Running.** `backlog/wip/` is empty (0 active tickets). Ready work is listed in
+[backlog/QUEUE.md](backlog/QUEUE.md): product tickets `#247`, `#244`, `#245`, `#246`; landform tickets
+`#119` and `#251` are independently startable, while `#118`, `#252` and `#253` are dependency-blocked.
 
 **Positioning (unchanged).** A chart-preserving advisory reconstruction with per-cell confidence, never
-authoritative navigational depth (BRIEF §0.5).
+authoritative navigational depth (BRIEF §0.5). Geometry-expected thalwegs are hypotheses with provenance,
+not measured deepest-water lines.
 
 The deltas below are dated history; where they disagree with this section, this section wins.
+
+## Recent delta (2026-12-23) — expected-thalweg literature digested; landform tickets reactivated
+
+- Author confirmed the target is a **geometry-expected thalweg/channel axis**: a skeleton-like channel line
+  inferred from terrain/water-body shape up to the confirmed-depth domain, valid even where a bay has no
+  soundings and no directly entering isobath. It is distinct from observed/source-supported axes and from
+  fairway centrelines.
+- Created `docs/refs/THALWEG_CHANNEL_ALGO_DIGEST.md`: contour skeletons, CAT/BPSplit water-polygon
+  centrelines, embayment detection and dense-DEM thalweg extraction are now separated with confidence flags.
+  Key verified addition: BPSplit/base-point skeletons, Prasad CAT rectification, dense-junction strokes,
+  Swirad/Rees embayment-edge code and ICEDAP epsilon-convex embayment hierarchy. Acquisition gaps are
+  explicitly recorded (Thibault & Gold 2000 full text, Zhang 2022, Wang 2026).
+- Reactivated and rewrote `#119` (embayment/corridor geometry) and `#118` (geometry-expected thalweg axes);
+  added `#251` (bank/pit object detection), `#252` (surface use without invented extrema) and `#253`
+  (classifier/model-layer rendering). `backlog/QUEUE.md` now records the two active tracks.
 
 ## Recent delta (2026-12-21) — C++ channel axes shipped (#238); backlog & roadmap pivoted to Product v1
 

@@ -807,3 +807,21 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - Main takeaway in plain words: the lizard warnings were a real signal about the ported detector,
   not a threshold artifact; with the 11-chart parity uncommitted, byte-identical `.iso.channels`
   on two real charts was the check that made the split safe.
+
+## 2026-12-23 — expected-thalweg literature synthesis and ticket preparation
+
+- Time: ~1 h in this continuation (building on the prior literature-acquisition thread), one agent.
+- Iterations: finished BPSplit/Wu reading → one final unsuccessful Thibault/Citeseer attempt → added
+  Swirad/Rees embayment supplementary code and ICEDAP after the bay-endpoint gap became explicit →
+  reorganized local PDFs by licence/storage policy → wrote `THALWEG_CHANNEL_ALGO_DIGEST.md` → rewrote
+  #118/#119 and drafted #251–#253 → synchronized QUEUE/STATUS/ROADMAP/GLOSSARY/DECISIONS.
+- What was done: separated observed/source-supported axes, geometry-expected thalwegs and dense-DEM
+  thalweg extraction; recorded verified versus abstract-only sources; defined the ticket dependency chain
+  (#119/#251 startable, #118 blocked by #119, #252/#253 blocked by #118/#251).
+- Where stuck/unexpected: Thibault & Gold 2000, Zhang 2022 and Wang 2026 full texts were not legally
+  obtainable from this environment; the 2023 LANDMARK publisher PDF contradicts the older note and is
+  explicitly CC-BY. The missing `THALWEG_CHANNEL_ALGO_DIGEST.md` had been referenced but never existed
+  in git history, so it was reconstructed rather than recovered.
+- Main takeaway: the literature supports skeleton/centreline geometry without depths, but only as a
+  provenance-bearing shape hypothesis. Bay/compartment detection and endpoint semantics are prerequisites;
+  depth use must remain a separately measured insertion-relaxation question.

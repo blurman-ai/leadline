@@ -1,0 +1,87 @@
+# 118 — Expected thalweg axes: reconstruct channel centreline geometry up to confirmed depth evidence
+
+- Stage: 4 product surface (geomorph research)
+- Module: GEOMORPH
+- Complexity: hard (split below; geometry first, depth deferred)
+- Depends on: #119 (embayment/corridor compartments)
+- Touches: planned new `src/geomorph/expected_axis.*`, audit/reuse of `src/geomorph/skeleton.*` and `src/geomorph/channel_axes*`, `tools/expected_axis_probe.cpp`, `tests/expected_axis_test.cpp`, `tools/plot_expected_axis.py`
+- Relates: #238 (source-supported channel axes), #251 (bank/pit objects), #252 (surface coupling), #253 (classifier/model rendering), `docs/refs/THALWEG_CHANNEL_ALGO_DIGEST.md` §A–B/F
+- Supersedes: the original 2026-07 “Case A/Case B bed-lines” formulation. DRGARE-maintained-depth assumptions were retracted with #233; this ticket is about geometry-expected axes, not routing or dredged-area semantics.
+
+## Question
+
+Can leadline reconstruct an **expected thalweg / expected channel axis** — a centreline where terrain and water-body shape imply a channel continuation — in places with weak or absent direct depth evidence, while keeping it visibly and semantically distinct from an observed/source-supported channel axis?
+
+The author’s formulation, 2026-12-23: reconstruct the thalweg as a channel line, roughly a skeleton or similar construction **up to / into the confirmed-depth domain** (“до подтверждённых глубин”). The critical case is a bay that is not directly reached by an isobath and may contain no soundings.
+
+## Required semantic boundary
+
+This ticket adds or validates a third object beside the existing terms:
+
+1. **Observed/source-supported channel axis** — #238 sections supported by soundings or bracketing isobaths.
+2. **Geometry-expected channel axis** — this ticket: a low-confidence shape-derived hypothesis.
+3. **Fairway/route centreline** — not part of this ticket.
+
+A geometry-expected axis is **not** a measured deepest-water line. It must carry provenance and confidence, and it must not be rendered or consumed as if it proved a centre-vs-flank depth margin.
+
+## Evidence base
+
+Use `docs/refs/THALWEG_CHANNEL_ALGO_DIGEST.md`. The strongest verified candidates are the TIN-native centreline/skeleton family:
+
+- BPSplit/base points: boundary segments, selected internal TIN edges connecting different boundary segments, midpoint graph, islands/holes;
+- elongated-polygon centreline: cross-channel TIN edges and topological adjacency, with explicit start/end points;
+- CAT/Prasad: terminal/sleeve/junction triangles, chord strength / weak-chord suppression to prevent oscillation;
+- Wu et al.: dense-junction handling, adaptive densification and stroke continuity;
+- McAllister/Snoeyink: opposite-bank association and width as first-class output.
+
+The dense-DEM flow family (D8-LTD, GeoNet, Thommeret, LANDMARK, LowPath) is relevant to anti-jag construction and validation, but it cannot infer an axis where no relief exists.
+
+## Scope
+
+Build a deterministic C++ reconstruction path that, given a #119 compartment/corridor (and, where applicable, existing contour-derived flat pockets), produces an axis object conceptually like:
+
+```cpp
+enum class AxisEvidenceClass { SourceSupported, GeometryExpected, Weak, Insufficient };
+
+struct ExpectedChannelAxis {
+  std::vector<Point> line;       // integer-grid or exact snapped points
+  std::vector<double> halfWidth; // opposite-bank / cross-edge evidence per station
+  // per-section evidence class, confidence, compartment id, boundary/base-point provenance
+  // endpoint anchor provenance: none / contour vertex / sounding / compartment mouth or head
+};
+```
+
+It may be merged with the #238 `ChannelAxis` schema rather than kept as a parallel format, but only if provenance remains explicit per section. Geometry-only sections must not be serialized as supported observed evidence.
+
+## Binding construction rules
+
+- Geometry first, depth deferred. No height is assigned by this ticket.
+- The axis may run through an evidence-empty bay/corridor. It must stop or change evidence class at the boundary of the geometric compartment; it must not silently continue through inclined terrain merely to connect two channel fragments.
+- Endpoint anchoring is local only: an open endpoint may connect the last short distance to a nearby bounding-isobath vertex or sounding inside the same flat/water compartment. It must not cross banks, walls, land or unrelated isobaths.
+- Width/opposite-bank provenance is part of the object, not optional metadata.
+- Junctions/islands are topology, not cosmetic pruning. A fork must remain a fork or an explicitly chosen main/branch hierarchy.
+- Anti-zig-zag must happen through a cited construction mechanism (CAT chord strength, boundary densification/edge selection, stroke/junction topology, or another verified method). No uncited post-hoc smoothing constant.
+- Exact predicates, original chart vertices immutable, deterministic output.
+
+## Work split
+
+1. **Straight corridor oracle.** A rectangular/near-parallel corridor produces the exact medial line within grid tolerance, with correct width and endpoints.
+2. **Evidence-empty bay.** In a bay with no internal soundings and no entering positive isobath, produce one continuous geometry-expected axis from mouth/open end toward the bay head. It must not cross land/walls/holes.
+3. **Forks and islands.** Forked inlet keeps branch topology; island/hole axes route around holes without intersecting them; dense-junction handling is explicit.
+4. **Evidence transition.** Where the axis reaches chart-supported morphology or overlaps #238 output, sections are linked/compared but not re-labelled: geometry-expected remains distinct from source-supported.
+5. **Negative controls.** Featureless flat shelf/open coast yields no axis; closed depression/pit does not become a through-channel axis; wall-base false pockets do not create axes.
+6. **Real-chart qualitative screen.** Export overlay gates on at least one real chart and record obvious false positives/negatives. This does not authorize surface use.
+
+## Definition of Done
+
+- [ ] Deterministic C++ expected-axis probe/API with per-section evidence class, confidence, width/opposite-bank data, endpoint anchors and compartment provenance.
+- [ ] Positive and negative fixtures above pass in unit/golden tests; output is byte-stable across repeated runs.
+- [ ] A bay without soundings/direct isobath entry produces a plausible axis up to the confirmed-depth boundary, while an open flat shelf does not.
+- [ ] No axis segment crosses land, walls, holes or unrelated constrained source geometry under exact predicates.
+- [ ] Gate render shows geometry-expected and source-supported sections differently, even if final visual styling is completed in #253.
+- [ ] The construction mechanism actually used is cited in `DECISIONS.md`/`GLOSSARY.md` if adopted; rejected alternatives and reasons are recorded here.
+- [ ] `ctest` green; `scripts/lint.sh` clean for touched files.
+
+## Do NOT
+
+No depth assignment, carving, insertion or surface guidance in this ticket. No raster output. No use of DRGARE/FAIRWY as axis truth. No continuation across a bank or through inclined terrain just because two axis fragments should connect. No presentation of a geometry-only line as an observed thalweg.
