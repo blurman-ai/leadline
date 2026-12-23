@@ -647,6 +647,34 @@ LL_TEST(embayment_corridor_reaching_the_chart_edge_needs_depth_evidence)
   CHECK(detectChecked(sounded).compartments[0].interior == CorridorInterior::Deeper);
 }
 
+LL_TEST(embayment_corridor_near_the_chart_edge_does_not_depend_on_the_links)
+{
+  // The corridor of the fixture ends at y = 100. Whether that is the edge of the chart is a matter of distance; the
+  // length of the links that draw the isobaths says nothing about it.
+  for (const std::int64_t link : {100, 50, 20})
+  {
+    const auto count = [&](std::int64_t edgeY)
+    {
+      SparseChart chart = regionChart("contour_corridor_geometry.chart");
+      for (Contour &c : chart.contours)
+      {
+        const std::int64_t x = c.segments.front().a.x;
+        c.segments.clear();
+        for (std::int64_t y = 100; y < 1100; y += link)
+        {
+          c.segments.push_back({{x, y}, {x, y + link}});
+        }
+      }
+      chart.soundings.clear();
+      addSounding(chart, {-500, edgeY}, 8.0);
+      addSounding(chart, {700, 1500}, 8.0);
+      return detectChecked(chart).compartments.size();
+    };
+    CHECK(count(40) == 1); // 60 away, over 30 details
+    CHECK(count(99) == 0); // half a detail away
+  }
+}
+
 LL_TEST(embayment_ridge_between_equal_isobaths_is_not_a_corridor)
 {
   SparseChart ridge = regionChart("contour_corridor_geometry.chart");

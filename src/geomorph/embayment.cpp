@@ -990,18 +990,11 @@ bool corridorSeparationPasses(const Quantizer &q, const FeatureLine &a, const Fe
   return st.separation >= 0.5 * st.width && st.separation <= 1.5 * st.width;
 }
 
-Point orientedStart(const FeatureLine &line, bool reversed) { return reversed ? line.pts.back() : line.pts.front(); }
-
-Point orientedEnd(const FeatureLine &line, bool reversed) { return reversed ? line.pts.front() : line.pts.back(); }
-
-bool corridorFramePasses(const DetectionContext &ctx, const Frame &frame, const FeatureLine &a, const FeatureLine &b,
-                         const CorridorStats &st)
+// The chart ends within one detail of its outermost feature.
+bool corridorFramePasses(const DetectionContext &ctx, const Frame &frame, const FeatureLine &a, const FeatureLine &b)
 {
-  const Point bs = orientedStart(b, st.reverseSecond);
-  const Point be = orientedEnd(b, st.reverseSecond);
-  return !nearFrame(a.pts.front(), frame, *ctx.q, ctx.spacing) &&
-         !nearFrame(a.pts.back(), frame, *ctx.q, ctx.spacing) && !nearFrame(bs, frame, *ctx.q, ctx.spacing) &&
-         !nearFrame(be, frame, *ctx.q, ctx.spacing);
+  const std::array<Point, 4> ends{a.pts.front(), a.pts.back(), b.pts.front(), b.pts.back()};
+  return std::none_of(ends.begin(), ends.end(), [&](Point p) { return nearFrame(p, frame, *ctx.q, ctx.detail); });
 }
 
 double corridorConfidence(const CorridorStats &st, const WaterCompartmentParams &params)
@@ -1253,7 +1246,7 @@ bool interiorAdmissible(const DetectionContext &ctx, const Frame &frame, const C
 {
   if (st.interior == CorridorInterior::Unknown)
   {
-    return corridorFramePasses(ctx, frame, (*pair.lines)[pair.first], (*pair.lines)[pair.second], st);
+    return corridorFramePasses(ctx, frame, (*pair.lines)[pair.first], (*pair.lines)[pair.second]);
   }
   return st.interior != CorridorInterior::Shallower;
 }
