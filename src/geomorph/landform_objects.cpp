@@ -536,8 +536,7 @@ void addRingObject(std::vector<Obj> &objs, const LoopRec &l, int sign, bool conf
   objs.push_back(std::move(o));
 }
 
-// A ring at or above the drying line is not a submerged bank (GEOMORPH_PRINCIPLES P-ba2). Charted
-// land inside makes it an island; otherwise it is a drying shoal, kept explicitly, never dropped.
+// Charted land inside the ring makes a drying-line ring an island; coastline walls count as land.
 void markDrying(Obj &o, const LoopRec &l, const SparseChart &chart)
 {
   o.drying = true;
@@ -556,6 +555,24 @@ void markDrying(Obj &o, const LoopRec &l, const SparseChart &chart)
         return;
       }
     }
+  }
+}
+
+// A ring at or above the drying line is not automatically a shoal (GEOMORPH_PRINCIPLES P-ba2):
+// the sign evidence decides first. Shallow evidence keeps the island/drying-shoal verdict; deep
+// evidence means the ring encloses a pool, so it stays a submerged depression; conflicting
+// evidence leaves the sign undecided and claims neither. A bare ring at the line is not evidence
+// of a shoal either: without a sounding or an enclosing level it stays an unknown ring candidate.
+void classifyDryingLine(Obj &o, const LoopRec &l, int sign, bool conflict, const SparseChart &chart)
+{
+  if (l.level > 0.0 || sign < 0 || conflict)
+  {
+    return;
+  }
+  markDrying(o, l, chart);
+  if (sign == 0 && !o.island)
+  {
+    o.drying = false;
   }
 }
 
@@ -578,7 +595,7 @@ void attachLoops(std::vector<Obj> &objs, const std::vector<LoopRec> &loops, cons
     }
     if (l.level <= 0.0)
     {
-      markDrying(objs[static_cast<std::size_t>(oi)], l, chart);
+      classifyDryingLine(objs[static_cast<std::size_t>(oi)], l, sign, conflict, chart);
     }
   }
 }
@@ -803,20 +820,6 @@ bool kindConflict(const Obj &o)
   return false;
 }
 
-// At most one sounding per side and object. Both sides visible = ambiguity, not an extremum.
-void collectSides(const std::vector<int> &found, const std::vector<QueryRef> &refs, std::vector<int> &bank,
-                  std::vector<int> &pit)
-{
-  for (std::size_t qi = 0; qi < refs.size(); ++qi)
-  {
-    const QueryRef &r = refs[qi];
-    if (found[qi] >= 0)
-    {
-      (r.isBank ? bank : pit)[static_cast<std::size_t>(r.obj)] = found[qi];
-    }
-  }
-}
-
 bool signDisagrees(const Obj &o, int sign)
 {
   for (const int k : {o.kindLoop, o.kindPocket, o.kindMerge})
@@ -829,6 +832,7 @@ bool signDisagrees(const Obj &o, int sign)
   return false;
 }
 
+// At most one sounding per side and object. Both sides visible = ambiguity, not an extremum.
 void applyOneObject(Obj &o, int bankIdx, int pitIdx, const SparseChart &chart)
 {
   if (o.conflictSound || o.conflictMerge)
@@ -923,6 +927,20 @@ bool soundingInSupport(const Obj &o, const TinField &tin, Point p)
   return false;
 }
 
+// The ordered admissible list is filtered by the object's own support BEFORE the extremum is
+// taken: rejecting the global winner afterwards would lose the peak inside the support.
+int firstInSupport(const std::vector<int> &hits, const Obj &o, const TinField &tin, const SparseChart &chart)
+{
+  for (const int si : hits)
+  {
+    if (soundingInSupport(o, tin, chart.soundings[static_cast<std::size_t>(si)].pos))
+    {
+      return si;
+    }
+  }
+  return kNoId;
+}
+
 // The loop already assigned each sounding to its innermost containing ring. Containment is
 // membership, so seed visibility must not discard an interior mark (review of #251).
 void loopClaims(const LoopRec &l, const SparseChart &chart, int &bank, int &pit)
@@ -969,7 +987,7 @@ void ringClaims(const std::vector<Obj> &objs, const std::vector<LoopRec> &loops,
       continue;
     }
     const LoopRec &l = loops[static_cast<std::size_t>(o.loopId)];
-    if (l.level > 0.0) // drying rings are classified as island / drying shoal, not as extrema
+    if (!o.drying) // drying rings are classified as island / drying shoal, not as extrema
     {
       loopClaims(l, chart, bank[oi], pit[oi]);
     }
@@ -988,22 +1006,6 @@ void addClaims(int oi, int bankIdx, int pitIdx, std::vector<Claim> &claims)
   }
 }
 
-void keepSupportedClaims(const Obj &o, const TinField &tin, const SparseChart &chart, int &bank, int &pit)
-{
-  if (o.hasRing)
-  {
-    return;
-  }
-  if (bank >= 0 && !soundingInSupport(o, tin, chart.soundings[static_cast<std::size_t>(bank)].pos))
-  {
-    bank = kNoId;
-  }
-  if (pit >= 0 && !soundingInSupport(o, tin, chart.soundings[static_cast<std::size_t>(pit)].pos))
-  {
-    pit = kNoId;
-  }
-}
-
 void attachExtrema(std::vector<Obj> &objs, const std::vector<LoopRec> &loops, const TinField &tin,
                    const SparseChart &chart)
 {
@@ -1013,12 +1015,19 @@ void attachExtrema(std::vector<Obj> &objs, const std::vector<LoopRec> &loops, co
   std::vector<QueryRef> refs;
   buildQueries(objs, queries, refs);
   ringClaims(objs, loops, chart, bank, pit);
-  collectSides(visibleExtremumSoundings(chart, queries), refs, bank, pit);
+  const std::vector<std::vector<int>> visible = visibleSoundingsByExtremeness(chart, queries);
+  for (std::size_t qi = 0; qi < refs.size(); ++qi)
+  {
+    const QueryRef &r = refs[qi];
+    const int si = firstInSupport(visible[qi], objs[static_cast<std::size_t>(r.obj)], tin, chart);
+    if (si >= 0)
+    {
+      (r.isBank ? bank : pit)[static_cast<std::size_t>(r.obj)] = si;
+    }
+  }
   std::vector<Claim> claims;
   for (int oi = 0; oi < static_cast<int>(objs.size()); ++oi)
   {
-    keepSupportedClaims(objs[static_cast<std::size_t>(oi)], tin, chart, bank[static_cast<std::size_t>(oi)],
-                        pit[static_cast<std::size_t>(oi)]);
     addClaims(oi, bank[static_cast<std::size_t>(oi)], pit[static_cast<std::size_t>(oi)], claims);
   }
   resolveDuplicateClaims(claims, objs, bank, pit);

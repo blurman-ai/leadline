@@ -57,6 +57,30 @@ const LandformObject *firstOfKind(const LandformObjectSet &set, LandformKind kin
   return nullptr;
 }
 
+const LandformObject *firstRing(const LandformObjectSet &set)
+{
+  for (const LandformObject &o : set.objects)
+  {
+    if (o.hasRing)
+    {
+      return &o;
+    }
+  }
+  return nullptr;
+}
+
+Contour squareRing(double level, std::int64_t cx, std::int64_t cy, std::int64_t half)
+{
+  Contour c;
+  c.level = level;
+  const Point a{cx - half, cy - half};
+  const Point b{cx + half, cy - half};
+  const Point d{cx + half, cy + half};
+  const Point e{cx - half, cy + half};
+  c.segments = {Segment{a, b}, Segment{b, d}, Segment{d, e}, Segment{e, a}};
+  return c;
+}
+
 bool pointInFace(const TinField &tin, int f, Point p)
 {
   const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(f)];
@@ -607,4 +631,105 @@ LL_TEST(landform_partial_bend_with_sounding_is_not_a_bank)
     CHECK(!o.hasExtremum);
     CHECK(o.kind != LandformKind::Bank);
   }
+}
+
+// --- second review round (#251): support-first anchoring and drying-line sign ------------------
+
+// A ring-less bank keeps its own measured peak when a more extreme sounding lies nearby but
+// outside its support: 3 m and 5 m peaks on a 20 m floor, the 5 m peak supporting the object.
+LL_TEST(landform_ringless_bank_anchor_restricted_to_support)
+{
+  const Scene s = sceneFromChart(readChart(LEADLINE_FIXTURES_DIR "/synthetic/landform/two_peaks_near.chart"));
+  const LandformObjectSet set = detectLandformObjects(s.tin, s.dcel, s.chart);
+  printSet("two peaks near", set);
+  checkInvariants(set);
+  const LandformObject *bank = firstOfKind(set, LandformKind::Bank);
+  REQUIRE(bank != nullptr);
+  CHECK(bank->hasExtremum);
+  CHECK(bank->state == LandformState::Anchored);
+  CHECK(bank->extremumDepth == 5.0);
+}
+
+// Control: the same object with the competing peak far away still anchors at 5 m.
+LL_TEST(landform_ringless_bank_anchor_when_other_peak_far)
+{
+  const Scene s = sceneFromChart(readChart(LEADLINE_FIXTURES_DIR "/synthetic/landform/two_peaks_far.chart"));
+  const LandformObjectSet set = detectLandformObjects(s.tin, s.dcel, s.chart);
+  printSet("two peaks far", set);
+  checkInvariants(set);
+  const LandformObject *bank = firstOfKind(set, LandformKind::Bank);
+  REQUIRE(bank != nullptr);
+  CHECK(bank->hasExtremum);
+  CHECK(bank->extremumDepth == 5.0);
+}
+
+// Mirror for a pit: 40 m and 35 m on a 20 m floor; the supported object is the 35 m one and the
+// nearby 40 m mark lies outside it.
+LL_TEST(landform_ringless_pit_anchor_restricted_to_support)
+{
+  const Scene s = sceneFromChart(readChart(LEADLINE_FIXTURES_DIR "/synthetic/landform/two_pits_near.chart"));
+  const LandformObjectSet set = detectLandformObjects(s.tin, s.dcel, s.chart);
+  printSet("two pits near", set);
+  checkInvariants(set);
+  const LandformObject *pit = firstOfKind(set, LandformKind::Pit);
+  REQUIRE(pit != nullptr);
+  CHECK(pit->hasExtremum);
+  CHECK(pit->state == LandformState::Anchored);
+  CHECK(pit->extremumDepth == 35.0);
+}
+
+// A closed 0 m ring around 3 m of water with -1 m outside is a pool in a drying flat: the sign
+// from the interior sounding wins over the drying-line classification, and the 3 m mark anchors
+// the pit instead of being dropped.
+LL_TEST(landform_pool_in_drying_flat_is_a_pit)
+{
+  const Scene s = sceneFromChart(readChart(LEADLINE_FIXTURES_DIR "/synthetic/landform/pool_in_drying_flat.chart"));
+  const LandformObjectSet set = detectLandformObjects(s.tin, s.dcel, s.chart);
+  printSet("pool in drying flat", set);
+  checkInvariants(set);
+  const LandformObject *ring = firstRing(set);
+  REQUIRE(ring != nullptr);
+  CHECK(ring->kind == LandformKind::Pit);
+  CHECK(ring->hasExtremum);
+  CHECK(ring->state == LandformState::Anchored);
+  CHECK(ring->extremumDepth == 3.0);
+  CHECK(firstOfKind(set, LandformKind::DryingShoal) == nullptr);
+  CHECK(firstOfKind(set, LandformKind::Island) == nullptr);
+}
+
+// Contradictory interior soundings at the drying line leave the sign undecided: the record is
+// ambiguous, neither a drying shoal nor an anchored pool.
+LL_TEST(landform_drying_ring_with_conflicting_soundings_is_ambiguous)
+{
+  SparseChart chart;
+  chart.contours = {squareRing(0.0, 1000, 1000, 400)};
+  chart.soundings = {Sounding{Point{1000, 1000}, 3.0}, Sounding{Point{900, 900}, -1.0}};
+  const Scene s = sceneFromChart(chart);
+  const LandformObjectSet set = detectLandformObjects(s.tin, s.dcel, s.chart);
+  printSet("drying ring conflict", set);
+  checkInvariants(set);
+  const LandformObject *ring = firstRing(set);
+  REQUIRE(ring != nullptr);
+  CHECK(ring->kind == LandformKind::Unknown);
+  CHECK(ring->state == LandformState::Ambiguous);
+  CHECK(!ring->hasExtremum);
+  CHECK(firstOfKind(set, LandformKind::DryingShoal) == nullptr);
+}
+
+// A bare 0 m ring with no sounding and no enclosing level has evidence for neither side: it stays
+// an unknown ring candidate and does not claim to be a drying shoal.
+LL_TEST(landform_bare_drying_ring_is_unknown)
+{
+  SparseChart chart;
+  chart.contours = {squareRing(0.0, 1000, 1000, 400)};
+  const Scene s = sceneFromChart(chart);
+  const LandformObjectSet set = detectLandformObjects(s.tin, s.dcel, s.chart);
+  printSet("bare drying ring", set);
+  checkInvariants(set);
+  const LandformObject *ring = firstRing(set);
+  REQUIRE(ring != nullptr);
+  CHECK(ring->kind == LandformKind::Unknown);
+  CHECK(ring->state == LandformState::Candidate);
+  CHECK(!ring->hasExtremum);
+  CHECK(firstOfKind(set, LandformKind::DryingShoal) == nullptr);
 }

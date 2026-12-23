@@ -871,3 +871,23 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - Main takeaway: containment, not visibility, is what makes a ring sounding evidence, and the only
   honest amplitude bound comes from the next contour in the direction the extremum can go. An
   enclosing contour bounds nothing.
+
+## 2026-12-23 — #251 second review round (worktree thr_ame5vn6hth-1)
+- Time: ~1h
+- Iterations: 2 reproduced scenes + mirrored controls → failing tests → 2 cause fixes → shard run
+  (672 tests, 0 failed) → real-chart remeasure
+- What was done: `visibleExtremumSoundings` was split into an ordered admissible list
+  (`visibleSoundingsByExtremeness`); object detection now filters that list by the object's own
+  support before taking the anchor, so a nearby but unsupported sounding can no longer hide the
+  peak inside the support, and the post-hoc `keepSupportedClaims` rejection is gone. A ring at the
+  drying line is now classified from its sign evidence first (`classifyDryingLine`): deep evidence
+  keeps it a pool (pit, anchored), shallow evidence keeps island/drying shoal, contradiction is
+  `Ambiguous`, and a bare ring stays `Unknown`. Review scenes copied as `two_peaks_near`,
+  `two_peaks_far`, `two_pits_near`, `pool_in_drying_flat`.
+- Where stuck/unexpected: the first attempt put the support filter after the extremum choice (the
+  existing design) and was exactly the bug; ordering the candidates was the whole fix. Real-chart
+  anchors rose from 1 to 3 (`sub`) and from 2 to 5 (`wall_sub`), all inside their supports and with
+  consistent signs; the earlier drop to 3 was a symptom of rejecting the winner instead of
+  selecting the best supported one.
+- Main takeaway: a post-hoc validity check on a chosen extremum silently discards valid evidence;
+  the restriction has to be part of the selection. "Level <= 0" is a shape fact, not a sign.

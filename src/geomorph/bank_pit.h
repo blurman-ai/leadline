@@ -67,6 +67,14 @@ struct ExtremumQuery
 [[nodiscard]] std::vector<int> visibleExtremumSoundings(const SparseChart &chart,
                                                         const std::vector<ExtremumQuery> &queries);
 
+// Every sounding admissible for each query (correct side, local, visible, optional ring; neatline
+// support excluded), most extreme first: bank -> shallowest, pit -> deepest, ties by sounding index.
+// visibleExtremumSoundings returns the first entry per query. A caller that restricts the anchor to
+// a support region filters this ordered list; it must not reject the winner after the fact, or the
+// extremum inside the support is never considered.
+[[nodiscard]] std::vector<std::vector<int>> visibleSoundingsByExtremeness(const SparseChart &chart,
+                                                                          const std::vector<ExtremumQuery> &queries);
+
 // "Sensible" vertices of bank/pit isobath (042 C/D, evidence-anchored): contour vertices of LEVEL level,
 // VISIBLE from flat face (B4 — one monotone strip). Arc of partially-wrapping isobath around
 // bank — input to dome shape (061). Deduplicated, deterministic.

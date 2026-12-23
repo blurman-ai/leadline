@@ -189,8 +189,8 @@ deep/shallow; `loops` = stitched closed rings; `lifts` = `detectBankLifts`.
 | `curved_basin` | flat 0/0, loops 1, merge 0/0 | 1 pit anchored 14 m (ring 10) |
 | `channel_through_trench` | flat 0/0, loops 0, merge deep 1 / shallow 2 | 0 anchored; 2 `GeometryOnly` candidates |
 | demo bank+pit | loops 2 | 2 anchored (1 bank, 1 pit) |
-| real `enc_us5ny1cm_sub` | flat pit 68 / bank 23, lifts 0, loops 3, merge 4/3 | 7 objects (2 bank, 5 pit): 1 anchored, 6 candidates |
-| real `enc_us5ny1cm_wall_sub` | flat pit 20 / bank 16, lifts 0, loops 0, merge 8/16 | 10 objects (3 bank, 7 pit): 2 anchored, 8 candidates |
+| real `enc_us5ny1cm_sub` | flat pit 68 / bank 23, lifts 0, loops 3, merge 4/3 | 7 objects (2 bank, 5 pit): 3 anchored, 4 candidates |
+| real `enc_us5ny1cm_wall_sub` | flat pit 20 / bank 16, lifts 0, loops 0, merge 8/16 | 10 objects (3 bank, 7 pit): 5 anchored, 5 candidates |
 
 Positive recall is 1/1 on the four closed-loop positives (`bank_ring`, `pit_ring`, `pit_in_shelf`,
 `curved_basin`) plus `bank_on_slope`, `bank_in_channel` and the demo pair. Negative controls
@@ -199,7 +199,9 @@ Positive recall is 1/1 on the four closed-loop positives (`bank_ring`, `pit_ring
 return no confident extrema. The real-chart rows record counts only; without independent object
 truth they are not a recall claim. Of the 9 anchored real-chart objects of the first implementation,
 6 had anchors outside their object's own support (all 5 wall-sub anchors sat on ring-less 1-3 face
-objects) and sounding 20 anchored two objects at once; after the fix 3 anchors remain.
+objects) and sounding 20 anchored two objects at once; after the first fix 3 anchors remained. The
+second review round (§9) raises that to 3 anchors on `sub` and 5 on `wall_sub`, each inside its own
+support with a sign consistent with its object level.
 
 ### 6. Limitations / remaining work
 
@@ -214,8 +216,10 @@ objects) and sounding 20 anchored two objects at once; after the fix 3 anchors r
   between; the measured value then replaces the bracket.
 - Ring records exist for leaves and for rings that own soundings. An enclosing ring with no soundings
   of its own is sign evidence only and has no record of its own.
-- Drying/island classification reads `LAND` and coastline walls; a zero-level ring without either is
-  called a drying shoal. DEPARE is not used as land truth.
+- Drying/island classification reads `LAND` and coastline walls. A ring at the drying line is a
+  drying shoal only with shallow-side evidence, an island only with charted land, a pool (pit) with
+  deep-side evidence, `Ambiguous` with contradictory soundings and `Unknown` with no evidence.
+  DEPARE is not used as land truth.
 - `pointInLoop` has unspecified boundary behavior, so a sounding exactly on a ring edge may be excluded
   by containment; fixtures keep anchors strictly inside.
 - Merge-tree persistence ranks and rejects branches but is not exported as an amplitude. A branch that
@@ -224,7 +228,9 @@ objects) and sounding 20 anchored two objects at once; after the fix 3 anchors r
   (that belongs to #118) and no compartment relation (#119).
 - `visibleExtremumSoundings` still offers an optional ring restriction for the per-face API; object
   detection deliberately does not use it for rings because containment, not seed visibility, decides
-  membership.
+  membership. Ring-less anchors are the first sounding of the ordered admissible list that lies in
+  the object's support; the 3x-scale radius still caps locality, so a support longer than that cap
+  could in principle hide a sounding at its far end.
 - No product surface use (#252) and no classifier/model-layer rendering (#253).
 - The gate PNG is gitignored by repository policy; regenerate it with `scripts/regen_gates.sh 251`.
 
@@ -262,3 +268,30 @@ pinned by tests.
 Also fixed on the way: a merge-tree branch whose core touches the hull or a wall could still attach
 to a ring object and vote on its kind; the boundary test now applies before both the attached and the
 standalone path.
+
+### 9. Second review round (2026-12-23)
+
+A repeat review confirmed all eight first-round findings fixed (672 tests, 0 failed) and reproduced
+two more defects with `landform_object_probe`. Both are fixed here; the review scenes are copied into
+`tests/fixtures/synthetic/landform/` (`two_peaks_near`, `two_peaks_far`, `two_pits_near`,
+`pool_in_drying_flat`) and pinned by tests.
+
+| # | Finding | Verdict and cause fix |
+|---|---|---|
+| 9 | A ring-less object lost its own measured anchor when a more extreme sounding lay nearby: `visibleExtremumSoundings` picked the global shoal-bias winner within 3x scale and `keepSupportedClaims` rejected it only afterwards for lying outside the object's faces, so the peak inside the support was never considered | Fixed. `visibleSoundingsByExtremeness` returns every admissible sounding ordered by extremeness; object detection filters that list by the object's own support before taking the anchor. `keepSupportedClaims` is removed. |
+| 10 | Every closed ring at level <= 0 became `DryingShoal`/`Island`, even when the water inside was deeper: a 0 m ring around a 3 m sounding was a drying shoal and the 3 m mark was dropped | Fixed. `classifyDryingLine` reads the sign evidence first: deep evidence leaves the ring a pool (pit, anchored by its 3 m mark), shallow evidence keeps the island/drying-shoal verdict, contradictory evidence is `Ambiguous`, and a bare ring with no evidence stays an `Unknown` ring candidate. |
+
+Measured with the probe:
+
+| Scene | Before | After |
+|---|---|---|
+| `two_peaks_near` (3 m and 5 m peaks, 20 m floor) | bank candidate, no extremum | bank anchored 5 m, amp 15 |
+| `two_peaks_far` (control) | bank anchored 5 m | unchanged |
+| `two_pits_near` (40 m and 35 m pits) | pit candidate, no extremum | pit anchored 35 m, amp 15 |
+| `pool_in_drying_flat` (0 m ring, 3 m inside, -1 m outside) | `DryingShoal`, 3 m mark dropped | pit anchored 3 m |
+
+Real charts after the change: `sub` 3 anchored / 4 candidates, `wall_sub` 5 anchored / 5 candidates.
+Each new anchor is a sounding inside its object's faces (the test checks uniqueness and support) with
+a depth on the object's side of its level: `sub` soundings 24 (11.8 m in a 8.7 m pit), 19 (7.3 m in a
+10 m bank); `wall_sub` the same two plus 11 (15.8 m in a 12.5 m pit). No previously anchored object
+lost its anchor.

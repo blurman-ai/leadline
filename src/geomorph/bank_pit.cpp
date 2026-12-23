@@ -325,55 +325,49 @@ std::optional<double> shoalVisible(const Grid &g, const SparseChart &chart, cons
 
 // Shoal-bias extremum among visible soundings around a seed point: bank -> shallowest, pit ->
 // deepest. Neatline support is not an observation; the distance cap keeps the search local.
-struct ExtremumSearch
-{
-  const Grid &g;
-  const SparseChart &chart;
-  const ExtremumQuery &q;
-  double cap = 0.0;
-  int best = -1;
-  double bestDepth = 0.0;
-
-  bool admissible(int si) const
-  {
-    const Sounding &s = chart.soundings[static_cast<std::size_t>(si)];
-    const bool side = q.isBank ? (s.depth < q.level) : (s.depth > q.level);
-    const bool moreExtreme = best < 0 || (q.isBank ? s.depth < bestDepth : s.depth > bestDepth);
-    return s.role != SoundingRole::NeatlineSupport && side && moreExtreme &&
-           (q.ring == nullptr || pointInLoop(*q.ring, s.pos)) && dist2(q.seed, s.pos) <= cap &&
-           visibleTo(g, q.seed, s.pos);
-  }
-
-  void scanCell(int cell)
-  {
-    for (const int si : g.sndBin[static_cast<std::size_t>(cell)])
-    {
-      if (admissible(si))
-      {
-        best = si;
-        bestDepth = chart.soundings[static_cast<std::size_t>(si)].depth;
-      }
-    }
-  }
-};
-
-int bestVisibleFrom(const Grid &g, const SparseChart &chart, const ExtremumQuery &q)
+// Collect all admissible soundings, then order them by extremeness: a support restriction applied
+// by the caller must see the next candidate, not only the global winner.
+void collectAdmissible(const Grid &g, const SparseChart &chart, const ExtremumQuery &q, std::vector<int> &out)
 {
   if (q.radius < 0.0)
   {
-    return -1;
+    return;
   }
-  ExtremumSearch search{g, chart, q, q.radius * q.radius};
+  const double cap = q.radius * q.radius;
   for (int cy = cellOf(static_cast<double>(q.seed.y) - q.radius, static_cast<double>(g.oy), g.cell, g.ny);
        cy <= cellOf(static_cast<double>(q.seed.y) + q.radius, static_cast<double>(g.oy), g.cell, g.ny); ++cy)
   {
     for (int cx = cellOf(static_cast<double>(q.seed.x) - q.radius, static_cast<double>(g.ox), g.cell, g.nx);
          cx <= cellOf(static_cast<double>(q.seed.x) + q.radius, static_cast<double>(g.ox), g.cell, g.nx); ++cx)
     {
-      search.scanCell(cy * g.nx + cx);
+      for (const int si : g.sndBin[static_cast<std::size_t>(cy * g.nx + cx)])
+      {
+        const Sounding &s = chart.soundings[static_cast<std::size_t>(si)];
+        const bool side = q.isBank ? (s.depth < q.level) : (s.depth > q.level);
+        if (s.role == SoundingRole::NeatlineSupport || !side || (q.ring != nullptr && !pointInLoop(*q.ring, s.pos)) ||
+            dist2(q.seed, s.pos) > cap || !visibleTo(g, q.seed, s.pos))
+        {
+          continue;
+        }
+        out.push_back(si);
+      }
     }
   }
-  return search.best;
+}
+
+void sortByExtremeness(std::vector<int> &hits, const SparseChart &chart, bool isBank)
+{
+  std::sort(hits.begin(), hits.end(),
+            [&](int a, int b)
+            {
+              const double da = chart.soundings[static_cast<std::size_t>(a)].depth;
+              const double db = chart.soundings[static_cast<std::size_t>(b)].depth;
+              if (da != db)
+              {
+                return isBank ? da < db : da > db;
+              }
+              return a < b;
+            });
 }
 
 std::array<double, 3> baryW(const TinField &tin, int face, Point q)
@@ -427,14 +421,29 @@ std::vector<BankLift> detectBankLifts(const TinField &tin, const Dcel &dcel, con
   return out;
 }
 
-std::vector<int> visibleExtremumSoundings(const SparseChart &chart, const std::vector<ExtremumQuery> &queries)
+std::vector<std::vector<int>> visibleSoundingsByExtremeness(const SparseChart &chart,
+                                                            const std::vector<ExtremumQuery> &queries)
 {
   const Grid grid = buildGrid(chart);
-  std::vector<int> out;
+  std::vector<std::vector<int>> out;
   out.reserve(queries.size());
   for (const ExtremumQuery &q : queries)
   {
-    out.push_back(bestVisibleFrom(grid, chart, q));
+    out.emplace_back();
+    collectAdmissible(grid, chart, q, out.back());
+    sortByExtremeness(out.back(), chart, q.isBank);
+  }
+  return out;
+}
+
+std::vector<int> visibleExtremumSoundings(const SparseChart &chart, const std::vector<ExtremumQuery> &queries)
+{
+  const std::vector<std::vector<int>> all = visibleSoundingsByExtremeness(chart, queries);
+  std::vector<int> out;
+  out.reserve(all.size());
+  for (const std::vector<int> &hits : all)
+  {
+    out.push_back(hits.empty() ? -1 : hits.front());
   }
   return out;
 }
