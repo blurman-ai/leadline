@@ -45,6 +45,28 @@ struct BankLift
 // Calder & Mayer 2003 / IHO S-44). Visibility — by exact predicates (orient2d). Deterministic.
 [[nodiscard]] std::vector<BankLift> detectBankLifts(const TinField &tin, const Dcel &dcel, const SparseChart &chart);
 
+// One region query for visibleExtremumSoundings (#251): seed point, reference level, side,
+// search radius (grid units, scale-relative) and an optional closed ring the sounding must
+// lie inside (ring containment of the anchor, not of the visibility segment).
+struct ExtremumQuery
+{
+  Point seed{0, 0};
+  double level = 0.0;
+  bool isBank = true;
+  double radius = 0.0;
+  const std::vector<Point> *ring = nullptr;
+};
+
+// Shoal-bias extremum among chart soundings VISIBLE from each query seed (the segment
+// seed→sounding crosses no contour edge ⇒ one monotone strip, 059 B4) and within radius, on the
+// correct side of level (bank: depth < level, pit: depth > level; shallowest / deepest wins).
+// Returns one sounding index per query, or -1 when none. Neatline support is not an observation.
+// This is the region-level counterpart of the per-face lift search above, not a replacement for
+// it: detectBankLifts keeps its face-vertex visibility so existing lifts do not change.
+// Deterministic.
+[[nodiscard]] std::vector<int> visibleExtremumSoundings(const SparseChart &chart,
+                                                        const std::vector<ExtremumQuery> &queries);
+
 // "Sensible" vertices of bank/pit isobath (042 C/D, evidence-anchored): contour vertices of LEVEL level,
 // VISIBLE from flat face (B4 — one monotone strip). Arc of partially-wrapping isobath around
 // bank — input to dome shape (061). Deduplicated, deterministic.

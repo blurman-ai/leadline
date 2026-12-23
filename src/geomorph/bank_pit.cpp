@@ -323,6 +323,59 @@ std::optional<double> shoalVisible(const Grid &g, const SparseChart &chart, cons
   return best;
 }
 
+// Shoal-bias extremum among visible soundings around a seed point: bank -> shallowest, pit ->
+// deepest. Neatline support is not an observation; the distance cap keeps the search local.
+struct ExtremumSearch
+{
+  const Grid &g;
+  const SparseChart &chart;
+  const ExtremumQuery &q;
+  double cap = 0.0;
+  int best = -1;
+  double bestDepth = 0.0;
+
+  bool admissible(int si) const
+  {
+    const Sounding &s = chart.soundings[static_cast<std::size_t>(si)];
+    const bool side = q.isBank ? (s.depth < q.level) : (s.depth > q.level);
+    const bool moreExtreme = best < 0 || (q.isBank ? s.depth < bestDepth : s.depth > bestDepth);
+    return s.role != SoundingRole::NeatlineSupport && side && moreExtreme &&
+           (q.ring == nullptr || pointInLoop(*q.ring, s.pos)) && dist2(q.seed, s.pos) <= cap &&
+           visibleTo(g, q.seed, s.pos);
+  }
+
+  void scanCell(int cell)
+  {
+    for (const int si : g.sndBin[static_cast<std::size_t>(cell)])
+    {
+      if (admissible(si))
+      {
+        best = si;
+        bestDepth = chart.soundings[static_cast<std::size_t>(si)].depth;
+      }
+    }
+  }
+};
+
+int bestVisibleFrom(const Grid &g, const SparseChart &chart, const ExtremumQuery &q)
+{
+  if (q.radius < 0.0)
+  {
+    return -1;
+  }
+  ExtremumSearch search{g, chart, q, q.radius * q.radius};
+  for (int cy = cellOf(static_cast<double>(q.seed.y) - q.radius, static_cast<double>(g.oy), g.cell, g.ny);
+       cy <= cellOf(static_cast<double>(q.seed.y) + q.radius, static_cast<double>(g.oy), g.cell, g.ny); ++cy)
+  {
+    for (int cx = cellOf(static_cast<double>(q.seed.x) - q.radius, static_cast<double>(g.ox), g.cell, g.nx);
+         cx <= cellOf(static_cast<double>(q.seed.x) + q.radius, static_cast<double>(g.ox), g.cell, g.nx); ++cx)
+    {
+      search.scanCell(cy * g.nx + cx);
+    }
+  }
+  return search.best;
+}
+
 std::array<double, 3> baryW(const TinField &tin, int face, Point q)
 {
   const Triangle &t = tin.ct.mesh.triangles[static_cast<std::size_t>(face)];
@@ -370,6 +423,18 @@ std::vector<BankLift> detectBankLifts(const TinField &tin, const Dcel &dcel, con
     {
       out.push_back(BankLift{f.face, f.level, *tgt, f.isBank});
     }
+  }
+  return out;
+}
+
+std::vector<int> visibleExtremumSoundings(const SparseChart &chart, const std::vector<ExtremumQuery> &queries)
+{
+  const Grid grid = buildGrid(chart);
+  std::vector<int> out;
+  out.reserve(queries.size());
+  for (const ExtremumQuery &q : queries)
+  {
+    out.push_back(bestVisibleFrom(grid, chart, q));
   }
   return out;
 }
