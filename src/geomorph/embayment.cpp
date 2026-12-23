@@ -1016,26 +1016,21 @@ void fillCorridorCompartment(const DetectionContext &ctx, const CorridorStats &s
   out.interior = st.interior;
 }
 
-bool touchesAllowedEndpoint(const Segment &s, Point p, bool allowed) { return allowed && (s.a == p || s.b == p); }
-
-bool featureEdgeClear(const DetectionContext &ctx, Point a, Point b, bool allowA, bool allowB)
+// An isobath may end on the shore, touch it or run along it: what lies inside is then reported as a barrier or a
+// hole. A hard edge with points on both sides of the bank crosses it, and the pair has no definite interior.
+bool banksCrossNoShore(const DetectionContext &ctx, const std::vector<Point> &ring)
 {
-  return !ctx.hard->index.anyAlong(a, b,
-                                   [&](std::size_t i)
-                                   {
-                                     const Segment &s = ctx.hard->segs[i];
-                                     return !touchesAllowedEndpoint(s, a, allowA) &&
-                                            !touchesAllowedEndpoint(s, b, allowB) && segmentsTouch(a, b, s.a, s.b);
-                                   });
-}
-
-// Isobath endpoints may terminate on the hard shoreline. Interior contour vertices may not touch a
-// wall or land boundary: that contact is either a crossing or invalid source topology.
-bool featureLineClear(const DetectionContext &ctx, const FeatureLine &line)
-{
-  for (std::size_t i = 0; i + 1 < line.pts.size(); ++i)
+  const RingRegion region(ring);
+  for (std::size_t i = 0; i < ring.size(); ++i)
   {
-    if (!featureEdgeClear(ctx, line.pts[i], line.pts[i + 1], i == 0, i + 2 == line.pts.size()))
+    const Point a = ring[i];
+    const Point b = ring[(i + 1) % ring.size()];
+    const auto crosses = [&](std::size_t k)
+    {
+      const Segment &s = ctx.hard->segs[k];
+      return segmentsTouch(a, b, s.a, s.b) && region.entered(s.a, s.b) && region.left(s.a, s.b);
+    };
+    if (ctx.hard->index.anyAlong(a, b, crosses))
     {
       return false;
     }
@@ -1172,8 +1167,7 @@ bool corridorCompartment(const DetectionContext &ctx, const Frame &frame, const 
 {
   CorridorGeometry geom;
   if (!canonicalCorridorGeometry((*pair.lines)[pair.first], (*pair.lines)[pair.second], st.reverseSecond, geom) ||
-      !corridorClosuresClear(ctx, geom) || !featureLineClear(ctx, geom.first) || !featureLineClear(ctx, geom.second) ||
-      !banksConsecutive(pair, geom.ring))
+      !corridorClosuresClear(ctx, geom) || !banksCrossNoShore(ctx, geom.ring) || !banksConsecutive(pair, geom.ring))
   {
     return false;
   }
@@ -1262,15 +1256,16 @@ std::vector<IndexedRing> holeRings(const SparseChart &chart)
   return out;
 }
 
-// Islands strictly inside the compartment. One shoreline may be charted both as LNDARE and as a closed
-// coastline, and an island may carry a lake ring; only the outermost ring of each island is a hole.
+// Land inside the compartment: free islands and land attached to its boundary. One shoreline may be charted both as
+// LNDARE and as a closed coastline, and an island may carry a lake ring; only the outermost ring of each island is a
+// hole.
 std::vector<const IndexedRing *> holesInside(const std::vector<IndexedRing> &rings, const RingRegion &region,
                                              const GridBox &box)
 {
   std::vector<const IndexedRing *> out;
   for (const IndexedRing &ring : rings)
   {
-    if (!boxesOverlap(box, boxOfRing(ring.ring)) || !region.contains(ring.ring) || region.boundaryTouches(ring.ring) ||
+    if (!boxesOverlap(box, boxOfRing(ring.ring)) || !region.contains(ring.ring) ||
         std::any_of(out.begin(), out.end(), [&](const IndexedRing *h) { return h->region.contains(ring.ring); }))
     {
       continue;
@@ -1283,42 +1278,203 @@ std::vector<const IndexedRing *> holesInside(const std::vector<IndexedRing> &rin
   return out;
 }
 
-// A hard line may enter the compartment only as part of a reported hole. Land that also touches the
-// boundary, or a coast fragment without a closed ring, leaves the water region undefined.
-bool hardLinesResolved(const HardLines &hard, const RingRegion &region, const GridBox &box,
-                       const std::vector<const IndexedRing *> &holes)
+// Every charted shore edge once: walls first, then land edges that no wall repeats. The two lists run in
+// parallel; a wall on a land boundary carries the land area as well.
+struct ShoreSource
 {
-  return std::none_of(hard.segs.begin(), hard.segs.end(),
-                      [&](const Segment &s)
-                      {
-                        return boxesOverlap(box, boxOf(s.a, s.b)) && region.entered(s.a, s.b) &&
-                               std::all_of(holes.begin(), holes.end(),
-                                           [&](const IndexedRing *h) { return h->region.left(s.a, s.b); });
-                      });
+  std::vector<ShoreEdge> edges;
+  std::vector<EdgeRef> refs;
+  std::map<Key, std::size_t> known;
+
+  void add(const EdgeRef &ref, int landArea)
+  {
+    const auto [it, fresh] = known.emplace(endpointKey(ref.a, ref.b), edges.size());
+    if (fresh)
+    {
+      edges.push_back({ref.a, ref.b, landArea < 0, landArea});
+      refs.push_back(ref);
+    }
+    else if (edges[it->second].landArea < 0)
+    {
+      edges[it->second].landArea = landArea;
+    }
+  }
+};
+
+ShoreSource collectShore(const SparseChart &chart)
+{
+  ShoreSource out;
+  for (std::size_t w = 0; w < chart.walls.size(); ++w)
+  {
+    const Wall &wall = chart.walls[w];
+    for (std::size_t e = 0; e + 1 < wall.line.size(); ++e)
+    {
+      out.add({wallSource(wall.type), static_cast<int>(w), static_cast<int>(e), false, wall.line[e], wall.line[e + 1]},
+              -1);
+    }
+  }
+  for (std::size_t l = 0; l < chart.land.size(); ++l)
+  {
+    const int area = static_cast<int>(l);
+    for (std::size_t e = 0; e < chart.land[l].boundary.size(); ++e)
+    {
+      const Segment &s = chart.land[l].boundary[e];
+      out.add({CompartmentBoundarySource::LandArea, area, static_cast<int>(e), false, s.a, s.b}, area);
+    }
+  }
+  return out;
 }
 
-void resolveHoles(const SparseChart &chart, const HardLines &hard, WaterCompartmentSet &result)
+// Hard edges inside the compartment that belong to no hole. An isobath bank may repeat a shoreline: that edge
+// lies on the boundary without being a part of it, so it is reported as well.
+std::vector<EdgeRef> barrierEdges(const ShoreSource &shore, const RingRegion &region, const GridBox &box,
+                                  const WaterCompartment &comp, const std::vector<const IndexedRing *> &holes)
+{
+  const bool isobathBanks = comp.mechanism == CompartmentMechanism::ContourCorridor;
+  std::vector<EdgeRef> out;
+  std::copy_if(shore.refs.begin(), shore.refs.end(), std::back_inserter(out),
+               [&](const EdgeRef &e)
+               {
+                 return boxesOverlap(box, boxOf(e.a, e.b)) &&
+                        (region.entered(e.a, e.b) || (isobathBanks && !region.left(e.a, e.b))) &&
+                        std::all_of(holes.begin(), holes.end(),
+                                    [&](const IndexedRing *h) { return h->region.left(e.a, e.b); });
+               });
+  return out;
+}
+
+bool pointsBefore(const std::vector<Point> &a, const std::vector<Point> &b)
+{
+  return std::lexicographical_compare(a.begin(), a.end(), b.begin(), b.end(),
+                                      [](Point p, Point q) { return p.x != q.x ? p.x < q.x : p.y < q.y; });
+}
+
+std::vector<CompartmentBarrier> barriersOf(const std::vector<EdgeRef> &edges)
+{
+  std::vector<CompartmentBarrier> out;
+  for (const EdgeRef &e : edges)
+  {
+    const bool follows = !out.empty() && out.back().part.source == e.source &&
+                         out.back().part.objectIndex == e.object && out.back().part.edgeEnd + 1 == e.edge &&
+                         out.back().line.back() == e.a;
+    if (!follows)
+    {
+      out.push_back({{e.source, e.object, e.edge, e.edge, false}, {e.a}});
+    }
+    out.back().part.edgeEnd = e.edge;
+    out.back().line.push_back(e.b);
+  }
+  std::sort(out.begin(), out.end(),
+            [](const CompartmentBarrier &a, const CompartmentBarrier &b) { return pointsBefore(a.line, b.line); });
+  return out;
+}
+
+// Hard lines inside the compartment, joined where they share a vertex. A piece that meets the boundary in two
+// separate places cuts the water: a breakwater from shore to shore, land across the bay.
+class InnerPieces
+{
+public:
+  explicit InnerPieces(const RingRegion &region) : region_(&region) {}
+
+  void add(Point a, Point b)
+  {
+    const std::size_t root = find(vertex(b));
+    parent_[root] = find(vertex(a));
+    if (!region_->entered(a, b) && !region_->left(a, b))
+    {
+      alongBoundary_.push_back(vertex(a));
+    }
+  }
+
+  // Contacts of a piece = its vertices on the boundary, less the edges that join two of them along it.
+  [[nodiscard]] bool divides()
+  {
+    std::map<std::size_t, int> contacts;
+    for (const auto &[at, v] : ids_)
+    {
+      contacts[find(v)] += region_->side({at.first, at.second}) == RingSide::Boundary ? 1 : 0;
+    }
+    for (const std::size_t v : alongBoundary_)
+    {
+      --contacts[find(v)];
+    }
+    return std::any_of(contacts.begin(), contacts.end(), [](const auto &c) { return c.second >= 2; });
+  }
+
+private:
+  std::size_t vertex(Point p)
+  {
+    const auto [it, fresh] = ids_.emplace(std::make_pair(p.x, p.y), parent_.size());
+    if (fresh)
+    {
+      parent_.push_back(parent_.size());
+    }
+    return it->second;
+  }
+
+  std::size_t find(std::size_t v)
+  {
+    while (parent_[v] != v)
+    {
+      v = parent_[v] = parent_[parent_[v]];
+    }
+    return v;
+  }
+
+  const RingRegion *region_;
+  std::map<std::pair<std::int64_t, std::int64_t>, std::size_t> ids_;
+  std::vector<std::size_t> parent_;
+  std::vector<std::size_t> alongBoundary_;
+};
+
+bool waterIsDivided(const RingRegion &region, const WaterCompartment &comp)
+{
+  if (comp.barriers.empty() &&
+      std::none_of(comp.holes.begin(), comp.holes.end(), [](const CompartmentHole &h) { return h.attached; }))
+  {
+    return false;
+  }
+  InnerPieces pieces(region);
+  for (const CompartmentHole &h : comp.holes)
+  {
+    for (std::size_t i = 0; i < h.ring.size(); ++i)
+    {
+      pieces.add(h.ring[i], h.ring[(i + 1) % h.ring.size()]);
+    }
+  }
+  for (const CompartmentBarrier &b : comp.barriers)
+  {
+    for (std::size_t i = 0; i + 1 < b.line.size(); ++i)
+    {
+      pieces.add(b.line[i], b.line[i + 1]);
+    }
+  }
+  return pieces.divides();
+}
+
+// Everything solid inside the boundary becomes explicit: islands and attached land as holes, piers and other
+// loose hard lines as barriers. Nothing of this kind removes a compartment.
+void describeInterior(const SparseChart &chart, const Quantizer &q, WaterCompartmentSet &result)
 {
   const std::vector<IndexedRing> rings = holeRings(chart);
-  std::vector<WaterCompartment> resolved;
+  const ShoreSource shore = collectShore(chart);
   for (WaterCompartment &comp : result.compartments)
   {
     const RingRegion region(comp.boundary);
     const GridBox box = boxOfRing(comp.boundary);
     const std::vector<const IndexedRing *> holes = holesInside(rings, region, box);
-    if (!hardLinesResolved(hard, region, box, holes))
-    {
-      continue;
-    }
     for (const IndexedRing *h : holes)
     {
-      comp.holes.push_back({h->source, h->object, h->ring});
+      comp.holes.push_back({h->source, h->object, h->ring, region.boundaryTouches(h->ring)});
+      comp.areaM2 -= ringAreaM2(q, h->ring);
     }
+    std::sort(comp.holes.begin(), comp.holes.end(),
+              [](const CompartmentHole &a, const CompartmentHole &b) { return pointsBefore(a.ring, b.ring); });
+    comp.barriers = barriersOf(barrierEdges(shore, region, box, comp, holes));
+    comp.divided = waterIsDivided(region, comp);
     comp.evidence = classifyEvidence(chart, region, box);
-    resolved.push_back(std::move(comp));
+    result.compartmentsWithBarriers += comp.barriers.empty() ? 0 : 1;
   }
-  result.unresolvedHardLines = static_cast<int>(result.compartments.size() - resolved.size());
-  result.compartments = std::move(resolved);
 }
 
 struct CompartmentRegion
@@ -1529,53 +1685,6 @@ void appendCorridorCompartments(const DetectionContext &ctx, const Frame &frame,
   }
 }
 
-// Every charted shore edge once: walls first, then land edges that no wall repeats. The two lists run in
-// parallel; a wall on a land boundary carries the land area as well.
-struct ShoreSource
-{
-  std::vector<ShoreEdge> edges;
-  std::vector<EdgeRef> refs;
-  std::map<Key, std::size_t> known;
-
-  void add(const EdgeRef &ref, int landArea)
-  {
-    const auto [it, fresh] = known.emplace(endpointKey(ref.a, ref.b), edges.size());
-    if (fresh)
-    {
-      edges.push_back({ref.a, ref.b, landArea < 0, landArea});
-      refs.push_back(ref);
-    }
-    else if (edges[it->second].landArea < 0)
-    {
-      edges[it->second].landArea = landArea;
-    }
-  }
-};
-
-ShoreSource collectShore(const SparseChart &chart)
-{
-  ShoreSource out;
-  for (std::size_t w = 0; w < chart.walls.size(); ++w)
-  {
-    const Wall &wall = chart.walls[w];
-    for (std::size_t e = 0; e + 1 < wall.line.size(); ++e)
-    {
-      out.add({wallSource(wall.type), static_cast<int>(w), static_cast<int>(e), false, wall.line[e], wall.line[e + 1]},
-              -1);
-    }
-  }
-  for (std::size_t l = 0; l < chart.land.size(); ++l)
-  {
-    const int area = static_cast<int>(l);
-    for (std::size_t e = 0; e < chart.land[l].boundary.size(); ++e)
-    {
-      const Segment &s = chart.land[l].boundary[e];
-      out.add({CompartmentBoundarySource::LandArea, area, static_cast<int>(e), false, s.a, s.b}, area);
-    }
-  }
-  return out;
-}
-
 CompartmentPoint shorePoint(const WaterReach &reach, const ShoreSource &shore, std::size_t i, CompartmentPointRole role)
 {
   const std::size_t n = reach.ring.size();
@@ -1735,8 +1844,8 @@ void writeOneCompartment(std::ostream &out, const WaterCompartment &c)
   out << "COMPARTMENT " << c.id << " " << static_cast<int>(c.kind) << " " << static_cast<int>(c.mechanism) << " "
       << static_cast<int>(c.evidence) << " " << c.parent << " " << c.areaM2 << " " << c.lengthM << " " << c.widthM
       << " " << c.indentDepthM << " " << c.elongation << " " << c.confidence << " " << static_cast<int>(c.interior)
-      << " " << static_cast<int>(c.strength) << " " << c.shoreTurnDeg << " " << c.minWidthM << " " << c.maxWidthM
-      << "\n";
+      << " " << static_cast<int>(c.strength) << " " << c.shoreTurnDeg << " " << c.minWidthM << " " << c.maxWidthM << " "
+      << (c.divided ? 1 : 0) << "\n";
   out << "RING " << c.id << " " << c.boundary.size() << "\n";
   for (const Point &p : c.boundary)
   {
@@ -1782,10 +1891,24 @@ void writeHoles(std::ostream &out, const WaterCompartment &c)
 {
   for (const CompartmentHole &h : c.holes)
   {
-    out << "HOLE " << c.id << " " << static_cast<int>(h.source) << " " << h.objectIndex << " " << h.ring.size() << "\n";
+    out << "HOLE " << c.id << " " << static_cast<int>(h.source) << " " << h.objectIndex << " " << h.ring.size() << " "
+        << (h.attached ? 1 : 0) << "\n";
     for (const Point &p : h.ring)
     {
       out << "HOLEPT " << c.id << " " << p.x << " " << p.y << "\n";
+    }
+  }
+}
+
+void writeBarriers(std::ostream &out, const WaterCompartment &c)
+{
+  for (const CompartmentBarrier &b : c.barriers)
+  {
+    out << "BARRIER " << c.id << " " << static_cast<int>(b.part.source) << " " << b.part.objectIndex << " "
+        << b.part.edgeBegin << " " << b.part.edgeEnd << " " << b.line.size() << "\n";
+    for (const Point &p : b.line)
+    {
+      out << "BARRIERPT " << c.id << " " << p.x << " " << p.y << "\n";
     }
   }
 }
@@ -1811,6 +1934,7 @@ void writeOneCompartmentDetail(std::ostream &out, const WaterCompartment &c)
   writeBoundary(out, c);
   writeBanks(out, c);
   writeHoles(out, c);
+  writeBarriers(out, c);
   writeRelations(out, c);
 }
 
@@ -1840,7 +1964,7 @@ WaterCompartmentSet detectWaterCompartments(const SparseChart &chart, const Wate
   const Frame frame = evidenceFrame(chart, q);
   appendCorridorCompartments(ctx, frame, contours, result);
   appendReachCompartments(ctx, result);
-  resolveHoles(chart, hard, result);
+  describeInterior(chart, q, result);
   orderByGeometry(result.compartments);
   assignRelations(result.compartments);
   return result;
@@ -1852,7 +1976,7 @@ void writeWaterCompartments(std::ostream &out, const WaterCompartmentSet &result
   out << "SET compartments=" << result.compartments.size() << " coastChains=" << result.coastChains
       << " noWaterSideEvidence=" << result.chainsWithoutWaterSideEvidence
       << " rejectedCoastPairs=" << result.rejectedCoastPairs << " shallowCorridors=" << result.shallowCorridors
-      << " unresolvedHardLines=" << result.unresolvedHardLines << " unusableReachRings=" << result.unusableReachRings
+      << " withBarriers=" << result.compartmentsWithBarriers << " unusableReachRings=" << result.unusableReachRings
       << " unchartedReaches=" << result.unchartedReaches << " contourLines=" << result.contourLines << "\n";
   const auto precision = out.precision(10);
   for (const WaterCompartment &c : result.compartments)

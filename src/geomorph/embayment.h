@@ -105,6 +105,15 @@ struct CompartmentHole
   CompartmentBoundarySource source = CompartmentBoundarySource::LandArea;
   int objectIndex = -1;
   std::vector<Point> ring; // exact chart vertices, without a duplicated closing point
+  bool attached = false;   // land that touches the compartment boundary, not a free island
+};
+
+// A hard line inside the compartment that is not the shore of a hole: a pier, a breakwater, a loose piece of
+// coast. For isobath banks also a shoreline that runs along the bank.
+struct CompartmentBarrier
+{
+  CompartmentBoundarySegment part;
+  std::vector<Point> line; // chart vertices of the part, in the original object order
 };
 
 // Inclusive range of WaterCompartment::boundary vertices that form one bank, in ring order.
@@ -126,11 +135,13 @@ struct WaterCompartment
   std::vector<CompartmentPoint> basePoints; // boundary split/base points for #118
   std::vector<CompartmentPoint> headPoints; // farthest landward of the mouth; exact ties kept
   std::vector<CompartmentHole> holes;
+  std::vector<CompartmentBarrier> barriers;
+  bool divided = false; // barriers or attached land join two places of the boundary: the water is not one piece
   CorridorInterior interior = CorridorInterior::Unknown; // corridors only; bays stay Unknown
   int parent = -1;                                       // smallest compartment that contains this one
   std::vector<int> children;
   std::vector<int> adjacent; // siblings that share boundary; two arms of a fork meet at the spur
-  double areaM2 = 0.0;
+  double areaM2 = 0.0;       // inside the boundary, without the holes
   double lengthM = 0.0;      // mouth midpoint to head for bays, bank length for corridors
   double widthM = 0.0;       // mouth width for bays, mean width for corridors
   double indentDepthM = 0.0; // geometric inward extent normal to the mouth; never a water depth
@@ -168,11 +179,11 @@ struct WaterCompartmentSet
   std::vector<WaterCompartment> compartments;
   int coastChains = 0;
   int chainsWithoutWaterSideEvidence = 0;
-  int rejectedCoastPairs = 0;  // headland pairs refused by shape, closure contact or ring validity
-  int shallowCorridors = 0;    // isobath pairs whose interior the chart shows shallower than the banks
-  int unresolvedHardLines = 0; // candidates dropped because a hard line inside is not a closed island
-  int unchartedReaches = 0;    // channels mostly outside the charted depth areas
-  int unusableReachRings = 0;  // channels dropped because a pier folds the bank or a closure meets a shore
+  int rejectedCoastPairs = 0;       // headland pairs refused by shape, closure contact or ring validity
+  int shallowCorridors = 0;         // isobath pairs whose interior the chart shows shallower than the banks
+  int compartmentsWithBarriers = 0; // compartments with a pier or another loose hard line inside
+  int unchartedReaches = 0;         // channels mostly outside the charted depth areas
+  int unusableReachRings = 0;       // channels dropped because a pier folds the bank or a closure meets a shore
   int contourLines = 0;
 };
 

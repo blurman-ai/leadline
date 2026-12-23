@@ -395,6 +395,35 @@ void measureRun(const RunView &view, WaterReach &out)
   out.facingLengthM = std::min(out.lengthM, 2.0 * std::min(right, left));
 }
 
+// A pier folds the bank onto itself and land attached at one vertex makes it pass that vertex twice. What lies
+// between two visits of a vertex is not part of the bank but something in the water beside it: the bank goes
+// on from the first visit, over any side mouth of the detour. The caller reports it as a barrier or a hole.
+void skipDetours(WaterReach &reach)
+{
+  std::vector<WaterReach::Edge> out;
+  std::size_t farEnd = reach.farEnd;
+  std::map<std::pair<std::int64_t, std::int64_t>, std::size_t> visited;
+  for (std::size_t i = 0; i < reach.ring.size(); ++i)
+  {
+    if (i == reach.farEnd)
+    {
+      farEnd = out.size();
+      visited.clear();
+    }
+    const WaterReach::Edge &edge = reach.ring[i];
+    const auto it = visited.find({edge.from.x, edge.from.y});
+    const bool detour = it != visited.end() && it->second < out.size() && out[it->second].from == edge.from;
+    if (detour)
+    {
+      out.resize(it->second);
+    }
+    visited[{edge.from.x, edge.from.y}] = out.size();
+    out.push_back(edge);
+  }
+  reach.farEnd = reach.farEnd < reach.ring.size() ? farEnd : out.size();
+  reach.ring = std::move(out);
+}
+
 // The ring is made of edges of one triangulation, which never cross, so it is simple when no vertex repeats.
 bool usableRing(const WaterReach &reach, const ChartQueries &chart)
 {
@@ -486,6 +515,7 @@ void appendReach(const Search &search, RunView view, WaterReachSet &out)
     return;
   }
   traceRing(view, reach);
+  skipDetours(reach);
   orientRing(reach);
   // A notch in the chart limits also lies between two land areas. Real water is known by a depth area over
   // it or by a coast on both sides; some cells chart rivers without any depth area.

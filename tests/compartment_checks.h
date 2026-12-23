@@ -69,6 +69,17 @@ inline std::vector<Segment> ringFromProvenance(const SparseChart &chart, const W
   return out;
 }
 
+inline bool inBarrier(const WaterCompartment &c, const Segment &s)
+{
+  return std::any_of(c.barriers.begin(), c.barriers.end(),
+                     [&](const CompartmentBarrier &b)
+                     {
+                       const std::vector<Segment> parts = lineSegments(b.line);
+                       return std::any_of(parts.begin(), parts.end(), [&](const Segment &t)
+                                          { return (s.a == t.a && s.b == t.b) || (s.a == t.b && s.b == t.a); });
+                     });
+}
+
 // Geometry every compartment must satisfy, whatever the detector decided.
 inline void checkInvariants(const SparseChart &chart, const WaterCompartmentSet &set)
 {
@@ -96,7 +107,17 @@ inline void checkInvariants(const SparseChart &chart, const WaterCompartmentSet 
       {
         const bool inHole = std::any_of(c.holes.begin(), c.holes.end(),
                                         [&](const CompartmentHole &h) { return !RingRegion(h.ring).left(s.a, s.b); });
-        CHECK(inHole || !region.entered(s.a, s.b));
+        CHECK(inHole || !region.entered(s.a, s.b) || inBarrier(c, s));
+      }
+    }
+    // No wall inside goes unreported either.
+    for (const Wall &wall : chart.walls)
+    {
+      for (const Segment &s : lineSegments(wall.line))
+      {
+        const bool inHole = std::any_of(c.holes.begin(), c.holes.end(),
+                                        [&](const CompartmentHole &h) { return !RingRegion(h.ring).left(s.a, s.b); });
+        CHECK(inHole || !region.entered(s.a, s.b) || inBarrier(c, s));
       }
     }
     CHECK(c.parent < 0 ||

@@ -388,6 +388,8 @@ LL_TEST(embayment_reports_each_island_once)
   CHECK(bay->holes[0].source == CompartmentBoundarySource::LandArea);
   CHECK(bay->holes[0].ring.size() == 4);
   CHECK(hasPoint(bay->holes[0].ring, {530, 600}));
+  CHECK(!bay->holes[0].attached);
+  CHECK(bay->areaM2 == 86000.0 - 60.0 * 70.0); // water only
 }
 
 LL_TEST(embayment_mouth_never_touches_an_island)
@@ -400,14 +402,41 @@ LL_TEST(embayment_mouth_never_touches_an_island)
   CHECK(byMouth(detectChecked(atVertex), {200, 500}, {800, 500}) == nullptr);
 }
 
-LL_TEST(embayment_drops_a_bay_with_unexplained_land_inside)
+LL_TEST(embayment_keeps_a_bay_with_land_attached_to_its_shore)
 {
-  // Land attached to the bay shore is neither boundary nor island: the water region is undefined.
   SparseChart chart = regionChart("evidence_empty_bay.chart");
   chart.land.push_back(LandArea{lineSegments({{500, 760}, {480, 650}, {520, 650}, {500, 760}})});
   const WaterCompartmentSet result = detectChecked(chart);
-  CHECK(result.compartments.empty());
-  CHECK(result.unresolvedHardLines == 1);
+  const WaterCompartment *bay = byMouth(result, {200, 500}, {800, 500});
+  REQUIRE(bay != nullptr);
+  REQUIRE(bay->holes.size() == 1);
+  CHECK(bay->holes[0].attached);
+  CHECK(bay->barriers.empty());
+  CHECK(!bay->divided); // it touches the shore in one place
+  CHECK(bay->areaM2 == 86000.0 - 2200.0);
+}
+
+LL_TEST(embayment_keeps_a_bay_with_a_pier)
+{
+  // A free-standing pier, one that starts at a shore vertex, and one from shore to shore.
+  const auto withPier = [](const std::vector<Point> &pier)
+  {
+    SparseChart chart = regionChart("evidence_empty_bay.chart");
+    chart.walls.push_back({pier, WallType::Quay, 0.0});
+    const WaterCompartmentSet result = detectChecked(chart);
+    const WaterCompartment *bay = byMouth(result, {200, 500}, {800, 500});
+    REQUIRE(bay != nullptr);
+    CHECK(bay->holes.empty());
+    REQUIRE(bay->barriers.size() == 1);
+    CHECK(bay->barriers[0].part.source == CompartmentBoundarySource::QuayWall);
+    CHECK(bay->barriers[0].part.objectIndex == 1);
+    CHECK(bay->barriers[0].line == pier);
+    CHECK(bay->headPoints[0].pos == (Point{500, 760}));
+    CHECK(bay->divided == (pier.size() == 3));
+  };
+  withPier({{500, 550}, {500, 650}});
+  withPier({{500, 760}, {500, 650}});
+  withPier({{400, 720}, {500, 640}, {600, 720}});
 }
 
 LL_TEST(embayment_forked_inlet_has_two_arms_that_meet_at_the_spur)
@@ -536,6 +565,34 @@ LL_TEST(embayment_corridor_banks_are_consecutive_lines)
     CHECK(c.widthM == 60.0);
     CHECK(!RingRegion(c.boundary).entered({190, 100}, {190, 1100}));
   }
+}
+
+LL_TEST(embayment_corridor_reports_a_wall_along_its_bank)
+{
+  // The shoreline repeats the first half link of the right bank.
+  SparseChart chart = parallelIsobaths();
+  addStripDepare(chart, 100, 160, {10.0, 20.0});
+  addSounding(chart, {-500, -500}, 8.0);
+  addSounding(chart, {700, 1500}, 8.0);
+  chart.walls.push_back({{{160, 100}, {160, 150}}, WallType::Coastline, 0.0});
+  const WaterCompartmentSet result = detectChecked(chart);
+  REQUIRE(result.compartments.size() == 1);
+  REQUIRE(result.compartments[0].barriers.size() == 1);
+  CHECK(result.compartments[0].barriers[0].line == (std::vector<Point>{{160, 100}, {160, 150}}));
+  CHECK(!result.compartments[0].divided);
+  // The same with a shoreline that repeats whole links of the bank and then turns away from the corridor.
+  chart.walls[0].line = {{160, 100}, {160, 200}, {160, 300}, {250, 340}};
+  const WaterCompartmentSet along = detectChecked(chart);
+  REQUIRE(along.compartments.size() == 1);
+  REQUIRE(along.compartments[0].barriers.size() == 1);
+  CHECK(along.compartments[0].barriers[0].line == (std::vector<Point>{{160, 100}, {160, 200}, {160, 300}}));
+  // A shoreline across the bank leaves no definite interior.
+  chart.walls[0].line = {{130, 450}, {190, 450}};
+  CHECK(detectChecked(chart).compartments.empty());
+  // A wall that only ends on the bank end is outside the corridor and is not reported.
+  chart.walls[0].line = {{160, 100}, {250, 60}};
+  REQUIRE(detectChecked(chart).compartments.size() == 1);
+  CHECK(detectChecked(chart).compartments[0].barriers.empty());
 }
 
 LL_TEST(embayment_trapezoid_channel_is_a_corridor_between_its_foot_isobaths)

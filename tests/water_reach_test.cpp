@@ -381,3 +381,22 @@ LL_TEST(water_reach_open_end_crosses_the_channel)
     CHECK(dist(c.a.pos, c.b.pos) < 150.0);
   }
 }
+
+LL_TEST(water_reach_keeps_a_channel_with_piers_and_attached_land)
+{
+  // A pier from the north shore, a T-shaped one from the south, and a land area that touches the shore at a vertex.
+  SparseChart chart = straitChart();
+  chart.walls.push_back({{{1000, 300}, {1000, 150}}, WallType::Quay, 0.0});
+  chart.walls.push_back({{{1500, -300}, {1500, -200}, {1450, -200}}, WallType::Quay, 0.0});
+  chart.walls.push_back({{{1500, -200}, {1550, -200}}, WallType::Quay, 0.0});
+  chart.land.push_back(LandArea{lineSegments({{2000, 300}, {1970, 220}, {2030, 220}, {2000, 300}})});
+  const WaterCompartmentSet set = detectChecked(chart);
+  CHECK(set.unusableReachRings == 0);
+  const WaterCompartment *strait = longest(reaches(set));
+  REQUIRE(strait != nullptr);
+  CHECK(strait->lengthM > 2500.0);
+  REQUIRE(strait->holes.size() == 1);
+  CHECK(strait->holes[0].attached);
+  CHECK(strait->barriers.size() == 3);
+  CHECK(!strait->divided);
+}
