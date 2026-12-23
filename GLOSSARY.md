@@ -130,6 +130,13 @@ CLAUDE.md §1). Expands as new concepts emerge.
   Detection is a geometry problem separate from assigning depth. In code: `WaterCompartment` (#119). *Swirad & Rees 2015; ICEDAP 2023; BPSplit 2020.*
 - **Mouth closure / open end** — straight segment between two chart vertices that closes a compartment on the water
   side. It is constructed, carries no chart provenance and is not a coast. *Swirad & Rees 2015 (embayment edges).*
+- **Reach (between shores)** — piece of water between two shores that face each other, from one branch, mouth or head to
+  the next. It has two ordered banks, open ends, side mouths and islands. In code: `CompartmentMechanism::OppositeShores`
+  (#119). *Prasad 1997; McAllister & Snoeyink 2000; Lewandowicz & Flisek 2020.*
+- **Shore turn** — how far the coast turns between the two mouth ends of a bay, in degrees: 0 for a straight coast, 180
+  for a semicircle. Below 90 the bay is *weak*: a bend of the open coast (#119, own definition).
+- **Detail** — length unit of the compartment detector: 1/1000 of the charted extent (#119, own definition).
+- **Barrier** — pier or other loose hard line inside a water compartment, reported but not part of its boundary (#119).
 - **Ridge / bank** — mirror of channel: bed shallows toward center (same #108 demotion of the per-face kc>0 sign).
   Bank is special case (shallow protrusion-hazard, anchored to shallowest sounding, shoal-bias; bank-lift — 042).
   *Wood 1996 (background only).*

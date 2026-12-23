@@ -1,19 +1,24 @@
 # #119 water compartments — gate renders
 
-Blue = bay, green = corridor, purple = flat pocket; darker blue = nested. Magenta = mouth or open end, red = base
-points, cyan = heads, black = coast and walls, grey = isobaths and land edges. PNGs are not committed. The author
-has not reviewed these renders yet.
+Blue = bay, green = isobath corridor, purple fill = flat pocket, orange = reach between two shores with one bank red and the
+other blue. Grey with a dashed closure = weak. Magenta = mouth, open end or side mouth. Red dots = base points, cyan =
+heads. Brown hatching = land inside, thick purple line = pier or other barrier. Fills are transparent, so nested
+compartments look darker. PNGs are not committed. The author has not reviewed these renders yet.
 
 | Render | What to look at |
 |---|---|
 | `evidence_empty_bay.png` | One bay without soundings; mouth on both corners, head in the middle of the back |
+| `bay_island_pier.png` | The same bay with an island, attached land and a pier: one bay, all three drawn inside |
 | `forked_inlet_geometry.png` | Outer bay, upper basin, two arms that meet at the spur |
 | `contour_corridor_geometry.png` | Corridor between two equal isobaths, two open ends |
+| `river_island_fork.png` | River with an island, the two passages beside it, and two arms that start at the fork |
 | `US5BALAD_all.png` | Ship channel found twice, between the 9.1 m and between the 10.9 m banks |
-| `AU5HIN01_all.png` | Winding inlet and basin found; river between two coasts missed; shallow bends reported |
-| `GR4APP12_all.png` | Bays on closed island coasts found; strait between the two southern islands missed |
+| `AU5HIN01_reaches.png` | The river with its two arms and creeks; the main reach runs on past the river mouth |
+| `AU5HIN01_all.png` | Bays: gentle bends are grey, the inlet and the basin are blue |
+| `GR4APP12_reaches.png` | Strait between the two southern islands |
+| `GR4APP12_all.png` | Bays on closed island coasts; many small coves |
 
-Regenerate (real charts are in the ignored `data/enc/crossband/`):
+Regenerate (real charts are in the ignored `data/enc/crossband/`; add `--only bays|corridors|reaches` for one mechanism):
 
 ```sh
 cmake -B build/rel119 -S . -G Ninja -DCMAKE_BUILD_TYPE=Release -DLEADLINE_BUILD_LABS=ON

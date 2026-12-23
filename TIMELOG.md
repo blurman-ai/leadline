@@ -839,3 +839,17 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
   no coastline and hid this.
 - Main takeaway in plain words: finding places that look like bays is easy; the hard part is what to leave out, and the
   river between two separate coasts is still missing.
+
+## 2026-12-23 — #119 reaches between two coasts, weak bays, review fixes
+
+- Time: about 1 h 10 min wall time (Claude Opus 5.6, 16:35-17:45 MSK), including the fixes for Savant's review of 90747b8.
+- Iterations: red tests from constructed scenes → reaches on a shore-only triangulation → false reach in a notch of the
+  chart limits on NO3B1208 → a fix that lost real rivers on two charts → a second rule for charted coast → weak class for
+  bays → review: median link replaced by the chart extent, piers and attached land reported instead of dropping the bay.
+- What was done: the two gaps named by the author, seven review findings, sensitivity runs on 27 charts, an independent
+  check of the exports, a test with every link of 15 charts split into three.
+- Where stuck / unexpected: the earlier detector found 2.6 times as many bays when the same charts were digitized three
+  times as densely. Its own tests could not show this, because all scenes had links of similar length. The first pier fix
+  worked only when the coast was listed before the pier.
+- Main takeaway in plain words: test the same shape drawn in several ways; a threshold tied to the drawing and not to the
+  shape looks fine on every single chart.

@@ -4096,3 +4096,32 @@ alternative). Even-odd and winding containment: de Berg et al., *Computational G
 
 **Rollback condition.** If #118 cannot use these compartments, or the false positives listed in the #119 ticket cannot be
 separated without per-chart constants, replace the headland-pair mechanism.
+
+## 2026-12-23 — Reaches between shores, a weak class for bends, one length scale (#119)
+
+**Decision.** (1) Rivers and straits are runs of triangles in a constrained Delaunay triangulation of the shore vertices
+alone. Runs end at branches, so a branching river is several reaches that meet. (2) A bay whose shore turns by less than
+90 degrees between its mouth ends is `Weak`. It stays in the output. (3) All lengths are multiples of 1/1000 of the charted
+extent and no longer of the median link. (4) Land and piers inside a compartment are reported and never remove it.
+
+**Why.** (1) A free edge of that triangulation is a line of sight between two shores, so banks, islands and width come from
+chart vertices without a constructed boundary. (2) 90 degrees is where the two shores stop facing each other; the opening
+of a reach is bounded by the same angle. (3) The median link made the same bay appear or vanish with the digitizing
+density. (4) Piers are common in harbours.
+
+**Rejected.** A depth to width limit for bays: a flat arc and a steep-sided bay can share the ratio. The semicircle test:
+it makes the author's target scene weak, and more than half of all bays. Deleting weak bays: the border is a choice, not
+a gap in the data. Medial axis pruning by separation angle at triangle circumcentres: it depends on the spacing of the
+bank vertices. Banks found as different coast chains: both banks of the AU5HIN01 river are one chain. Depth areas as the
+only proof of water: some cells chart rivers without them. Mean link or mean curvature radius as the length unit: a
+chart with one sparse bay loses that bay. All ratios and their sensitivity on 27 charts are in the ticket.
+
+**Public source.** Prasad (1997), *Morphological analysis of shapes*, CNLS Newsletter 139 (sleeve, junction and terminal
+triangles; known through Prasad 2005); Lewandowicz & Flisek (2020), BPSplit; McAllister & Snoeyink (2000), opposite banks
+and width; Swirad & Rees (2015), headlands; Witkin (1983), *Scale-space filtering*, IJCAI, 1019-1022 (coarse-to-fine
+tracking); UNCLOS (1982) Art. 10(2), semicircle test; Foskey, Lin & Manocha (2003), DOI 10.1145/781606.781623, separation
+angle (abstract and search summary only). The 90 degree limits, the ratio 3 and the ratio 0.5 are our own choices.
+
+**Rollback condition.** If #118 cannot draw axes from these reaches, or the author finds real bays in the weak class that
+must not be skipped, revisit (1) or (2). If charts cut to very different extents give unusable detail sizes, take the
+compilation scale from the cell instead of the extent.
