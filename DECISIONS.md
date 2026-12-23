@@ -4076,3 +4076,33 @@ to the publisher PDF text, correcting the older refs note.
 **Rollback / boundary.** This entry creates no product default and no surface-guidance promotion. If a future
 implementation labels geometry-only sections as observed evidence or assigns depth directly along such an
 axis, that violates this decision and must be rolled back.
+
+## 2026-12-23 — #251: one landform object record instead of four parallel bank/pit detectors (agent)
+
+**Decision.** Bank/pit/deep detection is consolidated into `src/geomorph/landform_objects.*`. One
+`LandformObject` per support region carries kind, evidence class, state, support faces, ring, extremum
+anchor, reference level, amplitude bounds, wall flag, confidence and provenance ids. Evidence is ordered
+`SourceExtremum` > `ClosedContourContainment` > `PartialContourOrFlatPocket` > `GeometryOnly` >
+`Insufficient`. Only a visible chart sounding can set an extremum; ring containment without one stays a
+candidate with a bounded, never invented, amplitude. Wall-adjacent pockets are `Suppressed` unless an
+independent sounding anchors them. DEPARE is recorded as a proposal only. No product surface consumes
+the records yet.
+
+**Why.** `detectFlatFeatures`, `detectBankLifts`, `floodFlatClass`, closed loops and the merge tree each
+answered a different part of the same question with no common record, no provenance and contradictory
+sign rules. The consolidation keeps every mechanism but makes its evidence explicit, so a geometry-only
+candidate cannot masquerade as a measured extremum.
+
+**Public source.** Edelsbrunner, Letscher & Zomorodian (2002), *Topological persistence and
+simplification*, Discrete Comput. Geom. 28:511-533 (merge-tree persistence as an amplitude bound);
+Kweon & Kanade (1994), *Extracting topographic terrain features from elevation maps*, CVGIP 59(2):171-182,
+and Hu, Liu & Wu (2024), *Detection of terrain feature points from DEMs using contour context*,
+Geocarto Int. 39(1):2351904 (peaks/pits as closed-contour containment); Calder & Mayer (2003), CUBE,
+and IHO S-44 (shoal-bias extremum selection); IHO S-4 §B-410 (least depth over banks and sills must be
+shown); Dyer, Kastrisios & De Floriani (2024), *Chart features, data quality, and scale in cartographic
+sounding selection*, Geo-spatial Inf. Sci. 27(5):1542-1567 (least-depth / shoal / deep taxonomy);
+IHO S-57 object catalogue (DEPARE is a depth area, not a landform).
+
+**Rollback / boundary.** The module is not wired into the product, so rollback is removing its CMake
+entries. Promoting a record into surface guidance or calling a geometry-only candidate confirmed
+requires a new dated decision, blind hold-out evidence and the #161 procedure.

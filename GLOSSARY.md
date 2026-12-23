@@ -138,6 +138,20 @@ CLAUDE.md §1). Expands as new concepts emerge.
   line), bank → shallowest (safety). Mirror operations. *Calder & Mayer 2003; IHO S-44.*
 - **Curvature morphometry** — detecting ridges/banks by surface curvature. *Wood 1996 (morphometry thesis).*
 - **Drainage enforcement** — "burning" thalwegs for flow connectivity. *Hutchinson ANUDEM (from public description).*
+- **Landform object (bank/pit record)** — one consolidated record per support region: kind, evidence class,
+  state, region/ring, extremum anchor if measured, amplitude bounds, confidence and provenance ids. It
+  replaces scattered per-face labels; a geometry-only candidate and a measured extremum are different
+  evidence classes in the same record. *Project term (#251); merge-tree persistence after
+  Edelsbrunner-Letscher-Zomorodian 2002.*
+- **Extremum anchor** — a visible chart sounding on the correct side of the reference level that fixes a
+  bank/pit extremum (shallowest for a bank, deepest for a pit, shoal bias). Without it the object has no
+  amplitude and no target depth. *Calder & Mayer 2003; IHO S-44; IHO S-4 §B-410.*
+- **Closed-contour containment** — a closed isobath ring encloses the region. Strong shape evidence for
+  an extremum topology, but by itself it proves neither the sign nor the interior depth. *Kweon & Kanade
+  1994; Hu, Liu & Wu 2024.*
+- **Wall-tainted pocket** — flat pocket whose bounding environment is severed by a quay/coastline wall, so
+  its bank/pit verdict is the wall's depth step rather than a navigable landform. Suppressed unless an
+  independent sounding anchors it. *Project term (#251, after `wallTaintedPits`).*
 
 ## Insertion scheduler (task 153)
 

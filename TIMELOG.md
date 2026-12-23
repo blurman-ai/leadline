@@ -825,3 +825,28 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - Main takeaway: the literature supports skeleton/centreline geometry without depths, but only as a
   provenance-bearing shape hypothesis. Bay/compartment detection and endpoint semantics are prerequisites;
   depth use must remain a separately measured insertion-relaxation question.
+
+## 2026-12-23 — #251 bank/pit/deep object records consolidated
+
+- Time: ~3 h in one continuation, one agent.
+- Iterations: audited the four detection paths → first object model → fixture failures exposed two
+  defects (nest walk used the parent's relation instead of the leaf's; flat-pocket fixture had no
+  constrained rim) → merge-tree standalone branches produced ring-bracket artifacts, fixed by rejecting
+  boundary-touching cores → moved ring scenes into shared chart fixtures → split functions over the
+  project limits → gate render.
+- What was done: added `src/geomorph/landform_objects.{h,cpp}` consolidating flat-pocket verdicts,
+  closed-ring containment/nesting, visible shoal-bias extremum soundings and merge-tree persistence into
+  one provenance-bearing record with explicit evidence/state and bounded amplitude. Added the
+  region-level `visibleExtremumSoundings` in `bank_pit.*` without changing the existing lift path.
+  Added `tools/landform_object_probe.cpp`, `tools/plot_landform_objects.py`, a `251` target in
+  `scripts/regen_gates.sh`, `tests/landform_objects_test.cpp` and shared ring fixtures.
+- Where stuck/unexpected: `detectFlatFeatures` and `floodFlatClass` disagree on a flat triangle whose
+  rim is not constrained; the pocket path is the one with object semantics, so the fixture now encodes a
+  constrained rim. Merge-tree branches on coarse ring brackets looked like real extrema until the
+  boundary-touch test removed them (nested rings went from 3 objects to 1). The real-chart fixture has
+  91 flat faces but only 3 pockets, and none of its 7 objects comes from `detectBankLifts` — the old lift
+  path sees none of them, which is the consolidation's reason to exist.
+- Main takeaway: bank/pit detection was never one detector but four partial views with different sign
+  rules. Keeping the evidence class and provenance in one record is what stops a flat pocket or a merge
+  branch from masquerading as a measured extremum; the measured anchor remains only the visible
+  shoal-bias sounding.
