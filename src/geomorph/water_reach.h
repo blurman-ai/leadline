@@ -54,7 +54,7 @@ struct WaterReachRules
   double minForkWidthRatio = 0.5;
   double minElongation = 1.2;
   double minLengthM = 0.0;
-  double smallestIslandM = 0.0; // first step of the island scale series
+  double smallestIslandM = 0.0; // first step of the island scale series; 0 reads the shore with all islands only
 };
 
 struct WaterReachSet

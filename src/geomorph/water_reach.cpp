@@ -15,6 +15,7 @@
 
 #include "geomorph/ring_topology.h"
 #include "geomorph/water_junction.h"
+#include "predicates.h"
 
 namespace leadline
 {
@@ -77,22 +78,99 @@ double triangleArea(const ChannelGraph &g, int face)
 
 bool flagged(const std::vector<char> &flags, int he) { return he >= 0 && flags[static_cast<std::size_t>(he)] != 0; }
 
+bool isShoreless(const WaterMesh &mesh, int he) { return !mesh.isShore(he) && mesh.at(he).twin >= 0; }
+
+// The four corners on the two sides of a free side lie on one circle: the other diagonal would do as well.
+bool isTie(const WaterMesh &mesh, int he)
+{
+  if (!isShoreless(mesh, he))
+  {
+    return false;
+  }
+  const int twin = mesh.at(he).twin;
+  const Point a = mesh.origin(he), b = mesh.origin(mesh.at(he).next), c = mesh.origin(mesh.at(mesh.at(he).next).next);
+  return inCircle(a, b, c, mesh.origin(mesh.at(mesh.at(twin).next).next)) == 0;
+}
+
+// The triangles that share one empty circle with `face`. Which diagonals divide such a cell depends on the order of
+// the vertices, so what is decided about one of its triangles must hold for the cell.
+std::vector<int> cellOf(const WaterMesh &mesh, int face)
+{
+  std::vector<int> cell{face};
+  for (std::size_t k = 0; k < cell.size(); ++k)
+  {
+    for (int he = 3 * cell[k]; he < 3 * cell[k] + 3; ++he)
+    {
+      if (isTie(mesh, he) && std::find(cell.begin(), cell.end(), mesh.at(he).twin / 3) == cell.end())
+      {
+        cell.push_back(mesh.at(he).twin / 3);
+      }
+    }
+  }
+  return cell;
+}
+
+// Of the sides of `cell`: those that open to the water around it, or the diagonals inside.
+std::vector<int> cellSides(const ChannelGraph &g, const std::vector<int> &cell, bool inside)
+{
+  std::vector<int> out;
+  for (const int face : cell)
+  {
+    for (int he = 3 * face; he < 3 * face + 3; ++he)
+    {
+      const bool within =
+          isShoreless(*g.mesh, he) && std::find(cell.begin(), cell.end(), g.mesh->at(he).twin / 3) != cell.end();
+      if (within == inside && (inside || flagged(g.open, he)))
+      {
+        out.push_back(he);
+      }
+    }
+  }
+  return out;
+}
+
+// Behind side `he` of a triangle lies `target`, a side of the same cell, with only diagonals of the cell between.
+bool leadsTo(const WaterMesh &mesh, int he, int target)
+{
+  if (he == target || !isTie(mesh, he))
+  {
+    return he == target;
+  }
+  const int next = mesh.at(mesh.at(he).twin).next;
+  return leadsTo(mesh, next, target) || leadsTo(mesh, mesh.at(next).next, target);
+}
+
+bool opensToThreeSides(const ChannelGraph &g, int face)
+{
+  return flagged(g.open, 3 * face) && flagged(g.open, 3 * face + 1) && flagged(g.open, 3 * face + 2);
+}
+
 // A triangle that opens to three sides is a branching point. A side much narrower than the other two is a
-// side mouth: the main channel passes it. Otherwise the channel ends here on all three sides.
+// side mouth: the main channel passes it. Otherwise the channel ends here on all sides of the cell.
 void cutJunction(const ChannelGraph &g, const WaterReachRules &rules, int face, std::vector<char> &cut)
 {
-  std::array<int, 3> side{3 * face, 3 * face + 1, 3 * face + 2};
-  if (!std::all_of(side.begin(), side.end(), [&](int he) { return flagged(g.open, he); }))
+  if (!opensToThreeSides(g, face))
   {
     return;
   }
+  const std::vector<int> cell = cellOf(*g.mesh, face);
+  std::vector<int> side = cellSides(g, cell, false);
   std::sort(side.begin(), side.end(),
             [&](int a, int b) { return std::make_pair(sideLength(g, a), a) < std::make_pair(sideLength(g, b), b); });
-  const bool passes = sideLength(g, side[0]) < rules.minForkWidthRatio * sideLength(g, side[1]);
-  for (std::size_t k = 0; k < (passes ? 1U : 3U); ++k)
+  const bool passes = side.size() == 3 && sideLength(g, side[0]) < rules.minForkWidthRatio * sideLength(g, side[1]);
+  if (passes)
   {
-    cut[static_cast<std::size_t>(side[k])] = 1;
+    const int narrowest = side[0];
+    side = {3 * face, 3 * face + 1, 3 * face + 2};
+    side.erase(std::remove_if(side.begin(), side.end(), [&](int he) { return !leadsTo(*g.mesh, he, narrowest); }),
+               side.end());
   }
+  else
+  {
+    const std::vector<int> diagonals = cellSides(g, cell, true);
+    side.insert(side.end(), diagonals.begin(), diagonals.end());
+  }
+  std::for_each(side.begin(), side.end(), [&](int he) { cut[static_cast<std::size_t>(he)] = 1; });
 }
 
 ChannelGraph buildGraph(const WaterMesh &mesh, const GridMetric &metric, const WaterReachRules &rules)
@@ -1131,10 +1209,10 @@ WaterReachSet findWaterReaches(const std::vector<ShoreEdge> &shore, const GridMe
   std::size_t previous = 0;
   double scale = 0.0;
   // The first scale above the largest island keeps only shores that are not islands.
-  for (bool more = rules.smallestIslandM > 0.0; more; scale = scale > 0.0 ? 2.0 * scale : rules.smallestIslandM)
+  for (bool more = true; more; scale = scale > 0.0 ? 2.0 * scale : rules.smallestIslandM)
   {
     const ShoreAtScale kept = shoreAtScale(shore, size, scale);
-    more = scale <= largest && kept.edges.size() >= 3;
+    more = rules.smallestIslandM > 0.0 && scale <= largest && kept.edges.size() >= 3;
     if (kept.edges.size() >= 3 && kept.edges.size() != previous)
     {
       scales.push_back(searchScale(search, kept, islands, out));

@@ -9,6 +9,7 @@
 #include "compartment_checks.h"
 #include "geomorph/embayment.h"
 #include "geomorph/ring_topology.h"
+#include "geomorph/water_reach.h"
 #include "test_harness.h"
 
 using namespace leadline;
@@ -542,9 +543,103 @@ LL_TEST(water_reach_gate_scene_has_a_river_with_an_island_and_two_arms)
   {
     CHECK(c.mechanism == CompartmentMechanism::OppositeShores);
     CHECK(c.parent >= 0 || c.adjacent.size() == 2);
-    CHECK(c.parent < 0 || (c.parent == river->id && c.adjacent.size() == 1));
+    // The passages have the two sides of the island as banks; what lies off its square ends belongs to the junctions.
+    CHECK(c.parent < 0 || (c.parent == river->id && c.adjacent.empty()));
+    const auto meetsHere = [&](const WaterJunction &j)
+    { return std::any_of(j.ends.begin(), j.ends.end(), [&](const JunctionEnd &e) { return e.compartment == c.id; }); };
+    CHECK(c.parent < 0 || std::count_if(set.junctions.begin(), set.junctions.end(), meetsHere) == 2);
     CHECK(c.holes.empty() || c.id == river->id);
   }
+}
+
+// Half of the symmetries of the grid; with `flip` the other half.
+Point turned(Point p, int quarters, bool flip)
+{
+  Point out{flip ? -p.x : p.x, p.y};
+  for (int k = 0; k < quarters; ++k)
+  {
+    out = {-out.y, out.x};
+  }
+  return out;
+}
+
+SparseChart turnedChart(SparseChart chart, int quarters, bool flip)
+{
+  for (Wall &w : chart.walls)
+  {
+    std::transform(w.line.begin(), w.line.end(), w.line.begin(), [&](Point p) { return turned(p, quarters, flip); });
+  }
+  for (LandArea &l : chart.land)
+  {
+    std::transform(l.boundary.begin(), l.boundary.end(), l.boundary.begin(),
+                   [&](const Segment &s) { return Segment{turned(s.a, quarters, flip), turned(s.b, quarters, flip)}; });
+  }
+  return chart;
+}
+
+LL_TEST(water_reach_blunt_island_splits_the_river_the_same_way_however_the_chart_is_turned)
+{
+  // The square end of the island and the two bank vertices abreast of it lie on one circle, so the triangulation may
+  // draw either diagonal there. Neither passage may gain the triangle behind that diagonal.
+  const SparseChart chart =
+      readChart(std::string(LEADLINE_FIXTURES_DIR) + "/synthetic/regions/river_island_fork.chart");
+  for (int k = 0; k < 8; ++k)
+  {
+    const bool flip = k >= 4;
+    const WaterCompartmentSet set = detectChecked(turnedChart(chart, k % 4, flip));
+    const WaterCompartment *north = reachAt(set, turned({650, 1060}, k % 4, flip));
+    const WaterCompartment *south = reachAt(set, turned({650, 940}, k % 4, flip));
+    REQUIRE(north != nullptr && south != nullptr && north != south);
+    CHECK(std::abs(north->lengthM - south->lengthM) < 1e-6);
+    CHECK(std::abs(north->widthM - 70.0) < 1e-6 && std::abs(south->widthM - 70.0) < 1e-6);
+    CHECK(set.compartments.size() == 5 && set.junctions.size() == 3);
+  }
+}
+
+LL_TEST(water_reach_creek_at_a_tie_is_a_side_mouth_however_the_chart_is_turned)
+{
+  // A creek 40 wide leaves a river 200 wide. Its corners and two vertices of the bank opposite lie on one circle.
+  SparseChart chart;
+  std::vector<Point> north = polyline({{0, 100}, {980, 100}}, 49);
+  const std::vector<Point> creek = polyline({{980, 100}, {980, 700}, {1020, 700}, {1020, 100}}, 40);
+  const std::vector<Point> rest = polyline({{1020, 100}, {2000, 100}}, 49);
+  north.insert(north.end(), creek.begin() + 1, creek.end());
+  north.insert(north.end(), rest.begin() + 1, rest.end());
+  addCoast(chart, north, kFar);
+  addCoast(chart, {{0, -100}, {500, -100}, {980, -100}, {1020, -100}, {1500, -100}, {2000, -100}}, -kFar);
+  std::vector<double> lengths;
+  for (int k = 0; k < 8; ++k)
+  {
+    const bool flip = k >= 4;
+    const WaterCompartmentSet set = detectChecked(turnedChart(chart, k % 4, flip));
+    const WaterCompartment *river = reachAt(set, turned({500, 0}, k % 4, flip));
+    REQUIRE(river != nullptr);
+    CHECK(river == reachAt(set, turned({1500, 0}, k % 4, flip)));
+    lengths.push_back(river->lengthM);
+    CHECK(lengths.back() > 1800.0 && std::abs(lengths.back() - lengths.front()) < 1e-6);
+    CHECK(reachAt(set, turned({1000, 500}, k % 4, flip)) != nullptr);
+  }
+}
+
+LL_TEST(water_reach_default_rules_read_the_shore_with_all_islands)
+{
+  // Without a first island scale there is one reading, of the shore as charted: two passages beside the island.
+  std::vector<ShoreEdge> shore;
+  const auto addRing = [&](const std::vector<Point> &ring, int land)
+  {
+    for (std::size_t i = 0; i < ring.size(); ++i)
+    {
+      shore.push_back({ring[i], ring[(i + 1) % ring.size()], true, land});
+    }
+  };
+  addRing({{0, 300}, {1000, 300}, {2000, 300}, {3000, 300}, {3000, 900}, {0, 900}}, 0);
+  addRing({{0, -900}, {3000, -900}, {3000, -300}, {2000, -300}, {1000, -300}, {0, -300}}, 1);
+  const ChartQueries anywhere{[](Point, Point) { return true; }, [](Point, Point, Point) { return true; }};
+  CHECK(findWaterReaches(shore, {}, {}, anywhere).reaches.size() == 1);
+  addRing({{1000, -50}, {2000, -50}, {2000, 50}, {1000, 50}}, 2);
+  const WaterReachSet beside = findWaterReaches(shore, {}, {}, anywhere);
+  CHECK(std::count_if(beside.reaches.begin(), beside.reaches.end(),
+                      [](const WaterReach &r) { return r.minWidthM == 250.0; }) == 2);
 }
 
 LL_TEST(water_reach_open_end_crosses_the_channel)
