@@ -659,7 +659,7 @@ void searchScale(const Search &search, const ShoreAtScale &shore, WaterReachSet 
 } // namespace
 
 // An island narrows a strait and at the same time lies in it. Both readings come from one scale series:
-// islands below 2, 4, 8... links are left out in turn, and what was left out is a hole of the wider reach.
+// islands below 1, 2, 4... details are left out in turn, and what was left out is a hole of the wider reach.
 WaterReachSet findWaterReaches(const std::vector<ShoreEdge> &shore, const GridMetric &metric,
                                const WaterReachRules &rules, const ChartQueries &chart)
 {
@@ -671,7 +671,7 @@ WaterReachSet findWaterReaches(const std::vector<ShoreEdge> &shore, const GridMe
   std::size_t previous = 0;
   double scale = 0.0;
   // The first scale above the largest island keeps only shores that are not islands.
-  for (bool more = rules.spacingM > 0.0; more; scale = scale > 0.0 ? 2.0 * scale : 2.0 * rules.spacingM)
+  for (bool more = rules.smallestIslandM > 0.0; more; scale = scale > 0.0 ? 2.0 * scale : rules.smallestIslandM)
   {
     const ShoreAtScale kept = shoreAtScale(shore, size, scale);
     more = scale <= largest && kept.edges.size() >= 3;

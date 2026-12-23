@@ -143,16 +143,18 @@ struct WaterCompartment
   std::vector<CompartmentBank> banks; // corridors: the two opposite banks; empty for bays
 };
 
-// Dimensionless ratios and angles only; every length is a multiple of the chart's median link spacing.
+// Dimensionless ratios and angles only. The one length scale is the *detail*, a fixed fraction of the charted
+// extent: about one millimetre on a chart sheet one metre wide. It does not depend on how densely the lines are
+// digitized, and neither does the result.
 struct WaterCompartmentParams
 {
-  double turnWindowLinks = 4.0;
+  double detailsPerExtent = 1000.0;
   double minHeadlandTurnDeg = 15.0;
-  double minIndentDepthLinks = 2.0;
+  double minIndentDepthDetails = 1.0;
   double minIndentDepthFrac = 0.08;
   double nestedWidthRatio = 1.8;
   double maxOppositeBulgeFrac = 0.35;
-  double minCorridorLengthLinks = 8.0;
+  double minCorridorLengthDetails = 4.0;
   double minPocketElongation = 1.2;
   double minCorridorElongation = 2.5;
   double minShoreTurnDeg = 90.0;  // below it the two shores of a bay face the sea, not each other

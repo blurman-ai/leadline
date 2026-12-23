@@ -346,12 +346,19 @@ LL_TEST(water_reach_gate_scene_has_a_river_with_an_island_and_two_arms)
   const SparseChart chart =
       readChart(std::string(LEADLINE_FIXTURES_DIR) + "/synthetic/regions/river_island_fork.chart");
   const WaterCompartmentSet set = detectChecked(chart);
-  REQUIRE(set.compartments.size() == 3);
+  // The river, its two arms, and the two passages beside the island inside the river.
+  REQUIRE(set.compartments.size() == 5);
+  const auto river = std::find_if(set.compartments.begin(), set.compartments.end(),
+                                  [](const WaterCompartment &c) { return covers(c, {200, 1000}); });
+  REQUIRE(river != set.compartments.end());
+  CHECK(river->holes.size() == 1);
+  CHECK(river->children.size() == 2);
   for (const WaterCompartment &c : set.compartments)
   {
     CHECK(c.mechanism == CompartmentMechanism::OppositeShores);
-    CHECK(c.adjacent.size() == 2);
-    CHECK(c.holes.size() == (covers(c, {200, 1000}) ? 1U : 0U));
+    CHECK(c.parent >= 0 || c.adjacent.size() == 2);
+    CHECK(c.parent < 0 || (c.parent == river->id && c.adjacent.size() == 1));
+    CHECK(c.holes.empty() || c.id == river->id);
   }
 }
 

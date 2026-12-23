@@ -17,6 +17,7 @@
 
 #include "chart_quantizer.h"
 #include "contour_generalize.h"
+#include "geomorph/coast_headlands.h"
 #include "geomorph/ring_topology.h"
 #include "geomorph/water_reach.h"
 #include "land_mask.h"
@@ -83,9 +84,9 @@ struct CoastCand
   double width = 0.0;
   double depth = 0.0;
   double area = 0.0;
-  double score = 0.0;
   double confidence = 0.0;
   double shoreTurnDeg = 0.0;
+  bool marked = false;
   bool certain = false;
   std::vector<Point> ring;
   std::vector<EdgeRef> refs;
@@ -116,7 +117,8 @@ struct DetectionContext
 {
   const SparseChart *chart = nullptr;
   const Quantizer *q = nullptr;
-  double spacing = 0.0;
+  double spacing = 0.0; // median link; only for the search of depth evidence, never for a shape
+  double detail = 0.0;  // smallest shape that counts: a fixed fraction of the chart extent
   const HardLines *hard = nullptr;
   const WaterCompartmentParams *params = nullptr;
   const LandQuery *land = nullptr;
@@ -333,6 +335,50 @@ double measureSpacingM(const SparseChart &chart, const Quantizer &q)
   return medianOf(std::move(lengths));
 }
 
+// Every edge and sounding of the chart; soundings as edges of no length.
+std::vector<Segment> chartedEdges(const SparseChart &chart)
+{
+  std::vector<Segment> out;
+  const auto add = [&](const std::vector<Segment> &segs) { out.insert(out.end(), segs.begin(), segs.end()); };
+  for (const Wall &wall : chart.walls)
+  {
+    std::transform(wall.line.begin(), wall.line.end(), std::back_inserter(out), [](Point p) { return Segment{p, p}; });
+  }
+  for (const Contour &contour : chart.contours)
+  {
+    add(contour.segments);
+  }
+  for (const LandArea &land : chart.land)
+  {
+    add(land.boundary);
+  }
+  for (const DeparePolygon &area : chart.depare)
+  {
+    add(area.boundary);
+  }
+  std::transform(chart.soundings.begin(), chart.soundings.end(), std::back_inserter(out),
+                 [](const Sounding &s) { return Segment{s.pos, s.pos}; });
+  return out;
+}
+
+// Side of the square with the diagonal of the charted extent. Unlike a link length it does not change when the
+// same shapes are digitized with more or fewer vertices.
+double chartExtentM(const SparseChart &chart, const Quantizer &q)
+{
+  const std::vector<Segment> edges = chartedEdges(chart);
+  if (edges.empty())
+  {
+    return 0.0;
+  }
+  GridBox box = boxOf(edges.front().a, edges.front().b);
+  for (const Segment &s : edges)
+  {
+    const GridBox own = boxOf(s.a, s.b);
+    box = {std::min(box.x0, own.x0), std::min(box.y0, own.y0), std::max(box.x1, own.x1), std::max(box.y1, own.y1)};
+  }
+  return worldDist(q, {box.x0, box.y0}, {box.x1, box.y1}) / std::sqrt(2.0);
+}
+
 std::vector<double> cumulativeLengths(const FeatureLine &line, const Quantizer &q)
 {
   std::vector<double> arc(line.pts.size(), 0.0);
@@ -371,8 +417,10 @@ bool nearWaterEvidence(const SparseChart &chart, const Quantizer &q, Point p, do
   return false;
 }
 
-int probeSide(const DetectionContext &ctx, Point base, double nx, double ny, double offsetM)
+// With charted land the side is read right beside the link, however long the links are.
+int probeSide(const DetectionContext &ctx, Point base, double nx, double ny, double linkM)
 {
+  const double offsetM = ctx.chart->land.empty() ? ctx.spacing : std::min(ctx.spacing, 0.5 * linkM);
   const double wx = ctx.q->toWorldX(base.x) + nx * offsetM;
   const double wy = ctx.q->toWorldY(base.y) + ny * offsetM;
   const Point probe = ctx.q->toGrid(wx, wy);
@@ -396,7 +444,7 @@ struct CoastChainWork
   FeatureLine line;
   int chain = -1;
   SideInference side;
-  std::vector<int> headlands;
+  std::vector<HeadlandLevel> headlands;
   bool simple = false;
 };
 
@@ -445,100 +493,13 @@ SideInference inferWaterSide(const DetectionContext &ctx, const FeatureLine &lin
     }
     const Point mid{(line.pts[static_cast<std::size_t>(k)].x + line.pts[static_cast<std::size_t>(k + 1)].x) / 2,
                     (line.pts[static_cast<std::size_t>(k)].y + line.pts[static_cast<std::size_t>(k + 1)].y) / 2};
-    const int left = probeSide(ctx, mid, -dy / len, dx / len, ctx.spacing);
-    const int right = probeSide(ctx, mid, dy / len, -dx / len, ctx.spacing);
+    const int left = probeSide(ctx, mid, -dy / len, dx / len, len);
+    const int right = probeSide(ctx, mid, dy / len, -dx / len, len);
     out.score += left - right;
     ++out.samples;
   }
   out.waterLeft = out.score > 0;
   out.certain = out.samples > 0 && std::abs(out.score) * 2 >= out.samples;
-  return out;
-}
-
-// Vertex reached by walking windowM of arc from i. A closed chain wraps over its repeated seam vertex.
-std::size_t vertexAtArc(const FeatureLine &line, const Quantizer &q, std::size_t i, double windowM, bool forward)
-{
-  const std::size_t last = line.pts.size() - 1;
-  double walked = 0.0;
-  std::size_t at = i;
-  for (std::size_t steps = 0; steps < last && walked < windowM; ++steps)
-  {
-    const std::size_t edge = forward ? last : 0;
-    if (at == edge)
-    {
-      if (!line.closed)
-      {
-        break;
-      }
-      at = last - edge;
-    }
-    const std::size_t next = forward ? at + 1 : at - 1;
-    walked += worldDist(q, line.pts[at], line.pts[next]);
-    at = next;
-  }
-  return at;
-}
-
-std::vector<double> turnAngles(const DetectionContext &ctx, const FeatureLine &line, double windowM)
-{
-  std::vector<double> turns(line.pts.size(), 0.0);
-  const std::size_t skip = line.closed ? 0 : 1;
-  for (std::size_t i = skip; i + skip < line.pts.size(); ++i)
-  {
-    const Point back = line.pts[vertexAtArc(line, *ctx.q, i, windowM, false)];
-    const Point fwd = line.pts[vertexAtArc(line, *ctx.q, i, windowM, true)];
-    const auto [ax, ay] = worldDelta(*ctx.q, back, line.pts[i]);
-    const auto [bx, by] = worldDelta(*ctx.q, line.pts[i], fwd);
-    turns[i] = std::atan2(ax * by - ay * bx, ax * bx + ay * by) * kRadToDeg;
-  }
-  return turns;
-}
-
-// The smoothed turn answers whether there is a headland, but its peak can drift along a coast that keeps
-// bending. The sharpest seaward vertex inside the same window places the mouth end on the corner itself.
-int sharpestVertex(const std::vector<double> &linkTurns, const std::vector<double> &arc, std::size_t apex,
-                   double windowM)
-{
-  std::size_t best = apex;
-  for (std::size_t k = apex; k > 0 && arc[apex] - arc[k - 1] <= windowM; --k)
-  {
-    best = linkTurns[k - 1] < linkTurns[best] ? k - 1 : best;
-  }
-  for (std::size_t k = apex + 1; k < arc.size() && arc[k] - arc[apex] <= windowM; ++k)
-  {
-    best = linkTurns[k] < linkTurns[best] ? k : best;
-  }
-  return static_cast<int>(best);
-}
-
-// Headlands are extrema of the smoothed seaward turn over the same arc window on each side (local
-// maxima over a bounded neighbourhood, Swirad & Rees 2015). The apex itself, not the edge of the
-// smoothed response, becomes the mouth end. Equal turns resolve to the first vertex along the chain.
-std::vector<int> findHeadlands(const DetectionContext &ctx, const FeatureLine &line)
-{
-  const double windowM = ctx.params->turnWindowLinks * ctx.spacing;
-  const std::vector<double> arc = cumulativeLengths(line, *ctx.q);
-  const std::vector<double> turns = turnAngles(ctx, line, windowM);
-  const std::vector<double> linkTurns = turnAngles(ctx, line, std::numeric_limits<double>::min());
-  std::vector<int> out;
-  for (std::size_t i = 0; i < turns.size(); ++i)
-  {
-    bool apex = turns[i] <= -ctx.params->minHeadlandTurnDeg;
-    for (std::size_t k = i; apex && k > 0 && arc[i] - arc[k - 1] <= windowM; --k)
-    {
-      apex = turns[k - 1] > turns[i];
-    }
-    for (std::size_t k = i + 1; apex && k < turns.size() && arc[k] - arc[i] <= windowM; ++k)
-    {
-      apex = turns[k] >= turns[i];
-    }
-    if (apex)
-    {
-      out.push_back(sharpestVertex(linkTurns, arc, i, windowM));
-    }
-  }
-  std::sort(out.begin(), out.end());
-  out.erase(std::unique(out.begin(), out.end()), out.end());
   return out;
 }
 
@@ -635,7 +596,8 @@ IndentStats measureIndent(const FeatureLine &line, const Quantizer &q, int start
 }
 
 // Intervals of one chain are disjoint (sharing at most a headland), nested, or partially overlapping.
-// A partial overlap would give one piece of water two owners, so the lower-scored candidate goes.
+// A partial overlap would give one piece of water two owners. A marked bay goes before a mere bend and a larger
+// one before a smaller, so that a bend of the open coast never displaces a bay beside or inside it.
 // Nested candidates survive only as a separate scale: their mouth widths must differ by a ratio.
 bool compatibleIntervals(const CoastCand &a, const CoastCand &b, double nestedWidthRatio)
 {
@@ -677,11 +639,8 @@ std::vector<CoastCand> selectCoastCandidates(std::vector<CoastCand> candidates, 
   std::sort(candidates.begin(), candidates.end(),
             [](const CoastCand &a, const CoastCand &b)
             {
-              if (a.score != b.score)
-              {
-                return a.score > b.score;
-              }
-              return std::tie(a.chain, a.start, a.end) < std::tie(b.chain, b.start, b.end);
+              return std::make_tuple(!a.marked, -a.area, a.chain, a.start, a.end) <
+                     std::make_tuple(!b.marked, -b.area, b.chain, b.start, b.end);
             });
   std::vector<CoastCand> kept;
   for (const CoastCand &cand : candidates)
@@ -703,7 +662,7 @@ std::vector<CoastCand> selectCoastCandidates(std::vector<CoastCand> candidates, 
 bool indentationPasses(const DetectionContext &ctx, const IndentStats &st)
 {
   const double minDepth =
-      std::max(ctx.params->minIndentDepthLinks * ctx.spacing, ctx.params->minIndentDepthFrac * st.width);
+      std::max(ctx.params->minIndentDepthDetails * ctx.detail, ctx.params->minIndentDepthFrac * st.width);
   return !st.heads.empty() && st.depth >= minDepth && st.opposite <= ctx.params->maxOppositeBulgeFrac * st.depth;
 }
 
@@ -768,7 +727,7 @@ bool evaluateCoastPair(const DetectionContext &ctx, const CoastChainWork &work, 
     return false;
   }
   out.area = ringAreaM2(*ctx.q, out.ring);
-  out.score = out.area / std::max(1e-9, ctx.spacing * ctx.spacing);
+  out.marked = st.shoreTurnDeg >= ctx.params->minShoreTurnDeg;
   out.confidence = coastConfidence(st, out.certain);
   return true;
 }
@@ -854,7 +813,7 @@ WaterCompartment compartmentFromCoast(const DetectionContext &ctx, const Feature
   out.elongation = out.widthM > 0.0 ? out.lengthM / out.widthM : 0.0;
   out.confidence = cand.confidence;
   out.shoreTurnDeg = cand.shoreTurnDeg;
-  out.strength = strengthOf(cand.shoreTurnDeg >= ctx.params->minShoreTurnDeg);
+  out.strength = strengthOf(cand.marked);
   return out;
 }
 
@@ -936,9 +895,9 @@ bool basicCorridorPair(const Quantizer &q, const FeatureLine &a, const FeatureLi
   return st.width > 0.0 && st.length > 0.0;
 }
 
-bool corridorScalePasses(const CorridorStats &st, double spacing, const WaterCompartmentParams &params)
+bool corridorScalePasses(const CorridorStats &st, double detail, const WaterCompartmentParams &params)
 {
-  return st.length >= params.minCorridorLengthLinks * spacing && st.elongation >= params.minPocketElongation;
+  return st.length >= params.minCorridorLengthDetails * detail && st.elongation >= params.minPocketElongation;
 }
 
 bool corridorSeparationPasses(const Quantizer &q, const FeatureLine &a, const FeatureLine &b, CorridorStats &st)
@@ -970,7 +929,7 @@ double corridorConfidence(const CorridorStats &st, const WaterCompartmentParams 
 
 bool corridorStats(const DetectionContext &ctx, const FeatureLine &a, const FeatureLine &b, CorridorStats &st)
 {
-  if (!basicCorridorPair(*ctx.q, a, b, st) || !corridorScalePasses(st, ctx.spacing, *ctx.params))
+  if (!basicCorridorPair(*ctx.q, a, b, st) || !corridorScalePasses(st, ctx.detail, *ctx.params))
   {
     return false;
   }
@@ -1435,7 +1394,7 @@ void openAtHullVertex(FeatureLine &line)
 bool prepareCoastChain(const DetectionContext &ctx, std::vector<FeatureLine> &walls, std::size_t index,
                        WaterCompartmentSet &result, CoastChainWork &work)
 {
-  if (walls[index].pts.size() < 5)
+  if (walls[index].pts.size() < 3)
   {
     return false;
   }
@@ -1456,30 +1415,70 @@ bool prepareCoastChain(const DetectionContext &ctx, std::vector<FeatureLine> &wa
   work.line = walls[index];
   work.chain = static_cast<int>(index);
   work.simple = chainIsSimple(work.line);
-  work.headlands = findHeadlands(ctx, work.line);
-  return work.headlands.size() >= 2;
+  // The finest window is half the smallest depth that counts: the shore of a bay is at least twice as long as
+  // the bay is deep, so no shorter window can reveal another one.
+  const GridMetric metric{1.0 / ctx.q->scaleX(), 1.0 / ctx.q->scaleY()};
+  const double finest = 0.5 * ctx.params->minIndentDepthDetails * ctx.detail;
+  work.headlands = findHeadlands(work.line.pts, metric, {ctx.params->minHeadlandTurnDeg, finest});
+  return !work.headlands.empty();
+}
+
+using VertexPairs = std::set<std::pair<int, int>>;
+
+void addPairsWithin(const std::vector<int> &headlands, const std::vector<double> &arc, double reachM, VertexPairs &out)
+{
+  for (std::size_t i = 0; i < headlands.size(); ++i)
+  {
+    const double from = arc[static_cast<std::size_t>(headlands[i])];
+    for (std::size_t j = i + 1; j < headlands.size() && arc[static_cast<std::size_t>(headlands[j])] - from <= reachM;
+         ++j)
+    {
+      out.emplace(headlands[i], headlands[j]);
+    }
+  }
+}
+
+// Fine windows see every jag of the coast, but only as sides of bays of their own size; larger bays show in the
+// coarser windows as well. So the shore between two headlands of a fine window is at most sixteen windows long.
+VertexPairs headlandPairs(const DetectionContext &ctx, const CoastChainWork &work)
+{
+  constexpr double kFineReach = 16.0;
+  const double coarse = 2.0 * ctx.params->minIndentDepthDetails * ctx.detail;
+  const std::vector<double> arc = cumulativeLengths(work.line, *ctx.q);
+  std::set<int> prominent;
+  VertexPairs out;
+  for (const HeadlandLevel &level : work.headlands)
+  {
+    if (level.windowM < coarse)
+    {
+      addPairsWithin(level.vertices, arc, kFineReach * level.windowM, out);
+    }
+    else
+    {
+      prominent.insert(level.vertices.begin(), level.vertices.end());
+    }
+  }
+  addPairsWithin({prominent.begin(), prominent.end()}, arc, std::numeric_limits<double>::infinity(), out);
+  return out;
 }
 
 void appendCoastPairs(const DetectionContext &ctx, const CoastChainWork &work, std::vector<CoastCand> &candidates,
                       int &rejected)
 {
-  for (std::size_t first = 0; first < work.headlands.size(); ++first)
+  for (const auto &[start, end] : headlandPairs(ctx, work))
   {
-    for (std::size_t second = first + 1; second < work.headlands.size(); ++second)
+    CoastCand cand;
+    cand.chain = work.chain;
+    cand.start = start;
+    cand.end = end;
+    cand.certain = work.side.certain;
+    if (evaluateCoastPair(ctx, work, cand))
     {
-      CoastCand cand;
-      cand.chain = work.chain;
-      cand.start = work.headlands[first];
-      cand.end = work.headlands[second];
-      cand.certain = work.side.certain;
-      if (evaluateCoastPair(ctx, work, cand))
-      {
-        candidates.push_back(std::move(cand));
-      }
-      else
-      {
-        ++rejected;
-      }
+      candidates.push_back(std::move(cand));
+    }
+    else
+    {
+      ++rejected;
     }
   }
 }
@@ -1693,8 +1692,8 @@ void appendReachCompartments(const DetectionContext &ctx, WaterCompartmentSet &r
   rules.minBranchArcRatio = ctx.params->minBranchArcRatio;
   rules.minForkWidthRatio = ctx.params->minForkWidthRatio;
   rules.minElongation = ctx.params->minPocketElongation;
-  rules.minLengthM = ctx.params->minCorridorLengthLinks * ctx.spacing;
-  rules.spacingM = ctx.spacing;
+  rules.minLengthM = ctx.params->minCorridorLengthDetails * ctx.detail;
+  rules.smallestIslandM = ctx.detail;
   const AreaIndex depthAreas = depthAreaIndex(*ctx.chart);
   const ChartQueries queries{[&](Point a, Point b) { return closureClear(a, b, *ctx.hard); },
                              [&](Point a, Point b, Point c)
@@ -1709,7 +1708,15 @@ void appendReachCompartments(const DetectionContext &ctx, WaterCompartmentSet &r
   result.unchartedReaches = found.unchartedReaches;
 }
 
-void renumberCompartments(std::vector<WaterCompartment> &comps)
+void assignRelations(std::vector<WaterCompartment> &comps)
+{
+  const std::vector<CompartmentRegion> regions = regionsOf(comps);
+  assignHierarchy(regions, comps);
+  assignAdjacency(regions, comps);
+}
+
+// Ids follow the geometry, not the order of the blocks in the input file.
+void orderByGeometry(std::vector<WaterCompartment> &comps)
 {
   for (std::size_t i = 0; i < comps.size(); ++i)
   {
@@ -1813,8 +1820,9 @@ WaterCompartmentSet detectWaterCompartments(const SparseChart &chart, const Wate
 {
   const Quantizer q = quantizerFromChart(chart);
   const double spacing = measureSpacingM(chart, q);
+  const double detail = chartExtentM(chart, q) / params.detailsPerExtent;
   WaterCompartmentSet result;
-  if (!(spacing > 0.0))
+  if (!(spacing > 0.0) || !(detail > 0.0))
   {
     return result;
   }
@@ -1825,7 +1833,7 @@ WaterCompartmentSet detectWaterCompartments(const SparseChart &chart, const Wate
   result.contourLines = static_cast<int>(contours.size());
   const LandQuery land(chart.land);
   const DepareEdges depare = indexDepareEdges(chart);
-  const DetectionContext ctx{&chart, &q, spacing, &hard, &params, &land, &depare};
+  const DetectionContext ctx{&chart, &q, spacing, detail, &hard, &params, &land, &depare};
   std::vector<CoastCand> coast = detectCoastCandidates(ctx, walls, result);
   coast = selectCoastCandidates(std::move(coast), params);
   result.compartments = coastCompartments(ctx, walls, coast);
@@ -1833,10 +1841,8 @@ WaterCompartmentSet detectWaterCompartments(const SparseChart &chart, const Wate
   appendCorridorCompartments(ctx, frame, contours, result);
   appendReachCompartments(ctx, result);
   resolveHoles(chart, hard, result);
-  renumberCompartments(result.compartments);
-  const std::vector<CompartmentRegion> regions = regionsOf(result.compartments);
-  assignHierarchy(regions, result.compartments);
-  assignAdjacency(regions, result.compartments);
+  orderByGeometry(result.compartments);
+  assignRelations(result.compartments);
   return result;
 }
 

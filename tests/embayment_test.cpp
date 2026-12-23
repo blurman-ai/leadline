@@ -170,6 +170,95 @@ LL_TEST(embayment_does_not_depend_on_how_the_coast_was_digitized)
   CHECK(forward.compartments[0].boundarySegments[0].reversed != backward.compartments[0].boundarySegments[0].reversed);
 }
 
+LL_TEST(embayment_does_not_depend_on_the_density_of_the_vertices)
+{
+  // The same trapezoid bay with every side, or only its back, split into equal links.
+  const std::vector<Point> corners{{0, 500}, {100, 500}, {200, 800}, {800, 800}, {900, 500}, {1000, 500}};
+  for (const std::int64_t links : {1, 2, 5, 20, 100})
+  {
+    for (const bool onlyBack : {false, true})
+    {
+      std::vector<Point> coast;
+      for (std::size_t i = 0; i + 1 < corners.size(); ++i)
+      {
+        const std::int64_t n = onlyBack && i != 2 ? 1 : links;
+        for (std::int64_t k = 0; k < n; ++k)
+        {
+          coast.push_back({corners[i].x + (corners[i + 1].x - corners[i].x) * k / n,
+                           corners[i].y + (corners[i + 1].y - corners[i].y) * k / n});
+        }
+      }
+      coast.push_back(corners.back());
+      const WaterCompartmentSet result = detectChecked(northLandChart(coast));
+      const WaterCompartment *bay = byMouth(result, {100, 500}, {900, 500});
+      CHECK(result.compartments.size() == 1);
+      REQUIRE(bay != nullptr);
+      CHECK(bay->indentDepthM == 300.0);
+      CHECK(bay->areaM2 == 210000.0);
+      CHECK(bay->strength == CompartmentStrength::Marked);
+    }
+  }
+}
+
+LL_TEST(embayment_small_bay_in_a_long_coast_is_found_at_any_density)
+{
+  // Bays of very different size on one coast; the straight parts are digitized with ever longer links.
+  for (const std::int64_t link : {50, 200, 1000, 5000})
+  {
+    std::vector<Point> coast;
+    const auto straightTo = [&](std::int64_t from, std::int64_t to)
+    {
+      for (std::int64_t x = from; x < to; x += link)
+      {
+        coast.push_back({x, 500});
+      }
+      coast.push_back({to, 500});
+    };
+    straightTo(0, 5000);
+    coast.insert(coast.end(), {{5050, 700}, {5250, 700}});
+    straightTo(5300, 10300);
+    coast.insert(coast.end(), {{11000, 3000}, {15000, 3000}});
+    straightTo(16000, 21000);
+    SparseChart chart;
+    chart.walls.push_back({coast, WallType::Coastline, 0.0});
+    std::vector<Point> ring = coast;
+    ring.insert(ring.end(), {{21000, 9000}, {0, 9000}, {0, 500}});
+    chart.land.push_back(LandArea{lineSegments(ring)});
+    const WaterCompartmentSet result = detectChecked(chart);
+    CHECK(result.compartments.size() == 2);
+    CHECK(byMouth(result, {5000, 500}, {5300, 500}) != nullptr);
+    CHECK(byMouth(result, {10300, 500}, {16000, 500}) != nullptr);
+  }
+}
+
+LL_TEST(embayment_round_bay_keeps_its_class_at_any_density)
+{
+  // Two arcs behind a mouth 1200 wide: 300 deep is a bay, 180 deep a bend. The links are 25 to 200 long.
+  for (const auto &[depth, strength] :
+       {std::pair{300.0, CompartmentStrength::Marked}, {180.0, CompartmentStrength::Weak}})
+  {
+    for (const std::int64_t link : {25, 50, 100, 200})
+    {
+      std::vector<Point> coast;
+      for (std::int64_t x = 0; x <= 2000; x += link)
+      {
+        const double u = static_cast<double>(x - 1000) / 600.0;
+        coast.push_back({x, 500 + (std::abs(u) < 1.0 ? std::lround(depth * (1.0 - u * u)) : 0)});
+      }
+      std::vector<Point> ring = coast;
+      ring.insert(ring.end(), {{2000, 3000}, {0, 3000}, {0, 500}});
+      SparseChart chart;
+      chart.walls.push_back({coast, WallType::Coastline, 0.0});
+      chart.land.push_back(LandArea{lineSegments(ring)});
+      const WaterCompartmentSet result = detectChecked(chart);
+      const WaterCompartment *bay = byMouth(result, {400, 500}, {1600, 500});
+      CHECK(result.compartments.size() == 1);
+      REQUIRE(bay != nullptr);
+      CHECK(bay->strength == strength);
+    }
+  }
+}
+
 LL_TEST(embayment_flat_bay_head_is_represented_by_its_middle)
 {
   const WaterCompartmentSet result = detectChecked(northLandChart({{0, 500},
@@ -505,7 +594,11 @@ LL_TEST(embayment_export_repeats_and_lists_every_record)
   const SparseChart chart = regionChart("forked_inlet_geometry.chart");
   const std::string first = exported(detectWaterCompartments(chart));
   CHECK(first == exported(detectWaterCompartments(chart)));
-  CHECK(first.find("\nCLOSURE 0 1 800 500 200 500\n") != std::string::npos);
-  CHECK(first.find("\nBOUNDARY 0 0 0 ") != std::string::npos);
-  CHECK(first.find("\nRELATIONS 0 children ") != std::string::npos);
+  const WaterCompartmentSet set = detectWaterCompartments(chart);
+  const WaterCompartment *root = byMouth(set, {200, 500}, {800, 500});
+  REQUIRE(root != nullptr);
+  const std::string id = std::to_string(root->id);
+  CHECK(first.find("\nCLOSURE " + id + " 1 800 500 200 500\n") != std::string::npos);
+  CHECK(first.find("\nBOUNDARY " + id + " 0 0 ") != std::string::npos);
+  CHECK(first.find("\nRELATIONS " + id + " children ") != std::string::npos);
 }

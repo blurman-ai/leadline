@@ -135,6 +135,7 @@ add_library(leadline_product
   src/geomorph/skeleton.cpp
   src/geomorph/channel_axes.cpp
   src/geomorph/channel_axes_chart.cpp
+  src/geomorph/coast_headlands.cpp
   src/geomorph/embayment.cpp
   src/geomorph/ring_topology.cpp
   src/geomorph/water_mesh.cpp
