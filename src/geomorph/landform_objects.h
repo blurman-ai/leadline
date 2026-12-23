@@ -107,6 +107,11 @@ struct LandformObjectSet
   int candidates = 0;
   int ambiguous = 0;
   int suppressed = 0;
+  // Weak evidence kept OUT of the object list (ticket #251): a flat triangle at a contour bend is
+  // an artefact of triangulating the isobath, not a bank or a pit, and a merge saddle made of
+  // contour chords is the isobath itself, not a measured sill. Counted so the rejection is visible.
+  int weakPockets = 0;
+  int weakBranches = 0;
 };
 
 // Detect and consolidate bank/pit objects from TIN morphology and chart evidence.

@@ -13,6 +13,7 @@
 #include "dcel_ops.h"
 #include "geomorph/bank_pit.h"
 #include "geomorph/contour_loop.h"
+#include "geomorph/flat_correct.h"
 #include "geomorph/merge_tree.h"
 #include "geomorph/skeleton.h"
 #include "interpolate/depare_index.h"
@@ -716,9 +717,56 @@ struct MergeCtx
   const Dcel &dcel;
   const std::vector<double> &faceValue;
   const std::vector<int> &objOfFace;
+  const std::vector<char> &contourVertex; // vertex incident to a constrained non-wall edge
   double threshold = 0.0;
   int sign = 0;
+  int weakBranches = 0;
 };
+
+// A flat face whose three vertices all lie on charted isobaths is a chord of the triangulated
+// contour: the isobath is drawn on both sides of it, so it carries no bed depth. A flat face made
+// of soundings (a uniform floor, a flat shelf) is a real flat and not a chord.
+bool isContourChord(const MergeCtx &ctx, int f)
+{
+  if (!isFlatFace(ctx.tin, f))
+  {
+    return false;
+  }
+  const Triangle &t = ctx.tin.ct.mesh.triangles[static_cast<std::size_t>(f)];
+  return ctx.contourVertex[static_cast<std::size_t>(t.a)] != 0 &&
+         ctx.contourVertex[static_cast<std::size_t>(t.b)] != 0 && ctx.contourVertex[static_cast<std::size_t>(t.c)] != 0;
+}
+
+// The saddle is the branch's only evidence of closure. A rim with no face at all, or with a
+// contour chord among its faces, does not measure a sill: the branch is closed by the isobath
+// itself (the deeper side of a slope) or by a triangulated bend, not by the bed.
+bool saddleSupported(const MergeCtx &ctx, const FloodFeature &b, std::vector<char> &inBranch)
+{
+  for (const int f : b.faces)
+  {
+    inBranch[static_cast<std::size_t>(f)] = 1;
+  }
+  bool found = false;
+  bool chord = false;
+  for (const int f : b.faces)
+  {
+    for (int k = 0; k < 3; ++k)
+    {
+      const int g = neighborFace(ctx.dcel, 3 * f + k);
+      if (g < 0 || inBranch[static_cast<std::size_t>(g)] != 0 || ctx.faceValue[static_cast<std::size_t>(g)] != b.death)
+      {
+        continue;
+      }
+      found = true;
+      chord = chord || isContourChord(ctx, g);
+    }
+  }
+  for (const int f : b.faces)
+  {
+    inBranch[static_cast<std::size_t>(f)] = 0;
+  }
+  return found && !chord;
+}
 
 void considerBranch(MergeCtx &ctx, int bi, const FloodFeature &b)
 {
@@ -749,20 +797,48 @@ void attachPolarity(MergeCtx &ctx, FloodPolarity pol)
 {
   ctx.sign = pol == FloodPolarity::Shallow ? 1 : -1;
   const std::vector<FloodFeature> branches = floodMergeTree(ctx.faceValue, ctx.dcel, pol);
+  std::vector<char> inBranch(ctx.faceValue.size(), 0);
   for (int bi = 0; bi < static_cast<int>(branches.size()); ++bi)
   {
-    considerBranch(ctx, bi, branches[static_cast<std::size_t>(bi)]);
+    const FloodFeature &b = branches[static_cast<std::size_t>(bi)];
+    // A drying-ground branch (birth at or above the drying line) is kept: the drying rule labels
+    // it as drying ground, not as a submerged bank or pit. A submerged one needs a measured saddle.
+    if (!b.root && b.persistence > 0.0 && b.persistence >= ctx.threshold && b.birth > 0.0 &&
+        !saddleSupported(ctx, b, inBranch))
+    {
+      ++ctx.weakBranches;
+      continue;
+    }
+    considerBranch(ctx, bi, b);
   }
 }
 
+std::vector<char> contourVertices(const Dcel &dcel)
+{
+  std::vector<char> isContour(dcel.vertices.size(), 0);
+  for (int he = 0; he < static_cast<int>(dcel.halfEdges.size()); ++he)
+  {
+    const HalfEdge &e = dcel.halfEdges[static_cast<std::size_t>(he)];
+    if (!e.constrained || e.wall)
+    {
+      continue;
+    }
+    isContour[static_cast<std::size_t>(e.origin)] = 1;
+    isContour[static_cast<std::size_t>(halfEdgeDest(dcel, he))] = 1;
+  }
+  return isContour;
+}
+
 void attachMergeBranches(std::vector<Obj> &objs, const TinField &tin, const Dcel &dcel,
-                         const std::vector<double> &faceValue)
+                         const std::vector<double> &faceValue, int &weakBranches)
 {
   const std::vector<int> objOfFace = indexObjectFaces(objs, faceValue.size());
   const auto mm = std::minmax_element(faceValue.begin(), faceValue.end());
-  MergeCtx ctx{objs, tin, dcel, faceValue, objOfFace, kPersistenceFrac * (*mm.second - *mm.first), 0};
+  const std::vector<char> isContour = contourVertices(dcel);
+  MergeCtx ctx{objs, tin, dcel, faceValue, objOfFace, isContour, kPersistenceFrac * (*mm.second - *mm.first), 0, 0};
   attachPolarity(ctx, FloodPolarity::Deep);
   attachPolarity(ctx, FloodPolarity::Shallow);
+  weakBranches += ctx.weakBranches;
 }
 
 struct QueryRef
@@ -1037,6 +1113,41 @@ void attachExtrema(std::vector<Obj> &objs, const std::vector<LoopRec> &loops, co
   }
 }
 
+// A flat pocket alone is a bend triangle: an artefact of triangulating the isobath, not a bank or
+// a pit. It supports an object, it does not create one. Kept only when a ring, a merge branch, a
+// measured sounding or a wall already made the object more than a pocket.
+bool pocketOnly(const Obj &o)
+{
+  return o.pocketId >= 0 && !o.hasRing && o.mergeId < 0 && o.soundingId < 0 && !o.wallAdjacent;
+}
+
+// Drying ground for a ring-less object, by the same rule the ring path applies (P-ba2): the sign
+// evidence decides first. A deep object with a submerged extremum is a pool; a shallow object whose
+// support sits at or above the drying line is intertidal ground. Only a ring can enclose charted
+// land, so a ring-less drying record is a drying shoal, never an island. Pocket-only records are
+// not classified here: they are weak evidence or the suppressed wall record, kept as they are.
+void classifyDryingRingless(Obj &o, const SparseChart &chart)
+{
+  if (o.hasRing || o.level > 0.0 || o.conflictSound || o.conflictMerge)
+  {
+    return; // the ring path already classified this object
+  }
+  if (o.pocketId >= 0 && o.mergeId < 0 && o.soundingId < 0)
+  {
+    return;
+  }
+  const int kind = primaryKind(o);
+  if (kind < 0 && (!o.hasExtremum || o.extremumDepth > 0.0))
+  {
+    return; // a pool whose floor is submerged, or a deep that is not measured
+  }
+  if (kind == 0 && !pointInLand(chart.land, o.seed))
+  {
+    return; // evidence for neither side
+  }
+  o.drying = true;
+}
+
 void markDepare(std::vector<Obj> &objs, const SparseChart &chart)
 {
   if (chart.depare.empty())
@@ -1181,20 +1292,18 @@ void countInto(LandformObjectSet &set)
   }
 }
 
-} // namespace
-
-LandformObjectSet detectLandformObjects(const TinField &tin, const Dcel &dcel, const SparseChart &chart)
+// Export the consolidated records: weak pocket-only evidence stays out of the list but is counted.
+LandformObjectSet exportObjects(const std::vector<Obj> &objs, int weakBranches)
 {
-  std::vector<Obj> objs = objectsFromPockets(collectPockets(tin, dcel));
-  const std::vector<LoopRec> loops = collectLoops(chart);
-  attachLoops(objs, loops, chart);
-  attachMergeBranches(objs, tin, dcel, faceValues(tin));
-  attachExtrema(objs, loops, tin, chart);
-  markDepare(objs, chart);
-
   LandformObjectSet set;
+  set.weakBranches = weakBranches;
   for (const Obj &o : objs)
   {
+    if (pocketOnly(o))
+    {
+      ++set.weakPockets;
+      continue;
+    }
     set.objects.push_back(exportObj(o));
   }
   std::stable_sort(
@@ -1206,6 +1315,24 @@ LandformObjectSet detectLandformObjects(const TinField &tin, const Dcel &dcel, c
   }
   countInto(set);
   return set;
+}
+
+} // namespace
+
+LandformObjectSet detectLandformObjects(const TinField &tin, const Dcel &dcel, const SparseChart &chart)
+{
+  std::vector<Obj> objs = objectsFromPockets(collectPockets(tin, dcel));
+  const std::vector<LoopRec> loops = collectLoops(chart);
+  attachLoops(objs, loops, chart);
+  int weakBranches = 0;
+  attachMergeBranches(objs, tin, dcel, faceValues(tin), weakBranches);
+  attachExtrema(objs, loops, tin, chart);
+  for (Obj &o : objs)
+  {
+    classifyDryingRingless(o, chart);
+  }
+  markDepare(objs, chart);
+  return exportObjects(objs, weakBranches);
 }
 
 } // namespace leadline
