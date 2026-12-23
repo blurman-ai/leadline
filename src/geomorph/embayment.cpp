@@ -1082,17 +1082,18 @@ DepareEdges indexDepareEdges(const SparseChart &chart)
   return out;
 }
 
+// Metres of bank bordered by a deeper or a shallower depth area, or numbers of interior soundings.
 struct DepthVotes
 {
-  int deeper = 0;
-  int shallower = 0;
+  double deeper = 0.0;
+  double shallower = 0.0;
 };
 
 // Depth ranges that border the bank from inside the ring. The ring is counter-clockwise, so its interior
-// is left of every edge; one shared edge fixes the side of a depth area.
+// is left of every edge; the first shared edge fixes the side of a depth area for the whole bank.
 void voteBankDepare(const DetectionContext &ctx, const FeatureLine &bank, bool alongRing, DepthVotes &votes)
 {
-  std::set<int> seen;
+  std::map<int, bool> inside;
   for (std::size_t i = 0; i + 1 < bank.pts.size(); ++i)
   {
     const auto it = ctx.depare->find(endpointKey(bank.pts[i], bank.pts[i + 1]));
@@ -1105,10 +1106,14 @@ void voteBankDepare(const DetectionContext &ctx, const FeatureLine &bank, bool a
     for (const int d : it->second)
     {
       const DeparePolygon &area = ctx.chart->depare[static_cast<std::size_t>(d)];
-      if (seen.insert(d).second && areaLeftOfEdge(area.boundary, a, b))
+      const auto known = inside.find(d);
+      const bool left = known != inside.end() ? known->second : areaLeftOfEdge(area.boundary, a, b);
+      inside.emplace(d, left);
+      if (left)
       {
-        votes.deeper += area.zmin >= bank.level ? 1 : 0;
-        votes.shallower += area.zmax <= bank.level ? 1 : 0;
+        const double length = worldDist(*ctx.q, a, b);
+        votes.deeper += area.zmin >= bank.level ? length : 0.0;
+        votes.shallower += area.zmax <= bank.level ? length : 0.0;
       }
     }
   }
@@ -1122,32 +1127,30 @@ void voteInteriorSoundings(const SparseChart &chart, const CorridorGeometry &geo
   {
     if (inBox(ringBox, s.pos) && region.side(s.pos) == RingSide::Inside)
     {
-      votes.deeper += s.depth > geom.first.level ? 1 : 0;
-      votes.shallower += s.depth < geom.first.level ? 1 : 0;
+      votes.deeper += s.depth > geom.first.level ? 1.0 : 0.0;
+      votes.shallower += s.depth < geom.first.level ? 1.0 : 0.0;
     }
   }
 }
 
-// Charted depth areas along the banks decide; contradicting areas mean the pair is not one channel.
-// Without them the majority of interior soundings decides, because a channel may hold a lone shoal.
+// The depth areas along the banks decide by the length of bank they border, soundings by their number where no
+// area borders a bank. A ridge is shallower along most of its banks and is not a channel. A channel with one
+// shallow patch stays, but says so: the patch may close it.
 CorridorInterior classifyInterior(const DetectionContext &ctx, const CorridorGeometry &geom)
 {
   DepthVotes votes;
   voteBankDepare(ctx, geom.first, true, votes);
   voteBankDepare(ctx, geom.second, false, votes);
-  if (votes.shallower > 0)
-  {
-    return CorridorInterior::Shallower;
-  }
-  if (votes.deeper == 0)
+  const bool byArea = votes.deeper + votes.shallower > 0.0;
+  if (!byArea)
   {
     voteInteriorSoundings(*ctx.chart, geom, votes);
   }
-  if (votes.deeper == votes.shallower)
+  if (votes.shallower >= votes.deeper)
   {
-    return CorridorInterior::Unknown;
+    return votes.shallower > 0.0 ? CorridorInterior::Shallower : CorridorInterior::Unknown;
   }
-  return votes.deeper > votes.shallower ? CorridorInterior::Deeper : CorridorInterior::Shallower;
+  return votes.shallower > 0.0 ? CorridorInterior::Mixed : CorridorInterior::Deeper;
 }
 
 // Two parallel isobaths that merely run off the chart are a shelf as readily as a channel, so without
@@ -1159,7 +1162,7 @@ bool interiorAdmissible(const DetectionContext &ctx, const Frame &frame, const C
   {
     return corridorFramePasses(ctx, frame, (*pair.lines)[pair.first], (*pair.lines)[pair.second], st);
   }
-  return st.interior == CorridorInterior::Deeper;
+  return st.interior != CorridorInterior::Shallower;
 }
 
 bool corridorCompartment(const DetectionContext &ctx, const Frame &frame, const CorridorPair &pair, CorridorStats &st,

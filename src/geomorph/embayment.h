@@ -63,6 +63,7 @@ enum class CorridorInterior : std::uint8_t
   Unknown = 0,
   Deeper = 1,
   Shallower = 2,
+  Mixed = 3, // deeper along most of the banks, but the chart also has a shallower area inside
 };
 
 enum class CompartmentPointRole : std::uint8_t

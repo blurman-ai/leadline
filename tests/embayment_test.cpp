@@ -595,6 +595,43 @@ LL_TEST(embayment_corridor_reports_a_wall_along_its_bank)
   CHECK(detectChecked(chart).compartments[0].barriers.empty());
 }
 
+LL_TEST(embayment_corridor_with_a_shallow_patch_is_flagged_not_dropped)
+{
+  // Deep areas along most of both banks and one shallow patch at the right bank.
+  const auto corridorWithPatch = [](std::int64_t from, std::int64_t to)
+  {
+    SparseChart chart = parallelIsobaths();
+    addSounding(chart, {-500, -500}, 8.0);
+    addSounding(chart, {700, 1500}, 8.0);
+    const auto area = [&](std::int64_t x0, std::int64_t y0, std::int64_t y1, std::pair<double, double> range)
+    {
+      std::vector<Point> ring;
+      for (std::int64_t y = y0; y <= y1; y += 100)
+      {
+        ring.push_back({x0, y});
+      }
+      for (std::int64_t y = y1; y >= y0; y -= 100)
+      {
+        ring.push_back({160, y});
+      }
+      ring.push_back(ring.front());
+      chart.depare.push_back({range.first, range.second, lineSegments(ring)});
+    };
+    if (from > 100)
+    {
+      area(100, 100, from, {10.0, 20.0});
+    }
+    area(100, to, 1100, {10.0, 20.0});
+    area(140, from, to, {0.0, 10.0});
+    return detectChecked(chart);
+  };
+  const WaterCompartmentSet patch = corridorWithPatch(400, 600);
+  REQUIRE(patch.compartments.size() == 1);
+  CHECK(patch.compartments[0].interior == CorridorInterior::Mixed);
+  // Shallower along most of the charted bank: this is a bank with a dip, not a channel.
+  CHECK(corridorWithPatch(100, 1000).compartments.empty());
+}
+
 LL_TEST(embayment_trapezoid_channel_is_a_corridor_between_its_foot_isobaths)
 {
   const WaterCompartmentSet result = detectChecked(regionChart("trapezoid_channel.chart"));
