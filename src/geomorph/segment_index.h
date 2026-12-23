@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <utility>
 #include <vector>
 
@@ -57,6 +58,11 @@ public:
   // count as crossing). Grid units.
   [[nodiscard]] bool crossesAny(const std::array<double, 2> &p, const std::array<double, 2> &q) const;
 
+  // Offer to `accept` every indexed segment (insertion ordinal) that can touch the closed segment a->b,
+  // stopping at the first accepted one. Subtrees are skipped by exact integer signs, so no touching
+  // segment is ever missed; the caller's exact predicate decides contact (#119). Integer build only.
+  [[nodiscard]] bool anyAlong(Point a, Point b, const std::function<bool(std::size_t)> &accept) const;
+
 private:
   struct Node
   {
@@ -73,6 +79,7 @@ private:
   void appendNode(const Node &n);
   [[nodiscard]] static double bboxDist2(const std::array<double, 2> &p, const Node &n);
   [[nodiscard]] static bool bboxOverlap(const Node &n, const std::array<double, 2> &p, const std::array<double, 2> &q);
+  [[nodiscard]] static bool boxMeetsSegment(const Node &n, Point a, Point b);
   [[nodiscard]] std::size_t nearestSeg(const std::array<double, 2> &p) const;
   void leafBest(const std::array<double, 2> &p, const Node &n, double &bestD2, std::size_t &bestSeg) const;
   void pushChildren(const std::array<double, 2> &p, const Node &n, double bestD2,

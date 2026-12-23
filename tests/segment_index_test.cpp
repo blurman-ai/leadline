@@ -1,10 +1,14 @@
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <random>
+#include <set>
+#include <utility>
 #include <vector>
 
 #include "geomorph/segment_index.h"
+#include "predicates.h"
 #include "test_harness.h"
 
 using namespace leadline;
@@ -205,4 +209,45 @@ LL_TEST(segment_index_degenerate_coastline_soup_matches_bruteforce_ids)
     REQUIRE(idx.nearestWithId(p, q, id));
     CHECK(id == bruteNearestId(segs, p));
   }
+}
+
+LL_TEST(segment_index_any_along_misses_no_crossing)
+{
+  // Grid-scale coordinates near 2^40, where double orientation signs are unreliable.
+  std::uint64_t state = 119;
+  const auto next = [&state]()
+  {
+    state = state * 6364136223846793005ULL + 1442695040888963407ULL;
+    return static_cast<std::int64_t>(state >> 24U) - (std::int64_t{1} << 39U);
+  };
+  std::vector<std::pair<Point, Point>> segs;
+  for (int i = 0; i < 300; ++i)
+  {
+    const Point a{next(), next()};
+    segs.push_back({a, {a.x + next() / 16, a.y + next() / 16}});
+  }
+  SegmentIndex index;
+  index.build(segs);
+  int crossings = 0;
+  for (int q = 0; q < 200; ++q)
+  {
+    const Point a{next(), next()};
+    const Point b{next(), next()};
+    std::set<std::size_t> offered;
+    CHECK(!index.anyAlong(a, b,
+                          [&](std::size_t i)
+                          {
+                            offered.insert(i);
+                            return false;
+                          }));
+    for (std::size_t i = 0; i < segs.size(); ++i)
+    {
+      const bool crosses = segProperlyCross(a, b, segs[i].first, segs[i].second);
+      crossings += crosses ? 1 : 0;
+      CHECK(!crosses || offered.count(i) == 1);
+    }
+    CHECK(offered.empty() || index.anyAlong(a, b, [](std::size_t) { return true; }));
+  }
+  CHECK(crossings > 100);
+  CHECK(!SegmentIndex().anyAlong({0, 0}, {1, 1}, [](std::size_t) { return true; }));
 }

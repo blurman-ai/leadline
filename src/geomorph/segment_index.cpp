@@ -7,6 +7,7 @@
 #include <numeric>
 #include <utility>
 
+#include "predicates.h"
 #include "profile/profiler.h"
 
 namespace leadline
@@ -370,6 +371,52 @@ bool SegmentIndex::crossesAny(const Vec2 &p, const Vec2 &q) const
     for (int k = 0; n.child >= 0 && k < n.count; ++k)
     {
       stack.push_back(children_[static_cast<std::size_t>(n.child + k)]);
+    }
+  }
+  return false;
+}
+
+// Node boxes of an integer build have integer corners, so the separating-line test is exact.
+bool SegmentIndex::boxMeetsSegment(const Node &n, Point a, Point b)
+{
+  if (!bboxOverlap(n, {static_cast<double>(a.x), static_cast<double>(a.y)},
+                   {static_cast<double>(b.x), static_cast<double>(b.y)}))
+  {
+    return false;
+  }
+  const Point lo{static_cast<std::int64_t>(n.mn[0]), static_cast<std::int64_t>(n.mn[1])};
+  const Point hi{static_cast<std::int64_t>(n.mx[0]), static_cast<std::int64_t>(n.mx[1])};
+  const std::array<int, 4> side{orient2d(a, b, lo), orient2d(a, b, hi), orient2d(a, b, {lo.x, hi.y}),
+                                orient2d(a, b, {hi.x, lo.y})};
+  return !std::all_of(side.begin(), side.end(), [](int v) { return v > 0; }) &&
+         !std::all_of(side.begin(), side.end(), [](int v) { return v < 0; });
+}
+
+bool SegmentIndex::anyAlong(Point a, Point b, const std::function<bool(std::size_t)> &accept) const
+{
+  std::vector<int> stack;
+  if (!segs_.empty())
+  {
+    stack.push_back(static_cast<int>(nodes_.size()) - 1);
+  }
+  while (!stack.empty())
+  {
+    const Node &n = nodes_[static_cast<std::size_t>(stack.back())];
+    stack.pop_back();
+    if (!boxMeetsSegment(n, a, b))
+    {
+      continue;
+    }
+    for (int k = 0; k < n.count; ++k)
+    {
+      if (n.child >= 0)
+      {
+        stack.push_back(children_[static_cast<std::size_t>(n.child + k)]);
+      }
+      else if (accept(segOrder_[static_cast<std::size_t>(n.first + k)]))
+      {
+        return true;
+      }
     }
   }
   return false;
