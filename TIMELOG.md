@@ -825,3 +825,17 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - Main takeaway: the literature supports skeleton/centreline geometry without depths, but only as a
   provenance-bearing shape hypothesis. Bay/compartment detection and endpoint semantics are prerequisites;
   depth use must remain a separately measured insertion-relaxation question.
+
+## 2026-12-23 — #119 water-compartment detector, first increment
+
+- Time: about 40 min wall time for the second worker (Claude Opus 5.6, 15:09-15:50 MSK); the first worker
+  (Devin SWE-2.1 Max) left about 1500 uncommitted lines and no time record.
+- Iterations: inherited code built and committed → exact ring topology and rework → headland placement corrected after
+  the basic bay disappeared → contact and ring queries indexed after US3EC08M did not finish in 55 s → tests rewritten.
+- What was done: bays on open and island coasts, isobath corridors with a depth-side check, exact nesting and holes,
+  tests that compare against known geometry, a separate export checker, renders of three real charts.
+- Where stuck / unexpected: the inherited positive corridor fixture described a ridge, and three of five reported
+  GR4APP12 corridors were banks. The plot script stopped at the first DEPARE record, so earlier real-chart renders had
+  no coastline and hid this.
+- Main takeaway in plain words: finding places that look like bays is easy; the hard part is what to leave out, and the
+  river between two separate coasts is still missing.

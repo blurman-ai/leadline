@@ -40,7 +40,7 @@ waves and file ownership live in [backlog/QUEUE.md](../backlog/QUEUE.md).
   - _Exit:_ One command starts the full web app (`web/gateway` + `leadline_service_worker` + `web/client/dist`)
     with live A/B compare, sections, confidence hatching, channel axes, and advisory routing.
 - **Landform objects / expected thalwegs.** *(REOPENED IN PARALLEL — author, 2026-12-23)*
-  [#119](../backlog/new/119_embayment_corridor_geometry_detection.md) embayment/corridor geometry;
+  [#119](../backlog/wip/119_embayment_corridor_geometry_detection.md) embayment/corridor geometry;
   [#118](../backlog/new/118_expected_thalweg_geometry_first.md) geometry-expected axes;
   [#251](../backlog/new/251_bank_pit_deep_object_detection.md) bank/pit objects;
   [#252](../backlog/new/252_landform_guided_surface_no_invented_extrema.md) measured surface use;

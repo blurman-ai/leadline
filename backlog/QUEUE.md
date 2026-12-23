@@ -30,7 +30,7 @@ do not start dependency-blocked tickets early.
 
 | Ticket | What | Depends on | Primary touches |
 |---|---|---|---|
-| [#119](new/119_embayment_corridor_geometry_detection.md) | Detect embayment/corridor water compartments from chart geometry, especially bays closed off from isobaths | none | new `src/geomorph` detector/probe, tests, gates |
+| [#119](wip/119_embayment_corridor_geometry_detection.md) | Detect embayment/corridor water compartments from chart geometry, especially bays closed off from isobaths | none | new `src/geomorph` detector/probe, tests, gates |
 | [#251](new/251_bank_pit_deep_object_detection.md) | Consolidate bank/pit/deep detection into provenance-bearing object records | none | `src/geomorph/bank_pit.*`, `skeleton.*`, `contour_loop.*`, `merge_tree.*`, tests/probe |
 | [#118](new/118_expected_thalweg_geometry_first.md) | Reconstruct geometry-expected thalweg/channel centrelines up to confirmed depth evidence | #119 | expected-axis probe/API, skeleton/CAT/BPSplit machinery, tests/gates |
 | [#252](new/252_landform_guided_surface_no_invented_extrema.md) | Measure and, only if validated, use landform objects in insertion-relaxation surface reconstruction | #118, #251 | `src/interpolate`, insertion/placement/relaxation harness |

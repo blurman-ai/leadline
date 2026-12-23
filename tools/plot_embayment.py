@@ -60,8 +60,13 @@ def read_chart(path):
             for _ in range(n):
                 ax, ay, bx, by = (int(toks[i + k]) for k in range(4)); i += 4
                 land.append((xy(ax, ay), xy(bx, by)))
+        elif kw == 'DEPARE':
+            i += 3 + 4 * int(toks[i + 2])
+        elif kw == 'GEOREF':
+            while i < len(toks) and isnum(toks[i]):
+                i += 1
         else:
-            break
+            raise SystemExit(f'{path}: unknown chart section {kw!r}; refusing to plot a partial chart')
     return (sx, sy, ox, oy), contours, walls, land, snd
 
 

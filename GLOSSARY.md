@@ -127,7 +127,9 @@ CLAUDE.md §1). Expands as new concepts emerge.
   2020 centerline/BPSplit; Prasad CAT; see docs/refs/THALWEG_CHANNEL_ALGO_DIGEST.md.*
 - **Water compartment / embayment** — bounded water area (coastline/land/contour/DEPARE-derived boundary,
   mouth/open closure and head/base points, possibly holes/islands) whose shape can carry an expected axis.
-  Detection is a geometry problem separate from assigning depth. *Swirad & Rees 2015; ICEDAP 2023; BPSplit 2020.*
+  Detection is a geometry problem separate from assigning depth. In code: `WaterCompartment` (#119). *Swirad & Rees 2015; ICEDAP 2023; BPSplit 2020.*
+- **Mouth closure / open end** — straight segment between two chart vertices that closes a compartment on the water
+  side. It is constructed, carries no chart provenance and is not a coast. *Swirad & Rees 2015 (embayment edges).*
 - **Ridge / bank** — mirror of channel: bed shallows toward center (same #108 demotion of the per-face kc>0 sign).
   Bank is special case (shallow protrusion-hazard, anchored to shallowest sounding, shoal-bias; bank-lift — 042).
   *Wood 1996 (background only).*

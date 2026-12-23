@@ -4076,3 +4076,23 @@ to the publisher PDF text, correcting the older refs note.
 **Rollback / boundary.** This entry creates no product default and no surface-guidance promotion. If a future
 implementation labels geometry-only sections as observed evidence or assigns depth directly along such an
 axis, that violates this decision and must be rolled back.
+
+## 2026-12-23 — Water compartments: headland pairs and polarity-checked isobath pairs (#119)
+
+**Decision.** Bays are found as pairs of headlands on one coast chain. A headland is an extremum of the turn angle
+smoothed over a fixed number of median chart links; the straight closure between two of them must touch no wall or land.
+Corridors are pairs of consecutive isobaths of one level whose interior the chart does not show as shallower. All
+contact, containment and side decisions use integer determinant signs; only shape measures (angles, widths, ratios)
+are floating point. The detector is a probe-level building block and changes no product output.
+
+**Why.** The method works on chart vertices, so no boundary point is constructed. Epsilon-convexity gives nested
+scales as well, but needs buffer polygons and a chosen scale series. Equal isobaths bound ridges and channels alike:
+three of the five pairs the first version reported on GR4APP12 were banks.
+
+**Public source.** Swirad & Rees (2015), *Geomorphometric analysis of a rocky coastline*, IJGIS 29(9):1694-1717,
+DOI 10.1080/13658816.2015.1061131, with CC-BY supplementary code (headlands as extrema of a smoothed coastline angle);
+Wellbrock et al. (2023), ICEDAP, Remote Sensing 15(16):4034, DOI 10.3390/rs15164034 (nested embayments; the
+alternative). Even-odd and winding containment: de Berg et al., *Computational Geometry*.
+
+**Rollback condition.** If #118 cannot use these compartments, or the false positives listed in the #119 ticket cannot be
+separated without per-chart constants, replace the headland-pair mechanism.
