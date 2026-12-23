@@ -125,6 +125,7 @@ add_library(leadline_product
   src/geomorph/corridor.cpp
   src/geomorph/wall_zdouble.cpp
   src/geomorph/bank_pit.cpp
+  src/geomorph/landform_objects.cpp
   src/geomorph/contour_loop.cpp
   src/geomorph/contour_graph.cpp
   src/geomorph/contour_correspondence.cpp
@@ -279,6 +280,10 @@ target_link_libraries(needle_slivers PRIVATE leadline_lab)
 # --- probe: why ridges in channels? (investigation, analytic seabed) ---
 add_executable(thalweg_probe tools/thalweg_probe.cpp)
 target_link_libraries(thalweg_probe PRIVATE leadline_lab)
+
+# --- probe: landform object records (#251) ------------------------------------
+add_executable(landform_object_probe tools/landform_object_probe.cpp)
+target_link_libraries(landform_object_probe PRIVATE leadline_lab)
 
 # --- gate: flat_gate (secondary wave) ---
 add_executable(flat_gate tools/flat_gate.cpp)
@@ -527,6 +532,7 @@ add_executable(leadline_tests
   tests/surface_comparison_test.cpp
   tests/nielson_test.cpp
   tests/bank_pit_test.cpp
+  tests/landform_objects_test.cpp
   tests/channel_axes_test.cpp
   tests/feature_label_test.cpp
   tests/feature_coherence_test.cpp

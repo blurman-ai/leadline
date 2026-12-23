@@ -27,6 +27,7 @@ Targets:
   018-enc                real-ENC-fixture Stage-2 CDT gate
   022 | stage3           Stage-3 naive-isobaths gate
   033 | stage4-headline  historical Stage-4 headline artifact
+  251 | landform-objects  #251 landform object records (bank/pit rings + anchors)
   all                    every row in gates/MANIFEST.md
 
 Environment: BUILD_DIR=build/debug BUILD_TYPE=Debug JOBS=4 PYTHON=python3.
@@ -154,6 +155,13 @@ gate_033() {
   sha gates/headline_analytic.png
 }
 
+gate_251() {
+  need_build
+  run cmake --build "$BUILD_DIR" --target landform_object_probe -- -j"$JOBS"
+  echo "+ $BUILD_DIR/landform_object_probe --gate | $PYTHON tools/plot_landform_objects.py gates/251_landform_objects.png"
+  "$BUILD_DIR/landform_object_probe" --gate | "$PYTHON" tools/plot_landform_objects.py gates/251_landform_objects.png
+}
+
 target="${1:-all}"
 case "$target" in
   -h|--help|help)
@@ -180,6 +188,9 @@ case "$target" in
     ;;
   033|stage4|stage4-headline|headline)
     gate_033
+    ;;
+  251|landform-objects)
+    gate_251
     ;;
   all)
     gate_010

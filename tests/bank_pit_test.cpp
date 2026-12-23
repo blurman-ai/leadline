@@ -107,6 +107,41 @@ LL_TEST(bank_lift_target_is_shallowest_not_nearest)
   CHECK(pitLifts[0].target == 8.0); // deepest, not nearest(6.0)
 }
 
+// Region-level extremum query (#251): shoal-bias among visible soundings, ring containment of
+// the anchor, neatline support excluded. The outside shoal must not win an inside query.
+LL_TEST(bank_extremum_query_ring_and_neatline)
+{
+  SparseChart chart;
+  chart.soundings = {
+      Sounding{Point{500, 500}, 3.0},                                // inside ring, shallow
+      Sounding{Point{100, 100}, 2.0},                                // outside ring, shallower
+      Sounding{Point{500, 400}, 1.0, SoundingRole::NeatlineSupport}, // inside, but not an observation
+      Sounding{Point{550, 550}, 15.0},                               // inside ring, deep
+  };
+  const std::vector<Point> ring = {Point{400, 400}, Point{600, 400}, Point{600, 600}, Point{400, 600}};
+  ExtremumQuery bank;
+  bank.seed = Point{500, 500};
+  bank.level = 10.0;
+  bank.isBank = true;
+  bank.radius = 1000.0;
+  ExtremumQuery pit = bank;
+  pit.isBank = false;
+
+  std::vector<ExtremumQuery> free{bank, pit};
+  const std::vector<int> freeHits = visibleExtremumSoundings(chart, free);
+  REQUIRE(freeHits.size() == 2);
+  CHECK(freeHits[0] == 1); // outside 2.0 beats inside 3.0; neatline 1.0 is not an observation
+  CHECK(freeHits[1] == 3); // deepest visible
+
+  bank.ring = &ring;
+  pit.ring = &ring;
+  std::vector<ExtremumQuery> bounded{bank, pit};
+  const std::vector<int> boundedHits = visibleExtremumSoundings(chart, bounded);
+  REQUIRE(boundedHits.size() == 2);
+  CHECK(boundedHits[0] == 0); // inside shallowest, outside excluded by the ring
+  CHECK(boundedHits[1] == 3);
+}
+
 // Core B4: contour-wall between face and sounding blocks line-of-sight → sounding NOT visible → no
 // lift. Remove wall — same sounding visible → lift toward it. (059 B4 / monotone strip.)
 LL_TEST(bank_lift_blocked_by_contour_visibility)
