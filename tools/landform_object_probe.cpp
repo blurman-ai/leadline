@@ -131,9 +131,9 @@ void printBaseline(const Stage4Mesh &mesh)
 void printObjects(const LandformObjectSet &set, bool gate)
 {
   std::printf("# objects=%zu bank=%d pit=%d drying=%d island=%d unknown=%d anchored=%d candidate=%d "
-              "ambiguous=%d suppressed=%d\n",
+              "ambiguous=%d suppressed=%d weakPockets=%d weakBranches=%d\n",
               set.objects.size(), set.banks, set.pits, set.dryingShoals, set.islands, set.unknown, set.anchored,
-              set.candidates, set.ambiguous, set.suppressed);
+              set.candidates, set.ambiguous, set.suppressed, set.weakPockets, set.weakBranches);
   for (std::size_t i = 0; i < set.objects.size(); ++i)
   {
     const LandformObject &o = set.objects[i];
@@ -179,6 +179,14 @@ void printContours(const SparseChart &chart)
   }
 }
 
+void printSoundings(const SparseChart &chart)
+{
+  for (const Sounding &s : chart.soundings)
+  {
+    std::printf("SOUNDING %lld %lld %.3f\n", static_cast<long long>(s.pos.x), static_cast<long long>(s.pos.y), s.depth);
+  }
+}
+
 Contour squareRing(double level, std::int64_t cx, std::int64_t cy, std::int64_t half)
 {
   Contour c;
@@ -209,6 +217,7 @@ int run(const SparseChart &chart, bool gate)
   if (gate)
   {
     printContours(chart);
+    printSoundings(chart);
   }
   printObjects(set, gate);
   return 0;
