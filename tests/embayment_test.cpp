@@ -439,6 +439,41 @@ LL_TEST(embayment_keeps_a_bay_with_a_pier)
   withPier({{400, 720}, {500, 640}, {600, 720}});
 }
 
+LL_TEST(embayment_coast_runs_on_past_a_pier_whatever_is_listed_first)
+{
+  // Piers at three shore vertices, one of them T-shaped, listed before or after the coast. Without land areas the
+  // type of the wall tells the pier from the coast.
+  const std::vector<std::vector<Point>> piers{{{500, 760}, {500, 650}},
+                                              {{300, 580}, {350, 560}, {350, 540}},
+                                              {{350, 560}, {400, 560}},
+                                              {{700, 580}, {650, 560}}};
+  for (const bool withLand : {true, false})
+  {
+    for (const bool piersFirst : {true, false})
+    {
+      SparseChart chart = regionChart("evidence_empty_bay.chart");
+      if (!withLand)
+      {
+        chart.land.clear();
+        addSounding(chart, {400, 420}, 5.0);
+        addSounding(chart, {600, 420}, 5.0);
+        addSounding(chart, {100, 420}, 5.0);
+        addSounding(chart, {900, 420}, 5.0);
+      }
+      for (const std::vector<Point> &pier : piers)
+      {
+        chart.walls.insert(piersFirst ? chart.walls.begin() : chart.walls.end(), {pier, WallType::Quay, 0.0});
+      }
+      const WaterCompartmentSet result = detectChecked(chart);
+      const WaterCompartment *bay = byMouth(result, {200, 500}, {800, 500});
+      REQUIRE(bay != nullptr);
+      CHECK(bay->barriers.size() == piers.size());
+      CHECK(!bay->divided);
+      CHECK(bay->headPoints[0].pos == (Point{500, 760}));
+    }
+  }
+}
+
 LL_TEST(embayment_forked_inlet_has_two_arms_that_meet_at_the_spur)
 {
   const WaterCompartmentSet result = detectChecked(regionChart("forked_inlet_geometry.chart"));

@@ -195,22 +195,140 @@ CompartmentBoundarySource wallSource(WallType type)
   return type == WallType::Quay ? CompartmentBoundarySource::QuayWall : CompartmentBoundarySource::Coastline;
 }
 
-std::vector<FeatureLine> collectWallLines(const SparseChart &chart)
+struct WallEdges
 {
   std::vector<Segment> segs;
   std::vector<EdgeRef> refs;
+
+  void add(const EdgeRef &ref)
+  {
+    segs.push_back({ref.a, ref.b});
+    refs.push_back(ref);
+  }
+};
+
+WallEdges collectWallEdges(const SparseChart &chart)
+{
+  WallEdges out;
   for (std::size_t w = 0; w < chart.walls.size(); ++w)
   {
     const Wall &wall = chart.walls[w];
     for (std::size_t e = 0; e + 1 < wall.line.size(); ++e)
     {
-      const Point a = wall.line[e];
-      const Point b = wall.line[e + 1];
-      segs.push_back({a, b});
-      refs.push_back({wallSource(wall.type), static_cast<int>(w), static_cast<int>(e), false, a, b});
+      out.add({wallSource(wall.type), static_cast<int>(w), static_cast<int>(e), false, wall.line[e], wall.line[e + 1]});
     }
   }
-  return linesFromSegments(segs, refs, 0.0);
+  return out;
+}
+
+// Edges that bound exactly one land area: land on one side, water on the other.
+std::set<Key> shorelineKeys(const SparseChart &chart)
+{
+  std::map<Key, int> count;
+  for (const LandArea &land : chart.land)
+  {
+    for (const Segment &s : land.boundary)
+    {
+      ++count[endpointKey(s.a, s.b)];
+    }
+  }
+  std::set<Key> out;
+  for (const auto &[key, n] : count)
+  {
+    if (n == 1)
+    {
+      out.insert(key);
+    }
+  }
+  return out;
+}
+
+// Where a pier starts at a shore vertex, three or more hard lines meet and the coast must not turn into the
+// pier. The coast is the pair of edges with land beside them, or without charted land the pair that is a coastline
+// and not a quay. Everything else that leaves such a vertex is a pier, up to its end or the next such vertex.
+class PierFinder
+{
+public:
+  PierFinder(const SparseChart &chart, const WallEdges &walls) : walls_(&walls), pier_(walls.refs.size(), 0)
+  {
+    const std::set<Key> shoreline = shorelineKeys(chart);
+    for (std::size_t i = 0; i < walls.refs.size(); ++i)
+    {
+      const EdgeRef &e = walls.refs[i];
+      at_[{e.a.x, e.a.y}].push_back(i);
+      at_[{e.b.x, e.b.y}].push_back(i);
+      byLand_.push_back(shoreline.count(endpointKey(e.a, e.b)) != 0 ? 1 : 0);
+      byType_.push_back(e.source == CompartmentBoundarySource::Coastline ? 1 : 0);
+    }
+    for (const auto &[at, edges] : at_)
+    {
+      if (const std::vector<char> *coast = coastAt(edges))
+      {
+        std::for_each(edges.begin(), edges.end(),
+                      [&](std::size_t e) { (*coast)[e] != 0 ? void() : follow(e, *coast); });
+      }
+    }
+  }
+
+  [[nodiscard]] bool isPier(std::size_t edge) const { return pier_[edge] != 0; }
+
+private:
+  // The rule that names exactly two coast edges at this vertex; none at a plain vertex or an unclear one.
+  [[nodiscard]] const std::vector<char> *coastAt(const std::vector<std::size_t> &edges) const
+  {
+    const auto pair = [&](const std::vector<char> &rule)
+    { return std::count_if(edges.begin(), edges.end(), [&](std::size_t e) { return rule[e] != 0; }) == 2; };
+    if (edges.size() < 3)
+    {
+      return nullptr;
+    }
+    return pair(byLand_) ? &byLand_ : pair(byType_) ? &byType_ : nullptr;
+  }
+
+  void follow(std::size_t first, const std::vector<char> &coast)
+  {
+    std::vector<std::size_t> stack{first};
+    while (!stack.empty())
+    {
+      const std::size_t e = stack.back();
+      stack.pop_back();
+      if (pier_[e] != 0 || coast[e] != 0)
+      {
+        continue;
+      }
+      pier_[e] = 1;
+      for (const Point p : {walls_->refs[e].a, walls_->refs[e].b})
+      {
+        const std::vector<std::size_t> &next = at_.at({p.x, p.y});
+        if (coastAt(next) == nullptr)
+        {
+          stack.insert(stack.end(), next.begin(), next.end());
+        }
+      }
+    }
+  }
+
+  const WallEdges *walls_;
+  std::map<std::pair<std::int64_t, std::int64_t>, std::vector<std::size_t>> at_;
+  std::vector<char> byLand_;
+  std::vector<char> byType_;
+  std::vector<char> pier_;
+};
+
+std::vector<FeatureLine> collectWallLines(const SparseChart &chart)
+{
+  const WallEdges all = collectWallEdges(chart);
+  const PierFinder finder(chart, all);
+  WallEdges coast;
+  WallEdges piers;
+  for (std::size_t i = 0; i < all.refs.size(); ++i)
+  {
+    (finder.isPier(i) ? piers : coast).add(all.refs[i]);
+  }
+  std::vector<FeatureLine> out = linesFromSegments(coast.segs, coast.refs, 0.0);
+  const std::vector<FeatureLine> loose = linesFromSegments(piers.segs, piers.refs, 0.0);
+  out.insert(out.end(), loose.begin(), loose.end());
+  return out;
 }
 
 std::vector<FeatureLine> collectContourLines(const SparseChart &chart)
