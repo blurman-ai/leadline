@@ -5,7 +5,9 @@ usage: plot_embayment.py <chart> <compartments.txt> <out.png> [--window x0 x1 y0
                          [--only bays|corridors|reaches]
 Coastline/walls black, isobaths grey, bays blue, contour corridors green, reaches between two shores
 orange with one bank red and the other blue. Weak compartments are grey with a dashed closure.
-Mouth/open closures magenta; base points red, head points cyan. Plotting only (AGENTS.md).
+Mouth/open closures magenta; base points red, head points cyan. Islands and attached land are cut out of the
+fill, outlined and hatched; piers and other hard lines inside are thick purple. Every nested level adds one
+layer of fill, so nested compartments look darker. Plotting only (AGENTS.md).
 """
 import argparse
 import matplotlib
@@ -87,7 +89,7 @@ def read_comps(path, meta):
         if t[0] == 'COMPARTMENT':
             cur = {'id': int(t[1]), 'kind': int(t[2]), 'mech': int(t[3]), 'evidence': int(t[4]),
                    'parent': int(t[5]), 'area': float(t[6]), 'conf': float(t[11]), 'ring': [],
-                   'closures': [], 'base': [], 'head': [], 'banks': [], 'holes': [],
+                   'closures': [], 'base': [], 'head': [], 'banks': [], 'holes': [], 'barriers': [],
                    'weak': len(t) > 13 and t[13] == '0'}
             comps[cur['id']] = cur
         elif t[0] == 'RINGPT' and cur is not None:
@@ -98,6 +100,10 @@ def read_comps(path, meta):
             cur['holes'].append([])
         elif t[0] == 'HOLEPT' and cur is not None:
             cur['holes'][-1].append(xy(int(t[2]), int(t[3])))
+        elif t[0] == 'BARRIER' and cur is not None:
+            cur['barriers'].append([])
+        elif t[0] == 'BARRIERPT' and cur is not None:
+            cur['barriers'][-1].append(xy(int(t[2]), int(t[3])))
         elif t[0] == 'CLOSURE' and cur is not None:
             cur['closures'].append((xy(int(t[3]), int(t[4])), xy(int(t[5]), int(t[6]))))
         elif t[0] == 'POINT' and cur is not None:
@@ -142,6 +148,11 @@ def main():
             verts += ring + ring[:1]
             codes += [MplPath.MOVETO] + [MplPath.LINETO] * (len(ring) - 1) + [MplPath.CLOSEPOLY]
         ax.add_patch(PathPatch(MplPath(verts, codes), facecolor=color, edgecolor='none', alpha=0.25))
+        for ring in c['holes']:
+            ax.add_patch(PathPatch(MplPath(ring + ring[:1]), facecolor='none', edgecolor='saddlebrown', lw=0.6,
+                                   hatch='////', zorder=3))
+        for line in c['barriers']:
+            ax.plot(*zip(*line), color='purple', lw=1.8, zorder=4)
         (weak_closures if c['weak'] else strong_closures).extend(c['closures'])
         if reach and not c['weak']:
             for (first, last), bank in zip(c['banks'], ['red', 'blue']):
@@ -162,7 +173,7 @@ def main():
         ax.autoscale()
     ax.set_aspect('equal')
     ax.set_title(f"{a.title}  {len(comps)} compartments, {sum(c['weak'] for c in comps)} weak (grey, dashed); "
-                 'blue bay, green isobath corridor, orange reach with red/blue banks, magenta closures', fontsize=7)
+                 'blue bay, green isobath corridor, orange reach with red/blue banks, magenta closures, brown hatched land inside, purple barriers', fontsize=6)
     ax.set_xlabel('x, m'); ax.set_ylabel('y, m')
     fig.tight_layout(); fig.savefig(a.out); print('wrote', a.out)
 

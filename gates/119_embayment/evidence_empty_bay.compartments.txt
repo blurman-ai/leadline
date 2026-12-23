@@ -1,6 +1,6 @@
-# leadline water compartments v1 (#119); integer grid coordinates, metre measures
-SET compartments=1 coastChains=1 noWaterSideEvidence=0 rejectedCoastPairs=0 shallowCorridors=0 unresolvedHardLines=0 contourLines=0
-COMPARTMENT 0 0 0 0 -1 86000 260 600 260 0.4333333333 1 0
+# leadline water compartments v3 (#119); integer grid coordinates, metre measures
+SET compartments=1 coastChains=1 noWaterSideEvidence=0 rejectedCoastPairs=2 shallowCorridors=0 withBarriers=0 unusableReachRings=0 unchartedReaches=0 contourLines=0
+COMPARTMENT 0 0 0 0 -1 86000 260 600 260 0.4333333333 1 0 1 163.6575329 0 0 0
 RING 0 7
 RINGPT 0 800 500
 RINGPT 0 700 580

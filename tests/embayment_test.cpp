@@ -439,6 +439,19 @@ LL_TEST(embayment_keeps_a_bay_with_a_pier)
   withPier({{400, 720}, {500, 640}, {600, 720}});
 }
 
+LL_TEST(embayment_gate_scene_shows_island_attached_land_and_pier)
+{
+  const WaterCompartmentSet result = detectChecked(regionChart("bay_island_pier.chart"));
+  const WaterCompartment *bay = byMouth(result, {200, 500}, {800, 500});
+  REQUIRE(bay != nullptr);
+  REQUIRE(bay->holes.size() == 2);
+  CHECK(!bay->holes[0].attached);
+  CHECK(bay->holes[1].attached);
+  REQUIRE(bay->barriers.size() == 1);
+  CHECK(bay->barriers[0].line.size() == 3);
+  CHECK(!bay->divided);
+}
+
 LL_TEST(embayment_coast_runs_on_past_a_pier_whatever_is_listed_first)
 {
   // Piers at three shore vertices, one of them T-shaped, listed before or after the coast. Without land areas the
