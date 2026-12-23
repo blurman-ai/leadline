@@ -107,9 +107,9 @@ struct WaterCompartment
   std::vector<int> children;
   std::vector<int> adjacent;
   double areaM2 = 0.0;
-  double lengthM = 0.0;
-  double widthM = 0.0;
-  double depthM = 0.0;
+  double lengthM = 0.0;      // coast arc length for bays, bank length for corridors
+  double widthM = 0.0;       // mouth width for bays, mean end separation for corridors
+  double indentDepthM = 0.0; // geometric inward extent normal to the mouth; never a water depth
   double elongation = 0.0;
   double confidence = 0.0;
 };
@@ -122,7 +122,9 @@ struct WaterCompartmentParams
   double minIndentDepthFrac = 0.08;
   double overlapSuppressFrac = 0.5;
   double nestedWidthRatio = 1.8;
+  double maxOppositeBulgeFrac = 0.35;
   double minCorridorLengthLinks = 8.0;
+  double minPocketElongation = 1.2;
   double minCorridorElongation = 2.5;
 };
 
