@@ -931,3 +931,24 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - Where stuck / unexpected: the unequal island passages came from four points on one circle and not from the code the review
   pointed at. A test of my own expected the wrong angle, because the window was longer than the slope it measured.
 - Main takeaway in plain words: when two mirror images give different answers, look for a tie first.
+
+## 2026-12-23 — #251 third round: whole-chart runs (worktree thr_bz3gnh5egq-1)
+
+- Time: ~3 h, one agent.
+- Iterations: reproduced the three named charts → a diagnostic branch dump in the probe (saddle rim
+  faces, birth/death) → drying and loop logs → four hand-built scenes → two rule revisions (flat rim
+  was too broad - it rejected a bank on a uniform flat floor; rim vertex vs extremum was too strong -
+  it rejected neighbouring peaks) → the contour-chord rule → full crossband sweep before/after.
+- What was done: a flat pocket alone no longer creates an object (counted as `weakPockets`); a merge
+  branch needs a measured saddle - at least one rim face and no contour-chord rim face - unless it is
+  born in drying ground (counted as `weakBranches`); the drying-line rule now covers ring-less
+  objects, with pits checked by the same rule; the probe gate emits soundings and the plot draws them
+  on real charts; `scripts/regen_gates.sh 251` has a whole-chart target.
+- Where stuck / unexpected: the first hand-built channel scene silently fell apart into two merge
+  components because I had mixed triangle orientations and the DCEL could not pair the shared edges;
+  the merge tree gave two roots and no branch ever died at the chord. The bend artefacts were closed
+  by flat 0 m triangles spanning a 3 m creek: the saddle was a chord of the bank contour, exactly the
+  same disease as the bend pocket, one level up.
+- Main takeaway in plain words: a flat triangle between two arms of one isobath says nothing about the
+  bed. It is not a bank or a pit, and it is not a sill either - closure must come from a ring or from a
+  face with a real depth difference.
