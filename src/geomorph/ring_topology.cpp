@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <map>
 #include <utility>
 
 #include "predicates.h"
@@ -197,6 +198,36 @@ bool RingRegion::boundaryTouches(const std::vector<Point> &other) const
     }
   }
   return false;
+}
+
+AreaIndex::AreaIndex(const std::vector<Edge> &edges)
+{
+  std::vector<std::pair<Point, Point>> segs;
+  for (const Edge &e : edges)
+  {
+    edges_.push_back({{3 * e.a.x, 3 * e.a.y}, {3 * e.b.x, 3 * e.b.y}, e.area});
+    const std::int64_t right = std::max(edges_.back().a.x, edges_.back().b.x);
+    maxX_ = segs.empty() ? right : std::max(maxX_, right);
+    segs.push_back({edges_.back().a, edges_.back().b});
+  }
+  index_.build(segs);
+}
+
+bool AreaIndex::holdsCentroid(Point a, Point b, Point c) const
+{
+  const Point centroid{a.x + b.x + c.x, a.y + b.y + c.y};
+  std::map<int, bool> odd;
+  const auto visit = [&](std::size_t i)
+  {
+    const Edge &e = edges_[i];
+    if ((e.a.y <= centroid.y) != (e.b.y <= centroid.y) && (orient2d(e.a, e.b, centroid) > 0) == (e.b.y > e.a.y))
+    {
+      odd[e.area] = !odd[e.area];
+    }
+    return false;
+  };
+  static_cast<void>(index_.anyAlong(centroid, {std::max(centroid.x, maxX_), centroid.y}, visit));
+  return std::any_of(odd.begin(), odd.end(), [](const auto &entry) { return entry.second; });
 }
 
 } // namespace leadline

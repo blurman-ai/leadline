@@ -45,13 +45,18 @@ struct WaterReachRules
 struct WaterReachSet
 {
   std::vector<WaterReach> reaches;
-  int unusableRings = 0; // reaches dropped because a shore touches itself or a closure meets a shore
+  int unchartedReaches = 0; // reaches mostly outside the charted depth areas, such as a notch in the chart limits
+  int unusableRings = 0;    // reaches dropped because a shore touches itself or a closure meets a shore
 };
 
-// True when the straight closure between two shore vertices meets no shore, islands included.
-using ClosureTest = std::function<bool(Point, Point)>;
+// What the search needs to know about the chart beyond its shores.
+struct ChartQueries
+{
+  std::function<bool(Point, Point)> closureClear;     // a straight closure meets no shore, islands included
+  std::function<bool(Point, Point, Point)> isCharted; // the centre of a water triangle lies in a depth area
+};
 
 [[nodiscard]] WaterReachSet findWaterReaches(const std::vector<ShoreEdge> &shore, const GridMetric &metric,
-                                             const WaterReachRules &rules, const ClosureTest &clear);
+                                             const WaterReachRules &rules, const ChartQueries &chart);
 
 } // namespace leadline

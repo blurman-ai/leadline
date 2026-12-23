@@ -396,7 +396,7 @@ void measureRun(const RunView &view, WaterReach &out)
 }
 
 // The ring is made of edges of one triangulation, which never cross, so it is simple when no vertex repeats.
-bool usableRing(const WaterReach &reach, const ClosureTest &clear)
+bool usableRing(const WaterReach &reach, const ChartQueries &chart)
 {
   std::vector<std::pair<std::int64_t, std::int64_t>> seen;
   for (std::size_t i = 0; i < reach.ring.size(); ++i)
@@ -404,7 +404,8 @@ bool usableRing(const WaterReach &reach, const ClosureTest &clear)
     const WaterReach::Edge &edge = reach.ring[i];
     seen.emplace_back(edge.from.x, edge.from.y);
     if (edge.shore == WaterMesh::kSplitShore ||
-        (edge.shore == WaterReach::kClosure && !clear(edge.from, reach.ring[(i + 1) % reach.ring.size()].from)))
+        (edge.shore == WaterReach::kClosure &&
+         !chart.closureClear(edge.from, reach.ring[(i + 1) % reach.ring.size()].from)))
     {
       return false;
     }
@@ -413,27 +414,93 @@ bool usableRing(const WaterReach &reach, const ClosureTest &clear)
   return seen.size() >= 3 && std::adjacent_find(seen.begin(), seen.end()) == seen.end();
 }
 
-// An island left out of a coarser scale can lie across the end of a run: step back to a clear section.
-void retreatToClearEnds(RunView &view, const ClosureTest &clear)
+// An open end goes across the channel. A chord more than 45 degrees off runs along a bank to some distant
+// vertex, and an island left out of a coarser scale can lie across it: step back to a usable section.
+void retreatToUsableEnds(RunView &view, const ChartQueries &chart)
 {
-  const WaterMesh &mesh = *view.graph->mesh;
-  const auto blocked = [&](int he) { return he >= 0 && !clear(mesh.origin(he), endOf(mesh, he)); };
-  while (view.run.first < view.run.last && blocked(view.nearSide()))
+  const auto usable = [&](const Section &s, int he)
+  {
+    return he < 0 || (sideLength(*view.graph, he) <= std::sqrt(2.0) * s.widthM &&
+                      chart.closureClear(view.graph->mesh->origin(he), endOf(*view.graph->mesh, he)));
+  };
+  while (view.run.first < view.run.last && !usable(view.at(view.run.first), view.nearSide()))
   {
     ++view.run.first;
   }
-  while (view.run.first < view.run.last && blocked(view.farSide()))
+  while (view.run.first < view.run.last && !usable(view.at(view.run.last), view.farSide()))
   {
     --view.run.last;
   }
 }
 
+bool mostlyInDepthAreas(const RunView &view, const WaterReach &reach, const ChartQueries &chart)
+{
+  double inside = 0.0;
+  for (std::size_t k = view.run.first; k <= view.run.last; ++k)
+  {
+    const WaterMesh &mesh = *view.graph->mesh;
+    const Section &s = view.at(k);
+    const int first = 3 * ((s.in >= 0 ? s.in : s.out) / 3);
+    inside += chart.isCharted(mesh.origin(first), mesh.origin(first + 1), mesh.origin(first + 2)) ? s.areaM2 : 0.0;
+  }
+  return 2.0 * inside >= reach.areaM2;
+}
+
 struct Search
 {
+  const std::vector<ShoreEdge> *shore = nullptr;
   const GridMetric *metric = nullptr;
   const WaterReachRules *rules = nullptr;
-  const ClosureTest *clear = nullptr;
+  const ChartQueries *chart = nullptr;
 };
+
+// Both banks run mostly along a charted coastline or quay.
+bool banksAreCoast(const Search &search, const WaterReach &reach)
+{
+  std::array<double, 2> coast{};
+  std::array<double, 2> total{};
+  for (std::size_t i = 0; i < reach.ring.size(); ++i)
+  {
+    const int edge = reach.ring[i].shore;
+    if (edge >= 0)
+    {
+      const ShoreEdge &shore = (*search.shore)[static_cast<std::size_t>(edge)];
+      const std::size_t bank = i < reach.farEnd ? 0 : 1;
+      const double length = search.metric->distance(shore.a, shore.b);
+      total[bank] += length;
+      coast[bank] += shore.coast ? length : 0.0;
+    }
+  }
+  return 2.0 * coast[0] >= total[0] && 2.0 * coast[1] >= total[1];
+}
+
+// Keep one run if it is long enough for its width, lies in charted water and has a usable ring.
+void appendReach(const Search &search, RunView view, WaterReachSet &out)
+{
+  retreatToUsableEnds(view, *search.chart);
+  WaterReach reach;
+  measureRun(view, reach);
+  if (reach.facingLengthM < search.rules->minLengthM ||
+      reach.facingLengthM * reach.lengthM < search.rules->minElongation * reach.areaM2)
+  {
+    return;
+  }
+  traceRing(view, reach);
+  orientRing(reach);
+  // A notch in the chart limits also lies between two land areas. Real water is known by a depth area over
+  // it or by a coast on both sides; some cells chart rivers without any depth area.
+  if (!mostlyInDepthAreas(view, reach, *search.chart) && !banksAreCoast(search, reach))
+  {
+    ++out.unchartedReaches;
+    return;
+  }
+  if (!usableRing(reach, *search.chart))
+  {
+    ++out.unusableRings;
+    return;
+  }
+  out.reaches.push_back(std::move(reach));
+}
 
 void appendReaches(const Search &search, const ChannelGraph &graph, WaterReachSet &out)
 {
@@ -441,25 +508,7 @@ void appendReaches(const Search &search, const ChannelGraph &graph, WaterReachSe
   {
     for (const Run &run : RunGrower(sections, *search.rules).runs())
     {
-      RunView view{&graph, &sections, run};
-      retreatToClearEnds(view, *search.clear);
-      WaterReach reach;
-      measureRun(view, reach);
-      if (reach.facingLengthM < search.rules->minLengthM ||
-          reach.facingLengthM * reach.lengthM < search.rules->minElongation * reach.areaM2)
-      {
-        continue;
-      }
-      traceRing(view, reach);
-      orientRing(reach);
-      if (usableRing(reach, *search.clear))
-      {
-        out.reaches.push_back(std::move(reach));
-      }
-      else
-      {
-        ++out.unusableRings;
-      }
+      appendReach(search, {&graph, &sections, run}, out);
     }
   }
 }
@@ -612,10 +661,10 @@ void searchScale(const Search &search, const ShoreAtScale &shore, WaterReachSet 
 // An island narrows a strait and at the same time lies in it. Both readings come from one scale series:
 // islands below 2, 4, 8... links are left out in turn, and what was left out is a hole of the wider reach.
 WaterReachSet findWaterReaches(const std::vector<ShoreEdge> &shore, const GridMetric &metric,
-                               const WaterReachRules &rules, const ClosureTest &clear)
+                               const WaterReachRules &rules, const ChartQueries &chart)
 {
   WaterReachSet out;
-  const Search search{&metric, &rules, &clear};
+  const Search search{&shore, &metric, &rules, &chart};
   const std::vector<double> size = islandSizes(shore, metric);
   const double largest = std::accumulate(size.begin(), size.end(), 0.0, [](double best, double s)
                                          { return std::isfinite(s) ? std::max(best, s) : best; });

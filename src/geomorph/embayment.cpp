@@ -1543,7 +1543,7 @@ struct ShoreSource
     const auto [it, fresh] = known.emplace(endpointKey(ref.a, ref.b), edges.size());
     if (fresh)
     {
-      edges.push_back({ref.a, ref.b, landArea});
+      edges.push_back({ref.a, ref.b, landArea < 0, landArea});
       refs.push_back(ref);
     }
     else if (edges[it->second].landArea < 0)
@@ -1671,6 +1671,20 @@ WaterCompartment compartmentFromReach(const DetectionContext &ctx, const WaterRe
   return out;
 }
 
+// Depth areas mark where the chart has water at all; their depth ranges are not used here.
+AreaIndex depthAreaIndex(const SparseChart &chart)
+{
+  std::vector<AreaIndex::Edge> edges;
+  for (std::size_t d = 0; d < chart.depare.size(); ++d)
+  {
+    for (const Segment &s : chart.depare[d].boundary)
+    {
+      edges.push_back({s.a, s.b, static_cast<int>(d)});
+    }
+  }
+  return AreaIndex(edges);
+}
+
 void appendReachCompartments(const DetectionContext &ctx, WaterCompartmentSet &result)
 {
   const ShoreSource shore = collectShore(*ctx.chart);
@@ -1681,13 +1695,18 @@ void appendReachCompartments(const DetectionContext &ctx, WaterCompartmentSet &r
   rules.minElongation = ctx.params->minPocketElongation;
   rules.minLengthM = ctx.params->minCorridorLengthLinks * ctx.spacing;
   rules.spacingM = ctx.spacing;
-  const WaterReachSet found = findWaterReaches(shore.edges, {1.0 / ctx.q->scaleX(), 1.0 / ctx.q->scaleY()}, rules,
-                                               [&](Point a, Point b) { return closureClear(a, b, *ctx.hard); });
+  const AreaIndex depthAreas = depthAreaIndex(*ctx.chart);
+  const ChartQueries queries{[&](Point a, Point b) { return closureClear(a, b, *ctx.hard); },
+                             [&](Point a, Point b, Point c)
+                             { return depthAreas.empty() || depthAreas.holdsCentroid(a, b, c); }};
+  const GridMetric metric{1.0 / ctx.q->scaleX(), 1.0 / ctx.q->scaleY()};
+  const WaterReachSet found = findWaterReaches(shore.edges, metric, rules, queries);
   for (const WaterReach &reach : found.reaches)
   {
     result.compartments.push_back(compartmentFromReach(ctx, reach, shore));
   }
   result.unusableReachRings = found.unusableRings;
+  result.unchartedReaches = found.unchartedReaches;
 }
 
 void renumberCompartments(std::vector<WaterCompartment> &comps)
@@ -1828,7 +1847,7 @@ void writeWaterCompartments(std::ostream &out, const WaterCompartmentSet &result
       << " noWaterSideEvidence=" << result.chainsWithoutWaterSideEvidence
       << " rejectedCoastPairs=" << result.rejectedCoastPairs << " shallowCorridors=" << result.shallowCorridors
       << " unresolvedHardLines=" << result.unresolvedHardLines << " unusableReachRings=" << result.unusableReachRings
-      << " contourLines=" << result.contourLines << "\n";
+      << " unchartedReaches=" << result.unchartedReaches << " contourLines=" << result.contourLines << "\n";
   const auto precision = out.precision(10);
   for (const WaterCompartment &c : result.compartments)
   {

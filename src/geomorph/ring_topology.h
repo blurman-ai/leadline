@@ -61,4 +61,29 @@ private:
   SegmentIndex index_;
 };
 
+// Areas given as loose boundary edges, queried for the centroid of a grid triangle (#119). Coordinates are
+// tripled inside, so the centroid is a grid point and the even-odd answer is exact.
+class AreaIndex
+{
+public:
+  struct Edge
+  {
+    Point a;
+    Point b;
+    int area = 0;
+  };
+
+  explicit AreaIndex(const std::vector<Edge> &edges);
+
+  [[nodiscard]] bool empty() const { return edges_.empty(); }
+
+  // The centroid of the triangle lies inside at least one area. It must not lie on an area boundary.
+  [[nodiscard]] bool holdsCentroid(Point a, Point b, Point c) const;
+
+private:
+  std::vector<Edge> edges_; // tripled coordinates
+  std::int64_t maxX_ = 0;
+  SegmentIndex index_;
+};
+
 } // namespace leadline

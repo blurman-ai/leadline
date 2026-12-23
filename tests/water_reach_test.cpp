@@ -2,8 +2,10 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <vector>
 
+#include "chart_reader.h"
 #include "compartment_checks.h"
 #include "geomorph/embayment.h"
 #include "geomorph/ring_topology.h"
@@ -318,5 +320,57 @@ LL_TEST(water_reach_does_not_depend_on_how_the_coasts_are_listed)
     const std::vector<const WaterCompartment *> others = reaches(b);
     CHECK(std::any_of(others.begin(), others.end(),
                       [&](const WaterCompartment *o) { return o->boundary == r->boundary; }));
+  }
+}
+
+LL_TEST(water_reach_notch_in_the_chart_limits_is_not_a_channel)
+{
+  SparseChart chart = riverChart(50);
+  const std::vector<Point> elsewhere{{5000, -400}, {8000, -400}, {8000, 400}, {5000, 400}, {5000, -400}};
+  chart.depare.push_back({0.0, 5.0, lineSegments(elsewhere)});
+  // Without a depth area over it the river is still known by its two coasts.
+  CHECK(reaches(detectChecked(chart)).size() == 1);
+  // The same gap between two land areas without a coastline is only the limit of the chart.
+  chart.walls.clear();
+  chart.contours.push_back({10.0, lineSegments(polyline({{5000, 0}, {8000, 0}}, 50))}); // keeps a link length
+  const WaterCompartmentSet limits = detectChecked(chart);
+  CHECK(reaches(limits).empty());
+  CHECK(limits.unchartedReaches > 0);
+  // A depth area over it makes it water again.
+  chart.depare[0].boundary = lineSegments({{-10, -400}, {3010, -400}, {3010, 400}, {-10, 400}, {-10, -400}});
+  CHECK(reaches(detectChecked(chart)).size() == 1);
+}
+
+LL_TEST(water_reach_gate_scene_has_a_river_with_an_island_and_two_arms)
+{
+  const SparseChart chart =
+      readChart(std::string(LEADLINE_FIXTURES_DIR) + "/synthetic/regions/river_island_fork.chart");
+  const WaterCompartmentSet set = detectChecked(chart);
+  REQUIRE(set.compartments.size() == 3);
+  for (const WaterCompartment &c : set.compartments)
+  {
+    CHECK(c.mechanism == CompartmentMechanism::OppositeShores);
+    CHECK(c.adjacent.size() == 2);
+    CHECK(c.holes.size() == (covers(c, {200, 1000}) ? 1U : 0U));
+  }
+}
+
+LL_TEST(water_reach_open_end_crosses_the_channel)
+{
+  // A river 100 wide leaves the coast between two capes; one coast then runs on alone for 5000. The last
+  // triangle reaches its far vertex, but a chord along the bank is not the end of the river.
+  SparseChart chart;
+  addCoast(chart, polyline({{0, 50}, {2000, 50}}, 50), kFar);
+  std::vector<Point> south = polyline({{0, -50}, {2000, -50}}, 50);
+  south.push_back({7000, -50});
+  addCoast(chart, south, -kFar);
+  const WaterCompartmentSet set = detectChecked(chart);
+  const WaterCompartment *river = longest(reaches(set));
+  REQUIRE(river != nullptr);
+  CHECK(river->lengthM > 1900.0 && river->lengthM < 2100.0);
+  REQUIRE(river->closures.size() == 2);
+  for (const CompartmentClosure &c : river->closures)
+  {
+    CHECK(dist(c.a.pos, c.b.pos) < 150.0);
   }
 }

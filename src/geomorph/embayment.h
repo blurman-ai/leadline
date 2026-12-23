@@ -169,6 +169,7 @@ struct WaterCompartmentSet
   int rejectedCoastPairs = 0;  // headland pairs refused by shape, closure contact or ring validity
   int shallowCorridors = 0;    // isobath pairs whose interior the chart shows shallower than the banks
   int unresolvedHardLines = 0; // candidates dropped because a hard line inside is not a closed island
+  int unchartedReaches = 0;    // channels mostly outside the charted depth areas
   int unusableReachRings = 0;  // channels dropped because a pier folds the bank or a closure meets a shore
   int contourLines = 0;
 };

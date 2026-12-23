@@ -9,8 +9,7 @@
 #include <utility>
 
 #include "cdt.h"
-#include "geomorph/segment_index.h"
-#include "predicates.h"
+#include "geomorph/ring_topology.h"
 
 namespace leadline
 {
@@ -54,51 +53,19 @@ ShoreGraph shoreGraph(const std::vector<ShoreEdge> &shore)
   return out;
 }
 
-Point tripled(Point p) { return {3 * p.x, 3 * p.y}; }
-
-// Exact even-odd membership in any land area. Coordinates are tripled so that the centroid of a grid
-// triangle is a grid point; it is strictly inside its triangle and therefore on no shore edge.
-class LandParity
+// Boundaries of the charted land areas, for the exact side test.
+AreaIndex landIndex(const std::vector<ShoreEdge> &shore)
 {
-public:
-  explicit LandParity(const std::vector<ShoreEdge> &shore)
+  std::vector<AreaIndex::Edge> edges;
+  for (const ShoreEdge &e : shore)
   {
-    std::vector<std::pair<Point, Point>> segs;
-    for (const ShoreEdge &e : shore)
+    if (e.landArea >= 0)
     {
-      if (e.landArea >= 0)
-      {
-        segs.push_back({tripled(e.a), tripled(e.b)});
-        area_.push_back(e.landArea);
-        maxX_ = std::max({maxX_, segs.back().first.x, segs.back().second.x});
-      }
+      edges.push_back({e.a, e.b, e.landArea});
     }
-    segs_ = segs;
-    index_.build(segs);
   }
-
-  [[nodiscard]] bool contains(Point triple) const
-  {
-    std::map<int, bool> odd;
-    const auto visit = [&](std::size_t i)
-    {
-      const auto [a, b] = segs_[i];
-      if ((a.y <= triple.y) != (b.y <= triple.y) && (orient2d(a, b, triple) > 0) == (b.y > a.y))
-      {
-        odd[area_[i]] = !odd[area_[i]];
-      }
-      return false;
-    };
-    static_cast<void>(index_.anyAlong(triple, {std::max(triple.x, maxX_), triple.y}, visit));
-    return std::any_of(odd.begin(), odd.end(), [](const auto &entry) { return entry.second; });
-  }
-
-private:
-  std::vector<std::pair<Point, Point>> segs_;
-  std::vector<int> area_;
-  std::int64_t maxX_ = std::numeric_limits<std::int64_t>::min();
-  SegmentIndex index_;
-};
+  return AreaIndex(edges);
+}
 
 // Triangles reachable from `seed` without crossing a shore edge.
 std::vector<int> connectedFaces(const WaterMesh &mesh, int seed, std::vector<char> &seen)
@@ -141,7 +108,7 @@ bool sideKnown(const WaterMesh &mesh, const std::vector<ShoreEdge> &shore, const
 // Connected triangles lie on one side of every shore edge, so one exact test decides them all.
 void classifyWater(const std::vector<ShoreEdge> &shore, WaterMesh &mesh)
 {
-  const LandParity land(shore);
+  const AreaIndex land = landIndex(shore);
   const int faces = static_cast<int>(mesh.dcel.halfEdges.size() / 3);
   std::vector<char> seen(static_cast<std::size_t>(faces), 0);
   mesh.water.assign(static_cast<std::size_t>(faces), 0);
@@ -150,8 +117,9 @@ void classifyWater(const std::vector<ShoreEdge> &shore, WaterMesh &mesh)
     if (!seen[static_cast<std::size_t>(seed)])
     {
       const std::vector<int> region = connectedFaces(mesh, seed, seen);
-      const Point a = mesh.origin(3 * seed), b = mesh.origin(3 * seed + 1), c = mesh.origin(3 * seed + 2);
-      const bool water = sideKnown(mesh, shore, region) && !land.contains({a.x + b.x + c.x, a.y + b.y + c.y});
+      const bool water =
+          sideKnown(mesh, shore, region) &&
+          !land.holdsCentroid(mesh.origin(3 * seed), mesh.origin(3 * seed + 1), mesh.origin(3 * seed + 2));
       std::for_each(region.begin(), region.end(),
                     [&](int face) { mesh.water[static_cast<std::size_t>(face)] = water ? 1 : 0; });
     }
