@@ -97,9 +97,10 @@ private:
     return it != placed_.end() ? std::optional<Line>(*it) : std::nullopt;
   }
 
+  // At least one end is free: that is how a link is told from a line of the chart afterwards.
   void link(int u, int v)
   {
-    if (u != v)
+    if (u != v && std::max(u, v) >= cache_.originalNodes)
     {
       cache_.input.constraints.push_back({u, v, false});
       placed_.emplace_back(node(u), node(v));
@@ -134,6 +135,13 @@ private:
 };
 
 } // namespace
+
+void forgetBedEdges(TensionOdtCache &cache)
+{
+  const auto ofBed = [&](const ConstraintSegment &c) { return std::max(c.u, c.v) >= cache.originalNodes; };
+  std::erase_if(cache.input.constraints, ofBed);
+  std::erase_if(cache.ct.constrained, ofBed);
+}
 
 void insertChannelBeds(const std::vector<ChannelBed> &beds, TensionOdtCache &cache)
 {

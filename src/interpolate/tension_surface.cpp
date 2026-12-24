@@ -1469,8 +1469,14 @@ std::vector<bool> hingeMaskOf(const GeomorphCtx &gctx, TensionSurfaceResult &out
     return {};
   }
   const ContourHingeParams hinge{p.contourKinkHinges, p.contourHingeKinkRatio};
-  const std::vector<bool> mask = contourHingeMask(out.input, *gctx.baseTin, *gctx.q, hinge);
+  std::vector<bool> mask = contourHingeMask(out.input, *gctx.baseTin, *gctx.q, hinge);
   out.stats.hingeReleasedVertices = countReleasedHinges(mask, out.input, out.stats.originalNodes);
+  // #258: a bed with a depth is a breakline: the slope may change across it (Hutchinson 1989, stream lines). Without
+  // the hinge the spline overshoots between the bed and the walls.
+  for (std::size_t i = 0; gctx.bedTarget != nullptr && i < gctx.bedTarget->size(); ++i)
+  {
+    mask[i] = mask[i] || std::isfinite((*gctx.bedTarget)[i]);
+  }
   return mask;
 }
 
@@ -2105,6 +2111,7 @@ TensionOdtCache prepareTensionMesh(const TinField &baseTin, const CdtInput &base
   }
   layChannelBeds(chart, baseTin, params, cache);
   cache.ct = delaunayConstrained(cache.input.nodes, cache.input.constraints);
+  forgetBedEdges(cache);
   cache.initTin = buildTinField(cache.ct, cache.input.depth);
   return cache;
 }

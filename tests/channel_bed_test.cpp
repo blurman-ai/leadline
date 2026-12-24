@@ -254,13 +254,35 @@ LL_TEST(channel_bed_without_soundings_is_a_line_without_depth)
 
 LL_TEST(channel_bed_keeps_edges_from_joining_the_walls_of_the_product_surface)
 {
-  const SparseChart chart = channelWithBed(6.0);
+  SparseChart chart = emptyChannel();
+  for (std::int64_t x = 200; x < kLength; x += 400)
+  {
+    addSounding(chart, x, 7, 6.0); // beside the line: a sounding on it would split a link in two
+  }
   const SurfaceBuild without = surfaceOf(chart, false);
   const SurfaceBuild with = surfaceOf(chart, true);
   CHECK(wallToWall(without) > 20);
   CHECK(wallToWall(with) == 0);
-  // The bed is one unbroken chain of edges, whatever a Delaunay triangulation of its vertices would do.
-  CHECK(with.input.constraints.size() == without.input.constraints.size() + bedsOf(chart)[0].line.size() - 1);
+  // The bed is one unbroken chain of edges of the mesh, and none of them passes for a line of the chart.
+  const Triangulation &mesh = with.tin.ct.mesh;
+  std::set<std::pair<std::pair<std::int64_t, std::int64_t>, std::pair<std::int64_t, std::int64_t>>> edges;
+  for (const Triangle &t : mesh.triangles)
+  {
+    for (const auto &[a, b] : {std::pair{t.a, t.b}, std::pair{t.b, t.c}, std::pair{t.c, t.a}})
+    {
+      const Point p = mesh.vertices[a];
+      const Point q = mesh.vertices[b];
+      edges.insert({{p.x, p.y}, {q.x, q.y}});
+      edges.insert({{q.x, q.y}, {p.x, p.y}});
+    }
+  }
+  const std::vector<Point> line = bedsOf(chart)[0].line;
+  for (std::size_t i = 0; i + 1 < line.size(); ++i)
+  {
+    CHECK(edges.count({{line[i].x, line[i].y}, {line[i + 1].x, line[i + 1].y}}) == 1);
+  }
+  CHECK(with.input.constraints.size() == without.input.constraints.size());
+  CHECK(with.tin.ct.constrained.size() == without.tin.ct.constrained.size());
   const OriginalsDrift drift = originalNodeDrift(with, chart);
   CHECK(drift.maxX == 0.0);
   CHECK(drift.maxY == 0.0);

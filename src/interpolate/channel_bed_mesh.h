@@ -13,4 +13,8 @@ struct TensionOdtCache;
 // of that line instead, or is left out. Charted nodes and lines stay as they are. The caller triangulates afterwards.
 void insertChannelBeds(const std::vector<ChannelBed> &beds, TensionOdtCache &cache);
 
+// To be called on the finished triangulation. The solver, the confidence and the contour walk read every constrained
+// edge as a line of the chart, with a hinge and slopes of its own. A bed is not one: its edges only shape the mesh.
+void forgetBedEdges(TensionOdtCache &cache);
+
 } // namespace leadline
