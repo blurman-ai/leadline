@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <functional>
 #include <vector>
 
@@ -21,6 +22,14 @@ struct WaterReach
     int shore = kClosure;
   };
 
+  // One triangle of the channel, crossed from bank to bank.
+  struct Slice
+  {
+    std::array<Point, 3> corners; // counter-clockwise
+    double lengthM = 0.0;
+    double widthM = 0.0;
+  };
+
   std::vector<Edge> ring;     // counter-clockwise: one bank, the far end, the other bank, the near end
   std::size_t farEnd = 0;     // ring index of the first vertex of the second bank
   bool nearOpen = false;      // the last edge closes the near end; otherwise the banks join in a head
@@ -30,6 +39,7 @@ struct WaterReach
   double areaM2 = 0.0;        // channel triangles only, without coves behind the banks
   double minWidthM = 0.0;     //
   double maxWidthM = 0.0;     //
+  std::vector<Slice> course;  // from the near end to the far end; the lengths add up to lengthM
 };
 
 // Place where the ends of reaches meet: a fork, or an end at the side mouth of another reach.

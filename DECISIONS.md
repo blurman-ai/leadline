@@ -4188,3 +4188,27 @@ the treatment of cocircular cells and of crossing shores are our own choices, wi
 
 **Rollback condition.** If #118 needs a junction where fewer than two reaches meet, or the author finds real bays that the
 window makes weak, revisit (1) or (3).
+
+## 2026-12-24 — Channels between walls of isobath, coast and quay (#255)
+
+**Decision.** At level L the walls are the shores and every isobath of level L or shallower; elongated water between two walls is a channel where the chart's depths on its
+course are deeper than L. The reach search of #119 finds the water, so lines make the candidate and depths only name it. Two isobaths of one level with
+shallower water are a ridge, without any depth unknown. Pairs of deeper levels inside a channel are further walls of it. Pairs that meet at a junction without a third are
+one channel, which must be 5 times as long as its mean width. A short break in an isobath is joined by a constructed link, which is reported. DEPARE is not read.
+Opt-in probe, no product change.
+
+**Why.** #238 looks for troughs in the plain TIN and uses isobaths to confirm them. Where triangles join bank to bank the trough is a string of beads at bank level and there is no
+candidate. #119 reads coast and land only and pairs isobaths by the ends of whole lines. Both walls going down into the water is the sign that separates a channel from a
+slope: water between a coast and a deeper isobath is shallower than that isobath.
+
+**Rejected.** The one-step crust test for breaks: it fails where the loose ends curl outward. Soundings anywhere inside the ring as evidence: coves and charted shoals
+are not the water of the channel. A depth that speaks past a loose end of an isobath: it carries the deep side round to the shallow one.
+
+**Public source.** Dakowicz & Gold (2002), ISPRS XXXIV-5/W3 (skeleton between points of the same contour is a valley or ridge line); Favalli & Pareschi (2004), JGR 109 F04004,
+DOI 10.1029/2004JF000150 (flat regions of one contour line; two separate chains are not covered); Ai (2004), ISPRS XXXV-B4 (valleys from contours, splitting at triangles
+with three neighbours); Guilbert & Zhang (2012), ISPRS Annals I-2 (isobaths of one depth with deeper water between them); Arrighi & Soille (1999) and Pouderoux &
+Spinello (2007), ICDAR (broken contours joined by distance and direction; abstract or citing text only). Per-level search, walls of mixed kind, evidence by section and the
+numbers 5 and 45 degrees are our own.
+
+**Rollback condition.** If the bed step or #253 cannot use these objects, or the author finds the share of basins and docks among them unacceptable, revisit the elongation rule
+first: the count falls evenly with it and no value is natural.

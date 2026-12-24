@@ -138,6 +138,9 @@ add_library(leadline_product
   src/geomorph/channel_axes_chart.cpp
   src/geomorph/coast_headlands.cpp
   src/geomorph/embayment.cpp
+  src/geomorph/hard_lines.cpp
+  src/geomorph/isobath_breaks.cpp
+  src/geomorph/isobath_channels.cpp
   src/geomorph/ring_topology.cpp
   src/geomorph/shore_crossings.cpp
   src/geomorph/shore_turn.cpp
@@ -452,6 +455,10 @@ target_link_libraries(channel_axes_bench PRIVATE leadline_lab)
 add_executable(embayment_probe tools/embayment_probe.cpp)
 target_link_libraries(embayment_probe PRIVATE leadline_lab)
 
+# --- #255: channels and ridges between isobaths of one level ---
+add_executable(isobath_channel_probe tools/isobath_channel_probe.cpp)
+target_link_libraries(isobath_channel_probe PRIVATE leadline_lab)
+
 # --- #149: Band 3/4 coarse chart vs Band 5 ENC truth --------------------------------
 add_executable(crossband_bench tools/crossband_bench.cpp)
 target_link_libraries(crossband_bench PRIVATE leadline_lab)
@@ -570,6 +577,7 @@ add_executable(leadline_tests
   tests/curvature_test.cpp
   tests/corridor_test.cpp
   tests/embayment_test.cpp
+  tests/isobath_channels_test.cpp
   tests/water_reach_test.cpp
   tests/ring_topology_test.cpp
   tests/skeleton_test.cpp

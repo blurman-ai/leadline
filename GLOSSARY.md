@@ -120,6 +120,8 @@ CLAUDE.md §1). Expands as new concepts emerge.
   *Peckham 2011; Wood 1996 (background only).*
 - **Source-supported channel axis** — axis/section whose channel form is supported by chart soundings or
   bracketing isobaths; this is the #238 product evidence class. It is not the same as a route centreline.
+- **Channel walls** (#255) — the two lines of the chart, isobath, coast or quay, between which the water goes down on both sides. At level L a wall is a shore or an isobath of
+  level L or shallower, and the depths between them are deeper than L. Sources: Dakowicz & Gold (2002), ISPRS XXXIV-5/W3; Guilbert & Zhang (2012), ISPRS Annals I-2.
 - **Expected thalweg / geometry-expected channel axis** — low-confidence centreline hypothesis inferred from
   water-body or terrain shape (embayment/corridor boundary, contour bends, flat-bottom skeleton) where direct
   depth evidence is weak or absent. It may reach toward confirmed-depth evidence but is NOT a measured deepest
