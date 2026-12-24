@@ -160,7 +160,8 @@ LL_TEST(isobath_pair_ring_has_chart_vertices_only)
   for (const Point p : pairs.at(0).ring)
   {
     CHECK(std::any_of(chart.contours.begin(), chart.contours.end(),
-                      [&](const Contour &c) {
+                      [&](const Contour &c)
+                      {
                         return std::any_of(c.segments.begin(), c.segments.end(),
                                            [&](const Segment &s) { return s.a == p || s.b == p; });
                       }));
@@ -395,6 +396,33 @@ LL_TEST(isobath_pair_depth_does_not_speak_past_a_loose_end)
   addSounding(chart, {3800, 0}, 6.0);
   const std::vector<IsobathPair> pairs = findIsobathPairs(chart);
   CHECK(channelsOf(pairs).empty());
+}
+
+LL_TEST(isobath_pair_depth_behind_a_loose_end_names_no_channel)
+{
+  // The isobath stops half-way close to the north shore; the banks go on. The only depth lies beyond the end, on the
+  // side that the isobath kept apart, so nothing says which side of the isobath is deep.
+  SparseChart chart;
+  addCoast(chart, along(straight, 60.0), 2000);
+  addCoast(chart, along(straight, -60.0), -2000);
+  addIsobath(chart, 2.0, along(straight, 50.0, 0, 2000));
+  addSounding(chart, {3800, 55}, 6.0);
+  const std::vector<IsobathPair> pairs = findIsobathPairs(chart);
+  CHECK(std::none_of(pairs.begin(), pairs.end(), [](const IsobathPair &p) { return p.level == 2.0 && goesDown(p); }));
+}
+
+LL_TEST(isobath_pair_depth_inside_a_closed_isobath_does_not_name_the_channel)
+{
+  // The only depth between the banks lies in a closed isobath of the same level: it speaks for that ring alone.
+  SparseChart chart;
+  addCoast(chart, along(straight, 60.0), 2000);
+  addCoast(chart, along(straight, -60.0), -2000);
+  addIsobath(chart, 2.0, along(straight, 60.0));
+  addIsobath(chart, 2.0, along(straight, -60.0));
+  addIsobath(chart, 2.0, {{1950, -20}, {2050, -20}, {2050, 20}, {1950, 20}, {1950, -20}});
+  addSounding(chart, {2000, 0}, 6.0);
+  const std::vector<IsobathPair> pairs = findIsobathPairs(chart);
+  CHECK(std::none_of(pairs.begin(), pairs.end(), [](const IsobathPair &p) { return p.level == 2.0 && goesDown(p); }));
 }
 
 LL_TEST(isobath_pair_basin_is_not_a_channel)
