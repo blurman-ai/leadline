@@ -127,3 +127,18 @@ there is one, moves the bed.
 same pairs, about the same time. The rest is the indexes of the chart per level (about 0.6 GB live with one triangulation) and what the allocator keeps.
 
 **The gate on `31f53ad`** (`holdout/`): MET against the plain TIN (shape 0.922, upper end 0.991, guard 1.002). Against the old product shape 1.0005 and no depth cell worse than 1.0000. Entry in `DECISIONS.md`.
+
+## 2026-12-25 — cross-review by SWE 2.1
+
+| Finding | Verdict |
+|---|---|
+| A free node on a charted line splits it, and the pieces were forgotten together with the bed edges | confirmed, fixed: an edge belongs to the chart if it runs along a charted constraint |
+| A bed edge between two charted nodes was left out | confirmed, fixed |
+| Support points of the frame were read as soundings | confirmed, fixed |
+| On an edge of the mesh the answer depended on the last search | confirmed, fixed: all faces at the place count |
+| A chart with depth areas and no isobaths gets no channels | true and kept: #255 does not read DEPARE by rule; such a chart keeps the surface it had |
+| `maxFreeNodes` does not limit beds | true: it sets the density of the mesh; the description says so now |
+| The target is lost where a bed vertex falls on a free node | confirmed, fixed |
+| `delaunay` drops a thin quadrilateral | confirmed, older than this branch: #260 |
+
+The numbers on the ten charts did not change by any of these fixes. Each has a test that fails without it.

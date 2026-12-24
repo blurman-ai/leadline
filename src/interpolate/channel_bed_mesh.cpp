@@ -7,7 +7,9 @@
 #include <limits>
 #include <map>
 #include <optional>
+#include <set>
 #include <utility>
+#include <vector>
 
 #include "geomorph/channel_bed.h"
 #include "geomorph/segment_index.h"
@@ -19,6 +21,12 @@ namespace leadline
 
 namespace
 {
+
+bool onSegment(Point a, Point b, Point p)
+{
+  return orient2d(a, b, p) == 0 && std::min(a.x, b.x) <= p.x && p.x <= std::max(a.x, b.x) &&
+         std::min(a.y, b.y) <= p.y && p.y <= std::max(a.y, b.y);
+}
 
 class BedInserter
 {
@@ -64,6 +72,12 @@ private:
     const auto known = nodeAt_.find(keyOf(p));
     if (known != nodeAt_.end())
     {
+      const auto i = static_cast<std::size_t>(known->second);
+      if (known->second >= cache_.originalNodes && std::isfinite(target))
+      {
+        cache_.bedTarget[i] = target; // a free node of the density field; a charted one keeps its depth
+        cache_.input.depth[i] = target;
+      }
       return known->second;
     }
     const int id = static_cast<int>(cache_.input.nodes.size());
@@ -97,10 +111,9 @@ private:
     return it != placed_.end() ? std::optional<Line>(*it) : std::nullopt;
   }
 
-  // At least one end is free: that is how a link is told from a line of the chart afterwards.
   void link(int u, int v)
   {
-    if (u != v && std::max(u, v) >= cache_.originalNodes)
+    if (u != v)
     {
       cache_.input.constraints.push_back({u, v, false});
       placed_.emplace_back(node(u), node(v));
@@ -136,11 +149,36 @@ private:
 
 } // namespace
 
+// A line of the chart is split where a free node lies on it, so the ends of an edge do not tell whose it is: it belongs
+// to the chart if it runs along one of the charted constraints.
 void forgetBedEdges(TensionOdtCache &cache)
 {
-  const auto ofBed = [&](const ConstraintSegment &c) { return std::max(c.u, c.v) >= cache.originalNodes; };
-  std::erase_if(cache.input.constraints, ofBed);
-  std::erase_if(cache.ct.constrained, ofBed);
+  std::vector<ConstraintSegment> &all = cache.input.constraints;
+  const auto count = static_cast<std::size_t>(cache.chartedConstraints);
+  if (cache.chartedConstraints < 0 || all.size() <= count)
+  {
+    return;
+  }
+  all.resize(count);
+  const auto at = [&](int v) { return cache.input.nodes[static_cast<std::size_t>(v)]; };
+  std::set<std::pair<int, int>> whole;
+  std::vector<std::pair<Point, Point>> lines;
+  for (const ConstraintSegment &c : all)
+  {
+    whole.insert(std::minmax(c.u, c.v));
+    lines.emplace_back(at(c.u), at(c.v));
+  }
+  SegmentIndex index;
+  index.build(lines);
+  const auto charted = [&](const ConstraintSegment &c)
+  {
+    const Point a = at(c.u);
+    const Point b = at(c.v);
+    const auto along = [&](std::size_t i)
+    { return onSegment(lines[i].first, lines[i].second, a) && onSegment(lines[i].first, lines[i].second, b); };
+    return whole.count(std::minmax(c.u, c.v)) > 0 || index.anyAlong(a, b, along);
+  };
+  std::erase_if(cache.ct.constrained, [&](const ConstraintSegment &c) { return !charted(c); });
 }
 
 void insertChannelBeds(const std::vector<ChannelBed> &beds, TensionOdtCache &cache)
@@ -149,6 +187,7 @@ void insertChannelBeds(const std::vector<ChannelBed> &beds, TensionOdtCache &cac
   {
     return;
   }
+  cache.chartedConstraints = static_cast<int>(cache.input.constraints.size());
   BedInserter inserter(cache);
   std::for_each(beds.begin(), beds.end(), [&](const ChannelBed &bed) { inserter.insert(bed); });
 }

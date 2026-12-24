@@ -25,7 +25,7 @@ struct TensionSurfaceParams
   double densityFactor = 2.0;  // target linear density multiplier over local source chart spacing
   double minSpacingM = 50.0;   // lower floor on free-vertex spacing (world m)
   double maxSpacingM = 350.0;  // upper cap on free-vertex spacing inside wide strips (world m)
-  int maxFreeNodes = 40000;    // global cap on inserted free vertices (scales spacing up if exceeded)
+  int maxFreeNodes = 40000;    // cap on density vertices (scales spacing up); beds of #258 come on top
   int odtIters = 3;            // ODT/Lloyd vertex-relocation passes on free vertices only
   int harmonicWarmIters = 150; // harmonic warm-start sweeps before biharmonic PCG
   int pcgIters = 250;          // preconditioned conjugate gradient iterations for tensioned spline
@@ -142,6 +142,7 @@ struct TensionOdtCache
   // #258: soft depth of a free node on the bed of a channel, by node index; NaN or missing where there is none. Pulls
   // the solve like the closed-contour targets, never fixes a depth.
   std::vector<double> bedTarget;
+  int chartedConstraints = -1; // #258: input.constraints of the chart, before those of beds; -1 without beds
   int originalNodes = 0;
   int freeNodes = 0;
   int wallNodes = 0;

@@ -267,7 +267,8 @@ std::vector<Reading> readingsOf(const SparseChart &chart, const IsobathPair &pai
   std::vector<Reading> out;
   for (const Sounding &s : chart.soundings)
   {
-    if (s.pos.x < left->x || s.pos.x > right->x || water.side(s.pos) != RingSide::Inside)
+    if (s.role != SoundingRole::Cartographic || s.pos.x < left->x || s.pos.x > right->x ||
+        water.side(s.pos) != RingSide::Inside)
     {
       continue;
     }

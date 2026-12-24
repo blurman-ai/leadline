@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "cdt.h"
 #include "chart_reader.h"
 #include "compartment_checks.h"
 #include "densify.h"
@@ -14,6 +15,8 @@
 #include "geomorph/charted_faces.h"
 #include "geomorph/isobath_channels.h"
 #include "geomorph/ring_topology.h"
+#include "interpolate/channel_bed_mesh.h"
+#include "interpolate/tension_surface.h"
 #include "stage4.h"
 #include "test_harness.h"
 
@@ -510,4 +513,80 @@ LL_TEST(channel_bed_does_not_bend_a_slope_the_chart_has)
   CHECK(std::isnan(faces.limitAt({1500, 0}, kWall)));
   CHECK(faces.limitAt({500, 0}, kWall) > 1e9);
   CHECK(faces.shotAcross({500, 0}, {600, 0}, kWall) == ChartedFaces::Shot::Walls);
+}
+
+namespace
+{
+
+// A square of four charted nodes with one charted line 0-1 across, and one free node at 4.
+TensionOdtCache squareWithLine(Point free)
+{
+  TensionOdtCache cache;
+  cache.input.nodes = {{0, 50}, {100, 50}, {50, 0}, {50, 100}, free};
+  cache.input.depth = {5.0, 5.0, 1.0, 1.0, 2.0};
+  cache.input.constraints = {{0, 1, false}};
+  cache.originalNodes = 4;
+  cache.freeNodes = 1;
+  return cache;
+}
+
+} // namespace
+
+LL_TEST(channel_bed_edges_are_forgotten_and_split_lines_of_the_chart_are_not)
+{
+  TensionOdtCache cache = squareWithLine({50, 50}); // on the charted line: the triangulation splits it
+  insertChannelBeds({{{{50, 50}, {50, 80}}, {8.0, 8.0}, {5.0, 5.0}}}, cache);
+  cache.ct = delaunayConstrained(cache.input.nodes, cache.input.constraints);
+  CHECK(cache.ct.constrained.size() == 3);
+  forgetBedEdges(cache);
+  CHECK(cache.input.constraints.size() == 1);
+  REQUIRE(cache.ct.constrained.size() == 2);
+  for (const ConstraintSegment &c : cache.ct.constrained)
+  {
+    CHECK(cache.input.nodes[c.u].y == 50 && cache.input.nodes[c.v].y == 50);
+  }
+}
+
+LL_TEST(channel_bed_joins_two_soundings_and_keeps_the_target_of_a_free_node)
+{
+  TensionOdtCache cache = squareWithLine({50, 60});
+  cache.input.constraints.clear();
+  insertChannelBeds({{{{50, 0}, {50, 60}}, {7.0, 8.0}, {1.0, 2.0}}, {{{50, 0}, {0, 50}}, {7.0, 7.0}, {1.0, 5.0}}},
+                    cache);
+  CHECK(cache.input.constraints.size() == 2); // the second one between two charted nodes
+  CHECK(cache.bedTarget[4] == 8.0);
+  CHECK(std::isnan(cache.bedTarget[2]));
+  CHECK(cache.input.depth[2] == 1.0);
+}
+
+LL_TEST(channel_bed_does_not_read_the_support_points_of_the_frame)
+{
+  const SparseChart plain = channelWithBed(6.0);
+  SparseChart chart = plain;
+  chart.soundings.push_back({{2000, middleAt(2000) + 9}, 40.0, SoundingRole::NeatlineSupport});
+  CHECK(deepestOnBed(joined(bedsOf(chart))) < 6.05);
+  chart.soundings.back().role = SoundingRole::Cartographic;
+  CHECK(deepestOnBed(joined(bedsOf(chart))) > 7.0);
+}
+
+LL_TEST(channel_bed_limit_on_an_edge_does_not_depend_on_the_last_question)
+{
+  TinField base;
+  base.ct =
+      delaunayConstrained({{0, 0}, {100, 0}, {100, 100}, {0, 100}}, {{0, 2, false}, {0, 1, false}, {2, 3, false}});
+  base.depth = {10.0, 10.0, 10.0, 20.0}; // the face at (100, 0) knows no line deeper than 10 m, the other one does
+  ChartedFaces faces(base);
+  static_cast<void>(faces.depthAt({80, 10}));
+  const double fromBelow = faces.limitAt({50, 50}, 10.0);
+  static_cast<void>(faces.depthAt({10, 80}));
+  CHECK(fromBelow == 20.0);
+  CHECK(faces.limitAt({50, 50}, 10.0) == 20.0);
+}
+
+LL_TEST(channel_bed_ignores_a_sounding_on_a_wall)
+{
+  SparseChart chart = straightChannel();
+  chart.soundings.push_back({{1000, 7}, 6.0});
+  chart.soundings.push_back({{1010, kHalf}, 25.0});
+  CHECK(deepestOnBed(joined(bedsOf(chart))) < 6.5);
 }

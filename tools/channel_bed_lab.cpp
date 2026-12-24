@@ -125,8 +125,8 @@ void hideSoundings(SparseChart chart, std::size_t every, std::size_t fold)
     const RingRegion water(channels[c].ring);
     std::vector<std::size_t> in;
     for (std::size_t i = 0; i < chart.soundings.size(); ++i)
-      if (!gone[i] && chart.soundings[i].depth > channels[c].level &&
-          water.side(chart.soundings[i].pos) == RingSide::Inside)
+      if (!gone[i] && chart.soundings[i].role == SoundingRole::Cartographic &&
+          chart.soundings[i].depth > channels[c].level && water.side(chart.soundings[i].pos) == RingSide::Inside)
         in.push_back(i);
     std::sort(in.begin(), in.end(),
               [&](std::size_t a, std::size_t b)

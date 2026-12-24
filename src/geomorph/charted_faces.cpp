@@ -7,6 +7,7 @@
 
 #include "cdt.h"
 #include "geomorph/ring_topology.h"
+#include "predicates.h"
 
 namespace leadline
 {
@@ -115,16 +116,20 @@ std::optional<double> ChartedFaces::without(Point sounding)
 
 double ChartedFaces::limitAt(Point p, double level)
 {
-  const int face = faceAt(p);
-  if (face < 0)
+  std::set<int> corners;
+  for (const int f : facesAt(p))
+  {
+    const Triangle &t = base_.ct.mesh.triangles[static_cast<std::size_t>(f)];
+    corners.insert({t.a, t.b, t.c});
+  }
+  if (corners.empty())
   {
     return kUnknown;
   }
-  const Triangle &t = base_.ct.mesh.triangles[static_cast<std::size_t>(face)];
   double least = kNoLimit;     // of all corners
   double lineLeast = kNoLimit; // of those on lines
   double lineMost = -kNoLimit;
-  for (const int corner : {t.a, t.b, t.c})
+  for (const int corner : corners)
   {
     const auto i = static_cast<std::size_t>(corner);
     const double z = base_.depth[i];
@@ -165,8 +170,10 @@ std::set<int> ChartedFaces::waterOf(const std::vector<Point> &ring, double level
 
 bool ChartedFaces::inParts(Point p, const std::set<int> &parts, double level)
 {
-  const int face = faceAt(p);
-  return face >= 0 && parts.count(partsAt(level)[static_cast<std::size_t>(face)]) > 0;
+  const std::vector<int> &part = partsAt(level);
+  const std::vector<int> faces = facesAt(p);
+  return !faces.empty() && std::all_of(faces.begin(), faces.end(),
+                                       [&](int f) { return parts.count(part[static_cast<std::size_t>(f)]) > 0; });
 }
 
 const std::vector<int> &ChartedFaces::partsAt(double level)
@@ -249,6 +256,38 @@ int ChartedFaces::faceAt(Point p)
   const int face = locateFace(dcel_, p, last_);
   last_ = face >= 0 ? face : last_;
   return face;
+}
+
+// All faces that hold `p`: two on an edge, the whole fan at a vertex. One of them alone would depend on where the last
+// search ended.
+std::vector<int> ChartedFaces::facesAt(Point p)
+{
+  const int vertex = vertexAt(p);
+  if (vertex >= 0)
+  {
+    return around_[static_cast<std::size_t>(vertex)];
+  }
+  const int face = faceAt(p);
+  std::vector<int> out;
+  if (face < 0)
+  {
+    return out;
+  }
+  out.push_back(face);
+  int h = edgeOf_[static_cast<std::size_t>(face)];
+  for (int k = 0; k < 3; ++k)
+  {
+    const HalfEdge &he = dcel_.halfEdges[static_cast<std::size_t>(h)];
+    const int to = dcel_.halfEdges[static_cast<std::size_t>(he.next)].origin;
+    const bool on = orient2d(dcel_.vertices[static_cast<std::size_t>(he.origin)],
+                             dcel_.vertices[static_cast<std::size_t>(to)], p) == 0;
+    if (on && he.twin >= 0 && dcel_.halfEdges[static_cast<std::size_t>(he.twin)].face >= 0)
+    {
+      out.push_back(dcel_.halfEdges[static_cast<std::size_t>(he.twin)].face);
+    }
+    h = he.next;
+  }
+  return out;
 }
 
 int ChartedFaces::vertexAt(Point p)

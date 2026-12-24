@@ -50,6 +50,7 @@ public:
 private:
   void collectShots();
   [[nodiscard]] int faceAt(Point p);
+  [[nodiscard]] std::vector<int> facesAt(Point p);
   [[nodiscard]] int vertexAt(Point p);
   [[nodiscard]] std::pair<int, int> opposite(int face, int vertex) const;
   [[nodiscard]] std::optional<double> depthOver(const std::map<int, int> &ids,
