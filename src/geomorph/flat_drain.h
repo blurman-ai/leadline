@@ -1,0 +1,56 @@
+#pragma once
+
+#include <functional>
+#include <optional>
+#include <utility>
+#include <vector>
+
+#include "point.h"
+
+namespace leadline
+{
+
+struct SparseChart;
+struct TinField;
+
+// Where a way down goes over: a charted vertex, or the middle of a side that joins two vertices of one charted line
+// across the water ("bridge"). No depth is known on a bridge, only that the bottom is not above its banks.
+struct DrainNode
+{
+  Point at;
+  Point a; // ends of the bridge; the vertex itself otherwise
+  Point b;
+  double width = 0.0; // of a bridge, its length; 0 at a vertex
+  double depth = 0.0; // charted; NaN on a bridge
+  int next = -1;      // towards the outlet, -1 at one
+  double way = 0.0;   // length to the outlet
+};
+
+// A corner of a line of the chart from which water leads away: a flat triangle with two sides on the line.
+struct DrainHead
+{
+  Point at;
+  int node = -1; // its only bridge
+};
+
+// The water between two charted lines at one level, with the way down from every place to the nearest outlet.
+struct FlatDrain
+{
+  double level = 0.0; // of the lines; minus infinity for coast and quays
+  std::vector<DrainNode> nodes;
+  std::vector<DrainHead> heads;
+};
+
+// An outlet known to the caller: length still to go from there, or nothing.
+using OutletAt = std::function<std::optional<double>(Point)>;
+
+// Drains of all parts of the chart, the shallowest level first (Favalli & Pareschi 2004, DEST: flat triangles, their
+// skeleton and the end at a deeper vertex). Of two ways the one whose shallowest charted place is deeper is taken, then
+// the shorter one. Outlets are the deeper isobaths of the part, soundings that no triangle joins to its banks, places
+// named by `outlet`, and in a closed part without any of them its deepest sounding. Coast and quays bank any water,
+// also where an isobath of 0 m lies beside them: the ground between is not flat. A triangle on the edge of the chart
+// tells nothing. `offLand` holds 1 per triangle that does not lie on land.
+[[nodiscard]] std::vector<FlatDrain> flatDrains(const SparseChart &chart, const TinField &base,
+                                                const std::vector<char> &offLand, const OutletAt &outlet);
+
+} // namespace leadline
