@@ -236,6 +236,23 @@ LL_TEST(constrained_rejects_crossing_constraints)
   CHECK(threw);
 }
 
+// The refusal names both segments, also behind a vertex that splits the constraint and in a larger mesh.
+LL_TEST(constrained_crossing_behind_a_split_is_named)
+{
+  const std::vector<Point> pts = {{0, 0}, {300, 0}, {100, 0}, {200, 40}, {200, -40}, {50, 30}, {150, -35}, {260, 25}};
+  std::string message;
+  try
+  {
+    delaunayConstrained(pts, {{3, 4, true}, {0, 1, false}});
+  }
+  catch (const std::exception &e)
+  {
+    message = e.what();
+  }
+  CHECK(message.find("crossing constraints") != std::string::npos);
+  CHECK(message.find("wall v3(200,40)-v4(200,-40)") != std::string::npos);
+}
+
 LL_TEST(delaunay_general_position_is_valid)
 {
   const std::vector<Point> pts = {{0, 0}, {100, 5}, {50, 90}, {30, 40}, {80, 60}, {10, 70}, {60, 20}, {20, 15}};

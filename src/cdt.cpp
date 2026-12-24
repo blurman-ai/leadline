@@ -454,23 +454,6 @@ bool strictlyBetween(const Point &a, const Point &b, const Point &p)
   return std::min(a.y, b.y) < p.y && p.y < std::max(a.y, b.y);
 }
 
-// First already-locked (constrained) edge that segment (vi,vj) properly crosses; {-1,-1} if none.
-// Returns WHICH edge (not just whether) so the rejection can name it — a crossing here always means
-// some upstream stage fed us geometry the chart does not contain (task 129), and the caller cannot
-// diagnose that from a bare bool.
-std::pair<int, int> firstLockedCrossing(const std::vector<Point> &P, int vi, int vj,
-                                        const std::map<std::pair<int, int>, bool> &locked)
-{
-  for (const auto &e : locked)
-  {
-    if (segProperlyCross(P[vi], P[vj], P[e.first.first], P[e.first.second]))
-    {
-      return e.first;
-    }
-  }
-  return {-1, -1};
-}
-
 std::string describeSeg(const std::vector<Point> &P, int u, int v, bool wall)
 {
   std::ostringstream os;
@@ -493,17 +476,8 @@ std::string crossingMessage(const std::vector<Point> &P, const ConstraintSegment
   return os.str();
 }
 
-// Reject a constraint that properly crosses one already locked in. v1 constructs no intersection
-// points, so this cannot be honoured -- and on chart data it never legitimately arises (task 129).
-void rejectIfCrossesLocked(const std::vector<Point> &P, const ConstraintSegment &c,
-                           const std::map<std::pair<int, int>, bool> &locked)
-{
-  const std::pair<int, int> hit = firstLockedCrossing(P, c.u, c.v, locked);
-  if (hit.first >= 0)
-  {
-    throw std::runtime_error(crossingMessage(P, c, hit, locked.at(hit)));
-  }
-}
+// Constrained edges already in the mesh -> wall flag (provenance for diagnostics).
+using LockedEdges = std::map<std::pair<int, int>, bool>;
 
 struct Entry
 {
@@ -807,6 +781,27 @@ void rebuildCavity(LiveMesh &mesh, const std::vector<Point> &P, const Strip &s, 
   attachStrip(mesh, base);
 }
 
+// Reject a constraint that properly crosses one already locked in. v1 constructs no intersection
+// points, so this cannot be honoured -- and on chart data it never legitimately arises (task 129).
+// A locked edge is an edge of the mesh, so the strip of the constraint holds every one it crosses. The
+// message names WHICH edge: the caller cannot diagnose upstream geometry from a bare refusal.
+void rejectIfCrossesLocked(const LiveMesh &mesh, const std::vector<Point> &P, const Strip &s,
+                           const ConstraintSegment &c, const LockedEdges &locked)
+{
+  for (const int ti : s.crossed)
+  {
+    for (int k = 0; k < 3; ++k)
+    {
+      const Edge e = triEdge(mesh.tris[static_cast<std::size_t>(ti)], k);
+      const auto hit = locked.find(edgeKey(e.u, e.v));
+      if (hit != locked.end() && segProperlyCross(P[c.u], P[c.v], P[e.u], P[e.v]))
+      {
+        throw std::runtime_error(crossingMessage(P, c, hit->first, hit->second));
+      }
+    }
+  }
+}
+
 struct PendingConstraint
 {
   ConstraintSegment c;
@@ -817,7 +812,7 @@ struct PendingConstraint
 // actual edges in the same order as the old depth-first recursion. The explicit LIFO frontier keeps that
 // order (right piece pushed before left) while making the split depth bounded by the vertex count.
 void insertConstraintEdge(LiveMesh &mesh, const std::vector<Point> &P, const ConstraintSegment &c,
-                          std::vector<ConstraintSegment> &produced)
+                          const LockedEdges &locked, std::vector<ConstraintSegment> &produced)
 {
   std::vector<PendingConstraint> pending{PendingConstraint{c, 0}};
   while (!pending.empty())
@@ -840,6 +835,7 @@ void insertConstraintEdge(LiveMesh &mesh, const std::vector<Point> &P, const Con
       pending.push_back(PendingConstraint{ConstraintSegment{cur.c.u, s.split, cur.c.wall}, cur.depth + 1});
       continue;
     }
+    rejectIfCrossesLocked(mesh, P, s, cur.c, locked);
     rebuildCavity(mesh, P, s, cur.c.u, cur.c.v);
     produced.push_back(cur.c);
   }
@@ -973,18 +969,12 @@ ConstrainedTriangulation insertConstraints(Triangulation base, const std::vector
   {
     return out;
   }
-  std::map<std::pair<int, int>, bool> locked; // constrained edge -> wall flag (provenance for diagnostics)
+  LockedEdges locked;
   LiveMesh mesh = initLiveMesh(out.mesh.vertices, std::move(out.mesh.triangles));
   for (const ConstraintSegment &c : constraints)
   {
-    // Constraint already an edge cannot properly cross another mesh edge → locked scan not needed
-    // (it was O(constraints^2)). Check crossing only for actually being inserted.
-    if (!isMeshEdge(mesh.map, c.u, c.v))
-    {
-      rejectIfCrossesLocked(out.mesh.vertices, c, locked);
-    }
     std::vector<ConstraintSegment> pieces;
-    insertConstraintEdge(mesh, out.mesh.vertices, c, pieces);
+    insertConstraintEdge(mesh, out.mesh.vertices, c, locked, pieces);
     for (const ConstraintSegment &p : pieces)
     {
       locked.emplace(edgeKey(p.u, p.v), p.wall);
