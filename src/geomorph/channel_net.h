@@ -68,6 +68,9 @@ private:
     std::vector<double> width;
     bool frontCut = false; // by the line of a deeper channel
     bool backCut = false;
+    bool around = false; // goes around a bank
+
+    void add(Point p, double wide);
   };
 
   // Where the ends of a stretch meet other lines.
@@ -81,6 +84,7 @@ private:
   [[nodiscard]] std::vector<Stretch> wetMiddles(const IsobathPair &pair);
   bool goAround(Stretch &line, Point to, const std::set<int> &water, double level);
   void smooth(Stretch &line) const;
+  static Stretch spaced(const Stretch &line);
   [[nodiscard]] std::vector<Stretch> freeParts(const Stretch &middle, double level) const;
   [[nodiscard]] bool isTaken(Point p, double width, double level, const std::vector<Junction> &laid) const;
   void addPart(const IsobathPair &pair, const Stretch &part);

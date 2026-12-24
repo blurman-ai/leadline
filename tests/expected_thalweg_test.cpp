@@ -25,15 +25,15 @@ namespace
 
 constexpr double kBank = 5.0;
 
-// Vertices at most 50 apart along the corners.
-std::vector<Point> dense(const std::vector<Point> &corners)
+// Vertices at most `step` apart along the corners.
+std::vector<Point> dense(const std::vector<Point> &corners, double step = 50.0)
 {
   std::vector<Point> out{corners.front()};
   for (std::size_t i = 1; i < corners.size(); ++i)
   {
     const Point a = corners[i - 1];
     const Point b = corners[i];
-    const auto n = static_cast<std::int64_t>(std::ceil(dist(a, b) / 50.0));
+    const auto n = static_cast<std::int64_t>(std::ceil(dist(a, b) / step));
     for (std::int64_t k = 1; k <= n; ++k)
     {
       out.push_back({a.x + (b.x - a.x) * k / n, a.y + (b.y - a.y) * k / n});
@@ -69,7 +69,7 @@ SparseChart bay()
 }
 
 // The same with an arm to the north, a third as long.
-SparseChart bayWithArm()
+SparseChart bayWithArm(double step = 50.0)
 {
   SparseChart chart;
   chart.contours.push_back({kBank, lineSegments(dense({{2000, 2000},
@@ -83,7 +83,8 @@ SparseChart bayWithArm()
                                                        {0, 0},
                                                        {100, -100},
                                                        {2000, -100},
-                                                       {2000, -2000}}))});
+                                                       {2000, -2000}},
+                                                      step))});
   addShoalsAndSea(chart);
   return chart;
 }
@@ -285,6 +286,22 @@ LL_TEST(thalweg_is_mirrored_with_the_chart)
   {
     CHECK(mirrored[i].rank == lines[i].rank);
     CHECK(mirrored[i].line.front() == (Point{lines[i].line.front().x, -lines[i].line.front().y}));
+  }
+}
+
+LL_TEST(thalweg_does_not_depend_on_how_densely_the_banks_are_drawn)
+{
+  const std::vector<ThalwegLine> lines = linesOf(bayWithArm(50.0));
+  for (const double step : {20.0, 100.0})
+  {
+    const std::vector<ThalwegLine> other = linesOf(bayWithArm(step));
+    REQUIRE(other.size() == lines.size());
+    for (std::size_t i = 0; i < lines.size(); ++i)
+    {
+      CHECK(other[i].rank == lines[i].rank);
+      CHECK(dist(other[i].line.front(), lines[i].line.front()) <= 150.0); // the point of the head may be another vertex
+      CHECK(dist(other[i].line.back(), lines[i].line.back()) <= 100.0);
+    }
   }
 }
 

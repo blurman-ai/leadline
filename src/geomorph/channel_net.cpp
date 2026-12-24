@@ -55,6 +55,12 @@ void extend(ThalwegLine &line, bool last, Point p, double width)
 
 } // namespace
 
+void ChannelNet::Stretch::add(Point p, double wide)
+{
+  at.push_back(p);
+  width.push_back(wide);
+}
+
 bool ChannelNet::Box::holds(Point p) const { return p.x >= low.x && p.x <= high.x && p.y >= low.y && p.y <= high.y; }
 
 bool ChannelNet::Water::holds(Point p) const { return box.holds(p) && region.side(p) != RingSide::Outside; }
@@ -145,50 +151,89 @@ void ChannelNet::add(const IsobathPair &pair)
 }
 
 // The middle of the outer walls may run over an island or a bank. There the line goes around it through the water of
-// the channel, or is cut if the banks leave no way.
+// the channel, or is cut if the banks leave no way. Vertices on land smaller than a triangle are left out.
 std::vector<ChannelNet::Stretch> ChannelNet::wetMiddles(const IsobathPair &pair)
 {
   const ChannelMiddle middle = channelMiddle(pair);
   const std::set<int> water = faces_.waterOf(pair.ring, pair.level);
   std::vector<Stretch> out;
-  bool around = false;
-  std::size_t last = 0; // one past the vertex laid last
+  bool next = false; // no vertex off the water since the last one laid
   for (std::size_t i = 0; i < middle.at.size(); ++i)
   {
     const Point p = middle.at[i];
     if (!faces_.inParts(p, water, pair.level))
     {
+      next = false;
       continue;
     }
-    const bool sight = last > 0 && last == i && charted_.goesDown(out.back().at.back(), p, pair.level);
-    const bool found = last > 0 && !sight && goAround(out.back(), p, water, pair.level);
-    around = around || found;
+    const bool sight = next && charted_.goesDown(out.back().at.back(), p, pair.level);
+    const bool found = !out.empty() && !sight && goAround(out.back(), p, water, pair.level);
+    if (next && !sight && !found && dist(out.back().at.back(), p) <= middle.width[i])
+    {
+      continue;
+    }
     if (!sight && !found)
     {
       out.emplace_back();
     }
-    out.back().at.push_back(p);
-    out.back().width.push_back(middle.width[i]);
-    last = i + 1;
+    out.back().add(p, middle.width[i]);
+    next = true;
   }
-  std::for_each(out.begin(), around ? out.end() : out.begin(), [&](Stretch &s) { smooth(s); });
+  std::for_each(out.begin(), out.end(), [&](Stretch &s) { smooth(s); });
   return out;
 }
 
 bool ChannelNet::goAround(Stretch &line, Point to, const std::set<int> &water, double level)
 {
-  const std::vector<Point> way = faces_.wayAround(line.at.back(), to, water, level);
+  std::vector<Point> way = faces_.wayAround(line.at.back(), to, water, level);
+  Point from = line.at.back();
+  way.push_back(to);
   for (const Point p : way)
   {
-    line.at.push_back(p);
-    line.width.push_back(2.0 * charted_.distance(p));
+    if (!charted_.staysWet(from, p))
+    {
+      return false;
+    }
+    from = p;
   }
+  way.pop_back();
+  for (const Point p : way)
+  {
+    line.add(p, 2.0 * charted_.distance(p));
+  }
+  line.around = line.around || !way.empty();
   return !way.empty();
 }
 
-// Passes the coves by, then sets vertices again at least every half width: other lines join at vertices.
+// Vertices at least every half width: other lines join at vertices.
+ChannelNet::Stretch ChannelNet::spaced(const Stretch &line)
+{
+  Stretch out;
+  out.add(line.at.front(), line.width.front());
+  constexpr double kMostSteps = 64.0;
+  for (std::size_t i = 1; i < line.at.size(); ++i)
+  {
+    const Point a = line.at[i - 1];
+    const Point b = line.at[i];
+    const double narrow = std::max(1.0, std::min(line.width[i - 1], line.width[i]));
+    const auto n = static_cast<std::int64_t>(std::clamp(std::ceil(2.0 * dist(a, b) / narrow), 1.0, kMostSteps));
+    for (std::int64_t k = 1; k <= n; ++k)
+    {
+      const double t = static_cast<double>(k) / static_cast<double>(n);
+      out.add({a.x + (b.x - a.x) * k / n, a.y + (b.y - a.y) * k / n},
+              (1.0 - t) * line.width[i - 1] + t * line.width[i]);
+    }
+  }
+  return out;
+}
+
+// Of a line that goes around a bank: passes the coves by, then spaces the vertices again.
 void ChannelNet::smooth(Stretch &line) const
 {
+  if (!line.around)
+  {
+    return;
+  }
   Stretch out;
   for (std::size_t i = 0; i < line.at.size(); ++i)
   {
@@ -201,21 +246,7 @@ void ChannelNet::smooth(Stretch &line) const
       out.width.pop_back();
     }
   }
-  line = {{out.at.front()}, {out.width.front()}};
-  constexpr double kMostSteps = 64.0;
-  for (std::size_t i = 1; i < out.at.size(); ++i)
-  {
-    const Point a = out.at[i - 1];
-    const Point b = out.at[i];
-    const double narrow = std::max(1.0, std::min(out.width[i - 1], out.width[i]));
-    const auto n = static_cast<std::int64_t>(std::clamp(std::ceil(2.0 * dist(a, b) / narrow), 1.0, kMostSteps));
-    for (std::int64_t k = 1; k <= n; ++k)
-    {
-      const double t = static_cast<double>(k) / static_cast<double>(n);
-      line.at.push_back({a.x + (b.x - a.x) * k / n, a.y + (b.y - a.y) * k / n});
-      line.width.push_back((1.0 - t) * out.width[i - 1] + t * out.width[i]);
-    }
-  }
+  line = spaced(out);
 }
 
 // A deeper channel holds the place, or a line runs within the circle that fits between the banks here.
