@@ -160,8 +160,7 @@ LL_TEST(isobath_pair_ring_has_chart_vertices_only)
   for (const Point p : pairs.at(0).ring)
   {
     CHECK(std::any_of(chart.contours.begin(), chart.contours.end(),
-                      [&](const Contour &c)
-                      {
+                      [&](const Contour &c) {
                         return std::any_of(c.segments.begin(), c.segments.end(),
                                            [&](const Segment &s) { return s.a == p || s.b == p; });
                       }));
