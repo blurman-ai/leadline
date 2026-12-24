@@ -142,6 +142,7 @@ add_library(leadline_product
   src/geomorph/hard_lines.cpp
   src/geomorph/isobath_breaks.cpp
   src/geomorph/channel_bed.cpp
+  src/geomorph/channel_middle.cpp
   src/geomorph/charted_faces.cpp
   src/geomorph/isobath_channels.cpp
   src/geomorph/ring_topology.cpp
@@ -461,6 +462,7 @@ target_link_libraries(embayment_probe PRIVATE leadline_lab)
 # --- #255: channels and ridges between isobaths of one level ---
 add_executable(isobath_channel_probe tools/isobath_channel_probe.cpp)
 target_link_libraries(isobath_channel_probe PRIVATE leadline_lab)
+
 
 # --- #258: edges from wall to wall of a channel, before and after its middle line ---
 add_executable(channel_bed_lab tools/channel_bed_lab.cpp)
