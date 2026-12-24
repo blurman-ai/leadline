@@ -459,6 +459,10 @@ target_link_libraries(embayment_probe PRIVATE leadline_lab)
 add_executable(isobath_channel_probe tools/isobath_channel_probe.cpp)
 target_link_libraries(isobath_channel_probe PRIVATE leadline_lab)
 
+# --- #258: edges from wall to wall of a channel, before and after its middle line ---
+add_executable(channel_midline_lab tools/channel_midline_lab.cpp)
+target_link_libraries(channel_midline_lab PRIVATE leadline_lab)
+
 # --- #149: Band 3/4 coarse chart vs Band 5 ENC truth --------------------------------
 add_executable(crossband_bench tools/crossband_bench.cpp)
 target_link_libraries(crossband_bench PRIVATE leadline_lab)
