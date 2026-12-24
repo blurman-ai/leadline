@@ -147,6 +147,7 @@ add_library(leadline_product
   src/geomorph/charted_lines.cpp
   src/geomorph/water_faces.cpp
   src/geomorph/flat_drain.cpp
+  src/geomorph/expected_thalweg.cpp
   src/geomorph/charted_faces.cpp
   src/geomorph/isobath_channels.cpp
   src/geomorph/ring_topology.cpp
@@ -467,6 +468,9 @@ target_link_libraries(embayment_probe PRIVATE leadline_lab)
 add_executable(isobath_channel_probe tools/isobath_channel_probe.cpp)
 target_link_libraries(isobath_channel_probe PRIVATE leadline_lab)
 
+# --- #118: the thalweg lines of a chart without building its surface ---
+add_executable(expected_thalweg_probe tools/expected_thalweg_probe.cpp)
+target_link_libraries(expected_thalweg_probe PRIVATE leadline_lab)
 
 # --- #258: edges from wall to wall of a channel, before and after its middle line ---
 add_executable(channel_bed_lab tools/channel_bed_lab.cpp)

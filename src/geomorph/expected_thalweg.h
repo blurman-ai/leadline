@@ -1,0 +1,32 @@
+#pragma once
+
+#include <iosfwd>
+#include <vector>
+
+#include "geomorph/thalweg_line.h"
+
+namespace leadline
+{
+
+struct IsobathPair;
+struct SparseChart;
+struct TinField;
+
+// One line per channel and one per bay or side valley, with branches, never two beside each other.
+//
+// After Favalli & Pareschi (2004, DEST): triangles whose corners lie on one charted line are flat only because nothing
+// is known between the banks. Such a triangle with two sides on the line is a head, and the line runs through the
+// middles of the sides that bridge the water until a triangle has a deeper corner. From there it goes on over charted
+// depths, by the way whose shallowest place is deepest, until it meets a channel, a deeper isobath or a sounding in
+// open water, one that no triangle joins to a bank. It stops before that at the next deep place: where the charted
+// depths beyond are shallower by more than they are uncertain (S-57 CATZOC A1, 0.5 m + 1 % of the depth). The farthest
+// head goes first and the others join it. A line is kept if its head is farther from a side it crosses than that side
+// is long: a bay longer than wide.
+//
+// `base` is the triangulation of the chart as charted, `pairs` are its channels.
+[[nodiscard]] std::vector<ThalwegLine> findThalwegs(const SparseChart &chart, const TinField &base,
+                                                    const std::vector<IsobathPair> &pairs);
+
+void writeThalwegs(std::ostream &out, const SparseChart &chart, const std::vector<ThalwegLine> &lines);
+
+} // namespace leadline
