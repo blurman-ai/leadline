@@ -125,3 +125,5 @@ there is one, moves the bed.
 
 **Memory.** The levels of the channel search ran side by side and each of them its island scales: up to 32 triangulations of the chart at once. Now 8 over the whole process: US3EC08M 3.4 -> 2.2 GB,
 same pairs, about the same time. The rest is the indexes of the chart per level (about 0.6 GB live with one triangulation) and what the allocator keeps.
+
+**The gate on `31f53ad`** (`holdout/`): MET against the plain TIN (shape 0.922, upper end 0.991, guard 1.002). Against the old product shape 1.0005 and no depth cell worse than 1.0000. Entry in `DECISIONS.md`.

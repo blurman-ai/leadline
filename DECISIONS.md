@@ -4212,3 +4212,30 @@ numbers 5 and 45 degrees are our own.
 
 **Rollback condition.** If the bed step or #253 cannot use these objects, or the author finds the share of basins and docks among them unacceptable, revisit the elongation rule
 first: the count falls evenly with it and no value is natural.
+
+## 2026-12-25 — A bed along every channel, on by default (#258)
+
+**Decision.** The product surface (`tension`) lays a line along the middle of each channel of #255 wherever a triangle edge would join its two walls, and gives it an estimated depth. Old default:
+no line (`--tension-no-channel-beds` still gives it). New default: `TensionSurfaceParams::channelBeds = true`. The line is a breakline of the mesh and a soft target of the solve; no charted
+vertex, depth or isobath changes, and no estimated depth is fixed.
+
+**Why.** Between two walls of one depth the triangulation joins wall to wall and the river becomes a string of pools between dams. On ten charts of the tune set 1335 such edges fall to 4. Soundings
+hidden from the chart are met better on eight of the ten (AU5HIN01: mean error 2.24 -> 0.89 m), the same on NO5D1211 and 0.01 m worse on US5BALAE, which is noise.
+
+**Hold-out gate (#161).** 12 frozen pairs, `backlog/claude/258/holdout/`. Against the plain TIN: **MET** (shape 0.922, interval 0.834 to 0.991, no chart above +5 %, worst depth cell 1.002). Against
+the old product the same rule is not met, because the shape axis is level (1.0005, interval 0.984 to 1.017, NO3B1208 worst at 1.041); no depth cell is worse (worst 1.0000) and two are 3.7 % better.
+Three cells do not see the change and two have no soundings to measure.
+
+The gate was run on seven versions and its misses led to fixes, so for this change it is no longer blind. The fixes have no fitted number, but the evidence is weaker than that of a first run. The shape
+axis measures from the rebuilt isobath to the true one only; on NO3B1208 that way gets worse (57.0 -> 59.3 m) and the way back better (149.1 -> 144.1 m).
+
+**Rejected.** A line with one depth rule for the whole channel: worse in densely sounded channels. Depth of a sounding divided by the section: blows up beside a wall. The thalweg moved to the outer
+bank by curvature with published numbers: they are fitted to one river. Estimated depths held fixed: they are not measured.
+
+**Public source.** Prasad (1997), chordal axis; Craven & Wahba (1979), leave-one-out smoothing; Hutchinson (1989), stream lines as breaklines; Merwade & Maidment (2004) and Deutsch & Wang (1996),
+position of the deepest point in a bend, read and not used. One width of reach, half a width of neighbourhood and steps of a quarter of the width are our own choices.
+
+**Cost.** Larger charts take up to twice as long, and the channel search up to 2.2 GB on US3EC08M.
+
+**Rollback condition.** A chart where the bed puts water on land or deeper than the soundings on either side of it, or a hold-out cell above the guard on charts not seen so far: set `channelBeds` to
+false and reopen #258.
