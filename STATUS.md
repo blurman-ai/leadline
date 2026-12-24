@@ -4,7 +4,7 @@ A maintained snapshot of where we are. Source of truth for what is done — `git
 for scope — [docs/ROADMAP.md](docs/ROADMAP.md). Refreshed via `/status-review` and drift-checked by
 `scripts/doc_staleness.sh`.
 
-_Updated: 2026-12-23._
+_Updated: 2026-12-25._
 
 ## Now
 
@@ -23,9 +23,11 @@ source-evidence channel axes to `<out>.iso.channels` (#238, `bf320a0`). Surface 
 (`--tension-thalweg`) measured negative on hold-out shape (`0.9207 → 0.9247`) and stays off; `.iso` output is
 byte-identical to pre-#238 `master`.
 
+**Channel bed (2026-12-25, #258).** On top of that, `tension` now lays a bed along the middle of each channel of #255; `--tension-no-channel-beds` gives the old surface.
+
 **Running.** `backlog/wip/` is empty (0 active tickets). Ready work is listed in
 [backlog/QUEUE.md](backlog/QUEUE.md): product tickets `#247`, `#244`, `#245`, `#246`; landform tickets
-`#119` and `#251` are independently startable, while `#118`, `#252` and `#253` are dependency-blocked.
+`#119`, `#251`, `#255` and `#258` are done; `#118` is startable, `#252` and `#253` wait for it. Next: `#257` (confidence layer) and `#259` (demo).
 
 **Positioning (unchanged).** A chart-preserving advisory reconstruction with per-cell confidence, never
 authoritative navigational depth (BRIEF §0.5). Geometry-expected thalwegs are hypotheses with provenance,

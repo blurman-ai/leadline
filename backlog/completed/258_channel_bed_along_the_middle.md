@@ -1,5 +1,14 @@
 # 258 — Channel bed: the line runs along the middle, soundings shape the cross-section
 
+> **Closed 2026-12-25: in the product, on by default.** Each channel of #255 gets a line along its middle where a triangle edge would join its walls, with an estimated, soft depth.
+> Edges from wall to wall on ten charts: 1335 -> 4 (2 on US5BALAF, 2 on RU5NTL01). Hidden soundings are met better on eight of ten charts; hold-out gate MET against the plain TIN,
+> level with the old product. Decision and rollback: `DECISIONS.md`, 2026-12-25. Evidence: [ledger](../claude/258/LEDGER.md), [gate](../claude/258/holdout/).
+>
+> **Not met, left open here on purpose:** the four edges above; triangles with all corners on one wall in coves and bends (rule 2, up to 2.9 % of the channel area). Hidden soundings are not scored apart
+> for middle and bank in the final version. GR4APP12 has a bed of 71 m near a sounding of 55 m; AU5HAS01 has a small gap in the bed near a sounding of 3.6 m; large charts take up to twice as long.
+>
+> **Reproduce:** `leadline densify CHART` with and without `--tension-no-channel-beds`; gate: `backlog/claude/258/holdout_gate.sh`.
+
 - Stage: 4
 - Module: GEOMORPH / INTERPOLATE
 - Complexity: hard

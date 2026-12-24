@@ -1,6 +1,6 @@
 # Queue — current
 
-_Updated: 2026-12-23. `backlog/wip/` is empty. Product-v1 tickets remain active, and the author has explicitly reopened the landform-object line._
+_Updated: 2026-12-25. `backlog/wip/` is empty. Product-v1 tickets remain active, and the author has explicitly reopened the landform-object line._
 
 **Two active tracks.**
 
@@ -30,13 +30,24 @@ do not start dependency-blocked tickets early.
 
 | Ticket | What | Depends on | Primary touches |
 |---|---|---|---|
-| [#119](wip/119_embayment_corridor_geometry_detection.md) | Detect embayment/corridor water compartments from chart geometry, especially bays closed off from isobaths | none | new `src/geomorph` detector/probe, tests, gates |
-| [#251](new/251_bank_pit_deep_object_detection.md) | Consolidate bank/pit/deep detection into provenance-bearing object records | none | `src/geomorph/bank_pit.*`, `skeleton.*`, `contour_loop.*`, `merge_tree.*`, tests/probe |
-| [#118](new/118_expected_thalweg_geometry_first.md) | Reconstruct geometry-expected thalweg/channel centrelines up to confirmed depth evidence | #119 | expected-axis probe/API, skeleton/CAT/BPSplit machinery, tests/gates |
-| [#252](new/252_landform_guided_surface_no_invented_extrema.md) | Measure and, only if validated, use landform objects in insertion-relaxation surface reconstruction | #118, #251 | `src/interpolate`, insertion/placement/relaxation harness |
-| [#253](new/253_landform_classifier_model_layer_rendering.md) | Unified landform classifier/export contract and model-layer rendering of observed vs expected axes, banks and pits | #118, #251 | `src/export/classifier_scene.cpp`, `src/debug/probe.*`, viewer/export contract |
+| [#118](new/118_expected_thalweg_geometry_first.md) | Reconstruct geometry-expected thalweg/channel centrelines up to confirmed depth evidence | none (#119 done) | expected-axis probe/API, skeleton/CAT/BPSplit machinery, tests/gates |
+| [#252](new/252_landform_guided_surface_no_invented_extrema.md) | Measure and, only if validated, use landform objects in insertion-relaxation surface reconstruction | #118 | `src/interpolate`, insertion/placement/relaxation harness |
+| [#253](new/253_landform_classifier_model_layer_rendering.md) | Unified landform classifier/export contract and model-layer rendering of observed vs expected axes, banks and pits | #118 | `src/export/classifier_scene.cpp`, `src/debug/probe.*`, viewer/export contract |
+| [#257](new/257_confidence_layer_green_to_red.md) | Confidence layer from green to red; flat bays always uncertain | none (#258 done) | confidence layer, viewer |
+| [#259](new/259_demo_film_and_interactive_page.md) | Demo film and interactive page from real program output | none | `web/`, `tools/viewer/` |
+| [#260](new/260_delaunay_drops_a_thin_convex_quad.md) | `delaunay` drops a thin convex quadrilateral | none | `src/delaunay.*`, tests |
+| [#256](new/256_recheck_rejected_ideas_by_their_test.md) | Recheck ideas rejected by a wrong test | on hold (author) | research |
 
 ---
+
+## Completed on 2026-12-25
+
+| Ticket | Outcome |
+|---|---|
+| [#258](completed/258_channel_bed_along_the_middle.md) | Bed along the middle of every channel, in the product by default |
+| [#255](completed/255_channel_from_parallel_isobaths.md) | Channels between any two walls; in the product through #258 |
+| [#119](completed/119_embayment_corridor_geometry_detection.md) | Bays and corridors from chart geometry; library and probe |
+| [#251](completed/251_bank_pit_deep_object_detection.md) | Banks, pits and drying ground as objects; library and probe |
 
 ## Completed on 2026-12-21 (kept for orientation)
 

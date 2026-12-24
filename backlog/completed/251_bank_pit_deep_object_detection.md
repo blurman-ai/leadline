@@ -1,5 +1,8 @@
 # 251 — Bank/pit/deep objects: consolidate sparse-chart evidence into provenance-bearing landform records
 
+> **Closed 2026-12-25:** banks, pits and drying ground are objects with evidence and provenance (`src/geomorph/landform_objects.*`; probe `landform_object_probe`), 3391 objects on 28 charts.
+> State: library and probe only; the product does not use them yet. Use in the surface is #252, drawing is #253. The author has not looked at the renders yet.
+
 - Stage: 4 product surface (geomorph research)
 - Module: GEOMORPH
 - Complexity: hard (split below)

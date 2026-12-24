@@ -142,3 +142,9 @@ same pairs, about the same time. The rest is the indexes of the chart per level 
 | `delaunay` drops a thin quadrilateral | confirmed, older than this branch: #260 |
 
 The numbers on the ten charts did not change by any of these fixes. Each has a test that fails without it.
+
+**Second look (SWE 2.1, `31f53ad..cf88979`).** One defect left: a bed that runs exactly along a quay made the triangulation report that edge twice, and the copy without the
+wall flag could win. Doubled edges are merged now and a wall stays a wall; the test fails without it. The rest was found sound.
+
+**The gate on `311fe05`** (`holdout/`): same verdicts and same numbers to three places. The quay fix came after it; it leaves the output of AU5HIN01, AU5HAS01, US5BALAF, RU5NTL01,
+8T62B201 and JP54MOND byte-identical, so the gate was not run again.

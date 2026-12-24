@@ -978,3 +978,11 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - What was done: counted the gap, read the literature, wrote the detector and 20 scenes, looked at pictures of open and control charts.
 - Main takeaway in plain words: the river was missed because each tool looked at half of it. One saw only coasts, the other only a trough in a triangulated surface. The
   lines on the chart already draw the channel; the soundings only have to say which side is deep.
+
+## 2026-12-25 — #258: a bed along every channel
+- Time: two sessions
+- Iterations: 8 runs of the hold-out gate, 2 reviews by another model
+- What was done: a line along the middle of each channel with an estimated soft depth, laid only where a triangle edge would join the two walls; on by default.
+- Where we got stuck / what was unexpected: the error table was green while the maps were wrong. Drawing the places with the largest change showed eight faults: water on a fort, 8 m beside a
+  sounding of 0.2 m, a dam at a fork. The hold-out gate found one more, a bed that made deep water shallower.
+- Main takeaway in plain words: look at the map where the change is largest, not only at the mean error.

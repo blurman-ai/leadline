@@ -1,5 +1,8 @@
 # 255 — A channel drawn by two parallel isobaths: detect it and give it one continuous bed
 
+> **Closed 2026-12-25:** a channel is found between any two walls (coast, quay, isobath). State: in the product, on by default, through the bed of #258, which did items 3 and 4
+> (the rule "the axis passes the soundings" was withdrawn by the author). Item 5, one object for the classifier, is #253.
+
 - Stage: 4 product surface (geomorph / surface)
 - Module: GEOMORPH / INTERPOLATE
 - Complexity: hard (split below)
@@ -38,8 +41,8 @@ the project not report it as one, and how should its bed be rebuilt between the 
 - [x] The AU5HIN01 river is one channel object from its head to the sea, with evidence class per section.
 - [x] Constructed scenes: straight and curved pair, pair open at the head, nested levels, side pool, ridge between two isobaths, open slope with two
   parallel isobaths of different level (must not be a channel).
-- [ ] Bed between soundings measured on hidden soundings against the product and a control with the same points; worst places looked at.
-- [ ] No default change without #161. `scripts/check.sh` green.
+- [x] (by #258) Bed between soundings measured on hidden soundings against the product and a control with the same points; worst places looked at.
+- [x] No default change without #161. `scripts/check.sh` green.
 
 ## Do NOT
 

@@ -1,5 +1,8 @@
 # 119 — Embayment/corridor geometry: detect the water compartments that can carry an expected channel axis
 
+> **Closed 2026-12-25:** bays and corridors are detected from chart geometry (`src/geomorph/embayment.*`, `water_reach.*`; probe `embayment_probe`), reviewed twice by another model.
+> State: library and probe. The product uses the water mesh of this work through #255 and #258; it does not write the bays themselves. Not in this ticket: the axis in a bay (#118), drawing (#253).
+
 - Stage: 4 product surface (geomorph research)
 - Module: GEOMORPH
 - Complexity: hard (split below; geometry only, no depth assignment)
