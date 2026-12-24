@@ -303,17 +303,19 @@ std::vector<ThalwegLine> findThalwegs(const SparseChart &chart, const TinField &
   {
     return {};
   }
-  const ChartedLines charted(base);
+  const ChartedLines charted(chart, base);
   const std::vector<char> water = offLand(chart, base);
   const ChannelNet net(charted, ChartedFaces(base, water), pairs);
-  const auto outlet = [&](Point p) -> std::optional<double>
+  DrainRules rules;
+  rules.wet = [&](Point a, Point b) { return charted.staysWet(a, b); };
+  rules.outlet = [&](Point p) -> std::optional<double>
   {
     const std::optional<ChannelNet::Junction> to = net.from(p);
     return to ? std::optional<double>(dist(p, net.at(*to))) : std::nullopt;
   };
   std::vector<ThalwegLine> out = net.lines();
   const double least = leastLength(base);
-  for (const FlatDrain &drain : flatDrains(chart, base, water, outlet))
+  for (const FlatDrain &drain : flatDrains(chart, base, water, rules))
   {
     DrainLines(charted, net, drain, least).appendTo(out);
   }

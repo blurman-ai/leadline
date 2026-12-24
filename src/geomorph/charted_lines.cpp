@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <limits>
 
+#include "chart_reader.h"
 #include "geomorph/ring_topology.h"
 #include "predicates.h"
 #include "tin_field.h"
@@ -15,6 +16,8 @@ namespace leadline
 namespace
 {
 
+constexpr double kShore = -std::numeric_limits<double>::infinity();
+
 std::array<double, 2> between(Point a, Point b, double t)
 {
   return {static_cast<double>(a.x) + t * static_cast<double>(b.x - a.x),
@@ -23,14 +26,22 @@ std::array<double, 2> between(Point a, Point b, double t)
 
 } // namespace
 
-ChartedLines::ChartedLines(const TinField &base)
+ChartedLines::ChartedLines(const SparseChart &chart, const TinField &base)
 {
   for (const ConstraintSegment &c : base.ct.constrained)
   {
     const auto u = static_cast<std::size_t>(c.u);
     const auto v = static_cast<std::size_t>(c.v);
     lines_.emplace_back(base.ct.mesh.vertices[u], base.ct.mesh.vertices[v]);
-    depth_.push_back(c.wall ? -std::numeric_limits<double>::infinity() : std::max(base.depth[u], base.depth[v]));
+    depth_.push_back(c.wall ? kShore : std::max(base.depth[u], base.depth[v]));
+  }
+  for (const LandArea &area : chart.land)
+  {
+    for (const Segment &s : area.boundary)
+    {
+      lines_.emplace_back(s.a, s.b);
+      depth_.push_back(kShore);
+    }
   }
   index_.build(lines_);
 }
@@ -45,6 +56,8 @@ bool ChartedLines::goesDown(Point a, Point b, double level) const
   return !index_.anyAlong(a, b, [&](std::size_t i)
                           { return depth_[i] <= level && segProperlyCross(a, b, lines_[i].first, lines_[i].second); });
 }
+
+bool ChartedLines::staysWet(Point a, Point b) const { return goesDown(a, b, kShore); }
 
 double ChartedLines::distance(const std::array<double, 2> &p) const
 {

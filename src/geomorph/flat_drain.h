@@ -44,13 +44,23 @@ struct FlatDrain
 // An outlet known to the caller: length still to go from there, or nothing.
 using OutletAt = std::function<std::optional<double>(Point)>;
 
+// Whether the straight way between two places keeps off the land.
+using WetBetween = std::function<bool(Point, Point)>;
+
+// What the caller knows of the water.
+struct DrainRules
+{
+  OutletAt outlet;
+  WetBetween wet;
+};
+
 // Drains of all parts of the chart, the shallowest level first (Favalli & Pareschi 2004, DEST: flat triangles, their
 // skeleton and the end at a deeper vertex). Of two ways the one whose shallowest charted place is deeper is taken, then
 // the shorter one. Outlets are the deeper isobaths of the part, soundings that no triangle joins to its banks, places
-// named by `outlet`, and in a closed part without any of them its deepest sounding. Coast and quays bank any water,
+// named by `rules`, and in a closed part without any of them its deepest sounding. Coast and quays bank any water,
 // also where an isobath of 0 m lies beside them: the ground between is not flat. A triangle on the edge of the chart
 // tells nothing. `offLand` holds 1 per triangle that does not lie on land.
 [[nodiscard]] std::vector<FlatDrain> flatDrains(const SparseChart &chart, const TinField &base,
-                                                const std::vector<char> &offLand, const OutletAt &outlet);
+                                                const std::vector<char> &offLand, const DrainRules &rules);
 
 } // namespace leadline

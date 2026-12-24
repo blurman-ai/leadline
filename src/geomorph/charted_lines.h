@@ -10,19 +10,24 @@
 namespace leadline
 {
 
+struct SparseChart;
 struct TinField;
 
 // The lines of a chart, asked whether a stretch of a new line keeps to the water and how far it stays from them (#118).
 class ChartedLines
 {
 public:
-  explicit ChartedLines(const TinField &base);
+  // The edge of a land area counts as a coast also where the chart draws no line along it.
+  ChartedLines(const SparseChart &chart, const TinField &base);
 
   // No line is touched.
   [[nodiscard]] bool clear(Point a, Point b) const;
 
   // Only lines deeper than `level` are crossed.
   [[nodiscard]] bool goesDown(Point a, Point b, double level) const;
+
+  // No coast, quay or land is crossed.
+  [[nodiscard]] bool staysWet(Point a, Point b) const;
 
   [[nodiscard]] double distance(const std::array<double, 2> &p) const;
   [[nodiscard]] double distance(Point p) const;

@@ -121,9 +121,12 @@ struct Reach
 class LevelDrain
 {
 public:
-  LevelDrain(const Mesh &mesh, const std::vector<int> &faces, double rank) : mesh_(mesh), faces_(faces), rank_(rank) {}
+  LevelDrain(const Mesh &mesh, const std::vector<int> &faces, double rank, const DrainRules &rules)
+      : mesh_(mesh), faces_(faces), rank_(rank), rules_(rules)
+  {
+  }
 
-  FlatDrain build(const OutletAt &outlet)
+  FlatDrain build()
   {
     std::for_each(faces_.begin(), faces_.end(), [&](int f) { addFace(f); });
     if (out_.heads.empty())
@@ -137,7 +140,7 @@ public:
     {
       const int v = vertex_[i];
       const bool open = v >= 0 && (mesh_.rank[idx(v)] != kNoBank || banked[i] == 0);
-      const std::optional<double> rest = outlet(out_.nodes[i].at);
+      const std::optional<double> rest = rules_.outlet(out_.nodes[i].at);
       if (rest || open)
       {
         start(static_cast<int>(i), rest.value_or(0.0));
@@ -171,8 +174,13 @@ private:
     return it->second;
   }
 
+  // Land smaller than a triangle does not take its whole face away.
   void link(int a, int b)
   {
+    if (!rules_.wet(out_.nodes[idx(a)].at, out_.nodes[idx(b)].at))
+    {
+      return;
+    }
     links_[idx(a)].push_back(b);
     links_[idx(b)].push_back(a);
   }
@@ -332,6 +340,7 @@ private:
   const Mesh &mesh_;
   const std::vector<int> &faces_;
   double rank_;
+  const DrainRules &rules_;
   FlatDrain out_;
   std::vector<int> vertex_; // per node: the mesh vertex, -1 on a bridge
   std::vector<std::vector<int>> links_;
@@ -359,7 +368,7 @@ std::set<double> banksOf(const Mesh &mesh, const std::vector<int> &faces)
 } // namespace
 
 std::vector<FlatDrain> flatDrains(const SparseChart &chart, const TinField &base, const std::vector<char> &offLand,
-                                  const OutletAt &outlet)
+                                  const DrainRules &rules)
 {
   const Mesh mesh = meshOf(chart, base, offLand);
   std::vector<std::vector<int>> parts;
@@ -376,7 +385,7 @@ std::vector<FlatDrain> flatDrains(const SparseChart &chart, const TinField &base
   {
     for (const double rank : banksOf(mesh, faces))
     {
-      FlatDrain drain = LevelDrain(mesh, faces, rank).build(outlet);
+      FlatDrain drain = LevelDrain(mesh, faces, rank, rules).build();
       if (!drain.heads.empty())
       {
         out.push_back(std::move(drain));
