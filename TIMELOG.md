@@ -986,3 +986,11 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 - Where we got stuck / what was unexpected: the error table was green while the maps were wrong. Drawing the places with the largest change showed eight faults: water on a fort, 8 m beside a
   sounding of 0.2 m, a dam at a fork. The hold-out gate found one more, a bed that made deep water shallower.
 - Main takeaway in plain words: look at the map where the change is largest, not only at the mean error.
+
+## 2026-12-25 — #259: demo film, first sample
+- Time: one session
+- Iterations: 3 cameras, 2 styles, 3 full renders
+- What was done: checked the NOAA terms, built 64 more NOAA charts to choose a place, made a film of 18 seconds from the program output with one command.
+- Where we got stuck / what was unexpected: the count of edges is a poor guide to a place, most of them are short ones on a bank. The search for a place found more than the film: isobaths are
+  missing in every channel that is one triangle wide.
+- Main takeaway in plain words: a 3D picture of a chart nobody tuned on is a test of the engine.
