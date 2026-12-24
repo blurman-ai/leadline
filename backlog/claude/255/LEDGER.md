@@ -115,3 +115,35 @@ reported as compact, not as a channel. The number is a choice; sensitivity is to
 of the course and is at most twice as wide on average.
 
 **Expected.** Most new length is shore-isobath and changing banks in harbours and rivers; #119 reports part of shore-shore. Risk: wide straits and roads.
+
+## 2026-12-24 — walls: result on the 19 open charts
+
+Two rules were added after looking at pictures, before the control set was opened. (1) A depth does not speak past a loose end of an isobath: harbour lines that stop in
+the water had carried the deep side round to the shallow side. (2) Pairs that meet at a junction with no third pair go on into each other and are judged as one
+channel; the constructed scene with a side pool had come out as two. (2) departs from the written conditions, which judged every pair alone.
+
+| Outermost channels | n | km | #238 n / km | #119 n / km | neither n / km |
+|---|---|---|---|---|---|
+| all | 105 | 757 | 63 / 665 | 45 / 101 | 26 / 73 |
+| isobath-isobath | 57 | 642 | 35 / 578 | 3 / 4 | 22 / 64 |
+| shore-isobath | 1 | 0.2 | 0 / 0 | 0 / 0 | 1 / 0.2 |
+| a bank that changes | 13 | 40 | 8 / 30 | 8 / 21 | 3 / 9 |
+| shore-shore | 34 | 76 | 20 / 58 | 34 / 76 | 0 / 0 |
+| all, without US3EC08M | 79 | 211 | 44 / 152 | 45 / 101 | 19 / 39 |
+| narrower than 100 m | 31 | 28 | 8 / 11 | 14 / 12 | 14 / 10 |
+
+These numbers do not compare with the first table: nested levels are one channel here and compact water is out.
+Sections of channels: 640 km observed deeper, 112 km deeper by the neighbouring depths, 0.6 km shallower, 3.8 km contradictory. Compact water: 156 groups, 333 km.
+
+**The minimum elongation has no natural value.** Outermost groups at 3 / 4 / 5 / 6 / 8: 160 / 116 / 92 / 70 / 47. The count falls evenly, so 5 is a convention.
+
+**Pictures.** 32 of the 105 channels, evenly spaced by length and not chosen by eye. Four are no channels: a dock (RU5NTL01 1), a harbour basin (JP54NC8H 18), a cove
+(GR4APP12 51), water between separate shoals (US3EC08M 76). Three are doubtful: US5BALAF 10, RU5NTL01 34, US3EC08M 106.
+
+**Mixed pairs.** The longest 16 were looked at. Most are channels whose contradiction comes from one depth near an end (US3EC08M 168 and 52, RU5NTL01 10, AU5HAS01 14 and 17,
+JP44MONC 12 and 24). Wide water that is no channel: JP54NC8J 7 and 10, JP44MONC 13, GR4APP12 9. US3EC08M 73 cannot be decided.
+
+## 2026-12-24 — control set opened
+
+Detector frozen at commit 3834812. No rule is changed after this line on the strength of these charts. Expected: about the same share of false channels
+(one in eight, up to one in five with the doubtful ones), `neither` mostly narrow isobath-isobath, no crash.
