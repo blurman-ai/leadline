@@ -764,10 +764,14 @@ std::vector<IsobathPair> inOrder(std::vector<IsobathPair> pairs)
 std::vector<IsobathPair> pairsAt(const ChartView &view, double level, const IsobathPairParams &params)
 {
   const LevelLines walls = LevelBuilder(view, level, true).build();
-  const LevelLines alone = LevelBuilder(view, level, false).build();
   const WaterReachSet within = reachesBetween(view, walls, params);
   Found out = keepPairs(view, walls, within.reaches, params.minBankShare);
   linkOnward(within.junctions, out);
+  if (params.channelsOnly)
+  {
+    return inOrder(std::move(out.pairs));
+  }
+  const LevelLines alone = LevelBuilder(view, level, false).build();
   // The level alone has the same lines when no shallower isobath is drawn.
   const bool same = alone.edges.size() == walls.edges.size();
   const std::vector<WaterReach> between = same ? within.reaches : reachesBetween(view, alone, params).reaches;

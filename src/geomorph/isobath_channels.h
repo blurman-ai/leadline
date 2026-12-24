@@ -78,6 +78,7 @@ struct IsobathPairParams
   double minElongation = 2.5;        // length over mean width of an elongated corridor, as in #119
   double minChannelElongation = 5.0; // of a channel, over all its parts; below it, two banks enclose a basin
   double minBankShare = 0.5;         // part of each bank that is isobath and not shore
+  bool channelsOnly = false;         // leave out ridges and pairs that no depth names, and the search for them
 };
 
 // Deterministic. Uses isobaths, soundings, coast, quays and land only; DEPARE, FAIRWY and DRGARE are never read.

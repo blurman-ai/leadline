@@ -350,7 +350,7 @@ std::string makeCacheKey(const std::string &chartPath, const std::optional<std::
   // Mesh-shape fields only: these are the fields prepareTensionMesh reads. PDE/geomorph knobs are
   // deliberately absent so interactive knob moves reuse the same ODT/CDT cache entry.
   oss << "|" << holdout << "|mesh=" << params.densityFactor << "," << params.minSpacingM << "," << params.maxSpacingM
-      << "," << params.maxFreeNodes << "," << params.odtIters;
+      << "," << params.maxFreeNodes << "," << params.odtIters << "," << params.channelBeds;
   return oss.str();
 }
 

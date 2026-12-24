@@ -230,7 +230,7 @@ std::string preparedCacheKey(const ServiceWorker::PreparedKey &key)
   {
     const TensionSurfaceParams &p = key.params.tension;
     out << '|' << p.densityFactor << ',' << p.minSpacingM << ',' << p.maxSpacingM << ',' << p.maxFreeNodes << ','
-        << p.odtIters;
+        << p.odtIters << ',' << p.channelBeds;
   }
   return out.str();
 }

@@ -110,6 +110,7 @@ add_library(leadline_product
   src/interpolate/local_relax_qp_global.cpp
   src/interpolate/insert_generators.cpp
   src/interpolate/tension_surface.cpp
+  src/interpolate/channel_bed_mesh.cpp
   src/interpolate/closed_contour_guide.cpp
   src/interpolate/contour_hinge.cpp
   src/validate/error_metrics.cpp
@@ -140,6 +141,7 @@ add_library(leadline_product
   src/geomorph/embayment.cpp
   src/geomorph/hard_lines.cpp
   src/geomorph/isobath_breaks.cpp
+  src/geomorph/channel_bed.cpp
   src/geomorph/isobath_channels.cpp
   src/geomorph/ring_topology.cpp
   src/geomorph/shore_crossings.cpp
@@ -460,8 +462,8 @@ add_executable(isobath_channel_probe tools/isobath_channel_probe.cpp)
 target_link_libraries(isobath_channel_probe PRIVATE leadline_lab)
 
 # --- #258: edges from wall to wall of a channel, before and after its middle line ---
-add_executable(channel_midline_lab tools/channel_midline_lab.cpp)
-target_link_libraries(channel_midline_lab PRIVATE leadline_lab)
+add_executable(channel_bed_lab tools/channel_bed_lab.cpp)
+target_link_libraries(channel_bed_lab PRIVATE leadline_lab)
 
 # --- #149: Band 3/4 coarse chart vs Band 5 ENC truth --------------------------------
 add_executable(crossband_bench tools/crossband_bench.cpp)
@@ -581,6 +583,7 @@ add_executable(leadline_tests
   tests/curvature_test.cpp
   tests/corridor_test.cpp
   tests/embayment_test.cpp
+  tests/channel_bed_test.cpp
   tests/isobath_channels_test.cpp
   tests/water_reach_test.cpp
   tests/ring_topology_test.cpp

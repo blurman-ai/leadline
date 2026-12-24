@@ -67,6 +67,10 @@ struct TensionSurfaceParams
   // Measured 2026-12-21: weight 0.5 improves sounding RMSE in channels by 1.5 % but creates spurious
   // hidden-rung fragments on US3EC08M/JP44MONC (wide corridors); see backlog/wip/238.
   double thalwegWeight = 0.0;
+  // #258: put the bed of every channel between its walls (geomorph/channel_bed): a middle line of free nodes that no
+  // edge from wall to wall can cross, pulled towards the depth that the channel's own soundings give it. Mesh-shape
+  // field: it changes the prepared mesh.
+  bool channelBeds = true;
   // P6 corridor gate (opt-in, 0 = off): largest flat-corridor half-width (world m) that still earns the
   // thalweg axis boost / channel-pit lift. Wider corridors are treated as bay flats, not channels.
   double thalwegMaxCorridorM = 0.0;
@@ -135,6 +139,9 @@ struct TensionOdtCache
   CdtInput input;
   ConstrainedTriangulation ct;
   TinField initTin;
+  // #258: soft depth of a free node on the bed of a channel, by node index; NaN or missing where there is none. Pulls
+  // the solve like the closed-contour targets, never fixes a depth.
+  std::vector<double> bedTarget;
   int originalNodes = 0;
   int freeNodes = 0;
   int wallNodes = 0;

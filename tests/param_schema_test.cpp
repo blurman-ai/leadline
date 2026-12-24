@@ -47,10 +47,11 @@ LL_TEST(param_schema_round_trip_hash_is_stable)
   // #239 purged every opt-in row without an active owner from the schema: the canonical
   // parameter set now holds only the product parameters and the controls of the promoted
   // tension default, so both hashes changed with the declared parameter set alone.
-  CHECK(canonicalHash == "6674689d1731b032");
+  // #258 added channelBeds, on by default: both hashes changed again.
+  CHECK(canonicalHash == "e8134a0be71070bd");
   CHECK(leadline::SchedulerParams{}.budget == 4096);  // #191 allocation budget, not a surface-default flip
   CHECK(leadline::SchedulerParams{}.profileSpanning); // dean-strip evidence is part of canonical topology
-  CHECK(tensionHash == "83db97577da8a16c");
+  CHECK(tensionHash == "8dcd92eba15f383f");
   CHECK(canonicalHash ==
         leadline::params::canonicalSurfaceParamsHash(leadline::surface::SurfaceMethod::Canonical, params));
 

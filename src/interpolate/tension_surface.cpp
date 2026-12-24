@@ -20,8 +20,11 @@
 #include "dcel.h"
 #include "geomorph/bank_pit.h"
 #include "geomorph/channel_axes_chart.h"
+#include "geomorph/channel_bed.h"
+#include "geomorph/isobath_channels.h"
 #include "geomorph/segment_index.h"
 #include "geomorph/skeleton.h"
+#include "interpolate/channel_bed_mesh.h"
 #include "interpolate/closed_contour_guide.h"
 #include "interpolate/contour_hinge.h"
 #include "interpolate/depare_index.h"
@@ -1170,7 +1173,8 @@ struct GeomorphCtx
   const Quantizer *q = nullptr;
   const TensionSurfaceParams *params = nullptr;
   double effPower = 1.0;
-  const AxisCorridor *corridor = nullptr; // #238 channel axes + half-widths (thalwegWeight > 0 only)
+  const std::vector<double> *bedTarget = nullptr; // #258 soft depths of channel-bed nodes
+  const AxisCorridor *corridor = nullptr;         // #238 channel axes + half-widths (thalwegWeight > 0 only)
 };
 
 // #238: channel-axis corridor from the source-evidence detector (supported axis runs only).
@@ -1426,8 +1430,29 @@ void addClosedContourGuidance(const GeomorphCtx &gctx, const CotanGraph &g, Tens
   applyClosedContourTargets(gctx, g, guide, out, pen);
 }
 
+// #258: channel-bed nodes pull towards their estimated depth with the weight of the closed-contour targets.
+void addBedTargets(const GeomorphCtx &gctx, const CotanGraph &g, FcPenalty &pen)
+{
+  if (gctx.bedTarget == nullptr)
+  {
+    return;
+  }
+  const double invL2 = 1.0 / std::max(1.0, g.medianEdgeM * g.medianEdgeM);
+  for (std::size_t i = 0; i < gctx.bedTarget->size(); ++i)
+  {
+    const double target = (*gctx.bedTarget)[i];
+    if (std::isfinite(target))
+    {
+      const double wt = gctx.params->closedContourWeight * g.rowSum[i] * invL2;
+      pen.diag[i] += wt;
+      pen.rhs[i] += wt * std::pow(std::max(0.0, target), gctx.effPower);
+    }
+  }
+}
+
 void addHeightEvidenceGuidance(const GeomorphCtx &gctx, const CotanGraph &g, TensionSurfaceResult &out, FcPenalty &fc)
 {
+  addBedTargets(gctx, g, fc);
   addClosedContourGuidance(gctx, g, out, fc);
   if (gctx.params->bankWeight > 1e-9 || gctx.params->thalwegWeight > 1e-9)
   {
@@ -2038,6 +2063,22 @@ std::optional<double> pcgRelativeResidual(double residualNorm, double rhsNorm)
   return std::isfinite(ratio) ? std::optional<double>(ratio) : std::nullopt;
 }
 
+namespace
+{
+
+void layChannelBeds(const SparseChart &chart, const TinField &baseTin, const TensionSurfaceParams &params,
+                    TensionOdtCache &cache)
+{
+  if (params.channelBeds)
+  {
+    IsobathPairParams channels;
+    channels.channelsOnly = true;
+    insertChannelBeds(findChannelBeds(chart, baseTin, findIsobathPairs(chart, channels)), cache);
+  }
+}
+
+} // namespace
+
 TensionOdtCache prepareTensionMesh(const TinField &baseTin, const CdtInput &baseIn, const SparseChart &chart,
                                    const TensionSurfaceParams &params)
 {
@@ -2062,6 +2103,7 @@ TensionOdtCache prepareTensionMesh(const TinField &baseTin, const CdtInput &base
   {
     odtRelocateFreeVertices(cache.input, origN, q, params.odtIters);
   }
+  layChannelBeds(chart, baseTin, params, cache);
   cache.ct = delaunayConstrained(cache.input.nodes, cache.input.constraints);
   cache.initTin = buildTinField(cache.ct, cache.input.depth);
   return cache;
@@ -2081,6 +2123,7 @@ TensionSurfaceResult solveTensionSurface(const TensionOdtCache &cache, const Tin
   {
     const Quantizer q = quantizerFromChart(chart);
     GeomorphCtx gctx{&baseTin, &chart, &q, &params};
+    gctx.bedTarget = cache.bedTarget.empty() ? nullptr : &cache.bedTarget;
     AxisCorridor corridor;
     if (params.thalwegWeight > 1e-6)
     {
