@@ -16,6 +16,8 @@
 #include "chart_quantizer.h"
 #include "geomorph/channel_axes_chart.h"
 #include "geomorph/confidence.h"
+#include "geomorph/expected_thalweg.h"
+#include "geomorph/isobath_channels.h"
 #include "interpolate/insert_generators.h"
 #include "interpolate/source_spacing.h"
 #include "land_mask.h"
@@ -638,6 +640,14 @@ SurfaceBuild buildCanonicalP1Entry(const SparseChart &chart, const SurfaceParams
   return out;
 }
 
+// The channels are those whose beds the surface has; without beds they are looked for here.
+std::vector<ThalwegLine> thalwegsOf(const SparseChart &chart, const TinField &base, const TensionSurfaceResult &tension)
+{
+  IsobathPairParams params;
+  params.channelsOnly = true;
+  return findThalwegs(chart, base, tension.channels ? *tension.channels : findIsobathPairs(chart, params));
+}
+
 SurfaceBuild buildTensionEntry(const SparseChart &chart, const SurfaceParams &params)
 {
   const BaseTin base = buildBaseTin(chart);
@@ -648,6 +658,7 @@ SurfaceBuild buildTensionEntry(const SparseChart &chart, const SurfaceParams &pa
   out.channelAxes = detectChartChannelAxes(base.tin, chart);
   TensionSurfaceResult tension =
       buildTensionSurface(base.tin, cdtInputFromChart(chart), chart, params.tension, &out.channelAxes);
+  out.thalwegs = thalwegsOf(chart, base.tin, tension);
   out.originalNodeCount = tension.stats.originalNodes;
   const TensionSurfaceStats &ts = tension.stats;
   out.detail = "free " + std::to_string(ts.freeNodes) + ", pcg " + std::to_string(ts.pcgItersRun) +

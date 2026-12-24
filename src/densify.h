@@ -10,6 +10,7 @@
 #include "chart.h"
 #include "contour_tin.h"
 #include "geomorph/channel_axes.h"
+#include "geomorph/thalweg_line.h"
 #include "interpolate/c1_surface.h"
 #include "interpolate/insert_scheduler.h"
 #include "interpolate/strip_refine.h"
@@ -90,6 +91,7 @@ struct SurfaceBuild
   std::vector<std::uint8_t> heightEvidence;       // height_evidence bits where the method audits them
   std::shared_ptr<const C1Surface> c1;            // #229 crease-aware C1 surface when applicable
   std::vector<channels::ChannelAxis> channelAxes; // #238 source-evidence channel axes (tension surface)
+  std::vector<ThalwegLine> thalwegs;              // #118 channels, bays and side valleys (tension surface)
 };
 
 // Worst per-axis displacement of the chart's original nodes in a built surface. Every product method

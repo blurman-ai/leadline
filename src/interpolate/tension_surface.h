@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -12,6 +13,7 @@
 namespace leadline
 {
 
+struct IsobathPair;
 class Quantizer;
 namespace channels
 {
@@ -126,6 +128,7 @@ struct TensionSurfaceResult
   CdtInput input; // original nodes/constraints untouched + appended free vertices/depths
   TensionSurfaceStats stats;
   std::vector<std::uint8_t> heightEvidence;
+  std::shared_ptr<const std::vector<IsobathPair>> channels; // as in TensionOdtCache
 };
 
 // Relative true residual of the tensioned-spline PCG (#204 diagnostic support). The ratio is defined only
@@ -142,6 +145,7 @@ struct TensionOdtCache
   // #258: soft depth of a free node on the bed of a channel, by node index; NaN or missing where there is none. Pulls
   // the solve like the closed-contour targets, never fixes a depth.
   std::vector<double> bedTarget;
+  std::shared_ptr<const std::vector<IsobathPair>> channels; // #255: those with beds; null without `channelBeds`
   int chartedConstraints = -1; // #258: input.constraints of the chart, before those of beds; -1 without beds
   int originalNodes = 0;
   int freeNodes = 0;
