@@ -21,9 +21,16 @@ public:
 
   [[nodiscard]] double depthAt(Point p); // NaN outside
 
-  // a->b crosses or touches a shot that no call of cut() has crossed yet. An edge from a line at `level` or shallower
-  // to a deeper one is the slope between them and does not count.
-  [[nodiscard]] bool meetsShot(Point a, Point b, double level) const;
+  // The worst that a->b crosses or touches among the shots no call of cut() has crossed yet: `Walls` joins two lines at
+  // `level` or shallower, `Inside` two deeper ones. An edge from one side of the level to the other is the slope
+  // between them and does not count.
+  enum class Shot
+  {
+    None,
+    Inside,
+    Walls
+  };
+  [[nodiscard]] Shot shotAcross(Point a, Point b, double level) const;
   void cut(Point a, Point b);
 
   // Depth of the chart at a sounding if it had not been taken: its triangles are replaced by the constrained Delaunay
@@ -31,7 +38,8 @@ public:
   [[nodiscard]] std::optional<double> without(Point sounding);
 
   // How deep a bed under walls at `level` may be at `p` for the lines that hold the triangle there: any depth where
-  // none is deeper than the walls, that of the deeper line between it and a wall, and NaN inside the deeper line.
+  // none is deeper than the walls, that of the deeper line between it and a wall, NaN inside the deeper line, and
+  // minus infinity on the slope from a deeper line to a shallower sounding or line: the chart leaves no room there.
   [[nodiscard]] double limitAt(Point p, double level);
 
   // The faces fall into parts that no line at `level` or shallower divides. Those along the inner side of a

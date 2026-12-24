@@ -113,3 +113,12 @@ Hidden soundings (every 8th, 8 folds, `off -> on`, mean error in m): AU5HIN01 2.
 
 **What the shape axis of the gate does not see.** It measures from the rebuilt hidden isobath to the true one, never back. A surface that leaves a piece of the isobath out
 is not charged for it. On NO3B1208 the way back improves (149 -> 144 m) while the axis gets worse (57.0 -> 59.4 m). The rule is frozen and was not changed; both are reported.
+
+**The gate on `d8c2385`**: MET against the plain TIN (shape 0.922, upper end 0.992, no chart above +5 %, guard 1.012). Against the old product shape 1.0008, but one depth cell
+was over the guard: NO3B1208__NO5D1311 1.022. Two soundings off the tip of a deep isobath had got shallower (110 m: 70 -> 51). An end of the line without depth reached out onto the
+slope between the isobath and a sounding of 59 m and changed the triangles there. A bed is now kept off slopes that the chart has, unless it cuts an edge from wall to wall.
+That cell: rmse 18.685 m, the old product 18.688 m.
+
+**Bends.** Merwade & Maidment (2004, TWDB 2003483002) place the thalweg from the radius of curvature of the bank: t* = 0.087 ln r - 0.32 and -0.076 ln r + 1.21, r in metres, fitted to one reach of
+the Brazos about 60 m wide. Not used: the numbers belong to that reach. Deutsch & Wang (1996, SPE 36514) also move the deepest point to the outer bank by curvature. Here an inner isobath, where
+there is one, moves the bed.

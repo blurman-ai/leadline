@@ -67,14 +67,21 @@ void ChartedFaces::collectShots()
 double ChartedFaces::depthAt(Point p) { return sampleDepth(base_, dcel_, p, last_).value_or(kUnknown); }
 
 // Touching counts: the middle of a channel is made of midpoints of such edges, so a vertex often lies on one.
-bool ChartedFaces::meetsShot(Point a, Point b, double level) const
+ChartedFaces::Shot ChartedFaces::shotAcross(Point a, Point b, double level) const
 {
-  const auto meets = [&](std::size_t i)
+  Shot worst = Shot::None;
+  const auto look = [&](std::size_t i)
   {
-    const bool slope = (shotDepth_[i].first <= level) != (shotDepth_[i].second <= level);
-    return cut_[i] == 0 && !slope && segmentsTouch(a, b, shots_[i].first, shots_[i].second);
+    const bool wall = shotDepth_[i].first <= level;
+    const bool slope = wall != (shotDepth_[i].second <= level);
+    if (cut_[i] == 0 && !slope && segmentsTouch(a, b, shots_[i].first, shots_[i].second))
+    {
+      worst = wall ? Shot::Walls : std::max(worst, Shot::Inside);
+    }
+    return worst == Shot::Walls;
   };
-  return shotIndex_.anyAlong(a, b, meets);
+  static_cast<void>(shotIndex_.anyAlong(a, b, look));
+  return worst;
 }
 
 void ChartedFaces::cut(Point a, Point b)
@@ -114,22 +121,23 @@ double ChartedFaces::limitAt(Point p, double level)
     return kUnknown;
   }
   const Triangle &t = base_.ct.mesh.triangles[static_cast<std::size_t>(face)];
-  double least = kNoLimit;
-  double most = -kNoLimit;
+  double least = kNoLimit;     // of all corners
+  double lineLeast = kNoLimit; // of those on lines
+  double lineMost = -kNoLimit;
   for (const int corner : {t.a, t.b, t.c})
   {
     const auto i = static_cast<std::size_t>(corner);
-    if (drawn_[i] != 0)
-    {
-      least = std::min(least, base_.depth[i]);
-      most = std::max(most, base_.depth[i]);
-    }
+    const double z = base_.depth[i];
+    least = std::min(least, z);
+    lineLeast = drawn_[i] != 0 ? std::min(lineLeast, z) : lineLeast;
+    lineMost = drawn_[i] != 0 ? std::max(lineMost, z) : lineMost;
   }
-  if (most <= level)
+  if (lineMost <= level)
   {
     return kNoLimit;
   }
-  return least <= level ? most : kUnknown;
+  const double inside = least < lineMost ? -kNoLimit : kUnknown;
+  return lineLeast <= level ? lineMost : inside;
 }
 
 std::set<int> ChartedFaces::waterOf(const std::vector<Point> &ring, double level)

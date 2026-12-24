@@ -11,6 +11,7 @@
 #include "compartment_checks.h"
 #include "densify.h"
 #include "geomorph/channel_bed.h"
+#include "geomorph/charted_faces.h"
 #include "geomorph/isobath_channels.h"
 #include "geomorph/ring_topology.h"
 #include "stage4.h"
@@ -494,4 +495,19 @@ LL_TEST(channel_bed_has_no_edge_longer_than_a_quarter_of_the_width)
       CHECK(dist(bed.line[i], bed.line[i + 1]) <= 0.25 * 2.0 * kHalf + 1.0);
     }
   }
+}
+
+// Past the tip of the inner 5 m line the triangles run down from a sounding of 3 m: the chart has the slope already.
+LL_TEST(channel_bed_does_not_bend_a_slope_the_chart_has)
+{
+  SparseChart chart = straightChannel();
+  chart.contours.push_back({5.0, lineSegments(box(1000, 2000, -30, 30))});
+  chart.soundings.push_back({{2060, 0}, 3.0});
+  chart.soundings.push_back({{1500, 3}, 9.0});
+  const TinField base = buildMeshFromChart(chart).tin; // `faces` keeps a reference
+  ChartedFaces faces(base);
+  CHECK(std::isinf(faces.limitAt({2030, 0}, kWall)) && faces.limitAt({2030, 0}, kWall) < 0.0);
+  CHECK(std::isnan(faces.limitAt({1500, 0}, kWall)));
+  CHECK(faces.limitAt({500, 0}, kWall) > 1e9);
+  CHECK(faces.shotAcross({500, 0}, {600, 0}, kWall) == ChartedFaces::Shot::Walls);
 }

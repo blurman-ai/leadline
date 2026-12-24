@@ -419,12 +419,14 @@ bool withinReach(const std::vector<Reading> &r, double along, double width)
 struct BedDepths
 {
   std::vector<char> deep;    // not told to be shallower than the walls
+  std::vector<char> open;    // the chart does not have a slope there already
   std::vector<double> depth; // NaN where not told
 };
 
 BedDepths depthsOn(const BedLine &line, const std::vector<Reading> &all, double level, ChartedFaces &faces)
 {
-  BedDepths out{std::vector<char>(line.at.size(), 1), std::vector<double>(line.at.size(), kUnknown)};
+  BedDepths out{std::vector<char>(line.at.size(), 1), std::vector<char>(line.at.size(), 1),
+                std::vector<double>(line.at.size(), kUnknown)};
   std::vector<Reading> below;
   std::copy_if(all.begin(), all.end(), std::back_inserter(below), [](const Reading &r) { return r.below > 0.0; });
   const Profile profile = below.empty() ? Profile{} : bestProfile(below);
@@ -433,12 +435,37 @@ BedDepths depthsOn(const BedLine &line, const std::vector<Reading> &all, double 
   {
     const double most = deepestNear(all, line.along[i], line.width[i]);
     out.deep[i] = most > 0.0 ? 1 : 0;
-    if (told && most > 0.0 && withinReach(below, line.along[i], line.width[i]))
+    const double limit = faces.limitAt(line.at[i], level);
+    const bool reached = told && most > 0.0 && withinReach(below, line.along[i], line.width[i]);
+    const bool closed = std::isinf(limit) ? limit < 0.0 : !reached && !std::isnan(limit);
+    // Beside a deeper line the chart has the slope already: without a depth the bed could only bend it.
+    out.open[i] = closed ? 0 : 1;
+    if (reached && !closed)
     {
-      const double limit = faces.limitAt(line.at[i], level);
       const double z = level + std::min(most, profileAt(below, profile, line.along[i]));
       out.depth[i] = std::isnan(limit) ? kUnknown : std::min(z, limit);
     }
+  }
+  return out;
+}
+
+// The runs of needed edges; edge i goes from vertex i to the next one.
+std::vector<ChannelBed> piecesOf(const std::vector<Point> &at, const std::vector<double> &depth,
+                                 const std::vector<char> &needed)
+{
+  std::vector<ChannelBed> out;
+  for (std::size_t i = 0; i < needed.size(); ++i)
+  {
+    if (needed[i] == 0)
+    {
+      continue;
+    }
+    if (i == 0 || needed[i - 1] == 0)
+    {
+      out.push_back({{at[i]}, {depth[i]}, {}});
+    }
+    out.back().line.push_back(at[i + 1]);
+    out.back().depth.push_back(depth[i + 1]);
   }
   return out;
 }
@@ -454,23 +481,18 @@ std::vector<ChannelBed> bedsIn(const SparseChart &chart, const IsobathPair &pair
   const BedDepths told = depthsOn(line, readingsOf(chart, pair, line.at), pair.level, faces);
   const std::set<int> water = faces.waterOf(pair.ring, pair.level);
   const auto wet = [&](std::size_t i) { return told.deep[i] != 0 && faces.inParts(line.at[i], water, pair.level); };
-  std::vector<ChannelBed> out;
-  bool open = false;
+  const auto dams = [&](std::size_t i)
+  {
+    const ChartedFaces::Shot shot = faces.shotAcross(line.at[i], line.at[i + 1], pair.level);
+    return shot == ChartedFaces::Shot::Walls ||
+           (shot == ChartedFaces::Shot::Inside && told.open[i] != 0 && told.open[i + 1] != 0);
+  };
+  std::vector<char> needed;
   for (std::size_t i = 0; i + 1 < line.at.size(); ++i)
   {
-    const bool needed = faces.meetsShot(line.at[i], line.at[i + 1], pair.level) && wet(i) && wet(i + 1);
-    if (needed && !open)
-    {
-      out.push_back({{line.at[i]}, {told.depth[i]}, {}});
-    }
-    if (needed)
-    {
-      out.back().line.push_back(line.at[i + 1]);
-      out.back().depth.push_back(told.depth[i + 1]);
-    }
-    open = needed;
+    needed.push_back(dams(i) && wet(i) && wet(i + 1) ? 1 : 0);
   }
-  return out;
+  return piecesOf(line.at, told.depth, needed);
 }
 
 // What the chart says along the bed, and its shots are cut.
