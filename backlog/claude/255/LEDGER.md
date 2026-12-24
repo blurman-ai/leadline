@@ -81,7 +81,7 @@ isobaths by the crust test. No source was found that reads a channel from two *o
 
 ### Additions after the first count (same day)
 
-**DEST read in full** ([18]-[27], Appendices A and B). The skeleton starts at a vertex between two sides of *one* contour line; its left and right branch are both
+**DEST read** ([16]-[27] and Appendix B; Appendix A was not read). The skeleton starts at a vertex between two sides of *one* contour line; its left and right branch are both
 followed from there along that line until a triangle without a contour side or a triangle that reaches another height ([19], [69]). A closed line is treated in
 [21]. A flat strip between two *separate* chains has no such start and is not covered. Reading a strip of that kind is our adaptation.
 
@@ -147,3 +147,34 @@ JP44MONC 12 and 24). Wide water that is no channel: JP54NC8J 7 and 10, JP44MONC 
 
 Detector frozen at commit 3834812. No rule is changed after this line on the strength of these charts. Expected: about the same share of false channels
 (one in eight, up to one in five with the doubtful ones), `neither` mostly narrow isobath-isobath, no crash.
+
+### Result on the control set
+
+No rule was changed. All eight charts finished, no crash.
+
+| Outermost channels | n | km | #238 n / km | #119 n / km | neither n / km |
+|---|---|---|---|---|---|
+| all | 293 | 1780 | 176 / 1374 | 92 / 752 | 75 / 227 |
+| isobath-isobath | 206 | 1073 | 130 / 848 | 16 / 105 | 71 / 214 |
+| a bank that changes | 15 | 92 | 10 / 80 | 5 / 37 | 4 / 12 |
+| shore-shore | 72 | 614 | 36 / 446 | 71 / 610 | 0 / 0 |
+| of these, not in the first count | 80 | 634 | 40 / 458 | 73 / 614 | 4 / 8 |
+| narrower than 100 m | 62 | 58 | 20 / 13 | 15 / 5 | 31 / 43 |
+
+By chart: NO3B1208 156, AU439145 68, NO5E1209 38, JP34NC8G 13, GR3CFQQK 7, GR5QQK08 5, US5BALAD 5, JP54MOND 1. There is no shore-isobath channel here.
+NO3B1208 alone is 156 channels and 1332 km; the rows are mostly this chart. On AU439145 38 of 68 channels (82 of 220 km) are reported by neither tool.
+Sections: 1417 km observed deeper, 362 km implied, none shallower or contradictory. Compact water: 351 groups, 942 km.
+Outermost groups at minimum elongation 3 / 4 / 5 / 6 / 8: 424 / 308 / 246 / 203 / 132. Again no natural value.
+
+**Pictures.** 56 of the 293: 32 from the six smaller charts, then 12 each from AU439145 and NO3B1208, evenly spaced by length. Eight are no channels: NO5E1209 216 and 223,
+GR3CFQQK 61 and 85, JP34NC8G 123, NO3B1208 657, 794 and 816 (basins with arms). About six are doubtful, among them AU439145 8 and NO3B1208 1156. One in seven is false,
+one in four with the doubtful ones: a little worse than expected. Judged by the author of the detector alone. The usual cause is a basin with narrow arms, whose summed
+length passes the elongation test.
+
+**Time.** Detection alone took 827 s on NO3B1208, 328 s on AU439145 and 139 s on the next slowest, with other work on the machine. The time goes into the #119 triangulation,
+repeated per level and island scale. This is too slow for a default run.
+
+### Checks
+
+`embayment_probe` output is byte-identical before and after on AU5HIN01, GR4APP12 and RU5NTL01. `leadline densify` against base e3b3ea3 on AU5HIN01, US5BALAF and RU5NTL01
+differs only in the `git_describe` stamp. `scripts/check.sh`: GREEN.
