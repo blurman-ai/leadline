@@ -12,6 +12,17 @@
 
 Soundings do not always stand at the deepest place. The bed of a channel runs roughly along the middle between its walls, not from sounding to sounding.
 
+**Main requirement (author, 2026-12-24): no triangle edge may shoot across the channel from one wall to the other.** Such an edge lies at the level of the walls
+and is a dam that no one measured. It is certainly unrealistic, whatever the depths are. On AU5HIN01 this is why half of the samples along the middle lie at exactly 0 m.
+
+As a check on the mesh, exact, no tolerance:
+1. Inside a #255 channel no edge joins the two walls.
+2. Inside a channel no triangle has all three corners on walls (this also covers a short cut along one wall in a bend).
+Exceptions only where the channel ends (closed head, mouth) and at a real charted wall or isobath across it; each one is counted and listed.
+
+A way to get 1 by construction: put the middle line into the triangulation as a chain of constrained edges. No edge can cross it, so none can join the walls. Only its
+place in the plan is constrained; its depths stay soft. 2 needs nodes on the line close enough to each other for the local width, or an edge swap.
+
 ## Evidence (AU5HIN01 river, channel 0 of #255, 26 soundings inside)
 
 Offset = |distance to one bank - distance to the other| / their sum; 0 = middle, 1 = at the bank.
@@ -43,6 +54,8 @@ What bed do the walls and the soundings support, when each sounding is read at i
 
 ## Definition of Done
 
+- [ ] Wall-to-wall edges and all-wall triangles inside channels: counted before, 0 after, on AU5HIN01 and on every chart of the corpus; exceptions listed.
+  A test that fails when one such edge is left, also after every later insertion, swap or relaxation step.
 - [ ] AU5HIN01 river: one continuous bed from head to sea, no string of pits; picture of the plan, the long profile and three cross-sections for the author.
 - [ ] Hidden soundings, scored apart for near-middle and near-bank ones, against the product and against a line through the soundings (the rejected rule) as control.
 - [ ] Too deep and too shallow errors reported separately; a hidden sounding made much deeper than charted is the dangerous case, worst places looked at.
@@ -51,4 +64,4 @@ What bed do the walls and the soundings support, when each sounding is read at i
 
 ## Do NOT
 
-No line forced through soundings. No fixed computed depths. No per-chart constants. No DRGARE/FAIRWY as truth.
+No edge from wall to wall. No line forced through soundings. No fixed computed depths. No per-chart constants. No DRGARE/FAIRWY as truth.
