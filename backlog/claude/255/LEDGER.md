@@ -178,3 +178,15 @@ repeated per level and island scale. This is too slow for a default run.
 
 `embayment_probe` output is byte-identical before and after on AU5HIN01, GR4APP12 and RU5NTL01. `leadline densify` against base e3b3ea3 on AU5HIN01, US5BALAF and RU5NTL01
 differs only in the `git_describe` stamp. `scripts/check.sh`: GREEN.
+
+## 2026-12-24 — review by SWE 2.1: merge after fixes
+
+- Two evidence rules had no test that needed them: removing the cut at a loose isobath end, or the closed isobaths, broke none of 770 tests. Two scenes from the
+  review added; each removal now breaks exactly its own scene.
+- **Known limit of the measures.** `lengthM`, `meanWidthM` and `elongation` describe the course; `ring` also holds the coves and side arms. The area of the ring is 1.14 times
+  length x width in the middle of NO3B1208 and up to 2.6 times in a constructed spiral basin. A basin with arms collects bank length without the width of its
+  water, so its elongation comes out too high: this is how most false channels pass.
+- **Open question, not solved:** no published test without a constant parts a closed deep basin with arms from a channel; compartment kinds of #119 do not either.
+- Second look at pictures, 32 channels, seed stated: 20 channels, 7 not, 5 doubtful. That is 22 % false, more than the 12 of 88 found by the author, on a small sample.
+- Speed: within one level the island scales insert the same edges 7.8 times on average; building coarse to fine would save at most that. Not done.
+- Missing for #118 and #258: middle line with stations, end points with their role, the source of each bank piece.

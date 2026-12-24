@@ -4107,6 +4107,16 @@ IHO S-57 object catalogue (DEPARE is a depth area, not a landform).
 entries. Promoting a record into surface guidance or calling a geometry-only candidate confirmed
 requires a new dated decision, blind hold-out evidence and the #161 procedure.
 
+## 2026-12-24 — Computed depths are never held fixed; what is assumed is shown as uncertain (author, #254, #257)
+
+**Decision (author).** Depths computed along a valley line stay soft; only charted soundings and isobaths are fixed. Flat bays are shown as uncertain whatever method fills
+them. The resulting map gets a confidence layer from green to red (#257).
+
+**Reason.** Favalli & Pareschi 2004 hold the interpolated heights, for land relief. On a chart nothing proves the monotone descent they stand for: in GR4APP12 bay 190 it leaves
+a mean error of 4.3 m. Price, measured in #254: more unsupported closed isobaths (one line 8 against 1, principal lines 73 against 8), hardly any depth error.
+
+**Rollback.** None needed: no code changed.
+
 ## 2026-12-23 — Water compartments: headland pairs and polarity-checked isobath pairs (#119)
 
 **Decision.** Bays are found as pairs of headlands on one coast chain. A headland is an extremum of the turn angle
