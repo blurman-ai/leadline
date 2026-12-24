@@ -35,7 +35,7 @@ say() { # from, to, size, x, y, text
 title() { # from, to, up to three lines
   local from=$1 to=$2 y=410 line
   shift 2
-  for line; do say "$from" "$to" 44 1330 "$y" "$line" && y=$((y + 58)); done
+  for line; do say "$from" "$to" 44 1375 "$y" "$line" && y=$((y + 58)); done
 }
 note() { say "$1" 19 23 w-tw-60 "h-$2" "$3"; }
 ink=0xF2F5F7
@@ -43,7 +43,7 @@ ink=0xF2F5F7
 title 0.3 3.2 "A nautical chart." "This is all we know."
 title 3.4 5.6 "The same lines and" "soundings at their depth."
 title 6.0 10.7 "Plain triangulation joins" "bank to bank." "The river is dammed."
-title 11.1 14.4 "The engine lays a bed" "along the channel." "Charted points do not move."
+title 11.1 14.4 "The engine lays a bed" "along the channel." "Charted points stay."
 title 14.8 19 "Edges from bank to bank" "on this chart\: $was → $now"
 note 3.4 156 "Vertical scale × 10"
 note -1 124 "Data\: NOAA ENC $cell"

@@ -989,7 +989,7 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
 
 ## 2026-12-25 — #259: demo film, first sample
 - Time: one session
-- Iterations: 3 cameras, 2 styles, 3 full renders
+- Iterations: 3 cameras, 2 styles, 3 full renders and 3 stopped ones
 - What was done: checked the NOAA terms, built 64 more NOAA charts to choose a place, made a film of 18 seconds from the program output with one command.
 - Where we got stuck / what was unexpected: the count of edges is a poor guide to a place, most of them are short ones on a bank. The search for a place found more than the film: isobaths are
   missing in every channel that is one triangle wide.

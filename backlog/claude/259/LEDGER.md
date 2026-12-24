@@ -74,7 +74,7 @@ What was wrong when the frames were looked at, and is fixed:
 
 ### Faults of the engine seen on the way
 
-Found while choosing the place. None is hidden by the camera on purpose; fault 3 is on the chart of the film but outside the 3D frames. Nothing was fixed here.
+Found while choosing the place. None is hidden by the camera on purpose: fault 4 is in the picture, fault 3 is on the chart of the film but outside the 3D frames. Nothing was fixed here.
 
 1. **Isobaths are missing in narrow channels, with a bed or without.** US5HPWCM, chart metres (5600..6640, 300..1830), 37.13514 N 76.58116 W: a creek 100 m wide with soundings to 5.4 m.
    `leadline densify US5HPWCM.chart out.iso 0.5 10 --uniform` writes **no** segment there, with the beds and with `--tension-no-channel-beds`. Cause: `landFaceMask` closes every face that
@@ -84,7 +84,10 @@ Found while choosing the place. None is hidden by the camera on purpose; fault 3
    up to it: the bed is 30 to 50 m wide between the soundings and 100 m at them. A chain of pits again, now joined by a slot.
 3. **A sill stays between two pieces of the bed.** US5VA1WE, (1230..1320, 1210..1240), 38.18614 N 77.23628 W, where the 3.6 m isobath of the north bank breaks off at (1095, 1288) and starts again
    at (1322, 1265). West of it 6.7 m is charted, east of it 10.3 m; between them the surface rises, and there is a notch at (1310, 1230).
-4. **7 of 64 NOAA charts stop with "crossing constraints unsupported"** (coast against isobath): US5NYCMG, US5NYCLG, US5NYCKG, US5FAVCB, US5ME1KO, US5MD1EC, US5PSMCC. Whether the charts themselves
+4. **Between soundings the bed is held at 9.1 m although the soundings say 11 to 13.** US5VA1WE, (1569, 2290), 38.19557 N 77.23206 W, in the middle of the film: estimate of the bed 13.4 m, surface
+   9.1 m, soundings of 13.4 and 12.4 m within 170 m on both sides. The chart gives this water a depth area of 3.6 to 9.1 m and prints 13.4 m inside it; `depareClamp` believes the area, so pits stay at
+   the soundings. The same on US5VA1VF at (2246, 4260). Up to 4.4 m, at the deepest tenth of the bed vertices. The film shows it as it is: darker holes in the bed.
+5. **7 of 64 NOAA charts stop with "crossing constraints unsupported"** (coast against isobath): US5NYCMG, US5NYCLG, US5NYCKG, US5FAVCB, US5ME1KO, US5MD1EC, US5PSMCC. Whether the charts themselves
    cross or the conversion makes it was not looked at. First case: US5NYCMG, wall (97436022, 335193100)-(96272424, 335238739) against contour (96709422, 335208774)-(97060266, 335346152), grid.
 
 ### Scenario: proposed changes
@@ -98,4 +101,4 @@ Found while choosing the place. None is hidden by the camera on purpose; fault 3
 ### What the next scene needs
 
 Scene 8: the BAG tiles, datum and position checked against the chart, depth of the survey sampled at the mesh (truth only, never an input). Look at the numbers before the film is planned around
-them. From the engine: faults 2 and 3, and the confidence per face (#257) if the honest view is to be shown.
+them. From the engine: faults 2 to 4 (fault 4 will show at once against a survey), and the confidence per face (#257) if the honest view is to be shown.
