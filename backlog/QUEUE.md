@@ -34,7 +34,7 @@ do not start dependency-blocked tickets early.
 | [#252](new/252_landform_guided_surface_no_invented_extrema.md) | Measure and, only if validated, use landform objects in insertion-relaxation surface reconstruction | #118 | `src/interpolate`, insertion/placement/relaxation harness |
 | [#253](new/253_landform_classifier_model_layer_rendering.md) | Unified landform classifier/export contract and model-layer rendering of observed vs expected axes, banks and pits | #118 | `src/export/classifier_scene.cpp`, `src/debug/probe.*`, viewer/export contract |
 | [#257](new/257_confidence_layer_green_to_red.md) | Confidence layer from green to red; flat bays always uncertain | none (#258 done) | confidence layer, viewer |
-| [#259](new/259_demo_film_and_interactive_page.md) | Demo film and interactive page from real program output | none | `web/`, `tools/viewer/` |
+| [#259](wip/259_demo_film_and_interactive_page.md) | Demo film and interactive page from real program output | none | `web/`, `tools/viewer/` |
 | [#260](new/260_delaunay_drops_a_thin_convex_quad.md) | `delaunay` drops a thin convex quadrilateral | none | `src/delaunay.*`, tests |
 | [#256](new/256_recheck_rejected_ideas_by_their_test.md) | Recheck ideas rejected by a wrong test | on hold (author) | research |
 

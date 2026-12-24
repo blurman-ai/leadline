@@ -4,6 +4,7 @@
 - Module: web client / new small modelling module
 - Complexity: hard (split when it starts)
 - Filed: 2026-12-24 (author)
+- Started: 2026-12-25, first stage only (place, licence, sample of 18 s)
 - Relates: #255, #258 (channel and its bed), #257 (confidence layer), #118
 
 **The scenario is a draft, not nailed down. Every scene, the order and the place are open for discussion with the author. Do not start before that talk.**
