@@ -1,0 +1,306 @@
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <sstream>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "chart_reader.h"
+#include "compartment_checks.h"
+#include "densify.h"
+#include "geomorph/channel_middle.h"
+#include "geomorph/expected_thalweg.h"
+#include "geomorph/isobath_channels.h"
+#include "geomorph/ring_topology.h"
+#include "predicates.h"
+#include "stage4.h"
+#include "test_harness.h"
+
+using namespace leadline;
+
+namespace
+{
+
+constexpr double kBank = 5.0;
+
+// Vertices at most 50 apart along the corners.
+std::vector<Point> dense(const std::vector<Point> &corners)
+{
+  std::vector<Point> out{corners.front()};
+  for (std::size_t i = 1; i < corners.size(); ++i)
+  {
+    const Point a = corners[i - 1];
+    const Point b = corners[i];
+    const auto n = static_cast<std::int64_t>(std::ceil(dist(a, b) / 50.0));
+    for (std::int64_t k = 1; k <= n; ++k)
+    {
+      out.push_back({a.x + (b.x - a.x) * k / n, a.y + (b.y - a.y) * k / n});
+    }
+  }
+  return out;
+}
+
+void addShoalsAndSea(SparseChart &chart)
+{
+  for (std::int64_t x = 200; x <= 1800; x += 400)
+  {
+    chart.soundings.push_back({{x, 1500}, 2.0});
+    chart.soundings.push_back({{x, -1500}, 2.0});
+  }
+  for (std::int64_t y = -1500; y <= 1500; y += 500)
+  {
+    chart.soundings.push_back({{2500, y}, 7.0});
+    chart.soundings.push_back({{3000, y}, 9.0});
+    chart.soundings.push_back({{3500, y}, 11.0});
+  }
+}
+
+// A 5 m isobath with a bay without depths: 2000 long, 200 wide, open to the sea in the east.
+SparseChart bay()
+{
+  SparseChart chart;
+  chart.contours.push_back(
+      {kBank,
+       lineSegments(dense({{2000, 2000}, {2000, 100}, {100, 100}, {0, 0}, {100, -100}, {2000, -100}, {2000, -2000}}))});
+  addShoalsAndSea(chart);
+  return chart;
+}
+
+// The same with an arm to the north, a third as long.
+SparseChart bayWithArm()
+{
+  SparseChart chart;
+  chart.contours.push_back({kBank, lineSegments(dense({{2000, 2000},
+                                                       {2000, 100},
+                                                       {1100, 100},
+                                                       {1100, 600},
+                                                       {1000, 700},
+                                                       {900, 600},
+                                                       {900, 100},
+                                                       {100, 100},
+                                                       {0, 0},
+                                                       {100, -100},
+                                                       {2000, -100},
+                                                       {2000, -2000}}))});
+  addShoalsAndSea(chart);
+  return chart;
+}
+
+std::vector<ThalwegLine> linesOf(const SparseChart &chart)
+{
+  return findThalwegs(chart, buildMeshFromChart(chart).tin, {});
+}
+
+std::vector<IsobathPair> channelsOf(const SparseChart &chart)
+{
+  IsobathPairParams params;
+  params.channelsOnly = true;
+  return findIsobathPairs(chart, params);
+}
+
+bool crosses(const std::vector<ThalwegLine> &lines, const std::vector<Segment> &wall)
+{
+  return std::any_of(lines.begin(), lines.end(),
+                     [&](const ThalwegLine &l)
+                     {
+                       const std::vector<Segment> own = lineSegments(l.line);
+                       return std::any_of(own.begin(), own.end(),
+                                          [&](const Segment &s)
+                                          {
+                                            return std::any_of(wall.begin(), wall.end(), [&](const Segment &w)
+                                                               { return segProperlyCross(s.a, s.b, w.a, w.b); });
+                                          });
+                     });
+}
+
+std::vector<Segment> square(std::int64_t x, std::int64_t y, std::int64_t half)
+{
+  return lineSegments(
+      {{x - half, y - half}, {x + half, y - half}, {x + half, y + half}, {x - half, y + half}, {x - half, y - half}});
+}
+
+constexpr std::int64_t kLength = 4000;
+constexpr std::int64_t kHalf = 60; // from the middle to a wall
+constexpr std::int64_t kMouth = 1960;
+
+std::int64_t middleAt(std::int64_t x) { return std::lround(250.0 * std::sin(static_cast<double>(x) / 500.0)); }
+
+// Two winding 5 m isobaths side by side with shoals outside and depths between. The northern one has a side bay if
+// asked for.
+SparseChart channel(bool sideBay)
+{
+  SparseChart chart;
+  for (const std::int64_t side : {kHalf, -kHalf})
+  {
+    std::vector<Point> wall;
+    for (std::int64_t x = 0; x <= kLength; x += 40)
+    {
+      wall.push_back({x, middleAt(x) + side});
+      if (sideBay && side > 0 && x == kMouth)
+      {
+        const std::int64_t y = wall.back().y;
+        const std::vector<Point> bank = dense({{x, y}, {x, y + 440}, {x + 20, y + 460}, {x + 40, y + 440}});
+        wall.insert(wall.end(), bank.begin() + 1, bank.end());
+      }
+    }
+    chart.contours.push_back({kBank, lineSegments(wall)});
+    for (std::int64_t x = 200; x < kLength; x += 400)
+    {
+      chart.soundings.push_back({{x, middleAt(x) + side * 6}, 1.0});
+    }
+  }
+  for (std::int64_t x = 200; x < kLength; x += 400)
+  {
+    chart.soundings.push_back({{x, middleAt(x) + 7}, 9.0});
+  }
+  return chart;
+}
+
+std::size_t countOf(const std::vector<ThalwegLine> &lines, ThalwegRank rank)
+{
+  return static_cast<std::size_t>(
+      std::count_if(lines.begin(), lines.end(), [&](const ThalwegLine &l) { return l.rank == rank; }));
+}
+
+} // namespace
+
+LL_TEST(thalweg_of_an_empty_bay_runs_along_its_middle_to_the_first_depth_and_on_down)
+{
+  const std::vector<ThalwegLine> lines = linesOf(bay());
+  REQUIRE(lines.size() == 1);
+  const ThalwegLine &l = lines.front();
+  CHECK(l.rank == ThalwegRank::Main);
+  CHECK(l.joins == -1);
+  CHECK(l.line.size() == l.width.size() && l.line.size() == l.source.size());
+  CHECK(l.line.front().x <= 100);
+  for (std::size_t i = 0; i < l.line.size(); ++i)
+  {
+    CHECK(l.line[i].x <= 200 || l.line[i].x >= 1900 || std::abs(l.line[i].y) <= 20);
+    CHECK(l.line[i].x >= 1900 || l.source[i] == ThalwegSource::Shape);
+  }
+  CHECK(l.line.back().x >= 3000);
+  CHECK(l.source.back() == ThalwegSource::Depths);
+}
+
+LL_TEST(thalweg_farthest_head_goes_first_and_the_arm_joins_it)
+{
+  const std::vector<ThalwegLine> lines = linesOf(bayWithArm());
+  REQUIRE(lines.size() == 2);
+  CHECK(lines[0].rank == ThalwegRank::Main);
+  CHECK(lines[0].line.front().x <= 100);
+  CHECK(lines[1].rank == ThalwegRank::Branch);
+  CHECK(lines[1].joins == 0);
+  CHECK(lines[1].line.front().y >= 600);
+  const Point end = lines[1].line.back();
+  CHECK(std::find(lines[0].line.begin(), lines[0].line.end(), end) != lines[0].line.end());
+}
+
+LL_TEST(thalweg_stops_at_the_next_deep_place)
+{
+  SparseChart chart = bay();
+  chart.soundings.push_back({{1000, 0}, 12.0});
+  chart.soundings.push_back({{1500, 0}, 6.0});
+  const std::vector<ThalwegLine> lines = linesOf(chart);
+  REQUIRE(!lines.empty());
+  CHECK(lines[0].line.front().x <= 100);
+  CHECK(lines[0].line.back() == (Point{1000, 0}));
+}
+
+LL_TEST(thalweg_is_not_drawn_where_a_bend_is_wider_than_long)
+{
+  SparseChart chart;
+  chart.contours.push_back(
+      {kBank, lineSegments(dense({{2000, 2000}, {2000, 600}, {1800, 0}, {2000, -600}, {2000, -2000}}))});
+  addShoalsAndSea(chart);
+  CHECK(linesOf(chart).empty());
+}
+
+LL_TEST(thalweg_keeps_off_land_without_a_coast)
+{
+  SparseChart chart = bay();
+  chart.land.push_back({square(2300, 0, 60)});
+  const std::vector<ThalwegLine> lines = linesOf(chart);
+  CHECK(!crosses(lines, chart.land.front().boundary));
+}
+
+LL_TEST(thalweg_of_a_channel_is_the_line_of_its_bed_and_the_only_one)
+{
+  const SparseChart chart = channel(false);
+  const std::vector<IsobathPair> pairs = channelsOf(chart);
+  REQUIRE(pairs.size() == 1);
+  const std::vector<ThalwegLine> lines = findThalwegs(chart, buildMeshFromChart(chart).tin, pairs);
+  REQUIRE(lines.size() == 1);
+  CHECK(lines[0].rank == ThalwegRank::Channel);
+  CHECK(lines[0].line == channelMiddle(pairs[0]).at);
+}
+
+LL_TEST(thalweg_of_a_side_bay_joins_the_channel)
+{
+  const SparseChart chart = channel(true);
+  const std::vector<IsobathPair> pairs = channelsOf(chart);
+  const std::vector<ThalwegLine> lines = findThalwegs(chart, buildMeshFromChart(chart).tin, pairs);
+  CHECK(countOf(lines, ThalwegRank::Channel) == 1);
+  REQUIRE(countOf(lines, ThalwegRank::Main) == 1);
+  const ThalwegLine &side = lines.back();
+  CHECK(side.line.front().y >= middleAt(kMouth) + 450);
+  REQUIRE(side.joins == 0);
+  CHECK(std::find(lines[0].line.begin(), lines[0].line.end(), side.line.back()) != lines[0].line.end());
+}
+
+LL_TEST(thalweg_of_a_channel_goes_around_a_bank)
+{
+  SparseChart chart = channel(false);
+  chart.contours.push_back({kBank, square(2000, middleAt(2000), 15)});
+  chart.soundings.push_back({{2000, middleAt(2000)}, 2.0});
+  const std::vector<IsobathPair> pairs = channelsOf(chart);
+  const std::vector<ThalwegLine> lines = findThalwegs(chart, buildMeshFromChart(chart).tin, pairs);
+  REQUIRE(!lines.empty());
+  CHECK(!crosses(lines, chart.contours.back().segments));
+  const ThalwegLine &l = lines.front();
+  CHECK(l.rank == ThalwegRank::Channel);
+  CHECK(std::min(l.line.front().x, l.line.back().x) < 1000);
+  CHECK(std::max(l.line.front().x, l.line.back().x) > 3000);
+}
+
+LL_TEST(thalweg_is_mirrored_with_the_chart)
+{
+  SparseChart chart = bayWithArm();
+  const std::vector<ThalwegLine> lines = linesOf(chart);
+  for (Contour &c : chart.contours)
+  {
+    for (Segment &s : c.segments)
+    {
+      s = {{s.b.x, -s.b.y}, {s.a.x, -s.a.y}};
+    }
+  }
+  for (Sounding &s : chart.soundings)
+  {
+    s.pos.y = -s.pos.y;
+  }
+  const std::vector<ThalwegLine> mirrored = linesOf(chart);
+  REQUIRE(mirrored.size() == lines.size());
+  for (std::size_t i = 0; i < lines.size(); ++i)
+  {
+    CHECK(mirrored[i].rank == lines[i].rank);
+    CHECK(mirrored[i].line.front() == (Point{lines[i].line.front().x, -lines[i].line.front().y}));
+  }
+}
+
+LL_TEST(thalwegs_are_part_of_the_product_surface)
+{
+  const SparseChart chart = channel(true);
+  SurfaceParams params;
+  const auto text = [&]
+  {
+    std::ostringstream out;
+    writeThalwegs(out, chart, buildSurface(chart, surface::kDefaultSurfaceMethod, params).thalwegs);
+    return out.str();
+  };
+  const std::string withBeds = text();
+  CHECK(withBeds.find("\nLINE ") != std::string::npos);
+  CHECK(withBeds == text());
+  params.tension.channelBeds = false;
+  CHECK(withBeds == text());
+}

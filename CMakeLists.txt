@@ -595,6 +595,7 @@ add_executable(leadline_tests
   tests/corridor_test.cpp
   tests/embayment_test.cpp
   tests/channel_bed_test.cpp
+  tests/expected_thalweg_test.cpp
   tests/isobath_channels_test.cpp
   tests/water_reach_test.cpp
   tests/ring_topology_test.cpp
