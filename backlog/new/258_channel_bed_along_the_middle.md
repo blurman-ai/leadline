@@ -1,0 +1,54 @@
+# 258 — Channel bed: the line runs along the middle, soundings shape the cross-section
+
+- Stage: 4
+- Module: GEOMORPH / INTERPOLATE
+- Complexity: hard
+- Filed: 2026-12-24 (author)
+- Depends on: #255 (channel object), its review
+- Relates: #118 (axis), #254 (line rule), #257 (confidence)
+- Replaces items 3 and 4 of the work split of #255. That text ("the axis passes the soundings", bed "between their depths") is wrong.
+
+## Author decision (2026-12-24)
+
+Soundings do not always stand at the deepest place. The bed of a channel runs roughly along the middle between its walls, not from sounding to sounding.
+
+## Evidence (AU5HIN01 river, channel 0 of #255, 26 soundings inside)
+
+Offset = |distance to one bank - distance to the other| / their sum; 0 = middle, 1 = at the bank.
+
+| Soundings | n | mean depth |
+|---|---|---|
+| near the middle (offset up to 0.4) | 18 | 3.7 m |
+| near a bank (offset above 0.5) | 8 | 2.1 m |
+
+Depth and offset correlate with -0.66. A line drawn through every sounding would swing from bank to bank and rise to 1.0 m at (1454,1456) and
+1.4 m at (1926,1480), where the sounding only says how deep it is 4 m and 8 m from the bank. That would be a sill nobody measured.
+Script: compare each sounding with the two banks of `scratch/255/out/AU5HIN01.pairs`.
+
+## Question
+
+What bed do the walls and the soundings support, when each sounding is read at its own place in the cross-section?
+
+## Work
+
+1. Published methods first: river bathymetry in channel-fitted coordinates (along / across; Merwade et al. 2006 and what cites it), cross-section shapes,
+   thalweg shift towards the outer bank in bends, medial axis as the first guess. Mark what is ours.
+2. Line: the middle between the walls (medial axis of the #255 water, #118 machinery). It may leave the middle where deeper soundings or nested isobaths show it, or
+   in bends if a cited rule says so. It never has to pass a sounding.
+3. Cross-section: 0 at the wall level, deepest near the line. A sounding fixes the depth at its own offset. What it says about the middle follows from the section shape.
+4. Along the channel: smooth from section to section. No monotone descent assumed; a sill or a pool only where soundings near the middle show one.
+5. The middle may then be deeper than the nearest sounding. That is an estimate: soft, never held fixed, marked as assumed for #257, and limited by the chart: not
+   beyond the next charted level when no isobath of that level is drawn inside. Report how often it is deeper than the neighbouring soundings and by how much.
+6. The surface passes through every sounding exactly, side soundings included.
+
+## Definition of Done
+
+- [ ] AU5HIN01 river: one continuous bed from head to sea, no string of pits; picture of the plan, the long profile and three cross-sections for the author.
+- [ ] Hidden soundings, scored apart for near-middle and near-bank ones, against the product and against a line through the soundings (the rejected rule) as control.
+- [ ] Too deep and too shallow errors reported separately; a hidden sounding made much deeper than charted is the dangerous case, worst places looked at.
+- [ ] Constructed scenes: straight, bend, soundings only at one bank, shoal in the middle, real sill shown by a middle sounding, side pool, no sounding at all.
+- [ ] Product default unchanged without #161. `scripts/check.sh` green.
+
+## Do NOT
+
+No line forced through soundings. No fixed computed depths. No per-chart constants. No DRGARE/FAIRWY as truth.
