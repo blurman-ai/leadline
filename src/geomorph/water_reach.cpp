@@ -10,7 +10,9 @@
 #include <iterator>
 #include <limits>
 #include <map>
+#include <memory>
 #include <numeric>
+#include <semaphore>
 #include <set>
 #include <thread>
 #include <tuple>
@@ -1193,8 +1195,20 @@ struct ScaleReading
   WaterReachSet counts;
 };
 
+// One place for each triangulation that may be in memory at once, over all searches of the process: the levels of an
+// isobath search run side by side as well, and their product took gigabytes on a large chart.
+std::counting_semaphore<> &meshPlaces()
+{
+  constexpr unsigned kMost = 8;
+  static std::counting_semaphore<> places(std::clamp(std::thread::hardware_concurrency(), 1U, kMost));
+  return places;
+}
+
 ScaleReading searchScale(const Search &search, const ShoreAtScale &shore, const std::vector<Island> &islands)
 {
+  meshPlaces().acquire();
+  const std::unique_ptr<std::counting_semaphore<>, void (*)(std::counting_semaphore<> *)> place(
+      &meshPlaces(), [](std::counting_semaphore<> *p) { p->release(); });
   WaterMesh mesh = buildWaterMesh(shore.edges, *search.metric);
   std::for_each(mesh.shore.begin(), mesh.shore.end(),
                 [&](int &s) { s = s >= 0 ? shore.original[static_cast<std::size_t>(s)] : s; });

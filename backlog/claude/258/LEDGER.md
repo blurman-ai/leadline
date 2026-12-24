@@ -122,3 +122,6 @@ That cell: rmse 18.685 m, the old product 18.688 m.
 **Bends.** Merwade & Maidment (2004, TWDB 2003483002) place the thalweg from the radius of curvature of the bank: t* = 0.087 ln r - 0.32 and -0.076 ln r + 1.21, r in metres, fitted to one reach of
 the Brazos about 60 m wide. Not used: the numbers belong to that reach. Deutsch & Wang (1996, SPE 36514) also move the deepest point to the outer bank by curvature. Here an inner isobath, where
 there is one, moves the bed.
+
+**Memory.** The levels of the channel search ran side by side and each of them its island scales: up to 32 triangulations of the chart at once. Now 8 over the whole process: US3EC08M 3.4 -> 2.2 GB,
+same pairs, about the same time. The rest is the indexes of the chart per level (about 0.6 GB live with one triangulation) and what the allocator keeps.
