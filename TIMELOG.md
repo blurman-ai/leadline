@@ -971,3 +971,10 @@ throughout (synthetic charts are isotropic). ~1 working day (self-timed). Commit
   components, which looked like a merge-tree bug.
 - Main takeaway in plain words: a bank is kept on the soundings around it because losing a shoal is
   dangerous; a pit is not, because every link of a channel chain looks like a local maximum.
+
+## 2026-12-24 — #255: channels drawn by two parallel isobaths (detection)
+- Time: one session
+- Iterations: 4 (isobaths of one level; walls of any kind; loose ends; parts joined over side pools)
+- What was done: counted the gap, read the literature, wrote the detector and 20 scenes, looked at pictures of open and control charts.
+- Main takeaway in plain words: the river was missed because each tool looked at half of it. One saw only coasts, the other only a trough in a triangulated surface. The
+  lines on the chart already draw the channel; the soundings only have to say which side is deep.

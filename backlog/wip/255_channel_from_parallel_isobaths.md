@@ -13,8 +13,9 @@ the project not report it as one, and how should its bed be rebuilt between the 
 
 ## Evidence (AU5HIN01, measured 2026-12-24; coordinates = chart grid / META scale)
 
-- Two separate 0 m chains follow the river from about (140..170, 2120) to the sea (851 and 1375 vertices). They are not joined at the
-  head: their ends (169.31, 2120.43) and (140.34, 2125.22) are about 30 m apart.
+- Two separate 0 m chains follow the river to the sea (851 and 1375 vertices). **Corrected 2026-12-24:** the river is closed at its head. The
+  north chain runs round a rounded head at x = 0 and back along the south bank to (140.34, 2125.22). The gap of about 30 m to the other chain at (169.31, 2120.43) is a
+  break in the south bank, not the head.
 - `channel_axes_bench` (#238) on the whole chart reports only (1627,1542) -> (1694,1594) inside the river; with a 5 m grid nothing in the tiled run.
 - Cause: #238 looks for troughs in the depths of the plain TIN. Between two soundings the triangles join bank to bank and lie at
   exactly 0 m. Along the channel centre 50 % of 499 samples are exactly 0 m, and the bed falls into 12 separate pools. The detector sees beads,
@@ -34,8 +35,8 @@ the project not report it as one, and how should its bed be rebuilt between the 
 
 ## Definition of Done
 
-- [ ] The AU5HIN01 river is one channel object from its head to the sea, with evidence class per section.
-- [ ] Constructed scenes: straight and curved pair, pair open at the head, nested levels, side pool, ridge between two isobaths, open slope with two
+- [x] The AU5HIN01 river is one channel object from its head to the sea, with evidence class per section.
+- [x] Constructed scenes: straight and curved pair, pair open at the head, nested levels, side pool, ridge between two isobaths, open slope with two
   parallel isobaths of different level (must not be a channel).
 - [ ] Bed between soundings measured on hidden soundings against the product and a control with the same points; worst places looked at.
 - [ ] No default change without #161. `scripts/check.sh` green.
@@ -43,3 +44,10 @@ the project not report it as one, and how should its bed be rebuilt between the 
 ## Do NOT
 
 No depth outside the range of the two neighbouring soundings, no per-chart constants, no DRGARE/FAIRWY as truth.
+
+## State 2026-12-24 (Claude Opus 5.6, detection only)
+
+Items 1 and 2 are done; 3 and 4 wait for #254. Code: `src/geomorph/isobath_channels.*`, `isobath_breaks.*`, `hard_lines.*`; probe `isobath_channel_probe`; scenes in
+`tests/isobath_channels_test.cpp`. Counts, pictures, control charts and open points: [ledger](../claude/255/LEDGER.md).
+Scope widened by the project author: coast, quay and isobath are all walls of a channel, in any combination and with levels that differ from side to side.
+Still open: author review of the pictures, the bed between soundings, feeding #253.
