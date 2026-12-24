@@ -466,6 +466,10 @@ target_link_libraries(isobath_channel_probe PRIVATE leadline_lab)
 add_executable(channel_bed_lab tools/channel_bed_lab.cpp)
 target_link_libraries(channel_bed_lab PRIVATE leadline_lab)
 
+# --- #259: surfaces and wall-to-wall edges of one chart for the demo film ---
+add_executable(demo_export tools/demo_export.cpp)
+target_link_libraries(demo_export PRIVATE leadline_lab)
+
 # --- #149: Band 3/4 coarse chart vs Band 5 ENC truth --------------------------------
 add_executable(crossband_bench tools/crossband_bench.cpp)
 target_link_libraries(crossband_bench PRIVATE leadline_lab)
