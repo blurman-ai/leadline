@@ -1,5 +1,6 @@
 # 118 — Expected thalweg axes: reconstruct channel centreline geometry up to confirmed depth evidence
 
+- Started: 2026-12-24 (branch `t/118-expected-thalwegs`)
 - Stage: 4 product surface (geomorph research)
 - Module: GEOMORPH
 - Complexity: hard (split below; geometry first, depth deferred)
