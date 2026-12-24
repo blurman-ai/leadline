@@ -122,4 +122,5 @@ def main():
     print({k: a.shape for k, a in data.items()}, "bank to bank", data["counts"])
 
 
-main()
+if __name__ == "__main__":
+    main()

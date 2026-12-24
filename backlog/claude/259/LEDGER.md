@@ -102,3 +102,51 @@ Found while choosing the place. None is hidden by the camera on purpose: fault 4
 
 Scene 8: the BAG tiles, datum and position checked against the chart, depth of the survey sampled at the mesh (truth only, never an input). Look at the numbers before the film is planned around
 them. From the engine: faults 2 to 4 (fault 4 will show at once against a survey), and the confidence per face (#257) if the honest view is to be shown.
+
+## Check against the survey H13770 (2026-12-25, engine at f79f75f, before #261 and #262)
+
+One command, about a minute; it builds the exporter, writes `report.txt` and three pictures into OUTDIR:
+
+    tools/demo/survey_check.sh US5VA1WE.chart H13770_MB_1m_MLLW_1of2.bag OUTDIR \
+      known_fault:1500,2290,1760,2290 most_lost:3750,1210,4110,1690 north_bend:2230,7300,2490,7300
+
+Survey: `H13770_MB_1m_MLLW_1of2.bag`, sha256 `78998ee0…f8e7e58b`, from
+<https://data.ngdc.noaa.gov/platforms/ocean/nos/coast/H12001-H14000/H13770/BAG/>, report in `DR/H13770_DR.pdf`. Tile 2 of 2 ends
+south of the chart and is not used. The survey is used for the check only: no rule of the engine is tuned to it.
+
+What was checked before the numbers:
+- Zero: MLLW on both sides (chart `DSPM_SDAT` 12; the vertical system of the BAG). Metres on both. The BAG stores elevation,
+  negative down; depth = minus elevation. Row 0 is the south row (the other order puts 13 thousand nodes on the frame instead of
+  1.14 million). The corners of the metadata are edges of cells, so nodes sit half a cell inside.
+- Position: chart metres -> degrees -> UTM 18N, NAD83(2011) taken as WGS 84. The 3.6 m isobath of the chart lies 17.8 m on
+  average from that of the survey; the best common shift (-10 m east, -12 m north) brings it only to 15.1 m, and the two halves of the
+  chart ask for different shifts. So no common shift is established, and none is applied. The survey does not reach the shore, so the
+  shoreline gives no estimate; 4.25 % of its nodes fall on charted land. Moving the survey by 10 and 20 m each way leaves the gain in the
+  channel between +0.58 and +0.92 m.
+- The survey is strips with gaps: 47 % of the channel, 10 % of the other water, 23 % of all. Nothing is said about the rest.
+
+Error = surface minus survey, m; plus = too deep. Channel = depth areas from 3.6 m and the dredged areas, by the chart alone.
+
+| water | surface | median abs | 90 % abs | mean abs | bias |
+|---|---|---|---|---|---|
+| channel, 803 047 nodes | plain triangulation | 1.93 | 6.26 | 2.68 | -2.53 |
+| | product without beds | 1.67 | 5.79 | 2.46 | -2.27 |
+| | product | 1.25 | 4.45 | 1.83 | -1.51 |
+| other, 317 934 nodes | plain triangulation | 1.45 | 4.62 | 1.97 | -1.89 |
+| | product without beds | 1.47 | 4.62 | 1.96 | -1.89 |
+| | product | 1.46 | 4.62 | 1.97 | -1.89 |
+| 34 charted soundings (of 116) | the chart itself | 0.50 | 2.26 | 0.76 | -0.03 |
+
+- **The product wins in the channel**: mean error less by 0.85 m (95 % 0.71..1.00, resampling 152 blocks of 200 m), 0.63 m of it from
+  the beds of #258. Better by more than 0.3 m on 51.9 % of the channel, worse on 7.3 %.
+- **Elsewhere there is no difference** (0.00 m, 95 % -0.01..+0.01).
+- **It loses on the dangerous side**: deeper than the survey by more than 1 m on 6.2 % of the channel, plain triangulation 2.4 %, product
+  without beds 3.3 %. (This table was added after the first run; the other rules were fixed before it.)
+- Worst blocks: (3899, 1523) mean error 1.09 -> 1.67; (212, 5250), (360, 1446), (2953, 2622), (5092, 743), (419, 5059). On the section at the
+  first of them the channel of the survey lies several tens of metres south-west of the charted one; whether the river moved or the chart
+  is coarse is not known.
+- All surfaces are still too shallow in the bends: at `north_bend` 9.1 m against 13.2 m of the survey. The bed stops at the 9.1 m limit of the
+  depth area, as in fault 4 above.
+- The soundings show almost no common offset (-0.03 m), so the shallow bias is mostly the surface between the soundings, not a different
+  zero. 34 points only.
+- Sections: `known_fault` is fault 4, `most_lost` the worst block, `north_bend` an ordinary bend picked by eye from the maps.
