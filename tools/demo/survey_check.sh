@@ -7,7 +7,6 @@ here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 chart=$1 bag=$2 out=$3
 shift 3
-[ $# -gt 0 ] || set -- ${SECTIONS:-}
 mkdir -p "$out"
 cmake --build "$root/build/release" --target demo_export -j4 >"$out/build.log" || { tail -20 "$out/build.log"; exit 1; }
 {
