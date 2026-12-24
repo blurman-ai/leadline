@@ -576,9 +576,9 @@ LL_TEST(channel_bed_limit_on_an_edge_does_not_depend_on_the_last_question)
       delaunayConstrained({{0, 0}, {100, 0}, {100, 100}, {0, 100}}, {{0, 2, false}, {0, 1, false}, {2, 3, false}});
   base.depth = {10.0, 10.0, 10.0, 20.0}; // the face at (100, 0) knows no line deeper than 10 m, the other one does
   ChartedFaces faces(base);
-  static_cast<void>(faces.depthAt({80, 10}));
+  static_cast<void>(faces.limitAt({80, 10}, 10.0)); // leaves the search in the lower face
   const double fromBelow = faces.limitAt({50, 50}, 10.0);
-  static_cast<void>(faces.depthAt({10, 80}));
+  static_cast<void>(faces.limitAt({10, 80}, 10.0)); // and in the upper one
   CHECK(fromBelow == 20.0);
   CHECK(faces.limitAt({50, 50}, 10.0) == 20.0);
 }
