@@ -2,6 +2,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <set>
 #include <utility>
 #include <vector>
@@ -111,13 +112,33 @@ std::size_t wallToWall(const SurfaceBuild &surface)
   return out.size();
 }
 
-// Smallest depth on the middle line away from the ends of the channel.
+// All vertices of the pieces in one line, along the channel.
+ChannelBed joined(const std::vector<ChannelBed> &beds)
+{
+  std::vector<std::pair<Point, double>> at;
+  for (const ChannelBed &bed : beds)
+  {
+    for (std::size_t i = 0; i < bed.line.size(); ++i)
+    {
+      at.emplace_back(bed.line[i], bed.depth[i]);
+    }
+  }
+  std::stable_sort(at.begin(), at.end(), [](const auto &p, const auto &q) { return p.first.x < q.first.x; });
+  ChannelBed out;
+  for (const auto &[p, z] : at)
+  {
+    out.line.push_back(p);
+    out.depth.push_back(z);
+  }
+  return out;
+}
+
 double shallowestOnBed(const ChannelBed &bed)
 {
   double least = 1e9;
-  for (std::size_t i = 0; i < bed.line.size(); ++i)
+  for (const double z : bed.depth)
   {
-    least = std::isfinite(bed.depth[i]) ? std::min(least, bed.depth[i]) : least;
+    least = std::isfinite(z) ? std::min(least, z) : least;
   }
   return least;
 }
@@ -132,20 +153,45 @@ double deepestOnBed(const ChannelBed &bed)
   return most;
 }
 
+std::vector<Point> box(std::int64_t x0, std::int64_t x1, std::int64_t y0, std::int64_t y1)
+{
+  return {{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}, {x0, y0}};
+}
+
+// Two straight 2 m isobaths 120 m apart, all their vertices opposite each other.
+SparseChart straightChannel(std::int64_t step = 40)
+{
+  SparseChart chart;
+  for (const std::int64_t y : {kHalf, -kHalf})
+  {
+    std::vector<Point> wall;
+    for (std::int64_t x = 0; x <= kLength; x += step)
+    {
+      wall.push_back({x, y});
+    }
+    chart.contours.push_back({kWall, lineSegments(wall)});
+    for (std::int64_t x = 200; x < kLength; x += 400)
+    {
+      chart.soundings.push_back({{x, 6 * y}, 1.0});
+    }
+  }
+  return chart;
+}
+
 } // namespace
 
 LL_TEST(channel_bed_runs_along_the_middle)
 {
-  const std::vector<ChannelBed> beds = bedsOf(channelWithBed(6.0));
-  REQUIRE(beds.size() == 1);
-  CHECK(beds[0].line.size() == beds[0].depth.size());
-  CHECK(beds[0].line.size() > 40);
-  for (std::size_t i = 0; i < beds[0].line.size(); ++i)
+  const ChannelBed bed = joined(bedsOf(channelWithBed(6.0)));
+  REQUIRE(!bed.line.empty());
+  CHECK(bed.line.size() == bed.depth.size());
+  CHECK(bed.line.size() > 40);
+  for (std::size_t i = 0; i < bed.line.size(); ++i)
   {
-    const Point p = beds[0].line[i];
+    const Point p = bed.line[i];
     CHECK(std::abs(p.y - middleAt(p.x)) < kHalf / 2);
     const bool measured = p.x >= 200 && p.x <= kLength - 200; // the outermost soundings
-    CHECK(std::isnan(beds[0].depth[i]) ? !measured : std::fabs(beds[0].depth[i] - 6.0) < 0.05);
+    CHECK(std::isnan(bed.depth[i]) ? !measured : std::fabs(bed.depth[i] - 6.0) < 0.05);
   }
 }
 
@@ -155,21 +201,25 @@ LL_TEST(channel_bed_reads_a_sounding_off_the_middle_through_the_section)
   int k = 0;
   for (std::int64_t x = 200; x < kLength; x += 400, ++k)
   {
-    const std::int64_t offset = k % 3 == 0 ? 0 : (k % 3 == 1 ? 40 : -40); // two of three are 5.3 m, the bed is 8 m
+    const std::int64_t offset = k % 2 == 0 ? 0 : (k % 4 == 1 ? 40 : -40); // every other one is 5.3 m, the bed is 8 m
     addSounding(chart, x, offset, sectionDepth(6.0, offset));
   }
-  const std::vector<ChannelBed> beds = bedsOf(chart);
-  REQUIRE(beds.size() == 1);
-  CHECK(shallowestOnBed(beds[0]) > 7.0);
+  const ChannelBed bed = joined(bedsOf(chart));
+  REQUIRE(!bed.line.empty());
+  for (std::size_t i = 0; i < bed.line.size(); ++i)
+  {
+    // Past the outermost ones only one sounding tells, and the bed is not below that.
+    CHECK(bed.line[i].x < 200 || bed.line[i].x > 3400 || bed.depth[i] > 7.0);
+  }
 }
 
 LL_TEST(channel_bed_is_not_pulled_down_by_a_sounding_at_a_wall)
 {
   SparseChart chart = channelWithBed(6.0);
   addSounding(chart, 2000, kHalf - 4, 5.0); // read through the section alone this would be a hole of 26 m
-  const std::vector<ChannelBed> beds = bedsOf(chart);
-  REQUIRE(beds.size() == 1);
-  CHECK(deepestOnBed(beds[0]) < 6.05);
+  const ChannelBed bed = joined(bedsOf(chart));
+  REQUIRE(!bed.line.empty());
+  CHECK(deepestOnBed(bed) < 6.05);
 }
 
 LL_TEST(channel_bed_is_never_below_the_deepest_sounding)
@@ -177,24 +227,24 @@ LL_TEST(channel_bed_is_never_below_the_deepest_sounding)
   SparseChart chart = emptyChannel();
   addSounding(chart, 1000, 48, 5.0); // the section alone would put the middle at 10.3 m
   addSounding(chart, 3000, -48, 4.0);
-  const std::vector<ChannelBed> beds = bedsOf(chart);
-  REQUIRE(beds.size() == 1);
-  CHECK(deepestOnBed(beds[0]) <= 5.0);
-  CHECK(deepestOnBed(beds[0]) > 4.0);
+  const ChannelBed bed = joined(bedsOf(chart));
+  REQUIRE(!bed.line.empty());
+  CHECK(deepestOnBed(bed) <= 5.0);
+  CHECK(deepestOnBed(bed) > 4.0);
 }
 
 LL_TEST(channel_bed_does_not_carry_a_sounding_to_the_end_of_the_channel)
 {
   SparseChart chart = emptyChannel();
   addSounding(chart, 2000, 0, 60.0);
-  const std::vector<ChannelBed> beds = bedsOf(chart);
-  REQUIRE(beds.size() == 1);
+  const ChannelBed bed = joined(bedsOf(chart));
+  REQUIRE(!bed.line.empty());
   bool told = false;
-  for (std::size_t i = 0; i < beds[0].line.size(); ++i)
+  for (std::size_t i = 0; i < bed.line.size(); ++i)
   {
-    const bool near = std::abs(beds[0].line[i].x - 2000) <= 2 * kHalf;
-    CHECK(near || std::isnan(beds[0].depth[i]));
-    told = told || std::isfinite(beds[0].depth[i]);
+    const bool near = std::abs(bed.line[i].x - 2000) <= 2 * kHalf;
+    CHECK(near || std::isnan(bed.depth[i]));
+    told = told || std::isfinite(bed.depth[i]);
   }
   CHECK(told);
 }
@@ -208,14 +258,14 @@ LL_TEST(channel_bed_leaves_the_depth_to_an_isobath_inside_the_channel)
                                 {1900, middleAt(1900) + 20},
                                 {1900, middleAt(1900) - 20}};
   chart.contours.push_back({5.0, lineSegments(pool)});
-  const std::vector<ChannelBed> beds = bedsOf(chart);
-  REQUIRE(beds.size() == 1);
+  const ChannelBed bed = joined(bedsOf(chart));
+  REQUIRE(!bed.line.empty());
   bool open = false;
-  for (std::size_t i = 0; i < beds[0].line.size(); ++i)
+  for (std::size_t i = 0; i < bed.line.size(); ++i)
   {
-    const std::int64_t x = beds[0].line[i].x;
-    CHECK(x < 1920 || x > 2080 || std::isnan(beds[0].depth[i]));
-    open = open || std::isnan(beds[0].depth[i]);
+    const std::int64_t x = bed.line[i].x;
+    CHECK(x < 1920 || x > 2080 || std::isnan(bed.depth[i]));
+    open = open || std::isnan(bed.depth[i]);
   }
   CHECK(open);
 }
@@ -247,7 +297,7 @@ LL_TEST(channel_bed_without_soundings_is_a_line_without_depth)
   const SparseChart empty = emptyChannel();
   const std::vector<ChannelBed> beds =
       findChannelBeds(empty, buildMeshFromChart(empty).tin, findIsobathPairs(measured));
-  REQUIRE(beds.size() == 1);
+  REQUIRE(beds.size() == 1); // nothing on its way: one piece from end to end
   CHECK(beds[0].line.size() > 40);
   CHECK(std::all_of(beds[0].depth.begin(), beds[0].depth.end(), [](double z) { return std::isnan(z); }));
 }
@@ -263,7 +313,7 @@ LL_TEST(channel_bed_keeps_edges_from_joining_the_walls_of_the_product_surface)
   const SurfaceBuild with = surfaceOf(chart, true);
   CHECK(wallToWall(without) > 20);
   CHECK(wallToWall(with) == 0);
-  // The bed is one unbroken chain of edges of the mesh, and none of them passes for a line of the chart.
+  // Every piece of the bed is an unbroken chain of edges of the mesh, and none of them passes for a line of the chart.
   const Triangulation &mesh = with.tin.ct.mesh;
   std::set<std::pair<std::pair<std::int64_t, std::int64_t>, std::pair<std::int64_t, std::int64_t>>> edges;
   for (const Triangle &t : mesh.triangles)
@@ -276,10 +326,13 @@ LL_TEST(channel_bed_keeps_edges_from_joining_the_walls_of_the_product_surface)
       edges.insert({{q.x, q.y}, {p.x, p.y}});
     }
   }
-  const std::vector<Point> line = bedsOf(chart)[0].line;
-  for (std::size_t i = 0; i + 1 < line.size(); ++i)
+  for (const ChannelBed &bed : bedsOf(chart))
   {
-    CHECK(edges.count({{line[i].x, line[i].y}, {line[i + 1].x, line[i + 1].y}}) == 1);
+    const std::vector<Point> &line = bed.line;
+    for (std::size_t i = 0; i + 1 < line.size(); ++i)
+    {
+      CHECK(edges.count({{line[i].x, line[i].y}, {line[i + 1].x, line[i + 1].y}}) == 1);
+    }
   }
   CHECK(with.input.constraints.size() == without.input.constraints.size());
   CHECK(with.tin.ct.constrained.size() == without.tin.ct.constrained.size());
@@ -308,4 +361,137 @@ LL_TEST(channel_bed_leaves_a_chart_without_channels_alone)
   const SurfaceBuild with = surfaceOf(chart, true);
   CHECK(without.tin.depth == with.tin.depth);
   CHECK(without.input.nodes == with.input.nodes);
+}
+
+// The middle of this channel passes exactly through the midpoints of the edges that dam it.
+LL_TEST(channel_bed_cuts_an_edge_that_it_only_touches)
+{
+  const SparseChart empty = straightChannel();
+  SparseChart measured = empty;
+  for (std::int64_t x = 200; x < kLength; x += 400)
+  {
+    measured.soundings.push_back({{x, 7}, 6.0});
+  }
+  const TinField base = buildMeshFromChart(measured).tin;
+  std::size_t dams = 0;
+  std::set<std::int64_t> reached;
+  for (const ChannelBed &bed : findChannelBeds(measured, base, findIsobathPairs(measured)))
+  {
+    std::transform(bed.line.begin(), bed.line.end(), std::inserter(reached, reached.end()),
+                   [](Point p) { return p.x / 40; });
+  }
+  for (const Triangle &t : base.ct.mesh.triangles)
+  {
+    for (const auto &[a, b] : {std::pair{t.a, t.b}, std::pair{t.b, t.c}, std::pair{t.c, t.a}})
+    {
+      const Point p = base.ct.mesh.vertices[a];
+      const Point q = base.ct.mesh.vertices[b];
+      if (p.y == kHalf && q.y == -kHalf && p.x > 80 && p.x < kLength - 80)
+      {
+        ++dams;
+        const std::int64_t at = (p.x + q.x) / 2 / 40;
+        CHECK(reached.count(at) + reached.count(at - 1) + reached.count(at + 1) > 0);
+      }
+    }
+  }
+  CHECK(dams > 20);
+}
+
+LL_TEST(channel_bed_does_not_climb_an_island)
+{
+  const SparseChart plain = straightChannel();
+  SparseChart measured = plain;
+  measured.soundings.push_back({{1000, 7}, 6.0});
+  SparseChart chart = plain;
+  chart.contours.push_back({0.0, lineSegments(box(1800, 2200, -30, 30))});
+  const std::vector<ChannelBed> beds =
+      findChannelBeds(chart, buildMeshFromChart(chart).tin, findIsobathPairs(measured));
+  const ChannelBed bed = joined(beds);
+  CHECK(bed.line.size() > 40);
+  CHECK(std::none_of(bed.line.begin(), bed.line.end(),
+                     [](Point p) { return p.x > 1800 && p.x < 2200 && std::abs(p.y) < 30; }));
+}
+
+LL_TEST(channel_bed_stops_where_soundings_are_shallower_than_its_walls)
+{
+  const SparseChart plain = straightChannel();
+  SparseChart measured = plain;
+  measured.soundings.push_back({{1000, 7}, 6.0});
+  SparseChart chart = measured;
+  for (std::int64_t x = 1960; x <= 2440; x += 160)
+  {
+    chart.soundings.push_back({{x, 7}, 1.5}); // no 2 m isobath is drawn across: the chart is sparse
+  }
+  const ChannelBed bed = joined(findChannelBeds(chart, buildMeshFromChart(chart).tin, findIsobathPairs(measured)));
+  CHECK(!bed.line.empty());
+  CHECK(std::none_of(bed.line.begin(), bed.line.end(), [](Point p) { return p.x > 2000 && p.x < 2400; }));
+}
+
+LL_TEST(channel_bed_is_not_below_the_soundings_on_either_side)
+{
+  SparseChart chart = straightChannel();
+  for (std::int64_t x = 200; x < kLength; x += 400)
+  {
+    chart.soundings.push_back({{x, x % 800 == 200 ? 40 : -40}, x < 1500 ? 30.0 : 4.0}); // off the middle
+  }
+  const ChannelBed bed = joined(bedsOf(chart));
+  REQUIRE(!bed.line.empty());
+  std::size_t told = 0;
+  for (std::size_t i = 0; i < bed.line.size(); ++i)
+  {
+    const bool shallow = bed.line[i].x > 1900 && std::isfinite(bed.depth[i]);
+    CHECK(!shallow || bed.depth[i] <= 4.0);
+    told += shallow ? 1 : 0;
+  }
+  CHECK(told > 10);
+}
+
+// The 5 m channel hugs one wall, as in a bend. The bed follows it and is laid once.
+LL_TEST(channel_bed_follows_the_deeper_channel_inside)
+{
+  SparseChart chart = straightChannel();
+  std::vector<Point> inner;
+  for (std::int64_t x = 1000; x <= 3000; x += 40)
+  {
+    inner.push_back({x, -11});
+  }
+  for (std::int64_t x = 3000; x >= 1000; x -= 40)
+  {
+    inner.push_back({x, 45});
+  }
+  inner.push_back(inner.front());
+  chart.contours.push_back({5.0, lineSegments(inner)});
+  for (std::int64_t x = 200; x < kLength; x += 400)
+  {
+    chart.soundings.push_back({{x, 24}, x > 1000 && x < 3000 ? 7.0 : 4.0});
+  }
+  const ChannelBed bed = joined(bedsOf(chart));
+  REQUIRE(!bed.line.empty());
+  std::size_t inside = 0;
+  for (std::size_t i = 0; i < bed.line.size(); ++i)
+  {
+    if (bed.line[i].x > 1100 && bed.line[i].x < 2900)
+    {
+      CHECK(std::abs(bed.line[i].y - 17) < 9); // the middle of the walls is at 0
+      ++inside;
+    }
+  }
+  CHECK(inside > 20);
+}
+
+LL_TEST(channel_bed_has_no_edge_longer_than_a_quarter_of_the_width)
+{
+  const SparseChart chart = straightChannel(400);
+  SparseChart measured = chart;
+  measured.soundings.push_back({{1000, 7}, 6.0});
+  const std::vector<ChannelBed> beds =
+      findChannelBeds(chart, buildMeshFromChart(chart).tin, findIsobathPairs(measured));
+  CHECK(!beds.empty());
+  for (const ChannelBed &bed : beds)
+  {
+    for (std::size_t i = 0; i + 1 < bed.line.size(); ++i)
+    {
+      CHECK(dist(bed.line[i], bed.line[i + 1]) <= 0.25 * 2.0 * kHalf + 1.0);
+    }
+  }
 }

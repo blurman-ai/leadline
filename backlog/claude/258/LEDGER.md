@@ -2,7 +2,7 @@
 
 ## 2026-12-24 — edges from wall to wall, before and after a middle line
 
-Tool: `tools/channel_midline_lab.cpp`, plan geometry only, no depth. Channels: the outermost pairs of #255 (`efd011a`, not reviewed yet).
+Tool: `tools/channel_bed_lab.cpp`, plan geometry only, no depth. Channels: the outermost pairs of #255 (`efd011a`, not reviewed yet).
 Middle line: chordal axis of the channel polygon (Prasad 1997, known here from the project notes): midpoints of the edges that join the walls in the constrained Delaunay
 triangulation of the polygon alone, in order, put into the chart TIN as constrained edges.
 
@@ -53,3 +53,63 @@ Small samples, shapes tried on the same charts, detection made with the hidden s
 
 1. #255 reviewed, fixed, merged. 2. Line in `prepareTensionMesh`, spaced by width, joined at isobaths. 3. Depth along the channel as a soft target in the solve, guarded by charted levels.
 4. #161 evidence on the hold-out charts, DECISIONS entry, on by default, no flag left.
+
+## 2026-12-24 — v3: the line in all 27 charts
+
+The line joined at charted isobaths through a vertex of the isobath. Over 27 charts: wall-to-wall edges 17321 -> 1, triangles with three corners on walls
+37981 -> 18497; 13592 links, 291 left open at isobaths. The edge that stays is on RU5NTL01, cause unknown.
+
+## 2026-12-24 — the bed in the product code (this branch, on by default here, not in master)
+
+`geomorph/channel_bed` finds the line and its depths, `interpolate/channel_bed_mesh` puts them into the tension mesh. Depths are soft, never fixed.
+
+What was tried, on hidden soundings:
+
+- The line alone, without depths: no gain (six charts, mean error 0.96 m against 0.97 m).
+- Soundings divided by the section 1 - u^2 and joined linearly: a sounding near a wall blows up (up to +16.8 m). Replaced by least squares with the
+  smoothing chosen by leave-one-out: mean over charts 6.7 -> 5.6 m for the profile by itself.
+- Depth next to an inner isobath capped at the local depth instead of left out: worse on AU5HAS01 (+3.7 m miss). Not used. Price: near the fork of the
+  AU5HIN01 river a shoal of less than 1 m stays in the bed.
+- Dense channels got worse (JP44MONC, GR5QQK08). Now each channel compares profile and chart triangles on its own left-out soundings; where the
+  triangles win only the pieces of the line stay that cross an edge between charted lines.
+
+Hidden soundings, every 8th in a channel, channels found again on the thinned chart (`tools/channel_bed_lab`, `scratch/run258.py`): see the table in the
+last section. Not better on NO5D1311 (n 19) and 8T62B201 (+0.07 +- 0.03 m).
+
+**Speed.** `rejectIfCrossesLocked` compared each constraint with all earlier ones; now it looks in the strip. Channel search on NO3B1208 352 -> 48 s, same
+result. Memory of the `on` runs of the gate is 3 to 9 times that of `off` (AU439145: 5.4 GB against 0.6 GB). Open.
+
+**Blind gate, first run: NOT MET** (`holdout_1`). Hidden rung of NO3B1208 1.138 times worse (allowed 1.05); depth guard on NO3B1208__NO5D1211 1.083 (allowed 1.02).
+There 65 of 94 moved soundings got better, but three missed by up to 171 m to the deep side: a channel of 5.8 km had one sounding, 248 m, and the bed
+carried it to the end. Fixed by a rule of #255: past the outermost soundings a depth holds for one width.
+**The second run is no longer blind for this rule**: the gate showed the fault. The rule has no fitted number, but the evidence is weaker for it.
+
+**Second and third run: NOT MET** (NO3B1208 1.068, then 1.065 after the next fix).
+
+**A bed is a breakline, not an isobath** (`fc61548`): its edges stayed in the constraints after triangulation, and the solver and the confidence layer took them for
+charted lines.
+
+## 2026-12-25 — looking at the maps instead of the table
+
+The table was green on 8T62B201 (+0.05 m) while the map was plainly wrong. All charts that the bed changes were then drawn, the places with the largest change first.
+What the pictures showed and the table did not:
+
+| Place | Fault | Cause | Now |
+|---|---|---|---|
+| 8T62B201, moat and ditch | 115 edges from shore to shore stay once the bed is laid piecewise | the line is made of midpoints of such edges, so it touches them; only proper crossings were counted | touching counts; 0 left |
+| 8T62B201, fort | 2.6 m of water on land | a small island is left out of the ring at a coarse scale and the line ran over it | the line keeps to the water along its own banks |
+| 8T62B201 | the same water taken for two channels | a 4 m pair spans several 0 m pairs and is nobody's inner pair | all channels are used, the deepest first; each edge is cut once |
+| NO5D1211, narrows | 14.8 m between soundings of 5 and 6 m | soundings shallower than the walls were thrown away, though they say the channel is not there | they stop the bed |
+| RU5NTL01, slip behind a quay | 8 m beside a sounding of 0.2 m | depth carried one width of the basin into a slip of a tenth of it | the smaller width counts |
+| AU5HAS01, fork | a dam between the bed and the 5 m line | the vertex between them had no depth | not deeper than the inner line, but told |
+| GR4APP12 | slivers along edges of 60 m | the line had only vertices needed for its shape | steps of a quarter of the width |
+| test, inner channel at one wall | the outer line levels the slope between the wall and the inner line | that edge was counted as a dam | an edge between the two sides of the level is a slope |
+
+A bed is now laid piece by piece, only across edges that dam the channel, and is never below the soundings on either side of it.
+
+Hidden soundings (every 8th, 8 folds, `off -> on`, mean error in m): AU5HIN01 2.24 -> 0.89, AU5HAS01 1.25 -> 1.10, US5BALAD 0.48 -> 0.35, US5BALAE 0.84 -> 0.85, JP54MOND
+0.75 -> 0.71, US5BALAF 0.36 -> 0.30, RU5NTL01 2.16 -> 2.11, NO5D1211 2.87 -> 2.87, NO5D1311 3.30 -> 3.00, 8T62B201 1.63 -> 1.61. Edges from wall to wall: 405, 240, 0, 0, 0,
+110, 122, 228, 4, 226 before; 2 on US5BALAF, 2 on RU5NTL01 and none elsewhere after.
+
+**What the shape axis of the gate does not see.** It measures from the rebuilt hidden isobath to the true one, never back. A surface that leaves a piece of the isobath out
+is not charged for it. On NO3B1208 the way back improves (149 -> 144 m) while the axis gets worse (57.0 -> 59.4 m). The rule is frozen and was not changed; both are reported.

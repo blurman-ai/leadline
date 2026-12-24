@@ -1,7 +1,6 @@
 #include "geomorph/channel_bed.h"
 
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <cstddef>
 #include <iterator>
@@ -14,10 +13,10 @@
 
 #include "cdt.h"
 #include "chart_reader.h"
+#include "geomorph/charted_faces.h"
 #include "geomorph/isobath_channels.h"
 #include "geomorph/ring_topology.h"
 #include "geomorph/segment_index.h"
-#include "interpolate/sample.h"
 #include "predicates.h"
 
 namespace leadline
@@ -196,8 +195,60 @@ Foot footOn(const std::vector<Point> &points, std::size_t from, std::size_t to, 
   return best;
 }
 
-// One sounding of a channel: place along the bed, depth below the walls, and the height of the section where it was
-// taken, 1 on the middle and 0 at a wall.
+// The middle of a channel with, at every vertex, the way from the near end and the width of the channel.
+struct BedLine
+{
+  std::vector<Point> at;
+  std::vector<double> along;
+  std::vector<double> width;
+};
+
+double widthAt(const IsobathPair &pair, Point p)
+{
+  return footOn(pair.ring, 0, pair.farEnd, p).distance + footOn(pair.ring, pair.farEnd, pair.ring.size(), p).distance;
+}
+
+// Appends the way from a to b in steps of at most a quarter of the width: a longer edge makes slivers with the mesh.
+void stepTo(Point b, double width, std::vector<Point> &line)
+{
+  constexpr double kMostSteps = 64.0;
+  const Point a = line.back();
+  const double steps = width > 0.0 ? std::clamp(std::ceil(4.0 * dist(a, b) / width), 1.0, kMostSteps) : 1.0;
+  const auto n = static_cast<std::int64_t>(steps);
+  for (std::int64_t k = 1; k <= n; ++k)
+  {
+    const Point p{a.x + (b.x - a.x) * k / n, a.y + (b.y - a.y) * k / n};
+    if (p != line.back())
+    {
+      line.push_back(p);
+    }
+  }
+}
+
+BedLine bedLineOf(const IsobathPair &pair)
+{
+  BedLine out;
+  for (const Point p : middleLine(pair))
+  {
+    if (out.at.empty())
+    {
+      out.at.push_back(p);
+      continue;
+    }
+    stepTo(p, std::min(widthAt(pair, out.at.back()), widthAt(pair, p)), out.at);
+  }
+  double along = 0.0;
+  for (std::size_t i = 0; i < out.at.size(); ++i)
+  {
+    along += i > 0 ? dist(out.at[i - 1], out.at[i]) : 0.0;
+    out.along.push_back(along);
+    out.width.push_back(widthAt(pair, out.at[i]));
+  }
+  return out;
+}
+
+// One sounding of a channel: place along the bed, depth below the walls (not positive if it is shallower), and the
+// height of the section where it was taken, 1 on the middle and 0 at a wall.
 struct Reading
 {
   Point at;
@@ -207,6 +258,7 @@ struct Reading
   double width = 0.0; // of the channel there
 };
 
+// Soundings on the sections of the line; one past an end of it, in a pool that the channel opens to, tells nothing.
 std::vector<Reading> readingsOf(const SparseChart &chart, const IsobathPair &pair, const std::vector<Point> &line)
 {
   const auto [left, right] =
@@ -215,15 +267,18 @@ std::vector<Reading> readingsOf(const SparseChart &chart, const IsobathPair &pai
   std::vector<Reading> out;
   for (const Sounding &s : chart.soundings)
   {
-    if (s.depth <= pair.level || s.pos.x < left->x || s.pos.x > right->x || water.side(s.pos) != RingSide::Inside)
+    if (s.pos.x < left->x || s.pos.x > right->x || water.side(s.pos) != RingSide::Inside)
     {
       continue;
     }
     const double a = footOn(pair.ring, 0, pair.farEnd, s.pos).distance;
     const double b = footOn(pair.ring, pair.farEnd, pair.ring.size(), s.pos).distance;
     const double offset = std::isfinite(a + b) ? std::abs(a - b) / (a + b) : 0.0;
-    out.push_back(
-        {s.pos, footOn(line, 0, line.size(), s.pos).along, s.depth - pair.level, 1.0 - offset * offset, a + b});
+    const Foot foot = footOn(line, 0, line.size(), s.pos);
+    if (foot.distance <= 0.5 * (a + b))
+    {
+      out.push_back({s.pos, foot.along, s.depth - pair.level, 1.0 - offset * offset, a + b});
+    }
   }
   std::sort(out.begin(), out.end(), [](const Reading &p, const Reading &q)
             { return std::tie(p.along, p.below, p.section) < std::tie(q.along, q.below, q.section); });
@@ -317,141 +372,6 @@ double profileAt(const std::vector<Reading> &r, const Profile &profile, double a
   return profile.depth[i - 1] + t * (profile.depth[i] - profile.depth[i - 1]);
 }
 
-// The chart as charted, asked for the triangle at a place.
-class ChartedFaces
-{
-public:
-  explicit ChartedFaces(const TinField &base)
-      : base_(base), dcel_(buildDcel(base.ct)), drawn_(base.ct.mesh.vertices.size(), 0)
-  {
-    for (const ConstraintSegment &c : base.ct.constrained)
-    {
-      drawn_[static_cast<std::size_t>(c.u)] = 1;
-      drawn_[static_cast<std::size_t>(c.v)] = 1;
-    }
-    around_.resize(base.ct.mesh.vertices.size());
-    for (std::size_t f = 0; f < base.ct.mesh.triangles.size(); ++f)
-    {
-      const Triangle &t = base.ct.mesh.triangles[f];
-      for (const int v : {t.a, t.b, t.c})
-      {
-        around_[static_cast<std::size_t>(v)].push_back(static_cast<int>(f));
-      }
-    }
-    for (const HalfEdge &he : dcel_.halfEdges)
-    {
-      const int to = dcel_.halfEdges[static_cast<std::size_t>(he.next)].origin;
-      if (!he.constrained && he.origin < to && drawn_[static_cast<std::size_t>(he.origin)] != 0 &&
-          drawn_[static_cast<std::size_t>(to)] != 0)
-      {
-        shots_.emplace_back(dcel_.vertices[static_cast<std::size_t>(he.origin)],
-                            dcel_.vertices[static_cast<std::size_t>(to)]);
-      }
-    }
-    shotIndex_.build(shots_);
-  }
-
-  [[nodiscard]] double depthAt(Point p) { return sampleDepth(base_, dcel_, p, last_).value_or(kUnknown); }
-
-  // a->b crosses a triangle edge that joins two vertices of charted lines without being a line itself.
-  [[nodiscard]] bool crossesShot(Point a, Point b) const
-  {
-    return shotIndex_.anyAlong(a, b, [&](std::size_t i)
-                               { return segProperlyCross(a, b, shots_[i].first, shots_[i].second); });
-  }
-
-  // Depth of the chart at a sounding if it had not been taken: its triangles are replaced by the constrained Delaunay
-  // triangulation of the hole they leave. Nothing for a sounding on a line or on the hull.
-  [[nodiscard]] std::optional<double> without(Point sounding)
-  {
-    const int vertex = vertexAt(sounding);
-    if (vertex < 0 || drawn_[static_cast<std::size_t>(vertex)] != 0)
-    {
-      return std::nullopt;
-    }
-    std::map<int, int> ids; // vertices of the rim
-    const auto idOf = [&](int v) { return ids.emplace(v, static_cast<int>(ids.size())).first->second; };
-    std::vector<ConstraintSegment> rim;
-    for (const int f : around_[static_cast<std::size_t>(vertex)])
-    {
-      const auto [a, b] = opposite(f, vertex);
-      const int from = idOf(a);
-      rim.push_back({from, idOf(b), false});
-    }
-    return ids.size() == rim.size() && ids.size() >= 3 ? depthOver(ids, rim, sounding) : std::nullopt;
-  }
-
-  // A line of the chart deeper than `level` holds a corner of the triangle at `p`.
-  [[nodiscard]] bool shapedBelow(Point p, double level)
-  {
-    const int face = locateFace(dcel_, p, last_);
-    if (face < 0)
-    {
-      return true;
-    }
-    last_ = face;
-    const Triangle &t = base_.ct.mesh.triangles[static_cast<std::size_t>(face)];
-    const std::array<int, 3> corners{t.a, t.b, t.c};
-    return std::any_of(corners.begin(), corners.end(),
-                       [&](int c)
-                       {
-                         const auto i = static_cast<std::size_t>(c);
-                         return drawn_[i] != 0 && base_.depth[i] > level;
-                       });
-  }
-
-private:
-  // Depth at `p` over the triangulated hole with the given rim.
-  [[nodiscard]] std::optional<double> depthOver(const std::map<int, int> &ids,
-                                                const std::vector<ConstraintSegment> &rim, Point p) const
-  {
-    std::vector<Point> points(ids.size());
-    TinField hole;
-    hole.depth.resize(ids.size());
-    for (const auto &[v, id] : ids)
-    {
-      points[static_cast<std::size_t>(id)] = base_.ct.mesh.vertices[static_cast<std::size_t>(v)];
-      hole.depth[static_cast<std::size_t>(id)] = base_.depth[static_cast<std::size_t>(v)];
-    }
-    hole.ct = delaunayConstrained(points, rim);
-    return sampleDepth(hole, buildDcel(hole.ct), p);
-  }
-
-  // Side of triangle `f` that faces its corner `vertex`.
-  [[nodiscard]] std::pair<int, int> opposite(int f, int vertex) const
-  {
-    const Triangle &t = base_.ct.mesh.triangles[static_cast<std::size_t>(f)];
-    if (t.a == vertex)
-    {
-      return {t.b, t.c};
-    }
-    return t.b == vertex ? std::pair{t.c, t.a} : std::pair{t.a, t.b};
-  }
-
-  [[nodiscard]] int vertexAt(Point p)
-  {
-    const int face = locateFace(dcel_, p, last_);
-    if (face < 0)
-    {
-      return -1;
-    }
-    last_ = face;
-    const Triangle &t = base_.ct.mesh.triangles[static_cast<std::size_t>(face)];
-    const std::array<int, 3> corners{t.a, t.b, t.c};
-    const auto it = std::find_if(corners.begin(), corners.end(),
-                                 [&](int v) { return base_.ct.mesh.vertices[static_cast<std::size_t>(v)] == p; });
-    return it == corners.end() ? -1 : *it;
-  }
-
-  const TinField &base_;
-  Dcel dcel_;
-  std::vector<std::vector<int>> around_; // per vertex: its triangles
-  std::vector<char> drawn_;
-  std::vector<std::pair<Point, Point>> shots_;
-  SegmentIndex shotIndex_;
-  int last_ = 0;
-};
-
 // The soundings of the channel, each left out in turn, are told no worse by the profile than by the chart's own
 // triangles. One sounding cannot be left out; then the profile stands, because the triangles alone dam the channel.
 bool tellsMore(const std::vector<Reading> &readings, const Profile &profile, double level, ChartedFaces &faces)
@@ -470,70 +390,100 @@ bool tellsMore(const std::vector<Reading> &readings, const Profile &profile, dou
   return ofProfile <= ofChart;
 }
 
-// The pieces of the line that keep edges from joining charted lines, without depths.
-std::vector<ChannelBed> guardsOf(const std::vector<Point> &line, const ChartedFaces &faces)
+// Deepest reading that speaks for a place: of those within half a width, and of the nearest one on either side.
+double deepestNear(const std::vector<Reading> &r, double along, double width)
 {
+  const auto next =
+      std::lower_bound(r.begin(), r.end(), along, [](const Reading &p, double value) { return p.along < value; });
+  double out = -std::numeric_limits<double>::infinity();
+  for (auto it = next; it != r.end() && (it == next || it->along <= along + 0.5 * width); ++it)
+  {
+    out = std::max(out, it->below);
+  }
+  for (auto it = next; it != r.begin() && (it == next || std::prev(it)->along >= along - 0.5 * width); --it)
+  {
+    out = std::max(out, std::prev(it)->below);
+  }
+  return out;
+}
+
+// Between two readings the bed is told by both. Past the outermost ones a reading speaks for one width of the channel,
+// as a sounding does for the sections of a pair (#255): the smaller of the widths where it was taken and at the place.
+bool withinReach(const std::vector<Reading> &r, double along, double width)
+{
+  return along >= r.front().along - std::min(r.front().width, width) &&
+         along <= r.back().along + std::min(r.back().width, width);
+}
+
+// What the soundings say about the line, per vertex.
+struct BedDepths
+{
+  std::vector<char> deep;    // not told to be shallower than the walls
+  std::vector<double> depth; // NaN where not told
+};
+
+BedDepths depthsOn(const BedLine &line, const std::vector<Reading> &all, double level, ChartedFaces &faces)
+{
+  BedDepths out{std::vector<char>(line.at.size(), 1), std::vector<double>(line.at.size(), kUnknown)};
+  std::vector<Reading> below;
+  std::copy_if(all.begin(), all.end(), std::back_inserter(below), [](const Reading &r) { return r.below > 0.0; });
+  const Profile profile = below.empty() ? Profile{} : bestProfile(below);
+  const bool told = !below.empty() && tellsMore(below, profile, level, faces);
+  for (std::size_t i = 0; i < line.at.size() && !all.empty(); ++i)
+  {
+    const double most = deepestNear(all, line.along[i], line.width[i]);
+    out.deep[i] = most > 0.0 ? 1 : 0;
+    if (told && most > 0.0 && withinReach(below, line.along[i], line.width[i]))
+    {
+      const double limit = faces.limitAt(line.at[i], level);
+      const double z = level + std::min(most, profileAt(below, profile, line.along[i]));
+      out.depth[i] = std::isnan(limit) ? kUnknown : std::min(z, limit);
+    }
+  }
+  return out;
+}
+
+// The pieces of the line in the water of the channel that keep edges from joining charted lines.
+std::vector<ChannelBed> bedsIn(const SparseChart &chart, const IsobathPair &pair, ChartedFaces &faces)
+{
+  const BedLine line = bedLineOf(pair);
+  if (line.at.size() < 2)
+  {
+    return {};
+  }
+  const BedDepths told = depthsOn(line, readingsOf(chart, pair, line.at), pair.level, faces);
+  const std::set<int> water = faces.waterOf(pair.ring, pair.level);
+  const auto wet = [&](std::size_t i) { return told.deep[i] != 0 && faces.inParts(line.at[i], water, pair.level); };
   std::vector<ChannelBed> out;
   bool open = false;
-  for (std::size_t i = 0; i + 1 < line.size(); ++i)
+  for (std::size_t i = 0; i + 1 < line.at.size(); ++i)
   {
-    const bool needed = faces.crossesShot(line[i], line[i + 1]);
+    const bool needed = faces.meetsShot(line.at[i], line.at[i + 1], pair.level) && wet(i) && wet(i + 1);
     if (needed && !open)
     {
-      out.push_back({{line[i]}, {kUnknown}, {}});
+      out.push_back({{line.at[i]}, {told.depth[i]}, {}});
     }
     if (needed)
     {
-      out.back().line.push_back(line[i + 1]);
-      out.back().depth.push_back(kUnknown);
+      out.back().line.push_back(line.at[i + 1]);
+      out.back().depth.push_back(told.depth[i + 1]);
     }
     open = needed;
   }
   return out;
 }
 
-// Between two readings the bed is told by both. Past the outermost ones a reading speaks for one width of the channel,
-// as a sounding does for the sections of a pair (#255).
-bool withinReach(const std::vector<Reading> &r, double along)
+// What the chart says along the bed, and its shots are cut.
+void lay(ChannelBed &bed, ChartedFaces &faces)
 {
-  return along >= r.front().along - r.front().width && along <= r.back().along + r.back().width;
-}
-
-std::vector<double> depthsOn(const std::vector<Point> &line, const std::vector<Reading> &readings,
-                             const Profile &profile, double level, ChartedFaces &faces)
-{
-  const double deepest = std::max_element(readings.begin(), readings.end(),
-                                          [](const Reading &a, const Reading &b) { return a.below < b.below; })
-                             ->below;
-  std::vector<double> out;
-  double along = 0.0;
-  for (std::size_t i = 0; i < line.size(); ++i)
+  for (std::size_t i = 0; i < bed.line.size(); ++i)
   {
-    along += i > 0 ? dist(line[i - 1], line[i]) : 0.0;
-    out.push_back(!withinReach(readings, along) || faces.shapedBelow(line[i], level)
-                      ? kUnknown
-                      : level + std::min(deepest, profileAt(readings, profile, along)));
-  }
-  return out;
-}
-
-std::vector<ChannelBed> bedsIn(const SparseChart &chart, const IsobathPair &pair, ChartedFaces &faces)
-{
-  const std::vector<Point> line = middleLine(pair);
-  if (line.size() < 2)
-  {
-    return {};
-  }
-  const std::vector<Reading> readings = readingsOf(chart, pair, line);
-  if (!readings.empty())
-  {
-    const Profile profile = bestProfile(readings);
-    if (tellsMore(readings, profile, pair.level, faces))
+    bed.charted.push_back(faces.depthAt(bed.line[i]));
+    if (i > 0)
     {
-      return {{line, depthsOn(line, readings, profile, pair.level, faces), {}}};
+      faces.cut(bed.line[i - 1], bed.line[i]);
     }
   }
-  return guardsOf(line, faces);
 }
 
 } // namespace
@@ -541,24 +491,28 @@ std::vector<ChannelBed> bedsIn(const SparseChart &chart, const IsobathPair &pair
 std::vector<ChannelBed> findChannelBeds(const SparseChart &chart, const TinField &base,
                                         const std::vector<IsobathPair> &pairs)
 {
-  std::vector<ChannelBed> out;
-  std::optional<ChartedFaces> faces;
+  std::vector<const IsobathPair *> channels;
   for (const IsobathPair &pair : pairs)
   {
-    if (pair.channel >= 0 && pair.outer < 0 && pair.ring.size() >= 4)
+    if (pair.channel >= 0 && pair.ring.size() >= 4)
     {
-      if (!faces)
-      {
-        faces.emplace(base);
-      }
-      std::vector<ChannelBed> found = bedsIn(chart, pair, *faces);
-      for (ChannelBed &bed : found)
-      {
-        std::transform(bed.line.begin(), bed.line.end(), std::back_inserter(bed.charted),
-                       [&](Point p) { return faces->depthAt(p); });
-      }
-      std::move(found.begin(), found.end(), std::back_inserter(out));
+      channels.push_back(&pair);
     }
+  }
+  std::vector<ChannelBed> out;
+  if (channels.empty())
+  {
+    return out;
+  }
+  // A channel inside another one knows better where the deep water runs, so the deepest level goes first.
+  std::stable_sort(channels.begin(), channels.end(),
+                   [](const IsobathPair *a, const IsobathPair *b) { return a->level > b->level; });
+  ChartedFaces faces(base);
+  for (const IsobathPair *pair : channels)
+  {
+    std::vector<ChannelBed> found = bedsIn(chart, *pair, faces);
+    std::for_each(found.begin(), found.end(), [&](ChannelBed &bed) { lay(bed, faces); });
+    std::move(found.begin(), found.end(), std::back_inserter(out));
   }
   return out;
 }

@@ -1,0 +1,66 @@
+#pragma once
+
+#include <map>
+#include <optional>
+#include <set>
+#include <utility>
+#include <vector>
+
+#include "geomorph/segment_index.h"
+#include "interpolate/sample.h"
+
+namespace leadline
+{
+
+// The triangles of a chart as charted, asked about places in a channel (#258). A shot is a triangle edge that joins two
+// vertices of charted lines without being a line itself: it dams the channel or bridges its walls.
+class ChartedFaces
+{
+public:
+  explicit ChartedFaces(const TinField &base);
+
+  [[nodiscard]] double depthAt(Point p); // NaN outside
+
+  // a->b crosses or touches a shot that no call of cut() has crossed yet. An edge from a line at `level` or shallower
+  // to a deeper one is the slope between them and does not count.
+  [[nodiscard]] bool meetsShot(Point a, Point b, double level) const;
+  void cut(Point a, Point b);
+
+  // Depth of the chart at a sounding if it had not been taken: its triangles are replaced by the constrained Delaunay
+  // triangulation of the hole they leave. Nothing for a sounding on a line or on the hull.
+  [[nodiscard]] std::optional<double> without(Point sounding);
+
+  // How deep a bed under walls at `level` may be at `p` for the lines that hold the triangle there: any depth where
+  // none is deeper than the walls, that of the deeper line between it and a wall, and NaN inside the deeper line.
+  [[nodiscard]] double limitAt(Point p, double level);
+
+  // The faces fall into parts that no line at `level` or shallower divides. Those along the inner side of a
+  // counter-clockwise ring are its water; an island or a bank inside the ring is not.
+  [[nodiscard]] std::set<int> waterOf(const std::vector<Point> &ring, double level);
+  [[nodiscard]] bool inParts(Point p, const std::set<int> &parts, double level);
+
+private:
+  void collectShots();
+  [[nodiscard]] int faceAt(Point p);
+  [[nodiscard]] int vertexAt(Point p);
+  [[nodiscard]] std::pair<int, int> opposite(int face, int vertex) const;
+  [[nodiscard]] std::optional<double> depthOver(const std::map<int, int> &ids,
+                                                const std::vector<ConstraintSegment> &rim, Point p) const;
+  [[nodiscard]] const std::vector<int> &partsAt(double level);
+  void spreadPart(std::vector<int> &part, int from, double level) const;
+  [[nodiscard]] bool divides(const HalfEdge &he, double level) const;
+
+  const TinField &base_;
+  Dcel dcel_;
+  std::vector<std::vector<int>> around_; // per vertex: its triangles
+  std::vector<int> edgeOf_;              // per triangle: one of its half-edges
+  std::vector<char> drawn_;              // per vertex: on a charted line
+  std::vector<std::pair<Point, Point>> shots_;
+  std::vector<std::pair<double, double>> shotDepth_; // at the two ends
+  std::vector<char> cut_;                            // per shot
+  SegmentIndex shotIndex_;
+  std::map<double, std::vector<int>> parts_; // per level: the part of every face
+  int last_ = 0;
+};
+
+} // namespace leadline

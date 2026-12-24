@@ -1,0 +1,260 @@
+#include "geomorph/charted_faces.h"
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <limits>
+
+#include "cdt.h"
+#include "geomorph/ring_topology.h"
+
+namespace leadline
+{
+
+namespace
+{
+
+constexpr double kUnknown = std::numeric_limits<double>::quiet_NaN();
+constexpr double kNoLimit = std::numeric_limits<double>::infinity();
+
+} // namespace
+
+ChartedFaces::ChartedFaces(const TinField &base)
+    : base_(base), dcel_(buildDcel(base.ct)), around_(base.ct.mesh.vertices.size()),
+      edgeOf_(base.ct.mesh.triangles.size(), -1), drawn_(base.ct.mesh.vertices.size(), 0)
+{
+  for (const ConstraintSegment &c : base.ct.constrained)
+  {
+    drawn_[static_cast<std::size_t>(c.u)] = 1;
+    drawn_[static_cast<std::size_t>(c.v)] = 1;
+  }
+  for (std::size_t f = 0; f < base.ct.mesh.triangles.size(); ++f)
+  {
+    const Triangle &t = base.ct.mesh.triangles[f];
+    for (const int v : {t.a, t.b, t.c})
+    {
+      around_[static_cast<std::size_t>(v)].push_back(static_cast<int>(f));
+    }
+  }
+  for (std::size_t h = 0; h < dcel_.halfEdges.size(); ++h)
+  {
+    if (dcel_.halfEdges[h].face >= 0)
+    {
+      edgeOf_[static_cast<std::size_t>(dcel_.halfEdges[h].face)] = static_cast<int>(h);
+    }
+  }
+  collectShots();
+}
+
+void ChartedFaces::collectShots()
+{
+  for (const HalfEdge &he : dcel_.halfEdges)
+  {
+    const int to = dcel_.halfEdges[static_cast<std::size_t>(he.next)].origin;
+    if (!he.constrained && he.origin < to && drawn_[static_cast<std::size_t>(he.origin)] != 0 &&
+        drawn_[static_cast<std::size_t>(to)] != 0)
+    {
+      shots_.emplace_back(dcel_.vertices[static_cast<std::size_t>(he.origin)],
+                          dcel_.vertices[static_cast<std::size_t>(to)]);
+      shotDepth_.emplace_back(base_.depth[static_cast<std::size_t>(he.origin)],
+                              base_.depth[static_cast<std::size_t>(to)]);
+    }
+  }
+  cut_.assign(shots_.size(), 0);
+  shotIndex_.build(shots_);
+}
+
+double ChartedFaces::depthAt(Point p) { return sampleDepth(base_, dcel_, p, last_).value_or(kUnknown); }
+
+// Touching counts: the middle of a channel is made of midpoints of such edges, so a vertex often lies on one.
+bool ChartedFaces::meetsShot(Point a, Point b, double level) const
+{
+  const auto meets = [&](std::size_t i)
+  {
+    const bool slope = (shotDepth_[i].first <= level) != (shotDepth_[i].second <= level);
+    return cut_[i] == 0 && !slope && segmentsTouch(a, b, shots_[i].first, shots_[i].second);
+  };
+  return shotIndex_.anyAlong(a, b, meets);
+}
+
+void ChartedFaces::cut(Point a, Point b)
+{
+  const auto mark = [&](std::size_t i)
+  {
+    cut_[i] = cut_[i] != 0 || segmentsTouch(a, b, shots_[i].first, shots_[i].second) ? 1 : 0;
+    return false; // go on to the next one
+  };
+  static_cast<void>(shotIndex_.anyAlong(a, b, mark));
+}
+
+std::optional<double> ChartedFaces::without(Point sounding)
+{
+  const int vertex = vertexAt(sounding);
+  if (vertex < 0 || drawn_[static_cast<std::size_t>(vertex)] != 0)
+  {
+    return std::nullopt;
+  }
+  std::map<int, int> ids; // vertices of the rim
+  const auto idOf = [&](int v) { return ids.emplace(v, static_cast<int>(ids.size())).first->second; };
+  std::vector<ConstraintSegment> rim;
+  for (const int f : around_[static_cast<std::size_t>(vertex)])
+  {
+    const auto [a, b] = opposite(f, vertex);
+    const int from = idOf(a);
+    rim.push_back({from, idOf(b), false});
+  }
+  return ids.size() == rim.size() && ids.size() >= 3 ? depthOver(ids, rim, sounding) : std::nullopt;
+}
+
+double ChartedFaces::limitAt(Point p, double level)
+{
+  const int face = faceAt(p);
+  if (face < 0)
+  {
+    return kUnknown;
+  }
+  const Triangle &t = base_.ct.mesh.triangles[static_cast<std::size_t>(face)];
+  double least = kNoLimit;
+  double most = -kNoLimit;
+  for (const int corner : {t.a, t.b, t.c})
+  {
+    const auto i = static_cast<std::size_t>(corner);
+    if (drawn_[i] != 0)
+    {
+      least = std::min(least, base_.depth[i]);
+      most = std::max(most, base_.depth[i]);
+    }
+  }
+  if (most <= level)
+  {
+    return kNoLimit;
+  }
+  return least <= level ? most : kUnknown;
+}
+
+std::set<int> ChartedFaces::waterOf(const std::vector<Point> &ring, double level)
+{
+  const std::vector<int> &part = partsAt(level);
+  std::set<int> out;
+  for (std::size_t i = 0; i < ring.size(); ++i)
+  {
+    const int from = vertexAt(ring[i]);
+    const Point to = ring[(i + 1) % ring.size()];
+    if (from < 0)
+    {
+      continue;
+    }
+    for (const int f : around_[static_cast<std::size_t>(from)])
+    {
+      if (base_.ct.mesh.vertices[static_cast<std::size_t>(opposite(f, from).first)] == to)
+      {
+        out.insert(part[static_cast<std::size_t>(f)]);
+      }
+    }
+  }
+  return out;
+}
+
+bool ChartedFaces::inParts(Point p, const std::set<int> &parts, double level)
+{
+  const int face = faceAt(p);
+  return face >= 0 && parts.count(partsAt(level)[static_cast<std::size_t>(face)]) > 0;
+}
+
+const std::vector<int> &ChartedFaces::partsAt(double level)
+{
+  const auto [it, fresh] = parts_.try_emplace(level);
+  std::vector<int> &part = it->second;
+  if (fresh)
+  {
+    part.assign(base_.ct.mesh.triangles.size(), -1);
+    for (std::size_t f = 0; f < part.size(); ++f)
+    {
+      if (part[f] < 0)
+      {
+        spreadPart(part, static_cast<int>(f), level);
+      }
+    }
+  }
+  return part;
+}
+
+// Gives the number of its first face to everything that can be reached from it.
+void ChartedFaces::spreadPart(std::vector<int> &part, int from, double level) const
+{
+  std::vector<int> open{from};
+  part[static_cast<std::size_t>(from)] = from;
+  while (!open.empty())
+  {
+    int h = edgeOf_[static_cast<std::size_t>(open.back())];
+    open.pop_back();
+    for (int k = 0; k < 3; ++k)
+    {
+      const HalfEdge &he = dcel_.halfEdges[static_cast<std::size_t>(h)];
+      const int next = he.twin >= 0 ? dcel_.halfEdges[static_cast<std::size_t>(he.twin)].face : -1;
+      if (next >= 0 && part[static_cast<std::size_t>(next)] < 0 && !divides(he, level))
+      {
+        part[static_cast<std::size_t>(next)] = from;
+        open.push_back(next);
+      }
+      h = he.next;
+    }
+  }
+}
+
+bool ChartedFaces::divides(const HalfEdge &he, double level) const
+{
+  const int to = dcel_.halfEdges[static_cast<std::size_t>(he.next)].origin;
+  return he.constrained && base_.depth[static_cast<std::size_t>(he.origin)] <= level &&
+         base_.depth[static_cast<std::size_t>(to)] <= level;
+}
+
+// Depth at `p` over the triangulated hole with the given rim.
+std::optional<double> ChartedFaces::depthOver(const std::map<int, int> &ids, const std::vector<ConstraintSegment> &rim,
+                                              Point p) const
+{
+  std::vector<Point> points(ids.size());
+  TinField hole;
+  hole.depth.resize(ids.size());
+  for (const auto &[v, id] : ids)
+  {
+    points[static_cast<std::size_t>(id)] = base_.ct.mesh.vertices[static_cast<std::size_t>(v)];
+    hole.depth[static_cast<std::size_t>(id)] = base_.depth[static_cast<std::size_t>(v)];
+  }
+  hole.ct = delaunayConstrained(points, rim);
+  return sampleDepth(hole, buildDcel(hole.ct), p);
+}
+
+// Side of a triangle that faces its corner `vertex`, counter-clockwise.
+std::pair<int, int> ChartedFaces::opposite(int face, int vertex) const
+{
+  const Triangle &t = base_.ct.mesh.triangles[static_cast<std::size_t>(face)];
+  if (t.a == vertex)
+  {
+    return {t.b, t.c};
+  }
+  return t.b == vertex ? std::pair{t.c, t.a} : std::pair{t.a, t.b};
+}
+
+int ChartedFaces::faceAt(Point p)
+{
+  const int face = locateFace(dcel_, p, last_);
+  last_ = face >= 0 ? face : last_;
+  return face;
+}
+
+int ChartedFaces::vertexAt(Point p)
+{
+  const int face = faceAt(p);
+  if (face < 0)
+  {
+    return -1;
+  }
+  const Triangle &t = base_.ct.mesh.triangles[static_cast<std::size_t>(face)];
+  const std::array<int, 3> corners{t.a, t.b, t.c};
+  const auto it = std::find_if(corners.begin(), corners.end(),
+                               [&](int v) { return base_.ct.mesh.vertices[static_cast<std::size_t>(v)] == p; });
+  return it == corners.end() ? -1 : *it;
+}
+
+} // namespace leadline
