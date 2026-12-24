@@ -78,3 +78,40 @@ Pareschi 2004; Thibault & Gold 2000; Gold & Snoeyink 2001. Through the project d
 
 **Our adaptation:** running the reach search per level on isobaths; soundings as the proof of the side; evidence per section; joining only loose ends of
 isobaths by the crust test. No source was found that reads a channel from two *open* chains of one level.
+
+### Additions after the first count (same day)
+
+**DEST read in full** ([18]-[27], Appendices A and B). The skeleton starts at a vertex between two sides of *one* contour line; its left and right branch are both
+followed from there along that line until a triangle without a contour side or a triangle that reaches another height ([19], [69]). A closed line is treated in
+[21]. A flat strip between two *separate* chains has no such start and is not covered. Reading a strip of that kind is our adaptation.
+
+**Breaks.** The crust test named above was built and dropped: at the AU5HIN01 break both ends curl outward for 8 m, and the curl itself is the nearest vertex. The rule
+now is the usual one for broken contours, distance and direction of the ends (Arrighi & Soille 1999; Pouderoux & Spinello 2007; both abstract or citing text
+only): each end is the nearest loose end of the other, both lines point at each other within 45 degrees measured over one break length, and the link meets no
+charted line. With it the AU5HIN01 river is one pair from its closed head to the sea: 3079 m, 26 deeper soundings, one constructed link of 29 m.
+
+**The 279 km with both kinds of soundings** came from asking for soundings anywhere inside the ring. Coves behind the banks and closed isobaths inside the pair are not
+its water. Asked per section on the course of the pair, 31 pairs (99 km) remain: 84.7 km deeper, 4.0 km shallower, 10.2 km contradictory.
+
+## 2026-12-24 — walls: conditions written before the run
+
+Requirement of the project author: coast and isobath on both sides are the typical signs of the sloping walls of a channel.
+
+**Search.** At level L the walls are the shores and every isobath of level L or shallower. Water between two walls is a channel where the chart's depths on its course
+are deeper than L: then both walls go down into it, whatever they are made of. Level 0 is always searched, a coast being at 0 m. The isobath of L
+hides the shallower ones and the coast behind it, so these are met only where the chart draws no L line. Water between a coast and a deeper isobath is
+shallower than that isobath and drops out. Two banks of different kind or level without a deeper depth between them are a slope and are not reported.
+The polarity of #119 votes with DEPARE and is therefore not used.
+
+**One channel.** A pair nested in a channel of a shallower level belongs to that channel and adds a wall to it. Counts are of outermost channels.
+
+**Classes, by bank.** Isobath or shore when at least 90 % of the bank is that, else changing. Rows: isobath-isobath (the earlier class), shore-isobath,
+any bank changing, shore-shore. The earlier table stays as it is.
+
+**Compact water.** A channel is at least 5 times as long as its mean width, the elongation at which the shape score of #119 saturates. From 2.5 to 5 it is
+reported as compact, not as a channel. The number is a choice; sensitivity is to be shown.
+
+**Reported by others.** #238: axis length inside the ring at least half the length, as before. #119: one of its corridors or reaches holds at least half
+of the course and is at most twice as wide on average.
+
+**Expected.** Most new length is shore-isobath and changing banks in harbours and rivers; #119 reports part of shore-shore. Risk: wide straits and roads.
