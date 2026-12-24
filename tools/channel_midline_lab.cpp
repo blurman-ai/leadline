@@ -6,6 +6,7 @@
 //
 // usage: channel_midline_lab --chart C --pairs P --out O
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
@@ -207,13 +208,35 @@ std::vector<Point> middle(const Channel &c)
   std::vector<Edge> order(cross.begin(), cross.end());
   std::sort(order.begin(), order.end(), [](const Edge &p, const Edge &q)
             { return p.first - p.second != q.first - q.second ? p.first - p.second < q.first - q.second : p < q; });
-  std::vector<Point> line;
+  std::vector<Point> all;
+  std::vector<double> width;
   for (const auto &[a, b] : order)
   {
     const Point p = c.ring[static_cast<std::size_t>(a)], q = c.ring[static_cast<std::size_t>(b)];
     const Point m{(p.x + q.x) / 2, (p.y + q.y) / 2};
-    if (line.empty() || line.back() != m)
-      line.push_back(m);
+    if (all.empty() || all.back() != m)
+    {
+      all.push_back(m);
+      width.push_back(dist(p, q));
+    }
+  }
+  // One node per half width where the walls allow it: the farthest midpoint that is seen from the last one.
+  const auto seen = [&](const Point &p, const Point &q)
+  {
+    for (std::size_t i = 0, j = c.ring.size() - 1; i < c.ring.size(); j = i++)
+      if (segProperlyCross(p, q, c.ring[j], c.ring[i]))
+        return false;
+    return true;
+  };
+  std::vector<Point> line;
+  for (std::size_t i = 0; i < all.size();)
+  {
+    line.push_back(all[i]);
+    std::size_t next = i + 1;
+    for (std::size_t j = i + 2; j < all.size() && dist(all[i], all[j]) <= 0.5 * width[i]; ++j)
+      if (seen(all[i], all[j]))
+        next = j;
+    i = next;
   }
   return line;
 }
@@ -254,6 +277,19 @@ int main(int argc, char **argv)
     const std::size_t chartedNear = near.size();
     for (std::size_t i = charted.size(); i < in.constraints.size(); ++i)
       near.push_back({in.nodes[in.constraints[i].u], in.nodes[in.constraints[i].v]});
+    const auto obstacle = [&](const Point &a, const Point &p)
+    {
+      return std::find_if(near.begin(), near.end(),
+                          [&](const auto &s) { return segProperlyCross(a, p, s.first, s.second); });
+    };
+    const auto link = [&](int u, int v)
+    {
+      if (u != v)
+      {
+        in.constraints.push_back({u, v, false});
+        near.push_back({in.nodes[static_cast<std::size_t>(u)], in.nodes[static_cast<std::size_t>(v)]});
+      }
+    };
     int last = -1;
     for (const Point &p : lines.back())
     {
@@ -262,14 +298,26 @@ int main(int argc, char **argv)
         in.nodes.push_back(p);
       if (last >= 0 && last != it->second)
       {
-        const Point a = in.nodes[last];
+        const Point a = in.nodes[static_cast<std::size_t>(last)];
         ++links;
-        const auto hit = std::find_if(near.begin(), near.end(),
-                                      [&](const auto &s) { return segProperlyCross(a, p, s.first, s.second); });
-        if (hit != near.end())
-          ++(hit - near.begin() < static_cast<std::ptrdiff_t>(chartedNear) ? skipped : crossed);
+        const auto hit = obstacle(a, p);
+        if (hit == near.end())
+          link(last, it->second);
         else
-          in.constraints.push_back({last, it->second, false});
+        {
+          // Go through a vertex of the isobath in the way; the isobath itself is not touched.
+          const bool ownLine = hit - near.begin() >= static_cast<std::ptrdiff_t>(chartedNear);
+          bool joined = false;
+          const std::array<Point, 2> ends{hit->first, hit->second};
+          for (const Point &v : ends)
+            if (!joined && obstacle(a, v) == near.end() && obstacle(v, p) == near.end())
+            {
+              link(last, node.at(v)), link(node.at(v), it->second);
+              joined = true;
+            }
+          if (!joined)
+            ++(ownLine ? crossed : skipped);
+        }
       }
       last = it->second;
     }

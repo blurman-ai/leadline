@@ -23,6 +23,17 @@ Exceptions only where the channel ends (closed head, mouth) and at a real charte
 A way to get 1 by construction: put the middle line into the triangulation as a chain of constrained edges. No edge can cross it, so none can join the walls. Only its
 place in the plan is constrained; its depths stay soft. 2 needs nodes on the line close enough to each other for the local width, or an edge swap.
 
+## One idea behind channel and thalweg (author, 2026-12-24)
+
+Channel and thalweg are relatives: a channel is a line, open to deeper water at both ends; a thalweg is a ray, it starts at a head and is open at one end.
+In both cases the task is the same: **find the passage to the next deep place. That passage is the bed**, and no dam may stand in it.
+
+- One routine for both: from a deep place (or a head) through the water between the walls to the next deeper place; the middle line gives the way in plan.
+- It covers the end rule of #254 (go on until the first triangle with depth) and the river of #118, whose axis stops half-way.
+- Limits: the way stays inside one water between walls, it does not join pits across a bank; and a sill that a sounding near the middle shows stays: no dam does not
+  mean no sill.
+- Look first at what is published for the same task on land: breaching of depressions along least-cost paths, Priority-Flood (the project has routing with breach, 027/081).
+
 ## Evidence (AU5HIN01 river, channel 0 of #255, 26 soundings inside)
 
 Offset = |distance to one bank - distance to the other| / their sum; 0 = middle, 1 = at the bank.

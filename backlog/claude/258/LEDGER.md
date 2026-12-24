@@ -19,7 +19,7 @@ Flat area on the other charts: 0 to 2.9 % after (NO3B1208 worst). What is left a
 
 Open:
 - The line is made of the vertices of the walls, so it is dense and uneven and wiggles with them; needs an even spacing by the local width.
-- Links that would cross a charted isobath inside the channel are left out (1800 to 1900 over all charts): the line has gaps there. A node on the isobath is needed.
+- Solved in part the same day: nodes one half width apart, and at an isobath the line goes through a vertex of it. See v3 below.
 - Lines of neighbouring channel parts can cross; the later link is left out.
 - Depth: nothing done. Literature on cross-sections comes first.
 
