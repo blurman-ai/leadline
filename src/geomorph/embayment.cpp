@@ -19,6 +19,7 @@
 #include "chart_quantizer.h"
 #include "contour_generalize.h"
 #include "geomorph/coast_headlands.h"
+#include "geomorph/hard_lines.h"
 #include "geomorph/ring_topology.h"
 #include "geomorph/shore_crossings.h"
 #include "geomorph/shore_turn.h"
@@ -105,13 +106,6 @@ struct CorridorStats
 
 // Edges of every DEPARE boundary by unordered endpoints; tells which depth range borders a bank.
 using DepareEdges = std::map<Key, std::vector<int>>;
-
-// Every wall and land edge of the chart, indexed for exact contact queries.
-struct HardLines
-{
-  std::vector<Segment> segs;
-  SegmentIndex index;
-};
 
 struct DetectionContext
 {
@@ -361,30 +355,23 @@ FeatureLine reversedLine(const FeatureLine &line)
   return out;
 }
 
+// Every wall and land edge of the chart.
 HardLines collectHardLines(const SparseChart &chart)
 {
-  HardLines out;
+  std::vector<Segment> segs;
   for (const Wall &wall : chart.walls)
   {
     for (std::size_t i = 0; i + 1 < wall.line.size(); ++i)
     {
-      out.segs.push_back({wall.line[i], wall.line[i + 1]});
+      segs.push_back({wall.line[i], wall.line[i + 1]});
     }
   }
   for (const LandArea &land : chart.land)
   {
-    out.segs.insert(out.segs.end(), land.boundary.begin(), land.boundary.end());
+    segs.insert(segs.end(), land.boundary.begin(), land.boundary.end());
   }
-  std::vector<std::pair<Point, Point>> ends;
-  for (const Segment &s : out.segs)
-  {
-    ends.push_back({s.a, s.b});
-  }
-  out.index.build(ends);
-  return out;
+  return indexHardLines(std::move(segs));
 }
-
-bool touchesClosureEndpoint(const Segment &s, Point a, Point b) { return s.a == a || s.b == a || s.a == b || s.b == b; }
 
 GridBox boxOf(Point a, Point b)
 {
@@ -408,30 +395,6 @@ bool boxesOverlap(const GridBox &a, const GridBox &b)
 }
 
 bool inBox(const GridBox &box, Point p) { return box.x0 <= p.x && p.x <= box.x1 && box.y0 <= p.y && p.y <= box.y1; }
-
-bool blocksClosure(const Segment &s, Point a, Point b)
-{
-  if (!segmentsTouch(a, b, s.a, s.b))
-  {
-    return false;
-  }
-  if (!touchesClosureEndpoint(s, a, b))
-  {
-    return true;
-  }
-  const Point shared = s.a == a || s.b == a ? a : b;
-  const Point farSeg = s.a == shared ? s.b : s.a;
-  const Point farClosure = shared == a ? b : a;
-  return segmentsTouch(a, b, farSeg, farSeg) || segmentsTouch(s.a, s.b, farClosure, farClosure);
-}
-
-// Exact contact invariant: apart from the hard segments incident to its endpoints the closure touches
-// no hard boundary. This rejects every crossing; it also rejects a tangent closure, which is a
-// documented false-negative class. An incident segment may share only that endpoint.
-bool closureClear(Point a, Point b, const HardLines &hard)
-{
-  return !hard.index.anyAlong(a, b, [&](std::size_t i) { return blocksClosure(hard.segs[i], a, b); });
-}
 
 double measureSpacingM(const SparseChart &chart, const Quantizer &q)
 {

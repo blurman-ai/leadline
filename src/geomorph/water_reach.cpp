@@ -437,6 +437,7 @@ void orientRing(WaterReach &reach)
     std::rotate(reach.ring.begin(), reach.ring.begin() + static_cast<std::ptrdiff_t>(reach.farEnd), reach.ring.end());
     reach.farEnd = reach.ring.size() - reach.farEnd;
     std::swap(reach.nearOpen, reach.farOpen);
+    std::reverse(reach.course.begin(), reach.course.end());
   }
 }
 
@@ -457,6 +458,9 @@ void measureRun(const RunView &view, WaterReach &out)
     out.areaM2 += s.areaM2;
     out.minWidthM = std::min(out.minWidthM, s.widthM);
     out.maxWidthM = std::max(out.maxWidthM, s.widthM);
+    const int first = 3 * ((s.in >= 0 ? s.in : s.out) / 3);
+    const WaterMesh &mesh = *view.graph->mesh;
+    out.course.push_back({{mesh.origin(first), mesh.origin(first + 1), mesh.origin(first + 2)}, s.lengthM, s.widthM});
   }
   out.facingLengthM = std::min(out.lengthM, 2.0 * std::min(right, left));
 }

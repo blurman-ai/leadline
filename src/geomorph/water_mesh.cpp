@@ -99,7 +99,8 @@ bool sideKnown(const WaterMesh &mesh, const std::vector<ShoreEdge> &shore, const
                        {
                          const int edge = mesh.shore[static_cast<std::size_t>(he)];
                          known = known || (edge == WaterMesh::kFree && mesh.at(he).twin < 0) ||
-                                 (edge >= 0 && shore[static_cast<std::size_t>(edge)].landArea >= 0);
+                                 (edge >= 0 && (shore[static_cast<std::size_t>(edge)].landArea >= 0 ||
+                                                shore[static_cast<std::size_t>(edge)].bothSides));
                        }
                        return known;
                      });

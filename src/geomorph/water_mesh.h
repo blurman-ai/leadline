@@ -26,8 +26,9 @@ struct ShoreEdge
 {
   Point a;
   Point b;
-  bool coast = true; // a coastline or quay; false for a land edge alone, which may be the limit of the chart
-  int landArea = -1; // LandArea whose boundary holds this edge, -1 for a wall that bounds no charted land
+  bool coast = true;      // a coastline or quay; false for a land edge alone, which may be the limit of the chart
+  int landArea = -1;      // LandArea whose boundary holds this edge, -1 for a wall that bounds no charted land
+  bool bothSides = false; // water on both sides unless land says otherwise: an isobath, not a shore (#255)
 };
 
 // Triangulation of the shore vertices alone (#119). Its only constraints are the shore edges, so a
