@@ -30,3 +30,51 @@ ring is at least half of the reach length, *touched* when it is above zero.
 several charts from different producers. Reaches full of soundings are expected to be reported more often than sparse ones.
 
 Nested levels count the same water once per level, so totals are given per level and as the union (shallowest level only).
+
+## 2026-12-24 — gap count, 19 open charts
+
+Replay: `scratch/255/` (count, rays, `summ.py`, `more.py`; ignored by git). One line of library code was needed first: `ShoreEdge::bothSides`,
+because #119 calls the inside of a closed line without land unknown.
+
+| Channel reaches (deeper soundings only, elongation >= 2.5) | n | reported by #238 | length | length reported | untouched |
+|---|---|---|---|---|---|
+| all | 199 | 130 (65 %) | 929 km | 80 % | 51 |
+| without US3EC08M | 119 | 77 (64 %) | 199 km | 75 % | 32 |
+| mean width below 100 m | 48 | 20 (41 %) | 23 km | 50 % | 23 |
+| 100-500 m | 72 | 52 (72 %) | 126 km | 72 % | 13 |
+| 500 m and more | 79 | 58 (73 %) | 780 km | 82 % | 15 |
+
+- The length is counted once per level, so nested levels repeat water. The union promised in the conditions was not computed.
+- 12 of the 18 charts with such a reach have one that #238 does not report. AU5HIN01 is a class, but not the usual case: most charted
+  channel length is already reported. The class is narrow channels, where half is missed, as the bead mechanism predicts.
+- A further 279 km hold deeper and shallower soundings, 351 km only shallower ones (ridges), 138 km none.
+- Instrument B did not work as the check it was meant to be. 50 % of its 8741 deep soundings lie in counted reaches, but the pictures show the rest mostly
+  in open basins that happen to have the same isobath on two sides. "Between two isobaths" without a length along them is not a channel. The 50 % is no
+  miss rate. B stays useful only for finding places to look at.
+- AU5HIN01: the unchanged #119 reach rules, given the 0 m isobaths, return the river as one reach, 2956 m long and 55 m wide, 25 soundings deeper,
+  none shallower. #238 covers 16 % of the channel length on this chart.
+
+**Why #119 did not list the river.** (1) Its reach search sees coast, quays and land only; the river runs in the middle of a wide estuary between them.
+(2) Its isobath corridor pairs whole lines end to end. The two 0 m chains end at (2808, 0) and (1890, 2412) on the open coast, so the mean distance of
+their ends is over a kilometre while the banks are 55 m apart, and `corridorSeparationPasses` wants the two to agree within half. A pair that is
+parallel for part of its length can never pass.
+
+**Correction to the ticket.** The river is not open at its head. The north chain runs round a closed head at x = 0 and back along the south bank to
+(140, 2125). The two ends 32 m apart are a break in the south bank. The reach ends there at (168, 2128) because the break counts as a fork.
+
+## Method
+
+Read in full: Dakowicz & Gold 2002 (ISPRS XXXIV-5/W3); Ai 2004 (ISPRS XXXV-B4, sections 1-3). Read in part: Guilbert & Zhang 2012 (ISPRS Annals I-2,
+sections 1-3.2). Abstract or citing text only: Aumann, Ebner & Tang 1991; Tang 1992; Zhang & Guilbert 2011; Cronin 2000 (PE&RS 66(9), open contours); Favalli &
+Pareschi 2004; Thibault & Gold 2000; Gold & Snoeyink 2001. Through the project digests: Prasad 2005; McAllister & Snoeyink 2000; Moretti & Orlandini 2008.
+
+- Skeleton branches that separate points of the *same* contour are ridge and valley lines; those between different contours are not (Dakowicz & Gold).
+  This is the same-level rule, and it keeps slopes out by construction.
+- Two adjacent isobaths "at the same depth and the area in between is deeper" are a relation of its own on nautical charts (Guilbert & Zhang, there as the
+  condition for merging two shoals). It is the same configuration as ours, read for the shoals and not for the channel.
+- Ai tells valley from ridge by the side of the contour, and splits it with triangles that have three neighbours. #119 does the latter.
+- A gap in a sampled curve is a curve edge when a circle through its ends holds neither Voronoi vertex (Gold & Snoeyink, as described by Dakowicz & Gold).
+- Favalli & Pareschi define a flat region from one contour line, as far as the abstract and the project notes tell. Two chains are not covered.
+
+**Our adaptation:** running the reach search per level on isobaths; soundings as the proof of the side; evidence per section; joining only loose ends of
+isobaths by the crust test. No source was found that reads a channel from two *open* chains of one level.
