@@ -147,6 +147,24 @@ private:
   SegmentIndex index_;
 };
 
+// A bed may run along a line of the chart; then the triangulation reports the edge twice. It stays a wall if it was
+// one.
+void mergeRepeated(std::vector<ConstraintSegment> &edges)
+{
+  std::map<std::pair<int, int>, std::size_t> first;
+  std::vector<ConstraintSegment> out;
+  for (const ConstraintSegment &c : edges)
+  {
+    const auto [it, fresh] = first.emplace(std::minmax(c.u, c.v), out.size());
+    if (fresh)
+    {
+      out.push_back(c);
+    }
+    out[it->second].wall = out[it->second].wall || c.wall;
+  }
+  edges = std::move(out);
+}
+
 } // namespace
 
 // A line of the chart is split where a free node lies on it, so the ends of an edge do not tell whose it is: it belongs
@@ -179,6 +197,7 @@ void forgetBedEdges(TensionOdtCache &cache)
     return whole.count(std::minmax(c.u, c.v)) > 0 || index.anyAlong(a, b, along);
   };
   std::erase_if(cache.ct.constrained, [&](const ConstraintSegment &c) { return !charted(c); });
+  mergeRepeated(cache.ct.constrained);
 }
 
 void insertChannelBeds(const std::vector<ChannelBed> &beds, TensionOdtCache &cache)

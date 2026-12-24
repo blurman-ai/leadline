@@ -547,6 +547,26 @@ LL_TEST(channel_bed_edges_are_forgotten_and_split_lines_of_the_chart_are_not)
   }
 }
 
+LL_TEST(channel_bed_along_a_quay_leaves_it_a_quay)
+{
+  for (const std::vector<Point> &line :
+       {std::vector<Point>{{0, 50}, {100, 50}}, std::vector<Point>{{20, 50}, {70, 50}}})
+  {
+    TensionOdtCache cache = squareWithLine({50, 60});
+    cache.input.constraints[0].wall = true;
+    insertChannelBeds({{line, {8.0, 8.0}, {5.0, 5.0}}}, cache);
+    cache.ct = delaunayConstrained(cache.input.nodes, cache.input.constraints);
+    forgetBedEdges(cache);
+    std::set<std::pair<int, int>> edges;
+    for (const ConstraintSegment &c : cache.ct.constrained)
+    {
+      CHECK(c.wall);
+      CHECK(edges.insert(std::minmax(c.u, c.v)).second);
+    }
+    CHECK(edges.size() == (line[0].x == 0 ? 1U : 3U));
+  }
+}
+
 LL_TEST(channel_bed_joins_two_soundings_and_keeps_the_target_of_a_free_node)
 {
   TensionOdtCache cache = squareWithLine({50, 60});
