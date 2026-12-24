@@ -143,6 +143,8 @@ add_library(leadline_product
   src/geomorph/isobath_breaks.cpp
   src/geomorph/channel_bed.cpp
   src/geomorph/channel_middle.cpp
+  src/geomorph/charted_lines.cpp
+  src/geomorph/water_faces.cpp
   src/geomorph/charted_faces.cpp
   src/geomorph/isobath_channels.cpp
   src/geomorph/ring_topology.cpp

@@ -17,7 +17,8 @@ namespace leadline
 class ChartedFaces
 {
 public:
-  explicit ChartedFaces(const TinField &base);
+  // `water` says per triangle whether it carries water; parts and ways keep to it. Empty: the lines alone divide.
+  explicit ChartedFaces(const TinField &base, std::vector<char> water = {});
 
   [[nodiscard]] double depthAt(Point p); // NaN outside
 
@@ -47,7 +48,13 @@ public:
   [[nodiscard]] std::set<int> waterOf(const std::vector<Point> &ring, double level);
   [[nodiscard]] bool inParts(Point p, const std::set<int> &parts, double level);
 
+  // Shortest way from a to b through the middles of triangle sides, without the ends, in these parts of the water.
+  // Empty if there is none.
+  [[nodiscard]] std::vector<Point> wayAround(Point a, Point b, const std::set<int> &parts, double level);
+
 private:
+  struct Walk;
+
   void collectShots();
   [[nodiscard]] int faceAt(Point p);
   [[nodiscard]] std::vector<int> facesAt(Point p);
@@ -57,10 +64,14 @@ private:
                                                 const std::vector<ConstraintSegment> &rim, Point p) const;
   [[nodiscard]] const std::vector<int> &partsAt(double level);
   void spreadPart(std::vector<int> &part, int from, double level) const;
+  [[nodiscard]] Point middleOf(int side) const;
+  void enter(Walk &walk, int face, int from);
+  [[nodiscard]] std::vector<Point> wayTo(const Walk &walk, int side) const;
   [[nodiscard]] bool divides(const HalfEdge &he, double level) const;
 
   const TinField &base_;
   Dcel dcel_;
+  std::vector<char> water_;              // per triangle, or empty
   std::vector<std::vector<int>> around_; // per vertex: its triangles
   std::vector<int> edgeOf_;              // per triangle: one of its half-edges
   std::vector<char> drawn_;              // per vertex: on a charted line
