@@ -204,6 +204,7 @@ struct Reading
   double along = 0.0;
   double below = 0.0;
   double section = 1.0;
+  double width = 0.0; // of the channel there
 };
 
 std::vector<Reading> readingsOf(const SparseChart &chart, const IsobathPair &pair, const std::vector<Point> &line)
@@ -221,7 +222,8 @@ std::vector<Reading> readingsOf(const SparseChart &chart, const IsobathPair &pai
     const double a = footOn(pair.ring, 0, pair.farEnd, s.pos).distance;
     const double b = footOn(pair.ring, pair.farEnd, pair.ring.size(), s.pos).distance;
     const double offset = std::isfinite(a + b) ? std::abs(a - b) / (a + b) : 0.0;
-    out.push_back({s.pos, footOn(line, 0, line.size(), s.pos).along, s.depth - pair.level, 1.0 - offset * offset});
+    out.push_back(
+        {s.pos, footOn(line, 0, line.size(), s.pos).along, s.depth - pair.level, 1.0 - offset * offset, a + b});
   }
   std::sort(out.begin(), out.end(), [](const Reading &p, const Reading &q)
             { return std::tie(p.along, p.below, p.section) < std::tie(q.along, q.below, q.section); });
@@ -490,6 +492,13 @@ std::vector<ChannelBed> guardsOf(const std::vector<Point> &line, const ChartedFa
   return out;
 }
 
+// Between two readings the bed is told by both. Past the outermost ones a reading speaks for one width of the channel,
+// as a sounding does for the sections of a pair (#255).
+bool withinReach(const std::vector<Reading> &r, double along)
+{
+  return along >= r.front().along - r.front().width && along <= r.back().along + r.back().width;
+}
+
 std::vector<double> depthsOn(const std::vector<Point> &line, const std::vector<Reading> &readings,
                              const Profile &profile, double level, ChartedFaces &faces)
 {
@@ -501,8 +510,9 @@ std::vector<double> depthsOn(const std::vector<Point> &line, const std::vector<R
   for (std::size_t i = 0; i < line.size(); ++i)
   {
     along += i > 0 ? dist(line[i - 1], line[i]) : 0.0;
-    out.push_back(faces.shapedBelow(line[i], level) ? kUnknown
-                                                    : level + std::min(deepest, profileAt(readings, profile, along)));
+    out.push_back(!withinReach(readings, along) || faces.shapedBelow(line[i], level)
+                      ? kUnknown
+                      : level + std::min(deepest, profileAt(readings, profile, along)));
   }
   return out;
 }

@@ -122,6 +122,16 @@ double shallowestOnBed(const ChannelBed &bed)
   return least;
 }
 
+double deepestOnBed(const ChannelBed &bed)
+{
+  double most = -1e9;
+  for (const double z : bed.depth)
+  {
+    most = std::isfinite(z) ? std::max(most, z) : most;
+  }
+  return most;
+}
+
 } // namespace
 
 LL_TEST(channel_bed_runs_along_the_middle)
@@ -134,7 +144,8 @@ LL_TEST(channel_bed_runs_along_the_middle)
   {
     const Point p = beds[0].line[i];
     CHECK(std::abs(p.y - middleAt(p.x)) < kHalf / 2);
-    CHECK(std::fabs(beds[0].depth[i] - 6.0) < 0.05);
+    const bool measured = p.x >= 200 && p.x <= kLength - 200; // the outermost soundings
+    CHECK(std::isnan(beds[0].depth[i]) ? !measured : std::fabs(beds[0].depth[i] - 6.0) < 0.05);
   }
 }
 
@@ -158,7 +169,7 @@ LL_TEST(channel_bed_is_not_pulled_down_by_a_sounding_at_a_wall)
   addSounding(chart, 2000, kHalf - 4, 5.0); // read through the section alone this would be a hole of 26 m
   const std::vector<ChannelBed> beds = bedsOf(chart);
   REQUIRE(beds.size() == 1);
-  CHECK(*std::max_element(beds[0].depth.begin(), beds[0].depth.end()) < 6.05);
+  CHECK(deepestOnBed(beds[0]) < 6.05);
 }
 
 LL_TEST(channel_bed_is_never_below_the_deepest_sounding)
@@ -168,7 +179,24 @@ LL_TEST(channel_bed_is_never_below_the_deepest_sounding)
   addSounding(chart, 3000, -48, 4.0);
   const std::vector<ChannelBed> beds = bedsOf(chart);
   REQUIRE(beds.size() == 1);
-  CHECK(*std::max_element(beds[0].depth.begin(), beds[0].depth.end()) <= 5.0);
+  CHECK(deepestOnBed(beds[0]) <= 5.0);
+  CHECK(deepestOnBed(beds[0]) > 4.0);
+}
+
+LL_TEST(channel_bed_does_not_carry_a_sounding_to_the_end_of_the_channel)
+{
+  SparseChart chart = emptyChannel();
+  addSounding(chart, 2000, 0, 60.0);
+  const std::vector<ChannelBed> beds = bedsOf(chart);
+  REQUIRE(beds.size() == 1);
+  bool told = false;
+  for (std::size_t i = 0; i < beds[0].line.size(); ++i)
+  {
+    const bool near = std::abs(beds[0].line[i].x - 2000) <= 2 * kHalf;
+    CHECK(near || std::isnan(beds[0].depth[i]));
+    told = told || std::isfinite(beds[0].depth[i]);
+  }
+  CHECK(told);
 }
 
 LL_TEST(channel_bed_leaves_the_depth_to_an_isobath_inside_the_channel)

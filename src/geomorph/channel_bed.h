@@ -23,6 +23,7 @@ struct ChannelBed
 // vertex per half width. The depth is a profile along it, fitted to the soundings of the channel: a sounding off the
 // middle is read through a parabolic section between the walls, so one close to a wall says little about the bed. The
 // smoothing is chosen by leave-one-out (Craven & Wahba 1979) and the bed is never below the deepest sounding.
+// Farther than one width past the outermost soundings it has no depth.
 // Where the chart's own triangles tell left-out soundings better than the profile, only the pieces are kept that cross
 // a triangle edge from one charted line to another, and they have no depths. `base` is the triangulation of the chart
 // as charted. Nothing here is a charted depth; the caller must not fix it.
