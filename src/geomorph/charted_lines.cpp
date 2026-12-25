@@ -91,6 +91,8 @@ public:
     return std::min(at(side.first, depth.first), at(side.second, depth.second));
   }
 
+  [[nodiscard]] bool isSounding(int v) const { return onLine_[static_cast<std::size_t>(v)] == 0; }
+
 private:
   std::vector<char> onLine_;
   std::set<std::pair<int, int>> charted_;
@@ -120,6 +122,7 @@ ChartedLines::ChartedLines(const SparseChart &chart, const TinField &base, const
   }
   index_.build(lines_);
   addSides(surface);
+  addFaces(surface);
 }
 
 void ChartedLines::addSides(const TinField &surface)
@@ -147,6 +150,55 @@ void ChartedLines::addSides(const TinField &surface)
     }
   }
   sideIndex_.build(sides_);
+}
+
+void ChartedLines::addFaces(const TinField &surface)
+{
+  const std::vector<std::array<double, 3>> depths = cornerDepths(surface);
+  const ToldOnSide told(surface);
+  std::vector<std::pair<Point, Point>> boxes;
+  for (std::size_t f = 0; f < depths.size(); ++f)
+  {
+    const Triangle &t = surface.ct.mesh.triangles[f];
+    const std::array<int, 3> v{t.a, t.b, t.c};
+    Face face{{}, depths[f], std::numeric_limits<double>::infinity()};
+    for (std::size_t k = 0; k < 3; ++k)
+    {
+      face.corner[k] = surface.ct.mesh.vertices[static_cast<std::size_t>(v[k])];
+      face.told = told.isSounding(v[k]) ? std::min(face.told, depths[f][k]) : face.told;
+    }
+    const auto [left, right] = std::minmax({face.corner[0].x, face.corner[1].x, face.corner[2].x});
+    const auto [low, high] = std::minmax({face.corner[0].y, face.corner[1].y, face.corner[2].y});
+    boxes.emplace_back(Point{left, low}, Point{right, high});
+    faces_.push_back(face);
+  }
+  faceIndex_.build(boxes);
+}
+
+std::optional<ChartedLines::Met> ChartedLines::insideAt(Point p) const
+{
+  std::optional<Met> out;
+  static_cast<void>(faceIndex_.anyAlong(
+      p, p,
+      [&](std::size_t f)
+      {
+        const auto &[c, z, told] = faces_[f];
+        std::array<double, 3> part{}; // twice the area opposite to each corner
+        for (std::size_t k = 0; k < 3; ++k)
+        {
+          const Point a = c[(k + 1) % 3];
+          const Point b = c[(k + 2) % 3];
+          part[k] = static_cast<double>(b.x - a.x) * static_cast<double>(p.y - a.y) -
+                    static_cast<double>(b.y - a.y) * static_cast<double>(p.x - a.x);
+          if (!(part[k] > dist(a, b)))
+          {
+            return false;
+          }
+        }
+        out = Met{1.0, (part[0] * z[0] + part[1] * z[1] + part[2] * z[2]) / (part[0] + part[1] + part[2]), told};
+        return true;
+      }));
+  return out && !std::isnan(out->depth) ? out : std::nullopt;
 }
 
 bool ChartedLines::clear(Point a, Point b) const
@@ -227,7 +279,12 @@ std::vector<ChartedLines::Met> ChartedLines::sidesMet(Point a, Point b) const
 ChartedLines::Descent ChartedLines::descent(Point a, Point b, double reached) const
 {
   Descent out{reached};
-  for (const Met &m : sidesMet(a, b))
+  std::vector<Met> way = sidesMet(a, b);
+  if (const std::optional<Met> end = insideAt(b))
+  {
+    way.push_back(*end);
+  }
+  for (const Met &m : way)
   {
     if (std::max(m.depth, m.told) < surely(out.reached))
     {

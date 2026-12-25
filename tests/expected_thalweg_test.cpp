@@ -782,6 +782,26 @@ LL_TEST(thalweg_way_between_two_banks_is_no_climb_and_a_shoal_on_it_is_one)
   CHECK(!told.descent({500, 0}, {1500, 0}, 6.4).climbs); // no more than a charted depth is uncertain, but 7.1 is met
 }
 
+LL_TEST(thalweg_way_that_ends_inside_a_triangle_is_read_there_too)
+{
+  // From the sounding of 18 m to a place in a triangle with two soundings of 10 m: no side is met on the way.
+  SparseChart chart;
+  chart.contours.push_back({kBank, lineSegments(dense({{0, -2000}, {3000, -2000}}))});
+  chart.contours.push_back({kBank, lineSegments(dense({{0, 2000}, {3000, 2000}}))});
+  chart.soundings = {{{1000, 0}, 18.0}, {{1600, 300}, 10.0}, {{1600, -300}, 10.0}};
+  const TinField base = buildMeshFromChart(chart).tin;
+  const ChartedLines charted(chart, base, base);
+  CHECK(charted.descent({1000, 0}, {1500, 0}, 18.0).climbs);
+  CHECK(!charted.descent({1000, 0}, {1010, 0}, 18.0).climbs);
+
+  // A triangle that is shallow only for its banks tells nothing: a false dam ends no line.
+  SparseChart banks;
+  banks.contours.push_back({kBank, lineSegments({{1600, -300}, {1600, 300}})});
+  banks.soundings = {{{1000, 0}, 18.0}, {{2200, 0}, 18.0}};
+  const TinField between = buildMeshFromChart(banks).tin;
+  CHECK(!ChartedLines(banks, between, between).descent({1000, 0}, {1500, 0}, 18.0).climbs);
+}
+
 LL_TEST(thalweg_way_over_an_isobath_out_of_a_hole_climbs)
 {
   SparseChart chart = bay();

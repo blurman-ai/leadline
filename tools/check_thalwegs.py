@@ -120,6 +120,9 @@ class Checker:
         e = np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]])
         self.side_z = np.concatenate([z[:, [0, 1]], z[:, [1, 2]], z[:, [2, 0]]])
         self.side = Edges(np.concatenate([self.vertex[e[:, 0]], self.vertex[e[:, 1]]], axis=1))
+        corner = self.vertex[t]
+        self.face, self.face_z = corner.tolist(), z
+        self.face_box = Edges(np.concatenate([corner.min(1), corner.max(1)], axis=1))
         self.known = {tuple(int(x) for x in p): float(z) for p, z in zip(self.vertex, self.depth)}
 
     def beside_coast(self, t, c):
@@ -208,6 +211,18 @@ class Checker:
                     return True
         return False
 
+    def inside_at(self, p, near):
+        """Depth of the chart as triangulated at a vertex of a line inside a triangle, and that triangle. A place as near
+        to a side as it is rounded is on the side."""
+        for f in self.face_box.boxed(p, p, near):
+            c = [tuple(v) for v in self.face[f]]
+            part = [(b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) for a, b in ((c[1], c[2]), (c[2], c[0]), (c[0], c[1]))]
+            if sum(part) < 0:
+                part = [-v for v in part]
+            if all(v * v > (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 and v > 0 for v, a, b in zip(part, (c[1], c[2], c[0]), (c[2], c[0], c[1]))):
+                return sum(float(v) * float(z) for v, z in zip(part, self.face_z[f])) / float(sum(part)), int(f)
+        return None
+
     def profile(self, a, b, near):
         """Depths of the chart as triangulated along a-b, in order: linear between them."""
         out = []
@@ -226,19 +241,25 @@ class Checker:
         """`bank`: deepest place reached upstream, per point. Returns it for the end of the line."""
         p = self.pts[k]
         near = self.side.boxed(np.min(p, 0), np.max(p, 0))
+        faces = self.face_box.boxed(np.min(p, 0), np.max(p, 0))
         told, climb = -np.inf, None
         for i in range(len(p)):
             on = -np.inf if p[i] in self.next else self.isobath.get(p[i], -np.inf)
             told = max(told, on, bank.get((k, p[i]), -np.inf))
             if i + 1 == len(p) or p[i] == p[i + 1]:
                 break
-            for t, z, e in self.profile(p[i], p[i + 1], near):
+            way = [(t, z, self.side.ends(e), self.side_z[e]) for t, z, e in self.profile(p[i], p[i + 1], near)]
+            for t in (0, 1):
+                here = self.inside_at(p[i + t], faces)
+                if here:
+                    way.insert(len(way) * t, (t, here[0], [tuple(v) for v in self.face[here[1]]], self.face_z[here[1]]))
+            for t, z, ends, depths in way:
                 if at(p[i], p[i + 1], t) in self.next:
                     continue  # a coast tells where the water ends, not how deep it is
                 on = self.crossed(p[i], p[i + 1], t)
                 least = told - (0.5 + 0.01 * abs(told)) if np.isfinite(told) else -np.inf
                 if z < least:
-                    cause = self.cause(at(p[i], p[i + 1], t), on, e, least)
+                    cause = self.cause(at(p[i], p[i + 1], t), on, ends, depths, least)
                     climb = climb or {'i': i, 'told': told, 'over': {}}
                     if least - z > climb['over'].get(cause, (0,))[0]:
                         climb['over'][cause] = (least - z, z, at(p[i], p[i + 1], t))
@@ -249,16 +270,15 @@ class Checker:
             self.end_climb(k, climb)
         return told
 
-    def cause(self, place, on, e, least):
-        """Why the chart as triangulated is shallower than `least` where a line meets the side e of a triangle."""
+    def cause(self, place, on, ends, depths, least):
+        """Why the chart as triangulated is shallower than `least` on a side of a triangle or inside it, by its corners."""
         if np.isfinite(on) and on < least:
             return 'isobath'
-        ends = self.side.ends(e)
         spots = [r for r in ends if r not in self.isobath and r not in self.next and self.known[r] < least]
         if spots:
             return 'over' if place in spots else 'spot'
         banks = all(r in self.isobath or r in self.next for r in ends)
-        return 'dam' if banks and self.side_z[e][0] == self.side_z[e][1] else 'slope'
+        return 'dam' if banks and min(depths) == max(depths) else 'slope'
 
     def end_climb(self, k, climb):
         kind = next(c for c in CLIMBS if c in climb['over'])

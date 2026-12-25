@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -41,6 +42,7 @@ public:
   // What the chart as triangulated tells along the way from a, where `reached` was the deepest so far. The way climbs
   // where that is shallower than a depth met before by more than it is uncertain, and a sounding or an isobath there
   // tells so. A side that is shallow only for the bank it ends on tells nothing: the bottom off a bank is not known.
+  // The way is read where it meets the sides of triangles, and at b also inside one.
   struct Descent
   {
     double reached;
@@ -76,7 +78,17 @@ private:
     double told; // as `sideTold_`
   };
 
+  struct Face
+  {
+    std::array<Point, 3> corner; // counter-clockwise
+    std::array<double, 3> depth;
+    double told; // shallowest of its soundings; infinity if all corners are on charted lines
+  };
+
   void addSides(const TinField &surface);
+  void addFaces(const TinField &surface);
+  // What the triangle tells that holds p; nothing on a side, or as near to one as a place on it is rounded.
+  [[nodiscard]] std::optional<Met> insideAt(Point p) const;
   // Sides of triangles that the way from a to b meets, in order, without those at a.
   [[nodiscard]] std::vector<Met> sidesMet(Point a, Point b) const;
 
@@ -88,6 +100,8 @@ private:
   std::vector<std::pair<double, double>> sideDepth_;
   std::vector<double> sideTold_; // shallowest depth charted on it, but for its ends on the banks; infinity if none
   SegmentIndex sideIndex_;
+  std::vector<Face> faces_;
+  SegmentIndex faceIndex_; // of the diagonals of their boxes
 };
 
 } // namespace leadline
