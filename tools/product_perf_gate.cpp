@@ -120,8 +120,8 @@ bool runChart(const std::string &path, PhaseMs &phase)
   surface.originalNodeCount = tension.stats.originalNodes;
   surface.input = std::move(tension.input);
   surface.tin = std::move(tension.tin);
-  surface.isobaths =
-      leadline::sliceChartSurface(surface.tin, chart, params.densify, params.densify.adaptive, &surface.landMask);
+  surface.bedNode = std::move(tension.bedNode);
+  leadline::sliceBuiltSurface(surface, chart, params);
   leadline::attachIsoConfidence(surface, chart);
   const auto t5 = Clock::now();
 

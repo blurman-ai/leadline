@@ -88,6 +88,7 @@ struct SurfaceBuild
   std::string detail;
   TensionSurfaceStats tensionStats;               // zero for non-tension methods
   std::vector<std::uint8_t> heightEvidence;       // height_evidence bits where the method audits them
+  std::vector<char> bedNode;                      // 1 where the bed of a channel was inserted (#258), or empty
   std::shared_ptr<const C1Surface> c1;            // #229 crease-aware C1 surface when applicable
   std::vector<channels::ChannelAxis> channelAxes; // #238 source-evidence channel axes (tension surface)
 };
@@ -153,9 +154,14 @@ std::vector<IsoLevel> contourLevelsMasked(const TinField &tin, const std::vector
                                           const std::vector<bool> &landMask);
 
 // Below the deepest charted contour nothing holds the surface from below but the soundings. An isobath stays there only
-// round a hollow with a sounding deeper than the level in it, and wider than the cone of one vertex, whose shape is
-// that of the mesh (#266). A shoal keeps its ring.
-void dropUnchartedHollows(const TinField &tin, const SparseChart &chart, std::vector<IsoLevel> &isos);
+// round a hollow that the chart knows (#266): two soundings deeper than the level lie in it, or one and a bed laid
+// along its channel (`bedNode`, by vertex; may be empty). One sounding is a depth without a shape: rings round it would
+// show the mesh or the spline. The rule reads no inserted vertex but those of a bed. A shoal keeps its ring.
+void dropUnchartedHollows(const TinField &tin, const SparseChart &chart, const std::vector<char> &bedNode,
+                          std::vector<IsoLevel> &isos);
+
+// The isobaths and the land mask of a built surface, with all it knows of itself: beds and curved patches.
+void sliceBuiltSurface(SurfaceBuild &out, const SparseChart &chart, const SurfaceParams &params);
 
 // Shared tail of every densify mode: slice a built surface exactly like the naive product (levels
 // between the chart's own, density-adaptive or uniform, land cut identically). `maskOut`, when given,

@@ -126,6 +126,7 @@ struct TensionSurfaceResult
   CdtInput input; // original nodes/constraints untouched + appended free vertices/depths
   TensionSurfaceStats stats;
   std::vector<std::uint8_t> heightEvidence;
+  std::vector<char> bedNode; // 1 for a vertex that came with the bed of a channel (#258); empty without beds
 };
 
 // Relative true residual of the tensioned-spline PCG (#204 diagnostic support). The ratio is defined only

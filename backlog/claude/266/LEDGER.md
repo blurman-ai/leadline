@@ -17,13 +17,13 @@ deepest contour: neither the tickets nor `DECISIONS.md` name it, and no cones ar
 
 | Chart | Deepest contour | Levels | Segments |
 |---|---|---|---|
-| US5VA1WE | 3.6 | 2 -> 7 with lines | 5548 -> 13345 |
-| US5VA1VG | 5.4 | 3 -> 16 | 5202 -> 12250 |
+| US5VA1WE | 3.6 | 2 -> 7 with lines | 5548 -> 13259 |
+| US5VA1VG | 5.4 | 3 -> 16 | 5202 -> 12233 |
 | US5VA1VF | 3.6 | 2 -> 7 with lines | 2582 -> 4594 |
 | US5HPWCM | 9.1 | 6 -> 15 with lines | 6581 -> 8276 |
-| 8T62B201 | 4 | 1 -> 20 | 1354 -> 26013 |
-| US3EC08M | 18.2 | 16 -> 41 | 106643 -> 112720 |
-| JP34NC8G | 30 | 25 -> 45 | 358180 -> 415771 |
+| 8T62B201 | 4 | 1 -> 19 with lines | 1354 -> 25607 |
+| US3EC08M | 18.2 | 16 -> 41 | 106643 -> 111634 |
+| JP34NC8G | 30 | 25 -> 45 | 358180 -> 397767 |
 
 Also new: AU5HAS01, AU5HIN01, JP44MONC, JP54MOND, JP54NC8H, JP54NC8J, US5BALAE, US5BALAF. The other charts have no sounding below their last contour that leaves room for a level, or a last contour at the cap or
 below it. On the 20 charts whose last contour is above the cap every level that was drawn before is the same byte for byte, and so are the channel axes and the counts of nodes and clamps.
@@ -48,4 +48,20 @@ US5VA1VG length 94.4 -> 220.0 km, turn 740 -> 867 deg/km, mean confidence 0.51 -
 US5HPWCM length 110.1 -> 147.2 km, turn 578 -> 533 deg/km, mean confidence 0.48 -> 0.45. The low confidence is right: the new lines lie where the chart has a sounding every few hundred metres.
 
 **Not cured here.** Teeth of the new lines at US5VA1VG (3700..4000, 5300..6450) and (0..1700, 6300..6900): the bed as a slot, #262. The bed of US5VA1WE stops at 9 m beside soundings of 13.4 m: #262.
-Some rings round one sounding remain where the surface is a round hollow and not a cone (US5BALAE, 15.5 m; JP54NC8H).
+
+## 2026-12-25 — after the review
+
+| Finding | Checked | Now |
+|---|---|---|
+| the rule did not act on `clough-tocher`; the test asked a raw mesh | true: a lone 9.5 m in a square of 5 m had rings on `tension` (6, 7 m) and `clough-tocher` (6 to 9 m) | lines are kept or dropped whole, so the rule holds for curved patches; the test builds every surface of the registry |
+| the rule depended on the mesh | true: inserted vertices made a cone "wider than one vertex" | two soundings, or one and an inserted vertex of a bed; no other inserted vertex is read |
+| a sounding exactly at the level, and scaffolding (`NeatlineSupport`), spoke for a hollow | true | deeper than the level only, charted soundings only; also for the deepest level |
+| the test whether the areas hold every sounding cast its ray in doubles | true, the counterexample fails | `LandQuery::covers`, integer signs, the boundary counts as inside |
+| the check for land looked at three points of a segment and then asked the mask | true | `isobath_land_check`: the land polygons cut the segment by exact signs, each part is asked; no face, no mask |
+| `wrinkle_lab` and `insert_lab` sliced past the rule | true | both slice as the product does |
+
+The coordinates of an isobath are rounded doubles, so its end on the shore may lie a hair inside land. A part counts from 1e-6 of a grid unit (about a nanometre) inside: the one allowance of the check. With it
+all 32 charts still have 0 segments on land and 0 loose ends, and every level between contours is the same byte for byte.
+
+**What the stricter rule took away:** rings round one sounding in open water, US5BALAE 14 and 15 m round 15.5 and 12 and 13 m round 13.1, JP54NC8H from 34 m on, JP34NC8G a third of the segments below 30 m. The
+number of the sounding stays on the chart. In channels hardly anything changed: US5HPWCM and US5VA1VF nothing, US5VA1WE 5 to 7 m by 86 segments.

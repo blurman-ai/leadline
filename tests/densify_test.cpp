@@ -242,18 +242,75 @@ std::size_t segmentsAt(const SparseChart &chart, double level)
   return at == isos.end() ? 0 : at->segs.size();
 }
 
-// #266: rings round one deep sounding are the outline of its triangles. Two soundings make a hollow; a shoal always
-// keeps its ring.
+// Segments below the 5 m contour of a surface as the product builds it.
+std::size_t deepSegments(const SparseChart &chart, leadline::surface::SurfaceMethod method)
+{
+  std::size_t out = 0;
+  for (const IsoLevel &level : leadline::buildSurface(chart, method, leadline::SurfaceParams{}).isobaths)
+  {
+    out += level.level > 5.0 ? level.segs.size() : 0;
+  }
+  return out;
+}
+
+// #266: rings round one deep sounding are the outline of its triangles, or of the spline between them. Two soundings
+// make a hollow. On every surface of the product, however fine its mesh.
 LL_TEST(densify_draws_no_cone_round_a_lone_deep_sounding)
 {
-  CHECK(segmentsAt(basin({{Point{450, 450}, 9.5}}), 7.0) == 0);
-  CHECK(segmentsAt(basin({{Point{300, 450}, 9.5}, {Point{600, 450}, 9.5}}), 7.0) > 0);
+  const SparseChart lone = basin({{Point{450, 450}, 9.5}});
+  const SparseChart two = basin({{Point{300, 450}, 9.5}, {Point{600, 450}, 9.5}});
+  for (const leadline::SurfaceMethodInfo &method : leadline::surfaceMethodRegistry())
+  {
+    CHECK(deepSegments(lone, method.method) == 0);
+    CHECK(deepSegments(two, method.method) > 0);
+  }
+}
+
+LL_TEST(densify_keeps_the_ring_of_a_shoal_in_deep_water)
+{
   const SparseChart shoal = basin({{Point{450, 450}, 6.0},
                                    {Point{250, 250}, 12.0},
                                    {Point{650, 250}, 12.0},
                                    {Point{650, 650}, 12.0},
                                    {Point{250, 650}, 12.0}});
   CHECK(segmentsAt(shoal, 8.0) >= 8); // the ring of the shoal and the outer one
+}
+
+// #266: a sounding speaks for a hollow only if it is deeper than the level, and scaffolding never does.
+LL_TEST(densify_takes_only_deeper_soundings_of_the_chart_for_a_hollow)
+{
+  const std::vector<Sounding> deep = {{Point{300, 450}, 9.5}, {Point{600, 450}, 9.5}};
+  const TinField tin = leadline::buildMeshFromChart(basin(deep)).tin;
+  const auto drawn = [&](const std::vector<Sounding> &known)
+  {
+    std::vector<IsoLevel> isos = {leadline::contourLevel(tin, 7.0)};
+    leadline::dropUnchartedHollows(tin, basin(known), {}, isos);
+    return !isos[0].segs.empty();
+  };
+  CHECK(drawn(deep));
+  CHECK(!drawn({{Point{300, 450}, 7.0}, {Point{600, 450}, 9.5}}));
+  std::vector<Sounding> support = deep;
+  support[0].role = support[1].role = leadline::SoundingRole::NeatlineSupport;
+  CHECK(!drawn(support));
+  CHECK(densifiedLevels(basin(support), DensifyParams{}).empty());
+}
+
+// #266: one sounding in a channel has the walls to give it a shape.
+LL_TEST(densify_takes_a_bed_for_the_shape_of_a_hollow)
+{
+  const SparseChart chart = basin({{Point{300, 450}, 9.5}});
+  const TinField tin = leadline::buildMeshFromChart(basin({{Point{300, 450}, 9.5}, {Point{600, 450}, 9.0}})).tin;
+  std::vector<char> bed;
+  for (const Point &p : tin.ct.mesh.vertices)
+  {
+    bed.push_back(p == Point{600, 450} ? 1 : 0);
+  }
+  std::vector<IsoLevel> with = {leadline::contourLevel(tin, 7.0)};
+  std::vector<IsoLevel> without = with;
+  leadline::dropUnchartedHollows(tin, chart, bed, with);
+  leadline::dropUnchartedHollows(tin, chart, {}, without);
+  CHECK(!with[0].segs.empty());
+  CHECK(without[0].segs.empty());
 }
 
 // #266: a vertex exactly at the level is on the side the isobath gave it, or the line is cut open there.
@@ -266,7 +323,7 @@ LL_TEST(densify_cuts_no_isobath_at_a_sounding_of_its_own_depth)
                                    {Point{700, 700}, 9.5}});
   const TinField tin = leadline::buildMeshFromChart(chart).tin;
   std::vector<IsoLevel> isos = {leadline::contourLevel(tin, 7.0)};
-  leadline::dropUnchartedHollows(tin, chart, isos);
+  leadline::dropUnchartedHollows(tin, chart, {}, isos);
   REQUIRE(!isos[0].segs.empty());
   std::map<std::pair<double, double>, int> ends;
   for (const leadline::IsoSeg &s : isos[0].segs)
@@ -283,13 +340,13 @@ LL_TEST(densify_draws_no_hollow_that_no_sounding_reaches)
   const SparseChart chart = basin({{Point{300, 450}, 9.5}, {Point{600, 450}, 9.5}});
   const TinField tin = leadline::buildMeshFromChart(chart).tin;
   std::vector<IsoLevel> known = {leadline::contourLevel(tin, 9.0)};
-  leadline::dropUnchartedHollows(tin, chart, known);
+  leadline::dropUnchartedHollows(tin, chart, {}, known);
   CHECK(!known[0].segs.empty());
   SparseChart unsounded = chart; // the same mesh, the two depths now computed and not charted
   unsounded.soundings.clear();
   std::vector<IsoLevel> isos = {leadline::contourLevel(tin, 9.0)};
   REQUIRE(!isos[0].segs.empty());
-  leadline::dropUnchartedHollows(tin, unsounded, isos);
+  leadline::dropUnchartedHollows(tin, unsounded, {}, isos);
   CHECK(isos[0].segs.empty());
 }
 

@@ -2139,6 +2139,11 @@ TensionSurfaceResult solveTensionSurface(const TensionOdtCache &cache, const Tin
     }
     solveAndClampDepths(gctx, cache.ct, out);
   }
+  out.bedNode.assign(cache.bedTarget.size(), 0);
+  for (auto n = static_cast<std::size_t>(cache.originalNodes); n < cache.bedTarget.size(); ++n)
+  {
+    out.bedNode[n] = std::isfinite(cache.bedTarget[n]) ? 1 : 0;
+  }
   return out;
 }
 

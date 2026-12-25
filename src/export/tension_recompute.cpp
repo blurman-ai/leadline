@@ -383,13 +383,13 @@ DensifyParams recomputeDensifyParams()
   return dp;
 }
 
-void emitAdaptiveSynthetic(SceneProbe &probe, const TinField &tin, const SparseChart &chart,
+void emitAdaptiveSynthetic(SceneProbe &probe, const TensionSurfaceResult &surface, const SparseChart &chart,
                            const std::vector<bool> &mask, const Quantizer &q)
 {
   const DensifyParams dp = recomputeDensifyParams();
   const std::vector<double> levels = densifiedLevels(chart, dp);
-  std::vector<IsoLevel> isos = densifyAdaptive(tin, chart.scaleX, dp, levels, mask);
-  dropUnchartedHollows(tin, chart, isos);
+  std::vector<IsoLevel> isos = densifyAdaptive(surface.tin, chart.scaleX, dp, levels, mask);
+  dropUnchartedHollows(surface.tin, chart, surface.bedNode, isos);
   emitIsoLevelsLayer(probe, "synthetic/live", isos, q, "#38bdf8");
 }
 
@@ -543,7 +543,7 @@ RecomputeOutput TensionRecomputeSession::recompute(const TensionRecomputeRequest
   if (c.hasHoldout)
     populateHoldoutLayerAndMetrics(probe, c, res.tin, tensMask, out.metrics);
   else
-    emitAdaptiveSynthetic(probe, res.tin, c.workChart, tensMask, q);
+    emitAdaptiveSynthetic(probe, res, c.workChart, tensMask, q);
   out.scene = probe.scene();
   out.metrics.wallMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
   return out;

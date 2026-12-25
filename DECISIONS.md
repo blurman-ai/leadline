@@ -4258,13 +4258,14 @@ believed only if they hold every sounding, and that a face at a quay stays close
 ## 2026-12-25 — Isobaths below the deepest charted contour (#266)
 
 **Decision.** Below the deepest contour of a chart isobaths go on at whole multiples of the interval, the first at least half an interval below the contour, down to the deepest sounding or `maxDepth`.
-Old default: levels only between two charted contours (#022). New default, no flag. An isobath below the last contour is drawn only round a hollow that has a sounding deeper than the level in it and more than one
-vertex. No depth and no isobath above the last contour changes.
+Old default: levels only between two charted contours (#022). New default, no flag. An isobath below the last contour is drawn only round a hollow the chart knows: two soundings
+deeper than the level lie in it, or one and the bed of a channel (#258). On every surface of the product. No depth and no isobath above the last contour changes.
 
 **Why.** On US5VA1WE the last contour is 3.6 m and the soundings go to 13.4 m: the bed of #258 was in the surface and not on the map. The old limit was made for a comparison with truth, not for a reason in the
 data. Below the last contour nothing but soundings holds the surface: without the condition eight rings stood round one sounding on US5HPWCM, and rings to 50 m where the deepest sounding is 43 on JP54NC8H.
 
-**Rejected.** A smallest size of ring: a constant per chart. The same condition for shoals: a ring round a shoal must stay. Whole metres between the contours too: 9 m beside a charted 9.1.
+**Rejected.** A smallest size of ring: a constant per chart. One sounding and more than one vertex, the first form of the rule: it depended on the mesh, and a lone sounding of 9.5 m in a square of 5 m kept its
+rings at 6 and 7 m (review). The same condition for shoals: a ring round a shoal must stay. Whole metres between the contours too: 9 m beside a charted 9.1.
 
 **Hold-out gate (#161).** Not run: every depth is the same, and the gate measures hidden isobaths at a cap of 0.
 
